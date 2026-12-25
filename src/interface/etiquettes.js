@@ -2,8 +2,9 @@
 // 1:11 : « j'ai cliqué sur l'étiquette « Veine en déclin » en croyant ouvrir sa feuille : à la place une épingle s'est posée
 // dessous »). Deux toiles écrivent des mots sur la carte : la surcouche (lentilles.js, sa scène) et l'écran du J2 (ecran-j2.js, qui
 // note chaque mot qu'il trace, `creerMots`). `etiquetteSous` rend celui qui est sous le doigt, `sujetDe` la chose qu'il nomme, quand
-// elle a une feuille. Le contrôle (controle.js, toucherEtiquette) ouvre cette feuille ; sans feuille, la carte de lecture du lieu
-// nommé. Jamais un Appel sous un mot. Le mot « Azur » a sa règle à lui (153 e). Fonctions pures, sans navigateur.
+// elle a une feuille. Le contrôle (controle.js, toucherEtiquette) ouvre cette feuille ; sans feuille, le toucher va à ce qui est dessous
+// (S1-2c3, décision 172 b, 2 : « un mot de la carte n'avale pas un ordre » ; avant, « jamais un Appel sous un mot », et la carte de lecture du lieu
+// nommé). Le mot « Azur » a sa règle à lui (153 e). Fonctions pures, sans navigateur.
 import { gisementDe, siteDe, epinglesRivales, structuresAutres } from './vue-ecran.js';
 import { versEcran } from './camera.js';
 import { TETE_JALON, RAYON_JALON } from './selection.js';
@@ -12,8 +13,8 @@ import {
 } from './lecteur-trame.js';
 
 /**
- * Ce que nomme chaque genre d'étiquette : le genre de la feuille à ouvrir, la plus proche de l'ancre du mot, ou null (la carte de
- * lecture du lieu). Les genres du ressenti sont ceux de placerRessenti (ressenti.js), ceux de Flux ceux d'etiquettesFlux.
+ * Ce que nomme chaque genre d'étiquette : le genre de la feuille à ouvrir, la plus proche de l'ancre du mot, ou null (aucune : le
+ * toucher va à ce qui est dessous). Les genres du ressenti sont ceux de placerRessenti (ressenti.js), ceux de Flux ceux d'etiquettesFlux.
  */
 export const SUJETS = Object.freeze({
   // la surcouche : l'épingle que le corps sert ou qui s'use, le cœur en marche, affamé ou passé ailleurs, le combat, le site

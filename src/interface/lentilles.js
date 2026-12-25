@@ -401,7 +401,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
     if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
     repere = true;
   }
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, bord: false, angle: 0, place: 0, etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
   if (repere) centreDans(camera, depart.x, depart.y, p);
   else { const x = i % vue.W; centreDans(camera, x, (i - x) / vue.W, p); }
   const e = echelle > 1 ? echelle : 1;
@@ -565,7 +565,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   sortie.fleche = fleche; sortie.ruban = ruban;
   // (S1-2c1, décision 161) les ordres qu'on vise, qui attendent ou qui sont posés ; au glisser, la bulle est l'étiquette du ruban (161 j)
   sortie.ordres = ordresDans(sortie, vue, e, camera, mesurer, echelle, eviterBulle);
-  if (ruban !== null && e.visee && (e.ruban.genre === 'appel' || e.ruban.genre === 'tenir')) ruban.texte = e.visee.mot;
+  if (ruban !== null && e.visee && (e.ruban.genre === 'appel' || e.ruban.genre === 'tenir' || e.ruban.genre === 'relier')) ruban.texte = e.visee.mot;
   // (J2, § 5.7) en portrait, les étiquettes ne s'écrivent qu'à partir du palier × 3
   sortie.etiquettes = e.lentille === 1 && !etroit(camera) ? etiquettesDans(vue, camera, mesurer, t) : null;
   // (lot U1d, U1-12 ; audit § 3.6, M1) sous la grammaire u1 : les menaces (comme couchesJ2), puis l'ordre de priorité
@@ -674,8 +674,13 @@ function azurLibre(E, s, t, n, camera, eviter, carnet, combats) {
   if (x < 0 || x + E.l > camera.largeurEcran || y < 0 || y + E.h + 4 > camera.hauteurEcran || premiereCoupee(E, t.fortes, n, AUCUNE_BOITE) >= 0) return false;
   return !sousPlace(E, eviter) && !(carnet !== null && coupeBoite(E, carnet)) && !azurCouvre(E, s, t, camera, combats);
 }
+// (S1-2c3, décision 173 a, 1) `a.place`, la place gardée tant qu'elle est libre, ne vaut que pour la vue où elle a été prise : la vue bougée, elle se
+// cherche de nouveau au plus près de l'anneau. Forme d'avant : elle suivait l'anneau à toutes les vues, écartée d'une épingle levée depuis longtemps
 function placerAzur(a, s, t, n, pas, camera, eviter, carnet, combats, e) {
-  const E = a.etiquette, X = Math.round(a.x) | 0, Y = Math.round(a.y) | 0, x = E.x, y = E.y;
+  const E = a.etiquette, X = Math.round(a.x) | 0, Y = Math.round(a.y) | 0, x = E.x, y = E.y, v = a.vue;
+  if (v[0] !== camera.cx || v[1] !== camera.cy || v[2] !== camera.echelle || v[3] !== camera.largeurEcran || v[4] !== camera.hauteurEcran) {
+    a.place = 0; v[0] = camera.cx; v[1] = camera.cy; v[2] = camera.echelle; v[3] = camera.largeurEcran; v[4] = camera.hauteurEcran;
+  }
   if (a.place > 0) { poserAzur(a, a.place, X, Y, e); if (azurLibre(E, s, t, n, camera, eviter, carnet, combats)) return true; E.x = x; E.y = y; }
   a.place = 0;
   const posee = ecarter(E, t.fortes, n, AUCUNE_BOITE, pas);
@@ -1210,7 +1215,7 @@ function glyphesSites(vue, camera, sortie) {
 const TEXTE_COUPE = 'Coupe';
 const TEXTE_TENIR = 'Tenir';
 /** (décision 163 a) Le mot écrit au bout du ruban, par le genre de l'ordre ; tout autre : « Appel ». Avant, une Morsure s'y lisait « Appel ». */
-const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure' });
+const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure', relier: 'Relier' });
 // (décision 154 d) les deux angles où les flancs de la goutte touchent sa tête
 const GOUTTE_DEMI = Math.acos(RAYON_TETE / TETE_EPINGLE), GOUTTE_DEBUT = Math.PI / 2 + GOUTTE_DEMI, GOUTTE_FIN = 2.5 * Math.PI - GOUTTE_DEMI;
 const COULEURS = {

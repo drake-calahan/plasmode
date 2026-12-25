@@ -198,8 +198,9 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, 'attendu', js[k][0], js[k][1], null);
   }
   // l'esquisse : jusqu'au point visé, sinon jusqu'au dernier jalon ; et celle dont la question attend une épingle à remplacer
-  const k0 = pointsDe(etat.arme), enQuestion = q !== null && Array.isArray(q.jalons), k = k0 ?? (enQuestion ? pointsDe(q.ordre) : null);
-  const js = k0 !== null ? J : enQuestion ? q.jalons : JALONS_VIDES, refus = etat.jalonRefuse ?? null, vise = k0 !== null && v !== null && v.nom === etat.arme ? v : null;
+  // (S1-2c3, décision 161 d) un glisser d'un bras à l'autre montre les deux bras et le passage, comme les deux touchers de [Relier] : `depart`
+  const k0 = pointsDe(etat.arme), enQuestion = q !== null && Array.isArray(q.jalons), direct = k0 === null && v !== null && (v.depart ?? null) !== null, k = k0 ?? (direct ? pointsDe(v.nom) : enQuestion ? pointsDe(q.ordre) : null);
+  const js = k0 !== null ? J : direct ? v.depart : enQuestion ? q.jalons : JALONS_VIDES, refus = etat.jalonRefuse ?? null, vise = direct || (k0 !== null && v !== null && v.nom === etat.arme) ? v : null;
   if (vise !== null && vise.chemin !== null) poserChemin(t, camera, W, vise.chemin, vise.refus && k.corps ? 'refusee' : 'esquisse'); else if (js.length > 0) poserChemin(t, camera, W, cheminDe(vue, t.esquisse, js, k), 'esquisse');
   for (let n = 0; n < js.length; n++) poserJalon(t, camera, mesurer, n + 1, 'pose', js[n][0], js[n][1], null);
   if (k0 !== null && refus !== null) {

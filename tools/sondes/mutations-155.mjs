@@ -21,7 +21,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['D1a', 'un flocon touché sous une feuille ne fait que la fermer', CT, 'if (v.nette) appelTouche(v.cible); else dire(mot);', 'dire(mot);', ordres],
   ['D1b', 'un glisser du corps laisse l\'état ouvert', CT, 'consomme = false; if (ouvert()) fermerTout();', 'consomme = false;', ordres],
-  ['D1c', 'l\'Appel retenu par la pioche se perd sans un mot', CT, "} else if (consomme && pioche) dire('piocheDabord');", '}', ordres],
+  ['D1c', 'l\'Appel retenu par la pioche se perd sans un mot', CT, "        else if (consomme && pioche) dire('piocheDabord');\n", '', ordres],   // (S1-2c3 : le relâcher a sa fonction ; avant, la fin de son bloc)
   ['D1d', 'une lecture qui finit sur une cible ne dit rien', CT, "viseeSous(lecture.x, lecture.y) !== null) dire('lecture');", 'viseeSous(lecture.x, lecture.y) !== null) ;', ordres],
   ['D2a', 'le cœur du joueur marche malgré coeurFixe', CO, 'const marche = coeurFixe(monde, org) ? 0 : 1;', 'const marche = 1;', coeur],
   ['D2b', 'le cœur d\'une rivale reste en place aussi', CO, 'return org.id === 1 && monde.etatJ2.lieu.coeurFixe === 1;', 'return monde.etatJ2.lieu.coeurFixe === 1;', coeur],

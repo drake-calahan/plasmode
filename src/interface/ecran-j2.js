@@ -187,6 +187,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const jusquici = bouton('action', 'appelJusquici', fantome, texteBouton('appelJusquici'), () => controle.bouton('appelJusquici'));
   jusquici.hidden = true;
   const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
+  // (S1-2c3, décision 172 b, 1) l'Appel que le glisser d'une Morsure pouvait vouloir dire, après [Mordre], l'ordre que le ruban disait ; caché sinon
+  const ici = bouton('action', 'appelIci', fantome, texteBouton('appel'), () => controle.bouton('appelIci'));
+  ici.hidden = true;
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);
   const piocheTitre = creer('h2', null, null, pioche), piocheProfil = creer('div', null, 'profil', pioche);
@@ -249,7 +252,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   if (duHud.feuille) duHud.feuille.className += ' feuille-j2';
   // au portrait, la boîte du fantôme prend le haut de la feuille (deux lignes et [Confirmer]) et la feuille ouverte passe
   // dessous : la rangée à gauche de Temps n'y tenait l'addition que sur quatre lignes (c2-5)
-  let bandeDe = null, bandeMots = '', bandeLoin = false;   // ce que la hauteur de la bande a mesuré (mesurerBande)
+  let bandeDe = null, bandeMots = '', bandeDeux = false;   // ce que la hauteur de la bande a mesuré (mesurerBande)
   const JEU_BANDE = 12;   // px au-dessus et au-dessous du texte, ensemble
   const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
   let feuilleBasse = false;
@@ -507,9 +510,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   }
   // (S1-2c2, vu aux captures) La bande prend la hauteur de son texte, lue ici et seulement quand le texte, le bouton à côté ou la place change :
   // l'aperçu d'une Morsure tient sur trois lignes à 1400 px, six à 390. Sans mesure (hors d'un navigateur), la place seule
-  function mesurerBande(mots, loin) {
-    if (bandeDe === d && bandeMots === mots && bandeLoin === loin) return;
-    bandeDe = d; bandeMots = mots; bandeLoin = loin;
+  function mesurerBande(mots, deux) {
+    if (bandeDe === d && bandeMots === mots && bandeDeux === deux) return;
+    bandeDe = d; bandeMots = mots; bandeDeux = deux;
     const n = fantomeTexte.offsetHeight, h = n > 0 ? n + JEU_BANDE : 0;
     if ((d.bandeFantome ?? 0) === h) return;
     d.bandeFantome = h; poserBande();
@@ -631,14 +634,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       // Avant, écrit ici : « Morsure · + 23 − 8 … · 8 meurent · 3 tombent », « Épargner · Fantôme 40 % » (lot V1, M2)
       texte(fantomeTexte, m.fantome.texte);
       // (164 b) au portrait, les deux boutons l'un sous l'autre (48 px chacun), le texte à leur gauche sur les deux rangs
-      const loin = m.fantome.appelJusquici !== undefined, forme = loin && d.portrait ? 'grid' : 'flex';
-      montrer(jusquici, loin); texte(confirmer, m.fantome.confirmer);
+      const loin = m.fantome.appelJusquici !== undefined, aussi = m.fantome.appelIci !== undefined, deux = loin || aussi, forme = deux && d.portrait ? 'grid' : 'flex';
+      montrer(jusquici, loin); texte(confirmer, m.fantome.confirmer); montrer(ici, aussi); if (aussi) texte(ici, m.fantome.appelIci);
       if (fantome.style.display !== forme) {
         fantome.style.display = forme;
         fantome.style.gridTemplate = forme === 'grid' ? '48px 48px / minmax(0, 1fr) auto' : ''; fantome.style.gridAutoFlow = forme === 'grid' ? 'column' : ''; fantomeTexte.style.gridRow = forme === 'grid' ? '1 / 3' : '';
         fantome.style.rowGap = forme === 'grid' ? '0' : '';
       }
-      mesurerBande(m.fantome.texte, loin);
+      mesurerBande(m.fantome.texte, deux);
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel

@@ -31,10 +31,10 @@ import {
   JOUEUR, PROPRIO_MUR, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, COMMANDES, RAISONS, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE,
 } from './lecteur-trame.js';
 import { cibleAppel, celluleCorpsAimantee, floconDessine, marquerAtteint } from './selection.js';
-import { gisementDe, tenirConvient, tenirAttire, RAYON_Z } from './vue-ecran.js';
+import { gisementDe, passageVersPart, tenirConvient, tenirAttire, RAYON_Z } from './vue-ecran.js';
 import { JAMAIS, epinglePremiere, refusDabord, refusTenir } from './offre.js';
 import { apercuRoute, cheminRouteDans, JALONS_MIN, JALONS_MAX } from './route.js';
-import { apercuRelier, passageLibre } from './relier.js';
+import { apercuRelier, passageLibre, RAYON_BOUT } from './relier.js';
 import { AIDES, BULLES, bulleJalon, bulleJalonRefuse, bulleRelier, bulleRivale, texteRelierRefuse } from './textes/ordres.js';
 
 const reponse = (x, y, mot, o = null) => ({ commande: null, enRoute: null, dabord: false, jalon: null, envoi: false, refus: null, dite: false, mot, x, y, disque: 0, chemin: null, ...o });
@@ -80,7 +80,8 @@ function viserTenir({ vue, w, echelle, aimant, candidats, rivale = null, souche 
   // (166 a) sur un point douteux, cibleTenir prend le flocon s'il est tenu, sinon ton corps : jamais la rivale
   const c = rivale !== null ? null : cibleTenir(vue, w, echelle, aimant), convient = c !== null && tenirConvient(vue, c.x, c.y);
   // la même épingle devient Tenir (sans jeton de plus) : celle du doigt, ou celle de l'Appel déjà posé sur ce flocon
-  let r = raison === 0 ? sous.rang : -1;
+  // (S1-2c3) sur l'épingle d'un Tenir, « déjà tenu » aussi : un second Tenir au même endroit prenait un Appel pour rien
+  let r = raison === 0 || (sous !== null && vue.epingles[sous.rang * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.tenir) ? sous.rang : -1;
   if (r < 0 && convient && c.typeAppel === 'gisement') r = epingleDuFlocon(vue, c.x, c.y);
   if (r >= 0) {
     const b = r * EP_LARGEUR, E = vue.epingles, ex = E[b + EP_X], ey = E[b + EP_Y];
@@ -149,6 +150,25 @@ function viserRelier({ vue, w, echelle, aimant, jalons, rivale = null, souche = 
   const points = [jalons[0], [x, y]], a = apercu(vue, points);
   if (a.refus !== null) return refuse(x, y, texteRelierRefuse(a.refus.cause, a.cellules), { cle: 'relier', cause: a.refus.cause, cellules: a.cellules }, { dite: true, chemin: a.chemin });
   return reponse(x, y, bulleRelier(a.cellules), { commande: { type: 'appeler', ordre: 'relier', x: jalons[0][0], y: jalons[0][1], jalons: points }, chemin: a.chemin });
+}
+
+/**
+ * (S1-2c3, décision 161 d) Le glisser d'un endroit de ton corps à un autre, sans la barre : `{ nom, r, depart }`, l'ordre qu'il donne, la réponse
+ * de sa ligne (`r`, comme `viser`) et le premier bras d'un Relier à marquer ; null, ce n'est pas ce geste, et le glisser reste un Appel. Relier si
+ * la commande l'accepterait ; sinon Tenir s'il convient ; sinon rien, et la cause. Pas ce geste : le doigt n'est pas sur une cellule de ton
+ * corps (au sol à côté de lui, c'est un Appel), un flocon l'attire, ou il n'a pas quitté l'endroit d'où il part (RAYON_BOUT : le rayon où la
+ * règle prend le bout d'un passage). c : celui de `viser`, et `de` (pointVise du départ), `aimantDe` (px), `ouverte` (les notions du lieu).
+ */
+export function viserCorps({ vue, de, w, echelle, aimantDe, aimant, ouverte, candidats, enRoute, apercu = relie }) {
+  const x = Math.floor(w.x), y = Math.floor(w.y), relier = ouverte('relier'), tenir = ouverte('tenir');
+  if ((!relier && !tenir) || proprioA(vue, x, y) !== JOUEUR || cibleAppel(vue, w.x, w.y, echelle, aimant, w)?.typeAppel === 'gisement') return null;
+  const d = celluleCorpsAimantee(vue, de.x, de.y, echelle, aimantDe), dx = d % vue.W, dy = (d - dx) / vue.W;
+  if (d < 0 || Math.hypot(x - dx, y - dy) <= RAYON_BOUT) return null;
+  const c = { vue, w, echelle, aimant: 0, candidats, jalons: [[dx, dy]] }, r = relier ? viserRelier({ ...c, apercu }) : null;
+  if (r !== null && r.refus === null) return { nom: 'relier', r, depart: c.jalons };
+  if (tenir) return { nom: 'tenir', r: viserTenir({ ...c, enRoute }), depart: null };
+  // (157 m) vers la part d'un second cœur, que Relier ne sait pas joindre : l'Appel qui la recoud
+  return passageVersPart(vue, y * vue.W + x) !== null ? null : { nom: 'relier', r, depart: c.jalons };
 }
 
 /** (157 m) Les cellules des cœurs qui se déplacent, dans l'ordre du champ 15 (rang × 1 : −1 sans lui) : ni un cœur mort, ni le second cœur né d'une coupe. */

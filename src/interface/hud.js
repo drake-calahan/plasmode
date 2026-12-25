@@ -1406,19 +1406,21 @@ function appelIci(vue, feuille, notions, causes) {
  * puis, à la ligne, qui meurt (par propriétaire), ce qui tombe, l'Humeur et le jeton ; « Morsure · Fantôme 40 % » tant qu'il se
  * calcule. Avant : « Morsure · + 23 − 8 − 1 − 2 = + 12 · 8 meurent · 3 tombent ».
  * (Décision 168 c) Une Morsure qui ne prendra pas une cellule en 15 s (champ 45, fantome.js) le dit d'abord : MORSURE_TIENT, puis ses chiffres.
+ * (S1-2c3, décision 173 a, 2) Elle ne compte plus alors qui meurt : « meurent : 2 à toi · 1 à Azur », les morts d'un pouls, disait que la Morsure
+ * prend, deux lignes sous « Elle tient ici » ; ce qui tombe, l'Humeur et le jeton restent.
  */
 export function texteFantome(vue, c) {
-  const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tete = nom ? `${nom} · ` : '';
+  const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tient = neprendPas(vue, c), tete = nom ? `${nom} · ` : '';
   if (!(A && A[1] === 2)) return `${tete}${fantomeEnCalcul(Math.round((A ? A[2] : 0) / 10))}`;
   const meurent = new Map(), Q = vue.proprio;
   for (let i = 0; i < vue.N; i++) if ((vue.fantome[i] & 1) === 1 && Q[i] !== PROPRIO_MUR && Q[i] > 0) meurent.set(Q[i], (meurent.get(Q[i]) ?? 0) + 1);
   const morts = [...meurent].sort((a, b) => a[0] - b[0]).map(([org, n]) => ({ n, nom: org === JOUEUR ? null : nomSouche(soucheDe(vue, org)) }));
   // (décision 162 e) la coupe qui laisse le cœur d'Azur sans rien à manger le dit, avant le compte des morts
   const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
-  const autres = consequencesFantome({ morts, total: Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), jeton: jetonDeLActe(c) });
+  const autres = consequencesFantome({ morts: tient ? [] : morts, total: tient ? 0 : Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), jeton: jetonDeLActe(c) });
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
   const termes = additionNommee({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] }).replace('\n', ' · ');
-  return `${neprendPas(vue, c) ? `${MORSURE_TIENT}\n` : ''}${tete}${termes}${suite ? `\n${suite}` : ''}`;
+  return `${tient ? `${MORSURE_TIENT}\n` : ''}${tete}${termes}${suite ? `\n${suite}` : ''}`;
 }
 /** (Décision 168 c) Le S d'une petite cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js), 0,38 au médian de cent
  * cellules touchées. Un peu dessous : 2 avertissements faux sur ces cent Morsures, 6 à 0,385 (docs/v2/s1/releves/s2c2-morsures.jsonl). */
@@ -2675,6 +2677,8 @@ const ECARTS_BULLE_LOIN = Object.freeze([160, 220, 300, 400, 520]);
 // (corrections de S1-1f, m6) puis, si toutes en coupent un, les places de l'écran entier, à ce pas
 const PAS_GRILLE = 24;
 export const LARGEUR_BULLE = 270;
+/** (S1-2c3, décision 172 b, 3) La place de la croix d'une bulle partie prend encore les touchers ces ms-là. */
+export const DUREE_GARDE = 1000;
 /** La hauteur estimée d'une bulle de largeur `l` (px) pour `texte`, à l'échelle `e`. */
 export function hauteurBulle(texte, l, e) {
   const interieur = l - 24 * e, signe = 7.4 * e, ligne = 14 * 1.35 * e;
@@ -2957,7 +2961,6 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);
-  m.tenue = m.lecture !== null && e.lecture.tenue !== undefined;   // (163 c) ouverte par le toucher d'une étiquette : elle prend le doigt
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
   // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est
@@ -3049,10 +3052,13 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   // (lot V1, joueur neuf, M2) l'aperçu nomme l'acte qu'il calcule : le nom de son bouton (Morsure, Dévorer, Épargner)
   // (décision 164 b) hors de portée, il le dit à la place de ce qu'il calcule, et [Appel jusqu'ici] passe d'abord ; au contact, rien ne change
   // (décision 168 b) seule une part détachée la touche : il le dit à la place de « trop loin »
+  // (S1-2c3, décision 172 b, 1) une Morsure demandée par un glisser : l'Appel qu'il pouvait vouloir dire est à côté, et [Confirmer] y dit ce
+  // qu'il fait, [Mordre] ; hors de portée, [Appel jusqu'ici] est déjà cet Appel
   const defaut = e.fantome ? defautPortee(vue, e.fantome) : null;
   m.fantome = !e.fantome ? null : defaut !== null
     ? { nom: nomActeFantome(e.fantome), texte: DEFAUTS_MORSURE[defaut], appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
-    : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) };
+    : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton(e.appelIci ? 'mordre' : 'confirmer'), inactif: confirmerInactif(vue, e.fantome) };
+  if (e.appelIci && defaut === null && m.fantome !== null) m.fantome.appelIci = texteBouton(e.appelIci);
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */
@@ -3126,6 +3132,8 @@ export const STYLE = `
 .hud .bulle .texte { margin-top: calc(2px * var(--e, 1)); }
 /* (S1-2c2, 164 h) la bulle ne prend le doigt que sur sa croix : une cible de 44 px, son signe au coin */
 .hud .bulle .fermer { position: absolute; right: 0; top: 0; min-width: calc(44px * var(--e, 1)); min-height: calc(44px * var(--e, 1)); padding: calc(3px * var(--e, 1)) calc(9px * var(--e, 1)); display: flex; justify-content: flex-end; align-items: flex-start; font-size: var(--t, 14px); font-weight: 700; color: #7a4b00; background: transparent; border: none; pointer-events: auto; }
+/* (S1-2c3, décision 172 b, 3) la place de la croix d'une bulle partie, une seconde : le toucher qui la visait n'y pose rien */
+.hud .bulle-garde { position: absolute; width: calc(44px * var(--e, 1)); height: calc(44px * var(--e, 1)); pointer-events: auto; touch-action: none; z-index: 3; }
 .hud .bulle-trait { position: absolute; height: calc(2px * var(--e, 1)); background: #f1ead6; transform-origin: 0 50%; pointer-events: none; z-index: 3; box-shadow: 0 0 3px rgba(0, 0, 0, 0.7); }
 /* (lot U1e, 138 d ; lampe-30) une carte pleine montrée cache la bulle et son trait */
 .hud:has(> .cartePleine:not([hidden])) .bulle, .hud:has(> .cartePleine:not([hidden])) .bulle-trait { visibility: hidden; }
@@ -3137,7 +3145,7 @@ export const STYLE = `
 .hud .economie.u1 { box-sizing: border-box; width: max-content !important; height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: right; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .hud .economie.u1 [data-role="economie-addition"] { white-space: pre-line; }
 /* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
-.hud .objectif.u1, .hud .menace.u1, .hud .carnet.u1 > span, .hud .refus > span, .hud .carte[data-tenue="1"] { pointer-events: auto; touch-action: none; }
+.hud .objectif.u1, .hud .menace.u1, .hud .carnet.u1 > span, .hud .refus > span { pointer-events: auto; touch-action: none; }
 .hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
@@ -3401,6 +3409,16 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const buFermer = bouton('fermer', 'bulle-fermer', bulleP, '\u00d7', () => fermerBulle());
   buFermer.setAttribute('data-nom', 'fermer'); buFermer.setAttribute('aria-label', texteBouton('fermer'));
   bulleP.hidden = true; bulleTrait.hidden = true;
+  // (S1-2c3, décision 172 b, 3) la bulle partie (à sa croix, à son heure, remplacée par la suivante), la place de sa croix, et d'elle seule, prend
+  // encore les touchers DUREE_GARDE : une bulle s'en allait sous le doigt qui visait la croix, et le toucher posait un Appel dessous
+  const garde = creer('div', 'bulle-garde', 'bulle-garde', hud), croixVue = { id: null, x: 0, y: 0 };
+  garde.hidden = true;
+  let finGarde = null;
+  function garderCroix() {
+    gauche(garde, croixVue); haut(garde, croixVue); garde.hidden = false;
+    if (finGarde !== null) clearTimeout(finGarde);
+    finGarde = setTimeout(() => { garde.hidden = true; finGarde = null; }, DUREE_GARDE);
+  }
   // (S1-2c2, décision 164 h) elle ne prend le doigt que sur sa croix (STYLE) : un toucher sur son titre ou son texte va à la carte. Forme
   // d'avant (S1-1d, § 3.2, S1-04) : ce toucher la fermait, et n'arrivait pas à la carte
   legende.hidden = true;
@@ -3598,6 +3616,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     dernier = m;
     // (lot U1c, U1-9) la bulle, posée par son coin haut gauche (sa hauteur suit son texte), et son trait
     const bu = m.bulle ?? null;
+    if (croixVue.id !== null && (bu === null || bu.id !== croixVue.id)) { garderCroix(); croixVue.id = null; }
+    if (bu !== null) { croixVue.id = bu.id; croixVue.x = Math.round(bu.x) + Math.round(bu.l) - 44 * d.e; croixVue.y = Math.round(bu.y); }
     montrer(bulleP, bu !== null); montrer(bulleTrait, bu !== null && bu.trait !== null && !bu.partante);
     if (bu !== null) {
       gauche(bulleP, bu); haut(bulleP, bu);
@@ -3757,7 +3777,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       const c = m.lecture;
       lignes(carte, c.lignes);
       // (lot U1d, U1-13) sous u1, la première ligne est en mots (16 px, gras), les chiffres dessous (14 px)
-      attribut(carte, 'data-mots', c.mots === 1 ? '1' : '0'); attribut(carte, 'data-tenue', m.tenue === true ? '1' : '0');
+      attribut(carte, 'data-mots', c.mots === 1 ? '1' : '0');
       gauche(carte, c); haut(carte, c);
       montrer(loupeLecture, c.loupe !== null);
       if (c.loupe) { placer(loupeLecture, cadreLoupe(c.loupe)); grossir(toileLecture, c.loupe); }

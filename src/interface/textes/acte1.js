@@ -37,7 +37,7 @@ export const BOUTONS = gele({
   appel: 'Appel ici',
   appelFlocon: 'Appel au flocon',   // (décision 163 b) un flocon qu'elle couvre
   // (décision 164 b) l'aperçu d'une Morsure que le corps ne peut pas mener d'ici : l'Appel d'abord, la Morsure voulue ensuite
-  appelJusquici: 'Appel jusqu\'ici', mordreQuandMeme: 'Mordre quand même',
+  appelJusquici: 'Appel jusqu\'ici', mordreQuandMeme: 'Mordre quand même', mordre: 'Mordre',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
@@ -281,7 +281,9 @@ export const ACTIONS = gele(['aucune action', 'Appel sur un flocon', 'Appel', 'A
 const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
 /** (décision 157 k) L'épingle d'une rivale, quand son geste est daté : quoi, de qui, dans combien ; « dans 5 s » seul ne le disait pas. */
 const NOMS_DATES = ACTIONS.map(a => a[0].toUpperCase() + a.slice(1));
-export const epingleDans = (genre, souche, tics) => `${NOMS_DATES[genre | 0] ?? NOMS_DATES[0]} ${deSouche(nomSouche(souche))} ${dansSecondes(tics)}`;
+// (S1-2c3, décision 173 a, 3) le sort dit les mots de la plaque Menace. Forme d'avant : « Sort d'Azur dans 5 s »
+const GENRE_SORT = 7;
+export const epingleDans = (genre, souche, tics) => ((genre | 0) === GENRE_SORT ? `${nomSouche(souche)} dévore ton cœur ${dansSecondes(tics)}` : `${NOMS_DATES[genre | 0] ?? NOMS_DATES[0]} ${deSouche(nomSouche(souche))} ${dansSecondes(tics)}`);
 
 // (Lot U1d du J3, U1-13 ; Choix 8 du lot U1c) Sous u1, la ligne de l'Humeur dit sa borne : « Humeur + 2 · au plus + 5 »
 // (la borne de feuilleTraiter, « bornée à + 5 »).
@@ -393,6 +395,11 @@ export const BULLES_TEXTES = gele({
   delie: gele({ titre: TITRE_PREMIERE_FOIS, texte: c => `Délié : ${c < 0 ? 'cette' : 'une'} part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(Math.abs(c))} S par pouls. ${c < 0 ? 'Pour la recoudre, touche-la.' : 'Pour la recoudre, pose un Appel sur elle.'}` }),
   pont: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.' }),
   azur: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Azur, la rivale. Ses fils ne se rejoignent jamais.' }),
+  // (S1-2c3, décision 173 a, 4) la première épingle de ces ordres-là : ce que fait l'ordre, comment l'arrêter. Forme d'avant : « Ton Appel : ton
+  // corps pousse vers cette épingle. », sous une Morsure
+  morsure: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Tu mords tant que tu la touches. Pour arrêter, lève l\'épingle.' }),
+  tenir: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ton corps tient cet endroit. Pour arrêter, lève l\'épingle.' }),
+  relier: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ton corps pousse un passage ici. Pour arrêter, lève l\'épingle.' }),
 });
 
 /** La feuille du marqueur de menace : points, niveau, plafond, annonce en cours ; gains prévus, part visible, extraction. */

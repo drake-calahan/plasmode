@@ -10,7 +10,8 @@
 // Les déclencheurs (audit § 3.5) :
 // - objectif : au premier tic d'un lieu qui a son texte (Le détour seul : les autres lieux n'en ont pas, au directeur),
 //   le flocon visé connu (OB_GISEMENT) ; ancrée sur lui ;
-// - epingle : la première épingle du joueur (champ 9) ; ancrée sur elle ;
+// - epingle : la première épingle du joueur (champ 9) ; ancrée sur elle ; (S1-2c3, décision 173 a, 4) d'un Appel ou d'une Route ;
+// - morsure, tenir, relier (173 a, 4) : la première épingle de cet ordre ; ancrée sur elle ;
 // - menace : la première annonce d'un scalpel (champ 26, genre prélèvement, annoncée) ; ancrée sur sa cible ; le temps
 //   qui reste lu par resteMenace, comme le panneau Menace ;
 // - repu : le premier cœur repu en S (champ 11, bit 0), une fois la Poussée ouverte et permise vers une épingle (offre.js : le
@@ -28,7 +29,7 @@ import {
 } from './lecteur-trame.js';
 import {
   RE_COLONIE, RE_LARGEUR, RE_LIGNES, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, SG_X, SG_Y, SG_LARGEUR,
-  SG_LIGNES, JOUEUR, VOCATIONS_SITE, EP_TYPE, TYPES_EPINGLE,
+  SG_LIGNES, JOUEUR, VOCATIONS_SITE, EP_TYPE, TYPES_EPINGLE, TYPE_MORSURE,
 } from './lecteur-trame.js';
 import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.js';
 import { BULLES_ACTE_II } from './textes/acte2.js';
@@ -38,8 +39,9 @@ import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
 // (Lot I5-carmin, décision 144 c) Les bulles de l'acte II, à la suite (les bits d'avant ne bougent pas : un masque gardé se
-// relit) : la colonie (la Retenue), le site mûr qui offre la Citerne, Carmin (souche 3), le raid annoncé.
-export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid']);
+// relit) : la colonie (la Retenue), le site mûr qui offre la Citerne, Carmin (souche 3), le raid annoncé. (S1-2c3) Puis les trois ordres.
+export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid',
+  'morsure', 'tenir', 'relier']);
 const BULLES_TEXTES = Object.freeze({ ...BULLES_ACTE_I, ...BULLES_ACTE_II });
 /** (Lot I5-carmin) La souche de Carmin (partie 2 § 1). */
 const SOUCHE_CARMIN = 3;
@@ -61,7 +63,7 @@ export const TEXTES_BULLES = BULLES_TEXTES;
 /** Les lieux qui ont une bulle d'objectif (audit § 3.5 : Le détour) : ceux qui ont un texte dans BULLES_OBJECTIF. */
 const OBJECTIF_DES_LIEUX = Object.freeze(Object.keys(BULLES_OBJECTIF));
 /** La feuille dont l'ouverture ferme chaque bulle (le premier geste sur la chose) ; l'objectif se ferme au premier Appel. */
-const FEUILLE_QUI_FERME = Object.freeze({ epingle: 'epingle', menace: 'observateur', repu: 'epingle', delie: 'bilan', pont: 'structure', azur: 'rivale', colonie: 'gisement', citerne: 'site', carmin: 'rivale', raid: 'rivale' });
+const FEUILLE_QUI_FERME = Object.freeze({ epingle: 'epingle', menace: 'observateur', repu: 'epingle', delie: 'bilan', pont: 'structure', azur: 'rivale', colonie: 'gisement', citerne: 'site', carmin: 'rivale', raid: 'rivale', morsure: 'epingle', tenir: 'epingle', relier: 'epingle' });
 const TOUTES = (1 << BULLES.length) - 1;
 const K = Object.freeze(Object.fromEntries(BULLES.map((n, k) => [n, k])));
 
@@ -71,6 +73,9 @@ function premiereEpingle(vue) {
   for (let r = 0; r < EP_LIGNES; r++) if (P[r * EP_LARGEUR + EP_NUMERO] !== VIDE) return r;
   return -1;
 }
+/** (S1-2c3, décision 173 a, 4) La bulle de l'ordre que porte une épingle de ce type : la sienne, ou « Ton Appel » (« Ta Route »). */
+const bulleDuType = type => (type === TYPE_MORSURE ? K.morsure : type === TYPES_EPINGLE.tenir ? K.tenir : type === TYPES_EPINGLE.relier ? K.relier : K.epingle);
+const BULLES_EPINGLE = Object.freeze([K.epingle, K.morsure, K.tenir, K.relier]);
 /** La première annonce d'un scalpel encore annoncée (champ 26), son rang, ou −1. */
 function annonceScalpel(vue) {
   const A = vue.annonces;
@@ -117,12 +122,14 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
       for (let r = 0; T && r < TA_LIGNES && !trouve; r++) { const b = r * TA_LARGEUR; if (T[b + TA_NUMERO] === g) { a.x = T[b + TA_CX]; a.y = T[b + TA_CY]; trouve = true; } }
       if (trouve && libre(K.objectif) && !lu) declencher(K.objectif);
     }
-    // l'épingle du joueur
-    const re = premiereEpingle(vue);
-    if (re >= 0) {
-      const a = ancres[K.epingle], P = vue.epingles, b = re * EP_LARGEUR;
-      if (libre(K.epingle)) { a.numero = P[b + EP_NUMERO]; declencher(K.epingle); }
-      for (let r = 0; r < EP_LIGNES; r++) { const c = r * EP_LARGEUR; if (P[c + EP_NUMERO] === a.numero) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; a.valeur = P[c + EP_TYPE] === TYPES_EPINGLE.route ? 1 : 0; } }
+    // l'épingle du joueur, une bulle par ordre
+    const P = vue.epingles;
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const c = r * EP_LARGEUR, n = P[c + EP_NUMERO];
+      if (n === VIDE) continue;
+      const k = bulleDuType(P[c + EP_TYPE]);
+      if (libre(k)) { ancres[k].numero = n; declencher(k); }
+      for (let q = 0; q < BULLES_EPINGLE.length; q++) { const a = ancres[BULLES_EPINGLE[q]]; if (a.numero === n) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; a.valeur = P[c + EP_TYPE] === TYPES_EPINGLE.route ? 1 : 0; } }
     }
     // le scalpel annoncé
     const ra = annonceScalpel(vue);
@@ -281,6 +288,8 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
       else { o.ancre.genre = 'monde'; o.ancre.place = null; o.ancre.x = a.x; o.ancre.y = a.y; }
       return o;
     },
+    /** (S1-2c3) Une bulle est-elle montrée ? Lu à chaque image : rien d'alloué. */
+    montree: () => courante >= 0,
     /** La croix : la bulle montrée s'en va (elle reste vue). */
     fermer() { if (courante >= 0) suivante(); },
     /** Le masque des bulles vues (bit k : BULLES[k]), montrées ou en train de l'être. */

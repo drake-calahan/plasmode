@@ -25,7 +25,7 @@ const MUTATIONS = [
   ['A6', '[Tenir] accepte le sol nu', OR, 'if (convient) {\n', 'if (c !== null) {\n', table],
   // O : un ordre armé
   ['O1', 'une cible refusée désarme l\'ordre', CT, '    if (r.refus !== null) {\n', '    if (r.refus !== null) {\n      if (r.refus.cle !== \'jalon\') arme = null;\n', table],
-  ['O2', 'un ordre armé vaut deux fois', CT, 'const { type, ...c } = r.commande;\n    oublierOrdre();', 'const { type, ...c } = r.commande;', table],
+  ['O2', 'un ordre armé vaut deux fois', CT, 'oublierOrdre(); partir(r);', 'partir(r);', table],   // (S1-2c3 : partir() est à part ; avant, `const { type, ...c } = r.commande;` puis `oublierOrdre();`)
   ['O3', 'armer une case laisse la feuille ouverte', CT, 'fermerTout(); questionGardee = null; oublierOrdre();', 'questionGardee = null; oublierOrdre();', table],
   ['O4', 'la case armée retouchée ne désarme pas', CT, 'else if (!meme && nom !== \'appel\') arme = nom;', 'else if (nom !== \'appel\') arme = nom;', table],
   ['O5', 'la pioche laisse armer', CT, 'if (pioche !== null || !(cases.includes(nom)', 'if (!(cases.includes(nom)', table],
