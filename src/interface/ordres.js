@@ -68,9 +68,10 @@ function viserAppel({ vue, w, echelle, aimant, candidats, rivale = null, doute =
   return c === null ? refuse(x, y, null, { cle: p === PROPRIO_MUR ? 'mur' : 'dehors' }) : reponse(c.x, c.y, c.typeAppel === 'gisement' ? BULLES.prendre : BULLES.explorer);
 }
 
-function viserTenir({ vue, w, echelle, aimant, candidats, rivale = null, souche = 2, doute = null, enRoute = personne }) {
+function viserTenir({ vue, w, echelle, aimant, candidats, rivale = null, souche = 2, enRoute = personne }) {
   const x = Math.floor(w.x), y = Math.floor(w.y), sous = epingleSous(candidats), raison = sous === null ? JAMAIS : refusTenir(vue, sous.numero);
-  const c = rivale !== null ? null : doute !== null && tenirConvient(vue, doute.x, doute.y) ? doute : cibleTenir(vue, w, echelle, aimant), convient = c !== null && tenirConvient(vue, c.x, c.y);
+  // (166 a) sur un point douteux, cibleTenir prend le flocon s'il est tenu, sinon ton corps : jamais la rivale
+  const c = rivale !== null ? null : cibleTenir(vue, w, echelle, aimant), convient = c !== null && tenirConvient(vue, c.x, c.y);
   // la même épingle devient Tenir (sans jeton de plus) : celle du doigt, ou celle de l'Appel déjà posé sur ce flocon
   let r = raison === 0 ? sous.rang : -1;
   if (r < 0 && convient && c.typeAppel === 'gisement') r = epingleDuFlocon(vue, c.x, c.y);

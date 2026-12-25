@@ -127,7 +127,7 @@ const MUTATIONS = [
   // V : la barre sous la décision 163, à la fusion (tâche S1-2c1b, docs/v2/s1/lot-s1-2c1b.md)
   ['V1', 'l\'ordre armé ne lit pas la rivale visée', CT, 'const rivale = nomme !== null ? null : rivaleSous(sx, sy, w, tout.candidats);', 'const rivale = null;', viser],
   ['V2', 'la bulle de la croix annonce un Appel sur la peau d\'Azur', OR, 'if (rivale !== null || doute !== null || (candidats.length > 0', 'if (doute !== null || (candidats.length > 0', viser],
-  ['V3', '[Tenir] prend le flocon par-dessus Azur', OR, 'const c = rivale !== null ? null : doute', 'const c = doute', viser],
+  ['V3', '[Tenir] prend le flocon par-dessus Azur', OR, 'const c = rivale !== null ? null : cibleTenir(', 'const c = cibleTenir(', viser],
   ['V4', '[D\'abord] pose un Appel sur la peau d\'Azur', OR, 'if (rivale !== null) return surRivale(\'dabord\', x, y, souche);', '', viser],
   ['V5', 'la case ne dit pas qu\'il n\'y a qu\'un Appel', OR, 'non === JAMAIS ? BULLES.dabordRien : BULLES.dabordSeul', 'BULLES.dabordRien', viser],
   ['V6', 'la case ne compte pas l\'Appel en route', CT, 'autres: autresAppels(), enRoute', 'autres: 0, enRoute', viser],
