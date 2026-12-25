@@ -76,7 +76,7 @@ import { creerMonde, ORGANISMES_MAX } from '../monde.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
-import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
+import { appelerEpingle, dejaTenue, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
 import { couperDuGue } from '../coupe.js';
 import { proposerTroc, satisfactionOrganisme } from '../troc.js';
@@ -306,7 +306,7 @@ function calculerCandidats(monde, o) {
       if (pris || mange || (pacte && tient(monde, f, 1))) continue;
       // (décision 162 c) elle y mange encore un peu, ou plus : sa cellule pleine la plus proche du centre, hors de son corps
       if (reglee && tient(monde, f, o)) {
-        const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity) continue;
+        const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity || dejaTenue(monde, org, v % L, (v - v % L) / L, TYPE_GISEMENT)) continue;
         ajouter(T, G.appelGisement, k, v % L, (v - v % L) / L, v); ng++;
         continue;
       }
