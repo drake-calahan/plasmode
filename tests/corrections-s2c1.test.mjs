@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { MESSAGES_GESTE, NOUVELLES } from '../src/interface/textes/ressenti.js';
 import { scene } from '../src/interface/lentilles.js';
+import { versEcran } from '../src/interface/camera.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { bancPartie } from './aides/partie-s2c1.mjs';
 import { banc, resume, appeler, route, ETATS, AZUR, CORPS, EPINGLE, DEPART, FLOCON, TACHE, NU, CORPS_NU, JALONS, LOIN, MUR, PIOCHE_OUVERTE } from './aides/ordres-s2c1.mjs';
@@ -148,6 +149,10 @@ test('160, trouvé en corrigeant m1 (vraie partie, Premier contact, graine 1) : 
   // forme d'avant : l'ordre s'oubliait après 12 tics, et une épingle remplacée ne renaît qu'au bout de son verrou, 60 tics
   const b = bancPartie({ tic: 161 }); for (const c of [[48, 61], [60, 70], [40, 74]]) { b.clic(c); b.jouer(2); }
   assert.equal(b.libres(), 0); b.ordre('dabord'); b.clic([60, 80]); assert.equal(resume(b), 'question');
+  // forme d'avant : le clic sur l'épingle à remplacer tombait 40 ms après la question. Depuis S1-2c2 la vue monte alors pour garder la cible au-dessus de
+  // la question (garderAuDessus, comme une feuille) : 40 px dans le premier dixième, moins d'une cellule au bout d'un quart de seconde, le temps de lire
+  const vise = () => versEcran(b.camera, 60.5, 80.5).y, dessous = vise(); for (let k = 0; k < 15; k++) b.attendre(1000 / 60);
+  assert.ok(vise() < dessous && vise() < 707 - 190, `la cible au-dessus de la question : ${dessous} puis ${vise()}`);
   const [[, x, y]] = b.epingles(); b.clic([x, y]); assert.equal(b.soumis.at(-1).type, 'remplacer'); b.jouer(80);
   const neuve = b.epingles().find(e => e[1] === 60 && e[2] === 80); assert.ok(neuve, JSON.stringify(b.epingles())); assert.equal(b.premiere(), neuve[0]); assert.equal(neuve[3], true);
 });

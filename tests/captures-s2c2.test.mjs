@@ -171,6 +171,25 @@ test('captures : deux noms de structures voisines ne s\'écrivent pas l\'un sur 
   assert.ok(deux > 0, `${deux}, ${un1}`);
 });
 
+test('captures : deux noms voisins tiennent tous les deux : un nom laisse libre la pointe de l\'autre, et se pose au coin quand les quatre côtés sont pris', () => {
+  // (sans quoi la règle d'au-dessus en taisait un : « Veine en déclin » 2,92 s au lieu de 3 à J2-58, au Détour, graine 2, × 4)
+  const T = { numero: 7, t: 1, rang: 0, nom: 'Tronc', x: 50, y: 52 }, V = { numero: 8, t: 2, rang: 1, nom: 'Veine en déclin' }, C = { numero: 9, t: 3, rang: 2, nom: 'Charnière' };
+  const compter = (c, A) => { const P = HUD.pucesEcran({}, A, c), B = P.map(p => ({ ...p.boite })); for (let a = 0; a < B.length; a++) for (let b = a + 1; b < B.length; b++) assert.ok(!coupent(B[a], B[b]), JSON.stringify(P)); return P; };
+  let coins = 0;
+  for (const taille of TAILLES) {
+    const { c } = page(taille); let tus = 0, n = 0;
+    for (let dx = -12; dx <= 12; dx++) for (let dy = -10; dy <= 10; dy++) { n++; if (compter(c, [T, { ...V, x: 50 + dx, y: 52 + dy }]).length < 2) tus++; }
+    assert.ok(tus <= (taille[0] > 400 ? 0 : 0.05 * n), `${taille.join(' × ')} : ${tus} noms tus sur ${n}`);
+    for (let k = 0; k < 169; k++) for (const p of compter(c, [T, { ...V, x: 38 + 2 * (k % 13), y: 40 + 2 * Math.floor(k / 13) }, { ...C, x: 50 + (k % 7), y: 50 + (k % 5) }])) {
+      if (!p.place.includes('-')) continue;
+      coins++; const b = p.boite, h = p.place.startsWith('dessus') ? b.y + b.h + 6 : b.y - 6, x = p.place.endsWith('droite') ? b.x - 6 : b.x + b.l + 6;
+      assert.ok(Math.abs(h - p.y) < 1e-6 && Math.abs(x - p.x) < 1e-6, `sa pointe est au coin : ${JSON.stringify(p)}`);
+      assert.ok(HUD.STYLE.includes(`.puce[data-place="${p.place}"]`), `le style pose ${p.place}`);
+    }
+  }
+  assert.ok(coins > 0);
+});
+
 test('captures : au portrait, « Azur va dévorer ton cœur » se lit en entier, avec le décompte et quoi faire, et rien ne s\'écrit dessous', () => {
   const { v, r } = partieAMerci(5282), { hud, ecran, d, c, un } = page([390, 844]); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
   const image = sorts => { const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts }); hud.image(m); ecran.image(m, v, c, {}, {}); return un('menace'); };
