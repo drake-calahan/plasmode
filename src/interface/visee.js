@@ -129,7 +129,11 @@ export function appelDuSol(vue, sol) {
 }
 /** (163 b) Le refus que l'écran dit quand la rivale `org` couvre le flocon tout entier (textes/ressenti.js, REFUS_ECRAN) : sa souche y est. */
 export function refusCouvert(vue, org) {
+  return REFUS_ECRAN.couvert + soucheDe(vue, org);
+}
+/** La souche (champ 23) de l'organisme `org` ; son numéro sans sa ligne. */
+export function soucheDe(vue, org) {
   const S = vue.souches;
-  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return REFUS_ECRAN.couvert + S[r * SO_LARGEUR + SO_SOUCHE];
-  return REFUS_ECRAN.couvert + org;
+  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE];
+  return org;
 }

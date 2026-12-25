@@ -3,6 +3,7 @@
 // textes/ressenti.js (l'instinct, « tu »), mêmes mots que la barre. « Prendre » et « Explorer » ne se choisissent pas : la cible décide, la
 // bulle le dit. Données et fonctions pures ; aucun accès au navigateur.
 import { insecable as I } from './typographie.js';
+import { nomSouche } from './acte1.js';
 
 const JALONS_MAX = 4, PORTEE = 60;   // route.js : JALONS_MAX, PORTEE_JALON (un essai les compare)
 
@@ -39,6 +40,9 @@ export const BULLES = Object.freeze({
   servir: 'Servir d\'abord', plusServir: I('Déjà servie d\'abord : ne plus l\'être'), prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici', dabordSeul: I('Un seul Appel : tout y va déjà'),
   envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),
 });
+const A_LA_PLACE = Object.freeze({ dabord: 'touche une épingle ou un flocon', tenir: 'touche ton corps ou un flocon tenu' });
+/** (166 b) La bulle d'un ordre armé qui ne sert jamais une rivale : c'est elle, et ce que l'ordre prend ; en une ligne. `souche` : la sienne. */
+export const bulleRivale = (ordre, souche) => I(`C'est ${nomSouche(souche)} : ${A_LA_PLACE[ordre]}`);
 /** La bulle d'un jalon accepté : son rang et la longueur de son étape, murs contournés. */
 export const bulleJalon = (rang, longueur) => { const n = Math.max(1, Math.round(longueur)); return `Jalon ${rang} · ${n} cellule${n > 1 ? 's' : ''}`; };
 const CAUSES_COURTES = Object.freeze({ portee: 'trop loin', mur: 'un mur', maille: 'hors du lieu' });
@@ -56,6 +60,7 @@ export function tousLesTextesDOrdre() {
   const t = [NOM_BARRE, ENVOYER, ANNULER, ...Object.values(BULLES)];
   for (const [nom, f] of Object.entries(AIDES)) for (let n = 0; n <= (nom === 'route' ? JALONS_MAX : 0); n++) t.push(f(n));
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
+  for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   return t;
 }

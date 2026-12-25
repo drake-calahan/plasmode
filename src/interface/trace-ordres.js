@@ -26,9 +26,9 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, jalons: [], chemins: [], disque: null, trait: null, croix: null, bulle: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      o: { echelle: 1, jalons: [], chemins: [], demande: null, disque: null, trait: null, croix: null, bulle: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
-      disque: { x: 0.5, y: 0.5, r: 0.5 }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
+      disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
     };
     TRAVAUX.set(sortie, t);
   }
@@ -115,11 +115,12 @@ function sousPanneau(B, Q) {
 
 /**
  * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, genre, x, y, texte }], chemins: [{ n,
- * genre, xs, ys }], disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
+ * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
  * chemin : 'esquisse', 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert encore). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
- * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. Repris de `sortie`.
+ * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
+ * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). Repris de `sortie`.
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
@@ -160,6 +161,8 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   }
   if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins);
+  o.demande = null;
+  if (q !== null && !Array.isArray(q.jalons)) { centreDans(camera, q.x, q.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
   // le disque de Tenir (celui de l'épingle posée, S1-1b) ; pendant un glisser, celui du ruban est déjà dans les zones de la scène
   o.disque = null;
   if (v !== null && v.disque > 0 && !etat.ruban) { centreDans(camera, v.x, v.y, p); o.disque = t.disque; o.disque.x = p.x; o.disque.y = p.y; o.disque.r = (v.disque + 0.5) * camera.echelle; }
@@ -222,8 +225,9 @@ export function tracerOrdres(ctx, o, e, police, grasse) {
   }
   if (o.trait !== null) for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.refus; ctx.lineWidth = L[k === 0 ? E6 : E2_5]; ctx.beginPath(); ctx.moveTo(o.trait.x0, o.trait.y0); ctx.lineTo(o.trait.x1, o.trait.y1); ctx.stroke(); }
   for (let k = 0; k < o.jalons.length; k++) tracerJalon(ctx, o.jalons[k], M, police, grasse);
+  if (o.demande !== null) tracerJalon(ctx, o.demande, M, police, grasse);
 }
-// Un jalon : plein (posé, courant), creux (le suivant, une étape qui attend), en tirets (refusé, visé, parti) ; passé, une pastille cochée. Le rang se
+// Un jalon : plein (posé, courant), creux (le suivant, une étape qui attend), en tirets (refusé, visé, parti ; la cible d'un ordre en question, « ? ») ; passé, une pastille cochée. Le rang se
 // lit dans tous.
 function tracerJalon(ctx, j, M, police, grasse) {
   const refuse = j.genre === 'refuse', plein = j.genre === 'pose' || j.genre === 'courant', couleur = refuse ? COULEURS.refus : COULEURS.ordre, L = M.epais;
@@ -236,11 +240,11 @@ function tracerJalon(ctx, j, M, police, grasse) {
   goutte(ctx, j.x, j.y, M);
   ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E5]; ctx.stroke();
   ctx.fillStyle = plein ? COULEURS.ordre : COULEURS.fond; ctx.fill();
-  ctx.setLineDash(refuse || j.genre === 'vise' || j.genre === 'attendu' ? TIRETS_JALON : PLEIN); ctx.strokeStyle = couleur; ctx.lineWidth = L[E2]; ctx.stroke();
+  ctx.setLineDash(refuse || j.genre === 'vise' || j.genre === 'attendu' || j.genre === 'demande' ? TIRETS_JALON : PLEIN); ctx.strokeStyle = couleur; ctx.lineWidth = L[E2]; ctx.stroke();
   ctx.setLineDash(PLEIN);
   ctx.font = grasse; ctx.fillStyle = plein ? COULEURS.encre : couleur; ctx.fillText(CHIFFRES[j.rang], j.x, j.y - M.tete); ctx.font = police;
 }
-const CHIFFRES = ['0', '1', '2', '3', '4', '5'];
+const CHIFFRES = ['?', '1', '2', '3', '4', '5'];
 
 /** Trace en dernier la cause d'un jalon refusé, la bulle de visée et la croix : elles répondent au geste en cours. */
 export function tracerVisee(ctx, o, e) {

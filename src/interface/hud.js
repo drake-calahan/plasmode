@@ -68,7 +68,7 @@ import { MORSURE_LOIN, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, c
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
-import { appelDuSol, refusCouvert } from './visee.js';
+import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { vientMangerLa } from './annonces.js';
 import { tropLoin } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
@@ -1412,12 +1412,6 @@ export function texteFantome(vue, c) {
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
   const termes = additionNommee({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] }).replace('\n', ' · ');
   return `${tete}${termes}${suite ? `\n${suite}` : ''}`;
-}
-// la souche (champ 23) de l'organisme `org` ; son numéro sans sa ligne
-function soucheDe(vue, org) {
-  const S = vue.souches;
-  for (let r = 0; S && r < SO_LIGNES_V1; r++) { const b = r * SO_LARGEUR_V1; if (S[b + SO_NUMERO_V1] === org) return S[b + SO_SOUCHE_V1]; }
-  return org;
 }
 // ce que l'acte prend à un jeton : la Morsure le tient tant qu'elle mord (intention.js, poserMorsure : sans fin), une Poussée
 // 1 pouls (poussee.js, 60 tics), une coupe chez une autre souche 3 pouls (coupe.js, COUPE.immobilisation 180 tics)
@@ -2834,6 +2828,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
   const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee)) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
+  m.refusMuet = ligneRefus !== null && e.causeDite === true;   // (164 h) la bulle l'a déjà dit sous le doigt
   m.nouvelle = ligneRefus !== null && e.message != null && NOUVELLES.includes(e.message.cle);   // (161 g)
   m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
@@ -2869,7 +2864,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
-  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refus, ouvert, t, m.hautRefus)) : null;
+  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus)) : null;
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);

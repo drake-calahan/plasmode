@@ -217,6 +217,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   let refusTon = COULEUR_REFUS;
   refusLigne.style.fontSize = '16px';
   const refusTexte = creer('span', null, null, refusLigne);
+  let refusMuet = false;   // (164 h)
   refusTexte.style.cssText = 'display:inline-block;padding:2px 10px;border-radius:8px;background: rgba(10, 9, 7, 0.8)';
   refusLigne.setAttribute('role', 'status'); refusLigne.setAttribute('aria-live', 'polite');   // (S1-1d ; WCAG 4.1.3)
   refusLigne.hidden = true;
@@ -625,6 +626,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const dit = m.refus ?? (refusPortrait ? m.etatCorps ?? null : null);
     // (S1-1e, vu aux captures de T1) ni l'un ni l'autre sous une carte pleine : un refus vit 90 tics, et la partie finie les arrête
     montrer(refusLigne, dit !== null && montree === null);
+    // (164 h) la bulle dit déjà la cause sous le doigt : la ligne se tait à l'œil et reste dans la page, qu'un lecteur d'écran la lise (WCAG 4.1.3)
+    const muet = m.refusMuet === true;
+    if (muet !== refusMuet) { refusMuet = muet; refusLigne.style.clipPath = muet ? 'inset(50%)' : ''; refusTexte.style.pointerEvents = muet ? 'none' : ''; }
     const ton = m.refus == null || m.nouvelle === true ? COULEUR_ETAT : COULEUR_REFUS;   // (décision 154 c) un état n'est pas un refus ; (161 g) un ordre servi non plus
     if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {

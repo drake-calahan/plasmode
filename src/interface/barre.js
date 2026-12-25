@@ -22,7 +22,7 @@ export const STYLE_BARRE = `
 .hud .ordre .touche { position: absolute; right: calc(5px * var(--e, 1)); top: calc(2px * var(--e, 1)); font-size: var(--t, 14px); line-height: calc(16px * var(--e, 1)); font-weight: 600; color: ${K.lettre}; }
 .hud .ordre[aria-pressed="true"] .touche { color: ${K.lettreArmee}; right: calc(3px * var(--e, 1)); top: 0; }
 .hud .aideOrdre { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
-.hud .aideOrdre .dit { box-sizing: border-box; padding: calc(6px * var(--e, 1)) calc(14px * var(--e, 1)); border-radius: 10px; background: ${K.fondAide}; color: ${K.texte}; font-size: var(--t-titre, 16px); line-height: 1.35; text-align: center; text-wrap: balance; }
+.hud .aideOrdre .dit { pointer-events: auto; box-sizing: border-box; padding: calc(6px * var(--e, 1)) calc(14px * var(--e, 1)); border-radius: 10px; background: ${K.fondAide}; color: ${K.texte}; font-size: var(--t-titre, 16px); line-height: 1.35; text-align: center; text-wrap: balance; }
 .hud .aideOrdre button { flex: none; padding: 0 calc(12px * var(--e, 1)); background: ${K.fond}; color: ${K.texte}; border: 1px solid ${K.bord}; }
 @media (forced-colors: active) { .hud .ordre[aria-pressed="true"] { border-color: Highlight; } }
 `;

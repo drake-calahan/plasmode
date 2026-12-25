@@ -5,7 +5,7 @@ import { RAISONS, COMMANDES, GENRES_INTENTION } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
 import { nomSouche, deSouche, CRAN_EN_COURS } from './acte1.js';
-import { texteJalon, ENVOYER } from './ordres.js';
+import { texteJalon, ENVOYER, bulleRivale } from './ordres.js';
 import { insecable as I } from './typographie.js';
 
 const gele = o => {
@@ -54,6 +54,8 @@ export const MESSAGES_GESTE = gele({
   // (contre-s1-2c1.md, D1) « d'abord » donné à l'épingle qui l'a déjà le lui ôte (docs/v2/s1/SPEC.md § 2.2) : l'écran le dit
   dabordOte: I('Cette épingle ne passe plus d\'abord.'),
   routeRangee: I('Route annulée : rien n\'est parti.'),
+  // (décision 164 h) l'ordre dont la question était recouverte cède sa place au nouveau
+  questionRemplacee: I('Ordre précédent annulé : celui-ci prend sa place.'),
   routeCourte: I('Une Route a 2 jalons au moins : touche le sol pour le jalon 2.'),
   routeComplete: I(`Route complète, 4 jalons au plus : touche ${ENVOYER}.`),
   routeGardee: I(`Aucune épingle remplacée : ta Route attend, touche ${ENVOYER}.`),
@@ -62,8 +64,9 @@ export const MESSAGES_GESTE = gele({
 });
 /** (161 g ; D1) Ces réponses annoncent un ordre servi, pas un refus : l'écran leur donne la couleur d'un état (154 c). */
 export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOte']);
-/** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }`) ; null sans message. */
-export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : MESSAGES_GESTE[message.cle] ?? null);
+/** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
+ * sur une rivale : `{ cle: 'rivale', ordre, souche }`) ; null sans message. */
+export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.` : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
 

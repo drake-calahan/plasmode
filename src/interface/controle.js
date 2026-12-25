@@ -76,12 +76,12 @@ import {
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
 import { tropLoin, cibleAppelJusquici } from './portee-morsure.js';
-import { rivaleVisee, rivaleDouteuse, solDouteux, sansRivale, floconCouvert, appelDuSol, refusCouvert } from './visee.js';
+import { rivaleVisee, rivaleDouteuse, solDouteux, sansRivale, floconCouvert, appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, casesBarre, caseDe, cibleTenir, epingleDuFlocon, prendJeton } from './ordres.js';
 import { apercuRoute, JALONS_MIN } from './route.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
-import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
+import { jetonsVus, celluleAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JE_FIN, JE_X, JE_LARGEUR, JE_LIGNES, JE_PREMIER,
@@ -264,6 +264,7 @@ export function creerControle({
   // La machine que la page écoute : la même, qui note au passage le genre de chaque contact posé, et (J2, décision 91 a)
   // l'instant et le point de l'appui d'un doigt ou d'un stylet, pour l'appui long qui ouvre la feuille du corps.
   let appuiLong = null, lectureConsommee = false, lueDuCorps = false;   // lueDuCorps : la lecture en cours est partie du corps
+  const contacts = new Set();   // les contacts posés (166 d)
   const gestes = {
     ...machine,
     pointeur(entree) {
@@ -272,6 +273,9 @@ export function creerControle({
         majClic = entree.maj === true && genre === 'souris'; if (!majClic) majRoute = false;   // le relâcher de Maj s'est perdu
         if (genre === 'doigt' && clavier) { clavier = false; version++; }                      // la lettre des cases ne se montre jamais au doigt
       }
+      // (166 d) l'aimant est celui du pointeur qui survole, dès le premier survol : la bulle dit ce que le clic fera (un doigt posé garde le sien)
+      if (entree && entree.phase === 'bouge' && contacts.size === 0 && typeof entree.genre === 'string') genre = entree.genre;
+      if (entree && entree.phase === 'bas') contacts.add(entree.id); else if (entree && (entree.phase === 'haut' || entree.phase === 'annule')) contacts.delete(entree.id);
       if (entree && entree.phase === 'bouge' && glisseVide) viserEn(entree.x, entree.y);
       if (entree && entree.phase === 'bas' && j2) appuiLong = entree.genre !== 'souris' && Number.isFinite(entree.t) ? { x: entree.x, y: entree.y, t: entree.t, fait: false } : null;
       noter(entree);
@@ -294,12 +298,14 @@ export function creerControle({
       return machine.touche(entree) === true && !rendue;
     },
   };
-  gestes.annuler = t => { majRoute = false; glisseVide = false; machine.annuler(t); };   // la fenêtre perd la main : le relâcher de Maj n'arrivera pas
+  gestes.annuler = t => { contacts.clear(); majRoute = false; glisseVide = false; machine.annuler(t); };   // la fenêtre perd la main : le relâcher de Maj n'arrivera pas
   function noter(entree) { if (entree && Number.isFinite(entree.t)) instant = entree.t; }
 
   // ---------------------------------------------------------------- (S1-1d) les messages et les épingles au clavier
 
-  function dire(cle, plus = null) { message = { cle, t: instant, ...plus }; refus = null; version++; }
+  // (164 h) la bulle dit déjà la cause du dernier refus, là où l'on vise : la ligne du haut ne la redit pas à l'œil (hud.js, refusMuet)
+  let causeDite = false;
+  function dire(cle, plus = null) { message = { cle, t: instant, ...plus }; refus = null; causeDite = false; version++; }
   // ce que dit une cible d'Appel nulle au point de l'écran : un mur, ou hors du lieu
   function direSansCible(sx, sy) { const [cx, cy] = mondeEntier(sx, sy); dire(proprioSous(cx, cy) === PROPRIO_MUR ? 'mur' : 'dehors'); }
   function rangEpinglePosee(numero) {
@@ -341,7 +347,7 @@ export function creerControle({
     if (croix !== null) { croix = { x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }; parCroix = true; }   // (161 e) Tab y mène la croix
   }
   // (décision 155 d) le refus que la commande aurait, dit tout de suite, sans rien soumettre ni lancer
-  function refuserIci(commande, raison) { refus = { commande, raison, tic: vue.tic }; message = null; version++; return false; }
+  function refuserIci(commande, raison) { refus = { commande, raison, tic: vue.tic }; message = null; causeDite = false; version++; return false; }
   // (163 e ; 160 a, contre-s1-2c1.md m1) les Appels que la trame ne montre pas encore en épingle : avec eux, un Appel posé n'est plus seul
   const autresAppels = () => appelsEnRoute(vue, attendus) + appelsDus.length;
   function mettreDabord(numero) {
@@ -367,6 +373,13 @@ export function creerControle({
     dabordDu = null;
     if (dabordPromis()) appelsDus = appelsDus.map(a => (a.dabord === true ? { ...a, dabord: false } : a));
   }
+  // (164 h) l'épingle `numero` devient Tenir à sa place : la même place, un numéro neuf (docs/v2/s1/SPEC.md § 2.6) ; celle qui passait d'abord
+  // le donne à la nouvelle ; sur son corps, une épingle Tenir n'attire pas, elle n'a rien à faire passer d'abord : l'écran dit que c'est fini
+  function changerEnTenir(numero, x, y) {
+    const garde = premiereAnnoncee() === numero;
+    soumettre({ type: 'remplacer', epingle: numero, x, y, ordre: 'tenir' }); compte.remplacements++;
+    if (garde) { if (tenirAttire(vue, x, y)) devoirDabord(x, y); else dire('dabordOte'); }
+  }
   function devoirDabord(x, y) { oublierDabord(); dabordDu = { x, y, tic: vue.tic }; }
   function prioriser(numero) {
     const promis = dabordPromis(), sienne = porteuse() === numero;
@@ -382,6 +395,8 @@ export function creerControle({
     soumettre({ type: 'rappeler', epingle: n }); compte.levees++; epingleChoisie = 0;
   }
   function valider(maj) {
+    // (166 c) un ordre armé et la croix posée : Entrée est à la croix, l'aperçu ouvert se ferme comme sous tout ordre donné (155 b)
+    if (croix !== null && (arme !== null || lame) && pioche === null) { if (fantome !== null) annuler(); entreeCroix(maj); return; }
     if (fantome !== null) { bouton(tropLoin(vue, fantome) ? 'appelJusquici' : 'confirmer'); return; }   // (164 b) Entrée suit le premier bouton de l'aperçu
     if (croix !== null) { entreeCroix(maj); return; }
     const n = epingleVisee(), r = rangEpinglePosee(n);
@@ -432,7 +447,8 @@ export function creerControle({
   // pioche, Azur à merci, l'addition, l'objectif) la garde, un glisser aussi ; elle revient dès que rien ne la couvre, et l'ordre part s'il a
   // un jeton. L'ordre neuf qui demande lui aussi une épingle prend sa place : la question se repose pour lui.
   function garderQuestion() { if (question !== null) { questionGardee = question; question = null; } }
-  function poserQuestion(c) { if (questionGardee !== null && questionGardee.ordre === 'route') dire('routeRangee'); questionGardee = null; question = c; }
+  // (164 h) l'ordre neuf prend la place d'une question recouverte : l'écran dit que le précédent n'aura pas lieu, quel qu'il soit
+  function poserQuestion(c) { if (questionGardee !== null) dire(questionGardee.ordre === 'route' ? 'routeRangee' : 'questionRemplacee'); questionGardee = null; question = c; }
   function rendreQuestion() {
     if (questionGardee === null || vue === null || pioche !== null || feuille !== null || loupe !== null || fantome !== null || ruban !== null || question !== null
       || lame || arme !== null || morsureDue !== null) return;
@@ -757,7 +773,7 @@ export function creerControle({
     for (const d of dus) {
       if (v.tic < d.tic) continue;
       const r = rangEpingleEn(v, d.x, d.y), n = r < 0 ? 0 : v.epingles[r * EP_LARGEUR + EP_NUMERO];
-      if (n !== 0) { if (v.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPES_EPINGLE.tenir) { soumettre({ type: 'remplacer', epingle: n, x: d.x, y: d.y, ordre: 'tenir' }); compte.remplacements++; } continue; }
+      if (n !== 0) { if (v.epingles[r * EP_LARGEUR + EP_TYPE] !== TYPES_EPINGLE.tenir) changerEnTenir(n, d.x, d.y); continue; }
       if (appelEnRoute(d.x, d.y) !== null) { d.tic = v.tic; reste.push(d); }
       else if (v.tic > d.tic && (libres() > 0 || (question === null && questionGardee === null))) appel(d, true); else reste.push(d);
     }
@@ -820,8 +836,12 @@ export function creerControle({
   function viserOrdre(nom, sx, sy, apercu = apercuRoute) {
     const w = pointVise(camera, sx, sy), echelle = camera.echelle, tout = choisir(vue, w, echelle, aimant()), m = nommee(sx, sy, w);
     const nomme = m !== null && m.c !== null && m.c.genre === 'epingle' ? m.c : null, formes = sansRivale(tout).candidats;
+    const rivale = nomme !== null ? null : rivaleSous(sx, sy, w, tout.candidats);
+    // (166 a) le doute (164 a) ne dure que sans ordre armé : armé, l'ordre dit lequel des deux il prend
+    const d = j2 && rivale === null && nomme === null ? rivaleDouteuse(vue, w, echelle, aimant(), tout.candidats, dansAnneau(sx, sy)) : null;
+    const doute = d === null ? null : solDouteux(vue, w, d, cibleAppel(vue, w.x, w.y, echelle, aimant(), w)).cible;
     return caseDe(nom).viser({ vue, w, echelle, aimant: aimant(), jeu: JEU_JALON[genre] ?? JEU_JALON.doigt, candidats: nomme !== null ? [nomme, ...formes] : formes,
-      rivale: nomme !== null ? null : rivaleSous(sx, sy, w, tout.candidats), jalons, apercu, premiere: premiereAnnoncee(), autres: autresAppels(), enRoute: (x, y) => appelEnRoute(x, y, w) });
+      rivale, souche: rivale === null ? 0 : soucheDe(vue, rivale.org), doute, jalons, apercu, premiere: premiereAnnoncee(), autres: autresAppels(), enRoute: (x, y) => appelEnRoute(x, y, w) });
   }
   // (161 b) L'ordre armé donné au point de l'écran : il part et vaut une fois ; une cible refusée dit pourquoi et le garde armé ; un jalon
   // s'ajoute à l'esquisse. `garde` : le dernier jalon retouché n'envoie pas (Maj + Entrée).
@@ -831,7 +851,8 @@ export function creerControle({
     if (r.refus !== null) {
       if (r.refus.cle === 'jalon') jalonRefuse = { rang: r.refus.rang, x: r.x, y: r.y, cause: r.refus.cause };
       else if (genre !== 'croix') { viserEn(sx, sy); pointe.refus = genre === 'doigt'; }   // la bulle du refus reste là où l'on a touché
-      if (r.refus.raison !== undefined) refuserIci(r.refus.commande, r.refus.raison); else dire(r.refus.cle, r.refus.cle === 'jalon' ? { rang: r.refus.rang, cause: r.refus.cause } : null);
+      if (r.refus.raison !== undefined) refuserIci(r.refus.commande, r.refus.raison); else { const { cle, ...plus } = r.refus; dire(cle, plus); }
+      causeDite = r.dite;
       return;
     }
     if (r.envoi) { if (!garde) envoyer(); return; }
@@ -841,6 +862,7 @@ export function creerControle({
     oublierOrdre();
     if (type === 'appeler') { deposer(r.dabord ? { ...c, dabord: true } : c); return; }
     if (type === 'prioriser') { prioriser(c.epingle); return; }
+    if (type === 'remplacer' && c.ordre === 'tenir') { changerEnTenir(c.epingle, c.x, c.y); return; }
     soumettre(r.commande); if (type === 'remplacer') compte.remplacements++;
   }
   // (161 c) la Route part, un jeton pour tous ses jalons ; sans jeton libre, la question, comme un Appel
@@ -1625,7 +1647,7 @@ export function creerControle({
         if (pioche || !(ouverte('cran') || ouverte('curiosite') || ouverte('garde'))) return false;
         if (fantomeTroc()) return false;   // (lot I4, § 3.3) T4 : rien
         if (fantome) { annuler(); return true; }
-        lame = false; boutTrait = null;
+        rangerLame();   // (164 h) elle se range, et le dit
         // (lot I4, § 3.3) la feuille de Troc (étapes 1 à 3 et 5) est gardée sous le panneau et rendue à sa fermeture
         if (feuille && feuille.genre === 'pouls') { feuille = feuilleGardee; feuilleGardee = null; }
         else { feuilleGardee = feuille !== null && feuille.genre === 'troc' ? feuille : null; feuille = { genre: 'pouls', puces: [] }; }
@@ -1733,7 +1755,7 @@ export function creerControle({
         for (let r = 0; r < EP_LIGNES; r++) {
           const b = r * EP_LARGEUR;
           if (E[b + EP_NUMERO] === VIDE || E[b + EP_NUMERO] !== feuille.numero || E[b + EP_TYPE] === TYPES_EPINGLE.tenir) continue;
-          soumettre({ type: 'remplacer', epingle: feuille.numero, x: E[b + EP_X], y: E[b + EP_Y], ordre: 'tenir' }); compte.remplacements++;
+          changerEnTenir(feuille.numero, E[b + EP_X], E[b + EP_Y]);
           feuille = null;
           return true;
         }
@@ -2018,14 +2040,17 @@ export function creerControle({
     return null;
   }
 
+  // un message sans son instant : `{ cle }`, et ce que son texte nomme (un jalon refusé, une rivale touchée)
+  const copieMessage = m => (m.rang !== undefined ? { cle: m.cle, rang: m.rang, cause: m.cause } : m.souche !== undefined ? { cle: m.cle, ordre: m.ordre, souche: m.souche } : { cle: m.cle });
+
   /** L'état de l'écran que lisent le bandeau, les feuilles, les lentilles et observer() : un objet neuf à chaque appel. */
   function etat() {
     return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte,
       // une Morsure due dit ce qu'elle attend tant qu'elle attend, sous un message plus frais
-      message: message ? (message.rang === undefined ? { cle: message.cle } : { cle: message.cle, rang: message.rang, cause: message.cause }) : morsureDue ? { cle: 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
+      message: message ? copieMessage(message) : morsureDue ? { cle: 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.ordre === 'route' ? { genre: 'appel', x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, jalons, jalonRefuse, visee, croix, clavier, boutTrait, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, reglages, verrous };
+      arme, jalons, jalonRefuse, visee, croix, clavier, boutTrait, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche

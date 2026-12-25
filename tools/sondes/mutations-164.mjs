@@ -56,7 +56,7 @@ const MUTATIONS = [
   ['E5', 'sous la loupe, la visée d\'avant (Z7)', CT, "const r = j2 && (!choisi || choisi.genre === 'rivale') ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;", 'const r = null;', gardes],
   ['E6', 'pendant la question, le mot d\'autre chose ne répond pas (Z8)', CT, '      if (m !== null) { questionGardee = q; toucherEtiquette(x, y, w); return; }\n', '', gardes],   // (S1-2c2 : la question y est gardée ; avant, `if (toucherEtiquette(x, y, w)) return;`)
   ['E7', 'un cœur provisoire paie la Poussée (Z10)', OF, ' && (C[c + CO_REPU] & REPU_PROVISOIRE) === 0) coeurs.push(c);', ') coeurs.push(c);', gardes],
-  ['E8', '« couvert par » nomme toujours Azur (Z11)', VI, 'return REFUS_ECRAN.couvert + S[r * SO_LARGEUR + SO_SOUCHE];', 'return REFUS_ECRAN.couvert + 2;', gardes],
+  ['E8', '« couvert par » nomme toujours Azur (Z11)', VI, 'return REFUS_ECRAN.couvert + soucheDe(vue, org);', 'return REFUS_ECRAN.couvert + 2;', gardes],
   ['E9', 'un site ne passe plus avant elle (Z16)', VI, "'coeur', 'site', 'organe'", "'coeur', 'organe'", gardes],
   ['E10', 'la carte d\'un mot ne se dit plus tenue (Z14)', HU, 'm.tenue = m.lecture !== null && e.lecture.tenue !== undefined;', 'm.tenue = false;', gardes],
   ['E11', 'l\'automate n\'essaie plus [Appel au flocon] (Z15)', EC, "&& !bouton('appel')) bouton('appelFlocon');", ") bouton('appel');", gardes],
