@@ -28,7 +28,7 @@
 //     mot        la bulle ;  x, y   la cellule visée ;  disque   le rayon à dessiner, en cellules (0 : aucun)
 //     chemin     les cellules du tracé, ou null }
 import {
-  JOUEUR, PROPRIO_MUR, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, COMMANDES, RAISONS, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE,
+  JOUEUR, PROPRIO_MUR, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, COMMANDES, RAISONS, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_TENU_RAYON, GI_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
 import { cibleAppel, celluleCorpsAimantee, floconDessine, marquerAtteint } from './selection.js';
 import { gisementDe, passageVersPart, tenirConvient, tenirAttire, RAYON_Z } from './vue-ecran.js';
@@ -158,16 +158,24 @@ function viserRelier({ vue, w, echelle, aimant, jalons, rivale = null, souche = 
   return reponse(x, y, bulleRelier(a.cellules), { commande: { type: 'appeler', ordre: 'relier', x: jalons[0][0], y: jalons[0][1], jalons: points }, chemin: a.chemin });
 }
 
+// Le doigt, sur la cellule `i` de ton corps, vise-t-il un flocon ? Oui sur lui ou dans son cercle ; à côté, seulement s'il est libre : l'aimant ne sert
+// qu'à aller en chercher un. Un flocon déjà tenu, au bout d'un bras, n'ôte pas au doigt posé sur ce bras le Relier que la souris y donne.
+function floconVise(vue, w, i, echelle, aimant) {
+  if (gisementDe(vue, i) >= 0 || floconDessine(vue, w.x, w.y, w) !== null) return true;
+  const c = cibleAppel(vue, w.x, w.y, echelle, aimant, w);
+  return c !== null && c.typeAppel === 'gisement' && tenuDe(vue.gisements[gisementDe(vue, c.y * vue.W + c.x) * GI_LARGEUR + GI_TENU_RAYON]) !== 1;
+}
+
 /**
  * (S1-2c3, décision 161 d) Le glisser d'un endroit de ton corps à un autre, sans la barre : `{ nom, r, depart }`, l'ordre qu'il donne, la réponse
  * de sa ligne (`r`, comme `viser`) et le premier bras d'un Relier à marquer ; null, ce n'est pas ce geste, et le glisser reste un Appel. Relier si
  * la commande l'accepterait ; sinon Tenir s'il convient ; sinon rien, et la cause. Pas ce geste : le doigt n'est pas sur une cellule de ton
- * corps (au sol à côté de lui, c'est un Appel), un flocon l'attire, ou il n'a pas quitté l'endroit d'où il part (RAYON_BOUT : le rayon où la
- * règle prend le bout d'un passage). c : celui de `viser`, et `de` (pointVise du départ), `aimantDe` (px), `ouverte` (les notions du lieu).
+ * corps (au sol à côté de lui, c'est un Appel), il est sur un flocon ou un flocon libre l'attire (floconVise), ou il n'a pas quitté l'endroit d'où
+ * il part (RAYON_BOUT : le rayon où la règle prend le bout d'un passage). c : celui de `viser`, et `de` (pointVise du départ), `aimantDe` (px), `ouverte` (les notions du lieu).
  */
 export function viserCorps({ vue, de, w, echelle, aimantDe, aimant, ouverte, candidats, enRoute, apercu = relie }) {
   const x = Math.floor(w.x), y = Math.floor(w.y), relier = ouverte('relier'), tenir = ouverte('tenir');
-  if ((!relier && !tenir) || proprioA(vue, x, y) !== JOUEUR || cibleAppel(vue, w.x, w.y, echelle, aimant, w)?.typeAppel === 'gisement') return null;
+  if ((!relier && !tenir) || proprioA(vue, x, y) !== JOUEUR || floconVise(vue, w, y * vue.W + x, echelle, aimant)) return null;
   const d = celluleCorpsAimantee(vue, de.x, de.y, echelle, aimantCorps(echelle, aimantDe)), dx = d % vue.W, dy = (d - dx) / vue.W;
   if (d < 0 || Math.hypot(x - dx, y - dy) <= RAYON_BOUT) return null;
   const c = { vue, w, echelle, aimant: 0, candidats, jalons: [[dx, dy]] }, r = relier ? viserRelier({ ...c, apercu }) : null;
