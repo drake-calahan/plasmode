@@ -62,7 +62,7 @@ test('163 (c) : aucun mot tracé sur la carte ne laisse poser un Appel dessous, 
     }
   }
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; formes d'avant : « 'Ton cœur → flocon' », ici et à la feuille plus bas ; à cette taille le mot entier ne tient pas entre l'objectif et le scalpel, il se dit en court
-  for (const t of ['vide', 'ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part manger', 'Objectif · flocon riche', '✂ Scalpel 1:00', '20 S', 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
+  for (const t of ['vide', 'Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part manger', 'Objectif · flocon riche', '✂ Scalpel 1:00', '20 S', 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
   assert.ok([...vus].some(t => /^Coupe d'Azur dans/.test(t)), [...vus].join(' | '));
 });
 
@@ -71,7 +71,7 @@ test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annonc
   const feuille = t => { const m = mot(b, t); return b.toucher([m.x, m.y]).etat.feuille; };
   assert.deepEqual([feuille(/^Coupe d'Azur/).genre, feuille(/^Coupe d'Azur/).org], ['epingleRivale', 2]);
   // (refondu à la décision 172 (c), point 3 : les deux couches disent à qui est la cellule ; forme d'avant de la Solidité : « tombe dans 2 pouls »)
-  const tombe = b.ecrits.filter(e => dit(e) === 'ta cellule tombe dans 2 pouls'); assert.equal(tombe.length, 2);
+  const tombe = b.ecrits.filter(e => dit(e) === 'Ta cellule tombe dans 2 pouls'); assert.equal(tombe.length, 2);
   for (const m of tombe) assert.equal(b.toucher([m.x, m.y]).etat.feuille.genre, 'rivale');
   assert.equal(feuille('Ton cœur a faim : il part manger').genre, 'coeur');
   assert.deepEqual([feuille('20 S').genre, feuille('20 S').numero], ['epingle', 3]);

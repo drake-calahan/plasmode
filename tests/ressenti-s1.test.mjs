@@ -215,7 +215,7 @@ test('S1 § 3.3 point 6 : une annonce prend la ligne du carnet tout de suite, 6 
 
 const contactAu = cellules => ({ contact: (x, y) => cellules.find(c => c[0] === x && c[1] === y)?.[2] ?? 0 });
 // (décision 155 e : une seule étiquette par combat, la plus proche de son terme, avec le nombre des autres ; forme d'avant, une
-// étiquette par grappe de même propriétaire : [[66, 52, 'ta cellule tombe dans 1 pouls', true], [67, 52, 'tombe dans 2 pouls', false]])
+// étiquette par grappe de même propriétaire : [[66, 52, 'Ta cellule tombe dans 1 pouls', true], [67, 52, 'tombe dans 2 pouls', false]])
 // (refondu à la décision 162 g : « usées au contact » sans Morsure posée ; forme d'avant : « 3 cellules mordues, dont 1 à toi, … »)
 // (refondu à la décision 172 (c), point 3, cahier du J3, § 0.54 : le combat dit à qui est ce qui s'use et contre quoi ;
 // forme d'avant : « 3 cellules usées au contact, dont 1 à toi, la première tombe dans 1 pouls »)

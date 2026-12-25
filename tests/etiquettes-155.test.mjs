@@ -37,12 +37,12 @@ test('155 e : un combat, une étiquette : cinq cellules mordues des deux côtés
 });
 
 test('155 e : une cellule seule garde son texte ; à terme égal, celle du joueur passe devant ; une cellule mordue sans terme proche compte sans parler ; deux combats éloignés ont chacun la leur', () => {
-  assert.deepEqual(tombes([[66, 52, 1]]).map(t => t.texte), ['ta cellule tombe dans 1 pouls contre Azur']);
-  assert.deepEqual(tombes([[67, 54, 2]]).map(t => t.texte), ['une cellule d\'Azur tombe dans 2 pouls']);
+  assert.deepEqual(tombes([[66, 52, 1]]).map(t => t.texte), ['Ta cellule tombe dans 1 pouls contre Azur']);
+  assert.deepEqual(tombes([[67, 54, 2]]).map(t => t.texte), ['Une cellule d\'Azur tombe dans 2 pouls']);
   assert.deepEqual(tombes([[67, 50, 2], [66, 52, 2]]).map(t => [t.x, t.y, t.soi]), [[66, 52, true]]);
   assert.deepEqual(tombes([[66, 52, 2], [67, 52, 9], [67, 53, 255]]).map(t => t.texte), ['1 cellule à toi et 1 d\'Azur s\'usent, une à toi tombe dans 2 pouls'], '255 : contact sans perte');
   assert.deepEqual(tombes([[67, 52, 9]]), [], 'rien ne tombe bientôt : rien ne s\'écrit');
-  assert.deepEqual(tombes([[66, 52, 3], [80, 60, 1]]).map(t => t.texte), ['une cellule d\'Azur tombe dans 1 pouls', 'ta cellule tombe dans 3 pouls contre Azur'], 'la plus pressée d\'abord');
+  assert.deepEqual(tombes([[66, 52, 3], [80, 60, 1]]).map(t => t.texte), ['Une cellule d\'Azur tombe dans 1 pouls', 'Ta cellule tombe dans 3 pouls contre Azur'], 'la plus pressée d\'abord');
 });
 
 test('155 e : l\'étiquette d\'un combat ne couvre ni ses cellules ni une épingle ; à l\'étroit elle se dit en court', () => {

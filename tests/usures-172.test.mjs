@@ -36,13 +36,13 @@ const LUS = [
   [21, 1489, ['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls']],                 // 2:29, « je n'étais pas sûr que ce soient les miennes »
   [21, 1580, ['2 cellules d\'Azur s\'usent contre toi, la première tombe dans 1 pouls']],                // 2:38
   [21, 1589, ['2 cellules d\'Azur mordues par toi, la première tombe dans 1 pouls']],                   // 2:38, sa Morsure vient d'être posée
-  [21, 3020, ['ta cellule tombe dans 2 pouls contre un reste d\'Azur']],                               // 5:02
+  [21, 3020, ['Ta cellule tombe dans 2 pouls contre un reste d\'Azur']],                               // 5:02
   [21, 3560, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 2 pouls']],     // 5:56
-  [22, 1530, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', 'ta cellule tombe dans 1 pouls contre un reste d\'Azur']],
-  [22, 1720, ['ta cellule tombe dans 1 pouls contre Azur', 'ta cellule tombe dans 3 pouls contre un reste d\'Azur']],
+  [22, 1530, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', 'Ta cellule tombe dans 1 pouls contre un reste d\'Azur']],
+  [22, 1720, ['Ta cellule tombe dans 1 pouls contre Azur', 'Ta cellule tombe dans 3 pouls contre un reste d\'Azur']],
   [22, 1740, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls']],     // 2:52 à 2:56, « je croyais ce bras mort sans danger »
   [22, 1790, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls']],     // 2:59
-  [22, 2670, ['ta cellule tombe dans 1 pouls contre un reste d\'Azur']],                               // 4:27, « contact avec un filament gris, je crois »
+  [22, 2670, ['Ta cellule tombe dans 1 pouls contre un reste d\'Azur']],                               // 4:27, « contact avec un filament gris, je crois »
   [22, 2750, ['2 cellules d\'Azur mordues par toi, la première tombe dans 1 pouls']],
 ];
 
@@ -63,8 +63,8 @@ test('172 (c) 3 : tout au long de ses mêlées, le nombre à toi, le nombre à e
       const t = m.tombes[0], dedans = perdent.filter(i => i % v.W >= t.x0 && i % v.W <= t.x1 && Math.floor(i / v.W) >= t.y0 && Math.floor(i / v.W) <= t.y1);
       const miennes = dedans.filter(i => v.proprio[i] === F.JOUEUR), siennes = dedans.filter(i => v.proprio[i] === AZUR), dit = net(t.texte), ou = `graine ${graine}, tic ${v.tic} : ${dit}`;
       vus++;
-      assert.equal(miennes.length, /ta cellule/.test(dit) ? 1 : Number(/(\d+) cellules? à toi/.exec(dit)?.[1] ?? 0), `${ou} : ${miennes.length} à toi`);
-      assert.equal(siennes.length, /une cellule d'Azur/.test(dit) ? 1 : Number(/(\d+)(?: cellules)? d'Azur/.exec(dit)?.[1] ?? 0), `${ou} : ${siennes.length} à elle`);
+      assert.equal(miennes.length, /Ta cellule/.test(dit) ? 1 : Number(/(\d+) cellules? à toi/.exec(dit)?.[1] ?? 0), `${ou} : ${miennes.length} à toi`);
+      assert.equal(siennes.length, /^Une cellule d'Azur/.test(dit) ? 1 : Number(/(\d+)(?: cellules)? d'Azur/.exec(dit)?.[1] ?? 0), `${ou} : ${siennes.length} à elle`);
       const touchent = miennes.flatMap(i => quiTouche(v, i, AZUR));
       if (miennes.length > 0 && siennes.length === 0 && touchent.length > 0) {
         const reste = touchent.every(j => estReste(v, j)); contre[reste ? 'reste' : 'Azur']++;
@@ -97,21 +97,21 @@ test('172 (c) 3 : les mots — à toi, à elle, des deux côtés, seule ; « mor
     [{ contact: SIENNES }, '3 cellules d\'Azur s\'usent contre toi, la première tombe dans 2 pouls', '3 d\'Azur s\'usent contre toi : 2 pouls'],
     [{ contact: [...PRES, ...SIENNES] }, '2 cellules à toi et 3 d\'Azur s\'usent, une à toi tombe dans 1 pouls', '2 à toi, 3 d\'Azur s\'usent : 1 pouls'],
     [{ contact: [[65, 52, 3], ...SIENNES] }, '1 cellule à toi et 3 d\'Azur s\'usent, une d\'Azur tombe dans 2 pouls', '1 à toi, 3 d\'Azur s\'usent : 2 pouls'],
-    [{ contact: [[66, 52, 2]] }, 'ta cellule tombe dans 2 pouls contre Azur', 'ta cellule contre Azur : 2 pouls'],
-    [{ contact: [[67, 52, 2]] }, 'une cellule d\'Azur tombe dans 2 pouls contre toi', 'une d\'Azur : 2 pouls'],
+    [{ contact: [[66, 52, 2]] }, 'Ta cellule tombe dans 2 pouls contre Azur', 'Ta cellule contre Azur : 2 pouls'],
+    [{ contact: [[67, 52, 2]] }, 'Une cellule d\'Azur tombe dans 2 pouls contre toi', 'une d\'Azur : 2 pouls'],
     // une Morsure ne se dit que du côté qu'elle mord : la tienne mord les siennes, la sienne mord les tiennes
     [{ contact: PRES, ...SIENNE }, '2 cellules à toi mordues par Azur, la première tombe dans 1 pouls', '2 à toi mordues par Azur : 1 pouls'],
     [{ contact: PRES, ...MIENNE }, '2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls'],
     [{ contact: SIENNES, ...MIENNE }, '3 cellules d\'Azur mordues par toi, la première tombe dans 2 pouls', '3 d\'Azur mordues par toi : 2 pouls'],
     [{ contact: SIENNES, ...SIENNE }, '3 cellules d\'Azur s\'usent contre toi, la première tombe dans 2 pouls', '3 d\'Azur s\'usent contre toi : 2 pouls'],
-    [{ contact: [[66, 52, 2]], ...SIENNE }, 'ta cellule mordue par Azur tombe dans 2 pouls', 'ta cellule mordue par Azur : 2 pouls'],
-    [{ contact: [[67, 52, 2]], ...MIENNE }, 'une cellule d\'Azur mordue par toi tombe dans 2 pouls', 'une d\'Azur mordue : 2 pouls'],
+    [{ contact: [[66, 52, 2]], ...SIENNE }, 'Ta cellule mordue par Azur tombe dans 2 pouls', 'Ta cellule mordue par Azur : 2 pouls'],
+    [{ contact: [[67, 52, 2]], ...MIENNE }, 'Une cellule d\'Azur mordue par toi tombe dans 2 pouls', 'une d\'Azur mordue : 2 pouls'],
     // contre un reste seulement si rien de vif ne touche ses cellules qui s'usent
     [{ contact: PRES, gris: [[67, 51], [67, 52], [67, 53]] }, '2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', '2 à toi contre un reste d\'Azur : 1 pouls'],
     [{ contact: PRES, gris: [[67, 51]] }, '2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls'],
-    [{ contact: [[66, 52, 2]], gris: [[67, 51], [67, 52], [67, 53]] }, 'ta cellule tombe dans 2 pouls contre un reste d\'Azur', 'ta cellule contre un reste : 2 pouls'],
+    [{ contact: [[66, 52, 2]], gris: [[67, 51], [67, 52], [67, 53]] }, 'Ta cellule tombe dans 2 pouls contre un reste d\'Azur', 'Ta cellule contre un reste : 2 pouls'],
     // une cellule qui ne touche plus rien de montré : elle tombe, sans adversaire inventé
-    [{ contact: [[58, 52, 2]] }, 'ta cellule tombe dans 2 pouls', 'ta cellule : 2 pouls'],
+    [{ contact: [[58, 52, 2]] }, 'Ta cellule tombe dans 2 pouls', 'Ta cellule : 2 pouls'],
   ];
   for (const [o, long, court] of cas) {
     assert.deepEqual(combatDe(o), [long, court]); conforme(long); conforme(court);
@@ -123,9 +123,9 @@ test('172 (c) 3 : à l\'étroit, le combat garde à qui et contre quoi ; sous la
   const v = lire({ contact: PRES }), c = cameraDe(v, 300, 640), [e] = poser(modeleDe(v), c).etiquettes.filter(q => q.genre === 'tombe');
   assert.equal(net(e.texte), '2 à toi s\'usent contre Azur : 1 pouls'); assert.equal(e.alerte, true, 'rouge : à toi');
   const seul = lire({ contact: [[66, 52, 2]], gris: [[67, 51], [67, 52], [67, 53]] }), [q] = poser(modeleDe(seul), cameraDe(seul, 260, 640)).etiquettes.filter(x => x.genre === 'tombe');
-  assert.equal(net(q.texte), 'ta cellule contre un reste : 2 pouls');
+  assert.equal(net(q.texte), 'Ta cellule contre un reste : 2 pouls');
   const dits = o => { const w = lire(o); return couchesJ2(w, { lentille: 2 }, cameraDe(w), { solidite: 2 }).solidite.tombe.map(t => net(t.texte)); };
-  assert.deepEqual([dits({ contact: [[66, 52, 2]] }), dits({ contact: [[67, 52, 2]] })], [['ta cellule tombe dans 2 pouls'], ['une cellule à elle tombe dans 2 pouls']]);
+  assert.deepEqual([dits({ contact: [[66, 52, 2]] }), dits({ contact: [[67, 52, 2]] })], [['Ta cellule tombe dans 2 pouls'], ['Une cellule à elle tombe dans 2 pouls']]);
 });
 
 const ordre = ({ o = 2, dabord = 0, servie = 1, tenues = 0, sans = 0, seuil = 1, reste = -1 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = tenues; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = seuil; l[16] = reste; return l; };

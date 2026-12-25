@@ -1,0 +1,127 @@
+// Tâche S1-2e (décision 172 c) : ce que les captures de la vraie page ont montré et que les essais ne voyaient pas (docs/v2/s1/captures/s1-2e/, ses deux
+// parties du § 4 de docs/v2/s1/neuf-s1-1-e.md rejouées à 1400 × 966 et à 390 × 844). Relevé avant : « Ton cœur a faim : il part vers ce qui te nourrit »
+// écrit sur le mot « vide » de son flocon (graine 21, 2:38 ; graine 22, 2:54) ; « Reste d'Azur » sans rien qui montre le reste ; « Ton corps a grandi de
+// 2 cellules : Entretien − 2 S », quand ses veines épaissies coûtaient ; « Rompu ici : usé au contact d'Azur » contre un reste gris ; au téléphone, « Tronc » et « Artère » par-dessus la cause.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/interface/lecteur-trame.js';
+import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerLentilles, etiquettesScene } from '../src/interface/lentilles.js';
+import { creerHud, disposition, modeleHud, pucesEcran } from '../src/interface/hud.js';
+import { trameEveil, segment } from './aides/eveil-trame.mjs';
+import { creerDocument, role } from './aides/dom.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { rejouerNeuf } from './aides/rejeu-neuf.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+
+const AZUR = 2, TAILLES = [[1400, 966], [390, 844]], net = t => t.replaceAll('\u00a0', ' ');
+const conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
+const coupent = (a, b) => Math.min(a.x + a.l / 2, b.x + b.l / 2) - Math.max(a.x - a.l / 2, b.x - b.l / 2) > 1 && Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2) > 1;
+/** La toile de la page à cette taille, comme principal.js la dessine : `dessiner(v, modèle)` rend la scène. */
+function toileDe([L, H], v) {
+  const d = disposition(L, H, { u1: true, j2: true }), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), toile = creerDocument().createElement('canvas');
+  redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 57, cy: 57.5, rayon: 50 });
+  toile.getContext('2d').measureText = t => ({ width: 8 * t.length });
+  const lentilles = creerLentilles({ toile, densite: () => 1 });
+  return { camera, d, ctx: toile.getContext('2d'), dessiner: (w, modele) => lentilles.dessiner(w, { lentille: 0 }, camera, { largeur: L, hauteur: H, echelle: d.e, u1: d.u1 === true, ressenti: modele }) };
+}
+/** Sa partie : le ressenti nourri à chaque tic depuis `de`, `voir(v, modèle)` tous les `pas` tics. */
+function suivre(graine, de, fin, pas, voir) {
+  const lecteur = F.creerLecteur(), r = creerRessenti();
+  rejouerNeuf(graine, { joueur: 'e', fin: fin + 1, suivre(m, P) {
+    if (m.tic - 1 < de) return;
+    const t = prendreTrame(P), v = lecteur.lire(t.buffer); r.trame(v);
+    if ((v.tic - de) % pas === 0) voir(v, r.modele);
+    rendreTrame(P, t.buffer);
+  } });
+}
+const motsDe = s => [...(s.fleche?.texte ? [s.fleche] : []), ...s.ressenti.etiquettes, ...(s.objectif && !s.objectif.etiquette.cachee ? [s.objectif.etiquette] : []), ...(s.azur && !s.azur.etiquette.cachee ? [s.azur.etiquette] : [])];
+
+test('captures s2e : aucun mot de la carte ne se pose sur le « vide » d\'un flocon, et la cause de la marche du cœur reste écrite', () => {
+  for (const [graine, de, fin] of [[21, 1500, 1900], [22, 1600, 2000]]) {
+    let pages = null; const vus = TAILLES.map(() => ({ vides: 0, marches: 0, dites: 0 }));
+    suivre(graine, de, fin, 10, (v, m) => {
+      pages ??= TAILLES.map(t => toileDe(t, v));
+      pages.forEach((p, k) => {
+        const s = p.dessiner(v, m), ou = `graine ${graine}, tic ${v.tic}, ${TAILLES[k].join(' × ')}`;
+        for (const f of s.flocons) if (f.mot !== null) { vus[k].vides++; const b = { x: f.x, y: f.y, l: f.motL, h: f.motH }; for (const e of motsDe(s)) assert.ok(!coupent(e, b), `${ou} : « ${net(e.texte)} » sur « vide »`); }
+        if (s.fleche?.trait) { vus[k].marches++; if (s.fleche.texte !== '') vus[k].dites++; }
+      });
+    });
+    for (const [k, o] of vus.entries()) { assert.ok(o.vides >= 15 && o.marches >= 10, `${graine} ${TAILLES[k]} ${JSON.stringify(o)}`); assert.ok(o.dites >= 0.9 * o.marches, `${graine}, ${TAILLES[k].join(' × ')} : dite ${o.dites} fois sur ${o.marches}`); }
+  }
+});
+
+test('captures s2e : un anneau gris montre le reste que le mot nomme, le mot caché ou dit par le combat compris', () => {
+  const p = { restes: 0, tus: 0 };
+  suivre(22, 1640, 1900, 10, (v, m) => {
+    const { dessiner, camera, ctx } = toileDe(TAILLES[0], v); ctx.appels.length = 0; const s = dessiner(v, m).ressenti;
+    assert.equal(s.restes.length, m.restes.length);
+    m.restes.forEach((o, k) => {
+      const c = versEcran(camera, o.x + 0.5, o.y + 0.5), a = s.restes[k]; p.restes++; if (!s.etiquettes.some(e => e.genre === 'reste')) p.tus++;
+      assert.ok(Math.hypot(a.x - c.x, a.y - c.y) < 1 && a.r >= 8, `tic ${v.tic}`);
+      assert.ok(ctx.appels.some(q => q[0] === 'arc' && Math.hypot(q[1] - c.x, q[2] - c.y) < 1 && q[3] === a.r), `tic ${v.tic} : tracé`);
+    });
+  });
+  assert.ok(p.restes >= 15 && p.tus >= 1, JSON.stringify(p));
+});
+
+test('captures s2e : dans ses deux parties, ce que l\'Économie dit d\'un Entretien qui monte est ce que la trame en montre (champ 29) : les veines ou les cellules, pour la moitié au moins', () => {
+  let dits = 0;
+  for (const [graine, fin] of [[21, 3600], [22, 3200]]) {
+    const pouls = [];
+    suivre(graine, 60, fin, 1, (v, m) => {
+      if (v.tic % 60 !== 59) return;
+      let n = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === F.JOUEUR) n++;
+      pouls.push({ n, total: -v.bilan[F.BI_ENTRETIEN], veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], tissu: v.tableauBord[F.TB_ENTRETIEN_TISSU] });
+      const g = m.gain, t = net(g.texte), ou = `graine ${graine}, tic ${v.tic} : « ${t} »`;
+      if (g.flocon || t === '' || g.t0 !== v.tic) return;
+      const p = pouls.at(-3), la = pouls.at(-1), dv = la.veines - p.veines, dt = la.tissu - p.tissu; dits++;
+      assert.ok(2 * (dv + dt) >= la.total - p.total, `${ou} : ${(dv + dt).toFixed(1)} S sur ${la.total - p.total}`);
+      const q = /^Ton corps a grandi de (\d+) cellules? : Entretien − (\d+) S par pouls$/.exec(t) ?? /^Tes veines ont épaissi(\d*) : Entretien − (\d+) S par pouls$/.exec(t);
+      assert.ok(q, ou); assert.equal(Number(q[2]), Math.round(la.total - p.total), ou);
+      if (q[1] !== '') { assert.ok(dt >= dv, ou); assert.equal(Number(q[1]), la.n - p.n, ou); } else assert.ok(dv > dt, ou);
+    });
+  }
+  assert.ok(dits >= 4, `${dits} fois`);
+});
+
+test('captures s2e : une rupture par l\'usure contre un reste gris le dit, sur la carte et au carnet ; contre une cellule vivante, « d\'Azur »', () => {
+  const lecteur = F.creerLecteur(), W = 104, CORPS = segment(48, 66, 52), i = 52 * W + 66;
+  const dit = gris => {
+    const r = creerRessenti(); const cellules = segment(67, 72, 52);
+    const v = lecteur.lire(trameEveil({ tic: 300, corps: CORPS.slice(0, -1), etrangers: cellules.map(([x, y]) => [x, y, AZUR]), j2: codeAzur(CORPS.length, cellules.length), evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.usure }] }));
+    for (const [x, y] of cellules) if (gris) v.cellules[F.CE_LARGEUR * (y * v.W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
+    r.trame(v); return [net(r.modele.ruptures[0].texte), net(r.annonces().find(a => /^rupture/.test(a.cle)).texte)];
+  };
+  assert.deepEqual(dit(false), ['Rompu ici : usé au contact d\'Azur', 'Rompu ici : usé au contact d\'Azur. Ce qui est au-delà n\'est plus relié à ton cœur.']);
+  assert.deepEqual(dit(true), ['Rompu ici : usé par un reste d\'Azur', 'Rompu ici : usé par un reste d\'Azur. Ce qui est au-delà n\'est plus relié à ton cœur.']);
+  for (const t of dit(true)) conforme(t);
+});
+
+test('captures s2e : au téléphone aussi, le nom d\'une structure qui apparaît ne se pose pas sur une cause ; sans place, il se cache', () => {
+  let causes = 0, temoins = 0, page = null;
+  suivre(22, 1500, 1800, 10, (v, m) => {
+    page ??= toileDe(TAILLES[1], v); const s = page.dessiner(v, m), E = etiquettesScene(s, []), dits = motsDe(s);
+    if (dits.length === 0) return;
+    causes++;
+    for (const [dx, dy] of [[0, 0], [6, -2], [-8, 1], [14, 3]]) {
+      const x = v.coeurs[F.CO_X] + dx, y = v.coeurs[F.CO_Y] + dy, sans = pucesEcran(v, [{ numero: 7, t: 1, rang: 0, nom: 'Tronc', x, y }], page.camera, [], [])[0];
+      const boite = b => ({ x: b.x + b.l / 2, y: b.y + b.h / 2, l: b.l, h: b.h });
+      if (sans && dits.some(e => coupent(boite(sans.boite), e))) temoins++;
+      for (const q of pucesEcran(v, [{ numero: 7, t: 1, rang: 0, nom: 'Tronc', x, y }, { numero: 8, t: 1, rang: 1, nom: 'Artère', x: x + 5, y: y + 2 }], page.camera, E, [])) for (const e of dits) assert.ok(!coupent(boite(q.boite), e), `tic ${v.tic} : « ${q.nom} » sur « ${net(e.texte)} »`);
+    }
+  });
+  assert.ok(causes >= 15 && temoins >= 15, `${causes}, ${temoins}`);
+});
+
+test('captures s2e : à l\'Économie, un flocon vide est une alerte ; un corps qui a grandi, une nouvelle : il n\'est pas écrit en rouge', () => {
+  const v = F.creerLecteur().lire(trameEveil({ tic: 300, bilan: { S: { revenu: 20, entretien: -16, pertes: -2 } } })), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
+  const d = disposition(1400, 966, { j2: true, u1: true }), doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true } }); hud.disposer(1400, 966, { u1: true });
+  const classe = gain => { hud.image(modeleHud({ vue: v, etat: {}, camera, disposition: d, notions: ['morsure'], gain })); return role(hud.racine, 'economie-cause').className; };
+  assert.equal(classe({ texte: 'Ton flocon de départ est vide : − 12 S par pouls', t0: 299, flocon: true }), 'cause alerte');
+  assert.equal(classe({ texte: 'Ton corps a grandi de 13 cellules : Entretien − 3 S par pouls', t0: 299, flocon: false }), 'cause');
+});

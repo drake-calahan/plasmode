@@ -1,6 +1,6 @@
 // Décision 172 (c), point 4 : un flocon vide se relie au gain. Le cinquième joueur neuf (docs/v2/s1/neuf-s1-1-e.md, § 6, défaut 8) a vu son gain tomber
 // à + 2 S à 2:42 (graine 21) et à − 9 S à 2:59 (graine 22) sans savoir que son flocon de départ venait de se vider, et à + 1 S à 4:06 (graine 21) en
-// accusant un cou trop mince, quand son corps avait grandi de treize cellules à nourrir. L'écran le dit désormais au carnet et à l'Économie, au pouls où
+// accusant un cou trop mince, quand sa Poussée avait épaissi ses veines. L'écran le dit désormais au carnet et à l'Économie, au pouls où
 // le gain baisse, avec le chiffre. Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,11 +44,13 @@ test('172 (c) 4 : ses deux parties — au pouls où son gain baisse, l\'Économi
   }
 });
 
-test('172 (c) 4 : graine 21, 4:06 — son gain tombe à + 1 S sans que son revenu baisse : son corps a grandi, l\'Économie dit de combien et ce qu\'il coûte', () => {
+// refondu à la même décision, après ses captures : la trame donne à part ce que coûtent les veines et le tissu (champ 29) ; sur les trois S de plus de 4:06,
+// deux viennent des veines et un tiers de S des treize cellules neuves. Forme d'avant : « Ton corps a grandi de 13 cellules : Entretien − 3 S par pouls »
+test('172 (c) 4 : graine 21, 4:06 — son gain tombe à + 1 S sans que son revenu baisse : ses veines ont épaissi, l\'Économie dit ce qu\'elles coûtent', () => {
   let gain = '', vus = [];
   suivre(21, 2461, (v, g, annonces, pouls) => { if (v.tic === 2460) { gain = g; vus = pouls.slice(-3); } });
-  const m = /^Ton corps a grandi de (\d+) cellules : Entretien − (\d+) S par pouls$/.exec(gain);
-  assert.ok(m, gain); assert.equal(Number(m[1]), vus[2].n - vus[0].n); assert.equal(Number(m[2]), Math.round(vus[0].entretien - vus[2].entretien));
+  const m = /^Tes veines ont épaissi : Entretien − (\d+) S par pouls$/.exec(gain);
+  assert.ok(m, gain); assert.equal(Number(m[1]), Math.round(vus[0].entretien - vus[2].entretien));
   conforme(gain);
 });
 
@@ -57,10 +59,11 @@ const FLOCON = { numero: 3, x: 30, y: 30, reste: 200, resteInitial: 200, tenu: 1
 function jouer(pouls, { depart = [{ numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299, tenu: 1, debit: 12 }], epuise = {}, debutTic = 59 } = {}) {
   const r = creerRessenti(), lecteur = F.creerLecteur(), dits = [];
   r.trame(lecteur.lire(trameEveil({ tic: debutTic - 58, gisements: [...depart, FLOCON] })));
-  pouls.forEach(({ revenu, entretien = -10, flocons = [...depart, FLOCON], corps }, k) => {
+  pouls.forEach(({ revenu, entretien = -10, flocons = [...depart, FLOCON], corps, veines = 6, tissu = 4 }, k) => {
     const tic = debutTic + 60 * k;
     if (epuise[k] !== undefined) r.trame(lecteur.lire(trameEveil({ tic: tic - 20, gisements: flocons, bilan: { S: { revenu: pouls[k - 1].revenu, entretien } }, evenements: [{ type: 'gisementEpuise', a1: epuise[k], a2: 0, a3: 0 }] })));
-    r.trame(lecteur.lire(trameEveil({ tic, gisements: flocons, bilan: { S: { revenu, entretien, surplus: revenu + entretien } }, ...(corps ? { corps: goutte(52, 52, corps) } : {}) })));
+    const v = lecteur.lire(trameEveil({ tic, gisements: flocons, bilan: { S: { revenu, entretien, surplus: revenu + entretien } }, ...(corps ? { corps: goutte(52, 52, corps) } : {}) }));
+    v.tableauBord[F.TB_ENTRETIEN_VEINES] = veines; v.tableauBord[F.TB_ENTRETIEN_TISSU] = tissu; r.trame(v);
     dits.push([net(r.modele.gain.texte), r.annonces().filter(a => a.cle === 'gain').length]);
   });
   return dits;
@@ -83,14 +86,19 @@ test('172 (c) 4 : un autre flocon se dit par sa direction ; rien sans baisse du 
   for (const t of ['Ton flocon vers le nord-ouest est vide : − 9 S par pouls', 'Ton flocon sous ton cœur est vide : − 12 S par pouls']) conforme(t);
 });
 
-test('172 (c) 4 : le corps qui a grandi ne se dit que s\'il explique la baisse, 12 s après elle, et jamais à la place d\'un flocon vide encore écrit', () => {
-  const la = (revenu, entretien, corps) => ({ revenu, entretien, corps }), avant = [la(24, -10, 40), la(24, -10, 40)], dits = (...p) => jouer([...avant, ...p]).map(d => d[0]);
-  assert.deepEqual(dits(...Array(5).fill(la(24, -14, 52))).slice(2), Array(4).fill('Ton corps a grandi de 12 cellules : Entretien − 4 S par pouls').concat(''));
-  assert.equal(dits(la(18, -11, 52))[2], '', 'le revenu a baissé bien plus que l\'Entretien n\'a monté'); assert.equal(dits(la(24, -14, 40))[2], '', 'le corps n\'a pas grandi');
-  assert.equal(dits(la(24, -12, 52))[2], '', 'deux S de moins : trop peu pour le dire');
+// refondu avec lui (champ 29) : avant, « grandi » se disait dès que le nombre de cellules montait (2 cellules pour 2 S, graine 21, 5:53)
+test('172 (c) 4 : ce qui a grandi, veines ou cellules, ne se dit que s\'il explique la baisse, 12 s après elle, et jamais à la place d\'un flocon vide encore écrit', () => {
+  const la = (revenu, entretien, corps, veines = 6, tissu = 4) => ({ revenu, entretien, corps, veines, tissu }), avant = [la(24, -10, 40), la(24, -10, 40)], dits = (...p) => jouer([...avant, ...p]).map(d => d[0]);
+  const GRANDI = 'Ton corps a grandi de 12 cellules : Entretien − 4 S par pouls', EPAISSI = 'Tes veines ont épaissi : Entretien − 4 S par pouls';
+  assert.deepEqual(dits(...Array(5).fill(la(24, -14, 52, 7, 7))).slice(2), Array(4).fill(GRANDI).concat(''));
+  assert.equal(dits(la(24, -14, 52, 9, 5))[2], EPAISSI, 'les veines y sont pour plus que les cellules'); assert.equal(dits(la(24, -14, 38, 9, 5))[2], EPAISSI, 'même si le corps a perdu deux cellules');
+  assert.equal(dits(la(24, -14, 52, 6.5, 5))[2], '', 'veines et cellules neuves n\'en coûtent que 1,5 : une autre cause, qui ne se devine pas');
+  assert.equal(dits(la(18, -11, 52, 6.2, 4.8))[2], '', 'le revenu a baissé bien plus que l\'Entretien n\'a monté'); assert.equal(dits(la(24, -14, 40, 6.5, 7.5))[2], '', 'le corps n\'a pas grandi');
+  assert.equal(dits(la(24, -12, 52, 6, 6))[2], '', 'deux S de moins : trop peu pour le dire');
   const D = { numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299, tenu: 1, debit: 12 };
-  const deux = jouer([...avant, { ...la(12, -10, 40), flocons: [vide(D), FLOCON] }, { ...la(12, -15, 60), flocons: [vide(D), FLOCON] }], { epuise: { 2: 0 } });
-  assert.match(deux[3][0], DEPART); assert.equal(jouer([la(12, -10, 40), la(12, -10, 40), la(12, -15, 60)])[2][0], 'Ton corps a grandi de 20 cellules : Entretien − 5 S par pouls');
+  const deux = jouer([...avant, { ...la(12, -10, 40), flocons: [vide(D), FLOCON] }, { ...la(12, -15, 60, 6, 9), flocons: [vide(D), FLOCON] }], { epuise: { 2: 0 } });
+  assert.match(deux[3][0], DEPART); assert.equal(jouer([la(12, -10, 40), la(12, -10, 40), la(12, -15, 60, 6, 9)])[2][0], 'Ton corps a grandi de 20 cellules : Entretien − 5 S par pouls');
+  for (const t of [GRANDI, EPAISSI]) conforme(t);
 });
 
 test('172 (c) 4 : l\'Économie écrit la cause sous le gain, à ses deux tailles', () => {
