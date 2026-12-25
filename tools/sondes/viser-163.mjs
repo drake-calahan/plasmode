@@ -332,7 +332,8 @@ export default async function (api) {
       const r = await lire(`JSON.stringify(${RELEVE})`), d = await lire('JSON.stringify((d => d === null ? [] : [...d.rectangles.map(q => ({ role: "carte : " + q.texte, x: q.x, y: q.y, l: q.l, h: q.h })), ...d.mots.map(m => ({ role: "carte : " + m.texte, x: m.x - m.l / 2, y: m.y - m.h / 2, l: m.l, h: m.h }))])(window.__v2.dessins()))');
       // (les boîtes que RELEVE ne connaît pas : la question, la bande de l'aperçu, les puces d'une feuille)
       const autres = await lire('JSON.stringify([...document.querySelectorAll(\'[data-role="question"], [data-role="fantome"], [data-role="puces"] button\')].map(e => [e, e.getBoundingClientRect()]).filter(([e, q]) => q.width > 0 && getComputedStyle(e).visibility !== "hidden").map(([e, q]) => ({ role: e.dataset.role ?? "puce " + e.textContent.trim(), x: q.x, y: q.y, l: q.width, h: q.height })))');
-      const textes = [...r.places, ...autres, ...d];
+      // (un nom dont la structure est hors de la vue garde une boîte hors de l'écran : seul ce qui est dans la fenêtre se lit)
+      const dansLaVue = q => q.x < taille[0] && q.y < taille[1] && q.x + q.l > 0 && q.y + q.h > 0, textes = [...r.places, ...autres, ...d].filter(dansLaVue);
       dire({ mode, nom, ecran: taille.join('x'), places: r.places.length, surLaCarte: d.length, couvre: chevauchements(textes), coupes: r.coupes, erreurs: await erreurs(), etat: await etat() });
     };
     const annuler = async () => { await echap(); if (await milieu('[data-role="annuler-ordre"]') !== null) await presser('[data-role="annuler-ordre"]'); };

@@ -109,6 +109,7 @@ const MUTATIONS = [
   ['V21', 'au portrait, « Ton cœur ne reçoit rien » s\'écrit sur « Sort d\'Azur »', LE, 'if (annonces.length > 0) cederAuxAnnonces(sortie, annonces, echelle);', '', captures],
   ['V22', 'une étiquette sans place reste sous la feuille', LE, 'if (ecarter(E, F, n, AUCUNE_BOITE, pas) && !sousPlace(E, eviter)) F[n++] = E;', 'if (ecarter(E, F, n, AUCUNE_BOITE, pas)) F[n++] = E;', captures],
   ['V23', 'les panneaux ne se mesurent pas pour les mots de la carte', HU, 'm.motsCarte = etiquettes.length > 0;', 'm.motsCarte = false;', captures],
+  ['V24', 'au portrait, l\'étiquette de l\'objectif reste sous la feuille', LE, 'if (sousPlace(E, eviterBulle)) E.cachee = true;', '', captures],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
