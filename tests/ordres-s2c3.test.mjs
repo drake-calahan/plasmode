@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as TEXTES from '../src/interface/textes/ordres.js';
 import { texteGeste, texteRefus } from '../src/interface/textes/ressenti.js';
-import { COMMANDES, RAISONS, CAUSES_RELIER } from '../src/interface/lecteur-trame.js';
+import { COMMANDES, RAISONS, CAUSES_RELIER, GENRES_ANNONCE } from '../src/interface/lecteur-trame.js';
 import { apercuRelier, RELIER_MAX } from '../src/interface/relier.js';
 import { refusPoussee, refusTenir, JAMAIS } from '../src/interface/offre.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
@@ -20,6 +20,7 @@ import { PRIX_PAS_COEUR } from '../src/logique/coeur.js';
 import { corpsAtteint } from '../src/interface/selection.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { banc, resume, TOUT, NU, CORPS_NU } from './aides/ordres-s2c1.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
 import { bancBras, relier, relierPose, mur, DEUX_BRAS, DETACHES, HAUT, BAS, MILIEU } from './aides/relier-s2c3.mjs';
 
 const W = 104, net = t => ((t ?? null) === null ? null : t.replaceAll('\u00a0', ' ').replaceAll('’', '\''));
@@ -261,6 +262,24 @@ test('161 (b), 164 (h) : l\'aperçu du Cœur ouvert, sa destination reste marqu�
   assert.equal(o.eclairees, null, 'la destination choisie, les autres cellules s\'éteignent');
   assert.deepEqual([ouvrir(5).demande, toile(b).ordres.bulle], [null, null], 'refusée, elle ne se marque pas');
   ouvrir(0); assert.ok(b.ctl.bouton('confirmer')); b.trame({}); assert.deepEqual([toile(b).ordres.demande, toile(b).ordres.bulle], [null, null]);
+});
+
+// (vraie page de S1-2c3, Le détour) viser le bras que le scalpel va couper est le geste que l'écran propose : l'anneau et la plaque de l'annonce,
+// tracés par-dessus la toile, barraient la bulle (« Trop loin : 38 cellules » illisible)
+test('161 (i) : la bulle d\'un ordre visé dans l\'anneau du scalpel se pose au-dessus ou au-dessous de lui et de sa plaque, jamais dessous eux', () => {
+  const peinte = (cible, armer) => {
+    const b = bancBras(), i = HAUT[1] * W + HAUT[0];
+    b.trame({ tic: 300, j2: { ...codeAzur(60, 13), annonces: [[GENRES_ANNONCE.prelevement, 280, 420, 480, 0, ...HAUT, 3, i, i + 1, i + 2, 0]] } });
+    armer(b); b.survol(cible);
+    const s = scene(b.vue, b.etat(), b.camera, { mesurer: t => 7 * t.length, sortie: {}, u1: true });
+    return { B: s.ordres.bulle, Z: s.menaces[0].zone };
+  };
+  const coupent = ({ B, Z }) => Math.abs(B.x - Z.x) < (B.l + Z.l) / 2 && Math.abs(B.y - Z.y) < (B.h + Z.h) / 2;
+  for (const armer of [b => b.ordre('coeur'), b => b.ordre('relier'), b => { b.ordre('relier'); b.clic(BAS); }]) {
+    const p = peinte(HAUT, armer); assert.ok(p.B !== null); assert.equal(coupent(p), false, JSON.stringify(p));
+    assert.ok(Math.abs(p.B.y - p.Z.y) < p.Z.h / 2 + p.B.h + 12, 'elle reste contre lui');
+  }
+  const loin = peinte(BAS, b => b.ordre('coeur')); assert.equal(coupent(loin), false);
 });
 
 test('161 (b) : les nombres que les mots de Relier et du Cœur disent sont ceux de la règle', () => {
