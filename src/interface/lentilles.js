@@ -23,7 +23,7 @@ import {
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
-import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, aFaim, COEUR_SANS_SUCRE, rnd, nomStructure } from './textes/eveil.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, aFaim, COEUR_SANS_SUCRE, COEUR_FAIM_COURT, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
@@ -68,7 +68,7 @@ function travail(sortie) {
       reserve: { taches: [], flocons: [], epingles: [], zones: [], marques: [], coeurs: [], cotes: [], contours: [], etiquettes: [] },
       nCotes: 0, nEtiquettes: 0, nFaits: 0, nContours: 0,
       // la flèche : son trait brisé, `pas` segments par les points (px, py), de (x0, y0) à (x1, y1), et la place de son étiquette (x, y : le centre ; l × h)
-      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false, repu: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE, pas: 0, px: new Float64Array(PAS_FLECHE + 1), py: new Float64Array(PAS_FLECHE + 1) },
+      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false, repu: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE, lCourt: 0.5, pas: 0, px: new Float64Array(PAS_FLECHE + 1), py: new Float64Array(PAS_FLECHE + 1) },
       ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, texte: ETIQUETTES.appel },
       etiquettes: { posees: [], cachees: [] },
       p: { x: 0, y: 0 }, q: { x: 0, y: 0 },
@@ -240,6 +240,9 @@ function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affa
   f.x0 = px; f.y0 = py; f.x1 = px; f.y1 = py; f.trait = n > 0; f.pas = n; X[0] = px; Y[0] = py;
   f.texte = enPlace ? COEUR_SANS_SUCRE : n > 0 ? TEXTE_FAIM_VERS : affame ? TEXTE_FAIM : TEXTE_CHERCHE;
   f.l = mesurer(f.texte); f.h = HAUTEUR_ETIQUETTE;
+  // plus court au portrait d'un téléphone, et là où le long ne trouve pas de place (poserFleche)
+  f.lCourt = n > 0 ? mesurer(COEUR_FAIM_COURT) : 0;
+  if (n > 0 && 3 * f.l > 2 * camera.largeurEcran) { f.texte = COEUR_FAIM_COURT; f.l = f.lCourt; }
   // la boîte du trait : l'étiquette se pose au-dessus ou au-dessous d'elle, jamais sur lui, du côté où est le cœur
   let gauche = px, droite = px, haut = py, bas = py, cx = hx, cy = hy, long = 0;
   for (let k = 0; k < n; k++) {
@@ -615,6 +618,14 @@ function ecarter(o, F, n, B, pas) {
   if (Math.abs(dy) >= Math.abs(dx)) o.y += dy >= 0 ? pas : -pas; else o.x += dx >= 0 ? pas : -pas;
   return premiereCoupee(o, F, n, B) < 0;
 }
+// (décision 172 c, point 6) l'étiquette du cœur en marche devant les plus fortes et le bandeau : sans place, elle essaie en plus court
+function poserFleche(f, F, n, eviter, pas) {
+  const x = Math.round(f.x) | 0, y = Math.round(f.y) | 0;
+  if (ecarter(f, F, n, AUCUNE_BOITE, pas) && !sousPlace(f, eviter)) return true;
+  if (f.lCourt === 0 || f.texte === COEUR_FAIM_COURT) return false;
+  f.texte = COEUR_FAIM_COURT; f.l = f.lCourt; f.x = x; f.y = y;
+  return ecarter(f, F, n, AUCUNE_BOITE, pas) && !sousPlace(f, eviter);
+}
 // les chiffres de la lentille (E : { posees, cachees }) devant les fortes et les puces : chacun s'écarte ou se cache
 function cederChiffres(E, F, n, B, pas) {
   const P = E.posees, C = E.cachees;
@@ -704,7 +715,7 @@ function prioritesDans(s, t, echelle, carnet, camera, eviter, combats, annonces)
   }
   const f = s.fleche;
   if (f !== null && f.texte !== '') {
-    if (ecarter(f, F, n, AUCUNE_BOITE, pas) && !sousPlace(f, eviter)) F[n++] = f;
+    if (poserFleche(f, F, n, eviter, pas)) F[n++] = f;
     else { f.texte = ''; f.l = 0; if (!f.trait) s.fleche = null; }
   }
   const a = s.azur;

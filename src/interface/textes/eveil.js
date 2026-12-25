@@ -392,6 +392,8 @@ export function phraseCauseU1(cause) {
  * COEUR_CHERCHE (décision 163 k). */
 export const COEUR_CHERCHE = 'Ton cœur cherche à manger';
 export const etiquetteFaim = (vers, affame = true) => (vers ? 'Ton cœur a faim : il part vers ce qui te nourrit' : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
+/** (Décision 172 c, point 6) La même, quand elle prendrait plus des deux tiers de la largeur de l'écran (au portrait d'un téléphone). */
+export const COEUR_FAIM_COURT = 'Ton cœur a faim : il part manger';
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 
