@@ -43,8 +43,9 @@
 // 0 (décision 162 du J3). là où l'écran dit ce que mange son cœur (champ 51), l'étape 0 est tout son plan, avec 7 : les étapes 2 à 8 parlent
 //    de la brèche et du cœur de départ, qu'Azur quitte (à la graine 5 il coupait encore la brèche, 300 cellules contre 100, sans aller à son
 //    cœur). Au tic 0, l'odeur riche et les deux odeurs les plus proches de son cœur. Puis, dans cet ordre, tant qu'il a des jetons : trancher
-//    le bras qui le nourrit (coupe-affame.js) dès qu'un trait est à portée ; prendre les flocons qu'elle visera, du plus proche d'elle au
-//    plus loin ; s'approcher de ce bras ; et si aucun trait ne peut l'affamer (posée sur son flocon, ou perdue de vue), aller au bord de
+//    le bras qui le nourrit (coupe-affame.js) dès qu'un trait est à portée ; s'approcher de ce bras (décision 171 ; avant, après les flocons :
+//    chaque jeton rendu y repartait) ; prendre les flocons qu'elle visera, du plus proche d'elle au plus loin ; et si aucun trait ne peut
+//    l'affamer (posée sur son flocon, ou perdue de vue), aller au bord de
 //    son cœur et mordre ses voisines. Avant, il attendait à la brèche : il gagnait parce qu'elle mourait de faim toute seule.
 // Le cœur d'Azur : la trame ne le marque pas avant le champ 51 ; le Scripté le lit dans ses options (`coeurAzur`, le départ de la rivale
 // dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
@@ -212,9 +213,9 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   if (vu >= 0) memoire.coeurAzur = { x: vu % W, y: (vu - (vu % W)) / W };
   const coeur = memoire.coeurAzur, bras = coupeQuiAffame(vue, vu, distances);
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
+  if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) libres--;
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
-  if (bras.lieu >= 0) { if (libres > 0 && !memoire.sansCoupe) demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS); }
-  else if (bras.coupe === null && bras.etat !== 'affame') presser(vue, distances, sortie, memoire, coeur, libres);
+  if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser(vue, distances, sortie, memoire, coeur, libres);
 }
 // 7. son cœur à merci : traiter, une fois
 function traiter(vue, sortie, memoire) {

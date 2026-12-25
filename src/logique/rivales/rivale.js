@@ -55,10 +55,9 @@
 //
 // Décision 171 (sprint S1, cahier du J3 § 0.53), sous la même donnée : trois Appels puis attendre ne gagnent plus. (a) La hâte : un autre
 // organisme appelle sur un flocon de son côté (plus près d'un cœur d'elle que de tout cœur de lui) et elle en a moins de CONDUITE.sources sous
-// le corps de son cœur : un flocon vaut pour elle ce qu'il contient, comme affamée. (b) La reprise : une cellule d'un autre ferme un pas en
-// diagonale de son bras, et plus de CONDUITE.bouchee est au-delà : la coupe de ce pas passe avant tout ; annoncée comme toute coupe ; sans
-// Appel disponible, elle lève l'épingle la plus loin de son cœur. (c) L'Appel gardé : servie par CONDUITE.sources flocons ou plus, elle ne pose
-// d'Appel que s'il lui en reste un autre de disponible.
+// le corps de son cœur : un flocon vaut pour elle ce qu'il contient, comme affamée. (c) L'Appel gardé : servie par CONDUITE.sources flocons ou
+// plus, elle ne pose d'Appel que s'il lui en reste un autre de disponible. (b), rouvrir d'une coupe un bras fermé, a été écrite, mesurée sans
+// effet et retirée (docs/v2/s1/lot-171.md).
 
 import { facteurFront } from './front-commun.js';
 import { DONNEES_RIVALES } from './donnees.js';
@@ -76,7 +75,7 @@ import { creerMonde, ORGANISMES_MAX } from '../monde.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
-import { appelerEpingle, leverEpingle, TYPE_GISEMENT } from '../intention.js';
+import { appelerEpingle, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
 import { couperDuGue } from '../coupe.js';
 import { proposerTroc, satisfactionOrganisme } from '../troc.js';
@@ -93,9 +92,9 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
  * `ecart` : les cellules entre deux de ses épingles. (Décision 164 c) Coupée, elle a faim aussi : `perte`, ce qu'une baisse en une fois lui
  * prend au moins, en S (et plus de la moitié de ses vivres) ; `regain`, ce qu'elle doit regagner sur son plus bas pour ne plus l'avoir.
  * (Décision 171) `sources` : les flocons sous le corps de son cœur en dessous desquels un Appel de l'autre la presse, à partir desquels elle
- * garde un Appel ; `cote` : les cellules autour d'un flocon où une épingle l'appelle ; `reprise` : l'utilité d'une reprise, plus ses vivres.
+ * garde un Appel ; `cote` : les cellules autour d'un flocon où une épingle l'appelle.
  */
-export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100, sources: 2, cote: 3, reprise: 10000 });
+export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100, sources: 2, cote: 3 });
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
@@ -289,7 +288,7 @@ function calculerCandidats(monde, o) {
   // (lot R7, partie 2 § 3.5 : sous Pacte avec le joueur, ni Morsure ni coupe étrangère sur lui, ni Appel de gisement sur un
   // gisement où il a une cellule)
   const pacte = sousPacte(monde, o);
-  // (décision 171 c : servie, elle garde un Appel de côté pour une reprise ou une riposte)
+  // (décision 171 c : servie, elle garde un Appel de côté pour une riposte)
   const garde = reglee && !faim && jetonsDisponibles(org) < 2 && servie(monde, org, corps);
   // Appels
   if (libre && !garde && notionOuverte(monde, 'appel')) {
@@ -381,8 +380,6 @@ function calculerCandidats(monde, o) {
       cand.x1 = T.pX1[p]; cand.y1 = T.pY1[p];
     }
   }
-  // (décision 171 b) la reprise : la coupe qui rouvre son bras, même sans Appel disponible (agir en lève un)
-  if (reglee && notionOuverte(monde, 'coupe') && !enAttente(org, G.coupeEtrangere)) reprendre(monde, org, T, corps, pacte);
   // Poussée : sur chacune de ses épingles d'Appel
   if (libre && notionOuverte(monde, 'poussee') && !enAttente(org, G.poussee) && !pousseeEnCours(monde, o) && tresorS(org) >= 1) {
     const I = E.intentions;
@@ -408,10 +405,8 @@ function calculerCandidats(monde, o) {
     }
   }
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
-  if (reglee) {
-    if (faim || (!servie(monde, org, corps) && pressee(monde, org))) affamer(monde, T);
-    for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (c.genre === G.coupeEtrangere && c.valeur > 0) c.U = CONDUITE.reprise + c.valeur; }
-  }
+  // (décision 171 a) un Appel de l'autre sur un flocon de son côté la presse comme la faim
+  if (reglee && (faim || (!servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);
   // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
   // ses parts, son prix la somme de leurs prix
   if (T.n < CANDIDATS_MAX && candidatRaid(monde, o, T.candidats[T.n], g, jetonsDisponibles(org))) { const c = T.candidats[T.n++]; utiliteDans(c, g, w); }
@@ -549,36 +544,6 @@ function loinDuCoeur(monde, org, x, y) {
   }
   return m;
 }
-/**
- * (Décision 171 b) La reprise de org : un pas en diagonale du corps de son cœur (`corps`) vers une cellule d'elle d'un autre corps, sans pierre
- * aux coins, un coin tenu par un autre organisme (coeur.js, composerCorps : c'est ce qui le ferme). Un seul candidat, coupe étrangère de
- * ce pas, celui dont le corps d'au-delà a le plus de réserve sous lui, plus d'une bouchée ; `valeur` : cette réserve.
- */
-function reprendre(monde, org, T, corps, pacte) {
-  const { L, proprio, voisin, pasX, pasY, mur } = monde, et = monde.corps, o = org.id, Gs = monde.etat.gisements;
-  if (corps === 0) return;
-  let bi = -1, bj = -1, bq = 0, bv = CONDUITE.bouchee;
-  for (let a = 0; a < org.n; a++) {
-    const i = org.liste[a]; if (et[i] !== corps) continue;
-    for (let d = 0; d < 8; d++) {
-      const j = i + voisin[d]; if (proprio[j] !== o || et[j] === corps || et[j] === 0) continue;
-      const ca = i + pasX[d], cb = i + pasY[d]; if (mur[ca] !== 0 || mur[cb] !== 0) continue;
-      const pa = proprio[ca], pb = proprio[cb], q = pa !== 0 && pa !== o ? pa : pb !== o ? pb : 0; if (q === 0 || (pacte && q === 1)) continue;
-      let v = 0; for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0) v += sousElle(monde, Gs[k], o, et[j]);
-      if (v > bv) { bv = v; bi = i; bj = j; bq = q; }
-    }
-  }
-  if (bi < 0) return;
-  const c = ajouter(T, G.coupeEtrangere, bq, bi % L, (bi - bi % L) / L, bi); if (!c) return;
-  c.x1 = bj % L; c.y1 = (bj - bj % L) / L; c.valeur = bv;
-}
-// (décision 171 b) lève l'épingle de org la plus loin de son cœur (la première, à égalité)
-function leverLaPlusLoin(monde, org) {
-  const I = org.etat.intentions; let n = -1, m = -1;
-  for (let a = 0; a < I.length; a++) { const d = loinDuCoeur(monde, org, I[a].x, I[a].y); if (d > m) { m = d; n = I[a].n; } }
-  if (n >= 0) leverEpingle(monde, org, n);
-}
-
 /**
  * (Décisions 162 c et 163 f) Les vivres de org : la réserve sous le corps qui porte son cœur le moins nourri, tous gisements et
  * nutriments, en unités. Un lambeau tranché n'y compte pas.
@@ -1021,8 +986,6 @@ function agir(monde, org, k, sortie, off, T) {
       const l = telegraphier(monde, org, k.genre, k.x, k.y, k.cible, k.x1, k.y1, k.genre === G.coupeEtrangere && estActeGue(k.acte) ? k.acte : 0);
       if (l === null) { if (ecrit) sortie[off] = 0; return 0; }
       if (ecrit) sortie[off + 4] = l.tEffet;
-      // (décision 171 b : une reprise sans Appel disponible ; l'épingle levée, son Appel revient à l'échéance)
-      if (k.genre === G.coupeEtrangere && conduite(monde) && jetonsDisponibles(org) < 0) leverLaPlusLoin(monde, org);
       break;
     }
     default: break;
