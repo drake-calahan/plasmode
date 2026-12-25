@@ -75,11 +75,11 @@ export function creerJuge(m) {
   } };
 }
 
-/** Une partie rejouée : { tranches: [{ n, t, regle|droite, juge, ecran }], neufs, tics, courts, montres }. */
-export function jugerPartie(graine, ordres) {
+/** Une partie rejouée, jusqu'au tic `fin` au plus : { tranches: [{ n, t, regle|droite, juge, ecran }], neufs, tics, courts, montres }. */
+export function jugerPartie(graine, ordres, fin = Infinity) {
   const P = creerPartie(lireLieu('contact'), { graine, journal: ordres }), m = mondeDe(P), J = creerJuge(m), lecteur = creerLecteur(), r = creerRessenti();
   const R = { tranches: [], neufs: {}, tics: {}, courts: [], montres: 0 }, T = new Map(), M = new Map(), vu = (o, c, v) => { const q = o[c] ??= [0, 0]; q[0]++; if (!v) q[1]++; };
-  while (avancerPartie(P, 1) !== 0) {
+  while (m.tic <= fin && avancerPartie(P, 1) !== 0) {
     if (!m.organismes[1]) break;
     const S = J.suivre(), t = prendreTrame(P), v = lecteur.lire(t.buffer); r.trame(v); const E = new Map((r.modele.arrets ?? []).map(a => [a.numero, a])); rendreTrame(P, t.buffer);
     for (const [n, s] of S) {

@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche S1-2e, « les causes » (décision 172 c, cahier du J3, § 0.54 ; docs/v2/s1/lot-s1-2e.md), sur le modèle de
-// mutations-s2c2.mjs ; D : les mots de la décision 181 ; E : la décision 184. Relevé : docs/v2/s1/releves/s2e-mutations.jsonl.
+// mutations-s2c2.mjs ; D : les mots de la décision 181 ; E : la décision 184 ; F : la décision 183. Relevé : docs/v2/s1/releves/s2e-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-s2e.mjs <copie> [--json] [--seules=P1,R4,…]
 //         node tools/sondes/mutations-s2e.mjs <dépôt> --verifier [--json]
@@ -13,8 +13,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', CP = 'src/logique/coupe.js', TA = 'src/logique/trame.js', HU = 'src/interface/hud.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js';
 const LU = 'src/interface/lumiere-lame.js', OF = 'src/interface/offre.js', BA = 'src/interface/barre.js', CT = 'src/interface/controle.js', J2 = 'src/interface/ecran-j2.js', VE = 'src/interface/vue-ecran.js';
-const EV = 'src/interface/textes/eveil.js', TR = 'src/interface/textes/ressenti.js', OR = 'src/interface/textes/ordres.js', PO = 'src/interface/portee-morsure.js';
-const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], causes = ['tests/causes-184.test.mjs'], captures = ['tests/captures-s2e.test.mjs'];
+const EV = 'src/interface/textes/eveil.js', TR = 'src/interface/textes/ressenti.js', OR = 'src/interface/textes/ordres.js', PO = 'src/interface/portee-morsure.js', AR = 'src/interface/arret.js', PR = 'src/jeu/principal.js';
+const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], causes = ['tests/causes-184.test.mjs'], arret = ['tests/arret-183.test.mjs'], captures = ['tests/captures-s2e.test.mjs'];
 const large = ['tests/lentilles.test.mjs', 'tests/etiquettes-163.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -54,7 +54,7 @@ const MUTATIONS = [
   ['U3', 'ta Morsure mord tes cellules', RE, 'if ((bras[j] & (1 << o)) !== 0) face.mord = true;', 'if (((bras[j] & (1 << o)) | (vue.porteeLame[j] & PL_BRAS)) !== 0) face.mord = true;', usures],
   ['U4', 'ce qui use Azur ne se dit pas « contre toi »', RE, 'contreMoi: face.moi', 'contreMoi: false', usures],
   ['U5', 'une épingle « s\'use dans 0:00 »', TR, '${tics >= 10 ? ` dans ${duree(tics)}` : \'\'}', ' dans ${duree(tics)}', usures],
-  ['U6', 'une Route qui s\'use se dit « Ton Appel »', RE, 'const use = sUse ? suse(O[b + OR_RESTE], E[e + EP_TYPE]) : null', 'const use = sUse ? suse(O[b + OR_RESTE]) : null', usures],
+  ['U6', 'une Route qui s\'use se dit « Ton Appel »', RE, 'use: dans === null ? null : suse(dans, type, mot)', 'use: dans === null ? null : suse(dans, undefined, mot)', usures],
   ['U7', 'à l\'étroit, le combat n\'a pas de mot plus court', RE, 'court: combat(dit, true), soi', 'court: combat(dit), soi', usures],
   ['U8', 'sous la lentille Solidité, une cellule d\'Azur est à toi', LE, 'tombeDans(nb[k], vue.proprio[i] === JOUEUR)', 'tombeDans(nb[k])', usures],
   ['U9', 'deux rivales à la fois : la dernière lue est accusée seule', RE, '      face.org = face.org === 0 || face.org === o ? o : -1;\n', '      face.org = o;\n', usures],
@@ -137,6 +137,33 @@ const MUTATIONS = [
   ['E21', 'le bouton gris conseille toujours le bras d\'une Morsure (X15)', HU, 'texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue))', 'texteRefus(commande, raison, seuilPoussee, true)', causes],
   ['E22', 'est et sud échangés dans « Ton flocon vers… » (X17)', TR, 'const d = direction(dx, dy); return `Ton flocon', 'const d = direction(dy, dx); return `Ton flocon', causes],
   ['E23', 'la lumière de la Lame garde le tic d\'avant (X19)', LU, 'M.tic !== vue.tic || ', '', causes],
+  // F : ce qui arrête un Appel (décision 183)
+  ['F1', 'la cause se dit dès que le bras marque le pas', AR, 'O[b + OR_SANS_PROGRES] >= ARRET_DEBUT', 'O[b + OR_SANS_PROGRES] >= 0', arret],
+  ['F2', 'une cause part avant son pouls', AR, '    if (d.cause !== null && tic - d.t0 < ARRET_TENUE) return;\n', '', arret],
+  ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, 'S.cause === \'plaie\' && S.fin - tic < ARRET_TENUE && d.cause !== \'plaie\' ? null : S.cause', 'S.cause', arret],
+  ['F4', 'une plaie à côté d\'une cellule libre arrête le bras', AR, 'if (libres === 0 && plaies > 0)', 'if (plaies > 0)', arret],
+  ['F5', 'une rivale barre dès qu\'elle touche la tête', AR, 'if (libres === 0 && barrees > 0)', 'if (barrees > 0)', arret],
+  ['F6', 'un coin tenu par Azur laisse passer en diagonale', AR, 'coin = v < 4 ? 0 : rivale(a) ? a : rivale(b) ? b : 0;', 'coin = 0;', arret],
+  ['F7', 'un bras coupé cherche une autre raison', AR, '    if (detache < tete) { S.cause = \'coupe\'; return; }\n', '', arret],
+  ['F8', 'la rivale passe avant la plaie', AR, 'if (libres === 0 && plaies > 0)', 'if (libres === 0 && plaies > 0 && barrees === 0)', arret],
+  ['F9', 'un Appel dans un enclos attend du sucre', AR, '    if (tete >= INATTEIGNABLE) { S.cause = \'mur\'; return; }\n', '', arret],
+  ['F10', 'une cellule morte loin de toute rivale s\'est usée contre elle', AR, 'let org = 0, n = 0;', 'let org = 2, n = 0;', arret],
+  ['F11', 'une usure d\'il y a plus de dix secondes compte encore', AR, 'tic - mort[i] < ARRET_USURE && ', '', arret],
+  ['F12', 'une seule cellule grise, et le bras s\'use contre un reste', AR, 'n += estReste(vue, j) ? 1 : -1;', 'n += estReste(vue, j) ? 1 : 0;', arret],
+  ['F13', 'arrivé, l\'Appel dit encore ce qui l\'arrête', AR, 'if (tete === 0 || tete === Infinity) return;', 'if (tete === Infinity) return;', arret],
+  ['F14', 'une plaie fermée arrête encore', AR, 'T[b + 3] > vue.tic && ', '', arret],
+  ['F15', 'deux rivales barrent : la première est nommée', AR, 'if (voisines[o] > voisines[S.org]) S.org = o;', 'if (S.org === 0 && voisines[o] > 0) S.org = o;', arret],
+  ['F16', 'Relier dit une cause qu\'il ne suit pas', AR, ' || (o !== PRENDRE && o !== EXPLORER && o !== TYPES_EPINGLE.route)', '', arret],
+  ['F17', 'le jalon suivant d\'une Route garde la cause du premier', AR, ' || l.x !== x || l.y !== y', '', arret],
+  ['F18', 'le mot de service reste à côté de la cause', RE, 'if (t && !o.mots) epingle(\'service\'', 'if (t) epingle(\'service\'', arret],
+  ['F19', 'le carnet répète chaque cause du même Appel', RE, '    if (ditsArret.has(arret.numero)) return;\n', '', arret],
+  ['F20', 'pendant une question, la cause répète le numéro', RE, '(question ? o.motsNus : o.mots)', '(o.mots)', arret],
+  ['F21', 'la cause se pose sur la flèche du cœur en marche', RE, 'genre === \'reste\' || propre ? 1 : 2', 'genre === \'reste\' ? 1 : 2', captures],
+  ['F22', 'la feuille ne dit pas quoi faire', HU, 'if (arret !== undefined) base.pourquoi', 'if (false) base.pourquoi', arret],
+  ['F23', 'la page ne donne pas la cause à la feuille', PR, 'arrets: ressenti.modele.arrets, ', '', arret],
+  ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, 'encore ${duree(fin - tic)}', 'encore ${duree(fin)}', arret],
+  ['F25', '« Mords-la » d\'un reste, qui est « le »', TR, 'arret.cause === \'usure\' && arret.reste ? ', 'false ? ', arret],
+  ['F26', 'une Route attend « il »', TR, '${route ? \'elle\' : \'il\'} attend du sucre', 'il attend du sucre', arret],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

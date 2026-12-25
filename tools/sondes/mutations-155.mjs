@@ -50,7 +50,7 @@ const MUTATIONS = [
   ['D8', 'l\'intervention ne compte pas les coups passés', CA, 'return k >= 1 ? k : null; }', 'return k >= 1 ? 3 : null; }', fin],
   ['D9a', 'le décompte de la fin ne se lit pas', HU, 'if (k === PRELEVEMENTS_DETOUR && reste >= 0) {', 'if (false) {', fin],
   ['D9b', 'le flocon perdu, on lit « Reste relié »', HU, 'p.temps = tenu ? RESTE_RELIE(sec) : RELIE_LE(sec);', 'p.temps = RESTE_RELIE(sec);', fin],
-  ['H1', 'la ligne « capillaire trop fin » sans remède', TX, 'Pose un Appel dessus : ton corps le recoud.', '', mots],
+  ['H1', 'la ligne « capillaire trop fin » sans remède', TX, '${cause === 1 ? \' Pose un Appel dessus : ton corps le recoud.\' : \'\'}', '', mots],
   ['N1', 'la page emploie un nom jamais déclaré', 'src/jeu/principal.js', 'seuilPoussee: seuilPoussee(lieu),   //', 'seuilPoussee: seuilPoussee(DONNEES),   //', noms],
 ];
 

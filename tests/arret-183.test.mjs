@@ -85,6 +85,8 @@ test('183 (a) : quand l\'Appel s\'use, la cause remplace « il n\'avance plus »
   }
   const route = { epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4, sans: 200, reste: 120 })] };
   assert.deepEqual(dit(route), [['Ta Route s\'use dans 0:12 : elle attend du sucre', true]]); assert.deepEqual(dit({ ...route, etrangers: BARRE }), [['Ta Route s\'use dans 0:12 : Azur lui barre le passage', true]]);
+  // le jalon suivant : une autre distance, donc une autre cause, tout de suite
+  { const { r, v } = suite({ ...route, etrangers: BARRE }, { ...route, etrangers: BARRE, epingles: [{ ...route.epingles[0], x: 52, y: 80 }], tic: 301 }); assert.equal(premier(r, v), 'Ta Route s\'use dans 0:12 : elle attend du sucre'); }
 });
 
 test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bras coupé, plaie, rivale, mur, usure, sucre', () => {
@@ -98,6 +100,9 @@ test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bra
   assert.equal(seul({ etrangers: [[67, 52, AZUR]] }), CAUSES.rivale[1]);
   const morte = { corps: [...CORPS, [67, 52]], etrangers: BARRE.filter(c => c[1] !== 52), tic: 299, ordres: [ordre({ sans: 0 })] };
   { const { r, v } = suite(morte, { etrangers: BARRE }); assert.equal(premier(r, v), CAUSES.rivale[1], 'elle a pris la place : elle barre'); }
+  // une plaie déjà fermée n'arrête rien ; deux rivales barrent : celle qui ferme le plus de pas est nommée
+  assert.equal(seul({ plaies: PLAIE(...TETE, 290) }), CAUSES.sucre[1]);
+  const nommee = [[67, 51, AZUR], [67, 52, 3], [67, 53, 3]]; { const { r } = suite({ etrangers: nommee }); assert.deepEqual(r.modele.arrets.map(q => [q.cause, q.org]), [['rivale', 3]]); }
 });
 
 test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le reste gris était le plus nombreux autour des cellules mortes', () => {
