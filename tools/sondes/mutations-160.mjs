@@ -37,7 +37,7 @@ const MUTATIONS = [
   ['P3', 'tout jeton verrouillé se lit comme un Appel qui se pose', HU, 'vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0', 'vue.jetons[b + JE_FIN] === fin', attente],
   ['P4', 'un Appel qui attend ailleurs prend le décompte du premier jeton', HU, 'vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0', 'vue.jetons[b + JE_X] >= 0', attente],
   ['G1', 'la barre de Premier contact suit encore l\'avancement de la logique', HU, 'p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;', '', attente],
-  ['B1', '[Confirmer] est centré avec son texte (forme d\'avant)', EJ, 'align-items:center;justify-content:flex-end;background', 'align-items:center;justify-content:center;background', bande],
+  ['B1', '[Confirmer] est centré avec son texte (forme d\'avant)', EJ, 'align-content:center;justify-content:flex-end;background', 'align-content:center;justify-content:center;background', bande],
   ['B2', 'le texte de l\'aperçu ne prend que sa largeur', EJ, 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line', 'min-width:0;text-align:right;white-space:pre-line', bande],
   ['I1', 'la carte d\'un flocon ne voit pas Azur dessus (forme d\'avant)', HU, 'f.org = autreSur(vue, g);', 'f.org = 0;', attente],
   ['I2', 'le disque d\'un flocon est un carré', HU, ' || (x - gx) * (x - gx) + (y - gy) * (y - gy) > r * r', '', attente],

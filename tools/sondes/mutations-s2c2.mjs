@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const OR = 'src/interface/ordres.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js';
 const AN = 'src/interface/annonces.js', RA = 'src/interface/raccourcis.js', VA = 'src/interface/vivres-azur.js', RC = 'src/interface/rencontres.js', J2 = 'src/interface/ecran-j2.js', FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js';
 const A1 = 'src/interface/textes/acte1.js', A2 = 'src/interface/textes/acte2.js', TY = 'src/interface/textes/typographie.js', LX = 'src/interface/textes/lexique.js', BA = 'src/interface/barre.js';
-const ordres = ['tests/ordres-s2c2.test.mjs'], ecran = ['tests/affichage-s2c2.test.mjs'], textes = ['tests/textes-s2c2.test.mjs'], aveux = ['tests/aveux-s2c2.test.mjs'], coeur = ['tests/deplacer-coeur.test.mjs'], lame = ['tests/lame-dabord-163.test.mjs'];
+const ordres = ['tests/ordres-s2c2.test.mjs'], ecran = ['tests/affichage-s2c2.test.mjs'], textes = ['tests/textes-s2c2.test.mjs'], aveux = ['tests/aveux-s2c2.test.mjs'], coeur = ['tests/deplacer-coeur.test.mjs'], lame = ['tests/lame-dabord-163.test.mjs'], captures = ['tests/captures-s2c2.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : un ordre armé lève le doute, et dit pourquoi il refuse (166 a à d)
@@ -85,6 +85,18 @@ const MUTATIONS = [
   // W : les deux gardes de contre-s1-2a3-b.md, n2' (169 c)
   ['W2', 'seule la première ligne de télégraphe est lue', CO, 'for (let a = 0; a < t.length; a++) if (t[a].genre === GENRES_INTENTION.sort && t[a].cible === id) return true;', 'for (let a = 0; a < 1; a++) if (t[a].genre === GENRES_INTENTION.sort && t[a].cible === id) return true;', coeur],
   ['W3', 'seule la première rivale est lue', CO, 'for (let o = 1; o < O.length; o++) {\n    if (o === id) continue;\n    const t = O[o].etatJ2.telegraphes;', 'for (let o = 1; o < 3; o++) {\n    if (o === id) continue;\n    const t = O[o].etatJ2.telegraphes;', coeur],
+  // V : ce que les captures de la vraie page ont montré (tests/captures-s2c2.test.mjs)
+  ['V1', 'la bande de l\'aperçu garde la hauteur d\'une ligne', J2, 'd.bandeFantome = h; poserBande();', 'poserBande();', captures],
+  ['V2', 'au paysage, elle grandit vers le bas et [Confirmer] descend', HU, 'o.y = d.portrait ? q.y : q.y + base - h;', 'o.y = q.y;', captures],
+  ['V3', 'au portrait, la feuille reste sous la bande qui grandit', J2, 'if (feuilleBasse && duHud.feuille) placer(duHud.feuille, feuilleSousFantome);', '', captures],
+  ['V4', 'le nom d\'une structure attend une bulle pour connaître les panneaux', J2, 'm.bulle != null || m.emergences?.length > 0', 'm.bulle != null', captures],
+  ['V5', 'il se pose sur l\'Objectif', HU, 'F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition;', 'F[11] = P.addition;', captures],
+  ['V6', '« Ton cœur ne reçoit rien » s\'écrit sur « Sort d\'Azur dans N s »', LE, 'for (let k = 0; k < annonces.length; k++) F[n++] = annonces[k];', '', captures],
+  ['V7', 'la question couvre la cible qu\'elle demande', CT, 'if (Number.isFinite(c.x) && Number.isFinite(c.y)) garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hFeuille());', '', captures],
+  ['V8', 'les mots de la carte passent sous la feuille ouverte', HU, 'if (etat.feuille || etat.question) liste.push(d.places.feuille);', '', captures],
+  ['V9', 'et sous la bande de l\'aperçu', HU, 'if (etat.fantome) liste.push(bandeDe(d));', '', captures],
+  ['V10', 'un Appel parti reste compté libre', HU, 'm.bandeau, e.enVol | 0);', 'm.bandeau, 0);', captures],
+  ['V11', 'un nombre quitte son « S »', A1, '`Azur a faim : plus que ${mange}\\u00a0S`', '`Azur a faim : plus que ${mange} S`', captures],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
