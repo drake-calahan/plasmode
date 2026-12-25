@@ -101,8 +101,8 @@ export function creerRessenti() {
         modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: ODEUR_SUIVIE, age: 0, t0: t });
         annonces.push({ cle: 'odeur', texte: LIGNE_ODEUR });
       } else if (type === EVENEMENTS.relie && a3 >= 0) {
-        // (164 f) le passage s'est ouvert, il ne « ferme » pas une boucle : ce qui le tient, à sa place et au carnet
-        modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_OUVERT, age: 0, t0: t });
+        // (164 f) le passage s'est ouvert, il ne « ferme » pas une boucle : ce qui le tient, au carnet ; le mot de son épingle dit déjà
+        // « passage ouvert » à sa place (forme d'avant : la même phrase 3 s sur la carte, la même chose trois fois à l'écran)
         annonces.push({ cle: 'relie', texte: `${PASSAGE_OUVERT}.` });
       } else if (type === EVENEMENTS.relierTombe && a3 >= 0) {
         // (165) sa chute dit sa cause ; son Appel est rendu

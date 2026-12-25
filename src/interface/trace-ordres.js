@@ -9,9 +9,9 @@ import { versEcranDans } from './camera.js';
 import { caseDe, pointsDe } from './ordres.js';
 import { cheminRelier } from './relier.js';
 import { insecable } from './textes/typographie.js';
-import { bulleJalonRefuse } from './textes/ordres.js';
+import { bulleJalonRefuse, BULLES } from './textes/ordres.js';
 import { tronquer } from './garde.js';
-import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR } from './lecteur-trame.js';
+import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON } from './selection.js';
 
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
@@ -212,7 +212,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   o.demande = null;
   if (q !== null && !Array.isArray(q.jalons)) { centreDans(camera, q.x, q.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
   // (161 b) les cellules où le Cœur armé peut aller, ou celui dont la feuille attend la destination ([Déplacer le cœur])
-  const f = etat.feuille ?? null, attend = f !== null && f.genre === 'coeur' && f.cible === 'attente', nom = attend ? 'coeur' : etat.arme ?? null;
+  const f = etat.feuille ?? null, duCoeur = f !== null && f.genre === 'coeur', attend = duCoeur && f.cible === 'attente', nom = attend ? 'coeur' : etat.arme ?? null;
   o.eclairees = nom !== null && caseDe(nom)?.eclaire ? eclairer(t, vue, camera, nom, attend ? f.rang : -1) : null;
   // le disque de Tenir (celui de l'épingle posée, S1-1b) ; pendant un glisser, celui du ruban est déjà dans les zones de la scène
   o.disque = null;
@@ -227,6 +227,13 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (v !== null && !etat.ruban && !(refus !== null && v.refus && v.x === refus.x && v.y === refus.y)) {
     centreDans(camera, v.x, v.y, p);
     poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
+  }
+  // (S1-2c3 ; 161 b) l'aperçu d'un déplacement du cœur, permis : où il ira, jusqu'à [Confirmer] (la feuille n'en disait que les pas et le prix)
+  const P = vue.apercuActe;
+  if (duCoeur && v === null && P !== undefined && P[AA_CODE] === COMMANDES.deplacerCoeur && P[AA_RAISON] === 0 && P[AA_CIBLE] >= 0) {
+    const i = P[AA_CIBLE], x = i % W; centreDans(camera, x, (i - x) / W, p);
+    o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
+    poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
   }
   return o;
 }
