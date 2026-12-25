@@ -118,6 +118,9 @@ export function faimsDe(graine, joueur = 'ecran', { fin = null } = {}) {
   return l;
 }
 
+/** Le résumé : `vraies` ; `autreCoeur`, un autre cœur venu compter ; `autreAuDessus`, de ceux-là, ceux que la faim de 162 c (200 S ou moins) n'aurait pas dits. */
+export const resumerFaims = l => ({ resume: true, mode: 'faims', faims: l.length, vraies: l.filter(o => o.vraie).length, autreCoeur: l.filter(o => !o.vraie).length, autreAuDessus: l.filter(o => !o.vraie && o.apres > CONDUITE.faim).length });
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [mode, ...args] = process.argv.slice(2), opt = (nom, def) => { const k = args.indexOf(nom); return k >= 0 ? args[k + 1] : def; }, json = args.includes('--json');
   const duree = Number(opt('--duree', 150));
@@ -129,7 +132,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else if (mode === 'faims') {
     const [a, b] = opt('--graines', '1-20').split('-').map(Number), l = [];
     for (const j of opt('--joueurs', 'ecran,trancher').split(',')) for (let g = a; g <= (b ?? a); g++) for (const o of faimsDe(g, j)) { l.push(o); if (json) dire(o); }
-    dire({ resume: true, mode, faims: l.length, vraies: l.filter(o => o.vraie).length, autreCoeur: l.filter(o => !o.vraie).length });
+    dire(resumerFaims(l));
   } else {
     const [a, b] = opt('--graines', '1-10').split('-').map(Number), N = Number(opt('--points', 100)), n = (b ?? a) - a + 1, l = [];
     for (let g = a; g <= (b ?? a) && l.length < N; g++) for (const o of auContactDe(g, { points: Math.ceil((N - l.length) / (a + n - g)), duree })) { l.push(o); if (json) dire(o); }
