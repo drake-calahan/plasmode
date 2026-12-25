@@ -129,7 +129,7 @@ test('171 (a) : ce que mange un lambeau tranché ne la sert pas', () => {
 
 // ---------------------------------------------------------------- décision 177 : d'abord chez elle
 // Elle ouvrait par le flocon riche du centre, plus près du joueur, où il arrivait le premier, puis s'y entêtait jusqu'à la faim : trois Appels puis
-// attendre gagnaient 34 parties sur 120. Tant qu'elle n'a pas deux flocons de son côté, mangés ou appelés, un flocon de l'autre côté ne lui fait pas
+// attendre gagnaient 36 parties sur 120. Tant qu'elle n'a pas deux flocons de son côté, mangés ou appelés, un flocon de l'autre côté ne lui fait pas
 // envie s'il lui en reste un chez elle qui lui en fait.
 const PRES = [30, 28, 2, 100], A_LUI = [17, 20, 1, 400];   // (2 500 S à huit cellules d'elle ; 2 000 S à treize d'elle et onze du départ du joueur)
 const envies = (s, genre = G.appelGisement) => Object.fromEntries(lire(s).filter(c => c.genre === genre).map(c => [c.cible, c.U]));

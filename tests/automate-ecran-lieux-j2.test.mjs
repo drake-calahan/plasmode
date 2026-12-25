@@ -167,12 +167,12 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
 // (graines 1 à 20 : 21 manques au lieu de 14). Celui-ci retient, pour chaque coupe à la Lame, le bout de départ de son
 // premier tracé (bilan de l'automate, `coupes`) : le bout qui est à la cible sur la carte quand l'autre ne l'est pas, sinon
 // (x0, y0), l'ordre du segment du Scripté (aux deux bouts de la brèche d'Azur, les murs : 255).
-test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 2 et 7)', () => {
+test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 3 et 7)', () => {
   // (refondu au lot S1-1f, décision 154 a : les données d'avant la pousse choisie gardent « chaque coupe est jouée » ; le lieu livré,
   // joué en plus, garde le bout de départ, et une coupe n'y manque qu'après trois tracés. Forme d'avant : « partieEcranJ2('contact',
   // graine) », une passe par graine)
-  // (décision 171 du J3 : la graine 2 à la place de la 3, où Azur, plus pressée, est vaincue au lieu livré sans une coupe à la Lame ; mêmes exigences)
-  for (const donnees of ['libre', 'lieu']) for (const graine of [2, 7]) {
+  // (décisions 171 et 177 du J3 : les graines 3 et 7, comme avant 171 ; entre les deux, la 2, où le joueur automatique n'a plus de coupe à portée au lieu livré ; mêmes exigences)
+  for (const donnees of ['libre', 'lieu']) for (const graine of [3, 7]) {
     const r = partieAuCoeur(graine, donnees);   // (refondu, décision 163 a ; ancienne forme : partieEcranJ2, une coupe arrêtée au cœur comptée refusée)
     assert.ok(Array.isArray(r.coupes) && r.coupes.length > 0, `graine ${graine} : aucune coupe à la Lame au bilan`);
     for (const c of r.coupes) {
