@@ -377,8 +377,9 @@ test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa
   // 139 (f) (lot R9c), qui inscrit les refontes d'essais venues après leur code, 8e19753 (m4 de contre-r9.md) et 5faa212
   // (n5 de contre-r9b.md) ; forme d'avant : « ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b'] ». Refondu encore par
   // la décision 129 (b) (D129-b), qui inscrit la fusion d'ui-u1 be2281b ; forme d'avant : « ['09a7fe2', '7ece9fa',
-  // 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212'] ».)
-  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212', 'be2281b'], JSON.stringify(X));
+  // 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212'] ». Refondu encore par la décision 168 (g), qui inscrit la fusion 37d0de0
+  // (S1-2a3) ; forme d'avant : la même liste sans '37d0de0'.)
+  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212', 'be2281b', '37d0de0'], JSON.stringify(X));
   const e = X.find(x => x.commit === '7ece9fa');
   assert.ok(e, 'la table porte 7ece9fa');
   assert.deepEqual([e.regle, e.decision], ['contre-épreuve tardive', '74 (a)']);
@@ -447,13 +448,13 @@ test('J3-111, décision 165 (h) du J3 : « corrections (…) » n\'est pas un se
   // renvoyée, corrigée, tenue : rien à relever, ni pour la tâche, ni pour ses corrections, ni pour la suivante
   assert.deepEqual(lit([A, renvoi, corrige, tenu, B]), [[], ['B-1']]);
   // la dernière fait foi : tenue d'abord, renvoyée ensuite
-  assert.deepEqual(lit([A, renvoi.replace('renvoyé (D1)', 'tenu'), tenu.replace('| tenu |', '| renvoyé (D2) |'), B])[0], [['contre-épreuve', 'A-1']]);
+  assert.deepEqual(lit([A, renvoi.replace('renvoyé (D1)', 'tenu'), tenu.replace('| tenu |', '| renvoyé (D2) |'), B], ordre('a1a1a1a', 'a2a2a2a', 'cacacac', 'cbcbcbc', 'b1b1b1b', 'b2b2b2b'))[0], [['contre-épreuve', 'A-1']]);
   // corrigée, pas encore rejugée : en attente s'il n'y a pas de tâche suivante, relevée sinon, pour les deux lignes
-  assert.deepEqual(lit([A, renvoi, corrige], tous.slice(0, 5)), [[], ['A-1', 'A-1']]);
-  assert.deepEqual(lit([A, renvoi, corrige, B])[0], [['contre-épreuve', 'A-1'], ['contre-épreuve', 'A-1']]);
+  assert.deepEqual(lit([A, renvoi, corrige], tous.slice(0, 5)), [[], ['A-1', 'A-1, corrections']]);
+  assert.deepEqual(lit([A, renvoi, corrige, B])[0], [['contre-épreuve', 'A-1'], ['contre-épreuve', 'A-1, corrections']]);
   // une contre-épreuve tenue avant les corrections ne vaut pas pour elles ; après le premier commit de la tâche suivante, elle reste tardive
-  assert.deepEqual(lit([A, renvoi.replace('renvoyé (D1)', 'tenu'), corrige, B])[0], [['contre-épreuve prématurée', 'A-1']]);
-  assert.deepEqual(lit([A, renvoi, corrige, tenu, B], ordre('a1a1a1a', 'a2a2a2a', 'cacacac', 'd1d1d1d', 'd2d2d2d', 'b1b1b1b', 'cbcbcbc', 'b2b2b2b'))[0], [['contre-épreuve tardive', 'A-1'], ['contre-épreuve tardive', 'A-1']]);
+  assert.deepEqual(lit([A, renvoi.replace('renvoyé (D1)', 'tenu'), corrige, B])[0], [['contre-épreuve prématurée', 'A-1, corrections']]);
+  assert.deepEqual(lit([A, renvoi, corrige, tenu, B], ordre('a1a1a1a', 'a2a2a2a', 'cacacac', 'd1d1d1d', 'd2d2d2d', 'b1b1b1b', 'cbcbcbc', 'b2b2b2b'))[0], [['contre-épreuve tardive', 'A-1'], ['contre-épreuve tardive', 'A-1, corrections']]);
   // sur le dépôt : les tâches renvoyées, corrigées et tenues ne sont plus relevées
   const r = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' }), sortie = JSON.parse(r.stdout);
   assert.deepEqual(sortie.violations.filter(v => /^contre-épreuve/.test(v.regle) && /^S1-(1d|1f|2a1|2a2)\b/.test(v.tache)).map(v => [v.regle, v.tache.slice(0, 40)]), []);
