@@ -76,6 +76,8 @@ test('161 h, Relier : un scalpel annoncé sur un pont unique, et un passage poss
   assert.equal(propose(scene.relier({ corps: [...DEUX_BRAS, ...segment(74, 45, 74, 60)] })), null, 'le bras tient déjà par son autre bout : pas un pont unique');
   assert.equal(propose(scene.relier(relierPose({ vue: bancBras().vue }))), null, 'un Relier est déjà posé');
   assert.equal(propose(bancBras({ monde: scalpel([[72, 45], [73, 45], [74, 45]]) })), null, 'la coupe n\'ôte que le bout du bras');
+  assert.equal(propose(bancBras({ monde: scalpel([[65, 45], [66, 45], [67, 45]]) })), null, 'sept cellules au-delà de la coupe : trop peu pour un Relier');
+  assert.equal(propose(bancBras({ monde: scalpel([[63, 45], [64, 45], [65, 45]]) })), 'relier', 'neuf : assez');
 });
 
 test('161 h, Tenir : un bras qui sert un flocon s\'amincit (« Veine en déclin »)', () => {
@@ -90,6 +92,7 @@ test('161 h, Cœur : un cœur affamé, un flocon tenu plus proche ; jamais si le
   const p = proposer(scene.coeur().vue, {}, { notions: TOUT }); assert.deepEqual([p?.id, p?.x, p?.y], ['coeur', 52, 52]);
   assert.equal(propose(scene.coeur({}, { faim: 2 })), null, 'moins de trois pouls de faim : il n\'est pas affamé');
   assert.equal(propose(scene.coeur({ gisements: [flocon(54, 52)] })), null, 'il est déjà au flocon');
+  for (const x of [57, 58, 59]) assert.equal(propose(scene.coeur({ gisements: [flocon(x, 52)] })), null, `le flocon est à ${x - 52} cellules : l'approcher ne sert plus`);
   assert.equal(propose(scene.coeur({ gisements: [flocon(76, 52, { reste: 0 })] })), null, 'le flocon est vide');
   assert.equal(propose(scene.coeur({ corps: [...goutte(52, 52), ...segment(64, 52, 76, 52)] })), null, 'le bras est coupé : le cœur n\'y va pas');
   assert.equal(propose(scene.coeur({}, { cible: [60, 52] })), null, 'il marche déjà');

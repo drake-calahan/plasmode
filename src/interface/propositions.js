@@ -37,8 +37,8 @@ export const DUREE_PROPOSITION = 6, PAS_PROPOSITION = 5;
 export const LECTURE_MIN = 3;
 /** (161 h) Le chemin d'un Appel « derrière la roche » : plus de ALLONGE fois la ligne droite, et ETAPE_MIN cellules au moins ; jugé NEUF tics après sa pose. */
 export const ALLONGE = 2, ETAPE_MIN = 10, NEUF = 100;
-/** Les cellules qu'une coupe doit séparer pour valoir un Relier ; à quelle distance d'elle, par le corps, chercher ses deux bras. */
-export const PART_MIN = 8, ECART_COUPE = 8;
+/** À quelle distance d'une coupe, par le corps, chercher les deux bras d'un Relier : ce qu'elle sépare de moins long n'en vaut pas un. */
+export const ECART_COUPE = 8;
 /** Le rayon de corps ôté autour de la puce d'un bras pour savoir s'il sert un flocon ; la distance d'un cœur à son flocon où le déplacer sert encore. */
 export const RAYON_BRAS = 3, LOIN_DU_FLOCON = 6;
 /** Les tics de deux Appels posés avant de dire que le corps n'en sert qu'un (deux pouls : la mesure de `servie` en couvre un). */
@@ -91,9 +91,10 @@ function causeRelier(vue) {
   for (let k = 0; k < EP_LIGNES; k++) if (E[k * EP_LARGEUR + EP_NUMERO] !== VIDE && E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;
   const coupe = [0, 1, 2].map(k => A[r + AN_C0 + k]).filter(i => i >= 0), P = vue.proprio, mien = i => P[i] === JOUEUR, hors = i => mien(i) && !coupe.includes(i);
   const tenu = parcourir(vue, coeursDe(vue).filter(hors), hors), part = corpsRelie(vue).filter(i => tenu[i] < 0 && !coupe.includes(i));
-  if (part.length < PART_MIN) return null;
   // de chaque côté, loin de la coupe : la plus courte traversée par les cellules libres, puis la règle de Relier la juge
-  const loin = parcourir(vue, coupe, mien), depuis = part.filter(i => loin[i] >= ECART_COUPE), de = new Int32Array(vue.N).fill(-1);
+  const loin = parcourir(vue, coupe, mien), depuis = part.filter(i => loin[i] >= ECART_COUPE);
+  if (depuis.length === 0) return null;
+  const de = new Int32Array(vue.N).fill(-1);
   const libre = parcourir(vue, depuis, i => P[i] === 0 || (tenu[i] >= 0 && loin[i] >= ECART_COUPE), de, RELIER_MAX + 1);
   let b = -1;
   for (let i = 0; i < vue.N; i++) if (libre[i] > 0 && tenu[i] >= 0 && (b < 0 || libre[i] < libre[b])) b = i;
