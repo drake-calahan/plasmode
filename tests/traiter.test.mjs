@@ -345,6 +345,10 @@ test('décision 175 : un cœur provisoire ne se met pas à merci tant que son or
   { const s = scene(), { monde, b, ix } = s; b.etat.coeurs.push(nouveauCoeur(monde.K, ix(15, 7))); monde.tissu[ix(15, 7)] = 1;
     assert.deepEqual(presser(s), [[0, 2]], 'témoin : un relais n\'est pas provisoire'); }
   { const s = scene(); s.b.etat.coeurs[0].provisoire = 1; assert.deepEqual(presser(s), [[0, 2]], 'son seul cœur, même provisoire'); }
+  // un vrai cœur lui revient au troisième pas : le compte commencé ne reste pas, sa ligne se libère
+  { const s = scene(), { monde, b, ix } = s; b.etat.coeurs[0].provisoire = 1; for (let p = 0; p < 3; p++) pas(s, 1 + 10 * p, 3);
+    assert.equal(ligneDe(monde, 2, 1).compte, 3); b.etat.coeurs.push(nouveauCoeur(monde.K, ix(15, 7))); monde.tissu[ix(15, 7)] = 1;
+    pas(s, 31, 3); assert.equal(ligneDe(monde, 2, 1), undefined, 'la ligne est libre'); }
   // toi : Azur pousse sur la colonne 9 ; ton cœur de rang 1 en (8, 7), le vrai en (4, 7)
   const pousser = provisoire => {
     const s = scene(), { monde, a, b, ix } = s, H = nouveauCoeur(monde.K, ix(8, 7), 0, provisoire); a.etat.coeurs.push(H); monde.tissu[ix(8, 7)] = 1;

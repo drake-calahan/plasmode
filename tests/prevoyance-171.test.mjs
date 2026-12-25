@@ -10,11 +10,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre } from '../src/logique/corps.js';
+import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
-import { candidatsRivale, listeCandidats, vivres, CONDUITE } from '../src/logique/rivales/rivale.js';
+import { candidatsRivale, listeCandidats, vivres, affamee, CONDUITE } from '../src/logique/rivales/rivale.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 
 const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } };
@@ -40,7 +40,8 @@ function scene({ conduite = 1, flocons = [], elle = [], lui = [], murs = [], app
   placerCoeur(monde, azur, ix(30, 20)); placerCoeur(monde, joueur, ix(6, 20));
   installerLieu(monde, { nom: 'contact', fin: 7200, objectif: OBJECTIF });
   if (conduite !== null) monde.etatJ2.lieu.conduite = conduite;
-  const poser = (org, n, x, y) => org.etat.intentions.push({ n, x, y, i: ix(x, y), type: 1, t0: 0, w0: 1, w: 1 });
+  monde.etatJ2.lieu.departJoueur = { x: 6, y: 20 };
+  const poser = (org, n, x, y) => org.etat.intentions.push({ n, x, y, type: 1, t0: 0 });
   appels.forEach(([x, y], a) => poser(joueur, 700 + a, x, y));
   const J = azur.etat.jetons; for (let a = 0; a < J.length; a++) J[a].etat = a < libres ? 0 : 1;
   monde.tic = 9; composerCorps(monde); monde.tic = 4;
@@ -80,6 +81,36 @@ test('171 (a) : deux flocons sous le corps de son cœur, plus de hâte ; un floc
   assert.ok(lire(s).find(q => q.genre === G.appelGisement && q.cible === 2).U < 0);
 });
 
+// Contre-épreuve de 171 (D2, D4, X1, X2, X4) : elle courait vers des Appels sur des flocons qu'elle n'avait jamais vus, et lisait où était le cœur caché
+// du joueur. J2-12 (e) : changer une cellule cachée ne change aucune décision.
+test('171 (a) : elle ne lit que ce qu\'elle a vu — ni un Appel caché, ni un flocon caché, ni où est le cœur du joueur ; une Morsure, un Tenir ou un Soin ne la pressent pas', () => {
+  const de = (prep, o = {}) => { const s = scene({ flocons: [SOUS, LOIN, VISE, CHEZ_LUI], appels: [[30, 34]], ...o }); prep(s); const c = lire(s).find(q => q.genre === G.appelGisement && q.cible === 2); return Math.abs(c.U - (700 - c.prix)) < 1e-6; };
+  const cacher = (s, x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) s.azur.revele[s.ix(x, y)] = 0; };
+  assert.equal(de(() => {}), true, 'témoin');
+  assert.equal(de(s => cacher(s, 30, 34, 30, 34)), false, 'l\'épingle est dans l\'ombre');
+  assert.equal(de(s => { s.monde.etat.gisementsReveles[3] &= ~(1 << (s.azur.id - 1)); }), false, 'elle ne connaît pas ce flocon');
+  // le cœur du joueur, vu ou caché, près ou loin : rien ne change ; c'est l'endroit d'où il est parti qui dit de quel côté est un flocon
+  for (const cache of [false, true]) for (const [x, y] of [[4, 18], [8, 22]]) for (const [appel, attendu] of [[[30, 34], true], [[12, 34], false]])
+    assert.equal(de(s => { if (cache) cacher(s, 0, 0, 20, 59); s.joueur.etat.coeurs[0].cellule = s.ix(x, y); s.azur.revele[s.ix(12, 34)] = 1; }, { appels: [appel] }), attendu, `cœur en (${x}, ${y}), caché ${cache}, Appel en (${appel})`);
+  for (const type of [3, 5, 6]) assert.equal(de(s => { s.joueur.etat.intentions[0].type = type; }), false, `type ${type}`);
+  assert.equal(de(s => { s.joueur.etat.intentions[0].type = 2; }), true, 'un Appel d\'étendue : oui');
+  assert.equal(de(s => { delete s.monde.etatJ2.lieu.departJoueur; }), false, 'une partie sauvegardée avant la règle : pas de hâte');
+});
+
+test('171 (a) : à égale distance, le flocon n\'est pas de son côté, une cellule de plus et il l\'est ; de ses cœurs, le plus proche compte, mais pas celui d\'un bout délié', () => {
+  const pour = (x, prep = () => {}) => { const s = scene({ flocons: [SOUS, LOIN, [x, 34, 2, 100], [14, 30, 1, 400]], elle: [[14, 30]], appels: [[x, 34]] }); prep(s); assert.equal(affamee(s.azur, vivres(s.monde, s.azur)), false, 'elle n\'a pas faim'); const c = lire(s).find(q => q.genre === G.appelGisement && q.cible === 2); return Math.abs(c.U - (700 - c.prix)) < 1e-6; };
+  assert.deepEqual([pour(18), pour(19)], [false, true], 'le milieu de (6, 20) et (30, 20) est à 18');
+  const coeur = provisoire => s => s.azur.etat.coeurs.push(nouveauCoeur(s.monde.K, s.ix(14, 30), 0, provisoire));
+  assert.deepEqual([pour(12), pour(12, coeur(0)), pour(12, coeur(1))], [false, true, false], 'un relais en (14, 30), puis un cœur provisoire');
+});
+
+test('171 (a) : ce que mange un lambeau tranché ne la sert pas', () => {
+  const lambeau = [[50, 20], [51, 20], [52, 20]], s = scene({ flocons: [SOUS, LOIN, VISE, [51, 20, 1, 200]], elle: lambeau, appels: [[30, 34]] });
+  assert.notEqual(s.monde.corps[s.ix(51, 20)], s.monde.corps[s.ix(30, 20)], 'le témoin : deux corps');
+  const c = lire(s).find(q => q.genre === G.appelGisement && q.cible === 2);
+  assert.ok(Math.abs(c.U - (700 - c.prix)) < 1e-6, 'un seul flocon sous son cœur : elle se presse');
+});
+
 // ---------------------------------------------------------------- (c) l'Appel gardé
 const BRAS = [[33, 20], [34, 20], [35, 20], [36, 20], [37, 21], [38, 21], [39, 21], [40, 21]], AU_BOUT = [40, 21, 1, 200];   // (son bras ; 400 S au bout)
 test('171 (c) : servie par deux flocons, elle garde son dernier Appel disponible ; un seul flocon, ou la faim, et elle le dépense', () => {
@@ -90,4 +121,9 @@ test('171 (c) : servie par deux flocons, elle garde son dernier Appel disponible
   assert.ok(compte({ libres: 1, flocons: [SOUS, LOIN] }) > 0, 'un seul flocon : elle cherche');
   const s = scene({ ...deux, libres: 1 }); s.azur.etatJ2.faimCoupe.bas = 300;
   assert.ok(appelsDe(lire(s)).length > 0, 'elle a faim : elle cherche');
+  // un jeton promis à une annonce n'est pas de côté ; et l'Appel gardé ne retient pas ses Morsures
+  const a = scene({ ...deux, libres: 2 }); a.azur.etatJ2.telegraphes[0].genre = G.morsure;
+  assert.equal(appelsDe(lire(a)).length, 0, 'deux libres, un promis : gardé');
+  const m = lire(scene({ ...deux, libres: 1, lui: [[25, 20], [26, 20], [27, 20]] }));
+  assert.equal(appelsDe(m).length, 0); assert.ok(m.some(c => c.genre === G.morsure), 'il la touche : elle peut mordre');
 });

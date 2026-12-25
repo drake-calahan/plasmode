@@ -13,7 +13,7 @@ import { poserGisement } from '../src/logique/sol.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
-import { vivresDuCoeur } from '../src/logique/traiter.js';
+import { vivresDuCoeur, assiegee } from '../src/logique/traiter.js';
 import { candidatsRivale, listeCandidats, vivres, CONDUITE } from '../src/logique/rivales/rivale.js';
 import * as F from '../src/logique/trame-format.js';
 import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
@@ -126,4 +126,19 @@ test('163-5 : les deux parties du quatrième joueur neuf rejouées — tranchée
     assert.ok(faim <= reste, `graine ${graine} : faim au tic ${faim}, 200 S à son cœur au tic ${reste}`);
     assert.ok(faim >= coupe && faim - coupe <= 30, `graine ${graine} : faim au tic ${faim}, la coupe au tic ${coupe}`);
   }
+});
+
+// Décision 175 (§ 0.57 du J3). Plan « trancher », graine 4 : 1 047 tics de suite, la trame montrait le cœur provisoire d'un bout délié d'Azur, « a faim »,
+// et elle se croyait affamée, son vrai cœur sur deux flocons. Mutations : tools/sondes/mutations-171.mjs, E5 à E7.
+test('décision 175 : le cœur provisoire d\'un bout délié ne compte ni dans ses vivres, ni au champ 51, ni au siège, tant qu\'un vrai cœur vit ; un relais compte ; seul, il compte', () => {
+  const avec = (provisoire, premier = true) => {
+    const s = scene({ flocons: [[30, 20, 1, 100]] });
+    s.azur.etat.coeurs.push(nouveauCoeur(s.monde.K, s.ix(46, 20), 0, provisoire));
+    if (!premier) s.azur.etat.coeurs[0].cellule = -1;
+    s.joueur.revele.fill(1);
+    return { vivres: vivres(s.monde, s.azur), champ: champ(s).slice(0, 3), siege: assiegee(s.monde, s.azur) };
+  };
+  assert.deepEqual(avec(1), { vivres: 500, champ: [30, 20, 500], siege: false }, 'le bout délié n\'a rien à manger : son vrai cœur mange');
+  assert.deepEqual(avec(0), { vivres: 0, champ: [46, 20, 0], siege: true }, 'témoin : un relais affamé est le plus mal nourri');
+  assert.deepEqual(avec(1, false), { vivres: 0, champ: [46, 20, 0], siege: true }, 'son seul cœur, même provisoire');
 });

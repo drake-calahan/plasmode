@@ -299,6 +299,9 @@ test('décision 171, Scripté de Premier contact, étape 0 : Azur au carrefour d
   // un troisième bras, plus près de lui, ne mène à rien : il ne s'approche pas de celui-là
   const vain = jouer(CORPS, [...sud, ...nord, ...Array.from({ length: 9 }, (_, k) => [36 + k, 30, 2])]);
   assert.equal(vain.length, 1); assert.ok(vain[0].x >= 43, `pas du bras vain : ${JSON.stringify(vain)}`);
+  // deux bras de neuf cellules de large : aucun trait n'ôte rien, il n'a pas de bras à rejoindre et va au bord de son cœur
+  const larges = jouer(CORPS, Array.from({ length: 9 * 45 }, (_, k) => [41 + k % 9, 8 + (k - k % 9) / 9, 2]).filter(([x, y]) => x !== 45 || y !== 30));
+  assert.deepEqual(larges.map(c => [c.type, c.x, c.y]), [['appeler', 40, 30]], 'la cellule libre la plus proche de son cœur');
   assert.ok(!jouer(contre, [...sud, ...nord], neuve({ sansCoupe: true })).some(c => c.type === 'couper'), 'privé de la coupe : jamais');
 });
 
