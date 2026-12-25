@@ -18,7 +18,7 @@ import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/je
 import { descriptionEveil } from './aides/eveil-trame.mjs';
 import { pageDe, vueDe } from './aides/viser-163.mjs';
 import { banc, CORPS, AZUR } from './aides/ordres-s2c1.mjs';
-import { OBJECTIFS } from '../src/logique/trame-format.js';
+import { OBJECTIFS, OB_GISEMENT } from '../src/logique/trame-format.js';
 
 const { creerHud, disposition, modeleHud, zoneFantome, placesOuvertes = () => assert.fail('placesOuvertes : pas encore') } = HUD;
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], net = t => (t ?? '').replaceAll('\u00a0', ' ');
@@ -134,18 +134,19 @@ test('captures : un nom de structure sans place hors des panneaux ne s\'écrit p
 });
 
 test('captures : les étiquettes de l\'objectif, du cœur affamé et d\'Azur ne restent pas à demi sous la feuille ouverte', () => {
-  const { v } = partieAMerci(5282), vues = { azur: 0, sous: 0 };
-  for (const [L, H] of TAILLES) {
+  // (la vraie partie n'a pas d'anneau d'objectif : une seconde vue, fabriquée, en a un)
+  const { v: merci } = partieAMerci(5282), visee = VUE({ gisements: [{ numero: 0, x: 60, y: 60, reste: 60000 }] }), vues = { azur: 0, objectif: 0, sous: 0 }; visee.objectif[OB_GISEMENT] = 0;
+  for (const v of [merci, visee]) for (const [L, H] of TAILLES) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
     const F = d.places.feuille, cx = c.cx, cy = c.cy;
-    for (let dy = -30; dy <= 30; dy += 2) for (const dx of [-12, 0, 12]) {
+    for (let dy = v === merci ? -30 : -80; dy <= 30; dy += 2) for (const dx of [-12, 0, 12]) {
       c.cx = cx + dx; c.cy = cy + dy; const s = pageDe(v, c, { ouvert: [F] }).scene;
       const E = [...(s.fleche?.texte ? [['cœur', s.fleche]] : []), ...(s.objectif && !s.objectif.etiquette.cachee ? [['objectif', s.objectif.etiquette]] : []), ...(s.azur && !s.azur.etiquette.cachee ? [['Azur', s.azur.etiquette]] : [])];
-      for (const [n, e] of E) { if (n === 'Azur') vues.azur++; assert.ok(!coupent({ x: e.x - e.l / 2, y: e.y - e.h / 2, l: e.l, h: e.h }, F), `${L} × ${H}, vue (${dx}, ${dy}) : l'étiquette ${n} en (${Math.round(e.x)}, ${Math.round(e.y)}) sous la feuille`); }
+      for (const [n, e] of E) { if (n === 'Azur') vues.azur++; if (n === 'objectif') vues.objectif++; assert.ok(!coupent({ x: e.x - e.l / 2, y: e.y - e.h / 2, l: e.l, h: e.h }, F), `${L} × ${H}, vue (${dx}, ${dy}) : l'étiquette ${n} en (${Math.round(e.x)}, ${Math.round(e.y)}) sous la feuille`); }
       if (s.azur && s.azur.y > F.y) vues.sous++;
     }
   }
-  assert.ok(vues.azur > 20 && vues.sous > 5, JSON.stringify(vues));
+  assert.ok(vues.azur > 20 && vues.objectif > 20 && vues.sous > 5, JSON.stringify(vues));
 });
 
 test('captures : la rangée des puces d\'une feuille compte parmi ce qui est ouvert, tant qu\'elle en a', () => {
