@@ -15,7 +15,7 @@
 import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
-import { STYLE_BARRE } from './barre.js';
+import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
 import { etapeRoute } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
@@ -3076,6 +3076,10 @@ export function carteFinModele(fin, planche = []) {
 // (lot U1a, U1-2) les largeurs de la barre du panneau Objectif, écrites d'avance : « 0% » à « 100% »
 const LARGEURS_BARRE = Object.freeze(Array.from({ length: 101 }, (_, k) => `${k}%`));
 
+// (tâche S1-2c2, captures) un bouton enfoncé, la puce choisie : les couleurs de la case armée (161), opaques. Le fond doré à demi transparent d'avant
+// prenait la couleur du corps dessous : « Cœur » s'y lisait à 1,4:1 (WCAG 1.4.3 : 4,5)
+const ENFONCE = `background: ${COULEURS_BARRE.fondArmee}; color: ${COULEURS_BARRE.texteArmee}; border-color: ${COULEURS_BARRE.bordArmee};`;
+
 /** La feuille de style du bandeau : aucun texte sous 14 px, les puces à 48 px au toucher, les boutons de coin de 56 px. */
 export const STYLE = `
 .hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); color: #ece5d0; user-select: none; -webkit-user-select: none; }
@@ -3180,13 +3184,13 @@ export const STYLE = `
 .hud .etatRangee { position: absolute; pointer-events: none; overflow: hidden; white-space: nowrap; font-size: 14px; line-height: 18px; color: #ffd27a; }
 .hud .pioche { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(12, 10, 8, 0.94); font-size: 14px; }
 .hud .pioche .cartePioche { position: absolute; box-sizing: border-box; padding: 12px; font-size: 14px; line-height: 18px; }
-.hud .coin[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
+.hud .coin[aria-pressed="true"] { ${ENFONCE} }
 .hud .temps { display: flex; }
 .hud .moitie { width: var(--bouton, 56px); height: var(--bouton, 56px); white-space: pre-line; line-height: calc(16px * var(--e, 1)); }
 .hud .u1b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
 .hud .u1b .signe { display: block; font-size: var(--t-gros, 18px); line-height: 1; }
 .hud .u1b .mot { display: block; font-size: var(--t, 14px); line-height: calc(17px * var(--e, 1)); white-space: pre-line; }
-.hud .u1b[aria-pressed="true"] { background: rgba(214, 170, 60, 0.42); }
+.hud .u1b[aria-pressed="true"] { ${ENFONCE} }
 .hud .carnet { text-align: center; font-size: var(--t, 14px); line-height: calc(18px * var(--e, 1)); text-shadow: 0 1px 3px #000, 0 0 2px #000; overflow: hidden; }
 .hud .carnet[data-voix="aparte"], .hud .carnet[data-voix="carnet"] { font-style: italic; }
 .hud .carnet.u1 { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: var(--t-titre, 16px); line-height: 1.35; text-shadow: none; overflow: visible; }
@@ -3238,7 +3242,7 @@ export const STYLE = `
 .hud .question .choix { display: block; width: 100%; min-height: 48px; margin: 0 0 6px; padding: 0 12px; text-align: left; }
 .hud .rangee { display: flex; gap: 8px; justify-content: center; }
 .hud .puce { min-width: 48px; min-height: 48px; padding: 0 14px; border-radius: 24px; white-space: nowrap; }
-.hud .puce[aria-pressed="true"] { background: rgba(214, 170, 60, 0.5); }
+.hud .puce[aria-pressed="true"] { ${ENFONCE} }
 .hud .emergences .puce { position: absolute; transform: translate(-50%, calc(-100% - 6px)); background: rgba(22, 19, 14, 0.82); }
 .hud .emergences .puce[data-place="dessous"] { transform: translate(-50%, 6px); }
 .hud .emergences .puce[data-place="droite"] { transform: translate(6px, -50%); }
