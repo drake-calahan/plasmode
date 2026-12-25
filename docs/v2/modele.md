@@ -1622,7 +1622,7 @@ La donnée `conduite: 1` du lieu (Premier contact seul) donne à une rivale des 
   l'étape des rivales (`suivreCoupes`, `noterVivres`), avant toute décision. Il est sauvé, repris et copié avec le reste de l'état
   (`tests/faim-coupee-164.test.mjs`) ; à −1 partout ailleurs, l'empreinte des autres lieux ne le voit pas.
 
-### 3.31 La conduite d'une rivale pressée (`rivales/rivale.js`, sprint S1, décisions 171 et 177)
+### 3.31 La conduite d'une rivale pressée (`rivales/rivale.js`, sprint S1, décisions 171, 177 et 179)
 
 Sous la même donnée `conduite: 1`, une rivale répond à un joueur qui tend ses bras puis attend. Les seuils sont dans `CONDUITE`.
 
@@ -1634,9 +1634,13 @@ Sous la même donnée `conduite: 1`, une rivale répond à un joueur qui tend se
 - **(c) L'Appel gardé** : servie et sans faim, elle ne pose d'Appel que s'il lui en reste un autre de disponible (`jetonsDisponibles`, 2).
 - **D'abord chez elle** (décision 177, `dAbordChezElle`) : tant qu'elle a moins de `CONDUITE.sources` flocons (2) de son côté, mangés (plus de
   `CONDUITE.bouchee` sous le corps qui porte son cœur) ou appelés (vus ou flairés), les candidats « Appel vers un flocon » et « Appel au flair »
-  qui ne sont pas de son côté prennent U = 0, à condition qu'il en reste un de son côté avec U > 0. Sinon rien ne change : elle ne reste jamais
-  sans but. « De son côté » (`deSonCote`) se juge comme à la hâte : plus près d'un de ses cœurs que de `lieu.departJoueur`. Ses autres genres
-  d'action (Morsure, coupe, défense, organe) ne bougent pas. La hâte (a) s'applique avant.
+  qui ne sont pas de son côté prennent U = 0, à condition qu'il en reste un de son côté avec U > 0. Sinon rien ne change. « De son côté »
+  (`deSonCote`) se juge comme à la hâte : plus près d'un de ses cœurs que de `lieu.departJoueur` ; un flocon flairé se juge là où elle le sent, sa
+  tache, jamais à sa vraie place. Un flocon compte dès qu'il est appelé : à Premier contact elle en appelle d'abord un à elle, puis souvent celui du
+  centre une seconde après. Ses autres genres d'action (Morsure, coupe, défense, organe) ne bougent pas. La hâte (a) s'applique avant.
+- **Pas d'Appel sans effet** (décision 179) : l'Appel que 162 (c) propose vers la cellule pleine la plus proche d'un flocon presque vidé sous elle
+  n'est pas proposé si elle tient déjà le flocon au sens de l'Appel « Prendre » (`dejaTenue`, `intention.js` : `TENU_MIN` cellules, 8, ou toutes) ;
+  il serait atteint au tic où il est posé, et elle le reposerait chaque seconde.
 - (b) La reprise, une coupe à elle pour rouvrir son bras fermé en diagonale, a été écrite, mesurée sans effet et retirée (`docs/v2/s1/lot-171.md`).
 
 ## 4. Les commandes (`commandes.js`)
