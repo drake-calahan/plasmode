@@ -93,6 +93,19 @@ test('172 (c) 6 : sans chemin, aucune flèche, même avec une cible : un cœur q
   const f = scene(v, { lentille: 0 }, cameraDe(v)).fleche; assert.ok(f === null || (f.trait === false && !/part/.test(f.texte)), JSON.stringify(f && f.texte));
 });
 
+test('172 (c) 6 : un cœur qui n\'a pas faim, ou que la règle retient, n\'a aucun chemin dans la trame, dès le premier tic', () => {
+  let repus = 0, premier = null;
+  suivre(21, 0, 60, v => { premier ??= v.tic; if (v.coeurs[F.CO_FAIM] < 3) { repus++; assert.equal(v.chemins[F.CM_PAS], 0, `tic ${v.tic}, faim ${v.coeurs[F.CO_FAIM]}`); } });
+  assert.ok(premier <= 1 && repus >= 40, `premier tic lu ${premier}, ${repus} trames sans faim`);
+});
+
+test('172 (c) 6 : au téléphone, la flèche dit le mot court, et son étiquette tient dans l\'écran', () => {
+  const v = lire({ cible: [66, 40] }), dite = (L, H) => { const c = cameraDe(v, L, H); return [scene(v, { lentille: 0 }, c).fleche, c]; };
+  const [f, c] = dite(390, 844); assert.equal(net(f.texte), 'Ton cœur a faim : il part manger');
+  assert.ok(f.x - f.l / 2 >= 0 && f.x + f.l / 2 <= c.largeurEcran, `${f.x - f.l / 2} à ${f.x + f.l / 2} px sur ${c.largeurEcran}`);
+  assert.equal(net(dite(1400, 966)[0].texte), 'Ton cœur a faim : il part vers ce qui te nourrit');
+});
+
 test('172 (c) 6 : avant son premier pas, le cœur dit qu\'il a faim et quand il part', () => {
   const dits = new Set(), r = creerRessenti();
   suivre(21, 480, 720, v => { r.trame(v); for (const c of r.modele.coeurs) dits.add(net(c.texte)); });

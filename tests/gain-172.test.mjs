@@ -8,7 +8,7 @@ import * as F from '../src/interface/lecteur-trame.js';
 import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerCamera } from '../src/interface/camera.js';
 import { creerRessenti, DUREE_GAIN } from '../src/interface/ressenti.js';
-import { creerHud, disposition, modeleHud } from '../src/interface/hud.js';
+import { creerHud, disposition, modeleHud, placeBulle } from '../src/interface/hud.js';
 import { trameEveil, goutte } from './aides/eveil-trame.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
 import { rejouerNeuf } from './aides/rejeu-neuf.mjs';
@@ -96,9 +96,20 @@ test('172 (c) 4 : ce qui a grandi, veines ou cellules, ne se dit que s\'il expli
   assert.equal(dits(la(18, -11, 52, 6.2, 4.8))[2], '', 'le revenu a baissé bien plus que l\'Entretien n\'a monté'); assert.equal(dits(la(24, -14, 40, 6.5, 7.5))[2], '', 'le corps n\'a pas grandi');
   assert.equal(dits(la(24, -12, 52, 6, 6))[2], '', 'deux S de moins : trop peu pour le dire');
   const D = { numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299, tenu: 1, debit: 12 };
-  const deux = jouer([...avant, { ...la(12, -10, 40), flocons: [vide(D), FLOCON] }, { ...la(12, -15, 60, 6, 9), flocons: [vide(D), FLOCON] }], { epuise: { 2: 0 } });
-  assert.match(deux[3][0], DEPART); assert.equal(jouer([la(12, -10, 40), la(12, -10, 40), la(12, -15, 60, 6, 9)])[2][0], 'Ton corps a grandi de 20 cellules : Entretien − 5 S par pouls');
+  const deux = jouer([...avant, ...[la(12, -10, 40), la(12, -10, 40), la(12, -15, 60, 6, 9)].map(p => ({ ...p, flocons: [vide(D), FLOCON] }))], { epuise: { 2: 0 } });
+  // (G6 de mutations-s2e) deux pouls après le flocon vide : la baisse du corps se compte sur deux pouls, et se dirait sans lui
+  assert.match(deux[4][0], DEPART); assert.equal(jouer([la(12, -10, 40), la(12, -10, 40), la(12, -15, 60, 6, 9)])[2][0], 'Ton corps a grandi de 20 cellules : Entretien − 5 S par pouls');
   for (const t of [GRANDI, EPAISSI]) conforme(t);
+});
+
+test('172 (c) 4 : une partie neuve n\'hérite pas de la cause de l\'ancienne', () => {
+  const r = creerRessenti(), lecteur = F.creerLecteur(), D = { numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299, tenu: 1, debit: 12 };
+  const pouls = (tic, revenu, flocons, evenements = []) => r.trame(lecteur.lire(trameEveil({ tic, gisements: flocons, evenements, bilan: { S: { revenu, entretien: -10, surplus: revenu - 10 } } })));
+  pouls(1, 24, [D, FLOCON]); pouls(59, 24, [D, FLOCON]); pouls(119, 24, [D, FLOCON]); pouls(150, 24, [vide(D), FLOCON], [{ type: 'gisementEpuise', a1: 0, a2: 0, a3: 0 }]); pouls(179, 12, [vide(D), FLOCON]);
+  assert.match(net(r.modele.gain.texte), DEPART);
+  pouls(2, 24, [D, FLOCON]); assert.equal(r.modele.gain.texte, '');
+  // ni de ses comptes : le premier pouls de la nouvelle partie ne se compare pas à l'ancienne
+  pouls(30, 24, [vide(D), FLOCON], [{ type: 'gisementEpuise', a1: 0, a2: 0, a3: 0 }]); pouls(59, 12, [vide(D), FLOCON]); assert.equal(r.modele.gain.texte, '');
 });
 
 test('172 (c) 4 : l\'Économie écrit la cause sous le gain, à ses deux tailles', () => {
@@ -110,5 +121,8 @@ test('172 (c) 4 : l\'Économie écrit la cause sous le gain, à ses deux tailles
     const doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true } }); hud.disposer(l, h, { u1: true });
     hud.image(m); const e = role(hud.racine, 'economie-cause'); assert.equal(net(e.textContent), dit); assert.equal(e.hidden, false);
     hud.image(de({ texte: '', t0: 0 })); assert.equal(role(hud.racine, 'economie-cause').hidden, true);
+    // une bulle ancrée à l'Économie se pose sous son bas : la ligne de la cause l'a descendu, quand le panneau est plein
+    const bulle = ec => placeBulle(d, camera, { id: 'x', titre: 'Titre', texte: 'Une bulle.', ancre: { genre: 'place', place: 'economie' } }, undefined, null, [], ec).y;
+    const ec = { ...m.bandeau.economie, plein: 'Ton trésor est plein, le surplus se perd. '.repeat(3), corps: 'Ton corps est trop mince pour porter son sucre. '.repeat(3) }, y1 = bulle(ec), y0 = bulle({ ...ec, cause: null }); assert.ok(y1 >= y0 + 19 * d.e, `${l} × ${h} : ${y0} puis ${y1}`);
   }
 });

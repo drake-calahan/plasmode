@@ -180,6 +180,20 @@ test('172 (c) 5 : à sa naissance, un reste se nomme trois pouls même s\'il ne 
   for (const t of [REST, 'Reste d\'Azur : il use encore ce qui le touche, et tombe dans 6 pouls']) conforme(t);
 });
 
+test('172 (c) 5 : le nom reste au même reste tant qu\'il te touche, même si un autre te touche davantage', () => {
+  const r = creerRessenti(), petit = [[60, 53], [61, 53]], grand = segment(67, 48, 67, 56), ou = o => { const v = lire({ autres: petit.map(([x, y]) => [x, y, AZUR]), ...o }); r.trame(v); return r.modele.restes.map(q => q.y); };
+  assert.deepEqual(ou({ tic: 310, gris: petit }), [53]); assert.equal(r.modele.restes[0].x < 62, true);
+  ou({ tic: 320, gris: [...petit, ...grand] }); assert.equal(r.modele.restes[0].x < 62, true, 'le grand le touche par trois cellules, le petit par deux : le nom ne saute pas');
+  ou({ tic: 330, gris: grand, autres: [] }); assert.equal(r.modele.restes[0].x, 67, 'le petit tombé, le grand le prend');
+  // sans rien de nommé avant, le plus grand contact l'a d'abord
+  const q = creerRessenti(); q.trame(lire({ autres: petit.map(([x, y]) => [x, y, AZUR]), tic: 310, gris: [...petit, ...grand] })); assert.equal(q.modele.restes[0].x, 67);
+});
+
+test('172 (c) 5 : tes propres cellules coupées de ton cœur, grises aussi, ne passent pas pour un reste d\'Azur, ni un mur', () => {
+  const v = lire({ gris: segment(58, 52, 64, 52) }); assert.equal(v.cellules[F.CE_LARGEUR * (52 * v.W + 60) + F.CE_SAT], F.SAT_LAMBEAU);
+  assert.equal(v.proprio[52 * v.W + 60], F.JOUEUR); assert.deepEqual(modeleDe(v).restes, []);
+});
+
 test('172 (c) 5 : la feuille d\'une cellule grise dit que c\'est un reste, et ce qu\'il fait encore', () => {
   const dite = gris => { const f = feuilleDe(lire({ gris }), { genre: 'rivale', org: AZUR, x: 72, y: 60 }, { notions: ['morsure'] }); return [...f.vu, ...f.pourquoi].map(net); };
   assert.ok(dite(GRIS).some(l => l === 'Reste d\'Azur : coupé de son cœur, il use encore ce qui le touche.'), dite(GRIS).join(' | '));

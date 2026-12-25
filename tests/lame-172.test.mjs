@@ -21,7 +21,7 @@ import { REFUS_ECRAN, texteCoupeRefusee, texteRefus } from '../src/interface/tex
 import { chercher, creerDocument, role } from './aides/dom.mjs';
 import { partieNeuve, rejouerNeuf } from './aides/rejeu-neuf.mjs';
 import { porteeLameDe } from './aides/portee-lame.mjs';
-import { TOUT } from './aides/ordres-s2c1.mjs';
+import { banc, TOUT } from './aides/ordres-s2c1.mjs';
 
 const { couper } = F.COMMANDES, R = F.RAISONS, AZUR = 2, net = t => t.replaceAll('\u00a0', ' ');
 const LIBRE = 0;
@@ -97,6 +97,27 @@ test('172 (c) 2 : l\'écran juge le trait comme la règle, Morsure posée compri
   });
   assert.deepEqual(faux, []);
   assert.deepEqual(dits, [[21, 2140, false, true], [22, 2710, false, true], [22, 2710, false, true]], 'ses trois traits le long d\'une Morsure posée au même pouls');
+});
+
+test('172 (c) 2 : un trait qui passe par un mur près de ton corps sans y finir est refusé à l\'écran comme par la règle ; s\'il y finit, accepté', () => {
+  const lecteur = F.creerLecteur(); let vus = 0;
+  rejouerNeuf(21, { joueur: 'e', fin: 2862, suivre(m, P) {
+    if (m.tic !== 2861) return;
+    // le mur (80, 60) est à deux cellules de son bras : un trait qui finit là barre la brèche ; un trait qui ne fait qu'y passer, venu du vide, non
+    const t = prendreTrame(P), v = lecteur.lire(t.buffer), Z = v.porteeLame, passe = [76, 53, 85, 67], finit = [76, 53, 80, 60], l = cases(passe, v.W);
+    assert.equal(Z[60 * v.W + 80], F.PL_BOUT); assert.ok(l.some(c => Z[c.i] === F.PL_BOUT) && l.every(c => Z[c.i] === 0 || (!c.bout && Z[c.i] === F.PL_BOUT)));
+    assert.deepEqual([refusCoupe(v, commande(passe)), jugement(P, passe)], [R.horsTerritoire, R.horsTerritoire]);
+    assert.equal(refusCoupe(v, commande(finit)), jugement(P, finit)); assert.notEqual(jugement(P, finit), R.horsTerritoire);
+    rendreTrame(P, t.buffer); vus++;
+  } });
+  assert.equal(vus, 1);
+});
+
+test('172 (c) 2 : la Lame refusée le long d\'une Morsure trop jeune reste armée : le même trait se redonne au pouls suivant', () => {
+  const b = banc(); b.trame({ epingles: [{ numero: 3, x: 78, y: 70, t0: 300, type: TYPE_MORSURE }] });
+  b.ordre('lame'); assert.equal(b.etat().lame, true); b.glisser([74, 66], [74, 74]);
+  const r = b.etat().refus; assert.ok(r && r.raison > REFUS_ECRAN.pasPrise && r.raison <= REFUS_ECRAN.pasPrise + 6, JSON.stringify(r));
+  assert.equal(b.etat().lame, true, 'elle reste armée'); assert.match(net(b.ligne()), /^Ta Morsure n'a pas encore pris : \d s\. La Lame reste armée\.$/); assert.equal(b.soumis.length, 0);
 });
 
 test('172 (c) 2 : « ou le long du bras d\'une Morsure » ne se dit que si une Morsure a pris', () => {
