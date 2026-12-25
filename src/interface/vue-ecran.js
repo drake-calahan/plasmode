@@ -1139,7 +1139,8 @@ export const FAIM_MUETTE = -2;
 /**
  * (décisions 155 c, 157 e) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en
  * place et ton corps perd ; sinon les pouls avant son premier pas (0 : il marche, sa cible est au champ 11) ; null, rien à
- * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne.
+ * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne. (Décision 181 b) La première faim ne
+ * date rien : une fois sur deux, elle retombe au pouls suivant, et le départ annoncé n'avait pas lieu ; il se dit dès la deuxième de suite.
  */
 export function marcheDuCoeur(vue, r) {
   const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
@@ -1148,6 +1149,7 @@ export function marcheDuCoeur(vue, r) {
     const b = l * EC_LARGEUR;
     if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim || T[b + EC_X] !== C[c + CO_X] || T[b + EC_Y] !== C[c + CO_Y]) continue;
     if (T[b + EC_EFFET] < 0) return T[b + EC_ETAT] >= 3 ? (Math.round(vue.bilan[BI_SURPLUS]) > 0 ? FAIM_MUETTE : -1) : null;
+    if (C[c + CO_FAIM] < 2) return null;
     return T[b + EC_ETAT] >= 3 && C[c + CO_CIBLE_X] >= 0 ? 0 : Math.max(1, Math.ceil((T[b + EC_EFFET] - vue.tic) / POULS_FAIM));
   }
   return null;

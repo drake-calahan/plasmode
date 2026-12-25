@@ -6,7 +6,7 @@
 // en cellules, sans caméra. placerRessenti() le pose à l'écran, tracerRessenti() le dessine (lentilles.js les appelle).
 import {
   JOUEUR, VIDE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE,
-  EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES,
+  EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES,
   OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
@@ -16,7 +16,7 @@ import {
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { insecable } from './textes/typographie.js';
-import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
+import { aFaim, departCourt, etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
@@ -411,10 +411,10 @@ export function creerRessenti() {
     for (let r = 0; r < CO_LIGNES; r++) {
       const b = r * CO_LARGEUR;
       // (décision 157 m) le second cœur porte son nom tant qu'il bat ; sa faim ne se lit pas comme celle du premier
-      if (C[b + CO_X] >= 0 && (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0) { L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: SECOND_COEUR }); continue; }
+      if (C[b + CO_X] >= 0 && (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0) { L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: SECOND_COEUR, court: null }); continue; }
       const m = C[b + CO_X] < 0 || (C[b + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r);
       if (m === null) continue;
-      if (m > 0) L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: etiquetteDepart(m) });
+      if (m > 0) { const affame = aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]); L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: etiquetteDepart(m, affame), court: affame ? null : departCourt(m) }); }
       // au carnet, une fois par minute au plus : la cause et le remède, ou la cause, le délai et la destination un pouls avant le pas
       if ((m === 1 || m === -1) && !(t - (silences.get('faim') ?? -Infinity) < SILENCE_FAIM)) { silences.set('faim', t); annonces.push({ cle: 'faim', texte: phraseFaim(m) }); }
     }
@@ -543,7 +543,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   // l'ordre de pose est l'ordre de force : la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le reste gris, le site, le service
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = P(o.x, o.y); s.croix.push({ x: p.x, y: p.y }); etiquette('rupture', o.texte, p, 8 * e, true); }
   for (const o of m.sauts ?? []) { const a = P(o.x0, o.y0), b = P(o.x1, o.y1); s.sauts.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y }); etiquette('saut', o.texte, b, Math.max(8, ech), true); }
-  for (const o of m.coeurs) etiquette('faim', o.texte, P(o.x, o.y), Math.max(8, ech), true);
+  for (const o of m.coeurs) etiquette('faim', o.texte, P(o.x, o.y), Math.max(8, ech), true, false, null, o.court);
   for (const o of m.trous ?? []) { const a = P(o.x0, o.y0), b = P(o.x1, o.y1); s.trous.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y }); etiquette('trou', o.texte, P(o.x, o.y), Math.max(8, ech)); }
   for (const o of m.parees ?? []) etiquette('paree', o.texte, P(o.x, o.y), Math.max(8, ech));
   let ditReste = false;   // (172 c, point 5) un combat posé qui dit « contre un reste d'Azur » : le reste ne se nomme pas une seconde fois

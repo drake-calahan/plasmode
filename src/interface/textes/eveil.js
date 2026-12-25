@@ -148,10 +148,13 @@ export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges
 /**
  * (Décision 172 c, point 1) Les mêmes termes dans l'aperçu d'un acte : ce que l'acte change, et lui seul ; un terme qui ne bouge pas ne s'écrit pas.
  * Forme d'avant : les quatre termes du pouls entier, « Revenu + 28 · Entretien − 16 · Pertes − 3 · Échanges ± 0 ».
+ * (Décision 181 c) L'Entretien et les Pertes sont des dépenses : « Entretien + 1 », un gain, se lisait comme une dépense de plus. Elles se disent en mots,
+ * « Entretien : 1 S de moins » ; quand l'une d'elles ouvre la ligne, « effet : » s'efface, pour ne pas mettre deux fois deux points à la suite.
  */
 export const effetNomme = (...termes) => {
-  const l = termes.map((x, k) => [BILAN.termes[k], rnd(x)]).filter(([, x]) => x !== 0).map(([nom, x]) => `${nom} ${signe(x)}`);
-  return `effet : ${l.length > 0 ? l.join(' · ') : 'ton sucre ne change pas'}`;
+  const l = termes.map((x, k) => ({ k, nom: BILAN.termes[k], x: rnd(x) })).filter(t => t.x !== 0), depense = t => t.k === 1 || t.k === 2;
+  const dits = l.map(t => (depense(t) ? `${t.nom} : ${entier(Math.abs(t.x))} S de ${t.x > 0 ? 'moins' : 'plus'}` : `${t.nom} ${signe(t.x)}`));
+  return `${l.length > 0 && depense(l[0]) ? '' : 'effet : '}${l.length > 0 ? dits.join(' · ') : 'ton sucre ne change pas'}`;
 };
 /** Le trésor nommé : « Trésor 15 / 15 S ». */
 export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
@@ -285,7 +288,9 @@ export const phraseFaim = marche => (marche < 0 ? 'Ton corps dépense plus qu’
 const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
 export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
-export const etiquetteDepart = pouls => `Ton cœur a faim : il part dans ${entier(pouls)} pouls`;
+// (décision 181 a) « a faim » reste au cœur affamé (aFaim, 163 k) ; un autre part parce que rien ne se mange plus autour de lui. `court` : à l'étroit
+export const etiquetteDepart = (pouls, affame = true) => `${affame ? 'Ton cœur a faim : il' : 'Plus rien à manger ici : ton cœur'} part dans ${entier(pouls)} pouls`;
+export const departCourt = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
 /**
  * (Décision 163 k) Un cœur a faim quand son Trésor est vide et que son corps ne gagne rien, aux nombres que l'écran montre ; « Cœur affamé » ne
  * se dit que de lui. Avant : d'un corps qui ne gagne rien, à la feuille, et de tout cœur en route sans cible à montrer, à l'étiquette.
@@ -397,11 +402,11 @@ export function phraseCauseU1(cause) {
 
 /** L'étiquette du cœur qui a faim (§ 1, 4). En route (`vers`, le long de sa flèche), elle dit pourquoi il part (décision 172 c, point 6 ; formes
  * d'avant : « Ton cœur → flocon » et « → ce qui te nourrit », décision 157 e). Sans chemin, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon
- * COEUR_CHERCHE (décision 163 k). */
+ * COEUR_CHERCHE (décision 163 k). (Décision 181 a) En route de même : « a faim » du seul cœur affamé ; forme d'avant : de tout cœur en route. */
 export const COEUR_CHERCHE = 'Ton cœur cherche à manger';
-export const etiquetteFaim = (vers, affame = true) => (vers ? 'Ton cœur a faim : il part vers ce qui te nourrit' : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
+export const etiquetteFaim = (vers, affame = true) => (vers ? (affame ? 'Ton cœur a faim : il part vers ce qui te nourrit' : 'Plus rien à manger ici : ton cœur part vers ce qui te nourrit') : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
 /** (Décision 172 c, point 6) La même, quand elle prendrait plus des deux tiers de la largeur de l'écran (au portrait d'un téléphone). */
-export const COEUR_FAIM_COURT = 'Ton cœur a faim : il part manger';
+export const COEUR_FAIM_COURT = 'Ton cœur a faim : il part manger', COEUR_PART_COURT = 'Ton cœur part manger';
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 
