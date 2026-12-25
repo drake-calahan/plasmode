@@ -1,7 +1,7 @@
 // PLASMODE v2 — les textes du ressenti (sprint S1, lot S1-1d ; docs/v2/s1/SPEC.md § 3.2 à § 3.4 ; décisions 152 et 153 d, e).
 // Chaque texte dit ce qui s'est passé, pourquoi, et comment réparer (audit A2 ; design:ux-copy), sans mot du code
 // (critère S1-07). Données et fonctions pures ; aucun accès au navigateur. Voix : l'instinct (tu).
-import { RAISONS, COMMANDES, GENRES_INTENTION } from '../lecteur-trame.js';
+import { RAISONS, COMMANDES, GENRES_INTENTION, TYPES_EPINGLE, TYPE_MORSURE } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
 import { nomSouche, deSouche, CRAN_EN_COURS } from './acte1.js';
@@ -210,18 +210,42 @@ export const SERVICE_ATTENTE = 'en attente', SERVICE_DABORD = 'd\'abord';
 export const serviceTenues = (k, n) => `${k} cellule${k > 1 ? 's' : ''} sur ${n}`;
 /** (décision 157 l) Le numéro que disent les feuilles, devant le mot de l'épingle ; seul quand elle n'en a pas. */
 export const serviceNumero = (rang, texte) => (texte === null ? String(rang) : `${rang} · ${texte}`);
-/** Une épingle qui ne progresse plus : le temps avant qu'elle s'use. */
-export const suse = tics => `s'use dans ${duree(tics)}`;
-/** (§ 3.3, point 5) Le combat : une cellule de contact qui perd ; `soi` : la tienne. */
-export const tombe = (n, soi) => `${soi ? 'ta cellule ' : ''}tombe dans ${n} pouls`;
 /**
- * (décision 155 e) L'étiquette d'un combat : `mordues` cellules y perdent, dont `miennes` au joueur, la première dans `n` pouls (à lui :
- * `soi`). « 5 cellules mordues, dont 2 à toi, la première tombe dans 1 pouls » ; une cellule seule garde le texte de tombe().
- * (décision 162 g) Sans Morsure posée près d'elles (`morsure`), elles s'usent au contact : « mordues » disait un geste que personne n'avait fait.
+ * Une épingle qui ne progresse plus : ce qui s'use, le temps qu'il lui reste et pourquoi (`type` : TYPES_EPINGLE ou TYPE_MORSURE) ; `court`, à l'étroit, sans
+ * le pourquoi. (Décision 172 c, point 3 ; forme d'avant : « s'use dans 0:12 », puis « s'use dans 0:00 », sans dire quoi.)
  */
-export const combat = (n, soi, mordues, miennes, morsure = true) => (mordues < 2 ? tombe(n, soi) : `${mordues} cellules ${morsure ? 'mordues' : 'usées au contact'}${miennes === mordues ? ', toutes à toi' : miennes > 0 ? `, dont ${miennes} à toi` : ''}, la première tombe dans ${n} pouls`);
-/** La même, à l'étroit : « 5 mordues, la première dans 1 pouls » ; null pour une cellule seule. */
-export const combatCourt = (n, mordues, morsure = true) => (mordues < 2 ? null : `${mordues} ${morsure ? 'mordues' : 'usées'}, la première dans ${n} pouls`);
+export function suse(tics, type = TYPES_EPINGLE.etendue, court = false) {
+  const [quoi, pourquoi] = type === TYPE_MORSURE ? ['Ta Morsure', 'elle ne prend rien'] : type === TYPES_EPINGLE.route ? ['Ta Route', 'elle n\'avance plus'] : ['Ton Appel', 'il n\'avance plus'];
+  return `${quoi} s'use${tics >= 10 ? ` dans ${duree(tics)}` : ''}${court ? '' : ` : ${pourquoi}`}`;
+}
+/**
+ * (§ 3.3, point 5 ; décision 155 e) L'étiquette d'un combat, et la même à l'étroit (`court`). (Décision 172 c, point 3) Elle dit à qui est ce qui s'use et
+ * contre quoi : `miennes` et `leurs` cellules y perdent, la première dans `n` pouls (à toi : `soi`) ; `souche`, la rivale qui les touche (0 : l'écran
+ * n'en montre pas ; − 1 : plusieurs) ; `reste`, elles ne touchent que des restes coupés de son cœur ; `contreMoi`, les siennes touchent les tiennes ;
+ * `parElle`, `parToi` : une Morsure posée là les mord (162 g : « mordues » ne se dit que d'elle). Formes d'avant : « 5 cellules usées au contact, dont 2 à
+ * toi, la première tombe dans 1 pouls », « 5 usées, la première dans 1 pouls », « ta cellule tombe dans 1 pouls ».
+ */
+export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, contreMoi = true, parElle = false, parToi = false }, court = false) {
+  const nom = souche > 0 ? nomSouche(souche) : 'tes rivales', de = deSouche(nom);
+  const contre = souche === 0 ? '' : reste ? ` contre un reste${court && miennes === 1 ? '' : ` ${de}`}` : ` contre ${nom}`, mordue = parElle && souche !== 0 && !reste;
+  const fin = court ? ` : ${n} pouls` : `, la première tombe dans ${n} pouls`;
+  if (leurs === 0) {
+    if (miennes === 1) return court ? `ta cellule${mordue ? ` mordue par ${nom}` : contre}${fin}` : mordue ? `ta cellule mordue par ${nom} tombe dans ${n} pouls` : `ta cellule tombe dans ${n} pouls${contre}`;
+    return `${miennes}${court ? '' : ' cellules'} à toi${mordue ? ` mordues par ${nom}` : court && reste ? contre : ` s'usent${contre}`}${fin}`;
+  }
+  if (miennes > 0) return `${miennes}${court ? '' : miennes > 1 ? ' cellules' : ' cellule'} à toi${court ? ',' : ' et'} ${leurs} ${de} s'usent${court ? fin : `, une ${soi ? 'à toi' : de} tombe dans ${n} pouls`}`;
+  if (leurs === 1) return court ? `une ${de}${parToi ? ' mordue' : ''}${fin}` : parToi ? `une cellule ${de} mordue par toi tombe dans ${n} pouls` : `une cellule ${de} tombe dans ${n} pouls${contreMoi ? ' contre toi' : ''}`;
+  return `${leurs}${court ? '' : ' cellules'} ${de} ${parToi ? 'mordues par toi' : `s'usent${contreMoi ? ' contre toi' : ''}`}${fin}`;
+}
+/**
+ * (Décision 172 c, point 5) Un reste d'une rivale : des cellules coupées de son cœur, grises, qui usent encore. `n` : les pouls avant que sa dernière
+ * cellule tombe, quand la trame le sait (0 : elle ne le sait pas).
+ */
+export const resteDe = (souche, n = 0) => `Reste ${deSouche(nomSouche(souche))} : il use encore ce qui le touche${n > 0 ? `, et tombe dans ${n} pouls` : ''}`;
+/** Le même, à l'étroit. */
+export const resteCourt = souche => `Reste ${deSouche(nomSouche(souche))} : il use encore`;
+/** Le même, sur sa feuille. */
+export const phraseReste = souche => `Reste ${deSouche(nomSouche(souche))} : coupé de son cœur, il use encore ce qui le touche.`;
 /** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */
 export const annonceParee = (genre, souche) => (ANNONCES[genre] ? `${ANNONCES[genre]} ${deSouche(nomSouche(souche))} parée` : null);
 const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_INTENTION.poussee]: 'Poussée', [GENRES_INTENTION.coupeEtrangere]: 'Coupe' });

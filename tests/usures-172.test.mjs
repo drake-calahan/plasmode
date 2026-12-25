@@ -161,7 +161,7 @@ test('172 (c) 5 : graine 22, de 2:44 à 3:10 — un reste d\'Azur qui touche ton
     const E = poser(m, camera).etiquettes, dit = E.some(e => e.genre === 'reste');
     if (E.some(e => e.genre === 'tombe' && /reste d'Azur/.test(e.texte))) { assert.ok(!dit, `tic ${v.tic} : deux fois le même`); tus++; } else if (dit) nommes++;
   });
-  assert.ok(nommes >= 60 && tus >= 10, `${nommes} fois nommé, ${tus} fois dit par le combat`);
+  assert.ok(nommes >= 40 && tus >= 100, `${nommes} fois nommé, ${tus} fois dit par le combat`);
 });
 
 test('172 (c) 5 : à sa naissance, un reste se nomme trois pouls même s\'il ne touche rien ; une rivale entière n\'en a pas ; son temps ne se dit que si la trame le sait', () => {

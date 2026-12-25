@@ -65,9 +65,9 @@ import { vivresAuPanneau, vifAuPortrait } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { DEFAUTS_MORSURE, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
+  consequencesFantome, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
-import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
+import { contactDe, marcheDuCoeur, coeurRepu, estReste } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { vientMangerLa } from './annonces.js';
@@ -1550,7 +1550,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const rel = relationsDe(vue, feuille.org);
       // (sprint S1, lot S1-1d, § 3.3 point 5, § 3.4) des mots, la force et la tenue au contact ; les chiffres bruts des pulsions à
       // la lentille Besoins seulement, dans les deux dispositions (avant, sans u1, « Voracité … », « U … · prix … »)
-      if (rel === null) return avec(texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, faim: aFaimAzur(vue, r.souche), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y) }), decisions);
+      if (rel === null) {
+        const f = texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, faim: aFaimAzur(vue, r.souche), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y) });
+        // (décision 172 c, point 5) la cellule touchée est grise : ce qu'elle est, d'abord
+        if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche), ...f.pourquoi];
+        return avec(f, decisions);
+      }
       for (const n of ACTES_ECHANGE) if (ouverte(n)) decisions.push(decision(n));
       return enU1(avec(feuilleRivaleActe2({ ...r, aMerci: aMerci || r.aMerci, faim: aFaimAzur(vue, r.souche) }, rel, vue.tic), decisions));
     }

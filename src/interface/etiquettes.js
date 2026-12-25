@@ -16,8 +16,8 @@ import {
  * lecture du lieu). Les genres du ressenti sont ceux de placerRessenti (ressenti.js), ceux de Flux ceux d'etiquettesFlux.
  */
 export const SUJETS = Object.freeze({
-  // la surcouche : l'épingle que le corps sert ou qui s'use, le cœur en marche, affamé ou passé ailleurs, le combat, le site
-  service: 'epingle', usure: 'epingle', fleche: 'coeur', faim: 'coeur', saut: 'coeur', revenu: 'coeur', tombe: 'rivale', site: 'site',
+  // la surcouche : l'épingle que le corps sert ou qui s'use, le cœur en marche, affamé ou passé ailleurs, le combat, le reste gris d'une rivale, le site
+  service: 'epingle', usure: 'epingle', fleche: 'coeur', faim: 'coeur', saut: 'coeur', revenu: 'coeur', tombe: 'rivale', reste: 'rivale', site: 'site',
   vide: null, objectif: null, menace: null, rupture: null, trou: null, paree: null, gisement: null, troncon: null, marque: 'epingle', demande: null,
   // l'écran du J2 : l'annonce ou l'Appel d'une rivale, ta Poussée, les mots de la Solidité et du Front commun
   intention: 'epingleRivale', poussee: 'epingle', structureAutre: 'structureAutre', frontCommun: 'rivale', fragilite: null,

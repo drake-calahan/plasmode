@@ -42,7 +42,8 @@ test('163 (c) : la liste des genres est complète : chaque mot que les trois mod
   const appels = [...lire('ecran-j2').matchAll(/(?<!function )\betiquette\((.*)\);/g)], nommes = appels.map(m => /'(\w+)', \w+$/.exec(m[1])?.[1]);
   assert.equal(appels.length, 6); for (const g of nommes) { assert.ok(g); genres.add(g); }
   assert.deepEqual([...genres].filter(g => !Object.hasOwn(SUJETS, g)), []);
-  assert.equal(genres.size, 17, [...genres].join(' '));   // les cinq autres (vide, objectif, menace, marque, fleche) n'ont pas de genre dans la scène
+  assert.equal(genres.size, 18, [...genres].join(' '));   // (refondu à la décision 172 (c), point 5 : « reste », les restes gris d'une rivale ; avant : 17)
+    // les cinq autres (vide, objectif, menace, marque, fleche) n'ont pas de genre dans la scène
 });
 
 test('163 (c) : aucun mot tracé sur la carte ne laisse poser un Appel dessous, sous les trois lentilles et pendant une question ; ses chiffres de Flux, posés sur ce qu\'ils nomment, laissent passer', () => {
@@ -69,7 +70,9 @@ test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annonc
   const b = sur(PLEINE(), { etat: { lentille: 2 }, solidite: 2 });
   const feuille = t => { const m = mot(b, t); return b.toucher([m.x, m.y]).etat.feuille; };
   assert.deepEqual([feuille(/^Coupe d'Azur/).genre, feuille(/^Coupe d'Azur/).org], ['epingleRivale', 2]);
-  assert.equal(feuille('ta cellule tombe dans 2 pouls').genre, 'rivale'); assert.equal(feuille('tombe dans 2 pouls').genre, 'rivale');
+  // (refondu à la décision 172 (c), point 3 : les deux couches disent à qui est la cellule ; forme d'avant de la Solidité : « tombe dans 2 pouls »)
+  const tombe = b.ecrits.filter(e => dit(e) === 'ta cellule tombe dans 2 pouls'); assert.equal(tombe.length, 2);
+  for (const m of tombe) assert.equal(b.toucher([m.x, m.y]).etat.feuille.genre, 'rivale');
   assert.equal(feuille('Ton cœur a faim : il part manger').genre, 'coeur');
   assert.deepEqual([feuille('20 S').genre, feuille('20 S').numero], ['epingle', 3]);
   assert.deepEqual([feuille('Pont').genre, feuille('Pont').numero, feuille('Pont').org], ['structureAutre', 9, 2]);

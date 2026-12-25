@@ -117,7 +117,8 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
   assert.deepEqual([a.x1, a.y1], [60, 40]);
   const d = ([x, y]) => (x - 60) ** 2 + (y - 40) ** 2, pres = Math.min(...CORPS.map(d));
   assert.equal(d([a.x0, a.y0]), pres, 'la cellule du corps la plus proche');
-  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 's\'use dans 0:15'], [230, 70, 's\'use dans 0:07']]) {
+  // (refondu à la décision 172 (c), point 3 : le mot dit ce qui s'use et pourquoi ; forme d'avant : « s'use dans 0:15 »)
+  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 'Ton Appel s\'use dans 0:15 : il n\'avance plus'], [230, 70, 'Ton Appel s\'use dans 0:07 : il n\'avance plus']]) {
     const s = suite({ s1: { ordres: [ordre({ servie: 1, sans, reste }), ordre()] } }).modele.services[0];
     assert.equal(s.use, use, `${sans} tics`); assert.equal(s.etat, 'plein');
   }
@@ -216,10 +217,12 @@ const contactAu = cellules => ({ contact: (x, y) => cellules.find(c => c[0] === 
 // (décision 155 e : une seule étiquette par combat, la plus proche de son terme, avec le nombre des autres ; forme d'avant, une
 // étiquette par grappe de même propriétaire : [[66, 52, 'ta cellule tombe dans 1 pouls', true], [67, 52, 'tombe dans 2 pouls', false]])
 // (refondu à la décision 162 g : « usées au contact » sans Morsure posée ; forme d'avant : « 3 cellules mordues, dont 1 à toi, … »)
+// (refondu à la décision 172 (c), point 3, cahier du J3, § 0.54 : le combat dit à qui est ce qui s'use et contre quoi ;
+// forme d'avant : « 3 cellules usées au contact, dont 1 à toi, la première tombe dans 1 pouls »)
 test('S1-02 : « tombe dans N » au-dessus des cellules de contact dont N ≤ 3, à elle et à toi ; une étiquette par grappe', () => {
   const etr = [...AZUR, [67, 52, 2], [67, 53, 2], [67, 54, 2]];
   const r = suite({ etrangers: etr, j2: { ...codeAzur(CORPS.length, etr.length), ...contactAu([[67, 52, 2], [67, 53, 3], [66, 52, 1], [80, 60, 4], [74, 60, 255]]) } });
-  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, '3 cellules usées au contact, dont 1 à toi, la première tombe dans 1 pouls', true]]);
+  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, '1 cellule à toi et 2 d\'Azur s\'usent, une à toi tombe dans 1 pouls', true]]);
 });
 
 test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, sans pulsion ni chiffre du code', () => {

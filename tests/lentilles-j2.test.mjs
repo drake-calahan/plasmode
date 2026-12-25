@@ -67,7 +67,7 @@ test('I4 : Solidité complète — Charnières, Fragilité, « tombe dans N poul
   assert.deepEqual(numeros(s.solidite), [4, 5, 6]);
   assert.equal(s.solidite.fragilite, 'Fragilité 0,42');
   // un front, une étiquette : sur la cellule de plus petit N ; le contact sans perte (255) n'écrit rien
-  assert.deepEqual(s.solidite.tombe.map(e => [e.cx, e.cy, e.texte]), [[66, 52, 'tombe dans 3 pouls']]);
+  assert.deepEqual(s.solidite.tombe.map(e => [e.cx, e.cy, e.texte]), [[66, 52, 'ta cellule tombe dans 3 pouls']]);   // (refondu à la décision 172 (c), point 3 : à qui elle est ; avant : « tombe dans 3 pouls »)
   // territoires : un contour par souche, trait de 2 px de sa couleur ; personne, rien
   assert.equal(TRAIT_TERRITOIRE, 2);
   assert.deepEqual(s.solidite.territoires.map(t => t.org).sort(), [1, 2]);

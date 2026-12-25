@@ -177,13 +177,17 @@ test('162 (g) : perdue au temps sans qu\'Azur ait eu faim une seconde, la carte 
   assert.match(carte([nourrie(0b0010), { ...nourrie(0), voies: VOIES(3, F.VO_ASSIEGEE) }])[0], /privée de flocons que 3 s/);
 });
 
-test('162 (g) : hors d\'une Morsure, un combat dit « usées au contact » ; « mordues », près d\'une Morsure posée, la tienne ou la sienne, et d\'elle seule', () => {
+// (refondu à la décision 172 (c), point 3, cahier du J3, § 0.54 : le combat dit à qui est ce qui s'use et contre quoi, donc
+// « mordues » par la rivale seulement si c'est elle qui mord là ; formes d'avant : « 2 cellules usées au contact, toutes à toi, … » et « 2 cellules mordues, toutes à
+// toi, … », que la Morsure posée là soit la sienne ou la tienne)
+test('162 (g) : hors d\'une Morsure, un combat dit que tes cellules s\'usent ; « mordues par Azur », près d\'une Morsure posée par elle, et d\'elle seule', () => {
   const pres = [[61, 52, 1], [62, 52, 2]], contact = (x, y) => pres.find(c => c[0] === x && c[1] === y)?.[2] ?? 0;
-  const texte = (o = {}) => { const { j2 = {}, ...reste } = o, r = creerRessenti(); r.trame(lire({ ...reste, j2: { contact, ...j2 } })); return r.modele.tombes.map(t => [t.texte, t.court]); };
-  assert.deepEqual(texte(), [['2 cellules usées au contact, toutes à toi, la première tombe dans 1 pouls', '2 usées, la première dans 1 pouls']]);
-  const MORDUES = [['2 cellules mordues, toutes à toi, la première tombe dans 1 pouls', '2 mordues, la première dans 1 pouls']];
+  const texte = (o = {}) => { const { j2 = {}, ...reste } = o, r = creerRessenti(); r.trame(lire({ etrangers: [...CORPS_AZUR, [63, 52, AZUR]], ...reste, j2: { contact, ...j2 } })); return r.modele.tombes.map(t => [t.texte, t.court]); };
+  const USEES = [['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls']];
+  assert.deepEqual(texte(), USEES);
+  const MORDUES = [['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls', '2 à toi mordues par Azur : 1 pouls']];
   assert.deepEqual(texte({ j2: { intentionsAutres: [[AZUR, G.morsure, 60, 50, 1, -1]] } }), MORDUES, 'la sienne, posée');
-  assert.deepEqual(texte({ epingles: [{ numero: 3, x: 65, y: 53, t0: 100, type: F.TYPE_MORSURE }] }), MORDUES, 'la tienne');
+  assert.deepEqual(texte({ epingles: [{ numero: 3, x: 65, y: 53, t0: 100, type: F.TYPE_MORSURE }] }), USEES, 'la tienne mord les siennes, pas celles-ci');
   assert.notDeepEqual(texte({ j2: { intentionsAutres: [[AZUR, G.morsure, 60, 50, 1, 400]] } }), MORDUES, 'annoncée, elle ne mord pas encore');
   assert.notDeepEqual(texte({ j2: { intentionsAutres: [[AZUR, G.morsure, 40, 30, 1, -1]] } }), MORDUES, 'loin de là');
   conforme(texte()[0][0]); conforme(texte()[0][1]);
