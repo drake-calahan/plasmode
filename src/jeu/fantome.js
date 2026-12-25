@@ -17,7 +17,7 @@ import { COMMANDES, RAISONS } from '../logique/commandes.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
-import { distanceDansCorps, pasGratuit, PRIX_PAS_COEUR } from '../logique/coeur.js';
+import { distanceDansCorps, pasGratuit, rythmePas, PRIX_PAS_COEUR } from '../logique/coeur.js';
 import { trocRendu } from '../logique/troc.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
@@ -194,6 +194,7 @@ function apercuActe(m, F, c, src) {
   const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
   F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
   F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décision 164 g) 0 S tant qu'il a faim, là où il marche
+  F.acteY = rythmePas(m, org, c.coeur);   // (décision 165 e) les tics par pas : pressé, le même pas gratuit va d'un par seconde
   F.acteK2 = c.coeur + 1;   // (décision 96 d, lot I3) le cœur déplacé, rang + 1 ; 0 pour un refus prévu
 }
 
@@ -490,7 +491,7 @@ export function ecrireFantome(P, F) {
   a.fill(0);
   if (F.acteCode === COMMANDES.deplacerCoeur) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;
-    a[4] = F.refus !== 0 ? 0 : F.acteK2;
+    a[4] = F.refus !== 0 ? 0 : F.acteK2; a[5] = F.acteY;
     a[6] = 1000 * F.actePrix * F.actePas; a[7] = F.refus;
   } else if (F.acteCode === COMMANDES.traiter || F.acteCode === COMMANDES.accepter) {   // (lot R6) le Troc
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;

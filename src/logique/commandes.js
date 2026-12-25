@@ -372,7 +372,7 @@ function regler(monde, c) {
 /**
  * `{ type: 'deplacerCoeur', org, coeur, x, y }` (J3-83 ; cahier du J3, partie 4, § 12 et § 18 du modèle) : le cœur de rang
  * `coeur` part vers la cellule (x, y) de son corps, un pas par seconde (coeur.js, avancerDeplacements), 2 S par pas pris à
- * son trésor ; tant qu'il a faim, là où sa marche de faim est ouverte, gratuitement, au rythme de cette marche (décision 164 g, pasGratuit). Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
+ * son trésor ; tant qu'il a faim, là où sa marche de faim est ouverte, gratuitement, au rythme de cette marche (décision 164 g, pasGratuit), ou d'un par seconde si une rivale le presse (décision 165 e, rythmePas). Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
  * « coordonnées invalides » ; « cible invalide » pour une cible hors de son corps (Choix du lot L1 : la raison 18
  * existante ; l'écran écrit « hors du corps », partie 5 § 3.3). Une commande neuve remplace la cible en cours.
  */
