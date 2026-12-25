@@ -63,7 +63,7 @@ const MUTATIONS = [
   ['D83a', 'J3-83 (a) : prix du pas rendu au stock (la provision de la cellule) au lieu du brûlé', 'src/logique/coeur.js',
     'monde.brule[0] += PRIX_PAS_COEUR;', 'monde.provision[0][H.cellule] += PRIX_PAS_COEUR;', DEP],
   ['D83b', 'J3-83 (b) : pas fait sous 2 S', 'src/logique/coeur.js',
-    'pasFaim !== pasFaim - 1 : !(H.tresor[0] >= PRIX_PAS_COEUR)) continue;', 'pasFaim !== pasFaim - 1 : false) continue;', DEP],
+    'rythme - 1 || (!gratuit && !(H.tresor[0] >= PRIX_PAS_COEUR))) continue;', 'rythme - 1) continue;', DEP],
   ['D83c', 'J3-83 (c) : cible hors du corps acceptée', 'src/logique/commandes.js',
     "  if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }\n", '', DEP],
   ['D83d', 'J3-83 (d) : deux pas par seconde (tics ≡ 4 et ≡ 9)', 'src/logique/coeur.js',
