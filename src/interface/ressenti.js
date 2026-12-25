@@ -11,7 +11,7 @@ import {
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, TYPE_MORSURE, GI_NUMERO, GI_X, GI_Y, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES,
-  BI_REVENU, BI_ENTRETIEN, BI_SURPLUS, tenuDe, rayonDe,
+  BI_REVENU, BI_ENTRETIEN, BI_SURPLUS, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, tenuDe, rayonDe,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
@@ -20,7 +20,7 @@ import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, floconVideGain, ligneFloconVide, corpsGrandi,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, floconVideGain, ligneFloconVide, corpsGrandi, veinesEpaissies,
 } from './textes/ressenti.js';
 
 /** (Décision 162 f) L'annonce d'une rivale qui n'a pas lieu se dit « parée » à sa place, 3 s (tics). */
@@ -90,9 +90,9 @@ export function creerRessenti() {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
       if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
         ticRupture = t;
-        const souche = a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0;   // (décision 163 g)
-        modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3, souche), t0: t });
-        if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3, souche) }); }
+        const souche = a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0, reste = souche > 0 && resteAutour(vue, a2);   // (décisions 163 g et 172 c)
+        modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3, souche, reste), t0: t });
+        if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3, souche, reste) }); }
       } else if ((type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0) {
         const x = a3 % W, y = (a3 - x) / W;
         let c = null;
@@ -166,6 +166,11 @@ export function creerRessenti() {
     const P = vue.proprio, W = vue.W;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = P[i + dy * W + dx]; if (o > JOUEUR && o <= SO_LIGNES) return soucheDe(vue, o); }
     return 0;
+  }
+  // (décision 172 c, point 5) aucune cellule vivante d'une rivale autour de i : ce qui l'a usée est un reste, coupé de son cœur
+  function resteAutour(vue, i) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * vue.W + dx, o = vue.proprio[j]; if (o > JOUEUR && o <= SO_LIGNES && !estReste(vue, j)) return false; }
+    return true;
   }
   const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return SOUCHE_AZUR; };
   // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par
@@ -358,7 +363,7 @@ export function creerRessenti() {
       let n = 0; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === JOUEUR) n++;
       const debits = new Map();
       for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] !== VIDE && tenuDe(G[b + GI_TENU_RAYON]) > 0) debits.set(G[b + GI_NUMERO], G[b + GI_DEBIT]); }
-      const la = { revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], surplus: B[BI_SURPLUS], n, debits };
+      const la = { revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], surplus: B[BI_SURPLUS], n, debits, veines: vue.tableauBord[TB_ENTRETIEN_VEINES], tissu: vue.tableauBord[TB_ENTRETIEN_TISSU] };
       if (!vides.reduce((dit, numero) => direVide(vue, numero, la, c) || dit, false)) direGrandi(t, la);
       vides = []; passe.push(la); if (passe.length > PASSE) passe.shift();
     }
@@ -381,13 +386,15 @@ export function creerRessenti() {
     annonces.push({ cle: 'gain', texte: ligneFloconVide(numero === depart, dx, dy, s) });
     return true;
   }
-  // le gain baisse et le revenu n'y est pour rien : le corps a grandi, son Entretien avec lui (la moitié de la baisse au moins)
+  // le gain baisse et le revenu n'y est pour rien : l'Entretien a monté (la moitié de la baisse au moins), et la trame dit ce que coûtent les veines et le
+  // tissu (champ 29) : le plus fort des deux est nommé, s'ils expliquent à eux deux la moitié de la hausse au moins ; sinon rien (forme d'avant, vue aux
+  // captures : « ton corps a grandi de 2 cellules : Entretien − 2 S », quand c'étaient ses veines)
   function direGrandi(t, la) {
     const p = passe[passe.length - 2];
     if (p === undefined || (modele.gain.texte !== '' && modele.gain.flocon)) return;   // un flocon vide, encore écrit, compte plus
-    const baisse = p.surplus - la.surplus, s = Math.round(p.entretien - la.entretien);
-    if (baisse < BAISSE_GAIN || 2 * s < baisse || la.n <= p.n) return;
-    modele.gain.texte = corpsGrandi(la.n - p.n, s); modele.gain.t0 = t; modele.gain.flocon = false;
+    const baisse = p.surplus - la.surplus, s = Math.round(p.entretien - la.entretien), veines = la.veines - p.veines, tissu = la.tissu - p.tissu;
+    if (baisse < BAISSE_GAIN || 2 * s < baisse || 2 * (veines + tissu) < s || (tissu >= veines && la.n <= p.n)) return;
+    modele.gain.texte = veines > tissu ? veinesEpaissies(s) : corpsGrandi(la.n - p.n, s); modele.gain.t0 = t; modele.gain.flocon = false;
   }
   function faim(vue) {
     const T = vue.echeances, L = modele.coeurs;
@@ -462,7 +469,7 @@ const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(
 
 /**
  * Le modèle `m` posé à l'écran : `{ traits: [{ x0, y0, x1, y1, etat, use, dabord }], croix: [{ x, y }], ondes: [{ x, y, r }],
- * usees: [{ x, y, part }], trous: [{ x0, y0, x1, y1 }], sauts: [{ x0, y0, x1, y1 }], glyphes: [{ x, y, r, mur }], etiquettes: [{ genre, texte, x, y, l, h, alerte }], cachees }`, px de
+ * usees: [{ x, y, part }], trous: [{ x0, y0, x1, y1 }], sauts: [{ x0, y0, x1, y1 }], glyphes: [{ x, y, r, mur }], restes: [{ x, y, r }], etiquettes: [{ genre, texte, x, y, l, h, alerte }], cachees }`, px de
  * l'écran, étiquettes centrées. Une étiquette se pose au-dessus de son lieu, sinon dessous, à droite, à gauche ; jamais hors
  * de la fenêtre, ni sur une étiquette plus forte (`fortes`, centrées), ni sur le bandeau (`bandeau`, coins haut gauche), ni sur
  * une autre d'ici ; sans place elle est cachée (comptée), son signe reste. `options.sansTombe` : la Solidité allumée écrit
@@ -478,7 +485,7 @@ const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(
  */
 export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null, evites = [], annonces = [], question = false } = {}) {
   const e = echelle > 1 ? echelle : 1, h = Math.round(18 * e), L = camera.largeurEcran, H = camera.hauteurEcran, ech = camera.echelle;
-  const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], etiquettes: [], cachees: 0 };
+  const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], etiquettes: [], cachees: 0 };
   const P = (x, y) => versEcran(x, y);
   const libre = o => {
     if (o.x - o.l / 2 < 0 || o.x + o.l / 2 > L || o.y - o.h / 2 < 0 || o.y + o.h / 2 > H) return false;
@@ -542,6 +549,8 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     ditReste = ditReste || (o.reste === true && s.etiquettes.length > n);
   }
   for (const o of m.services) if (o.use !== null) epingle('usure', o.use, o, true, o.useCourt ?? null);
+  // (vu aux captures) son anneau gris montre lequel, même quand le mot n'a pas de place ou que le combat le dit
+  for (const o of m.restes ?? []) { const p = P(o.x, o.y); s.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) }); }
   if (!ditReste) for (const o of m.restes ?? []) etiquette('reste', o.texte, P(o.x, o.y), Math.max(8, ech), false, false, null, o.court);
   for (let k = 0; k < m.sites.length; k++) etiquette('site', m.sites[k].texte, s.glyphes[k], s.glyphes[k].r);
   for (const o of m.services) { const t = question ? o.nu ?? o.texte : o.texte; if (t) epingle('service', t, o, false); }
@@ -549,10 +558,10 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
 }
 
 const COULEURS = Object.freeze({
-  plein: '#ffe08a', attente: '#c2c8bd', dabord: '#ffd27a', use: '#ff9d3c', rupture: '#ff8a70', onde: '#fff3b0', site: '#a5e88f',
+  plein: '#ffe08a', attente: '#c2c8bd', dabord: '#ffd27a', use: '#ff9d3c', rupture: '#ff8a70', onde: '#fff3b0', site: '#a5e88f', reste: '#d3cfe6',
   fond: 'rgba(6, 10, 4, 0.88)', fondAlerte: 'rgba(48, 16, 8, 0.94)', texte: '#f2f7ea', texteAlerte: '#ffd9c8', noir: 'rgba(0, 0, 0, 0.75)',
 });
-const PLEIN = [], ATTENTE = [3, 7], SITE = [4, 4], TROU = [2, 5], SAUT = [10, 6];
+const PLEIN = [], ATTENTE = [3, 7], SITE = [4, 4], TROU = [2, 5], SAUT = [10, 6], RESTE = [5, 4];
 
 /** Trace la pose `s` (placerRessenti) sur `ctx`, police et alignement déjà réglés. */
 export function tracerRessenti(ctx, s, e = 1) {
@@ -584,6 +593,9 @@ export function tracerRessenti(ctx, s, e = 1) {
   for (const o of s.glyphes) {
     ctx.setLineDash(o.mur ? PLEIN : SITE); ctx.strokeStyle = COULEURS.site; ctx.lineWidth = (o.mur ? 3 : 2) * e;
     ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.stroke();
+  }
+  for (const o of s.restes ?? []) for (const [c, l] of [[COULEURS.noir, 5], [COULEURS.reste, 2.5]]) {
+    ctx.setLineDash(c === COULEURS.noir ? PLEIN : RESTE); ctx.strokeStyle = c; ctx.lineWidth = l * e; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.stroke();
   }
   ctx.setLineDash(PLEIN);
   for (const o of s.usees) { ctx.strokeStyle = COULEURS.use; ctx.lineWidth = 2 * e; ctx.globalAlpha = Math.max(0.1, o.part); ctx.beginPath(); ctx.arc(o.x, o.y, 8 * e * (2 - o.part), 0, 2 * Math.PI); ctx.stroke(); ctx.globalAlpha = 1; }

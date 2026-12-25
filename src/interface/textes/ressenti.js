@@ -149,14 +149,15 @@ const USURE = 7;
 export const MOTS_RUPTURE = Object.freeze(['', 'capillaire trop fin', 'ta coupe', 'coupe d\'une rivale', 'scalpel', 'Morsure', 'ton cœur est mort', 'usé au contact']);
 /**
  * L'étiquette au lieu d'une rupture. (décision 163 g) L'usure nomme la rivale touchée (`souche`), ou « d'une rivale » si l'écran n'en montre
- * plus aucune autour ; forme d'avant : « Rompu ici : Morsure » pour toute mort au contact.
+ * plus aucune autour ; forme d'avant : « Rompu ici : Morsure » pour toute mort au contact. (Décision 172 c, point 5) `reste` : elle ne touchait là que des
+ * cellules coupées de leur cœur.
  */
-export const etiquetteRupture = (cause, souche = 0) => (MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}${cause === USURE ? ` ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : ''}` : 'Rompu ici');
+export const etiquetteRupture = (cause, souche = 0, reste = false) => (cause === USURE && reste ? `Rompu ici : usé par un reste ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}${cause === USURE ? ` ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : ''}` : 'Rompu ici');
 /**
  * La même au carnet, avec ce que cela veut dire ; et, pour un capillaire trop fin (décision 155 h), quoi faire : la logique recoud la
  * part déliée quand une épingle y est posée (décision 155 f, intention.js). Forme d'avant : la phrase sans la suite.
  */
-export const ligneRupture = (cause, souche = 0) => `${etiquetteRupture(cause, souche)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
+export const ligneRupture = (cause, souche = 0, reste = false) => `${etiquetteRupture(cause, souche, reste)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
 
 // les huit directions, de l'est dans le sens des aiguilles d'une montre (y vers le bas) : « vers le … »
 const DIRECTIONS = ['l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest', 'le nord', 'le nord-est'];
@@ -223,18 +224,18 @@ export function suse(tics, type = TYPES_EPINGLE.etendue, court = false) {
  * contre quoi : `miennes` et `leurs` cellules y perdent, la première dans `n` pouls (à toi : `soi`) ; `souche`, la rivale qui les touche (0 : l'écran
  * n'en montre pas ; − 1 : plusieurs) ; `reste`, elles ne touchent que des restes coupés de son cœur ; `contreMoi`, les siennes touchent les tiennes ;
  * `parElle`, `parToi` : une Morsure posée là les mord (162 g : « mordues » ne se dit que d'elle). Formes d'avant : « 5 cellules usées au contact, dont 2 à
- * toi, la première tombe dans 1 pouls », « 5 usées, la première dans 1 pouls », « ta cellule tombe dans 1 pouls ».
+ * toi, la première tombe dans 1 pouls », « 5 usées, la première dans 1 pouls », « tombe dans 1 pouls ».
  */
 export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, contreMoi = true, parElle = false, parToi = false }, court = false) {
   const nom = souche > 0 ? nomSouche(souche) : 'tes rivales', de = deSouche(nom);
   const contre = souche === 0 ? '' : reste ? ` contre un reste${court && miennes === 1 ? '' : ` ${de}`}` : ` contre ${nom}`, mordue = parElle && souche !== 0 && !reste;
   const fin = court ? ` : ${n} pouls` : `, la première tombe dans ${n} pouls`;
   if (leurs === 0) {
-    if (miennes === 1) return court ? `ta cellule${mordue ? ` mordue par ${nom}` : contre}${fin}` : mordue ? `ta cellule mordue par ${nom} tombe dans ${n} pouls` : `ta cellule tombe dans ${n} pouls${contre}`;
+    if (miennes === 1) return court ? `Ta cellule${mordue ? ` mordue par ${nom}` : contre}${fin}` : mordue ? `Ta cellule mordue par ${nom} tombe dans ${n} pouls` : `Ta cellule tombe dans ${n} pouls${contre}`;
     return `${miennes}${court ? '' : ' cellules'} à toi${mordue ? ` mordues par ${nom}` : court && reste ? contre : ` s'usent${contre}`}${fin}`;
   }
   if (miennes > 0) return `${miennes}${court ? '' : miennes > 1 ? ' cellules' : ' cellule'} à toi${court ? ',' : ' et'} ${leurs} ${de} s'usent${court ? fin : `, une ${soi ? 'à toi' : de} tombe dans ${n} pouls`}`;
-  if (leurs === 1) return court ? `une ${de}${parToi ? ' mordue' : ''}${fin}` : parToi ? `une cellule ${de} mordue par toi tombe dans ${n} pouls` : `une cellule ${de} tombe dans ${n} pouls${contreMoi ? ' contre toi' : ''}`;
+  if (leurs === 1) return court ? `Une ${de}${parToi ? ' mordue' : ''}${fin}` : parToi ? `Une cellule ${de} mordue par toi tombe dans ${n} pouls` : `Une cellule ${de} tombe dans ${n} pouls${contreMoi ? ' contre toi' : ''}`;
   return `${leurs}${court ? '' : ' cellules'} ${de} ${parToi ? 'mordues par toi' : `s'usent${contreMoi ? ' contre toi' : ''}`}${fin}`;
 }
 /**
@@ -252,7 +253,8 @@ export const phraseReste = souche => `Reste ${deSouche(nomSouche(souche))} : cou
  */
 export const floconVideGain = (depart, dx, dy, s) => { const d = direction(dx, dy); return `Ton flocon ${depart ? 'de départ' : d ? `vers ${d}` : 'sous ton cœur'} est vide : ${N} ${s} S par pouls`; };
 export const ligneFloconVide = (depart, dx, dy, s) => `${floconVideGain(depart, dx, dy, s)}. Pose un Appel sur un autre flocon.`;
-/** Ou ton corps a grandi de `n` cellules, et son Entretien de `s` S : le revenu, lui, n'a pas baissé. */
+/** Ou ce que ton corps coûte a monté de `s` S quand le revenu, lui, n'a pas baissé : ses veines ont épaissi, ou il a grandi de `n` cellules. */
+export const veinesEpaissies = s => `Tes veines ont épaissi : Entretien ${N} ${s} S par pouls`;
 export const corpsGrandi = (n, s) => `Ton corps a grandi de ${n} cellule${n > 1 ? 's' : ''} : Entretien ${N} ${s} S par pouls`;
 /** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */
 export const annonceParee = (genre, souche) => (ANNONCES[genre] ? `${ANNONCES[genre]} ${deSouche(nomSouche(souche))} parée` : null);

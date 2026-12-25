@@ -2924,7 +2924,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.nouvelle = ligneRefus !== null && e.message != null && NOUVELLES.includes(e.message.cle);   // (161 g)
   m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
   // (décision 172 c, point 4) pourquoi le gain baisse (ressenti.js, modele.gain), sous le gain ; au portrait, le carnet seul le dit
-  if (m.bandeau.economie !== null) m.bandeau.economie.cause = gain !== null && gain.texte !== '' ? gain.texte : null;
+  // (vu aux captures) un flocon vide est une alerte, un corps qui coûte plus une nouvelle : pas de rouge
+  if (m.bandeau.economie !== null) { m.bandeau.economie.cause = gain !== null && gain.texte !== '' ? gain.texte : null; m.bandeau.economie.causeAlerte = gain !== null && gain.flocon === true; }
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   // (S1-2c1, 161 i) un ordre armé a sa propre consigne, au bas de l'écran : celle-ci se tait
@@ -3146,7 +3147,8 @@ export const STYLE = `
 .hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
-.hud .economie .cause { margin: 2px 0 4px auto; max-width: calc(186px * var(--e, 1)); white-space: normal; color: #ffb3a2; font-weight: 600; }
+.hud .economie .cause { margin: 2px 0 4px auto; max-width: calc(186px * var(--e, 1)); white-space: normal; font-weight: 600; }
+.hud .economie .cause.alerte { color: #ffb3a2; }
 .hud .economie .doux, .hud .economie .ligne { margin-top: 2px; color: #c9c1ab; }
 .hud .economie .jaugeTresor { display: inline-block; box-sizing: border-box; width: calc(96px * var(--e, 1)); height: calc(10px * var(--e, 1)); margin-left: 6px; vertical-align: middle; border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 5px; }
 .hud .economie .jaugeTresor > span { display: block; width: 0; height: 100%; border-radius: 4px; background: #ffcf5a; }
@@ -3649,7 +3651,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (ec != null) {
       montrer(additionB, false); montrer(alterne, false); montrer(tresorP, false);
       poser(ecSurplus, ec.surplus); attribut(ecSurplus, 'data-ton', ec.ton);
-      poser(ecCause, ec.cause ?? null); montrer(ecCause, (ec.cause ?? null) !== null);
+      poser(ecCause, ec.cause ?? null); montrer(ecCause, (ec.cause ?? null) !== null); { const c = ec.causeAlerte === true ? 'cause alerte' : 'cause'; if (ecCause.className !== c) ecCause.className = c; }
       poser(ecAddition, ec.addition); montrer(ecAddition, ec.addition !== '');
       poser(ecTresorTexte, ec.tresor); montrer(ecTresor, ec.tresor !== null);
       const cent = Math.max(0, Math.min(100, Math.round(ec.jauge / 10))) | 0;
