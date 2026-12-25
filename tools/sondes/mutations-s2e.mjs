@@ -58,6 +58,7 @@ const MUTATIONS = [
   ['U7', 'à l\'étroit, le combat n\'a pas de mot plus court', RE, 'court: combat(dit, true), soi', 'court: combat(dit), soi', usures],
   ['U8', 'sous la lentille Solidité, une cellule d\'Azur est à toi', LE, 'tombeDans(nb[k], vue.proprio[i] === JOUEUR)', 'tombeDans(nb[k])', usures],
   ['U9', 'deux rivales à la fois : la dernière lue est accusée seule', RE, '      face.org = face.org === 0 || face.org === o ? o : -1;\n', '      face.org = o;\n', usures],
+  ['U10', 'les cellules d\'Azur se disent mordues par toi sans Morsure', RE, 'parToi = parToi || presDe(miennesPosees, x, y);', 'parToi = true;', usures],
   // G : un flocon vide se relie au gain (point 4)
   ['G1', 'le nombre est ce que le flocon donnait, même si le revenu a moins baissé', RE, 'Math.round(Math.min(donnait, revenu - la.revenu))', 'Math.round(donnait)', gain],
   ['G2', 'un flocon vide se dit même sans baisse du revenu', RE, 'if (s < PERTE_FLOCON) return false;', '', gain],
