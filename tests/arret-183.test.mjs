@@ -121,11 +121,31 @@ test('183 (a) : la cause tient un pouls au moins, puis suit ; une plaie qui se f
   for (const tic of [301, 330, 359]) assert.equal(a(tic, {}), 'Azur lui barre le passage', `tic ${tic} : elle tient`);
   assert.equal(a(360, {}), 'Il attend du sucre'); assert.equal(a(361, { etrangers: BARRE }), 'Il attend du sucre');
   assert.equal(a(420, { etrangers: BARRE }), 'Azur lui barre le passage');
-  // le bras avance de nouveau : le mot finit son pouls, puis part
-  assert.equal(a(430, { ordres: [ordre({ sans: 0 })] }), 'Azur lui barre le passage'); assert.equal(a(480, { ordres: [ordre({ sans: 0 })] }), null);
+  // le bras avance de nouveau, d'une cellule puis d'une autre : le mot finit son pouls, puis part
+  const plus = n => ({ corps: [...CORPS, ...segment(67, 52, 66 + n, 52)], ordres: [ordre({ sans: 0 })] });
+  assert.equal(a(430, plus(1)), 'Azur lui barre le passage'); assert.equal(a(480, plus(2)), null);
   assert.deepEqual(dit({ plaies: PLAIE(...TETE, 359) }), []); assert.deepEqual(dit({ plaies: PLAIE(...TETE, 360) }), [['Une plaie l\'arrête encore 0:06', false]]);
   // l'Appel levé, le mot part avec lui ; un autre au même endroit repart de rien
   assert.equal(a(490, { etrangers: BARRE }), 'Azur lui barre le passage'); assert.equal(a(491, { epingles: [], ordres: [] }), null); assert.equal(a(492, { epingles: [{ ...APPEL, numero: 4 }] }), 'Il attend du sucre');
+});
+
+test('183-1 : deux causes se relaient au contact — la plus fréquente des huit dernières secondes se dit, sans changer à chaque pouls ; et jamais au tic où elle est fausse', () => {
+  const r = creerRessenti(), dits = [], barre = tic => tic % 4 !== 0;   // trois tics sur quatre, Azur ferme le passage ; au quatrième, une cellule s'ouvre
+  for (let tic = 297; tic <= 600; tic++) { const v = lire({ tic, ...(barre(tic) ? { etrangers: BARRE } : {}) }); r.trame(v); for (const q of r.modele.arrets) if (q.neuf) dits.push([tic, q.cause]); }
+  assert.deepEqual(dits, [[297, 'rivale']]);
+  // le premier mot attend que ce qu'il dit soit à la fois le plus fréquent et vrai
+  const s = creerRessenti(), premiers = [];
+  for (let tic = 240; tic <= 303; tic++) { s.trame(lire({ tic, ...(barre(tic) ? { etrangers: BARRE } : {}), ordres: [ordre({ sans: tic - 238 })] })); for (const q of s.modele.arrets) if (q.neuf) premiers.push([tic, q.cause]); }
+  assert.deepEqual(premiers, [[289, 'rivale']]);
+});
+
+test('183 (a) : sous une Poussée, ou quand une autre épingle passe d\'abord, le compteur de la règle attend (OR_SANS_PROGRES) ; le bras n\'avance pas pour autant, et sa cause se dit', () => {
+  const r = creerRessenti(), a = (tic, o = {}) => { const v = lire({ tic, ordres: [ordre({ sans: 0 })], ...o }); r.trame(v); return premier(r, v); };
+  assert.deepEqual([300, 320, 349, 350].map(t => a(t)), [null, null, null, 'Il attend du sucre']);
+  // une cellule de plus, sur le chemin ou tenue sur le flocon, est un progrès
+  assert.equal(a(410, { corps: [...CORPS, [67, 52]] }), null); assert.equal(a(459, { corps: [...CORPS, [67, 52]] }), null);
+  assert.equal(a(460, { corps: [...CORPS, [67, 52]], ordres: [ordre({ sans: 0, tenues: 1 })] }), null); assert.equal(a(509, { ordres: [ordre({ sans: 0, tenues: 1 })] }), null);
+  assert.equal(a(510, { ordres: [ordre({ sans: 0, tenues: 1 })] }), 'Il attend du sucre', 'il a reculé : ce n\'est pas un progrès');
 });
 
 test('183-3 : jamais plus d\'une étiquette par épingle — le rang, « d\'abord » et les cellules tenues entrent dans celle de la cause ; pendant une question, sans le rang', () => {
