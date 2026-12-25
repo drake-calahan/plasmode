@@ -817,7 +817,7 @@ function pasDepuis(monde, T, id, c) {
  * La cellule du corps `lab` de `org` la plus proche du barycentre de son absorption (tx, ty : baryX / baryPoids,
  * baryY / baryPoids), par dx² + dy², la plus petite en indice en cas d'égalité ; `defaut` si aucune. (Le barycentre est
  * calculé ici : un nombre à virgule passé en argument à une fonction que le compilateur n'a pas incorporée est mis en
- * boîte, une allocation à chaque appel.)
+ * boîte, une allocation à chaque appel.) Sans absorption (baryPoids nul), aucune distance n'est finie : elle rend `defaut`.
  */
 function cibleMigration(monde, org, lab, defaut) {
   const liste = org.liste, n = org.n, corps = monde.corps, L = monde.L, E = org.etat, bp = E.baryPoids, tx = E.baryX / bp, ty = E.baryY / bp;
@@ -890,10 +890,13 @@ export function coeurFixe(monde, org) { return org.id === 1 && monde.etatJ2.lieu
  * (décision 157 e du J3) Le cœur H d'`org` ferait-il un pas à cet instant si sa faim valait 3 ? Les conditions de migrerCoeurs, sans la
  * faim ni l'heure : un cœur qui marche seul, dans un corps qui absorbe, sans déplacement ordonné, loin de tout autre corps, et
  * dont la cible n'est pas sa propre cellule. Lue par la trame (champ 48) : une marche ne se date que si elle aura lieu. Pur.
+ * (J2-43 b) Aucun nombre à virgule n'est lu ici : appelée aux seuls tics où un cœur a faim, elle reste interprétée des milliers
+ * de tics selon le moment où le moteur compile la trame, et l'interpréteur met en boîte chaque champ à virgule lu (16 octets).
+ * Le corps qui n'absorbe pas (baryPoids nul) est écarté par cibleMigration, qui rend alors la cellule du cœur.
  */
 export function coeurIrait(monde, org, H) {
   const c = H.cellule;
-  return !coeurFixe(monde, org) && org.etat.baryPoids > 0 && H.deplacement.actif === 0 && corpsEtranger(monde, c, org.id) === 0
+  return !coeurFixe(monde, org) && H.deplacement.actif === 0 && corpsEtranger(monde, c, org.id) === 0
     && cibleMigration(monde, org, monde.corps[c], c) !== c;
 }
 
