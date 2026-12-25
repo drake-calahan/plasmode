@@ -1415,8 +1415,8 @@ export function texteFantome(vue, c) {
   const termes = additionNommee({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] }).replace('\n', ' · ');
   return `${neprendPas(vue, c) ? `${MORSURE_TIENT}\n` : ''}${tete}${termes}${suite ? `\n${suite}` : ''}`;
 }
-/** (Décision 168 c) Le S d'une cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js) ; 0,30 au médian de cent
- * cellules touchées (docs/v2/s1/releves/s2c2-morsures.jsonl). */
+/** (Décision 168 c) Le S d'une petite cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js), 0,38 au médian de cent
+ * cellules touchées. Un peu dessous : 2 avertissements faux sur ces cent Morsures, 6 à 0,385 (docs/v2/s1/releves/s2c2-morsures.jsonl). */
 export const CELLULE_PRISE = 0.3;
 // (décision 168 d) Azur a faim, son cœur vu (champ 51)
 const aFaimAzur = (vue, souche) => souche === SOUCHE_AZUR && vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;
@@ -3059,7 +3059,7 @@ export const STYLE = `
 .hud .economie.u1 [data-role="economie-addition"] { white-space: pre-line; }
 /* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
 .hud .objectif.u1, .hud .menace.u1, .hud .carnet.u1 > span, .hud .refus > span, .hud .carte[data-tenue="1"] { pointer-events: auto; touch-action: none; }
-.hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte) { pointer-events: none; }
+.hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
 .hud .economie .doux, .hud .economie .ligne { margin-top: 2px; color: #c9c1ab; }
