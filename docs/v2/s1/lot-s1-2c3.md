@@ -57,6 +57,8 @@ Les critères 1 à 4 de 161 sont tenus aux trois tailles (§ 4) ; le cinquième 
 - **Refondus, forme d'avant citée sur place** : `ordre`, `trame-format` (l'étape et l'événement neufs) ; `automates`, `automate-ecran-lieux-j2`, `arrivee-155`, `fin-detour-155`, `obeit-s1f`, `aveux-s2c2`, `captures-s2c2`, `ordres-s2c2`,
   `sondes-163b`, `sondes-164`, `sondes-s1`, `trame-j2` (161 k change le cours des parties de S1) ; `etiquettes-163`, `gardes-164`, `glisser-165`, `viser-163`, `rencontres-u1` (161 d, 172 b, 173 a) ; `corrections-s2c1`, `ecran-j2`,
   `tenir-ecran-s1`, `boutons-u1d`, `carnet-acte2`, `gestes-acte2`. Aucun essai retiré, sauté ni affaibli.
+- **Intégration continue** : run 51849873757, sur 64b451dd : 3 660 essais, 3 654 passent, 6 échouent, les six de la dette nommée (deux coupes contournées, exploration clairsemée, deux famines du tiers lointain, trésor à deux nutriments). Le run d'avant,
+  51840037002 sur 5aecb03f, en avait deux de plus : I7 et S1 § 2.2 au Détour, corrigés au § 2 (l'automate lit le ruban).
 - **Les parties du joueur neuf** se rejouent sous la règle de leur jour : l'étape « odeurs » y est muette (`tests/aides/rejeu-neuf.mjs`, `ordre-164.mjs`). Rejeu des graines 21 et 22 : 149 et 99 gestes, 0 écart.
 - **Le journal du cœur à la merci** (scène h de S1-2c2) est refait sous 161 (k) : `tests/donnees/s1-2c3-coeur-merci-g5.json`, par `coeur-merci-s2c3.mjs`.
 
@@ -127,7 +129,9 @@ Chaque point porte ma proposition.
 2. **La marche ordonnée n'a pas de trace** une fois confirmée : le champ 11 (`CO_CIBLE`) ne dit que la faim. Proposition : y écrire la cible d'un ordre actif ; la flèche existe déjà (172 c 6).
 3. **161 (k), deux taches qui se recouvrent** : un flocon qu'une autre de tes épingles prend déjà ne compte pas ; la seconde suit l'autre. Proposition : garder.
 4. **161 (k) bornée à `pousseChoisie`**, comme l'Appel « déjà là » (154 f) : sinon 73 essais sur des journaux d'avant S1 changeaient. Proposition : garder.
-5. **161 (d), les seuils** : arrivée sur la cellule exacte sous le doigt ; départ à quatre cellules au moins ; un flocon sous le doigt, dans son cercle, ou libre à l'aimant garde l'Appel. Vers une part détachée, Relier l'emporte sur le raccord. Proposition : garder.
+5. **161 (d), les seuils** : arrivée sur la cellule exacte sous le doigt ; départ à quatre cellules au moins ; un flocon sous le doigt, dans son cercle, ou libre à l'aimant garde l'Appel. Vers une part détachée, Relier l'emporte sur le raccord.
+   À 823 × 707 une cellule fait 5,7 px : un Appel visé au ras de ton corps et manqué de 12 px tombe sur lui, et devient Relier, Tenir ou un refus. L'automate, qui ne lisait pas le ruban, y a perdu 2 Appels et posé 3 ordres non voulus en 30 parties.
+   Proposition : garder, puisque le ruban nomme l'ordre avant qu'on lâche ; à regarder chez le joueur neuf.
 6. **172 (b), les boutons** : [Mordre] seulement quand [Appel ici] est à côté, [Confirmer] sinon ; sans Appel libre dans le doute, la feuille de la rivale. Hors de portée, 164 (b) met [Appel jusqu'ici] devant alors que 172 (b) voudrait l'ordre du ruban : j'ai gardé 164 (b).
    **Et 163-1 contre 172 (b)** : un glisser douteux dont le ruban disait Appel, ou fait sans Appel libre, ouvre une feuille au lieu d'une Morsure ; 163-1 n'a donc plus ses 98 Morsures à la souris (§ 4). Proposition A, la mienne : compter cette feuille comme obéie, puisqu'elle offre les
    deux ordres. Proposition B : garder l'aperçu de la Morsure et y mettre [Appel ici], qui demanderait ensuite quelle épingle remplacer ; un toucher de moins pour qui voulait mordre, un de plus pour qui voulait appeler.
