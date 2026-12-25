@@ -819,7 +819,7 @@ const etroit = camera => camera.j2 === true && estPortrait(camera) && !(camera.p
 const SOLIDITE_REDUITE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle];
 const SOLIDITE_COMPLETE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle, TYPES_STRUCTURE.charniere, TYPES_STRUCTURE.isthme];
 // la souche de l'organisme `org` (champ des souches) ; 0 s'il n'y est pas
-function soucheDe(vue, org) {
+export function soucheDe(vue, org) {
   const S = vue.souches;
   for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE] | 0;
   return 0;

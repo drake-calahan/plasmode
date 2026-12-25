@@ -46,10 +46,21 @@ export function motPoussee(vue, camera, echelle, l, sortie) {
   }
   return false;
 }
+/**
+ * (Décision 186, réunion de T2a) Deux annonces au même endroit (« Coupe d'Azur dans 3 s » et « Azur dévore ton cœur dans 5 s », vues l'une sur l'autre) : le mot
+ * de rang `n` monte juste au-dessus de ceux qu'il couvrirait, qui gardent leur place.
+ */
+function monter(o, poses, n) {
+  for (let k = 0; k < n; k++) {
+    const q = poses[k];
+    if (Math.abs(o.x - q.x) * 2 >= o.l + q.l || Math.abs(o.y - q.y) * 2 >= o.h + q.h) continue;
+    o.y = q.y - (o.h + q.h) / 2 - 2; k = -1;
+  }
+}
 const rivales = { n: 0, lignes: [] }, place = new Float64Array(2), p = { x: 0.5, y: 0.5, texte: '' }, reserve = [];
 /**
  * Où l'écran du J2 écrit ces mots : des boîtes `{ x, y, l, h }` centrées, en px de l'écran, dans `sortie` (reprise). `echelle` : celle de
- * l'écran ; `largeur(mot)` : la largeur du mot à l'échelle 1 ; `soucheDe(vue, org)`.
+ * l'écran ; `largeur(mot)` : la largeur du mot à l'échelle 1 ; `soucheDe(vue, org)`. L'écran du J2 les trace dans cet ordre, à ces places.
  */
 export function boitesAnnonces(vue, camera, echelle, largeur, soucheDe, sortie = []) {
   epinglesRivales(vue, rivales);
@@ -61,14 +72,14 @@ export function boitesAnnonces(vue, camera, echelle, largeur, soucheDe, sortie =
     versEcranDans(camera, (place[0] * 4096) | 0, (place[1] * 4096) | 0, p, 1 / 4096);
     const o = reserve[n] ?? (reserve[n] = { x: 0.5, y: 0.5, l: 0, h: 0 });
     o.x = p.x; o.y = p.y - HAUT_ANNONCE; o.l = Math.round(largeur(mot) * echelle); o.h = Math.round(HAUTEUR_MOT * echelle);
-    sortie[n++] = o;
+    monter(o, sortie, n); sortie[n++] = o;
   }
   poussees(vue, enCours);
   for (let k = 0; k < enCours.n; k++) {
     if (!motPoussee(vue, camera, echelle, enCours.lignes[k], p)) continue;
     const o = reserve[n] ?? (reserve[n] = { x: 0.5, y: 0.5, l: 0, h: 0 });
     o.x = p.x; o.y = p.y; o.l = Math.round(largeur(p.texte) * echelle); o.h = Math.round(HAUTEUR_MOT * echelle);
-    sortie[n++] = o;
+    monter(o, sortie, n); sortie[n++] = o;
   }
   return tronquer(sortie, n);
 }
