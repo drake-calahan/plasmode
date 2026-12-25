@@ -232,7 +232,7 @@ export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, cont
   const fin = court ? ` : ${n} pouls` : `, la première tombe dans ${n} pouls`;
   if (leurs === 0) {
     if (miennes === 1) return court ? `Ta cellule${mordue ? ` mordue par ${nom}` : contre}${fin}` : mordue ? `Ta cellule mordue par ${nom} tombe dans ${n} pouls` : `Ta cellule tombe dans ${n} pouls${contre}`;
-    return `${miennes}${court ? '' : ' cellules'} à toi${mordue ? ` mordues par ${nom}` : court && reste ? contre : ` s'usent${contre}`}${fin}`;
+    return `${miennes}${court ? '' : ' cellules'} à toi${mordue ? ` mordues par ${nom}` : court && (reste || souche < 0) ? contre : ` s'usent${contre}`}${fin}`;
   }
   if (miennes > 0) return `${miennes}${court ? '' : miennes > 1 ? ' cellules' : ' cellule'} à toi${court ? ',' : ' et'} ${leurs} ${de} s'usent${court ? fin : `, une ${soi ? 'à toi' : de} tombe dans ${n} pouls`}`;
   if (leurs === 1) return court ? `Une ${de}${parToi ? ' mordue' : ''}${fin}` : parToi ? `Une cellule ${de} mordue par toi tombe dans ${n} pouls` : `Une cellule ${de} tombe dans ${n} pouls${contreMoi ? ' contre toi' : ''}`;
