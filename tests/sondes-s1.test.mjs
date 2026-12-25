@@ -196,10 +196,11 @@ test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 3, 2 400 tics, c
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
-  // Premier contact, graine 9 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
+  // Premier contact, graine 2 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
   // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre ; graine 14 depuis la
-  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux ; graine 9 depuis la décision 161 k, au tic 1 475)
-  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '9-9', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux ; graine 9 depuis la décision 161 k, au tic 1 475 ;
+  // graine 2 depuis la conduite d'Azur de 171, réunie ici, au tic 1 238)
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '2-2', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 
@@ -396,7 +397,8 @@ test('fumée : tools/sondes/arret-183.mjs (décision 183) juge un Appel arrêté
   const { CAUSES, jugerPartie, journalDePlan } = await import('../tools/sondes/arret-183.mjs');
   assert.deepEqual(CAUSES, ['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre']);
   // graine 13 du quatrième joueur neuf, de 0:00 à 4:20 : son Appel de 3:12, arrêté par une plaie
-  const neuf = JSON.parse(readFileSync(`${racine}tests/donnees/neuf-d-contact-13.json`, 'utf8')).ordres.map(([tic, commande]) => ({ tic, commande })), R = jugerPartie(13, neuf, 2600);
+  // (refondu, décision 186 i : Azur y rend ses ordres du jour ; forme d'avant : `jugerPartie(13, neuf, 2600)`, Azur décidant encore)
+  const d = JSON.parse(readFileSync(`${racine}tests/donnees/neuf-d-contact-13.json`, 'utf8')), neuf = d.ordres.map(([tic, commande]) => ({ tic, commande })), R = jugerPartie(13, neuf, 2600, d.azur);
   const plaies = R.tranches.filter(x => x.n === 15 && x.juge === 'plaie');
   assert.ok(plaies.length >= 2 && plaies.every(x => x.ecran === 'plaie' && x.t > 2200 && x.t < 2600), JSON.stringify(R.tranches));
   assert.equal(R.courts.length, 0); assert.ok(R.montres >= 5 && R.neufs.plaie[0] >= 1 && R.neufs.plaie[1] === 0, JSON.stringify(R.neufs));

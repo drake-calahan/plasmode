@@ -19,6 +19,7 @@ import { creerDistances, LOIN } from '../../src/logique/distances.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
 import { lireLieu } from '../automates/scriptes.mjs';
+import { rendreAzur } from '../../tests/aides/rejeu-neuf.mjs';
 
 export const CAUSES = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre']);
 const DEBUT = 50, MEMOIRE = 100, PRES = 10, ATTEINDRE = 1, PRENDRE = 2, ROUTE = 4, rivale = o => o > 1 && o < 5;
@@ -78,8 +79,10 @@ export function creerJuge(m) {
 }
 
 /** Une partie rejouée, jusqu'au tic `fin` au plus : { tranches: [{ n, t, regle|droite, juge, ecran }], neufs, tics, courts, montres }. */
-export function jugerPartie(graine, ordres, fin = Infinity) {
-  const P = creerPartie(lireLieu('contact'), { graine, journal: ordres }), m = mondeDe(P), J = creerJuge(m), lecteur = creerLecteur(), r = creerRessenti();
+/** La partie jugée, jusqu'au tic `fin` ; `azur` (décision 186 i) : les ordres d'Azur relevés du fichier d'un joueur neuf, rendus au même tic, les odeurs muettes comme en son jour (rejeu-neuf.mjs) ; sinon sa conduite décide. */
+export function jugerPartie(graine, ordres, fin = Infinity, azur = null) {
+  const P = creerPartie(lireLieu('contact'), { graine, journal: ordres }), m = mondeDe(P); if (azur !== null) { m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30; rendreAzur(m, azur); }
+  const J = creerJuge(m), lecteur = creerLecteur(), r = creerRessenti();
   const R = { tranches: [], neufs: {}, tics: {}, courts: [], montres: 0 }, T = new Map(), M = new Map(), vu = (o, c, v) => { const q = o[c] ??= [0, 0]; q[0]++; if (!v) q[1]++; };
   while (m.tic <= fin && avancerPartie(P, 1) !== 0) {
     if (!m.organismes[1]) break;
@@ -105,7 +108,7 @@ export async function journalDePlan(plan, graine) {
   const { joueurDePlan } = await import('./plans-contact.mjs'), { partieEcranJ2 } = await import('../arene-ecran.mjs'), J = joueurDePlan(plan); let P0;
   partieEcranJ2('contact', graine, { decider: (o, s) => J(o, s), suivre: P => { P0 = P; } }); return journal(P0);
 }
-const lireOrdres = f => { const j = JSON.parse(readFileSync(f, 'utf8')); return Array.isArray(j) ? j : j.ordres.map(([tic, commande]) => ({ tic, commande })); };
+const lireOrdres = f => { const j = JSON.parse(readFileSync(f, 'utf8')); return Array.isArray(j) ? { ordres: j, azur: null } : { ordres: j.ordres.map(([tic, commande]) => ({ tic, commande })), azur: j.azur ?? null }; };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [plan, ab] = process.argv.slice(2), bornes = /^(\d+)-(\d+)$/.exec(ab ?? ''), json = process.argv.includes('--json');
@@ -113,7 +116,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const total = { regle: [0, 0], droite: [0, 0] }, par = {}, neufs = {}, tics = {}; let courts = 0, montres = 0;
   const ajouter = (o, p) => { for (const [c, [a, b]] of Object.entries(p)) { const q = o[c] ??= [0, 0]; q[0] += a; q[1] += b; } };
   for (let g = Number(bornes[1]); g <= Number(bornes[2]); g++) {
-    const R = jugerPartie(g, plan.endsWith('.json') ? lireOrdres(plan) : await journalDePlan(plan, g));
+    const j = plan.endsWith('.json') ? lireOrdres(plan) : { ordres: await journalDePlan(plan, g), azur: null }, R = jugerPartie(g, j.ordres, Infinity, j.azur);
     for (const x of R.tranches) { total[x.d][0]++; if (x.juge === x.ecran) total[x.d][1]++; else { const k = `${x.d} : ${x.juge} → ${x.ecran}`; par[k] = (par[k] ?? 0) + 1; } }
     ajouter(neufs, R.neufs); ajouter(tics, R.tics); courts += R.courts.length; montres += R.montres;
     if (json) console.log(JSON.stringify({ plan, graine: g, ...R }));

@@ -105,7 +105,7 @@ const MUTATIONS = [
   // D : les trois mots de la décision 181 (a, b, c)
   ['D1', '« a faim » se dit de tout cœur en route', LE, '(affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS)', 'TEXTE_FAIM_VERS', mots],
   ['D2', 'avant son premier pas aussi', RE, 'etiquetteDepart(m, affame)', 'etiquetteDepart(m)', mots],
-  ['D3', 'au téléphone aussi', LE, 'f.court = affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;', 'f.court = COEUR_FAIM_COURT;', mots],
+  ['D3', 'au téléphone aussi', LE, 'affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;', 'COEUR_FAIM_COURT;', mots],
   ['D4', 'la première faim annonce un départ qui n\'a pas lieu', VE, '    if (C[c + CO_FAIM] < 2) return null;\n', '', mots],
   ['D5', 'la deuxième se tait aussi', VE, 'if (C[c + CO_FAIM] < 2) return null;', 'if (C[c + CO_FAIM] < 3) return null;', mots],
   ['D6', 'une dépense garde son signe dans l\'aperçu', EV, 'depense: k === 1 || k === 2', 'depense: false', mots],
