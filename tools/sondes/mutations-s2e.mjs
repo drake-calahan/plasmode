@@ -98,6 +98,7 @@ const MUTATIONS = [
   ['V2', 'une puce de structure le couvre', LE, 'if (Array.isArray(s.vides)) for (let k = 0; k < s.vides.length; k++) liste[n++] = s.vides[k];', '', captures],
   ['V3', 'au téléphone, « Tronc » couvre une cause', LE, 'liste.fortes = u1 || s.ressenti ? n : 0;', 'liste.fortes = u1 ? n : 0;', captures],
   ['V4', 'un corps qui coûte plus s\'écrit en rouge', HU, 'm.bandeau.economie.causeAlerte = gain !== null && gain.flocon === true;', 'm.bandeau.economie.causeAlerte = gain !== null;', captures],
+  ['V5', '« Tronc » couvre la flèche du cœur en marche', LE, 'liste[n++] = B[k]; }', 'n += 0; }', captures],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
