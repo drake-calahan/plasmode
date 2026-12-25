@@ -90,7 +90,7 @@ const MUTATIONS = [
   ['C3', 'les pas se rangent l\'un sur l\'autre', TA, '<< (3 * (k % PAS_PAR_ENTIER)); }', '<< (2 * (k % PAS_PAR_ENTIER)); }', coeur],
   ['C4', 'la flèche est un trait droit', LE, 'for (let k = 1; k <= n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();', 'ctx.lineTo(f.x1, f.y1); ctx.stroke();', coeur],
   ['C5', 'l\'étiquette ne dit pas qu\'il a faim', EV, '\'Ton cœur a faim : il part vers ce qui te nourrit\'', '\'Ton cœur → ce qui te nourrit\'', mots],
-  ['C6', 'avant son premier pas non plus', EV, '`${affame ? \'Ton cœur a faim : il\' : \'Plus rien à manger ici : ton cœur\'} part dans', '`Ton cœur part dans', coeur],
+  ['C6', 'avant son premier pas non plus', EV, '`${affame ? \'Ton cœur a faim : il\' : \'Peu de sucre arrive ici : ton cœur\'} part dans', '`Ton cœur part dans', coeur],
   ['C7', 'au téléphone, l\'étiquette longue déborde', LE, 'if (n > 0 && 3 * f.l > 2 * camera.largeurEcran) {', 'if (false) {', coeur],
   ['C8', 'une flèche d\'un pas est trop courte pour se voir', LE, 'if (n < FLECHE_MIN) {', 'if (false) {', large],
   ['C9', 'l\'étiquette sans place n\'essaie pas l\'autre côté du chemin', LE, 'for (let k = 0; k < 5; k++) {\n    f.x = x; f.y = (k & 1)', 'for (let k = 0; k < 0; k++) {\n    f.x = x; f.y = (k & 1)', large],

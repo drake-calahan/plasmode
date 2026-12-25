@@ -288,8 +288,8 @@ export const phraseFaim = marche => (marche < 0 ? 'Ton corps dépense plus qu’
 const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
 export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
-// (décision 181 a) « a faim » reste au cœur affamé (aFaim, 163 k) ; un autre part parce que rien ne se mange plus autour de lui. `court` : à l'étroit
-export const etiquetteDepart = (pouls, affame = true) => `${affame ? 'Ton cœur a faim : il' : 'Plus rien à manger ici : ton cœur'} part dans ${entier(pouls)} pouls`;
+// (décision 181 a) « a faim » reste au cœur affamé (aFaim, 163 k) ; un autre part parce qu’il lui arrive peu de sucre (183 d : sa faim lit le sucre de sa cellule, pas le flocon). `court` : à l'étroit
+export const etiquetteDepart = (pouls, affame = true) => `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${entier(pouls)} pouls`;
 export const departCourt = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
 /**
  * (Décision 163 k) Un cœur a faim quand son Trésor est vide et que son corps ne gagne rien, aux nombres que l'écran montre ; « Cœur affamé » ne
@@ -404,7 +404,7 @@ export function phraseCauseU1(cause) {
  * d'avant : « Ton cœur → flocon » et « → ce qui te nourrit », décision 157 e). Sans chemin, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon
  * COEUR_CHERCHE (décision 163 k). (Décision 181 a) En route de même : « a faim » du seul cœur affamé ; forme d'avant : de tout cœur en route. */
 export const COEUR_CHERCHE = 'Ton cœur cherche à manger';
-export const etiquetteFaim = (vers, affame = true) => (vers ? (affame ? 'Ton cœur a faim : il part vers ce qui te nourrit' : 'Plus rien à manger ici : ton cœur part vers ce qui te nourrit') : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
+export const etiquetteFaim = (vers, affame = true) => (vers ? (affame ? 'Ton cœur a faim : il part vers ce qui te nourrit' : 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit') : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
 /** (Décision 172 c, point 6) La même, quand elle prendrait plus des deux tiers de la largeur de l'écran (au portrait d'un téléphone). */
 export const COEUR_FAIM_COURT = 'Ton cœur a faim : il part manger', COEUR_PART_COURT = 'Ton cœur part manger';
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
