@@ -654,7 +654,7 @@ async function demarrer() {
   // modèle du HUD ; rend les puces, auxquelles les chiffres de la lentille cèdent (une fonction et des listes reprises)
   let mImage = null, sceneVue = null;   // sceneVue : la scène du dernier tracé, lue par le banc (__v2.dessins)
   function avantTrace(s) {
-    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
+    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)

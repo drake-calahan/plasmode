@@ -130,7 +130,8 @@ test('captures s2e : le nom d\'une structure ne se pose pas sur la flèche du c�
       if (pucesEcran(v, noms, page.camera, etiquettesScene(s, []), []).some(surElle)) temoins++;
       for (const q of pucesEcran(v, noms, page.camera, etiquettesScene(s, [], true), [])) { posees++; assert.ok(!surElle(q), `${taille.join(' × ')}, tic ${v.tic} : « ${q.nom} » sur la flèche`); }
     });
-    assert.ok(marches >= 15 && temoins >= 5 && posees >= 5, `${taille.join(' × ')} : ${marches} marches, ${temoins} témoins, ${posees} noms posés`);
+    // au téléphone, ces deux noms près du cœur n'ont pas de place libre : ils se cachent le temps de la marche
+    assert.ok(marches >= 15 && temoins >= 5 && (taille === TAILLES[1] || posees >= 5), `${taille.join(' × ')} : ${marches} marches, ${temoins} témoins, ${posees} noms posés`);
   }
 });
 

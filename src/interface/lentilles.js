@@ -68,7 +68,8 @@ function travail(sortie) {
       reserve: { taches: [], flocons: [], vides: [], epingles: [], zones: [], marques: [], coeurs: [], cotes: [], contours: [], etiquettes: [] },
       nCotes: 0, nEtiquettes: 0, nFaits: 0, nContours: 0,
       // la flèche : son trait brisé, `pas` segments par les points (px, py), de (x0, y0) à (x1, y1), et la place de son étiquette (x, y : le centre ; l × h)
-      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false, repu: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE, autre: 0.5, lCourt: 0.5, pas: 0, px: new Int32Array(PAS_FLECHE + 1), py: new Int32Array(PAS_FLECHE + 1) },
+      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false, repu: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE, autre: 0.5, lCourt: 0.5, pas: 0, px: new Int32Array(PAS_FLECHE + 1), py: new Int32Array(PAS_FLECHE + 1),
+        boites: Array.from({ length: PAS_FLECHE }, () => ({ l: 0.5, h: 0.5, x: 0.5, y: 0.5 })) },   // celles de ses segments (boitesDuTrajet)
       ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, texte: ETIQUETTES.appel },
       etiquettes: { posees: [], cachees: [] },
       p: { x: 0, y: 0 }, q: { x: 0, y: 0 },
@@ -1262,13 +1263,26 @@ const CRANS_ECLAT = 16;
 const eclatDe = part => 0.35 + 0.45 * Math.round(Math.max(0, Math.min(1, part)) * CRANS_ECLAT) / CRANS_ECLAT;
 const HALO_SEUL = Array.from({ length: CRANS_ECLAT + 1 }, (_, k) => `rgba(120, 235, 160, ${0.4 * (0.35 + 0.45 * k / CRANS_ECLAT)})`);
 
+// les boîtes (centrées) des segments de la flèche, larges de son trait
+const LARGEUR_TRAJET = 8;
+function boitesDuTrajet(f) {
+  const X = f.px, Y = f.py;
+  for (let k = 0; k < f.pas; k++) {
+    const b = f.boites[k];
+    b.x = (X[k] + X[k + 1]) / 2; b.y = (Y[k] + Y[k + 1]) / 2; b.l = Math.abs(X[k + 1] - X[k]) + LARGEUR_TRAJET; b.h = Math.abs(Y[k + 1] - Y[k]) + LARGEUR_TRAJET;
+  }
+  return f.boites;
+}
+
 /**
  * Les étiquettes que la toile écrit pour une scène, dans `liste` (reprise ; ses éléments sont les objets de la scène,
  * rien n'est alloué) : chacune `{ texte, x, y, l, h }`, centrée en (x, y), de l × h px — l'étiquette de la flèche de faim,
  * les rangs de la question, les nombres posés de la lentille Flux. Le HUD s'en sert pour poser les puces des premières
  * apparitions à côté (hud.js, pucesEcran ; arbitrages du directeur sur le second contrôle du lot C, point 4).
+ * `trajet` : avec les segments de la flèche du cœur en marche, parmi les fortes (décision 172 c, vu aux captures : à 2:00, « Tronc » en couvrait la
+ * pointe) ; la page le demande pour ses puces, non pour les étiquettes de la toile, posées au bord du trait.
  */
-export function etiquettesScene(s, liste) {
+export function etiquettesScene(s, liste, trajet = false) {
   let n = 0;
   // (lot U1d, U1-12 ; m4 de contre-u1c.md) sous u1, les étiquettes fortes d'abord : la plaque et le cercle de chaque
   // menace, l'étiquette de l'objectif (la bulle passait sur sa plaque) ; une puce ne se pose jamais sur elles, ni sur
@@ -1289,6 +1303,7 @@ export function etiquettesScene(s, liste) {
   // (décision 172 c, vu aux captures) le mot « vide » des flocons ; et hors de u1, là où la page écrit le ressenti (le portrait de l'acte I), ses mots comptent
   // parmi les fortes : une puce de première apparition couvrait « Ton cœur a faim » au téléphone. Forme d'avant : 0 hors de u1
   if (Array.isArray(s.vides)) for (let k = 0; k < s.vides.length; k++) liste[n++] = s.vides[k];
+  if (trajet && s.fleche && s.fleche.trait) { const B = boitesDuTrajet(s.fleche); for (let k = 0; k < s.fleche.pas; k++) liste[n++] = B[k]; }
   liste.fortes = u1 || s.ressenti ? n : 0;
   for (let k = 0; k < s.marques.length; k++) liste[n++] = s.marques[k];
   if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) liste[n++] = s.etiquettes.posees[k];

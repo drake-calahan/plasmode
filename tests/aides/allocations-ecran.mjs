@@ -133,7 +133,7 @@ function redessinSansTrame() {
   const actives = emergences.actives(vue, temps, ligne);
   optionsLentilles.emergences = actives;
   const s = lentilles.dessiner(vue, etat, camera, optionsLentilles); ordres = s.ordres;
-  entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = actives; entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
+  entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = actives; entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
   hud.image(modeleHud(entreeHud, sortieHud));
 }
 
@@ -172,7 +172,7 @@ const etapes = [
   ['+ lentilles.dessiner', () => { trameSuivante(); optionsLentilles.emergences = emergences.actives(vue, temps, ligne); lentilles.dessiner(vue, etat, camera, optionsLentilles); }],
   ['+ modeleHud', () => {
     trameSuivante(); const a = emergences.actives(vue, temps, ligne); optionsLentilles.emergences = a; const s = lentilles.dessiner(vue, etat, camera, optionsLentilles);
-    entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = a; entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes); modeleHud(entreeHud, sortieHud);
+    entreeHud.vue = vue; entreeHud.temps = temps; entreeHud.emergences = a; entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true); modeleHud(entreeHud, sortieHud);
   }],
   ['+ hud.image', () => { trameSuivante(); redessinSansTrame(); }],
 ];
