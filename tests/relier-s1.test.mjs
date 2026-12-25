@@ -411,11 +411,14 @@ test('158 d : l\'état d\'un Relier se garde — instantané, sauvegarde du jeu,
   assert.ok(Math.abs(matiere(M, 0) - m0) <= 1e-9 * m0, 'matière'); assert.equal(journal(P).at(-1).commande.x2, c.x2);
 });
 
-test('158 d, contre-épreuve D1 : une partie sauvée ou copiée à n\'importe quel tic de la seconde, pendant un Relier, reste la même — treize reprises et treize copies, une tous les trois tics ; la jumelle avait servi sans Relier', () => {
-  const { P, M, org, c } = partieAuDetour(2), V = partieAuDetour(2).P, J = creerJumelle(P), N = mondeDe(creerPartie(lireLieu('detour'), { graine: 2 })), vide = instantane(mondeDe(V)); soumettreJoueur(P, c); avancerPartie(P, 1);
+// treize reprises et treize copies d'une partie qui pousse un Relier, une tous les trois tics ; `avant` : un Appel posé d'abord (contre-s1-2a2-b.md, Y10)
+function reprises(avant) {
+  const { P, M, org, c } = partieAuDetour(2), V = partieAuDetour(2).P, J = creerJumelle(P), N = mondeDe(creerPartie(lireLieu('detour'), { graine: 2 })), vide = instantane(mondeDe(V)), rang = avant ? 1 : 0;
+  if (avant) soumettreJoueur(P, { type: 'appeler', x: c.x + 8, y: c.y });
+  soumettreJoueur(P, c); avancerPartie(P, 1);
   const ecarts = { reprise: [], copie: [] };
   for (let k = 0; k < 13; k++) {
-    assert.equal(org.etat.intentions[0]?.type, RELIER, `le Relier se pousse, reprise ${k}`);
+    assert.equal(org.etat.intentions[rang]?.type, RELIER, `le Relier se pousse, reprise ${k}`);
     // (d'abord un monde sans Relier, joué une seconde : son travail est celui d'une partie qui n'en a pas)
     copierDans(J, V); avancerJumelle(J, 10); restaurer(N, vide); for (let t = 0; t < 10; t++) avancer(N);
     copierDans(J, P); restaurer(N, instantane(M));
@@ -425,7 +428,10 @@ test('158 d, contre-épreuve D1 : une partie sauvée ou copiée à n\'importe qu
     }
   }
   assert.deepEqual(ecarts, { reprise: [], copie: [] });
-});
+}
+test('158 d, contre-épreuve D1 : une partie sauvée ou copiée à n\'importe quel tic de la seconde, pendant un Relier, reste la même — treize reprises et treize copies, une tous les trois tics ; la jumelle avait servi sans Relier', () => reprises(false));
+
+test('158 d, contre-épreuve n2 (Y10) : de même quand un Appel est posé avant le Relier — les Relier se comptent sur toutes les épingles', () => reprises(true));
 
 test('158 d : pendant un Relier seul, rien d\'autre que ses têtes n\'attire, à chaque tic, au début de l\'étape des pointes ; les cellules nées en réponse sont sur le chemin', () => {
   const { P, M, org, c } = partieAuDetour(), pointes = M.etapes.find(e => e.nom === 'pointes'), f = pointes.fonction; let vus = 0;
@@ -557,4 +563,47 @@ test('158 d, contre-épreuve m5 : une Poussée vers un Relier presse les pointes
   commander(m, relier(40, 20, 40, 35)); commander(m, { type: 'appeler', org: 1, x: 48, y: 41 }); assert.deepEqual(s.org.etat.intentions.map(t => [t.n, t.type]), [[1, RELIER], [2, 2]]);
   const vers = epingle => { Object.assign(m.etatJ2.poussees[0], { org: 1, coeur: 0, epingle, reste: 10, fin: m.tic + 60 }); return [[40, 20], [40, 35], [47, 41]].map(c => facteurPoussee(m, 1, s.i(...c))); };
   assert.deepEqual(vers(1), [3, 3, 1], 'le premier bout, le second, l\'Appel'); assert.deepEqual(vers(2), [1, 1, 3]);
+});
+
+// ---------------------------------------------------------------- gardes sans essai (contre-s1-2a2-b.md, n2 : Y1, Y4, Y6, Y7 ; contre-s1-2a3.md, m1 : Z5, Z6, Z8)
+// (nés verts ; chacun vu en échec sous sa mutation, versée à tools/sondes/mutations-s2a3.mjs)
+test('158 d, contre-épreuve n2 (Y1, Y4) : la Poussée mesure chacun des deux bouts à sa place — deux bouts qui n\'ont pas le même x, et un Appel plus près de l\'un d\'eux que l\'autre bout', async () => {
+  const { facteurPoussee } = await import('../src/logique/poussee.js'), cellules = [[20, 28], ...rect(20, 20, 20, 27), ...rect(20, 29, 20, 35), ...rect(21, 20, 40, 20), ...rect(21, 35, 30, 35)];
+  // l'Appel près du premier bout, puis du second
+  for (const [[x, y], pointe] of [[[43, 23], [42, 23]], [[34, 38], [33, 38]]]) {
+    const s = await scene({ cellules }), m = s.monde; assert.deepEqual(commander(m, relier(40, 20, 30, 35)), []); assert.deepEqual(commander(m, { type: 'appeler', org: 1, x, y }), []);
+    const [t] = s.org.etat.intentions; assert.deepEqual([t.type, t.x, t.y, t.x2, t.y2, s.org.etat.intentions.length], [RELIER, 37, 20, 30, 35, 2]);
+    const vers = epingle => { Object.assign(m.etatJ2.poussees[0], { org: 1, coeur: 0, epingle, reste: 10, fin: m.tic + 60 }); return [[37, 20], [30, 35], pointe].map(c => facteurPoussee(m, 1, s.i(...c))); };
+    assert.deepEqual(vers(1), [3, 3, 1], `l'Appel en (${x}, ${y}) : le Relier presse ses deux bouts`); assert.deepEqual(vers(2), [1, 1, 3], `l'Appel en (${x}, ${y})`);
+  }
+});
+
+test('158 d, contre-épreuve n2 (Y6, Y7) : l\'autre bout — le second mort, deux pousses qui se touchent ne ferment pas la boucle (relierTombe, un bras perdu) ; un second bout mort se reprend sur son bras, non près du premier', async () => {
+  const p = await scene(), M = p.monde; commander(M, relier(40, 20, 40, 35)); poser(M, p.org, rect(40, 21, 40, 34)); oter(M, p.org, [[40, 35]]);
+  assert.deepEqual(p.seconde(), [['relierTombe', 1]]); assert.equal(M.evenements.at(-1).cause, BRAS);
+  const s = await scene(), m = s.monde, org = s.org; commander(m, relier(40, 20, 40, 35)); poser(m, org, [[40, 34], [40, 33]]); oter(m, org, [[40, 35], [39, 35]]); assert.deepEqual(s.seconde(), []);
+  // (le premier bout, vivant, donne au passage refait sa cellule la plus proche du second, repris : tout droit, 14 cellules)
+  const [t] = org.etat.intentions; assert.deepEqual([t.x, t.y, t.x2, t.y2], [38, 20, 38, 35]); assert.deepEqual(t.chemin.map(s.xy), rect(38, 20, 38, 35));
+});
+
+test('164 f, contre-épreuve m1 (Z5) : le second bout d\'un passage tenu meurt — comme le premier, il attire tant que son bras est là ; sans son bras, l\'ordre tombe (relierTombe, un bras perdu)', async () => {
+  const s = await scene(), m = s.monde, org = s.org; commander(m, relier(40, 20, 40, 35)); poser(m, org, rect(40, 21, 40, 34)); assert.deepEqual(s.seconde(), [['relie', 1]]);
+  oter(m, org, [[40, 35]]); assert.deepEqual(s.seconde(), []); assert.deepEqual([org.etat.intentions[0].tenu, ...attirent(m, org).map(s.xy)], [1, [40, 35]]);
+  oter(m, org, rect(21, 35, 39, 35)); assert.deepEqual(s.seconde(), [['relierTombe', 1]]); assert.equal(m.evenements.at(-1).cause, BRAS);
+  assert.deepEqual([org.etat.intentions.length, etats(org).every(x => x === LIBRE)], [0, true]);
+});
+
+test('164 f, contre-épreuve m1 (Z6, Z8) : un passage tenu coupé que le corps contourne déjà reste tenu, par le corps — relie ne se redit pas ; au-delà de 20 cellules, l\'ordre tombe (relierTombe, trop long)', async () => {
+  // le corps longe le passage en x = 41, autour de la cellule qu'un autre prend ; un passage de `n` cellules, `long` par le corps
+  const couper = async bas => {
+    const s = await scene({ cellules: PEIGNE(bas) }), m = s.monde, org = s.org; assert.deepEqual(commander(m, relier(40, 20, 40, bas)), []); poser(m, org, rect(40, 21, 40, bas - 1)); assert.deepEqual(s.seconde(), [['relie', 1]]);
+    poser(m, org, rect(41, 27, 41, 29)); assert.deepEqual(s.seconde(), []); oter(m, org, [[40, 28]]); poser(m, creerCorps(m, { nom: 'azur' }), [[40, 28]]); return s;
+  };
+  const s = await couper(35), [t] = s.org.etat.intentions;
+  for (let k = 0; k < 3; k++) assert.deepEqual(s.seconde(), [], `seconde ${k} : rien de neuf à dire`);
+  assert.deepEqual([t.tenu, etats(s.org).filter(x => x === PRIS).length, ...attirent(s.monde, s.org)], [1, 1]);
+  assert.deepEqual(t.chemin.map(s.xy), [...rect(40, 20, 40, 27), ...rect(41, 27, 41, 29), ...rect(40, 29, 40, 35)]);
+  // 20 cellules tenues, 22 par le corps
+  const l = await couper(41); assert.equal(l.org.etat.intentions[0].chemin.length - 2, BORNE); assert.deepEqual(l.seconde(), [['relierTombe', 1]]);
+  const e = l.monde.evenements.at(-1); assert.deepEqual([e.cause, e.cellules, l.org.etat.intentions.length, etats(l.org).every(x => x === LIBRE)], [LOIN, BORNE + 2, 0, true]);
 });
