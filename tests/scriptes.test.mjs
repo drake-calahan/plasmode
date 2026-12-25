@@ -308,6 +308,10 @@ test('décision 171, Scripté de Premier contact, étape 0 : Azur au carrefour d
   const approches = L => L.filter(c => c.type === 'appeler' && c.typeAppel === 'etendue').length, patient = neuve();
   assert.equal(approches(jouer(CORPS, [...sud, ...nord], neuve({ sansCoupe: true }))), 0, 'privé de la coupe : pas d\'approche');
   assert.deepEqual([59, 119, 239, 299].map(t => approches(jouer(CORPS, [...sud, ...nord], patient, t))), [1, 0, 0, 1], 'une approche toutes les 240 tics');
+  // (troisième relecture, Y2) d'où il est ici, le bras à rejoindre est loin du bord de son cœur : l'essai d'avant ne les distinguait pas. Le jeton rendu
+  // va aux deux flocons, jamais au bord de son cœur
+  const enBas = disque(30, 44, 2), p = neuve(), suite = [59, 119, 179, 239].map(t => jouer(enBas, [...sud, ...nord], p, t));
+  assert.deepEqual(suite.map(L => L.map(c => c.typeAppel)), [['etendue'], ['gisement'], ['gisement'], []], `ni au bord de son cœur : ${JSON.stringify(suite)}`);
 });
 
 // Une odeur se montre à 6 cellules au plus de son flocon : à la graine 4, celle du flocon d'Azur était à 5,8 cellules de son cœur, le

@@ -17,7 +17,8 @@ import { poserGisement, tache } from '../src/logique/sol.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { candidatsRivale, listeCandidats, vivres, affamee, CONDUITE } from '../src/logique/rivales/rivale.js';
-import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
+import { GENRES_INTENTION as G, TENU_MIN } from '../src/logique/trame-format.js';
+import { dejaTenue, installerService, TYPE_GISEMENT } from '../src/logique/intention.js';
 
 const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } };
 
@@ -176,6 +177,48 @@ test('177 : un flocon qu\'elle flaire sans l\'avoir vu compte de même, à l\'en
   assert.ok(envies(u)[3] > 0, 'appelé où elle le sent : il compte');
   const l = scene({ flocons: [SOUS, PRES, A_LUI] }); cacher(l, 3); l.azur.etatJ2.faimCoupe.bas = 300;
   assert.equal(envies(l, G.appelFlair)[3], 0, 'celui de l\'autre côté, senti : plus d\'envie');
+});
+
+// (troisième relecture, K15) Premier contact a trois flocons du côté du joueur ; la scène de l'essai n'en avait qu'un
+test('177 : tous les flocons de l\'autre côté attendent, pas seulement le premier', () => {
+  const o = { flocons: [SOUS, PRES, A_LUI, [17, 30, 1, 400], [16, 10, 1, 400]] }, faim = s => { s.azur.etatJ2.faimCoupe.bas = 300; return s; };
+  const avant = envies(faim(scene({ ...o, sansDepart: true }))), apres = envies(faim(scene(o)));
+  assert.ok([3, 4, 5].every(k => avant[k] > 0), `témoin : ${JSON.stringify(avant)}`); assert.deepEqual([3, 4, 5].map(k => apres[k]), [0, 0, 0]);
+});
+
+// (troisième relecture, K5) un flocon qu'elle flaire est pour elle où elle le sent : sa vraie place, elle ne l'a pas vue
+test('177 : un flocon flairé à cheval sur le milieu compte du côté où elle le sent, pas du côté où il est', () => {
+  const NUM = 4, place = y => { const t = tache(scene({ flocons: [SOUS, PRES, A_LUI, [18, y, 1, 400]] }).monde, NUM, {}); return [t.cx - 18, t.cy - y]; }, [dx] = place(34);
+  assert.ok(dx !== 0, 'témoin : la tache est décalée d\'est en ouest');
+  // son cœur en 30, le départ du joueur en 6 : le milieu est en 18. Le flocon d'un côté, sa tache de l'autre
+  for (const x of [18 - dx, 18 - dx + Math.sign(dx)]) {
+    const s = scene({ flocons: [SOUS, PRES, A_LUI, [x, 34, 1, 400]] }), t = tache(s.monde, NUM, {}), chez = c => c > 18;
+    if (chez(t.cx) === chez(x)) continue;
+    s.monde.etat.gisementsReveles[NUM] &= ~(1 << (s.azur.id - 1)); s.poser(s.azur, 1, t.cx, t.cy);
+    // avec celui de sous elle, il fait deux s'il compte : ceux de l'autre côté lui font alors envie
+    assert.equal(envies(s)[3] > 0, chez(t.cx), `flocon en ${x}, senti en ${t.cx}`); return;
+  }
+  assert.fail('aucune place où le flocon et sa tache sont de part et d\'autre');
+});
+
+// ---------------------------------------------------------------- décision 179 : pas d'Appel sans effet
+// Un flocon dont elle tient déjà assez de cellules : l'Appel y est atteint au tic où il est posé, et il ne s'y passe rien. La décision 162 (c) le lui
+// proposait dès qu'il n'y restait presque plus rien sous elle ; elle le posait toutes les secondes, jusqu'à 151 fois de suite, et ne faisait rien
+// d'autre. La décision 177 lui cachait en plus l'autre côté, puisque cet Appel « lui faisait envie ».
+test('179 : elle n\'appelle plus un flocon qu\'elle tient déjà, l\'Appel y serait sans effet ; à peine touché, il reste une cible', () => {
+  // un flocon de treize cellules à l'est de son corps ; `cases` : celles qu'elle en prend ; presque vidé sous elle
+  const BORD = [34, 20, 2, 100], jouer = (cases, o = {}) => {
+    const s = scene({ flocons: [SOUS, BORD, A_LUI], elle: cases, ...o }); installerService(s.monde, { service: 'relatif' }); s.azur.etatJ2.faimCoupe.bas = 300;
+    for (let i = 0; i < s.monde.N; i++) if (s.monde.gisement[i] === 2 && s.monde.proprio[i] === s.azur.id) s.monde.reserve[0][i] = 1;
+    return s;
+  };
+  const tenues = s => { let n = 0; for (let i = 0; i < s.monde.N; i++) if (s.monde.gisement[i] === 2 && s.monde.proprio[i] === s.azur.id) n++; return n; };
+  const sansEffet = s => lire(s).filter(c => c.genre === G.appelGisement && dejaTenue(s.monde, s.azur, c.x, c.y, TYPE_GISEMENT));
+  const TENU = [[33, 19], [33, 20], [33, 21], [34, 18], [34, 19], [34, 20], [34, 21]], tenu = jouer(TENU), peu = jouer([[33, 20]]);
+  assert.ok(tenues(tenu) >= TENU_MIN && tenues(peu) < TENU_MIN, `témoin : ${tenues(tenu)} et ${tenues(peu)} cellules`);
+  assert.deepEqual(sansEffet(tenu), [], 'tenu : pas d\'Appel sans effet');
+  assert.ok(envies(tenu)[3] > 0, 'et il ne lui cache plus celui de l\'autre côté');
+  assert.ok(envies(peu)[2] > 0, 'à peine touché : une cible'); assert.deepEqual(sansEffet(peu), []);
 });
 
 // ---------------------------------------------------------------- (c) l'Appel gardé
