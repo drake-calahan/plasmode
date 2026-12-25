@@ -18,6 +18,7 @@ import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
 import { versEcran } from '../src/interface/camera.js';
 import { PRIX_PAS_COEUR } from '../src/logique/coeur.js';
 import { corpsAtteint } from '../src/interface/selection.js';
+import { aideGestes } from '../src/interface/textes/acte2.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { banc, resume, TOUT, NU, CORPS_NU } from './aides/ordres-s2c1.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -262,6 +263,19 @@ test('161 (b), 164 (h) : l\'aperçu du Cœur ouvert, sa destination reste marqu�
   assert.equal(o.eclairees, null, 'la destination choisie, les autres cellules s\'éteignent');
   assert.deepEqual([ouvrir(5).demande, toile(b).ordres.bulle], [null, null], 'refusée, elle ne se marque pas');
   ouvrir(0); assert.ok(b.ctl.bouton('confirmer')); b.trame({}); assert.deepEqual([toile(b).ordres.demande, toile(b).ordres.bulle], [null, null]);
+});
+
+// (S1-18 ; WCAG 2.1.1) 161 (e) ne donne pas de touche à [Cœur] (C est la croix) : sans elle, aucun bouton du jeu n'étant au Tab, le clavier ne pouvait pas le déplacer
+test('161 (e), S1-18 : le Cœur au clavier — C pose la croix sur lui, Entrée ouvre sa feuille, Entrée encore choisit [Déplacer le cœur], les flèches, Entrée, Entrée confirme ; la page des gestes le dit', () => {
+  const b = bancBras(); b.touche('KeyC'); b.touche('Enter'); assert.deepEqual([resume(b), b.lances], ['feuille coeur', []]);
+  b.touche('Enter'); assert.equal(b.etat().feuille?.cible, 'attente'); assert.ok(toile(b).ordres.eclairees?.n > 0, 'les cellules permises s\'éclairent');
+  mener(b, HAUT); b.touche('Enter'); assert.deepEqual(b.lances, [{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }]);
+  b.touche('Enter'); assert.deepEqual(b.soumis, [{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }]);
+  // la croix ailleurs : Entrée y donne un toucher, comme avant ; et sans la notion, la feuille du cœur n'a pas ce bouton
+  const c = bancBras(); c.touche('KeyC'); c.touche('Enter'); mener(c, [90, 90]); c.touche('Enter'); assert.notEqual(c.etat().feuille?.cible, 'attente');
+  const f = bancBras({ notions: TOUT.filter(n => n !== 'deplacerCoeur') }); f.touche('KeyC'); f.touche('Enter'); f.touche('Enter'); assert.deepEqual([f.lances, f.soumis, f.etat().feuille?.cible ?? null], [[], [], null]);
+  const aide = Object.fromEntries(aideGestes(TOUT)); assert.match(aide.deplacerCoeur, /Au clavier : C, puis Entrée deux fois\./); assert.match(aide.relier, /^La case \[Relier\]/);
+  conforme(aide.deplacerCoeur); conforme(aide.relier); assert.equal(Object.fromEntries(aideGestes(['appel'])).relier, undefined);
 });
 
 // (vraie page de S1-2c3, Le détour) viser le bras que le scalpel va couper est le geste que l'écran propose : l'anneau et la plaque de l'annonce,
