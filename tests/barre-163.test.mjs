@@ -10,7 +10,7 @@ import { modeleHud, disposition } from '../src/interface/hud.js';
 import { OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE, PROPRIO_LIBRE } from '../src/interface/lecteur-trame.js';
 import { pageDe } from './aides/viser-163.mjs';
 import { segment } from './aides/eveil-trame.mjs';
-import { banc, resume, appeler, TOUT, AZUR, EPINGLE, SECONDE, DEPART, NU, TACHE, VIDE_GLISSE } from './aides/ordres-s2c1.mjs';
+import { banc, resume, appeler, TOUT, AZUR, EPINGLE, SECONDE, DEPART, NU, TACHE } from './aides/ordres-s2c1.mjs';
 
 const net = t => (t ?? null) === null ? null : t.replaceAll('\u00a0', ' ').replaceAll('’', '\'');
 const mot = b => net(b.etat().visee?.mot), message = b => b.etat().message?.cle ?? null;
@@ -33,11 +33,13 @@ test('163 (a) et 161 (b) : là où un toucher au repos ouvre la feuille d\'Azur,
   for (const p of AUTOUR) for (const genre of ['souris', 'doigt']) {
     const repos = banc({ genre }); repos.clic(p); const azur = repos.etat().feuille?.genre === 'rivale';
     if (azur) sur++; else hors++;
-    const d = banc({ genre }); d.glisser(VIDE_GLISSE, NU); d.ordre('dabord'); d.survol(p);   // (un premier contact : l'aimant du survol est celui du dernier contact)
+    // (refondu, décision 166 b et d : la bulle et la réponse nomment Azur ; l'aimant est celui du pointeur qui survole, sans premier contact. Forme d'avant : un
+    // glisser perdu d'abord, puis « Rien à servir ici » et « dabordCible » sur Azur)
+    const d = banc({ genre }); d.ordre('dabord'); d.survol(p);
     const bulle = mot(d); d.clic(p);
     const t = banc({ genre }); t.ordre('tenir'); t.clic(p);
     const obtenu = [d.soumis.length, resume(d), message(d), genre === 'souris' ? bulle : null, t.soumis.length, resume(t)];
-    const attendu = azur ? [0, 'dabord', 'dabordCible', genre === 'souris' ? 'Rien à servir ici' : null, 0, 'tenir'] : [1, 'repos', null, genre === 'souris' ? 'Explorer ici d\'abord' : null, 0, 'tenir'];
+    const attendu = azur ? [0, 'dabord', 'rivale', genre === 'souris' ? 'C\'est Azur : touche une épingle ou un flocon' : null, 0, 'tenir'] : [1, 'repos', null, genre === 'souris' ? 'Explorer ici d\'abord' : null, 0, 'tenir'];
     try { assert.deepEqual(obtenu, attendu); } catch { ecarts.push(`${p} (${genre}) ${azur ? 'Azur' : 'sol'} : ${JSON.stringify(obtenu)}`); }
   }
   assert.ok(sur > 80 && hors > 40, `${sur} points sur elle, ${hors} hors d'elle`); assert.deepEqual(ecarts, []);
@@ -45,13 +47,13 @@ test('163 (a) et 161 (b) : là où un toucher au repos ouvre la feuille d\'Azur,
 
 // (refondu à la fusion de 164 (a) dans la barre, sous la décision 166 (a) : un ordre armé lève le doute, et [Tenir] ne sert jamais Azur. Forme d'avant : à
 // tout point où un toucher au repos ouvre la feuille d'Azur, [Tenir] n'y prenait pas le flocon, restait armé et disait « tenirCible » ; depuis 164 (a) un
-// toucher douteux ouvre aussi cette feuille, et là, le flocon est pris)
+// toucher douteux ouvre aussi cette feuille, et là, le flocon est pris ; 166 b : la réponse nomme Azur, « rivale », au lieu de « tenirCible »)
 test('163 (a) et 161 (b) : Azur borde un flocon que tu tiens — là où un toucher est à elle, [Tenir] ne prend pas le flocon par-dessus elle ; là où il ne l\'est pas, [Tenir] le prend', () => {
   const etrangers = [...AZUR, ...segment(70, 49, 75, 49), ...segment(74, 50, 74, 53)].map(([x, y]) => [x, y, 2]), ecarts = []; let sur = 0, tenus = 0, douteux = 0;
   for (const genre of ['souris', 'doigt']) for (let y = 47; y <= 53; y += 0.5) for (let x = 67; x <= 75; x += 0.5) {
     const p = [x + 0.01, y + 0.01], repos = banc({ genre, monde: { etrangers } }); repos.clic(p); const f = repos.etat().feuille, doute = f?.genre === 'rivale' && f.sol?.dabord === true, azur = f?.genre === 'rivale' && !doute;
     const t = banc({ genre, monde: { etrangers } }); t.ordre('tenir'); t.clic(p); if (azur) sur++; if (doute) douteux++; if (t.soumis.length > 0) tenus++;
-    if (azur && (t.soumis.length > 0 || resume(t) !== 'tenir' || message(t) !== 'tenirCible')) ecarts.push(`${p} (${genre}) : ${JSON.stringify([t.soumis, resume(t), message(t)])}`);
+    if (azur && (t.soumis.length > 0 || resume(t) !== 'tenir' || message(t) !== 'rivale')) ecarts.push(`${p} (${genre}) : ${JSON.stringify([t.soumis, resume(t), message(t)])}`);
     if (doute && (t.soumis.length !== 1 || t.soumis[0].ordre !== 'tenir' || t.soumis[0].typeAppel !== 'gisement' || resume(t) !== 'repos')) ecarts.push(`${p} (${genre}), douteux : ${JSON.stringify([t.soumis, resume(t), message(t)])}`);
   }
   assert.ok(sur > 180 && tenus > 60 && douteux >= 15, `${sur} points sur elle, ${douteux} douteux, ${tenus} Tenir`); assert.deepEqual(ecarts, []);

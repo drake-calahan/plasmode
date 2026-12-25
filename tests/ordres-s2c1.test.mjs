@@ -88,8 +88,9 @@ function viserCroix(b, [x, y]) {
 const A = c => appeler(c, 'etendue');
 // chaque case : [les commandes soumises, ce qui est ouvert ou armé ensuite, ce que dit la ligne]
 const TABLE = {
+  // (refondu, décision 164 h : la question que ce glisser remplace le dit. Forme d'avant : null)
   'glisser du corps à une cible': {
-    repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[A(TACHE)], 'repos', null],
+    repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', 'questionRemplacee'], loupe: [[A(TACHE)], 'repos', null], apercu: [[A(TACHE)], 'repos', null],
     // la Lame garde sa règle : ce trait croise le bras, son aperçu s'ouvre (premier essai écrit : « refus horsTerritoire », à tort)
     lame: [[], 'apercu', null], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
   },
@@ -128,9 +129,10 @@ const TABLE = {
     apercu: [[], 'repos', null],
     lame: [[], 'repos', null], tenir: [[], 'lame', null], dabord: [[], 'lame', null], route: [[], 'lame', null], jalons: [[], 'lame', 'routeRangee'], pioche: [[], 'pioche', null],
   },
+  // (refondu, décision 164 h : la Lame se range et le dit. Forme d'avant : null)
   '[Pouls]': {
     repos: [[], 'feuille pouls', null], feuille: [[], 'feuille pouls', null], question: [[], 'question + feuille pouls', null], loupe: [[], 'loupe + feuille pouls', null], apercu: [[], 'repos', null],
-    lame: [[], 'feuille pouls', null], tenir: [[], 'tenir + feuille pouls', null], dabord: [[], 'dabord + feuille pouls', null], route: [[], 'route 0 + feuille pouls', null], jalons: [[], 'route 2 + feuille pouls', null], pioche: [[], 'pioche', null],
+    lame: [[], 'feuille pouls', 'lameRangee'], tenir: [[], 'tenir + feuille pouls', null], dabord: [[], 'dabord + feuille pouls', null], route: [[], 'route 0 + feuille pouls', null], jalons: [[], 'route 2 + feuille pouls', null], pioche: [[], 'pioche', null],
   },
   'Échap': {
     repos: [[], 'repos', null], feuille: [[], 'repos', null], question: [[], 'repos', null], loupe: [[], 'repos', null], apercu: [[], 'repos', null],

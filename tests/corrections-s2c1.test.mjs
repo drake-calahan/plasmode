@@ -197,7 +197,8 @@ test('D2 : un glisser commencé sur la question, puis perdu (relâché sur un mu
     assert.deepEqual([b.etat().question, b.etat().ruban?.genre], [null, 'appel'], `${nom} : pendant le glisser`); b.trame(PLEIN); assert.equal(b.etat().question, null);
     b.p('annule', f); b.attendre(20); assert.deepEqual(b.etat().question, QUESTIONS[nom][1], `${nom} : annulé`);
     b = demander(nom); b.glisser(DEPART, TACHE); assert.deepEqual([b.etat().question, b.soumis], [{ x: 72, y: 30, typeAppel: 'etendue' }, []], `${nom} : la cible neuve`);
-    assert.equal(message(b), nom === 'Route' ? 'routeRangee' : null); b.touche('Escape'); b.attendre(20); assert.equal(resume(b), 'repos', `${nom} : la remplacée ne revient pas`);
+    // (refondu, décision 164 h : l'ordre neuf qui prend la place d'une question recouverte le dit, quel qu'il soit. Forme d'avant : null hors d'une Route)
+    assert.equal(message(b), nom === 'Route' ? 'routeRangee' : 'questionRemplacee'); b.touche('Escape'); b.attendre(20); assert.equal(resume(b), 'repos', `${nom} : la remplacée ne revient pas`);
     b = demander(nom); b.trame(MERCI); b.ordre('tenir'); assert.deepEqual([resume(b), message(b)], ['tenir', 'questionFermee'], nom); b.touche('Escape'); b.attendre(20); assert.equal(resume(b), 'repos');
   }
 });
