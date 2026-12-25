@@ -619,6 +619,8 @@ test('S1-2a2 (décisions 158 e et 159 c) : fumée de coeur-presse-s1.mjs — un 
   assert.equal(resumer([l('rien', true, 0)])[0].partAffames, null);
   assert.ok(e.lignes.filter(x => !x.resume).every(x => Number.isInteger(x.faim) && x.gratuit === (x.faim >= 3)), JSON.stringify(e.lignes));   // (Premier contact : la marche de faim est ouverte)
   const L = e.lignes.filter(x => !x.resume); assert.ok(L.length >= 3 && L.length % 3 === 0 && L.every(x => x.expose === true && ['siege', 'annonce'].includes(x.moment) && typeof x.degage === 'boolean'), JSON.stringify(e.lignes));
+  // (décision 165 e, corrections de S1-2a3 : affamé et pressé, le pas gratuit va d'un par seconde ; au rythme de la marche, SUITE n'en porte que deux)
+  const g = L.filter(x => x.copie === 'deplacer' && x.gratuit && x.pas >= 3); assert.ok(g.length >= 1 && g.some(x => x.faits >= 3), JSON.stringify(L));
   assert.equal(lancer('coeur-presse-s1.mjs', '--joueurs', 'autre').code, 2);
 });
 
@@ -649,6 +651,8 @@ test('fumée : tools/sondes/mutations-s2a3.mjs (tâche S1-2a3) porte les mutatio
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x));
   assert.ok(l.length >= 25, `${l.length} mutations`); assert.equal(new Set(l.map(m => m.id)).size, l.length);
   for (const id of ['T1', 'T3', 'B1', 'R1', 'R2', 'D1', 'C1', 'G1', 'G2', 'G7', 'V1', 'L1']) assert.ok(l.some(m => m.id === id), id);
+  // (corrections après contre-épreuve : le cœur pressé, 165 e ; les gardes sans essai, sous leurs noms de contre-s1-2a3.md et contre-s1-2a2-b.md ; la copie, 165 g)
+  for (const id of ['P1', 'P2', 'P3', 'V3', 'Z5', 'Z6', 'Z7', 'Z8', 'Z10', 'Z11', 'Y1', 'Y4', 'Y6', 'Y7', 'Y10', 'N1']) assert.ok(l.some(m => m.id === id), id);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2a3.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
