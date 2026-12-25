@@ -10,6 +10,8 @@ import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerLentilles, etiquettesScene } from '../src/interface/lentilles.js';
+import { motArret } from '../src/interface/textes/ressenti.js';
+import { SOUCHE_AZUR } from '../src/logique/rivales/azur.js';
 import { creerHud, disposition, modeleHud, pucesEcran } from '../src/interface/hud.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
@@ -28,10 +30,10 @@ function toileDe([L, H], v) {
   const lentilles = creerLentilles({ toile, densite: () => 1 });
   return { camera, d, ctx: toile.getContext('2d'), dessiner: (w, modele) => lentilles.dessiner(w, { lentille: 0 }, camera, { largeur: L, hauteur: H, echelle: d.e, u1: d.u1 === true, ressenti: modele }) };
 }
-/** Sa partie : le ressenti nourri à chaque tic depuis `de`, `voir(v, modèle)` tous les `pas` tics. */
-function suivre(graine, de, fin, pas, voir) {
+/** Sa partie (celle du cinquième joueur neuf, ou du quatrième) : le ressenti nourri à chaque tic depuis `de`, `voir(v, modèle)` tous les `pas` tics. */
+function suivre(graine, de, fin, pas, voir, joueur = 'e') {
   const lecteur = F.creerLecteur(), r = creerRessenti();
-  rejouerNeuf(graine, { joueur: 'e', fin: fin + 1, suivre(m, P) {
+  rejouerNeuf(graine, { joueur, fin: fin + 1, suivre(m, P) {
     if (m.tic - 1 < de) return;
     const t = prendreTrame(P), v = lecteur.lire(t.buffer); r.trame(v);
     if ((v.tic - de) % pas === 0) voir(v, r.modele);
@@ -152,6 +154,27 @@ test('captures s2e : un mot de la carte laisse libre la flèche du cœur en marc
     });
   }
   for (const [k, c] of compte.entries()) assert.ok(c.mots >= 60 && c.dessus === 0, `${TAILLES[k].join(' × ')} : ${c.dessus} mots sur la flèche, de ${c.mots}`);
+});
+
+// (Décision 183, critère 183-1 : « portent à l'écran la cause ») Vu sur la vraie page à 390 × 844, partie 13 du quatrième joueur neuf : la plaie de 3 min 12
+// arrêtait son Appel, l'écran le savait, et son mot, sans place entre l'anneau de l'Objectif et « Ton cœur part manger », se cachait seize secondes de suite.
+test('captures s2e : la cause d\'un Appel arrêté est écrite sur la carte, aux deux tailles, même quand son lieu est encombré', () => {
+  let pages = null; const vus = TAILLES.map(() => ({ arrets: 0, plaies: 0, sans: [] }));
+  suivre(13, 1400, 2540, 10, (v, m) => {
+    pages ??= TAILLES.map(t => toileDe(t, v));
+    pages.forEach((p, k) => {
+      const L = p.dessiner(v, m).ressenti.etiquettes.filter(e => e.genre === 'usure').map(e => net(e.texte).toLowerCase());
+      for (const a of m.arrets) {
+        const mot = net(motArret(a, v.tic, SOUCHE_AZUR)).toLowerCase(), i = L.findIndex(e => e.includes(mot));
+        vus[k].arrets++; if (a.cause === 'plaie') vus[k].plaies++;
+        if (i >= 0) L.splice(i, 1); else vus[k].sans.push(`${v.tic} : ${mot}`);
+      }
+    });
+  }, 'd');
+  for (const [k, o] of vus.entries()) {
+    assert.ok(o.arrets >= 60 && o.plaies >= 25, `${TAILLES[k].join(' × ')} : ${o.arrets} arrêts, ${o.plaies} par une plaie`);
+    assert.ok(o.sans.length <= 0.01 * o.arrets, `${TAILLES[k].join(' × ')} : ${o.sans.length} causes sans place sur ${o.arrets} : ${o.sans.slice(0, 12).join(' ; ')}`);
+  }
 });
 
 test('captures s2e : à l\'Économie, un flocon vide est une alerte ; un corps qui a grandi, une nouvelle : il n\'est pas écrit en rouge', () => {
