@@ -110,7 +110,9 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
     // « assert.ok(['r80', 'r60', 'e2'].includes(g), … ) ».)
     // (refondu, décision 155 g du J3, D8 : la grandeur `coups` de detour.intervention, les coups de scalpel passés. Forme d'avant :
     // « ['r80', 'r60', 'e2', 'scalpel'] ».)
-    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2', 'scalpel', 'coups'].includes(g), `${l.id} : ${g}`);
+    // (refondu, décision 168 a : la grandeur `morsure` de contact.telegraphe, le délai d'une Morsure d'Azur. Forme d'avant :
+    // « ['r80', 'r60', 'e2', 'scalpel', 'coups'] ».)
+    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2', 'scalpel', 'coups', 'morsure'].includes(g), `${l.id} : ${g}`);
   }
   for (const id of Object.keys(ANCRAGES_ACTE_I)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
   // les lignes du § 4.7 : 11 du Détour, 9 de Premier contact, 7 de La lampe ; (refondu par la décision 74 (b) du J3) plus
