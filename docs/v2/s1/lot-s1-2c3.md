@@ -15,7 +15,7 @@ control », « les appel ne marchent plus sans explication ».
 | Près d'Azur, l'écran choisissait entre « va ici » et « mords » | Il offre les deux, celui que le ruban annonçait en premier (172 b) |
 | Après [Appel jusqu'ici], rien ne disait quand mordre | « Ton corps la touche : mords maintenant », avec [Mordre] (168 e) |
 
-Les critères 1 à 4 de 161 sont tenus aux trois tailles (§ 4) ; le cinquième est au joueur neuf. Vingt points sont au directeur (§ 7).
+Les critères 1 à 4 de 161 sont tenus aux trois tailles (§ 4) ; le cinquième est au joueur neuf. 163-1 passe sous sa borne à la souris, parce que 172 (b) demande au lieu de choisir (§ 7, 6). Vingt points sont au directeur (§ 7).
 
 ## 1. Fait, et où
 
@@ -45,13 +45,15 @@ Les critères 1 à 4 de 161 sont tenus aux trois tailles (§ 4) ; le cinquième 
 | Au portrait, « Délié : 1 corps délié, −1 S » était coupé : 57 px de texte dans 40 | « Délié, −1 S » | dedb316f, fda6afbd |
 | La fenêtre change de taille (un téléphone tourné) : la bulle gardait sa place d'avant, hors de l'écran ; au portrait trapu (707 × 823), elle se posait plus bas que lui | Elle reprend une place à l'écran | 14468a3b, 69b438f5 |
 | Les sondes de la décision 163 rejouaient la partie du joueur neuf sous 161 (k) : son corps n'était plus sous son doigt, `VISER=rates` ne prenait plus que 2 ordres sur 7 | Sa partie se rejoue sous la règle de son jour | fe502d7f, bc3bb7c2 |
+| 172 (b) fait d'un glisser douteux une feuille : les sondes de 163 la comptaient comme un ordre manqué | Elles la comptent à part, et seulement si elle offre les deux ordres | 95b42240, a9920ff1, 54950970 |
+| L'automate à l'écran, qui joue les parties des essais, lâchait son Appel sur son propre corps : 161 (d) en faisait un Relier ou un Tenir que sa politique n'avait pas demandé (3 parties sur 30), ou rien (le Détour, graines 1 et 5). Vu par la CI, deux essais | Il lit le ruban avant de lâcher, comme un joueur, et bouge encore. 30 parties gagnées sur 30 (Le détour, Premier contact, La lampe, graines 1 à 10), aucun ordre non demandé | adc2aba4, 3e55b858, 80af0afd |
 | « Passage ouvert » se disait trois fois | Une fois au carnet, et à l'épingle | a28af8bc, c557b4cc |
 | Un Relier et un Cœur armés allouaient 938 et 523 octets par image | 76 et 81, sous le seuil de 96 | ad9dd746, 6499ad54 |
 
 ## 3. Essais, mutations, refontes
 
-- **Neufs** : 90 essais dans sept fichiers `tests/*-s2c3.test.mjs`. Chacun a d'abord échoué, dans un commit à lui (le message dit la sortie), sauf les gardes de ce qui existait déjà, prises par une mutation.
-- **Mutations** : `node tools/sondes/mutations-s2c3.mjs <copie>`, 68 sur 68 prises (`releves/s2c3-mutations.jsonl`). Treize autres outils ont suivi leur ligne ; `--verifier` des 58 outils : chaque motif une fois.
+- **Neufs** : 91 essais dans sept fichiers `tests/*-s2c3.test.mjs`, et un dans `automate-ecran-j2`. Chacun a d'abord échoué, dans un commit à lui (le message dit la sortie), sauf les gardes de ce qui existait déjà, prises par une mutation.
+- **Mutations** : `node tools/sondes/mutations-s2c3.mjs <copie>`, 71 sur 71 prises (`releves/s2c3-mutations.jsonl`). Treize autres outils ont suivi leur ligne ; `--verifier` des 58 outils : chaque motif une fois.
 - **Refondus, forme d'avant citée sur place** : `ordre`, `trame-format` (l'étape et l'événement neufs) ; `automates`, `automate-ecran-lieux-j2`, `arrivee-155`, `fin-detour-155`, `obeit-s1f`, `aveux-s2c2`, `captures-s2c2`, `ordres-s2c2`,
   `sondes-163b`, `sondes-164`, `sondes-s1`, `trame-j2` (161 k change le cours des parties de S1) ; `etiquettes-163`, `gardes-164`, `glisser-165`, `viser-163`, `rencontres-u1` (161 d, 172 b, 173 a) ; `corrections-s2c1`, `ecran-j2`,
   `tenir-ecran-s1`, `boutons-u1d`, `carnet-acte2`, `gestes-acte2`. Aucun essai retiré, sauté ni affaibli.
@@ -68,6 +70,10 @@ Les critères 1 à 4 de 161 sont tenus aux trois tailles (§ 4) ; le cinquième 
 | 161-4, chaque ligne de (h) vue, jamais deux fois pour la même cause | **tenu** : 22 parties, les cinq lignes vues (d'abord 16, tenir 12, cœur 7, relier 5, route 4), 0 redite | `node tools/sondes/propositions-s2c3.mjs --json` (`releves/s2c3-propositions.jsonl`) |
 | 161-5, le joueur neuf | **non mesuré** : à lui | |
 | 168 (e), la proposition dans la seconde | **tenu** : des quatre Morsures trop loin, deux arrivent au contact, les deux ont [Mordre] dans la seconde | `node tools/sondes/ordre-164.mjs ratees --json` (`releves/s2c3-ratees.jsonl`) |
+| 163-2, les ordres ratés du joueur neuf rejoués à leur place | **tenu** : 7 sur 7 aux trois tailles | `viser-163.mjs` VISER=rates (`releves/s2c3-rates.jsonl`) |
+| 164-1, un flocon et Azur sous le même doigt (100 points tirés, le cahier en veut 200) | **tenu** aux trois tailles : 0 Appel posé, 100 feuilles, 100 offrent les deux | `viser-163.mjs` VISER=douteux (`releves/s2c3-viser.jsonl`) |
+| 165-1, 390 × 844, palier de départ, 200 glissers par scène : 95 Morsures sur 100 | **tenu** : fil mince 200, masse 200, front 195. À 1400 × 966 : 200, 193, 198 ; à 823 × 707 : 200, 191, 178 (89 sur 100) | `viser-163.mjs` VISER=glissers CRAN=0 |
+| 163-1, palier 1, 100 points par scène (le cahier en veut 200) : 98 Morsures et 98 feuilles sur 100, rien au sol nu | feuille d'un toucher : **tenu**, 99 ou 100 partout ; sol nu : **tenu**, 0. Morsure d'un glisser (fil, masse, front) : **tenu** à 390 × 844 (99, 98, 99), **sous la borne** à 1400 × 966 (96, 98, 93) et au front de 823 × 707 (100, 99, 90) : le reste ouvre la feuille des deux ordres que 172 (b) demande (§ 7, 6). Avec elle : 99 ou 100 partout | `viser-163.mjs` VISER=points |
 | 161 (k), rien ne change ailleurs | **tenu** : une partie sans odeur touchée, ou sans `pousseChoisie`, au bit près | `node --test tests/odeur-s2c3.test.mjs` |
 | Allocations par image, Relier et Cœur armés (seuil 96 octets) | **tenu** : 76,3 et 80,5 | `node --expose-gc --test tests/ecran-allocations.test.mjs` |
 
@@ -123,6 +129,8 @@ Chaque point porte ma proposition.
 4. **161 (k) bornée à `pousseChoisie`**, comme l'Appel « déjà là » (154 f) : sinon 73 essais sur des journaux d'avant S1 changeaient. Proposition : garder.
 5. **161 (d), les seuils** : arrivée sur la cellule exacte sous le doigt ; départ à quatre cellules au moins ; un flocon sous le doigt, dans son cercle, ou libre à l'aimant garde l'Appel. Vers une part détachée, Relier l'emporte sur le raccord. Proposition : garder.
 6. **172 (b), les boutons** : [Mordre] seulement quand [Appel ici] est à côté, [Confirmer] sinon ; sans Appel libre dans le doute, la feuille de la rivale. Hors de portée, 164 (b) met [Appel jusqu'ici] devant alors que 172 (b) voudrait l'ordre du ruban : j'ai gardé 164 (b).
+   **Et 163-1 contre 172 (b)** : un glisser douteux dont le ruban disait Appel, ou fait sans Appel libre, ouvre une feuille au lieu d'une Morsure ; 163-1 n'a donc plus ses 98 Morsures à la souris (§ 4). Proposition A, la mienne : compter cette feuille comme obéie, puisqu'elle offre les
+   deux ordres. Proposition B : garder l'aperçu de la Morsure et y mettre [Appel ici], qui demanderait ensuite quelle épingle remplacer ; un toucher de moins pour qui voulait mordre, un de plus pour qui voulait appeler.
 7. **Une proposition, une cause** : j'ai lu « cause » comme la ligne de la table. Deux scalpels au Détour ne la font parler qu'une fois. Proposition : garder, et regarder chez le joueur neuf.
 8. **Qui passe devant** : la visée, puis [Mordre], puis la bulle déjà là, puis un danger daté d'Azur, puis les cinq lignes. Proposition : garder.
 9. **Les seuils des propositions** : « D'abord » après trois secondes sans service ; une ligne reste trois secondes au moins, sa cause partie ; un cœur est « arrêté » après 70 tics. Proposition : garder.
