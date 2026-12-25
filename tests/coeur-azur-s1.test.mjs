@@ -74,10 +74,11 @@ function panneau(v, L = 1400, H = 966) {
 test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, elle a faim, il ne mange plus, on le presse', () => {
   const objectif = { id: F.OBJECTIFS.rivale, fin: 6000 };
   const p = (vivres, voies) => panneau(lire({ vivres, voies, objectif })).condition;
-  assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.');
-  assert.equal(p([74, 60, 60, 32, 1, 0]), 'Prive-la de flocons, 6 s de suite. Azur a faim : plus que 60 S.');
-  assert.equal(p([74, 60, 60, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60 S.', 'la faim est celle du champ 51');
-  assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.', 'son cœur caché, l\'état reste dit');
+  // (refondu à la tâche S1-2c2 : le nombre ne quitte plus son « S », U+00A0 ; forme d'avant : une espace ordinaire, « encore 165 S. »)
+  assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165\u00a0S.');
+  assert.equal(p([74, 60, 60, 32, 1, 0]), 'Prive-la de flocons, 6 s de suite. Azur a faim : plus que 60\u00a0S.');
+  assert.equal(p([74, 60, 60, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60\u00a0S.', 'la faim est celle du champ 51');
+  assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165\u00a0S.', 'son cœur caché, l\'état reste dit');
   assert.equal(p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE)), 'Son cœur ne mange plus : 6 s de suite (3/6)');
   assert.equal(p(VIVRES, VOIES(2)), 'Son cœur est pressé : 6 s de suite (2/6)');
   assert.equal(p(null), 'Prive-la de flocons : 6 s de suite (0/6)', 'une trame sans le champ : la forme d\'avant');

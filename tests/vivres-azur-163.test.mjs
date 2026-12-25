@@ -35,7 +35,8 @@ function panneau(v, suiviAzur, [L, H] = LARGEURS[0]) {
 }
 /** Le panneau après chacune de ces trames, vues par la page dans l'ordre. */
 const suite = trames => { const s = creerSuiviAzur(); return trames.map(t => { const v = lire(...t); suivreAzur(v, s); return panneau(v, s); }); };
-const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${n} S.`, DE_PLUS = n => `Un flocon de plus : encore ${n} S`;
+// (S1-2c2) forme d'avant : `${n} S`, une espace ordinaire ; le nombre et son « S » se séparaient en fin de ligne (tests/captures-s2c2.test.mjs)
+const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${n}\u00a0S.`, DE_PLUS = n => `Un flocon de plus : encore ${n}\u00a0S`;
 
 test('163 (h) : la barre est une fonction pure du plus haut vu, de ce qui reste et du compte : vide au plus haut, 80 % à sec, le dernier cinquième compte les 6 s', () => {
   assert.equal(barreVivres(520, 520, 0, 6), 0);
@@ -101,7 +102,7 @@ test('163 (h) : la page le montre : la ligne en couleur d\'alerte (data-alerte),
   montrer(lire(300, [400, A])); assert.equal(condition.getAttribute('data-alerte'), '0');
   montrer(lire(310, [200, A])); assert.equal(barre.children[0].style.width, '40%');
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `condition.textContent` tel quel)
-  montrer(lire(320, [835, A | B])); assert.equal(condition.textContent.replaceAll('\u00a0', ' '), DE_PLUS(835)); assert.equal(condition.getAttribute('data-alerte'), '1'); assert.equal(barre.children[0].style.width, '0%');
+  montrer(lire(320, [835, A | B])); assert.equal(condition.textContent.replaceAll('\u00a0', ' '), DE_PLUS(835).replaceAll('\u00a0', ' ')); assert.equal(condition.getAttribute('data-alerte'), '1'); assert.equal(barre.children[0].style.width, '0%');
   montrer(lire(390, [835, A | B])); assert.equal(condition.getAttribute('data-alerte'), '0');
   // la vraie page passe son suivi au modèle du HUD (la suite n'ouvre pas principal.js : décision 156 f)
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud = \{[^\n]*\bsuiviAzur\b/);
@@ -114,7 +115,7 @@ test('163 (h) : au rejeu de la graine 14, l\'arrivée d\'Azur sur le flocon du c
     lireM ??= lecteurDuMonde(m); const v = lireM(); suivreAzur(v, s);
     if (v.tic % 20 !== 0 && v.tic < 1380) return;
     const p = panneau(v, s); barres.push(p.progres);
-    if (p.alerte && dit < 0) { dit = v.tic; avant = barres.at(-2); assert.match(p.condition, /^Un flocon de plus : encore \d+ S$/); }
+    if (p.alerte && dit < 0) { dit = v.tic; avant = barres.at(-2); assert.match(p.condition, /^Un flocon de plus : encore \d+\u00a0S$/); }
   } });
   assert.ok(dit >= 1370 && dit <= 1390, `dit au tic ${dit}`);
   assert.ok(avant >= 300, `la barre montait : ${avant} millièmes`); assert.ok(barres.slice(barres.indexOf(avant) + 1).includes(0), `elle a dépassé son plus haut : la barre s'est vidée (${barres.slice(-12)})`);
