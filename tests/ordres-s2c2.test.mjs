@@ -202,11 +202,13 @@ test('n2 (Y1) : la fiche de l\'objectif ouverte par-dessus la question la garde 
   b.ctl.bouton('objectif'); b.attendre(20); assert.equal(resume(b), 'question'); assert.deepEqual([b.etat().question.x, b.etat().question.y], NU);
 });
 test('n2 (Y21) : « d\'abord » promis à un Appel noté, puis donné à une épingle posée — l\'Appel noté part sans lui', () => {
-  const b = banc({ monde: { jetons: { libres: 0, verrous: [330] } } }); b.trame({ jetons: { libres: 0, fins: [330] } });
-  const c = banc(); c.clic(EPINGLE); c.ctl.bouton('lever'); c.ordre('dabord'); c.clic(NU); void b;
-  c.ordre('dabord'); c.clic(SECONDE); assert.deepEqual(c.soumis.filter(q => q.type === 'prioriser'), [prioriser(9)]);
-  c.trame({ epingles: [pose(9, SECONDE)], jetons: { libres: 2 }, s1: ordres(0) }); c.trame({ epingles: [pose(9, SECONDE), pose(14, NU)], s1: ordres(0) });
-  assert.deepEqual(c.soumis.filter(q => q.type === 'prioriser'), [prioriser(9)], 'le dernier ordre donné l\'emporte');
+  // sans jeton libre, une épingle levée : l'Appel « d'abord » est noté jusqu'à ce que le sien revienne
+  const c = banc({ monde: { jetons: { libres: 0 } } }), siens = () => c.soumis.filter(q => q.type === 'prioriser'), appels = () => c.soumis.filter(q => q.type === 'appeler');
+  c.clic(EPINGLE); c.ctl.bouton('lever'); c.ordre('dabord'); c.clic(NU); assert.deepEqual([appels(), message(c)], [[], 'appelDu'], 'noté, pas encore parti');
+  c.ordre('dabord'); c.clic(SECONDE); assert.deepEqual(siens(), [prioriser(9)]);
+  c.trame({ epingles: [pose(9, SECONDE)], jetons: { libres: 1 }, s1: ordres(0) }); assert.deepEqual(appels(), [A(NU)], 'le jeton revenu, il part');
+  c.trame({ epingles: [pose(9, SECONDE), pose(14, NU)], jetons: { libres: 0 }, s1: ordres(0) });
+  assert.deepEqual(siens(), [prioriser(9)], 'le dernier ordre donné l\'emporte');
 });
 test('n2 (Y20) : l\'épingle promise « d\'abord » l\'a déjà quand la trame la montre — aucune commande, qui le lui ôterait', () => {
   const b = banc(); b.ordre('dabord'); b.clic(NU); assert.deepEqual(b.soumis, [A(NU)]);
