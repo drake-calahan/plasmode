@@ -70,9 +70,10 @@ test('captures : le nom d\'une structure qui apparaît évite l\'Objectif et l\'
 });
 
 /** La vraie partie où le joueur mène son cœur au front : la vue et le ressenti au tic `tic`. (Refaite à la tâche S1-2c3 par
- * tools/sondes/coeur-merci-s2c3.mjs : l'ancienne, s1-2c2-coeur-merci-g3.json, graine 3, annonce au tic 5272, n'y arrive plus depuis la décision 161 k.) */
+ * tools/sondes/coeur-merci-s2c3.mjs : l'ancienne, s1-2c2-coeur-merci-g3.json, graine 3, annonce au tic 5272, n'y arrive plus depuis la décision 161 k.
+ * Refaite à la décision 186 (i) : s1-2c3-coeur-merci-g5.json, graine 5, tic 2353, n'y arrive plus sous la conduite de 171, 175 à 179.) */
 function partieAMerci(tic) {
-  const j = lire('./donnees/s1-2c3-coeur-merci-g5.json'), P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: j.graine, journal: j.journal }), r = creerRessenti(), lecteur = creerLecteur(); let v = null;
+  const j = lire('./donnees/s1-2f-coeur-merci-g10.json'), P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: j.graine, journal: j.journal }), r = creerRessenti(), lecteur = creerLecteur(); let v = null;
   for (let t = 0; t < tic; t++) { avancerPartie(P, 1); for (let q = prendreTrame(P); q; q = prendreTrame(P)) { if (t > tic - 200) r.trame(v = lecteur.lire(q.buffer.slice(0))); rendreTrame(P, q.buffer); } }
   return { v, r, j };
 }
@@ -80,7 +81,7 @@ function partieAMerci(tic) {
 const mots = s => [...s.scene.ressenti.etiquettes, ...s.mots.filter(m => m.l > 0), ...(s.scene.fleche?.texte ? [s.scene.fleche] : []), ...[s.scene.objectif, s.scene.azur].filter(o => o && !o.etiquette.cachee).map(o => o.etiquette)];
 
 test('captures : ton cœur à la merci d\'Azur, dans une vraie partie : le panneau dit qui, dans combien et quoi faire, et aucun mot n\'en couvre un autre, aux trois tailles', () => {
-  const { v, r, j } = partieAMerci(2363); assert.equal(j.ticMerci, 2353);
+  const { v, r, j } = partieAMerci(3903); assert.equal(j.ticMerci, 3893);
   // (refondu à S1-2c3, décision 173 a, 3 : les mots de la plaque) forme d'avant de l'annonce : /^Sort d.Azur dans/
   for (const [L, H] of TAILLES) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
