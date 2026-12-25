@@ -117,3 +117,41 @@ test('captures : un Appel parti que la trame ne montre pas encore n\'est plus co
 test('captures : « 57 S » ne se coupe pas en deux lignes dans la condition vivante de l\'objectif', () => {
   for (const t of [conditionBreve(0, 6, false, 57, true), conditionBreve(0, 6, false, 57, false), FLOCON_DE_PLUS(57), voiesRivale(0, 6, 80, 60, false, 57, true).condition, voiesRivale(0, 6, 80, 60, false, 57, false).condition]) assert.match(t, /57\u00a0S/, t);
 });
+
+test('captures : un nom de structure sans place hors des panneaux ne s\'écrit pas dessous', () => {
+  let caches = 0, poses = 0;
+  for (const taille of TAILLES.slice(0, 2)) {
+    const { hud, ecran, d, c, un } = page(taille), v = VUE(), P = d.places;
+    for (const n of ['objectif', 'economie']) { mesure(un(n), 'offsetHeight', P[n].h); mesure(un(n), 'offsetWidth', P[n].l); }
+    for (const n of ['objectif', 'economie']) for (const [fx, fy] of [[0.5, 0.5], [0.4, 0.6], [0.5, 0.98], [0.02, 0.5], [0.98, 0.5]]) {
+      const q = P[n], w = { x: q.x + q.l * fx, y: q.y + q.h * fy }, o = versEcran(c, c.cx, c.cy), nomme = [{ numero: 7, t: 1, rang: 0, nom: 'Tronc', x: c.cx + (w.x - o.x) / c.echelle - 0.5, y: c.cy + (w.y - o.y) / c.echelle - 0.5 }], sortie = {};
+      const image = () => { const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, emergences: nomme, notions: ['appel'] }, sortie); hud.image(m); ecran.image(m, v, c, {}, {}); return m.emergences.map(p => ({ ...p.boite })); };
+      image(); const B = image(); if (B.length === 0) caches++; else poses++;
+      for (const b of B) assert.ok(!coupent(b, q), `${taille.join(' × ')} : « Tronc » (${Math.round(b.x)}, ${Math.round(b.y)}) sur ${n}`);
+    }
+  }
+  assert.ok(caches > 0 && poses > 0, `au milieu d'un panneau il se cache, à son bord il se pose à côté : ${caches}, ${poses}`);
+});
+
+test('captures : les étiquettes de l\'objectif, du cœur affamé et d\'Azur ne restent pas à demi sous la feuille ouverte', () => {
+  const { v } = partieAMerci(5282), vues = { azur: 0, sous: 0 };
+  for (const [L, H] of TAILLES) {
+    const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
+    const F = d.places.feuille, cx = c.cx, cy = c.cy;
+    for (let dy = -30; dy <= 30; dy += 2) for (const dx of [-12, 0, 12]) {
+      c.cx = cx + dx; c.cy = cy + dy; const s = pageDe(v, c, { ouvert: [F] }).scene;
+      const E = [...(s.fleche?.texte ? [['cœur', s.fleche]] : []), ...(s.objectif && !s.objectif.etiquette.cachee ? [['objectif', s.objectif.etiquette]] : []), ...(s.azur && !s.azur.etiquette.cachee ? [['Azur', s.azur.etiquette]] : [])];
+      for (const [n, e] of E) { if (n === 'Azur') vues.azur++; assert.ok(!coupent({ x: e.x - e.l / 2, y: e.y - e.h / 2, l: e.l, h: e.h }, F), `${L} × ${H}, vue (${dx}, ${dy}) : l'étiquette ${n} en (${Math.round(e.x)}, ${Math.round(e.y)}) sous la feuille`); }
+      if (s.azur && s.azur.y > F.y) vues.sous++;
+    }
+  }
+  assert.ok(vues.azur > 20 && vues.sous > 5, JSON.stringify(vues));
+});
+
+test('captures : la rangée des puces d\'une feuille compte parmi ce qui est ouvert, tant qu\'elle en a', () => {
+  for (const taille of TAILLES) {
+    const { d } = page(taille), puces = [{ genre: 'coeur', rang: 0 }, { genre: 'structure', numero: 3 }], liste = q => placesOuvertes(d, { feuille: { genre: 'coeur', puces: q } }, []).map(o => ({ ...o }));
+    assert.deepEqual(liste(puces), [{ ...d.places.feuille }, { ...d.places.puces }], `${taille.join(' × ')} : « Cœur » et « Tronc » s'écrivaient sur « 4 cellules usées au contact »`);
+    for (const q of [[], undefined]) assert.deepEqual(liste(q), [{ ...d.places.feuille }], 'sans puce, pas de rangée');
+  }
+});

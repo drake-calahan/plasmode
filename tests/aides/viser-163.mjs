@@ -48,9 +48,10 @@ export function vueRatee(e, { libres = 1 } = {}) {
 /**
  * Les deux toiles de la page qui écrivent sur la carte (lentilles.js, puis ecran-j2.js), dessinées une fois pour `vue` et `camera` comme
  * la page les dessine : `{ scene, azur, mots, ecrits }`. `ecrits` : chaque mot tracé, `{ texte, x, y }` à son centre, relevé sur les
- * appels faits aux toiles (il ne dépend pas de ce que le contrôle en lit). `modele` : complète le modèle du ressenti avant la pose.
+ * appels faits aux toiles (il ne dépend pas de ce que le contrôle en lit). `modele` : complète le modèle du ressenti avant la pose. `ouvert` : les
+ * places que la toile évite (la feuille ouverte).
  */
-export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, besoins = false, modele = null } = {}) {
+export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, besoins = false, modele = null, ouvert = [] } = {}) {
   const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, e = { lentille: 0, ...etat }, ecrits = [];
   const noter = ctx => { for (const a of ctx.appels) if (a[0] === 'fillText') ecrits.push({ texte: a[1], x: a[2], y: a[3] }); };
   const toile = document.createElement('canvas'), ctx = toile.getContext('2d'), ressenti = creerRessenti();
@@ -60,7 +61,7 @@ export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, 
   // avant, la surcouche à 1 et l'écran du J2 à celle de 1400 × 966, 1,35
   const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), taille = [camera.largeurEcran, camera.hauteurEcran];
   hud.disposer(...taille, { u1: true, j2: true }); ecran.disposer(...taille, { u1: true, j2: true });
-  const scene = creerLentilles({ toile, densite: () => 1 }).dessiner(vue, e, camera, { largeur: taille[0], hauteur: taille[1], echelle: disposition(...taille, { u1: true, j2: true }).e, u1: true, emergences, ressenti: ressenti.modele });
+  const scene = creerLentilles({ toile, densite: () => 1 }).dessiner(vue, e, camera, { largeur: taille[0], hauteur: taille[1], echelle: disposition(...taille, { u1: true, j2: true }).e, u1: true, emergences, ressenti: ressenti.modele, eviterRessenti: ouvert });
   noter(ctx);
   const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0;
   ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, vue, camera, e, { solidite, besoins });
