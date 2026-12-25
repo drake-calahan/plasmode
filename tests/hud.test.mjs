@@ -327,7 +327,8 @@ test('B2 : le DOM — chaque place reçoit son texte, un texte inchangé n\'est 
   assert.equal(role(racine, 'carnet').getAttribute('data-voix'), 'aparte');
   const feuille = role(racine, 'feuille');
   assert.ok(visible(feuille));
-  assert.equal(role(feuille, 'vu').textContent, 'VuCible : flocon de classe moyenne · âge 0:42');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
+  assert.equal(role(feuille, 'vu').textContent, 'VuCible\u00a0: flocon de classe moyenne · âge 0:42');
   assert.equal(role(feuille, 'decision').textContent, 'DécisionLever');
   assert.deepEqual(chercher(role(racine, 'puces'), e => e.getAttribute('data-puce') !== null).map(e => e.textContent), ['Épingle', 'Cœur']);
   assert.deepEqual(chercher(role(racine, 'emergences'), e => e.getAttribute('data-numero') !== null).map(e => e.textContent), ['Tronc']);
@@ -358,7 +359,8 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
     camera: camera(), disposition: disposition(823, 707), emergences: [] }));
   const q = role(racine, 'question');
   assert.ok(visible(q) && !visible(role(racine, 'feuille')));
-  assert.equal(role(q, 'texte').textContent, 'Remplacer quelle épingle ?');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
+  assert.equal(role(q, 'texte').textContent, 'Remplacer quelle épingle\u00a0?');
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
   assert.equal(role(q, 'annonce').textContent, 'Un Appel se libère dans 1 pouls');
   const choix = chercher(q, e => e.getAttribute('data-epingle') !== null);
@@ -381,7 +383,8 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
   // (refondu au lot V1 du J3, décision 148 c : « Fin datée » devient « Temps écoulé », la carte dit la cause et ce qui
   // aurait gagné, textes/fins.js) ; forme d'avant :
   //   assert.match(fin.textContent, /^Fin datéeDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Rejouer/);
-  assert.match(fin.textContent, /^Temps écouléDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Tu n'as pas tenu 3 flocons à la fois\.Pour gagner : tiens 3 flocons à la fois, hors le premier\.Rejouer/);
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : des espaces ordinaires)
+  assert.match(fin.textContent, /^Temps écouléDurée 8:00Pic de cellules\u00a0: 640Flocons tenus 2\/3Tu n'as pas tenu 3 flocons à la fois\.Pour gagner\u00a0: tiens 3 flocons à la fois, hors le premier\.Rejouer/);
   assert.deepEqual(chercher(role(fin, 'planche'), e => e.getAttribute('data-tic') !== null).map(e => [e.getAttribute('data-tic'), e.textContent]), [['720', 'Tronc · 1:12'], ['1100', 'Delta · 1:50']]);
   assert.equal(chercher(role(fin, 'planche'), e => e.tagName === 'IMG')[0].getAttribute('src'), 'data:image/png;base64,AA');
   chercher(fin, e => e.getAttribute('data-nom') === 'rejouer')[0].declencher('click');

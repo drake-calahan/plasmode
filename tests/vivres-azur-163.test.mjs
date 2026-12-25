@@ -100,7 +100,8 @@ test('163 (h) : la page le montre : la ligne en couleur d\'alerte (data-alerte),
   const condition = role(document.body, 'objectif-condition'), barre = role(document.body, 'objectif-barre');
   montrer(lire(300, [400, A])); assert.equal(condition.getAttribute('data-alerte'), '0');
   montrer(lire(310, [200, A])); assert.equal(barre.children[0].style.width, '40%');
-  montrer(lire(320, [835, A | B])); assert.equal(condition.textContent, DE_PLUS(835)); assert.equal(condition.getAttribute('data-alerte'), '1'); assert.equal(barre.children[0].style.width, '0%');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `condition.textContent` tel quel)
+  montrer(lire(320, [835, A | B])); assert.equal(condition.textContent.replaceAll('\u00a0', ' '), DE_PLUS(835)); assert.equal(condition.getAttribute('data-alerte'), '1'); assert.equal(barre.children[0].style.width, '0%');
   montrer(lire(390, [835, A | B])); assert.equal(condition.getAttribute('data-alerte'), '0');
   // la vraie page passe son suivi au modèle du HUD (la suite n'ouvre pas principal.js : décision 156 f)
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud = \{[^\n]*\bsuiviAzur\b/);

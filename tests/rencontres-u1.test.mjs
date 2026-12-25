@@ -247,7 +247,8 @@ test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10
   const b = role(document.body, 'bulle');
   assert.ok(b && visible(b), 'la bulle est montrée');
   assert.equal(role(b, 'bulle-titre').textContent, 'Première fois');
-  assert.equal(role(b, 'bulle-texte').textContent, 'Ton Appel : ton corps pousse vers cette épingle.');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
+  assert.equal(role(b, 'bulle-texte').textContent, 'Ton Appel\u00a0: ton corps pousse vers cette épingle.');
   const t = role(document.body, 'bulle-trait');
   assert.ok(t && visible(t), 'son trait');
   for (const s of ['.hud .bulle', '#f1ead6', '#17130c', 'border-radius: 10px', '.hud .bulle-trait']) assert.ok(STYLE.includes(s), s);

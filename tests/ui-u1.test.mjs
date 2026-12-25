@@ -493,7 +493,8 @@ test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 
   assert.equal(role(E, 'economie-addition').textContent, b.addition);
   assert.equal(role(E, 'economie-tresor-texte').textContent, b.tresor);
   assert.ok(visible(role(E, 'economie-jauge')));
-  assert.equal(role(E, 'economie-appels-texte').textContent, b.appels);
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `textContent` tel quel)
+  assert.equal(role(E, 'economie-appels-texte').textContent.replaceAll('\u00a0', ' '), b.appels);
   assert.ok(chercher(role(E, 'economie-jetons'), x => x.getAttribute('data-etat') !== null).length >= 1, 'les jetons');
   assert.ok(visible(role(E, 'puce-repu')) && role(E, 'puce-repu').textContent === 'Cœur repu');
   assert.ok(visible(role(E, 'puce-delie')) && role(E, 'puce-delie').textContent === b.puces.delie);
