@@ -132,6 +132,7 @@ maintenant le bit 8, `PL_PLAIE`, écrit par `plaiesVisees` (`coupe.js`) avec le 
 
 **Le jugement de 183-1.** Fait une seule fois, sur les graines 51 à 60 des trois plans, que je n'avais pas lues, code gelé à 02e48c7b. La vérité est la règle (185 d). La sonde du directeur, à vol d'oiseau, est donnée à côté.
 Relevé, une ligne par partie : `docs/v2/s1/releves/arret-183.jsonl`.
+La sonde lit la cause que l'écran a retenue, pas l'étiquette posée ; sa place est mesurée à part (§ 2) : 1 cause cachée sur 754 au téléphone, 0 à 1400 × 966.
 
 | Plan | Par la règle | À vol d'oiseau |
 |---|---|---|
