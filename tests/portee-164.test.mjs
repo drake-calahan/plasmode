@@ -57,7 +57,8 @@ test('164 b : au contact, elle mord ; à une cellule libre de là, elle est trop
     ['la cible est loin derrière sa peau, mais le chemin passe par le contact', ['', '11112222222222'], [1, 2], [14, 2], false],
     ['tu la touches ailleurs, à plus de trois cellules du chemin', ['1111..22222', '.........2', '.........2', '.........2', '.........2', '..1112222', '1111', '1', '1', '1', '1'], [1, 11], [7, 1], true],
     ['seul un bout détaché la touche', ['', '1111...1122222'], [1, 2], [10, 2], true],
-    ['un contact par le coin que la pierre ferme', ['', '111#', '...1#', '...#2222'], [1, 2], [5, 4], true],
+    // (refondu : '111#' en haut fermait aussi le coin entre ton corps et cette cellule, qui n'était plus reliée au cœur : la mutation B3 passait)
+    ['un contact par le coin que la pierre ferme', ['', '111.', '...1#', '...#2222'], [1, 2], [5, 4], true],
     ['le même coin, ouvert', ['', '111.', '...1.', '....2222'], [1, 2], [5, 4], false],
   ];
   for (const [nom, lignes, coeur, [x, y], attendu] of cas) {
@@ -86,6 +87,8 @@ test('164 b : [Appel jusqu\'ici] appelle ton corps sur la cellule libre la plus 
   // la cible (7, 2) : ses voisines libres sont (7, 1) et (7, 3), à un pas droit ; (7, 3) est murée, ton corps ne peut pas y aller
   const v = vueCarte(['', '1111.2222', '.....###', '....#...#', '....#####'], [1, 2]);
   assert.deepEqual(cibleAppelJusquici(v, mordre(7, 2)), { x: 7, y: 1, typeAppel: 'etendue' });
+  // une cellule libre plus proche, mais qu'elle enferme : ton corps n'y va pas (mutation B8)
+  assert.deepEqual(cibleAppelJusquici(vueCarte(['......2.2..', '1111.222222', '.....######'], [1, 2]), mordre(8, 2)), { x: 6, y: 1, typeAppel: 'etendue' });
   // à égalité, du côté de ton corps
   assert.deepEqual(cibleAppelJusquici(vueCarte(['', '1111...2'], [1, 2]), mordre(8, 2)), { x: 7, y: 2, typeAppel: 'etendue' });
   const flocon = vueDe({ carte: carte(['', '1111...2']), revele: true, tic: 600, jetons: { libres: 1 }, coeurs: [{ x: 1, y: 2, tresor: [30, 0, 0] }], gisements: [{ numero: 4, x: 6, y: 2, reste: 100, rayon: 1 }], j2: codeAzur(4, 1) });
