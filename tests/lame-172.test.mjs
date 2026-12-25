@@ -70,7 +70,9 @@ test('172 (c) 2 : la zone de la trame est celle de la règle, cellule par cellul
       const zone = porteeLameDe({ W: v.W, H: v.H, proprio: m.proprio.map((p, i) => (m.mur[i] ? 255 : p)), territoire: i => m.territoire[i], seul: true });
       for (let i = 0; i < v.N; i++) {
         const attendu = o.couloir[i] !== 0 ? 7 : zone[i];
-        if (v.porteeLame[i] !== attendu) ecarts.push([graine, m.tic, i % v.W, Math.floor(i / v.W), v.porteeLame[i], attendu]);
+        // (refondu à la décision 185, cahier du J3, § 0.67 : PL_PLAIE, dans le même octet, n'est pas de la zone ; tests/plaie-185.test.mjs le juge. Forme d'avant : l'octet entier)
+        const zoneDite = v.porteeLame[i] & ~F.PL_PLAIE;
+        if (zoneDite !== attendu) ecarts.push([graine, m.tic, i % v.W, Math.floor(i / v.W), zoneDite, attendu]);
         bras += o.couloir[i] !== 0 ? 1 : 0;
       }
       assert.equal(brasDeMorsure(v), o.couloir.some(b => b !== 0)); vus++;
