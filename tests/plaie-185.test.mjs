@@ -13,7 +13,7 @@ const racine = new URL('..', import.meta.url);
 const fermeDans = (m, i) => { const c = m.cicatrice[i]; return c === 0 ? 0 : (c - m.tic) & 0xffff; }, enPlaie = (m, i) => { const r = fermeDans(m, i); return r > 0 && r <= 1800; };
 
 test('185 (a) : le bit PL_PLAIE est sur chaque pointe du joueur qui vise une cellule où une plaie refuse la naissance, et nulle part ailleurs ; surtout quand une cellule libre est à côté', () => {
-  let lire = null, posees = 0, aCote = 0; const faux = [];
+  let lire = null, posees = 0, aCote = 0, fermee = null; const faux = [];
   rejouerNeuf(21, { joueur: 'e', fin: 2560, suivre(m) {
     if (m.tic < 2230 || m.tic % 3 !== 0) return;
     const v = (lire ??= lecteurDuMonde(m))();
@@ -23,8 +23,10 @@ test('185 (a) : le bit PL_PLAIE est sur chaque pointe du joueur qui vise une cel
       if (!dit) continue;
       posees++; if ([...m.voisin].some(k => m.proprio[i + k] === 0 && !m.mur[i + k] && !enPlaie(m, i + k))) aCote++;
     }
+    // tant que la coupe n'est pas ouverte (la lampe laisse aussi des plaies), le bit reste, seul
+    if (posees > 0 && fermee === null) { const mots = [...v.porteeLame].map(b => b & F.PL_PLAIE), f = m.notions; m.notions = f.filter(n => n !== 'coupe'); fermee = [...lire().porteeLame].every((b, i) => b === mots[i]); m.notions = f; }
   } });
-  assert.deepEqual(faux.slice(0, 5), []); assert.ok(posees >= 50 && aCote >= 20, `${posees} posées, ${aCote} à côté d'une cellule libre`);
+  assert.deepEqual(faux.slice(0, 5), []); assert.equal(fermee, true); assert.ok(posees >= 50 && aCote >= 20, `${posees} posées, ${aCote} à côté d'une cellule libre`);
 });
 
 test('185 (b) 1 : écrire la trame ne touche pas à l\'état, à l\'octet, quand une plaie vient de se fermer devant une pointe et que la règle ne l\'a pas encore effacée', () => {

@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche S1-2e, « les causes » (décision 172 c, cahier du J3, § 0.54 ; docs/v2/s1/lot-s1-2e.md), sur le modèle de
-// mutations-s2c2.mjs ; D : les mots de la décision 181 ; E : la décision 184 ; F : la décision 183. Relevé : docs/v2/s1/releves/s2e-mutations.jsonl.
+// mutations-s2c2.mjs ; D : les mots de la décision 181 ; E : la décision 184 ; F : la décision 183 ; H : la décision 185. Relevé : docs/v2/s1/releves/s2e-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-s2e.mjs <copie> [--json] [--seules=P1,R4,…]
 //         node tools/sondes/mutations-s2e.mjs <dépôt> --verifier [--json]
@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', CP = 'src/logique/coupe.js', TA = 'src/logique/trame.js', HU = 'src/interface/hud.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js';
 const LU = 'src/interface/lumiere-lame.js', OF = 'src/interface/offre.js', BA = 'src/interface/barre.js', CT = 'src/interface/controle.js', J2 = 'src/interface/ecran-j2.js', VE = 'src/interface/vue-ecran.js';
 const EV = 'src/interface/textes/eveil.js', TR = 'src/interface/textes/ressenti.js', OR = 'src/interface/textes/ordres.js', PO = 'src/interface/portee-morsure.js', AR = 'src/interface/arret.js', PR = 'src/jeu/principal.js';
-const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], causes = ['tests/causes-184.test.mjs'], arret = ['tests/arret-183.test.mjs'], captures = ['tests/captures-s2e.test.mjs'];
+const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], causes = ['tests/causes-184.test.mjs'], arret = ['tests/arret-183.test.mjs'], plaie = ['tests/plaie-185.test.mjs'], captures = ['tests/captures-s2e.test.mjs'];
 const large = ['tests/lentilles.test.mjs', 'tests/etiquettes-163.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -140,18 +140,18 @@ const MUTATIONS = [
   // F : ce qui arrête un Appel (décision 183)
   ['F1', 'la cause se dit dès que le bras marque le pas', AR, '(sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT)', 'true', arret],
   ['F2', 'une cause part avant son pouls', AR, '    if (d.cause !== null && tic - d.t0 < ARRET_TENUE) return;\n', '', arret],
-  ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, '    if (cause === \'plaie\' && d.cause !== \'plaie\' && S.fin - tic < ARRET_TENUE) cause = null;\n', '', arret],
-  ['F4', 'une plaie à côté d\'une cellule libre arrête le bras', AR, 'if (libres === 0 && plaies > 0)', 'if (plaies > 0)', arret],
+  ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, '    if (cause === \'plaie\' && d.cause !== \'plaie\' && S.fin > 0 && S.fin - tic < ARRET_TENUE) cause = null;\n', '', arret],
+  ['F4', 'une plaie ne se dit que si toutes les cellules devant sont fermées', AR, 'if (bute) {', 'if (bute && libres === 0) {', arret],
   ['F5', 'une rivale barre dès qu\'elle touche la tête', AR, 'if (libres === 0 && barrees > 0)', 'if (barrees > 0)', arret],
   ['F6', 'un coin tenu par Azur laisse passer en diagonale', AR, 'coin = v < 4 ? 0 : rivale(a) ? a : rivale(b) ? b : 0;', 'coin = 0;', arret],
   ['F7', 'un bras coupé cherche une autre raison', AR, '    if (detache < tete) { S.cause = \'coupe\'; return; }\n', '', arret],
-  ['F8', 'la rivale passe avant la plaie', AR, 'if (libres === 0 && plaies > 0)', 'if (libres === 0 && plaies > 0 && barrees === 0)', arret],
+  ['F8', 'la rivale passe avant la plaie', AR, 'if (bute) {', 'if (bute && barrees === 0) {', arret],
   ['F9', 'un Appel dans un enclos attend du sucre', AR, '    if (tete >= INATTEIGNABLE) { S.cause = \'mur\'; return; }\n', '', arret],
   ['F10', 'une cellule morte loin de toute rivale s\'est usée contre elle', AR, 'let org = 0, n = 0;', 'let org = 2, n = 0;', arret],
   ['F11', 'une usure d\'il y a plus de dix secondes compte encore', AR, 'tic - mort[i] < ARRET_USURE && ', '', arret],
   ['F12', 'une seule cellule grise, et le bras s\'use contre un reste', AR, 'n += estReste(vue, j) ? 1 : -1;', 'n += estReste(vue, j) ? 1 : 0;', arret],
   ['F13', 'arrivé, l\'Appel dit encore ce qui l\'arrête', AR, 'if (tete === 0 || tete === Infinity) return;', 'if (tete === Infinity) return;', arret],
-  ['F14', 'une plaie fermée arrête encore', AR, 'T[b + 3] > vue.tic && ', '', arret],
+  ['F14', 'une cellule morte au contact de l\'autre côté du corps use ce bras', AR, ' && D[i] <= tete + PRES_TETE', '', arret],
   ['F15', 'deux rivales barrent : la première est nommée', AR, 'if (voisines[o] > voisines[S.org]) S.org = o;', 'if (S.org === 0 && voisines[o] > 0) S.org = o;', arret],
   ['F16', 'Relier dit une cause qu\'il ne suit pas', AR, ' || (o !== PRENDRE && o !== EXPLORER && o !== TYPES_EPINGLE.route)', '', arret],
   ['F17', 'le jalon suivant d\'une Route garde la cause du premier', AR, ' || l.x !== x || l.y !== y', '', arret],
@@ -170,6 +170,13 @@ const MUTATIONS = [
   ['F30', 'les causes d\'il y a plus de huit secondes comptent encore', AR, 'if (l.quand[k] > tic - ARRET_COMPTE) ', '', arret],
   ['F31', 'une plaie fermée garde son mot tant qu\'elle est la plus fréquente', AR, ' && !(d.cause === \'plaie\' && d.fin <= tic)', '', arret],
   ['F32', 'une plaie « l\'arrête encore 0:00 »', TR, '${fin - tic >= 10 ? ` ${duree(fin - tic)}` : \'\'}', ' ${duree(fin - tic)}', arret],
+  // H : la règle dit elle-même qu'une plaie arrête une pointe (décision 185)
+  ['H1', 'écrire la trame efface une plaie finie', CP, 'enPlaie(cicatrice[i + voisin[d & 7]], tic));', '(naissanceCicatrice(monde, 1, i + voisin[d & 7]) ? 0 : 1));', plaie],
+  ['H2', 'une cellule qui n\'est pas une pointe bute aussi', CP, '(front[i] === 1 ? 1 : 0) & (d < 8 ? 1 : 0)', '(d < 8 ? 1 : 0)', plaie],
+  ['H3', 'une plaie finie arrête encore une pointe', CP, ' & (reste <= COUPE.lectureCicatrice ? 1 : 0); }', '; }', plaie],
+  ['H4', 'le bit attend que la coupe soit ouverte', TA, 'monde.cicatrice !== undefined) plaiesVisees', 'monde.cicatrice !== undefined && notionOuverte(monde, \'coupe\')) plaiesVisees', plaie],
+  ['H5', 'le temps d\'une plaie vient du premier cercle, pas du plus proche', AR, 'if (T[b] !== VIDE && d < pres) {', 'if (T[b] !== VIDE && pres === Infinity) {', arret],
+  ['H6', 'une plaie sans cercle au champ 28 ne se dit pas', AR, '&& S.fin > 0 && S.fin', '&& S.fin', arret],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

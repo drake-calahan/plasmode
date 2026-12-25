@@ -49,7 +49,7 @@ export function creerArrets() {
     let fin = 0, pres = Infinity;
     for (let r = 0; r < CI_LIGNES; r++) {
       const b = (CI_PREMIERE + r) * MC_LARGEUR, dx = x - T[b] - 0.25, dy = y - T[b + 1] - 0.25, d = Math.sqrt(dx * dx + dy * dy) - T[b + 2];
-      if (T[b] !== VIDE && T[b + 3] > vue.tic && d < pres) { pres = d; fin = T[b + 3]; }
+      if (T[b] !== VIDE && d < pres) { pres = d; fin = T[b + 3]; }
     }
     return fin;
   }

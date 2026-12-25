@@ -368,7 +368,7 @@ test('fumée : tools/sondes/mutations-s2e.mjs (tâche S1-2e, « les causes », d
   const r = noeud(['tools/sondes/mutations-s2e.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('P', 12), ...rangs('L', 16), ...rangs('U', 10), ...rangs('G', 12), ...rangs('R', 11), ...rangs('C', 9), ...rangs('V', 7), ...rangs('D', 10), ...rangs('E', 23), ...rangs('F', 32)]);
+  assert.deepEqual(l.map(m => m.id), [...rangs('P', 12), ...rangs('L', 16), ...rangs('U', 10), ...rangs('G', 12), ...rangs('R', 11), ...rangs('C', 9), ...rangs('V', 7), ...rangs('D', 10), ...rangs('E', 23), ...rangs('F', 32), ...rangs('H', 6)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2e.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
@@ -389,6 +389,14 @@ test('fumée : tools/sondes/arret-183.mjs (décision 183) juge un Appel arrêté
   assert.ok(plaies.length >= 2 && plaies.every(x => x.ecran === 'plaie' && x.t > 2200 && x.t < 2600), JSON.stringify(R.tranches));
   assert.equal(R.courts.length, 0); assert.ok(R.montres >= 5 && R.neufs.plaie[0] >= 1 && R.neufs.plaie[1] === 0, JSON.stringify(R.neufs));
   assert.equal(typeof journalDePlan, 'function');
+});
+
+test('fumée : tools/sondes/etat-identique.mjs (décision 185) — deux mondes du même journal sont pareils à l\'octet, trame écrite ; un octet changé se voit', async () => {
+  const { charger, comparerPartie, ecartMondes } = await import('../tools/sondes/etat-identique.mjs'), A = await charger(racine);
+  const r = comparerPartie(A, A, 21, [], 40); assert.deepEqual([r.tics, r.ecart], [40, null]);
+  const [a, b] = [0, 1].map(() => { const P = A.creerPartie(A.lireLieu('contact'), { graine: 21 }); A.avancerPartie(P, 5); return A.mondeDe(P); });
+  assert.equal(ecartMondes(a, b), null); b.cicatrice[700] = 3; assert.equal(ecartMondes(a, b), 'monde.cicatrice'); b.cicatrice[700] = 0;
+  b.etat.gisementsReveles[1] ^= 1; assert.equal(ecartMondes(a, b), 'monde.etat');
 });
 
 test('fumée : tools/sondes/promesses-rivales.mjs (décision 162 a et f) — chaque Morsure, Poussée ou coupe annoncée par une rivale est faite, refusée avec sa raison, tombée ou finie ; le résumé les compte par genre', async () => {

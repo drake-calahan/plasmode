@@ -108,8 +108,7 @@ test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bra
   assert.equal(seul({ etrangers: [[67, 52, AZUR]] }), CAUSES.rivale[1]);
   const morte = { corps: [...CORPS, [67, 52]], etrangers: BARRE.filter(c => c[1] !== 52), tic: 299, ordres: [ordre({ sans: 0 })] };
   { const { r, v } = suite(morte, { etrangers: BARRE }); assert.equal(premier(r, v), CAUSES.rivale[1], 'elle a pris la place : elle barre'); }
-  // une plaie déjà fermée n'arrête rien ; deux rivales barrent : celle qui ferme le plus de pas est nommée
-  assert.equal(seul({ plaies: PLAIE(...TETE, 290) }), CAUSES.sucre[1]);
+  // deux rivales barrent : celle qui ferme le plus de pas est nommée
   const nommee = [[67, 51, AZUR], [67, 52, 3], [67, 53, 3]]; { const { r } = suite({ etrangers: nommee }); assert.deepEqual(r.modele.arrets.map(q => [q.cause, q.org]), [['rivale', 3]]); }
 });
 
@@ -120,6 +119,8 @@ test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le r
   assert.deepEqual(mourir([[68, 51], [68, 53]]), ['Ce bras s\'use contre un reste d\'Azur', 'Ce bras s\'use contre un reste d\'Azur. Mords-le, ou rappelle ton bras.']);
   // une cellule morte loin de toute rivale ne s'est pas usée contre elle ; ni une morte il y a plus de dix secondes
   { const { r, v } = suite({ corps: [...CORPS, [67, 52]], tic: 299 }, {}); assert.equal(premier(r, v), CAUSES.sucre[1]); }
+  // ni une cellule morte au contact, mais de l'autre côté du corps, loin de la tête de ce bras
+  { const OUEST = [[46, 52, AZUR]], { r, v } = suite({ corps: [...CORPS, [47, 52]], etrangers: OUEST, tic: 299 }, { etrangers: OUEST }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
   { const { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, tic: 199, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 200, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 301 }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
 });
 
@@ -136,7 +137,7 @@ test('183 (a) : la cause tient un pouls au moins, puis suit ; une plaie qui se f
   assert.deepEqual(bute(...TETE, 359), []); assert.deepEqual(bute(...TETE, 360), [['Une plaie l\'arrête encore 0:06', false]]);
   // (décision 185) le champ 28 est en entiers : un cercle qui passe à moins d'une cellule donne encore le temps ; de deux, le plus proche ; sans cercle, pas de temps
   assert.deepEqual(bute(70, 52, 420), [['Une plaie l\'arrête encore 0:12', false]]); assert.deepEqual(dit({ visent: [TETE] }), [['Une plaie l\'arrête encore', false]]);
-  assert.deepEqual(dit({ plaies: [...PLAIE(...TETE, 420), [74, 52, 3, 600]], visent: [TETE] }), [['Une plaie l\'arrête encore 0:12', false]]);
+  assert.deepEqual(dit({ plaies: [...PLAIE(74, 52, 600), [...TETE, 3, 420]], visent: [TETE] }), [['Une plaie l\'arrête encore 0:12', false]]);
   // l'Appel levé, le mot part avec lui ; un autre au même endroit repart de rien
   assert.equal(a(490, { etrangers: BARRE }), 'Azur lui barre le passage'); assert.equal(a(491, { epingles: [], ordres: [] }), null); assert.equal(a(492, { epingles: [{ ...APPEL, numero: 4 }] }), 'Il attend du sucre');
 });
