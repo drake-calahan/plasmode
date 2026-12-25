@@ -1,7 +1,7 @@
 // Sprint S1, lot S1-1d, paire D, les gestes et les refus (docs/v2/s1/SPEC.md § 3.2, § 3.3 points 8 et 10, § 4.3 ; décisions
 // 151 (g), 152, 153 (d) et 153 (e) ; S1-02, S1-04). La table état × geste de J1-17 étendue : à la souris, le glisser gauche
 // dans le vide ne bouge plus la vue et dit pourquoi ; le bouton du milieu la bouge ; Tab passe aux épingles, V à la lentille,
-// B tient le ralenti ; un clic sur une bulle ne traverse pas ; une colonie couverte ouvre sa feuille ; une Morsure sans jeton
+// B tient le ralenti ; un clic sur la croix d'une bulle ne traverse pas ; une colonie couverte ouvre sa feuille ; une Morsure sans jeton
 // demande quelle épingle remplacer ; chaque refus du joueur se lit en mots à la trame qui suit. Trames fabriquées.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -191,9 +191,12 @@ test('S1 § 3.2 : deux clics rapides sur une épingle la mettent d\'abord ; [D\'
   }
 });
 
-test('S1 § 3.2 : un clic sur une bulle, sa croix ou son texte ne traverse jamais vers la carte (deux Appels non voulus au Détour, audit M1)', () => {
-  const regle = /\.hud \.bulle \{[^}]*pointer-events: (\w+)/.exec(STYLE);
-  assert.ok(regle, 'la règle de la bulle'); assert.equal(regle[1], 'auto', 'la bulle prend le clic : la toile ne le reçoit pas');
+// (refondu à S1-2c2, décision 164 h : « une bulle de première rencontre ne prend le doigt que sur sa croix ». Forme d'avant : « un clic sur une
+// bulle, sa croix ou son texte ne traverse jamais vers la carte », .hud .bulle à « auto » ; la raison d'alors, deux Appels non voulus au
+// Détour, va au directeur avec le rapport : la bulle évite désormais les puces, la Route et les épingles)
+test('S1 § 3.2, 164 (h) : un clic sur la croix d\'une bulle ne traverse jamais vers la carte ; son texte, lui, laisse passer le toucher', () => {
+  const regle = s => new RegExp(`\\.hud ${s} \\{[^}]*pointer-events: (\\w+)`).exec(STYLE)?.[1];
+  assert.equal(regle('\\.bulle \\.fermer'), 'auto', 'la croix prend le clic : la toile ne le reçoit pas'); assert.equal(regle('\\.bulle'), 'none');
 });
 
 test('S1 § 3.3 point 8, proposition 19 : toucher une colonie couverte ouvre la feuille gisement, sans Appel, à toute échelle ; un gisement sans colonie donne l\'Appel, comme avant (décision 90 a)', () => {
