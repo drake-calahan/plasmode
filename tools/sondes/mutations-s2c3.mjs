@@ -14,6 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', SO = 'src/logique/sol.js', EN = 'src/jeu/enregistrement.js';
 const OR = 'src/interface/ordres.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js';
 const PR = 'src/interface/propositions.js', OF = 'src/interface/offre.js', RC = 'src/interface/rencontres.js', BA = 'src/interface/barre.js', SE = 'src/interface/selection.js';
+const EC = 'src/interface/automates/ecran.js', automate = ['tests/automate-ecran-j2.test.mjs'];
 const odeur = ['tests/odeur-s2c3.test.mjs'], ecran = ['tests/ecran-s2c3.test.mjs'], ordres = ['tests/ordres-s2c3.test.mjs'], gestes = ['tests/gestes-s2c3.test.mjs'], affichage = ['tests/affichage-s2c3.test.mjs'], propose = ['tests/propositions-s2c3.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -67,6 +68,9 @@ const MUTATIONS = [
   ['A2', 'l\'étiquette d\'Azur garde sa place à toutes les vues', LE, 'a.place = 0; v[0] = camera.cx;', 'v[0] = camera.cx;', affichage],
   ['A3', '« meurent » se redit sous « Elle tient ici »', HU, 'morts: tient ? [] : morts, total: tient ? 0 : Math.round', 'morts, total: Math.round', affichage],
   ['A4', 'la première Morsure n\'a pas sa bulle', RC, 'type === TYPE_MORSURE ? K.morsure : ', '', affichage],
+  ['A5', 'l\'automate lâche son Appel sans lire le ruban : il relie ou il tient', EC, 'd.ordre === \'tenir\' ? [] : reprises(C, d)', '[]', automate],
+  ['A6', 'une odeur sous son corps : l\'automate y vise encore', EC, '? solPres(C, d.x, d.y) ?? d : d;', '? d : d;', automate],
+  ['A7', 'l\'automate se reprend au ras de son corps', EC, 'if (seule) { dm2 = d; m2 = i; }', '', automate],
   // P : les propositions de l'écran (161 h, 168 e)
   ['P1', 'une cause déjà dite se redit', PR, '(k === MORDRE ? demande === null : reste[k] <= 0)', '(k === MORDRE ? demande === null : false)', propose],
   ['P2', 'une proposition se montre pendant une visée', PR, 'if (!occupe(etat) && ctx.carte !== true) {', 'if (ctx.carte !== true) {', propose],

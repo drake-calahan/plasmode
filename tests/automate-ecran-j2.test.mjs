@@ -46,11 +46,11 @@ test('I7 : chaque commande a sa notion ; l\'automate ne joue que les notions ouv
 // (S1-2c3, décision 161 d) un glisser de ton corps à ton corps relie deux bras, ou tient : le ruban le dit avant que le doigt se lève.
 // L'automate qui veut un Appel lit ce ruban, comme un joueur, et bouge encore avant de lâcher. Sans cela il perdait l'Appel (le Détour, graine 1,
 // tic 4919 : « relier » trois fois), ou posait un ordre que sa politique n'avait pas demandé (le Détour, graine 7 : un Relier).
-test('161 (d) : l\'automate à l\'écran qui veut un Appel vers le sol ne relie ni ne tient jamais : 20 suites de gestes, cible sous son corps, puis au ras de lui', () => {
+test('161 (d) : l\'automate à l\'écran qui veut un Appel vers le sol ne relie ni ne tient jamais : 100 suites de gestes, cible sous son corps, puis au ras de lui', () => {
   const vue = creerLecteur().lire(trameEveil({ tic: 59, corps: goutte(52, 52, 120), gisements: [], taches: [] }));
   const aMoi = (x, y) => vue.proprio[y * vue.W + x] === 1;
   let bord = 52; while (aMoi(bord + 1, 52)) bord++;
-  for (const [cas, x] of [['sous le corps', bord - 1], ['au ras du corps', bord + 1]]) for (let graine = 1; graine <= 20; graine++) {
+  for (const [cas, x] of [['sous le corps', bord - 1], ['au ras du corps', bord + 1]]) for (let graine = 1; graine <= 100; graine++) {
     assert.equal(aMoi(x, 52), cas === 'sous le corps');
     const decider = (o, sortie) => { sortie.length = 0; sortie.push({ type: 'appeler', x, y: 52, typeAppel: 'etendue' }); return 1; };
     const b = banc({ notions: ['appel', 'relier', 'tenir'], decider, graine, parGestes: true });
