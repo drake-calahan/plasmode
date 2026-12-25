@@ -1,0 +1,1 @@
+for p in assaut trancher vivres; do for g in $(seq 21 25); do echo $p $g; done; done | xargs -P 4 -L 1 bash -c 'node essais/outils/plaie.mjs $PWD/ $0 $1-$1 > out/k-$0-$1.txt'; for f in out/k-*.txt; do p=$(basename $f .txt | cut -d- -f2); sed "s/^{/{\"plan\":\"$p\",/" $f; done > out/c-plaie-0.jsonl

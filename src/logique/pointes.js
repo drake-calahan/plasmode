@@ -29,6 +29,7 @@ import { hache } from './alea.js';
 import { essayerAttrait } from './intention.js';
 
 // angle de chaque direction d (en huitièmes de tour, sens horaire, y vers le bas)
+const PLAIE = Number(process.env.PLAIE ?? 0);
 const ANGLE = [0, 4, 2, 6, 1, 5, 3, 7];
 // pas (dx, dy) de chaque direction, et notes des voisines admises d'une cellule (cap continu ; tableaux de travail)
 const UX = Int32Array.from(VX), UY = Int32Array.from(VY), NOTE = new Float64Array(8), ADMISE = new Uint8Array(8);
@@ -179,6 +180,7 @@ function pointesOrganisme(monde, org) {
       // ouverte)
       const j = i + voisin[d], ca = i + pasX[d], cb = i + pasY[d], pa = proprio[ca], pb = proprio[cb];
       if (((mur[j] | proprio[j] | mur[ca] | mur[cb]) !== 0) | ((pa !== 0) & (pa !== id)) | ((pb !== 0) & (pb !== id))) continue;
+      if (PLAIE !== 0 && (PLAIE === 2 || id === 1) && monde.cicatrice !== undefined && monde.cicatrice[j] !== 0 && !monde.appels.naissancePermise(monde, id, j)) continue;
       let nourrit = false;
       // (conditions évaluées en entier, sans court-circuit : un cas rare, comme un gisement épuisé ou du mucus frais
       // sans odeur, ne désoptimise pas la fonction au bout de quelques minutes)
