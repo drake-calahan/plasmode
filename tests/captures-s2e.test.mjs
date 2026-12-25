@@ -71,6 +71,7 @@ test('captures s2e : un anneau gris montre le reste que le mot nomme, le mot cac
   assert.ok(p.restes >= 15 && p.tus >= 1, JSON.stringify(p));
 });
 
+// refondu à la décision 184 (d), cahier du J3, § 0.66 : le nombre est la part de ce qui est nommé. Forme d'avant : toute la hausse de l'Entretien (la.total - p.total)
 test('captures s2e : dans ses deux parties, ce que l\'Économie dit d\'un Entretien qui monte est ce que la trame en montre (champ 29) : les veines ou les cellules, pour la moitié au moins', () => {
   let dits = 0;
   for (const [graine, fin] of [[21, 3600], [22, 3200]]) {
@@ -84,7 +85,7 @@ test('captures s2e : dans ses deux parties, ce que l\'Économie dit d\'un Entret
       const p = pouls.at(-3), la = pouls.at(-1), dv = la.veines - p.veines, dt = la.tissu - p.tissu; dits++;
       assert.ok(2 * (dv + dt) >= la.total - p.total, `${ou} : ${(dv + dt).toFixed(1)} S sur ${la.total - p.total}`);
       const q = /^Ton corps a grandi de (\d+) cellules? : Entretien − (\d+) S par pouls$/.exec(t) ?? /^Tes veines ont épaissi(\d*) : Entretien − (\d+) S par pouls$/.exec(t);
-      assert.ok(q, ou); assert.equal(Number(q[2]), Math.round(la.total - p.total), ou);
+      assert.ok(q, ou); assert.equal(Number(q[2]), Math.round(q[1] !== '' ? dt : dv), ou);
       if (q[1] !== '') { assert.ok(dt >= dv, ou); assert.equal(Number(q[1]), la.n - p.n, ou); } else assert.ok(dv > dt, ou);
     });
   }

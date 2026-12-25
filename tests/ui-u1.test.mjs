@@ -629,7 +629,9 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
 import { trameEveil } from './aides/eveil-trame.mjs';
 import { etiquettesScene, creerLentilles } from '../src/interface/lentilles.js';
 
-test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opacité, hors des étiquettes ; sans cible, rien ; affamé seul, inchangé', () => {
+// refondu à la décision 184 (h), cahier du J3, § 0.66 : un cœur repu qui marche dit pourquoi, lui aussi, « Ton cœur part manger » ; sa flèche reste à 50 %, le mot
+// se lit en plein et entre dans les étiquettes. Forme d'avant : « la flèche sans texte, à 50 % d'opacité, hors des étiquettes »
+test('U1-7 : un cœur repu et affamé — la flèche à 50 % d\'opacité et son mot court, « Ton cœur part manger », sans « a faim » ; sans cible, rien ; affamé seul, inchangé', () => {
   const lecteur = creerLecteur(), vueDe = o => lecteur.lire(trameEveil(o));
   const cam = creerCamera({ largeur: 104, hauteur: 104 });
   redimensionner(cam, 823, 707, disposition(823, 707).marges); poserBoite(cam, { cx: 52, cy: 52, rayon: 50 });
@@ -638,9 +640,9 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   const s = scene(repu, { lentille: 0 }, cam);
   assert.ok(s.fleche, 'la flèche reste');
   assert.equal(s.fleche.trait, true);
-  assert.equal(s.fleche.texte, '', '« Cœur affamé » se tait quand le cœur est repu');
+  assert.equal(s.fleche.texte.replaceAll('\u00a0', ' '), 'Ton cœur part manger', '« Cœur affamé » se tait quand le cœur est repu');
   assert.equal(s.fleche.repu, true, 'la flèche marquée repu (50 % au dessin)');
-  assert.ok(!etiquettesScene(s, []).includes(s.fleche), 'pas d\'étiquette à éviter');
+  assert.ok(etiquettesScene(s, []).includes(s.fleche), 'une étiquette que les puces évitent');
   // sans cible ni flocon : pas de trait, donc rien
   assert.equal(scene(vueDe({ tic: 600, coeurs: [{ ...coeur, cible: undefined, repu: 1 }] }), { lentille: 0 }, cam).fleche, null);
   // affamé seul : la flèche et son texte, comme avant
@@ -666,7 +668,8 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   const r = traits(repu), n = traits(affame);
   assert.ok(r.l.length >= 1 && r.l.every(x => x === 0.5), `le trait de la flèche du cœur repu à 0,5 (${r.l})`);
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « /Cœur affamé|Ton cœur →/ »
-  assert.ok(!r.ecrits.some(t => /Cœur affamé|Ton cœur/.test(t)), 'aucun texte de faim écrit');
+  // (refondu à la décision 184 (h) ; forme d'avant : « /Cœur affamé|Ton cœur/ », aucun texte)
+  assert.ok(!r.ecrits.some(t => /[Aa]ffamé|a faim/.test(t)), 'aucun texte de faim écrit'); assert.ok(r.ecrits.some(t => t.replaceAll('\u00a0', ' ') === 'Ton cœur part manger'), r.ecrits.join(' | '));
   assert.ok(n.l.length >= 1 && n.l.every(x => x === 1), `affamé seul : le trait à 1 (${n.l})`);
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « /Ton cœur → flocon/ »
   assert.ok(n.ecrits.some(t => /Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit/.test(t.replaceAll('\u00a0', ' '))), 'affamé seul : sa flèche nommée (décision 157 e ; avant : « Cœur affamé → flocon »)');

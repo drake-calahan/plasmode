@@ -21,7 +21,7 @@ function suivre(graine, fin, voir) {
   rejouerNeuf(graine, { joueur: 'e', fin: fin + 1, suivre(m, P) {
     if (m.tic === 0) return;
     const t = prendreTrame(P), v = lecteur.lire(t.buffer);
-    if (v.tic % 60 === 59) { let n = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === F.JOUEUR) n++; pouls.push({ tic: v.tic, revenu: v.bilan[F.BI_REVENU], entretien: v.bilan[F.BI_ENTRETIEN], n }); }
+    if (v.tic % 60 === 59) { let n = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === F.JOUEUR) n++; pouls.push({ tic: v.tic, revenu: v.bilan[F.BI_REVENU], entretien: v.bilan[F.BI_ENTRETIEN], veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], n }); }
     r.trame(v); voir(v, net(r.modele.gain.texte), r.annonces().map(a => net(a.texte)), pouls); rendreTrame(P, t.buffer);
   } });
 }
@@ -46,11 +46,12 @@ test('172 (c) 4 : ses deux parties — au pouls où son gain baisse, l\'Économi
 
 // refondu à la même décision, après ses captures : la trame donne à part ce que coûtent les veines et le tissu (champ 29) ; sur les trois S de plus de 4:06,
 // deux viennent des veines et un tiers de S des treize cellules neuves. Forme d'avant : « Ton corps a grandi de 13 cellules : Entretien − 3 S par pouls »
+// refondu à la décision 184 (d), cahier du J3, § 0.66 : le nombre est la part des veines (2,2 S), non toute la hausse de l'Entretien (3 S, forme d'avant)
 test('172 (c) 4 : graine 21, 4:06 — son gain tombe à + 1 S sans que son revenu baisse : ses veines ont épaissi, l\'Économie dit ce qu\'elles coûtent', () => {
   let gain = '', vus = [];
   suivre(21, 2461, (v, g, annonces, pouls) => { if (v.tic === 2460) { gain = g; vus = pouls.slice(-3); } });
   const m = /^Tes veines ont épaissi : Entretien − (\d+) S par pouls$/.exec(gain);
-  assert.ok(m, gain); assert.equal(Number(m[1]), Math.round(vus[0].entretien - vus[2].entretien));
+  assert.ok(m, gain); assert.equal(Number(m[1]), Math.round(vus[2].veines - vus[0].veines)); assert.equal(Number(m[1]), 2);
   conforme(gain);
 });
 
@@ -87,9 +88,10 @@ test('172 (c) 4 : un autre flocon se dit par sa direction ; rien sans baisse du 
 });
 
 // refondu avec lui (champ 29) : avant, « grandi » se disait dès que le nombre de cellules montait (2 cellules pour 2 S, graine 21, 5:53)
+// refondu à la décision 184 (d) : chacun ne porte que sa part. Formes d'avant : toute la hausse, « − 4 S » pour trois S de cellules ou de veines, « − 5 S » de même
 test('172 (c) 4 : ce qui a grandi, veines ou cellules, ne se dit que s\'il explique la baisse, 12 s après elle, et jamais à la place d\'un flocon vide encore écrit', () => {
   const la = (revenu, entretien, corps, veines = 6, tissu = 4) => ({ revenu, entretien, corps, veines, tissu }), avant = [la(24, -10, 40), la(24, -10, 40)], dits = (...p) => jouer([...avant, ...p]).map(d => d[0]);
-  const GRANDI = 'Ton corps a grandi de 12 cellules : Entretien − 4 S par pouls', EPAISSI = 'Tes veines ont épaissi : Entretien − 4 S par pouls';
+  const GRANDI = 'Ton corps a grandi de 12 cellules : Entretien − 3 S par pouls', EPAISSI = 'Tes veines ont épaissi : Entretien − 3 S par pouls';
   assert.deepEqual(dits(...Array(5).fill(la(24, -14, 52, 7, 7))).slice(2), Array(4).fill(GRANDI).concat(''));
   assert.equal(dits(la(24, -14, 52, 9, 5))[2], EPAISSI, 'les veines y sont pour plus que les cellules'); assert.equal(dits(la(24, -14, 38, 9, 5))[2], EPAISSI, 'même si le corps a perdu deux cellules');
   assert.equal(dits(la(24, -14, 52, 6.5, 5))[2], '', 'veines et cellules neuves n\'en coûtent que 1,5 : une autre cause, qui ne se devine pas');

@@ -51,3 +51,16 @@ test('écran : un redessin alloue au plus 96 octets sans panneau et au plus 256 
   }
   await Promise.all(essais);
 });
+
+// Décision 184 (g) du J3 (contre-épreuve de S1-2e, défaut 7) : la fenêtre d'une vraie mêlée, où les causes sont écrites (tests/aides/allocations-melee.mjs). Avant
+// S1-2e, 9 600 octets par redessin de la même trame et 18 900 d'une trame neuve ; S1-2e les avait portés à 16 700 et 29 300. Le plafond est celui d'avant.
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const MELEE = { meme: 9600, neuve: 18900 };
+test('écran : en pleine mêlée, les causes écrites, un redessin n\'alloue pas plus qu\'avant S1-2e (décision 184 g)', async () => {
+  const sortie = await new Promise((resoudre, rejeter) => execFile(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', '--min-semi-space-size=128', '--max-semi-space-size=128',
+    fileURLToPath(new URL('./aides/allocations-melee.mjs', import.meta.url))], { encoding: 'utf8', timeout: 170000 }, (e, s, err) => (e ? rejeter(new Error(`${e.message}\n${err}`)) : resoudre(s))));
+  const m = JSON.parse(sortie.trim().split('\n').at(-1));
+  assert.equal(m.trames, 100); assert.equal(m.ramassages, 0, sortie); assert.ok(m.mots >= 4, `une mêlée, ses causes écrites\n${sortie}`);
+  assert.ok(m.meme <= MELEE.meme && m.neuve <= MELEE.neuve, `au plus ${MELEE.meme} et ${MELEE.neuve} octets\n${sortie}`);
+});

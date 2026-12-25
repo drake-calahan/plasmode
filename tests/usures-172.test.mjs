@@ -35,7 +35,8 @@ const quiTouche = (v, i, org) => { const l = []; for (let b = -1; b <= 1; b++) f
 const LUS = [
   [21, 1489, ['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls']],                 // 2:29, « je n'étais pas sûr que ce soient les miennes »
   [21, 1580, ['2 cellules d\'Azur s\'usent contre toi, la première tombe dans 1 pouls']],                // 2:38
-  [21, 1589, ['2 cellules d\'Azur mordues par toi, la première tombe dans 1 pouls']],                   // 2:38, sa Morsure vient d'être posée
+  // (refondu à la décision 184 (a), cahier du J3, § 0.66 : sa Morsure, posée au tic 1 581, ne prend qu'au tic 1 619 ; forme d'avant, fausse : « mordues par toi »)
+  [21, 1589, ['2 cellules d\'Azur s\'usent contre toi, la première tombe dans 1 pouls']],                 // 2:38, sa Morsure vient d'être posée
   [21, 3020, ['Ta cellule tombe dans 2 pouls contre un reste d\'Azur']],                               // 5:02
   [21, 3560, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 2 pouls']],     // 5:56
   [22, 1530, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', 'Ta cellule tombe dans 1 pouls contre un reste d\'Azur']],
@@ -43,7 +44,8 @@ const LUS = [
   [22, 1740, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls']],     // 2:52 à 2:56, « je croyais ce bras mort sans danger »
   [22, 1790, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls']],     // 2:59
   [22, 2670, ['Ta cellule tombe dans 1 pouls contre un reste d\'Azur']],                               // 4:27, « contact avec un filament gris, je crois »
-  [22, 2750, ['2 cellules d\'Azur mordues par toi, la première tombe dans 1 pouls']],
+  // (refondu à la décision 184 (a) : posée au tic 2 701, elle ne prend qu'au tic 2 759 ; forme d'avant, fausse : « mordues par toi »)
+  [22, 2750, ['2 cellules d\'Azur s\'usent contre toi, la première tombe dans 1 pouls']],
 ];
 
 test('172 (c) 3 : ses usures rejouées — chaque combat dit à qui est ce qui s\'use et contre quoi, à l\'instant où il l\'a lu', () => {
@@ -54,6 +56,7 @@ test('172 (c) 3 : ses usures rejouées — chaque combat dit à qui est ce qui s
   }
 });
 
+// refondu à la décision 184 (c) : ce qui use le plus, au nombre des voisines, grises ou vives. Forme d'avant : « un reste » seulement si toutes étaient grises
 test('172 (c) 3 : tout au long de ses mêlées, le nombre à toi, le nombre à elle et l\'adversaire sont ceux que la trame montre, par un second calcul', () => {
   let vus = 0; const contre = { Azur: 0, reste: 0 };
   for (const [graine, plages] of [[21, [[1480, 1640], [3010, 3050], [3500, 3570]]], [22, [[1500, 1620], [1700, 1800], [2660, 2700], [2740, 2760]]]]) {
@@ -67,7 +70,7 @@ test('172 (c) 3 : tout au long de ses mêlées, le nombre à toi, le nombre à e
       assert.equal(siennes.length, /^Une cellule d'Azur/.test(dit) ? 1 : Number(/(\d+)(?: cellules)? d'Azur/.exec(dit)?.[1] ?? 0), `${ou} : ${siennes.length} à elle`);
       const touchent = miennes.flatMap(i => quiTouche(v, i, AZUR));
       if (miennes.length > 0 && siennes.length === 0 && touchent.length > 0) {
-        const reste = touchent.every(j => estReste(v, j)); contre[reste ? 'reste' : 'Azur']++;
+        const gris = touchent.filter(j => estReste(v, j)).length, reste = 2 * gris > touchent.length; contre[reste ? 'reste' : 'Azur']++;
         assert.ok(dit.includes(reste ? 'contre un reste d\'Azur' : 'contre Azur') || /mordue/.test(dit), ou);
       }
       assert.equal(t.soi, v.proprio[t.y * v.W + t.x] === F.JOUEUR, ou);
@@ -87,8 +90,11 @@ function lire({ contact = [], gris = [], autres = [], j2 = {}, ...o } = {}) {
   return v;
 }
 const modeleDe = v => { const r = creerRessenti(); r.trame(v); return r.modele; };
-const combatDe = o => { const [t] = modeleDe(lire(o)).tombes; return [net(t.texte), t.court === null ? null : net(t.court)]; };
-const MIENNE = { epingles: [{ numero: 3, x: 66, y: 52, t0: 100, type: F.TYPE_MORSURE }] }, SIENNE = { j2: { intentionsAutres: [[AZUR, G.morsure, 66, 52, 1, -1]] } };
+// (refondu à la décision 184 (a) : une Morsure mord quand son bras est tracé, à la fin d'un pouls. La tienne se lit au champ 53 ; la sienne, à la trame de ce tic-là,
+// ici 299. Forme d'avant : une seule trame, et « mordues » dès qu'une Morsure était posée à six cellules)
+const combatDe = o => { const r = creerRessenti(); r.trame(lire({ ...o, tic: 299 })); r.trame(lire(o)); const [t] = r.modele.tombes; return [net(t.texte), t.court === null ? null : net(t.court)]; };
+const BRAS = (x, y) => (Math.abs(y - 52) <= 3 && x >= 60 && x <= 70 ? F.PL_TRAIT | F.PL_BOUT | F.PL_BRAS : 0);
+const MIENNE = { epingles: [{ numero: 3, x: 66, y: 52, t0: 100, type: F.TYPE_MORSURE }], s1: { porteeLame: BRAS } }, SIENNE = { j2: { intentionsAutres: [[AZUR, G.morsure, 66, 52, 1, -1]] } };
 const cameraDe = (v, L = 1400, H = 966) => { const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 }); return c; };
 const poser = (m, c, o = {}) => placerRessenti(m, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length, ...o });
 
@@ -107,7 +113,7 @@ test('172 (c) 3 : les mots — à toi, à elle, des deux côtés, seule ; « mor
     [{ contact: SIENNES, ...SIENNE }, '3 cellules d\'Azur s\'usent contre toi, la première tombe dans 2 pouls', '3 d\'Azur s\'usent contre toi : 2 pouls'],
     [{ contact: [[66, 52, 2]], ...SIENNE }, 'Ta cellule mordue par Azur tombe dans 2 pouls', 'Ta cellule mordue par Azur : 2 pouls'],
     [{ contact: [[67, 52, 2]], ...MIENNE }, 'Une cellule d\'Azur mordue par toi tombe dans 2 pouls', 'Une d\'Azur mordue : 2 pouls'],
-    // contre un reste seulement si rien de vif ne touche ses cellules qui s'usent
+    // contre un reste si plus de cellules grises que de vives touchent ses cellules qui s'usent (refondu à la décision 184 (c) ; forme d'avant : « seulement si rien de vif »)
     [{ contact: PRES, gris: [[67, 51], [67, 52], [67, 53]] }, '2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', '2 à toi contre un reste d\'Azur : 1 pouls'],
     [{ contact: PRES, gris: [[67, 51]] }, '2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls'],
     [{ contact: [[66, 52, 2]], gris: [[67, 51], [67, 52], [67, 53]] }, 'Ta cellule tombe dans 2 pouls contre un reste d\'Azur', 'Ta cellule contre un reste : 2 pouls'],
@@ -151,7 +157,9 @@ test('172 (c) 3 : l\'épingle qui s\'use dit ce qui s\'use et pourquoi — ton A
 
 // ---------------------------------------------------------------- point 5 : les restes gris
 
-const REST = 'Reste d\'Azur : il use encore ce qui le touche', GRIS = segment(68, 60, 84, 60);
+// refondu à la décision 184 (f), cahier du J3, § 0.66 : « il use encore ce qui le touche » ne se dit que si une cellule à toi qui le touche perd (champ 21) ;
+// sinon il est coupé de son cœur, sans plus. Forme d'avant : la première phrase toujours, fausse un tiers du temps
+const REST = 'Reste d\'Azur : il use encore ce qui le touche', COUPE = 'Reste d\'Azur : coupé de son cœur', GRIS = segment(68, 60, 84, 60);
 test('172 (c) 5 : graine 22, de 2:44 à 3:10 — un reste d\'Azur qui touche ton corps porte son nom, sauf quand le combat le dit déjà ; un seul à la fois', () => {
   let nommes = 0, tus = 0, camera = null;
   suivre(22, [[1640, 1900]], (v, m) => {
@@ -160,7 +168,7 @@ test('172 (c) 5 : graine 22, de 2:44 à 3:10 — un reste d\'Azur qui touche ton
     const touche = []; for (let i = 0; i < v.N; i++) if (estReste(v, i) && quiTouche(v, i, F.JOUEUR).length > 0) touche.push(i);
     if (touche.length === 0) return;
     assert.equal(m.restes.length, 1, `tic ${v.tic} : un reste touche ton corps`);
-    const o = m.restes[0]; assert.ok(estReste(v, o.y * v.W + o.x)); assert.equal(net(o.texte), REST);
+    const o = m.restes[0]; assert.ok(estReste(v, o.y * v.W + o.x)); assert.ok([REST, COUPE].includes(net(o.texte)), net(o.texte));
     const E = poser(m, camera).etiquettes, dit = E.some(e => e.genre === 'reste');
     if (E.some(e => e.genre === 'tombe' && /reste d'Azur/.test(e.texte))) { assert.ok(!dit, `tic ${v.tic} : deux fois le même`); tus++; } else if (dit) nommes++;
   });
@@ -170,13 +178,13 @@ test('172 (c) 5 : graine 22, de 2:44 à 3:10 — un reste d\'Azur qui touche ton
 test('172 (c) 5 : à sa naissance, un reste se nomme trois pouls même s\'il ne touche rien ; une rivale entière n\'en a pas ; son temps ne se dit que si la trame le sait', () => {
   const r = creerRessenti(), a = o => { const v = lire(o); r.trame(v); return r.modele.restes.map(q => net(q.texte)); };
   assert.deepEqual(a({ tic: 300 }), []);
-  assert.deepEqual(a({ tic: 310, gris: GRIS }), [REST]); assert.deepEqual(a({ tic: 480, gris: GRIS }), [REST]);
+  assert.deepEqual(a({ tic: 310, gris: GRIS }), [COUPE]); assert.deepEqual(a({ tic: 480, gris: GRIS }), [COUPE]);
   assert.deepEqual(a({ tic: 491, gris: GRIS }), [], 'trois pouls plus tard, il ne touche rien');
   const colle = segment(67, 48, 67, 56);
-  assert.deepEqual(a({ tic: 1200, gris: colle }), [REST], 'il touche ton corps');
+  assert.deepEqual(a({ tic: 1200, gris: colle }), [COUPE], 'il touche ton corps'); assert.deepEqual(a({ tic: 1210, gris: colle, contact: PRES }), [REST], 'et l\'use');
   // chaque cellule du reste a son terme (champ 21) : il tombe avec la dernière ; une seule qui tient, et rien ne se dit
-  assert.deepEqual(a({ tic: 1300, gris: colle, contact: colle.map(([x, y], k) => [x, y, 4 + k % 3]) }), ['Reste d\'Azur : il use encore ce qui le touche, et tombe dans 6 pouls']);
-  assert.deepEqual(a({ tic: 1400, gris: colle, contact: colle.map(([x, y], k) => [x, y, k === 4 ? 255 : 5]) }), [REST]);
+  assert.deepEqual(a({ tic: 1300, gris: colle, contact: [...PRES, ...colle.map(([x, y], k) => [x, y, 4 + k % 3])] }), ['Reste d\'Azur : il use encore ce qui le touche, et tombe dans 6 pouls']);
+  assert.deepEqual(a({ tic: 1400, gris: colle, contact: [...PRES, ...colle.map(([x, y], k) => [x, y, k === 4 ? 255 : 5])] }), [REST]);
   for (const t of [REST, 'Reste d\'Azur : il use encore ce qui le touche, et tombe dans 6 pouls']) conforme(t);
 });
 
@@ -195,8 +203,9 @@ test('172 (c) 5 : tes propres cellules coupées de ton cœur, grises aussi, ne p
 });
 
 test('172 (c) 5 : la feuille d\'une cellule grise dit que c\'est un reste, et ce qu\'il fait encore', () => {
+  // (refondu à la décision 184 (f) ; forme d'avant : « coupé de son cœur, il use encore ce qui le touche. », qu'il touche ton corps ou non)
   const dite = gris => { const f = feuilleDe(lire({ gris }), { genre: 'rivale', org: AZUR, x: 72, y: 60 }, { notions: ['morsure'] }); return [...f.vu, ...f.pourquoi].map(net); };
-  assert.ok(dite(GRIS).some(l => l === 'Reste d\'Azur : coupé de son cœur, il use encore ce qui le touche.'), dite(GRIS).join(' | '));
+  assert.ok(dite(GRIS).some(l => l === 'Reste d\'Azur : coupé de son cœur.'), dite(GRIS).join(' | '));
   assert.ok(!dite([]).some(l => /[Rr]este/.test(l)), dite([]).join(' | '));
   for (const l of dite(GRIS)) conforme(l);
 });
