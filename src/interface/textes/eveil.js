@@ -130,6 +130,8 @@ export const tresor = (t, plafond) => `${entier(t)} / ${entier(plafond)} S`;
 /** La ligne Délié : « Délié : 2 corps déliés, −14 S » (x : les pertes des corps déliés sur le dernier pouls). */
 // des pertes arrondies à zéro s'écrivent « ± 0 S », comme un terme nul de l'addition, jamais « −0 S »
 export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
+/** (S1-2c3) La même au portrait, sur deux lignes de 70 px : « Délié, −1 S », « 2 déliés, −14 S ». */
+export const deliePortrait = (n, x) => `${Math.round(n) > 1 ? `${entier(n)} déliés` : 'Délié'}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
 // (Lot U1b, U1-5 ; audit D6, D7, § 3.8) Les textes du panneau Économie de l'acte I : le surplus par pouls en tête, puis
 // l'addition sans son total, le trésor nommé, les Appels libres, et la puce Délié entière avec sa perte.
 /** Le surplus du dernier pouls, arrondi : « + 9 S par pouls », « − 1 S par pouls », « ± 0 S par pouls ». */

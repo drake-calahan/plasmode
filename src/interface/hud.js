@@ -44,7 +44,7 @@ import {
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN,
 } from './lecteur-trame.js';
 import {
-  ETIQUETTES, PAGE_JOUR_1, addition, tresor, delie, objectifAbrege, decompteVerrou, decomptePose, attentePouls, vitesse as texteVitesse,
+  ETIQUETTES, PAGE_JOUR_1, addition, tresor, delie, deliePortrait, objectifAbrege, decompteVerrou, decomptePose, attentePouls, vitesse as texteVitesse,
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
@@ -489,7 +489,7 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false, portrait
 // temps restant de l'objectif par ses secondes (écrit d'avance jusqu'à 20 minutes), le reste par ses entiers.
 const ADDITION = memoire((r, e, p, x) => addition({ revenu: r, entretien: e, pertes: p, echanges: x }));
 const ATTENTE = tableEntiers(k => attentePouls(59 - 10 * k), 6);
-const DELIE = memoire((n, x) => delie(n, x));
+const DELIE = memoire((n, x) => delie(n, x)), DELIE_PORTRAIT = memoire((n, x) => deliePortrait(n, x));
 const TRESOR = memoire((t, plafond) => tresor(t, plafond));
 const DECOMPTE = tableEntiers(k => (k === 0 ? decompteVerrou(0) : decompteVerrou(10 * k)), 6), ANNONCE = decompteVerrou(60);
 // (décision 160 f) le même quand ce jeton porte déjà un Appel ([Remplacer]) : il ne se libère pas, il se pose
@@ -943,7 +943,7 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0) {
     ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_PORTRAIT(r, (e + p + x) | 0) : ADDITION(r, e, p, x);   // (S1-07 : en mots ; avant, « + 28 − 24 = + 4 »)
   const nAlternes = (repu ? 1 : 0) + (vue.delieN >= 1 ? 1 : 0);
   b.alterne = nAlternes === 0 ? null : repu && (nAlternes === 1 || phase % 2 === 0) ? ETIQUETTES.coeurRepu
-    : DELIE(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0);
+    : (portrait ? DELIE_PORTRAIT : DELIE)(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0);   // (S1-2c3) au portrait, sa place n'a que deux lignes
   b.tresor = premier < 0 ? null : TRESOR(Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0);
   const t = travailBandeau(b), j = jetonsVus(vue, t.jetons), jetons = b.jetons;
   let n = 0;
