@@ -76,6 +76,8 @@ test('163 (h) : rien de tel pour son premier repas, un flocon perdu, un autre c�
   assert.equal(dernier([[300, [330, A]], [310, [835, A | B], 2]]).condition, 'Son cœur est pressé : 6 s de suite (2/6)');
   const p = suite([[300, [330, A]], [310, [835, A | B]], [5, [520, A]]]).at(-1);
   assert.equal(p.alerte, false); assert.equal(p.progres, 0, 'une partie recommencée : le plus haut repart de zéro');
+  // (contre-épreuve de 163 b, D5) et ses flocons d'avant sont oubliés : le premier repas de la partie neuve n'est pas un flocon de plus
+  assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [5, [0, 0]], [15, [520, A]]]).alerte, false, 'une partie recommencée : son premier repas');
 });
 
 test('163 (h) : au carnet de Premier contact, une fois, la première fois qu\'Azur trouve un autre flocon', () => {

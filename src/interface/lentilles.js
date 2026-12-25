@@ -12,7 +12,8 @@
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur } from './vue-ecran.js';
-import { partFrontCommun, pastilleTroc, epingleRaid } from './textes/acte2.js';
+import { partFrontCommun } from './textes/acte2.js';
+import { motEpingleRivale, boitesAnnonces } from './annonces.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, OB_GISEMENT, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
@@ -22,7 +23,7 @@ import {
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, aFaim, COEUR_SANS_SUCRE, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, epingleDans, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, vientManger, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { ordresDans, cederBulle, tracerOrdres, tracerVisee } from './trace-ordres.js';
@@ -389,7 +390,7 @@ function humeurAzur(vue) {
   for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_SOUCHE] === SOUCHE_AZUR_TOILE) return S[r * SO_LARGEUR + SO_HUMEUR] | 0;
   return 0;
 }
-const SOUCHE_AZUR_TOILE = 2, VIENT_MANGER = vientManger(SOUCHE_AZUR_TOILE);
+const SOUCHE_AZUR_TOILE = 2;
 function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
   const i = celluleAzur(vue);
   let repere = false;
@@ -949,10 +950,8 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     // en 1/4096 de cellule, entiers, qu'un appel ne met pas en boîte (versEcranDans) : un redessin n'alloue rien
     versEcranDans(camera, (M[b + 6] * 4096) | 0, (M[b + 7] * 4096) | 0, p, 1 / 4096);
     o.org = l.org; o.genre = NOMS_INTENTION[l.genre] ?? 'appel'; o.x = p.x; o.y = p.y;
-    // (lot I4, § 2.3) le Troc proposé porte la pastille « Troc » et le décompte de sa fenêtre ; le raid son décompte
     o.pastille = o.genre === 'trocPropose';
-    // (décision 162 e) l'Appel d'Azur affamée sur un flocon est un rendez-vous : elle y vient manger
-    o.texte = l.decompte < 0 ? (l.genre === GENRES_INTENTION.appelGisement && vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && soucheDe(vue, l.org) === SOUCHE_AZUR_TOILE ? VIENT_MANGER : null) : o.pastille ? pastilleTroc(l.decompte) : o.genre === 'raid' ? epingleRaid(l.decompte) : epingleDans(l.genre, soucheDe(vue, l.org), l.decompte);
+    o.texte = motEpingleRivale(vue, l, soucheDe(vue, l.org));   // (annonces.js, 164 d : le même mot pour les deux toiles)
   }
   tronquer(rivales, n);
   // les Poussées, sur leur épingle
@@ -1367,7 +1366,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (let k = 0; k < c.poussees.length; k++) { const o = c.poussees[k]; texte(o.texte, placer(o.x, o.y, mesurer(o.texte))); }
   }
   let camera0 = null, cameraRess = null;
-  const eviterRess = [], optionsRess = { mesurer, echelle: 1, fortes: eviterRess, nFortes: 0, bandeau: AUCUNE_PLACE, sansTombe: false, anneau: null, evites: [] };
+  const eviterRess = [], optionsRess = { mesurer, echelle: 1, fortes: eviterRess, nFortes: 0, bandeau: AUCUNE_PLACE, sansTombe: false, anneau: null, evites: [], annonces: [] };
   const versEcranRess = (x, y) => { const q = { x: 0, y: 0 }; centreDans(cameraRess, x, y, q); return q; };
 
   // (S1-1d) ces trois-là hors de dessiner : V8 a un budget d'intégration par fonction, et dessiner, plus longue d'eux, le dépassait
@@ -1383,11 +1382,12 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (const f of s.flocons) boite(f.x, f.y, 2 * f.r, 2 * f.r);
     tronquer(liste, n);
   }
-  function poserLeRessenti(s, ressenti, sansTombe, camera, bandeau) {
+  function poserLeRessenti(s, vue, ressenti, sansTombe, camera, bandeau) {
     const F = etiquettesScene(s, eviterRess), pas = Math.round(PAS_EVITER * echelleToile);
     optionsRess.echelle = echelleToile; optionsRess.fortes = F; optionsRess.nFortes = F.length - (s.etiquettes ? s.etiquettes.posees.length : 0) - s.tombe.length;
     optionsRess.bandeau = bandeau; optionsRess.sansTombe = sansTombe; optionsRess.anneau = s.objectif;
     evitesDuRessenti(s, optionsRess.evites);
+    boitesAnnonces(vue, camera, echelleToile, largeurTexte, soucheDe, optionsRess.annonces);   // (164 d) les mots de l'autre toile
     cameraRess = camera;
     s.ressenti = placerRessenti(ressenti, camera, versEcranRess, optionsRess);
     // sous u1, elles rejoignent les fortes de la scène : un chiffre qui s'écarte ensuite d'une puce ne se pose pas dessus
@@ -1454,7 +1454,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // (S1-1d, § 3.3) le ressenti (ressenti.js) : posé après la scène, devant ses étiquettes fortes, celles de la Solidité et
     // le bandeau ; les chiffres de la lentille lui cèdent, et les puces l'évitent (etiquettesScene)
-    if (ressenti !== null) poserLeRessenti(s, ressenti, sansTombe, camera, eviterRessenti);
+    if (ressenti !== null) poserLeRessenti(s, vue, ressenti, sansTombe, camera, eviterRessenti);
     if (typeof avantTrace === 'function') cederAuxPuces(s, avantTrace(s));
     if (!ctx) return s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

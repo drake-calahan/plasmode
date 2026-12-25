@@ -75,7 +75,8 @@ import {
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
-import { rivaleVisee, sansRivale, floconCouvert, appelDuSol, refusCouvert } from './visee.js';
+import { tropLoin, cibleAppelJusquici } from './portee-morsure.js';
+import { rivaleVisee, rivaleDouteuse, solDouteux, sansRivale, floconCouvert, appelDuSol, refusCouvert } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, casesBarre, caseDe, cibleTenir, epingleDuFlocon, prendJeton } from './ordres.js';
 import { apercuRoute, JALONS_MIN } from './route.js';
@@ -381,7 +382,7 @@ export function creerControle({
     soumettre({ type: 'rappeler', epingle: n }); compte.levees++; epingleChoisie = 0;
   }
   function valider(maj) {
-    if (fantome !== null) { bouton('confirmer'); return; }
+    if (fantome !== null) { bouton(tropLoin(vue, fantome) ? 'appelJusquici' : 'confirmer'); return; }   // (164 b) Entrée suit le premier bouton de l'aperçu
     if (croix !== null) { entreeCroix(maj); return; }
     const n = epingleVisee(), r = rangEpinglePosee(n);
     // (161 e) un ordre armé, sans croix : à l'épingle choisie ou survolée ; sinon l'écran dit comment viser
@@ -474,13 +475,19 @@ export function creerControle({
     return r === null ? null : { type: 'mordre', cible: r.org, x: r.x, y: r.y };
   }
   // (décision 163 a) la rivale que vise le point (sx, sy), `w` au monde : lue par le glisser, son ruban, le toucher, et (161 b) l'ordre armé et sa bulle, viserOrdre (visee.js)
-  function rivaleSous(sx, sy, w, candidats) {
-    const a = azurToile, anneau = a !== null && !a.repere && Math.hypot(sx - a.x, sy - a.y) <= a.r;
-    return j2 ? rivaleVisee(vue, w, camera.echelle, aimant(), candidats, anneau) : null;
-  }
+  const dansAnneau = (sx, sy) => azurToile !== null && !azurToile.repere && Math.hypot(sx - azurToile.x, sy - azurToile.y) <= azurToile.r;
+  const rivaleSous = (sx, sy, w, candidats) => (j2 ? rivaleVisee(vue, w, camera.echelle, aimant(), candidats, dansAnneau(sx, sy)) : null);
   // sa feuille en tête, ce qui est sous le doigt avec elle dans les puces (une de ses structures, la tienne), et l'endroit touché
   function ouvrirRivale(r, w, echelle, candidats) {
     ouvrirFeuille(r, [r, ...candidats.filter(c => c.genre !== 'rivale')].slice(0, PUCES)); garderSol(w, echelle); dernierToucher = null;
+  }
+  // (décision 164 a) un toucher à la fois sur un flocon libre et sur la peau d'une rivale ne pose rien : sa feuille, [Appel au flocon] d'abord. Vrai
+  // s'il l'a ouverte (visee.js, rivaleDouteuse ; `anneau` : le doigt est dans l'anneau de son cœur)
+  function toucherDouteux(w, echelle, candidats, anneau) {
+    const d = j2 ? rivaleDouteuse(vue, w, echelle, aimant(), candidats, anneau) : null;
+    if (d === null) return false;
+    ouvrirRivale(d.rivale, w, echelle, candidats); solTouche = solDouteux(vue, w, d, cibleAppel(vue, w.x, w.y, echelle, aimant(), w)); poserSol();
+    return true;
   }
   // (décision 163 c) l'étiquette de la carte sous le doigt et ce qu'elle nomme : `{ e, c }` (c : le candidat de sa feuille, ou null), ou
   // null. Une épingle ou un cœur sous le doigt même est dessiné par-dessus : il répond, et le mot se tait.
@@ -560,9 +567,10 @@ export function creerControle({
   // Le toucher qui ferme un état : l'Appel s'il vise un flocon ou une tache ; sinon `mot` s'il visait le sol nu. (décision 157 b)
   // Sur une autre épingle que celle de la feuille fermée (`numero`), sa feuille s'ouvre : un toucher, un effet
   function appelerEnFermant(sx, sy, mot, numero = VIDE) {
-    const w = pointVise(camera, sx, sy), c = choisir(vue, w, camera.echelle, aimant()).candidats[0];
+    const w = pointVise(camera, sx, sy), candidats = choisir(vue, w, camera.echelle, aimant()).candidats, c = candidats[0];
     if (toucherEtiquette(sx, sy, w, numero)) return;
     if (c !== undefined && c.genre === 'epingle') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }
+    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)
     const v = viseeSous(sx, sy);
     if (v === null) return;
     if (v.nette) appelTouche(v.cible); else dire(mot);
@@ -1001,6 +1009,7 @@ export function creerControle({
     // (163 a) la rivale là où on la voit ; visée par rien, elle cède à ce qui est sous le doigt
     const r = rivaleSous(sx, sy, w, tout.candidats), sel = sansRivale(tout), g = tout.candidats.length > 0 ? tout.candidats[0].genre : '';
     if (r !== null) { ouvrirRivale(r, w, camera.echelle, tout.candidats); return; }
+    if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;   // (164 a)
     if (j2 && azurToile !== null && azurToile.repere && surAzur(sx, sy, g !== 'epingle' && g !== 'epingleRivale' && g !== 'coeur')) { choisirAzur(); return; }
     if (j2 && appelSurCorps(sel)) { toucherSol(w, camera.echelle); return; }
     // (157 d) sur une part détachée, sans autre forme qu'une de ses structures : l'Appel qui la recoud (l'appui long ouvre la feuille)
@@ -1045,6 +1054,7 @@ export function creerControle({
       const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle, vise: w });
       const r = j2 && (!choisi || choisi.genre === 'rivale') ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;   // (163 a) comme hors d'elle
       if (r !== null) ouvrirRivale(r, w, echelle, selection.candidats);
+      else if ((!choisi || choisi.genre === 'rivale') && toucherDouteux(w, echelle, selection.candidats, false)) return;   // (164 a)
       else if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(w, echelle); }
       else toucherSol(w, echelle);
       return;
@@ -1055,8 +1065,9 @@ export function creerControle({
       const m = nommee(x, y, w), c = sel.candidats[0]?.genre !== 'epingle' && m !== null && m.c !== null && m.c.genre === 'epingle' ? m.c : sel.candidats[0];   // (163 c) son numéro la nomme
       if (c && c.genre === 'epingle' && enLevee(c.numero)) { question = q; return; }   // (157 h) elle part déjà : la question attend une autre réponse
       if (c && c.genre === 'epingle') { repondre(c.numero, q); return; }
-      // (163 c) un mot de la carte dit ce qu'il nomme ; (contre-s1-2c1.md, D2) la question qu'il recouvre revient, aucun ordre ne se perd
+      // (163 c) un mot de la carte dit ce qu'il nomme ; (164 a) un toucher douteux ouvre sa feuille ; (contre-s1-2c1.md, D2) la question que l'un ou l'autre recouvre revient, aucun ordre ne se perd
       if (m !== null) { questionGardee = q; toucherEtiquette(x, y, w); return; }
+      if (toucherDouteux(w, camera.echelle, choisir(vue, w, camera.echelle, aimant()).candidats, dansAnneau(x, y))) { questionGardee = q; return; }   // (164 a)
       if (q.ordre === 'route') { question = q; quitterQuestion(); return; }   // (161 c) l'esquisse n'est pas perdue : elle redevient armée
       const v = viseeSous(x, y);
       if (v !== null && v.nette) appel(v.cible); else dire('questionFermee');
@@ -1771,6 +1782,15 @@ export function creerControle({
         if (pioche || fantome || !vue || !(vue.objectifActe[OA_TYPE] >= 7 && vue.objectifActe[OA_TYPE] <= 12)) return false;
         loupe = null; garderQuestion();
         feuille = feuille && feuille.genre === 'objectif' ? null : { genre: 'objectif', puces: [] };
+        return true;
+      }
+      // (décision 164 b) l'aperçu d'une Morsure hors de portée : l'Appel jusqu'à elle, à la place de la Morsure
+      case 'appelJusquici': {
+        if (!fantome || !vue || !tropLoin(vue, fantome)) return false;
+        const c = cibleAppelJusquici(vue, fantome);
+        if (c === null) return refuserIci(COMMANDES.appeler, RAISONS.invalide);
+        fantome = null; feuille = null; annulerFantome();
+        appel(c);
         return true;
       }
       case 'confirmer': {

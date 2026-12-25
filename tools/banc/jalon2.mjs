@@ -23,7 +23,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { creerRobotEcran, relireObservation, EXPR_OBSERVER } from './robot-ecran.mjs';
-import { auCoeurDe } from '../../src/interface/automates/ecran.js';
+import { auCoeurDe, plusEpaisse } from '../../src/interface/automates/ecran.js';
 
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -268,10 +268,9 @@ export default async (a) => {
       case 'traiter': {
         let e = await controle();
         if (!e.feuille || e.feuille.genre !== 'traiter') { await appuyer('button[data-nom=traiter]'); e = await controle(); }
-        // (I7) sans bouton Traiter à portée : la feuille de la rivale, touchée au cœur d'Azur (carte d'observer()), puis [Traiter]
+        // (I7) sans bouton Traiter à portée : la feuille de la rivale, touchée là où Azur est la plus épaisse (carte d'observer() ; décision 164 a), puis [Traiter]
         if ((!e.feuille || e.feuille.genre !== 'traiter') && o && o.carte) {
-          const i = o.carte.proprio.indexOf(c.cible);
-          const q = i < 0 ? null : auCoeurDe(o.carte, c.cible, i % o.carte.W, Math.floor(i / o.carte.W), true), v = q ? await ecran(q.x, q.y) : null;
+          const q = plusEpaisse(o.carte, c.cible), v = q ? await ecran(q.x, q.y) : null;
           if (v && (await ouvrirFeuille(v.ex, v.ey, tic, f => f.genre === 'rivale' && f.org === c.cible))) { await appuyer('button[data-nom=traiter]'); e = await controle(); }
         }
         if (veut(6, ['paysage', 'souris']) && e && e.feuille && e.feuille.genre === 'traiter') { await capture(6, lieu, 'feuille Traiter en pause (Azur à merci)'); pris.add(6); }

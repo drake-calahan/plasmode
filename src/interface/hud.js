@@ -63,12 +63,14 @@ import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { MORSURE_LOIN, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert } from './visee.js';
+import { vientMangerLa } from './annonces.js';
+import { tropLoin } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -1532,7 +1534,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const aMerci = merciDeToi(vue, feuille.org) !== null, decisions = [];
       if (ouverte('morsure')) decisions.push(decision('morsure'));
       if (ouverte('traiter') && aMerci) decisions.push(decision('traiter'));
-      decisions.push(...appelIci(vue, feuille, notions, causes));
+      // (164 a) le toucher douteux, sur un flocon et sur elle : l'Appel au flocon d'abord
+      decisions[feuille.sol?.dabord === true ? 'unshift' : 'push'](...appelIci(vue, feuille, notions, causes));
       // (lot I4, § 2.3) à l'acte II (le champ 39 porte la rivale) : Humeur, Pacte, Front commun, besoins ; les actes
       // d'échange selon les notions ouvertes
       const rel = relationsDe(vue, feuille.org);
@@ -1590,7 +1593,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
         const r = feuilleRivale(vue, l.org), rel = relationsDe(vue, l.org), propose = rel !== null ? rel.propose : null;
         if (r) return enU1(avec(feuilleProposition(r, propose), propose !== null && ouverte('troc') ? [decision('accepter'), ...ici] : ici));
       }
-      return avec(feuilleEpingleRivale({ souche: feuilleRivale(vue, l.org)?.souche ?? l.org, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte }), ici);
+      const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;   // (164 d) la parade du moment, selon tes Appels libres
+      return avec(feuilleEpingleRivale({ souche, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, l, souche) }), ici);
     }
     case 'traiter': {
       const r = feuilleRivale(vue, feuille.org), m = merciDeToi(vue, feuille.org);
@@ -1733,7 +1737,7 @@ export function questionDe(vue, question, attendus) {
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
   // chaque choix porte son rang (1, 2…), que la surcouche écrit près de son épingle sur la carte (lentilles.js, marques)
-  return { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: liste.map(({ numero, texte }, k) => ({ numero, rang: k + 1, texte: texte.replace(/^Cible :/, `Cible ${k + 1} :`) })) };
+  return { texte: ETIQUETTES.question, annonce: annonceQuestion(vue, question), epingles: liste.map(({ numero, texte }, k) => ({ numero, rang: k + 1, texte: texte.replace(/^Cible :/, `Cible ${k + 1} :`) })) };
 }
 
 /**
@@ -2141,6 +2145,8 @@ const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon', 'r
 const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '', code >> 3 === 4 || code >> 3 === 5)));
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
+// (décision 164 b) la question d'une Morsure que le corps ne peut pas mener d'ici le dit avant qu'une épingle soit levée pour elle
+const annonceQuestion = (vue, q) => tropLoin(vue, q) ? `${MORSURE_LOIN} · ${ETIQUETTES.annonceVerrou}` : ETIQUETTES.annonceVerrou;
 const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
 function questionDans(vue, c, attendus) {
   const E = vue.epingles, R = c.rangs, liste = c.sortie.epingles;
@@ -2492,6 +2498,7 @@ function questionGardee(c, vue, q, attendus) {
   if (!q) return null;
   if (c.vue === vue && c.tic === vue.tic && c.q === q) return c.valeur;
   c.vue = vue; c.tic = vue.tic; c.q = q;
+  c.travail.sortie.annonce = annonceQuestion(vue, q);
   return (c.valeur = questionDans(vue, c.travail, attendus));
 }
 // la rangée de puces, gardée tant que la feuille, sa liste de puces et leurs noms (signaturePuces) ne changent pas
@@ -2951,7 +2958,10 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
   // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif)
   // (lot V1, joueur neuf, M2) l'aperçu nomme l'acte qu'il calcule : le nom de son bouton (Morsure, Dévorer, Épargner)
-  m.fantome = e.fantome ? { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) } : null;
+  // (décision 164 b) hors de portée, il le dit à la place de ce qu'il calcule, et [Appel jusqu'ici] passe d'abord ; au contact, rien ne change
+  m.fantome = !e.fantome ? null : tropLoin(vue, e.fantome)
+    ? { nom: nomActeFantome(e.fantome), texte: MORSURE_LOIN, appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
+    : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) };
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */

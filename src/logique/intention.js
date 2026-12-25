@@ -60,6 +60,7 @@ import { seuilTenue, tenuesDe } from './tenue.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
 import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from './route.js';
 import { installerRelier, jugerRelier, noterTetes, pousseesDe, etatDuChemin, refaireChemin, OUVERT, COUPE } from './relier.js';
+import { PORTEE_MORSURE } from './trame-format.js';
 
 // (les écrans de contrôle et les outils jugent un Relier par la même fonction que la commande)
 export { jugerRelier };
@@ -755,10 +756,10 @@ function tracerCouloir(monde, org, t) {
     if (suivant < 0) break;
     i = suivant; chemin[n++] = i;
   }
-  calc.calculer(mur, chemin, n, 3 * PAS);
+  calc.calculer(mur, chemin, n, PORTEE_MORSURE * PAS);
   dist = calc.dist;
   const bit = 1 << t.cible, cou = org.couloir, N = monde.N;
-  for (let k = 0; k < N; k++) if (dist[k] <= 3 * PAS) cou[k] |= bit;
+  for (let k = 0; k < N; k++) if (dist[k] <= PORTEE_MORSURE * PAS) cou[k] |= bit;
   return false;
 }
 

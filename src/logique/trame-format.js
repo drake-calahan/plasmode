@@ -161,6 +161,8 @@ export const CE_M = 0, CE_SAT = 1, CE_JEUNESSE = 2, CE_STOCK = 3, CE_LARGEUR = 4
 export const SAT_LAMBEAU = -1;
 /** Champ 3 : 0 libre, 1 à 4 organisme, 255 mur. Le joueur est l'organisme 1. */
 export const PROPRIO_LIBRE = 0, PROPRIO_MUR = 255, JOUEUR = 1;
+/** (Décision 164 b) La demi-largeur du couloir d'une Morsure, en cellules : la règle (intention.js, tracerCouloir) et l'écran (src/interface/portee-morsure.js) la lisent ici. */
+export const PORTEE_MORSURE = 3;
 /**
  * Champ 5, par cellule : D des 4 arêtes « avant » (VE_D + k), puis Qm du sucre sur les mêmes (VE_QM + k), k dans l'ordre
  * E, S, SE, SO ; Qm signé de la cellule vers la voisine, en S par seconde ; 0 sans arête.
@@ -376,7 +378,7 @@ export const BP_REVENU = 0, BP_ENTRETIEN = 1, BP_SURPLUS = 2, BP_STOCK_P = 3, BP
  * plus (sinon le moins nourri), VI_X et VI_Y sa cellule, −1 tant que le joueur ne l'a pas révélée ; VI_RESTE ce qui reste à manger
  * sous le corps qui le porte, en unités arrondies au-dessus (0 : il ne mange plus, la règle même du siège, assiegee de
  * traiter.js, sans masque de pénombre) ; VI_FLOCONS les flocons qui le nourrissent (un bit par gisement, 1 << (numéro − 1)) ;
- * VI_FAIM 1 quand elle a faim (rivales/rivale.js, CONDUITE) ; VI_COEUR le rang du cœur. −1 partout hors de l'objectif rivale,
+ * VI_FAIM 1 quand elle a faim (rivales/rivale.js, affamee) ; VI_COEUR le rang du cœur. −1 partout hors de l'objectif rivale,
  * dans un lieu qui ne donne pas `conduite: 1`, et sans cœur vivant. */
 export const VI_X = 0, VI_Y = 1, VI_RESTE = 2, VI_FLOCONS = 3, VI_FAIM = 4, VI_COEUR = 5, VI_LARGEUR = 6;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */

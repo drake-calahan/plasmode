@@ -46,7 +46,7 @@ const MUTATIONS = [
   ['I5', 'un flocon tenu à deux ne dit qu\'Azur', EV, "${tenu ? 'toi et ' : ''}", '', attente],
   ['V1', 'la carte de victoire ne dit pas pourquoi (forme d\'avant)', FI, '(voieContact(choix, azur) ?? CHOIX_AZUR[choix])', 'CHOIX_AZUR[choix]', victoire],
   ['V2', 'elle dit l\'autre voie', FI, '${azur.siege ? `Azur est restée', '${!azur.siege ? `Azur est restée', victoire],
-  ['V3', 'elle invente une voie que l\'écran n\'a pas vue', FI, ' || azur.serie < azur.pas || CHOIX_FAIT', ' || CHOIX_FAIT', victoire],
+  ['V3', 'elle invente une voie que l\'écran n\'a pas vue', FI, ' && azur.serie >= azur.pas && CHOIX_FAIT', ' && CHOIX_FAIT', victoire],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

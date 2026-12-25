@@ -135,15 +135,14 @@ function creerHasard(graine) {
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+
 /**
  * (J2, décision 90 c) La cellule de l'organisme `org` la plus proche de (x, y) dont tout le voisinage à r cellules est à
  * lui (r = 2 : à 2 cellules au moins de son bord ; puis r = 1), sur la carte d'observer() `{ W, H, proprio }` (tableaux
  * typés ou simples) ; à égalité, le plus petit indice ; (x, y) s'il n'y en a pas. Là vise la Morsure : un geste bruité de
- * ± 12 px (2 cellules au palier × 1) y retombe encore sur la rivale. (décision 164 a) `mince` : sans carré plein, la cellule
- * la plus épaisse de `org`, celle qui a le plus de cellules à lui dans le carré de 5 autour d'elle, au lieu de (x, y) ; là
- * vise [Traiter], que n'importe quelle cellule de la rivale ouvre : un œil touche où elle est le plus, pas sa première cellule.
+ * ± 12 px (2 cellules au palier × 1) y retombe encore sur la rivale.
  */
-export function auCoeurDe(C, org, x, y, mince = false) {
+export function auCoeurDe(C, org, x, y) {
   for (let r = 2; r >= 1; r--) {
     let m = -1, dm = Infinity;
     for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) {
@@ -159,14 +158,26 @@ export function auCoeurDe(C, org, x, y, mince = false) {
     }
     if (m >= 0) return { x: m % C.W, y: (m - (m % C.W)) / C.W };
   }
-  let m = -1, nm = 0;
-  for (let j = 0; mince && j < C.H; j++) for (let i = 0; i < C.W; i++) {
+  return { x, y };
+}
+/**
+ * (Décision 164 a) La cellule la plus épaisse de l'organisme `org`, `{ x, y }` : celle qui a le plus de cellules à lui et le moins à ton
+ * corps autour d'elle (à 2 cellules, les plus proches comptant double) ; à égalité, le plus petit indice ; null s'il n'en a pas. Là
+ * s'ouvre la feuille d'une rivale : c'est ce que vise un œil. Avant, auCoeurDe depuis sa première cellule : un éclat seul au bord d'un
+ * flocon (Premier contact, graine 1, tic 2938), où le doigt bruité posait un Appel.
+ */
+export function plusEpaisse(C, org) {
+  let m = -1, mieux = -Infinity;
+  for (let j = 0; j < C.H; j++) for (let i = 0; i < C.W; i++) {
     if (C.proprio[j * C.W + i] !== org) continue;
     let n = 0;
-    for (let w = Math.max(0, j - 2); w <= Math.min(C.H - 1, j + 2); w++) for (let u = Math.max(0, i - 2); u <= Math.min(C.W - 1, i + 2); u++) if (C.proprio[w * C.W + u] === org) n++;
-    if (n > nm) { nm = n; m = j * C.W + i; }
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+      const u = i + a, w = j + b, p = u < 0 || w < 0 || u >= C.W || w >= C.H ? 0 : C.proprio[w * C.W + u];
+      if (p === org) n += 3 - Math.max(Math.abs(a), Math.abs(b)); else if (p === JOUEUR) n -= 3 - Math.max(Math.abs(a), Math.abs(b));
+    }
+    if (n > mieux) { mieux = n; m = j * C.W + i; }
   }
-  return m < 0 ? { x, y } : { x: m % C.W, y: (m - (m % C.W)) / C.W };
+  return m < 0 ? null : { x: m % C.W, y: (m - (m % C.W)) / C.W };
 }
 
 /**
@@ -318,8 +329,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   function echanger(d, C) {
     const m = MONTANTS_ECHANGE.indexOf(d.x);
     if ((d.acte === 'troc' || d.acte === 'tribut') && (m < 0 || !Number.isInteger(d.k1))) return false;
-    const i = C.proprio.indexOf(d.cible);
-    const cellule = i < 0 ? null : auCoeurDe(C, d.cible, i % C.W, (i - (i % C.W)) / C.W);
+    const cellule = plusEpaisse(C, d.cible);
     if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible)) return false;
     if (d.acte === 'troc') {
       if (!bouton('troc') || !bouton('donne', d.k1) || !bouton('montant', m) || !bouton('demande', d.k2)) return false;
@@ -469,10 +479,8 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       case 'traiter': {
         if (ACTES_DE_NOTION.includes(d.acte)) return echanger(d, C);
         if (controle.etat().feuille?.genre !== 'traiter') {
-          // la feuille de la rivale (touchée au cœur de son corps, depuis sa première cellule ; en lambeaux, là où elle est la
-          // plus épaisse, 164 a), puis [Traiter]
-          const i = C.proprio.indexOf(d.cible);
-          const cellule = i < 0 ? null : auCoeurDe(C, d.cible, i % C.W, (i - (i % C.W)) / C.W, true);
+          // la feuille de la rivale (touchée là où elle est la plus épaisse), puis [Traiter]
+          const cellule = plusEpaisse(C, d.cible);
           if (!cellule || !ouvrirFeuille(cellule.x, cellule.y, f => f.genre === 'rivale' && f.org === d.cible) || !bouton('traiter')) return false;
         }
         return bouton(d.acte) && confirmer(f => f.type === 'traiter' && f.cible === d.cible && f.acte === d.acte);

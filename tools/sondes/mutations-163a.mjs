@@ -20,11 +20,11 @@ const MUTATIONS = [
   ['A2', 'la portée débordant sur le sol nu', VI, 'export const PORTEE_PEAU = 2.25;', 'export const PORTEE_PEAU = 3.5;', viser],
   ['A3', 'une cellule à toi plus proche cède', VI, '|| dToi < dElle) return null;', ') return null;', viser],
   ['A4', 'une épingle cède', VI, "Object.freeze(['epingle', 'epingleRivale', 'coeur',", "Object.freeze(['coeur',", viser],
-  ['A5', 'un flocon libre cède', VI, 'if (dedans && vue.proprio[i] === PROPRIO_LIBRE && dNue <= dElle && (gisementDe(vue, nue) >= 0 || floconSous(vue, w) >= 0)) return null;', '', viser],
+  ['A5', 'un flocon libre cède', VI, 'return v === null || v.flocon >= 0 ? null : v.rivale;', 'return v === null ? null : v.rivale;', viser],   // (A5, A9 : motifs refondus, décision 164 a ; avant : « if (dedans && … dNue <= dElle && (… floconSous(vue, w) >= 0)) return null; »)
   ['A6', 'une cellule voisine de la plus proche', VI, 'if (d < dElle) { dElle = d;', 'if (d <= portee) { dElle = d;', viser],
   ['A7', 'le glisser ne lit plus la visée', CT, 'const w = pointVise(camera, sx, sy), r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats);', 'const w = pointVise(camera, sx, sy), r = null;', viser],
   ['A8', 'le toucher ne lit plus la visée', CT, 'const r = rivaleSous(sx, sy, w, tout.candidats), sel = sansRivale(tout)', 'const r = null, sel = sansRivale(tout)', viser],
-  ['A9', 'au bord d\'un flocon, la cellule des règles et non celle qu\'on voit', VI, '=== PROPRIO_LIBRE && dNue <= dElle && (', '=== PROPRIO_LIBRE && (', viser],
+  ['A9', 'au bord d\'un flocon, la cellule des règles et non celle qu\'on voit', VI, '=== PROPRIO_LIBRE && dNue <= dElle) {', '=== PROPRIO_LIBRE) {', viser],
   ['A10', 'le ruban d\'une Morsure écrit « Appel »', LE, "lame: TEXTE_COUPE, morsure: 'Morsure' }", 'lame: TEXTE_COUPE }', viser],
   ['A11', 'l\'automate ouvre la feuille ailleurs qu\'où son doigt s\'est relevé', EC, 'fermer(); toucher(b);', 'fermer(); toucher(point(d.x, d.y));', viser],
   ['A12', 'au front, la feuille de ton corps perd la puce d\'Azur', CT, 'if (!ouvrirSous(sx, sy, w, sel, tout)) toucherSol(', 'if (!ouvrirSous(sx, sy, w, sel)) toucherSol(', viser],

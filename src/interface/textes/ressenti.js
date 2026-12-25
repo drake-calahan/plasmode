@@ -267,6 +267,9 @@ export const ETATS_CORPS = Object.freeze(['', 'explore partout', 'suit l\'odeur 
 /** (S1-1e, décision 154 o.2) La même ligne quand des Morsures sont posées et aucun Appel : l'épingle ne le fait pas venir. */
 export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touche un endroit pour l\'y envoyer.';
 
+/** (Décision 164 b) L'aperçu d'une Morsure, et la question qui la précède, quand le corps ne touche pas la rivale là où elle mordrait (portee-morsure.js). */
+export const MORSURE_LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici';
+
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 
 // les catégories du champ `marque` (corps.js, CATEGORIES : les 6 du profil, puis Organes) et ce qui donne chaque fait

@@ -43,14 +43,18 @@ test('163 (a) et 161 (b) : là où un toucher au repos ouvre la feuille d\'Azur,
   assert.ok(sur > 80 && hors > 40, `${sur} points sur elle, ${hors} hors d'elle`); assert.deepEqual(ecarts, []);
 });
 
+// (refondu à la fusion de 164 (a) dans la barre, sous la décision 166 (a) : un ordre armé lève le doute, et [Tenir] ne sert jamais Azur. Forme d'avant : à
+// tout point où un toucher au repos ouvre la feuille d'Azur, [Tenir] n'y prenait pas le flocon, restait armé et disait « tenirCible » ; depuis 164 (a) un
+// toucher douteux ouvre aussi cette feuille, et là, le flocon est pris)
 test('163 (a) et 161 (b) : Azur borde un flocon que tu tiens — là où un toucher est à elle, [Tenir] ne prend pas le flocon par-dessus elle ; là où il ne l\'est pas, [Tenir] le prend', () => {
-  const etrangers = [...AZUR, ...segment(70, 49, 75, 49), ...segment(74, 50, 74, 53)].map(([x, y]) => [x, y, 2]), ecarts = []; let sur = 0, tenus = 0;
+  const etrangers = [...AZUR, ...segment(70, 49, 75, 49), ...segment(74, 50, 74, 53)].map(([x, y]) => [x, y, 2]), ecarts = []; let sur = 0, tenus = 0, douteux = 0;
   for (const genre of ['souris', 'doigt']) for (let y = 47; y <= 53; y += 0.5) for (let x = 67; x <= 75; x += 0.5) {
-    const p = [x + 0.01, y + 0.01], repos = banc({ genre, monde: { etrangers } }); repos.clic(p); const azur = repos.etat().feuille?.genre === 'rivale';
-    const t = banc({ genre, monde: { etrangers } }); t.ordre('tenir'); t.clic(p); if (azur) sur++; if (t.soumis.length > 0) tenus++;
+    const p = [x + 0.01, y + 0.01], repos = banc({ genre, monde: { etrangers } }); repos.clic(p); const f = repos.etat().feuille, doute = f?.genre === 'rivale' && f.sol?.dabord === true, azur = f?.genre === 'rivale' && !doute;
+    const t = banc({ genre, monde: { etrangers } }); t.ordre('tenir'); t.clic(p); if (azur) sur++; if (doute) douteux++; if (t.soumis.length > 0) tenus++;
     if (azur && (t.soumis.length > 0 || resume(t) !== 'tenir' || message(t) !== 'tenirCible')) ecarts.push(`${p} (${genre}) : ${JSON.stringify([t.soumis, resume(t), message(t)])}`);
+    if (doute && (t.soumis.length !== 1 || t.soumis[0].ordre !== 'tenir' || t.soumis[0].typeAppel !== 'gisement' || resume(t) !== 'repos')) ecarts.push(`${p} (${genre}), douteux : ${JSON.stringify([t.soumis, resume(t), message(t)])}`);
   }
-  assert.ok(sur > 200 && tenus > 60, `${sur} points sur elle, ${tenus} Tenir`); assert.deepEqual(ecarts, []);
+  assert.ok(sur > 180 && tenus > 60 && douteux >= 15, `${sur} points sur elle, ${douteux} douteux, ${tenus} Tenir`); assert.deepEqual(ecarts, []);
 });
 
 test('163 (a) et 161 (j) : à la croix, la bulle dit ce qu\'Entrée fera, à côté d\'Azur comme au large : sa feuille, ou l\'Appel vers cette cellule', () => {

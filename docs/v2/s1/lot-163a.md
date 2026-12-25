@@ -69,6 +69,11 @@ Commande : `VISER=points POINTS=200 node tools/conteneur.mjs tools/sondes/viser-
 "mute&banc&campagne=1&vitesse=0&sauver=0&reprendre=1&dpr=1&pc"` (portrait : `--largeur 390 --hauteur 844`, `touch` au lieu de `pc`), sous charge. Avant : la même sonde sur une copie
 d'e3cfe3af. Après : à ba0753b1 pour les deux premières scènes de 1400 × 966, à 2cf67178 pour les autres ; entre les deux, seules les puces d'une feuille de ton corps ont changé.
 
+*Ajout de la réunion 164 (n1 de `contre-163a.md`).* Deux nombres manquaient ici. **Un point bleu sous une épingle ne donne pas une Morsure au glisser, mais un Appel** (18 des 29 points « épingle » du
+fil mince en portrait), et la mesure n'avait pas été faite au palier où une partie commence en portrait. Mesuré par la contre-épreuve, tous les points bleus comptés : au palier le plus large de 390 × 844,
+**176 Morsures sur 352 glissers au fil mince (50 %), 187 sur 225 à la masse (83 %)** ; au palier du milieu, 91 à 96 % ; à 1400 × 966, 96 à 98 %. Une épingle y prend le doigt à 22 px, soit 6 cellules.
+Et la première passe du fil mince à 1400 × 966, sans point mis à part, avait donné 191 Morsures sur 200. Ce que le glisser doit faire sous une épingle est au directeur (`contre-163a.md`, § 7).
+
 **163-2, atteint : 7 sur 7** (0 sur 7 avant), même commande avec `VISER=rates`, sous charge. Les six glissers donnent une Morsure en (72, 56), (69, 59), (78, 58), (65, 41), (66, 44) et (69, 47), et le ruban
 le disait avant le relâcher ; le toucher ouvre la feuille d'Azur. Rejoué aussi en essai, sur les trames de ces parties (`tests/viser-163.test.mjs`, premier essai).
 
@@ -120,7 +125,8 @@ Un essai par mot (`tests/etiquettes-163.test.mjs`), et un essai qui échoue si u
 - **163-1, ce qui est compté.** « 98 sur 100 des points bleus » et « passent avant elle » se contredisent là où Azur touche un flocon libre ou une épingle : ces points bleus-là ne lui
   reviennent pas. La sonde les joue et les compte à part, en plus des 200 ; leur nombre est au tableau.
 - **163-2, sept ordres** et non six ; la cause écrite à la décision (le cercle de 155 g) ne tient pas.
-- **Une cellule d'Azur sous une épingle** : le toucher ouvre l'épingle, le glisser la mord, comme avant.
+- **Une cellule d'Azur sous une épingle** : le toucher ouvre l'épingle, le glisser la mord, comme avant. À côté d'elle, sous
+  la même épingle, le glisser part en Appel et son ruban le dit (ajout de la réunion 164, ci-dessous).
 - **Au bord d'un flocon**, la cellule lue sous le doigt est celle qui y est dessinée ; la peau courbée la décale de 0,2 cellule au plus de celle des règles.
 - **(c), « ce qu'elle nomme »** : un mot sans feuille (« vide », « Rompu ici ») ouvre sa carte de lecture, tenue tant que le doigt ou la souris est près. La décision ne disait pas quoi faire pour ceux-là.
 - **(d)** : la Lame armée traverse aussi l'Économie, la Légende et la bulle, qui se touchent d'ordinaire. Le trait raté du joueur neuf (13, 4:24) partait de sous l'Économie.

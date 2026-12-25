@@ -49,7 +49,7 @@ import { fonteRendre, installerRendre } from './rendre.js';
 import { installerSel, autodigerer, habituer } from './sel.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
 import { calculerApercus, installerApercus } from './apercus.js';
-import { deciderRivales, prechaufferRivales, PHASE_RIVALES } from './rivales/rivale.js';
+import { deciderRivales, prechaufferRivales, suivreCoupes, PHASE_RIVALES } from './rivales/rivale.js';
 import { finDeRondeTroc, finDePacte } from './troc.js';
 import { avancerContactAmi } from './fusion.js';
 import { naissanceAzur } from './rivales/azur.js';
@@ -220,6 +220,7 @@ function etapeTerritoires(monde) {
 }
 
 function etapeRivales(monde) {
+  suivreCoupes(monde);   // (décision 164 c, à chaque tic : une coupe se voit au tic où elle prend, sous `conduite: 1`)
   // (dès l'organisme 1 : deux rivales sauvages dans duelMiroir, lot R, tâche 6 ; deciderRivales ne joue que les rivales)
   if (monde.tic % 10 === PHASE_RIVALES) deciderRivales(monde, monde.travail.decisionRivale);
 }

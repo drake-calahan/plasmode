@@ -57,6 +57,14 @@ test('163 (f) : ses vivres sont ce que mange le corps de son cœur — le bras t
   assert.equal(vivres(n.monde, n.azur), 690);
 });
 
+test('163 (f) : une cellule née depuis le dernier calcul des corps, sans étiquette encore, compte déjà dans ses vivres, à sa conduite comme à l\'objectif', () => {
+  const s = scene({ flocons: [[30, 20, 1, 30], [34, 20, 1, 40]] });   // le second flocon touche le corps de son cœur (x 28..32) sans être mangé
+  assert.deepEqual([vivres(s.monde, s.azur), auCoeur(s, 30, 20)], [150, 150]);
+  naitre(s.monde, s.azur, s.ix(33, 20), 1);
+  assert.equal(s.monde.corps[s.ix(33, 20)], 0, 'le témoin : née au tic 12, le calcul des corps ne la connaît pas');
+  assert.deepEqual([vivres(s.monde, s.azur), auCoeur(s, 30, 20)], [190, 190]);
+});
+
 test('163 (f) : tranchée, elle a faim tout de suite — le flocon vaut ce qu\'il contient, et l\'écran le dit (champ 51)', () => {
   const loin = [80, 20, 1, 140];   // cinq cellules, 700 S, à 33 cellules du lambeau
   const flocons = [[30, 20, 1, 30], [46, 20, 2, 60], loin];
@@ -101,10 +109,13 @@ test('163 (f) : sans la donnée `conduite`, rien ne change — ni faim, ni floco
 
 test('163-5 : les deux parties du quatrième joueur neuf rejouées — tranchée, Azur a faim dès que son cœur n\'a plus que 200 S ; graine 14, dans les 3 s de la coupe de 2:56 (avant : jamais)', () => {
   // { graine: [tic de sa première coupe, tic où l'on arrête] } ; avant, à la graine 13, la faim venait à 4:30
+  // Refondu par la décision 164 (c) : coupée, elle a faim aussi quand une baisse en une fois lui prend plus de la moitié de ses vivres ; le
+  // critère est donc exigé aux deux graines, dans les 3 s. Forme d'avant (163 f) : `faim` égale à `reste` (le tic où son cœur tombe à
+  // 200 S) aux deux graines, et les 3 s à la graine 14 seule ; à la graine 13, la faim venait 13,4 s après la coupe.
   for (const [graine, coupe, fin] of [[13, 1372, 1600], [14, 1764, 1860]]) {
     let lireTrame = null, faim = -1, reste = -1;
     rejouerNeuf(graine, { fin, suivre: m => {
-      if (m.tic <= coupe) return true;
+      if (m.tic < coupe - 60) return true;   // (avant : m.tic <= coupe ; les 6 s d'avant la coupe sont lues pour voir qu'elle n'a pas faim avant)
       lireTrame ??= lecteurDuMonde(m);
       const V = lireTrame().vivres;
       if (faim < 0 && V[F.VI_FAIM] === 1) faim = m.tic;
@@ -112,7 +123,7 @@ test('163-5 : les deux parties du quatrième joueur neuf rejouées — tranchée
       return true;
     } });
     assert.ok(reste > 0, `graine ${graine} : le témoin, son cœur tombe à ${CONDUITE.faim} S avant le tic ${fin}`);
-    assert.equal(faim, reste, `graine ${graine} : faim au tic ${faim}, 200 S à son cœur au tic ${reste}`);
-    if (graine === 14) assert.ok(faim - coupe <= 30, `faim ${faim - coupe} tics après la coupe`);
+    assert.ok(faim <= reste, `graine ${graine} : faim au tic ${faim}, 200 S à son cœur au tic ${reste}`);
+    assert.ok(faim >= coupe && faim - coupe <= 30, `graine ${graine} : faim au tic ${faim}, la coupe au tic ${coupe}`);
   }
 });

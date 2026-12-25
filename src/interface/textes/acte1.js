@@ -11,6 +11,7 @@ import { LEXIQUE } from './lexique.js';
 import { duree } from './eveil.js';
 import { nomStructure, PAGE_JOUR_1 } from './eveil.js';
 import { TYPES_STRUCTURE } from '../lecteur-trame.js';
+import { paradeAnnonce } from './parades.js';
 
 const gele = o => Object.freeze(o);
 
@@ -35,6 +36,8 @@ export const BOUTONS = gele({
   // (décision 154 f ; 157 i) l'Appel à l'endroit touché, sur la feuille d'une rivale, d'une de ses formes ou de ses épingles
   appel: 'Appel ici',
   appelFlocon: 'Appel au flocon',   // (décision 163 b) un flocon qu'elle couvre
+  // (décision 164 b) l'aperçu d'une Morsure que le corps ne peut pas mener d'ici : l'Appel d'abord, la Morsure voulue ensuite
+  appelJusquici: 'Appel jusqu\'ici', mordreQuandMeme: 'Mordre quand même',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
@@ -307,10 +310,11 @@ export function feuilleStructureAutre({ souche = 2, t = 0, c = 0, longueur = 0, 
     pourquoi: [`Elle relie ${gisements} gisement${gisements > 1 ? 's' : ''} ; la couper délierait ${cellules} cellule${cellules > 1 ? 's' : ''}`],
   };
 }
-export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1 } = {}) {
+/** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger. Avant, « Pourquoi » suivi de rien. */
+export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false } = {}) {
   return {
     vu: [`${nomAction(genre)} ${deSouche(nomSouche(souche))} · cible (${x}, ${y})`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
-    pourquoi: [],
+    pourquoi: [...paradeAnnonce(genre, libres, faim)],
   };
 }
 /** La feuille Traiter (§ 5.4) : le décompte de la merci, cellules et trésor, Humeur ; le prix réel de chaque acte. */

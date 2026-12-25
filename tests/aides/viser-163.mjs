@@ -56,10 +56,12 @@ export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, 
   const toile = document.createElement('canvas'), ctx = toile.getContext('2d'), ressenti = creerRessenti();
   ctx.measureText = t => ({ width: 8 * t.length });
   ressenti.trame(vue); if (modele) modele(ressenti.modele);
-  const scene = creerLentilles({ toile, densite: () => 1 }).dessiner(vue, e, camera, { largeur: camera.largeurEcran, hauteur: camera.hauteurEcran, u1: true, emergences, ressenti: ressenti.modele });
+  // (décision 164 d) les deux toiles à la même échelle, celle de la taille de l'écran, comme la page (principal.js, entreeLentilles.echelle) ;
+  // avant, la surcouche à 1 et l'écran du J2 à celle de 1400 × 966, 1,35
+  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), taille = [camera.largeurEcran, camera.hauteurEcran];
+  hud.disposer(...taille, { u1: true, j2: true }); ecran.disposer(...taille, { u1: true, j2: true });
+  const scene = creerLentilles({ toile, densite: () => 1 }).dessiner(vue, e, camera, { largeur: taille[0], hauteur: taille[1], echelle: disposition(...taille, { u1: true, j2: true }).e, u1: true, emergences, ressenti: ressenti.modele });
   noter(ctx);
-  const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
-  hud.disposer(L, H, { u1: true, j2: true }); ecran.disposer(L, H, { u1: true, j2: true });
   const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0;
   ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, vue, camera, e, { solidite, besoins });
   noter(J2);

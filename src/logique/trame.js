@@ -47,7 +47,7 @@ import {
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur } from './traiter.js';
-import { vivres, CONDUITE } from './rivales/rivale.js';
+import { vivres, affamee } from './rivales/rivale.js';
 import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { nbJalons } from './route.js';
 import { pousseesDe } from './relier.js';
@@ -696,7 +696,7 @@ function ecrireVivres(monde, az, org, v) {
   const c = cs[choisi].cellule;
   if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
-  vi[VI_FAIM] = vivres(monde, az) <= CONDUITE.faim ? 1 : 0;
+  vi[VI_FAIM] = affamee(az, vivres(monde, az)) ? 1 : 0;
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.
