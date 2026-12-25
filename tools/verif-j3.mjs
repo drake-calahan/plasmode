@@ -328,6 +328,7 @@ export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '73389c9', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (documents des corrections après contre-épreuve), menée en parallèle', decision: '166 (h)' }),
   Object.freeze({ commit: 'a9d0172', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (décision 170 : glisser, coin fermé, carte de fin), menée en parallèle', decision: '166 (h)' }),
   Object.freeze({ commit: 'd4074a2', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (décision 170 h : « Presque »), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '4be4aef', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (l\'oubli de 170 e, essai et registre), menée en parallèle', decision: '166 (h)' }),
 ]);
 
 /**
