@@ -252,7 +252,10 @@ function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affa
     cx += PAS_X[d]; cy += PAS_Y[d]; centreDans(camera, cx, cy, tete); X[k + 1] = Math.round(tete.x); Y[k + 1] = Math.round(tete.y);
   }
   if (n > 0) {
-    if (n < FLECHE_MIN) { X[n] += (FLECHE_MIN - n) * (X[n] - X[n - 1]); Y[n] += (FLECHE_MIN - n) * (Y[n] - Y[n - 1]); }
+    if (n < FLECHE_MIN) {   // un pixel de plus que le compte, qu'aucun arrondi ne la fasse plus courte
+      const d = (C[b + CM_PREMIER + (((n - 1) / PAS_PAR_ENTIER) | 0)] >> (3 * ((n - 1) % PAS_PAR_ENTIER))) & 7, m = FLECHE_MIN - n;
+      centreDans(camera, cx + m * PAS_X[d], cy + m * PAS_Y[d], tete); X[n] = Math.round(tete.x) + PAS_X[d]; Y[n] = Math.round(tete.y) + PAS_Y[d];
+    }
     f.x1 = X[n]; f.y1 = Y[n];
     for (let k = 1; k <= n; k++) { gauche = Math.min(gauche, X[k]); droite = Math.max(droite, X[k]); haut = Math.min(haut, Y[k]); bas = Math.max(bas, Y[k]); }
   }
