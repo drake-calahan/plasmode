@@ -22,7 +22,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'elle ne se presse que par la faim', RI, 'if (reglee && (faim || (!servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);', 'if (faim) affamer(monde, T);', essais],
   ['A2', 'servie, elle se presse encore', RI, '(!servie(monde, org, corps) && pressee(monde, org))', '(pressee(monde, org))', essais],
-  ['A3', 'un Appel de l\'autre chez lui la presse', RI, ' && loinDuCoeur(monde, org, f.x, f.y) < (d.x - f.x) ** 2 + (d.y - f.y) ** 2) return true;', ') return true;', essais],
+  ['A3', 'un Appel de l\'autre chez lui la presse', RI, ' && loinDuCoeur(monde, org, f.x, f.y) < ux * ux + uy * uy) return true;', ') return true;', essais],
   ['A4', 'un Appel de l\'autre dans le vide la presse', RI, 'if (f.reste > 0 && dx * dx + dy * dy <= R * R && gisementRevele', 'if (f.reste > 0 && gisementRevele', essais],
   ['A5', 'le bord du flocon oublié', RI, 'R = f.rayon + CONDUITE.cote;', 'R = f.rayon;', essais],
   ['A6', 'un flocon vidé la presse', RI, 'if (f.reste > 0 && dx * dx', 'if (dx * dx', essais],
@@ -30,7 +30,7 @@ const MUTATIONS = [
   ['A8', 'une épingle qu\'elle ne voit pas la presse', RI, ' || org.revele[I[a].y * monde.L + I[a].x] !== 1) continue;', ') continue;', essais],
   ['A9', 'un flocon qu\'elle ne connaît pas la presse', RI, 'dx * dx + dy * dy <= R * R && gisementRevele(monde, k, org) &&', 'dx * dx + dy * dy <= R * R &&', essais],
   ['A10', 'une Morsure ou un Tenir la presse', RI, 'if (I[a].type > TYPE_ETENDUE || org', 'if (org', essais],
-  ['A11', 'à égale distance, elle se presse', RI, 'loinDuCoeur(monde, org, f.x, f.y) < (d.x', 'loinDuCoeur(monde, org, f.x, f.y) <= (d.x', essais],
+  ['A11', 'à égale distance, elle se presse', RI, 'loinDuCoeur(monde, org, f.x, f.y) < ux', 'loinDuCoeur(monde, org, f.x, f.y) <= ux', essais],
   ['A12', 'son cœur le plus loin compte, non le plus proche', RI, 'if (d < m) m = d;\n  }\n  return m;', 'if (m === LOIN || d > m) m = d;\n  }\n  return m;', essais],
   ['A13', 'le cœur d\'un bout délié la rapproche', RI, 'if (!coeurCompte(cs, h)) continue;\n    const c = cs[h].cellule, dx', 'if (cs[h].cellule < 0) continue;\n    const c = cs[h].cellule, dx', essais],
   ['A14', 'ce que mange un lambeau la sert', RI, 'sousElle(monde, Gs[k], org.id, corps) > CONDUITE.bouchee', 'sousElle(monde, Gs[k], org.id, 0) > CONDUITE.bouchee', essais],

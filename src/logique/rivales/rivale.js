@@ -532,8 +532,8 @@ function pressee(monde, org) {
     for (let a = 0; a < I.length; a++) {
       if (I[a].type > TYPE_ETENDUE || org.revele[I[a].y * monde.L + I[a].x] !== 1) continue;
       for (let k = 1; k < Gs.length; k++) {
-        const f = Gs[k], dx = I[a].x - f.x, dy = I[a].y - f.y, R = f.rayon + CONDUITE.cote;
-        if (f.reste > 0 && dx * dx + dy * dy <= R * R && gisementRevele(monde, k, org) && loinDuCoeur(monde, org, f.x, f.y) < (d.x - f.x) ** 2 + (d.y - f.y) ** 2) return true;
+        const f = Gs[k], dx = I[a].x - f.x, dy = I[a].y - f.y, R = f.rayon + CONDUITE.cote, ux = d.x - f.x, uy = d.y - f.y;
+        if (f.reste > 0 && dx * dx + dy * dy <= R * R && gisementRevele(monde, k, org) && loinDuCoeur(monde, org, f.x, f.y) < ux * ux + uy * uy) return true;
       }
     }
   }
