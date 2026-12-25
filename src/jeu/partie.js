@@ -542,7 +542,7 @@ export function tableau(P) {
   };
 }
 
-const NUMERO_DU_LIEU = { gisementRevele: 'gisement', floconTenu: 'gisement', gisementAtteint: 'numero', gisementEpuise: 'numero' };
+const NUMERO_DU_LIEU = { gisementRevele: 'gisement', floconTenu: 'gisement', odeurSuivie: 'gisement', gisementAtteint: 'numero', gisementEpuise: 'numero' };
 
 /**
  * Tous les événements publiés depuis l'appel précédent, complets ({ tic, type, ... }), dans l'ordre ; les gisements y

@@ -106,7 +106,7 @@ pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). 
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `tissusPassifs` (1/s) (J3-04 : rien avant l'acte II) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `odeurs` (décision 161 k) → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `tissusPassifs` (1/s) (J3-04 : rien avant l'acte II) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic (matière de
@@ -127,6 +127,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `croissance` | `bourgeonner` (`croissance.js`) | en deux phases : les pointes prêtes demandent leur voisine, puis chaque cellule demandée naît de la plus forte demande | 3.6 |
 | `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres, sur l'état du début de l'étape | 3.7 |
 | `enterrer` | `enterrer` (`croissance.js`) | elles meurent ; leur matière va à leurs voisines vivantes, ou au sol | 3.7 |
+| `odeurs` | `suivreOdeurs` (`odeur.js`) | les Appels du joueur posés sur une odeur suivent les flocons révélés par les naissances du tic | 3.10 |
 | `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps, le cœur d'un corps séparé sans coupe dans le plus grand morceau et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
@@ -1013,6 +1014,14 @@ et `tenu` 0 tant qu'il se pousse, 1 une fois ouvert (décision 164 f du J3, tâc
 - Mesuré, passage encore ouvert 90 s après la jonction : 45 fois sur 49 (`docs/v2/s1/lot-s1-2a3.md` § 3).
 - *L'aperçu.* `apercuRelier(vue, a, b)` et `cheminRelier(vue, r)` (`src/interface/relier.js`) refont la règle et le passage de la trame seule.
 
+**L'Appel posé sur une odeur** (décision 161 k du J3, tâche S1-2c3 ; `odeur.js`). Un flocon caché se voit par sa tache floue (§ 3.8). Au tic où il se
+révèle au joueur, après les naissances, chaque épingle Explorer (type 2) du joueur dont la cible est dans cette tache devient Prendre (type 1) sur la
+cellule du flocon la plus proche d'elle (la plus petite distance à vol d'oiseau ; à égalité, le plus petit indice) : même numéro, même jeton ;
+« d'abord » lui reste ; ses compteurs (cellules tenues, meilleure distance, usure) repartent comme à la pose ; `odeurSuivie` le dit. Une cible en
+attente de la fin d'un verrou suit de même (`epingle` = 0). Plusieurs flocons au même tic : le plus proche ; un flocon qu'une autre épingle du joueur
+prend déjà ne compte pas. Rien ne change pour une épingle posée après la révélation, hors d'une tache, pour une Route, Tenir ou une rivale, ni pour
+un gisement `sansTache`. Aucun état de plus : `travail.suivis` est vide entre deux tics.
+
 La donnée `jetonsJoueur` (2 à 6) remplace le nombre de jetons de départ de l'acte pour le joueur, sous l'un ou l'autre
 service : 2 à Éveil, 3 au Détour, à Premier contact et à La lampe.
 
@@ -1782,6 +1791,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `morsureUsee` | org, epingle, x, y | sprint S1 (décision 154 e) : une Morsure du joueur sans progrès depuis `usureMorsure` tics tombe, son jeton libre au même tic, sans verrou (§ 3.10) |
 | `relie` | org, epingle, x, y, x2, y2, milieu, cellules, tenu = 1 | sprint S1 (décisions 158 d et 164 f) : le passage d'un Relier est au corps en entier, ouvert ; son épingle et son jeton restent et le tiennent jusqu'à [Lever] ; publié de nouveau après un passage refait (§ 3.10) |
 | `relierTombe` | org, epingle, x, y, x2, y2, milieu, cellules, cause | sprint S1 (décision 158 d) : le passage d'un Relier s'est refermé, ou ne se refait qu'à plus de 20 cellules (`cellules`) ; cause : CAUSES_RELIER ; l'épingle part, son jeton est libre (§ 3.10) |
+| `odeurSuivie` | org (1), epingle, gisement, x, y | sprint S1 (décision 161 k) : l'Appel du joueur posé sur une odeur suit le flocon révélé ; (x, y) sa nouvelle cible ; epingle 0 : une cible qui attend la fin de son verrou (§ 3.10) |
 | `rupture` | org (1), cellule, cause | sprint S1 (§ 2.16, lot S1-1c ; rupture.js) : au tic même, la mort d'une cellule du joueur sépare un morceau vivant de ses cœurs ; cause (CAUSES_RUPTURE) : 1 atrophie, 2 coupe du joueur, 3 coupe d'une rivale, 4 prélèvement, 5 Morsure, 6 mort d'un cœur (aussi au relais, sans séparation), 0 une autre mort. Lue par l'écran seul ; `delie` suit au calcul des corps |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |

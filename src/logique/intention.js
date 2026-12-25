@@ -511,6 +511,19 @@ function poserEpingle(monde, org, j, x, y, type, t0) {
 }
 
 /**
+ * L'épingle Explorer de rang r devient Prendre sur la cellule c d'un gisement (décision 161 k du J3 ; odeur.js) : même numéro, même jeton ; ses
+ * compteurs repartent, comme à la pose.
+ */
+export function viserFlocon(monde, org, r, c) {
+  const t = org.etat.intentions[r];
+  t.x = c % monde.L; t.y = (c / monde.L) | 0; t.type = TYPE_GISEMENT;
+  recalculerAttrait(monde, org);
+  if (!serviceRelatif(monde)) return;
+  const w = travailEpingles(monde, org.id), s = caseDe(w, t, monde.L), tenues = tenuesDe(monde, org, monde.gisement[c]);
+  org.tenuesEpingles[r] = tenues; org.meilleuresTenues[r] = tenues; org.sansProgres[r] = 0; org.meilleureDist[r] = s >= 0 ? w.dmin[s] : 0;
+}
+
+/**
  * Appel de `org` vers la cellule (x, y), déjà validée (dans la maille, pas un mur, à portée), de type `type`, avec son
  * premier jeton libre. @returns le numéro de l'épingle, ou -1 sans jeton libre (rien ne change).
  */

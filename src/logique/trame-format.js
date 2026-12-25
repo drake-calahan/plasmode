@@ -462,6 +462,9 @@ export const EVENEMENTS = Object.freeze({
   // cellule du passage, au milieu (y·L + x) ; a2, relie : 1, l'épingle reste et tient le passage (décision 164 f ; avant, l'organisme, 1
   // aussi) ; relierTombe : la cause (CAUSES_RELIER). Du joueur seulement
   relie: 64, relierTombe: 65,
+  // décision 161 (k) du J3 (tâche S1-2c3) : l'Appel du joueur posé sur une odeur suit le flocon révélé ; a1 l'épingle (0 : une cible qui attend
+  // la fin de son verrou), a2 le numéro du gisement dans le lieu, a3 sa nouvelle cible (y·L + x)
+  odeurSuivie: 66,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({

@@ -206,6 +206,7 @@ celle du tic t_A + 360 compris.
 | morsureUsee | 62 | épingle | org, toujours 1 | cible (y·L + x) (sprint S1, lot S1-1f, décision 154 e : une Morsure du joueur tombée faute d'effet, son jeton libre) |
 | relie | 64 | épingle | tenu, toujours 1 (décision 164 f ; avant, org, 1 aussi) | une cellule du passage, son milieu (y·L + x) (tâches S1-2a2 et S1-2a3 : le passage d'un Relier du joueur est poussé en entier, il est ouvert ; l'épingle et son jeton restent, et le tiennent jusqu'à [Lever] ; l'écran dit « passage ouvert », jamais « boucle fermée ») |
 | relierTombe | 65 | épingle | cause (CAUSES_RELIER : 1 un bras perdu, 2 plus aucun passage, 3 le passage refait dépasse 20 cellules) | une cellule du passage perdu, son milieu (y·L + x) (tâche S1-2a2 : l'ordre du joueur tombe, son jeton est libre) |
+| odeurSuivie | 66 | épingle (0 : une cible qui attend la fin de son verrou) | gisement (numéro du lieu) | nouvelle cible (y·L + x) (décision 161 k du J3, tâche S1-2c3 : l'Appel du joueur posé sur une odeur devient Prendre sur le flocon révélé, même épingle, même jeton) |
 | annonceTombee | 63 | org | cellule annoncée (y·L + x) | genre (GENRES_INTENTION) (décision 162 f du J3 : une Morsure, une coupe ou une Poussée annoncée par une rivale et refusée à son échéance ; sous la donnée `conduite` du lieu) |
 
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
