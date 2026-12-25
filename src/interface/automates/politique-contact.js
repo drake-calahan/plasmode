@@ -75,7 +75,7 @@ export const DEBUT_BOUCHE = 2400;
 /** Décision 154 (m), étape 8 : les tics sans Appel avant d'en poser un, là où le corps ne pousse plus seul (3 pouls : la mesure du lot S1-1f, graines 1 à 15 et campagnes 1 à 10) ; avant de rappeler le même gisement. */
 export const DELAI_REPOS = 180, DELAI_REPOSE = 1200;
 /** Décision 162, étape 0 : les tics avant de redemander un même flocon, ou de s'approcher encore du bras ; le flocon où elle est posée (cellules de son cœur : une odeur se montre à 6 au plus de son flocon). */
-export const DELAI_VIVRES = 180, DELAI_BRAS = 240, CHEZ_ELLE = 6;
+export const DELAI_VIVRES = 180, DELAI_BRAS = 240, PATIENCE = Number(process.env.PAT ?? 600), CHEZ_ELLE = 6;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
 export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
 /** La brèche de l'objectif (contact.json, objectif.breche ; 2 cellules depuis la décision 79 a) ; décision 75 (a). */
@@ -87,7 +87,7 @@ export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
  */
 export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE, sansCoupe = false } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, sansCoupe, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, demandes: {}, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {}, repos: -1, reposes: {} };
+  return { sort, sansCoupe, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, demandes: {}, approches: [], laisse: 0, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {}, repos: -1, reposes: {} };
 }
 
 // une cellule du joueur parmi les 8 voisines de (x, y) ?
@@ -195,6 +195,26 @@ function demander(vue, sortie, memoire, v, delai) {
   return true;
 }
 const etendue = (i, W) => ({ x: i % W, y: (i - (i % W)) / W, typeAppel: 'etendue' });
+// un Appel pour s'approcher d'Azur, sauf s'il vient d'en reprendre un
+function approcher(vue, sortie, memoire, i) {
+  if (vue.tic < memoire.laisse || !demander(vue, sortie, memoire, etendue(i, vue.W), DELAI_BRAS)) return false;
+  memoire.approches.push({ x: i % vue.W, y: (i - (i % vue.W)) / vue.W, tic: vue.tic });
+  return true;
+}
+// Un Appel d'approche qui n'a pas abouti en une minute (PATIENCE) n'aboutira plus : il le reprend, et laisse Azur une minute pour les flocons. Aux
+// graines 2 et 12 de la politique d'écran, deux jetons sur trois restaient plantés ainsi un tiers de la partie.
+function reprendreApproches(vue, sortie, memoire) {
+  const E = vue.epingles;
+  memoire.approches = memoire.approches.filter(a => {
+    if (vue.tic - a.tic < PATIENCE) return true;
+    for (let p = 0; p < EP_LIGNES; p++) {
+      const b = p * EP_LARGEUR, n = E[b + EP_NUMERO];
+      if (n === VIDE || E[b + EP_X] !== a.x || E[b + EP_Y] !== a.y) continue;
+      lever(memoire.suivi, n); sortie.push({ type: 'rappeler', epingle: n }); memoire.laisse = vue.tic + PATIENCE;
+    }
+    return false;
+  });
+}
 // mordre les voisines du cœur `coeur` au contact du corps, puis un Appel à son bord
 function presser(vue, distances, sortie, memoire, coeur, libres) {
   const W = vue.W, H = vue.H, P = vue.proprio;
@@ -204,10 +224,11 @@ function presser(vue, distances, sortie, memoire, coeur, libres) {
     memoire.mordF2[i] = vue.tic; sortie.push({ type: 'mordre', cible: AZUR, x, y }); libres--;
   }
   const i = libres > 0 ? bordDuCoeur(vue, distances, coeur) : -1;
-  if (i >= 0) demander(vue, sortie, memoire, etendue(i, W), DELAI_BRAS);
+  if (i >= 0) approcher(vue, sortie, memoire, i);
 }
 // l'étape 0, avec `libres` jetons ; le cœur perdu de vue reste au dernier endroit où il l'a vu
 function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
+  reprendreApproches(vue, sortie, memoire);
   if (libres <= 0) return;
   const W = vue.W, vu = coeurAzur(vue);
   if (vu >= 0) memoire.coeurAzur = { x: vu % W, y: (vu - (vu % W)) / W };
@@ -215,7 +236,7 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   let bras = coupeQuiAffame(vue, vu, distances);
   if (bras.etat === 'nourri' && bras.coupe === null && bras.lieu < 0 && libres > 0) bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances) };
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
-  if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) libres--;
+  if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && approcher(vue, sortie, memoire, bras.lieu)) libres--;
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
   if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser(vue, distances, sortie, memoire, coeur, libres);
 }
