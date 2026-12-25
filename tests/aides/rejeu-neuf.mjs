@@ -17,17 +17,17 @@ import { tailleTrame } from '../../src/logique/trame-format.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { lireLieu } from './s1.mjs';
 
-const AZUR = 2;
 /** Les tics entre deux empreintes, et l'empreinte de toutes les cellules (à qui est chacune : FNV-1a, en base 36). */
 export const PAS_EMPREINTE = 10;
 export function empreinteCellules(m) { let h = 0x811c9dc5; const p = m.proprio; for (let i = 0; i < p.length; i++) h = Math.imul(h ^ p[i], 0x01000193); return (h >>> 0).toString(36); }
 
 /**
  * (Décision 186 i) Les ordres d'Azur `azur` ([[tic, acte], …]) rendus au monde `m` ; sa conduite se tait jusqu'au tic `jusqua` compris, puis reprend.
- * Le suivi de ses vivres, que l'écran lit (champ 51), continue.
+ * Le suivi de ses vivres, que l'écran lit (champ 51), continue. `regle` : les deux fonctions de la règle qu'il lui faut (viser-163.mjs, dont le texte passe
+ * dans la page, et cause-163.mjs, qui lit un autre dépôt, donnent les leurs).
  */
-export function rendreAzur(m, azur, jusqua = Infinity) {
-  const etape = m.etapes.find(e => e.nom === 'rivales'), decide = etape.fonction;
+export function rendreAzur(m, azur, jusqua = Infinity, regle = { publier, suivreCoupes }) {
+  const AZUR = 2, { publier, suivreCoupes } = regle, etape = m.etapes.find(e => e.nom === 'rivales'), decide = etape.fonction;
   let k = 0;
   etape.fonction = monde => {
     if (monde.tic > jusqua) { decide(monde); return; }
@@ -51,7 +51,7 @@ export const partieNeuve = (graine, joueur = 'd') => JSON.parse(readFileSync(new
  * `suivre(monde, P)`, après chaque tic ; rendre false arrête ; `avant(commande, monde, P)`, juste avant chaque ordre, la partie comme il la
  * voyait en le donnant ; `azur` : le dernier tic où Azur suit les ordres relevés, sa conduite reprenant après (Infinity : toute la partie). Rend la partie.
  */
-export function rejouerNeuf(graine, { fin = null, garder = () => true, suivre = () => true, avant = () => {}, joueur = 'd', azur = -1 } = {}) {
+export function rejouerNeuf(graine, { fin = null, garder = () => true, suivre = () => true, avant = () => {}, joueur = 'd', azur = Infinity } = {}) {
   const d = partieNeuve(graine, joueur), ordres = d.ordres.filter(garder), P = creerPartie(lireLieu(d.lieu), { graine: d.graine }), m = mondeDe(P);
   m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30;
   rendreAzur(m, d.azur, azur);

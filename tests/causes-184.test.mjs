@@ -58,9 +58,11 @@ const poser = (m, c, o = {}) => placerRessenti(m, c, (x, y) => versEcran(c, x + 
 
 // ---------------------------------------------------------------- (a) « mordues par toi », quand la Morsure a pris
 
+// (Refondu à la décision 186 (i) : rejouées contre l'Azur de leur jour, ces parties y ont 9 morsures ; celle de la graine 13 se lit donc depuis le tic 1 000.
+// Forme d'avant : depuis le tic 2 100)
 test('184 (a) : trois parties de joueurs neufs — « mordue par toi » se dit si, et seulement si, une cellule à toi qui touche celles qui s\'usent est dans le bras d\'une Morsure', () => {
   const compte = { mordues: 0, attend: 0 }, faux = [];
-  for (const [joueur, graine, de, fin] of [['e', 21, 1480, 3600], ['e', 22, 2690, 2800], ['d', 13, 2100, 3000]]) suivre(joueur, graine, de, fin, (v, m, monde) => {
+  for (const [joueur, graine, de, fin] of [['e', 21, 1480, 3600], ['e', 22, 2690, 2800], ['d', 13, 1000, 3000]]) suivre(joueur, graine, de, fin, (v, m, monde) => {
     if (v.tic % 10 !== 1) return;
     const bras = monde.organismes[1].couloir, posee = monde.organismes[1].etat.intentions.some(e => e.type === F.TYPE_MORSURE);
     for (const t of m.tombes) {
@@ -139,15 +141,17 @@ test('184 (c) : plus de cellules grises que de vives autour de celles qui s\'use
   const v = lire({ contact: PRES, gris: [[67, 51]], etrangers: ELLE.filter(([x, y]) => !(x === 67 && y === 53)) }); assert.match(net(modeleDe(v).tombes[0].texte), /contre Azur/);
 });
 
-test('184 (c) : journal du quatrième joueur neuf, graine 14, 4:17 — le reste gris fait les trois quarts de la force, l\'écran le nomme', () => {
+// (Refondu à la décision 186 (i) : rejouée contre l'Azur de son jour, la partie de la graine 14 n'a plus ce combat-là. Forme d'avant : graine 14, tic 2 571, en
+// (57, 61), « Ta cellule tombe dans 1 pouls contre un reste d'Azur »)
+test('184 (c) : partie du cinquième joueur neuf, graine 21, 6:32 — le reste gris fait les trois quarts de la force, l\'écran le nomme', () => {
   let vu = null;
-  suivre('d', 14, 2560, 2571, (v, m, monde) => {
-    if (v.tic !== 2571) return;
-    const T = monde.travail, t = m.tombes.find(q => q.x === 57 && q.y === 61), f = { gris: 0, vif: 0 };
+  suivre('e', 21, 3910, 3921, (v, m, monde) => {
+    if (v.tic !== 3921) return;
+    const T = monde.travail, t = m.tombes.find(q => q.x === 82 && q.y === 55), f = { gris: 0, vif: 0 };
     for (const i of perdent(v, t, F.JOUEUR)) for (const j of huit(v.W, i)) if (monde.proprio[j] === AZUR && T.cF[j] > 0) f[monde.tDelie[j] >= 0 ? 'gris' : 'vif'] += T.cF[j] / T.cK[j];
     vu = [net(t.texte), f.gris > 2 * f.vif, f.vif > 0];
   });
-  assert.deepEqual(vu, ['Ta cellule tombe dans 1 pouls contre un reste d\'Azur', true, true]);
+  assert.deepEqual(vu, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', true, true]);
 });
 
 test('184 (c) : une rupture par l\'usure nomme elle aussi ce qui l\'a le plus usée', () => {

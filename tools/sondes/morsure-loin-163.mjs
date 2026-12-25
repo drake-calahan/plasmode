@@ -10,14 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { avancerPartie, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { creerSeance } from '../../src/jeu/page.js';
 import { TYPE_MORSURE } from '../../src/logique/intention.js';
-import { RATES, jouerSaPartie, ordresAvant } from './viser-163.mjs';
+import { rendreAzur } from '../../tests/aides/rejeu-neuf.mjs';
+import { RATES, azurDe, jouerSaPartie, ordresAvant } from './viser-163.mjs';
 
 const lieu = nom => JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
 const LIEUX = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe'].map(n => [n, lieu(n)]));
 // la partie du joueur neuf au tic de l'écran où il donne l'ordre raté
 function partieA(r) {
   const P = creerSeance({ lieux: LIEUX, lieu: 'contact', graine: r.graine }).partie();
-  jouerSaPartie(P, r.tic, ordresAvant(r.graine, r.tic), { avancerPartie, soumettreJoueur, mondeDe });
+  jouerSaPartie(P, r.tic, ordresAvant(r.graine, r.tic), { avancerPartie, soumettreJoueur, mondeDe, rendreAzur }, azurDe(r.graine));
   return P;
 }
 /** L'ordre raté `r` (RATES, un glisser) rejoué `duree` tics avec et sans la Morsure que l'écran donne maintenant. */

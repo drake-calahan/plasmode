@@ -12,7 +12,8 @@ test('fumée : tools/sondes/ordre-164.mjs rejoue la première Morsure ratée du 
   const { rejouerRatee, auContactDe } = await import('../tools/sondes/ordre-164.mjs'), { RATES } = await import('../tools/sondes/viser-163.mjs');
   const { S, ...r } = rejouerRatee(RATES[0], { duree: 60 });
   assert.deepEqual(r, { nom: 'graine 13, 2:09', cible: [72, 56], attente: 0, loin: false, mord: true, appel: null, arrive: null, mordEnsuite: null, propose: null }); assert.ok(S > 0);
-  const l = auContactDe(1, { points: 1, duree: 20, fin: 1500 });
+  // (graine 1 avant la décision 186 (i) : sous la conduite de 171, 175 à 179, aucun contact n'y vient avant le tic 1 500)
+  const l = auContactDe(2, { points: 1, duree: 20, fin: 1500 });
   // (refondu à la tâche S1-2c2, décision 168 c : ce que l'aperçu en dit ; forme d'avant : sans 'rend', 'annonce' ni 'dit')
   assert.equal(l.length, 1); assert.deepEqual(Object.keys(l[0]), ['graine', 'tic', 'cible', 'fausse', 'rend', 'annonce', 'dit', 'S', 'mord', 'maigre']); assert.equal(l[0].fausse, false);
   assert.equal(noeud(['tools/sondes/ordre-164.mjs']).status, 2); assert.equal(noeud(['tools/sondes/ordre-164.mjs', 'ratees', '--duree', '0']).status, 2);
@@ -28,7 +29,8 @@ test('fumée : tools/sondes/ordre-164.mjs faims (point c) dit si la baisse qui a
 test('fumée : tools/sondes/parades-164.mjs essaie les parades de la première annonce d\'Azur d\'une partie d\'écran, et les résume', async () => {
   const { mesurerParades, resumer } = await import('../tools/sondes/parades-164.mjs');
   // (refondu à la tâche S1-2c3 : la graine 3 avant ; depuis la décision 161 k Azur n'y annonce plus de coupe dans ses 2 300 premiers tics)
-  const o = mesurerParades(5, { duree: 2300, parades: ['rien', 'trancher'], max: 1 }), [a] = o.annonces;
+  // (graine 5 avant la décision 186 (i) : sous la conduite de 171, 175 à 179, sa première coupe y sort de son territoire)
+  const o = mesurerParades(1, { duree: 2300, parades: ['rien', 'trancher'], max: 1 }), [a] = o.annonces;
   assert.equal(o.annonces.length, 1); assert.equal(a.genre, 'coupe'); assert.equal(a.essais.rien.sort, 'faite');
   assert.ok(a.essais.rien.coupees > 0 && a.essais.rien.reste > 0 && a.essais.rien.creux > 0 && a.essais.trancher.reste > 0, JSON.stringify(a.essais));
   const R = resumer([o]); assert.deepEqual([R.coupe.rien.essais, R.coupe.rien.gain, R.coupe.trancher.essais], [1, 0, 1]);

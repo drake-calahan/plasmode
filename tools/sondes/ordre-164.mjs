@@ -38,7 +38,8 @@ import { proposer } from '../../src/interface/propositions.js';
 import { vivres, CONDUITE } from '../../src/logique/rivales/rivale.js';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
-import { RATES, ordresAvant, tirage } from './viser-163.mjs';
+import { rendreAzur } from '../../tests/aides/rejeu-neuf.mjs';
+import { RATES, azurDe, jouerSaPartie, ordresAvant, tirage } from './viser-163.mjs';
 
 const AZUR = 2, PAS = 30, ARRIVEE = 600, ATTENTE = 120;
 const LIEUX = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe'].map(n => [n, JSON.parse(readFileSync(new URL(`../../src/logique/lieux/${n}.json`, import.meta.url), 'utf8'))]));
@@ -79,9 +80,9 @@ function annoncer(Q, P, c) {
 }
 /** Une Morsure ratée `r` de RATES, rejouée. */
 export function rejouerRatee(r, { duree = 150 } = {}) {
-  const P = creerSeance({ lieux: LIEUX, lieu: 'contact', graine: r.graine }).partie(), O = ordresAvant(r.graine, r.tic), m = mondeDe(P);
-  m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30;   // (S1-2c3) il a joué avant la décision 161 k, ses Appels ne suivaient pas les odeurs
-  for (let t = 0, k = 0; t < r.tic; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); avancerPartie(P, 1); }
+  const P = creerSeance({ lieux: LIEUX, lieu: 'contact', graine: r.graine }).partie(), m = mondeDe(P);
+  // (S1-2c3, 186 i) comme il l'a jouée : ses Appels ne suivent pas les odeurs, et Azur rejoue ses ordres de ce jour-là, jusqu'au sien
+  jouerSaPartie(P, r.tic, ordresAvant(r.graine, r.tic), { avancerPartie, soumettreJoueur, mondeDe, rendreAzur }, azurDe(r.graine));
   const un = () => avancerPartie(P, 1), jeton = () => attendreJeton(m, n => soumettreJoueur(P, { type: 'rappeler', epingle: n }), un), attente = jeton();
   const c = { type: 'mordre', cible: AZUR, x: r.mord[0], y: r.mord[1] }, vue = trameDe(m), loin = tropLoin(vue, c), S = essayer(P, c, duree);
   const l = { nom: r.nom, cible: r.mord, attente, loin, S, mord: S > 0 };
