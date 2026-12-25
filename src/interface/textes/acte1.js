@@ -202,19 +202,20 @@ export const OBJECTIFS_PANNEAU = gele({
  * les voies sans leurs nombres. Forme d'avant : voiesRivale(pression, pas, reste), « … (pression 0 sur 6) » et « … (reste 47) ».
  * (Décision 162 e) `mange` : ce qui reste à manger à son cœur (S, champ 51 ; −1 sans le champ), `faim` : elle cherche ailleurs. Le
  * moyen reste dit, et l'état de son cœur le suit. Avant : « Prive-la de flocons : 6 s de suite (0/6) » jusqu'au premier pas, et
- * « Elle est sans flocon : … » : rien ne disait si on s'en approchait.
+ * « Elle est sans flocon : … » : rien ne disait si on s'en approchait. (S1-2c2) Un nombre ne quitte pas son « S » à la ligne (U+00A0) : à
+ * 390 px, « encore 57 » puis « S » seul.
  */
 const etatDuCoeur = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
   : compte > 0 ? `Son cœur est pressé : ${pas} s de suite (${compte}/${pas})`
-    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange} S.` : `Son cœur mange : encore ${mange} S.`}`;
+    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange}\u00a0S.` : `Son cœur mange : encore ${mange}\u00a0S.`}`;
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
  * les vivres de son cœur, sa faim, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres.
  */
 export const conditionBreve = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Le cœur d'Azur ne mange plus : ${compte} s sur ${pas}`
-  : compte > 0 ? `Le cœur d'Azur est pressé : ${compte} s sur ${pas}` : faim ? `Azur a faim : plus que ${mange} S` : `Le cœur d'Azur mange : encore ${mange} S`;
+  : compte > 0 ? `Le cœur d'Azur est pressé : ${compte} s sur ${pas}` : faim ? `Azur a faim : plus que ${mange}\u00a0S` : `Le cœur d'Azur mange : encore ${mange}\u00a0S`;
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
-export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange} S`;
+export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange}\u00a0S`;
 export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,

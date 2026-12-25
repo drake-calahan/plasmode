@@ -180,7 +180,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const fantome = creer('div', 'place fantome-j2', 'fantome', hud);
   // (décision 160 h) [Confirmer] tient au bord droit, le texte prend le reste : centrés ensemble, le bouton partait de 190 px quand
   // l'addition remplaçait « aperçu 30 % », et le toucher tombait à côté
-  fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:flex-end;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
+  fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;align-content:center;justify-content:flex-end;background:rgb(18,16,12);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
   fantomeTexte.style.cssText = 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line';
   // (décision 164 b) [Appel jusqu'ici] passe d'abord quand la Morsure ne toucherait pas la rivale ; caché sinon
@@ -249,6 +249,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   if (duHud.feuille) duHud.feuille.className += ' feuille-j2';
   // au portrait, la boîte du fantôme prend le haut de la feuille (deux lignes et [Confirmer]) et la feuille ouverte passe
   // dessous : la rangée à gauche de Temps n'y tenait l'addition que sur quatre lignes (c2-5)
+  let bandeDe = null, bandeMots = '', bandeLoin = false;   // ce que la hauteur de la bande a mesuré (mesurerBande)
+  const JEU_BANDE = 12;   // px au-dessus et au-dessous du texte, ensemble
   const placeFantome = { x: 0, y: 0, l: 0, h: 0 }, feuilleSousFantome = { x: 0, y: 0, l: 0, h: 0 }, placeCarnet = { x: 0, y: 0, l: 0, h: 0 };
   let feuilleBasse = false;
 
@@ -286,12 +288,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (duHud.question) placer(duHud.question, P.question ?? P.feuille);
     if (duHud.puces) placer(duHud.puces, P.puces);
     placer(panneau, P.feuille);
-    const f = P.feuille, hf = 2 * PUCE_TOUCHER;
-    zoneFantome(d, placeFantome);
-    if (d.portrait) {
-      feuilleSousFantome.x = f.x; feuilleSousFantome.y = f.y + hf; feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.h - hf);
-    }
-    placer(fantome, placeFantome);
+    poserBande();
     feuilleBasse = false;
     return d;
   }
@@ -497,6 +494,22 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     mesurer(V, V.objectif, duHud.objectif, P.objectif, false, 0); mesurer(V, V.menace, menace, P.menace, false, P.menace && Number.isFinite(menace.hautHud) ? menace.hautHud - P.menace.y : 0);
     mesurer(V, V.economie, duHud.economie, P.economie, true, 0);
   }
+  // La bande de l'aperçu à sa place (zoneFantome de hud.js), et, au portrait, celle de la feuille ouverte dessous
+  function poserBande() {
+    const f = d.places.feuille, q = zoneFantome(d, placeFantome);
+    if (d.portrait) { feuilleSousFantome.x = f.x; feuilleSousFantome.y = f.y + q.h; feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.h - q.h); }
+    placer(fantome, q);
+  }
+  // (S1-2c2, vu aux captures) La bande prend la hauteur de son texte, lue ici et seulement quand le texte, le bouton à côté ou la place change :
+  // l'aperçu d'une Morsure tient sur trois lignes à 1400 px, six à 390. Sans mesure (hors d'un navigateur), la place seule
+  function mesurerBande(mots, loin) {
+    if (bandeDe === d && bandeMots === mots && bandeLoin === loin) return;
+    bandeDe = d; bandeMots = mots; bandeLoin = loin;
+    const n = fantomeTexte.offsetHeight, h = n > 0 ? n + JEU_BANDE : 0;
+    if ((d.bandeFantome ?? 0) === h) return;
+    d.bandeFantome = h; poserBande();
+    if (feuilleBasse && duHud.feuille) placer(duHud.feuille, feuilleSousFantome);
+  }
   // `droite` : le panneau est ancré à droite et grandit vers la gauche ; `bas` : de combien il est descendu sous sa place
   function mesurer(V, o, e, p, droite, bas) {
     const n = !e || !p || e.hidden ? 0 : e.offsetHeight, h = n > 0 ? n : 0, L = h > 0 ? e.offsetWidth : 0, l = h === 0 ? 0 : L > 0 ? L : p.l;
@@ -605,7 +618,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       feuilleBasse = !!m.fantome;
       placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
     }
-    mesurerPanneaux(m.bulle != null);
+    mesurerPanneaux(m.bulle != null || m.emergences?.length > 0);   // (S1-2c2) le nom d'une structure les évite aussi
     if (m.fantome) {
       // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif de hud.js)
       attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');
@@ -620,6 +633,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         fantome.style.gridTemplate = forme === 'grid' ? '48px 48px / minmax(0, 1fr) auto' : ''; fantome.style.gridAutoFlow = forme === 'grid' ? 'column' : ''; fantomeTexte.style.gridRow = forme === 'grid' ? '1 / 3' : '';
         fantome.style.rowGap = forme === 'grid' ? '0' : '';
       }
+      mesurerBande(m.fantome.texte, loin);
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel

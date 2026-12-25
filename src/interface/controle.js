@@ -452,7 +452,10 @@ export function creerControle({
   // un jeton. L'ordre neuf qui demande lui aussi une épingle prend sa place : la question se repose pour lui.
   function garderQuestion() { if (question !== null) { questionGardee = question; question = null; } }
   // (164 h) l'ordre neuf prend la place d'une question recouverte : l'écran dit que le précédent n'aura pas lieu, quel qu'il soit
-  function poserQuestion(c) { if (questionGardee !== null) dire(questionGardee.ordre === 'route' ? 'routeRangee' : 'questionRemplacee'); questionGardee = null; question = c; }
+  function poserQuestion(c) { if (questionGardee !== null) dire(questionGardee.ordre === 'route' ? 'routeRangee' : 'questionRemplacee'); questionGardee = null; question = c;
+    // (S1-2c2, vu aux captures) la cible demandée reste visible : la question la couvrait, et on ne savait plus où irait l'ordre
+    if (Number.isFinite(c.x) && Number.isFinite(c.y)) garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hFeuille());
+  }
   function rendreQuestion() {
     if (questionGardee === null || vue === null || pioche !== null || feuille !== null || loupe !== null || fantome !== null || ruban !== null || question !== null
       || lame || arme !== null || morsureDue !== null) return;
@@ -2054,7 +2057,7 @@ export function creerControle({
       message: message ? copieMessage(message) : morsureDue ? { cle: 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.ordre === 'route' ? { genre: 'appel', x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous };
+      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous, enVol };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche

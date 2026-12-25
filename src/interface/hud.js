@@ -925,7 +925,9 @@ export function carteFinActeModele({ sort = 'sans', profil = [0, 0, 0, 0, 0, 0],
 }
 // la phase de l'alternance à l'instant temps : un entier (un nombre à virgule passé à une fonction serait mis en boîte)
 const phaseDe = temps => Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0;
-function bandeauDans(vue, phase, portrait, b) {
+// (S1-2c2, vu aux captures) `enVol` : les jetons des ordres partis que la trame ne montre pas encore (etat().enVol) ; « Appels libres : 1 »
+// restait écrit quand cet Appel venait de partir, jusqu'à la trame suivante, et tout le temps d'une pause
+function bandeauDans(vue, phase, portrait, b, enVol = 0) {
   const B = vue.bilan, C = vue.coeurs, O = vue.objectif;
   // (les clés des textes gardés passent en entiers 32 bits : un −0, que rnd rend pour un terme entre −0,5 et 0, serait
   // mis en boîte à chaque appel)
@@ -945,13 +947,14 @@ function bandeauDans(vue, phase, portrait, b) {
   b.tresor = premier < 0 ? null : TRESOR(Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0);
   const t = travailBandeau(b), j = jetonsVus(vue, t.jetons), jetons = b.jetons;
   let n = 0;
-  for (let k = 0; k < j.libres; k++) jetons[n++] = 'libre';
+  const vol = Math.min(j.libres, enVol) | 0, libres = (j.libres - vol) | 0;
+  for (let k = 0; k < libres; k++) jetons[n++] = 'libre';
   // (lot V1, joueur neuf, m2) l'épingle d'une Morsure ne prend pas de jeton « pris » : son jeton est le jeton immobilisé
   // (cause Morsure, intention.js, poserMorsure) qu'immobilisesDans montre déjà ; compté deux fois, il faisait passer les
   // logements de 2 à 4
   let morsures = 0;
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && soucheMorsure(vue, r) > 0) morsures++;
-  for (let k = 0; k < j.pris - morsures; k++) jetons[n++] = 'pris';
+  for (let k = 0; k < j.pris - morsures + vol; k++) jetons[n++] = 'pris';
   for (let k = 0; k < j.verrouilles; k++) jetons[n++] = 'verrou';
   tronquer(jetons, n);
   const reste = j.prochainLibre - vue.tic;
@@ -971,7 +974,7 @@ function bandeauDans(vue, phase, portrait, b) {
     const tr = Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, pl = Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0;
     ec.tresor = TRESOR_NOMME(tr, pl); ec.jauge = pl > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * tr / pl))) | 0 : 0;
   }
-  ec.appels = APPELS(j.libres | 0);
+  ec.appels = APPELS(libres);
   // (sprint S1, lot S1-1d, § 3.3 point 4 ; S1-06) le champ 49, écrit par la logique au dernier pouls : le P du corps, celui
   // que le pouls a fait pourrir, et depuis combien de pouls le trésor est plein (la ligne se pose dans modeleHud, qui
   // connaît les gestes ouverts)
@@ -2583,11 +2586,27 @@ function refusLibre(y, h, g, D, menaces) {
 /** Le panneau Pouls `pouls` (modeleHud().pouls, ou null) est-il monté sur le disque du portrait ? */
 export const surDisque = (d, pouls) => d.portrait && pouls !== null && pouls.place !== d.places.feuille;
 
-/** La place de l'aperçu d'un acte et de [Confirmer], écrite dans `o` : la rangée de puces au paysage, le haut de la feuille au portrait. */
+/**
+ * La place de l'aperçu d'un acte et de [Confirmer], écrite dans `o` : la rangée de puces au paysage, le haut de la feuille au portrait.
+ * (S1-2c2, vu aux captures) `d.bandeFantome` : la hauteur que son texte demande, lue par ecran-j2.js (absente : la place seule). Plus haute que
+ * la place, la bande monte au paysage et descend au portrait : le bord où tient [Confirmer] ne bouge pas. Avant, un aperçu de trois lignes
+ * débordait d'une bande d'une ligne, et la première s'écrivait sur la carte, sans fond.
+ */
 export function zoneFantome(d, o) {
-  const q = d.portrait ? d.places.feuille : d.places.puces;
-  o.x = q.x; o.y = q.y; o.l = q.l; o.h = d.portrait ? 2 * PUCE_TOUCHER : q.h;
+  const q = d.portrait ? d.places.feuille : d.places.puces, base = d.portrait ? 2 * PUCE_TOUCHER : q.h, h = Math.max(base, d.bandeFantome ?? 0);
+  o.x = q.x; o.y = d.portrait ? q.y : q.y + base - h; o.l = q.l; o.h = h;
   return o;
+}
+// La bande, gardée par la disposition (un objet du module, à lui seul, ajoutait 150 octets à chaque redessin : tests/ecran-allocations.test.mjs)
+const bandeDe = d => zoneFantome(d, d.bande ??= { x: 0, y: 0, l: 0, h: 0 });
+/**
+ * (S1-2c2, vu aux captures) Les places qui s'ouvrent sur la carte, ajoutées à `liste` : la bande d'un aperçu, la feuille ou la question. Les mots
+ * de la carte les évitent comme le bandeau et les coins : « dévore » d'Azur se lisait à travers la feuille du cœur.
+ */
+export function placesOuvertes(d, etat, liste) {
+  if (etat.fantome) liste.push(bandeDe(d));
+  if (etat.feuille || etat.question) liste.push(d.places.feuille);
+  return liste;
 }
 
 // (Lot U1c, U1-9 ; audit § 3.5) La place d'une bulle de première rencontre. Largeur 270 px × e (maquettes) ; hauteur
@@ -2791,7 +2810,8 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
 // (S1-2c2, 164 h) la rangée des puces d'une feuille ouverte, tant qu'elle en a
 function zonesBulle(d, fantome, refus, ouvert, t, haut, puces) {
   const z = t.zonesBulle ??= { d: null, liste: [null, null, null, null, null, null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
-  if (z.d !== d) { z.d = d; zoneFantome(d, z.fantome); z.refus = placeRefus(d, d.largeur); }
+  if (z.d !== d) { z.d = d; z.refus = placeRefus(d, d.largeur); }
+  if (fantome) zoneFantome(d, z.fantome);   // (S1-2c2) sa hauteur suit son texte
   if (d.panneaux && !d.portrait) z.refus.y = haut;
   z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null; z.liste[2] = ouvert;
   // (corrections de S1-1f, m6) l'Objectif, la Menace et l'Économie tels qu'ils sont à l'écran (d.vraies, mesurés par ecran-j2.js)
@@ -2818,7 +2838,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
-  bandeauDans(vue, Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0, d.portrait, m.bandeau);
+  bandeauDans(vue, Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0, d.portrait, m.bandeau, e.enVol | 0);
   acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
   // (sprint S1, lot S1-1d, § 3.3 point 4) le trésor plein depuis au moins 2 pouls : par quels gestes ouverts le dépenser
   // (décision 155 d : la Poussée n'y est nommée que si une épingle posée peut la recevoir ; forme d'avant : la notion ouverte)
@@ -2902,6 +2922,11 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // allouer chaque redessin, vu à tests/ecran-allocations.test.mjs)
   F[9] = m.bulle !== null ? m.bulle : P.addition;
   F[10] = P.barre ?? P.addition;   // (S1-2c1) ni la barre d'ordres
+  // (S1-2c2, vu aux captures) ni les panneaux du haut à leur taille vraie (« Tronc » se posait sur l'Objectif, plus haut que sa place), ni ce
+  // qui est ouvert en bas ; une place déjà évitée quand il n'y en a pas
+  const V = d.vraies ?? null;
+  F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition; F[12] = V !== null && V.menace.h > 0 ? V.menace : P.addition; F[13] = V !== null && V.economie.h > 0 ? V.economie : P.addition;
+  F[14] = ouvert ?? (m.question ? P.question ?? P.feuille : P.addition); F[15] = e.fantome ? bandeDe(d) : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
   // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
   if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;
@@ -3123,7 +3148,7 @@ export const STYLE = `
 .hud .carnet[data-voix="aparte"], .hud .carnet[data-voix="carnet"] { font-style: italic; }
 .hud .carnet.u1 { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: var(--t-titre, 16px); line-height: 1.35; text-shadow: none; overflow: visible; }
 .hud .carnet.u1 > span { display: block; box-sizing: border-box; max-width: 100%; padding: calc(6px * var(--e, 1)) calc(14px * var(--e, 1)); border-radius: 10px; background: rgba(10, 9, 7, 0.78); color: #f1ead6; }
-.hud .feuille { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; display: flex; gap: 14px; }
+.hud .feuille { pointer-events: auto; background: rgb(18, 16, 12); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; display: flex; gap: 14px; }
 .hud .feuille section { flex: 1 1 0; min-width: 0; }
 .hud .feuille section.decision { flex: 0 0 auto; }
 .hud .feuille h3 { margin: 0 0 6px; font-size: var(--t, 14px); font-weight: 600; opacity: 0.7; }
@@ -3165,7 +3190,7 @@ export const STYLE = `
 .hud .feuille .entete .arret { white-space: nowrap; color: #ffd27a; border: 1px solid #ffd27a; border-radius: 999px; padding: 0 10px; line-height: calc(20px * var(--e, 1)); }
 .hud .feuille .entete .arret::before { content: "❚❚ "; }
 .hud .fantome-j2 .action { flex: 0 0 auto; min-width: 96px; min-height: 48px; padding: 0 14px; }
-.hud .question { pointer-events: auto; background: rgba(18, 16, 12, 0.92); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; }
+.hud .question { pointer-events: auto; background: rgb(18, 16, 12); border-radius: 12px 12px 0 0; padding: 10px 14px; overflow-y: auto; }
 .hud .question .annonce { opacity: 0.8; margin: 4px 0 8px; }
 .hud .question .choix { display: block; width: 100%; min-height: 48px; margin: 0 0 6px; padding: 0 12px; text-align: left; }
 .hud .rangee { display: flex; gap: 8px; justify-content: center; }

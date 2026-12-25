@@ -437,7 +437,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
  * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
  * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE, annonces = AUCUNE_PLACE } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
   t.nCotes = 0;
   const taches = (sortie.taches ??= []), T = vue.taches;
@@ -573,7 +573,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   if (u1 === true) {
     const M = (sortie.menaces ??= []);
     tronquer(M, menacesDans(vue, camera, echelle, t.menaces, M, observateurDe(vue, t.observateur), p));
-    prioritesDans(sortie, t, echelle, carnet, camera, eviter, combats);
+    prioritesDans(sortie, t, echelle, carnet, camera, eviterBulle, combats, annonces);
   } else {
     if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);   // (S1-1d) le portrait de l'acte I aussi
     if (sortie.menaces !== undefined) { tronquer(sortie.menaces, 0); sortie.nFortes = 0; }
@@ -679,10 +679,13 @@ function placerAzur(a, s, t, n, pas, camera, eviter, carnet, combats, e) {
 // L'ordre de priorité sur la scène `s` (sous u1) : les menaces (plaque et cercle) d'abord ; puis l'étiquette de l'objectif,
 // celle du cœur (la flèche de faim), celle d'Azur, chacune devant les plus fortes déjà posées ; puis les chiffres de la
 // lentille. Les puces (DOM) viennent après la scène : cederAuxPuces.
-function prioritesDans(s, t, echelle, carnet, camera, eviter, combats) {
+// (S1-2c2, vu aux captures) `annonces` : les mots que l'écran du J2 écrit sur l'autre toile (boitesAnnonces), « Sort d'Azur dans 5 s » : après les
+// menaces, tous leur cèdent ; « Ton cœur ne reçoit rien » s'écrivait dessus. `eviter` : le bandeau, les coins, et ce qui est ouvert.
+function prioritesDans(s, t, echelle, carnet, camera, eviter, combats, annonces) {
   const F = t.fortes, pas = Math.round(PAS_EVITER * (echelle > 1 ? echelle : 1)) | 0, M = s.menaces;
   let n = 0;
   for (let k = 0; k < M.length; k++) F[n++] = M[k].zone;
+  for (let k = 0; k < annonces.length; k++) F[n++] = annonces[k];
   const o = s.objectif;
   if (o !== null) {
     // (S1-1d, § 3.5) son étiquette ne se pose pas sous la ligne du carnet montrée : elle passe au-dessus de son anneau
@@ -1308,7 +1311,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     return halosUnite[cran];
   };
   let largeurStyle = -1, hauteurStyle = -1, d = 1;
-  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, eviterBulle: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null, combats: AUCUNE_PLACE };
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, eviterBulle: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null, combats: AUCUNE_PLACE, annonces: [] };
   // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
   // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
   // n'insère pas, ils seraient mis en boîte à chaque appel.)
@@ -1382,12 +1385,16 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (const f of s.flocons) boite(f.x, f.y, 2 * f.r, 2 * f.r);
     tronquer(liste, n);
   }
+  // (164 d ; S1-2c2) les mots de l'autre toile, que la page n'écrit qu'avec le ressenti : avant la scène, dont les étiquettes leur cèdent
+  function annoncerAvant(vue, camera, montrees) {
+    if (montrees) boitesAnnonces(vue, camera, echelleToile, largeurTexte, soucheDe, optionsScene.annonces); else tronquer(optionsScene.annonces, 0);
+  }
   function poserLeRessenti(s, vue, ressenti, sansTombe, camera, bandeau) {
     const F = etiquettesScene(s, eviterRess), pas = Math.round(PAS_EVITER * echelleToile);
     optionsRess.echelle = echelleToile; optionsRess.fortes = F; optionsRess.nFortes = F.length - (s.etiquettes ? s.etiquettes.posees.length : 0) - s.tombe.length;
     optionsRess.bandeau = bandeau; optionsRess.sansTombe = sansTombe; optionsRess.anneau = s.objectif; optionsRess.question = s.marques.length > 0;
     evitesDuRessenti(s, optionsRess.evites);
-    boitesAnnonces(vue, camera, echelleToile, largeurTexte, soucheDe, optionsRess.annonces);   // (164 d) les mots de l'autre toile
+    optionsRess.annonces = optionsScene.annonces;   // (164 d) les mots de l'autre toile, calculés avant la scène (dessiner)
     cameraRess = camera;
     s.ressenti = placerRessenti(ressenti, camera, versEcranRess, optionsRess);
     // sous u1, elles rejoignent les fortes de la scène : un chiffre qui s'écarte ensuite d'une puce ne se pose pas dessus
@@ -1441,6 +1448,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
     optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE;
+    annoncerAvant(vue, camera, ressenti !== null);
     const s = scene(vue, etat, camera, optionsScene);
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices : calculées avant les puces ;
     // (lot V1, joueur neuf, m3) les étiquettes « tombe » se cachent sous les étiquettes de la scène, et la scène les porte
