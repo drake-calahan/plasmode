@@ -68,6 +68,8 @@ test('S1-18 : ordres-s2c1.mjs lève un Appel avant de compter quand le Scripté 
   assert.equal(aLever(S('Appel, toucher la cible'), trois.slice(0, 2), 1), null, 'un jeton est libre : rien à lever');
   assert.equal(aLever(S('D\'abord, une épingle posée'), trois, 0), null, 'ce scénario veut ses trois épingles');
   assert.equal(aLever(S('Appel, toucher la cible'), [], 0), null);
+  // (S1-2c3) après deux minutes et demie, le Scripté tient ses trois Appels : Relier en prend un, le Cœur et la Lame aucun
+  assert.deepEqual(['Relier, deux bras', 'Cœur, une cellule du corps', 'Lame, un trait dans son corps'].map(n => aLever(S(n), trois, 0)), [3, null, null]);
 });
 
 test('161, critère 2 : ordres-s2c1.mjs — le verdict de la barre rend, par taille, la plus petite case, celles qui bougent ou s\'en vont, et les fautes de l\'écran avec leur instant', () => {
