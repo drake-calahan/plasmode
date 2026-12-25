@@ -303,7 +303,8 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   const v = lire({ j2: { ...codeAzur(CORPS.length, AZUR.length), fantome, pause: [[1, 2, 1000]], additionFantome: [[23, -8, -1, -2, 12, 8, 3, -3]] } });
   const m = f => modeleHud({ vue: v, etat: { fantome: f }, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: ['morsure', 'coupe', 'poussee', 'rendre'] }).fantome;
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton pris tant qu'elle mord », et « jeton bloqué » plus bas)
-  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
+  // (refondu à la décision 172 (c), point 1 : les nombres sont ce que l'acte change, et la ligne le dit ; forme d'avant : « Morsure · Revenu + 23 · … », le pouls entier)
+  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
   // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
   // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
   assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 3 pouls$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 1 pouls$/);

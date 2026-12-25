@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerControle, LOUPE_RAYON } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
-import { COMMANDES, creerLecteur, EVENEMENTS, RAISONS, TYPE_MORSURE } from '../src/interface/lecteur-trame.js';
+import { COMMANDES, creerLecteur, EVENEMENTS, PL_BOUT, PL_BRAS, PL_TRAIT, RAISONS, TYPE_MORSURE } from '../src/interface/lecteur-trame.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
 import { MESSAGES_GESTE } from '../src/interface/textes/ressenti.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -230,7 +230,10 @@ test('157 (h), N2 : en vraie partie (Éveil, graine 4), deux Appels, [Lever], un
 // Décision 160 du J3, trois ordres perdus du troisième joueur neuf (version en ligne 4cf15a4) : un Appel derrière une Poussée donnée à
 // la pause (Détour, 2:50), un Appel derrière un [Lever] (Premier contact, 3:12), un Appel posé par une Lame que l'écran disait armée.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-160.mjs.
-const AVEC_MORSURE = { epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 4, x: 72, y: 70, type: TYPE_MORSURE, t0: 200 }] };
+// (refondu à la décision 172 (c), point 2 : la trame dit où la Lame porte, champ 53 ; la Morsure posée au tic 200 a pris, et son bras, d'Azur, de x 72 à
+// 84, est ouvert au trait. Forme d'avant : sans ce champ ; l'écran ne jugeait la place d'aucune coupe dès qu'une Morsure était posée)
+const BRAS = (x, y) => (y === 70 && x >= 72 && x <= 84 ? PL_TRAIT | PL_BOUT | PL_BRAS : 0);
+const AVEC_MORSURE = { epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 4, x: 72, y: 70, type: TYPE_MORSURE, t0: 200 }], s1: { porteeLame: BRAS } };
 const pousserVers = b => { b.clic(EPINGLE); assert.ok(b.ctl.bouton('poussee')); assert.ok(b.ctl.bouton('confirmer')); };
 const POUSSEE = { type: 'pousser', epingle: 3 };
 
