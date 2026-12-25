@@ -256,12 +256,12 @@ test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10
   assert.ok(croix, 'la croix');
   croix.ecouteurs.get('click')[0]({});
   assert.equal(fermee, 1, 'la croix appelle fermerBulle');
-  // (S1-1d, § 3.2, S1-04) un clic sur le titre ou le texte la ferme aussi : la bulle prend le clic, il a donc un effet ; avant,
-  // il n'en avait aucun, ni sur la carte ni sur la bulle (banc gestes-s1 à Éveil : « toucher le sol » tombé sur un titre)
-  b.ecouteurs.get('click')[0]({ target: role(b, 'bulle-texte') });
-  assert.equal(fermee, 2, 'le texte aussi');
-  b.ecouteurs.get('click')[0]({ target: croix });
-  assert.equal(fermee, 2, 'le clic de la croix, qui remonte, ne ferme pas deux fois (la bulle suivante resterait)');
+  // (refondu à S1-2c2, décision 164 h : la bulle ne prend le doigt que sur sa croix ; un toucher sur son titre ou son texte va à la carte,
+  // il garde donc un effet. Forme d'avant, S1-1d, § 3.2, S1-04 : « un clic sur le titre ou le texte la ferme aussi », lu par
+  // « b.ecouteurs.get('click')[0]({ target: role(b, 'bulle-texte') }); assert.equal(fermee, 2, 'le texte aussi') »)
+  for (const target of [role(b, 'bulle-texte'), croix]) for (const f of b.ecouteurs.get('click') ?? []) f({ target });
+  assert.equal(fermee, 1, 'ni le texte, ni le clic de la croix qui remonte ne la ferment une seconde fois');
+  assert.match(STYLE, /\.hud \.bulle \{[^}]*pointer-events: none/, 'le toucher passe au travers');
   R.fermer();
   hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle() }));
   assert.equal(R.bulle().id, 'delie');
