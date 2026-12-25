@@ -75,8 +75,8 @@ const MUTATIONS = [
   ['F5', 'm1 : les boîtes des annonces d\'avant restent', AN, 'return tronquer(sortie, n);', 'return sortie;', gardesB],
   ['F6', 'm1 : l\'Appel du doute part à l\'étendue', VI, "cible = appel !== null && appel.typeAppel === 'gisement' ? appel :", 'cible = appel !== null ? appel :', gardesB],
   ['F7', 'm1 : dans l\'anneau de son cœur, plus de doute', CT, 'if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;', 'if (toucherDouteux(w, camera.echelle, tout.candidats, false)) return;', gardesB],
-  ['F8', '165 a : au glisser, l\'épingle d\'Azur passe encore devant elle', VI, "candidats.filter(c => c.genre !== 'epingleRivale'), anneau)", 'candidats, anneau)', glisser],
-  ['F9', '165 a : au glisser, ton épingle ne passe plus devant elle', VI, "candidats.filter(c => c.genre !== 'epingleRivale'), anneau)", "candidats.filter(c => c.genre !== 'epingleRivale' && c.genre !== 'epingle'), anneau)", glisser],
+  ['F8', '165 a : au glisser, l\'épingle d\'Azur passe encore devant elle', VI, "candidats.filter(c => c.genre === 'epingle'), anneau)", "candidats.filter(c => c.genre === 'epingle' || c.genre === 'epingleRivale'), anneau)", glisser],
+  ['F9', '165 a : au glisser, ton épingle ne passe plus devant elle', VI, "candidats.filter(c => c.genre === 'epingle'), anneau)", '[], anneau)', glisser],
   ['F10', '165 a : au toucher aussi, son épingle ne répond plus', CT, 'candidats, viser = rivaleVisee)', 'candidats, viser = rivaleGlissee)', glisser],
   ['F11', '165 b : un lambeau d\'elle tient un flocon', CQ, ' && C[CE_LARGEUR * i + CE_SAT] !== SAT_LAMBEAU) n++;', ') n++;', compte163],
   ['F12', '165 b : un flocon vide se compte à elle', CQ, 'else if (G[c + GI_RESTE] > 0 && elleTient(', 'else if (elleTient(', compte163],
@@ -90,6 +90,9 @@ const MUTATIONS = [
   ['F20', '168 b : à l\'image ne compte pas, il faut que leurs cellules se touchent', PM, 'A_L_IMAGE = PORTEE_PEAU * PORTEE_PEAU;', 'A_L_IMAGE = 0;', portee],
   ['F21', '168 b : leurs peaux se touchent à travers la pierre', PM, 'loin < mieux && ouvert(vue, x1, y1, e) && vue.proprio', 'loin < mieux && vue.proprio', portee],
   ['F22', '168 b : ton corps en est aussi près, le bout délié parle quand même', PM, 'R.couloir) < relie;', 'R.couloir) <= relie;', portee],
+  ['F23', '170 a : au glisser, ton cœur passe encore devant elle', VI, "candidats.filter(c => c.genre === 'epingle'), anneau)", "candidats.filter(c => c.genre !== 'epingleRivale'), anneau)", glisser],
+  ['F24', '170 b : un coin fermé par une pierre passe pour un contact', PM, 'if (loin > VOISINE && loin <= A_L_IMAGE', 'if (loin <= A_L_IMAGE', portee],
+  ['F25', '170 c : les flocons au présent', FI, 'tu tenais ${flocons(compte.tiens)}', 'tu tiens ${flocons(compte.tiens)}', compte163],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

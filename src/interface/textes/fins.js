@@ -108,7 +108,7 @@ function voieContact(choix, azur) {
 /**
  * (Décision 163 j) Ce qui a compté à Premier contact, d'après le suivi `compte` (ce-qui-a-compte.js) : la plus forte baisse des
  * vivres du cœur d'Azur causée par le joueur, avec son heure (comptée comme la durée de la carte) ; sans elle, les flocons tenus qu'elle
- * visait ; sans eux, les flocons que chacun tenait à la fin (décision 165 b, cahier § 0.47 : la carte se taisait 25 fois sur 40), jamais une
+ * visait ; sans eux, les flocons que chacun tenait à la fin de sa faim (décision 165 b, cahier § 0.47 : la carte se taisait 25 fois sur 40 ; au passé, 170 c), jamais une
  * cause que la partie n'a pas eue. Une seule ligne, toujours : le quatrième joueur neuf a cru que ses quatre coupes avaient compté, une seule l'avait fait. Elle n'est dite que
  * de la « Victoire par la faim » (lignesFin) : son cœur pressé 6 s, une coupe d'avant n'y est pour rien (contre-163b.md, D2).
  */
@@ -117,7 +117,7 @@ export function ligneCompte(compte) {
   const n = compter(compte.vises);
   if (n > 0) return `Ce qui a compté : tu tenais ${flocons(n)} qu'elle visait.`;
   if (compte.tiens <= compte.siens) return 'Ce qui a compté : Azur n\'a plus trouvé de quoi manger.';
-  return `Ce qui a compté : tu tiens ${flocons(compte.tiens)}, Azur ${compte.siens === 0 ? 'aucun' : compte.siens}. Elle n'avait plus de quoi manger.`;
+  return `Ce qui a compté : tu tenais ${flocons(compte.tiens)}, Azur ${compte.siens === 0 ? 'aucun' : compte.siens}. Elle n'avait plus de quoi manger.`;
 }
 const flocons = n => (n === 1 ? 'un flocon' : `${n} flocons`);
 
