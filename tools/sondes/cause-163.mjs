@@ -49,6 +49,7 @@ const deuxNombres = l => [mediane(l), centile(l, 0.95)].map(x => +x.toFixed(4)),
 export async function rejouer(M, graine, { fin = null, cout = false, contre = null } = {}) {
   const { format: F, base } = M, d = JSON.parse(readFileSync(join(MOI, 'tests', 'donnees', `neuf-d-contact-${graine}.json`), 'utf8'));
   const lieu = JSON.parse(readFileSync(join(base, 'src', 'logique', 'lieux', 'contact.json'), 'utf8')), P = M.partie.creerPartie(lieu, { graine: d.graine }), m = M.partie.mondeDe(P);
+  const odeurs = m.etapes.find(e => e.nom === 'odeurs'); if (odeurs) odeurs.periode = 1 << 30;   // (S1-2c3) il a joué avant la décision 161 k ; un code d'avant n'a pas l'étape
   const lecteur = M.lecteur.creerLecteur(), bancs = cout ? [await banc(M, m), ...(contre ? [await banc(contre, m)] : [])] : [];
   const camera = M.camera.creerCamera({ largeur: m.L, hauteur: m.H, j2: true });
   M.camera.redimensionner(camera, 1400, 966); M.camera.poserBoite(camera, { cx: m.L / 2, cy: m.H / 2, rayon: m.L / 2 - 2 });

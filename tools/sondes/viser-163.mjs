@@ -53,6 +53,16 @@ export const PARTIES = Object.freeze({
 /** Les ordres d'avant le tic `tic` de l'écran, tels que la logique les reçoit (au tic suivant de l'écran). */
 export const ordresAvant = (graine, tic) => PARTIES[graine].filter(([t]) => t < tic).map(([t, c]) => [t + 1, c]);
 /**
+ * Joue la partie `P` jusqu'au tic `tic` de l'écran, avec les ordres `O` du joueur neuf ; dans la page aussi (son texte y passe) : les fonctions du jeu
+ * lui sont données. (S1-2c3) Il a joué avant la décision 161 (k) : l'étape « odeurs » se tait, sans quoi ses Appels posés sur une odeur suivraient le
+ * flocon et son corps ne serait plus sous son doigt ; `sienne` faux : le journal d'une autre partie, sous la règle d'aujourd'hui.
+ */
+export function jouerSaPartie(P, tic, O, { avancerPartie, soumettreJoueur, mondeDe }, sienne = true) {
+  const odeurs = !sienne ? undefined : mondeDe(P).etapes.find(e => e.nom === 'odeurs'); if (odeurs) odeurs.periode = 1 << 30;
+  let k = 0; for (let t = 0; t < tic; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); if (avancerPartie(P, 1) === 0) throw new Error('partie finie au tic ' + t); }
+  while (k < O.length) soumettreJoueur(P, O[k++][1]);
+}
+/**
  * Les ordres ratés du joueur neuf, à la place de son doigt (px, 1400 × 966) : `crans`, ses coups de molette ; `centre`, le centre de
  * sa vue quand une feuille l'avait déplacée ; `vue`, sa caméra au moment du geste, `[cx, cy, échelle]` (tests/donnees/viser-163.json) ;
  * `alors`, la cellule où son ordre avait posé un Appel ; `mord`, celle d'Azur que sa Morsure vise maintenant (relevée sur la page). Sept :
@@ -152,14 +162,13 @@ export default async function (api) {
     throw new Error('la page ne revient pas');
   }
   // la partie de `graine`, au tic `tic` de l'écran : jouée dans la page par ses modules, enregistrée, reprise (la reprise joue un tic)
-  async function poser(graine, tic, ordres = ordresAvant(graine, tic)) {
+  async function poser(graine, tic, ordres = null) {
     await api.eval(`(async () => {
-      const { creerSeance } = await import('/src/jeu/page.js'), { avancerPartie, soumettreJoueur } = await import('/src/jeu/partie.js');
+      const { creerSeance } = await import('/src/jeu/page.js'), jeu = await import('/src/jeu/partie.js');
       const { creerEnregistrement } = await import('/src/jeu/enregistrement.js'), { creerStockage, supportNavigateur } = await import('/src/jeu/stockage.js');
       const lieux = {}; for (const n of ['eveil', 'detour', 'contact', 'lampe']) lieux[n] = await (await fetch('/src/logique/lieux/' + n + '.json')).json();
-      const s = creerSeance({ lieux, lieu: 'contact', graine: ${graine} }), P = s.partie(), O = ${JSON.stringify(ordres)};
-      let k = 0; for (let t = 0; t < ${tic}; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); if (avancerPartie(P, 1) === 0) throw new Error('partie finie au tic ' + t); }
-      while (k < O.length) soumettreJoueur(P, O[k++][1]);
+      const s = creerSeance({ lieux, lieu: 'contact', graine: ${graine} }), P = s.partie(), O = ${JSON.stringify(ordres ?? ordresAvant(graine, tic))};
+      (${jouerSaPartie})(P, ${tic}, O, jeu, ${ordres === null});
       for (const c of Object.keys(localStorage)) if (c.startsWith('plasmode.v2.')) localStorage.removeItem(c);
       await creerEnregistrement({ stockage: creerStockage(supportNavigateur()), memoire: localStorage, nom: 'acte1', campagne: () => s.campagne() }).sauver(P); return 1; })()`);
     await recharger();
