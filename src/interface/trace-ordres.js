@@ -124,11 +124,12 @@ function ecarter(t, x, y, l, h, min, max) {
 }
 // La plaque d'un mot au droit du point `t.p`, dans l'écran et hors des panneaux (un mot dessous ne se lit pas) : au-dessus, dessous près du
 // haut ; couverte, elle glisse de côté, le point restant à son droit ; sinon elle passe de l'autre côté ; sinon la place la moins couverte.
-function poserBulle(B, t, texte, refus, camera, mesurer) {
+// `depuis` : l'ordonnée du point d'où vient le chemin montré ; au-dessus, la bulle passe dessous, et ne cache pas le passage qu'elle nomme.
+function poserBulle(B, t, texte, refus, camera, mesurer, depuis = Infinity) {
   const e = t.o.echelle, p = t.p, h = Math.round(HAUTEUR_BULLE * e) | 0, l = Math.ceil(mesurer(texte) + 12 * e) | 0, m = BORD_BULLE, H = camera.hauteurEcran, L = camera.largeurEcran;
   const px = Math.round(p.x) | 0, py = Math.round(p.y) | 0, pas = Math.round(ECART_BULLE * e) | 0, bas = Math.ceil(h / 2 + m) | 0, haut = Math.floor(H - h / 2 - m) | 0;
   const g = Math.ceil(l / 2 + m) | 0, dr = Math.max(g, Math.floor(L - l / 2 - m)) | 0, x0 = Math.min(Math.max(px, g), dr) | 0;
-  const min = Math.max(g, Math.floor(px - l / 2 - m)) | 0, max = Math.min(dr, Math.ceil(px + l / 2 + m)) | 0, dessus = py - pas >= bas;
+  const min = Math.max(g, Math.floor(px - l / 2 - m)) | 0, max = Math.min(dr, Math.ceil(px + l / 2 + m)) | 0, dessus = py - pas >= bas && !(depuis < py && py + pas <= haut);
   B.l = l; B.h = h; B.texte = texte; B.refus = refus;
   let aire = -1;
   for (let k = 0; k < 2 && aire !== 0; k++) {
@@ -242,8 +243,10 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   // la bulle, au-dessus du point visé ; un glisser la porte déjà au bout de son ruban ; un jalon refusé porte déjà sa cause
   o.bulle = null;
   if (v !== null && !etat.ruban && !(refus !== null && v.refus && v.x === refus.x && v.y === refus.y)) {
+    let depuis = Infinity;
+    if (vise !== null && k.corps && js.length > 0) { const d = js[js.length - 1]; centreDans(camera, d[0], d[1], p); depuis = p.y; }
     centreDans(camera, v.x, v.y, p);
-    poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
+    poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer, depuis); o.bulle = t.bulle; o.yVise = p.y;
   }
   // (S1-2c3 ; 161 b) l'aperçu d'un déplacement du cœur, permis : où il ira, jusqu'à [Confirmer] (la feuille n'en disait que les pas et le prix)
   const P = vue.apercuActe;
