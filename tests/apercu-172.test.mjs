@@ -128,12 +128,13 @@ test('172 (c) 1 : l\'image qui recopierait la partie pour jouer l\'acte garde le
   annulerFantome(F);
 });
 
+// (refondu à la décision 181 (c), cahier du J3, § 0.63 : les dépenses en mots ; formes d'avant : « effet : Revenu + 3 · Entretien + 1 » et « effet : Pertes − 2 »)
 test('172 (c) 1 : les mots de l\'aperçu — « effet », puis les seuls termes que l\'acte change ; rien ne change, il le dit ; les morts, l\'Humeur et l\'Appel ensuite', () => {
   const P = duel(1200, 1), c = coupeTravers(P), F = lancerFantome(P, c, { mode: 'complet' }); finir(F); ecrireFantome(P, F);
   const t = prendreTrame(P), v = creerLecteur().lire(t.buffer), net = x => x.replaceAll('\u00a0', ' ');
   const dit = (termes, morts = 0) => { v.additionFantome.fill(0); termes.forEach((x, k) => { v.additionFantome[k] = x; }); v.additionFantome[AF_MEURENT] = morts; if (morts === 0) v.fantome.fill(0); return net(texteFantome(v, c)); };
-  assert.equal(dit([3.4, 0.6, 0, 0], 0), 'Trancher · effet : Revenu + 3 · Entretien + 1');
-  assert.equal(dit([0, 0, -2, 0.4], 0), 'Trancher · effet : Pertes − 2');
+  assert.equal(dit([3.4, 0.6, 0, 0], 0), 'Trancher · effet : Revenu + 3 · Entretien : 1 S de moins');
+  assert.equal(dit([0, 0, -2, 0.4], 0), 'Trancher · Pertes : 2 S de plus');
   assert.equal(dit([0.3, -0.4, 0, 0], 0), 'Trancher · effet : ton sucre ne change pas');
   assert.equal(dit([-4, 0, 0, 1], 0), 'Trancher · effet : Revenu − 4 · Échanges + 1');
   for (const x of [dit([3.4, 0.6, 0, 0]), dit([0, 0, 0, 0])]) assert.deepEqual(relever(x), [], decrireManques(x, relever(x)));

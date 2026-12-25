@@ -16,7 +16,9 @@ import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
 
-const CHERCHE = 'Ton cœur cherche à manger', AFFAME = 'Cœur affamé', VERS = 'Ton cœur a faim : il part vers ce qui te nourrit', VERS_COURT = 'Ton cœur a faim : il part manger', CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
+const CHERCHE = 'Ton cœur cherche à manger', AFFAME = 'Cœur affamé', CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
+// (refondu à la décision 181 (a), cahier du J3, § 0.63 : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : VERS « Ton cœur a faim : il part vers ce qui te nourrit », VERS_COURT « Ton cœur a faim : il part manger », de tout cœur en route)
+const VERS = 'Plus rien à manger ici : ton cœur part vers ce qui te nourrit', VERS_COURT = 'Ton cœur part manger', VERS_AFFAME = 'Ton cœur a faim : il part vers ce qui te nourrit';
 /** Un cœur en marche depuis 5 pouls, son Trésor et le gain de son corps ; `cible` : où il va (sans elle, rien à montrer). */
 const lire = ({ tresor, surplus, cible = null, faim = 5, x = 52, y = 52 }) => creerLecteur().lire(trameEveil({ corps: CORPS, tic: 300, bilan: { S: { surplus } },
   coeurs: [{ x, y, tresor: [tresor, 0, 0], plafond: [60, 0, 0], faim, ...(cible ? { cible } : {}) }] }));
@@ -36,8 +38,8 @@ test('163 (k) : au cœur en route sans rien à montrer, « Cœur affamé » d\'u
 });
 
 test('163 (k) : un cœur qui sait où il va garde sa flèche et son nom (157 e), affamé ou non', () => {
-  for (const [tresor, surplus] of [[10, 20], [0, -3]]) {
-    assert.deepEqual([fleche(lire({ tresor, surplus, cible: [68, 52] })).texte, fleche(lire({ tresor, surplus, cible: [40, 40] })).texte], ['Ton cœur a faim : il part vers ce qui te nourrit', 'Ton cœur a faim : il part vers ce qui te nourrit']);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit'] »
+  for (const [tresor, surplus, dit] of [[10, 20, VERS], [0, -3, VERS_AFFAME]]) {   // (181 a : chacun son mot ; forme d'avant : le même pour les deux)
+    assert.deepEqual([fleche(lire({ tresor, surplus, cible: [68, 52] })).texte, fleche(lire({ tresor, surplus, cible: [40, 40] })).texte], [dit, dit]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit'] »
   }
 });
 

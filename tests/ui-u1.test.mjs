@@ -646,7 +646,8 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   // affamé seul : la flèche et son texte, comme avant
   const a = scene(affame, { lentille: 0 }, cam).fleche;
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « /^Ton cœur → flocon/ »
-  assert.match(a.texte, /^Ton cœur a faim : il part vers ce qui te nourrit$/); assert.ok(!a.repu);
+  // (refondu à la décision 181 (a), cahier du J3, § 0.63 : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part vers ce qui te nourrit »), ici et plus bas
+  assert.match(a.texte, /^Plus rien à manger ici : ton cœur part vers ce qui te nourrit$/); assert.ok(!a.repu);
   // au dessin : le trait or à 50 % d'opacité, aucun « Cœur affamé » écrit ; affamé seul, à 100 % avec son texte
   const traits = v => {
     const toile = creerDocument().createElement('canvas');
@@ -668,7 +669,7 @@ test('U1-7 : un cœur repu et affamé — la flèche sans texte, à 50 % d\'opac
   assert.ok(!r.ecrits.some(t => /Cœur affamé|Ton cœur/.test(t)), 'aucun texte de faim écrit');
   assert.ok(n.l.length >= 1 && n.l.every(x => x === 1), `affamé seul : le trait à 1 (${n.l})`);
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « /Ton cœur → flocon/ »
-  assert.ok(n.ecrits.some(t => /Ton cœur a faim : il part vers ce qui te nourrit/.test(t.replaceAll('\u00a0', ' '))), 'affamé seul : sa flèche nommée (décision 157 e ; avant : « Cœur affamé → flocon »)');
+  assert.ok(n.ecrits.some(t => /Plus rien à manger ici : ton cœur part vers ce qui te nourrit/.test(t.replaceAll('\u00a0', ' '))), 'affamé seul : sa flèche nommée (décision 157 e ; avant : « Cœur affamé → flocon »)');
 });
 
 // (Lot U1b, U1-6, banc) Le banc du Détour (rapport du lot u1b) montre le conseil de l'annonce « Dans 3:00, … » au tic 1 880,

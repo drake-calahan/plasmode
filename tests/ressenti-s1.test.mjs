@@ -304,7 +304,8 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   const m = f => modeleHud({ vue: v, etat: { fantome: f }, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: ['morsure', 'coupe', 'poussee', 'rendre'] }).fantome;
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton pris tant qu'elle mord », et « jeton bloqué » plus bas)
   // (refondu à la décision 172 (c), point 1 : les nombres sont ce que l'acte change, et la ligne le dit ; forme d'avant : « Morsure · Revenu + 23 · … », le pouls entier)
-  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
+  // (refondu à la décision 181 (c), cahier du J3, § 0.63 : les dépenses en mots ; forme d'avant : « Entretien − 8 · Pertes − 1 »)
+  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien : 8 S de plus · Pertes : 1 S de plus · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
   // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
   // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
   assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 3 pouls$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 1 pouls$/);
@@ -461,7 +462,7 @@ test('S1 § 3.5 : au Dédale, le panneau Objectif d\'U1 dit le but, l\'avancemen
 test('S1 § 3.3 point 6 : un cœur repu ne se dit pas affamé, comme sa flèche (U1-7) ; la cause d\'une mort garde sa faim', () => {
   const r = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }], s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
   assert.deepEqual(r.modele.coeurs, []);
-  const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 1 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 1]] } });
+  const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 2 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 2]] } });   // (refondu à la décision 181 (b) : le départ se dit à la deuxième faim ; forme d'avant : `faim: 1`)
   // (texte refondu, décision 155 h ; forme d'avant : « affamé 1/3 »)
   assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'Ton cœur a faim : il part dans 2 pouls']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
 });
