@@ -186,18 +186,19 @@ test('S1-1f : merci-contact-v1.mjs --usureMorsure surcharge la donnée de Premie
 });
 
 // Lot S1-1c : les ruptures d'une partie et leur `delie` (§ 2.16), et les Poussées sous `tresorMinJoueur` (§ 2.15, § 6.2).
-test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 2 400 tics, chaque `delie` a sa rupture, dans les dix tics d\'avant, et sa cause ; lieu ou graines invalides refusés', () => {
-  const r = lancer('ruptures-s1c.mjs', '--lieux', 'detour', '--graines', '2-2', '--duree', '2400'); assert.equal(r.code, 0, r.erreur);
+test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 3, 2 400 tics, chaque `delie` a sa rupture, dans les dix tics d\'avant, et sa cause ; lieu ou graines invalides refusés', () => {
+  // (refondu à la tâche S1-2c3 : la graine 2 avant ; depuis la décision 161 k son corps ne se rompt plus dans ces 2 400 tics)
+  const r = lancer('ruptures-s1c.mjs', '--lieux', 'detour', '--graines', '3-3', '--duree', '2400'); assert.equal(r.code, 0, r.erreur);
   const [p, s] = r.lignes;
-  assert.deepEqual([p.lieu, p.graine, s.resume, s.parties], ['detour', 2, true, 1]);
+  assert.deepEqual([p.lieu, p.graine, s.resume, s.parties], ['detour', 3, true, 1]);
   assert.ok(p.ruptures >= 1 && p.delies >= 1, JSON.stringify(p));
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
-  // Premier contact, graine 14 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
+  // Premier contact, graine 9 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
   // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre ; graine 14 depuis la
-  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux)
-  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '14-14', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux ; graine 9 depuis la décision 161 k, au tic 1 475)
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '9-9', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 

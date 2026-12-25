@@ -69,9 +69,10 @@ test('captures : le nom d\'une structure qui apparaît évite l\'Objectif et l\'
   assert.ok(temoins > 0, 'posé sur la hauteur estimée, il coupe un panneau (témoin)');
 });
 
-/** La vraie partie où le joueur mène son cœur au front : la vue et le ressenti au tic `tic`. */
+/** La vraie partie où le joueur mène son cœur au front : la vue et le ressenti au tic `tic`. (Refaite à la tâche S1-2c3 par
+ * tools/sondes/coeur-merci-s2c3.mjs : l'ancienne, s1-2c2-coeur-merci-g3.json, graine 3, annonce au tic 5272, n'y arrive plus depuis la décision 161 k.) */
 function partieAMerci(tic) {
-  const j = lire('./donnees/s1-2c2-coeur-merci-g3.json'), P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: j.graine, journal: j.journal }), r = creerRessenti(), lecteur = creerLecteur(); let v = null;
+  const j = lire('./donnees/s1-2c3-coeur-merci-g5.json'), P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: j.graine, journal: j.journal }), r = creerRessenti(), lecteur = creerLecteur(); let v = null;
   for (let t = 0; t < tic; t++) { avancerPartie(P, 1); for (let q = prendreTrame(P); q; q = prendreTrame(P)) { if (t > tic - 200) r.trame(v = lecteur.lire(q.buffer.slice(0))); rendreTrame(P, q.buffer); } }
   return { v, r, j };
 }
@@ -79,7 +80,7 @@ function partieAMerci(tic) {
 const mots = s => [...s.scene.ressenti.etiquettes, ...s.mots.filter(m => m.l > 0), ...(s.scene.fleche?.texte ? [s.scene.fleche] : []), ...[s.scene.objectif, s.scene.azur].filter(o => o && !o.etiquette.cachee).map(o => o.etiquette)];
 
 test('captures : ton cœur à la merci d\'Azur, dans une vraie partie : le panneau dit qui, dans combien et quoi faire, et aucun mot n\'en couvre un autre, aux trois tailles', () => {
-  const { v, r, j } = partieAMerci(5282); assert.equal(j.ticMerci, 5272);
+  const { v, r, j } = partieAMerci(2363); assert.equal(j.ticMerci, 2353);
   for (const [L, H] of TAILLES) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
     const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts: r.modele.sorts }), ou = `${L} × ${H}`;
@@ -136,7 +137,7 @@ test('captures : un nom de structure sans place hors des panneaux ne s\'écrit p
 
 test('captures : les étiquettes de l\'objectif, du cœur affamé et d\'Azur ne restent pas à demi sous la feuille ouverte', () => {
   // (la vraie partie n'a pas d'anneau d'objectif : une seconde vue, fabriquée, en a un)
-  const { v: merci } = partieAMerci(5282), visee = VUE({ gisements: [{ numero: 0, x: 60, y: 60, reste: 60000 }] }), vues = { azur: 0, objectif: 0, sous: 0 }; visee.objectif[OB_GISEMENT] = 0;
+  const { v: merci } = partieAMerci(2363), visee = VUE({ gisements: [{ numero: 0, x: 60, y: 60, reste: 60000 }] }), vues = { azur: 0, objectif: 0, sous: 0 }; visee.objectif[OB_GISEMENT] = 0;
   for (const v of [merci, visee]) for (const [L, H] of TAILLES) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
     const F = d.places.feuille, cx = c.cx, cy = c.cy;
@@ -193,7 +194,7 @@ test('captures : deux noms voisins tiennent tous les deux : un nom laisse libre 
 });
 
 test('captures : au portrait, « Azur va dévorer ton cœur » se lit en entier, avec le décompte et quoi faire, et rien ne s\'écrit dessous', () => {
-  const { v, r } = partieAMerci(5282), { hud, ecran, d, c, un } = page([390, 844]); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
+  const { v, r } = partieAMerci(2363), { hud, ecran, d, c, un } = page([390, 844]); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
   const image = sorts => { const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts }); hud.image(m); ecran.image(m, v, c, {}, {}); return un('menace'); };
   const avant = image([]); assert.equal(avant.hidden, true); assert.deepEqual(placesOuvertes(d, {}, []), []);
   mesure(un('menace'), 'offsetHeight', 118);
@@ -220,7 +221,7 @@ test('captures : les mots de la carte évitent l\'Objectif et la Menace à leur 
 test('captures : l\'anneau d\'Azur et le trait qui le relie à son étiquette passent sous les mots de la carte, jamais en travers', () => {
   // (relevé à 1400 × 966 : « 4 cellules usées au contact, dont 1 à toi, la pre|mière tombe », barré de bleu ; il se traçait en dernier. À 823 × 707,
   // l'anneau cerclait « première »)
-  const { v, r } = partieAMerci(5282), trouve = [];
+  const { v, r } = partieAMerci(2363), trouve = [];
   for (const [L, H] of TAILLES.slice(0, 2)) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
     const toile = creerDocument().createElement('canvas'), ctx = toile.getContext('2d'); ctx.measureText = t => ({ width: 8 * t.length });

@@ -27,7 +27,8 @@ test('fumée : tools/sondes/ordre-164.mjs faims (point c) dit si la baisse qui a
 
 test('fumée : tools/sondes/parades-164.mjs essaie les parades de la première annonce d\'Azur d\'une partie d\'écran, et les résume', async () => {
   const { mesurerParades, resumer } = await import('../tools/sondes/parades-164.mjs');
-  const o = mesurerParades(3, { duree: 2300, parades: ['rien', 'trancher'], max: 1 }), [a] = o.annonces;
+  // (refondu à la tâche S1-2c3 : la graine 3 avant ; depuis la décision 161 k Azur n'y annonce plus de coupe dans ses 2 300 premiers tics)
+  const o = mesurerParades(5, { duree: 2300, parades: ['rien', 'trancher'], max: 1 }), [a] = o.annonces;
   assert.equal(o.annonces.length, 1); assert.equal(a.genre, 'coupe'); assert.equal(a.essais.rien.sort, 'faite');
   assert.ok(a.essais.rien.coupees > 0 && a.essais.rien.reste > 0 && a.essais.rien.creux > 0 && a.essais.trancher.reste > 0, JSON.stringify(a.essais));
   const R = resumer([o]); assert.deepEqual([R.coupe.rien.essais, R.coupe.rien.gain, R.coupe.trancher.essais], [1, 0, 1]);

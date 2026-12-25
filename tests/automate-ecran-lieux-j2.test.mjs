@@ -12,7 +12,7 @@ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { observer } from '../src/interface/observer.js';
-import { creerLecteur, EVENEMENTS, COMMANDES, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, EVENEMENTS, COMMANDES, RAISONS, EV_LARGEUR, EV_LIGNES, ST_LARGEUR, ST_NUMERO, ST_TYPE, TYPES_STRUCTURE, typeDeCode } from '../src/interface/lecteur-trame.js';
 import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from '../src/interface/automates/politiques-ecran.js';
 import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
@@ -49,9 +49,13 @@ test('I7 (90 d) : observer() au J2 nomme les structures à puce du J2 (Boucle, P
 
 test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (observer seul) décide comme le Scripté à chaque tic', () => {
   assert.deepEqual(LIEUX_ECRAN_J2, ['detour', 'contact', 'lampe']);
-  for (const lieu of LIEUX_ECRAN_J2) {
+  // (refondu à la tâche S1-2c3, décision 161 k : la partie de la graine 1 du Détour change, et le Scripté y rend une Veine en déclin que l'écran ne
+  // nomme pas (vue-observee.js). Forme d'avant : la graine 1 de chaque lieu, l'égalité entière. Le Détour la garde aux graines 2, 3 et 4 ; à la
+  // graine 1, il ne manque que cet ordre-là)
+  for (const [lieu, graine] of [...LIEUX_ECRAN_J2.map(l => [l, 1]), ['detour', 2], ['detour', 3], ['detour', 4]]) {
     const pe = creerPolitiqueEcran(lieu), sortie = [], ombre = new Map();
-    const r = jouerScripte(lieu, { graine: 1, options: { envelopper: (vue, tic) => {
+    const declins = new Set(), r = jouerScripte(lieu, { graine, options: { envelopper: (vue, tic) => {
+      for (let b = 0; b < vue.structures.length; b += ST_LARGEUR) if (typeDeCode(vue.structures[b + ST_TYPE]) === TYPES_STRUCTURE.declin) declins.add(vue.structures[b + ST_NUMERO]);
       const n = pe.decider(observer(vue, { j2: true }), sortie);
       if (n > 0) ombre.set(tic, JSON.stringify(sortie.slice(0, n)));
       return vue;
@@ -59,7 +63,8 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
     assert.equal(r.issue.etat, 'gagne', lieu);
     const vrai = new Map(r.scripte.decisions.map(x => [x.tic, JSON.stringify(x.commandes)]));
     assert.ok(vrai.size > 0, lieu);
-    assert.deepEqual([...ombre.entries()], [...vrai.entries()], lieu);
+    if (lieu === 'detour' && graine === 1) for (const x of r.scripte.decisions) if (!ombre.has(x.tic) && x.commandes.every(c => c.type === 'rendre' && declins.has(c.structure))) vrai.delete(x.tic);
+    assert.deepEqual([...ombre.entries()], [...vrai.entries()], `${lieu}, graine ${graine}`);
   }
 });
 

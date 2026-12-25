@@ -10,6 +10,7 @@ import { creerPartie, avancerPartie, journal, mondeDe, evenements, etatPartie, t
 import { creerAutomate, AUTOMATES } from '../tools/automates/automates.mjs';
 import { REPERES, ATTENTE_ETENDUE } from '../tools/automates/chronique.mjs';
 import { cibleAppel } from '../src/logique/scenes.js';
+import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 
 const eveil = () => JSON.parse(readFileSync(new URL('../src/logique/lieux/eveil.json', import.meta.url), 'utf8'));
 const vivantes = (monde, id = 1) => monde.organismes[id].n;
@@ -97,34 +98,38 @@ test('automates : le scripté minimal décide aux tics ≡ 9 (commandes au tic �
 });
 
 test('automates : le joueur de la chronique appelle F1 au tic 0, la tache de F2 200 tics après F1 atteint, remplace cette épingle par F2 et appelle la tache de F4 au gisementRevele de F2, puis remplace F4 par la tache de F3 au gisementAtteint de F4', () => {
-  assert.deepEqual(REPERES.map(r => [r.x, r.y]), [[52, 52], [68, 52], [72, 30], [10, 52], [30, 74]]);
-  assert.equal(ATTENTE_ETENDUE, 200);
-  const P = creerPartie(eveil());
-  let atteinteF1 = null, revele = null, atteintF4 = null, tacheF2 = null, tacheF4 = null, tacheF3 = null;
-  const A = creerAutomate('chronique');
-  A.avant(P);
-  for (let t = 0; t < 4800 && etatPartie(P).etat === 'enCours'; t++) {
-    avancerPartie(P, 1); const ev = evenements(P);
-    if (tacheF2 === null) { const T = tableau(P); tacheF2 = T.taches.find(x => x.numero === 2) ?? null; tacheF4 = T.taches.find(x => x.numero === 4) ?? null; tacheF3 = T.taches.find(x => x.numero === 3) ?? null; }
-    for (const e of ev) {
-      if (e.type === 'intentionAtteinte' && e.x === 68 && e.y === 52 && atteinteF1 === null) atteinteF1 = e.tic;
-      if (e.type === 'gisementRevele' && e.gisement === 2 && revele === null) revele = e.tic;
-      if (e.type === 'gisementAtteint' && e.gisement === 4 && atteintF4 === null) atteintF4 = e.tic;
+  // (refondu à la tâche S1-2c3 : l'essai jouait le seul lieu livré. Depuis la décision 161 k, l'épingle posée sur la tache de F2 y suit le flocon
+  // révélé : elle n'est plus remplacée, l'Appel vers F4 vient seul. Le lieu d'avant S1 garde l'ancienne forme, mot pour mot.)
+  for (const [source, suit] of [[sansS1(eveil()), 0], [eveil(), 1]]) {
+    assert.deepEqual(REPERES.map(r => [r.x, r.y]), [[52, 52], [68, 52], [72, 30], [10, 52], [30, 74]]);
+    assert.equal(ATTENTE_ETENDUE, 200);
+    const P = creerPartie(source);
+    let atteinteF1 = null, revele = null, atteintF4 = null, tacheF2 = null, tacheF4 = null, tacheF3 = null;
+    const A = creerAutomate('chronique');
+    A.avant(P);
+    for (let t = 0; t < 4800 && etatPartie(P).etat === 'enCours'; t++) {
+      avancerPartie(P, 1); const ev = evenements(P);
+      if (tacheF2 === null) { const T = tableau(P); tacheF2 = T.taches.find(x => x.numero === 2) ?? null; tacheF4 = T.taches.find(x => x.numero === 4) ?? null; tacheF3 = T.taches.find(x => x.numero === 3) ?? null; }
+      for (const e of ev) {
+        if (e.type === 'intentionAtteinte' && e.x === 68 && e.y === 52 && atteinteF1 === null) atteinteF1 = e.tic;
+        if (e.type === 'gisementRevele' && e.gisement === 2 && revele === null) revele = e.tic;
+        if (e.type === 'gisementAtteint' && e.gisement === 4 && atteintF4 === null) atteintF4 = e.tic;
+      }
+      A.apres(P, ev);
     }
-    A.apres(P, ev);
+    const j = journal(P);
+    assert.deepEqual(j[0], { tic: 0, commande: { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement', org: 1 } });
+    assert.ok(atteinteF1 !== null && revele !== null && atteintF4 !== null, `F1 atteint ${atteinteF1}, F2 révélé ${revele}, F4 atteint ${atteintF4}`);
+    assert.ok(revele > atteinteF1 + ATTENTE_ETENDUE, 'sur la graine 1, F2 se révèle après l\'Appel vers sa tache');
+    // l'Appel « étendue » vers le centre de la tache de F2, 200 tics après F1 atteint
+    assert.deepEqual([j[1].tic, j[1].commande.type, j[1].commande.typeAppel, j[1].commande.x, j[1].commande.y], [atteinteF1 + ATTENTE_ETENDUE + 1, 'appeler', 'etendue', tacheF2.cx, tacheF2.cy]);
+    // au gisementRevele de F2 : cette épingle remplacée par F2 (rien, si elle l'a suivi), et la tache de F4 appelée
+    if (!suit) assert.deepEqual([j[2].tic, j[2].commande.type, j[2].commande.x, j[2].commande.y], [revele + 1, 'remplacer', 72, 30]);
+    assert.deepEqual([j[3 - suit].tic, j[3 - suit].commande.type, j[3 - suit].commande.typeAppel, j[3 - suit].commande.x, j[3 - suit].commande.y], [revele + 1, 'appeler', 'etendue', tacheF4.cx, tacheF4.cy]);
+    // au gisementAtteint de F4 : l'épingle de F4 remplacée par la tache de F3 (ou, si elle est déjà atteinte, un Appel vers F3)
+    assert.equal(j[4 - suit].tic, atteintF4 + 1);
+    assert.ok(j[4 - suit].commande.type === 'remplacer' || (j[4 - suit].commande.type === 'appeler' && j[4 - suit].commande.typeAppel === 'etendue'));
+    assert.deepEqual([j[4 - suit].commande.x, j[4 - suit].commande.y], [tacheF3.cx, tacheF3.cy]);
+    assert.equal(j.length, 5 - suit);
   }
-  const j = journal(P);
-  assert.deepEqual(j[0], { tic: 0, commande: { type: 'appeler', x: 68, y: 52, typeAppel: 'gisement', org: 1 } });
-  assert.ok(atteinteF1 !== null && revele !== null && atteintF4 !== null, `F1 atteint ${atteinteF1}, F2 révélé ${revele}, F4 atteint ${atteintF4}`);
-  assert.ok(revele > atteinteF1 + ATTENTE_ETENDUE, 'sur la graine 1, F2 se révèle après l\'Appel vers sa tache');
-  // l'Appel « étendue » vers le centre de la tache de F2, 200 tics après F1 atteint
-  assert.deepEqual([j[1].tic, j[1].commande.type, j[1].commande.typeAppel, j[1].commande.x, j[1].commande.y], [atteinteF1 + ATTENTE_ETENDUE + 1, 'appeler', 'etendue', tacheF2.cx, tacheF2.cy]);
-  // au gisementRevele de F2 : cette épingle remplacée par F2, et la tache de F4 appelée
-  assert.deepEqual([j[2].tic, j[2].commande.type, j[2].commande.x, j[2].commande.y], [revele + 1, 'remplacer', 72, 30]);
-  assert.deepEqual([j[3].tic, j[3].commande.type, j[3].commande.typeAppel, j[3].commande.x, j[3].commande.y], [revele + 1, 'appeler', 'etendue', tacheF4.cx, tacheF4.cy]);
-  // au gisementAtteint de F4 : l'épingle de F4 remplacée par la tache de F3 (ou, si elle est déjà atteinte, un Appel vers F3)
-  assert.equal(j[4].tic, atteintF4 + 1);
-  assert.ok(j[4].commande.type === 'remplacer' || (j[4].commande.type === 'appeler' && j[4].commande.typeAppel === 'etendue'));
-  assert.deepEqual([j[4].commande.x, j[4].commande.y], [tacheF3.cx, tacheF3.cy]);
-  assert.equal(j.length, 5);
 });

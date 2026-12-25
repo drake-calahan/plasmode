@@ -257,7 +257,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // refondu au lot S1-1f (décision 154 e du J3 : l'événement morsureUsee, 62, s'ajoute) ; forme d'avant : « assert.equal(Object.keys(F.EVENEMENTS).length, 59); »
   // refondu à la décision 162 (f) du J3 (l'événement annonceTombee, 63, s'ajoute) ; forme d'avant : « assert.equal(Object.keys(F.EVENEMENTS).length, 60); »
   // refondu à la tâche S1-2a2 (décision 158 d du J3 : les événements relie, 64, et relierTombe, 65, s'ajoutent) ; forme d'avant : « assert.equal(Object.keys(F.EVENEMENTS).length, 61); »
-  assert.equal(Object.keys(F.EVENEMENTS).length, 63);
+  // refondu à la tâche S1-2c3 (décision 161 k du J3 : l'événement odeurSuivie, 66, s'ajoute) ; forme d'avant : « assert.equal(Object.keys(F.EVENEMENTS).length, 63); »
+  assert.equal(Object.keys(F.EVENEMENTS).length, 64);
   assert.equal(F.EVENEMENTS.typeEnAttente, 38);
   assert.equal(F.EVENEMENTS.coeurSuccede, 59);
   assert.equal(F.EVENEMENTS.lysat, 39);

@@ -105,8 +105,9 @@ test('154 e : à Premier contact, une Morsure au contact d\'Azur note ses morts,
   const { jouerScripte } = await import('../tools/automates/scriptes.mjs');
   let mortes = 0, vues = 0;
   // (refondu à la décision 162 : Azur suit ses vivres, la partie change ; à la graine 1 les Morsures du joueur ne tuent plus, aux graines 3 et 4 elles
-  // tuent. La règle jugée n'a pas changé. Forme d'avant : « graine: 1 »)
-  jouerScripte('contact', { graine: 3, suivre: P => {
+  // tuent. La règle jugée n'a pas changé. Forme d'avant : « graine: 1 » ; puis, à la tâche S1-2c3, « graine: 3 » : la partie change avec la décision
+  // 161 k, et ce sont celles des graines 1, 2 et 6 qui tuent, de 1 à 6)
+  jouerScripte('contact', { graine: 2, suivre: P => {
     const M = mondeDe(P);
     // (corrigé avec le code : le Scripté assiège sans mordre ; au premier contact, l'essai mord pour lui, contre la rivale)
     if (vues === 0) {

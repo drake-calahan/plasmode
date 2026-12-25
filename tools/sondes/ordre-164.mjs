@@ -78,6 +78,7 @@ function annoncer(Q, P, c) {
 /** Une Morsure ratée `r` de RATES, rejouée. */
 export function rejouerRatee(r, { duree = 150 } = {}) {
   const P = creerSeance({ lieux: LIEUX, lieu: 'contact', graine: r.graine }).partie(), O = ordresAvant(r.graine, r.tic), m = mondeDe(P);
+  m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30;   // (S1-2c3) il a joué avant la décision 161 k, ses Appels ne suivaient pas les odeurs
   for (let t = 0, k = 0; t < r.tic; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); avancerPartie(P, 1); }
   const un = () => avancerPartie(P, 1), jeton = () => attendreJeton(m, n => soumettreJoueur(P, { type: 'rappeler', epingle: n }), un), attente = jeton();
   const c = { type: 'mordre', cible: AZUR, x: r.mord[0], y: r.mord[1] }, vue = trameDe(m), loin = tropLoin(vue, c), S = essayer(P, c, duree);

@@ -148,7 +148,8 @@ test('164 (h), en vraie partie (Premier contact, graine 1) : à la pause, un flo
   const F = [22, 57], b = bancPartie({ tic: 400 }), en = (p, [x, y]) => p.epingles().find(e => e[1] === x && e[2] === y); b.ordre('dabord'); b.clic(F); b.ordre('tenir'); b.clic(F); b.clic([30, 80]); b.jouer(80);
   const e = en(b, F); assert.deepEqual([e[3], b.premiere()], [true, e[0]], JSON.stringify(b.soumis));
   // l'épingle d'un Appel au sol que le corps atteint, le temps que la règle la lève : [Tenir] y garde le bras
-  const S = [30, 30], c = bancPartie({ tic: 300 }); c.clic([30, 80]); c.ordre('dabord'); c.clic(S); c.jouer(3); const n = en(c, S)[0]; assert.equal(c.premiere(), n);
+  // (S valait [30, 30], sur l'odeur du flocon proche : depuis la décision 161 k cet Appel suit l'odeur et son épingle s'en va)
+  const S = [14, 72], c = bancPartie({ tic: 300 }); c.clic([30, 80]); c.ordre('dabord'); c.clic(S); c.jouer(3); const n = en(c, S)[0]; assert.equal(c.premiere(), n);
   for (let t = 0; t < 1600 && c.vue.proprio[S[1] * c.vue.W + S[0]] !== 1; t++) c.jouer(1);
   assert.ok(en(c, S), 'le corps y est, l\'épingle aussi'); c.ordre('tenir'); c.clic(S); assert.deepEqual([c.soumis.at(-1), c.message()], [devenirTenir(n, S), 'dabordOte']); c.jouer(70); assert.deepEqual([en(c, S)?.[3], c.premiere()], [false, 0]);
 });
