@@ -1136,7 +1136,8 @@ export function creerControle({
   // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat. (163 a) `tout` : la
   // sélection avant sansRivale, dont la rivale à l'aimant garde sa puce sur la feuille de ton corps, plus près du doigt.
   function ouvrirSous(sx, sy, w, sel, tout = sel) {
-    if (loupeOuverte(sel, camera.echelle)) {
+    // (S1-2c3, 161 e) la croix vise une cellule, sans aimant : rien à grossir ; sous elle, la loupe se rouvrait à chaque Entrée, sans issue
+    if (genre !== 'croix' && loupeOuverte(sel, camera.echelle)) {
       const r = LOUPE_RAYON;
       loupe = { x: sx, y: sy, cx: Math.min(Math.max(sx, r), Math.max(r, camera.largeurEcran - r)), cy: Math.min(Math.max(sy, r), Math.max(r, camera.hauteurEcran - r)),
         rayon: r, facteur: facteurLoupe(camera, j2), candidats: sel.candidats.map(puceDe) };
