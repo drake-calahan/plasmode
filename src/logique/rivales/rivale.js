@@ -96,6 +96,7 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
  */
 export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100, sources: 2, cote: 3 });
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
+const V171 = Number(process.env.V171 ?? 0);
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
 // la coupe du gué du Lichen (lot R3 du J3, partie 2 § 2.3) : la marque de sa ligne de télégraphe (acte, sans emploi pour
@@ -290,6 +291,7 @@ function calculerCandidats(monde, o) {
   const pacte = sousPacte(monde, o);
   // (décision 171 c : servie, elle garde un Appel de côté pour une riposte)
   const garde = reglee && !faim && jetonsDisponibles(org) < 2 && servie(monde, org, corps);
+  let chezElle = 0;
   // Appels
   if (libre && !garde && notionOuverte(monde, 'appel')) {
     const Gs = monde.etat.gisements, I = E.intentions;
@@ -299,6 +301,7 @@ function calculerCandidats(monde, o) {
       if (f.epuise || !gisementRevele(monde, k, org) || !(f.reste > 0)) continue;
       let pris = false;
       for (let a = 0; a < I.length; a++) if (monde.gisement[I[a].y * L + I[a].x] === k) { pris = true; break; }
+      if (V171 && reglee && (pris || sousElle(monde, f, o, corps) > CONDUITE.bouchee) && deSonCote(monde, org, f.x, f.y)) chezElle++;
       if (pris || (reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o)) || (pacte && tient(monde, f, 1))) continue;
       // (décision 162 c) elle y mange encore un peu, ou plus : sa cellule pleine la plus proche du centre, hors de son corps
       if (reglee && tient(monde, f, o)) {
@@ -333,7 +336,7 @@ function calculerCandidats(monde, o) {
       const f = Gs[k]; if (f.epuise || gisementRevele(monde, k, org) || st[k] === 1) continue;
       const t = tache(monde, k, T.t); if (t.cx < 1 || t.cy < 1 || t.cx >= L - 1 || t.cy >= monde.H - 1) continue;
       const i = t.cy * L + t.cx; if (mur[i] || distanceRivale(monde, i) === Infinity) continue;
-      if (reglee && dejaAppele(I, t.cx, t.cy)) continue;
+      if (reglee && dejaAppele(I, t.cx, t.cy)) { if (V171 && deSonCote(monde, org, t.cx, t.cy)) chezElle++; continue; }
       ajouter(T, G.appelFlair, k, t.cx, t.cy, i); nt++;
     }
   }
@@ -407,6 +410,7 @@ function calculerCandidats(monde, o) {
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
   // (décision 171 a) un Appel de l'autre sur un flocon de son côté la presse comme la faim
   if (reglee && (faim || (!servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);
+  if (V171 && reglee && chezElle < (V171 === 1 ? 9 : 2)) dAbordChezElle(monde, org, T);
   // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
   // ses parts, son prix la somme de leurs prix
   if (T.n < CANDIDATS_MAX && candidatRaid(monde, o, T.candidats[T.n], g, jetonsDisponibles(org))) { const c = T.candidats[T.n++]; utiliteDans(c, g, w); }
@@ -519,6 +523,13 @@ function servie(monde, org, corps) {
   const Gs = monde.etat.gisements; let n = 0;
   for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0 && sousElle(monde, Gs[k], org.id, corps) > CONDUITE.bouchee) n++;
   return n >= CONDUITE.sources;
+}
+function deSonCote(monde, org, x, y) { const d = monde.etatJ2.lieu.departJoueur; if (d === undefined) return false; const ux = d.x - x, uy = d.y - y; return loinDuCoeur(monde, org, x, y) < ux * ux + uy * uy; }
+const vaManger = c => c.genre === G.appelGisement || c.genre === G.appelFlair;
+function dAbordChezElle(monde, org, T) {
+  let vu = false;
+  for (let a = 0; a < T.n && !vu; a++) { const c = T.candidats[a]; vu = vaManger(c) && c.U > 0 && deSonCote(monde, org, c.x, c.y); }
+  if (vu) for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (vaManger(c) && c.U > 0 && !deSonCote(monde, org, c.x, c.y)) c.U = 0; }
 }
 // (décision 171 a) le joueur appelle-t-il sur un flocon de son côté à elle : à CONDUITE.cote cellules ou moins du flocon, plus près d'un de ses
 // cœurs que de l'endroit d'où il est parti ? Elle ne lit que ce qu'elle a vu (J2-12 e) : l'épingle et le flocon ; jamais où est son cœur à lui, son
