@@ -36,7 +36,7 @@ const MUTATIONS = [
   ['D4b', 'le bandeau d\'Azur sur une épingle', LE, 'for (let k = 0; k < s.epingles.length; k++) { const o = s.epingles[k]; if (azurCoupe', 'for (let k = 0; k < 0; k++) { const o = s.epingles[k]; if (azurCoupe', etiquettes],
   ['D4c', 'le bandeau d\'Azur sur un flocon', LE, 'if (azurCoupe(E, o.x - r, o.y - r, o.x + r, o.y + r)) return true;', '', etiquettes],
   ['D4d', 'le bandeau d\'Azur sur le combat', LE, 'if (azurCoupe(E, x0, y0, p.x + d, p.y + d)) return true;', '', etiquettes],
-  ['D4e', 'les mots du ressenti sur un flocon', RE, 'const couvre = (o, p, lieu, propre) => evites.some(', 'const couvre = (o, p, lieu, propre) => false && evites.some(', etiquettes],
+  ['D4e', 'les mots du ressenti sur un flocon', RE, '  for (let k = 0; k < K.evites.length; k++) { const q = K.evites[k]; if (coupent(o, q) && !(propre', '  for (let k = 0; k < 0; k++) { const q = K.evites[k]; if (coupent(o, q) && !(propre', etiquettes],
   ['D5a', 'une part déliée vaut le corps du joueur', IN, 'return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 ? 0 : 1;', 'return 1;', arrivee],
   ['D5b', 'une épingle atteinte ne dit pas le trou qui reste', RE, 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);', 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) ;', arrivee],
   ['D5c', 'un trou comblé reste dit', RE, 'if (o === null) L.splice(k, 1); else', 'if (o !== null)', arrivee],

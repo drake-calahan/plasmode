@@ -41,8 +41,8 @@ const MUTATIONS = [
   ['E7', '« affame » d\'un cœur qui ne mangeait déjà plus', NO, 'return !meurt(coeur) && coeurMange(vue, coeur, RIEN, false) &&', 'return !meurt(coeur) &&', ecran],
   ['E8', 'une diagonale fermée laisse passer', NO, 'if (u !== 0 && v !== 0 && (ferme(y * W + a) || ferme(b * W + x))) continue;', '', ecran],
   ['E9', 'une annonce parée dans l\'ombre', RS, 'type === EVENEMENTS.annonceTombee && a2 >= 0 && vue.revele[a2] === 1', 'type === EVENEMENTS.annonceTombee && a2 >= 0', ecran],
-  ['E10', '« mordues » sans Morsure', RS, 'parElle = parElle || presDe(siennesPosees, x, y);', 'parElle = true;', ecran],   // (motif revu, S1-2e : « mordues » ne se dit que du côté que la Morsure mord ; ici le tien, l'autre est U10 de mutations-s2e)
-  ['E11', 'une Morsure annoncée compte pour posée', RS, 'T[b + 1] === GENRES_INTENTION.morsure && T[b + 5] < 0', 'T[b + 1] === GENRES_INTENTION.morsure', ecran],
+  ['E10', '« mordues » sans Morsure', RS, 'parElle = parElle || face.mord;', 'parElle = true;', ecran],   // (motif revu, S1-2e : « mordues » ne se dit que du côté que la Morsure mord ; ici le tien, l'autre est U10 de mutations-s2e)
+  ['E11', 'une Morsure annoncée compte pour posée', RS, ' || T[b + 5] >= 0 || ', ' || ', ecran],
   ['E12', 'la première faim tue au carnet', CA, 'vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1', 'false', ecran],
   ['E13', 'la carte oublie les flocons d\'avant', VE, 's.flocons |= vue.vivres[VI_FLOCONS];', 's.flocons = vue.vivres[VI_FLOCONS];', ecran],
   ['E14', 'la carte garde la ligne d\'avant', FI, 'if (azur.serie === 0) return repas(azur.flocons ?? 0);', "if (azur.serie === 0) return 'Azur a toujours gardé un flocon.';", ecran],

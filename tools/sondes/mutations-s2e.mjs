@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche S1-2e, « les causes » (décision 172 c, cahier du J3, § 0.54 ; docs/v2/s1/lot-s1-2e.md), sur le modèle de
-// mutations-s2c2.mjs ; D : les mots de la décision 181. Relevé : docs/v2/s1/releves/s2e-mutations.jsonl.
+// mutations-s2c2.mjs ; D : les mots de la décision 181 ; E : la décision 184. Relevé : docs/v2/s1/releves/s2e-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-s2e.mjs <copie> [--json] [--seules=P1,R4,…]
 //         node tools/sondes/mutations-s2e.mjs <dépôt> --verifier [--json]
@@ -13,8 +13,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', CP = 'src/logique/coupe.js', TA = 'src/logique/trame.js', HU = 'src/interface/hud.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js';
 const LU = 'src/interface/lumiere-lame.js', OF = 'src/interface/offre.js', BA = 'src/interface/barre.js', CT = 'src/interface/controle.js', J2 = 'src/interface/ecran-j2.js', VE = 'src/interface/vue-ecran.js';
-const EV = 'src/interface/textes/eveil.js', TR = 'src/interface/textes/ressenti.js', OR = 'src/interface/textes/ordres.js';
-const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], captures = ['tests/captures-s2e.test.mjs'];
+const EV = 'src/interface/textes/eveil.js', TR = 'src/interface/textes/ressenti.js', OR = 'src/interface/textes/ordres.js', PO = 'src/interface/portee-morsure.js';
+const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], causes = ['tests/causes-184.test.mjs'], captures = ['tests/captures-s2e.test.mjs'];
 const large = ['tests/lentilles.test.mjs', 'tests/etiquettes-163.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -34,7 +34,7 @@ const MUTATIONS = [
   // L : la Lame montre où elle coupe (point 2)
   ['L1', 'tout le sol s\'éclaire', LU, 'if ((porteeLame[i] & ZONE) === 0 || proprio[i] === PROPRIO_MUR) continue;', 'if (proprio[i] === PROPRIO_MUR) continue;', lame],
   ['L2', 'les cellules d\'Azur se confondent avec le sol', LU, 'F[n++] = q === PROPRIO_LIBRE ? 0 : 1;', 'F[n++] = 0;', lame],
-  ['L3', 'la zone s\'éclaire sans Appel libre', LU, ' || vue.jetons[JE_LIBRES] <= 0', '', lame],
+  ['L3', 'la zone s\'éclaire sans Appel libre', LU, 'if (vue.porteeLame === undefined || vue.jetons[JE_LIBRES] <= 0) return;', 'if (vue.porteeLame === undefined) return;', lame],
   ['L4', 'l\'écran arme la Lame et n\'éclaire rien', J2, 'if (etat !== null && etat !== undefined && etat.lame === true) tracerLumiereLame(ctx, vue, camera, d.e);', '', lame],
   ['L5', 'la zone oublie le bras d\'une Morsure', CP, 'couloir[i] !== 0 ? chez | PL_BRAS : ', '', lame],
   ['L6', 'un trait qui passe sur un mur est promis', CP, 'sortie[i] = mur[i] ? PL_BOUT : chez;', 'sortie[i] = chez;', lame],
@@ -46,19 +46,19 @@ const MUTATIONS = [
   ['L12', 'la ligne de refus ne regarde pas s\'il y a un bras', HU, 'e.refus.raison !== RAISONS.horsTerritoire || brasDeMorsure(vue)', 'true', lame],
   ['L13', 'le bouton tait qu\'il n\'y a plus d\'Appel libre', BA, 'const prive = n === \'lame\' && !(libres > 0);', 'const prive = false;', lame],
   ['L14', 'la ligne d\'aide promet « 1 Appel chez une rivale »', OR, 'if (nom === \'lame\' && !(libres > 0)) return', 'if (false) return', lame],
-  ['L15', 'la barre ne reçoit pas le compte des Appels libres', J2, 'vue ? vue.jetons[JE_LIBRES] : 1);', '1);', lame],
+  ['L15', 'la barre ne reçoit pas le compte des Appels libres', J2, 'vue ? vue.jetons[JE_LIBRES] : 1, vue', '1, vue', lame],
   ['L16', 'une Morsure trop jeune range la Lame', CT, ' || morsurePasPrise(raison)', '', lame],
   // U : à qui est ce qui s'use (point 3)
   ['U1', 'les cellules d\'en face ne se comptent plus', RE, 'leurs: haut - fait - miennes', 'leurs: 0', usures],
-  ['U2', 'un reste gris passe pour Azur', RE, 'if (!estReste(vue, j)) face.vif = true;', 'face.vif = true;', usures],
-  ['U3', 'ta Morsure mord tes cellules', RE, 'parElle = parElle || presDe(siennesPosees, x, y);', 'parElle = parElle || presDe(miennesPosees, x, y);', usures],
+  ['U2', 'un reste gris passe pour Azur', RE, 'face.gris += estReste(vue, j) ? 1 : -1;', 'face.gris -= 1;', usures],
+  ['U3', 'ta Morsure mord tes cellules', RE, 'if ((bras[j] & (1 << o)) !== 0) face.mord = true;', 'if (((bras[j] & (1 << o)) | (vue.porteeLame[j] & PL_BRAS)) !== 0) face.mord = true;', usures],
   ['U4', 'ce qui use Azur ne se dit pas « contre toi »', RE, 'contreMoi: face.moi', 'contreMoi: false', usures],
   ['U5', 'une épingle « s\'use dans 0:00 »', TR, '${tics >= 10 ? ` dans ${duree(tics)}` : \'\'}', ' dans ${duree(tics)}', usures],
   ['U6', 'une Route qui s\'use se dit « Ton Appel »', RE, 'const use = sUse ? suse(O[b + OR_RESTE], E[e + EP_TYPE]) : null', 'const use = sUse ? suse(O[b + OR_RESTE]) : null', usures],
   ['U7', 'à l\'étroit, le combat n\'a pas de mot plus court', RE, 'court: combat(dit, true), soi', 'court: combat(dit), soi', usures],
   ['U8', 'sous la lentille Solidité, une cellule d\'Azur est à toi', LE, 'tombeDans(nb[k], vue.proprio[i] === JOUEUR)', 'tombeDans(nb[k])', usures],
   ['U9', 'deux rivales à la fois : la dernière lue est accusée seule', RE, '      face.org = face.org === 0 || face.org === o ? o : -1;\n', '      face.org = o;\n', usures],
-  ['U10', 'les cellules d\'Azur se disent mordues par toi sans Morsure', RE, 'parToi = parToi || presDe(miennesPosees, x, y);', 'parToi = true;', usures],
+  ['U10', 'les cellules d\'Azur se disent mordues par toi sans Morsure', RE, 'parToi = parToi || face.mord;', 'parToi = true;', usures],
   // G : un flocon vide se relie au gain (point 4)
   ['G1', 'le nombre est ce que le flocon donnait, même si le revenu a moins baissé', RE, 'Math.round(Math.min(donnait, revenu - la.revenu))', 'Math.round(donnait)', gain],
   ['G2', 'un flocon vide se dit même sans baisse du revenu', RE, 'if (s < PERTE_FLOCON) return false;', '', gain],
@@ -66,7 +66,7 @@ const MUTATIONS = [
   ['G4', 'tout flocon vide est « de départ »', RE, 'modele.gain.texte = floconVideGain(numero === depart, dx, dy, s);', 'modele.gain.texte = floconVideGain(true, dx, dy, s);', gain],
   ['G5', 'le carnet se tait', RE, 'annonces.push({ cle: \'gain\', texte: ligneFloconVide(numero === depart, dx, dy, s) });', '', gain],
   ['G6', 'un corps qui grandit efface le flocon vide', RE, 'if (p === undefined || (modele.gain.texte !== \'\' && modele.gain.flocon)) return;', 'if (p === undefined) return;', gain],
-  ['G7', 'des veines qui épaississent passent pour des cellules', RE, 'veines > tissu ? veinesEpaissies(s) : corpsGrandi(la.n - p.n, s)', 'corpsGrandi(la.n - p.n, s)', gain],
+  ['G7', 'des veines qui épaississent passent pour des cellules', RE, 'veines > tissu ? veinesEpaissies(Math.round(veines)) : ', '', gain],
   ['G8', 'une hausse que ni l\'un ni l\'autre n\'explique se dit quand même', RE, ' || 2 * (veines + tissu) < s', '', gain],
   ['G9', 'une baisse qui vient du revenu est mise au compte du corps', RE, ' || 2 * s < baisse', '', gain],
   ['G10', 'l\'Économie n\'écrit pas la cause', HU, 'gain !== null && gain.texte !== \'\' ? gain.texte : null', 'null', gain],
@@ -76,13 +76,13 @@ const MUTATIONS = [
   ['R1', 'un reste qui te touche perd son nom au bout de trois pouls', RE, 'const f = touche > 0 ? N + touche + (garde ? N : 0) : t - ne', 'const f = t - ne', usures],
   ['R2', 'un reste que rien ne touche garde son nom', RE, 't - ne <= DUREE_RESTE ? n : 0;', 'n;', usures],
   ['R3', 'le nom saute d\'un reste à l\'autre', RE, 'N + touche + (garde ? N : 0)', 'N + touche', usures],
-  ['R4', 'le combat et le reste disent deux fois la même chose', RE, 'if (!ditReste) for (const o of m.restes ?? []) etiquette(', 'for (const o of m.restes ?? []) etiquette(', usures],
+  ['R4', 'le combat et le reste disent deux fois la même chose', RE, 'if (!ditReste) for (let k = 0; k < m.restes.length', 'for (let k = 0; k < m.restes.length', usures],
   ['R5', 'son temps se dit quand la trame ne le sait pas', RE, 'long = long < 0 || K[c] === 0 || K[c] === CONTACT_SANS_PERTE ? -1 : Math.max(long, K[c]);', 'long = Math.max(long, K[c]);', usures],
-  ['R6', 'la feuille d\'une cellule grise parle d\'Azur entière', HU, 'if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche), ...f.pourquoi];', '', usures],
+  ['R6', 'la feuille d\'une cellule grise parle d\'Azur entière', HU, 'if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x)), ...f.pourquoi];', '', usures],
   ['R7', 'l\'anneau qui montre le reste n\'est pas placé', RE, 's.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) });', '', captures],
-  ['R8', 'il est placé, et n\'est pas tracé', RE, 'for (const o of s.restes ?? []) for (const [c, l] of', 'for (const o of []) for (const [c, l] of', captures],
+  ['R8', 'il est placé, et n\'est pas tracé', RE, 'if (s.restes) for (let k = 0;', 'if (false) for (let k = 0;', captures],
   ['R9', 'une rupture contre un reste accuse Azur', RE, 'reste = souche > 0 && resteAutour(vue, a2);', 'reste = false;', captures],
-  ['R10', 'une rupture contre Azur vivante accuse un reste', RE, 'if (o > JOUEUR && o <= SO_LIGNES && !estReste(vue, j)) return false; }', '}', captures],
+  ['R10', 'une rupture contre Azur vivante accuse un reste', RE, 'n += estReste(vue, j) ? 1 : -1; }', 'n += 1; }', captures],
   ['R11', 'une cellule à toi coupée du cœur passe pour un reste', VE, 'vue.proprio[i] > JOUEUR && vue.proprio[i] !== PROPRIO_MUR && vue.cellules !== undefined', 'vue.cellules !== undefined', usures],
   // C : la flèche du cœur suit son chemin (point 6)
   ['C1', 'le chemin d\'un cœur que la règle retient se publie', CO, 'return affame && irait && vraie ? n : 0;', 'return n;', coeur],
@@ -91,7 +91,7 @@ const MUTATIONS = [
   ['C4', 'la flèche est un trait droit', LE, 'for (let k = 1; k <= n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();', 'ctx.lineTo(f.x1, f.y1); ctx.stroke();', coeur],
   ['C5', 'l\'étiquette ne dit pas qu\'il a faim', EV, '\'Ton cœur a faim : il part vers ce qui te nourrit\'', '\'Ton cœur → ce qui te nourrit\'', mots],
   ['C6', 'avant son premier pas non plus', EV, '`${affame ? \'Ton cœur a faim : il\' : \'Peu de sucre arrive ici : ton cœur\'} part dans', '`Ton cœur part dans', coeur],
-  ['C7', 'au téléphone, l\'étiquette longue déborde', LE, 'if (n > 0 && 3 * f.l > 2 * camera.largeurEcran) {', 'if (false) {', coeur],
+  ['C7', 'au téléphone, l\'étiquette longue déborde', LE, '(repu || 3 * f.l > 2 * camera.largeurEcran)', 'repu', coeur],
   ['C8', 'une flèche d\'un pas est trop courte pour se voir', LE, 'if (n < FLECHE_MIN) {', 'if (false) {', large],
   ['C9', 'l\'étiquette sans place n\'essaie pas l\'autre côté du chemin', LE, 'for (let k = 0; k < 5; k++) {\n    f.x = x; f.y = (k & 1)', 'for (let k = 0; k < 0; k++) {\n    f.x = x; f.y = (k & 1)', large],
   // V : ce que les captures de la vraie page ont montré
@@ -101,18 +101,42 @@ const MUTATIONS = [
   ['V4', 'un corps qui coûte plus s\'écrit en rouge', HU, 'm.bandeau.economie.causeAlerte = gain !== null && gain.flocon === true;', 'm.bandeau.economie.causeAlerte = gain !== null;', captures],
   ['V5', '« Tronc » couvre la flèche du cœur en marche', LE, 'liste[n++] = B[k]; }', 'n += 0; }', captures],
   ['V6', 'au téléphone, la flèche du cœur couvre le nombre d\'un combat', LE, 'if (s.fleche && s.fleche.trait) { const B = boitesDuTrajet(s.fleche); for (let k = 0; k < s.fleche.pas; k++) boite(B[k].x, B[k].y, B[k].l, B[k].h); }', '', captures],
-  ['V7', 'sans place libre, un mot couvre la flèche plutôt qu\'un flocon', RE, 'rang === 1 ? !surTrajet(o) : !couvre', 'rang === 1 ? true : !couvre', captures],
+  ['V7', 'sans place libre, un mot couvre la flèche plutôt qu\'un flocon', RE, '(rang === 1 && coupeUne(o, K.evites, K.nTrajet)) || ', '', captures],
   // D : les trois mots de la décision 181 (a, b, c)
   ['D1', '« a faim » se dit de tout cœur en route', LE, '(affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS)', 'TEXTE_FAIM_VERS', mots],
   ['D2', 'avant son premier pas aussi', RE, 'etiquetteDepart(m, affame)', 'etiquetteDepart(m)', mots],
   ['D3', 'au téléphone aussi', LE, 'f.court = affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;', 'f.court = COEUR_FAIM_COURT;', mots],
   ['D4', 'la première faim annonce un départ qui n\'a pas lieu', VE, '    if (C[c + CO_FAIM] < 2) return null;\n', '', mots],
   ['D5', 'la deuxième se tait aussi', VE, 'if (C[c + CO_FAIM] < 2) return null;', 'if (C[c + CO_FAIM] < 3) return null;', mots],
-  ['D6', 'une dépense garde son signe dans l\'aperçu', EV, 'depense = t => t.k === 1 || t.k === 2;', 'depense = () => false;', mots],
+  ['D6', 'une dépense garde son signe dans l\'aperçu', EV, 'depense: k === 1 || k === 2', 'depense: false', mots],
   ['D7', 'une dépense qui baisse se dit « de plus »', EV, 't.x > 0 ? \'moins\' : \'plus\'', 't.x > 0 ? \'plus\' : \'moins\'', mots],
-  ['D8', 'les Pertes gardent leur signe', EV, 't.k === 1 || t.k === 2', 't.k === 1', mots],
+  ['D8', 'les Pertes gardent leur signe', EV, 'depense: k === 1 || k === 2', 'depense: k === 1', mots],
   ['D9', 'à l\'étroit, le départ n\'a pas de mot plus court', RE, 'court: affame ? null : departCourt(m)', 'court: null', mots],
-  ['D10', '« effet : Entretien : »', EV, 'l.length > 0 && depense(l[0]) ? \'\' : \'effet : \'', '\'effet : \'', mots],
+  ['D10', '« effet : Entretien : »', EV, 'l.length > 0 && l[0].depense ? \'\' : \'effet : \'', '\'effet : \'', mots],
+  // E : la décision 184, ce que la contre-épreuve a trouvé (docs/v2/s1/contre-s1-2e.md) ; E18 à E23 : ses sabotages X1, X12, X13, X15, X17 et X19, qui survivaient
+  ['E1', 'une Morsure posée mord toute cellule qui te touche, son bras ou non', RE, 'if ((vue.porteeLame[j] & PL_BRAS) !== 0) face.mord = true;', 'face.mord = true;', causes],
+  ['E2', 'la Morsure d\'une rivale mord dès qu\'elle est posée, avant la fin du pouls', RE, 'if (!neuve || vue.tic % POULS !== POULS - 1) return;', 'if (!neuve) return;', causes],
+  ['E3', 'une Morsure seulement annoncée mord déjà (X10)', RE, ' || T[b + 5] >= 0 || ', ' || ', causes],
+  ['E4', 'le bras d\'une rivale est celui du joueur', PO, 'if (tracer(vue, de, x, y))', 'if (tracer(vue, JOUEUR, x, y))', causes],
+  ['E5', 'l\'aperçu d\'une Poussée tait son prix', HU, 'c.type === \'pousser\' ? effetPoussee', 'c.type === \'poussee\' ? effetPoussee', causes],
+  ['E6', 'autant de grises que de vives : une rupture se dit d\'un reste', RE, 'return n > 0;', 'return n >= 0;', causes],
+  ['E7', 'une seule cellule grise, et le combat se dit contre un reste', RE, 'face.gris += estReste(vue, j) ? 1 : -1;', 'face.gris += estReste(vue, j) ? 1 : 0;', causes],
+  ['E8', 'un combat des deux côtés se dit contre un reste (X9)', RE, 'reste = face.gris > 0 && miennes === haut - fait;', 'reste = face.gris > 0;', causes],
+  ['E9', '« Tes veines ont épaissi » porte aussi la part du tissu', RE, 'veinesEpaissies(Math.round(veines))', 'veinesEpaissies(Math.round(veines + tissu))', causes],
+  ['E10', '« Ton corps a grandi » porte aussi la part des veines', RE, 'corpsGrandi(la.n - p.n, Math.round(tissu))', 'corpsGrandi(la.n - p.n, Math.round(veines + tissu))', [...causes, ...gain, ...captures]],
+  ['E11', 'la Lame dit « Passe par la lumière » quand ton corps seul est éclairé', LU, 'proprio[i] > JOUEUR && proprio[i] !== PROPRIO_MUR) return true;', 'proprio[i] >= JOUEUR && proprio[i] !== PROPRIO_MUR) return true;', causes],
+  ['E12', 'un reste use toujours ce qui le touche', RE, 'perd = perd || (K[j] > 0 && K[j] !== CONTACT_SANS_PERTE);', 'perd = true;', causes],
+  ['E13', 'la feuille d\'un reste aussi', HU, 'phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x))', 'phraseReste(r.souche)', causes],
+  ['E14', 'chaque place essayée refait ses objets', RE, 'const dx = LIEUX[2 * k], dy = LIEUX[2 * k + 1];', 'const [dx, dy] = [...LIEUX].slice(2 * k, 2 * k + 2);', ['tests/ecran-allocations.test.mjs']],
+  ['E15', 'le mot d\'un reste se pose sur la flèche du cœur en marche', RE, 'const dernier = genre === \'reste\' ? 1 : 2;', 'const dernier = 2;', captures],
+  ['E16', 'un cœur repu en marche n\'a pas de mot', LE, '      if (f.texte !== \'\') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d', '      if (f.texte !== \'\' && !f.repu) texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d', causes],
+  ['E17', 'un cœur repu porte le mot long', LE, 'if (n > 0 && (repu || 3 * f.l', 'if (n > 0 && (3 * f.l', causes],
+  ['E18', 'un cœur se dit en marche dès la deuxième faim (X1)', CO, 'affame = H.faim >= 3, essai', 'affame = H.faim >= 2, essai', causes],
+  ['E19', 'un reste neuf passe avant celui qui te touche (X12)', RE, 'touche > 0 ? N + touche + (garde ? N : 0)', 'touche > 0 ? touche + (garde ? N : 0)', causes],
+  ['E20', 'une Morsure qui a pris dit encore « pas encore pris » (X13)', OF, ' || (vue.porteeLame[y * vue.W + x] & PL_BRAS) !== 0) continue;', ') continue;', causes],
+  ['E21', 'le bouton gris conseille toujours le bras d\'une Morsure (X15)', HU, 'texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue))', 'texteRefus(commande, raison, seuilPoussee, true)', causes],
+  ['E22', 'est et sud échangés dans « Ton flocon vers… » (X17)', TR, 'const d = direction(dx, dy); return `Ton flocon', 'const d = direction(dy, dx); return `Ton flocon', causes],
+  ['E23', 'la lumière de la Lame garde le tic d\'avant (X19)', LU, 'M.tic !== vue.tic || ', '', causes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
