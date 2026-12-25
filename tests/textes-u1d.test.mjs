@@ -188,5 +188,6 @@ test('U1d, m4 : la borne de l\'Humeur que l\'écran écrit est celle de la règl
   const m = /\bHUMEUR_BORNE = (\d+)\b/.exec(source);
   assert.ok(m, 'campagne.js : HUMEUR_BORNE');
   assert.equal(HUMEUR_BORNE, Number(m[1]));
-  assert.equal(feuilleRivale({ souche: 2, cellules: 1, humeur: 0, u1: true }).vu[1].endsWith(`au plus + ${m[1]}`), true);
+  // (S1-2c2 : le signe et le chiffre ne se quittent plus ; forme d'avant : `au plus + ${m[1]}`, avec une espace ordinaire)
+  assert.equal(feuilleRivale({ souche: 2, cellules: 1, humeur: 0, u1: true }).vu[1].endsWith(`au plus +\u00a0${m[1]}`), true);
 });
