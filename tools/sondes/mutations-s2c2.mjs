@@ -97,6 +97,18 @@ const MUTATIONS = [
   ['V9', 'et sous la bande de l\'aperçu', HU, 'if (etat.fantome) liste.push(bandeDe(d));', '', captures],
   ['V10', 'un Appel parti reste compté libre', HU, 'm.bandeau, e.enVol | 0);', 'm.bandeau, 0);', captures],
   ['V11', 'un nombre quitte son « S »', A1, '`Azur a faim : plus que ${mange}\\u00a0S`', '`Azur a faim : plus que ${mange} S`', captures],
+  ['V12', 'un nom coupé à demi par un panneau s\'écrit quand même', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePosees(b, liste, n))', captures],
+  ['V13', '« Pont » s\'écrit sur « Tronc »', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePanneaux(b, places))', captures],
+  ['V14', 'un nom couvre la pointe de son voisin, qui n\'a plus de place', HU, '(couvrePointe(b, actives, k, camera) ? 1 : 0)', '0', captures],
+  ['V15', 'les quatre côtés pris, un nom se tait', HU, 'if (c === PLACES_PUCE.length && (choisie >= 0 || !sous)) break;', 'if (c === PLACES_PUCE.length) break;', captures],
+  ['V16', 'les mots de la carte passent sous les puces de la feuille', HU, 'if (etat.feuille && Array.isArray(etat.feuille.puces) && etat.feuille.puces.length > 0) liste.push(d.places.puces);', '', captures],
+  ['V17', 'et sous l\'Objectif', HU, 'if (V.objectif.h > 0) liste.push(V.objectif);', '', captures],
+  ['V18', 'et sous la Menace', HU, 'if (V.menace.h > 0) liste.push(V.menace);', '', captures],
+  ['V19', 'au portrait, « Azur va dévorer », sans plus', J2, 'm.menace.genre === \'sort\' && d.portrait && !d.panneaux', 'false', captures],
+  ['V20', 'un refus s\'écrit sur cette plaque', HU, 'd.alerte ? d.alerte.y + d.alerte.h + ECART : 100', '100', captures],
+  ['V21', 'au portrait, « Ton cœur ne reçoit rien » s\'écrit sur « Sort d\'Azur »', LE, 'if (annonces.length > 0) cederAuxAnnonces(sortie, annonces, echelle);', '', captures],
+  ['V22', 'une étiquette sans place reste sous la feuille', LE, 'if (ecarter(E, F, n, AUCUNE_BOITE, pas) && !sousPlace(E, eviter)) F[n++] = E;', 'if (ecarter(E, F, n, AUCUNE_BOITE, pas)) F[n++] = E;', captures],
+  ['V23', 'les panneaux ne se mesurent pas pour les mots de la carte', HU, 'm.motsCarte = etiquettes.length > 0;', 'm.motsCarte = false;', captures],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
