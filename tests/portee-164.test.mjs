@@ -2,6 +2,7 @@
 // une fois bien visées, prenaient un Appel et ne changeaient rien : son corps n'y touchait pas Azur. L'aperçu le lit dans la trame, avec
 // la portée vraie de la règle (src/logique/intention.js, tracerCouloir : le couloir va de la cellule du corps la plus proche à la cible,
 // à PORTEE_MORSURE cellules au plus de ce chemin ; contact.js, demandeContact : seule y mord une cellule qui touche la rivale).
+// Et (décision 168 b, D2 de contre-164.md) un bout délié qui touche Azur le dit autrement.
 // Module : src/interface/portee-morsure.js ; mesures : tools/sondes/ordre-164.mjs (critère 164-2) ; mutations : tools/sondes/mutations-164.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,9 +16,13 @@ import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
 import { RATES, vueRatee, vueDe, doigt, NOTIONS } from './aides/viser-163.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { creerDocument, chercher } from './aides/dom.mjs';
+import { creerMonde, soumettre, avancer } from '../src/logique/monde.js';
+import { installerRegles } from '../src/logique/regles.js';
+import { creerCorps, naitre } from '../src/logique/corps.js';
+import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 
 const module = () => import('../src/interface/portee-morsure.js');
-const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici';
+const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici', DELIE = 'Ce bout est délié. Recouds-le d\'abord.';
 // une carte de 24 × 14, le bord en pierre, les lignes données en haut
 const BORD = '#'.repeat(24), carte = lignes => [BORD, ...Array.from({ length: 12 }, (_, k) => `#${(lignes[k] ?? '').padEnd(22, '.')}#`), BORD];
 const vueCarte = (lignes, coeur, { tic = 600, libres = 2, epingles = [] } = {}) => {
@@ -103,7 +108,8 @@ test('164 b : [Appel jusqu\'ici] appelle ton corps sur la cellule libre la plus 
     const f = r.hud().fantome;
     if (f.appelJusquici === undefined) { assert.equal(r.ctl.bouton('appelJusquici'), false, 'au contact, ce bouton n\'existe pas'); continue; }
     dits++;
-    assert.equal(f.texte, LOIN, e.nom);
+    // (refondu, décision 168 b : à 2:37, le bout le plus proche de la cible est délié, et sa peau touche celle d'Azur. Forme d'avant : LOIN pour les quatre)
+    assert.equal(f.texte, e.nom === 'graine 13, 2:37' ? DELIE : LOIN, e.nom);
     const attendu = cibleAppelJusquici(w, c);
     assert.equal(r.ctl.bouton('appelJusquici'), true);
     assert.deepEqual(r.soumis, [{ type: 'appeler', ...attendu }], `${e.nom} : un Appel, pas de Morsure`);
@@ -150,4 +156,61 @@ test('164 b : à l\'écran, les deux boutons dans l\'ordre, assez grands pour un
     montre({ nom: 'Morsure', texte: 'Morsure · …', confirmer: 'Confirmer', inactif: false });
     assert.equal(appel.hidden, true); assert.equal(confirmer.textContent, 'Confirmer'); assert.equal(actes.style.display, 'flex');
   }
+});
+
+// ---- Décision 168 (b) (cahier, § 0.50) et D2 de contre-164.md : une part détachée touche Azur à l'image. L'aperçu disait « ton corps ne la
+// touche pas ici », ce qu'on voit faux ; et la phrase décidée, « Ce bout est délié : il ne mord pas. Recouds-le d'abord. », est fausse par sa
+// moitié : la règle ne lit jamais la liaison au cœur (contact.js, demandeContact), un bout délié mord tant qu'il a du S. L'écran dit donc ce qui
+// est vrai, « Ce bout est délié. Recouds-le d'abord. », jusqu'à ce que le directeur choisisse (docs/v2/s1/lot-164.md).
+
+test('D2 (contre-164.md), la règle : un bout délié mord tant qu\'il a du S — l\'écran ne peut pas dire « il ne mord pas »', () => {
+  const jouer = (mord, phi) => {
+    const m = creerMonde({ largeur: 60, hauteur: 40, graine: 1, notions: ['appel', 'coupe', 'morsure'] });
+    installerRegles(m, { structures: false }); m.etat.acte = 1;
+    const j = creerCorps(m, { nom: 'joueur', joueur: true }), a = creerCorps(m, { nom: 'azur' }), W = m.L;
+    a.etatJ2.souche = 2; a.etatJ2.rivale = true;
+    const bloc = (o, x0, n) => { for (let y = 18; y < 18 + n; y++) for (let x = x0; x < x0 + n; x++) naitre(m, o, y * W + x, 1); };
+    bloc(j, 4, 5); bloc(j, 25, 3); bloc(a, 28, 5); placerCoeur(m, j, 20 * W + 6); placerCoeur(m, a, 20 * W + 31); composerCorps(m); m.tic = 50;
+    const bout = [18, 19, 20].flatMap(y => [25, 26, 27].map(x => y * W + x)), delie = () => bout.every(i => m.proprio[i] === 1 && m.corps[i] !== m.corps[20 * W + 6]);
+    for (let i = 0; i < m.N; i++) if (m.proprio[i] === 2) j.revele[i] = 1;
+    for (const i of bout) m.phi[0][i] = phi;
+    if (mord) soumettre(m, { type: 'mordre', cible: 2, x: 29, y: 19, org: 1 });
+    assert.ok(delie(), 'aucun cœur ne le tient');
+    for (let t = 0; t < 50; t++) { avancer(m); m.evenements.length = 0; }   // (le couloir d'une Morsure se trace à la fin du pouls, au tic 59)
+    assert.ok(delie(), 'ni à la fin'); return j.etatJ2.evolution.morsure;
+  };
+  assert.ok(jouer(true, 3) > 1, 'il prend du S à Azur'); assert.equal(jouer(false, 3), 0, 'le témoin : sans Morsure, rien');
+  assert.equal(jouer(true, 0), 0, 'à sec, il ne mord pas');
+});
+
+test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu et la question disent « Ce bout est délié. Recouds-le d\'abord. », jamais « ton corps ne la touche pas ici » ni « il ne mord pas »', async () => {
+  const { tropLoin } = await module(), options = { disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] };
+  const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
+  const cas = [
+    ['un bout délié la touche, ton corps est loin', ['', '1111...1122222'], [1, 2], [10, 2], DELIE],
+    // (refondu : la décision dit « touchée à l'image ». Deux peaux se touchent à l'écran à PORTEE_PEAU cellules l'une de l'autre, 2,25, une cellule
+    // libre entre elles. Forme d'avant : « un bout délié à une cellule d'elle : personne ne la touche », LOIN : l'aperçu contredisait l'image)
+    ['un bout délié à une cellule d\'elle : à l\'image, il la touche', ['', '1111...11.2222'], [1, 2], [11, 2], DELIE],
+    ['un bout délié à un pas de cavalier d\'elle, comme à 2:37', ['', '1111....2222', '......1'], [1, 2], [9, 2], DELIE],
+    ['un bout délié à deux cellules d\'elle : rien ne la touche', ['', '1111..11..2222'], [1, 2], [11, 2], LOIN],
+    ['une pierre entre le bout délié et elle', ['........#', '1111..11#2222', '........#'], [1, 2], [10, 2], LOIN],
+    ['un coin de pierre entre le bout délié et elle (mutation F21)', ['', '1111...1.#', '........#2222'], [1, 2], [10, 3], LOIN],
+    ['ton corps en est aussi près que le bout délié', ['', '1111.2222', '', '......1'], [1, 2], [6, 2], LOIN],
+    ['un bout délié la touche, mais loin du chemin de la Morsure', ['1111.22222222', '............2', '............2', '............2', '............2', '...........12', '...........11'], [1, 1], [6, 1], LOIN],
+    ['un bout délié par le coin que la pierre ferme', ['', '1111.11.', '.......1#', '.......#2222'], [1, 2], [9, 4], LOIN],
+    ['sans un cœur, tout est délié', ['', '11112222'], null, [5, 2], DELIE],
+  ];
+  for (const [nom, lignes, coeur, [x, y], dit] of cas) {
+    const v = vueCarte(lignes, coeur), f = lire(v, mordre(x, y));
+    assert.equal(v.proprio[y * v.W + x], 2, nom); assert.equal(tropLoin(v, mordre(x, y)), true, nom);
+    assert.deepEqual(f, { nom: 'Morsure', texte: dit, appelJusquici: 'Appel jusqu\'ici', confirmer: 'Mordre quand même', inactif: false }, nom);
+  }
+  // ton corps et un bout délié la touchent tous les deux : rien ne change
+  const deux = vueCarte(['', '11112222', '....11'], [1, 2]);
+  assert.equal(lire(deux, mordre(5, 2)).confirmer, 'Confirmer');
+  // la question « Remplacer quelle épingle ? » le dit aussi, avant qu'il en lève une
+  const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }], q = (l, x) => questionDe(vueCarte(l, [1, 2], { libres: 0, epingles }), mordre(x, 2), undefined).annonce;
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton libre dans 1 pouls »)
+  assert.equal(q(cas[0][1], 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 1 pouls');
+  assert.ok(q(cas[1][1], 11).startsWith(DELIE)); assert.ok(q(cas[3][1], 11).startsWith(LOIN));
 });

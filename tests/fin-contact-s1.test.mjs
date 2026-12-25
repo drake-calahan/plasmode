@@ -54,6 +54,7 @@ test('159 (b) : dévoré par Azur, la carte le dit, avec la durée de la règle 
   assert.notEqual(carte('plusDeCellule', [{}, { ev: [['devore', F.JOUEUR, 3]] }]).titre, 'Cœur dévoré');
 });
 
+const COMPTE = 'Ce qui a compté : tu tiens un flocon, Azur aucun. Elle n\'avait plus de quoi manger.';
 test('159 (b) : le temps écoulé, la carte dit jusqu\'où tu es allé : jamais, k s sur 6 par le siège ou par la pression', () => {
   const l = trames => { const c = carte('finDatee', trames); assert.equal(c.titre, 'Temps écoulé'); assert.equal(c.lignes.length, 2); assert.equal(c.lignes[1], POUR_GAGNER); return c.lignes[0]; };
   assert.equal(l([{ k: 0, siege: false }, { k: 0, siege: false }]), JAMAIS);
@@ -72,14 +73,16 @@ test('159 (b) : Azur a été à ta merci, puis ne l\'a plus été : son cœur mo
 });
 
 test('160 (j) : la carte de victoire dit pourquoi Azur était à merci — sans flocon, ou son cœur pressé — puis ton choix ; sans plus une cellule, la ligne d\'avant', () => {
-  const l = trames => { const x = carte('objectif', trames).lignes; assert.equal(x.length, 1); return x[0]; };
+  // (refondu, décision 165 b : une victoire par la faim dit aussi ce qui a compté, une seconde ligne ; ici, ton flocon tenu. Les autres n'en ont
+  // qu'une. Forme d'avant : « assert.equal(x.length, 1) » pour toutes)
+  const l = (trames, faim) => { const x = carte('objectif', trames).lignes; assert.deepEqual(x.slice(1), faim ? [COMPTE] : []); return x[0]; };
   const suite = siege => [1, 2, 3, 4, 5, 6].map(k => ({ k, siege })), choix = t => ({ k: 6, ev: [[t, 2, F.JOUEUR]] });
-  assert.equal(l([...suite(true), choix('epargne')]), 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.');
-  assert.equal(l([...suite(true), choix('devore')]), 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as dévorée.');
+  assert.equal(l([...suite(true), choix('epargne')], true), 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.');
+  assert.equal(l([...suite(true), choix('devore')], true), 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as dévorée.');
   assert.equal(l([...suite(false), choix('epargne')]), 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.');
-  assert.match(l([{ k: 8, siege: true, pas: 8 }, { ...choix('epargne'), pas: 8 }]), /restée 8 s/, 'le nombre vient de la règle (VO_PAS)');
+  assert.match(l([{ k: 8, siege: true, pas: 8 }, { ...choix('epargne'), pas: 8 }], true), /restée 8 s/, 'le nombre vient de la règle (VO_PAS)');
   // la plus longue suite d'un compte manqué ne dit pas la voie de la merci : la dernière, menée au bout, la dit
-  assert.match(l([{ k: 4, siege: false }, { k: 0, siege: false }, ...suite(true), choix('epargne')]), /sans flocon/);
+  assert.match(l([{ k: 4, siege: false }, { k: 0, siege: false }, ...suite(true), choix('epargne')], true), /sans flocon/);
   assert.equal(l([...suite(true), { k: 0, reste: 0, ev: [['organismeMort', 2, 0]] }]), 'Azur n\'a plus de cellule.');
   // un compte que l'écran n'a pas vu mené au bout : aucune voie inventée
   assert.equal(l([{ k: 3 }, { ...choix('epargne'), k: 3 }]), 'Tu as épargné Azur.');
@@ -87,7 +90,7 @@ test('160 (j) : la carte de victoire dit pourquoi Azur était à merci — sans 
 
 test('159 (b) : une victoire et un lieu sans suivi gardent leurs lignes', () => {
   const s = creerSuiviAzur(); suivreAzur(trame({ k: 6 }), s); suivreAzur(trame({ ev: [['epargne', 2, F.JOUEUR]] }), s);
-  assert.deepEqual(carteFinLieuModele({ rang: rangLieu('contact'), cause: 'objectif', tic: 10, pic: 1, choix: s.choix, azur: s }).lignes.slice(3), ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.']);   // (160 j ; avant, « Tu as épargné Azur. »)
+  assert.deepEqual(carteFinLieuModele({ rang: rangLieu('contact'), cause: 'objectif', tic: 10, pic: 1, choix: s.choix, azur: s }).lignes.slice(3), ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', COMPTE]);   // (160 j ; avant, « Tu as épargné Azur. » ; refondu, 165 b : avant, sans la seconde ligne)
   assert.deepEqual(carteFinLieuModele({ rang: rangLieu('contact'), cause: 'objectif', tic: 10, pic: 1, choix: 'epargnee' }).lignes.slice(3), ['Tu as épargné Azur.'], 'sans suivi, la ligne d\'avant');
   assert.equal(carteFinLieuModele({ rang: rangLieu('contact'), cause: 'finDatee', tic: 10, pic: 1 }).lignes[3], 'Azur n\'a été ni épargnée ni dévorée.');
   // (jamais vue : le champ 47 dit le compte, même sans ligne d'Azur au champ 23)

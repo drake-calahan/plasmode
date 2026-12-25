@@ -44,7 +44,8 @@ const MUTATIONS = [
   ['C3', 'le glisser pendant l\'attente est perdu (la feuille du cœur fermée)', 'src/interface/controle.js',
     'consomme = false; if (ouvert()) fermerTout();', 'consomme = ouvert(); if (ouvert()) fermerTout();', ['tests/gestes-acte2.test.mjs']],
   ['H1', 'aperçu du cœur : coût lu en S (sans /1000)', 'src/interface/textes/acte2.js',
-    'coût ${entier(apercu.cout / 1000)} S', 'coût ${entier(apercu.cout)} S', ['tests/feuilles-acte2.test.mjs']],
+    // (S1-2c2, 169 b : le prix se dit avec la durée ; forme d'avant : « coût ${entier(apercu.cout / 1000)} S »)
+    '${entier(cout / 1000)} S', '${entier(cout)} S', ['tests/feuilles-acte2.test.mjs']],
   ['H2', 'fiche de la sortie : seuil ignoré', 'src/interface/textes/acte2.js',
     'Mener le cœur de départ hors de la zone : ${entier(seuil)} pas au départ.', 'Mener le cœur de départ hors de la zone.', ['tests/feuilles-acte2.test.mjs']],
   ['H3', 'ligne d\'autodigestion montrée à 0', 'src/interface/hud.js',

@@ -163,6 +163,8 @@ export const SAT_LAMBEAU = -1;
 export const PROPRIO_LIBRE = 0, PROPRIO_MUR = 255, JOUEUR = 1;
 /** (Décision 164 b) La demi-largeur du couloir d'une Morsure, en cellules : la règle (intention.js, tracerCouloir) et l'écran (src/interface/portee-morsure.js) la lisent ici. */
 export const PORTEE_MORSURE = 3;
+/** Le nombre de cellules qui tiennent un flocon (cahier du J1, § 4.6) : tenue.js les compte, la carte de fin de Premier contact aussi, pour Azur (décision 165 b). */
+export const TENU_MIN = 8;
 /**
  * Champ 5, par cellule : D des 4 arêtes « avant » (VE_D + k), puis Qm du sucre sur les mêmes (VE_QM + k), k dans l'ordre
  * E, S, SE, SO ; Qm signé de la cellule vers la voisine, en S par seconde ; 0 sans arête.

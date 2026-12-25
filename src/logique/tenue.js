@@ -7,9 +7,10 @@
 
 import { ouverte } from './monde.js';
 import { gisementRevele } from './sol.js';
+import { TENU_MIN } from './trame-format.js';
 
-/** Le nombre de cellules qui tiennent un flocon (cahier du J1, § 4.6). */
-export const TENU_MIN = 8;
+// (le nombre de cellules qui tiennent un flocon ; écrit dans trame-format.js depuis la décision 165 b, l'écran le lit aussi)
+export { TENU_MIN };
 
 /** Les tableaux de travail du parcours (la règle du lieu les prépare au chargement, regle.js ; sinon au premier compte). */
 export function preparerTenue(monde) {
