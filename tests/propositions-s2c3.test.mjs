@@ -10,7 +10,7 @@ import { goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { creerDocument, role, visible } from './aides/dom.mjs';
 import { CASES, casesBarre } from '../src/interface/ordres.js';
-import { creerHud, modeleHud, STYLE } from '../src/interface/hud.js';
+import { creerHud, disposition, modeleHud, STYLE } from '../src/interface/hud.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { GENRES_ANNONCE, GENRES_INTENTION, TYPES_EPINGLE, OR_ORDRE, OR_DABORD, OR_SERVIE } from '../src/interface/lecteur-trame.js';
@@ -251,6 +251,23 @@ test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et d
   }
   // et elle n'y attend pas derrière une bulle de première rencontre que personne ne voit
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /contexte\.rencontre = d\?\.u1 === true && rencontres\.montree\(\)/);
+});
+
+// (barre pleine, Premier contact : de 823 × 707 à 369 × 905, la bulle gardait sa place d'avant, à 480 px d'un écran qui en a 369)
+test('161 h : la fenêtre change de taille, téléphone tourné : la bulle reprend une place à l\'écran, pas celle d\'avant', () => {
+  const notions = TOUT, barre = casesBarre(notions), t = scene.tenir(), p = proposer(t.vue, {}, { notions }), bulle = { ...p, titre: '', partante: false, ancre: { genre: 'monde', x: p.x, y: p.y, place: null } };
+  const poser = (L, H, sortie) => {
+    const d = disposition(L, H, { j2: true, u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+    const b = modeleHud({ vue: t.vue, etat: t.etat(), camera, disposition: d, notions, bulle }, sortie).bulle; assert.ok(b !== null, `${L} × ${H}`); return { x: b.x, y: b.y, l: b.l, h: b.h };
+  };
+  const TAILLES = [[1400, 966], [823, 707], [707, 823], [369, 905], [905, 369], [390, 844], [844, 390]]; let changees = 0;
+  for (const [La, Ha] of TAILLES) for (const [L, H] of TAILLES) {
+    const page = {}, neuve = poser(L, H), avant = poser(La, Ha, page), b = poser(L, H, page); if (avant.x !== b.x || avant.y !== b.y) changees++;
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.l <= L && b.y + b.h <= H, `${La} × ${Ha} puis ${L} × ${H} : ${JSON.stringify(b)}`);
+    assert.deepEqual(b, neuve, `${La} × ${Ha} puis ${L} × ${H} : la place d'un écran neuf`);
+    assert.deepEqual(poser(L, H, page), b, 'la taille n\'a pas changé : elle ne bouge plus');
+  }
+  assert.ok(changees > 20, `des places qui changent d'une taille à l'autre : ${changees}`);
 });
 
 test('168 e : le contrôle : [Appel jusqu\'ici] garde la demande, [Mordre] envoie la Morsure à la cellule touchée ; une Morsure partie l\'oublie', () => {
