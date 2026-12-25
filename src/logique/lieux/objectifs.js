@@ -100,6 +100,13 @@ function travail(monde) {
   return X;
 }
 
+// (décision 176 du J3) plus un cœur vivant : le joueur perd ainsi (regle.js), une rivale est vaincue ainsi ; avant, il fallait que toutes ses
+// cellules fondent, et la partie se perdait au temps. Un cœur provisoire compte : c'est tout ce qui lui reste.
+function sansCoeur(org) {
+  const cs = org.etat.coeurs;
+  for (let h = 0; h < cs.length; h++) if (cs[h].cellule >= 0) return false;
+  return true;
+}
 /** Le premier organisme (2 et suivants) de la souche s, ou null. */
 function organismeDeSouche(monde, s) {
   const O = monde.organismes;
@@ -176,7 +183,7 @@ export function evaluerObjectif(monde, L, org) {
     progres = issue === 1 ? 1000 : millièmesRelie(o, tic, tenu);
   } else if (t === 'rivale') {
     const az = organismeDeSouche(monde, o.souche);
-    if (az === null || az.n === 0 || az.etatJ2.epargnee === true) { issue = 1; progres = 1000; }
+    if (az === null || az.n === 0 || az.etatJ2.epargnee === true || sansCoeur(az)) { issue = 1; progres = 1000; }
     else progres = milliemesRivale(monde, L, org.id, az);
   } else if (t === 'tenir') {
     // (décision 88 c : avec `apres`, le flocon tenu ne gagne qu'à partir de ce tic ; tenu avant, l'avancement s'arrête à

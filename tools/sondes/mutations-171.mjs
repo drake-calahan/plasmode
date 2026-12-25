@@ -1,6 +1,7 @@
 // PLASMODE v2 — les mutations de la décision 171 (Azur voit venir : la hâte, A ; l'Appel gardé, C ; rivales/rivale.js ; et le
 // Scripté qui s'approche du bras avant de reprendre un flocon et tranche deux bras de suite, D ; politique-contact.js, coupe-affame.js), et de la
-// décision 175 (un cœur provisoire ne se met pas à merci tant qu'un vrai cœur vit, E ; traiter.js) ;
+// décision 175 (un cœur provisoire ne se met pas à merci tant qu'un vrai cœur vit, E ; traiter.js), et de la décision 176 (une rivale sans cœur est
+// vaincue, F ; objectifs.js, vue-ecran.js) ;
 // docs/v2/s1/lot-171.md. Sur le modèle de mutations-162.mjs.
 //
 // Usage : node tools/sondes/mutations-171.mjs <copie> [--json] [--seules=A1,C2,…]
@@ -16,6 +17,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const RI = 'src/logique/rivales/rivale.js', essais = ['tests/prevoyance-171.test.mjs'];
 const PC = 'src/interface/automates/politique-contact.js', scripte = ['tests/scriptes.test.mjs'], APPROCHE = 'if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) libres--;';
 const CA = 'src/interface/automates/coupe-affame.js', TR = 'src/logique/traiter.js', merci = ['tests/traiter.test.mjs'], vivre = ['tests/vivres-coeur-163.test.mjs'];
+const OB = 'src/logique/lieux/objectifs.js', VE = 'src/interface/vue-ecran.js', fin = ['tests/objectifs.test.mjs'], carte = ['tests/fin-contact-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'elle ne se presse que par la faim', RI, 'if (reglee && (faim || (!servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);', 'if (faim) affamer(monde, T);', essais],
@@ -50,6 +52,10 @@ const MUTATIONS = [
   ['E6', 'ses vivres comptent le cœur d\'un bout délié', RI, 'if (!coeurCompte(cs, h)) continue;\n    const c = monde.corps', 'if (cs[h].cellule < 0) continue;\n    const c = monde.corps', vivre],
   ['E7', 'le champ 51 montre le cœur d\'un bout délié', 'src/logique/trame.js', '    if (!coeurCompte(cs, h)) continue;\n    let p = 0;', '    if (cs[h].cellule < 0) continue;\n    let p = 0;', vivre],
   ['E8', 'le voyant de siège lit le cœur d\'un bout délié', TR, 'if (coeurCompte(cs, h)) { vivants++;', 'if (cs[h].cellule >= 0) { vivants++;', vivre],
+  ['F1', 'une rivale sans cœur tient encore', OB, ' || sansCoeur(az)) {', ') {', fin],
+  ['F2', 'un cœur provisoire ne la garde pas en jeu', OB, 'if (cs[h].cellule >= 0) return false;\n  return true;', 'if (cs[h].cellule >= 0 && cs[h].provisoire !== 1) return false;\n  return true;', fin],
+  ['F3', 'le cœur mort efface le choix fait', VE, 'else if (s.coeur && s.choix === null) s.choix', 'else if (s.coeur) s.choix', carte],
+  ['F4', 'un cœur jamais lu passe pour mort', VE, 'else if (s.coeur && s.choix === null) s.choix', 'else if (s.choix === null) s.choix', carte],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
