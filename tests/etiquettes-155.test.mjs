@@ -27,7 +27,7 @@ const tete = p => [p.x - RAYON_TETE, p.y - SOMMET_EPINGLE, p.x + RAYON_TETE, p.y
 // (refondu à la décision 162 g : sans Morsure posée près d'elles, les cellules s'usent au contact ; formes d'avant : « N cellules mordues, … » et, à
 // l'étroit, « N mordues, … ». Le mot « mordues » près d'une Morsure : tests/coeur-azur-s1.test.mjs.)
 // (refondu à la décision 172 (c), point 3, cahier du J3, § 0.54 : le combat dit à qui est ce qui s'use et contre quoi ;
-// formes d'avant : « 5 cellules usées au contact, dont 2 à toi, la première tombe dans 1 pouls », « …, toutes à toi, … », « tombe dans 2 pouls », et à
+// formes d'avant : « 5 cellules usées au contact, dont 2 à toi, la première tombe dans 1 pouls », « …, toutes à toi, … », « ta cellule tombe dans 1 pouls », « tombe dans 2 pouls », et à
 // l'étroit « 3 usées, la première dans 1 pouls »)
 test('155 e : un combat, une étiquette : cinq cellules mordues des deux côtés disent leur nombre, celles du joueur, et la première qui tombe, à sa cellule', () => {
   const T = tombes([[67, 50, 3], [67, 52, 2], [67, 55, 3], [66, 52, 1], [65, 52, 3]]);
