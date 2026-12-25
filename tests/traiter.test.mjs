@@ -332,6 +332,33 @@ test('décision 86 (a) : le siège — brèche coupée et Azur sur aucun gisemen
   }
 });
 
+// Décision 175 (§ 0.57 du J3). Un bout délié de 30 cellules sur un flocon reçoit un cœur provisoire. Pressé six pas, ce cœur se mettait à merci et
+// Dévorer emportait tout l'organisme, son vrai cœur nourri et loin de là (Premier contact, politique d'écran, graine 3, tics 3731 à 3792 : 174
+// cellules perdues d'un coup). Il ne se met plus à merci tant qu'un vrai cœur vit, d'un côté comme de l'autre ; seul, il compte encore.
+// Mutations qui doivent faire échouer l'essai : la garde ôtée ; la garde sans la condition du vrai cœur ; la garde pour le joueur seul ; pour la pression
+// seule, pas pour le siège.
+test('décision 175 : un cœur provisoire ne se met pas à merci tant que son organisme a un vrai cœur ; seul, il s\'y met ; pareil pour toi, pour Azur, et sous le siège', () => {
+  const presser = (s, n = 6) => { for (let p = 0; p < n; p++) pas(s, 1 + 10 * p, 3); return evs(s.monde, 'coeurAMerci').map(e => [e.coeur, e.org]); };
+  // Azur : son cœur (11, 7), au front, est provisoire ; un vrai cœur en (15, 7)
+  { const s = scene(), { monde, b, ix } = s; b.etat.coeurs[0].provisoire = 1; b.etat.coeurs.push(nouveauCoeur(monde.K, ix(15, 7))); monde.tissu[ix(15, 7)] = 1;
+    assert.deepEqual(presser(s), []); assert.equal(ligneDe(monde, 2, 1), undefined, 'aucune ligne de compte'); }
+  { const s = scene(), { monde, b, ix } = s; b.etat.coeurs.push(nouveauCoeur(monde.K, ix(15, 7))); monde.tissu[ix(15, 7)] = 1;
+    assert.deepEqual(presser(s), [[0, 2]], 'témoin : un relais n\'est pas provisoire'); }
+  { const s = scene(); s.b.etat.coeurs[0].provisoire = 1; assert.deepEqual(presser(s), [[0, 2]], 'son seul cœur, même provisoire'); }
+  // toi : Azur pousse sur la colonne 9 ; ton cœur de rang 1 en (8, 7), le vrai en (4, 7)
+  const pousser = provisoire => {
+    const s = scene(), { monde, a, b, ix } = s, H = nouveauCoeur(monde.K, ix(8, 7), 0, provisoire); a.etat.coeurs.push(H); monde.tissu[ix(8, 7)] = 1;
+    const garde = { ...REGLAGE_CONTACT }; Object.assign(REGLAGE_CONTACT, { r0: CONTACT.r0, kC: CONTACT.kC, mordant: 1, paroiPerte: 0 });
+    try { for (let p = 0; p < 6; p++) { monde.tic = 1 + 10 * p; a.livre.fill(0); b.livre.fill(0); for (let y = 5; y <= 9; y++) { b.livre[ix(10, y)] = 1; monde.travail.sK[0][ix(9, y)] = 0; } etapeContacts(monde); } } finally { Object.assign(REGLAGE_CONTACT, garde); }
+    return evs(monde, 'coeurAMerci').map(e => [e.coeur, e.org]);
+  };
+  assert.deepEqual(pousser(0), [[1, 1]], 'témoin'); assert.deepEqual(pousser(1), []);
+  // le siège : la brèche coupée, rien à manger pour aucun des deux ; seul le vrai cœur se met à merci
+  { const s = scene(), { monde, b, ix } = s, H = nouveauCoeur(monde.K, ix(15, 7), 0, 1); b.etat.coeurs.push(H); monde.tissu[ix(15, 7)] = 1; monde.etatJ2.brecheC = 1;
+    for (let p = 0; p < 6; p++) pas(s, 1 + 10 * p, 0);
+    assert.deepEqual(evs(monde, 'coeurAMerci').map(e => [e.coeur, e.org]), [[0, 2]]); }
+});
+
 // Lot R7 du J3 (partie 2 § 3.5 ; Choix du lot, lot-r7.md : sous Pacte, la paire du joueur et de la rivale est sautée en
 // entier, merci comprise). Écrit après le code, contre la mutation C2 de tools/sondes/mutations-r7.mjs (la merci de la
 // paire sous Pacte évaluée), qui survivait. Le même montage que J2-10 a : six pas où le joueur presse le cœur d'Azur ;

@@ -278,6 +278,30 @@ test('décision 171, Scripté de Premier contact, étape 0 : son bras en vue mai
   assert.equal(deux.length, 2); assert.deepEqual(deux[0], un[0]); assert.equal(deux[1].typeAppel, 'gisement', `puis un flocon : ${JSON.stringify(deux)}`);
 });
 
+// Décision 171 : aux graines 2 et 12 de la politique d'écran, Azur se pose à un carrefour de bras qui mènent chacun à un flocon. Aucun trait seul ne
+// l'affame, et le Scripté n'en jouait aucun. Il tranche un bras, puis l'autre. Mutations qui doivent faire échouer l'essai : la recherche des deux
+// coupes ôtée ; le trait qui n'ôte rien gardé ; l'approche oubliée quand aucun bras n'est à portée ; l'approche d'un bras qui ne mène à rien.
+test('décision 171, Scripté de Premier contact, étape 0 : Azur au carrefour de deux bras, il tranche celui qui est à portée, puis le second l\'affame ; hors de portée, il s\'approche', () => {
+  const VI = (x, y) => ({ vivres: [x, y, 165, 1 << 3, 0, 0] }), sud = Array.from({ length: 16 }, (_, k) => [45, 31 + k, 2]), nord = Array.from({ length: 16 }, (_, k) => [45, 14 + k, 2]);
+  const flocons = [{ numero: 8, x: 45, y: 45, reste: 200, rayon: 2 }, { numero: 9, x: 45, y: 15, reste: 200, rayon: 2 }];
+  const contre = [...CORPS, ...Array.from({ length: 11 }, (_, k) => [33 + k, 30]), ...Array.from({ length: 9 }, (_, k) => [43, 31 + k])];   // le long du bras du sud
+  const neuve = (o = {}) => { const m = creerMemoireContact({ coeurAzur: { x: 45, y: 30 }, ...o }); decider(politiqueContact, m, { tic: 0, taches: TACHES, jetons: { libres: 0 }, s1: VI(-1, -1) }); return m; };
+  const jouer = (corps, elle, m = neuve(), tic = 59) => decider(politiqueContact, m, { tic, taches: [], gisements: flocons, proprio: proprio(corps, [[45, 30, 2], ...elle]), jetons: { libres: 1 }, s1: VI(45, 30) });
+  const m = neuve(), un = jouer(contre, [...sud, ...nord], m), auNord = c => Math.max(c.y0, c.y1) < 30, auSud = c => Math.min(c.y0, c.y1) > 30;
+  assert.equal(un.length, 1); assert.deepEqual([un[0].type, un[0].cible], ['couper', 2]);
+  assert.ok(auNord(un[0]), `le bras du nord, un seul : ${JSON.stringify(un)}`);
+  // ce bras tombé, il ne reste que l'autre : il l'affame
+  const deux = jouer(contre, sud, m, 119);
+  assert.equal(deux.length, 1); assert.equal(deux[0].type, 'couper'); assert.ok(auSud(deux[0]), `puis celui du sud : ${JSON.stringify(deux)}`);
+  const loin = jouer(CORPS, [...sud, ...nord]);
+  assert.equal(loin.length, 1); assert.deepEqual([loin[0].type, loin[0].typeAppel], ['appeler', 'etendue'], `il s'approche d'un bras : ${JSON.stringify(loin)}`);
+  assert.ok(Math.abs(loin[0].x - 45) <= 2 && loin[0].y > 14 && loin[0].y < 46, `à deux cellules du bras au plus : ${JSON.stringify(loin)}`);
+  // un troisième bras, plus près de lui, ne mène à rien : il ne s'approche pas de celui-là
+  const vain = jouer(CORPS, [...sud, ...nord, ...Array.from({ length: 9 }, (_, k) => [36 + k, 30, 2])]);
+  assert.equal(vain.length, 1); assert.ok(vain[0].x >= 43, `pas du bras vain : ${JSON.stringify(vain)}`);
+  assert.ok(!jouer(contre, [...sud, ...nord], neuve({ sansCoupe: true })).some(c => c.type === 'couper'), 'privé de la coupe : jamais');
+});
+
 // Une odeur se montre à 6 cellules au plus de son flocon : à la graine 4, celle du flocon d'Azur était à 5,8 cellules de son cœur, le
 // Scripté l'appelait dès le tic 0, puis toute la partie, et perdait (J2-38 : 9 sur 10).
 test('décision 162, Scripté de Premier contact, étape 0 : au vrai lieu, graines 1 à 20, il n\'envoie jamais son premier Appel au flocon où Azur est posée', () => {
