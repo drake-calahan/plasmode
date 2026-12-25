@@ -35,6 +35,7 @@ import { gisementDe, passageVersPart, tenirConvient, tenirAttire, RAYON_Z } from
 import { JAMAIS, epinglePremiere, refusDabord, refusTenir } from './offre.js';
 import { apercuRoute, cheminRouteDans, JALONS_MIN, JALONS_MAX } from './route.js';
 import { apercuRelier, passageLibre, RAYON_BOUT } from './relier.js';
+import { PORTEE_PEAU } from './visee.js';
 import { AIDES, BULLES, bulleJalon, bulleJalonRefuse, bulleRelier, bulleRivale, texteRelierRefuse } from './textes/ordres.js';
 
 const reponse = (x, y, mot, o = null) => ({ commande: null, enRoute: null, dabord: false, jalon: null, envoi: false, refus: null, dite: false, mot, x, y, disque: 0, chemin: null, ...o });
@@ -58,11 +59,16 @@ export function epingleDuFlocon(vue, x, y) {
   return -1;
 }
 
+/**
+ * (S1-2c3, décision 163 a) L'aimant (px) de ce qui vise ton corps : un bras fait une cellule dans les règles et jusqu'à quatre à l'image, et se vise
+ * là où il est dessiné, comme une rivale. Forme d'avant : les 3 px de la souris, à côté du bras dessiné une fois sur trois. La croix (0) vise sa cellule.
+ */
+export const aimantCorps = (echelle, aimant) => (aimant > 0 ? Math.max(aimant, (PORTEE_PEAU - 0.5) * echelle) : 0);
 /** (S1-1b, § 3.2) La cible de Tenir au point visé : un flocon tenu à l'aimant près, sinon la cellule de son corps, sinon celle d'un Appel. */
 export function cibleTenir(vue, w, echelle, aimant) {
   const a = cibleAppel(vue, w.x, w.y, echelle, aimant, w);
   if (a !== null && a.typeAppel === 'gisement' && tenirConvient(vue, a.x, a.y)) return a;
-  const i = celluleCorpsAimantee(vue, w.x, w.y, echelle, aimant);
+  const i = celluleCorpsAimantee(vue, w.x, w.y, echelle, aimantCorps(echelle, aimant));
   return i >= 0 ? { x: i % vue.W, y: (i - (i % vue.W)) / vue.W, typeAppel: 'etendue' } : a;
 }
 
@@ -144,7 +150,7 @@ const cheminRelie = (vue, p, liste) => { liste.length = 0; const c = p.length < 
 function viserRelier({ vue, w, echelle, aimant, jalons, rivale = null, souche = 2, apercu = relie }) {
   const x0 = Math.floor(w.x), y0 = Math.floor(w.y);
   if (rivale !== null) return surRivale('relier', x0, y0, souche);
-  const i = celluleCorpsAimantee(vue, w.x, w.y, echelle, aimant), x = i % vue.W, y = (i - x) / vue.W;
+  const i = celluleCorpsAimantee(vue, w.x, w.y, echelle, aimantCorps(echelle, aimant)), x = i % vue.W, y = (i - x) / vue.W;
   if (i < 0) return refuse(x0, y0, BULLES.relierRien, { cle: 'relierCorps' });
   if (jalons.length === 0) return reponse(x, y, BULLES.premierBras, { jalon: [x, y] });
   const points = [jalons[0], [x, y]], a = apercu(vue, points);
@@ -162,7 +168,7 @@ function viserRelier({ vue, w, echelle, aimant, jalons, rivale = null, souche = 
 export function viserCorps({ vue, de, w, echelle, aimantDe, aimant, ouverte, candidats, enRoute, apercu = relie }) {
   const x = Math.floor(w.x), y = Math.floor(w.y), relier = ouverte('relier'), tenir = ouverte('tenir');
   if ((!relier && !tenir) || proprioA(vue, x, y) !== JOUEUR || cibleAppel(vue, w.x, w.y, echelle, aimant, w)?.typeAppel === 'gisement') return null;
-  const d = celluleCorpsAimantee(vue, de.x, de.y, echelle, aimantDe), dx = d % vue.W, dy = (d - dx) / vue.W;
+  const d = celluleCorpsAimantee(vue, de.x, de.y, echelle, aimantCorps(echelle, aimantDe)), dx = d % vue.W, dy = (d - dx) / vue.W;
   if (d < 0 || Math.hypot(x - dx, y - dy) <= RAYON_BOUT) return null;
   const c = { vue, w, echelle, aimant: 0, candidats, jalons: [[dx, dy]] }, r = relier ? viserRelier({ ...c, apercu }) : null;
   if (r !== null && r.refus === null) return { nom: 'relier', r, depart: c.jalons };
@@ -186,7 +192,7 @@ function viserCoeur({ vue, w, echelle, aimant, rivale = null, souche = 2 }) {
   if (rivale !== null) return surRivale('coeur', x0, y0, souche);
   let coeur = -1, cible = -1, dMin = Infinity;
   for (let r = 0; r < C.length; r++) {
-    const i = C[r] < 0 ? -1 : celluleCorpsAimantee(vue, w.x, w.y, echelle, aimant, C[r]);
+    const i = C[r] < 0 ? -1 : celluleCorpsAimantee(vue, w.x, w.y, echelle, aimantCorps(echelle, aimant), C[r]);
     if (i < 0) continue;
     const d = Math.hypot((C[r] % vue.W) + 0.5 - w.x, Math.floor(C[r] / vue.W) + 0.5 - w.y);
     if (d < dMin) { dMin = d; coeur = r; cible = i; }

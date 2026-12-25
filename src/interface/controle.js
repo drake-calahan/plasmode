@@ -92,7 +92,7 @@ import { DUREE_MESSAGE } from './textes/ressenti.js';
 import { tropLoin, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
 import { rivaleVisee, rivaleGlissee, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
-import { APPELS_FLOCON, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps } from './ordres.js';
+import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
 import { jetonsVus, celluleAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
@@ -2058,7 +2058,7 @@ export function creerControle({
   function cibleCoeur(sx, sy) {
     const f = sansCible(feuille), hx = vue.coeurs[f.rang * CO_LARGEUR + CO_X], hy = vue.coeurs[f.rang * CO_LARGEUR + CO_Y];
     const depuis = hx >= 0 && hy >= 0 && hx < vue.W && hy < vue.H ? hy * vue.W + hx : vue.N;
-    const w = versMonde(camera, sx, sy), i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis);
+    const w = versMonde(camera, sx, sy), i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis);
     if (i >= 0) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: i % vue.W, y: (i - (i % vue.W)) / vue.W }); }
     else feuille = { ...f, refus: 'horsCorps' };
   }
