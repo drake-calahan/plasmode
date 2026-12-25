@@ -22,11 +22,15 @@ const CORPS = [...goutte(52, 52), ...segment(55, 52, ...TETE)];   // un bras dro
 const BARRE = segment(67, 48, 67, 56).map(([x, y]) => [x, y, AZUR]);   // les trois cellules plus proches de l'Appel que la tête sont à Azur
 const ordre = ({ o = 2, dabord = 0, servie = 1, tenues = 0, sans = 60, seuil = 1, reste = 240 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = tenues; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = seuil; l[16] = reste; return l; };
 const PLAIE = (x, y, fin, rayon = 3) => [...Array.from({ length: 4 }, () => [F.VIDE, 0, 0, 0]), [x, y, rayon, fin]];
-/** Une trame : `murs` et `gris` ([x, y]) écrits après coup. */
-function lire({ corps = CORPS, etrangers = [], murs = [], gris = [], plaies = null, ordres = [ordre()], epingles = [APPEL], j2 = {}, ...o } = {}) {
+/**
+ * Une trame : `murs`, `gris` et `visent` ([x, y]) écrits après coup. (Décision 185) `visent` : les pointes qui visent une cellule dans une plaie (PL_PLAIE, champ 53),
+ * écrites par la règle ; `plaies` : les cercles du champ 28, qui ne donnent plus que le temps. Forme d'avant : les cercles seuls disaient la plaie.
+ */
+function lire({ corps = CORPS, etrangers = [], murs = [], gris = [], plaies = null, visent = [], ordres = [ordre()], epingles = [APPEL], j2 = {}, ...o } = {}) {
   const v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles, jetons: { libres: 1 }, tic: 300, s1: { ordres }, j2: { ...codeAzur(corps.length, etrangers.length), ...(plaies ? { mercisCicatrices: plaies } : {}), ...j2 }, ...o }));
   v.revele.forEach((_, i) => { if (v.proprio[i] !== 255) v.revele[i] = 1; });
   for (const [x, y] of murs) v.proprio[y * W + x] = 255;
+  for (const [x, y] of visent) v.porteeLame[y * W + x] |= F.PL_PLAIE;
   for (const [x, y] of gris) v.cellules[F.CE_LARGEUR * (y * W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
   return v;
 }
@@ -46,7 +50,7 @@ const feuille = (r, v, numero = 3) => feuilleDe(v, { genre: 'epingle', numero },
 const ENCLOS = [...segment(77, 49, 83, 49), ...segment(77, 55, 83, 55), ...segment(77, 50, 77, 54), ...segment(83, 50, 83, 54)];
 const CAUSES = {
   coupe: [[{ corps: [...goutte(52, 52), ...segment(55, 52, 60, 52), ...segment(63, 52, ...TETE)] }], 'Ce bras est coupé de ton cœur', 'Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.'],
-  plaie: [[{ plaies: PLAIE(...TETE, 420) }], 'Une plaie l\'arrête encore 0:12', 'Rien ne pousse sur une plaie fraîche. Attends, ou appelle d\'un autre côté.'],
+  plaie: [[{ plaies: PLAIE(...TETE, 420), visent: [TETE] }], 'Une plaie l\'arrête encore 0:12', 'Rien ne pousse sur une plaie fraîche. Attends, ou appelle d\'un autre côté.'],
   rivale: [[{ etrangers: BARRE }], 'Azur lui barre le passage', 'Mords-la ou coupe-la ici.'],
   mur: [[{ murs: ENCLOS }], 'Un mur l\'arrête', 'Appelle au coin du mur, puis derrière.'],
   usure: [[{ corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]], tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: [[68, 53, AZUR]] }], 'Ce bras s\'use contre Azur', 'Mords-la, ou rappelle ton bras.'],
@@ -90,11 +94,15 @@ test('183 (a) : quand l\'Appel s\'use, la cause remplace « il n\'avance plus »
 });
 
 test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bras coupé, plaie, rivale, mur, usure, sucre', () => {
-  const COUPE = CAUSES.coupe[0][0].corps, plaies = PLAIE(...TETE, 420);
-  assert.equal(seul({ corps: COUPE, plaies, etrangers: BARRE }), CAUSES.coupe[1]);
+  const COUPE = CAUSES.coupe[0][0].corps, plaies = PLAIE(...TETE, 420), visent = [TETE];
+  assert.equal(seul({ corps: COUPE, plaies, visent, etrangers: BARRE }), CAUSES.coupe[1]);
   // la plaie ferme la cellule d'en face, Azur les deux autres : quand la plaie finit, le bras passe
   const DEUX = [[67, 51, AZUR], [67, 53, AZUR]];
-  assert.equal(seul({ plaies, etrangers: DEUX }), CAUSES.plaie[1]); assert.equal(seul({ plaies, etrangers: BARRE }), CAUSES.rivale[1], 'la plaie sous son corps n\'arrête rien');
+  assert.equal(seul({ plaies, visent, etrangers: DEUX }), CAUSES.plaie[1]); assert.equal(seul({ plaies, etrangers: BARRE }), CAUSES.rivale[1], 'la plaie sous son corps n\'arrête rien');
+  // (décision 185) une pointe ne vise qu'une cellule : dans la plaie, rien ne pousse, même si ses voisines sont libres ; un cercle qui la couvre sans qu'elle bute ne dit rien
+  assert.equal(seul({ plaies: PLAIE(67, 52, 420, 1), visent }), CAUSES.plaie[1]); assert.equal(seul({ plaies }), CAUSES.sucre[1]);
+  // une pointe qui bute loin de la tête de ce bras n'est pas ce qui l'arrête
+  assert.equal(seul({ plaies, visent: [[52, 49]] }), CAUSES.sucre[1]);
   // une cellule libre et sans plaie : ni la plaie ni la rivale ne l'arrêtent ; un coin tenu par Azur, lui, ferme le pas en diagonale
   assert.equal(seul({ etrangers: DEUX }), CAUSES.sucre[1]); assert.equal(seul({ plaies: PLAIE(67, 56, 420) }), CAUSES.sucre[1]);
   assert.equal(seul({ etrangers: [[67, 52, AZUR]] }), CAUSES.rivale[1]);
@@ -124,14 +132,18 @@ test('183 (a) : la cause tient un pouls au moins, puis suit ; une plaie qui se f
   // le bras avance de nouveau, d'une cellule puis d'une autre : le mot finit son pouls, puis part
   const plus = n => ({ corps: [...CORPS, ...segment(67, 52, 66 + n, 52)], ordres: [ordre({ sans: 0 })] });
   assert.equal(a(430, plus(1)), 'Azur lui barre le passage'); assert.equal(a(480, plus(2)), null);
-  assert.deepEqual(dit({ plaies: PLAIE(...TETE, 359) }), []); assert.deepEqual(dit({ plaies: PLAIE(...TETE, 360) }), [['Une plaie l\'arrête encore 0:06', false]]);
+  const bute = (...l) => dit({ plaies: PLAIE(...l), visent: [TETE] });
+  assert.deepEqual(bute(...TETE, 359), []); assert.deepEqual(bute(...TETE, 360), [['Une plaie l\'arrête encore 0:06', false]]);
+  // (décision 185) le champ 28 est en entiers : un cercle qui passe à moins d'une cellule donne encore le temps ; de deux, le plus proche ; sans cercle, pas de temps
+  assert.deepEqual(bute(70, 52, 420), [['Une plaie l\'arrête encore 0:12', false]]); assert.deepEqual(dit({ visent: [TETE] }), [['Une plaie l\'arrête encore', false]]);
+  assert.deepEqual(dit({ plaies: [...PLAIE(...TETE, 420), [74, 52, 3, 600]], visent: [TETE] }), [['Une plaie l\'arrête encore 0:12', false]]);
   // l'Appel levé, le mot part avec lui ; un autre au même endroit repart de rien
   assert.equal(a(490, { etrangers: BARRE }), 'Azur lui barre le passage'); assert.equal(a(491, { epingles: [], ordres: [] }), null); assert.equal(a(492, { epingles: [{ ...APPEL, numero: 4 }] }), 'Il attend du sucre');
 });
 
 test('183 (a) : une plaie qui se ferme emporte son mot au tic même, jamais « encore 0:00 »', () => {
   const r = creerRessenti(), L = [];
-  for (let tic = 300; tic <= 460; tic++) { const v = lire({ tic, plaies: PLAIE(...TETE, 420) }); r.trame(v); L.push([tic, premier(r, v)]); }
+  for (let tic = 300; tic <= 460; tic++) { const v = lire({ tic, plaies: PLAIE(...TETE, 420), visent: tic < 420 ? [TETE] : [] }); r.trame(v); L.push([tic, premier(r, v)]); }
   assert.deepEqual(L.filter(([, t]) => /0:00|-/.test(t)), []);
   assert.deepEqual([300, 410, 411, 419, 420].map(t => L.find(l => l[0] === t)[1]), ['Une plaie l\'arrête encore 0:12', 'Une plaie l\'arrête encore 0:01', 'Une plaie l\'arrête encore', 'Une plaie l\'arrête encore', 'Il attend du sucre']);
 });
@@ -193,6 +205,14 @@ test('183 (a) : quatrième joueur neuf, graine 13, son Appel de 3:12 — la plai
     for (const s of m.services) { const t = T.get(s.numero); if (!t || t.sans < 110) continue; const mot = net(s.mots?.at(-1) ?? ''); if (t.cause === 'plaie' && t.fin >= 60) { plaie++; if (!/plaie l'arrête encore/.test(mot)) tue++; else textes.add(mot.replace(/^\d · /, '')); } }
   });
   assert.ok(plaie >= 60, `${plaie} tics arrêtés par une plaie`); assert.ok(tue <= plaie / 10, `${tue} sur ${plaie} sans le mot`); assert.ok(textes.size >= 5, [...textes].join(' | '));
+});
+
+test('185 (a) : cinquième joueur neuf, graine 21, de 3:46 à 4:11 — sa pointe vise une plaie, la cellule d\'à côté est libre : l\'Appel dit la plaie, jamais « il attend du sucre », avec le bon temps', () => {
+  let plaie = 0, sucre = 0, temps = 0, juste = 0;
+  suivre('e', 21, 2200, 2510, (v, m, T) => {
+    for (const a of m.arrets) { const t = T.get(a.numero); if (!t || t.cause !== 'plaie' || t.fin < 60) continue; plaie++; if (a.cause === 'sucre') sucre++; if (a.cause === 'plaie') { temps++; if (Math.abs(a.fin - v.tic - t.fin) <= 10) juste++; } }
+  });
+  assert.ok(plaie >= 80, `${plaie} tics`); assert.ok(sucre <= plaie / 10, `« sucre » ${sucre} fois sur ${plaie}`); assert.ok(temps >= plaie / 2 && juste >= 0.9 * temps, `${juste} temps justes sur ${temps}`);
 });
 
 test('183-2 : dans deux parties de joueurs neufs, « plaie », « barre », « coupé » et « mur » sont vrais au tic où ils s\'écrivent, par un second calcul sur le monde', () => {
