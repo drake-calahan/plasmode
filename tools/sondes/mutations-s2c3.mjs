@@ -40,6 +40,7 @@ const MUTATIONS = [
   ['R11', 'la bulle de visée passe sous l\'anneau du scalpel', LE, 'if (sortie.menaces !== undefined) cederMenaces(', 'if (false) cederMenaces(', ordres],
   ['R12', 'poussée hors de la zone, la bulle couvre le point visé', TO, 'dessous = Math.max(Math.ceil(Z.y + (Z.h + B.h) / 2 + BORD_BULLE), Math.round(o.yVise) + pas) | 0', 'dessous = Math.ceil(Z.y + (Z.h + B.h) / 2 + BORD_BULLE) | 0', ordres],
   ['R13', 'la bulle de Relier cache le passage qu\'elle nomme', TO, ' && !(depuis < py && py + pas <= haut);', ';', ordres],
+  ['R14', 'le tracé d\'un ordre cache ton cœur', LE, 'tracerJalons(ctx, s.ordres, echelleToile, police, policeGrasse);', 'tracerOrdres(ctx, s.ordres, echelleToile); tracerJalons(ctx, s.ordres, echelleToile, police, policeGrasse);', ordres],
   // C : la case [Cœur] (158 b, 161 a, b, e)
   ['C1', 'aucune cellule permise ne s\'éclaire', OR, 'n += marquerAtteint(vue, C[r], marques);', 'n += 0;', ordres],
   ['C2', 'le second cœur né d\'une coupe se déplace', OR, ' || (vue.coeurs[c + CO_REPU] & REPU_PROVISOIRE) !== 0 ? -1', ' ? -1', ordres],
