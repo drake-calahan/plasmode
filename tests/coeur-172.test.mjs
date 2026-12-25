@@ -70,7 +70,7 @@ test('172 (c) 6 : la flèche part du côté où le cœur va marcher, passe par c
     if (f === null) return;
     vues++; assert.equal(f.trait, true); assert.equal(net(f.texte), 'Ton cœur a faim : il part vers ce qui te nourrit');
     const p = points(f);
-    for (let k = 0; k < l.length - 1; k++) { const c = versEcran(camera, l[k][0] + 0.5, l[k][1] + 0.5); assert.ok(Math.hypot(p[k][0] - c.x, p[k][1] - c.y) < 0.01, `tic ${v.tic}, pas ${k} : ${p[k]} et ${c.x}, ${c.y}`); }
+    for (let k = 0; k < l.length - 1; k++) { const c = versEcran(camera, l[k][0] + 0.5, l[k][1] + 0.5); assert.ok(Math.hypot(p[k][0] - c.x, p[k][1] - c.y) <= 0.75, `tic ${v.tic}, pas ${k} : ${p[k]} et ${c.x}, ${c.y}`); }
     // l'étiquette ne se pose pas sur le trait
     for (const [x, y] of p) assert.ok(x < f.x - f.l / 2 || x > f.x + f.l / 2 || y < f.y - f.h / 2 || y > f.y + f.h / 2, `tic ${v.tic} : l'étiquette sur le trait`);
   });

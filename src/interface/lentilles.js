@@ -68,7 +68,7 @@ function travail(sortie) {
       reserve: { taches: [], flocons: [], epingles: [], zones: [], marques: [], coeurs: [], cotes: [], contours: [], etiquettes: [] },
       nCotes: 0, nEtiquettes: 0, nFaits: 0, nContours: 0,
       // la flèche : son trait brisé, `pas` segments par les points (px, py), de (x0, y0) à (x1, y1), et la place de son étiquette (x, y : le centre ; l × h)
-      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false, repu: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE, lCourt: 0.5, pas: 0, px: new Float64Array(PAS_FLECHE + 1), py: new Float64Array(PAS_FLECHE + 1) },
+      fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', trait: false, repu: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE, lCourt: 0.5, pas: 0, px: new Int32Array(PAS_FLECHE + 1), py: new Int32Array(PAS_FLECHE + 1) },
       ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, texte: ETIQUETTES.appel },
       etiquettes: { posees: [], cachees: [] },
       p: { x: 0, y: 0 }, q: { x: 0, y: 0 },
@@ -231,35 +231,35 @@ export const FLECHE_MIN = 3;
  * Sans chemin, l'étiquette seule au-dessus du cœur (`trait` faux) : « Cœur affamé » s'il a faim (`affame`, décision
  * 163 k), sinon « Ton cœur cherche à manger » ; jamais un trait vers un endroit où il ne va pas (décision 157 e, défaut N4 du second joueur neuf).
  * Un cœur qui reste en place dans un corps qui perd (`enPlace`) n'a pas de flèche : la cause seule, « Ton cœur ne reçoit rien ».
- * Un trait plus court que FLECHE_MIN cellules est allongé dans la direction de son dernier pas. Écrit la flèche de t (p : le centre du cœur à
+ * Un trait de moins de FLECHE_MIN pas est allongé dans la direction de son dernier pas. Écrit la flèche de t (p : le centre du cœur à
  * l'écran), la rend.
  */
+// une largeur paire : la moitié d'une largeur impaire est un nombre à virgule, que la toile met en boîte
+const pair = l => (Math.ceil(l) + 1) & -2;
 function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affame) {
   const f = t.fleche, tete = t.q, X = f.px, Y = f.py, C = vue.chemins, b = r * CM_LARGEUR, n = enPlace || C === undefined ? 0 : C[b + CM_PAS];
-  const px = p.x, py = p.y;   // lus une fois : chaque lecture d'un nombre à virgule d'un objet peut allouer (ecran-allocations)
+  const px = Math.round(p.x) | 0, py = Math.round(p.y) | 0;   // aux pixels entiers : un nombre à virgule passé à la toile alloue (ecran-allocations)
   f.x0 = px; f.y0 = py; f.x1 = px; f.y1 = py; f.trait = n > 0; f.pas = n; X[0] = px; Y[0] = py;
   f.texte = enPlace ? COEUR_SANS_SUCRE : n > 0 ? TEXTE_FAIM_VERS : affame ? TEXTE_FAIM : TEXTE_CHERCHE;
-  f.l = mesurer(f.texte); f.h = HAUTEUR_ETIQUETTE;
+  f.l = pair(mesurer(f.texte)); f.h = HAUTEUR_ETIQUETTE;
   // plus court au portrait d'un téléphone, et là où le long ne trouve pas de place (poserFleche)
-  f.lCourt = n > 0 ? mesurer(COEUR_FAIM_COURT) : 0;
+  f.lCourt = n > 0 ? pair(mesurer(COEUR_FAIM_COURT)) : 0;
   if (n > 0 && 3 * f.l > 2 * camera.largeurEcran) { f.texte = COEUR_FAIM_COURT; f.l = f.lCourt; }
   // la boîte du trait : l'étiquette se pose au-dessus ou au-dessous d'elle, jamais sur lui, du côté où est le cœur
-  let gauche = px, droite = px, haut = py, bas = py, cx = hx, cy = hy, long = 0;
+  let gauche = px, droite = px, haut = py, bas = py, cx = hx, cy = hy;
   for (let k = 0; k < n; k++) {
     const d = (C[b + CM_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] >> (3 * (k % PAS_PAR_ENTIER))) & 7;
-    cx += PAS_X[d]; cy += PAS_Y[d]; centreDans(camera, cx, cy, tete); X[k + 1] = tete.x; Y[k + 1] = tete.y;
-    long += Math.sqrt((X[k + 1] - X[k]) * (X[k + 1] - X[k]) + (Y[k + 1] - Y[k]) * (Y[k + 1] - Y[k]));
+    cx += PAS_X[d]; cy += PAS_Y[d]; centreDans(camera, cx, cy, tete); X[k + 1] = Math.round(tete.x); Y[k + 1] = Math.round(tete.y);
   }
   if (n > 0) {
-    const min = FLECHE_MIN * camera.echelle, dx = X[n] - X[n - 1], dy = Y[n] - Y[n - 1], l = Math.sqrt(dx * dx + dy * dy);
-    if (long < min && l > 0) { X[n] += dx * (min - long) / l; Y[n] += dy * (min - long) / l; }
+    if (n < FLECHE_MIN) { X[n] += (FLECHE_MIN - n) * (X[n] - X[n - 1]); Y[n] += (FLECHE_MIN - n) * (Y[n] - Y[n - 1]); }
     f.x1 = X[n]; f.y1 = Y[n];
     for (let k = 1; k <= n; k++) { gauche = Math.min(gauche, X[k]); droite = Math.max(droite, X[k]); haut = Math.min(haut, Y[k]); bas = Math.max(bas, Y[k]); }
   }
   const dessus = haut - DECALAGE_FLECHE - (n > 0 ? HAUTEUR_ETIQUETTE / 2 : HAUTEUR_ETIQUETTE), dessous = bas + DECALAGE_FLECHE + (n > 0 ? HAUTEUR_ETIQUETTE / 2 : HAUTEUR_ETIQUETTE);
   const sousLui = bas - py < py - haut;   // le chemin monte : l'étiquette passe sous le cœur ; il descend, ou va droit : au-dessus
   f.y = sousLui ? dessous : dessus;
-  const x = (gauche + droite) / 2;
+  const x = Math.round((gauche + droite) / 2) | 0;
   // (décision 163 k) près d'un bord, elle rentre toute à l'écran ; hors de la vue, elle reste avec son cœur
   const L = camera.largeurEcran, demi = (f.l >> 1) + 1;
   f.x = x >= 0 && x < demi ? demi : x <= L && x > L - demi ? L - demi : x;
@@ -865,7 +865,7 @@ function fronts(t, vue, camera, mesurer, liste, eviter = AUCUNE_PLACE) {
   for (let k = 0; k < nCand; k++) {
     const i = cand[k], x = i % W, y = (i - x) / W, o = objet(t.reserve.tombe, liste, n);
     centreDans(camera, x, y, t.p);
-    o.cx = x; o.cy = y; o.n = nb[k]; o.texte = tombeDans(nb[k]); o.x = t.p.x; o.y = t.p.y; o.l = mesurer(o.texte); o.h = HAUTEUR_ETIQUETTE;
+    o.cx = x; o.cy = y; o.n = nb[k]; o.texte = tombeDans(nb[k], vue.proprio[i] === JOUEUR); o.x = t.p.x; o.y = t.p.y; o.l = mesurer(o.texte); o.h = HAUTEUR_ETIQUETTE;
     if (!visibleDans(o, L, Hh)) continue;
     // sur sa cellule ; sinon (lot V1, joueur neuf, m3) une ligne au-dessus, une au-dessous, puis deux, avant de se cacher
     let cache = true;
@@ -1563,8 +1563,8 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
         ctx.strokeStyle = c === 0 ? COULEURS.flecheLisere : COULEURS.fleche; ctx.lineWidth = c === 0 ? 6 : 3;
         ctx.beginPath(); ctx.moveTo(f.x0, f.y0); for (let k = 1; k <= n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(f.x1, f.y1);
-        ctx.lineTo(f.x1 - pointe * Math.cos(a - 0.45), f.y1 - pointe * Math.sin(a - 0.45));
-        ctx.lineTo(f.x1 - pointe * Math.cos(a + 0.45), f.y1 - pointe * Math.sin(a + 0.45));
+        ctx.lineTo(Math.round(f.x1 - pointe * Math.cos(a - 0.45)) | 0, Math.round(f.y1 - pointe * Math.sin(a - 0.45)) | 0);
+        ctx.lineTo(Math.round(f.x1 - pointe * Math.cos(a + 0.45)) | 0, Math.round(f.y1 - pointe * Math.sin(a + 0.45)) | 0);
         ctx.closePath();
         if (c === 0) ctx.stroke(); else { ctx.fillStyle = COULEURS.fleche; ctx.fill(); }
       }
