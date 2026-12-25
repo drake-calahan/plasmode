@@ -52,10 +52,10 @@ export function creerJuge(m) {
     let reliees = null, rang = -1;
     for (const e of org.etat.intentions) {
       rang++; if (e.type !== ATTEINDRE && e.type !== PRENDRE && e.type !== ROUTE) continue;
-      let r = A.get(e.n); if (!r || r.x !== e.x || r.y !== e.y) { calcul.calculer(m.mur, [e.y * L + e.x], 1); r = { x: e.x, y: e.y, G: Float64Array.from(calcul.dist), regle: 1e9, droite: 1e9 }; A.set(e.n, r); }
+      let r = A.get(e.n); if (!r || r.x !== e.x || r.y !== e.y) { calcul.calculer(m.mur, [e.y * L + e.x], 1); r = { x: e.x, y: e.y, G: Float64Array.from(calcul.dist), regle: 1e9, droite: 1e9, t: m.tic }; A.set(e.n, r); }
       const G = i => r.G[i], O = i => { const x = Math.abs(i % L - e.x), y = Math.abs(((i / L) | 0) - e.y); return 5 * Math.max(x, y) + 2 * Math.min(x, y); };
       const g = etat(org, G, morts), o = etat(org, O, morts); if (g.tete < 0 || g.d === 0) continue;
-      const s = { type: e.type, sans: org.sansProgres[rang], avance: g.d < r.regle, avanceDroite: o.d < r.droite, atteinte: o.d === 0 }; r.regle = Math.min(r.regle, g.d); r.droite = Math.min(r.droite, o.d); S.set(e.n, s);
+      const s = { type: e.type, sans: org.sansProgres[rang], avance: g.d < r.regle, avanceDroite: o.d < r.droite, atteinte: o.d === 0 }; if (s.avance) r.t = m.tic; r.regle = Math.min(r.regle, g.d); r.droite = Math.min(r.droite, o.d); S.set(e.n, s);
       // par la règle : toutes les têtes à égale distance, les pas fermés par un coin compris
       let libres = 0, plaies = 0, barrees = 0, vise = false; s.fin = 0;
       for (let k = 0; k < org.n; k++) {
@@ -65,8 +65,8 @@ export function creerJuge(m) {
       }
       const ferme = plaies > 0 && (vise || libres === 0), barre = libres === 0 && barrees > 0, mure = g.d >= LOIN;
       s.cause = mure ? 'mur' : g.dd < g.d ? 'coupe' : ferme ? 'plaie' : barre ? 'rivale' : g.morts > 0 ? 'usure' : 'sucre';
-      // « coupé » : à cet instant, une part détachée est plus près que tout le corps relié
-      if (s.sans >= DEBUT) { reliees ??= relies(org); let pres = 1e9, detache = 1e9; for (let i = 0; i < N; i++) if (m.proprio[i] === 1) { if (reliees.has(i)) pres = Math.min(pres, r.G[i]); else detache = Math.min(detache, r.G[i]); } s.vrai = { coupe: detache < pres, plaie: plaies > 0 && (vise || libres === 0), rivale: barre, mur: mure, usure: g.morts > 0, sucre: !ferme && !barre && !mure }; }
+      // dès trois secondes sans avancer (l'écran compte aussi quand la règle attend). « Coupé » : à cet instant, une part détachée est plus près que tout le corps relié
+      if (s.sans >= DEBUT || m.tic - r.t >= DEBUT - 20) { reliees ??= relies(org); let pres = 1e9, detache = 1e9; for (let i = 0; i < N; i++) if (m.proprio[i] === 1) { if (reliees.has(i)) pres = Math.min(pres, r.G[i]); else detache = Math.min(detache, r.G[i]); } s.vrai = { coupe: detache < pres, plaie: plaies > 0 && (vise || libres === 0), rivale: barre, mur: mure, usure: g.morts > 0, sucre: !ferme && !barre && !mure }; }
       // par la distance droite : la cascade du directeur
       { const t = o.tete, dt = o.d; let c = 0, mur = 0, pl = 0, lib = 0; for (let v = 0; v < 8; v++) { const q = t + V[v]; if (O(q) >= dt) continue; if (m.mur[q]) mur++; else if (m.proprio[q] !== 0 && m.proprio[q] !== 1) c++; else if (plaie(q)) pl++; else if (m.proprio[q] === 0) lib++; }
         s.droite = o.dd < dt ? 'coupe' : m.front[t] === 1 && plaie(t + V[m.bdir[t] & 7]) ? 'plaie' : lib === 0 && pl > 0 ? 'plaie' : lib === 0 && c > 0 ? 'rivale' : lib === 0 && mur > 0 ? 'mur' : o.morts > 0 ? 'usure' : 'sucre'; }

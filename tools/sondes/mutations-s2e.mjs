@@ -138,9 +138,9 @@ const MUTATIONS = [
   ['E22', 'est et sud échangés dans « Ton flocon vers… » (X17)', TR, 'const d = direction(dx, dy); return `Ton flocon', 'const d = direction(dy, dx); return `Ton flocon', causes],
   ['E23', 'la lumière de la Lame garde le tic d\'avant (X19)', LU, 'M.tic !== vue.tic || ', '', causes],
   // F : ce qui arrête un Appel (décision 183)
-  ['F1', 'la cause se dit dès que le bras marque le pas', AR, 'O[b + OR_SANS_PROGRES] >= ARRET_DEBUT', 'O[b + OR_SANS_PROGRES] >= 0', arret],
+  ['F1', 'la cause se dit dès que le bras marque le pas', AR, '(sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT)', 'true', arret],
   ['F2', 'une cause part avant son pouls', AR, '    if (d.cause !== null && tic - d.t0 < ARRET_TENUE) return;\n', '', arret],
-  ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, 'S.cause === \'plaie\' && S.fin - tic < ARRET_TENUE && d.cause !== \'plaie\' ? null : S.cause', 'S.cause', arret],
+  ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, '    if (cause === \'plaie\' && d.cause !== \'plaie\' && S.fin - tic < ARRET_TENUE) cause = null;\n', '', arret],
   ['F4', 'une plaie à côté d\'une cellule libre arrête le bras', AR, 'if (libres === 0 && plaies > 0)', 'if (plaies > 0)', arret],
   ['F5', 'une rivale barre dès qu\'elle touche la tête', AR, 'if (libres === 0 && barrees > 0)', 'if (barrees > 0)', arret],
   ['F6', 'un coin tenu par Azur laisse passer en diagonale', AR, 'coin = v < 4 ? 0 : rivale(a) ? a : rivale(b) ? b : 0;', 'coin = 0;', arret],
@@ -161,9 +161,15 @@ const MUTATIONS = [
   ['F21', 'la cause se pose sur la flèche du cœur en marche', RE, 'genre === \'reste\' || propre ? 1 : 2', 'genre === \'reste\' ? 1 : 2', captures],
   ['F22', 'la feuille ne dit pas quoi faire', HU, 'if (arret !== undefined) base.pourquoi', 'if (false) base.pourquoi', arret],
   ['F23', 'la page ne donne pas la cause à la feuille', PR, 'arrets: ressenti.modele.arrets, ', '', arret],
-  ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, 'encore ${duree(fin - tic)}', 'encore ${duree(fin)}', arret],
+  ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, '` ${duree(fin - tic)}`', '` ${duree(fin)}`', arret],
   ['F25', '« Mords-la » d\'un reste, qui est « le »', TR, 'arret.cause === \'usure\' && arret.reste ? ', 'false ? ', arret],
   ['F26', 'une Route attend « il »', TR, '${route ? \'elle\' : \'il\'} attend du sucre', 'il attend du sucre', arret],
+  ['F27', 'le mot suit le dernier tic, pas la cause la plus fréquente', AR, '!frequente(l, tic, cause) && ', 'false && ', arret],
+  ['F28', 'le bras n\'est arrêté que si le compteur de la règle court', AR, ' || tic - l.t0 >= ARRET_DEBUT', '', arret],
+  ['F29', 'une cellule tenue de plus n\'est pas un progrès', AR, 'if (S.tete < l.record || tenues > l.tenues)', 'if (S.tete < l.record)', arret],
+  ['F30', 'les causes d\'il y a plus de huit secondes comptent encore', AR, 'if (l.quand[k] > tic - ARRET_COMPTE) ', '', arret],
+  ['F31', 'une plaie fermée garde son mot tant qu\'elle est la plus fréquente', AR, ' && !(d.cause === \'plaie\' && d.fin <= tic)', '', arret],
+  ['F32', 'une plaie « l\'arrête encore 0:00 »', TR, '${fin - tic >= 10 ? ` ${duree(fin - tic)}` : \'\'}', ' ${duree(fin - tic)}', arret],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

@@ -219,7 +219,7 @@ export function motArret({ cause, fin = 0, org = 0, reste = false, route = false
   const nom = souche > 0 ? nomSouche(souche) : 'une rivale';
   switch (cause) {
     case 'coupe': return 'ce bras est coupé de ton cœur';
-    case 'plaie': return `une plaie l'arrête encore ${duree(fin - tic)}`;
+    case 'plaie': return `une plaie l'arrête encore${fin - tic >= 10 ? ` ${duree(fin - tic)}` : ''}`;
     case 'rivale': return `${nom} lui barre le passage`;
     case 'mur': return 'un mur l\'arrête';
     case 'usure': return `ce bras s'use contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;

@@ -1,29 +1,33 @@
 // PLASMODE v2 — ce qui arrête un Appel (décision 183 du J3, cahier § 0.65) : un bras qui n'avance plus dit pourquoi. Lu dans la seule trame, sans rien demander à
-// la logique : les épingles (champ 9) et leur compteur sans progrès (champ 50), les cœurs (champ 11) qui disent quel corps est relié, les plaies (champ 28), et
+// la logique : les épingles (champ 9), leur compteur sans progrès et leurs cellules tenues (champ 50), les cœurs (champ 11) qui disent quel corps est relié, les plaies (champ 28), et
 // à qui est chaque cellule (champ 20). La distance est celle de la règle (les murs se contournent : route.js), qui compte le progrès du bras.
-// Une cause à la fois, la première vraie dans l'ordre d'ARRETS : bras coupé, plaie, rivale, mur, usure, sucre. Mesure contre le monde : tools/sondes/arret-183.mjs.
+// Une cause à la fois, la première vraie dans l'ordre d'ARRETS : bras coupé, plaie, rivale, mur, usure, sucre. Au contact, deux causes se relaient d'un tic à
+// l'autre (la tête meurt, repousse, est barrée) : un mot ne s'écrit que s'il est vrai à ce tic et le plus fréquent des huit dernières secondes. Mesure contre le
+// monde : tools/sondes/arret-183.mjs.
 import {
-  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_SANS_PROGRES, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
+  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_TENUES, OR_SANS_PROGRES, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
 } from './lecteur-trame.js';
 import { corpsMarque, distancesVers, INATTEIGNABLE } from './route.js';
 import { estReste } from './vue-ecran.js';
 
 /** Les six causes, dans l'ordre où l'écran les cherche. */
 export const ARRETS = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre']);
-/** Tics : cinq secondes sans progrès avant un mot ; un mot tient un pouls au moins ; une cellule morte au contact compte dix secondes. */
-export const ARRET_DEBUT = 50, ARRET_TENUE = 60, ARRET_USURE = 100;
+/** Tics : cinq secondes sans progrès avant un mot ; un mot tient un pouls au moins ; les causes se comptent sur huit secondes ; une cellule morte au contact, sur dix. */
+export const ARRET_DEBUT = 50, ARRET_TENUE = 60, ARRET_COMPTE = 80, ARRET_USURE = 100;
 // cinquièmes de cellule : une cellule morte à deux pas de la tête, ou plus près de l'Appel qu'elle, était au bout du bras
 const PRES_TETE = 10;
 const PRENDRE = 1, EXPLORER = 2, VX = [1, -1, 0, 0, 1, -1, 1, -1], VY = [0, 0, 1, -1, 1, 1, -1, -1];
 const rivale = o => o > JOUEUR && o <= SO_LIGNES;
 
-const ligne = () => ({ numero: VIDE, x: -1, y: -1, route: false, dist: null, dit: { numero: VIDE, cause: null, t0: 0, fin: 0, org: 0, reste: false, route: false, neuf: false } });
+// une ligne par épingle : sa cible, les distances à elle, le record de sa tête et de ses cellules tenues (`t0` : le tic du dernier), ses causes, un rang d'ARRETS
+// plus un par trame (`quoi`, 0 sans cause) et leur tic (`quand`), en rond
+const ligne = () => ({ numero: VIDE, x: -1, y: -1, dist: null, record: Infinity, tenues: -1, t0: 0, quoi: new Uint8Array(ARRET_COMPTE), quand: new Int32Array(ARRET_COMPTE), n: 0, dit: { numero: VIDE, cause: null, t0: 0, fin: 0, org: 0, reste: false, route: false, neuf: false } });
 /**
  * Le suivi d'une partie : `suivre(vue)` à chaque trame, dans l'ordre ; `dits`, ce qui se dit à ce tic (la même liste d'un appel à l'autre), un objet par Appel arrêté : `{ numero, cause, t0 (le tic où ce mot a commencé), fin (celui où la plaie se ferme), org (la rivale en cause, 0 sinon), reste (surtout ses cellules
  * grises, décision 184 c), route, neuf (il commence à ce tic) }`.
  */
 export function creerArrets() {
-  const L = Array.from({ length: EP_LIGNES }, ligne), dits = [], S = { cause: null, fin: 0, org: 0, reste: false }, voisines = new Int32Array(SO_LIGNES + 1);
+  const L = Array.from({ length: EP_LIGNES }, ligne), dits = [], S = { cause: null, tete: Infinity, fin: 0, org: 0, reste: false }, compte = new Int32Array(ARRETS.length + 1), voisines = new Int32Array(SO_LIGNES + 1);
   let avant = new Uint8Array(0), mort = new Int32Array(0), tueuse = new Uint8Array(0), grises = new Int8Array(0), dernier = -2;
 
   // les cellules du joueur mortes à ce tic au contact d'une rivale : quand, contre qui, et combien de cellules grises de plus que de vives autour d'elles
@@ -54,6 +58,7 @@ export function creerArrets() {
     S.cause = null; S.fin = 0; S.org = 0; S.reste = false;
     let tete = Infinity, detache = Infinity;
     for (let i = 0; i < N; i++) if (P[i] === JOUEUR) { if (relie[i] === 0) { if (D[i] < detache) detache = D[i]; } else if (D[i] < tete) tete = D[i]; }
+    S.tete = tete;
     if (tete === 0 || tete === Infinity) return;
     if (detache < tete) { S.cause = 'coupe'; return; }
     if (tete >= INATTEIGNABLE) { S.cause = 'mur'; return; }
@@ -77,11 +82,29 @@ export function creerArrets() {
     for (let i = 0; i < N; i++) if (tic - mort[i] < ARRET_USURE && D[i] <= tete + PRES_TETE) { n += grises[i]; S.org = tueuse[i]; }
     S.cause = S.org !== 0 ? 'usure' : 'sucre'; S.reste = n > 0;
   }
-  // ce qui se dit de la ligne l : la cause d'à présent, sauf qu'un mot tient un pouls, et qu'une plaie qui se ferme avant n'en commence pas un
-  function dire(l, tic) {
+  // le progrès de la ligne l, celui de la règle (intention.js, progresser) sans ses attentes sous une Poussée ou derrière une épingle « d'abord » : un record de la
+  // tête, ou une cellule tenue de plus. Puis la cause de ce tic
+  function noter(l, tic, tenues) {
+    if (S.tete < l.record || tenues > l.tenues) { if (S.tete < l.record) l.record = S.tete; if (tenues > l.tenues) l.tenues = tenues; l.t0 = tic; }
+    const k = l.n++ % ARRET_COMPTE;
+    l.quoi[k] = S.cause === null ? 0 : ARRETS.indexOf(S.cause) + 1; l.quand[k] = tic;
+  }
+  // aucune cause de la ligne l n'est plus fréquente que celle-ci
+  function frequente(l, tic, cause) {
+    compte.fill(0);
+    for (let k = Math.min(l.n, ARRET_COMPTE) - 1; k >= 0; k--) if (l.quand[k] > tic - ARRET_COMPTE) compte[l.quoi[k]]++;
+    const n = compte[ARRETS.indexOf(cause) + 1];
+    for (let c = 1; c < compte.length; c++) if (compte[c] > n) return false;
+    return true;
+  }
+  // ce qui se dit de la ligne l : la cause de ce tic si elle est aussi la plus fréquente, sinon le mot d'avant ; un mot tient un pouls, et une plaie qui se ferme
+  // avant n'en commence pas un
+  function dire(l, tic, sans) {
     const d = l.dit; d.neuf = false;
     if (d.cause !== null && tic - d.t0 < ARRET_TENUE) return;
-    const cause = S.cause === 'plaie' && S.fin - tic < ARRET_TENUE && d.cause !== 'plaie' ? null : S.cause;
+    let cause = S.cause !== null && (sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT) ? S.cause : null;
+    if (cause !== null && !frequente(l, tic, cause) && !(d.cause === 'plaie' && d.fin <= tic)) return;   // une plaie fermée ne se dit plus
+    if (cause === 'plaie' && d.cause !== 'plaie' && S.fin - tic < ARRET_TENUE) cause = null;
     if (cause === 'plaie') d.fin = S.fin;
     if (cause === d.cause && S.org === d.org && S.reste === d.reste) return;
     d.cause = cause; d.org = S.org; d.reste = S.reste; d.t0 = tic; d.neuf = cause !== null;
@@ -99,12 +122,11 @@ export function creerArrets() {
       if (numero === VIDE || (o !== PRENDRE && o !== EXPLORER && o !== TYPES_EPINGLE.route)) continue;
       const l = L.find(q => q.numero === numero) ?? L.find(q => q.numero === VIDE);
       if (l.numero !== numero || l.x !== x || l.y !== y || l.dist.length !== vue.N) {   // un Appel neuf, ou le jalon suivant d'une Route
-        l.numero = numero; l.x = x; l.y = y; l.dit.cause = null; l.dit.numero = numero; l.dit.route = o === TYPES_EPINGLE.route;
+        l.numero = numero; l.x = x; l.y = y; l.record = Infinity; l.tenues = -1; l.n = 0; l.dit.cause = null; l.dit.numero = numero; l.dit.route = o === TYPES_EPINGLE.route;
         if (l.dist === null || l.dist.length !== vue.N) l.dist = new Int32Array(vue.N);
         distancesVers(vue, y * vue.W + x, l.dist);
       }
-      if (O[b + OR_SANS_PROGRES] >= ARRET_DEBUT) juger(vue, l, relie ??= corpsMarque(vue)); else { S.cause = null; S.org = 0; S.reste = false; }
-      dire(l, vue.tic);
+      juger(vue, l, relie ??= corpsMarque(vue)); noter(l, vue.tic, O[b + OR_TENUES]); dire(l, vue.tic, O[b + OR_SANS_PROGRES]);
       if (l.dit.cause !== null) dits.push(l.dit);
     }
   }
