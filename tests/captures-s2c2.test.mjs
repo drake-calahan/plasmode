@@ -155,3 +155,43 @@ test('captures : la rangée des puces d\'une feuille compte parmi ce qui est ouv
     for (const q of [[], undefined]) assert.deepEqual(liste(q), [{ ...d.places.feuille }], 'sans puce, pas de rangée');
   }
 });
+
+test('captures : deux noms de structures voisines ne s\'écrivent pas l\'un sur l\'autre : le second se pose ailleurs, ou attend', () => {
+  let deux = 0, un1 = 0;
+  for (const taille of TAILLES) {
+    const { hud, ecran, d, c } = page(taille), v = VUE();
+    for (const [dx, dy] of [[0, 0], [1, 1], [2, 0], [4, 3], [8, 2]]) {
+      const nomme = [{ numero: 7, t: 1, rang: 0, nom: 'Tronc', x: 50, y: 52 }, { numero: 8, t: 2, rang: 1, nom: 'Pont', x: 50 + dx, y: 52 + dy }, { numero: 9, t: 3, rang: 2, nom: 'Charnière', x: 51, y: 51 }];
+      const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, emergences: nomme, notions: ['appel'] }, {}); hud.image(m); ecran.image(m, v, c, {}, {});
+      const B = m.emergences.map(p => p.boite); if (B.length > 1) deux++; else un1++;
+      for (let a = 0; a < B.length; a++) for (let b = a + 1; b < B.length; b++) assert.ok(!coupent(B[a], B[b]), `${taille.join(' × ')}, à (${dx}, ${dy}) : « ${m.emergences[a].nom} » sur « ${m.emergences[b].nom} »`);
+      assert.ok(B.length >= 1);
+    }
+  }
+  assert.ok(deux > 0, `${deux}, ${un1}`);
+});
+
+test('captures : au portrait, « Azur va dévorer ton cœur » se lit en entier, avec le décompte et quoi faire, et rien ne s\'écrit dessous', () => {
+  const { v, r } = partieAMerci(5282), { hud, ecran, d, c, un } = page([390, 844]); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
+  const image = sorts => { const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts }); hud.image(m); ecran.image(m, v, c, {}, {}); return un('menace'); };
+  const avant = image([]); assert.equal(avant.hidden, true); assert.deepEqual(placesOuvertes(d, {}, []), []);
+  mesure(un('menace'), 'offsetHeight', 118);
+  const e = image(r.modele.sorts), q = place(e), dit = net(e.textContent);
+  assert.match(dit, /Azur va dévorer ton cœur dans 0:0\d/); assert.match(dit, /Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le\./);
+  assert.ok(e.className.includes('u1') && q.l >= 0.9 * 390 && q.x >= 0 && q.x + q.l <= 390, `la plaque de la Menace, sur toute la largeur : ${e.className}, ${JSON.stringify(q)}`);
+  for (const n of ['addition', 'tresor', 'objectif']) assert.ok(!coupent({ ...q, h: 118 }, d.places[n]), `elle ne couvre pas ${n}`);
+  assert.ok(placesOuvertes(d, {}, []).some(p => p.y === q.y && p.h === 118), 'les mots de la carte l\'évitent');
+  assert.ok(HUD.placeRefus(d, 390).y >= q.y + 118, 'un refus s\'écrit dessous');
+  const apres = image([]); assert.equal(apres.hidden, true); assert.deepEqual(placesOuvertes(d, {}, []), []); assert.equal(HUD.placeRefus(d, 390).y, 100);
+});
+
+test('captures : les mots de la carte évitent l\'Objectif et la Menace à leur taille vraie, dès qu\'il y en a à écrire', () => {
+  for (const taille of TAILLES.slice(0, 2)) {
+    const { hud, ecran, d, c, un } = page(taille), v = VUE(), P = d.places, ou = taille.join(' × ');
+    mesure(un('objectif'), 'offsetHeight', 306); mesure(un('objectif'), 'offsetWidth', P.objectif.l);
+    const image = etiquettes => { const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: ['appel'], etiquettes }); hud.image(m); ecran.image(m, v, c, {}, {}); };
+    image([]); assert.deepEqual(placesOuvertes(d, {}, []), [], `${ou} : sans mot, rien n'est mesuré`);
+    image([{ x: 200, y: 300, l: 100, h: 18 }]); const L = placesOuvertes(d, {}, []).map(o => ({ ...o }));
+    assert.ok(L.some(o => o.x === P.objectif.x && o.y === P.objectif.y && o.h === 306), `${ou} : ${JSON.stringify(L)}`);
+  }
+});
