@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { TAILLES, MOYENS, SEUILS, CIBLES, scenarios, verdictGestes, verdictBarre } from '../tools/sondes/ordres-s2c1.mjs';
+import { TAILLES, MOYENS, SEUILS, CIBLES, scenarios, tailleDe, verdictGestes, verdictBarre } from '../tools/sondes/ordres-s2c1.mjs';
 import { creerPartie, avancerPartie, prendreTrame } from '../src/jeu/partie.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { apercuRoute } from '../src/interface/route.js';
@@ -81,4 +81,10 @@ test('161, critère 2 : ordres-s2c1.mjs — le verdict de la barre rend, par tai
 
 test('fumée : ordres-s2c1.mjs lancée sans conteneur dit son usage (code 2)', () => {
   const r = noeud(['tools/sondes/ordres-s2c1.mjs']); assert.equal(r.status, 2); assert.match(r.stderr, /usage : LIEU=detour\|contact MODE=barre\|gestes/);
+});
+
+// Tâche S1-2c2 : ses critères se lisent à 390 × 844, la taille du portrait dans la vraie page ; la troisième taille de 161 (369 × 905) reste au mode barre.
+test('S1-18, critères de 166 : TAILLE prend aussi une taille écrite, « 390x844 » ; sinon le rang de TAILLES, 0 par défaut', () => {
+  assert.deepEqual(['390x844', '1', '2', undefined, ''].map(t => [...tailleDe(t)]), [[390, 844], [823, 707], [369, 905], [1400, 966], [1400, 966]]);
+  assert.throws(() => tailleDe('390 par 844'), /TAILLE/, 'une taille illisible ne se rabat pas en silence sur la première');
 });
