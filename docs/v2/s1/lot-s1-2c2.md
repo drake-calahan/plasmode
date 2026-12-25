@@ -197,6 +197,6 @@ sur le code final. La sonde relève en même temps ce qu'un texte couvre, les te
 10. **Les raccourcis** se coupent à la page [Gestes] : le jeu n'a pas de page d'options.
 11. **Le registre** (`node tools/verif-j3.mjs --taches`) reste rouge, 63 violations contre 69 avant (`lot-s1-2c1b.md`), 23 excusées ; aucune ne vient d'un commit de cette tâche. `--registre` est vert.
 
-**Limites.** Vraie page en rendu logiciel, graines 1, 13 et 14. La scène h rejoue le journal d'une partie de l'automate (`tests/donnees/s1-2c2-coeur-merci-g3.json`). S1-18 se compte à des cibles choisies d'avance ; la Route n'a
+**Limites.** Vraie page en rendu logiciel, graines 1, 13 et 14. La scène h rejoue le journal d'une partie de l'automate (`tests/donnees/s1-2c2-coeur-merci-g3.json`, refait depuis par S1-2c3 sous 161 k : `s1-2c3-coeur-merci-g5.json`). S1-18 se compte à des cibles choisies d'avance ; la Route n'a
 pas de seuil sous quatre jalons. Aucun lecteur d'écran n'a été écouté : les rôles et les noms se lisent au DOM des essais. Aucun joueur neuf n'a essayé cet écran. Après 0686d939, dernière course citée, les commits ne
 touchent que ce rapport, le registre, les relevés et les captures.
