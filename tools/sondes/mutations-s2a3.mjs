@@ -1,7 +1,9 @@
 // PLASMODE v2 — les mutations de la tâche S1-2a3 (sprint S1 ; décision 164 f et g du cahier du J3 : Relier tient tant qu'on le tient ; un cœur affamé
 // va où on lui dit, gratuitement ; docs/v2/s1/lot-s1-2a3.md), versées au dépôt par les décisions 78 (f) et 86 (j), sur le modèle de mutations-s2a2.mjs.
 // T : la jonction et l'ordre qui tient ; B : le bout mort et le chemin refait ; R : le refus de près à une fois ; D : la descente du passage ;
-// C : la trame ; G : le pas gratuit ; V : son prix à l'aperçu ; L : l'allocation (S1-13).
+// C : la trame ; G : le pas gratuit ; V : son prix à l'aperçu ; L : l'allocation (S1-13). Corrections après contre-épreuve : P : affamé et pressé, il
+// court (décision 165 e) ; Z et Y : les gardes sans essai, sous les noms de contre-s1-2a3.md (m1) et de contre-s1-2a2-b.md (n2) ; N : la copie d'une
+// partie dans une jumelle qui a servi (165 g).
 //
 // Usage : node tools/sondes/mutations-s2a3.mjs <copie> [--json] [--seules=T1,G1,…]
 //         node tools/sondes/mutations-s2a3.mjs <dépôt> --verifier [--json]
@@ -17,11 +19,13 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const RE = 'src/logique/relier.js', IN = 'src/logique/intention.js', TE = 'src/logique/tenir.js', TR = 'src/logique/trame.js', CH = 'src/logique/lieux/charger.js', AP = 'src/interface/relier.js', CE = 'src/logique/coeur.js', FA = 'src/jeu/fantome.js';
+const RE = 'src/logique/relier.js', IN = 'src/logique/intention.js', TE = 'src/logique/tenir.js', TR = 'src/logique/trame.js', CH = 'src/logique/lieux/charger.js', AP = 'src/interface/relier.js', CE = 'src/logique/coeur.js', FA = 'src/jeu/fantome.js', PO = 'src/logique/poussee.js', MO = 'src/logique/monde.js';
 // `tient` : les quatre essais « 164 f » de la règle ; `traces` : le champ 50, les événements et l'état gardé ; `pres` : le refus de près, pour la commande
-// et pour l'aperçu ; `corps` : les deux pousses qui se touchent ; `faim` : le pas gratuit ; `prix` : son aperçu ; `alloc` : le Relier tenu
+// et pour l'aperçu ; `corps` : les deux pousses qui se touchent ; `faim` : le pas gratuit ; `prix` : son aperçu ; `alloc` : le Relier tenu ;
+// `presse` : le pas gratuit et pressé ; `gardes` : les essais nés des contre-épreuves ; `jumelle` : la copie
 const tient = ['--test-name-pattern=^164 f', 'tests/relier-s1.test.mjs'], traces = ['--test-name-pattern=158 d, trame', 'tests/relier-s1.test.mjs'], pres = ['--test-name-pattern=au plus juste|les refus nommés', 'tests/relier-s1.test.mjs'];
-const corps = ['--test-name-pattern=X11, X12', 'tests/relier-s1.test.mjs'], faim = ['--test-name-pattern=^164 g', 'tests/deplacer-coeur.test.mjs'], prix = ['--test-name-pattern=^164 g', 'tests/fantome-acte2.test.mjs'], alloc = ['--test-name-pattern=S1-2a3', 'tests/alloc-s1.test.mjs'];
+const corps = ['--test-name-pattern=X11, X12', 'tests/relier-s1.test.mjs'], faim = ['--test-name-pattern=^164 g', 'tests/deplacer-coeur.test.mjs'], prix = ['--test-name-pattern=^16(4 g|5 e)', 'tests/fantome-acte2.test.mjs'], alloc = ['--test-name-pattern=S1-2a3', 'tests/alloc-s1.test.mjs'];
+const presse = ['--test-name-pattern=^165 e', 'tests/deplacer-coeur.test.mjs'], gardes = ['--test-name-pattern=contre-épreuve (n2|m1)', 'tests/relier-s1.test.mjs'], jumelle = ['--test-name-pattern=contre-épreuve n1', 'tests/relier-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // la jonction faite, l'ordre tient
@@ -48,19 +52,46 @@ const MUTATIONS = [
   ['C3', 'un passage tenu garde un compte à rebours d\'usure', TR, 'appel && !(type === TYPE_RELIER && e.tenu === 1) ?', 'appel ?', traces],
   // le pas gratuit
   ['G1', 'un cœur affamé paie encore', CE, 'if (!gratuit) { H.tresor[0] -=', 'if (true) { H.tresor[0] -=', faim],
-  ['G2', 'un cœur affamé marche d\'un pas par seconde', CE, 'if (gratuit ? monde.tic % pasFaim !== pasFaim - 1 :', 'if (gratuit ? false :', faim],
+  ['G2', 'un cœur affamé marche d\'un pas par seconde', CE, '!coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }', '!coeurPresse(monde, org, h) ? TICS_PAS : TICS_PAS; }', faim],
   ['G3', 'la faim lue avant son compte du tic', CE, 'faimDuTic(monde, org, H) >= 3; }', 'H.faim >= 3; }', faim],
   ['G4', 'gratuit dès deux pouls de faim', CE, 'faimDuTic(monde, org, H) >= 3; }', 'faimDuTic(monde, org, H) >= 2; }', faim],
   ['G5', 'gratuit à quatre pouls de faim seulement', CE, 'faimDuTic(monde, org, H) >= 3; }', 'faimDuTic(monde, org, H) >= 4; }', faim],
   ['G6', 'gratuit aussi pour une rivale', CE, 'return org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', 'return !coeurFixe(monde, org) && faimDuTic(', faim],
   ['G7', 'gratuit aussi où le cœur reste en place', CE, 'org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', 'org.id === 1 && faimDuTic(', faim],
   ['G8', 'un pas ordonné et un pas de faim au même tic', CE, 'if (j === t && !gratuit) D.actif = 0;', 'if (j === t) D.actif = 0;', faim],
-  ['G9', 'gratuit seulement quand le trésor ne paie pas', CE, 'const gratuit = pasGratuit(monde, org, H), pasFaim', 'const gratuit = pasGratuit(monde, org, H) && !(H.tresor[0] >= PRIX_PAS_COEUR), pasFaim', faim],
+  ['G9', 'gratuit seulement quand le trésor ne paie pas', CE, 'const gratuit = pasGratuit(monde, org, H), rythme', 'const gratuit = pasGratuit(monde, org, H) && !(H.tresor[0] >= PRIX_PAS_COEUR), rythme', faim],
   ['G10', 'le pouls qui le nourrit ne finit pas la faim', CE, '< P.faimCoeur ? H.faim + 1 : 0;\n}', '< P.faimCoeur ? H.faim + 1 : H.faim;\n}', faim],
-  ['G11', 'le rythme d\'un pouls, quel que soit pasFaim', CE, 'pasFaim = org.P.pasFaim | 0;\n', 'pasFaim = org.P.periodePouls | 0;\n', faim],
+  ['G11', 'le rythme d\'un pouls, quel que soit pasFaim', CE, '? org.P.pasFaim | 0 : TICS_PAS; }', '? org.P.periodePouls | 0 : TICS_PAS; }', faim],
+  // affamé et pressé, il court (165 e)
+  ['P1', 'pressé ou non, un cœur affamé marche', CE, '&& !coeurPresse(monde, org, h) ? org.P.pasFaim', '? org.P.pasFaim', presse],
+  ['P2', 'pressé seulement quand la merci est acquise, au sixième pas', CE, '&& M[a].attaquant !== id) return true;', '&& M[a].attaquant !== id && M[a].fin >= 0) return true;', presse],
+  ['P3', 'le sort annoncé ne presse pas', CE, 'if (t[a].genre === GENRES_INTENTION.sort && t[a].cible === id) return true;', 'if (t[a].genre === GENRES_INTENTION.sort && t[a].cible === id) continue;', presse],
+  ['P4', 'toute annonce presse', CE, 't[a].genre === GENRES_INTENTION.sort && t[a].cible === id', 't[a].cible === id', presse],
+  ['P5', 'le sort annoncé à un autre presse', CE, 't[a].genre === GENRES_INTENTION.sort && t[a].cible === id', 't[a].genre === GENRES_INTENTION.sort', presse],
+  ['P6', 'la pression sur un autre cœur presse', CE, 'M[a].org === id && M[a].coeur === h &&', 'M[a].org === id &&', presse],
+  ['P7', 'la pression sur un autre organisme presse', CE, 'M[a].org === id && M[a].coeur === h &&', 'M[a].coeur === h &&', presse],
+  ['P8', 'pressé sans faim, il ne paie pas', CE, 'if (!gratuit) { H.tresor[0] -=', 'if (!gratuit && !coeurPresse(monde, org, h)) { H.tresor[0] -=', presse],
+  ['P9', 'la faim du premier cœur dit le rythme de tous', CE, 'pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'pasGratuit(monde, org, org.etat.coeurs[0]) && !coeurPresse', presse],
+  // les gardes du pas gratuit sans essai (contre-s1-2a3.md, m1)
+  ['Z7', 'la faim lue au rythme de pasFaim, non du pouls', CE, 'per = P.periodePouls | 0;\n  return monde.tic % per !== per - 1 ? H.faim', 'per = P.pasFaim | 0;\n  return monde.tic % per !== per - 1 ? H.faim', faim],
+  ['Z10', 'la gratuité lue sur la cellule d\'arrivée', CE, 'if (!gratuit) { H.tresor[0] -=', 'if (!pasGratuit(monde, org, { faim: H.faim, cellule: j })) { H.tresor[0] -=', faim],
   // son prix à l'aperçu
   ['V1', 'l\'aperçu dit le prix à un cœur affamé', FA, 'F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;', 'F.actePrix = PRIX_PAS_COEUR;', prix],
   ['V2', 'l\'aperçu dit 0 S à tout cœur affamé, en place ou non', FA, 'F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;', 'F.actePrix = H.faim >= 3 ? 0 : PRIX_PAS_COEUR;', prix],
+  ['V3', 'l\'aperçu ne dit pas le rythme', FA, 'a[4] = F.refus !== 0 ? 0 : F.acteK2; a[5] = F.acteY;', 'a[4] = F.refus !== 0 ? 0 : F.acteK2;', prix],
+  ['V4', 'l\'aperçu dit le rythme du premier cœur', FA, 'rythmePas(m, org, c.coeur)', 'rythmePas(m, org, 0)', prix],
+  ['Z11', 'l\'aperçu lit la faim du premier cœur', FA, 'F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;', 'F.actePrix = pasGratuit(m, org, org.etat.coeurs[0]) ? 0 : PRIX_PAS_COEUR;', prix],
+  // les gardes de Relier sans essai (contre-s1-2a3.md, m1 ; contre-s1-2a2-b.md, n2)
+  ['Z5', 'le second bout mort d\'un passage tenu n\'est jamais regardé', RE, 'for (let k = 0; k < n; k += n - 1) if (proprio', 'for (let k = 0; k < n; k += n) if (proprio', gardes],
+  ['Z6', 'relie se redit quand un passage tenu se referme par le corps', IN, 'if (tenu === 0) publier(monde, \'relie\'', 'if (true) publier(monde, \'relie\'', gardes],
+  ['Z8', 'un passage tenu refait trop long est gardé', RE, 'return { cause: long > monde.travail.reglesRelier.max ? CAUSES_RELIER.loin : 0, n: long, chemin, joint: true };', 'return { cause: 0, n: long, chemin, joint: true };', gardes],
+  ['Y1', 'le second bout de la Poussée pris en (x, y2)', PO, 'chanfrein(e.x2 - x, e.y2 - y)', 'chanfrein(e.x - x, e.y2 - y)', gardes],
+  ['Y4', 'la Poussée ne vise que le second bout', PO, 'if (d2 < d) d = d2; }', 'd = d2; }', gardes],
+  ['Y6', 'boucle dite fermée quand le second bout est mort', RE, '|| proprio[c[0]] !== id || proprio[c[n - 1]] !== id)', '|| proprio[c[0]] !== id)', gardes],
+  ['Y7', 'un second bout mort repris près du premier', RE, 'c[b] : presDe(monde, org, c[n - 1], c);', 'c[b] : presDe(monde, org, c[0], c);', gardes],
+  ['Y10', 'le compte des Relier ne lit que la première épingle', IN, 'for (let r = 0; r < liste.length; r++) n += liste[r].type === TYPE_RELIER ? 1 : 0;', 'for (let r = 0; r < Math.min(1, liste.length); r++) n += liste[r].type === TYPE_RELIER ? 1 : 0;', gardes],
+  // la copie (contre-s1-2a2-b.md, n1)
+  ['N1', 'une copie garde les champs que sa source n\'a pas', MO, '  for (const cle in dst) if (!(cle in src)) return copie(src);\n', '', jumelle],
   // S1-13
   ['L1', 'le passage tenu recopié à chaque tic', TE, 'function masquerPassage(proprio, o, chemin, facteur) {\n', 'function masquerPassage(proprio, o, passage, facteur) {\n  const chemin = passage.slice();\n', alloc],
 ];

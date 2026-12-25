@@ -3,7 +3,8 @@
 // le cœur sont ouverts, disait « Tranche ce qui le presse, ou éloigne-le » (hud.js) ; une ligne ne promet que ce que la règle fait, et cette
 // mesure a retiré ces mots : un cœur pressé n'a pas de quoi payer un pas, le plus souvent. Tâche S1-2a3 (décision 164 g) : affamé, là où sa marche
 // de faim est ouverte, le cœur du joueur va où on lui dit gratuitement, au rythme de cette marche (un pas par pouls) ; la même mise en scène dit si un
-// cœur pressé et affamé se dégage (rapport docs/v2/s1/lot-s1-2a3.md).
+// cœur pressé et affamé se dégage (rapport docs/v2/s1/lot-s1-2a3.md) : 58 fois sur 77, pour 8 sur 10. Ses corrections (décision 165 e) : affamé et
+// pressé, le pas gratuit va d'un par seconde. Critère 165-2 : au moins 8 cœurs affamés sur 10 dégagés en 6 s (`partAffames`, copie « deplacer »).
 //
 //   nice -n 19 node tools/sondes/coeur-presse-s1.mjs [--graines 1-10] [--joueurs scripte,attendre,attendre3,vivres,trancher,assaut] [--duree n]
 //     [--expose] [--sortie f.jsonl]
@@ -16,7 +17,7 @@
 //   annonce : une rivale annonce le sort de ce cœur à sa merci (l'alerte de l'écran : un pouls avant l'effet).
 // De chaque état repartent des copies, où plus personne d'autre que les rivales ne donne d'ordre, pendant SUITE tics :
 //   rien : aucun ordre ;
-//   deplacer : deplacerCoeur, au prix de la règle (2 S par pas, un pas par seconde ; affamé, 0 S, un pas par pouls : `gratuit`), vers la cellule de
+//   deplacer : deplacerCoeur, au prix de la règle (2 S par pas, un pas par seconde ; affamé, 0 S, un pas par pouls, un par seconde tant qu'il est pressé : `gratuit`), vers la cellule de
 //     son corps la plus loin des cellules des rivales parmi celles que son trésor paie, à six pas au plus (gratuit : à six pas au plus ; à égalité, la
 //     plus proche du cœur) ; sans rien de payable, aucun ordre (`pas` 0) ;
 //   riche : le même ordre, le trésor porté à RICHE S dans la copie : ce que ferait la règle si le prix ne comptait pas.
