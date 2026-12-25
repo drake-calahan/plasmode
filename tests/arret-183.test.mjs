@@ -129,6 +129,13 @@ test('183 (a) : la cause tient un pouls au moins, puis suit ; une plaie qui se f
   assert.equal(a(490, { etrangers: BARRE }), 'Azur lui barre le passage'); assert.equal(a(491, { epingles: [], ordres: [] }), null); assert.equal(a(492, { epingles: [{ ...APPEL, numero: 4 }] }), 'Il attend du sucre');
 });
 
+test('183 (a) : une plaie qui se ferme emporte son mot au tic même, jamais « encore 0:00 »', () => {
+  const r = creerRessenti(), L = [];
+  for (let tic = 300; tic <= 460; tic++) { const v = lire({ tic, plaies: PLAIE(...TETE, 420) }); r.trame(v); L.push([tic, premier(r, v)]); }
+  assert.deepEqual(L.filter(([, t]) => /0:00|-/.test(t)), []);
+  assert.deepEqual([300, 410, 411, 419, 420].map(t => L.find(l => l[0] === t)[1]), ['Une plaie l\'arrête encore 0:12', 'Une plaie l\'arrête encore 0:01', 'Une plaie l\'arrête encore', 'Une plaie l\'arrête encore', 'Il attend du sucre']);
+});
+
 test('183-1 : deux causes se relaient au contact — la plus fréquente des huit dernières secondes se dit, sans changer à chaque pouls ; et jamais au tic où elle est fausse', () => {
   const r = creerRessenti(), dits = [], barre = tic => tic % 4 !== 0;   // trois tics sur quatre, Azur ferme le passage ; au quatrième, une cellule s'ouvre
   for (let tic = 297; tic <= 600; tic++) { const v = lire({ tic, ...(barre(tic) ? { etrangers: BARRE } : {}) }); r.trame(v); for (const q of r.modele.arrets) if (q.neuf) dits.push([tic, q.cause]); }
