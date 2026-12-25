@@ -274,8 +274,8 @@ test('161 (e), S1-18 : le Cœur au clavier — C pose la croix sur lui, Entrée 
   // la croix ailleurs : Entrée y donne un toucher, comme avant ; et sans la notion, la feuille du cœur n'a pas ce bouton
   const c = bancBras(); c.touche('KeyC'); c.touche('Enter'); mener(c, [90, 90]); c.touche('Enter'); assert.notEqual(c.etat().feuille?.cible, 'attente');
   const f = bancBras({ notions: TOUT.filter(n => n !== 'deplacerCoeur') }); f.touche('KeyC'); f.touche('Enter'); f.touche('Enter'); assert.deepEqual([f.lances, f.soumis, f.etat().feuille?.cible ?? null], [[], [], null]);
-  const aide = Object.fromEntries(aideGestes(TOUT)); assert.match(aide.deplacerCoeur, /Au clavier : C, puis Entrée deux fois\./); assert.match(aide.relier, /^La case \[Relier\]/);
-  conforme(aide.deplacerCoeur); conforme(aide.relier); assert.equal(Object.fromEntries(aideGestes(['appel'])).relier, undefined);
+  const aide = Object.fromEntries(aideGestes(TOUT)); assert.match(aide.croix, /Deux fois sur ton cœur : \[Déplacer le cœur\]/); assert.match(aide.relier, /^Relier : touche deux de tes bras/);
+  conforme(aide.relier); assert.equal(Object.fromEntries(aideGestes(['appel'])).relier, undefined);
 });
 
 // (vraie page de S1-2c3, Le détour) viser le bras que le scalpel va couper est le geste que l'écran propose : l'anneau et la plaque de l'annonce,
