@@ -18,6 +18,7 @@ import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/je
 import { descriptionEveil } from './aides/eveil-trame.mjs';
 import { pageDe, vueDe } from './aides/viser-163.mjs';
 import { banc, CORPS, AZUR } from './aides/ordres-s2c1.mjs';
+import { OBJECTIFS } from '../src/logique/trame-format.js';
 
 const { creerHud, disposition, modeleHud, zoneFantome, placesOuvertes = () => assert.fail('placesOuvertes : pas encore') } = HUD;
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], net = t => (t ?? '').replaceAll('\u00a0', ' ');
@@ -33,7 +34,7 @@ function page([L, H]) {
   const c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
   return { document, hud, ecran, d, c, un: n => role(document.body, n) };
 }
-const VUE = plus => vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300, ...plus }));
+const VUE = plus => vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300, objectif: { id: OBJECTIFS.rivale, fin: 6000 }, ...plus }));
 
 test('captures : la bande de l\'aperçu prend la hauteur de son texte, sans que [Confirmer] quitte sa place ; au portrait, la feuille passe dessous', () => {
   for (const taille of TAILLES) {
