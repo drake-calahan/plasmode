@@ -1,1 +1,0 @@
-for g in $(seq 41 50); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/arene.mjs --critere J2-38 --lieu contact --variante scripte --graines {}-{} --sortie out/j-{}.jsonl'; cat out/j-*.jsonl > out/c-j238r1.jsonl
