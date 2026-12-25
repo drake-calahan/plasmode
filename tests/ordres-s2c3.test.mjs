@@ -178,11 +178,12 @@ test('158 (d), 164 (f), 165 : le mot de l\'épingle — « 8 cellules sur 14 »,
   const mots = dit(b, p).mots.filter(e => e.genre === 'service').map(e => e.texte); assert.deepEqual(mots.sort(), ['1 · passage ouvert', '2 · en attente']);
 });
 
-test('164 (f) : le passage ouvert se dit une fois, 3 s sur la carte et au carnet — « il tient tant que cet Appel y reste » ; la feuille le redit, et l\'avancement ; jamais « boucle fermée »', () => {
+// (vraie page de S1-2c3 ; forme d'avant : la phrase entière 3 s sur la carte aussi, sous le mot de l'épingle qui dit déjà « passage ouvert » : la même chose trois fois à l'écran)
+test('164 (f) : le passage ouvert se dit une fois au carnet — « il tient tant que cet Appel y reste » —, la carte n\'a que le mot de l\'épingle ; la feuille le redit, et l\'avancement ; jamais « boucle fermée »', () => {
   const b = bancBras(), p = relierPose({ vue: b.vue, manquent: [], tenu: 1 }), milieu = p.chemin[p.chemin.length >> 1];
   const phrase = 'Passage ouvert : il tient tant que cet Appel y reste';
   const d = dit(b, relierPose({ vue: bancBras().vue, poussees: 13 }), { ...p, evenements: [{ type: 'relie', a1: 5, a2: 1, a3: milieu }] });
-  assert.deepEqual(d.mots.filter(e => e.genre === 'paree').map(e => [e.texte, e.alerte]), [[phrase, false]]); assert.deepEqual(d.carnet, [`${phrase}.`]);
+  assert.deepEqual(d.mots.filter(e => e.genre === 'paree'), []); assert.deepEqual(d.mots.filter(e => /ouvert/i.test(e.texte)).map(e => e.texte), ['passage ouvert']); assert.deepEqual(d.carnet, [`${phrase}.`]);
   const feuille = o => { const q = bancBras(), t = relierPose({ vue: q.vue, ...o }); q.trame(t); q.clicEn({ x: q.ecran(t.epingles[0].x !== undefined ? [t.epingles[0].x, t.epingles[0].y] : HAUT).x, y: q.ecran([t.epingles[0].x, t.epingles[0].y]).y }); assert.equal(q.etat().feuille?.genre, 'epingle'); const f = modele(q).feuille; return { q, vu: f.vu.map(net), pourquoi: f.pourquoi.map(net), decisions: f.decisions.map(x => x.nom), f }; };
   let f = feuille({ poussees: 8 }); assert.match(f.vu[0], /^Relier : 8 cellules sur 14 · âge /); assert.ok(f.decisions.includes('lever')); assert.ok(!f.decisions.includes('tenir'), 'un Relier tient déjà son passage');
   f = feuille({ manquent: [], tenu: 1 }); assert.match(f.vu[0], /^Relier : passage ouvert · âge /); assert.ok(f.pourquoi.includes(`${phrase}.`), JSON.stringify(f.pourquoi));
@@ -234,6 +235,16 @@ test('161 (b), 158 (d) : Cœur armé — la ligne dit le geste et le prix, les c
 test('165, 169 (b) : la feuille de l\'aperçu dit le prix et la durée — « gratuit, environ 2 min 40 », « 6 S, 3 s »', () => {
   const acte = (pas, rythme, cout) => { const b = bancBras(); b.ordre('coeur'); b.clic(HAUT); b.trame({ j3: { apercuActe: [COMMANDES.deplacerCoeur, HAUT[1] * W + HAUT[0], pas, 0, 1, rythme, cout, 0] } }); return modele(b).feuille.pourquoi.map(net).find(t => /^Déplacement/.test(t)); };
   assert.match(acte(27, 60, 0), /27 pas · gratuit, environ 2 min 40/); assert.match(acte(3, 10, 6000), /3 pas · 6 S, 3 s/);
+});
+
+test('161 (b), 164 (h) : l\'aperçu du Cœur ouvert, sa destination reste marquée sur la carte et nommée, jusqu\'à [Confirmer] ou au refus', () => {
+  const b = bancBras(); b.ordre('coeur'); b.clic(HAUT);
+  const ouvrir = raison => { b.trame({ j3: { apercuActe: [COMMANDES.deplacerCoeur, HAUT[1] * W + HAUT[0], 12, 9, 1, 10, 24000, raison] } }); return toile(b).ordres; };
+  const o = ouvrir(0), p = b.ecran(HAUT);
+  assert.deepEqual([o.demande && [o.demande.genre, o.demande.x, o.demande.y], net(o.bulle?.texte), o.bulle?.refus], [['demande', Math.round(p.x), Math.round(p.y)], 'Ton cœur ici', false]);
+  assert.equal(o.eclairees, null, 'la destination choisie, les autres cellules s\'éteignent');
+  assert.deepEqual([ouvrir(5).demande, toile(b).ordres.bulle], [null, null], 'refusée, elle ne se marque pas');
+  ouvrir(0); assert.ok(b.ctl.bouton('confirmer')); b.trame({}); assert.deepEqual([toile(b).ordres.demande, toile(b).ordres.bulle], [null, null]);
 });
 
 test('161 (b) : les nombres que les mots de Relier et du Cœur disent sont ceux de la règle', () => {
