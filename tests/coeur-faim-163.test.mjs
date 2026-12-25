@@ -17,8 +17,8 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
 
 const CHERCHE = 'Ton cœur cherche à manger', AFFAME = 'Cœur affamé', CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
-// (refondu à la décision 181 (a), cahier du J3, § 0.63 : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : VERS « Ton cœur a faim : il part vers ce qui te nourrit », VERS_COURT « Ton cœur a faim : il part manger », de tout cœur en route)
-const VERS = 'Plus rien à manger ici : ton cœur part vers ce qui te nourrit', VERS_COURT = 'Ton cœur part manger', VERS_AFFAME = 'Ton cœur a faim : il part vers ce qui te nourrit';
+// (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : VERS « Ton cœur a faim : il part vers ce qui te nourrit », VERS_COURT « Ton cœur a faim : il part manger », de tout cœur en route)
+const VERS = 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', VERS_COURT = 'Ton cœur part manger', VERS_AFFAME = 'Ton cœur a faim : il part vers ce qui te nourrit';
 /** Un cœur en marche depuis 5 pouls, son Trésor et le gain de son corps ; `cible` : où il va (sans elle, rien à montrer). */
 const lire = ({ tresor, surplus, cible = null, faim = 5, x = 52, y = 52 }) => creerLecteur().lire(trameEveil({ corps: CORPS, tic: 300, bilan: { S: { surplus } },
   coeurs: [{ x, y, tresor: [tresor, 0, 0], plafond: [60, 0, 0], faim, ...(cible ? { cible } : {}) }] }));

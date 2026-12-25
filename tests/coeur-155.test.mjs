@@ -143,13 +143,13 @@ test('155 c, h, 157 e : au cœur, l\'étiquette dit la cause — sans marche, «
   assert.deepEqual(dire(lireVue(3, -1, { ...FLOCONS, ...PERD })), [[], ['Ton cœur ne reçoit rien', false]]);
   assert.deepEqual(dire(lireVue(3, -1, FLOCONS)), [[], null], 'ton corps gagne : rien à dire');
   assert.deepEqual(dire(lireVue(2, -1, { ...FLOCONS, ...PERD })), [[], null], 'deux pouls sans sucre n\'y changent rien : rien à dire');
-  // (refondu à la décision 181 (a, b), cahier du J3, § 0.63 : dès la deuxième faim, et « a faim » du Trésor vide seulement ; formes d'avant : « Ton cœur a faim : il part dans 2 pouls » à la première, et « Ton cœur a faim : il part vers ce qui te nourrit » avec 3 S)
+  // (refondu à la décision 181 (a, b), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : dès la deuxième faim, et « a faim » du Trésor vide seulement ; formes d'avant : « Ton cœur a faim : il part dans 2 pouls » à la première, et « Ton cœur a faim : il part vers ce qui te nourrit » avec 3 S)
   assert.deepEqual(dire(lireVue(1, TIC + 119, FLOCONS)), [[], null], 'à la première faim, rien');
   assert.deepEqual(dire(lireVue(2, TIC + 119, { ...FLOCONS, ...PERD, coeur: SEC })), [['Ton cœur a faim : il part dans 2 pouls'], null]);
-  assert.deepEqual(dire(lireVue(2, TIC + 119, FLOCONS)), [['Plus rien à manger ici : ton cœur part dans 2 pouls'], null]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
+  assert.deepEqual(dire(lireVue(2, TIC + 119, FLOCONS)), [['Peu de sucre arrive ici : ton cœur part dans 2 pouls'], null]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; formes d'avant : « 'Ton cœur → flocon' » et « 'Ton cœur → ce qui te nourrit' »
-  assert.deepEqual(dire(lireVue(3, TIC, { ...FLOCONS, coeur: { cible: [68, 52] } })), [[], ['Plus rien à manger ici : ton cœur part vers ce qui te nourrit', true]]);
-  assert.deepEqual(dire(lireVue(3, TIC, { ...FLOCONS, coeur: { cible: [60, 52] } })), [[], ['Plus rien à manger ici : ton cœur part vers ce qui te nourrit', true]]);
+  assert.deepEqual(dire(lireVue(3, TIC, { ...FLOCONS, coeur: { cible: [68, 52] } })), [[], ['Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', true]]);
+  assert.deepEqual(dire(lireVue(3, TIC, { ...FLOCONS, coeur: { cible: [60, 52] } })), [[], ['Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', true]]);
 });
 
 test('155 c, 157 e : l\'annonce au carnet — sans marche, la cause et le remède au troisième pouls si le corps perd, rien s\'il gagne ; avec, la cause, le délai et la destination un pouls avant le premier pas ; une fois par minute au plus ; rien pour un cœur repu', () => {

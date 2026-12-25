@@ -1,5 +1,7 @@
 // Décision 181 (a, b, c) du J3 (cahier du J3, § 0.63) : trois mots de S1-2e que le directeur a tranchés. (a) « A faim » reste au cœur dont le Trésor est
-// vide et dont le corps ne gagne rien (163 k, aFaim) ; un cœur qui part parce que rien ne se mange plus autour de lui dit cela. (b) « Il part dans N
+// vide et dont le corps ne gagne rien (163 k, aFaim) ; un cœur qui part parce qu'il lui
+// arrive peu de sucre dit cela (refondu à la décision 183 (d), § 0.65 ; forme d'avant : « Plus rien à manger ici : … », faux 38 pouls sur 102 dans les
+// parties des joueurs neufs, un flocon garni tout près du cœur : tools/sondes/mot-coeur-183.mjs). (b) « Il part dans N
 // pouls » se dit à partir de la deuxième faim de suite : à la première, l'annonce se démentait au pouls suivant. (c) Dans un aperçu, l'Entretien et les
 // Pertes se disent en mots, « 1 S de moins », « 1 S de plus » ; le Revenu et les Échanges gardent leur signe.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs (D).
@@ -16,7 +18,7 @@ import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { lecteurDuMonde, rejouerNeuf } from './aides/rejeu-neuf.mjs';
 
 const net = t => t.replaceAll('\u00a0', ' ');
-const RIEN = 'Plus rien à manger ici : ton cœur part vers ce qui te nourrit', RIEN_COURT = 'Ton cœur part manger', RIEN_DEPART = 'Plus rien à manger ici : ton cœur part dans 1 pouls';
+const RIEN = 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', RIEN_COURT = 'Ton cœur part manger', RIEN_DEPART = 'Peu de sucre arrive ici : ton cœur part dans 1 pouls';
 const FAIM = 'Ton cœur a faim : il part vers ce qui te nourrit', FAIM_COURT = 'Ton cœur a faim : il part manger', FAIM_DEPART = 'Ton cœur a faim : il part dans 1 pouls';
 const cameraDe = (v, L = 1400, H = 966) => { const c = creerCamera({ largeur: v.W, hauteur: v.H }); redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 }); return c; };
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(66, 52, 66, 40)];
@@ -26,7 +28,7 @@ const lire = ({ tresor = 10, surplus = 20, faim = 5, tic = 300 } = {}) => F.cree
 const fleche = (v, L, H) => net(scene(v, { lentille: 0 }, cameraDe(v, L, H)).fleche.texte);
 const depart = v => { const r = creerRessenti(); r.trame(v); return r.modele.coeurs.map(c => net(c.texte)); };
 
-test('181 (a) : un cœur en marche ne dit « a faim » que le Trésor vide et le corps sans gain ; sinon, qu\'il n\'y a plus rien à manger là ; en route, avant le départ, et au téléphone', () => {
+test('181 (a) : un cœur en marche ne dit « a faim » que le Trésor vide et le corps sans gain ; sinon, que peu de sucre arrive là ; en route, avant le départ, et au téléphone', () => {
   // aux nombres que l'écran montre, comme 163 (k) : moins d'un demi S est un Trésor vide, un gain nul
   for (const [tresor, surplus, faim] of [[10, 20, false], [5, 20, false], [10, -3, false], [0, 20, false], [0.6, 0, false], [0, 0.6, false], [0, -3, true], [0.4, 0.4, true]]) {
     const v = lire({ tresor, surplus }), ou = `Trésor ${tresor}, gain ${surplus}`;
@@ -59,11 +61,11 @@ function sesParties() {
   return releve;
 }
 
-test('181 (a) : ses deux parties — la carte dit « a faim » quand son Trésor est vide et que rien n\'entre, « Plus rien à manger ici » sinon', () => {
+test('181 (a) : ses deux parties — la carte dit « a faim » quand son Trésor est vide et que rien n\'entre, « Peu de sucre arrive ici » sinon', () => {
   const vus = { rien: 0, faim: 0 };
   for (const o of sesParties()) for (const t of o.dits) {
     const vide = o.tresor < 0.5 && o.gain < 0.5; vus[vide ? 'faim' : 'rien']++;
-    assert.equal(/a faim/.test(t), vide, `graine ${o.graine}, tic ${o.tic} : « ${t} », Trésor ${o.tresor}, gain ${o.gain}`); assert.equal(/^Plus rien à manger ici/.test(t), !vide);
+    assert.equal(/a faim/.test(t), vide, `graine ${o.graine}, tic ${o.tic} : « ${t} », Trésor ${o.tresor}, gain ${o.gain}`); assert.equal(/^Peu de sucre arrive ici/.test(t), !vide);
   }
   assert.ok(vus.rien > 500 && vus.faim > 200, JSON.stringify(vus));
 });

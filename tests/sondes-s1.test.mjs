@@ -373,6 +373,13 @@ test('fumée : tools/sondes/mutations-s2e.mjs (tâche S1-2e, « les causes », d
   assert.equal(noeud(['tools/sondes/mutations-s2e.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
+test('fumée : tools/sondes/mot-coeur-183.mjs (décision 183 d) — graine 22, de 0:59 à 1:23, « Plus rien à manger ici » serait faux cinq pouls sur cinq (le flocon de départ, sous le cœur, garde 125 à 170 unités) ; « Peu de sucre arrive ici » y est vrai', async () => {
+  const { compterMot, PARTIES } = await import('../tools/sondes/mot-coeur-183.mjs');
+  assert.deepEqual(PARTIES, [['d', 13], ['d', 14], ['e', 21], ['e', 22]]);
+  const s = compterMot('e', 22, { fin: 860 }), c = s.cas.filter(([t]) => t >= 590);
+  assert.deepEqual([s.peu, c.map(([t]) => t)], [s.dits, [599, 659, 719, 779, 839]]); assert.ok(c.every(([, q]) => q >= 120 && q <= 175), JSON.stringify(s.cas));
+});
+
 test('fumée : tools/sondes/promesses-rivales.mjs (décision 162 a et f) — chaque Morsure, Poussée ou coupe annoncée par une rivale est faite, refusée avec sa raison, tombée ou finie ; le résumé les compte par genre', async () => {
   const { mesurerPromesses, resumer } = await import('../tools/sondes/promesses-rivales.mjs');
   const l = mesurerPromesses(1, { joueur: 'inerte', duree: 300 });

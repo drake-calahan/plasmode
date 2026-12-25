@@ -61,7 +61,7 @@ test('172 (c) 6 : ses deux parties — le chemin de la trame est celui que le c�
   assert.ok(bilan.every(b => b[2] >= 1 && b[4]), JSON.stringify(bilan));
 });
 
-// (refondu à la décision 181 (a), cahier du J3, § 0.63 : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part vers ce qui te nourrit », Trésor 5 S)
+// (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part vers ce qui te nourrit », Trésor 5 S)
 test('172 (c) 6 : la flèche part du côté où le cœur va marcher, passe par chaque cellule du chemin et dit pourquoi, graine 21, de 1:48 à 2:18', () => {
   let vues = 0, camera = null;
   suivre(21, 1080, 1378, v => {
@@ -69,7 +69,7 @@ test('172 (c) 6 : la flèche part du côté où le cœur va marcher, passe par c
     const f = scene(v, { lentille: 0 }, camera).fleche, l = cheminLu(v.chemins, 0, v.coeurs[F.CO_X], v.coeurs[F.CO_Y]);
     if (l.length === 0) { assert.ok(f === null || !f.trait, `tic ${v.tic} : sans chemin, aucun trait`); return; }
     if (f === null) return;
-    vues++; assert.equal(f.trait, true); assert.equal(net(f.texte), 'Plus rien à manger ici : ton cœur part vers ce qui te nourrit');
+    vues++; assert.equal(f.trait, true); assert.equal(net(f.texte), 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit');
     const p = points(f);
     for (let k = 0; k < l.length - 1; k++) { const c = versEcran(camera, l[k][0] + 0.5, l[k][1] + 0.5); assert.ok(Math.hypot(p[k][0] - c.x, p[k][1] - c.y) <= 0.75, `tic ${v.tic}, pas ${k} : ${p[k]} et ${c.x}, ${c.y}`); }
     // l'étiquette ne se pose pas sur le trait
@@ -102,16 +102,16 @@ test('172 (c) 6 : un cœur qui n\'a pas faim, ou que la règle retient, n\'a auc
 
 test('172 (c) 6 : au téléphone, la flèche dit le mot court, et son étiquette tient dans l\'écran', () => {
   const v = lire({ cible: [66, 40] }), dite = (L, H) => { const c = cameraDe(v, L, H); return [scene(v, { lentille: 0 }, c).fleche, c]; };
-  // (refondu à la décision 181 (a), cahier du J3, § 0.63 : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part manger » et le long, Trésor 10 S)
+  // (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part manger » et le long, Trésor 10 S)
   const [f, c] = dite(390, 844); assert.equal(net(f.texte), 'Ton cœur part manger');
   assert.ok(f.x - f.l / 2 >= 0 && f.x + f.l / 2 <= c.largeurEcran, `${f.x - f.l / 2} à ${f.x + f.l / 2} px sur ${c.largeurEcran}`);
-  assert.equal(net(dite(1400, 966)[0].texte), 'Plus rien à manger ici : ton cœur part vers ce qui te nourrit');
+  assert.equal(net(dite(1400, 966)[0].texte), 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit');
 });
 
-// (refondu à la décision 181 (a), cahier du J3, § 0.63 : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part dans 1 pouls », Trésor 0 S et gain 8 S)
+// (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part dans 1 pouls », Trésor 0 S et gain 8 S)
 test('172 (c) 6 : avant son premier pas, le cœur dit pourquoi il part et quand', () => {
   const dits = new Set(), r = creerRessenti();
   suivre(21, 480, 720, v => { r.trame(v); for (const c of r.modele.coeurs) dits.add(net(c.texte)); });
-  assert.deepEqual([...dits], ['Plus rien à manger ici : ton cœur part dans 1 pouls']);
+  assert.deepEqual([...dits], ['Peu de sucre arrive ici : ton cœur part dans 1 pouls']);
   assert.equal(net(etiquetteDepart(2)), 'Ton cœur a faim : il part dans 2 pouls');
 });
