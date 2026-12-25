@@ -534,7 +534,9 @@ export function empreinteMonde(monde) {
 
 // copie en place de la valeur src dans dst (même forme : objets aux mêmes clés, listes, tableaux typés de même longueur) ;
 // rend la valeur à garder (dst, rempli, ou src quand c'est un nombre, un texte, un booléen ou null). Une liste qui change
-// de longueur est raccourcie sans allocation ; elle n'alloue qu'en grandissant (un objet neuf, copié de src).
+// de longueur est raccourcie sans allocation ; elle n'alloue qu'en grandissant (un objet neuf, copié de src). Un objet qui a un
+// champ que src n'a pas (une épingle Relier là où src a un Appel ; décision 165 g) est remplacé par une copie neuve de src : la
+// valeur gardée n'a que les champs de src.
 function copierDansValeur(dst, src) {
   if (src === null || typeof src !== 'object') return src;
   if (ArrayBuffer.isView(src)) { if (dst !== null && ArrayBuffer.isView(dst) && dst.length === src.length) { dst.set(src); return dst; } return src.slice(); }
@@ -550,6 +552,7 @@ function copierDansValeur(dst, src) {
     return dst;
   }
   if (dst === null || typeof dst !== 'object' || Array.isArray(dst)) return copie(src);
+  for (const cle in dst) if (!(cle in src)) return copie(src);
   // (une valeur égale n'est pas récrite : un nombre à virgule écrit dans un objet y serait mis en boîte, une allocation)
   for (const cle in src) {
     const v = src[cle], d = dst[cle], r = v === null || typeof v !== 'object' ? v : copierDansValeur(d, v);
