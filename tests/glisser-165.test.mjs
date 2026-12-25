@@ -52,3 +52,24 @@ test('165 (a) : au toucher rien ne change, l\'épingle d\'Azur ouvre sa feuille 
     assert.deepEqual([g.ruban, effet(g)], ['appel', 'appel'], `${genre} : ton épingle d'abord`);
   }
 });
+
+// Décision 170 (a) (cahier, § 0.52 ; n3 de docs/v2/s1/contre-164-b.md) : seule une épingle à toi passe devant elle. Avant, ton cœur, un site et un
+// organe passaient aussi : au portrait, quand Azur pressait le cœur, 50 glissers sur 231 posés sur sa peau partaient en Appel.
+const PRESSE = segment(43, 42, 43, 62).map(([x, y]) => [x, y, 2]), COEUR = [...goutte(40, 52).filter(([x]) => x < 42), ...segment(22, 52, 37, 52)];   // elle a mangé le bord de ta goutte
+const presse = (o = {}) => vueDe(descriptionEveil({ gisements: [], taches: [], epingles: [], coeurs: [{ x: 40, y: 52 }], jetons: { libres: 1 }, tic: 300, ...o, corps: COEUR, etrangers: PRESSE,
+  j2: { ...codeAzur(COEUR.length, PRESSE.length), intentionsAutres: [] } }));
+const PORTRAITS = [['doigt', 3.48, 5], ['doigt', 6.5, 3], ['doigt', 6.5, 0]];
+
+test('170 (a) : Azur contre ton cœur, un glisser sur sa peau est une Morsure ; plus près de toi que d\'elle, un Appel ; au toucher, ton cœur ouvre sa feuille', () => {
+  for (const [genre, echelle, graine] of PORTRAITS) {
+    const b = doigt(presse(), { graine, genre, camera: { cx: 44, cy: 52, echelle, palier: 1 } }), de = b.ecran(24, 52); let peau = 0, sous = 0, toi = 0;
+    for (let y = 46; y <= 58; y += 0.5) for (let x = 37; x <= 45.5; x += 0.5) {
+      const p = b.ecran(x, y), elle = b.proche(p, 2).d, corps = b.proche(p, 1).d; if (Math.abs(elle - corps) < 0.3) continue;
+      const m = b.glisser(de, p), ou = `${genre} × ${echelle}, graine ${graine}, doigt (${x}, ${y}) : elle à ${elle.toFixed(2)}, toi à ${corps.toFixed(2)}`;
+      if (elle < corps && elle < 2) { peau++; assert.deepEqual([m.ruban, effet(m)], ['morsure', 'morsure'], ou); const e = b.toucher(p).etat; if ((e.feuille ?? e.loupe?.candidats[0])?.genre === 'coeur') sous++; }
+      else if (corps < elle) { toi++; assert.deepEqual([m.ruban, effet(m)], ['appel', 'appel'], ou); }
+    }
+    assert.ok(peau > 60 && toi > 60, `${genre} × ${echelle} : ${peau} sur elle, ${toi} sur toi`);
+    if (echelle < 5) assert.ok(sous > 20, `au portrait, ton cœur répond au toucher à ${sous} de ces points : c'est là que le glisser partait en Appel`);
+  }
+});

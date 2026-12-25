@@ -30,8 +30,9 @@ import { rejouerNeuf, lecteurDuMonde } from './aides/rejeu-neuf.mjs';
 import { lireLieu } from './aides/s1.mjs';
 
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 68, 52)], CORPS_AZUR = segment(74, 60, 92, 60).map(([x, y]) => [x, y, 2]);
+// (Refondu, décision 170 c, cahier § 0.52 : la carte dit « tu tenais », le compte est celui de sa faim ; « tu tiens » avant, démenti 2 fois sur 32.)
 /** (165 b) La ligne d'une victoire par la faim où rien d'autre n'a compté : les deux flocons tenus de ces trames, et aucun à Azur. */
-const SANS = 'Ce qui a compté : tu tiens 2 flocons, Azur aucun. Elle n\'avait plus de quoi manger.';
+const SANS = 'Ce qui a compté : tu tenais 2 flocons, Azur aucun. Elle n\'avait plus de quoi manger.';
 const TENU = 1, LIBRE = 0, FLOCONS = [{ numero: 0, x: 52, y: 52, tenu: TENU }, { numero: 1, x: 66, y: 52, tenu: TENU }, { numero: 2, x: 60, y: 60, tenu: LIBRE }].map(f => ({ reste: 300, resteInitial: 300, rayon: 3, ...f }));
 /** Une trame de Premier contact : les vivres de son cœur (`coeur`, son rang ; `flocons`, un bit par flocon qui le nourrit), le compte de sa merci [pas, siège], la fin du jeton qu'immobilise ta coupe, ta Morsure posée, une cellule `perd` au contact, une autre `morte`, ses Appels. */
 // (165 b : `azur`, ses cellules montrées ; `lambeau`, celles qu'aucun de ses cœurs ne tient plus, la satisfaction à − 1 ; `gisements`)
@@ -168,12 +169,12 @@ const MIENS = n => Array.from({ length: n }, (_, k) => flocon(k, 20 + 8 * k, 20,
 const fini = (o, avant = {}) => compte([{ tic: 3000, reste: 10 }, { tic: 3060, reste: 0, merci: FAIM, ...avant }, { tic: 3090, reste: 0, merci: FAIM, ...o }], 'objectif', 'contact', { merci: null });
 
 test('165 (b) : sans coupe, ni Morsure, ni flocon visé, la victoire par la faim dit les flocons que chacun tient, à la dernière trame de sa merci', () => {
-  assert.equal(fini({ gisements: MIENS(5) }), 'Ce qui a compté : tu tiens 5 flocons, Azur aucun. Elle n\'avait plus de quoi manger.');
-  assert.equal(fini({ gisements: MIENS(1) }), 'Ce qui a compté : tu tiens un flocon, Azur aucun. Elle n\'avait plus de quoi manger.');
-  assert.equal(fini({ gisements: [...MIENS(5), flocon(5, ...A1)], azur: AZUR }), 'Ce qui a compté : tu tiens 5 flocons, Azur 1. Elle n\'avait plus de quoi manger.');
+  assert.equal(fini({ gisements: MIENS(5) }), 'Ce qui a compté : tu tenais 5 flocons, Azur aucun. Elle n\'avait plus de quoi manger.');
+  assert.equal(fini({ gisements: MIENS(1) }), 'Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.');
+  assert.equal(fini({ gisements: [...MIENS(5), flocon(5, ...A1)], azur: AZUR }), 'Ce qui a compté : tu tenais 5 flocons, Azur 1. Elle n\'avait plus de quoi manger.');
   // la dernière trame de sa merci, pas la première ; ni celle d'après, son compte retombé
-  assert.equal(fini({ gisements: MIENS(3) }, { gisements: MIENS(5) }), 'Ce qui a compté : tu tiens 3 flocons, Azur aucun. Elle n\'avait plus de quoi manger.');
-  assert.equal(compte([{ tic: 3060, reste: 0, merci: FAIM, gisements: MIENS(3) }, { tic: 3090, reste: 5, merci: [0, 0], gisements: MIENS(5) }], 'objectif', 'contact', { merci: null }), 'Ce qui a compté : tu tiens 3 flocons, Azur aucun. Elle n\'avait plus de quoi manger.');
+  assert.equal(fini({ gisements: MIENS(3) }, { gisements: MIENS(5) }), 'Ce qui a compté : tu tenais 3 flocons, Azur aucun. Elle n\'avait plus de quoi manger.');
+  assert.equal(compte([{ tic: 3060, reste: 0, merci: FAIM, gisements: MIENS(3) }, { tic: 3090, reste: 5, merci: [0, 0], gisements: MIENS(5) }], 'objectif', 'contact', { merci: null }), 'Ce qui a compté : tu tenais 3 flocons, Azur aucun. Elle n\'avait plus de quoi manger.');
 });
 
 test('165 (b) : « tenu » se compte pour elle comme pour toi : 8 cellules au moins, qu\'un cœur tient, sur un flocon révélé qui n\'est pas vide', () => {
@@ -193,7 +194,7 @@ test('165 (b) : si tu n\'en tiens pas plus qu\'elle, la carte dit seulement qu\'
   const PLUS_RIEN = 'Ce qui a compté : Azur n\'a plus trouvé de quoi manger.', deux = [...AZUR, ...DISQUE(...A2)], siens = [flocon(5, ...A1), flocon(6, ...A2)];
   assert.equal(fini({ gisements: [flocon(0, 20, 20)] }), PLUS_RIEN, 'aucun à personne');
   assert.equal(fini({ gisements: [...MIENS(1), siens[0]], azur: AZUR }), PLUS_RIEN, 'un partout'); assert.equal(fini({ gisements: [...MIENS(1), ...siens], azur: deux }), PLUS_RIEN, 'un à toi, deux à elle');
-  assert.equal(fini({ gisements: [...MIENS(3), ...siens], azur: deux }), 'Ce qui a compté : tu tiens 3 flocons, Azur 2. Elle n\'avait plus de quoi manger.');
+  assert.equal(fini({ gisements: [...MIENS(3), ...siens], azur: deux }), 'Ce qui a compté : tu tenais 3 flocons, Azur 2. Elle n\'avait plus de quoi manger.');
 });
 
 test('165 (b) : une coupe, une Morsure ou un flocon visé passe devant ; son cœur pressé 6 s n\'a pas de ligne ; une partie recommencée oublie les flocons', () => {

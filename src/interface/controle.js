@@ -489,7 +489,7 @@ export function creerControle({
   }
   // Un glisser du corps relâché en (sx, sy) : la Morsure qu'il demande, ou null (un Appel). Sur une cellule d'une rivale, elle.
   // (décision 163 a) À côté d'elle, là où sa peau est dessinée, sa cellule la plus proche (visee.js) ; forme d'avant (155 g) : dans le
-  // seul cercle « Azur ». (Décision 165 a) Une épingle d'Azur ne compte pas : le glisser vise ce qui est dessous.
+  // seul cercle « Azur ». (Décisions 165 a, 170 a) Seule une épingle à toi passe devant : le glisser vise ce qui est dessous.
   function morsureSous(sx, sy) {
     if (!vue || !ouverte('morsure')) return null;
     const [cx, cy] = mondeEntier(sx, sy), p = proprioSous(cx, cy);

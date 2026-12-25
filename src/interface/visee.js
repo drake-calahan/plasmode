@@ -16,8 +16,8 @@ import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO
 export const PORTEE_PEAU = 2.25;
 
 const etrangere = p => p >= 2 && p <= 4;
-// ce qui passe avant elle parmi les candidats du toucher : une épingle (la tienne ou la sienne ; au glisser, la tienne seule : rivaleGlissee), un
-// cœur, un site, un organe, une colonie
+// ce qui passe avant elle parmi les candidats du toucher : une épingle (la tienne ou la sienne), un
+// cœur, un site, un organe, une colonie. Au glisser, ton épingle seule (rivaleGlissee)
 const PASSENT = Object.freeze(['epingle', 'epingleRivale', 'coeur', 'site', 'organe', 'gisement']);
 
 /**
@@ -32,11 +32,12 @@ export function rivaleVisee(vue, w, echelle, aimant, candidats, anneau = false) 
   return v === null || v.flocon >= 0 ? null : v.rivale;
 }
 /**
- * (Décision 165 a) La rivale que vise un glisser relâché en `w` : celle de rivaleVisee, une épingle de rivale ne comptant pas. Au toucher, son
- * épingle a une feuille à ouvrir et passe la première ; au glisser, on vise ce qui est dessous. Seule une épingle à toi passe encore devant.
+ * (Décisions 165 a et 170 a) La rivale que vise un glisser relâché en `w` : celle de rivaleVisee, seule une épingle à toi passant devant. Au
+ * toucher, son épingle, ton cœur, un site ou un organe ont une feuille à ouvrir et passent les premiers ; au glisser, on vise ce qui est
+ * dessous. Une cellule à toi plus proche du doigt qu'elle garde l'Appel : un glisser sur ton propre cœur en reste un.
  */
 export function rivaleGlissee(vue, w, echelle, aimant, candidats, anneau = false) {
-  return rivaleVisee(vue, w, echelle, aimant, candidats.filter(c => c.genre !== 'epingleRivale'), anneau);
+  return rivaleVisee(vue, w, echelle, aimant, candidats.filter(c => c.genre === 'epingle'), anneau);
 }
 /**
  * (Décision 164 a) Le toucher douteux : le doigt est sur un flocon révélé dont la cellule est libre, et sur la peau d'une rivale que

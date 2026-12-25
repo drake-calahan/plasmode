@@ -381,9 +381,10 @@ test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa
   // tardive de I7, 4ab3d8f ; forme d'avant : la même liste sans '4ab3d8f'. Et par la décision 168 (g), qui inscrit la fusion
   // 37d0de0 (S1-2a3) ; forme d'avant : la même liste sans '37d0de0'. Et par la décision 166 (h) (tâche S1-2c2), qui excuse les
   // fusions des réunions 163 et 164 (REUNIONS) et de la barre d'ordres (BARRE) comme en 129 (a), et rien d'autre ; forme d'avant :
-  // la liste s'arrêtait à '37d0de0'.)
+  // la liste s'arrêtait à '37d0de0'. Et par la décision 170 (e), qui inscrit la refonte tardive 7dc0f8d ; forme d'avant : la même
+  // liste sans '7dc0f8d'.)
   const REUNIONS = ['2680727', 'ee3eadd', 'e49aa8a', 'cf4d710', 'd3d6cd0'], BARRE = ['7483cf8', '481ef9f', '1155836', 'a23bc7c', 'cb871ad', 'ad54555', '25cda14', '73389c9'];
-  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212', '4ab3d8f', 'be2281b', '37d0de0', ...REUNIONS, ...BARRE], JSON.stringify(X));
+  assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212', '4ab3d8f', '7dc0f8d', 'be2281b', '37d0de0', ...REUNIONS, ...BARRE], JSON.stringify(X));
   for (const c of [...REUNIONS, ...BARRE]) { const x = X.find(e => e.commit === c); assert.deepEqual([x.regle, x.decision], ['fusion', '166 (h)'], c); assert.match(x.raison, REUNIONS.includes(c) ? /^réunion 163 et 164/ : /^barre d'ordres/, c); }
   const e = X.find(x => x.commit === '7ece9fa');
   assert.ok(e, 'la table porte 7ece9fa');
@@ -663,4 +664,17 @@ test('J3-111, décision 165 (d) du J3 : la refonte tardive de l\'essai I7 (4ab3d
   assert.equal(git('merge-base', '--is-ancestor', '4ab3d8f0', 'HEAD').status, 0, 'la refonte est dans l\'historique');
   assert.deepEqual(git('show', '--name-only', '--format=', '4ab3d8f0').stdout.split('\n').filter(Boolean), ['tests/automate-ecran-lieux-j2.test.mjs'], 'elle ne touche que l\'essai');
   assert.deepEqual(X.filter(x => x.decision === '165 (d)').map(x => x.commit), ['4ab3d8f'], 'une seule entrée sous cette décision');
+});
+
+// Décision 170 (e) du J3 (cahier, § 0.52) : la refonte tardive de deux essais de la carte de fin (7dc0f8df, après a33b3ad2) s'inscrit de même.
+test('J3-111, décision 170 (e) du J3 : la refonte tardive de 160 (j) et 159 (b) (7dc0f8d, après a33b3ad2) est inscrite à la table sous « essai refondu après le code », et rien d\'autre', () => {
+  const X = verif.EXCEPTIONS_TACHES, git = (...a) => spawnSync('git', a, { cwd: RACINE, encoding: 'utf8' }), e = X.find(x => x.commit === '7dc0f8d');
+  assert.ok(e, `la table porte 7dc0f8d : ${JSON.stringify(X)}`);
+  assert.ok(Object.isFrozen(e)); assert.deepEqual(Object.keys(e).sort(), ['commit', 'decision', 'raison', 'regle']);
+  assert.deepEqual([e.regle, e.decision], ['essai refondu après le code', '170 (e)']);
+  for (const mot of ['a33b3ad2', 'tests/fin-contact-s1.test.mjs', 'contre-164-b.md']) assert.ok(e.raison.includes(mot), `la raison nomme ${mot} (${e.raison})`);
+  assert.equal(git('merge-base', '--is-ancestor', 'a33b3ad2', '7dc0f8df').status, 0, 'le code précède la refonte');
+  assert.equal(git('merge-base', '--is-ancestor', '7dc0f8df', 'HEAD').status, 0, 'la refonte est dans l\'historique');
+  assert.deepEqual(git('show', '--name-only', '--format=', '7dc0f8df').stdout.split('\n').filter(Boolean), ['tests/fin-contact-s1.test.mjs'], 'elle ne touche que l\'essai');
+  assert.deepEqual(X.filter(x => x.decision === '170 (e)').map(x => x.commit), ['7dc0f8d'], 'une seule entrée sous cette décision');
 });

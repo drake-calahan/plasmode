@@ -108,7 +108,8 @@ function approche(vue, org, retenue, dedans) {
       if (vue.proprio[y1 * W + x1] === org) return VOISINE;
       for (let e = 0; e < 8; e++) {
         const x2 = x1 + VX[e], y2 = y1 + VY[e], loin = (x2 - x) * (x2 - x) + (y2 - y) * (y2 - y);
-        if (loin <= A_L_IMAGE && loin < mieux && ouvert(vue, x1, y1, e) && vue.proprio[y2 * W + x2] === org) mieux = loin;
+        // (170 b) à une cellule d'elle que le premier pas ne touchait pas : une pierre ferme ce coin, ce n'est pas un contact
+        if (loin > VOISINE && loin <= A_L_IMAGE && loin < mieux && ouvert(vue, x1, y1, e) && vue.proprio[y2 * W + x2] === org) mieux = loin;
       }
     }
   }

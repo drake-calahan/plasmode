@@ -54,7 +54,7 @@ test('159 (b) : dévoré par Azur, la carte le dit, avec la durée de la règle 
   assert.notEqual(carte('plusDeCellule', [{}, { ev: [['devore', F.JOUEUR, 3]] }]).titre, 'Cœur dévoré');
 });
 
-const COMPTE = 'Ce qui a compté : tu tiens un flocon, Azur aucun. Elle n\'avait plus de quoi manger.';
+const COMPTE = 'Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.';
 test('159 (b) : le temps écoulé, la carte dit jusqu\'où tu es allé : jamais, k s sur 6 par le siège ou par la pression', () => {
   const l = trames => { const c = carte('finDatee', trames); assert.equal(c.titre, 'Temps écoulé'); assert.equal(c.lignes.length, 2); assert.equal(c.lignes[1], POUR_GAGNER); return c.lignes[0]; };
   assert.equal(l([{ k: 0, siege: false }, { k: 0, siege: false }]), JAMAIS);

@@ -64,6 +64,9 @@ test('164 b : au contact, elle mord ; à une cellule libre de là, elle est trop
     ['seul un bout détaché la touche', ['', '1111...1122222'], [1, 2], [10, 2], true],
     // (refondu : '111#' en haut fermait aussi le coin entre ton corps et cette cellule, qui n'était plus reliée au cœur : la mutation B3 passait)
     ['un contact par le coin que la pierre ferme', ['', '111.', '...1#', '...#2222'], [1, 2], [5, 4], true],
+    // (décision 170 b, n1 de contre-164-b.md) une seule pierre suffit : la règle refuse ce pas (etrangere, contact.js)
+    ['le même coin, une pierre dessous', ['', '111.', '...1.', '...#2222'], [1, 2], [5, 4], true],
+    ['le même coin, une pierre à côté', ['', '111.', '...1#', '....2222'], [1, 2], [5, 4], true],
     ['le même coin, ouvert', ['', '111.', '...1.', '....2222'], [1, 2], [5, 4], false],
   ];
   for (const [nom, lignes, coeur, [x, y], attendu] of cas) {
