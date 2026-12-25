@@ -68,7 +68,7 @@ const MUTATIONS = [
   ['E6', 'la bulle et la ligne du carnet disent la même phrase', RC, 'REDITES[bulle.id].includes(ligne.id)', 'false', fenetre],
   ['E7', 'le cran choisi attend la trame', HU, "return k >= 0 ? k : proche(RANGEES[p], v); };", 'return proche(RANGEES[p], v); };', ressenti],
   ['E8', 'le bouton focalisé perd Entrée', EC, "|| (e.code === 'Enter' && !!e.target && e.target.tagName === 'BUTTON')", '', ['tests/ecoute.test.mjs']],
-  ['E9', 'au portrait de l\'acte I, l\'étiquette de l\'objectif sous la ligne du carnet', 'src/interface/lentilles.js', 'if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);', '', fenetre],
+  ['E9', 'au portrait de l\'acte I, l\'étiquette de l\'objectif sous la ligne du carnet', 'src/interface/lentilles.js', 'cederAuCarnet(sortie.objectif, carnet); if (sousPlace', 'if (sousPlace', fenetre],
   ['E10', 'la bulle sur l\'aperçu d\'un acte', HU, 'z.liste[0] = fantome ? z.fantome : null;', 'z.liste[0] = null;', fenetre],
   ['E11', 'la bulle sous la réponse d\'un geste', HU, 'z.liste[1] = refus !== null ? z.refus : null;', 'z.liste[1] = null;', fenetre],
   // les corrections après la contre-épreuve (contre-s1-1d.md) ; C1 à C12 : les douze qui survivaient (Y4 à Y6, Y19, Y8 à Y12, Y16, Y18, Y20)
