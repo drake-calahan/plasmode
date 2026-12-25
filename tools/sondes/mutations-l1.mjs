@@ -66,8 +66,9 @@ const MUTATIONS = [
     'rythme - 1 || (!gratuit && !(H.tresor[0] >= PRIX_PAS_COEUR))) continue;', 'rythme - 1) continue;', DEP],
   ['D83c', 'J3-83 (c) : cible hors du corps acceptée', 'src/logique/commandes.js',
     "  if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }\n", '', DEP],
-  ['D83d', 'J3-83 (d) : deux pas par seconde (tics ≡ 4 et ≡ 9)', 'src/logique/coeur.js',
-    '  if (neuf) avancerDeplacements(monde);', '  if (neuf || monde.tic % 10 === 4) avancerDeplacements(monde);', DEP],
+  // (forme d'avant : appelé aussi au tic ≡ 4 ; depuis la décision 165 e, avancerDeplacements vérifie lui-même son rythme (rythmePas) et cet appel n'y fait plus rien)
+  ['D83d', 'J3-83 (d) : deux pas par seconde (deux passages au tic ≡ 9)', 'src/logique/coeur.js',
+    '  if (neuf) avancerDeplacements(monde);', '  if (neuf) { avancerDeplacements(monde); avancerDeplacements(monde); }', DEP],
   ['D83e', 'J3-83 : prix pris avant de savoir la case suivante libre d\'un autre cœur (contre-épreuve, C4)', 'src/logique/coeur.js',
     '      if (occupe) continue;\n      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; }\n',
     '      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; }\n      if (occupe) continue;\n', DEP],
