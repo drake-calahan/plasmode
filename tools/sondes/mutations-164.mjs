@@ -33,8 +33,8 @@ const MUTATIONS = [
   ['A7', 'l\'automate ouvre la feuille sur la première cellule d\'Azur', EC, 'if (n > mieux) { mieux = n; m = j * C.W + i; }', 'if (m < 0) { mieux = n; m = j * C.W + i; }', douteux],
   ['A8', 'l\'automate ne fuit pas ton corps', EC, 'else if (p === JOUEUR) n -= 3 - Math.max(Math.abs(a), Math.abs(b));', '', douteux],
   ['B1', 'une portée inventée, plus longue que la règle', PM, 'PORTEE_MORSURE * PAS, false)', '(PORTEE_MORSURE + 2) * PAS, false)', portee],
-  ['B2', 'une part détachée compte', PM, 'if (dedans[i] === 0 || !relie(i)) continue;', 'if (dedans[i] === 0) continue;', portee],
-  ['B3', 'le contact passe un coin fermé', PM, 'if (ouvert(vue, x, y, d) && vue.proprio', 'if (vue.proprio', portee],
+  ['B2', 'une part détachée compte', PM, 'if (dedans[i] === 0 || !retenue(i)) continue;', 'if (dedans[i] === 0) continue;', portee],
+  ['B3', 'le contact passe un coin fermé', PM, 'if (!ouvert(vue, x, y, d)) continue;', '', portee],
   ['B4', 'l\'aperçu ne le dit pas', HU, 'const defaut = e.fantome ? defautPortee(vue, e.fantome) : null;', 'const defaut = null;', portee],
   ['B5', 'la question ne le dit pas', HU, 'const d = defautPortee(vue, q); return d !== null', 'const d = null; return d !== null', portee],
   ['B6', 'Entrée confirme la Morsure perdue', CT, "bouton(tropLoin(vue, fantome) ? 'appelJusquici' : 'confirmer')", "bouton('confirmer')", portee],
@@ -71,7 +71,7 @@ const MUTATIONS = [
   ['F1', 'm1 : ses vivres notés après sa décision', RE, SUIVRE + DECIDER, DECIDER + SUIVRE, gardesB],
   ['F2', 'm1 : pendant la question, le doute lu avant le mot', CT, MOT_QUESTION + DOUTE_QUESTION, DOUTE_QUESTION + MOT_QUESTION, gardesB],
   ['F3', 'm1 : à la fermeture d\'une feuille, le doute lu avant le mot', CT, MOT_FEUILLE + DOUTE_FEUILLE, DOUTE_FEUILLE + MOT_FEUILLE, gardesB],
-  ['F4', 'm1 : le second cœur du joueur ne mord pas', PM, 'for (let c = 0; c < CO_LIGNES * CO_LARGEUR && !R.touche; c += CO_LARGEUR)', 'for (let c = 0; c < CO_LARGEUR && !R.touche; c += CO_LARGEUR)', gardesB],
+  ['F4', 'm1 : le second cœur du joueur ne mord pas', PM, 'for (let c = 0; c < CO_LIGNES * CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR)', 'for (let c = 0; c < CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR)', gardesB],
   ['F5', 'm1 : les boîtes des annonces d\'avant restent', AN, 'return tronquer(sortie, n);', 'return sortie;', gardesB],
   ['F6', 'm1 : l\'Appel du doute part à l\'étendue', VI, "cible = appel !== null && appel.typeAppel === 'gisement' ? appel :", 'cible = appel !== null ? appel :', gardesB],
   ['F7', 'm1 : dans l\'anneau de son cœur, plus de doute', CT, 'if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;', 'if (toucherDouteux(w, camera.echelle, tout.candidats, false)) return;', gardesB],
@@ -86,7 +86,10 @@ const MUTATIONS = [
   ['F16', '168 a : l\'annonce tombée, il compte encore', CN, 'Math.ceil(v.morsure / 10) : 0),', 'Math.ceil(v.morsure / 10) : -1),', delais],
   ['F17', '168 a : de deux Morsures annoncées, il dit la dernière', CN, 'if (reste === null || t < reste) reste = t;', 'if (reste === null || t > reste) reste = t;', delais],
   ['F18', '168 b : un bout délié se dit « ton corps ne la touche pas »', PM, "R.delie ? 'delie' : 'loin'", "'loin'", portee],
-  ['F19', '168 b : un bout délié qui ne la touche pas se dit délié', PM, 'R.delie = !R.touche && mordDepuis(vue, org, i => P[i] === JOUEUR, R.couloir);', 'R.delie = !R.touche && vue.delieN >= 0 && R.couloir.some((d, i) => d !== 0 && P[i] === JOUEUR);', portee],
+  ['F19', '168 b : un bout délié qui ne la touche pas se dit délié', PM, 'R.delie = !R.touche && approche(vue, org, i => P[i] === JOUEUR, R.couloir) < relie;', 'R.delie = !R.touche && R.couloir.some((d, i) => d !== 0 && P[i] === JOUEUR);', portee],
+  ['F20', '168 b : à l\'image ne compte pas, il faut que leurs cellules se touchent', PM, 'A_L_IMAGE = PORTEE_PEAU * PORTEE_PEAU;', 'A_L_IMAGE = 0;', portee],
+  ['F21', '168 b : leurs peaux se touchent à travers la pierre', PM, 'loin < mieux && ouvert(vue, x1, y1, e) && vue.proprio', 'loin < mieux && vue.proprio', portee],
+  ['F22', '168 b : ton corps en est aussi près, le bout délié parle quand même', PM, 'R.couloir) < relie;', 'R.couloir) <= relie;', portee],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
