@@ -83,8 +83,9 @@ const MORDRE = { type: 'mordre', cible: 2, x: AZUR[0][0], y: AZUR[0][1] };
 
 test('168 (c) : l\'aperçu qui annonce moins qu\'une cellule prise en 15 s le dit en mots, avant ses chiffres ; sinon, ou tant qu\'il ne le sait pas, les chiffres seuls', () => {
   const chiffres = texteFantome(apercu(null), MORDRE); assert.ok(!chiffres.includes(TIENT)); assert.match(net(chiffres), /^Morsure · Revenu/);
+  // (première écriture : « Morsure · Elle tient ici : ajoute une Poussée », que le lexique refuse, une phrase au milieu d'une ligne)
   for (const S of [0, CELLULE_PRISE - 0.01]) {
-    const t = texteFantome(apercu(S), MORDRE); assert.equal(net(t), `Morsure · ${TIENT}\n${net(chiffres).slice('Morsure · '.length)}`, `${S} S`); conforme(t);
+    const t = texteFantome(apercu(S), MORDRE); assert.equal(net(t), `${TIENT}\n${net(chiffres)}`, `${S} S`); conforme(t);
   }
   for (const S of [CELLULE_PRISE, 3]) assert.equal(texteFantome(apercu(S), MORDRE), chiffres, `${S} S : elle prend`);
   const pousser = { type: 'pousser', epingle: 3 }; assert.ok(!texteFantome(apercu(0), pousser).includes(TIENT), 'l\'aperçu d\'une autre commande');
@@ -98,7 +99,7 @@ test('168 (c) : aux trois tailles, ces mots sont ceux du panneau de l\'aperçu, 
   for (const [L, H] of TAILLES) {
     const v = apercu(0, pres, { corps }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
     const m = modeleHud({ vue: v, etat: { fantome: pres }, camera: c, disposition: d, notions: ['morsure'] });
-    assert.ok(net(m.fantome?.texte).startsWith(`Morsure · ${TIENT}\n`), `${L} × ${H} : ${m.fantome?.texte}`);
+    assert.ok(net(m.fantome?.texte).startsWith(`${TIENT}\nMorsure · `), `${L} × ${H} : ${m.fantome?.texte}`);
   }
 });
 
@@ -125,8 +126,8 @@ test('168 (d) : « Azur a faim » se lit en tête de « Pourquoi » dans sa feui
 // ---------------------------------------------------------------- 169 (b)
 
 test('169 (b) : la fiche du cœur dit le prix et la durée du moment : « gratuit, environ 2 min 40 », « gratuit, 27 s », « 6 S, 3 s »', () => {
-  const dit = (pas, y, prix, taille = TAILLES[0]) => {
-    const j3 = { apercuActe: [COMMANDES.deplacerCoeur, 60 * 104 + 60, pas, Math.max(0, pas - 1), 1, y, 1000 * prix * pas, 0] };
+  const dit = (pas, y, prix, taille = TAILLES[0], restants = -1) => {
+    const j3 = { apercuActe: [COMMANDES.deplacerCoeur, 60 * 104 + 60, pas, restants, 1, y, 1000 * prix * pas, 0] };
     return net(modele(taille, { feuille: { genre: 'coeur', rang: 0, cible: 'choisie' }, fantome: { type: 'deplacerCoeur', coeur: 0, x: 60, y: 60 } }, { notions: ['deplacerCoeur'], plus: { j3, j2: { pause: [1, 2, 1000, COMMANDES.deplacerCoeur] } } }).feuille.pourquoi.at(-1));
   };
   for (const taille of TAILLES) {
@@ -136,6 +137,7 @@ test('169 (b) : la fiche du cœur dit le prix et la durée du moment : « gratui
   }
   assert.equal(dit(30, 60, 0), 'Déplacement du cœur 1 : 30 pas · gratuit, environ 3 min'); assert.equal(dit(11, 60, 0), 'Déplacement du cœur 1 : 11 pas · gratuit, environ 1 min 10');
   assert.equal(dit(59, 60, 0), 'Déplacement du cœur 1 : 59 pas · gratuit, environ 5 min 50'); assert.equal(dit(9, 60, 0), 'Déplacement du cœur 1 : 9 pas · gratuit, 54 s');
+  assert.equal(dit(27, 60, 0, TAILLES[1], 26), 'Déplacement du cœur 1 : 27 pas · gratuit, environ 2 min 40 · 26 pas restants', 'les pas restants d\'un pouls, comme avant (J3-88)');
   assert.equal(dit(12, 10, 2), 'Déplacement du cœur 1 : 12 pas · 24 S, 12 s'); for (const t of [dit(27, 60, 0), dit(3, 10, 2)]) conforme(t);
 });
 
