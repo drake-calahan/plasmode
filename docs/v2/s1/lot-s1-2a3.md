@@ -187,8 +187,8 @@ avant d'être touché ; toutes les mesures sont prises **sous charge**.
 | Défaut | Rejoué | Correction | Preuve |
 |---|---|---|---|
 | **D1** (majeur), pressé et affamé | 58 sur 77 à 9ea21ef9 | 165 (e) : `coeurPresse` et `rythmePas` (`coeur.js`), lus par la règle et par l'aperçu. Affamé et pressé, un pas gratuit par seconde ; affamé seul, la marche ; pressé sans faim, il paie | § 9.2 ; essais 11c6dad3, 6 échecs, puis code f0a605bc, 0 |
-| **m1**, six gardes sans essai | Z5, Z6, Z8 survivent à `relier-s1`, Z7, Z10, Z11 aux fichiers du cœur | un essai pour chacune | 70c80473 (Z5, Z6, Z8) et 11c6dad3 (Z7, Z10, Z11) ; chacune prise |
-| **n2**, cinq gardes sans essai | Y1, Y4, Y6, Y7, Y10 survivent | un essai pour chacune | 70c80473 ; chacune prise |
+| **m1**, six gardes sans essai | à 9ea21ef9, Z5, Z6, Z8 survivent à `relier-s1`, Z7, Z10, Z11 aux trois fichiers du cœur | un essai pour chacune | 70c80473 (Z5, Z6, Z8) et 11c6dad3 (Z7, Z10, Z11) ; chacune prise |
+| **n2**, cinq gardes sans essai | à 9ea21ef9, Y1, Y4, Y6, Y7, Y10 survivent à `relier-s1` | un essai pour chacune | 70c80473 ; chacune prise |
 | **n1**, une copie garde les champs d'une autre épingle | l'Appel de la jumelle garde `chemin`, `tenu`, `x2`, `y2` | `copierDansValeur` (`monde.js`) : un objet qui a un champ que sa source n'a pas est remplacé par une copie neuve | essai 546de179, vu échouer ; code 39f333d8 ; essais d'allocation, 34 sur 34 |
 | **m2**, le pas gratuit qui mène au sucre | la faim se lit au départ, se compte à l'arrivée | la règle ne change pas ; `modele.md` § 3.9, `trame.md` et le § 1.2 le disent | f0a605bc ; essai « 164 g, m2 » (11c6dad3), pris par Z10 |
 | **m3**, le relevé de tenue n'est pas celui de la tête | oui : deux lignes de trop, Premier contact, graine 4 | relevé refait à f0a605bc | 85 poses, 18 usées ; aucun critère ne change : 45 sur 49 |
@@ -245,7 +245,9 @@ porte aussi deux lignes de résumé (`resume: true`), une par moment, sans joueu
 
 ### 9.5 La suite complète
 
-Lue dans la CI à la tête poussée ; le numéro du run et ses échecs sont ajoutés ici dès qu'il finit.
+- **c92e622f** (tout le code et tous les essais ; après lui, ce paragraphe seul), run 51713746958 : **3 230 essais, 3 224 réussis, 6 échecs, aucun sauté : la dette nommée, et rien d'autre**. Aucun intermittent n'a paru.
+- cd16c867 (avant le cas de P7 et la forme neuve de D83d), run 51709489524 : les mêmes chiffres, les mêmes six échecs.
+- `npm run verifier` : code 0, 247 fichiers.
 
 ### 9.6 Choix, dits au directeur
 
