@@ -331,6 +331,7 @@ test('165 e : le sort annoncé contre lui presse aussi son cœur ; ni une autre 
   assert.deepEqual(pas((m, o) => annoncer(m, o, { cible: 3 })), MARCHE, 'le sort d\'une autre');
   assert.deepEqual(pas(m => presser(m, { coeur: 1 })), MARCHE, 'un autre cœur');
   assert.deepEqual(pas(m => presser(m, { org: 2, attaquant: 1 })), MARCHE, 'le cœur d\'une rivale');
+  assert.deepEqual(pas(m => presser(m, { org: 2, attaquant: 3 })), MARCHE, 'le cœur d\'une rivale, pressé par une autre (mutation P7)');
   assert.deepEqual(pas(m => { presser(m, { org: 2, attaquant: 1 }); Object.assign(m.etatJ2.mercis[3], { org: 1, coeur: 0, attaquant: 2, compte: 1 }); }), COURT, 'la dernière ligne');
   const f = ordonne({ faim: 5, tresor: 3, seuil: TOUJOURS }); rivale(f.monde); presser(f.monde, {}); f.monde.etatJ2.lieu.coeurFixe = 1;
   assert.deepEqual(aux(f, [9, 19]), [PAYE, ATTEND], 'coeurFixe');
