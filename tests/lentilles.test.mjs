@@ -110,7 +110,9 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   let v = vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, tresor: [0, 0, 0], plafond: [60, 0, 0], faim: 3, cible: [68, 52] }] });
   let s = scene(v, { feuille: null, lentille: 0, ruban: null }, cam);
   const a = versEcran(cam, 52.5, 52.5), b = versEcran(cam, 68.5, 52.5);
-  assert.ok(s.fleche && proche(s.fleche.x0, a.x) && proche(s.fleche.y0, a.y) && proche(s.fleche.x1, b.x) && proche(s.fleche.y1, b.y));
+  // refondu à la décision 172 (c), point 6 : la flèche est un trait brisé aux pixels entiers (un nombre à virgule passé à la toile alloue à chaque
+  // image) ; forme d'avant : « proche(s.fleche.x0, a.x) » et les trois autres, à 1e-6 px
+  assert.deepEqual([s.fleche.x0, s.fleche.y0, s.fleche.x1, s.fleche.y1], [a.x, a.y, b.x, b.y].map(Math.round));
   // (décision 157 e : le cœur qui marche ne manque de rien, il suit la nourriture ; forme d'avant : « Cœur affamé → flocon »)
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → flocon' »
   assert.equal(s.fleche.texte, 'Ton cœur a faim : il part vers ce qui te nourrit');
@@ -135,7 +137,8 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   f = scene(vueDe({ ...nourri, coeurs: [{ x: 57, y: 52, faim: 10, cible: [68, 53] }] }), { lentille: 0 }, cam).fleche;
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « const c68 = versEcran(cam, 68.5, 52.5); … 'vers le centre du flocon de la cible' » : elle finit où il va
   const c68 = versEcran(cam, 68.5, 53.5);
-  assert.ok(proche(f.x1, c68.x) && proche(f.y1, c68.y), 'jusqu\'à la cellule de la cible');
+  // (de même : au pixel entier ; forme d'avant : « proche(f.x1, c68.x) », à 1e-6 px)
+  assert.deepEqual([f.x1, f.y1], [Math.round(c68.x), Math.round(c68.y)], 'jusqu\'à la cellule de la cible');
   // une flèche ne se cache jamais sous le disque du cœur : au moins 3 cellules de long
   f = scene(vueDe({ ...nourri, coeurs: [{ x: 67, y: 52, faim: 10, cible: [68, 52] }] }), { lentille: 0 }, cam).fleche;
   assert.ok(Math.hypot(f.x1 - f.x0, f.y1 - f.y0) >= 3 * E - 1e-6, `longueur ${Math.hypot(f.x1 - f.x0, f.y1 - f.y0)}`);
