@@ -51,7 +51,7 @@ const MUTATIONS = [
   ['G1', 'un glisser de corps à corps pose un Appel sur ta propre cellule', CT, 'if (g !== null) { if (g.r.refus !== null) refuserReponse(g.r); else partir(g.r); return; }', '', gestes],
   ['G2', 'Tenir passe avant Relier', OR, 'if (r !== null && r.refus === null) return { nom: \'relier\'', 'if (!tenir && r !== null && r.refus === null) return { nom: \'relier\'', gestes],
   ['G3', 'un doigt qui tremble sur un bras donne un ordre', OR, '|| Math.hypot(x - dx, y - dy) <= RAYON_BOUT) return null;', ') return null;', gestes],
-  ['G4', 'un flocon que ton corps tient ne garde pas l\'Appel', OR, ' || cibleAppel(vue, w.x, w.y, echelle, aimant, w)?.typeAppel === \'gisement\') return null;', ') return null;', gestes],
+  ['G4', 'un flocon que ton corps tient ne garde pas l\'Appel', OR, 'if (gisementDe(vue, i) >= 0 || floconDessine(vue, w.x, w.y, w) !== null) return true;', '', gestes],
   ['G5', 'près d\'Azur, l\'écran choisit seul', CT, 'if (d !== null && (m === null || (libres() <= 0 && aRevenir() <= 0))) {', 'if (false) {', gestes],
   ['G6', 'l\'aperçu d\'une Morsure glissée n\'offre pas [Appel ici]', CT, 'demanderMorsure(m, appelProche(sx, sy)); return;', 'demanderMorsure(m); return;', gestes],
   ['G7', 'la feuille du doute ne met pas l\'ordre du ruban d\'abord', CT, 'proche: true, dabord: m === null };', 'proche: true, dabord: false };', gestes],
@@ -59,6 +59,8 @@ const MUTATIONS = [
   ['G9', 'le ruban de Relier ne dit pas sa longueur', LE, '|| e.ruban.genre === \'tenir\' || e.ruban.genre === \'relier\'))', '|| e.ruban.genre === \'tenir\'))', gestes],
   ['G10', 'un ordre du corps à corps refusé se tait', CT, 'if (g.r.refus !== null) refuserReponse(g.r); else', 'if (g.r.refus !== null) ; else', gestes],
   ['G11', 'un lieu où Relier et Tenir sont fermés change de geste', OR, 'if ((!relier && !tenir) || proprioA(', 'if (proprioA(', gestes],
+  ['G12', 'un flocon déjà tenu attire le doigt posé sur un bras', OR, 'return c !== null && c.typeAppel === \'gisement\' && tenuDe(vue.gisements[gisementDe(vue, c.y * vue.W + c.x) * GI_LARGEUR + GI_TENU_RAYON]) !== 1;', 'return c !== null && c.typeAppel === \'gisement\';', gestes],
+  ['G13', 'l\'étiquette du ruban couvre la goutte du second bras', LE, 's.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28', '28', gestes],
   // A : autour des ordres (172 b 3, 173 a)
   ['A1', 'la place de la croix d\'une bulle partie laisse passer le toucher', HU, 'garde.hidden = false;', '', affichage],
   ['A2', 'l\'étiquette d\'Azur garde sa place à toutes les vues', LE, 'a.place = 0; v[0] = camera.cx;', 'v[0] = camera.cx;', affichage],
