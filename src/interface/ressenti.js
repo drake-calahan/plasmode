@@ -19,10 +19,10 @@ import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, combat, combatCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ODEUR_SUIVIE, LIGNE_ODEUR,
 } from './textes/ressenti.js';
 
-/** (Décision 162 f) L'annonce d'une rivale qui n'a pas lieu se dit « parée » à sa place, 3 s (tics). */
+/** (Décision 162 f) L'annonce d'une rivale qui n'a pas lieu se dit « parée » à sa place, 3 s (tics) ; (161 k) l'odeur suivie, au flocon, aussi. */
 export const DUREE_PAREE = 30;
 /** (Décision 162 g) Un combat est une Morsure quand une épingle de Morsure, posée et non annoncée, est à 6 cellules au plus d'une de ses cellules. */
 export const PRES_MORSURE = 6;
@@ -95,6 +95,10 @@ export function creerRessenti() {
         // (décision 162 f) avant, l'étiquette « Coupe d'Azur dans 0 s » disparaissait, et rien ne disait si elle avait coupé
         const texte = annonceParee(a3, rivales.get(a1)?.souche ?? soucheDe(vue, a1));
         if (texte !== null) modele.parees.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte, age: 0, t0: t });
+      } else if (type === EVENEMENTS.odeurSuivie && a3 >= 0) {
+        // (161 k) l'épingle a changé de place toute seule : l'écran dit pourquoi, au flocon où elle est, comme une annonce parée
+        modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: ODEUR_SUIVIE, age: 0, t0: t });
+        annonces.push({ cle: 'odeur', texte: LIGNE_ODEUR });
       } else if (type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);
       else if (type === EVENEMENTS.poussee && a1 === JOUEUR) onde(vue, a2);
       else if (type === EVENEMENTS.marque && a3 === JOUEUR) modele.marques.push({ categorie: a1, fait: a2 });
