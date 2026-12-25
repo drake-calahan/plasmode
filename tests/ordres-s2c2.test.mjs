@@ -2,11 +2,13 @@
 // lève le doute, un ordre refusé dit sa cause là où le doigt est, et aucun ordre donné ne se perd ni ne change de cible sans un mot.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modeleHud, disposition } from '../src/interface/hud.js';
+import { creerHud, modeleHud, disposition } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { scene } from '../src/interface/lentilles.js';
 import { STYLE_BARRE } from '../src/interface/barre.js';
 import { OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { tracerVisee } from '../src/interface/trace-ordres.js';
+import { creerDocument, role, visible } from './aides/dom.mjs';
 import { segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { bancPartie } from './aides/partie-s2c1.mjs';
@@ -40,6 +42,8 @@ test('166 (a) : un toucher au repos y ouvre la feuille d\'Azur ; [D\'abord] arm�
     douteux++; assert.deepEqual(repos.soumis, [], 'au repos, rien ne se pose');
     const d = banc({ genre, monde: { etrangers: BORD } }); d.ordre('dabord'); if (genre === 'souris') d.survol(p); const dit = genre === 'souris' ? mot(d) : 'Prendre ce flocon d\'abord'; d.clic(p);
     const g = banc({ genre, monde: { etrangers: BORD } }); g.glisser(DEPART, p);
+    // ton corps tient ce flocon : [Tenir] armé y va aussi, à la cellule que la feuille offrait
+    const t = banc({ genre, monde: { etrangers: BORD } }); t.ordre('tenir'); t.clic(p); assert.deepEqual([t.soumis, resume(t)], [[appeler([f.sol.cible.x, f.sol.cible.y], 'gisement', 'tenir')], 'repos'], `Tenir, ${genre} ${p}`);
     const fait = [d.soumis.length, d.soumis[0]?.typeAppel, dit, resume(d), g.soumis.length, g.soumis[0]?.type, g.soumis[0]?.typeAppel];
     try { assert.deepEqual(fait, [1, 'gisement', 'Prendre ce flocon d\'abord', 'repos', 1, 'appeler', 'gisement']); } catch { ecarts.push(`${p} (${genre}) : ${JSON.stringify(fait)}`); }
   }
@@ -85,6 +89,17 @@ test('164 (h) : la ligne de refus du haut se tait quand la bulle dit la cause so
   // à la croix aussi ; et la bulle partie, la ligne ne revient pas dire la même chose
   const c = banc(); c.ordre('dabord'); mener(c, [78, 70]); c.touche('Enter'); assert.equal(muet(c), true);
   const d = banc(); d.ordre('dabord'); d.clic([78, 70]); d.survol(NU); assert.equal(muet(d), true, 'la souris partie');
+});
+
+test('164 (h), WCAG 4.1.3 : muette, la ligne de refus se cache à l\'œil et reste dans la page avec son texte ; la bulle partie, elle se voit de nouveau', () => {
+  const document = creerDocument(), b = banc(), hud = creerHud({ document, racine: document.body, controle: b.ctl }), ecran = creerEcranJ2({ document, hud: hud.racine, controle: b.ctl }), d = { j2: true, u1: true };
+  hud.disposer(823, 707, d); ecran.disposer(823, 707, d);
+  const montrer = () => { const m = modele(b); hud.image(m); ecran.image(m, b.vue, b.camera, {}, {}); return role(document.body, 'refus'); };
+  b.ordre('dabord'); b.clic([78, 70]); let e = montrer();
+  assert.ok(visible(e) && !e.hidden && e.style.display !== 'none' && e.style.visibility !== 'hidden', 'dans la page'); assert.equal(e.getAttribute('role'), 'status');
+  assert.match(net(e.children[0].textContent), /^C'est Azur : touche une épingle ou un flocon\.$/); assert.equal(e.style.clipPath, 'inset(50%)', 'cachée à l\'œil'); assert.equal(e.children[0].style.pointerEvents, 'none', 'et au doigt');
+  b.ordre('dabord'); b.glisser(DEPART, MUR); e = montrer();
+  assert.ok(visible(e)); assert.equal(e.style.clipPath, ''); assert.equal(e.children[0].style.pointerEvents, '');
 });
 
 // ---------------------------------------------------------------- 166 (c) et (d) : Entrée, la plaque de l'aide, l'aimant du survol
