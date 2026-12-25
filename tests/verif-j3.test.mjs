@@ -431,6 +431,46 @@ test('J3-111, décision 123 (c) du J3 : f68eda0 (la sonde divergence-l25.mjs ava
   assert.deepEqual(sortie.excusees.filter(x => x.commit === 'f68eda0').map(x => [x.regle, x.tache, x.decision]), [['essais avant le code', 'L2-5', '123 (c)']]);
 });
 
+// Décision 165 (h) du J3 : « l'outil lit la dernière contre-épreuve d'une tâche ». « S1-2a2, corrections (décision 70 f) » se lisait
+// comme deux codes, donc comme la contre-épreuve d'une autre tâche : la tâche S1-2a2 gardait son vieux verdict « renvoyé ».
+// Mutations : la mention gardée parmi les codes ; la première contre-épreuve tenue lue au lieu de la dernière ; la ligne des corrections
+// prise pour la tâche suivante.
+test('J3-111, décision 165 (h) du J3 : « corrections (…) » n\'est pas un second code — la dernière contre-épreuve d\'une tâche, corrections comprises, dit son verdict', () => {
+  const A = '| tâche | A | A-1 : un | agent A | a1a1a1a | a2a2a2a | — | rendue | r |', renvoi = '| contre-épreuve | A | A-1 | agent X | cacacac | idem | — | renvoyé (D1) | c |';
+  const corrige = '| tâche | A | A-1, corrections après la contre-épreuve (c.md, D1 à D3 ; § 8) : D1 ôté, m1 dit | agent B | d1d1d1d | d2d2d2d | — | rendue | r |';
+  const tenu = '| contre-épreuve | A | A-1, corrections (décision 70 f) | agent X | cbcbcbc | idem | — | tenu | c |', B = '| tâche | B | B-1 : deux | agent B | b1b1b1b | b2b2b2b | — | rendue | r |';
+  const c = Object.fromEntries([['a1a1a1a', 'tests/a.test.mjs'], ['a2a2a2a', 'src/a.js'], ['cacacac', 'docs/c.md'], ['d1d1d1d', 'tests/a.test.mjs'], ['d2d2d2d', 'src/a.js'], ['cbcbcbc', 'docs/c-b.md'], ['b1b1b1b', 'tests/b.test.mjs'], ['b2b2b2b', 'src/b.js']].map(([h, f]) => [h, C(h, [f])]));
+  const ordre = (...h) => h.map(x => c[x]), tous = ordre('a1a1a1a', 'a2a2a2a', 'cacacac', 'd1d1d1d', 'd2d2d2d', 'cbcbcbc', 'b1b1b1b', 'b2b2b2b');
+  const lit = (lignes, cs = tous) => { const r = verifierTaches(TABLE(...lignes), cs); return [r.violations.map(v => [v.regle, v.tache]), r.attentes.map(a => a.tache)]; };
+  // la mention n'est pas un code, à la tâche comme à la contre-épreuve ; plusieurs codes restent lus
+  assert.deepEqual(TABLE(A, corrige, tenu, '| contre-épreuve | A | A-1, A-2, corrections (décision 70 f) | agent X | cbcbcbc | idem | — | tenu | c |').map(t => t.codes), [['A-1'], ['A-1'], ['A-1'], ['A-1', 'A-2']]);
+  // renvoyée, corrigée, tenue : rien à relever, ni pour la tâche, ni pour ses corrections, ni pour la suivante
+  assert.deepEqual(lit([A, renvoi, corrige, tenu, B]), [[], ['B-1']]);
+  // la dernière fait foi : tenue d'abord, renvoyée ensuite
+  assert.deepEqual(lit([A, renvoi.replace('renvoyé (D1)', 'tenu'), tenu.replace('| tenu |', '| renvoyé (D2) |'), B])[0], [['contre-épreuve', 'A-1']]);
+  // corrigée, pas encore rejugée : en attente s'il n'y a pas de tâche suivante, relevée sinon, pour les deux lignes
+  assert.deepEqual(lit([A, renvoi, corrige], tous.slice(0, 5)), [[], ['A-1', 'A-1']]);
+  assert.deepEqual(lit([A, renvoi, corrige, B])[0], [['contre-épreuve', 'A-1'], ['contre-épreuve', 'A-1']]);
+  // une contre-épreuve tenue avant les corrections ne vaut pas pour elles ; après le premier commit de la tâche suivante, elle reste tardive
+  assert.deepEqual(lit([A, renvoi.replace('renvoyé (D1)', 'tenu'), corrige, B])[0], [['contre-épreuve prématurée', 'A-1']]);
+  assert.deepEqual(lit([A, renvoi, corrige, tenu, B], ordre('a1a1a1a', 'a2a2a2a', 'cacacac', 'd1d1d1d', 'd2d2d2d', 'b1b1b1b', 'cbcbcbc', 'b2b2b2b'))[0], [['contre-épreuve tardive', 'A-1'], ['contre-épreuve tardive', 'A-1']]);
+  // sur le dépôt : les tâches renvoyées, corrigées et tenues ne sont plus relevées
+  const r = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' }), sortie = JSON.parse(r.stdout);
+  assert.deepEqual(sortie.violations.filter(v => /^contre-épreuve/.test(v.regle) && /^S1-(1d|1f|2a1|2a2)\b/.test(v.tache)).map(v => [v.regle, v.tache.slice(0, 40)]), []);
+});
+
+// Décision 168 (g) du J3 : la fusion 37d0de04 a été poussée avec trois marqueurs de conflit dans docs/v2/j3/taches.md, réparés au commit
+// suivant, 0084620c. Mutations : l'entrée ôtée ; l'entrée sous une autre règle.
+test('J3-111, décision 168 (g) du J3 : la fusion 37d0de0, poussée avec trois marqueurs de conflit au registre, est dans la table sous « fusion », avec le commit qui les ôte ; verif-j3 --taches la dit excusée', () => {
+  const e = verif.EXCEPTIONS_TACHES.find(x => x.commit === '37d0de0'); assert.ok(e, 'la table porte 37d0de0');
+  assert.ok(Object.isFrozen(e)); assert.deepEqual(Object.keys(e).sort(), ['commit', 'decision', 'raison', 'regle']); assert.deepEqual([e.regle, e.decision], ['fusion', '168 (g)']);
+  assert.match(e.raison, /marqueurs de conflit/); assert.match(e.raison, /taches\.md/); assert.match(e.raison, /0084620/);
+  const montre = h => spawnSync('git', ['show', `${h}:docs/v2/j3/taches.md`], { cwd: RACINE, encoding: 'utf8', maxBuffer: 1 << 26 }).stdout.split('\n').filter(l => /^(<{7}|={7}|>{7})/.test(l)).length;
+  assert.deepEqual(['37d0de0', '0084620'].map(montre), [3, 0], 'les marqueurs, puis leur retrait');
+  const r = spawnSync(process.execPath, ['tools/verif-j3.mjs', '--taches'], { cwd: RACINE, encoding: 'utf8' }), sortie = JSON.parse(r.stdout);
+  assert.ok(!sortie.violations.some(v => v.commit === '37d0de0'), r.stdout); assert.deepEqual(sortie.excusees.filter(x => x.commit === '37d0de0').map(x => [x.regle, x.decision]), [['fusion', '168 (g)']]);
+});
+
 // ------------------------------------------------------------------ ajoutés après la contre-épreuve de K1-1
 // (docs/v2/j3/contre-k1.md : D3, D4, D8)
 
