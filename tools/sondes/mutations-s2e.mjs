@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche S1-2e, « les causes » (décision 172 c, cahier du J3, § 0.54 ; docs/v2/s1/lot-s1-2e.md), sur le modèle de
-// mutations-s2c2.mjs. Relevé : docs/v2/s1/releves/s2e-mutations.jsonl.
+// mutations-s2c2.mjs ; D : les mots de la décision 181. Relevé : docs/v2/s1/releves/s2e-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-s2e.mjs <copie> [--json] [--seules=P1,R4,…]
 //         node tools/sondes/mutations-s2e.mjs <dépôt> --verifier [--json]
@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', CP = 'src/logique/coupe.js', TA = 'src/logique/trame.js', HU = 'src/interface/hud.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js';
 const LU = 'src/interface/lumiere-lame.js', OF = 'src/interface/offre.js', BA = 'src/interface/barre.js', CT = 'src/interface/controle.js', J2 = 'src/interface/ecran-j2.js', VE = 'src/interface/vue-ecran.js';
 const EV = 'src/interface/textes/eveil.js', TR = 'src/interface/textes/ressenti.js', OR = 'src/interface/textes/ordres.js';
-const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], captures = ['tests/captures-s2e.test.mjs'];
+const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], captures = ['tests/captures-s2e.test.mjs'];
 const large = ['tests/lentilles.test.mjs', 'tests/etiquettes-163.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -29,7 +29,7 @@ const MUTATIONS = [
   ['P8', 'une seconde Morsure se compte ce que la première prendra', FA, 'T.pris = F.finTemoin > F.tics ? m.organismes[1].etatJ2.evolution.morsure - F.pris0 : 0;', 'T.pris = 0;', apercu],
   ['P9', 'le progrès oublie le témoin', FA, 'progression: (F.temoin + F.joues) / (F.finTemoin + F.tics)', 'progression: F.joues / F.tics', apercu],
   ['P10', 'la trame publie le pouls entier', FA, 'const A = F.change;', 'const A = F.addition;', apercu],
-  ['P11', 'un terme qui ne bouge pas s\'écrit « ± 0 »', EV, '.filter(([, x]) => x !== 0)', '', apercu],
+  ['P11', 'un terme qui ne bouge pas s\'écrit « ± 0 »', EV, '.filter(t => t.x !== 0)', '', apercu],
   ['P12', 'l\'image qui recopie la partie oublie ce que la copie coûte', FA, '(F.temoin === F.finTemoin - 1 ? C.temoin.copie : 0)', '0', apercu],
   // L : la Lame montre où elle coupe (point 2)
   ['L1', 'tout le sol s\'éclaire', LU, 'if ((porteeLame[i] & ZONE) === 0 || proprio[i] === PROPRIO_MUR) continue;', 'if (proprio[i] === PROPRIO_MUR) continue;', lame],
@@ -89,8 +89,8 @@ const MUTATIONS = [
   ['C2', 'le chemin part de la cible au lieu du cœur', CO, 'distancesCorps(monde, T, id, t, c, SANS_BORNE);\n  let n = 0;', 'distancesCorps(monde, T, id, c, t, SANS_BORNE);\n  let n = 0;', coeur],
   ['C3', 'les pas se rangent l\'un sur l\'autre', TA, '<< (3 * (k % PAS_PAR_ENTIER)); }', '<< (2 * (k % PAS_PAR_ENTIER)); }', coeur],
   ['C4', 'la flèche est un trait droit', LE, 'for (let k = 1; k <= n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke();', 'ctx.lineTo(f.x1, f.y1); ctx.stroke();', coeur],
-  ['C5', 'l\'étiquette ne dit pas qu\'il a faim', EV, '\'Ton cœur a faim : il part vers ce qui te nourrit\'', '\'Ton cœur → ce qui te nourrit\'', coeur],
-  ['C6', 'avant son premier pas non plus', EV, '`Ton cœur a faim : il part dans ${entier(pouls)} pouls`', '`Ton cœur part dans ${entier(pouls)} pouls`', coeur],
+  ['C5', 'l\'étiquette ne dit pas qu\'il a faim', EV, '\'Ton cœur a faim : il part vers ce qui te nourrit\'', '\'Ton cœur → ce qui te nourrit\'', mots],
+  ['C6', 'avant son premier pas non plus', EV, '`${affame ? \'Ton cœur a faim : il\' : \'Plus rien à manger ici : ton cœur\'} part dans', '`Ton cœur part dans', coeur],
   ['C7', 'au téléphone, l\'étiquette longue déborde', LE, 'if (n > 0 && 3 * f.l > 2 * camera.largeurEcran) {', 'if (false) {', coeur],
   ['C8', 'une flèche d\'un pas est trop courte pour se voir', LE, 'if (n < FLECHE_MIN) {', 'if (false) {', large],
   ['C9', 'l\'étiquette sans place n\'essaie pas l\'autre côté du chemin', LE, 'for (let k = 0; k < 5; k++) {\n    f.x = x; f.y = (k & 1)', 'for (let k = 0; k < 0; k++) {\n    f.x = x; f.y = (k & 1)', large],
@@ -102,6 +102,17 @@ const MUTATIONS = [
   ['V5', '« Tronc » couvre la flèche du cœur en marche', LE, 'liste[n++] = B[k]; }', 'n += 0; }', captures],
   ['V6', 'au téléphone, la flèche du cœur couvre le nombre d\'un combat', LE, 'if (s.fleche && s.fleche.trait) { const B = boitesDuTrajet(s.fleche); for (let k = 0; k < s.fleche.pas; k++) boite(B[k].x, B[k].y, B[k].l, B[k].h); }', '', captures],
   ['V7', 'sans place libre, un mot couvre la flèche plutôt qu\'un flocon', RE, 'rang === 1 ? !surTrajet(o) : !couvre', 'rang === 1 ? true : !couvre', captures],
+  // D : les trois mots de la décision 181 (a, b, c)
+  ['D1', '« a faim » se dit de tout cœur en route', LE, '(affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS)', 'TEXTE_FAIM_VERS', mots],
+  ['D2', 'avant son premier pas aussi', RE, 'etiquetteDepart(m, affame)', 'etiquetteDepart(m)', mots],
+  ['D3', 'au téléphone aussi', LE, 'f.court = affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;', 'f.court = COEUR_FAIM_COURT;', mots],
+  ['D4', 'la première faim annonce un départ qui n\'a pas lieu', VE, '    if (C[c + CO_FAIM] < 2) return null;\n', '', mots],
+  ['D5', 'la deuxième se tait aussi', VE, 'if (C[c + CO_FAIM] < 2) return null;', 'if (C[c + CO_FAIM] < 3) return null;', mots],
+  ['D6', 'une dépense garde son signe dans l\'aperçu', EV, 'depense = t => t.k === 1 || t.k === 2;', 'depense = () => false;', mots],
+  ['D7', 'une dépense qui baisse se dit « de plus »', EV, 't.x > 0 ? \'moins\' : \'plus\'', 't.x > 0 ? \'plus\' : \'moins\'', mots],
+  ['D8', 'les Pertes gardent leur signe', EV, 't.k === 1 || t.k === 2', 't.k === 1', mots],
+  ['D9', 'à l\'étroit, le départ n\'a pas de mot plus court', RE, 'court: affame ? null : departCourt(m)', 'court: null', mots],
+  ['D10', '« effet : Entretien : »', EV, 'l.length > 0 && depense(l[0]) ? \'\' : \'effet : \'', '\'effet : \'', mots],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
