@@ -157,7 +157,8 @@ const TABLE = {
     relier: [[], 'coeur', null], bras: [[], 'coeur', 'relierRange'], coeur: [[], 'repos', null],
   },
   'toucher son corps': {
-    repos: [[], 'feuille structure', null], feuille: [[], 'repos', null], question: [[], 'repos', 'questionFermee'], loupe: [[], 'repos', null], apercu: [[], 'repos', null],
+    // dans la loupe, le toucher choisit la forme agrandie sous le doigt (cahier du J1, § 6.4)
+    repos: [[], 'feuille structure', null], feuille: [[], 'repos', null], question: [[], 'repos', 'questionFermee'], loupe: [[], 'feuille structure', null], apercu: [[], 'repos', null],
     lame: [[], 'repos', null], tenir: [[appeler(CORPS_NU, 'etendue', 'tenir')], 'repos', null], dabord: [[], 'dabord', 'dabordCible'], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', null],
     // le premier bras, puis le même, qui n'en fait pas deux ; Cœur ouvre l'aperçu, avec son prix
     relier: [[], 'relier 1', null], bras: [[], 'relier 1', 'relier'], coeur: [[], 'apercu + feuille coeur', null],
@@ -299,7 +300,8 @@ test('161 (c) : une Route de trois jalons — un jalon par toucher, [Envoyer] ou
     const b = banc({ genre }); b.ordre('route');
     for (let k = 0; k < 3; k++) { b.clic(JALONS[k]); assert.deepEqual([b.etat().jalons, b.soumis], [JALONS.slice(0, k + 1), []]); }
     envoyer(b); assert.deepEqual(b.soumis, [route(JALONS.slice(0, 3))]); assert.equal(resume(b), 'repos');
-    assert.deepEqual(b.etat().attendus, [{ genre: 'appel', x: 76, y: 40, jalons: JALONS.slice(0, 3) }], 'dessinée dès l\'image qui suit');
+    // (refondu, S1-2c3 : l'Appel attendu dit son ordre, la toile y lit comment tracer ses points. Forme d'avant : sans `ordre`)
+    assert.deepEqual(b.etat().attendus, [{ genre: 'appel', ordre: 'route', x: 76, y: 40, jalons: JALONS.slice(0, 3) }], 'dessinée dès l\'image qui suit');
   }
 });
 

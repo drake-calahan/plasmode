@@ -13,9 +13,10 @@ import {
   IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, TYPE_MORSURE,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
-import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou } from './vue-ecran.js';
+import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou } from './vue-ecran.js';
 import { insecable } from './textes/typographie.js';
 import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
+import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, combat, combatCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
@@ -99,6 +100,14 @@ export function creerRessenti() {
         // (161 k) l'épingle a changé de place toute seule : l'écran dit pourquoi, au flocon où elle est, comme une annonce parée
         modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: ODEUR_SUIVIE, age: 0, t0: t });
         annonces.push({ cle: 'odeur', texte: LIGNE_ODEUR });
+      } else if (type === EVENEMENTS.relie && a3 >= 0) {
+        // (164 f) le passage s'est ouvert, il ne « ferme » pas une boucle : ce qui le tient, à sa place et au carnet
+        modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_OUVERT, age: 0, t0: t });
+        annonces.push({ cle: 'relie', texte: `${PASSAGE_OUVERT}.` });
+      } else if (type === EVENEMENTS.relierTombe && a3 >= 0) {
+        // (165) sa chute dit sa cause ; son Appel est rendu
+        modele.ruptures.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_PERDU, t0: t });
+        annonces.push({ cle: 'relierTombe', texte: texteChuteRelier(a2) });
       } else if (type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);
       else if (type === EVENEMENTS.poussee && a1 === JOUEUR) onde(vue, a2);
       else if (type === EVENEMENTS.marque && a3 === JOUEUR) modele.marques.push({ categorie: a1, fait: a2 });
@@ -238,6 +247,12 @@ export function creerRessenti() {
       const use = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? suse(O[b + OR_RESTE]) : null;
       // (décision 154 e) une Morsure n'attire rien : sans trait ni mot de service, elle ne dit que le temps avant de s'user
       if (o === ORDRE_MORSURE) { if (use !== null) L.push({ numero: E[e + EP_NUMERO], x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, use }); continue; }
+      // (158 d, 164 f) un Relier dit ce qu'il a poussé de son passage, puis qu'il est ouvert ; son tracé est sur la carte (trace-ordres.js) :
+      // ni trait de service, ni « en attente » une fois ouvert, où il ne pousse plus que ce qui meurt
+      if (o === TYPES_EPINGLE.relier) {
+        const p = passageDe(vue, r), mot = etapeRelier(p.faites, p.n, p.ouvert), dit = !p.ouvert && O[b + OR_DABORD] === 1 ? `${SERVICE_DABORD} · ${mot}` : mot;
+        L.push({ numero: E[e + EP_NUMERO], rang: r + 1, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: dit, nu: dit, use }); continue;
+      }
       if (O[b + OR_SERVIE] < 0) continue;
       if (E[e + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)) continue;
       const p = plusProche(vue, x, y);

@@ -1,7 +1,7 @@
 // PLASMODE v2 — la barre d'ordres dans la page (tâche S1-2c1 ; décision 161 a, b, c, e, i du cahier du J3) : une case par ligne ouverte de la
 // table d'ordres.js, à la place que la disposition lui garde (hud.js, places.cases), et la ligne d'aide de l'ordre armé avec [Annuler]. Elle ne lit
 // que l'état du contrôle et ne décide de rien : chaque case appelle controle.bouton. Un élément n'est réécrit que s'il change.
-import { CASES, SIGNE_ENVOYER, caseDe } from './ordres.js';
+import { CASES, SIGNE_ENVOYER, caseDe, pointsDe } from './ordres.js';
 import { insecable } from './textes/typographie.js';
 import { NOM_BARRE, ENVOYER, ANNULER, aideOrdre } from './textes/ordres.js';
 
@@ -102,9 +102,9 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
   function image(etat, cachee = false) {
     if (!presente) return;
     montrer(racine, !cachee);
-    const arme = etat.lame === true ? 'lame' : etat.arme ?? 'appel', envoi = arme === 'route' && etat.jalons.length > 0;
+    const arme = etat.lame === true ? 'lame' : etat.arme ?? 'appel', envoi = etat.jalons.length > 0 && pointsDe(arme)?.envoi === true;
     for (const f of ouvertes) {
-      const n = f.c.nom, e = envoi && n === 'route';
+      const n = f.c.nom, e = envoi && n === arme;
       attribut(f.b, 'aria-pressed', n === arme ? 'true' : 'false');
       if (f.envoi !== e) { f.envoi = e; ecrire(f.mot, e ? ENVOYER : f.c.mot); dessiner(document, f.signe, e ? SIGNE_ENVOYER : f.c.signe); }
       montrer(f.touche, etat.clavier === true && f.c.lettre !== null);

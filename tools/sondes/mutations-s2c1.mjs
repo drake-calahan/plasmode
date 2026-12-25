@@ -37,11 +37,11 @@ const MUTATIONS = [
   ['R1', 'un jalon refusé compte', OR, 'if (j.cause !== null) return refuse(', 'if (j.cause === undefined) return refuse(', table],
   ['R2', 'le dernier jalon retouché n\'envoie pas', OR, '{ envoi: true, ...a }', 'a', table],
   ['R3', 'un cinquième jalon s\'ajoute', OR, 'if (n >= JALONS_MAX) return refuse(', 'if (n > JALONS_MAX) return refuse(', table],
-  ['R4', 'une Route d\'un seul jalon part', CT, 'if (jalons.length < JALONS_MIN) { dire(\'routeCourte\'); return false; }', '', table],
+  ['R4', 'une Route d\'un seul jalon part', CT, 'if (jalons.length < k.min) { dire(k.mots.courte); return false; }', '', table],
   ['R5', 'Retour arrière n\'ôte rien', CT, 'jalons = jalons.length > 1 ? jalons.slice(0, -1) : SANS_JALON; jalonRefuse = null;', 'jalonRefuse = null;', table],
   ['R6', 'Maj relâchée range la Route au lieu de l\'envoyer', CT, 'if (jalons.length > 0) envoyer(); else arme = null;', 'arme = null;', table],
-  ['R7', 'la question refusée perd la Route', CT, 'if (q !== null && q.ordre === \'route\') {', 'if (q === undefined) {', table],
-  ['R8', 'une Route commencée se range sans un mot', CT, 'oublierOrdre(); if (commencee) dire(\'routeRangee\');', 'oublierOrdre();', table],
+  ['R7', 'la question refusée perd la Route', CT, 'if (k !== null) { arme = q.ordre;', 'if (k === undefined) { arme = q.ordre;', table],
+  ['R8', 'une Route commencée se range sans un mot', CT, 'oublierOrdre(); if (mot !== null) dire(mot);', 'oublierOrdre();', table],
   // C : la croix du clavier
   ['C1', 'Maj et les flèches ne mènent la croix que d\'une cellule', CT, 'const pas = maj ? PAS_CROIX_MAJ : PAS_CROIX;', 'const pas = PAS_CROIX;', table],
   ['C2', 'la croix sort du lieu', CT, 'x: Math.min(vue.W - 1, Math.max(0, croix.x + dx * pas))', 'x: croix.x + dx * pas', table],
@@ -59,7 +59,7 @@ const MUTATIONS = [
   ['D6', 'la consigne d\'un ordre garde la largeur de la ligne du carnet', HU, 'places.aide = rect(Math.round((L - la) / 2), places.carnet.y, la, places.carnet.h);', 'places.aide = places.carnet;', ecran],
   ['D7', 'au portrait, pendant la question, la ligne du carnet s\'écrit sur les boutons', HU, 'if (coupePlace(q.x, q.y, q.l, q.h, b) !== 0) q.y = b.y - ECART - p.h;', '', ecran],
   // W : la barre dans la page
-  ['W1', '[Route] ne devient pas [Envoyer]', BA, 'envoi = arme === \'route\' && etat.jalons.length > 0;', 'envoi = false;', ecran],
+  ['W1', '[Route] ne devient pas [Envoyer]', BA, 'envoi = etat.jalons.length > 0 && pointsDe(arme)?.envoi === true;', 'envoi = false;', ecran],
   ['W2', 'la lettre de la touche se lit au doigt', BA, 'montrer(f.touche, etat.clavier === true && f.c.lettre !== null);', 'montrer(f.touche, f.c.lettre !== null);', ecran],
   ['W3', 'un lecteur d\'écran ne sait pas quelle case est armée', BA, 'n === arme ? \'true\' : \'false\'', '\'false\'', ecran],
   ['W4', '[Annuler] a la taille de son mot', BA, 'annuler.style.minWidth = \'44px\'; annuler.style.minHeight = \'44px\';', '', ecran],
@@ -69,7 +69,7 @@ const MUTATIONS = [
   ['W8', '« Un Appel s\'est libéré » a la couleur d\'un refus', 'src/interface/ecran-j2.js', 'm.refus == null || m.nouvelle === true', 'm.refus == null', ecran],
   // T : la toile
   ['T1', 'un jalon refusé se montre sans sa cause', TO, 'refus.x, refus.y, t.texteRefus);', 'refus.x, refus.y, null);', ecran],
-  ['T2', 'le chemin d\'une Route posée ne se voit pas', TO, 'poserChemin(t, camera, W, cheminDe(vue, m, m.jalons), R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\');', '', ecran],
+  ['T2', 'le chemin d\'une Route posée ne se voit pas', TO, 'poserChemin(t, camera, W, cheminDe(vue, m, m.jalons, ROUTE), R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\');', '', ecran],
   ['T3', 'les jalons d\'une Route envoyée ne se voient qu\'au tic suivant', TO, 'for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, \'attendu\', js[k][0], js[k][1], null);', '', ecran],
   // E : une Route posée sur la carte
   ['E1', 'la petite épingle couvre le rang du jalon courant', LE, ' || tetesDe(vue, r, TETES).route) continue;', ') continue;', posee],

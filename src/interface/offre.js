@@ -9,7 +9,7 @@ import {
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES,
 } from './lecteur-trame.js';
-import { tenirAttire, tenirConvient } from './vue-ecran.js';
+import { passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
 import { corpsAtteint } from './selection.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 
@@ -32,6 +32,8 @@ function attireA(vue, type, x, y) { return type !== TYPE_MORSURE && type !== TYP
 export function refusPoussee(vue, numero, seuil = 5) {
   const b = ligneDe(vue, numero);
   if (b < 0 || !attire(vue, b)) return JAMAIS;
+  const p = vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.relier ? passageDe(vue, b / EP_LARGEUR) : null;
+  if (p !== null && p.ouvert && p.faites >= p.n) return REFUS_ECRAN.plein;   // (165) la règle la prend, et ne pousse rien
   if (vue.jetons[JE_LIBRES] <= 0) return RAISONS.aucunJeton;
   for (let r = 0; r < PO_LIGNES; r++) if (vue.poussees[r * PO_LARGEUR + PO_ORG] === JOUEUR && vue.poussees[r * PO_LARGEUR + PO_FIN] > vue.tic) return RAISONS.verrou;
   let coeurs = 0, riche = 0;
@@ -107,7 +109,7 @@ export function epinglePremiere(vue) {
 /** [Tenir] sur l'épingle `numero` : JAMAIS sur une Morsure ou une épingle Tenir ; sinon sa cible doit convenir. */
 export function refusTenir(vue, numero) {
   const b = ligneDe(vue, numero);
-  if (b < 0 || vue.epingles[b + EP_TYPE] === TYPE_MORSURE || vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.tenir) return JAMAIS;
+  if (b < 0 || vue.epingles[b + EP_TYPE] === TYPE_MORSURE || vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.tenir || vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.relier) return JAMAIS;
   return tenirConvient(vue, vue.epingles[b + EP_X], vue.epingles[b + EP_Y]) ? 0 : RAISONS.ordreInvalide;
 }
 

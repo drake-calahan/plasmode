@@ -9,7 +9,7 @@
 // cellules vivantes du joueur. La distance est en cinquièmes de cellule (d/5 cellules), LOIN là où rien n'arrive. La
 // maille n'a pas besoin d'un bord de murs.
 import {
-  VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
+  OR_JALON, OR_NB_JALONS, OR_TENU, OR_LARGEUR, VE_D, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON,
   TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER, JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR,
   JE_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, RL_HUMEUR, RL_PACTE, RL_PACTE_ROMPU, RL_FC_ACTIF,
   RL_FC_SEUIL, RL_FC_PART, RL_K1, RL_X, RL_K2, RL_Y, RL_FIN, RL_DONS, RL_RAID_PHASE, RL_RAID_PONT, RL_RAID_TA, RL_CONTACT_AMI, RL_V,
@@ -115,6 +115,13 @@ export const RAYON_Z = 6;
 export function tenirAttire(vue, x, y) {
   const g = x >= 0 && y >= 0 && x < vue.W && y < vue.H ? gisementDe(vue, y * vue.W + x) : -1;
   return g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0;
+}
+const PASSAGE = { faites: 0, n: 0, ouvert: false };
+/** (S1-2c3 ; 158 d, 164 f) Le passage du Relier de la ligne r du champ 50 : ses cellules au corps, leur nombre, et s'il s'est ouvert. Repris d'un appel à l'autre. */
+export function passageDe(vue, r) {
+  const b = r * OR_LARGEUR, O = vue.ordres;
+  PASSAGE.faites = O?.[b + OR_JALON] ?? 0; PASSAGE.n = O?.[b + OR_NB_JALONS] ?? 0; PASSAGE.ouvert = (O?.[b + OR_TENU] ?? 0) === 1;
+  return PASSAGE;
 }
 /** (S1-1b, § 2.6) Tenir convient-il à la cellule (x, y), d'après la trame ? Une cellule du corps, ou un flocon révélé, non vide, où il a une cellule. */
 export function tenirConvient(vue, x, y) {

@@ -242,7 +242,7 @@ export function phraseDistance(d) {
 // (lot V1, joueur neuf, m1) une épingle de Morsure (type 5) dit sa morsure et la rivale mordue, nommée par l'appelant
 // (« Morsure sur Azur ») ; elle se lisait « sol »
 const cibleEpingle = (cible, classe, nom = '') => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
-  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : cible === 'route' ? 'Route' : 'sol');
+  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : cible === 'route' ? 'Route' : cible === 'relier' ? `ton passage${classe > 0 ? ' ouvert' : ''}` : 'sol');
 
 /**
  * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de
@@ -257,12 +257,13 @@ export const LIGNES_TENIR = Object.freeze({
 });
 /**
  * La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol' | 'morsure', classe, nom (la rivale mordue, pour une
- * Morsure), age (tics), etape (une Route : « Route : jalon 2 sur 3 ») }` → { vu, pourquoi, decision }. (S1-2c1, 160 e) Sans `leve` : la feuille se ferme avec [Lever].
+ * Morsure), age (tics), etape (une Route : « Route : jalon 2 sur 3 » ; un Relier : « Relier : 8 cellules sur 14 »), tient (ce que garde une
+ * épingle qui ne garde pas seulement son Appel : un Relier) }` → { vu, pourquoi, decision }. (S1-2c1, 160 e) Sans `leve` : la feuille se ferme avec [Lever].
  */
-export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, tenir = false, etape = null } = {}) {
+export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, tenir = false, etape = null, tient = null } = {}) {
   return {
     vu: etape !== null ? `${etape} · âge ${duree(age)}` : `${debutEpingle(cible, classe, 0, nom, tenir)}${duree(age)}`,
-    pourquoi: tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Elle garde ton Appel tant qu’elle tient.'] : 'Elle garde ton Appel tant qu’elle tient.',
+    pourquoi: tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Elle garde ton Appel tant qu’elle tient.'] : tient !== null ? tient : 'Elle garde ton Appel tant qu’elle tient.',
     decision: ETIQUETTES.lever,
   };
 }

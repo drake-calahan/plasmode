@@ -5,7 +5,7 @@ import { RAISONS, COMMANDES, GENRES_INTENTION } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
 import { nomSouche, deSouche, CRAN_EN_COURS } from './acte1.js';
-import { texteJalon, ENVOYER, bulleRivale } from './ordres.js';
+import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse } from './ordres.js';
 import { insecable as I } from './typographie.js';
 
 const gele = o => {
@@ -59,14 +59,21 @@ export const MESSAGES_GESTE = gele({
   routeCourte: I('Une Route a 2 jalons au moins : touche le sol pour le jalon 2.'),
   routeComplete: I(`Route complète, 4 jalons au plus : touche ${ENVOYER}.`),
   routeGardee: I(`Aucune épingle remplacée : ta Route attend, touche ${ENVOYER}.`),
+  // (S1-2c3 ; décisions 158 d, 161 b, g) Relier et Cœur : ce qu'ils visent, le premier bras rangé, gardé, perdu
+  relierCorps: I('Relier vise ton corps : touche un de tes bras.'),
+  relierRange: I('Relier annulé : rien n\'est parti.'),
+  relierGarde: I('Aucune épingle remplacée : ton premier bras reste marqué, touche le second.'),
+  relierPerdu: I('Ton premier bras n\'est plus là : touches-en un autre.'),
+  coeurCorps: I('Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.'),
   // (décision 161 e) Entrée sans rien de visé
   croixDabord: I('Rien n\'est visé. C pose la croix, les flèches la mènent.'),
 });
 /** (161 g ; D1) Ces réponses annoncent un ordre servi, pas un refus : l'écran leur donne la couleur d'un état (154 c). */
 export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOte']);
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
- * sur une rivale : `{ cle: 'rivale', ordre, souche }`) ; null sans message. */
-export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.` : MESSAGES_GESTE[message.cle] ?? null);
+ * sur une rivale : `{ cle: 'rivale', ordre, souche }` ; 158 d, un Relier : `{ cle: 'relier', cause, cellules }`) ; null sans message. */
+export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.`
+  : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.` : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
 
@@ -74,8 +81,9 @@ const C = COMMANDES, R = RAISONS;
 /**
  * (Décision 163 b, e) Les refus que l'écran dit sans que la logique les connaisse : un ordre qui ne changerait rien. `seul` : [D'abord]
  * sur le seul Appel posé ; `couvert` + la souche de la rivale (2 à 4) : [Appel au flocon] sans une cellule libre.
+ * (165) `plein` : la Poussée vers un passage ouvert dont aucune cellule ne repousse ; la règle la prend et ne pousse rien.
  */
-export const REFUS_ECRAN = gele({ seul: 100, couvert: 110 });
+export const REFUS_ECRAN = gele({ seul: 100, couvert: 110, plein: 120 });
 // (contre-s1-1d.md, m1) le seuil est celui du lieu : 5 S à l'acte I, 1 S à Carmin et au Dédale (poussee.js, tresorMinPoussee)
 const tresorBas = seuil => `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`;
 // (décision 154 f) un Appel dont la cible est déjà couverte
@@ -93,7 +101,8 @@ const REMEDES = {
     [R.ordreInvalide]: MESSAGES_GESTE.tenirCible, [R.jalonHorsDePortee]: I('Route refusée : un jalon est à plus de 60 cellules du précédent, ou dans un mur. Repose-la.') },
   [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.', [REFUS_ECRAN.seul]: 'Un seul Appel : tout y va déjà.' },
   [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA, [R.ordreInvalide]: 'Ton corps n\'est pas encore à cette épingle : attends qu\'il y arrive.' },
-  [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
+  [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.',
+    [REFUS_ECRAN.plein]: I('Ce passage est déjà ouvert et plein, rien n\'y pousserait.') },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
   [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: 'Trop loin pour couper : passe à 2 cellules de ton corps, ou le long du bras d\'une Morsure.' },
@@ -104,7 +113,7 @@ const REMEDES = {
     [R.cibleInvalide]: 'Trop tard : elle n\'est plus là.',
   },
   [C.exprimer]: { [R.expressionEnAttente]: 'Une carte attend déjà : elle vient au prochain pouls.', [R.tresorVide]: 'Trésor trop bas : laisse-le monter, puis exprime.' },
-  [C.deplacerCoeur]: { [R.cibleInvalide]: 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.' },
+  [C.deplacerCoeur]: { [R.cibleInvalide]: MESSAGES_GESTE.coeurCorps },
   [C.retenue]: { [R.invalide]: 'Rien à régler ici : cette colonie n\'est plus là.' },
 };
 for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : mords-la d'abord.`;
@@ -112,8 +121,9 @@ gele(REMEDES);
 /**
  * Le refus `raison` de la commande `commande` (codes du champ 17), en mots : la cause et le remède. Sans texte écrit pour ce
  * couple, celui de textes/acte2.js (« Refus : … »). `seuilPoussee` : le trésor S qu'il faut pour pousser dans ce lieu (page.js).
+ * `relier` : la cause d'un Relier refusé ({ cause, cellules }, champ 17, a3), que ses deux raisons ne portent pas seules (158 d).
  */
-export const texteRefus = (commande, raison, seuilPoussee = 5) => commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee) : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
+export const texteRefus = (commande, raison, seuilPoussee = 5, relier = null) => relier !== null ? `${texteRelierRefuse(relier.cause, relier.cellules)}.` : commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee) : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
 /** (décision 160 b) Ce que la ligne d'une coupe refusée ajoute quand la Lame est armée, et seulement alors (contrôle, `lame`). */
 export const LAME_ARMEE = 'La Lame reste armée.';
 export const texteCoupeRefusee = (raison, armee) => `${texteRefus(C.couper, raison)}${armee ? ` ${LAME_ARMEE}` : ''}`;

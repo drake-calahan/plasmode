@@ -4,7 +4,12 @@
 // Une ligne porte : `nom` et `mot` (la case), `signe` (son dessin, tracés SVG dans 24 × 24), `code` et `lettre` (sa touche ; null : aucune),
 // `notion` (celle du lieu qui l'ouvre), `reserve` (celles qui lui gardent sa place, vide, dès le chargement du lieu), `ecrite` (faux : la
 // place seule, sa règle d'écran vient avec une autre tâche), `prix` (en jetons), `aide` (la ligne au-dessus de la barre, textes/ordres.js)
-// et `viser`. Ouvrir [Relier] ou [Cœur] : passer `ecrite` à vrai et écrire leur `aide` et leur `viser`.
+// et `viser`. (S1-2c3) Un ordre de plusieurs touchers a `points` : `{ min, max, envoi (vrai : sa case devient [Envoyer] au premier point,
+// et c'est elle qui l'envoie ; faux : il part au dernier), maj (vrai : Maj + clic le commence sans la barre), corps (vrai : ses points sont
+// des cellules de ton corps, oubliées si elles meurent), apercu (vue, points) (le passage entre eux : le contrôle le garde en mémoire),
+// chemin (vue, points, liste) (ses
+// cellules, écrites dans `liste`, pour la toile), commande (points) (ce qu'il soumet), mots : { range, garde, perdu, courte } (textes/ressenti.js) }`. `eclaire` : les cellules où l'ordre
+// va s'éclairent. Forme d'avant : cinq champs, et le contrôle avait dix cas « route » : une case de plusieurs touchers n'était pas une ligne.
 //
 // `viser(c)` dit ce que l'ordre ferait au point visé, d'après la trame seule ; le toucher, le glisser, la croix du clavier et l'aperçu du
 // survol lisent la même réponse : l'écran montre avant ce qu'il fera après. c : `{ vue, w (pointVise de camera.js), echelle, aimant (px),
@@ -13,22 +18,24 @@
 // parti vers cette cellule, controle.js, appelEnRoute, ou null) ; rivale : celle que vise ce point, ou null, la même pour le toucher, le
 // glisser et la barre (163 a ; visee.js, rivaleVisee), `souche` : la sienne ; doute : ce point est à la fois sur sa peau et sur un
 // flocon libre (164 a), la cellule de ce flocon, sinon null : au repos un toucher ouvre sa feuille, un ordre armé prend le flocon (166 a) }`. Réponse :
-//   { commande   la commande à soumettre, ou null
+//   { commande   la commande à soumettre, ou null ; d'un ordre de plusieurs touchers, `{ type, ordre, x, y, jalons }` : ses points, que le
+//                contrôle traduit par `points.commande` quand il part
 //     enRoute    { x, y, typeAppel, ordre } ou { x, y, dabord } : l'Appel déjà parti reçoit l'ordre, sans commande ni jeton ; ou null
 //     dabord     vrai : l'Appel de `commande` passe d'abord dès que son épingle est posée
-//     jalon      [x, y] à ajouter à l'esquisse, ou null ;  envoi   vrai : la Route part
+//     jalon      [x, y] à ajouter aux points de l'ordre, ou null ;  envoi   vrai : la Route part
 //     refus      null, { cle, … } (textes/ressenti.js) ou { commande, raison } (codes de la trame) : l'ordre reste armé
 //     dite       vrai : la bulle dit déjà la cause de ce refus, la ligne du haut ne la redit pas à l'œil (164 h)
 //     mot        la bulle ;  x, y   la cellule visée ;  disque   le rayon à dessiner, en cellules (0 : aucun)
 //     chemin     les cellules du tracé, ou null }
 import {
-  JOUEUR, PROPRIO_MUR, COMMANDES, RAISONS, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE,
+  JOUEUR, PROPRIO_MUR, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, COMMANDES, RAISONS, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE,
 } from './lecteur-trame.js';
-import { cibleAppel, celluleCorpsAimantee, floconDessine } from './selection.js';
+import { cibleAppel, celluleCorpsAimantee, floconDessine, marquerAtteint } from './selection.js';
 import { gisementDe, tenirConvient, tenirAttire, RAYON_Z } from './vue-ecran.js';
 import { JAMAIS, epinglePremiere, refusDabord, refusTenir } from './offre.js';
-import { apercuRoute, JALONS_MIN, JALONS_MAX } from './route.js';
-import { AIDES, BULLES, bulleJalon, bulleJalonRefuse, bulleRivale } from './textes/ordres.js';
+import { apercuRoute, cheminRouteDans, JALONS_MIN, JALONS_MAX } from './route.js';
+import { apercuRelier, passageLibre } from './relier.js';
+import { AIDES, BULLES, bulleJalon, bulleJalonRefuse, bulleRelier, bulleRivale, texteRelierRefuse } from './textes/ordres.js';
 
 const reponse = (x, y, mot, o = null) => ({ commande: null, enRoute: null, dabord: false, jalon: null, envoi: false, refus: null, dite: false, mot, x, y, disque: 0, chemin: null, ...o });
 const refuse = (x, y, mot, refus, o = null) => reponse(x, y, mot, { refus, ...o });
@@ -129,8 +136,56 @@ function viserRoute({ vue, w, echelle, aimant, jeu, jalons, apercu = apercuRoute
   return reponse(x, y, bulleJalon(j.rang, e !== null && e.rang === j.rang ? e.longueur : 1), { jalon: [x, y], chemin: a.chemin });
 }
 
+// Relier : deux cellules de ton corps, à l'aimant près. La première se marque ; à la seconde, le passage que la règle prendra (relier.js), ou
+// sa cause (158 d). Sur ton corps seul : un flocon tenu y compte comme le bras qui le tient.
+const relie = (vue, p) => apercuRelier(vue, p[0], p[1]);
+const cheminRelie = (vue, p, liste) => { liste.length = 0; const c = p.length < 2 ? null : relie(vue, p).chemin; if (c !== null) for (let k = 0; k < c.length; k++) liste.push(c[k]); return liste; };
+function viserRelier({ vue, w, echelle, aimant, jalons, rivale = null, souche = 2, apercu = relie }) {
+  const x0 = Math.floor(w.x), y0 = Math.floor(w.y);
+  if (rivale !== null) return surRivale('relier', x0, y0, souche);
+  const i = celluleCorpsAimantee(vue, w.x, w.y, echelle, aimant), x = i % vue.W, y = (i - x) / vue.W;
+  if (i < 0) return refuse(x0, y0, BULLES.relierRien, { cle: 'relierCorps' });
+  if (jalons.length === 0) return reponse(x, y, BULLES.premierBras, { jalon: [x, y] });
+  const points = [jalons[0], [x, y]], a = apercu(vue, points);
+  if (a.refus !== null) return refuse(x, y, texteRelierRefuse(a.refus.cause, a.cellules), { cle: 'relier', cause: a.refus.cause, cellules: a.cellules }, { dite: true, chemin: a.chemin });
+  return reponse(x, y, bulleRelier(a.cellules), { commande: { type: 'appeler', ordre: 'relier', x: jalons[0][0], y: jalons[0][1], jalons: points }, chemin: a.chemin });
+}
+
+/** (157 m) Les cellules des cœurs qui se déplacent, dans l'ordre du champ 15 (rang × 1 : −1 sans lui) : ni un cœur mort, ni le second cœur né d'une coupe. */
+export function coeursMobiles(vue, dans = []) {
+  for (let r = 0; r < CO_LIGNES; r++) {
+    const c = r * CO_LARGEUR, x = vue.coeurs[c + CO_X], y = vue.coeurs[c + CO_Y];
+    dans[r] = x < 0 || y < 0 || x >= vue.W || y >= vue.H || (vue.coeurs[c + CO_REPU] & REPU_PROVISOIRE) !== 0 ? -1 : Math.floor(y) * vue.W + Math.floor(x);
+  }
+  return dans;
+}
+// Cœur : une cellule de ton corps que l'un de tes cœurs atteint, à l'aimant près ; de deux cœurs, le plus proche. La commande ouvre son
+// aperçu (sa feuille : le prix et la durée), que [Confirmer] envoie.
+function viserCoeur({ vue, w, echelle, aimant, rivale = null, souche = 2 }) {
+  const x0 = Math.floor(w.x), y0 = Math.floor(w.y), C = coeursMobiles(vue);
+  if (rivale !== null) return surRivale('coeur', x0, y0, souche);
+  let coeur = -1, cible = -1, dMin = Infinity;
+  for (let r = 0; r < C.length; r++) {
+    const i = C[r] < 0 ? -1 : celluleCorpsAimantee(vue, w.x, w.y, echelle, aimant, C[r]);
+    if (i < 0) continue;
+    const d = Math.hypot((C[r] % vue.W) + 0.5 - w.x, Math.floor(C[r] / vue.W) + 0.5 - w.y);
+    if (d < dMin) { dMin = d; coeur = r; cible = i; }
+  }
+  if (cible < 0) return refuse(x0, y0, BULLES.coeurRien, { cle: 'coeurCorps' });
+  const x = cible % vue.W, y = (cible - x) / vue.W;
+  return reponse(x, y, BULLES.coeurIci, { commande: { type: 'deplacerCoeur', coeur, x, y } });
+}
+const MOBILES = [];
+/** (161 b) Les cellules où ton cœur peut aller, éclairées tant que l'ordre est armé : `marques[i]` = 1. Rend leur nombre. */
+export function eclairerCoeur(vue, marques, seul = -1) {
+  const C = coeursMobiles(vue, MOBILES); let n = 0;
+  marques.fill(0);
+  for (let r = 0; r < C.length; r++) if (C[r] >= 0 && (seul < 0 || r === seul)) n += marquerAtteint(vue, C[r], marques);
+  return n;
+}
+
 const GOUTTE = 'M12 22.5 L6.6 13.6 A6.6 6.6 0 1 1 17.4 13.6 Z';
-const ligne = o => Object.freeze({ code: null, lettre: null, ecrite: true, prix: 1, aide: AIDES[o.nom] ?? null, viser: null, ...o, reserve: Object.freeze(o.reserve ?? [o.notion]), signe: Object.freeze(o.signe.map(Object.freeze)) });
+const ligne = o => Object.freeze({ code: null, lettre: null, ecrite: true, prix: 1, points: null, eclaire: null, aide: AIDES[o.nom] ?? null, viser: null, ...o, reserve: Object.freeze(o.reserve ?? [o.notion]), signe: Object.freeze(o.signe.map(Object.freeze)) });
 /** (161 a) Les cases de la barre, dans leur ordre fixe. Un tracé de `signe` : { d, trait (épaisseur ; absent : plein), tirets, creux (à la couleur du fond), t }. */
 export const CASES = Object.freeze([
   ligne({ nom: 'appel', mot: 'Appel', notion: 'appel', signe: [{ d: GOUTTE }], viser: viserAppel }),
@@ -139,18 +194,22 @@ export const CASES = Object.freeze([
   ligne({ nom: 'tenir', mot: 'Tenir', notion: 'tenir', code: 'KeyT', lettre: 'T', viser: viserTenir, signe: [{ d: GOUTTE }, { d: 'M9 7 H15 V13 H9 Z', creux: true }] }),
   // (au directeur) la décision 161 ne donne pas de touche à la Route ; R est à Relier, G à « Échéance suivante » (docs/v2/s1/SPEC.md § 3.2) : J, pour jalons, libre dans la table du J2
   ligne({ nom: 'route', mot: 'Route', notion: 'route', code: 'KeyJ', lettre: 'J', viser: viserRoute,
+    points: { min: JALONS_MIN, max: JALONS_MAX, envoi: true, maj: true, corps: false, apercu: apercuRoute, chemin: cheminRouteDans, vaut: null, commande: jalons => ({ type: 'appeler', ordre: 'route', jalons }), mots: { range: 'routeRangee', garde: 'routeGardee', perdu: null, courte: 'routeCourte' } },
     signe: [{ d: 'M4 19 L10 11 L15 14 L20 5', trait: 2, tirets: '3 2.2' }, { d: 'M1.2 19 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 M7.2 11 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0 M17.2 5 a2.8 2.8 0 1 0 5.6 0 a2.8 2.8 0 1 0 -5.6 0' }] }),
-  ligne({ nom: 'relier', mot: 'Relier', notion: 'relier', code: 'KeyR', lettre: 'R', reserve: ['relier', 'route'], ecrite: false,
+  ligne({ nom: 'relier', mot: 'Relier', notion: 'relier', code: 'KeyR', lettre: 'R', reserve: ['relier', 'route'], viser: viserRelier,
+    points: { min: 2, max: 2, envoi: false, maj: false, corps: true, apercu: relie, chemin: cheminRelie, vaut: passageLibre, commande: ([a, b]) => ({ type: 'appeler', ordre: 'relier', x: a[0], y: a[1], x2: b[0], y2: b[1] }), mots: { range: 'relierRange', garde: 'relierGarde', perdu: 'relierPerdu', courte: null } },
     signe: [{ d: 'M5 3 V21 M19 3 V21', trait: 3 }, { d: 'M5 9 H19 M5 15 H19', trait: 2 }] }),
-  ligne({ nom: 'coeur', mot: 'Cœur', notion: 'deplacerCoeur', reserve: ['deplacerCoeur', 'tenir'], ecrite: false,
+  ligne({ nom: 'coeur', mot: 'Cœur', notion: 'deplacerCoeur', reserve: ['deplacerCoeur', 'tenir'], prix: 0, viser: viserCoeur, eclaire: eclairerCoeur,
     signe: [{ d: 'M12 21 C4 14.5 2.5 10.5 4 7.4 C5.6 4 10 4 12 7.8 C14 4 18.4 4 20 7.4 C21.5 10.5 20 14.5 12 21 Z' }] }),
   ligne({ nom: 'lame', mot: 'Lame', notion: 'coupe', code: 'KeyL', lettre: 'L', signe: [{ d: 'M5 20 L19 4', trait: 3 }] }),
 ]);
-/** Le dessin de [Envoyer], la case de la Route dès son premier jalon. */
+/** Le dessin de [Envoyer], la case d'un ordre à envoyer dès son premier point. */
 export const SIGNE_ENVOYER = Object.freeze([Object.freeze({ d: 'M4 12.5 L10 18.5 L20.5 6', trait: 3 })]);
 const PAR_NOM = new Map(CASES.map(c => [c.nom, c]));
 /** La case de ce nom, ou undefined. */
 export const caseDe = nom => PAR_NOM.get(nom);
+/** (S1-2c3) Les points de l'ordre de ce nom (sa ligne, `points`), ou null : un ordre d'un seul toucher, ou aucun. */
+export const pointsDe = nom => PAR_NOM.get(nom)?.points ?? null;
 
 const SANS_BARRE = Object.freeze([]);
 /**

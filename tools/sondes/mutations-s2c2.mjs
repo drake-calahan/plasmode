@@ -31,7 +31,7 @@ const MUTATIONS = [
   // H : ce qu'un ordre remplace (164 h)
   ['H1', 'Tenir posé sur l\'épingle « d\'abord » le lui ôte sans rien dire', CT, 'if (garde) { if (tenirAttire(vue, x, y)) devoirDabord(x, y); else dire(\'dabordOte\'); }', '', ordres],
   ['H2', 'sur un bras, l\'écran promet un « d\'abord » que la règle ne sert pas', CT, 'if (tenirAttire(vue, x, y)) devoirDabord(x, y); else dire(\'dabordOte\');', 'devoirDabord(x, y);', ordres],
-  ['H3', 'une question recouverte se perd sans un mot', CT, 'if (questionGardee !== null) dire(questionGardee.ordre === \'route\' ? \'routeRangee\' : \'questionRemplacee\');', 'if (questionGardee !== null && questionGardee.ordre === \'route\') dire(\'routeRangee\');', ordres],
+  ['H3', 'une question recouverte se perd sans un mot', CT, 'if (questionGardee !== null) dire(pointsDe(questionGardee.ordre)?.mots.range ?? \'questionRemplacee\');', 'if (questionGardee !== null && pointsDe(questionGardee.ordre) !== null) dire(pointsDe(questionGardee.ordre).mots.range);', ordres],
   ['H4', '[Pouls] range la Lame sans le dire', CT, '        rangerLame();   // (164 h) elle se range, et le dit\n', '        lame = false; boutTrait = null;\n', ordres],
   ['H5', 'la cible demandée n\'est pas marquée', TO, 'if (q !== null && !Array.isArray(q.jalons)) {', 'if (false) {', ordres],
   // Y : les mineurs n1 et n2 de contre-s1-2c1-b.md (les numéros sont les siens)

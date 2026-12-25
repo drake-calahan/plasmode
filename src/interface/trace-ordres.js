@@ -1,16 +1,17 @@
 // PLASMODE v2 — ce que la toile montre des ordres (tâche S1-2c1 ; décisions 158 c et 161 b, c, e, i du cahier du J3) : le chemin entier d'une
-// Route qu'on trace, qui attend un jeton ou qui est posée, ses jalons numérotés, le jalon refusé à sa place avec sa cause, le disque de
-// Tenir, le trait de la Lame et la croix du clavier, et la bulle qui nomme ce que l'ordre ferait. ordresDans pose, tracerOrdres et
+// Route qu'on trace, qui attend un jeton ou qui est posée, ses jalons numérotés, le jalon refusé à sa place avec sa cause, (S1-2c3 ; 158 d,
+// 164 f) le passage d'un Relier qu'on vise, qui se pousse ou qui tient, les cellules où le Cœur peut aller, le disque de Tenir, le trait de la Lame et la croix du clavier, et la bulle qui nomme ce que l'ordre ferait. ordresDans pose, tracerOrdres et
 // tracerVisee tracent ; lentilles.js les appelle (le tracé sous les étiquettes, la croix et la bulle en dernier). Hors de `dessiner` : V8 a un
 // budget d'intégration par fonction (S1-1d). Les objets sont repris d'une image à l'autre ; un chemin n'est refait que si ses jalons
 // changent, ou toutes les dix tics (le corps pousse). (contre-épreuve de S1-2c1, D3 ; J1-21) Une Route n'alloue rien par image : ni
 // fonction créée dans une autre, ni liste écrite dans une boucle, ni texte refait, et ses chemins s'écrivent dans des listes gardées.
 import { versEcranDans } from './camera.js';
-import { cheminRouteDans } from './route.js';
+import { caseDe, pointsDe } from './ordres.js';
+import { cheminRelier } from './relier.js';
 import { insecable } from './textes/typographie.js';
 import { bulleJalonRefuse } from './textes/ordres.js';
 import { tronquer } from './garde.js';
-import { VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_SERVIE, OR_LARGEUR } from './lecteur-trame.js';
+import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON } from './selection.js';
 
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
@@ -27,20 +28,25 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, jalons: [], chemins: [], demande: null, disque: null, trait: null, croix: null, bulle: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      o: { echelle: 1, jalons: [], chemins: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
       disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
+      eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5 },
     };
     TRAVAUX.set(sortie, t);
   }
   return t;
 }
-// le chemin de ces jalons (un tableau que l'état remplace quand il change), refait toutes les dix tics
-function cheminDe(vue, memo, jalons) {
+// le chemin de ces points (un tableau que l'état remplace quand il change) pour l'ordre qui les prend (`k`, ordres.js), refait toutes les dix
+// tics ; un passage de Relier qui vaut encore ne se refait pas : la règle garde le sien, et le chercher coûte cinq parcours de la maille
+function cheminDe(vue, memo, jalons, k) {
   const dizaine = Math.floor(vue.tic / 10);
-  if (memo.jalons !== jalons || memo.dizaine !== dizaine) { memo.jalons = jalons; memo.dizaine = dizaine; cheminRouteDans(vue, jalons, memo.chemin); }
+  if (memo.jalons === jalons && memo.dizaine === dizaine) return memo.chemin;
+  if (memo.jalons !== jalons || k.vaut === null || memo.chemin.length === 0 || !k.vaut(vue, memo.chemin)) k.chemin(vue, jalons, memo.chemin);
+  memo.jalons = jalons; memo.dizaine = dizaine;
   return memo.chemin;
 }
+const ROUTE = pointsDe('route');
 // un jalon de plus à montrer ; `texte` : la cause d'un refusé
 function poserJalon(t, camera, mesurer, rang, genre, x, y, texte) {
   const p = t.p, m = t.jalons[t.nJalons] ?? (t.jalons[t.nJalons] = { rang: 0, genre: '', x: 0, y: 0, texte: null, bulle: bulleNeuve() });
@@ -48,14 +54,50 @@ function poserJalon(t, camera, mesurer, rang, genre, x, y, texte) {
   m.rang = rang; m.genre = genre; m.x = Math.round(p.x) | 0; m.y = Math.round(p.y) | 0; m.texte = texte; t.o.jalons[t.nJalons++] = m;
   if (texte !== null) poserBulle(m.bulle, t, texte, true, camera, mesurer);
 }
-// un chemin de plus à montrer, par ses cellules
-function poserChemin(t, camera, W, cellules, genre) {
-  const n = cellules === null ? 0 : cellules.length, p = t.p;
+// un chemin de plus à montrer, par ses cellules, de la `de`-ième à celle d'avant la `a`-ième
+function poserChemin(t, camera, W, cellules, genre, de = 0, a = cellules === null ? 0 : cellules.length) {
+  const n = a - de, p = t.p;
   if (n < 2) return;
   const c = t.chemins[t.nChemins] ?? (t.chemins[t.nChemins] = { n: 0, genre: '', xs: [], ys: [] });
   c.n = n; c.genre = genre; t.o.chemins[t.nChemins++] = c;
-  for (let k = 0; k < n; k++) { const i = cellules[k], x = i % W; centreDans(camera, x, (i - x) / W, p); c.xs[k] = p.x; c.ys[k] = p.y; }
+  for (let k = 0; k < n; k++) { const i = cellules[de + k], x = i % W; centreDans(camera, x, (i - x) / W, p); c.xs[k] = p.x; c.ys[k] = p.y; }
   tronquer(c.xs, n); tronquer(c.ys, n);
+}
+
+// (S1-2c3 ; 158 d, 164 f) Le passage d'un Relier posé, dont le champ 50 porte les pas : entier en pointillés tant qu'il y manque une cellule, et
+// ce qui en est à ton corps en plein, de chaque bout ; ouvert, une cellule morte y fait un trou qui se voit.
+function poserPassage(t, vue, camera, r, b) {
+  const R = vue.ordres, m = t.routes[r], ouvert = R[b + OR_TENU] !== 0;
+  let change = m.cle[0] !== -7;
+  for (let k = 0; k < 8; k++) if (m.cle[2 + k] !== R[b + OR_X1 + k]) change = true;
+  if (change) { m.cle[0] = -7; for (let k = 0; k < 8; k++) m.cle[2 + k] = R[b + OR_X1 + k]; m.chemin = cheminRelier(vue, r) ?? []; }
+  const c = m.chemin, n = c.length;
+  let plein = n > 0;
+  for (let k = 0; k < n; k++) if (vue.proprio[c[k]] !== JOUEUR) plein = false;
+  if (!plein) poserChemin(t, camera, vue.W, c, 'passage');
+  for (let k = 0; k < n; k++) {
+    if (vue.proprio[c[k]] !== JOUEUR) continue;
+    const de = k; while (k < n && vue.proprio[c[k]] === JOUEUR) k++;
+    poserChemin(t, camera, vue.W, c, ouvert ? 'ouvert' : 'pousse', de, k);
+  }
+}
+const marquee = (M, W, H, x, y) => x >= 0 && y >= 0 && x < W && y < H && M[y * W + x] === 1;
+// (161 b) Les cellules où l'ordre `nom` peut aller : leurs bandes (trois nombres : y, x de début, x de fin exclue) et leurs bords (quatre : les deux
+// coins), refaites toutes les dix tics, comme les chemins (le corps pousse) ; `seul` : du seul cœur de ce rang
+function eclairer(t, vue, camera, nom, seul) {
+  const E = t.eclairees, dizaine = Math.floor(vue.tic / 10), { W, H, N } = vue, p = t.p;
+  if (E.nom !== nom || E.seul !== seul || E.dizaine !== dizaine || E.marques.length !== N) {
+    if (E.marques.length !== N) { E.marques = new Uint8Array(N); E.bandes = new Int16Array(3 * N); E.bords = new Int16Array(16 * N); }   // la place du pire : rien ne s'alloue ensuite
+    E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul);
+    const M = E.marques, B = E.bandes, S = E.bords;
+    let b = 0, s = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y)) { const de = x; while (marquee(M, W, H, x, y)) x++; B[b++] = y; B[b++] = de; B[b++] = x; }
+    for (let y = 0; y <= H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) { const de = x; while (x < W && marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) x++; S[s++] = de; S[s++] = y; S[s++] = x; S[s++] = y; }
+    for (let x = 0; x <= W; x++) for (let y = 0; y < H; y++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) { const de = y; while (y < H && marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) y++; S[s++] = x; S[s++] = de; S[s++] = x; S[s++] = y; }
+    E.nBandes = b; E.nBords = s;
+  }
+  versEcranDans(camera, 0, 0, p, 0.5); E.x = p.x; E.y = p.y; E.cote = camera.echelle;
+  return E;
 }
 
 // La part (px²) de la bulle de milieu (x, y) que les panneaux `t.eviter` couvrent.
@@ -116,10 +158,11 @@ function sousPanneau(B, Q) {
 
 /**
  * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, genre, x, y, texte }], chemins: [{ n,
- * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
+ * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
- * chemin : 'esquisse', 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert encore). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
+ * chemin : 'esquisse', 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
+ * encore) ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
  * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). Repris de `sortie`.
  */
@@ -131,7 +174,9 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   const E = vue.epingles, R = vue.ordres;
   if (R !== undefined) for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * OR_LARGEUR, courant = R[b + OR_JALON], n = R[b + OR_NB_JALONS];
-    if (E[r * EP_LARGEUR + EP_NUMERO] === VIDE || R[b + OR_ORDRE] !== TYPES_EPINGLE.route || !(n > 0)) continue;
+    if (E[r * EP_LARGEUR + EP_NUMERO] === VIDE || !(n > 0)) continue;
+    if (R[b + OR_ORDRE] === TYPES_EPINGLE.relier) { poserPassage(t, vue, camera, r, b); continue; }
+    if (R[b + OR_ORDRE] !== TYPES_EPINGLE.route) continue;
     const m = t.routes[r];
     let change = m.cle[0] !== courant || m.cle[1] !== n;
     for (let k = 0; k < 8; k++) if (m.cle[2 + k] !== R[b + OR_X1 + k]) change = true;
@@ -140,23 +185,24 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
       m.jalons = []; for (let k = Math.max(1, courant); k <= n; k++) m.jalons.push([R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1]]);
       m.dizaine = -1;
     }
-    poserChemin(t, camera, W, cheminDe(vue, m, m.jalons), R[b + OR_SERVIE] === 0 ? 'attente' : 'route');
+    poserChemin(t, camera, W, cheminDe(vue, m, m.jalons, ROUTE), R[b + OR_SERVIE] === 0 ? 'attente' : 'route');
     for (let k = 1; k <= n; k++) poserJalon(t, camera, mesurer, k, k < courant ? 'passe' : k === courant ? 'courant' : 'suite', R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1], null);
   }
-  // les Routes parties que la trame ne montre pas encore
+  // les Routes et les Relier partis que la trame ne montre pas encore
   const A = etat.attendus ?? JALONS_VIDES;
   let na = 0;
   for (let a = 0; a < A.length; a++) {
     const js = A[a].jalons;
     if (js === undefined) continue;
-    poserChemin(t, camera, W, cheminDe(vue, t.attendues[na] ?? (t.attendues[na] = memoChemin()), js), 'attendue'); na++;
+    poserChemin(t, camera, W, cheminDe(vue, t.attendues[na] ?? (t.attendues[na] = memoChemin()), js, pointsDe(A[a].ordre)), 'attendue'); na++;
     for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, 'attendu', js[k][0], js[k][1], null);
   }
   // l'esquisse : jusqu'au point visé, sinon jusqu'au dernier jalon ; et celle dont la question attend une épingle à remplacer
-  const js = etat.arme === 'route' ? J : q !== null && Array.isArray(q.jalons) ? q.jalons : JALONS_VIDES, refus = etat.jalonRefuse ?? null, vise = etat.arme === 'route' && v !== null && v.nom === 'route' ? v : null;
-  if (vise !== null && vise.chemin !== null) poserChemin(t, camera, W, vise.chemin, 'esquisse'); else if (js.length > 0) poserChemin(t, camera, W, cheminDe(vue, t.esquisse, js), 'esquisse');
-  for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, 'pose', js[k][0], js[k][1], null);
-  if (etat.arme === 'route' && refus !== null) {
+  const k0 = pointsDe(etat.arme), enQuestion = q !== null && Array.isArray(q.jalons), k = k0 ?? (enQuestion ? pointsDe(q.ordre) : null);
+  const js = k0 !== null ? J : enQuestion ? q.jalons : JALONS_VIDES, refus = etat.jalonRefuse ?? null, vise = k0 !== null && v !== null && v.nom === etat.arme ? v : null;
+  if (vise !== null && vise.chemin !== null) poserChemin(t, camera, W, vise.chemin, vise.refus && k.corps ? 'refusee' : 'esquisse'); else if (js.length > 0) poserChemin(t, camera, W, cheminDe(vue, t.esquisse, js, k), 'esquisse');
+  for (let n = 0; n < js.length; n++) poserJalon(t, camera, mesurer, n + 1, 'pose', js[n][0], js[n][1], null);
+  if (k0 !== null && refus !== null) {
     if (t.refus !== refus) { t.refus = refus; t.texteRefus = bulleJalonRefuse(refus.rang, refus.cause); }
     poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus);
   }
@@ -164,6 +210,9 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins);
   o.demande = null;
   if (q !== null && !Array.isArray(q.jalons)) { centreDans(camera, q.x, q.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
+  // (161 b) les cellules où le Cœur armé peut aller, ou celui dont la feuille attend la destination ([Déplacer le cœur])
+  const f = etat.feuille ?? null, attend = f !== null && f.genre === 'coeur' && f.cible === 'attente', nom = attend ? 'coeur' : etat.arme ?? null;
+  o.eclairees = nom !== null && caseDe(nom)?.eclaire ? eclairer(t, vue, camera, nom, attend ? f.rang : -1) : null;
   // le disque de Tenir (celui de l'épingle posée, S1-1b) ; pendant un glisser, celui du ruban est déjà dans les zones de la scène
   o.disque = null;
   if (v !== null && v.disque > 0 && !etat.ruban) { centreDans(camera, v.x, v.y, p); o.disque = t.disque; o.disque.x = p.x; o.disque.y = p.y; o.disque.r = (v.disque + 0.5) * camera.echelle; }
@@ -181,7 +230,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   return o;
 }
 
-const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)' });
+const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)' });
 const PLEIN = [], ESQUISSE = [2, 7], ATTENDUE = [9, 6], TIRETS_JALON = [4, 3], TIRETS_PLAQUE = [5, 3];
 
 // un chemin d'un trait, ses coins arrondis (par les milieux de ses pas : un escalier de cellules se lit comme une courbe)
@@ -213,10 +262,11 @@ function goutte(ctx, x, y, M) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y 
 /** Trace les chemins, les jalons, le disque et le trait de `o` (ordresDans) sur `ctx`, alignement réglé ; `police` et `grasse` : celles de la toile. */
 export function tracerOrdres(ctx, o, e, police, grasse) {
   const M = mesuresDe(e), L = M.epais;
+  if (o.eclairees !== null) tracerEclairees(ctx, o.eclairees, L);
   for (let k = 0; k < o.chemins.length; k++) {
-    const c = o.chemins[k], tirets = c.genre === 'route' ? PLEIN : c.genre === 'esquisse' ? ESQUISSE : ATTENDUE;
+    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' ? ESQUISSE : ATTENDUE;
     ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E6]; suivre(ctx, c);
-    ctx.setLineDash(tirets); ctx.strokeStyle = COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
+    ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
   }
   ctx.setLineDash(PLEIN);
   if (o.disque !== null) {
@@ -227,6 +277,14 @@ export function tracerOrdres(ctx, o, e, police, grasse) {
   if (o.trait !== null) for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.refus; ctx.lineWidth = L[k === 0 ? E6 : E2_5]; ctx.beginPath(); ctx.moveTo(o.trait.x0, o.trait.y0); ctx.lineTo(o.trait.x1, o.trait.y1); ctx.stroke(); }
   for (let k = 0; k < o.jalons.length; k++) tracerJalon(ctx, o.jalons[k], M, police, grasse);
   if (o.demande !== null) tracerJalon(ctx, o.demande, M, police, grasse);
+}
+// Les cellules éclairées : une lueur sur elles, un trait double à leur bord (jamais la couleur seule).
+function tracerEclairees(ctx, E, L) {
+  const B = E.bandes, S = E.bords, x = E.x, y = E.y, c = E.cote;
+  ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.lueur;
+  ctx.beginPath(); for (let k = 0; k < E.nBandes; k += 3) ctx.rect(x + B[k + 1] * c, y + B[k] * c, (B[k + 2] - B[k + 1]) * c, c); ctx.fill();
+  ctx.beginPath(); for (let k = 0; k < E.nBords; k += 4) { ctx.moveTo(x + S[k] * c, y + S[k + 1] * c); ctx.lineTo(x + S[k + 2] * c, y + S[k + 3] * c); }
+  ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E5]; ctx.stroke(); ctx.strokeStyle = COULEURS.ordre; ctx.lineWidth = L[E2]; ctx.stroke();
 }
 // Un jalon : plein (posé, courant), creux (le suivant, une étape qui attend), en tirets (refusé, visé, parti ; la cible d'un ordre en question, « ? ») ; passé, une pastille cochée. Le rang se
 // lit dans tous.

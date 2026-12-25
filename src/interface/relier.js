@@ -90,6 +90,13 @@ export function apercuRelier(vue, a, b) {
   return dire(champ(vue, corps, [depart])[fin] <= DETOUR_MIN * de[fin] ? C.pres : n > RELIER_MAX ? C.loin : 0, n, chemin);
 }
 
+/** Un passage (apercuRelier, `chemin`) se prend-il encore sur `vue` : ses bouts à ton corps, le reste libre ? */
+export function passageLibre(vue, chemin) {
+  const n = chemin.length - 1;
+  for (let k = 0; k <= n; k++) if (vue.proprio[chemin[k]] !== (k === 0 || k === n ? JOUEUR : 0)) return false;
+  return n > 0;
+}
+
 /** Les cellules du passage du Relier de la ligne r du champ 50, les deux bouts compris ; null si la ligne n'en porte pas un. */
 export function cheminRelier(vue, r) {
   const o = vue.ordres, b = r * OR_LARGEUR;

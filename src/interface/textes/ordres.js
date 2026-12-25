@@ -4,8 +4,10 @@
 // bulle le dit. Données et fonctions pures ; aucun accès au navigateur.
 import { insecable as I } from './typographie.js';
 import { nomSouche } from './acte1.js';
+import { CAUSES_RELIER } from '../lecteur-trame.js';
 
 const JALONS_MAX = 4, PORTEE = 60;   // route.js : JALONS_MAX, PORTEE_JALON (un essai les compare)
+const PASSAGE_MAX = 20, PRIX_PAS = 2;   // relier.js : RELIER_MAX ; coeur.js : PRIX_PAS_COEUR (de même)
 
 /** Le nom de la barre pour un lecteur d'écran, et les deux boutons de la Route. */
 export const NOM_BARRE = 'Ordres', ENVOYER = 'Envoyer', ANNULER = 'Annuler';
@@ -21,6 +23,8 @@ export const AIDES = Object.freeze({
   route: jalons => (jalons === 0 ? prix('Route : touche le sol pour poser le jalon 1')
     : jalons === 1 ? prix('Jalon 1 posé : touche le sol pour le jalon 2')
       : jalons < JALONS_MAX ? prix(`Jalon ${jalons} posé : touche pour le jalon ${jalons + 1}, ou ${ENVOYER}`) : I(`Route complète : ${ENVOYER}`)),
+  relier: jalons => prix(jalons === 0 ? 'Relier : touche un premier bras' : 'Premier bras marqué : touche le second'),
+  coeur: () => prix('Cœur : touche une cellule éclairée de ton corps', `${PRIX_PAS}\u00a0S par pas, gratuit s'il a faim`),
   lame: () => prix('Lame : trace un trait en travers d\'une veine', `gratuit chez toi, ${PRIX_APPEL} chez une rivale`),
 });
 /**
@@ -39,8 +43,10 @@ export const BULLES = Object.freeze({
   tenirBras: 'Tenir ce bras', tenirFlocon: 'Tenir ce flocon', tenirRien: 'Rien à tenir ici',
   servir: 'Servir d\'abord', plusServir: I('Déjà servie d\'abord : ne plus l\'être'), prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici', dabordSeul: I('Un seul Appel : tout y va déjà'),
   envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),
+  // (S1-2c3) Relier, puis le déplacement du cœur
+  premierBras: 'Premier bras', relierRien: 'Rien à relier ici', coeurIci: 'Ton cœur ici', coeurRien: I('Ton cœur ne va pas ici'),
 });
-const A_LA_PLACE = Object.freeze({ dabord: 'touche une épingle ou un flocon', tenir: 'touche ton corps ou un flocon tenu' });
+const A_LA_PLACE = Object.freeze({ dabord: 'touche une épingle ou un flocon', tenir: 'touche ton corps ou un flocon tenu', relier: 'touche un de tes bras', coeur: 'touche une cellule éclairée' });
 /** (166 b) La bulle d'un ordre armé qui ne sert jamais une rivale : c'est elle, et ce que l'ordre prend ; en une ligne. `souche` : la sienne. */
 export const bulleRivale = (ordre, souche) => I(`C'est ${nomSouche(souche)} : ${A_LA_PLACE[ordre]}`);
 /** La bulle d'un jalon accepté : son rang et la longueur de son étape, murs contournés. */
@@ -53,14 +59,35 @@ export function texteJalon(rang, cause) {
   if (cause === 'portee') return I(`Jalon ${rang} trop loin : à ${PORTEE} cellules au plus ${rang > 1 ? `du jalon ${rang - 1}` : 'de ton corps'}. Vise plus près.`);
   return I(cause === 'mur' ? `Jalon ${rang} dans un mur : vise le sol.` : `Jalon ${rang} hors du lieu : vise le sol.`);
 }
+const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
+/** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
+export const bulleRelier = n => I(`Relier · ${cellules(n)}`);
+const CAUSES = CAUSES_RELIER, SANS_PASSAGE = Object.freeze({
+  [CAUSES.bras]: I('Choisis deux bras différents'), [CAUSES.mur]: I('Un mur : aucun passage entre ces deux bras'), [CAUSES.pres]: I('Ces deux bras sont déjà reliés de près'), [CAUSES.detache]: I('Ces deux bras ne tiennent plus à ton cœur'),
+});
+/** (158 d) La cause d'un Relier refusé (CAUSES_RELIER), en bulle et, avec son point, en ligne ; `n` : les cellules d'un passage trop long. */
+export const texteRelierRefuse = (cause, n = 0) => (cause === CAUSES.loin ? I(`Trop loin : ${cellules(n)}, ${PASSAGE_MAX} au plus`) : SANS_PASSAGE[cause] ?? SANS_PASSAGE[CAUSES.mur]);
+/** (158 d, 164 f) Ce qu'un Relier posé a fait : `faites` cellules sur `n` ; `ouvert` : le passage s'est ouvert, les cellules libres repoussent. */
+export const etapeRelier = (faites, n, ouvert) => I(!ouvert ? `${cellules(faites)} sur ${n}` : faites >= n ? 'passage ouvert' : `passage ouvert · ${cellules(n - faites)} repousse${n - faites > 1 ? 'nt' : ''}`);
+/** (164 f) Le passage ouvert, dit une fois : il tient avec son Appel. Une phrase, sans son point. */
+export const PASSAGE_OUVERT = I('Passage ouvert : il tient tant que cet Appel y reste');
+/** (158 d, 164 f) La feuille d'un Relier posé : `{ etape, tient }` (textes/eveil.js, feuilleEpingle). */
+export const feuilleRelier = (faites, n, ouvert) => ({ etape: I(`Relier : ${etapeRelier(faites, n, ouvert)}`), tient: ouvert ? `${PASSAGE_OUVERT}.` : TIENDRA });
+const TIENDRA = I('Ton corps pousse des deux bras ; ouvert, le passage tiendra tant que cet Appel y reste.');
+/** (165) La chute d'un Relier : son mot sur la carte, et sa cause au carnet, avec l'Appel qu'elle rend. */
+export const PASSAGE_PERDU = I('Passage perdu ici');
+const CHUTES = Object.freeze({ [CAUSES.bras]: 'un de ses deux bras est mort', [CAUSES.mur]: 'plus aucun chemin libre entre tes deux bras', [CAUSES.loin]: `il faudrait plus de ${PASSAGE_MAX} cellules pour le refaire` });
+export const texteChuteRelier = cause => I(`Passage perdu : ${CHUTES[cause] ?? CHUTES[CAUSES.mur]}. Ton Appel est libre.`);
 /** (158 c) La première ligne de la feuille d'une Route posée : le jalon que ton corps gagne. */
 export const etapeRoute = (courant, nombre) => I(`Route : jalon ${courant} sur ${nombre}`);
 /** Tous les textes de ce module (essais du lexique et des insécables). */
 export function tousLesTextesDOrdre() {
   const t = [NOM_BARRE, ENVOYER, ANNULER, ...Object.values(BULLES)];
-  for (const [nom, f] of Object.entries(AIDES)) for (let n = 0; n <= (nom === 'route' ? JALONS_MAX : 0); n++) t.push(f(n));
+  for (const [nom, f] of Object.entries(AIDES)) for (let n = 0; n <= (nom === 'route' ? JALONS_MAX : nom === 'relier' ? 1 : 0); n++) t.push(f(n));
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
+  for (const c of Object.values(CAUSES)) t.push(texteRelierRefuse(c, 27), texteChuteRelier(c));
+  t.push(bulleRelier(1), bulleRelier(14), etapeRelier(0, 14, false), etapeRelier(8, 14, false), etapeRelier(14, 14, true), etapeRelier(13, 14, true), etapeRelier(12, 14, true), PASSAGE_OUVERT, PASSAGE_PERDU, TIENDRA);
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   return t;
 }

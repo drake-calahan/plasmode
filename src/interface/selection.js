@@ -368,6 +368,12 @@ export function celluleCorpsAimantee(vue, x, y, echelle, aimant, depuis = -1) {
 const atteinte = { marques: new Int32Array(0), file: new Int32Array(0), g: 0 };
 /** (163 e) `i => vrai` pour les cellules du corps que le cœur en `depuis` atteint, jusqu'à la demande suivante. */
 export function corpsAtteint(vue, depuis) { const g = atteintesDuCoeur(vue, depuis); return i => atteinte.marques[i] === g; }
+/** (S1-2c3) Marque 1 dans `marques` les cellules que ce cœur atteint ; rend combien ne l'étaient pas. Rien d'alloué : lue pendant une visée. */
+export function marquerAtteint(vue, depuis, marques) {
+  const g = atteintesDuCoeur(vue, depuis), M = atteinte.marques; let n = 0;
+  for (let i = 0; i < vue.N; i++) if (M[i] === g && marques[i] === 0) { marques[i] = 1; n++; }
+  return n;
+}
 function atteintesDuCoeur(vue, depuis) {
   const N = vue.N, W = vue.W, H = vue.H, pr = vue.proprio;
   if (atteinte.marques.length !== N) { atteinte.marques = new Int32Array(N); atteinte.file = new Int32Array(N); atteinte.g = 0; }

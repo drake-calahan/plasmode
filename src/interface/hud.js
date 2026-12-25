@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
-import { etapeRoute } from './textes/ordres.js';
+import { etapeRoute, feuilleRelier } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -51,7 +51,7 @@ import {
   objectifPanneau, etapeFlocons, surplusPouls, additionNommee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
-import { nutrimentsEnJeu, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
+import { nutrimentsEnJeu, passageDe, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
@@ -1162,6 +1162,8 @@ function cibleEpingle(vue, x, y, r) {
   if (souche > 0) return { cible: 'morsure', classe: souche, nom: nomSouche(souche) };
   // (S1-2c1 ; 158 c) une Route : le jalon que le corps gagne, et leur nombre
   if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.route) return { cible: 'route', classe: 0, etape: etapeRoute(jalonCourant(vue, r), vue.ordres?.[r * OR_LARGEUR + OR_NB_JALONS] ?? 0) };
+  // (S1-2c3 ; 158 d, 164 f) un Relier : ce qui est poussé de son passage, ou ce qui le tient
+  if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) { const p = passageDe(vue, r); return { cible: 'relier', classe: p.ouvert ? 1 : 0, ...feuilleRelier(p.faites, p.n, p.ouvert) }; }
   // (sprint S1, lot S1-1b) une épingle Tenir : le flocon qu'elle attire, sinon le corps qu'elle garde
   const tenir = vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.tenir;
   if (tenir && !tenirAttire(vue, x, y)) return { cible: 'corps', classe: 0, tenir };
@@ -1459,6 +1461,7 @@ function sansService(vue, numero) {
   const T = vue.ordres, r = ligneEpingle(vue, numero);
   if (T === undefined || r < 0 || T[r * OR_LARGEUR + OR_SERVIE] !== 0) return null;
   const type = vue.epingles[r * EP_LARGEUR + EP_TYPE];
+  if (type === TYPES_EPINGLE.relier && passageDe(vue, r).ouvert) return null;   // (164 f) un passage ouvert ne pousse plus : il n'attend rien
   if (type === TYPE_MORSURE || (type === TYPES_EPINGLE.tenir && !tenirAttire(vue, vue.epingles[r * EP_LARGEUR + EP_X], vue.epingles[r * EP_LARGEUR + EP_Y]))) return null;
   // (décision 157 l) celle qui porte « d'abord » passe la première, servie ou non ; sinon la première servie
   let premiere = 0;
@@ -1741,7 +1744,7 @@ export function questionDe(vue, question, attendus) {
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = E[b + EP_NUMERO];
     if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;
-    liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), age: vue.tic - E[b + EP_T0] }).vu });
+    liste.push({ numero, t0: E[b + EP_T0], texte: feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), etape: null, age: vue.tic - E[b + EP_T0] }).vu });   // comme questionDans : la cible, sans l'avancement
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
   // chaque choix porte son rang (1, 2…), que la surcouche écrit près de son épingle sur la carte (lentilles.js, marques)
@@ -2139,6 +2142,7 @@ function cibleCode(vue, x, y, r) {
   const souche = soucheMorsure(vue, r);
   if (souche > 0) return 24 + (souche & 7);
   if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.route) return 48 + (jalonCourant(vue, r) & 7);   // (S1-2c1) une Route, et son jalon
+  if (vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return 56 + (passageDe(vue, r).ouvert ? 1 : 0);   // (S1-2c3) un Relier, son passage ouvert ou non
   // (sprint S1, lot S1-1b) une épingle Tenir : 32 sur le corps, 40 et la classe sur un flocon
   const tenir = vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.tenir;
   if (tenir && !tenirAttire(vue, x, y)) return 32;
@@ -2147,7 +2151,7 @@ function cibleCode(vue, x, y, r) {
   const t = tacheDe(vue, i);
   return t >= 0 ? 16 + vue.taches[t * TA_LARGEUR + TA_CLASSE] : 0;
 }
-const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon', 'route'];   // (4 et 5 : une épingle Tenir, S1-1b)
+const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon', 'route', 'relier'];   // (4 et 5 : une épingle Tenir, S1-1b)
 // (le début de chaque choix, gardé par son rang et sa cible ; l'âge, écrit d'avance jusqu'à 20 minutes : un âge qui change
 // ne coûte que l'assemblage des deux morceaux)
 const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '', code >> 3 === 4 || code >> 3 === 5)));
@@ -2194,7 +2198,8 @@ function signatureEpingle(vue, numero, sig) {
   if (r < 0) { sig[0] = 0; return 1; }
   const E = vue.epingles, b = r * EP_LARGEUR;
   sig[0] = 1; sig[1] = cibleCode(vue, E[b + EP_X], E[b + EP_Y], r); sig[2] = Math.max(0, Math.floor((vue.tic - E[b + EP_T0]) / 10)) | 0;
-  return 3;
+  sig[3] = E[b + EP_TYPE] === TYPES_EPINGLE.relier ? passageDe(vue, r).faites : 0;
+  return 4;
 }
 function signatureStructure(vue, numero, t, sig) {
   const r = ligneStructure(vue, numero, t);
@@ -2910,7 +2915,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   // (lot I3, J3-95 ; sprint S1, lot S1-1d) la ligne sous le bandeau, à l'image qui suit : ce que dit un geste raté, sinon le
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
-  const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee)) : null);
+  const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee, e.refus.relier ?? null)) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
   m.refusMuet = ligneRefus !== null && e.causeDite === true;   // (164 h) la bulle l'a déjà dit sous le doigt
   m.nouvelle = ligneRefus !== null && e.message != null && NOUVELLES.includes(e.message.cle);   // (161 g)

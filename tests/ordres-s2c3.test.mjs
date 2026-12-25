@@ -16,6 +16,7 @@ import { modeleHud, disposition } from '../src/interface/hud.js';
 import { scene } from '../src/interface/lentilles.js';
 import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
 import { versEcran } from '../src/interface/camera.js';
+import { PRIX_PAS_COEUR } from '../src/logique/coeur.js';
 import { corpsAtteint } from '../src/interface/selection.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { banc, resume, TOUT, NU, CORPS_NU } from './aides/ordres-s2c1.mjs';
@@ -155,7 +156,7 @@ test('155 (d), 158 (d) : le Relier refusé par la règle après coup dit la mêm
 test('161 (c), 164 (f) : posé, le passage se voit entier avec ce qui est fait — les cellules poussées en plein, le reste en pointillés ; parti, il se dessine dès l\'image qui suit', () => {
   const b = bancBras(); b.ordre('relier'); b.clic(HAUT).clic(BAS);
   let s = toile(b).ordres; assert.deepEqual(s.chemins.map(c => [c.genre, c.n]), [['attendue', 16]], 'il part : son chemin');
-  assert.equal(toile(b).attendus.length, 1, 'et son épingle, au premier bout');
+  assert.deepEqual(s.jalons.map(j => [j.rang, j.genre]), [[1, 'attendu'], [2, 'attendu']], 'et ses deux bouts, comme ceux d\'une Route partie');
   const pose = (o = {}) => { const q = bancBras(), { corps, epingles, s1, chemin, n } = relierPose({ vue: q.vue, ...o }); q.trame({ corps, epingles, s1 }); return { q, chemin, n, c: toile(q).ordres.chemins }; };
   // cinq cellules sur quatorze : deux depuis un bout et trois depuis l'autre
   const p = pose({ poussees: 5 });
@@ -233,6 +234,12 @@ test('161 (b), 158 (d) : Cœur armé — la ligne dit le geste et le prix, les c
 test('165, 169 (b) : la feuille de l\'aperçu dit le prix et la durée — « gratuit, environ 2 min 40 », « 6 S, 3 s »', () => {
   const acte = (pas, rythme, cout) => { const b = bancBras(); b.ordre('coeur'); b.clic(HAUT); b.trame({ j3: { apercuActe: [COMMANDES.deplacerCoeur, HAUT[1] * W + HAUT[0], pas, 0, 1, rythme, cout, 0] } }); return modele(b).feuille.pourquoi.map(net).find(t => /^Déplacement/.test(t)); };
   assert.match(acte(27, 60, 0), /27 pas · gratuit, environ 2 min 40/); assert.match(acte(3, 10, 6000), /3 pas · 6 S, 3 s/);
+});
+
+test('161 (b) : les nombres que les mots de Relier et du Cœur disent sont ceux de la règle', () => {
+  // (l'écran n'importe pas la logique : architecture.md ; les deux nombres y sont recopiés, comme ceux de textes/ressenti.js)
+  assert.ok(net(TEXTES.AIDES.coeur({ prix: 0 })).includes(`${PRIX_PAS_COEUR} S par pas`), TEXTES.AIDES.coeur({ prix: 0 }));
+  assert.ok(net(TEXTES.texteRelierRefuse(CAUSES_RELIER.loin, 23)).includes(`23 cellules, ${RELIER_MAX} au plus`));
 });
 
 test('161 (b), 164 (h) : hors de ce que ton cœur atteint — le sol, une part détachée, Azur — la cause se dit là où l\'on touche, l\'ordre reste armé', () => {
