@@ -14,6 +14,7 @@ import { creerLecteur, AF_MEURENT } from '../src/interface/lecteur-trame.js';
 import { texteFantome } from '../src/interface/hud.js';
 import { rejouerNeuf } from './aides/rejeu-neuf.mjs';
 import { duel, coupeTravers, termesS, finir } from './aides/duel.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
 
 // un pouls joué par la règle dans une copie de la partie, rivales comprises, avec la commande ou sans
 function jouer(P, J, commande) {
@@ -110,4 +111,16 @@ test('172 (c) 1 : le témoin tient le budget — un tic au plus par appel de bud
   const tic = JSON.stringify(resultatFantome(F)); annulerFantome(F);
   const G = lancerFantome(P, c, { mode: 'complet' }); finir(G); assert.equal(JSON.stringify(resultatFantome(G)), tic);
   annulerFantome(G); avancerPartie(P, 1, { auDela: true });
+});
+
+test('172 (c) 1 : les mots de l\'aperçu — « effet », puis les seuls termes que l\'acte change ; rien ne change, il le dit ; les morts, l\'Humeur et l\'Appel ensuite', () => {
+  const P = duel(1200, 1), c = coupeTravers(P), F = lancerFantome(P, c, { mode: 'complet' }); finir(F); ecrireFantome(P, F);
+  const t = prendreTrame(P), v = creerLecteur().lire(t.buffer), net = x => x.replaceAll('\u00a0', ' ');
+  const dit = (termes, morts = 0) => { v.additionFantome.fill(0); termes.forEach((x, k) => { v.additionFantome[k] = x; }); v.additionFantome[AF_MEURENT] = morts; if (morts === 0) v.fantome.fill(0); return net(texteFantome(v, c)); };
+  assert.equal(dit([3.4, 0.6, 0, 0], 0), 'Trancher · effet : Revenu + 3 · Entretien + 1');
+  assert.equal(dit([0, 0, -2, 0.4], 0), 'Trancher · effet : Pertes − 2');
+  assert.equal(dit([0.3, -0.4, 0, 0], 0), 'Trancher · effet : ton sucre ne change pas');
+  assert.equal(dit([-4, 0, 0, 1], 0), 'Trancher · effet : Revenu − 4 · Échanges + 1');
+  for (const x of [dit([3.4, 0.6, 0, 0]), dit([0, 0, 0, 0])]) assert.deepEqual(relever(x), [], decrireManques(x, relever(x)));
+  rendreTrame(P, t.buffer); annulerFantome(F);
 });
