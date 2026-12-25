@@ -8,6 +8,8 @@
 //   plus proche de l'Appel. Deux distances : `droite`, celle de la sonde du directeur, à vol d'oiseau, son code repris mot pour mot ; `regle`, celle de la règle
 //   (distances.js), qui contourne les murs : c'est elle qui guide un bras et compte son progrès. « Neuve ou usée » y est séparé : « usure » si des cellules
 //   du joueur sont mortes au contact près de la tête dans les dix dernières secondes ; sinon elle vient de naître, et attend du sucre comme les autres.
+// (Décision 185 d) la vérité est `regle` : une plaie arrête le bras si une pointe de sa tête vise une cellule en plaie, même quand sa voisine est libre ; une
+//   diagonale dont une rivale tient un coin est un passage barré.
 // 183-2 : à chaque tic où un mot s'écrit (`neufs`) et à chaque tic où il est lu (`tics`), est-il vrai dans le monde ?
 // 183-3 : les mots montrés moins d'un pouls quand leur Appel reste là (`courts`).
 import { readFileSync } from 'node:fs';
@@ -60,13 +62,13 @@ export function creerJuge(m) {
       let libres = 0, plaies = 0, barrees = 0, vise = false; s.fin = 0;
       for (let k = 0; k < org.n; k++) {
         const i = org.liste[k]; if (m.tDelie[i] >= 0 || r.G[i] !== g.d) continue;
-        if (m.front[i] === 1 && plaie(i + V[m.bdir[i] & 7])) vise = true;
+        if (m.front[i] === 1 && m.bdir[i] < 8) { const f = plaie(i + V[m.bdir[i]]); if (f > 0) { vise = true; s.fin = Math.max(s.fin, f); } }
         for (let v = 0; v < 8; v++) { const j = i + V[v]; if (!(r.G[j] < g.d)) continue; const c = coins(i, v); if (rivale(m.proprio[j]) || c === 2) barrees++; else if (c === 1 || m.proprio[j] !== 0) continue; else if (plaie(j)) { plaies++; s.fin = Math.max(s.fin, plaie(j)); } else libres++; }
       }
-      const ferme = plaies > 0 && (vise || libres === 0), barre = libres === 0 && barrees > 0, mure = g.d >= LOIN;
+      const ferme = vise || (plaies > 0 && libres === 0), barre = libres === 0 && barrees > 0, mure = g.d >= LOIN;
       s.cause = mure ? 'mur' : g.dd < g.d ? 'coupe' : ferme ? 'plaie' : barre ? 'rivale' : g.morts > 0 ? 'usure' : 'sucre';
       // dès trois secondes sans avancer (l'écran compte aussi quand la règle attend). « Coupé » : à cet instant, une part détachée est plus près que tout le corps relié
-      if (s.sans >= DEBUT || m.tic - r.t >= DEBUT - 20) { reliees ??= relies(org); let pres = 1e9, detache = 1e9; for (let i = 0; i < N; i++) if (m.proprio[i] === 1) { if (reliees.has(i)) pres = Math.min(pres, r.G[i]); else detache = Math.min(detache, r.G[i]); } s.vrai = { coupe: detache < pres, plaie: plaies > 0 && (vise || libres === 0), rivale: barre, mur: mure, usure: g.morts > 0, sucre: !ferme && !barre && !mure }; }
+      if (s.sans >= DEBUT || m.tic - r.t >= DEBUT - 20) { reliees ??= relies(org); let pres = 1e9, detache = 1e9; for (let i = 0; i < N; i++) if (m.proprio[i] === 1) { if (reliees.has(i)) pres = Math.min(pres, r.G[i]); else detache = Math.min(detache, r.G[i]); } s.vrai = { coupe: detache < pres, plaie: ferme, rivale: barre, mur: mure, usure: g.morts > 0, sucre: !ferme && !barre && !mure }; }
       // par la distance droite : la cascade du directeur
       { const t = o.tete, dt = o.d; let c = 0, mur = 0, pl = 0, lib = 0; for (let v = 0; v < 8; v++) { const q = t + V[v]; if (O(q) >= dt) continue; if (m.mur[q]) mur++; else if (m.proprio[q] !== 0 && m.proprio[q] !== 1) c++; else if (plaie(q)) pl++; else if (m.proprio[q] === 0) lib++; }
         s.droite = o.dd < dt ? 'coupe' : m.front[t] === 1 && plaie(t + V[m.bdir[t] & 7]) ? 'plaie' : lib === 0 && pl > 0 ? 'plaie' : lib === 0 && c > 0 ? 'rivale' : lib === 0 && mur > 0 ? 'mur' : o.morts > 0 ? 'usure' : 'sucre'; }
