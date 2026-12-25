@@ -54,6 +54,8 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
     assert.equal(G.joues, FANTOME.tics, 'fini à un pouls'); const R = JSON.stringify(resultatFantome(G)), T = trameDuFantome(P, G);
     assert.deepEqual([T.statut, T.acte], [2, [0, 0, 0, 0, 0, 0, 0, 0]], 'l\'aperçu est là ; ce qu\'elle prendra en 15 s ne se sait pas encore');
     for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) assert.equal(avancerFantome(G, 0).fini, true, 'l\'aperçu reste fini');
+    // (mutation M3, survivante de la première passe : le mot venait au bout d'un pouls, avant que la Morsure ait fini de prendre)
+    assert.equal(G.jumelle.monde.tic - mondeDe(P).tic, FANTOME.prise, 'dit au bout des quinze secondes, pas avant');
     const U = trameDuFantome(P, G);
     assert.deepEqual(U.acte, [COMMANDES.mordre, 2, Math.round(1000 * S), 0, 0, 150, 0, 0], `tic ${tic} : ${S} S`);
     assert.deepEqual([JSON.stringify(resultatFantome(G)), U.addition, U.bits, U.statut], [R, T.addition, T.bits, 2], 'l\'aperçu chiffré ne bouge pas');
@@ -61,6 +63,15 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
     assert.deepEqual(trameDuFantome(P, G).acte, [0, 0, 0, 0, 0, 0, 0, 0], 'annulé, plus rien');
   }
   assert.deepEqual(vus, [1, 1], 'l\'essai a vu une Morsure qui prend et une qui ne prend rien');
+});
+
+test('168 (c) : le S pris avant l\'ordre ne compte pas : une seconde Morsure annonce ce qu\'elle prendra, elle', () => {
+  // (mutation M4, survivante de la première passe : aucune partie de l'essai précédent n'avait encore mordu)
+  const P = partieAu(1470), c = { type: 'mordre', cible: 2, x: 51, y: 59 }; soumettre(mondeDe(P), { ...c, org: 1 }); avancerPartie(P, 100, { auDela: true });
+  const deja = mondeDe(P).organismes[1].etatJ2.evolution.morsure; assert.ok(deja > 0.1, `la première a pris ${deja} S`);
+  const b = { type: 'mordre', cible: 2, x: 57, y: 58 }, S = pris(P, b, 150), G = lancerFantome(P, b, { mode: 'complet' }); assert.equal(G.refus, 0, 'la seconde part');
+  for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) avancerFantome(G, 0);
+  assert.equal(trameDuFantome(P, G).acte[F.AA_K1], Math.round(1000 * S), `${S} S, sans les ${deja} S d'avant`); annulerFantome(G);
 });
 
 test('168 (c) : seule une Morsure continue ; un autre acte s\'arrête à un pouls, et une Morsure refusée garde sa raison', () => {
@@ -75,9 +86,9 @@ test('168 (c) : seule une Morsure continue ; un autre acte s\'arrête à un poul
 });
 
 /** Azur collée au bout du bras, le jeu arrêté sur l'aperçu fini de `c`, la prise annoncée en S (null : pas encore sue). */
-function apercu(prise, c = { type: 'mordre', cible: 2, x: AZUR[0][0], y: AZUR[0][1] }, plus = {}) {
+function apercu(prise, c = { type: 'mordre', cible: 2, x: AZUR[0][0], y: AZUR[0][1] }, plus = {}, tics = 150) {
   return vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300, ...plus,
-    j2: { ...codeAzur((plus.corps ?? CORPS).length, AZUR.length), pause: [1, 2, 1000, COMMANDES[c.type]], additionFantome: [23, -8, -1, -2, 12, 0, 0, 0] }, j3: { apercuActe: prise === null ? [0, 0, 0, 0, 0, 0, 0, 0] : [COMMANDES.mordre, 2, Math.round(1000 * prise), 0, 0, 150, 0, 0] } }));
+    j2: { ...codeAzur((plus.corps ?? CORPS).length, AZUR.length), pause: [1, 2, 1000, COMMANDES[c.type]], additionFantome: [23, -8, -1, -2, 12, 0, 0, 0] }, j3: { apercuActe: prise === null ? [0, 0, 0, 0, 0, 0, 0, 0] : [COMMANDES.mordre, 2, Math.round(1000 * prise), 0, 0, tics, 0, 0] } }));
 }
 const MORDRE = { type: 'mordre', cible: 2, x: AZUR[0][0], y: AZUR[0][1] };
 
@@ -87,7 +98,10 @@ test('168 (c) : l\'aperçu qui annonce moins qu\'une cellule prise en 15 s le di
   for (const S of [0, CELLULE_PRISE - 0.01]) {
     const t = texteFantome(apercu(S), MORDRE); assert.equal(net(t), `${TIENT}\n${net(chiffres)}`, `${S} S`); conforme(t);
   }
-  for (const S of [CELLULE_PRISE, 3]) assert.equal(texteFantome(apercu(S), MORDRE), chiffres, `${S} S : elle prend`);
+  // (mutations M6 et M7, survivantes de la première passe : le nombre de tics à zéro, « pas encore su », et le seuil lui-même)
+  assert.equal(CELLULE_PRISE, 0.3, 'une cellule rend 0,385 S au médian (docs/v2/s1/releves/s2c2-morsures.jsonl)');
+  for (const S of [CELLULE_PRISE, 0.39, 1, 3]) assert.equal(texteFantome(apercu(S), MORDRE), chiffres, `${S} S : elle prend`);
+  assert.equal(texteFantome(apercu(0, MORDRE, {}, 0), MORDRE), chiffres, 'zéro tic joué : ce qu\'elle prendra ne se sait pas encore');
   const pousser = { type: 'pousser', epingle: 3 }; assert.ok(!texteFantome(apercu(0), pousser).includes(TIENT), 'l\'aperçu d\'une autre commande');
 });
 
