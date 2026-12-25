@@ -203,6 +203,7 @@ test('161 h, 168 e : à l\'écran, la bulle porte sa phrase sans titre et son bo
   dessiner(P.proposition());
   const bulle = role(document.body, 'bulle'), mordre = role(document.body, 'bulle-action');
   assert.ok(visible(bulle)); assert.ok(!visible(role(document.body, 'bulle-titre')), 'pas de titre'); assert.equal(nue(role(document.body, 'bulle-texte').textContent), 'Ton corps la touche : mords maintenant');
+  const T0 = role(document.body, 'bulle-texte'); assert.deepEqual([T0.getAttribute('role'), T0.getAttribute('aria-live')], ['status', 'polite'], 'dite à qui ne voit pas la case battre (WCAG 4.1.3)');
   assert.ok(visible(mordre)); assert.equal(mordre.textContent, 'Mordre'); mordre.declencher('click'); assert.deepEqual(faits.at(-1), ['mordre']);
   // une ligne qui a sa case : la case bat, sans bouton
   const t = scene.tenir(), T = creerPropositions({ notions }); jouer(T, t, 2, { h }); dessiner(T.proposition());
