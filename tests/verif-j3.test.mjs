@@ -382,7 +382,7 @@ test('J3-111, décision 74 (a) du J3 : la contre-épreuve tardive de T2 (7ece9fa
   // 37d0de0 (S1-2a3) ; forme d'avant : la même liste sans '37d0de0'. Et par la décision 166 (h) (tâche S1-2c2), qui excuse les
   // fusions des réunions 163 et 164 (REUNIONS) et de la barre d'ordres (BARRE) comme en 129 (a), et rien d'autre ; forme d'avant :
   // la liste s'arrêtait à '37d0de0'.)
-  const REUNIONS = ['2680727', 'ee3eadd', 'e49aa8a', 'cf4d710', 'd3d6cd0'], BARRE = ['7483cf8', '481ef9f', '1155836', 'a23bc7c', 'cb871ad', 'ad54555', '25cda14'];
+  const REUNIONS = ['2680727', 'ee3eadd', 'e49aa8a', 'cf4d710', 'd3d6cd0'], BARRE = ['7483cf8', '481ef9f', '1155836', 'a23bc7c', 'cb871ad', 'ad54555', '25cda14', '73389c9'];
   assert.deepEqual(X.map(x => x.commit), ['09a7fe2', '7ece9fa', 'f68eda0', '738d478', 'df0687b', '8e19753', '5faa212', '4ab3d8f', 'be2281b', '37d0de0', ...REUNIONS, ...BARRE], JSON.stringify(X));
   for (const c of [...REUNIONS, ...BARRE]) { const x = X.find(e => e.commit === c); assert.deepEqual([x.regle, x.decision], ['fusion', '166 (h)'], c); assert.match(x.raison, REUNIONS.includes(c) ? /^réunion 163 et 164/ : /^barre d'ordres/, c); }
   const e = X.find(x => x.commit === '7ece9fa');
