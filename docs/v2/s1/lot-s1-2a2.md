@@ -122,8 +122,8 @@ passage **et** par l'ancien bras.
 - **Sous la règle nue, une boucle vit 25 s** (médiane 250 tics) : c'est le mensonge que la décision craignait.
 - **Sous la variante 2, le passage tient presque toujours ; c'est l'ancien bras qui lâche** : 8 des 10 boucles rouvertes ont encore leur passage. Le flux
   prend le chemin le plus court et abandonne l'autre. Quand le détour vaut deux fois le passage, l'ancien bras est condamné d'avance.
-- **Sans le refus « de près »** (mesuré hors décision), la règle nue monte à 62 %, la variante 1 à 66 %, la variante 2 à 75 %. À 1 fois le passage au
-  lieu de 2 : 31 %, 40 % et 43 %. Aucune n'atteint 80 %.
+- **Sans le refus « de près »** (mesuré hors décision), la règle nue monte à 62 %, la variante 1 à 66 %, la variante 2 à 77 %. À 1 fois le passage au
+  lieu de 2 : 31 %, 40 % et 44 %. Aucune n'atteint 80 %.
 - Aux graines 5, 7 et 8 du Détour, sous la règle nue, aucun cas utile n'a permis un Relier.
 
 ### 3.3 L'utilité
@@ -135,7 +135,7 @@ un joueur qui n'y a pas pensé.
 |---|---|---|---|---|---|
 | **2 fois (la règle)** | avec parade | 5 → 10 | 2 178,5 → 2 175,5 | 0 | **manqué** |
 | | sans parade | 408 → 389 (− 4,7 %) | 1 570 → 1 552 | 0 | **manqué** |
-| 1,5 fois | sans parade | 408 → 383,5 (− 6 %) | 1 570 → 1 668 | 0 | manqué |
+| 1,5 fois | sans parade | 408 → 383 (− 6 %) | 1 570 → 1 658 | 0 | manqué |
 | **1 fois** | avec parade | 5 → 0 | 2 178,5 → 2 030 | 0 | manqué (dépense) |
 | | sans parade | **408 → 95 (− 76,7 %)** | **1 570 → 1 675** | 0 | **tenu** |
 | aucun refus | avec parade | 5 → 0 | 2 178,5 → 2 019 | 0 | manqué (dépense) |
@@ -194,7 +194,8 @@ pas promettre ce que 61 sur 86 ne peuvent pas faire : les mots « ou éloigne-le
 Chaque essai refondu cite sa forme d'avant. Deux essais de `relier-s1` ont eu leur tirage et leurs trames corrigés dans f3e3e778, avant le code, seuils
 inchangés.
 
-**Mutations** : `node tools/sondes/mutations-s2a2.mjs <copie>`, **67 sur 67 prises** sur le code final (à l'atelier de GitHub). Au premier passage dix survivaient (O3, P1, P4, A1, A5, A6, C6, E2, S3,
+**Mutations** : `node tools/sondes/mutations-s2a2.mjs <copie>`, **67 sur 67 prises** sur le code final (à l'atelier de GitHub). Les corrections de la contre-épreuve en ajoutent dix : 77 sur 77 (§ 10).
+Au premier passage dix survivaient (O3, P1, P4, A1, A5, A6, C6, E2, S3,
 S4) : les trois essais nés verts en prennent la plupart ; les autres étaient jouées sur un essai qui ne voyait pas la ligne mutée, et le sont sur le bon
 (E2, décrite de travers, a aussi changé de nom). La correction du § 9 en ajoute trois (D8, T7, L3) et en ôte une : L1, prise jusque-là, est devenue équivalente
 (même état, 0 octet alloué).
@@ -221,15 +222,19 @@ cœur n'atteint que les cellules éclairées » ; une cellule du corps montre «
    des jetons, au tic de la pose ; aucun essai d'avant ne couvre cet ordre.
 7. `remplacer` un Relier sans ordre en fait un Appel ; `remplacer` avec « relier » est refusé 34, comme pour la Route.
 8. Au Dédale, `deplacerCoeur` reste écrite « neuve » dans `notions.json`, alors que deux lieux l'ouvrent avant lui par une aide.
+9. **Une Poussée vers un Relier presse ses deux bouts** : une pointe compte sa distance au plus proche des deux (§ 10, m5 ; tranché depuis par 164 f). Le cœur
+   qui paie reste celui qui est le plus près du premier bout.
 
 ## 7. Au directeur
+
+*Les points 1, 2, 3, 5 et 6 sont tranchés depuis par la décision 164 (f) et (g), confiée à S1-2a3 (§ 10).*
 
 1. **Le refus « déjà reliés de près ».** À 2 fois le passage, et avec la borne, il ferme 85 % des cas utiles au Détour et 99 % au Dédale ; l'utilité est
    manquée. *Proposition : 1 fois au lieu de 2.* L'utilité tient alors pour un joueur qui n'a pas paré (408 → 95 tics, dépense en hausse, aucune victoire
    perdue) ; sans aucun refus, à peine mieux (80). Les cas acceptés passeraient de 15 à 42 % au Détour, de 50 à 80 % à Premier contact, de 42 à 46 % à La lampe,
    de 1 à 13 % au Dédale, au moins (calculé du relevé des longueurs, sur le seul passage le plus court). Un seul nombre change, `DETOUR_MIN`, dans la règle et
    dans l'aperçu.
-2. **La tenue.** Aucune variante n'atteint 8 sur 10, même sans ce refus (75 % au mieux). Trois voies :
+2. **La tenue.** Aucune variante n'atteint 8 sur 10, même sans ce refus (77 % au mieux). Trois voies :
    - **(a) mesurer le passage, pas la boucle** *(ma proposition)* : sous la variante 2, il tient 9 fois sur 10 (93 %). L'écran dirait « Passage ouvert »,
      sans promettre une boucle ;
    - (b) garder la règle nue et ne rien promettre : la boucle vit 25 s ;
@@ -285,3 +290,84 @@ Les six de la dette : coupe de tronc contournée, vraie boucle, exploration clai
    refaites (§ 3) ; les plans et le cœur pressé, rejoués aussi, n'ont pas changé d'une ligne.
 2. *Une première commande tardive désoptimisait le tic* (`tic`). L'étape des jetons lisait toutes les épingles à chaque tic, même sans aucun Relier. Elle lit maintenant un
    compte des Relier posés ; sans Relier, elle ne fait rien.
+
+## 10. Corrections après contre-épreuve
+
+`docs/v2/s1/contre-s1-2a2.md` : deux défauts majeurs, cinq mineurs. Chaque reproduction a été rejouée d'abord ; les sept sont réelles. Cinq sont corrigés ici.
+D2 et m2 demandaient une décision : le cahier l'a prise pendant ces corrections (décision 164, points f et g) et la confie à la tâche S1-2a3. Mesures **sous charge**
+ou à l'atelier de GitHub.
+
+### 10.1 Ce qui est corrigé
+
+| Défaut | Correction | Essai → code | Preuve |
+|---|---|---|---|
+| **D1** une partie reprise pendant un Relier n'est plus la même | le compte des Relier posés est refait de l'état après une restauration et une copie (`compterRelier`, `intention.js`) | 4467d1a3, vu en échec → bd3dd915 | reprises qui s'écartent : 10 sur 13 avant, **0 sur 13** après ; copies : 7 sur 13, puis **0** |
+| **m1** la sonde reprend l'ordre sans le compter | `garderOrdre` refait le compte ; tenue et utilité refaites | 4467d1a3, vu en échec → d3d647f2 | § 10.2 |
+| **m3** quatre gardes sans essai | trois essais (X6 ; X11 et X12 ; X13) | 668da213, **nés verts** : le code était juste | les mutations X6, X6b, X11, X12 et X13, prises |
+| **m4** dix commits hors tâche au registre | la ligne S1-2a2 va de f3232e06 à d093720b ; une ligne pour ces corrections | sans code | `verif-j3 --taches` ne relève plus aucun commit hors tâche de S1-2a2 |
+| **m5** une Poussée vers un Relier ne vise que son premier bout | une pointe compte sa distance au plus proche des deux bouts (`facteurPoussee`) | 4467d1a3, vu en échec → bd3dd915 | facteur au second bout : 1 avant, 3 après |
+
+**D1, la cause.** Le compte (2068d6b1) vit dans le travail de la partie, que ni la sauvegarde ni la copie ne portent. Il valait 0 après une reprise, et les deux têtes
+restaient figées jusqu'au relevé de la seconde. L'essai « l'état d'un Relier se garde » comparait un tic sur cinquante, le tic du relevé : il ne pouvait pas le voir. Il
+compare maintenant la sauvegarde, l'instantané, la jumelle et le rejeu à **chaque tic** pendant 400 tics ; un second essai fait treize reprises et treize copies, une
+tous les trois tics. Mesuré aussi hors des essais, chaque reprise suivie 100 tics : au Détour (graine 3, tic 2 401, le Relier de la contre-épreuve), les chiffres du tableau ;
+à Premier contact (graine 1, tic 1 500), 13 reprises sur 13 et une copie s'écartaient, aucune après.
+
+**m5, ce qui reste.** Le cœur qui paie la Poussée est toujours le plus proche du **premier** bout. Cela ne compte que pour un corps à plusieurs cœurs.
+
+**Mutations.** Dix de plus à `mutations-s2a2.mjs` : E3 à E5 (le compte pas refait après une restauration, une copie, ou faux), X6, X6b, X11 à X13, M1 (la sonde), M5 (la
+Poussée). Le lot entier, rejoué à l'atelier (run Essais 51657071791, code 7fc2cf3b) : **77 sur 77 prises**.
+
+### 10.2 Tenue et utilité, refaites (m1)
+
+Même run : 836 lignes de tenue, 560 d'utilité, qui remplacent `s2a2-tenue.jsonl` et `s2a2-utilite.jsonl`. Le compte tenu, les chiffres publiés reviennent, à
+quelques-uns près. Deux causes possibles aux écarts, que je n'ai pas séparées : le compte tenu par la sonde, et la Poussée à deux bouts.
+
+| Mesure | Publié | Contre-épreuve | Refait |
+|---|---|---|---|
+| Tenue, variante 2 | 18 sur 28 (64,3 %) | 19 sur 28 | **18 sur 28 (64,3 %)** |
+| La même, refus à 1 fois | 25 sur 58 (43,1 %) | 28 sur 58 | **25 sur 57 (43,9 %)** |
+| La même, sans refus | 46 sur 61 (75,4 %) | 47 sur 61 | **46 sur 60 (76,7 %)** |
+| Tenue, variante 4 | 18 sur 28 | 17 sur 27 | **18 sur 28** |
+| Utilité, variante 2, avec la parade | 5 → 3,5 | 5 → 1 | **5 → 3,5** |
+| Utilité, refus à 1,5 fois, sans parade | 408 → 383,5 ; 1 570 → 1 668 S | — | **408 → 383 ; 1 570 → 1 658 S** |
+| Dépense, variante 2, refus à 1 fois, avec la parade | 2 178,5 → 1 982,5 S | — | **2 178,5 → 1 965,5 S** |
+
+Le reste des résumés est identique, à deux comptes sans conséquence près : le délai médian de la jonction sous la règle nue (119 → 109 tics) et un Relier posé de moins (93 → 92)
+à 1 fois avec la parade.
+
+**Aucun verdict ne change.** Les § 3.2, 3.3 et 7 portent les chiffres refaits.
+
+### 10.3 Ce qui n'est pas corrigé ici
+
+**D2, l'utilité, la tenue et S1-20 manqués.** Vrai, et inchangé sous la règle écrite. Je n'ai pas touché à la règle : la décision 164 (f) la change et la confie à S1-2a3
+(variante 2, le passage jugé au lieu de la boucle, refus « de près » à 1 fois, S1-20 jugé sur la durée de coupure). Ce que les relevés refaits en disent déjà, variante 2 et
+refus à 1 fois, vingt graines pour l'utilité :
+
+| Critère de 164 (f) | Valeur | Tenu ? |
+|---|---|---|
+| passage encore ouvert 90 s après la jonction, 8 fois sur 10 | 51 sur 57 (**89,5 %** ; Détour 91 %, Premier contact 82 %) | oui |
+| coupure du flocon riche, sans parade, − 25 % | 408 → 34 (**− 92 %**) | oui |
+| dépense en hausse, sans parade | **1 570 → 1 561** | **non, de 9 S** |
+| au plus une victoire perdue sur 20 | 1 (graine 1) | oui, sans marge |
+| Dédale, au moins un cas utile sur dix accepté | 31 sur 248 (**12,5 %**) si un détour égal au passage passe ; 24 (**9,7 %**) s'il est refusé | **selon le mot** |
+
+La sonde lève aujourd'hui son lien 36 s après le prélèvement, et non 30 : la coupure, la dépense et les victoires sont à refaire à 30 s. Au Dédale, le cahier écrit « ne vaut que si le détour
+n'est pas plus long que le passage » : à égalité, on refuse, donc 9,7 %. Ce compte ne lit que le passage le plus court du relevé des longueurs ; la mesure sous la vraie
+règle tranchera.
+
+**m2, l'ordre à un cœur affamé arrête sa marche gratuite.** Vrai : le script de la contre-épreuve, rejoué sur le code corrigé, rend les mêmes pas aux cinq graines (sans ordre, puis
+avec : 9 et 7, 15 et 15, 18 et 3, 14 et 2, 19 et 3). C'est la règle de J3-83, que 158 (e) demandait de garder. La décision 164 (g) la change et la confie à S1-2a3. **Pour S1-2a3** :
+le résultat tient à la cellule visée. Vers (27, 54), au même tic, j'ai trouvé 14 et 14 à la graine 4, 19 et 32 à la graine 5 : la cible quitte le corps aux tics 1 700 et
+1 140, l'ordre finit là, et la marche reprend. Rejouer les cellules mêmes de la contre-épreuve, données au tic 321 : (26, 56), (26, 54), (26, 60), (26, 60) et (26, 54).
+
+### 10.4 La suite complète
+
+| Commit | Run | Essais | Échecs | Hors de la dette nommée |
+|---|---|---|---|---|
+| 7fc2cf3b (code, essais et outils corrigés) | 51657064264 | 3 201 | 6 | **0** |
+
+Six essais de plus qu'à d008d275, les six de ces corrections. Les six échecs sont ceux de la dette du § 9. Les commits suivants ne touchent que des documents et des relevés. `npm run verifier` : 247 fichiers,
+syntaxe correcte.
+
+**Un essai est long** : « l'état d'un Relier se garde » compare chaque tic et prend une minute environ (62 s ici, sous charge).

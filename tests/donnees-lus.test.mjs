@@ -10,7 +10,7 @@
 //       l'en-tête), chaque champ de LU est lu au moins une fois (LU n'en dit pas plus que le jeu n'en lit), et la grandeur
 //       qui le montre est dans observer() du même tic ; la politique écran du lieu (creerPolitiqueEcran('dedale'), qui ne
 //       reçoit que observer()) rend, à chaque tic de décision, les mêmes commandes que le Scripté (24 décisions, la
-//       partie gagnée au tic 5 770, mesuré au lot).
+//       partie gagnée au tic 5 770, mesuré au lot ; depuis la décision 164 g, 11 à la graine 1 et 12 à la graine 2, jouées toutes deux).
 // Mutations qui doivent faire échouer ces essais : une entrée de LU ôtée (tableauBord) ; un champ de LU faux ; la ligne
 // `apercus` ôtée de GRANDEURS_J2 ; la vue observée sans le tableau de bord ou sans le trésor du cœur (vue-observee.js).
 import test from 'node:test';
@@ -70,35 +70,43 @@ for (const lieu of LIEUX_ECRAN_ACTE2) {
 test('J3-90, Le dédale, graine 1 : chaque clé lue par le Scripté est un champ de LU, chaque champ de LU est lu, sa grandeur est dans observer() du même tic ; la politique écran, sur observer() seul, décide comme le Scripté', async () => {
   const { LU } = await import('../src/interface/automates/politique-dedale.js');
   const champsLU = new Set(LU.map(l => l.champ));
-  const lus = new Map(), vus = new Map(), ombre = new Map(), pe = creerPolitiqueEcran('dedale'), sortie = [];
-  const r = jouerScripte('dedale', { graine: 1, options: { envelopper: (vue, tic) => {
-    const o = observer(vue, { j2: true });
-    vus.set(tic, o);
-    const n = pe.decider(o, sortie);
-    if (n > 0) ombre.set(tic, JSON.stringify(sortie.slice(0, n)));
-    return new Proxy(vue, { get(c, k) { if (typeof k === 'string') { const s = lus.get(tic) ?? new Set(); s.add(k); lus.set(tic, s); } return c[k]; } });
-  } } });
-  assert.equal(r.issue.etat, 'gagne', JSON.stringify(r.issue));
-  const vusChamps = new Set();
-  for (const [tic, cles] of lus) {
-    for (const k of cles) {
-      const c = champDe[k];
-      assert.ok(c !== undefined && champsLU.has(c), `tic ${tic} : « ${k} » (champ ${c}) lu, absent de LU`);
-      vusChamps.add(c);
-      // (lot L2-5, décision 118 h ; m-2 de contre-l2-4.md) la grandeur est présente ET non nulle ; forme d'avant :
-      //     assert.ok(vus.get(tic)[cle(grandeurDe(c).chemin)] !== undefined, `tic ${tic} : observer() sans la grandeur du champ ${c}`);
-      // où une grandeur null (par exemple `coeur: null`) passait. La condition « sous une lentille ou une feuille ouverte à
-      // cet ancrage » n'est pas éprouvée ici (observer(vue, { j2: true }), sans état d'écran) : limite dite au rapport.
-      // (M1 de contre-l3-4.md) le chemin entier de la grandeur, et non sa seule clé de premier niveau ; forme d'avant :
-      //     const valeur = vus.get(tic)[cle(grandeurDe(c).chemin)];
-      const valeur = valeurDe(vus.get(tic), grandeurDe(c).chemin);
-      assert.ok(valeur !== undefined && valeur !== null, `tic ${tic} : observer() sans la grandeur du champ ${c} (${valeur})`);
+  // (refondu à la tâche S1-2a3, décision 164 g ; forme d'avant : la graine 1 seule, « assert.ok(vrai.size >= 20, …) » sur elle, 24 décisions au lot
+  // L2.) Le Scripté redonne l'ordre chaque fois que son cœur atteint sa cible ; affamé, il y va d'un pas par pouls, l'atteint
+  // moins souvent, et la graine 1 n'a plus que 11 décisions.
+  // Le seuil de 20 ne bouge pas : la graine 2 se joue en plus, sous les mêmes vérifications, et il se lit sur les deux parties.
+  let decisions = 0;
+  for (const graine of [1, 2]) {
+    const lus = new Map(), vus = new Map(), ombre = new Map(), pe = creerPolitiqueEcran('dedale'), sortie = [];
+    const r = jouerScripte('dedale', { graine, options: { envelopper: (vue, tic) => {
+      const o = observer(vue, { j2: true });
+      vus.set(tic, o);
+      const n = pe.decider(o, sortie);
+      if (n > 0) ombre.set(tic, JSON.stringify(sortie.slice(0, n)));
+      return new Proxy(vue, { get(c, k) { if (typeof k === 'string') { const s = lus.get(tic) ?? new Set(); s.add(k); lus.set(tic, s); } return c[k]; } });
+    } } });
+    assert.equal(r.issue.etat, 'gagne', `graine ${graine} : ${JSON.stringify(r.issue)}`);
+    const vusChamps = new Set();
+    for (const [tic, cles] of lus) {
+      for (const k of cles) {
+        const c = champDe[k];
+        assert.ok(c !== undefined && champsLU.has(c), `tic ${tic} : « ${k} » (champ ${c}) lu, absent de LU`);
+        vusChamps.add(c);
+        // (lot L2-5, décision 118 h ; m-2 de contre-l2-4.md) la grandeur est présente ET non nulle ; forme d'avant :
+        //     assert.ok(vus.get(tic)[cle(grandeurDe(c).chemin)] !== undefined, `tic ${tic} : observer() sans la grandeur du champ ${c}`);
+        // où une grandeur null (par exemple `coeur: null`) passait. La condition « sous une lentille ou une feuille ouverte à
+        // cet ancrage » n'est pas éprouvée ici (observer(vue, { j2: true }), sans état d'écran) : limite dite au rapport.
+        // (M1 de contre-l3-4.md) le chemin entier de la grandeur, et non sa seule clé de premier niveau ; forme d'avant :
+        //     const valeur = vus.get(tic)[cle(grandeurDe(c).chemin)];
+        const valeur = valeurDe(vus.get(tic), grandeurDe(c).chemin);
+        assert.ok(valeur !== undefined && valeur !== null, `tic ${tic} : observer() sans la grandeur du champ ${c} (${valeur})`);
+      }
     }
+    assert.deepEqual([...champsLU].filter(c => !vusChamps.has(c)), [], `graine ${graine} : chaque champ de LU est lu`);
+    const vrai = new Map(r.scripte.decisions.map(d => [d.tic, JSON.stringify(d.commandes)]));
+    decisions += vrai.size;
+    for (const t of new Set([...vrai.keys(), ...ombre.keys()])) assert.equal(ombre.get(t), vrai.get(t), `graine ${graine}, tic ${t} : la politique écran décide autrement`);
   }
-  assert.deepEqual([...champsLU].filter(c => !vusChamps.has(c)), [], 'chaque champ de LU est lu');
-  const vrai = new Map(r.scripte.decisions.map(d => [d.tic, JSON.stringify(d.commandes)]));
-  assert.ok(vrai.size >= 20, `${vrai.size} décisions`);
-  for (const t of new Set([...vrai.keys(), ...ombre.keys()])) assert.equal(ombre.get(t), vrai.get(t), `tic ${t} : la politique écran décide autrement`);
+  assert.ok(decisions >= 20, `${decisions} décisions`);
 });
 
 // Lot L2, tâche 4 : la vue observée (src/interface/automates/vue-observee.js) refait d'observer() ce que le Scripté du

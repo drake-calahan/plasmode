@@ -9,8 +9,8 @@
 import { JOUEUR, PROPRIO_MUR, RAISONS, TYPES_EPINGLE, CAUSES_RELIER, PAS_X, PAS_Y, PAS_PAR_ENTIER, OR_ORDRE, OR_NB_JALONS, OR_X1, OR_LARGEUR, OR_LIGNES } from './lecteur-trame.js';
 import { corpsRelie } from './route.js';
 
-/** Le plus long passage, en cellules libres ; le détour par le corps, en part du passage ; le rayon d'un bout (src/logique/relier.js). */
-export const RELIER_MAX = 20, DETOUR_MIN = 2, RAYON_BOUT = 3;
+/** Le plus long passage, en cellules libres ; le détour par le corps, en part du passage (164 f : 1 fois) ; le rayon d'un bout (src/logique/relier.js). */
+export const RELIER_MAX = 20, DETOUR_MIN = 1, RAYON_BOUT = 3;
 const PAS = 5, DIAGONALE = 7, LOIN = 0x3fffffff;
 
 // la cellule c ferme-t-elle le coin d'un pas du corps ? (un mur, ou un autre organisme)
@@ -87,7 +87,7 @@ export function apercuRelier(vue, a, b) {
   }
   chemin.reverse();
   const n = chemin.length - 2;
-  return dire(champ(vue, corps, [depart])[fin] < DETOUR_MIN * de[fin] ? C.pres : n > RELIER_MAX ? C.loin : 0, n, chemin);
+  return dire(champ(vue, corps, [depart])[fin] <= DETOUR_MIN * de[fin] ? C.pres : n > RELIER_MAX ? C.loin : 0, n, chemin);
 }
 
 /** Les cellules du passage du Relier de la ligne r du champ 50, les deux bouts compris ; null si la ligne n'en porte pas un. */

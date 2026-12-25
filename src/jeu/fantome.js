@@ -17,7 +17,7 @@ import { COMMANDES, RAISONS } from '../logique/commandes.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
-import { distanceDansCorps, PRIX_PAS_COEUR } from '../logique/coeur.js';
+import { distanceDansCorps, pasGratuit, rythmePas, PRIX_PAS_COEUR } from '../logique/coeur.js';
 import { trocRendu } from '../logique/troc.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
@@ -75,7 +75,7 @@ function creerContexte(P) {
     regionCellules: 0, region: c.region, nMorts: 0, nChutes: 0, humeur: 0,
     addition: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 },
     // l'aperçu de l'acte de l'acte II (champ 45 ; lot I2) : code (0 sans acte de l'acte II), cible, pas, pas restants
-    acteCode: 0, acteCible: -1, actePas: 0, acteReste: -1, acteK2: 0, acteK1: 0, acteX: 0, acteY: 0,
+    acteCode: 0, acteCible: -1, actePas: 0, actePrix: 0, acteReste: -1, acteK2: 0, acteK1: 0, acteX: 0, acteY: 0,
   };
   return c;
 }
@@ -176,7 +176,7 @@ export function lancerFantome(P, commande, options) {
 // la commande (vouer : le code de la vocation du site ; fermer, ouvrir : 1 fermé, 0 ouvert), sans coût (Choix du lot I3).
 // Les autres actes de l'acte II viendront avec leurs lots.
 function apercuActe(m, F, c, src) {
-  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
+  F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.actePrix = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
   if (c !== null && ((c.type === 'traiter' && c.acte === 'troc') || c.type === 'accepter')) { apercuTroc(src, F, c); return; }
   // (lot I4, J3-96 (a)) le Tribut, le Pacte et la Fusion : code traiter, cible la rivale, k1 et x (le Tribut ; 0 sinon),
   // comme le Troc ; la raison du refus prévu est celle de la jumelle (F.refus)
@@ -193,6 +193,8 @@ function apercuActe(m, F, c, src) {
   if (F.refus !== 0) { F.acteReste = 0; return; }
   const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
   F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
+  F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décision 164 g) 0 S tant qu'il a faim, là où il marche
+  F.acteY = rythmePas(m, org, c.coeur);   // (décision 165 e) les tics par pas : pressé, le même pas gratuit va d'un par seconde
   F.acteK2 = c.coeur + 1;   // (décision 96 d, lot I3) le cœur déplacé, rang + 1 ; 0 pour un refus prévu
 }
 
@@ -489,8 +491,8 @@ export function ecrireFantome(P, F) {
   a.fill(0);
   if (F.acteCode === COMMANDES.deplacerCoeur) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;
-    a[4] = F.refus !== 0 ? 0 : F.acteK2;
-    a[6] = 1000 * PRIX_PAS_COEUR * F.actePas; a[7] = F.refus;
+    a[4] = F.refus !== 0 ? 0 : F.acteK2; a[5] = F.acteY;
+    a[6] = 1000 * F.actePrix * F.actePas; a[7] = F.refus;
   } else if (F.acteCode === COMMANDES.traiter || F.acteCode === COMMANDES.accepter) {   // (lot R6) le Troc
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir : connus dès le lancement

@@ -269,15 +269,20 @@ export function lireCommits({ base = BASE_J3, tete = 'HEAD', depot = RACINE } = 
 // ------------------------------------------------------------------------ le registre des tâches (J3-111)
 
 const HASH = /\b[0-9a-f]{7,40}\b/;
-/** Les lignes du registre des tâches (docs/v2/j3/taches.md) : genre, lot, codes, tâche, agent, commits, verdict. */
+// (décision 165 h) « S1-2a2, corrections (décision 70 f) » : la suite « corrections… » dit de quoi parle la ligne, ce n'est pas un code
+const CORRECTIONS = /,\s*corrections\b.*$/;
+/**
+ * Les lignes du registre des tâches (docs/v2/j3/taches.md) : genre, lot, codes, corrections (la ligne parle des corrections de la tâche que
+ * disent ses codes), tâche, agent, commits, verdict.
+ */
 export function lireTaches(texte) {
   const lignes = [];
   for (const l of texte.split('\n')) {
     if (!/^\| (tâche|contre-épreuve) \|/.test(l)) continue;
     const c = l.split('|').slice(1, -1).map(x => x.trim());
     const [genre, lot, tache, agent, premier, dernier, mutations, verdict, rapport] = c;
-    const codes = tache.split(' : ')[0].split(/,\s*/).map(x => x.trim()).filter(Boolean);
-    lignes.push({ genre, lot, tache, codes, agent, premier: HASH.exec(premier)?.[0] ?? null, dernier: HASH.exec(dernier)?.[0] ?? null, mutations, verdict, rapport });
+    const nom = tache.split(' : ')[0], codes = nom.replace(CORRECTIONS, '').split(/,\s*/).map(x => x.trim()).filter(Boolean);
+    lignes.push({ genre, lot, tache, codes, corrections: CORRECTIONS.test(nom), agent, premier: HASH.exec(premier)?.[0] ?? null, dernier: HASH.exec(dernier)?.[0] ?? null, mutations, verdict, rapport });
   }
   return lignes;
 }
@@ -288,7 +293,8 @@ export function lireTaches(texte) {
  * tardive de T2, 7ece9fa, inscrite après 3b74829, le premier commit de C1 (décision 74 a), et f68eda0 de L2-5, la sonde
  * divergence-l25.mjs avant son essai de fumée c93b5ba (décision 123 c) ; la fusion de j3-murs 738d478 et la contre-épreuve de R7
  * df0687b qu'elle fait lire tardive (décision 129 a) ; les refontes d'essais venues après leur code, 8e19753 (après 7f04bdc) et
- * 5faa212 (après a01f265), sous « essai refondu après le code » (décision 139 f). Une exception n'excuse que ce commit sous cette
+ * 5faa212 (après a01f265), sous « essai refondu après le code » (décision 139 f) ; la fusion 37d0de0 de S1-2a3, poussée avec trois
+ * marqueurs de conflit au registre (décision 168 g). Une exception n'excuse que ce commit sous cette
  * règle ; tout autre manquement reste relevé.
  */
 export const EXCEPTIONS_TACHES = Object.freeze([
@@ -302,6 +308,7 @@ export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '8e19753', regle: 'essai refondu après le code', raison: 'R9 : tests/trame-format.test.mjs et tests/trame-j2.test.mjs refondus (codes 40, 41, genre 10) après le code 7f04bdc qui les a rompus ; déclaré (lot-r9.md, écart 6), m4 de contre-r9.md', decision: '139 (f)' }),
   Object.freeze({ commit: '5faa212', regle: 'essai refondu après le code', raison: 'R9b : la scène de tous les champs de tests/etat.test.mjs étendue de travail.contactTenue et travail.contactPression après le code a01f265 qui l\'a rompue ; déclaré (lot-r9b.md, écart 6), n5 de contre-r9b.md', decision: '139 (f)' }),
   Object.freeze({ commit: 'be2281b', regle: 'fusion', raison: 'fusion d\'ui-u1 (lots U1a à U1e de la passe d\'interface, menés sur leur branche depuis v2, décisions 125 à 128 et 138) dans j3 par le directeur', decision: '129 (b)' }),
+  Object.freeze({ commit: '37d0de0', regle: 'fusion', raison: 'S1-2a3 : fusion de la seconde contre-épreuve de S1-2a2 dans j3, poussée avec trois marqueurs de conflit dans docs/v2/j3/taches.md, ôtés au commit suivant, 0084620', decision: '168 (g)' }),
 ]);
 
 /**
@@ -338,7 +345,8 @@ const toucheCode = c => c.fichiers.some(f => !f.startsWith('docs/') && !f.starts
  *   - dans une tâche, un commit qui n'ajoute que des essais précède le premier commit qui touche son code ;
  *   - chaque tâche a sa contre-épreuve (même lot, codes de la tâche, agent autre, verdict « tenu »), inscrite (commit de
  *     la contre-épreuve) après le dernier commit de la tâche et avant le premier commit de la tâche suivante qui a des
- *     commits ;
+ *     commits ; la dernière contre-épreuve d'une tâche, celle de ses corrections comprise, dit son verdict, et ses corrections
+ *     ne sont pas la tâche suivante (décision 165 h) ;
  *   - aucun commit de fusion.
  * Une tâche sans contre-épreuve et sans tâche suivante (ou sans commit sur j3 : essais sur une branche essais/**) est en
  * attente ; au contrôle final (`final`), une attente est un manquement. Une violation inscrite dans la table
@@ -363,10 +371,11 @@ export function verifierTaches(taches, commits, { final = false, exceptions = EX
     if (k >= 0 && !cs.slice(0, k).some(estEssai)) violations.push({ regle: 'essais avant le code', tache: t.codes.join(', '), commit: cs[k].hash.slice(0, 7), detail: 'le code précède ses essais (aucun commit d\'essais seul avant lui)' });
   }
   T.forEach((t, k) => {
-    const suivante = T.slice(k + 1).find(u => u.p0 >= 0);
-    const contres = taches.filter(x => x.genre === 'contre-épreuve' && x.lot === t.lot && x.codes.length && x.codes.every(c => t.codes.includes(c)));
-    const bonne = contres.find(x => tenue(x.verdict) && x.agent !== t.agent);
-    const nom = t.codes.join(', ');
+    const duMeme = x => x.lot === t.lot && x.codes.length > 0 && x.codes.every(c => t.codes.includes(c));
+    const suivante = T.slice(k + 1).find(u => u.p0 >= 0 && !(u.corrections && duMeme(u)));
+    const contres = taches.filter(x => x.genre === 'contre-épreuve' && duMeme(x)), derniere = contres.filter(x => x.agent !== t.agent).at(-1);
+    const bonne = derniere && tenue(derniere.verdict) ? derniere : undefined;
+    const nom = t.codes.join(', ') + (t.corrections ? ', corrections' : '');
     if (!bonne) {
       const defaut = contres.length ? `contre-épreuve ${contres.map(x => `« ${x.verdict} » par ${x.agent}`).join(', ')}` : 'aucune contre-épreuve inscrite';
       if (t.p0 >= 0 && suivante) violations.push({ regle: 'contre-épreuve', tache: nom, detail: defaut });
