@@ -103,7 +103,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
     montrer(racine, presente);
     if (!presente) montrer(ligne, false);
   }
-  function image(etat, cachee = false, libres = 1) {
+  function image(etat, cachee = false, libres = 1, eclaire = false) {
     if (!presente) return;
     montrer(racine, !cachee);
     const arme = etat.lame === true ? 'lame' : etat.arme ?? 'appel', envoi = arme === 'route' && etat.jalons.length > 0;
@@ -122,7 +122,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
       if (f.lettres !== lettres) { f.lettres = lettres; f.b.tabIndex = lettres ? -1 : 0; attribut(f.b, 'aria-keyshortcuts', lettres ? f.c.lettre ?? '' : ''); }
     }
     // la ligne d'aide, à la hauteur de celle du carnet ; une feuille ou une question ouverte prend cette place
-    const a = cachee || etat.feuille || etat.question ? null : aideOrdre(etat, libres);
+    const a = cachee || etat.feuille || etat.question ? null : aideOrdre(etat, libres, eclaire);
     montrer(ligne, a !== null);
     if (a !== null) { ecrire(aide, a.texte); montrer(annuler, a.annuler); }
   }

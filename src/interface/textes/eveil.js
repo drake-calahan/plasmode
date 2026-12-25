@@ -152,10 +152,17 @@ export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges
  * « Entretien : 1 S de moins » ; quand l'une d'elles ouvre la ligne, « effet : » s'efface, pour ne pas mettre deux fois deux points à la suite.
  */
 export const effetNomme = (...termes) => {
-  const l = termes.map((x, k) => ({ k, nom: BILAN.termes[k], x: rnd(x) })).filter(t => t.x !== 0), depense = t => t.k === 1 || t.k === 2;
-  const dits = l.map(t => (depense(t) ? `${t.nom} : ${entier(Math.abs(t.x))} S de ${t.x > 0 ? 'moins' : 'plus'}` : `${t.nom} ${signe(t.x)}`));
-  return `${l.length > 0 && depense(l[0]) ? '' : 'effet : '}${l.length > 0 ? dits.join(' · ') : 'ton sucre ne change pas'}`;
+  const l = termesNommes(termes);
+  return `${l.length > 0 && l[0].depense ? '' : 'effet : '}${l.length > 0 ? l.map(t => t.dit).join(' · ') : 'ton sucre ne change pas'}`;
 };
+// les termes qui bougent, chacun en mots
+const termesNommes = termes => termes.map((x, k) => ({ x: rnd(x), nom: BILAN.termes[k], depense: k === 1 || k === 2 })).filter(t => t.x !== 0)
+  .map(t => ({ depense: t.depense, dit: t.depense ? `${t.nom} : ${entier(Math.abs(t.x))} S de ${t.x > 0 ? 'moins' : 'plus'}` : `${t.nom} ${signe(t.x)}` }));
+/**
+ * (Décision 184 b) Ceux d'une Poussée, après son prix, `s` S pris au Trésor : « Trésor : 15 S de moins · Revenu + 3 ». Forme d'avant, fausse : « effet : ton
+ * sucre ne change pas », quand elle vidait le Trésor.
+ */
+export const effetPoussee = (s, ...termes) => [`Trésor : ${entier(s)} S de moins`, ...termesNommes(termes).map(t => t.dit)].join(' · ');
 /** Le trésor nommé : « Trésor 15 / 15 S ». */
 export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
 /** Les jetons libres nommés : « Appels libres : 2 ». */

@@ -239,21 +239,21 @@ export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, cont
   return `${leurs}${court ? '' : ' cellules'} ${de} ${parToi ? 'mordues par toi' : `s'usent${contreMoi ? ' contre toi' : ''}`}${fin}`;
 }
 /**
- * (Décision 172 c, point 5) Un reste d'une rivale : des cellules coupées de son cœur, grises, qui usent encore. `n` : les pouls avant que sa dernière
- * cellule tombe, quand la trame le sait (0 : elle ne le sait pas).
+ * (Décision 172 c, point 5) Un reste d'une rivale : des cellules coupées de son cœur, grises. `n` : les pouls avant que sa dernière cellule tombe, quand la trame
+ * le sait (0 : elle ne le sait pas) ; `use` : une cellule à toi qui le touche perd (décision 184 f ; forme d'avant : « il use encore ce qui le touche » toujours).
  */
-export const resteDe = (souche, n = 0) => `Reste ${deSouche(nomSouche(souche))} : il use encore ce qui le touche${n > 0 ? `, et tombe dans ${n} pouls` : ''}`;
+export const resteDe = (souche, n = 0, use = true) => `Reste ${deSouche(nomSouche(souche))} : ${use ? `il use encore ce qui le touche${n > 0 ? `, et tombe dans ${n} pouls` : ''}` : `coupé de son cœur${n > 0 ? `, il tombe dans ${n} pouls` : ''}`}`;
 /** Le même, à l'étroit. */
-export const resteCourt = souche => `Reste ${deSouche(nomSouche(souche))} : il use encore`;
+export const resteCourt = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))}${use ? ' : il use encore' : ''}`;
 /** Le même, sur sa feuille. */
-export const phraseReste = souche => `Reste ${deSouche(nomSouche(souche))} : coupé de son cœur, il use encore ce qui le touche.`;
+export const phraseReste = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))} : coupé de son cœur${use ? ', il use encore ce qui le touche' : ''}.`;
 /**
  * (Décision 172 c, point 4) Pourquoi le gain baisse. Un flocon que ton corps tenait est vide : `depart`, celui où tu as commencé ; sinon où il est, vu du
  * cœur (dx, dy) ; `s`, ce qu'il donnait par pouls. À l'Économie, puis au carnet, avec le remède.
  */
 export const floconVideGain = (depart, dx, dy, s) => { const d = direction(dx, dy); return `Ton flocon ${depart ? 'de départ' : d ? `vers ${d}` : 'sous ton cœur'} est vide : ${N} ${s} S par pouls`; };
 export const ligneFloconVide = (depart, dx, dy, s) => `${floconVideGain(depart, dx, dy, s)}. Pose un Appel sur un autre flocon.`;
-/** Ou ce que ton corps coûte a monté de `s` S quand le revenu, lui, n'a pas baissé : ses veines ont épaissi, ou il a grandi de `n` cellules. */
+/** Ou ce que ton corps coûte a monté quand le revenu, lui, n'a pas baissé : ses veines ont épaissi, ou il a grandi de `n` cellules ; `s`, la part de celles-là. */
 export const veinesEpaissies = s => `Tes veines ont épaissi : Entretien ${N} ${s} S par pouls`;
 export const corpsGrandi = (n, s) => `Ton corps a grandi de ${n} cellule${n > 1 ? 's' : ''} : Entretien ${N} ${s} S par pouls`;
 /** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */

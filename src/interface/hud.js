@@ -48,7 +48,7 @@ import {
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
-  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
+  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, effetPoussee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
@@ -67,7 +67,7 @@ import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MER
 import { DEFAUTS_MORSURE, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
-import { contactDe, marcheDuCoeur, coeurRepu, estReste } from './vue-ecran.js';
+import { contactDe, marcheDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { vientMangerLa } from './annonces.js';
@@ -1416,7 +1416,8 @@ export function texteFantome(vue, c) {
   const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
   const autres = consequencesFantome({ morts, total: Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), jeton: jetonDeLActe(c) });
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
-  const termes = effetNomme(F[0], F[1], F[2], F[3]);
+  // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord
+  const termes = c.type === 'pousser' ? effetPoussee(coutDePoussee(vue, c.epingle)?.s ?? 0, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
   return `${neprendPas(vue, c) ? `${MORSURE_TIENT}\n` : ''}${tete}${termes}${suite ? `\n${suite}` : ''}`;
 }
 /** (Décision 168 c) Le S d'une petite cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js), 0,38 au médian de cent
@@ -1554,7 +1555,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       if (rel === null) {
         const f = texteRivale({ ...r, aMerci: aMerci || r.aMerci, u1: true, besoins, faim: aFaimAzur(vue, r.souche), contact: contactRivale(vue, feuille.org, feuille.x, feuille.y) });
         // (décision 172 c, point 5) la cellule touchée est grise : ce qu'elle est, d'abord
-        if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche), ...f.pourquoi];
+        if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x)), ...f.pourquoi];
         return avec(f, decisions);
       }
       for (const n of ACTES_ECHANGE) if (ouverte(n)) decisions.push(decision(n));

@@ -526,6 +526,15 @@ export function celluleSouche(vue, souche) {
 }
 /** (Décision 172 c, point 5) La cellule i, montrée, est-elle un reste d'une rivale : grise, coupée de tout cœur (champ 2, SAT_LAMBEAU, décision 163 i) ? */
 export const estReste = (vue, i) => vue.proprio[i] > JOUEUR && vue.proprio[i] !== PROPRIO_MUR && vue.cellules !== undefined && vue.cellules[CE_LARGEUR * i + CE_SAT] === SAT_LAMBEAU;
+/** (Décision 184 f) Le reste dont la cellule i, grise, fait partie use-t-il ce qui le touche : une cellule du joueur voisine de l'une des siennes perd (champ 21) ? */
+export function resteUse(vue, i) {
+  const { W, proprio, contact } = vue, file = [i], vus = new Set(file);
+  for (const c of file) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const j = c + dy * W + dx;
+    if (proprio[j] === JOUEUR) { if (contact !== undefined && contact[j] > 0 && contact[j] !== CONTACT_SANS_PERTE) return true; } else if (proprio[j] === proprio[i] && !vus.has(j) && estReste(vue, j)) { vus.add(j); file.push(j); }
+  }
+  return false;
+}
 // la cellule montrée de `org` la plus proche du centre de ses cellules montrées (`vives` : sans les lambeaux éteints), ou −1
 function milieuDe(vue, org, vives) {
   const Q = vue.proprio, C = vives ? vue.cellules : undefined, W = vue.W, N = vue.N;

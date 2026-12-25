@@ -34,6 +34,14 @@ function refaire(vue, camera) {
   M.n = n; M.nb = nb;
 }
 
+/** (Décision 184 e) La lumière tombe-t-elle sur une cellule d'une rivale à cet instant ? La ligne d'aide de la Lame dit alors d'y passer. */
+export function eclaireRivale(vue) {
+  const { N, proprio, porteeLame } = vue;
+  if (porteeLame === undefined || vue.jetons[JE_LIBRES] <= 0) return false;
+  for (let i = 0; i < N; i++) if ((porteeLame[i] & ZONE) !== 0 && proprio[i] > JOUEUR && proprio[i] !== PROPRIO_MUR) return true;
+  return false;
+}
+
 /** La lumière de la Lame armée, tracée dans `ctx` ; `echelle` : celle de l'écran (l'épaisseur du bord). */
 export function tracerLumiereLame(ctx, vue, camera, echelle = 1) {
   if (vue.porteeLame === undefined || vue.jetons[JE_LIBRES] <= 0) return;

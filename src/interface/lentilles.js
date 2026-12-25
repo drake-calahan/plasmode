@@ -232,12 +232,13 @@ export const FLECHE_MIN = 3;
  * Sans chemin, l'étiquette seule au-dessus du cœur (`trait` faux) : « Cœur affamé » s'il a faim (`affame`, décision
  * 163 k), sinon « Ton cœur cherche à manger » ; jamais un trait vers un endroit où il ne va pas (décision 157 e, défaut N4 du second joueur neuf).
  * Un cœur qui reste en place dans un corps qui perd (`enPlace`) n'a pas de flèche : la cause seule, « Ton cœur ne reçoit rien ».
+ * Un cœur `repu` ne porte que le mot court, « Ton cœur part manger » (décision 184 h ; avant, sa flèche sans un mot).
  * Un trait de moins de FLECHE_MIN pas est allongé dans la direction de son dernier pas. Écrit la flèche de t (p : le centre du cœur à
  * l'écran), la rend.
  */
 // une largeur paire : la moitié d'une largeur impaire est un nombre à virgule, que la toile met en boîte
 const pair = l => (Math.ceil(l) + 1) & -2;
-function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affame) {
+function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affame, repu) {
   const f = t.fleche, tete = t.q, X = f.px, Y = f.py, C = vue.chemins, b = r * CM_LARGEUR, n = enPlace || C === undefined ? 0 : C[b + CM_PAS];
   const px = Math.round(p.x) | 0, py = Math.round(p.y) | 0;   // aux pixels entiers : un nombre à virgule passé à la toile alloue (ecran-allocations)
   f.x0 = px; f.y0 = py; f.x1 = px; f.y1 = py; f.trait = n > 0; f.pas = n; X[0] = px; Y[0] = py;
@@ -246,7 +247,8 @@ function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affa
   f.l = pair(mesurer(f.texte)); f.h = HAUTEUR_ETIQUETTE;
   // plus court au portrait d'un téléphone, et là où le long ne trouve pas de place (poserFleche)
   f.lCourt = n > 0 ? pair(mesurer(f.court)) : 0;
-  if (n > 0 && 3 * f.l > 2 * camera.largeurEcran) { f.texte = f.court; f.l = f.lCourt; }
+  // (décision 184 h) un cœur repu, dont le panneau Économie dit déjà « Cœur repu », ne porte que le court, « Ton cœur part manger »
+  if (n > 0 && (repu || 3 * f.l > 2 * camera.largeurEcran)) { f.texte = f.court; f.l = f.lCourt; }
   // la boîte du trait : l'étiquette se pose au-dessus ou au-dessous d'elle, jamais sur lui, du côté où est le cœur
   let gauche = px, droite = px, haut = py, bas = py, cx = hx, cy = hy;
   for (let k = 0; k < n; k++) {
@@ -553,11 +555,11 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
     const marche = fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME ? marcheDuCoeur(vue, r) : FAIM_MUETTE;
     if (marche === null || marche === 0 || marche === -1) {   // (décision 157 e) avant son premier pas, l'étiquette datée de ressenti.js suffit
-      fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]));
+      const repu = (C[b + CO_REPU] & 1) === 1;
+      fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), repu);
       // (lot U1b, U1-7 ; audit D7) un cœur repu (bit du nutriment S) et affamé à la fois : « Cœur repu » le dit au panneau
-      // Économie ; « Cœur affamé » se tait, la flèche reste sans texte, à 50 % au dessin (repu) ; sans trait, rien
-      fleche.repu = (C[b + CO_REPU] & 1) === 1;
-      if (fleche.repu) { fleche.texte = ''; fleche.l = 0; if (!fleche.trait) fleche = null; }
+      // Économie ; « Cœur affamé » se tait, la flèche reste, à 50 % au dessin (repu) ; sans trait, rien
+      fleche.repu = repu; if (repu && !fleche.trait) fleche = null;
     }
   }
   tronquer(coeurs, n); tronquer(lobes, nl);
@@ -1432,7 +1434,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   }
   let camera0 = null, cameraRess = null;
   const eviterRess = [], optionsRess = { mesurer, echelle: 1, fortes: eviterRess, nFortes: 0, bandeau: AUCUNE_PLACE, sansTombe: false, anneau: null, evites: [], nTrajet: 0, annonces: [] };
-  const versEcranRess = (x, y) => { const q = { x: 0, y: 0 }; centreDans(cameraRess, x, y, q); return q; };
+  const versEcranRess = (x, y, q) => centreDans(cameraRess, x, y, q);   // (184 g) écrit dans le point que placerRessenti donne
 
   // (S1-1d) ces trois-là hors de dessiner : V8 a un budget d'intégration par fonction, et dessiner, plus longue d'eux, le dépassait
   // (108 octets par redessin sans rien de neuf à l'écran, contre 44 ; J1-21, tests/ecran-allocations.test.mjs)
@@ -1601,7 +1603,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     else if (s.fleche) {
       // (décision 172 c) le long du chemin, sur un liseré sombre qui le détache de ton corps ; la pointe suit les deux derniers pas
       const f = s.fleche, X = f.px, Y = f.py, n = f.pas, o = n > 1 ? n - 2 : 0, a = Math.atan2(f.y1 - Y[o], f.x1 - X[o]), pointe = 11;
-      if (f.repu) ctx.globalAlpha = 0.5;   // (lot U1b, U1-7) le cœur repu : la flèche à 50 %, sans texte
+      if (f.repu) ctx.globalAlpha = 0.5;   // (lot U1b, U1-7) le cœur repu : la flèche à 50 % ; son mot en plein (décision 184 h)
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       for (let c = 0; c < 2; c++) {
         ctx.strokeStyle = c === 0 ? COULEURS.flecheLisere : COULEURS.fleche; ctx.lineWidth = c === 0 ? 6 : 3;
@@ -1614,7 +1616,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       }
       ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
       if (f.repu) ctx.globalAlpha = 1;
-      else if (f.texte !== '') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d, U1-12) cachée par une plus forte
+      if (f.texte !== '') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d, U1-12) cachée par une plus forte
     }
     // le ruban « Appel »
     if (s.ruban) tracerRuban(s.ruban, largeur);

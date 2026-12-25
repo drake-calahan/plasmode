@@ -14,6 +14,13 @@ export const NOM_BARRE = 'Ordres', ENVOYER = 'Envoyer', ANNULER = 'Annuler';
 export const PRIX_APPEL = '1\u00a0Appel';   // insécable : la ligne d'aide ne se coupe pas dans le prix
 const prix = (texte, p = PRIX_APPEL) => I(`${texte} · ${p}`).replaceAll(' ·', '\u00a0·');   // une ligne ne commence pas par « · »
 
+const PRIX_LAME = `gratuit chez toi, ${PRIX_APPEL} chez une rivale`;
+/**
+ * (Décision 184 e) La même, une cellule d'une rivale éclairée (lumiere-lame.js) : la lumière dit où passer, non ce qui sera coupé ; sur 3 649 cellules d'Azur
+ * tuées par des traits acceptés, 68 % étaient éteintes.
+ */
+export const LAME_ECLAIREE = prix('Passe par la lumière : tout ton trait coupe', PRIX_LAME);
+
 /** La ligne d'aide de chaque ordre armé, par son nom ; `jalons` : le nombre de jalons déjà posés. */
 export const AIDES = Object.freeze({
   dabord: () => prix('D\'abord : touche une épingle · gratuit, ou une cible'),
@@ -21,20 +28,21 @@ export const AIDES = Object.freeze({
   route: jalons => (jalons === 0 ? prix('Route : touche le sol pour poser le jalon 1')
     : jalons === 1 ? prix('Jalon 1 posé : touche le sol pour le jalon 2')
       : jalons < JALONS_MAX ? prix(`Jalon ${jalons} posé : touche pour le jalon ${jalons + 1}, ou ${ENVOYER}`) : I(`Route complète : ${ENVOYER}`)),
-  lame: () => prix('Lame : trace un trait en travers d\'une veine', `gratuit chez toi, ${PRIX_APPEL} chez une rivale`),
+  lame: () => prix('Lame : trace un trait en travers d\'une veine', PRIX_LAME),
 });
 /** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : sa case le dit avant qu'on l'arme, la ligne d'aide avant le trait, avec
  * le remède ; `nom` : celui de la case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf). */
 export const LAME_SANS_APPEL = Object.freeze({ mot: 'Lame\nchez toi', nom: 'Lame, chez toi seulement. Aucun Appel libre pour couper une rivale.',
   aide: I('Aucun Appel libre : la Lame ne coupe que chez toi. Lève une épingle pour couper une rivale.') });
 /**
- * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, et les Appels `libres` : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
+ * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, les Appels `libres`, et si la Lame `eclaire` une cellule d'une rivale : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
  * plusieurs touchers à perdre ; les autres ordres se désarment par leur case) ; null au repos.
  */
-export function aideOrdre(etat, libres = 1) {
+export function aideOrdre(etat, libres = 1, eclaire = false) {
   const nom = etat.lame === true ? 'lame' : etat.arme ?? null;
   if (nom === null || AIDES[nom] === undefined) return null;
   if (nom === 'lame' && !(libres > 0)) return { texte: LAME_SANS_APPEL.aide, annuler: false };
+  if (nom === 'lame' && eclaire) return { texte: LAME_ECLAIREE, annuler: false };
   return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0), annuler: nom === 'route' };
 }
 
@@ -62,7 +70,7 @@ export function texteJalon(rang, cause) {
 export const etapeRoute = (courant, nombre) => I(`Route : jalon ${courant} sur ${nombre}`);
 /** Tous les textes de ce module (essais du lexique et des insécables). */
 export function tousLesTextesDOrdre() {
-  const t = [NOM_BARRE, ENVOYER, ANNULER, ...Object.values(BULLES), ...Object.values(LAME_SANS_APPEL)];
+  const t = [NOM_BARRE, ENVOYER, ANNULER, LAME_ECLAIREE, ...Object.values(BULLES), ...Object.values(LAME_SANS_APPEL)];
   for (const [nom, f] of Object.entries(AIDES)) for (let n = 0; n <= (nom === 'route' ? JALONS_MAX : 0); n++) t.push(f(n));
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));

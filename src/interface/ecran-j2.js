@@ -19,7 +19,7 @@ import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles
 import { versEcranDans } from './camera.js';
 import { JE_LIBRES } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
-import { tracerLumiereLame } from './lumiere-lame.js';
+import { eclaireRivale, tracerLumiereLame } from './lumiere-lame.js';
 import { creerMots } from './etiquettes.js';
 import { HAUT_ANNONCE } from './annonces.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIGNES_BOUTONS } from './textes/acte1.js';
@@ -548,7 +548,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     attribut(hud, 'data-lame', B.lameArmee ? '1' : '0');   // (163 d) la Lame armée, les panneaux de texte laissent passer le trait (hud.js, STYLE_HUD)
     attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); 
     if (!enBarre) { attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false'); }
-    barreOrdres.image(etat ?? {}, !!m.pioche, vue ? vue.jetons[JE_LIBRES] : 1);   // (S1-2c1) la barre et l'aide de l'ordre armé ; cachées sous la pioche
+    barreOrdres.image(etat ?? {}, !!m.pioche, vue ? vue.jetons[JE_LIBRES] : 1, vue !== null && vue !== undefined && etat?.lame === true && eclaireRivale(vue));   // (S1-2c1) la barre et l'aide de l'ordre armé ; cachées sous la pioche
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
     ouvrir(cleDecisions);
