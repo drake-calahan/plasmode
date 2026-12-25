@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const CT = 'src/interface/controle.js', VI = 'src/interface/visee.js', HU = 'src/interface/hud.js', J2 = 'src/interface/ecran-j2.js', LE = 'src/interface/lentilles.js', EC = 'src/interface/automates/ecran.js';
 const PM = 'src/interface/portee-morsure.js', RI = 'src/logique/rivales/rivale.js', RE = 'src/logique/regles.js', TR = 'src/logique/trame.js', RS = 'src/interface/ressenti.js';
 const A2 = 'src/interface/textes/acte2.js', PA = 'src/interface/textes/parades.js', A1 = 'src/interface/textes/acte1.js', IN = 'src/logique/intention.js', PR = 'src/jeu/principal.js', OF = 'src/interface/offre.js';
-const douteux = ['tests/douteux-164.test.mjs'], portee = ['tests/portee-164.test.mjs'], faim = ['tests/faim-coupee-164.test.mjs'], neuf = ['tests/vivres-coeur-163.test.mjs'], gardes = ['tests/gardes-164.test.mjs'], mots = ['tests/mots-164.test.mjs'];
+const douteux = ['tests/douteux-164.test.mjs'], portee = ['tests/portee-164.test.mjs'], faim = ['tests/faim-coupee-164.test.mjs'], neuf = ['tests/vivres-coeur-163.test.mjs'], gardes = ['tests/gardes-164.test.mjs'], mots = ['tests/mots-164.test.mjs'], conduites = ['tests/conduite-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'le toucher douteux pose l\'Appel, comme avant', CT, '    if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;   // (164 a)\n', '', douteux],
@@ -41,7 +41,7 @@ const MUTATIONS = [
   ['C5', 'partout, pas seulement sous conduite', RI, '  if (!conduite(monde)) return;\n  const O = monde.organismes;', '  const O = monde.organismes;', faim],
   ['C6', 'la coupe ne l\'affame pas', RI, 'return v <= CONDUITE.faim || org.etatJ2.faimCoupe.bas >= 0;', 'return v <= CONDUITE.faim;', neuf],
   ['C7', 'l\'écran ne le dit pas', TR, 'affamee(az, vivres(monde, az)) ? 1 : 0', 'vivres(monde, az) <= 200 ? 1 : 0', neuf],
-  ['C8', 'sa conduite n\'en sait rien', RI, 'if (!affamee(org, vivresDe(monde, org, corps))) return;', 'if (vivresDe(monde, org, corps) > CONDUITE.faim) return;', faim],
+  ['C8', 'sa conduite n\'en sait rien', RI, 'if (!affamee(org, vivresDe(monde, org, corps))) return;', 'if (vivresDe(monde, org, corps) > CONDUITE.faim) return;', conduites],
   ['C9', 'ses vivres ne se notent pas à chaque tic', RE, '  suivreCoupes(monde);   // (décision 164 c', '  if (monde.tic % 60 === 0) suivreCoupes(monde);   // (décision 164 c', faim],
   ['D1', '« Pourquoi » vide', A1, 'pourquoi: [...paradeAnnonce(genre, libres, faim)],', 'pourquoi: [],', mots],
   ['D2', 'la parade sans regarder les Appels libres', PA, 'p[libres > 0 || p.length === 1 ? 0 : 1]', 'p[0]', mots],
