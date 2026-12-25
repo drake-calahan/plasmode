@@ -120,6 +120,17 @@ test('161 (d) : un glisser d\'à peine trois cellules, ou vers un flocon que ton
   const b = tirer(bancBras(), HAUT, [66, 45]); assert.deepEqual(ruban(b), ['tenir', true], 'à quatre cellules, c\'est un autre endroit de ton corps');
 });
 
+// (S1-18 sur la vraie page, Le détour, graine 1, au doigt) le bras visé finissait contre un flocon que le corps tenait déjà : l'aimant du flocon prenait
+// le doigt, posé sur le bras, et un Appel partait à la place du Relier que la souris donnait au même endroit
+test('161 (d) : le doigt sur une cellule d\'un bras, à côté d\'un flocon déjà tenu : Relier, à la souris comme au doigt ; à côté d\'un flocon libre, ou sur le flocon lui-même, l\'Appel', () => {
+  const pres = [73, 60], flocon = tenu => ({ monde: { gisements: [{ numero: 0, x: 52, y: 52, reste: 299, tenu: 1 }, { numero: 1, x: 76, y: 60, rayon: 1, reste: 200, tenu }] } });
+  for (const genre of ['souris', 'doigt']) {
+    const b = tirer(bancBras({ genre, ...flocon(1) }), HAUT, pres); assert.deepEqual(ruban(b), ['relier', true], genre); lacher(b, pres); assert.deepEqual(b.soumis, [relier(HAUT, pres)]);
+    const c = bancBras({ genre, ...flocon(1) }); c.glisser(HAUT, [75, 60]); assert.deepEqual([c.soumis[0].typeAppel, c.soumis[0].ordre], ['gisement', undefined], 'sur le flocon tenu');
+  }
+  const d = bancBras({ genre: 'doigt', ...flocon(0) }); d.glisser(HAUT, pres); assert.deepEqual([d.soumis[0].typeAppel, d.soumis[0].ordre], ['gisement', undefined], 'à côté du flocon libre, l\'aimant garde l\'Appel');
+});
+
 test('161 (d) : T pendant le glisser garde son sens (Tenir, puis l\'ordre d\'avant) ; un ordre armé aussi (161 b)', () => {
   const b = tirer(bancBras(), HAUT, BAS); b.touche('KeyT'); assert.deepEqual(ruban(b), ['tenir', true]); b.touche('KeyT'); assert.deepEqual(ruban(b), ['relier', true]);
   b.touche('KeyT'); lacher(b, BAS); assert.deepEqual(b.soumis, [{ type: 'appeler', x: BAS[0], y: BAS[1], typeAppel: 'etendue', ordre: 'tenir' }]);
