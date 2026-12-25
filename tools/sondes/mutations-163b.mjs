@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['J8', 'la page ne suit plus ce qui a compté', VE, 'suivreVivres(vue, s.vivres); suivreCompte(vue, s.compte);', 'suivreVivres(vue, s.vivres);', compter],
   ['J9', 'la marque dit « gagné sans couper ton corps » (forme d\'avant)', TR, "'sans coupe dans ton propre corps'", "'gagné sans couper ton corps'", compter],
   ['J10', 'la ligne dite d\'une victoire en pressant son cœur (forme d\'avant)', FI, 'azur.siege && (aMerci(choix, azur) ||', '(aMerci(choix, azur) ||', compter],
-  ['J11', 'la ligne dite d\'Azur sans plus une cellule', FI, "azur.siege && (aMerci(choix, azur) || choix === 'coeurMort');", 'azur.siege;', compter],
+  ['J11', 'la ligne dite d\'Azur sans plus une cellule', FI, "azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));", 'azur.siege;', compter],
   ['J12', 'une baisse de moins de 100 S tue (forme d\'avant)', CP, 'if (baisse > mangeAuPlus(', 'if (baisse >= 100 && baisse > mangeAuPlus(', compter],
   ['J13', 'un autre cœur, moins nourri, pris pour une baisse (forme d\'avant)', CP, 'M[VI_COEUR] === s.coeur ? s.reste - reste : 0', 's.reste >= 0 ? s.reste - reste : 0', compter],
   ['J14', 'la baisse lue avant la coupe de la même trame', CP, 'coupe = s.coupe >= 0 && tic - s.coupe', 'coupe = s.coupe >= 0 && tic > s.coupe && tic - s.coupe', compter],

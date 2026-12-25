@@ -54,10 +54,11 @@
 // mange un lambeau tranché ne lui sert plus (forme d'avant : la réserve sous toutes ses cellules).
 //
 // Décision 171 (sprint S1, cahier du J3 § 0.53), sous la même donnée : trois Appels puis attendre ne gagnent plus. (a) La hâte : un autre
-// organisme appelle sur un flocon de son côté (plus près d'un cœur d'elle que de tout cœur de lui) et elle en a moins de CONDUITE.sources sous
+// organisme appelle sur un flocon de son côté (plus près d'un cœur d'elle que de l'endroit d'où il est parti) et elle en a moins de CONDUITE.sources sous
 // le corps de son cœur : un flocon vaut pour elle ce qu'il contient, comme affamée. (c) L'Appel gardé : servie par CONDUITE.sources flocons ou
 // plus, elle ne pose d'Appel que s'il lui en reste un autre de disponible. (b), rouvrir d'une coupe un bras fermé, a été écrite, mesurée sans
-// effet et retirée (docs/v2/s1/lot-171.md).
+// effet et retirée (docs/v2/s1/lot-171.md). Décision 177 (§ 0.59) : tant qu'elle n'a pas CONDUITE.sources flocons de son côté, mangés ou appelés,
+// un flocon de l'autre côté ne lui fait pas envie s'il en reste un du sien qui lui en fait.
 
 import { facteurFront } from './front-commun.js';
 import { DONNEES_RIVALES } from './donnees.js';
@@ -290,6 +291,7 @@ function calculerCandidats(monde, o) {
   const pacte = sousPacte(monde, o);
   // (décision 171 c : servie, elle garde un Appel de côté pour une riposte)
   const garde = reglee && !faim && jetonsDisponibles(org) < 2 && servie(monde, org, corps);
+  let chezElle = 0;   // (décision 177) ses flocons, mangés ou appelés
   // Appels
   if (libre && !garde && notionOuverte(monde, 'appel')) {
     const Gs = monde.etat.gisements, I = E.intentions;
@@ -299,7 +301,9 @@ function calculerCandidats(monde, o) {
       if (f.epuise || !gisementRevele(monde, k, org) || !(f.reste > 0)) continue;
       let pris = false;
       for (let a = 0; a < I.length; a++) if (monde.gisement[I[a].y * L + I[a].x] === k) { pris = true; break; }
-      if (pris || (reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o)) || (pacte && tient(monde, f, 1))) continue;
+      const mange = reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o);
+      if (reglee && (pris || mange) && deSonCote(monde, org, f.x, f.y)) chezElle++;
+      if (pris || mange || (pacte && tient(monde, f, 1))) continue;
       // (décision 162 c) elle y mange encore un peu, ou plus : sa cellule pleine la plus proche du centre, hors de son corps
       if (reglee && tient(monde, f, o)) {
         const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity) continue;
@@ -333,7 +337,7 @@ function calculerCandidats(monde, o) {
       const f = Gs[k]; if (f.epuise || gisementRevele(monde, k, org) || st[k] === 1) continue;
       const t = tache(monde, k, T.t); if (t.cx < 1 || t.cy < 1 || t.cx >= L - 1 || t.cy >= monde.H - 1) continue;
       const i = t.cy * L + t.cx; if (mur[i] || distanceRivale(monde, i) === Infinity) continue;
-      if (reglee && dejaAppele(I, t.cx, t.cy)) continue;
+      if (reglee && dejaAppele(I, t.cx, t.cy)) { if (deSonCote(monde, org, t.cx, t.cy)) chezElle++; continue; }
       ajouter(T, G.appelFlair, k, t.cx, t.cy, i); nt++;
     }
   }
@@ -407,6 +411,8 @@ function calculerCandidats(monde, o) {
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
   // (décision 171 a) un Appel de l'autre sur un flocon de son côté la presse comme la faim
   if (reglee && (faim || (!servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);
+  // (décision 177) d'abord chez elle
+  if (reglee && chezElle < CONDUITE.sources) dAbordChezElle(monde, org, T);
   // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
   // ses parts, son prix la somme de leurs prix
   if (T.n < CANDIDATS_MAX && candidatRaid(monde, o, T.candidats[T.n], g, jetonsDisponibles(org))) { const c = T.candidats[T.n++]; utiliteDans(c, g, w); }
@@ -520,20 +526,35 @@ function servie(monde, org, corps) {
   for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0 && sousElle(monde, Gs[k], org.id, corps) > CONDUITE.bouchee) n++;
   return n >= CONDUITE.sources;
 }
-// (décision 171 a) le joueur appelle-t-il sur un flocon de son côté à elle : à CONDUITE.cote cellules ou moins du flocon, plus près d'un de ses
-// cœurs que de l'endroit d'où il est parti ? Elle ne lit que ce qu'elle a vu (J2-12 e) : l'épingle et le flocon ; jamais où est son cœur à lui, son
-// départ est connu de tous. Une Morsure, un Tenir ou un Soin ne la pressent pas.
+// (décision 171 a) (x, y) est-il de son côté : plus près d'un de ses cœurs que de l'endroit d'où est parti le joueur, connu de tous ? Jamais où est
+// son cœur à lui. Non sans départ (une partie sauvegardée avant la règle).
+function deSonCote(monde, org, x, y) {
+  const d = monde.etatJ2.lieu.departJoueur; if (d === undefined) return false;
+  const ux = d.x - x, uy = d.y - y; return loinDuCoeur(monde, org, x, y) < ux * ux + uy * uy;
+}
+/**
+ * (Décision 177) Elle n'a pas encore CONDUITE.sources flocons de son côté, mangés ou appelés : si l'un de ceux qui y restent, vu ou flairé, lui fait
+ * envie, ceux de l'autre côté ne lui en font plus. Elle ouvrait par le flocon riche du centre, où le joueur arrivait le premier, et s'y entêtait.
+ */
+function dAbordChezElle(monde, org, T) {
+  let envie = false;
+  for (let a = 0; a < T.n && !envie; a++) { const c = T.candidats[a]; envie = vaManger(c) && c.U > 0 && deSonCote(monde, org, c.x, c.y); }
+  if (!envie) return;
+  for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; if (vaManger(c) && c.U > 0 && !deSonCote(monde, org, c.x, c.y)) c.U = 0; }
+}
+const vaManger = c => c.genre === G.appelGisement || c.genre === G.appelFlair;
+// (décision 171 a) le joueur appelle-t-il sur un flocon de son côté à elle : à CONDUITE.cote cellules ou moins du flocon ? Elle ne lit que ce
+// qu'elle a vu (J2-12 e) : l'épingle et le flocon. Une Morsure, un Tenir ou un Soin ne la pressent pas.
 function pressee(monde, org) {
-  const Gs = monde.etat.gisements, O = monde.organismes, d = monde.etatJ2.lieu.departJoueur;
-  if (d === undefined) return false;   // (une partie sauvegardée avant la règle)
+  const Gs = monde.etat.gisements, O = monde.organismes;
   for (let q = 1; q < O.length; q++) {
     if (!O[q] || !O[q].joueur || O[q].n === 0) continue;
     const I = O[q].etat.intentions;
     for (let a = 0; a < I.length; a++) {
       if (I[a].type > TYPE_ETENDUE || org.revele[I[a].y * monde.L + I[a].x] !== 1) continue;
       for (let k = 1; k < Gs.length; k++) {
-        const f = Gs[k], dx = I[a].x - f.x, dy = I[a].y - f.y, R = f.rayon + CONDUITE.cote, ux = d.x - f.x, uy = d.y - f.y;
-        if (f.reste > 0 && dx * dx + dy * dy <= R * R && gisementRevele(monde, k, org) && loinDuCoeur(monde, org, f.x, f.y) < ux * ux + uy * uy) return true;
+        const f = Gs[k], dx = I[a].x - f.x, dy = I[a].y - f.y, R = f.rayon + CONDUITE.cote;
+        if (f.reste > 0 && dx * dx + dy * dy <= R * R && gisementRevele(monde, k, org) && deSonCote(monde, org, f.x, f.y)) return true;
       }
     }
   }

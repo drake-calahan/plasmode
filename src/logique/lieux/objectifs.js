@@ -17,7 +17,7 @@
 //   par l'étape des objectifs, état déclaré etatObjectif.pic), m le plus grand compte de merci d'un cœur d'Azur envers le
 //   joueur (monde.etatJ2.mercis), h = 1 si Azur est épargnée (etatJ2.epargnee), sinon max(0 ; H_A)/3. E et C : brecheE et
 //   brecheC (coupe.js), remis à 0 à l'entrée du lieu (installerLieu). Victoire à une évaluation si Azur n'a plus de
-//   cellule vivante ou si elle est épargnée.
+//   cellule vivante, plus un cœur vivant (décision 176 du J3, sansCoeur ; un cœur provisoire compte), ou si elle est épargnée.
 // - 4 tenir (La lampe) : 1 − d/d0, d la distance du § 0 (chanfrein 5-7 à b = 0, murs et cellules étrangères bloquants,
 //   pas diagonal fermé par un coin bloqué) des cellules du joueur au centre du gisement `gisement`, d0 la même au
 //   chargement (etatObjectif.d0, en unités de chanfrein) ; borné à [0 ; 1]. Victoire si ce gisement est tenu à une

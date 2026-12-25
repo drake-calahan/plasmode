@@ -20,8 +20,8 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'elle dépense l\'Appel de ce qu\'elle a annoncé', RI, 'reglee ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0', 'jetonDans(org, LIBRE) >= 0', conduite],
   ['A2', 'elle appelle à côté de son épingle', RI, 'if (!(reglee && dejaAppele(I, x, y))) ajouter(T, G.appelEtendue', 'ajouter(T, G.appelEtendue', conduite],
-  ['A3', 'elle flaire à côté de son épingle', RI, 'if (reglee && dejaAppele(I, t.cx, t.cy)) continue;', '', conduite],
-  ['A4', 'un flocon presque fini reste le sien', RI, '(reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o))', 'tient(monde, f, o)', conduite],
+  ['A3', 'elle flaire à côté de son épingle', RI, 'if (reglee && dejaAppele(I, t.cx, t.cy)) { if (deSonCote(monde, org, t.cx, t.cy)) chezElle++; continue; }', '', conduite],
+  ['A4', 'un flocon presque fini reste le sien', RI, 'const mange = reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o);', 'const mange = tient(monde, f, o);', conduite],
   ['A5', 'elle attend d\'être vide pour avoir faim', RI, 'return v <= CONDUITE.faim || ', 'return v <= 0 || ', conduite],   // (motif refondu, décision 164 c : affamee ; avant, dans affamer)
   ['A6', 'le flocon flairé garde l\'estimation d\'avant', RI, 'else if (c.genre === G.appelFlair) c.U = V[tache(monde, c.cible, T.t).classe] - c.prix;', '', conduite],
   ['A7', 'une annonce refusée se tait', RI, "refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee'", "false) publier(monde, 'annonceTombee'", conduite],
