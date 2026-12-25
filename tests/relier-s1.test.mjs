@@ -433,6 +433,21 @@ test('158 d, contre-épreuve D1 : une partie sauvée ou copiée à n\'importe qu
 
 test('158 d, contre-épreuve n2 (Y10) : de même quand un Appel est posé avant le Relier — les Relier se comptent sur toutes les épingles', () => reprises(true));
 
+test('165 g, contre-épreuve n1 : une jumelle qui a tenu un Relier au même rang qu\'un Appel de la partie n\'en garde ni le second bout ni le passage — même état, même empreinte ; et l\'inverse', () => {
+  const { P, M, org, c } = partieAuDetour(2), J = creerJumelle(P), epingles = m => m.organismes[1].etat.intentions;
+  const memes = quand => {
+    copierDans(J, P); assert.deepEqual(epingles(J.monde).map(t => Object.keys(t).sort()), epingles(M).map(t => Object.keys(t).sort()), `${quand} : les champs de chaque épingle`);
+    assert.deepEqual(epingles(J.monde), epingles(M), quand); assert.equal(empreinteMonde(J.monde), empreintePartie(P), `${quand} : l'empreinte`);
+  };
+  const pousser = commande => { soumettreJoueur(P, commande); avancerPartie(P, 1); };
+  pousser(c); assert.equal(epingles(M)[0].type, RELIER); memes('un Relier'); const relie = epingles(J.monde)[0].chemin;
+  // l'épingle levée, le second jeton la remplace au même rang
+  pousser({ type: 'rappeler', epingle: epingles(M)[0].n }); pousser({ type: 'appeler', x: c.x + 8, y: c.y });
+  assert.deepEqual([epingles(M).length, epingles(M)[0].type, 'chemin' in epingles(M)[0]], [1, 2, false]); memes('un Appel');
+  // la partie ne perd rien : le passage de sa jumelle n'était pas le sien ; un Relier de nouveau, au même rang
+  assert.ok(relie.length > 2); avancerPartie(P, 61); pousser({ type: 'rappeler', epingle: epingles(M)[0].n }); pousser(c); assert.equal(epingles(M)[0].type, RELIER, 'un Relier de nouveau'); memes('un Relier de nouveau');
+});
+
 test('158 d : pendant un Relier seul, rien d\'autre que ses têtes n\'attire, à chaque tic, au début de l\'étape des pointes ; les cellules nées en réponse sont sur le chemin', () => {
   const { P, M, org, c } = partieAuDetour(), pointes = M.etapes.find(e => e.nom === 'pointes'), f = pointes.fonction; let vus = 0;
   soumettreJoueur(P, c); avancerPartie(P, 1);
