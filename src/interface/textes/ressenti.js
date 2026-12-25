@@ -279,8 +279,13 @@ export const MORSURE_TIENT = 'Elle tient ici : ajoute une Poussée';
  * d'abord. » ; il mord tant qu'il a du S (D2 de docs/v2/s1/contre-164.md) : la phrase garde ce qui est vrai.
  */
 export const MORSURE_DELIEE = 'Ce bout est délié. Recouds-le d\'abord.';
-/** Le défaut de portée d'une Morsure (defautPortee : 'loin' ou 'delie'), en mots. */
-export const DEFAUTS_MORSURE = Object.freeze({ loin: MORSURE_LOIN, delie: MORSURE_DELIEE });
+/**
+ * (Décision 170 h) La même, quand une seule cellule libre sépare ton corps d'elle : leurs peaux se touchent à l'image, « ne la touche pas ici » y
+ * contredisait ce qu'on voit (une fois sur deux).
+ */
+export const MORSURE_PRESQUE = 'Presque : il manque une cellule pour la mordre';
+/** Le défaut de portée d'une Morsure (defautPortee : 'loin', 'presque' ou 'delie'), en mots. */
+export const DEFAUTS_MORSURE = Object.freeze({ loin: MORSURE_LOIN, presque: MORSURE_PRESQUE, delie: MORSURE_DELIEE });
 
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 

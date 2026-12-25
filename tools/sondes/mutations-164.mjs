@@ -86,7 +86,7 @@ const MUTATIONS = [
   ['F15', '168 a : le conseil dit 10 s, quoi que dise la donnée', A1, 'dansSecondes(g.morsure)', 'dansSecondes(100)', delais],
   ['F16', '168 a : l\'annonce tombée, il compte encore', CN, 'Math.ceil(v.morsure / 10) : 0),', 'Math.ceil(v.morsure / 10) : -1),', delais],
   ['F17', '168 a : de deux Morsures annoncées, il dit la dernière', CN, 'if (reste === null || t < reste) reste = t;', 'if (reste === null || t > reste) reste = t;', delais],
-  ['F18', '168 b : un bout délié se dit « ton corps ne la touche pas »', PM, "R.delie ? 'delie' : 'loin'", "'loin'", portee],
+  ['F18', '168 b : un bout délié se dit « ton corps ne la touche pas »', PM, "R.delie ? 'delie' : R.presque ? 'presque' : 'loin'", "R.presque ? 'presque' : 'loin'", portee],
   ['F19', '168 b : un bout délié qui ne la touche pas se dit délié', PM, 'R.delie = !R.touche && approche(vue, org, i => P[i] === JOUEUR, R.couloir) < relie;', 'R.delie = !R.touche && R.couloir.some((d, i) => d !== 0 && P[i] === JOUEUR);', portee],
   ['F20', '168 b : à l\'image ne compte pas, il faut que leurs cellules se touchent', PM, 'A_L_IMAGE = PORTEE_PEAU * PORTEE_PEAU;', 'A_L_IMAGE = 0;', portee],
   ['F21', '168 b : leurs peaux se touchent à travers la pierre', PM, 'loin < mieux && ouvert(vue, x1, y1, e) && vue.proprio', 'loin < mieux && vue.proprio', portee],
@@ -94,6 +94,8 @@ const MUTATIONS = [
   ['F23', '170 a : au glisser, ton cœur passe encore devant elle', VI, "candidats.filter(c => c.genre === 'epingle'), anneau)", "candidats.filter(c => c.genre !== 'epingleRivale'), anneau)", glisser],
   ['F24', '170 b : un coin fermé par une pierre passe pour un contact', PM, 'if (loin > VOISINE && loin <= A_L_IMAGE', 'if (loin <= A_L_IMAGE', portee],
   ['F25', '170 c : les flocons au présent', FI, 'tu tenais ${flocons(compte.tiens)}', 'tu tiens ${flocons(compte.tiens)}', compte163],
+  ['F26', '170 h : une cellule libre entre eux se dit « Trop loin »', PM, "R.presque ? 'presque' : 'loin'", "'loin'", portee],
+  ['F27', '170 h : un bout délié plus proche se dit « Presque »', PM, 'R.presque = !R.touche && !R.delie && relie < Infinity;', 'R.presque = !R.touche; R.delie = false;', portee],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
