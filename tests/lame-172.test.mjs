@@ -86,12 +86,14 @@ test('172 (c) 2 : l\'écran juge le trait comme la règle, Morsure posée compri
     const secondes = ecran - REFUS_ECRAN.pasPrise, texte = net(texteCoupeRefusee(ecran, true));
     assert.ok(texte.startsWith(`Ta Morsure n'a pas encore pris : ${secondes} s`), texte);
     // et c'est vrai : dans ce temps-là, sans rien d'autre, la règle accepte le même trait
-    const J = creerJumelle(P); copierDans(J, P); for (let k = 0; k < 10 * secondes; k++) { avancer(J.monde); J.monde.evenements.length = 0; }
-    soumettre(J.monde, { ...commande(trait), org: 1 }); avancer(J.monde);
-    dits.push([o.graine, o.tic, J.monde.evenements.some(e => e.type === 'refus' && e.code === R.horsTerritoire)]);
+    const refuseA = s => {
+      const J = creerJumelle(P); copierDans(J, P); for (let k = 0; k < 10 * s; k++) { avancer(J.monde); J.monde.evenements.length = 0; }
+      soumettre(J.monde, { ...commande(trait), org: 1 }); avancer(J.monde); return J.monde.evenements.some(e => e.type === 'refus' && e.code === R.horsTerritoire);
+    };
+    dits.push([o.graine, o.tic, refuseA(secondes), refuseA(secondes - 1)]);
   });
   assert.deepEqual(faux, []);
-  assert.deepEqual(dits, [[22, 2700, false], [22, 2710, false]], 'ses deux traits le long de sa Morsure posée au même pouls');
+  assert.deepEqual(dits, [[21, 2140, false, true], [22, 2710, false, true], [22, 2710, false, true]], 'ses trois traits le long d\'une Morsure posée au même pouls');
 });
 
 test('172 (c) 2 : « ou le long du bras d\'une Morsure » ne se dit que si une Morsure a pris', () => {
@@ -138,14 +140,16 @@ test('172 (c) 2 : Lame armée, chaque cellule d\'Azur à portée est éclairée 
       assert.equal(dit, attendu, `tic ${m.tic}, cellule ${i % v.W}, ${Math.floor(i / v.W)}`); fortes += attendu === COULEURS_LUMIERE.coupe ? 1 : 0;
     }
     assert.ok(toile.traits() > 20, 'le bord de la zone est tracé');
+    // sans Appel libre, aucune cellule d'elle ne se coupe : rien ne s'éclaire
+    const sans = toileFausse(camera, v.W); v.jetons[F.JE_LIBRES] = 0; tracerLumiereLame(sans, v, camera, 1); assert.equal(sans.cellules.size + sans.traits(), 0);
     rendreTrame(P, t.buffer);
   } });
   assert.ok(fortes >= 10, `${fortes} cellules d'Azur éclairées`);
 });
 
 test('172 (c) 2 : hors d\'un lieu où la Lame est ouverte, le champ est à 0 ; une Morsure ne change rien tant que son couloir n\'est pas tracé', () => {
-  rejouerNeuf(22, { joueur: 'e', fin: 2701, suivre(m, P) {
-    if (m.tic !== 2701) return;
+  rejouerNeuf(22, { joueur: 'e', fin: 2711, suivre(m, P) {
+    if (m.tic !== 2711) return;
     const o = m.organismes[1], I = o.etat.intentions.filter(e => e.type === TYPE_MORSURE);
     assert.ok(I.length >= 1, 'sa Morsure est posée'); assert.ok(o.couloir.every(b => b === 0), 'son couloir ne l\'est pas');
     const t = prendreTrame(P), v = F.creerLecteur().lire(t.buffer); assert.equal(brasDeMorsure(v), false); rendreTrame(P, t.buffer);

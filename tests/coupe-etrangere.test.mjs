@@ -13,6 +13,7 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { IMMOBILISE, LIBRE } from '../src/logique/intention.js';
 import { refusCoupe } from '../src/interface/offre.js';
+import { porteeLame } from '../src/logique/coupe.js';
 import { BP_LARGEUR, BP_SEUL, EP_LARGEUR, EP_LIGNES, JE_LIBRES, PROPRIO_MUR, VIDE } from '../src/logique/trame-format.js';
 
 /** Monde de l'acte I, W × H, deux organismes : le joueur (1) et Azur (2), barre d'Azur sur y = yb, x de xa à xb. */
@@ -150,7 +151,10 @@ test('J2-08 b ter : 600 traits au hasard entre des murs — l\'écran (refusCoup
     for (const [x, y] of murs) if (monde.proprio[ix(x, y)] === 0) monde.mur[ix(x, y)] = 1;
     const budget = new Float32Array(BP_LARGEUR); budget[BP_SEUL] = choisie;
     const jetons = new Float32Array(64); jetons[JE_LIBRES] = 3;
-    const vue = { W: monde.L, H: monde.H, budget, jetons, epingles: new Float32Array(EP_LARGEUR * EP_LIGNES).fill(VIDE), territoire: monde.territoire, proprio: monde.proprio.map((p, i) => (monde.mur[i] ? PROPRIO_MUR : p)) };
+    const vue = { W: monde.L, H: monde.H, budget, jetons, epingles: new Float32Array(EP_LARGEUR * EP_LIGNES).fill(VIDE), territoire: monde.territoire, proprio: monde.proprio.map((p, i) => (monde.mur[i] ? PROPRIO_MUR : p)), N: monde.N, porteeLame: new Uint8Array(monde.N) };
+    // refondu à la décision 172 (c) (cahier du J3, § 0.54) : l'écran lit la zone que la règle écrit dans la trame (champ 53), il n'a plus sa copie de
+    // la mesure ; ce qui se compare ici est cette zone et le jugement de la commande. Forme d'avant : la vue sans `porteeLame` ni `N`
+    porteeLame(monde, monde.organismes[1], vue.porteeLame);
     const ecran = refusCoupe(vue, c) === 11; couper(monde, c); const jeu = refus(monde).includes(11);
     vus[jeu ? 1 : 0]++; if (ecran !== jeu) ecarts.push([k, choisie, c, ecran, jeu]);
     if (choisie && jeu && murs.some(([x, y]) => y > c.y0 && y < c.y1)) murSeul++;

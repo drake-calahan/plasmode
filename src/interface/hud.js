@@ -68,7 +68,7 @@ import { DEFAUTS_MORSURE, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefus
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
-import { JAMAIS, appelsEnRoute, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
+import { JAMAIS, appelsEnRoute, brasDeMorsure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
@@ -1492,7 +1492,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
     if (raison === JAMAIS) return;
     if (raison === 0) { decisions.push(decision(nom)); return; }
     decisions.push({ ...decision(nom), inactif: true });
-    const cause = causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee));
+    // (décision 172 c) le bras d'une Morsure ne se conseille que s'il y en a un
+    const cause = causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue)));
     if (!causes.includes(cause)) causes.push(cause);
   };
   const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi, causes].flat(), decision: decisions[0] ?? null, decisions });
@@ -2910,7 +2911,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.puces = garder ? pucesGardees(t.puces, vue, e.feuille, AUCUNE_PUCE) : pucesRangee(vue, e.feuille);
   // (lot I3, J3-95 ; sprint S1, lot S1-1d) la ligne sous le bandeau, à l'image qui suit : ce que dit un geste raté, sinon le
   // dernier refus gardé par le contrôle, avec sa cause et son remède (textes/ressenti.js) ; Éveil aussi
-  const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee)) : null);
+  const ligneRefus = texteGeste(e.message) ?? (e.refus ? (e.refus.commande === COMMANDES.couper ? texteCoupeRefusee(e.refus.raison, e.lame, e.refus.raison !== RAISONS.horsTerritoire || brasDeMorsure(vue)) : texteRefus(e.refus.commande, e.refus.raison, seuilPoussee)) : null);
   if (ligneRefus === null) m.refus = null; else { t.refus ??= { texte: '' }; t.refus.texte = ligneRefus; m.refus = t.refus; }
   m.refusMuet = ligneRefus !== null && e.causeDite === true;   // (164 h) la bulle l'a déjà dit sous le doigt
   m.nouvelle = ligneRefus !== null && e.message != null && NOUVELLES.includes(e.message.cle);   // (161 g)

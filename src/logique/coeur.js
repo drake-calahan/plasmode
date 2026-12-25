@@ -900,6 +900,28 @@ export function coeurIrait(monde, org, H) {
     && cibleMigration(monde, org, monde.corps[c], c) !== c;
 }
 
+/**
+ * (Décision 172 c, point 6) Le chemin qu'un cœur H d'`org` en marche a devant lui, écrit dans `pas` (des directions de VX et VY), et le nombre de ses
+ * pas, `pas.length` au plus : le plus court chemin dans son corps jusqu'à sa cible, par les fonctions mêmes de migrerCoeurs (cibleMigration,
+ * distancesCorps, pasDepuis) ; son premier pas est celui que la règle fera si le corps ne change pas d'ici là. 0 si sa faim est sous 3, s'il n'irait nulle
+ * part (coeurIrait), ou dans un corps qui n'absorbe pas. Lu par la trame (champ 52) ; rien n'y change de l'état (le travail est remis à LOIN).
+ */
+export function cheminDuCoeur(monde, org, H, pas) {
+  const c = H.cellule, T = monde.travail, id = org.id;
+  if (c < 0 || H.faim < 3 || !coeurIrait(monde, org, H)) return 0;
+  const t = cibleMigration(monde, org, monde.corps[c], c), voisin = monde.voisin;
+  distancesCorps(monde, T, id, t, c, SANS_BORNE);
+  let n = 0;
+  for (let i = c; i !== t && n < pas.length;) {
+    const j = pasDepuis(monde, T, id, i);
+    if (j === i) break;
+    let d = 0; while (i + voisin[d] !== j) d++;
+    pas[n++] = d; i = j;
+  }
+  effacerC(T);
+  return n;
+}
+
 export function migrerCoeurs(monde) {
   const T = monde.travail, tic = monde.tic, phi0 = monde.phi[0], corps = monde.corps, tissu = monde.tissu, orgs = monde.organismes;
   const essai = T.essaiAnnonces[ESSAI_MIGRER] > 0 ? 1 : 0;

@@ -112,11 +112,13 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   const a = versEcran(cam, 52.5, 52.5), b = versEcran(cam, 68.5, 52.5);
   assert.ok(s.fleche && proche(s.fleche.x0, a.x) && proche(s.fleche.y0, a.y) && proche(s.fleche.x1, b.x) && proche(s.fleche.y1, b.y));
   // (décision 157 e : le cœur qui marche ne manque de rien, il suit la nourriture ; forme d'avant : « Cœur affamé → flocon »)
-  assert.equal(s.fleche.texte, 'Ton cœur → flocon');
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → flocon' »
+  assert.equal(s.fleche.texte, 'Ton cœur a faim : il part vers ce qui te nourrit');
   assert.equal(s.etiquettes, null, 'sans lentille, aucune étiquette de Flux');
-  // une cible hors des flocons révélés : « → ce qui te nourrit » ; pas affamé (faim 2) ou sans cible : pas de flèche
+  // une cible hors des flocons révélés : la même étiquette ; pas affamé (faim 2) ou sans cible : pas de flèche
   v = vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 4, cible: [40, 40] }] });
-  assert.equal(scene(v, { lentille: 0 }, cam).fleche.texte, 'Ton cœur → ce qui te nourrit');
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → ce qui te nourrit' »
+  assert.equal(scene(v, { lentille: 0 }, cam).fleche.texte, 'Ton cœur a faim : il part vers ce qui te nourrit');
   assert.equal(scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 2, cible: [68, 52] }] }), { lentille: 0 }, cam).fleche, null);
   // affamé sans cible de migration : l'étiquette reste (« toujours visible », § 1.6), sans trait
   const seule = scene(vueDe({ ...BASE, coeurs: [{ x: 52, y: 52, faim: 5 }] }), { lentille: 0 }, cam).fleche;
@@ -131,8 +133,9 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   assert.ok(f && !f.trait && f.texte === 'Ton cœur cherche à manger', 'aucune flèche vers un flocon où il ne va pas');
   // une cible de migration sur un flocon révélé reste la tête de la flèche
   f = scene(vueDe({ ...nourri, coeurs: [{ x: 57, y: 52, faim: 10, cible: [68, 53] }] }), { lentille: 0 }, cam).fleche;
-  const c68 = versEcran(cam, 68.5, 52.5);
-  assert.ok(proche(f.x1, c68.x) && proche(f.y1, c68.y), 'vers le centre du flocon de la cible');
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « const c68 = versEcran(cam, 68.5, 52.5); … 'vers le centre du flocon de la cible' » : elle finit où il va
+  const c68 = versEcran(cam, 68.5, 53.5);
+  assert.ok(proche(f.x1, c68.x) && proche(f.y1, c68.y), 'jusqu\'à la cellule de la cible');
   // une flèche ne se cache jamais sous le disque du cœur : au moins 3 cellules de long
   f = scene(vueDe({ ...nourri, coeurs: [{ x: 67, y: 52, faim: 10, cible: [68, 52] }] }), { lentille: 0 }, cam).fleche;
   assert.ok(Math.hypot(f.x1 - f.x0, f.y1 - f.y0) >= 3 * E - 1e-6, `longueur ${Math.hypot(f.x1 - f.x0, f.y1 - f.y0)}`);
@@ -142,7 +145,8 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   assert.equal(scene(v, { lentille: 0, ruban: { x0: 400, y0: 350, x: 5, y: 5, valide: false } }, cam).ruban.valide, false);
   // avec Flux : les étiquettes
   assert.ok(scene(v, { lentille: 1 }, cam).etiquettes.posees.length > 0);
-  for (const t of ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit', 'Ton cœur cherche à manger', 'Cœur affamé', 'Appel']) assert.equal(relever(t).length, 0, decrireManques(t, relever(t)));
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → flocon', 'Ton cœur → ce qui te nourrit' »
+  for (const t of ['Ton cœur a faim : il part vers ce qui te nourrit', 'Ton cœur cherche à manger', 'Cœur affamé', 'Appel']) assert.equal(relever(t).length, 0, decrireManques(t, relever(t)));
 });
 
 test('B3 : le dessin — la toile suit l\'écran et sa densité, le cœur et les étiquettes au bon endroit, aucun texte sous 14 px', () => {
@@ -156,7 +160,8 @@ test('B3 : le dessin — la toile suit l\'écran et sa densité, le cœur et les
   assert.ok(appels.some(a => a[0] === 'arc' && proche(a[1], c.x) && proche(a[2], c.y) && proche(a[3], 0.6 * E)), 'le disque du cœur');
   assert.ok(appels.some(a => a[0] === 'setTransform' && a[1] === 2 && a[4] === 2));
   const textes = () => appels.filter(a => a[0] === 'fillText').map(a => a[1]);
-  assert.ok(textes().includes('Ton cœur → flocon'));
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → flocon' »
+  assert.ok(textes().map(t => t.replaceAll('\u00a0', ' ')).includes('Ton cœur a faim : il part vers ce qui te nourrit'));
   assert.ok(!textes().includes('299 S'), 'sans lentille, pas de reste');
   appels.length = 0;
   lentilles.dessiner(v, { feuille: null, lentille: 1, ruban: null }, cam, { largeur: 823, hauteur: 707 });

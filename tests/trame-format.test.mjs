@@ -226,7 +226,8 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     voies: ['Int32', 1, 4],
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « ordres: ['Int32', 6, 17], »
     // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « ordres: ['Int32', 6, 17], echeances: ['Int32', 8, 6], budget: ['Float32', 1, 8], »
-    ordres: ['Int32', 6, 17], echeances: ['Int32', 8, 6], budget: ['Float32', 1, 8], vivres: ['Int32', 1, 6],
+    // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : la liste close sur vivres
+    ordres: ['Int32', 6, 17], echeances: ['Int32', 8, 6], budget: ['Float32', 1, 8], vivres: ['Int32', 1, 6], chemins: ['Int32', 4, 9], porteeLame: ['Uint8', N, 1],
   };
   assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
@@ -247,7 +248,8 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « 'autodigestion', 'voies']); »
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « 'autodigestion', 'voies', 'ordres']); »
     // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « 'autodigestion', 'voies', 'ordres', 'echeances', 'budget']); »
-    'autodigestion', 'voies', 'ordres', 'echeances', 'budget', 'vivres']);
+    // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : la liste close sur 'vivres'
+    'autodigestion', 'voies', 'ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame']);
   assert.equal(d.parties.resteSol.decalage, 20 + 51 * N, 'resteSol suit les N octets de revele');
   assert.equal(d.parties.delieX.decalage, 1736 + 55 * N);
 

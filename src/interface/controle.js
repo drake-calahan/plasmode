@@ -75,7 +75,7 @@ import {
   garderAuDessus, animer, estPortrait, versEcranDans,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
-import { DUREE_MESSAGE } from './textes/ressenti.js';
+import { DUREE_MESSAGE, morsurePasPrise } from './textes/ressenti.js';
 import { tropLoin, cibleAppelJusquici } from './portee-morsure.js';
 import { rivaleVisee, rivaleGlissee, rivaleDouteuse, solDouteux, sansRivale, floconCouvert, appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
@@ -1237,8 +1237,8 @@ export function creerControle({
     feuille = null; tracee = true;
     lancer(c);
   }
-  // un trait refusé pour sa place se retrace ; un refus de jeton ou de cœur, non
-  const malPlacee = raison => raison === RAISONS.invalide || raison === RAISONS.horsTerritoire;
+  // un trait refusé pour sa place se retrace, ou le même dans quelques secondes (décision 172 c, une Morsure qui n'a pas pris) ; un refus de jeton ou de cœur, non
+  const malPlacee = raison => raison === RAISONS.invalide || raison === RAISONS.horsTerritoire || morsurePasPrise(raison);
   // (décision 160 b) Le trait que l'aperçu ou la règle refuse pour sa place (une Morsure posée, l'écran ne juge pas le lieu : offre.js) :
   // la Lame redevient armée, si rien d'autre ne s'est ouvert depuis. Avant, l'écran la disait armée et le trait suivant posait un Appel.
   function rearmer(commande, raison) {

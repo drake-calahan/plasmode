@@ -37,7 +37,7 @@ test('163 (k) : au cœur en route sans rien à montrer, « Cœur affamé » d\'u
 
 test('163 (k) : un cœur qui sait où il va garde sa flèche et son nom (157 e), affamé ou non', () => {
   for (const [tresor, surplus] of [[10, 20], [0, -3]]) {
-    assert.deepEqual([fleche(lire({ tresor, surplus, cible: [68, 52] })).texte, fleche(lire({ tresor, surplus, cible: [40, 40] })).texte], ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit']);
+    assert.deepEqual([fleche(lire({ tresor, surplus, cible: [68, 52] })).texte, fleche(lire({ tresor, surplus, cible: [40, 40] })).texte], ['Ton cœur a faim : il part vers ce qui te nourrit', 'Ton cœur a faim : il part vers ce qui te nourrit']);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « ['Ton cœur → flocon', 'Ton cœur → ce qui te nourrit'] »
   }
 });
 
@@ -79,7 +79,7 @@ test('163 (k) : près d\'un bord, l\'étiquette du cœur rentre toute à l\'écr
   for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
     const c = cameraDe(L, H, { u1: true });
     for (const x of [6, 14, 20, 84, 98]) {
-      for (const [o, texte] of [[{}, CHERCHE], [{ cible: [40, 40] }, 'Ton cœur → ce qui te nourrit']]) {
+      for (const [o, texte] of [[{}, CHERCHE], [{ cible: [40, 40] }, 'Ton cœur a faim : il part vers ce qui te nourrit']]) {   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → ce qui te nourrit' »
         const f = fleche(lire({ tresor: 10, surplus: 20, x, y: 60, ...o }), c);
         assert.equal(f.texte, texte);
         assert.ok(f.x - f.l / 2 >= 0 && f.x + f.l / 2 <= L, `${L} × ${H}, « ${texte} », cœur en ${x} : de ${f.x - f.l / 2} à ${f.x + f.l / 2}`);

@@ -73,9 +73,14 @@ export const texteGeste = message => (!message ? null : message.cle === 'jalon' 
 const C = COMMANDES, R = RAISONS;
 /**
  * (Décision 163 b, e) Les refus que l'écran dit sans que la logique les connaisse : un ordre qui ne changerait rien. `seul` : [D'abord]
- * sur le seul Appel posé ; `couvert` + la souche de la rivale (2 à 4) : [Appel au flocon] sans une cellule libre.
+ * sur le seul Appel posé ; `couvert` + la souche de la rivale (2 à 4) : [Appel au flocon] sans une cellule libre. (Décision 172 c) `pasPrise` + les
+ * secondes (1 à 6) : une coupe le long du bras qu'une Morsure posée n'a pas encore tracé (offre.js, pasEncorePrise).
  */
-export const REFUS_ECRAN = gele({ seul: 100, couvert: 110 });
+export const REFUS_ECRAN = gele({ seul: 100, couvert: 110, pasPrise: 120 });
+/** Le refus `raison` est-il celui d'une Morsure qui n'a pas encore pris ? */
+export const morsurePasPrise = raison => raison > REFUS_ECRAN.pasPrise && raison <= REFUS_ECRAN.pasPrise + 6;
+// (Décision 172 c) le bras d'une Morsure n'est un conseil que si l'une d'elles a pris
+const TROP_LOIN = 'Trop loin pour couper : passe à 2 cellules de ton corps', TROP_LOIN_DU_CORPS = `${TROP_LOIN}.`;
 // (contre-s1-1d.md, m1) le seuil est celui du lieu : 5 S à l'acte I, 1 S à Carmin et au Dédale (poussee.js, tresorMinPoussee)
 const tresorBas = seuil => `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`;
 // (décision 154 f) un Appel dont la cible est déjà couverte
@@ -96,7 +101,7 @@ const REMEDES = {
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
-  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: 'Trop loin pour couper : passe à 2 cellules de ton corps, ou le long du bras d\'une Morsure.' },
+  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.` },
   [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Cette forme ne se rétracte pas : choisis-en une autre.' },
   [C.traiter]: {
     [R.pasAMerci]: 'Plus à ta merci : son cœur s\'est dégagé. Entoure-le encore.',
@@ -108,15 +113,18 @@ const REMEDES = {
   [C.retenue]: { [R.invalide]: 'Rien à régler ici : cette colonie n\'est plus là.' },
 };
 for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : mords-la d'abord.`;
+for (let s = 1; s <= 6; s++) REMEDES[C.couper][REFUS_ECRAN.pasPrise + s] = I(`Ta Morsure n'a pas encore pris : ${s} s`);
 gele(REMEDES);
 /**
  * Le refus `raison` de la commande `commande` (codes du champ 17), en mots : la cause et le remède. Sans texte écrit pour ce
- * couple, celui de textes/acte2.js (« Refus : … »). `seuilPoussee` : le trésor S qu'il faut pour pousser dans ce lieu (page.js).
+ * couple, celui de textes/acte2.js (« Refus : … »). `seuilPoussee` : le trésor S qu'il faut pour pousser dans ce lieu (page.js) ; `bras` : une de tes
+ * Morsures a pris (offre.js, brasDeMorsure), son bras est un second endroit où couper.
  */
-export const texteRefus = (commande, raison, seuilPoussee = 5) => commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee) : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
+export const texteRefus = (commande, raison, seuilPoussee = 5, bras = true) => commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee)
+  : commande === C.couper && raison === R.horsTerritoire && !bras ? TROP_LOIN_DU_CORPS : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
 /** (décision 160 b) Ce que la ligne d'une coupe refusée ajoute quand la Lame est armée, et seulement alors (contrôle, `lame`). */
 export const LAME_ARMEE = 'La Lame reste armée.';
-export const texteCoupeRefusee = (raison, armee) => `${texteRefus(C.couper, raison)}${armee ? ` ${LAME_ARMEE}` : ''}`;
+export const texteCoupeRefusee = (raison, armee, bras = true) => { const t = texteRefus(C.couper, raison, 5, bras); return armee ? `${t}${/[.!]$/.test(t) ? '' : '.'} ${LAME_ARMEE}` : t; };
 
 /** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son Appel revient en 1 pouls. » */
 export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
@@ -128,7 +136,7 @@ export const coutPoussee = (s, tout) => `Poussée : coûte ${s} S${tout ? ', tou
 export function tousLesTextesDeGeste() {
   const t = [...Object.values(MESSAGES_GESTE), coutPoussee(15, true), coutPoussee(40, false)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
-  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true));
+  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), TROP_LOIN_DU_CORPS);
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
   return [...new Set(t)];
 }

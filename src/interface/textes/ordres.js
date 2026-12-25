@@ -23,13 +23,18 @@ export const AIDES = Object.freeze({
       : jalons < JALONS_MAX ? prix(`Jalon ${jalons} posé : touche pour le jalon ${jalons + 1}, ou ${ENVOYER}`) : I(`Route complète : ${ENVOYER}`)),
   lame: () => prix('Lame : trace un trait en travers d\'une veine', `gratuit chez toi, ${PRIX_APPEL} chez une rivale`),
 });
+/** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : sa case le dit avant qu'on l'arme, la ligne d'aide avant le trait, avec
+ * le remède ; `nom` : celui de la case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf). */
+export const LAME_SANS_APPEL = Object.freeze({ mot: 'Lame\nchez toi', nom: 'Lame, chez toi seulement. Aucun Appel libre pour couper une rivale.',
+  aide: I('Aucun Appel libre : la Lame ne coupe que chez toi. Lève une épingle pour couper une rivale.') });
 /**
- * (161 b) La ligne au-dessus de la barre pour l'état du contrôle : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
+ * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, et les Appels `libres` : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
  * plusieurs touchers à perdre ; les autres ordres se désarment par leur case) ; null au repos.
  */
-export function aideOrdre(etat) {
+export function aideOrdre(etat, libres = 1) {
   const nom = etat.lame === true ? 'lame' : etat.arme ?? null;
   if (nom === null || AIDES[nom] === undefined) return null;
+  if (nom === 'lame' && !(libres > 0)) return { texte: LAME_SANS_APPEL.aide, annuler: false };
   return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0), annuler: nom === 'route' };
 }
 
@@ -57,7 +62,7 @@ export function texteJalon(rang, cause) {
 export const etapeRoute = (courant, nombre) => I(`Route : jalon ${courant} sur ${nombre}`);
 /** Tous les textes de ce module (essais du lexique et des insécables). */
 export function tousLesTextesDOrdre() {
-  const t = [NOM_BARRE, ENVOYER, ANNULER, ...Object.values(BULLES)];
+  const t = [NOM_BARRE, ENVOYER, ANNULER, ...Object.values(BULLES), ...Object.values(LAME_SANS_APPEL)];
   for (const [nom, f] of Object.entries(AIDES)) for (let n = 0; n <= (nom === 'route' ? JALONS_MAX : 0); n++) t.push(f(n));
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));

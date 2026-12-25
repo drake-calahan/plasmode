@@ -420,7 +420,8 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   const s = scene(v, etat, cam), etiquettes = etiquettesScene(s, []);
   assert.equal(etiquettes.length, 1, 'l\'étiquette de la flèche de faim');
   const f = etiquettes[0];
-  assert.equal(f.texte, 'Ton cœur → flocon');
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → flocon' »
+  assert.equal(f.texte, 'Ton cœur a faim : il part vers ce qui te nourrit');
   assert.ok(f.l > 0 && f.h === 18 && f.y < s.fleche.y0, 'au-dessus du milieu de la flèche');
   const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 59, y: 52 }];
   const entree = { vue: v, etat, ligne: null, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition };

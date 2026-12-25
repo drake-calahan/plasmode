@@ -5,10 +5,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
 import { creerLentilles, scene } from '../src/interface/lentilles.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
+import { etiquetteDepart } from '../src/interface/textes/eveil.js';
 import { creerDocument } from './aides/dom.mjs';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { cellulesDuChemin, cheminLu } from './aides/chemin-coeur.mjs';
@@ -26,17 +27,24 @@ function suivre(graine, de, a, voir) {
     const t = prendreTrame(P); voir(lecteur.lire(t.buffer), P); rendreTrame(P, t.buffer);
   } });
 }
+// la cible de la marche (coeur.js, cibleMigration), par un second calcul : la cellule de son corps la plus proche du barycentre de ce qu'il absorbe
+function cibleDe(m) {
+  const o = m.organismes[1], bx = o.etat.baryX / o.etat.baryPoids, by = o.etat.baryY / o.etat.baryPoids, corps = m.corps[o.etat.coeurs[0].cellule];
+  const l = []; for (let i = 0; i < m.N; i++) if (m.proprio[i] === 1 && m.corps[i] === corps) l.push([(i % m.L - bx) ** 2 + (Math.floor(i / m.L) - by) ** 2, i]);
+  l.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return [l[0][1] % m.L, Math.floor(l[0][1] / m.L)];
+}
 const longueur = l => l.reduce((s, c, k) => (k === 0 ? 0 : s + (c[0] !== l[k - 1][0] && c[1] !== l[k - 1][1] ? 7 : 5)), 0);
 
 test('172 (c) 6 : ses deux parties — le chemin de la trame est celui que le cœur prend : chaque pas de faim va à sa première cellule, dans le corps, jusqu\'à la cible', () => {
   const bilan = [];
   for (const [graine, de, a] of [[21, 1070, 1400], [22, 600, 1000], [22, 2700, 3000]]) {
     let avant = null, pas = 0, contre = 0, chemins = 0;
-    suivre(graine, de, a, v => {
-      const x = v.coeurs[F.CO_X], y = v.coeurs[F.CO_Y], cx = v.coeurs[F.CO_CIBLE_X], cy = v.coeurs[F.CO_CIBLE_Y], l = cheminLu(v.chemins, 0, x, y);
+    suivre(graine, de, a, (v, P) => {
+      const x = v.coeurs[F.CO_X], y = v.coeurs[F.CO_Y], l = cheminLu(v.chemins, 0, x, y), [cx, cy] = cibleDe(mondeDe(P));
       if (l.length > 0) {
         chemins++;
-        assert.deepEqual(l.at(-1), [cx, cy], `graine ${graine}, tic ${v.tic} : il finit à la cible`);
+        assert.deepEqual(l.at(-1), [cx, cy], `graine ${graine}, tic ${v.tic} : il finit à la cible, celle que la règle vise à cet instant`);
         for (const [i, j] of l) assert.equal(v.proprio[j * v.W + i], F.JOUEUR, `graine ${graine}, tic ${v.tic} : ${i}, ${j} dans le corps`);
         // aussi court qu'un second calcul, écrit sans la règle (les arêtes ont toutes la même longueur à Premier contact)
         assert.equal(longueur(l), longueur(cellulesDuChemin(v, [x, y], [cx, cy])), `graine ${graine}, tic ${v.tic} : le plus court`);
@@ -88,5 +96,6 @@ test('172 (c) 6 : sans chemin, aucune flèche, même avec une cible : un cœur q
 test('172 (c) 6 : avant son premier pas, le cœur dit qu\'il a faim et quand il part', () => {
   const dits = new Set(), r = creerRessenti();
   suivre(21, 480, 720, v => { r.trame(v); for (const c of r.modele.coeurs) dits.add(net(c.texte)); });
-  assert.deepEqual([...dits].filter(t => /part dans/.test(t)).sort(), ['Ton cœur a faim : il part dans 1 pouls', 'Ton cœur a faim : il part dans 2 pouls']);
+  assert.deepEqual([...dits], ['Ton cœur a faim : il part dans 1 pouls']);
+  assert.equal(net(etiquetteDepart(2)), 'Ton cœur a faim : il part dans 2 pouls');
 });

@@ -277,7 +277,7 @@ export const phraseFaim = marche => (marche < 0 ? 'Ton corps dépense plus qu’
 const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
 export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
-export const etiquetteDepart = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
+export const etiquetteDepart = pouls => `Ton cœur a faim : il part dans ${entier(pouls)} pouls`;
 /**
  * (Décision 163 k) Un cœur a faim quand son Trésor est vide et que son corps ne gagne rien, aux nombres que l'écran montre ; « Cœur affamé » ne
  * se dit que de lui. Avant : d'un corps qui ne gagne rien, à la feuille, et de tout cœur en route sans cible à montrer, à l'étiquette.
@@ -387,10 +387,11 @@ export function phraseCauseU1(cause) {
   return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il ralentit surtout à ${d} cellule${d > 1 ? 's' : ''} d’ici, côté ${cote}, ${DANS[cause.calibre] ?? DANS[0]}.`;
 }
 
-/** La flèche du cœur en marche (§ 1, 4 ; décision 157 e) : « Ton cœur → flocon » vers un flocon révélé, « → ce qui te nourrit » ailleurs ; sans
- * flèche, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon COEUR_CHERCHE (décision 163 k). */
+/** L'étiquette du cœur qui a faim (§ 1, 4). En route (`vers`, le long de sa flèche), elle dit pourquoi il part (décision 172 c, point 6 ; formes
+ * d'avant : « Ton cœur → flocon » et « → ce qui te nourrit », décision 157 e). Sans chemin, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon
+ * COEUR_CHERCHE (décision 163 k). */
 export const COEUR_CHERCHE = 'Ton cœur cherche à manger';
-export const etiquetteFaim = (vers, affame = true) => (vers ? `Ton cœur → ${vers === 'flocon' ? 'flocon' : 'ce qui te nourrit'}` : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
+export const etiquetteFaim = (vers, affame = true) => (vers ? 'Ton cœur a faim : il part vers ce qui te nourrit' : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 

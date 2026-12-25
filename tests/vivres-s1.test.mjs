@@ -45,7 +45,9 @@ const champ = s => Array.from(vue(s).vivres);
 
 test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 octets ; colonnes nommées ; fabrique puis lecteur ; docs/v2/trame.md le dit', () => {
   for (const [W, H] of [[2, 2], [104, 104], [120, 90]]) {
-    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 1];
+    // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « c = d.champs[d.champs.length - 1] »
+    const d = F.disposition(W, H), N = W * H, c = d.champs.find(k => k.numero === 51);
+    assert.deepEqual(d.champs.map(k => k.numero).slice(-4), [49, 51, 52, 53]);
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [51, 'vivres', 'Vivres de la rivale', 78 * N + 18080, 24]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['vivres', 'Int32', 1, 6]]);
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 18104); »

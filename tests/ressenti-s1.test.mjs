@@ -179,7 +179,7 @@ test('S1-03 : des ruptures de même cause à moins de 30 s donnent chacune leur 
 // se lisait sur un corps qui gagne)
 test('S1 § 3.3 point 6 : la cause et le départ en pouls sur le cœur avant sa marche (champ 48), et rien d\'autre', () => {
   const coeurs = [{ x: 52, y: 52, faim: 2 }], r = suite({ coeurs, s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
-  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'Ton cœur part dans 2 pouls']]);
+  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'Ton cœur a faim : il part dans 2 pouls']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
   assert.equal(suite({}).modele.coeurs.length, 0);
   // en marche (sa cible au champ 11), la flèche (lentilles.js) le dit déjà : pas deux étiquettes pour le même fait
   assert.equal(suite({ coeurs: [{ x: 52, y: 52, faim: 3, cible: [68, 52] }], s1: { echeances: [[4, 240, 420, 52, 52, 3]] } }).modele.coeurs.length, 0);
@@ -459,7 +459,7 @@ test('S1 § 3.3 point 6 : un cœur repu ne se dit pas affamé, comme sa flèche 
   assert.deepEqual(r.modele.coeurs, []);
   const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 1 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 1]] } });
   // (texte refondu, décision 155 h ; forme d'avant : « affamé 1/3 »)
-  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'Ton cœur part dans 2 pouls']]);
+  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'Ton cœur a faim : il part dans 2 pouls']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
 });
 
 // ---------------------------------------------------------------- S1-03, les trois causes encore tues (11 sur 11) ; S1-06, la carte de fin

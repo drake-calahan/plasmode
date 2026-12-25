@@ -13,7 +13,7 @@ import { refuser } from './commandes.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { rompreSiPacte } from './troc.js';
 import { causeMort } from './rupture.js';
-import { CAUSES_RUPTURE } from './trame-format.js';
+import { CAUSES_RUPTURE, PL_TRAIT, PL_BOUT, PL_BRAS } from './trame-format.js';
 
 /**
  * Projection sur le segment (x0, y0)–(x1, y1) de la cellule i (L : largeur de la maille), bornée à [0, 1], et carré de sa
@@ -126,9 +126,8 @@ function effacerBorne(T) { const n = T.bCompte[0], tou = T.bTouchees, dist = T.b
 /** (x, y) est-il un point de la maille ? (comme pour ta coupe : commandes.js) */
 function pointDe(monde, x, y) { return typeof x === 'number' && typeof y === 'number' && x >= 0 && y >= 0 && x <= monde.L - 1 && y <= monde.H - 1; }
 
-/** Un point (x, y) du segment est-il à ≤ 2 cellules (distance du § 0) d'une cellule vivante de o ? (case arrondie) */
-function boutPres(monde, T, o, x, y) {
-  const i = Math.round(y) * monde.L + Math.round(x);
+/** La case i est-elle à ≤ 2 cellules (distance du § 0) d'une cellule vivante de o ? */
+function boutPres(monde, T, o, i) {
   if (monde.proprio[i] === o) return true;
   T.bTouchees[0] = i;
   const n = chercherBorne(monde, T, 1, COUPE.acceptation, o);
@@ -137,6 +136,14 @@ function boutPres(monde, T, o, x, y) {
   effacerBorne(T);
   return oui;
 }
+
+/** (Décision 172 c) La case i d'un trait de `org` suffit-elle à le faire accepter ? `bout` : l'une de ses deux extrémités. La règle (acceptee) et la
+ * zone que l'écran éclaire (porteeLame) n'ont que ce juge. */
+function caseAcceptee(monde, T, org, i, bout) {
+  return monde.territoire[i] === org.id || org.couloir[i] !== 0 || ((bout || !monde.mur[i]) && boutPres(monde, T, org.id, i));
+}
+/** Le trait de `o` est-il lu d'un bout à l'autre (décision 157 g) ? Sinon ses deux bouts seulement. */
+const toutLeTrait = (monde, o) => o === 1 && monde.etatJ2.lieu.pousseChoisie === 1;
 
 /**
  * Acceptation (point 1) : le segment passe à ≤ 2 cellules de o, ou dans son territoire, ou dans un couloir de Morsure de o ; ses
@@ -147,16 +154,40 @@ function boutPres(monde, T, o, x, y) {
  */
 function acceptee(monde, T, org, c) {
   const L = monde.L, o = org.id, n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(c.x1 - c.x0), Math.abs(c.y1 - c.y0))));
-  const tout = o === 1 && monde.etatJ2.lieu.pousseChoisie === 1, pas = tout ? 1 : n;
+  const pas = toutLeTrait(monde, o) ? 1 : n;
   let avant = -1;
   for (let s = 0; s <= n; s += pas) {
     const x = c.x0 + (c.x1 - c.x0) * s / n, y = c.y0 + (c.y1 - c.y0) * s / n, i = Math.round(y) * L + Math.round(x);
     const bout = s === 0 || s === n;
     if (i === avant && !bout) continue;
     avant = i;
-    if (monde.territoire[i] === o || org.couloir[i] !== 0 || ((bout || !monde.mur[i]) && boutPres(monde, T, o, x, y))) return true;
+    if (caseAcceptee(monde, T, org, i, bout)) return true;
   }
   return false;
+}
+
+/**
+ * (Décision 172 c, point 2) Où un trait de `org` chez une rivale est accepté à cet instant : dans `sortie` (N octets), pour chaque case, PL_TRAIT si
+ * un trait qui y passe suffit, PL_BOUT si un trait qui y commence ou y finit suffit, PL_BRAS dans un couloir de Morsure de `org`. Écrite dans la
+ * trame du joueur (champ 53) par le juge même de l'acceptation (caseAcceptee) ; rien n'y change de l'état. Une case hors du territoire et des couloirs
+ * n'est acceptée qu'à deux cellules d'une cellule de `org` : la recherche ne part que de celles-là, une fois chacune (ECARTEE tant que dure le calcul).
+ */
+const ECARTEE = 128, AUTOUR = (COUPE.acceptation / 5) | 0;
+export function porteeLame(monde, org, sortie) {
+  const { L, H, mur, proprio, territoire } = monde, T = monde.travail, o = org.id, couloir = org.couloir, liste = org.liste, nb = org.n, N = L * H;
+  const chez = PL_BOUT | (toutLeTrait(monde, o) ? PL_TRAIT : 0);
+  for (let i = 0; i < N; i++) sortie[i] = couloir[i] !== 0 ? chez | PL_BRAS : (territoire[i] === o) | (proprio[i] === o) ? chez : 0;
+  let ecartees = 0;
+  for (let a = 0; a < nb; a++) {
+    const c = liste[a], x = c % L, y = (c / L) | 0;
+    for (let j = y > AUTOUR ? y - AUTOUR : 0; j <= y + AUTOUR && j < H; j++) for (let k = x > AUTOUR ? x - AUTOUR : 0; k <= x + AUTOUR && k < L; k++) {
+      const i = j * L + k;
+      if (sortie[i] !== 0) continue;
+      if (caseAcceptee(monde, T, org, i, true)) sortie[i] = mur[i] ? PL_BOUT : chez;
+      else { sortie[i] = ECARTEE; ecartees++; }
+    }
+  }
+  if (ecartees > 0) for (let i = 0; i < N; i++) if (sortie[i] === ECARTEE) sortie[i] = 0;
 }
 
 /** Le segment (ax, ay)–(bx, by) croise-t-il le segment (cx, cy)–(dx, dy) ? Rend le paramètre t sur le premier, ou -1. */
