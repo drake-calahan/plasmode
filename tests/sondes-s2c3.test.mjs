@@ -18,3 +18,9 @@ test('fumée : tools/sondes/propositions-s2c3.mjs suit une partie jouée : la pr
   const R = resumer([r, { ...r, graine: 2, dites: [] }]);
   assert.deepEqual([R['detour ecran'].parties, R['detour ecran'][premiere.id], R['detour ecran'].parPartie], [2, 1, Math.round(r.dites.length / 2 * 10) / 10]);
 });
+test('fumée : tools/sondes/viser-163.mjs, VISER=peau QUI=toi — les pixels jaunes de ton corps, à ta cellule la plus proche ; le relevé tient sous PORTEE_PEAU (98 sur 100), et l\'aimant de la souris en laissait plus d\'un sur quatre', async () => {
+  const { PORTEE_PEAU } = await import('../src/interface/visee.js'), lire = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(lire('../tools/sondes/viser-163.mjs'), /process\.env\.QUI === 'toi'/);
+  const l = lire('../docs/v2/s1/releves/s2c3-peau-toi.jsonl').trim().split('\n').map(x => JSON.parse(x)); assert.ok(l.length >= 6);
+  for (const o of l) { assert.equal(o.qui, 'toi'); assert.ok(o.tout.q98 <= PORTEE_PEAU && o.fil.q98 <= PORTEE_PEAU, o.scene); assert.ok(o.manques > 0.25, o.scene); }
+});

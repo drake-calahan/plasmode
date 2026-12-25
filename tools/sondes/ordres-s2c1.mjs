@@ -88,6 +88,17 @@ export function scenarios(lieu) {
       clavier: async m => { await m.touche('KeyL'); await m.touche('KeyC'); await m.traitCroix(); },
     }, { meneAvant: 60 });
   }
+  // (S1-2c3, décisions 158 d, e et 161 d) Relier : deux bras que le corps mené par le Scripté offre alors (bras()) ; par la barre, ou d'un seul glisser
+  const relie = cs => dernier(cs, 'appeler')?.ordre === 'relier', mene = { meneAvant: lieu === 'detour' ? 230 : 150 };
+  ajouter('Relier, deux bras', relie, {
+    souris: async m => { const [a, b] = await m.bras(); await m.case('relier'); await m.cible(a); await m.cible(b); }, doigt: async m => { const [a, b] = await m.bras(); await m.case('relier'); await m.cible(a); await m.cible(b); },
+    clavier: async m => { const [a, b] = await m.bras(); await m.touche('KeyR'); await m.touche('KeyC'); await m.croix(a); await m.touche('Enter'); await m.croix(b); await m.touche('Enter'); },
+  }, mene);
+  ajouter('Relier, glisser d\'un bras à l\'autre', relie, { souris: async m => { await m.glisser(...await m.bras()); }, doigt: async m => { await m.glisser(...await m.bras()); } }, mene);
+  if (lieu === 'contact') ajouter('Cœur, une cellule du corps', cs => dernier(cs, 'deplacerCoeur') !== null, {
+    souris: async m => { const c = await m.corps(); await m.case('coeur'); await m.cible(c); }, doigt: async m => { const c = await m.corps(); await m.case('coeur'); await m.cible(c); },
+    clavier: async m => { const c = await m.corps(); await m.touche('KeyC'); await m.touche('Enter'); await m.touche('Enter'); await m.croix(c); await m.touche('Enter'); },
+  }, mene);
   return l;
 }
 
@@ -130,7 +141,7 @@ export function verdictBarre(releves) {
   });
 }
 
-const TOUCHES = { KeyC: ['c', 67], KeyF: ['f', 70], KeyT: ['t', 84], KeyJ: ['j', 74], KeyL: ['l', 76], Enter: ['Enter', 13], Tab: ['Tab', 9], Delete: ['Delete', 46], Escape: ['Escape', 27], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40] };
+const TOUCHES = { KeyC: ['c', 67], KeyF: ['f', 70], KeyT: ['t', 84], KeyJ: ['j', 74], KeyL: ['l', 76], KeyR: ['r', 82], Enter: ['Enter', 13], Tab: ['Tab', 9], Delete: ['Delete', 46], Escape: ['Escape', 27], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40] };
 
 /** La main : elle donne des entrées au navigateur par l'api de conteneur.mjs, et compte ses gestes (`m.n`, `m.suite`). */
 export function mainNeuve(a, moyen, { lire, image }) {
@@ -175,6 +186,15 @@ export function mainNeuve(a, moyen, { lire, image }) {
     for (let i = 0; i < v.N; i++) { if (P[i] !== 1) continue; const x = i % W, y = (i - x) / W, d = Math.hypot(x - c.x, y - c.y); if (d < 5 || d > 12) continue;
       for (const [dx, dy] of [[1, 0], [0, 1]]) { let n = 0; for (let k = -4; k <= 4; k++) if (P[(y + k * dy) * W + x + k * dx] === 1) n++; const bouts = [-5, 5].map(k => P[(y + k * dy) * W + x + k * dx]); if (bouts.some(b => b !== 0)) continue; if (m === null || n < m.n) m = { n, a: [x - 5 * dx, y - 5 * dy], b: [x + 5 * dx, y + 5 * dy] }; } }
     return m; })()`);
+  // (S1-2c3) deux bras que la règle accepte de relier, les plus proches dont les deux bouts sont sur la carte, hors des panneaux ; et une cellule du corps que le
+  // cœur atteint, à 8 cellules de lui au mieux
+  const vues = `const v = window.__v2.vue(), W = v.W, c = window.__v2.observer().coeur, libre = i => { const x = i % W, y = (i - x) / W, p = window.__v2.versEcran(x + 0.5, y + 0.5), e = document.elementFromPoint(p.x, p.y); return e !== null && e.tagName === 'CANVAS'; }, L = []; for (let i = 0; i < v.N; i++) if (v.proprio[i] === 1 && libre(i)) L.push([i % W, (i - i % W) / W]);`;
+  m.bras = async () => {
+    const r = JSON.parse(await a.eval(`(async () => { const { apercuRelier } = await import('/src/interface/relier.js'); ${vues} const P = []; for (let j = 0; j < L.length; j += 2) for (let k = j + 2; k < L.length; k += 2) { const d = Math.hypot(L[j][0] - L[k][0], L[j][1] - L[k][1]); if (d >= 6 && d <= 18) P.push([d, j, k]); }
+      P.sort((x, y) => x[0] - y[0]); const t0 = Date.now(); for (const [, j, k] of P) { const q = apercuRelier(v, L[j], L[k]); if (q.refus === null && q.cellules >= 4) return JSON.stringify([L[j], L[k]]); if (Date.now() - t0 > 60000) break; } return 'null'; })()`));
+    if (r === null) throw new Error('aucun couple de bras à relier'); return r;
+  };
+  m.corps = async () => { const r = await lire(`(() => { ${vues} const M = L.filter(([x, y]) => Math.hypot(x - c.x, y - c.y) >= 5).sort((p, q) => Math.abs(Math.hypot(p[0] - c.x, p[1] - c.y) - 8) - Math.abs(Math.hypot(q[0] - c.x, q[1] - c.y) - 8)); return M[0] ?? null; })()`); if (r === null) throw new Error('aucune cellule du corps où aller'); return r; };
   m.trait = async () => { const t = await travers(); if (t === null) throw new Error('aucune branche à trancher'); await m.glisser(t.a, t.b); };
   m.traitCroix = async () => { const t = await travers(); if (t === null) throw new Error('aucune branche à trancher'); await m.croix(t.a); await m.touche('Enter'); await m.croix(t.b); await m.touche('Enter'); };
   return m;

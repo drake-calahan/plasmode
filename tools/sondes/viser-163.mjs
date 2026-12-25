@@ -4,7 +4,8 @@
 //     --largeur 1400 --hauteur 966 --requete "mute&banc&campagne=1&vitesse=0&sauver=0&reprendre=1&dpr=1&pc"
 //   (en portrait : --largeur 390 --hauteur 844 --requete "…&dpr=1&touch")
 //   VISER=peau     : la distance (en cellules) des pixels bleus à la cellule d'Azur la plus proche, à chaque palier de zoom : ce
-//                    qui fixe PORTEE_PEAU (src/interface/visee.js) ; avec les mesures d'un fil et d'une masse
+//                    qui fixe PORTEE_PEAU (src/interface/visee.js) ; avec les mesures d'un fil et d'une masse. QUI=toi (S1-2c3) : les pixels jaunes de ton
+//                    corps, à ta cellule la plus proche ; `manques` : la part de ceux que l'aimant de la souris (3 px) laissait à côté d'elle
 //   VISER=rates    : les sept ordres ratés du joueur neuf (critère 163-2 ; la décision en annonce six, sa liste en compte sept)
 //   VISER=points   : POINTS (200) points de la peau bleue visible et autant du sol nu, à plus de 3 cellules d'elle, dans les trois
 //                    scènes : un glisser du corps relâché là, et un toucher (critère 163-1). Un point que la décision ne lui donne pas
@@ -105,16 +106,16 @@ export function effet(avant, apres) {
 
 // ---- dans la page -------------------------------------------------------------------------------------------------------------
 // le relevé de la peau : les pixels bleus (hors du corps du joueur), chacun avec sa distance affichée à la cellule d'Azur la plus proche
-const PEAU = (seuil, pas) => `(() => { const v = window.__v2, vue = v.vue(), c = v.camera(); v.capture();
+const PEAU = (seuil, pas, toi = false) => `(() => { const v = window.__v2, vue = v.vue(), c = v.camera(); v.capture();
   const t = [...document.querySelectorAll('canvas')].find(e => e.getContext('webgl2')), k = document.createElement('canvas'); k.width = t.width; k.height = t.height;
   const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(t, 0, 0); const D = g.getImageData(0, 0, k.width, k.height).data, s = t.width / c.largeur, W = vue.W;
-  const AZ = [], JO = []; for (let i = 0; i < vue.N; i++) { const o = vue.proprio[i]; if (o !== 1 && o !== 2) continue; const x = i % W, y = (i - x) / W, p = v.versEcran(x + 0.5, y + 0.5);
-    let q = 0; if (o === 2) for (const d of [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1]) if (vue.proprio[i + d] === 2) q++;
+  const AZ = [], JO = []; for (let i = 0; i < vue.N; i++) { const o = ${toi ? '3 - vue.proprio[i]' : 'vue.proprio[i]'}; if (o !== 1 && o !== 2) continue; const x = i % W, y = (i - x) / W, p = v.versEcran(x + 0.5, y + 0.5);
+    let q = 0; if (o === 2) for (const d of [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1]) if (vue.proprio[i + d] === ${toi ? 1 : 2}) q++;
     (o === 2 ? AZ : JO).push([p.x, p.y, x, y, q]); }
   const pres = (L, x, y) => { let b = Infinity, m = null; for (const a of L) { const d = (a[0] - x) ** 2 + (a[1] - y) ** 2; if (d < b) { b = d; m = a; } } return [Math.sqrt(b) / c.echelle, m]; };
   const R = [], X = AZ.map(a => a[0]), Y = AZ.map(a => a[1]), m = 5 * c.echelle;
   for (let y = Math.max(1, Math.floor(Math.min(...Y) - m)); y < Math.min(c.hauteur - 1, Math.max(...Y) + m); y += ${pas}) for (let x = Math.max(1, Math.floor(Math.min(...X) - m)); x < Math.min(c.largeur - 1, Math.max(...X) + m); x += ${pas}) {
-    const o = (Math.round(y * s) * k.width + Math.round(x * s)) * 4; if (D[o + 2] - D[o] < ${seuil}) continue;
+    const o = (Math.round(y * s) * k.width + Math.round(x * s)) * 4; if (${toi ? 'D[o] - D[o + 2]' : 'D[o + 2] - D[o]'} < ${seuil}) continue;
     const [d, a] = pres(AZ, x, y); if (d > 5) continue; const [j] = pres(JO, x, y); R.push([x, y, +d.toFixed(3), a[4], +j.toFixed(3)]); }
   return JSON.stringify({ c, cellules: AZ.length, R }); })()`;
 // le doigt posé là tombe-t-il sur la carte (aucun panneau dessus) et hors de toute étiquette de la toile ? la cellule, sa part, et les distances
@@ -198,7 +199,7 @@ export default async function (api) {
   if (portrait) await api.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   // la cellule d'Azur la plus entourée des siennes : ce qu'un œil touche pour ouvrir sa feuille
   const epaisseAzur = () => lire(`JSON.stringify((() => { const v = window.__v2.vue(), n = (x, y) => { let t = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (x + i >= 0 && x + i < v.W && y + j >= 0 && y + j < v.H && v.proprio[(y + j) * v.W + x + i] === 2) t++; return t; }; let m = null, q = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === 2) { const x = i % v.W, y = (i - x) / v.W, t = n(x, y); if (t > q) { q = t; m = [x, y]; } } return m; })())`);
-  const milieuAzur = () => lire(`JSON.stringify((() => { const v = window.__v2.vue(); let n = 0, x = 0, y = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === 2) { n++; x += i % v.W + 0.5; y += Math.floor(i / v.W) + 0.5; } return [x / n, y / n]; })())`);
+  const milieuAzur = (qui = 2) => lire(`JSON.stringify((() => { const v = window.__v2.vue(); let n = 0, x = 0, y = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === ${qui}) { n++; x += i % v.W + 0.5; y += Math.floor(i / v.W) + 0.5; } return [x / n, y / n]; })())`);
 
   // les points bleus où elle céderait à un flocon libre (avantElle), `n` au plus, tirés par lots de 100 dans la page ; `loin` : ceux qui sont au-delà de sa portée
   async function douteux(n, i) {
@@ -216,15 +217,17 @@ export default async function (api) {
   }
 
   if (mode === 'peau') {
+    const toi = process.env.QUI === 'toi';
     for (const s of scenes) {
-      await poser(s.graine, s.tic); const m = await milieuAzur();
+      await poser(s.graine, s.tic); const m = await milieuAzur(toi ? 1 : 2);
       for (let k = 0; k < 3; k++) {
         if (k > 0) await zoomer(taille[0] / 2, taille[1] / 2);
         if (k > 0 || portrait) await centrer(...m);
         await api.sleep(5000);
-        const r = await lire(PEAU(SEUIL_BLEU, 1)), libres = r.R.filter(p => p[4] > 3), rangs = f => libres.filter(f).map(p => p[2]).sort((a, b) => a - b);
+        const r = await lire(PEAU(SEUIL_BLEU, 1, toi)), libres = r.R.filter(p => p[4] > 3), rangs = f => libres.filter(f).map(p => p[2]).sort((a, b) => a - b);
         const dire1 = l => ({ pixels: l.length, median: quantile(l, 0.5), q90: quantile(l, 0.9), q95: quantile(l, 0.95), q98: quantile(l, 0.98), q99: quantile(l, 0.99), max: l.at(-1) ?? null });
-        dire({ mode, scene: s.nom, ecran: taille.join('x'), palier: k, echelle: +r.c.echelle.toFixed(2), cellules: r.cellules, tout: dire1(rangs(() => true)), fil: dire1(rangs(p => p[3] <= 2)), masse: dire1(rangs(p => p[3] >= 5)) });
+        const horsAimant = libres.filter(p => p[2] > 0.5 + 3 / r.c.echelle).length;
+        dire({ mode, ...(toi ? { qui: 'toi', manques: Math.round(1000 * horsAimant / Math.max(1, libres.length)) / 1000 } : {}), scene: s.nom, ecran: taille.join('x'), palier: k, echelle: +r.c.echelle.toFixed(2), cellules: r.cellules, tout: dire1(rangs(() => true)), fil: dire1(rangs(p => p[3] <= 2)), masse: dire1(rangs(p => p[3] >= 5)) });
         await photo(`peau-${SCENES.indexOf(s)}-${taille[0]}-${k}`);
       }
     }

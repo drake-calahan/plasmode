@@ -32,7 +32,9 @@ test('S1-18 : ordres-s2c1.mjs — les trois tailles du cahier, les ordres du lie
   assert.deepEqual([TAILLES.map(t => [...t]), [...MOYENS]], [[[1400, 966], [823, 707], [369, 905]], ['souris', 'doigt', 'clavier']]);
   assert.deepEqual(SEUILS, { souris: 3, doigt: 4, route: 6, case: 54 });
   const noms = lieu => [...new Set(scenarios(lieu).map(s => s.nom))], communs = ['Appel, toucher la cible', 'Appel, glisser depuis le corps', 'D\'abord, une cible neuve', 'Route de 3 jalons', 'Route de 4 jalons', 'Route de 3 jalons, Maj tenue', 'Route de 4 jalons, Maj tenue', 'D\'abord, une épingle posée', 'Lever, une épingle posée', 'Tab, les épingles par numéro'];
-  assert.deepEqual(noms('detour'), communs); assert.deepEqual(noms('contact'), [...communs, 'Tenir, une place du corps', 'Lame, un trait dans son corps']);
+  // (refondu à la tâche S1-2c3 : Relier et le Cœur ont leurs cases, 158 d, e ; formes d'avant : `communs`, et `[...communs, 'Tenir, une place du corps', 'Lame, un trait dans son corps']`)
+  const relier = ['Relier, deux bras', 'Relier, glisser d\'un bras à l\'autre'];
+  assert.deepEqual(noms('detour'), [...communs, ...relier]); assert.deepEqual(noms('contact'), [...communs, 'Tenir, une place du corps', 'Lame, un trait dans son corps', ...relier, 'Cœur, une cellule du corps']);
   for (const lieu of ['detour', 'contact']) {
     for (const nom of noms(lieu)) if (!/glisser|Maj|Tab/.test(nom)) assert.deepEqual(scenarios(lieu).filter(s => s.nom === nom).map(s => s.moyen), [...MOYENS], `${lieu}, ${nom}`);
     const P = creerPartie(JSON.parse(readFileSync(new URL(`../src/logique/lieux/${lieu}.json`, import.meta.url), 'utf8')), { graine: 1 }); avancerPartie(P, 1);
