@@ -98,6 +98,19 @@ test('161 h, Cœur : un cœur affamé, un flocon tenu plus proche ; jamais si le
   assert.equal(propose(scene.coeur({}, { cible: [60, 52] })), null, 'il marche déjà');
 });
 
+// (vraie page, Premier contact, graine 14, tic 2350) le joueur avait donné l'ordre au tic 2090 ; la trame ne porte que la marche de la faim, et
+// l'écran proposait de rapprocher un cœur qui y allait
+test('161 h, Cœur : un cœur qui marche déjà, sur ton ordre, ne se propose pas, ni celui à qui l\'ordre vient d\'être donné ; arrêté plus d\'un pouls et toujours affamé, si', () => {
+  const vers = x => ({ corps: BRAS, etrangers: [], epingles: [], structures: [], gisements: [flocon(76, 52)], coeurs: [{ ...COEUR, faim: 4, x }] });
+  const partie = () => { const b = scene.coeur(), P = creerPropositions({ notions: TOUT }); return { P, lire(x, n, etat = REPOS) { let id = null; for (let k = 0; k < n; k++) { b.trame(vers(x), null, 5); P.trame(b.vue, b.vue.tic / 10, { etat }); id = P.proposition()?.id ?? id; } return id; } }; };
+  let { lire } = partie(); assert.equal(lire(52, 1), null);
+  for (let x = 53; x <= 60; x++) assert.equal(lire(x, 12), null, `en marche, à ${x}`);   // affamé, il fait un pas par pouls (coeur.js, rythmePas)
+  assert.equal(lire(60, 6), 'coeur', 'il ne marche plus');
+  // l'ordre donné, son premier pas attend jusqu'à un pouls
+  let q = partie(); q.lire(52, 1, { ...REPOS, arme: 'coeur' }); assert.equal(q.lire(52, 12), null, 'le premier pas n\'est pas fait'); assert.equal(q.lire(52, 6), 'coeur');
+  q = partie(); q.lire(52, 1, { ...REPOS, fantome: { type: 'deplacerCoeur' } }); assert.equal(q.lire(52, 12), null, 'par la feuille du cœur non plus');
+});
+
 test('161 h, D\'abord : deux Appels, le corps ne sert que l\'un', () => {
   const p = proposer(scene.dabord().vue, {}, { notions: TOUT }); assert.deepEqual([p?.id, p?.x, p?.y], ['dabord', 30, 60], 'celui que rien ne sert');
   assert.equal(propose(scene.dabord(ordre(12), ordre(5))), null, 'il sert les deux');
