@@ -89,7 +89,7 @@ export function scenarios(lieu) {
     }, { meneAvant: 60 });
   }
   // (S1-2c3, décisions 158 d, e et 161 d) Relier : deux bras que le corps mené par le Scripté offre alors (bras()) ; par la barre, ou d'un seul glisser
-  const relie = cs => dernier(cs, 'appeler')?.ordre === 'relier', mene = { meneAvant: lieu === 'detour' ? 230 : 150 };
+  const relie = cs => dernier(cs, 'appeler')?.ordre === 'relier', mene = { meneAvant: lieu === 'detour' ? 230 : 150, prendJeton: true };
   ajouter('Relier, deux bras', relie, {
     souris: async m => { const [a, b] = await m.bras(); await m.case('relier'); await m.cible(a); await m.cible(b); }, doigt: async m => { const [a, b] = await m.bras(); await m.case('relier'); await m.cible(a); await m.cible(b); },
     clavier: async m => { const [a, b] = await m.bras(); await m.touche('KeyR'); await m.touche('KeyC'); await m.croix(a); await m.touche('Enter'); await m.croix(b); await m.touche('Enter'); },
@@ -98,16 +98,16 @@ export function scenarios(lieu) {
   if (lieu === 'contact') ajouter('Cœur, une cellule du corps', cs => dernier(cs, 'deplacerCoeur') !== null, {
     souris: async m => { const c = await m.corps(); await m.case('coeur'); await m.cible(c); }, doigt: async m => { const c = await m.corps(); await m.case('coeur'); await m.cible(c); },
     clavier: async m => { const c = await m.corps(); await m.touche('KeyC'); await m.touche('Enter'); await m.touche('Enter'); await m.croix(c); await m.touche('Enter'); },
-  }, mene);
+  }, { meneAvant: mene.meneAvant });
   return l;
 }
 
 /**
  * L'épingle à lever avant de compter, ou null : depuis la décision 162, le Scripté de Premier contact donne ses trois Appels dès l'ouverture, et
  * un ordre neuf ouvrirait « Remplacer quelle épingle ? ». La dernière posée ; aucune si un jeton est libre, si le scénario veut ses épingles
- * (`avant`) ou si la partie se mène d'abord (`meneAvant`).
+ * (`avant`) ou si la partie se mène d'abord (`meneAvant`), sauf pour un ordre qui prend un Appel (`prendJeton` : Relier).
  */
-export const aLever = (s, epingles, libres) => (s.avant || s.meneAvant > 0 || libres > 0 || epingles.length === 0 ? null : Math.max(...epingles.map(e => e.numero)));
+export const aLever = (s, epingles, libres) => (s.avant || (s.meneAvant > 0 && !s.prendJeton) || libres > 0 || epingles.length === 0 ? null : Math.max(...epingles.map(e => e.numero)));
 
 /** Le verdict de S1-18 : `{ depassent, manques, clavier }` — les ordres au-dessus de leur seuil, ceux qui ne sont pas partis, et si le clavier seul les donne tous. */
 export function verdictGestes(releves) {
