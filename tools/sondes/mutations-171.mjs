@@ -56,6 +56,7 @@ const MUTATIONS = [
   ['F2', 'un cœur provisoire ne la garde pas en jeu', OB, 'if (cs[h].cellule >= 0) return false;\n  return true;', 'if (cs[h].cellule >= 0 && cs[h].provisoire !== 1) return false;\n  return true;', fin],
   ['F3', 'le cœur mort efface le choix fait', VE, 'else if (s.coeur && s.choix === null) s.choix', 'else if (s.coeur) s.choix', carte],
   ['F4', 'un cœur jamais lu passe pour mort', VE, 'else if (s.coeur && s.choix === null) s.choix', 'else if (s.choix === null) s.choix', carte],
+  ['F5', 'la campagne croit vivante une Azur sans cœur', 'src/jeu/partie.js', 'if (o.n === 0 || sansCoeur(o)) return', 'if (o.n === 0) return', ['tests/carnet-acte1.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

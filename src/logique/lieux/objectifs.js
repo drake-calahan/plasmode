@@ -102,7 +102,7 @@ function travail(monde) {
 
 // (décision 176 du J3) plus un cœur vivant : le joueur perd ainsi (regle.js), une rivale est vaincue ainsi ; avant, il fallait que toutes ses
 // cellules fondent, et la partie se perdait au temps. Un cœur provisoire compte : c'est tout ce qui lui reste.
-function sansCoeur(org) {
+export function sansCoeur(org) {
   const cs = org.etat.coeurs;
   for (let h = 0; h < cs.length; h++) if (cs[h].cellule >= 0) return false;
   return true;
