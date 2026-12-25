@@ -22,7 +22,7 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 
 const module = () => import('../src/interface/portee-morsure.js');
-const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici';
+const LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici', DELIE = 'Ce bout est délié. Recouds-le d\'abord.';
 // une carte de 24 × 14, le bord en pierre, les lignes données en haut
 const BORD = '#'.repeat(24), carte = lignes => [BORD, ...Array.from({ length: 12 }, (_, k) => `#${(lignes[k] ?? '').padEnd(22, '.')}#`), BORD];
 const vueCarte = (lignes, coeur, { tic = 600, libres = 2, epingles = [] } = {}) => {
@@ -108,7 +108,8 @@ test('164 b : [Appel jusqu\'ici] appelle ton corps sur la cellule libre la plus 
     const f = r.hud().fantome;
     if (f.appelJusquici === undefined) { assert.equal(r.ctl.bouton('appelJusquici'), false, 'au contact, ce bouton n\'existe pas'); continue; }
     dits++;
-    assert.equal(f.texte, LOIN, e.nom);
+    // (refondu, décision 168 b : à 2:37, le bout le plus proche de la cible est délié, et sa peau touche celle d'Azur. Forme d'avant : LOIN pour les quatre)
+    assert.equal(f.texte, e.nom === 'graine 13, 2:37' ? DELIE : LOIN, e.nom);
     const attendu = cibleAppelJusquici(w, c);
     assert.equal(r.ctl.bouton('appelJusquici'), true);
     assert.deepEqual(r.soumis, [{ type: 'appeler', ...attendu }], `${e.nom} : un Appel, pas de Morsure`);
@@ -161,7 +162,6 @@ test('164 b : à l\'écran, les deux boutons dans l\'ordre, assez grands pour un
 // touche pas ici », ce qu'on voit faux ; et la phrase décidée, « Ce bout est délié : il ne mord pas. Recouds-le d'abord. », est fausse par sa
 // moitié : la règle ne lit jamais la liaison au cœur (contact.js, demandeContact), un bout délié mord tant qu'il a du S. L'écran dit donc ce qui
 // est vrai, « Ce bout est délié. Recouds-le d'abord. », jusqu'à ce que le directeur choisisse (docs/v2/s1/lot-164.md).
-const DELIE = 'Ce bout est délié. Recouds-le d\'abord.';
 
 test('D2 (contre-164.md), la règle : un bout délié mord tant qu\'il a du S — l\'écran ne peut pas dire « il ne mord pas »', () => {
   const jouer = (mord, phi) => {
@@ -188,7 +188,13 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
   const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
   const cas = [
     ['un bout délié la touche, ton corps est loin', ['', '1111...1122222'], [1, 2], [10, 2], DELIE],
-    ['un bout délié à une cellule d\'elle : personne ne la touche', ['', '1111...11.2222'], [1, 2], [11, 2], LOIN],
+    // (refondu : la décision dit « touchée à l'image ». Deux peaux se touchent à l'écran à PORTEE_PEAU cellules l'une de l'autre, 2,25, une cellule
+    // libre entre elles. Forme d'avant : « un bout délié à une cellule d'elle : personne ne la touche », LOIN : l'aperçu contredisait l'image)
+    ['un bout délié à une cellule d\'elle : à l\'image, il la touche', ['', '1111...11.2222'], [1, 2], [11, 2], DELIE],
+    ['un bout délié à un pas de cavalier d\'elle, comme à 2:37', ['', '1111....2222', '......1'], [1, 2], [9, 2], DELIE],
+    ['un bout délié à deux cellules d\'elle : rien ne la touche', ['', '1111..11..2222'], [1, 2], [11, 2], LOIN],
+    ['une pierre entre le bout délié et elle', ['........#', '1111..11#2222', '........#'], [1, 2], [10, 2], LOIN],
+    ['ton corps en est aussi près que le bout délié', ['', '1111.2222', '', '......1'], [1, 2], [6, 2], LOIN],
     ['un bout délié la touche, mais loin du chemin de la Morsure', ['1111.22222222', '............2', '............2', '............2', '............2', '...........12', '...........11'], [1, 1], [6, 1], LOIN],
     ['un bout délié par le coin que la pierre ferme', ['', '1111.11.', '.......1#', '.......#2222'], [1, 2], [9, 4], LOIN],
     ['sans un cœur, tout est délié', ['', '11112222'], null, [5, 2], DELIE],
@@ -204,5 +210,5 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
   // la question « Remplacer quelle épingle ? » le dit aussi, avant qu'il en lève une
   const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }], q = (l, x) => questionDe(vueCarte(l, [1, 2], { libres: 0, epingles }), mordre(x, 2), undefined).annonce;
   assert.equal(q(cas[0][1], 10), 'Ce bout est délié. Recouds-le d\'abord. · jeton libre dans 1 pouls');
-  assert.ok(q(cas[1][1], 11).startsWith(LOIN));
+  assert.ok(q(cas[1][1], 11).startsWith(DELIE)); assert.ok(q(cas[3][1], 11).startsWith(LOIN));
 });
