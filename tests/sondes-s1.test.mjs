@@ -368,7 +368,7 @@ test('fumée : tools/sondes/mutations-171.mjs (Azur voit venir, décision 171) p
   const r = noeud(['tools/sondes/mutations-171.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('A', 14), ...rangs('C', 5), ...rangs('D', 5), ...rangs('E', 8)]);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 14), ...rangs('C', 5), ...rangs('D', 5), ...rangs('E', 8), ...rangs('F', 4)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-171.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

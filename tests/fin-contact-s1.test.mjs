@@ -22,12 +22,13 @@ const T = prendreTrame(P), VUE = creerLecteur().lire(T.buffer.slice(0)); rendreT
 // et « Azur a toujours gardé un flocon. » pour une Azur jamais privée : la carte compte maintenant les flocons qui l'ont nourrie, champ 51)
 const POUR_GAGNER = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
 const JAMAIS = 'Azur a mangé jusqu\'au bout, sur un seul flocon.';
-/** Une trame : Azur (organisme 2) vue, son compte de pas `k`, assiégée ou non, et les événements du tic. */
-function trame({ k = 0, siege = true, reste = 40, ev = [], pas = MERCI.pas }) {
+/** Une trame : Azur (organisme 2) vue, son compte de pas `k`, assiégée ou non, et les événements du tic ; `coeur` : son cœur au champ 51 (−1 : aucun). */
+function trame({ k = 0, siege = true, reste = 40, ev = [], pas = MERCI.pas, coeur }) {
   const v = {}; for (const [c, x] of Object.entries(VUE)) v[c] = ArrayBuffer.isView(x) ? x.slice() : x;
   const b = F.SO_LARGEUR; v.souches.fill(0, b, 2 * b);
   v.souches[b + F.SO_NUMERO] = 2; v.souches[b + F.SO_SOUCHE] = F.SOUCHE_AZUR; v.souches[b + F.SO_ETAT] = F.SO_VIVANT; v.souches[b + F.SO_CELLULES] = reste;
   v.voies[F.VO_PRESSION] = k; v.voies[F.VO_PAS] = pas; v.voies[F.VO_RESTE] = reste; v.voies[F.VO_SIEGE] = siege ? F.VO_ASSIEGEE : 0;
+  if (coeur !== undefined) v.vivres[F.VI_COEUR] = coeur;
   v.evenements.fill(0);
   ev.forEach(([type, a1, a2, a3 = 0], r) => { const o = r * F.EV_LARGEUR; v.evenements[o + F.EV_TYPE] = F.EVENEMENTS[type]; v.evenements[o + F.EV_A1] = a1; v.evenements[o + F.EV_A2] = a2; v.evenements[o + F.EV_A3] = a3; });
   return v;
@@ -86,6 +87,20 @@ test('160 (j) : la carte de victoire dit pourquoi Azur était à merci — sans 
   assert.equal(l([...suite(true), { k: 0, reste: 0, ev: [['organismeMort', 2, 0]] }]), 'Azur n\'a plus de cellule.');
   // un compte que l'écran n'a pas vu mené au bout : aucune voie inventée
   assert.equal(l([{ k: 3 }, { ...choix('epargne'), k: 3 }]), 'Tu as épargné Azur.');
+});
+
+// Décision 176 (§ 0.58) : le dernier cœur d'Azur mort, le joueur a gagné, qu'il ait eu le temps de choisir ou non. La carte le dit, avec ses mots à elle.
+test('décision 176 : le cœur d\'Azur mort sans choix, la carte de victoire le dit, et ce qui a compté si elle mourait de faim ; ni « épargnée », ni « dévorée »', () => {
+  const l = trames => carte('objectif', trames).lignes, suite = siege => [1, 2, 3, 4, 5, 6].map(k => ({ k, siege })), coeur = (c, t = {}) => ({ ...t, coeur: c });
+  const mort = { k: 0, siege: false, ev: [['merciLeve', -1, 2]], coeur: -1 };
+  assert.deepEqual(l([...suite(true).map(t => coeur(0, t)), mort]), ['Le dernier cœur d\'Azur est mort.', COMPTE]);
+  assert.deepEqual(l([...suite(false).map(t => coeur(0, t)), mort]), ['Le dernier cœur d\'Azur est mort.'], 'pressé, pas affamé : rien de plus');
+  assert.deepEqual(l([coeur(0, { k: 1 }), { k: 0, siege: false, coeur: -1 }]).slice(0, 1), ['Le dernier cœur d\'Azur est mort.'], 'sans avoir été à merci');
+  // dévorée, son cœur part avec elle : le choix passe devant ; plus une cellule : la ligne d'avant
+  assert.equal(l([...suite(true).map(t => coeur(0, t)), { k: 6, ev: [['devore', 2, F.JOUEUR]], coeur: -1 }])[0], 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as dévorée.');
+  assert.equal(l([coeur(0), { k: 0, reste: 0, ev: [['organismeMort', 2, 0]], coeur: -1 }])[0], 'Azur n\'a plus de cellule.');
+  // jamais un cœur lu au champ 51 (une trame d'avant, un lieu sans `conduite`) : rien n'est inventé
+  assert.equal(l([{ k: 0, coeur: -1 }])[0], 'Azur n\'a plus de cellule.');
 });
 
 test('159 (b) : une victoire et un lieu sans suivi gardent leurs lignes', () => {
