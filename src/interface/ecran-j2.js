@@ -17,6 +17,8 @@ import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGE
 export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
+import { creerMots } from './etiquettes.js';
+import { HAUT_ANNONCE } from './annonces.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
@@ -178,6 +180,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;justify-content:flex-end;background:rgba(18,16,12,0.92);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
   fantomeTexte.style.cssText = 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line';
+  // (décision 164 b) [Appel jusqu'ici] passe d'abord quand la Morsure ne toucherait pas la rivale ; caché sinon
+  const jusquici = bouton('action', 'appelJusquici', fantome, texteBouton('appelJusquici'), () => controle.bouton('appelJusquici'));
+  jusquici.hidden = true;
   const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);
@@ -299,11 +304,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   }
   // (lot U1a, U1-1) la police et la hauteur des étiquettes à l'échelle de l'écran (refaites quand la disposition change)
   // (lot I4) `ton` : la couleur du texte (le ton d'alerte du Front commun), COULEURS.texte sinon
+  const mots = creerMots();   // (163 c) les mots de la dernière image, que le contrôle lit
   let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
-  function etiquette(t, x, y, ton = COULEURS.texte) {
+  // (décision 163 c) `genre`, `o` : ce que nomme le mot, pour le toucher (etiquettes.js)
+  function etiquette(t, x, y, ton, genre, o) {
     if (d.e !== echelleEtiquette) { echelleEtiquette = d.e; policeEtiquette = `${Math.round(14 * d.e)}px system-ui, sans-serif`; hauteurEtiquette = Math.round(18 * d.e); }
     const l = Math.round(largeurTexte(t) * d.e);
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);
+    mots.noter(genre, t, x, y, l, hauteurEtiquette, o);
     ctx.fillStyle = ton; ctx.font = policeEtiquette; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
   }
   function dessiner(vue, camera, etat, solidite, besoins, traces) {
@@ -313,7 +321,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     ctx = toile.getContext ? toile.getContext('2d') : null;
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, L, H);
+    ctx.clearRect(0, 0, L, H); mots.vider();
     const ech = camera.echelle;
     // le fantôme (champ 22, bits 0 à 2) et l'aperçu d'une carte (bits 3 à 10 : 2 bits par arête, 1 hausse, 2 baisse)
     const F = vue.fantome;
@@ -376,7 +384,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       }
     }
     // (lot I4, J3-87) le Front commun d'une rivale en contact, en 14 px au-dessus du contact ; alerte au ton de la menace
-    if (S2.frontCommun) etiquette(S2.frontCommun.texte, S2.frontCommun.x, S2.frontCommun.y, S2.frontCommun.alerte ? COULEURS.menace : COULEURS.texte);
+    if (S2.frontCommun) etiquette(S2.frontCommun.texte, S2.frontCommun.x, S2.frontCommun.y, S2.frontCommun.alerte ? COULEURS.menace : COULEURS.texte, 'frontCommun', null);
     optionsCouches.solidite = solidite; optionsCouches.echelle = d.e;
     const C = couchesJ2(vue, etat, camera, optionsCouches);
     for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); cicatrice(c); }
@@ -384,9 +392,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (C.solidite) {
       for (const t of C.solidite.territoires) traits(t.segments, COULEURS.souches[t.org] ?? COULEURS.solidite, t.trait, PLEIN);
       for (const c of C.solidite.contours) traits(c.segments, COULEURS.solidite, 2, c.plein ? PLEIN : TIRETS);
-      for (const t of C.solidite.tombe) etiquette(t.texte, t.x, t.y);
-      for (const a of C.solidite.autres) etiquette(a.nom, a.x, a.y);
-      if (C.solidite.fragilite) etiquette(C.solidite.fragilite, L / 2, d.places.carnet ? d.places.carnet.y - 14 : H - 80);
+      for (const t of C.solidite.tombe) etiquette(t.texte, t.x, t.y, COULEURS.texte, 'tombe', null);
+      for (const a of C.solidite.autres) etiquette(a.nom, a.x, a.y, COULEURS.texte, 'structureAutre', a);
+      if (C.solidite.fragilite) etiquette(C.solidite.fragilite, L / 2, d.places.carnet ? d.places.carnet.y - 14 : H - 80, COULEURS.texte, 'fragilite', null);
     }
     // (lot U1a, U1-4) les menaces : cercles de 30 px × e au moins, liserés noirs, tirets rouges, plaque « ✂ Scalpel 2:59 »
     for (const m of C.menaces) tracerMenace(ctx, m, d.e, largeurTexte);
@@ -394,9 +402,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
       // (lot I4, § 2.3) la pastille du Troc proposé : un anneau de la souche autour de l'épingle
       if (e.pastille) { ctx.strokeStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
-      if (e.texte) etiquette(e.texte, e.x, e.y - 18);
+      if (e.texte) etiquette(e.texte, e.x, e.y - HAUT_ANNONCE, COULEURS.texte, 'intention', e);
     }
-    for (const q of C.poussees) etiquette(q.texte, q.x, q.y);
+    for (const q of C.poussees) etiquette(q.texte, q.x, q.y, COULEURS.texte, 'poussee', q);
     ctx.setLineDash(PLEIN);
   }
 
@@ -509,6 +517,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const B = m.boutons ?? BOUTONS_AUCUN;
     montrer(pouls, B.pouls); montrer(lame, B.lame);
     if (armee !== !!B.lameArmee) { armee = !!B.lameArmee; motLame(); }
+    attribut(hud, 'data-lame', B.lameArmee ? '1' : '0');   // (163 d) la Lame armée, les panneaux de texte laissent passer le trait (hud.js, STYLE_HUD)
     attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false');
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
@@ -595,6 +604,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       // (sprint S1, lot S1-1d, § 3.3 point 5) l'acte, ses termes nommés, qui meurt, l'Humeur et le jeton (texteFantome de hud.js).
       // Avant, écrit ici : « Morsure · + 23 − 8 … · 8 meurent · 3 tombent », « Épargner · Fantôme 40 % » (lot V1, M2)
       texte(fantomeTexte, m.fantome.texte);
+      // (164 b) au portrait, les deux boutons l'un sous l'autre (48 px chacun), le texte à leur gauche sur les deux rangs
+      const loin = m.fantome.appelJusquici !== undefined, forme = loin && d.portrait ? 'grid' : 'flex';
+      montrer(jusquici, loin); texte(confirmer, m.fantome.confirmer);
+      if (fantome.style.display !== forme) {
+        fantome.style.display = forme;
+        fantome.style.gridTemplate = forme === 'grid' ? '48px 48px / minmax(0, 1fr) auto' : ''; fantome.style.gridAutoFlow = forme === 'grid' ? 'column' : ''; fantomeTexte.style.gridRow = forme === 'grid' ? '1 / 3' : '';
+        fantome.style.rowGap = forme === 'grid' ? '0' : '';
+      }
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel
@@ -803,5 +820,5 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(aide, [h, lignes, boutons]);
     cacher(); montrer(aide, true); montree = 'aide';
   }
-  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, carteMontree: () => montree, disposition: () => d };
+  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, mots: () => mots.liste, carteMontree: () => montree, disposition: () => d };
 }

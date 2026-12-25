@@ -10,7 +10,7 @@ import {
   OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
-  IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, TYPE_MORSURE,
+  IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, TYPE_MORSURE,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
 import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou } from './vue-ecran.js';
@@ -80,8 +80,9 @@ export function creerRessenti() {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
       if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
         ticRupture = t;
-        modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3), t0: t });
-        if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3) }); }
+        const souche = a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0;   // (décision 163 g)
+        modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3, souche), t0: t });
+        if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3, souche) }); }
       } else if ((type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0) {
         const x = a3 % W, y = (a3 - x) / W;
         let c = null;
@@ -149,6 +150,12 @@ export function creerRessenti() {
   function leverSorts(vue) {
     const T = vue.intentionsAutres, annonce = o => { for (let r = 0; r < IA_LIGNES; r++) if (T[r * IA_LARGEUR] === o.org && T[r * IA_LARGEUR + 1] === GENRES_INTENTION.sort) return true; return false; };
     if (sansSorts(annonce)) annonces.push({ cle: 'sort.leve', texte: SORT_LEVE });
+  }
+  // (décision 163 g) la souche d'une rivale qui touche la cellule i, morte au contact : la première des 8 voisines ; 0 si l'écran n'en montre pas
+  function soucheAutour(vue, i) {
+    const P = vue.proprio, W = vue.W;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = P[i + dy * W + dx]; if (o > JOUEUR && o <= SO_LIGNES) return soucheDe(vue, o); }
+    return 0;
   }
   const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE]; return SOUCHE_AZUR; };
   // une rivale que le joueur a vue et qui n'a plus une cellule : une croix là où était la dernière, une fois. Dévorée ou épargnée par
@@ -361,14 +368,16 @@ const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(
  * (Décision 155 e) `options.evites` : les épingles posées ou qui partent et les flocons, en boîtes centrées ; un mot qui n'est pas
  * celui d'une épingle prend d'abord une place qui n'en couvre aucune. L'étiquette d'un combat se pose hors de sa boîte ; sans
  * place, elle se dit en court.
+ * (Décision 164 d) `options.annonces` : les mots des épingles des rivales, tracés par l'autre toile (annonces.js) ; ils passent toujours.
  */
-export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null, evites = [] } = {}) {
+export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null, evites = [], annonces = [] } = {}) {
   const e = echelle > 1 ? echelle : 1, h = Math.round(18 * e), L = camera.largeurEcran, H = camera.hauteurEcran, ech = camera.echelle;
   const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], etiquettes: [], cachees: 0 };
   const P = (x, y) => versEcran(x, y);
   const libre = o => {
     if (o.x - o.l / 2 < 0 || o.x + o.l / 2 > L || o.y - o.h / 2 < 0 || o.y + o.h / 2 > H) return false;
     for (let k = 0; k < nFortes; k++) if (coupent(o, fortes[k])) return false;
+    for (const a of annonces) if (coupent(o, a)) return false;
     for (const b of bandeau) if (o.x + o.l / 2 > b.x && o.x - o.l / 2 < b.x + b.l && o.y + o.h / 2 > b.y && o.y - o.h / 2 < b.y + b.h) return false;
     for (const q of s.etiquettes) if (coupent(o, q)) return false;
     return true;
@@ -377,11 +386,11 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   const surEpingle = o => m.services.some(q => { const p = P(q.x1, q.y1); return Math.abs(o.x - p.x) < o.l / 2 + RAYON_TETE && o.y + o.h / 2 > p.y - SOMMET_EPINGLE && o.y - o.h / 2 < p.y; });
   const couvre = o => evites.some(q => coupent(o, q));
   // `boite` : ce qu'elle désigne quand c'est plus qu'un point (un combat) ; `court` : son texte à l'étroit
-  const etiquette = (genre, texte, p, r, alerte = false, tour = false, boite = null, court = null) => {
+  const etiquette = (genre, texte, p, r, alerte = false, tour = false, boite = null, court = null, lieu = p) => {   // `lieu` (163 c) : ce que le mot nomme
     if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H) return;
     const propre = genre === 'service' || genre === 'usure';
     for (const large of propre ? [true] : [false, true]) for (const t of court === null ? [texte] : [texte, court]) {
-      const o = { genre, texte: t, x: 0, y: 0, l: mesurer(t), h, alerte };
+      const o = { genre, texte: t, x: 0, y: 0, l: mesurer(t), h, alerte, ax: lieu.x, ay: lieu.y };
       const haut = (boite ? p.y - boite.y0 : r) + h / 2 + ECART_TEXTE, bas = (boite ? boite.y1 - p.y : r) + h / 2 + ECART_TEXTE;
       const droite = (boite ? boite.x1 - p.x : r) + o.l / 2 + ECART_TEXTE, gauche = (boite ? p.x - boite.x0 : r) + o.l / 2 + ECART_TEXTE;
       const places = [[0, -haut], [0, bas], [droite, 0], [-gauche, 0], [0, -haut - h], [0, bas + h], [droite, -h], [-gauche, -h], [droite, h], [-gauche, h]];
@@ -396,7 +405,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   };
   // le mot d'une épingle, au-dessus de sa tête (154 d) ; dans l'anneau de l'Objectif, autour de lui
   const epingle = (genre, texte, p, alerte) => {
-    if (anneau !== null && Math.hypot(p.x - anneau.x, p.y - anneau.y) < anneau.r) etiquette(genre, texte, anneau, anneau.r, alerte, true);
+    if (anneau !== null && Math.hypot(p.x - anneau.x, p.y - anneau.y) < anneau.r) etiquette(genre, texte, anneau, anneau.r, alerte, true, null, null, p);
     else etiquette(genre, texte, p, Math.max(14, 8 * e), alerte);
   };
   for (const o of m.services) {

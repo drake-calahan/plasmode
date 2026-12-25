@@ -1,5 +1,5 @@
 // Décision 162 (e), (f) et (g) du J3 (cahier, § 0.44) : à Premier contact, l'écran dit où en est le cœur d'Azur, comment finissent ses
-// annonces, et pourquoi attendre échoue. Thomas (21/12) : « contre azure la victoire ne se declanche pas ou alors les conditions ne sont
+// annonces, et pourquoi attendre échoue. Le joueur (21/12) : « contre azure la victoire ne se declanche pas ou alors les conditions ne sont
 // pas clair » ; le coordinateur (24/12) : le joueur doit comprendre pourquoi attendre ne marche plus.
 // Mutations qui doivent faire échouer un essai : l'anneau laissé au milieu de son corps, ou posé sur un cœur pas encore vu ; la condition
 // sans le moyen (« 6 s de suite ») ; la faim lue du reste et non du champ ; le compte tu pendant qu'on presse son cœur ; « vient manger
@@ -145,7 +145,10 @@ test('162 (f) : une annonce d\'Azur qui n\'a pas lieu dit « … parée » 3 s �
 });
 
 test('162 (g) : la première faim d\'Azur, une fois, au carnet de Premier contact : ce qui vient, et les trois façons de répondre', () => {
-  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.';
+  // (refondu à la décision 163 f : tranchée, elle a faim dès sa coupe, d'un flocon encore plein, et revient vers lui. Forme d'avant : « TEXTE =
+  // 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.' », fausse à la
+  // graine 14 du quatrième joueur neuf, à 2:57, juste après sa coupe.)
+  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.';
   assert.ok(ligne); assert.equal(ligne.voix, 'conseil'); assert.equal(texteLigne(ligne, {}), TEXTE); conforme(TEXTE);
   const jouer = (lieu, faims) => {
     const c = creerCarnetActe1({ lieu });

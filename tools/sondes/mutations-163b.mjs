@@ -1,0 +1,122 @@
+// PLASMODE v2 — les mutations de la décision 163, points f à k (docs/v2/s1/lot-163b.md) : les vivres d'Azur comptés à son cœur (F,
+// rivales/rivale.js), l'usure au contact (G), le flocon de plus et la barre de l'objectif (H), le lambeau éteint (I), ce qui a compté à la
+// carte de fin (J), « Cœur affamé » (K). Sur le modèle de mutations-162.mjs.
+//
+// Usage : node tools/sondes/mutations-163b.mjs <copie> [--json] [--seules=F1,H2,…]
+//         node tools/sondes/mutations-163b.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Code 1 si un motif manque ou se répète, ou si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
+
+const RI = 'src/logique/rivales/rivale.js', CT = 'src/logique/contact.js', TA = 'src/logique/trame.js';
+const VI = 'src/interface/vivres-azur.js', CP = 'src/interface/ce-qui-a-compte.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', RS = 'src/interface/ressenti.js';
+const TR = 'src/interface/textes/ressenti.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js', PR = 'src/jeu/principal.js', PE = 'src/v2/peau.js', VE = 'src/interface/vue-ecran.js';
+const vivres = ['tests/vivres-coeur-163.test.mjs'], usure = ['tests/usure-163.test.mjs'], barre = ['tests/vivres-azur-163.test.mjs'];
+const lambeau = ['tests/lambeau-163.test.mjs'], compter = ['tests/compte-163.test.mjs'], faim = ['tests/coeur-faim-163.test.mjs'];
+const MUTATIONS = [
+  // [id, nom, fichier, motif, remplacement, essais]
+  ['F1', 'le lambeau tranché compte encore dans ses vivres', RI, 'if (corps !== 0 && etiquettes[i] !== 0 && etiquettes[i] !== corps) continue;', '', vivres],
+  ['F2', 'le mieux nourri de ses cœurs compte', RI, 'if (!vu || v < moins)', 'if (!vu || v > moins)', vivres],
+  ['F3', 'le flocon où elle n\'a plus qu\'un lambeau reste le sien', RI, 'sousElle(monde, f, o, corps) > CONDUITE.bouchee', 'sousElle(monde, f, o, 0) > CONDUITE.bouchee', vivres],
+  ['F4', 'sa faim compte ses lambeaux', RI, 'if (reglee) affamer(monde, org, T, corps);', 'if (reglee) affamer(monde, org, T, 0);', vivres],
+  ['F5', 'la règle neuve dans tous les lieux', RI, 'monde.etatJ2.lieu.conduite === 1', 'true', vivres],
+  ['F6', 'une cellule pas encore étiquetée ne compte plus dans ses vivres', RI, 'etiquettes[i] !== 0 && etiquettes[i] !== corps', 'etiquettes[i] !== corps', vivres],
+  ['G1', 'toute mort au contact est une Morsure (forme d\'avant)', CT, 'return morsure === 1 ? CAUSES_RUPTURE.morsure : CAUSES_RUPTURE.usure;', 'return CAUSES_RUPTURE.morsure;', usure],
+  ['G2', 'toute mort au contact est une usure', CT, 'return morsure === 1 ? CAUSES_RUPTURE.morsure : CAUSES_RUPTURE.usure;', 'return CAUSES_RUPTURE.usure;', usure],
+  ['G3', 'la Morsure se cherche à 7 cellules', CT, 'export const MORSURE_PRES = 6;', 'export const MORSURE_PRES = 7;', usure],
+  ['G4', 'la Morsure se cherche chez le joueur, pas chez la rivale', CT, 'for (let o = 2; o < O.length; o++) {\n    const I = O[o].etat.intentions;', 'for (let o = 1; o < 2; o++) {\n    const I = O[o].etat.intentions;', usure],
+  ['G5', 'une Morsure sur une autre rivale est la cause', CT, 'I[a].type === TYPE_MORSURE && I[a].cible === 1 && dx', 'I[a].type === TYPE_MORSURE && dx', usure],
+  ['G6', 'un Appel de la rivale est la cause', CT, 'I[a].type === TYPE_MORSURE && I[a].cible === 1 && dx', 'dx', usure],
+  ['G7', 'l\'usure ne nomme plus la rivale', RS, 'a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0', '0', usure],
+  ['G8', 'une Morsure à plus de 6 cellules à l\'ouest est la cause', CT, 'dx >= -MORSURE_PRES && ', '', usure],
+  ['G9', 'une Morsure à plus de 6 cellules au nord est la cause', CT, ' && dy >= -MORSURE_PRES', '', usure],
+  ['H1', 'la barre ne montre que le compte', VI, 'return haut > 0 ? Math.round(', 'return false ? Math.round(', barre],
+  ['H2', 'le plus haut oublié d\'une trame à l\'autre', VI, 'if (reste > s.haut) s.haut = reste;', 's.haut = reste;', barre],
+  ['H3', 'son premier repas dit comme un flocon de plus', VI, 'if (neufs !== 0 && s.vus !== 0 &&', 'if (neufs !== 0 &&', barre],
+  ['H4', 'un flocon repris écrit la ligne du carnet', VI, 'if ((neufs & ~s.vus) !== 0) s.autre = true;', 's.autre = true;', barre],
+  ['H5', 'le flocon d\'un autre cœur dit de plus', VI, '&& M[VI_COEUR] === s.coeur) {', ') {', barre],
+  ['H6', 'le flocon de plus dit plus de 6 s', VI, 'export const DUREE_DE_PLUS = 60;', 'export const DUREE_DE_PLUS = 90;', barre],
+  ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0 || !vientDeTrouver', 'if (!vientDeTrouver', barre],
+  ['H8', 'la couleur d\'alerte tue', HU, "attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');", "attribut(obCondition, 'data-alerte', '0');", barre],
+  ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur };', 'placeLigne: null };', barre],
+  ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.flocons & s.deplus) !== 0;', ';', barre],
+  ['H11', 'une partie recommencée se souvient des flocons d\'avant', VI, 's.flocons = 0; s.vus = 0; s.deplus = 0;', 's.flocons = 0; s.deplus = 0;', barre],
+  ['I1', 'le lambeau éteint dans tous les lieux', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) return;\n  if (org !== null) eteindre', 'if (az !== null && org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n  if (az === null || monde.etatJ2.lieu.conduite !== 1) return;\n  if (org !== null) eteindre', lambeau],
+  ['I2', 'une cellule cachée du lambeau marquée', TA, 'tDelie[i] >= 0 && revele[i] === 1', 'tDelie[i] >= 0', lambeau],
+  ['I3', 'son corps relié éteint aussi', TA, 'tDelie[i] >= 0 && revele[i] === 1', 'revele[i] === 1', lambeau],
+  ['I4', 'les cellules du joueur éteintes à sa place', TA, 'eteindreLambeaux(az.liste, az.n,', 'eteindreLambeaux(org.liste, org.n,', lambeau],
+  ['I5', 'le bord et les fils minces du lambeau restent vifs', PE, '    if (sat) this._eteindre(alive, sat, nl);\n', '', lambeau],
+  ['I6', 'le bord de tout corps s\'éteint', PE, 'if (!(sat[i] < 0)) continue;', '', lambeau],
+  ['I7', 'l\'anneau « Azur » se pose sur le lambeau éteint (forme d\'avant)', VE, 'const i = milieuDe(vue, org, true);', 'const i = milieuDe(vue, org, false);', lambeau],
+  ['I8', 'le bord d\'un bras vivant d\'Azur s\'éteint avec le lambeau', PE, 'if (!nourrie) tc[4 * j + 2] = 0;', 'tc[4 * j + 2] = 0;', lambeau],
+  ['I9', 'le bord du joueur s\'éteint avec le lambeau', PE, 'fo[4 * j] !== o || ', '', lambeau],
+  ['I10', 'le joueur nourrit le bord du lambeau', PE, 'if (alive[q * W + p] === o && sat[q * W + p] >= 0)', 'if (alive[q * W + p] && sat[q * W + p] >= 0)', lambeau],
+  ['J1', 'la dernière baisse au lieu de la plus forte', CP, '&& baisse > s.baisse && (coupe', '&& (coupe', compter],
+  ['J2', 'une baisse sans coupe ni Morsure attribuée au joueur', CP, "&& (coupe || (s.mort >= 0 && tic - s.mort <= DELAI_CORPS))) {", ') {', compter],
+  ['J3', 'ce qu\'elle mange attribué à une coupe', CP, 'baisse > mangeAuPlus(s.flocons, tic - s.tic) && ', '', compter],
+  ['J4', 'une Morsure loin de la mort', CP, 'const PORTEE = 6, MAX', 'const PORTEE = 9, MAX', compter],
+  ['J5', 'un flocon tenu qu\'elle ne vise pas', CP, '&& dx * dx + dy * dy <= rayon * rayon) s.vises', ') s.vises', compter],
+  ['J6', 'la ligne dite d\'un autre lieu', FI, "parLaFaim = lieu === 'contact' && aMerci", 'parLaFaim = aMerci', compter],
+  ['J7', 'une coupe d\'avant la première trame a une heure', CP, 'if (s.tic >= 0) s.coupe = vue.tic;', 's.coupe = vue.tic;', compter],
+  ['J8', 'la page ne suit plus ce qui a compté', VE, 'suivreVivres(vue, s.vivres); suivreCompte(vue, s.compte);', 'suivreVivres(vue, s.vivres);', compter],
+  ['J9', 'la marque dit « gagné sans couper ton corps » (forme d\'avant)', TR, "'sans coupe dans ton propre corps'", "'gagné sans couper ton corps'", compter],
+  ['J10', 'la ligne dite d\'une victoire en pressant son cœur (forme d\'avant)', FI, 'aMerci(choix, azur) && azur.siege;', 'aMerci(choix, azur);', compter],
+  ['J11', 'la ligne dite d\'Azur sans plus une cellule', FI, 'aMerci(choix, azur) && azur.siege;', 'azur !== null && azur.siege;', compter],
+  ['J12', 'une baisse de moins de 100 S tue (forme d\'avant)', CP, 'if (baisse > mangeAuPlus(', 'if (baisse >= 100 && baisse > mangeAuPlus(', compter],
+  ['J13', 'un autre cœur, moins nourri, pris pour une baisse (forme d\'avant)', CP, 'M[VI_COEUR] === s.coeur ? s.reste - reste : 0', 's.reste >= 0 ? s.reste - reste : 0', compter],
+  ['J14', 'la baisse lue avant la coupe de la même trame', CP, 'coupe = s.coupe >= 0 && tic - s.coupe', 'coupe = s.coupe >= 0 && tic > s.coupe && tic - s.coupe', compter],
+  ['J15', 'une partie recommencée garde les flocons qu\'elle visait', CP, 's.parMorsure = false; s.vises = 0;', 's.parMorsure = false;', compter],
+  ['J16', 'la cause cherchée 26 tics en arrière', CP, 'const DELAI_CORPS = 10;', 'const DELAI_CORPS = 26;', compter],
+  ['J17', 'la cause cherchée 9 tics en arrière', CP, 'const DELAI_CORPS = 10;', 'const DELAI_CORPS = 9;', compter],
+  ['J18', 'ce qu\'elle mange compté d\'un seul flocon', CP, 'return APPETIT * n * tics;', 'return APPETIT * tics;', compter],
+  ['J19', 'ce qu\'elle mange compté d\'un seul tic', CP, 'return APPETIT * n * tics;', 'return APPETIT * n;', compter],
+  ['K1', '« Cœur affamé » malgré un Trésor', EV, '!(tresor >= 0.5) && !(surplus >= 0.5)', '!(surplus >= 0.5)', faim],
+  ['K2', '« Cœur affamé » malgré un corps qui gagne', EV, '!(tresor >= 0.5) && !(surplus >= 0.5)', '!(tresor >= 0.5)', faim],
+  ['K3', 'l\'étiquette au cœur ne lit ni l\'un ni l\'autre (forme d\'avant)', LE, ': affame ? TEXTE_FAIM : TEXTE_CHERCHE;', ': TEXTE_FAIM;', faim],
+  ['K4', 'la feuille ne lit que le gain (forme d\'avant)', EV, 'faim >= 3 && aFaim(t, surplus)', 'faim >= 3 && !(rnd(surplus) > 0)', faim],
+  ['K5', 'l\'étiquette reste sur le bouton qu\'elle couvre', LE, 'if (a > 0 && !f.trait) glisser(f, eviter, camera.largeurEcran);', '', ['tests/lentilles.test.mjs', 'tests/coeur-155.test.mjs', 'tests/chevauchements-u1.test.mjs', ...faim]],
+  ['K6', 'l\'étiquette sort de l\'écran', LE, 'f.x = x >= 0 && x < demi ? demi : x <= L && x > L - demi ? L - demi : x;', 'f.x = x;', faim],
+  ['K7', 'l\'étiquette d\'un cœur hors de la vue collée au bord', LE, 'f.x = x >= 0 && x < demi ? demi :', 'f.x = x < demi ? demi :', faim],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-163b.mjs <copie> [--json] [--seules=F1,H2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-163b : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
+    continue;
+  }
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);

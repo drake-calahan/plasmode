@@ -49,6 +49,11 @@ export const texteGeste = message => (message ? MESSAGES_GESTE[message.cle] ?? n
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
 
 const C = COMMANDES, R = RAISONS;
+/**
+ * (Décision 163 b, e) Les refus que l'écran dit sans que la logique les connaisse : un ordre qui ne changerait rien. `seul` : [D'abord]
+ * sur le seul Appel posé ; `couvert` + la souche de la rivale (2 à 4) : [Appel au flocon] sans une cellule libre.
+ */
+export const REFUS_ECRAN = gele({ seul: 100, couvert: 110 });
 // (contre-s1-1d.md, m1) le seuil est celui du lieu : 5 S à l'acte I, 1 S à Carmin et au Dédale (poussee.js, tresorMinPoussee)
 const tresorBas = seuil => `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`;
 // (décision 154 f) un Appel dont la cible est déjà couverte
@@ -62,7 +67,7 @@ const REMEDES = {
     [R.notionFermee]: 'Pas encore dans ce lieu : ce geste s\'ouvre plus loin.',
   },
   [C.appeler]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA },
-  [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.' },
+  [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.', [REFUS_ECRAN.seul]: 'Un seul Appel : tout y va déjà.' },
   [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA, [R.ordreInvalide]: 'Ton corps n\'est pas encore à cette épingle : attends qu\'il y arrive.' },
   [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.' },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
@@ -78,6 +83,7 @@ const REMEDES = {
   [C.deplacerCoeur]: { [R.cibleInvalide]: 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.' },
   [C.retenue]: { [R.invalide]: 'Rien à régler ici : cette colonie n\'est plus là.' },
 };
+for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : mords-la d'abord.`;
 gele(REMEDES);
 /**
  * Le refus `raison` de la commande `commande` (codes du champ 17), en mots : la cause et le remède. Sans texte écrit pour ce
@@ -91,9 +97,12 @@ export const texteCoupeRefusee = (raison, armee) => `${texteRefus(C.couper, rais
 /** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son jeton revient en 1 pouls. » */
 export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
 
+/** (décision 163 e) Ce que la Poussée prendra au Trésor du cœur, à cet instant : `s` S, `tout` quand il n'en restera rien. */
+export const coutPoussee = (s, tout) => `Poussée : coûte ${s} S${tout ? ', tout le Trésor de ton cœur' : ''}.`;
+
 /** Tous les textes de geste et de refus (essai S1-07). */
 export function tousLesTextesDeGeste() {
-  const t = [...Object.values(MESSAGES_GESTE)];
+  const t = [...Object.values(MESSAGES_GESTE), coutPoussee(15, true), coutPoussee(40, false)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
   t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true));
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
@@ -103,15 +112,19 @@ export function tousLesTextesDeGeste() {
 // ---------------------------------------------------------------- ce que la toile et le carnet disent (§ 3.3, § 3.4)
 
 const N = '−';
+const USURE = 7;
 /** Les causes d'une rupture, par leur code (CAUSES_RUPTURE, a3 de l'événement `rupture`) ; '' pour une cause inconnue. */
-export const MOTS_RUPTURE = Object.freeze(['', 'capillaire trop fin', 'ta coupe', 'coupe d\'une rivale', 'scalpel', 'Morsure', 'ton cœur est mort']);
-/** L'étiquette au lieu d'une rupture. */
-export const etiquetteRupture = cause => (MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}` : 'Rompu ici');
+export const MOTS_RUPTURE = Object.freeze(['', 'capillaire trop fin', 'ta coupe', 'coupe d\'une rivale', 'scalpel', 'Morsure', 'ton cœur est mort', 'usé au contact']);
+/**
+ * L'étiquette au lieu d'une rupture. (décision 163 g) L'usure nomme la rivale touchée (`souche`), ou « d'une rivale » si l'écran n'en montre
+ * plus aucune autour ; forme d'avant : « Rompu ici : Morsure » pour toute mort au contact.
+ */
+export const etiquetteRupture = (cause, souche = 0) => (MOTS_RUPTURE[cause] ? `Rompu ici : ${MOTS_RUPTURE[cause]}${cause === USURE ? ` ${souche > 0 ? deSouche(nomSouche(souche)) : 'd\'une rivale'}` : ''}` : 'Rompu ici');
 /**
  * La même au carnet, avec ce que cela veut dire ; et, pour un capillaire trop fin (décision 155 h), quoi faire : la logique recoud la
  * part déliée quand une épingle y est posée (décision 155 f, intention.js). Forme d'avant : la phrase sans la suite.
  */
-export const ligneRupture = cause => `${etiquetteRupture(cause)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
+export const ligneRupture = (cause, souche = 0) => `${etiquetteRupture(cause, souche)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
 
 // les huit directions, de l'est dans le sens des aiguilles d'une montre (y vers le bas) : « vers le … »
 const DIRECTIONS = ['l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest', 'le nord', 'le nord-est'];
@@ -233,13 +246,28 @@ export const ETATS_CORPS = Object.freeze(['', 'explore partout', 'suit l\'odeur 
 /** (S1-1e, décision 154 o.2) La même ligne quand des Morsures sont posées et aucun Appel : l'épingle ne le fait pas venir. */
 export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touche un endroit pour l\'y envoyer.';
 
+/** (Décision 164 b) L'aperçu d'une Morsure, et la question qui la précède, quand le corps ne touche pas la rivale là où elle mordrait (portee-morsure.js). */
+export const MORSURE_LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici';
+/**
+ * (Décision 168 b) La même, quand seule une part détachée la touche là. La décision écrivait « Ce bout est délié : il ne mord pas. Recouds-le
+ * d'abord. » ; il mord tant qu'il a du S (D2 de docs/v2/s1/contre-164.md) : la phrase garde ce qui est vrai.
+ */
+export const MORSURE_DELIEE = 'Ce bout est délié. Recouds-le d\'abord.';
+/**
+ * (Décision 170 h) La même, quand une seule cellule libre sépare ton corps d'elle : leurs peaux se touchent à l'image, « ne la touche pas ici » y
+ * contredisait ce qu'on voit (une fois sur deux).
+ */
+export const MORSURE_PRESQUE = 'Presque : il manque une cellule pour la mordre';
+/** Le défaut de portée d'une Morsure (defautPortee : 'loin', 'presque' ou 'delie'), en mots. */
+export const DEFAUTS_MORSURE = Object.freeze({ loin: MORSURE_LOIN, presque: MORSURE_PRESQUE, delie: MORSURE_DELIEE });
+
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 
 // les catégories du champ `marque` (corps.js, CATEGORIES : les 6 du profil, puis Organes) et ce qui donne chaque fait
-// (marques.js), dit comme un geste réussi
+// (marques.js), dit comme un geste réussi ; (décision 163 j) le fait 11 disait « gagné sans couper ton corps » à qui avait coupé Azur
 const CATEGORIES = Object.freeze(['Réseau', 'Prédation', 'Alliance', 'Exploration', 'Sobriété', 'Apprentissage', 'Organes']);
 const FAITS = Object.freeze(['', 'Fourche gardée', 'chemins courts', 'cœur remplaçable', 'cœur très remplaçable', 'Azur dévorée', 'Morsure tenue', '', 'lieu presque tout révélé',
-  'gisement trouvé en explorant', '3:00 au Calme', 'gagné sans couper ton corps', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
+  'gisement trouvé en explorant', '3:00 au Calme', 'sans coupe dans ton propre corps', 'cœur repu, peu de pertes', 'chemin rouvert', 'Filet tenu', 'Harpon tenu', 'Bulbe tenu', 'Azur épargnée',
   'organe actif 3:00 de suite', 'trois vocations', 'habitude acquise', 'raid paré', 'dons à une rivale', 'fusion']);
 /** « Prédation + 1 : Morsure tenue » ; sans fait connu, la catégorie seule. */
 export const ligneMarque = (categorie, fait) => `${CATEGORIES[categorie] ?? 'Marque'} + 1${FAITS[fait] ? ` : ${FAITS[fait]}` : ''}`;

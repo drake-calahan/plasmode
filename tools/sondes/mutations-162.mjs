@@ -21,8 +21,8 @@ const MUTATIONS = [
   ['A1', 'elle dépense l\'Appel de ce qu\'elle a annoncé', RI, 'reglee ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0', 'jetonDans(org, LIBRE) >= 0', conduite],
   ['A2', 'elle appelle à côté de son épingle', RI, 'if (!(reglee && dejaAppele(I, x, y))) ajouter(T, G.appelEtendue', 'ajouter(T, G.appelEtendue', conduite],
   ['A3', 'elle flaire à côté de son épingle', RI, 'if (reglee && dejaAppele(I, t.cx, t.cy)) continue;', '', conduite],
-  ['A4', 'un flocon presque fini reste le sien', RI, '(reglee ? sousElle(monde, f, o) > CONDUITE.bouchee : tient(monde, f, o))', 'tient(monde, f, o)', conduite],
-  ['A5', 'elle attend d\'être vide pour avoir faim', RI, 'if (vivres(monde, org) > CONDUITE.faim) return;', 'if (vivres(monde, org) > 0) return;', conduite],
+  ['A4', 'un flocon presque fini reste le sien', RI, '(reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o))', 'tient(monde, f, o)', conduite],
+  ['A5', 'elle attend d\'être vide pour avoir faim', RI, 'return v <= CONDUITE.faim || ', 'return v <= 0 || ', conduite],   // (motif refondu, décision 164 c : affamee ; avant, dans affamer)
   ['A6', 'le flocon flairé garde l\'estimation d\'avant', RI, 'else if (c.genre === G.appelFlair) c.U = V[tache(monde, c.cible, T.t).classe] - c.prix;', '', conduite],
   ['A7', 'une annonce refusée se tait', RI, "refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee'", "false) publier(monde, 'annonceTombee'", conduite],
   ['A8', 'la conduite joue dans tous les lieux', RI, 'monde.etatJ2.lieu.conduite === 1', 'true', conduite],
@@ -36,7 +36,7 @@ const MUTATIONS = [
   ['E2', 'l\'anneau est sur son cœur et ne le dit pas', LE, 'coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue))', 'TEXTE_AZUR_HUMEUR(humeurAzur(vue))', ecran],
   ['E3', 'l\'Objectif tait ce qui lui reste à manger', HU, 'M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1', 'M[VI_COEUR] >= 0 ? -1 : -1', ecran],
   ['E4', 'l\'Objectif perd le moyen', A1, ': `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim', ': `${faim', ecran],
-  ['E5', '« vient manger ici » sans faim', LE, 'vue.vivres[VI_FAIM] === 1 && soucheDe(vue, l.org) === SOUCHE_AZUR_TOILE ? VIENT_MANGER', 'soucheDe(vue, l.org) === SOUCHE_AZUR_TOILE ? VIENT_MANGER', ecran],
+  ['E5', '« vient manger ici » sans faim', 'src/interface/annonces.js', 'vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && souche', 'souche', ecran],   // (annonces.js, décision 164 d ; avant, lentilles.js)
   ['E6', '« affame » malgré une voisine cachée', NO, '!coeurMange(vue, coeur, meurt, true)', '!coeurMange(vue, coeur, meurt, false)', ecran],
   ['E7', '« affame » d\'un cœur qui ne mangeait déjà plus', NO, 'return !meurt(coeur) && coeurMange(vue, coeur, RIEN, false) &&', 'return !meurt(coeur) &&', ecran],
   ['E8', 'une diagonale fermée laisse passer', NO, 'if (u !== 0 && v !== 0 && (ferme(y * W + a) || ferme(b * W + x))) continue;', '', ecran],

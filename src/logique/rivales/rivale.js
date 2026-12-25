@@ -50,7 +50,8 @@
 // qu'elle a annoncé est réservé (a) ; ni étendue ni flair à CONDUITE.ecart cellules ou moins d'une de ses épingles (b) ; un
 // flocon où il lui reste CONDUITE.bouchee ou moins redevient une cible, et, ses vivres (vivres) à CONDUITE.faim ou moins, un
 // flocon vaut ce qu'il contient (c) ; une annonce refusée à son échéance publie `annonceTombee` (f). Sans la donnée, rien de
-// tout cela ne joue.
+// tout cela ne joue. Décision 163 (f) : ses vivres se comptent à son cœur, comme l'objectif (traiter.js, vivresDuCoeur) ; ce que
+// mange un lambeau tranché ne lui sert plus (forme d'avant : la réserve sous toutes ses cellules).
 
 import { facteurFront } from './front-commun.js';
 import { DONNEES_RIVALES } from './donnees.js';
@@ -82,9 +83,10 @@ const ADVERSAIRES_MAX = ORGANISMES_MAX - 1, DEBUT_LIBRE = 128;
 /**
  * (Décision 162, sprint S1 ; un lieu qui donne `conduite: 1`) La conduite d'une rivale. `faim` : ses vivres (vivres), en S, sous
  * lesquels un flocon vaut pour elle ce qu'il contient ; `bouchee` : ce qu'il lui reste d'un flocon, en S, sous quoi elle va au reste ;
- * `ecart` : les cellules entre deux de ses épingles.
+ * `ecart` : les cellules entre deux de ses épingles. (Décision 164 c) Coupée, elle a faim aussi : `perte`, ce qu'une baisse en une fois lui
+ * prend au moins, en S (et plus de la moitié de ses vivres) ; `regain`, ce qu'elle doit regagner sur son plus bas pour ne plus l'avoir.
  */
-export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6 });
+export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte: 100, regain: 100 });
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
@@ -269,7 +271,7 @@ function calculerCandidats(monde, o) {
   T.n = 0;
   preparerEstimateurs(monde, o);
   // (décision 162 a : dans un lieu à `conduite`, le jeton de ce qu'elle a annoncé est réservé)
-  const reglee = conduite(monde);
+  const reglee = conduite(monde), corps = reglee ? corpsMoinsNourri(monde, org) : 0;
   // (décision 104 b, lot R34b : le Lichen d'un lieu à gué garde un jeton pour la garde ; toute autre rivale, forme d'avant :
   // « const libre = jetonDans(org, LIBRE) >= 0 »)
   const libre = reserveDuGue(monde, org) > 0 ? jetonsDisponibles(org) > 1 : reglee ? jetonsDisponibles(org) > 0 : jetonDans(org, LIBRE) >= 0;
@@ -287,7 +289,7 @@ function calculerCandidats(monde, o) {
       if (f.epuise || !gisementRevele(monde, k, org) || !(f.reste > 0)) continue;
       let pris = false;
       for (let a = 0; a < I.length; a++) if (monde.gisement[I[a].y * L + I[a].x] === k) { pris = true; break; }
-      if (pris || (reglee ? sousElle(monde, f, o) > CONDUITE.bouchee : tient(monde, f, o)) || (pacte && tient(monde, f, 1))) continue;
+      if (pris || (reglee ? sousElle(monde, f, o, corps) > CONDUITE.bouchee : tient(monde, f, o)) || (pacte && tient(monde, f, 1))) continue;
       // (décision 162 c) elle y mange encore un peu, ou plus : sa cellule pleine la plus proche du centre, hors de son corps
       if (reglee && tient(monde, f, o)) {
         const v = resteDe(monde, f, o); if (v < 0 || distanceRivale(monde, v) === Infinity) continue;
@@ -393,7 +395,7 @@ function calculerCandidats(monde, o) {
     }
   }
   for (let a = 0; a < T.n; a++) { const c = T.candidats[a]; estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); }
-  if (reglee) affamer(monde, org, T);
+  if (reglee) affamer(monde, org, T, corps);
   // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
   // ses parts, son prix la somme de leurs prix
   if (T.n < CANDIDATS_MAX && candidatRaid(monde, o, T.candidats[T.n], g, jetonsDisponibles(org))) { const c = T.candidats[T.n++]; utiliteDans(c, g, w); }
@@ -488,12 +490,12 @@ function dejaAppele(I, x, y) {
 }
 
 /**
- * (Décision 162 c) Ses vivres à CONDUITE.faim ou moins : l'Appel vers un flocon vu vaut tout ce qu'il contient, vers un flocon flairé la
+ * (Décisions 162 c et 164 c) Elle a faim (affamee) : l'Appel vers un flocon vu vaut tout ce qu'il contient, vers un flocon flairé la
  * valeur de sa classe (valeursTache), moins leur prix. L'estimation d'avant, à l'horizon de 10 pouls, ne comptait rien au-delà de 30
  * cellules : elle mourait de faim sans aller au flocon suivant, qu'elle connaissait.
  */
-function affamer(monde, org, T) {
-  if (vivres(monde, org) > CONDUITE.faim) return;
+function affamer(monde, org, T, corps) {
+  if (!affamee(org, vivresDe(monde, org, corps))) return;
   const Gs = monde.etat.gisements, V = DONNEES_RIVALES.estimateurs.valeursTache;
   for (let a = 0; a < T.n; a++) {
     const c = T.candidats[a]; if (!(c.prix < Infinity)) continue;
@@ -502,19 +504,59 @@ function affamer(monde, org, T) {
   }
 }
 
-/** (Décision 162 c) Les vivres de org : la réserve sous ses cellules, tous gisements et nutriments, en unités. */
-export function vivres(monde, org) {
+/**
+ * (Décisions 162 c et 163 f) Les vivres de org : la réserve sous le corps qui porte son cœur le moins nourri, tous gisements et
+ * nutriments, en unités. Un lambeau tranché n'y compte pas.
+ */
+export function vivres(monde, org) { return vivresDe(monde, org, corpsMoinsNourri(monde, org)); }
+function vivresDe(monde, org, corps) {
   const Gs = monde.etat.gisements; let s = 0;
-  for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0) s += sousElle(monde, Gs[k], org.id);
+  for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0) s += sousElle(monde, Gs[k], org.id, corps);
   return s;
 }
 
-// (décision 162 c) la réserve du gisement f sous les cellules de o
-function sousElle(monde, f, o) {
-  const { L, gisement, proprio, reserve } = monde, R = f.rayon; let s = 0;
+/** (Décisions 162 c et 164 c) org a-t-elle faim ? `v` : ses vivres (vivres) ; CONDUITE.faim ou moins, ou une coupe dont elle ne s'est pas remise. */
+export function affamee(org, v) { return v <= CONDUITE.faim || org.etatJ2.faimCoupe.bas >= 0; }
+
+/**
+ * (Décision 164 c) Note les vivres `v` de ce tic dans `f` (org.etatJ2.faimCoupe : ses vivres du tic d'avant, son plus bas depuis la coupe, −1
+ * sans) : une baisse en une fois de CONDUITE.perte S au moins et de plus de la moitié de ses vivres ouvre la faim ; CONDUITE.regain S
+ * regagnés sur son plus bas la ferment.
+ */
+export function noterVivres(f, v) {
+  const perte = f.avant - v;
+  if (perte >= CONDUITE.perte && 2 * perte > f.avant) f.bas = v;
+  else if (f.bas >= 0) f.bas = v >= f.bas + CONDUITE.regain ? -1 : Math.min(f.bas, v);
+  f.avant = v;
+}
+
+/** (Décision 164 c) À chaque tic, sous `conduite: 1` : les vivres de chaque rivale, notés (noterVivres). */
+export function suivreCoupes(monde) {
+  if (!conduite(monde)) return;
+  const O = monde.organismes;
+  for (let o = 1; o < O.length; o++) if (estRivale(monde, o)) noterVivres(O[o].etatJ2.faimCoupe, vivres(monde, O[o]));
+}
+
+// (décision 163 f) l'étiquette du corps qui porte le cœur vivant le moins nourri de org (le premier, à égalité) ; 0, toutes ses
+// cellules, sans cœur vivant ou tant qu'aucune étiquette n'est posée (la règle du siège : traiter.js, assiegee)
+function corpsMoinsNourri(monde, org) {
+  const cs = org.etat.coeurs; let vu = false, corps = 0, moins = 0;
+  for (let h = 0; h < cs.length; h++) {
+    if (cs[h].cellule < 0) continue;
+    const c = monde.corps[cs[h].cellule], v = vivresDe(monde, org, c);
+    if (!vu || v < moins) { vu = true; corps = c; moins = v; }
+  }
+  return corps;
+}
+
+// (décisions 162 c et 163 f) la réserve du gisement f sous les cellules de o du corps `corps` (0 : tous) ; une cellule pas encore
+// étiquetée compte
+function sousElle(monde, f, o, corps) {
+  const { L, gisement, proprio, reserve } = monde, etiquettes = monde.corps, R = f.rayon; let s = 0;
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     const X = f.x + dx, Y = f.y + dy; if (X < 1 || Y < 1 || X >= L - 1 || Y >= monde.H - 1) continue;
     const i = Y * L + X; if (gisement[i] !== f.numero || proprio[i] !== o) continue;
+    if (corps !== 0 && etiquettes[i] !== 0 && etiquettes[i] !== corps) continue;
     for (let k = 0; k < reserve.length; k++) s += reserve[k][i];
   }
   return s;

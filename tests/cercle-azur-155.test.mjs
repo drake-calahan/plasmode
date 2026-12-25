@@ -1,6 +1,8 @@
 // Décision 155 (g) du J3, défaut D7 du joueur neuf de S1-1 (docs/v2/s1/neuf-s1-1.md) : à Premier contact, un glisser du corps relâché
 // dans le cercle « Azur », entre deux de ses fils, posait un Appel au sol. Sans épingle ni flocon sous le doigt, c'est une Morsure
 // sur la cellule d'Azur visible la plus proche du doigt. Trames fabriquées, à la souris et au doigt.
+// (refondu à la décision 163 a : elle se vise à PORTEE_PEAU de ses cellules, cercle ou non, et une cellule à toi plus proche passe
+// avant elle. Formes d'avant, citées à leur ligne ; tout le reste est inchangé. La règle entière : tests/viser-163.test.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerControle } from '../src/interface/controle.js';
@@ -32,15 +34,20 @@ test('155 g : un glisser du corps relâché dans le cercle « Azur », sur le so
     assert.deepEqual(glisser([76, 58], { genre }), { ruban: 'morsure', appels: [], mordre: [[2, 76, 60]] }, genre);
     assert.deepEqual(glisser([80, 62], { genre }).mordre, [[2, 80, 60]], genre);
   }
-  // relâché sur sa propre part du corps, dans le cercle : Azur encore
-  assert.deepEqual(glisser([78, 58], { monde: { corps: [...CORPS, [78, 58]] } }).mordre, [[2, 78, 60]]);
+  // relâché sur sa propre part du corps, dans le cercle : un Appel (163 a). Forme d'avant : « Azur encore », .mordre à [[2, 78, 60]]
+  const surToi = glisser([78, 58], { monde: { corps: [...CORPS, [78, 58]] } });
+  assert.deepEqual([surToi.ruban, surToi.mordre], ['appel', []]);
+  // au milieu du cercle, plus loin d'elle que sa peau : il la vise encore
+  assert.deepEqual(glisser([78, 56]).mordre, [[2, 78, 60]]); assert.deepEqual(glisser([78, 56], { cercle: false }).appels, [[78, 56]]);
 });
 
 test('155 g : hors du cercle, sur le repère d\'une Azur pas encore vue, sans la Morsure ouverte, ou sur une épingle ou un flocon dans le cercle, le glisser reste un Appel ; sur une cellule d\'Azur, sa Morsure', () => {
   const appel = (o, a = [76, 58]) => { const r = glisser(a, o); assert.deepEqual([r.ruban, r.mordre], ['appel', []]); return r.appels; };
   assert.deepEqual(appel({}, [78, 50]), [[78, 50]], 'hors du cercle');
-  assert.deepEqual(appel({ repere: true }), [[76, 58]], 'le repère en pointillé : une direction');
-  assert.deepEqual(appel({ cercle: false }), [[76, 58]]);
+  // (163 a) formes d'avant : { repere: true } avec Azur vue à 2 cellules, et { cercle: false } au même point, donnaient [[76, 58]]
+  assert.deepEqual(appel({ repere: true, monde: { etrangers: [] } }), [[76, 58]], 'le repère en pointillé : une direction');
+  assert.deepEqual(appel({ repere: true }, [78, 56]), [[78, 56]], 'le repère ne vise rien, plus loin que sa peau');
+  assert.deepEqual(glisser([76, 58], { cercle: false }).mordre, [[2, 76, 60]], 'sans cercle, sa peau suffit');
   assert.deepEqual(appel({ notions: NOTIONS.filter(n => n !== 'morsure') }), [[76, 58]]);
   assert.equal(appel({ monde: { epingles: [{ numero: 3, x: 76, y: 58, t0: 100 }] } }).length, 1, 'une épingle sous le doigt');
   assert.deepEqual(appel({ monde: { gisements: [{ numero: 0, x: 76, y: 58, reste: 100, resteInitial: 100 }] } }), [[76, 58]], 'un flocon sous le doigt');

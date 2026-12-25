@@ -29,7 +29,7 @@ import {
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
-  JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
+  JOUEUR, PROPRIO_MUR, VIDE, CE_M, CE_STOCK, CE_LARGEUR, VE_D, VE_QM, VE_LARGEUR, ARETE_DX, ARETE_DY, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, TA_NUMERO, TA_CX, TA_CY, TA_CLASSE, TA_LARGEUR,
   EP_NUMERO, EP_X, EP_Y, EP_T0, EP_LARGEUR, EP_LIGNES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_FIN, JE_X, CO_X, CO_TRESOR, CO_PLAFOND, CO_REPU, CO_FAIM, CO_LARGEUR,
   CO_LIGNES, BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_SURPLUS, BI_ARRONDI, BI_ECART, OB_ID, OB_PROGRES, OB_CIBLE,
@@ -57,13 +57,17 @@ import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE
 import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
 import { apercuAffame } from './nourrice.js';
+import { vivresAuPanneau } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { texteGeste, texteRefus, texteCoupeRefusee, causeBouton, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { DEFAUTS_MORSURE, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
-import { JAMAIS, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe } from './offre.js';
+import { JAMAIS, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
+import { appelDuSol, refusCouvert } from './visee.js';
+import { vientMangerLa } from './annonces.js';
+import { defautPortee } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -1008,7 +1012,8 @@ function panneauDans(vue, id, p) {
       const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange, mange >= 0 && M[VI_FAIM] === 1);
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;
       // (décision 160 g) la barre ne montre que le compte écrit au-dessus d'elle, comme le stock (145 h) ; avant : OB_PROGRES, le
-      // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait
+      // plus grand des cellules tuées, des brèches, de la merci et de l'Humeur, que rien n'expliquait ; (décision 163 h) avec le suivi de la
+      // page, la barre part des vivres de son cœur, écrits eux aussi au-dessus d'elle (vivresAuPanneau) : celle-ci reste d'une trame sans eux
       p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;
     }
     // (lot U1e, 138 b) ce qui arrive à 0:00, sous le temps restant
@@ -1316,10 +1321,14 @@ const NOMS_ACTES_FANTOME = { mordre: 'morsure', pousser: 'poussee', rendre: 'ret
 export const nomActeFantome = c => NOMS_ACTES_FANTOME[c.type] !== undefined ? texteBouton(NOMS_ACTES_FANTOME[c.type])
   : c.type === 'traiter' && (c.acte === 'devorer' || c.acte === 'epargner') ? texteBouton(c.acte) : null;
 // (décision 154 f) la feuille d'une rivale, d'une de ses structures ou de ses épingles, ouverte par un toucher à côté d'elle
-// (controle.js, garderSol), offre l'Appel à l'endroit touché tant qu'il est libre
-function appelIci(vue, feuille, notions) {
-  const s = feuille.sol;
-  return s !== undefined && s.cible !== null && notions.includes('appel') && vue.proprio[s.y * vue.W + s.x] === PROPRIO_LIBRE;
+// (controle.js, garderSol), offre l'Appel à l'endroit touché tant qu'il est libre ; (163 b) sur un flocon qu'elle couvre, l'Appel à sa
+// cellule libre, ou le bouton gris et sa cause. Rend les décisions à ajouter (visee.js, appelDuSol)
+function appelIci(vue, feuille, notions, causes) {
+  const a = notions.includes('appel') ? appelDuSol(vue, feuille.sol ?? null) : null;
+  if (a === null) return [];
+  if (a.cible !== null) return [{ nom: a.nom, texte: texteBouton(a.nom) }];
+  causes.push(texteRefus(COMMANDES.appeler, refusCouvert(vue, feuille.org)));
+  return [{ nom: a.nom, texte: texteBouton(a.nom), inactif: true }];
 }
 
 /**
@@ -1414,7 +1423,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
     const cause = causeBouton(texteBouton(nom), texteRefus(commande, raison, seuilPoussee));
     if (!causes.includes(cause)) causes.push(cause);
   };
-  const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi].flat(), decision: decisions[0] ?? null, decisions });
+  const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi, causes].flat(), decision: decisions[0] ?? null, decisions });
   switch (feuille.genre) {
     case 'structure': {
       const base = feuilleDe(vue, feuille);
@@ -1449,6 +1458,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // (sprint S1, lot S1-1d, § 3.4) une épingle que rien ne sert (OR_SERVIE = 0 au champ 50) dit laquelle passe d'abord
       const sans = sansService(vue, feuille.numero);
       if (sans !== null) base.pourquoi = [...base.pourquoi, sans];
+      // (décision 163 e) ce que la Poussée offerte coûtera à cet instant ; avant, la feuille ne parlait que des 5 S qu'il faut
+      const cout = decisions.some(x => x.nom === 'poussee' && !x.inactif) ? coutDePoussee(vue, feuille.numero) : null;
+      if (cout !== null) causes.push(coutPoussee(cout.s, cout.tout));
       if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];
       return { ...base, decision: decisions[0] ?? null, decisions };
     }
@@ -1458,7 +1470,8 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const aMerci = merciDeToi(vue, feuille.org) !== null, decisions = [];
       if (ouverte('morsure')) decisions.push(decision('morsure'));
       if (ouverte('traiter') && aMerci) decisions.push(decision('traiter'));
-      if (appelIci(vue, feuille, notions)) decisions.push(decision('appel'));
+      // (164 a) le toucher douteux, sur un flocon et sur elle : l'Appel au flocon d'abord
+      decisions[feuille.sol?.dabord === true ? 'unshift' : 'push'](...appelIci(vue, feuille, notions, causes));
       // (lot I4, § 2.3) à l'acte II (le champ 39 porte la rivale) : Humeur, Pacte, Front commun, besoins ; les actes
       // d'échange selon les notions ouvertes
       const rel = relationsDe(vue, feuille.org);
@@ -1504,21 +1517,20 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;
       const decisions = [], norme = Math.hypot(l.nx, l.ny) || 1;
       if (ouverte('coupe')) offrir(decisions, 'trancher', COMMANDES.couper, refusCoupe(vue, segmentCoupe(l.x, l.y, l.nx / norme, l.ny / norme, l.org)));
-      if (appelIci(vue, feuille, notions)) decisions.push(decision('appel'));
-      const f = avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), decisions);
-      if (causes.length > 0) f.pourquoi = [...f.pourquoi, ...causes];
-      return f;
+      decisions.push(...appelIci(vue, feuille, notions, causes));
+      return avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), decisions);
     }
     case 'epingleRivale': {
       const e = epinglesRivales(vue), l = feuille.rang < e.n ? e.lignes[feuille.rang] : null;
       if (!l || l.org !== feuille.org) return null;
-      const ici = appelIci(vue, feuille, notions) ? [decision('appel')] : [];
+      const ici = appelIci(vue, feuille, notions, causes);
       // (lot I4, § 2.3) l'épingle avec proposition (genre 11) : la proposition du champ 39 ; [Accepter] dans sa fenêtre
       if (l.genre === GENRE_PROPOSITION) {
         const r = feuilleRivale(vue, l.org), rel = relationsDe(vue, l.org), propose = rel !== null ? rel.propose : null;
         if (r) return enU1(avec(feuilleProposition(r, propose), propose !== null && ouverte('troc') ? [decision('accepter'), ...ici] : ici));
       }
-      return avec(feuilleEpingleRivale({ souche: feuilleRivale(vue, l.org)?.souche ?? l.org, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte }), ici);
+      const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;   // (164 d) la parade du moment, selon tes Appels libres
+      return avec(feuilleEpingleRivale({ souche, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, l, souche) }), ici);
     }
     case 'traiter': {
       const r = feuilleRivale(vue, feuille.org), m = merciDeToi(vue, feuille.org);
@@ -1661,7 +1673,7 @@ export function questionDe(vue, question, attendus) {
   }
   liste.sort((a, b) => a.t0 - b.t0 || a.numero - b.numero);
   // chaque choix porte son rang (1, 2…), que la surcouche écrit près de son épingle sur la carte (lentilles.js, marques)
-  return { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: liste.map(({ numero, texte }, k) => ({ numero, rang: k + 1, texte: texte.replace(/^Cible :/, `Cible ${k + 1} :`) })) };
+  return { texte: ETIQUETTES.question, annonce: annonceQuestion(vue, question), epingles: liste.map(({ numero, texte }, k) => ({ numero, rang: k + 1, texte: texte.replace(/^Cible :/, `Cible ${k + 1} :`) })) };
 }
 
 /**
@@ -2068,6 +2080,8 @@ const GENRES_CIBLE = ['sol', 'flocon', 'tache', 'morsure', 'corps', 'flocon'];  
 const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code) => debutEpingle(GENRES_CIBLE[code >> 3], code & 7, rang, code >> 3 === 3 ? nomSouche(code & 7) : '', code >> 3 >= 4)));
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
+// (décision 164 b) la question d'une Morsure que le corps ne peut pas mener d'ici le dit avant qu'une épingle soit levée pour elle
+const annonceQuestion = (vue, q) => { const d = defautPortee(vue, q); return d !== null ? `${DEFAUTS_MORSURE[d]} · ${ETIQUETTES.annonceVerrou}` : ETIQUETTES.annonceVerrou; };
 const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
 function questionDans(vue, c, attendus) {
   const E = vue.epingles, R = c.rangs, liste = c.sortie.epingles;
@@ -2163,7 +2177,7 @@ export function pucesRangee(vue, feuille) {
  * l'image que la page prend pour la planche datée (une URL, une toile ; null sans image).
  * - `trame(vue, temps)`, à chaque trame prise : le premier nom (nomStructure du type et de la classe, champ 15) qui
  *   paraît ouvre une apparition, datée du tic de la trame et de l'instant d'affichage `temps` (secondes) ;
- * - `actives(vue, temps, ligne)` : les puces à montrer — chaque apparition de moins de DUREE_PUCE s dont la structure
+ * - `actives(vue, temps, ligne, pause)` : les puces à montrer — chaque apparition de moins de DUREE_PUCE s dont la structure
  *   est encore visible (relue par son identité : sa puce et son nom du moment) ; au J2 (décision 91 a, J2-58), pendant ses
  *   PUCE_MINIMUM premières secondes, une apparition dont la structure est partie garde sa puce sur sa dernière cellule,
  *   sous son dernier nom (rang −1) ; puis celle de la ligne du carnet qui en
@@ -2181,6 +2195,7 @@ export function creerEmergences({ capturer = null, j2 = false } = {}) {
   const ligneDe = j2 ? ligneJ2 : ligneStructure;
   // la liste que rend actives(), reprise d'un appel à l'autre avec ses objets (un redessin n'alloue rien)
   const actifs = [], reserve = [];
+  let vuA = 0;   // l'instant du dernier appel d'actives()
   // `a` : l'apparition (J2), qui garde la dernière cellule et le dernier nom de sa puce ; `garde` : sa puce reste sur cette
   // cellule si sa structure est partie (décision 91 a, J2-58), rang −1
   function ajouter(vue, n, numero, t, a = null, garde = false) {
@@ -2213,7 +2228,10 @@ export function creerEmergences({ capturer = null, j2 = false } = {}) {
         planche.push(entree);
       }
     },
-    actives(vue, temps, ligne) {
+    actives(vue, temps, ligne, pause = false) {
+      // (décision 163 c) la partie arrêtée, l'apparition ne vieillit pas : son mot reste là où le joueur l'a lu, et se touche
+      if (pause && temps > vuA) for (const a of apparitions) if (vuA - a.debut < DUREE_PUCE) a.debut += temps - Math.max(vuA, a.debut);
+      vuA = temps;
       // (à un milliardième près : des instants comptés en 1/60 de seconde ne tombent pas juste en flottants)
       let n = 0;
       for (let k = 0; k < apparitions.length; k++) {
@@ -2415,6 +2433,7 @@ function questionGardee(c, vue, q, attendus) {
   if (!q) return null;
   if (c.vue === vue && c.tic === vue.tic && c.q === q) return c.valeur;
   c.vue = vue; c.tic = vue.tic; c.q = q;
+  c.travail.sortie.annonce = annonceQuestion(vue, q);
   return (c.valeur = questionDans(vue, c.travail, attendus));
 }
 // la rangée de puces, gardée tant que la feuille, sa liste de puces et leurs noms (signaturePuces) ne changent pas
@@ -2715,7 +2734,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2726,6 +2745,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (vue.budget !== undefined && m.bandeau.economie !== null && vue.budget[BP_PLEIN] >= 2 && Array.isArray(notions)) {
     m.bandeau.economie.plein = PLEIN((notions.includes('poussee') && pousseePossible(vue, seuilPoussee) ? 1 : 0) | (notions.includes('exprimer') ? 2 : 0) | (notions.includes('deplacerCoeur') ? 4 : 0));
   }
+  // (décision 163 h) Premier contact : la barre et le flocon de plus, de ce que la page a vu des vivres d'Azur (vivres-azur.js)
+  if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau);
   if (lieuEcran !== null && lieuEcran.toucher > 0) cacheTrouve(vue, lieuEcran.toucher, travailBandeau(m.bandeau).panneau, m.bandeau.panneau);
   // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du
   // lieu que la trame ne porte pas (lieuEcran.objectif : la lettre, le seuil et le nombre des colonies)
@@ -2781,6 +2802,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);
+  m.tenue = m.lecture !== null && e.lecture.tenue !== undefined;   // (163 c) ouverte par le toucher d'une étiquette : elle prend le doigt
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
   // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est
@@ -2864,7 +2886,12 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
   // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif)
   // (lot V1, joueur neuf, M2) l'aperçu nomme l'acte qu'il calcule : le nom de son bouton (Morsure, Dévorer, Épargner)
-  m.fantome = e.fantome ? { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) } : null;
+  // (décision 164 b) hors de portée, il le dit à la place de ce qu'il calcule, et [Appel jusqu'ici] passe d'abord ; au contact, rien ne change
+  // (décision 168 b) seule une part détachée la touche : il le dit à la place de « trop loin »
+  const defaut = e.fantome ? defautPortee(vue, e.fantome) : null;
+  m.fantome = !e.fantome ? null : defaut !== null
+    ? { nom: nomActeFantome(e.fantome), texte: DEFAUTS_MORSURE[defaut], appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
+    : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) };
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */
@@ -2913,6 +2940,7 @@ export const STYLE = `
 .hud .objectif.u1 .doux { margin-top: 2px; color: #c9c1ab; white-space: normal; }
 .hud .objectif.u1 .etapes { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .hud .objectif.u1[data-voies="1"] [data-role="objectif-condition"] { color: inherit; }
+.hud .objectif.u1 [data-role="objectif-condition"][data-alerte="1"] { color: #ff6a4d; font-weight: 600; }
 .hud .objectif.u1[data-voies="1"] .etapes { color: #c9c1ab; margin-top: 2px; }
 .hud .objectif.u1 .pastilles { display: inline-flex; gap: 6px; }
 .hud .objectif.u1 .pastille { display: inline-block; box-sizing: border-box; width: calc(14px * var(--e, 1)); height: calc(14px * var(--e, 1)); border-radius: 50%; border: 2px solid #ffd27a; }
@@ -2935,6 +2963,9 @@ export const STYLE = `
 .hud .legende .ech { flex: none; padding: 0 4px; border: 1px solid rgba(241, 234, 214, 0.5); border-radius: 3px; background: rgba(10, 9, 7, 0.9); font-weight: 700; white-space: nowrap; }
 .hud .economie.u1 { box-sizing: border-box; width: max-content !important; height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: right; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .hud .economie.u1 [data-role="economie-addition"] { white-space: pre-line; }
+/* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
+.hud .objectif.u1, .hud .menace.u1, .hud .carnet.u1 > span, .hud .refus > span, .hud .carte[data-tenue="1"] { pointer-events: auto; touch-action: none; }
+.hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
 .hud .economie .doux, .hud .economie .ligne { margin-top: 2px; color: #c9c1ab; }
@@ -3369,6 +3400,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     montrer(obCondition, vu && p.condition !== ''); montrer(obTemps, vu && p.temps !== ''); montrer(obIssue, vu && p.issue !== '' && p.issue !== undefined); montrer(obEtapes, vu && p.etape !== '');
     if (!vu) return;
     poser(obTitre, p.titre); poser(obBut, p.but); poser(obCondition, p.condition); poser(obEtape, p.etape); poser(obTemps, p.temps); poser(obIssue, p.issue ?? '');
+    attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');   // (décision 163 h) un flocon de plus
     const n = p.pastilles.total | 0;
     // (lot S1-1b, vu au banc) sans pastille, l'étape est la seconde voie de Premier contact : en gris, le moyen de la merci
     // au-dessus d'elle ressort (data-voies), et la place vide des pastilles s'en va
@@ -3542,7 +3574,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       const c = m.lecture;
       lignes(carte, c.lignes);
       // (lot U1d, U1-13) sous u1, la première ligne est en mots (16 px, gras), les chiffres dessous (14 px)
-      attribut(carte, 'data-mots', c.mots === 1 ? '1' : '0');
+      attribut(carte, 'data-mots', c.mots === 1 ? '1' : '0'); attribut(carte, 'data-tenue', m.tenue === true ? '1' : '0');
       gauche(carte, c); haut(carte, c);
       montrer(loupeLecture, c.loupe !== null);
       if (c.loupe) { placer(loupeLecture, cadreLoupe(c.loupe)); grossir(toileLecture, c.loupe); }

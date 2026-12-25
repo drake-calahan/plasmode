@@ -158,28 +158,42 @@ function touchables(v) {
   return l;
 }
 
+const toucher = (ctl, q) => { for (const phase of ['bas', 'haut']) ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t: phase === 'bas' ? 1000 : 1040, genre: 'souris', bouton: 0 }); };
+// chaque point touchable, puis le même avec la puce de chaque structure d'une rivale que sa feuille nomme : [x, y] et [x, y, puce]
+const chemins = (points, feuilleEn) => points.flatMap(p => [p, ...(feuilleEn(...p)?.puces ?? []).flatMap((q, k) => k > 0 && q.genre === 'structureAutre' ? [[...p, k]] : [])]);
+// tes épingles qui attirent (Appels et Routes), et les cellules libres du flocon de numéro `n` : lues sur la trame, sans l'écran
+const attirent = v => { let n = 0; for (let r = 0; r < F.EP_LIGNES; r++) { const b = r * F.EP_LARGEUR; if (v.epingles[b + F.EP_NUMERO] !== F.VIDE && [F.TYPES_EPINGLE.gisement, F.TYPES_EPINGLE.etendue, F.TYPES_EPINGLE.route].includes(v.epingles[b + F.EP_TYPE])) n++; } return n; };
+const libresDu = (v, n) => { let c = 0; for (let r = 0; r < F.GI_LIGNES; r++) { const b = r * F.GI_LARGEUR; if (v.gisements[b + F.GI_NUMERO] === n) for (let i = 0; i < v.N; i++) if (v.proprio[i] === 0 && Math.hypot(i % v.W - v.gisements[b + F.GI_X], Math.floor(i / v.W) - v.gisements[b + F.GI_Y]) <= F.rayonDe(v.gisements[b + F.GI_TENU_RAYON])) c++; } return c; };
+
 test('155 (d) : dans les quatre lieux de l\'acte I joués par leur Scripté, aucune décision active d\'une feuille ouverte n\'est refusée par la commande qu\'elle donne, et aucune décision grisée ne passerait', { timeout: 900000 }, () => {
   const vues = new Map(), refusees = [];
-  let auCoeur = 0, grisees = 0;
+  let auCoeur = 0, grisees = 0, seuls = 0;
   for (const lieu of ['eveil', 'detour', 'contact', 'lampe']) {
     const donnees = lireLieu(lieu), notions = [...donnees.notions, ...donnees.aides], seuil = seuilPoussee(donnees), lecteur = creerLecteur(), L = donnees.largeur ?? 104, H = donnees.hauteur ?? 104;
     const camera = creerCamera({ largeur: L, hauteur: H }); redimensionner(camera, 1400, 966); poserBoite(camera, { cx: L / 2, cy: H / 2, rayon: Math.max(L, H) / 2 });
     jouerScripte(lieu, { graine: 1, duree: 5000, suivre(P, ev, tic) {
       if (tic % 60 !== 59) return;
       lire(P, lecteur, v => {
-        for (const [x, y] of touchables(v)) {
+        // refondu (décision 163 a : la peau d'une rivale passe devant ses structures, dont la feuille s'ouvre par sa puce) : chaque point
+        // est joué au toucher, puis par la puce de chaque structure d'une rivale que la feuille ouverte nomme. Ancienne forme :
+        //   for (const [x, y] of touchables(v)) { for (let k = 0; k < 8; k++) {
+        for (const [x, y, puce = -1] of chemins(touchables(v), (px, py) => { const q = versEcran(camera, px + 0.5, py + 0.5), ctl = creerControle({ camera, notions, soumettre: () => {}, lancerFantome: () => {} }); ctl.trame(v); toucher(ctl, q); return ctl.etat().feuille; })) {
           for (let k = 0; k < 8; k++) {
             const lances = [], soumis = [], ctl = creerControle({ camera, notions, actes: donnees.actes, priorite: notions.includes('priorite'), seuilPoussee: seuil, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c) });
             ctl.trame(v);
             const q = versEcran(camera, x + 0.5, y + 0.5);
-            for (const phase of ['bas', 'haut']) ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t: phase === 'bas' ? 1000 : 1040, genre: 'souris', bouton: 0 });
+            toucher(ctl, q); if (puce >= 0) assert.equal(ctl.bouton('puce', puce), true, `${lieu}, tic ${v.tic} : la puce ${puce}`);
             const f = ctl.etat().feuille; soumis.length = 0;
             if (f === null) break;
             const toutes = feuilleDe(v, f, { notions, actes: donnees.actes, u1: true, seuilPoussee: seuil })?.decisions ?? [], offertes = toutes.filter(d => d.inactif !== true), d = offertes[k];
             // et l'inverse : une décision grisée l'est à raison, la commande la refuserait
             if (k === 0) for (const g of toutes) if (g.inactif === true) {
+              // (décision 163) deux boutons gris par l'écran seul, la logique n'ayant rien à refuser : [D'abord] sur le seul Appel qui
+              // attire (e : tout y va déjà), [Appel au flocon] quand la rivale le couvre tout entier (b)
+              if (g.nom === 'dabord' && attirent(v) === 1) { seuls++; continue; }
+              if (g.nom === 'appelFlocon') { assert.equal(libresDu(v, f.sol.flocon), 0, `${lieu}, tic ${v.tic} : [Appel au flocon] gris, plus une cellule libre`); continue; }
               const e = v.epingles, b = f.genre === 'epingle' ? [...Array(F.EP_LIGNES).keys()].find(r => e[r * F.EP_LARGEUR + F.EP_NUMERO] === f.numero) * F.EP_LARGEUR : 0;
-              const c = g.nom === 'poussee' ? { type: 'pousser', epingle: f.numero } : g.nom === 'tenir' ? { type: 'remplacer', epingle: f.numero, x: e[b + F.EP_X], y: e[b + F.EP_Y], ordre: 'tenir' } : segmentCoupe(f.x, f.y, f.nx, f.ny, f.org);
+              const c = g.nom === 'poussee' ? { type: 'pousser', epingle: f.numero } : g.nom === 'dabord' ? { type: 'prioriser', epingle: f.numero } : g.nom === 'tenir' ? { type: 'remplacer', epingle: f.numero, x: e[b + F.EP_X], y: e[b + F.EP_Y], ordre: 'tenir' } : segmentCoupe(f.x, f.y, f.nx, f.ny, f.org);
               const S = lancerFantome(P, c, { mode: 'complet', tics: 1 }); annulerFantome(S); grisees++;
               if (S.refus === 0) refusees.push(`${lieu}, tic ${v.tic}, ${f.genre}.${g.nom} : grisée, et la commande passerait`);
             }
@@ -199,7 +213,7 @@ test('155 (d) : dans les quatre lieux de l\'acte I joués par leur Scripté, auc
       });
     } });
   }
-  assert.deepEqual(refusees, []); assert.ok(grisees > 0, `${grisees} décisions grisées essayées`);
+  assert.deepEqual(refusees, []); assert.ok(grisees > 0, `${grisees} décisions grisées essayées`); assert.ok(seuls > 0, `${seuls} fois [D'abord] gris sur un seul Appel`);
   assert.doesNotMatch(texteRefus(F.COMMANDES.rendre, R.coeur), /^Refus/); assert.ok(auCoeur <= [...vues.values()].reduce((a, b) => a + b, 0) / 20, `${auCoeur} refus au cœur, l'exception reste rare`);
   for (const cle of ['epingle.lever', 'epingle.dabord', 'epingle.poussee', 'structure.retracter', 'structure.trancher', 'rivale.morsure', 'structureAutre.appel']) assert.ok(vues.get(cle) > 0, `la décision ${cle} a été essayée (${[...vues].map(x => x.join(' ')).join(', ')})`);
 });

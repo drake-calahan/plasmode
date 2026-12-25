@@ -406,3 +406,43 @@ test('155 e : fumée de etiquettes-155.mjs — Premier contact, les ordres du jo
   assert.equal(r.images, 60); assert.equal(r.detail.length, 60); assert.equal(r.azur, 60); assert.deepEqual(Object.keys(r.azurSur), ['epingle', 'flocon', 'combat']);
   assert.equal(lancer('etiquettes-155.mjs', '--joueur', 'autre').code, 2);
 });
+
+test('163 a : fumée de viser-163.mjs — sept ordres ratés, trois scènes, un tirage reproductible, ce qui passe avant Azur et ce qu\'un geste a fait ; hors de la page, la sonde se refuse', async () => {
+  const V = await import('../tools/sondes/viser-163.mjs');
+  assert.deepEqual(V.RATES.map(r => [r.graine, r.tic, r.de === undefined]), [[13, 1286, false], [13, 1296, false], [13, 1563, false], [14, 2393, false], [14, 2463, false], [14, 2465, true], [14, 2602, false]]);
+  // l'ordre raté n'est pas dans ce qu'on rejoue avant lui : c'est le geste qui doit le donner
+  for (const r of V.RATES) assert.ok(V.ordresAvant(r.graine, r.tic).every(([t, c]) => t <= r.tic && !(t > r.tic - 1 && c.type === 'appeler' && c.x === r.alors[0] && c.y === r.alors[1])), r.nom);
+  assert.deepEqual(V.SCENES.map(s => s.nom), ['fil mince', 'masse épaisse', 'front au contact']);
+  assert.deepEqual([V.quantile([1, 2, 3, 4], 0.5), V.quantile([1, 2, 3, 4], 1), V.quantile([], 0.5)], [3, 4, null]);
+  const a = V.tirage(163), b = V.tirage(163), l = Array.from({ length: 100 }, a); assert.deepEqual(l, Array.from({ length: 100 }, b));
+  assert.ok(l.every(v => v >= 0 && v < 1) && new Set(l).size === 100);
+  const q = (ep, jo, az, fl = false) => V.avantElle({ ep, jo, az, fl }, 3);
+  assert.deepEqual([q(3, 9, 1), q(4, 9, 1), q(9, 0.5, 1), q(9, 1, 1), q(9, 9, 1, true)], ['epingle', null, 'joueur', null, 'flocon']);
+  const e = (avant, apres) => V.effet({ n: 0, ...avant }, { n: 0, ...apres });
+  assert.deepEqual([e({}, { question: 'mordre' }), e({}, { feuille: 'rivale' }), e({}, { n: 1, dernier: 'appeler' }), e({}, { question: 'appel' }), e({}, { feuille: 'gisement' }), e({}, {})],
+    ['morsure', 'azur', 'appel', 'appel demandé', 'feuille gisement', 'rien']);
+  assert.equal(lancer('viser-163.mjs').code, 2);
+});
+
+test('163 a : fumée de morsure-loin-163.mjs — le premier ordre raté, rejoué 2 tics : la Morsure vise une cellule d\'Azur et prend son jeton, à plus de 10 cellules du corps', async () => {
+  const { rejouer } = await import('../tools/sondes/morsure-loin-163.mjs'), { RATES } = await import('../tools/sondes/viser-163.mjs');
+  const r = rejouer(RATES[0], 2); assert.deepEqual([r.cible, r.posee, typeof r.pareilles], [[72, 56], true, 'boolean']); assert.ok(r.pres > 10 && r.touche > 0, JSON.stringify(r));
+  assert.equal(lancer('morsure-loin-163.mjs', '--duree', 'x').code, 2);
+});
+
+test('fumée : tools/sondes/mutations-163a.mjs (viser juste, décision 163, lot A) porte la rivale visée où on la voit (A), le flocon couvert (B), les étiquettes (C), le trait de Lame (D), « D\'abord » et le prix de la Poussée (E), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-163a.mjs', racine, '--verifier', '--json']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 12), ...rangs('B', 4), ...rangs('C', 9), ...rangs('D', 2), ...rangs('E', 4)]);
+  assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-163a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+});
+
+test('163-3 : fumée de journaux-163.mjs — l\'automate à l\'écran joue 900 tics d\'Éveil ; les mots de la carte montrés au contrôle ne changent pas son journal ; un lieu à rivale est refusé', async () => {
+  const { jouer } = await import('../tools/sondes/journaux-163.mjs'), a = jouer('eveil', 1, { duree: 900 }), b = jouer('eveil', 1, { duree: 900, etiquettes: true });
+  assert.ok(a.ordres > 0, JSON.stringify(a)); assert.ok(b.mots > 0, JSON.stringify(b)); assert.equal(a.journal.length, 64);
+  assert.deepEqual([b.ordres, b.journal, b.empreinte], [a.ordres, a.journal, a.empreinte]);
+  assert.equal(lancer('journaux-163.mjs', '--lieux', 'contact').code, 2);
+});

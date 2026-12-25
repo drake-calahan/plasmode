@@ -114,6 +114,14 @@ test('162 (c) : à 200 S de vivres ou moins, un flocon vu vaut tout ce qu\'il co
   assert.ok(flairAvant.U < flair.U);
 });
 
+test('164 (c) : coupée de plus de la moitié de ses vivres, elle va au flocon suivant même au-dessus de 200 S ; servie, l\'estimation d\'avant ; sans « conduite », rien', () => {
+  const loin = [80, 20, 1, 140], U = (conduite, bas) => { const s = scene({ conduite, flocons: [[30, 20, 1, 100], loin] }); s.azur.etatJ2.faimCoupe.bas = bas; return [vivres(s.monde, s.azur), lire(s).find(c => c.genre === G.appelGisement && c.cible === 2)]; };
+  const [v, coupee] = U(1, 300), [, servie] = U(1, -1), [, avant] = U(undefined, 300);
+  assert.equal(v, 500, 'ses vivres : bien plus que les 200 S de la faim');
+  assert.ok(Math.abs(coupee.U - (700 - coupee.prix)) < 1e-6, `${coupee.U} pour 700 − ${coupee.prix}`);
+  assert.ok(servie.U < 0, 'le témoin : sans coupe, elle n\'y va pas'); assert.equal(avant.U, servie.U);
+});
+
 test('162 (d) : le siège se compte au cœur — un lambeau sans cœur sur un flocon plein ne la nourrit plus ; le corps du cœur, si ; et la merci vient en six pas', () => {
   const s = scene({ conduite: 1, flocons: [[46, 20, 1, 500]] }), { monde, azur, ix } = s;
   assert.equal(assiegee(monde, azur), true, 'aucune cellule sur un flocon');

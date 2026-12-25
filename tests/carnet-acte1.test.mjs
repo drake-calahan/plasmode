@@ -92,7 +92,8 @@ function trame(o = {}) {
 // (refondu par le lot U1b, U1-6 : le conseil de l'annonce du scalpel attend le temps qui lui reste, grandeur `scalpel`.
 // Forme d'avant : « const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5 }); ».)
 // (décision 155 g : `coups`, les prélèvements passés, que la ligne detour.intervention compte. Avant : sans lui, « Trois coups » écrit en dur)
-const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5, scalpel: 1799, coups: 1 });
+// (décision 168 a : `morsure`, le temps qui reste à la Morsure annoncée d'Azur, que son conseil lit. Avant : sans lui, « dans 10 s » écrit en dur)
+const GRANDEURS = () => ({ r80: 12, r60: 9, e2: 1.5, scalpel: 1799, coups: 1, morsure: 60 });
 function jouer(lieu, suites, { grandeurs = GRANDEURS, notions = [] } = {}) {
   const c = creerCarnetActe1({ lieu, grandeurs });
   let temps = 0;

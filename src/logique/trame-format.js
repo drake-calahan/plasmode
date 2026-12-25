@@ -157,8 +157,14 @@ export function disposition(W, H) {
 export const EN_TIC = 0, EN_POULS = 1, EN_W = 2, EN_H = 3, EN_VIVANTES = 4, EN_LARGEUR = 5;
 /** Champ 2, par cellule : m ; satisfaction en S ; jeunesse ; Stock res_S. 0 hors des cellules vivantes du joueur. */
 export const CE_M = 0, CE_SAT = 1, CE_JEUNESSE = 2, CE_STOCK = 3, CE_LARGEUR = 4;
+/** (Décision 163 i du J3) CE_SAT d'une cellule montrée d'un lambeau de la rivale visée : aucun de ses cœurs ne la tient plus. La peau l'éteint. */
+export const SAT_LAMBEAU = -1;
 /** Champ 3 : 0 libre, 1 à 4 organisme, 255 mur. Le joueur est l'organisme 1. */
 export const PROPRIO_LIBRE = 0, PROPRIO_MUR = 255, JOUEUR = 1;
+/** (Décision 164 b) La demi-largeur du couloir d'une Morsure, en cellules : la règle (intention.js, tracerCouloir) et l'écran (src/interface/portee-morsure.js) la lisent ici. */
+export const PORTEE_MORSURE = 3;
+/** Le nombre de cellules qui tiennent un flocon (cahier du J1, § 4.6) : tenue.js les compte, la carte de fin de Premier contact aussi, pour Azur (décision 165 b). */
+export const TENU_MIN = 8;
 /**
  * Champ 5, par cellule : D des 4 arêtes « avant » (VE_D + k), puis Qm du sucre sur les mêmes (VE_QM + k), k dans l'ordre
  * E, S, SE, SO ; Qm signé de la cellule vers la voisine, en S par seconde ; 0 sans arête.
@@ -370,7 +376,7 @@ export const BP_REVENU = 0, BP_ENTRETIEN = 1, BP_SURPLUS = 2, BP_STOCK_P = 3, BP
  * plus (sinon le moins nourri), VI_X et VI_Y sa cellule, −1 tant que le joueur ne l'a pas révélée ; VI_RESTE ce qui reste à manger
  * sous le corps qui le porte, en unités arrondies au-dessus (0 : il ne mange plus, la règle même du siège, assiegee de
  * traiter.js, sans masque de pénombre) ; VI_FLOCONS les flocons qui le nourrissent (un bit par gisement, 1 << (numéro − 1)) ;
- * VI_FAIM 1 quand elle a faim (rivales/rivale.js, CONDUITE) ; VI_COEUR le rang du cœur. −1 partout hors de l'objectif rivale,
+ * VI_FAIM 1 quand elle a faim (rivales/rivale.js, affamee) ; VI_COEUR le rang du cœur. −1 partout hors de l'objectif rivale,
  * dans un lieu qui ne donne pas `conduite: 1`, et sans cœur vivant. */
 export const VI_X = 0, VI_Y = 1, VI_RESTE = 2, VI_FLOCONS = 3, VI_FAIM = 4, VI_COEUR = 5, VI_LARGEUR = 6;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
@@ -516,10 +522,11 @@ export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 /** annonce, intervention et champ 26 : le genre. */
 /**
  * Causes d'une rupture (événement 61, a3 ; docs/v2/s1/SPEC.md, § 2.16) ; 0 : une mort que cette table ne nomme pas (lampe,
- * Phage, branche rendue par le joueur). La mort d'un cœur l'emporte sur ce qui l'a tué.
+ * Phage, branche rendue par le joueur). La mort d'un cœur l'emporte sur ce qui l'a tué. (décision 163 g) Au contact d'une rivale :
+ * 5 si une de ses Morsures est posée tout près (contact.js, MORSURE_PRES), sinon 7, l'usure ; forme d'avant : 5 dans tous les cas.
  */
 export const GENRES_ECHEANCE = Object.freeze({ objectif: 1, ronde: 2, raid: 3, faim: 4, usure: 5, scelle: 6, verrou: 7, cran: 8, fin: 9, eclosion: 10 });
-export const CAUSES_RUPTURE = Object.freeze({ atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6 });
+export const CAUSES_RUPTURE = Object.freeze({ atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6, usure: 7 });
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
 /** humeur : la cause (a3). */
 // (lot R7 : tribut 7, l'Humeur gagnée par un Tribut ; pacteRompu 8, la rupture d'un Pacte ; Choix du lot)

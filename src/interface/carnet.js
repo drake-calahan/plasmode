@@ -51,15 +51,17 @@ import {
   JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
 import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
-import { APARTES, CONSEILS, LIGNES_PAGE } from './textes/eveil.js';
+import { APARTES, CONSEILS, LIGNES_PAGE, aFaim } from './textes/eveil.js';
 import {
+  IA_GENRE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES,
   GENRES, GENRES_ANNONCE, GENRES_INTENTION, TYPES_STRUCTURE, ST_NUMERO, ST_TYPE, ST_ETAT, ST_LARGEUR, ST_LIGNES, TB_APERCU_CRAN, sursisDe,
 } from './lecteur-trame.js';
 import { structuresAutres, observateurDe, resteMenace } from './vue-ecran.js';
 import { LIGNES_ACTE_I, texteLigne } from './textes/acte1.js';
+import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
-import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM } from './lecteur-trame.js';
+import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM, CO_X, CO_TRESOR, BI_SURPLUS } from './lecteur-trame.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -377,6 +379,8 @@ export const ANCRAGES_ACTE_I = Object.freeze({
   'contact.entaille': evenement(E.entaille, a1 => a1 !== JOUEUR),
   // (décision 162 g) la première faim d'Azur (champ 51)
   'contact.faim': etatVu(vue => vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1),
+  // (décision 163 h) le premier flocon qui la nourrit après le sien (vivres-azur.js : une trame seule ne le dit pas)
+  'contact.flocon': etatVu((vue, ctx) => { suivreVivres(vue, ctx.vivres); return ctx.vivres.autre; }),
   'contact.merci': evenement(E.coeurAMerci, (a1, a2, a3) => a3 === JOUEUR),
   'contact.devore': evenement(E.devore, (a1, a2) => a2 === JOUEUR),
   'contact.epargne': evenement(E.epargne, (a1, a2) => a2 === JOUEUR),
@@ -396,7 +400,8 @@ export const ANCRAGES_ACTE_I = Object.freeze({
 });
 
 /**
- * Les grandeurs des conseils lues dans la trame par défaut : scalpel, le temps qui reste au prélèvement annoncé (lot U1b) ; coups, les
+ * Les grandeurs des conseils lues dans la trame par défaut : scalpel, le temps qui reste au prélèvement annoncé (lot U1b) ; morsure, celui
+ * qui reste à la Morsure annoncée d'une rivale (décision 168 a) ; coups, les
  * prélèvements passés (OB_ETAPE du champ 14 ; décision 155 g) ; e2, l'écart des veines du Franc au Calme (aperçus du champ
  * 29, celui que le panneau Pouls affiche au Calme ; **proposé au directeur**) ; r80 et r60 (le fantôme de rendre) ne sont
  * pas dans la trame : null, et le conseil qui les montre attend que la page les passe (`grandeurs`) ; la page les prend
@@ -404,14 +409,27 @@ export const ANCRAGES_ACTE_I = Object.freeze({
  */
 export function grandeursTrame(vue) {
   const T = vue.tableauBord, e2 = T[TB_APERCU_CRAN + 1] - T[TB_APERCU_CRAN];
-  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue), coups: coupsPasses(vue) };
+  return { r80: null, r60: null, e2: Number.isFinite(e2) ? e2 : null, scalpel: resteScalpel(vue), morsure: resteMorsure(vue), coups: coupsPasses(vue), faim: coeurAFaim(vue) };
 }
+// (décision 164 d) `faim` : 1 si le cœur de départ a faim aux nombres que l'écran montre (aFaim, 163 k), 0 sinon ; null sans cœur
+const coeurAFaim = vue => (vue.coeurs === undefined || vue.coeurs[CO_X] === VIDE ? null : aFaim(vue.coeurs[CO_TRESOR], vue.bilan[BI_SURPLUS]) ? 1 : 0);
 function coupsPasses(vue) { const k = vue.objectif !== undefined ? vue.objectif[OB_ETAPE] | 0 : -1; return k >= 1 ? k : null; }
 // (Lot U1b, U1-6) La grandeur `scalpel` : le temps (tics) qui reste au premier prélèvement annoncé et pas encore fini du
 // champ 26, lu par resteMenace comme le panneau Menace et la toile (une seule heure à l'écran) ; null sans annonce. La
 // ligne est écrite une fois, à l'instant où elle entre dans la file (Choix : le texte ne suit pas le décompte pendant
 // ses 6 s ; rapport du lot u1b).
 const travailScalpel = {};
+// (Décision 168 a) La grandeur `morsure` : le temps (tics) qui reste à la première Morsure qu'une rivale annonce là où le joueur voit
+// (champ 24, IA_T_EFFET), celui que dit l'étiquette de son épingle ; null sans annonce.
+function resteMorsure(vue) {
+  const I = vue.intentionsAutres;
+  let reste = null;
+  if (I !== undefined) for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) {
+    if (I[b] === VIDE || I[b + IA_GENRE] !== GENRES_INTENTION.morsure || I[b + IA_T_EFFET] <= vue.tic) continue;
+    const t = I[b + IA_T_EFFET] - vue.tic; if (reste === null || t < reste) reste = t;
+  }
+  return reste;
+}
 function resteScalpel(vue) {
   if (!vue.annonces || !vue.observateur) return null;
   const o = observateurDe(vue, travailScalpel);
@@ -435,8 +453,14 @@ export function creerCarnetActe1({ lieu, grandeurs = grandeursTrame } = {}) {
 }
 
 // (Lot U1b, U1-6) Les grandeurs qu'une ligne affichée suit tant qu'elle est à l'écran : `scalpel`, le temps qui reste au
-// prélèvement annoncé (le banc montrait « Dans 3:00 » quand le panneau Menace disait 2:52).
-const VIVANTES = Object.freeze(['scalpel']);
+// prélèvement annoncé (le banc montrait « Dans 3:00 » quand le panneau Menace disait 2:52) ; `morsure`, celui de la Morsure annoncée
+// (décision 168 a). Pour chacune, la seconde écrite, arrondie comme son texte l'arrondit ; −1 : rien à récrire. Le scalpel passé garde son
+// dernier texte ; la Morsure tombée, partie ou parée, n'a plus de délai : 0.
+const VIVANTES = Object.freeze({
+  scalpel: v => (v !== null && Number.isFinite(v.scalpel) ? Math.floor(v.scalpel / 10) : -1),
+  morsure: v => (v === null ? -1 : Number.isFinite(v.morsure) ? Math.ceil(v.morsure / 10) : 0),
+});
+const secondeVivante = def => VIVANTES[def.grandeurs.find(n => VIVANTES[n] !== undefined)] ?? null;
 
 // (Lot I5-dédale) Le corps du carnet d'un lieu, commun aux deux actes : les lignes du lieu, leurs ancrages, la lecture des
 // grandeurs ; `pages` (facultatif) : les ancrages des pages du carnet par jour (ANCRAGES_PAGES_ACTE_II), dont le premier
@@ -444,18 +468,18 @@ const VIVANTES = Object.freeze(['scalpel']);
 function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
   const declenchees = new Set(), attente = [], file = [], historique = [];
   let pageOuverte = null;
-  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {} };
+  const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {}, vivres: creerSuiviVivres() };
   // décision 68 (a) du J3 : les successions du joueur lues dans la trame (coeurSuccede, code 59 : a1 cœur, a2 cellule, a3
   // organisme) ; leur ligne vient de ressenti.js, à chacune (S1-1d ; avant, `<lieu>.succession` à la première, décision 74 b)
   const successions = [];
   let premiere = true, courante = null;
-  // (lot U1b, U1-6) la ligne affichée qui suit une grandeur de la trame (`scalpel`, VIVANTES) : sa définition et la
+  // (lot U1b, U1-6) la ligne affichée qui suit une grandeur de la trame (`scalpel`, `morsure` : VIVANTES) : sa définition et la
   // dernière seconde écrite ; son texte est relu à chaque trame, réécrit seulement quand la seconde change
-  let couranteDef = null, couranteSeconde = -1, derniereVue = null;
+  let couranteDef = null, couranteSeconde = -1, lireSeconde = null, derniereVue = null;
   // le texte d'une ligne vivante relu dans la dernière trame lue (à sa sortie, même entre deux trames, et à chaque trame)
   function relire() {
-    if (courante === null || couranteDef === null || derniereVue === null) return;
-    const v = grandeurs(derniereVue), s = v !== null && Number.isFinite(v.scalpel) ? Math.floor(v.scalpel / 10) : -1;
+    if (courante === null || lireSeconde === null || derniereVue === null) return;
+    const v = grandeurs(derniereVue), s = lireSeconde(v);
     if (s >= 0 && s !== couranteSeconde) { couranteSeconde = s; courante.texte = texteLigne(couranteDef, v); }
   }
   const prete = (l, g) => l.structures.every(t => puces.has(t)) && l.grandeurs.every(n => g !== null && Number.isFinite(g[n]));
@@ -463,7 +487,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
     if (courante !== null || file.length === 0) return;
     const l = file.shift();
     courante = { id: l.id, voix: l.voix, texte: l.texte, debut: temps };
-    couranteDef = l.def.grandeurs.some(n => VIVANTES.includes(n)) ? l.def : null; couranteSeconde = -1;
+    couranteDef = l.def; lireSeconde = secondeVivante(l.def); couranteSeconde = -1;
     relire();
     historique.push(courante);
   }

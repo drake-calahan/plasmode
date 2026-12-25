@@ -44,10 +44,10 @@ import {
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
-  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR,
+  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur } from './traiter.js';
-import { vivres, CONDUITE } from './rivales/rivale.js';
+import { vivres, affamee } from './rivales/rivale.js';
 import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
@@ -542,8 +542,8 @@ function ecrireJ3(v, monde, org) {
   // 47 (lot V1, décision 148 b) : les voies de l'objectif rivale
   const visee = rivaleVisee(monde);
   ecrireVoies(monde, visee, v.voies);
-  // 51 (décision 162 e) : où en est son cœur
-  ecrireVivres(monde, visee, org, v.vivres);
+  // 51 (décision 162 e) : où en est son cœur ; et ses lambeaux, éteints au champ 2 (décision 163 i)
+  ecrireVivres(monde, visee, org, v);
   // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
   ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
@@ -636,12 +636,23 @@ function ecrireVoies(monde, az, vo) {
   vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0);
 }
 
+// (décision 163 i) Un lambeau de la rivale visée `az` (un corps sans cœur : tDelie, composerCorps) ne la nourrit plus, et l'écran l'éteint : la
+// satisfaction de ses cellules montrées vaut SAT_LAMBEAU. Sous la donnée `conduite: 1` seulement : ailleurs, le siège compte encore ce
+// qu'il tient (vivresDuCoeur, traiter.js). (Appelée par ecrireVivres : une ligne de plus dans ecrireJ3 retardait son optimisation, 28 Kio de
+// plus sur 5 000 tics de la scène contact, J2-43 b. Chauffée comme compterDelies : ses deux chemins ont servi avant le premier lambeau.)
+function eteindreLambeaux(liste, n, tDelie, revele, ce) {
+  for (let a = 0; a < n; a++) { const i = liste[a]; if (tDelie[i] >= 0 && revele[i] === 1) ce[CE_LARGEUR * i + CE_SAT] = SAT_LAMBEAU; }
+}
+{ const l = Int32Array.of(0, 1, 2), td = Int32Array.of(-1, 5, 5), r = Uint8Array.of(1, 1, 0), ce = new Float32Array(3 * CE_LARGEUR); for (let a = 0; a < 64; a++) eteindreLambeaux(l, 3, td, r, ce); }
+
 // Champ 51 (décision 162 e ; trame-format.js, VI_*) : le cœur de la rivale visée que le joueur presse le plus, sinon le moins
 // nourri (puis le premier) : sa place une fois vue, ce qui lui reste à manger et sur quels flocons, sa faim. Lu de l'état.
 const VIVRES_COEUR = new Int32Array(2);
-function ecrireVivres(monde, az, org, vi) {
+function ecrireVivres(monde, az, org, v) {
+  const vi = v.vivres;
   for (let c = 0; c < VI_LARGEUR; c++) vi[c] = -1;
   if (az === null || monde.etatJ2.lieu.conduite !== 1) return;
+  if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);
   const cs = az.etat.coeurs, M = monde.etatJ2.mercis;
   let choisi = -1, pression = 0, reste = 0, flocons = 0;
   for (let h = 0; h < cs.length; h++) {
@@ -656,7 +667,7 @@ function ecrireVivres(monde, az, org, vi) {
   const c = cs[choisi].cellule;
   if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
-  vi[VI_FAIM] = vivres(monde, az) <= CONDUITE.faim ? 1 : 0;
+  vi[VI_FAIM] = affamee(az, vivres(monde, az)) ? 1 : 0;
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

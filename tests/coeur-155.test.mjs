@@ -99,10 +99,13 @@ const feuille = (v, options = null) => { const f = feuilleDe(v, { genre: 'coeur'
 // 102 relevés sur 119 à l'Éveil, dont 61 pendant que le Trésor montait. Forme d'avant : /sucre n.arrive pas jusqu.à ton cœur.*Appel vers un flocon proche de lui/.)
 const REMEDE = /Ton corps dépense plus qu.il ne gagne : ton cœur ne reçoit rien\. Pose un Appel vers un flocon/;
 const PERD = { bilan: { S: { surplus: -3 } } };
+// (décision 163 k) « Cœur affamé » se dit d'un Trésor vide, et non plus de tout corps qui perd ; forme d'avant : /Cœur affamé/ avec les 3 S de COEUR
+const SEC = { tresor: [0, 0, 0] };
 
 test('155 c, 157 e, sans marche : le corps perd — la feuille du cœur dit la cause et le remède ; le corps gagne — ni « affamé » ni alerte, mais où va ce qu\'il gagne', () => {
   for (const options of [null, { notions: ['appel'] }]) {
-    const [vu, dit] = feuille(lireVue(3, -1, PERD), options);
+    assert.doesNotMatch(feuille(lireVue(3, -1, PERD), options)[0], /affamé/, 'il lui reste 3 S');
+    const [vu, dit] = feuille(lireVue(3, -1, { ...PERD, coeur: SEC }), options);
     assert.match(vu, /Cœur affamé/); assert.match(dit, REMEDE); assert.match(dit, /− 3 S/); assert.doesNotMatch(dit, /march/);
     const [vuG, ditG] = feuille(lireVue(3, -1), options);
     assert.doesNotMatch(vuG, /affamé/); assert.match(ditG, /gagne 17 S ce pouls.*pousser.*Trésor/); assert.doesNotMatch(ditG, /n.arrive pas|ne reçoit rien|Surplus du pouls/);
@@ -129,7 +132,7 @@ test('155 c, avec marche : la feuille dit la cause, le délai en pouls et la des
   assert.match(feuille(lireVue(4, TIC + 29))[1], /il part dans 1 pouls\./, 'affamé depuis longtemps, il part dès que sa cible bouge');
   const [vu, dit] = feuille(lireVue(4, TIC, { coeur: { cible: [68, 52] } }));
   assert.match(dit, /Ton cœur marche vers ce qui te nourrit/); assert.doesNotMatch(vu, /affamé/, 'le corps gagne : il suit la nourriture, il ne manque de rien');
-  assert.match(feuille(lireVue(4, TIC, { coeur: { cible: [68, 52] }, ...PERD }))[0], /Cœur affamé/);
+  assert.match(feuille(lireVue(4, TIC, { coeur: { cible: [68, 52], ...SEC }, ...PERD }))[0], /Cœur affamé/);
 });
 
 test('155 c, h, 157 e : au cœur, l\'étiquette dit la cause — sans marche, « Ton cœur ne reçoit rien » dès 3 pouls si le corps perd, rien s\'il gagne ; avec, le départ en pouls avant le premier pas, puis la flèche vers sa vraie cible', () => {

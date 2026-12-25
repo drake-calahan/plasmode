@@ -11,6 +11,7 @@ import { LEXIQUE } from './lexique.js';
 import { duree } from './eveil.js';
 import { nomStructure, PAGE_JOUR_1 } from './eveil.js';
 import { TYPES_STRUCTURE } from '../lecteur-trame.js';
+import { paradeAnnonce } from './parades.js';
 
 const gele = o => Object.freeze(o);
 
@@ -34,6 +35,9 @@ export const BOUTONS = gele({
   dabord: 'D\'abord',
   // (décision 154 f ; 157 i) l'Appel à l'endroit touché, sur la feuille d'une rivale, d'une de ses formes ou de ses épingles
   appel: 'Appel ici',
+  appelFlocon: 'Appel au flocon',   // (décision 163 b) un flocon qu'elle couvre
+  // (décision 164 b) l'aperçu d'une Morsure que le corps ne peut pas mener d'ici : l'Appel d'abord, la Morsure voulue ensuite
+  appelJusquici: 'Appel jusqu\'ici', mordreQuandMeme: 'Mordre quand même',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
   devorer: 'Dévorer', epargner: 'Épargner', confirmer: 'Confirmer', prendre: 'Prendre', passer: 'Passer', fantomeCarte: 'Fantôme 10 pouls',
   rejouerActe: "Rejouer l'acte", pouls: 'Pouls', lame: 'Lame', fermer: 'Fermer',
@@ -194,6 +198,8 @@ export const OBJECTIFS_PANNEAU = gele({
 const etatDuCoeur = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
   : compte > 0 ? `Son cœur est pressé : ${pas} s de suite (${compte}/${pas})`
     : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange} S.` : `Son cœur mange : encore ${mange} S.`}`;
+/** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
+export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange} S`;
 export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,
@@ -300,10 +306,11 @@ export function feuilleStructureAutre({ souche = 2, t = 0, c = 0, longueur = 0, 
     pourquoi: [`Elle relie ${gisements} gisement${gisements > 1 ? 's' : ''} ; la couper délierait ${cellules} cellule${cellules > 1 ? 's' : ''}`],
   };
 }
-export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1 } = {}) {
+/** (Décision 164 d) `libres` : tes Appels libres ; `faim` : elle a faim et y vient manger. Avant, « Pourquoi » suivi de rien. */
+export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, decompte = -1, libres = 0, faim = false } = {}) {
   return {
     vu: [`${nomAction(genre)} ${deSouche(nomSouche(souche))} · cible (${x}, ${y})`, decompte >= 0 ? `effet dans ${Math.ceil(decompte / 10)} s` : 'posée'],
-    pourquoi: [],
+    pourquoi: [...paradeAnnonce(genre, libres, faim)],
   };
 }
 /** La feuille Traiter (§ 5.4) : le décompte de la merci, cellules et trésor, Humeur ; le prix réel de chaque acte. */
@@ -509,7 +516,7 @@ const ligne = (id, voix, texte, { structures = [], grandeurs = [] } = {}) => gel
  * Les apartés (voix du laborantin) et les conseils (voix de l'instinct) de l'acte I, dans l'ordre du § 4.7 : `{ id, lieu,
  * voix: 'aparte' | 'conseil', texte, structures, grandeurs }`. texte : une chaîne, ou une fonction des grandeurs lues dans
  * la trame (r80, r60 : ce que [Rétracter] rend en 3 pouls, ce que la branche laissée rendrait ; e2 : l'Entretien de plus au
- * Franc ; scalpel : le temps qui reste au prélèvement annoncé, en tics) ; structures : les types (TYPES_STRUCTURE) que la ligne nomme, qui ne sort qu'après leur puce ; grandeurs : celles
+ * Franc ; scalpel : le temps qui reste au prélèvement annoncé, en tics ; morsure : celui de la Morsure annoncée d'une rivale) ; structures : les types (TYPES_STRUCTURE) que la ligne nomme, qui ne sort qu'après leur puce ; grandeurs : celles
  * dont elle a besoin. Les ancrages sont dans carnet.js (ANCRAGES_ACTE_I).
  */
 // (S1-1d, § 3.4) Le relais d'un cœur (coeurSuccede) n'a plus sa ligne ici : ressenti.js dit lequel est mort, de quoi, et lequel
@@ -551,13 +558,18 @@ export const LIGNES_ACTE_I = gele([
   // Avant, « Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur
   // − 2 par pouls. »)
   ligne('contact.noue.conseil', 'conseil', "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle tient un jeton."),
-  ligne('contact.telegraphe', 'conseil', 'Azur mordra ici dans 10 s. Double la cellule visée, ou coupe ce qui la nourrit.'),
+  // (décision 168 a : son délai se lit dans la trame, grandeur `morsure`, il ne s'écrit plus. Avant, « Azur mordra ici dans 10 s », pour les 6 s
+  // de la donnée de la rivale ; à 0, l'annonce est tombée, partie ou parée)
+  ligne('contact.telegraphe', 'conseil', g => `${g.morsure > 0 ? `Azur mordra ici ${dansSecondes(g.morsure)}` : 'Azur a visé ici'}. Double la cellule visée, ou coupe ce qui la nourrit.`, { grandeurs: ['morsure'] }),
   // (lot U1e, décision 138 c : la Lame dite là où elle sert. Avant, « Arme la Lame et traverse son pont, puis
   // [Confirmer]. À la souris : glisser au bouton droit. »)
   ligne('contact.pont', 'conseil', `La Lame coupe une veine. Arme-la, traverse le Pont d'Azur, puis [${bouton('confirmer')}] : la part d'au-delà n'est plus reliée à son cœur. À la souris : glisser au bouton droit.`, { structures: [TYPES_STRUCTURE.pont] }),
   ligne('contact.entaille', 'conseil', 'Veine épaisse : ce coup l\'entaille. Le suivant la coupe.'),
-  // (décision 162 g) sa première faim : le plus gros flocon ne dure pas la partie, et c'est là qu'elle bouge
-  ligne('contact.faim', 'conseil', 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.'),
+  // (décision 162 g) sa première faim : c'est là qu'elle bouge. (décision 163 f : d'un flocon presque vide ou d'un bras tranché ; avant, « Azur a
+  // presque vidé son flocon : elle part manger ailleurs », faux d'une coupe)
+  ligne('contact.faim', 'conseil', 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.'),
+  // (décision 163 h) le premier flocon qu'elle trouve après le sien : attendre vient d'échouer
+  ligne('contact.flocon', 'conseil', 'Azur a trouvé un autre flocon : attendre ne l\'affamera pas. Tranche son bras ou prends-lui la place.'),
   ligne('contact.merci', 'aparte', 'La bleue est à sa merci.'),   // (153 a, un seul mot ; avant, « Le cœur bleu ne tient plus. »)
   ligne('contact.devore', 'aparte', 'Elle a tout pris de la bleue.'),
   ligne('contact.epargne', 'aparte', "Elle s'est arrêtée au bord du cœur bleu."),

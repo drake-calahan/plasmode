@@ -309,8 +309,8 @@ export function etapeContacts(monde) {
     const mMort = O[id].P.mMort;
     for (let c = 0; c < nL; c++) { const j = liste[c]; if (proprio[j] === id && cDm[j] > 0 && m[j] <= mMort) { morts[nM++] = j; mourante[j] = 1; } }
   }
-  causeMort(monde, CAUSES_RUPTURE.morsure);   // (sprint S1, § 2.16 : la cause d'une rupture du joueur ; rupture.js)
-  for (let a = 0; a < nM; a++) { const j = morts[a], org = O[proprio[j]]; org.etatJ2.contact.mortes++; noterMorteVisee(monde, j); mourir(monde, org, j); }
+  // (sprint S1, § 2.16 : la cause d'une rupture du joueur ; rupture.js ; décision 163 g : la Morsure, ou l'usure)
+  for (let a = 0; a < nM; a++) { const j = morts[a], org = O[proprio[j]]; org.etatJ2.contact.mortes++; noterMorteVisee(monde, j); causeMort(monde, causeAuContact(monde, j)); mourir(monde, org, j); }
   causeMort(monde, 0);
   for (let a = 0; a < nM; a++) mourante[morts[a]] = 0;
   for (let id = 1; id < nO; id++) O[id].livre.fill(0);
@@ -329,6 +329,22 @@ export function etapeContacts(monde) {
       }
     }
   }
+}
+
+/** (décision 163 g) Une mort au contact est celle d'une Morsure quand une Morsure posée sur le joueur est à 6 cellules ou moins, de colonne et de
+ * ligne (la règle de l'amendement 162, que l'écran applique au combat : interface/ressenti.js, PRES_MORSURE). */
+export const MORSURE_PRES = 6;
+// la cause de la mort de la cellule j au contact : Morsure d'une rivale sur le joueur tout près, sinon usure
+function causeAuContact(monde, j) {
+  const O = monde.organismes, L = monde.L, x = j % L, y = (j - x) / L; let morsure = 0;
+  for (let o = 2; o < O.length; o++) {
+    const I = O[o].etat.intentions;
+    for (let a = 0; a < I.length; a++) {
+      const dx = I[a].x - x, dy = I[a].y - y;
+      if (I[a].type === TYPE_MORSURE && I[a].cible === 1 && dx <= MORSURE_PRES && dx >= -MORSURE_PRES && dy <= MORSURE_PRES && dy >= -MORSURE_PRES) morsure = 1;
+    }
+  }
+  return morsure === 1 ? CAUSES_RUPTURE.morsure : CAUSES_RUPTURE.usure;
 }
 
 // ---------------------------------------------------------------- J2-02 b : relevé des épisodes de Morsure (tâche 10)

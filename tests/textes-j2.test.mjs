@@ -68,7 +68,9 @@ test('I5 : conseils, titres, questions, boutons, bandeau, feuilles, Pouls, pioch
   // d'avant : « assert.equal(conseils.length, 13, '… ; et detour.debut (125 c)') ».)
   // (refondu à la décision 162 (g) : la ligne neuve contact.faim, la première faim d'Azur. Forme d'avant : « assert.equal(conseils.length, 14, '…
   // ; et detour.debut (125 c), contact.debut (138 b)') ».)
-  assert.equal(conseils.length, 15, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe ; et detour.debut (125 c), contact.debut (138 b), contact.faim (162 g)');
+  // (refondu à la décision 163 (h) : la ligne neuve contact.flocon, le premier flocon de plus d'Azur. Forme d'avant : « assert.equal(conseils.length,
+  // 15, '… ; et detour.debut (125 c), contact.debut (138 b), contact.faim (162 g)') ».)
+  assert.equal(conseils.length, 16, 'les conseils du § 4.7 : 5 du Détour, 4 de Premier contact, 3 de La lampe ; et detour.debut (125 c), contact.debut (138 b), contact.faim (162 g), contact.flocon (163 h)');
   for (const l of conseils) {
     const t = A.texteLigne(l, GRANDEURS);
     assert.ok(!/\{|undefined|NaN/.test(t), t);
@@ -108,7 +110,9 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
     // « assert.ok(['r80', 'r60', 'e2'].includes(g), … ) ».)
     // (refondu, décision 155 g du J3, D8 : la grandeur `coups` de detour.intervention, les coups de scalpel passés. Forme d'avant :
     // « ['r80', 'r60', 'e2', 'scalpel'] ».)
-    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2', 'scalpel', 'coups'].includes(g), `${l.id} : ${g}`);
+    // (refondu, décision 168 a : la grandeur `morsure` de contact.telegraphe, le délai d'une Morsure d'Azur. Forme d'avant :
+    // « ['r80', 'r60', 'e2', 'scalpel', 'coups'] ».)
+    for (const g of l.grandeurs) assert.ok(['r80', 'r60', 'e2', 'scalpel', 'coups', 'morsure'].includes(g), `${l.id} : ${g}`);
   }
   for (const id of Object.keys(ANCRAGES_ACTE_I)) assert.ok(ids.includes(id), `ancrage sans ligne : ${id}`);
   // les lignes du § 4.7 : 11 du Détour, 9 de Premier contact, 7 de La lampe ; (refondu par la décision 74 (b) du J3) plus
@@ -119,9 +123,10 @@ test('I5 : chaque ligne de l\'acte I a son ancrage, une seule fois, et sa grande
   // [12, 10, 8].)
   // (refondu par le lot U1e, décision 138 b : la ligne neuve contact.debut. Formes d'avant : [12, 9, 7] et [13, 10, 8].)
   // (refondu à la décision 162 (g) : la ligne neuve contact.faim. Forme d'avant, ici et plus bas : [12, 10, 7].)
-  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [12, 11, 7]);
+  // (refondu à la décision 163 (h) : la ligne neuve contact.flocon. Forme d'avant, ici et plus bas : [12, 11, 7].)
+  assert.deepEqual([parLieu('detour'), parLieu('contact'), parLieu('lampe')], [12, 12, 7]);
   // (refondu au lot S1-1d : plus de ligne de succession ; forme d'avant : [13, 11, 8])
-  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [12, 11, 7]);
+  assert.deepEqual(['detour', 'contact', 'lampe'].map(l => A.LIGNES_ACTE_I.filter(x => x.lieu === l).length), [12, 12, 7]);
 });
 
 // Décision 92 (c) : les deux règles de geste confirmées (2c96fc3, 851804e) s'écrivent dans l'aide des gestes de l'acte I
