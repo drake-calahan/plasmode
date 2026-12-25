@@ -5,7 +5,8 @@
 //     Pour chacune : `attente`, les tics avant l'aperçu quand aucun jeton n'est libre (la question de l'écran, l'épingle la plus ancienne levée) ; `loin`, ce que l'aperçu dit avant de confirmer (portee-morsure.js, sur la trame) ; `mord`, ce que la règle fait en
 //     `duree` tics, la Morsure confirmée (le S pris en mordant, contact.js) ; `appel`, la cellule de [Appel jusqu'ici], et `arrive`, le
 //     nombre de tics avant que le corps soit au contact de la cible (ou de la cellule d'Azur la plus proche d'elle) si on le presse (null :
-//     pas en ARRIVEE tics), puis `mordEnsuite`, la Morsure donnée alors.
+//     pas en ARRIVEE tics), puis `mordEnsuite`, la Morsure donnée alors. (S1-2c3, décision 168 e) `propose` : le tic où l'écran propose [Mordre]
+//     (propositions.js) ; au résumé, `arrivent`, et `proposees` : celles qui ont leur proposition dans la seconde (10 tics) du contact.
 //   node tools/sondes/ordre-164.mjs contact [--points 100] [--graines 1-10] [--duree 150] [--json]
 //     Des Morsures au contact, dans des parties de Premier contact jouées par la politique d'écran (partieEcranJ2) : tous les PAS tics, une
 //     cellule d'Azur vue, tirée au sort parmi celles qu'une cellule du joueur reliée à son cœur touche par un pas ouvert (lu dans le monde, pas par
@@ -33,6 +34,7 @@ import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';
 import { tailleTrame, AA_K1, AA_Y, AA_RAISON } from '../../src/logique/trame-format.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { tropLoin, cibleAppelJusquici } from '../../src/interface/portee-morsure.js';
+import { proposer } from '../../src/interface/propositions.js';
 import { vivres, CONDUITE } from '../../src/logique/rivales/rivale.js';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
@@ -83,14 +85,18 @@ export function rejouerRatee(r, { duree = 150 } = {}) {
   const un = () => avancerPartie(P, 1), jeton = () => attendreJeton(m, n => soumettreJoueur(P, { type: 'rappeler', epingle: n }), un), attente = jeton();
   const c = { type: 'mordre', cible: AZUR, x: r.mord[0], y: r.mord[1] }, vue = trameDe(m), loin = tropLoin(vue, c), S = essayer(P, c, duree);
   const l = { nom: r.nom, cible: r.mord, attente, loin, S, mord: S > 0 };
-  if (!loin) return { ...l, appel: null, arrive: null, mordEnsuite: null };
-  const a = cibleAppelJusquici(vue, c); l.appel = a && [a.x, a.y]; l.arrive = null; l.mordEnsuite = null;
+  if (!loin) return { ...l, appel: null, arrive: null, mordEnsuite: null, propose: null };
+  const a = cibleAppelJusquici(vue, c); l.appel = a && [a.x, a.y]; l.arrive = null; l.mordEnsuite = null; l.propose = null;
   if (a === null) return l;
   soumettreJoueur(P, { type: 'appeler', x: a.x, y: a.y, typeAppel: a.typeAppel });
   for (let t = 1; t <= ARRIVEE; t++) {
-    avancerPartie(P, 1); if (t % 10 !== 0) continue;
+    avancerPartie(P, 1); if (t % 5 !== 0) continue;
+    // (S1-2c3, décision 168 e) quand l'écran propose [Mordre] : la proposition de propositions.js, lue comme lui toutes les cinq trames
+    if (l.propose === null && proposer(trameDe(m), { jusquici: c }, { notions: ['morsure'] }) !== null) l.propose = t;
+    if (l.arrive !== null) { if (l.propose !== null || t >= l.arrive + 10) break; continue; }
+    if (t % 10 !== 0) continue;
     const ici = { ...c, ...prochaine(m, c.x, c.y) }; if (ici.x === undefined || tropLoin(trameDe(m), ici)) continue;
-    l.arrive = t; l.mordEnsuite = essayer(P, ici, duree) > 0; break;
+    l.arrive = t; l.mordEnsuite = essayer(P, ici, duree) > 0; if (l.propose !== null) break;
   }
   return l;
 }
@@ -150,7 +156,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dire = o => console.log(JSON.stringify(o));
   if (mode === 'ratees') {
     const l = RATES.filter(r => r.mord).map(r => { const o = rejouerRatee(r, { duree }); if (json) dire(o); return o; });
-    dire({ resume: true, mode, morsures: l.length, mordent: l.filter(o => o.mord).length, loin: l.filter(o => o.loin).length, sansRienDire: l.filter(o => !o.mord && !o.loin).length, fausses: l.filter(o => o.mord && o.loin).length });
+    dire({ resume: true, mode, morsures: l.length, mordent: l.filter(o => o.mord).length, loin: l.filter(o => o.loin).length, sansRienDire: l.filter(o => !o.mord && !o.loin).length, fausses: l.filter(o => o.mord && o.loin).length,
+      arrivent: l.filter(o => o.arrive !== null).length, proposees: l.filter(o => o.arrive !== null && o.propose !== null && Math.abs(o.propose - o.arrive) <= 10).length });
   } else if (mode === 'faims') {
     const [a, b] = opt('--graines', '1-20').split('-').map(Number), l = [];
     for (const j of opt('--joueurs', 'ecran,trancher').split(',')) for (let g = a; g <= (b ?? a); g++) for (const o of faimsDe(g, j)) { l.push(o); if (json) dire(o); }

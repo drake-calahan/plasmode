@@ -139,14 +139,12 @@ export function cellulePres(vue, { cible, x, y }) {
   return mieux;
 }
 /**
- * (S1-2c3, 168 e) La Morsure demandée en `demande` ({ cible, x, y }) mordrait-elle maintenant, ton corps à RAYON_DEMANDE + 2 cellules au plus de
- * l'endroit (sa peau et la sienne se touchent là) ? La cellule qu'elle viserait, { x, y }, ou null.
+ * (S1-2c3, 168 e) La Morsure demandée en `demande` ({ cible, x, y }) mordrait-elle maintenant ? La cellule qu'elle viserait, { x, y }, ou null. « Près
+ * de l'endroit » : la règle de la Morsure, son couloir (à la graine 13 du joueur neuf, 2:37, le corps la touche à 11 cellules de là, et elle y mord).
  */
 export function contactPres(vue, demande) {
-  const i = cellulePres(vue, demande), x = i % vue.W, R = RAYON_DEMANDE + 2;
-  let la = false;
-  for (let k = Math.max(0, demande.y - R); k <= Math.min(vue.H - 1, demande.y + R) && !la; k++) for (let j = Math.max(0, demande.x - R); j <= Math.min(vue.W - 1, demande.x + R); j++) if (vue.proprio[k * vue.W + j] === JOUEUR) { la = true; break; }
-  return la && i >= 0 && defautPortee(vue, { type: 'mordre', cible: demande.cible, x, y: (i - x) / vue.W }) === null ? { x, y: (i - x) / vue.W } : null;
+  const i = cellulePres(vue, demande), x = i % vue.W;
+  return i >= 0 && defautPortee(vue, { type: 'mordre', cible: demande.cible, x, y: (i - x) / vue.W }) === null ? { x, y: (i - x) / vue.W } : null;
 }
 /** Vrai si l'acte `c` est une Morsure que le corps ne peut pas mener d'ici (defautPortee) : [Appel jusqu'ici] passe d'abord. */
 export const tropLoin = (vue, c) => defautPortee(vue, c) !== null;
