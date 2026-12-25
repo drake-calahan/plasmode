@@ -1017,7 +1017,7 @@ et `tenu` 0 tant qu'il se pousse, 1 une fois ouvert (décision 164 f du J3, tâc
 **L'Appel posé sur une odeur** (décision 161 k du J3, tâche S1-2c3 ; `odeur.js`). Un flocon caché se voit par sa tache floue (§ 3.8). Au tic où il se
 révèle au joueur, après les naissances, chaque épingle Explorer (type 2) du joueur dont la cible est dans cette tache devient Prendre (type 1) sur la
 cellule du flocon la plus proche d'elle (la plus petite distance à vol d'oiseau ; à égalité, le plus petit indice) : même numéro, même jeton ;
-« d'abord » lui reste ; ses compteurs (cellules tenues, meilleure distance, usure) repartent comme à la pose ; `odeurSuivie` le dit. Une cible en
+« d'abord » lui reste ; ses compteurs (cellules tenues, meilleure distance, usure) repartent comme à la pose ; `odeurSuivie` le dit. Dans un lieu qui donne `pousseChoisie` seulement (un journal d'avant se rejoue au bit près). Une cible en
 attente de la fin d'un verrou suit de même (`epingle` = 0). Plusieurs flocons au même tic : le plus proche ; un flocon qu'une autre épingle du joueur
 prend déjà ne compte pas. Rien ne change pour une épingle posée après la révélation, hors d'une tache, pour une Route, Tenir ou une rivale, ni pour
 un gisement `sansTache`. Aucun état de plus : `travail.suivis` est vide entre deux tics.

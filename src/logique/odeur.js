@@ -5,12 +5,13 @@
 // - Au tic de la révélation, après les naissances : une épingle posée après coup à côté d'un flocon connu reste un Appel vers le sol.
 // - Plusieurs flocons révélés au même tic : le plus proche de l'épingle. Un flocon qu'une autre épingle du joueur prend déjà ne compte pas (deux
 //   taches se recouvrent : la seconde épingle garde l'autre) : Choix de S1-2c3, porté au directeur.
-// - Le joueur seulement ; ni Route (son dernier jalon prend le flocon où il est posé, tenue.js), ni Tenir, ni Morsure.
+// - Le joueur seulement, dans un lieu qui donne `pousseChoisie` (comme l'Appel « déjà là », décision 154 f) ; ni Route (son dernier jalon prend le flocon où il est posé, tenue.js), ni Tenir, ni Morsure.
 // Aucun état de plus : la liste des flocons révélés du tic est du travail (sol.js, annoncerGisement), vide entre deux tics. Une partie où aucune
 // tache n'est touchée se rejoue au bit près (tests/odeur-s2c3.test.mjs).
 
 import { publier } from './monde.js';
 import { tache } from './sol.js';
+import { choisitSaPousse } from './pointes.js';
 import { viserFlocon, TYPE_GISEMENT, TYPE_ETENDUE, VERROUILLE } from './intention.js';
 
 const lue = { cx: 0, cy: 0, rayon: 0, classe: 0 };
@@ -21,6 +22,7 @@ export function suivreOdeurs(monde) {
   if (n === 0) return;
   T.nSuivis[0] = 0;
   const org = monde.organismes[1], liste = org.etat.intentions, J = org.etat.jetons;
+  if (!choisitSaPousse(monde, org)) return;   // un lieu sans la donnée du sprint S1 garde l'Appel vers le sol : ses journaux se rejouent
   for (let r = 0; r < liste.length; r++) if (liste[r].type === TYPE_ETENDUE) {
     const c = floconSuivi(monde, org, liste[r].x, liste[r].y, n);
     if (c >= 0) { viserFlocon(monde, org, r, c); annoncer(monde, liste[r].n, c); }
