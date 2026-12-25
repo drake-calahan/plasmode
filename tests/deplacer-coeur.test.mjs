@@ -9,12 +9,15 @@
 //   (7) la migration de faim attend la fin du déplacement ; un cœur ne change jamais de corps ;
 //   (164 g, décision 164) là où la marche de faim du joueur est ouverte, tant que son cœur a faim (3 pouls : la condition de cette
 //       marche), les pas ordonnés sont gratuits, au rythme de cette marche (un pas par pasFaim) ; dès qu'il n'a plus faim, (3) et (4) reviennent ;
+//   (165 e, décision 165) affamé et pressé par une rivale (sa ligne de merci, dès le premier pas de contact sous sa pression, ou le sort qu'elle
+//       annonce), le même pas reste gratuit et va d'un par seconde ; pressé sans faim, il paie ; la pression finie, le rythme de la marche revient ;
 //   (8) sur une scène en dédale fabriquée, sans deplacerCoeur, le cœur de départ reste dedans, même après l'auto-coupe
 //       (commande couper) d'une branche de 40 cellules sur un gisement dehors, graines 1 à 20 ;
 //   (9) le cœur de départ (org.etatJ2.coeurDepart, écart au rapport) et le déplacement entrent dans l'instantané.
 // Mutations qui doivent faire échouer l'essai : (a) prix rendu au stock (point 4) ; (b) pas fait sous 2 S (point 5) ;
 // (c) cible hors du corps acceptée (point 2) ; (d) deux pas par seconde (point 3) ; (164 g) l'affamé paie encore, ou marche à un pas par
-// seconde ; la faim lue avant son compte du tic ; la règle étendue aux rivales, ou aux lieux coeurFixe ; un pas ordonné et un pas de faim au même tic.
+// seconde ; la faim lue avant son compte du tic ; la règle étendue aux rivales, ou aux lieux coeurFixe ; un pas ordonné et un pas de faim au même tic ;
+// la faim lue à l'arrivée du pas, ou au rythme de pasFaim ; (165 e) les mutations P de tools/sondes/mutations-s2a3.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, avancer, soumettre, instantane, restaurer, empreinteMonde, matiere, retirer } from '../src/logique/monde.js';
@@ -23,6 +26,7 @@ import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import * as COEUR from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import * as SCENES from '../src/logique/scenes.js';
+import { GENRES_INTENTION } from '../src/logique/trame-format.js';
 
 const proche = (x, y, tol = 1e-12) => Math.abs(x - y) <= tol * Math.max(1, Math.abs(y));
 
@@ -299,4 +303,79 @@ test('164 g : ni une rivale ni un lieu où le cœur reste en place (coeurFixe, 1
   const r = ordonne({ faim: 3, tresor: 0, tic: 59, seuil: TOUJOURS }); r.org.etat.baryPoids = 0;
   const etr = creerCorps(r.monde, { nom: 'proche' }); r.monde.mur[13 * L + 8] = 0; assert.ok(naitre(r.monde, etr, 13 * L + 8, 1));   // (à 5 cellules du cœur)
   assert.deepEqual(unPas(r), GRATUIT);
+});
+
+// ---------------------------------------------------------------- décision 165 (e) : affamé, un cœur marche ; affamé et pressé, il court
+// une rivale (organisme 2, une cellule loin de la scène), et sa pression telle que l'état la garde : la ligne de merci (evaluerMercis, traiter.js)
+// comptée dès le premier pas de contact sous sa pression (fin −1), puis la merci (fin) ; ou le sort qu'elle annonce (télégraphe, rivale.js)
+function rivale(monde) { const o = creerCorps(monde, { nom: 'rivale' }); assert.equal(o.id, 2); const i = 13 * monde.L + 27; monde.mur[i] = 0; assert.ok(naitre(monde, o, i, 1)); return o; }
+const presser = (monde, l) => Object.assign(monde.etatJ2.mercis[0], { org: 1, coeur: 0, fin: -1, attaquant: 2, compte: 1, ...l });
+const annoncer = (monde, o, l) => Object.assign(o.etatJ2.telegraphes[0], { genre: GENRES_INTENTION.sort, x: 8, y: 8, cible: 1, tEffet: monde.tic + 60, ...l });
+const aux = (r, tics) => tics.map(t => { r.monde.tic = t; return unPas(r); });
+
+test('165 e : affamé et pressé, le pas ordonné reste gratuit et va d\'un par seconde, trésor vide ou plein, dès le premier pas compté comme pendant la merci ; pressé sans faim, il paie ; la pression finie, le rythme de la marche revient', () => {
+  for (const tresor of [0, 1, 100]) for (const l of [{}, { fin: 400, compte: 6 }]) {
+    const r = ordonne({ faim: 3, tresor, seuil: TOUJOURS }); rivale(r.monde); presser(r.monde, l);
+    assert.deepEqual(aux(r, [9, 19, 49, 59]), [GRATUIT, GRATUIT, GRATUIT, GRATUIT], `trésor ${tresor}, ${JSON.stringify(l)}`);
+    Object.assign(r.monde.etatJ2.mercis[0], { org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 });   // (liberer, traiter.js : un pas de contact sans pression)
+    assert.deepEqual(aux(r, [69, 79, 109, 119]), [ATTEND, ATTEND, ATTEND, GRATUIT], 'dégagé : un pas par pouls');
+  }
+  for (const faim of [0, 2]) { const r = ordonne({ faim, tresor: 3 }); rivale(r.monde); presser(r.monde, {}); assert.deepEqual(aux(r, [9, 19]), [PAYE, ATTEND], `pressé, ${faim} pouls de faim : 2 S, puis il attend`); }
+});
+
+test('165 e : le sort annoncé contre lui presse aussi son cœur ; ni une autre annonce, ni un sort sur un autre, ni la pression sur un autre cœur ou celui d\'une rivale ; coeurFixe : il paie', () => {
+  const pas = f => { const r = ordonne({ faim: 3, tresor: 0, seuil: TOUJOURS }), o = rivale(r.monde); f(r.monde, o); return aux(r, [9, 19]); }, COURT = [GRATUIT, GRATUIT], MARCHE = [ATTEND, ATTEND];
+  assert.deepEqual(pas((m, o) => annoncer(m, o, {})), COURT, 'annoncé, la ligne de merci entre deux');
+  assert.deepEqual(pas((m, o) => annoncer(m, o, { genre: GENRES_INTENTION.morsure })), MARCHE, 'une Morsure annoncée');
+  assert.deepEqual(pas((m, o) => annoncer(m, o, { genre: 0 })), MARCHE, 'une ligne vide');
+  assert.deepEqual(pas((m, o) => annoncer(m, o, { cible: 3 })), MARCHE, 'le sort d\'une autre');
+  assert.deepEqual(pas(m => presser(m, { coeur: 1 })), MARCHE, 'un autre cœur');
+  assert.deepEqual(pas(m => presser(m, { org: 2, attaquant: 1 })), MARCHE, 'le cœur d\'une rivale');
+  assert.deepEqual(pas(m => { presser(m, { org: 2, attaquant: 1 }); Object.assign(m.etatJ2.mercis[3], { org: 1, coeur: 0, attaquant: 2, compte: 1 }); }), COURT, 'la dernière ligne');
+  const f = ordonne({ faim: 5, tresor: 3, seuil: TOUJOURS }); rivale(f.monde); presser(f.monde, {}); f.monde.etatJ2.lieu.coeurFixe = 1;
+  assert.deepEqual(aux(f, [9, 19]), [PAYE, ATTEND], 'coeurFixe');
+});
+
+test('165 e : dans un corps à deux cœurs, chacun a sa faim et sa pression : l\'affamé pressé court, l\'affamé marche, le pressé nourri paie', () => {
+  const { monde, org, H } = scene(), L = monde.L; rivale(monde);
+  const c2 = 8 * L + 14, H2 = nouveauCoeur(2, c2, 0, 0); assert.equal(monde.proprio[c2], 1); org.etat.coeurs.push(H2); monde.tissu[c2] = 1;
+  const pas = (faims, presse) => {
+    org.P.faimCoeur = JAMAIS; [H.faim, H2.faim] = faims; H.tresor[0] = H2.tresor[0] = 10; if (presse === null) monde.etatJ2.mercis[0].org = 0; else presser(monde, { coeur: presse });
+    H.cellule = 8 * L + 8; H2.cellule = c2; Object.assign(H.deplacement, { actif: 1, x: 10, y: 8 }); Object.assign(H2.deplacement, { actif: 1, x: 19, y: 8 }); monde.tic = 9;
+    COEUR.avancerDeplacements(monde); return [[H.cellule !== 8 * L + 8, 10 - H.tresor[0]], [H2.cellule !== c2, 10 - H2.tresor[0]]];
+  };
+  const court = [true, 0], marche = [false, 0], paie = [true, 2];
+  assert.deepEqual(pas([3, 3], 1), [marche, court]); assert.deepEqual(pas([3, 3], 0), [court, marche]);
+  assert.deepEqual(pas([0, 3], 1), [paie, court]); assert.deepEqual(pas([3, 0], 1), [marche, paie]); assert.deepEqual(pas([3, 0], null), [marche, paie]);
+});
+
+test('165 e : la partie entière : un pas gratuit pressé qui arrive ne laisse pas la marche de faim en ajouter un second au même tic ; sans ordre, un cœur affamé et pressé ne court pas', () => {
+  const r = ordonne({ faim: 3, tresor: 0, tic: 59, seuil: TOUJOURS }), { monde, org, H } = r, L = monde.L, c = H.cellule; rivale(monde); presser(monde, {});
+  Object.assign(H.deplacement, { x: c % L + 1, y: Math.floor(c / L) }); Object.assign(org.etat, { baryPoids: 1, baryX: 19, baryY: 8 });
+  const pas = tic => { const e0 = monde.evenements.length; monde.tic = tic; COEUR.etapeCoeurs(monde); return monde.evenements.slice(e0).filter(e => e.type === 'coeurDeplace').map(e => [e.vers, e.cause]); };
+  assert.deepEqual(pas(59), [[c + 1, 'commande']]); assert.deepEqual(pas(69), []); assert.equal(H.deplacement.actif, 0);
+  assert.deepEqual([79, 89, 99, 109].flatMap(pas), [], 'sans ordre, rien ne change');
+  assert.equal(pas(119)[0]?.[1], 'faim');
+});
+
+// (contre-épreuve de S1-2a3, m2, Z10 et Z7) la faim d'un pas ordonné se lit sur la cellule que le cœur quitte ; la marche de faim la compte ensuite sur
+// celle où il arrive : au même pouls, les deux peuvent différer, et c'est la cellule quittée qui dit le prix
+test('164 g, m2 : la faim qui dit le prix est celle de la cellule quittée, comptée ensuite sur la cellule d\'arrivée : le pas qui mène au sucre est gratuit et la faim finit ; celui qui quitte le sucre est payé et la faim continue', () => {
+  const sucre = (ici, ailleurs, faim) => {
+    const r = ordonne({ faim, tresor: 5, tic: 59, seuil: 0.1 }), { monde, org, H } = r, phi = monde.phi[0], c = H.cellule, v = x => org.P.phiCoeur[0] + (x ? 0.2 : 0);
+    for (let a = 0; a < org.n; a++) phi[org.liste[a]] = v(ailleurs); phi[c] = v(ici);
+    const t = H.tresor[0]; COEUR.etapeCoeurs(monde); return [H.cellule !== c, t - H.tresor[0], H.faim];
+  };
+  assert.deepEqual(sucre(false, true, 5), [true, 0, 0], 'affamé là d\'où il part, nourri où il arrive');
+  assert.deepEqual(sucre(false, true, 2), [true, 0, 0], 'le troisième pouls de faim, lu avant le pas, compté après');
+  assert.deepEqual(sucre(true, false, 5), [true, 2, 6], 'nourri là d\'où il part, affamé où il arrive');
+  assert.deepEqual(sucre(false, false, 5), [true, 0, 6]); assert.deepEqual(sucre(true, true, 5), [true, 2, 0]);
+});
+
+test('164 g, Z7 : la faim du tic se compte à la fin du pouls du corps (periodePouls), quel que soit le rythme de sa marche (pasFaim)', () => {
+  const vite = ordonne({ faim: 2, tic: 29, seuil: TOUJOURS }); Object.assign(vite.org.P, { periodePouls: 30, pasFaim: 60 });
+  assert.deepEqual(aux(vite, [29]), [ATTEND], 'un pouls de 30 tics finit au tic 29 : le troisième de faim, le pas est gratuit et attend sa marche');
+  const lent = ordonne({ faim: 2, tic: 59, seuil: TOUJOURS }); Object.assign(lent.org.P, { periodePouls: 120, pasFaim: 60 });
+  assert.deepEqual(aux(lent, [59]), [PAYE], 'un pouls de 120 tics ne finit pas au tic 59 : deux pouls de faim, le pas est payé');
+  assert.deepEqual(aux(lent, [119]), [GRATUIT], 'il finit au tic 119');
 });
