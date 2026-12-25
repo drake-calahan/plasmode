@@ -1,5 +1,6 @@
 // PLASMODE v2 — les mutations de la décision 171 (Azur voit venir : la hâte, A ; l'Appel gardé, C ; rivales/rivale.js ; et le
-// Scripté qui s'approche du bras avant de reprendre un flocon, D ; politique-contact.js) ;
+// Scripté qui s'approche du bras avant de reprendre un flocon et tranche deux bras de suite, D ; politique-contact.js, coupe-affame.js), et de la
+// décision 175 (un cœur provisoire ne se met pas à merci tant qu'un vrai cœur vit, E ; traiter.js) ;
 // docs/v2/s1/lot-171.md. Sur le modèle de mutations-162.mjs.
 //
 // Usage : node tools/sondes/mutations-171.mjs <copie> [--json] [--seules=A1,C2,…]
@@ -14,6 +15,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const RI = 'src/logique/rivales/rivale.js', essais = ['tests/prevoyance-171.test.mjs'];
 const PC = 'src/interface/automates/politique-contact.js', scripte = ['tests/scriptes.test.mjs'], APPROCHE = 'if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) libres--;';
+const CA = 'src/interface/automates/coupe-affame.js', TR = 'src/logique/traiter.js', merci = ['tests/traiter.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['A1', 'elle ne se presse que par la faim', RI, 'if (reglee && (faim || (!servie(monde, org, corps) && pressee(monde, org)))) affamer(monde, T);', 'if (faim) affamer(monde, T);', essais],
@@ -28,6 +30,13 @@ const MUTATIONS = [
   ['C3', 'mal servie, elle garde encore', RI, 'jetonsDisponibles(org) < 2 && servie(monde, org, corps);', 'jetonsDisponibles(org) < 2;', essais],
   ['D1', 'le Scripté ne s\'approche plus du bras', PC, `  ${APPROCHE}\n`, '', scripte],
   ['D2', 'l\'approche ne compte pas son jeton', PC, APPROCHE, APPROCHE.replace(' libres--;', ' ;'), scripte],
+  ['D3', 'au carrefour, aucun premier trait', PC, "bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances) };", ';', scripte],
+  ['D4', 'il s\'approche d\'un bras qui ne mène à rien', CA, '      if (n >= tous) continue;\n', '', scripte],
+  ['D5', 'au carrefour, il ne s\'approche pas', CA, 'distances[j]; lieu = j; restentLieu = n; }', 'distances[j]; restentLieu = n; }', scripte],
+  ['E1', 'un cœur provisoire se met à merci', TR, ' || (coeurs[h].provisoire === 1 && aUnVraiCoeur(coeurs))', '', merci],
+  ['E2', 'seul, un cœur provisoire ne compte jamais', TR, ' && aUnVraiCoeur(coeurs)', '', merci],
+  ['E3', 'la garde ne vaut que pour le joueur', TR, '(coeurs[h].provisoire === 1 &&', '(O[q].joueur && coeurs[h].provisoire === 1 &&', merci],
+  ['E4', 'un cœur provisoire compte pour un vrai', TR, 'if (coeurs[h].provisoire !== 1 && coeurs[h].cellule >= 0) return true;', 'if (coeurs[h].cellule >= 0) return true;', merci],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

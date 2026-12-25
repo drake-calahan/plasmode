@@ -9,6 +9,8 @@
 // premier pas sans pression, elle tombe (merciLeve), et avec elle le sort que cette rivale avait annoncé (son télégraphe) : la
 // parade d'un Dévorer annoncé est de le dégager. Celle du joueur sur une rivale, et celle entre rivales, courent 180 tics. Les lignes sont l'état déclaré monde.etatJ2.mercis (4 lignes { org, coeur, fin, attaquant, compte } ;
 // org 0 : libre ; fin −1 : ligne de comptage) ; sans ligne libre, le comptage d'une paire nouvelle attend (Choix).
+// Un cœur provisoire (celui d'un bout délié, coeur.js) ne compte ni sous la pression ni sous le siège tant que l'organisme a un vrai cœur
+// (décision 175 du J3) : Dévorer prend tout l'organisme, un bout perdu ne le livre pas.
 // Le siège (décision 86 a) : la brèche de l'objectif coupée (etatJ2.brecheC = 1), un pas sans pression compte aussi
 // quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (aucune de ses cellules sur une
 // cellule de gisement dont une réserve n'est pas vide : assiegee).
@@ -46,6 +48,11 @@ export const MERCI = Object.freeze({ pas: 6, duree: 180, richesseLysat: 2, eparg
 /** Le drapeau d'acte du joueur (Uint8Array(1)), posé avant la chauffe par installerRegles. */
 export function installerTraiter(monde) { monde.travail.acteJoueur = new Uint8Array(1); }
 
+// (décision 175) un cœur vivant qui n'est pas provisoire ?
+function aUnVraiCoeur(coeurs) {
+  for (let h = 0; h < coeurs.length; h++) if (coeurs[h].provisoire !== 1 && coeurs[h].cellule >= 0) return true;
+  return false;
+}
 // la ligne de merci (q, h, o), ou -1
 function ligne(M, q, h, o) {
   for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === q && l.coeur === h && l.attaquant === o) return a; }
@@ -123,7 +130,7 @@ export function evaluerMercis(monde, sansK) {
     const coeurs = O[q].etat.coeurs, sq = soucheDe[q];
     for (let h = 0; h < coeurs.length; h++) {
       const c = coeurs[h].cellule;
-      if (c < 0 || proprio[c] !== q) continue;
+      if (c < 0 || proprio[c] !== q || (coeurs[h].provisoire === 1 && aUnVraiCoeur(coeurs))) continue;
       for (let o = 1; o < nO; o++) {
         if (o === q || soucheDe[o] === sq) continue;
         // (lot R7 : la paire du joueur et d'une rivale sous Pacte est sautée, contact.js ; remplie par remplirSouches)

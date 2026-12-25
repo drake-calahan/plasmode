@@ -55,7 +55,7 @@ import {
   TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN, coeurAzur } from '../vue-ecran.js';
-import { coupeQuiAffame } from './coupe-affame.js';
+import { coupeQuiAffame, coupeQuiPrive } from './coupe-affame.js';
 import {
   decide, jetonsLibres, tacheProche, creerSuivi, suivreAtteintes, finDecision, centreTache, centreGisement, ligneGisement, tenu,
   distanceBloquee, MOYENNE, RICHE, gisementLePlusRiche, lever,
@@ -211,7 +211,9 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   if (libres <= 0) return;
   const W = vue.W, vu = coeurAzur(vue);
   if (vu >= 0) memoire.coeurAzur = { x: vu % W, y: (vu - (vu % W)) / W };
-  const coeur = memoire.coeurAzur, bras = coupeQuiAffame(vue, vu, distances);
+  const coeur = memoire.coeurAzur;
+  let bras = coupeQuiAffame(vue, vu, distances);
+  if (bras.etat === 'nourri' && bras.coupe === null && bras.lieu < 0 && libres > 0) bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances) };
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
   if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) libres--;
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
