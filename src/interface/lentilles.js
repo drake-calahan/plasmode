@@ -1526,6 +1526,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // (S1-1d) le trait de service, l'onde, la croix d'une rupture, les glyphes des sites, et leurs étiquettes, sous les épingles
     tracerOrdres(ctx, s.ordres, echelleToile, police, policeGrasse);   // (161 i) sous les étiquettes
+    if (s.azur) traitAzur(s.azur);   // (S1-2c2, vu aux captures) sous les mots : il barrait « la première tombe »
     if (s.ressenti) { tracerRessenti(ctx, s.ressenti, echelleToile); ctx.setLineDash(PLEIN); }
     // les épingles, en goutte (décision 154 d ; avant, un cercle sur la cible, comme un flocon) : la tête pleine (Appel sur un
     // gisement), trouée (étendue), à carré (Tenir) ; en tirets et vide, la cible en attente d'un jeton
@@ -1587,6 +1588,14 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.fillStyle = '#1b1203'; ctx.font = policeGrasse; ctx.fillText(insecable(a.texte), E.x, E.y); ctx.font = police;
   }
 
+  // (décision 155 e) l'étiquette d'Azur loin de son anneau : un trait l'y relie, sous sa plaque et sous les mots de la carte
+  function traitAzur(a) {
+    const E = a.etiquette;
+    if (E.cachee || !(a.place > COTES_AZUR)) return;
+    const c = Math.atan2(E.y - a.y, E.x - a.x), x = a.x + (a.r + 3) * Math.cos(c), y = a.y + (a.r + 3) * Math.sin(c);
+    ctx.setLineDash(PLEIN);
+    for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? 'rgba(0, 0, 0, 0.7)' : COULEUR_AZUR; ctx.lineWidth = q === 0 ? 4 : 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(E.x, E.y); ctx.stroke(); }
+  }
   // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir, et son étiquette à droite (plaque
   // bleue, texte sombre, gras)
   function anneauAzur(a) {
@@ -1604,10 +1613,6 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     const E = a.etiquette;
     if (E.cachee) return;   // (lot U1d, U1-12) cachée par une plus forte
-    if (a.place > COTES_AZUR) {   // (décision 155 e) loin de son anneau : un trait l'y relie, sous sa plaque
-      const c = Math.atan2(E.y - a.y, E.x - a.x), x = a.x + (a.r + 3) * Math.cos(c), y = a.y + (a.r + 3) * Math.sin(c);
-      for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? 'rgba(0, 0, 0, 0.7)' : COULEUR_AZUR; ctx.lineWidth = q === 0 ? 4 : 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(E.x, E.y); ctx.stroke(); }
-    }
     ctx.fillStyle = COULEUR_AZUR; ctx.fillRect(E.x - E.l / 2, E.y - E.h / 2 - 2, E.l, E.h + 4);
     ctx.fillStyle = TEXTE_AZUR; ctx.font = policeGrasse; ctx.fillText(insecable(a.texte), E.x, E.y); ctx.font = police;
   }
