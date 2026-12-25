@@ -294,8 +294,9 @@ export function lireTaches(texte) {
  * divergence-l25.mjs avant son essai de fumée c93b5ba (décision 123 c) ; la fusion de j3-murs 738d478 et la contre-épreuve de R7
  * df0687b qu'elle fait lire tardive (décision 129 a) ; les refontes d'essais venues après leur code, 8e19753 (après 7f04bdc) et
  * 5faa212 (après a01f265), sous « essai refondu après le code » (décision 139 f), et 4ab3d8f (après ba0753b1), au même titre
- * (décision 165 d) ; la fusion 37d0de0 de S1-2a3, poussée avec trois marqueurs de conflit au registre (décision 168 g). Une
- * exception n'excuse que ce commit sous cette règle ; tout autre manquement reste relevé.
+ * (décision 165 d) ; la fusion 37d0de0 de S1-2a3, poussée avec trois marqueurs de conflit au registre (décision 168 g) ; les
+ * fusions des réunions 163 et 164 et de la barre d'ordres, lots menés en parallèle (décision 166 h). Une exception n'excuse que
+ * ce commit sous cette règle ; tout autre manquement reste relevé.
  */
 export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '09a7fe2', regle: 'essais avant le code', raison: 'P0 : tools/repro-r2.mjs et tools/plafond-empreintes.mjs commis sans essai, avant la décision 62 (a) ; violation permanente de l\'historique', decision: '69 (f)' }),
@@ -310,6 +311,19 @@ export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '4ab3d8f', regle: 'essai refondu après le code', raison: 'S1-1, viser juste (décision 163, lot A) : l\'essai I7 des graines 3 et 7 (tests/automate-ecran-lieux-j2.test.mjs) refondu après le code ba0753b1 qui l\'a rompu ; déclaré au registre, n3 de contre-163a.md', decision: '165 (d)' }),
   Object.freeze({ commit: 'be2281b', regle: 'fusion', raison: 'fusion d\'ui-u1 (lots U1a à U1e de la passe d\'interface, menés sur leur branche depuis v2, décisions 125 à 128 et 138) dans j3 par le directeur', decision: '129 (b)' }),
   Object.freeze({ commit: '37d0de0', regle: 'fusion', raison: 'S1-2a3 : fusion de la seconde contre-épreuve de S1-2a2 dans j3, poussée avec trois marqueurs de conflit dans docs/v2/j3/taches.md, ôtés au commit suivant, 0084620', decision: '168 (g)' }),
+  // (décision 166 h) les réunions des lots menés en parallèle, excusées comme en 129 (a) ; rien d'autre
+  Object.freeze({ commit: '2680727', regle: 'fusion', raison: 'réunion 163 et 164 : les deux lots de la décision 163 (viser juste, la vraie cause) dans claude/ordre-juste, menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'ee3eadd', regle: 'fusion', raison: 'réunion 163 et 164 : la contre-épreuve du lot A, menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'e49aa8a', regle: 'fusion', raison: 'réunion 163 et 164 : la contre-épreuve du lot B et ses corrections, menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'cf4d710', regle: 'fusion', raison: 'réunion 163 et 164 : les corrections du lot B après sa contre-épreuve, menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'd3d6cd0', regle: 'fusion', raison: 'réunion 163 et 164 : claude/alloc-duel (décision 168 h), menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '7483cf8', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de j3 (Relier et Déplacer le cœur, S1-2a2), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '481ef9f', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/viser-juste (163, lot A), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '1155836', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/cause-juste (163, lot B), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'a23bc7c', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (163, 164 a à e), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'cb871ad', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de j3 (S1-2a3), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'ad54555', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/alloc-duel (168 h), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '25cda14', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (165 a à d, 168 a et b), menée en parallèle', decision: '166 (h)' }),
 ]);
 
 /**
