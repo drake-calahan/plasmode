@@ -305,7 +305,7 @@ export const ligneFaimRivale = nom => `${nom} a faim : elle cherche un flocon.`;
 // et la ligne des pulsions, « U 0,0 · prix 0,0 ».
 export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false, contact, besoins = false, faim = false } = {}) {
   const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
-  const vu = [`${nom} · ${cellulesVues(cellules)}${etat}`, u1 ? `Humeur ${signeEntier(humeur)} envers toi · au plus ${signeEntier(HUMEUR_BORNE)}` : `Humeur ${signeEntier(humeur)}`];
+  const vu = [`${nom} · ${cellulesVues(cellules)}${etat}`, u1 ? `Humeur ${signeEntier(humeur)} envers toi · au plus ${signeEntier(HUMEUR_BORNE).replace(' ', '\u00a0')}` : `Humeur ${signeEntier(humeur)}`];
   // (décision 168 d) sa faim d'abord : c'est elle qui dit où elle va
   const force = [...(faim ? [ligneFaimRivale(nom)] : []), ...(contact === undefined ? [] : [contact === null ? sansContact(nom) : ligneForce(contact.pression, contact.tenue)])];
   // U (l'utilité de l'action, champ 25) n'a pas de terme au lexique : elle ouvre sa ligne (rapport du lot I, au directeur)
