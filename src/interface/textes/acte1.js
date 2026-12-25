@@ -100,6 +100,11 @@ export const deSouche = nom => (/^[AEIOUÉÈÊÂÎÔÛaeiouéèêâîôû]/.test
  * épingles, V, B, et le bouton du milieu.
  */
 export const AIDE_TITRE = 'Les gestes';
+/** (S1-2c2, décision 164 h ; WCAG 2.1.4) Le choix de la page des gestes : l'état écrit sur le bouton, et ce qu'il change. */
+export const RACCOURCIS = gele({
+  actifs: ['Raccourcis d\'une lettre : actifs', 'Une lettre, un chiffre ou un signe donne un ordre. Touche ce bouton pour les couper.'],
+  coupes: ['Raccourcis d\'une lettre : coupés', 'Tab va d\'une case à l\'autre. Entrée la presse. Maj et une flèche posent la croix. Les flèches la mènent.'],
+});
 export const AIDE_GESTES = gele({
   appel: 'Glisse depuis ton corps et relâche ailleurs que sur une rivale : un Appel. Toucher le sol libre ou une tache appelle aussi. Tab va d\'une épingle à l\'autre. F la met d\'abord. Suppr la lève.',
   appelFlocon: 'Un flocon que tu sens, sous ton corps ou à son bord : touche-le, c\'est un Appel, même sur un de tes chemins.',
@@ -202,6 +207,12 @@ export const OBJECTIFS_PANNEAU = gele({
 const etatDuCoeur = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
   : compte > 0 ? `Son cœur est pressé : ${pas} s de suite (${compte}/${pas})`
     : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange} S.` : `Son cœur mange : encore ${mange} S.`}`;
+/**
+ * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
+ * les vivres de son cœur, sa faim, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres.
+ */
+export const conditionBreve = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Le cœur d'Azur ne mange plus : ${compte} s sur ${pas}`
+  : compte > 0 ? `Le cœur d'Azur est pressé : ${compte} s sur ${pas}` : faim ? `Azur a faim : plus que ${mange} S` : `Le cœur d'Azur mange : encore ${mange} S`;
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
 export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange} S`;
 export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false) => pas > 0
@@ -364,7 +375,8 @@ export const TITRE_PREMIERE_FOIS = 'Première fois', TITRE_PREMIERE_RENCONTRE = 
 export const BULLES_OBJECTIF = gele({ detour: 'Le flocon riche est derrière la pierre. Relie-le par un côté, puis par l\'autre.' });
 export const BULLES_TEXTES = gele({
   objectif: gele({ titre: '', texte: lieu => BULLES_OBJECTIF[lieu] ?? '' }),
-  epingle: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ton Appel : ton corps pousse vers cette épingle.' }),
+  // (S1-2c2, décision 164 h) `route` : 1 quand cette première épingle est celle d'une Route
+  epingle: gele({ titre: TITRE_PREMIERE_FOIS, texte: route => (route === 1 ? 'Ta Route : ton corps gagne ce jalon, puis le suivant.' : 'Ton Appel : ton corps pousse vers cette épingle.') }),
   menace: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Le scalpel coupera ici dans ${duree(tics)}. Un second chemin autour de la pierre te garde relié.` }),
   // (lot U1e, décision 138 c) Cœur repu : posée sur ton épingle quand il y en a une (valeur 1), elle dit ce qu'est une
   // épingle et nomme le bouton de sa feuille ; Délié : posée sur la part séparée quand l'écran la trouve (valeur

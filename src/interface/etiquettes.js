@@ -6,6 +6,7 @@
 // nommé. Jamais un Appel sous un mot. Le mot « Azur » a sa règle à lui (153 e). Fonctions pures, sans navigateur.
 import { gisementDe, siteDe, epinglesRivales, structuresAutres } from './vue-ecran.js';
 import { versEcran } from './camera.js';
+import { TETE_JALON, RAYON_JALON } from './selection.js';
 import {
   JOUEUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, SG_LIGNES, ETATS_SITE,
 } from './lecteur-trame.js';
@@ -17,7 +18,7 @@ import {
 export const SUJETS = Object.freeze({
   // la surcouche : l'épingle que le corps sert ou qui s'use, le cœur en marche, affamé ou passé ailleurs, le combat, le site
   service: 'epingle', usure: 'epingle', fleche: 'coeur', faim: 'coeur', saut: 'coeur', revenu: 'coeur', tombe: 'rivale', site: 'site',
-  vide: null, objectif: null, menace: null, rupture: null, trou: null, paree: null, gisement: null, troncon: null, marque: 'epingle',
+  vide: null, objectif: null, menace: null, rupture: null, trou: null, paree: null, gisement: null, troncon: null, marque: 'epingle', demande: null,
   // l'écran du J2 : l'annonce ou l'Appel d'une rivale, ta Poussée, les mots de la Solidité et du Front commun
   intention: 'epingleRivale', poussee: 'epingle', structureAutre: 'structureAutre', frontCommun: 'rivale', fragilite: null,
 });
@@ -53,6 +54,9 @@ export function etiquetteSous(s, mots, x, y) {
   const O = s.objectif;
   if (O && O.etiquette && !O.etiquette.cachee && dans(O.etiquette, x, y)) return { genre: 'objectif', texte: O.texte, ax: O.x, ay: O.y };
   for (const m of s.marques ?? []) if (dans(m, x, y)) return rendre('marque', m, m.ax, m.ay);
+  // (S1-2c2) le « ? » de l'ordre qui attend la réponse à « Remplacer quelle épingle ? » (trace-ordres.js) : il se lit, il n'en pose pas un autre
+  const D = s.ordres?.demande ?? null, e = s.ordres?.echelle ?? 1;
+  if (D !== null && Math.abs(x - D.x) <= RAYON_JALON * e && Math.abs(y - D.y + TETE_JALON * e) <= RAYON_JALON * e) return { genre: 'demande', texte: '?', ax: D.x, ay: D.y };
   const F = s.fleche;
   if (F && F.texte !== '' && dans(F, x, y)) return rendre('fleche', F, F.x0, F.y0);
   const R = s.ressenti?.etiquettes ?? [];

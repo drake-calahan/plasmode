@@ -28,7 +28,7 @@ import {
 } from './lecteur-trame.js';
 import {
   RE_COLONIE, RE_LARGEUR, RE_LIGNES, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, SG_X, SG_Y, SG_LARGEUR,
-  SG_LIGNES, JOUEUR, VOCATIONS_SITE,
+  SG_LIGNES, JOUEUR, VOCATIONS_SITE, EP_TYPE, TYPES_EPINGLE,
 } from './lecteur-trame.js';
 import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.js';
 import { BULLES_ACTE_II } from './textes/acte2.js';
@@ -122,7 +122,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     if (re >= 0) {
       const a = ancres[K.epingle], P = vue.epingles, b = re * EP_LARGEUR;
       if (libre(K.epingle)) { a.numero = P[b + EP_NUMERO]; declencher(K.epingle); }
-      for (let r = 0; r < EP_LIGNES; r++) { const c = r * EP_LARGEUR; if (P[c + EP_NUMERO] === a.numero) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; } }
+      for (let r = 0; r < EP_LIGNES; r++) { const c = r * EP_LARGEUR; if (P[c + EP_NUMERO] === a.numero) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; a.valeur = P[c + EP_TYPE] === TYPES_EPINGLE.route ? 1 : 0; } }
     }
     // le scalpel annoncé
     const ra = annonceScalpel(vue);

@@ -1,11 +1,13 @@
 // PLASMODE v2 — les mots écrits à côté des épingles d'une rivale (« Coupe d'Azur dans 6 s »), et leur place à l'écran (décision 164 d du
 // cahier du J3, § 0.46). L'écran du J2 (ecran-j2.js) les trace sur sa toile ; la surcouche (lentilles.js), sur la sienne, écrit les mots du
 // ressenti (« 4 cellules usées au contact… »), qui se posaient dessus : elle lit ici où ils sont. La menace passe, l'autre attend.
+// (S1-2c2, décision 164 h) Le reste d'une Poussée (« 30 S »), sur son épingle, est de ces mots : « d'abord » s'écrivait dessous.
 // Fonctions pures, sans navigateur ; un redessin n'alloue rien sans mot de rivale.
 import { versEcranDans } from './camera.js';
-import { epinglesRivales, placeEpingleRivale } from './vue-ecran.js';
-import { GENRES_INTENTION, VI_FAIM } from './lecteur-trame.js';
-import { epingleDans, vientManger } from './textes/acte1.js';
+import { epinglesRivales, placeEpingleRivale, poussees } from './vue-ecran.js';
+import { GENRES_INTENTION, VI_FAIM, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, PO_LIGNES, PO_LARGEUR, PO_ORG, PO_EPINGLE } from './lecteur-trame.js';
+import { SOMMET_EPINGLE, SOMMET_JALON, tetesDe, tetesNeuves } from './selection.js';
+import { epingleDans, vientManger, restePoussee } from './textes/acte1.js';
 import { pastilleTroc, epingleRaid } from './textes/acte2.js';
 import { tronquer } from './garde.js';
 
@@ -22,7 +24,29 @@ export function motEpingleRivale(vue, l, souche) {
   return l.genre === G.trocPropose ? pastilleTroc(l.decompte) : l.genre === G.raid ? epingleRaid(l.decompte) : epingleDans(l.genre, souche, l.decompte);
 }
 
-const rivales = { n: 0, lignes: [] }, place = new Float64Array(2), p = { x: 0.5, y: 0.5 }, reserve = [];
+/** Une Poussée court sur l'épingle `numero` du joueur. */
+export function aPoussee(vue, numero) {
+  const T = vue.poussees;
+  for (let r = 0; T !== undefined && r < PO_LIGNES; r++) if (T[r * PO_LARGEUR + PO_ORG] > 0 && T[r * PO_LARGEUR + PO_EPINGLE] === numero) return true;
+  return false;
+}
+const TETES = tetesNeuves(), enCours = { n: 0, lignes: [] };
+/**
+ * Le reste d'une Poussée (une ligne `l` de poussees) à l'écran : `{ texte, x, y }` dans `sortie`, centré au-dessus de la tête de son épingle,
+ * ou du rang du jalon courant d'une Route ; faux si l'épingle n'est plus là. `echelle` : celle de l'écran.
+ */
+export function motPoussee(vue, camera, echelle, l, sortie) {
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR;
+    if (vue.epingles[b + EP_NUMERO] !== l.epingle) continue;
+    const route = tetesDe(vue, r, TETES).route;
+    versEcranDans(camera, (route ? 2 * TETES.xy[0] : 2 * vue.epingles[b + EP_X]) + 1, (route ? 2 * TETES.xy[1] : 2 * vue.epingles[b + EP_Y]) + 1, sortie, 0.5);
+    sortie.y -= (route ? SOMMET_JALON * echelle : SOMMET_EPINGLE) + HAUTEUR_MOT * echelle / 2 + 2; sortie.texte = restePoussee(l.reste);
+    return true;
+  }
+  return false;
+}
+const rivales = { n: 0, lignes: [] }, place = new Float64Array(2), p = { x: 0.5, y: 0.5, texte: '' }, reserve = [];
 /**
  * Où l'écran du J2 écrit ces mots : des boîtes `{ x, y, l, h }` centrées, en px de l'écran, dans `sortie` (reprise). `echelle` : celle de
  * l'écran ; `largeur(mot)` : la largeur du mot à l'échelle 1 ; `soucheDe(vue, org)`.
@@ -37,6 +61,13 @@ export function boitesAnnonces(vue, camera, echelle, largeur, soucheDe, sortie =
     versEcranDans(camera, (place[0] * 4096) | 0, (place[1] * 4096) | 0, p, 1 / 4096);
     const o = reserve[n] ?? (reserve[n] = { x: 0.5, y: 0.5, l: 0, h: 0 });
     o.x = p.x; o.y = p.y - HAUT_ANNONCE; o.l = Math.round(largeur(mot) * echelle); o.h = Math.round(HAUTEUR_MOT * echelle);
+    sortie[n++] = o;
+  }
+  poussees(vue, enCours);
+  for (let k = 0; k < enCours.n; k++) {
+    if (!motPoussee(vue, camera, echelle, enCours.lignes[k], p)) continue;
+    const o = reserve[n] ?? (reserve[n] = { x: 0.5, y: 0.5, l: 0, h: 0 });
+    o.x = p.x; o.y = p.y; o.l = Math.round(largeur(p.texte) * echelle); o.h = Math.round(HAUTEUR_MOT * echelle);
     sortie[n++] = o;
   }
   return tronquer(sortie, n);

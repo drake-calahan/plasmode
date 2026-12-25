@@ -241,9 +241,10 @@ export function creerRessenti() {
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       // (décision 157 l) mise d'abord, une épingle ne se dit plus « en attente », servie ou non
       const texte = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : !servie ? SERVICE_ATTENTE : prend || null;
-      L.push({ numero: E[e + EP_NUMERO], rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, use, route: o === TYPES_EPINGLE.route });
+      L.push({ numero: E[e + EP_NUMERO], rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use, route: o === TYPES_EPINGLE.route });
     }
-    // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles
+    // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles ; `nu`, son mot sans lui, pendant
+    // une question, qui écrit déjà le numéro de chaque épingle (S1-2c2, lot-s1-2c1b § 5)
     if (n > 1 && L.some(s => s.etat === 'attente')) for (const s of L) if (s.rang !== undefined) s.texte = serviceNumero(s.rang, s.texte);
   }
   // « tombe dans N » : une étiquette par combat (décision 155 e). Un combat : les cellules de contact qui perdent, des deux côtés, liées
@@ -354,7 +355,7 @@ export function direRessenti(ressenti, vue, carnet, temps) {
 
 // ---------------------------------------------------------------- la pose à l'écran
 
-const ECART_TEXTE = 6;
+const ECART_TEXTE = 6, ECART_ALERTES = 6;
 const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(o.y - q.y) < (o.h + q.h) / 2 - 1;
 
 /**
@@ -368,9 +369,12 @@ const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(
  * (Décision 155 e) `options.evites` : les épingles posées ou qui partent et les flocons, en boîtes centrées ; un mot qui n'est pas
  * celui d'une épingle prend d'abord une place qui n'en couvre aucune. L'étiquette d'un combat se pose hors de sa boîte ; sans
  * place, elle se dit en court.
- * (Décision 164 d) `options.annonces` : les mots des épingles des rivales, tracés par l'autre toile (annonces.js) ; ils passent toujours.
+ * (Décision 164 d, h) `options.annonces` : les mots des épingles des rivales et le reste des Poussées, tracés par l'autre toile (annonces.js) ;
+ * ils passent toujours. `options.question` : une question écrit le numéro de chaque épingle ; le mot de service se dit alors sans lui.
+ * (S1-2c2, lot-s1-2c1b § 5) Le mot d'une épingle prend d'abord, lui aussi, une place hors des autres épingles et des flocons (celui qu'elle
+ * désigne ne compte pas) ; la faim d'un cœur ne se colle pas à une rupture : à ECART_ALERTES px au moins, à côté, ou elle attend.
  */
-export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null, evites = [], annonces = [] } = {}) {
+export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null, evites = [], annonces = [], question = false } = {}) {
   const e = echelle > 1 ? echelle : 1, h = Math.round(18 * e), L = camera.largeurEcran, H = camera.hauteurEcran, ech = camera.echelle;
   const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], etiquettes: [], cachees: 0 };
   const P = (x, y) => versEcran(x, y);
@@ -384,12 +388,15 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   };
   // la tête d'une épingle du joueur sous le rectangle centré o
   const surEpingle = o => m.services.some(q => { const p = P(q.x1, q.y1); return Math.abs(o.x - p.x) < o.l / 2 + (q.route ? RAYON_JALON * e : RAYON_TETE) && o.y + o.h / 2 > p.y - (q.route ? SOMMET_JALON * e : SOMMET_EPINGLE) && o.y - o.h / 2 < p.y; });
-  const couvre = o => evites.some(q => coupent(o, q));
+  // (S1-2c2) ce qu'une étiquette couvre, sauf ce que son point `p` désigne : l'épingle dont il est la pointe, le flocon où elle est posée
+  const designe = (p, q) => Math.abs(p.x - q.x) <= q.l / 2 && Math.abs(p.y - q.y) <= q.h / 2;
+  const couvre = (o, p, lieu, propre) => evites.some(q => coupent(o, q) && !(propre && (designe(p, q) || designe(lieu, q))));
+  const colle = o => s.etiquettes.some(q => q.genre === 'rupture' && Math.abs(o.x - q.x) < (o.l + q.l) / 2 && Math.abs(o.y - q.y) < (o.h + q.h) / 2 + ECART_ALERTES * e);
   // `boite` : ce qu'elle désigne quand c'est plus qu'un point (un combat) ; `court` : son texte à l'étroit
   const etiquette = (genre, texte, p, r, alerte = false, tour = false, boite = null, court = null, lieu = p) => {   // `lieu` (163 c) : ce que le mot nomme
     if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H) return;
     const propre = genre === 'service' || genre === 'usure';
-    for (const large of propre ? [true] : [false, true]) for (const t of court === null ? [texte] : [texte, court]) {
+    for (const large of [false, true]) for (const t of court === null ? [texte] : [texte, court]) {
       const o = { genre, texte: t, x: 0, y: 0, l: mesurer(t), h, alerte, ax: lieu.x, ay: lieu.y };
       const haut = (boite ? p.y - boite.y0 : r) + h / 2 + ECART_TEXTE, bas = (boite ? boite.y1 - p.y : r) + h / 2 + ECART_TEXTE;
       const droite = (boite ? boite.x1 - p.x : r) + o.l / 2 + ECART_TEXTE, gauche = (boite ? p.x - boite.x0 : r) + o.l / 2 + ECART_TEXTE;
@@ -398,7 +405,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
       for (const [dx, dy] of places) {
         o.x = Math.round(p.x + dx); o.y = Math.round(p.y + dy);
         if (dx === 0) o.x = Math.round(Math.min(Math.max(o.x, o.l / 2 + 2), L - o.l / 2 - 2));
-        if (libre(o) && !(tour && surEpingle(o)) && (large || !couvre(o))) { s.etiquettes.push(o); return; }
+        if (libre(o) && !(tour && surEpingle(o)) && (large || !couvre(o, p, lieu, propre)) && !(genre === 'faim' && colle(o))) { s.etiquettes.push(o); return; }
       }
     }
     s.cachees++;
@@ -432,7 +439,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   }
   for (const o of m.services) if (o.use !== null) epingle('usure', o.use, o, true);
   for (let k = 0; k < m.sites.length; k++) etiquette('site', m.sites[k].texte, s.glyphes[k], s.glyphes[k].r);
-  for (const o of m.services) if (o.texte) epingle('service', o.texte, o, false);
+  for (const o of m.services) { const t = question ? o.nu ?? o.texte : o.texte; if (t) epingle('service', t, o, false); }
   return s;
 }
 

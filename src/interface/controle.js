@@ -69,6 +69,7 @@
 // aucun autre candidat n'est sous le doigt (appelSurCorps) ; (décision 90 b) Lame armée, le jeu du doigt est de 4 px.
 import { echelleEcran } from './echelle.js';
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
+import { estCaractere } from './raccourcis.js';
 import {
   versMonde, versEcran, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, animer, estPortrait, versEcranDans,
@@ -180,7 +181,7 @@ export function creerControle({
   // jalons posés de l'esquisse ([[x, y], …]) et le dernier refusé ({ rang, x, y, cause }) ; le clavier : la croix ({ x, y }, une cellule), « un clavier a servi », le premier bout d'un trait de la Lame
   const cases = casesBarre(notions).filter(c => c.ouverte).map(c => c.nom);
   let arme = null, jalons = SANS_JALON, jalonRefuse = null;
-  let croix = null, clavier = false, boutTrait = null;
+  let croix = null, clavier = false, boutTrait = null, lettres = true;   // (S1-2c2, 164 h) lettres : les raccourcis d'une lettre servent
   // Maj + clic (souris) : `majClic`, Maj tenue à l'appui ; `majRoute`, une Route commencée ainsi, que le relâcher de Maj envoie
   let majClic = false, majRoute = false;
   // l'aperçu : ce que vise l'ordre (visee, un objet de `viser` d'ordres.js) au point `pointe` de l'écran (souris, ou doigt qui glisse) ou à
@@ -288,6 +289,9 @@ export function creerControle({
       noter(entree);
       if (entree && entree.phase === 'haut' && (entree.code === 'ShiftLeft' || entree.code === 'ShiftRight')) relacherMaj();
       if (entree && entree.phase === 'bas') {
+        // (S1-2c2, 164 h ; WCAG 2.1.4) les raccourcis d'une lettre coupés, elle reste au navigateur ; Maj et une flèche posent alors la croix
+        if (!lettres && estCaractere(entree.code)) return false;
+        if (!lettres && croix === null && vue !== null && entree.maj === true && entree.code in FLECHES) { poserCroix(); return croix !== null; }
         if (!clavier && entree.code in touches) { clavier = true; version++; }
         // (161 e) la croix posée, les flèches la mènent, répétitions comprises ; sans elle, elles bougent la vue
         if (croix !== null && vue !== null && entree.code in FLECHES) { menerCroix(FLECHES[entree.code], entree.maj === true); return true; }
@@ -323,7 +327,7 @@ export function creerControle({
     }
     return suivante !== 0 ? suivante : premiere;
   }
-  function tabAuJeu() { return vue !== null && feuille === null && question === null && loupe === null && fantome === null && pioche === null && epingleVoisine(0, 1) !== 0; }
+  function tabAuJeu() { return lettres && vue !== null && feuille === null && question === null && loupe === null && fantome === null && pioche === null && epingleVoisine(0, 1) !== 0; }
   function entreeAuJeu() { return fantome !== null || (vue !== null && pioche === null && (croix !== null || arme !== null || lame)) || (vue !== null && feuille === null && question === null && loupe === null && pioche === null && epingleVisee() !== 0); }
   // l'épingle que visent F, Suppr et Entrée : celle de la feuille ouverte, sinon (161 e) celle de la croix, sinon la survolée, sinon la
   // choisie ; 0 : aucune
@@ -2050,7 +2054,7 @@ export function creerControle({
       message: message ? copieMessage(message) : morsureDue ? { cle: 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.ordre === 'route' ? { genre: 'appel', x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, jalons, jalonRefuse, visee, croix, clavier, boutTrait, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous };
+      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche
@@ -2064,5 +2068,8 @@ export function creerControle({
    * scene entière et les mots de l'écran du J2 (ecran-j2.js, mots) : un toucher dessus est un toucher sur ce qu'ils nomment. */
   function etiquettes(azur, scene = null, mots = null) { azurToile = azur ?? null; sceneToile = scene; motsToile = mots; }
 
-  return { gestes, trame, image, bouton, etat, etiquettes, version: versionEtat, loupeOuverte: loupeOuverteEcran };
+  /** (S1-2c2, 164 h ; WCAG 2.1.4) Les raccourcis d'une lettre servent-ils ? Avec un argument, le choix du joueur (raccourcis.js). */
+  function raccourcis(oui) { if (oui !== undefined && oui !== lettres) { lettres = oui; clavier = false; version++; } return lettres; }
+
+  return { gestes, trame, image, bouton, etat, etiquettes, raccourcis, version: versionEtat, loupeOuverte: loupeOuverteEcran };
 }

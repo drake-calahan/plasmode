@@ -79,7 +79,7 @@ const MUTATIONS = [
   ['E5', 'la bulle de première rencontre couvre un jalon', HU, 'haut = T.route ? SOMMET_JALON * e : SOMMET_EPINGLE;', 'haut = 0;', posee],
   ['E6', 'une Route qui attend se dessine comme une Route servie', TO, 'R[b + OR_SERVIE] === 0 ? \'attente\' : \'route\'', '\'route\'', posee],
   ['E7', 'la ligne du carnet couvre le rang d\'un jalon', HU, 'goutte = T.route ? SOMMET_JALON * (e > 1 ? e : 1) : 0;', 'goutte = 0;', posee],
-  ['E8', 'le rang de la question se pose sur celui du jalon', LE, 'sommet = tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE;', 'sommet = SOMMET_EPINGLE;', posee],
+  ['E8', 'le rang de la question se pose sur celui du jalon', LE, 'sommet = (tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE)', 'sommet = SOMMET_EPINGLE', posee],
   ['E9', 'la bulle de visée couvre l\'étiquette de l\'objectif', LE, 'if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera, eviterBulle);', '', posee],
   ['E10', 'la bulle de visée passe toujours sous le point visé', TO, 'if (B === null || E.cachee || !coupent(B, E)) return;', 'if (B === null) return;', posee],
   // B : la bulle « Cœur repu » sur une Route

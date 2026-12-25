@@ -60,7 +60,7 @@ import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE
 import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
 import { apercuAffame } from './nourrice.js';
-import { vivresAuPanneau } from './vivres-azur.js';
+import { vivresAuPanneau, vifAuPortrait } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { MORSURE_LOIN, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
@@ -2453,7 +2453,7 @@ function travailHud(m) {
 const nouveauModele = () => ({
   bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
-  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null,
+  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, objectifVif: null,
 });
 /**
  * (Lot U1b, U1-8) Un toucher sur la légende repliée la rouvre : elle reste dépliée DUREE_LEGENDE secondes de plus, à
@@ -2647,7 +2647,7 @@ function hauteurEconomie(ec, e) {
 const POIDS_PANNEAU = 1e6;
 // (S1-1e) une épingle du joueur : sa demi-largeur et 2 px ; le poids d'un de ses px², et de toutes au plus ; au-delà de POIDS_LOIN (le
 // corps, les murs et les étiquettes sous une bulle n'y arrivent pas), la bulle cherche aussi aux écarts lointains
-const MARGE_EPINGLE = RAYON_TETE + 2, POIDS_EPINGLE = 1000, EPINGLES_MAX = 9e5, POIDS_LOIN = 1e5;
+const POINTS_ROUTE = 24, MARGE_EPINGLE = RAYON_TETE + 2, POIDS_EPINGLE = 1000, EPINGLES_MAX = 9e5, POIDS_LOIN = 1e5;
 // ce que couvre la bulle posée en (x, y) : les panneaux fixes (l'Économie à sa largeur vraie, `Eco`), d'abord, au poids
 // POIDS_PANNEAU ; puis le point (×100), les étiquettes de la toile (centrées), et sur la toile les murs et le corps du
 // joueur (chaque relevé compte PAS_BULLE² px²). (Forme d'avant : les panneaux au poids 1, comme le corps ; au banc du Détour
@@ -2674,6 +2674,11 @@ function couvertureBulle(x, y, l, h, p, e, P, etiquettes, vue, camera, Eco, zone
       const q = versEcranDans(camera, 2 * T.xy[2 * k] + 1, 2 * T.xy[2 * k + 1] + 1, POINT_LIGNE, 0.5);
       const a = Math.min(x + l, q.x + m) - Math.max(x, q.x - m), c = Math.min(y + h, q.y + 3) - Math.max(y, q.y - haut - 2);
       if (a > 0 && c > 0) cachees += POIDS_LOIN + a * c * POIDS_EPINGLE;   // (finitions de T1) un bord effleuré suffit pour chercher plus loin
+      // (S1-2c2, 164 h) le trait d'une Route, d'un jalon au suivant : chaque point relevé sous la bulle, comme un bord d'épingle effleuré
+      if (k + 1 < T.n) {
+        const x0 = q.x, y0 = q.y, s = versEcranDans(camera, 2 * T.xy[2 * k + 2] + 1, 2 * T.xy[2 * k + 3] + 1, POINT_LIGNE, 0.5), dx = (s.x - x0) / POINTS_ROUTE, dy = (s.y - y0) / POINTS_ROUTE;
+        for (let i = 1; i < POINTS_ROUTE; i++) { const u = x0 + i * dx, v = y0 + i * dy; if (u > x - 2 && u < x + l + 2 && v > y - 2 && v < y + h + 2) cachees += POIDS_LOIN; }
+      }
     }
   }
   couvre += Math.min(EPINGLES_MAX, cachees);
@@ -2772,13 +2777,14 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
 }
 // (S1-1d, § 3.3 point 5 et § 3.5) ce que la bulle évite tant que c'est montré : l'aperçu d'un acte, la réponse d'un geste,
 // (corrections de S1-1f, m6) la place ouverte en bas, `ouvert` (le panneau Pouls, ou la feuille ; null sans elle), les panneaux du haut à leur taille vraie ; une liste reprise, ses places refaites quand la disposition change
-function zonesBulle(d, fantome, refus, ouvert, t, haut) {
-  const z = t.zonesBulle ??= { d: null, liste: [null, null, null, null, null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
+// (S1-2c2, 164 h) la rangée des puces d'une feuille ouverte, tant qu'elle en a
+function zonesBulle(d, fantome, refus, ouvert, t, haut, puces) {
+  const z = t.zonesBulle ??= { d: null, liste: [null, null, null, null, null, null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; zoneFantome(d, z.fantome); z.refus = placeRefus(d, d.largeur); }
   if (d.panneaux && !d.portrait) z.refus.y = haut;
   z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null; z.liste[2] = ouvert;
   // (corrections de S1-1f, m6) l'Objectif, la Menace et l'Économie tels qu'ils sont à l'écran (d.vraies, mesurés par ecran-j2.js)
-  const v = d.vraies ?? null; z.liste[3] = v && v.objectif; z.liste[4] = v && v.menace; z.liste[5] = v && v.economie;
+  const v = d.vraies ?? null; z.liste[3] = v && v.objectif; z.liste[4] = v && v.menace; z.liste[5] = v && v.economie; z.liste[6] = puces ? d.places.puces : null;
   return z.liste;
 }
 const AUCUNE_PUCE = Object.freeze([]);
@@ -2809,7 +2815,11 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     m.bandeau.economie.plein = PLEIN((notions.includes('poussee') && pousseePossible(vue, seuilPoussee) ? 1 : 0) | (notions.includes('exprimer') ? 2 : 0) | (notions.includes('deplacerCoeur') ? 4 : 0));
   }
   // (décision 163 h) Premier contact : la barre et le flocon de plus, de ce que la page a vu des vivres d'Azur (vivres-azur.js)
-  if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau);
+  if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) {
+    vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau);
+    // (S1-2c2, 164 h) au portrait, la barre porte cette condition vivante, en bref, et sa jauge, à la place du texte fixe
+    m.objectifVif = d.panneaux ? null : vifAuPortrait(vue, m.bandeau.panneau, t.vif ??= { texte: '', progres: 0, alerte: false });
+  } else m.objectifVif = null;
   if (lieuEcran !== null && lieuEcran.toucher > 0) cacheTrouve(vue, lieuEcran.toucher, travailBandeau(m.bandeau).panneau, m.bandeau.panneau);
   // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du
   // lieu que la trame ne porte pas (lieuEcran.objectif : la lettre, le seuil et le nombre des colonies)
@@ -2864,7 +2874,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
-  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus)) : null;
+  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0)) : null;
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);
@@ -2999,6 +3009,13 @@ export const STYLE = `
 .hud .etage2 .ligne { display: block; white-space: nowrap; }
 .hud .objectif-j2 { padding: 3px 6px; }
 .hud .objectif-j2 .ligne:first-child { white-space: normal; }
+/* (S1-2c2, décision 164 h) au portrait, la condition vivante sur deux lignes, puis le temps et la jauge de 163 h côte à côte */
+.hud .objectif[data-vif="1"] { height: auto !important; overflow: visible; display: flex; flex-wrap: wrap; align-items: center; column-gap: calc(8px * var(--e, 1)); padding: calc(2px * var(--e, 1)) calc(8px * var(--e, 1)) calc(3px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border-radius: 0 0 0 8px; line-height: calc(17px * var(--e, 1)); }
+.hud .objectif[data-vif="1"][hidden] { display: none; }
+.hud .objectif[data-vif="1"] .ligne:first-child { flex: 1 1 100%; white-space: normal; }
+.hud .objectif[data-vif="1"][data-alerte="1"] .ligne:first-child { color: #ff6a4d; font-weight: 600; }
+.hud .objectif[data-vif="1"] .barre { flex: 1 1 40%; height: calc(6px * var(--e, 1)); border-radius: 3px; background: rgba(241, 234, 214, 0.16); overflow: hidden; }
+.hud .objectif[data-vif="1"] .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .objectif.u1 { height: auto !important; overflow: visible; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-left: calc(4px * var(--e, 1)) solid #ffd27a; border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: left; }
 .hud .objectif.u1 .kicker { font-size: var(--t, 14px); letter-spacing: 0.12em; text-transform: uppercase; color: #ffd27a; font-weight: 600; }
 .hud .objectif.u1 .but { margin-top: 2px; line-height: 1.3; white-space: normal; }
@@ -3013,11 +3030,12 @@ export const STYLE = `
 .hud .objectif.u1 .barre { height: calc(6px * var(--e, 1)); margin-top: 6px; border-radius: 3px; background: rgba(241, 234, 214, 0.16); overflow: hidden; }
 .hud .objectif.u1 .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .tresor { padding: 3px 10px; text-align: right; }
-.hud .bulle { cursor: pointer; position: absolute; box-sizing: border-box; background: #f1ead6; color: #17130c; border-radius: 10px; padding: calc(8px * var(--e, 1)) calc(28px * var(--e, 1)) calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); font-size: var(--t, 14px); line-height: 1.35; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: auto; z-index: 3; }
+.hud .bulle { position: absolute; box-sizing: border-box; background: #f1ead6; color: #17130c; border-radius: 10px; padding: calc(8px * var(--e, 1)) calc(28px * var(--e, 1)) calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); font-size: var(--t, 14px); line-height: 1.35; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }
 .hud .bulle[data-partante="1"] { opacity: 0; transition: opacity 0.5s; }
 .hud .bulle .titre { font-size: var(--t, 14px); letter-spacing: 0.08em; text-transform: uppercase; color: #7a4b00; font-weight: 700; }
 .hud .bulle .texte { margin-top: calc(2px * var(--e, 1)); }
-.hud .bulle .fermer { position: absolute; right: calc(4px * var(--e, 1)); top: calc(2px * var(--e, 1)); min-width: calc(24px * var(--e, 1)); min-height: calc(24px * var(--e, 1)); font-size: var(--t, 14px); font-weight: 700; color: #7a4b00; background: transparent; border: none; pointer-events: auto; }
+/* (S1-2c2, 164 h) la bulle ne prend le doigt que sur sa croix : une cible de 44 px, son signe au coin */
+.hud .bulle .fermer { position: absolute; right: 0; top: 0; min-width: calc(44px * var(--e, 1)); min-height: calc(44px * var(--e, 1)); padding: calc(3px * var(--e, 1)) calc(9px * var(--e, 1)); display: flex; justify-content: flex-end; align-items: flex-start; font-size: var(--t, 14px); font-weight: 700; color: #7a4b00; background: transparent; border: none; pointer-events: auto; }
 .hud .bulle-trait { position: absolute; height: calc(2px * var(--e, 1)); background: #f1ead6; transform-origin: 0 50%; pointer-events: none; z-index: 3; box-shadow: 0 0 3px rgba(0, 0, 0, 0.7); }
 /* (lot U1e, 138 d ; lampe-30) une carte pleine montrée cache la bulle et son trait */
 .hud:has(> .cartePleine:not([hidden])) .bulle, .hud:has(> .cartePleine:not([hidden])) .bulle-trait { visibility: hidden; }
@@ -3289,9 +3307,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const buFermer = bouton('fermer', 'bulle-fermer', bulleP, '\u00d7', () => fermerBulle());
   buFermer.setAttribute('data-nom', 'fermer'); buFermer.setAttribute('aria-label', texteBouton('fermer'));
   bulleP.hidden = true; bulleTrait.hidden = true;
-  // (S1-1d, § 3.2, S1-04) toucher le titre ou le texte la ferme aussi (elle prend le clic : sans effet, il était perdu) ;
-  // le clic de la croix, qui remonte jusqu'ici, ne compte qu'une fois
-  bulleP.addEventListener('click', ev => { if (!ev || ev.target !== buFermer) fermerBulle(); });
+  // (S1-2c2, décision 164 h) elle ne prend le doigt que sur sa croix (STYLE) : un toucher sur son titre ou son texte va à la carte. Forme
+  // d'avant (S1-1d, § 3.2, S1-04) : ce toucher la fermait, et n'arrivait pas à la carte
   legende.hidden = true;
   const economie = creer('div', 'place economie', 'economie', hud);
   economie.addEventListener('click', () => controle.bouton('bilan'));
@@ -3476,7 +3493,10 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       while (pastilles.length > n) { const e = pastilles.pop(); e.remove ? e.remove() : obPastilles.removeChild(e); }
     }
     for (let k = 0; k < n; k++) attribut(pastilles[k], 'data-faite', k < p.pastilles.faites ? '1' : '0');
-    const cent = Math.max(0, Math.min(100, Math.round(p.progres / 10))) | 0;
+    remplirBarre(p.progres);
+  }
+  function remplirBarre(progres) {
+    const cent = Math.max(0, Math.min(100, Math.round(progres / 10))) | 0;
     if (cent !== largeurBarre) { largeurBarre = cent; obRemplie.style.width = LARGEURS_BARRE[cent]; }
   }
 
@@ -3584,10 +3604,13 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       placer(iconesP, a2.icones.place);
     }
     const pan = d.panneaux ? b.panneau : null;
-    poser(objectif1, pan === null && b.objectif ? b.objectif[0] : ''); poser(objectif2, pan === null && b.objectif ? b.objectif[1] : '');
+    const vif = pan === null && b.objectif ? m.objectifVif ?? null : null;   // (S1-2c2, 164 h) la condition vivante du portrait, et sa barre
+    poser(objectif1, vif !== null ? vif.texte : pan === null && b.objectif ? b.objectif[0] : ''); poser(objectif2, pan === null && b.objectif ? b.objectif[1] : '');
     montrer(objectif1, pan === null); montrer(objectif2, pan === null);
     montrer(objectif, pan !== null || b.objectif !== null);
     panneauObjectif(pan);
+    attribut(objectif, 'data-vif', vif !== null ? '1' : '0'); attribut(objectif, 'data-alerte', vif !== null && vif.alerte ? '1' : '0');
+    if (vif !== null) { montrer(obBarre, true); remplirBarre(vif.progres); }
     // les boutons
     attribut(lentille, 'aria-pressed', m.lentille.active);
     const sp = m.temps.pause ? SIGNES_BOUTONS.reprendre : SIGNES_BOUTONS.pause;

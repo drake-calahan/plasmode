@@ -76,12 +76,11 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
     b.className = 'place ordre'; b.textContent = ''; b.hidden = false;
     b.setAttribute('type', 'button'); b.setAttribute('data-ordre', c.nom); b.tabIndex = -1;
     if (typeof b.removeAttribute === 'function') b.removeAttribute('aria-label');   // le mot de la case est son nom
-    if (c.lettre) b.setAttribute('aria-keyshortcuts', c.lettre);
     if (repris === null) agir(b, () => controle.bouton('ordre', c.nom));
     const signe = creer('span', 'signe', null, b), mot = creer('span', 'mot', null, b), touche = creer('span', 'touche', null, b);
     touche.setAttribute('aria-hidden', 'true'); touche.hidden = true; ecrire(touche, c.lettre ?? ''); ecrire(mot, c.mot); dessiner(document, signe, c.signe);
     racine.appendChild(b);
-    return { c, b, signe, mot, touche, envoi: false };
+    return { c, b, signe, mot, touche, envoi: false, lettres: null };
   }
   function disposer(d, barre) {
     const P = d.places;
@@ -108,6 +107,9 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
       attribut(f.b, 'aria-pressed', n === arme ? 'true' : 'false');
       if (f.envoi !== e) { f.envoi = e; ecrire(f.mot, e ? ENVOYER : f.c.mot); dessiner(document, f.signe, e ? SIGNE_ENVOYER : f.c.signe); }
       montrer(f.touche, etat.clavier === true && f.c.lettre !== null);
+      // (S1-2c2, 164 h) les raccourcis d'une lettre coupés, la case n'annonce plus la sienne et se prend par Tab
+      const lettres = etat.raccourcis !== false;
+      if (f.lettres !== lettres) { f.lettres = lettres; f.b.tabIndex = lettres ? -1 : 0; attribut(f.b, 'aria-keyshortcuts', lettres ? f.c.lettre ?? '' : ''); }
     }
     // la ligne d'aide, à la hauteur de celle du carnet ; une feuille ou une question ouverte prend cette place
     const a = cachee || etat.feuille || etat.question ? null : aideOrdre(etat);

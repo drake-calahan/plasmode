@@ -13,7 +13,7 @@ import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur } from './vue-ecran.js';
 import { partFrontCommun } from './textes/acte2.js';
-import { motEpingleRivale, boitesAnnonces } from './annonces.js';
+import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonces.js';
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, OB_GISEMENT, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
@@ -23,7 +23,7 @@ import {
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, aFaim, COEUR_SANS_SUCRE, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, FLOCON_VIDE, restePoussee, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { ordresDans, cederBulle, tracerOrdres, tracerVisee } from './trace-ordres.js';
@@ -521,7 +521,8 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
       choix[k] = r;
     }
     for (let k = 0; k < m; k++) {
-      const b = choix[k] * EP_LARGEUR, sommet = tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE;
+      // (S1-2c2, 164 h) une Poussée en cours écrit son reste sur la tête : le numéro monte d'une étiquette
+      const b = choix[k] * EP_LARGEUR, sommet = (tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE) + (aPoussee(vue, P[b + EP_NUMERO]) ? HAUTEUR_ETIQUETTE * echelle + 2 : 0);
       centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
       const o = objet(R.marques, marques, n++);
       // (le rang posé au pixel entier : des nombres à virgule passés à la toile y seraient mis en boîte à chaque image ;
@@ -788,7 +789,7 @@ function travailJ2(sortie) {
       nCotes: 0, p: { x: 0, y: 0 }, solidite: { niveau: 'reduite', contours: [], territoires: [], tombe: [], fragilite: null, autres: [] },
       cellules: new Int32Array(0), file: new Int32Array(0), vus: new Int32Array(0), generation: 0,
       candidats: new Int32Array(0), nombres: new Int32Array(0),
-      rivales: { n: 0, lignes: [] }, observateur: {}, poussees: { n: 0, lignes: [] }, cicatrices: { n: 0, lignes: [] }, autres: { n: 0, lignes: [] },
+      rivales: { n: 0, lignes: [] }, observateur: {}, poussees: { n: 0, lignes: [] }, mot: { x: 0.5, y: 0.5, texte: '' }, cicatrices: { n: 0, lignes: [] }, autres: { n: 0, lignes: [] },
       fragilite: { valeur: NaN, texte: '' },
     };
     TRAVAUX_J2.set(sortie, t);
@@ -954,17 +955,15 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     o.texte = motEpingleRivale(vue, l, soucheDe(vue, l.org));   // (annonces.js, 164 d : le même mot pour les deux toiles)
   }
   tronquer(rivales, n);
-  // les Poussées, sur leur épingle
-  const pous = (sortie.poussees ??= []), Po = poussees(vue, t.poussees), P = vue.epingles;
+  // les Poussées, sur leur épingle (motPoussee, annonces.js : la surcouche lit la même place, 164 h ; sur une Route, au-dessus du rang de
+  // son jalon, à l'échelle de l'écran — avant S1-2c2, à la hauteur d'une épingle d'Appel, sur ce rang)
+  const pous = (sortie.poussees ??= []), Po = poussees(vue, t.poussees);
   n = 0;
   for (let k = 0; k < Po.n; k++) {
     const l = Po.lignes[k];
-    let r = -1;
-    for (let q = 0; q < EP_LIGNES && r < 0; q++) if (P[q * EP_LARGEUR + EP_NUMERO] === l.epingle) r = q;
-    if (r < 0) continue;
+    if (!motPoussee(vue, camera, echelle, l, t.mot)) continue;
     const o = objet(R.poussees, pous, n++);
-    centreDans(camera, P[r * EP_LARGEUR + EP_X], P[r * EP_LARGEUR + EP_Y], p);
-    o.org = l.org; o.x = p.x; o.y = p.y - SOMMET_EPINGLE - HAUTEUR_ETIQUETTE / 2 - 2; o.texte = restePoussee(l.reste);
+    o.org = l.org; o.x = t.mot.x; o.y = t.mot.y; o.texte = t.mot.texte;
   }
   tronquer(pous, n);
   // les cicatrices : un disque pâle
@@ -1385,7 +1384,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   function poserLeRessenti(s, vue, ressenti, sansTombe, camera, bandeau) {
     const F = etiquettesScene(s, eviterRess), pas = Math.round(PAS_EVITER * echelleToile);
     optionsRess.echelle = echelleToile; optionsRess.fortes = F; optionsRess.nFortes = F.length - (s.etiquettes ? s.etiquettes.posees.length : 0) - s.tombe.length;
-    optionsRess.bandeau = bandeau; optionsRess.sansTombe = sansTombe; optionsRess.anneau = s.objectif;
+    optionsRess.bandeau = bandeau; optionsRess.sansTombe = sansTombe; optionsRess.anneau = s.objectif; optionsRess.question = s.marques.length > 0;
     evitesDuRessenti(s, optionsRess.evites);
     boitesAnnonces(vue, camera, echelleToile, largeurTexte, soucheDe, optionsRess.annonces);   // (164 d) les mots de l'autre toile
     cameraRess = camera;

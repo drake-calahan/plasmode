@@ -25,11 +25,12 @@ const gestes = ['tests/gestes-s1.test.mjs'], ressenti = ['tests/ressenti-s1.test
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // § 3.2, les gestes
-  ['B1', 'une bulle qui laisse passer le clic', HU, '.hud .bulle { cursor: pointer; position: absolute; box-sizing: border-box; background: #f1ead6; color: #17130c; border-radius: 10px; padding: calc(8px * var(--e, 1)) calc(28px * var(--e, 1)) calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); font-size: var(--t, 14px); line-height: 1.35; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: auto; z-index: 3; }', '.hud .bulle { cursor: pointer; position: absolute; box-sizing: border-box; background: #f1ead6; color: #17130c; border-radius: 10px; padding: calc(8px * var(--e, 1)) calc(28px * var(--e, 1)) calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); font-size: var(--t, 14px); line-height: 1.35; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }', gestes],
+  // (B1 renversée à S1-2c2, décision 164 h : la bulle laisse passer le toucher, sa croix seule le prend. Forme d'avant : « une bulle qui laisse passer le clic », auto rendu à none)
+  ['B1', 'une bulle qui prend le toucher donné à la carte', HU, 'rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }', 'rgba(0, 0, 0, 0.6); pointer-events: auto; z-index: 3; }', gestes],
   ['G1', 'le glisser gauche de la souris bouge la vue', GE, "} else if (videSansVue && contact.genre === 'souris') {", '} else if (false) {', gestes],
   ['G2', 'un glisser parti à côté du corps ne dit rien', CT, "else dire(vue === null ? 'ouverture' : 'depart'); }", '}', gestes],
   ['G3', 'un glisser vers un mur ne dit rien', CT, "dire(proprioSous(cx, cy) === PROPRIO_MUR ? 'mur' : 'dehors');", '', gestes],
-  ['G4', 'Tab gardée quand une feuille est ouverte', CT, 'return vue !== null && feuille === null && question === null && loupe === null && fantome === null && pioche === null && epingleVoisine(0, 1) !== 0;', 'return vue !== null;', gestes],
+  ['G4', 'Tab gardée quand une feuille est ouverte', CT, 'return lettres && vue !== null && feuille === null && question === null && loupe === null && fantome === null && pioche === null && epingleVoisine(0, 1) !== 0;', 'return vue !== null;', gestes],
   ['G5', 'Maj et Tab vont dans le même sens que Tab', CT, 'parcourir(maj ? -1 : 1);', 'parcourir(1);', gestes],
   ['G6', 'un refus sans organisme tu', CT, 'if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {', 'if (false) {', gestes],
   ['G7', 'la Morsure ne reprend pas au jeton rendu', CT, '    rendreMorsure(v);\n', '', gestes],

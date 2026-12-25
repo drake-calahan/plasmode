@@ -53,6 +53,7 @@ import { ecouter } from '../interface/ecoute.js';
 import { casesBarre, ordreEnCours } from '../interface/ordres.js';
 import { creerHud, modeleHud, creerEmergences, placeLigneLibre } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, rectanglesToile } from '../interface/lentilles.js';
+import { creerRaccourcis } from '../interface/raccourcis.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
@@ -371,6 +372,7 @@ async function demarrer() {
       fantomeCarte: fantomeCarteDe(controle, seance),
       annulerFantomeCarte: () => seance.annulerFantomeCarte(),
       progression: () => (vue && vue.pioche ? progressionVue() : 0),
+      raccourcis: creerRaccourcis({ controle }),   // (S1-2c2, 164 h) les raccourcis d'une lettre, coupés ou non, à la page des gestes
     },
   }) : null;
   const progressionVue = () => { const H = crochets ? crochets.pioche() : null; return H ? H.progression : 0; };

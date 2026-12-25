@@ -20,7 +20,7 @@ import { versEcranDans } from './camera.js';
 import { creerBarre } from './barre.js';
 import { creerMots } from './etiquettes.js';
 import { HAUT_ANNONCE } from './annonces.js';
-import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, SIGNES_BOUTONS } from './textes/acte1.js';
+import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIGNES_BOUTONS } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
@@ -828,7 +828,17 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     const boutons = creer('div', 'boutons');
     bouton(null, 'fermer', boutons, texteBouton('fermer'), () => retour());
-    remplir(aide, [h, lignes, boutons]);
+    // (S1-2c2, décision 164 h ; WCAG 2.1.4) couper les raccourcis d'une lettre : l'état se lit sur le bouton, ce qu'il change dessous
+    const R = actions.raccourcis, enTete = [h];
+    if (R) {
+      const choix = creer('div', null, 'raccourcis'), dit = creer('div', null, 'raccourcis-dit');
+      const b = bouton(null, 'raccourcis', choix, '', () => { R.changer(!R.actifs()); ecrireChoix(); if (typeof b.focus === 'function') b.focus(); });
+      const ecrireChoix = () => { const [etat, change] = R.actifs() ? RACCOURCIS.actifs : RACCOURCIS.coupes; texte(b, etat); texte(dit, change); };
+      dit.setAttribute('role', 'status'); dit.style.cssText = 'margin-top:6px;color:#c9c1ab'; choix.appendChild(dit);
+      choix.style.cssText = 'max-width:32em;margin:0 auto 16px;text-align:left'; b.style.cssText = 'min-height:44px;padding:8px 14px';
+      ecrireChoix(); enTete.push(choix);
+    }
+    remplir(aide, [...enTete, lignes, boutons]);
     cacher(); montrer(aide, true); montree = 'aide';
   }
   return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, mots: () => mots.liste, carteMontree: () => montree, disposition: () => d };
