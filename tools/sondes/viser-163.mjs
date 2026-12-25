@@ -17,6 +17,9 @@
 //                    LUS (4) feuilles par scène sont lues à l'écran, leurs boutons dans l'ordre. Un pixel bleu plus loin d'elle que sa
 //                    portée (visee.js, PORTEE_PEAU : 98 sur 100 des pixels bleus) n'est pas à elle, et n'est donc pas douteux : il est
 //                    joué et compté à part (`auDela`)
+//   VISER=glissers : (critère 165-1, décision 165 a) POINTS (200) glissers vers un pixel de la peau bleue d'Azur, ses épingles comprises ; seuls une
+//                    épingle à toi et un flocon libre se mettent à part (`avantGlisser`). `sousElle` : ceux qui tombent sous une de ses épingles
+//                    (l'aimant du doigt), `toiPlusPres` : ceux où ton corps est plus près du doigt qu'elle. Au palier de départ : CRAN=0
 //   VISER=captures : ce que le joueur voit, une image par geste, dans CAPTURES : le ruban puis l'aperçu d'une Morsure, la feuille
 //                    d'Azur, un flocon qu'elle couvre, une étiquette touchée, un Appel seul, un trait de Lame parti d'un panneau
 //   VISER=captures164 : (PARTS=abdc, les scènes) les mêmes pour la décision 164 : le toucher douteux, la Morsure trop loin et celle au contact, l'annonce d'Azur
@@ -71,6 +74,9 @@ export const quantile = (l, q) => (l.length ? l[Math.min(l.length - 1, Math.floo
 /** Ce qui passe avant Azur sous un point de sa peau (163 a) : une épingle, la tienne ou la sienne, à l'aimant près (`q.ep`, px), le corps
  * du joueur s'il est plus proche qu'elle (`q.jo` et `q.az`, cellules), un flocon à la cellule libre (`q.fl`) ; ou null, et le point est à elle. */
 export const avantElle = (q, aimant) => (q.ep <= aimant ? 'epingle' : q.jo < q.az ? 'joueur' : q.fl ? 'flocon' : null);
+/** (Critère 165-1) Au glisser, ce qui se met à part sous un point de sa peau : une épingle à toi (`q.moi`, px), un flocon à la cellule libre ; ou
+ * null. Une épingle d'Azur ne compte plus, et ton corps plus près d'elle n'est pas mis à part. */
+export const avantGlisser = (q, aimant) => (q.moi <= aimant ? 'epingle' : q.fl ? 'flocon' : null);
 /** Un tirage reproductible (mulberry32), de 0 à 1. */
 export function tirage(graine) { let a = graine >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** Ce qu'un geste a fait, de l'état du contrôle avant et après : 'morsure', 'azur' (sa feuille), 'appel', 'appel demandé' (sans jeton
@@ -105,11 +111,12 @@ const OU = `(async () => { const F = await import('/src/interface/lecteur-trame.
   // fl : la cellule dessinée sous le doigt est libre, et le doigt est dans le cercle dessiné d'un flocon révélé (ou cette cellule dans son disque)
   let fl = false; for (let r = 0; r < F.GI_LIGNES && nu < az; r++) { const b = r * F.GI_LARGEUR, G = vue.gisements; if (G[b + F.GI_NUMERO] < 0) continue; const p = v.versEcran(G[b + F.GI_X] + 0.5, G[b + F.GI_Y] + 0.5);
     if (Math.hypot(p.x - x, p.y - y) <= (F.rayonDe(G[b + F.GI_TENU_RAYON]) + 0.5) * c.echelle || E.gisementDe(vue, ici) === r) fl = true; }
-  // ep : le bord de l'épingle de la partie la plus proche, la tienne (sa tête, 13 px au-dessus de son pied, ou son pied) ou celle d'Azur ; pose : la tête de la plus proche que la sonde vient de poser
+  // ep : le bord de l'épingle de la partie la plus proche, la tienne (sa tête, 13 px au-dessus de son pied, ou son pied) ou celle d'Azur ; moi : le bord de la tienne ; pose : la tête de la plus proche que la sonde vient de poser
   let ep = 1e9, pose = 1e9; for (const q of v.epingles()) ep = Math.min(ep, Math.hypot(q.ex - x, q.ey - 13 - y) - 7, Math.hypot(q.ex - x, q.ey - y) - 8);
+  const moi = ep;
   { const l = E.epinglesRivales(vue); for (let k = 0; k < l.n; k++) { E.placeEpingleRivale(vue, l.lignes[k], c.echelle, xy); const p = v.versEcran(xy[0], xy[1]); ep = Math.min(ep, Math.hypot(p.x - x, p.y - y) - 8); } }
   for (const q of v.controle().attendus) { const p = v.versEcran(q.x + 0.5, q.y + 0.5); pose = Math.min(pose, Math.hypot(p.x - x, p.y - 13 - y)); }
-  return { etiquette: !!r, az, jo, ep, pose, fl }; }; return 1; })()`;
+  return { etiquette: !!r, az, jo, ep, moi, pose, fl }; }; return 1; })()`;
 const ETAT = `JSON.stringify((() => { const e = window.__v2.controle(), j = window.__v2.journal(), d = j.length ? j[j.length - 1].commande : null;
   const q = e.question || (e.fantome && e.fantome.type === 'mordre' ? e.fantome : null);
   return { ruban: e.ruban && e.ruban.genre, question: q && (q.type || 'appel'), cible: q && [q.x, q.y], feuille: e.feuille && e.feuille.genre, dabord: !!(e.feuille && e.feuille.sol && e.feuille.sol.dabord), offre: !!(e.feuille && e.feuille.sol && (e.feuille.sol.dabord || e.feuille.sol.flocon >= 0)), loupe: !!e.loupe, message: e.message && e.message.cle, n: j.length, dernier: d && d.type, ou: d && [d.x, d.y] }; })())`;
@@ -306,8 +313,15 @@ export default async function (api) {
     const aimant = portrait ? 14 : 3;   // l'aimant du doigt, celui de la souris (px)
     // N points à elle, et ceux que la décision donne à autre chose, tirés en chemin
     const aCote = {}; let aElle = 0;
-    while (aElle < N) { const p = R[Math.floor(alea() * R.length)], q = await ou(p[0], p[1]); if (!q || q.etiquette) continue; const a = avantElle(q, aimant); if (a) aCote[a] = (aCote[a] ?? 0) + 1; else aElle++; bleus.push([p[0], p[1], p[2], a]); }
-    while (sols.length < N) { const x = Math.floor(alea() * taille[0]), y = Math.floor(alea() * taille[1]), q = await ou(x, y); if (q && !q.etiquette && q.az > 3 && q.jo > 1 && q.ep > 16 && await nu(x, y)) sols.push([x, y, +q.az.toFixed(2)]); }
+    // (165-1) les glissers seuls : ce que la décision y met à part n'est pas joué ; `epingles` et `toi`, les points sous une de ses épingles et ceux où ton corps est plus près
+    const seuls = mode === 'glissers', epingles = new Set(), toi = new Set(), clef = (x, y) => `${x} ${y}`; let sousElle = 0, toiPlusPres = 0, mordSous = 0;
+    while (aElle < N) {
+      const p = R[Math.floor(alea() * R.length)], q = await ou(p[0], p[1]); if (!q || q.etiquette) continue;
+      const a = seuls ? avantGlisser(q, aimant) : avantElle(q, aimant); if (a) aCote[a] = (aCote[a] ?? 0) + 1; else aElle++;
+      if (seuls && !a) { if (q.ep <= aimant) epingles.add(clef(p[0], p[1])); if (q.jo < q.az) toi.add(clef(p[0], p[1])); }
+      if (!seuls || !a) bleus.push([p[0], p[1], p[2], a]);
+    }
+    while (!seuls && sols.length < N) { const x = Math.floor(alea() * taille[0]), y = Math.floor(alea() * taille[1]), q = await ou(x, y); if (q && !q.etiquette && q.az > 3 && q.jo > 1 && q.ep > 16 && await nu(x, y)) sols.push([x, y, +q.az.toFixed(2)]); }
     // le sol nu : une cellule libre de la boîte, hors de tout flocon révélé
     async function nu(x, y) { return api.eval(`(() => { const v = window.__v2, vue = v.vue(); let b = Infinity, m = -1;
       for (let i = 0; i < vue.N; i++) { const cx = i % vue.W, p = v.versEcran(cx + 0.5, (i - cx) / vue.W + 0.5), d = (p.x - ${x}) ** 2 + (p.y - ${y}) ** 2; if (d < b) { b = d; m = i; } }
@@ -324,12 +338,14 @@ export default async function (api) {
         let k = 0; while (k < file.length && ((await ou(file[k][0], file[k][1]))?.pose ?? 0) < 24) k++;   // (sous une ligne de l'écran que ces gestes ont fait paraître : il attend aussi)
         if (k === file.length) { avance(`la partie est reprise, reste ${file.length}`); await tenir(false); await reprendre(); await tenir(true); k = 0; }
         const [x, y, d, avant] = file.splice(k, 1)[0], b = bilan[avant ? 'avantElle' : genre];
-        const de = departs.find(p => Math.hypot(p[0] - x, p[1] - y) > 40) ?? departs[0], g = await glisser(de, [x, y]), t = await toucher([x, y]);
+        const de = departs.find(p => Math.hypot(p[0] - x, p[1] - y) > 40) ?? departs[0], g = await glisser(de, [x, y]), t = seuls ? { fait: 'azur', ou: null } : await toucher([x, y]);
         compter(b.glisser, g.fait); compter(b.ruban, g.ruban ?? 'rien'); compter(b.toucher, t.fait);
+        if (epingles.has(clef(x, y))) { sousElle++; if (g.fait === 'morsure') mordSous++; } if (toi.has(clef(x, y))) toiPlusPres++;
         if (genre === 'bleu' ? g.fait !== 'morsure' || t.fait !== 'azur' : g.fait === 'morsure' || t.fait === 'azur') manques.push([avant ?? genre, x, y, d, g.fait, t.fait, g.ou ?? t.ou]);
       }
     }
     avance(`${s.nom} : ${bleus.length + sols.length} points tirés`); await jouer('bleu', bleus); avance('peau jouée'); await jouer('sol', sols); await tenir(false);
+    if (seuls) { dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, sousElle, mordSous, toiPlusPres, glisser: bilan.bleu.glisser, ruban: bilan.bleu.ruban, manques: manques.map(m => [m[1], m[2], m[3], m[4], m[6]]).slice(0, 40) }); continue; }
     dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
   }
 }
