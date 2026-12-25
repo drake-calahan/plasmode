@@ -711,7 +711,8 @@ function ecrireChemins(monde, org, t) {
   for (let h = 0; h < nb; h++) {
     const b = h * CM_LARGEUR, n = cheminDuCoeur(monde, org, cs[h], PAS_DU_COEUR);
     t[b + CM_PAS] = n;
-    for (let k = 0; k < n; k++) t[b + CM_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] |= PAS_DU_COEUR[k] << (3 * (k % PAS_PAR_ENTIER));
+    // (J2-43 b) la même boucle, qu'il marche ou non : le premier cœur affamé ne prend pas la fonction optimisée au dépourvu
+    for (let k = 0; k < PAS_DU_COEUR.length; k++) { const d = PAS_DU_COEUR[k]; t[b + CM_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] |= (k < n ? d : 0) << (3 * (k % PAS_PAR_ENTIER)); }
   }
 }
 

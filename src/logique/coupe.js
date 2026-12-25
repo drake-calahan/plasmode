@@ -101,7 +101,7 @@ function tomberEntailles(monde, org, i) {
  * petite : 3 cellules au plus). effacerBorne remet T.bDist à LOIN.
  */
 function chercherBorne(monde, T, nS, limite, cible) {
-  const { voisin, pasX, pasY, mur, proprio } = monde, dist = T.bDist, tou = T.bTouchees;
+  const { voisin, pasX, pasY, mur, proprio } = monde, dist = T.bDist, tou = T.bTouchees, N = proprio.length;
   let n = 0;
   for (let s = 0; s < nS; s++) { const i = tou[s]; if (dist[i] === LOIN) tou[n++] = i; dist[i] = 0; }
   for (let change = true; change;) {
@@ -111,9 +111,14 @@ function chercherBorne(monde, T, nS, limite, cible) {
       if (di !== 0 && proprio[i] !== 0) continue;   // une cellule de la cible reçoit sans transmettre
       for (let d = 0; d < 8; d++) {
         const nd = di + (d < 4 ? 5 : 7); if (nd > limite) continue;
-        const j = i + voisin[d], pj = proprio[j];
+        // (J2-43 b, décision 172 c) hors de la maille, rien : la portée de la Lame part de murs du bord, et une lecture hors d'un tableau désoptimise
+        const j = i + voisin[d]; if (j < 0 || j >= N) continue;
+        const pj = proprio[j];
         if (mur[j] || (pj !== 0 && pj !== cible)) continue;
-        if (d >= 4) { const pa = proprio[i + pasX[d]], pb = proprio[i + pasY[d]]; if (mur[i + pasX[d]] || mur[i + pasY[d]] || (pa !== 0 && pa !== cible) || (pb !== 0 && pb !== cible)) continue; }
+        if (d >= 4) {
+          const ca = i + pasX[d], cb = i + pasY[d]; if (ca < 0 || cb < 0 || ca >= N || cb >= N) continue;
+          const pa = proprio[ca], pb = proprio[cb]; if (mur[ca] || mur[cb] || (pa !== 0 && pa !== cible) || (pb !== 0 && pb !== cible)) continue;
+        }
         if (nd < dist[j]) { if (dist[j] === LOIN) tou[n++] = j; dist[j] = nd; change = true; }
       }
     }

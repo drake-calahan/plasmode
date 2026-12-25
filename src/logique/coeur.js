@@ -208,7 +208,7 @@ const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a
 // ESSAIS_ANNONCE premiers appels où elle le peut : le moteur ne donne à une fonction son vecteur de retour de types
 // qu'après quelques appels, et une annonce créée avant n'y laisse aucune trace. monde.travail.essaiAnnonces, une case par
 // fonction : les essais qui restent.
-const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_REFUGE = 4, ESSAI_MORCEAU = 5, ESSAIS_ANNONCE = 16;
+const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_REFUGE = 4, ESSAI_MORCEAU = 5, ESSAI_CHEMIN = 6, ESSAIS_ANNONCE = 16;
 
 /**
  * Les compteurs accusFlux (J2-23, J2-24) avancent-ils ? 1 sans lieu ou tant que son issue est en cours, 0 après : ils se
@@ -387,7 +387,7 @@ export function installerCoeur(monde) {
   T.vusC = new Int32Array(N); T.nC = new Int32Array(2);
   // morceaux (rassemblerCoeurs, outils seulement)
   T.morceau = new Int32Array(N).fill(-1); T.pileMorceau = new Int32Array(N); T.tailleMorceau = new Int32Array(N);
-  T.essaiAnnonces = new Int32Array(6).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
+  T.essaiAnnonces = new Int32Array(7).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
   auDeces(monde, siCoeurMeurt);
 }
 
@@ -905,10 +905,14 @@ export function coeurIrait(monde, org, H) {
  * pas, `pas.length` au plus : le plus court chemin dans son corps jusqu'à sa cible, par les fonctions mêmes de migrerCoeurs (cibleMigration,
  * distancesCorps, pasDepuis) ; son premier pas est celui que la règle fera si le corps ne change pas d'ici là. 0 si sa faim est sous 3, s'il n'irait nulle
  * part (coeurIrait), ou dans un corps qui n'absorbe pas. Lu par la trame (champ 52) ; rien n'y change de l'état (le travail est remis à LOIN).
+ * (J2-43 b) Ses premiers chemins se cherchent sans attendre la faim (ESSAI_CHEMIN, comme les annonces rares) : une fonction optimisée avant le premier
+ * cœur affamé serait jetée ce jour-là (relevé sur duelMiroir, au tic 4 100). Un essai rend 0.
  */
 export function cheminDuCoeur(monde, org, H, pas) {
-  const c = H.cellule, T = monde.travail, id = org.id;
-  if (c < 0 || H.faim < 3 || !coeurIrait(monde, org, H)) return 0;
+  const c = H.cellule, T = monde.travail, id = org.id, faim = H.faim, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
+  if (c < 0 || (faim < 3 && !essai)) return 0;
+  const irait = coeurIrait(monde, org, H);
+  if (!irait && !essai) return 0;
   const t = cibleMigration(monde, org, monde.corps[c], c), voisin = monde.voisin;
   distancesCorps(monde, T, id, t, c, SANS_BORNE);
   let n = 0;
@@ -919,7 +923,8 @@ export function cheminDuCoeur(monde, org, H, pas) {
     pas[n++] = d; i = j;
   }
   effacerC(T);
-  return n;
+  if (essai && n > 0) T.essaiAnnonces[ESSAI_CHEMIN]--;
+  return faim >= 3 && irait ? n : 0;
 }
 
 export function migrerCoeurs(monde) {
