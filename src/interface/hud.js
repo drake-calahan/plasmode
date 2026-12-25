@@ -2830,8 +2830,9 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   let mx = 0, my = 0, pire = Infinity;
   // la place d'avant, gardée si elle reste libre
   if (meme && couvertureBulle(x0, y0, l, h, p, e, P, etiquettes, vue, camera, Eco, zones, epingles) === 0) { pire = 0; mx = x0; my = y0; }
-  const N = ECARTS_BULLE.length, NL = ECARTS_BULLE_LOIN.length;
-  for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= POIDS_LOIN); n++) {
+  // (S1-2c3, 161 h) au portrait, elle va aux écarts lointains dès qu'elle couvre quelque chose : la place entre les boutons et la barre est vide
+  const N = ECARTS_BULLE.length, NL = ECARTS_BULLE_LOIN.length, loin = d.portrait ? 1 : POIDS_LOIN;
+  for (let n = 0; n < N + NL && (n < N ? pire > 0 : pire >= loin); n++) {
     const ecart = (n < N ? ECARTS_BULLE[n] : ECARTS_BULLE_LOIN[n - N]) * e;
     for (let k = 0; k < COTES_BULLE.length; k++) {
       const sx = COTES_BULLE[k][0], sy = COTES_BULLE[k][1];
