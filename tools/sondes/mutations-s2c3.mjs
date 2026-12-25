@@ -85,6 +85,9 @@ const MUTATIONS = [
   ['P15', '[Relier] se propose alors qu\'un passage est déjà posé', PR, 'E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;', 'false) return null;', propose],
   ['P16', '[Cœur] se propose à un cœur qui marche déjà', PR, 'pas[r] = places[r] === undefined ? -Infinity : tic;', 'pas[r] = -Infinity;', propose],
   ['P17', '[Cœur] se propose à celui dont l\'ordre vient de partir', PR, 'if (etat.arme === \'coeur\' || etat.fantome) vise = tic;', '', propose],
+  ['P18', 'au portrait, la proposition ne se voit pas', HU, 'm.bulle = bulle && (d.u1 === true || proposition) ?', 'm.bulle = bulle && d.u1 === true ?', propose],
+  ['P19', 'au portrait, sa bulle couvre le disque', HU, 'if (d.portrait && pire > 0) {', 'if (false) {', propose],
+  ['P20', 'au portrait, elle attend une bulle que personne ne voit', 'src/jeu/principal.js', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', 'contexte.rencontre = rencontres.montree();', propose],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
