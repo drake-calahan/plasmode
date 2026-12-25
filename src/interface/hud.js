@@ -2393,19 +2393,20 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
     const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, POINTE, 0.5);
     o.x = p.x; o.y = p.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
     const l = largeurPuce(a.nom);
-    let choisie = -1, moindre = Infinity;
+    let choisie = -1, moindre = Infinity, sous = false;
     for (let c = 0; c < PLACES_PUCE.length; c++) {
       const b = boiteA(p, l, PLACES_PUCE[c], essai);
       // dans l'écran (au-dessus : la règle d'avant, la place d'un toucher et un écart sous le haut)
       if (b.x < 0 || b.x + b.l > L || b.y + b.h > H || (c === 0 ? p.y < PUCE_TOUCHER + ECART : b.y < 0)) continue;
       // (lot U1d, U1-12) jamais sur une étiquette plus forte (menace, objectif, cœur, Azur : les `fortes` premières)
       if (fortes > 0 && coupeFortes(b, etiquettes, fortes)) continue;
+      if (coupePanneaux(b, places)) { sous = true; continue; }   // (S1-2c2) ni sous un panneau
       const r = recouvrement(b, etiquettes, places, liste, n);
       if (r < moindre) { moindre = r; choisie = c; }
       if (r === 0) break;
     }
     // (lot U1d, U1-12) sous u1, une puce sans place hors des étiquettes plus fortes se cache (audit § 3.6)
-    if (choisie < 0 && fortes > 0) continue;
+    if (choisie < 0 && (fortes > 0 || sous)) continue;
     // aucune place dans l'écran : la règle d'avant (dessus, ou dessous près du haut)
     if (choisie < 0) choisie = p.y >= PUCE_TOUCHER + ECART ? 0 : 1;
     o.place = PLACES_PUCE[choisie]; o.dessus = choisie === 0;
@@ -2413,6 +2414,16 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
     liste[n++] = o;
   }
   return tronquer(liste, n);
+}
+// (S1-2c2, vu aux captures) la barre, l'Objectif, la Menace et l'Économie à leur taille vraie, la feuille, ses puces et la bande ouvertes (modeleHud,
+// places 10 à 16) : un nom qui ne tient nulle part ailleurs ne s'écrit pas à demi dessous (« Tronc » coupé par la Menace), il se cache
+const PREMIER_PANNEAU = 10;
+function coupePanneaux(b, places) {
+  for (let k = PREMIER_PANNEAU; k < places.length; k++) {
+    const q = places[k];
+    if (Math.min(b.x + b.l, q.x + q.l) - Math.max(b.x, q.x) > 1 && Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y) > 1) return true;
+  }
+  return false;
 }
 // (lot U1d, U1-12) la boîte b (coin haut gauche) coupe-t-elle de plus de 1 px une des k premières étiquettes (centrées) ?
 function coupeFortes(b, etiquettes, k) {
@@ -2600,12 +2611,13 @@ export function zoneFantome(d, o) {
 // La bande, gardée par la disposition (un objet du module, à lui seul, ajoutait 150 octets à chaque redessin : tests/ecran-allocations.test.mjs)
 const bandeDe = d => zoneFantome(d, d.bande ??= { x: 0, y: 0, l: 0, h: 0 });
 /**
- * (S1-2c2, vu aux captures) Les places qui s'ouvrent sur la carte, ajoutées à `liste` : la bande d'un aperçu, la feuille ou la question. Les mots
+ * (S1-2c2, vu aux captures) Les places qui s'ouvrent sur la carte, ajoutées à `liste` : la bande d'un aperçu, la feuille, avec la rangée de ses puces, ou la question. Les mots
  * de la carte les évitent comme le bandeau et les coins : « dévore » d'Azur se lisait à travers la feuille du cœur.
  */
 export function placesOuvertes(d, etat, liste) {
   if (etat.fantome) liste.push(bandeDe(d));
   if (etat.feuille || etat.question) liste.push(d.places.feuille);
+  if (etat.feuille && Array.isArray(etat.feuille.puces) && etat.feuille.puces.length > 0) liste.push(d.places.puces);
   return liste;
 }
 
@@ -2926,7 +2938,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // qui est ouvert en bas ; une place déjà évitée quand il n'y en a pas
   const V = d.vraies ?? null;
   F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition; F[12] = V !== null && V.menace.h > 0 ? V.menace : P.addition; F[13] = V !== null && V.economie.h > 0 ? V.economie : P.addition;
-  F[14] = ouvert ?? (m.question ? P.question ?? P.feuille : P.addition); F[15] = e.fantome ? bandeDe(d) : P.addition;
+  F[14] = ouvert ?? (m.question ? P.question ?? P.feuille : P.addition); F[15] = e.fantome ? bandeDe(d) : P.addition; F[16] = m.puces.length > 0 ? P.puces : P.addition;
   m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
   // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
   if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;

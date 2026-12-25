@@ -546,7 +546,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
     const marche = fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME ? marcheDuCoeur(vue, r) : FAIM_MUETTE;
     if (marche === null || marche === 0 || marche === -1) {   // (décision 157 e) avant son premier pas, l'étiquette datée de ressenti.js suffit
-      fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer, eviter, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]));
+      fleche = flecheFaim(vue, camera, C[b + CO_X], C[b + CO_Y], C[b + CO_CIBLE_X], C[b + CO_CIBLE_Y], o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]));
       // (lot U1b, U1-7 ; audit D7) un cœur repu (bit du nutriment S) et affamé à la fois : « Cœur repu » le dit au panneau
       // Économie ; « Cœur affamé » se tait, la flèche reste sans texte, à 50 % au dessin (repu) ; sans trait, rien
       fleche.repu = (C[b + CO_REPU] & 1) === 1;
@@ -627,6 +627,12 @@ function cederChiffres(E, F, n, B, pas) {
   tronquer(P, np);
   return E;
 }
+// (S1-2c2, vu aux captures) l'étiquette `o` (centrée) coupe-t-elle une place (coin haut gauche) du bandeau, des coins ou de ce qui est ouvert ? Un mot
+// à demi caché sous la feuille ne se lit pas : il se pose ailleurs ou se cache
+function sousPlace(o, places) {
+  for (let k = 0; k < places.length; k++) if (coupeBoite(o, places[k])) return true;
+  return false;
+}
 // (S1-1d, § 3.5) l'étiquette de l'objectif sous la ligne du carnet montrée : montée d'autant si MONTEE px suffisent, sinon
 // au-dessus de son anneau
 const MONTEE = 8;
@@ -664,15 +670,14 @@ function azurCouvre(E, s, t, camera, combats) {
 function azurLibre(E, s, t, n, camera, eviter, carnet, combats) {
   const x = E.x - E.l / 2, y = E.y - E.h / 2 - 2;
   if (x < 0 || x + E.l > camera.largeurEcran || y < 0 || y + E.h + 4 > camera.hauteurEcran || premiereCoupee(E, t.fortes, n, AUCUNE_BOITE) >= 0) return false;
-  for (let k = 0; k < eviter.length; k++) if (coupeBoite(E, eviter[k])) return false;
-  return !(carnet !== null && coupeBoite(E, carnet)) && !azurCouvre(E, s, t, camera, combats);
+  return !sousPlace(E, eviter) && !(carnet !== null && coupeBoite(E, carnet)) && !azurCouvre(E, s, t, camera, combats);
 }
 function placerAzur(a, s, t, n, pas, camera, eviter, carnet, combats, e) {
   const E = a.etiquette, X = Math.round(a.x) | 0, Y = Math.round(a.y) | 0, x = E.x, y = E.y;
   if (a.place > 0) { poserAzur(a, a.place, X, Y, e); if (azurLibre(E, s, t, n, camera, eviter, carnet, combats)) return true; E.x = x; E.y = y; }
   a.place = 0;
   const posee = ecarter(E, t.fortes, n, AUCUNE_BOITE, pas);
-  if (posee && !azurCouvre(E, s, t, camera, combats)) return true;
+  if (posee && !sousPlace(E, eviter) && !azurCouvre(E, s, t, camera, combats)) return true;
   for (let k = 1; k < PLACES_AZUR; k++) { poserAzur(a, k, X, Y, e); if (azurLibre(E, s, t, n, camera, eviter, carnet, combats)) { a.place = k; return true; } }
   return false;
 }
@@ -690,11 +695,11 @@ function prioritesDans(s, t, echelle, carnet, camera, eviter, combats, annonces)
   if (o !== null) {
     // (S1-1d, § 3.5) son étiquette ne se pose pas sous la ligne du carnet montrée : elle passe au-dessus de son anneau
     const E = o.etiquette; cederAuCarnet(o, carnet);
-    if (ecarter(E, F, n, AUCUNE_BOITE, pas)) F[n++] = E; else E.cachee = true;
+    if (ecarter(E, F, n, AUCUNE_BOITE, pas) && !sousPlace(E, eviter)) F[n++] = E; else E.cachee = true;
   }
   const f = s.fleche;
   if (f !== null && f.texte !== '') {
-    if (ecarter(f, F, n, AUCUNE_BOITE, pas)) F[n++] = f;
+    if (ecarter(f, F, n, AUCUNE_BOITE, pas) && !sousPlace(f, eviter)) F[n++] = f;
     else { f.texte = ''; f.l = 0; if (!f.trait) s.fleche = null; }
   }
   const a = s.azur;
