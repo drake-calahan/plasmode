@@ -5,6 +5,7 @@
 // D3 (les allocations d'une Route) : tests/ecran-allocations.test.mjs. Mutations : tools/sondes/mutations-s2c1.mjs, F, G et X.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { MESSAGES_GESTE, NOUVELLES } from '../src/interface/textes/ressenti.js';
 import { scene } from '../src/interface/lentilles.js';
@@ -230,10 +231,13 @@ test('D2 : à l\'Éveil (table du J1), un glisser perdu rend aussi la question',
   b.glisser(DEPART, MUR); assert.deepEqual([b.etat().question, message(b)], [{ x: 40, y: 30, typeAppel: 'etendue' }, 'mur']);
 });
 
-test('D2, en vraie partie (Premier contact, graine 1, le journal de tests/donnees/j2-contact-g1.json) : Azur tombe à merci une question ouverte ; la feuille Traiter refermée, elle est là, et le jeu attend la réponse', () => {
-  // (refondu à la fusion de la décision 162 : le journal date d'avant la donnée `conduite: 1` de Premier contact, sous laquelle Azur va
-  // manger et ne tombe plus à merci dans cette partie-là ; sans elle, la partie est la même tic pour tic. Forme d'avant : le lieu livré)
-  const b = bancPartie({ journal: 'j2-contact-g1', tic: 4006, sans: ['conduite'] });
+test('D2, en vraie partie (Premier contact, graine 1, le journal de tests/donnees/s1-2c2-merci-g1.json) : Azur tombe à merci une question ouverte ; la feuille Traiter refermée, elle est là, et le jeu attend la réponse', () => {
+  // (refondu à la tâche S1-2c2, décision 166 f : un journal joué sous la donnée `conduite: 1` de Premier contact, le lieu livré tel quel ;
+  // l'ancien, j2-contact-g1.json, reste pour ce qu'il garde. Forme d'avant : « journal: 'j2-contact-g1', tic: 4006, sans: ['conduite'] »,
+  // et avant la fusion de la décision 162 le même sans `sans`. Le journal vient de `merci-contact-v1.mjs --graines 1 --joueurs ecran --journal`)
+  const J = JSON.parse(readFileSync(new URL('./donnees/s1-2c2-merci-g1.json', import.meta.url), 'utf8'));
+  assert.equal(JSON.parse(readFileSync(new URL('../src/logique/lieux/contact.json', import.meta.url), 'utf8')).conduite, 1, 'le lieu livré');
+  const b = bancPartie({ journal: 's1-2c2-merci-g1', graine: J.graine, tic: J.ticMerci - 12 });
   for (const c of [[40, 74], [50, 80], [30, 60], [60, 80]]) { if (b.etat().question !== null) break; b.clic(c); }
   const q = b.etat().question; assert.ok(q !== null); const n = b.soumis.length;
   for (let k = 0; k < 20 && b.etat().feuille === null; k++) { assert.deepEqual(b.etat().question, q); b.jouer(1); }
