@@ -248,7 +248,8 @@ test('décision 162, Scripté de Premier contact, étape 0 : son cœur posé sur
   // un flocon à prendre passe avant ; un bras qui la nourrit aussi : l'approcher
   assert.deepEqual(decider(politiqueContact, neuve(), sur(59, 1, { taches: [TACHES[3]] })), [appel(30, 8, 'etendue')]);
   const bras = Array.from({ length: 16 }, (_, k) => [45, 31 + k, 2]), l = decider(politiqueContact, neuve(), sur(59, 1, { gisements: [{ ...sous, y: 45 }], proprio: proprio(CORPS, [[45, 30, 2], ...bras]) }));
-  assert.equal(l.length, 1); assert.equal(l[0].type, 'appeler'); assert.ok(l[0].y > 31, `vers le bras : ${JSON.stringify(l)}`);
+  // (décision 171 : la forme d'avant, un Appel plus bas que 31, était tenue par l'Appel au flocon (45, 45) et non par l'approche)
+  assert.deepEqual(l, [appel(43, 30, 'etendue')], 'vers le bras');
   // au contact de ses voisines : les mordre, chacune une fois par 300 tics
   const contre = { proprio: proprio([...CORPS, ...Array.from({ length: 11 }, (_, k) => [33 + k, 30])], AZUR.filter(([x, y]) => x !== 43 || y !== 30)) }, n = neuve();
   const morsures = [[44, 29], [44, 30], [44, 31]].map(([x, y]) => ({ type: 'mordre', cible: 2, x, y }));
@@ -263,6 +264,18 @@ test('décision 162, Scripté de Premier contact, étape 0 : son cœur posé sur
   const merci = { j2: { mercisCicatrices: [[2, 0, 400, 1]] } };
   assert.deepEqual(decider(politiqueContact, p, sur(119, 0, merci)), [{ type: 'traiter', cible: 2, acte: 'devorer' }]);
   assert.deepEqual(decider(politiqueContact, p, sur(179, 0, merci)), []);
+});
+
+// Décision 171 : Azur garde un jeton et se hâte ; à la graine 3 du critère J2-38, le Scripté laissait quinze pouls de suite un bras tranchable en
+// vue parce que chaque jeton rendu repartait vers un flocon qu'elle tenait, puis elle s'est posée à un carrefour et il a perdu. Mutations
+// qui doivent faire échouer l'essai : s'approcher du bras après les flocons ; le jeton de l'approche compté pour un flocon aussi.
+test('décision 171, Scripté de Premier contact, étape 0 : son bras en vue mais hors de portée, le premier jeton rendu va vers lui, les suivants aux flocons', () => {
+  const VI = (x, y) => ({ vivres: [x, y, 165, 1 << 3, 0, 0] }), bras = Array.from({ length: 16 }, (_, k) => [45, 31 + k, 2]);
+  const jouer = libres => { const m = creerMemoireContact({ coeurAzur: { x: 50, y: 50 } }); decider(politiqueContact, m, { tic: 0, taches: TACHES, jetons: { libres: 0 }, s1: VI(-1, -1) });
+    return decider(politiqueContact, m, { tic: 59, taches: [TACHES[3]], gisements: [{ numero: 8, x: 45, y: 45, reste: 200, rayon: 2 }], proprio: proprio(CORPS, [[45, 30, 2], ...bras]), jetons: { libres }, s1: VI(45, 30) }); };
+  const [un, deux] = [jouer(1), jouer(2)];
+  assert.equal(un.length, 1); assert.deepEqual(un[0], appel(43, 30, 'etendue'), 'vers le bras');
+  assert.equal(deux.length, 2); assert.deepEqual(deux[0], un[0]); assert.equal(deux[1].typeAppel, 'gisement', `puis un flocon : ${JSON.stringify(deux)}`);
 });
 
 // Une odeur se montre à 6 cellules au plus de son flocon : à la graine 4, celle du flocon d'Azur était à 5,8 cellules de son cœur, le

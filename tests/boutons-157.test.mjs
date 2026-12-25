@@ -27,9 +27,10 @@ test('157 (i), N13 : touchée à côté d\'Azur, sa feuille nomme tous ses bouto
   assert.deepEqual(pucesRangee(vue, f).map(p => p.texte), ['Azur', 'Épingle']);
 });
 
-test('157 (i) : en vraie partie (Premier contact, graines 4 et 7), aucune feuille d\'Azur, de ses formes ni de ses épingles n\'a de bouton ou de puce sans nom', () => {
+// (décision 171 : aux graines 4 et 7, Azur ne montre plus de forme avant 1 500 ; la graine 1 en montre une dès 1 140. Forme d'avant : [4, 7])
+test('157 (i) : en vraie partie (Premier contact, graines 1, 4 et 7), aucune feuille d\'Azur, de ses formes ni de ses épingles n\'a de bouton ou de puce sans nom', () => {
   const vus = new Set();
-  for (const graine of [4, 7]) {
+  for (const graine of [1, 4, 7]) {
     const P = creerPartie(lireLieu('contact'), { graine }), A = creerScripteLieu('contact'), lecteur = creerLecteur();
     for (let t = 0; t < 1500; t++) {
       avancerPartie(P, 1); A.apres(P, evenements(P));

@@ -22,7 +22,7 @@ const MUTATIONS = [
   ['F1', 'le lambeau tranché compte encore dans ses vivres', RI, 'if (corps !== 0 && etiquettes[i] !== 0 && etiquettes[i] !== corps) continue;', '', vivres],
   ['F2', 'le mieux nourri de ses cœurs compte', RI, 'if (!vu || v < moins)', 'if (!vu || v > moins)', vivres],
   ['F3', 'le flocon où elle n\'a plus qu\'un lambeau reste le sien', RI, 'sousElle(monde, f, o, corps) > CONDUITE.bouchee', 'sousElle(monde, f, o, 0) > CONDUITE.bouchee', vivres],
-  ['F4', 'sa faim compte ses lambeaux', RI, 'if (reglee) affamer(monde, org, T, corps);', 'if (reglee) affamer(monde, org, T, 0);', vivres],
+  ['F4', 'sa faim compte ses lambeaux', RI, 'faim = reglee && affamee(org, vivresDe(monde, org, corps));', 'faim = reglee && affamee(org, vivresDe(monde, org, 0));', vivres],
   ['F5', 'la règle neuve dans tous les lieux', RI, 'monde.etatJ2.lieu.conduite === 1', 'true', vivres],
   ['F6', 'une cellule pas encore étiquetée ne compte plus dans ses vivres', RI, 'etiquettes[i] !== 0 && etiquettes[i] !== corps', 'etiquettes[i] !== corps', vivres],
   ['G1', 'toute mort au contact est une Morsure (forme d\'avant)', CT, 'return morsure === 1 ? CAUSES_RUPTURE.morsure : CAUSES_RUPTURE.usure;', 'return CAUSES_RUPTURE.morsure;', usure],

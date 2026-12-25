@@ -363,12 +363,12 @@ test('fumée : tools/sondes/mutations-162.mjs (Azur dangereuse, plusieurs façon
   assert.equal(noeud(['tools/sondes/mutations-162.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
-test('fumée : tools/sondes/mutations-171.mjs (Azur voit venir, décision 171) porte la hâte (A), la reprise (B) et l\'Appel gardé (C), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+test('fumée : tools/sondes/mutations-171.mjs (Azur voit venir, décision 171) porte la hâte (A), l\'Appel gardé (C) et l\'approche du Scripté (D), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
   const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-171.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('A', 7), ...rangs('B', 9), ...rangs('C', 3)]);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 7), ...rangs('C', 3), ...rangs('D', 2)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-171.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

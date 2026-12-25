@@ -23,9 +23,10 @@ test('fumée : tools/sondes/cause-163.mjs rejoue une partie du quatrième joueur
   assert.equal(noeud(['tools/sondes/cause-163.mjs']).status, 2);
 });
 
-test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « trancher » à la graine 13 : une victoire par la faim, et la carte dit la coupe qui l\'a donnée (contre-163b.md, D3 : 98 S, la carte se taisait) ; une partie arrêtée n\'a pas de carte ; un usage faux est refusé', async () => {
-  const { modules, carteDe } = await import('../tools/sondes/cartes-163.mjs'), M = await modules(racine), r = carteDe(M, 'trancher', 13);
-  assert.deepEqual([r.plan, r.graine, r.voie, r.lignes.length], ['trancher', 13, 'faim', 2], JSON.stringify(r));
+// (décision 171 : à la graine 13 la victoire par la faim vient de deux flocons tenus ; à la graine 6, d'une coupe. Forme d'avant : graine 13)
+test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « trancher » à la graine 6 : une victoire par la faim, et la carte dit la coupe qui l\'a donnée (contre-163b.md, D3 : 98 S, la carte se taisait) ; une partie arrêtée n\'a pas de carte ; un usage faux est refusé', async () => {
+  const { modules, carteDe } = await import('../tools/sondes/cartes-163.mjs'), M = await modules(racine), r = carteDe(M, 'trancher', 6);
+  assert.deepEqual([r.plan, r.graine, r.voie, r.lignes.length], ['trancher', 6, 'faim', 2], JSON.stringify(r));
   assert.match(r.lignes[1], /^Ce qui a compté : ta coupe de \d+:\d\d \(− \d+ S pour Azur\)\.$/);
   assert.ok(r.coupes.some(t => t <= r.baisse[0] && t >= r.baisse[0] - 10) && r.tenus.every(([n, s]) => n > 0 && s > 0), JSON.stringify(r));
   assert.equal(carteDe(M, 'vivres', 1, { fin: 40 }), null);

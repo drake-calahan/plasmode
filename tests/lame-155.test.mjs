@@ -31,7 +31,9 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
   // (décision 157 g) les longs traits, dont les bouts sont loin de toi, passent quand leur milieu est à portée
   const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, milieu = 0, autres = 0;
   jouerScripte('contact', { graine: 11, duree: 3000, suivre(P, ev, tic) {
-    if (tic !== 1025 && tic % 600 !== 599) return;
+    // (décision 171 : au tic 2 399 un jeton revenait au tic suivant, celui où la commande est jugée ; la trame, elle, dit encore « aucun ».
+    // On regarde donc au milieu d'un pouls. Forme d'avant : tic % 600 = 599)
+    if (tic !== 1025 && tic % 600 !== 569) return;
     const M = mondeDe(P), t = prendreTrame(P); if (t === null) return;
     const v = lecteur.lire(t.buffer), c = M.organismes[2].etat.coeurs[0].cellule, x = c % M.L, y = (c - x) / M.L;
     const h = M.organismes[1].etat.coeurs[0].cellule, hx = h % M.L, hy = (h - hx) / M.L;

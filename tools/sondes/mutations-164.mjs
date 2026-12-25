@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['C5', 'partout, pas seulement sous conduite', RI, '  if (!conduite(monde)) return;\n  const O = monde.organismes;', '  const O = monde.organismes;', faim],
   ['C6', 'la coupe ne l\'affame pas', RI, 'return v <= CONDUITE.faim || org.etatJ2.faimCoupe.bas >= 0;', 'return v <= CONDUITE.faim;', neuf],
   ['C7', 'l\'écran ne le dit pas', TR, 'affamee(az, vivres(monde, az)) ? 1 : 0', 'vivres(monde, az) <= 200 ? 1 : 0', neuf],
-  ['C8', 'sa conduite n\'en sait rien', RI, 'if (!affamee(org, vivresDe(monde, org, corps))) return;', 'if (vivresDe(monde, org, corps) > CONDUITE.faim) return;', conduites],
+  ['C8', 'sa conduite n\'en sait rien', RI, 'faim = reglee && affamee(org, vivresDe(monde, org, corps));', 'faim = reglee && vivresDe(monde, org, corps) <= CONDUITE.faim;', conduites],
   ['C9', 'ses vivres ne se notent pas à chaque tic', RE, '  suivreCoupes(monde);   // (décision 164 c', '  if (monde.tic % 60 === 0) suivreCoupes(monde);   // (décision 164 c', faim],
   ['D1', '« Pourquoi » vide', A1, 'pourquoi: [...paradeAnnonce(genre, libres, faim)],', 'pourquoi: [],', mots],
   ['D2', 'la parade sans regarder les Appels libres', PA, 'p[libres > 0 || p.length === 1 ? 0 : 1]', 'p[0]', mots],

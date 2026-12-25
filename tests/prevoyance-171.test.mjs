@@ -2,9 +2,9 @@
 // Sous la donnée `conduite: 1` seulement ; ailleurs, rien ne change.
 // - (a) la hâte : quand un autre organisme appelle sur un flocon de son côté et qu'elle en a moins de deux sous le corps de son cœur, un
 //   flocon vaut pour elle ce qu'il contient, comme affamée ;
-// - (b) la reprise : son bras coupé par une cellule d'un autre dans un pas en diagonale, elle annonce d'abord la coupe qui le rouvre ;
-//   sans Appel disponible, elle lève l'épingle la plus loin de son cœur ;
-// - (c) l'Appel gardé : servie par deux flocons ou plus, elle ne dépense pas son dernier Appel disponible en Appels.
+// - (c) l'Appel gardé : servie par deux flocons ou plus, elle ne dépense pas son dernier Appel disponible en Appels ;
+// - (b) la reprise, une coupe qui rouvrait son bras fermé, a eu ici trois essais (b3b589e1) : mesurée sans effet, la règle est retirée avec eux
+//   (critère 171-3 ; docs/v2/s1/lot-171.md).
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-171.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
-import { candidatsRivale, listeCandidats, vivres, deciderRivales, CONDUITE } from '../src/logique/rivales/rivale.js';
+import { candidatsRivale, listeCandidats, vivres, CONDUITE } from '../src/logique/rivales/rivale.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 
 const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } };
@@ -80,56 +80,8 @@ test('171 (a) : deux flocons sous le corps de son cœur, plus de hâte ; un floc
   assert.ok(lire(s).find(q => q.genre === G.appelGisement && q.cible === 2).U < 0);
 });
 
-// ---------------------------------------------------------------- (b) la reprise
-// son bras part de (32, 20), va à (36, 20), descend en diagonale en (37, 21) et finit sur le flocon ; le joueur tient le coin (37, 20)
-const BRAS = [[33, 20], [34, 20], [35, 20], [36, 20], [37, 21], [38, 21], [39, 21], [40, 21]], COIN = [[37, 20], [37, 19], [37, 18]];
-const AU_BOUT = [40, 21, 1, 200];   // (sous (39, 21), (40, 21) : 400 S)
-const reprise = L => L.filter(c => c.genre === G.coupeEtrangere && c.U >= CONDUITE.reprise);
-
-test('171 (b) : son bras fermé en diagonale par une cellule de l\'autre, elle propose d\'abord la coupe de ce pas ; rien si le lambeau ne la nourrissait pas, ni sans la donnée', () => {
-  const s = scene({ flocons: [SOUS, AU_BOUT], elle: BRAS, lui: COIN }), { monde, ix } = s;
-  assert.notEqual(monde.corps[ix(36, 20)], monde.corps[ix(37, 21)], 'le témoin : deux corps');
-  const L = lire(s), [c] = reprise(L);
-  assert.ok(c, 'une reprise');
-  assert.deepEqual([c.cible, c.x, c.y, c.x1, c.y1], [1, 36, 20, 37, 21]);
-  assert.equal(c.U, Math.max(...L.map(q => q.U)), 'avant tout le reste');
-  assert.equal(reprise(lire(scene({ flocons: [SOUS, [40, 21, 1, 50]], elle: BRAS, lui: COIN }))).length, 0, '100 S au bout : une bouchée');
-  assert.equal(reprise(lire(scene({ flocons: [SOUS, AU_BOUT], elle: BRAS }))).length, 0, 'le pas ouvert : rien à reprendre');
-  assert.equal(reprise(lire(scene({ flocons: [SOUS, AU_BOUT], elle: BRAS, lui: COIN, conduite: 0 }))).length, 0);
-  assert.equal(reprise(lire(scene({ flocons: [SOUS, AU_BOUT], elle: BRAS, lui: COIN, murs: [[36, 21]] }))).length, 0, 'un coin de pierre : couper n\'ouvre rien');
-  const p = scene({ flocons: [SOUS, AU_BOUT], elle: BRAS, lui: COIN }); p.azur.etatJ2.pacte = { ...p.azur.etatJ2.pacte, fin: 100 };
-  assert.equal(reprise(lire(p)).length, 0, 'sous Pacte : elle ne coupe pas le joueur');
-});
-
-test('171 (b) : la plus nourrie des deux reprises d\'abord', () => {
-  const haut = BRAS.map(([x, y]) => [x, y === 21 ? 17 : 18]), coinHaut = [[37, 16], [36, 17]];   // (33..36, 18) puis (37, 17) : le coin (36, 17)
-  const s = scene({ flocons: [SOUS, AU_BOUT, [40, 17, 1, 300]], elle: [...BRAS, ...haut], lui: [[37, 20], ...coinHaut] });
-  const [c, ...reste] = reprise(lire(s));
-  assert.deepEqual([c.x, c.y, c.x1, c.y1, reste.length], [36, 18, 37, 17, 0]);
-});
-
-test('171 (b) : annoncée comme toute coupe, elle tue la cellule qui fermait le pas ; sans Appel disponible, elle lève l\'épingle la plus loin de son cœur', () => {
-  const s = scene({ flocons: [SOUS, AU_BOUT], elle: BRAS, lui: COIN, libres: 0 }), { monde, azur } = s;
-  s.poser(azur, 901, 40, 21); s.poser(azur, 902, 70, 40);
-  monde.tic = 12; deciderRivales(monde);
-  const t = azur.etatJ2.telegraphes.find(l => l.genre === G.coupeEtrangere);
-  assert.ok(t, 'annoncée'); assert.equal(t.tEffet, 12 + 60);
-  assert.deepEqual(azur.etat.intentions.map(e => e.n), [901], 'l\'épingle lointaine rendue, celle du flocon gardée');
-  const u = scene({ flocons: [SOUS, AU_BOUT], elle: BRAS, lui: COIN }); u.poser(u.azur, 901, 70, 40);
-  u.monde.tic = 12; deciderRivales(u.monde);
-  assert.equal(u.azur.etat.intentions.length, 1, 'un Appel disponible : rien à lever');
-  // une seule à la fois
-  u.monde.tic = 22; deciderRivales(u.monde);
-  assert.equal(u.azur.etatJ2.telegraphes.filter(l => l.genre === G.coupeEtrangere).length, 1);
-  // à l'échéance : le coin tombe, son bras se referme
-  assert.equal(u.monde.proprio[u.ix(37, 20)], u.joueur.id);
-  u.monde.tic = 72; deciderRivales(u.monde);
-  assert.notEqual(u.monde.proprio[u.ix(37, 20)], u.joueur.id, 'la cellule qui fermait le pas');
-  u.monde.tic = 79; composerCorps(u.monde);
-  assert.equal(u.monde.corps[u.ix(36, 20)], u.monde.corps[u.ix(37, 21)], 'un seul corps');
-});
-
 // ---------------------------------------------------------------- (c) l'Appel gardé
+const BRAS = [[33, 20], [34, 20], [35, 20], [36, 20], [37, 21], [38, 21], [39, 21], [40, 21]], AU_BOUT = [40, 21, 1, 200];   // (son bras ; 400 S au bout)
 test('171 (c) : servie par deux flocons, elle garde son dernier Appel disponible ; un seul flocon, ou la faim, et elle le dépense', () => {
   const deux = { flocons: [SOUS, AU_BOUT, LOIN], elle: BRAS }, compte = o => appelsDe(lire(scene({ ...deux, ...o }))).length;
   assert.equal(compte({ libres: 1 }), 0, 'gardé');
