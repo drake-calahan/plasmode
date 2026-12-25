@@ -38,6 +38,8 @@ function suivre(graine, de, fin, pas, voir) {
     rendreTrame(P, t.buffer);
   } });
 }
+// des points de la flèche, cinq par pas
+const points = f => { const l = []; for (let k = 1; k <= f.pas; k++) for (let e = 0; e <= 4; e++) l.push([f.px[k - 1] + (f.px[k] - f.px[k - 1]) * e / 4, f.py[k - 1] + (f.py[k] - f.py[k - 1]) * e / 4]); return l; };
 const motsDe = s => [...(s.fleche?.texte ? [s.fleche] : []), ...s.ressenti.etiquettes, ...(s.objectif && !s.objectif.etiquette.cachee ? [s.objectif.etiquette] : []), ...(s.azur && !s.azur.etiquette.cachee ? [s.azur.etiquette] : [])];
 
 test('captures s2e : aucun mot de la carte ne se pose sur le « vide » d\'un flocon, et la cause de la marche du cœur reste écrite', () => {
@@ -126,13 +128,29 @@ test('captures s2e : le nom d\'une structure ne se pose pas sur la flèche du c�
       page ??= toileDe(taille, v); const s = page.dessiner(v, m), f = s.fleche; if (!f?.trait) return;
       marches++;
       const X = v.coeurs[F.CO_X], Y = v.coeurs[F.CO_Y], noms = [{ numero: 7, t: 1, rang: 0, nom: 'Tronc', x: X, y: Y }, { numero: 8, t: 1, rang: 1, nom: 'Artère', x: X + 6, y: Y - 3 }];
-      const surElle = q => { for (let k = 1; k <= f.pas; k++) for (let e = 0; e <= 4; e++) { const x = f.px[k - 1] + (f.px[k] - f.px[k - 1]) * e / 4, y = f.py[k - 1] + (f.py[k] - f.py[k - 1]) * e / 4; if (x > q.boite.x && x < q.boite.x + q.boite.l && y > q.boite.y && y < q.boite.y + q.boite.h) return true; } return false; };
+      const surElle = q => points(f).some(([x, y]) => x > q.boite.x && x < q.boite.x + q.boite.l && y > q.boite.y && y < q.boite.y + q.boite.h);
       if (pucesEcran(v, noms, page.camera, etiquettesScene(s, []), []).some(surElle)) temoins++;
       for (const q of pucesEcran(v, noms, page.camera, etiquettesScene(s, [], true), [])) { posees++; assert.ok(!surElle(q), `${taille.join(' × ')}, tic ${v.tic} : « ${q.nom} » sur la flèche`); }
     });
     // au téléphone, ces deux noms près du cœur n'ont pas de place libre : ils se cachent le temps de la marche
     assert.ok(marches >= 15 && temoins >= 5 && (taille === TAILLES[1] || posees >= 5), `${taille.join(' × ')} : ${marches} marches, ${temoins} témoins, ${posees} noms posés`);
   }
+});
+
+// (vu à 2:29 et 2:42, graine 21, à 390 × 844 : la pointe de la flèche sur le « 2 » de « 2 à toi s'usent », puis sur « Ton Appel s'use »)
+test('captures s2e : un mot de la carte laisse libre la flèche du cœur en marche tant qu\'une autre place existe, aux deux tailles', () => {
+  const compte = TAILLES.map(() => ({ mots: 0, dessus: 0 }));
+  for (const [graine, de, fin] of [[21, 1440, 1700], [21, 3480, 3600], [22, 1700, 1800], [22, 2660, 2720]]) {
+    let pages = null;
+    suivre(graine, de, fin, 10, (v, m) => {
+      pages ??= TAILLES.map(t => toileDe(t, v));
+      pages.forEach((p, k) => {
+        const s = p.dessiner(v, m), f = s.fleche; if (!f?.trait) return;
+        for (const e of s.ressenti.etiquettes) { compte[k].mots++; if (points(f).some(([x, y]) => Math.abs(x - e.x) < e.l / 2 && Math.abs(y - e.y) < e.h / 2)) compte[k].dessus++; }
+      });
+    });
+  }
+  for (const [k, c] of compte.entries()) assert.ok(c.mots >= 60 && c.dessus === 0, `${TAILLES[k].join(' × ')} : ${c.dessus} mots sur la flèche, de ${c.mots}`);
 });
 
 test('captures s2e : à l\'Économie, un flocon vide est une alerte ; un corps qui a grandi, une nouvelle : il n\'est pas écrit en rouge', () => {
