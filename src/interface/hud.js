@@ -48,7 +48,7 @@ import {
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
-  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
+  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
@@ -1403,6 +1403,7 @@ function appelIci(vue, feuille, notions, causes) {
  * (Sprint S1, lot S1-1d, § 3.3 point 5) Ce que dit l'aperçu `c`, lu aux champs 22, 30 et 31 : son acte et les quatre termes nommés,
  * puis, à la ligne, qui meurt (par propriétaire), ce qui tombe, l'Humeur et le jeton ; « Morsure · Fantôme 40 % » tant qu'il se
  * calcule. Avant : « Morsure · + 23 − 8 − 1 − 2 = + 12 · 8 meurent · 3 tombent ».
+ * (Décision 172 c, point 1) Tout y est ce que l'acte change, sans ce qui serait arrivé de toute façon (fantome.js) : « Trancher · effet : Revenu + 3 ».
  * (Décision 168 c) Une Morsure qui ne prendra pas une cellule en 15 s (champ 45, fantome.js) le dit d'abord : MORSURE_TIENT, puis ses chiffres.
  */
 export function texteFantome(vue, c) {
@@ -1415,7 +1416,7 @@ export function texteFantome(vue, c) {
   const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
   const autres = consequencesFantome({ morts, total: Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), jeton: jetonDeLActe(c) });
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
-  const termes = additionNommee({ revenu: F[0], entretien: F[1], pertes: F[2], echanges: F[3] }).replace('\n', ' · ');
+  const termes = effetNomme(F[0], F[1], F[2], F[3]);
   return `${neprendPas(vue, c) ? `${MORSURE_TIENT}\n` : ''}${tete}${termes}${suite ? `\n${suite}` : ''}`;
 }
 /** (Décision 168 c) Le S d'une petite cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js), 0,38 au médian de cent

@@ -145,6 +145,14 @@ export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges
   const t = (k, x) => `${BILAN.termes[k]} ${signe(rnd(x))}`;
   return `${t(0, revenu)} · ${t(1, entretien)}\n${t(2, pertes)} · ${t(3, echanges)}`;
 };
+/**
+ * (Décision 172 c, point 1) Les mêmes termes dans l'aperçu d'un acte : ce que l'acte change, et lui seul ; un terme qui ne bouge pas ne s'écrit pas.
+ * Forme d'avant : les quatre termes du pouls entier, « Revenu + 28 · Entretien − 16 · Pertes − 3 · Échanges ± 0 ».
+ */
+export const effetNomme = (...termes) => {
+  const l = termes.map((x, k) => [BILAN.termes[k], rnd(x)]).filter(([, x]) => x !== 0).map(([nom, x]) => `${nom} ${signe(x)}`);
+  return `effet : ${l.length > 0 ? l.join(' · ') : 'ton sucre ne change pas'}`;
+};
 /** Le trésor nommé : « Trésor 15 / 15 S ». */
 export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
 /** Les jetons libres nommés : « Appels libres : 2 ». */

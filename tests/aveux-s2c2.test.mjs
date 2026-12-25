@@ -93,7 +93,7 @@ function apercu(prise, c = { type: 'mordre', cible: 2, x: AZUR[0][0], y: AZUR[0]
 const MORDRE = { type: 'mordre', cible: 2, x: AZUR[0][0], y: AZUR[0][1] };
 
 test('168 (c) : l\'aperçu qui annonce moins qu\'une cellule prise en 15 s le dit en mots, avant ses chiffres ; sinon, ou tant qu\'il ne le sait pas, les chiffres seuls', () => {
-  const chiffres = texteFantome(apercu(null), MORDRE); assert.ok(!chiffres.includes(TIENT)); assert.match(net(chiffres), /^Morsure · Revenu/);
+  const chiffres = texteFantome(apercu(null), MORDRE); assert.ok(!chiffres.includes(TIENT)); assert.match(net(chiffres), /^Morsure · effet : /);   // (refondu à la décision 172 (c), point 1 : ce que l'acte change, et lui seul ; forme d'avant : « Morsure · Revenu … »)
   // (première écriture : « Morsure · Elle tient ici : ajoute une Poussée », que le lexique refuse, une phrase au milieu d'une ligne)
   for (const S of [0, CELLULE_PRISE - 0.01]) {
     const t = texteFantome(apercu(S), MORDRE); assert.equal(net(t), `${TIENT}\n${net(chiffres)}`, `${S} S`); conforme(t);
