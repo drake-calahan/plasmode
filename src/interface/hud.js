@@ -60,14 +60,14 @@ import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { MORSURE_LOIN, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { DEFAUTS_MORSURE, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, ETATS_CORPS, ETAT_MORSURES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, coeurRepu } from './vue-ecran.js';
 import { JAMAIS, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert } from './visee.js';
 import { vientMangerLa } from './annonces.js';
-import { tropLoin } from './portee-morsure.js';
+import { defautPortee } from './portee-morsure.js';
 import { lignesFin, VICTOIRE_LAMPE } from './textes/fins.js';
 
 /** La hauteur d'un étage du bandeau ; le côté d'un bouton de coin ; la plus petite taille de texte (px). */
@@ -2081,7 +2081,7 @@ const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
 // (décision 164 b) la question d'une Morsure que le corps ne peut pas mener d'ici le dit avant qu'une épingle soit levée pour elle
-const annonceQuestion = (vue, q) => tropLoin(vue, q) ? `${MORSURE_LOIN} · ${ETIQUETTES.annonceVerrou}` : ETIQUETTES.annonceVerrou;
+const annonceQuestion = (vue, q) => { const d = defautPortee(vue, q); return d !== null ? `${DEFAUTS_MORSURE[d]} · ${ETIQUETTES.annonceVerrou}` : ETIQUETTES.annonceVerrou; };
 const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
 function questionDans(vue, c, attendus) {
   const E = vue.epingles, R = c.rangs, liste = c.sortie.epingles;
@@ -2887,8 +2887,10 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif)
   // (lot V1, joueur neuf, M2) l'aperçu nomme l'acte qu'il calcule : le nom de son bouton (Morsure, Dévorer, Épargner)
   // (décision 164 b) hors de portée, il le dit à la place de ce qu'il calcule, et [Appel jusqu'ici] passe d'abord ; au contact, rien ne change
-  m.fantome = !e.fantome ? null : tropLoin(vue, e.fantome)
-    ? { nom: nomActeFantome(e.fantome), texte: MORSURE_LOIN, appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
+  // (décision 168 b) seule une part détachée la touche : il le dit à la place de « trop loin »
+  const defaut = e.fantome ? defautPortee(vue, e.fantome) : null;
+  m.fantome = !e.fantome ? null : defaut !== null
+    ? { nom: nomActeFantome(e.fantome), texte: DEFAUTS_MORSURE[defaut], appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
     : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton('confirmer'), inactif: confirmerInactif(vue, e.fantome) };
 }
 

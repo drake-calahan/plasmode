@@ -248,6 +248,13 @@ export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touc
 
 /** (Décision 164 b) L'aperçu d'une Morsure, et la question qui la précède, quand le corps ne touche pas la rivale là où elle mordrait (portee-morsure.js). */
 export const MORSURE_LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici';
+/**
+ * (Décision 168 b) La même, quand seule une part détachée la touche là. La décision écrivait « Ce bout est délié : il ne mord pas. Recouds-le
+ * d'abord. » ; il mord tant qu'il a du S (D2 de docs/v2/s1/contre-164.md) : la phrase garde ce qui est vrai.
+ */
+export const MORSURE_DELIEE = 'Ce bout est délié. Recouds-le d\'abord.';
+/** Le défaut de portée d'une Morsure (defautPortee : 'loin' ou 'delie'), en mots. */
+export const DEFAUTS_MORSURE = Object.freeze({ loin: MORSURE_LOIN, delie: MORSURE_DELIEE });
 
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 

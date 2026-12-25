@@ -1,11 +1,15 @@
 // PLASMODE v2 — où mord une Morsure, lu dans la trame (cahier du J3, § 0.46, décision 164 b). La règle (src/logique/intention.js,
-// entretenirMorsures et tracerCouloir ; contact.js, demandeContact) : à chaque tic, le couloir d'une Morsure va de la cellule du joueur
-// la plus proche de la cible à la cible, par un plus court chemin qui contourne les murs, et compte les cellules à PORTEE_MORSURE
-// cellules au plus de ce chemin ; une cellule du joueur dans le couloir mord si l'une de ses 8 voisines, le pas ouvert, est à la
-// rivale visée. Une Morsure n'attire pas le corps (décision 154 o) : sans une telle cellule, elle prend un Appel et ne fait rien.
+// entretenirMorsures et tracerCouloir ; contact.js, demandeContact) : à la fin de chaque pouls, une fois par 60 tics, le couloir d'une
+// Morsure va de la cellule du joueur la plus proche de la cible à la cible, par un plus court chemin qui contourne les murs, et compte les
+// cellules à PORTEE_MORSURE cellules au plus de ce chemin ; ensuite, à chaque tic, une cellule du joueur dans le couloir mord si l'une de
+// ses 8 voisines, le pas ouvert, est à la rivale visée. Une Morsure n'attire pas le corps (décision 154 o) : sans une telle cellule, elle
+// prend un Appel et ne fait rien.
 //
-// Ce module refait ce couloir de la trame (murs et propriétaires), avec la constante de la règle ; il n'invente aucune distance. Une
-// chose en plus, demandée par la décision : la cellule qui mord est reliée à un cœur (une part détachée meurt en quelques secondes).
+// Ce module refait ce couloir de la trame (murs et propriétaires), avec la constante de la règle ; il n'invente aucune distance. Il le
+// refait à chaque lecture : il dit le couloir que la règle tracerait maintenant, et la devance d'un pouls au plus. Une
+// chose en plus, demandée par la décision : la cellule qui mord est reliée à un cœur. La règle ne le demande pas : une part détachée mord
+// tant qu'elle a du S, puis meurt en quelques secondes. Quand elle seule touche Azur, l'écran le dit donc à part (décision 168 b, D2 de
+// docs/v2/s1/contre-164.md) : le bout est délié, il est à recoudre ; jamais « ton corps ne la touche pas », jamais « il ne mord pas ».
 // Ce qu'il ne lit pas : la règle demande aussi une concentration de S de plus de 0,3 à la cellule qui mord (champ 19). Une cellule trop
 // maigre touche Azur : « trop loin » y serait faux.
 //
@@ -17,7 +21,7 @@ import { distancesCorps, gisementDe, LOIN } from './vue-ecran.js';
 const PAS = 5, DIAGONALE = 7;
 // les 8 pas, dans l'ordre de la règle : 0 E, 1 O, 2 S, 3 N, puis les diagonales
 const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
-const RESULTAT = { couloir: null, marque: 0, touche: false };
+const RESULTAT = { couloir: null, marque: 0, touche: false, delie: false };
 let n = -1, cible = null, couloir = null, chemin = null, source = null, corps = null, seaux = null;
 const tailles = new Int32Array(8);
 function preparer(N) {
@@ -54,13 +58,14 @@ function distances(vue, sources, nb, sortie, max, jusquAuCorps) {
 }
 
 /**
- * Le couloir d'une Morsure sur l'organisme `org` en (x, y), et si le corps y mord : `{ couloir, marque, touche }`, `couloir[i] ===
- * marque` pour chaque cellule du couloir de la règle (le même objet à chaque appel : le lire tout de suite).
+ * Le couloir d'une Morsure sur l'organisme `org` en (x, y), et si le corps y mord : `{ couloir, marque, touche, delie }`, `couloir[i] ===
+ * marque` pour chaque cellule du couloir de la règle (le même objet à chaque appel : le lire tout de suite) ; `touche`, une cellule reliée à
+ * un cœur y mord ; `delie`, aucune, mais une cellule d'une part détachée y touche la rivale.
  */
 export function porteeMorsure(vue, org, x, y) {
   preparer(vue.N);
   const R = RESULTAT, W = vue.W, P = vue.proprio;
-  R.couloir.fill(0); R.marque = 1; R.touche = false;
+  R.couloir.fill(0); R.marque = 1; R.touche = false; R.delie = false;
   source[0] = y * W + x;
   distances(vue, source, 1, cible, LOIN - DIAGONALE, true);
   let co = -1;
@@ -83,9 +88,10 @@ export function porteeMorsure(vue, org, x, y) {
   for (let i = 0; i < vue.N; i++) if (couloir[i] < LOIN) R.couloir[i] = 1;
   const C = vue.coeurs;
   for (let c = 0; c < CO_LIGNES * CO_LARGEUR && !R.touche; c += CO_LARGEUR) if (C[c + CO_X] >= 0) R.touche = mordDepuis(vue, org, corpsAtteint(vue, C[c + CO_Y] * W + C[c + CO_X]), R.couloir);
+  R.delie = !R.touche && mordDepuis(vue, org, i => P[i] === JOUEUR, R.couloir);
   return R;
 }
-// une cellule du couloir reliée au cœur (`relie`) touche-t-elle l'organisme `org`, par un pas ouvert ?
+// une cellule du couloir que `relie` retient (reliée au cœur, ou seulement à toi) touche-t-elle l'organisme `org`, par un pas ouvert ?
 function mordDepuis(vue, org, relie, dedans) {
   const W = vue.W;
   for (let i = 0; i < vue.N; i++) {
@@ -96,11 +102,17 @@ function mordDepuis(vue, org, relie, dedans) {
   return false;
 }
 
-/** Vrai si l'acte `c` est une Morsure que le corps ne peut pas mener d'ici ; faux si sa cible n'est plus à la rivale (un autre refus le dit). */
-export function tropLoin(vue, c) {
-  if (!vue || !c || c.type !== 'mordre' || vue.proprio[c.y * vue.W + c.x] !== c.cible) return false;
-  return !porteeMorsure(vue, c.cible, c.x, c.y).touche;
+/**
+ * Pourquoi ton corps ne peut pas mener l'acte `c`, une Morsure, d'ici : 'loin', il n'y touche pas la rivale ; 'delie', seule une part détachée
+ * l'y touche ; null, rien à dire (il la touche, ou sa cible n'est plus à la rivale : un autre refus le dit).
+ */
+export function defautPortee(vue, c) {
+  if (!vue || !c || c.type !== 'mordre' || vue.proprio[c.y * vue.W + c.x] !== c.cible) return null;
+  const R = porteeMorsure(vue, c.cible, c.x, c.y);
+  return R.touche ? null : R.delie ? 'delie' : 'loin';
 }
+/** Vrai si l'acte `c` est une Morsure que le corps ne peut pas mener d'ici (defautPortee) : [Appel jusqu'ici] passe d'abord. */
+export const tropLoin = (vue, c) => defautPortee(vue, c) !== null;
 
 /**
  * La cible de [Appel jusqu'ici] : la cellule libre la plus proche de celle que visait la Morsure `c`, que le corps peut atteindre sans
