@@ -482,8 +482,10 @@ const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(
  * ils passent toujours. `options.question` : une question écrit le numéro de chaque épingle ; le mot de service se dit alors sans lui.
  * (S1-2c2, lot-s1-2c1b § 5) Le mot d'une épingle prend d'abord, lui aussi, une place hors des autres épingles et des flocons (celui qu'elle
  * désigne ne compte pas) ; la faim d'un cœur ne se colle pas à une rupture : à ECART_ALERTES px au moins, à côté, ou elle attend.
+ * (Décision 172 c) Les `nTrajet` premières des `evites` sont les segments de la flèche du cœur en marche : sans place libre, un mot couvre un flocon ou
+ * une épingle avant de la couvrir.
  */
-export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null, evites = [], annonces = [], question = false } = {}) {
+export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = [], nFortes = fortes.length, bandeau = [], sansTombe = false, anneau = null, evites = [], nTrajet = 0, annonces = [], question = false } = {}) {
   const e = echelle > 1 ? echelle : 1, h = Math.round(18 * e), L = camera.largeurEcran, H = camera.hauteurEcran, ech = camera.echelle;
   const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], etiquettes: [], cachees: 0 };
   const P = (x, y) => versEcran(x, y);
@@ -499,13 +501,15 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   const surEpingle = o => m.services.some(q => { const p = P(q.x1, q.y1); return Math.abs(o.x - p.x) < o.l / 2 + (q.route ? RAYON_JALON * e : RAYON_TETE) && o.y + o.h / 2 > p.y - (q.route ? SOMMET_JALON * e : SOMMET_EPINGLE) && o.y - o.h / 2 < p.y; });
   // (S1-2c2) ce qu'une étiquette couvre, sauf ce que son point `p` désigne : l'épingle dont il est la pointe, le flocon où elle est posée
   const designe = (p, q) => Math.abs(p.x - q.x) <= q.l / 2 && Math.abs(p.y - q.y) <= q.h / 2;
-  const couvre = (o, p, lieu, propre) => evites.some(q => coupent(o, q) && !(propre && (designe(p, q) || designe(lieu, q))));
+  const couvre = (o, p, lieu, propre) => evites.some((q, k) => coupent(o, q) && !(propre && k >= nTrajet && (designe(p, q) || designe(lieu, q))));
+  const surTrajet = o => { for (let k = 0; k < nTrajet; k++) if (coupent(o, evites[k])) return true; return false; };
   const colle = o => s.etiquettes.some(q => q.genre === 'rupture' && Math.abs(o.x - q.x) < (o.l + q.l) / 2 && Math.abs(o.y - q.y) < (o.h + q.h) / 2 + ECART_ALERTES * e);
   // `boite` : ce qu'elle désigne quand c'est plus qu'un point (un combat) ; `court` : son texte à l'étroit
   const etiquette = (genre, texte, p, r, alerte = false, tour = false, boite = null, court = null, lieu = p) => {   // `lieu` (163 c) : ce que le mot nomme
     if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H) return;
     const propre = genre === 'service' || genre === 'usure';
-    for (const large of [false, true]) for (const t of court === null ? [texte] : [texte, court]) {
+    // au rang 0, rien de couvert ; au rang 1, la flèche du cœur reste libre ; au rang 2, tout ce qui reste
+    for (const rang of [0, 1, 2]) for (const t of court === null ? [texte] : [texte, court]) {
       const o = { genre, texte: t, x: 0, y: 0, l: mesurer(t), h, alerte, ax: lieu.x, ay: lieu.y };
       const haut = (boite ? p.y - boite.y0 : r) + h / 2 + ECART_TEXTE, bas = (boite ? boite.y1 - p.y : r) + h / 2 + ECART_TEXTE;
       const droite = (boite ? boite.x1 - p.x : r) + o.l / 2 + ECART_TEXTE, gauche = (boite ? p.x - boite.x0 : r) + o.l / 2 + ECART_TEXTE;
@@ -514,7 +518,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
       for (const [dx, dy] of places) {
         o.x = Math.round(p.x + dx); o.y = Math.round(p.y + dy);
         if (dx === 0) o.x = Math.round(Math.min(Math.max(o.x, o.l / 2 + 2), L - o.l / 2 - 2));
-        if (libre(o) && !(tour && surEpingle(o)) && (large || !couvre(o, p, lieu, propre)) && !(genre === 'faim' && colle(o))) { s.etiquettes.push(o); return; }
+        if (libre(o) && !(tour && surEpingle(o)) && (rang === 2 || (rang === 1 ? !surTrajet(o) : !couvre(o, p, lieu, propre))) && !(genre === 'faim' && colle(o))) { s.etiquettes.push(o); return; }
       }
     }
     s.cachees++;
