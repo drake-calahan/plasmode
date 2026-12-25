@@ -129,7 +129,8 @@ test('164 (h) : la bulle de première rencontre évite les puces de la feuille o
       presDesPuces++;
       const feuille = { genre: 'structure', numero: 7, t: 1, puces: [{ genre: 'epingle', numero: 3 }, { genre: 'coeur', numero: 0 }] };
       const m = modeleHud({ vue: b.vue, etat: { ...b.etat(), feuille }, camera: b.camera, disposition: d, bulle: BULLE(x, y) });
-      assert.ok(m.puces.length > 0, 'les puces sont montrées'); assert.ok(!coupe(m.bulle, P), `${taille.join(' × ')}, (${x}, ${y}) : ${JSON.stringify([m.bulle.x, m.bulle.y, m.bulle.l, m.bulle.h])} sur les puces ${JSON.stringify(P)}`);
+      assert.ok(m.puces.length > 0, 'les puces sont montrées'); if (d.portrait) { assert.equal(m.bulle, null, 'au portrait, aucune bulle (disposition sans u1)'); continue; }
+      assert.ok(!coupe(m.bulle, P), `${taille.join(' × ')}, (${x}, ${y}) : ${JSON.stringify([m.bulle.x, m.bulle.y, m.bulle.l, m.bulle.h])} sur les puces ${JSON.stringify(P)}`);
     }
     assert.ok(presDesPuces > 5, `${taille.join(' × ')} : ${presDesPuces} places près des puces, ${JSON.stringify(cible)}`);
   }
