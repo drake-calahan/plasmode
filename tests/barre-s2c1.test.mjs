@@ -185,7 +185,8 @@ test('161 (i) : la ligne du carnet et la bulle de première rencontre se taisent
   assert.match(src, /ordreEnCours\(/); assert.match(src, /casesBarre\(/); assert.match(src, /barre/);
   // (la suite n'ouvre pas principal.js : ses deux règles s'y lisent) la ligne se tait, et le temps de la bulle attend la fin de l'ordre
   assert.match(src, /vise = ordreEnCours\(etat\), dite = vise \? null : carnet\.ligne\(\), bulleVue = rencontres && !vise \?/);
-  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\)\)/);
+  // (refondu, S1-2c3, 161 h : le temps de la bulle attend aussi la fin d'une proposition. Forme d'avant : rencontres.avancer(temps, e.pause || ordreEnCours(e)))
+  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null\)/);
 });
 
 // ---------------------------------------------------------------- l'accessibilité (WCAG 1.4.1, 1.4.3, 1.4.11)
