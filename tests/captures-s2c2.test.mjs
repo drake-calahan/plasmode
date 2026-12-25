@@ -234,3 +234,20 @@ test('captures : l\'anneau d\'Azur et le trait qui le relie à son étiquette pa
   }
   assert.ok(trouve.length > 0, 'un trait et des mots à cette image');
 });
+
+test('captures : la puce choisie d\'une feuille (« Azur », « Cœur ») et un bouton enfoncé se lisent sur n\'importe quel corps : 4,5:1 au moins, et un bord doré, pas la couleur du fond seule (WCAG 1.4.1 et 1.4.3)', () => {
+  // relevé aux captures : de 2,0 à 3,8:1, le fond doré à demi transparent prenait la couleur du corps dessous
+  const lin = v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }, lum = ([r, v, b]) => 0.2126 * lin(r) + 0.7152 * lin(v) + 0.0722 * lin(b);
+  const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const couleur = t => { const h = /#([0-9a-f]{6})/.exec(t); if (h) return [0, 2, 4].map(k => parseInt(h[1].slice(k, k + 2), 16)).concat(1); return /rgba?\(([^)]*)\)/.exec(t)[1].split(',').map(Number).concat(1).slice(0, 4); };
+  const regle = s => { const m = [...HUD.STYLE.matchAll(/([^{}]*)\{([^{}]*)\}/g)].find(x => x[1].split(',').some(y => y.trim() === s)); assert.ok(m, `la règle ${s}`); return Object.fromEntries(m[2].split(';').filter(x => x.includes(':')).map(x => [x.slice(0, x.indexOf(':')).trim(), x.slice(x.indexOf(':') + 1).trim()])); };
+  const texte = regle('.hud').color;
+  for (const s of ['.puce', '.coin', '.u1b']) {
+    const r = regle(`.hud ${s}[aria-pressed="true"]`), [R, V, B, a] = couleur(r.background);
+    for (const [nom, dessous] of [['ton corps', [248, 214, 86]], ['un flocon', [170, 235, 160]], ['la nuit', [8, 14, 20]]]) {
+      const vu = [R, V, B].map((c, k) => c * a + dessous[k] * (1 - a)), c = contraste(couleur(r.color ?? texte), vu);
+      assert.ok(c >= 4.5, `${s} enfoncé, sur ${nom} : ${c.toFixed(1)}:1`);
+    }
+    assert.ok(r['border-color'] && contraste(couleur(r['border-color']), [R, V, B]) >= 3, `${s} enfoncé : un bord doré le distingue`);
+  }
+});
