@@ -117,8 +117,9 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
   assert.deepEqual([a.x1, a.y1], [60, 40]);
   const d = ([x, y]) => (x - 60) ** 2 + (y - 40) ** 2, pres = Math.min(...CORPS.map(d));
   assert.equal(d([a.x0, a.y0]), pres, 'la cellule du corps la plus proche');
-  // (refondu à la décision 172 (c), point 3 : le mot dit ce qui s'use et pourquoi ; forme d'avant : « s'use dans 0:15 »)
-  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 'Ton Appel s\'use dans 0:15 : il n\'avance plus'], [230, 70, 'Ton Appel s\'use dans 0:07 : il n\'avance plus']]) {
+  // (refondu à la décision 172 (c), point 3 : le mot dit ce qui s'use et pourquoi ; forme d'avant : « s'use dans 0:15 » ; puis à la décision 183 (a), cahier du J3,
+  // § 0.65 : la cause remplace « il n'avance plus », la forme d'avant ; ici, rien d'autre n'arrête le bras, il attend du sucre)
+  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 'Ton Appel s\'use dans 0:15 : il attend du sucre'], [230, 70, 'Ton Appel s\'use dans 0:07 : il attend du sucre']]) {
     const s = suite({ s1: { ordres: [ordre({ servie: 1, sans, reste }), ordre()] } }).modele.services[0];
     assert.equal(s.use, use, `${sans} tics`); assert.equal(s.etat, 'plein');
   }

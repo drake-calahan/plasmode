@@ -138,21 +138,23 @@ test('172 (c) 3 : à l\'étroit, le combat garde à qui et contre quoi ; sous la
 });
 
 const ordre = ({ o = 2, dabord = 0, servie = 1, tenues = 0, sans = 0, seuil = 1, reste = -1 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = tenues; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = seuil; l[16] = reste; return l; };
+// refondu à la décision 183 (a), cahier du J3, § 0.65 : la cause remplace « il n'avance plus », à l'étroit aussi. Forme d'avant : « Ton Appel s'use dans 0:12 :
+// il n'avance plus », et « Ton Appel s'use dans 0:12 » à l'étroit ; la Morsure garde les siennes
 test('172 (c) 3 : l\'épingle qui s\'use dit ce qui s\'use et pourquoi — ton Appel, ta Route, ta Morsure — jusqu\'à sa dernière seconde', () => {
-  const dit = (type, o, reste = 120) => modeleDe(lire({ epingles: [{ numero: 3, x: 60, y: 40, t0: 100, type }], s1: { ordres: [ordre({ o, sans: 200, reste })] } })).services.map(s => [net(s.use), net(s.useCourt)]);
-  assert.deepEqual(dit(F.TYPES_EPINGLE.etendue, 2), [['Ton Appel s\'use dans 0:12 : il n\'avance plus', 'Ton Appel s\'use dans 0:12']]);
-  assert.deepEqual(dit(F.TYPES_EPINGLE.gisement, 1), [['Ton Appel s\'use dans 0:12 : il n\'avance plus', 'Ton Appel s\'use dans 0:12']]);
-  assert.deepEqual(dit(F.TYPES_EPINGLE.route, 4), [['Ta Route s\'use dans 0:12 : elle n\'avance plus', 'Ta Route s\'use dans 0:12']]);
+  const dit = (type, o, reste = 120) => modeleDe(lire({ epingles: [{ numero: 3, x: 60, y: 40, t0: 100, type }], s1: { ordres: [ordre({ o, sans: 200, reste })] } })).services.map(s => [net(s.use), net(s.mots.at(-1))]);
+  assert.deepEqual(dit(F.TYPES_EPINGLE.etendue, 2), [['Ton Appel s\'use dans 0:12 : il attend du sucre', 'Il attend du sucre']]);
+  assert.deepEqual(dit(F.TYPES_EPINGLE.gisement, 1), [['Ton Appel s\'use dans 0:12 : il attend du sucre', 'Il attend du sucre']]);
+  assert.deepEqual(dit(F.TYPES_EPINGLE.route, 4), [['Ta Route s\'use dans 0:12 : elle attend du sucre', 'Elle attend du sucre']]);
   assert.deepEqual(dit(F.TYPE_MORSURE, 5), [['Ta Morsure s\'use dans 0:12 : elle ne prend rien', 'Ta Morsure s\'use dans 0:12']]);
   // 5:51 : « s'use dans 0:00 », « je ne sais pas ce qui s'use »
-  assert.deepEqual(dit(F.TYPES_EPINGLE.etendue, 2, 6), [['Ton Appel s\'use : il n\'avance plus', 'Ton Appel s\'use']]);
+  assert.deepEqual(dit(F.TYPES_EPINGLE.etendue, 2, 6), [['Ton Appel s\'use : il attend du sucre', 'Il attend du sucre']]);
   const vus = new Set();
   suivre(21, [[3500, 3530]], (v, m) => { for (const s of m.services) if (s.use !== null) vus.add(net(s.use)); });
-  assert.ok(vus.has('Ton Appel s\'use dans 0:10 : il n\'avance plus'), [...vus].join(' | ')); assert.ok(![...vus].some(t => /0:00/.test(t)), [...vus].join(' | '));
+  assert.ok(vus.has('Ton Appel s\'use dans 0:10 : il attend du sucre'), [...vus].join(' | ')); assert.ok(![...vus].some(t => /0:00/.test(t)), [...vus].join(' | '));
   for (const t of vus) conforme(t);
   // le court, à l'étroit, à la pointe de l'épingle
   const w = lire({ epingles: [{ numero: 3, x: 60, y: 40, t0: 100, type: 2 }], s1: { ordres: [ordre({ sans: 200, reste: 120 })] } });
-  assert.deepEqual(poser(modeleDe(w), cameraDe(w, 260, 640)).etiquettes.filter(q => q.genre === 'usure').map(q => net(q.texte)), ['Ton Appel s\'use dans 0:12']);
+  assert.deepEqual(poser(modeleDe(w), cameraDe(w, 260, 640)).etiquettes.filter(q => q.genre === 'usure').map(q => net(q.texte)), ['S\'use dans 0:12 : il attend du sucre']);
 });
 
 // ---------------------------------------------------------------- point 5 : les restes gris
