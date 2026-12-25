@@ -49,7 +49,7 @@ import {
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
 import { tropLoin, cibleAppelJusquici } from './portee-morsure.js';
-import { rivaleVisee, rivaleDouteuse, solDouteux, sansRivale, floconCouvert, appelDuSol, refusCouvert } from './visee.js';
+import { rivaleVisee, rivaleGlissee, rivaleDouteuse, solDouteux, sansRivale, floconCouvert, appelDuSol, refusCouvert } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { JAMAIS, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
 import { jetonsVus, celluleAzur, gisementDe, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
@@ -335,17 +335,17 @@ export function creerControle({
   }
   // Un glisser du corps relâché en (sx, sy) : la Morsure qu'il demande, ou null (un Appel). Sur une cellule d'une rivale, elle.
   // (décision 163 a) À côté d'elle, là où sa peau est dessinée, sa cellule la plus proche (visee.js) ; forme d'avant (155 g) : dans le
-  // seul cercle « Azur ».
+  // seul cercle « Azur ». (Décision 165 a) Une épingle d'Azur ne compte pas : le glisser vise ce qui est dessous.
   function morsureSous(sx, sy) {
     if (!vue || !ouverte('morsure')) return null;
     const [cx, cy] = mondeEntier(sx, sy), p = proprioSous(cx, cy);
     if (etrangere(p)) return { type: 'mordre', cible: p, x: cx, y: cy };
-    const w = pointVise(camera, sx, sy), r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats);
+    const w = pointVise(camera, sx, sy), r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats, rivaleGlissee);
     return r === null ? null : { type: 'mordre', cible: r.org, x: r.x, y: r.y };
   }
   // (décision 163 a) la rivale que vise le point (sx, sy), `w` au monde : lue par le glisser, son ruban et le toucher (visee.js)
   const dansAnneau = (sx, sy) => azurToile !== null && !azurToile.repere && Math.hypot(sx - azurToile.x, sy - azurToile.y) <= azurToile.r;
-  const rivaleSous = (sx, sy, w, candidats) => (j2 ? rivaleVisee(vue, w, camera.echelle, aimant(), candidats, dansAnneau(sx, sy)) : null);
+  const rivaleSous = (sx, sy, w, candidats, viser = rivaleVisee) => (j2 ? viser(vue, w, camera.echelle, aimant(), candidats, dansAnneau(sx, sy)) : null);
   // sa feuille en tête, ce qui est sous le doigt avec elle dans les puces (une de ses structures, la tienne), et l'endroit touché
   function ouvrirRivale(r, w, echelle, candidats) {
     ouvrirFeuille(r, [r, ...candidats.filter(c => c.genre !== 'rivale')].slice(0, PUCES)); garderSol(w, echelle); dernierToucher = null;
