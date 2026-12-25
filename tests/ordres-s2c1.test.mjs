@@ -31,18 +31,21 @@ test('161 (a) : sept cases dans l\'ordre fixe, une ligne de données par case �
   // au directeur (forme d'avant, dans la même tâche : G, que le § 3.2 de docs/v2/s1/SPEC.md garde à « Échéance suivante »)
   assert.deepEqual(Object.fromEntries(CASES.filter(c => c.code).map(c => [c.nom, c.code])), { dabord: 'KeyF', tenir: 'KeyT', route: 'KeyJ', relier: 'KeyR', lame: 'KeyL' });
   for (const c of CASES) if (c.code) { assert.equal(c.code, `Key${c.lettre}`, c.nom); assert.ok(!(c.code in TOUCHES_J2) || ['KeyF', 'KeyT', 'KeyL'].includes(c.code), `${c.code} ne prend la place d'aucune autre touche`); }
-  // Relier et Cœur : leur place, sans règle à l'écran (tâche suivante)
-  assert.deepEqual(CASES.filter(c => !c.ecrite).map(c => c.nom), ['relier', 'coeur']);
+  // (refondu, S1-2c3) Relier et Cœur ont leur règle : chaque case se vise. Forme d'avant : ['relier', 'coeur'], leur place seule
+  assert.deepEqual(CASES.filter(c => !c.ecrite).map(c => c.nom), []);
 });
 
 test('161 (a) : les places d\'un lieu se réservent au chargement — la barre naît au Détour avec la Route, l\'Éveil n\'en a pas', () => {
   const places = nom => casesBarre(lieu(nom)).map(c => (c.ouverte ? c.nom : `(${c.nom})`)).join(' ');
   assert.equal(LIEUX_CAMPAGNE.length >= 6, true);
   assert.equal(places('eveil'), '');
-  assert.equal(places('detour'), 'appel dabord route (relier)');
-  assert.equal(places('contact'), 'appel dabord tenir route (relier) (coeur) lame');
-  assert.equal(places('lampe'), 'appel dabord tenir route (relier) (coeur) lame');
-  assert.equal(places('dedale'), 'appel route (relier) (coeur) lame');
+  // (refondu, S1-2c3 : les deux cases sont écrites et leurs notions ouvertes. Forme d'avant : « (relier) (coeur) », vides, aux quatre lieux)
+  assert.equal(places('detour'), 'appel dabord route relier');
+  assert.equal(places('contact'), 'appel dabord tenir route relier coeur lame');
+  assert.equal(places('lampe'), 'appel dabord tenir route relier coeur lame');
+  assert.equal(places('dedale'), 'appel route relier coeur lame');
+  // une place réservée dont la notion n'est pas ouverte reste vide, et ne se rend pas aux autres
+  assert.equal(casesBarre(['appel', 'priorite', 'tenir', 'route']).map(c => (c.ouverte ? c.nom : `(${c.nom})`)).join(' '), 'appel dabord tenir route (relier) (coeur)');
   assert.equal(places('carmin'), 'appel lame');
   assert.deepEqual(casesBarre(null), []); assert.deepEqual(casesBarre([]), []);
   // une notion de plus au même lieu n'ôte ni ne déplace une place : l'ordre reste celui de CASES
@@ -72,6 +75,10 @@ const GESTES = {
   '[Tenir]': b => b.ordre('tenir'),
   '[Route]': b => b.ordre('route'),
   '[Lame]': b => b.ordre('lame'),
+  // (S1-2c3) les deux cases neuves, et le corps touché, que Relier et Cœur visent
+  '[Relier]': b => b.ordre('relier'),
+  '[Cœur]': b => b.ordre('coeur'),
+  'toucher son corps': b => b.clic(CORPS_NU),
   '[Pouls]': b => b.ctl.bouton('pouls'),
   'Échap': b => b.touche('Escape'),
   'C puis Entrée sur la tache': b => { b.touche('KeyC'); viserCroix(b, TACHE); b.touche('Enter'); },
@@ -93,34 +100,42 @@ const TABLE = {
     repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', 'questionRemplacee'], loupe: [[A(TACHE)], 'repos', null], apercu: [[A(TACHE)], 'repos', null],
     // la Lame garde sa règle : ce trait croise le bras, son aperçu s'ouvre (premier essai écrit : « refus horsTerritoire », à tort)
     lame: [[], 'apercu', null], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
   },
   'toucher un flocon ou une tache': {
     repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[], 'repos', 'apercuFerme'],
     lame: [[], 'repos', 'lameRangee'], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
   },
   'toucher le sol nu': {
     repos: [[A(NU)], 'repos', null], feuille: [[], 'repos', 'feuilleFermee'], question: [[], 'repos', 'questionFermee'], loupe: [[], 'repos', 'feuilleFermee'], apercu: [[], 'repos', 'apercuFerme'],
     lame: [[], 'repos', 'lameRangee'], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(NU)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
   },
   'toucher une épingle': {
     repos: [[], 'feuille epingle', null], feuille: [[], 'repos', null], question: [[{ type: 'remplacer', epingle: 3, x: 40, y: 30 }], 'repos', null], loupe: [[], 'feuille epingle', null], apercu: [[], 'repos', null],
     lame: [[], 'repos', null], tenir: [[], 'tenir', `refus ${C.remplacer}/${R.ordreInvalide}`], dabord: [[{ type: 'prioriser', epingle: 3 }], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', null],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
   },
   'glisser gauche de la souris, hors du corps': {
     repos: [[], 'repos', 'depart'], feuille: [[], 'repos', 'depart'], question: [[], 'repos', 'depart'], loupe: [[], 'repos', 'depart'], apercu: [[], 'repos', 'depart'],
     lame: [[], 'lame', `refus ${C.couper}/${R.invalide}`], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(NU)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', null],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
   },
   '[Appel]': {
     repos: [[], 'repos', null], feuille: [[], 'repos', null], question: [[], 'repos', 'questionFermee'], loupe: [[], 'repos', null], apercu: [[], 'repos', null],
     lame: [[], 'repos', null], tenir: [[], 'repos', null], dabord: [[], 'repos', null], route: [[], 'repos', null], jalons: [[], 'repos', 'routeRangee'], pioche: [[], 'pioche', null],
+    relier: [[], 'repos', null], bras: [[], 'repos', 'relierRange'], coeur: [[], 'repos', null],
   },
   '[Tenir]': {
     repos: [[], 'tenir', null], feuille: [[], 'tenir', null], question: [[], 'tenir', 'questionFermee'], loupe: [[], 'tenir', null], apercu: [[], 'tenir', null],
     lame: [[], 'tenir', null], tenir: [[], 'repos', null], dabord: [[], 'tenir', null], route: [[], 'tenir', null], jalons: [[], 'tenir', 'routeRangee'], pioche: [[], 'pioche', null],
+    relier: [[], 'tenir', null], bras: [[], 'tenir', 'relierRange'], coeur: [[], 'tenir', null],
   },
   '[Route]': {
     repos: [[], 'route 0', null], feuille: [[], 'route 0', null], question: [[], 'route 0', 'questionFermee'], loupe: [[], 'route 0', null], apercu: [[], 'route 0', null],
     lame: [[], 'route 0', null], tenir: [[], 'route 0', null], dabord: [[], 'route 0', null], route: [[], 'repos', null], jalons: [[route(JALONS.slice(0, 2))], 'repos', null], pioche: [[], 'pioche', null],
+    relier: [[], 'route 0', null], bras: [[], 'route 0', 'relierRange'], coeur: [[], 'route 0', null],
   },
   '[Lame]': {
     repos: [[], 'lame', null], feuille: [[], 'lame', null], question: [[], 'lame', 'questionFermee'], loupe: [[], 'lame', null],
@@ -128,23 +143,45 @@ const TABLE = {
     // premier essai écrit : « lame »)
     apercu: [[], 'repos', null],
     lame: [[], 'repos', null], tenir: [[], 'lame', null], dabord: [[], 'lame', null], route: [[], 'lame', null], jalons: [[], 'lame', 'routeRangee'], pioche: [[], 'pioche', null],
+    relier: [[], 'lame', null], bras: [[], 'lame', 'relierRange'], coeur: [[], 'lame', null],
+  },
+  '[Relier]': {
+    repos: [[], 'relier 0', null], feuille: [[], 'relier 0', null], question: [[], 'relier 0', 'questionFermee'], loupe: [[], 'relier 0', null], apercu: [[], 'relier 0', null],
+    lame: [[], 'relier 0', null], tenir: [[], 'relier 0', null], dabord: [[], 'relier 0', null], route: [[], 'relier 0', null], jalons: [[], 'relier 0', 'routeRangee'], pioche: [[], 'pioche', null],
+    // la case de l'ordre armé le désarme ; un bras marqué ne s'envoie pas, il se range et l'écran le dit
+    relier: [[], 'repos', null], bras: [[], 'repos', 'relierRange'], coeur: [[], 'relier 0', null],
+  },
+  '[Cœur]': {
+    repos: [[], 'coeur', null], feuille: [[], 'coeur', null], question: [[], 'coeur', 'questionFermee'], loupe: [[], 'coeur', null], apercu: [[], 'coeur', null],
+    lame: [[], 'coeur', null], tenir: [[], 'coeur', null], dabord: [[], 'coeur', null], route: [[], 'coeur', null], jalons: [[], 'coeur', 'routeRangee'], pioche: [[], 'pioche', null],
+    relier: [[], 'coeur', null], bras: [[], 'coeur', 'relierRange'], coeur: [[], 'repos', null],
+  },
+  'toucher son corps': {
+    repos: [[], 'feuille structure', null], feuille: [[], 'repos', null], question: [[], 'repos', 'questionFermee'], loupe: [[], 'repos', null], apercu: [[], 'repos', null],
+    lame: [[], 'repos', null], tenir: [[appeler(CORPS_NU, 'etendue', 'tenir')], 'repos', null], dabord: [[], 'dabord', 'dabordCible'], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', null],
+    // le premier bras, puis le même, qui n'en fait pas deux ; Cœur ouvre l'aperçu, avec son prix
+    relier: [[], 'relier 1', null], bras: [[], 'relier 1', 'relier'], coeur: [[], 'apercu + feuille coeur', null],
   },
   // (refondu, décision 164 h : la Lame se range et le dit. Forme d'avant : null)
   '[Pouls]': {
     repos: [[], 'feuille pouls', null], feuille: [[], 'feuille pouls', null], question: [[], 'question + feuille pouls', null], loupe: [[], 'loupe + feuille pouls', null], apercu: [[], 'repos', null],
     lame: [[], 'feuille pouls', 'lameRangee'], tenir: [[], 'tenir + feuille pouls', null], dabord: [[], 'dabord + feuille pouls', null], route: [[], 'route 0 + feuille pouls', null], jalons: [[], 'route 2 + feuille pouls', null], pioche: [[], 'pioche', null],
+    relier: [[], 'relier 0 + feuille pouls', null], bras: [[], 'relier 1 + feuille pouls', null], coeur: [[], 'coeur + feuille pouls', null],
   },
   'Échap': {
     repos: [[], 'repos', null], feuille: [[], 'repos', null], question: [[], 'repos', null], loupe: [[], 'repos', null], apercu: [[], 'repos', null],
     lame: [[], 'repos', null], tenir: [[], 'repos', null], dabord: [[], 'repos', null], route: [[], 'repos', null], jalons: [[], 'repos', 'routeRangee'], pioche: [[], 'pioche', null],
+    relier: [[], 'repos', null], bras: [[], 'repos', 'relierRange'], coeur: [[], 'repos', null],
   },
   'C puis Entrée sur la tache': {
     repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[{ type: 'pousser', epingle: 3 }], 'repos', null],
     lame: [[], 'lame', null], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[route([...JALONS.slice(0, 2), TACHE])], 'repos', null], pioche: [[], 'pioche', null],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
   },
   'un jeton se libère': {
     repos: [[], 'repos', null], feuille: [[], 'feuille epingle', null], question: [[A(NU)], 'repos', 'ordreServi'], loupe: [[], 'loupe', null], apercu: [[], 'apercu + feuille epingle', null],
     lame: [[], 'lame', null], tenir: [[], 'tenir', null], dabord: [[], 'dabord', null], route: [[], 'route 0', null], jalons: [[], 'route 2', null], pioche: [[], 'pioche', null],
+    relier: [[], 'relier 0', null], bras: [[], 'relier 1', null], coeur: [[], 'coeur', null],
   },
 };
 for (const [geste, faire] of Object.entries(GESTES)) {
@@ -247,10 +284,11 @@ test('161 (b) : la ligne d\'aide dit le geste attendu et le prix ; rien au repos
   assert.deepEqual([aideOrdre({ arme: 'route', jalons: [] }).annuler, aideOrdre({ arme: 'tenir', jalons: [] }).annuler], [true, false], '[Annuler] sur la ligne de la Route');
 });
 
-test('161 (b) : Tenir, Route ou Lame fermés dans le lieu ne s\'arment pas ; Relier et Cœur, réservés, non plus', () => {
+// (refondu, S1-2c3 : Relier et Cœur s'arment là où leur notion est ouverte. Forme d'avant : jamais, leur règle d'écran n'était pas écrite)
+test('161 (b) : Tenir, Route, Lame, Relier ou Cœur fermés dans le lieu ne s\'arment pas ; Relier et Cœur, réservés et fermés, non plus', () => {
   const b = banc({ notions: ['appel', 'priorite'] });
   for (const nom of ['tenir', 'route', 'lame', 'relier', 'coeur', 'inconnu']) assert.equal(b.ordre(nom), false, nom);
-  const t = banc(); for (const nom of ['relier', 'coeur']) assert.equal(t.ordre(nom), false, nom);
+  const t = banc({ notions: TOUT.filter(n => n !== 'relier' && n !== 'deplacerCoeur') }); for (const nom of ['relier', 'coeur']) assert.equal(t.ordre(nom), false, nom);
   assert.equal(resume(t), 'repos');
 });
 

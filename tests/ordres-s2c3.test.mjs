@@ -1,0 +1,260 @@
+// Sprint S1, lot S1-2, tâche S1-2c3 (décisions 158 b, d, 161 a à e, 164 f et g, 165 et 169 b du cahier du J3) : les cases [Relier] et [Cœur].
+// Le joueur a écrit : « on pose que 2 objectif et on attend, je n'ai pas vu comment intimer une stratégie » ; « plus de control ».
+// - Relier : deux touchers sur ton corps ; le premier bras reste marqué, l'aperçu montre le passage que la règle prendra et sa longueur ;
+//   chaque refus se dit en mots, là où l'on touche ; pendant la pousse, le passage et son avancement ; ouvert, il tient, et l'écran le dit ;
+// - Cœur : les cellules permises s'éclairent, un toucher ouvre l'aperçu avec le prix et la durée, [Confirmer] l'envoie.
+// Avant : ces deux cases n'avaient que leur place (S1-2c1) ; un Relier ne se donnait par aucun geste. Mutations : tools/sondes/mutations-s2c3.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as TEXTES from '../src/interface/textes/ordres.js';
+import { texteGeste, texteRefus } from '../src/interface/textes/ressenti.js';
+import { COMMANDES, RAISONS, CAUSES_RELIER } from '../src/interface/lecteur-trame.js';
+import { apercuRelier, RELIER_MAX } from '../src/interface/relier.js';
+import { refusPoussee, refusTenir, JAMAIS } from '../src/interface/offre.js';
+import { modeleHud, disposition } from '../src/interface/hud.js';
+import { scene } from '../src/interface/lentilles.js';
+import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
+import { versEcran } from '../src/interface/camera.js';
+import { corpsAtteint } from '../src/interface/selection.js';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { banc, resume, TOUT, NU, CORPS_NU } from './aides/ordres-s2c1.mjs';
+import { bancBras, relier, relierPose, mur, DEUX_BRAS, DETACHES, HAUT, BAS, MILIEU } from './aides/relier-s2c3.mjs';
+
+const W = 104, net = t => ((t ?? null) === null ? null : t.replaceAll('\u00a0', ' ').replaceAll('’', '\''));
+const mot = b => net(b.etat().visee?.mot), message = b => b.etat().message?.cle ?? null;
+const modele = (b, o = {}) => modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707, true, false), notions: TOUT, ...o });
+const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
+/** La croix menée à la cellule `c`, par cinq puis par une ; rend le nombre de touches. */
+function mener(b, [x, y]) {
+  let n = 0; if (b.etat().croix === null) { b.touche('KeyC'); n++; }
+  for (let k = 0; k < 200 && (b.etat().croix.x !== x || b.etat().croix.y !== y); k++, n++) {
+    const dx = x - b.etat().croix.x, dy = y - b.etat().croix.y, d = dx !== 0 ? dx : dy;
+    b.touche(`${Math.abs(d) >= 5 ? 'Shift+' : ''}${dx !== 0 ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : dy > 0 ? 'ArrowDown' : 'ArrowUp'}`);
+  }
+  assert.deepEqual(b.etat().croix, { x, y }); return n;
+}
+/** La page dessinée : la scène de la toile, avec l'état du contrôle. */
+const toile = b => scene(b.vue, b.etat(), b.camera, { mesurer: t => 7 * t.length, sortie: {} });
+/** Les étiquettes du ressenti pour les trames `ts` lues à la suite, et les annonces de la dernière. */
+function dit(b, ...ts) {
+  const r = creerRessenti(); let v = null;
+  for (const t of ts) { b.trame(t); v = b.vue; r.trame(v); }
+  return { mots: placerRessenti(r.modele, b.camera, (x, y) => versEcran(b.camera, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length }).etiquettes.map(e => ({ texte: net(e.texte), alerte: e.alerte, genre: e.genre })), carnet: r.annonces().map(a => net(a.texte)), modele: r.modele };
+}
+
+// ---------------------------------------------------------------- la table
+
+test('161 (a) : une case s\'ajoute par une ligne de données — le contrôle et la barre n\'ont de cas ni pour la Route, ni pour Relier ; la Lame, la seule dont la règle précède la barre', () => {
+  for (const f of ['controle.js', 'barre.js']) {
+    const src = readFileSync(new URL(`../src/interface/${f}`, import.meta.url), 'utf8').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).map(l => l.replace(/\s\/\/.*$/, '')).join('\n');
+    const cas = src.match(/'(route|relier|tenir|dabord)'(?= *\?| *\)| *&&| *\|\|)/g) ?? [];
+    assert.deepEqual(cas.filter(c => /route|relier/.test(c)), [], f);
+  }
+});
+
+// ---------------------------------------------------------------- Relier : le geste
+
+test('161 (b), 158 (d) : Relier — deux touchers, à la souris, au doigt, au glisser et au clavier ; un Appel ; l\'ordre vaut une fois', () => {
+  for (const genre of ['souris', 'doigt']) {
+    const b = bancBras({ genre }); assert.ok(b.ordre('relier')); assert.equal(resume(b), 'relier 0');
+    b.clic(HAUT); assert.deepEqual([resume(b), b.soumis, b.etat().jalons], ['relier 1', [], [HAUT]], genre);
+    b.clic(BAS); assert.deepEqual([b.soumis, resume(b)], [[relier(HAUT, BAS)], 'repos'], genre);
+    b.trame(); b.clic(NU); assert.equal(b.soumis[1].ordre, undefined, 'le toucher suivant est un Appel');
+  }
+  // le glisser donne l'ordre armé (161 b) : d'un bras à l'autre, deux bouts d'un seul geste
+  const g = bancBras(); g.ordre('relier'); g.clic(HAUT); g.glisser([56, 52], BAS); assert.deepEqual(g.soumis, [relier(HAUT, BAS)]);
+  // au clavier : R, la croix sur chaque bras, Entrée sur chacun ; R une seconde fois désarme
+  const k = bancBras(); k.touche('KeyR'); assert.equal(resume(k), 'relier 0'); k.touche('KeyR'); assert.equal(resume(k), 'repos'); k.touche('KeyR');
+  mener(k, HAUT); k.touche('Enter'); assert.deepEqual([resume(k), k.soumis], ['relier 1', []]);
+  mener(k, BAS); k.touche('Enter'); assert.deepEqual([k.soumis, resume(k)], [[relier(HAUT, BAS)], 'repos']);
+  // à côté du bras, à l'aimant du doigt : le bras
+  const d = bancBras({ genre: 'doigt' }); d.ordre('relier'); d.clic([70.5, 46.6]).clic([70.5, 59.4]); assert.deepEqual(d.soumis, [relier(HAUT, BAS)]);
+});
+
+test('161 (b), (j) : la ligne d\'aide et la bulle disent le geste, le premier bras marqué, puis le passage et sa longueur, avant le second toucher', () => {
+  const aide = b => net(TEXTES.aideOrdre(b.etat())?.texte);
+  const b = bancBras(); b.ordre('relier');
+  assert.equal(aide(b), 'Relier : touche un premier bras · 1 Appel');
+  b.survol(HAUT); assert.equal(mot(b), 'Premier bras'); assert.deepEqual([b.etat().visee.x, b.etat().visee.y, b.etat().visee.refus], [...HAUT, false]);
+  b.clic(HAUT); assert.equal(aide(b), 'Premier bras marqué : touche le second · 1 Appel');
+  b.survol(BAS); assert.equal(mot(b), 'Relier · 14 cellules');
+  assert.deepEqual(b.etat().visee.chemin, apercuRelier(b.vue, HAUT, BAS).chemin, 'le passage que la règle prendra');
+  // la toile : le premier bras marqué, le passage en pointillés jusqu'au second
+  const s = toile(b).ordres, p = b.ecran(HAUT);
+  assert.deepEqual(s.jalons.map(j => [j.rang, j.genre]), [[1, 'pose'], [2, 'vise']]); assert.ok(Math.hypot(s.jalons[0].x - p.x, s.jalons[0].y - p.y) < 1);
+  assert.deepEqual(s.chemins.map(c => [c.genre, c.n]), [['esquisse', 16]]); assert.equal(net(s.bulle.texte), 'Relier · 14 cellules');
+  // hors du second bras, le premier reste marqué
+  b.survol([90, 52]); assert.deepEqual(toile(b).ordres.jalons.map(j => [j.rang, j.genre]), [[1, 'pose']]);
+  for (const t of [aide(b), 'Premier bras', 'Relier · 14 cellules', net(TEXTES.bulleRelier(1))]) conforme(t);
+  assert.equal(net(TEXTES.bulleRelier(1)), 'Relier · 1 cellule');
+});
+
+test('158 (d) : chaque refus en mots, là où l\'on touche — deux bras différents, un mur, trop loin et le nombre, déjà reliés de près, deux bras détachés ; l\'ordre reste armé, le premier bras aussi', () => {
+  const C = CAUSES_RELIER, cas = [
+    [C.bras, {}, HAUT, [72, 45], 'Choisis deux bras différents'],
+    [C.mur, { etrangers: mur() }, HAUT, BAS, 'Un mur : aucun passage entre ces deux bras'],
+    [C.loin, { etrangers: mur(DEUX_BRAS, 57) }, HAUT, BAS, null],
+    [C.pres, {}, [56, 45], HAUT, 'Ces deux bras sont déjà reliés de près'],
+    [C.detache, { corps: DETACHES }, HAUT, BAS, 'Ces deux bras ne tiennent plus à ton cœur'],
+  ];
+  for (const genre of ['souris', 'doigt', 'croix']) for (const [cause, monde, a, z, phrase] of cas) {
+    const b = bancBras({ genre: genre === 'croix' ? 'souris' : genre, monde }), vu = `cause ${cause} (${genre})`; b.ordre('relier');
+    const donner = c => { if (genre === 'croix') { mener(b, c); b.touche('Enter'); } else b.clic(c); };
+    donner(a); assert.equal(resume(b), 'relier 1', vu); donner(z);
+    const n = apercuRelier(b.vue, a, z), texte = phrase ?? `Trop loin : ${n.cellules} cellules, ${RELIER_MAX} au plus`;
+    assert.equal(n.refus.cause, cause, vu); if (phrase === null) assert.ok(n.cellules > RELIER_MAX, vu);
+    assert.deepEqual([b.soumis, resume(b), b.etat().jalons, message(b)], [[], 'relier 1', [a], 'relier'], vu);
+    assert.deepEqual([mot(b), b.etat().visee.refus, b.etat().visee.x, b.etat().visee.y], [texte, true, ...z], vu);
+    assert.equal(net(b.ligne()), `${texte}.`, vu); assert.equal(modele(b).refusMuet, true, 'la bulle le dit déjà : la ligne du haut le garde à qui n\'écoute que l\'écran');
+    conforme(texte);
+  }
+});
+
+test('166 (a), (b) : Relier ne vise que ton corps — le sol, un mur, un flocon, une rivale le disent, et rien n\'est marqué', () => {
+  for (const [c, cle] of [[NU, 'relierCorps'], [MILIEU, 'relierCorps']]) { const b = bancBras(); b.ordre('relier'); b.clic(c); assert.deepEqual([b.soumis, resume(b), message(b), mot(b)], [[], 'relier 0', cle, 'Rien à relier ici']); }
+  assert.equal(net(texteGeste({ cle: 'relierCorps' })), 'Relier vise ton corps : touche un de tes bras.');
+  const r = banc(); r.ordre('relier'); r.clic([78, 70]); assert.deepEqual([r.soumis, resume(r), message(r)], [[], 'relier 0', 'rivale']); assert.equal(mot(r), 'C\'est Azur : touche un de tes bras');
+  assert.equal(net(r.ligne()), 'C\'est Azur : touche un de tes bras.');
+});
+
+test('155 (b) : le premier bras marqué ne se perd pas sans un mot — la case, [Appel], Échap ou une autre case le disent ; mort pendant la visée, il s\'oublie et l\'ordre reste armé', () => {
+  for (const [faire, apres] of [[b => b.ordre('relier'), 'repos'], [b => b.ordre('appel'), 'repos'], [b => b.touche('Escape'), 'repos'], [b => b.ordre('tenir'), 'tenir'], [b => b.ctl.bouton('annulerOrdre'), 'repos']]) {
+    const b = bancBras(); b.ordre('relier'); b.clic(HAUT); faire(b); assert.deepEqual([b.soumis, resume(b), message(b)], [[], apres, 'relierRange'], String(faire));
+  }
+  assert.equal(net(texteGeste({ cle: 'relierRange' })), 'Relier annulé : rien n\'est parti.');
+  // Retour arrière reprend le premier bras, comme un jalon
+  const r = bancBras(); r.ordre('relier'); r.clic(HAUT); assert.equal(r.touche('Backspace'), true); assert.deepEqual([resume(r), message(r)], ['relier 0', null]);
+  const b = bancBras(); b.ordre('relier'); b.clic(HAUT); b.trame({ corps: DEUX_BRAS.filter(([x, y]) => !(y === 45 && x > 62)) });
+  assert.deepEqual([resume(b), message(b)], ['relier 0', 'relierPerdu']); assert.equal(net(texteGeste({ cle: 'relierPerdu' })), 'Ton premier bras n\'est plus là : touches-en un autre.');
+  b.trame(); b.clic(HAUT).clic(BAS); assert.deepEqual(b.soumis, [relier(HAUT, BAS)]);
+});
+
+test('161 (c), (g) : un Relier sans Appel libre — la question ; l\'épingle choisie se lève et le Relier part au jeton rendu ; un jeton libéré le fait partir ; Échap garde le premier bras', () => {
+  const epingles = [{ numero: 3, x: 40, y: 30, t0: 100 }], ouvrir = () => { const b = bancBras({ monde: { jetons: { libres: 0 }, epingles } }); b.ordre('relier'); b.clic(HAUT).clic(BAS); assert.deepEqual([resume(b), b.soumis], ['question', []]); return b; };
+  let b = ouvrir(); b.clic([40, 30]); assert.deepEqual(b.soumis, [{ type: 'rappeler', epingle: 3 }], 'remplacer ne pose pas de Relier (158 d)'); assert.equal(message(b), 'appelDu');
+  b.trame({ jetons: { libres: 0 }, epingles: [] }); b.trame({ jetons: { libres: 1 }, epingles: [] }, null, 60); assert.deepEqual(b.soumis[1], relier(HAUT, BAS));
+  b = ouvrir(); b.trame({ jetons: { libres: 1 } }); assert.deepEqual(b.soumis, [relier(HAUT, BAS)]); assert.deepEqual([resume(b), message(b)], ['repos', 'ordreServi']);
+  b = ouvrir(); b.touche('Escape'); assert.deepEqual([resume(b), b.etat().jalons, message(b)], ['relier 1', [HAUT], 'relierGarde']);
+  assert.equal(net(texteGeste({ cle: 'relierGarde' })), 'Aucune épingle remplacée : ton premier bras reste marqué, touche le second.');
+  b = ouvrir(); b.clic([20, 30]); assert.deepEqual([resume(b), message(b)], ['relier 1', 'relierGarde'], 'le sol touché aussi');
+});
+
+test('155 (d), 158 (d) : le Relier refusé par la règle après coup dit la même cause que l\'aperçu, non celle de Tenir', () => {
+  const refuse = (raison, a3) => { const b = bancBras(); b.ordre('relier'); b.clic(HAUT).clic(BAS); b.trame({ evenements: [{ type: 'refus', a1: COMMANDES.appeler, a2: raison, a3 }] }); return net(b.ligne()); };
+  assert.equal(refuse(RAISONS.ordreInvalide, 1 + 16 * CAUSES_RELIER.mur), 'Un mur : aucun passage entre ces deux bras.');
+  assert.equal(refuse(RAISONS.ordreInvalide, 1 + 16 * CAUSES_RELIER.pres), 'Ces deux bras sont déjà reliés de près.');
+  assert.equal(refuse(RAISONS.jalonHorsDePortee, 27), 'Trop loin : 27 cellules, 20 au plus.');
+  // un Tenir ou une Route refusés gardent leur phrase
+  const b = banc(); b.ordre('tenir'); b.clic(CORPS_NU); b.trame({ evenements: [{ type: 'refus', a1: COMMANDES.appeler, a2: RAISONS.ordreInvalide, a3: 1 }] });
+  assert.equal(net(b.ligne()), net(texteRefus(COMMANDES.appeler, RAISONS.ordreInvalide)));
+});
+
+// ---------------------------------------------------------------- Relier : le passage qui se pousse, puis qui tient
+
+test('161 (c), 164 (f) : posé, le passage se voit entier avec ce qui est fait — les cellules poussées en plein, le reste en pointillés ; parti, il se dessine dès l\'image qui suit', () => {
+  const b = bancBras(); b.ordre('relier'); b.clic(HAUT).clic(BAS);
+  let s = toile(b).ordres; assert.deepEqual(s.chemins.map(c => [c.genre, c.n]), [['attendue', 16]], 'il part : son chemin');
+  assert.equal(toile(b).attendus.length, 1, 'et son épingle, au premier bout');
+  const pose = (o = {}) => { const q = bancBras(), { corps, epingles, s1, chemin, n } = relierPose({ vue: q.vue, ...o }); q.trame({ corps, epingles, s1 }); return { q, chemin, n, c: toile(q).ordres.chemins }; };
+  // cinq cellules sur quatorze : deux depuis un bout et trois depuis l'autre
+  const p = pose({ poussees: 5 });
+  assert.deepEqual(p.c.map(c => [c.genre, c.n]), [['passage', 16], ['pousse', 4], ['pousse', 3]]);
+  const xy = (q, i) => q.ecran([i % W, (i - (i % W)) / W]), la = xy(p.q, p.chemin[0]);
+  assert.ok(Math.hypot(p.c[1].xs[0] - la.x, p.c[1].ys[0] - la.y) < 1, 'la première pousse part du premier bras');
+  // ouvert : un seul trait plein ; deux cellules mortes au milieu se voient
+  assert.deepEqual(pose({ manquent: [], tenu: 1 }).c.map(c => [c.genre, c.n]), [['ouvert', 16]]);
+  assert.deepEqual(pose({ manquent: [7, 8], tenu: 1 }).c.map(c => [c.genre, c.n]), [['passage', 16], ['ouvert', 7], ['ouvert', 7]]);
+});
+
+test('158 (d), 164 (f), 165 : le mot de l\'épingle — « 8 cellules sur 14 », puis « passage ouvert », puis « passage ouvert · 2 cellules repoussent » ; jamais « en attente » une fois ouvert', () => {
+  const b = bancBras(), service = o => dit(b, relierPose({ vue: bancBras().vue, ...o })).mots.filter(e => e.genre === 'service').map(e => e.texte);
+  assert.deepEqual(service({ poussees: 8 }), ['8 cellules sur 14']); assert.deepEqual(service({ poussees: 0 }), ['0 cellule sur 14']);
+  assert.deepEqual(service({ manquent: [], tenu: 1 }), ['passage ouvert']);
+  assert.deepEqual(service({ manquent: [7, 8], tenu: 1 }), ['passage ouvert · 2 cellules repoussent']); assert.deepEqual(service({ manquent: [7], tenu: 1 }), ['passage ouvert · 1 cellule repousse']);
+  // à côté d'un autre Appel qui attend, chacun porte son numéro
+  const p = relierPose({ vue: b.vue, manquent: [], tenu: 1 }); p.epingles.push({ numero: 9, x: 30, y: 84, t0: 200 }); p.s1.ordres[1] = [2, 0, 0, 0, 0, 1, 1];
+  const mots = dit(b, p).mots.filter(e => e.genre === 'service').map(e => e.texte); assert.deepEqual(mots.sort(), ['1 · passage ouvert', '2 · en attente']);
+});
+
+test('164 (f) : le passage ouvert se dit une fois, 3 s sur la carte et au carnet — « il tient tant que cet Appel y reste » ; la feuille le redit, et l\'avancement ; jamais « boucle fermée »', () => {
+  const b = bancBras(), p = relierPose({ vue: b.vue, manquent: [], tenu: 1 }), milieu = p.chemin[p.chemin.length >> 1];
+  const phrase = 'Passage ouvert : il tient tant que cet Appel y reste';
+  const d = dit(b, relierPose({ vue: bancBras().vue, poussees: 13 }), { ...p, evenements: [{ type: 'relie', a1: 5, a2: 1, a3: milieu }] });
+  assert.deepEqual(d.mots.filter(e => e.genre === 'paree').map(e => [e.texte, e.alerte]), [[phrase, false]]); assert.deepEqual(d.carnet, [`${phrase}.`]);
+  const feuille = o => { const q = bancBras(), t = relierPose({ vue: q.vue, ...o }); q.trame(t); q.clicEn({ x: q.ecran(t.epingles[0].x !== undefined ? [t.epingles[0].x, t.epingles[0].y] : HAUT).x, y: q.ecran([t.epingles[0].x, t.epingles[0].y]).y }); assert.equal(q.etat().feuille?.genre, 'epingle'); const f = modele(q).feuille; return { q, vu: f.vu.map(net), pourquoi: f.pourquoi.map(net), decisions: f.decisions.map(x => x.nom), f }; };
+  let f = feuille({ poussees: 8 }); assert.match(f.vu[0], /^Relier : 8 cellules sur 14 · âge /); assert.ok(f.decisions.includes('lever')); assert.ok(!f.decisions.includes('tenir'), 'un Relier tient déjà son passage');
+  f = feuille({ manquent: [], tenu: 1 }); assert.match(f.vu[0], /^Relier : passage ouvert · âge /); assert.ok(f.pourquoi.includes(`${phrase}.`), JSON.stringify(f.pourquoi));
+  f = feuille({ manquent: [7, 8], tenu: 1 }); assert.match(f.vu[0], /^Relier : passage ouvert · 2 cellules repoussent · âge /);
+  for (const t of [...f.vu, ...f.pourquoi, phrase, ...d.carnet]) { assert.doesNotMatch(t, /boucle fermée/i); conforme(t); }
+});
+
+test('157 (h), 164 (f) : l\'Appel d\'un Relier se compte et se remplace comme les autres — la question le nomme, [Lever] le rend', () => {
+  const b = bancBras(), p = relierPose({ vue: b.vue, manquent: [], tenu: 1 }); b.trame({ ...p, jetons: { libres: 0 } }); b.glisser([52, 46], NU);
+  assert.equal(resume(b), 'question'); const q = modele(b).question.epingles.map(e => net(e.texte)); assert.equal(q.length, 1); assert.match(q[0], /^Cible 1 : ton passage/, q[0]);
+  b.ctl.bouton('remplacer', 5); assert.deepEqual(b.soumis, [{ type: 'remplacer', epingle: 5, x: NU[0], y: NU[1] }]);
+  const l = bancBras(); l.trame(p); l.clic([p.epingles[0].x, p.epingles[0].y]); l.ctl.bouton('lever'); assert.deepEqual(l.soumis, [{ type: 'rappeler', epingle: 5 }]);
+});
+
+test('165 : une Poussée vers un passage ouvert et plein ne pousserait rien — grisée, elle dit pourquoi ; ses cellules qui repoussent, ou un passage qui se pousse, la prennent', () => {
+  const cas = o => { const b = bancBras({ monde: { coeurs: [{ x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] }] } }), p = relierPose({ vue: b.vue, ...o }); b.trame(p); return { b, p, refus: refusPoussee(b.vue, 5) }; };
+  assert.equal(cas({ poussees: 6 }).refus, 0); assert.equal(cas({ manquent: [7], tenu: 1 }).refus, 0);
+  const { b, p, refus } = cas({ manquent: [], tenu: 1 }); assert.ok(refus > 0); assert.equal(net(texteRefus(COMMANDES.pousser, refus)), 'Ce passage est déjà ouvert et plein, rien n\'y pousserait.');
+  b.clic([p.epingles[0].x, p.epingles[0].y]); const f = modele(b).feuille, d = f.decisions.find(x => x.nom === 'poussee');
+  assert.equal(d?.inactif, true); assert.ok(f.pourquoi.map(net).includes('Poussée : ce passage est déjà ouvert et plein, rien n\'y pousserait.'), JSON.stringify(f.pourquoi));
+  assert.equal(b.ctl.bouton('poussee'), false); assert.deepEqual([b.lances, b.soumis], [[], []]); assert.match(net(b.ligne()), /^Ce passage est déjà ouvert et plein/);
+  assert.equal(refusTenir(b.vue, 5), JAMAIS, 'Tenir n\'a pas de sens sur un passage qui tient');
+});
+
+test('165 : la chute d\'un Relier dit sa cause, à sa place et au carnet — un bras mort, plus de chemin libre, trop long — et que l\'Appel est libre', () => {
+  const C = CAUSES_RELIER;
+  for (const [cause, raison] of [[C.bras, 'un de ses deux bras est mort'], [C.mur, 'plus aucun chemin libre entre tes deux bras'], [C.loin, 'il faudrait plus de 20 cellules pour le refaire']]) {
+    const b = bancBras(), p = relierPose({ vue: b.vue, poussees: 6 }), d = dit(b, p, { evenements: [{ type: 'relierTombe', a1: 5, a2: cause, a3: p.chemin[8] }] });
+    assert.deepEqual(d.mots.filter(e => e.genre === 'rupture').map(e => [e.texte, e.alerte]), [['Passage perdu ici', true]]);
+    assert.deepEqual(d.carnet, [`Passage perdu : ${raison}. Ton Appel est libre.`]); conforme(d.carnet[0]);
+  }
+});
+
+// ---------------------------------------------------------------- Cœur
+
+test('161 (b), 158 (d) : Cœur armé — la ligne dit le geste et le prix, les cellules que ton cœur atteint s\'éclairent, un toucher ouvre l\'aperçu, [Confirmer] l\'envoie', () => {
+  for (const genre of ['souris', 'doigt', 'croix']) {
+    const b = bancBras({ genre: genre === 'croix' ? 'souris' : genre }); assert.equal(toile(b).ordres.eclairees, null);
+    assert.ok(b.ordre('coeur')); assert.equal(net(TEXTES.aideOrdre(b.etat()).texte), 'Cœur : touche une cellule éclairée de ton corps · 2 S par pas, gratuit s\'il a faim');
+    // les cellules éclairées sont celles que la commande accepte : tout le corps que le cœur atteint, et lui seul
+    const E = toile(b).ordres.eclairees, sien = corpsAtteint(b.vue, 52 * W + 52); assert.equal(E.n, DEUX_BRAS.filter(([x, y]) => sien(y * W + x)).filter((c, k, l) => l.findIndex(d => d[0] === c[0] && d[1] === c[1]) === k).length, genre);
+    if (genre === 'souris') { b.survol(HAUT); assert.equal(mot(b), 'Ton cœur ici'); }
+    if (genre === 'croix') { mener(b, HAUT); b.touche('Enter'); } else b.clic(HAUT);
+    assert.deepEqual([b.lances, b.soumis, resume(b)], [[{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }], [], 'apercu + feuille coeur'], genre);
+    assert.ok(b.ctl.bouton('confirmer')); assert.deepEqual([b.soumis, resume(b)], [[{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }], 'repos'], genre);
+  }
+});
+
+test('165, 169 (b) : la feuille de l\'aperçu dit le prix et la durée — « gratuit, environ 2 min 40 », « 6 S, 3 s »', () => {
+  const acte = (pas, rythme, cout) => { const b = bancBras(); b.ordre('coeur'); b.clic(HAUT); b.trame({ j3: { apercuActe: [COMMANDES.deplacerCoeur, HAUT[1] * W + HAUT[0], pas, 0, 1, rythme, cout, 0] } }); return modele(b).feuille.pourquoi.map(net).find(t => /^Déplacement/.test(t)); };
+  assert.match(acte(27, 60, 0), /27 pas · gratuit, environ 2 min 40/); assert.match(acte(3, 10, 6000), /3 pas · 6 S, 3 s/);
+});
+
+test('161 (b), 164 (h) : hors de ce que ton cœur atteint — le sol, une part détachée, Azur — la cause se dit là où l\'on touche, l\'ordre reste armé', () => {
+  for (const [monde, c] of [[{}, NU], [{ corps: DETACHES }, HAUT]]) {
+    const b = bancBras({ monde }); b.ordre('coeur'); b.clic(c);
+    assert.deepEqual([b.lances, resume(b), message(b), mot(b), b.etat().visee.refus], [[], 'coeur', 'coeurCorps', 'Ton cœur ne va pas ici', true], JSON.stringify(c));
+  }
+  assert.equal(net(texteGeste({ cle: 'coeurCorps' })), 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.');
+  const r = banc(); r.ordre('coeur'); r.clic([78, 70]); assert.deepEqual([r.lances, resume(r), message(r)], [[], 'coeur', 'rivale']); assert.equal(mot(r), 'C\'est Azur : touche une cellule éclairée');
+  conforme(texteGeste({ cle: 'coeurCorps' })); conforme(mot(r));
+});
+
+test('157 (m) : deux cœurs — Cœur prend celui dont le corps contient la cellule, le plus proche ; jamais le second cœur né d\'une coupe', () => {
+  const deux = [{ x: 52, y: 45, tresor: [30, 0, 0], plafond: [60, 0, 0] }, { x: 52, y: 60, tresor: [30, 0, 0], plafond: [60, 0, 0] }];
+  for (const [c, rang] of [[HAUT, 0], [BAS, 1]]) { const b = bancBras({ monde: { coeurs: deux } }); b.ordre('coeur'); b.clic(c); assert.equal(b.lances[0]?.coeur, rang, JSON.stringify(c)); }
+  const b = bancBras({ monde: { corps: DETACHES, coeurs: [{ x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] }, { x: 72, y: 45, tresor: [1, 0, 0], plafond: [60, 0, 0], provisoire: true }] } });
+  b.ordre('coeur'); b.clic(HAUT); assert.deepEqual([b.lances, message(b)], [[], 'coeurCorps']);
+});
+
+test('161 (e), (j) : ni « 1 Appel » ni un début de ligne par « · » ne se coupe dans les aides neuves ; [Annuler] reste à la Route ; tous les textes neufs sont du lexique', () => {
+  for (const [arme, jalons] of [['relier', []], ['relier', [HAUT]], ['coeur', []]]) {
+    const a = TEXTES.aideOrdre({ arme, lame: false, jalons }); assert.equal(a.annuler, false, arme); assert.doesNotMatch(a.texte, / ·/, arme); if (arme === 'relier') assert.match(a.texte, /1\u00a0Appel/); conforme(a.texte);
+  }
+  for (const t of TEXTES.tousLesTextesDOrdre()) conforme(t);
+});

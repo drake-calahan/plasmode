@@ -13,8 +13,8 @@ const DELTA = { numero: 9, t: 'delta', cellules: [[64, 50], [65, 50], [66, 51], 
 export const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(64, 50, 66, 50), ...segment(64, 54, 66, 54), [66, 51], [66, 53]];
 export const AZUR = [...segment(72, 70, 84, 70)].map(([x, y]) => [x, y, 2]);
 export const COEUR = { x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] };
-/** Toutes les notions d'ordre, comme à La lampe. */
-export const TOUT = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir', 'route', 'deplacerCoeur']);
+/** Toutes les notions d'ordre, comme à La lampe : la barre pleine, sept cases. (Refondu, S1-2c3 : 'relier' ouvert, sa case est écrite. Forme d'avant : sans lui) */
+export const TOUT = Object.freeze(['appel', 'cran', 'poussee', 'rendre', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir', 'route', 'relier', 'deplacerCoeur']);
 export const PIOCHE_OUVERTE = [1, 4, 0, 1, 0, 1, 2, 0, 2, 0, 0, 3, 1, 0, -1, 0, 0, -1, -1, -1];
 /** Les points du lieu : une épingle posée sur le sol, le bout du bras, un flocon tenu, une tache, le sol nu. */
 export const EPINGLE = [60, 40], DEPART = [56, 52], FLOCON = [69, 52], TACHE = [72, 30], NU = [40, 30], CORPS_NU = [60, 52], VIDE_GLISSE = [30, 40];
@@ -80,7 +80,7 @@ export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 8
 export function resume(b) {
   const e = b.etat(), l = [];
   if (e.pioche) l.push('pioche'); if (e.loupe) l.push('loupe'); if (e.question) l.push('question'); if (e.fantome) l.push('apercu'); if (e.lame) l.push('lame');
-  if (e.arme) l.push(e.arme === 'route' ? `route ${e.jalons.length}` : e.arme);
+  if (e.arme) l.push(e.arme === 'route' || e.arme === 'relier' ? `${e.arme} ${e.jalons.length}` : e.arme);
   if (e.feuille) l.push(`feuille ${e.feuille.genre}`);
   return l.length > 0 ? l.join(' + ') : 'repos';
 }
@@ -96,6 +96,10 @@ export const ETATS = Object.freeze({
   tenir: () => { const b = banc(); assert.ok(b.ordre('tenir')); assert.equal(resume(b), 'tenir'); return b; },
   dabord: () => { const b = banc(); assert.ok(b.ordre('dabord')); assert.equal(resume(b), 'dabord'); return b; },
   route: () => { const b = banc(); assert.ok(b.ordre('route')); assert.equal(resume(b), 'route 0'); return b; },
+  // (S1-2c3) Relier armé, puis son premier bras marqué ; Cœur armé
+  relier: () => { const b = banc(); assert.ok(b.ordre('relier')); assert.equal(resume(b), 'relier 0'); return b; },
+  bras: () => { const b = banc(); b.ordre('relier'); b.clic(CORPS_NU); assert.equal(resume(b), 'relier 1'); assert.deepEqual(b.soumis, []); return b; },
+  coeur: () => { const b = banc(); assert.ok(b.ordre('coeur')); assert.equal(resume(b), 'coeur'); return b; },
   jalons: () => { const b = banc(); b.ordre('route'); b.clic(JALONS[0]).clic(JALONS[1]); assert.equal(resume(b), 'route 2'); assert.deepEqual(b.soumis, []); return b; },
   pioche: () => { const b = banc(); b.trame({}, PIOCHE_OUVERTE); assert.equal(resume(b), 'pioche'); return b; },
 });
