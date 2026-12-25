@@ -200,9 +200,13 @@ test('J2-43 b : coeurIrait n\'alloue rien, même jamais optimisée ; le témoin,
     avancerPartie(P, 1980, { auDela: true });
     const org = monde.organismes[1], H = org.etat.coeurs[0];
     const mesurer = async f => { for (let a = 0; a < 3000; a++) f(); return (await compterRamassages(f, 5000)).nouveaux; };
-    console.log(JSON.stringify({ irait: coeurIrait(monde, org, H), coeurIrait: await mesurer(() => coeurIrait(monde, org, H)), temoin: await mesurer(() => temoin(org)) }));`;
+    const r = { irait: coeurIrait(monde, org, H), coeurIrait: await mesurer(() => coeurIrait(monde, org, H)), temoin: await mesurer(() => temoin(org)) };
+    org.etat.baryPoids = org.etat.baryX = org.etat.baryY = 0;
+    r.sansAbsorption = coeurIrait(monde, org, H);
+    console.log(JSON.stringify(r));`;
   const [m] = lignesJson(lancer(['--input-type=module', '-e', code], ['--expose-gc', '--allow-natives-syntax']).stdout);
   assert.equal(m.irait, true, 'au tic 1 980 toutes ses conditions sont évaluées et tenues');
+  assert.equal(m.sansAbsorption, false, 'un corps qui n\'absorbe pas ne marche pas, sans que son poids soit lu');
   assert.ok(m.temoin >= 16 * 5000, `le témoin : ${m.temoin} octets pour 5 000 appels`);
   assert.ok(m.coeurIrait < 5000, `coeurIrait : ${m.coeurIrait} octets pour 5 000 appels (moins d'un par appel attendu)`);
 });
