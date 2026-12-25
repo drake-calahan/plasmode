@@ -2862,13 +2862,15 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
 // (corrections de S1-1f, m6) la place ouverte en bas, `ouvert` (le panneau Pouls, ou la feuille ; null sans elle), les panneaux du haut à leur taille vraie ; une liste reprise, ses places refaites quand la disposition change
 // (S1-2c2, 164 h) la rangée des puces d'une feuille ouverte, tant qu'elle en a
 function zonesBulle(d, fantome, refus, ouvert, t, haut, puces) {
-  const z = t.zonesBulle ??= { d: null, liste: [null, null, null, null, null, null, null], fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
+  const z = t.zonesBulle ??= { d: null, liste: Array(10).fill(null), fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; z.refus = placeRefus(d, d.largeur); }
   if (fantome) zoneFantome(d, z.fantome);   // (S1-2c2) sa hauteur suit son texte
   if (d.panneaux && !d.portrait) z.refus.y = haut;
   z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null; z.liste[2] = ouvert;
   // (corrections de S1-1f, m6) l'Objectif, la Menace et l'Économie tels qu'ils sont à l'écran (d.vraies, mesurés par ecran-j2.js)
   const v = d.vraies ?? null; z.liste[3] = v && v.objectif; z.liste[4] = v && v.menace; z.liste[5] = v && v.economie; z.liste[6] = puces ? d.places.puces : null;
+  // (S1-2c3, 161 h) au portrait, les étages du haut : le revenu, le trésor et l'état du cœur (l'Objectif est déjà une place de PLACES_BULLE)
+  const P = d.portrait ? d.places : null; z.liste[7] = P && P.addition; z.liste[8] = P && P.tresor; z.liste[9] = P && P.alterne;
   return z.liste;
 }
 const AUCUNE_PUCE = Object.freeze([]);
@@ -2958,7 +2960,9 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
-  m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0)) : null;
+  // (S1-2c3, 161 h) une proposition (sa case ou son bouton) se montre aussi au portrait, que la grammaire d'U1 n'a pas
+  const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
+  m.bulle = bulle && (d.u1 === true || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0)) : null;
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
