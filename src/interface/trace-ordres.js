@@ -151,6 +151,22 @@ export function cederBulle(o, E, camera, eviter = JALONS_VIDES) {
   const y = B.y, yp = o.yVise; B.y = Math.round(2 * yp - y) | 0;
   if (B.y - B.h / 2 < BORD_BULLE || B.y + B.h / 2 > camera.hauteurEcran - BORD_BULLE || coupent(B, E) || sousPanneau(B, eviter)) B.y = y;
 }
+/**
+ * (161 i, S1-2c3) Ni sous l'anneau et la plaque d'une menace (`M` : scene().menaces, leurs `zone`), tracés sur une toile au-dessus de la sienne :
+ * viser le bras que le scalpel va couper est le geste que l'écran propose. Elle se pose contre la zone, du côté du point visé le plus proche.
+ */
+export function cederMenaces(o, M, E, camera, eviter = JALONS_VIDES) {
+  const B = o.bulle;
+  if (B === null) return;
+  for (let k = 0; k < M.length; k++) {
+    const Z = M[k].zone, y = B.y;
+    if (!coupent(B, Z)) continue;
+    const dessus = Math.floor(Z.y - (Z.h + B.h) / 2 - BORD_BULLE) | 0, dessous = Math.ceil(Z.y + (Z.h + B.h) / 2 + BORD_BULLE) | 0, premier = o.yVise - dessus <= dessous - o.yVise;
+    B.y = premier ? dessus : dessous; if (libre(B, E, camera, eviter)) continue;
+    B.y = premier ? dessous : dessus; if (!libre(B, E, camera, eviter)) B.y = y;
+  }
+}
+const libre = (B, E, camera, eviter) => B.y - B.h / 2 >= BORD_BULLE && B.y + B.h / 2 <= camera.hauteurEcran - BORD_BULLE && (E === null || E.cachee || !coupent(B, E)) && !sousPanneau(B, eviter);
 function sousPanneau(B, Q) {
   for (let k = 0; k < Q.length; k++) { const q = Q[k]; if (Math.abs(2 * (B.x - q.x) - q.l) < B.l + q.l && Math.abs(2 * (B.y - q.y) - q.h) < B.h + q.h) return true; }
   return false;
