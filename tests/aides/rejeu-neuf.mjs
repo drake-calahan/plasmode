@@ -2,7 +2,7 @@
 // tics (tests/donnees/neuf-d-contact-13.json et -14.json), sur le lieu livré. Décision 163 du cahier du J3 (§ 0.45, critère 163-5).
 // Sous la règle d'avant (793778c), chaque cellule du rejeu est celle de son écran ; une règle qui change la partie la fait diverger après.
 // (décision 172) `joueur: 'e'` : celles du cinquième (docs/v2/s1/neuf-s1-1-e.md), graines 21 et 22, neuf-e-contact-21.json et -22.json ; sur la
-// règle de 0686d939, ses 800 relevés d'écran se rejouent sans un écart de cellule.
+// règle de 0686d939, ses 800 relevés d'écran se rejouent sans un écart de cellule. Le tic T de son écran est celui d'une partie à m.tic = T + 1.
 import { readFileSync } from 'node:fs';
 import { creerPartie, avancerPartie, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';

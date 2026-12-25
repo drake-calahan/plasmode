@@ -6,7 +6,8 @@
 // témoin reçoit l'acte ; l'acte ne repart pas de la partie ; le témoin mal compté dans la progression ; il joue plus d'un tic par appel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avancer, soumettre } from '../src/logique/monde.js';
+import { A_LA_DEMANDE, avancer, soumettre } from '../src/logique/monde.js';
+import { TYPE_MORSURE } from '../src/logique/intention.js';
 import { avancerPartie, copierDans, creerJumelle, empreintePartie, mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { ecrireFantome, lancerFantome, annulerFantome, avancerFantome, resultatFantome, FANTOME } from '../src/jeu/fantome.js';
 import { creerLecteur, AF_MEURENT } from '../src/interface/lecteur-trame.js';
@@ -27,7 +28,7 @@ test('172-2 : ses treize coupes, graines 21 et 22 — les cellules « à toi » 
   const vus = []; let aveugles = 0;
   for (const graine of [21, 22]) {
     let A = null, B = null, lecteur = creerLecteur();
-    rejouerNeuf(graine, { joueur: 'e', fin: graine === 21 ? 3931 : 2921, avant(c, m, P) {
+    rejouerNeuf(graine, { joueur: 'e', fin: graine === 21 ? 3932 : 2922, avant(c, m, P) {
       if (c.type !== 'couper') return;
       if (A === null) { A = creerJumelle(P); B = creerJumelle(P); }
       const avant = Uint8Array.from(m.proprio), avec = jouer(P, A, c), sans = jouer(P, B, null);
@@ -41,7 +42,7 @@ test('172-2 : ses treize coupes, graines 21 et 22 — les cellules « à toi » 
       ecrireFantome(P, F); const t = prendreTrame(P), v = lecteur.lire(t.buffer);
       assert.equal(v.additionFantome[AF_MEURENT], R.morts.length);
       if (toi.length === 0) assert.doesNotMatch(texteFantome(v, c), /à toi/, `graine ${graine}, tic ${m.tic}`);
-      rendreTrame(P, t.buffer); annulerFantome(F); vus.push(m.tic);
+      rendreTrame(P, t.buffer); annulerFantome(F); vus.push(m.tic - 1);
     } });
   }
   assert.deepEqual(vus, [1870, 2140, 2620, 2800, 3510, 3930, 1160, 1320, 1760, 2160, 2310, 2770, 2920]);
@@ -72,6 +73,27 @@ test('172 (c) 1 : une coupe dans ton corps — morts, chutes, termes et Humeur s
     assert.deepEqual(seul.change, seul.addition);
     annulerFantome(F);
   }
+});
+
+test('172 (c) 1 : une Morsure ajoutée à une autre — le S annoncé à 15 s est ce que celle-ci prend, pas ce que l\'autre aurait pris sans elle', () => {
+  let A = null, B = null, vues = 0, parts = 0;
+  // comme l'aperçu : les rivales n'y décident rien de neuf
+  const jumelle = P => { const J = creerJumelle(P); for (const e of J.monde.etapes) if (e.nom === 'rivales') { e.periode = A_LA_DEMANDE; e.phase = -1; } return J; };
+  const prendre = (P, J, c) => { copierDans(J, P); const m = J.monde, p0 = m.organismes[1].etatJ2.evolution.morsure; if (c !== null) soumettre(m, { ...c, org: 1 }); for (let t = 0; t < FANTOME.prise; t++) { avancer(m); m.evenements.length = 0; } return m.organismes[1].etatJ2.evolution.morsure - p0; };
+  // à ses coupes données pendant qu'une Morsure mord, une seconde Morsure : là où son corps touche Azur, au plus loin de la première
+  rejouerNeuf(21, { joueur: 'e', fin: 3512, avant(ordre, m, P) {
+    const L = m.L, I = m.organismes[1].etat.intentions.find(e => e.type === TYPE_MORSURE);
+    if (ordre.type !== 'couper' || I === undefined || !m.organismes[1].etat.jetons.some(j => j.etat === 0)) return;
+    const loin = i => Math.hypot(i % L - I.x, Math.floor(i / L) - I.y), l = [];
+    for (let i = 0; i < m.N; i++) if (m.proprio[i] === 2 && m.voisin.some(d => m.proprio[i + d] === 1)) l.push(i);
+    const i = l.sort((a, b) => loin(b) - loin(a))[0], c = { type: 'mordre', cible: 2, x: i % L, y: Math.floor(i / L) };
+    if (A === null) { A = jumelle(P); B = jumelle(P); }
+    const avec = prendre(P, A, c), sans = prendre(P, B, null), F = lancerFantome(P, c, { mode: 'complet' });
+    assert.equal(F.refus, 0); finir(F); for (let k = 0; k < 1000 && F.suite; k++) avancerFantome(F, 1e9);
+    assert.ok(Math.abs(F.prise - (avec - sans)) < 1e-6, `tic ${m.tic} : ${F.prise} S annoncés, ${avec} avec elle et ${sans} sans`);
+    annulerFantome(F); vues++; if (sans > 0.3) parts++;
+  } });
+  assert.ok(vues >= 1 && parts >= 1, `${vues} Morsures ajoutées à une autre, dont ${parts} où l'autre prenait déjà`);
 });
 
 test('172 (c) 1 : le témoin tient le budget — un tic au plus par appel de budget nul, le progrès compte les deux pouls, la partie n\'a pas bougé', () => {
