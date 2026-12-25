@@ -170,6 +170,7 @@ const MUTATIONS = [
   ['F30', 'les causes d\'il y a plus de huit secondes comptent encore', AR, 'if (l.quand[k] > tic - ARRET_COMPTE) ', '', arret],
   ['F31', 'une plaie fermée garde son mot tant qu\'elle est la plus fréquente', AR, ' && !(d.cause === \'plaie\' && d.fin <= tic)', '', arret],
   ['F32', 'une plaie « l\'arrête encore 0:00 »', TR, '${fin - tic >= 10 ? ` ${duree(fin - tic)}` : \'\'}', ' ${duree(fin - tic)}', arret],
+  ['F33', 'en lieu encombré, la cause se cache au lieu de chercher une rangée de plus', RE, '(genre === \'usure\' ? PLACES : PLACES - 2)', 'PLACES - 2', ['tests/captures-s2e.test.mjs']],
   // H : la règle dit elle-même qu'une plaie arrête une pointe (décision 185)
   ['H1', 'écrire la trame efface une plaie finie', CP, 'enPlaie(cicatrice[i + voisin[d & 7]], tic));', '(naissanceCicatrice(monde, 1, i + voisin[d & 7]) ? 0 : 1));', plaie],
   ['H2', 'une cellule qui n\'est pas une pointe bute aussi', CP, '(front[i] === 1 ? 1 : 0) & (d < 8 ? 1 : 0)', '(d < 8 ? 1 : 0)', plaie],
