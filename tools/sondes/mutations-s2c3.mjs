@@ -38,6 +38,8 @@ const MUTATIONS = [
   ['R9', 'un bras se vise à 3 px de sa ligne, pas là où il est dessiné', OR, 'Math.max(aimant, (PORTEE_PEAU - 0.5) * echelle)', 'aimant', ordres],
   ['R10', 'la croix du clavier attire comme le doigt', OR, '(aimant > 0 ? Math.max(', '(aimant >= 0 ? Math.max(', ordres],
   ['R11', 'la bulle de visée passe sous l\'anneau du scalpel', LE, 'if (sortie.menaces !== undefined) cederMenaces(', 'if (false) cederMenaces(', ordres],
+  ['R12', 'poussée hors de la zone, la bulle couvre le point visé', TO, 'dessous = Math.max(Math.ceil(Z.y + (Z.h + B.h) / 2 + BORD_BULLE), Math.round(o.yVise) + pas) | 0', 'dessous = Math.ceil(Z.y + (Z.h + B.h) / 2 + BORD_BULLE) | 0', ordres],
+  ['R13', 'la bulle de Relier cache le passage qu\'elle nomme', TO, ' && !(depuis < py && py + pas <= haut);', ';', ordres],
   // C : la case [Cœur] (158 b, 161 a, b, e)
   ['C1', 'aucune cellule permise ne s\'éclaire', OR, 'n += marquerAtteint(vue, C[r], marques);', 'n += 0;', ordres],
   ['C2', 'le second cœur né d\'une coupe se déplace', OR, ' || (vue.coeurs[c + CO_REPU] & REPU_PROVISOIRE) !== 0 ? -1', ' ? -1', ordres],
@@ -67,7 +69,7 @@ const MUTATIONS = [
   ['P2', 'une proposition se montre pendant une visée', PR, 'if (!occupe(etat) && ctx.carte !== true) {', 'if (ctx.carte !== true) {', propose],
   ['P3', 'elle passe devant une menace datée', PR, 'else if (!danger && (!ctx.rencontre', 'else if ((!ctx.rencontre', propose],
   ['P4', 'elle s\'efface avant d\'être lue', PR, ' && !(k !== MORDRE && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)', '', propose],
-  ['P5', 'un bout de corps d\'une cellule vaut un Relier', PR, 'if (part.length < PART_MIN) return null;', '', propose],
+  ['P5', 'un bout de corps d\'une cellule vaut un Relier', PR, 'depuis = part.filter(i => loin[i] >= ECART_COUPE);', 'depuis = part;', propose],
   ['P6', '[Tenir] se propose là où l\'on tient déjà', PR, 'if (deja) continue;', '', propose],
   ['P7', '[Cœur] se propose à un cœur déjà près de son flocon', PR, 'if (pas[M[r]] > LOIN_DU_FLOCON)', 'if (pas[M[r]] > 0)', propose],
   ['P8', 'elle s\'use pendant la pause', PR, '!occupe(etat) && etat.pause !== true)', '!occupe(etat))', propose],
