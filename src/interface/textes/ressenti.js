@@ -212,12 +212,52 @@ export const serviceTenues = (k, n) => `${k} cellule${k > 1 ? 's' : ''} sur ${n}
 /** (décision 157 l) Le numéro que disent les feuilles, devant le mot de l'épingle ; seul quand elle n'en a pas. */
 export const serviceNumero = (rang, texte) => (texte === null ? String(rang) : `${rang} · ${texte}`);
 /**
- * Une épingle qui ne progresse plus : ce qui s'use, le temps qu'il lui reste et pourquoi (`type` : TYPES_EPINGLE ou TYPE_MORSURE) ; `court`, à l'étroit, sans
- * le pourquoi. (Décision 172 c, point 3 ; forme d'avant : « s'use dans 0:12 », puis « s'use dans 0:00 », sans dire quoi.)
+ * (Décision 183) Ce qui arrête un Appel (`arret` : arret.js), en une proposition ; `tic` : l'instant, pour le temps d'une plaie. Le pronom est celui de l'Appel, « il »,
+ * ou de la Route, « elle ». (184 c) Des cellules mortes surtout contre des grises : « un reste d'Azur ».
  */
-export function suse(tics, type = TYPES_EPINGLE.etendue, court = false) {
-  const [quoi, pourquoi] = type === TYPE_MORSURE ? ['Ta Morsure', 'elle ne prend rien'] : type === TYPES_EPINGLE.route ? ['Ta Route', 'elle n\'avance plus'] : ['Ton Appel', 'il n\'avance plus'];
-  return `${quoi} s'use${tics >= 10 ? ` dans ${duree(tics)}` : ''}${court ? '' : ` : ${pourquoi}`}`;
+export function motArret({ cause, fin = 0, org = 0, reste = false, route = false }, tic = 0, souche = org) {
+  const nom = souche > 0 ? nomSouche(souche) : 'une rivale';
+  switch (cause) {
+    case 'coupe': return 'ce bras est coupé de ton cœur';
+    case 'plaie': return `une plaie l'arrête encore ${duree(fin - tic)}`;
+    case 'rivale': return `${nom} lui barre le passage`;
+    case 'mur': return 'un mur l\'arrête';
+    case 'usure': return `ce bras s'use contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
+    default: return `${route ? 'elle' : 'il'} attend du sucre`;
+  }
+}
+/** Ce que la feuille de l'épingle dit d'y faire. */
+const REMEDES_ARRET = Object.freeze({
+  coupe: 'Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.',
+  plaie: 'Rien ne pousse sur une plaie fraîche. Attends, ou appelle d\'un autre côté.',
+  rivale: 'Mords-la ou coupe-la ici.',
+  mur: 'Appelle au coin du mur, puis derrière.',
+  usure: 'Mords-la, ou rappelle ton bras.',
+  sucre: 'Peu de sucre arrive au bout de ce bras. Garde moins d\'Appels à la fois, ou prends un flocon plus près.',
+});
+const majuscule = t => t[0].toUpperCase() + t.slice(1);
+export const phraseArret = (arret, tic, souche) => `${majuscule(motArret(arret, tic, souche))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause]}`;
+/** Au carnet, une fois par Appel : lequel, par son côté, et ce qui l'arrête. */
+export function ligneArret(arret, tic, dx, dy, souche) { const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
+/**
+ * L'étiquette d'une épingle arrêtée ou qui s'use, du plus long au plus court : une seule par épingle (décision 183), donc le rang, « d'abord » et les cellules
+ * tenues y entrent (`rang` : 0 sans lui ; `garde` : le mot de service à garder, ou null). `mot` : motArret, ou null ; `use` : les tics avant qu'elle s'use, null
+ * tant que rien ne presse. À l'étroit la cause reste, le temps part : la feuille et le liseré disent le reste.
+ */
+export function etiquettesArret({ rang = 0, garde = null, mot = null, use = null, type = TYPES_EPINGLE.etendue }) {
+  const tete = rang > 0 ? `${rang} · ` : '', avec = garde === null ? tete : `${tete}${garde} · `, seul = mot === null ? null : `${tete}${tete === '' ? majuscule(mot) : mot}`;
+  if (use === null) return garde === null ? [seul] : [`${avec}${mot}`, seul];
+  const long = `${avec}${suse(use, type, mot)}`;
+  return mot === null ? [long, `${tete}${suse(use, type, '')}`] : [long, `${tete}S'use${use >= 10 ? ` dans ${duree(use)}` : ''} : ${mot}`, seul];
+}
+/**
+ * Une épingle qui ne progresse plus : ce qui s'use, le temps qu'il lui reste et pourquoi (`type` : TYPES_EPINGLE ou TYPE_MORSURE ; `cause` : motArret, décision 183,
+ * null quand rien ne la dit ; '' : sans pourquoi). (Décision 172 c, point 3 ; forme d'avant : « s'use dans 0:12 », puis « s'use dans 0:00 », sans dire quoi.)
+ */
+export function suse(tics, type = TYPES_EPINGLE.etendue, cause = null) {
+  const [quoi, plainte] = type === TYPE_MORSURE ? ['Ta Morsure', 'elle ne prend rien'] : type === TYPES_EPINGLE.route ? ['Ta Route', 'elle n\'avance plus'] : ['Ton Appel', 'il n\'avance plus'];
+  const pourquoi = cause ?? plainte;
+  return `${quoi} s'use${tics >= 10 ? ` dans ${duree(tics)}` : ''}${pourquoi === '' ? '' : ` : ${pourquoi}`}`;
 }
 /**
  * (§ 3.3, point 5 ; décision 155 e) L'étiquette d'un combat, et la même à l'étroit (`court`). (Décision 172 c, point 3) Elle dit à qui est ce qui s'use et

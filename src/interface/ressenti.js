@@ -16,11 +16,12 @@ import {
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
+import { creerArrets } from './arret.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
-  suse, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
+  suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
   COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, floconVideGain, ligneFloconVide, corpsGrandi, veinesEpaissies,
 } from './textes/ressenti.js';
 
@@ -59,13 +60,14 @@ const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
 /**
  * Le ressenti d'une partie : `trame(vue)` à chaque trame lue (les événements d'un tic déjà lu ne comptent pas deux fois),
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
- * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, route : une Route, (x1, y1) son jalon courant, S1-2c1 }), `ruptures` ({ x, y, texte }),
+ * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1 }), `arrets` (arret.js), `ruptures` ({ x, y, texte }),
  * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
  * `gain` ({ texte, t0 } : pourquoi le gain baisse, '' sinon, décision 172 c, point 4), `restes` ({ x, y, texte, court } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
  */
 export function creerRessenti() {
-  const modele = { gain: { texte: '', t0: 0, flocon: false }, services: [], ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
+  const arrets = creerArrets();   // (décision 183) ce qui arrête chaque Appel
+  const modele = { gain: { texte: '', t0: 0, flocon: false }, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [];
@@ -243,31 +245,45 @@ export function creerRessenti() {
   // une épingle dont la part servie n'est pas connue (OR_SERVIE −1)
   function services(vue) {
     const O = vue.ordres, E = vue.epingles, L = modele.services;
-    L.length = 0;
+    L.length = 0; arrets.suivre(vue);
     if (O === undefined) return;
     let n = 0;
     for (let r = 0; r < EP_LIGNES; r++) {
-      const e = r * EP_LARGEUR, b = r * OR_LARGEUR, o = O[b + OR_ORDRE];
-      if (E[e + EP_NUMERO] !== VIDE) n++;
-      if (E[e + EP_NUMERO] === VIDE || !(o > 0)) continue;
-      const x = E[e + EP_X], y = E[e + EP_Y];
-      const sUse = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0;
-      const use = sUse ? suse(O[b + OR_RESTE], E[e + EP_TYPE]) : null, useCourt = sUse ? suse(O[b + OR_RESTE], E[e + EP_TYPE], true) : null;   // (décision 172 c, point 3)
+      const e = r * EP_LARGEUR, b = r * OR_LARGEUR, o = O[b + OR_ORDRE], numero = E[e + EP_NUMERO], type = E[e + EP_TYPE];
+      if (numero !== VIDE) n++;
+      if (numero === VIDE || !(o > 0)) continue;
+      const x = E[e + EP_X], y = E[e + EP_Y], dans = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? O[b + OR_RESTE] : null;
       // (décision 154 e) une Morsure n'attire rien : sans trait ni mot de service, elle ne dit que le temps avant de s'user
-      if (o === ORDRE_MORSURE) { if (use !== null) L.push({ numero: E[e + EP_NUMERO], x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, use, useCourt }); continue; }
+      if (o === ORDRE_MORSURE) { if (dans !== null) L.push({ numero, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, use: suse(dans, type), dans, type, garde: null, mot: null, mots: null, motsNus: null }); continue; }
       if (O[b + OR_SERVIE] < 0) continue;
-      if (E[e + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)) continue;
+      if (type === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)) continue;
       const p = plusProche(vue, x, y);
       if (p === null) continue;
-      const servie = O[b + OR_SERVIE] > 0, dabord = O[b + OR_DABORD] === 1;
+      const servie = O[b + OR_SERVIE] > 0, dabord = O[b + OR_DABORD] === 1, arret = modele.arrets.find(a => a.numero === numero) ?? null, mot = arret === null ? null : motArret(arret, vue.tic, soucheDe(vue, arret.org));
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       // (décision 157 l) mise d'abord, une épingle ne se dit plus « en attente », servie ou non
-      const texte = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : !servie ? SERVICE_ATTENTE : prend || null;
-      L.push({ numero: E[e + EP_NUMERO], rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use, useCourt, route: o === TYPES_EPINGLE.route });
+      const garde = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : prend || null, texte = garde ?? (servie ? null : SERVICE_ATTENTE);
+      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, route: o === TYPES_EPINGLE.route });
+      if (arret !== null && arret.neuf) direArret(vue, arret, x, y);
     }
     // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles ; `nu`, son mot sans lui, pendant
     // une question, qui écrit déjà le numéro de chaque épingle (S1-2c2, lot-s1-2c1b § 5)
-    if (n > 1 && L.some(s => s.etat === 'attente')) for (const s of L) if (s.rang !== undefined) s.texte = serviceNumero(s.rang, s.texte);
+    const rangs = n > 1 && L.some(s => s.etat === 'attente');
+    if (rangs) for (const s of L) if (s.rang !== undefined) s.texte = serviceNumero(s.rang, s.texte);
+    // (décision 183) ce qui l'arrête et le temps avant qu'elle s'use : une seule étiquette, du plus long au plus court, qui prend la place du mot de service
+    for (const s of L) if (s.mot !== null || s.dans !== null) {
+      const o = { rang: 0, garde: s.garde, mot: s.mot, use: s.dans, type: s.type };
+      s.motsNus = etiquettesArret(o); if (rangs && s.rang !== undefined) o.rang = s.rang; s.mots = etiquettesArret(o);
+    }
+  }
+  // (décision 183) le carnet le dit une fois par Appel, du côté du cœur le plus proche, comme ligneUsure
+  const ditsArret = new Set();
+  function direArret(vue, arret, x, y) {
+    if (ditsArret.has(arret.numero)) return;
+    ditsArret.add(arret.numero);
+    let c = null;
+    for (const h of coeursDe(vue)) if (c === null || (h.x - x) ** 2 + (h.y - y) ** 2 < (c.x - x) ** 2 + (c.y - y) ** 2) c = h;
+    annonces.push({ cle: 'arret', texte: ligneArret(arret, vue.tic, c === null ? 0 : x - c.x, c === null ? 0 : y - c.y, soucheDe(vue, arret.org)) });
   }
   // « tombe dans N » : une étiquette par combat (décision 155 e). Un combat : les cellules de contact qui perdent, des deux côtés, liées
   // de proche en proche à DISTANCE_COMBAT ; il parle quand l'une tombe dans TOMBE_MAX pouls ou moins, à la plus pressée (à terme égal,
@@ -536,13 +552,14 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     etiquette('tombe', o.texte, p, d, o.soi, false, COMBAT, o.court ?? null);
     ditReste = ditReste || (o.reste === true && s.etiquettes.length > n);
   }
-  for (let k = 0; k < S.length; k++) if (S[k].use !== null) epingle('usure', S[k].use, S[k], true, S[k].useCourt ?? null);
+  // (décision 183) ce qui arrête une épingle, et le temps avant qu'elle s'use : une seule étiquette, à la place de son mot de service
+  for (let k = 0; k < S.length; k++) { const o = S[k], T = (question ? o.motsNus : o.mots) ?? null; if (T !== null) epingle('usure', T[0], o, o.use !== null, T); }
   if (m.restes) {   // (vu aux captures) son anneau gris montre lequel, même quand le mot n'a pas de place ou que le combat le dit
     for (let k = 0; k < m.restes.length; k++) { const o = m.restes[k], p = versEcran(o.x, o.y, PA); s.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) }); }
     if (!ditReste) for (let k = 0; k < m.restes.length; k++) { const o = m.restes[k]; etiquette('reste', o.texte, versEcran(o.x, o.y, PA), large, false, false, null, o.court); }
   }
   for (let k = 0; k < m.sites.length; k++) etiquette('site', m.sites[k].texte, s.glyphes[k], s.glyphes[k].r);
-  for (let k = 0; k < S.length; k++) { const o = S[k], t = question ? o.nu ?? o.texte : o.texte; if (t) epingle('service', t, o, false); }
+  for (let k = 0; k < S.length; k++) { const o = S[k], t = question ? o.nu ?? o.texte : o.texte; if (t && !o.mots) epingle('service', t, o, false); }
   return s;
 }
 
@@ -553,7 +570,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
 class Lieu { constructor() { this.x = 0.5; this.y = 0.5; } }
 class Boite { constructor() { this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5; } }
 class Coins { constructor() { this.x0 = 0.5; this.y0 = 0.5; this.x1 = 0.5; this.y1 = 0.5; } }
-const RIEN = Object.freeze([]), PLACES = 10, LIEUX = new Float64Array(2 * PLACES);
+const RIEN = Object.freeze([]), PLACES = 10, LIEUX = new Float64Array(2 * PLACES), LARGEURS = new Float64Array(3);
 const PA = new Lieu(), PB = new Lieu(), PC = new Lieu(), PD = new Lieu(), PE = new Lieu(), COMBAT = new Coins(), BROUILLON = new Boite();
 const K = { s: null, services: RIEN, versEcran: null, mesurer: null, e: 1, h: 18, L: 0, H: 0, fortes: RIEN, nFortes: 0, bandeau: RIEN, anneau: null, evites: RIEN, nTrajet: 0, annonces: RIEN };
 
@@ -587,18 +604,22 @@ function colle(o) {
   return false;
 }
 const lieuDe = (k, dx, dy) => { LIEUX[2 * k] = dx; LIEUX[2 * k + 1] = dy; };
-/** Pose un mot : `boite`, ce qu'il désigne quand c'est plus qu'un point (un combat) ; `court`, son texte à l'étroit ; `lieu` (163 c), ce que le mot nomme. */
+/**
+ * Pose un mot : `boite`, ce qu'il désigne quand c'est plus qu'un point (un combat) ; `court`, son texte à l'étroit, ou la liste de ses textes, du plus long au plus
+ * court (décision 183) ; `lieu` (163 c), ce que le mot nomme.
+ */
 function etiquette(genre, texte, p, r, alerte = false, tour = false, boite = null, court = null, lieu = p) {
   const s = K.s, L = K.L, H = K.H, h = K.h, o = BROUILLON;
   if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H) return;
   const propre = genre === 'service' || genre === 'usure', haut = (boite ? p.y - boite.y0 : r) + h / 2 + ECART_TEXTE, bas = (boite ? boite.y1 - p.y : r) + h / 2 + ECART_TEXTE;
-  const long = K.mesurer(texte), bref = court === null ? 0 : K.mesurer(court), textes = court === null ? 1 : 2;
-  // au rang 0, rien de couvert ; au rang 1, la flèche du cœur reste libre ; au rang 2, tout ce qui reste. (184 g) Un reste gris s'arrête au rang 1 : son
-  // anneau le montre, et son mot raccourci couvrait la pointe de la flèche à 390 × 844
-  const dernier = genre === 'reste' ? 1 : 2;
+  const liste = Array.isArray(court), textes = court === null ? 1 : liste ? Math.min(court.length, LARGEURS.length) : 2;
+  for (let c = 0; c < textes; c++) LARGEURS[c] = K.mesurer(c === 0 ? texte : liste ? court[c] : court);
+  // au rang 0, rien de couvert ; au rang 1, la flèche du cœur reste libre ; au rang 2, tout ce qui reste. (184 g ; 183) Le mot d'un reste gris et celui d'une
+  // épingle s'arrêtent au rang 1 : l'anneau, le trait et la feuille disent déjà le reste ou l'épingle, et leurs mots couvraient la pointe de la flèche à 390 × 844
+  const dernier = genre === 'reste' || propre ? 1 : 2;
   o.h = h;
   for (let rang = 0; rang <= dernier; rang++) for (let c = 0; c < textes; c++) {
-    o.l = c === 0 ? long : bref;
+    o.l = LARGEURS[c];
     const droite = (boite ? boite.x1 - p.x : r) + o.l / 2 + ECART_TEXTE, gauche = (boite ? p.x - boite.x0 : r) + o.l / 2 + ECART_TEXTE;
     lieuDe(0, 0, -haut); lieuDe(1, 0, bas); lieuDe(2, droite, 0); lieuDe(3, -gauche, 0); lieuDe(4, 0, -haut - h); lieuDe(5, 0, bas + h);
     lieuDe(6, droite, -h); lieuDe(7, -gauche, -h); lieuDe(8, droite, h); lieuDe(9, -gauche, h);
@@ -608,7 +629,7 @@ function etiquette(genre, texte, p, r, alerte = false, tour = false, boite = nul
       o.x = Math.round(p.x + dx); o.y = Math.round(p.y + dy);
       if (dx === 0) o.x = Math.round(Math.min(Math.max(o.x, o.l / 2 + 2), L - o.l / 2 - 2));
       if (!libre(o) || (tour && surEpingle(o)) || (rang === 0 && couvre(o, p, lieu, propre)) || (rang === 1 && coupeUne(o, K.evites, K.nTrajet)) || (genre === 'faim' && colle(o))) continue;
-      s.etiquettes.push({ genre, texte: c === 0 ? texte : court, x: o.x, y: o.y, l: o.l, h, alerte, ax: lieu.x, ay: lieu.y });
+      s.etiquettes.push({ genre, texte: c === 0 ? texte : liste ? court[c] : court, x: o.x, y: o.y, l: o.l, h, alerte, ax: lieu.x, ay: lieu.y });
       return;
     }
   }

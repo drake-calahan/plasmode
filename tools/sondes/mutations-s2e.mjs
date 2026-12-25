@@ -128,7 +128,7 @@ const MUTATIONS = [
   ['E12', 'un reste use toujours ce qui le touche', RE, 'perd = perd || (K[j] > 0 && K[j] !== CONTACT_SANS_PERTE);', 'perd = true;', causes],
   ['E13', 'la feuille d\'un reste aussi', HU, 'phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x))', 'phraseReste(r.souche)', causes],
   ['E14', 'chaque place essayée refait ses objets', RE, 'const dx = LIEUX[2 * k], dy = LIEUX[2 * k + 1];', 'const [dx, dy] = [...LIEUX].slice(2 * k, 2 * k + 2);', ['tests/ecran-allocations.test.mjs']],
-  ['E15', 'le mot d\'un reste se pose sur la flèche du cœur en marche', RE, 'const dernier = genre === \'reste\' ? 1 : 2;', 'const dernier = 2;', captures],
+  ['E15', 'le mot d\'un reste se pose sur la flèche du cœur en marche', RE, 'const dernier = genre === \'reste\' || propre ? 1 : 2;', 'const dernier = 2;', captures],
   ['E16', 'un cœur repu en marche n\'a pas de mot', LE, '      if (f.texte !== \'\') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d', '      if (f.texte !== \'\' && !f.repu) texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d', causes],
   ['E17', 'un cœur repu porte le mot long', LE, 'if (n > 0 && (repu || 3 * f.l', 'if (n > 0 && (3 * f.l', causes],
   ['E18', 'un cœur se dit en marche dès la deuxième faim (X1)', CO, 'affame = H.faim >= 3, essai', 'affame = H.faim >= 2, essai', causes],

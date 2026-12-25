@@ -101,6 +101,11 @@ export function corpsRelie(vue) {
   const t = tamponsDe(vue.N);
   return Array.from(t.corps.subarray(0, corpsRelieDans(vue, t)));
 }
+/** Les mêmes, marquées : un octet par cellule, 1 si elle est au joueur et reliée ; le tableau est repris, le lire tout de suite (arret.js, décision 183). */
+export function corpsMarque(vue) { const t = tamponsDe(vue.N); corpsRelieDans(vue, t); return t.vu; }
+/** Dans `dist` (Int32Array de N cases) : les distances à la cellule c (distancesA), INATTEIGNABLE sans chemin. */
+export function distancesVers(vue, c, dist) { const t = tamponsDe(vue.N); distancesA(vue, c, t); dist.set(t.dist); }
+export const INATTEIGNABLE = LOIN;
 /**
  * Juge le jalon (x, y), étape partie de la cellule `depart` (−1 : le corps) : rend sa cause (CAUSES_JALON ; null s'il est accepté), et laisse
  * dans `t.dist` les distances à lui, dans `t.depart` la cellule d'où part l'étape, −1 si elle n'a pas de chemin.
