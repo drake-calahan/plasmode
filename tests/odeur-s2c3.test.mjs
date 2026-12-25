@@ -29,6 +29,7 @@ const suivies = m => m.evenements.filter(e => e.type === 'odeurSuivie').map(({ o
 /** Un corps en ligne vers l'est, son cœur à l'ouest ; des gisements cachés (service relatif). Une cellule posée au bout révèle à 12 cellules. */
 function scene({ gisements, longueur = 12, usure = 300 }) {
   const s = petiteScene({ L: 90, H: 50 });
+  s.monde.etatJ2.lieu = { ...s.monde.etatJ2.lieu, pousseChoisie: 1 };   // la règle est celle des lieux du sprint S1
   s.nums = gisements.map(g => poserGisement(s.monde, { k: 0, quantite: 40, rayon: 2, ...g }));
   poser(s.monde, s.org, rect(6, 24, 6 + longueur - 1, 25)); coeurEn(s.monde, s.org, 7, 24);
   INTENTION.installerService(s.monde, { service: 'relatif', usure });
@@ -135,6 +136,17 @@ test('161 (k) : la trame porte l\'événement (66 : épingle, flocon du lieu, ce
   assert.equal(lu[0], 1); assert.equal(lu[1], 1, 'le numéro du flocon dans le lieu'); assert.equal(M.gisement[lu[2]], 2);
   assert.ok(tenu > 0, 'le flocon est tenu'); assert.equal(org.etat.numeroIntention, 1, 'un seul Appel');
 });
+
+test('161 (k) : la règle est celle des lieux du sprint S1 (`pousseChoisie`) ; sans cette donnée, une partie enregistrée avant elle se rejoue au bit près, même sur une odeur', () => {
+  // empreintes prises à c0c2d318, avant la règle : un Appel au milieu de la tache du flocon 1 du Détour, révélé avant le tic 900
+  for (const [graine, empreinte] of SANS_DONNEE) {
+    const { pousseChoisie, ...avant } = lireLieu('detour'); assert.equal(pousseChoisie, 1);
+    const P = creerPartie(avant, { graine }); avancerPartie(P, 1); const M = mondeDe(P), t = tache(M, 2); soumettreJoueur(P, { type: 'appeler', x: t.cx, y: t.cy, typeAppel: 'etendue' }); avancerPartie(P, 900);
+    assert.equal(gisementRevele(M, 2, M.organismes[1]), true, 'le flocon s\'est révélé');
+    assert.deepEqual([suivies(M).length, empreintePartie(P)], [0, empreinte], `graine ${graine}`);
+  }
+});
+const SANS_DONNEE = [[1, 4041888398], [2, 1128083261]];
 
 test('161 (k) : la règle vaut dans une jumelle et après une reprise, au bit près', () => {
   const s = () => { const P = creerPartie(lireLieu('detour'), { graine: 2 }); avancerPartie(P, 1); const t = tache(mondeDe(P), 2); soumettreJoueur(P, { type: 'appeler', x: t.cx, y: t.cy, typeAppel: 'etendue' }); return P; };
