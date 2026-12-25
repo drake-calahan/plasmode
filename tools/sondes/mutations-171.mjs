@@ -24,7 +24,7 @@ const MUTATIONS = [
   ['A2', 'servie, elle se presse encore', RI, '(!servie(monde, org, corps) && pressee(monde, org))', '(pressee(monde, org))', essais],
   ['A3', 'un Appel de l\'autre chez lui la presse', RI, ' && loinDuCoeur(monde, org, f.x, f.y) < ux * ux + uy * uy) return true;', ') return true;', essais],
   ['A4', 'un Appel de l\'autre dans le vide la presse', RI, 'if (f.reste > 0 && dx * dx + dy * dy <= R * R && gisementRevele', 'if (f.reste > 0 && gisementRevele', essais],
-  ['A5', 'le bord du flocon oublié', RI, 'R = f.rayon + CONDUITE.cote;', 'R = f.rayon;', essais],
+  ['A5', 'le bord du flocon oublié', RI, 'R = f.rayon + CONDUITE.cote,', 'R = f.rayon,', essais],
   ['A6', 'un flocon vidé la presse', RI, 'if (f.reste > 0 && dx * dx', 'if (dx * dx', essais],
   ['A7', 'une bouchée compte pour un flocon', RI, 'sousElle(monde, Gs[k], org.id, corps) > CONDUITE.bouchee) n++;', 'sousElle(monde, Gs[k], org.id, corps) > 0) n++;', essais],
   ['A8', 'une épingle qu\'elle ne voit pas la presse', RI, ' || org.revele[I[a].y * monde.L + I[a].x] !== 1) continue;', ') continue;', essais],
