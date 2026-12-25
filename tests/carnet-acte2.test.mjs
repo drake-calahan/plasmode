@@ -302,7 +302,8 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   assert.match(AIDE_GESTES_ACTE_II.citerne ?? '', /mûr/);
   assert.match(AIDE_GESTES_ACTE_II.citerne ?? '', /\[Confirmer\]/);
   assert.match(AIDE_GESTES_ACTE_II.soin ?? '', /\[Nourrir d'abord\]/);
-  assert.match(AIDE_GESTES_ACTE_II.soin ?? '', /jeton/);
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « /jeton/ »)
+  assert.match(AIDE_GESTES_ACTE_II.soin ?? '', /Appel/);
   for (const cle of ['citerne', 'soin']) conforme(AIDE_GESTES_ACTE_II[cle] ?? '');
   assert.deepEqual(aideGestes(['appel', 'citerne']).map(([c]) => c).slice(-1), ['citerne']);
   assert.deepEqual(aideGestes(['appel', 'soin']).map(([c]) => c).slice(-1), ['soin']);
@@ -350,7 +351,8 @@ test('I5-dédale (9), décision 119 c : au premier cul-de-sac, le bouton du carn
   assert.equal(ecran.carteMontree(), 'page');
   const carte = role(document.body, 'page-carnet'), p = pageDuLieu(R);
   assert.ok(visible(carte));
-  assert.ok(carte.textContent.includes(p.titre) && carte.textContent.includes(p.texte), 'la page du jour 13');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `carte.textContent` tel quel)
+  assert.ok(carte.textContent.replaceAll('\u00a0', ' ').includes(p.titre) && carte.textContent.replaceAll('\u00a0', ' ').includes(p.texte), 'la page du jour 13');
   nommes(carte, 'fermer')[0].declencher('click');
   assert.equal(ecran.carteMontree(), null);
   ecran.carnet({ rang: R, page: PAGE });

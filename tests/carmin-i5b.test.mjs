@@ -242,7 +242,8 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   assert.match(ob.textContent, /100 P/);
   assert.match(ob.textContent, /60 P/);
   assert.match(me.className, /\bu1\b/);
-  assert.match(me.textContent, /Carmin : raids dans 6:00/);
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : /Carmin : raids dans 6:00/)
+  assert.match(me.textContent, /Carmin\u00a0: raids dans 6:00/);
 });
 
 test('I5-carmin-b (7 b), D8 : en portrait sous les panneaux d\'U1, les boutons que le HUD place (Lentille, −, +, temps) descendent avec le disque, comme Pouls et Lame', () => {

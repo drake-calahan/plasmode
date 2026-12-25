@@ -196,7 +196,8 @@ test('U1-2 : la même sortie, du Détour (un prélèvement passé) à Premier co
   const camera = creerCamera({ largeur: 114, hauteur: 114 }), sortie = modeleHud({ vue: vd, etat: {}, camera, disposition: d });
   hud.image(sortie);
   const o = role(document.body, 'objectif');
-  assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 1 sur 2');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire, ici et aux deux lectures du DOM qui suivent)
+  assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements\u00a0: 1 sur 2');
   hud.image(modeleHud({ vue: vc, etat: {}, camera, disposition: d }, sortie));
   // (refondu au lot S1-1b, décision 153 c, comme plus haut ; forme d'avant : « assert.equal(sortie.bandeau.panneau.etape, '',
   // …) ; assert.ok(!visible(role(o, 'objectif-etape')) || role(o, 'objectif-etape').textContent === '', 'Premier contact :
@@ -221,8 +222,8 @@ test('U1-2 : le DOM — le panneau Objectif en haut à gauche (fond, filet or, m
   // (refondu par le lot U1e, décision 138 c. Forme d'avant : 'Garde-le relié après 2 prélèvements')
   // (lot U1e, vu au banc final-2 ; forme de c : 'Après chaque prélèvement, relie-le dans la 1:30.', puis 'Après un coup,
   // relie-le en 1:30.', sur deux lignes en 1400 × 966)
-  assert.equal(role(o, 'objectif-condition').textContent, 'Coupé ? Relie-le en 1:30.');
-  assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements : 0 sur 2');
+  assert.equal(role(o, 'objectif-condition').textContent, 'Coupé\u00a0? Relie-le en 1:30.');
+  assert.equal(role(o, 'objectif-etape').textContent, 'Prélèvements\u00a0: 0 sur 2');
   assert.equal(chercher(role(o, 'objectif-pastilles'), e => e.getAttribute('data-faite') !== null).length, 2);
   assert.ok(visible(role(o, 'objectif-barre')));
   assert.ok(!visible(role(o, 'objectif-temps')), 'pas de temps restant au Détour');
@@ -596,7 +597,8 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [Poussée] : elle y envoie 40 S.");   // (157 j) avant : « Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S. »
   // (refondu au lot S1-1b, décision 153 a : le moyen de la merci, puis le geste. Forme d'avant : « Glisse depuis ton corps
   // jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls. »)
-  assert.equal(texteLigne(l('contact.noue.conseil')), "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle tient un jeton.");
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « elle tient un jeton. »)
+  assert.equal(texteLigne(l('contact.noue.conseil')), "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle garde un Appel.");
   for (const t of [DEBUT, texteLigne(annonce, { scalpel: 1799 }), texteLigne(l('detour.repu')), texteLigne(l('contact.noue.conseil'))]) {
     const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m));
     assert.doesNotMatch(t, /ronde/, 'pas de mot de mécanique non montré (§ 3.8)');

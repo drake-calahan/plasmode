@@ -299,10 +299,11 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   fantome[52 * L + 60] = 1; fantome[52 * L + 61] = 1; for (let x = 72; x < 78; x++) fantome[60 * L + x] = 1;
   const v = lire({ j2: { ...codeAzur(CORPS.length, AZUR.length), fantome, pause: [[1, 2, 1000]], additionFantome: [[23, -8, -1, -2, 12, 8, 3, -3]] } });
   const m = f => modeleHud({ vue: v, etat: { fantome: f }, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: ['morsure', 'coupe', 'poussee', 'rendre'] }).fantome;
-  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · jeton pris tant qu\'elle mord');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton pris tant qu'elle mord », et « jeton bloqué » plus bas)
+  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · Revenu + 23 · Entretien − 8 · Pertes − 1 · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
   // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
   // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
-  assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · jeton bloqué 3 pouls$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · jeton bloqué 1 pouls$/);
+  assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 3 pouls$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 1 pouls$/);
   assert.equal(m({ type: 'pousser', epingle: 3 }).texte.split(' · ')[0], 'Poussée');
   assert.equal(m({ type: 'rendre', structure: 1 }).texte.split(' · ')[0], 'Rétracter');
   assert.equal(m({ type: 'couper', x0: 0 }).texte.split(' · ')[0], 'Trancher');
@@ -499,7 +500,8 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
   // (refondu par la tâche S1-2a2, décisions 158 e et 159 c : forme d'avant, là où Tenir et Déplacer le cœur sont ouverts, « 'Tranche ce qui
   // le presse, ou éloigne-le.' ». Mesuré, docs/v2/s1/releves/s2a2-coeur-presse.jsonl : le trésor d'un cœur pressé ne paie pas un seul pas
   // 61 fois sur 86, et la ligne ne promet que ce que la règle fait)
-  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Dégage-le : tranche à la Lame ce qui le presse.');
+  // (refondu à la tâche S1-2c2, décision 169 b : affamé et pressé, il court désormais, gratuitement, 165-2 ; forme d'avant : sans « ou éloigne-le »)
+  assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.');
   assert.notEqual(de(F.ACTES_SORT.epargner, 301, ['morsure'])?.genre, 'sort');
   assert.notEqual(de(F.ACTES_SORT.devorer, 301, ['morsure'], [70, 40])?.genre, 'sort', 'le sort du cœur d\'une autre ne te menace pas');
   assert.notEqual(de(F.ACTES_SORT.devorer, 361, ['morsure'])?.genre, 'sort', 'après l\'effet, plus rien');

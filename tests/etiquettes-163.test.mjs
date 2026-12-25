@@ -17,8 +17,10 @@ const monde = ({ j2 = {}, ...o } = {}) => vueDe(descriptionEveil({ corps: CORPS,
   j2: { ...codeAzur(CORPS.length, FIL.length), ...j2 } }));
 const CAMERA = { cx: 56, cy: 50, rayon: 26 };
 const sur = (vue, page = {}, extra = {}) => doigt(vue, { camera: CAMERA, page, ...extra });
+// (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `e.texte` tel quel) les mots tracés, l'espace insécable lue comme une espace
+const dit = e => e.texte.replaceAll('\u00a0', ' ');
 /** Le mot tracé dont le texte est `texte` (ou lui répond) ; l'essai échoue s'il n'est pas à l'écran. */
-const mot = (b, texte) => { const m = b.ecrits.find(e => (texte instanceof RegExp ? texte.test(e.texte) : e.texte === texte)); assert.ok(m, `${texte} n'est pas écrit : ${b.ecrits.map(e => e.texte).join(' | ')}`); return m; };
+const mot = (b, texte) => { const m = b.ecrits.find(e => (texte instanceof RegExp ? texte.test(dit(e)) : dit(e) === texte)); assert.ok(m, `${texte} n'est pas écrit : ${b.ecrits.map(e => e.texte).join(' | ')}`); return m; };
 const ordre = ({ o = 2, dabord = 0, servie = 0, tenues = 0, sans = 0, seuil = 1, reste = -1 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = tenues; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = seuil; l[16] = reste; return l; };
 const site = (x, y, mat, etat) => { const l = new Array(16).fill(0); l[0] = 4; l[F.SG_TYPE] = 3; l[F.SG_X] = x; l[F.SG_Y] = y; l[F.SG_MATURITE] = mat; l[F.SG_ETAT] = etat; return l; };
 

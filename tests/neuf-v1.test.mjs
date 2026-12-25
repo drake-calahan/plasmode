@@ -136,7 +136,8 @@ test('V1 neuf (M2) : l\'aperçu d\'un acte nomme l\'acte — « Morsure · … �
     assert.match(t, /^Morsure · /, `statut ${statut} : « ${t} »`);
     // (refondu au lot S1-1d, SPEC S1 § 3.3 point 5 : l'aperçu prêt dit ce que l'acte entraîne, et ne dit plus « 0 meurent » d'une
     // Morsure sans mort prévue ; le compte des morts est éprouvé par tests/ressenti-s1.test.mjs. Forme d'avant : « /meurent/ »)
-    if (statut === 2) assert.match(t, /jeton pris tant qu'elle mord/);
+    // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « /jeton pris tant qu'elle mord/ »)
+    if (statut === 2) assert.match(t, /Appel pris tant qu'elle mord/);
   }
 });
 

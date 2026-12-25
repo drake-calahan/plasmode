@@ -28,7 +28,8 @@ const CAHIER = {
   conseils: {
     appel: 'Glisse depuis ton corps vers un flocon.',
     deuxJetons: 'Deux Appels au plus. Touche une épingle, puis [Lever], ou glisse encore pour en remplacer une.',
-    atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
+    // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « Ton Appel est atteint, son jeton revient. … »)
+    atteint: 'Ton Appel est atteint : le voici libre. Glisse depuis ton corps pour le reposer.',
     lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
     // (refondu au lot S1-1d, SPEC § 3.2 : V pour la lentille ; forme d'avant : 'Tab ou le bouton Lentille : …')
     lentille: 'V ou le bouton Lentille : voir ce que portent les veines.',
@@ -96,7 +97,8 @@ test('J1-16 : aucun terme hors du lexique dans les textes d\'Éveil, aucun terme
   assert.ok(tous.length > 150, `${tous.length} textes relevés`);
   for (const s of tous) conforme(s);
   // la voix du carnet est bien surveillée : un conseil y serait refusé (« jeton »)
-  assert.ok(relever(T.CONSEILS.atteint, { carnet: true }).some(m => m.regle === 'carnet'));
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : T.CONSEILS.atteint, qui disait « son jeton revient »)
+  assert.ok(relever('Ton Appel est atteint, son jeton revient.', { carnet: true }).some(m => m.regle === 'carnet'));
 });
 
 test('J1-16 : les modèles de phrase (addition, trésor, Délié, objectif, verrou, cause, vitesse)', () => {
@@ -118,8 +120,9 @@ test('J1-16 : les modèles de phrase (addition, trésor, Délié, objectif, verr
   assert.deepEqual(T.objectifAbrege({ progres: 1, cible: 3, resteTics: 4800 }), ['Flocons tenus 1/3', 'hors le premier · 8:00']);
   for (const l of [T.objectifAbrege({ progres: 3, cible: 3, resteTics: 59 })]) assert.ok(l.join('\n').length <= 40);
   assert.deepEqual([T.duree(0), T.duree(599), T.duree(600), T.duree(4799)], ['0:00', '0:59', '1:00', '7:59']);
-  assert.equal(T.decompteVerrou(60), 'jeton libre dans 1 pouls');
-  assert.equal(T.decompteVerrou(7), 'jeton libre dans 0:01');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton libre dans … »)
+  assert.equal(T.decompteVerrou(60), 'Appel libre dans 1 pouls');
+  assert.equal(T.decompteVerrou(7), 'Appel libre dans 0:01');
   assert.equal(T.phraseCause({ source: 'flocon', pas: 4, calibre: 1 }), 'Le débit vient d’un flocon ; il freine le plus à 4 cellules en amont, dans une veine.');
   assert.equal(T.phraseCause({ source: 'corps', pas: 1, calibre: 0 }), 'Le débit vient de ton corps ; il freine le plus à 1 cellule en amont, dans un capillaire.');
   assert.equal(T.vitesse(4, null), '× 4');

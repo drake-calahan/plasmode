@@ -85,7 +85,8 @@ test('I3 : les jetons immobilisés (Morsure, coupe étrangère, Poussée) et le 
   const b = bandeau(v, 0, { j2: true });
   assert.equal(b.jetons.filter(j => j === 'immobilise').length, 2);
   assert.deepEqual(b.immobilises.map(i => i.cause), ['morsure', 'poussee']);
-  assert.equal(b.decompteImmobilise, 'jeton libre dans 10 s', 'le premier qui revient : la Poussée, dans 100 tics');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 10 s' »)
+  assert.equal(b.decompteImmobilise, 'Appel libre dans 10 s', 'le premier qui revient : la Poussée, dans 100 tics');
   // sans J2, rien de neuf
   assert.equal(bandeau(v, 0).jetons.includes('immobilise'), false);
   garder(b.decompteImmobilise);
