@@ -312,6 +312,17 @@ test('161 (i) : la bulle d\'un ordre visé dans l\'anneau du scalpel se pose au-
   }
 });
 
+// (vraie page, Le détour au tic 2500) le premier bras est au-dessus du second : la bulle, au-dessus du point visé, cachait le passage qu'elle nomme
+test('161 (b) : la bulle de Relier ne couvre pas le passage — sous le second bras quand le premier est au-dessus, au-dessus sinon', () => {
+  for (const [de, a] of [[HAUT, BAS], [BAS, HAUT]]) {
+    const b = bancBras(); b.ordre('relier'); b.clic(de); b.survol(a);
+    const { bulle: B, chemins } = toile(b).ordres, c = chemins[0], sous = [];
+    assert.equal(net(B.texte), 'Relier · 14 cellules');
+    for (let k = 0; k < c.n; k++) if (Math.abs(c.xs[k] - B.x) < B.l / 2 && Math.abs(c.ys[k] - B.y) < B.h / 2) sous.push(k);
+    assert.deepEqual(sous, [], `de ${de} à ${a} : ${sous.length} cellules sur ${c.n} sous la bulle`);
+  }
+});
+
 test('161 (b) : les nombres que les mots de Relier et du Cœur disent sont ceux de la règle', () => {
   // (l'écran n'importe pas la logique : architecture.md ; les deux nombres y sont recopiés, comme ceux de textes/ressenti.js)
   assert.ok(net(TEXTES.AIDES.coeur({ prix: 0 })).includes(`${PRIX_PAS_COEUR} S par pas`), TEXTES.AIDES.coeur({ prix: 0 }));
