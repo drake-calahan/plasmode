@@ -287,8 +287,8 @@ function mesuresDe(e) {
 // la goutte d'un jalon, la pointe sur sa cellule
 const DEMI_GOUTTE = Math.acos(RAYON_JALON / TETE_JALON), GOUTTE_DE = Math.PI / 2 + DEMI_GOUTTE, GOUTTE_A = 2.5 * Math.PI - DEMI_GOUTTE, TOUR = 2 * Math.PI;
 function goutte(ctx, x, y, M) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y - M.tete, M.rayon, GOUTTE_DE, GOUTTE_A); ctx.closePath(); }
-/** Trace les chemins, les jalons, le disque et le trait de `o` (ordresDans) sur `ctx`, alignement réglé ; `police` et `grasse` : celles de la toile. */
-export function tracerOrdres(ctx, o, e, police, grasse) {
+/** Trace l'éclairage, les chemins, le disque et le trait de `o` (ordresDans) sur `ctx`. */
+export function tracerOrdres(ctx, o, e) {
   const M = mesuresDe(e), L = M.epais;
   if (o.eclairees !== null) tracerEclairees(ctx, o.eclairees, L);
   for (let k = 0; k < o.chemins.length; k++) {
@@ -303,6 +303,11 @@ export function tracerOrdres(ctx, o, e, police, grasse) {
     for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.ordre; ctx.lineWidth = L[k === 0 ? E5 : E2_5]; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TOUR); ctx.stroke(); }
   }
   if (o.trait !== null) for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.refus; ctx.lineWidth = L[k === 0 ? E6 : E2_5]; ctx.beginPath(); ctx.moveTo(o.trait.x0, o.trait.y0); ctx.lineTo(o.trait.x1, o.trait.y1); ctx.stroke(); }
+}
+/** Trace les jalons et la cible en question, après le cœur (lentilles.js) : leur numéro se lit même contre lui ; `police` et `grasse` : celles de la toile. */
+export function tracerJalons(ctx, o, e, police, grasse) {
+  const M = mesuresDe(e);
+  ctx.setLineDash(PLEIN);
   for (let k = 0; k < o.jalons.length; k++) tracerJalon(ctx, o.jalons[k], M, police, grasse);
   if (o.demande !== null) tracerJalon(ctx, o.demande, M, police, grasse);
 }

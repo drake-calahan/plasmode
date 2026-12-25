@@ -27,7 +27,7 @@ import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteF
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
-import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerVisee } from './trace-ordres.js';
+import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee } from './trace-ordres.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
@@ -1518,13 +1518,6 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     // le Lobe gras, les contours des structures
     segments(s.lobes, COULEURS.lobe, 1.5, TIRETS_LOBE);
     for (let k = 0; k < s.contours.length; k++) { const c = s.contours[k]; segments(c.segments, c.choisi ? COULEURS.choisi : COULEURS.contour, c.choisi ? 2.5 : 2, PLEIN); }
-    // le cœur : un disque centré sur sa cellule
-    for (let k = 0; k < s.coeurs.length; k++) {
-      const c = s.coeurs[k];
-      ctx.setLineDash(PLEIN);
-      ctx.fillStyle = COULEURS.coeur; ctx.strokeStyle = COULEURS.coeurBord; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
-    }
     // (sprint S1, lot S1-1b) le disque de Z d'une épingle Tenir du corps : un voile et un trait plein
     for (let k = 0; k < s.zones.length; k++) {
       const z = s.zones[k];
@@ -1532,7 +1525,15 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
     }
     // (S1-1d) le trait de service, l'onde, la croix d'une rupture, les glyphes des sites, et leurs étiquettes, sous les épingles
-    tracerOrdres(ctx, s.ordres, echelleToile, police, policeGrasse);   // (161 i) sous les étiquettes
+    tracerOrdres(ctx, s.ordres, echelleToile);   // (161 i) sous les étiquettes
+    // le cœur : un disque centré sur sa cellule ; (S1-2c3) après les tracés d'un ordre, qui le cachaient (avant : sous eux et sous le disque de Z)
+    for (let k = 0; k < s.coeurs.length; k++) {
+      const c = s.coeurs[k];
+      ctx.setLineDash(PLEIN);
+      ctx.fillStyle = COULEURS.coeur; ctx.strokeStyle = COULEURS.coeurBord; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
+    tracerJalons(ctx, s.ordres, echelleToile, police, policeGrasse);
     if (s.azur) anneauAzur(s.azur);
     if (s.ressenti) { tracerRessenti(ctx, s.ressenti, echelleToile); ctx.setLineDash(PLEIN); }
     // les épingles, en goutte (décision 154 d ; avant, un cercle sur la cible, comme un flocon) : la tête pleine (Appel sur un
