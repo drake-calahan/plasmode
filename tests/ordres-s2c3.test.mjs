@@ -73,6 +73,22 @@ test('161 (b), 158 (d) : Relier — deux touchers, à la souris, au doigt, au gl
   const d = bancBras({ genre: 'doigt' }); d.ordre('relier'); d.clic([70.5, 46.6]).clic([70.5, 59.4]); assert.deepEqual(d.soumis, [relier(HAUT, BAS)]);
 });
 
+// (vraie page de S1-2c3) Un bras fait une cellule dans les règles et jusqu'à quatre à l'image (98 pixels jaunes sur 100 à 2,04 cellules au plus de la plus proche ;
+// viser-163.mjs, VISER=peau QUI=toi) : à la souris, aimantée de 3 px, un toucher sur le bras dessiné, à côté de sa cellule, répondait « touche un de tes bras »
+// de 29 à 50 fois sur 100. Ton corps se vise là où il est dessiné, comme une rivale (163 a) ; la croix vise sa cellule.
+test('163 (a), 161 (b, d) : à la souris, ton corps se vise là où il est dessiné — Relier, Cœur, Tenir, et le départ d\'un glisser ; plus loin, le sol ; la croix, sa cellule', () => {
+  const pres = [70.5, 47.5], pres2 = [70.5, 58.5], loin = [70.5, 48.5];   // à 1,5 et 2,5 cellules du bord de sa cellule
+  const r = bancBras(); r.ordre('relier'); r.clic(pres); assert.deepEqual([resume(r), r.etat().jalons], ['relier 1', [HAUT]]); r.clic(pres2); assert.deepEqual(r.soumis, [relier(HAUT, BAS)]);
+  const c = bancBras(); c.ordre('coeur'); c.clic(pres); assert.deepEqual(c.lances, [{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }]);
+  const f = bancBras(); f.clic([52, 52]); assert.ok(f.ctl.bouton('deplacerCoeur')); f.clic(pres); assert.deepEqual(f.lances, [{ type: 'deplacerCoeur', coeur: 0, x: HAUT[0], y: HAUT[1] }], 'depuis la feuille du cœur');
+  const t = bancBras(); t.ordre('tenir'); t.clic(pres); assert.deepEqual(t.soumis.map(o => [o.ordre, o.x, o.y]), [['tenir', ...HAUT]]);
+  const g = bancBras(); g.glisser(pres, BAS); assert.deepEqual(g.soumis, [relier(HAUT, BAS)], 'le glisser parti du bras dessiné');
+  for (const [nom, cle] of [['relier', 'relierCorps'], ['coeur', 'coeurCorps'], ['tenir', 'tenirCible']]) {
+    const b = bancBras(); b.ordre(nom); b.clic(loin); assert.deepEqual([b.soumis, b.lances, message(b)], [[], [], cle], nom);
+    const k = bancBras(); k.ordre(nom); mener(k, [70, 47]); k.touche('Enter'); assert.deepEqual([k.soumis, k.lances, message(k)], [[], [], cle], `${nom}, à la croix`);
+  }
+});
+
 test('161 (b), (j) : la ligne d\'aide et la bulle disent le geste, le premier bras marqué, puis le passage et sa longueur, avant le second toucher', () => {
   const aide = b => net(TEXTES.aideOrdre(b.etat())?.texte);
   const b = bancBras(); b.ordre('relier');
