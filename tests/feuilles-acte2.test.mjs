@@ -419,22 +419,24 @@ test('J3-88 (cœur) : le fantôme du déplacement écrit pas, pas restants, coû
   // [code, cible, k1, x, k2, y, coût en S × 1 000, raison]
   // (refondu à la tâche S1-2c2, décision 169 b : la fiche dit le prix et la durée du moment, « 10 S, 5 s », par le y du champ 45, les tics par
   // pas ; forme d'avant : « 5, 3, 0, 0, 10000 », l'aperçu sans `rythme`, et « coût 10 S » écrit)
-  const AA = [F.COMMANDES.deplacerCoeur, 2 * W + 3, 5, 3, 0, 10, 10000, 0];
+  // (refondu à la tâche S1-2f, décision 186 a : le y du champ 45 porte la durée de l'ordre à l'arrivée, la fiche dit ce que tu as, et les pas restants
+  // d'un pouls ne s'y écrivent plus : la durée entière les remplace ; formes d'avant : « rythme: … », « 5 pas · 10 S, 5 s » et « 3 pas restants »)
+  const AA = [F.COMMANDES.deplacerCoeur, 2 * W + 3, 5, 3, 0, 50, 10000, 0];
   const v = vueCoeur({ apercuActe: AA });
   const f = feuilleDe(v, { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
-  assert.deepEqual(f.apercu, { cible: v.apercuActe[F.AA_CIBLE], pas: v.apercuActe[F.AA_K1], restants: v.apercuActe[F.AA_X], rythme: v.apercuActe[F.AA_Y], cout: v.apercuActe[F.AA_COUT], raison: v.apercuActe[F.AA_RAISON] });
+  assert.deepEqual(f.apercu, { cible: v.apercuActe[F.AA_CIBLE], pas: v.apercuActe[F.AA_K1], restants: v.apercuActe[F.AA_X], duree: v.apercuActe[F.AA_Y], cout: v.apercuActe[F.AA_COUT], raison: v.apercuActe[F.AA_RAISON] });
   const t = f.pourquoi.join('\n');
-  assert.ok(t.includes('5 pas · 10 S, 5 s'), `pas, prix et durée écrits (${t})`);
-  assert.ok(t.includes('3 pas restants'), `pas restants à la fin du fantôme (${t})`);
+  assert.ok(t.replaceAll('\u00a0', ' ').includes(`5 pas · 10 S, tu en as ${Math.round(v.coeurs[F.CO_TRESOR])} · 5 s`), `pas, prix, Trésor et durée écrits (${t})`);
+  assert.ok(!t.includes('restants'), `les pas restants d'un pouls ne s'écrivent plus (${t})`);
   // en calcul (x = −1) : ni pas restants, ni « 0 »
   const calc = feuilleDe(vueCoeur({ apercuActe: [AA[0], AA[1], 5, -1, 0, 0, 10000, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
-  assert.ok(!calc.pourquoi.join('\n').includes('restants'), 'en calcul, pas de pas restants');
+  assert.ok(!calc.pourquoi.join('\n').includes('restants') && calc.pourquoi.join('\n').includes('durée en calcul'), 'en calcul, pas de pas restants, et la durée se dit en calcul');
   // refus prévu (raison 18, cible hors du corps) : le refus écrit, sans coût
   const refus = feuilleDe(vueCoeur({ apercuActe: [AA[0], AA[1], 0, 0, 0, 0, 0, F.RAISONS.cibleInvalide] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
   // (refondu au lot S1-1d, S1-04 : le texte est celui de la règle ; forme d'avant, ici et plus bas : « includes('Hors du corps') »)
   assert.ok(refus.pourquoi.join('\n').includes('Trop loin : ton cœur n\'atteint que les cellules éclairées.'), `le refus prévu écrit (${refus.pourquoi})`);
   // (S1-2c2 : le prix ne s'écrit plus « coût » ; forme d'avant : « !includes('coût') » seul)
-  assert.ok(!/coût|gratuit|\d S,/.test(refus.pourquoi.join('\n')), 'pas de prix pour un refus');
+  assert.ok(!/coût|gratuit|\d S,|tu en as/.test(refus.pourquoi.join('\n')), 'pas de prix pour un refus');
   // un autre acte au champ 45 : pas d'aperçu dans la feuille du cœur
   assert.equal(feuilleDe(vueCoeur({ apercuActe: [99, 0, 1, 1, 0, 0, 0, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR }).apercu, null);
   // la feuille attend sa cible ; un toucher hors du corps l'annule avec le refus écrit

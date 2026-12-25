@@ -67,7 +67,7 @@ import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MER
 import { DEFAUTS_MORSURE, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, phraseArret, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
-import { contactDe, marcheDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
+import { contactDe, marcheDuCoeur, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { vientMangerLa } from './annonces.js';
@@ -1337,7 +1337,7 @@ export function feuilleDe(vue, feuille, options = null) {
     case 'coeur': {
       const C = vue.coeurs, b = (feuille.rang | 0) * CO_LARGEUR;
       if (!(feuille.rang >= 0 && feuille.rang < CO_LIGNES) || C[b + CO_X] < 0) return null;
-      return forme(feuilleCoeur({ tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM], surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, feuille.rang | 0) }));
+      return forme(feuilleCoeur({ tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM], surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, feuille.rang | 0), ordre: ordreDuCoeur(vue, feuille.rang | 0) }));
     }
     case 'structure': {
       const r = ligneStructure(vue, feuille.numero, feuille.t);
@@ -1658,10 +1658,10 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const coeur = { rang, tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM] };
       const A = vue.apercuActe;
       const apercu = A !== undefined && A[AA_CODE] === COMMANDES.deplacerCoeur
-        ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], rythme: A[AA_Y], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
+        ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], duree: A[AA_Y], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
       const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
-      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), etat,
-        apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, rythme: apercu.rythme, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
+      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), ordre: ordreDuCoeur(vue, rang), etat,
+        apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, duree: apercu.duree, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
       return { ...avec(texte, decisions), coeur, apercu };
     }
     case 'site': case 'organe': {
@@ -2233,8 +2233,8 @@ function signatureCoeur(vue, rang, sig) {
   if (!(rang >= 0 && rang < CO_LIGNES) || C[b + CO_X] < 0) { sig[0] = 0; return 1; }
   sig[0] = 1; sig[1] = Math.round(C[b + CO_TRESOR]) | 0; sig[2] = Math.round(C[b + CO_PLAFOND]) | 0; sig[3] = C[b + CO_REPU] & 1;
   const m = marcheDuCoeur(vue, rang); sig[4] = C[b + CO_FAIM] >= 3 && !(rnd(vue.bilan[BI_SURPLUS]) > 0) ? 1 : 0; sig[5] = rnd(vue.bilan[BI_SURPLUS]) | 0;
-  sig[6] = m === null ? -3 : m;
-  return 7;
+  sig[6] = m === null ? -3 : m; sig[7] = ordreDuCoeur(vue, rang);
+  return 8;
 }
 function signatureFeuille(vue, f, sig) {
   switch (f.genre) {
@@ -2544,14 +2544,14 @@ function feuilleGardee(c, vue, f) {
   // la feuille du cœur (celle qu'on garde ouverte en jouant) : ses deux lignes gardées par leurs valeurs, dans un objet repris
   if (f.genre === 'coeur' && sig[0] === 1) {
     const o = c.coeur;
-    o.vu[0] = VU_COEUR(sig[1], sig[2], sig[3], sig[4]); o.pourquoi = POURQUOI_COEUR(sig[5], sig[6]);
+    o.vu[0] = VU_COEUR(sig[1], sig[2], sig[3], sig[4]); o.pourquoi = POURQUOI_COEUR(sig[5], sig[6], sig[7]);
     return (c.valeur = o);
   }
   return (c.valeur = feuilleDe(vue, f));
 }
 const VU_COEUR = memoire((tresor, plafond, repu, affame) => feuilleCoeur({ tresor, plafond, repu: repu === 1, faim: affame === 1 ? 3 : 0 }).vu);
 // (décision 155 c) marche : −3 sans faim à dire, sinon celle de marcheDuCoeur ; la liste des lignes, gardée par ses valeurs
-const POURQUOI_COEUR = memoire((surplus, marche) => [feuilleCoeur({ surplus, marche: marche === -3 ? null : marche }).pourquoi].flat());
+const POURQUOI_COEUR = memoire((surplus, marche, ordre) => [feuilleCoeur({ surplus, marche: marche === -3 ? null : marche, ordre }).pourquoi].flat());   // ordre : ses pas (186 b)
 // la question, relue à chaque trame dans ses objets repris (questionDans)
 function questionGardee(c, vue, q, attendus) {
   if (!q) return null;

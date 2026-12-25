@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerSuiviCompte, suivreCompte } from './ce-qui-a-compte.js';
@@ -1154,15 +1154,21 @@ const POULS_FAIM = 60;
  * 102 fois sur 119 à l'Éveil, le Trésor montant).
  */
 export const FAIM_MUETTE = -2;
+/** (Décision 186 b) Les pas qui restent au cœur du rang `r` que le joueur envoie quelque part (champ 52 : 80 au plus) ; 0 sans ordre en cours. */
+export function ordreDuCoeur(vue, r) {
+  const C = vue.chemins, b = r * CM_LARGEUR;
+  return C !== undefined && (C[b + CM_PREMIER] & CM_ORDONNE) !== 0 ? C[b + CM_PAS] : 0;
+}
 /**
  * (décisions 155 c, 157 e) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en
  * place et ton corps perd ; sinon les pouls avant son premier pas (0 : il marche, sa cible est au champ 11) ; null, rien à
  * dire : aucune faim, moins de 3 pouls de faim d'un cœur qui n'ira nulle part ; FAIM_MUETTE, le corps gagne. (Décision 181 b) La première faim ne
- * date rien : une fois sur deux, elle retombe au pouls suivant, et le départ annoncé n'avait pas lieu ; il se dit dès la deuxième de suite.
+ * date rien : une fois sur deux, elle retombe au pouls suivant, et le départ annoncé n'avait pas lieu ; il se dit dès la deuxième de suite. (Décision
+ * 186 b) null aussi pendant un ordre : il va où le joueur l'envoie (ordreDuCoeur), et la règle ne le fait plus partir de lui-même.
  */
 export function marcheDuCoeur(vue, r) {
   const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
-  if (T === undefined || !(C[c + CO_FAIM] > 0) || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0) return null;   // (157 m : le second cœur ne parle pas à la place du premier)
+  if (T === undefined || !(C[c + CO_FAIM] > 0) || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0 || ordreDuCoeur(vue, r) > 0) return null;   // (157 m : le second cœur ne parle pas à la place du premier)
   for (let l = 0; l < EC_LIGNES; l++) {
     const b = l * EC_LARGEUR;
     if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim || T[b + EC_X] !== C[c + CO_X] || T[b + EC_Y] !== C[c + CO_Y]) continue;

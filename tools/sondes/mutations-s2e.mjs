@@ -19,7 +19,7 @@ const large = ['tests/lentilles.test.mjs', 'tests/etiquettes-163.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // P : la prévision ne compte que ce que l'acte change (point 1)
-  ['P1', 'l\'aperçu ne joue plus le pouls sans l\'acte', FA, 'F.finTemoin = c === null ? 0 : F.suite && mordDeja(o1) ? FANTOME.prise : tics;', 'F.finTemoin = 0;', apercu],
+  ['P1', 'l\'aperçu ne joue plus le pouls sans l\'acte', FA, 'F.finTemoin = c === null ? 0 : mord && mordDeja(o1) ? FANTOME.prise : tics;', 'F.finTemoin = 0;', apercu],
   ['P2', 'ce qui serait mort de toute façon compte', FA, ' || (seul & (T.mort[i] | T.tombe[i] & (proprio[i] === avant[i] ? 1 : 0))) !== 0) continue;', ') continue;', apercu],
   ['P3', 'ce qui serait tombé de toute façon compte', FA, 'T.mort[i] | T.tombe[i] & (proprio[i] === avant[i] ? 1 : 0)', 'T.mort[i]', apercu],
   ['P4', 'les termes sont ceux de tout le pouls', FA, 's = seul === 1 ? T.termes : t0;', 's = t0;', apercu],

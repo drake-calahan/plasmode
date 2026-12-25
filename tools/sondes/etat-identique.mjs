@@ -1,5 +1,5 @@
-// Décision 185 du J3 (cahier, § 0.67) : l'état du monde est-il le même, à l'octet, tic par tic, dans deux copies du dépôt ? Dix parties de Premier contact : les
-// quatre journaux des joueurs neufs, et six parties des plans (assaut, trancher, vivres, graines 1 et 2). Chaque copie joue le même journal et écrit sa trame à
+// Décision 185 du J3 (cahier, § 0.67) : l'état du monde est-il le même, à l'octet, tic par tic, dans deux copies du dépôt ? Onze parties de Premier contact : les
+// quatre journaux des joueurs neufs, une où le joueur mène son cœur (décision 186 b), et six parties des plans (assaut, trancher, vivres, graines 1 et 2). Chaque copie joue le même journal et écrit sa trame à
 // chaque tic ; les deux mondes sont comparés après chaque tic : tous les champs du monde et des organismes, octet par octet, et le reste de l'état.
 //
 //   nice -n 19 node tools/sondes/etat-identique.mjs <copie d'avant> <copie d'après> [--fin=6000] [--parties=2]
@@ -52,6 +52,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!avant || !apres) { console.error('usage : node tools/sondes/etat-identique.mjs <copie d\'avant> <copie d\'après> [--fin=6000] [--parties=2]'); process.exit(2); }
   const A = await charger(avant), B = await charger(apres), { journalDePlan } = await import('./arret-183.mjs'), parties = [];
   for (const [j, g] of [['d', 13], ['d', 14], ['e', 21], ['e', 22]]) parties.push([`joueur neuf ${j}`, g, () => JSON.parse(readFileSync(new URL(`../../tests/donnees/neuf-${j}-contact-${g}.json`, import.meta.url), 'utf8')).ordres.map(([tic, commande]) => ({ tic, commande }))]);
+  // (décision 186 b) une partie où le joueur envoie son cœur quelque part : le champ 52 y écrit le chemin de l'ordre
+  const mene = JSON.parse(readFileSync(new URL('../../tests/donnees/s1-2f-coeur-merci-g10.json', import.meta.url), 'utf8')); parties.push(['cœur mené', mene.graine, () => mene.journal]);
   for (let g = 1; g <= option('parties', 2); g++) for (const plan of ['assaut', 'trancher', 'vivres']) parties.push([plan, g, () => journalDePlan(plan, g)]);
   let faux = 0;
   for (const [nom, g, lire] of parties) { const r = comparerPartie(A, B, g, await lire(), option('fin', 6000)); faux += r.ecart === null ? 0 : 1; console.log(JSON.stringify({ partie: nom, graine: g, tics: r.tics, ecart: r.ecart, avant: +r.avant.toFixed(3), apres: +r.apres.toFixed(3) })); }

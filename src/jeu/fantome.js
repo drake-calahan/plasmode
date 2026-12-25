@@ -23,13 +23,13 @@ import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
 import { TYPE_MORSURE } from '../logique/intention.js';
-import { distanceDansCorps, pasGratuit, rythmePas, PRIX_PAS_COEUR } from '../logique/coeur.js';
+import { distanceDansCorps, pasGratuit, PRIX_PAS_COEUR } from '../logique/coeur.js';
 import { trocRendu } from '../logique/troc.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31 ; `prise` (décision 168 c) : les tics d'une Morsure, 15 s, au bout
- * desquels le champ 45 dit le S qu'elle aura pris. */
-export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500, prise: 150 });
+ * desquels le champ 45 dit le S qu'elle aura pris ; `marche` (décision 186 a) : les tics au plus d'un déplacement du cœur suivi, 3 min. */
+export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500, prise: 150, marche: 1800 });
 const AUCUN = 0, LOCAL = 1, PRET = 2, COMPLET = 3;
 
 const maintenant = typeof performance !== 'undefined' && performance && typeof performance.now === 'function' ? () => performance.now() : () => Date.now();
@@ -55,10 +55,19 @@ function creerContexte(P) {
   // dans la jumelle, les rivales ne décident rien de neuf : leur étape ne joue jamais (§ 6.3 ; leurs commandes déjà
   // soumises ou télégraphiées s'appliquent à l'étape des commandes)
   for (let a = 0; a < m.etapes.length; a++) if (m.etapes[a].nom === 'rivales') { m.etapes[a].periode = A_LA_DEMANDE; m.etapes[a].phase = -1; }
+  // (décision 186 a) les pas payés du cœur suivi, comptés où ils se paient : l'étape des cœurs de la jumelle
+  const suivi = new Int32Array(2), coeurs = m.etapes.find(e => e.nom === 'coeurs'), passer = coeurs.fonction;   // rang du cœur suivi + 1 ; pas payés
+  coeurs.fonction = w => {
+    const o = suivi[0] > 0 ? w.organismes[1] : undefined, H = o !== undefined ? o.etat.coeurs[suivi[0] - 1] : undefined;
+    if (H === undefined) { passer(w); return; }
+    const c = H.cellule, p = o.etat.cumul.pertes[0];
+    passer(w);
+    if (H.cellule !== c && o.etat.cumul.pertes[0] - p > PRIX_PAS_COEUR - 1e-6) suivi[1]++;   // (un cumul en flottants : 2 S à l'arrondi près)
+  };
   let iCommandes = -1;
   for (let a = 0; a < m.etapes.length; a++) if (m.etapes[a].nom === 'commandes') iCommandes = a;
   const c = {
-    J, N, iCommandes,
+    J, N, iCommandes, suivi,
     avant: new Uint8Array(N),        // propriétaire de chaque cellule avant l'acte
     delieAvant: new Uint8Array(N),   // 1 : cellule déjà déliée avant l'acte
     vu: new Uint8Array(N),           // 1 : cellule du joueur ou révélée au joueur, avant l'acte
@@ -91,6 +100,9 @@ function creerContexte(P) {
     // (décision 168 c) une Morsure : `suite`, elle joue encore après son pouls ; `pris0`, le S pris en mordant au lancement ; `prise`, ce qu'elle
     // aura pris au bout de FANTOME.prise tics (−1 : pas encore su, ou un autre acte)
     suite: false, pris0: 0, prise: -1,
+    // (décision 186 a) un déplacement du cœur : `marche`, les tics de l'ordre à l'arrivée (0 : pas encore su, ou un autre acte ; FANTOME.marche :
+    // au moins autant ; −1 : il n'arrive pas)
+    marche: 0,
   };
   return c;
 }
@@ -120,7 +132,7 @@ function etapes(m, a, b) {
 // commandes comprises
 function copierEtAppliquer(C, P, commande, region) {
   const J = C.J, m = J.monde;
-  C.copie.region = region;
+  C.copie.region = region; C.suivi[1] = 0;
   copierDans(J, P, C.copie);
   if (commande !== null) soumettre(m, commande);
   etapes(m, 0, C.iCommandes + 1);
@@ -158,13 +170,15 @@ export function lancerFantome(P, commande, options) {
   F.commande = c; F.code = c !== null && typeof c.type === 'string' && COMMANDES[c.type] !== undefined ? COMMANDES[c.type] : (c === null ? 0 : 7);
   F.cible = c !== null && Number.isInteger(c.cible) ? c.cible : 0;
   F.tics = tics; F.joues = 0; F.fini = false; F.annule = false; F.moyenneTic = 0; F.refus = 0;
-  F.nMorts = 0; F.nChutes = 0; F.humeur = 0; F.prise = -1; F.temoin = 0;
+  F.nMorts = 0; F.nChutes = 0; F.humeur = 0; F.prise = -1; F.marche = 0; F.temoin = 0;
+  C.suivi[0] = c !== null && c.type === 'deplacerCoeur' && Number.isInteger(c.coeur) ? c.coeur + 1 : 0;
   // copie et commande ; l'effet direct
   copierEtAppliquer(C, P, c, null);
   F.refus = refusDuJoueur(m, c);
-  F.suite = c !== null && c.type === 'mordre' && F.refus === 0 && tics < FANTOME.prise; F.pris0 = F.suite ? o1.etatJ2.evolution.morsure : 0;
+  const mord = c !== null && c.type === 'mordre' && F.refus === 0 && tics < FANTOME.prise; F.pris0 = mord ? o1.etatJ2.evolution.morsure : 0;
+  F.suite = mord || (C.suivi[0] > 0 && F.refus === 0);
   // (une autre Morsure mord déjà : ce qu'elle prendra d'ici FANTOME.prise tics n'est pas à celle-ci, et le témoin va jusque-là)
-  F.finTemoin = c === null ? 0 : F.suite && mordDeja(o1) ? FANTOME.prise : tics; C.temoin.pris = 0;
+  F.finTemoin = c === null ? 0 : mord && mordDeja(o1) ? FANTOME.prise : tics; C.temoin.pris = 0;
   apercuActe(m, F, c, src);
   effetDirect(C, F);
   // la région de l'acte (§ 6.3) ; au-delà de celluleMax cellules vivantes, le fantôme complet
@@ -212,7 +226,6 @@ function apercuActe(m, F, c, src) {
   const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
   F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
   F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décision 164 g) 0 S tant qu'il a faim, là où il marche
-  F.acteY = rythmePas(m, org, c.coeur);   // (décision 165 e) les tics par pas : pressé, le même pas gratuit va d'un par seconde
   F.acteK2 = c.coeur + 1;   // (décision 96 d, lot I3) le cœur déplacé, rang + 1 ; 0 pour un refus prévu
 }
 
@@ -242,6 +255,16 @@ function apercuTroc(src, F, c) {
   const Pr = R !== undefined && R.etatJ2 !== undefined ? R.etatJ2.trocPropose : undefined;
   if (Pr === undefined || Pr.fin < 0 || src.tic >= Pr.fin) return;
   F.acteK1 = Pr.k2; F.acteX = Pr.y; F.acteK2 = Pr.k1; F.acteY = Pr.x;
+}
+
+// (Décision 186 a) Après chaque tic de la jumelle avec l'acte : le cœur est-il arrivé, arrêté (sa cible n'est plus à lui, ou son bras est coupé), ou la
+// borne est-elle atteinte ? La durée au rythme vrai ne se calcule pas de tête : le revenu, la faim et le prix d'un pas changent avec sa place.
+function suivreMarche(m, F) {
+  if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0 || F.marche !== 0) return;
+  const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
+  if (H !== undefined && H.cellule === F.acteCible) F.marche = F.joues;
+  else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;
+  else if (F.joues >= FANTOME.marche) F.marche = FANTOME.marche;
 }
 
 // les pas qui restent au cœur à la fin du fantôme (deplacerCoeur), dans la jumelle : 0 arrivé ou arrêté
@@ -457,6 +480,7 @@ export function avancerFantome(F, budgetMs) {
     if (F.temoin < F.finTemoin) jouerTemoin(C, F);
     else if (F.milieu) finirPremierTic(C, F); else { avancerJumelle(J, 1); F.joues++; }
     if (F.mode === 'local' && F.joues > 0) figer(C);
+    if (F.joues > 0) suivreMarche(J.monde, F);
     k++;
     const t2 = maintenant(), d = t2 - t1;
     F.moyenneTic = F.moyenneTic > 0 ? 0.8 * F.moyenneTic + 0.2 * d : d;
@@ -467,18 +491,20 @@ export function avancerFantome(F, budgetMs) {
   return { fini: F.fini, progression: (F.temoin + F.joues) / (F.finTemoin + F.tics) };
 }
 
+// (Décision 186 a) Le déplacement du cœur continue de même, jusqu'à son arrivée ou FANTOME.marche tics : le champ 45 dit alors sa durée et son prix.
 // (décision 168 c) La Morsure continue après l'aperçu, dans le temps des images suivantes : à 15 s, le S qu'elle aura pris. Son addition, ses morts et
 // ses chutes restent celles du pouls (conclure les a gardées). Mesuré, au contact : 23 des Morsures qui prennent en 15 s ne prennent rien au
 // premier pouls, qu'on ne peut donc pas prolonger de tête (docs/v2/s1/lot-s1-2c2.md).
 function poursuivre(C, F, budgetMs) {
-  const t0 = maintenant();
+  const t0 = maintenant(), coeur = F.acteCode === COMMANDES.deplacerCoeur;
+  if (coeur && F.marche !== 0) { F.suite = false; return; }   // (arrivé avant la fin du pouls)
   do {
     const t1 = maintenant();
     avancerJumelle(C.J, 1); F.joues++;
     if (F.mode === 'local') figer(C);
     const t2 = maintenant();
     F.moyenneTic = 0.8 * F.moyenneTic + 0.2 * (t2 - t1);
-    if (F.joues >= FANTOME.prise) { F.suite = false; F.prise = C.J.monde.organismes[1].etatJ2.evolution.morsure - F.pris0 - C.temoin.pris; }
+    if (coeur) { suivreMarche(C.J.monde, F); F.suite = F.marche === 0; } else if (F.joues >= FANTOME.prise) { F.suite = false; F.prise = C.J.monde.organismes[1].etatJ2.evolution.morsure - F.pris0 - C.temoin.pris; }
   } while (F.suite && maintenant() - t0 + F.moyenneTic <= budgetMs);
 }
 
@@ -554,8 +580,9 @@ export function ecrireFantome(P, F) {
   a.fill(0);
   if (F.acteCode === COMMANDES.deplacerCoeur) {
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.actePas; a[3] = F.fini || F.refus !== 0 ? F.acteReste : -1;
-    a[4] = F.refus !== 0 ? 0 : F.acteK2; a[5] = F.acteY;
-    a[6] = 1000 * F.actePrix * F.actePas; a[7] = F.refus;
+    a[4] = F.refus !== 0 ? 0 : F.acteK2; a[5] = F.fini ? F.marche : 0;
+    // (décision 186 a) arrivé dans la jumelle, le S que ses pas ont vraiment brûlé ; sinon le prix du premier pas, pour tous
+    a[6] = 1000 * (a[5] > 0 && a[5] < FANTOME.marche ? PRIX_PAS_COEUR * C.suivi[1] : F.actePrix * F.actePas); a[7] = F.refus;
   } else if (F.acteCode === COMMANDES.traiter || F.acteCode === COMMANDES.accepter) {   // (lot R6) le Troc
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
   } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir : connus dès le lancement
