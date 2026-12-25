@@ -17,7 +17,7 @@ import { scene } from '../src/interface/lentilles.js';
 import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
 import { versEcran } from '../src/interface/camera.js';
 import { PRIX_PAS_COEUR } from '../src/logique/coeur.js';
-import { corpsAtteint } from '../src/interface/selection.js';
+import { corpsAtteint, TETE_JALON } from '../src/interface/selection.js';
 import { aideGestes } from '../src/interface/textes/acte2.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { banc, resume, TOUT, NU, CORPS_NU } from './aides/ordres-s2c1.mjs';
@@ -297,7 +297,7 @@ test('161 (i) : la bulle d\'un ordre visé dans l\'anneau du scalpel se pose au-
     b.trame({ tic: 300, j2: { ...codeAzur(60, 13), annonces: [[GENRES_ANNONCE.prelevement, 280, 420, 480, 0, ...HAUT, 3, i, i + 1, i + 2, 0]] } });
     armer(b); b.survol(cible);
     const s = scene(b.vue, b.etat(), b.camera, { mesurer: t => 7 * t.length, sortie: {}, u1: true });
-    return { B: s.ordres.bulle, Z: s.menaces[0].zone };
+    return { B: s.ordres.bulle, Z: s.menaces[0].zone, yVise: s.ordres.yVise };
   };
   const coupent = ({ B, Z }) => Math.abs(B.x - Z.x) < (B.l + Z.l) / 2 && Math.abs(B.y - Z.y) < (B.h + Z.h) / 2;
   for (const armer of [b => b.ordre('coeur'), b => b.ordre('relier'), b => { b.ordre('relier'); b.clic(BAS); }]) {
@@ -305,6 +305,11 @@ test('161 (i) : la bulle d\'un ordre visé dans l\'anneau du scalpel se pose au-
     assert.ok(Math.abs(p.B.y - p.Z.y) < p.Z.h / 2 + p.B.h + 12, 'elle reste contre lui');
   }
   const loin = peinte(BAS, b => b.ordre('coeur')); assert.equal(coupent(loin), false);
+  // (vraie page, Le détour au tic 2500) le second bras visé au bord de la zone : la bulle, poussée contre elle, couvrait le « 2 » et le bout du passage
+  for (let k = -10; k <= 10; k++) for (const armer of [b => b.ordre('coeur'), b => { b.ordre('relier'); b.clic(BAS); }]) {
+    const p = peinte([HAUT[0], HAUT[1] + k], armer), dy = Math.abs(p.B.y - p.yVise) - p.B.h / 2;
+    assert.equal(coupent(p), false, `à ${k}`); assert.ok(dy >= TETE_JALON, `à ${k} : le point visé est à ${dy} px de la bulle`);
+  }
 });
 
 test('161 (b) : les nombres que les mots de Relier et du Cœur disent sont ceux de la règle', () => {
