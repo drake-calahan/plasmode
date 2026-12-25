@@ -26,7 +26,7 @@ function jouer(P, J, commande) {
 const changes = (avant, org, avec, sans) => { const l = []; for (let i = 0; i < avant.length; i++) if (avant[i] === org && avec.proprio[i] !== org && sans.proprio[i] === org) l.push(i); return l; };
 
 test('172-2 : ses treize coupes, graines 21 et 22 — les cellules « à toi » de l\'aperçu sont celles que la coupe tue, pas celles qui meurent sans elle', () => {
-  const vus = []; let aveugles = 0;
+  const vus = []; let aveugles = 0, seules = 0;
   for (const graine of [21, 22]) {
     let A = null, B = null, lecteur = creerLecteur();
     rejouerNeuf(graine, { joueur: 'e', fin: graine === 21 ? 3932 : 2922, avant(c, m, P) {
@@ -39,15 +39,19 @@ test('172-2 : ses treize coupes, graines 21 et 22 — les cellules « à toi » 
       const elle = R.morts.filter(i => avant[i] === 2), sienne = changes(avant, 2, avec, sans);
       assert.ok(Math.abs(elle.length - sienne.length) <= 1, `graine ${graine}, tic ${m.tic} : l'aperçu dit ${elle.length} à Azur, la coupe en tue ${sienne.length}`);
       for (let i = 0; i < avant.length; i++) if (avant[i] === 1 && sans.proprio[i] !== 1) aveugles++;
+      // (P5 de mutations-s2e) l'Humeur d'Azur tombe aussi sans la coupe, tant qu'une de ses Morsures la mord : ce n'est pas la coupe
+      const h = w => w.organismes[2].humeur[0]; assert.equal(R.humeur, h(avec) - h(sans), `graine ${graine}, tic ${m.tic} : l'Humeur`); if (h(sans) !== h(m)) seules++;
       // ce que la trame porte et ce que l'écran en dit
       ecrireFantome(P, F); const t = prendreTrame(P), v = lecteur.lire(t.buffer);
       assert.equal(v.additionFantome[AF_MEURENT], R.morts.length);
+      const C = R.change; [C.revenu, C.entretien, C.pertes, C.echanges, C.surplus].forEach((x, k) => assert.ok(Math.abs(v.additionFantome[k] - x) < 1e-3, `graine ${graine}, tic ${m.tic}, terme ${k} : la trame porte ${v.additionFantome[k]}, la coupe change ${x}`));
       if (toi.length === 0) assert.doesNotMatch(texteFantome(v, c), /à toi/, `graine ${graine}, tic ${m.tic}`);
       rendreTrame(P, t.buffer); annulerFantome(F); vus.push(m.tic - 1);
     } });
   }
   assert.deepEqual(vus, [1870, 2140, 2620, 2800, 3510, 3930, 1160, 1320, 1760, 2160, 2310, 2770, 2920]);
   assert.ok(aveugles >= 20, `sans la coupe, ${aveugles} cellules à lui meurent quand même dans ces treize pouls : l'aperçu les lui comptait`);
+  assert.ok(seules >= 3, `l'Humeur d'Azur bouge sans la coupe à ${seules} de ces treize pouls`);
 });
 
 test('172 (c) 1 : une coupe dans ton corps — morts, chutes, termes et Humeur sont ceux du pouls avec elle, moins ceux du même pouls sans elle', () => {
@@ -111,6 +115,17 @@ test('172 (c) 1 : le témoin tient le budget — un tic au plus par appel de bud
   const tic = JSON.stringify(resultatFantome(F)); annulerFantome(F);
   const G = lancerFantome(P, c, { mode: 'complet' }); finir(G); assert.equal(JSON.stringify(resultatFantome(G)), tic);
   annulerFantome(G); avancerPartie(P, 1, { auDela: true });
+});
+
+test('172 (c) 1 : l\'image qui recopierait la partie pour jouer l\'acte garde le temps de cette copie dans son budget, sinon elle attend l\'image suivante', () => {
+  const P = duel(1200), c = coupeTravers(P), F = lancerFantome(P, c, { mode: 'complet' }), vraie = performance.now, arrets = [];
+  // une horloge d'essai : un dixième de ms par lecture ; la copie du témoin, entre la troisième et la quatrième, coûte 30 ms
+  let heure = 0, lectures = 0;
+  Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: () => { lectures++; heure += lectures === 4 ? 30 : 0.1; return heure; } });
+  try { for (let k = 0, r = { fini: false }; !r.fini && k < 1000; k++) { r = avancerFantome(F, 25); arrets.push(Math.round(r.progression * 2 * FANTOME.tics)); } }
+  finally { Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: vraie }); }
+  assert.ok(arrets.includes(FANTOME.tics - 1), `arrêts : ${arrets}`); assert.equal(arrets.at(-1), 2 * FANTOME.tics); assert.ok(arrets.length < 20, `${arrets.length} images`);
+  annulerFantome(F);
 });
 
 test('172 (c) 1 : les mots de l\'aperçu — « effet », puis les seuls termes que l\'acte change ; rien ne change, il le dit ; les morts, l\'Humeur et l\'Appel ensuite', () => {

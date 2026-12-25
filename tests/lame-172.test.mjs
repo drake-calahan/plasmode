@@ -13,12 +13,15 @@ import { brasDeMorsure, refusCoupe } from '../src/interface/offre.js';
 import { tracerLumiereLame, COULEURS_LUMIERE } from '../src/interface/lumiere-lame.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
 import { creerBarre } from '../src/interface/barre.js';
-import { caseDe } from '../src/interface/ordres.js';
+import { creerHud, disposition, modeleHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { caseDe, casesBarre } from '../src/interface/ordres.js';
 import { aideOrdre } from '../src/interface/textes/ordres.js';
 import { REFUS_ECRAN, texteCoupeRefusee, texteRefus } from '../src/interface/textes/ressenti.js';
 import { chercher, creerDocument, role } from './aides/dom.mjs';
 import { partieNeuve, rejouerNeuf } from './aides/rejeu-neuf.mjs';
 import { porteeLameDe } from './aides/portee-lame.mjs';
+import { TOUT } from './aides/ordres-s2c1.mjs';
 
 const { couper } = F.COMMANDES, R = F.RAISONS, AZUR = 2, net = t => t.replaceAll('\u00a0', ' ');
 const LIBRE = 0;
@@ -145,6 +148,32 @@ test('172 (c) 2 : Lame armée, chaque cellule d\'Azur à portée est éclairée 
     rendreTrame(P, t.buffer);
   } });
   assert.ok(fortes >= 10, `${fortes} cellules d'Azur éclairées`);
+});
+
+test('172 (c) 2 : sur l\'écran entier, sa partie de la graine 21 — la Lame armée éclaire la zone, rangée non ; sans Appel libre la case le dit ; le refus ne conseille un bras de Morsure que s\'il y en a un', () => {
+  const lecteur = F.creerLecteur(); let vus = 0;
+  rejouerNeuf(21, { joueur: 'e', fin: 2662, suivre(m, P) {
+    if (m.tic !== 2541) return;
+    const t = prendreTrame(P), v = lecteur.lire(t.buffer), document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, d = { j2: true, u1: true, barre: casesBarre(TOUT) };
+    const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), D = disposition(1400, 966, d);
+    hud.disposer(1400, 966, d); ecran.disposer(1400, 966, d);
+    const camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(camera, 1400, 966, D.marges); poserBoite(camera, { cx: 57, cy: 57.5, rayon: 50 });
+    const image = etat => {
+      for (const c of chercher(document.body, e => e.tagName === 'CANVAS')) c.getContext('2d').appels.length = 0;
+      const e = { arme: null, lame: false, jalons: [], ...etat }, M = modeleHud({ vue: v, etat: e, camera, disposition: D, notions: TOUT }); hud.image(M); ecran.image(M, v, camera, e, {});
+      const A = chercher(document.body, x => x.tagName === 'CANVAS').flatMap(c => c.getContext('2d').appels);
+      return { eclaire: A.some(a => a[0] === '=fillStyle' && a[1] === COULEURS_LUMIERE.coupe), mot: net(chercher(chercher(document.body, x => x.getAttribute('data-ordre') === 'lame')[0], x => x.className === 'mot')[0].textContent), refus: net(M.refus?.texte ?? '') };
+    };
+    const libres = v.jetons[F.JE_LIBRES]; v.jetons[F.JE_LIBRES] = 1;
+    assert.deepEqual([image({}).eclaire, image({ lame: true }).eclaire], [false, true], 'la zone, Lame armée seulement'); assert.equal(image({ lame: true }).mot, 'Lame');
+    v.jetons[F.JE_LIBRES] = 0; assert.match(image({}).mot, /^Lame\s+chez toi$/); v.jetons[F.JE_LIBRES] = libres;
+    const loin = { lame: true, refus: { commande: couper, raison: R.horsTerritoire } }, zone = Uint8Array.from(v.porteeLame);
+    for (let i = 0; i < v.N; i++) v.porteeLame[i] &= ~F.PL_BRAS;
+    assert.doesNotMatch(image(loin).refus, /Morsure/); assert.match(image(loin).refus, /^Trop loin pour couper/);
+    v.porteeLame[60 * v.W + 60] |= F.PL_BRAS; assert.match(image(loin).refus, /le long du bras d'une Morsure/); v.porteeLame.set(zone);
+    rendreTrame(P, t.buffer); vus++;
+  } });
+  assert.equal(vus, 1);
 });
 
 test('172 (c) 2 : hors d\'un lieu où la Lame est ouverte, le champ est à 0 ; une Morsure ne change rien tant que son couloir n\'est pas tracé', () => {
