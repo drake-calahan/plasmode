@@ -57,6 +57,16 @@ test('168 (a) : la règle télégraphie une Morsure, et le conseil comme l\'éti
   assert.equal(vus[0], DELAI / 10); assert.deepEqual([...new Set(vus)], [6, 5, 4, 3, 2, 1]);
 });
 
+test('168 (a) : deux Morsures annoncées, le conseil dit la première qui tombe, où que soit sa ligne dans la trame', () => {
+  for (const [a, b] of [[DELAI, 25], [25, DELAI]]) {
+    const { monde, azur } = scene(), c = creerCarnetActe1({ lieu: 'contact' }); c.trame(lire(monde), 0); c.avancer(DUREE_LIGNE);
+    assert.equal(deciderRivale(monde, azur.id, new Int32Array(8)), G.morsure);
+    const [l, m] = azur.etatJ2.telegraphes; Object.assign(m, l); l.tEffet = monde.tic + a; m.tEffet = monde.tic + b;
+    const v = lire(monde); assert.equal(couchesJ2(v, { lentille: 0 }, camera, { solidite: 0 }).epinglesRivales.length, 2, 'les deux sont à l\'écran');
+    c.trame(v, DUREE_LIGNE); assert.match(conseil(c), /^Azur mordra ici dans 3 s\./, `${a} et ${b} tics`);
+  }
+});
+
 test('168 (a) : le conseil sorti trop tard, ou l\'annonce tombée, ne donne plus de délai ; sans un lieu montré, il attend', () => {
   const { monde, azur, joueur } = scene(), c = creerCarnetActe1({ lieu: 'contact' });
   assert.equal(deciderRivale(monde, azur.id, new Int32Array(8)), G.morsure);
