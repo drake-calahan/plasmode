@@ -65,9 +65,9 @@ import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanc
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
-import { acteOuvert, assiegee, soucheVisee } from '../traiter.js';
+import { acteOuvert, assiegee, coeurCompte, soucheVisee } from '../traiter.js';
 import { gisementRevele, tache } from '../sol.js';
-import { jetonDans, LIBRE } from '../intention.js';
+import { jetonDans, LIBRE, TYPE_ETENDUE } from '../intention.js';
 import { lireStructures } from '../structures/index.js';
 import { invaliderEstimateurs } from './estimateurs.js';
 import { REGLAGES } from '../parametres.js';
@@ -520,27 +520,32 @@ function servie(monde, org, corps) {
   for (let k = 1; k < Gs.length; k++) if (Gs[k].reste > 0 && sousElle(monde, Gs[k], org.id, corps) > CONDUITE.bouchee) n++;
   return n >= CONDUITE.sources;
 }
-// (décision 171 a) un autre organisme appelle-t-il sur un flocon de son côté : à CONDUITE.cote cellules ou moins du flocon, plus près d'un cœur
-// de org que de tout cœur de l'autre ?
+// (décision 171 a) le joueur appelle-t-il sur un flocon de son côté à elle : à CONDUITE.cote cellules ou moins du flocon, plus près d'un de ses
+// cœurs que de l'endroit d'où il est parti ? Elle ne lit que ce qu'elle a vu (J2-12 e) : l'épingle et le flocon ; jamais où est son cœur à lui, son
+// départ est connu de tous. Une Morsure, un Tenir ou un Soin ne la pressent pas.
 function pressee(monde, org) {
-  const Gs = monde.etat.gisements, O = monde.organismes;
+  const Gs = monde.etat.gisements, O = monde.organismes, d = monde.etatJ2.lieu.departJoueur;
+  if (d === undefined) return false;   // (une partie sauvegardée avant la règle)
   for (let q = 1; q < O.length; q++) {
-    if (q === org.id || !O[q] || O[q].n === 0) continue;
+    if (!O[q] || !O[q].joueur || O[q].n === 0) continue;
     const I = O[q].etat.intentions;
-    for (let a = 0; a < I.length; a++) for (let k = 1; k < Gs.length; k++) {
-      const f = Gs[k], dx = I[a].x - f.x, dy = I[a].y - f.y, R = f.rayon + CONDUITE.cote;
-      if (f.reste > 0 && dx * dx + dy * dy <= R * R && loinDuCoeur(monde, org, f.x, f.y) < loinDuCoeur(monde, O[q], f.x, f.y)) return true;
+    for (let a = 0; a < I.length; a++) {
+      if (I[a].type > TYPE_ETENDUE || org.revele[I[a].y * monde.L + I[a].x] !== 1) continue;
+      for (let k = 1; k < Gs.length; k++) {
+        const f = Gs[k], dx = I[a].x - f.x, dy = I[a].y - f.y, R = f.rayon + CONDUITE.cote;
+        if (f.reste > 0 && dx * dx + dy * dy <= R * R && gisementRevele(monde, k, org) && loinDuCoeur(monde, org, f.x, f.y) < (d.x - f.x) ** 2 + (d.y - f.y) ** 2) return true;
+      }
     }
   }
   return false;
 }
-// le carré de la distance de (x, y) au cœur vivant de org le plus proche ; LOIN sans cœur vivant
+// le carré de la distance de (x, y) au cœur de org le plus proche, parmi ceux qui comptent (coeurCompte) ; LOIN sans aucun
 const LOIN = 1 << 29;
 function loinDuCoeur(monde, org, x, y) {
   const cs = org.etat.coeurs, L = monde.L; let m = LOIN;
   for (let h = 0; h < cs.length; h++) {
-    const c = cs[h].cellule; if (c < 0) continue;
-    const dx = c % L - x, dy = (c - c % L) / L - y, d = dx * dx + dy * dy; if (d < m) m = d;
+    if (!coeurCompte(cs, h)) continue;
+    const c = cs[h].cellule, dx = c % L - x, dy = (c - c % L) / L - y, d = dx * dx + dy * dy; if (d < m) m = d;
   }
   return m;
 }
@@ -582,7 +587,7 @@ export function suivreCoupes(monde) {
 function corpsMoinsNourri(monde, org) {
   const cs = org.etat.coeurs; let vu = false, corps = 0, moins = 0;
   for (let h = 0; h < cs.length; h++) {
-    if (cs[h].cellule < 0) continue;
+    if (!coeurCompte(cs, h)) continue;
     const c = monde.corps[cs[h].cellule], v = vivresDe(monde, org, c);
     if (!vu || v < moins) { vu = true; corps = c; moins = v; }
   }

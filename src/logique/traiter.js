@@ -48,10 +48,15 @@ export const MERCI = Object.freeze({ pas: 6, duree: 180, richesseLysat: 2, eparg
 /** Le drapeau d'acte du joueur (Uint8Array(1)), posé avant la chauffe par installerRegles. */
 export function installerTraiter(monde) { monde.travail.acteJoueur = new Uint8Array(1); }
 
-// (décision 175) un cœur vivant qui n'est pas provisoire ?
-function aUnVraiCoeur(coeurs) {
-  for (let h = 0; h < coeurs.length; h++) if (coeurs[h].provisoire !== 1 && coeurs[h].cellule >= 0) return true;
-  return false;
+/**
+ * (Décision 175 du J3) Le cœur de rang `h` compte-t-il ? Vivant, et pas le cœur provisoire d'un bout délié tant que l'organisme en a un vrai. Lu par la
+ * merci et le siège, et par tout ce qui regarde ce que mange un organisme : la trame (champ 51) et la conduite d'une rivale (rivale.js).
+ */
+export function coeurCompte(coeurs, h) {
+  if (coeurs[h].cellule < 0) return false;
+  if (coeurs[h].provisoire !== 1) return true;
+  for (let g = 0; g < coeurs.length; g++) if (coeurs[g].provisoire !== 1 && coeurs[g].cellule >= 0) return false;
+  return true;
 }
 // la ligne de merci (q, h, o), ou -1
 function ligne(M, q, h, o) {
@@ -106,7 +111,7 @@ export function assiegee(monde, org, revele = null, coeur = -1) {
   const Lq = org.liste, R = monde.reserve, gis = monde.gisement, corps = monde.corps, auCoeur = monde.etatJ2.lieu.conduite === 1;
   if (auCoeur && coeur < 0) {
     const cs = org.etat.coeurs; let vivants = 0;
-    for (let h = 0; h < cs.length; h++) if (cs[h].cellule >= 0) { vivants++; if (assiegee(monde, org, revele, cs[h].cellule)) return true; }
+    for (let h = 0; h < cs.length; h++) if (coeurCompte(cs, h)) { vivants++; if (assiegee(monde, org, revele, cs[h].cellule)) return true; }
     if (vivants > 0) return false;
   }
   const lab = auCoeur && coeur >= 0 ? corps[coeur] : 0;
@@ -129,15 +134,15 @@ export function evaluerMercis(monde, sansK) {
   for (let q = 1; q < nO; q++) {
     const coeurs = O[q].etat.coeurs, sq = soucheDe[q];
     for (let h = 0; h < coeurs.length; h++) {
-      const c = coeurs[h].cellule;
-      if (c < 0 || proprio[c] !== q || (coeurs[h].provisoire === 1 && aUnVraiCoeur(coeurs))) continue;
+      const c = coeurs[h].cellule, compte = coeurCompte(coeurs, h);   // (qui ne compte pas : jamais pressé, sa ligne de compte se libère)
+      if (c < 0 || proprio[c] !== q) continue;
       for (let o = 1; o < nO; o++) {
         if (o === q || soucheDe[o] === sq) continue;
         // (lot R7 : la paire du joueur et d'une rivale sous Pacte est sautée, contact.js ; remplie par remplirSouches)
         if (T.unPacte === 1 && ((o === 1 && T.pacteDe[q] === 1) || (q === 1 && T.pacteDe[o] === 1))) continue;
         // une voisine j de c (cellule de q, pas ouvert) où la pression nette de o dépasse la tenue
         let presse = 0;
-        for (let d = 0; d < 8 && presse === 0; d++) {
+        for (let d = 0; d < 8 && presse === 0 && compte; d++) {
           const j = c + voisin[d];
           if (proprio[j] !== q || !ouverte(monde, c, d)) continue;
           let s = 0;
@@ -150,7 +155,7 @@ export function evaluerMercis(monde, sansK) {
         }
         // décision 86 (a) : le siège — ouvert (la brèche coupée, ou « sansBreche »), le pas compte pour le joueur si la
         // souche visée est assiégée
-        if (presse === 0 && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c)) presse = 1;
+        if (presse === 0 && compte && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c)) presse = 1;
         const a = ligne(M, q, h, o);
         // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
         if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); continue; }
