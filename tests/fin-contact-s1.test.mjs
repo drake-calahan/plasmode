@@ -96,6 +96,8 @@ test('décision 176 : le cœur d\'Azur mort sans choix, la carte de victoire le 
   assert.deepEqual(l([...suite(true).map(t => coeur(0, t)), mort]), ['Le dernier cœur d\'Azur est mort.', COMPTE]);
   assert.deepEqual(l([...suite(false).map(t => coeur(0, t)), mort]), ['Le dernier cœur d\'Azur est mort.'], 'pressé, pas affamé : rien de plus');
   assert.deepEqual(l([coeur(0, { k: 1 }), { k: 0, siege: false, coeur: -1 }]).slice(0, 1), ['Le dernier cœur d\'Azur est mort.'], 'sans avoir été à merci');
+  // (seconde relecture, R3) un seul pas de siège, puis son cœur meurt au contact : rien ne dit qu'elle mourait de faim
+  assert.deepEqual(l([coeur(0, { k: 1, siege: true }), mort]), ['Le dernier cœur d\'Azur est mort.']);
   // dévorée, son cœur part avec elle : le choix passe devant ; plus une cellule : la ligne d'avant
   assert.equal(l([...suite(true).map(t => coeur(0, t)), { k: 6, ev: [['devore', 2, F.JOUEUR]], coeur: -1 }])[0], 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as dévorée.');
   assert.equal(l([coeur(0), { k: 0, reste: 0, ev: [['organismeMort', 2, 0]], coeur: -1 }])[0], 'Azur n\'a plus de cellule.');

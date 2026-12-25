@@ -8,12 +8,14 @@
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-171.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { creerMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
-import { poserGisement } from '../src/logique/sol.js';
+import { poserGisement, tache } from '../src/logique/sol.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
+import { chargerLieu } from '../src/logique/lieux/charger.js';
 import { candidatsRivale, listeCandidats, vivres, affamee, CONDUITE } from '../src/logique/rivales/rivale.js';
 import { GENRES_INTENTION as G } from '../src/logique/trame-format.js';
 
@@ -24,7 +26,7 @@ const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0:
  * `elle` et `lui` : les cellules de plus de chacun ; `murs` : des pierres ; `appels` : les épingles du joueur ; `libres` : ses Appels libres à elle ;
  * `conduite` null : la donnée absente.
  */
-function scene({ conduite = 1, flocons = [], elle = [], lui = [], murs = [], appels = [], libres = 2 } = {}) {
+function scene({ conduite = 1, flocons = [], elle = [], lui = [], murs = [], appels = [], libres = 2, sansDepart = false } = {}) {
   const monde = creerMonde({ largeur: 120, hauteur: 60, graine: 1, notions: ['appel', 'coupe', 'morsure'] });
   installerRegles(monde, { structures: false });
   monde.etat.acte = 1;
@@ -40,7 +42,7 @@ function scene({ conduite = 1, flocons = [], elle = [], lui = [], murs = [], app
   placerCoeur(monde, azur, ix(30, 20)); placerCoeur(monde, joueur, ix(6, 20));
   installerLieu(monde, { nom: 'contact', fin: 7200, objectif: OBJECTIF });
   if (conduite !== null) monde.etatJ2.lieu.conduite = conduite;
-  monde.etatJ2.lieu.departJoueur = { x: 6, y: 20 };
+  if (!sansDepart) monde.etatJ2.lieu.departJoueur = { x: 6, y: 20 };
   const poser = (org, n, x, y) => org.etat.intentions.push({ n, x, y, type: 1, t0: 0 });
   appels.forEach(([x, y], a) => poser(joueur, 700 + a, x, y));
   const J = azur.etat.jetons; for (let a = 0; a < J.length; a++) J[a].etat = a < libres ? 0 : 1;
@@ -97,6 +99,20 @@ test('171 (a) : elle ne lit que ce qu\'elle a vu — ni un Appel caché, ni un f
   assert.equal(de(s => { delete s.monde.etatJ2.lieu.departJoueur; }), false, 'une partie sauvegardée avant la règle : pas de hâte');
 });
 
+// Seconde relecture (R1, R2) : la ligne du chargeur retirée, la hâte partait du jeu sans qu'un essai le dise ; un seul Appel était essayé.
+test('171 (a) : Premier contact donne l\'endroit d\'où part le joueur, un lieu sans `conduite` non ; de deux Appels, un seul suffit ; celui d\'une autre rivale ne la presse pas', () => {
+  const lieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8')), contact = lieu('contact');
+  assert.notEqual(contact.depart.x, contact.depart.y, 'x et y se distinguent');
+  assert.deepEqual(chargerLieu(contact, { graine: 1 }).etatJ2.lieu.departJoueur, contact.depart);
+  assert.equal(chargerLieu(lieu('detour'), { graine: 1 }).etatJ2.lieu.departJoueur, undefined);
+  const plein = versLoin({ appels: [[30, 34]] }).U, calme = versLoin({}).U;
+  assert.equal(versLoin({ appels: [[12, 34], [30, 34]] }).U, plein, 'le second Appel compte aussi');
+  const s = scene({ flocons: [SOUS, LOIN, VISE, CHEZ_LUI] }), autre = creerCorps(s.monde, { nom: 'carmin' });
+  autre.etatJ2.souche = 3; autre.etatJ2.rivale = true; naitre(s.monde, autre, s.ix(60, 50), 1); placerCoeur(s.monde, autre, s.ix(60, 50));
+  s.poser(autre, 900, 30, 34);
+  assert.equal(lire(s).find(q => q.genre === G.appelGisement && q.cible === 2).U, calme, 'une autre rivale');
+});
+
 test('171 (a) : à égale distance, le flocon n\'est pas de son côté, une cellule de plus et il l\'est ; de ses cœurs, le plus proche compte, mais pas celui d\'un bout délié', () => {
   const pour = (x, prep = () => {}) => { const s = scene({ flocons: [SOUS, LOIN, [x, 34, 2, 100], [14, 30, 1, 400]], elle: [[14, 30]], appels: [[x, 34]] }); prep(s); assert.equal(affamee(s.azur, vivres(s.monde, s.azur)), false, 'elle n\'a pas faim'); const c = lire(s).find(q => q.genre === G.appelGisement && q.cible === 2); return Math.abs(c.U - (700 - c.prix)) < 1e-6; };
   assert.deepEqual([pour(18), pour(19)], [false, true], 'le milieu de (6, 20) et (30, 20) est à 18');
@@ -109,6 +125,57 @@ test('171 (a) : ce que mange un lambeau tranché ne la sert pas', () => {
   assert.notEqual(s.monde.corps[s.ix(51, 20)], s.monde.corps[s.ix(30, 20)], 'le témoin : deux corps');
   const c = lire(s).find(q => q.genre === G.appelGisement && q.cible === 2);
   assert.ok(Math.abs(c.U - (700 - c.prix)) < 1e-6, 'un seul flocon sous son cœur : elle se presse');
+});
+
+// ---------------------------------------------------------------- décision 177 : d'abord chez elle
+// Elle ouvrait par le flocon riche du centre, plus près du joueur, où il arrivait le premier, puis s'y entêtait jusqu'à la faim : trois Appels puis
+// attendre gagnaient 34 parties sur 120. Tant qu'elle n'a pas deux flocons de son côté, mangés ou appelés, un flocon de l'autre côté ne lui fait pas
+// envie s'il lui en reste un chez elle qui lui en fait.
+const PRES = [30, 28, 2, 100], A_LUI = [17, 20, 1, 400];   // (2 500 S à huit cellules d'elle ; 2 000 S à treize d'elle et onze du départ du joueur)
+const envies = (s, genre = G.appelGisement) => Object.fromEntries(lire(s).filter(c => c.genre === genre).map(c => [c.cible, c.U]));
+test('177 : un flocon de son côté passe avant ceux du côté du joueur, affamée ou non ; les siens gardent leur valeur, et ses autres gestes aussi', () => {
+  for (const faim of [false, true]) {
+    const jouer = o => { const s = scene({ flocons: [SOUS, PRES, A_LUI], lui: [[25, 20], [26, 20], [27, 20]], ...o }); if (faim) s.azur.etatJ2.faimCoupe.bas = 300; return s; };
+    const avant = lire(jouer({ sansDepart: true })), apres = lire(jouer({})), de = (L, cible) => L.find(c => c.genre === G.appelGisement && c.cible === cible).U;
+    assert.ok(de(avant, 2) > 0 && de(avant, 3) > 0, `témoin, faim ${faim} : les deux lui font envie (${de(avant, 2)}, ${de(avant, 3)})`);
+    assert.equal(de(apres, 2), de(avant, 2), 'le sien : sa valeur');
+    assert.equal(de(apres, 3), 0, 'celui de l\'autre côté : plus d\'envie');
+    const autres = L => L.filter(c => c.genre !== G.appelGisement);
+    assert.ok(autres(avant).some(c => c.genre === G.morsure) && autres(avant).some(c => c.genre === G.appelEtendue));
+    assert.deepEqual(autres(apres), autres(avant), 'ses autres gestes : rien ne change');
+  }
+  const sans = o => envies(scene({ flocons: [SOUS, PRES, A_LUI], conduite: 0, ...o }));
+  assert.deepEqual(sans({}), sans({ sansDepart: true }), 'sans la donnée : rien');
+});
+
+test('177 : deux flocons de son côté, mangés ou appelés, et elle va où elle veut ; un flocon à lui qu\'elle tient, ou une bouchée, n\'y comptent pas', () => {
+  const U = (o, prep = () => {}) => { const s = scene({ flocons: [SOUS, PRES, A_LUI, [44, 20, 1, 100]], ...o }); prep(s); return envies(s)[3]; };
+  assert.equal(U({}), 0, 'un seul, sous elle');
+  assert.ok(U({}, s => s.poser(s.azur, 1, 30, 28)) > 0, 'un sous elle, un appelé');
+  assert.ok(U({ elle: [23, 24, 25, 26, 27, 28].map(y => [30, y]) }) > 0, 'deux sous elle, reliés à son cœur');
+  assert.equal(U({ elle: [[30, 23], [30, 24], [30, 25], [30, 26]] }), 0, 'une bouchée de cent S ne compte pas');
+  assert.equal(U({ elle: [[16, 21]] , flocons: [SOUS, PRES, A_LUI, [44, 20, 1, 100], [10, 40, 1, 400]] }, s => s.poser(s.azur, 1, 10, 40)), 0, 'un flocon à lui appelé : il ne compte pas');
+});
+
+test('177 : aucun flocon de son côté qui lui fasse envie, et ceux de l\'autre côté gardent leur valeur ; vidé, il ne retient plus', () => {
+  const seul = envies(scene({ flocons: [SOUS, A_LUI] })), avant = envies(scene({ flocons: [SOUS, A_LUI], sansDepart: true }));
+  assert.ok(avant[2] > 0); assert.deepEqual(seul, avant);
+  // LOIN est de son côté, mais à cinquante cellules : servie et sans faim, il ne lui fait pas envie
+  const loin = o => envies(scene({ flocons: [SOUS, LOIN, A_LUI], ...o })); assert.ok(loin({})[2] < 0); assert.ok(loin({})[3] > 0);
+  const vide = scene({ flocons: [SOUS, PRES, A_LUI] }); vide.monde.etat.gisements[2].reste = 0; assert.ok(envies(vide)[3] > 0);
+});
+
+test('177 : un flocon qu\'elle flaire sans l\'avoir vu compte de même, à l\'endroit où elle le sent', () => {
+  const cacher = (s, k) => { s.monde.etat.gisementsReveles[k] &= ~(1 << (s.azur.id - 1)); };
+  const s = scene({ flocons: [SOUS, PRES, A_LUI] }); cacher(s, 2); s.azur.etatJ2.faimCoupe.bas = 300;
+  assert.ok(envies(s, G.appelFlair)[2] > 0, 'elle le sent'); assert.equal(envies(s)[3], 0, 'il passe avant');
+  // un troisième flocon chez elle lui fait envie : seul le compte, un mangé et un appelé où elle le sent, la laisse sortir
+  const u = scene({ flocons: [SOUS, PRES, A_LUI, [44, 20, 1, 400]] }), t = tache(u.monde, 2, {}); cacher(u, 2); u.azur.etatJ2.faimCoupe.bas = 300;
+  assert.ok(envies(u)[4] > 0); assert.equal(envies(u)[3], 0);
+  u.poser(u.azur, 1, t.cx, t.cy);
+  assert.ok(envies(u)[3] > 0, 'appelé où elle le sent : il compte');
+  const l = scene({ flocons: [SOUS, PRES, A_LUI] }); cacher(l, 3); l.azur.etatJ2.faimCoupe.bas = 300;
+  assert.equal(envies(l, G.appelFlair)[3], 0, 'celui de l\'autre côté, senti : plus d\'envie');
 });
 
 // ---------------------------------------------------------------- (c) l'Appel gardé

@@ -303,6 +303,11 @@ test('décision 171, Scripté de Premier contact, étape 0 : Azur au carrefour d
   const larges = jouer(CORPS, Array.from({ length: 9 * 45 }, (_, k) => [41 + k % 9, 8 + (k - k % 9) / 9, 2]).filter(([x, y]) => x !== 45 || y !== 30));
   assert.deepEqual(larges.map(c => [c.type, c.x, c.y]), [['appeler', 40, 30]], 'la cellule libre la plus proche de son cœur');
   assert.ok(!jouer(contre, [...sud, ...nord], neuve({ sansCoupe: true })).some(c => c.type === 'couper'), 'privé de la coupe : jamais');
+  // (seconde relecture, R2) privé de la coupe, il ne s'approche pas d'un bras non plus ; l'approche se redemande au bout de DELAI_BRAS, pas avant,
+  // et tant qu'il a un bras à rejoindre il ne va pas au bord de son cœur
+  const approches = L => L.filter(c => c.type === 'appeler' && c.typeAppel === 'etendue').length, patient = neuve();
+  assert.equal(approches(jouer(CORPS, [...sud, ...nord], neuve({ sansCoupe: true }))), 0, 'privé de la coupe : pas d\'approche');
+  assert.deepEqual([59, 119, 239, 299].map(t => approches(jouer(CORPS, [...sud, ...nord], patient, t))), [1, 0, 0, 1], 'une approche toutes les 240 tics');
 });
 
 // Une odeur se montre à 6 cellules au plus de son flocon : à la graine 4, celle du flocon d'Azur était à 5,8 cellules de son cœur, le
