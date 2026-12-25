@@ -118,7 +118,7 @@ const MUTATIONS = [
   ['H2', 'le jalon refusé garde la cause du refus d\'avant', TO, 'if (t.refus !== refus) {', 'if (t.refus === null) {', corr],
   // X : m2, les numéros de la contre-épreuve
   ['X2', 'une suite de flèches vise de nouveau à chaque pas', CT, 'const c = camera.cible ?? camera, p', 'const c = camera, p', corr],
-  ['X4', 'le tracé d\'un ordre passe par-dessus les étiquettes', LE, 'tracerVisee(ctx, s.ordres, echelleToile);', 'tracerOrdres(ctx, s.ordres, echelleToile); tracerVisee(ctx, s.ordres, echelleToile);', ecran],
+  ['X4', 'le tracé d\'un ordre passe par-dessus les étiquettes', LE, 'tracerVisee(ctx, s.ordres, echelleToile);', 'tracerOrdres(ctx, s.ordres, echelleToile); tracerJalons(ctx, s.ordres, echelleToile, police, policeGrasse); tracerVisee(ctx, s.ordres, echelleToile);', ecran],
   ['X7', 'la Route envoyée garde son jalon refusé', CT, 'jalons = SANS_JALON; jalonRefuse = null; boutTrait = null;', 'jalons = SANS_JALON; boutTrait = null;', corr],
   ['X9', 'Retour arrière garde le jalon refusé', CT, 'jalons.slice(0, -1) : SANS_JALON; jalonRefuse = null;', 'jalons.slice(0, -1) : SANS_JALON;', corr],
   ['X11', '« d\'abord » d\'un Appel sans épingle ne s\'oublie jamais', CT, 'if (r < 0) { if (v.tic - d.tic > FENETRE_REFUS) dabordDu = null; return; }', 'if (r < 0) return;', corr],
