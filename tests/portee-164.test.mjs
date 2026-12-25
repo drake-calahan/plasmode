@@ -194,6 +194,7 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
     ['un bout délié à un pas de cavalier d\'elle, comme à 2:37', ['', '1111....2222', '......1'], [1, 2], [9, 2], DELIE],
     ['un bout délié à deux cellules d\'elle : rien ne la touche', ['', '1111..11..2222'], [1, 2], [11, 2], LOIN],
     ['une pierre entre le bout délié et elle', ['........#', '1111..11#2222', '........#'], [1, 2], [10, 2], LOIN],
+    ['un coin de pierre entre le bout délié et elle (mutation F21)', ['', '1111...1.#', '........#2222'], [1, 2], [10, 3], LOIN],
     ['ton corps en est aussi près que le bout délié', ['', '1111.2222', '', '......1'], [1, 2], [6, 2], LOIN],
     ['un bout délié la touche, mais loin du chemin de la Morsure', ['1111.22222222', '............2', '............2', '............2', '............2', '...........12', '...........11'], [1, 1], [6, 1], LOIN],
     ['un bout délié par le coin que la pierre ferme', ['', '1111.11.', '.......1#', '.......#2222'], [1, 2], [9, 4], LOIN],
