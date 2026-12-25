@@ -40,6 +40,17 @@ test('les sondes de la décision 163 rejouent la partie du joueur neuf sous la r
   assert.match(lire('../tools/sondes/viser-163.mjs'), /\(\$\{jouerSaPartie\}\)\(P, /); assert.match(lire('../tools/sondes/morsure-loin-163.mjs'), /jouerSaPartie\(P, r\.tic, /);
   assert.match(lire('../tools/sondes/cause-163.mjs'), /e\.nom === 'odeurs'/);
 });
+// (165-1 rejoué, front au contact, 1400 × 966 : 91 Morsures sur 100, et sept feuilles que la sonde comptait comme des ordres manqués)
+test('165-1 et 172 (b), fumée de viser-163.mjs, VISER=glissers : la feuille qu\'ouvre un glisser douteux compte à part si elle offre les deux ordres, celui du ruban d\'abord ; jamais comme une Morsure', async () => {
+  const { douteOffert } = await import('../tools/sondes/viser-163.mjs'), f = o => ({ feuille: 'rivale', deux: true, dabord: false, ...o });
+  assert.equal(typeof douteOffert, 'function', 'viser-163.mjs : douteOffert, pas encore');
+  assert.deepEqual([douteOffert('morsure', f()), douteOffert('appel', f({ dabord: true }))], [true, true]);
+  assert.equal(douteOffert('morsure', f({ dabord: true })), false, 'le ruban disait Morsure, la feuille met l\'Appel d\'abord');
+  assert.equal(douteOffert('appel', f()), false); assert.equal(douteOffert('morsure', f({ deux: false })), false, 'la feuille d\'un toucher, sans l\'Appel');
+  assert.equal(douteOffert('morsure', f({ feuille: null })), false);
+  const src = readFileSync(new URL('../tools/sondes/viser-163.mjs', import.meta.url), 'utf8');
+  assert.match(src, /deux: !!\(e\.feuille && e\.feuille\.sol && e\.feuille\.sol\.proche && e\.feuille\.sol\.cible\)/); assert.match(src, /morsures: bilan\.bleu\.glisser\.morsure \?\? 0, doutes, /);
+});
 test('fumée : tools/sondes/mutations-s2c3.mjs porte l\'odeur suivie (O), Relier (R), le Cœur (C), les gestes directs (G), ce qui entoure les ordres (A) et les propositions (P) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s2c3.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
