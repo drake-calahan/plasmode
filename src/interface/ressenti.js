@@ -14,6 +14,7 @@ import {
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou } from './vue-ecran.js';
+import { insecable } from './textes/typographie.js';
 import { etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
@@ -491,7 +492,7 @@ export function tracerRessenti(ctx, s, e = 1) {
   }
   for (const o of s.etiquettes) {
     ctx.fillStyle = o.alerte ? COULEURS.fondAlerte : COULEURS.fond; ctx.fillRect(o.x - o.l / 2, o.y - o.h / 2, o.l, o.h);
-    ctx.fillStyle = o.alerte ? COULEURS.texteAlerte : COULEURS.texte; ctx.fillText(o.texte, o.x, o.y);
+    ctx.fillStyle = o.alerte ? COULEURS.texteAlerte : COULEURS.texte; ctx.fillText(insecable(o.texte), o.x, o.y);
   }
 }
 export { COULEURS as COULEURS_RESSENTI };

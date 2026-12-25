@@ -265,8 +265,8 @@ export const FLOCON_VIDE = 'vide';
 /** Le décompte de la cible du scalpel, en tirets : « 0:40 ». */
 export const decompteMenace = tics => duree(tics);
 
-/** Le décompte du premier jeton immobilisé qui revient : « jeton libre dans 10 s ». */
-export const decompteImmobilise = tics => `jeton libre dans ${Math.max(0, Math.ceil(tics / 10))} s`;
+/** Le décompte du premier jeton immobilisé qui revient : « Appel libre dans 10 s » (S1-2c2, 164 h ; « jeton » avant : le joueur lit « Appel » partout ailleurs). */
+export const decompteImmobilise = tics => `Appel libre dans ${Math.max(0, Math.ceil(tics / 10))} s`;
 /** Les causes d'un jeton immobilisé (champ 35, CAUSES_JETON) : 1 Poussée, 2 coupe étrangère, 3 Morsure. */
 export const CAUSES = gele(['aucune', 'poussee', 'coupeEtrangere', 'morsure']);
 
@@ -573,7 +573,7 @@ export const LIGNES_ACTE_I = gele([
   // (lot S1-1b, décision 153 a : le moyen de la merci d'abord, la Morsure ensuite, comme un geste et non comme la voie.
   // Avant, « Glisse depuis ton corps jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur
   // − 2 par pouls. »)
-  ligne('contact.noue.conseil', 'conseil', "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle tient un jeton."),
+  ligne('contact.noue.conseil', 'conseil', "Prive Azur de flocons, 6 s de suite : elle est à ta merci. Glisser de ton corps jusqu'à elle, c'est une Morsure : elle garde un Appel."),
   ligne('contact.telegraphe', 'conseil', 'Azur mordra ici dans 10 s. Double la cellule visée, ou coupe ce qui la nourrit.'),
   // (lot U1e, décision 138 c : la Lame dite là où elle sert. Avant, « Arme la Lame et traverse son pont, puis
   // [Confirmer]. À la souris : glisser au bouton droit. »)

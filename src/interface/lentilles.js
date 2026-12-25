@@ -12,6 +12,7 @@
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { gisementDe, tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur } from './vue-ecran.js';
+import { insecable } from './textes/typographie.js';
 import { partFrontCommun } from './textes/acte2.js';
 import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonces.js';
 import { FAIM_AFFAME } from './observer.js';
@@ -340,7 +341,7 @@ export function tracerMenace(ctx, m, e = 1, mesurer = largeurTexte) {
   const P = placePlaque(m, e, mesurer, (m.plaque ??= { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }));
   ctx.fillStyle = COULEUR_MENACE; ctx.fillRect(P.x - P.l / 2, P.y - P.h / 2, P.l, P.h);
   ctx.fillStyle = '#1b0703'; ctx.font = `700 ${Math.round(14 * e)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(m.etiquette, P.x, P.y);
+  ctx.fillText(insecable(m.etiquette), P.x, P.y);
 }
 /**
  * (Lot U1d, U1-12) La plaque d'une menace `m` (son cercle m.x, m.y, m.r et son texte m.etiquette) à l'échelle `e`, écrite
@@ -1329,7 +1330,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.fillStyle = COULEURS.fond;
     ctx.fillRect(e.x - e.l / 2, e.y - hauteurEtiquette / 2, e.l, hauteurEtiquette);
     ctx.fillStyle = COULEURS.texte;
-    ctx.fillText(t, e.x, e.y);
+    ctx.fillText(insecable(t), e.x, e.y);
   }
   const place = { x: 0.5, y: 0.5, l: 0.5 };   // la place d'une étiquette calculée ici
   const placer = (x, y, l) => { place.x = x; place.y = y; place.l = l; return place; };
@@ -1482,7 +1483,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       if (f.mot !== null) {
         const x = Math.round(f.x) | 0, y = Math.round(f.y) | 0;
         ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.fond; ctx.lineWidth = 4; ctx.strokeText(f.mot, x, y);
-        ctx.fillStyle = COULEURS.flocon; ctx.fillText(f.mot, x, y);
+        ctx.fillStyle = COULEURS.flocon; ctx.fillText(insecable(f.mot), x, y);
       }
     }
     ctx.setLineDash(PLEIN);
@@ -1562,7 +1563,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     const E = a.etiquette;
     if (E.cachee) return;
     ctx.fillStyle = COULEUR_OBJECTIF; ctx.fillRect(E.x - E.l / 2, E.y - E.h / 2, E.l, E.h);
-    ctx.fillStyle = '#1b1203'; ctx.font = policeGrasse; ctx.fillText(a.texte, E.x, E.y); ctx.font = police;
+    ctx.fillStyle = '#1b1203'; ctx.font = policeGrasse; ctx.fillText(insecable(a.texte), E.x, E.y); ctx.font = police;
   }
 
   // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir, et son étiquette à droite (plaque
@@ -1587,7 +1588,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? 'rgba(0, 0, 0, 0.7)' : COULEUR_AZUR; ctx.lineWidth = q === 0 ? 4 : 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(E.x, E.y); ctx.stroke(); }
     }
     ctx.fillStyle = COULEUR_AZUR; ctx.fillRect(E.x - E.l / 2, E.y - E.h / 2 - 2, E.l, E.h + 4);
-    ctx.fillStyle = TEXTE_AZUR; ctx.font = policeGrasse; ctx.fillText(a.texte, E.x, E.y); ctx.font = police;
+    ctx.fillStyle = TEXTE_AZUR; ctx.font = policeGrasse; ctx.fillText(insecable(a.texte), E.x, E.y); ctx.font = police;
   }
 
   return { dessiner };

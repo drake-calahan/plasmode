@@ -139,7 +139,7 @@ export const NOMS_VOCATIONS_ECRAN = gele({ 1: 'Citerne', 2: 'Sphincter', 3: 'Cœ
  * relais, un cœur et un jeton de plus ; Bouche, absorption × 1,5 ; Jardin, la colonie sous le site repousse ; Enclos, la
  * Boucle fermée aux pointes étrangères.
  */
-export const EFFETS_VOCATION = gele({ 1: 'P perdu ÷ 2', 2: 'flux à 2 %', 3: 'cœur + jeton', 4: 'absorbe × 1,5', 5: 'colonie neuve', 6: 'Boucle close' });
+export const EFFETS_VOCATION = gele({ 1: 'P perdu ÷ 2', 2: 'flux à 2 %', 3: 'cœur + Appel', 4: 'absorbe × 1,5', 5: 'colonie neuve', 6: 'Boucle close' });
 /** Les états d'un site, par leur code (champ 41, colonne état ; ETATS_SITE de trame-format.js). */
 export const ETATS_SITE_ECRAN = gele(['germe', 'mûr', 'en construction', 'actif', 'étiolé']);
 /** Les boutons des feuilles du site et de l'organe (Commandes et boutons du lexique). */
@@ -150,14 +150,14 @@ export const ETATS_SITE_ECRAN = gele(['germe', 'mûr', 'en construction', 'actif
 export const CARNET_ACTE_II = gele({ bouton: 'Carnet', pageNeuve: 'page neuve' });
 export const BOUTONS_SITE = gele({ nourrir: 'Nourrir d\'abord', fermerSphincter: 'Fermer', ouvrirSphincter: 'Ouvrir' });
 /** L'aperçu de [Nourrir d'abord] (§ 3.1 : « aperçu ») : son prix ; ce qu'il garde est écrit dans la feuille. */
-export const APERCU_SOIN = '1 jeton';
+export const APERCU_SOIN = '1 Appel';
 /**
  * (Lot I3, J3-95) Le texte de chaque raison de refus (RAISONS de trame-format.js, par code), en minuscules : la feuille
  * l'écrit après « Refus prévu : » et l'annonce d'un refus après le nom de la commande. 29 à 31 : la partie 3 (« carte non
  * acquise » est le nom du lexique de l'allèle non acquis).
  */
 export const TEXTES_REFUS = gele({
-  1: 'notion fermée', 2: 'aucun jeton libre', 3: 'le cœur est là', 4: 'commande inconnue', 5: 'invalide', 6: 'verrou',
+  1: 'notion fermée', 2: 'aucun Appel libre', 3: 'le cœur est là', 4: 'commande inconnue', 5: 'invalide', 6: 'verrou',
   7: 'épingle inconnue', 8: 'souche inconnue', 9: 'souche morte', 10: 'hors de portée', 11: 'hors du territoire',
   12: 'lieu déjà gagné', 13: 'exclu', 14: 'pas à ta merci', 15: 'déjà épargnée', 16: 'structure inconnue', 17: 'trésor vide',
   18: 'cible invalide', 19: 'aucune pioche', 20: 'expression en attente', 29: 'greffe exclue', 30: 'carte non acquise',
@@ -337,7 +337,7 @@ export const AIDE_GESTES_ACTE_II = gele({
   // feuille d'un site mûr, une carte, [Confirmer]) ; le soin : [Nourrir d'abord] de la feuille d'un site (BOUTONS_SITE),
   // son prix (APERCU_SOIN) et ce qu'il garde (la ligne de feuilleSite)
   citerne: 'Touche un site mûr de ton corps : sa feuille montre ses cartes. Touche une carte, puis [Confirmer] : le site devient cet organe.',
-  soin: 'Touche un site de ton corps : sa feuille. [Nourrir d\'abord] y pose un jeton : sa maturité ne baisse pas.',
+  soin: 'Touche un site de ton corps : sa feuille. [Nourrir d\'abord] y garde un Appel : sa maturité ne baisse pas.',
   // (lot I5-carmin) la Retenue, le premier lieu qui la sert : les trois crans de la feuille d'une colonie (BOUTONS_RETENUE)
   retenue: 'Touche une colonie : sa feuille. [Cueillir], [Récolter] ou [Piller] règle ce que tu y prends ; l\'aperçu dit l\'équilibre de chaque cran.',
 });

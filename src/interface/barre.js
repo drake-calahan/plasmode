@@ -2,6 +2,7 @@
 // table d'ordres.js, à la place que la disposition lui garde (hud.js, places.cases), et la ligne d'aide de l'ordre armé avec [Annuler]. Elle ne lit
 // que l'état du contrôle et ne décide de rien : chaque case appelle controle.bouton. Un élément n'est réécrit que s'il change.
 import { CASES, SIGNE_ENVOYER, caseDe } from './ordres.js';
+import { insecable } from './textes/typographie.js';
 import { NOM_BARRE, ENVOYER, ANNULER, aideOrdre } from './textes/ordres.js';
 
 /** Les couleurs de la barre (contrastes essayés : 4,5:1 pour les mots, 3:1 pour les bords ; tests/barre-s2c1.test.mjs). */
@@ -53,7 +54,7 @@ function dessiner(document, parent, signe) {
 export function creerBarre({ document, parent, avant = null, controle, placer, boutons = {} }) {
   const creer = (tag, classe, role, dans) => { const e = document.createElement(tag); if (classe) e.className = classe; if (role) e.setAttribute('data-role', role); if (dans) dans.appendChild(e); return e; };
   const montrer = (e, oui) => { if (e.hidden === oui) e.hidden = !oui; };
-  const ecrire = (e, t) => { if (e.texteBarre !== t) { e.texteBarre = t; e.textContent = t; } };
+  const ecrire = (e, t) => { if (e.texteBarre !== t) { e.texteBarre = t; e.textContent = insecable(t); } };
   const attribut = (e, n, v) => { const c = (e.attributsBarre ??= {}); if (c[n] !== v) { c[n] = v; e.setAttribute(n, v); } };
   const agir = (b, action) => b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
 
@@ -62,7 +63,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
   racine.setAttribute('role', 'toolbar'); racine.setAttribute('aria-label', NOM_BARRE);
   const ligne = creer('div', 'place aideOrdre', 'ligne-ordre'), aide = creer('div', 'dit', 'aide-ordre', ligne), annuler = creer('button', null, 'annuler-ordre', ligne);
   aide.setAttribute('role', 'status'); aide.setAttribute('aria-live', 'polite');
-  annuler.setAttribute('type', 'button'); annuler.tabIndex = -1; annuler.textContent = ANNULER;
+  annuler.setAttribute('type', 'button'); annuler.tabIndex = -1; annuler.textContent = insecable(ANNULER);
   annuler.style.minWidth = '44px'; annuler.style.minHeight = '44px';
   agir(annuler, () => controle.bouton('annulerOrdre'));
   if (avant !== null) { parent.insertBefore(racine, avant); parent.insertBefore(ligne, avant); } else { parent.appendChild(racine); parent.appendChild(ligne); }

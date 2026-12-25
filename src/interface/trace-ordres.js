@@ -7,6 +7,7 @@
 // fonction créée dans une autre, ni liste écrite dans une boucle, ni texte refait, et ses chemins s'écrivent dans des listes gardées.
 import { versEcranDans } from './camera.js';
 import { cheminRouteDans } from './route.js';
+import { insecable } from './textes/typographie.js';
 import { bulleJalonRefuse } from './textes/ordres.js';
 import { tronquer } from './garde.js';
 import { VIDE, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_SERVIE, OR_LARGEUR } from './lecteur-trame.js';
@@ -265,5 +266,5 @@ function plaque(ctx, B, L) {
   const { x, y, l, h, refus } = B, x0 = px(x - l / 2), y0 = px(y - h / 2);
   ctx.fillStyle = COULEURS.fond; ctx.fillRect(x0, y0, l, h);
   ctx.setLineDash(refus ? TIRETS_PLAQUE : PLEIN); ctx.strokeStyle = refus ? COULEURS.refus : COULEURS.ordre; ctx.lineWidth = L[E1_5]; ctx.strokeRect(x0, y0, l, h);
-  ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.texte; ctx.fillText(B.texte, x, y);
+  ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.texte; ctx.fillText(insecable(B.texte), x, y);
 }

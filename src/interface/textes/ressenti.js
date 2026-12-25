@@ -33,11 +33,11 @@ export const MESSAGES_GESTE = gele({
   sansEpingle: 'Aucune épingle choisie : mets la souris dessus. Tab va aussi de l\'une à l\'autre.',
   // une Morsure sans Appel libre et sans épingle à lever : tous les jetons sont verrouillés
   // (décision 157 h) l'Appel donné juste après [Lever] : il attend le jeton qui revient
-  appelDu: 'Appel noté : il part dès que son jeton est libre, dans 1 pouls.',
-  appelAbandonne: 'Appel annulé : aucun jeton ne s\'est libéré. Rappelle.',
-  sansJeton: 'Aucun Appel libre : attends la fin du verrou d\'un jeton, puis mords.',
+  appelDu: 'Appel noté : il part dans 1 pouls, dès qu\'un Appel se libère.',
+  appelAbandonne: 'Appel annulé : aucun ne s\'est libéré à temps. Rappelle.',
+  sansJeton: 'Aucun Appel libre : attends qu\'un Appel se libère, puis mords.',
   // l'épingle choisie est levée pour une Morsure ; son jeton est verrouillé un pouls
-  morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dès que son jeton est libre, dans 1 pouls.',
+  morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dans 1 pouls, dès que son Appel se libère.',
   // (contre-s1-1d.md, m4 ; contre-s1-1d-b.md, n1) autre chose s'est ouvert avant que le jeton se libère, par le joueur ou par le jeu
   morsureQuittee: 'Morsure annulée : autre chose s\'est ouvert. Touche la rivale pour recommencer.',
   // la cible de cette Morsure n'est plus là quand le jeton se libère
@@ -83,7 +83,7 @@ const DEJA_LA = 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas attein
 // par commande, puis par raison ; `*` : la raison pour toute commande
 const REMEDES = {
   '*': {
-    [R.aucunJeton]: 'Aucun Appel libre : lève une épingle, son jeton revient en 1 pouls.',
+    [R.aucunJeton]: 'Aucun Appel libre : lève une épingle, son Appel revient en 1 pouls.',
     [R.epingleInconnue]: 'Cette épingle n\'est plus là : choisis-en une autre.',
     [R.horsDePortee]: 'Trop loin : pose d\'abord un Appel plus près.',
     [R.notionFermee]: 'Pas encore dans ce lieu : ce geste s\'ouvre plus loin.',
@@ -118,7 +118,7 @@ export const texteRefus = (commande, raison, seuilPoussee = 5) => commande === C
 export const LAME_ARMEE = 'La Lame reste armée.';
 export const texteCoupeRefusee = (raison, armee) => `${texteRefus(C.couper, raison)}${armee ? ` ${LAME_ARMEE}` : ''}`;
 
-/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son jeton revient en 1 pouls. » */
+/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son Appel revient en 1 pouls. » */
 export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
 
 /** (décision 163 e) Ce que la Poussée prendra au Trésor du cœur, à cet instant : `s` S, `tout` quand il n'en restera rien. */
@@ -254,8 +254,8 @@ export function consequencesFantome({ morts = [], total = 0, tombent = 0, humeur
   else if (total > 0) l.push(`meurent : ${total}`);
   if (tombent > 0) l.push(`${tombent} tombent`);
   if (humeur !== 0) l.push(`Humeur ${avecSigne(humeur)}`);
-  if (jeton === 'morsure') l.push('jeton pris tant qu\'elle mord');
-  else if (jeton > 0) l.push(`jeton bloqué ${jeton} pouls`);
+  if (jeton === 'morsure') l.push('Appel pris tant qu\'elle mord');
+  else if (jeton > 0) l.push(`Appel bloqué ${jeton} pouls`);
   return l.join(' · ');
 }
 

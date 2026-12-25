@@ -42,7 +42,7 @@ export const LIGNES_PAGE = gele({
 export const CONSEILS = gele({
   appel: 'Glisse depuis ton corps vers un flocon.',
   deuxJetons: 'Deux Appels au plus. Touche une épingle, puis [Lever], ou glisse encore pour en remplacer une.',
-  atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
+  atteint: 'Ton Appel est atteint : le voici libre. Glisse depuis ton corps pour le reposer.',
   lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
   lentille: 'V ou le bouton Lentille : voir ce que portent les veines.',
   // les deux gestes des arbitrages du second contrôle du lot C (point 3), dans la voix du carnet (carnet.js : CONSEILS_CARNET)
@@ -54,11 +54,11 @@ export const CONSEILS = gele({
 export const ETIQUETTES = gele({
   coeurRepu: 'Cœur repu', coeurAffame: 'Cœur affamé', lever: 'Lever', temps: 'Temps', lentille: 'Lentille', flux: 'Flux',
   commencer: 'Commencer', continuer: 'Continuer', rejouer: 'Rejouer', fermer: 'Fermer', question: 'Remplacer quelle épingle ?',
-  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceVerrou: 'jeton libre dans 1 pouls', repu: 'repu', pause: 'pause',
+  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceVerrou: 'Appel libre dans 1 pouls', annonceQuestion: 'Un Appel se libère dans 1 pouls', repu: 'repu', pause: 'pause',
   plus: '+', moins: '−', aucuneLentille: 'aucune',
   // la carte de titre, les puces, la planche, le ruban et les jetons du bandeau (noms lus par un lecteur d'écran)
   jeu: 'PLASMODE', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',
-  jetonLibre: 'jeton libre', jetonPris: 'jeton pris', jetonVerrouille: 'jeton verrouillé', reprendre: 'reprendre',
+  jetonLibre: 'Appel libre', jetonPris: 'Appel posé', jetonVerrouille: 'Appel qui revient', reprendre: 'reprendre',
   // (décision 159 a) [Commencer] ou [Continuer] pendant que la nouvelle version du site se charge (jeu/mise-a-jour.js)
   nouvelleVersion: 'Une nouvelle version se charge. La page va se rouvrir seule.',
 });
@@ -174,13 +174,13 @@ export const objectifAbrege = ({ progres = 0, cible = 0, resteTics = 0 } = {}) =
 export const objectifPanneau = n => ({ but: `Tiens ${entier(n)} flocons à la fois`, condition: 'hors le premier' });
 /** « Flocons tenus : 1 sur 3 », l'étape du panneau d'Éveil. */
 export const etapeFlocons = (p, n) => `Flocons tenus : ${entier(p)} sur ${entier(n)}`;
-/** Le décompte du verrou d'un jeton : « jeton libre dans 1 pouls » au retrait, puis les secondes qui restent. */
+/** Le décompte du verrou d'un jeton : « Appel libre dans 1 pouls » au retrait, puis les secondes qui restent. */
 /** Avant la fin du premier pouls (tic 59), l'addition n'existe pas encore : « Premier pouls dans 0:04 ». */
 export const attentePouls = tic => `Premier pouls dans ${duree(10 * Math.ceil(Math.max(0, 59 - tic) / 10))}`;
 export function decompteVerrou(tics) {
   if (tics >= 60) return ETIQUETTES.annonceVerrou;
   const s = Math.max(0, Math.ceil(tics / 10));
-  return `jeton libre dans 0:${String(s).padStart(2, '0')}`;
+  return `Appel libre dans 0:${String(s).padStart(2, '0')}`;
 }
 /** (Décision 160 f) Le même décompte quand le jeton porte déjà un Appel ([Remplacer]) : « ton Appel se pose dans 0:03 ». */
 export const decomptePose = tics => (tics >= 60 ? 'ton Appel se pose dans 1 pouls' : `ton Appel se pose dans 0:${String(Math.max(0, Math.ceil(tics / 10))).padStart(2, '0')}`);
@@ -262,7 +262,7 @@ export const LIGNES_TENIR = Object.freeze({
 export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, tenir = false, etape = null } = {}) {
   return {
     vu: etape !== null ? `${etape} · âge ${duree(age)}` : `${debutEpingle(cible, classe, 0, nom, tenir)}${duree(age)}`,
-    pourquoi: tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Son jeton est pris tant qu’elle tient.'] : 'Son jeton est pris tant qu’elle tient.',
+    pourquoi: tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Elle garde ton Appel tant qu’elle tient.'] : 'Elle garde ton Appel tant qu’elle tient.',
     decision: ETIQUETTES.lever,
   };
 }

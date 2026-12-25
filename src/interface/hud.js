@@ -16,6 +16,7 @@ import { versEcran, versEcranDans, versMonde, cellule } from './camera.js';
 import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE } from './barre.js';
+import { insecable } from './textes/typographie.js';
 import { etapeRoute } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
@@ -2140,8 +2141,8 @@ const DEBUTS_CHOIX = Array.from({ length: EP_LIGNES }, () => memoire((rang, code
 const AGES = tableEntiers(secondes => duree(10 * secondes), 1200, EP_LIGNES);
 const TEXTES_CHOIX = Array.from({ length: EP_LIGNES }, (_, k) => memoire((rang, code, secondes) => DEBUTS_CHOIX[k](rang, code) + AGES(secondes, k)));
 // (décision 164 b) la question d'une Morsure que le corps ne peut pas mener d'ici le dit avant qu'une épingle soit levée pour elle
-const annonceQuestion = (vue, q) => tropLoin(vue, q) ? `${MORSURE_LOIN} · ${ETIQUETTES.annonceVerrou}` : ETIQUETTES.annonceVerrou;
-const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceVerrou, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
+const annonceQuestion = (vue, q) => tropLoin(vue, q) ? `${MORSURE_LOIN} · ${ETIQUETTES.annonceQuestion}` : ETIQUETTES.annonceQuestion;   // (S1-2c2, 164 h)
+const travailQuestion = () => ({ sortie: { texte: ETIQUETTES.question, annonce: ETIQUETTES.annonceQuestion, epingles: [] }, reserve: [], rangs: new Int32Array(EP_LIGNES) });
 function questionDans(vue, c, attendus) {
   const E = vue.epingles, R = c.rangs, liste = c.sortie.epingles;
   let n = 0;
@@ -3200,7 +3201,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const bouton = (classe, role, parent, texte, action) => {
     const b = creer('button', classe, role, parent);
     b.setAttribute('type', 'button'); b.tabIndex = -1;
-    if (texte !== undefined) b.textContent = texte;
+    if (texte !== undefined) b.textContent = insecable(texte);
     b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
     return b;
   };
@@ -3213,9 +3214,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     const t = texte ?? '';
     if (e.texteHud === t) return;
     const n = e.noeudHud;
-    if (n !== undefined) n.data = t;
-    else if (typeof document.createTextNode === 'function') { e.textContent = ''; const m = document.createTextNode(t); e.appendChild(m); e.noeudHud = m; }
-    else e.textContent = t;
+    if (n !== undefined) n.data = insecable(t);
+    else if (typeof document.createTextNode === 'function') { e.textContent = ''; const m = document.createTextNode(insecable(t)); e.appendChild(m); e.noeudHud = m; }
+    else e.textContent = insecable(t);
     e.texteHud = t;
   };
   const montrer = (e, oui) => { if (e.hidden === !!oui) e.hidden = !oui; };
@@ -3354,7 +3355,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const carnetTexte = creer('span', null, 'carnet-texte', carnet);
   // la feuille du bas
   const feuille = creer('div', 'place feuille', 'feuille', hud);
-  const section = (role, titre) => { const s = creer('section', role, role, feuille); creer('h3', null, null, s).textContent = titre; return s; };
+  const section = (role, titre) => { const s = creer('section', role, role, feuille); creer('h3', null, null, s).textContent = insecable(titre); return s; };
   const vu = section('vu', ETIQUETTES.vu), vuLignes = creer('div', 'lignes', null, vu);
   const pourquoi = section('pourquoi', ETIQUETTES.pourquoi), pourquoiLignes = creer('div', 'lignes', null, pourquoi);
   const decision = section('decision', ETIQUETTES.decision);
@@ -3695,7 +3696,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       if (typeof e.image === 'string') { const img = creer('img', null, null, fig); img.setAttribute('src', e.image); img.setAttribute('alt', e.texte); }
       else if (e.image && typeof e.image === 'object' && 'tagName' in e.image) fig.appendChild(e.image);
       else creer('div', 'vide', null, fig);
-      creer('figcaption', null, null, fig).textContent = e.texte;
+      creer('figcaption', null, null, fig).textContent = insecable(e.texte);
       return fig;
     }));
     montrer(titre, false); montrer(fin, true);

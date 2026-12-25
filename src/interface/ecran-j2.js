@@ -114,7 +114,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const b = creer('button', classe, null, parent);
     b.setAttribute('type', 'button'); b.tabIndex = -1;
     if (nom) b.setAttribute('data-nom', nom);
-    b.textContent = texte;
+    b.textContent = insecable(texte);
     b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
     return b;
   };
@@ -125,9 +125,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (b.signeMotJ2 === cle) return;
     b.signeMotJ2 = cle;
     b.className = u1 ? `${b.className.replace(/ u1b\b/g, '')} u1b` : b.className.replace(/ u1b\b/g, '');
-    if (!u1) { b.textContent = avant; return; }
+    if (!u1) { b.textContent = insecable(avant); return; }
     b.textContent = '';
-    creer('span', 'signe', null, b).textContent = signe; creer('span', 'mot', null, b).textContent = mot;
+    creer('span', 'signe', null, b).textContent = insecable(signe); creer('span', 'mot', null, b).textContent = insecable(mot);
   };
   const px = n => `${Math.round(n)}px`;
   // (lot S1-1d) la réponse d'un geste raté ; la page l'appelle aussi à l'Éveil, dont les places sont celles du J1
@@ -141,7 +141,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
   };
-  const texte = (e, t) => { const s = t ?? ''; if (e.texteJ2 !== s) { e.texteJ2 = s; e.textContent = s; } };
+  const texte = (e, t) => { const s = t ?? ''; if (e.texteJ2 !== s) { e.texteJ2 = s; e.textContent = insecable(s); } };
   // un attribut réécrit seulement s'il change (sa dernière valeur gardée sur l'élément)
   const attribut = (e, n, v) => { const c = (e.attributsJ2 ??= {}); if (c[n] !== v) { c[n] = v; e.setAttribute(n, v); } };
 
@@ -164,7 +164,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // les décisions, dans la feuille du J1 (sa section Décision du J1 ne porte que [Lever] : elle est cachée au J2)
   const feuille = hud.querySelector('[data-role=feuille]'), decisionJ1 = hud.querySelector('[data-role=decision]');
   const decisions = creer('section', 'decision', 'decisions', feuille || hud);
-  creer('h3', null, null, decisions).textContent = ETIQUETTES.decision;
+  creer('h3', null, null, decisions).textContent = insecable(ETIQUETTES.decision);
   const listeDecisions = creer('div', null, null, decisions);
   // (lot U1c, U1-11 ; maquette contact-2-merci-823) l'entête de la feuille en cartes (Traiter sous u1), en tête de la
   // feuille : son titre (« Le cœur d'Azur ne tient plus · 0:18 ») et, le temps arrêté, « Temps arrêté : choisis »
@@ -318,7 +318,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const l = Math.round(largeurTexte(t) * d.e);
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);
     mots.noter(genre, t, x, y, l, hauteurEtiquette, o);
-    ctx.fillStyle = ton; ctx.font = policeEtiquette; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+    ctx.fillStyle = ton; ctx.font = policeEtiquette; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(insecable(t), x, y);
   }
   function dessiner(vue, camera, etat, solidite, besoins, traces) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
@@ -426,12 +426,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (x.inactif) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-inactif', '1'); }
     if (x.signe !== undefined) {
       b.className += ' u1b'; b.textContent = '';
-      creer('span', 'signe', null, b).textContent = x.signe; creer('span', 'mot', null, b).textContent = x.mot ?? '';
+      creer('span', 'signe', null, b).textContent = insecable(x.signe); creer('span', 'mot', null, b).textContent = insecable(x.mot ?? '');
       return b;
     }
     if (x.apercu !== undefined) {
-      creer('span', 'apercu', 'apercu', b).textContent = x.apercu;
-      if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = x.apercuEquilibre;
+      creer('span', 'apercu', 'apercu', b).textContent = insecable(x.apercu);
+      if (x.apercuEquilibre !== undefined) creer('span', 'apercu', 'equilibre', b).textContent = insecable(x.apercuEquilibre);
       b.setAttribute('data-tenu', x.tenu ? '1' : '0'); b.setAttribute('aria-pressed', x.tenu ? 'true' : 'false');
     }
     return b;
@@ -581,18 +581,18 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           // (contre-s1-1d.md, D2) au portrait, trois crans de 112 px n'ont pas la place de ces mots : une ligne au-dessus de la
           // rangée dit le cran en cours et son verrou
           if (d.portrait && k === 0 && R.etat) {
-            const t = creer('div', 'etatRangee', null, null); t.textContent = R.etat;
+            const t = creer('div', 'etatRangee', null, null); t.textContent = insecable(R.etat);
             t.style.left = px(c.x); t.style.top = px(c.y - ENTETE_RANGEE); t.style.width = px(pp.l - 2 * (c.x - pp.x)); t.style.height = px(ENTETE_RANGEE); enfants.push(t);
           }
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
           // (lot U1d, U1-13) sous u1, deux lignes : le nom du cran (16 px, gras) puis ses chiffres (14 px)
-          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.etat && cr.bref && c.l < CRAN_ETROIT ? cr.bref : cr.nom; const t = creer('span', 'detail', null, b); t.textContent = cr.effet && cr.court ? cr.court : cr.detail;
+          if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = insecable(cr.etat && cr.bref && c.l < CRAN_ETROIT ? cr.bref : cr.nom); const t = creer('span', 'detail', null, b); t.textContent = insecable(cr.effet && cr.court ? cr.court : cr.detail);
             // « veines + 14,8 S par pouls » : 165,4 px mesurés pour une colonne de 165 ; coupée, sa ligne de plus sortait du cran
             if (!cr.court) t.style.whiteSpace = 'nowrap'; }
-          else if (d.portrait && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = cr.bref ?? cr.nom; creer('span', 'detail', null, b).textContent = cr.detail; }
+          else if (d.portrait && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = insecable(cr.bref ?? cr.nom); creer('span', 'detail', null, b).textContent = insecable(cr.detail); }
           // (lot U1e, 138 c) ce que fait le cran et ce qu'il risque, puis « en cours » en haut à droite du cran tenu
-          if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = cr.effet;
-          if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = cr.etat;
+          if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = insecable(cr.effet);
+          if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = insecable(cr.etat);
           b.setAttribute('data-parametre', c.parametre); b.setAttribute('data-valeur', String(c.valeur)); b.setAttribute('data-courant', cr.courant ? '1' : '0');
           placer(b, c); enfants.push(b);
         }
@@ -659,11 +659,11 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           e.setAttribute('data-k', String(c.k)); e.setAttribute('aria-pressed', String(P.focus === c.k));
           e.style.left = px(c.x); e.style.top = px(c.y); e.style.width = px(c.l); e.style.height = px(c.h);
           if (P.focus === c.k) e.style.borderColor = '#ece5d0';
-          const n = creer('div', null, null, e); n.textContent = c.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
+          const n = creer('div', null, null, e); n.textContent = insecable(c.nom); n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
           // (décision 92 d) le revers écrit, l'aperçu analytique, la vignette de la planche (B, l'allèle : décision 93 c du J2) : la toucher ouvre la
           // carte comme ailleurs sur elle ; la bascule A et B se fait sur la planche de la carte en grand
-          if (c.revers) { const r = creer('div', null, 'revers', e); r.textContent = c.revers; r.style.marginBottom = '6px'; }
-          if (c.apercu) { const a = creer('div', null, 'apercu', e); a.textContent = c.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890'; }
+          if (c.revers) { const r = creer('div', null, 'revers', e); r.textContent = insecable(c.revers); r.style.marginBottom = '6px'; }
+          if (c.apercu) { const a = creer('div', null, 'apercu', e); a.textContent = insecable(c.apercu); a.style.cssText = 'margin-bottom:6px;color:#e8c890'; }
           if (c.planche && c.vignette > 0) {
             const v = creer('img', null, 'vignette', e), b = c.planche.montree === 'B';
             v.setAttribute('src', b ? c.planche.b : c.planche.a); v.setAttribute('alt', c.planche.legendes[b ? 1 : 0]);
@@ -678,7 +678,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
               const barre = creer('div', null, 'barre', e);
               barre.style.cssText = `height:6px;margin-top:8px;border-radius:3px;background:linear-gradient(to right,#ece5d0 ${Math.round(prog * 100)}%,rgba(236,229,208,0.2) ${Math.round(prog * 100)}%)`;
             }
-            if (P.focus === c.k && carteResultat) { const r = creer('div', null, 'resultat', e); r.textContent = carteResultat; r.style.marginTop = '8px'; }
+            if (P.focus === c.k && carteResultat) { const r = creer('div', null, 'resultat', e); r.textContent = insecable(carteResultat); r.style.marginTop = '8px'; }
           }
           return e;
         }));
@@ -705,14 +705,14 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // chiffres d'arène, la planche A/B (les deux corps côte à côte, la montrée cerclée ; la toucher bascule), [Fermer]
   function remplirGrande(G, C, P) {
     placer(grande, G.place);
-    const n = creer('div'); n.textContent = C.nom; n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
-    const r = creer('div'); r.textContent = C.revers; r.style.marginBottom = '6px';
-    const a = creer('div'); a.textContent = C.apercu; a.style.cssText = 'margin-bottom:6px;color:#e8c890';
+    const n = creer('div'); n.textContent = insecable(C.nom); n.style.cssText = 'font-size:16px;font-weight:600;margin-bottom:8px';
+    const r = creer('div'); r.textContent = insecable(C.revers); r.style.marginBottom = '6px';
+    const a = creer('div'); a.textContent = insecable(C.apercu); a.style.cssText = 'margin-bottom:6px;color:#e8c890';
     const t = creer('table', null, 'chiffres'); t.style.cssText = 'border-collapse:collapse;margin-bottom:8px;font-size:14px;line-height:18px';
     if (C.chiffres) {
       for (const l of [C.chiffres.entetes, ...C.chiffres.lignes]) {
         const tr = creer('tr', null, null, t);
-        l.forEach((v, j) => { const c = creer(j === 0 || l === C.chiffres.entetes ? 'th' : 'td', null, null, tr); c.textContent = v; c.style.cssText = `padding:0 10px 0 0;text-align:${j === 0 ? 'left' : 'right'};font-weight:${l === C.chiffres.entetes ? 600 : 400}`; });
+        l.forEach((v, j) => { const c = creer(j === 0 || l === C.chiffres.entetes ? 'th' : 'td', null, null, tr); c.textContent = insecable(v); c.style.cssText = `padding:0 10px 0 0;text-align:${j === 0 ? 'left' : 'right'};font-weight:${l === C.chiffres.entetes ? 600 : 400}`; });
       }
     }
     const planche = creer('div', null, 'planche-grande');
@@ -723,7 +723,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       i.setAttribute('src', src); i.setAttribute('alt', C.planche.legendes[j]); i.setAttribute('aria-pressed', String(montree));
       i.style.cssText = `display:block;border-radius:6px;image-rendering:pixelated;box-sizing:border-box;border:2px solid ${montree ? '#ece5d0' : 'transparent'};opacity:${montree ? 1 : 0.55}`;
       i.style.width = px(G.cote); i.style.height = px(G.cote);
-      const leg = creer('div', null, null, f); leg.textContent = C.planche.legendes[j]; leg.style.cssText = `text-align:center;font-weight:${montree ? 600 : 400}`;
+      const leg = creer('div', null, null, f); leg.textContent = insecable(C.planche.legendes[j]); leg.style.cssText = `text-align:center;font-weight:${montree ? 600 : 400}`;
     }
     const f = bouton('action', 'fermer', null, P.fermer, () => controle.bouton('fermer'));
     f.setAttribute('data-role', 'fermer-grande'); f.style.cssText = 'display:block;margin:8px auto 0;min-width:120px;min-height:48px';
@@ -732,7 +732,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
 
   // ---------------------------------------------------------------- les cartes pleines
   function remplir(carte, elements) { carte.replaceChildren(...elements); }
-  const titreDe = (tag, t) => { const e = creer(tag); e.textContent = t; return e; };
+  const titreDe = (tag, t) => { const e = creer(tag); e.textContent = insecable(t); return e; };
   // (lot P1, 122 c) la pioche aussi : une carte pleine qui s'ouvre la cache aussitôt ; à la fermeture, l'image suivante
   // la rend si le contrôle l'a encore (montree null)
   function cacher() { for (const e of [titre, fin, acte, aide, pageCarnet, pioche, refusLigne]) montrer(e, false); montree = null; }
@@ -807,7 +807,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   function montrerFinActe(carte) {
     const mo = carteFinActeModele({ sort: carte.sort, profil: carte.profil, locus: carte.locus, allele: carte.allele });
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
-    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = l;
+    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = insecable(l);
     if (Array.isArray(carte.boutons) && carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, mo.bouton.nom, boutons, mo.bouton.texte, () => A.rejouerActe());
     remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);
@@ -823,7 +823,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const h = titreDe('h2', AIDE_TITRE); h.setAttribute('data-role', 'aide-titre');
     const lignes = creer('div', 'lignes');
     for (const [cle, t] of aideGestes(notions, { pioche })) {
-      const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = t;
+      const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = insecable(t);
       l.style.cssText = 'max-width:32em;margin:0 auto 12px;text-align:left';
     }
     const boutons = creer('div', 'boutons');
