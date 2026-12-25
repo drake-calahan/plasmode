@@ -59,6 +59,11 @@ export function texteJalon(rang, cause) {
   if (cause === 'portee') return I(`Jalon ${rang} trop loin : à ${PORTEE} cellules au plus ${rang > 1 ? `du jalon ${rang - 1}` : 'de ton corps'}. Vise plus près.`);
   return I(cause === 'mur' ? `Jalon ${rang} dans un mur : vise le sol.` : `Jalon ${rang} hors du lieu : vise le sol.`);
 }
+/** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
+export const TEXTES_PROPOSITIONS = Object.freeze({
+  mordre: I('Ton corps la touche : mords maintenant'), relier: I('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon'),
+  tenir: I('Ce bras s\'amincit : tiens-le'), route: I('La roche allonge le chemin : trace-le toi-même'), dabord: I('Tes bras se partagent : dis lequel passe d\'abord'),
+});
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
 export const bulleRelier = n => I(`Relier · ${cellules(n)}`);

@@ -2489,7 +2489,7 @@ function travailHud(m) {
       legende: { vue: 0, depuis: 0, rouvrir: false, l: { lentille: 0, titre: '', ligne: '', rangs: AUCUNE_LEGENDE, repli: '', replie: false, place: null } },
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
-      bulle: { id: '', titre: '', texte: '', x: 0, y: 0, l: 0, h: 0, trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } },
+      bulle: { id: '', titre: '', texte: '', bouton: null, x: 0, y: 0, l: 0, h: 0, trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } },
       reserveEmergences: [],
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
       placesHud: [],
@@ -2507,7 +2507,7 @@ function travailHud(m) {
 const nouveauModele = () => ({
   bandeau: { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
-  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, objectifVif: null,
+  feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, propose: null, objectifVif: null,
 });
 /**
  * (Lot U1b, U1-8) Un toucher sur la légende repliée la rouvre : elle reste dépliée DUREE_LEGENDE secondes de plus, à
@@ -2679,12 +2679,13 @@ const PAS_GRILLE = 24;
 export const LARGEUR_BULLE = 270;
 /** (S1-2c3, décision 172 b, 3) La place de la croix d'une bulle partie prend encore les touchers ces ms-là. */
 export const DUREE_GARDE = 1000;
-/** La hauteur estimée d'une bulle de largeur `l` (px) pour `texte`, à l'échelle `e`. */
-export function hauteurBulle(texte, l, e) {
+/** La hauteur estimée d'une bulle de largeur `l` (px) pour `texte`, à l'échelle `e` ; (S1-2c3, 161 h) sans titre, avec un bouton : une proposition. */
+export function hauteurBulle(texte, l, e, titre = true, bouton = false) {
   const interieur = l - 24 * e, signe = 7.4 * e, ligne = 14 * 1.35 * e;
   const n = Math.max(1, Math.ceil(((texte || '').length * signe) / Math.max(1, interieur)));
-  return 16 * e + (1 + n) * ligne + 4 * e;
+  return 16 * e + ((titre ? 1 : 0) + n) * ligne + 4 * e + (bouton ? HAUT_ACTION * e : 0);
 }
+const HAUT_ACTION = 50;   // le bouton d'une proposition : 44 px, et 6 au-dessus
 function aireCouverte(x, y, l, h, q) {
   const a = Math.min(x + l, q.x + q.l) - Math.max(x, q.x), b = Math.min(y + h, q.y + q.h) - Math.max(y, q.y);
   return a > 0 && b > 0 ? a * b : 0;
@@ -2806,9 +2807,9 @@ function chercherPlace(o, L, H, marge, vers, point, e, P, etiquettes, camera, Ec
 }
 export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null, zones = AUCUNE) {
   const e = d.e || 1, L = d.largeur, H = d.hauteur, P = d.places, marge = 8 * e, epingles = vue !== null && vue.epingles !== undefined ? vue : null;
-  const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e);
+  const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e, bulle.titre !== '', (bulle.bouton ?? null) !== null);
   const meme = o.id === bulle.id && o.l === l && o.h === h, x0 = o.x, y0 = o.y;
-  o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.l = l; o.h = h; o.trait = null;
+  o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.bouton = bulle.bouton ?? null; o.l = l; o.h = h; o.trait = null;
   const a = bulle.ancre;
   if (a.genre === 'place') {
     // (S1-1e ; n3 de contre-s1-1f-b.md) sous le bas de l'Économie à sa hauteur vraie, ou estimée ; là, si elle coupait un panneau (le
@@ -2958,6 +2959,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js), sous u1 seulement : près de ce qu'elle
   // désigne, hors des panneaux fixes, son trait vers la chose
   m.bulle = d.u1 === true && bulle ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0)) : null;
+  m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
   m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);
@@ -3130,6 +3132,8 @@ export const STYLE = `
 .hud .bulle[data-partante="1"] { opacity: 0; transition: opacity 0.5s; }
 .hud .bulle .titre { font-size: var(--t, 14px); letter-spacing: 0.08em; text-transform: uppercase; color: #7a4b00; font-weight: 700; }
 .hud .bulle .texte { margin-top: calc(2px * var(--e, 1)); }
+/* (S1-2c3, décision 168 e) [Mordre] d'une proposition : une cible de 44 px, à l'encre de la bulle */
+.hud .bulle .action { display: block; margin-top: calc(6px * var(--e, 1)); min-width: calc(96px * var(--e, 1)); min-height: calc(44px * var(--e, 1)); padding: 0 calc(16px * var(--e, 1)); border: none; border-radius: 10px; background: #17130c; color: #f1ead6; font-size: var(--t, 14px); font-weight: 700; pointer-events: auto; }
 /* (S1-2c2, 164 h) la bulle ne prend le doigt que sur sa croix : une cible de 44 px, son signe au coin */
 .hud .bulle .fermer { position: absolute; right: 0; top: 0; min-width: calc(44px * var(--e, 1)); min-height: calc(44px * var(--e, 1)); padding: calc(3px * var(--e, 1)) calc(9px * var(--e, 1)); display: flex; justify-content: flex-end; align-items: flex-start; font-size: var(--t, 14px); font-weight: 700; color: #7a4b00; background: transparent; border: none; pointer-events: auto; }
 /* (S1-2c3, décision 172 b, 3) la place de la croix d'une bulle partie, une seconde : le toucher qui la visait n'y pose rien */
@@ -3406,6 +3410,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // rencontres.fermer()), et son trait vers la chose (un filet tourné)
   const bulleTrait = creer('div', 'bulle-trait', 'bulle-trait', hud), bulleP = creer('div', 'bulle', 'bulle', hud);
   const buTitre = creer('div', 'titre', 'bulle-titre', bulleP), buTexte = creer('div', 'texte', 'bulle-texte', bulleP);
+  // (S1-2c3, décision 168 e) le bouton d'une proposition qui n'a pas de case dans la barre : [Mordre]
+  const buAction = bouton('action', 'bulle-action', bulleP, '', () => { if (dernier?.bulle?.bouton) controle.bouton(dernier.bulle.bouton); });
   const buFermer = bouton('fermer', 'bulle-fermer', bulleP, '\u00d7', () => fermerBulle());
   buFermer.setAttribute('data-nom', 'fermer'); buFermer.setAttribute('aria-label', texteBouton('fermer'));
   bulleP.hidden = true; bulleTrait.hidden = true;
@@ -3623,7 +3629,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       gauche(bulleP, bu); haut(bulleP, bu);
       const l = Math.round(bu.l) | 0;
       if (bulleP.largeurHud !== l) { bulleP.largeurHud = l; bulleP.style.width = px(l); }
-      poser(buTitre, bu.titre); poser(buTexte, bu.texte);
+      montrer(buTitre, bu.titre !== ''); poser(buTitre, bu.titre); poser(buTexte, bu.texte);
+      const agit = (bu.bouton ?? null) !== null;
+      montrer(buAction, agit); if (agit) poser(buAction, texteBouton(bu.bouton));
       attribut(bulleP, 'data-id', bu.id); attribut(bulleP, 'data-partante', bu.partante ? '1' : '0');
       if (bu.trait !== null) {
         const T = bu.trait, dx = T.x1 - T.x0, dy = T.y1 - T.y0, n = Math.round(Math.hypot(dx, dy)) | 0;

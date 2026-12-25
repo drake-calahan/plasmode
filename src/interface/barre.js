@@ -10,6 +10,7 @@ export const COULEURS_BARRE = Object.freeze({
   texte: '#f1ead6', fond: '#14110b', texteArmee: '#ffe9bd', fondArmee: '#574310', fondAide: '#0c0b08', lettre: '#d8cfb6', lettreArmee: '#ffe9bd', bord: '#847c69', bordArmee: '#ffd27a',
 });
 const K = COULEURS_BARRE;
+/** (S1-2c3, 161 h) La case d'une proposition a un contour qui bat, hors de sa boîte : ni l'état armé, ni la couleur seule ; immobile pour qui refuse le mouvement. */
 /** La feuille de style de la barre (dans STYLE de hud.js). La case armée a le bord de 3 px et le mot en gras : jamais la couleur seule (WCAG 1.4.1). */
 export const STYLE_BARRE = `
 .hud .barreOrdres { position: absolute; left: 0; top: 0; width: 0; height: 0; }
@@ -25,7 +26,12 @@ export const STYLE_BARRE = `
 .hud .aideOrdre { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
 .hud .aideOrdre .dit { pointer-events: auto; box-sizing: border-box; padding: calc(6px * var(--e, 1)) calc(14px * var(--e, 1)); border-radius: 10px; background: ${K.fondAide}; color: ${K.texte}; font-size: var(--t-titre, 16px); line-height: 1.35; text-align: center; text-wrap: balance; }
 .hud .aideOrdre button { flex: none; padding: 0 calc(12px * var(--e, 1)); background: ${K.fond}; color: ${K.texte}; border: 1px solid ${K.bord}; }
-@media (forced-colors: active) { .hud .ordre[aria-pressed="true"] { border-color: Highlight; } }
+@keyframes ordre-propose { from { box-shadow: 0 0 0 2px ${K.bordArmee}; } to { box-shadow: 0 0 0 7px ${K.bordArmee}66; } }
+.hud .ordre[data-propose="1"] { border-color: ${K.bordArmee}; animation: ordre-propose 0.75s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .hud .ordre[data-propose="1"] { animation: none; box-shadow: 0 0 0 4px ${K.bordArmee}; }
+}
+@media (forced-colors: active) { .hud .ordre[aria-pressed="true"] { border-color: Highlight; } .hud .ordre[data-propose="1"] { outline: 3px solid Highlight; outline-offset: 2px; } }
 `;
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -48,8 +54,8 @@ function dessiner(document, parent, signe) {
 
 /**
  * La barre, dans `parent` (l'élément .hud), avant `avant` s'il est donné. `boutons` : les boutons qui existent déjà et que la barre reprend
- * ({ lame }) ; `placer(element, rect)` de l'appelant. Rend `{ disposer(d, barre), image(etat, cachee) }` : `barre`, les places de casesBarre
- * (vide : pas de barre) ; `cachee` : sous la pioche, ou une feuille qui a pris la place de l'aide.
+ * ({ lame }) ; `placer(element, rect)` de l'appelant. Rend `{ disposer(d, barre), image(etat, cachee, propose) }` : `barre`, les places de casesBarre
+ * (vide : pas de barre) ; `cachee` : sous la pioche, ou une feuille qui a pris la place de l'aide ; `propose` : la case qu'une proposition fait battre, ou null.
  */
 export function creerBarre({ document, parent, avant = null, controle, placer, boutons = {} }) {
   const creer = (tag, classe, role, dans) => { const e = document.createElement(tag); if (classe) e.className = classe; if (role) e.setAttribute('data-role', role); if (dans) dans.appendChild(e); return e; };
@@ -99,13 +105,14 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
     montrer(racine, presente);
     if (!presente) montrer(ligne, false);
   }
-  function image(etat, cachee = false) {
+  function image(etat, cachee = false, propose = null) {
     if (!presente) return;
     montrer(racine, !cachee);
     const arme = etat.lame === true ? 'lame' : etat.arme ?? 'appel', envoi = etat.jalons.length > 0 && pointsDe(arme)?.envoi === true;
     for (const f of ouvertes) {
       const n = f.c.nom, e = envoi && n === arme;
       attribut(f.b, 'aria-pressed', n === arme ? 'true' : 'false');
+      attribut(f.b, 'data-propose', n === propose ? '1' : '0');
       if (f.envoi !== e) { f.envoi = e; ecrire(f.mot, e ? ENVOYER : f.c.mot); dessiner(document, f.signe, e ? SIGNE_ENVOYER : f.c.signe); }
       montrer(f.touche, etat.clavier === true && f.c.lettre !== null);
       // (S1-2c2, 164 h) les raccourcis d'une lettre coupés, la case n'annonce plus la sienne et se prend par Tab

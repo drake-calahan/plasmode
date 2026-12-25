@@ -127,6 +127,27 @@ export function defautPortee(vue, c) {
   const R = porteeMorsure(vue, c.cible, c.x, c.y);
   return R.touche ? null : R.delie ? 'delie' : R.presque ? 'presque' : 'loin';
 }
+/** Les cellules autour de l'endroit demandé où chercher la rivale : elle a pu bouger, ou s'y retirer (rendreMorsure de controle.js, la bulle de 168 e). */
+export const RAYON_DEMANDE = 4;
+/** (153 d) La cellule de la rivale `cible`, vue ou demandée, la plus proche de (x, y), à RAYON_DEMANDE au plus de chaque côté : son indice, ou −1. */
+export function cellulePres(vue, { cible, x, y }) {
+  let mieux = -1, dMin = Infinity;
+  for (let j = Math.max(0, y - RAYON_DEMANDE); j <= Math.min(vue.H - 1, y + RAYON_DEMANDE); j++) for (let i = Math.max(0, x - RAYON_DEMANDE); i <= Math.min(vue.W - 1, x + RAYON_DEMANDE); i++) {
+    const d = (i - x) ** 2 + (j - y) ** 2, c = j * vue.W + i;
+    if (vue.proprio[c] === cible && (d === 0 || vue.revele[c] !== 0) && d < dMin) { dMin = d; mieux = c; }
+  }
+  return mieux;
+}
+/**
+ * (S1-2c3, 168 e) La Morsure demandée en `demande` ({ cible, x, y }) mordrait-elle maintenant, ton corps à RAYON_DEMANDE + 2 cellules au plus de
+ * l'endroit (sa peau et la sienne se touchent là) ? La cellule qu'elle viserait, { x, y }, ou null.
+ */
+export function contactPres(vue, demande) {
+  const i = cellulePres(vue, demande), x = i % vue.W, R = RAYON_DEMANDE + 2;
+  let la = false;
+  for (let k = Math.max(0, demande.y - R); k <= Math.min(vue.H - 1, demande.y + R) && !la; k++) for (let j = Math.max(0, demande.x - R); j <= Math.min(vue.W - 1, demande.x + R); j++) if (vue.proprio[k * vue.W + j] === JOUEUR) { la = true; break; }
+  return la && i >= 0 && defautPortee(vue, { type: 'mordre', cible: demande.cible, x, y: (i - x) / vue.W }) === null ? { x, y: (i - x) / vue.W } : null;
+}
 /** Vrai si l'acte `c` est une Morsure que le corps ne peut pas mener d'ici (defautPortee) : [Appel jusqu'ici] passe d'abord. */
 export const tropLoin = (vue, c) => defautPortee(vue, c) !== null;
 

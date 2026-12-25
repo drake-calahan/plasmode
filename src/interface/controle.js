@@ -89,7 +89,7 @@ import {
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE } from './textes/ressenti.js';
-import { tropLoin, cibleAppelJusquici } from './portee-morsure.js';
+import { tropLoin, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
 import { rivaleVisee, rivaleGlissee, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps } from './ordres.js';
@@ -224,6 +224,7 @@ export function creerControle({
   // dernière commande soumise de chaque type (un refus sans organisme n'est annoncé que s'il répond à elle)
   let message = null, epingleChoisie = 0, survole = null, dernierToucher = null, solTouche = null, morsureDue = null, azurToile = null;
   let appelOffert = null;                    // (S1-2c3, 172 b, 1) l'Appel que l'aperçu en attente offre à côté de son acte ({ acte, cible }), ou null
+  let jusquici = null;                       // (S1-2c3, 168 e) la Morsure que visait le dernier [Appel jusqu'ici] ({ cible, x, y }), jusqu'à ce qu'une Morsure parte
   let sceneToile = null, motsToile = null;   // (décision 163 c) les étiquettes de la carte à la dernière image
   const soumisesAu = new Map();
   // (S1-1d, S1-01) les ordres soumis que la trame ne montre pas encore ({ genre: 'appel' | 'dabord' | 'lever', x, y }) : la toile
@@ -244,6 +245,7 @@ export function creerControle({
   const soumettre = (c, points = null) => {
     soumisesAu.set(COMMANDES[c.type] ?? COMMANDES.autre, Math.max(0, ticVu)); attendre(c, points);
     if (prendJeton(c)) { enVol++; if (c.type === 'pousser') rendus++; }
+    if (c.type === 'mordre') jusquici = null;
     sortir(c);
   };
   const compte = { lectures: 0, ouverturesFlux: 0, appels: 0, remplacements: 0, levees: 0 };
@@ -486,12 +488,7 @@ export function creerControle({
     if (pioche || fantome || question || feuille) { morsureDue = null; dire('morsureQuittee'); return; }
     if (v.tic - morsureDue.tic > ATTENTE_MORSURE) { morsureDue = null; dire('sansJeton'); return; }
     if (loupe || libres() <= 0) return;
-    const d = morsureDue, W = v.W; morsureDue = null; message = null;
-    let meilleure = -1, dMin = Infinity;
-    for (let y = Math.max(0, d.y - 4); y <= Math.min(v.H - 1, d.y + 4); y++) for (let x = Math.max(0, d.x - 4); x <= Math.min(W - 1, d.x + 4); x++) {
-      const k = (x - d.x) ** 2 + (y - d.y) ** 2;
-      if (v.proprio[y * W + x] === d.cible && (k === 0 || v.revele[y * W + x] !== 0) && k < dMin) { dMin = k; meilleure = y * W + x; }
-    }
+    const d = morsureDue, W = v.W, meilleure = cellulePres(v, d); morsureDue = null; message = null;
     if (meilleure < 0) { dire('cibleMorsure'); return; }
     lancer({ type: 'mordre', cible: d.cible, x: meilleure % W, y: (meilleure - (meilleure % W)) / W }, d.ici);
   }
@@ -1896,8 +1893,18 @@ export function creerControle({
         if (!fantome || !vue || !tropLoin(vue, fantome)) return false;
         const c = cibleAppelJusquici(vue, fantome);
         if (c === null) return refuserIci(COMMANDES.appeler, RAISONS.invalide);
+        jusquici = { cible: fantome.cible, x: fantome.x, y: fantome.y };   // (168 e) l'écran dira quand elle peut mordre
         fantome = null; feuille = null; annulerFantome();
         appel(c);
+        return true;
+      }
+      // (S1-2c3, décision 168 e) [Mordre] de la bulle « Ton corps la touche : mords maintenant » : la Morsure demandée part, à sa cellule la plus
+      // proche ; sans Appel libre, « Remplacer quelle épingle ? », comme pour toute Morsure
+      case 'mordre': {
+        const c = jusquici === null || !vue || !ouverte('morsure') ? null : contactPres(vue, jusquici);
+        if (c === null) return false;
+        const acte = { type: 'mordre', cible: jusquici.cible, ...c };
+        if (libres() > 0) soumettre(acte); else demanderMorsure(acte);
         return true;
       }
       // (S1-2c3, décision 172 b, 1) l'aperçu d'une Morsure demandée par un glisser : l'Appel que ce glisser pouvait vouloir dire, à sa place
@@ -2144,7 +2151,7 @@ export function creerControle({
       message: message ? copieMessage(message) : morsureDue ? { cle: 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous, enVol };
+      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous, enVol };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche
