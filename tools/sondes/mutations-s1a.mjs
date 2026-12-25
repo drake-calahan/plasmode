@@ -37,7 +37,7 @@ const MUTATIONS = [
   ['A5', 'epingleDabord non sauvé (état creux)', 'src/jeu/creux.js', 'for (const c of monde.champsOrganisme) if (!(', "for (const c of monde.champsOrganisme) if (c.nom !== 'epingleDabord' && !(", appels('2.3 et § 2.4')],
   ['A6', 'epingleDabord non copié dans la jumelle du fantôme', 'src/logique/monde.js', 'o[co[c].nom].set(q[co[c].nom]);', "if (co[c].nom !== 'epingleDabord') o[co[c].nom].set(q[co[c].nom]);", appels('2.1 : la jumelle')],
   // § 2.3, la prise
-  ['P1', 'TENU_MIN à 1', TE, 'export const TENU_MIN = 8;', 'export const TENU_MIN = 1;', appels('2.3')],
+  ['P1', 'TENU_MIN à 1', 'src/logique/trame-format.js', 'export const TENU_MIN = 8;', 'export const TENU_MIN = 1;', appels('2.3')],
   ['P2', 'les cellules tenues comptées depuis un cœur provisoire aussi', TE, 'if (cs[h].provisoire !== 0 || c < 0', 'if (c < 0', appels('2.3')],
   ['P3', 'tenuesEpingles non sauvé (état creux)', 'src/jeu/creux.js', 'for (const c of monde.champsOrganisme) if (!(', "for (const c of monde.champsOrganisme) if (c.nom !== 'tenuesEpingles' && !(", appels('2.3 et § 2.4')],
   ['P4', 'les cellules tenues relevées pour le joueur seul', TE, '  for (let id = 1; id < O.length; id++) {\n    const org = O[id], liste = org.etat.intentions;', '  for (let id = 1; id < 2; id++) {\n    const org = O[id], liste = org.etat.intentions;', appels('2.3')],
