@@ -229,6 +229,27 @@ test('161 h, 168 e : à l\'écran, la bulle porte sa phrase sans titre et son bo
   assert.match(STYLE, /\.ordre\[data-propose="1"\]/); assert.match(STYLE, /@media \(prefers-reduced-motion: reduce\)[^}]*\.ordre\[data-propose="1"\]/s);
 });
 
+// (vraie page, Le détour en 390 × 844 : la proposition comptait, faisait taire le carnet six secondes, et ne se voyait nulle part)
+test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et des boutons, et la case bat ; une bulle de première rencontre n\'y est toujours pas', () => {
+  const notions = TOUT, barre = casesBarre(notions), coupe = (a, b) => a.x < b.x + b.l - 0.5 && b.x < a.x + a.l - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+  for (const [L, H] of [[390, 844], [369, 905]]) for (const [nom, b, etat, ordreDit] of [['relier', scene.relier(), {}, 'relier'], ['tenir', scene.tenir(), {}, 'tenir'], ['coeur', scene.coeur(), {}, 'coeur'], ['route', scene.route(), {}, 'route'], ['dabord', scene.dabord(), {}, 'dabord'], ['mordre', scene.mordre(), { jusquici: DEMANDE }, null]]) {
+    const faits = [], document = creerDocument(), controle = { bouton: (...a) => { faits.push(a); return true; }, etat: () => b.etat() }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    hud.disposer(L, H, { u1: true, barre });
+    const d = ecran.disposer(L, H, { u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+    const dessiner = bulle => { const m = modeleHud({ vue: b.vue, etat: b.etat(), camera, disposition: d, notions, bulle }); hud.image(m); ecran.image(m, b.vue, camera, b.etat(), {}); return m; };
+    const p = proposer(b.vue, etat, { notions }); assert.equal(p?.id, nom, `${L} : la scène`);
+    const m = dessiner({ ...p, titre: '', partante: false, ancre: { genre: 'monde', x: p.x, y: p.y, place: null } });
+    assert.ok(m.bulle !== null && visible(role(document.body, 'bulle')), `${L}, ${nom} : la bulle est là`);
+    assert.ok(m.bulle.x >= 0 && m.bulle.y >= 0 && m.bulle.x + m.bulle.l <= L && m.bulle.y + m.bulle.h <= H, `${L}, ${nom} : dans l'écran`);
+    for (const q of ['addition', 'tresor', 'alterne', 'objectif', 'menace', 'lentille', 'pouls', 'moins', 'plus', 'pause', 'vitesse', 'temps', 'barre', 'carnetPage']) if (d.places[q]) assert.ok(!coupe(m.bulle, d.places[q]), `${L}, ${nom} : la bulle coupe ${q}`);
+    if (ordreDit) assert.equal(role(document.body, `ordre-${ordreDit}`).getAttribute('data-propose'), '1', `${L}, ${nom} : la case bat`);
+    else { const a = role(document.body, 'bulle-action'); assert.ok(visible(a)); a.declencher('click'); assert.deepEqual(faits.at(-1), ['mordre']); }
+    assert.equal(dessiner({ id: 'repu', titre: 'Cœur repu', texte: 'Ton cœur est repu.', partante: false, ancre: { genre: 'monde', x: 52, y: 52, place: null } }).bulle, null, `${L} : première rencontre, comme avant`);
+  }
+  // et elle n'y attend pas derrière une bulle de première rencontre que personne ne voit
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /contexte\.rencontre = d\?\.u1 === true && rencontres\.montree\(\)/);
+});
+
 test('168 e : le contrôle : [Appel jusqu\'ici] garde la demande, [Mordre] envoie la Morsure à la cellule touchée ; une Morsure partie l\'oublie', () => {
   const LOIN = { ...monde(53), jetons: { libres: 2 } }, b = banc({ monde: LOIN });
   assert.equal(b.etat().jusquici, null);
