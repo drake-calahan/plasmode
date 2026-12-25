@@ -9,7 +9,7 @@ import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerCamera } from '../src/interface/camera.js';
 import { creerRessenti, DUREE_GAIN } from '../src/interface/ressenti.js';
 import { creerHud, disposition, modeleHud } from '../src/interface/hud.js';
-import { trameEveil } from './aides/eveil-trame.mjs';
+import { trameEveil, goutte } from './aides/eveil-trame.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
 import { rejouerNeuf } from './aides/rejeu-neuf.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
@@ -57,10 +57,10 @@ const FLOCON = { numero: 3, x: 30, y: 30, reste: 200, resteInitial: 200, tenu: 1
 function jouer(pouls, { depart = [{ numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299, tenu: 1, debit: 12 }], epuise = {}, debutTic = 59 } = {}) {
   const r = creerRessenti(), lecteur = F.creerLecteur(), dits = [];
   r.trame(lecteur.lire(trameEveil({ tic: debutTic - 58, gisements: [...depart, FLOCON] })));
-  pouls.forEach(({ revenu, entretien = -10, flocons = [...depart, FLOCON] }, k) => {
+  pouls.forEach(({ revenu, entretien = -10, flocons = [...depart, FLOCON], corps }, k) => {
     const tic = debutTic + 60 * k;
     if (epuise[k] !== undefined) r.trame(lecteur.lire(trameEveil({ tic: tic - 20, gisements: flocons, bilan: { S: { revenu: pouls[k - 1].revenu, entretien } }, evenements: [{ type: 'gisementEpuise', a1: epuise[k], a2: 0, a3: 0 }] })));
-    r.trame(lecteur.lire(trameEveil({ tic, gisements: flocons, bilan: { S: { revenu, entretien } } })));
+    r.trame(lecteur.lire(trameEveil({ tic, gisements: flocons, bilan: { S: { revenu, entretien, surplus: revenu + entretien } }, ...(corps ? { corps: goutte(52, 52, corps) } : {}) })));
     dits.push([net(r.modele.gain.texte), r.annonces().filter(a => a.cle === 'gain').length]);
   });
   return dits;
@@ -81,6 +81,16 @@ test('172 (c) 4 : un autre flocon se dit par sa direction ; rien sans baisse du 
   // une partie reprise en route : l'écran ne sait pas lequel était celui du départ, il dit où il est
   assert.equal(jouer([{ revenu: 24 }, { revenu: 24 }, { revenu: 12, flocons: [vide(D[0]), FLOCON] }], { epuise: { 2: 0 }, debutTic: 3059 })[2][0], 'Ton flocon sous ton cœur est vide : − 12 S par pouls');
   for (const t of ['Ton flocon vers le nord-ouest est vide : − 9 S par pouls', 'Ton flocon sous ton cœur est vide : − 12 S par pouls']) conforme(t);
+});
+
+test('172 (c) 4 : le corps qui a grandi ne se dit que s\'il explique la baisse, 12 s après elle, et jamais à la place d\'un flocon vide encore écrit', () => {
+  const la = (revenu, entretien, corps) => ({ revenu, entretien, corps }), avant = [la(24, -10, 40), la(24, -10, 40)], dits = (...p) => jouer([...avant, ...p]).map(d => d[0]);
+  assert.deepEqual(dits(...Array(5).fill(la(24, -14, 52))).slice(2), Array(4).fill('Ton corps a grandi de 12 cellules : Entretien − 4 S par pouls').concat(''));
+  assert.equal(dits(la(18, -11, 52))[2], '', 'le revenu a baissé bien plus que l\'Entretien n\'a monté'); assert.equal(dits(la(24, -14, 40))[2], '', 'le corps n\'a pas grandi');
+  assert.equal(dits(la(24, -12, 52))[2], '', 'deux S de moins : trop peu pour le dire');
+  const D = { numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299, tenu: 1, debit: 12 };
+  const deux = jouer([...avant, { ...la(12, -10, 40), flocons: [vide(D), FLOCON] }, { ...la(12, -15, 60), flocons: [vide(D), FLOCON] }], { epuise: { 2: 0 } });
+  assert.match(deux[3][0], DEPART); assert.equal(jouer([la(12, -10, 40), la(12, -10, 40), la(12, -15, 60)])[2][0], 'Ton corps a grandi de 20 cellules : Entretien − 5 S par pouls');
 });
 
 test('172 (c) 4 : l\'Économie écrit la cause sous le gain, à ses deux tailles', () => {

@@ -246,6 +246,14 @@ export const resteDe = (souche, n = 0) => `Reste ${deSouche(nomSouche(souche))} 
 export const resteCourt = souche => `Reste ${deSouche(nomSouche(souche))} : il use encore`;
 /** Le même, sur sa feuille. */
 export const phraseReste = souche => `Reste ${deSouche(nomSouche(souche))} : coupé de son cœur, il use encore ce qui le touche.`;
+/**
+ * (Décision 172 c, point 4) Pourquoi le gain baisse. Un flocon que ton corps tenait est vide : `depart`, celui où tu as commencé ; sinon où il est, vu du
+ * cœur (dx, dy) ; `s`, ce qu'il donnait par pouls. À l'Économie, puis au carnet, avec le remède.
+ */
+export const floconVideGain = (depart, dx, dy, s) => { const d = direction(dx, dy); return `Ton flocon ${depart ? 'de départ' : d ? `vers ${d}` : 'sous ton cœur'} est vide : ${N} ${s} S par pouls`; };
+export const ligneFloconVide = (depart, dx, dy, s) => `${floconVideGain(depart, dx, dy, s)}. Pose un Appel sur un autre flocon.`;
+/** Ou ton corps a grandi de `n` cellules, et son Entretien de `s` S : le revenu, lui, n'a pas baissé. */
+export const corpsGrandi = (n, s) => `Ton corps a grandi de ${n} cellule${n > 1 ? 's' : ''} : Entretien ${N} ${s} S par pouls`;
 /** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */
 export const annonceParee = (genre, souche) => (ANNONCES[genre] ? `${ANNONCES[genre]} ${deSouche(nomSouche(souche))} parée` : null);
 const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_INTENTION.poussee]: 'Poussée', [GENRES_INTENTION.coupeEtrangere]: 'Coupe' });

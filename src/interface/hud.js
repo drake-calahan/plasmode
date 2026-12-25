@@ -981,7 +981,7 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0) {
   const G = vue.budget, aP = G !== undefined && nutrimentsEnJeu(vue) >= 2;
   ec.stockP = aP ? STOCK_P(Math.floor(Math.max(0, G[BP_STOCK_P])) | 0) : null;
   ec.pourri = aP && Math.abs(G[BP_POURRI_P]) > 0 ? POURRIS_P(Math.round(Math.abs(G[BP_POURRI_P])) | 0) : null;
-  ec.plein = null; ec.corps = null;
+  ec.plein = null; ec.corps = null; ec.cause = null;
   ec.puces.repu = repu;
   ec.puces.delie = vue.delieN >= 1 ? DELIE_ETAT(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0) : null;
   b.economie = ec;
@@ -2716,6 +2716,7 @@ function hauteurEconomie(ec, e) {
   if (!ec) return 0;
   let n = 5;
   if (ec.stockP) n++;
+  if (ec.cause) n += Math.ceil(longueur(ec.cause) * 7.4 / LIGNE_ETAT);
   if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / LIGNE_ETAT);
   if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / LIGNE_ETAT);
   return (24 + 19 * n + (ec.puces.repu ? 28 : 0) + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
@@ -2883,7 +2884,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2921,6 +2922,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.refusMuet = ligneRefus !== null && e.causeDite === true;   // (164 h) la bulle l'a déjà dit sous le doigt
   m.nouvelle = ligneRefus !== null && e.message != null && NOUVELLES.includes(e.message.cle);   // (161 g)
   m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
+  // (décision 172 c, point 4) pourquoi le gain baisse (ressenti.js, modele.gain), sous le gain ; au portrait, le carnet seul le dit
+  if (m.bandeau.economie !== null) m.bandeau.economie.cause = gain !== null && gain.texte !== '' ? gain.texte : null;
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   // (S1-2c1, 161 i) un ordre armé a sa propre consigne, au bas de l'écran : celle-ci se tait
@@ -3142,6 +3145,7 @@ export const STYLE = `
 .hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
+.hud .economie .cause { margin: 2px 0 4px auto; max-width: calc(186px * var(--e, 1)); white-space: normal; color: #ffb3a2; font-weight: 600; }
 .hud .economie .doux, .hud .economie .ligne { margin-top: 2px; color: #c9c1ab; }
 .hud .economie .jaugeTresor { display: inline-block; box-sizing: border-box; width: calc(96px * var(--e, 1)); height: calc(10px * var(--e, 1)); margin-left: 6px; vertical-align: middle; border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 5px; }
 .hud .economie .jaugeTresor > span { display: block; width: 0; height: 100%; border-radius: 4px; background: #ffcf5a; }
@@ -3407,7 +3411,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   legende.hidden = true;
   const economie = creer('div', 'place economie', 'economie', hud);
   economie.addEventListener('click', () => controle.bouton('bilan'));
-  const ecSurplus = creer('div', 'surplus', 'economie-surplus', economie), ecAddition = creer('div', 'doux', 'economie-addition', economie);
+  const ecSurplus = creer('div', 'surplus', 'economie-surplus', economie), ecCause = creer('div', 'cause', 'economie-cause', economie), ecAddition = creer('div', 'doux', 'economie-addition', economie);
   const ecTresor = creer('div', 'ligne', 'economie-tresor', economie), ecTresorTexte = creer('span', null, 'economie-tresor-texte', ecTresor);
   const ecJauge = creer('span', 'jaugeTresor', 'economie-jauge', ecTresor), ecJaugePleine = creer('span', null, null, ecJauge);
   const ecAppels = creer('div', 'ligne', 'economie-appels', economie), ecAppelsTexte = creer('span', null, 'economie-appels-texte', ecAppels);
@@ -3644,6 +3648,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (ec != null) {
       montrer(additionB, false); montrer(alterne, false); montrer(tresorP, false);
       poser(ecSurplus, ec.surplus); attribut(ecSurplus, 'data-ton', ec.ton);
+      poser(ecCause, ec.cause ?? null); montrer(ecCause, (ec.cause ?? null) !== null);
       poser(ecAddition, ec.addition); montrer(ecAddition, ec.addition !== '');
       poser(ecTresorTexte, ec.tresor); montrer(ecTresor, ec.tresor !== null);
       const cent = Math.max(0, Math.min(100, Math.round(ec.jauge / 10))) | 0;
