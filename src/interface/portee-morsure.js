@@ -23,7 +23,7 @@ import { PORTEE_PEAU } from './visee.js';
 const PAS = 5, DIAGONALE = 7;
 // les 8 pas, dans l'ordre de la règle : 0 E, 1 O, 2 S, 3 N, puis les diagonales
 const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
-const RESULTAT = { couloir: null, marque: 0, touche: false, delie: false };
+const RESULTAT = { couloir: null, marque: 0, touche: false, delie: false, presque: false };
 let n = -1, cible = null, couloir = null, chemin = null, source = null, corps = null, seaux = null;
 const tailles = new Int32Array(8);
 function preparer(N) {
@@ -60,14 +60,15 @@ function distances(vue, sources, nb, sortie, max, jusquAuCorps) {
 }
 
 /**
- * Le couloir d'une Morsure sur l'organisme `org` en (x, y), et si le corps y mord : `{ couloir, marque, touche, delie }`, `couloir[i] ===
+ * Le couloir d'une Morsure sur l'organisme `org` en (x, y), et si le corps y mord : `{ couloir, marque, touche, delie, presque }`, `couloir[i] ===
  * marque` pour chaque cellule du couloir de la règle (le même objet à chaque appel : le lire tout de suite) ; `touche`, une cellule reliée à
- * un cœur y mord ; `delie`, aucune, mais une part détachée y touche la rivale à l'image, de plus près que le corps relié.
+ * un cœur y mord ; `delie`, aucune, mais une part détachée y touche la rivale à l'image, de plus près que le corps relié ; `presque` (décision
+ * 170 h), ni l'un ni l'autre, mais le corps relié l'y touche à l'image : une cellule libre les sépare.
  */
 export function porteeMorsure(vue, org, x, y) {
   preparer(vue.N);
   const R = RESULTAT, W = vue.W, P = vue.proprio;
-  R.couloir.fill(0); R.marque = 1; R.touche = false; R.delie = false;
+  R.couloir.fill(0); R.marque = 1; R.touche = false; R.delie = false; R.presque = false;
   source[0] = y * W + x;
   distances(vue, source, 1, cible, LOIN - DIAGONALE, true);
   let co = -1;
@@ -92,6 +93,7 @@ export function porteeMorsure(vue, org, x, y) {
   for (let c = 0; c < CO_LIGNES * CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR) if (C[c + CO_X] >= 0) relie = Math.min(relie, approche(vue, org, corpsAtteint(vue, C[c + CO_Y] * W + C[c + CO_X]), R.couloir));
   R.touche = relie <= VOISINE;
   R.delie = !R.touche && approche(vue, org, i => P[i] === JOUEUR, R.couloir) < relie;
+  R.presque = !R.touche && !R.delie && relie < Infinity;
   return R;
 }
 // Le carré de la plus courte distance d'une cellule du couloir que `retenue` garde (reliée au cœur, ou seulement à toi) à l'organisme `org`,
@@ -117,13 +119,13 @@ function approche(vue, org, retenue, dedans) {
 }
 
 /**
- * Pourquoi ton corps ne peut pas mener l'acte `c`, une Morsure, d'ici : 'loin', il n'y touche pas la rivale ; 'delie', c'est une part détachée
- * qui l'y touche, par une cellule ou à l'image ; null, rien à dire (il la touche, ou sa cible n'est plus à la rivale : un autre refus le dit).
+ * Pourquoi ton corps ne peut pas mener l'acte `c`, une Morsure, d'ici : 'loin', il n'y touche pas la rivale ; 'presque', à l'image seulement
+ * (170 h) ; 'delie', c'est une part détachée qui l'y touche, par une cellule ou à l'image ; null, rien à dire (il la touche, ou sa cible n'est plus à la rivale : un autre refus le dit).
  */
 export function defautPortee(vue, c) {
   if (!vue || !c || c.type !== 'mordre' || vue.proprio[c.y * vue.W + c.x] !== c.cible) return null;
   const R = porteeMorsure(vue, c.cible, c.x, c.y);
-  return R.touche ? null : R.delie ? 'delie' : 'loin';
+  return R.touche ? null : R.delie ? 'delie' : R.presque ? 'presque' : 'loin';
 }
 /** Vrai si l'acte `c` est une Morsure que le corps ne peut pas mener d'ici (defautPortee) : [Appel jusqu'ici] passe d'abord. */
 export const tropLoin = (vue, c) => defautPortee(vue, c) !== null;

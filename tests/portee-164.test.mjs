@@ -231,7 +231,8 @@ test('170 h : ton corps à une cellule d\'elle, l\'aperçu et la question disent
     ['à trois colonnes et une ligne', ['', '1111', '......2222'], [1, 2], [7, 3], LOIN], ['à deux diagonales : leurs peaux ne se touchent pas', ['', '1111', '', '.....2222'], [1, 2], [6, 4], LOIN],
     ['deux cellules libres', ['', '1111..2222'], [1, 2], [7, 2], LOIN],
     ['une pierre entre eux', ['....#', '1111#2222', '....#'], [1, 2], [6, 2], LOIN],
-    ['une seule pierre ferme le coin', ['', '111.', '...1.', '...#2222'], [1, 2], [5, 4], LOIN],
+    // (la cellule libre à côté du coin fermé la toucherait : il en manque bien une ; les deux côtés fermés, le détour est plus long)
+    ['une seule pierre ferme le coin', ['', '111.', '...1.', '...#2222'], [1, 2], [5, 4], PRESQUE], ['deux pierres le ferment', ['', '111.', '...1#', '...#2222'], [1, 2], [5, 4], LOIN],
     ['le corps la touche à l\'image, mais hors du couloir', ['1111..22222', '.........2', '.........2', '.........2', '.........2', '..111.222', '1111', '1', '1', '1', '1'], [1, 11], [7, 1], LOIN],
   ];
   for (const [nom, lignes, coeur, [x, y], dit] of cas) {
