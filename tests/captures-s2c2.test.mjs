@@ -13,6 +13,7 @@ import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerLentilles } from '../src/interface/lentilles.js';
 import { conditionBreve, FLOCON_DE_PLUS, voiesRivale } from '../src/interface/textes/acte1.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { descriptionEveil } from './aides/eveil-trame.mjs';
@@ -214,4 +215,20 @@ test('captures : les mots de la carte évitent l\'Objectif et la Menace à leur 
     image([{ x: 200, y: 300, l: 100, h: 18 }]); const L = placesOuvertes(d, {}, []).map(o => ({ ...o }));
     assert.ok(L.some(o => o.x === P.objectif.x && o.y === P.objectif.y && o.h === 306), `${ou} : ${JSON.stringify(L)}`);
   }
+});
+
+test('captures : le trait qui relie l\'étiquette d\'Azur à son anneau passe sous les mots de la carte, jamais en travers', () => {
+  // (relevé à 1400 × 966 : « 4 cellules usées au contact, dont 1 à toi, la pre|mière tombe », barré de bleu ; il se traçait en dernier)
+  const { v, r } = partieAMerci(5282), trouve = [];
+  for (const [L, H] of TAILLES.slice(0, 2)) {
+    const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
+    const toile = creerDocument().createElement('canvas'), ctx = toile.getContext('2d'); ctx.measureText = t => ({ width: 8 * t.length });
+    const L2 = creerLentilles({ toile, densite: () => 1 }), dessiner = eviterRessenti => { ctx.appels.length = 0; return L2.dessiner(v, { lentille: 0 }, c, { largeur: L, hauteur: H, echelle: d.e, u1: true, ressenti: r.modele, eviterRessenti }); };
+    const a = { ...dessiner([]).azur }, cote = signe => ({ x: a.x + (signe > 0 ? 20 : -320), y: a.y - 12, l: 300, h: 24 }), s = dessiner([cote(1), cote(-1)]);   // ses deux côtés pris : elle s'éloigne
+    if (!s.azur || s.azur.etiquette.cachee) continue;
+    const E = s.azur.etiquette, trait = ctx.appels.findLastIndex(q => q[0] === 'lineTo' && q[1] === E.x && q[2] === E.y);
+    if (trait < 0) continue;
+    for (const e of s.ressenti.etiquettes) { const k = ctx.appels.findIndex(q => q[0] === 'fillText' && net(q[1]) === net(e.texte)); if (k >= 0) { trouve.push(e.texte); assert.ok(k > trait, `${L} × ${H} : le trait se trace après « ${e.texte} »`); } }
+  }
+  assert.ok(trouve.length > 0, 'un trait et des mots à cette image');
 });
