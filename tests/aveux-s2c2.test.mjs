@@ -76,6 +76,17 @@ test('168 (c) : le S pris avant l\'ordre ne compte pas : une seconde Morsure ann
   assert.equal(trameDuFantome(P, G).acte[F.AA_K1], Math.round(1000 * S), `${S} S, sans les ${deja} S d'avant`); annulerFantome(G);
 });
 
+// (S1-2c3, contre-s1-2c2.md, m1, E2 : la remise à zéro au lancement n'avait pas d'essai ; sans elle, le premier aperçu dit d'une Morsure ce qu'une autre prenait)
+test('168 (c) : un aperçu ne dit jamais la prise de l\'aperçu précédent : ni une autre Morsure, tant que la sienne n\'est pas sue, ni une coupe', () => {
+  const P = partieAu(2500), c = { type: 'mordre', cible: 2, x: 67, y: 38 }, G = lancerFantome(P, c, { mode: 'complet' });
+  for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) avancerFantome(G, 0);
+  assert.equal(trameDuFantome(P, G).acte[F.AA_Y], 150, 'la première sait la sienne'); annulerFantome(G);
+  for (const d of [{ type: 'mordre', cible: 2, x: 68, y: 37 }, { type: 'couper', x0: 80, y0: 55, x1: 80, y1: 58, cible: 2 }]) {
+    const H = lancerFantome(P, d, { mode: 'complet' }); assert.equal(H.refus, 0, d.type);
+    assert.deepEqual([...trameDuFantome(P, H).acte], [0, 0, 0, 0, 0, 0, 0, 0], `${d.type} : au lancement, rien n'est encore su`); annulerFantome(H);
+  }
+});
+
 test('168 (c) : seule une Morsure continue ; un autre acte s\'arrête à un pouls, et une Morsure refusée garde sa raison', () => {
   const P = partieAu(1500);
   for (const c of [{ type: 'couper', x0: 80, y0: 55, x1: 80, y1: 58, cible: 2 }, { type: 'appeler', x: 60, y: 60, typeAppel: 'etendue' }]) {
