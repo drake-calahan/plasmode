@@ -184,6 +184,29 @@ test('J2-43 b : le tic seul tient son budget d\'allocation sur les scènes conta
   }
 });
 
+// J2-43 (b), la fonction qui faisait échouer l'essai précédent par moments sur duelMiroir (7 vérifications sur 30 ; de
+// 58 000 à 69 000 octets pour 48 436 ; docs/v2/s1/lot-alloc-duel.md). coeurIrait (coeur.js), que la trame appelle à chaque tic où un
+// cœur a faim (champ 48), lisait un champ à virgule : tant que le moteur ne l'a ni incorporée ni optimisée, chaque lecture
+// met un nombre en boîte (16 octets), et le moment des compilations décide si elle l'est. L'essai la prend au pire : jamais
+// optimisée. Le témoin, la même lecture dans une fonction à lui, prouve que la mesure la verrait.
+test('J2-43 b : coeurIrait n\'alloue rien, même jamais optimisée ; le témoin, une lecture de champ à virgule, est vu à 16 octets par appel', () => {
+  const code = `
+    import { compterRamassages } from './tools/alloc.mjs';
+    import { creerPartie, avancerPartie, mondeDe } from './src/jeu/partie.js';
+    import { coeurIrait } from './src/logique/coeur.js';
+    const temoin = org => org.etat.baryPoids > 0;
+    %NeverOptimizeFunction(coeurIrait); %NeverOptimizeFunction(temoin);
+    const P = creerPartie({ scene: 'duelMiroir', nourri: true }, { graine: 1 }), monde = mondeDe(P);
+    avancerPartie(P, 1980, { auDela: true });
+    const org = monde.organismes[1], H = org.etat.coeurs[0];
+    const mesurer = async f => { for (let a = 0; a < 3000; a++) f(); return (await compterRamassages(f, 5000)).nouveaux; };
+    console.log(JSON.stringify({ irait: coeurIrait(monde, org, H), coeurIrait: await mesurer(() => coeurIrait(monde, org, H)), temoin: await mesurer(() => temoin(org)) }));`;
+  const [m] = lignesJson(lancer(['--input-type=module', '-e', code], ['--expose-gc', '--allow-natives-syntax']).stdout);
+  assert.equal(m.irait, true, 'au tic 1 980 toutes ses conditions sont évaluées et tenues');
+  assert.ok(m.temoin >= 16 * 5000, `le témoin : ${m.temoin} octets pour 5 000 appels`);
+  assert.ok(m.coeurIrait < 5000, `coeurIrait : ${m.coeurIrait} octets pour 5 000 appels (moins d'un par appel attendu)`);
+});
+
 // J2-43 (b), la désoptimisation (§ 7.2) : aucune après le 1 000e tic, sur les scènes contact et duelMiroir (6 000 tics,
 // tools/desopt.mjs). La contre-épreuve du lot 0a en trouvait 2 sur duelMiroir (ecrireStructures vers le tic 1 600,
 // etapeObjectifs vers le tic 5 100 : la défaite du joueur, premier appel de perdre).
