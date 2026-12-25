@@ -2,8 +2,8 @@
 
 ## Le fait
 
-« J2-43 b : le tic seul tient son budget d'allocation » (`tests/perf-j2.test.mjs`) échouait par moments : 9 vérifications sur 106 en
-intégration continue depuis le 23/12, 7 sur duelMiroir (61 784 à 69 320 octets pour 48 436) et 2 sur contact (47 664 et 47 904 pour
+« J2-43 b : le tic seul tient son budget d'allocation » (`tests/perf-j2.test.mjs`) échouait par moments : 9 des 60 vérifications
+achevées avant ce lot (depuis le 24/12 à 9 h 27), 7 sur duelMiroir (61 784 à 69 320 octets pour 48 436) et 2 sur contact (47 664 et 47 904 pour
 26 528) ; ici, 2 passes sur 20 sur duelMiroir. Rien entre les deux paquets : une passe verte de duelMiroir fait de 23 640 à 29 272 octets.
 
 ## La cause
@@ -50,7 +50,7 @@ incorporées, restent hors ligne et interprétées pendant des dizaines ou des c
 redonnent les octets de la passe fautive : 944 et 464 aux tics 2 001 et 2 003, 9 168 + 464 = 9 632 au tic 2 133. Que la passe à
 1 200 568, non tracée, vienne des deux mêmes fonctions est probable, pas démontré.
 
-- **Fréquence** : 2 passes sur 137 ici, base et remède confondus ; aucune des 106 vérifications de l'intégration continue.
+- **Fréquence** : 2 passes sur 137 ici, base et remède confondus ; aucune de ces 60 vérifications de l'intégration continue.
 - **Pourquoi pas ici** : ces fonctions calculent des décimaux par nature, il n'y a pas de lecture à ôter. Sans aucune incorporation, le jeu
   alloue 9,5 Mo en 1 000 tics : tout le tic compte sur elle.
 - **Piste** : leur faire lire des tableaux et non l'objet de travail (comme `ecrireSection`, décision 91 b), et les amener à être
