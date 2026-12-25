@@ -161,7 +161,8 @@ export function cederMenaces(o, M, E, camera, eviter = JALONS_VIDES) {
   for (let k = 0; k < M.length; k++) {
     const Z = M[k].zone, y = B.y;
     if (!coupent(B, Z)) continue;
-    const dessus = Math.floor(Z.y - (Z.h + B.h) / 2 - BORD_BULLE) | 0, dessous = Math.ceil(Z.y + (Z.h + B.h) / 2 + BORD_BULLE) | 0, premier = o.yVise - dessus <= dessous - o.yVise;
+    // jamais plus près du point visé qu'ailleurs : elle couvrirait la goutte de son bras et le bout du passage
+    const pas = Math.round(ECART_BULLE * o.echelle) | 0, dessus = Math.min(Math.floor(Z.y - (Z.h + B.h) / 2 - BORD_BULLE), Math.round(o.yVise) - pas) | 0, dessous = Math.max(Math.ceil(Z.y + (Z.h + B.h) / 2 + BORD_BULLE), Math.round(o.yVise) + pas) | 0, premier = o.yVise - dessus <= dessous - o.yVise;
     B.y = premier ? dessus : dessous; if (libre(B, E, camera, eviter)) continue;
     B.y = premier ? dessous : dessus; if (!libre(B, E, camera, eviter)) B.y = y;
   }
