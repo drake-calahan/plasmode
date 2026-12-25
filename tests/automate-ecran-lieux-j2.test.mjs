@@ -171,6 +171,7 @@ test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la ci
   // (refondu au lot S1-1f, décision 154 a : les données d'avant la pousse choisie gardent « chaque coupe est jouée » ; le lieu livré,
   // joué en plus, garde le bout de départ, et une coupe n'y manque qu'après trois tracés. Forme d'avant : « partieEcranJ2('contact',
   // graine) », une passe par graine)
+  // (décisions 171 et 177 du J3 : les graines 3 et 7, comme avant 171 ; entre les deux, la 2, où le joueur automatique n'a plus de coupe à portée au lieu livré ; mêmes exigences)
   for (const donnees of ['libre', 'lieu']) for (const graine of [3, 7]) {
     const r = partieAuCoeur(graine, donnees);   // (refondu, décision 163 a ; ancienne forme : partieEcranJ2, une coupe arrêtée au cœur comptée refusée)
     assert.ok(Array.isArray(r.coupes) && r.coupes.length > 0, `graine ${graine} : aucune coupe à la Lame au bilan`);

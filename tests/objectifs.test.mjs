@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { creerMonde, avancer, soumettre, instantane, restaurer, empreinteMonde, matiere } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre, mourir } from '../src/logique/corps.js';
+import { creerCorps, naitre, mourir, nouveauCoeur } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
@@ -156,6 +156,25 @@ test('goal() : rivale, drapeaux de la brèche (décision 26 f) — la première 
   const g2 = goal(monde, 1);
   proche(g2.avancement - g1.avancement, 0.1, 'le second coup sur l\'arête entaillée de la brèche : +0,1');
   assert.equal(g2.progres - g1.progres, 100);
+});
+
+// Décision 176 (§ 0.58 du J3). Le Scripté, graine 5 : Azur à la merci du joueur au tic 3 781, son cœur meurt de faim au tic 3 811, avant le choix. Ses 111
+// cellules restent, déliées de tout cœur, et la partie se perd au temps, 2 200 tics plus tard, 289 cellules contre 42. Le joueur, lui, perd dès que
+// son dernier cœur meurt. Mutations : tools/sondes/mutations-171.mjs, F1 à F4.
+test('décision 176 : une rivale sans cœur vivant est vaincue, comme le joueur sans cœur perd ; un relais ou le cœur provisoire qui lui reste la garde en jeu', () => {
+  const jouer = (n = 12) => { for (let t = 0; t < n; t++) { avancer(monde); monde.evenements.length = 0; } return monde.etat.lieu.issue; };
+  let { monde, b, ix } = sceneA();
+  assert.equal(jouer().etat, 'enCours', 'témoin : son cœur bat');
+  mourir(monde, b, b.etat.coeurs[0].cellule);
+  assert.ok(b.n > 20 && !b.etat.coeurs.some(c => c.cellule >= 0), 'elle garde ses cellules, plus aucun cœur');
+  assert.deepEqual([jouer().etat, monde.etat.lieu.issue.cause], ['gagne', 'objectif']);
+  for (const provisoire of [0, 1]) {
+    ({ monde, b, ix } = sceneA());
+    b.etat.coeurs.push(nouveauCoeur(monde.K, ix(15, 7), 0, provisoire)); monde.tissu[ix(15, 7)] = 1;
+    mourir(monde, b, ix(11, 7));
+    assert.equal(b.etat.coeurs.filter(c => c.cellule >= 0).length, 1, `provisoire ${provisoire} : il lui en reste un`);
+    assert.equal(jouer().etat, 'enCours');
+  }
 });
 
 test('goal() : rivale — E et C remis à 0 à l\'entrée du lieu et par [Rejouer], jamais dans le lieu', () => {

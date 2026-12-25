@@ -26,7 +26,8 @@ const LIEUX = Object.fromEntries(['eveil', 'detour', 'contact', 'lampe'].map(n =
 
 // les vues de Premier contact joué sans commande (graine 2, celle du banc), aux tics demandés
 // (refondu au lot S1-1f, décision 154 a : un corps sans Appel ne va plus jusqu'à Azur ; la vue où elle est révélée se joue sans la
-// donnée pousseChoisie. Forme d'avant : « creerPartie(LIEUX.contact, { graine: 2 }) »)
+// donnée pousseChoisie. Forme d'avant : « creerPartie(LIEUX.contact, { graine: 2 }) » ; décision 177 : Azur mange d'abord de son côté, elle se
+// montre au tic 1 599. Forme d'avant : le tic 1 499)
 function vuesContact(tics) {
   const { pousseChoisie, ...libre } = LIEUX.contact, P = creerPartie(libre, { graine: 2 }), lecteur = creerLecteur(), vues = {};
   let fait = 0;
@@ -36,7 +37,7 @@ function vuesContact(tics) {
   }
   return vues;
 }
-const VUES = vuesContact([0, 1499]);
+const VUES = vuesContact([0, 1599]);
 function camera(v, L = 823, H = 707) {
   const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
   redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
@@ -83,8 +84,8 @@ test('U1e (b) : le repère passe au bord de l\'écran, tourné vers Azur, quand 
 });
 
 test('U1e (b) : une cellule d\'Azur révélée garde l\'anneau d\'avant (pas de repère) ; Azur morte au champ 23 n\'a ni l\'un ni l\'autre', () => {
-  const v = VUES[1499], c = camera(v), azur = ecranDuLieu(LIEUX.contact).azur;
-  assert.ok(celluleAzur(v) >= 0, 'Azur révélée au tic 1 499');
+  const v = VUES[1599], c = camera(v), azur = ecranDuLieu(LIEUX.contact).azur;
+  assert.ok(celluleAzur(v) >= 0, 'Azur révélée au tic 1 599');
   const s = scene(v, {}, c, { u1: true, azur });
   assert.ok(s.azur && s.azur.repere === false, 'l\'anneau de la cellule vue');
   // Azur morte : sa ligne du champ 23 sans le bit vivant, aucune cellule révélée

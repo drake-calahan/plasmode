@@ -17,7 +17,7 @@
 //   par l'étape des objectifs, état déclaré etatObjectif.pic), m le plus grand compte de merci d'un cœur d'Azur envers le
 //   joueur (monde.etatJ2.mercis), h = 1 si Azur est épargnée (etatJ2.epargnee), sinon max(0 ; H_A)/3. E et C : brecheE et
 //   brecheC (coupe.js), remis à 0 à l'entrée du lieu (installerLieu). Victoire à une évaluation si Azur n'a plus de
-//   cellule vivante ou si elle est épargnée.
+//   cellule vivante, plus un cœur vivant (décision 176 du J3, sansCoeur ; un cœur provisoire compte), ou si elle est épargnée.
 // - 4 tenir (La lampe) : 1 − d/d0, d la distance du § 0 (chanfrein 5-7 à b = 0, murs et cellules étrangères bloquants,
 //   pas diagonal fermé par un coin bloqué) des cellules du joueur au centre du gisement `gisement`, d0 la même au
 //   chargement (etatObjectif.d0, en unités de chanfrein) ; borné à [0 ; 1]. Victoire si ce gisement est tenu à une
@@ -100,6 +100,13 @@ function travail(monde) {
   return X;
 }
 
+// (décision 176 du J3) plus un cœur vivant : le joueur perd ainsi (regle.js), une rivale est vaincue ainsi ; avant, il fallait que toutes ses
+// cellules fondent, et la partie se perdait au temps. Un cœur provisoire compte : c'est tout ce qui lui reste.
+export function sansCoeur(org) {
+  const cs = org.etat.coeurs;
+  for (let h = 0; h < cs.length; h++) if (cs[h].cellule >= 0) return false;
+  return true;
+}
 /** Le premier organisme (2 et suivants) de la souche s, ou null. */
 function organismeDeSouche(monde, s) {
   const O = monde.organismes;
@@ -176,7 +183,7 @@ export function evaluerObjectif(monde, L, org) {
     progres = issue === 1 ? 1000 : millièmesRelie(o, tic, tenu);
   } else if (t === 'rivale') {
     const az = organismeDeSouche(monde, o.souche);
-    if (az === null || az.n === 0 || az.etatJ2.epargnee === true) { issue = 1; progres = 1000; }
+    if (az === null || az.n === 0 || az.etatJ2.epargnee === true || sansCoeur(az)) { issue = 1; progres = 1000; }
     else progres = milliemesRivale(monde, L, org.id, az);
   } else if (t === 'tenir') {
     // (décision 88 c : avec `apres`, le flocon tenu ne gagne qu'à partir de ce tic ; tenu avant, l'avancement s'arrête à

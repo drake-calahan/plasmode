@@ -16,7 +16,8 @@ import { creerCarnetActe1, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { LIEUX_ACTE_I } from '../src/jeu/campagne.js';
 import { creerLecteur, coderStructure, TYPES_STRUCTURE, GENRES_ANNONCE, GENRES_INTENTION, GENRES, coderEtat } from '../src/interface/lecteur-trame.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
-import { creerPartie, avancerPartie, porteePartie, mondeDe } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, porteePartie, sortRivale, mondeDe } from '../src/jeu/partie.js';
+import { mourir, nouveauCoeur } from '../src/logique/corps.js';
 import { creerCampagne, ecrireBlocCampagne, lireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from '../src/jeu/campagne.js';
 import { carteFinActeModele } from '../src/interface/hud.js';
 import { relever } from './aides/lexique.mjs';
@@ -240,6 +241,27 @@ test('décision 91 a, J2-53 : campagne g1, Azur éteinte sans merci à Premier c
   const vue = new DataView(new ArrayBuffer(TAILLE_BLOC_CAMPAGNE));
   ecrireBlocCampagne(c, vue, 0);
   assert.equal(lireBlocCampagne(vue, 0).porte.azur.sort, 'eteinte');
+});
+
+// Décision 176 du J3 : Azur vaincue par la mort de son dernier cœur garde ses cellules ; la campagne la croyait vivante (« Elle a épargné la
+// bleue », « Azur jamais rencontrée ») juste après la carte « Le dernier cœur d'Azur est mort. » (contre-épreuve de 171, J2-38 graine 5).
+test('carnet : Azur sans cœur est éteinte, même s\'il lui reste des cellules ; son cœur vivant ou provisoire la garde sans sort', () => {
+  const lieu = JSON.parse(readFileSync(join(RACINE, 'src/logique/lieux/contact.json'), 'utf8'));
+  const scene = () => { const P = creerPartie(lieu, { graine: 5 }), m = mondeDe(P); return { P, m, az: m.organismes[2] }; };
+  let { P, m, az } = scene();
+  assert.equal(porteePartie(P).azur.sort, null, 'témoin : son cœur bat');
+  const autre = az.liste[az.n - 1];
+  mourir(m, az, az.etat.coeurs[0].cellule);
+  assert.ok(az.n > 20, 'il lui reste ses cellules');
+  const sort = porteePartie(P).azur.sort;
+  assert.equal(sort, 'eteinte');
+  assert.ok(/éteinte/.test(pageDuLieu(3, { sort, azurVivante: sort !== 'eteinte' }).texte));
+  assert.equal(carteFinActeModele({ sort }).lignes[0], 'Azur éteinte');
+  assert.equal(sortRivale(m, az), 'eteinte', "l'acte II lit la même règle");
+  az.etat.coeurs.push(nouveauCoeur(m.K, autre, 0, 1));
+  assert.equal(porteePartie(P).azur.sort, null, 'un cœur provisoire lui reste : elle vit');
+  az.etat.coeurs.pop(); az.etatJ2.epargnee = true;
+  assert.equal(porteePartie(P).azur.sort, 'epargnee', 'épargnée avant tout');
 });
 
 // Décision 68 (a) du J3 : coeurSuccede (code 59 du champ 17 ; a1 le cœur, a2 la cellule, a3 l'organisme) est lu par le
