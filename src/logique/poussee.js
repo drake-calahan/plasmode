@@ -112,6 +112,7 @@ export function versementPoussee(monde, rhs) {
     if (tic >= p.fin) { p.org = 0; p.coeur = -1; p.epingle = -1; p.reste = 0; p.fin = -1; continue; }
     const org = monde.organismes[o], H = org.etat.coeurs[p.coeur], c = H === undefined ? -1 : H.cellule;
     if (c < 0 || monde.proprio[c] !== o) continue;
+    if (AU_BOUT && (o === 1 || AU_BOUT === 2)) { auBout(monde, org, p); if (tic === p.fin - 1 && p.reste > 0) { H.tresor[0] += p.reste; p.reste = 0; } continue; }
     const q = p.reste / (p.fin - tic);
     const a2 = monde.pos[c], V = monde.travail.verse;
     rhs[a2] += q / monde.dt; p.reste -= q; V[0] = a2; V[1] = q;
@@ -134,4 +135,18 @@ export function facteurPoussee(monde, o, i) {
     const d = chanfrein(e.x - x, e.y - y); if (d < dMin) { dMin = d; best = e.n; }
   }
   return best === p.epingle ? POUSSEE.facteur : 1;
+}
+
+const AU_BOUT = Number(process.env.AU_BOUT ?? 0);
+// (prototype 3) la Poussée paie la TÊTE du bras : la cellule du corps la plus proche de l'épingle par un chemin libre ; elle attend que cette
+// tête soit une pointe (une cellule neuve note au quatrième tic) et lui verse de quoi faire une cellule ; le reste revient au trésor à la fin
+let DIST = null, FILE = null;
+function auBout(monde, org, p) {
+  const N = monde.N, L = monde.L, H0 = org.etat.intentions.find(e => e.n === p.epingle); if (H0 === undefined) return;
+  if (DIST === null || DIST.length !== N) { DIST = new Int32Array(N); FILE = new Int32Array(N); } DIST.fill(-1);
+  const P = monde.proprio, id = org.id, but = H0.y * L + H0.x; let t = 0, q = 0, tete = -1; DIST[but] = 0; FILE[q++] = but; if (P[but] === id) return;
+  while (t < q && tete < 0) { const i = FILE[t++], x = i % L; for (let v = 0; v < 8; v++) { const j = i + monde.voisin[v]; if (j < 0 || j >= N || Math.abs(j % L - x) > 1 || DIST[j] >= 0 || monde.mur[j]) continue; if (P[j] === id) { if (tete < 0 || org.attrait[j] > org.attrait[tete]) tete = j; DIST[j] = DIST[i] + 1; continue; } if (P[j] !== 0) continue; DIST[j] = DIST[i] + 1; FILE[q++] = j; } }
+  p.tete = tete; if (tete < 0 || monde.front[tete] !== 1) return;
+  const ch = monde.chantier[0], prix = org.P.composition[0] * org.P.mNeuve * 1.02, m = prix - ch[tete]; if (m <= 0) return;
+  const r = m < p.reste ? m : p.reste; ch[tete] += r; p.reste -= r;
 }
