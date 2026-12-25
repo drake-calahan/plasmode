@@ -28,10 +28,11 @@ const MUTATIONS = [
     "else { const g = l.etat <= ETATS_SITE.mur ? 'site' : 'organe';", "else { const g = l.etat < ETATS_SITE.mur ? 'site' : 'organe';", GESTES],
   // (lot P1, 122 d : cibleCoeur passe la cellule du cœur, `depuis`) motifs d'avant : 'celluleCorpsAimantee(vue, w.x, w.y,
   // camera.echelle, aimant())' → '…, 0)' (A1) et '…, 3)' (A2)
+  // (lot S1-2c3, 163 a : cibleCoeur lit l'aimant de ton corps, `aimantCorps` ; motif d'avant : « camera.echelle, aimant() »)
   ['A1', '96 g : la cible de Déplacer le cœur sans aimant', 'src/interface/controle.js',
-    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 0, depuis)', GESTES],
+    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 0, depuis)', GESTES],
   ['A2', '96 g : l\'aimant de la cible à 3 px (souris) au doigt', 'src/interface/controle.js',
-    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 3, depuis)', GESTES],
+    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, 3, depuis)', GESTES],
   ['T1', '106 d : a3 des refus 29 à 32 resté l\'épingle', 'src/logique/trame.js',
     // (lot S1-1b du sprint S1 : la raison 34 aussi porte l'organisme ; motif d'avant : 'r >= REFUS_ORGANISME_MIN && r <=
     // REFUS_ORGANISME_MAX ? org | 0 : e.epingle | 0')
