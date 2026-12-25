@@ -1,0 +1,119 @@
+// PLASMODE v2 — les mutations de la tâche S1-2c3 (décisions 158 d, 161 d, h et k, 163 a, 164 f, 168 e, 172 b, 173 a ; docs/v2/s1/lot-s1-2c3.md), sur le
+// modèle de mutations-s2c2.mjs. Relevé : docs/v2/s1/releves/s2c3-mutations.jsonl.
+//
+// Usage : node tools/sondes/mutations-s2c3.mjs <copie> [--json] [--seules=O1,R3,…]
+//         node tools/sondes/mutations-s2c3.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt (git worktree add --detach …) ; le dépôt de la sonde lui-même est refusé (code
+//   2). Code 1 si un motif manque ou se répète, ou si une mutation survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
+
+const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', SO = 'src/logique/sol.js', EN = 'src/jeu/enregistrement.js';
+const OR = 'src/interface/ordres.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js';
+const PR = 'src/interface/propositions.js', OF = 'src/interface/offre.js', RC = 'src/interface/rencontres.js', BA = 'src/interface/barre.js', SE = 'src/interface/selection.js';
+const odeur = ['tests/odeur-s2c3.test.mjs'], ecran = ['tests/ecran-s2c3.test.mjs'], ordres = ['tests/ordres-s2c3.test.mjs'], gestes = ['tests/gestes-s2c3.test.mjs'], affichage = ['tests/affichage-s2c3.test.mjs'], propose = ['tests/propositions-s2c3.test.mjs'];
+const MUTATIONS = [
+  // [id, nom, fichier, motif, remplacement, essais]
+  // O : l'Appel posé sur une odeur suit le flocon (161 k)
+  ['O1', 'un lieu sans pousseChoisie suit aussi : ses journaux ne se rejouent plus', OD, 'if (!choisitSaPousse(monde, org)) return;', '', odeur],
+  ['O2', 'un flocon qu\'une autre épingle prend déjà compte', OD, ' || dejaVise(monde, org, g)', '', odeur],
+  ['O3', 'tout flocon révélé attire l\'Appel, même hors de sa tache', OD, 'if ((x - lue.cx) * (x - lue.cx) + (y - lue.cy) * (y - lue.cy) > lue.rayon * lue.rayon) continue;', '', odeur],
+  ['O4', 'une cible qui attend la fin d\'un verrou ne suit pas', OD, 'if (J[a].etat === VERROUILLE && J[a].x >= 0 && J[a].type === TYPE_ETENDUE) {', 'if (false) {', odeur],
+  ['O5', 'la dernière cellule lue l\'emporte sur la plus proche', OD, 'if (d < d2) { d2 = d; mieux = i; }', 'd2 = d; mieux = i;', odeur],
+  ['O6', 'la liste du tic se garde pour le suivant', OD, '  T.nSuivis[0] = 0;\n', '', odeur],
+  ['O7', 'l\'usure de l\'épingle ne repart pas de zéro', IN, 'org.sansProgres[r] = 0; org.meilleureDist[r] = s >= 0', 'org.meilleureDist[r] = s >= 0', odeur],
+  ['O8', 'l\'épingle change de place sans un mot', RE, 'modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: ODEUR_SUIVIE, age: 0, t0: t });', '', ecran],
+  // R : la case [Relier] (158 d, 161 a à c, 164 f, 165)
+  ['R1', 'le second bras part comme le premier', OR, 'x2: b[0], y2: b[1] })', 'x2: a[0], y2: a[1] })', ordres],
+  ['R2', 'le refus ne dit pas sa cause', OR, 'texteRelierRefuse(a.refus.cause, a.cellules), { cle:', 'BULLES.relierRien, { cle:', ordres],
+  ['R3', 'l\'aperçu ne montre pas le passage', OR, 'jalons: points }, chemin: a.chemin });', 'jalons: points } });', ordres],
+  ['R4', 'un premier bras mort pendant la visée reste marqué', CT, 'jalons = SANS_JALON; dire(pointsDe(arme).mots.perdu);', '', ordres],
+  ['R5', '[Poussée] s\'offre à un passage plein, où elle ne pousse rien', OF, 'if (p !== null && p.ouvert && p.faites >= p.n) return REFUS_ECRAN.plein;', '', ordres],
+  ['R6', 'la chute d\'un Relier ne dit pas sa cause', RE, 'annonces.push({ cle: \'relierTombe\', texte: texteChuteRelier(a2) });', '', ordres],
+  ['R7', '« Passage ouvert » se dit encore trois fois', RE, 'annonces.push({ cle: \'relie\', texte: `${PASSAGE_OUVERT}.` });', 'annonces.push({ cle: \'relie\', texte: `${PASSAGE_OUVERT}.` }); modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_OUVERT, age: 0, t0: t });', ordres],
+  ['R8', 'le refus de la commande perd sa cause', CT, 'if (commande !== COMMANDES.appeler) return null;\n    if (raison === RAISONS.ordreInvalide && a3 >= 16)', 'if (commande !== COMMANDES.appeler) return null;\n    if (false)', ordres],
+  ['R9', 'un bras se vise à 3 px de sa ligne, pas là où il est dessiné', OR, 'Math.max(aimant, (PORTEE_PEAU - 0.5) * echelle)', 'aimant', ordres],
+  ['R10', 'la croix du clavier attire comme le doigt', OR, '(aimant > 0 ? Math.max(', '(aimant >= 0 ? Math.max(', ordres],
+  ['R11', 'la bulle de visée passe sous l\'anneau du scalpel', LE, 'if (sortie.menaces !== undefined) cederMenaces(', 'if (false) cederMenaces(', ordres],
+  // C : la case [Cœur] (158 b, 161 a, b, e)
+  ['C1', 'aucune cellule permise ne s\'éclaire', OR, 'n += marquerAtteint(vue, C[r], marques);', 'n += 0;', ordres],
+  ['C2', 'le second cœur né d\'une coupe se déplace', OR, ' || (vue.coeurs[c + CO_REPU] & REPU_PROVISOIRE) !== 0 ? -1', ' ? -1', ordres],
+  ['C3', 'de deux cœurs, le dernier et non le plus proche', OR, 'if (d < dMin) { dMin = d; coeur = r; cible = i; }', 'coeur = r; cible = i;', ordres],
+  ['C4', 'au clavier, Entrée rouvre la feuille du cœur sans fin', CT, '&& !attenteCible() && bouton(\'deplacerCoeur\')) return;', '&& false) return;', ordres],
+  ['C5', 'sous la croix, la loupe se rouvre sans fin', CT, 'genre !== \'croix\' && loupeOuverte(', 'loupeOuverte(', ordres],
+  ['C6', 'l\'aperçu ne marque pas où le cœur va', TO, 'const P = vue.apercuActe;', 'const P = null;', ordres],
+  // G : les gestes directs (161 d, 172 b)
+  ['G1', 'un glisser de corps à corps pose un Appel sur ta propre cellule', CT, 'if (g !== null) { if (g.r.refus !== null) refuserReponse(g.r); else partir(g.r); return; }', '', gestes],
+  ['G2', 'Tenir passe avant Relier', OR, 'if (r !== null && r.refus === null) return { nom: \'relier\'', 'if (!tenir && r !== null && r.refus === null) return { nom: \'relier\'', gestes],
+  ['G3', 'un doigt qui tremble sur un bras donne un ordre', OR, '|| Math.hypot(x - dx, y - dy) <= RAYON_BOUT) return null;', ') return null;', gestes],
+  ['G4', 'un flocon que ton corps tient ne garde pas l\'Appel', OR, ' || cibleAppel(vue, w.x, w.y, echelle, aimant, w)?.typeAppel === \'gisement\') return null;', ') return null;', gestes],
+  ['G5', 'près d\'Azur, l\'écran choisit seul', CT, 'if (d !== null && (m === null || (libres() <= 0 && aRevenir() <= 0))) {', 'if (false) {', gestes],
+  ['G6', 'l\'aperçu d\'une Morsure glissée n\'offre pas [Appel ici]', CT, 'demanderMorsure(m, appelProche(sx, sy)); return;', 'demanderMorsure(m); return;', gestes],
+  ['G7', 'la feuille du doute ne met pas l\'ordre du ruban d\'abord', CT, 'proche: true, dabord: m === null };', 'proche: true, dabord: false };', gestes],
+  ['G8', 'sous un doigt immobile, le ruban garde l\'ordre d\'il y a un tic', CT, 'pioche === null && (vue.tic !== rTic || ', 'pioche === null && (false && vue.tic !== rTic || ', gestes],
+  ['G9', 'le ruban de Relier ne dit pas sa longueur', LE, '|| e.ruban.genre === \'tenir\' || e.ruban.genre === \'relier\'))', '|| e.ruban.genre === \'tenir\'))', gestes],
+  ['G10', 'un ordre du corps à corps refusé se tait', CT, 'if (g.r.refus !== null) refuserReponse(g.r); else', 'if (g.r.refus !== null) ; else', gestes],
+  ['G11', 'un lieu où Relier et Tenir sont fermés change de geste', OR, 'if ((!relier && !tenir) || proprioA(', 'if (proprioA(', gestes],
+  // A : autour des ordres (172 b 3, 173 a)
+  ['A1', 'la place de la croix d\'une bulle partie laisse passer le toucher', HU, 'garde.hidden = false;', '', affichage],
+  ['A2', 'l\'étiquette d\'Azur garde sa place à toutes les vues', LE, 'a.place = 0; v[0] = camera.cx;', 'v[0] = camera.cx;', affichage],
+  ['A3', '« meurent » se redit sous « Elle tient ici »', HU, 'morts: tient ? [] : morts, total: tient ? 0 : Math.round', 'morts, total: Math.round', affichage],
+  ['A4', 'la première Morsure n\'a pas sa bulle', RC, 'type === TYPE_MORSURE ? K.morsure : ', '', affichage],
+  // P : les propositions de l'écran (161 h, 168 e)
+  ['P1', 'une cause déjà dite se redit', PR, '(k === MORDRE ? demande === null : reste[k] <= 0)', '(k === MORDRE ? demande === null : false)', propose],
+  ['P2', 'une proposition se montre pendant une visée', PR, 'if (!occupe(etat) && ctx.carte !== true) {', 'if (ctx.carte !== true) {', propose],
+  ['P3', 'elle passe devant une menace datée', PR, 'else if (!danger && (!ctx.rencontre', 'else if ((!ctx.rencontre', propose],
+  ['P4', 'elle s\'efface avant d\'être lue', PR, ' && !(k !== MORDRE && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)', '', propose],
+  ['P5', 'un bout de corps d\'une cellule vaut un Relier', PR, 'if (part.length < PART_MIN) return null;', '', propose],
+  ['P6', '[Tenir] se propose là où l\'on tient déjà', PR, 'if (deja) continue;', '', propose],
+  ['P7', '[Cœur] se propose à un cœur déjà près de son flocon', PR, 'if (pas[M[r]] > LOIN_DU_FLOCON)', 'if (pas[M[r]] > 0)', propose],
+  ['P8', 'elle s\'use pendant la pause', PR, '!occupe(etat) && etat.pause !== true)', '!occupe(etat))', propose],
+  ['P9', 'la case de l\'ordre ne bat pas', BA, 'n === propose ? \'1\' : \'0\'', '\'0\'', propose],
+  ['P10', 'ce qui a été dit dans un lieu s\'oublie au chargement', EN, '[lieu]: vues }))', 'oublie: vues }))', propose],
+  ['P11', '[Mordre] part sans contact', CT, 'null : contactPres(vue, jusquici);', 'null : { x: jusquici.x, y: jusquici.y };', propose],
+  ['P12', 'fermée à la croix, elle revient', PR, 'fermer() { if (montree >= 0) { finir(montree); montree = -1;', 'fermer() { if (montree >= 0) { montree = -1;', propose],
+  ['P13', '[D\'abord] se propose à qui l\'a déjà donné', PR, 'if (O[o + OR_DABORD] === 1) return null;', '', propose],
+  ['P14', '[Route] se propose pour un détour ordinaire', PR, 'etape.longueur >= ETAPE_MIN && etape.longueur > ALLONGE * droit', 'etape.longueur > 0', propose],
+  ['P15', '[Relier] se propose alors qu\'un passage est déjà posé', PR, 'E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;', 'false) return null;', propose],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-s2c3.mjs <copie> [--json] [--seules=O1,R3,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-s2c3 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
+    continue;
+  }
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);
