@@ -83,6 +83,8 @@ const MUTATIONS = [
   ['P13', '[D\'abord] se propose à qui l\'a déjà donné', PR, 'if (O[o + OR_DABORD] === 1) return null;', '', propose],
   ['P14', '[Route] se propose pour un détour ordinaire', PR, 'etape.longueur >= ETAPE_MIN && etape.longueur > ALLONGE * droit', 'etape.longueur > 0', propose],
   ['P15', '[Relier] se propose alors qu\'un passage est déjà posé', PR, 'E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;', 'false) return null;', propose],
+  ['P16', '[Cœur] se propose à un cœur qui marche déjà', PR, 'pas[r] = places[r] === undefined ? -Infinity : tic;', 'pas[r] = -Infinity;', propose],
+  ['P17', '[Cœur] se propose à celui dont l\'ordre vient de partir', PR, 'if (etat.arme === \'coeur\' || etat.fantome) vise = tic;', '', propose],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
