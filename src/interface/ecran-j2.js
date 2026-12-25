@@ -13,7 +13,7 @@
 //     les cicatrices (couchesJ2), et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
-import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGEE, placeRefus, surDisque, zoneFantome } from './hud.js';
+import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGEE, placeRefus, surDisque, zoneFantome, placeAlerte } from './hud.js';
 export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
@@ -134,9 +134,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (contre-s1-1d.md, D1) `economie` et `monte` : la largeur vraie de l'Économie, le panneau Pouls monté (placeRefus de hud.js)
   function placerRefus(disposee, largeur, economie = 0, monte = false, haut = undefined) {
     placer(refusLigne, placeRefus(disposee, largeur, economie, monte, haut)); refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
-    refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusPortrait = disposee.portrait === true;
+    refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusAlerte = disposee.alerte ?? null; refusPortrait = disposee.portrait === true;
   }
-  let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined;
+  let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined, refusAlerte = null;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
@@ -258,8 +258,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     d = disposition(largeur, hauteur, { j2: true, u1, portraitU1, barre, carnetPage: carnetMontre(rang) });
     const P = d.places;
     if (P.menace) placer(menace, P.menace);
-    const classeMenace = d.panneaux ? 'place menace u1' : 'place menace';
-    if (menace.className !== classeMenace) menace.className = classeMenace;
+    menace.className = d.panneaux ? 'place menace u1' : 'place menace'; alerte = false;
     if (P.pouls) placer(pouls, P.pouls);
     placerRefus(d, largeur);
     if (P.lame) placer(lame, P.lame);
@@ -490,9 +489,15 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const V = bulle ? d.vraies ??= { change: false, objectif: { x: 0, y: 0, l: 0, h: 0 }, menace: { x: 0, y: 0, l: 0, h: 0 }, economie: { x: 0, y: 0, l: 0, h: 0 } } : d.vraies ?? null, P = d.places;
     if (V === null) return;
     V.change = false;   // (lu par la page : une mesure qui change demande l'image qui suit, même jeu arrêté)
-    if (!bulle) return;
-    mesurer(V, V.objectif, duHud.objectif, P.objectif, false, 0); mesurer(V, V.menace, menace, P.menace, false, P.menace && Number.isFinite(menace.hautHud) ? menace.hautHud - P.menace.y : 0);
+    if (!bulle) { if (menace.hidden) V.menace.h = 0; return; }
+    mesurer(V, V.objectif, duHud.objectif, P.objectif, false, 0); mesurer(V, V.menace, menace, alerte ? d.alerte : P.menace, false, !alerte && P.menace && Number.isFinite(menace.hautHud) ? menace.hautHud - P.menace.y : 0);
     mesurer(V, V.economie, duHud.economie, P.economie, true, 0);
+  }
+  // (S1-2c2) la plaque de la Menace au portrait, quand une rivale va dévorer ton cœur (placeAlerte de hud.js), ou sa place d'une seule ligne
+  let alerte = false;
+  function poserAlerte(plaque) {
+    if (plaque === alerte) return;
+    alerte = plaque; d.alerte = plaque ? placeAlerte(d) : null; placer(menace, plaque ? d.alerte : d.places.menace); menace.className = plaque ? 'place menace u1' : 'place menace';
   }
   // La bande de l'aperçu à sa place (zoneFantome de hud.js), et, au portrait, celle de la feuille ouverte dessous
   function poserBande() {
@@ -521,13 +526,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
-    montrer(menace, !!m.menace);
-    if (m.menace && d.panneaux) {
+    montrer(menace, !!m.menace); poserAlerte(!!m.menace && m.menace.genre === 'sort' && d.portrait && !d.panneaux);
+    if (m.menace && (d.panneaux || alerte)) {
       // (lot U1a, U1-4) le panneau Menace : mot, titre (le temps qui reste, lu par resteMenace comme la toile) et ligne
       if (menaceMot.parentNode !== menace) { menace.textContent = ''; menace.texteJ2 = undefined; menace.appendChild(menaceMot); menace.appendChild(menaceTitre); menace.appendChild(menaceLigne); }
       texte(menaceMot, m.menace.mot); texte(menaceTitre, m.menace.titre); texte(menaceLigne, m.menace.ligne); montrer(menaceLigne, !!m.menace.ligne);
       attribut(menace, 'data-genre', m.menace.genre);
-      sousObjectif();
+      if (alerte) { const h = menace.offsetHeight; if (h > 0) d.alerte.h = h; } else sousObjectif();
     } else if (m.menace) {
       if (menaceMot.parentNode === menace) menace.texteJ2 = undefined;
       texte(menace, m.menace.court ?? m.menace.texte); attribut(menace, 'data-genre', m.menace.genre);
@@ -618,7 +623,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       feuilleBasse = !!m.fantome;
       placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
     }
-    mesurerPanneaux(m.bulle != null || m.emergences?.length > 0);   // (S1-2c2) le nom d'une structure les évite aussi
+    mesurerPanneaux(m.bulle != null || m.emergences?.length > 0 || m.motsCarte === true || m.menace != null);   // (S1-2c2) les mots de la carte les évitent aussi
     if (m.fantome) {
       // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif de hud.js)
       attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');
@@ -647,7 +652,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {
       const eco = d.u1 && duHud.economie && !duHud.economie.hidden && duHud.economie.offsetWidth > 0 ? duHud.economie.offsetWidth : 0, monte = surDisque(d, m.pouls ?? null);
-      if (eco !== refusEconomie || monte !== refusMonte || m.hautRefus !== refusHaut) placerRefus(d, d.largeur, eco, monte, m.hautRefus);   // (154 q.5) hors des menaces
+      if (eco !== refusEconomie || monte !== refusMonte || m.hautRefus !== refusHaut || refusAlerte !== (d.alerte ?? null)) placerRefus(d, d.largeur, eco, monte, m.hautRefus);   // (154 q.5) hors des menaces
       texte(refusTexte, dit.texte);
     }
     // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient

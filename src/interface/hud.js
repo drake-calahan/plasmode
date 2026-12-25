@@ -2322,6 +2322,8 @@ export function creerEmergences({ capturer = null, j2 = false } = {}) {
 export const ECART_PUCE = 6;
 /** Les places d'une puce de première apparition autour de sa pointe, dans l'ordre où elles sont essayées. */
 export const PLACES_PUCE = Object.freeze(['dessus', 'dessous', 'droite', 'gauche']);
+// (S1-2c2) quand les quatre sont prises par un autre nom ou un panneau, les quatre coins, la pointe au coin de la puce : un nom écrit ailleurs plutôt que tu
+const COINS_PUCE = Object.freeze(['dessus-droite', 'dessus-gauche', 'dessous-droite', 'dessous-gauche']), TOUTES_PLACES = Object.freeze([...PLACES_PUCE, ...COINS_PUCE]);
 // la largeur d'une puce : son nom en 14 px (8 px par signe, une borne haute de system-ui), 14 px de marge de chaque côté et
 // le bord ; 48 px au moins (le toucher)
 const largeurPuce = nom => Math.max(PUCE_TOUCHER, 30 + 8 * nom.length);
@@ -2339,6 +2341,10 @@ function boiteA(pointe, l, place, b) {
   if (place === 'dessous') { b.x = x - l / 2; b.y = y + ECART_PUCE; }
   else if (place === 'droite') { b.x = x + ECART_PUCE; b.y = y - h / 2; }
   else if (place === 'gauche') { b.x = x - ECART_PUCE - l; b.y = y - h / 2; }
+  else if (place === 'dessus-droite') { b.x = x + ECART_PUCE; b.y = y - ECART_PUCE - h; }
+  else if (place === 'dessus-gauche') { b.x = x - ECART_PUCE - l; b.y = y - ECART_PUCE - h; }
+  else if (place === 'dessous-droite') { b.x = x + ECART_PUCE; b.y = y + ECART_PUCE; }
+  else if (place === 'dessous-gauche') { b.x = x - ECART_PUCE - l; b.y = y + ECART_PUCE; }
   else { b.x = x - l / 2; b.y = y - ECART_PUCE - h; }
   b.l = l; b.h = h;
   return b;
@@ -2394,14 +2400,15 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
     o.x = p.x; o.y = p.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
     const l = largeurPuce(a.nom);
     let choisie = -1, moindre = Infinity, sous = false;
-    for (let c = 0; c < PLACES_PUCE.length; c++) {
-      const b = boiteA(p, l, PLACES_PUCE[c], essai);
+    for (let c = 0; c < TOUTES_PLACES.length; c++) {
+      if (c === PLACES_PUCE.length && (choisie >= 0 || !sous)) break;   // les coins : seulement quand un autre nom ou un panneau a pris les quatre places
+      const b = boiteA(p, l, TOUTES_PLACES[c], essai);
       // dans l'écran (au-dessus : la règle d'avant, la place d'un toucher et un écart sous le haut)
       if (b.x < 0 || b.x + b.l > L || b.y + b.h > H || (c === 0 ? p.y < PUCE_TOUCHER + ECART : b.y < 0)) continue;
       // (lot U1d, U1-12) jamais sur une étiquette plus forte (menace, objectif, cœur, Azur : les `fortes` premières)
       if (fortes > 0 && coupeFortes(b, etiquettes, fortes)) continue;
-      if (coupePanneaux(b, places)) { sous = true; continue; }   // (S1-2c2) ni sous un panneau
-      const r = recouvrement(b, etiquettes, places, liste, n);
+      if (coupePanneaux(b, places) || coupePosees(b, liste, n)) { sous = true; continue; }   // (S1-2c2) ni sous un panneau, ni sur un autre nom
+      const r = recouvrement(b, etiquettes, places, liste, n) + (couvrePointe(b, actives, k, camera) ? 1 : 0);
       if (r < moindre) { moindre = r; choisie = c; }
       if (r === 0) break;
     }
@@ -2409,7 +2416,7 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
     if (choisie < 0 && (fortes > 0 || sous)) continue;
     // aucune place dans l'écran : la règle d'avant (dessus, ou dessous près du haut)
     if (choisie < 0) choisie = p.y >= PUCE_TOUCHER + ECART ? 0 : 1;
-    o.place = PLACES_PUCE[choisie]; o.dessus = choisie === 0;
+    o.place = TOUTES_PLACES[choisie]; o.dessus = choisie === 0;
     boiteA(p, l, o.place, o.boite);
     liste[n++] = o;
   }
@@ -2422,6 +2429,21 @@ function coupePanneaux(b, places) {
   for (let k = PREMIER_PANNEAU; k < places.length; k++) {
     const q = places[k];
     if (Math.min(b.x + b.l, q.x + q.l) - Math.max(b.x, q.x) > 1 && Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y) > 1) return true;
+  }
+  return false;
+}
+// (S1-2c2) ni sur un des `n` noms déjà posés (« Pont » s'écrivait sur « Tronc » à 390 px)
+const coupePosees = (b, posees, n) => {
+  for (let k = 0; k < n; k++) { const q = posees[k].boite; if (Math.min(b.x + b.l, q.x + q.l) - Math.max(b.x, q.x) > 1 && Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y) > 1) return true; }
+  return false;
+};
+// (S1-2c2) à place égale, un nom laisse libre la pointe des autres : posé dessus, il leur ôtait toutes leurs places à la fois
+const AUTRE_POINTE = { x: 0, y: 0 };
+function couvrePointe(b, actives, k, camera) {
+  for (let j = 0; j < actives.length; j++) {
+    if (j === k) continue;
+    const q = versEcranDans(camera, 2 * actives[j].x + 1, 2 * actives[j].y + 1, AUTRE_POINTE, 0.5);
+    if (q.x > b.x - ECART_PUCE && q.x < b.x + b.l + ECART_PUCE && q.y > b.y - ECART_PUCE && q.y < b.y + b.h + ECART_PUCE) return true;
   }
   return false;
 }
@@ -2571,9 +2593,15 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE)
 export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS) {
   const P = d.places, h = Math.round(44 * d.e);
   if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8, E = P.economie; return { x, y: haut, l: E.x + E.l - Math.max(E.l, economie) - 8 - x, h }; }
-  return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? P.carnet.y - h - 4 : 100, l: largeur - 16, h };
+  return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? P.carnet.y - h - 4 : d.alerte ? d.alerte.y + d.alerte.h + ECART : 100, l: largeur - 16, h };
 }
 const HAUT_REFUS = 96;
+/**
+ * (S1-2c2, vu aux captures) La plaque de la Menace au portrait de l'acte I quand une rivale va dévorer ton cœur (`d.alerte`, posée et mesurée par
+ * ecran-j2.js le temps de l'annonce) : toute la largeur, sous les deux étages, avec les mots du paysage. Avant : 90 × 40 px, « Azur va dévorer »,
+ * sans « ton cœur », ni le décompte, ni quoi faire, dans les six secondes où la partie se perd. `h` : trois lignes de 14 px et deux de 18, estimées.
+ */
+export const placeAlerte = d => ({ x: ECART, y: d.places.objectif.y + d.places.objectif.h + ECART, l: d.largeur - 2 * ECART, h: Math.round(118 * d.e) });
 /**
  * (Finitions de T1, décision 154 q.5 ; vue sur use-01 : « Ton corps y est déjà » couvrait « Scalpel 2:51 ») La hauteur de la ligne des
  * refus entre les panneaux du paysage : la plus proche de HAUT_REFUS, juste au-dessus ou au-dessous d'une menace (`menaces` : zonesMenace,
@@ -2612,9 +2640,12 @@ export function zoneFantome(d, o) {
 const bandeDe = d => zoneFantome(d, d.bande ??= { x: 0, y: 0, l: 0, h: 0 });
 /**
  * (S1-2c2, vu aux captures) Les places qui s'ouvrent sur la carte, ajoutées à `liste` : la bande d'un aperçu, la feuille, avec la rangée de ses puces, ou la question. Les mots
- * de la carte les évitent comme le bandeau et les coins : « dévore » d'Azur se lisait à travers la feuille du cœur.
+ * de la carte les évitent comme le bandeau et les coins : « dévore » d'Azur se lisait à travers la feuille du cœur. L'Objectif, la Menace et
+ * l'Économie y sont à leur taille mesurée (d.vraies, ecran-j2.js) : ils grandissent avec leurs lignes, de 184 à 306 px à Premier contact.
  */
 export function placesOuvertes(d, etat, liste) {
+  const V = d.vraies ?? null;
+  if (V !== null) { if (V.objectif.h > 0) liste.push(V.objectif); if (V.menace.h > 0) liste.push(V.menace); if (V.economie.h > 0) liste.push(V.economie); }
   if (etat.fantome) liste.push(bandeDe(d));
   if (etat.feuille || etat.question) liste.push(d.places.feuille);
   if (etat.feuille && Array.isArray(etat.feuille.puces) && etat.feuille.puces.length > 0) liste.push(d.places.puces);
@@ -2932,7 +2963,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (lot U1d, U1-12 ; § 2 de lot-u1c.md) la puce évite aussi la bulle de première rencontre
   // (sans bulle, une place déjà évitée, l'Addition : une place vide de plus dans la liste, d'une autre forme, faisait
   // allouer chaque redessin, vu à tests/ecran-allocations.test.mjs)
-  F[9] = m.bulle !== null ? m.bulle : P.addition;
+  F[9] = m.bulle !== null ? m.bulle : P.addition; m.motsCarte = etiquettes.length > 0;   // (S1-2c2) lu par ecran-j2.js, qui mesure les panneaux
   F[10] = P.barre ?? P.addition;   // (S1-2c1) ni la barre d'ordres
   // (S1-2c2, vu aux captures) ni les panneaux du haut à leur taille vraie (« Tronc » se posait sur l'Objectif, plus haut que sa place), ni ce
   // qui est ouvert en bas ; une place déjà évitée quand il n'y en a pas
@@ -3212,6 +3243,10 @@ export const STYLE = `
 .hud .emergences .puce[data-place="dessous"] { transform: translate(-50%, 6px); }
 .hud .emergences .puce[data-place="droite"] { transform: translate(6px, -50%); }
 .hud .emergences .puce[data-place="gauche"] { transform: translate(calc(-100% - 6px), -50%); }
+.hud .emergences .puce[data-place="dessus-droite"] { transform: translate(6px, calc(-100% - 6px)); }
+.hud .emergences .puce[data-place="dessus-gauche"] { transform: translate(calc(-100% - 6px), calc(-100% - 6px)); }
+.hud .emergences .puce[data-place="dessous-droite"] { transform: translate(6px, 6px); }
+.hud .emergences .puce[data-place="dessous-gauche"] { transform: translate(calc(-100% - 6px), 6px); }
 .hud .loupe { position: absolute; box-sizing: border-box; border-radius: 50%; overflow: hidden; background: #000; }
 .hud .loupe[data-cadre="plein"] { border: 2px solid #f2e7c6; }
 .hud .loupe[data-cadre="pointille"] { border: 2px dashed #f2e7c6; }

@@ -576,6 +576,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     prioritesDans(sortie, t, echelle, carnet, camera, eviterBulle, combats, annonces);
   } else {
     if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);   // (S1-1d) le portrait de l'acte I aussi
+    if (annonces.length > 0) cederAuxAnnonces(sortie, annonces, echelle);
     if (sortie.menaces !== undefined) { tronquer(sortie.menaces, 0); sortie.nFortes = 0; }
   }
   if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera, eviterBulle);   // (161 i)
@@ -686,6 +687,12 @@ function placerAzur(a, s, t, n, pas, camera, eviter, carnet, combats, e) {
 // lentille. Les puces (DOM) viennent après la scène : cederAuxPuces.
 // (S1-2c2, vu aux captures) `annonces` : les mots que l'écran du J2 écrit sur l'autre toile (boitesAnnonces), « Sort d'Azur dans 5 s » : après les
 // menaces, tous leur cèdent ; « Ton cœur ne reçoit rien » s'écrivait dessus. `eviter` : le bandeau, les coins, et ce qui est ouvert.
+// (S1-2c2) hors de u1, au portrait de l'acte I, le même ordre : l'objectif et la faim du cœur cèdent aux annonces
+function cederAuxAnnonces(s, annonces, echelle) {
+  const pas = Math.round(PAS_EVITER * (echelle > 1 ? echelle : 1)) | 0, f = s.fleche;
+  if (s.objectif && !ecarter(s.objectif.etiquette, annonces, annonces.length, AUCUNE_BOITE, pas)) s.objectif.etiquette.cachee = true;
+  if (f !== null && f.texte !== '' && !ecarter(f, annonces, annonces.length, AUCUNE_BOITE, pas)) { f.texte = ''; f.l = 0; if (!f.trait) s.fleche = null; }
+}
 function prioritesDans(s, t, echelle, carnet, camera, eviter, combats, annonces) {
   const F = t.fortes, pas = Math.round(PAS_EVITER * (echelle > 1 ? echelle : 1)) | 0, M = s.menaces;
   let n = 0;
