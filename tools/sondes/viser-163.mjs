@@ -436,7 +436,7 @@ export default async function (api) {
     }
     avance(`${s.nom} : ${bleus.length + sols.length} points tirés`); await jouer('bleu', bleus); avance('peau jouée'); await jouer('sol', sols); await tenir(false);
     if (seuls) { dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, doutes, sousElle, mordSous, toiPlusPres, glisser: bilan.bleu.glisser, ruban: bilan.bleu.ruban, manques: manques.map(m => [m[1], m[2], m[3], m[4], m[6]]).slice(0, 40) }); continue; }
-    dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
+    dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, doutes, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
   }
 }
 
