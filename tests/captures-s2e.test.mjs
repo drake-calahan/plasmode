@@ -118,6 +118,22 @@ test('captures s2e : au téléphone aussi, le nom d\'une structure qui apparaît
   assert.ok(causes >= 15 && temoins >= 15, `${causes}, ${temoins}`);
 });
 
+// (vu à 2:00, graine 21, à 1400 × 966 : « Tronc » sur la pointe de la flèche, l'instant même où le joueur neuf la croyait aller à droite)
+test('captures s2e : le nom d\'une structure ne se pose pas sur la flèche du cœur en marche ; il va à côté, ou se cache', () => {
+  for (const taille of TAILLES) {
+    let marches = 0, temoins = 0, posees = 0, page = null;
+    suivre(21, 1080, 1378, 10, (v, m) => {
+      page ??= toileDe(taille, v); const s = page.dessiner(v, m), f = s.fleche; if (!f?.trait) return;
+      marches++;
+      const X = v.coeurs[F.CO_X], Y = v.coeurs[F.CO_Y], noms = [{ numero: 7, t: 1, rang: 0, nom: 'Tronc', x: X, y: Y }, { numero: 8, t: 1, rang: 1, nom: 'Artère', x: X + 6, y: Y - 3 }];
+      const surElle = q => { for (let k = 1; k <= f.pas; k++) for (let e = 0; e <= 4; e++) { const x = f.px[k - 1] + (f.px[k] - f.px[k - 1]) * e / 4, y = f.py[k - 1] + (f.py[k] - f.py[k - 1]) * e / 4; if (x > q.boite.x && x < q.boite.x + q.boite.l && y > q.boite.y && y < q.boite.y + q.boite.h) return true; } return false; };
+      if (pucesEcran(v, noms, page.camera, etiquettesScene(s, []), []).some(surElle)) temoins++;
+      for (const q of pucesEcran(v, noms, page.camera, etiquettesScene(s, [], true), [])) { posees++; assert.ok(!surElle(q), `${taille.join(' × ')}, tic ${v.tic} : « ${q.nom} » sur la flèche`); }
+    });
+    assert.ok(marches >= 15 && temoins >= 5 && posees >= 5, `${taille.join(' × ')} : ${marches} marches, ${temoins} témoins, ${posees} noms posés`);
+  }
+});
+
 test('captures s2e : à l\'Économie, un flocon vide est une alerte ; un corps qui a grandi, une nouvelle : il n\'est pas écrit en rouge', () => {
   const v = F.creerLecteur().lire(trameEveil({ tic: 300, bilan: { S: { revenu: 20, entretien: -16, pertes: -2 } } })), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
   const d = disposition(1400, 966, { j2: true, u1: true }), doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true } }); hud.disposer(1400, 966, { u1: true });
