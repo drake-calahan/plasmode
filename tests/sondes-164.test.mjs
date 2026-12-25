@@ -34,11 +34,12 @@ test('fumée : tools/sondes/parades-164.mjs essaie les parades de la première a
 
 // (refondu après la contre-épreuve, docs/v2/s1/contre-164.md : la famille F, les sept gardes de m1 et les décisions 165 a, b et 168 a, b. Forme
 // d'avant : le titre s'arrêtait à « les gardes de 163 (E) », la liste à « ...rangs('E', 12) ».)
+// (rangs de F : 22 avant la décision 170, F23 à F25 sont ses trois points)
 test('fumée : tools/sondes/mutations-164.mjs porte le toucher douteux (A), la Morsure hors de portée (B), la faim d\'une coupe (C), les mots (D), les gardes de 163 (E) et les corrections d\'après la contre-épreuve (F), trouve chaque motif une fois (--verifier) et refuse le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-164.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('B', 9), ...rangs('C', 9), ...rangs('D', 6), ...rangs('E', 12), ...rangs('F', 22)]);
+  assert.deepEqual(l.map(m => m.id), [...rangs('A', 8), ...rangs('B', 9), ...rangs('C', 9), ...rangs('D', 6), ...rangs('E', 12), ...rangs('F', 25)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-164.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
