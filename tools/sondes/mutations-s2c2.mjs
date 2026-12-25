@@ -74,7 +74,7 @@ const MUTATIONS = [
   ['M3', 'il le dit au bout d\'un pouls', FA, 'if (F.joues >= FANTOME.prise) {', 'if (F.joues >= FANTOME.tics) {', aveux],
   ['M4', 'le S pris avant l\'ordre compte', FA, 'evolution.morsure - F.pris0 - C.temoin.pris; }', 'evolution.morsure; }', aveux],
   ['M5', 'l\'écran le garde pour lui', HU, '${tient ? `${MORSURE_TIENT}\\n` : \'\'}', '', aveux],
-  ['M6', 'il le dit avant de le savoir', HU, 'A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1]', 'A[AA_RAISON] === 0 && A[AA_K1]', aveux],
+  ['M6', 'il le dit avant de le savoir', HU, 'A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] <', 'A[AA_RAISON] === 0 && A[AA_K1] <', aveux],
   ['M7', 'une cellule prise se dit « elle tient »', HU, 'export const CELLULE_PRISE = 0.3;', 'export const CELLULE_PRISE = 3;', aveux],
   ['M8', 'sa feuille ne dit pas qu\'Azur a faim', HU, 'vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;', 'false;', aveux],
   ['M9', 'elle le dit repue', HU, 'vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;', 'vue.vivres[VI_COEUR] >= 0;', aveux],

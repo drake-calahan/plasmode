@@ -380,6 +380,11 @@ export const MORSURE_DELIEE = 'Ce bout est délié. Recouds-le d\'abord.';
  * contredisait ce qu'on voit (une fois sur deux).
  */
 export const MORSURE_PRESQUE = 'Presque : il manque une cellule pour la mordre';
+/**
+ * (Décision 186 c) La même, quand l'aperçu sait qu'elle prendra une cellule d'ici 15 s, ton corps poussant jusqu'à elle (dix-sept sur dix-neuf mordaient,
+ * docs/v2/s1/lot-s1-2c3.md, § 7, 20). Forme d'avant : « Trop loin pour mordre », toujours.
+ */
+export const MORSURE_ARRIVE = 'Ton corps y arrive : elle mordra d\'ici 15 s';
 /** Le défaut de portée d'une Morsure (defautPortee : 'loin', 'presque' ou 'delie'), en mots. */
 export const DEFAUTS_MORSURE = Object.freeze({ loin: MORSURE_LOIN, presque: MORSURE_PRESQUE, delie: MORSURE_DELIEE });
 

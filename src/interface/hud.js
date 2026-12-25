@@ -64,7 +64,7 @@ import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau, vifAuPortrait } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { DEFAUTS_MORSURE, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { DEFAUTS_MORSURE, MORSURE_ARRIVE, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, phraseArret, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
@@ -1429,6 +1429,14 @@ export function texteFantome(vue, c) {
 export const CELLULE_PRISE = 0.3;
 // (décision 168 d) Azur a faim, son cœur vu (champ 51)
 const aFaimAzur = (vue, souche) => souche === SOUCHE_AZUR && vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;
+// (décision 186 c) une Morsure hors de portée dont l'aperçu dit déjà le S qu'elle prendra au bout de 15 s : ton corps pousse jusqu'à elle. Un bout délié y mord
+// déjà, et meurt : sa phrase reste
+const yArrive = (vue, c, defaut) => {
+  const A = vue.apercuActe;
+  return defaut !== 'delie' && c.type === 'mordre' && A !== undefined && A[AA_CODE] === COMMANDES.mordre && A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] >= 1000 * CELLULE_PRISE;
+};
+/** Ce que l'aperçu dit d'une Morsure hors de portée ; `defaut` : defautPortee, non nul. */
+export const texteLoin = (vue, c, defaut) => (yArrive(vue, c, defaut) ? MORSURE_ARRIVE : DEFAUTS_MORSURE[defaut]);
 const neprendPas = (vue, c) => {
   const A = vue.apercuActe;
   return c.type === 'mordre' && A !== undefined && A[AA_CODE] === COMMANDES.mordre && A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] < 1000 * CELLULE_PRISE;
@@ -3084,7 +3092,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   // qu'il fait, [Mordre] ; hors de portée, [Appel jusqu'ici] est déjà cet Appel
   const defaut = e.fantome ? defautPortee(vue, e.fantome) : null;
   m.fantome = !e.fantome ? null : defaut !== null
-    ? { nom: nomActeFantome(e.fantome), texte: DEFAUTS_MORSURE[defaut], appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
+    ? { nom: nomActeFantome(e.fantome), texte: texteLoin(vue, e.fantome, defaut), appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
     : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton(e.appelIci ? 'mordre' : 'confirmer'), inactif: confirmerInactif(vue, e.fantome) };
   if (e.appelIci && defaut === null && m.fantome !== null) m.fantome.appelIci = texteBouton(e.appelIci);
 }
