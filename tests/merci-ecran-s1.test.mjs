@@ -59,7 +59,8 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     assert.equal(p.but, 'Mets Azur à ta merci, puis choisis');
     // (refondu à la décision 162 e : le moyen reste dit, l'état de son cœur le suit, lu au champ 51 ; formes d'avant : « Prive-la de flocons : 6 s de suite
     // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
-    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${v.vivres[F.VI_RESTE]}\u00a0S.`);   // (S1-2c2) forme d'avant : une espace ordinaire avant « S »
+    // (refondu à la décision 207-2 : l'état se dit en temps, avec sa condition ; forme d'avant : « Son cœur mange : encore ${v.vivres[F.VI_RESTE]} S. »)
+    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour ${Math.round((20 + v.vivres[F.VI_RESTE] / 1.5) / 60)}\u00a0min, si elle ne prend rien d'autre.`);
     assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
@@ -70,7 +71,7 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     const x = copier(v); x.voies.fill(-1); const q = panneau(x, L, H);
     assert.deepEqual([q.but, q.condition, q.etape], ['Mets Azur à ta merci, puis choisis', 'Prive-la de flocons, 6 s de suite', 'ou tue toutes ses cellules']);
   }
-  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
+  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 2 min, si elle ne prend rien d\'autre.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
 });
 
 test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte de défaite disent la même condition', () => {
@@ -90,7 +91,7 @@ test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte
 test('153 (a) : aucun texte ne donne la Morsure, la brèche ni le contact comme voie de la merci, ni un mot interdit (S1-07)', () => {
   const textes = [ligneCarnet('contact.debut'), ligneCarnet('contact.noue.conseil'), ligneCarnet('contact.merci'), A1.OBJECTIFS_ABREGES.rivale, POUR_GAGNER.contact,
     ...Object.values(A1.OBJECTIFS_PANNEAU.rivale), ...Object.values(A1.voiesRivale(2, 6, 47, 32, false)), ...Object.values(A1.voiesRivale(2, 6, 47, 32, true)),
-    ...[[0, false, false], [0, false, true], [2, false, false], [3, true, true]].flatMap(([k, siege, faim]) => Object.values(A1.voiesRivale(k, 6, 47, 32, siege, 60, faim)))];
+    ...[[0, false, false, 0], [0, false, true, 0], [0, false, false, 1], [0, false, false, 2], [2, false, false, 0], [3, true, true, 0]].flatMap(([k, siege, faim, etat]) => Object.values(A1.voiesRivale(k, 6, 47, 32, siege, 60, faim, etat)))];
   for (const t of textes) {
     assert.doesNotMatch(t, /brèche|pression|contact|[Mm]ords-la|lysat|Fin datée|Voracité|ne tient plus/, t);
     // une phrase qui parle de mordre ne parle pas de merci

@@ -202,26 +202,35 @@ export const OBJECTIFS_PANNEAU = gele({
  * de la merci et son état, lus au champ 47 (`sansFlocon` : VO_ASSIEGEE, la souche assiégée ; `compte` sur `pas`, un pas par
  * seconde), et les cellules qui restent (champ 47) dont celles que tu vois (`visibles`, champ 23). Sans le champ (pas ≤ 0),
  * les voies sans leurs nombres. Forme d'avant : voiesRivale(pression, pas, reste), « … (pression 0 sur 6) » et « … (reste 47) ».
- * (Décision 162 e) `mange` : ce qui reste à manger à son cœur (S, champ 51 ; −1 sans le champ), `faim` : elle cherche ailleurs. Le
+ * (Décision 162 e) `sec`, `etat` : ce qui reste à manger à son cœur (champ 51 ; −1 sans le champ ; décision 207-2, en temps : aManger), `faim` : elle cherche ailleurs. Le
  * moyen reste dit, et l'état de son cœur le suit. Avant : « Prive-la de flocons : 6 s de suite (0/6) » jusqu'au premier pas, et
  * « Elle est sans flocon : … » : rien ne disait si on s'en approchait. (S1-2c2) Un nombre ne quitte pas son « S » à la ligne (U+00A0) : à
  * 390 px, « encore 57 » puis « S » seul.
  */
-const etatDuCoeur = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
-  : compte > 0 ? `Son cœur est pressé : ${pas} s de suite (${compte}/${pas})`
-    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange}\u00a0S.` : `Son cœur mange : encore ${mange}\u00a0S.`}`;
+const etatDuCoeur = (compte, pas, sansFlocon, sec, faim, etat) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
+  : compte > 0 ? `Son cœur est pressé : ${pas} s de suite (${compte}/${pas})` : aManger(pas, sec, etat, faim);
+/**
+ * (Décision 207-2) Ce qu'il reste à manger à son cœur, en temps, jamais en S : `sec` et `etat` (vivres-azur.js, arrondirDuree et etatVivres). Avant : « Son cœur mange : encore 910 S », qui ne
+ * disait ni que cela fait plus de dix minutes, ni que la partie en dure dix. 0 : la durée et sa condition (jamais « à temps » : un flocon de plus la rallonge) ; 1 : elle passe le temps
+ * restant, et la phrase nomme l'autre voie ; 2 : trop tard, même en lui prenant ses flocons.
+ */
+const dureeEnMots = sec => (sec < 120 ? `${sec}\u00a0s` : `${sec / 60}\u00a0min`);
+export const aManger = (pas, sec, etat, faim) => etat === 2 ? `Trop tard pour l'affamer : presse son cœur, ${pas} s de suite. Il a encore à manger pour ${dureeEnMots(sec)}.`
+  : etat === 1 ? `Prive-la de flocons ou presse son cœur, ${pas} s de suite. Il a encore à manger pour ${dureeEnMots(sec)} : attendre ne suffira pas.`
+    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${dureeEnMots(sec)} à manger` : `Son cœur a encore à manger pour ${dureeEnMots(sec)}`}, si elle ne prend rien d'autre.`;
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
- * les vivres de son cœur, sa faim, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres.
+ * les vivres de son cœur, sa faim, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres. (207-2) `sec`, `etat` : comme aManger.
  */
-export const conditionBreve = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Le cœur d'Azur ne mange plus : ${compte} s sur ${pas}`
-  : compte > 0 ? `Le cœur d'Azur est pressé : ${compte} s sur ${pas}` : faim ? `Azur a faim : plus que ${mange}\u00a0S` : `Le cœur d'Azur mange : encore ${mange}\u00a0S`;
-/** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
-export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange}\u00a0S`;
-export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false) => pas > 0
+export const conditionBreve = (compte, pas, sansFlocon, sec, faim, etat = 0) => sansFlocon ? `Le cœur d'Azur ne mange plus : ${compte} s sur ${pas}`
+  : compte > 0 ? `Le cœur d'Azur est pressé : ${compte} s sur ${pas}` : etat === 2 ? 'Trop tard : presse le cœur d\'Azur' : etat === 1 ? `Azur a ${dureeEnMots(sec)} de sucre : n'attends pas`
+    : faim ? `Azur a faim : plus que ${dureeEnMots(sec)} de sucre` : `Azur a ${dureeEnMots(sec)} de sucre sans autre flocon`;
+/** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). (207-2) Avant : « encore 835 S ». */
+export const FLOCON_DE_PLUS = sec => `Un flocon de plus : ${dureeEnMots(sec)} à manger`;
+export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, sec = -1, faim = false, etat = 0) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,
-    condition: mange >= 0 ? etatDuCoeur(compte, pas, sansFlocon, mange, faim) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
+    condition: sec >= 0 ? etatDuCoeur(compte, pas, sansFlocon, sec, faim, etat) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
     etape: `${OBJECTIFS_PANNEAU.rivale.etape} (reste ${reste}, dont ${visibles} visible${visibles > 1 ? 's' : ''})`,
   }
   : { but: OBJECTIFS_PANNEAU.rivale.but, condition: OBJECTIFS_PANNEAU.rivale.condition, etape: OBJECTIFS_PANNEAU.rivale.etape };
