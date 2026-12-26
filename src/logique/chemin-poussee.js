@@ -24,7 +24,7 @@ const SANS_PLAIE = 1, SANS_RIVALE = 2;
 /** Les tableaux de travail (jamais l'état). `cellules`, `n`, `depart` : le chemin trouvé ; `cause`, `detail` : ce qui le bouche. */
 export function installerCheminPoussee(monde) {
   const N = monde.N;
-  monde.travail.cheminPoussee = { couche: new Int16Array(N).fill(-1), file: new Int32Array(N), cellules: new Int32Array(CHEMIN_MAX), but: new Int32Array(1), n: 0, depart: -1, dCorps: LOIN, cause: 0, detail: 0 };
+  monde.travail.cheminPoussee = { couche: new Int16Array(N).fill(-1), file: new Int32Array(N), cellules: new Int32Array(CHEMIN_MAX), but: new Int32Array(1), ferme: new Uint8Array(N), n: 0, depart: -1, dCorps: LOIN, cause: 0, detail: 0 };
 }
 
 // la cellule c ferme-t-elle le coin d'un pas de l'organisme `id` ?
@@ -132,9 +132,19 @@ function manque(monde, id, t) { let m = 0; for (let k = 0; k < t.chemin.length; 
  */
 export function tracerPoussee(monde, org, e, lab, max, gain, passage) {
   if (passage) return suivrePassage(monde, org, e, max, 0);
-  const T = monde.travail; T.cheminPoussee.but[0] = e.y * monde.L + e.x;
-  T.distances.calculer(monde.mur, T.cheminPoussee.but, 1);
+  distancesEpingle(monde, org, e, lab);
   return chercher(monde, org, lab, max, gain, 0);
+}
+// Les distances depuis l'épingle, par le passage ouvert : ni mur ni corps d'une autre. Fermé (rien de `lab` ne s'atteint), les murs seuls : elle va jusqu'à ce qui bouche.
+function distancesEpingle(monde, org, e, lab) {
+  const W = monde.travail.cheminPoussee, D = monde.travail.distances, F = W.ferme, mur = monde.mur, proprio = monde.proprio, id = org.id, c = e.y * monde.L + e.x;
+  W.but[0] = c;
+  for (let i = 0; i < F.length; i++) { const p = proprio[i]; F[i] = mur[i] !== 0 || (p !== 0 && p !== id) ? 1 : 0; }
+  F[c] = mur[c];
+  D.calculer(F, W.but, 1);
+  const de = D.de, liste = org.liste;
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (de[i] < LOIN && monde.tDelie[i] < 0 && (lab === 0 || monde.corps[i] === lab)) return; }
+  D.calculer(mur, W.but, 1);
 }
 
 /**
@@ -159,7 +169,7 @@ export function jugerChemin(monde, org, e, lab, max, gain, passage) {
   }
   if (W.cause === 0) {
     if (essai(SANS_PLAIE)) { W.cause = C.plaie; W.detail = finDesPlaies(monde, W); }
-    else if (essai(SANS_PLAIE | SANS_RIVALE)) { W.cause = C.rivale; W.detail = premiereRivale(monde, id, W); }
+    else if ((passage || monde.travail.distances.calculer(monde.mur, W.but, 1) >= 0) && essai(SANS_PLAIE | SANS_RIVALE)) { W.cause = C.rivale; W.detail = premiereRivale(monde, id, W); }
     else W.cause = C.mur;
   }
   W.n = 0;
