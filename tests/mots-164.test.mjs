@@ -51,19 +51,21 @@ test('164 (d) : sans annonce écrite, les étiquettes du ressenti se posent où 
 });
 
 const E = F.EVENEMENTS;
-/** La ligne du premier pas seul du cœur, dans une trame où son Trésor et le surplus du pouls sont ceux-là. */
+/** La ligne de la première faim du cœur, dans une trame où son Trésor et le surplus du pouls sont ceux-là. */
 function pasSeul({ tresor, surplus }) {
   const c = creerCarnetActe2({ lieu: 'dedale' });
   const v = vueDe(descriptionEveil({ gisements: [], taches: [], epingles: [], coeurs: [{ x: 40, y: 52, tresor: [tresor, 0, 0], faim: 3 }], tic: 300, corps: CORPS, etrangers: [],
-    bilan: { S: { surplus } }, evenements: [{ type: E.coeurDeplace, a1: 0, a2: 500, a3: F.CAUSES_DEPLACEMENT.faim }] }));
+    bilan: { S: { surplus } }, evenements: [{ type: E.coeurAffame, a1: 0, a2: -1, a3: F.JOUEUR }] }));
   c.trame(v, 1, { notions: [] }); for (let t = 2; t < 60; t++) c.avancer(t);
   return c.historique.find(l => l.id === 'dedale.faim')?.texte ?? null;
 }
-test('164 (d) : « Ton cœur affamé avance seul » ne se dit que d\'un cœur qui a faim', () => {
-  const suite = ' avance seul, d\'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur].';
-  assert.equal(pasSeul({ tresor: 0, surplus: -4 }), `Ton cœur affamé${suite}`);
-  for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), `Ton cœur${suite}`, JSON.stringify(o));
-  conforme(`Ton cœur${suite}`);
+// (refondu, lot T2b-1a, décision 191 a : au Dédale non plus il n'avance plus seul. Forme d'avant : « Ton cœur affamé avance seul, d'un pas par pouls : trop lent
+// pour sortir à temps. Mène-le : [Déplacer le cœur]. », sans « affamé » quand il n'avait pas faim ; la règle du mot « a faim » est la même)
+test('164 (d) : « Ton cœur a faim », au Dédale, ne se dit que d\'un cœur qui a faim', () => {
+  const suite = ' Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.';
+  assert.equal(pasSeul({ tresor: 0, surplus: -4 }), `Ton cœur a faim.${suite}`);
+  for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), `Peu de sucre arrive à ton cœur.${suite}`, JSON.stringify(o));
+  conforme(`Peu de sucre arrive à ton cœur.${suite}`);
 });
 
 test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « Pourquoi » n\'est plus vide', () => {

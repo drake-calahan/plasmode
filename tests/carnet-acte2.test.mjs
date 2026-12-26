@@ -146,7 +146,11 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
   assert.deepEqual(carnet([atteint(1)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']);
   assert.deepEqual(carnet([atteint(3)]), [], 'G3, sur le chemin, n\'est pas un cul-de-sac');
   assert.deepEqual(carnet([atteint(2), atteint(1)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil'], 'une fois');
-  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), ['dedale.faim']);
+  // (refondu, lot T2b-1a, décision 191 a : le cœur n'y marche plus seul, la ligne vient à sa troisième faim de suite. Forme d'avant : la ligne à son premier pas
+  // de faim, « assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), ['dedale.faim']); »)
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurAffame, a1: 0, a2: -1, a3: 1 }]), ['dedale.faim']);
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurAffame, a1: 0, a2: 500, a3: 2 }]), [], 'le cœur d\'une rivale');
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), []);
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.commande }]), ['dedale.marche']);
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.morceau }]), []);
   // (reprise D1) le premier site mûr du joueur (siteMur : a1 le site, a2 les cartes, a3 l'organisme), une fois.

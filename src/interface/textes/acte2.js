@@ -274,7 +274,7 @@ export const pageJour7 = ({ lampeEvitee = 0 } = {}) => ({ titre: PAGES_ACTE_II[7
 const ligne = (id, voix, texte) => gele({ id, lieu: id.split('.')[0], voix, texte, structures: gele([]), grandeurs: gele([]) });
 /**
  * Les apartés (voix du laborantin) et les conseils (voix de l'instinct) de l'acte II, de la forme de LIGNES_ACTE_I
- * (texteLigne d'acte1.js les écrit). Le dédale : le départ ; le premier pas de faim du cœur ; le premier déplacement
+ * (texteLigne d'acte1.js les écrit). Le dédale : le départ ; la première faim du cœur ; le premier déplacement
  * commandé (§ 4.4 : « premier déplacement du cœur ») ; le premier cul-de-sac atteint, b1 ou b2 (115 c : il se lit comme
  * un chemin qui ne mène nulle part) ; la première branche rendue (le mucus du noyau, § 3.5 de la partie 4 : la trace
  * repousse les pointes) ; le premier site mûr du joueur (§ 4.4 : `siteMur` ; reprise après la contre-épreuve, D1 : un
@@ -283,8 +283,9 @@ const ligne = (id, voix, texte) => gele({ id, lieu: id.split('.')[0], voix, text
  */
 export const LIGNES_ACTE_II = gele([
   ligne('dedale.debut', 'conseil', 'Seul ton cœur de départ compte : mène-le hors du dernier cercle de murs. Touche-le, puis [Déplacer le cœur].'),
-  // (décision 164 d) « affamé » seulement quand il a faim (163 k ; `faim`, lue dans la trame) ; avant, « Ton cœur affamé avance seul… » toujours
-  ligne('dedale.faim', 'conseil', g => `Ton cœur${g.faim === 0 ? '' : ' affamé'} avance seul, d'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur].`),
+  // (décision 191 a) il ne marche plus seul ; avant : « Ton cœur affamé avance seul, d'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur]. »
+  // (décision 164 d) « a faim » seulement quand il a faim (163 k ; `faim`, lue dans la trame)
+  ligne('dedale.faim', 'conseil', g => `${g.faim === 0 ? 'Peu de sucre arrive à ton cœur' : 'Ton cœur a faim'}. Il ne bouge que si tu le mènes : [Déplacer le cœur], c'est gratuit.`),
   ligne('dedale.marche', 'aparte', 'Son cœur se met en route. Il suit ses propres fils.'),
   ligne('dedale.culDeSac.aparte', 'aparte', "Le couloir s'arrête sur le grain. Il ne mène nulle part."),
   ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter].'),
