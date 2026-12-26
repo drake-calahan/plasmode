@@ -182,6 +182,7 @@ test('163 (j), la réunion de T2b : un flocon qu\'elle visait et que tu prends u
   assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 970, reste: 0, merci: [0, F.VO_ASSIEGEE], vise: tard }]), un, 'à la dernière trame, ton choix fait, le compte retombé');
   // une première merci passée : ce qu'elle a visé jusqu'à la suivante compte pour la suivante
   assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 1100, reste: 90, merci: [0, 0], vise: tard }, { tic: 1300, reste: 0, merci: FAIM }]), deux);
+  const s = creerSuiviAzur(); suivreAzur(lire(a), s); suivreAzur(lire({ tic: 960, reste: 0, merci: FAIM }), s); assert.equal(s.compte.vises, 2); suivreAzur(lire({ tic: 5, reste: 900 }), s); assert.equal(s.compte.vises, 0, 'une partie recommencée oublie');
 });
 
 test('163 (j) : la ligne suit ce que tu as fait d\'Azur, à la victoire de Premier contact seulement ; une partie recommencée repart de rien', () => {
