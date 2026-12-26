@@ -17,6 +17,7 @@ import { politiqueLampe, creerMemoireLampe } from '../src/interface/automates/po
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
+import { placeExiste } from './aides/bulles-208.mjs';
 
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
 const NOTIONS = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir', 'troc'];
@@ -76,18 +77,22 @@ test('154 (q.5), vu au Détour : la ligne d\'un refus ne couvre ni la plaque ni 
   for (const [l, h] of TAILLES) {
     const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
     hud.disposer(l, h, { u1: true, j2: true }); const d = ecran.disposer(l, h, { u1: true, j2: true }), camera = cam(l, h, d.marges), sortie = {}, vue = lire({});
-    const image = (menaces, bulle = null) => {
-      const m = modeleHud({ vue, etat: { refus: { commande: 'appeler', raison: 3, tic: 290 } }, camera, disposition: d, notions: NOTIONS, menaces, bulle }, sortie); ecran.image(m, null, null, {}, {});
+    const image = (menaces, bulle = null, datees = []) => {
+      const m = modeleHud({ vue, etat: { refus: { commande: 'appeler', raison: 3, tic: 290 } }, camera, disposition: d, notions: NOTIONS, menaces, bulle, datees }, sortie); ecran.image(m, null, null, {}, {});
       const s = role(document.body, 'refus').style; return { b: m.bulle, x: parseFloat(s.left), y: parseFloat(s.top), l: parseFloat(s.width), h: parseFloat(s.height) };
     };
-    const seul = image([]); let bouge = 0; const fautes = [];
+    const seul = image([]); let bouge = 0, serrees = 0; const fautes = [];
     for (let my = 40; my < h - 40; my += 12) for (const mx of [l / 2, l / 2 - 120, l / 2 + 120]) {
       const Z = { x: mx, y: my, l: 196, h: 140 }, r = image([Z], { id: `b-${my}-${mx}`, titre: 'Première fois', texte: 'Le scalpel coupera ici.', ancre: { genre: 'monde', x: 52, y: 20 } });
       if (coupent(r, { x: Z.x - Z.l / 2, y: Z.y - Z.h / 2, l: Z.l, h: Z.h }) || r.y < 4 || r.y + r.h > h) fautes.push([mx, my, r.y]);
       if (coupent(r.b, r)) fautes.push(['bulle', mx, my]);
+      // (décision 208 b, 4 : la bulle est en bas, loin de lui) tout le bas pris, elle monte jusqu'au refus, là où il est vraiment
+      const bas = { x: 0, y: r.y + r.h + 8 * d.e, l, h: h }, prises = [bas, r, ...['objectif', 'menace', 'economie', 'temps', 'plus', 'moins', 'pouls', 'lame', 'lentille', 'addition', 'tresor', 'alterne'].map(k => d.places[k]).filter(Boolean)];
+      if (r.y === seul.y || !placeExiste(d, prises, 270 * d.e, 110 * d.e)) continue;
+      const s = image([Z], { id: `s-${my}-${mx}`, titre: 'Première fois', texte: 'Le scalpel coupera ici.', ancre: { genre: 'place', place: 'economie', x: 0, y: 0 } }, [bas]); serrees++; if (coupent(s.b, s)) fautes.push(['bulle, le bas pris', mx, my]);
       if (r.y !== seul.y) bouge++; else assert.ok(!coupent(seul, { x: Z.x - Z.l / 2, y: Z.y - Z.h / 2, l: Z.l, h: Z.h }));
     }
-    assert.ok(bouge > 0, `${l} × ${h}`); assert.deepEqual(fautes, [], `${l} × ${h}`);
+    assert.ok(bouge > 0, `${l} × ${h}`); if (l > h) assert.ok(serrees > 3, `${l} × ${h} : ${serrees}`); assert.deepEqual(fautes, [], `${l} × ${h}`);
     assert.equal(image([]).y, seul.y, 'elle revient');
   }
 });
