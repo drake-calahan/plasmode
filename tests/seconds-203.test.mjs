@@ -65,6 +65,14 @@ test('203-1, trame : la part d\'Azur coupée de son cœur dit où et quand un se
   s.joueur.revele[s.ix(l[SC_X], l[SC_Y])] = 0; assert.deepEqual(lignes(s), [], 'caché : rien');
 });
 
+test('203-1, trame : quand son vrai cœur est mort, un second cœur d\'Azur n\'en est plus un : il compte pour la merci, et c\'est lui que montre le champ 51', () => {
+  // (au banc, assaut 11 : le vrai cœur meurt au tic 4 451, la merci se compte sur l'autre, et l'écran disait encore « il ne nourrit que cette part »)
+  const s = scene(), { monde, azur, L } = s; s.voir(0, 0, 119, 59); monde.tic = 189; composerCorps(monde); coeursProvisoires(monde); composerCorps(monde);
+  assert.deepEqual(lignes(s).map(l => l[SC_ETAT]), [ETATS_SECOND.ne]); const c = azur.etat.coeurs.find(q => q.provisoire === 1).cellule;
+  azur.etat.coeurs.find(q => q.provisoire !== 1).cellule = -1;
+  assert.deepEqual(lignes(s), []); assert.deepEqual(Array.from(vue(s).vivres.subarray(0, 2)), [c % L, (c - c % L) / L]);
+});
+
 test('203-1, trame : une cellule détachée plus tard rejoint la part : le compte part toujours de la première, comme la règle', () => {
   const s = scene(), { monde, azur } = s; s.voir(0, 0, 119, 59); const place = lignes(s)[0];
   monde.tic = 59; naitre(monde, azur, s.ix(56, 20), 1); composerCorps(monde); assert.deepEqual([monde.tDelie[s.ix(50, 20)], monde.tDelie[s.ix(56, 20)]], [9, 59]);
