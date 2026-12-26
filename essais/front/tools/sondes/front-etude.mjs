@@ -1,6 +1,6 @@
 // essai « le cœur près du front » (étude de la décision 213 c) : une ligne par partie. --plans, --graines, --place laisse|front, --retrait 3 ; la règle à l'essai par l'environnement (FORCE, RAYON : contact.js)
 //   front : dès qu'une mêlée dure 6 pas, toutes les 10 s, le cœur part vers la cellule de son corps à `retrait` pas de la plus grosse mêlée (la cellule au contact qui en a le plus à 6 cases) ;
-//   laisse : le même joueur, sans cet ordre.
+//   laisse : le même joueur, sans cet ordre ;   temoin : une fois, à t0, le cœur va à la cellule d'à côté (ce que change un geste qui ne vise rien).
 // t0 : le tic où la première mêlée a duré 6 pas (jusque-là, les deux parties sont la même) ; s : toutes les 10 s, l'état du front ; F : les sommes de la force par tranche de distance.
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
@@ -52,6 +52,7 @@ for (const plan of lire('plans', 'vivres').split(',')) for (let g = a; g <= b; g
       // la plus grosse mêlée : la cellule au contact qui en a le plus à 6 cases ; à égalité, la plus proche du cœur
       let j = -1, m = -1; for (const i of cont[1]) { const x = i % M.L, y = (i - x) / M.L; let c = 0; for (const k of cont[1]) { const u = k % M.L - x, v = (k - k % M.L) / M.L - y; if (u * u + v * v <= 36) c++; } if (DH[1][i] >= 0 && (c > m || (c === m && DH[1][i] < DH[1][j]))) { m = c; j = i; } }
       dhF = j < 0 ? null : DH[1][j];
+      if (place === 'temoin' && t0 === t && h >= 0) { const c = cs[h].cellule; for (let d = 0; d < 8; d++) { const q = c + M.voisin[d]; if (M.proprio[q] === 1 && (M.mur[c + M.pasX[d]] | M.mur[c + M.pasY[d]]) === 0) { ordres++; soumettreJoueur(P, { type: 'deplacerCoeur', coeur: h, x: q % M.L, y: (q - q % M.L) / M.L }); break; } } }
       if (place === 'front' && t0 !== null && h >= 0 && j >= 0 && t - dernier >= 100) {
         dernier = t; pas(M, 1, [j], DM); const c = cs[h].cellule; let but = -1;
         // sur le chemin du cœur à la mêlée, la cellule à `retrait` pas d'elle
