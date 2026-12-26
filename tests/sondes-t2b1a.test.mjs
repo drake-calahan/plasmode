@@ -33,7 +33,7 @@ test('fumée : tools/sondes/coeur-acte2-191.mjs (191 a) joue une graine du Déda
 });
 test('fumée : tools/sondes/mutations-t2b1a.mjs porte le chemin de la Poussée (P), son écran (E) et le cœur (C) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les a toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t2b1a.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
-  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = ['P', 'E', 'C'].flatMap(c => Array.from({ length: 16 }, (_, k) => `${c}${k + 1}`));
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = [['P', 16], ['E', 16], ['C', 22]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`));
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-t2b1a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const R = releve('t2b1a-mutations'); assert.deepEqual(R.filter(m => m.prise !== true || m.invalide !== false).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(R.map(m => m.id), ids);

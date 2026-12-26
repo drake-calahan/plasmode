@@ -14,8 +14,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const CP = 'src/logique/chemin-poussee.js', PO = 'src/logique/poussee.js', RG = 'src/logique/regles.js', RV = 'src/logique/rivales/rivale.js', CO = 'src/logique/coeur.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js';
 const OF = 'src/interface/offre.js', TO = 'src/interface/trace-ordres.js', TE = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', CT = 'src/interface/controle.js', PR = 'src/interface/propositions.js', CA = 'src/interface/carnet.js';
-const VO = 'src/interface/automates/vue-observee.js', PC = 'src/interface/automates/politique-contact.js', LC = 'src/logique/lieux/contact.json', LD = 'src/logique/lieux/dedale.json', AR = 'src/interface/arret.js', TM = 'src/interface/textes/ordres.js';
-const chemin = ['tests/poussee-chemin.test.mjs'], ecran = ['tests/poussee-ecran.test.mjs'], coeur = ['tests/coeur-ordre-191.test.mjs'], scriptes = ['tests/scriptes.test.mjs'];
+const VO = 'src/interface/automates/vue-observee.js', PC = 'src/interface/automates/politique-contact.js', LC = 'src/logique/lieux/contact.json', LD = 'src/logique/lieux/dedale.json', AR = 'src/interface/arret.js', TM = 'src/interface/textes/ordres.js', A2 = 'src/interface/textes/acte2.js', CM = 'src/logique/commandes.js';
+const chemin = ['tests/poussee-chemin.test.mjs'], ecran = ['tests/poussee-ecran.test.mjs'], coeur = ['tests/coeur-ordre-191.test.mjs'], scriptes = ['tests/scriptes.test.mjs'], deplacer = ['tests/deplacer-coeur.test.mjs'], duree = ['tests/duree-coeur-186.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // P : la Poussée fait son chemin (182 a, b, d ; 191 b)
@@ -68,7 +68,14 @@ const MUTATIONS = [
   ['C13', 'la leçon du Dédale attend un pas qui ne vient plus', CA, "evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR)", "evenement(E.coeurDeplace, (a1, a2, a3) => a3 === JOUEUR)", coeur],
   ['C14', 'l\'automate de l\'écran croit son cœur toujours en route', VO, 'o.coeur.cible?.x ?? -1', 'o.coeur.cible?.x ?? 0', coeur],
   ['C15', 'le Scripté renvoie un cœur déjà sur son flocon', PC, 'if (pas <= LOIN_DU_FLOCON) return;', '', scriptes],
-  ['C16', 'la proposition promet gratuit tout le chemin', TM, "rapproche-le du flocon, gratuit tant qu\\'il a faim'", "rapproche-le du flocon, c\\'est gratuit'", coeur],
+  ['C16', 'la proposition tait que c\'est gratuit', TM, "rapproche-le du flocon, c\\'est gratuit'", "rapproche-le du flocon'", coeur],
+  // (197 a) l'ordre donné à un cœur affamé est gratuit jusqu'au bout
+  ['C17', 'rassasié en route, il paie', CO, 'return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H); }', 'return coeurAffame(monde, org, H); }', deplacer],
+  ['C18', 'rassasié en route, il garde le pas de la faim', CO, 'coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse', deplacer],
+  ['C19', 'l\'ordre donné sans faim est gratuit aussi', CM, 'D.actif = coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1;', 'D.actif = ORDRE_GRATUIT;', deplacer],
+  ['C20', 'l\'aperçu croit arrêté l\'ordre gratuit', FA, 'else if (H === undefined || H.deplacement.actif === 0) F.marche = -1;', 'else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;', duree],
+  ['C21', 'la fiche ne promet gratuit que tant qu\'il a faim', A2, "tu en as ${entier(tresor)}` : 'gratuit';", "tu en as ${entier(tresor)}` : su ? 'gratuit' : 'gratuit tant qu\\'il a faim';", duree],
+  ['C22', 'le chemin d\'un ordre gratuit n\'est pas marqué', TR, 'cs[h].deplacement.actif !== 0 ? CM_ORDONNE', 'cs[h].deplacement.actif === 1 ? CM_ORDONNE', ['tests/coeur-ordonne-186.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

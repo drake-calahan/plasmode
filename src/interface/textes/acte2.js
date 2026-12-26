@@ -77,12 +77,12 @@ export const LIGNES_DEPLACER = gele({
 
 // (Décision 186 a) Le prix, ce que tu as, et la durée au rythme vrai : « 62 S, tu en as 15 · environ 1 min 20 ». `duree` : les tics de l'ordre à
 // l'arrivée, lus dans la jumelle (champ 45, y) ; 0 tant qu'elle calcule, −1 s'il n'arrive pas, MARCHE_LONGUE et plus au-delà. Tant que l'arrivée n'est
-// pas sue, le prix est celui du premier pas pour tous : il se dit « au plus », ou « tant qu'il a faim ». Avant (décision 169 b) : « 62 S, 31 s » pour un
+// pas sue, le prix est celui de l'ordre pour tous ses pas : il se dit « au plus » ; (décision 197 a) celui d'un cœur affamé est « gratuit », et le reste. Avant (décision 169 b) : « 62 S, 31 s » pour un
 // cœur qui n'avait que 15 S et mettait plus d'une minute ; les pas restants d'un pouls (J3-88) se lisent toujours au champ 45, plus sur la fiche.
 const MARCHE_LONGUE = 1800;
 function trajetDit({ pas, duree = 0, cout, tresor }) {
   if (duree < 0) return `${entier(pas)} pas · il n'arrivera pas : ce bras se retire avant`;
-  const su = duree > 0 && duree < MARCHE_LONGUE, prix = cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : su ? 'gratuit' : 'gratuit tant qu\'il a faim';
+  const su = duree > 0 && duree < MARCHE_LONGUE, prix = cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : 'gratuit';
   return `${entier(pas)} pas · ${prix} · ${su ? dureeDite(Math.max(1, Math.round(duree / 10))) : duree > 0 ? `plus de ${MARCHE_LONGUE / 600} min` : 'durée en calcul'}`;
 }
 /** Une durée en mots : à la seconde sous une minute, à dix secondes près au-delà (« 54 s », « environ 2 min 40 », « environ 3 min »), d'un seul tenant sur la ligne. */
@@ -285,7 +285,7 @@ export const LIGNES_ACTE_II = gele([
   ligne('dedale.debut', 'conseil', 'Seul ton cœur de départ compte : mène-le hors du dernier cercle de murs. Touche-le, puis [Déplacer le cœur].'),
   // (décision 191 a) il ne marche plus seul ; avant : « Ton cœur affamé avance seul, d'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur]. »
   // (décision 164 d) « a faim » seulement quand il a faim (163 k ; `faim`, lue dans la trame)
-  ligne('dedale.faim', 'conseil', g => `${g.faim === 0 ? 'Peu de sucre arrive à ton cœur' : 'Ton cœur a faim'}. Il ne bouge que si tu le mènes : [Déplacer le cœur], gratuit tant qu'il ${g.faim === 0 ? 'en manque' : 'a faim'}.`),
+  ligne('dedale.faim', 'conseil', g => `${g.faim === 0 ? 'Peu de sucre arrive à ton cœur' : 'Ton cœur a faim'}. Il ne bouge que si tu le mènes : [Déplacer le cœur], c'est gratuit.`),
   ligne('dedale.marche', 'aparte', 'Son cœur se met en route. Il suit ses propres fils.'),
   ligne('dedale.culDeSac.aparte', 'aparte', "Le couloir s'arrête sur le grain. Il ne mène nulle part."),
   ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter].'),

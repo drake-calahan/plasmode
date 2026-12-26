@@ -722,7 +722,7 @@ function ecrireChemins(monde, org, t) {
     t[b + CM_PAS] = n;
     // (J2-43 b) la même boucle, qu'il marche ou non : le premier cœur affamé ne prend pas la fonction optimisée au dépourvu
     for (let k = 0; k < PAS_DU_COEUR.length; k++) { const d = PAS_DU_COEUR[k]; t[b + CM_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] |= (k < n ? d : 0) << (3 * (k % PAS_PAR_ENTIER)); }
-    t[b + CM_PREMIER] |= n > 0 && cs[h].deplacement.actif === 1 ? CM_ORDONNE : 0;
+    t[b + CM_PREMIER] |= n > 0 && cs[h].deplacement.actif !== 0 ? CM_ORDONNE : 0;
   }
 }
 

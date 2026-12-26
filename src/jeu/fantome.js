@@ -229,7 +229,7 @@ function apercuActe(m, F, c, src) {
   if (F.refus !== 0) { F.acteReste = 0; return; }
   const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
   F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
-  F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décision 164 g) 0 S tant qu'il a faim, là où il marche
+  F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décisions 164 g et 197 a) 0 S pour l'ordre donné à un cœur affamé
   F.acteK2 = c.coeur + 1;   // (décision 96 d, lot I3) le cœur déplacé, rang + 1 ; 0 pour un refus prévu
 }
 
@@ -267,7 +267,7 @@ function suivreMarche(m, F) {
   if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0 || F.marche !== 0) return;
   const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
   if (H !== undefined && H.cellule === F.acteCible) F.marche = F.joues;
-  else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;
+  else if (H === undefined || H.deplacement.actif === 0) F.marche = -1;
   else if (F.joues >= FANTOME.marche) F.marche = FANTOME.marche;
 }
 
@@ -275,7 +275,7 @@ function suivreMarche(m, F) {
 function resteActe(m, F) {
   if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0) return;
   const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
-  F.acteReste = H !== undefined && H.deplacement.actif === 1 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
+  F.acteReste = H !== undefined && H.deplacement.actif !== 0 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
 }
 
 const mordDeja = org => { const I = org.etat.intentions; for (let a = 0; a < I.length; a++) if (I[a].type === TYPE_MORSURE) return true; return false; };

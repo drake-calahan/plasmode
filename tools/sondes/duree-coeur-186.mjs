@@ -43,7 +43,7 @@ function annoncer(Q, P, c) {
 function suivre(m, cible, t0) {
   const H = m.organismes[1]?.etat.coeurs[0], tics = m.tic - t0;
   if (H !== undefined && H.cellule === cible) return { tics, fin: 'arrivé' };
-  if (H === undefined || H.deplacement.actif !== 1) return { tics, fin: 'arrêté' };
+  if (H === undefined || H.deplacement.actif === 0) return { tics, fin: 'arrêté' };
   return tics >= BORNE ? { tics, fin: 'long' } : null;
 }
 const juste = (annonce, r) => r !== null && r.fin === 'arrivé' && Math.abs(annonce - r.tics) <= PART * r.tics;
