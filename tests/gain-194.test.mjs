@@ -391,6 +391,11 @@ test('194 (a, b, c) : le panneau s\'élargit pour une cause longue, et la bulle 
   assert.ok(vus > 50, `${vus} noms`);
 });
 
+test('194 (b) : au bord d\'une ligne, le signe, le nombre et le S restent ensemble (vu au téléphone : « Brûlé par la lampe : − », puis « 72 S »)', () => {
+  const r = creerRessenti(), lecteur = F.creerLecteur(); let texte = ''; [pouls(), pouls(), pouls({ lampe: 72 })].forEach((p, k) => { r.trame(vueDe(lecteur, p, 60 * k + 59)); texte = r.modele.gain.texte; });
+  assert.ok(texte.endsWith('\u00a0: −\u00a072\u00a0S'), JSON.stringify(texte));
+});
+
 test('194 (b, 3) : la carte n\'en dit rien : ni le ressenti qu\'elle dessine, ni le carnet', () => {
   const vus = [], r = creerRessenti(), lecteur = F.creerLecteur(); for (const d of jouer([pouls(), pouls(), pouls({ maigre: 6 }), pouls({ flocons: { 0: 0 }, gisements: G(0, { reste: 0 }) })], { r, lecteur })) vus.push(d);
   assert.deepEqual(vus.map(d => d.carnet), [0, 0, 0, 0]); assert.equal(vus.at(-1).ton, 'perte');
