@@ -65,7 +65,8 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
     assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');
     assert.equal(panneau(voies(copier(v), 0, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (0/6)');
-    assert.equal(panneau(voies(copier(v), 2, 47, F.VO_BRECHE), L, H).condition, 'Son cœur est pressé : 6 s de suite (2/6)');
+    // (refondu, lot T2b-7, décision 210-1 : le compte pressé redescend, il ne repart plus de zéro. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
+    assert.equal(panneau(voies(copier(v), 2, 47, F.VO_BRECHE), L, H).condition, 'Son cœur est pressé : 2 s sur 6');
     // une trame sans le champ : les voies sans leurs nombres
     const x = copier(v); x.voies.fill(-1); const q = panneau(x, L, H);
     assert.deepEqual([q.but, q.condition, q.etape], ['Mets Azur à ta merci, puis choisis', 'Prive-la de flocons, 6 s de suite', 'ou tue toutes ses cellules']);
@@ -84,7 +85,8 @@ test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte
   assert.match(textes.debut, /choisis Dévorer ou Épargner/);
   // (refondu à la décision 162 g : les trois façons de faire ; forme d'avant : « prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes
   // ses cellules. »)
-  assert.equal(POUR_GAGNER.contact, 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.');
+  // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Après 6 s de suite, elle est à ta merci »)
+  assert.equal(POUR_GAGNER.contact, 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis.');
 });
 
 test('153 (a) : aucun texte ne donne la Morsure, la brèche ni le contact comme voie de la merci, ni un mot interdit (S1-07)', () => {

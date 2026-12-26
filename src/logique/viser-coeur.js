@@ -42,6 +42,12 @@ export function viseUnCoeur(org, n, jeton) {
   for (let a = 0; a < V.length; a++) if (V[a].org !== 0 && (n > 0 ? V[a].epingle === n : V[a].jeton === jeton)) return true;
   return false;
 }
+/** Champ 50, OR_SUIT (trame.js) : l'épingle n suit-elle un cœur ? 1, oui ; 0, il est hors de vue ; −1, elle n'en vise aucun. */
+export function suiviDe(org, n) {
+  const V = org.etatJ2.visees;
+  for (let a = 0; a < V.length; a++) if (V[a].org !== 0 && V[a].jeton < 0 && V[a].epingle === n) return 1 - V[a].perdu;
+  return -1;
+}
 function liberer(v) { v.epingle = 0; v.jeton = -1; v.org = 0; v.coeur = -1; v.perdu = 0; }
 /**
  * Le cœur de rang h de l'organisme id quitte coeurs[], sur la cellule c (coeur.js) : vu, l'ordre qui le visait redevient ordinaire ; caché, il est perdu, sans le dire. Les rangs suivent.

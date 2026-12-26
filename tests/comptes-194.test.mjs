@@ -81,7 +81,7 @@ test('194 (b) : ce que ta propre coupe te coûte, une branche rendue et son morc
 test('194 (b) : un pas ordonné du cœur se compte à part, 2 S ; un cœur mené par son joueur (graine 6 de T2b-1c)', async () => {
   // (refait à la troisième réunion, décision 199 (b) : l'Appel va droit, la partie n'est plus la même ; forme d'avant : t2b1a-coeur-merci-g13.json, que T2b-1c remplace)
   // (refait à la réunion de T2b, décisions 191 a et 195 e ; forme d'avant : s1-2f-coeur-merci-g10.json, que T2b-1a remplace)
-  const { readFileSync } = await import('node:fs'), d = JSON.parse(readFileSync(new URL('./donnees/t2b1c-coeur-merci-g6.json', import.meta.url), 'utf8'));
+  const { readFileSync } = await import('node:fs'), d = JSON.parse(readFileSync(new URL('./donnees/t2b7-coeur-merci-g6.json', import.meta.url), 'utf8'));
   const P = creerPartie(lireLieu('contact'), { graine: d.graine, journal: d.journal }), l = creerLivre(), lecteur = F.creerLecteur(); let vu = 0, n = 0;
   while (n < 3600 && avancerPartie(P, 1) !== 0) {
     n++; l.tic(P); const t = prendreTrame(P), v = lecteur.lire(t.buffer);
