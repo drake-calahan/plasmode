@@ -16,6 +16,7 @@ import { scene as toile } from '../src/interface/lentilles.js';
 import { tracerOrdres } from '../src/interface/trace-ordres.js';
 import { petiteScene, poser, coeurEn } from './aides/s1.mjs';
 import { segment } from './aides/eveil-trame.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
 import { banc, CORPS, DEPART, FLOCON, NU, EPINGLE, CORPS_NU, MUR } from './aides/ordres-s2c1.mjs';
 
 const L = 90, H = 70, i = ([x, y]) => y * L + x;
@@ -155,4 +156,17 @@ test('205 (c) : la croix au repos sur un flocon déjà appelé — Entrée ouvre
 
 test('205 (c) : la page donne `appelDroit` du lieu au contrôle', () => {
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /appelDroit: lieu\.appelDroit === 1,/);
+});
+
+test('205 (c) : trop loin — la pose serait refusée, aucun passage ne se tracera : l\'aperçu le dit avant le clic, « Trop loin », et ne tire aucun trait plein ; avant, il promettait un Appel', () => {
+  // la règle compte 60 cases avec le grain du sol, que la trame ne porte pas : l'aperçu ne refuse qu'à 66 cases nominales, où la règle refuse toujours (docs/v2/s1/lot-t2b-1c.md)
+  const s = scene(segment(4, 34, 10, 34)), S = new Int32Array(2 * F.PS_SOMMETS), n = (x, y) => PASSAGE.apercuAppel(s.voir(), x, y, S);
+  assert.equal(n(75, 34), 4, 'à 65 cases'); assert.equal(n(76, 34), 0, 'à 66'); assert.ok([...S].every(v => v === -1));
+  // le détour autour d'une autre ne compte pas : la règle ne juge la portée que par les murs
+  const d = scene(segment(4, 34, 10, 34), { autres: segment(40, 4, 40, 64) }); assert.ok(d.comparer(62, 34).length > 4);
+  const b = banc({ appelDroit: true, monde: { corps: segment(10, 45, 14, 45), coeurs: [{ x: 12, y: 45, tresor: [30, 0, 0], plafond: [60, 0, 0] }], etrangers: [] } }), LOIN = [90, 45];
+  tirer(b, [14, 45], LOIN); assert.equal(vise(b), null); assert.deepEqual([b.etat().visee.refus, b.etat().visee.mot], [true, 'Trop loin']);
+  const r = peindre(b).ruban; assert.deepEqual([r.n, r.valide, r.texte], [0, false, 'Trop loin']);
+  b.p('bouge', b.ecran([60, 45])); b.attendre(20); assert.deepEqual([b.etat().visee.refus, peindre(b).ruban.valide], [false, true]); assert.deepEqual(vise(b), [14, 45, 60, 45]);
+  const manques = relever('Trop loin'); assert.deepEqual(manques, [], decrireManques('Trop loin', manques));
 });
