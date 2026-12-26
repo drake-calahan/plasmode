@@ -31,7 +31,8 @@ test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « tra
   // (refondu à la tâche S1-2c3 : la graine 13 avant ; depuis la décision 161 k la partie change, et sa carte y dit les flocons tenus)
   assert.deepEqual([r.plan, r.graine, r.voie, r.lignes.length], ['trancher', 258, 'faim', 3], JSON.stringify(r));
   assert.match(r.lignes[2], /^Tes \d+ coupes ont tué \d+ cellules d'Azur\. /);
-  assert.match(r.lignes[1], /^Ce qui a compté : ta coupe de \d+:\d\d \(− \d+ S pour Azur\)\.$/);
+  // (refondu, T2b-4, décision 199 d : « ta coupe de 6:18 » avant, en temps écoulé ; la carte de fin compte maintenant en temps restant, comme l'écran)
+  assert.match(r.lignes[1], /^Ce qui a compté : ta coupe, quand il restait \d+:\d\d \(− \d+ S pour Azur\)\.$/);
   assert.ok(r.coupes.some(t => t <= r.baisse[0] && t >= r.baisse[0] - 10) && r.tenus.every(([n, s]) => n > 0 && s > 0), JSON.stringify(r));
   assert.equal(carteDe(M, 'vivres', 1, { fin: 40 }), null);
   // (décision 165 b) sans coupe, ni Morsure, ni flocon visé, la carte dit les flocons tenus ; avant, elle se taisait 25 fois sur 40

@@ -152,6 +152,15 @@ test('199 d : au contrôle, fermer la feuille d\'une épingle du bas rend la vue
   k.gestes.pointeur({ phase: 'haut', id: 2, x: 300, y: 200, t: 4150, genre: 'souris', bouton: 1 }); for (let i = 61; i < 100; i++) k.image(1100 + 50 * i, 0.05); finir(camera); assert.ok(Math.abs(camera.cy - y0) < 1e-6, `${camera.cy} contre ${y0}`);
 });
 
+test('199 d, vu par l\'essai de 157 : la vue qui redescend s\'arrête sous le doigt et sous la loupe, puis finit', () => {
+  const v = lire([], { epingles: [{ numero: 4, x: 60, y: 98, t0: 100 }], s1: { ordres: [ordre()] } }), camera = cameraDe(v, 823, 707), k = creerControle({ camera, soumettre: () => true, notions: ['appel'] });
+  k.trame(v); const y0 = camera.cy, p = versEcran(camera, 60.5, 98.5); let t = 1000; const passer = n => { for (let i = 0; i < n; i++) k.image(t += 50, 0.05); }, doigt = (phase, x, y) => k.gestes.pointeur({ phase, id: 1, x, y, t, genre: 'souris', bouton: 0 });
+  doigt('bas', p.x, p.y); passer(1); doigt('haut', p.x, p.y); passer(60); assert.equal(k.etat().feuille?.genre, 'epingle'); const haut = camera.cy;
+  k.bouton('fermer'); passer(2); const la = camera.cy; assert.ok(la < haut && la > y0 + 0.1, `en route : ${haut}, ${la}, ${y0}`);
+  doigt('bas', 300, 200); passer(5); assert.equal(camera.cy, la, 'le doigt posé, la carte ne glisse plus'); doigt('annule', 300, 200);
+  passer(60); assert.ok(Math.abs(camera.cy - y0) < 1e-6, `${camera.cy} contre ${y0}`);
+});
+
 // ---------------------------------------------------------------- 203 (b)
 test('203 b : « 1 S gagné », jamais « Tes 1 S gagnés »', () => {
   assert.deepEqual([partageGain(1, 0), partageGain(1, 1), partageGain(1, 2, true), partageGain(7, 0)].map(net), ['Le S gagné reste dans ton corps.', 'Le S gagné va à ton Trésor.', 'Le S gagné va à tes deux Trésors.', 'Tes 7 S gagnés restent dans ton corps.']);
