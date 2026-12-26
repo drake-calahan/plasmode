@@ -70,7 +70,8 @@ export function suivreEcran(lieu, { suit = true } = {}) {
   }
   return {
     propositions, refus, mesures,
-    suivre(p) { P = p; for (const e of evenements(p)) if (e.type === 'refus' && e.org === JOUEUR && envois.includes(e.commande)) { const k = `${e.commande} : ${e.raison}`; refus[k] = (refus[k] ?? 0) + 1; } envois.length = 0; },
+    // (`ev` : les événements déjà lus par qui joue aussi la partie ; `evenements` ne les rend qu'une fois)
+    suivre(p, ev = evenements(p)) { P = p; for (const e of ev) if (e.type === 'refus' && e.org === JOUEUR && envois.includes(e.commande)) { const k = `${e.commande} : ${e.raison}`; refus[k] = (refus[k] ?? 0) + 1; } envois.length = 0; },
     voir(vue) {
       if (vue.tic % 60 === 59) mesures.revenu = Math.round(mesures.revenu + vue.bilan[BI_REVENU]);
       if (ob !== null) for (let k = 0; k < ob.prelevements.length; k++) if (vue.tic > ob.prelevements[k] && vue.tic <= ob.prelevements[k] + ob.duree && !tenu(vue, ob.gisement)) mesures.coupure[k]++;
