@@ -112,7 +112,7 @@ const MUTATIONS = [
   ['D2', 'Déplacer le cœur fermé à l\'acte I', CO, " || (notion === 'deplacerCoeur' && monde.notions !== null)", '', coeur],
   ['D3', 'Premier contact ne l\'ouvre pas', CT, '"relier", "tenir", "deplacerCoeur"]', '"relier", "tenir"]', coeur],
   ['D4', 'sansS1 garde Déplacer le cœur à l\'acte I', S1, " && !(n === 'deplacerCoeur' && lieu.acte !== 2)", '', coeur],
-  ['D5', 'le Scripté ne déplace jamais son cœur', PO, 'deplacerSonCoeur(vue, sortie); traiter(', 'traiter(', scripte],
+  ['D5', 'le Scripté ne déplace jamais son cœur', PO, 'deplacerSonCoeur(vue, sortie, memoire); traiter(', 'traiter(', scripte],
   ['D6', 'le Scripté déplace un cœur repu', PO, '!(C[CO_FAIM] >= FAIM_COEUR) || ', '', scripte],
   ['D7', 'le Scripté demande plus de pas que son trésor n\'en paie', PO, 'pas = Math.floor(C[CO_TRESOR] / PRIX_PAS);', 'pas = 99;', scripte],
   ['D8', 'le Scripté arrête un cœur qui marche déjà seul', PO, 'C[CO_CIBLE_X] >= 0 || ', '', scripte],
