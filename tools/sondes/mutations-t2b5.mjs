@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations de la tâche T2b-5, « Azur se lit » (décision 203 d du cahier du J3, § 0.85 ; docs/v2/s1/lot-t2b-5.md), sur le modèle de mutations-s2i.mjs.
 // A : la trame (champ 58) ; B : la part détachée, son compte à rebours, ses trois fins ; C : le cœur d'Azur pressé, son compte et sa chute ; D : la carte et la feuille disent comment ;
-// E : une annonce tombée, une Morsure qui a pris ; F : le sucre qui remonte. Relevé : docs/v2/s1/releves/t2b5-mutations.jsonl.
+// E : une annonce tombée, une Morsure qui a pris ; F : le sucre qui remonte ; G : un reste qui reprend vie. Relevé : docs/v2/s1/releves/t2b5-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b5.mjs <copie> [--json] [--seules=A1,H2,…]
 //         node tools/sondes/mutations-t2b5.mjs <dépôt> --verifier [--json]
@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const KO = 'src/logique/coeur.js', TR = 'src/logique/trame.js', CD = 'src/logique/commandes.js', CP = 'src/logique/coupe.js', SE = 'src/interface/seconds.js', PR = 'src/interface/pression.js', FE = 'src/interface/feuille-azur.js', IS = 'src/interface/issues.js';
-const RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js', VI = 'src/interface/vivres-azur.js', HU = 'src/interface/hud.js', TE = 'src/interface/textes/ressenti.js', A1 = 'src/interface/textes/acte1.js';
-const trame = ['tests/seconds-203.test.mjs'], parts = ['tests/seconds-ecran-203.test.mjs'], pression = ['tests/pression-203.test.mjs'], comment = ['tests/presser-comment-203.test.mjs'], vrai = ['tests/dit-vrai-203.test.mjs'];
+const AR = 'src/interface/arret.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js', VI = 'src/interface/vivres-azur.js', HU = 'src/interface/hud.js', TE = 'src/interface/textes/ressenti.js', A1 = 'src/interface/textes/acte1.js';
+const trame = ['tests/seconds-203.test.mjs'], parts = ['tests/seconds-ecran-203.test.mjs'], pression = ['tests/pression-203.test.mjs'], comment = ['tests/presser-comment-203.test.mjs'], vrai = ['tests/dit-vrai-203.test.mjs'], arret = ['tests/arret-183.test.mjs'];
 const MUTATIONS = [
   ['A1', 'le compte à rebours part de la dernière cellule détachée', KO, 'if (tDelie[i] < P.depuis[p]) P.depuis[p] = tDelie[i];', 'if (tDelie[i] > P.depuis[p]) P.depuis[p] = tDelie[i];', trame],
   ['A2', 'une part sans droit est promise', KO, 'if (tDelie[i] < 0 || droit[i] !== 1) continue;', 'if (tDelie[i] < 0) continue;', trame],
@@ -94,6 +94,9 @@ const MUTATIONS = [
   ['F5', 'la hausse dite sans fin', VI, 's.hausse >= 0 && vue.tic - s.hausse < DUREE_DE_PLUS &&', 's.hausse >= 0 &&', vrai],
   ['F6', 'les vivres d\'un autre cœur passent pour une hausse', VI, 'M[VI_COEUR] === s.coeur && reste - s.reste >= HAUSSE', 'reste - s.reste >= HAUSSE', vrai],
   ['F7', 'la hausse passe devant le compte', VI, '  p.hausse = false;\n  if (compte > 0) return;\n  if (vient', '  p.hausse = false;\n  if (vient', vrai],
+  ['G1', 'le reste a repris vie, le bras s\'use encore contre un reste', AR, 'S.reste = (vues > 0 ? ici : n) > 0;', 'S.reste = n > 0;', arret],
+  ['G2', 'il ne le dit qu\'un pouls plus tard', AR, "    if (d.cause === 'usure' && S.cause === 'usure' && S.org === d.org) d.reste = S.reste;", '', arret],
+  ['G3', 'le reste est mort, il perd son nom', AR, 'S.reste = (vues > 0 ? ici : n) > 0;', 'S.reste = ici > 0;', arret],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

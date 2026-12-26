@@ -109,9 +109,13 @@ export function creerArrets() {
     if (coupe) { S.cause = 'coupe'; return; }
     if (S.bute) { S.cause = 'plaie'; return; }
     if (libres === 0 && barrees > 0) { S.cause = 'rivale'; for (let o = 1; o < voisines.length; o++) if (voisines[o] > voisines[S.org]) S.org = o; return; }
-    let n = 0;
-    for (let i = 0; i < N; i++) if (tic - mort[i] < ARRET_USURE && D[i] <= tete + PRES_TETE) { n += grises[i]; S.org = tueuse[i]; }
-    S.cause = S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'; S.reste = n > 0;
+    // (décision 203 d) un reste reprend vie avec un second cœur, ou recousu : ce qui touche maintenant la place des mortes compte d'abord, puis ce qui les touchait
+    let n = 0, ici = 0, vues = 0;
+    for (let i = 0; i < N; i++) if (tic - mort[i] < ARRET_USURE && D[i] <= tete + PRES_TETE) {
+      n += grises[i]; S.org = tueuse[i];
+      for (let v = 0; v < 8; v++) { const j = i + VY[v] * W + VX[v]; if (P[j] === S.org) { vues++; ici += estReste(vue, j) ? 1 : -1; } }
+    }
+    S.cause = S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'; S.reste = (vues > 0 ? ici : n) > 0;
   }
   // le progrès de la ligne l, celui de la règle (intention.js, progresser) sans ses attentes sous une Poussée ou derrière une épingle « d'abord » : un record de la
   // tête, ou une cellule tenue de plus. Une épingle vue pour la première fois (une partie reprise) garde le compte de la règle. Puis la cause de ce tic
@@ -139,6 +143,7 @@ export function creerArrets() {
     if (cause !== l.vraie) { l.vraie = cause; l.depuis = tic; }
     if (d.cause === 'plaie' && S.bute) d.fin = S.fin;   // relu à chaque tic : une plaie neuve a pu s'ouvrir sur l'ancienne
     if (d.cause === 'dabord' && S.rang !== 0) d.rang = S.rang;   // de même : une épingle levée change le numéro des suivantes
+    if (d.cause === 'usure' && S.cause === 'usure' && S.org === d.org) d.reste = S.reste;   // (203 d) de même : le reste a repris vie, ou l'inverse
     if (d.cause !== null && remede(cause) !== remede(d.cause)) {
       if (tic - d.t0 < ARRET_LU || (tic - l.depuis < ARRET_SURE && !(d.cause === 'plaie' && d.fin <= tic))) return;   // une plaie fermée ne se dit plus
     } else if ((d.cause !== null && tic - d.t0 < ARRET_TENUE) || (cause !== null && !frequente(l, tic, cause))) return;
