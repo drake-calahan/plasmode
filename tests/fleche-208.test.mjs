@@ -10,7 +10,10 @@ import { SUJETS } from '../src/interface/etiquettes.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { doigt } from './aides/viser-163.mjs';
-import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
+import { CORPS, AZUR, lire, pageDe as pageAlors } from './aides/signes-206.mjs';
+
+// (retouche du 26/12, 2) une flèche paraît après une seconde de cause : les essais d'une seule image jouent la seconde d'avant ; forme d'avant : à la première image
+const pageDe = (v, o = {}) => pageAlors(v, { tenu: o.signes ? 0 : 10, ...o });
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), { or: OR, bleu: BLEU } = COULEURS_SIGNES, TAILLES = [[1400, 966], [823, 707], [390, 844]];
 const fleches = q => q.signes.pose.filter(o => o.genre === 'combat');

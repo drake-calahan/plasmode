@@ -272,18 +272,13 @@ test('S1-02, § 3.3 point 5 : pendant le geste, le trait de coupe se dessine et 
 // (refondu : le banc des gestes, contact, graine 3, ne voyait aucun bord. La page trace les couches du J2 sur la toile « couches-j2 »
 // (ecran-j2.js) et n'appelle jamais dessiner de lentilles.js avec `j2` ; la première forme de cet essai jugeait ce chemin-là :
 //   creerLentilles({ toile: … }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, j2: { solidite: 0 } }))
-test('S1-02, § 3.3 point 5 : la cicatrice d\'une coupe a un bord en tirets sur la toile de la page (couches-j2), et l\'écran dit combien il en trace', () => {
+// (refondu, décision 208, retouche 3 du 26/12 : le cercle en tirets doublait la croix à L05, L10 et L12, et ne disait rien, seul, à L04 ; forme d'avant : « un bord en tirets autour de
+// (60, 52) », et `ecran.cicatrices()` à 1)
+test('208, retouche 3 : une plaie fraîche a sa croix, ou rien : ni bord en tirets, ni disque sur la toile de la page (couches-j2)', () => {
   const v = lire({ j2: { mercisCicatrices: [[F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [60, 52, 5, 660]] } });
   const { ecran, camera, appels } = pageJ2(v), p = versEcran(camera, 60.5, 52.5);
   ecran.image(SANS_FEUILLE, v, camera, { lentille: 0 }, {});
-  let tirets = 0, arc = null; const bords = [];
-  for (const a of appels) {
-    if (a[0] === 'setLineDash') tirets = a[1].length; else if (a[0] === 'beginPath') arc = null; else if (a[0] === 'arc') arc = a;
-    else if (a[0] === 'stroke' && arc && tirets > 0 && Math.hypot(arc[1] - p.x, arc[2] - p.y) < camera.echelle && arc[3] > 5) bords.push(arc);
-  }
-  assert.equal(bords.length, 1, 'un bord en tirets autour de (60, 52)');
-  assert.equal(ecran.cicatrices(), 1);
-  ecran.image(SANS_FEUILLE, lire({}), camera, { lentille: 0 }, {}); assert.equal(ecran.cicatrices(), 0);
+  assert.deepEqual(appels.filter(a => a[0] === 'arc' && Math.hypot(a[1] - p.x, a[2] - p.y) < 2 * camera.echelle), []);
 });
 
 test('S1 § 3.3 point 5 : sous la lentille Solidité complète, « tombe dans N » s\'écrit une fois : la couche du J2 le dit, le ressenti se tait', () => {

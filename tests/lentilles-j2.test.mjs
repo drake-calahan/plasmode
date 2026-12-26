@@ -93,14 +93,14 @@ test('I4 : « tombe dans N pouls » — une étiquette cachée si elle chevauche
   assert.notEqual(scene(deux, { lentille: 1 }, camera()).etiquettes, null);
 });
 
-test('I4 : sans lentille — les épingles des rivales (décompte « dans 10 s » quand elles sont télégraphiées), les épingles de Poussée et leur reste, les cicatrices', () => {
+test('I4 : sans lentille — les épingles des rivales (décompte « dans 10 s » quand elles sont télégraphiées), les épingles de Poussée et leur reste ; une plaie n\'a plus de disque', () => {
   const c = camera(), s = couchesJ2(vue(), { lentille: 0 }, c, { solidite: 2 });
   assert.deepEqual(s.epinglesRivales.map(e => [e.org, e.genre, e.texte]), [[2, 'morsure', 'Morsure d\'Azur dans 10 s'], [2, 'appel', null]]);   // (157 k) avant : « dans 10 s »
   // (refondu à la décision 182 (c) du J3 : ce que la Poussée a fait de son chemin, champ 56 ; forme d'avant : « ['30 S'] », le reste à verser)
   assert.deepEqual(s.poussees.map(e => e.texte.replaceAll('\u00a0', ' ')), ['2 cellules sur 5']);
   assert.deepEqual(couchesJ2(vue({ chemin: [] }), { lentille: 0 }, c, { solidite: 2 }).poussees, [], 'sans chemin, aucun mot');
-  assert.equal(s.cicatrices.length, 1);
-  assert.ok(Math.abs(s.cicatrices[0].r - 3 * c.echelle) < 1e-9, 'disque pâle de son rayon');
+  // (refondu, décision 208, retouche 3 du 26/12 : une plaie a sa croix, ou rien ; forme d'avant : un disque pâle de son rayon)
+  assert.equal(s.cicatrices, undefined);
   const textes = [s.solidite?.fragilite, ...s.epinglesRivales.map(e => e.texte), ...s.poussees.map(e => e.texte),
     ...couchesJ2(vue(), { lentille: 2 }, c, { solidite: 2 }).solidite.tombe.map(e => e.texte), 'Fragilité 0,42'];
   for (const t of textes.filter(Boolean)) { const m = relever(t); assert.equal(m.length, 0, decrireManques(t, m)); }
