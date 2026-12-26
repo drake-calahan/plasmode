@@ -30,7 +30,9 @@ function banc(v, L) {
 test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur Azur hors de ta portée est refusée au tracé, avec le remède ; sur ton corps, elle ouvre son aperçu ; le tracé et la commande lisent le même refus', () => {
   // (décision 157 g) les longs traits, dont les bouts sont loin de toi, passent quand leur milieu est à portée
   const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, milieu = 0, autres = 0;
-  jouerScripte('contact', { graine: 11, duree: 3000, suivre(P, ev, tic) {
+  // (décision 197 a et b : la partie de la graine 11 change, aucun de ses longs traits n'y passe plus par son seul milieu ; la graine 10, qui en a, s'y
+  // ajoute, mêmes essais. Forme d'avant : la graine 11 seule)
+  for (const graine of [11, 10]) jouerScripte('contact', { graine, duree: 3000, suivre(P, ev, tic) {
     // (décision 171 : au tic 2 399 un jeton revenait au tic suivant, celui où la commande est jugée ; la trame, elle, dit encore « aucun ».
     // On regarde donc au milieu d'un pouls. Forme d'avant : tic % 600 = 599)
     if (tic !== 1025 && tic % 600 !== 569) return;

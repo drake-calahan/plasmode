@@ -1739,6 +1739,46 @@ Sous la même donnée `conduite: 1`, une rivale répond à un joueur qui tend se
   il serait atteint au tic où il est posé, et elle le reposerait chaque seconde.
 - (b) La reprise, une coupe à elle pour rouvrir son bras fermé en diagonale, a été écrite, mesurée sans effet et retirée (`docs/v2/s1/lot-171.md`).
 
+### 3.32 Ce que les coups du joueur prennent à la rivale visée (`coups.js`, sprint S1, décision 194 d, 167 entière)
+
+Un relevé, pas une règle : rien ne le lit que la trame (champ 54) et la carte de fin ; il est hors de l'empreinte. Sous la donnée `conduite: 1` et
+l'objectif rivale seulement, pour le premier organisme de la souche visée.
+
+- **Ce qu'un cœur atteint** (`atteint`) : le S de toutes les réserves, arrondi au-dessus, sous les cellules reliées à lui de proche en proche par les
+  pas ouverts de `composerCorps` (§ 3.9), lu sur l'état du tic et non sur les étiquettes des corps, qui ne se refont qu'aux tics ≡ 9.
+- **Une coupe du joueur** (`avantCoupe`, `apresCoupe`, appelées par `coupe.js` autour de `couperSegment`) prend à chaque cœur qui compte (`coeurCompte`)
+  ce qu'il atteignait juste avant moins ce qu'il atteint juste après. Une entaille compte comme une coupe, et ne prend rien.
+- **Une mort sous une Morsure du joueur** (`releverMorsures`, au pas de contact, après le relevé des morts et avant elles) : une cellule qui meurt au
+  contact, touchée par une cellule du joueur dans un couloir vers elle (la règle de `noterMorteVisee`, § 3.10). Elle prend ce que ce cœur atteindrait
+  encore si les seules cellules mordues avaient vécu, moins ce qu'il atteint ; les autres morts du même pas sont faites dans les deux lectures.
+  Le sol se lit tel qu'il était avant les blessures de ce pas (`garderSol`, `contact.js`) : la moitié de la matière d'une cellule blessée tombe au sol
+  avant sa mort, et ce S neuf n'était pas à manger ; le compter donnait à une Morsure 2 S qu'elle venait de faire tomber.
+- **Le coup se juge** au cœur qu'il laisse le moins nourri, parmi ceux qui perdent ; à égalité, à la plus grande perte.
+- **Le relevé** (`org.etatJ2.coups` de la rivale) : `coupes`, `tuees`, `utiles` (les coupes qui ont pris du S) ; le coup le plus fort (genre, tic, S ; le
+  premier à égalité) ; le dernier, celui après lequel ce cœur n'atteint plus rien. Le dernier s'efface au premier pas de contact (tic ≡ 1) d'après où
+  chacun de ses cœurs qui comptent atteint de nouveau quelque chose, sauf tant qu'elle est à la merci du joueur (`suivreDernier`).
+- **La faim du compte de merci** (`noterFaims`, au pas de contact, juste après `evaluerMercis`, § 3.10, sur le même état) : `faims` garde, par ligne de
+  merci du joueur sur elle, combien des pas comptés l'ont vue sans rien à manger (`assiegee`), pressée ou non. Il repart de 0 au premier pas d'un compte
+  et s'arrête à la merci. Ni la trame d'avant le pas ni celle d'après ne le disent toujours : une coupe tombe entre les deux, son dernier flocon se vide
+  au tic même, sa dernière cellule meurt à ce pas. La trame le porte au champ 47 (`VO_SIEGE`, à partir de `VO_FAIMS`), et la carte de fin en tire
+  « 6 s sans flocon », « le cœur pressé » ou les deux.
+- **Une sauvegarde d'avant** ce relevé se reprend : `coupes` vaut alors −1, le nombre est inconnu, et la carte ne le dit pas ; les coups d'après se
+  mesurent. La faim du compte de merci qui court est inconnue aussi (`coupsInconnus`) : la trame porte 0 jusqu'au compte suivant, et l'écran lit alors
+  la faim sur la trame du pas, comme avant.
+
+### 3.33 D'où vient le gain, et ce qui l'ôte (`comptes.js`, sprint S1, décision 194 b)
+
+Un relevé, pas une règle : rien ne le lit que la trame (champ 55) et le panneau Économie ; il est hors de l'empreinte. Dans tout lieu, pour chaque organisme.
+
+- **Le relevé** (`org.etatJ2.comptes`) : les 44 colonnes CG_* du pouls en cours, celles du dernier pouls fini, que la trame porte, puis le cédé et le reçu du
+  contact à la dernière fin de pouls. La règle qui prend un S le compte, dans la même quantité que le cumul du bilan (§ 3.11).
+- **Ce que donne chaque flocon** (`verserFlocons`, à la fin du transport du S) : ce que les cellules de ce corps en ont tiré, à lui seul ; leur somme est la ligne L0.
+- **Ce qui tombe au sol** se range d'après la règle qui tue (`colonneSol`) : la coupe du joueur, celle d'une rivale, ou toute autre mort sans voisine.
+- **Ce qui brûle** : au scalpel, sous la lampe, aux pas d'un cœur, dans un morceau coupé de tout cœur, dans une branche rendue, au prix d'une carte. Ce qui
+  reste des lignes L4 et L5 est la maigreur du corps relié ; l'écran la déduit.
+- **La fin du pouls** (`clorePouls`, au tic où le bilan écrit ses lignes) : le pouls en cours devient le dernier, et repart de 0. Une sauvegarde d'avant ce relevé
+  repart des cumuls du moment.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,

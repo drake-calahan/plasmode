@@ -10,6 +10,7 @@ import { OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE } from '../sr
 import { MESSAGES_GESTE, NOUVELLES } from '../src/interface/textes/ressenti.js';
 import { scene } from '../src/interface/lentilles.js';
 import { versEcran } from '../src/interface/camera.js';
+import { mondeDe } from '../src/jeu/partie.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { bancPartie } from './aides/partie-s2c1.mjs';
 import { banc, resume, appeler, route, ETATS, AZUR, CORPS, EPINGLE, DEPART, FLOCON, TACHE, NU, CORPS_NU, JALONS, LOIN, MUR, PIOCHE_OUVERTE } from './aides/ordres-s2c1.mjs';
@@ -58,9 +59,11 @@ test('D1 : à la pause, la trame ne montre pas encore l\'ordre qu\'on vient de d
 
 test('D1, en vraie partie (Premier contact, graine 1) : deux fois [D\'abord] sur la même épingle — ce que la bulle annonce est ce que la règle fait', () => {
   // (refondu à la fusion de la décision 163 : un second Appel, à l'écart — seul, le premier n'a rien à passer « d'abord », 163 e. Forme d'avant : lui seul)
+  // (refondu, décision 194 f : la bulle prévient que l'autre bras ralentira, quand la règle lui a servi 20 pointes ou plus au dernier pouls. Forme d'avant : « Servir d'abord » toujours)
   const b = bancPartie({ tic: 161 }); b.clic([48, 61]); b.clic([40, 30]); b.jouer(3); const [[n, x, y]] = b.epingles(); assert.equal(b.epingles().length, 2);
+  const autre = () => { const o = mondeDe(b.P).organismes[1], t = o.serviesEpingles, k = o.etat.intentions.findIndex(e => e.n !== n) + 1; let s = 0; for (let c = 0; c < t.length; c += t.length / 6) s += t[c + k]; return s; };
   for (const [attendu, premiere, dit] of [[SERVIR, n, null], [DEJA, 0, 'dabordOte'], [SERVIR, n, null]]) {
-    b.ordre('dabord'); b.survol([x, y]); assert.equal(mot(b), attendu); b.clic([x, y]); assert.equal(b.message(), dit); b.jouer(2); assert.equal(b.premiere(), premiere);
+    b.ordre('dabord'); b.survol([x, y]); assert.equal(mot(b), attendu === SERVIR && autre() >= 20 ? `${SERVIR} : l'autre bras ralentira` : attendu); b.clic([x, y]); assert.equal(b.message(), dit); b.jouer(2); assert.equal(b.premiere(), premiere);
   }
 });
 

@@ -323,16 +323,18 @@ test('190 (e) : une petite rupture tue ne prend la place de rien : la grande qui
   const q = creerRessenti(); rompre([[61, 52]], { r: q }); const [croix, lignes] = rompre([[61, 52]], { r: q, tic: 304, evenements: [{ type: 'delie', a1: 1, a2: 1, a3: 0 }] }); assert.deepEqual([croix, lignes], RIEN);
 });
 
-test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 9 : trois ruptures de deux cellules se taisent, celles de 16 et de 7 se disent au tic même', async () => {
+test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 9 : deux ruptures d\'une cellule se taisent, celles de 16, de 21 et de 22 se disent au tic même', async () => {
   const { suivreRuptures } = await import('../tools/sondes/rompu-190.mjs'), { journalDePlan } = await import('../tools/sondes/arret-183.mjs');
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : le même plan, la même graine, une autre partie. Forme d'avant, jusqu'au tic 1 290 : deux ruptures de deux
   // et une cellules tues, [1223, 2] et [1282, 1], puis celle de 25, [1283, 25], dite au tic 1 282)
+  // (refondu, décision 197 a et b : encore une autre partie, même plan, même graine. Forme d'avant : [[1233, 16], [1473, 16], [1783, 2], [1903, 7], [1903, 7], [2263, 2],
+  // [2263, 2]], dites à [1232, 1472, 1902])
   const P = creerPartie(lireLieu('contact'), { graine: 9, journal: await journalDePlan('assaut', 9) }), lecteur = F.creerLecteur(), r = creerRessenti(), S = suivreRuptures(), dites = [];
   while (mondeDe(P).tic < 2270 && avancerPartie(P, 1) !== 0) {
     S.voir(P); const t = prendreTrame(P); r.trame(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer);
     for (const c of r.modele.ruptures) if (/^Rompu ici/.test(c.texte) && !dites.includes(c.t0)) dites.push(c.t0);
   }
-  assert.deepEqual(S.L.map(o => [o.t, o.taille]), [[1233, 16], [1473, 16], [1783, 2], [1903, 7], [1903, 7], [2263, 2], [2263, 2]]); assert.deepEqual(dites, [1232, 1472, 1902], 'le tic joué, que porte la trame ; le monde, lui, en est déjà au suivant');
+  assert.deepEqual(S.L.map(o => [o.t, o.taille]), [[1233, 16], [1473, 21], [1953, 1], [2105, 1], [2203, 22]]); assert.deepEqual(dites, [1232, 1472, 2202], 'le tic joué, que porte la trame ; le monde, lui, en est déjà au suivant');
 });
 
 // ---------------------------------------------------------------- (f) un refus s'efface dès que le geste suivant est accepté

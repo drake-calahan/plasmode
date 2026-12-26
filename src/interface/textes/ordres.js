@@ -51,6 +51,9 @@ export function aideOrdre(etat, libres = 1, eclaire = false) {
   return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0), annuler: nom === 'route' };
 }
 
+/** (Décision 194 f) [D'abord] ôte aux autres bras plus des trois quarts de leurs pointes : la bulle qui le propose le dit, et la feuille de l'épingle aussi. `n` : combien. */
+export const bulleDabord = (verbe, n) => I(`${verbe} d'abord : ${n > 1 ? 'les autres bras ralentiront' : 'l\'autre bras ralentira'}`);
+export const dabordRalentit = n => I(`[D'abord] ralentit ${n > 1 ? 'les autres bras' : 'l\'autre bras'}.`);
 /** (161 j) La bulle de visée : ce que l'ordre ferait à la cible sous la souris, le doigt ou la croix. */
 export const BULLES = Object.freeze({
   prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', feuille: 'Ouvrir sa feuille',
@@ -59,7 +62,7 @@ export const BULLES = Object.freeze({
  
   envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),
   // (S1-2c3) Relier, puis le déplacement du cœur
-  premierBras: 'Premier bras', relierRien: 'Rien à relier ici', coeurIci: 'Ton cœur ici', coeurConseil: 'Ton cœur ici · gratuit au départ', coeurRien: I('Ton cœur ne va pas ici'),
+  premierBras: 'Premier bras', relierRien: 'Rien à relier ici', coeurIci: 'Ton cœur ici', coeurConseil: 'Ton cœur ici · gratuit', coeurRien: I('Ton cœur ne va pas ici'),
 });
 const A_LA_PLACE = Object.freeze({ dabord: 'touche une épingle ou un flocon', tenir: 'touche ton corps ou un flocon tenu', relier: 'touche un de tes bras', coeur: 'touche une cellule éclairée' });
 /** (166 b) La bulle d'un ordre armé qui ne sert jamais une rivale : c'est elle, et ce que l'ordre prend ; en une ligne. `souche` : la sienne. */
@@ -76,12 +79,12 @@ export function texteJalon(rang, cause) {
 }
 /** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
 export const TEXTES_PROPOSITIONS = Object.freeze({
-  mordre: I('Ton corps la touche : mords maintenant'), relier: I('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu\'il a faim'),   // (décision 191 a ; avant, sans « gratuit tant qu'il a faim »)
+  mordre: I('Ton corps la touche : mords maintenant'), relier: I('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit'),   // (décisions 191 a et 197 a ; avant, sans « c'est gratuit »)
  
   tenir: I('Ce bras s\'amincit : tiens-le'), route: I('La roche allonge le chemin : trace-le toi-même'), dabord: I('Tes bras se partagent : dis lequel passe d\'abord'),
 });
 /** (Réunion de T2a) La proposition du Cœur quand son Trésor n'est pas vide : ce que dit son étiquette (décision 181 a), et non « a faim ». */
-export const COEUR_PEU_DE_SUCRE = I('Peu de sucre arrive ici : rapproche ton cœur du flocon, gratuit tant qu\'il en manque');
+export const COEUR_PEU_DE_SUCRE = I('Peu de sucre arrive ici : rapproche ton cœur du flocon, c\'est gratuit');
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
 export const bulleRelier = n => I(`Relier · ${cellules(n)}`);
@@ -111,6 +114,7 @@ export function tousLesTextesDOrdre() {
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
   for (const c of Object.values(CAUSES)) t.push(texteRelierRefuse(c, 27), texteChuteRelier(c));
   t.push(bulleRelier(1), bulleRelier(14), etapeRelier(0, 14, false), etapeRelier(8, 14, false), etapeRelier(14, 14, true), etapeRelier(13, 14, true), etapeRelier(12, 14, true), PASSAGE_OUVERT, PASSAGE_PERDU, TIENDRA);
+  for (const n of [1, 2]) t.push(...['Servir', 'Prendre', 'Explorer'].map(v => bulleDabord(v, n)), dabordRalentit(n));
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   return t;
 }

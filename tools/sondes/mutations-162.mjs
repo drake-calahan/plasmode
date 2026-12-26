@@ -31,7 +31,7 @@ const MUTATIONS = [
   ['T1', 'le reste compte le lambeau', TA, 'vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR);', 'vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR); VIVRES_COEUR[0] = Math.ceil(vivres(monde, az));', trame],
   ['T2', 'sa place est écrite avant d\'être vue', TA, 'if (org !== null && org.revele[c] === 1)', 'if (org !== null)', trame],
   ['T3', 'le cœur pressé n\'est pas celui montré', TA, 'if (choisi >= 0 && (p < pression ||', 'if (choisi >= 0 && (false ||', trame],
-  ['T4', 'le champ 51 écrit hors de sa donnée', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) return;', 'if (az === null) return;', trame],
+  ['T4', 'le champ 51 écrit hors de sa donnée', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) {', 'if (az === null) {', trame],
   ['E1', 'l\'anneau reste au milieu de son corps', VE, 'return i >= 0 ? i : celluleSouche(vue, SOUCHE_AZUR);', 'return celluleSouche(vue, SOUCHE_AZUR);', ecran],
   ['E2', 'l\'anneau est sur son cœur et ne le dit pas', LE, 'coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue))', 'TEXTE_AZUR_HUMEUR(humeurAzur(vue))', ecran],
   ['E3', 'l\'Objectif tait ce qui lui reste à manger', HU, 'M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1', 'M[VI_COEUR] >= 0 ? -1 : -1', ecran],

@@ -348,15 +348,6 @@ export const resteDe = (souche, n = 0, use = true) => `Reste ${deSouche(nomSouch
 export const resteCourt = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))}${use ? ' : il use encore' : ''}`;
 /** Le même, sur sa feuille. */
 export const phraseReste = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))} : coupé de son cœur${use ? ', il use encore ce qui le touche' : ''}.`;
-/**
- * (Décision 172 c, point 4) Pourquoi le gain baisse. Un flocon que ton corps tenait est vide : `depart`, celui où tu as commencé ; sinon où il est, vu du
- * cœur (dx, dy) ; `s`, ce qu'il donnait par pouls. À l'Économie, puis au carnet, avec le remède.
- */
-export const floconVideGain = (depart, dx, dy, s) => { const d = direction(dx, dy); return `Ton flocon ${depart ? 'de départ' : d ? `vers ${d}` : 'sous ton cœur'} est vide : ${N} ${s} S par pouls`; };
-export const ligneFloconVide = (depart, dx, dy, s) => `${floconVideGain(depart, dx, dy, s)}. Pose un Appel sur un autre flocon.`;
-/** Ou ce que ton corps coûte a monté quand le revenu, lui, n'a pas baissé : ses veines ont épaissi, ou il a grandi de `n` cellules ; `s`, la part de celles-là. */
-export const veinesEpaissies = s => `Tes veines ont épaissi : Entretien ${N} ${s} S par pouls`;
-export const corpsGrandi = (n, s) => `Ton corps a grandi de ${n} cellule${n > 1 ? 's' : ''} : Entretien ${N} ${s} S par pouls`;
 /** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */
 export const annonceParee = (genre, souche) => (ANNONCES[genre] ? `${ANNONCES[genre]} ${deSouche(nomSouche(souche))} parée` : null);
 const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_INTENTION.poussee]: 'Poussée', [GENRES_INTENTION.coupeEtrangere]: 'Coupe' });
@@ -395,13 +386,15 @@ const DUREE_PLAIE = 360;
 export const PLAIE_DE_COUPE = `Rien ne pousse sur la plaie ${duree(DUREE_PLAIE)}, tes bras non plus`;
 /**
  * Ce que l'acte entraîne : qui meurt (`morts` : [{ n, nom }], nom null : à toi ; sans propriétaire connu, `total`), ce qui tombe,
- * l'Humeur, et ce qu'il prend à un jeton (`jeton` : 'morsure', ou des pouls ; 0 : rien). '' sans rien. `humeurVa` : l'Humeur d'avant et
+ * ce qu'il garde en vie (`sauves`, comme `morts` ; décision 194 f : « · en sauve 3 à toi »), l'Humeur, et ce qu'il prend à un jeton (`jeton` : 'morsure', ou des pouls ; 0 : rien). '' sans rien. `humeurVa` : l'Humeur d'avant et
  * d'après, « Humeur de − 10 à + 3 », quand la règle la pose au lieu de l'ajouter ([Épargner], décision 190 h).
  */
-export function consequencesFantome({ morts = [], total = 0, tombent = 0, humeur = 0, humeurVa = '', jeton = 0 } = {}) {
+export function consequencesFantome({ morts = [], sauves = [], total = 0, tombent = 0, humeur = 0, humeurVa = '', jeton = 0 } = {}) {
   const l = [];
   if (morts.length) l.push(`meurent : ${morts.map(m => `${m.n} à ${m.nom ?? 'toi'}`).join(' · ')}`);
   else if (total > 0) l.push(`meurent : ${total}`);
+  // (181 d, 194 f) l'aperçu ôte ce qui mourrait sans l'acte (172 c) : il dit aussi ce que l'acte en garde. Forme d'avant : rien, et la coupe semblait ne faire que tuer
+  if (sauves.length) { const [s, ...r] = sauves, a = m => `à ${m.nom ?? 'toi'}`; l.push(`${l.length ? `en sauve ${s.n}` : `sauve ${s.n} cellule${s.n > 1 ? 's' : ''}`} ${a(s)}${r.map(m => `, ${m.n} ${a(m)}`).join('')}`); }
   if (tombent > 0) l.push(`${tombent} tombent`);
   if (humeurVa) l.push(`Humeur ${humeurVa}`);
   else if (humeur !== 0) l.push(`Humeur ${avecSigne(humeur)}`);

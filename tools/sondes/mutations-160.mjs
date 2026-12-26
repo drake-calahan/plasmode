@@ -45,7 +45,7 @@ const MUTATIONS = [
   ['I4', 'une distance qui n\'existe pas s\'écrit (forme d\'avant)', EV, "if (!Number.isFinite(d)) return", "if (d === null) return", attente],
   ['I5', 'un flocon tenu à deux ne dit qu\'Azur', EV, "${tenu ? 'toi et ' : ''}", '', attente],
   ['V1', 'la carte de victoire ne dit pas pourquoi (forme d\'avant)', FI, '(voieContact(choix, azur) ?? CHOIX_AZUR[choix])', 'CHOIX_AZUR[choix]', victoire],
-  ['V2', 'elle dit l\'autre voie', FI, '${azur.siege ? `Azur est restée', '${!azur.siege ? `Azur est restée', victoire],
+  ['V2', 'elle dit l\'autre voie', FI, '${azur.siege || azur.melee ? `Azur est restée', '${!azur.siege || azur.melee ? `Azur est restée', victoire],
   ['V3', 'elle invente une voie que l\'écran n\'a pas vue', FI, ' && azur.serie >= azur.pas && CHOIX_FAIT', ' && CHOIX_FAIT', victoire],
 ];
 

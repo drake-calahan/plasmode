@@ -23,10 +23,13 @@ test('fumée : tools/sondes/cause-163.mjs rejoue une partie du quatrième joueur
   assert.equal(noeud(['tools/sondes/cause-163.mjs']).status, 2);
 });
 
-test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « trancher » à la graine 4 : une victoire par la faim, et la carte dit la coupe qui l\'a donnée (contre-163b.md, D3 : 98 S, la carte se taisait) ; une partie arrêtée n\'a pas de carte ; un usage faux est refusé', async () => {
-  const { modules, carteDe } = await import('../tools/sondes/cartes-163.mjs'), M = await modules(racine), r = carteDe(M, 'trancher', 4);
+test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « trancher » à la graine 251 : une victoire par la faim, et la carte dit la coupe qui l\'a donnée (contre-163b.md, D3 : 98 S, la carte se taisait) ; une partie arrêtée n\'a pas de carte ; un usage faux est refusé', async () => {
+  const { modules, carteDe } = await import('../tools/sondes/cartes-163.mjs'), M = await modules(racine), r = carteDe(M, 'trancher', 251);
+  // (refondu, décision 194 d : la graine 4 avant, et deux lignes ; sa coupe de 3:48 n'a pas pris les derniers S d'Azur, la carte ne dit plus d'elle « ce qui a compté », et
+  // une troisième ligne dit ce que tes coupes ont tué, 172 d)
   // (refondu à la tâche S1-2c3 : la graine 13 avant ; depuis la décision 161 k la partie change, et sa carte y dit les flocons tenus)
-  assert.deepEqual([r.plan, r.graine, r.voie, r.lignes.length], ['trancher', 4, 'faim', 2], JSON.stringify(r));
+  assert.deepEqual([r.plan, r.graine, r.voie, r.lignes.length], ['trancher', 251, 'faim', 3], JSON.stringify(r));
+  assert.match(r.lignes[2], /^Tes \d+ coupes ont tué \d+ cellules d'Azur\. /);
   assert.match(r.lignes[1], /^Ce qui a compté : ta coupe de \d+:\d\d \(− \d+ S pour Azur\)\.$/);
   assert.ok(r.coupes.some(t => t <= r.baisse[0] && t >= r.baisse[0] - 10) && r.tenus.every(([n, s]) => n > 0 && s > 0), JSON.stringify(r));
   assert.equal(carteDe(M, 'vivres', 1, { fin: 40 }), null);
@@ -34,7 +37,7 @@ test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « tra
   // (graine 1 avant la tâche S1-2c3 : elle y dit maintenant « tu tenais un flocon qu'elle visait »)
   // (graine 3 avant la décision 186 (i) : même suite, sous la conduite de 171, 175 à 179)
   const v = carteDe(M, 'vivres', 2);
-  assert.deepEqual(v.lignes, ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', `Ce qui a compté : tu tenais ${v.tenus.length} flocons, Azur aucun. Elle n'avait plus de quoi manger.`], JSON.stringify(v));
+  assert.deepEqual(v.lignes, ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', `Ce qui a compté : tu tenais ${v.tenus.length} flocons, et Azur ne mangeait plus sur aucun.`], JSON.stringify(v));
   for (const args of [[], [racine, '--graines=x'], [racine, '--autre']]) assert.equal(noeud(['tools/sondes/cartes-163.mjs', ...args]).status, 2, args.join(' '));
 });
 

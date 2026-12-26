@@ -21,7 +21,7 @@ export const vientMangerLa = (vue, l, souche) => l.decompte < 0 && l.genre === G
 export function motEpingleRivale(vue, l, souche) {
   if (l.decompte < 0) return vientMangerLa(vue, l, souche) ? VIENT_MANGER : null;
   // (lot I4, § 2.3) le Troc proposé porte la pastille « Troc » et le décompte de sa fenêtre ; le raid son décompte
-  return l.genre === G.trocPropose ? pastilleTroc(l.decompte) : l.genre === G.raid ? epingleRaid(l.decompte) : epingleDans(l.genre, souche, l.decompte);
+  return l.genre === G.trocPropose ? pastilleTroc(l.decompte) : l.genre === G.raid ? epingleRaid(l.decompte) : epingleDans(l.genre, souche, l.decompte, l.cible);
 }
 
 /** Une Poussée court sur l'épingle `numero` du joueur. */
@@ -32,7 +32,7 @@ export function aPoussee(vue, numero) {
 }
 const TETES = tetesNeuves(), enCours = { n: 0, lignes: [] };
 /**
- * Ce qu'une Poussée (une ligne `l` de poussees) a fait de son chemin (champ 54), à l'écran : `{ texte, x, y }` dans `sortie`, centré au-dessus de la tête de son épingle,
+ * Ce qu'une Poussée (une ligne `l` de poussees) a fait de son chemin (champ 56), à l'écran : `{ texte, x, y }` dans `sortie`, centré au-dessus de la tête de son épingle,
  * ou du rang du jalon courant d'une Route ; faux si l'épingle n'est plus là, ou sans une cellule de chemin. `echelle` : celle de l'écran.
  */
 export function motPoussee(vue, camera, echelle, l, sortie) {

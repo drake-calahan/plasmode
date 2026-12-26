@@ -74,12 +74,11 @@ export const CLASSES = gele(['petite', 'moyenne', 'riche']);
 /** La classe d'un gisement d'après sa matière de départ. */
 export const classeDe = total => (total < 200 ? 0 : total < 1000 ? 1 : 2);
 
-/** La feuille du bilan : les termes de l'addition, les 8 lignes du champ 18 (§ 5.1), et ses deux compteurs. */
+/** La feuille du bilan : les termes de l'addition, les 8 lignes du champ 18 (§ 5.1). */
 export const BILAN = gele({
   termes: gele(['Revenu', 'Entretien', 'Pertes', 'Échanges', 'Surplus']),
   lignes: gele(['extraction des gisements', 'détritus repris', 'entretien du tissu et des veines', 'pompe', 'part non recyclée',
     'autodigestion et famine', 'trop-plein au-delà du Lobe gras', 'vers le sol']),
-  ecart: 'écart', arrondi: 'arrondi',
 });
 
 /**
@@ -214,15 +213,16 @@ export function vitesse(choisie, effective) {
 }
 
 /**
- * La feuille du bilan (§ 5.1, toucher l'addition) : `bilan` = { revenu, entretien, pertes, echanges, surplus, arrondi,
- * ecart } (champ 12, bloc S), `lignes` = L0 à L7 (champ 18, bloc S). Vu : les quatre termes et le surplus, en entiers,
- * chaque terme suivi de ses lignes au dixième de S ; Pourquoi : les compteurs « écart » et « arrondi » ; aucun bouton.
+ * La feuille du bilan (§ 5.1, toucher l'addition) : `bilan` = { revenu, entretien, pertes, echanges, surplus } (champ 12,
+ * bloc S), `lignes` = L0 à L7 (champ 18, bloc S). Vu : les quatre termes et le surplus, en entiers, chaque terme suivi de ses
+ * lignes au dixième de S ; Pourquoi : rien (décision 198 b du J3 ; forme d'avant : « écart 0,0 S », « arrondi 0,0 S », une
+ * ligne d'outil, que les essais gardent) ; aucun bouton.
  */
-export function feuilleBilan({ revenu = 0, entretien = 0, pertes = 0, echanges = 0, surplus = 0, arrondi = 0, ecart = 0 } = {}, lignes = []) {
+export function feuilleBilan({ revenu = 0, entretien = 0, pertes = 0, echanges = 0, surplus = 0 } = {}, lignes = []) {
   const L = k => `· ${BILAN.lignes[k]} ${dixieme(lignes[k] ?? 0)} S`, terme = (k, v) => `${BILAN.termes[k]} ${signe(rnd(v))} S`;
   return {
     vu: [terme(0, revenu), L(0), L(1), terme(1, entretien), L(2), L(3), terme(2, pertes), L(4), L(5), L(6), L(7), terme(3, echanges), terme(4, surplus)],
-    pourquoi: [`${BILAN.ecart} ${dixieme(ecart)} S`, `${BILAN.arrondi} ${dixieme(arrondi)} S`],
+    pourquoi: [],
     decision: null,
   };
 }

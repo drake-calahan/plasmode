@@ -87,7 +87,7 @@ const MUTATIONS = [
   ['W3', 'seule la première rivale est lue', CO, 'for (let o = 1; o < O.length; o++) {\n    if (o === id) continue;\n    const t = O[o].etatJ2.telegraphes;', 'for (let o = 1; o < 3; o++) {\n    if (o === id) continue;\n    const t = O[o].etatJ2.telegraphes;', coeur],
   // V : ce que les captures de la vraie page ont montré (tests/captures-s2c2.test.mjs)
   ['V1', 'la bande de l\'aperçu garde la hauteur d\'une ligne', J2, 'd.bandeFantome = h; poserBande();', 'poserBande();', captures],
-  ['V2', 'au paysage, elle grandit vers le bas et [Confirmer] descend', HU, 'o.y = d.portrait ? q.y : q.y + base - h;', 'o.y = q.y;', captures],
+  ['V2', 'au paysage, elle grandit vers le bas et [Confirmer] descend', HU, 'o.y = d.portrait ? Math.max(0, Math.min(q.y, bas - h)) : q.y + base - h;', 'o.y = q.y;', captures],
   ['V3', 'au portrait, la feuille reste sous la bande qui grandit', J2, 'if (feuilleBasse && duHud.feuille) placer(duHud.feuille, feuilleSousFantome);', '', captures],
   ['V4', 'le nom d\'une structure attend une bulle pour connaître les panneaux', J2, 'm.bulle != null || m.emergences?.length > 0', 'm.bulle != null', captures],
   ['V5', 'il se pose sur l\'Objectif', HU, 'F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition;', 'F[11] = P.addition;', captures],
@@ -95,7 +95,7 @@ const MUTATIONS = [
   ['V7', 'la question couvre la cible qu\'elle demande', CT, 'if (Number.isFinite(c.x) && Number.isFinite(c.y)) garderAuDessus(camera, c.x + 0.5, c.y + 0.5, hFeuille());', '', captures],
   ['V8', 'les mots de la carte passent sous la feuille ouverte', HU, 'if (etat.feuille || etat.question) liste.push(d.places.feuille);', '', captures],
   ['V9', 'et sous la bande de l\'aperçu', HU, 'if (etat.fantome) liste.push(bandeDe(d));', '', captures],
-  ['V10', 'un Appel parti reste compté libre', HU, 'm.bandeau, e.enVol | 0);', 'm.bandeau, 0);', captures],
+  ['V10', 'un Appel parti reste compté libre', HU, 'm.bandeau, e.enVol | 0, ', 'm.bandeau, 0, ', captures],
   ['V11', 'un nombre quitte son « S »', A1, '`Azur a faim : plus que ${mange}\\u00a0S`', '`Azur a faim : plus que ${mange} S`', captures],
   ['V12', 'un nom coupé à demi par un panneau s\'écrit quand même', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePosees(b, liste, n))', captures],
   ['V13', '« Pont » s\'écrit sur « Tronc »', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePanneaux(b, places))', captures],

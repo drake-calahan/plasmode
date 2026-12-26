@@ -20,7 +20,7 @@ import {
 import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
 import {
-  tailleTrame, PA_REPUBLIEE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
+  tailleTrame, PA_REPUBLIEE, FANTOME_SAUVEE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
   PP_LARGEUR, PP_APERCU,
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
@@ -368,7 +368,7 @@ export function prendreTrame(P) {
 
 /**
  * Publie une trame de l'état courant sans jouer de tic (§ 3.3), champ 31 « republiée » à 1. Le champ 22 est composé par
- * masques : bits 0 à 2 de fantome.bits, bits 3 à 10 de carte.bits ; le champ 31 reçoit fantome.entiers[1..3] et
+ * masques : bits 0 à 2 et 11 (FANTOME_SAUVEE) de fantome.bits, bits 3 à 10 de carte.bits ; le champ 31 reçoit fantome.entiers[1..3] et
  * fantome.reels. Sans allocation. Rien avant le premier tic.
  */
 export function republierTrame(P, { fantome = null, carte = null } = {}) {
@@ -380,7 +380,7 @@ export function republierTrame(P, { fantome = null, carte = null } = {}) {
   const v = E.places[P.publie], fa = v.fantome, N = fa.length;
   if (fantome !== null || carte !== null) {
     const fb = fantome !== null ? fantome.bits : null, cb = carte !== null ? carte.bits : null;
-    for (let i = 0; i < N; i++) fa[i] = (fb !== null ? fb[i] & 7 : 0) | (cb !== null ? cb[i] & 0x7f8 : 0);
+    for (let i = 0; i < N; i++) fa[i] = (fb !== null ? fb[i] & (7 | FANTOME_SAUVEE) : 0) | (cb !== null ? cb[i] & 0x7f8 : 0);
     v.fantomeSale = true;
   }
   if (fantome !== null) {
@@ -390,7 +390,7 @@ export function republierTrame(P, { fantome = null, carte = null } = {}) {
     // champ 45 (apercuActe, lot I2) : l'aperçu de l'acte de l'acte II, s'il y en a un (fantome.js) ; 0 sinon (ecrireJ3)
     const aa = v.apercuActe, fa2 = fantome.acte;
     if (fa2 !== undefined) for (let c = 0; c < aa.length; c++) aa[c] = fa2[c];
-    // champ 54 (décision 182 c), la ligne de l'aperçu : le chemin de la Poussée qu'il joue, ou ce qui le bouche
+    // champ 56 (décision 182 c), la ligne de l'aperçu : le chemin de la Poussée qu'il joue, ou ce qui le bouche
     const cp = v.cheminsPoussee, ch = fantome.chemin;
     if (ch !== undefined) for (let c = 0; c < PP_LARGEUR; c++) cp[PP_APERCU * PP_LARGEUR + c] = ch[c];
   }

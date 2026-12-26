@@ -42,7 +42,7 @@ function page(taille, plus = {}, etat = {}) {
 /** Tout ce que les deux toiles écrivent de mots posés : ceux du ressenti et ceux du J2, en boîtes centrées. */
 const motsPoses = p => [...p.scene.ressenti.etiquettes, ...p.mots.filter(m => m.l > 0)];
 
-// (Refondu à la décision 182 (c) du J3 : l'épingle dit ce que la Poussée a fait de son chemin, « 1 cellule sur 15 », champ 54 ; formes d'avant : le reste à verser, « 3 S » et « 20 S »)
+// (Refondu à la décision 182 (c) du J3 : l'épingle dit ce que la Poussée a fait de son chemin, « 1 cellule sur 15 », champ 56 ; formes d'avant : le reste à verser, « 3 S » et « 20 S »)
 const chemin = (n, faites) => ({ cheminsPoussee: [[3, n, faites, 750, 750 * faites, 340]] });
 test('164 (h) : « 1 cellule sur 15 » d\'une Poussée ne s\'écrit plus sur « d\'abord », à la même épingle, aux trois tailles', () => {
   for (const taille of TAILLES) for (const [n, faites, mot] of [[15, 1, '1 cellule sur 15'], [15, 12, '12 cellules sur 15']]) {

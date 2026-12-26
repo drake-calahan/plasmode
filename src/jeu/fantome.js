@@ -19,6 +19,7 @@
 
 import { A_LA_DEMANDE, soumettre, ouverte } from '../logique/monde.js';
 import { COMMANDES, RAISONS } from '../logique/commandes.js';
+import { FANTOME_SAUVEE } from '../logique/trame-format.js';
 import { creerDistances, LOIN, PAS, DIAGONALE } from '../logique/distances.js';
 import { lireStructures } from '../logique/structures/index.js';
 import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './partie.js';
@@ -80,11 +81,11 @@ function creerContexte(P) {
     // `copie`, ce qu'a coûté la copie de la partie (ms) : l'image qui en ferait une autre la garde dans son budget
     temoin: { mort: new Uint8Array(N), tombe: new Uint8Array(N), termes: new Float64Array(4), humeur: new Int32Array(8), pris: 0, copie: 0.5 },
     // acte : le champ 45 (apercuActe, lot I2), recopié par republierTrame
-    // ; chemin : la ligne de l'aperçu du champ 54 (décision 182 c), écrite au lancement
-    trame: { bits: new Uint8Array(N), entiers: new Int32Array(4), reels: new Float32Array(8), acte: new Int32Array(8), chemin: new Int32Array(PP_LARGEUR) },
+    // ; chemin : la ligne de l'aperçu du champ 56 (décision 182 c), écrite au lancement
+    trame: { bits: new Uint16Array(N), entiers: new Int32Array(4), reels: new Float32Array(8), acte: new Int32Array(8), chemin: new Int32Array(PP_LARGEUR) },
     options: { fantome: null, carte: null },
     copie: { region: null },
-    morts: new Int32Array(N), chutes: new Int32Array(N),
+    morts: new Int32Array(N), chutes: new Int32Array(N), sauvees: new Int32Array(N),
     relieAvant: new Uint8Array(N), relie: new Uint8Array(N), ote: new Uint8Array(N), file: new Int32Array(N),
     graines: new Int32Array(N), distances: creerDistances(m.L, m.H), structures: [],
     phi0: Array.from({ length: m.K }, () => new Float64Array(N)),   // φ du lancement, tenu hors de la région (mode local)
@@ -94,7 +95,7 @@ function creerContexte(P) {
   c.poignee = {
     partie: P, jumelle: J, commande: null, mode: 'complet', statut: AUCUN, code: 0, refus: 0, cible: 0,
     tics: FANTOME.tics, joues: 0, milieu: false, fini: true, annule: false, moyenneTic: 0,
-    regionCellules: 0, region: c.region, nMorts: 0, nChutes: 0, humeur: 0,
+    regionCellules: 0, region: c.region, nMorts: 0, nChutes: 0, nSauvees: 0, humeur: 0,
     // `addition` : le pouls entier, avec l'acte ; `change` : ce que l'acte en change (moins le témoin), ce que la trame publie
     addition: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 }, change: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0 },
     temoin: 0, finTemoin: 0,   // tics joués par le témoin, et ceux qu'il joue (0 : sans commande)
@@ -229,7 +230,7 @@ function apercuActe(m, F, c, src) {
   if (F.refus !== 0) { F.acteReste = 0; return; }
   const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
   F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
-  F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décision 164 g) 0 S tant qu'il a faim, là où il marche
+  F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décisions 164 g et 197 a) 0 S pour l'ordre donné à un cœur affamé
   F.acteK2 = c.coeur + 1;   // (décision 96 d, lot I3) le cœur déplacé, rang + 1 ; 0 pour un refus prévu
 }
 
@@ -267,7 +268,7 @@ function suivreMarche(m, F) {
   if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0 || F.marche !== 0) return;
   const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
   if (H !== undefined && H.cellule === F.acteCible) F.marche = F.joues;
-  else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;
+  else if (H === undefined || H.deplacement.actif === 0) F.marche = -1;
   else if (F.joues >= FANTOME.marche) F.marche = FANTOME.marche;
 }
 
@@ -275,7 +276,7 @@ function suivreMarche(m, F) {
 function resteActe(m, F) {
   if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0) return;
   const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
-  F.acteReste = H !== undefined && H.deplacement.actif === 1 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
+  F.acteReste = H !== undefined && H.deplacement.actif !== 0 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
 }
 
 const mordDeja = org => { const I = org.etat.intentions; for (let a = 0; a < I.length; a++) if (I[a].type === TYPE_MORSURE) return true; return false; };
@@ -320,7 +321,7 @@ function refusDuJoueur(m, c) {
   return 0;
 }
 
-// (décision 182 c) la ligne de l'aperçu du champ 54 : le chemin que la commande vient de prendre dans la jumelle ; refusée pour son chemin, la raison et son détail
+// (décision 182 c) la ligne de l'aperçu du champ 56 : le chemin que la commande vient de prendre dans la jumelle ; refusée pour son chemin, la raison et son détail
 function cheminPoussee(m, c, refus, t) {
   t.fill(0);
   if (c === null || c.type !== 'pousser') return;
@@ -535,13 +536,15 @@ function figer(C) {
 function conclure(C, F) {
   const m = C.J.monde, proprio = m.proprio, tDelie = m.tDelie, avant = C.avant, vu = C.vu, delieAvant = C.delieAvant, N = C.N;
   const T = C.temoin, seul = F.finTemoin === 0 ? 0 : 1;   // seul : le témoin a joué
-  let nm = 0, nc = 0;
+  let nm = 0, nc = 0, ns = 0;
   for (let i = 0; i < N; i++) {
+    // (décision 194 f) ce que l'acte garde en vie : morte au pouls sans lui, vivante et encore reliée avec lui
+    if ((seul & T.mort[i]) !== 0 && vu[i] !== 0 && avant[i] !== 0 && proprio[i] === avant[i] && tDelie[i] < 0) C.sauvees[ns++] = i;
     if (vu[i] === 0 || avant[i] === 0 || (seul & (T.mort[i] | T.tombe[i] & (proprio[i] === avant[i] ? 1 : 0))) !== 0) continue;
     if (proprio[i] !== avant[i]) C.morts[nm++] = i;
     else if ((tDelie[i] >= 0 && delieAvant[i] === 0) || (C.direct[i] & 2) !== 0) C.chutes[nc++] = i;
   }
-  F.nMorts = nm; F.nChutes = nc;
+  F.nMorts = nm; F.nChutes = nc; F.nSauvees = ns;
   const t1 = C.trame.reels, t0 = C.termes0, f = FANTOME.tics / F.tics;
   termesS(m, C.termes1);
   const A = F.addition, t = C.termes1;
@@ -563,13 +566,13 @@ function conclure(C, F) {
  * `{ morts, chutes, addition : { revenu, entretien, pertes, echanges, surplus }, change, humeur }` (§ 3.3) : morts et chutes,
  * listes d'indices des cellules du joueur et des cellules révélées qui meurent et qui tombent ; l'addition du pouls
  * suivant de l'organisme 1 (S) ; l'effet sur l'Humeur. null tant que le fantôme n'est pas fini. (Décision 172 c, point 1) morts, chutes et
- * humeur : ce que l'acte change, moins le même pouls sans lui ; `change`, la même chose pour l'addition (sans commande : le pouls lui-même).
+ * humeur : ce que l'acte change, moins le même pouls sans lui ; `sauvees` (décision 194 f) : celles qui mourraient à ce pouls sans lui ; `change`, la même chose pour l'addition (sans commande : le pouls lui-même).
  */
 export function resultatFantome(F) {
   if (!F.fini || F.annule) return null;
   const C = contexte(F.partie);
   return {
-    morts: Array.from(C.morts.subarray(0, F.nMorts)), chutes: Array.from(C.chutes.subarray(0, F.nChutes)),
+    morts: Array.from(C.morts.subarray(0, F.nMorts)), chutes: Array.from(C.chutes.subarray(0, F.nChutes)), sauvees: Array.from(C.sauvees.subarray(0, F.nSauvees)),
     addition: { ...F.addition }, change: { ...F.change }, humeur: F.humeur,
   };
 }
@@ -622,6 +625,7 @@ export function ecrireFantome(P, F) {
     // (morts et chutes ne retiennent que les cellules vues : conclure)
     for (let a = 0; a < F.nMorts; a++) b[C.morts[a]] |= 1;
     for (let a = 0; a < F.nChutes; a++) b[C.chutes[a]] |= 2;
+    for (let a = 0; a < F.nSauvees; a++) b[C.sauvees[a]] |= FANTOME_SAUVEE;
     const A = F.change;
     e[0] = 0; e[1] = PRET; e[2] = 1000; e[3] = F.code;
     r[0] = A.revenu; r[1] = A.entretien; r[2] = A.pertes; r[3] = A.echanges; r[4] = A.surplus;

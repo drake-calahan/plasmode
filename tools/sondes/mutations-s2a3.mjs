@@ -72,7 +72,7 @@ const MUTATIONS = [
   ['P6', 'la pression sur un autre cœur presse', CE, 'M[a].org === id && M[a].coeur === h &&', 'M[a].org === id &&', presse],
   ['P7', 'la pression sur un autre organisme presse', CE, 'M[a].org === id && M[a].coeur === h &&', 'M[a].coeur === h &&', presse],
   ['P8', 'pressé sans faim, il ne paie pas', CE, 'if (!gratuit) { H.tresor[0] -=', 'if (!gratuit && !coeurPresse(monde, org, h)) { H.tresor[0] -=', presse],
-  ['P9', 'la faim du premier cœur dit le rythme de tous', CE, 'pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'pasGratuit(monde, org, org.etat.coeurs[0]) && !coeurPresse', presse],
+  ['P9', 'la faim du premier cœur dit le rythme de tous', CE, 'coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'coeurAffame(monde, org, org.etat.coeurs[0]) && !coeurPresse', presse],
   // les gardes du pas gratuit sans essai (contre-s1-2a3.md, m1)
   ['Z7', 'la faim lue au rythme de pasFaim, non du pouls', CE, 'per = P.periodePouls | 0;\n  return monde.tic % per !== per - 1 ? H.faim', 'per = P.pasFaim | 0;\n  return monde.tic % per !== per - 1 ? H.faim', faim],
   ['Z10', 'la gratuité lue sur la cellule d\'arrivée', CE, 'if (!gratuit) { H.tresor[0] -=', 'if (!pasGratuit(monde, org, { faim: H.faim, cellule: j })) { H.tresor[0] -=', faim],

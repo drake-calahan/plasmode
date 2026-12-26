@@ -9,6 +9,7 @@
 //   (7) la migration de faim attend la fin du déplacement ; un cœur ne change jamais de corps ;
 //   (164 g, décision 164 ; 191 a : dans tous les lieux, coeurFixe compris) tant que le cœur du joueur a faim (3 pouls : la condition de cette
 //       marche), les pas ordonnés sont gratuits, au rythme de cette marche (un pas par pasFaim) ; dès qu'il n'a plus faim, (3) et (4) reviennent ;
+//   (197 a, décision 197) l'ordre donné à un cœur affamé est gratuit jusqu'au bout : rassasié en route, il va d'un pas par seconde sans payer ;
 //   (165 e, décision 165) affamé et pressé par une rivale (sa ligne de merci, dès le premier pas de contact sous sa pression, ou le sort qu'elle
 //       annonce), le même pas reste gratuit et va d'un par seconde ; pressé sans faim, il paie ; la pression finie, le rythme de la marche revient ;
 //   (8) sur une scène en dédale fabriquée, sans deplacerCoeur, le cœur de départ reste dedans, même après l'auto-coupe
@@ -255,7 +256,7 @@ test('164 g : la faim est celle de la marche, comptée à la fin du pouls : au t
   assert.deepEqual(unPas(ordonne({ faim: 5, tresor: 0, tic: 59, seuil: JAMAIS })), ATTEND, 'le même, sans trésor');
 });
 
-test('164 g : la partie entière : un cœur affamé sans trésor suit l\'ordre, un pas tous les 60 tics, cause « commande », jamais un pas de faim de plus au même tic ; l\'ordre fini, il choisit seul comme avant ; rassasié en route, il paie', () => {
+test('164 g : la partie entière : un cœur affamé sans trésor suit l\'ordre, un pas tous les 60 tics, cause « commande », jamais un pas de faim de plus au même tic ; l\'ordre fini, il choisit seul comme avant ; rassasié en route, il ne paie pas (197 a)', () => {
   const { monde, org, H } = scene(), L = monde.L; org.P.faimCoeur = TOUJOURS; org.P.prelevement[0] = 0; H.faim = 3; H.tresor[0] = 0;
   const cible = H.cellule + 3 * 1, d = distanceCorps(monde, org, H.cellule, cible); assert.equal(d, 3);
   soumettre(monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: cible % L, y: Math.floor(cible / L) });
@@ -269,7 +270,8 @@ test('164 g : la partie entière : un cœur affamé sans trésor suit l\'ordre, 
   assert.equal(new Set(vus.map(v => v[0])).size, vus.length, `un pas par tic au plus : ${JSON.stringify(vus)}`);
   assert.ok(vus.slice(3).every(([t, c]) => c === 'faim' && t % 60 === 59) && vus.length > 3, `puis la marche de faim : ${JSON.stringify(vus)}`);
   assert.equal(H.tresor[0], 0); assert.ok(brule.every(b => b < 2), 'aucun prix aux Pertes');
-  // rassasié en route : le même ordre, la faim finie après le premier pas : un pas par seconde, 2 S le pas
+  // rassasié en route : le même ordre, la faim finie après le premier pas : un pas par seconde, et toujours gratuit (refondu à la décision 197 a, qui corrige 164 g :
+  // un ordre vaut le prix annoncé quand on le donne ; forme d'avant : « [[59, 'commande', 0], [119, 'commande', 2], [129, 'commande', 2]] », 2 S le pas dès la faim finie)
   const b = scene(); b.org.P.faimCoeur = TOUJOURS; b.org.P.prelevement[0] = 0; b.H.faim = 3; b.H.tresor[0] = 10; const pas = [];
   soumettre(b.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: cible % L, y: Math.floor(cible / L) });
   for (let t = 0; t < 200; t++) {
@@ -277,7 +279,28 @@ test('164 g : la partie entière : un cœur affamé sans trésor suit l\'ordre, 
     for (const e of b.monde.evenements.slice(e0)) if (e.type === 'coeurDeplace' && e.org === 1) pas.push([e.tic, e.cause, a - b.H.tresor[0]]);
     if (pas.length === 1) b.org.P.faimCoeur = JAMAIS;
   }
-  assert.deepEqual(pas, [[59, 'commande', 0], [119, 'commande', 2], [129, 'commande', 2]]);
+  assert.deepEqual(pas, [[59, 'commande', 0], [119, 'commande', 0], [129, 'commande', 0]]);
+});
+
+test('197 (a) : un ordre garde le prix de son instant : donné affamé, gratuit jusqu\'au bout, Trésor vide ou plein ; un autre ordre se juge de nouveau ; donné sans faim, il se paie, sauf les pas que la faim rend gratuits', () => {
+  const partir = (faim, tresor) => { const r = scene(); r.org.P.faimCoeur = JAMAIS; r.H.faim = faim; r.H.tresor[0] = tresor; r.org.P.prelevement[0] = 0; return r; };
+  const envoyer = (r, x) => { soumettre(r.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x, y: 8 }); avancer(r.monde); };
+  // (la faim finit au tic 59 : le premier pas, au tic 59, la quitte déjà)
+  for (const tresor of [0, 100]) {
+    const r = partir(3, tresor); envoyer(r, 19); const t0 = r.H.tresor[0];
+    for (let t = 0; t < 180 && r.H.deplacement.actif !== 0; t++) avancer(r.monde);
+    assert.deepEqual([r.H.cellule, r.H.tresor[0], r.H.faim], [8 * r.monde.L + 19, t0, 0], `Trésor ${tresor} : onze pas, arrivé, rien de payé`);
+  }
+  // le même cœur, rassasié en route, renvoyé ailleurs : ce nouvel ordre se paie
+  const b = partir(3, 100); envoyer(b, 19); while (b.monde.tic < 75) avancer(b.monde);
+  assert.equal(b.H.faim, 0); envoyer(b, 8); const t1 = b.H.tresor[0], c1 = b.H.cellule; while (b.monde.tic < 90) avancer(b.monde);
+  assert.ok(b.H.cellule !== c1 && t1 - b.H.tresor[0] >= 2, `le second ordre : ${t1 - b.H.tresor[0]} S`);
+  // une rivale envoie son cœur affamé : elle paie toujours (164 g)
+  const { monde } = scene(), autre = creerCorps(monde, { nom: 'autre' }), L = monde.L;
+  for (let x = 21; x < 28; x++) { monde.mur[13 * L + x] = 0; assert.ok(naitre(monde, autre, 13 * L + x, 1)); }
+  COEUR.placerCoeur(monde, autre, 13 * L + 27); const A = autre.etat.coeurs[0]; autre.P.faimCoeur = TOUJOURS; A.faim = 5; A.tresor[0] = 5;
+  soumettre(monde, { type: 'deplacerCoeur', org: 2, coeur: 0, x: 22, y: 13 }); avancer(monde); A.tresor[0] = 5; monde.tic = 9;
+  assert.deepEqual(unPas({ monde, org: autre, H: A }), PAYE);
 });
 
 test('164 g : arrivé par un pas gratuit, le cœur n\'en fait pas un second au même tic, même quand la nourriture est ailleurs : la marche de faim reprend au pouls suivant', () => {
