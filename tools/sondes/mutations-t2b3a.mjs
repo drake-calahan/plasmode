@@ -51,7 +51,7 @@ const MUTATIONS = [
   ['B1', 'un gain positif dit toujours que le corps grandit', GA, 'a.net > NEUTRE) return n > 0 ?', 'a.net > NEUTRE) return true ?', dits],
   ['B2', 'le corps garde du sucre même quand son tissu en prend plus', GA, 'sucre > NEUTRE && sucre > m ?', 'sucre > NEUTRE ?', dits],
   ['B3', 'il n\'épaissit jamais', GA, ' : m > 0 ? etatGain(E.epaissit) :', ' :', dits],
-  ['B4', 'il tient quand ses Trésors prennent plus que le gain', GA, 'm < -NEUTRE ? etatGain(E.maigrit, Math.min(0, n)) :', '', dits],
+  ['B4', 'il tient quand ses Trésors prennent plus que le gain', GA, 'm < -NEUTRE || (n < 0 && m < 0) ? etatGain(E.maigrit, Math.min(0, n)) :', '', dits],
   ['B5', 'le Trésor du second cœur passe pour du sucre gardé', GA, 'a.net - m - (a.tresors - b.tresors)', 'a.net - m - (a.tresor - b.tresor)', dits],
   ['B6', 'il ne puise jamais dans son sucre', GA, 'sucre < -NEUTRE && sucre < m ? etatGain(E.puise) :', '', dits],
   ['B7', 'au premier pouls, il a grandi de tout son corps', GA, 'if (b.p !== a.p - 1 || !a.bon) return', 'if (!a.bon) return', dits],
@@ -65,6 +65,7 @@ const MUTATIONS = [
   ['B15', 'au pouls du scalpel, « tes S gagnés restent dans ton corps »', GA, 'if (suite && !a.frappe && a.s', 'if (suite && a.s', dits],
   ['B16', 'un prélèvement compte pour toujours', GA, 'phi = 0; frappe = false; fonte', 'phi = 0; fonte', dits],
   ['B17', 'au pouls du scalpel, le corps ne fait que grandir ou maigrir', GA, 'etatGain(E.grandit, n) : etatGain(E.epaissit)) : etatGain(m < -NEUTRE ? E.maigrit : E.tient)', 'etatGain(E.grandit, n) : etatGain(E.tient)) : etatGain(E.maigrit)', dits],
+  ['B18', 'il tient avec des cellules de moins', GA, 'm < -NEUTRE || (n < 0 && m < 0) ?', 'm < -NEUTRE ?', dits],
   // C : la ligne du Trésor (194 a)
   ['C1', 'il faut 2 S pour qu\'il monte', GA, 'TRESOR_BOUGE = 0.25', 'TRESOR_BOUGE = 2', dits],
   ['C2', 'il baisse quand il monte', GA, 'd >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse', 'd >= TRESOR_BOUGE ? SENS_TRESOR.baisse : d <= -TRESOR_BOUGE ? SENS_TRESOR.monte', dits],
@@ -223,8 +224,8 @@ const MUTATIONS = [
   ['P47', 'écrit « Ton cœur a payé , () »', TG, '() => \'Ton cœur s\\\'est déplacé\', ()', '() => \'Ton cœur a payé\', ()', dits],
   ['P48', 'écrit « Cellules mortes »', TG, '() => \'Cellules isolées mortes\'', '() => \'Cellules mortes\'', dits],
   ['P49', 'écrit « Second cœur perdu »', TG, '() => \'Second cœur fondu\'', '() => \'Second cœur perdu\'', dits],
-  ['P50', 'écrit « te nourrit : c.part S »', TG, 'te nourrit : + ${c.part} S`', 'te nourrit : ${c.part} S`', dits],
-  ['P51', 'écrit « : 9 S », sans dire que c\'est de moins', TG, '(c)} : ${N} ${c.part} S`', '(c)} : ${c.part} S`', dits],
+  ['P50', 'écrit « te nourrit : c.part S »', TG, 'te nourrit : +\\u00a0${c.part}\\u00a0S`', 'te nourrit : ${c.part} S`', dits],
+  ['P51', 'écrit « : 9 S », sans dire que c\'est de moins', TG, '(c)} : ${N}\\u00a0${c.part}\\u00a0S`', '(c)} : ${c.part} S`', dits],
   ['P52', 'écrit « Ton corps le recoud. »', TG, '\'Pose un Appel dessus : ton corps le recoud.\'', '\'Ton corps le recoud.\'', dits],
   ['P53', 'écrit « est vide , Attends. »', TG, 'est vide`, \'Pose un Appel sur un autre flocon.\'', 'est vide`, \'Attends.\'', dits],
   ['P54', 'écrit « est coupé de ton cœur , Tes cellules y sont. »', TG, 'est coupé de ton cœur`, `Tes cellules y sont, mais rien ne te revient.', 'est coupé de ton cœur`, `Tes cellules y sont.', dits],
@@ -302,6 +303,7 @@ const MUTATIONS = [
   ['P126', 'écrit « gene: carte »', TG, 'gene: \'carte exprimée\'', 'gene: \'carte\'', dits],
   ['P127', 'écrit « coeurMort: cœur mort »', TG, 'coeurMort: \'Trésor d\\\'un cœur mort\'', 'coeurMort: \'cœur mort\'', dits],
   ['P128', 'écrit « autre: arrondi »', TG, 'autre: \'autres pertes\'', 'autre: \'arrondi\'', dits],
+  ['P129', 'le signe et son nombre se séparent au bout d\'une ligne', TG, '(c)} : ${N}\\u00a0${c.part}\\u00a0S`', '(c)} : ${N} ${c.part} S`', dits],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
