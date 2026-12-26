@@ -50,7 +50,8 @@ export function mesurerVerite(plan, graine) {
         if (p.fin === 'perdue' && p.cause === 'flocon' && !(q !== undefined && q.flocon === 0)) dire('flocon ?', p);
       }
     }
-    for (const h of M.nes) if (!m.organismes[h.org].etat.coeurs.some(c => c.provisoire === 1 && c.cellule === h.y * L + h.x)) dire('aucun second cœur ici', { ...h, tic: 0 });
+    // (« second », « il ne nourrit que cette part » : tant que son vrai cœur vit ; après, la merci se compte sur lui)
+    for (const h of M.nes) { const C = m.organismes[h.org].etat.coeurs; if (!C.some(c => c.provisoire === 1 && c.cellule === h.y * L + h.x)) dire('aucun second cœur ici', { ...h, tic: 0 }); else if (!C.some(c => c.provisoire !== 1 && c.cellule >= 0)) dire('son dernier cœur', { ...h, tic: 0 }); }
     for (const b of M.butes) if (b.t0 === t) { butees++; if (![JOUEUR, AZUR].some(o => m.organismes[o]?.etat.coeurs.some(c => c.cellule === b.y * L + b.x))) dire('aucun cœur ici', { ...b, org: 0, tic: 0 }); }
     for (const d of [...M.restes.filter(o => o.compte), ...M.coeurs.filter(o => o.second)]) { const k = d.texte.replaceAll('\u00a0', ' ').replace(/\d+/g, 'N'); mots[k] = (mots[k] ?? 0) + 1; }
     for (const n of naissances) if (n.avance === undefined) {

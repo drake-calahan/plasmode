@@ -453,7 +453,7 @@ export const POUSSEE_CADENCE = 4, POUSSEE_CELLULES = 15, POUSSEE_CELLULES_MIN = 
 export const PP_EPINGLE = 0, PP_N = 1, PP_FAITES = 2, PP_PRIX = 3, PP_PAYE = 4, PP_FIN = 5, PP_RAISON = 6, PP_DETAIL = 7, PP_PREMIER = 8, PP_CELLULES = 22, PP_LARGEUR = 30, PP_LIGNES = 2, PP_APERCU = 1;
 /**
  * Champ 58, `seconds` (décision 203 d du J3), 8 lignes : les parts d'un corps coupées de leur cœur à qui la règle promet un second cœur (coeur.js, `partsPromises`), puis les seconds
- * cœurs nés des rivales (ceux du joueur sont au champ 11). Organisme (SC_ORG, 0 : ligne vide), état (SC_ETAT, ETATS_SECOND), place (SC_X, SC_Y : où il naîtra, ou bat), tic où il naîtra
+ * cœurs nés des rivales, tant qu'elles en ont un vrai (ceux du joueur sont au champ 11). Organisme (SC_ORG, 0 : ligne vide), état (SC_ETAT, ETATS_SECOND), place (SC_X, SC_Y : où il naîtra, ou bat), tic où il naîtra
  * si rien ne change (SC_TIC), cellules de la part (SC_CELLULES), 1 si le joueur les voit toutes (SC_ENTIERE), 1 si une coupe l'a détachée (SC_COUPEE ; 0 : elle s'est usée ou rompue).
  * D'une rivale, rien que le joueur ne voie : une part sans une cellule révélée n'a pas de ligne, SC_CELLULES ne compte que les révélées, et la place est la révélée la plus proche.
  */
