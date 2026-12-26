@@ -31,8 +31,8 @@ function commander(m, c) { const e0 = m.evenements.length; soumettre(m, { org: 1
 const rendues = m => { const r = []; for (let i = 0; i < m.N; i++) if (m.rendue[i]) r.push(i); return r; };
 // un tronc du cœur (20, 28) à (60, 28), un bras vers le sud depuis (40, 28), sa motte de neuf cellules au bout
 const TRONC = [[20, 28], ...segment(21, 28, 60, 28)], BRAS = [...segment(40, 29, 40, 46), ...segment(39, 47, 41, 47), ...segment(39, 48, 41, 48), ...segment(39, 49, 41, 49)];
-function scene({ corps = [...TRONC, ...BRAS], flocons = [[60, 28, true]], coeurs = [] } = {}) {
-  const s = petiteScene({ L: 90, H: 70, murs: [] }), m = s.monde, org = s.org, nums = flocons.map(([x, y]) => poserGisement(m, { k: 0, x, y, rayon: 2, quantite: 40, richesse: 1, odorat: 6 }));
+function scene({ corps = [...TRONC, ...BRAS], flocons = [[60, 28, true]], coeurs = [], murs = [] } = {}) {
+  const s = petiteScene({ L: 90, H: 70, murs }), m = s.monde, org = s.org, nums = flocons.map(([x, y]) => poserGisement(m, { k: 0, x, y, rayon: 2, quantite: 40, richesse: 1, odorat: 6 }));
   poser(m, org, corps); coeurEn(m, org, ...corps[0]); for (const c of coeurs) coeurEn(m, org, ...c); composerCorps(m, org);
   for (let i = 0; i < m.N; i++) org.revele[i] = 1;
   nums.forEach((g, k) => { m.etat.gisementsReveles[g] |= 1; if (!flocons[k][2]) { m.etat.gisements[g].reste = 0; for (let i = 0; i < m.N; i++) if (m.gisement[i] === g) m.reserve[0][i] = 0; } });
@@ -65,6 +65,22 @@ test('T2b-1b, 5 : un bras qui mène à un flocon où il reste à manger, à une 
   // son autre bras, et ce qu'il a déjà poussé du passage, mènent au passage ; sans l'ordre, les mêmes cellules se rentrent
   refuse(r, [56, 38], 'l\'autre bout du Relier'); const t = r.org.etat.intentions[0], pousse = t.chemin.slice(1, -1).slice(0, 7); poser(r.monde, r.org, pousse.map(i => [i % r.monde.L, Math.floor(i / r.monde.L)])); composerCorps(r.monde, r.org);
   refuse(r, [pousse[6] % r.monde.L, Math.floor(pousse[6] / r.monde.L)], 'le passage'); commander(r.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(r.monde, { type: 'rendre', x: 56, y: 38 }).map(q => q.type), ['retracte']);
+});
+
+// (à La lampe, graines 12 et 14, un bras rentré au début de sa Poussée : une cellule naissait encore à son bout, quatre tics après l'ordre, et se retrouvait seule
+// cent tics plus tard ; l'épingle était plus près d'un autre bras à vol d'oiseau, pas en pas)
+test('T2b-1b, 5 : un bras que ta Poussée allonge mène quelque part, même si son épingle est plus près d\'un autre bras ; la Poussée finie, il se rentre ; l\'écran le voit pareil', () => {
+  const s = scene({ murs: segment(42, 31, 80, 31) }), m = s.monde, H = s.org.etat.coeurs[0]; H.tresor[0] = 30;
+  commander(m, { type: 'appeler', x: 54, y: 34, typeAppel: 'etendue' }); assert.deepEqual(commander(m, { type: 'pousser', epingle: 1 }).map(e => e.type), ['poussee']);
+  const p = m.etatJ2.poussees.find(q => q.org === 1), dela = p.chemin[0]; assert.ok([...m.voisin.slice(0, 8)].some(d => BRAS.some(c => s.i(c) === dela + d)), 'la Poussée part de ce bras');
+  assert.deepEqual([commander(m, { type: 'rendre', x: 40, y: 31 }).map(e => e.code), rendues(m).length], [[18], 0]);
+  // plus bas que sa pointe, le même bras ne mène à rien
+  const bas = scene({ murs: segment(42, 31, 80, 31) }); bas.org.etat.coeurs[0].tresor[0] = 30; commander(bas.monde, { type: 'appeler', x: 54, y: 34, typeAppel: 'etendue' }); commander(bas.monde, { type: 'pousser', epingle: 1 });
+  commander(bas.monde, { type: 'rendre', x: 40, y: 45 }); const r = rendues(bas.monde); assert.ok(r.length > 10 && r.length < BRAS.length - 3 && r.every(i => Math.floor(i / 90) > 33), `${r.length}`);
+  m.tic = p.fin; assert.deepEqual(commander(m, { type: 'rendre', x: 40, y: 31 }).map(e => e.type), ['retracte']);
+  // l'écran : le chemin de la Poussée dans la trame (champ 54), sa prochaine cellule touche le bras
+  const suite = [[66, 70], [67, 70], [68, 70]].map(([x, y]) => y * 104 + x), vue = (n, faites) => banc({ notions: TOUT, monde: monde({ s1: { cheminsPoussee: [[1, n, faites, 750, 0, 60, 0, 0, ...suite]] } }) });
+  const v = vue(3, 0); v.clic([64, 60]); assert.equal(resume(v), 'repos'); const f = vue(3, 3); f.clic([64, 60]); assert.equal(resume(f), 'feuille branche', 'le chemin est fait'); const z = vue(0, 0); z.clic([64, 60]); assert.equal(resume(z), 'feuille branche');
 });
 
 test('T2b-1b, 5 : la fourche — un bras mort sur un bras qui sert ne prend que lui ; deux bouts morts d\'un même bras partent ensemble ; une boucle, le tronc, une part détachée, le sol, un moignon : 18', () => {
