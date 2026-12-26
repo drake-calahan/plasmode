@@ -96,7 +96,7 @@ export function essayer(nom, k, graine, sans = [], { duree = DUREE, voir = null 
     s.c = c; s.S = mieux < 0 ? null : tendre(m, F, de, mieux); s.reste = mieux < 0 ? LOIN : de[mieux]; s.entier ??= s.reste;
   }
   const finDernier = Math.max(...ordres.map(o => o[0])) + duree;
-  while (m.tic < finDernier && (suivis.length < ordres.length || suivis.some(s => !s.fini))) {
+  while (m.tic < finDernier && (suivis.length < ordres.length || suivis.some(s => !s.fini || s.attend))) {
     for (const v of sans) VOLETS[v](m);
     rangs.set(m.organismes[1].epingleDe); for (let i = 0; i < m.N; i++) avant[i] = m.proprio[i];
     const poses = ordres.map((o, r) => r).filter(r => ordres[r][0] === m.tic), epingles = m.organismes[1].etat.intentions.map(e => e.n);
@@ -134,19 +134,21 @@ export function essayer(nom, k, graine, sans = [], { duree = DUREE, voir = null 
       }
     }
     if (voir) voir(m, suivis);
+    // (après le contact : le flocon est pris, et l'épingle part)
+    for (const s of suivis) if (s.attend) { if (m.evenements.some(e => e.type === 'intentionAtteinte' && e.epingle === s.n && e.org === 1)) { s.attend = false; s.pris = (m.tic - s.t0) / 10; } else if (m.tic - s.t0 >= duree || !liste.some(e => e.n === s.n)) s.attend = false; }
     for (const s of suivis) {
       if (s.fini) continue;
       if (s.contact !== undefined) {
         // le bras, dans le corps, du corps du tic de l'ordre à la cellule du contact ; la lignée, de mère en fille
         s.bras = dansLeCorps(m, s.contact, s.corps);
         let l = 0, i = s.contact, garde = 0; while (i >= 0 && !s.corps.has(i) && garde++ < 2000) { const q = mere[i]; if (q < 0) break; l += X(m, i) !== X(m, q) && Y(m, i) !== Y(m, q) ? DIAGONALE : PAS; i = q; }
-        s.lignee = l; s.fini = true;
+        s.lignee = l; s.fini = true; s.attend = true;
       } else if (m.tic - s.t0 >= duree) s.fini = true;
       else if (!liste.some(e => e.n === s.n)) { s.fini = true; s.tombe = (m.tic - s.t0) / 10; }
     }
   }
   return suivis.filter(s => s.r >= juge).map(s => ({ cas: nom, k, flocon: s.f, graine, sans: sans.join('+') || undefined, refus: s.refus, passage: s.passage === undefined ? null : s.passage / PAS, bras: s.bras == null ? null : s.bras / PAS,
-    ratio: s.bras == null ? null : s.bras / s.passage, ratioLignee: s.contact === undefined ? null : s.lignee / s.passage, contact: s.tContact ?? null, tombe: s.tombe, nees: s.nees, loin: s.loin, ecart: Math.round(s.ecart * 10) / 10, depasse: Math.round(s.depasse * 10) / 10, debut: s.debut, tDebut: s.tDebut }));
+    ratio: s.bras == null ? null : s.bras / s.passage, ratioLignee: s.contact === undefined ? null : s.lignee / s.passage, contact: s.tContact ?? null, pris: s.pris > 0 ? s.pris : null, tombe: s.tombe, nees: s.nees, loin: s.loin, ecart: Math.round(s.ecart * 10) / 10, depasse: Math.round(s.depasse * 10) / 10, debut: s.debut, tDebut: s.tDebut }));
 }
 const rang = (l, p) => { const s = l.filter(x => x !== null).sort((a, b) => a - b); return s.length === 0 ? null : s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]; };
 /** Le résumé d'une liste de lignes : 199-2 et 199-3, le temps du contact, les écarts. */
