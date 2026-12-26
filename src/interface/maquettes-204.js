@@ -115,11 +115,12 @@ export function creerMaquette({ document, apres, genre = '' }) {
     tracer(6, NOIR); for (const o of dents) { dent(o); ctx.strokeStyle = NOIR; ctx.lineWidth = 4 * e; ctx.stroke(); } for (const o of dents) { dent(o); ctx.fillStyle = o[3]; ctx.fill(); } tracer(2.2, BLANC);
     return { mieux, azur };
   }
-  // la première cellule qui tombe, de chaque côté : un petit cadran (A) ou son chiffre (B), à côté du front, jamais dessus
-  const secondes = i => (vue.contact[i] - 1) * POULS / 10 + (POULS - vue.tic % POULS) / 10;
+  // la première cellule qui tombe, de chaque côté : un petit cadran (A) ou son chiffre (B), à côté du front, jamais dessus. La trame dit « dans N pouls », arrondi au-dessus :
+  // l'écran ne sait donc que « moins de 6 s », « moins de 12 s », « moins de 18 s », et n'écrit rien de plus précis
+  const secondes = i => vue.contact[i] * POULS / 10;
   function chute(i, couleur, azur) {
-    if (i < 0) return; const x = i % vue.W, q = ecran(x, (i - x) / vue.W), s = secondes(i); if (s > 18) return; const l = (mode === 'B' ? 40 : 20) * e, h = 20 * e, o = calerBoite(q, l, h); if (o === null) return; fil(q, o, h / 2, couleur);
-    if (mode === 'B') { ecusson(`${Math.ceil(s)} s`, o.x, o.y, couleur, azur); return; }
+    if (i < 0) return; const x = i % vue.W, q = ecran(x, (i - x) / vue.W), s = secondes(i); if (s > 18) return; const l = (mode === 'B' ? 52 : 20) * e, h = 20 * e, o = calerBoite(q, l, h); if (o === null) return; fil(q, o, h / 2, couleur);
+    if (mode === 'B') { ecusson(`< ${s} s`, o.x, o.y, couleur, azur); return; }
     dessins.push(() => { const r = 7 * e, tour = q => { ctx.beginPath(); if (azur) { ctx.moveTo(o.x, o.y - 1.3 * q); ctx.lineTo(o.x + 1.3 * q, o.y); ctx.lineTo(o.x, o.y + 1.3 * q); ctx.lineTo(o.x - 1.3 * q, o.y); ctx.closePath(); } else ctx.arc(o.x, o.y, q, 0, TAU); };
     ctx.setLineDash([]); tour(r + 2 * e); ctx.fillStyle = NOIR; ctx.fill(); tour(r + 1 * e); ctx.strokeStyle = couleur; ctx.lineWidth = 1.5 * e; ctx.stroke(); ctx.fillStyle = couleur; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.arc(o.x, o.y, r * 0.72, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, s / 18)); ctx.closePath(); ctx.fill(); });
   }
