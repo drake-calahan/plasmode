@@ -1,0 +1,1 @@
+for g in $(seq 21 30); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/sondes/carte-204.mjs --plans vivres --graines {}-{} --json > out/i-vivres-{}.txt'; cat out/i-vivres-*.txt > out/c-carte-vivres-21-$(cat essais/nom).jsonl
