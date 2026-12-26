@@ -99,7 +99,7 @@ export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', dur
   };
   const decider = joueur === 'ecran' ? null : joueur === 'inerte' ? (o, sortie) => { sortie.length = 0; return 0; } : creerNaifContact({ variante: joueur === 'naifContact' ? 'contact' : 'etiquette', tenir: joueur === 'naifTenir' }).decider;
   const p = partieEcranJ2('contact', graine, { profil, duree, decider, suivre, source: lieu });
-  return { graine, joueur, profil, ...r, issue: p.issue, ticGagne: p.ticGagne, soumises: p.soumises, manques: p.manques, cellules: p.cellules, temps: p.temps };
+  return { graine, joueur, profil, ...r, issue: p.issue, ticGagne: p.ticGagne, avancement: +p.avancement.toFixed(3), soumises: p.soumises, manques: p.manques, cellules: p.cellules, temps: p.temps };
 }
 
 const mediane = (L, c) => { const v = L.map(l => l[c]).sort((a, b) => a - b); return v.length ? v[(v.length - 1) >> 1] : null; };

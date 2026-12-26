@@ -33,19 +33,20 @@ test('fumée : tools/sondes/mutations-s2f.mjs porte la durée (A), la marche ord
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s2f.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  const ids = [...suite('A', 9), ...suite('B', 9), ...suite('C', 4), ...suite('D', 4), ...suite('E', 4), ...suite('F', 9), ...suite('R', 6), ...suite('Q', 11)];
+  const ids = [...suite('A', 9), ...suite('B', 9), ...suite('C', 4), ...suite('D', 4), ...suite('E', 4), ...suite('F', 9), ...suite('R', 6), ...suite('Q', 13)];
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2f.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const releve = lire('../docs/v2/s1/releves/s2f-mutations.jsonl');
   assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set(ids));
 });
-test('fumée : tools/sondes/cout-melee.mjs (décision 189 e) reprend une scène de Premier contact dans une copie et y mesure chaque tic, puis la page ; le bilan compare les médianes des essais', async () => {
-  const { bilan, mesurer } = await import('../tools/sondes/cout-melee.mjs'), J = await import('../src/jeu/partie.js'), { lireLieu } = await import('../tools/automates/scriptes.mjs');
+test('fumée : tools/sondes/cout-melee.mjs (décision 189 e) reprend une scène de Premier contact dans deux copies et y mesure chaque tic à tour de rôle, puis la page ; le bilan donne la médiane des rapports et ses bornes', async () => {
+  const { bilan, mesurer } = await import('../tools/sondes/cout-melee.mjs'), J = await import('../src/jeu/partie.js'), { lireLieu } = await import('../tools/automates/scriptes.mjs'), ici = fileURLToPath(new URL('..', import.meta.url));
   const lieu = lireLieu('contact'), P = J.creerPartie(lieu, { graine: 1 }); J.avancerPartie(P, 30);
-  const r = await mesurer(fileURLToPath(new URL('..', import.meta.url)), { lieu, instantane: J.instantanePartie(P) }, 12, 0);
-  assert.equal(r.tics, 12); assert.ok(r.tic.mediane > 0 && r.lecture.mediane > 0 && r.somme.mediane >= r.tic.mediane && r.cellules[0] > 0, JSON.stringify(r));
-  const x = (version, tic) => ({ version, tic: { mediane: tic }, lecture: { mediane: 1 }, somme: { mediane: tic + 1 } }), b = bilan([x('avant', 1), x('apres', 3), x('apres', 1.2), x('avant', 2), x('avant', 4), x('apres', 2.2)]);
-  assert.deepEqual(b.tic, { avant: 2, de: [1, 4], apres: 2.2, a: [1.2, 3], rapport: 1.1 }); assert.equal(b.lecture.rapport, 1);
+  const r = await mesurer([ici, ici], { lieu, instantane: J.instantanePartie(P) }, 12, 0);
+  for (const c of [r.avant, r.apres]) assert.ok(c.tics === 12 && c.tic.mediane > 0 && c.lecture.mediane > 0 && c.somme.mediane >= c.tic.mediane && c.cellules[0] > 0, JSON.stringify(c));
+  assert.deepEqual(r.avant.cellules, r.apres.cellules);
+  const x = (a, b) => { const q = m => ({ tic: { mediane: m }, lecture: { mediane: 1 }, somme: { mediane: m + 1 } }); return { avant: q(a), apres: q(b), rapport: { tic: b / a, lecture: 1, somme: 1 } }; };
+  assert.deepEqual(bilan([x(1, 3), x(2, 2.2), x(4, 4)]).tic, { avant: 2, apres: 3, rapport: 1.1, de: [1, 3] });
 });
 // (186 g) 163-1 comptait les Morsures : sous 172 (b), un glisser douteux ouvre une feuille, et 96, 98, 93 Morsures sur 100 disaient l'écran en faute là où il demandait
 test('186-3, fumée de viser-163.mjs, VISER=points : un glisser relâché sur la peau d\'Azur tient s\'il donne ce que le ruban disait, ou la feuille des deux ordres ; un Appel, posé ou demandé, ne tient jamais', async () => {

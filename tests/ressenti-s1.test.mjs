@@ -390,7 +390,8 @@ test('S1-02, § 3.3 point 7 : un glyphe permanent par site, « 7 sur 10 » puis 
 test('S1 § 3.4 : les réécritures retenues', () => {
   assert.equal(T2.LIGNES_DEPLACER.horsCorps, 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.');
   assert.equal(T2.LIGNES_ISSUE.dedale.plusDeCoeur, 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.');
-  assert.equal(T1.menaceVigilance(8), 'Le laborantin t\'observe : 8 (au-delà de 6, il agit).');
+  // (refondu à la tâche S1-2d, décision 189 : à 6 points, il agit ; forme d'avant : « (au-delà de 6, il agit) »)
+  assert.equal(T1.menaceVigilance(8), 'Le laborantin t\'observe : 8 (dès 6, il agit).');
   assert.equal(T1.OBJECTIFS_PANNEAU.tenir.but, '1. Trouve le flocon caché (la Curiosité aide).');
   // (refondu au lot S1-1f, décision 154 h ; forme d'avant : « '2. Après la lampe, tiens le flocon riche 0:30.' »)
   assert.equal(T1.OBJECTIFS_PANNEAU.tenir.condition, '2. Après la lampe, tiens le flocon riche.');

@@ -732,9 +732,11 @@ export function marqueurMenace(vue, datees = AUCUNE) {
     const reste = Math.max(0, a.effet - vue.tic), t = reste > 0 ? titreRaidPrevu(a.souche, reste) : titreRaidPossible(a.souche);
     return { genre: 'raid', texte: t, mot: MOT_MENACE, titre: t, ligne: LIGNE_RAID_PREVU, reste, prevue: true };
   }
+  // (S1-2d, décision 189) `vigilance`, au champ 26, est celle du départ du lieu : elle dit s'il t'observe ici, pas où il en est ; ses points d'aujourd'hui
+  // sont `points`. Forme d'avant : la vigilance du départ, « 8 » jusqu'à la fin de La lampe, même après un relevé à 5 où il n'agit pas
   if (!(o.vigilance > 0)) return null;
-  const t = menaceVigilance(o.vigilance);
-  return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0, court: vigilanceCourte(o.vigilance) };
+  const t = menaceVigilance(o.points);
+  return { genre: 'vigilance', texte: t, mot: MOT_MENACE, titre: t, ligne: '', reste: 0, court: vigilanceCourte(o.points) };
 }
 const travailMenace = {}, travailObjectif = {}, travailRaid = {};
 // (lot V1, décision 148 b) la merci la plus proche de sa fin d'un cœur d'une rivale envers le joueur, en panneau Menace (la

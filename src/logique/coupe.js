@@ -132,24 +132,18 @@ function effacerBorne(T) { const n = T.bCompte[0], tou = T.bTouchees, dist = T.b
 function pointDe(monde, x, y) { return typeof x === 'number' && typeof y === 'number' && x >= 0 && y >= 0 && x <= monde.L - 1 && y <= monde.H - 1; }
 
 /**
- * La case i est-elle à ≤ 2 cellules (distance du § 0, COUPE.acceptation = 10) d'une cellule vivante de o ? À cette portée, la recherche bornée du § 0 n'a que trois
- * chemins : un pas droit (5), un pas en diagonale entre deux coins ouverts (7), deux pas droits par une case libre (10). (Décision 189 e : ils se lisent ici sur les
- * voisines, avec la même réponse case par case ; forme d'avant : chercherBorne depuis i, et la trame, qui juge à chaque tic toutes les cases autour du corps
- * du joueur, champ 53, y passait un quart de milliseconde en mêlée.)
+ * La case i est-elle à ≤ 2 cellules (distance du § 0, COUPE.acceptation = 10) d'une cellule vivante de o ? À cette portée, la recherche bornée du § 0 ne trouve que
+ * ce que trouvent deux pas droits, le second depuis une case libre : un pas en diagonale (7) veut ses deux coins ouverts, et passe donc aussi par l'un d'eux (10).
+ * (Décision 189 e : la réponse se lit ici sur les voisines, la même case par case ; forme d'avant : chercherBorne depuis i, et la trame, qui juge à chaque tic
+ * toutes les cases autour du corps du joueur, champ 53, y passait un quart de milliseconde en mêlée.)
  */
 function boutPres(monde, o, i) {
-  const { voisin, pasX, pasY, mur, proprio } = monde, N = proprio.length;
+  const { voisin, mur, proprio } = monde, N = proprio.length;
   if (proprio[i] === o) return true;
-  for (let d = 0; d < 8; d++) {
+  for (let d = 0; d < 4; d++) {
     const j = i + voisin[d]; if (j < 0 || j >= N || mur[j]) continue;
-    const pj = proprio[j]; if (pj !== 0 && pj !== o) continue;
-    if (d >= 4) {
-      if (pj === 0) continue;
-      const ca = i + pasX[d], cb = i + pasY[d]; if (ca < 0 || cb < 0 || ca >= N || cb >= N || mur[ca] || mur[cb]) continue;
-      const pa = proprio[ca], pb = proprio[cb]; if ((pa === 0 || pa === o) && (pb === 0 || pb === o)) return true;
-      continue;
-    }
-    if (pj === o) return true;
+    if (proprio[j] === o) return true;
+    if (proprio[j] !== 0) continue;
     for (let e = 0; e < 4; e++) { const k = j + voisin[e]; if (k >= 0 && k < N && !mur[k] && proprio[k] === o) return true; }
   }
   return false;
@@ -188,7 +182,7 @@ function acceptee(monde, org, c) {
  * (Décision 172 c, point 2) Où un trait de `org` chez une rivale est accepté à cet instant : dans `sortie` (N octets), pour chaque case, PL_TRAIT si
  * un trait qui y passe suffit, PL_BOUT si un trait qui y commence ou y finit suffit, PL_BRAS dans un couloir de Morsure de `org`. Écrite dans la
  * trame du joueur (champ 53) par le juge même de l'acceptation (caseAcceptee) ; rien n'y change de l'état. Une case hors du territoire et des couloirs
- * n'est acceptée qu'à deux cellules d'une cellule de `org` : seules celles-là se jugent, une fois chacune (ECARTEE tant que dure le calcul).
+ * n'est acceptée qu'à deux pas droits d'une cellule de `org` : seules celles-là se jugent, une fois chacune (ECARTEE tant que dure le calcul).
  */
 const ECARTEE = 128, AUTOUR = (COUPE.acceptation / 5) | 0;
 export function porteeLame(monde, org, sortie) {
@@ -196,18 +190,22 @@ export function porteeLame(monde, org, sortie) {
   const chez = PL_BOUT | (toutLeTrait(monde, o) ? PL_TRAIT : 0), ecartees = monde.travail.bTouchees;
   sortie.fill(0);
   for (let i = 0; i < N; i++) if (territoire[i] === o || couloir[i] !== 0) sortie[i] = couloir[i] !== 0 ? chez | PL_BRAS : chez;
-  for (let a = 0; a < nb; a++) if (sortie[liste[a]] === 0) sortie[liste[a]] = chez;
+  // (chaque écriture qui suit se fait à chaque tic, qu'elle change la case ou non : une écriture qui n'arrive qu'au bout de mille tics désoptimise la
+  // fonction, J2-43 b ; la dernière boucle passe donc une fois au moins, sur une case déjà jugée, dont elle ne change rien)
+  for (let a = 0; a < nb; a++) { const i = liste[a], v = sortie[i]; sortie[i] = v !== 0 ? v : chez; }
   let n = 0;
   for (let a = 0; a < nb; a++) {
     const c = liste[a], x = c % L, y = (c / L) | 0;
-    for (let j = y > AUTOUR ? y - AUTOUR : 0; j <= y + AUTOUR && j < H; j++) for (let k = x > AUTOUR ? x - AUTOUR : 0; k <= x + AUTOUR && k < L; k++) {
-      const i = j * L + k;
-      if (sortie[i] !== 0) continue;
-      if (caseAcceptee(monde, org, i, true)) sortie[i] = mur[i] ? PL_BOUT : chez;
-      else { sortie[i] = ECARTEE; ecartees[n++] = i; }
+    for (let j = y > AUTOUR ? y - AUTOUR : 0; j <= y + AUTOUR && j < H; j++) {
+      const w = AUTOUR - (j < y ? y - j : j - y), fin = j * L + (x + w < L ? x + w : L - 1);
+      for (let i = j * L + (x > w ? x - w : 0); i <= fin; i++) {
+        if (sortie[i] !== 0) continue;
+        const v = caseAcceptee(monde, org, i, true) ? (mur[i] ? PL_BOUT : chez) : ECARTEE;
+        sortie[i] = v; ecartees[n] = i; n += v === ECARTEE ? 1 : 0;
+      }
     }
   }
-  for (let a = 0; a < n; a++) sortie[ecartees[a]] = 0;
+  for (let a = 0; a === 0 || a < n; a++) { const i = ecartees[a]; sortie[i] = sortie[i] & ~ECARTEE; }
 }
 
 /** Le segment (ax, ay)–(bx, by) croise-t-il le segment (cx, cy)–(dx, dy) ? Rend le paramètre t sur le premier, ou -1. */

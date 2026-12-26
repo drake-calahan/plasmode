@@ -3,22 +3,26 @@
 // - hors de portée, une Morsure disait « Trop loin pour mordre » avant que l'aperçu ait calculé, puis « Ton corps y arrive : elle mordra d'ici 15 s » ; et la
 //   question « Remplacer quelle épingle ? », qui vient avant tout aperçu, le disait sans jamais le savoir ;
 // - le cap d'une avancée (textes des structures) se disait « nord-est » ; l'écran dit « vers le haut à droite » depuis la décision 186 e.
+// Vue sur la page à la clôture (189 d), une cinquième : à La lampe, la Menace disait « Le laborantin t'observe : 8 » du début à la fin, les points du départ, et
+// « au-delà de 6, il agit », alors qu'il agit à 6.
 // Et le coût (189 e) : la portée de la Lame, écrite dans la trame à chaque tic (champ 53, décision 172 c), lançait une recherche par case autour du corps ; elle
 // prenait le tiers d'un tic en mêlée (tools/sondes/cout-melee.mjs). Elle se lit maintenant sur les voisines, avec les mêmes octets.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs, série Q.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { avancerPartie, creerPartie, mondeDe } from '../src/jeu/partie.js';
+import { avancerPartie, creerPartie, mondeDe, prendreTrame } from '../src/jeu/partie.js';
 import { pasGratuit } from '../src/logique/coeur.js';
 import { COUPE, porteeLame } from '../src/logique/coupe.js';
+import { vigilance } from '../src/logique/observateur.js';
 import { COMMANDES } from '../src/logique/commandes.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { aideOrdre } from '../src/interface/textes/ordres.js';
-import { creerHud, disposition, modeleHud, questionDe } from '../src/interface/hud.js';
+import { creerHud, disposition, marqueurMenace, modeleHud, questionDe } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { decrire } from '../src/interface/textes/structures.js';
 import { direction } from '../src/interface/textes/ressenti.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { CAPS } from '../src/logique/structures/index.js';
 import { lireLieu } from './aides/s1.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
@@ -113,6 +117,20 @@ test('189 (a), 186 (e) : le cap d\'une avancée se dit « vers le haut à droite
     const code = readFileSync(new URL(f, dossier), 'utf8').replace(/\/\*[^]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/;\s*\/\/.*$/gm, ';');
     assert.doesNotMatch(code, /(?<![\p{L}-])(nord|sud|ouest)(?!\p{L})|(vers|de|à) l\\?['’]est(?!\p{L})/iu, f);
   }
+});
+
+test('189 (d) : à La lampe, la Menace dit les points que le laborantin compte, et son seuil est celui de la règle : à 5 il n\'agit pas, à 6 il agit', () => {
+  // `plus` : des points de plus à son relevé de 3:00 (observateur.js, vigilance) ; graine 1, sans aucun ordre : 5 points sans eux
+  const partie = plus => {
+    const P = creerPartie(lireLieu('lampe'), { graine: 1 }), m = mondeDe(P), O = m.etatJ2.observateur, lire = () => marqueurMenace(creerLecteur().lire(prendreTrame(P).buffer));
+    avancerPartie(P, 1); const debut = lire(); avancerPartie(P, 1700); vigilance(m, plus); avancerPartie(P, 100);
+    return { debut, M: lire(), points: O.points };
+  };
+  const cinq = partie(0), six = partie(1);
+  assert.deepEqual([cinq.points, six.points], [5, 6]);
+  assert.equal(net(cinq.debut.texte), 'Le laborantin t\'observe : 8 (dès 6, il agit).');
+  assert.equal(net(cinq.M.texte), 'Le laborantin t\'observe : 5 (dès 6, il agit).', 'sous le seuil : rien ne vient'); assert.equal(net(cinq.M.court), 'Vu : 5, agit dès 6');
+  assert.equal(six.M.genre, 'lampe', 'au seuil : sa lampe est annoncée'); conforme(cinq.M.texte); conforme(cinq.M.court);
 });
 
 // ---------------------------------------------------------------- le coût d'un tic
