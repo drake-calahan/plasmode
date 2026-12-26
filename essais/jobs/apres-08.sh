@@ -1,0 +1,1 @@
+for i in $(seq 1 40); do node --expose-gc tools/alloc.mjs --scene duelMiroir --chauffe 2000 --tics 5000 --profil 0 2>&1 | grep -o "tenu ([^)]*)\|manqué ([^)]*)" | sed 's/^/@@ apres /'; done; mkdir -p out; echo '{}' > out/vide.jsonl
