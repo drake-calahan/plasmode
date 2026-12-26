@@ -35,12 +35,13 @@ function scene({ l = 6, flocon = 8, coupe = null, mienne = false } = {}) {
 const vue = s => { const tampon = new ArrayBuffer(F.tailleTrame(s.monde.L, s.monde.H)), E = creerEcrivain(s.monde, [tampon]); ecrireTrame(E, 0); return creerLecteur().lire(tampon); };
 const lignes = s => { const T = vue(s).seconds, l = []; for (let r = 0; r < SC_LIGNES; r++) if (T[r * SC_LARGEUR + SC_ORG] !== 0) l.push(Array.from(T.subarray(r * SC_LARGEUR, (r + 1) * SC_LARGEUR))); return l; };
 
-test('203, trame : le champ 58 suit le champ 56, `seconds` Int32 8 × 8 puis `presse` Int32 × 6 ; la trame fait 79·N + 18 980 octets ; fabrique puis lecteur ; docs/v2/trame.md le dit', () => {
+test('203, trame : le champ 58 suit le champ 56, `seconds` Int32 8 × 8 puis `presse` Int32 × 6 ; il finit à 79·N + 18 980 octets, où commence le champ 59 ; fabrique puis lecteur ; docs/v2/trame.md le dit', () => {
   for (const [W, H] of [[2, 2], [104, 104], [120, 90]]) {
     const d = F.disposition(W, H), N = W * H, c = d.champs.find(k => k.numero === 58);
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [58, 'seconds', 'Seconds cœurs et cœur pressé', 79 * N + 18700, 280]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['seconds', 'Int32', 8, 8], ['presse', 'Int32', 1, 6]]);
-    assert.equal(d.taille, 79 * N + 18980); assert.equal(F.tailleTrame(W, H), d.taille);
+    // refondu à la quatrième réunion (T2b-1c, `passages`, champ 59) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18980); »
+    assert.equal(d.champs.find(k => k.numero === 59).decalage, 79 * N + 18980); assert.equal(d.taille, 79 * N + 19412); assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.deepEqual([SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES], [0, 1, 2, 3, 4, 5, 6, 7, 8, 8]);
   assert.deepEqual([F.PR_X, F.PR_Y, F.PR_CELLULES, F.PR_FORCE, F.PR_TENUE, F.PR_PRESSE, F.PR_LARGEUR], [0, 1, 2, 3, 4, 5, 6]);
@@ -50,7 +51,7 @@ test('203, trame : le champ 58 suit le champ 56, `seconds` Int32 8 × 8 puis `pr
   assert.deepEqual([Array.from(v.seconds.subarray(0, 9)), Array.from(v.presse)], [[2, 1, 7, 3, 189, 36, 1, 1, 0], [7, 3, 2, 12, 9, 1]]);
   const nue = creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5 })); assert.deepEqual([Array.from(nue.seconds).every(x => x === 0), Array.from(nue.presse)], [true, [-1, -1, -1, -1, -1, -1]]);
   const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8');
-  for (const mot of ['| 58 | Seconds cœurs et cœur pressé | `seconds`', '`presse`', '18 700 + 79N', '79·N + 18 980 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  for (const mot of ['| 58 | Seconds cœurs et cœur pressé | `seconds`', '`presse`', '18 700 + 79N', '79·N + 19 412 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('203-1, trame : la part d\'Azur coupée de son cœur dit où et quand un second cœur y naîtra ; la règle le fait naître à ce tic, à cette place', () => {

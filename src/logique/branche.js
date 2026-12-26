@@ -2,7 +2,8 @@
 // rien, pour `rendre { org, x, y }` (rendre.js). Une branche morte n'est pas une structure : la branche aval d'une structure visible ne l'était que 6 fois sur 92
 // (docs/v2/s1/lot-t2b-1b.md). Ce module dit la géométrie, sans rien changer à l'état :
 // - ce qui sert : une cellule sur un flocon révélé où il reste à manger, un cœur, la cellule du corps la plus proche de la cible d'une épingle (le jalon courant
-//   d'une Route ; en chemin, murs contournés : distances.js), celles du passage d'un Relier et de ses deux bouts, la cellule d'où une Poussée en cours continue ;
+//   d'une Route ; en chemin, murs contournés : distances.js), le bout du bras qui sert un Appel (décision 199 b : son `tete`, qui n'est pas toujours la plus proche),
+//   celles du passage d'un Relier et de ses deux bouts, la cellule d'où une Poussée en cours continue ;
 // - de la cellule touchée, on remonte vers le cœur, pas à pas. À chaque pas, le corps se coupe là (la cellule et ses huit voisines : la coupe) : ce qui n'est plus
 //   relié à un cœur est l'aval. Tant que ni l'aval ni la coupe ne portent rien qui sert, l'aval est la branche morte, avec les cellules de la coupe qui ne
 //   touchent plus à rien de relié ; au premier qui sert, on s'arrête. Une boucle ne se détache pas ;
@@ -53,13 +54,15 @@ function noterPres(monde, org, W, c) {
 }
 // (un cœur se garde tout seul : le parcours part de chacun)
 function noterUtiles(monde, org, W) {
-  const { gisement, proprio, L } = monde, { utile } = W, G = monde.etat.gisements, liste = org.liste, E = org.etat;
+  const { gisement, proprio, L } = monde, { utile, pas } = W, G = monde.etat.gisements, liste = org.liste, E = org.etat;
   for (let a = 0; a < org.n; a++) { const i = liste[a], g = gisement[i]; if (g !== 0 && G[g].reste > 0 && gisementRevele(monde, g, org)) utile[i] = 1; }
   const p = poussee(monde, org.id);
   for (const t of E.intentions) {
     // (la Poussée de cette épingle : la prochaine cellule de son chemin, ou celle qui vient de naître, que sa ligne ne compte qu'au pas suivant)
     if (p !== null && p.epingle === t.n && p.faites < p.n) noterPres(monde, org, W, p.chemin[p.faites]);
     noterPres(monde, org, W, t.y * L + t.x);
+    // (la troisième réunion, § 0.87) le bras qui sert un Appel le garde tant qu'un autre n'en est pas deux fois plus près ; au plus près seul, il « ne menait à rien »
+    if (t.passage !== undefined && t.tete >= 0 && proprio[t.tete] === org.id && pas[t.tete] >= 0) utile[t.tete] = 1;
     if (t.chemin === undefined) continue;
     noterPres(monde, org, W, t.y2 * L + t.x2);
     for (const i of t.chemin) if (proprio[i] === org.id) utile[i] = 1;

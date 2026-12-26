@@ -32,19 +32,20 @@ const TIENT = 'Elle tient ici : mords un bras plus fin', { disposition, modeleHu
 // ---------------------------------------------------------------- 168 (c)
 
 /**
- * Premier contact, le journal de l'essai D2 (sous `conduite: 1`), au tic `tic` : ton corps touche Azur. (refondu, lot T2b-1a, décision 191 a : ses ordres sont ceux d'un
- * cœur qui marchait de lui-même vers le sucre, comme ce jour-là ; `coeurFixe` vaut donc 0 ici, selon 186 i. Forme d'avant : le lieu livré, sans cette donnée)
+ * Premier contact, le journal de l'essai D2 (sous `conduite: 1`), au tic `tic` : ton corps touche Azur. (refondu, lot T2b-1c, décision 199 b : le journal est refait, l'Appel
+ * va droit et le cœur ne marche que sur ordre, comme dans le lieu livré ; ton corps touche Azur vers le tic 2 400. Formes d'avant : `coeurFixe: 0`, le cœur de ce jour-là marchant de
+ * lui-même, lot T2b-1a ; et le lieu livré, sans cette donnée)
  */
-function partieAu(tic) { const P = creerPartie({ ...lire('../src/logique/lieux/contact.json'), coeurFixe: 0 }, { graine: 1, journal: lire('./donnees/s1-2c2-merci-g1.json').journal }); avancerPartie(P, tic, { auDela: true }); return P; }
+function partieAu(tic) { const P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: 1, journal: lire('./donnees/s1-2c2-merci-g1.json').journal }); avancerPartie(P, tic, { auDela: true }); return P; }
 const lecteur = creerLecteur();
 function trameDuFantome(P, F0) {
   for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer);
   ecrireFantome(P, F0); const q = prendreTrame(P), v = lecteur.lire(q.buffer), r = { acte: Array.from(v.apercuActe), addition: Array.from(v.additionFantome), bits: Array.from(v.fantome), statut: v.pause[1] }; rendreTrame(P, q.buffer); return r;
 }
-/** Le S que la Morsure prend en `duree` tics, dans une copie où les rivales ne décident plus rien, comme le fantôme. */
+/** Le S que la Morsure prend en `duree` tics (`c` null : celui des Morsures déjà parties), dans une copie où les rivales ne décident plus rien, comme le fantôme. */
 function pris(P, c, duree) {
   const J = creerJumelle(P), m = J.monde; copierDans(J, P); for (const e of m.etapes) if (e.nom === 'rivales') { e.periode = 1 << 30; e.phase = -1; }
-  const S = () => m.organismes[1].etatJ2.evolution.morsure, avant = S(); soumettre(m, { ...c, org: 1 });
+  const S = () => m.organismes[1].etatJ2.evolution.morsure, avant = S(); if (c !== null) soumettre(m, { ...c, org: 1 });
   for (let t = 0; t < duree; t++) { avancer(m); m.evenements.length = 0; } return S() - avant;
 }
 
@@ -52,8 +53,8 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
   assert.equal(FANTOME.prise, 150, 'quinze secondes');
   let vus = [0, 0];
   // (le journal de l'essai D2 est refait depuis la décision 161 k, même outil et même graine : les deux Morsures étaient en 51, 59 et 50, 59 ; et de nouveau à la
-  // réunion de T2a, décision 186 i, sous la conduite d'Azur de 171 : elles étaient aux tics 1 470 et 1 500, en 54, 57 et 53, 57)
-  for (const [tic, x, y] of [[1440, 55, 59], [1560, 54, 59]]) {
+  // réunion de T2a, décision 186 i, sous la conduite d'Azur de 171 : elles étaient aux tics 1 470 et 1 500, en 54, 57 et 53, 57 ; et après 199 b : 1 440 et 1 560, en 55, 59 et 54, 59)
+  for (const [tic, x, y] of [[2760, 69, 75], [3840, 69, 75]]) {
     const P = partieAu(tic), avant = empreintePartie(P), c = { type: 'mordre', cible: 2, x, y }, S = pris(P, c, 150);
     const G = lancerFantome(P, c, { mode: 'complet' }); assert.equal(G.refus, 0, `tic ${tic} : la Morsure part`);
     let n = 0; while (!avancerFantome(G, 0).fini) n++;
@@ -74,7 +75,7 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
 // (décision 189 a) L'écran dit « portée en calcul » tant que ce champ est vide : il doit finir par se remplir, même quand la Morsure ferait prendre moins que sans
 // elle (une autre mord déjà, et la nouvelle lui prend son S). Aucun cas vu sur 215 secondes Morsures de cette partie ; la jumelle est donc retouchée ici.
 test('189 (a) : une Morsure qui prendrait moins que rien annonce 0 S : l\'aperçu n\'est jamais « en calcul » pour toujours', () => {
-  const P = partieAu(1440), G = lancerFantome(P, { type: 'mordre', cible: 2, x: 55, y: 59 }, { mode: 'complet' });
+  const P = partieAu(2760), G = lancerFantome(P, { type: 'mordre', cible: 2, x: 69, y: 75 }, { mode: 'complet' });
   while (!avancerFantome(G, 0).fini); G.jumelle.monde.organismes[1].etatJ2.evolution.morsure -= 50;
   for (let k = 0; k < 400 && G.suite; k++) avancerFantome(G, 0);
   assert.equal(G.suite, false, 'il a fini'); assert.deepEqual(trameDuFantome(P, G).acte, [COMMANDES.mordre, 2, 0, 0, 0, 150, 0, 0]); annulerFantome(G);
@@ -83,20 +84,21 @@ test('189 (a) : une Morsure qui prendrait moins que rien annonce 0 S : l\'aperç
 test('168 (c) : le S pris avant l\'ordre ne compte pas : une seconde Morsure annonce ce qu\'elle prendra, elle', () => {
   // (mutation M4, survivante de la première passe : aucune partie de l'essai précédent n'avait encore mordu)
   // (refondu avec le journal de la décision 161 k : tic 1470, en 51, 59 puis en 57, 58, où la seconde ne prenait rien ; ici elle prend ; et avec celui de la
-  // décision 186 i : tic 2500, en 67, 38 puis en 68, 37)
-  const P = partieAu(1790), c = { type: 'mordre', cible: 2, x: 53, y: 59 }; soumettre(mondeDe(P), { ...c, org: 1 }); avancerPartie(P, 100, { auDela: true });
+  // décision 186 i : tic 2500, en 67, 38 puis en 68, 37 ; et avec celui de 199 b : tic 1 790, en 53, 59 puis, 100 tics plus loin, en 53, 57)
+  // (la première mord encore ici : ce qu'elle prend pendant ces quinze secondes n'est pas à la seconde. Forme d'avant : S = pris(P, b, 150), la première ne prenant plus rien)
+  const P = partieAu(2760), c = { type: 'mordre', cible: 2, x: 69, y: 75 }; soumettre(mondeDe(P), { ...c, org: 1 }); avancerPartie(P, 120, { auDela: true });
   const deja = mondeDe(P).organismes[1].etatJ2.evolution.morsure; assert.ok(deja > 0.1, `la première a pris ${deja} S`);
-  const b = { type: 'mordre', cible: 2, x: 53, y: 57 }, S = pris(P, b, 150), G = lancerFantome(P, b, { mode: 'complet' }); assert.equal(G.refus, 0, 'la seconde part'); assert.ok(S > 1, `elle prend ${S} S`);
+  const b = { type: 'mordre', cible: 2, x: 68, y: 78 }, S = pris(P, b, 150) - pris(P, null, 150), G = lancerFantome(P, b, { mode: 'complet' }); assert.equal(G.refus, 0, 'la seconde part'); assert.ok(S > 1, `elle prend ${S} S`);
   for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) avancerFantome(G, 0);
   assert.equal(trameDuFantome(P, G).acte[F.AA_K1], Math.round(1000 * S), `${S} S, sans les ${deja} S d'avant`); annulerFantome(G);
 });
 
 // (S1-2c3, contre-s1-2c2.md, m1, E2 : la remise à zéro au lancement n'avait pas d'essai ; sans elle, le premier aperçu dit d'une Morsure ce qu'une autre prenait)
 test('168 (c) : un aperçu ne dit jamais la prise de l\'aperçu précédent : ni une autre Morsure, tant que la sienne n\'est pas sue, ni une coupe', () => {
-  const P = partieAu(1790), c = { type: 'mordre', cible: 2, x: 53, y: 59 }, G = lancerFantome(P, c, { mode: 'complet' });
+  const P = partieAu(2760), c = { type: 'mordre', cible: 2, x: 69, y: 75 }, G = lancerFantome(P, c, { mode: 'complet' });
   for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) avancerFantome(G, 0);
   assert.equal(trameDuFantome(P, G).acte[F.AA_Y], 150, 'la première sait la sienne'); annulerFantome(G);
-  for (const d of [{ type: 'mordre', cible: 2, x: 53, y: 57 }, { type: 'couper', x0: 54, y0: 57, x1: 54, y1: 60, cible: 2 }]) {
+  for (const d of [{ type: 'mordre', cible: 2, x: 68, y: 74 }, { type: 'couper', x0: 67, y0: 73, x1: 70, y1: 76, cible: 2 }]) {
     const H = lancerFantome(P, d, { mode: 'complet' }); assert.equal(H.refus, 0, d.type);
     assert.deepEqual([...trameDuFantome(P, H).acte], [0, 0, 0, 0, 0, 0, 0, 0], `${d.type} : au lancement, rien n'est encore su`); annulerFantome(H);
   }

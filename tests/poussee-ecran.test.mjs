@@ -52,9 +52,12 @@ test('182 (c) : le champ 56 porte deux chemins, la Poussée en cours et l\'aper�
   const d = F.disposition(104, 104), p = d.parties.cheminsPoussee;
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « […], [54, 'Int32', 2, 30, 240]); » et « 79 * 104 * 104 + 18248 + 240 »
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « d.champs.at(-1).numero, p.type »
-  assert.deepEqual([d.champs.at(-2).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240); »
-  assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240 + 280);
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]); »
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240); »
+  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
+  assert.deepEqual([d.champs.at(-3).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
+  assert.equal(p.decalage + p.octets, 79 * 104 * 104 + 18460 + 240);
   assert.equal(F.PP_LARGEUR, F.PP_PREMIER + F.PP_CELLULES);
 });
 
@@ -172,7 +175,7 @@ test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et qu
   net2(R.brasDejaLa, 0, 'Elle n\'y poussera rien : ton bras y est déjà. Vise plus loin.');
   net2(R.brasCoupe, 0, 'Elle n\'y poussera rien : ce bras est coupé de ton cœur. Relie-le d\'abord.');
   net2(R.plaieFraiche, 421, 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:12. Attends, ou appelle d\'un autre côté.', 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:11. Attends, ou appelle d\'un autre côté.');
-  net2(R.rivaleDevant, 2, 'Elle n\'y poussera rien : Azur lui barre le passage. Mords-la ou coupe-la.');
+  net2(R.rivaleDevant, 2, 'Elle n\'y poussera rien : son chemin bute sur Azur. Mords-la ou coupe-la.');   // (troisième réunion de T2b, 205 ; forme d'avant : « Azur lui barre le passage », faux d'un bras qui la contourne)
   net2(R.murDevant, 0, 'Elle n\'y poussera rien : un mur l\'arrête. Appelle au coin du mur, puis derrière.');
   net2(R.brasSeRetracte, 0, 'Elle n\'y poussera rien : le bras qui y mène se rétracte. Attends qu\'il soit parti.');   // (réunion de T2b-1b et de T2b-1a, § 0.83 du cahier)
   for (const raison of [R.plaieFraiche, R.rivaleDevant]) { const t = texteRefus(pousser, raison); assert.doesNotMatch(t, /NaN|undefined|0:00/); conforme(t); }   // sans son détail

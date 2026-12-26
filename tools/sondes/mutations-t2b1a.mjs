@@ -57,7 +57,7 @@ const MUTATIONS = [
   ['E11', 'elle se grise à travers un mur', OF, 'vue.proprio[y * W + x] !== PROPRIO_MUR;', 'true;', ecran],
   ['E12', '[Poussée] active sous trois cellules de Trésor', OF, 'Math.max(seuil, POUSSEE_CELLULES_MIN * PRIX_CELLULE)', 'seuil', ecran],
   ['E13', 'le refus ne compte pas le temps de la plaie', TE, 'fin: quoi?.detail ?? 0', 'fin: 0', ecran],
-  ['E14', 'le refus ne dit pas quoi faire', TE, 'quoi?.souche ?? 0)}. ${remede}`;', 'quoi?.souche ?? 0)}.`;', ecran],
+  ['E14', 'le refus ne dit pas quoi faire', TE, 'quoi?.tic ?? 0)}. ${remede}`;', 'quoi?.tic ?? 0)}.`;', ecran],
   ['E15', 'le refus de l\'aperçu perd son détail', CT, 'A[AA_CODE] === COMMANDES.pousser ? v.cheminsPoussee[PP_APERCU * PP_LARGEUR + PP_DETAIL] : 0', '0', ecran],
   ['E16', 'la bande de l\'aperçu couvre l\'épingle', CT, "if (commande.type === 'pousser' && feuille !== null && !estPortrait(camera)) garderAuDessus(", 'if (false) garderAuDessus(', ecran],
   // C : le cœur ne marche que sur ordre (191 a)

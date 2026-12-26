@@ -65,7 +65,7 @@ test('194 (f) 1 : le temps que le joueur a arrêté ou relancé lui-même reste 
 // ---------------------------------------------------------------- 2. la Menace à la reprise
 
 // (refait à la réunion de T2b, décisions 191 a et 195 e ; forme d'avant : s1-2f-coeur-merci-g10.json, l'annonce au tic 3 893, que T2b-1a remplace)
-const MERCI = lire('./donnees/t2b1a-coeur-merci-g13.json'), CONTACT = lire('../src/logique/lieux/contact.json');
+const MERCI = lire('./donnees/t2b1c-coeur-merci-g6.json'), CONTACT = lire('../src/logique/lieux/contact.json');
 const derniereTrame = P => { const l = creerLecteur(); let v = null; for (let q = prendreTrame(P); q; q = prendreTrame(P)) { v = l.lire(q.buffer.slice(0)); rendreTrame(P, q.buffer); } return v; };
 const plaque = (vue, r) => { const c = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }), d = disposition(1400, 966, { j2: true, u1: true }); redimensionner(c, 1400, 966, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
   return modeleHud({ vue, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts: r.modele.sorts }).menace; };
@@ -149,9 +149,10 @@ const servies = (...l) => ({ s1: { ordres: l.map(s => [1, 0, s]) } });
 const TROIS = [{ numero: 3, x: EPINGLE[0], y: EPINGLE[1], t0: 100 }, { numero: 9, x: SECONDE[0], y: SECONDE[1], t0: 200 }, { numero: 11, x: 84, y: 40, t0: 210 }];
 const visee = (monde, ou) => { const b = banc({ monde: { jetons: { libres: 1 }, ...monde } }); b.ordre('dabord'); b.survol(ou); return net(b.etat().visee?.mot); };
 test('194 (f) 4 : la bulle de [D\'abord] prévient que l\'autre bras ralentira, quand un autre pousse ; sinon elle ne dit que l\'ordre', () => {
+  // (refaits à la troisième réunion, décision 199 b : l'épingle qu'on sert d'abord doit en prendre elle aussi vingt, l'essai suivant ; forme d'avant : servies(0, 20) et servies(100, 19) à la SECONDE prévenaient)
   const cas = [
-    [servies(100, 80), EPINGLE, 'Servir d\'abord : l\'autre bras ralentira'], [servies(100, 19), EPINGLE, 'Servir d\'abord'], [servies(0, 20), EPINGLE, 'Servir d\'abord : l\'autre bras ralentira'], [servies(100, 0), EPINGLE, 'Servir d\'abord'],
-    [servies(100, 19), SECONDE, 'Servir d\'abord : l\'autre bras ralentira'], [{ epingles: TROIS, ...servies(90, 90, 90) }, EPINGLE, 'Servir d\'abord : les autres bras ralentiront'], [{ epingles: TROIS, ...servies(90, 90, 3) }, EPINGLE, 'Servir d\'abord : l\'autre bras ralentira'],
+    [servies(100, 80), EPINGLE, 'Servir d\'abord : l\'autre bras ralentira'], [servies(100, 19), EPINGLE, 'Servir d\'abord'], [servies(20, 20), EPINGLE, 'Servir d\'abord : l\'autre bras ralentira'], [servies(100, 0), EPINGLE, 'Servir d\'abord'],
+    [servies(100, 20), SECONDE, 'Servir d\'abord : l\'autre bras ralentira'], [{ epingles: TROIS, ...servies(90, 90, 90) }, EPINGLE, 'Servir d\'abord : les autres bras ralentiront'], [{ epingles: TROIS, ...servies(90, 90, 3) }, EPINGLE, 'Servir d\'abord : l\'autre bras ralentira'],
     [servies(100, 19), NU, 'Explorer d\'abord : l\'autre bras ralentira'], [servies(100, 80), NU, 'Explorer d\'abord : les autres bras ralentiront'], [servies(3, 3), NU, 'Explorer ici d\'abord'],
     [servies(-1, -1), EPINGLE, 'Servir d\'abord'],
   ];
@@ -161,9 +162,18 @@ test('194 (f) 4 : la bulle de [D\'abord] prévient que l\'autre bras ralentira, 
   // celle qui passe déjà d'abord : la bulle dit qu'elle ne le fera plus, et rien ne ralentira
   assert.equal(visee({ s1: { ordres: [[1, 1, 100], [1, 0, 60]] } }, EPINGLE), 'Déjà servie d\'abord : ne plus l\'être');
 });
+test('194 (f) 4, la troisième réunion : un Appel qui prend moins de vingt pointes n\'en ôte pas à coup sûr quand il passe d\'abord — la bulle et la feuille ne préviennent plus ; posé depuis moins d\'un pouls, si', () => {
+  // depuis que l'Appel va droit (199 b), un bras arrivé prend peu : mis d'abord, une fois sur trois les autres gardaient leur rythme (82 pointes sans lui, 81 avec ; vivres, graine 19, au tic 600), et la bulle disait qu'ils ralentiraient
+  const depuis = age => TROIS.slice(0, 2).map((e, k) => (k === 0 ? { ...e, t0: 301 - age } : e));
+  for (const s of [0, 3, 19]) {
+    assert.equal(visee({ epingles: depuis(200), ...servies(s, 100) }, EPINGLE), 'Servir d\'abord', `${s}`);
+    assert.equal(visee({ epingles: depuis(59), ...servies(s, 100) }, EPINGLE), 'Servir d\'abord : l\'autre bras ralentira', `${s}, tout neuf : aucun pouls ne l'a encore servi`);
+  }
+  assert.equal(visee({ epingles: depuis(200), ...servies(20, 100) }, EPINGLE), 'Servir d\'abord : l\'autre bras ralentira'); assert.equal(visee({ epingles: depuis(60), ...servies(3, 100) }, EPINGLE), 'Servir d\'abord');
+});
 test('194 (f) 4 : la feuille d\'une épingle le dit aussi, là où elle offre [D\'abord]', () => {
   const pourquoi = (monde, ou = EPINGLE) => { const b = banc({ monde: { jetons: { libres: 1 }, ...monde } }); b.clic(ou); assert.equal(b.etat().feuille?.genre, 'epingle');
     const f = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707, { j2: true, u1: true }), notions: ['appel', 'priorite', 'tenir'] }).feuille; f.pourquoi.forEach(conforme); return f.pourquoi.map(net).filter(t => /ralentit/.test(t)); };
   assert.deepEqual(pourquoi(servies(100, 80)), ['[D\'abord] ralentit l\'autre bras.']); assert.deepEqual(pourquoi({ epingles: TROIS, ...servies(90, 90, 90) }), ['[D\'abord] ralentit les autres bras.']);
-  assert.deepEqual(pourquoi(servies(100, 3)), []); assert.deepEqual(pourquoi({ s1: { ordres: [[1, 1, 100], [1, 0, 60]] } }), [], 'elle passe déjà d\'abord');
+  assert.deepEqual(pourquoi(servies(3, 100)), [], 'il prend trop peu pour en ôter à coup sûr'); assert.deepEqual(pourquoi(servies(100, 3)), []); assert.deepEqual(pourquoi({ s1: { ordres: [[1, 1, 100], [1, 0, 60]] } }), [], 'elle passe déjà d\'abord');
 });

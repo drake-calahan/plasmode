@@ -4,7 +4,7 @@ Le joueur : « toujours les même soucis en rouge des "bras qui partent" sans co
 La Poussée et le cœur sont dans `lot-t2b-1a.md`. Ici : le doigt près d'Azur, la fin d'une Route, la croix d'une rupture, le bras qui ne sert plus.
 
 **Verdict. Une borne manque d'une partie : l'écran gagne 18 fois sur 20 aux graines 1 à 20, la borne est 19.** La base 17d5ec11 rend la même chose, aux mêmes graines (2 et 16).
-La décision 197, écrite depuis dans T2b-1a et pas encore dans cette branche, remonte cette base à 19 : à rejouer après la fusion.
+La décision 197, reçue depuis avec T2b-3, remonte la base et la rendue à 19 : borne tenue (§ 12).
 Toutes les autres bornes de 191 (d) sont tenues, et aucun plan ne perd par paires.
 Les cinq points sont livrés. Le cinquième, rentrer un bras, marche mais ne fait jamais gagner (§ 7).
 
@@ -159,12 +159,53 @@ Mesuré sur 815f1997 ; ce qui a changé depuis ne touche que les Routes et la t�
 
 Neufs : `viser-t2b1b` (9), `route-odeur-t2b1b` (10), `ecran-t2b1b` (3), `couture-t2b1b` (9), `branche-t2b1b` (17). Chacun a été vu rouge avant son code.
 Changés, leur forme d'avant citée sur place : `aides/touchers-j2.mjs` (J2-55), `ecran-s1f` (154 f), `aides/viser-163.mjs`, `propositions-s2c3` ; `relier-s1` et `sondes-s1` complétés. Aucun sauté ni affaibli.
-Mutations : 107 sur 107 prises, `releves/t2b1b-mutations.jsonl`. Motifs d'avant suivis dans `mutations-163a`, `-s2a2` et `-s2c3`, rejoués et pris.
+Mutations : 107 sur 107 prises (129 sur 129 après la réunion, § 12), `releves/t2b1b-mutations.jsonl`. Motifs d'avant suivis dans `mutations-163a`, `-s2a2` et `-s2c3`, rejoués et pris.
 Joué sur la vraie page à 1400, 823 et 390, console vide. Captures : `captures/t2b1b/`.
 
 ## 11. Ce qui reste
 
-- **Une Poussée peut encore partir d'une cellule qui se rétracte** (`chemin-poussee.js`). Ici, le bras qu'une Poussée allonge ne se rentre pas ; l'inverse est au lot de la Poussée.
+- Une Poussée pouvait encore partir d'une cellule qui se rétracte : corrigé à la réunion (§ 12).
 - **Les bras qui partent tout seuls sont peu touchés par ce lot.** Il donne des ordres qui vont où on les met ; la pousse vers la nourriture sans ordre est au lot T2b-1c.
 - Près d'une cellule vive d'Azur et sur le sol nu, la feuille s'ouvre encore au lieu de poser l'Appel (Premier contact, graine 41, 6:23 : elle était à 16 px, une cellule et demie). C'est voulu : [Appel ici] y est. Le septième joueur neuf ne l'a pas vue pendant 8 s ; à revoir si un autre joueur la rate.
 - Au doigt, à 390, un flocon à moins de 4,5 cellules d'une cellule vive reste difficile à toucher (17 % d'Appels, 11 % avant). La feuille d'Azur offre alors [Appel ici] ; le glisser y va 61 fois sur 100 ; grossir la carte resserre la zone.
+
+## 12. La seconde réunion : T2b-1b reçoit T2b-3 (décision 201, § 0.83)
+
+Reçue à 49fa833c, puis à 1e662e39 (rapport, relevés et un essai ; aucun code du jeu), le même arbre que v2 à 00388ea7. Base commune : 17d5ec11. T2b-3 porte T2b-1a, la ligne du gain et la carte de fin. Champs de trame : coups 54, comptes 55, cheminsPoussee 56 ; aucun ajouté.
+
+**Ce qui a heurté.** Du texte dans `rendre.js`, `fantome.js`, `ressenti.js`, `hud.js`, `trame.md` et `taches.md`. Du sens, quatre fois :
+
+| | avant | maintenant |
+|---|---|---|
+| un bras rétracté et la ligne du gain | « Ton corps maigrit : − 20 cellules », et « cellules qui maigrissent : 3 S, vers le bas à gauche », trois pouls après [Rétracter] (Le détour, graine 31) | « Ta branche se rétracte », sans nombre ; pas de lieu de maigreur tant qu'elle se rétracte |
+| un bras rétracté et l'aperçu | ses cellules pouvaient compter comme « sauvées » | jamais |
+| une Poussée et un bras qui se rétracte | elle partait du bras, et ses cellules partaient avec lui | elle part du reste du corps ; si le bras seul y mène, « Elle n'y poussera rien : le bras qui y mène se rétracte. Attends qu'il soit parti. » (refus 41) |
+| le second cœur recousu | « Second cœur fondu : − 15 S » au panneau, « ton second cœur a rendu son sucre au premier » en bas, sur le même écran | « Ton corps est recousu : ton second cœur a fondu dans le premier. » ; à sa naissance, « elle te rendra ce que ton Trésor peut tenir » |
+
+Le livre du monde compte une seule fois ce qu'un bras rétracté brûle, 0,2 fois son tissu ; rien ne se rompt ni ne se délie.
+Vu sur la vraie page, corrigé aussi : à une cellule d'un bras mort, le sol de son flocon vide posait un Appel sur ce flocon vide ; il ouvre maintenant la feuille du bras.
+
+**Les bornes, contre `claude/t2b-3`** à 00388ea7 (relevé de T2b-3 fait à 86a410d9 ; ni la logique ni les automates n'ont changé entre les deux), au banc distant. Tout est joué sur 649af86e ; les plans et J2-38 sont rejoués sur aacbc1ce, les 1 010 parties sont les mêmes ; l'automate `ecran` ne passe par aucun des deux fichiers changés entre les deux (`controle.js`, `textes/ressenti.js`) :
+
+| 200 graines, 1 à 200 | borne | `claude/t2b-3` | réunie | par paires |
+|---|---|---|---|---|
+| vivres | 120 au moins | 167 | **168** | + 3 − 2, p = 1 |
+| trancher | 100 au moins | 112 | **115** | + 3 − 0, p = 0,25 |
+| assaut | 100 au moins | 124 | **123** | + 3 − 4, p = 1 |
+| attendre3 | 50 au plus | 38 | **38** | + 0 − 0 |
+| attendre | 20 au plus | 3 | **3** | + 0 − 0 |
+| écran, 1 à 80 | 68 au moins | 75 | **75** | + 1 − 1, p = 1 |
+| écran, 1 à 20 | 19 au moins | 19 | **19** | même graine perdue, 10 |
+| J2-38, 1 à 10 | 10 | 10 | **10** | |
+
+Toutes tenues. La borne de l'écran manquée au § 2 remonte à 19, comme prévu, avec la décision 197 de T2b-1a.
+
+Relevé : `releves/t2b1b-reunion-bornes.jsonl` ; `tests/sondes-s1.test.mjs` le relit.
+
+Tic en mêlée contre 49fa833c, graines 1 à 3, 21 essais : **1,020 fois** (0,966 à 1,078), borne 1,10, tenue ; 0,983, 1,045 et 1,026 par graine. Avec la lecture de la trame : 1,006. Mesuré sur 649af86e, la logique n'a pas bougé depuis. Relevé : `releves/t2b1b-reunion-tic.jsonl`.
+
+**La vraie page**, Premier contact, graine 42 du septième joueur, à 1400 et 823, dans la même partie : Poussée vers une épingle (6 cellules, 5 S), croix touchée puis [Relier] (3 cellules, le corps recousu en moins de 30 s), bras mort rentré (18 cellules), cœur envoyé à 12 pas. Console vide aux deux tailles. Captures : `1400-reunion-coeur-envoye.jpg`, `823-reunion-recousu.jpg`.
+
+Essais neufs : `reunion-t2b1b` (5), trois dans `poussee-chemin`, un dans `branche-t2b1b`, une phrase dans `poussee-ecran`, chacun vu rouge. Changés, leur forme d'avant citée : `commandes`, `trame-j2` et `trame-format` (le refus 41 s'ajoute). Mutations du lot : 129 sur 129 prises, toutes rejouées sur aacbc1ce, `releves/t2b1b-mutations.jsonl`.
+
+Reste : l'écran grise encore [Poussée] par « ton bras y est déjà » quand seul un bras qui se rétracte est près de l'épingle, la trame ne disant pas quelles cellules se rétractent. Le gain dit « branche », la feuille dit « bras » : mots laissés à T2b-3.

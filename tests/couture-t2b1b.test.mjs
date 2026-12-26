@@ -130,10 +130,11 @@ test('T2b-1b, 4 : ce qui passe avant la croix — une épingle, une rivale vive 
   const j = scene(); j.clic(CROIX); assert.equal(resume(j), 'feuille rupture'); j.poser({}, null); assert.equal(resume(j), 'feuille rupture'); for (let k = 0; k < 12; k++) j.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); assert.equal(resume(j), 'repos');
 });
 
+// (refondu, décision 199 (b) : il a joué avant que l'Appel aille droit, et sa partie se rejoue sans `appelDroit`. Forme d'avant : `lireLieu('detour')`, tel quel)
 // (ses ordres, joués un tic avant lui : à son tic même, la Route de ce lot tient déjà le flocon et le scalpel tombe ailleurs)
 test('T2b-1b, 4 : les ordres du sixième joueur neuf, tic 3664 — la logique accepte la couture de la croix du scalpel et joint les deux bras ; l\'Appel posé sur elle les laisse ouverts', () => {
-  const D = JSON.parse(readFileSync(new URL('./donnees/detour-31.json', import.meta.url), 'utf8')), finir = mode => {
-    const P = creerPartie(lireLieu('detour'), { graine: 31 }), M = mondeDe(P); let k = 0, croix = null;
+  const D = JSON.parse(readFileSync(new URL('./donnees/detour-31.json', import.meta.url), 'utf8')), { appelDroit, ...LIEU31 } = lireLieu('detour'), finir = mode => {
+    const P = creerPartie(LIEU31, { graine: 31 }), M = mondeDe(P); let k = 0, croix = null;
     while (M.tic < 3664) { while (k < D.journal.length && D.journal[k].tic <= M.tic + 1) soumettreJoueur(P, structuredClone(D.journal[k++].commande)); avancerPartie(P, 1); for (const e of evenements(P)) if (e.type === 'rupture' && e.org === 1) croix = [e.cellule % M.L, Math.floor(e.cellule / M.L)]; }
     const t = prendreTrame(P), c = couture(creerLecteur().lire(t.buffer), ...croix); rendreTrame(P, t.buffer);
     assert.deepEqual([croix, c.refus], [[62, 23], null]);
@@ -145,5 +146,5 @@ test('T2b-1b, 4 : les ordres du sixième joueur neuf, tic 3664 — la logique ac
     for (const i of file) { const d = vus.get(i); if (d < 24) for (const w of [-1, 1, -L, L, -L - 1, -L + 1, L - 1, L + 1]) if (M.proprio[i + w] === 1 && !vus.has(i + w)) { vus.set(i + w, d + 1); file.push(i + w); } }
     return { joints: vus.has(b), refus };
   };
-  assert.deepEqual([finir('appel'), finir('couture')], [{ joints: false, refus: 0 }, { joints: true, refus: 0 }]);
+  assert.equal(appelDroit, 1); assert.deepEqual([finir('appel'), finir('couture')], [{ joints: false, refus: 0 }, { joints: true, refus: 0 }]);
 });

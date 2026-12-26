@@ -37,12 +37,13 @@ const TEMPS = ['tic', 'lecture', 'somme'];
 /** Un essai, dans ce processus : la scène `s` reprise dans les deux copies (`avant`, `apres`), `chauffe` fois, puis mesurée. */
 export async function mesurer(racines, s, tics, chauffe = 2) {
   const copies = [];
-  for (const racine of racines) copies.push({ J: await venir(racine, 'src/jeu/partie.js'), creerLecteur: (await venir(racine, 'src/interface/lecteur-trame.js')).creerLecteur,
+  // (lot T2b-1c, décision 199 b) chaque copie reprend la scène dans son propre lieu : une donnée neuve du lieu (`appelDroit`) vaut chez elle, comme pour une sauvegarde ; avant, celui de la copie d'avant pour les deux
+  for (const racine of racines) copies.push({ lieu: (await venir(racine, 'tools/automates/scriptes.mjs')).lireLieu('contact'), J: await venir(racine, 'src/jeu/partie.js'), creerLecteur: (await venir(racine, 'src/interface/lecteur-trame.js')).creerLecteur,
     creerRessenti: (await venir(racine, 'src/interface/ressenti.js')).creerRessenti, Q: await venir(racine, 'src/interface/propositions.js').catch(() => null) });
   const ctx = { etat: { jusquici: null }, rencontre: false, carte: false };
   let C;
   for (let k = 0; k <= chauffe; k++) {
-    C = copies.map(({ J, creerLecteur, creerRessenti, Q }) => { const P = J.restaurerPartie(s.lieu, structuredClone(s.instantane)); return { J, P, L: creerLecteur(), r: creerRessenti(), q: Q?.creerPropositions({ notions: [...s.lieu.notions, ...(s.lieu.aides ?? [])] }) ?? null, tic: [], lecture: [] }; });
+    C = copies.map(({ lieu, J, creerLecteur, creerRessenti, Q }) => { const P = J.restaurerPartie(lieu, structuredClone(s.instantane)); return { J, P, L: creerLecteur(), r: creerRessenti(), q: Q?.creerPropositions({ notions: [...s.lieu.notions, ...(s.lieu.aides ?? [])] }) ?? null, tic: [], lecture: [] }; });
     for (let t = 0; t < tics; t++) for (const c of t % 2 === 0 ? [C[0], C[1]] : [C[1], C[0]]) {
       const a = performance.now(); if (c.J.avancerPartie(c.P, 1) === 0) continue; const f = c.J.prendreTrame(c.P), b = performance.now();
       const v = c.L.lire(f.buffer); c.r.trame(v); if (c.q !== null) { c.q.avancer(v.tic / 10, ctx); c.q.trame(v, v.tic / 10, ctx); } const d = performance.now();
