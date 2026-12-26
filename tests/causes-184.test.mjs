@@ -141,6 +141,13 @@ test('184 (c) : plus de cellules grises que de vives autour de celles qui s\'use
   const v = lire({ contact: PRES, gris: [[67, 51]], etrangers: ELLE.filter(([x, y]) => !(x === 67 && y === 53)) }); assert.match(net(modeleDe(v).tombes[0].texte), /contre Azur/);
 });
 
+// (Décision 187 b, M7 de la seconde contre-épreuve) une Morsure d'Azur qui a pris tient aussi les cellules grises de sa souche : elles ne mordent pas, elles usent
+test('187 (b), M7 : dans le bras d\'une Morsure d\'Azur, une cellule usée surtout par un reste gris n\'est pas « mordue par Azur » : elle s\'use contre un reste', () => {
+  const j2 = { intentionsAutres: [[AZUR, G.morsure, 66, 52, 1, -1]] }, dit = gris => { const m = modeleDe(...[235, 239, 299, 300].map(tic => lire({ contact: PRES, gris, j2, tic }))); return [net(m.tombes[0].texte), net(m.tombes[0].court)]; };
+  assert.deepEqual(dit([]), ['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls', '2 à toi mordues par Azur : 1 pouls']);
+  assert.deepEqual(dit([[67, 51], [67, 52]]), ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', '2 à toi contre un reste d\'Azur : 1 pouls']);
+});
+
 // (Refondu à la décision 186 (i) : rejouée contre l'Azur de son jour, la partie de la graine 14 n'a plus ce combat-là. Forme d'avant : graine 14, tic 2 571, en
 // (57, 61), « Ta cellule tombe dans 1 pouls contre un reste d'Azur »)
 test('184 (c) : partie du cinquième joueur neuf, graine 21, 6:32 — le reste gris fait les trois quarts de la force, l\'écran le nomme', () => {

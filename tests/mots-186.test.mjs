@@ -109,7 +109,8 @@ test('186 (e) : le carnet dit la dernière cause écrite sur l\'épingle ; « ri
 
 test('186 (e) : la dernière, pas la première ; celle qu\'un progrès a fait taire compte encore ; celle d\'une autre épingle, jamais', () => {
   const plus = n => ({ corps: [...CORPS, ...segment(67, 52, 66 + n, 52)], ordres: [ordre({ sans: 0 })] });
-  assert.deepEqual(fin([{ tic: 300, etrangers: BARRE }, { tic: 400 }]), ['Ton Appel vers la droite s\'est éteint : il attendait du sucre.'], 'la dernière écrite');
+  // (187 a : d'un remède à un autre, le mot ne change qu'au bout d'une demi-seconde, d'où le tic 405 ; forme d'avant : le tic 400 seul)
+  assert.deepEqual(fin([{ tic: 300, etrangers: BARRE }, { tic: 400 }, { tic: 405 }]), ['Ton Appel vers la droite s\'est éteint : il attendait du sucre.'], 'la dernière écrite');
   assert.deepEqual(fin([{ tic: 300, etrangers: BARRE }, { tic: 400, ...plus(1) }, { tic: 405, ...plus(1) }]), ['Ton Appel vers la droite s\'est éteint : Azur lui barrait le passage.'], 'elle a été dite, rien d\'autre depuis');
   assert.deepEqual(fin([{ tic: 300, etrangers: BARRE }], { numero: 8 }), ['Ton Appel vers la droite s\'est éteint : rien n\'y mène.'], 'une autre épingle');
   // une partie rejouée du début ne garde rien de la précédente
