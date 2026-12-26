@@ -323,14 +323,16 @@ test('190 (e) : une petite rupture tue ne prend la place de rien : la grande qui
   const q = creerRessenti(); rompre([[61, 52]], { r: q }); const [croix, lignes] = rompre([[61, 52]], { r: q, tic: 304, evenements: [{ type: 'delie', a1: 1, a2: 1, a3: 0 }] }); assert.deepEqual([croix, lignes], RIEN);
 });
 
-test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 9 : deux ruptures de deux et une cellules se taisent, celle de 25 se dit au tic même', async () => {
+test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 9 : trois ruptures de deux cellules se taisent, celles de 16 et de 7 se disent au tic même', async () => {
   const { suivreRuptures } = await import('../tools/sondes/rompu-190.mjs'), { journalDePlan } = await import('../tools/sondes/arret-183.mjs');
+  // (refondu, lot T2b-1a, décisions 182 a et 191 a : le même plan, la même graine, une autre partie. Forme d'avant, jusqu'au tic 1 290 : deux ruptures de deux
+  // et une cellules tues, [1223, 2] et [1282, 1], puis celle de 25, [1283, 25], dite au tic 1 282)
   const P = creerPartie(lireLieu('contact'), { graine: 9, journal: await journalDePlan('assaut', 9) }), lecteur = F.creerLecteur(), r = creerRessenti(), S = suivreRuptures(), dites = [];
-  while (mondeDe(P).tic < 1290 && avancerPartie(P, 1) !== 0) {
+  while (mondeDe(P).tic < 2270 && avancerPartie(P, 1) !== 0) {
     S.voir(P); const t = prendreTrame(P); r.trame(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer);
     for (const c of r.modele.ruptures) if (/^Rompu ici/.test(c.texte) && !dites.includes(c.t0)) dites.push(c.t0);
   }
-  assert.deepEqual(S.L.map(o => [o.t, o.taille]), [[1223, 2], [1282, 1], [1283, 25]]); assert.deepEqual(dites, [1282], 'le tic joué, que porte la trame ; le monde, lui, en est déjà au suivant');
+  assert.deepEqual(S.L.map(o => [o.t, o.taille]), [[1233, 16], [1473, 16], [1783, 2], [1903, 7], [1903, 7], [2263, 2], [2263, 2]]); assert.deepEqual(dites, [1232, 1472, 1902], 'le tic joué, que porte la trame ; le monde, lui, en est déjà au suivant');
 });
 
 // ---------------------------------------------------------------- (f) un refus s'efface dès que le geste suivant est accepté
@@ -397,11 +399,12 @@ test('190 (h) : toucher son cœur là où il est fixe répond « Ton cœur est f
   // dans la loupe, le cœur choisi ; et l'appui long, qui l'ouvre aussi
   const g = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); g.clic(COEUR); assert.equal(resume(g), 'loupe'); assert.equal(ligne(g), FIXE); g.clic(COEUR); assert.equal(resume(g), 'feuille coeur'); assert.equal(ligne(g), FIXE);
   const l = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); l.p('bas', l.ecran(COEUR)); for (let k = 0; k < 8; k++) l.attendre(100); assert.notEqual(resume(l), 'repos'); assert.equal(ligne(l), FIXE); l.p('haut', l.ecran(COEUR));
-  // à côté du cœur, là où il se déplace (La lampe, même fixe), et là où il marche de lui-même (Premier contact) : pas un mot de plus
+  // à côté du cœur, là où il se déplace (La lampe, Premier contact, même fixe), et là où il marche de lui-même (Carmin) : pas un mot de plus
   const autre = banc({ notions: FERME, coeurFixe: true }); autre.clic([62, 52]); assert.notEqual(ligne(autre), FIXE);
   assert.equal(ligne(toucher({ notions: TOUT, coeurFixe: true })), null); assert.equal(ligne(toucher({ notions: FERME, coeurFixe: false })), null);
-  // la page donne la donnée du lieu au contrôle comme à la barre
-  const { readFileSync } = await import('node:fs'); assert.equal((readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8').match(/coeurFixe: lieu\.coeurFixe === 1/g) ?? []).length, 2);
+  // la page donne la donnée du lieu au contrôle ; (refondu, lot T2b-1a, décision 191 a) la barre n'en a plus besoin, les pas d'un cœur affamé étant
+  // gratuits dans tous les lieux. Forme d'avant : « au contrôle comme à la barre », deux fois dans principal.js
+  const { readFileSync } = await import('node:fs'); assert.equal((readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8').match(/coeurFixe: lieu\.coeurFixe === 1/g) ?? []).length, 1);
   assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(n => { const u = lireLieu(n); return u.coeurFixe === 1 && ![...u.notions, ...(u.aides ?? [])].includes('deplacerCoeur'); }), [true, true, false, false]);
 });
 
