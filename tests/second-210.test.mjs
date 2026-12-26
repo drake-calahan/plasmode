@@ -60,6 +60,10 @@ test('210-3 : un seul contact, d\'une cellule sans force, recommence l\'attente 
   lacher(s, 49, 16); jusqua(s, 278); assert.equal(seconds(s).length, 1); jusqua(s, 279); assert.equal(seconds(s).length, 2);
 });
 
+test('210-3 : l\'une après l\'autre : la part lâchée n\'attend pas de nouveau quand tu touches l\'autre', () => {
+  const s = scene(); jusqua(s, 95); toucher(s, 49, 20); jusqua(s, 105); lacher(s, 49, 20); toucher(s, 79, 20); jusqua(s, 151); assert.deepEqual(promises(s), [['touchée', 279], ['autre', 329]]);
+});
+
 test('210-3 : à une cellule d\'elle, on ne la touche pas ; une part reliée à son cœur n\'attend rien', () => {
   const s = scene(); toucher(s, 48, 20); jusqua(s, 189); assert.equal(seconds(s).length, 2);
   const r = scene(); toucher(r, 33, 20); jusqua(r, 111); const T = r.monde.tDelie; assert.deepEqual([T[ix(32, 20)], T[ix(30, 20)], T[ix(50, 20)]], [-1, -1, 9]);

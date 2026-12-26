@@ -3,7 +3,7 @@
 // le doigt posé sur le bleu, à côté de la cellule, donnait un Appel. Une rivale se vise là où on la voit. Une seule fonction le
 // décide, lue par le glisser (Morsure), par le ruban qui l'annonce et par le toucher (sa feuille) : l'écran ne peut pas annoncer
 // une chose et en faire une autre. Fonctions pures, sans état ni navigateur.
-import { gisementDe, tacheDe, estReste } from './vue-ecran.js';
+import { gisementDe, tacheDe, estReste, coeurAzur } from './vue-ecran.js';
 import { floconDessine, cibleAppel } from './selection.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, IA_GENRE, IA_LARGEUR, GENRES_INTENTION, ME_ORG, ME_FIN, ME_ATTAQUANT, ME_LIGNES, MC_LARGEUR } from './lecteur-trame.js';
@@ -15,6 +15,21 @@ import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO
  */
 export const PORTEE_PEAU = 2.25;
 
+/**
+ * (Décision 212 a) Son cœur se vise à 15 px au plus de son centre, dans l'anneau que l'écran dessine autour de lui : un ordre posé sur lui le suit, un ordre posé à une cellule de lui
+ * reste à sa case. La croix du clavier, sans aimant, vise la cellule où elle est. Forme d'avant : la cellule la plus proche du doigt, son cœur une fois sur quatre.
+ */
+export const PORTEE_COEUR = 15;
+/** Le cœur de la rivale `org` que le joueur voit, `{ x, y }` ; null, caché, ou à ta merci (il se dévore ou s'épargne). */
+export function coeurVu(vue, org) { const i = coeurAzur(vue); return i < 0 || vue.proprio[i] !== org || aTaMerci(vue, org) ? null : { x: i % vue.W, y: (i - (i % vue.W)) / vue.W }; }
+/** La cellule (x, y) est-elle celle de son cœur vu ? */
+export const surSonCoeur = (vue, org, x, y) => { const h = coeurVu(vue, org); return h !== null && h.x === x && h.y === y; };
+/** Le cœur de `org` que vise le point `w`, ou null ; une cellule à toi sous le doigt n'est jamais lui. */
+export function coeurSous(vue, w, echelle, aimant, org) {
+  const h = aimant > 0 ? coeurVu(vue, org) : null, x = Math.floor(w.x), y = Math.floor(w.y);
+  if (h === null || (x >= 0 && y >= 0 && x < vue.W && y < vue.H && vue.proprio[y * vue.W + x] === JOUEUR)) return null;
+  return ecart(w, h.x + 0.5, h.y + 0.5) * echelle <= PORTEE_COEUR ? h : null;
+}
 const etrangere = p => p >= 2 && p <= 4;
 // ce qui passe avant elle parmi les candidats du toucher : une épingle (la tienne ou la sienne), un
 // cœur, un site, un organe, une colonie. Au glisser, ton épingle seule (rivaleGlissee)
@@ -38,7 +53,8 @@ export function rivaleVisee(vue, w, echelle, aimant, candidats, anneau = false) 
  * dessous. Une cellule à toi plus proche du doigt qu'elle garde l'Appel : un glisser sur ton propre cœur en reste un.
  */
 export function rivaleGlissee(vue, w, echelle, aimant, candidats, anneau = false) {
-  return rivaleVisee(vue, w, echelle, aimant, candidats.filter(c => c.genre === 'epingle'), anneau);
+  // (212 a) ton ordre déjà sur son cœur ne le cache pas : le second ordre s'y pose aussi
+  return rivaleVisee(vue, w, echelle, aimant, candidats.filter(c => c.genre === 'epingle' && !surSonCoeur(vue, vue.proprio[c.y * vue.W + c.x], c.x, c.y)), anneau);
 }
 /**
  * (Décision 164 a) Le toucher douteux : le doigt est sur un flocon révélé dont la cellule est libre, et sur la peau d'une rivale que
@@ -54,7 +70,7 @@ function viser(vue, w, echelle, aimant, candidats, anneau) {
   for (const c of candidats) if (PASSENT.includes(c.genre)) return null;
   const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), dedans = x0 >= 0 && y0 >= 0 && x0 < W && y0 < vue.H, i = dedans ? y0 * W + x0 : -1;
   const but = butSous(vue, w, echelle, aimant), grise = k => but && cede(vue, k);
-  if (dedans && etrangere(vue.proprio[i]) && !grise(i)) return { rivale: { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0 }, flocon: -1, nue: null };
+  if (dedans && etrangere(vue.proprio[i]) && !grise(i)) return { rivale: { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0, ...coeurSous(vue, w, echelle, aimant, vue.proprio[i]) }, flocon: -1, nue: null };
   const portee = anneau ? Infinity : Math.max(PORTEE_PEAU, echelle > 0 && aimant > 0 ? aimant / echelle + 0.5 : 0);
   // la peau courbée écarte une cellule de sa place d'un rien : la fenêtre lue est plus large que la portée
   const R = anneau ? Math.max(W, vue.H) : Math.ceil(1.6 * portee) + 1;
@@ -69,7 +85,7 @@ function viser(vue, w, echelle, aimant, candidats, anneau) {
   // le flocon dont la cellule sous le doigt est libre, là où elle est dessinée : une cellule à elle, dessinée plus près du doigt, l'emporte
   let flocon = -1, sienne = false;
   if (dedans && vue.proprio[i] === PROPRIO_LIBRE && dNue <= dElle) { flocon = gisementDe(vue, nue); sienne = flocon >= 0; if (!sienne) flocon = floconSous(vue, w); }
-  return { rivale: { genre: 'rivale', org: vue.proprio[elle], x: elle % W, y: (elle - (elle % W)) / W, distance: dElle }, flocon, nue: sienne ? { x: nue % W, y: (nue - (nue % W)) / W } : null };
+  return { rivale: { genre: 'rivale', org: vue.proprio[elle], x: elle % W, y: (elle - (elle % W)) / W, distance: dElle, ...(flocon < 0 ? coeurSous(vue, w, echelle, aimant, vue.proprio[elle]) : null) }, flocon, nue: sienne ? { x: nue % W, y: (nue - (nue % W)) / W } : null };
 }
 /** La sélection `sel` sans ses candidats 'rivale', quand rien de PASSENT n'y est : une rivale que rivaleVisee ne vise pas cède à ce qui est dessous. */
 export function sansRivale(sel) {
@@ -182,18 +198,20 @@ function celluleLibreDu(vue, numero) {
   }
   return null;
 }
-/** Le bouton d'un Appel vers `cible` : [Appel au flocon], ou [Appel ici]. */
-export const nomAppel = cible => (cible.typeAppel === 'gisement' ? 'appelFlocon' : 'appel');
+/** Le bouton d'un Appel vers `cible` : [Appel au cœur] (212 a), [Appel au flocon], ou [Appel ici]. */
+export const nomAppel = cible => (cible.coeur === true ? 'appelCoeur' : cible.typeAppel === 'gisement' ? 'appelFlocon' : 'appel');
 /**
  * (154 f, 163 b) L'[Appel] de la feuille d'une rivale, pour l'endroit touché `sol` ({ x, y, cible, flocon }) : `{ nom, cible }`, ou null
  * (il n'est pas offert). `nom` : 'appel' vers cet endroit tant qu'il est libre ; 'appelFlocon' sur un flocon qu'elle couvre, vers sa
  * cellule libre la plus proche du centre, `cible` null quand il n'en reste aucune (le bouton est gris et dit pourquoi). Lu par la
  * feuille (hud.js) et par le bouton (controle.js). (164 a) Après un toucher douteux (`sol.dabord`), 'appelFlocon' vers l'endroit touché tant qu'il
  * est libre, sinon vers la cellule libre du flocon ; `dabord` : ce bouton est le premier de la feuille. (172 b, 1) Après un glisser douteux
- * (`sol.proche`), l'Appel que le contrôle tient à jour, à la cellule libre la plus proche du doigt.
+ * (`sol.proche`), l'Appel que le contrôle tient à jour, à la cellule libre la plus proche du doigt. (212 a) Sur la feuille de son cœur (`sol.coeur`, l'organisme),
+ * 'appelCoeur', là où est ce cœur à cet instant ; caché, ou à ta merci, il n'est pas offert.
  */
 export function appelDuSol(vue, sol) {
   if (!sol) return null;
+  if (sol.coeur !== undefined) { const h = coeurVu(vue, sol.coeur); return h === null ? null : { nom: 'appelCoeur', cible: { ...h, typeAppel: 'etendue', coeur: true } }; }
   if (sol.proche === true) return sol.cible === null ? null : { nom: nomAppel(sol.cible), cible: sol.cible, dabord: sol.dabord };
   if (sol.dabord === true) return { nom: 'appelFlocon', cible: vue.proprio[sol.cible.y * vue.W + sol.cible.x] === PROPRIO_LIBRE ? sol.cible : celluleLibreDu(vue, sol.flocon), dabord: true };
   if (sol.flocon >= 0) return { nom: 'appelFlocon', cible: celluleLibreDu(vue, sol.flocon) };

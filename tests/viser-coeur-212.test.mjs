@@ -10,7 +10,8 @@ import { creerMonde, soumettre, avancer as unTic, instantane, restaurer, emprein
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
 import { placerCoeur, tuerCoeur } from '../src/logique/coeur.js';
-import { poserGisement } from '../src/logique/sol.js';
+import { poserGisement, tache, gisementRevele } from '../src/logique/sol.js';
+import { suiviDe } from '../src/logique/viser-coeur.js';
 import { installerService, appelerEpingle, poserMorsure } from '../src/logique/intention.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
@@ -22,7 +23,7 @@ const W = 64, H = 30, APPEL = 2, MORSURE = 5, VERROUILLE = 3, VUE = 40;
 const COEUR_HORS_DE_VUE = 67;
 const ix = (x, y) => y * W + x;
 /** Le joueur (1) en x 3..9, Azur (2) en x 20..60, y 12..18 ; cœurs en (4, 15) et (26, 15) ; le joueur voit x < VUE. */
-function scene({ appelDroit = 1, gisement = null } = {}) {
+function scene({ appelDroit = 1, gisement = null, cache = false } = {}) {
   const m = creerMonde({ largeur: W, hauteur: H, graine: 2 });
   installerRegles(m, { structures: false });
   m.etat.acte = 1;
@@ -36,7 +37,7 @@ function scene({ appelDroit = 1, gisement = null } = {}) {
   placerCoeur(m, a, ix(4, 15)); placerCoeur(m, b, ix(26, 15));
   a.etat.coeurs[0].tresor[0] = 30; b.etat.coeurs[0].tresor[0] = 30;   // (ni l'un ni l'autre n'a faim : aucun cœur ne marche de lui-même)
   for (let i = 0; i < m.N; i++) { a.revele[i] = i % W < VUE ? 1 : 0; b.revele[i] = 1; }
-  if (gisement !== null) m.etat.gisementsReveles[1] = 3;
+  if (gisement !== null && !cache) m.etat.gisementsReveles[1] = 3;
   const s = { m, a, b, dits: [] };
   s.avancer = n => { for (let k = 0; k < n; k++) { m.evenements.length = 0; unTic(m); s.dits.push(...m.evenements.filter(e => e.type === 'coeurHorsDeVue').map(({ org, epingle, x, y }) => [org, epingle, x, y])); } };
   s.ordre = c => { soumettre(m, { org: 1, ...c }); s.avancer(1); assert.deepEqual(m.evenements.filter(e => e.type === 'refus').map(e => e.raison), [], 'posé sans refus'); };
@@ -82,6 +83,14 @@ test('212 (a) : son cœur sur un flocon : l\'Appel vise le cœur, sauf si l\'ord
   for (const plus of [{ typeAppel: 'gisement' }, { ordre: 'prendre' }]) { const s = scene(flocon); s.appel(26, 15, plus); s.marche(30, 15); assert.deepEqual(epingles(s.a), [[1, 26, 15, 1]], JSON.stringify(plus)); }
 });
 
+test('212 (a) : posé dans l\'odeur d\'un flocon caché, l\'Appel sur son cœur reste sur son cœur quand le flocon se révèle (161 k n\'emmène que l\'Appel d\'à côté)', () => {
+  for (const [x, attendu] of [[26, [1, 26, 15, APPEL]], [27, null]]) {
+    const s = scene({ gisement: { x: 31, y: 15 }, cache: true }), t = tache(s.m, 1); assert.ok(Math.hypot(x - t.cx, 15 - t.cy) <= t.rayon, 'dans l\'odeur');
+    s.appel(x, 15); assert.equal(gisementRevele(s.m, 1, s.a), false); naitre(s.m, s.a, ix(19, 15), 1); s.avancer(1); assert.equal(gisementRevele(s.m, 1, s.a), true, 'le flocon se révèle');
+    if (attendu !== null) { assert.deepEqual(epingles(s.a), [attendu]); s.marche(28, 14); assert.deepEqual(epingles(s.a), [[1, 28, 14, APPEL]]); } else assert.equal(s.a.etat.intentions[0].type, 1, 'à côté : le flocon');
+  }
+});
+
 test('212 (a) : hors de vue, l\'épingle reste à la dernière case vue, et l\'événement le dit une fois ; il revient en vue, elle repart avec lui', () => {
   const s = scene(); s.appel(26, 15); s.marche(38, 15); assert.deepEqual(epingles(s.a), [[1, 38, 15, APPEL]]);
   s.marche(45, 15); s.marche(50, 13); s.marche(47, 16);
@@ -91,12 +100,12 @@ test('212 (a) : hors de vue, l\'épingle reste à la dernière case vue, et l\'�
 });
 
 test('212 (a), le savoir : rien de ce que fait un cœur caché ne se lit, ni où il est, ni s\'il meurt', () => {
-  // trois vies d'un même cœur caché : il reste, il marche, il meurt ; l'épingle, l'événement et la place du joueur sont les mêmes
-  const vie = suite => { const s = scene(); s.appel(26, 15); s.morsure(26, 15); s.marche(39, 15); s.marche(45, 15); suite(s); return { e: epingles(s.a), dits: s.dits, t: s.a.etat.intentions.map(t => t.passage ?? null), j: s.a.etat.jetons.map(j => j.etat) }; };
+  // trois vies d'un même cœur caché : il reste, il marche, il meurt ; l'épingle, ce qu'en dit la trame (suiviDe), l'événement et la place du joueur sont les mêmes
+  const vie = suite => { const s = scene(); s.appel(26, 15); s.morsure(26, 15); s.marche(39, 15); s.marche(45, 15); suite(s); return { e: epingles(s.a), dits: s.dits, t: s.a.etat.intentions.map(t => t.passage ?? null), j: s.a.etat.jetons.map(j => j.etat), suit: [1, 2].map(n => suiviDe(s.a, n)) }; };
   const reste = vie(s => s.avancer(30)), marche = vie(s => { s.marche(50, 13); s.marche(56, 17); s.marche(47, 14); });
   const meurt = vie(s => { const c = s.b.etat.coeurs[0].cellule; s.b.etat.coeurs.push(nouveauCoeur(1, ix(58, 15), 0, 0)); s.m.tissu[ix(58, 15)] = 1; tuerCoeur(s.m, s.b, 0); s.m.tissu[c] = 0; s.avancer(30); });
   assert.deepEqual(reste.e, [[1, 39, 15, APPEL], [2, 39, 15, MORSURE]]); assert.equal(reste.dits.length, 2, 'un événement par épingle');
-  assert.deepEqual(marche, reste); assert.deepEqual(meurt, reste);
+  assert.deepEqual(reste.suit, [0, 0], 'il est hors de vue, et rien d\'autre'); assert.deepEqual(marche, reste); assert.deepEqual(meurt, reste);
   // un ordre posé, sans le savoir, sur la case d'un cœur caché : il ne le vise pas, même quand il se montre
   const s = scene(); s.marche(41, 15); s.appel(41, 15); s.marche(35, 15);
   assert.deepEqual(epingles(s.a), [[1, 41, 15, APPEL]]); assert.deepEqual(s.dits, []);
@@ -121,6 +130,9 @@ test('212 (a) : l\'ordre d\'une rivale sur ton cœur garde sa règle : la case',
   const s = scene(), { m, a, b } = s; appelerEpingle(m, b, 4, 15, APPEL); poserMorsure(m, b, 4, 15, 1);
   m.tissu[a.etat.coeurs[0].cellule] = 0; a.etat.coeurs[0].cellule = ix(6, 16); m.tissu[ix(6, 16)] = 1; s.avancer(20);
   assert.equal(a.etat.coeurs[0].cellule, ix(6, 16)); assert.deepEqual(epingles(b).map(e => e.slice(1)), [[4, 15, APPEL], [4, 15, MORSURE]]);
+  // par la commande aussi, la même que celle du joueur
+  const u = scene(); for (const c of [{ type: 'appeler', x: 4, y: 15 }, { type: 'mordre', cible: 1, x: 4, y: 15 }]) soumettre(u.m, { org: 2, ...c }); u.avancer(1); assert.equal(u.b.etat.intentions.length, 2);
+  for (const o of [b, u.b]) assert.ok(o.etatJ2.visees.every(v => v.org === 0), 'rien n\'est noté de ses ordres');
 });
 
 test('212 (a) : l\'état se garde et se rejoue ; une sauvegarde d\'avant se relit sans rien viser', () => {

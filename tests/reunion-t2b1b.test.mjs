@@ -84,7 +84,9 @@ test('réunion : le second cœur fond dans un cœur plein, son sucre brûle : le
     if (fonte !== null && rangee === null && v.tic % 60 === 59) rangee = net(r.modele.gain.texte);
     rendreTrame(P, t.buffer);
   }
-  assert.ok(fonte !== null && fonte.avant.length === 2 && fonte.avant[1] > 14 && fonte.apres - fonte.avant[0] < 0.5, `rien n'est passé au premier : ${JSON.stringify(fonte)}`);
+  // (refondu, lot T2b-7, décision 210-3 : une part pressée fait attendre son second cœur, celui d'Azur comme le tien. La coupe d'Azur tombe deux secondes plus tard, ta part touchée huit secondes
+  // attend d'autant : ton second cœur bat douze secondes au lieu de vingt et une, et n'a que 12,5 S quand il fond. Forme d'avant : « fonte.avant[1] > 14 »)
+  assert.ok(fonte !== null && fonte.avant.length === 2 && fonte.avant[1] > 10 && fonte.apres - fonte.avant[0] < 0.5, `rien n'est passé au premier : ${JSON.stringify(fonte)}`);
   assert.match(rangee, /^Second cœur fondu : − \d+ S$/);
   assert.equal(dits.length, 2, JSON.stringify(dits)); for (const t of dits) { assert.doesNotMatch(t, /rend(u|ra) son sucre/, t); conforme(t); assert.ok(t.length <= 131, `${t.length} signes`); }
   assert.match(dits[0], /ce que ton Trésor peut tenir/); assert.match(dits[1], /^Ton corps est recousu/);

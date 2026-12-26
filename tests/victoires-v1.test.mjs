@@ -280,7 +280,8 @@ test('V1 (c) : Premier contact perdu au temps — « Temps écoulé : Azur n\'a 
   // lignes ci-dessous : « Pour gagner : mets son cœur à ta merci, puis choisis. »)
   // (refondu à la décision 162 g : les trois façons de faire ; forme d'avant : « const moyen = 'Pour gagner : prive Azur de
   // flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules.'; »)
-  const moyen = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
+  // (refondu, lot T2b-7, décision 210-1 : un compte pressé ne repart plus de zéro. Forme d'avant : « Après 6 s de suite, elle est à ta merci : choisis. »)
+  const moyen = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis.';
   assert.deepEqual(c.lignes.slice(ENTETE), ['Azur n\'a été ni épargnée ni dévorée.', moyen]);
   assert.equal(`${c.titre} : ${c.lignes[ENTETE]} ${c.lignes[ENTETE + 1]}`,
     `Temps écoulé : Azur n'a été ni épargnée ni dévorée. ${moyen}`);
