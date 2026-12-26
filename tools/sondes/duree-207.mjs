@@ -1,7 +1,7 @@
 // PLASMODE v2 — décision 207-2 (cahier du J3, § 0.89 ; docs/v2/s1/lot-t2b-2.md) : « Son cœur a encore à manger pour 6 min », « attendre ne suffira pas », « Trop tard pour l'affamer » :
 // ce que l'écran en dit est-il vrai ? Des joueurs qui n'ont qu'un plan (plans-contact.mjs) jouent Premier contact ; la sonde lit la phrase du panneau, seconde après seconde, et ce qui arrive.
 // Une ligne JSON par partie : `s`, toutes les PAS secondes où la phrase se dit, [secondes, son état (0, 1 ou 2), la durée dite en secondes] ; `vide`, les secondes où son cœur n'a plus rien
-// sous lui ; `sauts`, celles où ce qu'il a saute (un flocon de plus ou de moins, un bras tranché, on le presse) ; l'issue et sa seconde.
+// sous lui ; `sauts`, celles où ce qu'il a saute (un flocon de plus ou de moins, un bras tranché, on le presse : plus de 5 S d'un tic à l'autre) ; l'issue et sa seconde.
 //   node tools/sondes/duree-207.mjs [--plans vivres,attendre] [--graines 1701-1710]
 //   node tools/sondes/duree-207.mjs --resumer f.jsonl [g.jsonl …]     les deux bornes, tous plans et plan par plan
 import { readFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ export function relever(plan, graine, { duree = null } = {}) {
     S.voir(v); suivreVivres(v, V); const M = v.vivres; if (M[VI_COEUR] < 0) return;
     const t = v.tic / 10, x = M[VI_RESTE];
     if (x === 0 && avant > 0) vide.push(t);
-    if ((avant >= 0 && Math.abs(x - avant) > 5 && x > 0) || (M[VI_FLOCONS] !== flocons && x > 0) || v.voies[VO_PRESSION] > 0) { if (sauts.at(-1) !== Math.floor(t)) sauts.push(Math.floor(t)); }
+    if (((avant >= 0 && Math.abs(x - avant) > 5) || (x > 0 && (M[VI_FLOCONS] !== flocons || v.voies[VO_PRESSION] > 0))) && !(t - sauts.at(-1) < 1)) sauts.push(t);
     avant = x; flocons = M[VI_FLOCONS];
     if (v.tic % (10 * PAS) !== 0 || x === 0) return;
     p.condition = ''; vivresAuPanneau(v, V, p); const d = lirePhrase(p.condition); if (d !== null) s.push([t, ...d]);
@@ -45,7 +45,7 @@ export function resumer(parties) {
       if (avant !== null && avant !== etat) change++; avant = etat;
       if (etat === 2 && su) { r.instants[1]++; if (vide !== undefined) r.instants[0]++; }
       if (etat > 0 && (vus & 1 << etat) === 0) { vus |= 1 << etat; const l = etat === 2 ? r.tard : r.attendre; if (etat === 2) r.restait.push(FIN - t); if (su) { l[1]++; if (vide !== undefined) l[0]++; } }
-      if (vide !== undefined && vide - t >= 20 && !p.sauts.some(x => x >= t && x < vide - 1)) e.push(Math.abs(sec - (vide - t)) / (vide - t));
+      if (vide !== undefined && vide - t >= 20 && !p.sauts.some(x => x >= t && x <= vide)) e.push(Math.abs(sec - (vide - t)) / (vide - t));
     }
     r.erreurs.push(...e); if (e.length > 0) r.parPartie.push(mediane(e)); r.changements.push(change);
   }

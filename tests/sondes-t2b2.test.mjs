@@ -26,5 +26,5 @@ test('fumée : tools/sondes/duree-207.mjs lit la phrase telle que l\'écran l\'�
   const r = resumer([{ plan: 'x', fin: 310, vide: [300], sauts: [], s: [[60, 0, 240]] }, { plan: 'x', fin: 570, vide: [560], sauts: [], s: [[500, 2, 300], [510, 2, 300]] }, { plan: 'x', fin: 599.9, vide: [], sauts: [], s: [[400, 1, 300], [500, 2, 300]] }]);
   assert.deepEqual([r.parties, r.tard, r.instants, r.attendre, r.restait], [3, [1, 2], [2, 3], [0, 1], 100]); assert.equal(r.partiesDuree, 2);
   // un saut d'ici là : la durée ne se juge pas
-  assert.equal(resumer([{ plan: 'x', fin: 310, vide: [300], sauts: [200], s: [[60, 0, 240]] }]).instantsDuree, 0);
+  assert.equal(resumer([{ plan: 'x', fin: 310, vide: [300], sauts: [200], s: [[60, 0, 240]] }]).instantsDuree, 0); assert.equal(resumer([{ plan: 'x', fin: 310, vide: [300], sauts: [300], s: [[60, 0, 240]] }]).instantsDuree, 0, 'tranchée d\'un coup');
 });
