@@ -223,10 +223,12 @@ test('190 (c) : la page donne au HUD les places des étiquettes datées à chaqu
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud\.datees = entreeHud\.bulle === null \? AUCUNE_DATEE : placesDatees\(vue, camera, d\.e, datees\)/);
 });
 
-test('190-3 : dans une vraie partie, Le détour joué par l\'automate à l\'écran, graine 2, jusqu\'à 3:04 : aucune image où une bulle couvre une étiquette datée, aux trois tailles (à 3:00, en 823 × 707, la bulle « Menace » mordait sur « Scalpel 2:59 »)', async () => {
+test('190-3 : dans une vraie partie, Le détour joué par l\'automate à l\'écran, graine 2, jusqu\'à 3:12 : aucune image où une bulle couvre une étiquette datée, aux trois tailles (à 3:00, en 823 × 707, la bulle « Menace » mordait sur « Scalpel 2:59 »)', async () => {
   // (refondu à la décision 182 (a) du J3 : la partie change avec la Poussée du Scripté, qui laisse 299 images de bulle au lieu de 300 passées ; quatre secondes de plus. Forme
   // d'avant : « { duree: 1840 } »)
-  const { bullesDe, chargerEcran } = await import('../tools/sondes/bulles-190.mjs'), B = bullesDe(await chargerEcran(), 'detour', 2, { duree: 1880 });
+  // (refondu à la décision 209 du J3 : [D'abord] ne se propose plus, et sa bulle tenait trente de ces images, du tic 465 au tic 494 ; 297 images au lieu de 327. Quatre secondes de
+  // plus, les mêmes bornes. Forme d'avant : « jusqu'à 3:04 », « { duree: 1880 } »)
+  const { bullesDe, chargerEcran } = await import('../tools/sondes/bulles-190.mjs'), B = bullesDe(await chargerEcran(), 'detour', 2, { duree: 1920 });
   assert.deepEqual(B.map(b => [b.taille, b.couvertes, b.cas]), TAILLES.map(t => [t.join('x'), 0, []])); assert.ok(B.every(b => b.datees >= 30 && b.images > 300), JSON.stringify(B.map(b => [b.images, b.datees])));
 });
 
