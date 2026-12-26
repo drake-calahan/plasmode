@@ -5,6 +5,7 @@ Maintenant la règle mesure ce que tes coups prennent, au tic même. La carte le
 
 **Verdict.** Les quatre points sont faits. 167-1 est tenu : 0 coupe sans effet créditée sur 658. 600 parties lues par un juge qui n'est pas l'écran, dont 200 jamais lues avant : **0 phrase fausse**.
 **La mesure a contredit la décision une fois** (§ 3) : « sinon la plus forte » n'est pas toujours ce qui a compté. La carte la dit comme un fait, jamais sous « Ce qui a compté ».
+**La décision 195 reçoit le lot**, retire « sinon la plus forte », et ajoute deux points, faits ici (§ 7) : une Morsure se dit à partir de 3 S, et un seul conseil par carte.
 Aucune règle du jeu ne change : 200 parties rejouées identiques, onze journaux identiques à l'octet, tic médian en mêlée à 0,99 fois celui d'avant.
 
 ## 1. Ce qui change
@@ -37,7 +38,7 @@ Aucune règle du jeu ne change : 200 parties rejouées identiques, onze journaux
 **Tes coupes, gagnée ou perdue.**
 - « Ta coupe de 2:18 a tué 7 cellules d'Azur et lui a ôté de quoi manger (− 501 S). » ; « Ta coupe a tué 7 cellules d'Azur. » quand la ligne d'avant la nomme déjà ; « Ta coupe a tué 7 cellules d'Azur, sans rien lui ôter à manger. » ; « Ta coupe n'a tué aucune cellule d'Azur. »
 - « Tes 4 coupes ont tué 26 cellules d'Azur. Une seule lui a ôté de quoi manger, à 2:17 (− 501 S). » ; « … 2 lui ont ôté de quoi manger, la plus forte à 2:17 (− 501 S). » ; « … Toutes lui ont ôté de quoi manger… » ; « Tes 4 coupes n'ont tué aucune cellule d'Azur. »
-- « Ta Morsure de 9:10 lui a ôté de quoi manger (− 1 S). » ; « Ta Morsure de 9:10 aussi (− 12 S). » après une ligne de coupes.
+- « Ta Morsure de 6:08 lui a ôté de quoi manger (− 140 S). » ; « Ta Morsure de 6:08 aussi (− 140 S). » après une ligne de coupes. À partir de 3 S ; en dessous, rien, sauf celle qui a pris ses derniers S (195 b).
 - « Ta coupe de 5:10 lui a ôté de quoi manger (− 120 S). », pour une sauvegarde d'avant : le nombre de coupes n'est pas connu, la carte n'en compte aucune.
 
 **Perdue au temps à Premier contact : où elle mangeait.**
@@ -49,6 +50,9 @@ Aucune règle du jeu ne change : 200 parties rejouées identiques, onze journaux
 
 **… et le geste.** « Tranche à la Lame le bras qui la nourrit. » ; « Prends-le avant elle. » ou « Prends le dernier avant elle. » ; « Tu le tenais jusqu'à 3:10 : repose un Appel dessus. » ou « Tu tenais le dernier jusqu'à 3:10 : repose un Appel dessus. » ;
 « Son cœur est posé dessus : presse-le. » ou « Son cœur est posé sur l'un d'eux : presse-le. » ; « Pose un Appel vers elle, pour voir quoi trancher. » ; « Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher. » ; « Presse son cœur. »
+
+**… puis le but (195 c).** « Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé. », sous un geste, et rien quand la phrase dit déjà les 6 s ou ta merci. Aussi sous « À la Lame, tranche ce qui le presse. », quand Azur t'a dévoré.
+Les trois façons (« Pour gagner : trois façons. Prends ses flocons avant elle, … ») restent sur une carte sans geste : ton cœur ou ton corps mort sans qu'Azur t'ait dévoré.
 
 **La lampe perdue au temps.** « Tu tenais le flocon riche, mais tu n'as pas touché le flocon caché. » ; « Le flocon riche n'était pas tenu à la fin. »
 
@@ -100,7 +104,7 @@ Feuille de l'épingle : « [D'abord] ralentit l'autre bras. » ou « [D'abord] r
 ## 5. Essais et mutations
 
 - Neufs, vus échouer avant leur code : `coups-194` (16), `coupes-carte-194` (7), `temps-194` (14), `restes-194` (11). `gardes-194` (6) : le code était juste, chacun vu échouer sous sa mutation. `verite-194` (5) : écrit après, il rejoue les cartes que le juge avait trouvées fausses. `sondes-t2b3b` : cinq fumées. T5, T13, T14, T15 et T17 sont dans `coups-194`.
-- `tools/sondes/mutations-t2b3b.mjs` : **109 mutations, 109 prises** (`releves/t2b3b-mutations.jsonl`). A3, A12, E6, F11, H3 et J5 survivaient d'abord : les essais ont été complétés. Vingt et un motifs d'outils d'avant suivent le code neuf (157 K2, 159 B5, 160 V2, 162 T4, 163b I1 et treize J, s1c C5, s2c1 F1, s2c3 A3), tous pris.
+- `tools/sondes/mutations-t2b3b.mjs` : **122 mutations, 122 prises**, dont 13 pour la décision 195 (L) (`releves/t2b3b-mutations.jsonl`). A3, A12, E6, F11, H3 et J5 survivaient d'abord : les essais ont été complétés. Vingt et un motifs d'outils d'avant suivent le code neuf (157 K2, 159 B5, 160 V2, 162 T4, 163b I1 et treize J, s1c C5, s2c1 F1, s2c3 A3), tous pris.
 - **Essais d'avant changés, leur forme d'avant et la décision citées dans chacun.** (d) : `compte-163`, `sondes-163b` (graine 251 au lieu de 4 : la coupe de la graine 4 n'avait pas pris ses derniers S), `fin-contact-s1`. (e) : `fin-contact-s1`, `coeur-azur-s1`. (f) : `apercu-172` (« à toi » se dit aussi des cellules sauvées), `corrections-s2c1` (la bulle prévient), `ressenti-s1` (un sort qui épargne porte une cible négative, comme la règle l'écrit).
   Le champ 54 de plus : `trame`, `trame-format`, `trame-j2`, `trame-s1`, `trame-acte2-i2`, `lecteur-trame`, `lecteur-trame-acte2`, `partie`, `perf-j2`, `ui-u1`, `victoires-v1`, `vivres-s1`, `autodigestion-acte2`. Aucun essai sauté ni affaibli.
 - La trame fait 79·N + 18 284 octets, 36 de plus. Champ 22, bit 11 (`FANTOME_SAUVEE`) ; champ 24, cible négative d'un sort qui épargne ; champ 47, `VO_FAIMS`. `docs/v2/trame.md` et `modele.md` § 3.32 le disent.
@@ -111,8 +115,22 @@ Feuille de l'épingle : « [D'abord] ralentit l'autre bras. » ou « [D'abord] r
   « Prends-le » échoue 3 fois sur 59, et l'Appel vers elle ne montre pas son cœur 3 fois sur 16.
 - **Dix formes ne sont sorties d'aucune des 600 parties** : « dévorée », « aussi (− 12 S) », « n'a tué aucune cellule », « Ta coupe de 5:10 lui a ôté… » d'une vieille sauvegarde, « posé sur l'un d'eux », « tu pressais le cœur d'Azur depuis », « venait de perdre son dernier flocon », « ou pressée au cœur que »,
   « était sans flocon ou le cœur pressé », « son cœur est mort avant ton choix ». Leurs essais les tiennent, sur des images fabriquées ; le juge ne les a pas lues d'une vraie partie.
-- **Une Morsure qui prend 1 S se dit** : « Ta Morsure de 9:10 lui a ôté de quoi manger (− 1 S). » C'est vrai, et c'est peu. Un seuil serait un choix du directeur.
 - **À 390 px, l'aperçu de six lignes couvre une demi-ligne du Carnet** ; il le faisait déjà pour une Morsure.
 - **La carte dit « 5 s » quand la plaque dit « 0:04 »** : deux arrondis d'avant ce lot.
-- **La réunion : trois lots ont pris le numéro 54.** Lu sur leurs branches le jour du rapport : `comptes` (l'autre moitié de T2b-3, Float32 × 44), `cheminsPoussee` (T2b-1a, Int32 2 × 30), `coups` ici (Int32 × 9). Les trois réunis, la trame ferait 79·N + 18 700 octets, et les essais de taille sont à refaire une fois.
+- **La réunion** (195 e) : `coups` garde le champ 54, `comptes` (l'autre moitié de T2b-3) prend 55, `cheminsPoussee` (T2b-1a) prend 56 ; la trame ferait 79·N + 18 700 octets, et les essais de taille se refont une fois.
   Se croisent aussi : `trame.js`, `lecteur-trame.js`, `corps.js` et `fabrique-trame.mjs` avec les deux ; `monde.js` et `ressenti.js` avec T2b-3 ; `fantome.js`, `partie.js` et `hud.js` avec T2b-1a. Dans `fantome.js`, `bits` passe ici à `Uint16Array` (bit 11) : à garder.
+  Le seuil de 3 S est écrit ici dans `fins.js` (`MORSURE_DITE`) : celui de 194 (b), `BAISSE`, est dans `gain.js`, sur l'autre branche. Un seul nombre pour les deux, à la réunion.
+
+## 7. Décision 195, points b et c (cahier du J3, § 0.77)
+
+| point | avant | maintenant |
+|---|---|---|
+| (b) une Morsure | dite dès 1 S | à partir de 3 S ; en dessous, seulement si elle a pris les derniers S d'Azur : c'est alors son heure et ses S que la carte dit, pas ceux d'une autre aussi petite |
+| (c) sous un geste | les trois façons de gagner, à toutes les cartes perdues | le but en une phrase courte ; rien quand la phrase dit déjà les 6 s ou ta merci |
+
+- **(b) ne change qu'une carte sur les 600** : assaut, graine 228. Elle disait la Morsure de 9:10, qui avait pris 1 S sans vider Azur ; elle dit celle de 9:11, qui a pris le dernier. Les 27 autres cartes qui ont cette ligne passent 3 S.
+- **(c) change 310 des 321 cartes perdues** : 295 disent le but sous le geste, 15 disaient déjà les 6 s ou ta merci. Les 11 autres n'ont pas de geste et gardent les trois façons.
+- **Jugé de nouveau, sans le code de l'écran** : 35 parties perdues, trois au plus par façon de perdre, **0 phrase fausse** (`releves/t2b3b-verite-195.jsonl`). Le juge refuse maintenant deux conseils, une carte perdue sans but, et une Morsure de moins de 3 S qui n'a pas pris les derniers S.
+  `t2b3b-verite.jsonl` garde les cartes d'avant 195 : les 600 parties n'ont pas été rejouées, seules ces deux lignes changent.
+- **Vu sur la vraie page**, Premier contact perdu au temps : le but tient sur une ligne à 1400 × 966 et à 823 × 707, sur deux à 390 × 844 ; console vide. `captures/194b/contact-1400-temps-ecoule.jpg` est refaite, la même partie et les mêmes gestes.
+- **Essais d'avant changés**, forme d'avant et décision citées : `temps-194`, `fin-contact-s1`, `coeur-azur-s1`, `verite-194` (c) ; `coupes-carte-194` (b). Neuf : `carte-195` (6), cinq vus échouer avant le code ; le sixième garde les cartes sans geste.
