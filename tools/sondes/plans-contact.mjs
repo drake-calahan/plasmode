@@ -206,6 +206,22 @@ function complet(t, sauf = '') {
   if (sauf !== 'prise') { const p = t.aPrendre(9 - m.cible); if (p !== null && t.libres() > 1) t.appel(p, REPIT.vivres); }
 }
 
+// (décision 202, second réglage) complet2 : un geste à la fois. Le centre seul ; puis, tenu (ou à 90 s), une seconde prise à la fois : un flocon à elle, le sien,
+// l'autre ; la Lame garde toujours un jeton. Le cœur, quand elle n'a plus qu'un flocon (on ne la voit plus à aucun des trois autres), ou, `tot`, dès son bras
+// coupé ; la prise passe devant tant que le cœur n'a pas sa raison, et derrière ensuite. `sauf` : le geste ôté ; sans prise, il ne tient que le centre.
+function complet2(t, sauf = '', tot = false) {
+  const { v, m } = t;
+  if (sauf !== 'lame' && t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
+  const centre = t.aPrendre(RICHE), garder = sauf === 'lame' ? 0 : 1;
+  if (centre !== null) t.appel(t.odeurs[RICHE], REPIT.vivres); else m.riche = true;
+  if (m.riche !== true && v.tic < 900) return;
+  if (m.cible === undefined) m.cible = azurPres(v, t.odeurs[5].x, t.odeurs[5].y) && !azurPres(v, t.odeurs[4].x, t.odeurs[4].y) ? 4 : 5;
+  const seule = v.tic > 1200 && !azurPres(v, t.odeurs[4].x, t.odeurs[4].y) && !azurPres(v, t.odeurs[5].x, t.odeurs[5].y) && !azurPres(v, t.odeurs[RICHE].x, t.odeurs[RICHE].y);
+  const prendre = () => { if (sauf === 'prise') return; for (const n of [m.cible, PROCHE, 9 - m.cible]) { const p = t.aPrendre(n); if (p === null) continue; if (t.libres() > garder) t.appel(p, REPIT.vivres); return; } };
+  if (sauf !== 'coeur' && t.libres() > 0 && (seule || (tot && m.repousse === true) || v.tic > 2400)) auCoeur(t, garder);
+  prendre();
+}
+
 // (décision 200, prototype) roue : garde jusqu'à ce qu'Azur annonce une conduite, puis le geste qui y répond (m.annonce, ce que l'écran dirait ; voir REPONSES)
 const REPONSES = [garde, raid, centreDabord, garde];
 function roue(t) { REPONSES[t.m.annonce ?? 0](t); }
@@ -219,6 +235,8 @@ export const PLANS = Object.freeze({
   ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
   lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, gardeSans: { ouverture: [RICHE, PROCHE], suite: gardeSans }, complet: { ouverture: [RICHE, PROCHE], suite: t => complet(t) },
   completSansLame: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'lame') }, completSansCoeur: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'coeur') }, completSansPrise: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'prise') },
+  complet2: { ouverture: [RICHE], suite: t => complet2(t) }, complet2SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame') }, complet2SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur') }, complet2SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise') },
+  complet3: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet3SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame', true) }, complet3SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur', true) }, complet3SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise', true) },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 

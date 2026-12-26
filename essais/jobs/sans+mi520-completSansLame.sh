@@ -1,1 +1,0 @@
-bash essais/outils/ouv.sh sans completSansLame 401 460 '2.x=57,3.parCellule=40' '+mi520' ''

@@ -1,0 +1,1 @@
+bash essais/outils/ouv.sh sans complet3SansLame 401 460 '2.x=53,3.parCellule=40' '+cr520' ''
