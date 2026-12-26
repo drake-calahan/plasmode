@@ -140,7 +140,8 @@ test('161 (k) : la trame porte l\'événement (66 : épingle, flocon du lieu, ce
 test('161 (k) : la règle est celle des lieux du sprint S1 (`pousseChoisie`) ; sans cette donnée, une partie enregistrée avant elle se rejoue au bit près, même sur une odeur', () => {
   // empreintes prises à c0c2d318, avant la règle : un Appel au milieu de la tache du flocon 1 du Détour, révélé avant le tic 900
   for (const [graine, empreinte] of SANS_DONNEE) {
-    const { pousseChoisie, ...avant } = lireLieu('detour'); assert.equal(pousseChoisie, 1);
+    // (refondu, lot T2b-1c, décision 199 b : elles précèdent aussi `appelDroit`. Forme d'avant : la même ligne sans elle)
+    const { pousseChoisie, appelDroit, ...avant } = lireLieu('detour'); assert.deepEqual([pousseChoisie, appelDroit], [1, 1]);
     const P = creerPartie(avant, { graine }); avancerPartie(P, 1); const M = mondeDe(P), t = tache(M, 2); soumettreJoueur(P, { type: 'appeler', x: t.cx, y: t.cy, typeAppel: 'etendue' }); avancerPartie(P, 900);
     assert.equal(gisementRevele(M, 2, M.organismes[1]), true, 'le flocon s\'est révélé');
     assert.deepEqual([suivies(M).length, empreintePartie(P)], [0, empreinte], `graine ${graine}`);

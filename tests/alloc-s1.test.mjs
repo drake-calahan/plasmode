@@ -50,7 +50,10 @@ const SONDE = (nom, gestes) => `
 // (corrigé avec le code : à Premier contact, les quatre Appels d'abord écrits — [60, 34, 36], [70, 49, 57], [580, 34, 36], [590,
 // 49, 57] — ne donnaient que 56 épingles relevées aux 96 secondes mesurées, sous le minimum de 80 que l'essai demande ; deux
 // Appels lointains au tic 900 les complètent. Le minimum et le seuil, 0 octet, sont inchangés.)
-for (const [nom, gestes] of [['eveil', [[60, 68, 52], [70, 72, 30], [580, 68, 52], [590, 72, 30], [1000, 30, 74]]], ['contact', [[60, 34, 36], [70, 49, 57], [580, 34, 36], [590, 49, 57], [900, 80, 70], [910, 60, 20]]]]) {
+// (refondu à la décision 199 (b) : un Appel va droit, il est servi plus tôt et son épingle s'éteint plus tôt : à Éveil, 64 épingles
+// relevées sous le minimum de 80. Un Appel de plus, au tic 1 010, les complète ; minimum et seuil inchangés. Forme d'avant : la liste
+// d'Éveil s'arrêtait à [1000, 30, 74].)
+for (const [nom, gestes] of [['eveil', [[60, 68, 52], [70, 72, 30], [580, 68, 52], [590, 72, 30], [1000, 30, 74], [1010, 80, 80]]], ['contact', [[60, 34, 36], [70, 49, 57], [580, 34, 36], [590, 49, 57], [900, 80, 70], [910, 60, 20]]]]) {
   test(`S1-13 : les étapes intentions, objectifs et transport n'allouent rien hors événements sous les règles de S1 (${nom}, tics 600 à 1 600)`, () => {
     const r = spawnSync(process.execPath, ['--allow-natives-syntax', '--expose-internals', '--no-warnings', '--input-type=module', '-e', SONDE(nom, gestes)], { cwd: racine, encoding: 'utf8', timeout: 170000 });
     assert.equal(r.status, 0, r.stderr);
@@ -109,9 +112,11 @@ for (const nom of ['eveil', 'carmin']) {
 // jalon ; le relevé de ses tenues au dernier) n'alloue rien hors événements, passages compris : un passage ne publie rien. Avant le tic
 // 600, la sonde remet chaque seconde la Route à son premier jalon, puis à son dernier : le code du passage, joué trop rarement en 60 s
 // pour que V8 l'ait compilé, est chaud quand la mesure commence (le compilateur alloue une fois par processus, pas par passage).
+// (refondu à la décision 199 (b) : une Route suit son tracé et s'achève plus tôt : 61 épingles relevées sous le minimum de 80. Ses deux
+// derniers jalons sont plus loin ; minimum et seuil inchangés. Forme d'avant : [64, 36], [70, 44] et [48, 36], [44, 46].)
 const SONDE_R = SONDE('detour', [])
   .replace("if (t === 90) soumettreJoueur(P, { type: 'prioriser', epingle: 1 });",
-    "if (t % 20 === 10 && !org.etat.intentions.some(e => e.type === 4)) { const X = t % 40 === 10 ? [[50, 24], [57, 32], [64, 36], [70, 44]] : [[64, 24], [57, 32], [48, 36], [44, 46]]; soumettreJoueur(P, { type: 'appeler', ordre: 'route', jalons: X }); } if (t < 600 && t % 10 === 8) for (const e of org.etat.intentions) if (e.type === 4) { const r = t % 20 === 8 ? 1 : 4; e.jalon = r; e.x = e.jalons[2 * r]; e.y = e.jalons[2 * r + 1]; }")
+    "if (t % 20 === 10 && !org.etat.intentions.some(e => e.type === 4)) { const X = t % 40 === 10 ? [[50, 24], [57, 32], [66, 36], [76, 46]] : [[64, 24], [57, 32], [46, 36], [36, 46]]; soumettreJoueur(P, { type: 'appeler', ordre: 'route', jalons: X }); } if (t < 600 && t % 10 === 8) for (const e of org.etat.intentions) if (e.type === 4) { const r = t % 20 === 8 ? 1 : 4; e.jalon = r; e.x = e.jalons[2 * r]; e.y = e.jalons[2 * r + 1]; }")
   .replace('const n0 = mm.evenements.length, x = mesurer(f, mm);', 'const n0 = mm.evenements.length, j0 = org.etat.intentions[0]?.jalon, x = mesurer(f, mm);')
   .replace('if (x === x) {', 'if (x === x && org.etat.intentions[0]?.jalon !== j0) r.passages = (r.passages ?? 0) + 1; if (x === x) {');
 test('S1-13 (S1-2a1) : une Route, ses passages d\'un jalon au suivant compris, n\'alloue rien hors événements (detour, tics 600 à 1 600)', () => {

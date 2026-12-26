@@ -26,7 +26,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // § 2.1, le service relatif
   ['D1', 'dmin_p ôté du maximum (l\'attrait redevient portée − d)', IN, 'v = portee - (d - m) / PAS + bonus', 'v = portee - d / PAS + bonus', appels('2.1')],
-  ['D2', 'l\'attrait relatif n\'est plus refait chaque seconde', IN, 'user(monde, org, usure); retirees = 1; }', 'user(monde, org, usure); }', appels('2.1')],
+  ['D2', 'l\'attrait relatif n\'est plus refait chaque seconde', IN, 'refairePassages(monde, org); retirees = 1; }', 'refairePassages(monde, org); }', appels('2.1')],
   // (tâche S1-2a1 : la recherche de la case est à part du calcul ; motif d'avant : « if (s0 >= 0) return s0; », suivi de
   // « if (s0 >= 0) E.cible[s0] = -1; »)
   ['D3', 'le champ d_p recalculé chaque seconde', IN, '  return s >= 0 ? s : calculerCible(monde, org, E, t);\n', '  if (s >= 0) E.cible[s] = -1;\n  return calculerCible(monde, org, E, t);\n', appels('2.1')],

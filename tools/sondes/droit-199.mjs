@@ -38,9 +38,12 @@ export const VOLETS = Object.freeze({
   territoire: m => { if (m.appels.pointsPointe !== APPELS_NEUTRES.pointsPointe && m.appels.pointsPointe.droit !== true) installerAppels(m, { ...m.appels, pointsPointe: APPELS_NEUTRES.pointsPointe }); },
   // un pas en diagonale approche de 7, un pas droit de 5 : ici, chacun vaut ce dont il approche par case parcourue
   diagonale: m => { const p = m.appels.pointsPointe; if (p.droit === true) return; const q = (n, o, j, d) => p(n, o, j, d) + (o === 1 && d >= 4 ? (n.organismes[1].attrait[j - n.voisin[d]] - n.organismes[1].attrait[j]) * (1 - PAS / DIAGONALE) : 0); q.droit = true; installerAppels(m, { ...m.appels, pointsPointe: q }); },
+  droit: () => {},                                                          // (la règle de 199 b elle-même : le lieu sans sa donnée, lieuDe)
   front: m => { m.organismes[1].P.largeur0 = 0; m.organismes[1].P.largeur1 = 0; },   // la seule meilleure pointe est servie
 });
 
+/** Le lieu `nom` ; sans le volet `droit`, sans `appelDroit` : la règle d'avant 199 (b). */
+function lieuDe(nom, sans) { const lieu = lireLieu(nom); if (sans.includes('droit')) delete lieu.appelDroit; return lieu; }
 const X = (m, i) => i % m.L, Y = (m, i) => (i / m.L) | 0;
 /** Ce que le corps du joueur ne traverse pas : les murs, les autres corps (`c`, sa cible, toujours ouverte). */
 function fermees(m, c) { const f = new Uint8Array(m.N); for (let i = 0; i < m.N; i++) f[i] = m.mur[i] !== 0 || m.proprio[i] > 1 ? 1 : 0; f[c] = 0; return f; }
@@ -83,7 +86,7 @@ function dansLeCorps(m, c, buts) {
 
 /** Joue une partie du cas `nom` à la graine `graine`, les volets `sans` ôtés ; une ligne par ordre jugé. */
 export function essayer(nom, k, graine, sans = [], { duree = DUREE, voir = null } = {}) {
-  const { lieu, parties } = CAS[nom], { ordres, juge = 0 } = parties[k], donnees = lireLieu(lieu), g = n => donnees.gisements.find(q => q.numero === n);
+  const { lieu, parties } = CAS[nom], { ordres, juge = 0 } = parties[k], donnees = lieuDe(lieu, sans), g = n => donnees.gisements.find(q => q.numero === n);
   const vues = mondeDe(creerPartie(donnees, { graine })), ou = Object.fromEntries(ordres.map(([, f]) => { const t = { cx: 0, cy: 0, rayon: 0, classe: 0 }; tache(vues, f + 1, t); return [f, { x: Math.round(t.cx), y: Math.round(t.cy) }]; }));
   const journal = ordres.map(([tic, f]) => ({ tic, commande: { type: 'appeler', org: 1, ...ou[f], typeAppel: 'etendue' } }));
   const P = creerPartie(donnees, { graine, journal }), m = mondeDe(P), calc = creerDistances(m.L, m.H), cible = new Int32Array(1);
