@@ -217,6 +217,17 @@ test('T2b-1b, 5 : à côté d\'un bras mort, le sol nu à une cellule ouvre sa f
   const v = jouer({ gisements: [FLOCON, { ...F1, x: 64, y: 66, reste: 0 }], structures: [{ numero: 7, t: 'tronc', cellules: segment(64, 55, 64, 66) }] }, [64, 65]); assert.equal(resume(v), 'feuille structure'); assert.ok(v.feuille().vu.some(l => /ne mène à rien/.test(net(l))));
 });
 
+// (Vu sur la vraie page à la réunion, Premier contact, graine 42, tic 2104 : le bras mort mène à son flocon vidé, le cas ordinaire ; à une cellule de lui, sur ce flocon, le toucher y posait un Appel, qui n'y
+// prend rien)
+test('réunion : à une cellule d\'un bras mort, le sol d\'un flocon vide ouvre sa feuille, comme le sol nu ; plus loin, ou sur un flocon où il reste à manger, l\'Appel part comme avant', () => {
+  const F = reste => ({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 65, y: 66, reste, tenu: 1 }] });
+  for (const [largeur, hauteur, genre] of TAILLES) {
+    const jouer = (reste, c) => { const b = banc({ notions: TOUT, monde: monde(F(reste)), largeur, hauteur, genre }); b.clic(c); return b; };
+    const b = jouer(0, [65, 65]); assert.equal(resume(b), 'feuille branche', `${largeur}`); assert.deepEqual(b.soumis, []);
+    assert.deepEqual(jouer(0, [67, 66]).soumis.map(c => c.type), ['appeler'], `${largeur}, plus loin`); assert.deepEqual(jouer(80, [65, 65]).soumis.map(c => [c.type, c.typeAppel]), [['appeler', 'gisement']], `${largeur}, à manger`);
+  }
+});
+
 test('T2b-1b, 5 : une structure sur un bras mort — sa feuille, et [Rétracter] y rentre le bras, pas la branche aval de la structure ; sur un bras qui sert, comme avant', () => {
   const T = { numero: 7, t: 'tronc', cellules: segment(64, 55, 64, 66) }, b = banc({ notions: TOUT, monde: monde({ structures: [T] }) }); b.clic([64, 60]); assert.equal(resume(b), 'feuille structure');
   assert.match(net(b.feuille().vu.join(' ')), /ne mène à rien/); assert.ok(b.ctl.bouton('retracter')); assert.deepEqual(b.lances, [{ type: 'rendre', x: 64, y: 60 }]);
