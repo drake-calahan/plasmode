@@ -1,7 +1,8 @@
 // Décisions 182 (a), (b), (d) et 191 (b) du cahier du J3 (lot T2b-1a) : la Poussée fait son chemin. Il part d'une cellule qui tient au
 // cœur, passe par des cellules libres (ni mur, ni corps, ni plaie, ni contact d'une rivale) et finit aussi près de l'épingle que le budget le
 // permet : une cellule tous les quatre tics pendant six secondes, quinze au plus, au prix d'une cellule. Seul ce qui a servi est payé. Le refus
-// vient avant de payer et dit ce qui bloque, dans l'ordre de 182 (b). Azur suit la même règle.
+// vient avant de payer et dit ce qui bloque, dans l'ordre de 182 (b). Azur suit la même règle. (Décision 197 b) Les trois cellules à gagner se comptent par le
+// passage ouvert, ni mur ni rivale, comme 180-1 : un chemin qui va buter sur son flanc se refuse.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, instantane, restaurer, avancer, matiere } from '../src/logique/monde.js';
@@ -10,7 +11,7 @@ import { creerCorps, naitre, mourirAuSol } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { appelerEpingle, leverEpingle, LIBRE, IMMOBILISE, TYPE_ETENDUE, TYPE_RELIER } from '../src/logique/intention.js';
 import { RAISONS } from '../src/logique/commandes.js';
-import { POUSSEE } from '../src/logique/poussee.js';
+import { POUSSEE, pousseeUtile } from '../src/logique/poussee.js';
 
 const W = 60, H = 40, ix = (x, y) => y * W + x;
 // un disque carré de 5 × 5 autour de (10, 20), sans rien dans ses veines : seule la Poussée fait naître. L'épingle, en (x, y).
@@ -161,6 +162,47 @@ test('182 (b) : le refus vient avant de payer et nomme ce qui bloque, dans l\'or
   const s = scene({ murs: colonne(15, 1, 19).concat(colonne(15, 21, 38), colonne(20, 1, 38)) }); s.monde.cicatrice[ix(15, 20)] = 90;
   pousser(s);
   assert.deepEqual(refus(s.monde), [RAISONS['mur devant']], 'la plaie refermée, le mur reste');
+});
+
+// (Décision 197 b, mesuré sur 47 Poussées de graines neuves : treize des trente échecs de 180-1 allaient droit au flanc d'Azur, qui bouche, alors que le passage ouvert fait un grand tour)
+const refusee = (s, raison, detail, dit) => {
+  const avant = JSON.stringify(instantane(s.monde)); pousser(s);
+  const e = s.monde.evenements.find(v => v.type === 'refus'); assert.deepEqual([e?.raison, e?.detail ?? 0], [raison, detail], dit);
+  s.monde.evenements.length = 0; assert.equal(JSON.stringify(instantane(s.monde)), avant, `${dit} : rien de payé, état intact`);
+};
+const mur3 = (x, y0, y1) => [colonne(x, y0, y1), colonne(x + 1, y0, y1), colonne(x + 2, y0, y1)].flat();
+
+test('197 (b) : le chemin qui bute sur le flanc d\'une rivale et ne gagne rien par le passage ouvert se refuse sans payer, et la nomme ; celui qui y gagne trois cellules part', () => {
+  // le corps finit en x = 12 ; son flanc, de x = 19 à 21, ne laisse passer qu'en bas : cinq cellules à vol d'oiseau, aucune par le tour
+  refusee(scene({ x: 30, rival: mur3(19, 1, 34) }), 'rivale devant', 2, 'le flanc');
+  // le même flanc, plus loin : le chemin droit rapproche aussi du tour
+  const s = scene({ x: 40, rival: mur3(30, 1, 34) }); pousser(s);
+  assert.deepEqual(refus(s.monde), []); assert.equal(ligne(s.monde).n, 15);
+  // le même, une ouverture en face de l'épingle : il y passe
+  const t = scene({ x: 30, rival: [...mur3(19, 1, 16), ...mur3(19, 24, 38)] }); pousser(t);
+  assert.deepEqual(refus(t.monde), []); assert.equal(chemin(ligne(t.monde)).at(-1), ix(27, 20));
+});
+
+test('197 (b) : une épingle qu\'une rivale enferme se refuse, même de loin, quand le chemin ne la touche pas encore ; sans rivale, les murs seuls ne changent rien', () => {
+  const enclos = [...mur3(38, 12, 28), ...mur3(48, 12, 28), ...[12, 13, 27, 28].flatMap(y => Array.from({ length: 7 }, (_, k) => [41 + k, y]))];
+  refusee(scene({ x: 44, rival: enclos }), 'rivale devant', 2, 'enfermée');
+  // le nombre de cellules qu'il peut payer ne change pas la cause : quatre cellules, loin d'elle
+  refusee(scene({ x: 44, rival: enclos, tresor: 3.1 }), 'rivale devant', 2, 'enfermée, un petit trésor');
+  // (l'épingle sur elle : on ne pousse pas dans son corps, on le mord)
+  refusee(scene({ x: 39, rival: enclos }), 'rivale devant', 2, 'sur elle');
+  const s = scene({ x: 30, murs: mur3(19, 1, 34) }); pousser(s);
+  assert.deepEqual(refus(s.monde), [], 'un mur se contourne'); assert.ok(chemin(ligne(s.monde)).length >= 10);
+});
+
+test('197 (b) : la cause reste la première vraie : une plaie qui se fermera sur un chemin utile se dit d\'abord ; devant un flanc qui bouche, c\'est la rivale', () => {
+  const plaie = s => { for (let y = 1; y <= 38; y++) s.monde.cicatrice[ix(15, y)] = 90; return s; };
+  refusee(plaie(scene({ x: 40, rival: mur3(30, 1, 34) })), 'plaie fraîche', 90, 'la plaie refermée, il avance');
+  refusee(plaie(scene({ x: 30, rival: mur3(19, 1, 34) })), 'rivale devant', 2, 'la plaie refermée, elle bouche encore');
+});
+
+test('197 (b) et 182 (d) : une rivale n\'annonce pas une Poussée que ton corps bouche ; la même, le passage ouvert, si', () => {
+  const utile = o => { const s = scene({ x: 30, ...o }), e = s.a.etat.intentions[0]; return pousseeUtile(s.monde, s.a, e); };
+  assert.equal(utile({ souche: 2, rival: mur3(19, 1, 34) }), false); assert.equal(utile({ souche: 2 }), true);
 });
 
 test('182 (a) : une rivale entre dans le chemin pendant la Poussée : il repart de son bout et la contourne ; ce qui n\'a pas servi reste au trésor', () => {
