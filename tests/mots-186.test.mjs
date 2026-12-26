@@ -85,6 +85,18 @@ test('186 (d) : aux trois tailles, chaque épingle garde la même étiquette, lo
   assert.equal(vues, 15);
 });
 
+// (survivante R4 de mutations-s2f.mjs : depuis que les mots se posent à plat, sans nombre en boîte, aucun essai ne lisait que le second évite le premier)
+test('186 (d), étiquettes : deux épingles voisines qui s\'éteignent disent chacune la leur, l\'une à côté de l\'autre ; aux trois tailles', () => {
+  const v = lire({ ordres: [ordre({ sans: 200, reste: 120 })] }), r = creerRessenti(); r.trame(v); const [une] = r.modele.services;
+  for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
+    const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, L, H); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });
+    const voisine = { ...une, numero: une.numero + 1, x1: une.x1 + 1, y1: une.y1 }, m = { ...creerRessenti().modele, services: [une, voisine] };
+    const E = placerRessenti(m, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => LARGEUR_SIGNE * t.length + 8 }).etiquettes.filter(q => q.genre === 'usure');
+    assert.equal(E.length, 2, `${L} × ${H}`); const [a, b] = E;
+    assert.ok(Math.abs(a.x - b.x) >= (a.l + b.l) / 2 - 1 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 1, `${L} × ${H} : « ${b.texte} » sur « ${a.texte} »`);
+  }
+});
+
 test('186 (d) : un Relier dont l\'écran ne sait pas encore le passage ne dit pas « 0 cellule sur 0 »', () => {
   const dit = passage => { const r = creerRessenti(); r.trame(lire({ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.relier }], ordres: [ordre({ o: 7, sans: 200, reste: 120, passage })] })); return net(r.modele.services[0].mots[0]); };
   assert.deepEqual([dit([0, 0]), dit([3, 8])], ['Ton Appel s\'éteint dans 0:12 : il n\'avance plus', '3 cellules sur 8 · Ton Appel s\'éteint dans 0:12 : il n\'avance plus']);

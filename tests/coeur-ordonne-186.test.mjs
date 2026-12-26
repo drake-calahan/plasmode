@@ -11,6 +11,7 @@ import { distanceDansCorps } from '../src/logique/coeur.js';
 import { creerPartie, avancerPartie, mondeDe, soumettreJoueur, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
 import { scene } from '../src/interface/lentilles.js';
+import { marcheDuCoeur } from '../src/interface/vue-ecran.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerPropositions } from '../src/interface/propositions.js';
 import { feuilleDe } from '../src/interface/hud.js';
@@ -84,10 +85,13 @@ test('186 (b) : la flèche existe et le dit : « Ton cœur va où tu l\'envoies 
 });
 
 test('186 (b) : pendant l\'ordre, ni l\'étiquette de la faim, ni sa phrase au carnet et à la fiche ; la fiche dit l\'ordre ; la proposition de le déplacer se tait', () => {
-  for (const faim of [2, 5]) {
+  // `surplus` : le corps gagne, ou il perd (survivante B6 de mutations-s2f.mjs : le corps qui gagne n'annonce rien, ordre ou pas)
+  for (const [faim, surplus] of [[2, 20], [5, 20], [5, -5]]) {
     const v = vueOrdonnee({ faim, tresor: [0, 0, 0] }), sans = vueOrdonnee({ faim, tresor: [0, 0, 0] }), n = v.chemins[F.CM_PAS]; sans.chemins.fill(0);
+    for (const w of [v, sans]) w.bilan[F.BI_SURPLUS] = surplus;
     // la règle date sa faim et ne le fait pas partir d'elle-même : l'ordre le mène (champ 48, tEffet −1)
     for (const w of [v, sans]) w.echeances.set([4, 240, -1, 52, 52, faim], 0);
+    if (surplus < 0) assert.equal(marcheDuCoeur(sans, 0), -1, 'sans ordre : il ne reçoit rien'); assert.equal(marcheDuCoeur(v, 0), null);
     const r = creerRessenti(); r.trame(v); assert.deepEqual(r.modele.coeurs.map(c => net(c.texte)), []); assert.ok(!r.annonces().some(a => a.cle === 'faim'));
     const f = feuilleDe(v, { genre: 'coeur', rang: 0 }, { notions: ['deplacerCoeur'] }), t = net([f.pourquoi].flat().join('\n'));
     assert.match(t, new RegExp(`Ton cœur va où tu l'envoies : ${n} pas`)); assert.ok(!/ne reçoit rien|marche vers|va suivre/.test(t), t);
