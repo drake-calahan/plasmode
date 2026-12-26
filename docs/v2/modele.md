@@ -1751,12 +1751,20 @@ l'objectif rivale seulement, pour le premier organisme de la souche visée.
 - **Une mort sous une Morsure du joueur** (`releverMorsures`, au pas de contact, après le relevé des morts et avant elles) : une cellule qui meurt au
   contact, touchée par une cellule du joueur dans un couloir vers elle (la règle de `noterMorteVisee`, § 3.10). Elle prend ce que ce cœur atteindrait
   encore si les seules cellules mordues avaient vécu, moins ce qu'il atteint ; les autres morts du même pas sont faites dans les deux lectures.
+  Le sol se lit tel qu'il était avant les blessures de ce pas (`garderSol`, `contact.js`) : la moitié de la matière d'une cellule blessée tombe au sol
+  avant sa mort, et ce S neuf n'était pas à manger ; le compter donnait à une Morsure 2 S qu'elle venait de faire tomber.
 - **Le coup se juge** au cœur qu'il laisse le moins nourri, parmi ceux qui perdent ; à égalité, à la plus grande perte.
 - **Le relevé** (`org.etatJ2.coups` de la rivale) : `coupes`, `tuees`, `utiles` (les coupes qui ont pris du S) ; le coup le plus fort (genre, tic, S ; le
   premier à égalité) ; le dernier, celui après lequel ce cœur n'atteint plus rien. Le dernier s'efface au premier pas de contact (tic ≡ 1) d'après où
   chacun de ses cœurs qui comptent atteint de nouveau quelque chose, sauf tant qu'elle est à la merci du joueur (`suivreDernier`).
+- **La faim du compte de merci** (`noterFaims`, au pas de contact, juste après `evaluerMercis`, § 3.10, sur le même état) : `faims` garde, par ligne de
+  merci du joueur sur elle, combien des pas comptés l'ont vue sans rien à manger (`assiegee`), pressée ou non. Il repart de 0 au premier pas d'un compte
+  et s'arrête à la merci. Ni la trame d'avant le pas ni celle d'après ne le disent toujours : une coupe tombe entre les deux, son dernier flocon se vide
+  au tic même, sa dernière cellule meurt à ce pas. La trame le porte au champ 47 (`VO_SIEGE`, à partir de `VO_FAIMS`), et la carte de fin en tire
+  « 6 s sans flocon », « le cœur pressé » ou les deux.
 - **Une sauvegarde d'avant** ce relevé se reprend : `coupes` vaut alors −1, le nombre est inconnu, et la carte ne le dit pas ; les coups d'après se
-  mesurent.
+  mesurent. La faim du compte de merci qui court est inconnue aussi (`coupsInconnus`) : la trame porte 0 jusqu'au compte suivant, et l'écran lit alors
+  la faim sur la trame du pas, comme avant.
 
 ## 4. Les commandes (`commandes.js`)
 
