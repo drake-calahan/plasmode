@@ -6,6 +6,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { carte, FAIM, PRESSION } from './aides/carte-194.mjs';
 import { segment } from './aides/eveil-trame.mjs';
+import { lireLieu } from './aides/s1.mjs';
+import { OBJECTIFS } from '../src/logique/trame-format.js';
+import { evaluerObjectif } from '../src/logique/lieux/objectifs.js';
+import { creerPartie, mondeDe } from '../src/jeu/partie.js';
 
 // le cœur d'Azur, case (74, 60) ; ses flocons : 3 au bout de son bras, 4 au-dessus, 5 sous le cœur même
 const SOLS = [{ numero: 3, x: 90, y: 60 }, { numero: 4, x: 74, y: 40 }], SOUS = { numero: 5, x: 74, y: 60 }, [F3, F4, F5] = [8, 16, 32];
@@ -84,4 +88,15 @@ test('194 (e) : sans la donnée du champ 51, les lignes d\'avant ; une défaite 
   assert.equal(temps([[1, F3], [FIN, F3, { coeur: -1 }]]), 'Azur a mangé jusqu\'au bout, sur un seul flocon.');
   const autre = o => carte([{ tic: 1, flocons: F3 }, { tic: FIN, flocons: F3 }], o).join(' ');
   assert.doesNotMatch(autre({ cause: 'plusDeCellule' }), /mangeait/); assert.doesNotMatch(autre({ cause: 'objectif' }), /mangeait/); assert.doesNotMatch(autre({ cause: 'finDatee', lieu: 'detour' }), /mangeait/);
+});
+test('194 (e), La lampe : perdue au temps, la carte dit laquelle des deux choses a manqué ; à 999 millièmes, le flocon riche était tenu et le flocon caché n\'a pas été touché (objectifs.js)', () => {
+  const lampe = progres => carte([{ tic: 7199, objectif: { id: OBJECTIFS.tenir, progres, cible: 1000, fin: 7200 } }], { cause: 'finDatee', lieu: 'lampe' });
+  const GAGNER = 'Pour gagner : touche le flocon caché, puis tiens le riche après la lampe.';
+  assert.deepEqual(lampe(999), ['Tu tenais le flocon riche, mais tu n\'as pas touché le flocon caché.', GAGNER]);
+  for (const p of [0, 640, 998]) assert.deepEqual(lampe(p), ['Le flocon riche n\'était pas tenu à la fin.', GAGNER]);
+});
+test('194 (e), La lampe : la règle dit bien cela — le flocon riche tenu sans avoir touché le caché, 999 ; touché puis perdu, moins ; Le détour, lui, ne se perd jamais au temps', () => {
+  const lieu = lireLieu('lampe'), m = mondeDe(creerPartie(lieu, { graine: 1 })), L = m.etat.lieu, juger = (tenu, touche) => { m.travail.lieuTenu.fill(0); m.travail.lieuCompte.fill(0); m.travail.lieuTenu[lieu.objectif.gisement + 1] = tenu; L.etatObjectif.touche = touche; m.tic = lieu.fin - 10; return [evaluerObjectif(m, L, m.organismes[1]), L.etatObjectif.progres]; };
+  assert.equal(juger(1, 1)[0], 1, 'tenu et touché : gagné'); assert.deepEqual(juger(1, 0), [0, 999]); const [perdu, p] = juger(0, 1); assert.equal(perdu, 0); assert.ok(p < 999, `${p}`);
+  const d = lireLieu('detour'), derniere = d.objectif.prelevements.at(-1) + d.objectif.duree; assert.ok(derniere - derniere % 10 < d.fin - 1, 'sa dernière évaluation, gagnée ou manquée, passe avant la fin datée');
 });
