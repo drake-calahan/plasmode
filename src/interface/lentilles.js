@@ -11,7 +11,7 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur } from './vue-ecran.js';
+import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, suitCoeur } from './vue-ecran.js';
 import { insecable } from './textes/typographie.js';
 import { partFrontCommun } from './textes/acte2.js';
 import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonces.js';
@@ -494,7 +494,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (P[b + EP_NUMERO] === VIDE || tetesDe(vue, r, TETES).route) continue;   // (S1-2c1) une Route a ses jalons (trace-ordres.js)
     centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
     const o = objet(R.epingles, epingles, n++);
-    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false;
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false; o.suit = suitCoeur(vue, r) === 1;
     if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, P[b + EP_X], P[b + EP_Y])) {
       const z = objet(R.zones, zones, nz++); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
     }
@@ -511,7 +511,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const w = j.attentes[a];
     centreDans(camera, w.x, w.y, p);
     const o = objet(R.epingles, epingles, n++);
-    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true;
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true; o.suit = false;
   }
   tronquer(epingles, n);
   // (S1-1d, S1-01) les ordres soumis que la trame ne montre pas encore (etat().attendus de controle.js)
@@ -1516,6 +1516,11 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   function goutteEpingle(x, y) {
     ctx.moveTo(x, y); ctx.arc(x, y - TETE_EPINGLE, RAYON_TETE, GOUTTE_DEBUT, GOUTTE_FIN); ctx.closePath();   // closePath trace le second flanc
   }
+  // (décision 212 a) elle suit le cœur d'une rivale : un petit cœur dans sa tête, à la place du point d'un ordre qui reste à sa case
+  function petitCoeur(x, y) {
+    ctx.fillStyle = COULEURS.epingleBord; ctx.beginPath();
+    ctx.moveTo(x - 4, y - 1); ctx.arc(x - 2, y - 1, 2, Math.PI, 2 * Math.PI); ctx.arc(x + 2, y - 1, 2, Math.PI, 2 * Math.PI); ctx.lineTo(x, y + 4); ctx.closePath(); ctx.fill();
+  }
   function tracerAttendus(attendus) {
     for (let k = 0; k < attendus.length; k++) {
       // (décision 154 d) l'Appel qui part a déjà la forme de son épingle ; « d'abord » entoure la tête, lever la barre
@@ -1637,6 +1642,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       if (!p.attente) { ctx.fillStyle = COULEURS.epingle; ctx.fill(); }
       // (S1-1b) Tenir : un carré plein au centre, une forme de plus que la couleur (§ 3.5)
       if (!p.attente && p.type === 'tenir') { ctx.fillStyle = COULEURS.epingleBord; ctx.fillRect(x - 3, y - TETE_EPINGLE - 3, 6, 6); }
+      else if (p.suit) petitCoeur(x, y - TETE_EPINGLE);
       else if (!p.attente && p.type !== 'gisement') { ctx.fillStyle = COULEURS.epingleBord; ctx.beginPath(); ctx.arc(x, y - TETE_EPINGLE, 3, 0, 2 * Math.PI); ctx.fill(); }
     }
     ctx.setLineDash(PLEIN);

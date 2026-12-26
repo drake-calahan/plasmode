@@ -4,7 +4,8 @@
 //   la force    une cellule d'Azur contre son cœur, touchée par les tiennes, a cette force et cette tenue, et aucune ne cède ;
 //   la chute    sa cause : le cœur a changé de cellule ; une coupe d'Azur a pris ou détaché de tes cellules collées ; elles sont mortes, et combien ; la sienne est morte ; ta force
 //               ne passe plus sa tenue ; il mange de nouveau, ou il a mangé depuis le pas d'avant (une cellule de son corps sur un flocon qui n'est pas vide).
-//   chutes muettes : le compte retombe et l'écran, qui voit ce cœur, n'en dit pas la cause.
+//   (décision 210-1) « Il redescend » : le compte a perdu un pas et il en reste ; « Retour à 0 » : il n'en reste rien. La cause est celle du premier pas perdu ; tant que le compte descend, elle reste ;
+//   chutes muettes : le compte descend et l'écran, qui voit ce cœur, n'en dit pas la cause.
 //   node tools/sondes/verite-presser-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
@@ -17,7 +18,7 @@ const JOUEUR = 1, AZUR = 2, VOISINES = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]
 
 /** Une partie : { plan, graine, issue, dits: { mot: trames }, faux, nFaux, chutes: { cause: fois }, muettes }. */
 export function mesurerVeritePresser(plan, graine) {
-  const r = creerRessenti(), faux = [], dits = {}, chutes = {}; let pose = false, coupe = -1, compte = null, muettes = 0, nFaux = 0, chute = null, dite = '', M0 = null, mange = -1;
+  const r = creerRessenti(), faux = [], dits = {}, chutes = {}; let pose = false, premiere = true, coupe = -1, compte = null, muettes = 0, suites = 0, nFaux = 0, chute = null, dite = '', M0 = null, mange = -1;
   const p = partieEcranJ2('contact', graine, { decider: joueurDePlan(plan), suivre: P => {
     const m = M0 = mondeDe(P);
     // son cœur a de quoi manger à cet instant : une cellule de son corps sur un flocon qui n'est pas vide
@@ -36,7 +37,8 @@ export function mesurerVeritePresser(plan, graine) {
         C.set(h, { c, A, compte: l?.compte ?? 0, fin: l?.fin ?? -1 });
       }
       const n = { t: m.tic, C, D, max: Math.max(0, ...[...C.values()].map(x => Math.min(6, x.compte))) };
-      if (compte !== null && compte.max > 0 && compte.max < 6 && n.max < compte.max) { chute = { avant: compte, apres: n }; }
+      if (compte !== null && compte.max > 0 && compte.max < 6 && n.max < compte.max) { chute = { avant: compte, apres: n, premiere }; premiere = false; } else if (compte !== null && n.max > compte.max) premiere = true;
+      if (n.max === 0) premiere = true;
       compte = n;
     };
   }, voir: v => {
@@ -56,17 +58,21 @@ export function mesurerVeritePresser(plan, graine) {
     if (/^Cœur d'Azur : \d/.test(mot) && !(v.vivres[2] > 0)) dire('il ne mange pas'); if (/sans flocon/.test(mot) && v.vivres[2] !== 0) dire('il mange');
     const f = mot.match(/^Cœur.*ta force (\d+), sa tenue (\d+)$/);
     if (f !== null && moi !== undefined && !(moi.A.some(a => Math.abs(Math.max(0, a.force) - f[1]) <= 0.51 && Math.abs(a.tenue - f[2]) <= 0.51) && !moi.A.some(a => a.presse))) dire(JSON.stringify(moi.A.map(a => [a.n, +a.force.toFixed(1), +a.tenue.toFixed(1), a.presse])));
-    if (/^Retour/.test(mot) && mot !== dite && chute !== null) {
-      const q = mot.replace(/^Retour à 0 : /, ''), a = [...chute.avant.C.values()].find(h => h.compte > 0), b = [...chute.apres.C.values()], meme = b.find(h => h.c === a.c), P = v.proprio;
+    const descend = /^(Retour à 0|Il redescend) : /.exec(mot);
+    if (descend !== null && (descend[1] === 'Retour à 0') !== (compte.max === 0)) dire(`reste ${compte.max}`);
+    // (un pas perdu de plus, dans la même chute : la cause est toujours celle du premier)
+    if (descend !== null && chute !== null && !chute.premiere && mot.replace(/^.*? : /, '') === dite.replace(/^.*? : /, '')) { suites++; chute = null; }
+    if (descend !== null && mot !== dite && chute !== null) {
+      const q = mot.replace(/^.*? : /, ''), a = [...chute.avant.C.values()].find(h => h.compte > 0), b = [...chute.apres.C.values()], meme = b.find(h => h.c === a.c), P = v.proprio;
       const colles = a.A.filter(z => z.presse).flatMap(z => z.mes), mortes = new Set(colles.filter(i => P[i] !== JOUEUR)), deliees = colles.filter(i => P[i] === JOUEUR && chute.apres.D[i] >= 0);
       const vrai = /bougé/.test(q) ? meme === undefined : /coupé/.test(q) ? coupe >= chute.avant.t && mortes.size + deliees.length > 0 : /mange de nouveau/.test(q) ? mange >= v.tic - 1 : /encore mangé/.test(q) ? mange >= chute.avant.t
         : /à toi/.test(q) ? mortes.size >= (+(q.match(/^\d+/)?.[0] ?? 1)) : /la cellule pressée/.test(q) ? a.A.some(z => z.presse && P[z.j] !== AZUR) : meme !== undefined && meme.A.length > 0 && !meme.A.some(z => z.presse);
       const nom = q.replace(/\d+/g, 'N'); chutes[nom] = (chutes[nom] ?? 0) + 1; if (!vrai) dire(JSON.stringify({ avant: chute.avant.max, a, b: b.map(h => h.c), coupe, t: chute.apres.t, mortes: mortes.size, deliees: deliees.length }));
       chute = null;
-    } else if (chute !== null) { if (x >= 0 && !/^Retour/.test(mot)) { muettes++; dire(`chute muette de ${chute.avant.max}`); } chute = null; }
+    } else if (chute !== null) { if (x >= 0 && descend === null) { muettes++; dire(`chute muette de ${chute.avant.max}`); } chute = null; }
     dite = mot;
   } });
-  return { plan, graine, issue: p.issue.etat, dits, faux, nFaux, chutes, muettes };
+  return { plan, graine, issue: p.issue.etat, dits, faux, nFaux, chutes, suites, muettes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -90,7 +90,7 @@ import {
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE, morsurePasPrise } from './textes/ressenti.js';
 import { tropLoin, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
-import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe } from './visee.js';
+import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps, reponseCouture } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
@@ -99,7 +99,7 @@ import { BULLES } from './textes/ordres.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
 import { brancheMorte } from './branche.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
-import { jetonsVus, celluleAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
+import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JE_FIN, JE_X, JE_LARGEUR, JE_LIGNES, JE_PREMIER,
@@ -459,7 +459,7 @@ export function creerControle({
   // (S1-2c3, décision 172 b, 1) `ici` : l'Appel que le même glisser pouvait demander, l'autre bouton de son aperçu ; il la suit jusque-là
   function demanderMorsure(c, ici = null) {
     if (libres() > 0) { lancer(c, ici); return; }
-    const due = { cible: c.cible, x: c.x, y: c.y, ...(ici === null ? null : { ici }) };
+    const due = { cible: c.cible, x: c.x, y: c.y, ...(surSonCoeur(vue, c.cible, c.x, c.y) ? { coeur: true } : null), ...(ici === null ? null : { ici }) };   // (212 a) elle partira où il sera
     if (aRevenir() > 0) { feuille = null; message = null; accepter(); morsureDue = { ...due, tic: vue.tic }; return; }   // (157 h) après [Lever], son jeton la sert
     if (epingleVoisine(0, 1) === 0) { dire('sansJeton'); return; }
     feuille = null; poserQuestion({ type: 'mordre', ...due });
@@ -473,7 +473,7 @@ export function creerControle({
     }
     // (161 c) `remplacer` ne pose ni Route ni Relier : l'épingle choisie se lève, et l'ordre part avec le jeton qu'elle rend
     if (q.jalons !== undefined) { soumettre({ type: 'rappeler', epingle: numero }); compte.levees++; appelsDus = [...appelsDus, { ...q, tic: vue.tic }]; message = null; return; }
-    soumettre(remplacement(numero, q)); compte.remplacements++;
+    soumettre(remplacement(numero, auCoeur(q))); compte.remplacements++;
     if (q.dabord) devoirDabord(q.x, q.y);
   }
   // (161 g) la question se referme seule : dès qu'un jeton est libre, l'ordre part, et l'écran le dit ; une Morsure ouvre son aperçu, comme
@@ -512,7 +512,7 @@ export function creerControle({
     if (pioche || fantome || question || feuille) { morsureDue = null; dire('morsureQuittee'); return; }
     if (v.tic - morsureDue.tic > ATTENTE_MORSURE) { morsureDue = null; dire('sansJeton'); return; }
     if (loupe || libres() <= 0) return;
-    const d = morsureDue, W = v.W, meilleure = cellulePres(v, d); morsureDue = null; message = null;
+    const d = morsureDue, W = v.W, h = d.coeur === true ? coeurVu(v, d.cible) : null, meilleure = h !== null ? h.y * W + h.x : cellulePres(v, d); morsureDue = null; message = null;
     if (meilleure < 0) { dire('cibleMorsure'); return; }
     lancer({ type: 'mordre', cible: d.cible, x: meilleure % W, y: (meilleure - (meilleure % W)) / W }, d.ici);
   }
@@ -531,7 +531,7 @@ export function creerControle({
   function morsureSous(sx, sy) {
     if (!vue || !ouverte('morsure')) return null;
     const [cx, cy] = mondeEntier(sx, sy), p = proprioSous(cx, cy), w = pointVise(camera, sx, sy);
-    if (etrangere(p) && !resteSousBut(vue, w, camera.echelle, aimant())) return { type: 'mordre', cible: p, x: cx, y: cy };   // (T2b-1b) un reste gris sur un flocon n'en est pas une
+    if (etrangere(p) && !resteSousBut(vue, w, camera.echelle, aimant())) return { type: 'mordre', cible: p, x: cx, y: cy, ...coeurSous(vue, w, camera.echelle, aimant(), p) };   // (T2b-1b) un reste gris sur un flocon n'en est pas une
     const r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats, rivaleGlissee);
     return r === null ? null : { type: 'mordre', cible: r.org, x: r.x, y: r.y };
   }
@@ -571,7 +571,7 @@ export function creerControle({
     const i = azurToile.repere ? -1 : celluleAzur(vue);
     if (i < 0) { dire('azurCachee'); return; }
     const c = { genre: 'rivale', org: vue.proprio[i], x: i % vue.W, y: (i - (i % vue.W)) / vue.W };
-    ouvrirFeuille(c, [c]);
+    ouvrirFeuille(c, [c]); poserSol();
   }
 
   // ---------------------------------------------------------------- les états
@@ -698,6 +698,7 @@ export function creerControle({
     if (!cible) return;
     const c = { x: cible.x, y: cible.y, typeAppel: cible.typeAppel };
     if (tenir) c.ordre = 'tenir';
+    if (cible.coeur === true) c.coeur = true;
     deposer(c);
   }
   // (S1-2c1) L'Appel noté `c` ({ x, y, typeAppel }, avec `ordre` : 'tenir', ou celui d'une ligne à `points` et ses `jalons` ; `dabord` : son épingle passera
@@ -707,7 +708,14 @@ export function creerControle({
     else if (aRevenir() > 0) { if (c.dabord) oublierDabord(); appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; accepter(); }
     else poserQuestion(c);
   }
-  function poster({ x, y, typeAppel, ordre, jalons: js, dabord }) {
+  // (212 a) l'Appel au cœur `c` part là où est ce cœur : sa cible à cet instant ; caché, la dernière case vue
+  function auCoeur(c) {
+    const h = c.coeur !== true ? null : coeurMontre();
+    return h === null ? c : { ...c, ...h };
+  }
+  const coeurMontre = () => { const i = coeurAzur(vue); return i < 0 ? null : coeurVu(vue, vue.proprio[i]); };
+  function poster(c) {
+    const { x, y, typeAppel, ordre, jalons: js, dabord } = auCoeur(c);
     if (js !== undefined) soumettre(pointsDe(ordre).commande(js), js); else soumettre(ordre ? { type: 'appeler', x, y, typeAppel, ordre } : { type: 'appeler', x, y, typeAppel });
     compte.appels++;
     if (dabord) devoirDabord(x, y);
@@ -913,12 +921,14 @@ export function creerControle({
   const doute = w => (j2 && ouverte('morsure') ? glisserDouteux(vue, w, camera.echelle, aimant()) : null);
   // la cible d'un Appel encore bonne, ou la cellule libre la plus proche d'elle ; un flocon que ton corps tient se vise dans ton corps
   function encoreLibre(c) {
+    if (c.coeur === true) { const h = coeurMontre(); return h === null ? cibleAppelJusquici(vue, c) : h.x === c.x && h.y === c.y ? c : { ...c, ...h }; }   // (212 a) son cœur a marché
     const p = vue.proprio[c.y * vue.W + c.x];
     return c.typeAppel !== undefined && (p === PROPRIO_LIBRE || (p === JOUEUR && c.typeAppel === 'gisement')) ? c : cibleAppelJusquici(vue, c);
   }
   // (172 b, 1) l'Appel que demandait un doigt sur la peau d'une rivale : sa cible, ou la cellule libre la plus proche ; null, aucune. (188 b) Sur une
   // pierre, d'où aucun chemin ne part, la recherche part de `r`, la cellule de la rivale que la Morsure vise
   function appelProche(sx, sy, r) {
+    if (r.type === 'mordre' && surSonCoeur(vue, r.cible, r.x, r.y)) return { x: r.x, y: r.y, typeAppel: 'etendue', coeur: true };   // (212 a) la Morsure visait son cœur : l'Appel aussi
     const w = pointVise(camera, sx, sy), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
     return encoreLibre(c !== null ? versPart(c) : { x: r.x, y: r.y });
   }
@@ -1266,7 +1276,10 @@ export function creerControle({
     poserSol();
     const b = feuille.genre === 'structure' ? brasMort(w) : null; if (b !== null) feuille.branche = b;   // (T2b-1b, 5) son [Rétracter] rentre tout le bras mort
   }
-  function poserSol() { if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche; }
+  function poserSol() {
+    if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche;
+    if (feuille.genre === 'rivale' && feuille.sol?.dabord !== true && surSonCoeur(vue, feuille.org, feuille.x, feuille.y)) feuille.sol = { ...feuille.sol, coeur: feuille.org };   // (212 a)
+  }
   const direCoeurTenu = c => { if (coeurTenu && c.genre === 'coeur') dire('coeurFixe'); };   // (décision 190 h)
   // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat. (163 a) `tout` : la
   // sélection avant sansRivale, dont la rivale à l'aimant garde sa puce sur la feuille de ton corps, plus près du doigt.
@@ -1613,6 +1626,10 @@ export function creerControle({
     oublierMorts(v);
     // (172 b, 1) la feuille du doute : la cellule du doigt vient d'être prise, son Appel va à la plus proche encore libre
     if (feuille !== null && feuille.sol?.proche === true && feuille.sol.cible !== null) { const c = encoreLibre(feuille.sol.cible); if (c !== feuille.sol.cible) feuille = { ...feuille, sol: { ...feuille.sol, cible: c } }; }
+    // (212 a) la feuille ouverte sur son cœur, et la Morsure qui l'attend, marchent avec lui tant qu'il est vu
+    const suivi = feuille?.sol?.coeur !== undefined ? coeurVu(v, feuille.org) : null;
+    if (suivi !== null && (suivi.x !== feuille.x || suivi.y !== feuille.y)) feuille = { ...feuille, ...suivi };
+    if (jusquici?.coeur === true) Object.assign(jusquici, coeurVu(v, jusquici.cible));
     rendreAppels(v);
     servirQuestion(v);
     rendreDabord(v);
@@ -1961,14 +1978,14 @@ export function creerControle({
         const c = feuille.couture; feuille = null; partir(reponseCouture(c));
         return true;
       }
-      case 'appel': case 'appelFlocon': {
+      case 'appel': case 'appelFlocon': case 'appelCoeur': {
         if (!fantome && vue && feuille && (feuilleDAutrui(feuille.genre) || feuille.genre === 'rupture')) {
           const s = appelDuSol(vue, feuille.sol);
           if (s === null || s.nom !== nom) return false;
           // (163 b) un flocon qu'elle couvre tout entier : l'écran dit pourquoi, et la feuille reste
           if (s.cible === null) return refuserIci(COMMANDES.appeler, refusCouvert(vue, feuille.org));
           feuille = null;
-          if (nom === 'appelFlocon') appelTouche(s.cible); else appel(s.cible);
+          if (nom === 'appelFlocon') appelTouche(s.cible); else if (nom === 'appelCoeur') appelUnique(s.cible, (x, y) => x === s.cible.x && y === s.cible.y); else appel(s.cible);
           return true;
         }
         if (nom !== 'appel' || fantome || !vue || !feuille || feuille.genre !== 'gisement') return false;
@@ -2051,9 +2068,9 @@ export function creerControle({
       // (décision 164 b) l'aperçu d'une Morsure hors de portée : l'Appel jusqu'à elle, à la place de la Morsure
       case 'appelJusquici': {
         if (!fantome || !vue || !tropLoin(vue, fantome)) return false;
-        const c = cibleAppelJusquici(vue, fantome);
+        const coeur = surSonCoeur(vue, fantome.cible, fantome.x, fantome.y), c = coeur ? { x: fantome.x, y: fantome.y, typeAppel: 'etendue', coeur } : cibleAppelJusquici(vue, fantome);   // (212 a) sur son cœur, il le suit
         if (c === null) return refuserIci(COMMANDES.appeler, RAISONS.invalide);
-        jusquici = { cible: fantome.cible, x: fantome.x, y: fantome.y };   // (168 e) l'écran dira quand elle peut mordre
+        jusquici = { cible: fantome.cible, x: fantome.x, y: fantome.y, ...(coeur ? { coeur } : null) };   // (168 e) l'écran dira quand elle peut mordre
         fantome = null; feuille = null; annulerFantome();
         appel(c);
         return true;
