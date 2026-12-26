@@ -28,6 +28,8 @@ test('199 (a, 1) : une cause nouvelle prend la place de celle qui est écrite d�
   const C = 'Des cellules maigrissent : − 5 S', plus = pouls({ maigre: 6, coupe: 9 });
   assert.deepEqual(dits([m(1), m(1), m(6), plus]), ['', '', C, 'Ta coupe : − 9 S'], 'plus lourde : tout de suite (forme d\'avant : jetée, puis oubliée)');
   assert.deepEqual(dits([m(1), m(1), m(6), pouls({ maigre: 6, coupe: 4 }), pouls({ maigre: 6, coupe: 9 })]), ['', '', C, C, 'Ta coupe : − 9 S'], 'plus légère : elle attend');
+  // la faim écrite, 15 S, repasse à 4 quand ta coupe prend 8 S : le chiffre remonte, et 8 ne prennent pas la place de 15
+  assert.deepEqual(dits([m(1), m(1), m(16), m(5, { coupe: 8 })]).slice(2), ['Des cellules maigrissent : − 15 S', 'Des cellules maigrissent : − 15 S']);
   // la même, plus lourde ou plus légère, dit sa part de maintenant
   assert.equal(dits([m(1), m(1), m(6), m(14)]).at(-1), 'Des cellules maigrissent : − 13 S');
 });
@@ -45,6 +47,8 @@ test('199 (a, 2) : la baisse se juge sur le pouls d\'avant et sur celui d\'avant
   assert.equal(dits([m(1), m(1), m(3), m(5)]).at(-1), 'Des cellules maigrissent : − 4 S');
   // deux pertes différentes : la plus lourde depuis le pouls où la chute est la plus forte
   assert.equal(dits([m(1), m(1), m(3), pouls({ maigre: 3, coupe: 5 })]).at(-1), 'Ta coupe : − 5 S'); assert.equal(dits([m(1), m(7), m(1), pouls({ maigre: 1, coupe: 7 })]).at(-1), 'Ta coupe : − 7 S');
+  // + 15, + 18, + 12 : la chute est plus forte depuis le pouls d'avant, où c'est le flocon ; depuis celui d'avant encore, ce serait le sol
+  const sol = pouls({ sol: 5 }); assert.equal(dits([sol, sol, pouls({ flocons: { 0: 22 } }), pouls({ flocons: { 0: 16 } })]).at(-1), 'Flocon de départ donne moins : − 6 S');
 });
 
 test('199 (a, 4) : un tiers du gain, ou son signe, a sa cause même sous 3 S ; ni un S de moins sur dix, ni un arrondi', () => {

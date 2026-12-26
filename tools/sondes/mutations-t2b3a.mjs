@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-3a (décision 194 a, b et c du cahier du J3, § 0.76 ; docs/v2/s1/lot-t2b-3a.md), sur le modèle de mutations-s2i.mjs.
 // A : le champ 55, les comptes du gain ; B : où en est le corps ; C : la ligne du Trésor ; D : la cause la plus lourde ; E : ce qui arrive à un flocon, et son nom ; F : qui, et où ;
-// G : combien de temps, et la hausse qu'un Appel a causée ; H : la feuille ; R : ce que la décision 198 (b, d, e) en ôte, et (c) y ajoute (R15 à R20) ; I : le panneau et le portrait ; P : les phrases, une à une. Les règles que l'écran avait déjà (seuil de 3 S,
+// G : combien de temps, et la hausse qu'un Appel a causée ; H : la feuille ; R : ce que la décision 198 (b, d, e) en ôte, et (c) y ajoute (R15 à R20) ; T : la décision 199 (a), la ligne au pouls où le chiffre tombe, et la faim du cœur ; I : le panneau et le portrait ; P : les phrases, une à une. Les règles que l'écran avait déjà (seuil de 3 S,
 // nom de départ, veines et cellules, le carnet qui se tait) sont à mutations-s2e.mjs : G1 à G12, V4, E9, E10 et E22. Relevé : docs/v2/s1/releves/t2b3a-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b3a.mjs <copie> [--json] [--seules=A1,D2,…]
@@ -13,9 +13,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const CO = 'src/logique/comptes.js', CP = 'src/logique/corps.js', OB = 'src/logique/observateur.js', GA = 'src/interface/gain.js', TG = 'src/interface/textes/gain.js', HU = 'src/interface/hud.js';
+const CO = 'src/logique/comptes.js', CP = 'src/logique/corps.js', OB = 'src/logique/observateur.js', GA = 'src/interface/gain.js', TG = 'src/interface/textes/gain.js', HU = 'src/interface/hud.js', EV = 'src/interface/textes/eveil.js', RE = 'src/interface/ressenti.js', CA = 'src/interface/carnet.js', LE = 'src/interface/lentilles.js';
 // (les pouls fabriqués d'abord ; les trois parties jugées par le monde, au premier essai de gain-194, prennent une minute)
-const comptes = ['tests/comptes-194.test.mjs'], dits = ['--test-name-pattern=194 \\((a|b|c|b, c|a, b, c|b, 3)\\)', 'tests/gain-194.test.mjs'], reunion = ['tests/gain-198.test.mjs'];
+const comptes = ['tests/comptes-194.test.mjs'], dits = ['--test-name-pattern=194 \\((a|b|c|b, c|a, b, c|b, 3)\\)', 'tests/gain-194.test.mjs'], reunion = ['tests/gain-198.test.mjs'], ligne199 = ['--test-name-pattern=199 \\(a, [1-4]\\)', 'tests/gain-199.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : le champ 55 est le livre du monde (194 b)
@@ -76,8 +76,8 @@ const MUTATIONS = [
   ['C7', 'entre deux pouls, la ligne ne suit pas le Trésor', GA, '    modele.tresor = tresor(vue);\n  } };', '  } };', dits],
   ['C8', 'le panneau n\'en dit rien', HU, 'e.enVol | 0, gain !== null ? gain.tresor : 0);', 'e.enVol | 0, 0);', dits],
   // D : la cause la plus lourde (194 b)
-  ['D1', 'la chute se compte sur un pouls', GA, 'const a = R[0], b = R[2], suite = b.p === a.p - 2', 'const a = R[0], b = R[1], suite = b.p === a.p - 1', dits],
-  ['D2', 'un pouls dont les comptes ne tombent pas juste nomme une cause', GA, ' && a.bon && b.bon, d', ', d', dits],
+  ['D1', 'la chute se compte sur un pouls', GA, 'd2 = e.p === a.p - 2 && a.bon && e.bon ? e.s - a.s : 0', 'd2 = 0', dits],
+  ['D2', 'un pouls dont les comptes ne tombent pas juste nomme une cause', GA, 'b.p === a.p - 1 && a.bon && b.bon ?', 'b.p === a.p - 1 ?', dits],
   ['D3', 'le bilan peut perdre 9 S sans que les comptes le voient', GA, ' && Math.abs(a.net - a.s) <= ECART_BILAN', '', dits],
   ['D4', 'les flocons peuvent ne pas faire le revenu', GA, 'Math.abs(flocons - L[0]) <= ECART_FLOCONS && ', '', dits],
   ['D5', 'ce que tes cellules cèdent au contact ne compte pas dans l\'usure', GA, '= -a.combat - a.cede;', '= -a.combat;', dits],
@@ -140,7 +140,7 @@ const MUTATIONS = [
   ['G4', 'chaque gorgée de plus se dit', GA, 'if (dit.cause.hausse) ordonnes.delete(dit.cause.flocon); ', '', dits],
   ['G5', 'une Morsure compte comme un Appel', GA, " || T[b + EP_TYPE] === TYPE_MORSURE || epingles", ' || epingles', dits],
   ['G6', 'un flocon où ton corps était déjà', GA, ' && !surFlocon(vue, g)) ordonnes', ') ordonnes', dits],
-  ['G7', 'une chute attend que la hausse soit lue', GA, " || (!c.hausse && dit.cause.hausse))", ')', dits],
+  ['G7', 'une chute attend que la hausse soit lue', GA, 'if (dit !== null && dit.cause.hausse && b.s > a.s) finir();', '', ligne199],
   ['G8', 'une hausse reste comme une chute', GA, '(dit.cause.hausse || a.s > dit.s ||', '(a.s > dit.s ||', dits],
   ['G9', 'une cause qui s\'alourdit repart pour deux pouls', GA, 'if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); ', '', dits],
   // H : la feuille (194 a et c)
@@ -172,7 +172,7 @@ const MUTATIONS = [
   ['R9', 'sous « Tes veines ont épaissi », il épaissit et elle le tait', GA, 'e === ETATS_GAIN.grandit || e === ETATS_GAIN.epaissit', 'e === ETATS_GAIN.grandit', reunion],
   ['R10', 'avant le premier pouls, la ligne d\'outil y revient', 'src/interface/textes/eveil.js', '    pourquoi: [],\n    decision: null,\n', "    pourquoi: ['écart 0,0 S', 'arrondi 0,0 S'],\n    decision: null,\n", reunion],
   ['R11', 'un « Pourquoi » sans ligne s\'écrit', HU, "(f.u1 !== true && f.genre !== 'bilan') || f.pourquoi.length > 0", 'f.u1 !== true || f.pourquoi.length > 0', reunion],
-  ['R12', 'le seuil d\'une chute s\'écrit à part', GA, 'if (d <= -SEUIL_DIT)', 'if (d <= -3)', reunion],
+  ['R12', 'le seuil d\'une chute s\'écrit à part', GA, 'd >= SEUIL_DIT ||', 'd >= 3 ||', reunion],
   ['R13', 'le seuil d\'une Morsure s\'écrit à part', 'src/interface/textes/fins.js', 'if (compte.forte >= SEUIL_DIT)', 'if (compte.forte >= 3)', reunion],
   ['R14', 'à quatre S seulement', TG, 'SEUIL_DIT = 3', 'SEUIL_DIT = 4', reunion],
   ['R15', 'elle se dit alors que ton Trésor ne baisse pas', GA, ' && dT <= -TRESOR_BOUGE) vu.push(TRESOR_POUSSEE)', ') vu.push(TRESOR_POUSSEE)', reunion],
@@ -181,6 +181,39 @@ const MUTATIONS = [
   ['R18', 'la seconde Poussée ne se voit pas', GA, 'x > 0 && x !== paye', 'x > paye', reunion],
   ['R19', 'payée une fois, elle se dit à chaque pouls', GA, 'frappe = false; pousse = false; fonte.fill(0);\n      }', 'frappe = false; fonte.fill(0);\n      }', reunion],
   ['R20', 'elle accuse la Poussée d\'une perte', TG, 'Ton Trésor a payé ta Poussée.', 'Ta Poussée a vidé ton Trésor.', reunion],
+  // T : au pouls où le chiffre tombe, la perte la plus lourde ; et la faim du cœur (199 a)
+  ['T1', 'une cause plus lourde attend deux pouls (forme d\'avant)', GA, 'c.poids > dit.cause.poids || ', '', ligne199],
+  ['T2', 'ce que fait une rivale attend son tour', GA, ' || PREND.has(c.famille))', ')', ligne199],
+  ['T3', 'Azur te coupe, et la ligne garde sa place', GA, 'new Set([FA.coupeElle, ', 'new Set([', ligne199],
+  ['T4', 'Azur t\'use, et la ligne garde sa place', GA, 'FA.combat, FA.scalpel, FA.lampe]', 'FA.scalpel, FA.lampe]', ligne199],
+  ['T5', 'le scalpel prend, et la ligne garde sa place', GA, 'FA.scalpel, FA.lampe]', 'FA.lampe]', ligne199],
+  ['T6', 'la lampe brûle, et la ligne garde sa place', GA, 'FA.scalpel, FA.lampe]', 'FA.scalpel]', ligne199],
+  ['T7', 'ta coupe à toi prend toujours la place', GA, 'FA.lampe]);', 'FA.lampe, FA.coupe]);', ligne199],
+  ['T8', 'une cause plus légère prend la place', GA, 'c.poids > dit.cause.poids', 'c.poids > 0', ligne199],
+  ['T9', 'la chute ne se compte que sur deux pouls (forme d\'avant)', GA, 'd1 = b.p === a.p - 1 && a.bon && b.bon ? b.s - a.s : 0', 'd1 = 0', ligne199],
+  ['T10', 'la cause se cherche toujours deux pouls plus tôt', GA, 'let r = d2 > d1 ? e : b', 'let r = d2 > 0 ? e : b', ligne199],
+  ['T11', 'la cause se cherche toujours au pouls d\'avant', GA, 'let r = d2 > d1 ? e : b', 'let r = b', ligne199],
+  ['T12', 'une chute qui dure cache ce qu\'une rivale vient de faire', GA, 'if (la && r === e && !PREND.has(f - F))', 'if (false)', ligne199],
+  ['T13', 'un tiers du gain ne se dit pas', GA, '(avant > 0 ? 3 * d >= avant : avant === 0)', '(avant === 0)', ligne199],
+  ['T14', 'de ± 0 à − 1, rien', GA, 'avant > 0 ? 3 * d >= avant : avant === 0', 'avant > 0 && 3 * d >= avant', ligne199],
+  ['T15', 'un gain négatif tombe dès 1 S', GA, 'avant > 0 ? 3 * d >= avant : avant === 0', 'avant > 0 ? 3 * d >= avant : true', ligne199],
+  ['T16', 'il faut la moitié du gain', GA, '3 * d >= avant', '2 * d >= avant', ligne199],
+  ['T17', 'un quart du gain suffit', GA, '3 * d >= avant', '4 * d >= avant', ligne199],
+  ['T18', 'une ligne verte naît à un pouls où le chiffre baisse', GA, 'd2 <= -SEUIL_DIT && d1 <= 0', 'd2 <= -SEUIL_DIT', ligne199],
+  ['T19', 'une ligne verte reste à une baisse de 1 S', GA, 'dit.cause.hausse && b.s > a.s) finir', 'dit.cause.hausse && b.s > a.s + 1) finir', ligne199],
+  ['T20', '« dépense plus qu\'il ne gagne » à ± 0', EV, '${gain < 0 ? `Ton corps', '${gain <= 0 ? `Ton corps', ligne199],
+  ['T21', '« ne reçoit rien » d\'un Trésor qui n\'est pas vide', EV, "${affame ? 'ton cœur ne reçoit rien' : 'peu de sucre arrive à ton cœur'}", 'ton cœur ne reçoit rien', ligne199],
+  ['T22', '« a faim » d\'un Trésor qui n\'est pas vide', EV, ": affame ? 'Ton cœur a faim : il ne reçoit rien.' : 'Peu de sucre arrive à ton cœur.'", ": 'Ton cœur a faim : il ne reçoit rien.'", ligne199],
+  ['T23', '« Pose un Appel » sans Appel libre', EV, "${libres > 0 ? ' Pose un Appel vers un flocon.' : ''}", ' Pose un Appel vers un flocon.', ligne199],
+  ['T24', 'le conseil n\'est jamais donné', EV, "libres > 0 ? ' Pose un Appel vers un flocon.' : ''", "libres > 9 ? ' Pose un Appel vers un flocon.' : ''", ligne199],
+  ['T25', 'la feuille du cœur ne sait pas combien d\'Appels sont libres', HU, 'ordre: ordreDuCoeur(vue, feuille.rang | 0), libres: vue.jetons[JE_LIBRES] }));', 'ordre: ordreDuCoeur(vue, feuille.rang | 0) }));', ligne199],
+  ['T26', 'l\'annonce ne sait pas combien d\'Appels sont libres', RE, ', libres: vue.jetons[JE_LIBRES] })', ' })', ligne199],
+  ['T27', 'l\'annonce ne sait pas ton gain', RE, 'gain: rnd(vue.bilan[BI_SURPLUS]), ', '', ligne199],
+  ['T28', 'au carnet, la phrase reste quand elle n\'est plus vraie', CA, 't >= courante.fin || !courante.tient()', 't >= courante.fin', ligne199],
+  ['T29', 'une annonce sans `tient` s\'efface aussitôt', CA, 'TOUJOURS = () => true', 'TOUJOURS = () => false', ligne199],
+  ['T30', 'l\'annonce ne dit pas jusqu\'à quand elle est vraie', RE, "{ cle: 'faim', texte: dite, tient: () => enPlace === dite }", "{ cle: 'faim', texte: dite }", ligne199],
+  ['T31', 'l\'étiquette « ne reçoit rien » d\'un Trésor qui n\'est pas vide', LE, 'enPlace ? (affame ? COEUR_SANS_SUCRE : COEUR_PEU)', 'enPlace ? COEUR_SANS_SUCRE', ligne199],
+  ['T32', 'l\'étiquette change de mots', EV, "COEUR_PEU = 'Peu de sucre arrive ici'", "COEUR_PEU = 'Peu de sucre ici'", ligne199],
   // I : le panneau et le portrait (194 a, b, c)
   ['I1', 'la jauge reste sous « rien n\'y arrive »', HU, 'montrer(ecJauge, ec.sens !== SENS_TRESOR.sec);', '', dits],
   ['I2', 'le signe n\'a pas de nom pour un lecteur d\'écran', HU, "  ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);\n", '', dits],

@@ -656,7 +656,7 @@ export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
  */
 export function avecAnnonces(c) {
   const file = [];
-  const TOUJOURS = () => true, vraie = a => (a.tient ?? TOUJOURS)();
+  const TOUJOURS = () => true;
   let courante = null, avance = 0;   // avance : les secondes prises par les annonces, ôtées au temps du carnet
   // le temps du carnet d'en dessous à l'instant t (figé au début de l'annonce affichée)
   const dessous = t => (courante === null ? t : Math.min(t, courante.debut)) - avance;
@@ -670,8 +670,6 @@ export function avecAnnonces(c) {
     return courante ?? c.ligne();
   }
   function montrer(t) {
-    while (file.length > 0 && !vraie(file[0])) file.shift();
-    if (file.length === 0) return;
     const a = file.shift();
     courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, tient: a.tient ?? TOUJOURS };
   }
