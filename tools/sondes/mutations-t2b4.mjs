@@ -272,6 +272,7 @@ const MUTATIONS = [
   ['W45', 'une souris qui dort garde la lecture', CT, 'function croixLit() { parCroix = true; if (lecture !== null && !lecture.doigt) lecture = null; }', 'function croixLit() { parCroix = true; }', ['tests/signes-clavier-204.test.mjs']],
   ['W46', 'la croix prend la lecture à un doigt posé', CT, 'if (lecture !== null && !lecture.doigt) lecture = null; }\n  function montrerCroix()', 'lecture = null; }\n  function montrerCroix()', ['tests/signes-clavier-204.test.mjs']],
   ['W47', 'Tab mène la croix, et la souris garde la lecture', CT, 'y: vue.epingles[b + EP_Y] }; croixLit(); }', 'y: vue.epingles[b + EP_Y] }; parCroix = true; }', ['tests/signes-clavier-204.test.mjs']],
+  ['W48', 'la case P reste en petit, collée au bord', HU, 'width: max-content !important; padding: 0 calc(10px * var(--e, 1)); font-size: var(--t, 14px); white-space: nowrap; }', 'padding: 0 10px; }', listes],
   ['W33', 'la vue redescend sous une feuille ouverte', CT, 'if (camera.avantFeuille && feuille === null &&', 'if (camera.avantFeuille &&', listes],
   ['W34', '« Tes 1 S gagnés »', TG, 'if (gain === 1) return', 'if (gain === -1) return', listes],
   ['W35', 'le nom d\'une forme prend le doigt du cœur', HU, '(dessus ? SUR_COEUR : 0)', '0', listes],

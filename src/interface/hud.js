@@ -3250,7 +3250,7 @@ export const STYLE = `
 .hud .economie .plein { margin-top: 4px; max-width: calc(186px * var(--e, 1)); margin-left: auto; white-space: normal; color: #ffcf5a; font-weight: 600; }
 .hud .economie .corps { margin-top: 4px; max-width: calc(186px * var(--e, 1)); margin-left: auto; white-space: normal; color: #f1ead6; }
 .hud .nutriments[data-panneau="1"] { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.hud .nutriments[data-panneau="1"] .nutriment { position: static; min-height: 48px; padding: 0 10px; }
+.hud .nutriments[data-panneau="1"] .nutriment { position: static; min-height: 48px; width: max-content !important; padding: 0 calc(10px * var(--e, 1)); font-size: var(--t, 14px); white-space: nowrap; }
 .hud .economie .pucesEtat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }
 .hud .economie .puceEtat { display: inline-block; padding: 3px 10px; border-radius: 14px; font-size: var(--t, 14px); font-weight: 600; white-space: nowrap; }
 .hud .economie .puceEtat[data-etat="repu"] { background: rgba(255, 207, 90, 0.18); border: 1px solid #ffcf5a; color: #ffcf5a; }
