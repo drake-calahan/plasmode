@@ -1,0 +1,1 @@
+D=$(mktemp -d); git ls-files | tar -c -T - | tar -x -C $D; node tools/sondes/mutations-s2c1.mjs $D --json --seules=E8,E9,E10,B1,B2,P1,P2,F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12,G1,G2,G3,G4,G5,G6,G7,G8 > out/c-mut-s2c1-3.jsonl
