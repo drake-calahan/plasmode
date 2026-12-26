@@ -162,7 +162,7 @@ function causeRoute(vue) {
 }
 
 /** Lever (209-3) : un [Tenir] posé sur un bras depuis TENU_ASSEZ tics, et ce bras tient à ton cœur ; `numero` : l'épingle que lève le bouton. Un Relier n'y est pas : son passage
- * porte ton corps jusqu'à la fin du lieu, 22 parties sur 22, et sa ligne dit déjà qu'il tient tant que son Appel y reste. */
+ * porte ton corps jusqu'au bout dans 45 parties du Détour sur 50, et sa ligne dit déjà qu'il tient tant que son Appel y reste. */
 function causeLever(vue) {
   const E = vue.epingles;
   for (let r = 0; r < EP_LIGNES; r++) {
