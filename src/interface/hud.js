@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
-import { etapeRoute, feuilleRelier } from './textes/ordres.js';
+import { etapeRoute, feuilleRelier, feuilleCouture } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -1569,6 +1569,11 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       if (paie !== null) causes.push(coutPoussee(paie));
       if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];
       return { ...base, decision: decisions[0] ?? null, decisions };
+    }
+    // (T2b-1b, 4) la croix d'une rupture : ce que [Relier] y fera, son prix ; l'Appel ordinaire reste à côté
+    case 'rupture': {
+      const a = ouverte('appel') ? appelDuSol(vue, feuille.sol ?? null) : null;
+      return avec(feuilleCouture(feuille.couture.cellules), [decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]);
     }
     case 'rivale': {
       const r = feuilleRivale(vue, feuille.org);

@@ -159,6 +159,9 @@ function viserRelier({ vue, w, echelle, aimant, jalons, rivale = null, souche = 
   return reponse(x, y, bulleRelier(a.cellules), { commande: { type: 'appeler', ordre: 'relier', x: jalons[0][0], y: jalons[0][1], jalons: points }, chemin: a.chemin });
 }
 
+/** (T2b-1b, 4) La réponse d'une croix « Rompu ici » que Relier sait recoudre (couture.js, sans refus) : l'ordre, son passage et ses cellules, comme les deux touchers de [Relier]. */
+export const reponseCouture = k => reponse(k.x, k.y, bulleRelier(k.cellules), { commande: { type: 'appeler', ordre: 'relier', x: k.a[0], y: k.a[1], jalons: [k.a, k.b] }, chemin: k.chemin });
+
 // Le doigt, sur la cellule `i` de ton corps, vise-t-il un flocon ? Oui sur lui ou dans son cercle ; à côté, seulement s'il est libre : l'aimant ne sert
 // qu'à aller en chercher un. Un flocon déjà tenu, au bout d'un bras, n'ôte pas au doigt posé sur ce bras le Relier que la souris y donne.
 function floconVise(vue, w, i, echelle, aimant) {
