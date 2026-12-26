@@ -269,3 +269,48 @@ test('190 (d) : la page donne aux premières rencontres ce qui arrête chaque é
   const { readFileSync } = await import('node:fs');
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /rencontres\.trame\(vue, temps, controle\.etat\(\), ressenti\.modele\.arrets\)/);
 });
+
+// ---------------------------------------------------------------- (e) « Rompu ici » ne se dit que pour un morceau de cinq cellules au moins
+
+const C_ = F.CAUSES_RUPTURE, RACINE = [...goutte(52, 52), ...segment(55, 52, 59, 52)], ROMPU = 52 * W + 60;
+/** Le corps de RACINE, une cellule morte en (60, 52), et derrière elle `morceau` ; `evenements` en plus. Rend [croix, lignes du carnet]. */
+const rompre = (morceau, { r = creerRessenti(), tic = 300, cause = C_.atrophie, evenements = [], etrangers = [], cellule = ROMPU, coeurs = [{ x: 52, y: 52 }] } = {}) => {
+  const corps = [...RACINE, ...morceau], v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles: [], coeurs, jetons: { libres: 1 }, tic, evenements: [{ type: 'rupture', a1: 1, a2: cellule, a3: cause }, ...evenements], s1: { ordres: [] }, j2: codeAzur(corps.length, etrangers.length) }));
+  v.revele.fill(1); r.trame(v);
+  return [r.modele.ruptures.filter(c => c.t0 === tic).map(c => net(c.texte)), r.annonces().map(a => net(a.texte))];
+};
+const FIN = 'Rompu ici : capillaire trop fin', RIEN = [[], []];
+
+test('190 (e) : la croix, la cause et la phrase « Ce qui est au-delà… » ne se disent que si la rupture sépare cinq cellules vivantes ; sinon, rien', () => {
+  assert.deepEqual(rompre(segment(61, 52, 65, 52)), [[FIN], [`${FIN}. Ce qui est au-delà n'est plus relié à ton cœur. Pose un Appel dessus : ton corps le recoud.`]]);
+  assert.deepEqual(rompre(segment(61, 52, 64, 52)), RIEN);
+  assert.deepEqual(rompre([[61, 52]]), RIEN, 'le joueur neuf : 55 cellules, puis 54');
+  assert.deepEqual(rompre([]), RIEN);
+  for (const cause of Object.values(C_)) { assert.equal(rompre(segment(61, 52, 65, 52), { cause })[0].length, 1, `cause ${cause}`); assert.deepEqual(rompre(segment(61, 52, 64, 52), { cause }), RIEN, `cause ${cause}`); }
+});
+
+test('190 (e) : le compte est celui d\'un morceau d\'un seul tenant, par les pas de la règle, et seulement de ce que rien ne relie plus au cœur', () => {
+  // deux morceaux de trois et quatre cellules aux deux côtés de la morte : aucun n'en a cinq
+  assert.deepEqual(rompre([...segment(61, 51, 61, 49), ...segment(61, 53, 61, 56)]), RIEN);
+  // un pas en diagonale dont Azur tient un coin est fermé : trois cellules, puis trois autres
+  const coude = [...segment(61, 52, 63, 52), ...segment(64, 53, 66, 53)];
+  assert.equal(rompre(coude)[0].length, 1); assert.deepEqual(rompre(coude, { etrangers: [[63, 53, AZUR]] }), RIEN); assert.deepEqual(rompre(coude, { etrangers: [[64, 52, AZUR]] }), RIEN);
+  // un second cœur tient le morceau : rien n'est perdu ; et le corps relié qui touche la morte ne compte pas
+  assert.deepEqual(rompre(segment(61, 52, 70, 52), { coeurs: [{ x: 52, y: 52 }, { x: 65, y: 52 }] }), RIEN);
+});
+
+test('190 (e) : une petite rupture tue ne prend la place de rien : la grande qui suit garde sa ligne, et la part séparée au même pouls ne dit pas « Passage fermé »', () => {
+  const r = creerRessenti(); assert.deepEqual(rompre([[61, 52]], { r }), RIEN);
+  assert.equal(rompre(segment(61, 52, 70, 52), { r, tic: 301 })[1].length, 1, 'le silence de trente secondes n\'a pas commencé');
+  const q = creerRessenti(); rompre([[61, 52]], { r: q }); const [croix, lignes] = rompre([[61, 52]], { r: q, tic: 304, evenements: [{ type: 'delie', a1: 1, a2: 1, a3: 0 }] }); assert.deepEqual([croix, lignes], RIEN);
+});
+
+test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 9 : deux ruptures de deux et une cellules se taisent, celle de 25 se dit au tic même', async () => {
+  const { suivreRuptures } = await import('../tools/sondes/rompu-190.mjs'), { journalDePlan } = await import('../tools/sondes/arret-183.mjs');
+  const P = creerPartie(lireLieu('contact'), { graine: 9, journal: await journalDePlan('assaut', 9) }), lecteur = F.creerLecteur(), r = creerRessenti(), S = suivreRuptures(), dites = [];
+  while (mondeDe(P).tic < 1290 && avancerPartie(P, 1) !== 0) {
+    S.voir(P); const t = prendreTrame(P); r.trame(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer);
+    for (const c of r.modele.ruptures) if (/^Rompu ici/.test(c.texte) && !dites.includes(c.t0)) dites.push(c.t0);
+  }
+  assert.deepEqual(S.L.map(o => [o.t, o.taille]), [[1223, 2], [1282, 1], [1283, 25]]); assert.deepEqual(dites, [1282], 'le tic joué, que porte la trame ; le monde, lui, en est déjà au suivant');
+});
