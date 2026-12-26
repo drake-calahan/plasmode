@@ -1757,7 +1757,7 @@ export function creerControle({
 
   /**
    * Les boutons de l'interface : 'plus', 'moins' (paliers), 'pause' et 'vitesse' (les deux moitiés du bouton Temps),
-   * 'lentille', 'lever' (le bouton de la feuille d'une épingle), 'bilan' (toucher l'addition), 'puce' (k : la puce k de la
+   * 'lentille', 'lever' (le bouton de la feuille d'une épingle ; k : celui d'une bulle, pour l'épingle k), 'bilan' (toucher l'addition), 'puce' (k : la puce k de la
    * rangée ; la puce ouverte, ou k omis : la suivante), 'remplacer' (k : le numéro d'une épingle posée, dans la question :
    * remplacer cette épingle par la cible du glisser), 'structure' (k : le numéro d'une structure, t : son type, la puce qui la nomme à
    * sa première apparition : elle vaut un toucher sur la structure, hors loupe — sa feuille si rien n'est ouvert, sinon
@@ -1773,6 +1773,11 @@ export function creerControle({
       case 'vitesse': vitesseSuivante(); return true;
       case 'lentille': lentilleSuivante(); return true;
       case 'lever':
+        if (k !== undefined) {   // (décision 209-3) [Lever] de la bulle « Ce bras tient : lève l'épingle » : l'épingle k, sans feuille
+          if (!vue || !cherche(vue.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, k) || enLevee(k)) return false;
+          soumettre({ type: 'rappeler', epingle: k }); compte.levees++;
+          return true;
+        }
         if (!feuille || feuille.genre !== 'epingle' || enLevee(feuille.numero)) return false;
         soumettre({ type: 'rappeler', epingle: feuille.numero }); compte.levees++;
         // (décision 160 c) la feuille se ferme avec l'action : ouverte et vide, elle prenait le toucher suivant pour se fermer

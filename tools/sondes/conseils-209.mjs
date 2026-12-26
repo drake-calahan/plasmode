@@ -7,6 +7,7 @@
 //   relier : la coupe annoncée. Vrai : à l'heure dite, la cellule montrée n'est plus à toi.
 //   route  : l'Appel montré. Vrai : une minute après, ton corps n'y est pas.
 //   tenir  : le bras montré. Vrai : dans la minute, la cellule montrée n'est plus à toi, ou ton corps relié perd un tiers de ce qui est autour (25 cellules).
+//   lever  : le bras tenu. Vrai : pendant une minute, la cellule montrée reste à toi. Aucun de ces joueurs ne pose [Tenir] : c'est rendre-209.mjs qui le mesure, l'épingle levée.
 //
 //   node tools/sondes/conseils-209.mjs [--lieu contact] [--graines 1-60] [--fige | --obeit]   une ligne par proposition montrée, puis une ligne par partie
 //   node tools/sondes/conseils-209.mjs --resumer f.jsonl [g.jsonl …]          par lieu et par proposition : combien, combien de vraies
@@ -66,6 +67,7 @@ export function vrai(a, fin) {
   if (a.id === 'route') { const k = a.d.slice(0, S).findIndex(d => d <= 2); return k >= 0 ? false : minute ? true : null; }
   if (a.id === 'coeur') return !minute ? null : a.faim.slice(0, S).filter(f => f >= FAIM_AFFAME).length >= S / 2;
   if (a.id === 'relier') { const k = a.mien.indexOf(0); return k >= 0 ? true : fin - a.tic >= SUITE - 10 ? false : null; }
+  if (a.id === 'lever') return a.mien.slice(0, S).includes(0) ? false : minute ? true : null;
   if (a.id === 'tenir') return a.mien.slice(0, S).includes(0) || a.a.slice(0, S + 1).some(n => n < a.a[0] * 2 / 3) ? true : minute ? false : null;
   return null;
 }

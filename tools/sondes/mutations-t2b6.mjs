@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-6 (décision 209 du cahier du J3, § 0.91 ; docs/v2/s1/lot-t2b-6.md), sur le modèle de mutations-t2b3b.mjs.
-// T : [Tenir] se tait, et sa ligne garde sa place ; D : [D'abord] aussi. Relevé : docs/v2/s1/releves/t2b6-mutations.jsonl.
+// T : [Tenir] se tait, et sa ligne garde sa place ; D : [D'abord] aussi ; R : un Appel pris se dit, et se rend (209-3). Relevé : docs/v2/s1/releves/t2b6-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b6.mjs <copie> [--json] [--seules=T1,D1…]
 //         node tools/sondes/mutations-t2b6.mjs <dépôt> --verifier [--json]
@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const PR = 'src/interface/propositions.js', TO = 'src/interface/textes/ordres.js', A1 = 'src/interface/textes/acte1.js';
+const PR = 'src/interface/propositions.js', TO = 'src/interface/textes/ordres.js', A1 = 'src/interface/textes/acte1.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js';
 const conseils = ['tests/conseils-209.test.mjs'];
 const LIGNE = "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n", DABORD = LIGNE.replaceAll('tenir', 'dabord').replace("notion: 'dabord'", "notion: 'priorite'");
 const MUTATIONS = [
@@ -27,6 +27,19 @@ const MUTATIONS = [
   ['D1', '[D\'abord] se propose encore', PR, "notion: 'priorite', texte: null, cause: null }),", "notion: 'priorite', texte: 'Tes bras', cause: () => ({ x: 30, y: 60 }) }),", conseils],
   ['D2', 'sa ligne ôtée, un masque gardé perd son bit', PR, DABORD, '', conseils],
   ['D3', 'son texte revient', TO, "  route: I('La Route est", "  dabord: I('Tes bras se partagent : dis lequel passe d\\'abord'), route: I('La Route est", conseils],
+  // R : un Appel pris se dit, et se rend (209-3)
+  ['R1', 'Relier ne dit plus qu\'il prend un Appel', TO, "relier: prix('Le scalpel", "relier: I('Le scalpel", conseils],
+  ['R2', 'la bulle vient dès l\'épingle posée', PR, 'TENU_ASSEZ = 600;', 'TENU_ASSEZ = 60;', conseils],
+  ['R3', 'elle vient d\'un bras coupé du cœur, ou qui n\'est plus là', PR, 'if (corpsRelie(vue).includes(y * vue.W + x)) return { x, y, numero', 'return { x, y, numero', conseils],
+  ['R4', 'elle vient d\'un [Tenir] sur un flocon', PR, ' || tenirAttire(vue, x, y)) continue;', ') continue;', conseils],
+  ['R5', 'elle vient d\'un Appel ordinaire', PR, ' || E[b + EP_TYPE] !== TYPES_EPINGLE.tenir || vue.tic', ' || vue.tic', conseils],
+  ['R6', 'son bouton ne sait pas quelle épingle lever', HU, 'if (b.numero > 0) controle.bouton(b.bouton, b.numero); else controle.bouton(b.bouton);', 'controle.bouton(b.bouton);', conseils],
+  ['R7', 'le modèle perd le numéro', HU, 'o.numero = bulle.numero ?? 0;', 'o.numero = 0;', conseils],
+  ['R8', 'levée deux fois, l\'épingle part deux fois', CT, 'EP_NUMERO, k) || enLevee(k)) return false;\n          soumettre', 'EP_NUMERO, k)) return false;\n          soumettre', conseils],
+  ['R9', 'le bouton lève une épingle qui n\'est pas là', CT, 'if (!vue || !cherche(vue.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, k) || enLevee(k)) return false;\n          soumettre', 'if (enLevee(k)) return false;\n          soumettre', conseils],
+  ['R10', 'l\'épingle levée, la bulle reste', PR, '!(p.bouton === null && k === montree', '!(k !== MORDRE && k === montree', conseils],
+  ['R11', 'elle ne revient jamais', PR, 'cause: causeLever, revient: REVIENT_LEVER,', 'cause: causeLever, revient: 0,', conseils],
+  ['R12', 'elle se redit au même [Tenir], qu\'on garde exprès', PR, 'calme: vue => causeLever(vue) === null }', 'calme: () => true }', conseils],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

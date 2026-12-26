@@ -7,10 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { conseilsDe, vrai, resumer } from '../tools/sondes/conseils-209.mjs';
 import { mesurerPlan } from '../tools/sondes/plans-contact.mjs';
 import { creerMarche, suivreEcran } from '../tools/sondes/suivre-ecran.mjs';
+import { rendreTenir, rendreRelier, resumer as resumerRendre } from '../tools/sondes/rendre-209.mjs';
 import { vueDe } from './aides/viser-163.mjs';
 
-const COMPTES = { T: 6, D: 3 };
-test('fumée : tools/sondes/mutations-t2b6.mjs porte [Tenir] et [D\'abord] muets (T, D) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
+const COMPTES = { T: 6, D: 3, R: 12 };
+test('fumée : tools/sondes/mutations-t2b6.mjs porte [Tenir] et [D\'abord] muets (T, D), l\'Appel qui se dit et se rend (R) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-t2b6.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = l.map(m => m.id), par = {}; for (const id of ids) par[id[0]] = (par[id[0]] ?? 0) + 1;
@@ -45,4 +46,10 @@ test('fumée (209-2) : sans Appel libre, le joueur lève l\'épingle qu\'un joue
   const M = creerMarche(); for (let k = 0; k <= 11; k++) M.voir(vue(100 + 10 * k, ligne(5 + k), E)); assert.equal(M.quiLever(vue(220, ligne(16), E)), 2, 'le bras de 1 avance, celui de 2 non');
   const Q = creerMarche(); for (let k = 0; k <= 11; k++) Q.voir(vue(100 + 10 * k, ligne(24), E)); assert.equal(Q.quiLever(vue(220, ligne(24), E)), 1, 'arrivé, et rien à manger là');
   assert.doesNotThrow(() => suivreEcran('contact', { leve: 'vieille' }));
+});
+
+test('fumée : tools/sondes/rendre-209.mjs (209-3) pose un [Tenir], attend que l\'écran dise de le lever, le lève, et regarde le bras une minute', () => {
+  const r = rendreTenir(1); assert.ok(r.pose >= 1200 && r.dit - r.pose >= 600 && r.dit - r.pose < 630 && r.leve === r.dit + 20, JSON.stringify(r)); assert.ok(r.suite.length > 6 && typeof r.tient === 'boolean');
+  const q = rendreRelier(1, { duree: 2200 }); assert.deepEqual([q.relier, /^(N!|R!)*$/.test(q.suite)], [true, true]);
+  assert.deepEqual(resumerRendre([r, { ...r, tient: false }, { relier: true, ouvert: 2000, suite: 'N!R!N' }, { relier: true, ouvert: 2000, suite: 'N!NR' }]), { resume: true, parties: 4, posees: 2, dites: 2, levees: 2, jugees: 2, tiennent: r.tient ? 1 : 0, ouverts: 2, inutilesApresLeScalpel: 1 });
 });

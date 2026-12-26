@@ -113,6 +113,10 @@ test('209-3 : le bouton de la bulle lève cette épingle-là, sans feuille ; la 
   const autre = suite([{ numero: 9, x: 60, y: 52, t0: -5000, type: TYPES_EPINGLE.tenir }], 130); assert.ok(autre.slice(0, 100).every(x => x === null)); assert.ok(autre.includes('lever'));
 });
 
+test('209-3 : gardé exprès, le même [Tenir] ne fait parler l\'écran qu\'une fois : six secondes, puis plus rien', () => {
+  const vus = lire(creerPropositions({ notions: TOUT }), tenue(), 180); assert.equal(vus.filter(x => x === 'lever').length, 12); assert.ok(vus.slice(14).every(x => x === null), 'une minute et demie');
+});
+
 test('209-3 : à l\'écran, aux deux formats, la bulle porte sa phrase et le bouton [Lever], qui donne le numéro de l\'épingle ; aucune case ne bat', () => {
   const b = tenue(), notions = TOUT, barre = casesBarre(notions), p = proposer(b.vue, {}, { notions });
   for (const [L, H] of [[823, 707], [390, 844]]) {

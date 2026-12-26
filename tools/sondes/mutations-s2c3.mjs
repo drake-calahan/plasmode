@@ -88,7 +88,7 @@ const MUTATIONS = [
   ['P1', 'une cause déjà dite se redit', PR, '(k === MORDRE ? demande === null : reste[k] <= 0)', '(k === MORDRE ? demande === null : false)', propose],
   ['P2', 'une proposition se montre pendant une visée', PR, 'if (!occupe(etat) && ctx.carte !== true) {', 'if (ctx.carte !== true) {', propose],
   ['P3', 'elle passe devant une menace datée', PR, 'else if (!danger && (!ctx.rencontre', 'else if ((!ctx.rencontre', propose],
-  ['P4', 'elle s\'efface avant d\'être lue', PR, ' && !(k !== MORDRE && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)', '', propose],
+  ['P4', 'elle s\'efface avant d\'être lue', PR, ' && !(p.bouton === null && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)', '', propose],
   ['P5', 'un bout de corps d\'une cellule vaut un Relier', PR, 'depuis = part.filter(i => loin[i] >= ECART_COUPE);', 'depuis = part;', propose],
   // (P6 refaite au lot T2b-6, décision 209 : la ligne se tait ; forme d'avant : « [Tenir] se propose là où l'on tient déjà », 'if (deja) continue;' ôté)
   ['P6', '[Tenir] se propose encore', PR, "notion: 'tenir', texte: null, cause: null }),", "notion: 'tenir', texte: 'Ce bras s\\'amincit', cause: () => ({ x: 64, y: 52 }) }),", propose],

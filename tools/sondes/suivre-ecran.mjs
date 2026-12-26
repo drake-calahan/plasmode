@@ -4,7 +4,7 @@
 //   route   : la Route jusqu'au même endroit, un jalon là où le chemin s'écarte le plus de la ligne droite ; l'Appel d'origine se lève (sans Appel libre, il se lève
 //             d'abord, et la Route part quand son jeton revient, comme la question « Remplacer quelle épingle ? ») ;
 //   relier  : les deux bras du plus court passage (le meilleur choix possible) ;   tenir : Tenir là où la bulle le montre ;
-//   coeur   : la cellule de ton corps sur un flocon tenu la plus proche du cœur ;   dabord : « d'abord » à l'épingle montrée.
+//   coeur   : la cellule de ton corps sur un flocon tenu la plus proche du cœur ;   dabord : « d'abord » à l'épingle montrée ;   lever : l'épingle montrée, levée.
 // Sans Appel libre, Relier et Tenir lèvent l'épingle qu'un joueur lèverait (quiLever ; décision 209, lot T2b-6), et attendent son jeton ATTENTE tics au plus. Forme
 // d'avant, `leve: 'vieille'` : la plus vieille sans « d'abord » ; les trois Appels de l'ouverture ont le même âge, c'était toujours le flocon riche. [Mordre] ne paraît jamais : elle
 // répond à [Appel jusqu'ici], que ces joueurs ne pressent pas. L'ordre part par soumettreJoueur, comme le contrôle l'enverrait ; le joueur est supposé au
@@ -86,6 +86,7 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur' } = 
     const { x, y } = p.ancre;
     if (p.id === 'dabord') { const e = epingles(vue).find(q => q.x === x && q.y === y); o.fait = e ? 'fait' : 'impossible'; if (e) donner({ type: 'prioriser', epingle: e.n }); return; }
     if (p.id === 'coeur') { const r = coeursMobiles(vue).indexOf(y * vue.W + x), i = r < 0 ? -1 : versFlocon(vue, y * vue.W + x); o.fait = i < 0 ? 'impossible' : 'fait'; if (i >= 0) donner({ type: 'deplacerCoeur', coeur: r, x: i % vue.W, y: Math.floor(i / vue.W) }); return; }
+    if (p.id === 'lever') { o.fait = epingles(vue).some(q => q.n === p.numero) ? 'fait' : 'impossible'; if (o.fait === 'fait') donner({ type: 'rappeler', epingle: p.numero }); return; }
     if (p.id === 'relier') { poser(vue, o, v => { const b = brasARelier(v); return b === null ? null : { type: 'appeler', ordre: 'relier', x: b.a[0], y: b.a[1], x2: b.b[0], y2: b.b[1] }; }); return; }
     if (p.id === 'tenir') { poser(vue, o, v => (v.proprio[y * v.W + x] === JOUEUR ? { type: 'appeler', x, y, ordre: 'tenir' } : null)); return; }
     if (p.id === 'route') { const e = epingles(vue).find(q => q.x === x && q.y === y); poser(vue, o, v => { const jalons = routeVers(v, x, y); return jalons === null ? null : { type: 'appeler', ordre: 'route', jalons }; }, e?.n ?? null); }
