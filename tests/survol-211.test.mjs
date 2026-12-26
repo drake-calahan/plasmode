@@ -1,0 +1,135 @@
+// Décision 211 (a) du cahier du J3 (§ 0.93, lot T2b-1d) : le trait vient au survol. L'aperçu de 205 (c) ne vivait qu'au glisser depuis le corps, à la croix et sous un ordre armé ; le geste le plus
+// courant, un clic, n'en avait aucun, et la carte « Hors de ton corps, Stock 0 S » s'ouvrait à la place. À la souris, sans ordre armé, rien d'ouvert :
+// - si le clic poserait un Appel, son trait se dessine, celui du glisser, avec les mêmes mots de refus ; si le clic ferait autre chose, aucun trait d'Appel ; recoudre montre son passage ;
+// - sans Appel libre, l'écran dit avant le clic ce que le clic dirait ; la carte de lecture ne s'ouvre plus sur le sol nu ;
+// - au doigt, rien ne change.
+// Le critère 211-1, deux mille points de la vraie table : tools/sondes/survol-211.mjs (sa fumée : tests/sondes-t2b1d.test.mjs) ; 211-2 et 211-3, sur la vraie page : docs/v2/s1/lot-t2b-1d.md.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TYPES_EPINGLE } from '../src/logique/trame-format.js';
+import { creerAlea } from '../src/logique/alea.js';
+import * as PASSAGE from '../src/interface/passage-appel.js';
+import { PS_SOMMETS } from '../src/interface/lecteur-trame.js';
+import { scene as toile } from '../src/interface/lentilles.js';
+import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
+import { versEcran } from '../src/interface/camera.js';
+import { segment, goutte } from './aides/eveil-trame.mjs';
+import { banc, resume, appeler, CORPS, AZUR, DEPART, FLOCON, NU, EPINGLE, CORPS_NU, TACHE, MUR } from './aides/ordres-s2c1.mjs';
+
+const neuf = (o = {}) => banc({ appelDroit: true, ...o });
+const vise = b => b.etat().visee?.trait ?? null, mot = b => b.etat().visee?.mot ?? null;
+const passage = (v, [x, y]) => { const S = new Int32Array(2 * PS_SOMMETS), n = PASSAGE.apercuAppel(v, x, y, S); return PASSAGE.traitDePassage(S, n); };
+const peindre = (b, plus = {}) => toile(b.vue, b.etat(), b.camera, { u1: true, ...plus });
+/** Le survol, puis le clic au même point, à la même trame, sur le même écran : ce que l'aperçu montrait, et les commandes parties. */
+const survoler = (b, c) => { b.survol(c); const v = b.etat().visee, r = { visee: v, trait: v?.trait ?? null, vue: b.vue }; b.clic(c); return { ...r, soumis: b.soumis.slice() }; };
+
+test('211 (a) : la souris sur le sol nu, sans rien d\'armé ni d\'ouvert — le trait de l\'Appel que le clic poserait, du bras qui servira, sans un mot de plus ; le clic le pose là. Avant, aucun trait', () => {
+  const b = neuf(), r = survoler(b, NU);
+  assert.deepEqual(r.trait, passage(r.vue, NU)); assert.ok(r.trait.length >= 4); assert.equal(r.visee.mot, null); assert.equal(r.visee.refus, false);
+  assert.deepEqual(r.soumis, [appeler(NU, 'etendue')]); assert.equal(vise(b), null, 'le clic parti, l\'aperçu s\'en va');
+  // dessiné : un chemin d'or au sol, sans bulle
+  const d = neuf(); d.survol(NU); const o = peindre(d).ordres; assert.deepEqual([o.chemins.length, o.chemins[0].genre, o.bulle, o.jalons.length], [1, 'appel', null, 0]);
+  // un flocon et une tache aussi : la cible du clic, à l'aimant près
+  for (const c of [TACHE, [64.95, 48.2]]) { const q = survoler(neuf(), c); assert.equal(q.soumis.length, 1, `${c}`); assert.deepEqual(q.trait, passage(q.vue, [q.soumis[0].x, q.soumis[0].y]), `${c}`); }
+});
+
+test('211 (a) : la souris court, le trait la suit ; il s\'efface quand elle sort de la table ou passe sur un bouton, et revient avec elle', () => {
+  const b = neuf(); b.survol(NU); const un = vise(b); b.survol([44, 24]); assert.notDeepEqual(vise(b), un); assert.deepEqual(vise(b).slice(-2), [44, 24]);
+  b.p('annule', b.ecran([44, 24]), -1); b.attendre(20); assert.equal(b.etat().visee, null);
+  b.survol(NU); assert.deepEqual(vise(b), un);
+  // la même cellule : le même trait, sans le refaire ; et rien ne se refait quand rien ne change
+  b.survol([NU[0] + 0.2, NU[1] + 0.3]); assert.equal(vise(b), b.etat().visee.trait); const v = b.etat().visee, n = b.ctl.version(); b.attendre(20); b.attendre(20); assert.equal(b.etat().visee, v); assert.equal(b.ctl.version(), n);
+});
+
+test('211 (a) : si le clic ferait autre chose, aucun trait — une épingle, un cœur, ton corps, un mur, le dehors, Azur, un mot de la carte, un flocon déjà appelé', () => {
+  const rien = (nom, b, c, fait) => { const r = survoler(b, c); assert.equal(r.visee, null, nom); assert.deepEqual(r.soumis, [], nom); if (fait) assert.equal(resume(b), fait, nom); };
+  rien('une épingle', neuf(), EPINGLE, 'feuille epingle'); rien('le cœur', neuf(), [52, 52], 'feuille coeur'); rien('une structure', neuf(), CORPS_NU, 'feuille structure');
+  rien('un mur', neuf(), MUR, 'repos'); rien('le dehors', neuf(), [-3, 40], 'repos'); rien('Azur', neuf(), [78, 70], 'feuille rivale');
+  const flocon = { gisements: [{ numero: 5, x: 40, y: 34, reste: 200, resteInitial: 250, rayon: 5 }], epingles: [{ numero: 3, x: 40, y: 34, t0: 100, type: TYPES_EPINGLE.gisement }] };
+  rien('un flocon déjà appelé', neuf({ monde: flocon }), [43, 36], 'feuille epingle');
+  // le mot « Azur » de la carte, posé loin d'elle sur le sol
+  const b = neuf(), p = b.ecran(NU); b.ctl.etiquettes({ x: 700, y: 600, r: 30, repere: false, etiquette: { x: p.x, y: p.y, l: 60, h: 20, cachee: false } }); rien('le mot « Azur »', b, NU, 'feuille rivale');
+});
+
+test('211 (a) : ce qui est armé ou ouvert garde sa règle — une feuille, la Lame, la question, une Route que Maj commencerait : aucun trait d\'Appel au survol', () => {
+  const f = neuf(); f.clic([52, 52]); assert.equal(resume(f), 'feuille coeur'); f.survol(NU); assert.equal(f.etat().visee, null);
+  const l = neuf(); l.ordre('lame'); l.survol(NU); assert.equal(l.etat().visee, null);
+  const q = neuf({ monde: { jetons: { libres: 0 } } }); q.clic(NU); assert.equal(resume(q), 'question'); q.survol([44, 24]); assert.equal(q.etat().visee, null);
+  // Maj tenue : le clic pose le premier jalon d'une Route, pas un Appel ; relâchée, le trait revient sans que la souris bouge
+  const m = neuf(); m.survol(NU); assert.ok(vise(m)); m.majBas(); m.attendre(20); assert.equal(m.etat().visee, null); m.survol([41, 30]); assert.equal(m.etat().visee, null); m.majHaut(); assert.ok(vise(m));
+  const r = neuf(); r.majBas(); r.survol(NU); assert.equal(r.etat().visee, null); r.clic(NU); assert.deepEqual([r.soumis, r.etat().jalons], [[], [NU]]);
+  // là où Maj ne commence aucune Route, le clic pose un Appel : le trait reste
+  const s = neuf({ notions: ['appel', 'priorite'] }); s.majBas(); const c = survoler(s, NU); assert.ok(c.trait); assert.deepEqual(c.soumis, [appeler(NU, 'etendue')]);
+});
+
+test('211 (a) : les mots de refus du glisser — « Trop loin » sans trait, « À la limite de ta portée » sur un trait gris ; plus près, plus un mot', () => {
+  const monde = { corps: segment(10, 45, 14, 45), coeurs: [{ x: 12, y: 45, tresor: [30, 0, 0], plafond: [60, 0, 0] }], etrangers: [], epingles: [] }, b = neuf({ monde });
+  b.survol([90, 45]); assert.deepEqual([mot(b), b.etat().visee.refus, vise(b)], ['Trop loin', true, null]); { const o = peindre(b).ordres; assert.deepEqual([o.bulle.texte, o.bulle.refus, o.chemins.length], ['Trop loin', true, 0]); }
+  b.survol([77, 45]); assert.deepEqual([mot(b), b.etat().visee.refus, b.etat().visee.limite, vise(b)], ['À la limite de ta portée', false, true, [14, 45, 77, 45]]); assert.equal(peindre(b).ordres.chemins[0].genre, 'limite');
+  b.survol([60, 45]); assert.deepEqual([mot(b), b.etat().visee.limite, vise(b)], [null, false, [14, 45, 60, 45]]);
+});
+
+test('211 (a) : sans Appel libre, le mot du clic avant le clic, et aucun trait ; un Appel qui revient dans la seconde se note : son trait', () => {
+  const b = neuf({ monde: { jetons: { libres: 0 } } }), r = survoler(b, NU); assert.deepEqual([r.visee.mot, r.visee.refus, r.trait, r.soumis], ['Remplacer quelle épingle ?', false, null, []]); assert.equal(resume(b), 'question');
+  { const c = neuf({ monde: { jetons: { libres: 0 } } }); c.survol(NU); const o = peindre(c).ordres; assert.deepEqual([o.bulle.texte, o.bulle.refus, o.chemins.length], ['Remplacer quelle épingle ?', false, 0]); c.survol(EPINGLE); assert.equal(c.etat().visee, null, 'une épingle : sa feuille s\'ouvre'); }
+  // le dernier Appel libre vient de partir, au même tic : le mot aussi
+  const d = neuf(); d.clic(NU); d.survol([44, 24]); assert.equal(mot(d), 'Remplacer quelle épingle ?');
+  // une épingle levée à ce tic : son Appel revient, le clic note le sien, qui partira seul
+  const n = neuf({ monde: { jetons: { libres: 0 } } }); n.clic(EPINGLE); assert.equal(n.ctl.bouton('lever'), true); n.touche('Escape'); n.soumis.length = 0; n.survol(NU); assert.deepEqual(vise(n), passage(n.vue, NU)); assert.equal(mot(n), null);
+  n.clic(NU); assert.equal(resume(n), 'repos'); assert.deepEqual(n.etat().attendus.filter(a => a.genre === 'appel').map(a => [a.x, a.y]), [NU]);
+});
+
+test('211 (a) : recoudre montre son passage — sur une part détachée, celui de l\'Appel qui la rattache ; sur la croix d\'une rupture, celui que sa feuille offrira, sans trait d\'Appel', () => {
+  const PART = segment(76, 52, 82, 52), monde = { corps: [...CORPS, ...PART], delie: { n: 1, x: 2 }, epingles: [], structures: [], gisements: [], etrangers: [] }, b = neuf({ monde }), r = survoler(b, [80, 52]);
+  assert.equal(r.soumis.length, 1); const c = r.soumis[0]; assert.deepEqual([c.type, c.x], ['appeler', 76]); assert.deepEqual(r.trait, passage(r.vue, [c.x, c.y])); assert.deepEqual(r.trait.slice(-2), [76, 52]);
+  // la croix « Rompu ici »
+  const HAUT = [...segment(70, 58, 80, 58), ...segment(80, 50, 80, 57)], BAS = [...segment(55, 54, 64, 54), ...segment(64, 55, 64, 58)], corps = [...goutte(52, 52), ...BAS, ...HAUT], rompu = { corps, structures: [], epingles: [], etrangers: [] };
+  const q = neuf({ monde: rompu }), M = creerRessenti(), dire = o => { q.trame({ ...rompu, ...o }); M.trame(q.vue); q.ctl.etiquettes(null, { ressenti: placerRessenti(M.modele, q.camera, (x, y) => versEcran(q.camera, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length }) }, null); };
+  dire({}); dire({ corps: [...corps, [65, 58], [66, 58], [68, 58], [69, 58]], evenements: [{ type: 'rupture', a1: 1, a2: 58 * 104 + 67, a3: 4 }] }); dire({}); assert.equal(M.modele.ruptures.length, 1);
+  q.survol([67, 58]); const v = q.etat().visee; assert.deepEqual([v.nom, v.trait, v.appel], ['relier', null, null]); assert.ok(v.chemin.length > 0); assert.equal(peindre(q).ordres.chemins[0].genre, 'esquisse');
+  q.clic([67, 58]); assert.equal(resume(q), 'feuille rupture'); assert.deepEqual([q.etat().visee.chemin, q.etat().visee.mot], [v.chemin, v.mot], 'ce que la feuille montre');
+});
+
+test('211 (a) : la souris immobile — le corps, les Appels libres et les mots de la carte changent sous elle : l\'aperçu suit, à chaque tic', () => {
+  const b = neuf(); b.survol(NU); const un = vise(b);
+  b.trame({ corps: [...CORPS, ...segment(48, 46, 44, 36)] }); b.attendre(20); assert.notDeepEqual(vise(b), un); assert.deepEqual(vise(b), passage(b.vue, NU));
+  b.trame({ corps: [...CORPS, ...segment(48, 46, 40, 30)] }); b.attendre(20); assert.equal(b.etat().visee, null, 'ton corps y est');
+  b.trame({}); b.attendre(20); assert.ok(vise(b)); b.trame({ jetons: { libres: 0 } }); b.attendre(20); assert.equal(mot(b), 'Remplacer quelle épingle ?'); b.trame({}); b.attendre(20); assert.equal(mot(b), null); assert.ok(vise(b));
+  // une épingle se pose sous elle
+  b.trame({ epingles: [{ numero: 4, x: NU[0], y: NU[1], t0: 300 }] }); b.attendre(20); assert.equal(b.etat().visee, null);
+  // à la pause, un mot de la carte vient sous elle à l'image d'après
+  b.trame({}); b.attendre(20); assert.ok(vise(b)); const p = b.ecran(NU); b.ctl.etiquettes({ x: 700, y: 600, r: 30, repere: false, etiquette: { x: p.x, y: p.y, l: 60, h: 20, cachee: false } }); b.attendre(20); assert.equal(b.etat().visee, null);
+});
+
+test('211 (a) : la carte de lecture ne s\'ouvre plus sur le sol nu ; sur un flocon, une tache, ton corps ou Azur, si ; au doigt, le sol se lit toujours', () => {
+  const lire = (c, o = {}) => { const b = neuf(o); b.survol(c); b.attendre(400); return b.etat().lecture; };
+  assert.equal(lire(NU), null); assert.equal(lire([44, 24]), null); assert.equal(lire(EPINGLE), null, 'une épingle sur le sol nu : sa carte n\'en disait rien');
+  for (const [nom, c] of [['ton corps', CORPS_NU], ['un flocon', FLOCON], ['une tache', TACHE], ['Azur', [78, 70]]]) assert.notEqual(lire(c), null, nom);
+  // sous la souris immobile, la carte d'un bras se ferme quand il n'y est plus
+  const b = neuf(); b.survol(CORPS_NU); b.attendre(400); assert.notEqual(b.etat().lecture, null); b.trame({ corps: CORPS.filter(([x]) => x !== CORPS_NU[0]) }); b.attendre(20); assert.equal(b.etat().lecture, null);
+  const d = neuf({ genre: 'doigt' }); d.p('bas', d.ecran(NU)); d.attendre(400); assert.equal(d.etat().lecture?.doigt, true);
+});
+
+test('211 (b) : au doigt, rien ne change — un doigt posé ne montre aucun trait avant de toucher ; le glisser depuis le corps montre le sien, avec son mot ; un toucher pose', () => {
+  const b = neuf({ genre: 'doigt' }); b.p('bas', b.ecran(NU)); b.attendre(40); assert.equal(b.etat().visee, null); b.p('haut', b.ecran(NU)); b.attendre(40); assert.deepEqual(b.soumis, [appeler(NU, 'etendue')]); assert.equal(b.etat().visee, null);
+  const g = neuf({ genre: 'doigt' }), d = g.ecran(DEPART), a = g.ecran(NU); g.p('bas', d); for (let k = 1; k <= 5; k++) { g.attendre(20); g.p('bouge', { x: d.x + (a.x - d.x) * k / 5, y: d.y + (a.y - d.y) * k / 5 }); } g.attendre(20);
+  assert.deepEqual([mot(g), vise(g)], ['Explorer jusqu\'ici', passage(g.vue, NU)]);
+});
+
+test('211 (a) : la croix du clavier et la souris — la dernière qui a bougé montre son aperçu ; là où l\'Appel ne va pas droit, l\'écran d\'avant', () => {
+  const b = neuf(); b.touche('KeyC'); for (let n = 0; n < 4; n++) b.touche('Shift+ArrowUp'); const croix = b.etat().visee; assert.equal(croix.mot, 'Explorer jusqu\'ici');
+  b.survol(NU); assert.deepEqual([mot(b), vise(b)], [null, passage(b.vue, NU)]); b.touche('ArrowUp'); assert.deepEqual([mot(b), b.etat().visee.x], ['Explorer jusqu\'ici', croix.x]);
+  const d = banc(); d.survol(NU); assert.equal(d.etat().visee, null);
+});
+
+test('211-1, sur des trames fabriquées : le trait, ou « Trop loin », si et seulement si le clic au même point demande un Appel, et la même cible — le corps entier, une part détachée, Azur, des flocons, un jeton ou aucun', () => {
+  const alea = creerAlea(211), PART = segment(76, 40, 82, 40), mondes = [{}, { corps: [...CORPS, ...PART], delie: { n: 1, x: 2 } }, { epingles: [], jetons: { libres: 2 } }, { jetons: { libres: 0 } }, { corps: goutte(12, 52), coeurs: [{ x: 12, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] }], structures: [], epingles: [{ numero: 3, x: 30, y: 60, t0: 100 }] }];
+  const vus = { trait: 0, loin: 0, question: 0, autre: 0 };
+  for (let k = 0; k < 300; k++) {
+    const monde = mondes[k % mondes.length], pres = [...CORPS, ...AZUR.map(([x, y]) => [x, y]), EPINGLE, [68, 52], ...PART], q = pres[alea.entier(pres.length)];
+    const c = k % 3 === 0 ? [alea.entier(1040) / 10, alea.entier(1040) / 10 + 0.05] : [q[0] + alea.entier(200) / 10 - 10 + 0.05, q[1] + alea.entier(200) / 10 - 10 + 0.05], b = neuf({ monde }), r = survoler(b, c), dit = `${k} (${c})`, a = r.visee?.appel ?? null;
+    if (r.soumis.length > 0) { assert.notEqual(a, null, dit); assert.deepEqual([r.soumis.length, r.soumis[0].type, r.soumis[0].x, r.soumis[0].y], [1, 'appeler', a.x, a.y], dit); assert.deepEqual(r.trait ?? [], passage(r.vue, [a.x, a.y]), dit); if (r.trait === null) assert.ok(r.visee.refus || r.vue.proprio[a.y * 104 + a.x] === 1, dit); vus[r.visee.refus ? 'loin' : 'trait']++; }
+    else { assert.equal(a, null, dit); assert.equal(r.trait, null, dit); const question = resume(b) === 'question'; assert.equal(r.visee?.mot ?? null, question ? 'Remplacer quelle épingle ?' : null, dit); vus[question ? 'question' : 'autre']++; }
+  }
+  assert.ok(vus.trait >= 60 && vus.loin >= 5 && vus.question >= 20 && vus.autre >= 60, JSON.stringify(vus));
+});
