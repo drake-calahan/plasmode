@@ -1,6 +1,12 @@
 // Tâche S1-2i (décision 190, docs/v2/s1/lot-s1-2i.md) : les fumées de ses sondes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as BULLES from '../tools/sondes/bulles-190.mjs';
+import * as POUSSEE from '../tools/sondes/poussee-190.mjs';
+import * as ROMPU from '../tools/sondes/rompu-190.mjs';
 import * as SUCRE from '../tools/sondes/sucre-190.mjs';
 import { creerArrets } from '../src/interface/arret.js';
 
@@ -14,4 +20,29 @@ test('fumée : tools/sondes/sucre-190.mjs (critère 190-1) — Premier contact, 
   assert.deepEqual(M.get('écran'), [{ n: 1, t: 604, vrai: 'sucre', suite: 'partie', dt: 17 }]);
   const L = [...M.get('faux'), ...M.get('écran'), { n: 2, t: 100, suite: 'avance', dt: 20 }, { n: 2, t: 200, suite: 'arrive', dt: 21 }, { n: 2, t: 300, suite: 'fin', dt: 5 }];
   assert.deepEqual(SUCRE.compter(L), { mots: 5, en1s: 1, en2s: 2, en10s: 3, eteints: 1, avant10s: 1 });
+});
+test('fumée : tools/sondes/bulles-190.mjs (critère 190-3) — le Détour, graine 2, à 823 × 707, jusqu\'au premier scalpel : un écran qui ne donne pas au HUD les places datées, comme avant la décision, en couvre une ; celui d\'aujourd\'hui, aucune', async () => {
+  const M = await BULLES.chargerEcran(), de = m => BULLES.bullesDe(m, 'detour', 2, { tailles: [[823, 707]], duree: 1810 })[0], avant = de({ ...M, placesDatees: undefined }), apres = de(M);
+  assert.equal(typeof M.placesDatees, 'function'); assert.ok(avant.datees >= 5, JSON.stringify(avant)); assert.ok(avant.couvertes >= 5, JSON.stringify(avant)); assert.match(avant.cas[0][2], /^✂ Scalpel \d:\d\d$/);
+  assert.deepEqual([apres.couvertes, apres.pire, apres.cas], [0, 0, []]);
+  assert.equal(BULLES.couvert({ x: 0, y: 0, l: 10, h: 10 }, { x: 10, y: 10, l: 4, h: 4 }), 4); assert.equal(BULLES.couvert({ x: 0, y: 0, l: 10, h: 10 }, { x: 20, y: 5, l: 4, h: 4 }), 0);
+  const r = BULLES.resumer([avant, apres]); assert.deepEqual([r['823x707'].parties, r['823x707'].couvertes], [2, avant.couvertes]);
+});
+test('fumée : tools/sondes/poussee-190.mjs (190 d) — Premier contact, plan « vivres », graine 8 : la première épingle arrêtée attend du sucre, une Poussée la fait avancer, sans elle rien ; le résumé compte par cause les gains d\'une cellule de plus', async () => {
+  const L = await POUSSEE.essayer('vivres', 8, { fin: 1371 }); assert.deepEqual(L, [{ t: 1370, n: 3, cause: 'sucre', reste: 0, avec: [21, 21], sans: [0, 0] }]);
+  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 5] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 0 }, sucre: { essais: 2, avance: 1, douze: 2, avec: 21, sans: 0 } });
+});
+test('fumée : tools/sondes/rompu-190.mjs (190 e) — Premier contact, plan « vivres », graine 1 : la première rupture est une coupe d\'Azur, qui sépare dix cellules ; le résumé compte les petites et les recousues', async () => {
+  const L = await ROMPU.rupturesDe('vivres', 1, { fin: 1400 }); assert.deepEqual(L, [{ t: 1383, cause: 'coupeEtrangere', taille: 10, recousu: null }]);
+  assert.deepEqual(ROMPU.resumer([...L, { t: 1, cause: 'atrophie', taille: 4, recousu: null }, { t: 2, cause: 'atrophie', taille: 30, recousu: 7 }]), { ruptures: 3, petites: 1, recousues: 1, tailles: { 4: 1, 10: 1, '20 et plus': 1 }, causes: { coupeEtrangere: [1, 0], atrophie: [2, 1] } });
+});
+test('fumée : tools/sondes/mutations-s2i.mjs porte le sucre (A), l\'épingle d\'abord (B), le compte à rebours sous la bulle (C), la Poussée (D), la rupture (E), le refus (F), la page des gestes (G), les quatre lignes (H) et les captures de la clôture (I) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
+  const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s2i.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  const ids = [...suite('A', 8), ...suite('B', 8), ...suite('C', 5), ...suite('D', 9), ...suite('E', 5), ...suite('F', 5), ...suite('G', 6), ...suite('H', 12), ...suite('I', 7)];
+  assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2i.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+  const releve = readFileSync(new URL('../docs/v2/s1/releves/s2i-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(x => JSON.parse(x));
+  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set(ids));
 });
