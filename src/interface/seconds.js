@@ -20,7 +20,7 @@ const PROCHE2 = 144;
 /**
  * Le suivi d'une partie. `trame(vue)`, à chaque trame lue ; puis `parts`, les marques ({ org, mien, x, y, secondes, part : 0 à 1, fin : '' | 'recousue' | 'ne' | 'perdue' }), `nes`,
  * les seconds cœurs vus des rivales ({ x, y }), `butes`, les cœurs qui ont arrêté une coupe ({ x, y }) ; `dit(souche)`, le mot des rivales, `ditMien()`, celui du joueur :
- * `{ x, y, texte, court }` ou null ; `promise(vue, i)`, la cellule grise i est-elle d'une part promise ?
+ * `{ x, y, texte, court }` ou null. La feuille d'une part promise : feuille-azur.js.
  */
 export function creerSeconds() {
   const suivies = [], parts = [], nes = [], butes = [];

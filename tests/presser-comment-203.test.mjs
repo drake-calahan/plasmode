@@ -42,10 +42,12 @@ test('203-3, la carte du carnet : « presse son cœur » dit combien de temps et
 test('203-3, la feuille de son cœur : tes cellules contre lui, leur force et sa tenue, puis le geste ; à la place de la cellule la plus pressée du front et de son tempérament', () => {
   assert.deepEqual(pourquoi({ loin: true }, COEUR), ['À son cœur : 2 cellules à toi, ta force 12 contre sa tenue 16.', GESTE]);
   assert.deepEqual(pourquoi({ presse: [1, 5, 16] }, COEUR), ['À son cœur : 1 cellule à toi, ta force 5 contre sa tenue 16.', GESTE]);
-  assert.deepEqual(pourquoi({ presse: null, loin: true }, COEUR), ['À son cœur : aucune cellule à toi.', GESTE]);
+  assert.deepEqual(pourquoi({ presse: null, loin: true }, COEUR), ['Rien ne presse son cœur.', GESTE]);
   // le compte court : où il en est, et ce qui le tient
   assert.deepEqual(pourquoi({ presse: [3, 19, 16], compte: 4 }, COEUR), ['À son cœur : 3 cellules à toi, ta force 19 contre sa tenue 16 : 4 s sur 6.', GESTE]);
   assert.deepEqual(pourquoi({ presse: null, reste: 0, compte: 3 }, COEUR), ['Son cœur n\'a plus de flocon : 3 s sur 6.', GESTE]);
+  // la cellule pressée est tombée au pas qu'elle a fait compter, ou il a retrouvé à manger entre deux pas : le compte seul
+  assert.deepEqual(pourquoi({ presse: null, compte: 3 }, COEUR), ['Son cœur : 3 s sur 6.', GESTE]);
   // sa faim reste dite d'abord
   assert.deepEqual(pourquoi({ faim: 1 }, COEUR).slice(0, 2), ['Azur a faim : elle cherche un flocon.', 'À son cœur : 2 cellules à toi, ta force 12 contre sa tenue 16.']);
 });
@@ -59,8 +61,8 @@ test('203-3, la feuille de son cœur : à deux cellules de lui au plus, et seule
 
 test('203-1, la feuille d\'une part grise à qui la règle promet un cœur : son compte à rebours, partout sur elle ; une autre part grise, et une part partagée par deux promesses : rien', () => {
   const RESTE = 'Reste d\'Azur : coupé de son cœur.';
-  for (const c of [[72, 62], [70, 60], [75, 65]]) assert.deepEqual(pourquoi({ seconds: [part()], loin: true }, c), [RESTE, 'Un second cœur d\'Azur naît ici dans 18 s : 36 cellules, il en faut 15.'], c.join());
-  assert.deepEqual(pourquoi({ seconds: [part({ entiere: 0 })] }, [72, 62]), [RESTE, 'Un second cœur d\'Azur naît ici dans 18 s.'], 'pas vue entière : pas de compte de cellules');
+  for (const c of [[72, 62], [70, 60], [75, 65]]) assert.deepEqual(pourquoi({ seconds: [part()], loin: true }, c), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où le cercle se vide : 36 cellules, il en faut 15.'], c.join());
+  assert.deepEqual(pourquoi({ seconds: [part({ entiere: 0 })] }, [72, 62]), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où le cercle se vide.'], 'pas vue entière : pas de compte de cellules');
   assert.deepEqual(pourquoi({ seconds: [part({ etat: E.sansFlocon })] }, [72, 62]), [RESTE, 'Aucun flocon ici : pas de second cœur d\'Azur.']);
   const deux = { gris: [...PART, ...bloc(70, 70, 6, 6)], seconds: [part()] }; assert.ok(!pourquoi(deux, [72, 72]).some(t => /second cœur/.test(t)));
   assert.ok(!pourquoi({ seconds: [part({ x: 71 }), part({ x: 75, tic: 250 })] }, [72, 62]).some(t => /second cœur/.test(t)), 'laquelle ? rien n\'est dit');

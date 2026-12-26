@@ -554,9 +554,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   if (m.parts) for (let k = 0; k < m.parts.length; k++) { const o = m.parts[k]; s.parts.push(rond(o, rayonMarque(13, e, ech), o)); }
   if (m.nes) for (let k = 0; k < m.nes.length; k++) s.nes.push(rond(m.nes[k], rayonMarque(10, e, ech), null));
   if (m.butes) for (let k = 0; k < m.butes.length; k++) s.butes.push(rond(m.butes[k], rayonMarque(14, e, ech), null));
-  // le cœur d'Azur : le compte de sa merci en parts, autour de son anneau ; au téléphone, qui n'a pas cet anneau, un cercle à lui, dès qu'un compte ou un second cœur est là
+  // le cœur d'Azur : le compte de sa merci en parts, autour de son anneau ; au téléphone, qui n'a pas cet anneau, un cercle à lui, dès qu'un compte ou un second cœur est là, ou qu'il a faim : la carte dit alors de le presser
   const p = m.pression;
-  if (p && p.x >= 0 && (p.pas > 0 || (azur === null && m.nes.length > 0))) { const r = azur !== null ? azur.r : rayonMarque(13, e, ech), q = rond(p, r + 7 * e, null); s.pression = { x: q.x, y: q.y, r, tour: q.r, seul: azur === null, compte: p.compte, pas: p.pas }; }
+  if (p && p.x >= 0 && (p.pas > 0 || (azur === null && (m.nes.length > 0 || p.faim)))) { const r = azur !== null ? azur.r : rayonMarque(13, e, ech), q = rond(p, r + 7 * e, null); s.pression = { x: q.x, y: q.y, r, tour: q.r, seul: azur === null, compte: p.compte, pas: p.pas }; }
   // l'ordre de pose est l'ordre de force : la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le reste gris, le site, le service
   const large = Math.max(8, ech);
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = versEcran(o.x, o.y, PA); s.croix.push({ x: p.x, y: p.y }); if (o.soi === true) s.coutures.push({ x: o.x, y: o.y, px: p.x, py: p.y, r: RAYON_COUTURE * e }); etiquette('rupture', o.texte, p, 8 * e, true); }

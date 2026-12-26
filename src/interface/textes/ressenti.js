@@ -227,6 +227,10 @@ export const secondDansCourt = (souche, s) => `${unSecond(souche)} : ${s} s`;
 /** Né chez une rivale : ce que mange cette part reste à elle, le premier cœur n'en reçoit rien (traiter.js, coeurCompte). */
 export const secondVivant = souche => `${unSecond(souche)} : il ne nourrit que cette part`;
 export const secondVivantCourt = souche => unSecond(souche);
+/** La feuille d'une part promise parle du cercle, pas de la cellule touchée : deux restes gris peuvent se toucher, et la trame ne dit pas de quelle part est chacune. */
+export const secondFeuille = (souche, s, n = 0) => `Un ${second(souche)} naît dans ${s} s là où le cercle se vide${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}.`;
+/** Sur sa feuille : le vrai cœur seul compte pour la merci (traiter.js, coeurCompte). */
+export const SECOND_FEUILLE = souche => `${secondVivant(souche)}. Le presser ne met pas ${nomSouche(souche)} à ta merci.`;
 export const SECOND_RECOUSU = 'Ta part est recousue';
 export const secondSansFlocon = souche => `Aucun flocon ici : pas de ${second(souche)}`;
 export const secondTropPetit = souche => `Moins de ${SECOND_MIN} cellules ici : pas de ${second(souche)}`;
@@ -241,6 +245,11 @@ export const coeurAffame = (souche, k, n) => `${leCoeur(souche)} sans flocon : $
 export const coeurCompte = (souche, k, n) => `${leCoeur(souche)} : ${k}/${n}`;
 export const coeurAMerci = souche => `${leCoeur(souche)} à ta merci`;
 export const coeurTient = (souche, force, tenue) => `${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`;
+/** La feuille d'Azur touchée sur son cœur : tes cellules contre lui, leur force et sa tenue, le compte s'il court (`k` > 0) ; puis le geste qui presse, le meilleur des huit mesurés
+ * (tools/sondes/geste-presser-203.mjs : un Appel et une Morsure ensemble ; une cellule à toi contre la sienne presse 28 fois sur 67, deux 41 sur 48, trois ou plus 42 sur 45). */
+export const coeurIci = (cellules, force, tenue, k, n) => (cellules === 0 ? k > 0 ? `Son cœur : ${k} s sur ${n}.` : 'Rien ne presse son cœur.' : `À son cœur : ${cellules} cellule${cellules > 1 ? 's' : ''} à toi, ta force ${force} contre sa tenue ${tenue}${k > 0 ? ` : ${k} s sur ${n}` : ''}.`);
+export const coeurIciAffame = (k, n) => `Son cœur n'a plus de flocon : ${k} s sur ${n}.`;
+export const gestePresser = n => `Presse-le ${n} s de suite : un Appel contre lui et une Morsure, ensemble. D'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.`;
 const CHUTES = Object.freeze({
   bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', cedee: () => 'la cellule pressée est tombée', coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
   tombe: (souche, n) => (n > 1 ? `${n} cellules à toi sont tombées` : 'une cellule à toi est tombée'), force: (souche, f, t) => `ta force ${f}, sa tenue ${t}`,

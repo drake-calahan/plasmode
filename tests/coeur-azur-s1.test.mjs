@@ -148,8 +148,9 @@ test('162 (f) : une annonce d\'Azur qui n\'a pas lieu dit « … parée » 3 s �
 test('162 (g) : la première faim d\'Azur, une fois, au carnet de Premier contact : ce qui vient, et les trois façons de répondre', () => {
   // (refondu à la décision 163 f : tranchée, elle a faim dès sa coupe, d'un flocon encore plein, et revient vers lui. Forme d'avant : « TEXTE =
   // 'Azur a presque vidé son flocon : elle part manger ailleurs. Prends-lui la place, tranche son bras, ou presse son cœur.' », fausse à la
-  // graine 14 du quatrième joueur neuf, à 2:57, juste après sa coupe.)
-  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.';
+  // graine 14 du quatrième joueur neuf, à 2:57, juste après sa coupe. Refondu à la décision 203 d, 203-3 : la troisième façon dit comment. Forme d'avant : « TEXTE =
+  // 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.' ».)
+  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel contre lui, 2 ou 3 cellules, une Morsure.';
   assert.ok(ligne); assert.equal(ligne.voix, 'conseil'); assert.equal(texteLigne(ligne, {}), TEXTE); conforme(TEXTE);
   const jouer = (lieu, faims) => {
     const c = creerCarnetActe1({ lieu });
