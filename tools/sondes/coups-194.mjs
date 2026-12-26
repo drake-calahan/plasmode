@@ -47,6 +47,8 @@ function pris(avant, apres) {
   avant.forEach((a, h) => { const p = a - apres[h]; if (p > 0 && (r.pris === 0 || apres[h] < r.reste || (apres[h] === r.reste && p > r.pris))) r = { pris: p, reste: apres[h] }; });
   return r;
 }
+// le monde d'avant le coup : ses S au sol tels qu'ils étaient (une cellule tuée sur un flocon y rend les siens)
+const auSol = m => ({ L: m.L, mur: m.mur, gisement: m.gisement, reserve: m.reserve.map(R => R.slice()) });
 const aMerci = monde => monde.etatJ2.mercis.some(l => l.org === AZUR && l.attaquant === JOUEUR && l.fin >= 0);
 
 /** Pose les lectures autour des coupes et des contacts de `monde` ; `releve` reçoit { tic, genre, tuees, pris, reste }. `compte` : le relevé refait ici. */
@@ -62,22 +64,22 @@ function observerMonde(monde, releve) {
   const couper = monde.executeurs.couper;
   monde.executeurs.couper = (m, c) => {
     if (c.org !== JOUEUR || c.cible !== AZUR || monde.organismes[AZUR].n === 0) { couper(m, c); return; }
-    const P = m.proprio.slice(), H = coeursAzur(m), libres = m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length;
+    const P = m.proprio.slice(), avant = auSol(m), H = coeursAzur(m), libres = m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length;
     couper(m, c);
     if (m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length === libres) return;   // (refusée : aucun jeton pris)
     let tuees = 0; for (let i = 0; i < P.length; i++) if (P[i] === AZUR && m.proprio[i] !== AZUR) tuees++;
     compte.coupes++; compte.tuees += tuees;
-    noter(COUPE, tuees, pris(H.map(h => atteint(m, P, h)), H.map(h => atteint(m, m.proprio, h))));
+    noter(COUPE, tuees, pris(H.map(h => atteint(avant, P, h)), H.map(h => atteint(m, m.proprio, h))));
   };
   const pas = monde.etapes.find(e => e.nom === 'contacts'), contacts = pas.fonction;
   pas.fonction = m => {
-    const P = m.proprio.slice(), H = coeursAzur(m), cou = m.organismes[JOUEUR].couloir.slice();
+    const P = m.proprio.slice(), avant = auSol(m), H = coeursAzur(m), cou = m.organismes[JOUEUR].couloir.slice();
     contacts(m);
     const mortes = new Set(), mordues = new Set();
     for (let i = 0; i < P.length; i++) if (P[i] !== 0 && P[i] !== MUR && m.proprio[i] === 0) mortes.add(i);
     for (const i of mortes) if (P[i] === AZUR && PAS.some(([dx, dy]) => { const j = i + dx + dy * m.L; return P[j] === JOUEUR && ((cou[j] >> AZUR) & 1) === 1; })) mordues.add(i);
     if (mordues.size > 0) {
-      const V = H.filter(h => !mortes.has(h)), r = pris(V.map(h => atteint(m, P, h, i => mortes.has(i) && !mordues.has(i))), V.map(h => atteint(m, P, h, i => mortes.has(i))));
+      const V = H.filter(h => !mortes.has(h)), r = pris(V.map(h => atteint(avant, P, h, i => mortes.has(i) && !mordues.has(i))), V.map(h => atteint(avant, P, h, i => mortes.has(i))));
       noter(MORSURE, mordues.size, r);
     }
   };

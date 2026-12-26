@@ -6,6 +6,8 @@
 //     mercis : les tics où elle passe à ta merci ; coeurs : combien il lui en reste ;
 //   - fin : à la dernière image, `flocons`, par numéro : le reste, sous ce que son cœur le moins nourri atteint, sous toi, sous personne ; `nourri` (ceux qui le
 //     nourrissent) ; `dessus` : le S sous la cellule même de ce cœur ; `trait` : un trait de la Lame l'affamerait-il (coupe-affame.js) ; les cellules des deux corps ;
+//     `bras` : un trait de la Lame, de quatre cellules, essayé partout sur son corps dans le monde (rayon de la règle), ôte-t-il à ce cœur tout ce qui le nourrit ;
+//   - fil : [tic, flocons en bits], chaque fois que ce qui nourrit son cœur le moins nourri change ; tiens : par flocon, les intervalles où tu y as huit cellules ;
 //   - repas : tous les flocons qui l'ont nourrie ; visites : par flocon, le premier tic où elle, puis toi, y avez huit cellules ;
 //   - coups : le relevé du jeu ; coupes : celui de la sonde ; ecarts entre les deux.
 //   node tools/sondes/cartes-194.mjs [--graines 1-40] [--plans attendre,attendre3,vivres,trancher]
@@ -33,9 +35,28 @@ function occupation(monde) {
   return n;
 }
 
+/** Un trait de quatre cellules qui laisse le cœur `depart` sans rien à manger ; sa distance au cœur (cellules), −1 s'il n'y en a pas, −2 si le cœur mange là où il est. */
+export function brasTranchable(monde, depart) {
+  const L = monde.L, P = monde.proprio, hx = depart % L, hy = Math.floor(depart / L), rayon = monde.organismes[AZUR].P.rayonCoupe, S = Math.SQRT1_2;
+  if (atteint(monde, P, depart, i => i !== depart && P[i] === AZUR) > 0) return -2;
+  let mieux = -1;
+  for (let i = 0; i < P.length; i++) {
+    if (P[i] !== AZUR) continue;
+    const x = i % L, y = Math.floor(i / L), d = Math.hypot(x - hx, y - hy);
+    if (mieux >= 0 && d >= mieux) continue;
+    for (const [nx, ny] of [[1, 0], [0, 1], [S, S], [S, -S]]) {
+      const x0 = Math.round(x - 2 * nx), y0 = Math.round(y - 2 * ny), ux = Math.round(x + 2 * nx) - x0, uy = Math.round(y + 2 * ny) - y0, uu = ux * ux + uy * uy;
+      const ote = j => { const a = j % L - x0, b = Math.floor(j / L) - y0, t = Math.max(0, Math.min(1, (a * ux + b * uy) / uu)); return Math.hypot(a - t * ux, b - t * uy) <= rayon; };
+      if (ote(depart) || atteint(monde, P, depart, ote) > 0) continue;
+      mieux = d; break;
+    }
+  }
+  return mieux < 0 ? -1 : Math.round(10 * mieux) / 10;
+}
+
 /** Joue et relève une partie. */
 export function relever(plan, graine, { fin = null } = {}) {
-  const s = creerSuiviAzur(), faims = [], pressions = [], mercis = [], visites = {}; let repas = 0, etat = null, faim = 0, presse = 0, merci = false, vue = null, max = [0, 0];
+  const s = creerSuiviAzur(), faims = [], pressions = [], mercis = [], visites = {}; let repas = 0, etat = null, faim = 0, presse = 0, merci = false, vue = null, max = [0, 0], bits = -1, monde = null; const fil = [], tiens = {};
   const r = mesurerCoups(plan, graine, { fin, voir: v => { suivreAzur(v, s); vue = v; }, suivre: (P, m) => {
     if ((m.tic - 1) % 10 !== 1) return;
     const A = m.organismes[AZUR], H = A && A.n > 0 ? coeursAzur(m) : [];
@@ -45,7 +66,9 @@ export function relever(plan, graine, { fin = null } = {}) {
     const l = m.etatJ2.mercis.filter(x => x.org === AZUR && x.attaquant === JOUEUR), k = Math.max(0, ...l.map(x => x.compte)), M = l.some(x => x.fin >= 0);
     if (k > 0 && !nu) { if (presse++ === 0) pressions.push([m.tic - 1, 0]); pressions.at(-1)[1] = presse; } else presse = 0;
     if (M && !merci) mercis.push(m.tic - 1); merci = M;
-    const o = occupation(m), t = H.length > 0 ? table(m) : null;
+    const o = occupation(m), t = H.length > 0 ? table(m) : null, b = t ? Object.keys(t.par).reduce((a, n) => a | 1 << n, 0) : -1;
+    monde = m; if (b !== bits) { bits = b; fil.push([m.tic - 1, b]); }
+    for (let g = 1; g < o.length; g++) { const l = tiens[g - 1] ??= [], la = Math.floor(o[g][3] / 1000) >= TENIR, d = l.at(-1); if (la) { if (d !== undefined && d[1] === m.tic - 11) d[1] = m.tic - 1; else l.push([m.tic - 1, m.tic - 1]); } }
     if (t) for (const n of Object.keys(t.par)) repas |= 1 << n;
     for (let g = 1; g < o.length; g++) { const v = visites[g - 1] ??= [-1, -1]; if (v[0] < 0 && o[g][3] % 1000 >= TENIR) v[0] = m.tic - 1; if (v[1] < 0 && Math.floor(o[g][3] / 1000) >= TENIR) v[1] = m.tic - 1; }
     etat = { tic: m.tic - 1, coeurs: H.length, coeur: t ? [t.coeur % m.L, Math.floor(t.coeur / m.L)] : null, mange: t ? t.s : -1, nourri: t ? t.par : {}, dessus: t ? m.reserve.reduce((a, R) => a + (m.gisement[t.coeur] > 0 ? R[t.coeur] : 0), 0) : -1,
@@ -53,9 +76,10 @@ export function relever(plan, graine, { fin = null } = {}) {
   } });
   let trait = null;
   if (vue !== null && r.issue.etat !== 'gagne') { const D = new Int32Array(vue.N); distancesCorps(vue, D); const c = coupeQuiAffame(vue, coeurAzur(vue), D); trait = { etat: c.etat, coupe: c.coupe !== null, lieu: c.lieu >= 0 ? D[c.lieu] : -1 }; }
+  let bras = null; if (r.issue.etat !== 'gagne' && etat !== null && etat.coeur !== null && monde.organismes[AZUR].n > 0) bras = brasTranchable(monde, etat.coeur[1] * monde.L + etat.coeur[0]);
   const { compte: c } = s;
   return { plan, graine, etat: r.issue.etat, cause: r.issue.cause, tic: r.issue.tic, choix: s.choix, carte: lignesFin('contact', r.issue.cause, s.choix, s), suivi: { serie: s.serie, siege: s.siege, merci: s.merci, devore: s.devore, flocons: s.flocons, vises: c.vises, tiens: c.tiens, siens: c.siens },
-    faims, pressions, mercis, repas, max, fin: etat === null ? null : { ...etat, trait }, visites, coups: r.jeu, coupes: r.coupes, morsures: r.morsures.filter(x => x.pris > 0), nMorsures: r.morsures.length, ecarts: r.ecarts };
+    faims, pressions, mercis, repas, max, fin: etat === null ? null : { ...etat, trait, bras }, fil, tiens, visites, coups: r.jeu, coupes: r.coupes, morsures: r.morsures.filter(x => x.pris > 0), nMorsures: r.morsures.length, ecarts: r.ecarts };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
