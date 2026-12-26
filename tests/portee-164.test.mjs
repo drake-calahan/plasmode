@@ -30,6 +30,9 @@ const vueCarte = (lignes, coeur, { tic = 600, libres = 2, epingles = [] } = {}) 
   return vueDe({ carte: c, revele: true, tic, jetons: { libres }, coeurs: coeur === null ? [] : [{ x: coeur[0], y: coeur[1], tresor: [30, 0, 0] }], epingles, j2: codeAzur(compte('1'), compte('2')) });
 };
 const mordre = (x, y) => ({ type: 'mordre', cible: 2, x, y });
+// (décision 189 a) l'aperçu a calculé, et la Morsure n'y prendra rien : le champ 45 de cette trame le dit. Avant la 189, ces essais le laissaient vide, et
+// l'écran disait « Trop loin » sans savoir ; vide, il dit maintenant « portée en calcul » (cloture-189).
+const calcule = v => { v.apercuActe.set([FORMAT.COMMANDES.mordre, 2, 0, 0, 0, 150, 0, 0]); return v; };
 
 test('164 b : le couloir que l\'écran lit dans la trame est celui de la règle, cellule par cellule (deux parties du joueur neuf, sept instants)', async () => {
   const { porteeMorsure } = await module();
@@ -79,7 +82,7 @@ test('164 b : au contact, elle mord ; à une cellule libre de là, elle est trop
 });
 
 test('164 b : l\'aperçu le dit avant de confirmer, [Appel jusqu\'ici] d\'abord, [Mordre quand même] ensuite ; au contact, rien ne change', () => {
-  const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] }).fantome;
+  const lire = (v, fantome) => modeleHud({ vue: calcule(v), etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] }).fantome;
   // (refondu, décision 170 h : une seule cellule libre entre eux, leurs peaux se touchent à l'image, c'est « Presque » ; avant, cette carte disait LOIN)
   const loin = vueCarte(['', '1111..2222'], [1, 2]), f = lire(loin, mordre(7, 2));
   assert.equal(f.texte, LOIN);
@@ -106,7 +109,7 @@ test('164 b : [Appel jusqu\'ici] appelle ton corps sur la cellule libre la plus 
   // les Morsures que le joueur neuf a ratées, à la place de son doigt : l'aperçu s'ouvre, et le premier bouton est l'Appel
   let dits = 0;
   for (const e of RATES.filter(r => r.de)) {
-    const w = vueRatee(e), d = doigt(w, { graine: e.graine, camera: e.camera });
+    const w = calcule(vueRatee(e)), d = doigt(w, { graine: e.graine, camera: e.camera });
     const r = d.glisser(e.de, e.a), c = r.lances[0];
     assert.equal(c.type, 'mordre', e.nom);
     const f = r.hud().fantome;
@@ -189,7 +192,7 @@ test('D2 (contre-164.md), la règle : un bout délié mord tant qu\'il a du S �
 
 test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu et la question disent « Ce bout est délié. Recouds-le d\'abord. », jamais « ton corps ne la touche pas ici » ni « il ne mord pas »', async () => {
   const { tropLoin } = await module(), options = { disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] };
-  const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
+  const lire = (v, fantome) => modeleHud({ vue: calcule(v), etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
   const cas = [
     ['un bout délié la touche, ton corps est loin', ['', '1111...1122222'], [1, 2], [10, 2], DELIE],
     // (refondu : la décision dit « touchée à l'image ». Deux peaux se touchent à l'écran à PORTEE_PEAU cellules l'une de l'autre, 2,25, une cellule
@@ -225,7 +228,7 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
 // se touchent à l'image : « ton corps ne la touche pas ici » y contredisait ce qu'on voit, une fois sur deux (1 326 cellules d'Azur sur 3 032, graines 1 à 3).
 test('170 h : ton corps à une cellule d\'elle, l\'aperçu et la question disent « Presque : il manque une cellule pour la mordre » ; plus loin, ou une pierre entre eux, « Trop loin »', async () => {
   const { tropLoin } = await module(), options = { disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] };
-  const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
+  const lire = (v, fantome) => modeleHud({ vue: calcule(v), etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
   const cas = [
     ['une cellule libre entre eux', ['', '1111.2222'], [1, 2], [6, 2], PRESQUE],
     ['un pas de cavalier', ['', '1111', '.....2222'], [1, 2], [6, 3], PRESQUE], ['un pas de cavalier, debout', ['', '1111', '', '....2222'], [1, 2], [5, 4], PRESQUE],
