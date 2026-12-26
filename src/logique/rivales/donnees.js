@@ -51,7 +51,7 @@ export const DONNEES_RIVALES = gel({
       amont: false, lame: 0, traque: false, reste: false, demenage: true, prixMorsure: 1, rancune: 0 }),
   ]),
   // les trois retenues, par nom ; les autres lignes sont les variantes essayées, gardées pour les rejouer
-  retenues: gel({ centre: 'centre0', chezElle: 'chezElleA', versToi: 'versToiC' }),
+  retenues: gel({ centre: 'centreA', chezElle: 'chezElleB', versToi: 'versToiC' }),
   // seuils (a ; b) des pulsions, dans l'ordre V, E, P, R, F (§ 3.10.8)
   seuils: gel({ a: gel([5, 5, 10, 0, 3]), b: gel([40, 30, 60, 20, 20]) }),
   estimateurs: gel({

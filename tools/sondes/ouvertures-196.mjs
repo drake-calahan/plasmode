@@ -45,11 +45,15 @@ export function jouer(ouverture, plan, graine, { fin = null, lieu = {} } = {}) {
   delete p.propositions; delete p.refusSuivis;
   return { ouverture, ...p, ...R.r };
 }
-/** Le lieu changé par `texte`, « numero.champ=valeur » séparés par des virgules (les flocons), pour une place ou une richesse à l'essai. */
+/** Le lieu changé par `texte`, « numero.champ=valeur » séparés par des virgules (les flocons), ou « breches=x0/y0/x1/y1+... » (celles de l'anneau), pour un lieu à l'essai. */
 export function lieuChange(texte) {
   const l = lireLieu('contact'); if (!texte) return {};
-  for (const t of texte.split(',')) { const [ou, v] = t.split('='), [n, champ] = ou.split('.'); l.gisements.find(f => f.numero === Number(n))[champ] = Number(v); }
-  return { gisements: l.gisements };
+  for (const t of texte.split(',')) {
+    const [ou, v] = t.split('='), [n, champ] = ou.split('.');
+    if (ou === 'breches') l.murs.anneaux[0].breches = v.split('+').map(b => { const [x0, y0, x1, y1] = b.split('/').map(Number); return { x0, y0, x1, y1 }; });
+    else l.gisements.find(f => f.numero === Number(n))[champ] = Number(v);
+  }
+  return { gisements: l.gisements, murs: l.murs };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
