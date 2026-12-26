@@ -55,6 +55,7 @@ class Marque {
     this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.rang = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5; this.large = 0.5; this.oy = 0.5; this.vide = 0.5; this.pres = 0.5; this.avant = 0.5;
     this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
     this.sens = 0; this.loin = 0.5;     // la flèche d'un combat ; jusqu'où (px) elle cherche, une fois ses places prises
+    this.clair = 0;         // tant de ses places préférées ne valent que si rien n'est entre elles et ce qu'elle nomme (la flèche)
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
   }
@@ -69,7 +70,7 @@ class Marque {
 export function creerSignes() {
   const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), p = { x: 0.5, y: 0.5 }, ancre = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
-  const SX = new Float64Array(64), SY = new Float64Array(64); let nSouhaits = 0;
+  const SX = new Float64Array(128), SY = new Float64Array(128); let nSouhaits = 0;
   const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), presses = new Int32Array(Math.max(64, EP_LIGNES)), largeurs = new Map(); let toile = null;
   let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, pres = 0, textes = 0, textesPres = 0;
 
@@ -117,9 +118,21 @@ export function creerSignes() {
     const loin = (ECART_CONTACT * camera.echelle) ** 2;
     return auContact(x, y, o.l, o.h, loin) >= loin;
   }
+  // rien de ce qu'aucun signe ne couvre n'est entre la place (x, y) et ce que la marque nomme : une flèche ne montre pas ce qui est devant sa cible
+  function degagee(o, x, y) {
+    const R = reserves.t, dx = o.ax - x, dy = o.ay - y;
+    for (let k = 0; k < reserves.n; k++) {
+      const u = R[4 * k] - x, w = R[4 * k + 1] - y, l = R[4 * k + 2] / 2, h = R[4 * k + 3] / 2; if (Math.abs(u - dx) <= l && Math.abs(w - dy) <= h) continue;
+      const a = Math.abs(dx) < 1e-6 ? (Math.abs(u) < l ? 0 : 2) : (u - Math.sign(dx) * l) / dx, b = Math.abs(dy) < 1e-6 ? (Math.abs(w) < h ? 0 : 2) : (w - Math.sign(dy) * h) / dy;
+      const c = Math.abs(dx) < 1e-6 ? 1 : (u + Math.sign(dx) * l) / dx, d = Math.abs(dy) < 1e-6 ? 1 : (w + Math.sign(dy) * h) / dy; if (Math.max(0, a, b) <= Math.min(1, c, d)) return false;
+    }
+    return true;
+  }
+  // sa place préférée de rang k ; les `clair` premières ne valent que dégagées
+  const vaut = (o, k) => libre(o, o.ax + SX[k], o.ay + SY[k]) && (k >= o.clair || degagee(o, o.ax + SX[k], o.ay + SY[k]));
   // la première place libre, d'abord celles qu'il préfère, puis de plus en plus loin ; dans `essai`, et son rang (− 2 : aucune)
   function chercher(o) {
-    for (let k = 0; k < nSouhaits; k++) if (libre(o, o.ax + SX[k], o.ay + SY[k])) { essai.x = SX[k]; essai.y = SY[k]; return k; }
+    for (let k = 0; k < nSouhaits; k++) if (vaut(o, k)) { essai.x = SX[k]; essai.y = SY[k]; return k; }
     for (let d = 5 * e; d < o.loin * e; d += 6 * e) for (let k = 0; k < 16; k++) {
       const a = -Math.PI / 4 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * TAU / 16, x = Math.cos(a) * (d + o.l / 2), y = Math.sin(a) * (d + o.h / 2);
       if (libre(o, o.ax + x, o.ay + y)) { essai.x = x; essai.y = y; return 90; }
@@ -133,7 +146,7 @@ export function creerSignes() {
     if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.l = 0; }
     ecran(o.wx, o.wy, p); const x0 = p.x, y0 = p.y; ecran(wx, wy, p);
     if (o.tient && o.posee) { o.dx += x0 - p.x; o.dy += y0 - p.y; }
-    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.loin = 200; o.part = -1; o.ecrite = false; nSouhaits = 0;
+    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.loin = 200; o.clair = 0; o.part = -1; o.ecrite = false; nSouhaits = 0;
     ordre.push(o); return o;
   }
   // la pose : elle garde sa place tant qu'elle vaut, et attend une seconde avant d'en changer
@@ -143,7 +156,7 @@ export function creerSignes() {
     if (neuve) ou = chercher(o);
     else {
       const tient = libre(o, o.ax + o.dx, o.ay + o.dy); let mieux = !tient;
-      for (let k = 0; tient && !mieux && !o.fidele && k < nSouhaits && k < o.souhait; k++) mieux = libre(o, o.ax + SX[k], o.ay + SY[k]);
+      for (let k = 0; tient && !mieux && !o.fidele && k < nSouhaits && k < o.souhait; k++) mieux = vaut(o, k);
       if (!mieux) o.depuis = -1; else if (o.depuis < 0 || o.depuis > tic) o.depuis = tic; else if (tic - o.depuis >= PATIENCE) ou = chercher(o);
     }
     if (ou >= 0) { o.dx = essai.x; o.dy = essai.y; o.souhait = ou; o.posee = true; o.depuis = -1; o.echelle = camera.echelle; }
@@ -169,7 +182,8 @@ export function creerSignes() {
   }
 
   // ---------------------------------------------------------------- les combats : une flèche chacun (208 b, 2)
-  // de plus en plus loin de la cellule qui tombe : derrière celui qui avance, de côté ; puis, si tout est pris jusqu'à huit cases, devant lui
+  // de plus en plus loin de la cellule qui tombe : derrière celui qui avance, de côté, rien entre elle et la cellule ; puis de même, quoi qu'il y ait entre elles ; puis, si tout
+  // est pris jusqu'à huit cases, devant lui
   const DERRIERE = Float64Array.of(0, 0.5, -0.5, 1.05, -1.05, 1.4, -1.4), DEVANT = Float64Array.of(Math.PI, Math.PI - 0.6, Math.PI + 0.6);
   function entourer(o, tours, marge, ux, uy) {
     for (let d = 0; d < 6; d++) for (let q = 0; q < tours.length; q++) { const a = tours[q], x = -ux * Math.cos(a) + uy * Math.sin(a), y = -uy * Math.cos(a) - ux * Math.sin(a), g = (ECART_CONTACT + marge + 0.8 * d) * camera.echelle + (Math.abs(x) + Math.abs(y)) * o.l / 2; souhaiter(x * g, y * g); }
@@ -180,7 +194,7 @@ export function creerSignes() {
       const f = F[k]; if (!f.vive) continue;
       const o = demander('combat', 5000 + f.cle, 'fleche', f.x, f.y), ux = SENS_X[f.sens], uy = SENS_Y[f.sens]; if (o === null) return;
       o.tient = true; o.loin = 0; o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu; o.l = o.h = FLECHES[f.forte ? 1 : 0] * e; o.r = o.l / 2;
-      entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy);
+      entourer(o, DERRIERE, 1.6, ux, uy); o.clair = nSouhaits; entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy);
       if (o.posee && Math.hypot(o.dx, o.dy) > 8 * camera.echelle + o.r) o.souhait = nSouhaits;   // le combat s'est déplacé sans elle : elle le rejoint, après une seconde
       const neuve = !o.posee; placer(o);
       // sa pointe vise la cellule qui tombe, d'où qu'elle soit ; elle ne tourne que si elle vise à plus de 20° de là
