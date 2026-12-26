@@ -19,7 +19,7 @@ import { journal } from '../../src/jeu/partie.js';
 import { chargerEcran, TAILLES } from './bulles-190.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 import { creerCarnetActe1, avecAnnonces } from '../../src/interface/carnet.js';
-import { redite } from '../../src/interface/rencontres.js';
+import { avecAttente, ligneDuBas } from '../../src/interface/ligne-bas.js';
 import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, OR_LARGEUR, OR_ORDRE, TYPE_MORSURE, GENRES_INTENTION, JOUEUR, SO_LIGNES, VIDE } from '../../src/interface/lecteur-trame.js';
 
 export const PLANS_204 = Object.freeze(['attendre3', 'vivres', 'trancher', 'assaut']), PRES = 6, TEXTES_MAX = 3, PRES_MAX = 1, COUVERT_MAX = 0.05;
@@ -63,7 +63,7 @@ const chaines = (o, L = [], fond = 0) => { if (typeof o === 'string') { if (/[a-
 /** L'écran de Premier contact, refait une trame après l'autre : `voir(vue)` à chaque trame ; à celles que `pas` retient, `rendre({ k, vue, textes, panneaux, zone, contacts, camera, d, m })` pour chaque taille. */
 export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10, rendre }) {
   const L = lireLieu(lieu), notions = [...L.notions, ...(L.aides ?? [])], ressenti = M.creerRessenti(), rencontres = M.creerRencontres({ lieu, notions }), propositions = M.creerPropositions({ notions }), lieuEcran = M.ecranDuLieu(L), b = L.murs.boiteRonde;
-  const cl = creerCarnetActe1({ lieu }), cx = { notions }, carnet = avecAnnonces({ commencer: t => cl.avancer(t), trame: (v, t) => cl.trame(v, t, cx), avancer: t => cl.avancer(t), ligne: () => cl.ligne(), fin() {} }), azur = M.creerSuiviAzur(), emergences = M.creerEmergences({ j2: true, capturer: () => null });
+  const cl = creerCarnetActe1({ lieu }), cx = { notions }, carnet = avecAttente(avecAnnonces({ commencer: t => cl.avancer(t), trame: (v, t) => cl.trame(v, t, cx), avancer: t => cl.avancer(t), ligne: () => cl.ligne(), fin() {} })), azur = M.creerSuiviAzur(), emergences = M.creerEmergences({ j2: true, capturer: () => null });
   const ctx = { etat: REPOS, rencontre: false, carte: false }; let commence = false;
   const E = tailles.map(([l, h]) => {
     const barre = M.casesBarre(notions), d = M.disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h, barre }), camera = M.creerCamera({ largeur: L.largeur, hauteur: L.hauteur, j2: true });
@@ -75,11 +75,11 @@ export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10
     const t = vue.tic / 10; if (!commence) { commence = true; carnet.commencer?.(t); }
     M.suivreAzur(vue, azur); carnet.trame(vue, t, REPOS); ressenti.trame(vue); for (const a of ressenti.annonces()) carnet.annoncer(a, t); carnet.avancer(t);
     rencontres.trame(vue, t, REPOS, ressenti.modele.arrets); ctx.rencontre = rencontres.montree(); propositions.trame(vue, t, ctx); propositions.avancer(t, ctx); rencontres.avancer(t, propositions.proposition() !== null);
-    const actives = emergences.actives(vue, t, carnet.ligne(), false);
+    const bulle = propositions.proposition() ?? rencontres.bulle(), ligne = ligneDuBas(carnet, bulle, t), actives = emergences.actives(vue, t, ligne, false);
     if (vue.tic % pas !== 0) return;
-    const bulle = propositions.proposition() ?? rencontres.bulle(), dite = carnet.ligne(), ligne = propositions.proposition() !== null || redite(bulle, dite) ? null : dite, contacts = cellulesDeContact(vue), zone = zoneDeContact(vue, contacts);
+    const contacts = cellulesDeContact(vue), zone = zoneDeContact(vue, contacts);
     E.forEach((e, k) => {
-      const place = ligne && e.d.places.carnet ? M.placeLigneLibre(e.d, vue, e.camera, ressenti.modele.ruptures, e.m !== null && bulle !== null ? e.m.bulle : null, ligne, e.placeLigne) : null, eviterRessenti = [...e.eviter, ...e.coins, ...(place ? [place] : [])];
+      const place = ligne && e.d.places.carnet ? M.placeLigneLibre(e.d, vue, e.camera, ressenti.modele.ruptures, null, ligne, e.placeLigne) : bulle !== null ? e.m?.bulle ?? e.d.places.carnet : null, eviterRessenti = [...e.eviter, ...e.coins, ...(place ? [place] : [])];
       const avantTrace = s => {
         e.etiquettes = M.etiquettesScene(s, e.etiquettes, true); e.menaces = M.zonesMenace(s, e.menaces); e.flocons = s.flocons ?? e.flocons;
         e.m = M.modeleHud({ vue, etat: REPOS, ligne, temps: t, camera: e.camera, disposition: e.d, emergences: actives, etiquettes: e.etiquettes, menaces: e.menaces, notions, actes: L.actes, lieuEcran, bulle, sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, suiviAzur: azur, flocons: e.flocons, placeLigne: place, seuilPoussee: M.seuilPoussee(L), datees: bulle === null ? [] : M.placesDatees(vue, e.camera, e.d.e, e.datees) }, e.sortie);
@@ -104,7 +104,7 @@ export function textesDeCarte(M, vue, s, e) {
   M.poussees(vue, R); const p = { x: 0, y: 0, texte: '' };
   for (let r = 0; r < R.n; r++) if (M.motPoussee(vue, e.camera, e.d.e, R.lignes[r], p)) c('poussee', p.texte, B[n++]);
   for (const m of M.couchesJ2(vue, REPOS, e.camera, { solidite: 0, echelle: e.d.e }).menaces) c('scalpel', m.etiquette, m.plaque);
-  const m = e.m; if (m.bulle) L.push({ genre: 'bulle', texte: m.bulle.texte ?? '', x: m.bulle.x, y: m.bulle.y, l: m.bulle.l, h: m.bulle.h });
+  const m = e.m; if (m.bulle) L.push({ genre: 'bulle', texte: m.bulle.texte ?? '', x: m.bulle.x, y: m.bulle.y, l: m.bulle.l, h: m.bulle.h, ...(m.bulle.y + m.bulle.h > e.d.places.carnet.y ? { horsCarte: true } : {}) });   // (208 b 4) à la ligne du bas, elle n'est plus sur la carte
   for (const q of m.emergences) L.push({ genre: 'puce', texte: q.nom, x: q.boite.x, y: q.boite.y, l: q.boite.l, h: q.boite.h });
   if (m.carnet) { const w = Math.min(m.carnet.place.l, M.largeurTexte(m.carnet.texte) * e.d.e); L.push({ genre: 'carnet', texte: m.carnet.texte, x: m.carnet.place.x + (m.carnet.place.l - w) / 2, y: m.carnet.place.y, l: w, h: m.carnet.place.h, horsCarte: true }); }
   return L;

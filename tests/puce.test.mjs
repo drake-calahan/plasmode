@@ -146,7 +146,9 @@ test('J1-15 : la puce du premier Tronc reste avec son aparté, ancrée à son id
   assert.deepEqual(actives.map(a => [a.numero, a.nom]), [[41, 'Étoile'], [11, 'Tronc']]);
   const p = pucesEcran(vue, actives, camera).find(a => a.numero === 11), w = versMonde(camera, p.x, p.y);
   assert.ok(distanceEmpreinte(w, cellulesDe(11, 540)) < 1);
-  assert.deepEqual(suivi.actives(vue, 58, ligne).map(a => a.numero), [], 'la ligne est finie, l\'Étoile aussi');
+  // (refondu, décision 206 d : une ligne peut attendre sous une bulle, ses heures ne sont plus celles de l'écran ; la page ne donne que la ligne montrée. Forme d'avant : la
+  // même ligne, relue après sa fin)
+  assert.deepEqual(suivi.actives(vue, 58, null).map(a => a.numero), [], 'la ligne est finie, l\'Étoile aussi');
 });
 
 test('J1-15 : la puce se pose au centre de la cellule de sa puce (champ 15) et son étiquette passe sous elle près du haut de l\'écran', () => {

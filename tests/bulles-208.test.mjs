@@ -24,7 +24,7 @@ function page([l, h]) {
   return { d, camera, l, h, b: (bulle, { epingles = [], etat = {}, neuf = false } = {}) => modeleHud({ vue: lire([], { epingles }), etat, camera, disposition: d, notions: NOTIONS, bulle }, neuf ? {} : sortie).bulle };
 }
 const coupe = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
-const PANNEAUX = ['objectif', 'menace', 'economie', 'legende', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage', 'addition', 'tresor', 'alterne'];
+const PANNEAUX = ['objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage', 'addition', 'tresor', 'alterne'];
 const surEpingle = (p, x, y) => { const q = versEcran(p.camera, x + 0.5, y + 0.5); return { x: q.x - RAYON_TETE, y: q.y - SOMMET_EPINGLE, l: 2 * RAYON_TETE, h: SOMMET_EPINGLE + 2 }; };
 
 // ---------------------------------------------------------------- sa place
@@ -43,6 +43,7 @@ test('208 b, 4 : elle monte de ce qu\'il faut, et pas plus, au-dessus d\'une feu
   for (const T of TAILLES) {
     const p = page(T), P = p.d.places, C = P.carnet, feuille = { genre: 'coeur', rang: 0, x: 52, y: 52, puces: [] };
     const f = p.b(monde(40, 30), { etat: { feuille }, neuf: true }); assert.ok(!coupe(f, P.feuille), `${T} : la feuille`); for (const nom of PANNEAUX) if (P[nom]) assert.ok(!coupe(f, P[nom]), `${T}, feuille ouverte : ${nom}`);
+    if (P.legende) { const g = p.b(monde(40, 30), { etat: { feuille, lentille: 1 }, neuf: true }); assert.ok(!coupe(g, P.legende) && !coupe(g, P.feuille), `${T} : la légende d'une lentille ouverte`); }
     if (T[0] < T[1]) continue;   // au portrait la ligne est sous le disque : aucune épingle dessous
     let montees = 0;
     for (let y = 70; y <= 98; y += 2) for (let x = 30; x <= 74; x += 4) {
@@ -55,7 +56,7 @@ test('208 b, 4 : elle monte de ce qu\'il faut, et pas plus, au-dessus d\'une feu
   }
 });
 test('208 b, 4 : la même bulle garde sa place d\'une image à l\'autre tant qu\'elle y tient ; une autre reprend la place du bas', () => {
-  const p = page(TAILLES[0]), C = p.d.places.carnet, bas = Math.round(C.y + C.h), E = [{ numero: 3, x: 52, y: 88, t0: 100 }], B = monde(20, 30);
+  const p = page(TAILLES[0]), C = p.d.places.carnet, bas = Math.round(C.y + C.h), E = [{ numero: 3, x: 52, y: 95, t0: 100 }], B = monde(20, 30);
   const y0 = { ...p.b(B) }; assert.equal(Math.round(y0.y + y0.h), bas); const haut = { ...p.b(B, { epingles: E }) }; assert.ok(haut.y < y0.y); const apres = { ...p.b(B) }; assert.equal(apres.y, haut.y, 'elle ne redescend pas sous les yeux'); const autre = p.b(monde(70, 30)); assert.equal(Math.round(autre.y + autre.h), bas);
 });
 test('208 b, 4 : plus de trait, ni dans le modèle, ni dans la page ; la croix et la carte pleine tiennent', () => {

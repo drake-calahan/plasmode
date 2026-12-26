@@ -13,6 +13,7 @@ import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/inter
 import { creerLecteur, RAISONS, COMMANDES } from '../src/interface/lecteur-trame.js';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerHud, modeleHud, disposition, panneauPouls, placeBulle, carteDe } from '../src/interface/hud.js';
+import { blocages, placeExiste } from './aides/bulles-208.mjs';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { TEXTES_BULLES } from '../src/interface/rencontres.js';
@@ -117,11 +118,14 @@ test('154 c : une bulle évite le panneau Économie à la largeur que lui donnen
     const d = disposition(L, H, { j2: true, u1: true }), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }), E = d.places.economie;
     redimensionner(c, L, H); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
     for (const ligne of [{ corps: T.ETATS_CORPS[3] }, { plein: T.tresorPlein([...T.GESTES_TRESOR]) }]) {
-      const x = E.x + E.l - Math.max(E.l, (max(Object.keys(ligne)[0]) + 24) * d.e + 2), fautes = [];
-      for (let ay = 4; ay < 100; ay += 4) for (let ax = 4; ax < 100; ax += 4) {
-        const b = placeBulle(d, c, { id: 'essai', titre: 'Première fois', texte: 'Le cœur a trop de sucre, il ne prend plus rien.', ancre: { genre: 'monde', x: ax, y: ay } }, undefined, null, [], { ...vide, ...ligne });
-        if (Math.min(b.x + b.l, E.x + E.l) - Math.max(b.x, x) > 0.5 && Math.min(b.y + b.h, E.y + E.h) - Math.max(b.y, E.y) > 0.5) fautes.push([ax, ay]);
+      const x = E.x + E.l - Math.max(E.l, (max(Object.keys(ligne)[0]) + 24) * d.e + 2), fautes = []; let essais = 0;
+      // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici le bas de l'écran, et un côté, sont pris, elle monte jusqu'aux panneaux. Forme d'avant : 576 ancres, la bulle près de chacune)
+      for (const zones of blocages(d)) {
+        if (!placeExiste(d, [{ x, y: E.y, l: E.x + E.l - x, h: E.h }, ...zones, ...['objectif', 'menace', 'temps', 'plus', 'moins', 'pouls', 'lame', 'lentille'].map(k => d.places[k]).filter(Boolean)], 270 * d.e, 110 * d.e)) continue; essais++;
+        const b = placeBulle(d, c, { id: 'essai', titre: 'Première fois', texte: 'Le cœur a trop de sucre, il ne prend plus rien.', ancre: { genre: 'monde', x: 52, y: 52 } }, undefined, null, { ...vide, ...ligne }, zones);
+        if (Math.min(b.x + b.l, E.x + E.l) - Math.max(b.x, x) > 0.5 && Math.min(b.y + b.h, E.y + E.h) - Math.max(b.y, E.y) > 0.5) fautes.push(zones);
       }
+      assert.ok(essais > 40, `${essais}`);
       assert.deepEqual(fautes, [], `${L} × ${H}, ${Object.keys(ligne)[0]}`);
     }
   }

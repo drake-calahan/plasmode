@@ -203,7 +203,8 @@ function vueDuLieu(nom, tic) {
 }
 const recouvre = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
 
-test('U1-9 : au Détour, la bulle de l\'objectif (tic 1) se pose près du flocon riche, sans couvrir un panneau, son trait vers lui ; en 823 × 707 et 1400 × 966', () => {
+// (refondu, décisions 206 d et 208 b 4 : elle se lit à la ligne du bas, à sa largeur, et le flocon est entouré ; formes d'avant : près du flocon, 270 px de large, « un trait vers la chose »)
+test('U1-9 : au Détour, la bulle de l\'objectif (tic 1) se pose à la ligne du bas, sans couvrir un panneau ni le flocon riche, qu\'elle désigne ; en 823 × 707 et 1400 × 966', () => {
   const v = vueDuLieu('detour', 1), g = v.objectif[F.OB_GISEMENT];
   assert.ok(g >= 0, 'le Détour vise un flocon (OB_GISEMENT)');
   const R = creerRencontres({ lieu: 'detour', notions: [] });
@@ -216,17 +217,14 @@ test('U1-9 : au Détour, la bulle de l\'objectif (tic 1) se pose près du flocon
     const b = m.bulle;
     assert.ok(b, `${L} × ${H} : la bulle est au modèle`);
     assert.equal(b.texte, R.bulle().texte);
-    assert.equal(Math.round(b.l), Math.round(270 * d.e), 'largeur 270 px à l\'échelle (maquette)');
+    assert.equal(b.l, d.places.carnet.l, 'la largeur de la ligne du bas');
     assert.ok(b.x >= 8 && b.y >= 8 && b.x + b.l <= L - 8 && b.y + b.h <= H - 8, `${L} × ${H} : dans l'écran (${JSON.stringify(b)})`);
-    for (const k of ['objectif', 'menace', 'economie', 'legende', 'carnet', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame']) {
+    for (const k of ['objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame']) {
       const q = d.places[k];
       if (q) assert.ok(!recouvre(b, q), `${L} × ${H} : la bulle couvre ${k} (${JSON.stringify(b)} contre ${JSON.stringify(q)})`);
     }
     const p = versEcranDans(c, 2 * R.bulle().ancre.x + 1, 2 * R.bulle().ancre.y + 1, {}, 0.5);
-    assert.ok(b.trait, 'un trait vers la chose');
-    assert.ok(Math.hypot(b.trait.x1 - p.x, b.trait.y1 - p.y) < 1, 'le trait finit sur le flocon');
-    const surBord = (b.trait.x0 >= b.x - 0.5 && b.trait.x0 <= b.x + b.l + 0.5 && b.trait.y0 >= b.y - 0.5 && b.trait.y0 <= b.y + b.h + 0.5);
-    assert.ok(surBord, 'le trait part du bord de la bulle');
+    assert.ok(Math.hypot(b.vise.x - p.x, b.vise.y - p.y) < 1, 'elle désigne le flocon');
     assert.ok(!(p.x >= b.x && p.x <= b.x + b.l && p.y >= b.y && p.y <= b.y + b.h), 'la bulle ne couvre pas ce qu\'elle désigne');
   }
   // l'acte II (disposition sans u1) : pas de bulle
@@ -235,7 +233,8 @@ test('U1-9 : au Détour, la bulle de l\'objectif (tic 1) se pose près du flocon
   assert.equal(modeleHud({ vue: v, etat: {}, camera: c2, disposition: d2, bulle: R.bulle() }).bulle, null);
 });
 
-test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10 px), son titre, sa croix qui la ferme, son trait ; le Délié sous l\'Économie, sans trait', () => {
+// (refondu, décisions 206 d et 208 b 4 ; formes d'avant : « son trait », et « le Délié sous l'Économie, sans trait »)
+test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10 px), son titre, sa croix qui la ferme', () => {
   const document = creerDocument(), controle = { bouton: () => true };
   let fermee = 0;
   const hud = creerHud({ document, racine: document.body, controle, fermerBulle: () => { fermee++; } });
@@ -250,9 +249,8 @@ test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10
   assert.equal(role(b, 'bulle-titre').textContent, 'Première fois');
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
   assert.equal(role(b, 'bulle-texte').textContent, 'Ton Appel\u00a0: ton corps pousse vers cette épingle.');
-  const t = role(document.body, 'bulle-trait');
-  assert.ok(t && visible(t), 'son trait');
-  for (const s of ['.hud .bulle', '#f1ead6', '#17130c', 'border-radius: 10px', '.hud .bulle-trait']) assert.ok(STYLE.includes(s), s);
+  assert.equal(role(document.body, 'bulle-trait'), null, 'sans trait (208 b 4)');
+  for (const s of ['.hud .bulle', '#f1ead6', '#17130c', 'border-radius: 10px']) assert.ok(STYLE.includes(s), s);
   assert.match(STYLE, /\.hud \.bulle \{[^}]*font-size: var\(--t, 14px\)/, 'le texte à la taille de base (14 px × e)');
   const croix = chercher(b, e => e.tagName === 'BUTTON' && e.getAttribute('data-nom') === 'fermer')[0];
   assert.ok(croix, 'la croix');
@@ -267,9 +265,8 @@ test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10
   R.fermer();
   hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle() }));
   assert.equal(R.bulle().id, 'delie');
-  const E = d.places.economie;
-  assert.ok(Number.parseFloat(b.style.top) >= E.y + E.h, 'le Délié sous l\'Économie (maquette detour-4)');
-  assert.ok(!visible(t), 'sans trait');
+  const C = d.places.carnet;
+  assert.ok(Number.parseFloat(b.style.top) >= C.y && Number.parseFloat(b.style.top) < C.y + C.h, 'le Délié aussi à la ligne du bas');
   R.fermer();
   hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle() }));
   assert.ok(!visible(b), 'plus de bulle');
@@ -296,9 +293,10 @@ test('U1-9 : la liste des bulles vues est gardée avec la sauvegarde de la campa
 // joueur (son cœur, le chemin que le scalpel vise). La bulle évite donc aussi, sur la toile, les murs (PROPRIO_MUR), le
 // corps (proprio du joueur) et les étiquettes de la toile (etiquettes de modeleHud) quand l'une des six places est libre.
 // Les murs comptés sont ceux du dedans de la boîte ronde (camera.boite) : le dehors du disque est fait de murs aussi.
-// Mutations qui doivent faire échouer l'essai : les murs non lus ; le corps non lu ; les étiquettes non lues.
+// (refondu, décisions 206 d et 208 b 4 : à la ligne du bas, la bulle n'a plus à choisir sa place parmi les murs et le corps ; ce sont les étiquettes de la toile qui la lui cèdent, comme à la
+// ligne du carnet. Forme d'avant : elle allait ailleurs quand une étiquette, un mur ou le corps était dessous.)
 import { cellule } from '../src/interface/camera.js';
-test('U1-9 : la bulle ne couvre ni un mur, ni le corps, ni une étiquette de la toile, quand une place libre existe (Le détour, tic 1, 823 × 707 et 1400 × 966)', () => {
+test('U1-9 : la bulle ne couvre ni un mur, ni le corps (Le détour, tic 1, 823 × 707 et 1400 × 966) ; une étiquette de la toile ne la déplace pas, la page la lui fait céder', () => {
   const v = vueDuLieu('detour', 1);
   const R = creerRencontres({ lieu: 'detour', notions: [] });
   R.trame(v, 0, {});
@@ -320,12 +318,10 @@ test('U1-9 : la bulle ne couvre ni un mur, ni le corps, ni une étiquette de la 
     };
     const b = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle() }).bulle;
     assert.deepEqual(compter(b), { murs: 0, corps: 0 }, `${L} × ${H} : la bulle (${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.l)} × ${Math.round(b.h)}) sur la pierre ou le corps`);
-    // une étiquette de la toile posée là où la bulle se met : elle va ailleurs
     const etiquette = { texte: 'x', x: b.x + b.l / 2, y: b.y + b.h / 2, l: 40, h: 18 };
-    const b2 = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle(), etiquettes: [etiquette] }).bulle;
-    assert.ok(!recouvre(b2, { x: etiquette.x - 20, y: etiquette.y - 9, l: 40, h: 18 }), `${L} × ${H} : la bulle couvre une étiquette de la toile`);
-    assert.deepEqual(compter(b2), { murs: 0, corps: 0 }, `${L} × ${H} : (avec l'étiquette) ni la pierre ni le corps`);
+    const b2 = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle(), etiquettes: [etiquette] }).bulle; assert.deepEqual([b2.x, b2.y], [b.x, b.y]);
   }
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(bulleVue !== null\) entreeLentilles\.carnet = \(mImage !== null \? mImage\.bulle : null\) \?\? d\.places\.carnet/);
 });
 
 // (banc d'u1c, Premier contact, captures u1-10/contact-10 à contact-14 : la bulle du Pont, posée à gauche du panneau
@@ -346,7 +342,8 @@ test('U1-9 : la bulle évite le panneau Économie élargi par sa puce Délié (a
       if (dd < mieux) { mieux = dd; ax = x; ay = y; }
     }
     const bulle = { id: 'pont', titre: 'Première fois', texte: TEXTES_BULLES.pont.texte(), ancre: { genre: 'cellule', x: ax, y: ay } };
-    const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle });
+    // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici tout ce qui est sous l'Économie est pris, elle monte à côté d'elle. Forme d'avant : la bulle près de cette ancre)
+    const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, datees: [{ x: 0, y: E.y + E.h + 150 * e, l: L, h: H }] });
     const puce = m.bandeau.economie.puces.delie;
     assert.equal(puce, '1 corps délié · ± 0 S par pouls');
     // la largeur que la puce demande (7,4 px par signe à 14 px, « ◌ » compris ; padding 10 + 10, bord 1 + 1), plus le

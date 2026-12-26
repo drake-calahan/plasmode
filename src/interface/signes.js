@@ -8,7 +8,7 @@
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans, versMonde } from './camera.js';
 import { creerFront, SENS_X, SENS_Y } from './front.js';
-import { COULEURS_SIGNES, tracerPastille, tracerFleche, demiPastille, FLECHES, LARGE_FLECHE } from './dessins-signes.js';
+import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerCoins, demiPastille, FLECHES, LARGE_FLECHE } from './dessins-signes.js';
 import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAzur, celluleAzur, estReste, resteUse } from './vue-ecran.js';
 import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
@@ -319,12 +319,25 @@ export function creerSignes() {
     if (lisere) { ctx.setLineDash(PLEIN); ctx.strokeStyle = C.noir; ctx.lineWidth = 4.5 * e; ctx.strokeText(insecable(texte), x, y); }
     ctx.fillStyle = couleur; ctx.fillText(insecable(texte), x, y);
   }
-  function tracer(ctx) {
+  function tracer(ctx, bulle) {
     if (vue === null) return;
+    if (bulle && bulle.vise !== null && !bulle.partante) coins(ctx, bulle.vise);
     ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (let k = 0; k < pose.length; k++) if (pose[k].genre !== 'combat') fil(ctx, pose[k]);
     for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'combat') tracerFleche(ctx, o.x, o.y, SENS_X[o.sens], SENS_Y[o.sens], 2 * o.r, o.couleur, o.azur, e); else pastille(ctx, o); }
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
+
+  // ---------------------------------------------------------------- ce que dit la ligne du bas (206 b, 5 ; 208 b, 4)
+  // ses quatre coins : autour de l'épingle, de sa pointe à sa tête, du cœur, du flocon, de l'anneau d'Azur, sinon de la cellule
+  function coins(ctx, v) {
+    const J = scene.ordres ? scene.ordres.jalons : scene.epingles, ici = (q, r) => (q.x - v.x) ** 2 + (q.y - v.y) ** 2 < r * r; let x = v.x, y = v.y, l = 30 * e, h = 30 * e;
+    for (let k = 0; k < scene.flocons.length; k++) { const f = scene.flocons[k]; if (ici(f, f.r)) { x = f.x; y = f.y; l = h = 2 * f.r + 12 * e; } }
+    for (let k = 0; k < scene.coeurs.length; k++) { const c = scene.coeurs[k]; if (ici(c, c.r)) { x = c.x; y = c.y; l = h = 2 * c.r + 12 * e; } }
+    if (scene.azur && ici(scene.azur, scene.azur.r)) { x = scene.azur.x; y = scene.azur.y; l = h = 2 * scene.azur.r + 12 * e; }
+    for (let k = 0; k < scene.epingles.length; k++) { const q = scene.epingles[k]; if (ici(q, 2)) { x = q.x; y = q.y - SOMMET_EPINGLE / 2; l = 2 * RAYON_TETE + 14 * e; h = SOMMET_EPINGLE + 14 * e; } }
+    for (let k = 0; J !== scene.epingles && k < J.length; k++) { const q = J[k]; if (ici(q, 2)) { x = q.x; y = q.y - SOMMET_JALON * e / 2; l = (2 * RAYON_JALON + 14) * e; h = (SOMMET_JALON + 14) * e; } }
+    tracerCoins(ctx, x, y, l, h, e);
   }
 
   // ---------------------------------------------------------------- les mots, là où est le joueur
@@ -392,7 +405,7 @@ export function creerSignes() {
   return {
     poser, tracer, phraseSous, pose, front: front.modele,
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur). */
-    image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx); },
+    image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); },
     /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */
     muets: MUETS,
   };

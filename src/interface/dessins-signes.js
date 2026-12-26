@@ -1,6 +1,6 @@
 // PLASMODE v2 — le dessin des signes de la carte (lot T2b-4, décisions 204 et 206 du cahier du J3) : chaque dessin dans un carré de − 1 à 1, sa pastille (ronde, elle parle de
 // toi ; en losange, d'Azur) et l'anneau qui se vide quand un temps court. La carte (signes.js) et la page des gestes (« Les signes ») tracent les mêmes. Sans allocation.
-export const COULEURS_SIGNES = Object.freeze({ or: '#ffd84a', bleu: '#5fc8ff', orange: '#ff9d3c', rouge: '#ff5a3c', gris: '#d3cfe6', blanc: '#fdfaf0', noir: 'rgba(6, 8, 4, 0.92)', plaque: '#ffe9e2', encre: '#3a0b00' });
+export const COULEURS_SIGNES = Object.freeze({ or: '#ffd84a', bleu: '#5fc8ff', orange: '#ff9d3c', rouge: '#ff5a3c', gris: '#d3cfe6', blanc: '#fdfaf0', creme: '#f1ead6', noir: 'rgba(6, 8, 4, 0.92)', plaque: '#ffe9e2', encre: '#3a0b00' });
 const TAU = 2 * Math.PI, HAUT = -Math.PI / 2, PLEIN = [], RESTE = [0.5, 0.5], NOIR = COULEURS_SIGNES.noir;
 /** Le demi-losange, pour un disque de rayon 1 : les deux pastilles pèsent autant à l'œil. */
 export const LOSANGE = 1.28;
@@ -64,4 +64,12 @@ export function tracerPastille(ctx, nom, x, y, r, couleur, azur, part, e) {
     RESTE[0] = bord * Math.min(1, part); RESTE[1] = bord; ctx.lineCap = 'butt'; ctx.setLineDash(RESTE); ctx.stroke(); ctx.setLineDash(PLEIN);
   }
   tracerDessin(ctx, nom, x, y, (azur ? 0.72 : 0.64) * r, couleur, e);
+}
+
+/** Quatre coins crème, bordés de noir, autour du rectangle de centre (x, y), large de l et haut de h : ce qu'une phrase du bas de l'écran désigne (décision 206 b, 5). */
+export function tracerCoins(c, x, y, l, h, e) {
+  const u = l / 2, v = h / 2, b = Math.min(12 * e, 0.3 * l, 0.3 * h);
+  c.setLineDash(PLEIN); c.beginPath();
+  for (let k = 0; k < 4; k++) { const sx = k % 2 === 0 ? -1 : 1, sy = k < 2 ? -1 : 1; c.moveTo(x + sx * (u - b), y + sy * v); c.lineTo(x + sx * u, y + sy * v); c.lineTo(x + sx * u, y + sy * (v - b)); }
+  for (let k = 0; k < 2; k++) { c.strokeStyle = k === 0 ? NOIR : COULEURS_SIGNES.creme; c.lineWidth = (k === 0 ? 6 : 3) * e; c.stroke(); }
 }

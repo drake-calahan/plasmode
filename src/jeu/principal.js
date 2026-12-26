@@ -42,7 +42,8 @@ import { lireAdresse, budgetImage, creerSeance, crochetsBanc, creerConseil, cree
 import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE } from './campagne.js';
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
-import { creerRencontres, redite } from '../interface/rencontres.js';
+import { creerRencontres } from '../interface/rencontres.js';
+import { avecAttente, ligneDuBas } from '../interface/ligne-bas.js';
 import { creerPropositions } from '../interface/propositions.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, BP_STOCK_P, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
@@ -324,12 +325,13 @@ async function demarrer() {
   // (J2) le carnet d'un lieu de l'acte I après Éveil (carnet.js, creerCarnetActe1), à la forme du carnet du J1 ; (lot
   // I5-dédale) celui d'un lieu de l'acte II (creerCarnetActe2)
   // (sprint S1, lot S1-1d, § 3.3 point 6) avec les annonces du ressenti : une rupture, une épingle usée, le relais d'un cœur
-  const carnet = avecAnnonces(J2 && rangJ2 > 0 ? (() => {
+  // (206 d) et l'attente : une bulle prend sa place, la ligne a son temps ensuite (ligne-bas.js)
+  const carnet = avecAttente(avecAnnonces(J2 && rangJ2 > 0 ? (() => {
     const c = (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu: LIEUX_CAMPAGNE[rangJ2] }), ctx = { notions };
     // (lot L2-5, 119 c) page() : la page du lieu ouverte par son événement (le carnet de l'acte I n'en a pas : null) ;
     // (m3 de contre-l2-5.md) pageVue() : la même, sans copie, pour l'appel de chaque image
     return { commencer(t) { c.avancer(t); }, trame(v, t) { c.trame(v, t, ctx); }, avancer: t => c.avancer(t), ligne: () => c.ligne(), page: () => (typeof c.page === 'function' ? c.page() : null), pageVue: () => (typeof c.pageVue === 'function' ? c.pageVue() : null), fin() {} };
-  })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null }));
+  })() : Object.assign(creerCarnet({ memoire: memoireLocale() }), { page: () => null, pageVue: () => null })));
   // (lot S1-1d, § 3.3) le ressenti : ce que chaque trame lue dit au carnet et à la toile (ressenti.js)
   const ressenti = creerRessenti();
   function lireCarnet() {
@@ -606,10 +608,10 @@ async function demarrer() {
   const cle = new Float64Array(13), cleNeuve = new Float64Array(13);
   let ligneVue = null;
   function ecran(forcer, ts) {
-    // (S1-1d, § 3.5) la bulle montrée dit déjà ce conseil : la ligne se tait à l'écran, et reste au carnet
     // (S1-2c1, 161 i) un ordre armé fait taire la ligne du carnet, dont l'aide prend la place, et la bulle de première rencontre
-    const etat = controle.etat(), vise = ordreEnCours(etat), dite = vise ? null : carnet.ligne(), bulleVue = rencontres && !vise ? propositions.proposition() ?? rencontres.bulle() : null;
-    const propose = propositions.proposition() !== null, ligne = propose || redite(bulleVue, dite) ? null : dite;
+    // (206 d, 208 b 4) sinon la bulle passe devant la ligne, qui attend. Forme d'avant : la ligne ne se taisait que sous une proposition, ou si la bulle la disait déjà
+    const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? rencontres.bulle() : null;
+    const dite = ligneDuBas(carnet, bulleVue, temps), ligne = vise ? null : dite;
     const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
@@ -640,10 +642,11 @@ async function demarrer() {
     entreeLentilles.eviterRessenti.length = 0;
     for (const p of entreeLentilles.eviter) entreeLentilles.eviterRessenti.push(p);
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
-    // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles, des croix et de la bulle ; sous une feuille ou une question, sa place
-    entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, mImage !== null && bulleVue !== null ? mImage.bulle : null, ligne, placeLigneVue) : null;
+    // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles et des croix ; sous une feuille ou une question, sa place
+    entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, null, ligne, placeLigneVue) : null;
     entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? placeCarnet(d, etat, placeLigneMontee) : null);   // l'étiquette de l'objectif la cède aussi ; montée au-dessus d'une fiche (réunion de T2a)
     if (vise && d.places.aide) entreeLentilles.carnet = d.places.aide;
+    if (bulleVue !== null) entreeLentilles.carnet = (mImage !== null ? mImage.bulle : null) ?? d.places.carnet ?? null;   // (208 b 4) la bulle, là où elle était à l'image d'avant : les étiquettes la lui cèdent
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;

@@ -45,9 +45,11 @@ test('n2 (contre-s1-1e.md) : la bulle du Délié et celle du scalpel ne couvrent
   }
 });
 
+// (refondu, décisions 206 d et 208 b 4 : elle est écartée de la ligne du bas, et n'y redescend pas sous les yeux ; forme d'avant : « l'épingle est partie, elle revient sous l'Économie »)
 test('n3, Z15 (contre-s1-1e.md) : la bulle du Délié écartée d\'une épingle garde sa place d\'une image à l\'autre tant que cette place reste libre, au lieu de suivre le moindre mouvement de la carte', () => {
   for (const [l, h] of TAILLES) {
-    const d = disposition(l, h, { j2: true, u1: true }), camera = cam(l, h, d.marges), sortie = {}, image = (x, y) => { const b = modeleHud({ vue: lire({ epingles: [{ numero: 1, x, y, t0: 100 }] }), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }, sortie).bulle; return [b.x, b.y]; };
+    const d = disposition(l, h, { j2: true, u1: true }), camera = cam(l, h, d.marges), image = (x, y) => { const b = modeleHud({ vue: lire({ epingles: [{ numero: 1, x, y, t0: 100 }] }), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }, sortie).bulle; return [b.x, b.y]; };
+    let sortie = {};
     // deux épingles sous la place d'origine de la bulle, dont l'une l'enverrait seule ailleurs que l'autre
     const libre = modeleHud({ vue: lire({}), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }).bulle, sous = [], seule = new Map();
     for (let y = 4; y < 100; y++) for (let x = 4; x < 100; x++) {
@@ -59,9 +61,9 @@ test('n3, Z15 (contre-s1-1e.md) : la bulle du Délié écartée d\'une épingle 
     let paires = 0;
     for (const A of sous.filter((_, k) => k % 5 === 0)) for (const B of sous.filter((_, k) => k % 7 === 0)) {
       const a = seule.get(String(A)), b = seule.get(String(B)); if ((a.x === b.x && a.y === b.y) || coupent(a, tete(B))) continue;
-      const une = image(...A); if (une[0] !== a.x || une[1] !== a.y) { image(52, 52); continue; }
+      sortie = {}; const une = image(...A); assert.deepEqual(une, [a.x, a.y]);
       paires++; assert.deepEqual(image(...B), une, `${l} × ${h} : ${A} puis ${B}`);
-      assert.deepEqual(image(52, 52), [libre.x, libre.y], `${l} × ${h} : l'épingle est partie, elle revient sous l'Économie`);
+      assert.deepEqual(image(52, 52), une, `${l} × ${h} : l'épingle est partie, elle reste où on la lit`);
       if (paires >= 40) break;
     }
     assert.ok(paires > 0, `${l} × ${h} : ${paires} paires`);
