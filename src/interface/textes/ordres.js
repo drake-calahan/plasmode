@@ -23,7 +23,7 @@ const PRIX_LAME = `gratuit chez toi, ${PRIX_APPEL} chez une rivale`;
  */
 export const LAME_ECLAIREE = prix('Passe par la lumière : tout ton trait coupe', PRIX_LAME);
 
-/** La ligne d'aide de chaque ordre armé, par son nom ; `jalons` : le nombre de jalons déjà posés. */
+/** La ligne d'aide de chaque ordre armé, par son nom ; `jalons` : le nombre de jalons déjà posés ; `fixe` : le lieu tient le cœur en place. */
 export const AIDES = Object.freeze({
   dabord: () => prix('D\'abord : touche une épingle · gratuit, ou une cible'),
   tenir: () => prix('Tenir : touche ton corps ou un flocon tenu'),
@@ -31,7 +31,9 @@ export const AIDES = Object.freeze({
     : jalons === 1 ? prix('Jalon 1 posé : touche le sol pour le jalon 2')
       : jalons < JALONS_MAX ? prix(`Jalon ${jalons} posé : touche pour le jalon ${jalons + 1}, ou ${ENVOYER}`) : I(`Route complète : ${ENVOYER}`)),
   relier: jalons => prix(jalons === 0 ? 'Relier : touche un premier bras' : 'Premier bras marqué : touche le second'),
-  coeur: () => prix('Cœur : touche une cellule éclairée de ton corps', `${PRIX_PAS}\u00a0S par pas, gratuit s'il a faim`),
+  // (décision 189 a) là où un cœur affamé ne marche jamais de lui-même (`fixe` : la donnée `coeurFixe` du lieu, La lampe), aucun pas n'est gratuit (coeur.js,
+  // pasGratuit). Forme d'avant : « gratuit s'il a faim », partout
+  coeur: (jalons, fixe = false) => prix('Cœur : touche une cellule éclairée de ton corps', `${PRIX_PAS}\u00a0S par pas${fixe === true ? '' : ', gratuit s\'il a faim'}`),
   lame: () => prix('Lame : trace un trait en travers d\'une veine', PRIX_LAME),
 });
 /** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : sa case le dit avant qu'on l'arme, la ligne d'aide avant le trait, avec
@@ -39,15 +41,15 @@ export const AIDES = Object.freeze({
 export const LAME_SANS_APPEL = Object.freeze({ mot: 'Lame\nchez toi', nom: 'Lame, chez toi seulement. Aucun Appel libre pour couper une rivale.',
   aide: I('Aucun Appel libre : la Lame ne coupe que chez toi. Lève une épingle pour couper une rivale.') });
 /**
- * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, les Appels `libres`, et si la Lame `eclaire` une cellule d'une rivale : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
+ * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, les Appels `libres`, si la Lame `eclaire` une cellule d'une rivale, et si le lieu tient le cœur en place (`fixe`) : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
  * plusieurs touchers à perdre ; les autres ordres se désarment par leur case) ; null au repos.
  */
-export function aideOrdre(etat, libres = 1, eclaire = false) {
+export function aideOrdre(etat, libres = 1, eclaire = false, fixe = false) {
   const nom = etat.lame === true ? 'lame' : etat.arme ?? null;
   if (nom === null || AIDES[nom] === undefined) return null;
   if (nom === 'lame' && !(libres > 0)) return { texte: LAME_SANS_APPEL.aide, annuler: false };
   if (nom === 'lame' && eclaire) return { texte: LAME_ECLAIREE, annuler: false };
-  return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0), annuler: nom === 'route' };
+  return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0, fixe), annuler: nom === 'route' };
 }
 
 /** (161 j) La bulle de visée : ce que l'ordre ferait à la cible sous la souris, le doigt ou la croix. */
@@ -103,7 +105,7 @@ export const texteChuteRelier = cause => I(`Passage perdu : ${CHUTES[cause] ?? C
 export const etapeRoute = (courant, nombre) => I(`Route : jalon ${courant} sur ${nombre}`);
 /** Tous les textes de ce module (essais du lexique et des insécables). */
 export function tousLesTextesDOrdre() {
-  const t = [NOM_BARRE, ENVOYER, ANNULER, LAME_ECLAIREE, ...Object.values(BULLES), ...Object.values(LAME_SANS_APPEL)];
+  const t = [NOM_BARRE, ENVOYER, ANNULER, LAME_ECLAIREE, AIDES.coeur(0, true), ...Object.values(BULLES), ...Object.values(LAME_SANS_APPEL)];
   for (const [nom, f] of Object.entries(AIDES)) for (let n = 0; n <= (nom === 'route' ? JALONS_MAX : nom === 'relier' ? 1 : 0); n++) t.push(f(n));
   for (const c of Object.keys(CAUSES_COURTES)) for (let r = 1; r <= JALONS_MAX; r++) t.push(texteJalon(r, c), bulleJalonRefuse(r, c));
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));

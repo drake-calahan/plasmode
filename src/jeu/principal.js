@@ -367,7 +367,7 @@ async function demarrer() {
   }) : null;
   // (J2) l'écran du J2 : places neuves, cartes de la campagne ; ses actions passent par la séance
   const ecranJ2 = J2 ? creerEcranJ2({
-    document, hud: hud.racine, controle,
+    document, hud: hud.racine, controle, coeurFixe: lieu.coeurFixe === 1,
     actions: {
       // (décision 159 a) une nouvelle version du site qui se charge est attendue avant de jouer (mise-a-jour.js)
       commencer: async () => { if (!(await maj.avantDeJouer())) return; ecranJ2.cacher(); seance.commencer(); commencer(); },
