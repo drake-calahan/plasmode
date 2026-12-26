@@ -62,6 +62,9 @@ test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni u
   for (const [l, h] of TAILLES) {
     const vide = pageDe(v, { l, h }), B = prise(vide, 69, 51, 71, 54), q = pageDe(v, { l, h, boites: [B] }), [o] = fleches(q), p = versEcran(q.camera, 66.5, 52.5); assert.ok(o, `${l}`); assert.ok(o.x > p.x, `${l} : du côté d'Azur`);
     for (let k = 0; k <= 20; k++) { const x = o.x + k * (p.x - o.x) / 20, y = o.y + k * (p.y - o.y) / 20; assert.ok(Math.hypot((x - B.x) * 2 / B.l - 1, (y - B.y) * 2 / B.h - 1) >= 1, `${l} : la flèche, en ${Math.round(o.x)}, ${Math.round(o.y)}, montre ce qui est entre elle et la cellule`); }
+    // l'anneau gris d'un reste d'Azur aussi, qui se dessine ailleurs que les signes
+    const g = pageDe(v, { l, h, modele: m => m.restes.push({ x: 71, y: 52, texte: '', court: '' }) }), [r] = g.s.ressenti.restes, [f] = fleches(g); assert.ok(r && f, `${l} : l'anneau d'un reste`);
+    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - r.x, f.y + k * (p.y - f.y) / 20 - r.y) >= r.r - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre le reste`);
     // un mur de boîtes tout autour, à trois cases : elle passe derrière lui plutôt que de se taire
     const mur = [prise(vide, 60, 46, 73, 47), prise(vide, 60, 58, 73, 59), prise(vide, 60, 47, 61, 58), prise(vide, 72, 47, 73, 58), prise(vide, 61, 47, 72, 50), prise(vide, 61, 55, 72, 58), prise(vide, 68, 50, 72, 55), prise(vide, 61, 50, 65, 55)]; assert.equal(fleches(pageDe(v, { l, h, boites: mur })).length, 1, `${l} : muette`);
   }
