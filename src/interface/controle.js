@@ -246,8 +246,13 @@ export function creerControle({
     soumisesAu.set(COMMANDES[c.type] ?? COMMANDES.autre, Math.max(0, ticVu)); attendre(c, points);
     if (prendJeton(c)) { enVol++; if (c.type === 'pousser') rendus++; }
     if (c.type === 'mordre') jusquici = null;
-    sortir(c);
+    accepter(); sortir(c);
   };
+  // (décision 190 f) le geste d'après est accepté, ou son aperçu s'ouvre : le refus d'avant s'en va. Forme d'avant : il restait 9 s de jeu, et tant que durait la pause,
+  // « Trop loin pour couper » au-dessus d'une coupe acceptée. Un ordre noté qui part seul, à une trame, n'est pas un geste : il laisse le refus d'après lui
+  const oublierRefus = () => { refus = null; causeDite = false; };
+  const accepter = () => { if (!parTrame) oublierRefus(); };
+  let parTrame = false;
   const compte = { lectures: 0, ouverturesFlux: 0, appels: 0, remplacements: 0, levees: 0 };
   const jetons = { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] };
 
@@ -439,7 +444,7 @@ export function creerControle({
   function demanderMorsure(c, ici = null) {
     if (libres() > 0) { lancer(c, ici); return; }
     const due = { cible: c.cible, x: c.x, y: c.y, ...(ici === null ? null : { ici }) };
-    if (aRevenir() > 0) { feuille = null; message = null; morsureDue = { ...due, tic: vue.tic }; return; }   // (157 h) après [Lever], son jeton la sert
+    if (aRevenir() > 0) { feuille = null; message = null; accepter(); morsureDue = { ...due, tic: vue.tic }; return; }   // (157 h) après [Lever], son jeton la sert
     if (epingleVoisine(0, 1) === 0) { dire('sansJeton'); return; }
     feuille = null; poserQuestion({ type: 'mordre', ...due });
   }
@@ -615,7 +620,7 @@ export function creerControle({
   // (J2) le fantôme en attente est annulé : la commande n'est pas soumise ; sa feuille se ferme avec lui
   function annuler() { fantome = null; feuille = null; annulerFantome(); }
   // (J2) le premier toucher d'un acte à fantôme : la pause, la commande en attente de [Confirmer] ; `ici` : l'Appel de son [Appel ici] (172 b, 1)
-  function lancer(commande, ici = null) { fantome = commande; appelOffert = ici === null ? null : { acte: commande, cible: ici }; lancerFantome(commande); }
+  function lancer(commande, ici = null) { oublierRefus(); fantome = commande; appelOffert = ici === null ? null : { acte: commande, cible: ici }; lancerFantome(commande); }
   const offertIci = () => (fantome !== null && appelOffert !== null && appelOffert.acte === fantome ? appelOffert.cible : null);
 
   function ouvrirFeuille(c, puces) {
@@ -680,7 +685,7 @@ export function creerControle({
   // d'abord) part s'il y a un jeton ; sinon il attend celui qui revient, ou l'écran demande quelle épingle remplacer
   function deposer(c) {
     if (libres() > 0 && appelsDus.length === 0) poster(c);
-    else if (aRevenir() > 0) { if (c.dabord) oublierDabord(); appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; }
+    else if (aRevenir() > 0) { if (c.dabord) oublierDabord(); appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; accepter(); }
     else poserQuestion(c);
   }
   function poster({ x, y, typeAppel, ordre, jalons: js, dabord }) {
@@ -704,6 +709,7 @@ export function creerControle({
   // plus, et l'écran le dit
   function ordonnerEnRoute({ x, y, typeAppel, ordre = null, dabord = null, tic = vue.tic }) {
     const du = appelsDus.findIndex(a => a.x === x && a.y === y);
+    accepter();
     if (dabord !== null) oublierDabord();
     if (du >= 0) appelsDus = appelsDus.map((a, k) => (k !== du ? a : ordre !== null ? { ...a, ordre } : { ...a, dabord }));
     else if (ordre !== null) tenirsDus = [...tenirsDus, { x, y, typeAppel, tic }];
@@ -925,7 +931,7 @@ export function creerControle({
       return;
     }
     if (r.envoi) { if (!garde) envoyer(); return; }
-    if (r.jalon !== null) { jalons = [...jalons, r.jalon]; jalonRefuse = null; return; }
+    if (r.jalon !== null) { jalons = [...jalons, r.jalon]; jalonRefuse = null; accepter(); return; }
     oublierOrdre(); partir(r);
   }
   // la cause d'une réponse refusée (ordres.js), dite en haut
@@ -1470,7 +1476,8 @@ export function creerControle({
   // ---------------------------------------------------------------- l'interface publique
 
   /** La vue de la dernière trame lue : les états dont la cible a disparu se ferment. */
-  function trame(v) {
+  function trame(v) { parTrame = true; suivreTrame(v); parTrame = false; }
+  function suivreTrame(v) {
     vue = v; version++;
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; rendus = 0; attendus = AUCUN_ATTENDU; porteuseDue = -1; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
     oublierMorts(v);
