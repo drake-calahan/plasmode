@@ -1,0 +1,1 @@
+seq 1 10 | xargs -P 4 -I{} bash -c 'node tools/sondes/relier-s1.mjs --utilite --bras sans,regle --sans-parade --graines {}-{} > out/t-{}.txt'; cat out/t-*.txt | grep '^{' | grep -v '"resume":true' > out/c-relier-sans-parade.jsonl

@@ -1,0 +1,1 @@
+seq 11 20 | xargs -P 4 -I{} bash -c 'node tools/sondes/merci-contact-v1.mjs --graines {} --joueurs naif,naifTenir --json > out/t-{}.txt'; cat out/t-*.txt | grep '^{' | grep -v '"resume":true' > out/c-tenir-naif.jsonl

@@ -1,0 +1,1 @@
+seq 1 10 | xargs -P 4 -I{} bash -c 'node tools/verif-dedale.mjs --variante complet --graines {}-{} --sortie out/u-{}.jsonl > /dev/null; cat out/u-{}.jsonl > out/t-{}.txt'; cat out/t-*.txt | grep '^{' | grep -v '"resume":true' > out/c-dedale-complet.jsonl

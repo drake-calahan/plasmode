@@ -1,0 +1,1 @@
+seq 11 20 | xargs -P 4 -I{} bash -c 'node tools/sondes/route-s1.mjs --fourche --lieu lampe --graines {}-{} > out/t-{}.txt'; cat out/t-*.txt | grep '^{' | grep -v '"resume":true' > out/c-fourche-lampe.jsonl
