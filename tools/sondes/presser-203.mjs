@@ -23,6 +23,12 @@ export function autourDuCoeur(m, P, c) {
   return l;
 }
 
+/** Du cœur c à la cellule j d'Azur qui le touche : elle est encore à elle, et aucun coin de la diagonale n'est à un autre qu'elle ; `P` : les cellules d'avant le pas, celles que la règle lit. */
+export function passage(m, c, j, P = m.proprio) {
+  const L = m.L, dx = (j % L) - (c % L), dy = ((j - j % L) - (c - c % L)) / L, libre = i => m.mur[i] === 0 && (P[i] === 0 || P[i] === AZUR);
+  return P[j] === AZUR && (dx === 0 || dy === 0 || (libre(c + dx) && libre(c + dy * L)));
+}
+
 export function mesurerPresser(plan, graine) {
   const pas = [], chutes = []; let pose = false, coupe = -9999, avant = null, c0 = -1, cle = null;
   const p = partieEcranJ2('contact', graine, { decider: joueurDePlan(plan), suivre: P => {

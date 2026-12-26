@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { mondeDe } from '../../src/jeu/partie.js';
 import { pourquoiIci } from '../../src/interface/feuille-azur.js';
-import { autourDuCoeur } from './presser-203.mjs';
+import { autourDuCoeur, passage } from './presser-203.mjs';
 import { joueurALame } from './recousues-203.mjs';
 import { partsSansCoeur, partTouchee } from './second-203.mjs';
 
@@ -29,11 +29,6 @@ function voisines(m, parts, i) {
 const COTES = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 /** Tes cellules collées à la cellule j, après le pas. */
 function encore(m, j) { let n = 0; for (const [u, w] of COTES) if (m.proprio[j + u + w * m.L] === JOUEUR && m.mur[j + u] === 0 && m.mur[j + w * m.L] === 0) n++; return n; }
-/** Du cœur c à la cellule j d'Azur qui le touche : elle est encore à elle, et aucun coin de la diagonale n'est à un autre qu'elle. */
-function passage(m, c, j) {
-  const L = m.L, dx = (j % L) - (c % L), dy = ((j - j % L) - (c - c % L)) / L, libre = i => m.mur[i] === 0 && (m.proprio[i] === 0 || m.proprio[i] === AZUR);
-  return m.proprio[j] === AZUR && (dx === 0 || dy === 0 || (libre(c + dx) && libre(c + dy * L)));
-}
 
 /** Une partie : { plan, graine, lues: { phrase: cellules touchées }, nFaux, faux }. */
 export function mesurerFeuille(plan, graine) {
