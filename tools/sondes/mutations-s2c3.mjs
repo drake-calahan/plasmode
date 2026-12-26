@@ -33,7 +33,7 @@ const MUTATIONS = [
   ['O10', 'une lampe annoncée ne compte pas encore', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.etat !== 1 || a.cx < 0', odeur2],
   ['O11', 'une lampe allumée ne compte plus', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.etat !== 0 || a.cx < 0', odeur2],
   ['O12', 'une lampe éteinte compte encore', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.cx < 0', odeur2],
-  ['O13', 'l\'épingle est sur le flocon, le corps pousse encore vers l\'ancien point (X13)', IN, 't.type = TYPE_GISEMENT;\n  recalculerAttrait(monde, org);\n', 't.type = TYPE_GISEMENT;\n', odeur2],
+  ['O13', 'l\'épingle est sur le flocon, le corps pousse encore vers l\'ancien point (X13)', IN, 'passer(monde, org, t);\n  recalculerAttrait(monde, org);\n  if (!serviceRelatif(monde)) return;', 'passer(monde, org, t);\n  if (!serviceRelatif(monde)) return;', odeur2],
   ['O14', 'l\'Appel suit un flocon dont l\'écran n\'a montré aucune odeur (X22)', OD, 'sansTache[g] === 1 || ', '', odeur2],
   ['O15', 'deux cibles en attente finissent sur un même flocon (X23)', OD, 'if (J[a].x >= 0 && J[a].type === TYPE_GISEMENT && gisement[J[a].y * L + J[a].x] === g) return true;', '', odeur2],
   // R : la case [Relier] (158 d, 161 a à c, 164 f, 165)
