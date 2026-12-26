@@ -94,7 +94,7 @@ export const BRAS_AVANCE = 20;
  * (Décision 194 f) Combien d'autres bras que celui de `numero` ralentiront si celui-ci passe d'abord : les épingles Prendre, Explorer et Route qui ont reçu au
  * moins BRAS_AVANCE pointes au dernier pouls (champ 50). [D'abord] leur en ôte plus des trois quarts ; un Tenir, une Morsure et un Relier n'ont pas été mesurés, et ne se disent pas.
  * (La troisième réunion de T2b, décision 199 b.) Aucun si `numero`, posé depuis un pouls ou plus, en a reçu moins lui-même : arrivé, son bras prend peu,
- * et quatre fois sur dix les autres gardent leur rythme (docs/v2/s1/lot-t2b-1c.md) ; la phrase serait fausse trop souvent.
+ * et une fois sur trois les autres gardent leur rythme, contre une sur dix sinon (docs/v2/s1/lot-t2b-1c.md).
  */
 export function brasRalentis(vue, numero) {
   const l = ligneDe(vue, numero);

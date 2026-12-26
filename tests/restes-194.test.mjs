@@ -163,7 +163,7 @@ test('194 (f) 4 : la bulle de [D\'abord] prévient que l\'autre bras ralentira, 
   assert.equal(visee({ s1: { ordres: [[1, 1, 100], [1, 0, 60]] } }, EPINGLE), 'Déjà servie d\'abord : ne plus l\'être');
 });
 test('194 (f) 4, la troisième réunion : un Appel qui prend moins de vingt pointes n\'en ôte pas à coup sûr quand il passe d\'abord — la bulle et la feuille ne préviennent plus ; posé depuis moins d\'un pouls, si', () => {
-  // depuis que l'Appel va droit (199 b), un bras arrivé prend peu : mis d'abord, quatre fois sur dix les autres gardaient leur rythme (82 pointes sans lui, 81 avec ; vivres, graine 19, au tic 600), et la bulle disait qu'ils ralentiraient
+  // depuis que l'Appel va droit (199 b), un bras arrivé prend peu : mis d'abord, une fois sur trois les autres gardaient leur rythme (82 pointes sans lui, 81 avec ; vivres, graine 19, au tic 600), et la bulle disait qu'ils ralentiraient
   const depuis = age => TROIS.slice(0, 2).map((e, k) => (k === 0 ? { ...e, t0: 301 - age } : e));
   for (const s of [0, 3, 19]) {
     assert.equal(visee({ epingles: depuis(200), ...servies(s, 100) }, EPINGLE), 'Servir d\'abord', `${s}`);
