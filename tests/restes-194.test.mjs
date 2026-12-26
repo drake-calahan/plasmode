@@ -95,9 +95,9 @@ test('194 (f) 2 : la trame dit si le sort annoncé épargne : la cible de son é
   l.genre = F.GENRES_INTENTION.morsure; l.acte = F.ACTES_SORT.epargner; l.cible = 1; const t = new ArrayBuffer(F.tailleTrame(m.L, m.H)); ecrireTrame(creerEcrivain(m, [t]), 0); assert.equal(creerLecteur().lire(t).intentionsAutres[F.IA_CIBLE], 1, 'une Morsure garde sa cible');
 });
 
-test('194 (f) 2 : sur la carte, le mot de l\'épingle suit : « épargne » quand elle épargne, et rien de « ton cœur » pour le cœur d\'une autre', async () => {
+test('194 (f) 2 : sur la carte, le mot de l\'épingle suit : « va épargner » quand elle épargne, et rien de « ton cœur » pour le cœur d\'une autre', async () => {
   const { motEpingleRivale } = await import('../src/interface/annonces.js'), dit = (cible, vue = sort(330)) => { const t = net(motEpingleRivale(vue, { genre: F.GENRES_INTENTION.sort, decompte: 41, cible }, F.SOUCHE_AZUR)); conforme(t); return t; };
-  assert.deepEqual([1, -1, 3, -3].map(c => dit(c)), ['Azur dévore ton cœur dans 5 s', 'Azur épargne ton cœur dans 5 s', 'Sort d\'Azur dans 5 s', 'Sort d\'Azur dans 5 s']);
+  assert.deepEqual([1, -1, 3, -3].map(c => dit(c)), ['Azur dévore ton cœur dans 5 s', 'Azur va épargner ton cœur dans 5 s', 'Sort d\'Azur dans 5 s', 'Sort d\'Azur dans 5 s']);
 });
 
 // ---------------------------------------------------------------- 3. « en sauve 3 »
