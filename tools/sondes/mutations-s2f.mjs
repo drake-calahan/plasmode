@@ -37,6 +37,7 @@ const MUTATIONS = [
   ['B6', 'pendant l\'ordre, la faim annonce encore un départ', VE, ' || ordreDuCoeur(vue, r) > 0) return null;', ') return null;', ordonne],
   ['B7', 'la fiche ne dit pas l\'ordre', EV, 'pourquoi: ordre > 0 ? [', 'pourquoi: false ? [', ordonne],
   ['B8', 'pendant l\'ordre, l\'écran propose de rapprocher le cœur', PR, 'ordreDuCoeur(vue, r) > 0 || tic - Math.max', 'tic - Math.max', ordonne],
+  ['B9', 'le cœur en route, « Trésor plein » dit encore de le déplacer', HU, " && ordreDuCoeur(vue, 0) === 0 && ordreDuCoeur(vue, 1) === 0 ? 4 : 0", ' ? 4 : 0', ordonne],
   // C : une Morsure hors de portée qui mordra (186 c)
   ['C1', '« Trop loin » reste, même quand l\'aperçu la voit mordre', HU, '(yArrive(vue, c, defaut) ? MORSURE_ARRIVE : DEFAUTS_MORSURE[defaut])', 'DEFAUTS_MORSURE[defaut]', arrive],
   ['C2', 'elle le promet sans rien prendre', HU, 'A[AA_Y] > 0 && A[AA_K1] >= 1000 * CELLULE_PRISE', 'A[AA_Y] > 0 && A[AA_K1] >= 0', arrive],
