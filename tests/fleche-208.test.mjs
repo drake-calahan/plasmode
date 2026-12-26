@@ -57,6 +57,15 @@ test('208 b, 2 : où qu\'elle se pose, sa pointe vise la cellule qui tombe ; ell
   }
   const v = lire([[66, 52, 1]], { gisements: [], taches: [] }), vide = pageDe(v), q = pageDe(v, { boites: [prise(vide, 64, 2, 101, 101)] }), [t] = tracees(q), [o] = fleches(q); assert.ok(o.x < versEcran(q.camera, 66, 52).x, 'devant'); assert.deepEqual(t.sens, [1, 0], 'la pointe vers ta cellule, encore');
 });
+test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni un flocon, ni une épingle (vu à L04 : derrière le cœur d\'Azur, elle semblait l\'attaquer) ; tout le reste pris, elle reste montrée', () => {
+  const prise = (q, x0, y0, x1, y1) => { const a = versEcran(q.camera, x0, y0), b = versEcran(q.camera, x1, y1); return { x: a.x, y: a.y, l: b.x - a.x, h: b.y - a.y }; }, v = lire([[66, 52, 1]], { gisements: [], taches: [] });
+  for (const [l, h] of TAILLES) {
+    const vide = pageDe(v, { l, h }), B = prise(vide, 69, 51, 71, 54), q = pageDe(v, { l, h, boites: [B] }), [o] = fleches(q), p = versEcran(q.camera, 66.5, 52.5); assert.ok(o, `${l}`); assert.ok(o.x > p.x, `${l} : du côté d'Azur`);
+    for (let k = 0; k <= 20; k++) { const x = o.x + k * (p.x - o.x) / 20, y = o.y + k * (p.y - o.y) / 20; assert.ok(x < B.x || x > B.x + B.l || y < B.y || y > B.y + B.h, `${l} : la flèche, en ${Math.round(o.x)}, ${Math.round(o.y)}, montre ce qui est entre elle et la cellule`); }
+    // un mur de boîtes tout autour, à trois cases : elle passe derrière lui plutôt que de se taire
+    const mur = [prise(vide, 60, 46, 73, 47), prise(vide, 60, 58, 73, 59), prise(vide, 60, 47, 61, 58), prise(vide, 72, 47, 73, 58), prise(vide, 61, 47, 72, 50), prise(vide, 61, 55, 72, 58), prise(vide, 68, 50, 72, 55), prise(vide, 61, 50, 65, 55)]; assert.equal(fleches(pageDe(v, { l, h, boites: mur })).length, 1, `${l} : muette`);
+  }
+});
 test('204-4 : sans les couleurs, la flèche d\'Azur se distingue encore : une queue fendue ; la tienne est droite', () => {
   const [sienne] = tracees(pageDe(lire([[66, 52, 1]]))), [tienne] = tracees(pageDe(lire([[67, 52, 1]]))); assert.equal(tienne.n, 7); assert.equal(sienne.n, 8);
 });
