@@ -38,6 +38,7 @@ export const RAISONS_FIN = gele({
     objectifManque: `Après un prélèvement, le flocon riche n'a pas été relié en ${DELAI_DETOUR}.`,
   }),
   contact: gele({ finDatee: 'Azur n\'a été ni épargnée ni dévorée.' }),
+  // (décision 194 e) laquelle des deux choses a manqué : la carte le sait par la dernière évaluation de la règle (`tenu`, ecran-j2.js). Forme d'avant, gardée sans elle : les deux
   lampe: gele({ finDatee: 'Le flocon riche n\'était pas tenu après la lampe, ou le flocon caché n\'a pas été touché.' }),
   commun: gele({
     finDatee: 'Le temps du lieu est fini.',
@@ -59,6 +60,9 @@ export const VICTOIRES = gele({
 /** La ligne de la carte « Fin de l'acte I » : la victoire à La lampe, qui la donne (page.js, le dernier lieu de l'acte I). */
 // (le nom du lieu vient de campagne.js, seul fichier qui écrit les noms des lieux de l'acte I)
 export const VICTOIRE_LAMPE = `${nomLieu(rangLieu('lampe'))} : tu as touché le flocon caché, puis tenu le riche après la lampe.`;
+
+/** (Décision 194 e) La lampe perdue au temps : `tenu`, le flocon riche était tenu à la dernière évaluation ; il ne manquait alors que le flocon caché (objectifs.js : 999 millièmes). */
+export const finLampe = tenu => (tenu ? 'Tu tenais le flocon riche, mais tu n\'as pas touché le flocon caché.' : 'Le flocon riche n\'était pas tenu à la fin.');
 
 /** « Pour gagner : … » du lieu, ou null (un lieu sans ce texte). */
 export const pourGagner = lieu => (POUR_GAGNER[lieu] ? `Pour gagner : ${POUR_GAGNER[lieu]}` : null);
@@ -187,7 +191,7 @@ export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'cont
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
  * défaite, sa cause puis « Pour gagner : … ». Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
  * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact, ligneCompte) ; `fin` : où elle en était au temps
- * écoulé (releverFin, fin-azur.js).
+ * écoulé (releverFin, fin-azur.js) ; à La lampe, { tenu } (finLampe).
  */
 export function lignesFin(lieu, cause, choix = null, azur = null, fin = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
@@ -195,7 +199,7 @@ export function lignesFin(lieu, cause, choix = null, azur = null, fin = null) {
     const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
     return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null].filter(l => l);
   }
-  const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur, fin) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
+  const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur, fin) : lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
   if (r !== null) lignes.push(r);
   const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null;
   if (c !== null) lignes.push(c);
