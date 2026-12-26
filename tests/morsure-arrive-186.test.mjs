@@ -1,6 +1,7 @@
 // Tâche S1-2f (décision 186 c du cahier du J3, § 0.68) : une Morsure posée hors de portée peut mordre quand même, ton corps poussant jusqu'à elle ;
 // l'aperçu le sait déjà (champ 45 : le S pris au bout de 15 s, décision 168 c) et disait pourtant « Trop loin pour mordre ». Dès 0,30 S annoncés,
-// « Ton corps y arrive : elle mordra d'ici 15 s » ; en dessous, ou tant que ce n'est pas su, « Trop loin pour mordre » reste. La mesure du critère
+// « Ton corps y arrive : elle mordra d'ici 15 s » ; en dessous, « Trop loin pour mordre » reste. (Refondu, décision 189 a : tant que ce n'est pas su, « portée en
+// calcul », cloture-189 ; forme d'avant : « Trop loin pour mordre », deux assertions.) La mesure du critère
 // 186-2 : tools/sondes/morsure-arrive-186.mjs. Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,19 +25,20 @@ const LOIN = ['', '1111..2222'], PRESQUE = ['', '1111.2222'], DELIE = ['', '1111
 const TAILLES = [[1400, 966], [823, 707], [390, 844]];
 const lire = (v, c, [L, H] = TAILLES[0], etat = {}) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome: c, ...etat }, camera: doigt(v).camera, disposition: disposition(L, H, { j2: true, u1: true }), notions: NOTIONS, actes: [] }).fantome;
 
-test('186 (c) : dès 0,30 S annoncés, « Ton corps y arrive : elle mordra d\'ici 15 s » ; en dessous, et tant que ce n\'est pas su, « Trop loin pour mordre » reste', () => {
+const CALCUL = 'Ton corps ne la touche pas ici : portée en calcul';
+test('186 (c), 189 (a) : dès 0,30 S annoncés, « Ton corps y arrive : elle mordra d\'ici 15 s » ; en dessous, « Trop loin pour mordre » reste ; pas encore su, « portée en calcul »', () => {
   assert.equal(CELLULE_PRISE, 0.3);
   for (const taille of TAILLES) {
     for (const S of [0.3, 0.31, 4.317]) assert.equal(net(lire(vue(LOIN, S), mordre(7, 2), taille).texte), ARRIVE, `${S} S`);
     for (const S of [0, 0.299]) assert.equal(lire(vue(LOIN, S), mordre(7, 2), taille).texte, TEXTES.MORSURE_LOIN, `${S} S`);
-    assert.equal(lire(vue(LOIN, 2, 0), mordre(7, 2), taille).texte, TEXTES.MORSURE_LOIN, 'pas encore su');
+    assert.equal(net(lire(vue(LOIN, 2, 0), mordre(7, 2), taille).texte), CALCUL, 'pas encore su');
   }
   // une seule cellule manque : la même promesse, la même limite
   assert.deepEqual([0.3, 0.299].map(S => net(lire(vue(PRESQUE, S), mordre(6, 2)).texte)), [ARRIVE, net(TEXTES.MORSURE_PRESQUE)]);
   // un bout délié y mord déjà, et meurt : ce n'est pas ton corps qui arrive
   assert.equal(lire(vue(DELIE, 3), mordre(10, 2)).texte, TEXTES.MORSURE_DELIEE);
   // le champ 45 d'un autre acte, ou d'une Morsure refusée, ne promet rien
-  const autre = vue(LOIN, 3); autre.apercuActe[0] = COMMANDES.couper; assert.equal(lire(autre, mordre(7, 2)).texte, TEXTES.MORSURE_LOIN);
+  const autre = vue(LOIN, 3); autre.apercuActe[0] = COMMANDES.couper; assert.equal(net(lire(autre, mordre(7, 2)).texte), CALCUL);
   assert.equal(lire(vue(LOIN, 3, 150, 5), mordre(7, 2)).texte, TEXTES.MORSURE_LOIN);
   const m = relever(ARRIVE); assert.deepEqual(m, [], decrireManques(ARRIVE, m));
 });

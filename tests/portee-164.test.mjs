@@ -217,7 +217,8 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
   const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }], q = (l, x) => questionDe(vueCarte(l, [1, 2], { libres: 0, epingles }), mordre(x, 2), undefined).annonce;
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton libre dans 1 pouls »)
   assert.equal(q(cas[0][1], 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 1 pouls');
-  assert.ok(q(cas[1][1], 11).startsWith(DELIE)); assert.ok(q(cas[3][1], 11).startsWith(LOIN));
+  // (refondu, décision 189 a : la question vient avant tout aperçu, elle ne sait pas si ton corps y arrivera ; forme d'avant : LOIN)
+  assert.ok(q(cas[1][1], 11).startsWith(DELIE)); assert.ok(q(cas[3][1], 11).startsWith('Ton corps ne la touche pas ici ·'));
 });
 
 // Décision 170 (h) (cahier, § 0.52) : une peau dessinée a quatre cellules de large. Quand il ne reste qu'une cellule libre entre ton corps et elle, les deux

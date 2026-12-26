@@ -1,18 +1,23 @@
 // Tâche S1-2d (décision 189 a du cahier du J3, § 0.71) : quatre phrases fausses qui partent avant la mise en ligne de T2a.
 // - l'aide du [Cœur] disait « gratuit s'il a faim » partout ; à La lampe, un cœur ne marche jamais de lui-même et chacun de ses pas se paie ;
+// - hors de portée, une Morsure disait « Trop loin pour mordre » avant que l'aperçu ait calculé, puis « Ton corps y arrive : elle mordra d'ici 15 s » ; et la
+//   question « Remplacer quelle épingle ? », qui vient avant tout aperçu, le disait sans jamais le savoir ;
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs, série Q.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { creerPartie, mondeDe } from '../src/jeu/partie.js';
 import { pasGratuit } from '../src/logique/coeur.js';
+import { COMMANDES } from '../src/logique/commandes.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { aideOrdre } from '../src/interface/textes/ordres.js';
-import { creerHud, disposition, modeleHud } from '../src/interface/hud.js';
+import { creerHud, disposition, modeleHud, questionDe } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { lireLieu } from './aides/s1.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
 import { banc, TOUT } from './aides/ordres-s2c1.mjs';
+import { vueDe, doigt, NOTIONS } from './aides/viser-163.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
 const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
@@ -48,4 +53,38 @@ test('189 (a) : l\'aide du [Cœur] ne promet un pas gratuit que là où la règl
   assert.doesNotMatch(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }, 1, false, true).texte, / ·/, 'le prix ne se sépare pas de son point');
   // la page donne à l'écran la donnée du lieu qu'elle joue
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /creerEcranJ2\(\{\n\s+document, hud: hud\.racine, controle, coeurFixe: lieu\.coeurFixe === 1,/);
+});
+
+// ---------------------------------------------------------------- une Morsure hors de portée, avant que l'aperçu sache
+
+// une carte de 24 × 14, le bord en pierre, les lignes données en haut (comme portee-164) ; `acte` : le champ 45 (null : le lieu ne l'a pas)
+const BORD = '#'.repeat(24), LOIN = ['', '1111..2222'], PRESQUE = ['', '1111.2222'], DELIE = ['', '1111...1122222'];
+const vue = (lignes, acte, libres = 1) => vueDe({
+  carte: [BORD, ...Array.from({ length: 12 }, (_, k) => `#${(lignes[k] ?? '').padEnd(22, '.')}#`), BORD], revele: true, tic: 600, jetons: { libres }, coeurs: [{ x: 1, y: 2, tresor: [30, 0, 0] }],
+  epingles: libres > 0 ? [] : [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }], j2: codeAzur(4, 4), ...(acte === null ? null : { j3: { apercuActe: acte } }),
+});
+const mordre = x => ({ type: 'mordre', cible: 2, x, y: 2 }), CALCUL = 'Ton corps ne la touche pas ici : portée en calcul', TROP = 'Trop loin pour mordre : ton corps ne la touche pas ici';
+const [M, Y] = [COMMANDES.mordre, 150], champ = ({ code = M, S = 0, tics = 0, raison = 0 } = {}) => [code, 2, Math.round(1000 * S), 0, 0, tics, 0, raison];
+const lire = (v, x, taille = [1400, 966]) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome: mordre(x) }, camera: doigt(v).camera, disposition: disposition(...taille, { j2: true, u1: true }), notions: NOTIONS, actes: [] }).fantome;
+
+test('189 (a) : hors de portée, tant que l\'aperçu calcule, il ne dit pas « Trop loin » : « portée en calcul » ; il sait, il dit l\'un ou l\'autre', () => {
+  for (const taille of [[1400, 966], [823, 707], [390, 844]]) {
+    // rien de publié encore, le champ d'un autre acte, et le début de son calcul
+    for (const c of [champ({ code: 0 }), champ({ code: COMMANDES.couper, S: 3, tics: Y }), champ(), champ({ S: 2 })]) assert.equal(net(lire(vue(LOIN, c), 7, taille).texte), CALCUL, JSON.stringify(c));
+    assert.equal(net(lire(vue(LOIN, champ({ S: 0.299, tics: Y })), 7, taille).texte), TROP, 'il sait : elle ne prendra rien');
+    assert.equal(net(lire(vue(LOIN, champ({ S: 0.3, tics: Y })), 7, taille).texte), 'Ton corps y arrive : elle mordra d\'ici 15 s');
+  }
+  assert.equal(net(lire(vue(LOIN, champ({ raison: 5 })), 7).texte), TROP, 'refusée : rien ne se calcule');
+  // ce qu'on voit sans rien calculer reste dit : une cellule manque, le bout est délié
+  assert.equal(net(lire(vue(PRESQUE, champ()), 6).texte), 'Presque : il manque une cellule pour la mordre'); assert.equal(net(lire(vue(DELIE, champ()), 10).texte), 'Ce bout est délié. Recouds-le d\'abord.');
+  // les boutons ne changent pas
+  const sans = o => Object.entries(o).filter(([k]) => k !== 'texte'); assert.deepEqual(sans(lire(vue(LOIN, champ()), 7)), sans(lire(vue(LOIN, champ({ tics: Y })), 7)));
+  conforme(CALCUL);
+});
+
+test('189 (a) : la question « Remplacer quelle épingle ? » vient avant tout aperçu : elle dit que ton corps ne la touche pas ici, jamais « Trop loin »', () => {
+  const dite = (lignes, x) => net(questionDe(vue(lignes, champ({ code: 0 }), 0), mordre(x), undefined).annonce);
+  assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère dans 1 pouls'); conforme('Ton corps ne la touche pas ici');
+  assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère dans 1 pouls');
+  assert.equal(dite(DELIE, 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 1 pouls');
 });
