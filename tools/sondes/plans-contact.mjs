@@ -222,6 +222,13 @@ function complet2(t, sauf = '', tot = false) {
   prendre();
 }
 
+// (décision 202) ordresLame : `ordres`, et la Lame quand elle peut trancher dix cellules : ce que vaudrait l'écran s'il proposait la coupe
+function ordresLame(t) {
+  const { v, m } = t;
+  if (t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; t.jouer(c); } }
+  vivres(t);
+}
+
 // (décision 200, prototype) roue : garde jusqu'à ce qu'Azur annonce une conduite, puis le geste qui y répond (m.annonce, ce que l'écran dirait ; voir REPONSES)
 const REPONSES = [garde, raid, centreDabord, garde];
 function roue(t) { REPONSES[t.m.annonce ?? 0](t); }
@@ -235,6 +242,7 @@ export const PLANS = Object.freeze({
   ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
   lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, gardeSans: { ouverture: [RICHE, PROCHE], suite: gardeSans }, complet: { ouverture: [RICHE, PROCHE], suite: t => complet(t) },
   completSansLame: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'lame') }, completSansCoeur: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'coeur') }, completSansPrise: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'prise') },
+  ordresLame: { ouverture: [RICHE, 5, 4], suite: ordresLame, suit: true },
   complet2: { ouverture: [RICHE], suite: t => complet2(t) }, complet2SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame') }, complet2SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur') }, complet2SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise') },
   complet3: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet3SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame', true) }, complet3SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur', true) }, complet3SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise', true) },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
