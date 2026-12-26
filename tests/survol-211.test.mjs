@@ -7,6 +7,7 @@
 // Le critère 211-1, deux mille points de la vraie table : tools/sondes/survol-211.mjs (sa fumée : tests/sondes-t2b1d.test.mjs) ; 211-2 et 211-3, sur la vraie page : docs/v2/s1/lot-t2b-1d.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { TYPES_EPINGLE, PL_SANS_APPEL } from '../src/logique/trame-format.js';
 import { creerAlea } from '../src/logique/alea.js';
 import * as PASSAGE from '../src/interface/passage-appel.js';
@@ -15,9 +16,12 @@ import { scene as toile, creerLentilles, etiquettesScene } from '../src/interfac
 import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
 import { versEcran } from '../src/interface/camera.js';
 import { creerSurvol } from '../src/interface/survol.js';
-import { creerDocument } from './aides/dom.mjs';
+import { creerHud, disposition, modeleHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { casesBarre } from '../src/interface/ordres.js';
+import { creerDocument, role } from './aides/dom.mjs';
 import { segment, goutte } from './aides/eveil-trame.mjs';
-import { banc, resume, appeler, CORPS, AZUR, DEPART, FLOCON, NU, EPINGLE, CORPS_NU, TACHE, MUR } from './aides/ordres-s2c1.mjs';
+import { banc, resume, appeler, TOUT, CORPS, AZUR, DEPART, FLOCON, NU, EPINGLE, CORPS_NU, TACHE, MUR } from './aides/ordres-s2c1.mjs';
 
 const neuf = (o = {}) => banc({ appelDroit: true, ...o });
 const vise = b => b.etat().visee?.trait ?? null, mot = b => b.etat().visee?.mot ?? null;
@@ -106,7 +110,7 @@ test('211 (a) : recoudre montre son passage — sur une part détachée, celui d
   const HAUT = [...segment(70, 58, 80, 58), ...segment(80, 50, 80, 57)], BAS = [...segment(55, 54, 64, 54), ...segment(64, 55, 64, 58)], corps = [...goutte(52, 52), ...BAS, ...HAUT], rompu = { corps, structures: [], epingles: [], etrangers: [] };
   const q = neuf({ monde: rompu }), M = creerRessenti(), dire = o => { q.trame({ ...rompu, ...o }); M.trame(q.vue); q.ctl.etiquettes(null, { ressenti: placerRessenti(M.modele, q.camera, (x, y) => versEcran(q.camera, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length }) }, null); };
   dire({}); dire({ corps: [...corps, [65, 58], [66, 58], [68, 58], [69, 58]], evenements: [{ type: 'rupture', a1: 1, a2: 58 * 104 + 67, a3: 4 }] }); dire({}); assert.equal(M.modele.ruptures.length, 1);
-  q.survol([67, 58]); const v = q.etat().visee; assert.deepEqual([v.nom, v.trait, v.appel], ['relier', null, null]); assert.ok(v.chemin.length > 0); assert.equal(peindre(q).ordres.chemins[0].genre, 'esquisse');
+  { const n = q.ctl.version(); q.survol([67, 58]); assert.ok(q.ctl.version() > n, 'son passage est sur la carte : elle se refait'); } const v = q.etat().visee; assert.deepEqual([v.nom, v.trait, v.appel], ['relier', null, null]); assert.ok(v.chemin.length > 0); assert.equal(peindre(q).ordres.chemins[0].genre, 'esquisse');
   q.clic([67, 58]); assert.equal(resume(q), 'feuille rupture'); assert.deepEqual([q.etat().visee.chemin, q.etat().visee.mot], [v.chemin, v.mot], 'ce que la feuille montre');
   // un seul bras y reste : Relier ne peut rien, le clic pose l'Appel ordinaire et dit pourquoi ; son trait paraît avant
   q.touche('Escape'); for (let k = 0; k < 10; k++) dire({ corps: [...goutte(52, 52), ...BAS] }); const u = survoler(q, [67, 58]); assert.deepEqual(u.soumis, [appeler([67, 58], 'etendue')]); assert.deepEqual([u.visee.nom, u.trait], ['appel', passage(u.vue, [67, 58])]); assert.equal(q.etat().message?.cle, 'couture');
@@ -128,9 +132,16 @@ test('211-2, 211-3 : l\'aperçu a sa toile, juste sous celle des lentilles, où 
   const A = trait.getContext('2d').appels, compte = nom => A.filter(a => a[0] === nom).length; assert.equal(compte('stroke'), 2, 'un liseré, un trait');
   // rien n'a changé : rien ne se retrace ; la toile des lentilles refaite, la caméra ou l'aperçu changés, si
   const t = A.length; q.image(); q.image(); assert.equal(A.length, t); q.image(true); assert.equal(compte('stroke'), 4); b.survol([44, 24]); q.image(); assert.equal(compte('stroke'), 6);
+  { const [, x, y, l, h] = A.filter(a => a[0] === 'clearRect').at(-1); for (const c of [vise(neuf().survol(NU)).slice(0, 2), NU]) { const p = b.ecran(c); assert.ok(p.x > x + 3 && p.x < x + l - 3 && p.y > y + 3 && p.y < y + h - 3, 'tout le trait d\'avant s\'efface'); } }
   b.camera.cx += 1; q.image(); assert.equal(compte('stroke'), 8); b.camera.cx -= 1;
   // la souris sort : la toile s'efface, et ne trace plus
   const e = compte('clearRect'); b.p('annule', b.ecran(NU), -1); b.attendre(20); q.image(); assert.deepEqual([compte('stroke'), compte('clearRect')], [8, e + 1]); q.image(); assert.equal(compte('clearRect'), e + 1);
+});
+
+test('211-2 : la page montre l\'aperçu à chaque image où rien d\'autre ne change, et après chaque toile refaite', () => {
+  const P = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(P, /survol = creerSurvol\(\{ racine, sous: toile2d \}\)/); assert.match(P, /if \(pareil\) \{ survol\.image\(etat, camera, d\.e, entreeLentilles\.eviterRessenti, sceneVue\); return ts; \}/);
+  assert.match(P, /sceneVue = lentilles\.dessiner\(vue, etat, camera, entreeLentilles\);\n    survol\.image\(etat, camera, d\.e, entreeLentilles\.eviterRessenti, sceneVue, true\);/);
 });
 
 test('211-3 : le mot de l\'aperçu — une petite toile à lui, à sa place au-dessus du point visé ; il suit la souris sans se réécrire, évite les panneaux et l\'étiquette de l\'objectif, et part avec elle', () => {
@@ -140,6 +151,18 @@ test('211-3 : le mot de l\'aperçu — une petite toile à lui, à sa place au-d
   // l'étiquette de l'objectif à sa place : il passe de l'autre côté du point visé
   b.survol(NU); const E = { x: o.bulle.x, y: Math.round(p.y - 52), l: 120, h: 22, cachee: false }, d = q.image(true, { objectif: { etiquette: E }, menaces: [] }); assert.ok(d.bulle.y > p.y, `${d.bulle.y} sous ${p.y}`);
   b.trame({ jetons: { libres: 1 } }); b.attendre(20); q.image(); assert.equal(mot.style.display, 'none', 'un Appel libre : le trait, sans mot'); b.trame({ jetons: { libres: 0 } }); b.attendre(20); q.image(); assert.equal(mot.style.display, ''); b.p('annule', p, -1); b.attendre(20); q.image(); assert.equal(mot.style.display, 'none');
+});
+
+test('211-3, vu aux images à 390 px : la ligne « Aucun Appel : ton corps attend… », écrite sur la table, couvrait « Trop loin » — elle donne sa place tant qu\'elle se voit, et le mot passe de l\'autre côté du point visé', () => {
+  const b = neuf({ monde: { epingles: [], s1: { budget: [0, 0, 0, 0, 0, 0, 0, 3] } } }), document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const o = { j2: true, u1: true, barre: casesBarre(TOUT) }; hud.disposer(390, 844, o); const d = ecran.disposer(390, 844, o), montrer = (vue, plus = {}) => ecran.image({ ...modeleHud({ vue, etat: b.etat(), camera: b.camera, disposition: d, notions: TOUT }), ...plus }, vue, b.camera, b.etat(), {});
+  montrer(b.vue); const ligne = role(document.body, 'refus'), px = k => parseFloat(ligne.style[k]); assert.equal(ligne.hidden, false); assert.match(ligne.children[0].textContent, /^Aucun Appel/);
+  assert.deepEqual({ ...d.ligneDite }, { x: px('left'), y: px('top'), l: px('width'), h: px('height') });
+  montrer(b.vue, { refus: { texte: 'Ton corps y est déjà.' }, refusMuet: true }); assert.equal(d.ligneDite, null, 'muette à l\'œil : la bulle le dit'); montrer(b.vue); assert.notEqual(d.ligneDite, null);
+  montrer(neuf().vue); assert.equal(ligne.hidden, true); assert.equal(d.ligneDite, null, 'un Appel : la ligne s\'en va, sa place aussi');
+  // le mot sous elle, puis hors d'elle
+  const m = neuf({ monde: { jetons: { libres: 0 } } }), q = page(m); m.survol(NU); const avant = q.image().bulle.y, y = m.ecran(NU).y; assert.ok(avant < y); const L = { x: 0, y: avant - 30, l: 4000, h: 44 }, apres = q.image(true, null, [L]).bulle; assert.ok(apres.y - apres.h / 2 > L.y + L.h && apres.y > y, `${apres.y}`);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(d\.ligneDite\) entreeLentilles\.eviterRessenti\.push\(d\.ligneDite\);[^\n]*\n[^\n]*\n(?:[^\n]*\n)*?    sceneVue = lentilles\.dessiner/);
 });
 
 test('211 (a) : au survol, aucun mot de la carte ne bouge — un mot poussé sous la souris changerait ce que fait le clic, donc l\'aperçu, donc le mot, à chaque image', () => {
@@ -152,7 +175,7 @@ test('211 (a) : au survol, aucun mot de la carte ne bouge — un mot poussé sou
   const q = neuf({ monde: rompu }), M = creerRessenti(), dire = o => { q.trame({ ...rompu, ...o }); M.trame(q.vue); }, page = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 });
   const image = () => { const s = page.dessiner(q.vue, q.etat(), q.camera, { u1: true, ressenti: M.modele }); q.ctl.etiquettes(null, s, null); return s; }, places = s => s.ressenti.etiquettes.map(e => [e.texte, e.x, e.y]);
   dire({}); dire({ corps: [...corps, [65, 58], [66, 58], [68, 58], [69, 58]], evenements: [{ type: 'rupture', a1: 1, a2: 58 * 104 + 67, a3: 4 }] }); dire({}); image(); const avant = places(image()); assert.ok(avant.length > 0);
-  for (const c of [[67, 58], [66, 57], [67, 56], [68, 59], [65, 60]]) { q.survol(c); image(); q.attendre(20); const s = image(); if (c[1] === 58) assert.ok(s.ordres.bulle !== null && s.ordres.jalons.length > 0, 'son aperçu est là'); assert.deepEqual(places(s), avant, `${c}`); }
+  for (const c of [[67, 58], [66, 57], [67, 56], [68, 59], [65, 60]]) { q.survol(c); image(); q.attendre(20); const s = image(); if (c[1] === 58) { assert.ok(s.ordres.bulle !== null && s.ordres.jalons.length > 0, 'son aperçu est là'); assert.ok(!etiquettesScene(s, []).includes(s.ordres.bulle), 'les puces ne s\'écartent pas de sa bulle'); } assert.deepEqual(places(s), avant, `${c}`); }
 });
 
 test('211 (a) : la souris immobile — le corps, les Appels libres et les mots de la carte changent sous elle : l\'aperçu suit, à chaque tic', () => {
