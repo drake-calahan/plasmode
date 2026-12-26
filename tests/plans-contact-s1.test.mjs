@@ -85,6 +85,12 @@ test('fumée : tools/sondes/plans-contact.mjs, un joueur, un seul plan, par l\'�
   assert.throws(() => mesurerPlan('triche', 1), /plan/);
 });
 
+test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le joueur qui suit l\'écran vidait les événements avant elle : 0 coupe sur 200 parties ; et `org` est le corps coupé, non celui qui coupe)', () => {
+  const r = mesurerPlan('attendre3', 1, { fin: 1400 }), q = mesurerPlan('trancher', 4, { fin: 2300 });
+  assert.deepEqual([r.coupes, r.siennes], [0, 1], 'attendre3 ne coupe jamais ; Azur le coupe au tic 1 352');
+  assert.deepEqual([q.coupes, q.siennes], [1, 2], 'trancher : sa Lame au tic 2 280, deux coupes d\'Azur avant');
+});
+
 // ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran
 
 test('189 (c) : à la même graine, `ordres` joue comme `vivres` jusqu\'à la première proposition, puis donne son ordre deux secondes après, et la règle l\'accepte', () => {
