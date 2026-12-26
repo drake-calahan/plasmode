@@ -2180,13 +2180,16 @@ test('fumée : tools/sondes/carmin-l33.mjs (lot L3, tâche 3) relève les condit
 // jetons (mesuré), l'essai n'aurait plus de candidat. Il passe à la graine 3 (premier candidat au tic 3 682, Carmin y a 3
 // jetons libres sur 4). Comptes d'avant : vus.ouvertes 7 ; raisons { jetons: 43, candidat: 7 } ; premiers { jetons: 3602,
 // candidat: 3632 } ; candidats 7 ; écarts aux tics [3632, 3872, 3962, 4012, 4042] ; empreinte de jouerCarmin graine 10.
-test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement les raisons du raid quand Carmin a 3 jetons libres sur 4 (graine 3, tic 4 100), referme la session des distances et lit les jetons avant le pacte', { timeout: 300000 }, async () => {
+// Reprise (lot T2b-1a, décision 182 d : les Poussées du joueur et de Carmin font leur chemin) : à la graine 3, Carmin n'a plus que deux jetons libres aux 50
+// vérifications. L'essai passe à la graine 4, la première où Carmin a 3 jetons libres sur 4 à son premier candidat et 5 candidats. Forme d'avant : graine 3, premier
+// candidat au tic 3 682, écarts aux tics [3682, 3942, 3982, 4022, 4092].
+test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement les raisons du raid quand Carmin a 3 jetons libres sur 4 (graine 4, tic 4 100), referme la session des distances et lit les jetons avant le pacte', { timeout: 300000 }, async () => {
   const S = await import(pathToFileURL(join(RACINE, 'tools/sondes/carmin-l33.mjs')).href);
   const { LIBRE, PRIS } = await import(pathToFileURL(join(RACINE, 'src/logique/intention.js')).href);
   const { GENRES_INTENTION: G } = await import(pathToFileURL(join(RACINE, 'src/logique/trame-format.js')).href);
   const { jouerCarmin } = await import(pathToFileURL(join(RACINE, 'tools/verif-carmin.mjs')).href);
   const CARMIN = 2, vus = { ouvertes: 0, touchees: 0 };
-  const r = S.sonder({ graine: 3, variante: 'complet', duree: 4100, surVerification(monde, x) {
+  const r = S.sonder({ graine: 4, variante: 'complet', duree: 4100, surVerification(monde, x) {
     if (x.raison === 'horsPortee' || x.raison === 'coteOuEpingle' || x.raison === 'candidat') {
       vus.ouvertes++;
       assert.equal(monde.travail.estim.session, 0, `tic ${monde.tic} : session des distances de Carmin restée ouverte`);
@@ -2222,12 +2225,12 @@ test('fumée : tools/sondes/carmin-l33.mjs (m1 de contre-l3-3) compte exactement
   assert.equal(r.raid.verifications, 50);
   assert.equal(r.raid.premiere, 3602);
   assert.deepEqual(r.raid.raisons, { jetons: 45, candidat: 5 });
-  assert.deepEqual(r.raid.premiers, { jetons: 3602, candidat: 3682 });
+  assert.deepEqual(r.raid.premiers, { jetons: 3602, candidat: 3702 });
   assert.deepEqual([r.raid.candidats, r.raid.meilleur], [5, 0]);
-  assert.deepEqual(r.raid.ecarts.map(e => e.tic), [3682, 3942, 3982, 4022, 4092]);
+  assert.deepEqual(r.raid.ecarts.map(e => e.tic), [3702, 3752, 3822, 3892, 3962]);
   assert.ok(r.raid.ecarts.every(e => e.choisi === false && e.uRaid < 0 && e.uMax > 0), JSON.stringify(r.raid.ecarts));
   assert.deepEqual(r.raid.annonces, []);
-  assert.equal(r.fin.empreinte, jouerCarmin({ graine: 3, variante: 'complet', duree: 4100 }).empreinteFin, 'la sonde et ses lectures ne changent pas la partie');
+  assert.equal(r.fin.empreinte, jouerCarmin({ graine: 4, variante: 'complet', duree: 4100 }).empreinteFin, 'la sonde et ses lectures ne changent pas la partie');
 });
 
 // m1 de contre-l3-3.md : la sonde joue dans l'ordre de jouerCarmin (tools/verif-carmin.mjs) : l'automate (apres), puis la
