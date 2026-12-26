@@ -73,9 +73,9 @@ export function comparer(nom, graine, { instants = INSTANTS, par = PAR_INSTANT }
   }
   return points;
 }
-/** Le résumé : par lieu et en tout, les points posés, les mêmes, ceux dont le passage tourne, ceux pris pendant qu'une cellule du joueur ne sert aucun Appel, et l'écart du bras (le plus grand, et la part à plus de deux cases). */
+/** Le résumé : par lieu et en tout, les points posés, les mêmes, ceux dont le passage tourne, ceux pris pendant qu'une cellule du joueur ne sert aucun Appel, et l'écart du bras (le plus grand, et la part à plus de deux cases) ; `refuses`, les points que la règle refuse, et `promis`, ceux d'entre eux dont l'aperçu montrait quand même un trait. */
 export function resumerPoints(L) {
-  const un = l => { const p = l.filter(x => x.refus !== true); return { points: p.length, memes: p.filter(x => x.memes).length, tournent: p.filter(x => x.sommets > 2).length, sans: p.filter(x => x.sans > 0).length, bras: p.reduce((n, x) => Math.max(n, x.bras), 0), brasLoin: p.filter(x => x.bras > 2).length, refus: l.length - p.length }; };
+  const un = l => { const p = l.filter(x => x.refus !== true), non = l.filter(x => x.refus === true); return { refuses: non.length, promis: non.filter(x => x.sommets > 1).length, points: p.length, memes: p.filter(x => x.memes).length, tournent: p.filter(x => x.sommets > 2).length, sans: p.filter(x => x.sans > 0).length, bras: p.reduce((n, x) => Math.max(n, x.bras), 0), brasLoin: p.filter(x => x.bras > 2).length, refus: l.length - p.length }; };
   return { ...Object.fromEntries([...new Set(L.map(x => x.lieu))].map(n => [n, un(L.filter(x => x.lieu === n))])), tout: un(L) };
 }
 

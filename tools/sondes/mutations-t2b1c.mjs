@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-1c (décision 199 b du cahier du J3, § 0.81 ; docs/v2/s1/lot-t2b-1c.md), sur le modèle de mutations-t2b1a.mjs.
 // R : la règle, le passage d'un Appel et ce qu'il coûte d'en sortir ; G : quand il se garde, quand il se refait ; S : la donnée, la sauvegarde et la trame ; E : ce que l'écran en dit ;
-// U : une grande part séparée après une petite rupture tue (190 e). Relevé : docs/v2/s1/releves/t2b1c-mutations.jsonl.
+// U : une grande part séparée après une petite rupture tue (190 e) ; P : la troisième réunion (§ 0.87), le bras qui sert et celui qui se rétracte ; A : l'aperçu d'un Appel (205 c). Relevé : docs/v2/s1/releves/t2b1c-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b1c.mjs <copie> [--json] [--seules=R1,E2,…]
 //         node tools/sondes/mutations-t2b1c.mjs <dépôt> --verifier [--json]
@@ -14,6 +14,9 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const PS = 'src/logique/passage.js', IN = 'src/logique/intention.js', RO = 'src/logique/route.js', CH = 'src/logique/lieux/charger.js', TR = 'src/logique/trame.js', PA = 'src/jeu/partie.js';
 const AP = 'src/interface/passage-appel.js', RE = 'src/interface/ressenti.js', TE = 'src/interface/textes/ressenti.js', LC = 'src/logique/lieux/contact.json';
+const BL = 'src/logique/branche.js', BI = 'src/interface/branche.js', CO = 'src/interface/controle.js', LE = 'src/interface/lentilles.js', OR = 'src/interface/ordres.js', TO = 'src/interface/trace-ordres.js', JP = 'src/jeu/principal.js';
+const OF = 'src/interface/offre.js', restes = ['tests/restes-194.test.mjs'];
+const reunion = ['tests/reunion-t2b1c.test.mjs'], vu = ['tests/apercu-205.test.mjs'];
 const droit = ['tests/droit-199.test.mjs'], neuf = ['tests/neuf-190.test.mjs'], garde = ['tests/sauvegarde-j2.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -66,6 +69,47 @@ const MUTATIONS = [
   ['U2', 'une petite part séparée se dit après une rupture tue', RE, 'if (n < ROMPU_MIN) return;', '', neuf],
   ['U3', 'elle ne dit pas la rupture qui la tenait', RE, 'if (o !== undefined) { rompu(vue, o.c, o.cause); return; }', '', neuf],
   ['U4', 'une rupture tue compte sans fin', RE, 'while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();', '', neuf],
+  // P : la troisième réunion
+  ['P1', 'le bras qui sert un Appel « ne mène à rien », dans la règle', BL, 'if (t.passage !== undefined && t.tete >= 0 && proprio[t.tete] === org.id && pas[t.tete] >= 0) utile[t.tete] = 1;', '', reunion],
+  ['P2', 'et à l\'écran', BI, 'if (teteAppel(vue, r, TETE) && pas[TETE.y * W + TETE.x] >= 0) utile[TETE.y * W + TETE.x] = 1;', '', reunion],
+  ['P3', 'un passage part d\'un bras qui se rétracte', PS, ' || rendue[i] !== 0 || d >= LOIN', ' || d >= LOIN', reunion],
+  ['P4', 'un bras qui se rétracte sert une épingle', IN, '(tous | (tDelie[c] < 0)) & (rendue[c] === 0)) { d = e; t = c; }', '(tous | (tDelie[c] < 0))) { d = e; t = c; }', reunion],
+  ['P5', 'un passage qui ne tient plus qu\'à lui se garde', PS, '(tous | (tDelie[c] < 0)) & (rendue[c] === 0)) << 1', '(tous | (tDelie[c] < 0))) << 1', reunion],
+  ['P6', 'un Appel qui prend peu « ralentit » les autres', OF, '&& vue.ordres[l / EP_LARGEUR * OR_LARGEUR + OR_SERVIE] < BRAS_AVANCE) return 0;', '&& false) return 0;', restes],
+  ['P7', 'posé à l\'instant, aucun pouls ne l\'a servi, il ne prévient plus', OF, 'vue.tic - vue.epingles[l + EP_T0] >= POULS && ', '', restes],
+  // A : l'aperçu
+  ['A1', 'l\'aperçu passe à travers une autre qu\'on voit', AP, 'autre = corps === 1 ? JOUEUR : PROPRIO_MUR - 1;', 'autre = PROPRIO_MUR - 1;', vu],
+  ['A2', 'tout fermé, il ne montre rien', AP, 'if (s < 0) { corps = 0; s = chercherDepart(vue, t, c, 0, 0); }', '', vu],
+  ['A3', 'il part d\'une cellule d\'où aucun Appel ne part', AP, '(toutes === 1 || (porteeLame[i] & PL_SANS_APPEL) === 0)', 'true', vu],
+  ['A4', 'à égalité, il part de l\'autre cellule', AP, '(q === vol && i < s)', '(q === vol && i > s)', vu],
+  ['A5', 'il part de la plus lointaine à vol d\'oiseau', AP, 'if (s < 0 || q < vol ||', 'if (s < 0 || q > vol ||', vu],
+  ['A6', 'son chemin coupe le coin d\'un mur', AP, ' || (v >= 4 && (F[i + VX[v]] | F[i + VY[v] * W]) !== 0)) v++;', ') v++;', vu],
+  ['A7', 'il n\'est pas tendu', AP, 'while (q > k + 1 && !droite(F, W, C[k], C[q])) q--;', 'q = k + 1;', vu],
+  ['A8', 'tendu, il passe le coin d\'un mur', AP, 'ferme = F[j] | F[i - x0 + x] | F[j - x + x0];', 'ferme = F[j];', vu],
+  ['A9', 'la trame ne dit pas le bras qui se rétracte', IN, '((rendue[i] !== 0 ? 1 : 0) | (choisi', '(0 | (choisi', vu],
+  ['A10', 'elle ne dit pas le morceau délié', IN, '(choisi & (tDelie[i] >= 0 ? 1 : 0))', '0', vu],
+  ['A11', 'elle le dit quand tout l\'est, et que la règle s\'en sert', IN, 'choisi = 1 - compteDelies(monde, org);', 'choisi = 1;', vu],
+  ['A12', 'elle le dit aussi où l\'Appel ne va pas droit', IN, 'if (!appelDroit(monde)) return;\n  const { tDelie, rendue }', 'const { tDelie, rendue }', vu],
+  ['A13', 'trop loin, il promet quand même', AP, 'HORS_PORTEE = 66;', 'HORS_PORTEE = 1e6;', vu],
+  ['A14', 'le détour autour d\'une autre compte dans la portée', AP, 'if (de[chercherDepart(vue, t, c, 0, 1)] >= HORS_PORTEE * PAS) return 0;', 'return 0;', vu],
+  ['A15', 'la portée jugée, il oublie l\'autre', AP, 's = chercherDepart(vue, t, c, corps, 0);', 's = chercherDepart(vue, t, c, 0, 0);', vu],
+  ['A16', 'le trait d\'avant le clic passe droit par-dessus un mur', AP, 'return m === null ? [S[0], S[1], S[n - 2]', 'return true ? [S[0], S[1], S[n - 2]', vu],
+  ['A17', 'la croix promet un bras de plus au flocon déjà appelé', CO, "r.appel === 'gisement' && (epingleDuFlocon(vue, r.x, r.y) >= 0 || appelEnRoute(r.x, r.y) !== null) ? null :", '', vu],
+  ['A18', 'près d\'Azur, il va sous le doigt et non où l\'Appel se posera', CO, 'return d !== null ? appelProche(sx, sy, d) : {', 'return {', vu],
+  ['A19', 'sur la part d\'un second cœur, il va sous le doigt et non où l\'Appel la recoudra', CO, 'return q === null ? v : {', 'return true ? v : {', vu],
+  ['A20', 'le corps pousse, le trait reste', CO, 'tTic !== vue.tic) direTrait(visee);', 'false) direTrait(visee);', vu],
+  ['A21', 'il se recalcule à chaque image', CO, 'if (i === tCellule && vue.tic === tTic) return trait;', '', vu],
+  ['A22', 'le ruban reste droit, de la cellule attrapée', LE, 'if (r.n > 0) {', 'if (r.n > 99) {', vu],
+  ['A23', 'trop loin, le ruban se dit valable', LE, ' && !(e.visee && e.visee.refus)', '', vu],
+  ['A24', 'trop loin, la bulle promet', CO, 'v.mot = droit && loin ? BULLES.tropLoin : vMot;', 'v.mot = vMot;', vu],
+  ['A25', 'revenu plus près, il refuse encore', CO, 'refus = vRefus || (droit && loin);', 'refus = v.refus || (droit && loin);', vu],
+  ['A26', 'ses coins s\'arrondissent dans le mur', TO, "if (c.genre === 'appel') {", 'if (false) {', vu],
+  ['A27', 'la toile ne trace rien à la croix ni à l\'ordre armé', TO, 'if (vers !== null) poserTrait(t, camera, vers);', '', vu],
+  ['A28', 'la page ne donne pas la règle du lieu', JP, 'appelDroit: lieu.appelDroit === 1,', 'appelDroit: false,', vu],
+  ['A29', 'au glisser, il se trace deux fois', TO, 'v !== null && !etat.ruban ?', 'v !== null ?', vu],
+  ['A30', 'où l\'Appel ne va pas droit, il en promet un', CO, 'const droit = appelDroit === true;', 'const droit = true;', vu],
+  ['A31', '[Tenir] ne montre pas son passage', OR, "ordre: 'tenir' }, disque, appel: c.typeAppel });", "ordre: 'tenir' }, disque });", vu],
+  ['A32', '[D\'abord] vers un nouvel Appel non plus', OR, 'dabord: true, appel: c.typeAppel });', 'dabord: true });', vu],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
