@@ -12,7 +12,7 @@
 import { creerMonde, avancer, arete, VX, VY, publier } from './monde.js';
 import { installerRegles } from './regles.js';
 import { creerCorps, naitre, nouveauCoeur } from './corps.js';
-import { placerCoeur } from './coeur.js';
+import { placerCoeur, composerCorps, partsPromises, COEURS_MAX } from './coeur.js';
 import { etapeContacts, REGLAGE_CONTACT, CONTACT } from './contact.js';
 import { couperSegment } from './coupe.js';
 import { assiegee, evaluerMercis } from './traiter.js';
@@ -22,12 +22,12 @@ import { installerLieu, etapeObjectifs } from './lieux/regle.js';
 import { E_PASSE } from './structures/etat.js';
 import { sceneDuelMiroir } from './scenes.js';
 
-const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0, territoireEgal: 0, siege: 0, rodageTics: 0, rodageNaissances: 0, rodagePasses: 0 };
+const compte = { faite: false, coupeEtrangere: 0, entaille: 0, merci: 0, devorer: 0, epargner: 0, coeurTue: 0, poussee: 0, rendre: 0, territoireEgal: 0, siege: 0, promesses: 0, rodageTics: 0, rodageNaissances: 0, rodagePasses: 0 };
 
 /** Ce que la chauffe de ce processus a joué : `{ faite, coupeEtrangere, entaille, merci, devorer, epargner, coeurTue,
- * poussee, rendre, territoireEgal, siege, rodageTics, rodageNaissances, rodagePasses }` (une copie ; tout à 0 et faite fausse
+ * poussee, rendre, territoireEgal, siege, promesses, rodageTics, rodageNaissances, rodagePasses }` (une copie ; tout à 0 et faite fausse
  * avant elle ; territoireEgal : les cellules libres laissées à personne, à égalité entre deux souches, au dernier tic du
- * territoire ; siege : les relevés d'un corps assiégé ; rodage : tics, naissances et passes des structures du rodage du tic). */
+ * territoire ; siege : les relevés d'un corps assiégé ; promesses : les parts lues ; rodage : tics, naissances et passes des structures du rodage du tic). */
 export function chauffeCorps() { return { ...compte }; }
 
 /** La chauffe du corps, une fois par processus (les appels suivants ne font rien). */
@@ -41,6 +41,7 @@ export function chaufferCorps() {
   rendre();
   territoireEgal();
   defaites();
+  promesses();
   roderTic();
 }
 
@@ -255,6 +256,30 @@ function defaites() {
       publier(monde, 'structure', { genre: 'premier', org: 1, numero: 1, structure: 'tronc' });
     }
     etapeObjectifs(monde);
+    relever(monde);
+  }
+}
+
+/**
+ * (Décision 203 d du J3) Les parts promises à un second cœur, que la trame lit à chaque tic (coeur.js, partsPromises) : la première, souvent vers le tic 1 500, désoptimisait la lecture
+ * (J2-43 b). Une part de trente-six cellules, coupée de son cœur, est lue ici sur chaque chemin : avec un flocon, sans flocon, à quatre cœurs ; vue en entier, à moitié, pas du tout, ou
+ * lue par la sienne.
+ */
+const LECTURES_PROMESSE = 60;
+function promesses() {
+  for (const cas of ['flocon', 'sansFlocon', 'plein']) {
+    const W = 24, H = 12, monde = creerMonde({ largeur: W, hauteur: H, graine: 5 });
+    installerRegles(monde, { structures: false }); monde.etat.acte = 1;
+    if (cas === 'flocon') poserGisement(monde, { k: 0, x: 15, y: 5, rayon: 1, quantite: 8, richesse: 1.5 });
+    const a = creerCorps(monde, { nom: 'joueur', joueur: true }), vues = new Uint8Array(W * H);
+    for (let y = 2; y <= 6; y++) for (let x = 2; x <= 6; x++) naitre(monde, a, y * W + x, 1.25);
+    for (let y = 3; y <= 8; y++) for (let x = 13; x <= 18; x++) naitre(monde, a, y * W + x, 1.25);
+    placerCoeur(monde, a, 4 * W + 4); if (cas === 'plein') for (let k = 1; k < COEURS_MAX; k++) a.etat.coeurs.push(nouveauCoeur(1, 4 * W + 4 + k, 60, 0));
+    monde.tic = 9; composerCorps(monde);
+    for (let r = 0; r < LECTURES_PROMESSE; r++) {
+      if (r % 3 === 1) for (let i = 0; i < vues.length; i++) vues[i] = i % W < 16 ? 1 : 0; else vues.fill(r % 3 === 2 ? 1 : 0);
+      compte.promesses += partsPromises(monde, a, r % 4 === 3 ? null : vues);
+    }
     relever(monde);
   }
 }

@@ -723,7 +723,7 @@ function marquePart(ctx, o, e) {
   if (o.fin === '') {
     ctx.strokeStyle = COULEURS.vide; ctx.lineWidth = 3 * e; cercle(ctx, o.x, o.y, o.r);
     ctx.strokeStyle = c; ctx.lineWidth = 4 * e; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * o.part); ctx.stroke();
-    ctx.fillStyle = COULEURS.texte; ctx.fillText(SECONDES[o.secondes] ?? '', o.x, o.y);
+    ctx.fillStyle = COULEURS.texte; ctx.fillText(insecable(SECONDES[o.secondes] ?? ''), o.x, o.y);
     return;
   }
   ctx.strokeStyle = c; ctx.lineWidth = 3 * e; cercle(ctx, o.x, o.y, o.r);

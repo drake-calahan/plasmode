@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { creerPartie, restaurerPartie, avancerPartie, empreintePartie, instantanePartie } from '../src/jeu/partie.js';
 
-const CHEMINS = ['coupeEtrangere', 'entaille', 'merci', 'devorer', 'epargner', 'coeurTue', 'poussee', 'rendre'];
+const CHEMINS = ['coupeEtrangere', 'entaille', 'merci', 'devorer', 'epargner', 'coeurTue', 'poussee', 'rendre', 'promesses'];
 // (par import dynamique : avant le module, chaque essai échoue pour lui-même)
 const module = () => import('../src/logique/chauffe-corps.js');
 

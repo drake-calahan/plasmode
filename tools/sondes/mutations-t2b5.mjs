@@ -30,6 +30,7 @@ const MUTATIONS = [
   ['A12', 'la cellule qui cède le moins', TR, 'F[j] - R[j] <= F[mieux] - R[mieux])) continue;', 'F[j] - R[j] >= F[mieux] - R[mieux])) continue;', trame],
   ['A13', 'pressée dès que tu la touches', TR, 'pr[PR_PRESSE] = F[mieux] > R[mieux] ? 1 : 0;', 'pr[PR_PRESSE] = 1;', trame],
   ['A14', 'le cœur qui arrête une coupe n\'est pas le bon', CP, 'tStar = PROJECTION[0]; COEUR_ARRETANT[0] = i; }', 'tStar = PROJECTION[0]; COEUR_ARRETANT[0] = -1; }', ['tests/seconds-203.test.mjs', 'tests/second-coeur-157.test.mjs', 'tests/seconds-ecran-203.test.mjs']],
+  ['A15', 'la première part promise désoptimise la trame', 'src/logique/chauffe-corps.js', '  promesses();\n  roderTic();', '  roderTic();', ['tests/chauffe-corps.test.mjs']],
   ['B1', 'le compte à rebours s\'arrête une seconde trop tôt', SE, 'Math.max(0, Math.ceil((p.tic - t) / 10))', 'Math.max(0, Math.floor((p.tic - t) / 10))', parts],
   ['B2', 'une part usée a son mot', SE, 'if (p.mien !== mien || (!mien && !p.coupee)) continue;', 'if (p.mien !== mien) continue;', parts],
   ['B3', 'recousue, elle se dit perdue', SE, 'p.fin = p.cache ? \'ne\' : vive ? \'recousue\' : \'perdue\'; if (!vive) p.cause = \'petite\';', 'p.fin = p.cache ? \'ne\' : \'perdue\'; p.cause = \'petite\';', parts],
