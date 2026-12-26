@@ -282,7 +282,9 @@ test('194 (d), 167 b : la carte nomme le coup qui a pris ses derniers S, jamais 
   // ses vivres tombent de 500 S dans les 10 tics d'une coupe sans effet : la carte ne crédite personne
   const sans = [1, 3, 0, 0, -1, 0, 0, -1, 0];
   assert.deepEqual(compte([{ tic: 2990, coups: [0, 0, 0, 0, -1, 0, 0, -1, 0], reste: 500, voies: [0, 6, 47, 0] }, { tic: 2995, coups: sans, reste: 500, voies: [0, 6, 47, 0] }, { tic: 2999, coups: sans }]), ['Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus sur aucun.']);
-  assert.deepEqual(compte([{ tic: 2990, coups: sans, vise: true }]), ['Ce qui a compté : tu tenais un flocon qu\'elle visait.']);
+  // (refait à la réunion de T2b : un flocon ne compte que visé avant que le compte de sa merci soit au bout, compte-163 ; forme d'avant : une seule trame, le compte déjà à 6 sur 6)
+  assert.deepEqual(compte([{ tic: 2989, coups: sans, vise: true, voies: [5, 6, 47, F.VO_ASSIEGEE] }, { tic: 2990, coups: sans }]), ['Ce qui a compté : tu tenais un flocon qu\'elle visait.']);
+  assert.deepEqual(compte([{ tic: 2989, coups: sans }, { tic: 2990, coups: sans, vise: true }]), ['Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus sur aucun.'], 'visé trop tard');
 });
 
 test('194 (d), T14 et T15 : une partie recommencée oublie le coup de celle d\'avant, son heure et son jeton', () => {
