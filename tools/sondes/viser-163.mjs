@@ -409,7 +409,7 @@ export default async function (api) {
       await presser('.hud [data-ordre="route"]'); await api.eval('window.__v2.avancer(0.4)'); await voir('c-route-posee');
     }
     if (parts.includes('h')) {
-      const j = JSON.parse(readFileSync(new URL('../../tests/donnees/t2b1a-coeur-merci-g12.json', import.meta.url), 'utf8')), tic = j.ticMerci - 4;
+      const j = JSON.parse(readFileSync(new URL('../../tests/donnees/t2b1a-coeur-merci-g13.json', import.meta.url), 'utf8')), tic = j.ticMerci - 4;
       // la partie se pose avant l'annonce, et l'horloge la passe : reprise après elle, la page n'a pas vu l'événement et n'ouvre pas le panneau
       await au(j.graine, tic, [60, 52], { ordres: j.journal.filter(e => e.tic < tic).map(e => [e.tic, e.commande]) }); await api.eval('window.__v2.avancer(1.4)'); await centrer(...await coeur()); await voir('h-coeur-a-merci');
     }

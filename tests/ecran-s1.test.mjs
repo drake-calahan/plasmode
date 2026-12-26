@@ -42,7 +42,8 @@ test('S1-03 : chaque coup subi des parties jouées a son lieu et sa cause dans l
   // en moins de cinq secondes ; elles restent comptées
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : la Poussée et le cœur changent les parties ; la graine 5 n'a plus de séparation sans mort, la 7 en a une. Forme d'avant : graines 2 et 5,
   // [['contact', 2, 2509, 3], ['contact', 5, 1119, 3]])
-  assert.deepEqual(petits, [['contact', 2, 2539, 3], ['contact', 7, 2699, 3]]);
+  // (refondu, décision 197 a et b, un relevé de parties. Forme d'avant : [['contact', 2, 2539, 3], ['contact', 7, 2699, 3]])
+  assert.deepEqual(petits, [['contact', 2, 2539, 3], ['contact', 7, 2369, 4]]);
   assert.ok(coups >= 12, String(coups));
   for (const g of ['delie', 'scalpel', 'fin']) assert.ok(genres.has(g), g);
 });
