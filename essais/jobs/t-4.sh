@@ -1,0 +1,1 @@
+git fetch -q --depth 1 origin 7e78916491173b8a08f427d21863d0b65e39af01 && git worktree add -q --detach /tmp/avant FETCH_HEAD && node tools/sondes/cout-melee.mjs /tmp/avant . --graines=4-4 --essais=9 > out/c-melee-$(cat essais/nom).jsonl
