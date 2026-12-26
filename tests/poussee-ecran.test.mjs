@@ -7,7 +7,7 @@ import * as F from '../src/interface/lecteur-trame.js';
 import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, soumettreJoueur, empreintePartie } from '../src/jeu/partie.js';
 import { lancerFantome, ecrireFantome, annulerFantome } from '../src/jeu/fantome.js';
 import { prixCellule } from '../src/logique/poussee.js';
-import { modeleHud, disposition, texteFantome } from '../src/interface/hud.js';
+import { modeleHud, disposition, texteFantome, zoneFantome } from '../src/interface/hud.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { ordresDans, tracerOrdres } from '../src/interface/trace-ordres.js';
@@ -15,6 +15,7 @@ import { cellulesDePoussee, refusPoussee } from '../src/interface/offre.js';
 import { texteRefus, coutPoussee } from '../src/interface/textes/ressenti.js';
 import { finir } from './aides/duel.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { banc } from './aides/ordres-s2c1.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
@@ -171,4 +172,16 @@ test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et qu
   net2(R.rivaleDevant, 2, 'Elle n\'y poussera rien : Azur lui barre le passage. Mords-la ou coupe-la.');
   net2(R.murDevant, 0, 'Elle n\'y poussera rien : un mur l\'arrête. Appelle au coin du mur, puis derrière.');
   for (const raison of [R.plaieFraiche, R.rivaleDevant]) { const t = texteRefus(pousser, raison); assert.doesNotMatch(t, /NaN|undefined|0:00/); conforme(t); }   // sans son détail
+});
+
+// (vu sur la vraie page, à 1400 et à 823 : la feuille garde l'épingle au-dessus d'elle, mais la bande de l'aperçu se pose encore au-dessus de la feuille : elle couvrait l'épingle et le bout du chemin)
+test('182 (c) : au paysage, l\'aperçu de la Poussée laisse voir l\'épingle : la vue monte de la bande qui se pose sur la feuille', () => {
+  const PIN = [60, 88];
+  for (const [largeur, hauteur] of [[1400, 966], [823, 707]]) {
+    const b = banc({ largeur, hauteur, monde: { epingles: [{ numero: 3, x: PIN[0], y: PIN[1], t0: 100 }] } }), d = disposition(largeur, hauteur, { j2: true, u1: true });
+    b.clic(PIN); assert.equal(b.etat().feuille?.genre, 'epingle'); b.attendre(1000);
+    assert.ok(b.ctl.bouton('poussee')); for (let k = 0; k < 20; k++) b.attendre(100);
+    d.bandeFantome = 63; const bande = zoneFantome(d, {}), y = b.ecran(PIN).y;
+    assert.ok(y < bande.y, `${largeur} × ${hauteur} : l'épingle à ${Math.round(y)}, la bande à ${Math.round(bande.y)}`);
+  }
 });

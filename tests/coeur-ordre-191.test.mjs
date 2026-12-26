@@ -2,7 +2,7 @@
 // lui-même vers ce qui nourrit le corps, et la carte le datait (« Ton cœur part dans 2 pouls »). Le joueur : « plus de contrôle ». Maintenant :
 // - la règle : `coeurFixe` 1 à Premier contact, et au Dédale où la mesure n'y perd rien (docs/v2/s1/releves/191-coeur-acte2.jsonl) ; un cœur affamé y reste ; ses pas ordonnés sont gratuits tant qu'il a faim, dans tous les lieux, La lampe
 //   comprise (formes d'avant : contact.json sans la donnée ; coeur.js, pasGratuit, « !coeurFixe(monde, org) && », décision 164 g). Azur garde sa marche ;
-// - l'écran : la proposition du [Cœur] dit que c'est gratuit et revient quand il a de nouveau faim (avant : une fois par lieu, 161 h, tant qu'il marchait seul) ;
+// - l'écran : la proposition du [Cœur] dit que ses pas sont gratuits tant qu'il a faim, et revient quand il a de nouveau faim (avant : une fois par lieu, 161 h, tant qu'il marchait seul) ;
 //   [Cœur] armé, l'endroit où l'envoyer est marqué sur la carte ; « il part dans N pouls » ne se dit plus là où il ne part plus.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1a.mjs, série C.
 import test from 'node:test';
@@ -66,10 +66,10 @@ test('191 (a) : au Dédale, le cœur du joueur ne fait aucun pas de lui-même no
   const C = lireLieu('carmin'); assert.deepEqual([C.coeurFixe, [...C.notions, ...(C.aides ?? [])].includes('deplacerCoeur')], [undefined, false], 'à Carmin, rien ne l\'enverrait');
 });
 
-test('191 (a) : Le dédale dit une fois que ton cœur a faim et que toi seul le mènes, gratuitement', () => {
+test('191 (a) : Le dédale dit une fois que ton cœur a faim et que toi seul le mènes, gratuitement tant qu\'il a faim', () => {
   const dit = faim => net(texteLigne(LIGNES_ACTE_II.find(l => l.id === 'dedale.faim'), { faim }));
-  assert.equal(dit(1), 'Ton cœur a faim. Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.');
-  assert.equal(dit(0), 'Peu de sucre arrive à ton cœur. Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.');
+  assert.equal(dit(1), 'Ton cœur a faim. Il ne bouge que si tu le mènes : [Déplacer le cœur], gratuit tant qu\'il a faim.');
+  assert.equal(dit(0), 'Peu de sucre arrive à ton cœur. Il ne bouge que si tu le mènes : [Déplacer le cœur], gratuit tant qu\'il a faim.');
   for (const f of [0, 1]) conforme(dit(f));
   const ancre = ANCRAGES_ACTE_II['dedale.faim']; assert.deepEqual([ancre.evenement, ancre.si(0, -1, JOUEUR), ancre.si(0, -1, 2)], [EVENEMENTS.coeurAffame, true, false], 'à la troisième faim, celle du joueur');
 });
@@ -92,9 +92,11 @@ const BRAS = [...goutte(52, 52), ...segment(56, 52, 76, 52), ...segment(56, 53, 
 const scenes = (o = {}, c = {}) => ({ corps: BRAS, etrangers: [], epingles: [], structures: [], gisements: [flocon(76, 52)], coeurs: [{ ...COEUR, faim: 4, ...c }], ...o });
 const affame = (o, c) => banc({ monde: scenes(o, c) });
 
-test('191 (a) : la proposition du [Cœur] dit que c\'est gratuit, affamé ou à court de sucre ; l\'aide de l\'ordre aussi, dans tous les lieux', () => {
-  assert.equal(net(TEXTES_PROPOSITIONS.coeur), 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit');
-  assert.equal(net(COEUR_PEU_DE_SUCRE), 'Peu de sucre arrive ici : rapproche ton cœur du flocon, c\'est gratuit');
+// (vu sur la vraie page, Premier contact, graine 2, tic 1 400 : « c'est gratuit », puis « 21 pas · 38 S, tu en as 5 » sur la fiche. Les pas ne coûtent rien tant qu'il a faim, 164 g ;
+// nourri par les veines de son bras dès le troisième pas, il paie les autres, 186 a. Forme d'avant, jamais mise en ligne : « c'est gratuit », « Ton cœur ici · gratuit »)
+test('191 (a), 164 (g) : la proposition du [Cœur] dit ce qui est gratuit, affamé ou à court de sucre : ses pas tant qu\'il a faim ; l\'aide de l\'ordre aussi, dans tous les lieux', () => {
+  assert.equal(net(TEXTES_PROPOSITIONS.coeur), 'Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu\'il a faim');
+  assert.equal(net(COEUR_PEU_DE_SUCRE), 'Peu de sucre arrive ici : rapproche ton cœur du flocon, gratuit tant qu\'il a faim');
   assert.equal(net(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }).texte), 'Cœur : touche une cellule éclairée de ton corps · 2 S par pas, gratuit s\'il a faim');
   for (const t of [TEXTES_PROPOSITIONS.coeur, COEUR_PEU_DE_SUCRE]) conforme(t);
   assert.equal(net(proposer(affame({}, { tresor: [0, 0, 0] }).vue, {}, { notions: TOUT }).texte), net(TEXTES_PROPOSITIONS.coeur));
@@ -111,11 +113,11 @@ test('191 (a) : l\'endroit où l\'envoyer : la cellule de ton corps la plus proc
   assert.ok(conseil(affame({ etrangers: segment(90, 48, 90, 56).map(([x, y]) => [x, y, 2]) }).vue) !== null, 'Azur plus loin');
 });
 
-test('191 (a) : [Cœur] armé, affamé : l\'endroit conseillé est marqué sur la carte, « Ton cœur ici · gratuit » ; sous la souris, la visée prend sa place ; nourri, rien ne se marque', () => {
+test('191 (a) : [Cœur] armé, affamé : l\'endroit conseillé est marqué sur la carte, « Ton cœur ici · gratuit tant qu\'il a faim » ; sous la souris, la visée prend sa place ; nourri, rien ne se marque', () => {
   const toile = b => scene(b.vue, b.etat(), b.camera, { mesurer: t => 7 * t.length, sortie: {} }), b = affame();
   assert.equal(toile(b).ordres.demande, null, 'au repos');
   assert.ok(b.ordre('coeur')); const c = conseil(b.vue), p = b.ecran([c.x, c.y]), o = toile(b).ordres;
-  assert.deepEqual([o.demande?.x, o.demande?.y, net(o.bulle?.texte ?? ''), o.bulle?.refus], [Math.round(p.x), Math.round(p.y), 'Ton cœur ici · gratuit', false]); conforme(o.bulle.texte);
+  assert.deepEqual([o.demande?.x, o.demande?.y, net(o.bulle?.texte ?? ''), o.bulle?.refus], [Math.round(p.x), Math.round(p.y), 'Ton cœur ici · gratuit tant qu\'il a faim', false]); conforme(o.bulle.texte);
   b.survol([60, 52]); assert.equal(net(toile(b).ordres.bulle.texte), 'Ton cœur ici', 'la visée');
   const n = affame({}, { faim: 0 }); assert.ok(n.ordre('coeur')); assert.deepEqual([toile(n).ordres.demande, toile(n).ordres.bulle], [null, null]);
 });
