@@ -25,7 +25,7 @@ export function installerPassage(monde) {
   monde.travail.passage = { ferme: new Uint8Array(N), chemin: new Int32Array(N), sommets: new Int32Array(COORDONNEES), ligne: new Int32Array(2 * N), sur: new Uint8Array(N), facteur: new Float64Array(4 * N) };
 }
 /** Les Appels vont-ils droit dans ce lieu ? */
-export function appelDroit(monde) { return monde.etatJ2.lieu.appelDroit === 1; }
+export function appelDroit(monde, org) { return org.id === 1 && monde.etatJ2.lieu.appelDroit === 1; }
 
 // la ligne droite de la cellule a à la cellule b, sans a : ses cases dans `sortie` dès `base`, `max` au plus ; rend leur nombre. La q-ième est l'arrondi de a + q·(b − a)/n sur chaque
 // axe, n le plus grand des deux écarts ; tenu par un reste entier
