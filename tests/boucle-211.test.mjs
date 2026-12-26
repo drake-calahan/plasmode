@@ -52,6 +52,12 @@ test('211-6 : le cas du joueur neuf : une cellule se détache avec la boucle ; l
   assert.deepEqual(loin[1], [`${MOT}. ${SUITE}`]);
 });
 
+test('211-6 : le scalpel l\'a coupée : sur sa plaie fraîche un Appel ne recoud rien, la ligne ne le conseille pas', () => {
+  // (mesuré, tools/sondes/boucles-211.mjs --recoudre : 24 boucles sur 27 recousues par un Appel, en moins d'une seconde le plus souvent ; les trois autres, coupées par le scalpel)
+  const r = creerRessenti(), v = lire(301, sans(CORPS, CASSE)); r.trame(lire(300, CORPS)); v.porteeLame[i(...CASSE)] |= F.PL_SOL_EN_PLAIE; r.trame(v);
+  const lignes = r.annonces().map(a => net(a.texte)); assert.deepEqual(lignes, [`${MOT}. Ton corps se tient encore, mais par un chemin plus long. Une plaie fraîche est là : rien n'y repousse encore.`]); conforme(lignes[0]);
+});
+
 test('211-6 : un pore dans un bras épais, ou un tour de moins de dix pas, n\'est pas une boucle : rien ne se dit', () => {
   const plein = [...goutte(52, 52), ...segment(55, 51, 70, 51), ...segment(55, 52, 70, 52), ...segment(55, 53, 70, 53)];
   assert.deepEqual(jouer([[300, plein], [301, sans(plein, [62, 52])], [302, sans(plein, [62, 52], [62, 51])]]).dit, RIEN, 'une cellule meurt dedans, puis au bord : le trou s\'ouvre');
