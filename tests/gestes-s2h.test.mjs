@@ -1,17 +1,20 @@
-// Sprint S1, lot S1-2, tâche S1-2h (décision 188 b du cahier du J3) : les reprises de la contre-épreuve de S1-2c3 à l'écran
+// Sprint S1, lot S1-2, tâche S1-2h (décision 188 b, c et e du cahier du J3) : les reprises de la contre-épreuve de S1-2c3 à l'écran
 // (docs/v2/s1/contre-s1-2c3.md, § 5).
 // - m1, le doigt sur une pierre entre ton corps et Azur (les portes de Premier contact) : la cellule de [Appel ici] se cherche depuis la cellule
 //   d'Azur que la Morsure vise, car aucun chemin ne part d'une pierre ; jamais une Morsure sans [Appel ici] (172 b, 1). Le ruban qui disait
-//   « Appel », aussi : la feuille des deux ordres s'ouvre. Avant : la Morsure s'ouvrait seule, l'Appel était refusé d'un « mur ».
-// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2c3.mjs (G14, G15).
+//   « Appel », aussi : la feuille des deux ordres s'ouvre. Avant : la Morsure s'ouvrait seule, l'Appel était refusé d'un « mur » ;
+// - m2, X20 : [Mordre] se propose dès que la Morsure demandée mordrait, même quand le corps touche Azur loin de l'endroit demandé (168 e) ;
+// - m2, X9, et 188 (e) : l'ordre des lignes, relier, cœur, tenir, route, d'abord.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2c3.mjs (G14 à G16, P23, P24).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR } from '../src/interface/lecteur-trame.js';
+import { JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { pointVise } from '../src/interface/camera.js';
 import { PORTEE_PEAU } from '../src/interface/visee.js';
+import { PROPOSITIONS, proposer } from '../src/interface/propositions.js';
 import { modeleHud, disposition } from '../src/interface/hud.js';
-import { banc, resume, TOUT, CORPS, DEPART } from './aides/ordres-s2c1.mjs';
-import { segment } from './aides/eveil-trame.mjs';
+import { banc, resume, TOUT, CORPS, DEPART, COEUR } from './aides/ordres-s2c1.mjs';
+import { goutte, segment } from './aides/eveil-trame.mjs';
 
 // ---------------------------------------------------------------- m1 : le doigt sur une pierre
 
@@ -52,4 +55,26 @@ test('188 (b) : [Appel ici] y pose l\'Appel sur une cellule libre, au bord de la
     const c = b.soumis[0]; assert.deepEqual([c.type, c.typeAppel, b.vue.proprio[c.y * b.vue.W + c.x]], ['appeler', 'etendue', PROPRIO_LIBRE]);
     assert.equal(Math.max(Math.abs(c.x - x), Math.abs(c.y - y)), 1, `(${c.x}, ${c.y}) touche (${x}, ${y})`);
   }
+});
+
+// ---------------------------------------------------------------- m2 : deux gardes des propositions
+
+const BRAS = [...goutte(52, 52), ...segment(56, 52, 76, 52), ...segment(56, 53, 76, 53)];
+const s1 = (...servies) => ({ ordres: Array.from({ length: 6 }, (_, k) => (k < servies.length ? [TYPES_EPINGLE.etendue, 0, servies[k]] : [])) });
+const appelEn = (numero, x, y) => ({ numero, x, y, t0: 100, type: TYPES_EPINGLE.etendue });
+
+test('contre-s1-2c3, m2 (X20) : [Mordre] se propose quand la Morsure demandée mordrait, même si le corps touche Azur à douze cellules de l\'endroit demandé', () => {
+  // le bras touche le bout du fil d'Azur ; l'endroit demandé est à l'autre bout : le couloir de la Morsure, qui suit le fil, passe par le contact
+  const b = banc({ monde: { corps: [...goutte(52, 52), ...segment(55, 52, 72, 52), ...segment(72, 53, 72, 56)], etrangers: segment(72, 57, 84, 57).map(([x, y]) => [x, y, 2]), epingles: [], structures: [] } });
+  const p = proposer(b.vue, { jusquici: { cible: 2, x: 84, y: 57 } }, { notions: TOUT });
+  assert.deepEqual([p?.id, p?.x, p?.y], ['mordre', 84, 57]);
+});
+
+test('188 (e), contre-s1-2c3, m2 (X9) : de deux causes vraies ensemble, celle qui coupe ou affame parle d\'abord : relier, cœur, tenir, route, d\'abord', () => {
+  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord']);
+  // un cœur affamé loin de son flocon, un Tronc en sursis entre eux, et deux Appels dont un seul est servi
+  const flocon = { numero: 4, x: 76, y: 52, reste: 200, resteInitial: 481 }, tronc = { numero: 7, t: 'tronc', cellules: segment(60, 52, 68, 52), sursis: true };
+  const b = banc({ monde: { corps: BRAS, etrangers: [], structures: [tronc], gisements: [flocon], coeurs: [{ ...COEUR, faim: 4 }], epingles: [appelEn(3, 60, 40), appelEn(9, 30, 60)], s1: s1(12, 0) } });
+  const dit = notions => proposer(b.vue, {}, { notions })?.id, sans = (...n) => TOUT.filter(q => !n.includes(q));
+  assert.deepEqual([dit(TOUT), dit(sans('deplacerCoeur')), dit(sans('deplacerCoeur', 'tenir'))], ['coeur', 'tenir', 'dabord'], 'les trois causes sont vraies');
 });

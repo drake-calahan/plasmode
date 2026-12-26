@@ -1,10 +1,11 @@
-// Sprint S1, lot S1-2, tâche S1-2h (décision 188 a du cahier du J3) : un Appel posé sur une odeur ne suit pas un flocon qui est sous une
+// Sprint S1, lot S1-2, tâche S1-2h (décision 188 a et c du cahier du J3) : un Appel posé sur une odeur ne suit pas un flocon qui est sous une
 // lampe. À La lampe, 161 (k) emmenait l'Appel posé au bord de l'odeur du flocon riche jusque sous la lampe annoncée (docs/v2/s1/contre-s1-2c3.md,
 // § 6, 1) : la leçon du lieu, attendre à côté, s'y perdait, et un bras partait où le joueur ne l'avait pas envoyé.
 // - sous une lampe qui brûle (un disque autour d'un flocon), annoncée ou allumée au tic où il se révèle : l'épingle reste où elle est, vers le
 //   sol, et rien ne dit qu'elle a suivi ; la cible qui attend la fin d'un verrou de même ; la lampe éteinte ne compte plus ;
 // - ailleurs, rien ne change (tests/odeur-s2c3.test.mjs), ni dans un lieu dont la lampe n'a pas de place à l'écran (Le dédale, Carmin : deux octants) ;
-// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2c3.mjs (O9 à O12).
+// - contre-s1-2c3, m2 : X13, X22 et X23, trois gardes de 161 (k) sans essai.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2c3.mjs (O9 à O15).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { soumettre, avancer as unTic } from '../src/logique/monde.js';
@@ -107,4 +108,29 @@ test('188 (a) : La lampe, graine 11 (contre-s1-2c3, § 6, 1) : le flocon riche s
   const t = tache(M, 4), [riche] = lus[0].avant.filter(([, x, y, type]) => type === EXPLORER && (x - t.cx) ** 2 + (y - t.cy) ** 2 <= t.rayon ** 2);
   assert.ok(riche !== undefined, 'un Appel est posé sur l\'odeur du flocon riche');
   assert.deepEqual(lus[0].apres.find(e => e[0] === riche[0]), riche, 'il n\'a pas bougé');
+});
+
+// ---------------------------------------------------------------- contre-s1-2c3, m2 : trois gardes de 161 (k)
+
+test('contre-s1-2c3, m2 (X13) : au tic où l\'Appel suit le flocon, le corps pousse vers sa nouvelle place, pas vers l\'ancienne', () => {
+  const s = scene({ gisements: SEUL }), { monde: m, org } = s;
+  s.poser(...aCote(s, 0)); s.pousser(); assert.deepEqual(suivies(m), [[1, s.nums[0]]]);
+  const pose = org.attrait.slice(); INTENTION.recalculerAttrait(m, org);
+  assert.deepEqual(pose, org.attrait.slice(), 'l\'attrait est celui de l\'épingle d\'après');
+  const [, x, y] = epingles(org)[0]; assert.equal(pose.indexOf(Math.max(...pose)), y * m.L + x, 'son sommet est sur le flocon');
+});
+
+test('contre-s1-2c3, m2 (X22) : un flocon qui n\'a montré aucune odeur (`sansTache`) ne se suit pas : l\'écran n\'en avait rien dit', () => {
+  const s = scene({ gisements: SEUL }), { monde: m, org } = s, [x, y] = aCote(s, 0);
+  m.etatJ2.sansTache[s.nums[0]] = 1; org.P.gExploratrice = org.P.gExploratrice || 1;
+  s.poser(x, y); poser(m, org, rect(18, 24, 25, 24)); m.elu[24 * m.L + 25] = 1; avancer(m, 1);   // une exploratrice à onze cellules le révèle (décision 63 b)
+  assert.equal(s.revele(0), true); assert.deepEqual([epingles(org), suivies(m)], [[[1, x, y, EXPLORER]], []]);
+});
+
+test('contre-s1-2c3, m2 (X23) : deux cibles attendent la fin de leur verrou sur la même odeur : une seule suit le flocon', () => {
+  const s = scene({ gisements: SEUL }), { monde: m, org } = s, t = s.tache(0), but = [[t.cx, t.cy - 5], [t.cx, t.cy + 5]];
+  s.poser(20, 40); s.poser(20, 10);
+  but.forEach(([x, y], k) => soumettre(m, { type: 'remplacer', org: 1, epingle: k + 1, x, y })); avancer(m, 1);
+  const J = org.etat.jetons.filter(v => v.etat === VERROUILLE); assert.deepEqual(J.map(j => [j.x, j.y, j.type]), but.map(b => [...b, EXPLORER]));
+  s.pousser(); assert.deepEqual(J.map(j => j.type), [PRENDRE, EXPLORER]); assert.deepEqual(suivies(m), [[0, s.nums[0]]]);
 });
