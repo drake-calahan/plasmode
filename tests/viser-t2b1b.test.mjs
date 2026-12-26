@@ -88,6 +88,16 @@ test('T2b-1b, 1 : hors d\'un flocon et d\'une odeur, un reste gris se vise encor
   }
 });
 
+test('T2b-1b, 1 : Azur à ta merci, tout ce qui est à elle ouvre sa feuille, un reste gris sur un flocon aussi ; la merci finie, ou celle d\'une autre, non', () => {
+  // (relevé de la sonde J2-36 à l'écran, graines 10, 13, 58 et 71 : le doigt posé sur sa masse la plus épaisse, grise à 51 cellules sur 83, posait un Appel, et la merci passait)
+  const cells = CORPS.length, j2 = (ligne) => ({ ...codeAzur(cells, FIL.length, { merci: true }), mercisCicatrices: [ligne] });
+  for (const [genre, echelle, taille] of TAILLES) for (const [ligne, voulu] of [[[2, 0, 480, 1], 'azur'], [[2, 0, 300, 1], 'appel'], [[2, 0, 480, 3], 'appel'], [[3, 0, 480, 1], 'appel']]) {
+    const b = doigt(monde({ j2: j2(ligne) }), { genre, camera: cam(echelle), taille }); let n = 0;
+    for (let x = 76.8; x <= 79.2; x += 0.6) { n++; assert.equal(effet(b.toucher(b.ecran(x - 0.5, 39.5))), voulu, `${genre} × ${echelle}, ${ligne}, ${x.toFixed(1)}`); }
+    assert.ok(n > 3);
+  }
+});
+
 test('T2b-1b, 1 : ton corps et un reste gris sous le doigt, sur un flocon : l\'Appel part sans question ; vif, le doute se demande encore (172 b)', () => {
   const corps = [...CORPS, ...segment(60, 52, 75, 37)];
   for (const reste of [true, false]) {
