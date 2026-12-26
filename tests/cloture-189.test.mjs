@@ -2,10 +2,11 @@
 // - l'aide du [Cœur] disait « gratuit s'il a faim » partout ; à La lampe, un cœur ne marche jamais de lui-même et chacun de ses pas se paie ;
 // - hors de portée, une Morsure disait « Trop loin pour mordre » avant que l'aperçu ait calculé, puis « Ton corps y arrive : elle mordra d'ici 15 s » ; et la
 //   question « Remplacer quelle épingle ? », qui vient avant tout aperçu, le disait sans jamais le savoir ;
+// - le cap d'une avancée (textes des structures) se disait « nord-est » ; l'écran dit « vers le haut à droite » depuis la décision 186 e.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs, série Q.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { creerPartie, mondeDe } from '../src/jeu/partie.js';
 import { pasGratuit } from '../src/logique/coeur.js';
 import { COMMANDES } from '../src/logique/commandes.js';
@@ -13,6 +14,9 @@ import { casesBarre } from '../src/interface/ordres.js';
 import { aideOrdre } from '../src/interface/textes/ordres.js';
 import { creerHud, disposition, modeleHud, questionDe } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { decrire } from '../src/interface/textes/structures.js';
+import { direction } from '../src/interface/textes/ressenti.js';
+import { CAPS } from '../src/logique/structures/index.js';
 import { lireLieu } from './aides/s1.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
 import { banc, TOUT } from './aides/ordres-s2c1.mjs';
@@ -87,4 +91,22 @@ test('189 (a) : la question « Remplacer quelle épingle ? » vient avant tout a
   assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère dans 1 pouls'); conforme('Ton corps ne la touche pas ici');
   assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère dans 1 pouls');
   assert.equal(dite(DELIE, 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 1 pouls');
+});
+
+// ---------------------------------------------------------------- les directions, comme partout ailleurs
+
+test('189 (a), 186 (e) : le cap d\'une avancée se dit « vers le haut à droite », avec les mots de toutes les directions ; aucun point cardinal dans les textes', () => {
+  const pas = { N: [0, -1], S: [0, 1], E: [1, 0], O: [-1, 0] }, vus = CAPS.filter(c => c !== '');
+  assert.equal(vus.length, 8);
+  for (const cap of vus) {
+    const [dx, dy] = [...cap].reduce(([x, y], c) => [x + pas[c][0], y + pas[c][1]], [0, 0]), t = decrire('avancee', 'avancee', { taille: 7, rythme: 1.25, cap });
+    assert.equal(t, `7 cellules jeunes, 1,3 par seconde, vers ${direction(dx, dy)}`, cap); conforme(t);
+  }
+  assert.equal(decrire('avancee', 'avancee', { taille: 7, rythme: 1.25, cap: '' }), '7 cellules jeunes, 1,3 par seconde');
+  // les textes, sans leurs commentaires : plus un seul point cardinal
+  const dossier = new URL('../src/interface/textes/', import.meta.url);
+  for (const f of readdirSync(dossier)) {
+    const code = readFileSync(new URL(f, dossier), 'utf8').replace(/\/\*[^]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/;\s*\/\/.*$/gm, ';');
+    assert.doesNotMatch(code, /(?<![\p{L}-])(nord|sud|ouest)(?!\p{L})|(vers|de|à) l\\?['’]est(?!\p{L})/iu, f);
+  }
 });
