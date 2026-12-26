@@ -17,6 +17,7 @@ import { lancerFantome, avancerFantome, ecrireFantome } from '../src/jeu/fantome
 import { creerLecteur, AA_CODE, AA_K1, AA_X, COMMANDES } from '../src/interface/lecteur-trame.js';
 import { brancheMorte } from '../src/interface/branche.js';
 import { lireLieu, petiteScene, poser, coeurEn } from './aides/s1.mjs';
+import { feuilleBranche } from '../src/interface/textes/ordres.js';
 import { modeleHud, disposition, texteFantome, creerHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerDocument, role } from './aides/dom.mjs';
@@ -165,6 +166,13 @@ test('T2b-1b, 5 : le rang ne règle que l\'ordre des morts — au bout du bras c
   m.appels.fonteRendre(m); L.forEach((i, k) => assert.ok(Math.abs(m.m[i] - m0[k] * (1 - m.dt / 6)) < 1e-12, `rang ${m.rendue[i]}`));
   const bout = L.reduce((a, i) => (m.rendue[i] > m.rendue[a] ? i : a)), r = m.rendue[bout], cu = s.org.etat.cumul; m.m[bout] = 0.08; const r0 = cu.recycle[0], t = c0 * 0.08 + m.mtEcart[0][bout];
   assert.ok(r > 15); etape(m, 'morts'); etape(m, 'enterrer'); assert.equal(m.proprio[bout], 0); assert.ok(Math.abs(cu.recycle[0] - r0 - 0.8 * t) < 1e-12, `rang ${r} : ${(cu.recycle[0] - r0) / t}`);
+});
+
+test('T2b-1b, 5 : la feuille dit aussi ce que devient le bras laissé, et c\'est vrai du sien : il s\'amincit seul', () => {
+  // (sonde branche-t2b1b.mjs, `laisse` : 56 bras sur 58 plus minces au bout de 720 tics sans un ordre ; les deux autres venaient de naître : « le plus souvent »)
+  assert.match(net(feuilleBranche(26).pourquoi.join(' ')), / Laissé, il s'amincit seul, le plus souvent\.$/); conforme(feuilleBranche(26).pourquoi.join(' '));
+  const P = partie31(4140), M = mondeDe(P), bras = brancheMorte(vueDe(P), 28, 61), masse = () => bras.reduce((t, i) => t + (M.proprio[i] === 1 ? M.m[i] : 0), 0), vu = [masse()];
+  for (let k = 1; k <= 720; k++) { avancerPartie(P, 1); evenements(P); if (k % 240 === 0) vu.push(masse()); } assert.ok(vu.every((x, k) => k === 0 || x < vu[k - 1]) && vu[3] < 0.6 * vu[0], `${vu}`);
 });
 
 test('T2b-1b, 5 : un corps où rien ne sert ne rentre pas son cœur ni ce qui le touche', () => {
