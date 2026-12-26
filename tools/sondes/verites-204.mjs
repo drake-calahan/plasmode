@@ -73,7 +73,7 @@ export function verites(plan, graine, tic, suite = 200) {
         // ce que la règle promet à ce tic, si rien ne change : les pas de contact (un par seconde) avant que la cellule la plus pressée tombe, de chaque côté
         const D = m.travail.cDm, promet = S => { let k = Infinity; for (const i of S) if (D[i] > 0) k = Math.min(k, Math.ceil(m.m[i] / D[i])); return k === Infinity ? null : k; }; R.promis = { toi: promet(C.toi), azur: promet(C.azur) }; R.pouls = { toi: Math.min(...[...C.toi].map(i => m.contactN[i] || 255)), azur: Math.min(...[...C.azur].map(i => m.contactN[i] || 255)) };
         R.coupe = tele.length ? { dans: Math.min(...tele.map(k => k.tEffet)) - t, x: tele[0].x, y: tele[0].y } : null;
-        R.morceaux = miens.filter(p => p.n >= 3).map(({ n, coeur, centre }) => ({ n, relie: coeur, centre })); R.restes = siens.filter(p => !p.coeur && p.n >= 2).map(({ n, centre }) => ({ n, centre }));
+        R.morceaux = miens.filter(p => p.n >= 3).map(({ n, coeur, second, centre }) => ({ n, relie: coeur, second: second && !coeur, centre })); R.restes = siens.filter(p => !p.coeur && p.n >= 2).map(({ n, centre }) => ({ n, centre }));
         R.flocons = m.etat.gisements.filter(Boolean).map(g => ({ x: g.x, y: g.y, reste: Math.round(g.reste), vide: !(g.reste > 0) })); R.coeurs = E.coeurs.filter(c => c.cellule >= 0).map(c => ({ ou: xy(m, c.cellule), faim: c.faim, repu: c.repu[0], tresor: Math.round(c.tresor[0] * 10) / 10, provisoire: c.provisoire }));
         R.azur = coeursAzur(m).map(i => xy(m, i));
         // `reste` : ta Morsure s'éteint dans tant de tics si elle ne touche rien d'ici là (intention.js, sa règle : depuis son dernier contact)
@@ -107,7 +107,8 @@ export function reponses(v) {
   // 4, un bras coupé ou relié depuis un pouls, et sans second cœur (il ne serait ni l'un ni l'autre) : a, coupé de ton cœur ; b, bloqué, par Azur, un mur, une plaie, ou usé au contact ; c, il attend ; d, il avance
   const etat = b => (b.cause === 'coupé' ? 'a' : b.cause === 'barré' || b.cause === 'plaie' || (b.touche && b.gagne <= 0) ? 'b' : b.gagne <= 0 ? 'c' : 'd'), A = v.bras.filter(b => b.type <= 2 && b.tete !== null && b.cause !== 'arrivé' && b.depuis >= PASSE && !b.second).sort((a, b) => etat(a).localeCompare(etat(b)));
   if (A.length) Q.push({ q: 4, repere: 'B', ou: [A[0].x, A[0].y], dit: etat(A[0]), epingle: A[0].n });
-  const rang = v.graine % 2, P = v.morceaux[Math.min(rang, v.morceaux.length - 1)]; Q.push({ q: 5, repere: 'C', ou: P.centre, dit: P.relie ? 'oui' : 'non' });
+  // 5 : une part de ton corps, jamais celle d'un second cœur, qui n'est ni reliée ni perdue
+  const rang = v.graine % 2, parts = v.morceaux.filter(p => !p.second), P = parts[Math.min(rang, parts.length - 1)]; if (P) Q.push({ q: 5, repere: 'C', ou: P.centre, dit: P.relie ? 'oui' : 'non' });
   const vides = v.flocons.filter(f => f.vide), pleins = v.flocons.filter(f => f.reste > 100), f = (rang === 0 ? vides[0] ?? pleins[0] : pleins[0]) ?? v.flocons[0]; Q.push({ q: 6, repere: 'D', ou: [f.x, f.y], dit: f.vide ? 'oui' : 'non' });
   const h = v.coeurs.filter(k => k.provisoire !== 1)[0] ?? v.coeurs[0]; if (h) Q.push({ q: 7, ou: h.ou, dit: h.repu === 1 ? 'oui' : 'non' });
   // 8 : le cœur d'Azur, entre d'autres lieux où l'on se bat, dans un ordre tiré de la graine

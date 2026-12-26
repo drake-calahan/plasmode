@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { noter, resume, mesurer } from '../tools/sondes/fleche-208.mjs';
 import { verites, reponses } from '../tools/sondes/verites-204.mjs';
@@ -36,7 +37,16 @@ test('204-3, verites-204 : le monde d\'un instant, et les questions qu\'il tranc
 test('204-3 : deux camps qui perdent à moins d\'une seconde l\'un de l\'autre, ou un bras à un second cœur, ne sont pas une question', () => {
   const V = { graine: 2, combats: [{ ou: [50, 50], n: 4, toi: 20, azur: 25 }], bras: [{ n: 1, type: 1, x: 60, y: 60, tete: [55, 55], cause: 'coupé', depuis: 60, second: true, touche: false, gagne: 0, reste: null }], coupe: null, morceaux: [{ n: 9, relie: true, centre: [40, 40] }], restes: [], flocons: [{ x: 1, y: 1, reste: 200, vide: false }], coeurs: [], azur: [] };
   assert.deepEqual(reponses(V).map(o => o.q), [2, 3, 5, 6, 9]);
+  assert.deepEqual(reponses({ ...V, morceaux: [{ n: 20, relie: false, second: true, centre: [30, 30] }, ...V.morceaux] }).find(o => o.q === 5), { q: 5, repere: 'C', ou: [40, 40], dit: 'oui' });
   const bras = o => reponses({ ...V, combats: [{ ...V.combats[0], azur: 40 }], bras: [{ ...V.bras[0], second: false, ...o }] }).find(o => o.q === 4)?.dit;
   assert.equal(reponses({ ...V, combats: [{ ...V.combats[0], azur: 40 }] })[0].dit, 'toi');
   assert.deepEqual([bras({}), bras({ cause: 'barré' }), bras({ cause: 'libre', touche: true }), bras({ cause: 'libre' }), bras({ cause: 'libre', gagne: 2 }), bras({ cause: 'arrivé' }), bras({ depuis: 59 })], ['a', 'b', 'b', 'c', 'd', undefined, undefined]);
+});
+
+test('204 (d), relu dans les relevés : les nombres du rapport, avant et maintenant, aux trois tailles ; les sauts de 206 (f) et les bras sans cause de 208', () => {
+  const lire = n => JSON.parse(readFileSync(new URL(`../docs/v2/s1/releves/t2b4-${n}.json`, import.meta.url), 'utf8')), C = lire('carte'), de = (L, f) => L.map(f);
+  assert.deepEqual(de(C.avant, t => [t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[62.8, 33.6, 7, 42], [62.8, 33.1, 0, 56.3], [79, 60.6, 0, 80.6]]);
+  assert.deepEqual(de(C.maintenant, t => [t.parties, t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[160, 100, 100, 0, 99.6], [160, 100, 100, 0, 99.7], [160, 100, 100, 0, 99.8]]);
+  const S = lire('signes'); assert.deepEqual(Object.values(S.tailles).map(t => [t.sauts.mediane, t.pres]), [[2, 0], [2, 0], [2, 0]]); assert.deepEqual([S.bras.part, S.bras.cas, S.cas.length], [0.6, 63, 63]); assert.deepEqual(S.passages, { tous: 76, dits: 76 });
+  const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 246 && M.every(m => m.prise && !m.invalide));
 });
