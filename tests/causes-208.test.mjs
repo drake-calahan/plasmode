@@ -61,6 +61,11 @@ test('208 : au contact, où la tête meurt, repousse et est barrée d\'un tic à
   for (let k = 0; k < 12; k++, tic++) { r.trame(lire({ tic, etrangers: k % 3 === 0 ? [] : BARRE })); vus.push(cause()); } assert.deepEqual([...new Set(vus)], ['rivale']);
   for (let k = 0; k < 90; k++, tic++) r.trame(lire({ tic })); assert.equal(cause(), 'sucre', 'la plus fréquente des huit dernières secondes');
 });
+test('208, 187 a : du sucre à une épingle mieux placée, le remède est le même : sur la carte, le mot écrit garde son pouls au lieu de changer dès qu\'il a été lu', () => {
+  const r = creerRessenti(), mot = () => r.modele.arrets[0]?.cause ?? null, L = [], ecrit = 300 + 100;
+  for (let tic = 300; tic <= ecrit + 70; tic++) { const seul = tic <= ecrit + 5; r.trame(lire({ tic, ...(seul ? {} : { epingles: [APPEL, AUTRE], ordres: [ordre(), ordre({ servie: 40 })] }) })); L.push([tic - ecrit, mot()]); }
+  const a = d => L.find(([t]) => t === d)[1]; assert.deepEqual([a(-1), a(0), a(30), a(59)], [null, 'sucre', 'sucre', 'sucre']); assert.equal(a(70), 'dabord');
+});
 test('208 : la page donne au panneau les causes que le ressenti a lues', () => {
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /arrets: ressenti\.modele\.arrets, causes: ressenti\.modele\.causes,/);
   const v = lire(), r = creerRessenti(); r.trame(v);
