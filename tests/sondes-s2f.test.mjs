@@ -1,0 +1,58 @@
+// Tâche S1-2f (docs/v2/s1/lot-s1-2f.md) : les fumées de ses sondes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as DUREE from '../tools/sondes/duree-coeur-186.mjs';
+import * as ARRIVE from '../tools/sondes/morsure-arrive-186.mjs';
+import { releverAzur } from '../tools/sondes/ordres-azur.mjs';
+
+const lire = f => readFileSync(new URL(f, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+
+test('fumée : tools/sondes/duree-coeur-186.mjs (critère 186-1) — à La lampe, graine 1, l\'aperçu annonce le temps que son cœur met ; le résumé ne compte juste qu\'une durée annoncée et tenue à 20 % près', () => {
+  const o = DUREE.mesurerDeplacement('lampe', 1);
+  assert.deepEqual([o.lieu, o.graine, o.pas, o.annonce, o.vecu, o.fin, o.juste], ['lampe', 1, 12, 629, 629, 'arrivé', true]);
+  const l = [o, { ...o, vecu: 900, juste: false }, { ...o, annonce: -1, juste: false, fin: 'arrêté' }];
+  assert.deepEqual(DUREE.resumer(l, 'lampe'), { resume: true, lieu: 'lampe', dates: 2, justes: 1, sansDuree: 1, sansDureeArrives: 0 });
+});
+test('fumée : tools/sondes/morsure-arrive-186.mjs (critère 186-2) — Premier contact, graine 23 : « elle mordra d\'ici 15 s » dit au tic 960, et elle mord ; le résumé compte à part ce que « Trop loin » dit à tort', () => {
+  const l = ARRIVE.horsDePortee(23, { points: 1, fin: 1000 }), p = l.find(o => o.dit === 'arrive');
+  assert.equal(p?.tic, 960); assert.ok(p.annonce >= 0.3 && p.S > 0, JSON.stringify(p));
+  const r = ARRIVE.resumer([p, { ...p, S: 0 }, { ...p, dit: 'loin', S: 1 }, { ...p, dit: 'loin', S: 0 }]);
+  assert.deepEqual([r.promesses, r.tenues, r.loin, r.loinQuiMordent], [2, 1, 2, 1]);
+});
+// Sur les sources d'aujourd'hui, avec un journal vide, la sonde note ce qu'Azur ordonne : une partie sans joueur, assez pour lire ses Appels et ses empreintes
+test('fumée : tools/sondes/ordres-azur.mjs (186 i) note ce qu\'Azur ordonne à l\'étape des rivales et une empreinte tous les dix tics ; deux relevés de la même partie sont les mêmes', async () => {
+  const racine = fileURLToPath(new URL('..', import.meta.url)), d = { lieu: 'contact', graine: 21, fin: 600, ordres: [] };
+  const a = await releverAzur(racine, d), b = await releverAzur(racine, d);
+  assert.equal(a.empreintes.length, 60); assert.ok(a.azur.some(([, acte]) => acte.type === 'appeler' && acte.org === undefined), 'aucun Appel d\'Azur noté');
+  assert.deepEqual([b.azur, b.empreintes], [a.azur, a.empreintes]);
+});
+test('fumée : tools/sondes/mutations-s2f.mjs porte la durée (A), la marche ordonnée (B), la Morsure qui arrive (C), les mots (D), la dernière cause (E), les petites choses (F) et la réunion (R) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
+  const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+  const r = noeud(['tools/sondes/mutations-s2f.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
+  const ids = [...suite('A', 8), ...suite('B', 8), ...suite('C', 4), ...suite('D', 4), ...suite('E', 4), ...suite('F', 9), ...suite('R', 5)];
+  assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-s2f.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+  const releve = lire('../docs/v2/s1/releves/s2f-mutations.jsonl');
+  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set(ids));
+});
+// (186 g) 163-1 comptait les Morsures : sous 172 (b), un glisser douteux ouvre une feuille, et 96, 98, 93 Morsures sur 100 disaient l'écran en faute là où il demandait
+test('186-3, fumée de viser-163.mjs, VISER=points : un glisser relâché sur la peau d\'Azur tient s\'il donne ce que le ruban disait, ou la feuille des deux ordres ; un Appel, posé ou demandé, ne tient jamais', async () => {
+  const { glisserTient } = await import('../tools/sondes/viser-163.mjs'), g = (ruban, fait, doute = false) => ({ ruban, fait, doute });
+  assert.equal(typeof glisserTient, 'function', 'viser-163.mjs : glisserTient, pas encore');
+  assert.deepEqual([glisserTient(g('morsure', 'morsure')), glisserTient(g('morsure', 'azur', true)), glisserTient(g('appel', 'azur', true))], [true, true, true]);
+  assert.equal(glisserTient(g('morsure', 'azur')), false, 'une feuille d\'Azur sans les deux ordres'); assert.equal(glisserTient(g('morsure', 'appel')), false);
+  assert.deepEqual([glisserTient(g('appel', 'appel')), glisserTient(g('appel', 'appel demandé'))], [false, false], 'le ruban le disait, mais jamais un Appel');
+  assert.equal(glisserTient(g('appel', 'morsure')), false, 'le ruban disait Appel'); assert.equal(glisserTient(g(null, 'rien')), false);
+  assert.match(readFileSync(new URL('../tools/sondes/viser-163.mjs', import.meta.url), 'utf8'), /tenus, appelsBleu, morsures: bilan\.bleu\.glisser\.morsure/, 'le résumé les compte');
+});
+// les chiffres du rapport (186-1, 186-2) sont ceux des relevés gardés, une seule mesure, graines 61 à 90
+test('186-1 et 186-2 : les relevés du jugement, graines 61 à 90 — trente déplacements dans trois lieux ; quarante promesses de Morsure au moins ; leurs résumés se refont d\'après leurs lignes', () => {
+  const c = lire('../docs/v2/s1/releves/s2f-duree-coeur.jsonl').filter(o => !o.resume), m = lire('../docs/v2/s1/releves/s2f-morsures.jsonl').filter(o => !o.resume);
+  assert.ok([...c, ...m].every(o => o.graine >= 61 && o.graine <= 90));
+  const C = DUREE.resumer(c), M = ARRIVE.resumer(m); assert.equal(C.dates, 30); assert.deepEqual(new Set(c.map(o => o.lieu)), new Set(DUREE.LIEUX_COEUR));
+  assert.ok(M.promesses >= 40, `${M.promesses} promesses`);
+});
