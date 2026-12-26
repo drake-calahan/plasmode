@@ -103,10 +103,10 @@ const MUTATIONS = [
   ['P16', '[Cœur] se propose à un cœur qui marche déjà', PR, 'pas[r] = places[r] === undefined ? -Infinity : tic;', 'pas[r] = -Infinity;', propose],
   ['P17', '[Cœur] se propose à celui dont l\'ordre vient de partir', PR, 'if (etat.arme === \'coeur\' || etat.fantome) vise = tic;', '', propose],
   ['P18', 'au portrait, la proposition ne se voit pas', HU, 'm.bulle = bulle && (d.u1 === true || d.portrait || proposition) ?', 'm.bulle = bulle && d.u1 === true ?', propose],
-  ['P19', 'au portrait, sa bulle couvre le disque', HU, 'if (d.portrait && pire > 0) {', 'if (false) {', propose],
+  ['P19', 'au portrait, sa bulle couvre le disque', HU, '\'moins\', \'pouls\', \'lame\', \'barre\', \'carnetPage\']', '\'moins\', \'lame\', \'barre\', \'carnetPage\']', propose],
   ['P20', 'au portrait, elle n\'attend pas la première rencontre qui s\'y montre', 'src/jeu/principal.js', 'contexte.rencontre = rencontres !== null && rencontres.montree();', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', propose],
-  ['P21', 'la fenêtre change de taille : la bulle garde sa place d\'avant', HU, ' && o.largeur === L && o.hauteur === H, x0 = o.x', ', x0 = o.x', propose],
-  ['P22', 'au portrait trapu, elle se pose plus bas que l\'écran', HU, 'couvre = y + h <= H - marge ? couvertureBulle(', 'couvre = true ? couvertureBulle(', propose],
+  ['P21', 'la fenêtre change de taille : la bulle garde sa place d\'avant', HU, ' && o.largeur === L && o.hauteur === H;   // (S1-2c3)', ';   // (S1-2c3)', propose],
+  // (T2b-4, décision 208 b 4) P22, « au portrait trapu, elle se pose plus bas que l'écran », est retirée : elle est à la ligne du bas, ou plus haut
   // (S1-2h, 188 c et e) deux gardes sans essai (contre-s1-2c3, m2 : X20, X9)
   ['P23', '[Mordre] ne se propose que si le corps est près de l\'endroit demandé (X20)', 'src/interface/portee-morsure.js', 'return i >= 0 && defautPortee(', 'return i >= 0 && vue.proprio.some((p, k) => p === JOUEUR && Math.max(Math.abs(k % vue.W - demande.x), Math.abs(Math.floor(k / vue.W) - demande.y)) <= RAYON_DEMANDE + 2) && defautPortee(', gestes2],
   ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n", gestes2],

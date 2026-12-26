@@ -91,7 +91,7 @@ const MUTATIONS = [
   ['I3', 'son épingle levée, elle reste', RC, "if (id === 'epingle' && !pousse) fin = true;", '', neuf],
   ['I4', 'à son jalon, la bulle d\'une Route s\'en va', RC, 'P[b + EP_TYPE] !== TYPES_EPINGLE.route && vue.proprio', 'vue.proprio', neuf],
   ['I5', 'en attente, elle vient encore après l\'arrivée', RC, 'if (!pousse) attente &= ~(1 << K.epingle);', '', neuf],
-  ['I6', 'au téléphone, son trait traverse [Pause]', HU, 'if (d.portrait) couperTrait(t, P);', '', neuf],
+  // (T2b-4, décision 208 b 4) I6, « au téléphone, son trait traverse [Pause] », est retirée : une bulle n'a plus de trait
   ['I7', 'Entrée répond « Rien n\'est visé » à une Route posée', CT, 'if (r < 0 && jalons.length > 0 && pointsDe(arme)?.envoi) { envoyer(); return; }', '', neuf],
 ];
 

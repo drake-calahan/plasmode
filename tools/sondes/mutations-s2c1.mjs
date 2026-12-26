@@ -86,7 +86,7 @@ const MUTATIONS = [
   ['B1', 'la bulle « Cœur repu » reste au jalon passé', RC, 'if (p >= 0) { a.numero = E[p + EP_NUMERO];', 'if (p >= 0 && libre(K.repu)) { a.numero = E[p + EP_NUMERO];', bulle],
   ['B2', 'la bulle « Cœur repu » saute d\'une épingle à l\'autre', RC, '(p >= 0 && n !== a.numero)', 'p >= 0', bulle],
   // P : la page
-  ['P1', 'la ligne du carnet parle pendant un ordre', PR, 'dite = vise ? null : carnet.ligne()', 'dite = carnet.ligne()', ecran],
+  ['P1', 'la ligne du carnet parle pendant un ordre', PR, 'ligne = vise ? null : dite;', 'ligne = dite;', ecran],
   ['P2', 'la bulle de première rencontre s\'use pendant un ordre', PR, 'e.pause || ordreEnCours(e)', 'e.pause', ecran],
   // Les corrections après la contre-épreuve (docs/v2/s1/contre-s1-2c1.md)
   // F : D1 et m1, ce que « d'abord » fera, et l'Appel déjà parti
