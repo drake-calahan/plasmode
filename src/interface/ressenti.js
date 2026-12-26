@@ -24,7 +24,7 @@ import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, MORSURE_PRISE, MORSURE_SANS_CIBLE, ODEUR_SUIVIE, LIGNE_ODEUR, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ODEUR_SUIVIE, LIGNE_ODEUR, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE,
 } from './textes/ressenti.js';
 import { creerGain } from './gain.js';
 import { creerSeconds, DUREE_NOMME } from './seconds.js';
@@ -482,7 +482,7 @@ export function creerRessenti() {
       annonces = [];
       if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = ticSecond = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic, reprise = dernierTic < 0 || vue.tic < dernierTic;
-      if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: o.prise ? MORSURE_PRISE : MORSURE_SANS_CIBLE, age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); }
+      if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: (o.prise ? morsurePrise : morsureSansCible)(o.n), age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); }
       if (reprise) { reprendreSorts(vue); if (ticSecond < 0) ticSecond = vue.tic; }   // (203 d) une partie reprise nomme d'abord ses seconds cœurs
       finsRivales(vue, neuve);
       while (modele.sorts.length > 0 && modele.sorts[0].tEffet <= vue.tic) modele.sorts.shift();

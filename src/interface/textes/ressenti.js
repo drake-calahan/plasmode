@@ -397,9 +397,9 @@ export const phraseReste = (souche, use = true) => `Reste ${deSouche(nomSouche(s
 export const annonceTombee = (genre, souche, issue) => !ANNONCES[genre] ? null : issue === 'paree' ? `${ANNONCES[genre][0]} ${deSouche(nomSouche(souche))} parée`
   : issue === 'loin' && genre === GENRES_INTENTION.coupeEtrangere ? `Pas de coupe : ${nomSouche(souche)} n'est plus assez près` : `${nomSouche(souche)} n'a pas ${ANNONCES[genre][1]}`;
 const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: ['Morsure', 'mordu'], [GENRES_INTENTION.poussee]: ['Poussée', 'poussé'], [GENRES_INTENTION.coupeEtrangere]: ['Coupe', 'coupé'] });
-/** (Décision 203 d, 203-4) Une Morsure du joueur dont la cible n'est plus là : elle a cédé sous ta force, ou elle est partie autrement. Son Appel est libre dans les deux cas. */
-export const MORSURE_PRISE = I('Ta Morsure a pris : ton Appel est rendu');
-export const MORSURE_SANS_CIBLE = I('Plus de cible ici : ton Appel est rendu');
+/** (Décision 203 d, 203-4) Une Morsure du joueur dont la cible n'est plus là : elle a cédé sous ta force, ou elle est partie autrement. Son Appel est libre dans les deux cas. `n` : combien finissent ensemble. */
+export const morsurePrise = n => (n > 1 ? `Tes ${n} Morsures ont pris : ${n} Appels rendus` : 'Ta Morsure a pris : ton Appel est rendu');
+export const morsureSansCible = n => `Plus de cible ici : ${n > 1 ? `${n} Appels rendus` : 'ton Appel est rendu'}`;
 /** (décision 161 k) L'Appel posé sur une odeur devient un Appel sur le flocon qui se révèle : l'étiquette, à ce flocon, et la ligne du carnet. */
 export const ODEUR_SUIVIE = I('L\'odeur menait ici : ton Appel prend ce flocon');
 export const LIGNE_ODEUR = I('L\'odeur que suivait ton Appel s\'est montrée : il va maintenant à ce flocon.');

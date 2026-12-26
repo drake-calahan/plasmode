@@ -31,7 +31,11 @@ export function mesurerMordues(plan, graine) {
     }
   }, voir: v => {
     const m = mondeDe(P0); J.voir(v, m); r.trame(v);
-    for (const q of r.modele.parees) if (q.prise !== undefined && q.t0 === v.tic) { const s = finies.find(s => s.x === q.x && s.y === q.y && v.tic - s.finie <= 1 && s.fin === 'cible' && (s.mort === 'contacts') === q.prise); if (s === undefined) faux.push([v.tic, q.x, q.y, q.texte]); else s.dit = q.texte.replaceAll('\u00a0', ' '); }
+    for (const q of r.modele.parees) if (q.prise !== undefined && q.t0 === v.tic) {
+      // une phrase pour toutes celles qui finissent là au même pouls : leur nombre se compte ici, dans le monde
+      const texte = q.texte.replaceAll('\u00a0', ' '), S = finies.filter(s => s.dit === null && (s.x - q.x) ** 2 + (s.y - q.y) ** 2 <= 9 && v.tic - s.finie <= 1 && s.fin === 'cible' && (s.mort === 'contacts') === q.prise);
+      if (S.length === 0 || S.length !== Number(/\d+/.exec(texte)?.[0] ?? 1)) faux.push([v.tic, q.x, q.y, texte, S.length]); for (const s of S) s.dit = texte;
+    }
   } });
   for (const s of suivies.values()) finies.push({ ...s, fin: 'jeu' });
   return { plan, graine, issue: p.issue.etat, morsures: finies.map(({ i, ...s }) => s), faux };

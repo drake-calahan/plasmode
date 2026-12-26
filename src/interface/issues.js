@@ -11,6 +11,8 @@ const PORTEE = 2;
 const SUITE_COUPE = 2;
 /** L'étape des contacts, où une cellule cède (tic ≡ 1 mod 10) ; la fin d'un pouls, où une Morsure sans cible rend son Appel (tic ≡ 59 mod 60). */
 const PAS_CONTACT = 10, POULS = 60;
+/** Deux Morsures qui finissent au même pouls, à trois cellules au plus, ont une seule phrase : la même deux fois au même endroit ne dit rien de plus. */
+const ENSEMBLE = 3;
 
 /** Autour de la cellule i, à deux cellules au plus : 1, une cellule de `org` y est, ou ce sol est à elle ; 0, rien d'elle ; −1, le joueur n'en voit pas tout. */
 function portee(vue, org, i) {
@@ -28,7 +30,8 @@ function portee(vue, org, i) {
 /**
  * Le suivi d'une partie. `trame(vue)` d'abord, à chaque trame neuve ; puis `tombee(vue, org, genre, i)`, pourquoi l'annonce de la cellule i est tombée : 'paree' (la Lame du joueur a tué,
  * pendant l'annonce, les dernières cellules d'elle à portée), 'loin' (elle n'y est plus, sans lui), '' (l'écran ne le voit pas) ; et `finies`, les Morsures du joueur dont la cible n'est plus
- * là et dont l'épingle vient de partir : `{ x, y, prise }`, `prise` : elle a cédé au pas de contact, une cellule du joueur contre elle.
+ * là et dont l'épingle vient de partir : `{ x, y, prise, n }`, `prise` : elle a cédé au pas de contact, une cellule du joueur contre elle ; `n` : combien,
+ * au même endroit.
  */
 export function creerIssues() {
   const annonces = [], morsures = new Map(), finies = [];
@@ -73,7 +76,9 @@ export function creerIssues() {
       s.la = la; s.contre = contre(vue, s.i);
       if (ici.has(n)) continue;
       morsures.delete(n);
-      if (!la && vue.tic % POULS === POULS - 1 && !usee(vue, n)) finies.push({ x: s.i % vue.W, y: (s.i - s.i % vue.W) / vue.W, prise: s.prise });
+      if (la || vue.tic % POULS !== POULS - 1 || usee(vue, n)) continue;
+      const x = s.i % vue.W, y = (s.i - x) / vue.W, avec = finies.find(o => o.prise === s.prise && (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) <= ENSEMBLE * ENSEMBLE);
+      if (avec !== undefined) avec.n++; else finies.push({ x, y, prise: s.prise, n: 1 });
     }
   }
 
