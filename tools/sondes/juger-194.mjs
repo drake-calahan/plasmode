@@ -38,6 +38,8 @@ const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reli�
   'donne moins': q1[2] >= 0.45 && q1[3] >= q0[3] && q1[5] >= q0[5] && q1[4] <= q0[4],
 })[mot] === true;
 
+const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
+
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
 export async function juger(quoi, graine, { fin = null } = {}) {
   const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, tresors: 0, tresorsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
@@ -76,7 +78,7 @@ export async function juger(quoi, graine, { fin = null } = {}) {
       }
       if (hausse && neuf) {
         J.hausses++; const D = chutes(b, a), g = Number((/^f(\d+)$/.exec(D[0][0]) ?? [0, -1])[1]);
-        const ordre = g >= 0 && ordres.some(o => o.tic <= a.t && Math.hypot(o.x - a.G[g].x, o.y - a.G[g].y) <= 2.5 && !P.some(p => p.t < o.tic && (p.L[`f${g}`] ?? 0) >= 0.5));
+        const ordre = g >= 0 && ordres.some(o => o.tic <= a.t && Math.hypot(o.x - a.G[g].x, o.y - a.G[g].y) <= 2.5 && (!P.some(p => p.t < o.tic && (p.L[`f${g}`] ?? 0) >= 0.5) || vide(P.findLast(p => p.t < o.tic), g)));   // (il ne l'avait jamais nourri, ou, brûlé ou coupé, il n'y avait plus une cellule)
         if (a.s - b.s >= 3 && g >= 0 && nomJuste(hausse[1], g, { depart: lieu.depart, G: a.G }, a.coeur) && ordre && Math.abs(D[0][1] - Number(hausse[2])) <= 1) J.haussesJustes++; else dire(a, `hausse : « ${u.texte} » ${JSON.stringify(D.slice(0, 2))} ordre ${ordre}`);
       }
     }

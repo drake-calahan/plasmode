@@ -38,7 +38,7 @@ test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c
 
 // ---------------------------------------------------------------- (a) où va le gain
 
-test('194 (b) : à La lampe, elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
+test('194 (b, à La lampe) : elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
   const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.ecrites >= 3 && T.ecrites === T.episodes && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
   assert.ok(T.phrases.some(t => /^La lampe t'a brûlé : − 3\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
 });
@@ -150,6 +150,9 @@ test('194 (b, c) : la lampe n\'est pas le scalpel, ni l\'un ni l\'autre la faim 
   const s = chute(D, { ...D, ...an(F.GENRES_ANNONCE.prelevement, 80, 52, 120, 2), scalpel: 9 }); assert.equal(s.vu[0], 'Le scalpel t\'a pris des cellules, vers la droite : 9 S de moins'); assert.ok(s.pourquoi.includes('· scalpel : 9 S, vers la droite'));
   // l'annonce d'un prélèvement à venir ne dit rien de celui qui vient d'avoir lieu ; celle d'un autre genre non plus
   for (const o of [an(F.GENRES_ANNONCE.prelevement, 80, 52, 1800, 0), an(F.GENRES_ANNONCE.sel, 80, 52)]) assert.equal(chute(D, { ...D, ...o, scalpel: 9 }).vu[0], 'Le scalpel t\'a pris des cellules : 9 S de moins');
+  // deux prélèvements d'une ronde à l'autre : c'est le dernier qui vient de prendre
+  const deux = [[80, 100], [20, 1000]].map(([x, tEffet]) => [F.GENRES_ANNONCE.prelevement, 0, tEffet, 9999, 0, x, 52, 0, -1, -1, -1, 2]);
+  for (const annonces of [deux, [...deux].reverse()]) assert.equal(jouer([D, D, { ...D, j2: { annonces }, scalpel: 9 }], { debut: 20 }).at(-1).vu[0], 'Le scalpel t\'a pris des cellules, vers la gauche : 9 S de moins');
   const autre = chute(D, { ...D, autre: 9, maigre: 5 }); assert.equal(autre.ton, 'etat', 'la plus lourde n\'a pas de nom : la suivante n\'est pas la cause'); assert.ok(autre.pourquoi.includes('· autres pertes : 9 S') && autre.pourquoi.includes('· cellules qui maigrissent : 5 S'));
   // chacune à sa ligne ; le sel garde la sienne, sous les Pertes ; un cœur mort n'use personne
   const f = jouer([D, { ...D, gene: 80, sel: 4, coeurMort: 9, cede: 6 }]).at(-1).pourquoi, P = f.findIndex(t => t.startsWith('Pertes')); assert.deepEqual(f.slice(P, P + 7), ['Pertes − 97 S', '· carte exprimée : 80 S', '· Trésor d\'un cœur mort : 9 S', '· usure au contact : 3 S', '· cellules qui maigrissent : 1 S', '· autodigestion du sel 4,0 S', 'Échanges − 3 S : pris par elles 3']);
@@ -165,6 +168,8 @@ test('194 (b) : deux flocons du même côté : celui que la direction montre a s
   const f = jouer([pouls({ gisements: L }), pouls({ gisements: L, flocons: { 0: 5, 2: 9, 4: 7 } })]).at(-1).pourquoi[0]; assert.equal(f, 'Revenu + 21 S : un flocon 9, un flocon riche 7, flocon de départ 5');
   const mange = pouls({ gisements: L, flocons: { 0: 14, 2: 9 }, corps: [...goutte(52, 52, 40), ...Array.from({ length: 36 }, (_, k) => [52 + Math.round(13 * (k + 1) / 36), 53 + k]), ...Array.from({ length: 36 }, (_, k) => [53 + Math.round(13 * (k + 1) / 36), 53 + k])] });
   const p = chute(mange, { ...mange, flocons: { 0: 14, 2: 5 }, etrangers: [[65, 89, AZUR]] }); assert.equal(p.texte, 'Un flocon partagé : − 4 S'); assert.equal(p.vu[0], 'Une rivale mange aussi à un de tes flocons : 4 S de moins');
+  // sans cœur, aucune direction n'a de sens
+  const sans = pouls({ gisements: L, flocons: { 0: 5, 1: 9 } }); assert.match(chute(sans, { ...sans, coeurs: [], flocons: { 0: 5 } }).texte, /^Un flocon coupé de toi|^Un flocon perdu/);
   for (const t of [perte(2).texte, perte(2).vu[0], perte(4).texte, perte(4).vu[0], p.vu[0]]) conforme(t);
 });
 

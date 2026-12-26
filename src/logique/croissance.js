@@ -21,7 +21,7 @@ import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { naitre, mourir, leguer } from './corps.js';
 import { refugierCoeurs } from './coeur.js';
 import { causeMort } from './rupture.js';
-import { CAUSES_RUPTURE } from './trame-format.js';
+import { CAUSES_RUPTURE, CG_AUTRE } from './trame-format.js';
 import { EGALITE_NAISSANCE } from './contact.js';
 import { arboExclue } from './pointes.js';
 
@@ -201,7 +201,7 @@ function naissances(monde) {
       const prix = comp[k] * mNeuve, chi = monde.chantier[k];
       const surplus = (ce - 1) * prix;
       chi[j] = chi[i] - prix - surplus; chi[i] = 0; cu.construit[k] += prix;
-      if (surplus > 0) { cu.pertes[k] += surplus; monde.brule[k] += surplus; }
+      if (surplus > 0) { cu.pertes[k] += surplus; monde.brule[k] += surplus; if (k === 0) org.etatJ2.comptes[CG_AUTRE] += surplus; }
       const cap = P.capacite[k], phi = monde.phi[k], Ci = (cap * m[i] + P.capaciteVeine[k] * vol[i]) * monde.facteurC[i], Cj = cap * mNeuve;
       const pm = Ci * phi[i] / (Ci + Cj); phi[i] = pm; phi[j] = pm;
     }

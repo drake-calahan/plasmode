@@ -98,20 +98,21 @@ test('194 (b) : ce qui n\'est ni la faim ni une blessure se compte à part : une
 });
 
 test('194 (b) : ce que brûle une carte n\'est pas de la maigreur : le Trésor gonflé, le cœur du Quorum, le second prix de l\'Éclaireuse', () => {
-  const corps = (o = {}) => { const m = creerMonde({ largeur: 44, hauteur: 14, graine: 4 }); installerRegles(m, o); const org = creerCorps(m, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } }); return { m, org, L: m.L }; };
+  // (à deux nutriments, comme au Dédale : le phosphore qui brûle avec n'est pas du sucre)
+  const corps = (o = {}) => { const m = creerMonde({ largeur: 44, hauteur: 14, graine: 4, nutriments: 2 }); installerRegles(m, o); const org = creerCorps(m, { nom: 'joueur', joueur: true, surcharges: { gExploratrice: 0 } }); return { m, org, L: m.L }; };
   const poser = ({ m, org, L }, x0, x1) => { for (let y = 4; y <= 8; y++) for (let x = x0; x <= x1; x++) { const i = y * L + x; naitre(m, org, i, 1); m.phi[0][i] = 1; m.provision[0][i] = org.P.capaciteReserve[0]; } };
-  const part = ({ org }, f) => { const c = org.etatJ2.comptes, p = org.etat.cumul.pertes[0], a = c[CG_AUTRE], autres = c.reduce((s, x) => s + x, 0) - a; f(); assert.equal(c.reduce((s, x) => s + x, 0) - c[CG_AUTRE], autres, 'aucune autre colonne ne bouge'); return [org.etat.cumul.pertes[0] - p, c[CG_AUTRE] - a]; };
+  const part = ({ org }, f) => { const c = org.etatJ2.comptes, p = org.etat.cumul.pertes[0], phosphore = org.etat.cumul.pertes[1], a = c[CG_AUTRE], autres = c.reduce((s, x) => s + x, 0) - a; f(); assert.equal(c.reduce((s, x) => s + x, 0) - c[CG_AUTRE], autres, 'aucune autre colonne ne bouge'); assert.ok(org.etat.cumul.pertes[1] > phosphore, 'du phosphore a brûlé aussi'); return [org.etat.cumul.pertes[0] - p, c[CG_AUTRE] - a]; };
   // 2 % du Trésor, à chaque pouls
-  const T = corps({ structures: false }); poser(T, 3, 9); placerCoeur(T.m, T.org, 6 * T.L + 6); T.org.greffes[0] = 2; T.org.etat.coeurs[0].tresor[0] = 50; T.m.tic = 59;
+  const T = corps({ structures: false }); poser(T, 3, 9); placerCoeur(T.m, T.org, 6 * T.L + 6); T.org.greffes[0] = 2; T.org.etat.coeurs[0].tresor[0] = 50; T.org.etat.coeurs[0].tresor[1] = 30; T.m.tic = 59;
   const [t, tc] = part(T, () => brulerTresorsGonfles(T.m)); assert.equal(t, 1); assert.equal(tc, 1);
   // le Trésor d'un cœur né du Quorum, quand il fond
   const Q = corps(); Q.org.genome[L_CONDUCTION] = 3; for (let y = 0; y < Q.m.H; y++) Q.m.mur[y * Q.L + 15] = 1;
   for (const x of [6, 24]) poserGisement(Q.m, { k: 0, x, y: 6, rayon: 4, quantite: 400, richesse: 1.5, odorat: 0 }); poser(Q, 3, 9); poser(Q, 20, 25); placerCoeur(Q.m, Q.org, 6 * Q.L + 6); while (Q.m.tic < 490) avancer(Q.m);
-  assert.equal(Q.org.etat.coeurs.length, 2); const sien = Q.org.etat.coeurs[1].tresor[0]; assert.ok(sien > 0); for (let x = 10; x <= 19; x++) { const i = 6 * Q.L + x; Q.m.mur[i] = 0; if (Q.m.proprio[i] === 0) naitre(Q.m, Q.org, i, 1); } composerCorps(Q.m);
-  const [q, qc] = part(Q, () => coeursProvisoires(Q.m)); assert.equal(Q.org.etat.coeurs.length, 1); pres(q, sien, 'Quorum'); assert.equal(qc, q);
+  assert.equal(Q.org.etat.coeurs.length, 2); const sien = Q.org.etat.coeurs[1].tresor[0]; assert.ok(sien > 0); Q.org.etat.coeurs[1].tresor[1] = 5; for (let x = 10; x <= 19; x++) { const i = 6 * Q.L + x; Q.m.mur[i] = 0; if (Q.m.proprio[i] === 0) naitre(Q.m, Q.org, i, 1); } composerCorps(Q.m);
+  const [q, qc] = part(Q, () => coeursProvisoires(Q.m)); assert.equal(Q.org.etat.coeurs.length, 1); pres(q, sien, 'Quorum'); pres(qc, q, 'Quorum, compté', 1e-9);
   // une cellule née d'une exploratrice coûte deux fois son prix à l'Éclaireuse
   const E = corps({ structures: false }), i = 4 * E.L + 5; naitre(E.m, E.org, i - 1, 1); naitre(E.m, E.org, i, 1); placerCoeur(E.m, E.org, i - 1); const j = Array.from(SAUVAGE); j[PC.coutExploration] = 2; E.org.etatJ2.parametresExprimes = [j]; E.org.etatJ2.onde = { depart: -1, rayon: 0 }; appliquerJeu(E.org.P, j, E.org.etat.entretien1, E.org.etat.curiosite);
-  const un = E.org.P.composition[0] * E.org.P.mNeuve; E.m.front[i] = 1; E.m.bdir[i] = 0; E.m.dirige[i] = 0; E.m.chantier[0][i] = 2.5 * un; const [e, ec] = part(E, () => bourgeonner(E.m)); pres(e, un, 'le second prix', 1e-9); assert.equal(ec, e);
+  const un = E.org.P.composition[0] * E.org.P.mNeuve; E.m.front[i] = 1; E.m.bdir[i] = 0; E.m.dirige[i] = 0; E.org.P.composition[1] = 0.4; for (const k of [0, 1]) E.m.chantier[k][i] = 2.5 * E.org.P.composition[k] * E.org.P.mNeuve; const [e, ec] = part(E, () => bourgeonner(E.m)); pres(e, un, 'le second prix', 1e-9); pres(ec, e, 'compté', 1e-9);
 });
 
 test('194 (b) : une cellule rendue qui meurt se compte avec sa branche', () => {

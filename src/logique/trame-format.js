@@ -35,7 +35,7 @@
 // trame fait 78·N + 18 104 octets.
 // Décision 172 (c) (cahier du J3, § 0.54), les causes : le champ 52 (Chemins des cœurs, Int32 4 × 9) suit le champ 51, à 78·N + 18 104, et le
 // champ 53 (Portée de la Lame, Uint8 × N) le suit, à 78·N + 18 248 ; la trame fait 79·N + 18 248 octets.
-// Décision 194 (b) (cahier du J3, § 0.76) : le champ 54 (Comptes du gain, Float32 × 41) suit le champ 53, à 79·N + 18 248 ; la trame fait 79·N + 18 412 octets.
+// Décision 194 (b) (cahier du J3, § 0.76) : le champ 54 (Comptes du gain, Float32 × 44) suit le champ 53, à 79·N + 18 248 ; la trame fait 79·N + 18 424 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
@@ -112,7 +112,7 @@ const CHAMPS = [
   [52, 'chemins', 'Chemins des cœurs', [['chemins', 'Int32', 4, 9]]],
   [53, 'porteeLame', 'Portée de la Lame', [['porteeLame', 'Uint8', 0, 1]]],
   // champ 54 (décision 194 b) : ce que chaque flocon a donné au joueur, et ce que chaque cause lui a ôté, au dernier pouls (comptes.js) ; lu par le panneau Économie
-  [54, 'comptes', 'Comptes du gain', [['comptes', 'Float32', 1, 41]]],
+  [54, 'comptes', 'Comptes du gain', [['comptes', 'Float32', 1, 44]]],
 ];
 
 function verifierMaille(W, H) {
@@ -120,7 +120,7 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 79·N + 18 412 (décision 194 b, champ 54 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 79·N + 18 424 (décision 194 b, champ 54 ; avant :
  * 79·N + 18 248, décision 172 c, champs 52 et 53 ; avant :
  * 78·N + 18 104, décision 162 e, champ 51 ; avant :
  * 78·N + 18 080, sprint S1, champs 48 et 49 ;
@@ -132,7 +132,7 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 79 * W * H + 18412;
+  return 79 * W * H + 18424;
 }
 
 /**
@@ -413,10 +413,12 @@ export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8;
  * Champ 54, comptes du gain (décision 194 b ; comptes.js), en S, sur le dernier pouls, non arrondis, tous positifs. CG_FLOCONS + n : ce que les cellules du joueur ont tiré du flocon
  * numéro n (leur somme est la ligne L0 ; au champ 7, GI_DEBIT compte toutes les souches). CG_CEDE : ce que ses cellules ont cédé au contact (la moitié au sol, l'autre à qui les use) ;
  * CG_PRIS : ce qu'il a pris au contact. Ce qui est tombé au sol avec des cellules : CG_COUPE sous sa coupe, CG_COUPE_ELLE sous celle d'une rivale, CG_ISOLEE pour toute autre mort sans
- * voisine. CG_SCALPEL : ce que l'observateur a emporté ; CG_COEUR : les pas ordonnés du cœur ; CG_DELIE, CG_RENDUE : la part brûlée des cellules coupées de tout cœur, et d'une branche rendue.
+ * voisine ; ce qui reste de la ligne L7, la moitié du cédé ôtée, est le Trésor d'un cœur mort. CG_SCALPEL, CG_LAMPE : ce que l'observateur a emporté au scalpel, ou brûlé sous sa lampe ; CG_COEUR : les pas ordonnés du cœur ; CG_DELIE, CG_RENDUE : la part brûlée des cellules coupées de tout cœur, et d'une branche rendue.
+ * CG_GENE : le prix d'une carte exprimée ; CG_AUTRE : ce que la carte d'une cellule brûle ensuite (le second prix de l'Éclaireuse, le cœur du Quorum, le Trésor gonflé). Le sel a son champ, 46.
  * Ce qui reste des lignes L4 et L5 est la maigreur du corps relié.
  */
-export const CG_FLOCONS = 0, CG_NB_FLOCONS = 32, CG_CEDE = 32, CG_PRIS = 33, CG_COUPE = 34, CG_COUPE_ELLE = 35, CG_ISOLEE = 36, CG_SCALPEL = 37, CG_COEUR = 38, CG_DELIE = 39, CG_RENDUE = 40, CG_LARGEUR = 41;
+export const CG_FLOCONS = 0, CG_NB_FLOCONS = 32, CG_CEDE = 32, CG_PRIS = 33, CG_COUPE = 34, CG_COUPE_ELLE = 35, CG_ISOLEE = 36, CG_SCALPEL = 37, CG_COEUR = 38, CG_DELIE = 39, CG_RENDUE = 40, CG_LAMPE = 41,
+  CG_GENE = 42, CG_AUTRE = 43, CG_LARGEUR = 44;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */

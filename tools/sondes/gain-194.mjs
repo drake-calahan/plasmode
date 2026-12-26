@@ -47,8 +47,9 @@ export function creerLivre({ sur = null } = {}) {
     }
     const t = m.tic - 1, T = m.travail, K = org.P, c = cumuls(org), d = {}; for (const k in c) d[k] = c[k] - cum[k];
     // --- le revenu, flocon par flocon : le poids de chaque cellule est ce qu'elle a absorbé à ce tic (dans un lieu à deux nutriments, où ce poids les compte tous : le sucre que son sol a perdu)
-    const par = new Map(), pris = i => (m.K > 1 ? solAvant[i] - m.reserve[0][i] : T.absorbe[i]); let total = 0;
-    for (let i = 0; i < m.N; i++) if (pAvant[i] === J && m.gisement[i] !== 0 && pris(i) > 0) { const g = m.gisement[i] - 1; par.set(g, (par.get(g) ?? 0) + pris(i)); total += pris(i); }
+    // (les cellules que la lampe brûle meurent avant de boire)
+    const lampe = m.evenements.some(e => e.tic === t && e.type === 'intervention' && e.genre === 2), par = new Map(), pris = i => (m.K > 1 ? solAvant[i] - m.reserve[0][i] : T.absorbe[i]); let total = 0;
+    for (let i = 0; i < m.N; i++) if (pAvant[i] === J && m.gisement[i] !== 0 && (!lampe || m.proprio[i] === J) && pris(i) > 0) { const g = m.gisement[i] - 1; par.set(g, (par.get(g) ?? 0) + pris(i)); total += pris(i); }
     for (const [g, x] of par) ajouter(`f${g}`, d.l0 * x / total);
     ajouter('sol', d.ex - d.l0); if (total === 0) ajouter('autre', d.l0); ajouter('apporte', d.ap); ajouter('echange', d.ech); ajouter('depense', -d.dep);
     // --- l'entretien
@@ -59,7 +60,7 @@ export function creerLivre({ sur = null } = {}) {
     // (un scalpel, ou une carte exprimée ; la lampe, elle, brûle au début du tic)
     for (const k in retenu) ajouter(k, -retenu[k]); retenu = {};
     const apresBilan = (k, x) => { per -= x; if (t % POULS === POULS - 1) retenu[k] = x; else ajouter(k, -x); };
-    if (d.sorti > 0) { if (ev.some(e => e.type === 'intervention' && e.genre === 2)) { ajouter('lampe', -d.sorti); per -= d.sorti; } else apresBilan('scalpel', d.sorti); }
+    if (d.sorti > 0) { if (lampe) { ajouter('lampe', -d.sorti); per -= d.sorti; } else apresBilan('scalpel', d.sorti); }
     if (ev.some(e => e.type === 'expression' && e.org === J)) { const { k, quantite: q } = prixExpression(m.etat.acte ?? 1); if (k === 0 && tresorAvant - org.etat.coeurs[0].tresor[0] > q / 2) apresBilan('gene', q); }
     if (d.sel > 0) { ajouter('sel', -d.sel); per -= d.sel; }
     if (ev.some(e => e.type === 'coeurDeplace' && e.org === J && e.cause === 'commande') && per >= 2 && tresorAvant - (org.etat.coeurs[0]?.tresor[0] ?? 0) > 1) { ajouter('coeur', -2); per -= 2; }
