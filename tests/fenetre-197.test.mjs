@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { creerDocument, role } from './aides/dom.mjs';
-import { creerHud, disposition, modeleHud, zoneFantome } from '../src/interface/hud.js';
+import { STYLE, creerHud, disposition, modeleHud, zoneFantome } from '../src/interface/hud.js';
 import { creerEcranJ2, carnetMontre } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { casesBarre } from '../src/interface/ordres.js';
@@ -71,4 +71,16 @@ test('197 (e) : la page pose la bande où la disposition la dit, à 823 × 966 ;
     assert.ok(b.h >= 150 && b.y >= 0 && b.y + b.h <= d.places.barre.y, `${L} × ${H} : la bande de ${b.y} à ${b.y + b.h} px, la barre à ${d.places.barre.y}`);
     assert.ok(f.y >= b.y + b.h && f.y + f.h <= Math.max(F.y + F.h, b.y + b.h) + 1, `${L} × ${H} : la feuille de ${f.y} à ${f.y + f.h}, sa place de ${F.y} à ${F.y + F.h}`);
   }
+});
+
+// Vu en recevant T2b-1a, à 823 × 966 : trois colonnes au portrait à toute largeur, donc [Tenir] et [Poussée] sur une seconde rangée, sous le bas de la feuille (150 px).
+test('197 (e), la réunion de T2b : au portrait large, les cinq boutons de la feuille d\'une épingle ([Poussée] compris) se lisent sans défiler ; au téléphone de 390 px, trois colonnes comme avant', () => {
+  const regle = /\.hud \.feuille-j2\[data-forme="portrait"\]\[data-grille="2"\] section\.decision > div \{ grid-template-columns: repeat\((auto-fill|\d+), ([^;]+)\); \}/.exec(STYLE); assert.ok(regle, 'la règle des colonnes au portrait');
+  // les bords de la feuille (14 px), l'écart (6 px), un bouton (96 × 48 px au moins : style .action) ; au-dessus d'eux : le bord, « Vu » et sa ligne, « Décision » (83 px, lus sur la page)
+  const colonnes = L => (regle[1] === 'auto-fill' ? Math.floor((L - 28 + 6) / (Number(/^minmax\((\d+)px, max-content\)$/.exec(regle[2])?.[1]) + 6)) : Number(regle[1]));
+  for (const { nom, o } of LIEUX) for (let L = 540; L <= 1000; L += 20) for (let H = L + 1; H <= HAUT; H += 7) {
+    const d = disposition(L, H, { j2: true, ...o }); if (d.places.feuille.h < 150) continue; const rangs = Math.ceil(5 / colonnes(L)), bas = 83 + 48 * rangs + 6 * (rangs - 1);
+    assert.ok(bas <= d.places.feuille.h, `${nom}, ${L} × ${H} : ${rangs} rangées, ${bas} px dans une feuille de ${d.places.feuille.h}`);
+  }
+  assert.deepEqual([369, 390, 430].map(colonnes), [3, 3, 4], 'au téléphone, trois colonnes comme avant ; quatre dès 430 px');
 });
