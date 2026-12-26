@@ -83,6 +83,15 @@ test('T2b-1b, 5 : un bras que ta Poussée allonge mène quelque part, même si s
   const v = vue(3, 0); v.clic([64, 60]); assert.equal(resume(v), 'repos'); const f = vue(3, 3); f.clic([64, 60]); assert.equal(resume(f), 'feuille branche', 'le chemin est fait'); const z = vue(0, 0); z.clic([64, 60]); assert.equal(resume(z), 'feuille branche');
 });
 
+test('T2b-1b, 5 : le bras qui mène à une épingle est le plus proche en chemin, murs contournés, pas à vol d\'oiseau ; une part détachée, plus près, n\'y mène pas ; l\'écran le voit pareil', () => {
+  const MUR = segment(42, 31, 80, 31), essai = o => { const s = scene({ murs: MUR, ...o }); commander(s.monde, { type: 'appeler', x: 54, y: 34, typeAppel: 'etendue' }); assert.equal(s.org.etat.intentions.length, 1); return s; };
+  const s = essai({}); assert.deepEqual([commander(s.monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.code), rendues(s.monde).length], [[18], 0]);
+  const d = essai({ corps: [...TRONC, ...BRAS, [54, 40], [55, 40]] }); assert.deepEqual([commander(d.monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.code), rendues(d.monde).length], [[18], 0], 'la part détachée');
+  const droit = scene(); commander(droit.monde, { type: 'appeler', x: 54, y: 34, typeAppel: 'etendue' }); assert.deepEqual(commander(droit.monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.type), ['retracte'], 'sans mur');
+  const voir = (mur, plus = []) => { const b = banc({ notions: TOUT, monde: monde({ corps: [...CORPS, ...MORT, ...plus], epingles: [{ numero: 3, x: 72, y: 57, t0: 100 }] }) }); if (mur) for (const [x, y] of segment(66, 54, 90, 54)) b.vue.proprio[y * 104 + x] = 255; b.clic([64, 60]); return resume(b); };
+  assert.deepEqual([voir(false), voir(true), voir(true, [[72, 60], [73, 60]])], ['feuille branche', 'repos', 'repos']);
+});
+
 test('T2b-1b, 5 : la fourche — un bras mort sur un bras qui sert ne prend que lui ; deux bouts morts d\'un même bras partent ensemble ; une boucle, le tronc, une part détachée, le sol, un moignon : 18', () => {
   const petit = segment(41, 40, 52, 40), s = scene({ corps: [...TRONC, ...BRAS, ...petit], flocons: [[60, 28, true], [40, 48, true]] });
   commander(s.monde, { type: 'rendre', x: 46, y: 40 }); juger(s, rendues(s.monde), petit, 'le bras mort du bras qui sert');
