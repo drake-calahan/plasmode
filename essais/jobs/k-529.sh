@@ -1,0 +1,1 @@
+for x in $(seq 529 536); do for p in vivres trancher assaut; do echo $p.$x; done; done | xargs -P 4 -I{} bash -c 'a={}; node tools/sondes/juger-194.mjs ${a%.*} ${a#*.}-${a#*.} > out/v-$a.txt'; cat out/v-*.txt | grep '^{' > out/c-juge-$(cat essais/nom).jsonl
