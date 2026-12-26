@@ -97,6 +97,15 @@ test('199 (b) : à la pose, un Appel garde son passage — de sa cellule la plus
   assert.deepEqual([C[0], C[C.length - 1]], [25 * 90 + 17, 25 * 90 + 50]);
 });
 
+test('199 (b) : le passage ne coupe pas le coin d\'un mur, comme le corps — devant un mur, deux diagonales aussi courtes, l\'une au coin fermé : il prend l\'autre', () => {
+  for (const v of [-1, 1]) {
+    const s = scene({ cellules: [[20, 20]], murs: [[22, 20], [20, 20 + v]] }), m = s.monde, C = cellulesDe(90, passageDe(s.appeler(24, 20)));
+    assert.equal(longueur(m, C, i => m.mur[i] !== 0), 7 + 5 + 5 + 7);
+    for (let k = 1; k < C.length; k++) { const x = C[k - 1] % 90, u = C[k] % 90; assert.equal(m.mur[C[k - 1] - x + u] + m.mur[C[k] - u + x], 0, `le pas de ${x}, ${Math.floor(C[k - 1] / 90)} à ${u}, ${Math.floor(C[k] / 90)}`); }
+    assert.equal(Math.floor(C[1] / 90), 20 - v);
+  }
+});
+
 test('199 (b) : hors de son passage une case coûte deux fois plus — le long du passage, une note par case ; à trois cases de lui, au moins trois notes de moins ; l\'épingle d\'un autre côté du corps n\'a pas de pointe servie', () => {
   const s = scene(); s.appeler(50, 25);
   assert.equal(s.at(17, 25), 60); assert.equal(s.at(30, 25), 73, 'une note par case');
@@ -129,12 +138,14 @@ test('199 (b) : une autre se met sur le passage — il se refait dans la seconde
   assert.equal(longueur(m, cellulesDe(90, passageDe(e)), i => m.proprio[i] > 1), plusCourt(m, s.org, 50, 25));
   const autour = passageDe(e); s.seconde(); assert.deepEqual(passageDe(e), autour);
   poser(m, autre, rect(47, 22, 53, 28).filter(([x, y]) => x === 47 || x === 53 || y === 22 || y === 28)); s.seconde();
-  const ferme = passageDe(e); s.seconde(); s.seconde(); assert.deepEqual(passageDe(e), ferme, 'enfermée : un passage, par les murs seuls, gardé tel quel'); assert.ok(ferme.length >= 4);
+  const ferme = passageDe(e); s.seconde(); s.seconde(); assert.deepEqual(passageDe(e), ferme, 'enfermée : gardé tel quel'); assert.deepEqual(ferme, [17, 25, 50, 25], 'par les murs seuls : tout droit');
+  assert.deepEqual(passageDe(s.appeler(50, 26)), [17, 25, 50, 26], 'à la pose aussi');
 });
 
 test('199 (b) : ce que l\'ombre cache, le passage ne le contourne pas — il va droit à travers une rivale qui n\'est pas vue ; il se refait dans la seconde où elle se montre', () => {
   const s = scene(), m = s.monde, autre = creerCorps(m, { nom: 'autre' }); s.voir(rect(0, 0, 89, 49)); s.org.revele.fill(0); poser(m, autre, rect(30, 18, 31, 30));
   const e = s.appeler(50, 25), avant = passageDe(e); assert.deepEqual(avant, [17, 25, 50, 25], 'le détour dirait qu\'une rivale est là'); s.seconde(); s.seconde(); assert.deepEqual(passageDe(e), avant);
+  poser(m, s.org, rect(18, 25, 20, 25)); s.org.revele.fill(0); s.seconde(); assert.equal(e.tete, 25 * 90 + 20); assert.deepEqual(passageDe(e), avant, 'le bras avance, elle est toujours dans l\'ombre : il ne se refait pas non plus');
   s.voir([[30, 26]]); s.seconde(); assert.deepEqual(passageDe(e), avant, 'une cellule vue à côté du passage ne le bouche pas');
   s.voir(rect(26, 20, 32, 30)); s.seconde(); assert.notDeepEqual(passageDe(e), avant);
   assert.ok(cellulesDe(90, passageDe(e)).every(i => m.proprio[i] !== autre.id || s.org.revele[i] === 0), 'il contourne ce qui est vu');

@@ -54,7 +54,7 @@ const MUTATIONS = [
   ['D8', 'il ne dit pas quoi faire', TE, 'quoi?.souche ?? 0)}. ${remede}`', 'quoi?.souche ?? 0)}.`', neuf],
   ['D9', 'la page ne dit pas aux bulles ce qui arrête', PA, 'rencontres.trame(vue, temps, controle.etat(), ressenti.modele.arrets);', 'rencontres.trame(vue, temps, controle.etat());', neuf],
   // E : « Rompu ici » ne se dit que d'un morceau de cinq cellules (190 e)
-  ['E1', 'toute rupture se dit', RE, 'if (morceauRompu(vue, a2) < ROMPU_MIN) continue;', '', neuf],
+  ['E1', 'toute rupture se dit', RE, 'if (morceauRompu(vue, a2) < ROMPU_MIN) tues.push({ c: a2, cause: a3, t }); else rompu(vue, a2, a3);', 'rompu(vue, a2, a3);', neuf],
   ['E2', 'il en faut six', RE, 'ROMPU_MIN = 5', 'ROMPU_MIN = 6', neuf],
   ['E3', 'il en faut quatre', RE, 'ROMPU_MIN = 5', 'ROMPU_MIN = 4', neuf],
   ['E4', 'deux petits morceaux se comptent ensemble', RO, 'mieux = Math.max(mieux, n - debut);', 'mieux += n - debut;', neuf],
