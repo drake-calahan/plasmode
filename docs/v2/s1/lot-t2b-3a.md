@@ -4,6 +4,7 @@ Le panneau Économie montrait un chiffre. Il dit maintenant, dessous, ce que ton
 Rien de neuf sur la carte, ni au carnet.
 
 **Verdict.** (a), (b) et (c) sont faits. 194-1, 194-2 et 194-3 sont tenus, jugés une seule fois sur les graines 211 à 220. **La mesure a contredit la décision cinq fois** (§ 3).
+**La ligne du gain a été refaite depuis (décision 199 a) : lire le § 9**, dont le juge ne compare plus comme elle.
 **Quatre défauts trouvés après le jugement, hors de ce qu'il compte, et corrigés** (§ 4) : à La lampe, l'écran accusait le scalpel ; un côté sur seize était faux sur la feuille ; au pouls où le scalpel prend, le corps « gardait du sucre ».
 Le jugement est celui de 65d5cc1f. Le code livré, rejoué sur les mêmes graines, rend les mêmes nombres ; sur des graines neuves, 221 à 230, sept plans et lieux, il tient aussi (§ 2).
 
@@ -138,3 +139,100 @@ Sur la tête réunie, les mêmes 21 parties : 185 chutes sur 185 ont leur cause,
 - `juger-194.mjs` compte maintenant `sousCause`, `sousDites` et `contraires`, et juge l'état que dit la feuille, pas seulement celui du panneau.
 - Mutations : quatorze de plus (R), H10 refaite, toutes prises : **290 sur 290**. R12 survivait d'abord, l'essai (e) a été complété. Rejouées pour la réunion : A13, C5, L1 et L2 de `mutations-t2b3b`, G2 de `mutations-s2e`, prises ; U4 de `mutations-i4c`, dont ma ligne de `hud.js` avait pris le motif (deux essais rouges à la CI de 023bb3f3), refaite et prise.
   Au banc distant, les deux lots entiers sur la tête réunie : **290 sur 290 et 122 sur 122**.
+
+## 9. La réunion avec T2b-1a (décision 195 f), et la ligne du gain refaite (décision 199 a)
+
+**Verdict.** La réunion tient toutes les bornes de 191 (d), contre la version en ligne. 199-1 est tenu : la ligne nomme la perte la plus lourde à **98,7 %** des chutes, au lieu de 53,3 %, et n'est **jamais** verte à une baisse, au lieu de 47 fois.
+198 (c) n'a pas de conseil : aucun geste mesuré n'arrête la maigreur sans coûter plus qu'elle.
+
+### La réunion
+
+T2b-1a (0d81e87e) est reçu par une fusion, 86a410d9. `cheminsPoussee` prend le champ 56 ; la trame fait **79·N + 18 700 octets**. Onze parties rejouées contre T2b-1a : même état.
+Depuis 86a410d9, rien n'a changé dans `src/logique` ni dans `src/jeu` : les bornes mesurées là restent celles de la tête.
+
+Ce que les deux lots faisaient dire de faux ensemble, corrigé, essai rouge d'abord :
+
+| avant | maintenant |
+|---|---|
+| « Trésor plein : dépense-le (Déplacer le cœur) » à côté de « rapproche-le du flocon, c'est gratuit » | rien : un cœur affamé marche sans payer |
+| la feuille du gain ne disait pas qu'une Poussée vide le Trésor | « Ton Trésor a payé ta Poussée. », 560 fois dite sur 560, sept plans et lieux, graines 481 à 500 |
+| « ce qui a compté » : un flocon pris une fois la faim d'Azur déjà comptée (3 cartes sur 640) | il ne l'est plus |
+| [Poussée] demandait de faire défiler la feuille, au portrait large | les cinq boutons sur une rangée |
+
+### Les mesures de 195 (f)
+
+Contre aa27cf0a, graine par graine (`releves/t2b3-reunion-bornes.jsonl`, `t2b3-reunion-tic.jsonl`, `t2b3-cartes.jsonl`).
+
+| plan | graines | borne | en ligne | réunie | gagnées, perdues | p |
+|---|---|---|---|---|---|---|
+| vivres | 1 à 200 | au moins 120 | 173 | 167 | + 7, − 13 | 0,26 |
+| trancher | 1 à 200 | au moins 100 | 107 | 112 | + 35, − 30 | 0,62 |
+| assaut | 1 à 200 | au moins 100 | 121 | 124 | + 46, − 43 | 0,83 |
+| attendre3 | 1 à 200 | au plus 50 | 33 | 38 | + 18, − 13 | 0,47 |
+| attendre | 1 à 200 | au plus 20 | 1 | 3 | + 3, − 1 | 0,63 |
+| écran | 1 à 20 | au moins 19 | 19 | 19 | + 1, − 1 | 1 |
+| écran | 1 à 80 | au moins 68 | 74 | 75 | + 4, − 3 | 1 |
+| J2-38 | 1 à 10 | 10 | 10 | 10 | 0 | 1 |
+| ordres | 1 à 200 | p au moins 0,05 | 175 | 169 | + 5, − 11 | 0,21 |
+
+- « ordres » et « écran » suivent l'écran : rejoués à 32078720, après le changement de phrase, ils rendent les mêmes parties.
+- **Tic en mêlée**, 63 essais : médiane 0,991, moyenne **1,027** (de 1,008 à 1,063 selon l'essai). La borne est + 5 % en moyenne : la cause n'avait pas à être cherchée.
+- **Carte de fin**, graines jamais lues, 401 à 440 puis 561 à 600 : 400 parties, 826 phrases, **0 fausse**.
+
+### La ligne du gain (199 a)
+
+Le joueur l'avait lue fausse trois fois (`neuf-s1-1-g.md`, défauts 2 et 3). Dans `gain.js` :
+
+1. Une cause nouvelle prend la place dès qu'elle pèse plus que celle qui est écrite. La coupe ou l'usure d'une rivale et le scalpel la prennent toujours. **La lampe aussi**, que la décision ne nommait pas : c'est le même cas, un autre te prend du sucre.
+2. La baisse se juge sur le pouls d'avant et sur celui d'avant encore, la plus forte des deux. Une chute se dit quand le chiffre perd un tiers, 4 S ou son signe, ou 3 S en deux pouls. Aucune ligne verte ne naît ni ne reste à une baisse.
+3. « Ton corps dépense plus qu'il ne gagne » seulement si le gain affiché est négatif ; « Pose un Appel » seulement avec un Appel libre. Au carnet, la phrase s'efface quand elle n'est plus vraie.
+
+**La mesure a contredit la phrase d'avant.** Elle n'était juste que 37 fois sur 100 : « ton cœur ne reçoit rien » se disait d'un cœur qui prenait encore jusqu'à 4 S. Ces mots ne se disent plus que d'un Trésor vide. Sinon : « Peu de sucre arrive à ton cœur. », et « Peu de sucre arrive ici » sur la carte.
+
+**Le juge ne juge plus comme la ligne.** `juger-194.mjs` lit le texte affiché, et le compare à la perte la plus lourde du livre du monde, à chaque pouls où le chiffre tombe. Le même juge lit l'écran d'avant et celui de maintenant (`releves/t2b3-gain-199.jsonl`) :
+
+| graines 521 à 560, jamais lues | avant | maintenant |
+|---|---|---|
+| chutes dont la perte la plus lourde est nommée | 1 544 sur 2 895 (53,3 %) | **2 858 sur 2 895 (98,7 %)** |
+| dont vivres | 315 sur 528 | 518 sur 528 |
+| dont trancher | 288 sur 603 | 600 sur 603 |
+| dont assaut | 341 sur 682 | 679 sur 682 |
+| dont attendre3 | 285 sur 554 | 543 sur 554 |
+| chutes de 5 S et plus | 845 sur 1 100 | 1 094 sur 1 100 |
+| coupes d'Azur nommées | 425 sur 543 | 543 sur 543 |
+| lignes vertes à une baisse | 47 | **0** |
+| phrase de la faim juste | 83 sur 222 | 222 sur 222 |
+
+« ordres » se joue comme « vivres » dans ce juge : il est dans le total, mais ce n'est pas un plan de plus. Les quatre plans sont ceux du tableau, et Azur coupe dans tous les quatre.
+Dans quatre autres lieux, une Poussée en plus (Le détour, La lampe, Le dédale, Carmin, graines 481 à 500) : 768 sur 1 351 avant, **1 313 sur 1 351 (97,2 %)** maintenant ; 16 lignes vertes avant, 0 maintenant.
+194-1 et 194-2, relus sur les mêmes parties : 3 771 causes dites sur 3 771 existent et sont les plus lourdes, 3 771 parts sur 3 773, Trésor 6 234 sur 6 234.
+La partie 42 du joueur, rejouée sur la vraie page à 390 × 844, 823 × 707 et 1400 × 966 : « Azur t'a coupé : − 10 S » à 8:06 et à 7:00, « Flocon de départ vide : − 9 S » à 7:30. Console vide (`captures/199/`).
+
+### 198 (c) : ce qui arrête la maigreur
+
+197 épisodes de 3 S et plus, graines 241 à 260, sept plans et lieux ; chaque partie rejouée avec un geste, dix pouls, contre la même sans rien faire (`releves/t2b3-maigreur.jsonl`).
+
+| geste | la divise par deux | S évités | gain en dix pouls | cellules |
+|---|---|---|---|---|
+| Appel vers le flocon libre le plus proche | 7 sur 97 | + 2,4 | + 25 | + 17 |
+| déplacer un Appel | 3 sur 27 | + 3,0 | + 36 | + 30 |
+| Tenir ce bras | 1 sur 129 | − 1,7 | + 6 | + 13 |
+| Tenir le flocon | 1 sur 133 | − 17,8 | + 34 | + 104 |
+| rentrer la branche | 63 sur 163 | + 11,5 | **− 142** | **− 76** |
+| lever un Appel | 0 sur 89 | − 3,4 | − 12 | − 7 |
+
+Le seul geste qui l'arrête coûte douze fois ce qu'il évite. Sans rien faire, elle tombe de moitié en trois pouls ou moins dans 111 cas sur 197.
+« Mal nourries, elles brûlent leur matière. » reste seul, sans conseil. **Le geste qui l'arrête attend la version suivante**, s'il existe.
+
+### Essais et mutations
+
+- `gain-199` (dix essais, dont la partie 42), vus échouer ; `verite-194` rejugé sur d'autres graines, la réunion ayant changé les anciennes parties.
+- Changés, forme d'avant et décision citées : `gain-194`, `gain-198`, `gain-172`, `coeur-155`, `causes-184`, `captures-s2e`, `compte-163`.
+- `mutations-t2b3a.mjs` : 42 de plus depuis le § 8, dont la série T pour 199 (a) ; D1, D2, G1, G7 et R12 refaites. **332 sur 332 prises** (`releves/t2b3a-mutations.jsonl`). G1 survivait à la dernière passe : son essai est maintenant dans `gain-199`. J5, J15 et J20 à J23 de `mutations-163b`, prises.
+
+### Ce qui n'est pas tenu, ou reste
+
+- **37 chutes sur 2 895 ne sont pas bien nommées** : des petites, où trois ou quatre pertes d'à peu près 1 S se valent, ou une chute qui suit de près une coupe d'Azur, dont la ligne reste.
+- **À Carmin, une phrase de faim sur 99 est fausse** : « ne reçoit rien » d'un cœur qui avait pris 0,9 S, Trésor à 0,2 S.
+- Une chute faite seulement d'arrondi n'a pas de perte à nommer : la ligne dit ce que fait ton corps. 265 cas dans les cinq plans, hors du compte.
+- À 823 × 966, un doigt posé tout près de la marque du cœur touche la puce « Veine en déclin ». C'était déjà ainsi.
