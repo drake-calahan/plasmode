@@ -274,6 +274,14 @@ const REMEDES_ARRET = Object.freeze({
 });
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
 export const phraseArret = (arret, tic, souche) => `${majuscule(motArret(arret, tic, souche))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause]}`;
+/**
+ * (Décision 190 d) Ce que l'aperçu d'une Poussée dit, en rouge, quand son bras est arrêté (POUSSEE_VAINE, arret.js). « Elle n'y poussera rien » pour toute cause, écrivait la
+ * décision. Mesuré (tools/sondes/poussee-190.mjs) : vrai d'une plaie, tant qu'elle dure ; vers un bras coupé ou barré, une Poussée sur neuf gagne une cellule de plus.
+ */
+export function alertePoussee(arret, tic, souche) {
+  const plaie = arret.cause === 'plaie', court = plaie && arret.fin - tic < 60;   // une Poussée dure un pouls (poussee.js)
+  return `Elle n'y poussera ${plaie ? 'rien' : 'sans doute rien'}${court ? ' d\'abord' : ''} : ${motArret(arret, tic, souche)}`;
+}
 /** Au carnet, une fois par Appel : lequel, par son côté, et ce qui l'arrête. */
 export function ligneArret(arret, tic, dx, dy, souche) { const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
 /**

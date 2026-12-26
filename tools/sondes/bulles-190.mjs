@@ -46,7 +46,7 @@ export function suivreBulles(M, lieu, tailles = TAILLES) {
   const bilan = tailles.map(t => ({ taille: t.join('x'), images: 0, datees: 0, couvertes: 0, pire: 0, cas: [] }));
   return { bilan, voir(vue) {
     const t = vue.tic / 10; ressenti.trame(vue);
-    rencontres.trame(vue, t, REPOS); ctx.rencontre = rencontres.montree(); propositions.trame(vue, t, ctx); propositions.avancer(t, ctx); rencontres.avancer(t, propositions.proposition() !== null);
+    rencontres.trame(vue, t, REPOS, ressenti.modele.arrets); ctx.rencontre = rencontres.montree(); propositions.trame(vue, t, ctx); propositions.avancer(t, ctx); rencontres.avancer(t, propositions.proposition() !== null);
     const bulle = propositions.proposition() ?? rencontres.bulle(); if (bulle === null) return;
     E.forEach((e, k) => {
       let m = null, D = [];

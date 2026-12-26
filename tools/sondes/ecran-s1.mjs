@@ -77,7 +77,7 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
     if (rang > 0) carnet.trame(vue, temps, ctx); else carnet.trame(vue, temps, { lentille: 0 });
     ressenti.trame(vue);
     for (const a of ressenti.annonces()) carnet.annoncer(a, temps);
-    rencontres.trame(vue, temps, {}); rencontres.avancer(temps);
+    rencontres.trame(vue, temps, {}, ressenti.modele.arrets); rencontres.avancer(temps);
     const ligne = carnet.ligne(), bulle = rencontres.bulle();
     const m = modeleHud({ vue, etat: {}, ligne, temps, camera, disposition: d, notions, actes, lieuEcran, bulle, sorts: ressenti.modele.sorts }, sortie);
     releve.trames++; pic = Math.max(pic, vue.proprio.reduce((s, x) => s + (x === F.JOUEUR ? 1 : 0), 0));

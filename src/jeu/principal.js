@@ -346,7 +346,7 @@ async function demarrer() {
   let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues();
   function lireRencontres() {
     if (rencontres === null) return;
-    rencontres.trame(vue, temps, controle.etat());
+    rencontres.trame(vue, temps, controle.etat(), ressenti.modele.arrets);
     propositions.trame(vue, temps, contexteEcran());
     const v = rencontres.vues(), p = propositions.vues();
     if (v !== rencontresNotees) { rencontresNotees = v; enreg.noterRencontres(v); }

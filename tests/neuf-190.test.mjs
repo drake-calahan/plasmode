@@ -112,7 +112,7 @@ test('190 (b) : le numéro est celui des feuilles à cet instant ; la carte, la 
   const r = creerRessenti(), L = [], lu = (tic, o) => { const v = lire(tic, o); r.trame(v); for (const a of r.annonces()) if (a.cle === 'arret') L.push(net(a.texte)); return v; };
   let v; for (let tic = 300; tic <= 350; tic++) v = lu(tic, DEUX);
   const s = r.modele.services.find(q => q.numero === 3); assert.deepEqual(s.mots.map(net), [`1 · ${DABORD_DIT}`]); assert.deepEqual(s.motsNus.map(net), ['L\'épingle 2 passe d\'abord']);
-  assert.deepEqual(L, ['Ton Appel vers la droite n\'avance plus : l\'épingle 2 passe d\'abord']); L.forEach(conforme);
+  assert.deepEqual(L, ['Ton Appel vers la droite n\'avance plus : l\'épingle 2 passe d\'abord.']); L.forEach(conforme);
   const feuille = feuilleDe(v, { genre: 'epingle', numero: 3 }, { notions: OPTIONS, actes: [], arrets: r.modele.arrets }).pourquoi.map(net);
   assert.equal(feuille[0], 'L\'épingle 2 passe d\'abord. Retire-lui [D\'abord], ou attends qu\'elle arrive.'); conforme(feuille[0]);
   assert.equal(feuille.filter(t => /passe d'abord/.test(t)).length, 1, feuille.join(' | '));

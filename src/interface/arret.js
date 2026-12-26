@@ -15,6 +15,8 @@ import { estReste } from './vue-ecran.js';
 
 /** Les sept causes, dans l'ordre où l'écran les cherche. */
 export const ARRETS = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'usure', 'dabord', 'sucre']);
+/** (Décision 190 d) Celles qu'une Poussée n'ouvre pas : aucune bulle ne l'y propose, et son aperçu dit pourquoi. L'usure et le sucre n'en sont pas, elle y avance. */
+export const POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'dabord']);
 /**
  * Tics : cinq secondes sans progrès avant un mot, dix avant « il attend du sucre » (décision 190 a ; forme d'avant : cinq, et 41 % de ces mots étaient suivis d'une avance
  * dans les deux secondes) ; un mot tient un pouls au moins ; les causes se comptent sur huit secondes ; une cellule morte au contact, sur dix.

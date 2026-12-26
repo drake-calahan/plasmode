@@ -35,6 +35,7 @@ import {
 import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.js';
 import { BULLES_ACTE_II } from './textes/acte2.js';
 import { refusPoussee } from './offre.js';
+import { POUSSEE_VAINE } from './arret.js';
 import { celluleAzur, celluleDeliee, celluleSouche, coeurRepu, passageDe } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
@@ -77,6 +78,12 @@ function premiereEpingle(vue) {
 /** (S1-2c3, décision 173 a, 4) La bulle de l'ordre que porte une épingle de ce type : la sienne, ou « Ton Appel » (« Ta Route »). */
 const bulleDuType = type => (type === TYPE_MORSURE ? K.morsure : type === TYPES_EPINGLE.tenir ? K.tenir : type === TYPES_EPINGLE.relier ? K.relier : K.epingle);
 const BULLES_EPINGLE = Object.freeze([K.epingle, K.morsure, K.tenir, K.relier]);
+const AUCUN = Object.freeze([]);
+/** (Décision 190 d) L'épingle `numero` est-elle arrêtée par ce qu'une Poussée n'ouvre pas ? (arret.js, POUSSEE_VAINE) */
+function fermee(arrets, numero) {
+  for (let k = 0; k < arrets.length; k++) if (arrets[k].numero === numero && POUSSEE_VAINE.includes(arrets[k].cause)) return true;
+  return false;
+}
 /** La première annonce d'un scalpel encore annoncée (champ 26), son rang, ou −1. */
 function annonceScalpel(vue) {
   const A = vue.annonces;
@@ -115,7 +122,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   function declencher(k) { attente |= 1 << k; }
 
   // les déclencheurs lus dans la trame, et la place de chaque chose (gardée tant qu'elle se lit)
-  function lire(vue) {
+  function lire(vue, arrets) {
     // l'objectif : au premier tic lu, le flocon visé connu
     const g = vue.objectif ? vue.objectif[OB_GISEMENT] | 0 : -1;
     if (objectifIci && g >= 0 && (libre(K.objectif) || courante === K.objectif)) {
@@ -155,12 +162,13 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         // bulle attend (forme d'avant : sur la première épingle, ou sur le cœur, la Poussée permise ou non)
         // (S1-2c1, décision 158 c) elle suit son épingle, montrée ou en attente : une Route change de place à chaque jalon, et la
         // bulle dit « cette épingle » (forme d'avant : l'ancre se fixait à la naissance, sur un jalon passé)
+        // (décision 190 d) jamais une épingle que quelque chose arrête : la Poussée n'y ferait rien
         if (poussee && ((vu & (1 << K.repu)) === 0 || courante === K.repu)) {
           const E = vue.epingles;
           let p = -1;
           for (let r = 0; r < EP_LIGNES; r++) {
             const b = r * EP_LARGEUR, n = E[b + EP_NUMERO];
-            if (n === VIDE || (p >= 0 && n !== a.numero) || refusPoussee(vue, n, seuilPoussee) !== 0) continue;
+            if (n === VIDE || (p >= 0 && n !== a.numero) || refusPoussee(vue, n, seuilPoussee) !== 0 || fermee(arrets, n)) continue;
             p = b;
             if (n === a.numero) break;
           }
@@ -257,12 +265,12 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   }
 
   return {
-    /** Une trame lue (vue), au temps d'affichage `temps` (s), l'état du contrôle `etat` (sa feuille ouverte). */
-    trame(vue, temps, etat) {
+    /** Une trame lue (vue), au temps d'affichage `temps` (s), l'état du contrôle `etat` (sa feuille ouverte) ; `arrets` : ce qui arrête chaque épingle (ressenti.js). */
+    trame(vue, temps, etat, arrets = AUCUN) {
       if (!vue) return;
       maintenant = Number.isFinite(temps) ? temps : maintenant;
       const avant = courante; ouvert = false;
-      lire(vue);
+      lire(vue, arrets);
       if (courante >= 0) {
         const id = BULLES[courante], f = etat && etat.feuille ? etat.feuille.genre : null;
         let fin = echue(maintenant) || (f !== null && FEUILLE_QUI_FERME[id] === f);

@@ -185,6 +185,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;align-content:center;justify-content:flex-end;background:rgb(18,16,12);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
   fantomeTexte.style.cssText = 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line';
+  // (décision 190 d) en rouge, au-dessus des chiffres : la Poussée vers un bras arrêté n'y fera rien
+  const fantomeAlerte = creer('div', null, 'fantome-alerte', fantomeTexte), fantomeMots = creer('div', null, 'fantome-mots', fantomeTexte);
+  fantomeAlerte.style.cssText = 'color:#ff8a70'; fantomeAlerte.hidden = true;
   // (décision 164 b) [Appel jusqu'ici] passe d'abord quand la Morsure ne toucherait pas la rivale ; caché sinon
   const jusquici = bouton('action', 'appelJusquici', fantome, texteBouton('appelJusquici'), () => controle.bouton('appelJusquici'));
   jusquici.hidden = true;
@@ -639,7 +642,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');
       // (sprint S1, lot S1-1d, § 3.3 point 5) l'acte, ses termes nommés, qui meurt, l'Humeur et le jeton (texteFantome de hud.js).
       // Avant, écrit ici : « Morsure · + 23 − 8 … · 8 meurent · 3 tombent », « Épargner · Fantôme 40 % » (lot V1, M2)
-      texte(fantomeTexte, m.fantome.texte);
+      const alerte = m.fantome.alerte ?? null; montrer(fantomeAlerte, alerte !== null); if (alerte !== null) texte(fantomeAlerte, alerte);
+      texte(fantomeMots, m.fantome.texte);
       // (164 b) au portrait, les deux boutons l'un sous l'autre (48 px chacun), le texte à leur gauche sur les deux rangs
       const loin = m.fantome.appelJusquici !== undefined, aussi = m.fantome.appelIci !== undefined, deux = loin || aussi, forme = deux && d.portrait ? 'grid' : 'flex';
       montrer(jusquici, loin); texte(confirmer, m.fantome.confirmer); montrer(ici, aussi); if (aussi) texte(ici, m.fantome.appelIci);
@@ -648,7 +652,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         fantome.style.gridTemplate = forme === 'grid' ? '48px 48px / minmax(0, 1fr) auto' : ''; fantome.style.gridAutoFlow = forme === 'grid' ? 'column' : ''; fantomeTexte.style.gridRow = forme === 'grid' ? '1 / 3' : '';
         fantome.style.rowGap = forme === 'grid' ? '0' : '';
       }
-      mesurerBande(m.fantome.texte, deux);
+      mesurerBande(alerte === null ? m.fantome.texte : `${alerte}\n${m.fantome.texte}`, deux);
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel
