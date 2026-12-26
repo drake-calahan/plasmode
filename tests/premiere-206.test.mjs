@@ -60,6 +60,19 @@ test('206 b, 5 : le temps de la phrase est celui du signe, seconde après second
   const S = creerSignes(), page = L => pageDe(lire([], { epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { signes: S, modele: m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } } });
   page([[2, 40, 30]]); assert.equal(S.premiers[rang('bloque')].numero, 2); page([[1, 60, 40], [2, 40, 30]]); assert.equal(S.premiers[rang('bloque')].numero, 2, 'pas l\'autre'); page([[1, 60, 40]]); assert.equal(S.premiers[rang('bloque')].numero, 1);
 });
+test('206 b, 5, vu sur la vraie page : une phrase ne passe pas sous le titre d\'un autre signe : ce que le signe montrait a changé depuis l\'image, elle se tait, et la sienne reste jusqu\'à ce qu\'il parte', () => {
+  // forme d'avant : « Goutte : L'épingle 3 passe d'abord », une seconde et demie ; la trame suivante avait déjà changé la cause, et l'image non
+  const bras = { numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }, arret = cause => ({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 3, reste: false, route: false, neuf: false });
+  const page = cause => pageDe(lire([], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: m => { m.services.push({ ...bras, coupe: cause === 'coupe' ? { x: 50, y: 40, ax: 55, ay: 40 } : null }); if (cause !== null) m.arrets.push(arret(cause)); } });
+  for (const [cle, cause, apres] of [['attend', 'sucre', 'dabord'], ['passe', 'dabord', 'sucre'], ['bloque', 'mur', 'sucre'], ['coupe', 'coupe', 'dabord']]) {
+    const q = page(cause), o = q.signes.premiers[rang(cle)]; assert.ok(o !== null, cle); assert.notEqual(q.signes.phraseDuSigne(o), null, `${cle} : à l'image`);
+    q.modele.arrets[0] = arret(apres); q.modele.services[0] = { ...bras }; assert.equal(q.signes.phraseDuSigne(o), null, `${cle} : la cause est « ${apres} »`);
+    q.modele.services.length = 0; assert.equal(q.signes.phraseDuSigne(o), null, `${cle} : son épingle est partie`);
+  }
+  // elle garde sa phrase vraie d'avant, puis s'en va avec son signe
+  const P = creerPremieres(); let dit = 'Il attend du sucre.'; const S = { premiers: signes({ attend: GOUTTE }).premiers, phraseDuSigne: () => dit }; jouer(P, 0, 3, () => ({ signes: S })); dit = null; jouer(P, 3.1, 3.2, () => ({ signes: S })); assert.equal(P.bulle().texte, 'Il attend du sucre.');
+  jouer(P, 3.3, 5.5, () => ({ signes: signes({}) })); assert.equal(P.bulle(), null);
+});
 test('206 b, 5 : chaque signe de la carte a sa première fois : la flèche de qui avance, tes bras, ta coupe, ce qu\'une rivale annonce', () => {
   assert.deepEqual([...SIGNES_DITS], ['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'reste']);
   assert.deepEqual(LEGENDE_SIGNES.map(s => s.cle).filter(c => c !== 'forme' && c !== 'anneau'), [...SIGNES_DITS]);
