@@ -183,8 +183,8 @@ export function creerSignes() {
   }
 
   // ---------------------------------------------------------------- les combats : une flèche chacun (208 b, 2)
-  // de plus en plus loin de la cellule qui tombe : derrière celui qui avance, de côté, rien entre elle et la cellule ; puis de même, quoi qu'il y ait entre elles ; puis, si tout
-  // est pris jusqu'à huit cases, devant lui
+  // de plus en plus loin de la cellule qui tombe, jusqu'à huit cases : derrière celui qui avance, de côté, puis devant lui, rien entre elle et la cellule ; puis de même, quoi qu'il y
+  // ait entre elles
   const DERRIERE = Float64Array.of(0, 0.5, -0.5, 1.05, -1.05, 1.4, -1.4), DEVANT = Float64Array.of(Math.PI, Math.PI - 0.6, Math.PI + 0.6);
   function entourer(o, tours, marge, ux, uy) {
     for (let d = 0; d < 6; d++) for (let q = 0; q < tours.length; q++) { const a = tours[q], x = -ux * Math.cos(a) + uy * Math.sin(a), y = -uy * Math.cos(a) - ux * Math.sin(a), g = (ECART_CONTACT + marge + 0.8 * d) * camera.echelle + (Math.abs(x) + Math.abs(y)) * o.l / 2; souhaiter(x * g, y * g); }
@@ -195,7 +195,7 @@ export function creerSignes() {
       const f = F[k]; if (!f.vive) continue;
       const o = demander('combat', 5000 + f.cle, 'fleche', f.x, f.y), ux = SENS_X[f.sens], uy = SENS_Y[f.sens]; if (o === null) return;
       o.tient = true; o.loin = 0; o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu; o.l = o.h = FLECHES[f.forte ? 1 : 0] * e; o.r = o.l / 2;
-      entourer(o, DERRIERE, 1.6, ux, uy); o.clair = nSouhaits; entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy);
+      for (let k = 0; k < 2; k++) { entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy); if (k === 0) o.clair = nSouhaits; }
       if (o.posee && Math.hypot(o.dx, o.dy) > 8 * camera.echelle + o.r) o.souhait = nSouhaits;   // le combat s'est déplacé sans elle : elle le rejoint, après une seconde
       const neuve = !o.posee; placer(o);
       // sa pointe vise la cellule qui tombe, d'où qu'elle soit ; elle ne tourne que si elle vise à plus de 20° de là

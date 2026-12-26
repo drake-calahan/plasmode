@@ -61,7 +61,7 @@ test('208 b, 2 : où qu\'elle se pose, sa pointe vise la cellule qui tombe ; ell
   }
   // tout est pris derrière, ou une chose y est entre elle et la cellule (à L04, le cœur d'Azur : elle semblait l'attaquer) : devant, la pointe vers ta cellule, encore
   const v = lire([[66, 52, 1]], { gisements: [], taches: [] }), vide = pageDe(v);
-  for (const boite of [prise(vide, 64, 2, 101, 101), prise(vide, 67, 46, 73, 59)]) { const q = pageDe(v, { boites: [boite] }), [t] = tracees(q), [o] = fleches(q); assert.ok(o.x < versEcran(q.camera, 66, 52).x, 'devant'); assert.deepEqual(t.sens, [1, 0]); }
+  for (const boite of [prise(vide, 64, 2, 101, 101), prise(vide, 67, 38, 73, 67)]) { const q = pageDe(v, { boites: [boite] }), [t] = tracees(q), [o] = fleches(q); assert.ok(o.x < versEcran(q.camera, 66, 52).x, 'devant'); assert.deepEqual(t.sens, [1, 0]); }
 });
 test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni un flocon, ni une épingle (vu à L04 : derrière le cœur d\'Azur, elle semblait l\'attaquer) ; tout le reste pris, elle reste montrée', () => {
   const prise = (q, x0, y0, x1, y1) => { const a = versEcran(q.camera, x0, y0), b = versEcran(q.camera, x1, y1); return { x: a.x, y: a.y, l: b.x - a.x, h: b.y - a.y }; }, v = lire([[66, 52, 1]], { gisements: [], taches: [] });
