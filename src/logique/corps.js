@@ -312,7 +312,7 @@ export function etatMondeJ2(monde) {
     // (poussee.js ; `reste` : le S d'un raid encore à verser au cœur ; la suite, le chemin d'une Poussée, décision 182 du J3, lot T2b-1a : la cellule de l'épingle,
     // −1 pour un raid ; ses cellules, `n` en tout, les `faites` premières poussées ; `depart`, la cellule du corps d'où part sa cellule de rang `debut` ; le S payé)
     poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1, but: -1, n: 0, faites: 0, debut: 0, depart: -1, paye: 0, chemin: lignes(CHEMIN_MAX, () => -1) })),
-    mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),
+    mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0, siege: 0, presse: 0 })),
     // (fin d'abord : un objet littéral qui commence par x, y partage les formes cachées des objets {} de l'écran que
     // remplit lentilles.js, x, y, r… ; des x, y entiers ici y faisaient allouer chaque nombre à virgule, 190 octets
     // par redessin, tests/ecran-allocations.test.mjs)

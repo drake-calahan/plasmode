@@ -1194,7 +1194,7 @@ export const ORDRE_GRATUIT = 2;
  */
 export function coeurPresse(monde, org, h) {
   const M = monde.etatJ2.mercis, O = monde.organismes, id = org.id;
-  for (let a = 0; a < M.length; a++) if (M[a].org === id && M[a].coeur === h && M[a].attaquant !== id) return true;
+  for (let a = 0; a < M.length; a++) if (M[a].org === id && M[a].coeur === h && M[a].attaquant !== id && (M[a].presse !== 0 || M[a].fin >= 0)) return true;
   for (let o = 1; o < O.length; o++) {
     if (o === id) continue;
     const t = O[o].etatJ2.telegraphes;

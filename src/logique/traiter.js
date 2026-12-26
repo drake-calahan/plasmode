@@ -45,6 +45,11 @@ import { GENRES_INTENTION } from './trame-format.js';
 /** Les constantes de la merci (§ 3.10.6) : pas de contact de suite pour la merci, durée de la merci (tics), richesse du lysat. */
 export const MERCI = Object.freeze({ pas: 6, duree: 180, richesseLysat: 2, epargner: 3 });
 
+/** (essai T2b-7) les volets de la décision 210, réglables : jamais fusionné tel quel. */
+const VENV = typeof process !== 'undefined' ? process.env.VOLETS ?? '' : '';
+export const VOLETS = { redescend: 0, coeur: 0, part: 0, contact: 0 };
+export function reglerVolets(v) { VOLETS.redescend = v.includes('1') ? 1 : 0; VOLETS.coeur = v.includes('2') ? 1 : 0; VOLETS.part = v.includes('3') ? 1 : 0; VOLETS.contact = v.includes('c') ? 1 : 0; VOLETS.zero = v.includes('z') ? 1 : 0; }
+reglerVolets(VENV);
 /** Le drapeau d'acte du joueur (Uint8Array(1)), posé avant la chauffe par installerRegles. */
 export function installerTraiter(monde) { monde.travail.acteJoueur = new Uint8Array(1); }
 
@@ -63,7 +68,7 @@ function ligne(M, q, h, o) {
   for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === q && l.coeur === h && l.attaquant === o) return a; }
   return -1;
 }
-function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; }
+function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; l.siege = 0; l.presse = 0; }
 // (décision 159 c) le cœur du joueur est dégagé : la merci de la rivale tombe, et le sort qu'elle avait annoncé à cet organisme
 function degager(monde, l, rivale) {
   const t = rivale.etatJ2.telegraphes;
@@ -153,20 +158,37 @@ export function evaluerMercis(monde, sansK) {
           }
           if (s - cF[j] > R[j]) presse = 1;
         }
+        if (presse === 0 && compte && VOLETS.coeur === 1) {
+          let s = 0;
+          for (let e = 0; e < 8; e++) {
+            const i = c + voisin[e];
+            if (proprio[i] !== o || (mur[c + pasX[e]] | mur[c + pasY[e]]) !== 0 || !(cF[i] > 0)) continue;
+            s += sansK === 1 ? cF[i] : cF[i] / cK[i];
+          }
+          if (s - cF[c] > R[c]) presse = 1;
+        }
+        let parSiege = 0;
         // décision 86 (a) : le siège — ouvert (la brèche coupée, ou « sansBreche »), le pas compte pour le joueur si la
         // souche visée est assiégée
-        if (presse === 0 && compte && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c)) presse = 1;
+        if (presse === 0 && compte && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c)) { presse = 1; parSiege = 1; }
         const a = ligne(M, q, h, o);
         // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
         if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); continue; }
-        if (presse === 0) { if (a >= 0) liberer(M[a]); continue; }
+        if (presse === 0) {
+          if (a >= 0) {
+            const l = M[a];
+            if (VOLETS.redescend === 1 && compte) { l.compte -= l.siege + 1; l.siege = 0; l.presse = 0; if (l.compte <= 0) liberer(l); }
+            else liberer(l);
+          }
+          continue;
+        }
         let l = null;
         if (a >= 0) l = M[a];
         else {
-          for (let b = 0; b < M.length; b++) if (M[b].org === 0) { l = M[b]; l.org = q; l.coeur = h; l.attaquant = o; l.fin = -1; l.compte = 0; break; }
+          for (let b = 0; b < M.length; b++) if (M[b].org === 0) { l = M[b]; l.org = q; l.coeur = h; l.attaquant = o; l.fin = -1; l.compte = 0; l.siege = 0; break; }
           if (l === null) continue;
         }
-        l.compte++;
+        l.compte++; l.siege += parSiege; l.presse = 1;
         if (l.compte >= MERCI.pas) { l.fin = tic + MERCI.duree; publier(monde, 'coeurAMerci', { coeur: h, org: q, attaquant: o }); }
       }
     }
