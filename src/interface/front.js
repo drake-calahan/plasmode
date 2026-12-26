@@ -1,8 +1,8 @@
 // PLASMODE v2 — le front (lot T2b-4, décisions 204, 206 et 208 du cahier du J3, § 0.86, 0.88 et 0.90) : où deux corps se touchent, et une flèche par combat. Elle dit sans un
 // mot qui gagne ici : elle a la couleur de celui qui avance, et va vers celui qui perd sa première cellule le premier. Avant elle, jusqu'à quatre phrases posées sur le contact,
 // puis des dents, qui se mêlaient. Lu dans la seule trame : à qui est chaque cellule (champ 20), ce que l'écran voit, et dans combien de pouls au plus chacune tombe (champ 21).
-//   Mesuré (docs/v2/s1/lot-t2b-4.md : quatre façons de jouer, dix parties chacune, 1 155 combats) : une cellule que le champ 21 dit tomber dans le pouls donne le perdant des dix
-//   secondes qui viennent 86 à 95 fois sur 100, et le mauvais camp 1 fois sur 100. Attendre deux pouls montrait plus de flèches, et plus de flèches pour rien.
+//   Mesuré (docs/v2/s1/lot-t2b-4.md : tools/sondes/fleche-208.mjs ; quatre façons de jouer, dix parties chacune, 5 812 lectures d'un combat) : la flèche montre le perdant des dix secondes qui viennent
+//   90 fois sur 100, le mauvais camp 3 fois, et 7 fois personne ne perd de cellule. Attendre deux pouls montrait plus de flèches, et plus de flèches pour rien.
 // Un modèle par trame, dans des tableaux gardés ; un redessin n'alloue rien.
 import { JOUEUR, SO_LIGNES, CONTACT_SANS_PERTE, CE_M, CE_LARGEUR } from './lecteur-trame.js';
 

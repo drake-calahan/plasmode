@@ -7,7 +7,7 @@ import { creerSignes, COULEURS_SIGNES, MUETS } from '../src/interface/signes.js'
 import { phraseCoupe } from '../src/interface/textes/signes.js';
 import { versEcran } from '../src/interface/camera.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
-import { GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
+import { GENRES_INTENTION as G, OR_LARGEUR, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { doigt } from './aides/viser-163.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
@@ -58,7 +58,12 @@ test('204 c : à la souris et au doigt, sur le signe comme à l\'endroit visé :
   for (const [libres, dit] of [[1, AVEC], [0, SANS]]) { const q = pageDe(vue([COUPE(360)], 300, libres)), [o] = signe(q, 'coupeAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), dit); const p = versEcran(q.camera, 62.5, 52.5); assert.equal(net(q.signes.phraseSous(p.x + 4, p.y + 3)), dit); assert.equal(q.signes.phraseSous(o.x, o.y + 60), null); }
   assert.equal(net(phraseCoupe(2, 14, true)), AVEC.replace('6 s', '2 s'));
   const q = pageDe(vue([SORT(350)])), [o] = signe(q, 'sortAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), 'Azur dévore ton cœur dans 5 s. Écarte-la de lui avant la fin du compte.');
-  { const p = versEcran(q.camera, 52.5, 52.5); assert.match(net(q.signes.phraseSous(p.x, p.y)), /^Azur dévore ton cœur dans 5 s\./, 'sur ton cœur aussi : c\'est ce qui presse'); }
+  { const p = versEcran(q.camera, 52.5, 52.5); for (const [u, w] of [[0, 0], [5, 4], [-6, 3]]) assert.match(net(q.signes.phraseSous(p.x + u, p.y + w)), /^Azur dévore ton cœur dans 5 s\./, 'sur ton cœur aussi : c\'est ce qui presse'); }
+});
+test('204 c : une coupe annoncée à côté de ton épingle se dit avant elle, sous la souris : c\'est ce qui presse', () => {
+  const ordre = new Array(OR_LARGEUR).fill(-1); [2, 0, 1, 0, 60, 0, 0].forEach((v, k) => { ordre[k] = v; }); ordre[15] = 1; ordre[16] = 240;
+  const q = pageDe(vue([COUPE(360, 62, 60)], 300, 1, [{ numero: 3, x: 63, y: 60, t0: 100, type: TYPES_EPINGLE.etendue }], { s1: { ordres: [ordre] } })), p = versEcran(q.camera, 62.5, 60.5); assert.equal(q.modele.services.length, 1, 'une épingle, à une case');
+  for (const [u, w] of [[0, 0], [4, 0], [3, -3]]) assert.match(net(q.signes.phraseSous(p.x + u, p.y + w)), /^Coupe d'Azur dans 6 s\./, `${u}, ${w}`);
 });
 test('163 c et 206 : toucher le signe ouvre la feuille de l\'épingle d\'Azur, sans poser d\'Appel dessous', () => {
   assert.equal(SUJETS.coupeAzur, 'epingleRivale'); assert.equal(SUJETS.sortAzur, 'epingleRivale');

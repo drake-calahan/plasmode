@@ -404,7 +404,7 @@ export function creerSignes() {
   function delle(x, y) {
     epinglesRivales(vue, annonces);
     for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; ecran(l.x, l.y, p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) { const dit = epingleLa(l.x, l.y); if (dit !== null) return dit; epinglesRivales(vue, annonces); } }
-    const i = scene.azur && scene.azur.repere ? -1 : celluleAzur(vue); if (i >= 0) { ecran(i % vue.W, (i - i % vue.W) / vue.W, p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) return azurIci(); }
+    const i = celluleAzur(vue); if (i >= 0) { ecran(i % vue.W, (i - i % vue.W) / vue.W, p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) return azurIci(); }
     const w = versMonde(camera, x, y); return resteLa(Math.floor(w.x), Math.floor(w.y));
   }
   // ce qui vient d'arriver, sur son dessin (ressenti.js) : la croix d'une rupture, la flèche du cœur qui a sauté, le pointillé d'un trou ; la plus neuve d'abord

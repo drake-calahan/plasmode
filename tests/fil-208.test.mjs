@@ -8,6 +8,7 @@ import * as DESSIN from '../src/interface/dessins-signes.js';
 import { tracerRessenti } from '../src/interface/ressenti.js';
 import { versEcran } from '../src/interface/camera.js';
 import { creerLecteur, OR_LARGEUR, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
+import { creerFils } from '../src/interface/fil-coupe.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { pageDe, toileQuiNote } from './aides/signes-206.mjs';
@@ -46,6 +47,8 @@ test('208 b, 3 : la croix est celle de la rupture dite, quand elle est là ; le 
   // la croix d'une autre rupture, loin de ce bord, ou celle qui a coupé Azur, n'est pas la sienne
   const croixDe = (x, qui) => fin(pageDe(lire({ tic: 300, bout: BOUT, evenements: [{ type: 'rupture', a1: qui, a2: 52 * 104 + x, a3: qui === 1 ? 2 : 1 }] }), { avant })), sans = fin(page());
   assert.deepEqual(croixDe(40, 1), sans, 'une rupture à vingt cases'); assert.deepEqual(croixDe(63, 2), sans, 'une rupture d\'Azur');
+  const dit = (...R) => { const f = creerFils().de(lire(), 3, 80, 52, R); return [f.x, f.y]; }, seule = dit(), sienne = { x: 62, y: 53, soi: true }; assert.notDeepEqual(seule, [62, 53]); assert.deepEqual(dit(sienne), [62, 53]);
+  assert.deepEqual(dit(sienne, { x: 40, y: 52, soi: true }), [62, 53], 'une autre rupture, loin de ce bord'); assert.deepEqual(dit({ x: 40, y: 52, soi: true }), seule); assert.deepEqual(dit({ x: 62, y: 53 }), seule, 'une rivale morte à côté');
   for (const tic of [301, 330, 470, 490]) avant.push(coupee(tic, BOUT)); const tard = pageDe(coupee(500, BOUT), { avant: [avant[0], coupee(300, BOUT), ...avant.slice(1)] }); assert.equal(tard.s.ressenti.croix.length, 0, 'dix-huit secondes après, la croix de l\'événement est partie'); assert.deepEqual(fin(tard), fin(q));
 });
 test('204 c : le mot est à la souris, sur l\'épingle, sur le trait et sur la croix ; pas sur le tronc', () => {

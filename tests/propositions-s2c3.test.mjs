@@ -267,7 +267,7 @@ test('161 h : la fenêtre change de taille, téléphone tourné : la bulle repre
     const d = disposition(L, H, { j2: true, u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
     const b = modeleHud({ vue: t.vue, etat: t.etat(), camera, disposition: d, notions, bulle }, sortie).bulle; assert.ok(b !== null, `${L} × ${H}`); return { x: b.x, y: b.y, l: b.l, h: b.h };
   };
-  const TAILLES = [[1400, 966], [1400, 880], [823, 707], [707, 823], [369, 905], [905, 369], [390, 844], [844, 390]]; let changees = 0;
+  const TAILLES = [[1400, 966], [1400, 880], [823, 707], [707, 823], [369, 905], [905, 369], [390, 844], [390, 700], [844, 390]]; let changees = 0;
   for (const [La, Ha] of TAILLES) for (const [L, H] of TAILLES) {
     const page = {}, neuve = poser(L, H), avant = poser(La, Ha, page), b = poser(L, H, page); if (avant.x !== b.x || avant.y !== b.y) changees++;
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.l <= L && b.y + b.h <= H, `${La} × ${Ha} puis ${L} × ${H} : ${JSON.stringify(b)}`);
