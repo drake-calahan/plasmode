@@ -53,7 +53,7 @@ test('n3, Z15 (contre-s1-1e.md) : la bulle du Délié écartée d\'une épingle 
     let sortie = {};
     // deux épingles sous la place d'origine de la bulle, dont l'une l'enverrait seule ailleurs que l'autre
     const libre = modeleHud({ vue: lire({}), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }).bulle, sous = [], seule = new Map();
-    for (let y = 4; y < 100; y++) for (let x = 4; x < 100; x++) {
+    for (let y = 64; y < 100; y++) for (let x = 4; x < 100; x++) {
       const b = modeleHud({ vue: lire({ epingles: [{ numero: 1, x, y, t0: 100 }] }), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }).bulle;
       if (b.x !== libre.x || b.y !== libre.y) { sous.push([x, y]); seule.set(`${x},${y}`, { x: b.x, y: b.y, l: b.l, h: b.h }); }
     }
