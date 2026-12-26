@@ -4,6 +4,7 @@ import { combat, phraseArret, suse } from './ressenti.js';
 import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS } from './acte1.js';
 import { paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseFaim } from './eveil.js';
+import { insecable } from './typographie.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 
 /** Un combat (ressenti.js, modele.combats) : qui perd, contre quoi, et en combien de temps au plus. */
@@ -19,6 +20,12 @@ export function motCoupe(souche, secondes) {
   if (t === undefined) COUPES.set(cle, t = epingleDans(G.coupeEtrangere, souche, 10 * secondes));
   return t;
 }
+/**
+ * (Décision 208 b, 1) Un nombre porte son mot : ce qui s'éteint, ton cœur qui part, et sa coupe là où la phrase n'a pas de place. Une chaîne par seconde, faite une fois ;
+ * la carte ne les écrit que dans les dix dernières secondes.
+ */
+const comptes = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
+export const motExtinction = comptes('s\'éteint'), motDepart = comptes('part'), motCoupeCourt = comptes('coupe');
 /** Sa coupe, dans `tics`, et la parade du moment (textes/parades.js en dit plus, dans la feuille) ; `libre` : un Appel libre pour trancher. */
 export const phraseCoupe = (souche, tics, libre) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
 /** Le sort de ton cœur, dans `tics`. */

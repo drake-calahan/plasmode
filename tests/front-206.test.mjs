@@ -54,19 +54,18 @@ test('206 b, 4 : la carte de lecture porte ce mot en tête, à la souris et au d
   const v = lire([[66, 52, 1]]), q = pageDe(v), p = versEcran(q.camera, 66.5, 52.5);
   for (const doigt of [false, true]) { const c = carteDe(v, { x: p.x, y: p.y, doigt }, q.camera, q.d, [], [], q.signes.phraseSous(p.x, p.y)); assert.equal(c.lignes[0], 'Ta cellule tombe en moins de 6 s contre Azur.'); assert.equal(c.mots, 1); assert.ok(c.lignes.length > 1); }
 });
-test('206 b, 2 : le réglage écrit le temps de la première cellule de chaque côté, au plus, hors du contact ; sans lui, aucun chiffre', () => {
-  const v = lire([[66, 51, 2], [66, 52, 1], [67, 55, 3], [67, 49, 9]]), q = pageDe(v, { chiffres: true }), c = q.camera.echelle;
-  assert.deepEqual(q.N.mots.map(t => t.replace(/\u00a0/g, ' ')).sort(), ['< 18 s', '< 6 s']); assert.equal(q.signes.pose.length, 2);
-  for (const o of q.signes.pose) for (let y = 48; y <= 57; y++) for (const x of [66, 67]) { const p = versEcran(q.camera, x + 0.5, y + 0.5); assert.ok(Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2)) >= 1.39 * c, `${o.chiffre} sur ${x}, ${y}`); }
-  assert.deepEqual(pageDe(lire([[66, 52, 4]]), { chiffres: true }).N.mots, [], 'au-delà de 18 s, rien ne presse');
-});
-test('206 f : l\'écusson tient en place quand la première cellule change, et ne bouge qu\'après une seconde entière de meilleure place', () => {
-  const signes = creerSignes({ chiffres: true }), a = tic => lire([[66, 50, 1], [66, 54, 3]], { tic }), b = tic => lire([[66, 50, 3], [66, 54, 1]], { tic });
-  const place = () => { const [o] = signes.pose; return [Math.round(o.x), Math.round(o.y)]; };
-  pageDe(a(300), { signes }); const P = place(); for (let t = 301; t < 330; t++) { pageDe(t % 2 ? a(t) : b(t), { signes }); assert.deepEqual(place(), P, `tic ${t}`); }
-  // un combat s'ouvre sous lui : sa place ne vaut plus ; il y reste une seconde, puis il s'en va, et ne revient pas
-  const cam = cameraDe(a(300)), x = Math.floor((P[0] - 700) / cam.echelle + cam.cx), y = Math.floor((P[1] - 483) / cam.echelle + cam.cy), dessous = tic => { const moi = [...CORPS, [x, y]], elle = [...AZUR, [x + 1, y, 2]]; return creerLecteur().lire(trameEveil({ corps: moi, etrangers: elle, epingles: [], jetons: { libres: 1 }, tic, j2: { ...codeAzur(moi.length, elle.length), contact: (u, w) => (u === 66 && w === 50 ? 1 : 0) } })); };
-  for (let t = 330; t < 340; t++) { pageDe(dessous(t), { signes }); assert.deepEqual(place(), P, `tic ${t} : moins d'une seconde`); }
-  pageDe(dessous(340), { signes }); const Q = place(); assert.ok(Math.hypot(Q[0] - P[0], Q[1] - P[1]) > cam.echelle, `${P} puis ${Q}`);
-  for (let t = 341; t < 360; t++) { pageDe(t % 2 ? a(t) : dessous(t), { signes }); assert.deepEqual(place(), Q, `tic ${t}`); }
+// (décision 208 a) l'essai du réglage des chiffres (206 b, 2) est parti avec eux ; nombres-208 dit qu'ils ne reviennent pas
+test('206 f : un signe ne bouge qu\'après une seconde entière de meilleure place, et ne revient pas', () => {
+  // (208 a) forme d'avant : le même essai sur l'écusson des chiffres du front
+  const signes = creerSignes(), place = () => { const o = signes.pose.find(q => q.genre === 'bras'); return [Math.round(o.x), Math.round(o.y)]; }, E = [{ numero: 1, x: 60, y: 40, t0: 100 }];
+  const modele = m => { m.services.push({ numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', texte: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null }); m.arrets.push({ numero: 1, cause: 'mur', t0: 250, fin: 0, org: 2 }); };
+  const image = (tic, sous) => { const moi = [...CORPS, ...sous.map(([x, y]) => [x, y])], elle = [...AZUR, ...sous.map(([x, y]) => [x + 1, y, 2])]; pageDe(creerLecteur().lire(trameEveil({ corps: moi, etrangers: elle, epingles: E, jetons: { libres: 1 }, tic, j2: { ...codeAzur(moi.length, elle.length), contact: () => 0 } })), { signes, modele }); };
+  image(300, []); const P = place(); for (let t = 301; t < 330; t++) { image(t, []); assert.deepEqual(place(), P, `tic ${t}`); }
+  // un combat s'ouvre sous lui : sa place ne vaut plus ; il y reste une seconde, puis il s'en va
+  const cam = cameraDe(lire([])), sous = [[Math.floor((P[0] - 700) / cam.echelle + cam.cx), Math.floor((P[1] - 483) / cam.echelle + cam.cy)]];
+  for (let t = 330; t < 340; t++) { image(t, sous); assert.deepEqual(place(), P, `tic ${t} : moins d'une seconde`); }
+  image(340, sous); const Q = place(); assert.ok(Math.hypot(Q[0] - P[0], Q[1] - P[1]) > cam.echelle, `${P} puis ${Q}`);
+  for (let t = 341; t < 350; t++) { image(t, sous); assert.deepEqual(place(), Q, `tic ${t}`); }
+  // sa première place se libère par à-coups : il ne revient pas
+  for (let t = 350; t < 380; t++) { image(t, t % 4 ? [] : sous); assert.deepEqual(place(), Q, `tic ${t}, par à-coups`); }
 });

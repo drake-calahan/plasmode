@@ -20,8 +20,9 @@ const page = (o = {}, plus = {}) => pageDe(lire(o), plus), coeur = q => q.signes
 const EN_ROUTE = { faim: 4, cible: [70, 52], s1: { chemins: [[6, 0]] } };
 
 test('206 b : un cœur à qui le sucre manque porte la goutte ; avant son départ, les secondes qui restent, à la seconde ; orange quand il ne reçoit plus rien', () => {
-  assert.deepEqual(coeur(page()), [['goutte', OR, '12 s']]); assert.deepEqual(coeur(page({ tic: 330 })), [['goutte', OR, '9 s']]); assert.deepEqual(coeur(page({ tic: 418 })), [['goutte', OR, '1 s']]);
-  assert.deepEqual(coeur(page({ tresor: 0 })), [['goutte', ORANGE, '12 s']], 'le Trésor vide, et rien n\'entre');
+  // (208 b, 1) formes d'avant : « 12 s », « 9 s », « 1 s » nus, dès le début
+  assert.deepEqual(coeur(page()), [['goutte', OR, null]]); assert.deepEqual(coeur(page({ tic: 330 })), [['goutte', OR, 'part : 9 s']]); assert.deepEqual(coeur(page({ tic: 418 })), [['goutte', OR, 'part : 1 s']]);
+  assert.deepEqual(coeur(page({ tresor: 0, tic: 330 })), [['goutte', ORANGE, 'part : 9 s']], 'le Trésor vide, et rien n\'entre');
   assert.deepEqual(coeur(page({ faim: 5, effet: -1 })), [['goutte', OR, null]], 'il reste en place : rien à dater'); assert.deepEqual(coeur(page({ faim: 5, effet: -1, tresor: 0 })), [['goutte', ORANGE, null]]);
 });
 test('206 b : rien ne manque, ou il est déjà en route : pas de goutte', () => {

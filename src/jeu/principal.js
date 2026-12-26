@@ -386,8 +386,8 @@ async function demarrer() {
       raccourcis: creerRaccourcis({ controle }),   // (S1-2c2, 164 h) les raccourcis d'une lettre, coupés ou non, à la page des gestes
     },
   }) : null;
-  // (T2b-4, décision 206) les signes de la carte ; au banc, `&signes=0` rend les mots d'avant, `&chiffres=1` écrit le temps de la première cellule qui tombe
-  const signes = J2 ? creerSignes({ chiffres: BANC && q.get('chiffres') === '1' }) : null;
+  // (T2b-4, décision 206) les signes de la carte ; au banc, `&signes=0` rend les mots d'avant
+  const signes = J2 ? creerSignes() : null;
   let signesMontres = signes !== null && !(BANC && q.get('signes') === '0');
   const progressionVue = () => { const H = crochets ? crochets.pioche() : null; return H ? H.progression : 0; };
   const lentilles = creerLentilles({ toile: toile2d });
@@ -1027,8 +1027,8 @@ async function demarrer() {
     },
   };
   if (BANC && J2) Object.assign(window.__v2, {
-    /** (T2b-4) Les signes de la carte : 0, les mots d'avant ; 1, les signes ; 2, avec les secondes du front ; la même image se redessine. */
-    signes(g) { signesMontres = g > 0; signes.chiffres(g === 2); ecran(true, maintenant()); return signes.pose; },
+    /** (T2b-4) Les signes de la carte : 0, les mots d'avant ; 1, les signes ; la même image se redessine. */
+    signes(g) { signesMontres = g > 0; ecran(true, maintenant()); return signes.pose; },
     /** (T2b-4) Joue la partie jusqu'au tic `jusque`, chaque ordre `[tic, commande]` donné à son tic ; avec `&temps=tics`, le carnet et les bulles vivent au rythme du joueur. */
     rejouer(ordres, jusque) {
       for (let k = 0; vue.tic < jusque && enJeu;) { const t = etatPartie(P).tic + 1; while (k < ordres.length && ordres[k][0] < t) k++; for (; k < ordres.length && ordres[k][0] === t; k++) seance.soumettre(ordres[k][1]); if (jouerTic() < 0) break; fin(); carnet.avancer(temps); propositions.avancer(temps, contexteEcran()); if (rencontres) rencontres.avancer(temps, propositions.proposition() !== null); }

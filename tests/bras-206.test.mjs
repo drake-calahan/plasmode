@@ -16,16 +16,17 @@ import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), TAILLES = [[1400, 966], [823, 707], [390, 844]], { or: OR, orange: ORANGE } = COULEURS_SIGNES;
 const vue = (epingles, plus = {}, tic = 300) => lire([], { tic, epingles: epingles.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })), ...plus });
 /** Un bras comme ressenti.js le rend (modele.services), et la cause qui l'arrête (modele.arrets). */
-const service = ([numero, x, y], o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, sur: null, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, ...o });
+const service = ([numero, x, y], o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, ...o });
 const arret = ([numero], cause, o = {}) => ({ numero, cause, t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false, ...o });
 /** La page où chaque épingle `[numero, x, y, cause, service, arret]` est dans cet état. */
 const page = (L, o = {}, plus = {}, tic = 300) => pageDe(vue(L, plus, tic), { ...o, modele: m => { for (const e of L) { m.services.push(service(e, e[4] ?? {})); if (e[3]) m.arrets.push(arret(e, e[3], e[5] ?? {})); } } });
-const bras = q => q.signes.pose.filter(o => o.genre === 'bras'), MORSURE = { type: TYPE_MORSURE, rang: undefined, dans: 140, sur: 280 };
+const bras = q => q.signes.pose.filter(o => o.genre === 'bras'), MORSURE = { type: TYPE_MORSURE, rang: undefined, dans: 95 };
 
 test('206 b, 1 : un bras arrêté a trois états, et trois seulement : il attend, il est bloqué, il est coupé de ton cœur', () => {
   const nom = (cause, s) => { const [o] = bras(page([[1, 60, 40, cause, s]])); return o === undefined ? null : `${o.nom} ${o.couleur}`; };
   assert.deepEqual(['sucre', 'dabord', 'rivale', 'mur', 'plaie', 'usure', 'coupe'].map(c => nom(c)), [`goutte ${OR}`, `pause ${OR}`, ...Array(4).fill(`barre ${OR}`), `rompu ${ORANGE}`]);
-  assert.equal(nom(null, { dans: 140, sur: 280 }), `barre ${ORANGE}`, 'il n\'avance plus, sans cause connue');
+  // (208 b, 1) forme d'avant : `barre ${ORANGE}` dès que son temps court ; il n'est orange que dans ses dix dernières secondes
+  assert.equal(nom(null, { dans: 140 }), `barre ${OR}`, 'il n\'avance plus, sans cause connue'); assert.equal(nom(null, { dans: 90 }), `barre ${ORANGE}`);
   for (const o of bras(page([[1, 60, 40, 'sucre'], [2, 40, 60, 'coupe']]))) assert.equal(o.azur, false, 'ronde : elle parle de toi');
 });
 test('206 b, 1 : un bras qui avance, ou qui attend sans cause connue, n\'a pas de signe ; la carte n\'écrit plus rien d\'un bras', () => {
@@ -34,15 +35,17 @@ test('206 b, 1 : un bras qui avance, ou qui attend sans cause connue, n\'a pas d
   const mots = ['Un mur l\'arrête'], q = page([[1, 60, 40, 'mur', { mot: 'un mur l\'arrête', mots, motsNus: mots }]]); assert.deepEqual(q.s.ressenti.etiquettes, []); assert.deepEqual(q.N.mots, []);
 });
 test('206 b, 3 et 4 : un bras qui se perd est orange, son anneau se vide et ses secondes s\'écrivent ; les autres n\'ont pas de temps', () => {
-  const lire = dans => { const q = page([[1, 60, 40, 'rivale', { dans, sur: 280 }]]), [o] = bras(q); assert.equal(o.couleur, ORANGE); return [q.N.mots.map(net), q.N.traits.filter(t => t.couleur === ORANGE && t.tirets.length === 2 && t.tirets[1] > 40).map(t => Math.round(100 * t.tirets[0] / t.tirets[1]))]; };
-  assert.deepEqual([280, 145, 14, 4].map(lire), [[['28 s'], [100]], [['14 s'], [52]], [['1 s'], [5]], [['1 s'], [1]]]);
+  // (décision 208 b, 1) forme d'avant : « 28 s » et « 14 s » nus dès le début du compte, l'anneau plein à ce moment-là
+  const lire = dans => { const q = page([[1, 60, 40, 'rivale', { dans }]]), [o] = bras(q); assert.equal(o.couleur, ORANGE); return [q.N.mots.map(net), q.N.traits.filter(t => t.couleur === ORANGE && t.tirets.length === 2 && t.tirets[1] > 40).map(t => Math.round(100 * t.tirets[0] / t.tirets[1]))]; };
+  assert.deepEqual([100, 52, 14, 4].map(lire), [[['s\'éteint : 10 s'], [100]], [['s\'éteint : 5 s'], [52]], [['s\'éteint : 1 s'], [14]], [['s\'éteint : 1 s'], [4]]]);
   const calme = page([[1, 60, 40, 'rivale']]); assert.deepEqual(calme.N.mots, []); assert.equal(calme.N.traits.filter(t => t.tirets.length === 2).length, 0);
-  const [m] = bras(page([[1, 60, 50, null, MORSURE]])); assert.equal(m.nom, 'machoires', 'ta Morsure qui s\'éteint'); assert.equal(net(m.texte), '14 s');
+  const [m] = bras(page([[1, 60, 50, null, MORSURE]])); assert.equal(m.nom, 'machoires', 'ta Morsure qui s\'éteint'); assert.equal(net(m.texte), 's\'éteint : 9 s');
 });
-test('206 b, 3 : l\'anneau est plein quand le compte commence à se dire, puis se vide avec lui (la trame, sans rien ajouter au ressenti)', () => {
+test('206 b, 3 et 208 b, 1 : l\'anneau est plein quand le compte commence à s\'écrire, dix secondes avant la fin, puis se vide avec lui (la trame)', () => {
   const ordre = (sans, reste) => { const t = new Array(OR_LARGEUR).fill(0); t[OR_ORDRE] = 1; t[OR_SERVIE] = 1; t[OR_SANS_PROGRES] = sans; t[OR_RESTE] = reste; return t; };
   const lireOrdre = (sans, reste) => { const q = pageDe(vue([[1, 60, 40]], { s1: { ordres: [ordre(sans, reste)] } })), [o] = bras(q); return o === undefined ? null : [o.nom, net(o.texte), Math.round(100 * o.part)]; };
-  assert.equal(lireOrdre(149, 151), null); assert.deepEqual(lireOrdre(150, 150), ['barre', '15 s', 100]); assert.deepEqual(lireOrdre(225, 75), ['goutte', '7 s', 50], 'dix secondes sans avancer : c\'est du sucre');
+  // (208 b, 1) formes d'avant : ['barre', '15 s', 100] à 150, ['goutte', '7 s', 50] à 225
+  assert.equal(lireOrdre(149, 151), null); assert.deepEqual(lireOrdre(150, 150), ['barre', '', -100]); assert.deepEqual(lireOrdre(200, 100), ['goutte', 's\'éteint : 10 s', 100]); assert.deepEqual(lireOrdre(225, 75), ['goutte', 's\'éteint : 7 s', 75], 'dix secondes sans avancer : c\'est du sucre');
 });
 test('206 b, 3 : trois signes au plus à moins de six cases d\'un contact : la coupe d\'Azur, puis le bras qui se perd, puis ce que fait ton bras ; l\'autre se dit à la souris', () => {
   assert.equal(SIGNES_MAX, 3); assert.equal(PRES_SIGNE, 6);
@@ -55,8 +58,8 @@ test('204 c : ce que dit chaque état à la souris, au doigt et sur la tête de 
   const dit = (cause, s, a, L = []) => { const q = page([[1, 60, 40, cause, s, a], ...L]), [o] = bras(q), p = versEcran(q.camera, 60.5, 40.5), tete = net(q.signes.phraseSous(p.x, p.y - TETE_EPINGLE)); if (o) assert.equal(net(q.signes.phraseSous(o.x, o.y)), tete); return tete; };
   assert.equal(dit('mur'), 'Un mur l\'arrête. Appelle au coin du mur, puis derrière.');
   assert.equal(dit('plaie', {}, { fin: 425 }), 'Une plaie l\'arrête encore 12 s. Rien ne pousse sur une plaie fraîche. Attends, ou appelle d\'un autre côté.');
-  assert.equal(dit('rivale', { dans: 145, sur: 280 }), 'Azur lui barre le passage. Mords-la ou coupe-la ici. Ton Appel s\'éteint dans 14 s.');
-  assert.equal(dit(null, { dans: 145, sur: 280, route: true, type: TYPES_EPINGLE.route }), 'Ta Route s\'éteint dans 14 s : elle n\'avance plus.');
+  assert.equal(dit('rivale', { dans: 145 }), 'Azur lui barre le passage. Mords-la ou coupe-la ici. Ton Appel s\'éteint dans 14 s.');
+  assert.equal(dit(null, { dans: 145, route: true, type: TYPES_EPINGLE.route }), 'Ta Route s\'éteint dans 14 s : elle n\'avance plus.');
   assert.equal(dit('coupe', {}, {}, [[2, 40, 60, 'sucre']]), 'Épingle 1. Ce bras est coupé de ton cœur. Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.');
   assert.equal(dit(null, { garde: '5 cellules sur 8' }), '5 cellules sur 8.'); assert.equal(dit(null, { etat: 'attente' }), 'En attente : rien n\'y pousse pour l\'instant.'); assert.equal(dit(null), '');
   assert.equal(net(phraseBras({ dans: 145, type: TYPE_MORSURE })), 'Ta Morsure s\'éteint dans 14 s : elle ne prend rien. Elle ne mord que là où ton corps touche le sien.');
@@ -64,7 +67,7 @@ test('204 c : ce que dit chaque état à la souris, au doigt et sur la tête de 
 });
 test('204 c : le signe d\'un bras est à côté de la tête de son épingle, ne la couvre pas, ni celle d\'une voisine, et tient dans l\'écran aux trois tailles', () => {
   for (const [l, h] of TAILLES) for (const cause of ['coupe', 'sucre', 'rivale']) for (const [x, y] of [[60, 40], [101, 52], [52, 3], [63, 53]]) {
-    const L = [[1, x, y, cause, { dans: 140, sur: 280 }], [2, x - 2, y, 'mur']], q = page(L, { l, h }), o = bras(q).find(b => b.numero === 1), ou = `${l}, ${cause}, ${x}, ${y}`; assert.ok(o, ou);
+    const L = [[1, x, y, cause, { dans: 90 }], [2, x - 2, y, 'mur']], q = page(L, { l, h }), o = bras(q).find(b => b.numero === 1), ou = `${l}, ${cause}, ${x}, ${y}`; assert.ok(o, ou);
     assert.ok(o.x - o.l / 2 >= 0 && o.x + o.l / 2 <= l && o.y - o.h / 2 >= 0 && o.y + o.h / 2 <= h, ou);
     for (const [, u, v] of L) { const p = versEcran(q.camera, u + 0.5, v + 0.5); assert.ok(Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y + TETE_EPINGLE) - o.h / 2)) >= RAYON_TETE, `${ou} : sur la tête de ${u}, ${v}`); }
   }
@@ -72,7 +75,7 @@ test('204 c : le signe d\'un bras est à côté de la tête de son épingle, ne 
 });
 test('206 f : un bras qui change d\'état garde son signe en place, avec ou sans ses secondes', () => {
   const signes = creerSignes(); let P = null;
-  ['sucre', 'rivale', 'usure', 'rivale', 'sucre', 'mur'].forEach((cause, k) => { for (let t = 0; t < 4; t++) { const [o] = bras(page([[1, 60, 40, cause, k > 2 ? { dans: 200, sur: 280 } : {}]], { signes }, {}, 300 + 4 * k + t)), g = [Math.round(o.x - o.l / 2), Math.round(o.y)]; P ??= g; assert.ok(Math.abs(g[0] - P[0]) <= 1 && g[1] === P[1], `${cause}, ${g} pour ${P}`); } });
+  ['sucre', 'rivale', 'usure', 'rivale', 'sucre', 'mur'].forEach((cause, k) => { for (let t = 0; t < 4; t++) { const [o] = bras(page([[1, 60, 40, cause, k > 2 ? { dans: 90 - k } : {}]], { signes }, {}, 300 + 4 * k + t)), g = [Math.round(o.x - o.l / 2), Math.round(o.y)]; P ??= g; assert.ok(Math.abs(g[0] - P[0]) <= 1 && g[1] === P[1], `${cause}, ${g} pour ${P}`); } });
 });
 test('163 c et 206 : toucher le signe d\'un bras ouvre la feuille de son épingle, sans poser d\'Appel dessous', () => {
   assert.equal(SUJETS.bras, 'epingle');

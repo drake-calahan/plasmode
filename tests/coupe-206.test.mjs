@@ -1,5 +1,5 @@
 // Décision 206 du J3 (cahier, § 0.88), lot T2b-4 : la coupe d'Azur se dessine. Une paire de ciseaux dans un losange rouge, un anneau qui se vide jusqu'à sa date, et la seule
-// alerte écrite de la carte : la coupe la plus proche dans le temps. Hors du contact, un trait mène à l'endroit visé. Le sort de ton cœur a ses mâchoires et ses secondes ; sa
+// alerte écrite de la carte : la coupe la plus proche dans le temps. Hors du contact, un trait mène à l'endroit visé. Le sort de ton cœur a ses mâchoires et son anneau ; sa
 // phrase est déjà dans la plaque Menace. Ce que la coupe fait et sa parade sont à la souris, au doigt, et sa feuille s'ouvre au toucher.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,16 +25,16 @@ test('206 b : une coupe annoncée est une paire de ciseaux en losange rouge, son
   assert.deepEqual(L.map(o => o.mots), [['Coupe d\'Azur dans 6 s'], ['Coupe d\'Azur dans 3 s'], ['Coupe d\'Azur dans 1 s']]);
   assert.deepEqual(pageDe(vue([])).signes.pose, []);
 });
-test('206 b et 204 c : une seule alerte écrite, la coupe la plus proche dans le temps ; l\'autre garde son anneau et ses secondes', () => {
+test('206 b et 204 c : une seule alerte écrite, la coupe la plus proche dans le temps ; l\'autre garde son anneau', () => {   // (208 b, 1) forme d'avant : « 5 s » nu à côté de l'autre
   for (const L of [[COUPE(350, 58, 52), COUPE(330, 66, 54)], [COUPE(330, 66, 54), COUPE(350, 58, 52)]]) {
-    const q = pageDe(vue(L)); assert.deepEqual(q.N.mots.map(net).sort(), ['5 s', 'Coupe d\'Azur dans 3 s']); assert.equal(signe(q, 'coupeAzur').length, 2);
+    const q = pageDe(vue(L)); assert.deepEqual(q.N.mots.map(net), ['Coupe d\'Azur dans 3 s']); assert.equal(anneaux(q).length, 2); assert.equal(signe(q, 'coupeAzur').length, 2);
     assert.equal(q.signes.pose[0].wx, 66, 'la plus proche dans le temps se pose la première');
   }
 });
-test('206 b : le sort de ton cœur a ses mâchoires et ses secondes ; la plaque Menace a déjà sa phrase ; un cœur épargné n\'a pas de signe', () => {
-  const q = pageDe(vue([SORT(350)])), [o] = signe(q, 'sortAzur'); assert.equal(o.nom, 'machoires'); assert.deepEqual(q.N.mots.map(net), ['5 s']); assert.equal(anneaux(q).length, 1);
+test('206 b : le sort de ton cœur a ses mâchoires et son anneau ; la plaque Menace a déjà sa phrase ; un cœur épargné n\'a pas de signe', () => {
+  const q = pageDe(vue([SORT(350)])), [o] = signe(q, 'sortAzur'); assert.equal(o.nom, 'machoires'); assert.deepEqual(q.N.mots, [], '(208 b, 1) forme d\'avant : « 5 s » nu'); assert.equal(anneaux(q).length, 1);
   assert.equal(pageDe(vue([SORT(350, -1)])).signes.pose.length, 0); assert.equal(pageDe(vue([SORT(350, 3)])).signes.pose.length, 0, 'le cœur d\'une autre');
-  const deux = pageDe(vue([SORT(320), COUPE(350)])); assert.deepEqual(deux.N.mots.map(net).sort(), ['2 s', 'Coupe d\'Azur dans 5 s']);
+  const deux = pageDe(vue([SORT(320), COUPE(350)])); assert.deepEqual(deux.N.mots.map(net), ['Coupe d\'Azur dans 5 s']); assert.equal(anneaux(deux).length, 2);
 });
 test('206 b : un genre que le signe ne dit pas garde son mot, et un mot que le signe dit se tait sur les deux toiles', () => {
   const page = L => doigt(vue(L), { page: { signes: creerSignes() } }).ecrits.map(o => net(o.texte));

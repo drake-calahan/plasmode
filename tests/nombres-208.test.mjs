@@ -15,7 +15,7 @@ import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
 
 const { creerSignes, COULEURS_SIGNES, PRES_SIGNE, TEXTES_MAX } = SIGNES;
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), { or: OR, orange: ORANGE } = COULEURS_SIGNES, TAILLES = [[1400, 966], [823, 707], [390, 844]];
-const service = ([numero, x, y, dans, o = {}]) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans, sur: 280, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, ...o });
+const service = ([numero, x, y, dans, o = {}]) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans, type: TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false, ...o });
 const vue = (L, annonces = [], contact = () => 0, tic = 300) => lire([], { tic, epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })), j2: { ...codeAzur(CORPS.length, AZUR.length), contact, intentionsAutres: annonces } });
 /** Chaque épingle `[numero, x, y, dans, service]` s'éteint dans `dans` tics (null : elle avance). */
 const page = (L, o = {}, annonces = [], contact) => pageDe(vue(L, annonces, contact), { ...o, modele: m => { for (const e of L) m.services.push(service(e)); } });
@@ -43,9 +43,10 @@ test('208 b, 1 : aucun nombre nu : une seconde coupe, le sort de ton cœur et sa
 });
 test('208 b, 1 : une coupe sans place pour sa phrase dit encore son nom', () => {
   assert.equal(net(MOTS.motCoupeCourt(3)), 'coupe : 3 s');
-  // des bulles ne laissent libre qu'un couloir de 130 px autour de l'endroit visé
-  const v = vue([], [[2, G.coupeEtrangere, 40, 80, 1, 330]]), p = versEcran(pageDe(v).camera, 40.5, 80.5), boites = [{ x: 0, y: 0, l: p.x - 65, h: 966 }, { x: p.x + 65, y: 0, l: 1400, h: 966 }], q = pageDe(v, { boites });
-  assert.deepEqual(mots(q), ['coupe : 3 s']); const [o] = q.signes.pose; assert.ok(Math.abs(o.x - p.x) + o.l / 2 <= 65, 'dans le couloir'); assert.equal(net(q.signes.phraseSous(o.x, o.y)).slice(0, 24), 'Coupe d\'Azur dans 3 s. P');
+  // des bulles ne laissent libre qu'un couloir autour de l'endroit visé, dix pixels trop étroit pour la phrase
+  const v = vue([], [[2, G.coupeEtrangere, 40, 80, 1, 330]]), libre = pageDe(v), p = versEcran(libre.camera, 40.5, 80.5), [l] = libre.signes.pose, demi = l.l / 2 - 5; assert.deepEqual(mots(libre), ['Coupe d\'Azur dans 3 s']);
+  const boites = [{ x: 0, y: 0, l: p.x - demi, h: 966 }, { x: p.x + demi, y: 0, l: 1400, h: 966 }], q = pageDe(v, { boites });
+  assert.deepEqual(mots(q), ['coupe : 3 s']); const [o] = q.signes.pose; assert.ok(Math.abs(o.x - p.x) + o.l / 2 <= demi, 'dans le couloir'); assert.equal(net(q.signes.phraseSous(o.x, o.y)).slice(0, 24), 'Coupe d\'Azur dans 3 s. P');
 });
 test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins de six cases du contact, le plus pressé ; les autres gardent leur anneau, et leur temps à la souris', () => {
   assert.equal(TEXTES_MAX, 3); const contact = (x, y) => (x === 66 && y === 52 ? 255 : 0);
@@ -56,7 +57,7 @@ test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins d
   for (const [a, b] of [[85, 30], [30, 85]]) { const q = page([[1, 63, 47, a], [2, 63, 58, b]], {}, [], contact); assert.deepEqual(mots(q), ['s\'éteint : 3 s']); assert.equal(bras(q).length, 2); assert.equal(anneau(q).length, 2); }
   // une coupe y est déjà : elle garde le seul texte
   const q = page([[1, 63, 47, 30]], {}, [[2, G.coupeEtrangere, 66, 53, 1, 360]], contact); assert.deepEqual(mots(q), ['Coupe d\'Azur dans 6 s']); assert.equal(bras(q).length, 1);
-  const c = q.camera.echelle, p = versEcran(q.camera, 66.5, 52.5), o = q.signes.pose.find(m => m.texte !== null); assert.ok(Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2)) < PRES_SIGNE * c, 'le texte de la coupe est bien près du contact');
+  const c = q.camera.echelle, o = q.signes.pose.find(m => m.texte !== null), loins = Array.from({ length: 10 }, (_, k) => versEcran(q.camera, 67.5, 48.5 + k)).map(p => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2))); assert.ok(Math.min(...loins) < PRES_SIGNE * c, 'le texte de la coupe est bien près du contact');
 });
 test('208 a : les chiffres du front sont sortis, réglage compris', () => {
   assert.equal(creerSignes().chiffres, undefined); assert.doesNotMatch(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /chiffres=1|signes\.chiffres/);

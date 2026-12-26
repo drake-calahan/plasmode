@@ -42,8 +42,8 @@ test('204 c : « Azur vient manger ici » est une goutte pleine en losange bleu,
   for (const p of [{ annonces: [ICI] }, { faim: 1, annonces: [[2, G.appelEtendue, 60, 40, 0, -1]] }, { faim: 1, annonces: [[3, G.appelGisement, 60, 40, 0, -1]] }]) assert.deepEqual(signe(pageDe(vue(p)), 'mange'), [], JSON.stringify(p));
   assert.equal(net(pageDe(vue({ annonces: [ICI] })).au(60, 40)), 'Appel d\'Azur. Son corps pousse vers cette épingle.', 'elle a de quoi manger : un Appel comme un autre');
 });
-test('206 b : sa Morsure annoncée est une gueule rouge en losange et ses secondes ; sa Poussée n\'a pas de signe ; les deux se disent à la souris', () => {
-  const mord = [2, G.morsure, 66, 52, 1, 340], q = pageDe(vue({ annonces: [mord] })), [o] = signe(q, 'morsureAzur'); assert.deepEqual([o.nom, o.couleur, o.azur, net(o.texte)], ['machoires', ROUGE, true, '4 s']); assert.deepEqual(q.N.mots.map(net), ['4 s']);
+test('206 b : sa Morsure annoncée est une gueule rouge en losange et son anneau ; sa Poussée n\'a pas de signe ; les deux se disent à la souris', () => {
+  const mord = [2, G.morsure, 66, 52, 1, 340], q = pageDe(vue({ annonces: [mord] })), [o] = signe(q, 'morsureAzur'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte], ['machoires', ROUGE, true, null]); assert.ok(Math.abs(o.part - 40 / 60) < 1e-9); assert.deepEqual(q.N.mots, [], '(208 b, 1) forme d\'avant : « 4 s » nu');
   assert.equal(net(q.au(66, 52)), 'Morsure d\'Azur dans 4 s. Elle ne mord que là où son corps touche le tien. Pour la parer : tranche le bras qui te touche.');
   assert.equal(net(pageDe(vue({ annonces: [mord], libres: 0 })).au(66, 52)), 'Morsure d\'Azur dans 4 s. Elle ne mord que là où son corps touche le tien. Pour la parer, il te faut un Appel libre : lève une épingle, puis tranche le bras qui te touche.');
   const pose = pageDe(vue({ annonces: [[2, G.morsure, 66, 52, 1, -1]] })); assert.deepEqual(signe(pose, 'morsureAzur'), [], 'posée, elle n\'a plus de date'); assert.match(net(pose.au(66, 52)), /^Morsure d'Azur\. Elle ne mord que/);

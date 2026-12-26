@@ -3,6 +3,7 @@
 // tracé, sur la toile de l'écran du J2, après tout le reste ; le front et ses dents sont dans front.js, les phrases dans textes/signes.js.
 //   Un signe tient en place (206 f) : il garde son écart à ce qu'il nomme, et n'en change qu'après une seconde entière de meilleure place.
 //   Trois signes au plus à moins de six cases d'un contact (206 b), dans l'ordre de leur force : celui qui n'a pas de place attend, et son mot reste sous la souris.
+//   Un nombre porte son mot (208 b, 1), et ne s'écrit que dans les dix dernières secondes : « s'éteint : 8 s ». Trois textes au plus, un seul près d'un contact (204-1).
 //   Rien ne couvre le contact, ni la tête d'une épingle, ni un flocon, ni un cœur (204 c).
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans, versMonde } from './camera.js';
@@ -13,27 +14,26 @@ import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
-import { phraseCombat, frontCalme, motCoupe, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
+import { phraseCombat, frontCalme, motCoupe, motCoupeCourt, motExtinction, motDepart, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
 import { phraseReste } from './textes/ressenti.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
-import { JOUEUR, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
+import { JOUEUR, EP_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
 
 export { COULEURS_SIGNES };
 
 /** (Décision 206 b, 3) Au plus trois signes à moins de six cases d'un contact, le front et ses dents à part ; (206 f) tics de meilleure place avant qu'un signe bouge. */
 export const SIGNES_MAX = 3, PRES_SIGNE = 6, PATIENCE = 10;
+/** (204-1) Trois textes au plus sur la carte, ceux de l'écran compris, et un seul près d'un contact ; (208 b, 1) un compte s'écrit dans ses `DERNIERES` tics. */
+export const TEXTES_MAX = 3, TEXTES_PRES = 1, DERNIERES = 100;
 /** Un signe se tient à 1,4 case au moins d'une cellule du contact. */
 export const ECART_CONTACT = 1.4;
-const TAU = 2 * Math.PI, PLEIN = [], SECONDES_FRONT = 18;
+const TAU = 2 * Math.PI, PLEIN = [];
 /** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
 const ANNONCE = 60, SOUCHE_AZUR = 2;
-/** Un cœur dit son départ à sa deuxième faim de suite : deux pouls d'avance au plus. */
-const DEPART = 120;
 /** Le signe de chaque cause qui arrête un bras (arret.js, ARRETS) : trois états, et l'attente dit si c'est de sucre qu'il s'agit (206 b, 1). */
 const ETATS = Object.freeze({ sucre: 'goutte', dabord: 'pause', rivale: 'barre', mur: 'barre', plaie: 'barre', usure: 'barre', coupe: 'rompu' });
 const C = COULEURS_SIGNES;
-const nombres = Array.from({ length: 121 }, (_, n) => insecable(`${n} s`)), bornes = Array.from({ length: 31 }, (_, n) => insecable(`< ${6 * n} s`));
 
 // des classes, et non des objets écrits : leurs nombres restent des nombres (ressenti.js, 184 g)
 class Rectangles {
@@ -49,24 +49,24 @@ class Marque {
   constructor() {
     this.cle = -1; this.genre = ''; this.nom = ''; this.wx = 0.5; this.wy = 0.5; this.ax = 0.5; this.ay = 0.5; this.dx = 0.5; this.dy = 0.5; this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5;
     this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.rang = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5; this.large = 0.5; this.oy = 0.5; this.vide = 0.5; this.pres = 0.5; this.avant = 0.5;
-    this.ecrite = false; this.courte = false; this.fidele = false;
+    this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
   }
 }
 
 /**
- * Les signes d'une partie. `chiffres` : le temps qu'il reste à la première cellule qui tombe, de chaque côté du front (décision 206 b, 2 : en doute, derrière un réglage).
+ * Les signes d'une partie.
  * `poser({ vue, camera, d, m, s, modele, mots, noter })` : la scène `s` (lentilles.js), le modèle du HUD `m`, celui du ressenti, les mots que l'écran du J2 vient d'écrire, et
  * où noter les signes pour le toucher (creerMots, etiquettes.js) ; `tracer(ctx)` ; `phraseSous(x, y)` : le mot de ce qui
  * est sous le point de l'écran, ou null ; `pose` : les marques montrées à la dernière image.
  */
-export function creerSignes({ chiffres = false } = {}) {
+export function creerSignes() {
   const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), p = { x: 0.5, y: 0.5 }, ancre = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
   const SX = new Float64Array(64), SY = new Float64Array(64); let nSouhaits = 0;
-  const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), largeurs = new Map(); let toile = null;
-  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, pres = 0, avecChiffres = chiffres === true;
+  const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), presses = new Int32Array(Math.max(64, EP_LIGNES)), largeurs = new Map(); let toile = null;
+  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, pres = 0, textes = 0, textesPres = 0;
 
   const ecran = (x, y, q) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, q, 0.5);
   const souhaiter = (dx, dy) => { SX[nSouhaits] = dx; SY[nSouhaits] = dy; nSouhaits++; };
@@ -74,6 +74,8 @@ export function creerSignes({ chiffres = false } = {}) {
   // ---------------------------------------------------------------- ce qu'aucun signe ne couvre
   const coin = b => { if (b !== null && b !== undefined && b.l > 0 && b.h > 0) reserves.ajouter(b.x + b.l / 2, b.y + b.h / 2, b.l, b.h); };
   const centre = b => { if (b !== null && b !== undefined && b.l > 0) reserves.ajouter(b.x, b.y, b.l, b.h); };
+  // un mot que la carte écrit encore : il compte parmi les trois (204-1)
+  const mot = b => { if (b === null || b === undefined || !(b.l > 0)) return; centre(b); textes++; if (proche(b.x, b.y, b.l, b.h)) textesPres++; };
   const PLACES = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage', 'aide'], VRAIES = ['objectif', 'menace', 'economie'];
   function reserver(s, m, d, mots) {
     reserves.n = 0;
@@ -85,12 +87,12 @@ export function creerSignes({ chiffres = false } = {}) {
     if (s.ordres) for (let k = 0; k < s.ordres.jalons.length; k++) { const q = s.ordres.jalons[k]; reserves.ajouter(q.x, q.y - SOMMET_JALON * e / 2, 40 * e, SOMMET_JALON * e + 16 * e); }
     for (let k = 0; k < s.flocons.length; k++) { const f = s.flocons[k]; reserves.ajouter(f.x, f.y, 2 * f.r, 2 * f.r); }
     for (let k = 0; k < s.coeurs.length; k++) { const c = s.coeurs[k]; reserves.ajouter(c.x, c.y, 2 * c.r + 10, 2 * c.r + 10); }
-    if (s.azur) { reserves.ajouter(s.azur.x, s.azur.y, 1.4 * s.azur.r, 1.4 * s.azur.r); if (!s.azur.etiquette.cachee) centre(s.azur.etiquette); }
+    if (s.azur) { reserves.ajouter(s.azur.x, s.azur.y, 1.4 * s.azur.r, 1.4 * s.azur.r); if (!s.azur.etiquette.cachee) mot(s.azur.etiquette); }
     // les mots que la carte écrit encore
-    if (s.objectif && !s.objectif.etiquette.cachee) centre(s.objectif.etiquette);
-    if (s.fleche) { if (s.fleche.texte !== '') centre(s.fleche); if (s.fleche.trait) reserves.ajouter(s.fleche.x1, s.fleche.y1, 24 * e, 24 * e); }
-    if (s.ressenti) for (let k = 0; k < s.ressenti.etiquettes.length; k++) centre(s.ressenti.etiquettes[k]);
-    if (mots) for (let k = 0; k < mots.length; k++) centre(mots[k]);
+    if (s.objectif && !s.objectif.etiquette.cachee) mot(s.objectif.etiquette);
+    if (s.fleche) { if (s.fleche.texte !== '') mot(s.fleche); if (s.fleche.trait) reserves.ajouter(s.fleche.x1, s.fleche.y1, 24 * e, 24 * e); }
+    if (s.ressenti) for (let k = 0; k < s.ressenti.etiquettes.length; k++) mot(s.ressenti.etiquettes[k]);
+    if (mots) for (let k = 0; k < mots.length; k++) mot(mots[k]);
   }
 
   // ---------------------------------------------------------------- la place d'un signe
@@ -100,6 +102,7 @@ export function creerSignes({ chiffres = false } = {}) {
     for (let k = 0; k < T.n && mieux >= assez; k++) { const i = T.t[k], u = i % W; ecran(u, (i - u) / W, p); const dx = Math.max(0, Math.abs(p.x - x) - l / 2), dy = Math.max(0, Math.abs(p.y - y) - h / 2); mieux = Math.min(mieux, dx * dx + dy * dy); }
     return mieux;
   }
+  const proche = (x, y, l, h) => { const r = (PRES_SIGNE * camera.echelle) ** 2; return auContact(x, y, l, h, r) < r; };
   const dehors = (x, y, l, h) => x < l / 2 + 2 || y < h / 2 + 2 || x > camera.largeurEcran - l / 2 - 2 || y > camera.hauteurEcran - h / 2 - 2;
   function libre(o, x, y) {
     if (dehors(x, y, o.l, o.h)) return false;
@@ -122,14 +125,14 @@ export function creerSignes({ chiffres = false } = {}) {
   function demander(genre, cle, nom, wx, wy, oy = 0) {
     let o = null, vide = null;
     for (let k = 0; k < marques.length && o === null; k++) { const q = marques[k]; if (q.cle === cle) o = q; else if (vide === null && q.cle === -1) vide = q; }
-    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.l = 0; }
+    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.l = 0; }
     ecran(o.wx, o.wy, p); const x0 = p.x, y0 = p.y; ecran(wx, wy, p);
     if (o.tient && o.posee) { o.dx += x0 - p.x; o.dy += y0 - p.y; }
     o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.part = -1; o.ecrite = false; nSouhaits = 0;
     ordre.push(o); return o;
   }
-  // la pose : elle garde sa place tant qu'elle vaut, attend une seconde avant d'en changer, et se tait quand trois autres sont déjà près du contact
-  function placer(o, compte = true) {
+  // la pose : elle garde sa place tant qu'elle vaut, et attend une seconde avant d'en changer
+  function placer(o) {
     if (o.posee && o.large > 0 && o.l !== o.avant) o.dx += (o.dx >= 0 ? 1 : -1) * (o.l - o.avant) / 2;   // son texte change : elle grandit de l'autre côté, sans se couvrir
     const neuve = !o.posee || o.echelle !== camera.echelle || dehors(o.ax + o.dx, o.ay + o.dy, o.l, o.h); let ou = -1;
     if (neuve) ou = chercher(o);
@@ -141,18 +144,23 @@ export function creerSignes({ chiffres = false } = {}) {
     if (ou >= 0) { o.dx = essai.x; o.dy = essai.y; o.souhait = ou; o.posee = true; o.depuis = -1; o.echelle = camera.echelle; }
     o.x = o.ax + o.dx; o.y = o.ay + o.dy; o.montree = o.posee && ou !== -2;
     if (ou === -2) o.posee = false;
-    if (!o.montree || !compte) return;
-    const r = (PRES_SIGNE * camera.echelle) ** 2;
-    if (auContact(o.x, o.y, o.l, o.h, r) < r) { if (pres >= SIGNES_MAX) o.montree = false; else pres++; }
+    if (o.montree) o.proche = proche(o.x, o.y, o.l, o.h);
   }
-
-  // ---------------------------------------------------------------- le front : combien de temps, au plus, avant la première qui tombe (le réglage)
-  function chute(i, cle, azur) {
-    const n = i < 0 ? 0 : vue.contact[i];
-    if (n === 0 || 6 * n > SECONDES_FRONT) return;
-    const x = i % vue.W, o = demander('chute', cle, 'chute', x, (i - x) / vue.W);
-    if (o === null) return;
-    o.tient = true; o.azur = azur; o.couleur = azur ? C.bleu : C.or; o.texte = bornes[n]; o.l = 52 * e; o.h = 20 * e; o.r = 10 * e; placer(o, false);
+  // elle compte : elle se tait quand trois autres sont déjà près du contact
+  function retenir(o) {
+    if (o.montree && o.proche) { if (pres >= SIGNES_MAX) o.montree = false; else pres++; }
+    if (o.montree && o.texte !== null) { textes++; if (o.proche) textesPres++; }
+  }
+  // une marque et son compte `texte` (null : elle n'en a pas) ; sans place pour lui, ou quand d'autres textes ont pris les leurs, elle garde son anneau
+  function dater(o, texte, long, places) {
+    for (let essais = 0; essais < 2; essais++) {
+      const dit = texte !== null && !o.courte && textes < TEXTES_MAX && !(o.proche && textesPres >= TEXTES_PRES);
+      if (essais > 0) o.avant = o.l;
+      o.texte = dit ? texte : null; o.l = 2 * o.large + (dit ? long : 0); nSouhaits = 0; places(o); placer(o);
+      if (!dit || (o.montree && !(o.proche && textesPres >= TEXTES_PRES))) break;
+      if (!o.montree) o.courte = true;
+    }
+    retenir(o);
   }
 
   // ---------------------------------------------------------------- Azur : ce qu'elle annonce, là où ça tombera
@@ -173,13 +181,15 @@ export function creerSignes({ chiffres = false } = {}) {
     const o = demander(SIGNES_DATES.get(l.genre), cleDe(l), l.genre === G.coupeEtrangere ? 'ciseaux' : 'machoires', l.x, l.y);
     if (o === null) return;
     const s = Math.ceil(l.decompte / 10); o.azur = true; o.fidele = true; o.couleur = C.rouge; o.org = l.org; o.r = 11 * e; o.part = l.decompte / ANNONCE; o.demi = o.large = demiPastille(o.r, true, o.part, e); o.h = 2 * o.demi; o.pres = o.r + 5 * e;
-    // la phrase quand elle a une place, sinon les secondes seules ; l'une ou l'autre, jusqu'à la fin du compte
+    // la phrase quand elle a une place, sinon « coupe : 3 s », jusqu'à la fin du compte ; les autres n'ont que leur anneau (208 b, 1)
     for (let essais = 0; essais < 2; essais++) {
-      o.ecrite = ecrite && !o.courte; o.texte = o.ecrite ? motCoupe(soucheDe(vue, l.org), s) : nombres[Math.min(120, s)];
-      o.l = 2 * o.large + (o.ecrite ? largeur(o.texte, 15) + 14 * e : 34 * e); aplomb(o); placer(o);
-      if (o.montree || !o.ecrite) return;
+      o.ecrite = ecrite && !o.courte; o.texte = o.ecrite ? motCoupe(soucheDe(vue, l.org), s) : ecrite ? motCoupeCourt(s) : null;
+      if (essais > 0) o.avant = o.l;
+      o.l = 2 * o.large + (o.texte === null ? 0 : largeur(o.texte, 15) + 14 * e); aplomb(o); placer(o);
+      if (o.montree || !o.ecrite) break;
       o.courte = true;
     }
+    retenir(o);
   }
   function azurAnnonce(quoi) {
     epinglesRivales(vue, annonces); let n = 0;
@@ -190,7 +200,7 @@ export function creerSignes({ chiffres = false } = {}) {
   // une marque d'elle sans temps ni mot, à `ecart` px de ce qu'elle nomme : au-dessus, à droite, à gauche, au-dessous
   function marquer(o, couleur, ecart) {
     o.azur = true; o.couleur = couleur; o.r = 8.5 * e; o.demi = o.large = demiPastille(o.r, true, -1, e); o.l = o.h = 2 * o.demi; o.vide = ecart;
-    const g = ecart + 3 + o.demi; souhaiter(0, -g); souhaiter(g, 0); souhaiter(-g, 0); souhaiter(0, g); o.pres = g + 5 * e; placer(o);
+    const g = ecart + 3 + o.demi; souhaiter(0, -g); souhaiter(g, 0); souhaiter(-g, 0); souhaiter(0, g); o.pres = g + 5 * e; placer(o); retenir(o);
   }
   // son cœur, contre son anneau ; là où elle vient manger ; ce qui n'est plus relié à lui
   function azur() {
@@ -203,30 +213,39 @@ export function creerSignes({ chiffres = false } = {}) {
 
   // ---------------------------------------------------------------- tes bras : ce qui les arrête, à côté de la tête de leur épingle
   const arretDe = o => { const A = modele.arrets; for (let k = 0; k < A.length; k++) if (A[k].numero === o.numero) return A[k]; return null; };
-  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (o.dans === null ? null : 'machoires') : a !== null ? ETATS[a.cause] : o.dans !== null ? 'barre' : null);
+  // (208 b, 1) il s'éteint dans dix secondes au plus : avant, c'est un bras bloqué comme un autre, et une Morsure n'a rien à montrer
+  const finit = o => o.dans !== null && o.dans <= DERNIERES;
+  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (finit(o) ? 'machoires' : null) : a !== null ? ETATS[a.cause] : o.dans !== null ? 'barre' : null);
   // un bras qui se perd : coupé de ton cœur, ou qui s'éteint
-  const perdu = (o, a) => o.dans !== null || (a !== null && a.cause === 'coupe');
+  const perdu = (o, a) => finit(o) || (a !== null && a.cause === 'coupe');
+  const reste = o => (finit(o) ? o.dans : DERNIERES + 1);
+  let tete = 0;
+  const cotes = o => { const g = tete + 3 + o.l / 2, t = o.l / 2 - o.large; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -(tete + 3 + o.demi)); souhaiter(-t, -(tete + 3 + o.demi)); };
+  // ceux qui se perdent, le plus pressé d'abord ; puis les autres
   function bras(perdus) {
-    for (let k = 0; k < modele.services.length; k++) {
-      const q = modele.services[k], a = arretDe(q), nom = etatDe(q, a); if (nom === null || perdu(q, a) !== perdus) continue;
-      const haut = q.route ? TETE_JALON * e : TETE_EPINGLE, tete = q.route ? 20 * e : RAYON_TETE + 2 * e, o = demander('bras', 1000 + q.numero, nom, q.x1, q.y1, haut); if (o === null) return;
-      o.numero = q.numero; o.couleur = perdus ? C.orange : C.or; o.r = 8.5 * e; o.part = q.dans === null ? -1 : q.dans / Math.max(1, q.sur); o.demi = demiPastille(o.r, false, o.part, e); o.large = o.demi + allonge(nom) * o.r;
-      o.texte = q.dans === null ? null : nombres[Math.min(120, secondesDe(q.dans))]; o.l = 2 * o.large + (o.texte === null ? 0 : 34 * e); o.h = 2 * o.demi; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1;
-      const g = tete + 3 + o.l / 2; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(o.l / 2 - o.large, -(tete + 3 + o.demi)); souhaiter(-(o.l / 2 - o.large), -(tete + 3 + o.demi)); o.pres = tete + 3 + o.large + 5 * e; placer(o);
+    const L = modele.services; let n = 0;
+    for (let r = 0; r < L.length && n < presses.length; r++) { const a = arretDe(L[r]); if (etatDe(L[r], a) === null || perdu(L[r], a) !== perdus) continue; let k = n++; while (k > 0 && reste(L[presses[k - 1]]) > reste(L[r])) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
+    for (let k = 0; k < n; k++) {
+      const q = L[presses[k]], nom = etatDe(q, arretDe(q)), haut = q.route ? TETE_JALON * e : TETE_EPINGLE, o = demander('bras', 1000 + q.numero, nom, q.x1, q.y1, haut); if (o === null) return;
+      tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; o.couleur = perdus ? C.orange : C.or; o.r = 8.5 * e; o.part = finit(q) ? q.dans / DERNIERES : -1; o.demi = demiPastille(o.r, false, o.part, e); o.large = o.demi + allonge(nom) * o.r;
+      o.h = 2 * o.demi; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; o.pres = tete + 3 + o.large + 5 * e;
+      dater(o, finit(q) ? motExtinction(secondesDe(q.dans)) : null, finit(q) ? largeur(motExtinction(10), 15) + 8 * e : 0, cotes);
     }
   }
 
   // ---------------------------------------------------------------- ton cœur : le sucre lui manque
   const affame = r => aFaim(vue.coeurs[r * CO_LARGEUR + CO_TRESOR], vue.bilan[BI_SURPLUS]);
+  let bord = 0;
+  const autour = o => { const g = bord + o.l / 2, t = o.l / 2 - o.large; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -(bord + o.demi)); souhaiter(t, bord + o.demi); };
   function coeurs() {
     const T = vue.coeurs;
     for (let r = 0; r < CO_LIGNES; r++) {
       const b = r * CO_LARGEUR, m = T[b + CO_X] < 0 || (T[b + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r); if (m === null || m === 0 || m < -1) continue;   // en route, sa flèche le dit
-      const o = demander('coeur', 3000 + r, 'goutte', T[b + CO_X], T[b + CO_Y]), t = m > 0 ? departDuCoeur(vue, r) : -1; if (o === null) return;
+      const o = demander('coeur', 3000 + r, 'goutte', T[b + CO_X], T[b + CO_Y]), depart = m > 0 ? departDuCoeur(vue, r) : -1, t = depart > DERNIERES ? -1 : depart; if (o === null) return;
       let c = 6 * e; for (let k = 0; k < scene.coeurs.length; k++) { const q = scene.coeurs[k]; if (Math.hypot(q.x - o.ax, q.y - o.ay) < 1) c = q.r; }
-      o.rang = r; o.couleur = affame(r) ? C.orange : C.or; o.r = 8.5 * e; o.part = t < 0 ? -1 : t / DEPART; o.demi = o.large = demiPastille(o.r, false, o.part, e);
-      o.texte = t < 0 ? null : nombres[Math.min(120, Math.max(1, Math.ceil(t / 10)))]; o.l = 2 * o.large + (o.texte === null ? 0 : 34 * e); o.h = 2 * o.demi; o.vide = c + 1;
-      const g = c + 8 + o.l / 2; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(o.l / 2 - o.large, -(c + 8 + o.demi)); souhaiter(o.l / 2 - o.large, c + 8 + o.demi); o.pres = c + 8 + o.large + 5 * e; placer(o);
+      o.rang = r; o.couleur = affame(r) ? C.orange : C.or; o.r = 8.5 * e; o.part = t < 0 ? -1 : t / DERNIERES; o.demi = o.large = demiPastille(o.r, false, o.part, e);
+      o.h = 2 * o.demi; o.vide = c + 1; o.pres = c + 8 + o.large + 5 * e; bord = c + 8;
+      dater(o, t < 0 ? null : motDepart(Math.max(1, Math.ceil(t / 10))), t < 0 ? 0 : largeur(motDepart(10), 15) + 8 * e, autour);
     }
   }
   const second = r => (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) !== 0;
@@ -241,7 +260,7 @@ export function creerSignes({ chiffres = false } = {}) {
   }
 
   function poser(entree) {
-    vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; tic = vue.tic; pres = 0; ordre.length = 0; pose.length = 0;
+    vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; tic = vue.tic; pres = textes = textesPres = 0; ordre.length = 0; pose.length = 0;
     for (let k = 0; k < marques.length; k++) marques[k].demandee = false;
     front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null);
     // la dernière image a montré celles-ci : une marque qui naît ne prend pas leur place
@@ -253,11 +272,8 @@ export function creerSignes({ chiffres = false } = {}) {
     if (entree.noter) for (let k = 0; k < pose.length; k++) { const o = pose[k]; ancre.x = o.ax; ancre.y = o.ay; entree.noter(o.genre, o.texte ?? o.nom, o.x, o.y, o.l, o.h, ancre); }
     return pose;
   }
-  // dans l'ordre de leur force (206 b, 3) : la coupe d'Azur, le bras qui se perd, ce que font tes autres bras ; les chiffres du front en dernier, pour que rien ne bouge quand on les ôte
-  function demanderTout() {
-    azurAnnonce(0); bras(true); bras(false); azurAnnonce(1); coeurs(); azur();
-    if (avecChiffres) { chute(front.modele.soi, 1, false); chute(front.modele.elle, 2, true); }
-  }
+  // dans l'ordre de leur force (206 b, 3) : la coupe d'Azur, le bras qui se perd, ce que font tes autres bras
+  function demanderTout() { azurAnnonce(0); bras(true); bras(false); azurAnnonce(1); coeurs(); azur(); }
 
   // ---------------------------------------------------------------- le tracé
   // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre
@@ -269,13 +285,7 @@ export function creerSignes({ chiffres = false } = {}) {
     for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? C.noir : o.couleur; ctx.lineWidth = (k === 0 ? epais + 2.5 : epais) * e; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke(); }
     if (o.vide === 0) for (let k = 0; k < 2; k++) { ctx.fillStyle = k === 0 ? C.noir : o.couleur; ctx.beginPath(); ctx.arc(x0, y0, (k === 0 ? 3.7 : 2.2) * e, 0, TAU); ctx.fill(); }
   }
-  // un écusson aux bouts ronds : la cellule qui tombe est à toi ; aux bouts pointus, à Azur
-  function ecusson(ctx, o) {
-    const { x, y } = o, h = 9 * e, l = o.l / 2 - h; ctx.beginPath();
-    if (o.azur) { ctx.moveTo(x - l, y - h); ctx.lineTo(x + l, y - h); ctx.lineTo(x + l + h, y); ctx.lineTo(x + l, y + h); ctx.lineTo(x - l, y + h); ctx.lineTo(x - l - h, y); } else { ctx.arc(x + l, y, h, -Math.PI / 2, Math.PI / 2); ctx.arc(x - l, y, h, Math.PI / 2, 1.5 * Math.PI); }
-    ctx.closePath(); ctx.fillStyle = C.noir; ctx.fill(); ctx.strokeStyle = o.couleur; ctx.lineWidth = 1.5 * e; ctx.stroke(); ecrire(ctx, o.texte, x, y + 0.5 * e, o.couleur, 13);
-  }
-  // une pastille, et son texte : une phrase sur sa plaque claire, ou des secondes
+  // une pastille, et son texte : une phrase sur sa plaque claire, ou un compte et son mot
   function pastille(ctx, o) {
     const x = milieu(o), cote = o.dx >= 0 ? 1 : -1, l = o.l - 2 * o.large, t = x + cote * (o.large + l / 2);
     if (o.ecrite) {
@@ -296,7 +306,7 @@ export function creerSignes({ chiffres = false } = {}) {
     ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     front.tracer(ctx, vue, camera, e);
     for (let k = 0; k < pose.length; k++) fil(ctx, pose[k]);
-    for (let k = 0; k < pose.length; k++) if (pose[k].genre === 'chute') ecusson(ctx, pose[k]); else pastille(ctx, pose[k]);
+    for (let k = 0; k < pose.length; k++) pastille(ctx, pose[k]);
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   }
 
@@ -320,7 +330,6 @@ export function creerSignes({ chiffres = false } = {}) {
     return phraseBras({ numero: modele.services.length > 1 ? q.rang ?? 0 : 0, arret: a, dans: q.dans, type: q.type, faites: vue.cheminsPoussee?.[PP_FAITES] ?? 0, n: pousse ? vue.cheminsPoussee?.[PP_N] ?? 0 : 0, garde: q.garde, attente: q.etat === 'attente', tic: vue.tic, souche: a === null ? 0 : soucheDe(vue, a.org) });
   }
   function phraseDe(o) {
-    if (o.genre === 'chute') return combatA(o.ax, o.ay);
     if (o.genre === 'coeur') return coeur(o.rang);
     if (o.genre === 'bras') { for (let k = 0; k < modele.services.length; k++) if (modele.services[k].numero === o.numero) return epingle(modele.services[k]); return null; }
     if (o.genre === 'coeurAzur') return azurIci();
@@ -367,7 +376,6 @@ export function creerSignes({ chiffres = false } = {}) {
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx); },
     /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */
     muets: MUETS,
-    chiffres(oui) { if (oui !== undefined) avecChiffres = oui === true; return avecChiffres; },
   };
 }
 /** Ce que les signes disent à la place d'un mot de la carte, par genre d'étiquette (etiquettes.js, SUJETS). */
