@@ -30,6 +30,7 @@
 // 20 à 35 sont écrits depuis l'état déclaré du J2 (monde.etatJ2, org.etatJ2 et les champs j2) ; le champ 22 n'est écrit
 // que par une trame republiée (partie.js, republierTrame : E.republiee), 0 dans la trame d'un tic.
 
+import { ouverte } from './monde.js';
 import { ecrireSitesTrame } from './organes/sites-organe.js';
 import {
   disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, PROPRIO_MUR, VIDE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES,
@@ -45,6 +46,7 @@ import {
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU,
+  SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, PR_LARGEUR,
   CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
@@ -57,7 +59,7 @@ import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireComptes } from './comptes.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
-import { cheminDuCoeur, coeurIrait, plafondCoeur } from './coeur.js';
+import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELAI_SECOND } from './coeur.js';
 import { plaiesVisees, porteeLame } from './coupe.js';
 import { ecrireChemin, prixCellule } from './poussee.js';
 import { notionOuverte } from './commandes.js';
@@ -571,6 +573,7 @@ function ecrireJ3(v, monde, org) {
   const po = v.cheminsPoussee;
   if (org !== null && monde.etatJ2 !== undefined) ecrireChemin(monde, 1, po, 0); else po.fill(0, 0, PP_LARGEUR);
   po.fill(0, PP_APERCU * PP_LARGEUR);
+  ecrireSeconds(monde, org, v.seconds);   // 58 (décision 203 d) : les parts promises à un second cœur, et ceux des rivales ; `presse` s'écrit avec le champ 51
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
   for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
   // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)
@@ -695,6 +698,7 @@ const VIVRES_COEUR = new Int32Array(2);
 function ecrireVivres(monde, az, org, v) {
   const vi = v.vivres;
   for (let c = 0; c < VI_LARGEUR; c++) vi[c] = -1;
+  for (let c = 0; c < PR_LARGEUR; c++) v.presse[c] = -1;
   if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }
   ecrireCoups(az.etatJ2.coups, v.coups);
   if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);
@@ -710,9 +714,55 @@ function ecrireVivres(monde, az, org, v) {
   }
   if (choisi < 0) return;
   const c = cs[choisi].cellule;
-  if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
+  if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; ecrirePresse(monde, az, c, v.presse); }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
   vi[VI_FAIM] = affamee(az, vivres(monde, az)) ? 1 : 0;
+}
+
+// Champ 58, `presse` (décision 203 d ; trame-format.js, PR_*) : des cellules d'Azur qui touchent son cœur `c` (celles que lit la merci, traiter.js, evaluerMercis), celle où tes cellules
+// sont le plus près de passer sa tenue : la force (contactPression : la somme de tes cellules, la sienne ôtée) et la tenue du dernier pas de contact, gardées par contact.js.
+function ecrirePresse(monde, az, c, pr) {
+  const { proprio, voisin, mur, pasX, pasY } = monde, F = monde.travail.contactPression, R = monde.travail.contactTenue;
+  let mieux = -1, combien = 0;
+  for (let d = 0; d < 8; d++) {
+    const j = c + voisin[d];
+    if (proprio[j] !== az.id || !ouverte(monde, c, d) || !(R[j] > 0)) continue;
+    let n = 0;
+    for (let e = 0; e < 8; e++) if (proprio[j + voisin[e]] === 1 && (mur[j + pasX[e]] | mur[j + pasY[e]]) === 0) n++;
+    if (n === 0 || (mieux >= 0 && F[j] - R[j] <= F[mieux] - R[mieux])) continue;
+    mieux = j; combien = n;
+  }
+  if (mieux < 0) return;
+  pr[PR_X] = mieux % monde.L; pr[PR_Y] = (mieux / monde.L) | 0; pr[PR_CELLULES] = combien; pr[PR_PRESSE] = F[mieux] > R[mieux] ? 1 : 0;
+  pr[PR_FORCE] = F[mieux] > 0 ? Math.round(100 * F[mieux]) : 0; pr[PR_TENUE] = Math.round(100 * R[mieux]);
+}
+
+// Champ 58, `seconds` (décision 203 d ; trame-format.js, SC_*) : les parts promises à un second cœur, du joueur d'abord, puis des rivales, sous le masque de ce qu'il voit ; et les
+// seconds cœurs des rivales, là où il les voit. Lu par la règle même (coeur.js, partsPromises) ; rien n'y est écrit.
+function ecrireSeconds(monde, org, t) {
+  t.fill(0);
+  if (org === null) return;
+  const O = monde.organismes, P = PROMESSES, L = monde.L;
+  let r = 0;
+  for (let id = 1; id < O.length; id++) {
+    const o = O[id], mien = id === 1, n = partsPromises(monde, o, mien ? null : org.revele);
+    for (let p = 0; p < n && r < SC_LIGNES; p++) {
+      const c = mien ? P.place[p] : P.vue[p], b = SC_LARGEUR * r;
+      if (c < 0) continue;
+      t[b + SC_ORG] = id; t[b + SC_ETAT] = P.etat[p]; t[b + SC_X] = c % L; t[b + SC_Y] = (c / L) | 0; t[b + SC_TIC] = P.depuis[p] + DELAI_SECOND;
+      t[b + SC_CELLULES] = mien ? P.cellules[p] : P.vues[p]; t[b + SC_ENTIERE] = mien || P.vues[p] === P.cellules[p] ? 1 : 0;
+      // (les corps se comptent aux tics ≡ 9 : une coupe des dix tics d'avant l'a détachée)
+      t[b + SC_COUPEE] = o.etat.ticCoupe <= P.depuis[p] && o.etat.ticCoupe > P.depuis[p] - 10 ? 1 : 0;
+      r++;
+    }
+    const cs = o.etat.coeurs;
+    for (let h = 0; h < cs.length && !mien && r < SC_LIGNES; h++) {
+      const c = cs[h].cellule, b = SC_LARGEUR * r;
+      if (cs[h].provisoire !== 1 || c < 0 || org.revele[c] !== 1) continue;
+      t[b + SC_ORG] = id; t[b + SC_ETAT] = ETATS_SECOND.ne; t[b + SC_X] = c % L; t[b + SC_Y] = (c / L) | 0;
+      r++;
+    }
+  }
 }
 
 // Champ 54 (décision 194 d ; trame-format.js, CJ_*) : le relevé des coups du joueur sur la rivale visée, tenu par la règle (coups.js), recopié.

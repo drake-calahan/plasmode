@@ -19,7 +19,7 @@ import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 import { estCarmin } from './rivales/carmin.js';
-import { GENRES_INTENTION, CG_AUTRE, CG_COEUR } from './trame-format.js';
+import { GENRES_INTENTION, CG_AUTRE, CG_COEUR, ETATS_SECOND } from './trame-format.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -690,8 +690,8 @@ function oterCoeur(monde, org, p, r) {
 
 // Quorum (lot E1b du J3, partie 3 § 2.2) : le corps délié `lab` compte 30 cellules au moins, et le jeu de la cellule où
 // naîtrait son cœur provisoire (plusGrossesVeines) porte le drapeau `quorum` (Choix : lot-e1.md, seconde partie)
-function quorum(monde, org, lab) {
-  if (monde.travail.corpsTaille[lab] < 30) return false;
+function quorum(monde, org, lab, taille) {
+  if (taille < 30) return false;
   return placeJeu(monde, org, plusGrossesVeines(monde, org, monde.corps, lab, -1), PC.quorum) === 1;
 }
 
@@ -721,13 +721,48 @@ export function coeursProvisoires(monde) {
       if (r >= 0) fondreCoeur(monde, org, p, r);
     }
     for (let lab = 1; lab <= nb; lab++) {
-      if (T.corpsOrg[lab] !== id || T.corpsCoeur[lab] === 1 || coeurs.length >= 4) continue;
-      if (tic - T.corpsDepuis[lab] < 180 || T.corpsDroit[lab] === 0) continue;
+      if (T.corpsOrg[lab] !== id || T.corpsCoeur[lab] === 1 || coeurs.length >= COEURS_MAX) continue;
+      if (tic - T.corpsDepuis[lab] < DELAI_SECOND || T.corpsDroit[lab] === 0) continue;
       // un gisement non vide sous le corps ; ou, avec le Quorum, 30 cellules au moins (sans gisement)
-      if (!surGisement(monde, org, lab) && !quorum(monde, org, lab)) continue;
+      if (!surGisement(monde, org, lab) && !quorum(monde, org, lab, T.corpsTaille[lab])) continue;
       naitreProvisoire(monde, org, lab);
     }
   }
+}
+
+/**
+ * (Décision 203 d du J3) Les parts de `org` coupées de leur cœur à qui la règle promet un second cœur (le droit de composerCorps), au tic présent, dans PROMESSES : `n` parts, et pour chacune
+ * son corps, le plus petit tDelie de ses cellules (`depuis` : le cœur naît DELAI_SECOND tics plus tard, coeursProvisoires), son nombre de cellules, son état (ETATS_SECOND) et la cellule où il
+ * naîtrait. Avec `revele` (ce que voit un observateur) : aussi ses cellules révélées, et la révélée la plus proche de cette cellule (−1 sans aucune). Rien n'est écrit dans le monde ; la
+ * trame la lit (champ 58). PROMESSES_MAX parts au plus : trente cellules à la coupure, quinze ensuite.
+ */
+export const DELAI_SECOND = 180, COEURS_MAX = 4, PROMESSES_MAX = 8;
+export const PROMESSES = { n: 0, corps: new Int32Array(PROMESSES_MAX), depuis: new Int32Array(PROMESSES_MAX), cellules: new Int32Array(PROMESSES_MAX), vues: new Int32Array(PROMESSES_MAX),
+  etat: new Int32Array(PROMESSES_MAX), place: new Int32Array(PROMESSES_MAX), vue: new Int32Array(PROMESSES_MAX) };
+export function partsPromises(monde, org, revele = null) {
+  const P = PROMESSES, { corps, tDelie, droitProvisoire: droit, L } = monde, G = monde.etat.gisements, gis = monde.gisement, liste = org.liste, n = org.n;
+  P.n = 0;
+  for (let a = 0; a < n; a++) {
+    const i = liste[a]; if (tDelie[i] < 0 || droit[i] !== 1) continue;
+    let p = 0; while (p < P.n && P.corps[p] !== corps[i]) p++;
+    if (p === P.n) { if (p === PROMESSES_MAX) continue; P.n++; P.corps[p] = corps[i]; P.depuis[p] = tDelie[i]; P.cellules[p] = 0; P.vues[p] = 0; P.etat[p] = ETATS_SECOND.sansFlocon; P.vue[p] = -1; }
+    if (tDelie[i] < P.depuis[p]) P.depuis[p] = tDelie[i];
+    P.cellules[p]++; if (revele !== null && revele[i] === 1) P.vues[p]++;
+    if (gis[i] !== 0 && !G[gis[i]].epuise) P.etat[p] = ETATS_SECOND.attend;
+  }
+  for (let p = 0; p < P.n; p++) {
+    const c = P.place[p] = plusGrossesVeines(monde, org, corps, P.corps[p], -1);
+    if (org.etat.coeurs.length >= COEURS_MAX) P.etat[p] = ETATS_SECOND.plein;
+    else if (P.etat[p] === ETATS_SECOND.sansFlocon && quorum(monde, org, P.corps[p], P.cellules[p])) P.etat[p] = ETATS_SECOND.attend;
+    if (revele === null || P.vues[p] === 0) continue;
+    let mieux = 0x3fffffff;
+    for (let a = 0; a < n; a++) {
+      const i = liste[a]; if (corps[i] !== P.corps[p] || revele[i] !== 1) continue;
+      const dx = i % L - c % L, dy = ((i / L) | 0) - ((c / L) | 0), d = dx * dx + dy * dy;
+      if (d < mieux) { mieux = d; P.vue[p] = i; }
+    }
+  }
+  return P.n;
 }
 
 // ---------------------------------------------------------------- migration de faim

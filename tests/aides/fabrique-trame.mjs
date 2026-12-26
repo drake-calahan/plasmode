@@ -372,7 +372,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
     for (let r = 0; r < P.ordres.lignes; r++) {
@@ -385,12 +385,14 @@ export function fabriquerTrame(d, tampon) {
   if (P.vivres !== undefined) for (let c = 0; c < P.vivres.largeur; c++) ecrire('vivres', c, -1);
   // 54. Coups du joueur sur la rivale (décision 194 d) : −1 partout sans description, de même.
   if (P.coups !== undefined) for (let c = 0; c < P.coups.largeur; c++) ecrire('coups', c, -1);
+  // 58. Seconds cœurs (décision 203 d) : 0 partout sans description ; le cœur pressé, −1 partout.
+  if (P.presse !== undefined) for (let c = 0; c < P.presse.largeur; c++) ecrire('presse', c, -1);
   // 48. Échéances et 49. Budget du pouls (lot S1-1c) : 0 partout sans description.
   // 55. Comptes du gain (décision 194 b) : 0 partout sans description.
-  for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'coups', 'comptes', 'cheminsPoussee']) {
+  for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse']) {
     if (d.s1?.[nom] === undefined) continue;
     if (P[nom] === undefined) throw new RangeError(`fabrique : ${nom} n'est pas dans la disposition de la trame`);
-    const lignes = liste(nom === 'budget' || nom === 'vivres' || nom === 'coups' || nom === 'comptes' ? [d.s1[nom]] : d.s1[nom], P[nom].lignes, `lignes de ${nom}`);
+    const lignes = liste(nom === 'budget' || nom === 'vivres' || nom === 'coups' || nom === 'comptes' || nom === 'presse' ? [d.s1[nom]] : d.s1[nom], P[nom].lignes, `lignes de ${nom}`);
     lignes.forEach((l, r) => {
       if (l === null || l === undefined) return;
       if (l.length > P[nom].largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans ${nom}, ${P[nom].largeur} au plus`);

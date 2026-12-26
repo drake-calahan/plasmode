@@ -51,7 +51,8 @@ const VIDE = { epingle: 0, n: 0, faites: 0, prix: 0, paye: 0, fin: 0, raison: 0,
 test('182 (c) : le champ 56 porte deux chemins, la Poussée en cours et l\'aperçu ; 240 octets de plus', () => {
   const d = F.disposition(104, 104), p = d.parties.cheminsPoussee;
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « […], [54, 'Int32', 2, 30, 240]); » et « 79 * 104 * 104 + 18248 + 240 »
-  assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
+  // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « d.champs.at(-1).numero, p.type »
+  assert.deepEqual([d.champs.at(-2).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
   assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240);
   assert.equal(F.PP_LARGEUR, F.PP_PREMIER + F.PP_CELLULES);
 });
