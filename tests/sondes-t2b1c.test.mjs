@@ -22,7 +22,7 @@ test('fumée : tools/sondes/droit-199.mjs (critères 199-2 et 199-3) — Premier
 test('fumée : tools/sondes/mutations-t2b1c.mjs porte la règle (R), le passage gardé (G), la donnée, la sauvegarde et la trame (S), l\'écran (E), la rupture tue (U), la troisième réunion (P) et l\'aperçu (A) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les a toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t2b1c.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (s, n) => Array.from({ length: n }, (_, k) => `${s}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...suite('R', 15), ...suite('G', 7), ...suite('S', 8), ...suite('E', 10), ...suite('U', 4), ...suite('P', 9), ...suite('A', 35)]);   // (P et A : la troisième réunion et 205 c)
+  assert.deepEqual(l.map(m => m.id), [...suite('R', 15), ...suite('G', 7), ...suite('S', 8), ...suite('E', 10), ...suite('U', 4), ...suite('P', 9), ...suite('A', 44)]);   // (P et A : la troisième réunion et 205 c)
   assert.equal(noeud(['tools/sondes/mutations-t2b1c.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const R = releve('t2b1c-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
 });

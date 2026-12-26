@@ -67,10 +67,10 @@ function poserChemin(t, camera, W, cellules, genre, de = 0, a = cellules === nul
   tronquer(c.xs, n); tronquer(c.ys, n);
 }
 
-// (205 c) le trait de l'Appel visé (controle.js, visee.trait), par ses points à plat
-function poserTrait(t, camera, l) {
+// (205 c) le trait de l'Appel visé (controle.js, visee.trait), par ses points à plat ; `limite` : à la limite de la portée, où il ne promet rien
+function poserTrait(t, camera, l, limite) {
   const c = t.trajet, p = t.p;
-  c.n = l.length / 2; t.o.chemins[t.nChemins++] = c;
+  c.genre = limite ? 'limite' : 'appel'; c.n = l.length / 2; t.o.chemins[t.nChemins++] = c;
   for (let k = 0; k < c.n; k++) { centreDans(camera, l[2 * k], l[2 * k + 1], p); c.xs[k] = p.x; c.ys[k] = p.y; }
   tronquer(c.xs, c.n); tronquer(c.ys, c.n);
 }
@@ -199,7 +199,7 @@ function sousPanneau(B, Q) {
  * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
- * chemin : 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
+ * chemin : 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
  * encore) ; (182 c) `poussees: [{ n, faites, genre, cote, xs, ys }]`, le chemin d'une Poussée par ses cellules, 'apercu' ou 'cours' ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
  * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). Repris de `sortie`.
@@ -246,7 +246,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus);
   }
   const vers = v !== null && !etat.ruban ? v.trait ?? null : null;   // (205 c) au glisser, le ruban le porte
-  if (vers !== null) poserTrait(t, camera, vers);
+  if (vers !== null) poserTrait(t, camera, vers, v.limite === true);
   if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null);
   if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
@@ -296,7 +296,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   return o;
 }
 
-const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)' });
+const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', limite: 'rgba(240, 232, 205, 0.6)', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)' });
 const PLEIN = [], ESQUISSE = [2, 7], ATTENDUE = [9, 6], TIRETS_JALON = [4, 3], TIRETS_PLAQUE = [5, 3];
 
 // un chemin d'un trait, ses coins arrondis (par les milieux de ses pas : un escalier de cellules se lit comme une courbe) ; celui d'un Appel garde les siens, ceux du mur
@@ -304,7 +304,7 @@ const PLEIN = [], ESQUISSE = [2, 7], ATTENDUE = [9, 6], TIRETS_JALON = [4, 3], T
 function suivre(ctx, c) {
   const n = c.n, X = c.xs, Y = c.ys;
   ctx.beginPath(); ctx.moveTo(X[0], Y[0]);
-  if (c.genre === 'appel') { for (let k = 1; k < n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke(); return; }
+  if (c.genre === 'appel' || c.genre === 'limite') { for (let k = 1; k < n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke(); return; }
   for (let k = 1; k < n - 1; k++) ctx.quadraticCurveTo(X[k], Y[k], (X[k] + X[k + 1]) / 2, (Y[k] + Y[k + 1]) / 2);
   ctx.lineTo(X[n - 1], Y[n - 1]); ctx.stroke();
 }
@@ -332,9 +332,9 @@ export function tracerOrdres(ctx, o, e) {
   const M = mesuresDe(e), L = M.epais;
   if (o.eclairees !== null) tracerEclairees(ctx, o.eclairees, L);
   for (let k = 0; k < o.chemins.length; k++) {
-    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' || g === 'appel' ? ESQUISSE : ATTENDUE;
+    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' || g === 'appel' || g === 'limite' ? ESQUISSE : ATTENDUE;
     ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E6]; suivre(ctx, c);
-    ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
+    ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : g === 'limite' ? COULEURS.limite : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
   }
   ctx.setLineDash(PLEIN);
   for (let k = 0; k < o.poussees.length; k++) tracerPoussee(ctx, o.poussees[k], L);

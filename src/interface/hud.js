@@ -2911,7 +2911,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   const l = Math.min(LARGEUR_BULLE * e, L - 2 * marge), h = hauteurBulle(bulle.texte, l, e, bulle.titre !== '', (bulle.bouton ?? null) !== null);
   const meme = o.id === bulle.id && o.l === l && o.h === h && o.largeur === L && o.hauteur === H, x0 = o.x, y0 = o.y;   // (S1-2c3) une fenêtre d'une autre taille (un téléphone tourné) : sa place d'avant peut être hors de l'écran
   o.largeur = L; o.hauteur = H;
-  o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.bouton = bulle.bouton ?? null; o.l = l; o.h = h; o.trait = null;
+  o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.bouton = bulle.bouton ?? null; o.numero = bulle.numero ?? 0; o.l = l; o.h = h; o.trait = null;
   const a = bulle.ancre;
   if (a.genre === 'place') {
     // (S1-1e ; n3 de contre-s1-1f-b.md) sous le bas de l'Économie à sa hauteur vraie, ou estimée ; là, si elle coupait un panneau (le
@@ -3568,7 +3568,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const buTitre = creer('div', 'titre', 'bulle-titre', bulleP), buTexte = creer('div', 'texte', 'bulle-texte', bulleP);
   buTexte.setAttribute('role', 'status'); buTexte.setAttribute('aria-live', 'polite');   // (S1-2c3, 161 h ; WCAG 4.1.3) la case qui bat ne se voit pas de tous
   // (S1-2c3, décision 168 e) le bouton d'une proposition qui n'a pas de case dans la barre : [Mordre]
-  const buAction = bouton('action', 'bulle-action', bulleP, '', () => { if (dernier?.bulle?.bouton) controle.bouton(dernier.bulle.bouton); });
+  const buAction = bouton('action', 'bulle-action', bulleP, '', () => { const b = dernier?.bulle; if (b?.bouton) { if (b.numero > 0) controle.bouton(b.bouton, b.numero); else controle.bouton(b.bouton); } });
   const buFermer = bouton('fermer', 'bulle-fermer', bulleP, '\u00d7', () => fermerBulle());
   buFermer.setAttribute('data-nom', 'fermer'); buFermer.setAttribute('aria-label', texteBouton('fermer'));
   bulleP.hidden = true; bulleTrait.hidden = true;

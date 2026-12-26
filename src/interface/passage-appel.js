@@ -44,8 +44,9 @@ function detour(T, b, n, x, y) {
 }
 /** Ce que le trait de l'épingle de rang `r` contourne : les sommets de son passage entre le bout du bras (x, y) et elle, à plat ; null si le trait droit suffit. */
 export const detourAppel = (vue, r, x, y) => detour(vue.passages, r * PS_LARGEUR + PS_PREMIER, sommets(vue.passages, r * PS_LARGEUR), x, y);
-/** Le trait à montrer avant la pose, pour un passage S de `n` nombres (apercuAppel) : ses points à plat, de la cellule du bras à la cible, comme il se tracera après ; [] sans rien à tracer. */
-export function traitDePassage(S, n) {
+/** Le trait à montrer avant la pose, pour un passage S de `nombre` nombres, au signe près (apercuAppel) : ses points à plat, de la cellule du bras à la cible, comme il se tracera après ; [] sans rien à tracer. */
+export function traitDePassage(S, nombre) {
+  const n = Math.abs(nombre);
   if (n < 4 || (n === 4 && S[0] === S[2] && S[1] === S[3])) return [];
   const m = detour(S, 0, n / 2, S[0], S[1]);
   return m === null ? [S[0], S[1], S[n - 2], S[n - 1]] : [S[0], S[1], ...m, S[n - 2], S[n - 1]];
@@ -53,9 +54,10 @@ export function traitDePassage(S, n) {
 
 /**
  * La règle refuse un Appel à 60 cases ou plus, comptées avec le grain du sol (src/logique/intention.js, aPortee), que la trame ne porte pas. En cases nominales, sur 14 400 points : aucun
- * accepté au-delà de 65,4, aucun refusé en deçà de 61,6. À HORS_PORTEE, le refus est sûr ; entre les deux, l'aperçu montre le passage et la règle tranche.
+ * accepté au-delà de 65,4, aucun refusé en deçà de 61,6. À HORS_PORTEE, le refus est sûr ; de PORTEE_SURE à là, l'aperçu montre le passage sans rien promettre (« à la limite de ta portée »),
+ * et la règle tranche.
  */
-const HORS_PORTEE = 66;
+const PORTEE_SURE = 61, HORS_PORTEE = 66;
 // L'ordre des huit pas compte : à égalité, la règle prend le premier (src/logique/monde.js, voisin)
 const PAS = 5, DIAGONALE = 7, LOIN = 0x3fffffff, VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 // Les tampons, repris d'un aperçu à l'autre : viser n'alloue rien. Une cellule entre huit fois au plus dans les seaux, une par voisine. `bord` : la maille est bordée de murs
@@ -126,12 +128,13 @@ function droite(proprio, bord, W, autre, c, a, b) {
 }
 /**
  * (Décision 205 c) Le passage que tracerait un Appel posé maintenant à la cellule (x, y), de la règle de la logique (src/logique/passage.js, tracerPassage), refaite sur la trame seule : ses
- * sommets à plat dans `S` (2 × PS_SOMMETS entiers, −1 au-delà). Rend le nombre de ses coordonnées ; 0, la pose serait refusée, trop loin ou sans chemin. N'alloue rien.
+ * sommets à plat dans `S` (2 × PS_SOMMETS entiers, −1 au-delà). Rend le nombre de ses coordonnées, compté en négatif à la limite de la portée, où la pose peut être refusée ; 0, elle le serait,
+ * trop loin ou sans chemin. N'alloue rien.
  * `boite` : celle du corps (encadrer), lue une fois par trame ; null, elle se relit.
  */
 export function apercuAppel(vue, x, y, S, boite = null) {
   const { W, H, proprio } = vue, c = y * W + x, t = tamponsDe(vue), B = t.bord, C = t.chemin, de = t.dist;
-  let s, n = 0, m = 0;
+  let s, n = 0, m = 0, limite = false;
   S.fill(-1);
   if (!(x > 0 && y > 0 && x < W - 1 && y < H - 1) || proprio[c] === PROPRIO_MUR) return 0;
   if (boite === null) { boite = BOITE; encadrer(vue, boite); }
@@ -139,9 +142,11 @@ export function apercuAppel(vue, x, y, S, boite = null) {
   s = chercherDepart(vue, t, boite, c, autre, 0);
   if (s < 0) { autre = PROPRIO_MUR - 1; s = chercherDepart(vue, t, boite, c, autre, 0); }
   if (s < 0) return 0;
-  if (de[s] >= HORS_PORTEE * PAS) {
-    // la portée ne se juge que par les murs : le détour autour d'une autre n'y compte pas
-    if (de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 1)] >= HORS_PORTEE * PAS) return 0;
+  if (de[s] >= PORTEE_SURE * PAS) {
+    // la portée ne se juge que par les murs : le détour autour d'une autre n'y compte pas. D'une cellule d'où ne part aucun Appel, la règle y compte le bras qui se rétracte, pas le
+    // morceau délié, et la trame ne dit pas lequel des deux : la plus loin des deux réponses décide de promettre, la plus près, de refuser
+    limite = de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 0)] >= PORTEE_SURE * PAS;
+    if (limite && de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 1)] >= HORS_PORTEE * PAS) return 0;
     s = chercherDepart(vue, t, boite, c, autre, 0);
   }
   C[n++] = s;
@@ -156,7 +161,7 @@ export function apercuAppel(vue, x, y, S, boite = null) {
     if (m < 2 * PS_SOMMETS - 2) while (q > k + 1 && !droite(proprio, B, W, autre, c, C[k], C[q])) q--;
     S[m++] = C[q] % W; S[m++] = (C[q] - C[q] % W) / W; k = q;
   }
-  return m;
+  return limite ? -m : m;
 }
 
 /**

@@ -93,7 +93,7 @@ const MUTATIONS = [
   ['A11', 'elle le dit quand tout l\'est, et que la règle s\'en sert', IN, 'choisi = 1 - compteDelies(monde, org);', 'choisi = 1;', vu],
   ['A12', 'elle le dit aussi où l\'Appel ne va pas droit', IN, 'if (!appelDroit(monde)) return;\n  const { tDelie, rendue }', 'const { tDelie, rendue }', vu],
   ['A13', 'trop loin, il promet quand même', AP, 'HORS_PORTEE = 66;', 'HORS_PORTEE = 1e6;', vu],
-  ['A14', 'le détour autour d\'une autre compte dans la portée', AP, 'if (de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 1)] >= HORS_PORTEE * PAS) return 0;', 'return 0;', vu],
+  ['A14', 'le détour autour d\'une autre compte dans la portée', AP, 'if (limite && de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 1)] >= HORS_PORTEE * PAS) return 0;', 'if (de[s] >= HORS_PORTEE * PAS) return 0;', vu],
   ['A15', 'la portée jugée, il oublie l\'autre', AP, '    s = chercherDepart(vue, t, boite, c, autre, 0);', '    autre = PROPRIO_MUR - 1; s = chercherDepart(vue, t, boite, c, autre, 0);', vu],
   ['A16', 'le trait d\'avant le clic passe droit par-dessus un mur', AP, 'return m === null ? [S[0], S[1], S[n - 2]', 'return true ? [S[0], S[1], S[n - 2]', vu],
   ['A17', 'la croix promet un bras de plus au flocon déjà appelé', CO, "r.appel === 'gisement' && (epingleDuFlocon(vue, r.x, r.y) >= 0 || appelEnRoute(r.x, r.y) !== null) ? null :", '', vu],
@@ -103,10 +103,10 @@ const MUTATIONS = [
   ['A21', 'il se recalcule à chaque image', CO, 'if (i === tCellule && vue.tic === tTic) return trait;', '', vu],
   ['A22', 'le ruban reste droit, de la cellule attrapée', LE, 'if (r.n > 0) {', 'if (r.n > 99) {', vu],
   ['A23', 'trop loin, le ruban se dit valable', LE, ' && !(e.visee && e.visee.refus)', '', vu],
-  ['A24', 'trop loin, la bulle promet', CO, 'v.mot = droit && loin ? BULLES.tropLoin : vMot;', 'v.mot = vMot;', vu],
-  ['A25', 'revenu plus près, il refuse encore', CO, 'refus = vRefus || (droit && loin);', 'refus = v.refus || (droit && loin);', vu],
-  ['A26', 'ses coins s\'arrondissent dans le mur', TO, "if (c.genre === 'appel') {", 'if (false) {', vu],
-  ['A27', 'la toile ne trace rien à la croix ni à l\'ordre armé', TO, 'if (vers !== null) poserTrait(t, camera, vers);', '', vu],
+  ['A24', 'trop loin, la bulle promet', CO, 'v.mot = droit && loin ? BULLES.tropLoin : ', 'v.mot = ', vu],
+  ['A25', 'revenu plus près, il refuse encore', CO, 'refus = vRefus || (droit && loin),', 'refus = v.refus || (droit && loin),', vu],
+  ['A26', 'ses coins s\'arrondissent dans le mur', TO, "if (c.genre === 'appel' || c.genre === 'limite') {", 'if (false) {', vu],
+  ['A27', 'la toile ne trace rien à la croix ni à l\'ordre armé', TO, 'if (vers !== null) poserTrait(t, camera, vers, v.limite === true);', '', vu],
   ['A28', 'la page ne donne pas la règle du lieu', JP, 'appelDroit: lieu.appelDroit === 1,', 'appelDroit: false,', vu],
   ['A29', 'au glisser, il se trace deux fois', TO, 'v !== null && !etat.ruban ?', 'v !== null ?', vu],
   ['A30', 'où l\'Appel ne va pas droit, il en promet un', CO, 'const droit = appelDroit === true;', 'const droit = true;', vu],
@@ -116,6 +116,16 @@ const MUTATIONS = [
   ['A34', 'ce qu\'il reste jusqu\'au corps est compté trop long', AP, 'PAS * u + (DIAGONALE - PAS) * v : PAS * v + (DIAGONALE - PAS) * u;', 'PAS * (u + v) : PAS * (u + v);', vu],
   // (la recherche qui couperait le coin d'un mur ne laisse pas la remontée trouver son pas : les essais ne finissent plus. La même ligne se juge donc par ses diagonales)
   ['A35', 'sa recherche ne va pas en diagonale', AP, " || (v >= 4 && (ferme(proprio, bord, autre, c, i + VX[v]) || ferme(proprio, bord, autre, c, i + u)))) continue;", ' || v >= 4) continue;', vu],
+  // à la limite de la portée (205 c)
+  ['A36', 'à la limite, il promet', AP, 'return limite ? -m : m;', 'return m;', vu],
+  ['A37', 'la limite se juge avec le détour autour d\'une autre', AP, 'limite = de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 0)] >= PORTEE_SURE * PAS;', 'limite = true;', vu],
+  ['A38', 'un morceau délié près de la cible suffit à promettre', AP, 'limite = de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 0)]', 'limite = de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 1)]', vu],
+  ['A39', 'à la limite, le ruban se dit valable', LE, ' && !doute; ruban.texte', '; ruban.texte', vu],
+  ['A40', 'à la limite, le ruban quitte le passage', LE, '(ruban.valide || doute) && e.visee', 'ruban.valide && e.visee', vu],
+  ['A41', 'à la limite, le trait de l\'ordre armé reste doré', TO, "c.genre = limite ? 'limite' : 'appel';", "c.genre = 'appel';", vu],
+  ['A42', 'la toile le peint doré', TO, "g === 'limite' ? COULEURS.limite : COULEURS.ordre", 'COULEURS.ordre', vu],
+  ['A43', 'à la limite, la bulle promet', CO, ' : doute ? BULLES.limite : vMot;', ' : vMot;', vu],
+  ['A44', 'refusé pour autre chose, il dit la limite', CO, 'doute = !refus && droit && limite;', 'doute = droit && limite;', vu],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

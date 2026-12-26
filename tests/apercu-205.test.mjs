@@ -210,12 +210,40 @@ test('205 (c) : la page donne `appelDroit` du lieu au contrôle', () => {
 test('205 (c) : trop loin — la pose serait refusée, aucun passage ne se tracera : l\'aperçu le dit avant le clic, « Trop loin », et ne tire aucun trait plein ; avant, il promettait un Appel', () => {
   // la règle compte 60 cases avec le grain du sol, que la trame ne porte pas : l'aperçu ne refuse qu'à 66 cases nominales, où la règle refuse toujours (docs/v2/s1/lot-t2b-1c.md)
   const s = scene(segment(4, 34, 10, 34)), S = new Int32Array(2 * F.PS_SOMMETS), n = (x, y) => PASSAGE.apercuAppel(s.voir(), x, y, S);
-  assert.equal(n(75, 34), 4, 'à 65 cases'); assert.equal(n(76, 34), 0, 'à 66'); assert.ok([...S].every(v => v === -1));
+  // (205 c, demandé à la réception du lot : entre 61 et 66 cases, l'aperçu ne promet plus, il dit « à la limite » : ses coordonnées comptées en négatif. Forme d'avant : `n(75, 34)` valait 4, une promesse)
+  assert.equal(n(70, 34), 4, 'à 60 cases'); assert.equal(n(71, 34), -4, 'à 61'); assert.equal(n(75, 34), -4, 'à 65'); assert.deepEqual([...S].slice(0, 5), [10, 34, 75, 34, -1]); assert.equal(n(76, 34), 0, 'à 66'); assert.ok([...S].every(v => v === -1));
   // le détour autour d'une autre ne compte pas : la règle ne juge la portée que par les murs
   const d = scene(segment(4, 34, 10, 34), { autres: segment(40, 4, 40, 64) }); assert.ok(d.comparer(62, 34).length > 4);
+  { const m = PASSAGE.apercuAppel(d.voir(), 73, 34, S); assert.ok(m < -4, `${m} : à 63 cases par les murs, la limite, le passage la contourne toujours`); }
+  // près de la cible, une cellule d'où ne part aucun Appel : d'un bras qui se rétracte, la règle la compte dans la portée ; d'un morceau délié, non. La trame ne dit pas lequel des deux : la limite
+  for (const [bras, permis] of [['rendue', true], ['tDelie', false]]) {
+    const e = scene([...segment(4, 34, 10, 34), [50, 34]]), m = e.monde; m.tDelie[i([50, 34])] = -1; m[bras][i([50, 34])] = 5; const S = new Int32Array(2 * F.PS_SOMMETS);
+    assert.equal(INTENTION.aPortee(m, e.org, 80, 34), permis, bras); assert.equal(PASSAGE.apercuAppel(e.voir(), 80, 34, S), -4, bras); assert.deepEqual([...S].slice(0, 4), [10, 34, 80, 34]);
+  }
   const b = banc({ appelDroit: true, monde: { corps: segment(10, 45, 14, 45), coeurs: [{ x: 12, y: 45, tresor: [30, 0, 0], plafond: [60, 0, 0] }], etrangers: [] } }), LOIN = [90, 45];
   tirer(b, [14, 45], LOIN); assert.equal(vise(b), null); assert.deepEqual([b.etat().visee.refus, b.etat().visee.mot], [true, 'Trop loin']);
   const r = peindre(b).ruban; assert.deepEqual([r.n, r.valide, r.texte], [0, false, 'Trop loin']);
   b.p('bouge', b.ecran([60, 45])); b.attendre(20); assert.deepEqual([b.etat().visee.refus, peindre(b).ruban.valide], [false, true]); assert.deepEqual(vise(b), [14, 45, 60, 45]);
   const manques = relever('Trop loin'); assert.deepEqual(manques, [], decrireManques('Trop loin', manques));
+});
+
+test('205 (c), à la limite de ta portée : entre 61 et 66 cases, la règle accepte ou refuse selon le grain du sol, que la trame ne porte pas — le trait montre le passage, gris et pointillé, et ne promet rien ; relâché, l\'Appel part et la règle tranche', () => {
+  const LIMITE = 'À la limite de ta portée', monde = { corps: segment(10, 45, 14, 45), coeurs: [{ x: 12, y: 45, tresor: [30, 0, 0], plafond: [60, 0, 0] }], etrangers: [] }, b = tirer(banc({ appelDroit: true, monde }), [14, 45], [77, 45]);
+  assert.deepEqual([b.etat().visee.mot, b.etat().visee.refus, b.etat().visee.limite], [LIMITE, false, true]); assert.deepEqual(vise(b), [14, 45, 77, 45]);
+  const r = peindre(b).ruban; assert.deepEqual([r.n, r.valide, r.texte], [2, false, LIMITE]); assert.deepEqual(lignePx(r), aPx(b, vise(b)));
+  // plus près, il promet ; plus loin, il refuse ; revenu, la limite de nouveau
+  b.p('bouge', b.ecran([70, 45])); b.attendre(20); assert.deepEqual([b.etat().visee.limite, b.etat().visee.refus, peindre(b).ruban.valide], [false, false, true]); assert.notEqual(b.etat().visee.mot, LIMITE);
+  b.p('bouge', b.ecran([90, 45])); b.attendre(20); assert.deepEqual([b.etat().visee.mot, b.etat().visee.limite, b.etat().visee.refus, vise(b)], ['Trop loin', false, true, null]);
+  b.p('bouge', b.ecran([77, 45])); b.attendre(20); assert.deepEqual([b.etat().visee.mot, vise(b)], [LIMITE, [14, 45, 77, 45]]);
+  // le doigt immobile, le corps pousse d'assez : la promesse revient ; il recule : elle s'en va
+  b.trame({ ...monde, corps: segment(10, 45, 20, 45) }); b.attendre(20); assert.deepEqual([b.etat().visee.limite, peindre(b).ruban.valide], [false, true]); assert.notEqual(b.etat().visee.mot, LIMITE);
+  b.trame(monde); b.attendre(20); assert.deepEqual([b.etat().visee.limite, b.etat().visee.mot], [true, LIMITE]);
+  b.p('haut', b.ecran([77, 45])); b.attendre(20); assert.deepEqual([b.soumis[0].type, b.soumis[0].x, b.soumis[0].y], ['appeler', 77, 45]);
+  // [D'abord] armé à la souris : le chemin au sol, gris lui aussi ; sa bulle n'est pas celle d'un refus
+  const d = banc({ appelDroit: true, monde }); d.ordre('dabord'); d.survol([77, 45]); assert.deepEqual([d.etat().visee.mot, vise(d)], [LIMITE, [14, 45, 77, 45]]);
+  const o = peindre(d).ordres; assert.deepEqual([o.chemins.length, o.chemins[0].genre, o.bulle.texte, o.bulle.refus], [1, 'limite', LIMITE, false]); d.survol([60, 45]); assert.equal(peindre(d).ordres.chemins[0].genre, 'appel');
+  // sur la toile : le gris du ruban sans promesse, en pointillés, d'un coin à l'autre par des droites
+  const traits = []; let couleur = '', tirets = [], pas = []; const ctx = new Proxy({}, { get: (_, n) => (...a) => { if (n === 'setLineDash') tirets = a[0]; if (n === 'beginPath') pas = []; if (n === 'lineTo' || n === 'quadraticCurveTo') pas.push(n); if (n === 'stroke') traits.push([couleur, tirets.length > 0, pas.join(' ')]); }, set: (_, n, v) => { if (n === 'strokeStyle') couleur = v; return true; } });
+  tracerOrdres(ctx, { ...o, croix: null, bulle: null, jalons: [], chemins: [{ n: 3, genre: 'limite', xs: [0, 10, 20], ys: [0, 10, 0] }] }, 1); assert.deepEqual(traits.map(x => x.slice(1)), [[false, 'lineTo lineTo'], [true, 'lineTo lineTo']]); assert.match(traits[1][0], /^rgba\(240, 232, 205, /);
+  const manques = relever(LIMITE); assert.deepEqual(manques, [], decrireManques(LIMITE, manques));
 });
