@@ -61,6 +61,7 @@ import { gisementRevele } from './sol.js';
 import { seuilTenue, tenuesDe } from './tenue.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
 import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from './route.js';
+import { installerCheminPoussee } from './chemin-poussee.js';
 import { installerRelier, jugerRelier, noterTetes, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
 import { PORTEE_MORSURE } from './trame-format.js';
 
@@ -76,7 +77,7 @@ export function installerIntention(monde) {
   monde.travail.cibles = new Int32Array(64);
   monde.travail.essaiAttrait = new Float64Array(1);
   monde.travail.chemin = new Int32Array(monde.N);   // le chemin d'un couloir de Morsure (§ 3.10.3)
-  installerRoute(monde); installerRelier(monde);
+  installerRoute(monde); installerRelier(monde); installerCheminPoussee(monde);
   // le service relatif (S1) : le travail de chaque organisme (travailEpingles) et les cases de l'essai du tic
   monde.travail.epingles = [];
   monde.travail.essaiService = { d: Float64Array.of(0.5, 0.5), e: new Uint8Array(1), t: new Int32Array(3), c: new Int32Array(1), b: Float64Array.of(0.5) };

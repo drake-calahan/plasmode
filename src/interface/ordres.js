@@ -212,7 +212,8 @@ function viserCoeur({ vue, w, echelle, aimant, rivale = null, souche = 2 }) {
   const x = cible % vue.W, y = (cible - x) / vue.W;
   return reponse(x, y, BULLES.coeurIci, { commande: { type: 'deplacerCoeur', coeur, x, y } });
 }
-const MOBILES = [];
+/** Les cellules des cœurs qui se déplacent, à la dernière lecture d'eclairerCoeur (repris de trace-ordres.js, eclairer). */
+export const MOBILES = [];
 /** (161 b) Les cellules où ton cœur peut aller, éclairées tant que l'ordre est armé : `marques[i]` = 1. Rend leur nombre. */
 export function eclairerCoeur(vue, marques, seul = -1) {
   const C = coeursMobiles(vue, MOBILES); let n = 0;

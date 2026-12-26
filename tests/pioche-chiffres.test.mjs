@@ -1,6 +1,6 @@
 // Décision 92 (d) du cahier du jalon 2 (§ 0.27 ; § 3.10.14, § 5.6, J2-27 c) : les chiffres d'arène des cartes de la pioche
 // sont une table de données produite par un outil (tools/pioche-cartes.mjs, mode table) à partir des relevés de l'arène
-// (J2-27 sur la place de référence, l'expert, 9 000 tics, graines 1 à 20 ; run GitHub Actions 48710017245, relevés dans
+// (J2-27 sur la place de référence, l'expert, 9 000 tics, graines 1 à 20 ; run GitHub Actions 51910856121, relevés dans
 // docs/v2/j2/batteries/) ; la table porte ses graines et sa commande. L'essai :
 //   - recalcule la table depuis les relevés (allèle moins sauvage, moyenne des graines appariées) ;
 //   - rejoue l'arène sur la graine 1 (le sauvage jusqu'à 900 s, la Tranchante jusqu'à 300 s) et retrouve les relevés ;

@@ -17,8 +17,8 @@ import { creerLecteur, VIDE } from '../src/interface/lecteur-trame.js';
 import { distancesCorps } from '../src/interface/vue-ecran.js';
 import { observer } from '../src/interface/observer.js';
 import { politiqueDetour, creerMemoireDetour } from '../src/interface/automates/politique-detour.js';
-import { politiqueContact, creerMemoireContact, PRIX_PAS } from '../src/interface/automates/politique-contact.js';
-import { PRIX_PAS_COEUR } from '../src/logique/coeur.js';
+import { politiqueContact, creerMemoireContact } from '../src/interface/automates/politique-contact.js';
+import { LOIN_DU_FLOCON } from '../src/interface/propositions.js';
 import { politiqueLampe, creerMemoireLampe } from '../src/interface/automates/politique-lampe.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 
@@ -231,13 +231,14 @@ test('décision 162, Scripté de Premier contact, étape 0 : le flocon riche et 
   assert.ok(!decider(politiqueContact, sans, d(239, 1, n)).some(c => c.type === 'couper'));
 });
 
-// Décision 158 (e) (tâche S1-2a2) : le Scripté de Premier contact sait déplacer son cœur. Affamé depuis 3 pouls (la faim où il marcherait seul),
-// il l'envoie, le long du corps, vers le milieu du flocon tenu le plus proche par le corps, d'autant de pas que son trésor en paie (2 S le pas,
-// J3-83) : un pas qu'il ne peut pas payer attendrait, et la marche de faim avec lui. Mutations qui doivent faire échouer l'essai : un cœur qui n'a
-// pas faim déplacé ; un ordre sans de quoi payer un pas, ou plus loin qu'il ne peut payer ; le flocon le plus proche à vol d'oiseau, un flocon
-// vide, ou qui n'est pas tenu ; l'ordre redonné quand le cœur y est ; l'ordre donné à un cœur qui marche déjà seul ; l'ordre donné sans le
+// Décision 158 (e) (tâche S1-2a2) : le Scripté de Premier contact sait déplacer son cœur. Affamé depuis 3 pouls (la faim où ses pas sont gratuits,
+// décision 164 g), il l'envoie, le long du corps, au milieu du flocon tenu le plus proche par le corps. (Refondu, décision 191 a, lot T2b-1a ; formes
+// d'avant : « d'autant de pas que son trésor en paie (2 S le pas) », `PRIX_PAS`, [7, 0, 0] → (33, 30), [1.9, 0, 0] → aucun ordre, [32, 0, 0] → (31, 14). À la
+// graine 9 de J2-38, son cœur, que rien ne fait plus marcher seul, restait 72 pouls affamé en place, trésor vide, et mourait sans un ordre.)
+// Mutations qui doivent faire échouer l'essai : un cœur qui n'a pas faim déplacé ; un ordre retenu faute de trésor, ou plus court que le chemin ; le flocon le plus proche à vol d'oiseau, un flocon
+// vide, ou qui n'est pas tenu ; l'ordre redonné quand le cœur y est ; l'ordre donné à un cœur qui marche déjà seul, ou qui suit cet ordre ; l'ordre donné sans le
 // champ 51 ; un jeton demandé pour lui.
-test('décision 158 e, Scripté de Premier contact : son cœur affamé va vers le flocon tenu le plus proche par le corps, d\'autant de pas que son trésor en paie', () => {
+test('décision 158 e, Scripté de Premier contact : son cœur affamé va jusqu\'au flocon tenu le plus proche par le corps, trésor vide ou plein', () => {
   const VI = { vivres: [-1, -1, 165, 1 << 3, 0, 0] };
   // le corps : le disque du cœur (30, 30), un bras à l'est jusqu'au flocon (43, 30), et un bras au nord, qui revient à l'est, jusqu'au flocon
   // (36, 24) : à vol d'oiseau le second est plus près du cœur, par le corps il est plus loin (30 pas de huit voisines, contre 13)
@@ -248,17 +249,20 @@ test('décision 158 e, Scripté de Premier contact : son cœur affamé va vers l
     return decider(politiqueContact, m, { tic, proprio: corps, taches: [], gisements, jetons: { libres: 0 }, s1, coeurs: [{ x: 30, y: 30, plafond: [60, 0, 0], ...coeur }] }).filter(c => c.type === 'deplacerCoeur');
   };
   const vers = (x, y) => [{ type: 'deplacerCoeur', coeur: 0, x, y }];
-  assert.equal(PRIX_PAS, PRIX_PAS_COEUR, 'le prix de la règle');
-  assert.deepEqual(jouer({ faim: 3, tresor: [7, 0, 0] }), vers(33, 30), '7 S : trois pas');
-  assert.deepEqual(jouer({ faim: 9, tresor: [60, 0, 0] }), vers(43, 30), 'de quoi aller au bout : le milieu du flocon, pas plus loin');
-  assert.deepEqual(jouer({ faim: 3, tresor: [1.9, 0, 0] }), [], 'pas de quoi payer un pas');
+  for (const t of [0, 1.9, 7, 60]) assert.deepEqual(jouer({ faim: 3, tresor: [t, 0, 0] }), vers(43, 30), `${t} S : le milieu du flocon, pas plus loin`);
   assert.deepEqual(jouer({ faim: 2, tresor: [60, 0, 0] }), [], 'pas encore affamé');
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0], x: 43 }), [], 'il y est déjà');
+  // (lot T2b-1a, décision 191 a) à LOIN_DU_FLOCON pas ou moins, il est sur le flocon ou à son bord : l'écran ne propose plus de l'en rapprocher, le Scripté ne l'y envoie plus. À la graine 2, son
+  // cœur, arrivé et toujours affamé, était renvoyé d'une cellule à l'autre du même flocon à chaque pouls (14 ordres sur 16)
+  assert.deepEqual([jouer({ faim: 9, x: 43 - LOIN_DU_FLOCON }), jouer({ faim: 9, x: 42 - LOIN_DU_FLOCON })], [[], vers(43, 30)]);
   // (la campagne 4 de tests/contact-campagnes-72.test.mjs perdait Premier contact : la marche de faim, gratuite, menait le cœur vers l'absorption,
   // l'ordre l'en ramenait, et chaque pas payé prenait au trésor ce qui l'aurait nourri)
   assert.deepEqual(jouer({ faim: 9, tresor: [60, 0, 0], cible: [30, 20] }), [], 'il marche déjà seul (sa cible au champ des cœurs) : la marche est gratuite, l\'ordre l\'arrêterait');
+  // envoyé et parti, l'ordre n'est pas redonné ; un cœur que rien n'a fait avancer depuis le pouls d'avant le reçoit de nouveau
+  const m = creerMemoireContact({ coeurAzur: { x: 50, y: 50 } }), a = (tic, x) => decider(politiqueContact, m, { tic, proprio: corps, taches: [], gisements: [EST], jetons: { libres: 0 }, s1: VI, coeurs: [{ x, y: 30, plafond: [60, 0, 0], faim: 9, tresor: [0, 0, 0] }] }).filter(c => c.type === 'deplacerCoeur');
+  a(0, 30); assert.deepEqual([a(599, 30), a(659, 31), a(719, 32), a(779, 32)], [vers(43, 30), [], [], vers(43, 30)]);
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { gisements: [NORD, { ...EST, reste: 0 }] }), vers(36, 24), 'le flocon de l\'est est vide : celui du nord, le long du corps');
-  assert.deepEqual(jouer({ faim: 3, tresor: [32, 0, 0] }, { gisements: [NORD, { ...EST, tenu: 0 }] }), vers(31, 14), 'ou pas tenu ; 16 pas, tout au nord d\'abord');
+  assert.deepEqual(jouer({ faim: 3, tresor: [32, 0, 0] }, { gisements: [NORD, { ...EST, tenu: 0 }] }), vers(36, 24), 'ou pas tenu');
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { gisements: [] }), [], 'aucun flocon');
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { s1: {} }), [], 'sans le champ 51 : le Scripté d\'avant');
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0] }, { tic: 600 }), [], 'à la fin des pouls seulement');

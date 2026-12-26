@@ -29,8 +29,9 @@ test('fumée : tools/sondes/bulles-190.mjs (critère 190-3) — le Détour, grai
   const r = BULLES.resumer([avant, apres]); assert.deepEqual([r['823x707'].parties, r['823x707'].couvertes], [2, avant.couvertes]);
 });
 test('fumée : tools/sondes/poussee-190.mjs (190 d) — Premier contact, plan « vivres », graine 8 : la première épingle arrêtée attend du sucre, une Poussée la fait avancer, sans elle rien ; le résumé compte par cause les gains d\'une cellule de plus', async () => {
-  const L = await POUSSEE.essayer('vivres', 8, { fin: 1371 }); assert.deepEqual(L, [{ t: 1370, n: 3, cause: 'sucre', reste: 0, avec: [21, 21], sans: [0, 0] }]);
-  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 5] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 0 }, sucre: { essais: 2, avance: 1, douze: 2, avec: 21, sans: 0 } });
+  // (refondu, lot T2b-1a, décision 182 a : la Poussée fait son chemin, près de neuf cellules en six secondes. Forme d'avant : au tic 1 370, avec [21, 21])
+  const L = await POUSSEE.essayer('vivres', 8, { fin: 1341 }); assert.deepEqual(L, [{ t: 1340, n: 3, cause: 'sucre', reste: 0, avec: [44, 44], sans: [0, 0] }]);
+  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 5] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 0 }, sucre: { essais: 2, avance: 1, douze: 2, avec: 44, sans: 0 } });
 });
 test('fumée : tools/sondes/rompu-190.mjs (190 e) — Premier contact, plan « vivres », graine 1 : la première rupture est une coupe d\'Azur, qui sépare dix cellules ; le résumé compte les petites et les recousues', async () => {
   const L = await ROMPU.rupturesDe('vivres', 1, { fin: 1400 }); assert.deepEqual(L, [{ t: 1383, cause: 'coupeEtrangere', taille: 10, recousu: null }]);

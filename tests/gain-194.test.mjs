@@ -42,7 +42,8 @@ test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c
 
 test('194 (b, à La lampe) : elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
   const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.ecrites >= 3 && T.ecrites === T.episodes && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
-  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 3\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
+  // (refait à la réunion de T2b, décisions 191 a et 195 e : son corps est ailleurs, la lampe en brûle plus ; forme d'avant : − 3\d S)
+  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 5\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
 });
 
 test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grandit, garde du sucre, épaissit, tient, maigrit, ou puise dans son sucre', () => {

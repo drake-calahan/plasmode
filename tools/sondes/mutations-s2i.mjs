@@ -41,15 +41,17 @@ const MUTATIONS = [
   ['C3', 'toute étiquette pèse, datée ou non', LE, 'if (B[k].datee) poser(B[k]);', 'poser(B[k]);', neuf],
   ['C4', 'la plaque du scalpel manque', LE, 'poser(datees.sortie[k].plaque);', '', neuf],
   ['C5', 'la page ne donne pas les places', PA, 'entreeHud.bulle === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees)', 'AUCUNE_DATEE', neuf],
-  // D : la Poussée vers un bras arrêté (190 d)
+  // D : la Poussée vers un bras arrêté (190 d). (Refondues à la décision 182 (a) et (b), lot T2b-1a : elle est refusée avant de payer, dans les mots de l'alerte. Formes d'avant de D2 et
+  // D3 : la liste avec 'dabord' ; D4, « l'aperçu ne dit pas ce qui l'arrête » ; D5, « il promet « rien » d'une cause qui n'est pas une plaie » ; D6, « une plaie qui se ferme pendant la
+  // Poussée se dit comme une autre » ; D7, « l'alerte n'est pas rouge » ; D8, « la bande ne prend pas sa hauteur »)
   ['D1', 'la bulle propose de pousser vers un bras arrêté', RC, ' || fermee(arrets, n)) continue;', ') continue;', neuf],
-  ['D2', 'elle se tait aussi vers un bras qui attend du sucre', AR, "POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'dabord'])", "POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'dabord', 'usure', 'sucre'])", neuf],
-  ['D3', '[D\'abord] n\'arrête pas une Poussée', AR, "POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'dabord'])", "POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur'])", neuf],
-  ['D4', 'l\'aperçu ne dit pas ce qui l\'arrête', HU, "if (e.fantome?.type === 'pousser') m.fantome.alerte", "if (e.fantome?.type === 'rien') m.fantome.alerte", neuf],
-  ['D5', 'il promet « rien » d\'une cause qui n\'est pas une plaie', TE, "plaie ? 'rien' : 'sans doute rien'", "'rien'", neuf],
-  ['D6', 'une plaie qui se ferme pendant la Poussée se dit comme une autre', TE, "plaie && arret.fin - tic < 60", 'false', neuf],
-  ['D7', 'l\'alerte n\'est pas rouge', EC, "fantomeAlerte.style.cssText = 'color:#ff8a70';", '', neuf],
-  ['D8', 'la bande ne prend pas sa hauteur', EC, 'mesurerBande(alerte === null ? m.fantome.texte : `${alerte}\\n${m.fantome.texte}`, deux)', 'mesurerBande(m.fantome.texte, deux)', neuf],
+  ['D2', 'elle se tait aussi vers un bras qui attend du sucre', AR, "POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur'])", "POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre'])", neuf],
+  ['D3', '[D\'abord] vers une autre épingle arrête encore une Poussée', AR, "POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur'])", "POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'dabord'])", neuf],
+  ['D4', 'le refus oublie combien de temps la plaie l\'arrête', HU, 'detail: r.detail ?? 0, tic: vue.tic', 'detail: 0, tic: vue.tic', neuf],
+  ['D5', 'il doute de ce que la règle a jugé', TE, "Elle n'y poussera rien : ${mot", "Elle n'y poussera sans doute rien : ${mot", neuf],
+  ['D6', 'une plaie s\'y dit sans son temps', TE, 'fin: quoi?.detail ?? 0', 'fin: 0', neuf],
+  ['D7', 'la rivale y perd son nom', TE, 'quoi?.souche ?? 0)', '0)', neuf],
+  ['D8', 'il ne dit pas quoi faire', TE, 'quoi?.souche ?? 0)}. ${remede}`', 'quoi?.souche ?? 0)}.`', neuf],
   ['D9', 'la page ne dit pas aux bulles ce qui arrête', PA, 'rencontres.trame(vue, temps, controle.etat(), ressenti.modele.arrets);', 'rencontres.trame(vue, temps, controle.etat());', neuf],
   // E : « Rompu ici » ne se dit que d'un morceau de cinq cellules (190 e)
   ['E1', 'toute rupture se dit', RE, 'if (morceauRompu(vue, a2) < ROMPU_MIN) continue;', '', neuf],

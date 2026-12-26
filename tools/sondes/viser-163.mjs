@@ -185,7 +185,7 @@ export default async function (api) {
   // la partie de `graine`, au tic `tic` de l'écran : jouée dans la page par ses modules, enregistrée, reprise (la reprise joue un tic)
   async function poser(graine, tic, ordres = null, azur = ordres === null ? azurDe(graine) : null) {
     await api.eval(`(async () => {
-      const { creerSeance } = await import('/src/jeu/page.js'), regle = { ...await import('/src/logique/monde.js'), ...await import('/src/logique/rivales/rivale.js') };
+      const { creerSeance } = await import('/src/jeu/page.js'), regle = { ...await import('/src/logique/monde.js'), ...await import('/src/logique/rivales/rivale.js'), ...await import('/src/logique/poussee.js') };
       const jeu = { ...await import('/src/jeu/partie.js'), rendreAzur: (m, azur, jusqua) => (${rendreAzur})(m, azur, jusqua, regle) };
       const { creerEnregistrement } = await import('/src/jeu/enregistrement.js'), { creerStockage, supportNavigateur } = await import('/src/jeu/stockage.js');
       const lieux = {}; for (const n of ['eveil', 'detour', 'contact', 'lampe']) lieux[n] = await (await fetch('/src/logique/lieux/' + n + '.json')).json();
@@ -409,7 +409,7 @@ export default async function (api) {
       await presser('.hud [data-ordre="route"]'); await api.eval('window.__v2.avancer(0.4)'); await voir('c-route-posee');
     }
     if (parts.includes('h')) {
-      const j = JSON.parse(readFileSync(new URL('../../tests/donnees/s1-2f-coeur-merci-g10.json', import.meta.url), 'utf8')), tic = j.ticMerci - 4;
+      const j = JSON.parse(readFileSync(new URL('../../tests/donnees/t2b1a-coeur-merci-g13.json', import.meta.url), 'utf8')), tic = j.ticMerci - 4;
       // la partie se pose avant l'annonce, et l'horloge la passe : reprise après elle, la page n'a pas vu l'événement et n'ouvre pas le panneau
       await au(j.graine, tic, [60, 52], { ordres: j.journal.filter(e => e.tic < tic).map(e => [e.tic, e.commande]) }); await api.eval('window.__v2.avancer(1.4)'); await centrer(...await coeur()); await voir('h-coeur-a-merci');
     }

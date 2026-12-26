@@ -259,8 +259,8 @@ export const tombeDans = (n, soi = true) => `${soi ? 'Ta cellule' : 'Une cellule
 export const fragiliteDe = f => `Fragilité ${virgule(f, 2)}`;
 /** Le décompte d'une épingle télégraphiée d'une rivale : « dans 10 s ». */
 export const dansSecondes = tics => `dans ${Math.max(0, Math.ceil(tics / 10))} s`;
-/** Le reste d'une Poussée, sur son épingle : « 30 S ». */
-export const restePoussee = s => `${Math.max(0, Math.round(s))} S`;
+/** Ce qu'une Poussée a fait de son chemin, sur son épingle : « 3 cellules sur 8 » (décision 182 c) ; forme d'avant : le reste à verser, « 30 S ». */
+export const avancePoussee = (faites, n) => `${faites}\u00a0cellule${faites > 1 ? 's' : ''} sur\u00a0${n}`;
 /** (décision 157 k) Dans le cercle en pointillé d'un flocon épuisé. */
 export const FLOCON_VIDE = 'vide';
 /** Le décompte de la cible du scalpel, en tirets : « 0:40 ». */
@@ -298,7 +298,7 @@ export const cellulesVues = n => `${n} cellule${n > 1 ? 's' : ''} vue${n > 1 ? '
 // ne se lisent plus qu'à la lentille Besoins
 const TEMPERAMENTS = gele(['cherche à manger (vorace)', 'cherche de la place (expansive)', 'se défend (prudente)', 't\'en veut (rancunière)', 'suit une odeur (curieuse)']);
 /** « Au contact : ta force 12 contre sa tenue 9. Sa cellule tombe. » : la pression et la tenue du champ 34, en centièmes. */
-export const ligneForce = (force, tenue) => { const f = Math.round(100 * force), t = Math.round(100 * tenue); return `Au contact : ta force ${f} contre sa tenue ${t}. ${f > t ? 'Sa cellule tombe.' : 'Elle tient : ajoute une Poussée.'}`; };
+export const ligneForce = (force, tenue) => { const f = Math.round(100 * force), t = Math.round(100 * tenue); return `Au contact : ta force ${f} contre sa tenue ${t}. ${f > t ? 'Sa cellule tombe.' : 'Elle tient : mords un bras plus fin.'}`; };
 // (décision 157 i ; avant : « Pas de contact : pousse jusqu'à elle pour mordre », à côté d'un bouton [Morsure] permis)
 export const sansContact = nom => `Pas encore de contact : une Morsure n'agit que là où ton corps touche ${nom}. Appelle-le d'abord près d'elle.`;
 /** (Décision 168 d) « Azur a faim : elle cherche un flocon. », en tête de « Pourquoi » dans sa feuille. */
@@ -565,8 +565,8 @@ export const LIGNES_ACTE_I = gele([
   // (lot U1b, U1-6 ; décision 125 c, audit D9 : le bouton nommé paraît avec la feuille de l'épingle. Avant, « Ton cœur est
   // repu : il ne tire plus. Touche une épingle, puis [Poussée] : 40 S partent vers elle. »)
   // (lot U1e, décision 138 c : l'épingle dite. Avant, « Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et
-  // [Poussée] y envoie 40 S. »)
-  ligne('detour.repu', 'conseil', `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${bouton('poussee')}] : elle y envoie 40 S.`),
+  // [Poussée] y envoie 40 S. » ; puis (lot T2b-1a, décision 182 a) « … offre [Poussée] : elle y envoie 40 S. »)
+  ligne('detour.repu', 'conseil', `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${bouton('poussee')}] : elle y pousse jusqu'à 15 cellules en 6 s.`),
   ligne('detour.anneau.aparte', 'aparte', 'Elle a fait le tour de la pierre.'),
   ligne('detour.boucle.conseil', 'conseil', g => `Au Franc, tes deux chemins tiennent : + ${virgule(g.e2)} S d'Entretien par pouls. Au Calme, le plus court gagne. Bouton Pouls.`, { grandeurs: ['e2'] }),
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),

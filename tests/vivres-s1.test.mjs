@@ -47,13 +47,13 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
   for (const [W, H] of [[2, 2], [104, 104], [120, 90]]) {
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « c = d.champs[d.champs.length - 1] »
     const d = F.disposition(W, H), N = W * H, c = d.champs.find(k => k.numero === 51);
-    // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « assert.deepEqual(d.champs.map(k => k.numero).slice(-4), [49, 51, 52, 53]); »
-    assert.deepEqual(d.champs.map(k => k.numero).slice(-6), [49, 51, 52, 53, 54, 55]);
+    // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.deepEqual(d.champs.map(k => k.numero).slice(-4), [49, 51, 52, 53]); »
+    assert.deepEqual(d.champs.map(k => k.numero).slice(-7), [49, 51, 52, 53, 54, 55, 56]);
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [51, 'vivres', 'Vivres de la rivale', 78 * N + 18080, 24]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['vivres', 'Int32', 1, 6]]);
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 18104); »
-    // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18248); »
-    assert.equal(d.taille, 79 * N + 18460);
+    // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18248); »
+    assert.equal(d.taille, 79 * N + 18700);
   }
   assert.deepEqual([F.VI_X, F.VI_Y, F.VI_RESTE, F.VI_FLOCONS, F.VI_FAIM, F.VI_COEUR, F.VI_LARGEUR], [0, 1, 2, 3, 4, 5, 6]);
   assert.equal(F.EVENEMENTS.annonceTombee, 63);
@@ -62,8 +62,8 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
   assert.deepEqual(Array.from(creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5 })).vivres), [-1, -1, -1, -1, -1, -1], 'sans description : hors de l\'objectif rivale');
   const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8');
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 104 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
-  // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 248 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
-  for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 460 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 248 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
+  for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 700 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('162 (e), trame : le reste sous le corps du cœur, les flocons qui le nourrissent, et sa place seulement une fois vue', () => {

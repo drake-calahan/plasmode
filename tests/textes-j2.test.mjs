@@ -93,7 +93,7 @@ test('I5 : conseils, titres, questions, boutons, bandeau, feuilles, Pouls, pioch
     A.apercuCran(1, 3.2, 2.5), A.apercuCuriosite(2, 1.5, 3), A.apercuGarde(2, 0.8), A.verrouReglage(300),
     A.PIOCHE.titre, ...A.CATEGORIES_PROFIL.map((_, k) => A.ligneProfil(k, 250)), A.nomCarte(0, 2), A.attenteCarte(),
     ...chaines({ ...A.FIN_ACTE, titre: A.FIN_ACTE.titre.replace(/ I$/, '') }), A.ligneAttenteFin(1, 1),
-    A.tombeDans(3), A.fragiliteDe(0.42), A.dansSecondes(100), A.restePoussee(30), A.decompteMenace(400),
+    A.tombeDans(3), A.fragiliteDe(0.42), A.dansSecondes(100), A.avancePoussee(3, 8), A.decompteMenace(400),
   ];
   for (const t of textes) conforme(t);
   assert.equal(A.FIN_ACTE.titre, "Fin de l'acte I", 'le titre du § 4.6, « I » au directeur comme celui des titres');

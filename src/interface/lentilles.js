@@ -951,7 +951,7 @@ function fronts(t, vue, camera, mesurer, liste, eviter = AUCUNE_PLACE) {
  *   visée par deux annonces n'a que la marque de la première. Avant : texte, le décompte avant l'effet, null en cours).
  * - epinglesRivales (toujours, champ 24) : `{ org, genre: 'appel' | 'morsure' | …, x, y, texte }` (« dans 10 s » quand elle
  *   est télégraphiée, null sinon).
- * - poussees (champ 27) : `{ org, x, y, texte }` sur leur épingle (« 30 S » : le reste).
+ * - poussees (champs 27 et 54) : `{ org, x, y, texte }` sur leur épingle (« 3 cellules sur 8 » : ce qui est né de leur chemin).
  * - cicatrices (champ 28) : `{ x, y, r }`, un disque pâle de leur rayon.
  * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes.
  */

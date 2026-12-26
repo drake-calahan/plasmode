@@ -3,7 +3,7 @@
 //   node tools/construire.mjs              vérifie, refait les icônes, écrit dist/web (site installable) et dist/plasmode-<version> (paquet à jouer)
 //   node tools/construire.mjs --zip        fait en plus dist/plasmode-<version>.zip
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync, copyFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, cpSync, readdirSync, copyFileSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -14,7 +14,10 @@ const version = process.env.PLASMODE_VERSION || pkg.version;
 let sha = 'local'; try { sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* hors dépôt */ }
 
 // ---- 1. vérification : chaque module doit passer l'analyse de Node ----
-const tmp = path.join(tmpdir(), 'plasmode-verif.mjs');
+// (décision 197 e) la copie va dans un dossier à cette vérification seule, effacé à la sortie, réussie ou non : deux lancées ensemble sur la
+// même machine se lisaient l'une l'autre sous un nom fixe
+const dossierVerif = mkdtempSync(path.join(tmpdir(), 'plasmode-verif-')), tmp = path.join(dossierVerif, 'verif.mjs');
+process.on('exit', () => rmSync(dossierVerif, { recursive: true, force: true }));
 let n = 0;
 // tous les fichiers d'un dossier, sous-dossiers compris
 const liste = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? liste(path.join(d, e.name)) : [path.join(d, e.name)]);

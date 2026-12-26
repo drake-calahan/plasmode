@@ -820,12 +820,12 @@ test('J3-40 (4, 5) Quorum : matière à 1e-12 à chaque tic ; même empreinte à
 // Partie 3 § 2.4 : « plafond du trésor × 1,5 ; Poussée jusqu'à 60 S » ; contrepartie : « 2 % du trésor brûlés par pouls
 // (Pertes) ». Places `plafondTresor` (× 1,5), `poussee` (60 S) et `greffeTresor` (drapeau). Choix (lot-e1.md, seconde
 // partie) : le plafond de chaque cœur (provisoire compris) est multiplié, lu au jeu de la cellule du cœur ; la Poussée
-// prend au plus `poussee` du jeu de la cellule du cœur qui la paie ; « par pouls » : aux tics ≡ 59 (mod 60), comme la
+// prend au plus `poussee` du jeu de la cellule du cœur qui la paie (décision 182 a du J3 : en cellules, 15 × 60 / 40 = 22) ; « par pouls » : aux tics ≡ 59 (mod 60), comme la
 // migration de faim (étape des cœurs), 2 % du trésor de chaque cœur, chaque nutriment, brûlent (monde.brule, cumul.pertes).
 import { LIBRE } from '../src/logique/intention.js';
 
 // le petit corps de tests/accus-flux.test.mjs : 25 cellules, cœur au centre, un trésor, une intention ; acte I
-function scenePoussee(tresor, gonfle, acte = 1) {
+function scenePoussee(tresor, gonfle, acte = 1, x = 20) {
   const W = 40, monde = creerMonde({ largeur: W, hauteur: 30, graine: 1 });
   installerRegles(monde, { structures: false });
   monde.etat.acte = acte;
@@ -834,7 +834,7 @@ function scenePoussee(tresor, gonfle, acte = 1) {
   for (let y = 13; y <= 17; y++) for (let x = 8; x <= 12; x++) naitre(monde, a, y * W + x, 1);
   placerCoeur(monde, a, 15 * W + 10);
   a.etat.coeurs[0].tresor[0] = tresor;
-  monde.executeurs.appeler(monde, { type: 'appeler', org: 1, x: 20, y: 15, typeAppel: 'etendue' });
+  monde.executeurs.appeler(monde, { type: 'appeler', org: 1, x, y: 15, typeAppel: 'etendue' });
   return { monde, a, n: a.etat.intentions[0].n };
 }
 
@@ -848,19 +848,17 @@ test('J3-40 (3) Trésor gonflé : le plafond du trésor × 1,5 (acte I : 22,5 S 
   assert.equal(plafondCoeur(scenePoussee(0, true, 0).monde, scenePoussee(0, true, 0).a, 0, 0), Infinity);
 });
 
-test('J3-40 (3) Trésor gonflé : la Poussée prend jusqu\'à 60 S du trésor (40 sans la greffe)', () => {
-  for (const [gonfle, attendu] of [[false, 40], [true, 60]]) {
-    const s = scenePoussee(80, gonfle);
+// (refondu, décision 182 a du J3, lot T2b-1a : la Poussée se paie cellule par cellule, 0,75 S chacune. Formes d'avant : l'épingle à (20, 15) ; `reste` 60 S pris
+// d'avance avec la greffe, 40 sans ; un trésor de 50 parti en entier avec elle)
+test('J3-40 (3) Trésor gonflé : la Poussée fait jusqu\'à 22 cellules en 88 tics (15 en 60 sans la greffe) ; un trésor plus petit en paie moins', () => {
+  for (const [tresor, gonfle, n, fin] of [[80, false, 15, 60], [80, true, 22, 88], [7.6, true, 10, 88]]) {
+    const s = scenePoussee(tresor, gonfle, 1, 38);
     s.a.etat.jetons[1].etat = LIBRE;
     s.monde.executeurs.pousser(s.monde, { type: 'pousser', org: 1, epingle: s.n });
-    assert.equal(s.monde.etatJ2.poussees.find(x => x.org === 1).reste, attendu, gonfle ? 'Trésor gonflé' : 'sauvage');
-    assert.equal(s.a.etat.coeurs[0].tresor[0], 80 - attendu);
+    const p = s.monde.etatJ2.poussees.find(x => x.org === 1);
+    assert.deepEqual([p.n, p.fin, p.reste], [n, fin, 0], `${tresor} S, ${gonfle ? 'Trésor gonflé' : 'sauvage'}`);
+    assert.equal(s.a.etat.coeurs[0].tresor[0], tresor, 'rien n\'est pris d\'avance');
   }
-  // un trésor de 50 : tout part avec la greffe (au plus 60), 40 sans
-  const s = scenePoussee(50, true);
-  s.a.etat.jetons[1].etat = LIBRE;
-  s.monde.executeurs.pousser(s.monde, { type: 'pousser', org: 1, epingle: s.n });
-  assert.equal(s.monde.etatJ2.poussees.find(x => x.org === 1).reste, 50);
 });
 
 // un tic joué étape par étape (comme avancer), avec une sonde autour de l'étape des cœurs

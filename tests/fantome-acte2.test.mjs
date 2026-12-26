@@ -61,7 +61,7 @@ test('J3-96 (a) : le fantôme de deplacerCoeur écrit pas, pas restants et coût
     const H = org.etat.coeurs[0]; let arrive = 0;
     PARTIE.soumettreJoueur(Q, commande);
     for (let n = 1; n <= tics; n++) { PARTIE.avancerPartie(Q, 1); if (arrive === 0 && H.cellule === t) arrive = n; }
-    const reste = H.deplacement.actif === 1 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
+    const reste = H.deplacement.actif !== 0 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
     assert.ok(reste >= 0);
     // (décision 96 d, lot I3) refondu une fois ; forme d'avant :
     //   assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 0, 0, 2000 * d, 0], `${tics} tics : prêt`);
@@ -160,7 +160,7 @@ test('J3-96 (a) : le coût du champ 45 égale le S brûlé par les pas de l\'ex�
     if (k > 0) { brule += q; pas += k; } else ailleurs += Math.abs(q);
   };
   PARTIE.soumettreJoueur(Q, commande);
-  for (let k = 0; k < 600 && (k === 0 || H.deplacement.actif === 1); k++) PARTIE.avancerPartie(Q, 1);
+  for (let k = 0; k < 600 && (k === 0 || H.deplacement.actif !== 0); k++) PARTIE.avancerPartie(Q, 1);
   assert.equal(H.deplacement.actif, 0, 'le déplacement est fini');
   assert.equal(H.cellule, t, 'le cœur est arrivé');
   assert.equal(pas, d, `${pas} pas faits pour ${d} prévus`);
@@ -316,11 +316,13 @@ test('J3-96 (a), lot I4b : l\'effet sur l\'Humeur prévu par le fantôme du Trib
   assert.ok(effets.some(h => h !== 0), `un acte change l'Humeur (${effets})`);
 });
 
-// Décision 164 (g), tâche S1-2a3 : tant que son cœur a faim, là où sa marche de faim est ouverte, les pas ordonnés sont gratuits, un par pasFaim
-// (coeur.js) : l'aperçu dit 0 S et compte les pas restants de cette marche ; rassasié, ou dans un lieu où le cœur reste en place, le prix.
-test('164 g : l\'aperçu dit le prix de la règle : 0 S pour un cœur affamé, au rythme de sa marche ; 2 S par pas dès qu\'il n\'a plus faim, et partout où il reste en place (coeurFixe) ; égal à l\'exécution', () => {
+// Décision 164 (g), tâche S1-2a3 : tant que son cœur a faim, les pas ordonnés sont gratuits, un par pasFaim
+// (coeur.js) : l'aperçu dit 0 S et compte les pas restants de cette marche ; rassasié, le prix. (Refondu, décision 191 a :
+// là où le cœur reste en place, coeurFixe, gratuit aussi ; forme d'avant : ['affamé, coeurFixe', 1e9, 5, 1, 40, false], le prix)
+// (197 a : `deplacement.actif` dit aussi l'ordre gratuit ; formes d'avant de cet essai et des deux autres de ce fichier : « === 1 »)
+test('164 g : l\'aperçu dit le prix de la règle : 0 S pour un cœur affamé, au rythme de sa marche ; 2 S par pas dès qu\'il n\'a plus faim ; de même où il reste en place (coeurFixe) ; égal à l\'exécution', () => {
   const lecteur = creerLecteur();
-  for (const [nom, seuil, faim, fixe, tresor, gratuit] of [['affamé, sans trésor', 1e9, 3, 0, 0, true], ['affamé, 40 S', 1e9, 5, 0, 40, true], ['2 pouls de faim', 1e9, 2, 0, 40, false], ['jamais affamé', -1e9, 0, 0, 40, false], ['affamé, coeurFixe', 1e9, 5, 1, 40, false]]) {
+  for (const [nom, seuil, faim, fixe, tresor, gratuit] of [['affamé, sans trésor', 1e9, 3, 0, 0, true], ['affamé, 40 S', 1e9, 5, 0, 40, true], ['2 pouls de faim', 1e9, 2, 0, 40, false], ['jamais affamé', -1e9, 0, 0, 40, false], ['affamé, coeurFixe', 1e9, 5, 1, 40, true], ['nourri, coeurFixe', -1e9, 0, 1, 40, false]]) {
     const preparer = () => {
       const P = partie(), M = PARTIE.mondeDe(P), org = M.organismes[1], H = org.etat.coeurs[0];
       PARTIE.avancerPartie(P, 5); org.P.faimCoeur = seuil; org.P.prelevement[0] = 0; H.faim = faim; H.tresor[0] = tresor; if (fixe) M.etatJ2.lieu.coeurFixe = 1;
@@ -337,7 +339,7 @@ test('164 g : l\'aperçu dit le prix de la règle : 0 S pour un cœur affamé, a
     ecrireFantome(P, Fa);
     const Q = preparer(), mq = PARTIE.mondeDe(Q), org = mq.organismes[1], H = org.etat.coeurs[0];
     PARTIE.soumettreJoueur(Q, commande); let arrive = 0; for (let n = 1; n <= tics; n++) { PARTIE.avancerPartie(Q, 1); if (arrive === 0 && H.cellule === t) arrive = n; }
-    const reste = H.deplacement.actif === 1 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
+    const reste = H.deplacement.actif !== 0 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
     assert.equal(reste, gratuit ? d - 1 : Math.max(0, d - tics / 10), `${nom} : les pas faits en ${tics} tics`);
     if (gratuit) assert.equal(H.tresor[0], tresor, `${nom} : le trésor intact`);
     assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, reste, 1, arrive, gratuit ? 0 : 2000 * d, 0], `${nom} : prêt`);

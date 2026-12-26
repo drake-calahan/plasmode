@@ -226,7 +226,7 @@ test('J3-90, Carmin, graine 1 : chaque clé lue par le Scripté est un champ de 
 // noté (noterRetenue) : la vue observée n'a pas d'autre source. Le compte est celui de la mesure : il change si le Scripté
 // change, et l'exception se relit alors.
 // Mutations : LU_HORS_ECRAN vide, ou nommant un autre champ ; la ligne `retenue` de la table montrée sans condition.
-test('J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — le cran de la Retenue (champ 38), seul champ lu hors de l\'écran, nommé par LU_HORS_ECRAN, compté (110 tics, premier 659)', async () => {
+test('J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — le cran de la Retenue (champ 38), seul champ lu hors de l\'écran, nommé par LU_HORS_ECRAN, compté (96 tics, premier 659)', async () => {
   const { LU_HORS_ECRAN } = await import('../src/interface/automates/politique-carmin.js');
   assert.ok(Array.isArray(LU_HORS_ECRAN) && Object.isFrozen(LU_HORS_ECRAN), 'politique-carmin.js exporte LU_HORS_ECRAN, figée');
   assert.deepEqual(LU_HORS_ECRAN.map(e => [e.champ, e.nom]), [[38, 'retenue']]);
@@ -243,7 +243,8 @@ test('J3-90, Carmin, graine 1 : exception D2 (lot-l3-4.md, au directeur) — le 
   const t = horsEcran.get(38);
   // Refonte L3-5 (décision 145 b et c) : forme d'avant « [98, 659, 6479] », titre d'avant « … compté (98 tics, premier 659) » ; le compte se relit quand le Scripté ou la
   // partie change (en-tête) : 110 tics, premier 659, dernier 7 199 après (b) (mesuré).
-  assert.deepEqual([t.length, t[0], t.at(-1)], [110, 659, 7199], 'les lectures du champ 38 hors de l\'écran (graine 1)');
+  // (refondu, lot T2b-1a, décision 182 a : la Poussée du joueur fait son chemin et la partie change. Forme d'avant : [110, 659, 7199])
+  assert.deepEqual([t.length, t[0], t.at(-1)], [96, 659, 6359], 'les lectures du champ 38 hors de l\'écran (graine 1)');
 });
 
 // (Corrections après contre-épreuve, m2 de contre-l3-4.md) Le cran noté est le cran décidé : avec l'option `cran: 0`, la

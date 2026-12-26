@@ -103,11 +103,11 @@ const TIRETS = [5, 4], PLEIN = [];
 
 /**
  * Crée l'écran du J2 dans `hud` (l'élément .hud de creerHud). `actions` : { commencer, continuer, rejouer, rejouerActe,
- * reprendre (le [Continuer] de la carte de titre, la sauvegarde), fantomeCarte(k), annulerFantomeCarte(), progression() } ; `coeurFixe` : la donnée du lieu (barre.js).
+ * reprendre (le [Continuer] de la carte de titre, la sauvegarde), fantomeCarte(k), annulerFantomeCarte(), progression() }.
  * Rend `{ disposer(l, h), image(m, vue, camera, etat, options), titre(t, o), fin(carte, o), finActe(carte), cacher(),
  * carteMontree() }`.
  */
-export function creerEcranJ2({ document = globalThis.document, hud, controle, actions = {}, coeurFixe = false }) {
+export function creerEcranJ2({ document = globalThis.document, hud, controle, actions = {} }) {
   const A = { commencer() {}, continuer() {}, rejouer() {}, rejouerActe() {}, reprendre() {}, fantomeCarte() {}, annulerFantomeCarte() {}, progression: () => 0, ...actions };
   const creer = (tag, classe, role, parent) => {
     const e = document.createElement(tag);
@@ -166,7 +166,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (S1-2c1, décision 161 a) là où la barre d'ordres existe, elle reprend ce bouton (barre.js) et n'en laisse rien à redessiner ici
   let armee = false, u1Coin = false, enBarre = false;
   const motLame = () => enBarre || signeMot(lame, u1Coin, armee ? SIGNES_BOUTONS.lameArmee : SIGNES_BOUTONS.lame, texteBouton('lame'));
-  const barreOrdres = creerBarre({ document, parent: hud, controle, placer: (e, r) => placer(e, r), boutons: { lame }, coeurFixe });
+  const barreOrdres = creerBarre({ document, parent: hud, controle, placer: (e, r) => placer(e, r), boutons: { lame } });
   // les décisions, dans la feuille du J1 (sa section Décision du J1 ne porte que [Lever] : elle est cachée au J2)
   const feuille = hud.querySelector('[data-role=feuille]'), decisionJ1 = hud.querySelector('[data-role=decision]');
   const decisions = creer('section', 'decision', 'decisions', feuille || hud);
@@ -189,9 +189,6 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   fantome.style.cssText = 'pointer-events:auto;display:flex;gap:10px;align-items:center;align-content:center;justify-content:flex-end;background:rgb(18,16,12);border-radius:12px;padding:0 10px';
   const fantomeTexte = creer('div', null, 'fantome-texte', fantome);
   fantomeTexte.style.cssText = 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line';
-  // (décision 190 d) en rouge, au-dessus des chiffres : la Poussée vers un bras arrêté n'y fera rien
-  const fantomeAlerte = creer('div', null, 'fantome-alerte', fantomeTexte), fantomeMots = creer('div', null, 'fantome-mots', fantomeTexte);
-  fantomeAlerte.style.cssText = 'color:#ff8a70'; fantomeAlerte.hidden = true;
   // (décision 164 b) [Appel jusqu'ici] passe d'abord quand la Morsure ne toucherait pas la rivale ; caché sinon
   const jusquici = bouton('action', 'appelJusquici', fantome, texteBouton('appelJusquici'), () => controle.bouton('appelJusquici'));
   jusquici.hidden = true;
@@ -519,7 +516,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // La bande de l'aperçu à sa place (zoneFantome de hud.js), et, au portrait, celle de la feuille ouverte dessous
   function poserBande() {
     const f = d.places.feuille, q = zoneFantome(d, placeFantome);
-    if (d.portrait) { feuilleSousFantome.x = f.x; feuilleSousFantome.y = f.y + q.h; feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.h - q.h); }
+    if (d.portrait) { feuilleSousFantome.x = f.x; feuilleSousFantome.y = Math.max(f.y, q.y + q.h); feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.y + f.h - feuilleSousFantome.y); }   // (197 e) la bande a pu remonter
     placer(fantome, q);
   }
   // (S1-2c2, vu aux captures) La bande prend la hauteur de son texte, lue ici et seulement quand le texte, le bouton à côté ou la place change :
@@ -646,8 +643,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');
       // (sprint S1, lot S1-1d, § 3.3 point 5) l'acte, ses termes nommés, qui meurt, l'Humeur et le jeton (texteFantome de hud.js).
       // Avant, écrit ici : « Morsure · + 23 − 8 … · 8 meurent · 3 tombent », « Épargner · Fantôme 40 % » (lot V1, M2)
-      const alerte = m.fantome.alerte ?? null; montrer(fantomeAlerte, alerte !== null); if (alerte !== null) texte(fantomeAlerte, alerte);
-      texte(fantomeMots, m.fantome.texte);
+      texte(fantomeTexte, m.fantome.texte);
       // (164 b) au portrait, les deux boutons l'un sous l'autre (48 px chacun), le texte à leur gauche sur les deux rangs
       const loin = m.fantome.appelJusquici !== undefined, aussi = m.fantome.appelIci !== undefined, deux = loin || aussi, forme = deux && d.portrait ? 'grid' : 'flex';
       montrer(jusquici, loin); texte(confirmer, m.fantome.confirmer); montrer(ici, aussi); if (aussi) texte(ici, m.fantome.appelIci);
@@ -656,7 +652,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         fantome.style.gridTemplate = forme === 'grid' ? '48px 48px / minmax(0, 1fr) auto' : ''; fantome.style.gridAutoFlow = forme === 'grid' ? 'column' : ''; fantomeTexte.style.gridRow = forme === 'grid' ? '1 / 3' : '';
         fantome.style.rowGap = forme === 'grid' ? '0' : '';
       }
-      mesurerBande(alerte === null ? m.fantome.texte : `${alerte}\n${m.fantome.texte}`, deux);
+      mesurerBande(m.fantome.texte, deux);
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel

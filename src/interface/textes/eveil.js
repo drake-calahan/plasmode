@@ -5,7 +5,7 @@
 // (J1-16) ; la page et les apartés sont la voix du carnet (le laborantin), les conseils celle de l'instinct (tu), sauf les
 // deux gestes du second contrôle du lot C (tache, tenu), dans la voix du carnet.
 // Typographie : apostrophes typographiques (’), signe moins « − », virgule décimale, espace insécable entre les milliers.
-import { CLASSES_STRUCTURE } from '../lecteur-trame.js';
+import { CLASSES_STRUCTURE, POUSSEE_CADENCE } from '../lecteur-trame.js';
 import { entier, decimal } from './structures.js';
 
 const gele = o => Object.freeze(o);
@@ -161,9 +161,9 @@ const termesNommes = termes => termes.map((x, k) => ({ x: rnd(x), nom: BILAN.ter
   .map(t => ({ depense: t.depense, dit: t.depense ? `${t.nom} : ${entier(Math.abs(t.x))} S de ${t.x > 0 ? 'moins' : 'plus'}` : `${t.nom} ${signe(t.x)}` }));
 /**
  * (Décision 184 b) Ceux d'une Poussée, après son prix, `s` S pris au Trésor : « Trésor : 15 S de moins · Revenu + 3 ». Forme d'avant, fausse : « effet : ton
- * sucre ne change pas », quand elle vidait le Trésor.
+ * sucre ne change pas », quand elle vidait le Trésor. (Décision 182 c) Et d'abord ses `n` cellules, une tous les quatre tics : « 8 cellules en 4 s ».
  */
-export const effetPoussee = (s, ...termes) => [`Trésor : ${entier(s)} S de moins`, ...termesNommes(termes).map(t => t.dit)].join(' · ');
+export const effetPoussee = (n, s, ...termes) => [`${n} cellule${n > 1 ? 's' : ''} en ${Math.ceil(n * POUSSEE_CADENCE / 10)} s`, `Trésor : ${entier(s)} S de moins`, ...termesNommes(termes).map(t => t.dit)].join(' · ');
 /** Le trésor nommé : « Trésor 15 / 15 S ». */
 export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
 /** Les jetons libres nommés : « Appels libres : 2 ». */

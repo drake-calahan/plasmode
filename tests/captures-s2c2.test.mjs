@@ -71,11 +71,14 @@ test('captures : le nom d\'une structure qui apparaît évite l\'Objectif et l\'
 
 /** La vraie partie où le joueur mène son cœur au front : la vue et le ressenti au tic `tic`. (Refaite à la tâche S1-2c3 par
  * tools/sondes/coeur-merci-s2c3.mjs : l'ancienne, s1-2c2-coeur-merci-g3.json, graine 3, annonce au tic 5272, n'y arrive plus depuis la décision 161 k.
- * Refaite à la décision 186 (i) : s1-2c3-coeur-merci-g5.json, graine 5, tic 2353, n'y arrive plus sous la conduite de 171, 175 à 179.) */
+ * Refaite à la décision 186 (i) : s1-2c3-coeur-merci-g5.json, graine 5, tic 2353, n'y arrive plus sous la conduite de 171, 175 à 179.
+ * Refaite à la décision 191 (a) : s1-2f-coeur-merci-g10.json, plan « vivres », graine 10, tic 3893, n'y arrive plus, le cœur n'y marchant que sur ordre ; plan « assaut » maintenant.
+ * Refaite aux décisions 197 (a) et (b), même plan : l'ordre gratuit le reste jusqu'au bout, une Poussée que le flanc d'une rivale bouche se refuse ;
+ * avant, t2b1a-coeur-merci-g12.json, graine 12, tic 3623 ; elle n'y dure plus que huit tics.) */
 const MERCIS = new Map();
 function partieAMerci(tic) {
-  if (MERCIS.has(tic)) return MERCIS.get(tic);   // (une seule partie pour les quatre essais qui la lisent)
-  const j = lire('./donnees/s1-2f-coeur-merci-g10.json'), P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: j.graine, journal: j.journal }), r = creerRessenti(), lecteur = creerLecteur(); let v = null;
+  if (MERCIS.has(tic)) return MERCIS.get(tic);   // (une seule partie par tic pour les essais qui la lisent)
+  const j = lire('./donnees/t2b1a-coeur-merci-g13.json'), P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: j.graine, journal: j.journal }), r = creerRessenti(), lecteur = creerLecteur(); let v = null;
   for (let t = 0; t < tic; t++) { avancerPartie(P, 1); for (let q = prendreTrame(P); q; q = prendreTrame(P)) { if (t > tic - 200) r.trame(v = lecteur.lire(q.buffer.slice(0))); rendreTrame(P, q.buffer); } }
   MERCIS.set(tic, { v, r, j }); return MERCIS.get(tic);
 }
@@ -83,7 +86,7 @@ function partieAMerci(tic) {
 const mots = s => [...s.scene.ressenti.etiquettes, ...s.mots.filter(m => m.l > 0), ...(s.scene.fleche?.texte ? [s.scene.fleche] : []), ...[s.scene.objectif, s.scene.azur].filter(o => o && !o.etiquette.cachee).map(o => o.etiquette)];
 
 test('captures : ton cœur à la merci d\'Azur, dans une vraie partie : le panneau dit qui, dans combien et quoi faire, et aucun mot n\'en couvre un autre, aux trois tailles', () => {
-  const { v, r, j } = partieAMerci(3903); assert.equal(j.ticMerci, 3893);
+  const { v, r, j } = partieAMerci(4243); assert.equal(j.ticMerci, 4233);
   // (refondu à S1-2c3, décision 173 a, 3 : les mots de la plaque) forme d'avant de l'annonce : /^Sort d.Azur dans/
   for (const [L, H] of TAILLES) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
@@ -141,7 +144,7 @@ test('captures : un nom de structure sans place hors des panneaux ne s\'écrit p
 
 test('captures : les étiquettes de l\'objectif, du cœur affamé et d\'Azur ne restent pas à demi sous la feuille ouverte', () => {
   // (la vraie partie n'a pas d'anneau d'objectif : une seconde vue, fabriquée, en a un)
-  const { v: merci } = partieAMerci(3903), visee = VUE({ gisements: [{ numero: 0, x: 60, y: 60, reste: 60000 }] }), vues = { azur: 0, objectif: 0, sous: 0 }; visee.objectif[OB_GISEMENT] = 0;
+  const { v: merci } = partieAMerci(4243), visee = VUE({ gisements: [{ numero: 0, x: 60, y: 60, reste: 60000 }] }), vues = { azur: 0, objectif: 0, sous: 0 }; visee.objectif[OB_GISEMENT] = 0;
   for (const v of [merci, visee]) for (const [L, H] of TAILLES) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
     const F = d.places.feuille, cx = c.cx, cy = c.cy;
@@ -198,7 +201,7 @@ test('captures : deux noms voisins tiennent tous les deux : un nom laisse libre 
 });
 
 test('captures : au portrait, « Azur va dévorer ton cœur » se lit en entier, avec le décompte et quoi faire, et rien ne s\'écrit dessous', () => {
-  const { v, r } = partieAMerci(3903), { hud, ecran, d, c, un } = page([390, 844]); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
+  const { v, r } = partieAMerci(4243), { hud, ecran, d, c, un } = page([390, 844]); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
   const image = sorts => { const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts }); hud.image(m); ecran.image(m, v, c, {}, {}); return un('menace'); };
   const avant = image([]); assert.equal(avant.hidden, true); assert.deepEqual(placesOuvertes(d, {}, []), []);
   mesure(un('menace'), 'offsetHeight', 118);
@@ -227,7 +230,9 @@ test('captures : l\'anneau d\'Azur et le trait qui le relie à son étiquette pa
   // l'anneau cerclait « première »)
   // (refondu à la décision 186 (i), la partie refaite : ses deux côtés pris sur 24 px de haut, l'étiquette d'Azur s'y pose encore contre son anneau, sans trait ;
   // sur 80 px, elle s'éloigne. Forme d'avant : `cote`, 24 px de haut)
-  const { v, r } = partieAMerci(3903), trouve = [];
+  // (refondu, lot T2b-1a, décision 191 a : la partie refaite n'écrit plus de mot sur sa carte quand Azur va dévorer le cœur ; l'essai la lit pendant sa mêlée,
+  // au tic 1 601, « 2 cellules d'Azur s'usent contre toi… ». Forme d'avant : au tic de l'annonce)
+  const { v, r } = partieAMerci(1601), trouve = [];
   for (const [L, H] of TAILLES.slice(0, 2)) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
     const toile = creerDocument().createElement('canvas'), ctx = toile.getContext('2d'); ctx.measureText = t => ({ width: 8 * t.length });

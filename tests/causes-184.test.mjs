@@ -119,18 +119,22 @@ test('184 (a) : le bras d\'une Morsure d\'Azur part de son corps à elle, pas de
 // ---------------------------------------------------------------- (b) le prix d'une Poussée
 
 /** L'aperçu calculé d'un acte : `termes` (champ 31), le Trésor du cœur ; ce que le bandeau en dit. */
-function apercu(c, tresor, termes = []) {
+function apercu(c, tresor, termes = [], cellules = 0) {
   const v = lire({ epingles: [{ numero: 3, x: 66, y: 40, t0: 100, type: F.TYPES_EPINGLE.etendue }], coeurs: [{ x: 52, y: 52, tresor: [tresor, 0, 0], plafond: [60, 0, 0] }] });
   v.pause[1] = 2; v.fantome.fill(0); v.additionFantome.fill(0); termes.forEach((x, k) => { v.additionFantome[k] = x; });
+  // (refondu à la décision 182 (c)) le chemin que la règle prendra, au champ 56 : ses cellules, 0,75 S chacune
+  const P = F.PP_APERCU * F.PP_LARGEUR; v.cheminsPoussee[P + F.PP_N] = cellules; v.cheminsPoussee[P + F.PP_PRIX] = 1000 * F.PRIX_CELLULE;
   return net(texteFantome(v, c));
 }
 test('184 (b) : l\'aperçu d\'une Poussée dit ce qu\'elle prend au Trésor, et jamais que ton sucre ne change pas', () => {
   const P = { type: 'pousser', epingle: 3 };
-  assert.equal(apercu(P, 15), 'Poussée · Trésor : 15 S de moins\nAppel bloqué 1 pouls');
-  assert.equal(apercu(P, 60), 'Poussée · Trésor : 40 S de moins\nAppel bloqué 1 pouls', 'une Poussée prend 40 S au plus');
-  assert.equal(apercu(P, 15, [3, -1]), 'Poussée · Trésor : 15 S de moins · Revenu + 3 · Entretien : 1 S de plus\nAppel bloqué 1 pouls');
+  // (refondu à la décision 182 (a) et (c) du J3, § 0.64 : elle paie ses cellules, 0,75 S chacune, quinze au plus ; formes d'avant : « Poussée · Trésor : 15 S de
+  // moins », tout le Trésor, « 40 S de moins », son plafond, et « 15 S de moins · Revenu + 3 · Entretien : 1 S de plus »)
+  assert.equal(apercu(P, 15, [], 8), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins\nAppel bloqué 1 pouls');
+  assert.equal(apercu(P, 60, [], 15), 'Poussée · 15 cellules en 6 s · Trésor : 11 S de moins\nAppel bloqué 1 pouls', 'quinze cellules au plus');
+  assert.equal(apercu(P, 15, [3, -1], 8), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins · Revenu + 3 · Entretien : 1 S de plus\nAppel bloqué 1 pouls');
   assert.equal(apercu({ type: 'mordre', cible: AZUR, x: 67, y: 52 }, 15).split('\n')[0], 'Morsure · effet : ton sucre ne change pas', 'un autre acte garde sa phrase');
-  for (const t of [apercu(P, 15), apercu(P, 15, [3, -1])]) conforme(t);
+  for (const t of [apercu(P, 15, [], 8), apercu(P, 15, [3, -1], 8)]) conforme(t);
 });
 
 // ---------------------------------------------------------------- (c) ce qui use le plus

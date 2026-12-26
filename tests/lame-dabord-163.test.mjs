@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STYLE, creerHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
-import { creerLecteur, TYPE_MORSURE } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, TYPE_MORSURE, PRIX_CELLULE } from '../src/interface/lecteur-trame.js';
 import { creerMonde } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
@@ -78,20 +78,24 @@ test('163 (e) : deux Appels, [D\'abord] agit comme avant ; un Appel et une Morsu
   const m = ouvrir(monde({ epingles: [UN, { numero: 7, x: 75, y: 40, t0: 200, type: TYPE_MORSURE }] }), UN); assert.equal(decision(m, 'dabord').inactif, true);
 });
 
-test('163 (e) : la feuille de l\'épingle dit ce que la Poussée coûtera à cet instant : 15 S quand le Trésor en a 15, 40 au plus ; un prix absent quand elle est refusée ou fermée', () => {
+// (refondu à la décision 182 (a) du J3, § 0.64 : elle paie ses cellules une à une ; la feuille dit le prix d'une cellule et combien le Trésor en paie, l'aperçu dit son chemin.
+// Formes d'avant : « Poussée : coûte 15 S, tout le Trésor de ton cœur. » à 15 S, « 40 S, tout le Trésor » à 40, « 40 S. » à 56)
+test('163 (e) : la feuille de l\'épingle dit ce que la Poussée coûte à cet instant : une cellule, et combien le Trésor en paie, quinze au plus ; un prix absent quand elle est refusée ou fermée', () => {
   const lignes = (tresor, extra = {}) => ouvrir(monde({ epingles: [UN], coeurs: [{ ...COEUR, tresor: [tresor, 0, 0] }], ...extra }), UN).hud().feuille;
-  const prix = f => f.pourquoi.filter(l => /^Poussée : coûte/.test(l));
-  assert.deepEqual(prix(lignes(15)), ['Poussée : coûte 15 S, tout le Trésor de ton cœur.']);
-  assert.deepEqual(prix(lignes(40)), ['Poussée : coûte 40 S, tout le Trésor de ton cœur.']);
-  assert.deepEqual(prix(lignes(56)), ['Poussée : coûte 40 S.']);
+  const prix = f => f.pourquoi.filter(l => /^Poussée : 0,75 S la cellule/.test(l.replaceAll('\u00a0', ' '))).map(l => l.replaceAll('\u00a0', ' '));
+  assert.deepEqual(prix(lignes(6)), ['Poussée : 0,75 S la cellule, ton Trésor en paie 8.']);
+  assert.deepEqual(prix(lignes(11)), ['Poussée : 0,75 S la cellule, ton Trésor en paie 14.']);
+  for (const s of [11.25, 40, 56]) assert.deepEqual(prix(lignes(s)), ['Poussée : 0,75 S la cellule, 15 cellules au plus.'], `${s} S`);
   assert.deepEqual(prix(lignes(2)), [], 'pas assez de S : le bouton est gris et dit sa cause');
-  for (const l of ['Poussée : coûte 15 S, tout le Trésor de ton cœur.', 'Poussée : coûte 40 S.']) assert.deepEqual(relever(l), [], l);
+  for (const l of ['Poussée : 0,75 S la cellule, ton Trésor en paie 8.', 'Poussée : 0,75 S la cellule, 15 cellules au plus.']) assert.deepEqual(relever(l), [], l);
 });
 
+// (refondu à la décision 182 (a) du J3 : les cellules que l'écran dit payables sont celles que la règle fera, au bras qui en a la place. Forme d'avant : les S que l'écran disait,
+// `{ s, tout }`, étaient ceux que la commande prenait d'un coup, avec 15, 50, 23,4 et 31 S aux deux cœurs)
 test('163 (e) : le prix dit est celui que la règle prend, au cœur qu\'elle choisit, un ou deux corps, dans les deux ordres des cœurs', async () => {
-  const { coutDePoussee } = await import('../src/interface/offre.js');
+  const { cellulesDePoussee } = await import('../src/interface/offre.js');
   let compares = 0;
-  for (const [ouest, est] of [[15, 50], [50, 15], [23.4, 31]]) for (const inverse of [false, true]) for (const cible of [[18, 15], [24, 15], [21, 15], [12, 6]]) {
+  for (const [ouest, est] of [[2.3, 3.1], [3.1, 2.3], [2.9, 3.7]]) for (const inverse of [false, true]) for (const cible of [[18, 15], [24, 15], [21, 15], [12, 6]]) {
     const W = 40, m = creerMonde({ largeur: W, hauteur: 30, graine: 1 }), ix = (x, y) => y * W + x; installerRegles(m, { structures: false }); m.etat.acte = 1;
     const a = creerCorps(m, { nom: 'joueur', joueur: true });
     for (const x0 of [8, 30]) for (let y = 13; y <= 17; y++) for (let x = x0 - 2; x <= x0 + 2; x++) naitre(m, a, ix(x, y), 1);
@@ -102,11 +106,11 @@ test('163 (e) : le prix dit est celui que la règle prend, au cœur qu\'elle cho
     composerCorps(m, a);
     m.executeurs.appeler(m, { type: 'appeler', org: 1, x: cible[0], y: cible[1], typeAppel: 'etendue' });
     const tampon = new ArrayBuffer(dispositionTrame(W, 30).taille), E = creerEcrivain(m, [tampon]); validerEvenements(E, ecrireTrame(E, 0));
-    const vue = creerLecteur().lire(tampon), n = a.etat.intentions[0].n, dit = coutDePoussee(vue, n), avant = a.etat.coeurs.map(c => c.tresor[0]);
+    const vue = creerLecteur().lire(tampon), n = a.etat.intentions[0].n, dit = cellulesDePoussee(vue, n);
     for (const j of a.etat.jetons) j.etat = LIBRE;
     m.executeurs.pousser(m, { type: 'pousser', org: 1, epingle: n });
-    const pris = avant.reduce((s, t, k) => s + t - a.etat.coeurs[k].tresor[0], 0), ou = `${ouest} et ${est}, ${inverse ? 'inverse' : 'droit'}, vers ${cible}`;
-    assert.ok(pris > 0, `${ou} : la règle a pris`); assert.equal(dit.s, Math.round(pris), ou); assert.equal(dit.tout, avant.some((t, k) => a.etat.coeurs[k].tresor[0] === 0 && t > 0), ou); compares++;
+    const e = m.evenements.find(q => q.type === 'poussee'), ou = `${ouest} et ${est}, ${inverse ? 'inverse' : 'droit'}, vers ${cible}`; assert.ok(e, `${ou} : elle part`);
+    assert.deepEqual([e.cellules, e.quantite], [dit, dit * PRIX_CELLULE], ou); assert.equal(dit, Math.floor(a.etat.coeurs[e.coeur].tresor[0] / PRIX_CELLULE), ou); compares++;
   }
   assert.equal(compares, 24);
 });

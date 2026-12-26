@@ -26,6 +26,8 @@ import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './part
 import { TYPE_MORSURE } from '../logique/intention.js';
 import { distanceDansCorps, pasGratuit, PRIX_PAS_COEUR } from '../logique/coeur.js';
 import { trocRendu } from '../logique/troc.js';
+import { ecrireChemin } from '../logique/poussee.js';
+import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL } from '../logique/trame-format.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31 ; `prise` (décision 168 c) : les tics d'une Morsure, 15 s, au bout
@@ -79,7 +81,8 @@ function creerContexte(P) {
     // `copie`, ce qu'a coûté la copie de la partie (ms) : l'image qui en ferait une autre la garde dans son budget
     temoin: { mort: new Uint8Array(N), tombe: new Uint8Array(N), termes: new Float64Array(4), humeur: new Int32Array(8), pris: 0, copie: 0.5 },
     // acte : le champ 45 (apercuActe, lot I2), recopié par republierTrame
-    trame: { bits: new Uint16Array(N), entiers: new Int32Array(4), reels: new Float32Array(8), acte: new Int32Array(8) },
+    // ; chemin : la ligne de l'aperçu du champ 56 (décision 182 c), écrite au lancement
+    trame: { bits: new Uint16Array(N), entiers: new Int32Array(4), reels: new Float32Array(8), acte: new Int32Array(8), chemin: new Int32Array(PP_LARGEUR) },
     options: { fantome: null, carte: null },
     copie: { region: null },
     morts: new Int32Array(N), chutes: new Int32Array(N), sauvees: new Int32Array(N),
@@ -176,6 +179,7 @@ export function lancerFantome(P, commande, options) {
   // copie et commande ; l'effet direct
   copierEtAppliquer(C, P, c, null);
   F.refus = refusDuJoueur(m, c);
+  cheminPoussee(m, c, F.refus, C.trame.chemin);
   const mord = c !== null && c.type === 'mordre' && F.refus === 0 && tics < FANTOME.prise; F.pris0 = mord ? o1.etatJ2.evolution.morsure : 0;
   F.suite = mord || (C.suivi[0] > 0 && F.refus === 0);
   // (une autre Morsure mord déjà : ce qu'elle prendra d'ici FANTOME.prise tics n'est pas à celle-ci, et le témoin va jusque-là)
@@ -226,7 +230,7 @@ function apercuActe(m, F, c, src) {
   if (F.refus !== 0) { F.acteReste = 0; return; }
   const org = m.organismes[1], H = org.etat.coeurs[c.coeur];
   F.actePas = Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible));
-  F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décision 164 g) 0 S tant qu'il a faim, là où il marche
+  F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;   // (décisions 164 g et 197 a) 0 S pour l'ordre donné à un cœur affamé
   F.acteK2 = c.coeur + 1;   // (décision 96 d, lot I3) le cœur déplacé, rang + 1 ; 0 pour un refus prévu
 }
 
@@ -264,7 +268,7 @@ function suivreMarche(m, F) {
   if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0 || F.marche !== 0) return;
   const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
   if (H !== undefined && H.cellule === F.acteCible) F.marche = F.joues;
-  else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;
+  else if (H === undefined || H.deplacement.actif === 0) F.marche = -1;
   else if (F.joues >= FANTOME.marche) F.marche = FANTOME.marche;
 }
 
@@ -272,7 +276,7 @@ function suivreMarche(m, F) {
 function resteActe(m, F) {
   if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0) return;
   const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
-  F.acteReste = H !== undefined && H.deplacement.actif === 1 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
+  F.acteReste = H !== undefined && H.deplacement.actif !== 0 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
 }
 
 const mordDeja = org => { const I = org.etat.intentions; for (let a = 0; a < I.length; a++) if (I[a].type === TYPE_MORSURE) return true; return false; };
@@ -315,6 +319,16 @@ function refusDuJoueur(m, c) {
     if (e.type === 'refus' && (e.org === 1 || (e.org === 0 && e.commande === type))) return e.code | 0;
   }
   return 0;
+}
+
+// (décision 182 c) la ligne de l'aperçu du champ 56 : le chemin que la commande vient de prendre dans la jumelle ; refusée pour son chemin, la raison et son détail
+function cheminPoussee(m, c, refus, t) {
+  t.fill(0);
+  if (c === null || c.type !== 'pousser') return;
+  if (refus === 0) { ecrireChemin(m, 1, t, 0); return; }
+  if (refus < RAISONS['bras déjà là']) return;
+  t[PP_EPINGLE] = c.epingle | 0; t[PP_RAISON] = refus;
+  for (const e of m.evenements) if (e.type === 'refus' && e.org === 1 && e.code === refus) t[PP_DETAIL] = e.detail | 0;
 }
 
 // Les cellules de chaque organisme reliées à un de ses cœurs (pas ouverts, comme composerCorps), dans `sortie` ; les
@@ -573,7 +587,7 @@ export function resultatFantome(F) {
 export function ecrireFantome(P, F) {
   const C = contexte(P), T = C.trame, b = T.bits, e = T.entiers, r = T.reels, a = T.acte, N = C.N;
   if (F.annule || F.statut === AUCUN) {
-    b.fill(0); e.fill(0); r.fill(0); a.fill(0);
+    b.fill(0); e.fill(0); r.fill(0); a.fill(0); T.chemin.fill(0);
     republierTrame(P, C.options);
     return;
   }

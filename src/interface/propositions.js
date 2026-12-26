@@ -5,10 +5,10 @@
 // La table PROPOSITIONS : une ligne par problème, dans l'ordre où elles passent quand plusieurs tombent ensemble (l'ordre du joueur, puis ce qui
 // coupe, ce qui affame, ce qui s'amincit, ce qui traîne). Une ligne porte `id`, `ordre` (la case qui bat ; null : le bouton de la bulle),
 // `bouton` (celui du contrôle ; null : aucun), `notion` (celle du lieu qui ouvre l'ordre), `texte` (textes/ordres.js), `tient` (lectures de
-// suite avant de paraître), `lache` (lectures sans la cause avant de s'en aller), `tousLes` (une lecture sur combien la cherche) et `cause(vue, etat)` : { x, y } en cellules, ce que la bulle
+// suite avant de paraître), `lache` (lectures sans la cause avant de s'en aller), `revient` et `calme` (les secondes avant de se redire, une fois sa cause tue ; 0 : une fois par lieu), `tousLes` (une lecture sur combien la cherche) et `cause(vue, etat)` : { x, y } en cellules, ce que la bulle
 // désigne (et `texte`, s'il n'est pas celui de la ligne), ou null. Une cause ne lit que la trame (et, pour [Mordre], la demande que garde le contrôle) ; la même trame rend la même réponse.
 //
-// creerPropositions garde la mémoire d'une partie : chaque ligne parle une fois par lieu (vues(), que la page garde avec les bulles de première
+// creerPropositions garde la mémoire d'une partie : chaque ligne parle une fois par lieu ([Cœur] revient à une autre faim, décision 191 a) (vues(), que la page garde avec les bulles de première
 // rencontre), DUREE_PROPOSITION secondes en tout ; [Mordre], une fois par [Appel jusqu'ici], tant que le contact dure. Muette pendant une visée
 // et sous une carte : son temps attend, elle reprend si sa cause tient encore. Qui passe devant (161 h, « jamais deux à la fois ») :
 //   1. ce que le joueur est en train de faire : une visée, une question, un aperçu, une feuille, une carte ;
@@ -108,18 +108,40 @@ export function brasARelier(vue) {
 }
 const causeRelier = vue => brasARelier(vue)?.coupe ?? null;
 
-/** Cœur : un cœur affamé qui peut marcher et ne marche pas, et un flocon tenu, relié à lui, à plus de LOIN_DU_FLOCON cellules par ton corps. */
-function causeCoeur(vue, etat, marche) {
-  const C = vue.coeurs, M = coeursMobiles(vue);
-  let pas = null;
+/** (Décision 191 a) Un flocon qu'une rivale approche à moins de cellules que cela n'est pas un endroit où envoyer ton cœur : elle l'y mangerait (coeur.js, corpsEtranger). */
+export const RIVALE_PRES = 6;
+function rivalePres(vue, i) {
+  const x = i % vue.W, y = (i - x) / vue.W;
+  for (let v = Math.max(0, y - RIVALE_PRES); v <= Math.min(vue.H - 1, y + RIVALE_PRES); v++) for (let u = Math.max(0, x - RIVALE_PRES); u <= Math.min(vue.W - 1, x + RIVALE_PRES); u++) {
+    const q = vue.proprio[v * vue.W + u];
+    if (q > JOUEUR && q < 255 && (u - x) ** 2 + (v - y) ** 2 <= RIVALE_PRES ** 2) return true;
+  }
+  return false;
+}
+const affame = (vue, r) => vue.coeurs[r * CO_LARGEUR + CO_FAIM] >= FAIM_AFFAME, envoye = (r, vue) => ordreDuCoeur(vue, r) > 0;
+/**
+ * (Décision 191 a) Où envoyer un cœur affamé qui ne marche pas (`marche(r, vue)` : il va déjà quelque part) : `{ coeur, x, y }`, la cellule de ton corps la
+ * plus proche de lui, par ton corps, sur un flocon tenu qu'aucune rivale n'approche ; null s'il n'a pas faim, ou si elle est à LOIN_DU_FLOCON pas ou moins.
+ * `seul` : ce cœur seulement ; `M` : les cellules de tes cœurs qui se déplacent, déjà lues par la toile (J1-21 : relues toutes les dix tics, elles mettraient
+ * des nombres au tas). Lue par la proposition et par la toile, [Cœur] armé (trace-ordres.js).
+ */
+export function conseilCoeur(vue, seul = -1, marche = envoye, M = coeursMobiles(vue)) {
+  const C = vue.coeurs;
+  let pas = null, de = null;
   for (let r = 0; r < M.length; r++) {
-    const c = r * CO_LARGEUR;
-    if (M[r] < 0 || !(C[c + CO_FAIM] >= FAIM_AFFAME) || C[c + CO_CIBLE_X] >= 0 || marche(r, vue)) continue;
-    pas ??= parcourir(vue, floconsTenus(vue).flat(), i => vue.proprio[i] === JOUEUR);
-    // (réunion de T2a ; 181 a) « a faim » du seul cœur dont l'étiquette le dit aussi
-    if (pas[M[r]] > LOIN_DU_FLOCON) return { ...lieuDe(vue, M[r]), texte: aFaim(C[c + CO_TRESOR], vue.bilan[BI_SURPLUS]) ? null : COEUR_PEU_DE_SUCRE };
+    if (M[r] < 0 || (seul >= 0 && r !== seul) || !affame(vue, r) || C[r * CO_LARGEUR + CO_CIBLE_X] >= 0 || marche(r, vue)) continue;
+    if (pas === null) { de = new Int32Array(vue.N).fill(-1); pas = parcourir(vue, floconsTenus(vue).flat().filter(i => !rivalePres(vue, i)), i => vue.proprio[i] === JOUEUR, de); }
+    if (pas[M[r]] > LOIN_DU_FLOCON) return { coeur: r, ...lieuDe(vue, de[M[r]]) };
   }
   return null;
+}
+/** Cœur : un cœur affamé qui peut marcher et ne marche pas, et un flocon tenu, relié à lui, à plus de LOIN_DU_FLOCON cellules par ton corps. */
+function causeCoeur(vue, etat, marche) {
+  const q = conseilCoeur(vue, -1, marche), C = vue.coeurs;
+  if (q === null) return null;
+  // (réunion de T2a ; 181 a) « a faim » du seul cœur dont l'étiquette le dit aussi
+  const c = q.coeur * CO_LARGEUR;
+  return { x: C[c + CO_X], y: C[c + CO_Y], texte: aFaim(C[c + CO_TRESOR], vue.bilan[BI_SURPLUS]) ? null : COEUR_PEU_DE_SUCRE };
 }
 
 /** Tenir : un Tronc en sursis (« Veine en déclin »), sans lequel ton cœur perd un flocon non vide ; pas s'il est déjà tenu. */
@@ -169,13 +191,15 @@ function causeDabord(vue) {
   return servie && oubliee >= 0 ? { x: E[oubliee + EP_X], y: E[oubliee + EP_Y] } : null;
 }
 
-const ligne = o => Object.freeze({ ordre: null, bouton: null, tient: 2, lache: 2, tousLes: 1, texte: TEXTES_PROPOSITIONS[o.id], ...o });
+/** (Décision 191 a) Depuis que rien ne le fait partir seul, la ligne du Cœur revient : quand il a de nouveau faim, et tant de secondes au moins après la fois d'avant. */
+export const REVIENT_COEUR = 60;
+const ligne = o => Object.freeze({ ordre: null, bouton: null, tient: 2, lache: 2, tousLes: 1, revient: 0, calme: null, texte: TEXTES_PROPOSITIONS[o.id], ...o });
 /** (161 h, 168 e) Les propositions, dans l'ordre où elles passent. Le bit k du masque vues() est PROPOSITIONS[k] : une ligne neuve s'ajoute à la fin, ou le masque gardé ment. */
 export const PROPOSITIONS = Object.freeze([
   ligne({ id: 'mordre', bouton: 'mordre', notion: 'morsure', tient: 1, lache: 1, cause: causeMordre }),
   // (un passage se cherche sur toute la maille, 6 ms sous charge : toutes les deux secondes ; un scalpel s'annonce trois minutes avant, et sa cause ne clignote pas)
   ligne({ id: 'relier', ordre: 'relier', notion: 'relier', tient: 1, tousLes: 4, cause: causeRelier }),
-  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur }),
+  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),
   ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),
   ligne({ id: 'route', ordre: 'route', notion: 'route', cause: causeRoute }),
   ligne({ id: 'dabord', ordre: 'dabord', notion: 'priorite', tient: 6, cause: causeDabord }),   // (le service d'un Appel vacille : trois secondes sans lui)
@@ -211,6 +235,7 @@ export function dangerDate(vue) {
  */
 export function creerPropositions({ notions = null, vues = 0 } = {}) {
   const n = PROPOSITIONS.length, ouverte = PROPOSITIONS.map(p => Array.isArray(notions) && notions.includes(p.notion));
+  const dite = new Float64Array(n).fill(-Infinity), calme = new Uint8Array(n);   // (191 a) l'instant où une ligne qui revient a fini, et si sa cause s'est tue depuis
   const tient = new Int32Array(n), manque = new Int32Array(n), reste = new Float64Array(n).fill(DUREE_PROPOSITION), lieux = PROPOSITIONS.map(p => ({ x: 0, y: 0, texte: p.texte }));
   const sortie = { id: '', titre: '', texte: '', ordre: null, bouton: null, partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let vu = (Number.isInteger(vues) ? vues : 0) & TOUTES & ~(1 << MORDRE);
@@ -222,7 +247,7 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
   const marche = (r, vue) => ordreDuCoeur(vue, r) > 0 || tic - Math.max(pas[r], vise) < ARRET, viser = etat => { if (etat.arme === 'coeur' || etat.fantome) vise = tic; };
 
   const finie = k => (k === MORDRE ? demande === null : reste[k] <= 0);
-  function finir(k) { if (k === MORDRE) demande = null; else { reste[k] = 0; vu |= 1 << k; } tient[k] = 0; }
+  function finir(k) { if (k === MORDRE) demande = null; else { reste[k] = 0; vu |= 1 << k; dite[k] = instant ?? -Infinity; calme[k] = 0; } tient[k] = 0; }
   // celle qui se montre : personne pendant une visée ; [Mordre] d'abord ; puis celle qui est déjà là, puis la première de la table
   function choisir(ctx) {
     const etat = ctx.etat ?? {}, avant = montree;
@@ -248,6 +273,10 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
         const M = coeursMobiles(vue, mobiles); for (let r = 0; r < M.length; r++) if (M[r] !== places[r]) { pas[r] = places[r] === undefined ? -Infinity : tic; places[r] = M[r]; }
         for (let k = 0; k < n; k++) {
           const p = PROPOSITIONS[k];
+          if (ouverte[k] && p.revient > 0 && finie(k)) {
+            if (p.calme(vue)) calme[k] = 1;
+            if (calme[k] === 1 && temps - dite[k] >= p.revient) { reste[k] = DUREE_PROPOSITION; vu &= ~(1 << k); manque[k] = 0; }
+          }
           if (!ouverte[k] || finie(k) || lecture % p.tousLes !== 0) continue;
           const c = p.cause(vue, etat, marche);
           if (c !== null) { if (tient[k] === 0) lieux[k].texte = c.texte ?? p.texte; manque[k] = 0; tient[k]++; if (lieux[k].x !== c.x || lieux[k].y !== c.y) { lieux[k].x = c.x; lieux[k].y = c.y; if (k === montree) version++; } }

@@ -45,7 +45,7 @@ import { installerContacts, etapeContacts, demandeContact, arbitrageNaissance } 
 import { calculerTerritoire, installerTerritoire, pointsTerritoire, facteurTerritoire } from './territoire.js';
 import { humeurFinDePouls } from './humeur.js';
 import { installerCoupes, naissanceCicatrice } from './coupe.js';
-import { versementPoussee } from './poussee.js';
+import { versementPoussee, avancerPoussees } from './poussee.js';
 import { fonteRendre, installerRendre } from './rendre.js';
 import { installerSel, autodigerer, habituer } from './sel.js';
 import { effetsDates, accumuler, finDeRonde, installerObservateur, facteurLampe, facteurAbsorption } from './observateur.js';
@@ -150,7 +150,7 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'transport', transporter);
   etape(monde, 'veines', adapterVeines);
   etape(monde, 'tissu', ajusterTissu);
-  etape(monde, 'croissance', bourgeonner);
+  etape(monde, 'croissance', croitre);
   etape(monde, 'morts', releverMorts);
   // (J3-22, lot R4 : dans un lieu qui a un Phage, ses morts sont marquées en phase 1, après le relevé, et meurent en
   // phase 2, après les morts de maigreur ; rivales/phage.js. Rien ailleurs)
@@ -191,6 +191,9 @@ export function installerRegles(monde, options = {}) {
   installerCommandes(monde);
   return monde;
 }
+
+// (décision 182 a du J3, lot T2b-1a) la cellule que chaque Poussée fait à ce tic est payée juste avant les naissances : rien ne la mange entre les deux
+function croitre(monde) { avancerPoussees(monde); bourgeonner(monde); }
 
 // l'étape enterrer (phase 2 des morts), précédée des marques du Phage (phase 1) et suivie de ses morts (lot R4)
 function enterrerDuTic(monde) {

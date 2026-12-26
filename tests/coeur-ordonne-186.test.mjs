@@ -25,6 +25,7 @@ const JOURNAL = JSON.parse(readFileSync(new URL('./donnees/s1-2f-coeur-duree-g1.
 
 // ---------------------------------------------------------------- la règle
 
+// (décision 197 a : `deplacement.actif` vaut 2 pour un ordre gratuit jusqu'au bout ; formes d'avant : « === 1 »)
 /** Un déplacement ordonné à `d` pas, au tic `tic` : voir(v, monde) à chaque trame, jusqu'à l'arrivée ou l'arrêt. */
 function mener(nom, tic, d, voir, prep = () => {}) {
   const P = creerPartie(lireLieu(nom), { graine: 1, ...(nom === 'contact' ? { journal: JOURNAL.filter(o => o.tic < tic) } : {}) });
@@ -34,13 +35,14 @@ function mener(nom, tic, d, voir, prep = () => {}) {
   for (let i = 0; i < m.N; i++) if (m.proprio[i] === 1 && distanceDansCorps(m, org, H.cellule, i) === d) t = i;
   assert.ok(t >= 0, `${nom} : une cellule à ${d} pas`); soumettreJoueur(P, { type: 'deplacerCoeur', coeur: 0, x: t % m.L, y: Math.floor(t / m.L) });
   const lecteur = F.creerLecteur(); for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer);
-  for (let k = 0; k < 700 && (k === 0 || H.deplacement.actif === 1); k++) { avancerPartie(P, 1); const q = prendreTrame(P); voir(lecteur.lire(q.buffer), m, [t % m.L, Math.floor(t / m.L)]); rendreTrame(P, q.buffer); }
+  for (let k = 0; k < 700 && (k === 0 || H.deplacement.actif !== 0); k++) { avancerPartie(P, 1); const q = prendreTrame(P); voir(lecteur.lire(q.buffer), m, [t % m.L, Math.floor(t / m.L)]); rendreTrame(P, q.buffer); }
   return { m, H, t };
 }
 
 test('186 (b) : le champ 52 porte le chemin d\'un déplacement ordonné : jusqu\'à sa cible, dans le corps, et chaque pas de la partie est le premier annoncé', () => {
   let avant = null, pas = 0, trames = 0;
-  const { H, t } = mener('contact', 1470, 12, (v, m, cible) => {
+  // (décision 191 a : le cœur de Premier contact ne marche plus de lui-même ; l'essai partait du tic 1 470, où le bras se retire désormais avant l'arrivée)
+  const { H, t } = mener('contact', 900, 12, (v, m, cible) => {
     const x = v.coeurs[F.CO_X], y = v.coeurs[F.CO_Y], l = cheminLu(v.chemins, 0, x, y);
     if (avant !== null && (avant.x !== x || avant.y !== y)) { assert.deepEqual([x, y], avant.l[1], `tic ${v.tic} : le pas annoncé`); pas++; }
     if (x !== cible[0] || y !== cible[1]) {
@@ -56,11 +58,13 @@ test('186 (b) : le champ 52 porte le chemin d\'un déplacement ordonné : jusqu\
 });
 
 test('186 (b) : à La lampe, où le cœur ne marche pas de lui-même, sans un S pour payer, le chemin est là quand même ; sans ordre, une marche de faim n\'est pas marquée', () => {
+  // (décision 191 a : depuis, les pas d'un cœur affamé sont gratuits partout ; l'essai laissait celui-ci avoir faim et il ne partait pas. Il n'a plus faim ici)
   let vues = 0;
-  mener('lampe', 605, 6, v => { if (vues++ < 200) assert.deepEqual([v.chemins[F.CM_PAS], v.chemins[F.CM_PREMIER] & F.CM_ORDONNE], [6, F.CM_ORDONNE], `tic ${v.tic}`); }, (m, org, H) => { org.P.prelevement[0] = 0; H.tresor[0] = 0; });
+  mener('lampe', 605, 6, v => { if (vues++ < 200) assert.deepEqual([v.chemins[F.CM_PAS], v.chemins[F.CM_PREMIER] & F.CM_ORDONNE], [6, F.CM_ORDONNE], `tic ${v.tic}`); }, (m, org, H) => { org.P.prelevement[0] = 0; org.P.faimCoeur = -1e9; H.tresor[0] = 0; H.faim = 0; });
   assert.ok(vues >= 200);
-  const P = creerPartie(lireLieu('contact'), { graine: 1, journal: JOURNAL }), lecteur = F.creerLecteur(); let faim = 0;
-  for (let k = 0; k < 1300; k++) { avancerPartie(P, 1, { auDela: true }); const q = prendreTrame(P); if (!q) continue; const v = lecteur.lire(q.buffer), ordonne = mondeDe(P).organismes[1].etat.coeurs[0].deplacement.actif === 1; if (v.chemins[F.CM_PAS] > 0 && !ordonne) { faim++; assert.equal(v.chemins[F.CM_PREMIER] & F.CM_ORDONNE, 0, `tic ${v.tic}`); } rendreTrame(P, q.buffer); }
+  // (décision 191 a : Premier contact dit « coeurFixe » ; la marche de faim se lit dans le même lieu sans ce champ, comme au Dédale et à Carmin)
+  const P = creerPartie({ ...lireLieu('contact'), coeurFixe: 0 }, { graine: 1, journal: JOURNAL }), lecteur = F.creerLecteur(); let faim = 0;
+  for (let k = 0; k < 1300; k++) { avancerPartie(P, 1, { auDela: true }); const q = prendreTrame(P); if (!q) continue; const v = lecteur.lire(q.buffer), ordonne = mondeDe(P).organismes[1].etat.coeurs[0].deplacement.actif !== 0; if (v.chemins[F.CM_PAS] > 0 && !ordonne) { faim++; assert.equal(v.chemins[F.CM_PREMIER] & F.CM_ORDONNE, 0, `tic ${v.tic}`); } rendreTrame(P, q.buffer); }
   assert.ok(faim > 50, `${faim} trames de marche de faim`);
 });
 

@@ -20,7 +20,7 @@ import { traiter as traiterRegle } from './traiter.js';
 import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
-import { distanceDansCorps } from './coeur.js';
+import { distanceDansCorps, coeurAffame, ORDRE_GRATUIT } from './coeur.js';
 import { causeMort } from './rupture.js';
 import { CAUSES_RUPTURE, CAUSES_RELIER } from './trame-format.js';
 import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC, tribut, pacte, rompreSiPacte } from './troc.js';
@@ -57,6 +57,9 @@ export const RAISONS = Object.freeze({
   'passage trop long': 33,
   // sprint S1, lot S1-1f (décision 154 f du J3) : un Appel du joueur vers une cible que son corps tient déjà
   'déjà là': 35,
+  // (décision 182 b du J3, lot T2b-1a) une Poussée qui n'aurait pas de chemin, dans l'ordre où elle le dit (chemin-poussee.js, CAUSES_POUSSEE) : `detail`
+  // dans l'événement, le tic où la plaie se referme, ou le numéro de la rivale
+  'bras déjà là': 36, 'bras coupé': 37, 'plaie fraîche': 38, 'rivale devant': 39, 'mur devant': 40,
 });
 /** Code de chaque commande dans l'événement refus de la trame (§ 3.6 ; J2 : 8 à 13, § 3.4) ; toute autre : 7. */
 export const COMMANDES = Object.freeze({
@@ -128,9 +131,11 @@ function uneVocationOuverte(monde) {
   return false;
 }
 
-/** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */
-export function refuser(monde, c, org, raison) {
-  publier(monde, 'refus', { commande: c.type, org, raison, code: RAISONS[raison], epingle: Number.isInteger(c.epingle) ? c.epingle : 0 });
+/** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0 ; `detail` : ce que la raison précise (RAISONS), s'il y en a. */
+export function refuser(monde, c, org, raison, detail = 0) {
+  const e = { commande: c.type, org, raison, code: RAISONS[raison], epingle: Number.isInteger(c.epingle) ? c.epingle : 0 };
+  if (detail !== 0) e.detail = detail;
+  publier(monde, 'refus', e);
 }
 
 /** Refuse la commande « notion fermée » si sa notion est fermée ; rend vrai si elle l'est. */
@@ -372,7 +377,7 @@ function regler(monde, c) {
 /**
  * `{ type: 'deplacerCoeur', org, coeur, x, y }` (J3-83 ; cahier du J3, partie 4, § 12 et § 18 du modèle) : le cœur de rang
  * `coeur` part vers la cellule (x, y) de son corps, un pas par seconde (coeur.js, avancerDeplacements), 2 S par pas pris à
- * son trésor ; tant qu'il a faim, là où sa marche de faim est ouverte, gratuitement, au rythme de cette marche (décision 164 g, pasGratuit), ou d'un par seconde si une rivale le presse (décision 165 e, rythmePas). Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
+ * son trésor ; tant qu'il a faim, gratuitement, au rythme de sa marche de faim (décision 164 g, pasGratuit), ou d'un par seconde si une rivale le presse (décision 165 e, rythmePas) ; donné affamé, l'ordre est gratuit jusqu'au bout (décision 197 a, ORDRE_GRATUIT). Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
  * « coordonnées invalides » ; « cible invalide » pour une cible hors de son corps (Choix du lot L1 : la raison 18
  * existante ; l'écran écrit « hors du corps », partie 5 § 3.3). Une commande neuve remplace la cible en cours.
  */
@@ -384,7 +389,7 @@ function deplacerCoeur(monde, c) {
   if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
   const i = c.y * monde.L + c.x;
   if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }
-  const D = cs[h].deplacement; D.actif = 1; D.x = c.x; D.y = c.y;
+  const D = cs[h].deplacement; D.actif = coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1; D.x = c.x; D.y = c.y;
 }
 
 // ---------------------------------------------------------------- commandes du J2 (cahier du jalon 2, § 3.4)

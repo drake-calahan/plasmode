@@ -595,7 +595,7 @@ const citerneOfferte = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).i
  * Les ancrages des lignes de l'acte II (LIGNES_ACTE_II d'acte2.js), de la forme d'ANCRAGES_ACTE_I. Le dédale (§ 4.4 :
  * « premier déplacement du cœur » ; les autres sont des **Choix** d'I5-dédale, mesurés sur les parties du Scripté) :
  *   debut         la première trame du lieu
- *   faim          le premier pas de faim d'un cœur (coeurDeplace, cause faim)
+ *   faim          la troisième faim de suite d'un cœur du joueur (coeurAffame ; décision 191 a : avant, son premier pas de faim, coeurDeplace)
  *   marche        le premier déplacement commandé (coeurDeplace, cause commande)
  *   culDeSac      le premier gisement b1 ou b2 atteint par le joueur (115 c)
  *   rendu         la première rétractation du joueur (retracte, a1 l'organisme)
@@ -605,7 +605,7 @@ const citerneOfferte = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).i
  */
 export const ANCRAGES_ACTE_II = Object.freeze({
   'dedale.debut': Object.freeze({ debut: true }),
-  'dedale.faim': evenement(E.coeurDeplace, (a1, a2, a3) => a3 === CAUSES_DEPLACEMENT.faim),
+  'dedale.faim': evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR),
   'dedale.marche': evenement(E.coeurDeplace, (a1, a2, a3) => a3 === CAUSES_DEPLACEMENT.commande),
   'dedale.culDeSac.aparte': evenement(E.gisementAtteint, culDeSac),
   'dedale.culDeSac.conseil': evenement(E.gisementAtteint, culDeSac),

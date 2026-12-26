@@ -368,7 +368,7 @@ test('J2-46 : un état de version 2 (Premier contact, tic 1 000, tests/donnees/s
 // donnée de lieu figée au départ). La sauvegarde du J2 (version 2, Premier contact au tic 1 000, faite sous la fin de
 // 7 200) restaurée sous contact.json d'aujourd'hui (fin 6 000) garde la fin de 7 200 : jouée sans commande, elle passe le
 // tic 6 000 en cours et finit gagnée au tic 6 290 (sous la fin de 6 000, elle aurait été perdue au tic 5 999). Une partie
-// neuve prend la fin de contact.json : 6 000 ; le novice privé de Trancher (graine 1) y perd par la fin datée au tic 5 999.
+// neuve prend la fin de contact.json : 6 000 ; le novice privé de Trancher (graine 2) y perd par la fin datée au tic 5 999.
 // Et l'état d'une partie neuve, restauré avec un lieu à 7 200, garde 6 000. Mutation : restaurerPartie qui relit la fin
 // dans le lieu passé (monde.etat.lieu.fin = source.fin après restaurer) fait échouer cet essai.
 test('décision 76 (h) du J3 : une sauvegarde d\'avant la décision 72 garde sa fin de 7 200 (la sauvegarde fait foi) ; une partie neuve finit à 6 000', { timeout: 120000 }, async () => {
@@ -383,11 +383,12 @@ test('décision 76 (h) du J3 : une sauvegarde d\'avant la décision 72 garde sa 
   while (etatPartie(R).etat === 'enCours' && mondeDe(R).tic < 7300) avancerPartie(R, 10);
   const fR = etatPartie(R);
   assert.deepEqual([fR.etat, fR.tic, fR.cause], ['gagne', 6290, 'objectif'], 'gagnée après 6 000, sous sa fin de 7 200');
-  // une partie neuve : la fin de contact.json, 6 000 ; le novice privé de Trancher, graine 1, perd par la fin datée
+  // une partie neuve : la fin de contact.json, 6 000 ; le novice privé de Trancher perd par la fin datée
   // (refondu au lot S1-1b, décision 151 b : sous le siège sans brèche, ce novice, qui ne coupe pas, gagne au tic 2 520 ; il
   // joue ici la règle d'avant (`siege` « breche »), la fin restant celle de contact.json. Forme d'avant : « creerPartie(
   // LIEUX.contact, { graine: 1 }) »)
-  const Q = creerPartie({ ...LIEUX.contact, objectif: { ...LIEUX.contact.objectif, siege: 'breche' } }, { graine: 1 });
+  // (refondu, lot T2b-1a, décisions 182 a et 191 a : à la graine 1 ce novice gagne maintenant au tic 4 860 ; à la graine 2 il perd par la fin datée. Forme d'avant : « { graine: 1 } »)
+  const Q = creerPartie({ ...LIEUX.contact, objectif: { ...LIEUX.contact.objectif, siege: 'breche' } }, { graine: 2 });
   assert.equal(mondeDe(Q).etat.lieu.fin, 6000);
   const X = creerExpertPrive(1, ['coupe']);
   while (etatPartie(Q).etat === 'enCours' && mondeDe(Q).tic < 7300) { X.avant(Q); if (avancerPartie(Q, 1) === 0) break; X.apres(Q); }

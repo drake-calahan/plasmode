@@ -167,6 +167,9 @@ const libresDu = (v, n) => { let c = 0; for (let r = 0; r < F.GI_LIGNES; r++) { 
 
 test('155 (d) : dans les quatre lieux de l\'acte I joués par leur Scripté, aucune décision active d\'une feuille ouverte n\'est refusée par la commande qu\'elle donne, et aucune décision grisée ne passerait', { timeout: 900000 }, () => {
   const vues = new Map(), refusees = [];
+  // (refondu, lot T2b-1a, décision 182 b : ce qui bouche le chemin d'une Poussée se cherche sur toute la carte, et l'aperçu, gratuit, le dit ; la feuille ne grise d'avance
+  // que « ton bras y est déjà », qu'elle lit de la trame. Forme d'avant : aucun refus d'une Poussée offerte, sa règle n'en ayant pas d'autre que ceux de la trame)
+  const CHEMIN = [R.brasCoupe, R.plaieFraiche, R.rivaleDevant, R.murDevant], bouches = new Map();
   let auCoeur = 0, grisees = 0, seuls = 0;
   for (const lieu of ['eveil', 'detour', 'contact', 'lampe']) {
     const donnees = lireLieu(lieu), notions = [...donnees.notions, ...donnees.aides], seuil = seuilPoussee(donnees), lecteur = creerLecteur(), L = donnees.largeur ?? 104, H = donnees.hauteur ?? 104;
@@ -206,7 +209,10 @@ test('155 (d) : dans les quatre lieux de l\'acte I joués par leur Scripté, auc
             // deux refus que la trame ne laisse pas prévoir : la coupe arrêtée au cœur, qui a lieu en deçà de lui ; et le cœur sous
             // l'empreinte de deux formes (le champ 4 n'en nomme qu'une). L'aperçu dit le second (essais ci-dessus)
             if (S.refus === R.coeur && (c.type === 'couper' || c.type === 'rendre')) auCoeur++;
-            else if (S.refus !== 0) refusees.push(`${lieu}, tic ${v.tic}, ${f.genre}.${d.nom} : ${JSON.stringify(c)} refusée (${S.refus})`);
+            else if (c.type === 'pousser' && CHEMIN.includes(S.refus)) {
+              bouches.set(S.refus, (bouches.get(S.refus) ?? 0) + 1); assert.equal(soumis.length, 0, `${lieu}, tic ${v.tic} : un chemin bouché ne coûte rien, seul l'aperçu est parti`);
+              assert.doesNotMatch(texteRefus(F.COMMANDES.pousser, S.refus), /^Refus/, `${lieu}, tic ${v.tic} : l'aperçu dit ce qui bouche (${S.refus})`);
+            } else if (S.refus !== 0) refusees.push(`${lieu}, tic ${v.tic}, ${f.genre}.${d.nom} : ${JSON.stringify(c)} refusée (${S.refus})`);
             annulerFantome(S);
           }
         }
@@ -214,6 +220,7 @@ test('155 (d) : dans les quatre lieux de l\'acte I joués par leur Scripté, auc
     } });
   }
   assert.deepEqual(refusees, []); assert.ok(grisees > 0, `${grisees} décisions grisées essayées`); assert.ok(seuls > 0, `${seuls} fois [D'abord] gris sur un seul Appel`);
+  const boucheesEnTout = [...bouches.values()].reduce((a, b) => a + b, 0); assert.ok(boucheesEnTout < vues.get('epingle.poussee') / 2, `${boucheesEnTout} Poussées bouchées sur ${vues.get('epingle.poussee')} offertes`);
   assert.doesNotMatch(texteRefus(F.COMMANDES.rendre, R.coeur), /^Refus/); assert.ok(auCoeur <= [...vues.values()].reduce((a, b) => a + b, 0) / 20, `${auCoeur} refus au cœur, l'exception reste rare`);
   for (const cle of ['epingle.lever', 'epingle.dabord', 'epingle.poussee', 'structure.retracter', 'structure.trancher', 'rivale.morsure', 'structureAutre.appel']) assert.ok(vues.get(cle) > 0, `la décision ${cle} a été essayée (${[...vues].map(x => x.join(' ')).join(', ')})`);
 });

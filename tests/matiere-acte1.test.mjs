@@ -22,6 +22,7 @@ import { placerCoeur } from '../src/logique/coeur.js';
 import { transporter } from '../src/logique/transport.js';
 import { sceneContact } from '../src/logique/scenes.js';
 import { LIBRE } from '../src/logique/intention.js';
+import { pousser } from '../src/logique/poussee.js';
 import { mondeDessin, veine, grain, coeur, passer, poserArete, parType } from './aides-structures.mjs';
 
 const { creerCorps, naitre } = CORPS;
@@ -156,20 +157,23 @@ test('J2-13 : coupe étrangère — la matière des cellules ôtées au sol, aux
   jouer(monde, 120, s, 'coupe étrangère');
 });
 
-test('J2-13 : Poussée — le trésor passe au reste puis au stock du cœur, sans ligne (transfert interne), matière et bilan à 1e-12', () => {
-  const { monde, a } = sceneCarre({ tresor: 50 });
-  exec(monde, { type: 'appeler', org: 1, x: 20, y: 15, typeAppel: 'etendue' });
-  const n = a.etat.intentions[0].n;
-  a.etat.jetons[1].etat = LIBRE;
-  const s = suivi(monde);
-  jouer(monde, 3, s, 'Poussée, avant');
-  exec(monde, { type: 'pousser', org: 1, epingle: n });
-  assert.deepEqual(refus(monde), []);
-  const p = monde.etatJ2.poussees.find(x => x.org === 1);
-  assert.ok(p && p.reste > 0, 'la Poussée est lancée');
-  s.verifier('Poussée, lancée', true);
-  jouer(monde, 120, s, 'Poussée');
-  assert.ok(Math.abs(p.reste) <= 1e-12, 'tout est versé');
+// (Refondu à la décision 182 (a) du J3, § 0.64 : la Poussée paie ses cellules une à une ; au raid de Carmin, le trésor passe encore au reste. Forme d'avant : la même par la commande)
+test('J2-13 : Poussée — chaque cellule passe du trésor au chantier de sa voisine ; au raid, le trésor passe au reste puis au stock du cœur ; sans ligne (transfert interne), matière et bilan à 1e-12', () => {
+  for (const raid of [false, true]) {
+    const { monde, a } = sceneCarre({ tresor: 50 });
+    exec(monde, { type: 'appeler', org: 1, x: 20, y: 15, typeAppel: 'etendue' });
+    const n = a.etat.intentions[0].n;
+    a.etat.jetons[1].etat = LIBRE;
+    const s = suivi(monde);
+    jouer(monde, 3, s, 'Poussée, avant');
+    if (raid) pousser(monde, { type: 'pousser', org: 1, epingle: n }, 40); else exec(monde, { type: 'pousser', org: 1, epingle: n });
+    assert.deepEqual(refus(monde), []);
+    const p = monde.etatJ2.poussees.find(x => x.org === 1);
+    assert.ok(p && (raid ? p.reste > 0 : p.n > 0), 'la Poussée est lancée');
+    s.verifier('Poussée, lancée', true);
+    jouer(monde, 40, s, 'Poussée'); assert.ok(raid || p.paye > 0, 'elle a payé'); jouer(monde, 80, s, 'Poussée');
+    assert.ok(Math.abs(p.reste) <= 1e-12, 'tout est versé');
+  }
 });
 
 test('J2-13 : Rendre — m ← m − dt·m/τM, 0,8 à la réserve, le reste brûlé aux Pertes ; matière et bilan à 1e-12', () => {

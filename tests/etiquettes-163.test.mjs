@@ -26,7 +26,10 @@ const site = (x, y, mat, etat) => { const l = new Array(16).fill(0); l[0] = 4; l
 
 // tout ce que la carte sait écrire à l'acte I, dans des scènes qui ne se gênent pas
 const G = F.GENRES_INTENTION, EPINGLES = [{ numero: 3, x: 50, y: 42, t0: 100 }, { numero: 5, x: 62, y: 34, t0: 160 }];
+// (refondu à la décision 182 (c) du J3 : l'épingle dit ce que la Poussée a fait de son chemin, champ 56 ; forme d'avant, partout : le reste à verser, « 20 S »)
+const POUSSE = '2\u00a0cellules sur\u00a08';
 const PLEINE = () => monde({
+  s1: { cheminsPoussee: [[3, 8, 2, 750, 1500, 340]] },
   coeurs: [{ x: 40, y: 52, faim: 3, cible: [30, 60] }], troncons: [{ x0: 44, y0: 52, x1: 58, y1: 52, debit: 4 }], objectif: { id: 1, progres: 1, cible: 8, gisement: 1 }, epingles: [EPINGLES[0]],
   j2: { intentionsAutres: [[2, G.coupeEtrangere, 58, 50, 0, 360]], poussees: [[1, 0, 3, 20, 340]], contact: (x, y) => (x === 60 && y === 52 ? 2 : 0), tableauBord: [[0, 0, 0, 0.4]],
     annonces: [[F.GENRES_ANNONCE.prelevement, 200, 900, 960, 0, 47, 52, 3, 52 * W + 46, 52 * W + 47, 52 * W + 48, 0]],
@@ -55,7 +58,7 @@ test('163 (c) et 172 (b) 2 : un mot tracé sur la carte ouvre la feuille de ce q
   for (const page of [{}, { etat: { lentille: 1 } }, { etat: { lentille: 2 }, solidite: 2 }, { etat: { question: QUESTION } }]) for (const genre of ['souris', 'doigt']) {
     const b = sur(PLEINE(), page, { genre }), nu = doigt(PLEINE(), { camera: CAMERA, genre });
     for (const m of b.ecrits) {
-      if (/^[±+−]? ?\d+( S)?$/.test(m.texte) && m.texte !== '20 S' && !page.etat?.question) continue;   // les chiffres de Flux : l'essai suivant
+      if (/^[±+−]? ?\d+( S)?$/.test(m.texte) && !page.etat?.question) continue;   // les chiffres de Flux : l'essai suivant
       vus.add(m.texte);
       for (const [dx, dy] of [[0, 0], [-5, 0], [5, 0], [0, 4], [0, -4]]) {
         const r = b.toucher([m.x + dx, m.y + dy]);
@@ -66,11 +69,11 @@ test('163 (c) et 172 (b) 2 : un mot tracé sur la carte ouvre la feuille de ce q
     }
   }
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; formes d'avant : « 'Ton cœur → flocon' », ici et à la feuille plus bas
-  for (const t of ['vide', 'Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', 'Objectif · flocon riche', '✂ Scalpel 1:00', '20 S', 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
+  for (const t of ['vide', 'Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', 'Objectif · flocon riche', '✂ Scalpel 1:00', POUSSE, 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
   assert.ok([...vus].some(t => /^Coupe d'Azur dans/.test(t)), [...vus].join(' | '));
   for (const t of ['vide', 'Objectif · flocon riche', '✂ Scalpel 1:00']) assert.ok(passent.has(t) && !ouvrent.has(t), `${t} n'ouvre rien : ${[...passent].join(' | ')}`);
   // (refondu à la réunion de T2a ; formes d'avant, d'avant la décision 172 c : « 'ta cellule tombe dans 2 pouls', 'Ton cœur → flocon' »)
-  for (const t of ['Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', '20 S', 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
+  for (const t of ['Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', POUSSE, 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
 });
 
 test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annoncée, la cellule qui tombe, le cœur en marche, la Poussée, la structure d\'Azur', () => {
@@ -81,7 +84,7 @@ test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annonc
   const tombe = b.ecrits.filter(e => dit(e) === 'Ta cellule tombe dans 2 pouls'); assert.equal(tombe.length, 2);
   for (const m of tombe) assert.equal(b.toucher([m.x, m.y]).etat.feuille.genre, 'rivale');
   assert.equal(feuille('Ton cœur a faim : il part vers ce qui te nourrit').genre, 'coeur');
-  assert.deepEqual([feuille('20 S').genre, feuille('20 S').numero], ['epingle', 3]);
+  assert.deepEqual([feuille('2 cellules sur 8').genre, feuille('2 cellules sur 8').numero], ['epingle', 3]);
   assert.deepEqual([feuille('Pont').genre, feuille('Pont').numero, feuille('Pont').org], ['structureAutre', 9, 2]);
 });
 

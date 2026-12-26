@@ -3,11 +3,15 @@
 // q0 = min(40 ; trésor S) passe du trésor à poussee.reste ; à chaque tic jusqu'à fin, q = reste/(fin − tic) va au stock de
 // la cellule du cœur ; jusqu'à fin, hK = 0 pour ce cœur, gd × 3 pour les pointes dont la cible la plus proche est
 // l'épingle ; poussee.reste compte dans l'invariant. (Le télégraphe d'une Poussée d'Azur est au lot R, § 3.10.8.)
+// (Refondu à la décision 182 (a) du J3, § 0.64, lot T2b-1a) La Poussée fait son chemin, une cellule tous les quatre tics, chacune payée du trésor au moment où elle naît
+// (poussee-chemin.test.mjs) ; min(40 ; trésor S) versé au cœur ne reste qu'au raid de Carmin (`quantiteRaid`). Chaque essai qui tenait ce versement le tient au raid,
+// et tient au chemin ce que la décision garde : le jeton, la ligne, hK, gd, le cœur choisi, la matière. Sa forme d'avant est dite au-dessus de lui.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, instantane, avancer, matiere } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre, nouveauCoeur, mourirAuSol } from '../src/logique/corps.js';
+import { pousser, avancerPoussees, POUSSEE } from '../src/logique/poussee.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { IMMOBILISE, LIBRE, appelerEpingle, TYPE_GISEMENT } from '../src/logique/intention.js';
 import { sceneDisqueNourri } from '../src/logique/scenes.js';
@@ -29,42 +33,49 @@ function scene(tresor = 50) {
   return { monde, a, ix, n: a.etat.intentions[0].n, n2: a.etat.intentions[1].n };
 }
 const exec = (monde, c) => monde.executeurs[c.type](monde, c);
+/** La Poussée d'un raid (rivales/carmin.js) : min(40 ; trésor S) d'un coup, la règle d'avant 182. */
+const raid = (monde, c) => pousser(monde, { type: 'pousser', ...c }, POUSSEE.quantite), PRIX = 0.75;
 const refus = monde => monde.evenements.filter(e => e.type === 'refus').map(e => e.code);
 const sansEv = monde => { const t = instantane(monde); delete t.evenements; return JSON.stringify(t); };
 
-test('J2-05 : jeton immobilisé 60 tics (cause Poussée), puis libre ; min(40 ; trésor S) passe du trésor à poussee.reste ; poussee publiée', () => {
-  for (const [tresor, q0] of [[50, 40], [25, 25]]) {
+// (forme d'avant : « min(40 ; trésor S) passe du trésor à poussee.reste », de 50 S puis de 25 S, par la commande)
+test('J2-05 : jeton immobilisé 60 tics (cause Poussée), puis libre ; rien ne quitte le trésor à l\'ordre ; au raid, min(40 ; trésor S) passe à poussee.reste ; poussee publiée', () => {
+  for (const [tresor, reste, ordre] of [[50, 0, exec], [25, 0, exec], [50, 40, raid], [25, 25, raid]]) {
     const s = scene(tresor);
     // les deux jetons sont pris par les Appels : un Appel atteint libère le sien
     s.a.etat.jetons[1].etat = LIBRE;
-    exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+    ordre(s.monde, { type: 'pousser', org: 1, epingle: s.n });
     assert.deepEqual(refus(s.monde), []);
     const j = s.a.etat.jetons.findIndex(x => x.etat === IMMOBILISE);
     assert.ok(j >= 0);
     assert.deepEqual([s.a.etat.jetons[j].fin, s.a.etatJ2.jetons[j].cause, s.a.etatJ2.jetons[j].fin], [60, 1, 60]);
     const p = s.monde.etatJ2.poussees.find(x => x.org === 1);
     assert.ok(p, 'une ligne de poussee');
-    assert.deepEqual([p.coeur, p.epingle, p.reste, p.fin], [0, s.n, q0, 60]);
-    assert.equal(s.a.etat.coeurs[0].tresor[0], tresor - q0);
-    assert.ok(s.monde.evenements.some(e => e.type === 'poussee' && e.org === 1 && e.epingle === s.n));
+    assert.deepEqual([p.coeur, p.epingle, p.reste, p.fin, p.n], [0, s.n, reste, 60, reste === 0 ? 8 : 0], 'huit cellules de la tête (12, 15) à l\'épingle (20, 15)');
+    assert.equal(s.a.etat.coeurs[0].tresor[0], tresor - reste);
+    assert.ok(s.monde.evenements.some(e => e.type === 'poussee' && e.org === 1 && e.epingle === s.n && e.quantite === (reste === 0 ? 8 * PRIX : reste)));
     const fin = s.monde.etapes.find(x => x.nom === 'jetons').fonction;
     s.monde.tic = 59; fin(s.monde); assert.equal(s.a.etat.jetons[j].etat, IMMOBILISE);
     s.monde.tic = 60; fin(s.monde); assert.equal(s.a.etat.jetons[j].etat, LIBRE);
   }
 });
 
-test('J2-05 : chaque tic, q = reste/(fin − tic) va au stock de la cellule du cœur ; hK = 0 pour ce cœur jusqu\'à fin ; matière à 1e-12 avec poussee.reste', () => {
-  const s = scene(50); s.a.etat.jetons[1].etat = LIBRE;
-  exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
-  const p = s.monde.etatJ2.poussees.find(x => x.org === 1), M0 = matiere(s.monde, 0), c = s.ix(10, 15);
-  for (let t = 0; t < 60; t++) {
-    const attendu = p.reste - p.reste / (p.fin - s.monde.tic);
-    avancer(s.monde);
-    assert.ok(Math.abs(p.reste - attendu) <= 1e-12, `tic ${t} : reste ${p.reste} attendu ${attendu}`);
-    assert.equal(s.monde.travail.hK[s.monde.pos[c]], 0, `tic ${t} : hK = 0 pour ce cœur`);
-    assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), `tic ${t} : matière`);
+// (forme d'avant : la même par la commande, dont poussee.reste était le versement)
+test('J2-05 : au raid, chaque tic, q = reste/(fin − tic) va au stock de la cellule du cœur ; hK = 0 pour ce cœur jusqu\'à fin, au raid comme au chemin ; matière à 1e-12 avec poussee.reste', () => {
+  for (const ordre of [raid, exec]) {
+    const s = scene(50); s.a.etat.jetons[1].etat = LIBRE;
+    ordre(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+    const p = s.monde.etatJ2.poussees.find(x => x.org === 1), M0 = matiere(s.monde, 0), c = s.ix(10, 15);
+    assert.equal(p.reste, ordre === raid ? 40 : 0);
+    for (let t = 0; t < 60; t++) {
+      const attendu = p.reste - p.reste / (p.fin - s.monde.tic);
+      avancer(s.monde);
+      assert.ok(Math.abs(p.reste - attendu) <= 1e-12, `tic ${t} : reste ${p.reste} attendu ${attendu}`);
+      assert.equal(s.monde.travail.hK[s.monde.pos[c]], 0, `tic ${t} : hK = 0 pour ce cœur`);
+      assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), `tic ${t} : matière`);
+    }
+    assert.ok(Math.abs(p.reste) <= 1e-12, 'tout est versé à fin');
   }
-  assert.ok(Math.abs(p.reste) <= 1e-12, 'tout est versé à fin');
 });
 
 test('J2-05 : gd × 3 pour les pointes dont la cible la plus proche est l\'épingle de la Poussée, jusqu\'à fin', () => {
@@ -97,9 +108,11 @@ test('J2-05 : refus — épingle inconnue (7), aucun jeton (2), trésor vide (17
 // compte dans les trésors de l'invariant (§ 3.10.4) ; le trésor d'un cœur tué tombe au sol de sa cellule (§ 3.10.7, D1).
 // **Choix** de ce lot (au directeur) : le reste suit le trésor, au sol de la cellule du cœur tué, et la ligne s'éteint ;
 // quand un cœur de rang plus petit meurt, la ligne suit le rang de son cœur (comme les lignes de merci).
-test('J2-05 : le cœur meurt pendant la Poussée — le reste tombe au sol de sa cellule avec le trésor ; matière à 1e-12 à chaque tic', () => {
+// (Refondu à la décision 182 (a) : le reste est celui d'un raid ; au chemin, il n'y en a pas, et la ligne s'éteint avec son cœur, sans une cellule de plus.
+// Forme d'avant : la même par la commande)
+test('J2-05 : le cœur meurt pendant la Poussée — le reste d\'un raid tombe au sol de sa cellule avec le trésor ; matière à 1e-12 à chaque tic', () => {
   const s = scene(50); s.a.etat.jetons[1].etat = LIBRE;
-  exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+  raid(s.monde, { org: 1, epingle: s.n });
   const p = s.monde.etatJ2.poussees.find(x => x.org === 1), M0 = matiere(s.monde, 0), c = s.ix(10, 15);
   for (let t = 0; t < 10; t++) avancer(s.monde);
   const reste = p.reste, tresor = s.a.etat.coeurs[0].tresor[0], sol0 = s.monde.reserve[0][c];
@@ -115,12 +128,25 @@ test('J2-05 : le cœur meurt pendant la Poussée — le reste tombe au sol de sa
   }
 });
 
-test('J2-05 : un cœur de rang plus petit meurt pendant la Poussée — la ligne suit le rang de son cœur, qui reçoit le reste ; matière à 1e-12', () => {
+test('182 (a) : le cœur meurt pendant une Poussée qui fait son chemin — plus une cellule ne s\'y paie ; matière à 1e-12 à chaque tic', () => {
+  const s = scene(50); s.a.etat.jetons[1].etat = LIBRE;
+  exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+  const p = s.monde.etatJ2.poussees.find(x => x.org === 1), M0 = matiere(s.monde, 0), c = s.ix(10, 15);
+  for (let t = 0; t < 10; t++) avancer(s.monde);
+  assert.ok(p.faites >= 2 && p.paye > 0, `${p.faites} cellules au tic 10`);
+  mourirAuSol(s.monde, s.a, c, 1); assert.equal(s.a.etat.coeurs.length, 0, 'le cœur est tué');
+  assert.equal(p.coeur, -1); const paye = p.paye;
+  for (let t = 0; t < 60; t++) { avancer(s.monde); if (s.monde.tic <= p.fin) assert.equal(p.paye, paye); assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), `tic ${s.monde.tic} : matière`); }
+});
+
+// (Refondu à la décision 182 (a) : la ligne du raid garde son reste, celle du chemin ses cellules ; forme d'avant : la même par la commande, « qui reçoit le reste »)
+test('J2-05 : un cœur de rang plus petit meurt pendant la Poussée — la ligne suit le rang de son cœur, qui reçoit le reste d\'un raid ou paie la suite du chemin ; matière à 1e-12', () => {
+ for (const ordre of [raid, exec]) {
   const s = scene(0); s.a.etat.jetons[1].etat = LIBRE;
   // un second cœur, plus près de l'épingle (20, 15) : c'est lui qui pousse
   const r = s.ix(12, 15), H1 = nouveauCoeur(s.monde.K, r, s.a.etat.coeurs[0].prochain, 0);
   H1.tresor[0] = 50; s.a.etat.coeurs.push(H1); s.monde.tissu[r] = 1;
-  exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
+  ordre(s.monde, { type: 'pousser', org: 1, epingle: s.n });
   assert.deepEqual(refus(s.monde), []);
   const p = s.monde.etatJ2.poussees.find(x => x.org === 1), M0 = matiere(s.monde, 0);
   assert.equal(p.coeur, 1, 'le cœur de rang 1 pousse');
@@ -129,11 +155,13 @@ test('J2-05 : un cœur de rang plus petit meurt pendant la Poussée — la ligne
   assert.equal(s.a.etat.coeurs.length, 1);
   assert.equal(s.a.etat.coeurs[0].cellule, r, 'le relais devient coeurs[0]');
   assert.equal(p.coeur, 0, 'la ligne suit le rang de son cœur');
-  const reste = p.reste;
-  assert.ok(reste > 30);
+  const reste = p.reste, faites = p.faites, paye = p.paye;
+  assert.ok(ordre === raid ? reste > 30 : faites >= 2);
   for (let t = 0; t < 5; t++) avancer(s.monde);
-  assert.ok(p.reste < reste, `le versement continue (${p.reste} < ${reste})`);
+  if (ordre === raid) assert.ok(p.reste < reste, `le versement continue (${p.reste} < ${reste})`);
+  else assert.ok(p.faites > faites && p.paye > paye, `le chemin continue (${p.faites} > ${faites})`);
   assert.ok(Math.abs(matiere(s.monde, 0) - M0) <= 1e-12 * Math.max(1, M0), 'matière');
+ }
 });
 
 // Correction après la contre-épreuve du lot corps (défaut 6) : les deux assertions de J2-05 restées sans essai.
@@ -142,6 +170,8 @@ test('J2-05 : un cœur de rang plus petit meurt pendant la Poussée — la ligne
 // de la scène disqueNourri devient repu (trésor à son plafond de 15 S, Lobe gras plein) : son puits est éteint (hK = 0) bien
 // que φ dépasse φC. Une Poussée prend le trésor (min(40 ; 15)) : repu tombe, hK reste 0 jusqu'à fin (Poussée), puis le puits
 // tire de nouveau et le trésor se remplit. Sans Poussée, le même cœur reste repu, puits éteint, sur la même fenêtre.
+// (Refondu à la décision 182 (a) et (b) : le disque est entouré de murs, la commande s'y refuse, « mur devant » ; c'est un raid qui y vide encore le trésor d'un coup.
+// Forme d'avant : la même par la commande)
 test('J2-05 : le puits se rallume sur un cœur repu — éteint tant qu\'il est repu ; la Poussée vide le trésor, hK = 0 jusqu\'à fin, puis le puits tire et le trésor remonte ; sans Poussée, il reste éteint', () => {
   const branche = pousse => {
     const { monde, org } = sceneDisqueNourri({ graine: 1 }), H = org.etat.coeurs[0], c = H.cellule, phiC = org.P.phiCoeur[0];
@@ -151,6 +181,8 @@ test('J2-05 : le puits se rallume sur un cœur repu — éteint tant qu\'il est 
     const n = appelerEpingle(monde, org, 1, 13, TYPE_GISEMENT);
     if (pousse) {
       exec(monde, { type: 'pousser', org: 1, epingle: n });
+      assert.deepEqual([refus(monde), H.tresor[0]], [[40], 15], 'un mur l\'arrête, rien n\'est payé'); monde.evenements.length = 0;
+      raid(monde, { org: 1, epingle: n });
       assert.deepEqual(refus(monde), []);
       assert.equal(H.tresor[0], 0, 'min(40 ; 15) quitte le trésor');
     }
@@ -201,8 +233,9 @@ test('J2-05 : une Poussée d\'Azur montre son épingle 60 tics avant — télég
   const p = monde.evenements.find(e => e.type === 'poussee' && e.org === azur.id);
   assert.ok(p, `la Poussée part à tEffet : ${JSON.stringify(monde.evenements.map(e => e.type))}`);
   assert.equal(p.epingle, n, 'sur l\'épingle montrée');
-  assert.equal(p.quantite, 10, 'min(40 ; trésor S)');
-  assert.equal(azur.etat.coeurs[0].tresor[0], 0);
+  // (refondu à la décision 182 (a) et (d) : Azur fait son chemin aussi, treize cellules pour ses 10 S ; formes d'avant : « p.quantite, 10, 'min(40 ; trésor S)' » et 0 S au trésor)
+  assert.deepEqual([p.cellules, p.quantite], [13, 13 * PRIX]);
+  assert.equal(azur.etat.coeurs[0].tresor[0], 10, 'chaque cellule se paie quand elle naît');
   assert.ok(ligne() && ligne().epingle === n && ligne().fin === 64 + 60, 'la ligne de Poussée court de tEffet à tEffet + 60');
 });
 
@@ -234,7 +267,9 @@ test('J2-05 : deux corps à égale distance de l\'épingle — la Poussée prend
     const p = monde.etatJ2.poussees.find(x => x.org === 1);
     assert.ok(p, 'une ligne de poussee');
     assert.equal(p.coeur, 0, `ordre ${ordre.join(', ')} : le cœur de rang 0 pousse`);
-    assert.equal(a.etat.coeurs[0].tresor[0], 10, `ordre ${ordre.join(', ')} : le trésor du rang 0 donne 40 S`);
+    // (refondu à la décision 182 (a) : sa première cellule, 0,75 S ; forme d'avant : « 10, … : le trésor du rang 0 donne 40 S »)
+    avancerPoussees(monde);
+    assert.equal(a.etat.coeurs[0].tresor[0], 50 - PRIX, `ordre ${ordre.join(', ')} : le trésor du rang 0 paie la première cellule`);
     assert.equal(a.etat.coeurs[1].tresor[0], 50, `ordre ${ordre.join(', ')} : le rang 1 garde son trésor`);
   }
 });

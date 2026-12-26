@@ -64,14 +64,15 @@ test('194 (f) 1 : le temps que le joueur a arrêté ou relancé lui-même reste 
 
 // ---------------------------------------------------------------- 2. la Menace à la reprise
 
-const MERCI = lire('./donnees/s1-2f-coeur-merci-g10.json'), CONTACT = lire('../src/logique/lieux/contact.json');
+// (refait à la réunion de T2b, décisions 191 a et 195 e ; forme d'avant : s1-2f-coeur-merci-g10.json, l'annonce au tic 3 893, que T2b-1a remplace)
+const MERCI = lire('./donnees/t2b1a-coeur-merci-g13.json'), CONTACT = lire('../src/logique/lieux/contact.json');
 const derniereTrame = P => { const l = creerLecteur(); let v = null; for (let q = prendreTrame(P); q; q = prendreTrame(P)) { v = l.lire(q.buffer.slice(0)); rendreTrame(P, q.buffer); } return v; };
 const plaque = (vue, r) => { const c = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }), d = disposition(1400, 966, { j2: true, u1: true }); redimensionner(c, 1400, 966, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 50 });
   return modeleHud({ vue, etat: {}, camera: c, disposition: d, notions: ['coupe', 'deplacerCoeur', 'morsure'], sorts: r.modele.sorts }).menace; };
 
 test('194 (f) 2 : une partie reprise où ton cœur est à la merci d\'Azur dit la Menace dès sa première trame, comme la partie qui continue', () => {
   const P = creerPartie(CONTACT, { graine: MERCI.graine, journal: MERCI.journal }), r = creerRessenti();
-  avancerPartie(P, 3895, { auDela: true }); derniereTrame(P); for (let t = 0; t < 8; t++) { avancerPartie(P, 1); r.trame(derniereTrame(P)); }
+  avancerPartie(P, MERCI.ticMerci + 2, { auDela: true }); derniereTrame(P); for (let t = 0; t < 8; t++) { avancerPartie(P, 1); r.trame(derniereTrame(P)); }
   const Q = restaurerPartie(CONTACT, structuredClone(instantanePartie(P))); avancerPartie(P, 1); const v = derniereTrame(P); r.trame(v);
   avancerPartie(Q, 1); const w = derniereTrame(Q), neuf = creerRessenti(); neuf.trame(w); assert.equal(w.tic, v.tic);
   const suivie = plaque(v, r), reprise = plaque(w, neuf);

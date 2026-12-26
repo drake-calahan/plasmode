@@ -87,7 +87,7 @@ const MUTATIONS = [
   ['W3', 'seule la première rivale est lue', CO, 'for (let o = 1; o < O.length; o++) {\n    if (o === id) continue;\n    const t = O[o].etatJ2.telegraphes;', 'for (let o = 1; o < 3; o++) {\n    if (o === id) continue;\n    const t = O[o].etatJ2.telegraphes;', coeur],
   // V : ce que les captures de la vraie page ont montré (tests/captures-s2c2.test.mjs)
   ['V1', 'la bande de l\'aperçu garde la hauteur d\'une ligne', J2, 'd.bandeFantome = h; poserBande();', 'poserBande();', captures],
-  ['V2', 'au paysage, elle grandit vers le bas et [Confirmer] descend', HU, 'o.y = d.portrait ? q.y : q.y + base - h;', 'o.y = q.y;', captures],
+  ['V2', 'au paysage, elle grandit vers le bas et [Confirmer] descend', HU, 'o.y = d.portrait ? Math.max(0, Math.min(q.y, bas - h)) : q.y + base - h;', 'o.y = q.y;', captures],
   ['V3', 'au portrait, la feuille reste sous la bande qui grandit', J2, 'if (feuilleBasse && duHud.feuille) placer(duHud.feuille, feuilleSousFantome);', '', captures],
   ['V4', 'le nom d\'une structure attend une bulle pour connaître les panneaux', J2, 'm.bulle != null || m.emergences?.length > 0', 'm.bulle != null', captures],
   ['V5', 'il se pose sur l\'Objectif', HU, 'F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition;', 'F[11] = P.addition;', captures],

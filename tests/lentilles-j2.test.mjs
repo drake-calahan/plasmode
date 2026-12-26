@@ -36,6 +36,7 @@ function vue(o = {}) {
       mercisCicatrices: [[VIDE, 0, 0, 0], [VIDE, 0, 0, 0], [VIDE, 0, 0, 0], [VIDE, 0, 0, 0], [40, 40, 3, tic + 900]],
       tableauBord: [TB],
     },
+    s1: { cheminsPoussee: o.chemin ?? [[3, 5, 2, 750, 1500, tic + 600]] },
   }));
 }
 function camera(L = 823, H = 707) {
@@ -95,7 +96,9 @@ test('I4 : « tombe dans N pouls » — une étiquette cachée si elle chevauche
 test('I4 : sans lentille — les épingles des rivales (décompte « dans 10 s » quand elles sont télégraphiées), les épingles de Poussée et leur reste, les cicatrices', () => {
   const c = camera(), s = couchesJ2(vue(), { lentille: 0 }, c, { solidite: 2 });
   assert.deepEqual(s.epinglesRivales.map(e => [e.org, e.genre, e.texte]), [[2, 'morsure', 'Morsure d\'Azur dans 10 s'], [2, 'appel', null]]);   // (157 k) avant : « dans 10 s »
-  assert.deepEqual(s.poussees.map(e => e.texte), ['30 S']);
+  // (refondu à la décision 182 (c) du J3 : ce que la Poussée a fait de son chemin, champ 56 ; forme d'avant : « ['30 S'] », le reste à verser)
+  assert.deepEqual(s.poussees.map(e => e.texte.replaceAll('\u00a0', ' ')), ['2 cellules sur 5']);
+  assert.deepEqual(couchesJ2(vue({ chemin: [] }), { lentille: 0 }, c, { solidite: 2 }).poussees, [], 'sans chemin, aucun mot');
   assert.equal(s.cicatrices.length, 1);
   assert.ok(Math.abs(s.cicatrices[0].r - 3 * c.echelle) < 1e-9, 'disque pâle de son rayon');
   const textes = [s.solidite?.fragilite, ...s.epinglesRivales.map(e => e.texte), ...s.poussees.map(e => e.texte),

@@ -56,8 +56,9 @@ const MUTATIONS = [
   ['G3', 'la faim lue avant son compte du tic', CE, 'faimDuTic(monde, org, H) >= 3; }', 'H.faim >= 3; }', faim],
   ['G4', 'gratuit dès deux pouls de faim', CE, 'faimDuTic(monde, org, H) >= 3; }', 'faimDuTic(monde, org, H) >= 2; }', faim],
   ['G5', 'gratuit à quatre pouls de faim seulement', CE, 'faimDuTic(monde, org, H) >= 3; }', 'faimDuTic(monde, org, H) >= 4; }', faim],
-  ['G6', 'gratuit aussi pour une rivale', CE, 'return org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', 'return !coeurFixe(monde, org) && faimDuTic(', faim],
-  ['G7', 'gratuit aussi où le cœur reste en place', CE, 'org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', 'org.id === 1 && faimDuTic(', faim],
+  ['G6', 'gratuit aussi pour une rivale', CE, 'return org.id === 1 && faimDuTic(', 'return faimDuTic(', faim],
+  // (lot T2b-1a, décision 191 a : la règle s'est retournée ; forme d'avant : « gratuit aussi où le cœur reste en place », la condition ôtée)
+  ['G7', 'payé là où le cœur reste en place', CE, 'org.id === 1 && faimDuTic(', 'org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', faim],
   ['G8', 'un pas ordonné et un pas de faim au même tic', CE, 'if (j === t && !gratuit) D.actif = 0;', 'if (j === t) D.actif = 0;', faim],
   ['G9', 'gratuit seulement quand le trésor ne paie pas', CE, 'const gratuit = pasGratuit(monde, org, H), rythme', 'const gratuit = pasGratuit(monde, org, H) && !(H.tresor[0] >= PRIX_PAS_COEUR), rythme', faim],
   ['G10', 'le pouls qui le nourrit ne finit pas la faim', CE, '< P.faimCoeur ? H.faim + 1 : 0;\n}', '< P.faimCoeur ? H.faim + 1 : H.faim;\n}', faim],
@@ -71,7 +72,7 @@ const MUTATIONS = [
   ['P6', 'la pression sur un autre cœur presse', CE, 'M[a].org === id && M[a].coeur === h &&', 'M[a].org === id &&', presse],
   ['P7', 'la pression sur un autre organisme presse', CE, 'M[a].org === id && M[a].coeur === h &&', 'M[a].coeur === h &&', presse],
   ['P8', 'pressé sans faim, il ne paie pas', CE, 'if (!gratuit) { H.tresor[0] -=', 'if (!gratuit && !coeurPresse(monde, org, h)) { H.tresor[0] -=', presse],
-  ['P9', 'la faim du premier cœur dit le rythme de tous', CE, 'pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'pasGratuit(monde, org, org.etat.coeurs[0]) && !coeurPresse', presse],
+  ['P9', 'la faim du premier cœur dit le rythme de tous', CE, 'coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'coeurAffame(monde, org, org.etat.coeurs[0]) && !coeurPresse', presse],
   // les gardes du pas gratuit sans essai (contre-s1-2a3.md, m1)
   ['Z7', 'la faim lue au rythme de pasFaim, non du pouls', CE, 'per = P.periodePouls | 0;\n  return monde.tic % per !== per - 1 ? H.faim', 'per = P.pasFaim | 0;\n  return monde.tic % per !== per - 1 ? H.faim', faim],
   ['Z10', 'la gratuité lue sur la cellule d\'arrivée', CE, 'if (!gratuit) { H.tresor[0] -=', 'if (!pasGratuit(monde, org, { faim: H.faim, cellule: j })) { H.tresor[0] -=', faim],

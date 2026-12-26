@@ -36,14 +36,16 @@
 // Décision 172 (c) (cahier du J3, § 0.54), les causes : le champ 52 (Chemins des cœurs, Int32 4 × 9) suit le champ 51, à 78·N + 18 104, et le
 // champ 53 (Portée de la Lame, Uint8 × N) le suit, à 78·N + 18 248 ; la trame fait 79·N + 18 248 octets.
 // Décision 194 (cahier du J3, § 0.76) : le champ 54 (d, Coups du joueur sur la rivale, Int32 × 9) suit le champ 53, à 79·N + 18 248, et le champ 55 (b, Comptes du gain,
-// Float32 × 44) le suit, à 79·N + 18 284 ; la trame fait 79·N + 18 460 octets.
+// Float32 × 44) le suit, à 79·N + 18 284.
+// Décision 182 (c) (cahier du J3, § 0.64 ; lot T2b-1a) : le champ 56 (Chemins de la Poussée, Int32 2 × 30) suit le champ 55, à 79·N + 18 460 ; la trame
+// fait 79·N + 18 700 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 54 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 à 54 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 56 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 à 56 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -116,6 +118,8 @@ const CHAMPS = [
   [54, 'coups', 'Coups du joueur sur la rivale', [['coups', 'Int32', 1, 9]]],
   // champ 55 (décision 194 b) : ce que chaque flocon a donné au joueur, et ce que chaque cause lui a ôté, au dernier pouls (comptes.js) ; lu par le panneau Économie
   [55, 'comptes', 'Comptes du gain', [['comptes', 'Float32', 1, 44]]],
+  // champ 56 (décision 182 c) : le chemin de la Poussée du joueur en cours, et celui de l'aperçu
+  [56, 'cheminsPoussee', 'Chemins de la Poussée', [['cheminsPoussee', 'Int32', 2, 30]]],
 ];
 
 function verifierMaille(W, H) {
@@ -123,7 +127,7 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 79·N + 18 460 (décision 194 b et d, champs 54 et 55 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 79·N + 18 700 (décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
  * 79·N + 18 248, décision 172 c, champs 52 et 53 ; avant :
  * 78·N + 18 104, décision 162 e, champ 51 ; avant :
  * 78·N + 18 080, sprint S1, champs 48 et 49 ;
@@ -135,13 +139,13 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 79 * W * H + 18460;
+  return 79 * W * H + 18700;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 54 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 56 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
  *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49 et 51 à 54), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
@@ -327,8 +331,8 @@ export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF =
 /** Champ 45, aperçu de l'acte (le fantôme de l'acte II ; 0 hors du fantôme) : code de l'acte (celui de COMMANDES ; 0
  * aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune).
  * deplacerCoeur : k1 le nombre de pas, k2 le cœur déplacé (rang + 1 ; 0 au refus prévu : décision 96 d, lot I3), x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant
- * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas ; 0 S tant que
- * son cœur a faim, là où sa marche de faim est ouverte (décision 164 g, coeur.js : pasGratuit) ; y les tics par pas (décision 165 e, rythmePas ; 0 avant, et
+ * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas ; 0 S pour
+ * l'ordre donné à un cœur affamé (décisions 164 g et 197 a, coeur.js : pasGratuit) ; y les tics par pas (décision 165 e, rythmePas ; 0 avant, et
  * au refus prévu) : 10 pour un pas payé, pasFaim (60) pour un pas gratuit, 10 encore quand une rivale presse ce cœur. */
 export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
 /** Champ 39, relations des rivales (lot R6 ; cahier du J3, partie 2 § 5.4 ; décision 116 d), une ligne par organisme 2 à
@@ -434,6 +438,15 @@ export const GENRES_COUP = Object.freeze({ coupe: 1, morsure: 2 });
  */
 export const CG_FLOCONS = 0, CG_NB_FLOCONS = 32, CG_CEDE = 32, CG_PRIS = 33, CG_COUPE = 34, CG_COUPE_ELLE = 35, CG_ISOLEE = 36, CG_SCALPEL = 37, CG_COEUR = 38, CG_DELIE = 39, CG_RENDUE = 40, CG_LAMPE = 41,
   CG_GENE = 42, CG_AUTRE = 43, CG_LARGEUR = 44;
+/** (Décision 182 a, lot T2b-1a) La Poussée : une cellule tous les POUSSEE_CADENCE tics, POUSSEE_CELLULES au plus, POUSSEE_CELLULES_MIN au moins (à payer, et à gagner
+ * vers l'épingle), PRIX_CELLULE S chacune, le prix d'une cellule neuve (tests/poussee-ecran.test.mjs le compare à celui de la règle). poussee.js et l'écran les lisent ici. */
+export const POUSSEE_CADENCE = 4, POUSSEE_CELLULES = 15, POUSSEE_CELLULES_MIN = 3, PRIX_CELLULE = 0.75;
+/** Champ 56, chemins de la Poussée (décision 182 c ; écrit par trame.js depuis la ligne de la règle, poussee.js), deux lignes : la Poussée du joueur en cours, puis
+ * (PP_APERCU) celle que l'aperçu joue, écrite par republierTrame. PP_EPINGLE, l'épingle ; PP_N, les cellules du chemin, celles déjà nées comprises (0 : pas de chemin) ;
+ * PP_FAITES, celles déjà nées ; PP_PRIX, le prix d'une cellule, et PP_PAYE, ce qui est payé, en millièmes de S ; PP_FIN, le tic de fin ; PP_RAISON, à l'aperçu refusé pour son
+ * chemin, la raison (RAISONS, 36 à 40 ; 0 sinon), et PP_DETAIL, le tic où la plaie se referme (38) ou la rivale (39) ; PP_PREMIER et la suite, les cellules du chemin
+ * (y·W + x), PP_CELLULES au plus. Tout à 0 sans Poussée. Celle d'une rivale n'y est pas : le joueur ne voit pas ce qu'elle vise. */
+export const PP_EPINGLE = 0, PP_N = 1, PP_FAITES = 2, PP_PRIX = 3, PP_PAYE = 4, PP_FIN = 5, PP_RAISON = 6, PP_DETAIL = 7, PP_PREMIER = 8, PP_CELLULES = 22, PP_LARGEUR = 30, PP_LIGNES = 2, PP_APERCU = 1;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
@@ -548,6 +561,8 @@ export const RAISONS = Object.freeze({
   ordreInvalide: 34,
   // lot S1-1f (décision 154 f du J3) : un Appel vers une cible que le corps tient déjà
   dejaLa: 35,
+  // lot T2b-1a (décision 182 b du J3) : ce qui bouche le chemin d'une Poussée, avant qu'elle ne paie ; a3 porte, pour 38, le tic où la plaie se referme, pour 39, la rivale
+  brasDejaLa: 36, brasCoupe: 37, plaieFraiche: 38, rivaleDevant: 39, murDevant: 40,
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });

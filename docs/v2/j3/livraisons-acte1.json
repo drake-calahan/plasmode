@@ -26,11 +26,11 @@
   "seuil": "gagnée au tic 6 290"
  },
  "contact": {
-  "decision": "décisions 158 b, d et e du J3 (sprint S1, tâche S1-2a2 : les aides Relier et Déplacer le cœur, l'ordre Relier ; le Scripté sait déplacer son cœur, et laisse marcher un cœur qui marche déjà seul ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
-  "commit": "2068d6b1",
-  "run": 51622393562,
+  "decision": "décisions 182 a et 191 a du J3 (lot T2b-1a : la Poussée fait son chemin, le cœur ne marche que sur ordre, donnée `coeurFixe` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "91f1b5f9",
+  "run": 51918153863,
   "releves": [
-   "docs/v2/s1/releves/s2a2-j2-38-contact.jsonl"
+   "docs/v2/s1/releves/t2b1a-j2-38.jsonl"
   ],
   "j238": {
    "parties": 10,
