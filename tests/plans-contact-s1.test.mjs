@@ -86,9 +86,10 @@ test('fumée : tools/sondes/plans-contact.mjs, un joueur, un seul plan, par l\'�
 });
 
 test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le joueur qui suit l\'écran vidait les événements avant elle : 0 coupe sur 200 parties ; et `org` est le corps coupé, non celui qui coupe)', () => {
-  const r = mesurerPlan('attendre3', 1, { fin: 1400 }), q = mesurerPlan('trancher', 4, { fin: 2300 });
+  const r = mesurerPlan('attendre3', 1, { fin: 1400 }), q = mesurerPlan('trancher', 8, { fin: 2300 });
   assert.deepEqual([r.coupes, r.siennes], [0, 1], 'attendre3 ne coupe jamais ; Azur le coupe au tic 1 352');
-  assert.deepEqual([q.coupes, q.siennes], [1, 2], 'trancher : sa Lame au tic 2 280, deux coupes d\'Azur avant');
+  // (refondu, lot T2b-1a, décisions 182 a et 191 a : les parties changent, celle de la graine 4 n'a plus de Lame avant le tic 2 300. Forme d'avant : graine 4, [1, 2])
+  assert.deepEqual([q.coupes, q.siennes], [1, 3], 'trancher : une Lame, et trois coupes d\'Azur');
 });
 
 // ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran

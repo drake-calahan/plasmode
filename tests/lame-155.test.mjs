@@ -90,9 +90,10 @@ test('155 (b, g) : une Lame tracée dans le vide le dit, au lieu de se ranger sa
 // Mutation qui doit faire échouer l'essai : le mur ne bloque plus, ou son coin ne ferme plus la diagonale.
 test('155 (g), D6 : à la brèche d\'Azur, un bout à 2 cellules de ton corps mais derrière un mur est refusé au tracé, comme par la commande', () => {
   // (refondu à la décision 162 : sous `conduite: 1` le Scripté ne se bat plus à la brèche ; la partie se joue sans cette donnée, la même
-  // qu'avant à l'octet. Forme d'avant : le lieu livré)
-  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0; const ecarts = [], { conduite, ...source } = lireLieu('contact');
-  assert.equal(conduite, 1);
+  // qu'avant à l'octet. Forme d'avant : le lieu livré) (refondu, lot T2b-1a, décision 191 a : sans `coeurFixe` non plus, elle est encore la même ; avec elle, 8 coupes permises
+  // seulement sur 204 tracés. Forme d'avant : « const { conduite, ...source } »)
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0; const ecarts = [], { conduite, coeurFixe, ...source } = lireLieu('contact');
+  assert.deepEqual([conduite, coeurFixe], [1, 1]);
   jouerScripte('contact', { graine: 7, duree: 3100, source, suivre(P, ev, tic) {
     if (tic < 1739 || tic % 240 !== 59) return;
     const L = mondeDe(P).L, t = prendreTrame(P); if (t === null) return;
