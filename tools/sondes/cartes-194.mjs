@@ -35,11 +35,11 @@ function occupation(monde) {
   return n;
 }
 
-/** Un trait de quatre cellules qui laisse le cœur `depart` sans rien à manger ; sa distance au cœur (cellules), −1 s'il n'y en a pas, −2 si le cœur mange là où il est. */
-export function brasTranchable(monde, depart) {
+/** Un trait de quatre cellules qui laisse le cœur `depart` sans rien à manger ; sa distance au cœur (cellules), −1 s'il n'y en a pas, −2 si le cœur mange là où il est (`detail` : { d, trait }). */
+export function brasTranchable(monde, depart, detail = false) {
   const L = monde.L, P = monde.proprio, hx = depart % L, hy = Math.floor(depart / L), rayon = monde.organismes[AZUR].P.rayonCoupe, S = Math.SQRT1_2;
-  if (atteint(monde, P, depart, i => i !== depart && P[i] === AZUR) > 0) return -2;
-  let mieux = -1;
+  if (atteint(monde, P, depart, i => i !== depart && P[i] === AZUR) > 0) return detail ? { d: -2, trait: null } : -2;
+  let mieux = -1, trait = null;
   for (let i = 0; i < P.length; i++) {
     if (P[i] !== AZUR) continue;
     const x = i % L, y = Math.floor(i / L), d = Math.hypot(x - hx, y - hy);
@@ -48,10 +48,11 @@ export function brasTranchable(monde, depart) {
       const x0 = Math.round(x - 2 * nx), y0 = Math.round(y - 2 * ny), ux = Math.round(x + 2 * nx) - x0, uy = Math.round(y + 2 * ny) - y0, uu = ux * ux + uy * uy;
       const ote = j => { const a = j % L - x0, b = Math.floor(j / L) - y0, t = Math.max(0, Math.min(1, (a * ux + b * uy) / uu)); return Math.hypot(a - t * ux, b - t * uy) <= rayon; };
       if (ote(depart) || atteint(monde, P, depart, ote) > 0) continue;
-      mieux = d; break;
+      mieux = d; trait = [x0, y0, x0 + ux, y0 + uy]; break;
     }
   }
-  return mieux < 0 ? -1 : Math.round(10 * mieux) / 10;
+  const d = mieux < 0 ? -1 : Math.round(10 * mieux) / 10;
+  return detail ? { d, trait } : d;
 }
 
 /** Joue et relève une partie. */
