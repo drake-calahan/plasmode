@@ -13,9 +13,10 @@ import { creerRessenti } from '../../src/interface/ressenti.js';
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** La famille du livre que nomme une phrase du panneau : [motif, famille, vérification sur le flocon ou le pouls]. Écrite ici, sans lire textes/gain.js. */
 const DITS = [
-  [/^Flocon (.+) (vide|coupé de toi|perdu|s'épuise|moins tenu|partagé|donne moins)$/, 'flocon'], [/^Moins de restes au sol$/, 'sol'], [/^Moins pris (à|aux) .+$/, 'pris'], [/^Usé (au contact|contre .+)$/, 'combat'],
+  [/^(?:Flocon|(?=Un flocon)) ?(.+?) (vide|coupé de toi|perdu|s'épuise|moins tenu|partagé|donne moins)$/, 'flocon'], [/^Moins de restes au sol$/, 'sol'], [/^Moins pris (à|aux) .+$/, 'pris'], [/^Usé (au contact|contre .+)$/, 'combat'],
   [/^(Azur|Une rivale) t'a coupé$/, 'coupeElle'], [/^Ta coupe$/, 'coupe'], [/^Des cellules maigrissent$/, 'maigre'], [/^Fragment coupé de toi$/, 'delie'], [/^Branche rétractée$/, 'rendue'], [/^Le scalpel t'a pris$/, 'scalpel'],
   [/^Ton cœur s'est déplacé$/, 'coeur'], [/^Cellules isolées mortes$/, 'isolee'], [/^(Tes veines ont épaissi|Ton corps a grandi|Ton corps coûte plus)$/, 'entretien'], [/^Second cœur fondu$/, 'lobe'],
+  [/^La lampe t'a brûlé$/, 'lampe'], [/^Carte exprimée$/, 'gene'], [/^Le sel brûle tes cellules$/, 'sel'], [/^Un de tes cœurs est mort$/, 'coeurMort'],
 ];
 const FAMILLE = { mordu: 'combat', combat: 'combat', abattue: 'combat', veines: 'entretien', tissu: 'entretien', pompe: 'entretien' };
 export const familles = la => { const o = {}; for (const k in la.L) { const f = FAMILLE[k] ?? k; o[f] = (o[f] ?? 0) + la.L[k]; } return o; };
@@ -26,7 +27,7 @@ const COTES = { 'de droite': [1, 0], 'du bas à droite': [1, 1], 'du bas': [0, 1
 /** Le nom d'un flocon va-t-il au flocon g, vu du cœur, et à lui seul parmi ceux que le joueur connaît ? `lieu` : { depart, G : [{ x, y, initial, connu }] }. */
 export function nomJuste(nom, g, { depart, G }, coeur) {
   const angle = f => { const c = COTES[nom], dx = f.x - coeur.x, dy = f.y - coeur.y; return (dx * c[0] + dy * c[1]) / (Math.hypot(dx, dy) * Math.hypot(...c) || 1); };
-  if (nom === 'de départ') return g === depart;
+  if (nom === 'de départ') return g === depart; if (nom === 'Un flocon') return g !== depart; if (nom === 'Un flocon riche') return g !== depart && G[g].initial >= 1000;   // (sans nom à lui : on ne le confond pas, on ne le trouve pas non plus)
   if (nom === 'riche') return G[g].initial >= 1000 && G.every((f, k) => k === g || k === depart || !f.connu || f.initial < 1000);
   if (nom === 'sous ton cœur') return Math.hypot(G[g].x - coeur.x, G[g].y - coeur.y) <= 2;
   if (COTES[nom] === undefined) return false;
@@ -39,7 +40,7 @@ const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reli�
 
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
 export async function juger(quoi, graine, { fin = null } = {}) {
-  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, etats: 0, etatsJustes: 0, tresors: 0, tresorsJustes: 0, carnet: 0, ecarts: [] };
+  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, tresors: 0, tresorsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
   let lieu = null, vu = null;
   const q = await livreDe(quoi, graine, { fin, voir(v) {
     r.trame(v); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
@@ -54,7 +55,7 @@ export async function juger(quoi, graine, { fin = null } = {}) {
   let derniere = -9, avant = '';
   for (let k = 1; k < P.length; k++) {
     const a = P[k], u = lus.get(a.t); if (!u) continue;
-    const dit = / : − (\d+) S$/.exec(u.texte), hausse = /^Flocon (.+) te nourrit : \+ (\d+) S$/.exec(u.texte), neuf = u.texte !== avant; avant = u.texte;
+    const dit = / : − (\d+) S$/.exec(u.texte), hausse = /^(?:Flocon|(?=Un flocon)) ?(.+?) te nourrit : \+ (\d+) S$/.exec(u.texte), neuf = u.texte !== avant; avant = u.texte;
     if (k >= 2) {
       const b = P[k - 2], C = chutes(a, b), debut = k - derniere >= 3;
       if (b.s - a.s >= 3) {
@@ -65,8 +66,8 @@ export async function juger(quoi, graine, { fin = null } = {}) {
       if (dit && neuf) {
         const corps = u.texte.slice(0, dit.index), d = DITS.find(([m]) => m.test(corps)), s = Number(dit[1]); let cle = d?.[1] ?? null, ok = d !== undefined;
         const x = d && d[0].exec(corps); let g = -1;
-        if (cle === 'flocon') { const l = C.filter(([f]) => /^f\d+$/.test(f)).map(([f]) => Number(f.slice(1)) - 0); g = l.find(n => nomJuste(x[1], n, { depart: lieu.depart, G: a.G }, a.coeur ?? b.coeur)) ?? -1; cle = `f${g}`; }
-        J.nees++;
+        if (cle === 'flocon') { const l = C.filter(([f]) => /^f\d+$/.test(f)).map(([f]) => Number(f.slice(1))); if (/^Un /.test(x[1])) J.vagues++; g = l.find(n => nomJuste(x[1], n, { depart: lieu.depart, G: a.G }, a.coeur ?? b.coeur)) ?? -1; cle = `f${g}`; }
+        J.nees++; if (!J.phrases.includes(u.texte)) J.phrases.push(u.texte);
         const part = C.find(([f]) => f === cle)?.[1] ?? 0, tete = C[0];
         if (b.s - a.s >= 3) { J.dites++; if (cle === tete[0]) J.justes++; else dire(a, `« ${u.texte} », le livre dit ${JSON.stringify(C.slice(0, 3))}`); }
         const propre = corps === 'Tes veines ont épaissi' ? (b.L.veines ?? 0) - (a.L.veines ?? 0) : corps === 'Ton corps a grandi' ? (b.L.tissu ?? 0) - (a.L.tissu ?? 0) : part;
@@ -100,7 +101,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!quoi || g === null) { console.error('usage : node tools/sondes/juger-194.mjs <plan | lieu> <a-b> [--fin=6000] [--dire]'); process.exit(2); }
   const T = {};
   for (let k = Number(g[1]); k <= Number(g[2] ?? g[1]); k++) {
-    const { ecarts, ...J } = await juger(quoi, k, { fin }); console.log(JSON.stringify(J)); if (dire) for (const e of ecarts) console.log(`  ${e}`);
+    const { ecarts, phrases, ...J } = await juger(quoi, k, { fin }); console.log(JSON.stringify(J)); if (dire) for (const e of ecarts) console.log(`  ${e}`);
     for (const c in J) if (typeof J[c] === 'number' && c !== 'graine') T[c] = (T[c] ?? 0) + J[c];
   }
   console.log(JSON.stringify({ total: quoi, ...T }));

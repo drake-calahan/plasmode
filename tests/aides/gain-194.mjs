@@ -20,18 +20,18 @@ export function corpsSur(sur = [], n = 40) {
   }
   return [...C.values()];
 }
-/** Le livre `l` d'un pouls, en options de trame : { flocons: { numéro: S }, sol, pris, veines, tissu, pompe, combat, maigre, delie, rendue, scalpel, coeur, coupe, coupeElle, isolee, cede, trop }, tous positifs. */
+/** Le livre `l` d'un pouls, en options de trame : { flocons: { numéro: S }, sol, pris, veines, tissu, pompe, combat, maigre, delie, rendue, scalpel, coeur, coupe, coupeElle, isolee, cede, trop, lampe, gene, autre, sel (champ 46), coeurMort (le reste de la ligne L7) }, tous positifs. */
 export function livre(l) {
   const v = k => l[k] ?? 0, comptes = Array(F.CG_LARGEUR).fill(0), S = Object.values(l.flocons ?? {}).reduce((s, x) => s + x, 0), use = v('cede') / 2;
   for (const g in l.flocons ?? {}) comptes[F.CG_FLOCONS + Number(g)] = l.flocons[g];
-  for (const [c, k] of [[F.CG_CEDE, 'cede'], [F.CG_PRIS, 'pris'], [F.CG_COUPE, 'coupe'], [F.CG_COUPE_ELLE, 'coupeElle'], [F.CG_ISOLEE, 'isolee'], [F.CG_SCALPEL, 'scalpel'], [F.CG_COEUR, 'coeur'], [F.CG_DELIE, 'delie'], [F.CG_RENDUE, 'rendue']]) comptes[c] = v(k);
-  const L = [S, v('sol'), v('veines') + v('tissu') + v('combat'), v('pompe'), v('maigre') + v('delie') + v('rendue') + v('scalpel') + v('coeur'), 0, v('trop'), v('coupe') + v('coupeElle') + v('isolee') + use];
+  for (const [c, k] of [[F.CG_CEDE, 'cede'], [F.CG_PRIS, 'pris'], [F.CG_COUPE, 'coupe'], [F.CG_COUPE_ELLE, 'coupeElle'], [F.CG_ISOLEE, 'isolee'], [F.CG_SCALPEL, 'scalpel'], [F.CG_COEUR, 'coeur'], [F.CG_DELIE, 'delie'], [F.CG_RENDUE, 'rendue'], [F.CG_LAMPE, 'lampe'], [F.CG_GENE, 'gene'], [F.CG_AUTRE, 'autre']]) comptes[c] = v(k);
+  const L = [S, v('sol'), v('veines') + v('tissu') + v('combat'), v('pompe'), v('maigre') + v('delie') + v('rendue') + v('scalpel') + v('coeur') + v('lampe') + v('gene') + v('autre') + v('sel'), 0, v('trop'), v('coupe') + v('coupeElle') + v('isolee') + v('coeurMort') + use];
   const revenu = L[0] + L[1], entretien = -(L[2] + L[3]), pertes = -(L[4] + L[6] + L[7]), echanges = v('pris') - use;
-  return { bilan: { S: { revenu, entretien, pertes, echanges, surplus: revenu + entretien + pertes + echanges } }, lignes: { S: L }, s1: { comptes } };
+  return { bilan: { S: { revenu, entretien, pertes, echanges, surplus: revenu + entretien + pertes + echanges } }, lignes: { S: L }, s1: { comptes }, ...(v('sel') > 0 ? { j3: { autodigestion: [v('sel'), 0, 0] } } : {}) };
 }
 /** Un pouls ordinaire : + 10 S, un corps de 40 cellules sur le flocon du départ. `o` change ce qu'il dit ; hors du livre : `corps`, `m` (tissu d'une cellule), `tresor`, `plafond`, `phi`, et toute option de trameEveil. */
 export const pouls = (o = {}) => ({ flocons: { 0: 14 }, veines: 2, tissu: 1, pompe: 0, maigre: 1, ...o });
-const DU_LIVRE = ['flocons', 'sol', 'pris', 'veines', 'tissu', 'pompe', 'combat', 'maigre', 'delie', 'rendue', 'scalpel', 'coeur', 'coupe', 'coupeElle', 'isolee', 'cede', 'trop', 'm', 'tresor', 'plafond', 'phi', 'sucre'];
+const DU_LIVRE = ['flocons', 'sol', 'pris', 'veines', 'tissu', 'pompe', 'combat', 'maigre', 'delie', 'rendue', 'scalpel', 'coeur', 'coupe', 'coupeElle', 'isolee', 'cede', 'trop', 'lampe', 'gene', 'autre', 'sel', 'coeurMort', 'm', 'tresor', 'plafond', 'phi', 'sucre'];
 /** La vue du pouls `p` au tic `tic` ; `sucre(x, y)` : le sucre du sol sous une cellule (1 partout sans lui). */
 export function vueDe(lecteur, p, tic) {
   const reste = Object.fromEntries(Object.entries(p).filter(([k]) => !DU_LIVRE.includes(k))), tresor = p.tresor ?? 15, plafond = p.plafond ?? 15;

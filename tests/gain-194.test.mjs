@@ -38,6 +38,11 @@ test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c
 
 // ---------------------------------------------------------------- (a) où va le gain
 
+test('194 (b) : à La lampe, elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
+  const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.ecrites >= 3 && T.ecrites === T.episodes && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
+  assert.ok(T.phrases.some(t => /^La lampe t'a brûlé : − 3\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
+});
+
 test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grandit, garde du sucre, épaissit, tient, maigrit, ou puise dans son sucre', () => {
   const dit = (o, q = {}) => jouer([pouls(q), pouls(o)]).at(-1), n = k => corpsSur([], k);
   assert.equal(jouer([pouls()])[0].texte, '', 'au premier pouls, l\'écran n\'a rien à comparer');
@@ -127,12 +132,40 @@ test('194 (b) : chaque autre cause a sa phrase, et la feuille dit où', () => {
     [{ scalpel: 7 }, {}, 'Le scalpel t\'a pris : − 7 S', /^Le scalpel t'a pris des cellules : 7 S de moins$/, null],
     [{ coeur: 7 }, {}, 'Ton cœur s\'est déplacé : − 7 S', /^Ton cœur s'est déplacé : 7 S de moins$/, 'Chaque pas prend 2 S à son Trésor.'],
     [{ isolee: 7 }, {}, 'Cellules isolées mortes : − 7 S', /^Des cellules isolées sont mortes : 7 S de moins$/, 'Leur matière est tombée au sol.'],
+    [{ gene: 80 }, {}, 'Carte exprimée : − 80 S', /^Ta carte est exprimée : 80 S de moins$/, 'Son prix est pris à ton Trésor.'],
+    [{ sel: 7 }, {}, 'Le sel brûle tes cellules : − 7 S', /^Le sel brûle tes cellules : 7 S de moins$/, null],
+    [{ coeurMort: 9 }, {}, 'Un de tes cœurs est mort : − 9 S', /^Un de tes cœurs est mort : 9 S de moins$/, 'Son Trésor est tombé au sol.'],
     [{ trop: 7 }, {}, 'Second cœur fondu : − 7 S', /^Ton second cœur a fondu : 7 S de moins$/, 'Son Trésor n\'avait plus de place dans le premier : le reste a brûlé.'],
   ];
   for (const [apres, avant, ligne, phrase, suite] of cas) {
     const d = chute({ ...D, ...avant }, { ...D, ...apres }); assert.equal(d.texte, ligne); assert.match(d.vu[0], phrase); if (suite !== null) assert.equal(d.vu[1], suite); else assert.match(d.vu[1], /^Ton corps /, 'rien à ajouter : la suite est où en est le corps');
     for (const t of [ligne, d.vu[0], d.vu[1]]) conforme(t);
   }
+});
+
+test('194 (b, c) : la lampe n\'est pas le scalpel, ni l\'un ni l\'autre la faim : chacun a sa phrase et son côté, celui de son annonce ; ce que l\'écran ne sait pas nommer se tait, et la feuille le compte à part', () => {
+  const D = pouls(), an = (genre, x, y, tEffet = 100, etat = 1) => ({ j2: { annonces: [[genre, 0, tEffet, 9999, 0, x, y, 0, -1, -1, -1, etat]] } });
+  const l = chute({ ...D, ...an(F.GENRES_ANNONCE.lampe, 52, 80) }, { ...D, ...an(F.GENRES_ANNONCE.lampe, 52, 80), lampe: 33 });
+  assert.equal(l.texte, 'La lampe t\'a brûlé : − 33 S'); assert.deepEqual(l.vu.slice(0, 2), ['La lampe a brûlé tes cellules, vers le bas : 33 S de moins', 'Tout ce qui pousse sous elle brûle, sauf les cœurs.']); assert.ok(l.pourquoi.includes('· lampe : 33 S, vers le bas'));
+  const s = chute(D, { ...D, ...an(F.GENRES_ANNONCE.prelevement, 80, 52, 120, 2), scalpel: 9 }); assert.equal(s.vu[0], 'Le scalpel t\'a pris des cellules, vers la droite : 9 S de moins'); assert.ok(s.pourquoi.includes('· scalpel : 9 S, vers la droite'));
+  // l'annonce d'un prélèvement à venir ne dit rien de celui qui vient d'avoir lieu ; celle d'un autre genre non plus
+  for (const o of [an(F.GENRES_ANNONCE.prelevement, 80, 52, 1800, 0), an(F.GENRES_ANNONCE.sel, 80, 52)]) assert.equal(chute(D, { ...D, ...o, scalpel: 9 }).vu[0], 'Le scalpel t\'a pris des cellules : 9 S de moins');
+  const autre = chute(D, { ...D, autre: 9, maigre: 5 }); assert.equal(autre.ton, 'etat', 'la plus lourde n\'a pas de nom : la suivante n\'est pas la cause'); assert.ok(autre.pourquoi.includes('· autres pertes : 9 S') && autre.pourquoi.includes('· cellules qui maigrissent : 5 S'));
+  // chacune à sa ligne ; le sel garde la sienne, sous les Pertes ; un cœur mort n'use personne
+  const f = jouer([D, { ...D, gene: 80, sel: 4, coeurMort: 9, cede: 6 }]).at(-1).pourquoi, P = f.findIndex(t => t.startsWith('Pertes')); assert.deepEqual(f.slice(P, P + 7), ['Pertes − 97 S', '· carte exprimée : 80 S', '· Trésor d\'un cœur mort : 9 S', '· usure au contact : 3 S', '· cellules qui maigrissent : 1 S', '· autodigestion du sel 4,0 S', 'Échanges − 3 S : pris par elles 3']);
+  for (const t of [l.texte, ...l.vu.slice(0, 2), s.vu[0], '· autres pertes : 9 S', '· lampe : 33 S, vers le bas', ...f.slice(P, P + 5)]) conforme(t);
+});
+
+test('194 (b) : deux flocons du même côté : celui que la direction montre a son nom, l\'autre reste « un flocon », ou « un flocon riche »', () => {
+  // La lampe : le cœur en haut, six flocons sous lui
+  const L = [[0, 0, 299], [-17, 26, 715], [13, 36, 715], [0, 46, 1404], [-9, 41, 1404], [37, 26, 91]].map(([x, y, s], numero) => ({ numero, x: 52 + x, y: 52 + y, reste: s, resteInitial: s, tenu: 1 }));
+  const perte = n => chute(pouls({ gisements: L, flocons: { 0: 5, [n]: 9 } }), pouls({ gisements: L, flocons: { 0: 5 } }));
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => perte(n).texte), ['Flocon du bas à gauche perdu : − 9 S', 'Un flocon perdu : − 9 S', 'Flocon du bas perdu : − 9 S', 'Un flocon riche perdu : − 9 S', 'Flocon de droite perdu : − 9 S']);
+  assert.equal(perte(2).vu[0], 'Tu ne tiens plus un de tes flocons : 9 S de moins'); assert.equal(perte(4).vu[0], 'Tu ne tiens plus un de tes flocons riches : 9 S de moins');
+  const f = jouer([pouls({ gisements: L }), pouls({ gisements: L, flocons: { 0: 5, 2: 9, 4: 7 } })]).at(-1).pourquoi[0]; assert.equal(f, 'Revenu + 21 S : un flocon 9, un flocon riche 7, flocon de départ 5');
+  const mange = pouls({ gisements: L, flocons: { 0: 14, 2: 9 }, corps: [...goutte(52, 52, 40), ...Array.from({ length: 36 }, (_, k) => [52 + Math.round(13 * (k + 1) / 36), 53 + k]), ...Array.from({ length: 36 }, (_, k) => [53 + Math.round(13 * (k + 1) / 36), 53 + k])] });
+  const p = chute(mange, { ...mange, flocons: { 0: 14, 2: 5 }, etrangers: [[65, 89, AZUR]] }); assert.equal(p.texte, 'Un flocon partagé : − 4 S'); assert.equal(p.vu[0], 'Une rivale mange aussi à un de tes flocons : 4 S de moins');
+  for (const t of [perte(2).texte, perte(2).vu[0], perte(4).texte, perte(4).vu[0], p.vu[0]]) conforme(t);
 });
 
 test('194 (b), 184 (c) : « contre un reste d\'Azur » quand il use plus de tes cellules qu\'elle ; où, seulement quand c\'est d\'un côté', () => {
@@ -230,6 +263,8 @@ test('194 (c) : la feuille s\'ouvre sur ce que le panneau dit, puis d\'où vient
     const nom = { rendue: 'branche rétractée', scalpel: 'scalpel', coeur: 'pas de ton cœur', coupe: 'ta coupe', isolee: 'cellules isolées mortes', trop: 'second cœur fondu' }[Object.keys(o)[0]];
     assert.ok(jouer([pouls(o), pouls(o)]).at(-1).pourquoi.includes(`· ${nom} : 4 S`), nom); conforme(nom);
   }
+  // deux rivales : les Échanges ne nomment personne
+  const E = codeAzur(40, 12); assert.ok(jouer([pouls(), pouls({ pris: 3, cede: 4, j2: { souches: [...E.souches, [3, 3, 40, 0, 0, -1, 1, 9, 0, 0]] } })]).at(-1).pourquoi.includes('Échanges + 1 S : pris aux rivales 3, pris par elles 2')); conforme('pris aux rivales 3, pris par elles 2');
   assert.ok(jouer([pouls(), pouls({ j3: { autodigestion: [1.5, 0, 0] } })]).at(-1).pourquoi.includes('· autodigestion du sel 1,5 S'));
   for (const t of d.pourquoi.slice(0, -1)) conforme(t);
 });
@@ -292,10 +327,14 @@ test('194 (a, b, c) : le panneau s\'élargit pour une cause longue, et la bulle 
   const camera = ([l, h]) => { const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, l, h); return c; };
   const large = texte => modeleHud({ vue: v, etat: {}, camera: camera(TAILLES[1]), disposition: disposition(...TAILLES[1], { j2: true, u1: true }), bulle, notions: [], gain: GAIN({ texte }) }).bulle.economie.l;
   assert.equal(large('Ton corps tient'), large('Ton corps garde du sucre'), 'il ne change pas de largeur d\'un pouls à l\'autre'); assert.ok(large('Flocon du haut à gauche donne moins : − 12 S') > large('Ton corps tient') + 20);
-  const d = disposition(...TAILLES[2], { j2: true, u1: true }), c = camera(TAILLES[2]); let vus = 0; poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
-  for (let y = 2; y < 60; y += 3) for (let x = 2; x < 60; x += 3) {
-    const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: [], emergences: [{ numero: 7, t: 0, rang: 0, nom: 'Tronc', x, y }], gain: CAUSE }), P = m.gain.place;
-    for (const { boite: b } of m.emergences) { vus++; assert.ok(b.x >= P.x + P.l || b.x + b.l <= P.x || b.y >= P.y + P.h || b.y + b.h <= P.y, `« Tronc » de (${x}, ${y}) sur la rangée`); }
+  // (la caméra de la page, avec les marges de l'écran, et le joueur qui fait glisser le disque) toute structure dont l'ancre se voit sous le bandeau
+  const d = disposition(...TAILLES[2], { j2: true, u1: true }); let vus = 0;
+  for (const [dx, dy] of [[0, 0], [10, 0], [0, 8], [10, 8], [0, 14], [0, 20]]) {
+    const c = camera(TAILLES[2]); redimensionner(c, ...TAILLES[2], d.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 }); c.cx += dx; c.cy += dy;
+    for (let y = 2; y < 60; y += 3) for (let x = 2; x < 90; x += 3) {
+      const m = Math.hypot(x - 52, y - 52) > 49 ? null : modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions: [], emergences: [{ numero: 7, t: 0, rang: 0, nom: 'Tronc', x, y }], gain: CAUSE }), P = m?.gain.place;
+      for (const { boite: b, y: ancre } of m?.emergences ?? []) if (ancre >= P.y + P.h + 6) { vus++; assert.ok(b.x >= P.x + P.l || b.x + b.l <= P.x || b.y >= P.y + P.h || b.y + b.h <= P.y, `« Tronc » de (${x}, ${y}) sur la rangée`); }
+    }
   }
   assert.ok(vus > 50, `${vus} noms`);
 });
