@@ -431,3 +431,49 @@ test('190 (h) : la puce « Empreinte », que rien n\'ouvre, ne s\'affiche plus ;
   const E = creerEmergences({ j2: true }); E.trame(v, 30); assert.deepEqual(E.actives(v, 30, null).map(p => p.nom), ['Pont']); assert.deepEqual(E.planche().map(p => p.nom), ['Pont']);
   assert.deepEqual(observer(v, { j2: true }).structures.map(s => s.nom), ['Pont']);
 });
+
+// ---------------------------------------------------------------- (h) les captures de la clôture (docs/v2/s1/lot-s1-2d.md, § 4)
+
+const POUSSE = 'Ton Appel : ton corps pousse vers cette épingle.';
+/** Les rencontres et ce qui arrête chaque épingle, une trame après l'autre : `[id, texte]` de la bulle montrée, ou null. */
+async function rencontrer(lieu = 'contact') {
+  const { creerRencontres } = await import('../src/interface/rencontres.js'), R = creerRencontres({ lieu, notions: ['appel', 'poussee'] }), r = creerRessenti();
+  return { R, dit(tic, o = {}) { const v = lire(tic, o); r.trame(v); R.trame(v, tic / 10, {}, r.modele.arrets); const b = R.bulle(); return b === null ? null : [b.id, net(b.texte)]; } };
+}
+
+test('190 (h), la clôture : la bulle « Ton Appel : ton corps pousse vers cette épingle » s\'en va quand le bras arrive, quand l\'épingle n\'est plus là, et quand quelque chose l\'arrête', async () => {
+  const arrive = { corps: [...CORPS, ...segment(67, 52, 80, 52)] };
+  { const { dit } = await rencontrer(); assert.deepEqual(dit(300), ['epingle', POUSSE]); assert.deepEqual(dit(320, plus(5)), ['epingle', POUSSE]); assert.equal(dit(321, arrive), null, 'arrivé'); assert.equal(dit(330, arrive), null); }
+  { const { dit } = await rencontrer(); assert.deepEqual(dit(300), ['epingle', POUSSE]); assert.equal(dit(301, { epingles: [], ordres: [] }), null, 'levée, ou éteinte'); }
+  // arrêté, l'étiquette et la feuille disent la cause ; la bulle ne dit plus que ton corps pousse
+  { const { dit } = await rencontrer(); let b = null; for (let t = 300; t < 350; t++) b = dit(t, { etrangers: BARRE }); assert.deepEqual(b, ['epingle', POUSSE]); assert.equal(dit(350, { etrangers: BARRE }), null, 'Azur lui barre le passage'); }
+  // un Appel arrivé ou arrêté avant qu'elle vienne ne la dit pas : l'Appel suivant l'aura
+  { const { dit, R } = await rencontrer(); assert.equal(dit(300, arrive), null); assert.equal(R.vues(), 0); assert.deepEqual(dit(301, { ...arrive, epingles: [APPEL, AUTRE] }), ['epingle', POUSSE]); }
+  { const { dit, R } = await rencontrer(); assert.equal(dit(300, { etrangers: BARRE, ordres: [ordre({ sans: 60 })] }), null); assert.equal(R.vues(), 0); }
+  // une Route est encore en chemin à son jalon ; l'autre épingle qui arrive ne la ferme pas
+  { const { dit } = await rencontrer(), route = { ...arrive, epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: F.TYPES_EPINGLE.route })] }; assert.equal(dit(300, route)?.[0], 'epingle'); assert.equal(dit(301, route)?.[0], 'epingle'); }
+  { const { dit } = await rencontrer(), deux = { epingles: [AUTRE, APPEL] }; assert.deepEqual(dit(300, deux), ['epingle', POUSSE]); assert.deepEqual(dit(301, { ...deux, ...arrive }), ['epingle', POUSSE]); }
+});
+
+test('190 (h), la clôture : au téléphone, le trait d\'une bulle ne traverse aucun bouton ; il part du bord du bouton, vers ce qu\'elle désigne ; aux deux autres tailles, du bord de la bulle', async () => {
+  const { creerRencontres } = await import('../src/interface/rencontres.js'), { casesBarre } = await import('../src/interface/ordres.js'), { versEcranDans } = await import('../src/interface/camera.js');
+  const notions = lireLieu('contact').notions, dedans = (p, q) => p[0] > q.x + 0.5 && p[0] < q.x + q.l - 0.5 && p[1] > q.y + 0.5 && p[1] < q.y + q.h - 0.5; let coupes = 0;
+  for (const [L, H] of [[390, 844], [823, 707], [1400, 966]]) for (const x of [30, 44, 60, 70, 80]) {
+    const v = lire(300, { epingles: [{ ...APPEL, x, y: 40 }] }), R = creerRencontres({ lieu: 'contact', notions }); R.trame(v, 0, {});
+    const d = disposition(L, H, { j2: true, u1: true, barre: casesBarre(notions) }), c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
+    const b = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, notions, bulle: R.bulle() }).bulle, t = b.trait, p = versEcranDans(c, 2 * x + 1, 81, {}, 0.5), ou = `${L}, ${x} : ${JSON.stringify(t)}`; assert.ok(t, ou);
+    assert.ok(Math.hypot(t.x1 - p.x, t.y1 - p.y) < 1, `il finit sur l'épingle, ${ou}`);
+    for (const nom of ['lentille', 'pouls', 'moins', 'plus', 'temps', 'lame', 'barre']) { const q = d.places[nom]; if (q) for (let k = 0; k <= 200; k++) assert.ok(!dedans([t.x0 + (t.x1 - t.x0) * k / 200, t.y0 + (t.y1 - t.y0) * k / 200], q), `il traverse ${nom}, ${ou}`); }
+    const bord = t.x0 >= b.x - 0.5 && t.x0 <= b.x + b.l + 0.5 && t.y0 >= b.y - 0.5 && t.y0 <= b.y + b.h + 0.5; if (!bord) { coupes++; assert.equal(L, 390, ou); assert.ok(['lentille', 'pouls', 'moins', 'plus', 'temps'].some(n => Math.abs(t.y0 - d.places[n].y) < 0.5), `du haut d'un bouton, ${ou}`); }
+  }
+  assert.ok(coupes >= 2, `${coupes} traits coupés au téléphone`);
+});
+
+test('190 (h), la clôture : Entrée envoie la Route comme J, dès qu\'un jalon est posé et que rien n\'est visé ; sans jalon, elle dit comment viser', async () => {
+  const { banc, resume, route, JALONS } = await import('./aides/ordres-s2c1.mjs'), dire = b => b.etat().message?.cle ?? b.etat().message ?? null;
+  const armer = n => { const b = banc(); b.touche('KeyJ'); for (const j of JALONS.slice(0, n)) b.clic(j); return b; };
+  { const b = armer(2); assert.deepEqual(b.soumis, []); b.touche('Enter'); assert.deepEqual(b.soumis, [route(JALONS.slice(0, 2))]); assert.equal(resume(b), 'repos'); }
+  // un seul jalon : la même réponse que J, la Route reste armée
+  { const b = armer(1), j = armer(1); b.touche('Enter'); j.touche('KeyJ'); assert.deepEqual([b.soumis, dire(b), resume(b)], [[], dire(j), resume(j)]); assert.equal(dire(b), 'routeCourte'); }
+  { const b = armer(0); b.touche('Enter'); assert.deepEqual([b.soumis, dire(b)], [[], 'croixDabord']); }
+});
