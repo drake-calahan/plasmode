@@ -34,7 +34,7 @@ test('204 c : la croix dit sa cause et quoi faire à la souris, à dix pixels au
   assert.equal(dit(rompu(K.atrophie)), `Rompu ici : capillaire trop fin.${FIN} Pose un Appel dessus : ton corps le recoud.`);
   assert.equal(dit(rompu(K.coupeEtrangere)), `Rompu ici : coupe d'une rivale.${FIN}`);
   const q = pageDe(rompu(K.atrophie)), p = versEcran(q.camera, 60.5, 52.5), e = q.d.e; assert.match(net(q.signes.phraseSous(p.x, p.y - 9 * e)), /^Rompu ici/); assert.equal(q.signes.phraseSous(p.x, p.y - 12 * e), null);
-  const f = pageDe(ferme(10)), [croix] = f.s.ressenti.croix; assert.equal(net(f.signes.phraseSous(croix.x, croix.y)), 'Passage fermé ici : une part de ton corps n\'est plus reliée à ton cœur.');
+  const f = pageDe(ferme(10)), [croix] = f.s.ressenti.croix; assert.equal(net(f.signes.phraseSous(croix.x, croix.y)), 'Passage fermé par Azur : une part de ton corps n\'est plus reliée à ton cœur.');   // (208 b, 5) par quoi ; forme d'avant : « ici »
 });
 test('204 c : la flèche du cœur qui a sauté se lit de bout en bout, et le trou aussi', () => {
   const q = saut(), dit = (x, y) => net(q.au(x, y)); assert.match(dit(62, 54), /^Ton corps s'est rompu : ton cœur est passé sur le plus gros morceau, vers la droite\. Pose un Appel/); assert.equal(dit(66, 55.5), dit(62, 54)); assert.equal(q.au(62, 45), null);

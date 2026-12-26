@@ -1,5 +1,5 @@
 // Décision 208 (a, b 1) du J3 (cahier, § 0.90), lot T2b-4 : un nombre porte son mot. « < 6 s » s'est lu « Azur me coupe dans 6 s », et cinq lecteurs sur six n'ont pas su ce que
-// « 8 s » comptait. Les chiffres du front sortent, réglage compris. Un compte s'écrit avec son mot (« s'éteint : 8 s »), dans les dix dernières secondes seulement ; avant, il est
+// « 8 s » comptait. Les chiffres du front sortent, réglage compris. Un compte s'écrit avec son mot (« Appel s'éteint : 8 s », et « Morsure s'éteint : 8 s » ; forme d'avant le 26/12 : « s'éteint : 8 s », et quoi ?), dans les dix dernières secondes seulement ; avant, il est
 // à la souris. Une seconde coupe, le sort de ton cœur et la Morsure d'Azur gardent leur anneau, et leur temps à la souris. Trois textes au plus sur la carte, un seul près d'un
 // contact (204-1) : la coupe, puis ce qui s'éteint le plus tôt ; l'anneau des autres reste.
 import { test } from 'node:test';
@@ -24,12 +24,12 @@ const mots = q => q.N.mots.map(net), bras = q => q.signes.pose.filter(o => o.gen
 test('208 b, 1 : ce qui s\'éteint le dit avec son mot, dans les dix dernières secondes seulement ; avant, un bras bloqué comme un autre, et son temps à la souris', () => {
   const lu = dans => { const q = page([[1, 60, 40, dans]]), [o] = bras(q); return [o.nom, o.couleur, mots(q), anneau(q)]; };
   for (const dans of [280, 145, 101]) assert.deepEqual(lu(dans), ['barre', OR, [], []], `${dans}`);
-  assert.deepEqual([100, 85, 45, 4].map(lu), [['barre', ORANGE, ['s\'éteint : 10 s'], [100]], ['barre', ORANGE, ['s\'éteint : 8 s'], [85]], ['barre', ORANGE, ['s\'éteint : 4 s'], [45]], ['barre', ORANGE, ['s\'éteint : 1 s'], [4]]]);
+  assert.deepEqual([100, 85, 45, 4].map(lu), [['barre', ORANGE, ['Appel s\'éteint : 10 s'], [100]], ['barre', ORANGE, ['Appel s\'éteint : 8 s'], [85]], ['barre', ORANGE, ['Appel s\'éteint : 4 s'], [45]], ['barre', ORANGE, ['Appel s\'éteint : 1 s'], [4]]]);
   const q = page([[1, 60, 40, 145]]); assert.equal(net(q.au(60, 40)), 'Ton Appel s\'éteint dans 14 s : il n\'avance plus.', 'avant, à la souris');
 });
 test('208 b, 1 : ta Morsure qui ne prend rien n\'a de signe que dans ses dix dernières secondes', () => {
   const M = { type: TYPE_MORSURE, rang: undefined }; let q = page([[1, 60, 40, 140, M]]); assert.deepEqual(bras(q), []); assert.match(net(q.au(60, 40)), /^Ta Morsure s'éteint dans 14 s/);
-  q = page([[1, 60, 40, 80, M]]); assert.deepEqual(bras(q).map(o => [o.nom, o.couleur]), [['machoires', ORANGE]]); assert.deepEqual(mots(q), ['s\'éteint : 8 s']);
+  q = page([[1, 60, 40, 80, M]]); assert.deepEqual(bras(q).map(o => [o.nom, o.couleur]), [['machoires', ORANGE]]); assert.deepEqual(mots(q), ['Morsure s\'éteint : 8 s']);
 });
 test('208 b, 1 : ton cœur dit « part : 9 s » dans les dix dernières secondes ; avant, sa goutte seule', () => {
   const lu = effet => { const v = creerLecteur().lire(trameEveil({ corps: CORPS, tic: 300, epingles: [], jetons: { libres: 1 }, bilan: { S: { surplus: -4 } }, coeurs: [{ x: 52, y: 52, tresor: [10, 0, 0], plafond: [60, 0, 0], faim: 2, repu: 0 }], j2: codeAzur(CORPS.length, 0), s1: { ordres: [], echeances: [[4, 240, effet, 52, 52, 2]] } })), q = pageDe(v), [o] = q.signes.pose; return [o.nom, mots(q), Math.round(100 * o.part)]; };
@@ -38,7 +38,7 @@ test('208 b, 1 : ton cœur dit « part : 9 s » dans les dix dernières secondes
 test('208 b, 1 : aucun nombre nu : une seconde coupe, le sort de ton cœur et sa Morsure gardent leur anneau, et leur temps à la souris', () => {
   const COUPE = (t, x, y) => [2, G.coupeEtrangere, x, y, 1, t], q = page([[1, 40, 30, 85], [2, 60, 80, 140]], {}, [COUPE(330, 58, 70), COUPE(350, 66, 54), [2, G.sort, 52, 52, 1, 340], [2, G.morsure, 66, 49, 1, 355]]);
   assert.deepEqual(q.signes.pose.filter(o => o.azur && o.part >= 0).map(o => [o.nom, Math.round(100 * o.part)]).sort(), [['ciseaux', 50], ['ciseaux', 83], ['machoires', 67], ['machoires', 92]]);
-  assert.deepEqual(mots(q).sort(), ['Coupe d\'Azur dans 3 s', 's\'éteint : 8 s']); for (const m of mots(q)) assert.match(m, /^[^\d<]{4}/, m);
+  assert.deepEqual(mots(q).sort(), ['Coupe d\'Azur dans 3 s', 'Appel s\'éteint : 8 s']); for (const m of mots(q)) assert.match(m, /^[^\d<]{4}/, m);
   for (const [genre, dit] of [['coupeAzur', /^Coupe d'Azur dans 5 s/], ['sortAzur', /dans 4 s/], ['morsureAzur', /dans 6 s/]]) { const o = q.signes.pose.filter(m => m.genre === genre).at(-1); assert.match(net(q.signes.phraseSous(o.x, o.y)), dit); }
 });
 test('208 b, 1 : une coupe sans place pour sa phrase dit encore son nom', () => {
@@ -51,12 +51,12 @@ test('208 b, 1 : une coupe sans place pour sa phrase dit encore son nom', () => 
 test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins de six cases du contact, le plus pressé ; les autres gardent leur anneau, et leur temps à la souris', () => {
   assert.equal(TEXTES_MAX, 3); const contact = (x, y) => (x === 66 && y === 52 ? 255 : 0);
   // quatre bras loin du contact : les trois plus pressés s'écrivent
-  const loin = page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60], [4, 45, 85, 40]]); assert.deepEqual(mots(loin).sort(), ['s\'éteint : 2 s', 's\'éteint : 4 s', 's\'éteint : 6 s']);
+  const loin = page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60], [4, 45, 85, 40]]); assert.deepEqual(mots(loin).sort(), ['Appel s\'éteint : 2 s', 'Appel s\'éteint : 4 s', 'Appel s\'éteint : 6 s']);
   // ceux que l'écran écrit encore comptent aussi
-  const ecrit = (x, y) => ({ genre: 'gain', texte: 'un mot', x, y, l: 80, h: 20 }); assert.deepEqual(mots(page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60]], { mots: [ecrit(900, 700), ecrit(950, 800)] })), ['s\'éteint : 2 s']);
+  const ecrit = (x, y) => ({ genre: 'gain', texte: 'un mot', x, y, l: 80, h: 20 }); assert.deepEqual(mots(page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60]], { mots: [ecrit(900, 700), ecrit(950, 800)] })), ['Appel s\'éteint : 2 s']);
   assert.deepEqual(bras(loin).map(o => o.numero).sort(), [1, 2, 3, 4]); assert.equal(anneau(loin).length, 4); assert.match(net(loin.au(30, 30)), /s'éteint dans 9 s/);
   // deux bras au contact : un seul texte, le plus pressé, dans l'ordre où ils viennent ou dans l'autre
-  for (const [a, b] of [[85, 30], [30, 85]]) { const q = page([[1, 63, 47, a], [2, 63, 58, b]], {}, [], contact); assert.deepEqual(mots(q), ['s\'éteint : 3 s']); assert.equal(bras(q).length, 2); assert.equal(anneau(q).length, 2); }
+  for (const [a, b] of [[85, 30], [30, 85]]) { const q = page([[1, 63, 47, a], [2, 63, 58, b]], {}, [], contact); assert.deepEqual(mots(q), ['Appel s\'éteint : 3 s']); assert.equal(bras(q).length, 2); assert.equal(anneau(q).length, 2); }
   // une coupe y est déjà : elle garde le seul texte
   const q = page([[1, 63, 47, 30]], {}, [[2, G.coupeEtrangere, 66, 53, 1, 360]], contact); assert.deepEqual(mots(q), ['Coupe d\'Azur dans 6 s']); assert.equal(bras(q).length, 1);
   const c = q.camera.echelle, o = q.signes.pose.find(m => m.texte !== null), loins = Array.from({ length: 10 }, (_, k) => versEcran(q.camera, 67.5, 48.5 + k)).map(p => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2))); assert.ok(Math.min(...loins) < PRES_SIGNE * c, 'le texte de la coupe est bien près du contact');
