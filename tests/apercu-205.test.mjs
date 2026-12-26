@@ -147,6 +147,13 @@ test('205 (c), près d\'Azur : le doigt entre son bras et sa peau, le ruban dit 
   assert.ok(demandes >= 3, `${demandes}`);
 });
 
+test('205 (c), 157 (m) : tiré sur la part d\'un second cœur, l\'Appel se pose au milieu du passage qui la recoud — le trait va là, pas sous le doigt', () => {
+  const coeurs = [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }, { x: 76, y: 52, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true }], SUR = [72.5, 52.5];
+  const b = tirer(banc({ appelDroit: true, notions: ['appel', 'cran', 'poussee', 'coupe'], monde: { corps: [...segment(50, 52, 62, 52), ...segment(69, 52, 80, 52)], coeurs, etrangers: [], epingles: [], gisements: [], structures: [] } }), [60.5, 52.5], SUR), t = vise(b), v = b.vue;
+  b.p('haut', b.ecran(SUR)); b.attendre(20); const c = b.soumis[0]; assert.deepEqual([c.type, c.y, c.x > 62 && c.x < 69], ['appeler', 52, true]);
+  assert.deepEqual(t.slice(-2), [c.x, c.y]); assert.deepEqual(t, attendu({ vue: v }, [c.x, c.y]));
+});
+
 test('205 (c) : la croix au repos sur un flocon déjà appelé — Entrée ouvre sa feuille, aucun bras de plus : pas de trait ; un flocon qu\'aucun Appel ne vise, si', () => {
   const vers = (b, [x, y]) => { b.touche('KeyC'); const dx = x - 52, dy = y - 52; for (let n = 0; n < Math.abs(dx); n++) b.touche(dx > 0 ? 'ArrowRight' : 'ArrowLeft'); for (let n = 0; n < Math.abs(dy); n++) b.touche(dy > 0 ? 'ArrowDown' : 'ArrowUp'); return b; };
   const flocon = { numero: 5, x: 40, y: 34, reste: 200, resteInitial: 250, rayon: 5 }, but = [42, 36], monde = epingles => ({ gisements: [flocon], epingles });
