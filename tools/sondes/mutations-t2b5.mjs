@@ -78,6 +78,8 @@ const MUTATIONS = [
   ['D10', 'à merci, la feuille dit encore de presser', HU, 'const ici = aMerci || r.aMerci ? null : pourquoiIci', 'const ici = pourquoiIci', comment],
   ['D11', 'sa faim se tait sur la feuille de son cœur', HU, '...(!ici.reste && aFaimAzur(vue, r.souche) ? [ligneFaimRivale(nomSouche(r.souche))] : []), ...ici.lignes', '...ici.lignes', comment],
   ['D12', 'au téléphone, sa faim ne montre pas son cœur', RE, '(m.nes.length > 0 || p.faim)', '(m.nes.length > 0)', comment],
+  ['D13', '« ici » se dit d\'une part grise qui en touche une autre', FE, ' && !surUnFlocon(vue, vus));', ');', comment],
+  ['D14', 'un flocon vide compte encore', FE, 'if (!(G[b + GI_RESTE] > 0)) continue;', '', comment],
   ['E1', 'elle s\'en va, la Lame est créditée sans avoir coupé', IS, 'if (coupee) a.coupe', 'a.coupe', vrai],
   ['E2', 'elle s\'en va seule, c\'est une parade', IS, 'else if (a.pres === 1 && vue.tic - a.coupe < SUITE_COUPE) a.paree = true;', 'else a.paree = true;', vrai],
   ['E3', 'elle est revenue, la parade reste', IS, 'if (p !== 0) a.paree = false; else', '', vrai],

@@ -2,7 +2,7 @@
 // du front, même touchée sur son cœur ou sur une part coupée (défaut 13 du joueur neuf). Trois endroits ont maintenant leurs lignes, à la place des autres : son cœur (tes cellules
 // contre lui, leur force et sa tenue, le compte, puis le geste qui presse), une part grise à qui la règle promet un cœur (son compte à rebours), un second cœur (ce qu'il nourrit).
 // Partout ailleurs, null : la feuille d'avant. Tout vient de la trame, qui tait ce que le joueur ne voit pas.
-import { VI_X, VI_Y, VI_RESTE, VO_PRESSION, VO_PAS, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND } from './lecteur-trame.js';
+import { VI_X, VI_Y, VI_RESTE, VO_PRESSION, VO_PAS, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe } from './lecteur-trame.js';
 import { estReste } from './vue-ecran.js';
 import { coeurIci, coeurIciAffame, gestePresser, secondFeuille, secondSansFlocon, SECOND_FEUILLE } from './textes/ressenti.js';
 
@@ -41,8 +41,19 @@ export function pourquoiIci(vue, org, souche, x, y) {
     }
     if (b0 < 0) return null;
     if (T[b0 + SC_ETAT] === ETATS_SECOND.attend) return secondFeuille(souche, Math.max(0, Math.ceil((T[b0 + SC_TIC] - vue.tic) / 10)), T[b0 + SC_ENTIERE] === 1 ? T[b0 + SC_CELLULES] : 0);
-    // deux restes gris peuvent se toucher : « ici » se dit de la part vue entière qui a juste ce nombre de cellules, ou tout près de sa marque
-    const sienne = (T[b0 + SC_ENTIERE] === 1 && vus.size === T[b0 + SC_CELLULES]) || pres(i % W, (i - i % W) / W, T[b0 + SC_X], T[b0 + SC_Y]);
+    // deux restes gris peuvent se toucher : « ici » se dit de la part vue entière qui a juste ce nombre de cellules, ou tout près de sa marque si aucune grise d'à côté n'est sur un flocon
+    const sienne = (T[b0 + SC_ENTIERE] === 1 && vus.size === T[b0 + SC_CELLULES]) || (pres(i % W, (i - i % W) / W, T[b0 + SC_X], T[b0 + SC_Y]) && !surUnFlocon(vue, vus));
     return sienne && T[b0 + SC_ETAT] === ETATS_SECOND.sansFlocon ? `${secondSansFlocon(souche)}.` : null;
   }
+}
+
+/** L'une de ces cellules est sur un flocon qui n'est pas vide. */
+function surUnFlocon(vue, cellules) {
+  const G = vue.gisements, W = vue.W;
+  for (let b = 0; b < GI_LIGNES * GI_LARGEUR; b += GI_LARGEUR) {
+    if (!(G[b + GI_RESTE] > 0)) continue;
+    const r = rayonDe(G[b + GI_TENU_RAYON]);
+    for (const c of cellules) if ((c % W - G[b + GI_X]) ** 2 + ((c - c % W) / W - G[b + GI_Y]) ** 2 <= r * r) return true;
+  }
+  return false;
 }

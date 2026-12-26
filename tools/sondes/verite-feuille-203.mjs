@@ -1,7 +1,9 @@
 // Sonde de la décision 203 (d) du J3 (cahier § 0.85 ; 203-1 et 203-3) : ce que dit la feuille d'Azur, touchée n'importe où sur elle, est-il vrai ? Un plan joue Premier contact ; toutes
 // les secondes, chaque cellule d'Azur que le joueur voit est « touchée » (feuille-azur.js), et chaque ligne est relue dans le monde, par un code qui n'est pas celui de l'écran :
-//   son cœur        l'un de ses vrais cœurs est à deux cellules au plus ; tes cellules, ta force et sa tenue sont celles d'une cellule d'Azur contre lui ; « rien ne le presse » : aucune
-//                   force à toi n'y passe sa tenue ; le compte est celui de la ligne de merci ; « plus de flocon » : aucune cellule de son corps n'a rien à manger sous elle ;
+//   son cœur        l'un de ses vrais cœurs (ou un second, s'il ne lui reste que ceux-là) est à deux cellules au plus ; ta force et sa tenue sont celles du pas de contact, sur une
+//                   cellule d'Azur contre lui, et tes cellules celles qui la touchent encore après ce pas ; « rien ne le presse » : aucune force à toi n'y passe sa tenue par un passage
+//                   ouvert (une diagonale dont un coin est à toi est fermée : la règle ne la compte pas) ; le compte est celui de la ligne de merci ; « plus de flocon » : aucune cellule
+//                   de son corps n'a rien à manger sous elle ;
 //   la part grise   une part promise contient la place du cercle et touche ce reste, son tic est sa coupure plus 180, son nombre de cellules est le sien ; « aucun flocon » : elle n'en a pas ;
 //   le second cœur  un cœur provisoire bat à deux cellules au plus.
 //   node tools/sondes/verite-feuille-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
@@ -23,6 +25,15 @@ function voisines(m, parts, i) {
   return [...vues];
 }
 
+const COTES = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+/** Tes cellules collées à la cellule j, après le pas. */
+function encore(m, j) { let n = 0; for (const [u, w] of COTES) if (m.proprio[j + u + w * m.L] === JOUEUR && m.mur[j + u] === 0 && m.mur[j + w * m.L] === 0) n++; return n; }
+/** Du cœur c à la cellule j d'Azur qui le touche : elle est encore à elle, et aucun coin de la diagonale n'est à un autre qu'elle. */
+function passage(m, c, j) {
+  const L = m.L, dx = (j % L) - (c % L), dy = ((j - j % L) - (c - c % L)) / L, libre = i => m.mur[i] === 0 && (m.proprio[i] === 0 || m.proprio[i] === AZUR);
+  return m.proprio[j] === AZUR && (dx === 0 || dy === 0 || (libre(c + dx) && libre(c + dy * L)));
+}
+
 /** Une partie : { plan, graine, lues: { phrase: cellules touchées }, nFaux, faux }. */
 export function mesurerFeuille(plan, graine) {
   const J = joueurALame(plan, graine), lues = {}, faux = []; let P0 = null, pose = false, pas = null, nFaux = 0;
@@ -32,7 +43,7 @@ export function mesurerFeuille(plan, graine) {
     const E = m.etapes.find(e => e.nom === 'contacts'), contacts = E.fonction;
     E.fonction = m => {
       const Q = m.proprio.slice(), az = m.organismes[AZUR]; contacts(m); if (m.tic % 10 !== 1 || az === undefined) return;
-      const T = m.travail; pas = new Map(az.etat.coeurs.map((o, h) => [o.cellule, { A: o.cellule < 0 ? [] : autourDuCoeur(m, Q, o.cellule).filter(a => a.n > 0).map(a => [a.n, 100 * (a.f - T.cF[a.j]), 100 * T.contactTenue[a.j], a.f > a.r]), compte: Math.min(6, m.etatJ2.mercis.find(x => x.org === AZUR && x.attaquant === JOUEUR && x.coeur === h)?.compte ?? 0) }]));
+      const T = m.travail; pas = new Map(az.etat.coeurs.map((o, h) => [o.cellule, { A: o.cellule < 0 ? [] : autourDuCoeur(m, Q, o.cellule).filter(a => a.n > 0).map(a => [encore(m, a.j), 100 * (a.f - T.cF[a.j]), 100 * T.contactTenue[a.j], a.f > a.r && passage(m, o.cellule, a.j)]), compte: Math.min(6, m.etatJ2.mercis.find(x => x.org === AZUR && x.attaquant === JOUEUR && x.coeur === h)?.compte ?? 0) }]));
     };
   }, voir: v => {
     const m = mondeDe(P0); J.voir(v, m); const t = v.tic; if (t !== m.tic - 1 || t % 10 !== 1 || pas === null || !m.organismes[AZUR]) return;
@@ -49,7 +60,7 @@ export function mesurerFeuille(plan, graine) {
         continue;
       }
       if (/^Second/.test(mot)) { if (!C.some(c => c.provisoire === 1 && pres(i, c.cellule))) dire('aucun second cœur ici'); continue; }
-      const c = C.find(c => c.provisoire !== 1 && c.cellule === v.vivres[1] * L + v.vivres[0]); if (c === undefined || !pres(i, c.cellule)) { dire('aucun cœur ici'); continue; }
+      const seuls = C.every(c => c.provisoire === 1), c = C.find(c => (seuls || c.provisoire !== 1) && c.cellule === v.vivres[1] * L + v.vivres[0]); if (c === undefined || !pres(i, c.cellule)) { dire('aucun cœur ici'); continue; }
       const q = pas.get(c.cellule); if (q === undefined) continue;   // il a bougé depuis le pas de contact
       const k = mot.match(/(\d+) s sur 6/), f = mot.match(/: (\d+) cellules? à toi, ta force (\d+) contre sa tenue (\d+)/);
       if (k !== null && +k[1] !== q.compte) dire(`compte ${q.compte}`);
