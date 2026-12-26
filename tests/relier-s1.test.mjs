@@ -466,8 +466,11 @@ test('158 d : pendant un Relier seul, rien d\'autre que ses têtes n\'attire, à
 test('158 d et f : l\'aperçu (apercuRelier) refait la règle sur la trame seule — même refus, même cause, même longueur, même chemin que la commande, sur 300 paires au sort de parties jouées', async () => {
   const { apercuRelier } = await import('../src/interface/relier.js'), { jouerScripte } = await import('../tools/automates/scriptes.mjs'), lecteur = creerLecteur();
   let hasard = 777; const tirer = n => { hasard = (hasard * 48271) % 2147483647; return Math.floor(hasard / 2147483647 * n); }, compte = { ok: 0 };
-  for (const [lieu, tic] of [['detour', 2400], ['contact', 1500], ['lampe', 2400]]) {
-    let P = null; jouerScripte(lieu, { graine: 3, duree: tic, suivre(p) { P = p; } });
+  // (refondu, décision 199 b : l'Appel va droit, celui d'Azur aussi ; à Premier contact, graine 3, un de ses bras est dans l'ombre entre les deux bras au tic 1 500. La règle de Relier lit le monde,
+  // et le contourne ; la trame ne le montre pas, et l'aperçu passe dessus : deux longueurs pour un même refus. La règle de Relier n'a pas changé ; la graine 4 n'a personne dans l'ombre
+  // sur ces cent paires. Forme d'avant : graine 3 aux trois lieux)
+  for (const [lieu, tic, graine] of [['detour', 2400, 3], ['contact', 1500, 4], ['lampe', 2400, 3]]) {
+    let P = null; jouerScripte(lieu, { graine, duree: tic, suivre(p) { P = p; } });
     const M = mondeDe(P), org = M.organismes[1]; republierTrame(P); const tr = prendreTrame(P), vue = lecteur.lire(tr.buffer);   // (le Scripté a déjà pris la trame du dernier tic)
     for (let k = 0; k < 100; k++) {
       const au = () => { const i = tirer(12) === 0 ? tirer(M.N) : org.liste[tirer(org.n)]; return [i % M.L, Math.floor(i / M.L)]; }, a = au();

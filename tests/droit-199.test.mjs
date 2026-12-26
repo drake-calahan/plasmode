@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { creerCorps } from '../src/logique/corps.js';
 import { composerCorps } from '../src/logique/coeur.js';
-import { avancer, instantane, restaurer, empreinteMonde, soumettre } from '../src/logique/monde.js';
+import { arete, avancer, instantane, restaurer, empreinteMonde, soumettre } from '../src/logique/monde.js';
 import * as INTENTION from '../src/logique/intention.js';
 import { creerDistances, PAS, LOIN } from '../src/logique/distances.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
@@ -210,6 +210,10 @@ test('199 (b) : une sauvegarde d\'avant la règle — au chargement, le lieu la 
   const e = mondeDe(P).organismes[1].etat.intentions[0]; assert.equal(e.passage, undefined);
   const Q = restaurerPartie(lireLieu('contact'), JSON.parse(JSON.stringify(instantanePartie(P)))), m = mondeDe(Q), f = m.organismes[1].etat.intentions[0];
   assert.equal(m.etatJ2.lieu.appelDroit, 1); assert.equal(f.n, e.n); assert.deepEqual(passageDe(f).slice(-2), [f.x, f.y]); assert.deepEqual(passageDe(f).slice(0, 2), [f.tete % 114, Math.floor(f.tete / 114)]);
+  // le record de l'Appel repart du même bout, mesuré le long de son passage : celui d'avant, plus court, dirait dix secondes sans progrès à un bras qui avance
+  const avant = mondeDe(P).organismes[1].meilleureDist[0], apres = m.organismes[1].meilleureDist[0], C = cellulesDe(114, passageDe(f)); let long = 0;
+  for (let k = 1; k < C.length; k++) { const d = m.voisin.findIndex(v => v === C[k] - C[k - 1]); long += (Math.abs(C[k] - C[k - 1]) === 1 || Math.abs(C[k] - C[k - 1]) === 114 ? PAS : 7) * m.facteurLongueur[arete(m, C[k - 1], d)]; }
+  assert.ok(apres > avant && Math.abs(apres - long) < 1e-9, `${avant} puis ${apres}, le passage ${long}`);
   assert.equal(m.proprio[f.tete], 1); avancerPartie(Q, 60); assert.ok(passageDe(m.organismes[1].etat.intentions[0]).length >= 4);
   const N = creerPartie(lireLieu('contact'), { graine: 41, journal }); avancerPartie(N, 300); assert.equal(empreintePartie(restaurerPartie(lireLieu('contact'), instantanePartie(N))), empreintePartie(N));
 });
