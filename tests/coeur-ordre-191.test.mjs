@@ -1,6 +1,6 @@
 // Décision 191 (a) du cahier du J3 (tâche T2b-1a) : le cœur du joueur ne marche que sur ordre. Jusque-là, à Premier contact, un cœur affamé partait de
 // lui-même vers ce qui nourrit le corps, et la carte le datait (« Ton cœur part dans 2 pouls »). Le joueur : « plus de contrôle ». Maintenant :
-// - la règle : `coeurFixe` 1 à Premier contact ; un cœur affamé y reste ; ses pas ordonnés sont gratuits tant qu'il a faim, dans tous les lieux, La lampe
+// - la règle : `coeurFixe` 1 à Premier contact, et au Dédale où la mesure n'y perd rien (docs/v2/s1/releves/191-coeur-acte2.jsonl) ; un cœur affamé y reste ; ses pas ordonnés sont gratuits tant qu'il a faim, dans tous les lieux, La lampe
 //   comprise (formes d'avant : contact.json sans la donnée ; coeur.js, pasGratuit, « !coeurFixe(monde, org) && », décision 164 g). Azur garde sa marche ;
 // - l'écran : la proposition du [Cœur] dit que c'est gratuit et revient quand il a de nouveau faim (avant : une fois par lieu, 161 h, tant qu'il marchait seul) ;
 //   [Cœur] armé, l'endroit où l'envoyer est marqué sur la carte ; « il part dans N pouls » ne se dit plus là où il ne part plus.
@@ -14,6 +14,10 @@ import { marcheDuCoeur } from '../src/interface/vue-ecran.js';
 import { scene } from '../src/interface/lentilles.js';
 import * as PROPOSITIONS from '../src/interface/propositions.js';
 import { aideOrdre, COEUR_PEU_DE_SUCRE, TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
+import { ANCRAGES_ACTE_II } from '../src/interface/carnet.js';
+import { texteLigne } from '../src/interface/textes/acte1.js';
+import { LIGNES_ACTE_II } from '../src/interface/textes/acte2.js';
+import { EVENEMENTS, JOUEUR } from '../src/logique/trame-format.js';
 import { creerScripteLieu } from '../tools/automates/scriptes.mjs';
 import { lireLieu } from './aides/s1.mjs';
 import { banc, COEUR, TOUT } from './aides/ordres-s2c1.mjs';
@@ -27,7 +31,7 @@ const { creerPropositions, proposer } = PROPOSITIONS, conseil = (vue, seul) => (
 
 /** Joue Premier contact avec son Scripté : les pas de faim de chaque organisme, et ce que l'écran dirait du départ de son cœur, toutes les dix tics. */
 function jouer(source, graine, duree) {
-  const P = creerPartie(source, { graine }), A = creerScripteLieu('contact'), lecteur = creerLecteur(), pas = { 1: 0, 2: 0 }, dits = new Set();
+  const P = creerPartie(source, { graine }), A = creerScripteLieu(source.nom), lecteur = creerLecteur(), pas = { 1: 0, 2: 0 }, dits = new Set();
   let affame = 0;
   for (let t = 0; t < duree; t++) {
     if (avancerPartie(P, 1) === 0) break;
@@ -47,8 +51,23 @@ test('191 (a) : à Premier contact, le cœur du joueur ne fait aucun pas de lui-
   assert.ok(jadis.pas[1] > 0 && jadis.dits.includes(1), `la règle d'avant, sur la même graine : ${jadis.pas[1]} pas, un départ daté`);
 });
 
+test('191 (a) : au Dédale, le cœur du joueur ne fait aucun pas de lui-même non plus ; à Carmin, où [Cœur] n\'est pas ouvert, il garde sa marche', () => {
+  const L = lireLieu('dedale'); assert.equal(L.coeurFixe, 1);
+  const ici = jouer(L, 1, 1500), { coeurFixe: _, ...avant } = L, jadis = jouer(avant, 1, 1500);
+  assert.ok(ici.affame >= 5, `il a eu faim (${ici.affame} lectures)`); assert.deepEqual([ici.pas[1], ici.dits], [0, []]); assert.ok(jadis.pas[1] > 0, `la règle d'avant : ${jadis.pas[1]} pas`);
+  const C = lireLieu('carmin'); assert.deepEqual([C.coeurFixe, [...C.notions, ...(C.aides ?? [])].includes('deplacerCoeur')], [undefined, false], 'à Carmin, rien ne l\'enverrait');
+});
+
+test('191 (a) : Le dédale dit une fois que ton cœur a faim et que toi seul le mènes, gratuitement', () => {
+  const dit = faim => net(texteLigne(LIGNES_ACTE_II.find(l => l.id === 'dedale.faim'), { faim }));
+  assert.equal(dit(1), 'Ton cœur a faim. Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.');
+  assert.equal(dit(0), 'Peu de sucre arrive à ton cœur. Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.');
+  for (const f of [0, 1]) conforme(dit(f));
+  const ancre = ANCRAGES_ACTE_II['dedale.faim']; assert.deepEqual([ancre.evenement, ancre.si(0, -1, JOUEUR), ancre.si(0, -1, 2)], [EVENEMENTS.coeurAffame, true, false], 'à la troisième faim, celle du joueur');
+});
+
 test('191 (a) : dans tous les lieux où [Cœur] est ouvert, les pas ordonnés d\'un cœur affamé sont gratuits, ceux d\'un cœur nourri se paient ; ceux d\'Azur aussi', () => {
-  // (à Carmin, [Cœur] n'est pas ouvert : sa marche de faim y reste, comme au Dédale ; mesuré, docs/v2/s1/lot-t2b-1a.md)
+  // (à Carmin, [Cœur] n'est pas ouvert : sa marche de faim y reste ; mesuré, docs/v2/s1/lot-t2b-1a.md)
   for (const nom of ['contact', 'lampe', 'dedale']) {
     const L = lireLieu(nom); assert.ok([...L.notions, ...(L.aides ?? [])].includes('deplacerCoeur'), `${nom} : [Cœur] y est ouvert`);
     const m = mondeDe(creerPartie(L, { graine: 1 })), org = m.organismes[1], H = org.etat.coeurs[0];
