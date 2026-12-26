@@ -1,0 +1,68 @@
+// Sonde de la décision 203 (d) du J3 (cahier § 0.85 ; 203-1) : ce que l'écran dit d'une part détachée est-il vrai ? Un plan joue Premier contact, l'écran lit chaque trame
+// (ressenti.js, seconds.js), et chaque marque, chaque compte et chaque fin est relu dans le monde, par un code qui n'est pas celui de l'écran :
+//   le compte   la part existe là, sans cœur, avec son droit et un flocon ; le tic promis est sa coupure plus 180 ; son nombre de cellules, s'il est dit, est le sien ; « tranchée » :
+//               une coupe du joueur chez Azur dans les dix tics d'avant ;
+//   les fins    recousue : le corps qui porte la place a un cœur ; second cœur : un cœur provisoire y bat ; perdue : moins de quinze cellules, ou plus de flocon ;
+//   l'avance    chaque naissance que la règle fait : depuis combien de tics la marque était là, et depuis combien le joueur voyait la part ;
+//   la butée    le cœur montré par une coupe « arrêtée au cœur » en est un.
+//   node tools/sondes/verite-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
+import { pathToFileURL } from 'node:url';
+import { partieEcranJ2 } from '../arene-ecran.mjs';
+import { evenements, mondeDe } from '../../src/jeu/partie.js';
+import { creerRessenti } from '../../src/interface/ressenti.js';
+import { joueurALame } from './recousues-203.mjs';
+import { partsSansCoeur } from './second-203.mjs';
+
+const JOUEUR = 1, AZUR = 2, DELAI = 180, DROIT = 15;
+
+/** Une partie : { plan, graine, marques, comptes (trames relues), faux ([tic, quoi]), fins, naissances: [{ org, tic, avance, vue, tranchee }], mots, butees }. */
+export function mesurerVerite(plan, graine) {
+  const J = joueurALame(plan, graine), r = creerRessenti(), faux = [], suivies = new Map(), naissances = [], fins = {}, mots = {}, vues = new Map(); let P0 = null, m = null, coupes = [], comptes = 0, butees = 0, L = 0;
+  const partDe = (org, i) => partsSansCoeur(m, org).find(q => q.cellules.includes(i));
+  const p = partieEcranJ2('contact', graine, { decider: J.decider, suivre: P => {
+    P0 = P; m = mondeDe(P); L = m.L; const t = m.tic - 1;
+    for (const e of evenements(P)) {
+      if (e.type === 'coupe' && e.org === AZUR && e.attaquant === JOUEUR) coupes.push(t);
+      if (e.type === 'coeurProvisoire') naissances.push({ org: e.org, tic: t, i: e.cellule });
+    }
+  }, voir: v => {
+    m = mondeDe(P0); J.voir(v, m); const t = v.tic; if (t !== m.tic - 1) return;
+    r.trame(v); const M = r.modele, dire = (quoi, p) => faux.push([t, quoi, p.org, p.x, p.y, p.tic]);
+    // les parts du monde, et depuis quand le joueur en voit une cellule
+    if (t % 10 === 9) for (const org of [JOUEUR, AZUR]) if (m.organismes[org]) for (const q of partsSansCoeur(m, org)) { if (!q.droit) continue; const k = `${org}/${q.depuis}`; if (!vues.has(k) && (org === JOUEUR || q.cellules.some(i => v.proprio[i] === org))) vues.set(k, t); }
+    for (const p of M.parts) {
+      const i = p.y * L + p.x, o = m.organismes[p.org];
+      if (p.fin === '') {
+        let s = suivies.get(p); if (s === undefined) suivies.set(p, s = { depuis: t, fin: false }); comptes++;
+        const q = partDe(p.org, i);
+        if (q === undefined) { dire('aucune part ici', p); continue; }
+        if (!q.droit) dire('sans droit', p); if (q.flocon === 0) dire('sans flocon', p); if (q.depuis + DELAI !== p.tic) dire(`tic ${q.depuis + DELAI}`, p);
+        if (p.n > 0 && p.n !== q.cellules.length) dire(`${p.n} dites, ${q.cellules.length} vraies`, p);
+        if (!p.mien && p.coupee !== coupes.some(c => c <= q.depuis && c > q.depuis - 10) && !s.dit) { s.dit = true; dire(`tranchée ${p.coupee}`, p); }
+        s.place = i; s.tic = p.tic; s.org = p.org; s.coupee = p.coupee;
+      } else if (!suivies.get(p)?.fin) {
+        const s = suivies.get(p); if (s !== undefined) s.fin = true; const nom = `${p.mien ? 'mien' : p.coupee ? 'tranchee' : 'usee'}/${p.fin}${p.cause ? `/${p.cause}` : ''}`; fins[nom] = (fins[nom] ?? 0) + 1;
+        const q = partDe(p.org, i), relie = m.proprio[i] === p.org && o.etat.coeurs.some(c => c.cellule >= 0 && m.corps[c.cellule] === m.corps[i]);
+        if (p.fin === 'recousue' && !relie) dire('recousue ?', p);
+        if (p.fin === 'perdue' && p.cause === 'petite' && !(m.proprio[i] !== p.org || (q !== undefined && q.cellules.length < DROIT))) dire(`petite ? ${q?.cellules.length}`, p);
+        if (p.fin === 'perdue' && p.cause === 'flocon' && !(q !== undefined && q.flocon === 0)) dire('flocon ?', p);
+      }
+    }
+    for (const h of M.nes) if (!m.organismes[h.org].etat.coeurs.some(c => c.provisoire === 1 && c.cellule === h.y * L + h.x)) dire('aucun second cœur ici', { ...h, tic: 0 });
+    for (const b of M.butes) if (b.t0 === t) { butees++; if (![JOUEUR, AZUR].some(o => m.organismes[o]?.etat.coeurs.some(c => c.cellule === b.y * L + b.x))) dire('aucun cœur ici', { ...b, org: 0, tic: 0 }); }
+    for (const d of [...M.restes.filter(o => o.compte), ...M.coeurs.filter(o => o.second)]) { const k = d.texte.replaceAll('\u00a0', ' ').replace(/\d+/g, 'N'); mots[k] = (mots[k] ?? 0) + 1; }
+    for (const n of naissances) if (n.avance === undefined) {
+      const s = [...suivies.values()].filter(s => s.org === n.org && n.tic >= s.tic && n.tic - s.tic <= 10 && (s.place % L - n.i % L) ** 2 + (((s.place / L) | 0) - ((n.i / L) | 0)) ** 2 <= 144).sort((a, b) => b.depuis - a.depuis)[0];
+      const depuis = [...vues].filter(([k]) => k.startsWith(`${n.org}/`) && Math.abs(+k.split('/')[1] + DELAI - n.tic) <= 10).map(x => x[1]);
+      n.avance = s === undefined ? null : n.tic - s.depuis; n.vue = depuis.length > 0 ? n.tic - Math.min(...depuis) : null; n.tranchee = s?.coupee ?? null; n.nomme = [...M.restes, ...M.coeurs].some(o => /[Ss]econd cœur/.test(o.texte));
+      n.montre = n.org === JOUEUR ? true : v.proprio[n.i] === n.org ? M.nes.some(h => h.y * L + h.x === n.i) : null;
+    }
+  } });
+  return { plan, graine, issue: p.issue.etat, marques: suivies.size, comptes, faux: faux.slice(0, 20), nFaux: faux.length, fins, naissances: naissances.map(({ i, ...n }) => ({ ...n, x: i % L, y: (i / L) | 0 })), mots, butees };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
+  const [a, b = a] = lire('graines', '1-40').split('-').map(Number);
+  for (const plan of lire('plans', 'vivres,trancher,assaut,attendre3').split(',')) for (let g = a; g <= b; g++) console.log(JSON.stringify(mesurerVerite(plan, g)));
+}
