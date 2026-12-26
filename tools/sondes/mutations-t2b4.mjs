@@ -231,7 +231,7 @@ const MUTATIONS = [
   ['W1', 'une seule épingle porte un numéro', NU, 'return n > 1 ? NUMEROS.epingles : n === 1', 'return n > 0 ? NUMEROS.epingles : n === 1', listes],
   ['W2', 'les épingles gardent leurs numéros pendant qu\'on pose une Route', NU, 'if (pointsDe(etat.arme ?? null) !== null || (etat.visee?.depart ?? null) !== null) return NUMEROS.esquisse;\n', '\n', listes],
   ['W3', 'deux numérotations pendant « Remplacer quelle épingle ? »', NU, 'if ((etat.question ?? null) !== null) return NUMEROS.question;', '', listes],
-  ['W4', 'la tête d\'une épingle ne porte plus son numéro', LE, 'if (p.chiffre !== \'\') { ctx.fillStyle = COULEURS.epingleBord; ctx.font = POLICE_NUMERO; ctx.fillText(p.chiffre, x, y - TETE_EPINGLE); ctx.font = police; continue; }', '', listes],
+  ['W4', 'la tête d\'une épingle ne porte plus son numéro', LE, 'if (p.chiffre !== \'\') { ctx.fillStyle = COULEURS.epingleBord; ctx.font = POLICE_NUMERO; ctx.fillText(insecable(p.chiffre), x, y - TETE_EPINGLE); ctx.font = police; continue; }', '', listes],
   ['W5', 'le numéro d\'une épingle n\'est pas celui des feuilles', LE, 'numerotees ? CHIFFRES[r + 1] : \'\'', 'numerotees ? CHIFFRES[EP_LIGNES - r] : \'\'', listes],
   ['W6', 'une Route garde tous ses rangs à côté d\'épingles numérotées', TO, 'numeros === NUMEROS.jalons ? CHIFFRES[k] :', 'numeros !== NUMEROS.esquisse ? CHIFFRES[k] :', listes],
   ['W7', 'le jalon où va la Route ne dit pas le numéro de son épingle', TO, 'numeros === NUMEROS.epingles && k === courant ? CHIFFRES[r + 1] : \'\'', '\'\'', listes],
