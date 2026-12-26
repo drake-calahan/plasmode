@@ -5,12 +5,14 @@
 //   aucune cellule d'une rivale autour d'elle (191 b : 135 des 153 cellules mortes d'une Poussée mouraient usées à ce contact). La règle de naissance d'Azur
 //   (rivales/azur.js, un seul arc) se juge le long du chemin : sa première cellule touche le corps d'un seul côté, les suivantes pas du tout.
 // - Près de l'épingle : la distance qui contourne les murs (distances.js, chanfrein 5-7 en pas nominaux), des cellules que l'ordre pourrait atteindre.
+// - Ce qu'il gagne, avant de payer (décision 197 b) : par le passage ouvert, ni mur ni corps d'une autre, la distance de 180-1. Un chemin qui va buter sur le flanc d'une
+//   rivale rapproche à vol d'oiseau et ne mène nulle part : il se refuse, et c'est elle qui bouche.
 // - À distance égale, le chemin le plus court ; à longueur égale, la cellule d'indice le plus petit. Il se remonte de son bout, en gardant sa direction tant
 //   qu'il peut : l'aperçu montre une ligne, pas un zigzag.
 // - Le chemin d'un Relier est son passage (relier.js), depuis son bout relié.
 // Sans allocation : des tableaux de travail, remis à −1 après chaque recherche.
 import { PP_CELLULES } from './trame-format.js';
-import { LOIN } from './distances.js';
+import { LOIN, PAS, DIAGONALE } from './distances.js';
 import { enPlaie } from './coupe.js';
 import { arcsAzur, touchePlusieursCorps, SOUCHE_AZUR } from './rivales/azur.js';
 
@@ -21,10 +23,11 @@ export const CAUSES_POUSSEE = Object.freeze({ deja: 1, coupe: 2, plaie: 3, rival
 // ce que la recherche ignore, pour nommer ce qui bouche
 const SANS_PLAIE = 1, SANS_RIVALE = 2;
 
-/** Les tableaux de travail (jamais l'état). `cellules`, `n`, `depart` : le chemin trouvé ; `cause`, `detail` : ce qui le bouche. */
+/** Les tableaux de travail (jamais l'état). `cellules`, `n`, `depart` : le chemin trouvé ; `cause`, `detail` : ce qui le bouche ; `ouvert` : les distances à l'épingle par le passage ouvert,
+ * `dOuvert` celle du corps. */
 export function installerCheminPoussee(monde) {
   const N = monde.N;
-  monde.travail.cheminPoussee = { couche: new Int16Array(N).fill(-1), file: new Int32Array(N), cellules: new Int32Array(CHEMIN_MAX), but: new Int32Array(1), n: 0, depart: -1, dCorps: LOIN, cause: 0, detail: 0 };
+  monde.travail.cheminPoussee = { couche: new Int16Array(N).fill(-1), file: new Int32Array(N), cellules: new Int32Array(CHEMIN_MAX), but: new Int32Array(1), ferme: new Uint8Array(N), ouvert: new Int32Array(N), n: 0, depart: -1, dCorps: LOIN, dOuvert: LOIN, cause: 0, detail: 0 };
 }
 
 // la cellule c ferme-t-elle le coin d'un pas de l'organisme `id` ?
@@ -137,25 +140,43 @@ export function tracerPoussee(monde, org, e, lab, max, gain, passage) {
   return chercher(monde, org, lab, max, gain, 0);
 }
 
+// (décision 197 b) Les distances à l'épingle `e` par le passage ouvert, dans W.ouvert, et celle du corps (étiquette `lab`), W.dOuvert (LOIN : fermé) : ni mur ni corps d'une
+// autre, l'épingle elle-même toujours ouverte (180-1).
+function mesurerPassage(monde, org, e, lab) {
+  const W = monde.travail.cheminPoussee, D = monde.travail.distances, F = W.ferme, mur = monde.mur, proprio = monde.proprio, id = org.id, liste = org.liste, c = e.y * monde.L + e.x;
+  let d = LOIN;
+  for (let i = 0; i < F.length; i++) { const p = proprio[i]; F[i] = mur[i] !== 0 || (p !== 0 && p !== id) ? 1 : 0; }
+  F[c] = 0; W.but[0] = c;
+  D.calculer(F, W.but, 1);
+  W.ouvert.set(D.de);
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (monde.tDelie[i] < 0 && (lab === 0 || monde.corps[i] === lab) && W.ouvert[i] < d) d = W.ouvert[i]; }
+  W.dOuvert = d;
+}
+// Le bout du chemin trouvé est-il plus près de l'épingle que le corps d'au moins `gain`, par ce passage ? Faux s'il est fermé.
+function avance(W, gain) { return W.dOuvert < LOIN && W.dOuvert - W.ouvert[W.cellules[W.n - 1]] >= gain; }
+
 /**
- * Juge une Poussée avant de la payer (182 b) : tracerPoussee, puis, sans chemin, ce qui le bouche dans `cause` (CAUSES_POUSSEE) et `detail` : le tic où la plaie se
- * referme, ou le numéro de la rivale. Rend le nombre de cellules du chemin.
+ * Juge une Poussée avant de la payer (182 b) : tracerPoussee, puis, sans chemin utile (`gain` par le passage ouvert, 197 b), ce qui le bouche dans `cause`
+ * (CAUSES_POUSSEE) et `detail` : le tic où la plaie se referme, ou le numéro de la rivale. Rend le nombre de cellules du chemin.
  */
 export function jugerChemin(monde, org, e, lab, max, gain, passage) {
   const W = monde.travail.cheminPoussee, C = CAUSES_POUSSEE, id = org.id;
   W.cause = 0; W.detail = 0;
   // (un passage plus court que `gain` se pousse en entier)
   const manquent = passage ? manque(monde, id, e) : 0, assez = manquent < 3 ? manquent : 3;
-  const essai = sans => (passage ? suivrePassage(monde, org, e, max, sans) >= assez && W.n > 0 : chercher(monde, org, lab, max, gain, sans) > 0);
+  // (un chemin qui passe outre les rivales n'a pas à gagner par le passage qu'elles laissent)
+  const essai = sans => (passage ? suivrePassage(monde, org, e, max, sans) >= assez && W.n > 0 : chercher(monde, org, lab, max, gain, sans) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));
+  if (!passage) mesurerPassage(monde, org, e, lab);
   const n = tracerPoussee(monde, org, e, lab, max, gain, passage);
-  if (n > 0 && n >= assez) return n;
+  if (n > 0 && n >= assez && (passage || avance(W, gain))) return n;
   if (passage) {
     if (manquent === 0) W.cause = C.deja;
     else if (W.depart < 0) W.cause = C.coupe;
   } else if (W.dCorps < gain) W.cause = C.deja;
   else {
-    const de = monde.travail.distances.de, liste = org.liste;
-    for (let a = 0; a < org.n; a++) { const i = liste[a]; if (monde.tDelie[i] >= 0 && de[i] < W.dCorps) W.cause = C.coupe; }
+    // (197 b) un reste coupé, plus près par ce passage ; du même côté d'une rivale que le corps, c'est elle qui bouche. Avant : plus près, murs seuls comptés
+    const liste = org.liste;
+    for (let a = 0; a < org.n; a++) { const i = liste[a]; if (monde.tDelie[i] >= 0 && W.ouvert[i] < W.dOuvert) W.cause = C.coupe; }
   }
   if (W.cause === 0) {
     if (essai(SANS_PLAIE)) { W.cause = C.plaie; W.detail = finDesPlaies(monde, W); }
@@ -171,8 +192,19 @@ function finDesPlaies(monde, W) {
   for (let k = 0; k < W.n; k++) { const c = monde.cicatrice[W.cellules[k]]; if (enPlaie(c, monde.tic) === 1) { const f = monde.tic + ((c - monde.tic) & 0xffff); if (f > fin) fin = f; } }
   return fin;
 }
-// la première rivale sur le chemin, ou à son contact
+// la première rivale sur le chemin, ou à son contact ; sinon, au-delà de son bout, la première sur le plus court chemin vers l'épingle, ou qui en ferme un coin
 function premiereRivale(monde, id, W) {
+  const de = monde.travail.distances.de;
   for (let k = 0; k < W.n; k++) { const j = W.cellules[k], p = monde.proprio[j], q = p !== 0 && p !== id ? p : autreAuContact(monde, id, j); if (q !== 0) return q; }
+  for (let i = W.cellules[W.n - 1]; de[i] > 0;) {
+    let v = 0;
+    while (v < 8 && (de[i + monde.voisin[v]] !== de[i] - (v < 4 ? PAS : DIAGONALE) || monde.mur[i + monde.pasX[v]] !== 0 || monde.mur[i + monde.pasY[v]] !== 0)) v++;
+    if (v === 8) return 0;
+    const j = i + monde.voisin[v], a = monde.proprio[j], b = monde.proprio[i + monde.pasX[v]], c = monde.proprio[i + monde.pasY[v]];
+    if (a !== 0 && a !== id) return a;
+    if (b !== 0 && b !== id) return b;
+    if (c !== 0 && c !== id) return c;
+    i = j;
+  }
   return 0;
 }

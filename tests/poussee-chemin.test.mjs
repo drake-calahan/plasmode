@@ -198,6 +198,9 @@ test('197 (b) : la cause reste la première vraie : une plaie qui se fermera sur
   const plaie = s => { for (let y = 1; y <= 38; y++) s.monde.cicatrice[ix(15, y)] = 90; return s; };
   refusee(plaie(scene({ x: 40, rival: mur3(30, 1, 34) })), 'plaie fraîche', 90, 'la plaie refermée, il avance');
   refusee(plaie(scene({ x: 30, rival: mur3(19, 1, 34) })), 'rivale devant', 2, 'la plaie refermée, elle bouche encore');
+  // un bras coupé ne se dit que s'il est devant, par ce passage : du même côté qu'elle, le relier ne mènerait nulle part ; de l'autre, si
+  const reste = xs => { const s = scene({ x: 30, rival: mur3(19, 1, 34) }); for (const x of xs) naitre(s.monde, s.a, ix(x, 20), 1); composerCorps(s.monde); for (const x of xs) s.monde.tDelie[ix(x, 20)] = 0; return s; };
+  refusee(reste([15, 16]), 'rivale devant', 2, 'un reste entre elle et le corps'); refusee(reste([26, 27]), 'bras coupé', 0, 'un reste derrière elle');
 });
 
 test('197 (b) et 182 (d) : une rivale n\'annonce pas une Poussée que ton corps bouche ; la même, le passage ouvert, si', () => {
