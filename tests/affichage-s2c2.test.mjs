@@ -42,10 +42,12 @@ function page(taille, plus = {}, etat = {}) {
 /** Tout ce que les deux toiles écrivent de mots posés : ceux du ressenti et ceux du J2, en boîtes centrées. */
 const motsPoses = p => [...p.scene.ressenti.etiquettes, ...p.mots.filter(m => m.l > 0)];
 
-test('164 (h) : « 3 S » d\'une Poussée ne s\'écrit plus sur « d\'abord », à la même épingle, aux trois tailles', () => {
-  for (const taille of TAILLES) for (const reste of [3, 20]) {
-    const p = page(taille, { s1: { ordres: [ordre({ dabord: 1 }), ordre({ servie: 0 })] }, j2: { poussees: [[1, 0, 3, reste, 340]] } }), ou = taille.join(' × ');
-    const pousse = p.mots.find(m => net(m.texte) === `${reste} S`); assert.ok(pousse, `${ou} : le reste de la Poussée est écrit`);
+// (Refondu à la décision 182 (c) du J3 : l'épingle dit ce que la Poussée a fait de son chemin, « 1 cellule sur 15 », champ 54 ; formes d'avant : le reste à verser, « 3 S » et « 20 S »)
+const chemin = (n, faites) => ({ cheminsPoussee: [[3, n, faites, 750, 750 * faites, 340]] });
+test('164 (h) : « 1 cellule sur 15 » d\'une Poussée ne s\'écrit plus sur « d\'abord », à la même épingle, aux trois tailles', () => {
+  for (const taille of TAILLES) for (const [n, faites, mot] of [[15, 1, '1 cellule sur 15'], [15, 12, '12 cellules sur 15']]) {
+    const p = page(taille, { s1: { ordres: [ordre({ dabord: 1 }), ordre({ servie: 0 })], ...chemin(n, faites) }, j2: { poussees: [[1, 0, 3, 5, 340]] } }), ou = taille.join(' × ');
+    const pousse = p.mots.find(m => net(m.texte) === mot); assert.ok(pousse, `${ou} : ce que la Poussée a fait est écrit`);
     const dit = p.scene.ressenti.etiquettes.filter(e => e.genre === 'service');
     assert.ok(dit.some(e => /d.abord/.test(e.texte)), `${ou} : « d'abord » se dit encore, à côté : ${JSON.stringify(dit.map(e => e.texte))}`);
     for (const e of p.scene.ressenti.etiquettes) assert.ok(!recouvre(e, pousse), `${ou} : « ${e.texte} » (${e.x}, ${e.y}) sur « ${pousse.texte} » (${pousse.x}, ${pousse.y})`);
@@ -54,8 +56,8 @@ test('164 (h) : « 3 S » d\'une Poussée ne s\'écrit plus sur « d\'abord », 
 
 test('164 (h) : la Poussée d\'une Route s\'écrit au-dessus du rang de son jalon, pas dessus', () => {
   for (const taille of TAILLES) {
-    const e = echelleEcran(...taille), p = page(taille, { epingles: [{ numero: 3, x: JALONS[0][0], y: JALONS[0][1], t0: 100, type: 4 }], s1: { ordres: [ordre({ o: 4, courant: 1, jalons: JALONS.slice(0, 2) })] }, j2: { poussees: [[1, 0, 3, 20, 340]] } });
-    const m = p.mots.find(q => net(q.texte) === '20 S'), q = versEcran(p.b.camera, JALONS[0][0] + 0.5, JALONS[0][1] + 0.5);
+    const e = echelleEcran(...taille), p = page(taille, { epingles: [{ numero: 3, x: JALONS[0][0], y: JALONS[0][1], t0: 100, type: 4 }], s1: { ordres: [ordre({ o: 4, courant: 1, jalons: JALONS.slice(0, 2) })], ...chemin(15, 2) }, j2: { poussees: [[1, 0, 3, 20, 340]] } });
+    const m = p.mots.find(q => net(q.texte) === '2 cellules sur 15'), q = versEcran(p.b.camera, JALONS[0][0] + 0.5, JALONS[0][1] + 0.5);
     assert.ok(m, taille.join(' × ')); assert.ok(m.y + m.h / 2 <= q.y - (21 + 11) * e + 1, `${taille.join(' × ')} : bas du mot ${m.y + m.h / 2}, sommet de la goutte ${q.y - 32 * e}`);
   }
 });

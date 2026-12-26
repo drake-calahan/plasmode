@@ -119,7 +119,7 @@ test('U1e (c) Le détour : la bulle Cœur repu se pose sur ton épingle, dit ce 
   Q.trame(w, 0, {});
   assert.equal(Q.bulle(), null);
   const l = A1.LIGNES_ACTE_I.find(x => x.id === 'detour.repu');
-  assert.equal(A1.texteLigne(l, {}), `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${A1.bouton('poussee')}] : elle y envoie 40 S.`);
+  assert.equal(A1.texteLigne(l, {}), `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${A1.bouton('poussee')}] : elle y pousse jusqu'à 15 cellules en 6 s.`);   // (refondu à la décision 182 (a) du J3 ; forme d'avant : « elle y envoie 40 S. »)
   for (const t of [b.texte, A1.texteLigne(l, {})]) conforme(t, 'repu');
 });
 

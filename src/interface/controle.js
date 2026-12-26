@@ -102,7 +102,7 @@ import {
   JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RELIER, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
-  OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON,
+  OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON, PP_APERCU, PP_LARGEUR, PP_DETAIL,
 } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
@@ -373,7 +373,7 @@ export function creerControle({
     if (croix !== null) { croix = { x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }; parCroix = true; }   // (161 e) Tab y mène la croix
   }
   // (décision 155 d) le refus que la commande aurait, dit tout de suite, sans rien soumettre ni lancer
-  function refuserIci(commande, raison) { refus = { commande, raison, tic: vue.tic }; message = null; causeDite = false; version++; return false; }
+  function refuserIci(commande, raison, detail = 0) { refus = { commande, raison, detail, tic: vue.tic }; message = null; causeDite = false; version++; return false; }
   // (163 e ; 160 a, contre-s1-2c1.md m1) les Appels que la trame ne montre pas encore en épingle : avec eux, un Appel posé n'est plus seul
   const autresAppels = () => appelsEnRoute(vue, attendus) + appelsDus.length;
   function mettreDabord(numero) {
@@ -1567,7 +1567,7 @@ export function creerControle({
       // (S1, § 2.15 et § 3.2 ; 151 g, 153 d) toute raison d'un refus du joueur est annoncée : celles qui ne portent pas
       // l'organisme, quand elles répondent à une commande que ce contrôle vient de soumettre (FENETRE_REFUS tics)
       if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {
-        refus = { commande: a1, raison, tic: v.tic, ...causeRelier(a1, raison, a3) }; message = null;
+        refus = { commande: a1, raison, detail: raison === RAISONS.plaieFraiche || raison === RAISONS.rivaleDevant ? a3 : 0, tic: v.tic, ...causeRelier(a1, raison, a3) }; message = null;
         if (a1 === COMMANDES.regler) reglages = null;
         rearmer(a1, raison);
         continue;
@@ -1587,7 +1587,8 @@ export function creerControle({
     const A = v.apercuActe;
     if (fantome === null || A === undefined || A[AA_RAISON] === 0 || A[AA_CODE] !== COMMANDES[fantome.type] || !APERCUS_ACTE_I.has(fantome.type) || (fantome.type === 'traiter' && fantome.acte !== 'devorer' && fantome.acte !== 'epargner')) return;
     fantome = null; annulerFantome();
-    refuserIci(A[AA_CODE], A[AA_RAISON]); rearmer(A[AA_CODE], A[AA_RAISON]);
+    // (182 b) une Poussée dont le chemin est bouché : le champ 54 porte le détail de sa raison
+    refuserIci(A[AA_CODE], A[AA_RAISON], A[AA_CODE] === COMMANDES.pousser ? v.cheminsPoussee[PP_APERCU * PP_LARGEUR + PP_DETAIL] : 0); rearmer(A[AA_CODE], A[AA_RAISON]);
   }
   function trameJ2(v) {
     verrousDuTic(v);

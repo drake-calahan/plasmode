@@ -91,7 +91,8 @@ test('V1 (b) : le champ 47 « Voies de la rivale », Int32 × 4, après le champ
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.length, 48); »
     // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(d.champs.length, 50); »
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(d.champs.length, 51); »
-    assert.equal(d.champs.length, 53);
+    // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(d.champs.length, 53); »
+    assert.equal(d.champs.length, 54);
     assert.equal(c.numero, 47); assert.equal(c.nom, 'voies'); assert.equal(c.titre, 'Voies de la rivale');
     assert.equal(c.decalage, 78 * N + 17432, 'à la place de la fin de la trame d\'avant');
     assert.deepEqual({ type: d.parties.voies.type, lignes: d.parties.voies.lignes, largeur: d.parties.voies.largeur }, { type: 'Int32', lignes: 1, largeur: 4 });
@@ -99,7 +100,8 @@ test('V1 (b) : le champ 47 « Voies de la rivale », Int32 × 4, après le champ
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 17856); assert.equal(F.tailleTrame(W, H), 78 * N + 17856); »
     // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 18080); assert.equal(F.tailleTrame(W, H), 78 * N + 18080); »
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 78 * N + 18104); assert.equal(F.tailleTrame(W, H), 78 * N + 18104); »
-    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 79 * N + 18248); assert.equal(F.tailleTrame(W, H), 79 * N + 18248);
+    // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 79 * N + 18248); assert.equal(F.tailleTrame(W, H), 79 * N + 18248); »
+    assert.equal(c.decalage + c.longueur, 78 * N + 17448); assert.equal(d.taille, 79 * N + 18488); assert.equal(F.tailleTrame(W, H), 79 * N + 18488);
   }
   assert.deepEqual([F.VO_PRESSION, F.VO_PAS, F.VO_RESTE, F.VO_SIEGE, F.VO_LARGEUR], [0, 1, 2, 3, 4]);
   assert.deepEqual([F.VO_BRECHE, F.VO_ASSIEGEE], [1, 2]);

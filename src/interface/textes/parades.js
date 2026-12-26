@@ -2,6 +2,8 @@
 // rien) : ce que son geste fait, puis la parade du moment, celle que tes Appels libres permettent. Chaque phrase est une règle ou une mesure :
 // - la coupe (tools/sondes/parades-164.mjs, Premier contact) prend 3 à 13 cellules ; ce qu'elle détache se recolle seul ; elle n'a lieu que si
 //   un de ses bouts est à 2 cellules d'une cellule d'elle ou sur son territoire (rivale.js, « hors territoire ») ;
+// - (lot T2b-1a) une Poussée fait son chemin et n'engraisse plus le corps : elle ne renforce rien au contact, et ne va pas vers un pont que tu tiens ; mesurée, elle
+//   sauvait le pont 0 ou 1 fois sur dix, la Morsure aucune, le second chemin sept (docs/v2/j3/parade-raid.md) ;
 // - une Morsure n'agit que là où deux corps se touchent (contact.js, demandeContact), la sienne comme la tienne.
 import { GENRES_INTENTION } from '../lecteur-trame.js';
 
@@ -11,8 +13,8 @@ const PARADES = Object.freeze({
   [G.coupeEtrangere]: [[PREND, 'Pour la parer : tranche son bras près d\'ici. Si elle ne touche plus cet endroit, sa coupe n\'a pas lieu.'],
     [PREND, 'Aucun Appel libre pour trancher son bras : laisse-la faire, ton corps se referme seul.']],
   [G.morsure]: [[TOUCHE, 'Pour la parer : tranche le bras qui te touche.'], [TOUCHE, 'Pour la parer, il te faut un Appel libre : lève une épingle, puis tranche le bras qui te touche.']],
-  [G.poussee]: [['Son corps va pousser plus vite vers cette épingle.', 'Là où vous vous touchez, une Poussée ou une Morsure à toi renforce tes cellules.']],
-  [G.raid]: [['Un second chemin te garde la colonie. Sinon, une Poussée vers le pont, puis une Morsure sur elle.']],
+  [G.poussee]: [['Son corps va pousser plus vite vers cette épingle.', 'Là où vous vous touchez, une Morsure à toi renforce tes cellules.']],
+  [G.raid]: [['Elle coupera ce pont. Un second chemin te garde la colonie.']],
   [G.sort]: [['Elle va décider du sort de ton cœur : écarte-la de lui avant la fin du compte.']],
   [G.retracter]: [['Elle reprend une de ses formes : la place sera libre.']],
   [G.cran]: [['Elle change d\'allure.']],

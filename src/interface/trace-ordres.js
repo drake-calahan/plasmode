@@ -10,8 +10,10 @@ import { caseDe, pointsDe } from './ordres.js';
 import { cheminRelier } from './relier.js';
 import { insecable } from './textes/typographie.js';
 import { bulleJalonRefuse, BULLES } from './textes/ordres.js';
+import { bullePoussee } from './textes/ressenti.js';
 import { tronquer } from './garde.js';
-import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON } from './lecteur-trame.js';
+import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON,
+  PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON } from './selection.js';
 
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
@@ -28,7 +30,7 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, jalons: [], chemins: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      o: { echelle: 1, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
       disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
       eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5 },
@@ -80,6 +82,15 @@ function poserPassage(t, vue, camera, r, b) {
     const de = k; while (k < n && vue.proprio[c[k]] === JOUEUR) k++;
     poserChemin(t, camera, vue.W, c, ouvert ? 'ouvert' : 'pousse', de, k);
   }
+}
+// (182 c) Le chemin d'une Poussée, une marque par cellule : la ligne r du champ 54, l'aperçu ou la Poussée en cours, dont les cellules nées sont pleines
+function poserPoussee(t, vue, camera, r) {
+  const T = vue.cheminsPoussee, b = r * PP_LARGEUR, n = T[b + PP_N], p = t.p, W = vue.W;
+  if (n === 0) return;
+  const c = t.poussees[r]; t.o.poussees[t.nPoussees++] = c;
+  c.n = n; c.faites = T[b + PP_FAITES]; c.genre = r === PP_APERCU ? 'apercu' : 'cours'; c.cote = camera.echelle;
+  for (let k = 0; k < n; k++) { const i = T[b + PP_PREMIER + k], x = i % W; centreDans(camera, x, (i - x) / W, p); c.xs[k] = p.x; c.ys[k] = p.y; }
+  tronquer(c.xs, n); tronquer(c.ys, n);
 }
 const marquee = (M, W, H, x, y) => x >= 0 && y >= 0 && x < W && y < H && M[y * W + x] === 1;
 // (161 b) Les cellules où l'ordre `nom` peut aller : leurs bandes (trois nombres : y, x de début, x de fin exclue) et leurs bords (quatre : les deux
@@ -180,14 +191,14 @@ function sousPanneau(B, Q) {
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
  * chemin : 'esquisse', 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
- * encore) ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
+ * encore) ; (182 c) `poussees: [{ n, faites, genre, cote, xs, ys }]`, le chemin d'une Poussée par ses cellules, 'apercu' ou 'cours' ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
  * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). Repris de `sortie`.
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
   const p = t.p, v = etat.visee ?? null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null, W = vue.W;
-  t.nJalons = 0; t.nChemins = 0;
+  t.nJalons = 0; t.nChemins = 0; t.nPoussees = 0;
   // les Routes posées : le chemin du corps au dernier jalon par ceux qui restent
   const E = vue.epingles, R = vue.ordres;
   if (R !== undefined) for (let r = 0; r < EP_LIGNES; r++) {
@@ -226,7 +237,8 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus);
   }
   if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null);
-  tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins);
+  if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);
+  tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
   o.demande = null;
   if (q !== null && !Array.isArray(q.jalons)) { centreDans(camera, q.x, q.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
   // (161 b) les cellules où le Cœur armé peut aller, ou celui dont la feuille attend la destination ([Déplacer le cœur])
@@ -254,6 +266,13 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     const i = P[AA_CIBLE], x = i % W; centreDans(camera, x, (i - x) / W, p);
     o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
     poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
+  }
+  // (182 c) le prix du chemin de l'aperçu, au bout du chemin
+  const A1 = PP_APERCU * PP_LARGEUR, T = vue.cheminsPoussee;
+  if (v === null && T !== undefined && T[A1 + PP_N] > 0) {
+    const n = T[A1 + PP_N], q1 = t.prix, i = T[A1 + PP_PREMIER + n - 1], x = i % W; centreDans(camera, x, (i - x) / W, p);
+    if (q1.n !== n || q1.prix !== T[A1 + PP_PRIX]) { q1.n = n; q1.prix = T[A1 + PP_PRIX]; q1.texte = bullePoussee(n, n * q1.prix / 1000); }
+    poserBulle(t.bulle, t, q1.texte, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
   }
   return o;
 }
@@ -297,6 +316,7 @@ export function tracerOrdres(ctx, o, e) {
     ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
   }
   ctx.setLineDash(PLEIN);
+  for (let k = 0; k < o.poussees.length; k++) tracerPoussee(ctx, o.poussees[k], L);
   if (o.disque !== null) {
     const d = o.disque;
     ctx.fillStyle = COULEURS.voile; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TOUR); ctx.fill();
@@ -304,6 +324,14 @@ export function tracerOrdres(ctx, o, e) {
   }
   if (o.trait !== null) for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.refus; ctx.lineWidth = L[k === 0 ? E6 : E2_5]; ctx.beginPath(); ctx.moveTo(o.trait.x0, o.trait.y0); ctx.lineTo(o.trait.x1, o.trait.y1); ctx.stroke(); }
 }
+// (182 c) une marque ronde par cellule du chemin d'une Poussée, sur un fond sombre : pleine quand la cellule est née, creuse tant qu'elle est à venir
+function tracerPoussee(ctx, c, L) {
+  const r = Math.max(3, px(0.36 * c.cote)) | 0;
+  ctx.fillStyle = COULEURS.noir; ronds(ctx, c, 0, c.n, r + 2); ctx.fill();
+  ctx.strokeStyle = COULEURS.ordre; ctx.lineWidth = L[E1_5]; ronds(ctx, c, c.faites, c.n, r); ctx.stroke();
+  if (c.faites > 0) { ctx.fillStyle = COULEURS.ordre; ronds(ctx, c, 0, c.faites, r); ctx.fill(); }
+}
+function ronds(ctx, c, de, a, r) { ctx.beginPath(); for (let k = de; k < a; k++) { ctx.moveTo(c.xs[k] + r, c.ys[k]); ctx.arc(c.xs[k], c.ys[k], r, 0, TOUR); } }
 /** Trace les jalons et la cible en question, après le cœur (lentilles.js) : leur numéro se lit même contre lui ; `police` et `grasse` : celles de la toile. */
 export function tracerJalons(ctx, o, e, police, grasse) {
   const M = mesuresDe(e);

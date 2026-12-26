@@ -9,12 +9,13 @@
 //   qu'il peut : l'aperçu montre une ligne, pas un zigzag.
 // - Le chemin d'un Relier est son passage (relier.js), depuis son bout relié.
 // Sans allocation : des tableaux de travail, remis à −1 après chaque recherche.
+import { PP_CELLULES } from './trame-format.js';
 import { LOIN } from './distances.js';
 import { enPlaie } from './coupe.js';
 import { arcsAzur, touchePlusieursCorps, SOUCHE_AZUR } from './rivales/azur.js';
 
 /** Le plus de cellules d'un chemin (celui du Trésor gonflé, evolution/greffes.js : 60 S au lieu de 40, soit 22 cellules au lieu de 15). */
-export const CHEMIN_MAX = 22;
+export const CHEMIN_MAX = PP_CELLULES;
 /** Ce qui bouche le chemin, dans l'ordre où le refus le dit (182 b) ; 0 : il est ouvert. */
 export const CAUSES_POUSSEE = Object.freeze({ deja: 1, coupe: 2, plaie: 3, rivale: 4, mur: 5 });
 // ce que la recherche ignore, pour nommer ce qui bouche

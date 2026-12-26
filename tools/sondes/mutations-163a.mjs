@@ -47,7 +47,8 @@ const MUTATIONS = [
   ['D2', 'le panneau Économie oublié', HU, ':is(.objectif, .menace, .economie, .legende,', ':is(.objectif, .menace, .legende,', lame],
   ['E1', '« D\'abord » offert sur un Appel seul', OF, 'return n + autres > 1 ? 0 : REFUS_ECRAN.seul;', 'return 0;', lame],
   ['E2', 'une Morsure compte pour un Appel', OF, '!== VIDE && attire(vue, r * EP_LARGEUR)) n++;', '!== VIDE) n++;', lame],
-  ['E3', 'le prix de la Poussée sans le Trésor', OF, 's: Math.round(Math.min(POUSSEE_MAX, t))', 's: POUSSEE_MAX', lame],
+  // (décision 182 a : la feuille dit les cellules que le Trésor paie ; forme d'avant de E3, « s: Math.round(Math.min(POUSSEE_MAX, t)) » devenu « s: POUSSEE_MAX »)
+  ['E3', 'le prix de la Poussée sans le Trésor', OF, 'Math.min(POUSSEE_CELLULES, Math.floor(C[paie + CO_TRESOR] / PRIX_CELLULE + 1e-6))', 'POUSSEE_CELLULES', lame],
   ['E4', 'le prix pris au premier cœur', OF, 'if (d < dMin) { dMin = d; paie = c; }', '', lame],
 ];
 

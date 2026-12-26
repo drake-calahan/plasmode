@@ -28,13 +28,14 @@ import { fluxOuvert } from './coeur.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 import { tracerPoussee, jugerChemin, directionLibre, CHEMIN_MAX } from './chemin-poussee.js';
+import { POUSSEE_CADENCE, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PP_EPINGLE, PP_N, PP_FAITES, PP_PRIX, PP_PAYE, PP_FIN, PP_PREMIER, PP_LARGEUR } from './trame-format.js';
 
 /**
  * Les nombres de la règle : `quantite`, la place `poussee` d'un jeu sauvage (alleles.js), à laquelle répondent `cellules` ; durée (tics), facteur de gd, trésor
  * au moins ; (décision 182 a et b) `cadence`, les tics d'une cellule à la suivante, `cellules` au plus, `gain` en unités de chanfrein (trois cellules droites) et
  * `cellulesMin`, ce qu'il faut pouvoir payer.
  */
-export const POUSSEE = Object.freeze({ quantite: 40, duree: 60, facteur: 3, tresorMin: 1, cadence: 4, cellules: 15, gain: 15, cellulesMin: 3 });
+export const POUSSEE = Object.freeze({ quantite: 40, duree: 60, facteur: 3, tresorMin: 1, cadence: POUSSEE_CADENCE, cellules: POUSSEE_CELLULES, gain: PAS * POUSSEE_CELLULES_MIN, cellulesMin: POUSSEE_CELLULES_MIN });
 /** Les raisons du refus (commandes.js, RAISONS), à l'indice de la cause (CAUSES_POUSSEE). */
 const RAISONS_CHEMIN = ['', 'bras déjà là', 'bras coupé', 'plaie fraîche', 'rivale devant', 'mur devant'];
 
@@ -189,6 +190,21 @@ function faireCellule(monde, org, p) {
   if (m > 0) chantier[i] = prix;
   org.etatJ2.accusFlux.depense += m * fluxOuvert(monde);
   monde.front[i] = 1; monde.bdir[i] = d; monde.dirige[i] = 1;
+}
+
+/**
+ * Écrit dans `t`, à partir de `b`, le chemin de la Poussée en cours de l'organisme o (champ 54, PP_* de trame-format.js) ; des 0 sans elle. La trame l'écrit pour le
+ * joueur, l'aperçu pour la jumelle où sa commande vient de jouer : le même calcul que la règle, puisque c'est sa ligne.
+ */
+export function ecrireChemin(monde, o, t, b) {
+  for (let c = 0; c < PP_LARGEUR; c++) t[b + c] = 0;
+  const p = poussee(monde, o);
+  if (p === null || p.but < 0 || p.n === 0) return;
+  let f = p.faites;
+  while (f < p.n && monde.proprio[p.chemin[f]] === o) f++;   // (la ligne ne compte la cellule d'un pas qu'au pas suivant)
+  t[b + PP_EPINGLE] = p.epingle; t[b + PP_N] = p.n; t[b + PP_FAITES] = f; t[b + PP_FIN] = p.fin;
+  t[b + PP_PRIX] = Math.round(1000 * prixCellule(monde.organismes[o])); t[b + PP_PAYE] = Math.round(1000 * p.paye);
+  for (let k = 0; k < p.n; k++) t[b + PP_PREMIER + k] = p.chemin[k];
 }
 
 /**

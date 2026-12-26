@@ -11,7 +11,7 @@ import { modeleHud, disposition, texteFantome } from '../src/interface/hud.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { ordresDans, tracerOrdres } from '../src/interface/trace-ordres.js';
-import { coutDePoussee, refusPoussee } from '../src/interface/offre.js';
+import { cellulesDePoussee, refusPoussee } from '../src/interface/offre.js';
 import { texteRefus, coutPoussee } from '../src/interface/textes/ressenti.js';
 import { finir } from './aides/duel.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
@@ -67,12 +67,12 @@ test('182 (c) : l\'aperçu montre le chemin que la règle prend ; pendant la Pou
     avancerPartie(s.P, 1, { auDela: true });
     const l = vueDe(s, v => ligneLue(v, 0));
     if (t === 0) { assert.deepEqual(l.cellules, vu.apercu.cellules, 'le chemin de l\'aperçu'); assert.deepEqual([l.epingle, l.fin, l.prix], [s.epingle, T0 + 60, prix]); }
-    if (t < 60) {
+    if (t < 59) {
       assert.ok(l.n > 0 && l.faites >= dernier, `tic ${t}`); dernier = l.faites;
-      l.cellules.slice(0, l.faites).forEach(i => assert.ok(M.proprio[i] === 1 || t > 0)); if (l.faites === l.n) plein = true;
+      if (l.faites < l.n) assert.notEqual(M.proprio[l.cellules[l.faites]], 1, `tic ${t} : la suivante n'est pas née`); else plein = true;
       assert.ok(l.paye <= prix * l.faites, `tic ${t} : payé ${l.paye}, ${l.faites} cellules`);
     }
-    if (t >= 60) assert.deepEqual(l, VIDE, `tic ${t} : la Poussée est finie`);
+    else assert.deepEqual(l, VIDE, `tic ${t} : la Poussée est finie`);
   }
   assert.ok(plein, 'le chemin s\'est rempli');
 });
@@ -96,10 +96,11 @@ test('182 (b) : un aperçu refusé porte sa raison et ce qu\'il faut savoir d\'e
 // ---------------------------------------------------------------- l'écran : le chemin, son prix, le refus
 
 const mesurer = t => 7 * t.length, SANS = { jalons: [], attendus: [] };
-/** Les appels d'une toile : les cercles tracés, pleins ou creux. */
+/** Les cercles tracés sur une toile, chacun `[plein ou creux, sa couleur, x, y]`. */
 function toile() {
-  const ronds = []; let arcs = 0;
-  const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'arc' ? (x, y, r) => { arcs++; o.dernier = [Math.round(x), Math.round(y), r]; } : k === 'fill' ? () => { if (arcs > 0) ronds.push(['plein', ...o.dernier]); arcs = 0; } : k === 'stroke' ? () => { if (arcs > 0) ronds.push(['creux', ...o.dernier]); arcs = 0; } : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const ronds = [], style = {}; let arcs = [];
+  const finir = (genre, cle) => () => { for (const a of arcs) ronds.push([genre, style[cle], ...a]); };
+  const ctx = new Proxy({ beginPath: () => { arcs = []; }, arc: (x, y) => { arcs.push([Math.round(x), Math.round(y)]); }, fill: finir('plein', 'fillStyle'), stroke: finir('creux', 'strokeStyle') }, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { style[k] = v; return true; } });
   return { ctx, ronds };
 }
 
@@ -113,7 +114,11 @@ test('182 (c) : la carte dessine le chemin de l\'aperçu, une marque par cellule
   assert.deepEqual(cours.poussees.map(p => [p.n, p.faites, p.genre]), [[8, 3, 'cours']]); assert.equal(cours.bulle, null);
   assert.deepEqual(ordresDans({}, lire(), SANS, cam, mesurer).poussees, [], 'sans Poussée, rien');
   assert.deepEqual(ordresDans({}, poser(lire(), 1, { raison: R.murDevant }), { ...SANS, fantome: { type: 'pousser', epingle: 3 } }, cam, mesurer).poussees, [], 'un refus n\'a pas de chemin');
-  for (const [o, pleins] of [[apercu, 0], [cours, 3]]) { const t = toile(); tracerOrdres(t.ctx, o, 1); const vus = new Set(t.ronds.map(r => r.slice(1, 3).join())); assert.equal(vus.size, 8, 'une marque par cellule'); const p = new Set(t.ronds.filter(r => r[0] === 'plein' && r[3] > 3).map(r => r.slice(1, 3).join())); assert.equal(p.size, pleins, `${o.poussees[0].genre} : ${p.size} pleines`); }
+  for (const [o, pleins] of [[apercu, 0], [cours, 3]]) {
+    const t = toile(); tracerOrdres(t.ctx, o, 1);
+    const de = genre => t.ronds.filter(r => r[0] === genre && r[1] === '#ffd27a').map(r => r.slice(2));
+    assert.deepEqual([de('plein'), de('creux')], [DROIT.slice(0, pleins).map(ici), DROIT.slice(pleins).map(ici)], o.poussees[0].genre);
+  }
 });
 
 test('182 (c) : le devis dit le prix réel, ses cellules et le temps qu\'elles prennent', () => {
@@ -124,13 +129,23 @@ test('182 (c) : le devis dit le prix réel, ses cellules et le temps qu\'elles p
 });
 
 test('182 (a) : la feuille dit le prix d\'une cellule et combien le Trésor en paie ; sous trois cellules, [Poussée] est grise', () => {
-  const cout = tresor => coutDePoussee(lire({ coeurs: [{ ...COEUR, tresor: [tresor, 0, 0] }] }), 3), dit = tresor => net(coutPoussee(cout(tresor)));
+  const cout = tresor => cellulesDePoussee(lire({ coeurs: [{ ...COEUR, tresor: [tresor, 0, 0] }] }), 3), dit = tresor => net(coutPoussee(cout(tresor)));
   assert.deepEqual([cout(40), cout(5)], [15, 6]);
   assert.equal(dit(40), 'Poussée : 0,75 S la cellule, 15 cellules au plus.'); assert.equal(dit(5), 'Poussée : 0,75 S la cellule, ton Trésor en paie 6.');
   for (const t of [dit(40), dit(5)]) conforme(t);
   const refus = (tresor, seuil) => refusPoussee(lire({ coeurs: [{ ...COEUR, tresor: [tresor, 0, 0] }] }), 3, seuil);
   assert.deepEqual([refus(5, 5), refus(4.9, 5), refus(2.2, 1), refus(2.25, 1)], [0, R.tresorVide, R.tresorVide, 0], 'à l\'acte II, le seuil du lieu est 1 S : trois cellules en demandent 2,25');
   assert.match(net(texteRefus(pousser, R.tresorVide, 1)), /il faut 3 S/);
+});
+
+test('182 (b) et 155 (d) : quand ton bras est déjà à l\'épingle, [Poussée] est grise et dit pourquoi ; deux pas au plus, jamais à travers un mur, jamais pour un reste coupé', () => {
+  const refus = (x, y, o = {}, agir = () => {}) => { const v = lire({ epingles: [{ ...APPEL, x, y }], ...o }); agir(v); return refusPoussee(v, 3, 5); };
+  // la tête du bras est en (66, 52)
+  assert.deepEqual([[66, 52], [67, 53], [68, 52], [68, 54], [68, 50]].map(([x, y]) => refus(x, y)), Array(5).fill(R.brasDejaLa));
+  assert.deepEqual([[69, 52], [69, 54], [68, 55]].map(([x, y]) => refus(x, y)), [0, 0, 0], 'trois cellules à faire');
+  const mur = v => { for (let y = 49; y <= 55; y++) v.proprio[y * W + 67] = F.PROPRIO_MUR; }; assert.equal(refus(68, 52, {}, mur), 0, 'un mur entre les deux');
+  const reste = v => { for (let x = 55; x <= 66; x++) v.cellules[F.CE_LARGEUR * (52 * W + x) + F.CE_SAT] = F.SAT_LAMBEAU; }; assert.equal(refus(68, 52, {}, reste), 0, 'ces cellules ne tiennent plus au cœur : l\'aperçu dira de les relier');
+  const t = net(texteRefus(pousser, R.brasDejaLa)); assert.equal(t, 'Elle n\'y poussera rien : ton bras y est déjà. Vise plus loin.');
 });
 
 test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et quoi faire ; une plaie compte son temps, une rivale a son nom', () => {

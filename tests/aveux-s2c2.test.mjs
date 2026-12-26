@@ -26,7 +26,8 @@ import { CORPS, AZUR } from './aides/ordres-s2c1.mjs';
 const lire = chemin => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'));
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], net = t => (t ?? '').replaceAll('\u00a0', ' ');
 const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
-const TIENT = 'Elle tient ici : ajoute une Poussée', { disposition, modeleHud, texteFantome, CELLULE_PRISE = NaN } = HUD;
+// (refondu à la décision 182 (a) du J3, lot T2b-1a : la Poussée fait son chemin, elle n'aide plus une Morsure ; forme d'avant : « Elle tient ici : ajoute une Poussée »)
+const TIENT = 'Elle tient ici : mords un bras plus fin', { disposition, modeleHud, texteFantome, CELLULE_PRISE = NaN } = HUD;
 
 // ---------------------------------------------------------------- 168 (c)
 

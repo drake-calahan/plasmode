@@ -1,7 +1,7 @@
 // PLASMODE v2 — les textes du ressenti (sprint S1, lot S1-1d ; docs/v2/s1/SPEC.md § 3.2 à § 3.4 ; décisions 152 et 153 d, e).
 // Chaque texte dit ce qui s'est passé, pourquoi, et comment réparer (audit A2 ; design:ux-copy), sans mot du code
 // (critère S1-07). Données et fonctions pures ; aucun accès au navigateur. Voix : l'instinct (tu).
-import { RAISONS, COMMANDES, GENRES_INTENTION, TYPES_EPINGLE, TYPE_MORSURE } from '../lecteur-trame.js';
+import { RAISONS, COMMANDES, GENRES_INTENTION, TYPES_EPINGLE, TYPE_MORSURE, PRIX_CELLULE, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN } from '../lecteur-trame.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
 import { nomSouche, deSouche, CRAN_EN_COURS } from './acte1.js';
@@ -91,7 +91,8 @@ export const morsurePasPrise = raison => raison > REFUS_ECRAN.pasPrise && raison
 // (Décision 172 c) le bras d'une Morsure n'est un conseil que si l'une d'elles a pris
 const TROP_LOIN = 'Trop loin pour couper : passe à 2 cellules de ton corps', TROP_LOIN_DU_CORPS = `${TROP_LOIN}.`;
 // (contre-s1-1d.md, m1) le seuil est celui du lieu : 5 S à l'acte I, 1 S à Carmin et au Dédale (poussee.js, tresorMinPoussee)
-const tresorBas = seuil => `Trésor trop bas : il faut ${seuil} S dans ce cœur pour pousser.`;
+// (182 a, lot T2b-1a) et de quoi payer trois cellules partout : 3 S au Dédale et à Carmin
+const tresorBas = seuil => `Trésor trop bas : il faut ${Math.ceil(Math.max(seuil, POUSSEE_CELLULES_MIN * PRIX_CELLULE))} S dans ce cœur pour pousser.`;
 // (décision 154 f) un Appel dont la cible est déjà couverte
 const DEJA_LA = 'Ton corps y est déjà : vise un endroit qu\'il n\'a pas atteint.';
 const PASSAGE_PLEIN = I('Ce passage est déjà ouvert et plein, rien n\'y pousserait.');   // (165 ; 186 f) la Poussée et [D'abord] sur un Relier
@@ -130,9 +131,10 @@ gele(REMEDES);
  * Le refus `raison` de la commande `commande` (codes du champ 17), en mots : la cause et le remède. Sans texte écrit pour ce
  * couple, celui de textes/acte2.js (« Refus : … »). `seuilPoussee` : le trésor S qu'il faut pour pousser dans ce lieu (page.js) ; `bras` : une de tes
  * Morsures a pris (offre.js, brasDeMorsure), son bras est un second endroit où couper ; `relier` : la cause d'un Relier refusé ({ cause, cellules },
- * champ 17, a3), que ses deux raisons ne portent pas seules (158 d).
+ * champ 17, a3), que ses deux raisons ne portent pas seules (158 d) ; `quoi` : `{ detail, tic, souche }` d'une Poussée dont le chemin est bouché (182 b).
  */
-export const texteRefus = (commande, raison, seuilPoussee = 5, bras = true, relier = null) => relier !== null ? `${texteRelierRefuse(relier.cause, relier.cellules)}.`
+export const texteRefus = (commande, raison, seuilPoussee = 5, bras = true, relier = null, quoi = null) => relier !== null ? `${texteRelierRefuse(relier.cause, relier.cellules)}.`
+  : commande === C.pousser && CHEMIN_BOUCHE[raison] !== undefined ? texteChemin(raison, quoi)
   : commande === C.pousser && raison === R.tresorVide ? tresorBas(seuilPoussee)
     : commande === C.couper && raison === R.horsTerritoire && !bras ? TROP_LOIN_DU_CORPS : REMEDES[commande]?.[raison] ?? REMEDES['*'][raison] ?? annonceRefus(raison);
 /** (décision 160 b) Ce que la ligne d'une coupe refusée ajoute quand la Lame est armée, et seulement alors (contrôle, `lame`). */
@@ -142,12 +144,17 @@ export const texteCoupeRefusee = (raison, armee, bras = true) => { const t = tex
 /** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son Appel revient en 1 pouls. » */
 export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
 
-/** (décision 163 e) Ce que la Poussée prendra au Trésor du cœur, à cet instant : `s` S, `tout` quand il n'en restera rien. */
-export const coutPoussee = (s, tout) => `Poussée : coûte ${s} S${tout ? ', tout le Trésor de ton cœur' : ''}.`;
+/**
+ * (Décisions 163 e et 182 a) Ce que coûte une Poussée, avant l'aperçu qui dit son chemin : le prix d'une cellule, et combien le Trésor du cœur en paie, `n` ; quinze, la
+ * règle n'en fait pas plus. Forme d'avant : « Poussée : coûte 15 S, tout le Trésor de ton cœur. », quand elle versait jusqu'à 40 S au cœur.
+ */
+export const coutPoussee = n => `Poussée : ${String(PRIX_CELLULE).replace('.', ',')} S la cellule, ${n < POUSSEE_CELLULES ? `ton Trésor en paie ${n}` : `${n} cellules au plus`}.`;
+/** (Décision 182 c) Au bout du chemin que l'aperçu dessine : ses cellules et leur prix. */
+export const bullePoussee = (n, s) => I(`${n} cellules, ${Math.round(s)} S`);
 
 /** Tous les textes de geste et de refus (essai S1-07). */
 export function tousLesTextesDeGeste() {
-  const t = [...Object.values(MESSAGES_GESTE), coutPoussee(15, true), coutPoussee(40, false)];
+  const t = [...Object.values(MESSAGES_GESTE), coutPoussee(6), coutPoussee(15), bullePoussee(8, 6)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
   t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), TROP_LOIN_DU_CORPS);
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
@@ -276,12 +283,19 @@ const REMEDES_ARRET = Object.freeze({
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
 export const phraseArret = (arret, tic, souche) => `${majuscule(motArret(arret, tic, souche))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause]}`;
 /**
- * (Décision 190 d) Ce que l'aperçu d'une Poussée dit, en rouge, quand son bras est arrêté (POUSSEE_VAINE, arret.js). « Elle n'y poussera rien » pour toute cause, écrivait la
- * décision. Mesuré (tools/sondes/poussee-190.mjs) : vrai d'une plaie, tant qu'elle dure ; vers un bras coupé ou barré, une Poussée sur sept gagne une cellule de plus.
+ * (Décision 182 b, lot T2b-1a) Une Poussée dont le chemin est bouché ne part pas, et ne coûte rien : ce qui le bouche, dans les mots de 190 (d), puis quoi faire. `quoi` : le tic où
+ * la plaie se referme, ou la souche de la rivale. Forme d'avant, à l'aperçu d'une Poussée qui partait quand même : « Elle n'y poussera rien » d'une plaie, « sans doute rien » du reste.
  */
-export function alertePoussee(arret, tic, souche) {
-  const plaie = arret.cause === 'plaie', court = plaie && arret.fin - tic < 60;   // une Poussée dure un pouls (poussee.js)
-  return `Elle n'y poussera ${plaie ? 'rien' : 'sans doute rien'}${court ? ' d\'abord' : ''} : ${motArret(arret, tic, souche)}`;
+const CHEMIN_BOUCHE = Object.freeze({
+  [R.brasDejaLa]: { mot: () => 'ton bras y est déjà', remede: 'Vise plus loin.' },
+  [R.brasCoupe]: { cause: 'coupe', remede: 'Relie-le d\'abord.' },
+  [R.plaieFraiche]: { cause: 'plaie', remede: 'Attends, ou appelle d\'un autre côté.' },
+  [R.rivaleDevant]: { cause: 'rivale', remede: 'Mords-la ou coupe-la.' },
+  [R.murDevant]: { cause: 'mur', remede: REMEDES_ARRET.mur },
+});
+function texteChemin(raison, quoi) {
+  const { mot, cause, remede } = CHEMIN_BOUCHE[raison];
+  return `Elle n'y poussera rien : ${mot ? mot() : motArret({ cause, fin: quoi?.detail ?? 0 }, quoi?.tic ?? 0, quoi?.souche ?? 0)}. ${remede}`;
 }
 /** Au carnet, une fois par Appel : lequel, par son côté, et ce qui l'arrête. */
 export function ligneArret(arret, tic, dx, dy, souche) { const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
@@ -410,7 +424,8 @@ export const ETAT_MORSURES = 'Aucun Appel : mordre n\'attire pas ton corps. Touc
 /** (Décision 164 b) L'aperçu d'une Morsure, et la question qui la précède, quand le corps ne touche pas la rivale là où elle mordrait (portee-morsure.js). */
 export const MORSURE_LOIN = 'Trop loin pour mordre : ton corps ne la touche pas ici';
 /** (Décision 168 c) L'aperçu d'une Morsure qui ne prendra pas une cellule en 15 s, avant ses chiffres. */
-export const MORSURE_TIENT = 'Elle tient ici : ajoute une Poussée';
+// (lot T2b-1a) avant, « ajoute une Poussée », qui engraissait tout le corps ; elle fait maintenant son chemin, jamais contre une rivale. Un bras plus fin tient moins (contact.js)
+export const MORSURE_TIENT = 'Elle tient ici : mords un bras plus fin';
 /**
  * (Décision 168 b) La même, quand seule une part détachée la touche là. La décision écrivait « Ce bout est délié : il ne mord pas. Recouds-le
  * d'abord. » ; il mord tant qu'il a du S (D2 de docs/v2/s1/contre-164.md) : la phrase garde ce qui est vrai.

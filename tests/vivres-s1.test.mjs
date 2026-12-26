@@ -47,11 +47,13 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
   for (const [W, H] of [[2, 2], [104, 104], [120, 90]]) {
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « c = d.champs[d.champs.length - 1] »
     const d = F.disposition(W, H), N = W * H, c = d.champs.find(k => k.numero === 51);
-    assert.deepEqual(d.champs.map(k => k.numero).slice(-4), [49, 51, 52, 53]);
+    // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.deepEqual(d.champs.map(k => k.numero).slice(-4), [49, 51, 52, 53]); »
+    assert.deepEqual(d.champs.map(k => k.numero).slice(-5), [49, 51, 52, 53, 54]);
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [51, 'vivres', 'Vivres de la rivale', 78 * N + 18080, 24]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['vivres', 'Int32', 1, 6]]);
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 18104); »
-    assert.equal(d.taille, 79 * N + 18248);
+    // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18248); »
+    assert.equal(d.taille, 79 * N + 18488);
   }
   assert.deepEqual([F.VI_X, F.VI_Y, F.VI_RESTE, F.VI_FLOCONS, F.VI_FAIM, F.VI_COEUR, F.VI_LARGEUR], [0, 1, 2, 3, 4, 5, 6]);
   assert.equal(F.EVENEMENTS.annonceTombee, 63);

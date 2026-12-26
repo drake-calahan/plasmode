@@ -21,6 +21,7 @@ import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
 import {
   tailleTrame, PA_REPUBLIEE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
+  PP_LARGEUR, PP_APERCU,
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
 import { exprimerGenome } from '../logique/evolution/alleles.js';
@@ -389,6 +390,9 @@ export function republierTrame(P, { fantome = null, carte = null } = {}) {
     // champ 45 (apercuActe, lot I2) : l'aperçu de l'acte de l'acte II, s'il y en a un (fantome.js) ; 0 sinon (ecrireJ3)
     const aa = v.apercuActe, fa2 = fantome.acte;
     if (fa2 !== undefined) for (let c = 0; c < aa.length; c++) aa[c] = fa2[c];
+    // champ 54 (décision 182 c), la ligne de l'aperçu : le chemin de la Poussée qu'il joue, ou ce qui le bouche
+    const cp = v.cheminsPoussee, ch = fantome.chemin;
+    if (ch !== undefined) for (let c = 0; c < PP_LARGEUR; c++) cp[PP_APERCU * PP_LARGEUR + c] = ch[c];
   }
 }
 

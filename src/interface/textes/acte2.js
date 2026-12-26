@@ -297,7 +297,8 @@ export const LIGNES_ACTE_II = gele([
   // condition du panneau Objectif, et le pourrissement) ; la première colonie atteinte par le joueur (C1 ou C2,
   // gisements 7 et 8 de carmin.json), un aparté et le conseil de la Retenue ; le premier site mûr qui offre la Citerne
   // (conseil : la voix du carnet n'emploie ni « site » ni « Citerne ») ; la Citerne active ; le raid annoncé
-  // (raidAnnonce, § 4.4), un aparté et la parade écrite (second chemin, Poussée, Morsure) ; la première colonie vidée
+  // (raidAnnonce, § 4.4), un aparté et la parade écrite (second chemin ; lot T2b-1a : avant, « Sinon, [Poussée] vers le pont, puis [Morsure] sur elle. », que la
+  // Poussée de 182 ne fait plus, et qui ne sauvait rien, docs/v2/j3/parade-raid.md) ; la première colonie vidée
   // (lysat) ; la fin.
   ligne('carmin.debut', 'conseil', 'Il te faut 100 P en stock et tes 2 colonies au-dessus de 60 P à la fin de la ronde 4 sur 4. Le P pourrit : garde-le dans une Citerne.'),
   ligne('carmin.colonie.aparte', 'aparte', 'Elle a trouvé la colonie. Elle y boit.'),
@@ -305,7 +306,7 @@ export const LIGNES_ACTE_II = gele([
   ligne('carmin.siteMur', 'conseil', 'Un site mûr offre la Citerne : P perdu ÷ 2 dedans. Touche le site, la carte Citerne, puis [Confirmer].'),
   ligne('carmin.citerne', 'aparte', 'Elle a fait une poche. Ce qu\'elle y garde tourne moins vite.'),
   ligne('carmin.raid.aparte', 'aparte', "L'autre culture se masse contre son pont."),
-  ligne('carmin.raid.conseil', 'conseil', 'Raid de Carmin sur ton pont : un second chemin te garde la colonie. Sinon, [Poussée] vers le pont, puis [Morsure] sur elle.'),
+  ligne('carmin.raid.conseil', 'conseil', 'Raid de Carmin sur ton pont : un second chemin te garde la colonie.'),
   ligne('carmin.lysat', 'aparte', 'Une colonie est vide. Elle ne repoussera pas.'),
   ligne('carmin.gagne', 'aparte', 'Elle a gardé de quoi bâtir, et ses deux colonies vivent.'),
   ligne('carmin.perdu', 'aparte', "Ce qu'elle gardait n'a pas tenu."),
@@ -414,7 +415,7 @@ export const menaceRaid = tics => (tics > 0 ? `Raid · ${duree(tics)}` : 'Raid e
 // (Lot I5-carmin, décision 144 c ; proposés au directeur) Le panneau Menace du raid daté (ecranDuLieu de page.js : les raids
 // permis dès la ronde raids.desRonde) : avant ce tic, « Carmin : raids dans 6:00 » ; après, le raid possible ; la ligne
 // dit ce qu'il visera et la parade écrite (partie 4 § 3.1 : le second chemin avant la ronde 3). Annoncé (l'épingle de
-// genre 10), le titre d'I4 (menaceRaid) et la ligne de la parade au raid (Poussée, Morsure).
+// genre 10), le titre d'I4 (menaceRaid) et la ligne de la parade au raid.
 export const titreRaidPrevu = (souche, tics) => `${nomSouche(souche)} : raids dans ${duree(tics)}`;
 export const titreRaidPossible = souche => `${nomSouche(souche)} peut lancer un raid`;
 /** (Sprint S1, § 3.3 point 9 ; S1-03) Le sort qu'une rivale annonce à ton cœur : son temps, puis la parade ouverte dans le lieu. */
@@ -427,7 +428,8 @@ export const LIGNE_SORT = 'Dégage-le : tranche à la Lame ce qui le presse.';
 /** (Décision 169 b) La même là où le cœur se déplace : affamé et pressé, il court, gratuitement (décision 165 e, critère 165-2). */
 export const LIGNE_SORT_PART = 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.';
 export const LIGNE_RAID_PREVU = 'Elle coupera un pont vers une colonie. Un second chemin te la garde.';
-export const LIGNE_RAID = 'Sur ton pont : Poussée vers lui, Morsure sur elle.';
+// (lot T2b-1a) avant : « Sur ton pont : Poussée vers lui, Morsure sur elle. »
+export const LIGNE_RAID = 'Elle coupera ce pont. Un second chemin te garde la colonie.';
 /**
  * (Lot I5-carmin, 144 c ; proposés au directeur) Le panneau Objectif du type stock (7), en lignes de 29 signes au plus
  * (une ligne chacune en 1400 × 966, la règle du panneau d'U1e) : le but (la quantité et la lettre du lieu, décision 96 e),
@@ -460,7 +462,7 @@ export const BULLES_ACTE_II = gele({
   citerne: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Ce site mûr peut devenir une Citerne : P perdu ÷ 2 dedans. Touche-le, la carte Citerne, puis [Confirmer].' }),
   // (vu au banc : Carmin est peinte de la couleur de la souche 2, le bleu ; forme d'avant : « Carmin, la rivale rouge. … »)
   carmin: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Carmin, l\'autre culture. Son Trésor n\'a pas de plafond ; elle lance des raids.' }),
-  raid: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Raid de Carmin dans ${duree(tics)} : elle coupera ce pont. Poussée vers lui, Morsure sur elle.` }),
+  raid: gele({ titre: TITRE_PREMIERE_FOIS, texte: tics => `Raid de Carmin dans ${duree(tics)} : elle coupera ce pont. Un second chemin te garde la colonie.` }),
 });
 /** (Lot I4) Le décompte de l'épingle du raid : « Raid dans 10 s ». */
 export const epingleRaid = tics => `Raid dans ${secondes(tics)} s`;

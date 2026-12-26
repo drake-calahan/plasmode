@@ -44,7 +44,7 @@ import {
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
-  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { vivres, affamee } from './rivales/rivale.js';
@@ -57,6 +57,7 @@ import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { cheminDuCoeur, coeurIrait, plafondCoeur } from './coeur.js';
 import { plaiesVisees, porteeLame } from './coupe.js';
+import { ecrireChemin, prixCellule } from './poussee.js';
 import { notionOuverte } from './commandes.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
@@ -185,10 +186,11 @@ function ranger(E, type, a1, a2, a3) {
 
 // (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
 // (sprint S1, lot S1-1b) et 34, l'ordre invalide, plus 16 fois sa cause quand c'est un Relier (158 d, tâche S1-2a2 : 34, CAUSES_RELIER) ;
-// 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20)
-const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_LONGUEUR = 33, PAR_CAUSE = 16;
+// 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20) ; (lot T2b-1a) 36 à 40, ce qui bouche le chemin d'une
+// Poussée, leur détail (poussee.js)
+const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_LONGUEUR = 33, REFUS_CHEMIN = 36, PAR_CAUSE = 16;
 const detailRefus = (e, r) => (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? e.org | 0 : r === REFUS_ORDRE ? (e.org | 0) + PAR_CAUSE * (e.cause | 0)
-  : r === REFUS_LONGUEUR ? (e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0 : e.epingle | 0);
+  : r === REFUS_LONGUEUR ? (e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0 : r >= REFUS_CHEMIN ? e.detail | 0 : e.epingle | 0);
 // a3 de l'événement fusion (lot R8) : round(S) + 65 536·round(P) du trésor passé, bornés
 function tresorFusion(t) {
   if (t === undefined || t === null) return 0;
@@ -562,6 +564,10 @@ function ecrireJ3(v, monde, org) {
   ecrireEcheances(monde, org, v.echeances);
   // 52 et 53 (décision 172 c) : le chemin de chaque cœur qui marche, et où la Lame du joueur porte
   ecrireChemins(monde, org, v.chemins); ecrirePorteeLame(monde, org, v.porteeLame);
+  // 54 (décision 182 c) : la Poussée du joueur en cours ; l'aperçu, 0 hors du fantôme (republierTrame l'écrit après, comme le champ 45)
+  const po = v.cheminsPoussee;
+  if (org !== null && monde.etatJ2 !== undefined) ecrireChemin(monde, 1, po, 0); else po.fill(0, 0, PP_LARGEUR);
+  po.fill(0, PP_APERCU * PP_LARGEUR);
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
   for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
   // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)
@@ -831,7 +837,8 @@ function ecrireJ2(E, v, monde, org, tic, W) {
   const po = v.poussees;
   for (let r = 0; r < PO_LIGNES; r++) {
     const Q = J.poussees[r], b = PO_LARGEUR * r;
-    po[b] = Q.org; po[b + 1] = Q.coeur; po[b + 2] = Q.epingle; po[b + 3] = Q.reste; po[b + 4] = Q.fin;
+    // (décision 182 a) d'une Poussée qui fait son chemin, ce qui reste à payer si toutes ses cellules naissent
+    po[b] = Q.org; po[b + 1] = Q.coeur; po[b + 2] = Q.epingle; po[b + 3] = Q.but < 0 ? Q.reste : (Q.n - Q.faites) * prixCellule(orgs[Q.org]); po[b + 4] = Q.fin;
   }
   // 28. merci (ligne vide : org 0, ou ligne de comptage, fin −1 : traiter.js) puis les cicatrices actives (rayon > 0, fin > tic), dans l'ordre de l'état
   const mc = v.mercisCicatrices;

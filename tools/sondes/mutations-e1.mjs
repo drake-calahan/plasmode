@@ -74,8 +74,9 @@ const MUTATIONS = [
   // Trésor gonflé
   ['T1', 'Trésor gonflé : le plafond sans le facteur plafondTresor', 'src/logique/coeur.js',
     'const base = base0 * placeJeu(monde, org, H !== undefined ? H.cellule : -1, PC.plafondTresor);', 'const base = base0;', HORLOGE],
-  ['T2', 'Trésor gonflé : la Poussée prend au plus 40 S', 'src/logique/poussee.js',
-    'const qMax = placeJeu(monde, org, H.cellule, PC.poussee);', 'const qMax = POUSSEE.quantite;', HORLOGE],
+  ['T2', 'Trésor gonflé : la Poussée fait au plus quinze cellules', 'src/logique/poussee.js',
+    // (décision 182 a : la place `poussee` compte des cellules ; forme d'avant de T2, « const qMax = placeJeu(monde, org, H.cellule, PC.poussee); » devenu « … = POUSSEE.quantite; »)
+    'const n = Math.floor(POUSSEE.cellules * placeJeu(monde, org, H.cellule, PC.poussee) / POUSSEE.quantite);', 'const n = POUSSEE.cellules;', HORLOGE],
   ['T3', 'Trésor gonflé : 1 % du trésor brûlé par pouls', 'src/logique/coeur.js',
     'const q = 0.02 * H.tresor[k];', 'const q = 0.01 * H.tresor[k];', HORLOGE],
   // (décision 88 c du J3, lot C3 : la brûlure suit le pouls de l'organisme ; forme d'avant de T4, « le trésor brûle aux

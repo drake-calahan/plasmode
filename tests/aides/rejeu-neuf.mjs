@@ -8,9 +8,13 @@
 // (Décision 186 i) Ils ont joué contre l'Azur de leur jour. Ses ordres, relevés une fois sur la version qu'ils ont jouée (tools/sondes/ordres-azur.mjs, champ
 // `azur`), sont rendus au même tic par les exécuteurs de la règle ; sa conduite se tait. Forme d'avant : elle décidait encore, et la partie cessait d'être la
 // leur dès que sa conduite changeait (171, 175 à 179). `empreintes` : toutes les cellules, tous les PAS_EMPREINTE tics (tests/rejeu-neuf.test.mjs).
+// (Décision 182, lot T2b-1a) Ils ont joué avec la Poussée de leur jour : min(40 ; trésor S) versé au cœur en 60 tics, sans chemin, celle que le raid de Carmin
+// garde (poussee.js, `quantiteRaid`). Leurs Poussées et celles d'Azur la suivent donc ici, comme Azur suit ses ordres de ce jour-là. Forme d'avant : la commande
+// `pousser` telle que la règle la joue, qui était encore la leur.
 import { readFileSync } from 'node:fs';
 import { creerPartie, avancerPartie, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { publier } from '../../src/logique/monde.js';
+import { pousser } from '../../src/logique/poussee.js';
 import { suivreCoupes } from '../../src/logique/rivales/rivale.js';
 import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';
 import { tailleTrame } from '../../src/logique/trame-format.js';
@@ -23,11 +27,13 @@ export function empreinteCellules(m) { let h = 0x811c9dc5; const p = m.proprio; 
 
 /**
  * (Décision 186 i) Les ordres d'Azur `azur` ([[tic, acte], …]) rendus au monde `m` ; sa conduite se tait jusqu'au tic `jusqua` compris, puis reprend.
- * Le suivi de ses vivres, que l'écran lit (champ 51), continue. `regle` : les deux fonctions de la règle qu'il lui faut (viser-163.mjs, dont le texte passe
+ * Le suivi de ses vivres, que l'écran lit (champ 51), continue. Les Poussées, d'Azur et du joueur, suivent jusque-là la règle de ce jour (182 : `pousser` et sa
+ * quantité, celle du raid). `regle` : les fonctions de la règle qu'il lui faut (viser-163.mjs, dont le texte passe
  * dans la page, et cause-163.mjs, qui lit un autre dépôt, donnent les leurs).
  */
-export function rendreAzur(m, azur, jusqua = Infinity, regle = { publier, suivreCoupes }) {
-  const AZUR = 2, { publier, suivreCoupes } = regle, etape = m.etapes.find(e => e.nom === 'rivales'), decide = etape.fonction;
+export function rendreAzur(m, azur, jusqua = Infinity, regle = { publier, suivreCoupes, pousser }) {
+  const AZUR = 2, { publier, suivreCoupes, pousser } = regle, etape = m.etapes.find(e => e.nom === 'rivales'), decide = etape.fonction, pousse = m.executeurs.pousser;
+  if (pousser !== undefined) m.executeurs.pousser = (monde, c) => { if (monde.tic > jusqua) pousse(monde, c); else pousser(monde, c, 40); };
   let k = 0;
   etape.fonction = monde => {
     if (monde.tic > jusqua) { decide(monde); return; }
