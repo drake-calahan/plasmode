@@ -97,7 +97,7 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
   if (c.marges) camera.marges = c.marges;   // (T2b-1b) la caméra relevée sur la page, marges comprises
   if (graine > 0) camera.ondes = ondesDe(graine, vue.W, vue.H);
   const p0 = page === null ? null : pageDe(vue, camera, page);
-  function jouer(points, avant) {
+  function jouer(points, avant, tenu = 0) {
     const soumis = [], lances = [];
     const ctl = creerControle({ camera, notions, priorite: true, soumettre: o => soumis.push(o), lancerFantome: o => lances.push(o) });
     ctl.trame(vue); if (p0 !== null) ctl.etiquettes(p0.azur, p0.scene, p0.mots);
@@ -105,7 +105,7 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
     const p = (phase, [x, y]) => { ctl.gestes.pointeur({ phase, id: 1, x, y, t, genre, bouton: 0 }); t += 40; ctl.image(t, 0); };
     const cam = { cx: camera.cx, cy: camera.cy };
     if (avant) avant(ctl, p);
-    if (points.length === 1) { p('bas', points[0]); p('haut', points[0]); } else {
+    if (points.length === 1) { p('bas', points[0]); for (let k = 0; k < tenu; k += 50) { t += 50; ctl.image(t, 0.05); } p('haut', points[0]); } else {
       const [a, b] = points;
       p('bas', a); for (let k = 1; k <= 4; k++) p('bouge', [a[0] + (b[0] - a[0]) * k / 4, a[1] + (b[1] - a[1]) * k / 4]);
       trace = ctl.etat().ruban; ruban = trace?.genre ?? null; p('haut', b);
@@ -116,6 +116,8 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
   }
   return {
     camera, vue, ecrits: p0?.ecrits ?? [], scene: p0?.scene ?? null, glisser: (de, a) => jouer([de, a]), toucher: (a, avant) => jouer([a], avant),
+    /** (T2b-1b) le doigt posé en `a` et tenu 550 ms : l'appui long. */
+    appuyer: a => jouer([a], null, 550),
     /** Un trait de la Lame armée de `de` à `a` : les aperçus demandés. */
     glisserLame: (de, a) => jouer([de, a], ctl => { if (!ctl.bouton('lame')) throw new Error('la Lame ne s\'arme pas'); }).lances,
     ecran: (x, y) => { const q = versEcran(camera, x + 0.5, y + 0.5); return [q.x, q.y]; },

@@ -175,7 +175,10 @@ export function toucherCibleJ2(camera, d, entree, cible, bx, by, lx, ly, { boite
   //   atteint = ouvre || nommee || (!!candidats && candidats.some(q => memeCible(q, voulue)));
   ouvre = !!e.feuille && (memeCible(e.feuille, voulue) || (cible.genre === 'structureAutre' && e.feuille.genre === 'rivale' && e.feuille.org === cible.org && nommee));
   const toi = cible.genre === 'rivale' && !e.feuille && !candidats && plusPresDeToi(vue, camera, p.x + bx, p.y + by, cible.org) && (commande?.type === 'appeler' || e.message?.cle === 'corps');
-  atteint = ouvre || nommee || toi || (!!candidats && candidats.some(q => memeCible(q, voulue)));
+  // refondu (T2b-1b, décision 192 : sur un flocon, une odeur ou une tache, le toucher pose un Appel, l'épingle d'un Appel d'une rivale dessous ou non) : cette
+  // épingle s'atteint alors par l'appui long, comme une de tes structures. Ancienne forme : sans ce dernier cas, un toucher pour toute épingle.
+  const longue = () => { const q = banc(camera, vue, d, boite, notions); q.appuiLong(p.x + bx, p.y + by); const { feuille: f, loupe: l } = q.ctl.etat(); return [...(f ? [f, ...(f.puces ?? [])] : []), ...(l ? l.candidats : [])].some(z => memeCible(z, voulue)); };
+  atteint = ouvre || nommee || toi || (!!candidats && candidats.some(q => memeCible(q, voulue))) || (cible.genre === 'epingleRivale' && commande?.type === 'appeler' && longue());
   return { ouvre, atteint, loupe, type: commande ? commande.type : e.feuille ? 'feuille' : 'rien' };
 }
 

@@ -263,7 +263,10 @@ export function creerControle({
 
   const aimant = () => (genre === 'croix' ? 0 : genre === 'souris' ? AIMANT_SOURIS : AIMANT_DOIGT);   // la croix vise sa cellule, sans aimant
   // (décision 157 a) ce que désigne le point `w` (pointVise), mesuré là où c'est dessiné, à l'échelle `echelle`
-  const choisir = (v, w, echelle, a) => (j2 ? sansAppelRival(v, selectionnerJ2(v, w.x, w.y, echelle, a, echelle, w), w, echelle, a) : selectionner(v, w.x, w.y, echelle, a, PORTEE_STRUCTURE, w));
+  const choisir = (v, w, echelle, a) => (j2 ? sansAppelRival(v, choisirTout(v, w, echelle, a), w, echelle, a) : selectionner(v, w.x, w.y, echelle, a, PORTEE_STRUCTURE, w));
+  // (T2b-1b) la même, l'épingle d'un Appel d'une rivale comprise là où l'on mange : les puces de la feuille d'Azur et l'appui long l'atteignent encore
+  const choisirTout = (v, w, echelle, a) => selectionnerJ2(v, w.x, w.y, echelle, a, echelle, w);
+  const cedees = (w, echelle, C) => (j2 ? choisirTout(vue, w, echelle, aimant()).candidats.filter(c => c.genre === 'epingleRivale' && !C.some(q => q.genre === c.genre && q.rang === c.rang)) : []);
   // (J2) en portrait, la feuille du bas tient 344 px, sauf si la page en donne une autre hauteur
   // (lot U1a, U1-1) la feuille de 200 px suit l'échelle de l'écran (270 px à 1400 × 966, comme disposition() de hud.js)
   // (S1-2c1, décision 161 i) la barre est sous la feuille : la page donne alors la distance du bas de l'écran au haut de la feuille
@@ -531,7 +534,7 @@ export function creerControle({
   const rivaleSous = (sx, sy, w, candidats, viser = rivaleVisee) => (j2 ? viser(vue, w, camera.echelle, aimant(), candidats, dansAnneau(sx, sy)) : null);
   // sa feuille en tête, ce qui est sous le doigt avec elle dans les puces (une de ses structures, la tienne), et l'endroit touché
   function ouvrirRivale(r, w, echelle, candidats) {
-    ouvrirFeuille(r, [r, ...candidats.filter(c => c.genre !== 'rivale')].slice(0, PUCES)); garderSol(w, echelle); dernierToucher = null;
+    ouvrirFeuille(r, [r, ...cedees(w, echelle, candidats), ...candidats.filter(c => c.genre !== 'rivale')].slice(0, PUCES)); garderSol(w, echelle); dernierToucher = null;
   }
   // (décision 164 a) un toucher à la fois sur un flocon libre et sur la peau d'une rivale ne pose rien : sa feuille, [Appel au flocon] d'abord. Vrai
   // s'il l'a ouverte (visee.js, rivaleDouteuse ; `anneau` : le doigt est dans l'anneau de son cœur)
@@ -1153,8 +1156,8 @@ export function creerControle({
   // feuille du premier), à la place de la lecture ; rend vrai s'il a ouvert quelque chose.
   function feuilleDuCorps(sx, sy) {
     if (!vue || pioche || fantome || lame || feuille || loupe || question) return false;
-    const w = pointVise(camera, sx, sy), sel = choisir(vue, w, camera.echelle, aimant());
-    if (!sel.candidats.some(c => c.genre === 'structure')) return false;
+    const w = pointVise(camera, sx, sy), sel = j2 ? choisirTout(vue, w, camera.echelle, aimant()) : choisir(vue, w, camera.echelle, aimant());
+    if (!sel.candidats.some(c => c.genre === 'structure' || c.genre === 'epingleRivale')) return false;   // (T2b-1b) l'épingle d'une rivale : le toucher, sur un flocon, y pose ton Appel
     ouvrirSous(sx, sy, w, sel);
     return true;
   }
@@ -1197,7 +1200,7 @@ export function creerControle({
     }
     if (sel.candidats.length > 0) {
       const c = sel.candidats[0];
-      ouvrirFeuille(c, [...sel.candidats, ...tout.candidats.filter(q => !sel.candidats.includes(q))].slice(0, PUCES)); garderSol(w, camera.echelle);
+      ouvrirFeuille(c, [...sel.candidats, ...tout.candidats.filter(q => !sel.candidats.includes(q)), ...cedees(w, camera.echelle, tout.candidats)].slice(0, PUCES)); garderSol(w, camera.echelle);
       dernierToucher = c.genre === 'epingle' ? { numero: c.numero, x: sx, y: sy, t: instant } : null;   // (S1-1d) deux touchers : d'abord
       direCoeurTenu(c); return true;
     }

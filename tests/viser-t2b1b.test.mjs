@@ -102,6 +102,13 @@ test('T2b-1b, 1 : l\'épingle d\'un Appel d\'Azur posée sur un flocon libre ne 
   for (const [genre, echelle, taille] of TAILLES) for (const [flocon, [quoi, x, y, tEffet], attendu] of cas) {
     const vue = monde({ flocon, fil: [], j2: { ...codeAzur(CORPS.length, 0) } }); [2, quoi, x, y, 0, tEffet].forEach((q, k) => { vue.intentionsAutres[k] = q; }); assert.equal(IA_LARGEUR, 6);
     const b = doigt(vue, { genre, camera: cam(echelle), taille }); assert.equal(effet(b.toucher(b.ecran(78, 38))), attendu, `${genre}, ${flocon ? 'flocon' : 'sol nu'}, ${quoi}`);
+    // l'épingle reste atteignable : au doigt, l'appui long ouvre sa feuille et n'envoie rien (J2-55 : chaque cible par la puce, la loupe ou l'appui long)
+    if (genre === 'doigt') { const l = b.appuyer(b.ecran(78, 38)); assert.deepEqual([l.etat.feuille?.genre, l.soumis], ['epingleRivale', []], `appui long, ${quoi}`); }
+  }
+  // sa cellule vive à côté du flocon : le toucher douteux ouvre sa feuille, où l'épingle a sa puce
+  for (const [genre, echelle, taille] of TAILLES) {
+    const vue = monde({ reste: false, fil: segment(74, 41, 84, 41), j2: { ...codeAzur(CORPS.length, 11) } }); [2, G.appelGisement, 78, 39, 0, -1].forEach((q, k) => { vue.intentionsAutres[k] = q; });
+    const b = doigt(vue, { genre, camera: cam(echelle), taille }), f = b.toucher(b.ecran(78, 39)).etat.feuille; assert.equal(f?.genre, 'rivale', genre); assert.ok(f.puces.some(q => q.genre === 'epingleRivale'), genre);
   }
 });
 
