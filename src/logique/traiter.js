@@ -66,12 +66,16 @@ function ligne(M, q, h, o) {
   for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === q && l.coeur === h && l.attaquant === o) return a; }
   return -1;
 }
+/** (mesure de 212 seulement) les volets ouverts : 1, 2, 3 : 210-1, 210-2, 210-3 ; s : suivre (212 a). Sans VOLETS : tous, la branche même. */
+export const VOLETS = { redescend: 1, coeur: 1, part: 1, suit: 1 };
+export function reglerVolets(v) { VOLETS.redescend = v.includes('1') ? 1 : 0; VOLETS.coeur = v.includes('2') ? 1 : 0; VOLETS.part = v.includes('3') ? 1 : 0; VOLETS.suit = v.includes('s') ? 1 : 0; }
+if (typeof process !== 'undefined' && process.env.VOLETS !== undefined) reglerVolets(process.env.VOLETS);
 function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; l.siege = 0; l.redescend = 0; }
 // (décision 210-1) un pas sans pression, ligne de comptage de rang a : le compte perd un pas, et avec lui ceux que le siège a donnés seul (« de suite », 86 a) ; à 0, ou si le cœur ne compte
 // plus (décision 175), la ligne se libère
 function redescendre(monde, a, compte) {
   const l = monde.etatJ2.mercis[a], n = l.siege + 1;
-  if (!compte || l.compte <= n) { liberer(l); return; }
+  if (VOLETS.redescend === 0 || !compte || l.compte <= n) { liberer(l); return; }
   l.compte -= n; l.siege = 0; l.redescend = 1; retirerFaims(monde, a, n);
 }
 // (décision 159 c) le cœur du joueur est dégagé : la merci de la rivale tombe, et le sort qu'elle avait annoncé à cet organisme
@@ -164,7 +168,7 @@ export function evaluerMercis(monde, sansK) {
           if (s - cF[j] > R[j]) presse = 1;
         }
         // (décision 210-2) le cœur lui-même, comme si la voisine pressée était lui
-        if (presse === 0 && compte) {
+        if (presse === 0 && compte && VOLETS.coeur === 1) {
           let s = 0;
           for (let e = 0; e < 8; e++) {
             const i = c + voisin[e];

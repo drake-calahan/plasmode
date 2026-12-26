@@ -10,13 +10,14 @@
 // L'état : `org.etatJ2.visees`, une ligne par ordre qui vise un cœur, { epingle : son numéro (0 : la cible d'un jeton verrouillé), jeton : ce jeton (−1 : aucun), org, coeur : le
 // cœur visé, son rang dans coeurs[] (−1 : mort, caché), perdu : 1 hors de vue }. Libre : org 0.
 import { publier } from './monde.js';
+import { VOLETS } from './traiter.js';
 import { appelDroit } from './passage.js';
 import { rangEpingle, placerEpingle, VERROUILLE } from './intention.js';
 
 /** Le rang du cœur d'une rivale posé sur la cellule i et vu de `org`, si un ordre de `org` posé là le suit ; −1 sinon. */
 export function coeurVise(monde, org, i) {
   const q = monde.proprio[i];
-  if (org.id !== 1 || q <= 1 || org.revele[i] !== 1 || !appelDroit(monde)) return -1;
+  if (VOLETS.suit === 0 || org.id !== 1 || q <= 1 || org.revele[i] !== 1 || !appelDroit(monde)) return -1;
   const cs = monde.organismes[q].etat.coeurs;
   for (let h = 0; h < cs.length; h++) if (cs[h].cellule === i) return h;
   return -1;
