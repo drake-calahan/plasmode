@@ -85,6 +85,16 @@ test('203-3 : c\'est l\'étiquette de son cœur qui le dit, à la place de l\'Hu
   const A = arcs(v, r), couleurs = new Set(A.map(a => a[0])); assert.equal(arcs(nu, q).length, 0); assert.equal(couleurs.size, 2, [...couleurs].join()); const par = [...couleurs].map(c => A.filter(a => a[0] === c).length).sort(); assert.deepEqual(par, [4, 6], 'six fonds sombres, quatre pleins');
 });
 
+// (vu aux captures du lot, assaut, graine 2, 2:43 : « Azur · Humeur − 3 » couvrait le second cœur au tic même où il naissait)
+test('203-1 : l\'étiquette d\'Azur ne couvre ni la marque d\'une part détachée, ni un second cœur', () => {
+  const autour = [[78, 52], [66, 52], [72, 46], [72, 58]];
+  for (const etat of [F.ETATS_SECOND.attend, F.ETATS_SECOND.ne]) for (const t of [[1400, 966], [823, 707]]) for (const seules of [autour.slice(0, 1), autour.slice(0, 3)]) {
+    const o = { ...PRESSE, compte: 4, seconds: seules.map(([x, y], k) => [AZUR, etat, x, y, etat === F.ETATS_SECOND.attend ? 280 - k : 0, 36, 1, 0]) }, v = lire(o), r = creerRessenti(); r.trame(v);
+    const s = dessiner(v, r, t), E = s.azur.etiquette, marques = [...s.ressenti.parts, ...s.ressenti.nes]; assert.equal(marques.length, seules.length); assert.equal(E.cachee, false);
+    for (const m of marques) assert.ok(Math.abs(E.x - m.x) >= E.l / 2 + m.r || Math.abs(E.y - m.y) >= E.h / 2 + m.r, `${t}, ${etat} : l'étiquette ${JSON.stringify(E)} couvre ${JSON.stringify(m)}`);
+  }
+});
+
 test('203-3 : au téléphone, qui n\'a ni l\'anneau ni l\'étiquette, le compte entoure un cercle à lui, et la condition du bandeau cède sa place à ta force, puis à la cause', () => {
   const v = lire({ ...PRESSE, compte: 4 }), r = creerRessenti(); r.trame(v); const s = dessiner(v, r, [390, 844], null, false); assert.equal(s.azur, null); assert.deepEqual([s.ressenti.pression.seul, s.ressenti.pression.compte], [true, 4]);
   // un second cœur d'Azur se voit : le vrai aussi, sans compte ; sinon rien de plus
