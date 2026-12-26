@@ -136,7 +136,7 @@ export function rendre(monde, c) {
   if (cellule) for (let a = 0; a < org.n; a++) if (dansBranche(marque[liste[a]]) === 1) fourche = Math.min(fourche, pas[liste[a]]);
   for (let a = 0; a < org.n; a++) {
     const i = liste[a]; if (dansBranche(marque[i]) === 0) continue;
-    rendue[i] = cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : Math.max(1, rendue[i]); cible[i] = 0; front[i] = 0;
+    rendue[i] = cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : 1; cible[i] = 0; front[i] = 0;
   }
   effacer(monde, org);
   publier(monde, 'retracte', { org: o, identite: s === null ? 0 : s.numero, cellules: n });

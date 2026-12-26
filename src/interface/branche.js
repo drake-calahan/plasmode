@@ -32,12 +32,12 @@ function parcourir(vue, coeurs, t, pas) {
     vu[j] = 1; if (pas !== null) pas[j] = pas[i] + 1; file[n++] = j;
   }
 }
-// ce qui sert, dans `utile` : un flocon où il reste à manger, un cœur, la cellule la plus proche d'une épingle, le passage d'un Relier et ses deux bouts
-function noterUtiles(vue, coeurs, utile) {
+// ce qui sert, dans `utile` : un flocon où il reste à manger, la cellule la plus proche d'une épingle, le passage d'un Relier et ses deux bouts (un cœur se garde
+// tout seul : le parcours part de chacun)
+function noterUtiles(vue, utile) {
   const { W, N, proprio } = vue, points = [];
   utile.fill(0);
   for (let i = 0; i < N; i++) if (proprio[i] === JOUEUR) { const g = gisementDe(vue, i); if (g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0) utile[i] = 1; }
-  for (const c of coeurs) utile[c] = 1;
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, o = r * OR_LARGEUR;
     if (vue.epingles[b + EP_NUMERO] === VIDE) continue;
@@ -65,7 +65,7 @@ export function brancheMorte(vue, x, y) {
   pas.fill(-1); boule.fill(0);
   parcourir(vue, coeurs, t, pas);
   if (pas[c] <= 0) return null;
-  noterUtiles(vue, coeurs, utile);
+  noterUtiles(vue, utile);
   let mieux = null;
   for (let p = c; pas[p] > 0;) {
     boule.fill(0); boule[p] = 1;

@@ -46,10 +46,10 @@ function noterPres(monde, org, utile, x, y) {
   for (let a = 0; a < org.n; a++) { const i = liste[a], u = i % L, dx = u - x, dy = (i - u) / L - y, d = dx * dx + dy * dy; if (d < dm || (d === dm && i < m)) { dm = d; m = i; } }
   if (m >= 0) utile[m] = 1;
 }
+// (un cœur se garde tout seul : le parcours part de chacun)
 function noterUtiles(monde, org, utile) {
   const { gisement, proprio } = monde, G = monde.etat.gisements, liste = org.liste, E = org.etat;
   for (let a = 0; a < org.n; a++) { const i = liste[a], g = gisement[i]; if (g !== 0 && G[g].reste > 0 && gisementRevele(monde, g, org)) utile[i] = 1; }
-  for (let h = 0; h < E.coeurs.length; h++) if (E.coeurs[h].cellule >= 0) utile[E.coeurs[h].cellule] = 1;
   for (const t of E.intentions) {
     noterPres(monde, org, utile, t.x, t.y);
     if (t.chemin === undefined) continue;

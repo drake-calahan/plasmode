@@ -14,7 +14,9 @@ import { soumettre, avancer as unTic, empreinteMonde, instantane, restaurer } fr
 import { poserGisement, tache, gisementRevele } from '../src/logique/sol.js';
 import { configurerObservateur } from '../src/logique/observateur.js';
 import * as INTENTION from '../src/logique/intention.js';
-import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, soumettreJoueur, evenements, mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
 import { lireLieu, petiteScene, poser, coeurEn } from './aides/s1.mjs';
 
 const PRENDRE = 1, EXPLORER = 2, ROUTE = 4, PRIS = 1, ANNONCEE = 0, ALLUMEE = 1, RAYON = 4;
@@ -66,6 +68,8 @@ test('T2b-1b, 3 : la fin d\'une Route posée sur une odeur va au flocon qui se r
   const c = procheDe(m, s.nums[0], ...but);
   assert.deepEqual(s.epingles(), [{ n: 1, type: ROUTE, x: c[0], y: c[1], jalon: 2, fin: c, avant: [20, 24] }]);
   assert.deepEqual(suivies(m), [{ epingle: 1, gisement: s.nums[0], x: c[0], y: c[1] }]);
+  // au même tic, l'attrait est déjà celui de la nouvelle fin : le refaire n'y change rien
+  const a0 = Array.from(org.attrait); INTENTION.recalculerAttrait(m, org); assert.deepEqual(Array.from(org.attrait), a0); assert.ok(a0[c[1] * m.L + c[0]] > 0);
   assert.equal(org.etat.jetons.filter(j => j.etat === PRIS).length, 1, 'aucun jeton de plus');
   avancer(m, 30); assert.equal(suivies(m).length, 1, 'une seule fois');
   // l'Appel posé au même endroit va à la même cellule (161 k)
@@ -154,8 +158,14 @@ test('T2b-1b, 3 : au Détour, une Route par l\'ouest jusqu\'à l\'odeur du floco
   for (let r = t.rayon; r > 3 && but === null; r--) for (const [dx, dy] of [[0, r], [r, 0], [-r, 0], [0, -r]]) { const i = (t.cy + dy) * M.L + t.cx + dx; if (but === null && M.gisement[i] === 0 && M.mur[i] === 0) but = [t.cx + dx, t.cy + dy]; }
   assert.equal(gisementRevele(M, 2, org), false);
   soumettreJoueur(P, { type: 'appeler', ordre: 'route', jalons: [[50, 24], but] });
-  let tenu = -1; const vus = [];
-  for (let k = 0; k < 2400 && tenu < 0; k++) { avancerPartie(P, 1); for (const e of evenements(P)) { if (['odeurSuivie', 'intentionAtteinte', 'refus', 'ordreRefuse'].includes(e.type)) vus.push([e.type, M.tic]); if (e.type === 'floconTenu' && e.gisement === 1) tenu = M.tic; } }
+  let tenu = -1; const vus = [], lecteur = creerLecteur(), ecran = creerRessenti(), dits = new Set();
+  for (let k = 0; k < 2400 && tenu < 0; k++) {
+    avancerPartie(P, 1);
+    // ce que l'écran dit au flocon : une Route, pas un Appel
+    const tr = prendreTrame(P); ecran.trame(lecteur.lire(tr.buffer)); for (const p of ecran.modele.parees) dits.add(p.texte.replaceAll('\u00a0', ' ')); rendreTrame(P, tr.buffer);
+    for (const e of evenements(P)) { if (['odeurSuivie', 'intentionAtteinte', 'refus', 'ordreRefuse'].includes(e.type)) vus.push([e.type, M.tic]); if (e.type === 'floconTenu' && e.gisement === 1) tenu = M.tic; }
+  }
+  assert.deepEqual([...dits], ['L\'odeur menait ici : ta Route finit à ce flocon']);
   assert.ok(tenu > 0, `le flocon n'est pas tenu : ${JSON.stringify(vus)}`); assert.equal(vus[0]?.[0], 'odeurSuivie');
   assert.equal(org.etat.numeroIntention, 1, 'un seul ordre');
 });

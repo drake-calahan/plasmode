@@ -52,6 +52,7 @@ test('T2b-1b, 4 : la couture trouve les deux bras de part et d\'autre de la croi
   assert.deepEqual(c.chemin.map(i => [i % W, Math.floor(i / W)]).sort((p, q) => q[0] - p[0]), PASSAGE); assert.deepEqual(apercuRelier(b.vue, c.a, c.b).chemin, c.chemin);
   // une cellule seule au milieu du trou n'est pas un bras : la même paire
   const seule = scene({ corps: [...ROMPU, [67, 61]] }), d = couture(seule.vue, ...CROIX); assert.deepEqual(deux(d), [[64, 58], [70, 58]]);
+  const eclat = scene({ corps: [...ROMPU, [67, 60], [67, 61]] }), f = couture(eclat.vue, ...CROIX); assert.deepEqual(deux(f), [[64, 58], [70, 58]], 'un éclat de deux cellules non plus');
   // une part détachée de cinq cellules en est un, plus proche que le bras du haut
   const part = couture(scene({ corps: [...goutte(52, 52), ...BAS, ...segment(69, 58, 74, 58)] }).vue, ...CROIX); assert.deepEqual([deux(part), part.refus], [[[64, 58], [69, 58]], null]);
 });
@@ -122,7 +123,7 @@ test('T2b-1b, 4 : ce qui passe avant la croix — une épingle, une rivale vive 
   const e = scene({ monde: { epingles: [{ numero: 3, x: 67, y: 58, t0: 100 }] } }); e.clic(CROIX); assert.equal(resume(e), 'feuille epingle');
   const a = scene({ monde: { etrangers: segment(66, 58, 68, 58).map(([x, y]) => [x, y, 2]) } }); a.clic(CROIX); assert.equal(resume(a), 'feuille rivale');
   const s = scene({ notions: TOUT.filter(n => n !== 'relier') }); s.clic(CROIX); assert.deepEqual([resume(s), s.soumis.length], ['repos', 1]);
-  const f = scene(); f.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); f.clic(CROIX); assert.notEqual(resume(f), 'feuille rupture');
+  const f = scene(); f.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); f.clic(CROIX); assert.notEqual(resume(f), 'feuille rupture'); assert.deepEqual(f.soumis, [], 'c\'est ton corps : aucun Appel');
   // la feuille ouverte se ferme quand les deux bras se joignent
   const j = scene(); j.clic(CROIX); assert.equal(resume(j), 'feuille rupture'); j.poser({}, null); assert.equal(resume(j), 'feuille rupture'); for (let k = 0; k < 12; k++) j.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); assert.equal(resume(j), 'repos');
 });

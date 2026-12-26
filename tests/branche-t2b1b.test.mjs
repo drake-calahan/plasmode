@@ -17,9 +17,12 @@ import { lancerFantome, avancerFantome, ecrireFantome } from '../src/jeu/fantome
 import { creerLecteur, AA_CODE, AA_K1, AA_X, COMMANDES } from '../src/interface/lecteur-trame.js';
 import { brancheMorte } from '../src/interface/branche.js';
 import { lireLieu, petiteScene, poser, coeurEn } from './aides/s1.mjs';
-import { modeleHud, disposition, texteFantome } from '../src/interface/hud.js';
+import { modeleHud, disposition, texteFantome, creerHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerDocument, role } from './aides/dom.mjs';
 import { banc as bancNu, resume, TOUT } from './aides/ordres-s2c1.mjs';
 import { segment, goutte } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
@@ -59,13 +62,18 @@ test('T2b-1b, 5 : un bras qui mène à un flocon où il reste à manger, à une 
   const a = scene(); commander(a.monde, { type: 'appeler', x: 66, y: 28, typeAppel: 'etendue' }); commander(a.monde, { type: 'rendre', x: 40, y: 38 }); juger(a, rendues(a.monde), BRAS, 'épingle ailleurs');
   refuse(scene({ coeurs: [[40, 48]] }), [40, 38], 'cœur');
   const r = scene({ corps: [...TRONC, ...BRAS, ...segment(56, 29, 56, 49)] }); assert.deepEqual(commander(r.monde, { type: 'appeler', ordre: 'relier', x: 41, y: 48, x2: 56, y2: 48 }).filter(q => q.type === 'refus'), []); refuse(r, [40, 38], 'Relier');
+  // son autre bras, et ce qu'il a déjà poussé du passage, mènent au passage ; sans l'ordre, les mêmes cellules se rentrent
+  refuse(r, [56, 38], 'l\'autre bout du Relier'); const t = r.org.etat.intentions[0], pousse = t.chemin.slice(1, -1).slice(0, 7); poser(r.monde, r.org, pousse.map(i => [i % r.monde.L, Math.floor(i / r.monde.L)])); composerCorps(r.monde, r.org);
+  refuse(r, [pousse[6] % r.monde.L, Math.floor(pousse[6] / r.monde.L)], 'le passage'); commander(r.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(r.monde, { type: 'rendre', x: 56, y: 38 }).map(q => q.type), ['retracte']);
 });
 
 test('T2b-1b, 5 : la fourche — un bras mort sur un bras qui sert ne prend que lui ; deux bouts morts d\'un même bras partent ensemble ; une boucle, le tronc, une part détachée, le sol, un moignon : 18', () => {
   const petit = segment(41, 40, 52, 40), s = scene({ corps: [...TRONC, ...BRAS, ...petit], flocons: [[60, 28, true], [40, 48, true]] });
   commander(s.monde, { type: 'rendre', x: 46, y: 40 }); juger(s, rendues(s.monde), petit, 'le bras mort du bras qui sert');
   const d = scene({ corps: [...TRONC, ...BRAS, ...petit] }); commander(d.monde, { type: 'rendre', x: 46, y: 40 }); juger(d, rendues(d.monde), [...BRAS, ...petit], 'les deux bouts');
-  const non = [['boucle', { corps: [...TRONC, ...segment(40, 29, 40, 48), ...segment(41, 48, 50, 48), ...segment(50, 29, 50, 47)] }, [40, 38]], ['tronc', {}, [30, 28]], ['détaché', { corps: [...TRONC, ...segment(40, 32, 40, 46)] }, [40, 38]], ['sol', {}, [45, 40]], ['hors', {}, [-3, 400]], ['moignon', { corps: [...TRONC, ...segment(40, 29, 40, 32)] }, [40, 31]]];
+  // un bras large de deux cellules se coupe aussi
+  const large = [...segment(40, 29, 40, 46), ...segment(41, 29, 41, 46)], g = scene({ corps: [...TRONC, ...large] }); commander(g.monde, { type: 'rendre', x: 41, y: 40 }); juger(g, rendues(g.monde), large, 'large de deux');
+  const non = [['boucle', { corps: [...TRONC, ...segment(40, 29, 40, 48), ...segment(41, 48, 50, 48), ...segment(50, 29, 50, 47)] }, [40, 38]], ['tronc', {}, [30, 28]], ['détaché', { corps: [...TRONC, ...segment(40, 32, 40, 46)] }, [40, 38]], ['hors du lieu', {}, [130, 37]], ['sol', {}, [45, 40]], ['hors', {}, [-3, 400]], ['moignon', { corps: [...TRONC, ...segment(40, 29, 40, 32)] }, [40, 31]]];
   for (const [ou, o, [x, y]] of non) { const q = scene(o), avant = JSON.stringify({ ...instantane(q.monde), evenements: null }); assert.deepEqual(commander(q.monde, { type: 'rendre', x, y }).map(e => [e.type, e.code]), [['refus', 18]], ou); assert.equal(rendues(q.monde).length, 0); assert.ok(avant.length > 0); }
 });
 
@@ -91,7 +99,7 @@ test('T2b-1b, 5 : l\'écran voit la même branche que la règle, cellule par cel
   const P = partie31(4140), r = brancheMorte(vueDe(P), 28, 61); assert.ok(r !== null && r.length > 20 && r.length < 40, `${r?.length}`);
 });
 
-test('T2b-1b, 5 : l\'aperçu montre les cellules qui partent, les compte et dit ce qu\'elles rendent au corps ; joué, l\'ordre rend ce que l\'aperçu annonçait, à un quart près', () => {
+test('T2b-1b, 5 : l\'aperçu montre les cellules qui partent, les compte et dit ce qu\'elles rendent au corps ; joué, l\'ordre rend ce que l\'aperçu annonçait, à un dixième près', () => {
   const P = partie31(4140), v0 = vueDe(P), attendu = brancheMorte(v0, 28, 61), F = lancerFantome(P, { type: 'rendre', x: 28, y: 61 }, { mode: 'complet' });
   while (!F.fini) avancerFantome(F, 60); ecrireFantome(P, F); const v = vueDe(P), A = v.apercuActe;
   assert.equal(A[AA_CODE], COMMANDES.rendre); assert.equal(A[AA_X], attendu.length);
@@ -103,7 +111,7 @@ test('T2b-1b, 5 : l\'aperçu montre les cellules qui partent, les compte et dit 
   // ce que le corps garde de plus que le bras n'ait brûlé : la matière du bras, moins ce que la fonte brûle (cumul pertes), relevée dans le monde
   const c0 = org.P.composition[0], de = i => c0 * M.m[i], m0 = attendu.reduce((s, i) => s + de(i), 0); soumettreJoueur(P, { type: 'rendre', x: 28, y: 61 }); for (let k = 0; k < 180; k++) avancerPartie(P, 1);
   const reste = attendu.reduce((s, i) => s + (M.proprio[i] === 1 && M.rendue[i] ? de(i) : 0), 0), rendu = 0.8 * (m0 - reste);
-  assert.ok(Math.abs(A[AA_K1] / 1000 - rendu) <= 0.25 * rendu, `${A[AA_K1] / 1000} annoncé, ${rendu} rendu`);
+  assert.ok(Math.abs(A[AA_K1] / 1000 - rendu) <= 0.1 * rendu, `${A[AA_K1] / 1000} annoncé, ${rendu} rendu`);
 });
 
 test('T2b-1b, 5 : le bras se rentre par le bout — rien ne se rompt, rien ne se délie, rien ne tombe au sol, et tout ce qu\'il portait revient au corps, moins ce que la fonte brûle ; sauvé en route, pareil', () => {
@@ -145,6 +153,7 @@ test('T2b-1b, 5 : toucher un bras mort ouvre sa feuille aux trois tailles — se
 
 test('T2b-1b, 5 : le bras qui sert garde sa réponse — « C\'est ton corps… » — ; un lieu sans Rendre aussi ; l\'appui long atteint le bras mort à l\'aimant du doigt', () => {
   const v = banc({ notions: TOUT, monde: monde() }); v.clic([60, 52]); assert.equal(resume(v), 'repos'); assert.match(net(v.ligne()), /ton corps/);
+  const large = banc({ notions: TOUT, monde: monde({ corps: [...CORPS, ...segment(64, 53, 64, 68), ...segment(65, 53, 65, 68)] }) }); large.clic([65, 60]); assert.equal(resume(large), 'feuille branche', 'large de deux'); assert.match(net(large.feuille().vu.join(' ')), /(29|3[0-2]) cellules/);
   const s = banc({ notions: TOUT.filter(n => n !== 'rendre'), monde: monde() }); s.clic([64, 60]); assert.equal(resume(s), 'repos');
   const vif = banc({ notions: TOUT, monde: monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70 }] }) }); vif.clic([64, 60]); assert.equal(resume(vif), 'repos');
   const vide = banc({ notions: TOUT, monde: monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70, reste: 0 }] }) }); vide.clic([64, 60]); assert.equal(resume(vide), 'feuille branche');
@@ -171,4 +180,16 @@ test('T2b-1b, 5 : la feuille se ferme quand le bras n\'est plus mort — un floc
   const b = banc({ notions: TOUT, monde: monde() }); b.clic([64, 60]); assert.equal(resume(b), 'feuille branche');
   for (let k = 0; k < 12; k++) b.trame(monde({ gisements: [FLOCON, { ...FLOCON, numero: 1, x: 64, y: 70 }] })); assert.equal(resume(b), 'repos');
   const p = banc({ notions: TOUT, monde: monde() }); p.clic([64, 60]); for (let k = 0; k < 12; k++) p.trame(monde({ corps: CORPS })); assert.equal(resume(p), 'repos');
+});
+
+test('T2b-1b, 5 : à l\'aperçu, le bras rentré s\'éteint ; les cellules qu\'une coupe ferait tomber gardent leur ocre', () => {
+  const N = 104 * 104, b = banc({ notions: TOUT, monde: monde({ j2: { ...codeAzur(CORPS.length + MORT.length, 0), fantome: (x, y) => (MORT.some(([u, v]) => u === x && v === y) ? 2 : 0) } }) }), dessiner = type => {
+    const document = creerDocument(), hud = creerHud({ document, racine: document.body, controle: { bouton: () => true, etat: () => ({}) } }), ecran = creerEcranJ2({ document, hud: hud.racine, controle: { bouton: () => true, etat: () => ({}) } });
+    hud.disposer(823, 707, { u1: true, j2: true }); ecran.disposer(823, 707, { u1: true, j2: true });
+    const ctx = role(hud.racine, 'couches-j2').getContext('2d'), tons = new Map(); ctx.fillRect = function () { tons.set(this.fillStyle, (tons.get(this.fillStyle) ?? 0) + 1); };
+    ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, b.vue, b.camera, { lentille: 0, fantome: { type } }, { solidite: 0, besoins: false });
+    return [...tons].filter(([, n]) => n === MORT.length).map(([t]) => t);
+  };
+  assert.equal(b.vue.N, N); const rentre = dessiner('rendre'), coupe = dessiner('couper'); assert.deepEqual([rentre.length, coupe], [1, ['rgba(255, 190, 70, 0.45)']]);
+  const [r, v, bl, a] = rentre[0].match(/[\d.]+/g).map(Number); assert.ok(r + v + bl < 90 && a > 0.6, `sombre : ${rentre[0]}`);
 });
