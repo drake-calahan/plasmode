@@ -446,10 +446,12 @@ test('190 (h), la clôture : la bulle « Ton Appel : ton corps pousse vers cette
   { const { dit } = await rencontrer(); assert.deepEqual(dit(300), ['epingle', POUSSE]); assert.deepEqual(dit(320, plus(5)), ['epingle', POUSSE]); assert.equal(dit(321, arrive), null, 'arrivé'); assert.equal(dit(330, arrive), null); }
   { const { dit } = await rencontrer(); assert.deepEqual(dit(300), ['epingle', POUSSE]); assert.equal(dit(301, { epingles: [], ordres: [] }), null, 'levée, ou éteinte'); }
   // arrêté, l'étiquette et la feuille disent la cause ; la bulle ne dit plus que ton corps pousse
-  { const { dit } = await rencontrer(); let b = null; for (let t = 300; t < 350; t++) b = dit(t, { etrangers: BARRE }); assert.deepEqual(b, ['epingle', POUSSE]); assert.equal(dit(350, { etrangers: BARRE }), null, 'Azur lui barre le passage'); }
+  { const { dit } = await rencontrer(); let b = null; for (let t = 300; t < 350; t++) b = dit(t, { etrangers: BARRE }); assert.deepEqual(b, ['epingle', POUSSE]); assert.notEqual(dit(350, { etrangers: BARRE })?.[0], 'epingle', 'Azur lui barre le passage'); }
   // un Appel arrivé ou arrêté avant qu'elle vienne ne la dit pas : l'Appel suivant l'aura
   { const { dit, R } = await rencontrer(); assert.equal(dit(300, arrive), null); assert.equal(R.vues(), 0); assert.deepEqual(dit(301, { ...arrive, epingles: [APPEL, AUTRE] }), ['epingle', POUSSE]); }
-  { const { dit, R } = await rencontrer(); assert.equal(dit(300, { etrangers: BARRE, ordres: [ordre({ sans: 60 })] }), null); assert.equal(R.vues(), 0); }
+  { const { dit, R } = await rencontrer(); assert.notEqual(dit(300, { etrangers: BARRE, ordres: [ordre({ sans: 60 })] })?.[0], 'epingle'); assert.equal(R.vues() & 2, 0, 'celle de l\'Appel n\'est pas comptée vue'); }
+  // en attente derrière une autre bulle, elle ne vient plus si le bras est arrivé entre-temps
+  { const { dit, R } = await rencontrer(), loin = { etrangers: [[90, 90, AZUR]] }; assert.equal(dit(300, { ...loin, epingles: [], ordres: [] })?.[0], 'azur'); assert.equal(dit(301, loin)?.[0], 'azur'); assert.equal(dit(302, { ...loin, ...arrive })?.[0], 'azur'); R.fermer(); assert.equal(R.bulle(), null); assert.equal(R.vues() & 2, 0); }
   // une Route est encore en chemin à son jalon ; l'autre épingle qui arrive ne la ferme pas
   { const { dit } = await rencontrer(), route = { ...arrive, epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: F.TYPES_EPINGLE.route })] }; assert.equal(dit(300, route)?.[0], 'epingle'); assert.equal(dit(301, route)?.[0], 'epingle'); }
   { const { dit } = await rencontrer(), deux = { epingles: [AUTRE, APPEL] }; assert.deepEqual(dit(300, deux), ['epingle', POUSSE]); assert.deepEqual(dit(301, { ...deux, ...arrive }), ['epingle', POUSSE]); }

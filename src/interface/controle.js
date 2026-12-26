@@ -431,6 +431,8 @@ export function creerControle({
     const n = epingleVisee(), r = rangEpinglePosee(n);
     // (161 e) un ordre armé, sans croix : à l'épingle choisie ou survolée ; sinon l'écran dit comment viser
     if (arme !== null || lame) {
+      // (190 h) rien de visé, des jalons posés : Entrée fait comme la touche de la Route, qui l'envoie ; forme d'avant : « Rien n'est visé »
+      if (r < 0 && jalons.length > 0 && pointsDe(arme)?.envoi) { envoyer(); return; }
       if (r < 0 || lame) { dire('croixDabord'); return; }
       const p = versEcran(camera, vue.epingles[r * EP_LARGEUR + EP_X] + 0.5, vue.epingles[r * EP_LARGEUR + EP_Y] + 0.5);
       donner(p.x, p.y); return;

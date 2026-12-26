@@ -2842,6 +2842,22 @@ function chercherPlace(o, L, H, marge, vers, point, e, P, etiquettes, camera, Ec
     if (couvre < pire || (couvre === pire && dist < dMin)) { pire = couvre; dMin = dist; o.x = x; o.y = y; }
   }
 }
+// (190 h) au portrait, la bulle est sous la rangée des boutons, et son trait en traversait un (Pause) : il ne part plus que de l'autre bord du dernier bouton traversé
+const SOUS_LE_TRAIT = Object.freeze(['temps', 'plus', 'moins', 'pouls', 'lentille', 'lame']);
+function couperTrait(t, P) {
+  const dx = t.x1 - t.x0, dy = t.y1 - t.y0; let depuis = 0;
+  for (const nom of SOUS_LE_TRAIT) {
+    const q = P[nom]; if (!q) continue;
+    // la part [a, b] du trait dans le bouton
+    let a = 0, b = 1;
+    for (let axe = 0; axe < 2; axe++) {
+      const x = axe === 0 ? t.x0 : t.y0, v = axe === 0 ? dx : dy, bas = axe === 0 ? q.x : q.y, haut = bas + (axe === 0 ? q.l : q.h);
+      if (v === 0) { if (x <= bas || x >= haut) b = -1; } else { const u = (bas - x) / v, w = (haut - x) / v; a = Math.max(a, Math.min(u, w)); b = Math.min(b, Math.max(u, w)); }
+    }
+    if (a < b && b < 1 && b > depuis) depuis = b;
+  }
+  t.x0 += dx * depuis; t.y0 += dy * depuis;
+}
 /** (S1-2c3, 161 h ; décision 186 f) le haut d'une bulle au portrait, dans la place vide sous les boutons : une bulle haute monte de ce qu'il faut pour laisser la ligne du carnet. */
 const yPortrait = (P, h, marge) => Math.max(P.feuille.y, Math.min(P.feuille.y + marge, P.carnet.y - h));
 export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0: 0, y0: 0, x1: 0, y1: 0 }, p: { x: 0, y: 0 } }, vue = null, etiquettes = AUCUNE, economie = null, zones = AUCUNE) {
@@ -2904,6 +2920,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
   o.x = mx; o.y = my;
   const t = o.t;
   t.x1 = p.x; t.y1 = p.y; t.x0 = Math.max(mx, Math.min(mx + l, p.x)); t.y0 = Math.max(my, Math.min(my + h, p.y));
+  if (d.portrait) couperTrait(t, P);
   o.trait = t;
   return o;
 }

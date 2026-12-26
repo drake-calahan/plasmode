@@ -12,7 +12,8 @@
 //   le flocon visé connu (OB_GISEMENT) ; ancrée sur lui ;
 // - epingle : la première épingle du joueur (champ 9) ; ancrée sur elle ; (S1-2c3, décision 173 a, 4) d'un Appel ou d'une Route ;
 // - morsure, tenir, relier (173 a, 4) : la première épingle de cet ordre ; ancrée sur elle ; (décision 186 f) celle d'un Relier s'en va quand son passage
-//   s'ouvre (événement relie), et ne vient pas pour un passage déjà ouvert : elle dit que ton corps le pousse ;
+//   s'ouvre (événement relie), et ne vient pas pour un passage déjà ouvert : elle dit que ton corps le pousse ; (190 h) de même celle d'un Appel, qui
+//   dit que ton corps pousse vers lui, quand le bras est arrivé, quand l'épingle n'est plus là, ou quand quelque chose l'arrête (son étiquette dit quoi) ;
 // - menace : la première annonce d'un scalpel (champ 26, genre prélèvement, annoncée) ; ancrée sur sa cible ; le temps
 //   qui reste lu par resteMenace, comme le panneau Menace ;
 // - repu : le premier cœur repu en S (champ 11, bit 0), une fois la Poussée ouverte et permise vers une épingle (offre.js : le
@@ -84,6 +85,12 @@ function fermee(arrets, numero) {
   for (let k = 0; k < arrets.length; k++) if (arrets[k].numero === numero && POUSSEE_VAINE.includes(arrets[k].cause)) return true;
   return false;
 }
+/** (190 h) « Ton corps pousse vers cette épingle » n'est plus vrai de celle du rang `r` : quelque chose l'arrête, ou, une Route à part, une cellule du joueur est dessus. */
+function neVaPlus(vue, r, arrets) {
+  const b = r * EP_LARGEUR, P = vue.epingles;
+  for (let k = 0; k < arrets.length; k++) if (arrets[k].numero === P[b + EP_NUMERO]) return true;
+  return P[b + EP_TYPE] !== TYPES_EPINGLE.route && vue.proprio[P[b + EP_Y] * vue.W + P[b + EP_X]] === JOUEUR;
+}
 /** La première annonce d'un scalpel encore annoncée (champ 26), son rang, ou −1. */
 function annonceScalpel(vue) {
   const A = vue.annonces;
@@ -118,6 +125,8 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   // (décision 186 f) la bulle du Relier : montrée, elle se ferme ; en attente, elle n'aura pas été dite, et le prochain Relier l'aura
   let ouvert = false;
   function passageOuvert() { ouvert = true; attente &= ~(1 << K.relier); }
+  // (190 h) de même celle d'un Appel ou d'une Route : `pousse`, l'épingle qu'elle désigne est là, et ton corps y pousse encore
+  let pousse = false;
   const libre = k => ((vu | attente) & (1 << k)) === 0 && courante !== k;
   function declencher(k) { attente |= 1 << k; }
 
@@ -135,15 +144,18 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     }
     // l'épingle du joueur, une bulle par ordre
     const P = vue.epingles;
+    pousse = false;
     for (let r = 0; r < EP_LIGNES; r++) {
       const c = r * EP_LARGEUR, n = P[c + EP_NUMERO];
       if (n === VIDE) continue;
       const k = bulleDuType(P[c + EP_TYPE]);
+      if (k === K.epingle && (libre(k) || ancres[k].numero === n)) { if (neVaPlus(vue, r, arrets)) continue; pousse = true; }
       // (décision 186 f) le passage de celle qu'elle désigne est ouvert (le champ 50 le garde, l'événement ne passe qu'une fois) : elle s'en va, ou n'est pas dite
       if (k === K.relier && passageDe(vue, r).ouvert) { if (ancres[k].numero === n) passageOuvert(); continue; }
       if (libre(k)) { ancres[k].numero = n; declencher(k); }
       for (let q = 0; q < BULLES_EPINGLE.length; q++) { const a = ancres[BULLES_EPINGLE[q]]; if (a.numero === n) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; a.valeur = P[c + EP_TYPE] === TYPES_EPINGLE.route ? 1 : 0; } }
     }
+    if (!pousse) attente &= ~(1 << K.epingle);
     // le scalpel annoncé
     const ra = annonceScalpel(vue);
     if (ra >= 0) {
@@ -277,6 +289,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         if (id === 'objectif' && premiereEpingle(vue) >= 0) fin = true;   // le premier Appel
         if (id === 'repu' && ancres[K.repu].valeur === 0) fin = true;     // (157 j) la Poussée n'est plus permise
         if (id === 'relier' && ouvert) fin = true;
+        if (id === 'epingle' && !pousse) fin = true;
         if (fin) suivante();
       }
       if (courante < 0 && attente !== 0) suivante();

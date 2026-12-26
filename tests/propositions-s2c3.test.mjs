@@ -244,7 +244,9 @@ test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et d
     for (const q of ['addition', 'tresor', 'alterne', 'objectif', 'menace', 'lentille', 'pouls', 'moins', 'plus', 'pause', 'vitesse', 'temps', 'barre', 'carnetPage']) if (d.places[q]) assert.ok(!coupe(m.bulle, d.places[q]), `${L}, ${nom} : la bulle coupe ${q}`);
     // (vraie page, Le détour : au disque, elle cachait « Objectif · flocon riche », que la toile ne dit pas au portrait) sa place : sous les boutons, au-dessus de la barre
     assert.ok(m.bulle.y >= d.places.moins.y + d.places.moins.h && m.bulle.y + m.bulle.h <= d.places.barre.y, `${L}, ${nom} : sous les boutons, au-dessus de la barre : ${m.bulle.y}`);
-    assert.deepEqual([m.bulle.trait.y0, Math.round(m.bulle.trait.x1)], [m.bulle.y, Math.round(versEcran(camera, p.x + 0.5, p.y + 0.5).x)], `${L}, ${nom} : son trait, de son haut à la chose`);
+    // (refondu, décision 190 h ; forme d'avant : toujours de son haut, et le trait traversait [Pause]) son trait, de son haut à la chose, ou du haut du bouton qu'il traversait
+    const T = m.bulle.trait, sous = ['lentille', 'pouls', 'moins', 'plus', 'temps'].map(q => d.places[q]).find(q => q && T.x0 > q.x && T.x0 < q.x + q.l && q.y < m.bulle.y);
+    assert.deepEqual([T.y0, Math.round(T.x1)], [sous ? sous.y : m.bulle.y, Math.round(versEcran(camera, p.x + 0.5, p.y + 0.5).x)], `${L}, ${nom} : son trait, vers la chose`);
     if (ordreDit) assert.equal(role(document.body, `ordre-${ordreDit}`).getAttribute('data-propose'), '1', `${L}, ${nom} : la case bat`);
     else { const a = role(document.body, 'bulle-action'); assert.ok(visible(a)); a.declencher('click'); assert.deepEqual(faits.at(-1), ['mordre']); }
     // (refondu, décision 186 f ; forme d'avant : « .bulle, null, première rencontre, comme avant ») elle s'y montre : le détail à tests/petites-186.test.mjs
