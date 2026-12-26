@@ -134,7 +134,7 @@ const MUTATIONS = [
   ['F20', 'l\'usure d\'un pouls reste au suivant', GA, '        usees.fill(0); griffes = 0;', '        griffes = 0;', dits],
   ['F21', 'une perte de 2 S n\'a pas de côté', GA, 'LIEU_MIN = 1.5', 'LIEU_MIN = 2.5', dits],
   // G : combien de temps, et la hausse (194 b)
-  ['G1', 'une autre cause prend la place avant deux pouls', GA, 'meme(c, dit.cause) || age >= TENUE ||', 'true ||', dits],
+  ['G1', 'une autre cause prend la place avant deux pouls', GA, 'meme(c, dit.cause) || age >= TENUE ||', 'true ||', ligne199],
   ['G2', 'une cause s\'efface au pouls d\'après', GA, 'a.p - dit.cause.p >= TENUE && (', '(', dits],
   ['G3', 'une hausse que tu n\'as pas ordonnée se dit', GA, 'f >= 0 && f < F && ordonnes.has(f)', 'f >= 0 && f < F', dits],
   ['G4', 'chaque gorgée de plus se dit', GA, 'if (dit.cause.hausse) ordonnes.delete(dit.cause.flocon); ', '', dits],
