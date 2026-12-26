@@ -293,6 +293,7 @@ const CHEMIN_BOUCHE = Object.freeze({
   [R.plaieFraiche]: { cause: 'plaie', remede: 'Attends, ou appelle d\'un autre côté.' },
   [R.rivaleDevant]: { cause: 'rivale', remede: 'Mords-la ou coupe-la.' },
   [R.murDevant]: { cause: 'mur', remede: REMEDES_ARRET.mur },
+  [R.brasSeRetracte]: { mot: () => 'le bras qui y mène se rétracte', remede: 'Attends qu\'il soit parti.' },
 });
 function texteChemin(raison, quoi) {
   const { mot, cause, remede } = CHEMIN_BOUCHE[raison];

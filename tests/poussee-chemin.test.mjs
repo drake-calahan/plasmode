@@ -7,11 +7,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerMonde, instantane, restaurer, avancer, matiere } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre, mourirAuSol } from '../src/logique/corps.js';
+import { creerCorps, naitre, nouveauCoeur, mourirAuSol } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { appelerEpingle, leverEpingle, LIBRE, IMMOBILISE, TYPE_ETENDUE, TYPE_RELIER } from '../src/logique/intention.js';
 import { RAISONS } from '../src/logique/commandes.js';
 import { POUSSEE, pousseeUtile } from '../src/logique/poussee.js';
+import { jugerChemin, CAUSES_POUSSEE } from '../src/logique/chemin-poussee.js';
 
 const W = 60, H = 40, ix = (x, y) => y * W + x;
 // un disque carré de 5 × 5 autour de (10, 20), sans rien dans ses veines : seule la Poussée fait naître. L'épingle, en (x, y).
@@ -297,12 +298,16 @@ test('réunion : le bras se rétracte pendant la Poussée : elle repart du corps
 
 test('réunion : quand seul un bras qui se rétracte bouche le chemin, le refus le dit, avant de payer ; parti, la Poussée passe ; une plaie, une rivale ou un mur derrière lui se disent d\'abord', () => {
   // un couloir d'une cellule, à droite du corps, que le bras remplit
-  const COULOIR = [...Array(17)].flatMap((_, k) => [[14 + k, 19], [14 + k, 21]]).concat(colonne(14, 1, 18), colonne(14, 22, 38)), faire = (o = {}) => { const s = bras(scene({ murs: COULOIR.concat(o.murs ?? []), rival: o.rival ?? [] }), 13, 18); retracter(s, 13, 18); return s; };
+  const COULOIR = [...Array(17)].flatMap((_, k) => [[14 + k, 19], [14 + k, 21]]).concat(colonne(14, 1, 18), colonne(14, 22, 38)), faire = (fin = 18, o = {}) => { const s = bras(scene({ murs: COULOIR.concat(o.murs ?? []), rival: o.rival ?? [] }), 13, fin); retracter(s, 13, fin); return s; };
   assert.equal(RAISONS['bras qui se rétracte'], 41);
   const s = faire(); refusee(s, 'bras qui se rétracte', 0, 'le couloir'); assert.equal(s.a.etat.jetons.filter(j => j.etat === IMMOBILISE).length, 0);
   for (let x = 13; x <= 18; x++) mourirAuSol(s.monde, s.a, ix(x, 20), 0); composerCorps(s.monde); s.monde.evenements.length = 0; pousser(s); assert.deepEqual(refus(s.monde), [], 'le bras parti');
-  const plaie = faire(); plaie.monde.cicatrice[ix(20, 20)] = 90; refusee(plaie, 'plaie fraîche', 90, 'une plaie derrière lui');
-  refusee(faire({ rival: [[24, 20]] }), 'rivale devant', 2, 'une rivale derrière lui'); refusee(faire({ murs: [[20, 20]] }), 'mur devant', 0, 'un mur derrière lui');
+  // lui parti, deux cellules seulement avant ce qui bouche encore : c'est cela qui se dit
+  const plaie = faire(14); plaie.monde.cicatrice[ix(15, 20)] = 90; refusee(plaie, 'plaie fraîche', 90, 'une plaie derrière lui');
+  refusee(faire(14, { rival: [[16, 20]] }), 'rivale devant', 2, 'une rivale derrière lui'); refusee(faire(14, { murs: [[15, 20]] }), 'mur devant', 0, 'un mur derrière lui');
+  // un autre de tes corps, qui ne se rétracte pas, bouche le couloir comme un mur
+  const autre = scene({ murs: COULOIR }); for (let x = 15; x <= 18; x++) naitre(autre.monde, autre.a, ix(x, 20), 1); autre.a.etat.coeurs.push(nouveauCoeur(autre.monde.K, ix(16, 20), 0, 0)); autre.monde.tissu[ix(16, 20)] = 1; composerCorps(autre.monde); const C = autre.monde.corps; assert.notEqual(C[ix(10, 20)], C[ix(16, 20)]);
+  assert.equal(jugerChemin(autre.monde, autre.a, autre.a.etat.intentions[0], C[ix(10, 20)], 15, POUSSEE.gain, false), 0); assert.equal(autre.monde.travail.cheminPoussee.cause, CAUSES_POUSSEE.mur);
   // l'épingle à côté du bras qui part : ton bras n'y sera plus, « ton bras y est déjà » serait faux
   const pres = bras(scene({ x: 26 }), 13, 24); retracter(pres, 13, 24); pousser(pres); assert.deepEqual(refus(pres.monde), []); assert.equal(pres.monde.rendue[ligne(pres.monde).depart], 0);
 });

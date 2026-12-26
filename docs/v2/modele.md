@@ -1235,7 +1235,8 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   les cellules de la coupe qui ne touchent plus à rien de relié ; on s'arrête au premier pas qui sert, et la plus grande branche trouvée est rendue. Une
   boucle ne se détache pas ; il faut `BRANCHE_MIN` = 5 cellules. Sans elle, ou déjà rendue tout entière : refus 18 (« cible invalide »).
 - **Effet** : `rendue` = 1 (branche morte : le rang de la cellule, ses pas depuis la fourche, de 1 à 255), `cible` = 0, `front` = 0 sur la branche ; publie `retracte { org, identite, cellules }`
-  (code 30, identite : le numéro de la structure, 0 pour une branche morte).
+  (code 30, identite : le numéro de la structure, 0 pour une branche morte). Aucune pointe n'y naît, et aucune Poussée n'en part : son chemin se cherche du corps qui
+  reste (chemin-poussee.js) ; quand elle seule bouche ce chemin, refus 41 (« bras qui se rétracte »).
 - **Fonte**, à chaque tic dans `tissu` : dm = m·dt / τM (τM = `RENDRE.tauM` = 6 s) ; pour chaque nutriment,
   `RENDRE.recyclage` (0,8)·`composition`·dm va à la réserve (`cumul.recycle`), le reste brûle (`cumul.pertes`, et
   `pertesDelie` si la cellule est déliée) ; la concentration du stock est conservée en matière comme à la résorption.

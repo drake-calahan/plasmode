@@ -46,7 +46,7 @@ test('réunion : la rangée du gain dit la branche qui se rétracte, sans nombre
   assert.equal(dit({ ...faim, corps: n(20) }, faim).texte, 'Ton corps maigrit : − 20 cellules'); assert.equal(dit({ ...faim, m: 0.9, rendue: 1 }, faim).texte, 'Ta branche se rétracte');
   assert.equal(dit({ corps: n(44), rendue: 1 }).texte, 'Ton corps grandit : + 4 cellules'); assert.equal(dit({ ...faim, rendue: 1 }, { ...faim, rendue: 1 }).texte, 'Ton corps puise dans son sucre');
   // sous une chute, la feuille le dit aussi : c'est dans son sens
-  const d = jouer([pouls({ flocons: { 0: 24 } }), pouls({ flocons: { 0: 24 } }), pouls({ flocons: { 0: 24 }, rendue: 12, corps: n(20), m: 0.9 })]).at(-1);
+  const d = jouer([pouls(), pouls(), pouls({ rendue: 12, corps: n(20) })]).at(-1);
   assert.equal(d.texte, 'Branche rétractée : − 12 S'); assert.ok(d.vu.includes('Ta branche se rétracte.'), JSON.stringify(d.vu)); assert.ok(!d.vu.some(t => /maigri/.test(t)));
 });
 

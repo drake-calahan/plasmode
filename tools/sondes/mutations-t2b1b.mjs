@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-1b (décisions 190, 191 c et 192 c du cahier du J3 ; docs/v2/s1/lot-t2b-1b.md), sur le modèle de mutations-s2i.mjs.
 // A : viser près d'Azur ; B : la fin d'une Route sur une odeur ; C : recoudre à la croix ; D : la plaie devant un Relier ; E : la branche morte, la règle ;
-// F : son aperçu ; G : son toucher et sa feuille. Relevé : docs/v2/s1/releves/t2b1b-mutations.jsonl.
+// F : son aperçu ; G : son toucher et sa feuille ; R : la réunion avec T2b-3 (un bras rétracté n'a qu'une cause, une Poussée n'en part pas). Relevé : docs/v2/s1/releves/t2b1b-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b1b.mjs <copie> [--json] [--seules=A1,D2,…]
 //         node tools/sondes/mutations-t2b1b.mjs <dépôt> --verifier [--json]
@@ -15,6 +15,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const VI = 'src/interface/visee.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', CO = 'src/interface/couture.js', OR = 'src/interface/ordres.js', HU = 'src/interface/hud.js', TO = 'src/interface/textes/ordres.js', SE = 'src/interface/selection.js';
 const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', RL = 'src/logique/relier.js', BR = 'src/logique/branche.js', BE = 'src/interface/branche.js', RN = 'src/logique/rendre.js', CR = 'src/logique/croissance.js', CP = 'src/logique/corps.js', FA = 'src/jeu/fantome.js', EJ = 'src/interface/ecran-j2.js';
 const viser = ['tests/viser-t2b1b.test.mjs'], route = ['tests/route-odeur-t2b1b.test.mjs'], couture = ['tests/couture-t2b1b.test.mjs'], branche = ['tests/branche-t2b1b.test.mjs'], relier = ['tests/relier-s1.test.mjs'], ecranT = ['tests/ecran-t2b1b.test.mjs'];
+const GA = 'src/interface/gain.js', CH = 'src/logique/chemin-poussee.js', PO = 'src/logique/poussee.js', RE2 = 'src/interface/textes/ressenti.js', reunion = ['tests/reunion-t2b1b.test.mjs'], poussee = ['tests/poussee-chemin.test.mjs'], pousseeE = ['tests/poussee-ecran.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : sur un flocon, une odeur ou une tache, un reste gris laisse passer l'Appel (point 1)
@@ -132,6 +133,25 @@ const MUTATIONS = [
   ['G9', 'la feuille d\'une forme ne dit pas que le bras est mort', HU, 'if (mort !== null) base.vu = [ligneBrasMort(mort.n), ...base.vu];', '', branche],
   ['G10', 'la feuille n\'a pas son bouton', HU, "case 'branche': return avec(feuilleBranche(feuille.n), ouverte('rendre') ? [decision('retracter')] : []);", "case 'branche': return avec(feuilleBranche(feuille.n), []);", branche],
   ['G11', 'la feuille tait ce que devient le bras laissé', TO, " Laissé, il s\\'amincit seul, le plus souvent.", '', branche],
+  // R : la réunion de T2b-1b et de T2b-3 (§ 0.83) — un bras rétracté n'a qu'une cause, et une Poussée n'en part pas
+  ['R1', 'le rang d\'une cellule rétractée multiplie ce que sa mort compte', CP, 'const rr = monde.rendue[i] === 0 ? 0 : 1,', 'const rr = monde.rendue[i],', reunion],
+  ['R2', 'la rangée du gain dit encore que le corps maigrit', GA, 'e.e === ETATS_GAIN.maigrit && R[0].part[F + FA.rendue] < 0', 'false', reunion],
+  ['R3', 'la branche se dit même quand le corps grandit', GA, 'e.e === ETATS_GAIN.maigrit && R[0].part[F + FA.rendue] < 0', 'R[0].part[F + FA.rendue] < 0', reunion],
+  ['R4', 'tout corps qui maigrit se dit rétracté', GA, 'e.e === ETATS_GAIN.maigrit && R[0].part[F + FA.rendue] < 0', 'e.e === ETATS_GAIN.maigrit', reunion],
+  ['R5', 'la feuille dit où des cellules maigrissent pendant que le bras fond', GA, '-x[F + FA.maigre], lieuFonte(vue, a, -x[F + FA.maigre])', '-x[F + FA.maigre], lieuDe(vue, fonte, -x[F + FA.maigre])', reunion],
+  ['R6', 'la cause le dit aussi', GA, 'c.lieu = lieuFonte(vue, a, b.part[f] - a.part[f])', 'c.lieu = lieuDe(vue, fonte, b.part[f] - a.part[f])', reunion],
+  ['R7', 'où des cellules maigrissent ne se dit plus jamais', GA, '(a.part[F + FA.rendue] < 0 ? -1 : lieuDe(vue, fonte, s))', '-1', reunion],
+  ['R8', 'une cellule du bras qui attend son tour est « sauvée »', FA, 'if (!rentre || (direct[i] & 2) === 0) b[i] |= FANTOME_SAUVEE;', 'b[i] |= FANTOME_SAUVEE;', reunion],
+  ['R9', 'une Poussée part d\'un bras qui se rétracte', CH, 'monde.tDelie[i] < 0 && monde.rendue[i] === 0; }', 'monde.tDelie[i] < 0; }', poussee],
+  ['R10', 'son chemin continue depuis une cellule qui se rétracte', PO, ' && tDelie[i] < 0 && rendue[i] === 0 ?', ' && tDelie[i] < 0 ?', poussee],
+  ['R11', 'ce qu\'elle gagne se compte du bras qui part', CH, 'if (reliee(monde, id, i) && (lab === 0 || monde.corps[i] === lab) && W.ouvert[i] < d)', 'if (monde.tDelie[i] < 0 && (lab === 0 || monde.corps[i] === lab) && W.ouvert[i] < d)', poussee],
+  ['R12', '« ton bras y est déjà » d\'un bras qui part', CH, 'if (reliee(monde, id, i) && (lab === 0 || corps[i] === lab) && de[i] < dCorps)', 'if (monde.tDelie[i] < 0 && (lab === 0 || corps[i] === lab) && de[i] < dCorps)', poussee],
+  ['R13', 'le bras qui bouche seul se dit un mur', CH, 'if (essai(SANS_RENTRE)) W.cause = C.rentre;', 'if (essai(SANS_RENTRE)) W.cause = C.mur;', poussee],
+  ['R14', 'une plaie derrière lui ne se dit plus', CH, 'essai(SANS_RENTRE | SANS_PLAIE))', 'essai(SANS_PLAIE))', poussee],
+  ['R15', 'une rivale derrière lui non plus', CH, 'essai(SANS_RENTRE | SANS_PLAIE | SANS_RIVALE)', 'essai(SANS_PLAIE | SANS_RIVALE)', poussee],
+  ['R16', 'le chemin passe par n\'importe quelle cellule du corps', CH, '(sans & SANS_RENTRE) === 0 || monde.rendue[j] === 0', '(sans & SANS_RENTRE) === 0', poussee],
+  ['R17', 'le bout d\'un Relier qui se rétracte se dit coupé', CH, '? C.rentre : C.coupe', '? C.coupe : C.coupe', poussee],
+  ['R18', 'l\'écran prend ce refus pour un mur', RE2, "[R.brasSeRetracte]: { mot: () => 'le bras qui y mène se rétracte', remede: 'Attends qu\\'il soit parti.' }", "[R.brasSeRetracte]: { cause: 'mur', remede: REMEDES_ARRET.mur }", pousseeE],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

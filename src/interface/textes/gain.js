@@ -13,8 +13,8 @@ export const SEUIL_DIT = 3;
 // ---------------------------------------------------------------- le panneau
 
 /** (194 a) Où en est le corps au dernier pouls, sous le gain. `cellules` : combien de plus ou de moins (0 : ne pas le dire). */
-export const ETATS_GAIN = Object.freeze({ grandit: 1, garde: 2, epaissit: 3, tient: 4, maigrit: 5, puise: 6 });
-const ETATS = ['', 'Ton corps grandit', 'Ton corps garde du sucre', 'Ton corps épaissit', 'Ton corps tient', 'Ton corps maigrit', 'Ton corps puise dans son sucre'];
+export const ETATS_GAIN = Object.freeze({ grandit: 1, garde: 2, epaissit: 3, tient: 4, maigrit: 5, puise: 6, retracte: 7 });
+const ETATS = ['', 'Ton corps grandit', 'Ton corps garde du sucre', 'Ton corps épaissit', 'Ton corps tient', 'Ton corps maigrit', 'Ton corps puise dans son sucre', 'Ta branche se rétracte'];
 export const etatGain = (etat, cellules = 0) => (etat > 0 ? I(`${ETATS[etat]}${cellules !== 0 ? ` : ${signe(cellules).replace(/\d+/, d => pluriel(Number(d), 'cellule'))}` : ''}`) : '');
 
 /** (194 a) Ce que fait le Trésor : il monte, il baisse, il reste ; ou rien n'y arrive (il reste, et le gain est positif). 0 : ne rien en dire. */

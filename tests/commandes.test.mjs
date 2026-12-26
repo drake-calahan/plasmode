@@ -379,6 +379,9 @@ test('refus : chaque raison porte son code du § 3.6 (et l\'épingle de la comma
     // refondu à la décision 182 (b) (cahier du J3, § 0.64 : les cinq refus de la Poussée, vus par tests/poussee-chemin.test.mjs ;
     // forme d'avant : la même table sans eux)
     'bras déjà là': 36, 'bras coupé': 37, 'plaie fraîche': 38, 'rivale devant': 39, 'mur devant': 40,
+    // refondu à la réunion de T2b-1b et de T2b-1a (cahier du J3, § 0.83 : une Poussée ne part pas d'un bras qui se rétracte ; vue par
+    // tests/poussee-chemin.test.mjs ; forme d'avant : la même table sans elle)
+    'bras qui se rétracte': 41,
   });
   // refondu au J2 (§ 3.4) : codes 8 à 13 ; refondu au lot C2 du J3 (cahier du jalon 3, § 3.2) : `retenue` 14 (forme
   // d'avant : la même table close sur pioche: 13) ; refondu au lot E4 du J3 (partie 3 § 5) : vouer 16, fermer 17, ouvrir 18

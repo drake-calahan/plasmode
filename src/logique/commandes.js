@@ -60,6 +60,8 @@ export const RAISONS = Object.freeze({
   // (décision 182 b du J3, lot T2b-1a) une Poussée qui n'aurait pas de chemin, dans l'ordre où elle le dit (chemin-poussee.js, CAUSES_POUSSEE) : `detail`
   // dans l'événement, le tic où la plaie se referme, ou le numéro de la rivale
   'bras déjà là': 36, 'bras coupé': 37, 'plaie fraîche': 38, 'rivale devant': 39, 'mur devant': 40,
+  // (la réunion de T2b-1b et de T2b-1a, § 0.83 du cahier) un bras qui se rétracte tient seul le chemin d'une Poussée
+  'bras qui se rétracte': 41,
 });
 /** Code de chaque commande dans l'événement refus de la trame (§ 3.6 ; J2 : 8 à 13, § 3.4) ; toute autre : 7. */
 export const COMMANDES = Object.freeze({

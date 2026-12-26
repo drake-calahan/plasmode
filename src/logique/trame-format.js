@@ -444,7 +444,7 @@ export const POUSSEE_CADENCE = 4, POUSSEE_CELLULES = 15, POUSSEE_CELLULES_MIN = 
 /** Champ 56, chemins de la Poussée (décision 182 c ; écrit par trame.js depuis la ligne de la règle, poussee.js), deux lignes : la Poussée du joueur en cours, puis
  * (PP_APERCU) celle que l'aperçu joue, écrite par republierTrame. PP_EPINGLE, l'épingle ; PP_N, les cellules du chemin, celles déjà nées comprises (0 : pas de chemin) ;
  * PP_FAITES, celles déjà nées ; PP_PRIX, le prix d'une cellule, et PP_PAYE, ce qui est payé, en millièmes de S ; PP_FIN, le tic de fin ; PP_RAISON, à l'aperçu refusé pour son
- * chemin, la raison (RAISONS, 36 à 40 ; 0 sinon), et PP_DETAIL, le tic où la plaie se referme (38) ou la rivale (39) ; PP_PREMIER et la suite, les cellules du chemin
+ * chemin, la raison (RAISONS, 36 à 41 ; 0 sinon), et PP_DETAIL, le tic où la plaie se referme (38) ou la rivale (39) ; PP_PREMIER et la suite, les cellules du chemin
  * (y·W + x), PP_CELLULES au plus. Tout à 0 sans Poussée. Celle d'une rivale n'y est pas : le joueur ne voit pas ce qu'elle vise. */
 export const PP_EPINGLE = 0, PP_N = 1, PP_FAITES = 2, PP_PRIX = 3, PP_PAYE = 4, PP_FIN = 5, PP_RAISON = 6, PP_DETAIL = 7, PP_PREMIER = 8, PP_CELLULES = 22, PP_LARGEUR = 30, PP_LIGNES = 2, PP_APERCU = 1;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
@@ -562,7 +562,7 @@ export const RAISONS = Object.freeze({
   // lot S1-1f (décision 154 f du J3) : un Appel vers une cible que le corps tient déjà
   dejaLa: 35,
   // lot T2b-1a (décision 182 b du J3) : ce qui bouche le chemin d'une Poussée, avant qu'elle ne paie ; a3 porte, pour 38, le tic où la plaie se referme, pour 39, la rivale
-  brasDejaLa: 36, brasCoupe: 37, plaieFraiche: 38, rivaleDevant: 39, murDevant: 40,
+  brasDejaLa: 36, brasCoupe: 37, plaieFraiche: 38, rivaleDevant: 39, murDevant: 40, brasSeRetracte: 41,   // (41 : un bras qui se rétracte)
 });
 /** Structure : le genre (a1). */
 export const GENRES = Object.freeze({ premier: 1, naissance: 2, fin: 3, retour: 4, classe: 5, reseau: 6 });

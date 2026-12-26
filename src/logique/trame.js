@@ -188,7 +188,7 @@ function ranger(E, type, a1, a2, a3) {
 
 // (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
 // (sprint S1, lot S1-1b) et 34, l'ordre invalide, plus 16 fois sa cause quand c'est un Relier (158 d, tâche S1-2a2 : 34, CAUSES_RELIER) ;
-// 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20) ; (lot T2b-1a) 36 à 40, ce qui bouche le chemin d'une
+// 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20) ; (lot T2b-1a) 36 à 41, ce qui bouche le chemin d'une
 // Poussée, leur détail (poussee.js)
 const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_LONGUEUR = 33, REFUS_CHEMIN = 36, PAR_CAUSE = 16;
 const detailRefus = (e, r) => (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? e.org | 0 : r === REFUS_ORDRE ? (e.org | 0) + PAR_CAUSE * (e.cause | 0)
