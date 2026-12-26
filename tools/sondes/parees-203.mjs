@@ -2,16 +2,40 @@
 // fait tomber ? Un plan joue Premier contact ; à chaque annonce d'Azur, le monde est copié. Si elle tombe, ses six secondes sont rejouées depuis la copie sans aucun ordre du joueur donné
 // après l'annonce : tombée aussi, ce n'est pas une parade ; tenue, c'en est une, et chaque ordre est rejoué seul pour dire lequel.
 // Par annonce tombée : son genre, la raison du refus, les ordres donnés pendant l'annonce, si le joueur voyait l'endroit, si c'est une parade, par quel ordre, et ce que l'écran en dit.
+// `<plan>+parer` ajoute au plan une vraie parade : à chaque coupe annoncée qu'il voit, le trait permis qui tue le plus de cellules d'Azur autour de l'endroit visé, une seconde après.
 //   node tools/sondes/parees-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, prendreTrame, rendreTrame, restaurerPartie, tailleEtat } from '../../src/jeu/partie.js';
-import { GENRES_INTENTION } from '../../src/logique/trame-format.js';
+import { GENRES_INTENTION, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES } from '../../src/logique/trame-format.js';
+import { refusCoupe } from '../../src/interface/offre.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
 import { lireLieu } from '../automates/scriptes.mjs';
 import { joueurALame } from './recousues-203.mjs';
+import { joueurDePlan } from './plans-contact.mjs';
 
 const JOUEUR = 1, AZUR = 2, NOMS = Object.fromEntries(Object.entries(GENRES_INTENTION).map(([k, v]) => [v, k]));
+
+// le joueur d'un plan, avec la parade de `+parer`
+function joueurDe(plan, graine) {
+  if (!plan.endsWith('+parer')) return joueurALame(plan, graine);
+  const joueur = joueurDePlan(plan.split('+')[0]), faites = new Set(); let trait = null;
+  return { decider: (o, sortie) => { joueur(o, sortie); if (trait !== null) { sortie.push(trait); trait = null; } return sortie.length; },
+    voir: v => {
+      const T = v.intentionsAutres, D = Math.SQRT1_2, W = v.W;
+      for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) {
+        const x = T[b + IA_X], y = T[b + IA_Y], cle = `${x}/${y}/${T[b + IA_T_EFFET]}`;
+        if (T[b + IA_ORG] !== AZUR || T[b + IA_GENRE] !== GENRES_INTENTION.coupeEtrangere || T[b + IA_T_EFFET] - v.tic > 50 || faites.has(cle)) continue;
+        faites.add(cle); let mieux = 0;
+        const siennes = []; for (let j = y - 3; j <= y + 3; j++) for (let i = x - 3; i <= x + 3; i++) if (v.proprio[j * W + i] === AZUR) siennes.push([i, j]);
+        for (const [i, j] of siennes) for (const [nx, ny] of [[1, 0], [0, 1], [D, D], [D, -D]]) for (const h of [1.5, 3]) {
+          const c = { type: 'couper', cible: AZUR, x0: Math.round(i - h * nx), y0: Math.round(j - h * ny), x1: Math.round(i + h * nx), y1: Math.round(j + h * ny) }, ux = c.x1 - c.x0, uy = c.y1 - c.y0, uu = ux * ux + uy * uy;
+          const n = siennes.filter(([a, d]) => { const t = Math.max(0, Math.min(1, ((a - c.x0) * ux + (d - c.y0) * uy) / uu)); return Math.hypot(a - c.x0 - t * ux, d - c.y0 - t * uy) <= 0.75; }).length;
+          if (n > mieux && refusCoupe(v, c) === 0) { mieux = n; trait = c; }
+        }
+      }
+    } };
+}
 
 // l'annonce (genre, x, y) de l'échéance `fin`, rejouée depuis la copie avec ces seuls ordres : tombe-t-elle ?
 function tombe(lieu, T0, ordres, a) {
@@ -27,7 +51,7 @@ function tombe(lieu, T0, ordres, a) {
 
 /** Une partie : { plan, graine, annonces: { genre: nombre }, tombees: [{ tic, genre, raison, ordres, vue, paree, par, dit }] }. */
 export function mesurerParees(plan, graine) {
-  const J = joueurALame(plan, graine), lieu = lireLieu('contact'), r = creerRessenti(), attente = [], tombees = [], ordres = [], annonces = {}; let P0 = null, pose = false, neuves = [];
+  const J = joueurDe(plan, graine), lieu = lireLieu('contact'), r = creerRessenti(), attente = [], tombees = [], ordres = [], annonces = {}; let P0 = null, pose = false, neuves = [];
   const p = partieEcranJ2('contact', graine, { decider: J.decider, suivre: P => {
     P0 = P; const m = mondeDe(P), t = m.tic - 1;
     if (!pose) { pose = true; for (const [type, f] of Object.entries(m.executeurs)) if (typeof f === 'function') m.executeurs[type] = (monde, c) => { if (c.org === JOUEUR && c.type !== undefined) ordres.push({ tic: monde.tic, commande: structuredClone(c) }); return f(monde, c); }; }
