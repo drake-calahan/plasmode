@@ -9,6 +9,8 @@
 //   à une ou deux cases de la ligne, et y revient. Un bras à côté n'est pas servi, l'attrait d'une case dehors étant plus bas que la fenêtre de service en trois ou quatre cases.
 // - À ARRIVEE cases de l'épingle, l'Appel est arrivé : une case y vaut une case, le bras s'étale et prend le flocon comme avant. Étroit jusqu'au bout, il le touchait sans le prendre.
 // - Il reste tel quel pendant que le bras avance. Il se refait, du corps de cet instant, si l'épingle bouge, si une autre se montre dessus, ou si plus aucune de ses cellules n'est au corps.
+// - Un bras qui se rétracte (`rendue`, rendre.js) ne pousse plus : aucun passage n'en part, il ne sert aucune épingle, et le passage qui ne tient plus qu'à lui se refait (la troisième
+//   réunion, § 0.87). Avant, l'Appel posé près d'un tel bras attendait qu'il soit fondu.
 // - Une Route (route.js) a déjà le sien, celui que l'écran montre : la même règle, dans son couloir.
 // La donnée `appelDroit` du lieu (lieux/charger.js) la pose, pour toutes les souches ; sans elle, l'attrait d'avant. Rien ici ne s'alloue, et tout s'y compte en entiers : un passage se refait en
 // pleine partie, dans du code peu chaud, où l'interpréteur met en boîte chaque nombre à virgule (tests/alloc-s1.test.mjs).
@@ -22,10 +24,12 @@ export const SOMMETS_MAX = 8, COORDONNEES = 2 * SOMMETS_MAX, CELLULES_MAX = 512;
 /** Les tableaux de travail (jamais l'état). `sommets` : le dernier passage tracé, à plat. */
 export function installerPassage(monde) {
   const N = monde.N;
-  monde.travail.passage = { ferme: new Uint8Array(N), chemin: new Int32Array(N), sommets: new Int32Array(COORDONNEES), ligne: new Int32Array(2 * N), sur: new Uint8Array(N), facteur: new Float64Array(4 * N) };
+  monde.travail.passage = { aucune: new Uint8Array(N), ferme: new Uint8Array(N), chemin: new Int32Array(N), sommets: new Int32Array(COORDONNEES), ligne: new Int32Array(2 * N), sur: new Uint8Array(N), facteur: new Float64Array(4 * N) };
 }
 /** Les Appels vont-ils droit dans ce lieu ? */
 export function appelDroit(monde) { return monde.etatJ2.lieu.appelDroit === 1; }
+/** Les cellules qui se rétractent, et ne servent donc aucune épingle (`rendue`, > 0) ; aucune dans un lieu où l'Appel ne va pas droit, dont la règle ne change pas. */
+export function quiSeRetracte(monde) { return appelDroit(monde) ? monde.rendue : monde.travail.passage.aucune; }
 
 // la ligne droite de la cellule a à la cellule b, sans a : ses cases dans `sortie` dès `base`, `max` au plus ; rend leur nombre. La q-ième est l'arrondi de a + q·(b − a)/n sur chaque
 // axe, n le plus grand des deux écarts ; tenu par un reste entier
@@ -47,13 +51,14 @@ function droite(F, L, a, b, ligne) {
   for (let q = 0, i = a; q < n; q++) { const j = ligne[q], x = i % L, u = j % L; ferme |= F[j] | F[i - x + u] | F[j - u + x]; i = j; }
   return ferme === 0;
 }
-// la cellule de `org` la plus proche du but (distances du calcul en cours), la plus proche à vol d'oiseau à distance égale, puis d'indice le plus petit ; −1 : aucune
+// la cellule de `org` la plus proche du but (distances du calcul en cours), la plus proche à vol d'oiseau à distance égale, puis d'indice le plus petit ; −1 : aucune.
+// Ni déliée (sauf `tous`), ni d'un bras qui se rétracte
 function depart(monde, org, tous, x, y) {
-  const de = monde.travail.distances.de, liste = org.liste, tDelie = monde.tDelie, L = monde.L;
+  const de = monde.travail.distances.de, liste = org.liste, tDelie = monde.tDelie, rendue = quiSeRetracte(monde), L = monde.L;
   let s = -1, vol = 0;
   for (let a = 0; a < org.n; a++) {
     const i = liste[a], d = de[i];
-    if ((tous === 0 && tDelie[i] >= 0) || d >= LOIN) continue;
+    if ((tous === 0 && tDelie[i] >= 0) || rendue[i] !== 0 || d >= LOIN) continue;
     const u = i % L, v = (i - u) / L, q = (u - x) * (u - x) + (v - y) * (v - y);
     if (s < 0 || d < de[s] || (d === de[s] && (q < vol || (q === vol && i < s)))) { s = i; vol = q; }
   }
@@ -103,12 +108,12 @@ export function cellulesDuPassage(S, L, sortie, base) {
   return n;
 }
 
-/** Ce que `org` voit des `n` cellules d'un passage : UNE_AUTRE, une autre y est ; DU_CORPS, l'une au moins est à lui (`tous` : 1, une cellule déliée aussi). */
+/** Ce que `org` voit des `n` cellules d'un passage : UNE_AUTRE, une autre y est ; DU_CORPS, l'une au moins est à lui et ne se rétracte pas (`tous` : 1, une cellule déliée aussi). */
 export const UNE_AUTRE = 1, DU_CORPS = 2;
 export function etatDuPassage(monde, org, cellules, base, n, tous) {
-  const proprio = monde.proprio, tDelie = monde.tDelie, revele = org.revele, id = org.id;
+  const proprio = monde.proprio, tDelie = monde.tDelie, rendue = quiSeRetracte(monde), revele = org.revele, id = org.id;
   let v = 0;
-  for (let k = 0; k < n; k++) { const c = cellules[base + k], p = proprio[c]; v |= ((p !== 0) & (p !== id) & revele[c]) | ((p === id) & (tous | (tDelie[c] < 0))) << 1; }
+  for (let k = 0; k < n; k++) { const c = cellules[base + k], p = proprio[c]; v |= ((p !== 0) & (p !== id) & revele[c]) | ((p === id) & (tous | (tDelie[c] < 0)) & (rendue[c] === 0)) << 1; }
   return v;
 }
 

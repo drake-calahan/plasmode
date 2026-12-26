@@ -67,7 +67,7 @@ import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from '
 import { installerCheminPoussee } from './chemin-poussee.js';
 import { installerRelier, jugerRelier, noterTetes, plaieDevant, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
 import { PORTEE_MORSURE } from './trame-format.js';
-import { installerPassage, appelDroit, tracerPassage, cellulesDuPassage, etatDuPassage, facteursHorsPassage, DU_CORPS, COORDONNEES, CELLULES_MAX } from './passage.js';
+import { installerPassage, appelDroit, tracerPassage, cellulesDuPassage, etatDuPassage, facteursHorsPassage, quiSeRetracte, DU_CORPS, COORDONNEES, CELLULES_MAX } from './passage.js';
 
 // (les écrans de contrôle et les outils jugent un Relier par la même fonction que la commande)
 export { jugerRelier };
@@ -192,7 +192,7 @@ function calculerCible(monde, org, E, t) {
 }
 /** Relève dmin_p pour chaque épingle qui attire (son champ calculé s'il manque). @returns le nombre de ces épingles. */
 function releverDistances(monde, org) {
-  const liste = org.etat.intentions, N = monde.N, corps = org.liste, n = org.n, tDelie = monde.tDelie, tous = compteDelies(monde, org);
+  const liste = org.etat.intentions, N = monde.N, corps = org.liste, n = org.n, tDelie = monde.tDelie, rendue = quiSeRetracte(monde), tous = compteDelies(monde, org);
   let vues = 0;
   for (let r = 0; r < liste.length; r++) {
     // (un Relier n'a pas de distance ; il se compte, son progrès aussi)
@@ -201,16 +201,16 @@ function releverDistances(monde, org) {
     const E = travailEpingles(monde, org.id), s = preparerCible(monde, org, E, liste[r]);
     vues++;
     E.dmin[s] = LOIN; E.tete[s] = -1;
-    for (let a = 0; a < n; a += BLOC_ATTRAIT) dminBloc(E.dmin, E.tete, s, corps, E.dist, s * N, tDelie, tous, a, a + BLOC_ATTRAIT < n ? a + BLOC_ATTRAIT : n);
+    for (let a = 0; a < n; a += BLOC_ATTRAIT) dminBloc(E.dmin, E.tete, s, corps, E.dist, s * N, tDelie, rendue, tous, a, a + BLOC_ATTRAIT < n ? a + BLOC_ATTRAIT : n);
     if (liste[r].passage !== undefined) liste[r].tete = E.tete[s];   // (199 b : le bout du bras qui le sert, que l'écran montre)
   }
   return vues;
 }
 // dmin[s] ← la plus petite des distances dist[base + corps[a..b − 1]] (par blocs courts : voir attraitBloc), des cellules reliées
-// seulement si `tous` vaut 0 ; tete[s] ← sa cellule, celle d'indice le plus petit à distance égale
-function dminBloc(dmin, tete, s, corps, dist, base, tDelie, tous, a, b) {
+// seulement si `tous` vaut 0, jamais d'un bras qui se rétracte (quiSeRetracte) ; tete[s] ← sa cellule, celle d'indice le plus petit à distance égale
+function dminBloc(dmin, tete, s, corps, dist, base, tDelie, rendue, tous, a, b) {
   let d = dmin[s], t = tete[s];
-  for (let i = a; i < b; i++) { const c = corps[i], e = dist[base + c]; if (((e < d) | ((e === d) & (c < t))) & (tous | (tDelie[c] < 0))) { d = e; t = c; } }
+  for (let i = a; i < b; i++) { const c = corps[i], e = dist[base + c]; if (((e < d) | ((e === d) & (c < t))) & (tous | (tDelie[c] < 0)) & (rendue[c] === 0)) { d = e; t = c; } }
   dmin[s] = d; tete[s] = t;
 }
 /** L'attrait relatif de `org` et l'épingle qui le donne (epingleDe), d'après dmin (releverDistances). */
@@ -339,7 +339,7 @@ export function essayerAttrait(monde) {
   if (monde.etatJ2.lieu.service === 'relatif') {
     const S = T.essaiService, d = S.d;
     d[0] = 0.5; d[1] = 1.5;
-    dminBloc(d, S.t, 1, S.c, dist, 0, monde.tDelie, 1, 0, 1);
+    dminBloc(d, S.t, 1, S.c, dist, 0, monde.tDelie, monde.travail.passage.aucune, 1, 0, 1);
     maxBloc(e, S.e, dist, 0, d, 0, 1, S.b, 1, 1, 0, 1);
     // (progresser n'a pas de boucle : seize appels par tic, sinon elle est encore interprétée au tic 600 et met en boîte
     // les distances qu'elle lit, 32 octets par épingle et par seconde)
