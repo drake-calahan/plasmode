@@ -182,7 +182,8 @@ test('169 (b), 186 (a) : la fiche du cœur dit le prix et la durée du moment : 
     assert.equal(dit(3, 30, 6, taille), `Déplacement du cœur 1 : 3 pas · 6 S, tu en as ${T} · 3 s`);
   }
   assert.equal(dit(30, 1790, 0), 'Déplacement du cœur 1 : 30 pas · gratuit · environ 3 min'); assert.equal(dit(11, 660, 0), 'Déplacement du cœur 1 : 11 pas · gratuit · environ 1 min 10');
-  assert.equal(dit(59, 1800, 0), 'Déplacement du cœur 1 : 59 pas · gratuit tant qu\'il a faim · plus de 3 min'); assert.equal(dit(9, 540, 0), 'Déplacement du cœur 1 : 9 pas · gratuit · 54 s');
+  // (refondu à la décision 197 a : gratuit jusqu'au bout ; forme d'avant : « gratuit tant qu'il a faim · plus de 3 min »)
+  assert.equal(dit(59, 1800, 0), 'Déplacement du cœur 1 : 59 pas · gratuit · plus de 3 min'); assert.equal(dit(9, 540, 0), 'Déplacement du cœur 1 : 9 pas · gratuit · 54 s');
   assert.equal(dit(27, 1620, 0, TAILLES[1], 26), 'Déplacement du cœur 1 : 27 pas · gratuit · environ 2 min 40', 'les pas restants d\'un pouls (J3-88) sont dits par la durée');
   assert.equal(dit(12, 120, 24), `Déplacement du cœur 1 : 12 pas · 24 S, tu en as ${T} · 12 s`); for (const t of [dit(27, 1620, 0), dit(3, 30, 6)]) conforme(t);
 });
