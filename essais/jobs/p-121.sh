@@ -1,1 +1,1 @@
-export V171=$(cat essais/nom); bash essais/outils/plans-171.sh 121 130
+export V171=$(cat essais/nom); PLANS=assaut bash essais/outils/plans-171.sh 121 130
