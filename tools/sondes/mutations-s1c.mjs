@@ -51,7 +51,7 @@ const MUTATIONS = [
   ['C2', 'P stocké et P en Citerne échangés', BU, 'b[BP_STOCK_P] = stocks[0]; b[BP_CITERNE_P] = stocks[1];', 'b[BP_STOCK_P] = stocks[1]; b[BP_CITERNE_P] = stocks[0];', budget],
   ['C3', 'P pourri depuis le début de la partie', BU, ' b[BUDGET_CUMUL] = c;', '', budget],
   ['C4', 'le trésor plein à 80 % du plafond', BU, 'PART_PLEIN = 0.9;', 'PART_PLEIN = 0.8;', budget],
-  ['C5', 'le budget dans l\'empreinte', 'src/logique/monde.js', "if (k !== 'budget' && !neutre(", 'if (!neutre(', budget],
+  ['C5', 'le budget dans l\'empreinte', 'src/logique/monde.js', "if (k !== 'budget' && k !== 'coups' && !neutre(", "if (k !== 'coups' && !neutre(", budget],
   ['C6', 'une vieille sauvegarde compte tout le P pourri', 'src/logique/corps.js', 'if (sansBudget && m.K > 1)', 'if (false)', budget],
   ['C7', 'le budget calculé sans essai à blanc', BU, 'const ESSAIS = 600;', 'const ESSAIS = 0;', alloc],
   ['C8', 'le budget fait par nombres()', 'src/logique/corps.js', 'budget: budgetNeuf(),', 'budget: nombres(9),', essai('tic seul tient son budget', 'tests/perf-j2.test.mjs')],

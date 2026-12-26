@@ -14,9 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const CP = 'src/logique/coups.js', MO = 'src/logique/monde.js', CR = 'src/logique/corps.js', TR = 'src/logique/trame.js', QC = 'src/interface/ce-qui-a-compte.js', FI = 'src/interface/textes/fins.js', FA = 'src/interface/fin-azur.js', RA = 'src/interface/repas-azur.js';
-const NO = 'src/interface/nourrice.js', EC = 'src/interface/ecran-j2.js', VI = 'src/interface/visee.js', CA = 'src/interface/carnet.js', PM = 'src/interface/portee-morsure.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', A1 = 'src/interface/textes/acte1.js';
+const NO = 'src/interface/nourrice.js', EC = 'src/interface/ecran-j2.js', VI = 'src/interface/visee.js', CA = 'src/interface/carnet.js', VE = 'src/interface/vue-ecran.js', PM = 'src/interface/portee-morsure.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', A1 = 'src/interface/textes/acte1.js';
 const AN = 'src/interface/annonces.js', FT = 'src/jeu/fantome.js', PA = 'src/jeu/partie.js', HU = 'src/interface/hud.js', TE = 'src/interface/textes/ressenti.js', OF = 'src/interface/offre.js', OR = 'src/interface/ordres.js', TO = 'src/interface/textes/ordres.js';
-const coups = ['tests/coups-194.test.mjs'], lignes = ['tests/coupes-carte-194.test.mjs'], temps = ['tests/temps-194.test.mjs'], gardes = ['tests/gardes-194.test.mjs'], restes = ['tests/restes-194.test.mjs'];
+const coups = ['tests/coups-194.test.mjs'], lignes = ['tests/coupes-carte-194.test.mjs'], compter = ['tests/compte-163.test.mjs'], temps = ['tests/temps-194.test.mjs'], gardes = ['tests/gardes-194.test.mjs'], restes = ['tests/restes-194.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : ce que tes coups prennent se mesure au tic même (194 d, 167 entière ; T5, T13, T17)
@@ -31,7 +31,8 @@ const MUTATIONS = [
   ['A9', 'les autres morts du même pas sont à ta Morsure', CP, "(mordues & mordue[j]) === 0", 'mordues === 0', coups],
   ['A10', 'une coupe sans effet compte comme utile', CP, 'if (cellules > 0 && noter(monde, cible, GENRES_COUP.coupe) > 0) C.utiles++;', 'if (cellules > 0) { noter(monde, cible, GENRES_COUP.coupe); C.utiles++; }', coups],
   ['A11', 'le relevé se fait partout, sans la donnée conduite', CP, 'monde.etatJ2.lieu.conduite === 1 && ', '', coups],
-  ['A12', 'les coins fermés n\'arrêtent pas son corps', CP, 'if (mur[a] || mur[b] ||', 'if (false && mur[a] || mur[b] && false ||', coups],
+  ['A12', 'une pierre dans un coin n\'arrête pas son corps', CP, 'if (mur[a] || mur[b] ||', 'if (', coups],
+  ['A16', 'une cellule à toi dans un coin ne l\'arrête pas', CP, ' || (pa !== 0 && pa !== id && mourante[a] === 0) || (pb !== 0 && pb !== id && mourante[b] === 0)) continue;', ') continue;', coups],
   ['A13', 'le relevé entre dans l\'empreinte', MO, "k !== 'budget' && k !== 'coups' &&", "k !== 'budget' &&", coups],
   ['A14', 'une partie reprise d\'avant se dit sans coupe', CR, 'if (sansCoups && m.tic > 0) org.etatJ2.coups.coupes = -1;', '', coups],
   ['A15', 'le relevé se publie là où il ne se fait pas', TR, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }', 'if (az === null) { v.coups.fill(-1); return; }', coups],
@@ -42,6 +43,7 @@ const MUTATIONS = [
   ['B4', 'elle dit ce que le plus fort a pris', QC, 's.baisse = C[CJ_DERNIER_S];', 's.baisse = C[CJ_FORT_S];', coups],
   ['B5', 'une partie recommencée garde le coup de celle d\'avant', QC, 'if (tic < s.tic) { s.baisse = 0; s.quand = -1;', 'if (false) { s.baisse = 0; s.quand = -1;', ['tests/coups-194.test.mjs', 'tests/compte-163.test.mjs', 'tests/coupes-carte-194.test.mjs']],
   ['B6', 'la trame qui suit sa fin efface le relevé', QC, 'if (C[CJ_FORT_S] < 0) return;', '', coups],
+  ['B7', 'la carte ne dit plus que ses flocons à toi, sans dire qu\'elle ne mange plus', FI, ', et Azur ne mangeait plus sur aucun.`', '.`', compter],
   // C : ce que tes coupes ont tué, et si elles lui ont ôté de quoi manger (172 d)
   ['C1', 'une coupe sans effet ne se dit pas telle', FI, '`${tes}, sans rien lui ôter à manger.`', '`${tes}.`', lignes],
   ['C2', 'la carte compte les coupes utiles comme toutes', FI, "u === n ? 'Toutes' : u", "'Toutes'", lignes],
@@ -53,10 +55,10 @@ const MUTATIONS = [
   ['C8', 'une seule coupe utile se dit comme plusieurs', FI, 'else if (u === 1) l.push', 'else if (false) l.push', lignes],
   ['C9', 'une coupe qui n\'a tué personne en tue zéro', FI, "tuees === 0 ? 'aucune cellule' : tuees === 1", 'tuees === 1', lignes],
   // D : perdue au temps, ce qui a manqué (194 e)
-  ['D1', 'la carte garde la phrase générale', EC, "lieu === 'contact' ? releverFin(derniere, azur.repas)", "lieu === 'contact' ? null", temps],
+  ['D1', 'la carte garde la phrase générale', EC, "lieu === 'contact' ? releverFin(derniere, azur)", "lieu === 'contact' ? null", temps],
   ['D2', 'le compte qui courait encore se tait', FI, 'if (f.compte > 0 && f.compte === azur.serie) {', 'if (false) {', temps],
   ['D3', 'un compte plus court que le plus long passe pour lui', FI, 'f.compte > 0 && f.compte === azur.serie', 'f.compte > 0', temps],
-  ['D4', 'la faim se dit pression', FI, 'return f.siege ? `Au temps écoulé', 'return !f.siege ? `Au temps écoulé', temps],
+  ['D4', 'la faim se dit pression', FI, 'return f.siege || f.melee ? `Au temps écoulé', 'return !f.siege || f.melee ? `Au temps écoulé', temps],
   ['D5', 'deux secondes de faim suffisent pour « la même chose plus tôt »', FI, 'ASSEZ = 3', 'ASSEZ = 1', temps],
   ['D6', 'affamée trop peu, la carte ne dit pas où elle mangeait à la fin', FI, "${f.n > 0 ? ` À la fin, elle ${repas}` : ''} ${geste}", ' ${geste}', temps],
   ['D7', 'sans plus un flocon, elle « mangeait »', FI, 'return f.n > 0 ? `Azur ${repas} ${geste}`', 'return f.n >= 0 ? `Azur ${repas} ${geste}`', temps],
@@ -65,6 +67,14 @@ const MUTATIONS = [
   ['D10', 'La lampe : l\'inverse de ce qui a manqué', FI, "export const finLampe = tenu => (tenu ?", 'export const finLampe = tenu => (!tenu ?', temps],
   ['D11', 'La lampe : tenu sans avoir touché le caché passe pour non tenu', EC, 'derniere.objectif[OB_PROGRES] >= 999', 'derniere.objectif[OB_PROGRES] >= 1000', temps],
   ['D12', 'La lampe garde la phrase générale', EC, "lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ?", "lieu === 'lampe' && false ?", temps],
+  // la faim et la pression comptées de suite ensemble (point 4)
+  ['D13', 'une merci mêlée se dit toute de faim', VE, 's.siege = s.faims === k; s.melee = s.faims > 0 && s.faims < k;', 's.siege = s.faims > 0; s.melee = false;', lignes],
+  ['D14', 'le pas se lit dans la trame d\'après', VE, 'k === s.pasVus + 1 && s.tic >= pas - 2 && s.tic < pas ? s.nue : nue', 'nue', [...lignes, ...temps]],
+  ['D15', 'un compte tombé garde ses pas de faim', VE, 'if (k <= 0 || k < s.pasVus) { s.pasVus = 0; s.faims = 0; }', 'if (k <= 0 || k < s.pasVus) s.pasVus = 0;', lignes],
+  ['D16', 'gagnée ainsi, la carte ne dit que la faim', FI, "${azur.melee ? ' ou le cœur pressé' : ''}", '', lignes],
+  ['D17', 'elle nomme ce qui a compté', FI, 'azur !== null && azur.siege && (aMerci', 'azur !== null && (azur.siege || azur.melee) && (aMerci', lignes],
+  ['D18', 'perdue, trop peu de temps, elle ne dit que la pression', FI, "azur.melee ? 'Azur n\\'a été privée de flocons ou pressée au cœur que' : ", '', temps],
+  ['D19', 'le compte qui court encore ne dit que la faim', FI, "f.melee ? 'était sans flocon ou le cœur pressé' : ", '', temps],
   // E : depuis quand elle mangeait (194 e)
   ['E1', 'un trou de six secondes coupe son repas', RA, 'tic - s.parti[g] > TROU)) s.debut[g]', 'tic - s.parti[g] >= TROU)) s.debut[g]', temps],
   ['E2', 'aucun trou ne coupe son repas', RA, '(s.debut[g] === JAMAIS || tic - s.parti[g] > TROU)', 's.debut[g] === JAMAIS', temps],
