@@ -4,12 +4,14 @@
 //   194-1 : l'épisode a sa cause écrite, à ce pouls ou à l'un des deux suivants ;
 //   194-2 : la cause écrite au pouls d'une baisse est la famille du livre qui a le plus baissé en deux pouls ; sa part, à 1 S près ; et elle existe (son flocon est vide, coupé du cœur…) ;
 //   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et rien n'arrive au Trésor ;
+//   198 (c) : « Ton Trésor a payé ta Poussée. » se dit quand elle a payé dans ce pouls et qu'il a baissé (`poussees`, `pousseesJustes`), et se tait sinon (`pousseesTues` : elle devait le dire) ;
 //   198 (d) : sous une cause, la feuille ne dit l'état du corps que dans son sens (`sousCause` : les pouls qui ont une cause, `sousDites` : ceux où elle le dit, `contraires` : à contresens).
 //
-//   nice -n 10 node tools/sondes/juger-194.mjs <vivres | trancher | assaut | detour | …> <a-b> [--fin=6000] [--dire]        une ligne JSON par partie, puis le total ; --dire : chaque écart
+//   nice -n 10 node tools/sondes/juger-194.mjs <vivres | trancher | assaut | detour | …> <a-b> [--fin=6000] [--pousser] [--dire]        une ligne JSON par partie, puis le total ; --dire : chaque écart
 import { pathToFileURL } from 'node:url';
 import { livreDe } from './gain-194.mjs';
 import { creerRessenti } from '../../src/interface/ressenti.js';
+import { mondeDe, soumettreJoueur } from '../../src/jeu/partie.js';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** La famille du livre que nomme une phrase du panneau : [motif, famille, vérification sur le flocon ou le pouls]. Écrite ici, sans lire textes/gain.js. */
@@ -44,14 +46,16 @@ const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reli�
 
 const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 
+// Avec `pousser`, le même joueur demande aussi une Poussée vers son dernier Appel, une fois tous les deux pouls au plus, dès que son Trésor a 5 S.
+const pousserAussi = P => { const m = mondeDe(P), org = m.organismes[1], e = org?.etat.intentions.at(-1); if (m.tic % 120 === 40 && e !== undefined && (org.etat.coeurs[0]?.tresor[0] ?? 0) >= 5) soumettreJoueur(P, { type: 'pousser', epingle: e.n }); };
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
-export async function juger(quoi, graine, { fin = null } = {}) {
-  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, carnet: 0, phrases: [], ecarts: [] };
+export async function juger(quoi, graine, { fin = null, pousser = false } = {}) {
+  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, carnet: 0, phrases: [], ecarts: [] };
   let lieu = null, vu = null;
   const q = await livreDe(quoi, graine, { fin, voir(v) {
     r.trame(v); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
     if (v.tic % 60 === 59) lus.set(v.tic, { texte: net(r.modele.gain.texte), tresor: r.modele.gain.tresor, feuille: r.modele.gain.feuille === null ? null : { vu: r.modele.gain.feuille.vu.map(net), pourquoi: r.modele.gain.feuille.pourquoi.map(net) } });
-  }, sur({ m, la }) {
+  }, suivre: pousser ? pousserAussi : null, sur({ m, la }) {
     lieu ??= { depart: -1 }; la.G = m.etat.gisements.slice(1).map((g, k) => ({ x: g.x, y: g.y, initial: g.initial, connu: (m.etat.gisementsReveles[k + 1] & 1) !== 0 }));
     let mob = 0; const o = m.organismes[1]; for (let a = 0; a < o.n; a++) mob += m.m[o.liste[a]]; la.masse = mob;
   } });
@@ -108,16 +112,21 @@ export async function juger(quoi, graine, { fin = null } = {}) {
       const d = VERS[x[1]], tout = S.reduce((p, q) => p + q, 0); J.lieux++; if (tout > 0 && 2 * (S[d] + S[(d + 1) % 8] + S[(d + 7) % 8]) >= tout) J.lieuxJustes++; else dire(a, `lieu : « ${t} », le livre dit ${JSON.stringify(S.map(q => +q.toFixed(2)))}`);
     }
     if (u.feuille !== null && u.feuille.vu.some(t => t.startsWith('Rien n\'arrive à ton Trésor')) && !(a.coeur.pris - Math.max(0, a.coeur.autres - (b.coeur?.autres ?? 0)) <= 0.3 && a.coeur.phi <= 0.6)) dire(a, `feuille : le Trésor a pris ${a.coeur.pris}, φ ${a.coeur.phi}`);
+    // (198 c) « Ton Trésor a payé ta Poussée. » : elle a payé dans ce pouls, et il a baissé ; `pousseesTues` : 1 S payé ou plus, un Trésor en baisse, et la feuille se tait
+    if (u.feuille !== null && a.coeur && b.coeur) {
+      const dit = u.feuille.vu.includes('Ton Trésor a payé ta Poussée.'), d = a.coeur.tresor + a.coeur.autres - b.coeur.tresor - b.coeur.autres;
+      if (dit) { J.poussees++; if (a.poussee > 0 && d < 0) J.pousseesJustes++; else dire(a, `Poussée : elle a payé ${a.poussee}, il change de ${d.toFixed(2)}`); } else if (a.poussee >= 1 && d <= -0.5) { J.pousseesTues++; dire(a, `Poussée tue : elle a payé ${a.poussee}, il change de ${d.toFixed(2)}`); }
+    }
   }
   return J;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [quoi, ab] = process.argv.slice(2), g = /^(\d+)(?:-(\d+))?$/.exec(ab ?? ''), fin = Number(process.argv.find(a => a.startsWith('--fin='))?.slice(6) ?? 0) || null, dire = process.argv.includes('--dire');
-  if (!quoi || g === null) { console.error('usage : node tools/sondes/juger-194.mjs <plan | lieu> <a-b> [--fin=6000] [--dire]'); process.exit(2); }
+  const [quoi, ab] = process.argv.slice(2), g = /^(\d+)(?:-(\d+))?$/.exec(ab ?? ''), fin = Number(process.argv.find(a => a.startsWith('--fin='))?.slice(6) ?? 0) || null, dire = process.argv.includes('--dire'), pousser = process.argv.includes('--pousser');
+  if (!quoi || g === null) { console.error('usage : node tools/sondes/juger-194.mjs <plan | lieu> <a-b> [--fin=6000] [--pousser] [--dire]'); process.exit(2); }
   const T = {};
   for (let k = Number(g[1]); k <= Number(g[2] ?? g[1]); k++) {
-    const { ecarts, phrases, ...J } = await juger(quoi, k, { fin }); console.log(JSON.stringify(J)); if (dire) for (const e of ecarts) console.log(`  ${e}`);
+    const { ecarts, phrases, ...J } = await juger(quoi, k, { fin, pousser }); console.log(JSON.stringify(J)); if (dire) for (const e of ecarts) console.log(`  ${e}`);
     for (const c in J) if (typeof J[c] === 'number' && c !== 'graine') T[c] = (T[c] ?? 0) + J[c];
   }
   console.log(JSON.stringify({ total: quoi, ...T }));

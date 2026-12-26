@@ -101,6 +101,8 @@ export function partageGain(gain, tresor, deux = false) {
 }
 /** (194 a) Pourquoi le Trésor ne se remplit pas : le puits du cœur ne prend que d'un cœur assez sucré. */
 export const TRESOR_SEC = I('Rien n\'arrive à ton Trésor : ton corps boit le sucre avant ton cœur.');
+/** (198 c) Il baisse parce que ta Poussée se paie, 0,75 S la cellule (182 a) : ta dépense, pas une perte ; son prix ne change pas le gain. */
+export const TRESOR_POUSSEE = I('Ton Trésor a payé ta Poussée.');
 
 /** Une ligne de l'addition : le terme, puis ce qui le compose, le plus gros d'abord : « Revenu + 28 S : flocon riche 14, flocon de départ 12, restes au sol 2 ». */
 export const ligneTerme = (terme, valeur, parts) => I(`${terme} ${signe(valeur)} S${parts.length > 0 ? ` : ${parts.map(([quoi, x]) => `${quoi} ${x}`).join(', ')}` : ''}`);

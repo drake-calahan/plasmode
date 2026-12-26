@@ -33,7 +33,7 @@ export function relieesDe(m) {
 }
 /** Le livre de comptes d'une partie : `tic(P)` après chaque tic joué ; `pouls` : une ligne par pouls. `sur` : ({ m, org, la }) à chaque fin de pouls. */
 export function creerLivre({ sur = null } = {}) {
-  let m = null, mAvant = null, pAvant = null, dAvant = null, rAvant = null, cum = null, morts = [], L = {}, lieux = {}, resteAvant = null, deces = {}, tresorAvant = 0, tresors = [], solAvant = null, versCoeur = 0, nAvant = 0, evs = [], retenu = {}, cotes = {}, dernier = -1;
+  let m = null, mAvant = null, pAvant = null, dAvant = null, rAvant = null, cum = null, morts = [], L = {}, lieux = {}, resteAvant = null, deces = {}, tresorAvant = 0, tresors = [], solAvant = null, versCoeur = 0, nAvant = 0, evs = [], retenu = {}, cotes = {}, dernier = -1, versee = 0, poussee = 0;
   const pouls = [];
   const ajouter = (k, x, i = -1, poids = Math.abs(x)) => {
     if (!(Math.abs(x) > 0)) return; L[k] = (L[k] ?? 0) + x;
@@ -54,6 +54,7 @@ export function creerLivre({ sur = null } = {}) {
       auDeces(m, (mm, o, i) => { if (o.id === J) morts.push([i, mm.travail.rupture.etat[1]]); });
       nAvant = org.n; garder(org); if (m.tic === 0) return;
     }
+    { const x = (m.etatJ2.poussees ?? []).reduce((q, p) => q + (p.org === J ? p.paye : 0), 0); poussee += x > versee ? x - versee : x < versee ? x : 0; versee = x; }   // ce que sa Poussée a pris au Trésor (182 a) ; une autre repart de zéro
     const t = m.tic - 1, T = m.travail, K = org.P, c = cumuls(org), d = {}; for (const k in c) d[k] = c[k] - cum[k];
     // --- le revenu, flocon par flocon : le poids de chaque cellule est ce qu'elle a absorbé à ce tic (dans un lieu à deux nutriments, où ce poids les compte tous : le sucre que son sol a perdu)
     // (les cellules que la lampe brûle meurent avant de boire)
@@ -106,8 +107,8 @@ export function creerLivre({ sur = null } = {}) {
       const o = {}; for (const k in L) if (Math.abs(L[k]) >= 0.005) o[k] = +L[k].toFixed(3);
       const ou = {}; for (const k in lieux) if (lieux[k][0] > 0.2) ou[k] = [Math.round(lieux[k][1] / lieux[k][0]), Math.round(lieux[k][2] / lieux[k][0])];
       const la = { t, terme: [B.termes[0], B.termes[1], B.termes[2], B.termes[3]], s: B.surplus[0], net: +somme(Object.values(L)).toFixed(3), L: o, ou, cotes: octants(h), n: org.n, dn: org.n - nAvant, del, stock: { mobile: +mobile.toFixed(1), prov: +prov.toFixed(1), chan: +chan.toFixed(1), tissu: +(bio * K.composition[0]).toFixed(1) },
-        coeur: H ? { x: h % m.L, y: (h / m.L) | 0, tresor: +H.tresor[0].toFixed(2), plafond: plafondCoeur(m, org, 0, 0), repu: H.repu[0], faim: H.faim, phi: +m.phi[0][h].toFixed(3), pris: +versCoeur.toFixed(2), autres: +org.etat.coeurs.slice(1).reduce((x, c) => x + (c ? c.tresor[0] : 0), 0).toFixed(2) } : null, fl, deces, ev: evs };
-      pouls.push(la); if (sur !== null) sur({ m, org, la }); L = {}; lieux = {}; cotes = {}; deces = {}; versCoeur = 0; nAvant = org.n; evs = [];
+        coeur: H ? { x: h % m.L, y: (h / m.L) | 0, tresor: +H.tresor[0].toFixed(2), plafond: plafondCoeur(m, org, 0, 0), repu: H.repu[0], faim: H.faim, phi: +m.phi[0][h].toFixed(3), pris: +versCoeur.toFixed(2), autres: +org.etat.coeurs.slice(1).reduce((x, c) => x + (c ? c.tresor[0] : 0), 0).toFixed(2) } : null, fl, deces, ev: evs, poussee: +poussee.toFixed(2) };
+      pouls.push(la); if (sur !== null) sur({ m, org, la }); L = {}; lieux = {}; cotes = {}; deces = {}; versCoeur = 0; nAvant = org.n; evs = []; poussee = 0;
     }
     garder(org);
   } };

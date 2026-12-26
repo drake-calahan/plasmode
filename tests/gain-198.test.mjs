@@ -71,6 +71,11 @@ test('198 (c), avec la Poussée à chemin (182 a) : ton Trésor baisse parce que
   assert.deepEqual(dits([{ ...P, tresor: 15 }, { ...P, tresor: 6, paye: 9 }, { ...P, tresor: 4.5, paye: 1.5 }]), [0, 1, 1]);
 });
 
+test('198 (c) : dans une vraie partie du Détour où le joueur pousse souvent, le livre du monde confirme chaque « Ton Trésor a payé ta Poussée. », et tout ce que la feuille dit à côté', async () => {
+  const { juger } = await import('../tools/sondes/juger-194.mjs'), J = await juger('detour', 241, { fin: 3000, pousser: true });
+  assert.ok(J.poussees >= 2, `${J.poussees} dites`); assert.deepEqual([J.pousseesJustes, J.pousseesTues, J.contraires], [J.poussees, 0, 0]); assert.equal(J.etatsJustes, J.etats); assert.equal(J.tresorsJustes, J.tresors); assert.deepEqual(J.ecarts, []);
+});
+
 test('198 (e) : le seuil de 3 S s\'écrit une seule fois, dans textes/gain.js : une chute a sa cause, et une Morsure sa ligne, à partir de lui, pas en dessous', async () => {
   const { SEUIL_DIT } = await import('../src/interface/textes/gain.js'); assert.equal(SEUIL_DIT, 3);
   const cause = s => suite(pouls(), pouls({ maigre: 1 + s })).ton; assert.equal(cause(SEUIL_DIT), 'perte'); assert.equal(cause(SEUIL_DIT - 1), 'etat');

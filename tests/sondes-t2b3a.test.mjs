@@ -6,11 +6,11 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-test('fumée : tools/sondes/mutations-t2b3a.mjs (décisions 194 a, b, c et 198 b, d, e) porte le champ 55 (A), l\'état du corps (B), le Trésor (C), la cause (D), le flocon (E), qui et où (F), la durée et la hausse (G), la feuille (H), ce que 198 en ôte (R), le panneau (I) et chaque phrase (P), trouve chaque motif une fois, refuse le dépôt lui-même, et son relevé ne porte aucune survivante', () => {
+test('fumée : tools/sondes/mutations-t2b3a.mjs (décisions 194 a, b, c et 198 b à e) porte le champ 55 (A), l\'état du corps (B), le Trésor (C), la cause (D), le flocon (E), qui et où (F), la durée et la hausse (G), la feuille (H), ce que 198 en ôte et y ajoute (R), le panneau (I) et chaque phrase (P), trouve chaque motif une fois, refuse le dépôt lui-même, et son relevé ne porte aucune survivante', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-t2b3a.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  const ids = [...suite('A', 28), ...suite('B', 18), ...suite('C', 8), ...suite('D', 20), ...suite('E', 14), ...suite('F', 21), ...suite('G', 9), ...suite('H', 16), ...suite('R', 14), ...suite('I', 13), ...suite('P', 129)];
+  const ids = [...suite('A', 28), ...suite('B', 18), ...suite('C', 8), ...suite('D', 20), ...suite('E', 14), ...suite('F', 21), ...suite('G', 9), ...suite('H', 16), ...suite('R', 20), ...suite('I', 17), ...suite('P', 129)];
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-t2b3a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const releve = readFileSync(new URL('../docs/v2/s1/releves/t2b3a-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(x => JSON.parse(x));

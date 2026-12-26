@@ -9,14 +9,14 @@ import {
   JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RUPTURE, EP_NUMERO, EP_X, EP_Y,
   EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
-  CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, AN_GENRE, AN_T_EFFET, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE,
+  CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, AN_GENRE, AN_T_EFFET, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, PP_PAYE,
 } from './lecteur-trame.js';
 import { classeDe, rnd } from './textes/eveil.js';
 import { ligneAutodigestion } from './textes/acte2.js';
 import { corpsMarque } from './route.js';
 import { estReste } from './vue-ecran.js';
 import {
-  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
+  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
 } from './textes/gain.js';
 
@@ -55,11 +55,11 @@ export function creerGain() {
   const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 };
   let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = AUCUN;   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls
   const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8);
-  let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée
+  let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false, paye = 0, pousse = false;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée ; paye, pousse : ce que ta Poussée a payé, à la trame d'avant, et si elle a payé dans ce pouls
 
   function remettre() {
     for (const r of R) r.p = -9;
-    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; masses.fill(0); fonte.fill(0); usees.fill(0);
+    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; paye = 0; pousse = false; masses.fill(0); fonte.fill(0); usees.fill(0);
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
@@ -269,6 +269,7 @@ export function creerGain() {
     const suite = b.p === a.p - 1 && a.bon, dT = a.tresors - b.tresors;
     if (suite && !a.frappe && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));
     if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);
+    if (suite && pousse && dT <= -TRESOR_BOUGE) vu.push(TRESOR_POUSSEE);
     const flocons = []; for (let g = 0; g < CG_NB_FLOCONS; g++) flocons.push([nomFlocon(nomDe(vue, g)), rnd(x[g])]);
     const qui = rivaleSeule(vue, presentes(vue)), avec = echangesAvec(qui), T = ['Revenu', 'Entretien', 'Pertes', 'Échanges'];
     const pertes = [
@@ -293,12 +294,13 @@ export function creerGain() {
     if (vus++ === 0 && t < POULS) { const h = coeurDe(vue); if (h >= 0) depart = floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]); }
     if (neuve) {
       { const h = coeurDe(vue); if (h >= 0) phi = Math.max(phi, vue.phi[vue.coeurs[h + CO_Y] * vue.W + vue.coeurs[h + CO_X]]); }
+      { const x = vue.cheminsPoussee[PP_PAYE]; if (x > 0 && x !== paye) pousse = true; paye = x; }   // (une autre Poussée repart de zéro)
       evenements(vue); if (t % RELEVE === RELEVE - 1) chocsDe(vue);
       if (p >= 1 && p !== R[0].p) {
         relever(vue, p); juger(vue); etat = etatDe();
         modele.texte = dit !== null ? ligneCause(dit.cause) : etat.texte; modele.ton = dit === null ? 'etat' : dit.cause.hausse ? 'hausse' : 'perte';
         modele.tresor = tresor(vue); feuille(vue);
-        usees.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0; frappe = false; fonte.fill(0);
+        usees.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0; frappe = false; pousse = false; fonte.fill(0);
       } else if (t % RELEVE === RELEVE - 1) fondre(vue, corpsMarque(vue));
       ordres(vue);
     }

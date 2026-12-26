@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-3a (décision 194 a, b et c du cahier du J3, § 0.76 ; docs/v2/s1/lot-t2b-3a.md), sur le modèle de mutations-s2i.mjs.
 // A : le champ 55, les comptes du gain ; B : où en est le corps ; C : la ligne du Trésor ; D : la cause la plus lourde ; E : ce qui arrive à un flocon, et son nom ; F : qui, et où ;
-// G : combien de temps, et la hausse qu'un Appel a causée ; H : la feuille ; R : ce que la décision 198 (b, d, e) en ôte ; I : le panneau et le portrait ; P : les phrases, une à une. Les règles que l'écran avait déjà (seuil de 3 S,
+// G : combien de temps, et la hausse qu'un Appel a causée ; H : la feuille ; R : ce que la décision 198 (b, d, e) en ôte, et (c) y ajoute (R15 à R20) ; I : le panneau et le portrait ; P : les phrases, une à une. Les règles que l'écran avait déjà (seuil de 3 S,
 // nom de départ, veines et cellules, le carnet qui se tait) sont à mutations-s2e.mjs : G1 à G12, V4, E9, E10 et E22. Relevé : docs/v2/s1/releves/t2b3a-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b3a.mjs <copie> [--json] [--seules=A1,D2,…]
@@ -63,7 +63,7 @@ const MUTATIONS = [
   ['B13', 'la carte d\'une autre souche passe pour la tienne', GA, 'type === EVENEMENTS.expression && E[b + EV_A1] === JOUEUR', 'type === EVENEMENTS.expression', dits],
   ['B14', 'au pouls d\'après, ce qu\'il a pris passe pour du sucre bu', GA, 'if (a.frappe || b.frappe) return', 'if (a.frappe) return', dits],
   ['B15', 'au pouls du scalpel, « tes S gagnés restent dans ton corps »', GA, 'if (suite && !a.frappe && a.s', 'if (suite && a.s', dits],
-  ['B16', 'un prélèvement compte pour toujours', GA, 'phi = 0; frappe = false; fonte', 'phi = 0; fonte', dits],
+  ['B16', 'un prélèvement compte pour toujours', GA, 'phi = 0; frappe = false; pousse', 'phi = 0; pousse', dits],
   ['B17', 'au pouls du scalpel, le corps ne fait que grandir ou maigrir', GA, 'etatGain(E.grandit, n) : etatGain(E.epaissit)) : etatGain(m < -NEUTRE ? E.maigrit : E.tient)', 'etatGain(E.grandit, n) : etatGain(E.tient)) : etatGain(E.maigrit)', dits],
   ['B18', 'il tient avec des cellules de moins', GA, 'm < -NEUTRE || (n < 0 && m < 0) ?', 'm < -NEUTRE ?', dits],
   // C : la ligne du Trésor (194 a)
@@ -128,7 +128,7 @@ const MUTATIONS = [
   ['F14', 'une cellule morte de faim n\'était nulle part', GA, ' : masses[i] < MOURANTE)) fonte', ' : false)) fonte', dits],
   ['F15', 'un fragment coupé donne son côté à la maigreur', GA, '(m > 0 ? relie[i] === 1 : ', '(m > 0 ? true : ', dits],
   ['F16', 'la maigreur ne se lit qu\'à la fin du pouls', GA, ' else if (t % RELEVE === RELEVE - 1) fondre(vue, corpsMarque(vue));', '', dits],
-  ['F17', 'le côté d\'un pouls reste au suivant', GA, 'frappe = false; fonte.fill(0);\n      } else', 'frappe = false;\n      } else', dits],
+  ['F17', 'le côté d\'un pouls reste au suivant', GA, 'frappe = false; pousse = false; fonte.fill(0);\n      } else', 'frappe = false; pousse = false;\n      } else', dits],
   ['F18', 'un côté se dit dès les deux tiers', GA, '4 * (S[mieux] + S[(mieux + 1) % 8] + S[(mieux + 7) % 8]) >= 3 * total', '3 * (S[mieux] + S[(mieux + 1) % 8] + S[(mieux + 7) % 8]) >= 2 * total', dits],
   ['F19', 'une perte de 1 S a un côté', GA, 'LIEU_MIN = 1.5', 'LIEU_MIN = 0.5', dits],
   ['F20', 'l\'usure d\'un pouls reste au suivant', GA, '        usees.fill(0); griffes = 0;', '        griffes = 0;', dits],
@@ -175,6 +175,12 @@ const MUTATIONS = [
   ['R12', 'le seuil d\'une chute s\'écrit à part', GA, 'if (d <= -SEUIL_DIT)', 'if (d <= -3)', reunion],
   ['R13', 'le seuil d\'une Morsure s\'écrit à part', 'src/interface/textes/fins.js', 'if (compte.forte >= SEUIL_DIT)', 'if (compte.forte >= 3)', reunion],
   ['R14', 'à quatre S seulement', TG, 'SEUIL_DIT = 3', 'SEUIL_DIT = 4', reunion],
+  ['R15', 'elle se dit alors que ton Trésor ne baisse pas', GA, ' && dT <= -TRESOR_BOUGE) vu.push(TRESOR_POUSSEE)', ') vu.push(TRESOR_POUSSEE)', reunion],
+  ['R16', 'elle se dit sans Poussée', GA, 'if (suite && pousse && dT', 'if (suite && dT', reunion],
+  ['R17', 'finie avant la fin du pouls, elle est oubliée', GA, 'pousse = true; paye = x; }', 'pousse = true; else pousse = false; paye = x; }', reunion],
+  ['R18', 'la seconde Poussée ne se voit pas', GA, 'x > 0 && x !== paye', 'x > paye', reunion],
+  ['R19', 'payée une fois, elle se dit à chaque pouls', GA, 'frappe = false; pousse = false; fonte.fill(0);\n      }', 'frappe = false; fonte.fill(0);\n      }', reunion],
+  ['R20', 'elle accuse la Poussée d\'une perte', TG, 'Ton Trésor a payé ta Poussée.', 'Ta Poussée a vidé ton Trésor.', reunion],
   // I : le panneau et le portrait (194 a, b, c)
   ['I1', 'la jauge reste sous « rien n\'y arrive »', HU, 'montrer(ecJauge, ec.sens !== SENS_TRESOR.sec);', '', dits],
   ['I2', 'le signe n\'a pas de nom pour un lecteur d\'écran', HU, "  ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);\n", '', dits],
