@@ -314,3 +314,32 @@ test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 9 : 
   }
   assert.deepEqual(S.L.map(o => [o.t, o.taille]), [[1223, 2], [1282, 1], [1283, 25]]); assert.deepEqual(dites, [1282], 'le tic joué, que porte la trame ; le monde, lui, en est déjà au suivant');
 });
+
+// ---------------------------------------------------------------- (f) un refus s'efface dès que le geste suivant est accepté
+
+test('190 (f) : un refus s\'en va au geste suivant dès qu\'il est accepté ou que son aperçu s\'ouvre, en pause aussi ; il reste tant qu\'aucun geste ne passe', async () => {
+  const { banc, resume, DEPART, NU, EPINGLE, JALONS } = await import('./aides/ordres-s2c1.mjs');
+  // « Rien à couper ici : traverse une veine. La Lame reste armée. » : un trait dans le vide ; aucune trame ensuite, comme en pause
+  const refuse = (monde = {}) => { const b = banc({ monde }); b.ctl.bouton('lame'); b.glisser([30, 20], [38, 20]); assert.match(b.ligne(), /^Rien à couper ici/); return b; };
+  const range = b => { b.touche('Escape'); assert.match(b.ligne(), /^Rien à couper ici/, 'ranger la Lame n\'y change rien'); return b; };
+  const suivants = {
+    'le trait accepté, son aperçu ouvert': b => { b.glisser([60, 48], [60, 56]); assert.equal(b.lances.length, 1); assert.match(resume(b), /apercu/); },
+    'un Appel': b => { range(b).glisser(DEPART, NU); assert.equal(b.soumis.length, 1); },
+    'un jalon de Route': b => { range(b).ordre('route'); b.clic(JALONS[0]); assert.equal(resume(b), 'route 1'); },
+    'une épingle levée': b => { range(b).clic(EPINGLE); b.ctl.bouton('lever'); assert.deepEqual(b.soumis.map(o => o.type), ['rappeler']); },
+    'l\'aperçu d\'une Poussée': b => { range(b).clic(EPINGLE); b.ctl.bouton('poussee'); assert.match(resume(b), /apercu/); },
+  };
+  for (const [nom, geste] of Object.entries(suivants)) { const b = refuse(); geste(b); assert.equal(b.ligne(), null, nom); }
+  // l'Appel accepté qui attend le jeton d'une épingle levée
+  const a = refuse({ jetons: { libres: 0 } }); range(a); a.clic(EPINGLE); a.ctl.bouton('lever'); a.ctl.bouton('lame'); a.glisser([30, 20], [38, 20]); range(a).glisser(DEPART, NU); assert.equal(resume(a), 'repos', 'aucune question'); assert.equal(a.etat().refus, null, 'un Appel qui attend son jeton'); assert.match(a.ligne(), /^Appel noté/);
+  // refusés, ou sans ordre : la ligne reste, ou le nouveau refus prend sa place
+  const c = refuse(); c.glisser([30, 24], [38, 24]); assert.match(c.ligne(), /^Rien à couper ici/); range(c).clic(EPINGLE); assert.match(c.ligne(), /^Rien à couper ici/, 'une feuille ouverte n\'est pas un ordre');
+  const d = refuse({ jetons: { libres: 0 } }); range(d).glisser(DEPART, NU); assert.equal(resume(d), 'question'); assert.match(d.ligne(), /^Rien à couper ici/, 'la question n\'a pas encore sa réponse');
+});
+
+test('190 (f) : un ordre d\'avant, qui part seul quand son jeton revient, n\'emporte pas un refus plus récent', async () => {
+  const { banc, DEPART, NU, EPINGLE } = await import('./aides/ordres-s2c1.mjs'), libres = n => ({ jetons: { libres: n } });
+  const b = banc({ monde: libres(0) }); b.clic(EPINGLE); b.ctl.bouton('lever'); b.glisser(DEPART, NU); assert.equal(b.soumis.length, 1, 'l\'Appel attend');
+  b.ctl.bouton('lame'); b.glisser([30, 20], [38, 20]); assert.notEqual(b.etat().refus, null);   // (la ligne « Appel noté » passe devant lui)
+  b.trame({ ...libres(1), epingles: [{ numero: 9, x: 30, y: 84, t0: 200 }] }); assert.deepEqual(b.soumis.map(o => o.type), ['rappeler', 'appeler'], 'il part'); assert.match(b.ligne(), /^Rien à couper ici/);
+});
