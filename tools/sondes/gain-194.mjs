@@ -88,7 +88,7 @@ export function creerLivre({ sur = null } = {}) {
       const o = {}; for (const k in L) if (Math.abs(L[k]) >= 0.005) o[k] = +L[k].toFixed(3);
       const ou = {}; for (const k in lieux) if (lieux[k][0] > 0.2) ou[k] = [Math.round(lieux[k][1] / lieux[k][0]), Math.round(lieux[k][2] / lieux[k][0])];
       const la = { t, terme: [B.termes[0], B.termes[1], B.termes[2], B.termes[3]], s: B.surplus[0], net: +somme(Object.values(L)).toFixed(3), L: o, ou, n: org.n, dn: org.n - nAvant, del, stock: { mobile: +mobile.toFixed(1), prov: +prov.toFixed(1), chan: +chan.toFixed(1), tissu: +(bio * K.composition[0]).toFixed(1) },
-        coeur: H ? { x: h % m.L, y: (h / m.L) | 0, tresor: +H.tresor[0].toFixed(2), plafond: plafondCoeur(m, org, 0, 0), repu: H.repu[0], faim: H.faim, phi: +m.phi[0][h].toFixed(3), pris: +versCoeur.toFixed(2) } : null, fl, deces, ev: evs };
+        coeur: H ? { x: h % m.L, y: (h / m.L) | 0, tresor: +H.tresor[0].toFixed(2), plafond: plafondCoeur(m, org, 0, 0), repu: H.repu[0], faim: H.faim, phi: +m.phi[0][h].toFixed(3), pris: +versCoeur.toFixed(2), autres: +org.etat.coeurs.slice(1).reduce((x, c) => x + (c ? c.tresor[0] : 0), 0).toFixed(2) } : null, fl, deces, ev: evs };
       pouls.push(la); if (sur !== null) sur({ m, org, la }); L = {}; lieux = {}; deces = {}; versCoeur = 0; nAvant = org.n; evs = [];
     }
     garder(org);

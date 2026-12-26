@@ -1,0 +1,270 @@
+// Décision 194 (a, b, c) du J3 (cahier, § 0.76) : le gain dit où il va, et pourquoi il baisse ; au panneau Économie, sur la feuille qu'il ouvre, et nulle part sur la carte. Les parties sont
+// jugées par tools/sondes/juger-194.mjs, qui lit le texte écrit à l'écran et le compare au livre de comptes tenu dans le monde (gain-194.mjs) ; les phrases, une à une, sur des pouls
+// fabriqués (tests/aides/gain-194.mjs). Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b3a.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/interface/lecteur-trame.js';
+import { creerCamera } from '../src/interface/camera.js';
+import { creerHud, disposition, feuilleDe, modeleHud, STYLE } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import { corpsSur, GISEMENTS, jouer, net, pouls, vueDe } from './aides/gain-194.mjs';
+import { goutte } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { creerDocument, role } from './aides/dom.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { juger } from '../tools/sondes/juger-194.mjs';
+
+const conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
+const TAILLES = [[1400, 966], [823, 707], [390, 844]], AZUR = 2, W = 104;
+const G = (n, o) => GISEMENTS.map(g => (g.numero === n ? { ...g, ...o } : { ...g }));
+/** Deux pouls comme `avant`, puis `apres` : ce que dit le panneau au troisième. */
+const chute = (avant, apres, o) => jouer([avant, avant, ...[apres].flat()], o).at(-1);
+
+// ---------------------------------------------------------------- 194-1, 194-2 : les parties, jugées par le monde
+
+test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c\'est la plus lourde, sa part est juste, et le corps fait ce que l\'écran en dit', async () => {
+  const T = {};
+  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 4, 3000], ['vivres', 2, 3000]]) {
+    const { ecarts, ...J } = await juger(quoi, graine, { fin }); assert.deepEqual(ecarts, [], `${quoi} ${graine}`);
+    for (const k in J) if (typeof J[k] === 'number') T[k] = (T[k] ?? 0) + J[k];
+  }
+  // (assez de cas pour que l'essai voie quelque chose)
+  assert.ok(T.episodes >= 10 && T.ecrites === T.episodes, JSON.stringify(T)); assert.ok(T.dites >= 15 && T.justes === T.dites && T.existe === T.nees && T.parts === T.nees, JSON.stringify(T));
+  assert.ok(T.hausses >= 1 && T.haussesJustes === T.hausses, JSON.stringify(T)); assert.ok(T.etats >= 40 && T.etatsJustes === T.etats && T.tresors >= 40 && T.tresorsJustes === T.tresors, JSON.stringify(T));
+  assert.equal(T.carnet, 0, 'le carnet n\'en dit rien : la phrase est au panneau (194-3)');
+});
+
+// ---------------------------------------------------------------- (a) où va le gain
+
+test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grandit, garde du sucre, épaissit, tient, maigrit, ou puise dans son sucre', () => {
+  const dit = (o, q = {}) => jouer([pouls(q), pouls(o)]).at(-1), n = k => corpsSur([], k);
+  assert.equal(jouer([pouls()])[0].texte, '', 'au premier pouls, l\'écran n\'a rien à comparer');
+  assert.equal(dit({ corps: n(44) }).texte, 'Ton corps grandit : + 4 cellules'); assert.equal(dit({ corps: n(41) }).texte, 'Ton corps grandit : + 1 cellule');
+  assert.equal(dit({}).texte, 'Ton corps garde du sucre', 'gain + 10, ni cellule ni tissu de plus : le sucre reste en lui');
+  assert.equal(dit({ m: 1.2 }).texte, 'Ton corps épaissit', 'ses quarante cellules prennent 8 S sur 10');
+  assert.equal(dit({ flocons: { 0: 4 }, m: 1 }, { flocons: { 0: 4 } }).texte, 'Ton corps tient');
+  const faim = { flocons: { 0: 0 } };
+  assert.equal(dit({ ...faim, corps: n(37) }, faim).texte, 'Ton corps maigrit : − 3 cellules'); assert.equal(dit({ ...faim, m: 0.9 }, faim).texte, 'Ton corps maigrit');
+  assert.equal(dit(faim, faim).texte, 'Ton corps puise dans son sucre', 'il perd 4 S sans perdre ni cellule ni tissu');
+  // un gain positif ne dit pas que le corps grandit (mesuré : un pouls sur cinq a un gain positif et des cellules en moins)
+  assert.equal(dit({ corps: n(38) }).texte, 'Ton corps garde du sucre');
+  // un second cœur a son Trésor : ce qu'il prend n'est pas du sucre que le corps garde
+  const coeurs = t => [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0] }, { x: 54, y: 52, tresor: [t, 0, 0], plafond: [15, 0, 0] }], lui = o => ({ coeurs: coeurs(0), ...o });
+  const pris = dit(lui({ coeurs: coeurs(12), corps: n(38) }), lui()); assert.equal(pris.texte, 'Ton corps maigrit : − 2 cellules', 'gain + 10, et 12 S au second cœur'); assert.ok(pris.vu.includes('Tes 10 S gagnés vont à tes deux Trésors.'));
+  const un = dit(lui({ coeurs: coeurs(4) }), lui()); assert.equal(un.texte, 'Ton corps garde du sucre'); assert.ok(un.vu.includes('Sur 10 S gagnés, tes deux Trésors en prennent 4, ton corps garde le reste.')); for (const t of [...pris.vu, ...un.vu]) conforme(t);
+  assert.equal(dit(lui({ coeurs: coeurs(12) }), lui()).texte, 'Ton corps tient');
+  for (const o of [{ corps: n(44) }, {}, { m: 1.2 }]) { const d = dit(o); assert.equal(d.ton, 'etat'); conforme(d.texte); }
+  for (const o of [{ corps: n(37) }, { m: 0.9 }, {}]) conforme(dit({ ...faim, ...o }, faim).texte);
+});
+
+test('194 (a) : la ligne du Trésor dit s\'il monte, baisse ou reste ; quand le gain est positif et que le cœur n\'a pas de quoi le remplir, que rien n\'y arrive', () => {
+  const dit = (tresor, o = {}, avant = 6) => jouer([pouls({ tresor: avant, phi: 0.4 }), pouls({ tresor, phi: 0.4, ...o })]).at(-1);
+  assert.equal(dit(9).tresor, 1); assert.equal(dit(4).tresor, 2); assert.equal(dit(6).tresor, 4); assert.equal(dit(6, { flocons: { 0: 0 } }).tresor, 3, 'le gain est négatif : il reste, sans plus');
+  assert.equal(dit(6, { phi: 0.7 }).tresor, 3, 'le cœur a de quoi : ce qui y entre en sort'); assert.equal(dit(15, {}, 15).tresor, 0, 'plein : rien à dire de plus');
+  assert.equal(jouer([pouls({ tresor: 6 })])[0].tresor, 0, 'au premier pouls, rien à comparer');
+  // le cœur a eu de quoi au milieu du pouls : quelque chose est arrivé au Trésor, et reparti
+  assert.equal(jouer([pouls({ tresor: 6, phi: 0.4 }), pouls({ tresor: 6, phi: 0.4 })], { entre: k => (k === 1 ? [{ decalage: 30, phi: 0.8 }] : []) }).at(-1).tresor, 3);
+  assert.ok(dit(6).vu.includes('Rien n\'arrive à ton Trésor : ton corps boit le sucre avant ton cœur.')); assert.ok(!dit(9).vu.some(t => t.startsWith('Rien n\'arrive')));
+  // entre deux pouls, la ligne suit le Trésor : il monte, elle le dit à la trame même
+  const r = creerRessenti(), lecteur = F.creerLecteur(); jouer([pouls({ tresor: 6 }), pouls({ tresor: 6 })], { r, lecteur }); assert.equal(r.modele.gain.tresor, 3);
+  r.trame(vueDe(lecteur, pouls({ tresor: 7 }), 130)); assert.equal(r.modele.gain.tresor, 1);
+});
+
+test('194 (a) : la feuille dit où va un gain positif : au corps, au Trésor, ou aux deux ; jamais quand il est négatif', () => {
+  const part = (tresor, o = {}) => jouer([pouls({ tresor: 3 }), pouls({ tresor, ...o })]).at(-1).vu.filter(t => /gagnés/.test(t));
+  assert.deepEqual(part(3), ['Tes 10 S gagnés restent dans ton corps.']); assert.deepEqual(part(7), ['Sur 10 S gagnés, ton Trésor en prend 4, ton corps garde le reste.']);
+  assert.deepEqual(part(13), ['Tes 10 S gagnés vont à ton Trésor.']); assert.deepEqual(part(3, { flocons: { 0: 0 } }), []); assert.deepEqual(part(1), [], 'le Trésor baisse : le corps gagne plus que le gain');
+  for (const t of [...part(3), ...part(7), ...part(13), 'Rien n\'arrive à ton Trésor : ton corps boit le sucre avant ton cœur.']) conforme(t);
+});
+
+// ---------------------------------------------------------------- (b) pourquoi il baisse
+
+test('194 (b) : un flocon qui donne moins se dit par ce qui lui arrive : vide, coupé, perdu, épuisé, moins tenu, partagé, ou plein', () => {
+  const D = pouls({ flocons: { 0: 14, 1: 9 }, corps: corpsSur([1]) }), trou = corpsSur([1]).filter(([x]) => x < 66 || x > 70), dit = o => chute(D, { ...D, ...o });
+  const attendus = [
+    [chute(pouls(), pouls({ flocons: { 0: 2 }, gisements: G(0, { reste: 0.3 }) })), 'Flocon de départ vide : − 12 S', 'Ton flocon de départ est vide : 12 S de moins', 'Pose un Appel sur un autre flocon.'],
+    [dit({ flocons: { 0: 14 }, corps: trou }), 'Flocon riche coupé de toi : − 9 S', 'Le flocon riche est coupé de ton cœur : 9 S de moins', 'Tes cellules y sont, mais rien ne te revient. Pose un Appel dessus : ton corps le recoud.'],
+    [dit({ flocons: { 0: 14 }, corps: corpsSur([]) }), 'Flocon riche perdu : − 9 S', 'Tu ne tiens plus le flocon riche : 9 S de moins', 'Un Appel posé dessus y ramène ton corps.'],
+    [dit({ flocons: { 0: 14, 1: 5 }, sucre: x => (x < 80 ? 1 : 0) }), 'Flocon riche s\'épuise : − 4 S', 'Le flocon riche s\'épuise : 4 S de moins', 'Une partie de tes cellules n\'y trouve plus de sucre.'],
+    [dit({ flocons: { 0: 14, 1: 5 }, corps: corpsSur([1]).filter(([x]) => x < 81) }), 'Flocon riche moins tenu : − 4 S', 'Tu as moins de cellules sur le flocon riche : 4 S de moins', 'Un Appel posé dessus y ramène ton corps.'],
+    [dit({ flocons: { 0: 14, 1: 5 }, etrangers: [[82, 52, AZUR], [82, 51, AZUR]] }), 'Flocon riche partagé : − 4 S', 'Une rivale mange aussi au flocon riche : 4 S de moins', 'Ce qu\'elle y prend, tu ne l\'as pas.'],
+    [dit({ flocons: { 0: 14, 1: 5 } }), 'Flocon riche donne moins : − 4 S', 'Le flocon riche te donne 4 S de moins', 'Tes cellules y sont pleines : elles boivent moins. Ce sucre reste au flocon.'],
+  ];
+  for (const [d, ligne, phrase, suite] of attendus) { assert.equal(d.texte, ligne); assert.equal(d.ton, 'perte'); assert.deepEqual(d.vu.slice(0, 2), [phrase, suite]); for (const t of [ligne, phrase, suite]) conforme(t); }
+});
+
+test('194 (b) : un flocon a le nom qui ne va qu\'à lui : celui du départ, le seul riche, sinon le côté où il est vu du cœur ; repris en route, celui d\'où tu pars est « sous ton cœur »', () => {
+  const nom = (n, o = {}, options) => { const a = pouls({ flocons: { 0: 5, [n]: 9 }, corps: corpsSur(n === 0 ? [] : [n]), ...o }); return chute(a, { ...a, flocons: { 0: n === 0 ? 0 : 5 } }, options).texte; };
+  assert.equal(nom(0), 'Flocon de départ donne moins : − 9 S'); assert.equal(nom(1), 'Flocon riche donne moins : − 9 S'); assert.equal(nom(2), 'Flocon de gauche donne moins : − 9 S'); assert.equal(nom(3), 'Flocon du bas donne moins : − 9 S');
+  assert.equal(nom(0, {}, { debut: 40 }), 'Flocon sous ton cœur donne moins : − 9 S');
+  // deux flocons riches : aucun n'est « le » riche
+  assert.equal(nom(1, { gisements: G(3, { resteInitial: 1300, reste: 1300 }) }), 'Flocon de droite donne moins : − 9 S');
+  // deux flocons à gauche : ils se distinguent par leur coin
+  const deux = { gisements: [...G(9, {}), { numero: 4, x: 20, y: 50, reste: 500, resteInitial: 500, tenu: 1 }] };
+  assert.equal(nom(2, deux), 'Flocon du haut à gauche donne moins : − 9 S');
+  for (const t of ['Flocon sous ton cœur donne moins : − 9 S', 'Flocon du haut à gauche donne moins : − 9 S', 'Flocon de droite donne moins : − 9 S']) conforme(t);
+});
+
+test('194 (b) : chaque autre cause a sa phrase, et la feuille dit où', () => {
+  const D = pouls(), E = codeAzur(40, 12), elle = [[60, 52], [60, 53], [60, 51]].map(([x, y]) => [x, y, AZUR]), usees = { contact: (x, y) => (x === 55 && Math.abs(y - 52) <= 1 ? 2 : 0) };
+  const avec = { etrangers: elle, j2: { ...E, ...usees }, corps: [...goutte(52, 52, 40), [57, 52], [58, 52], [59, 52]] };
+  const contact = { ...avec, j2: { ...E, contact: (x, y) => (y === 52 && x >= 58 && x < 60 ? 2 : 0) } }, i = 52 * W + 44;
+  const cas = [
+    [{ maigre: 5 }, {}, 'Des cellules maigrissent : − 4 S', /^Des cellules maigrissent : 4 S de moins$/, 'Mal nourries, elles brûlent leur matière.'],
+    [{}, { sol: 4 }, 'Moins de restes au sol : − 4 S', /^Les restes au sol te donnent 4 S de moins$/, null],
+    [avec, { ...avec, pris: 5 }, 'Moins pris à Azur : − 5 S', /^Tu prends 5 S de moins à Azur$/, null], [{}, { pris: 5 }, 'Moins pris aux rivales : − 5 S', /^Tu prends 5 S de moins aux rivales$/, null],
+    [{ ...contact, combat: 3, cede: 3 }, contact, 'Usé contre Azur : − 6 S', /^Tes cellules s'usent contre Azur, vers la droite : 6 S de moins$/, null],
+    [{ combat: 3, cede: 3 }, {}, 'Usé au contact : − 6 S', /^Tes cellules s'usent au contact d'une rivale : 6 S de moins$/, null],
+    [{ ...avec, coupeElle: 20, evenements: [{ type: 'coupe', a1: AZUR, a2: 0, a3: 0 }, { type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.coupeEtrangere }] }, avec, 'Azur t\'a coupé : − 20 S', /^Une coupe d'Azur t'a pris des cellules, vers la gauche : 20 S de moins$/, null],
+    [{ coupeElle: 20 }, {}, 'Une rivale t\'a coupé : − 20 S', /^Une coupe d'une rivale t'a pris des cellules : 20 S de moins$/, null],
+    [{ coupe: 6, evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.coupe }] }, {}, 'Ta coupe : − 6 S', /^Ta coupe a laissé des cellules au sol, vers la gauche : 6 S de moins$/, null],
+    [{ delie: 7 }, {}, 'Fragment coupé de toi : − 7 S', /^Un fragment coupé de ton cœur se vide : 7 S de moins$/, 'Pose un Appel dessus : ton corps le recoud.'],
+    [{ rendue: 7 }, {}, 'Branche rétractée : − 7 S', /^Ta branche rétractée se vide : 7 S de moins$/, 'Elle te rend une part de sa matière et brûle le reste.'],
+    [{ scalpel: 7 }, {}, 'Le scalpel t\'a pris : − 7 S', /^Le scalpel t'a pris des cellules : 7 S de moins$/, null],
+    [{ coeur: 7 }, {}, 'Ton cœur s\'est déplacé : − 7 S', /^Ton cœur s'est déplacé : 7 S de moins$/, 'Chaque pas prend 2 S à son Trésor.'],
+    [{ isolee: 7 }, {}, 'Cellules isolées mortes : − 7 S', /^Des cellules isolées sont mortes : 7 S de moins$/, 'Leur matière est tombée au sol.'],
+    [{ trop: 7 }, {}, 'Second cœur fondu : − 7 S', /^Ton second cœur a fondu : 7 S de moins$/, 'Son Trésor n\'avait plus de place dans le premier : le reste a brûlé.'],
+  ];
+  for (const [apres, avant, ligne, phrase, suite] of cas) {
+    const d = chute({ ...D, ...avant }, { ...D, ...apres }); assert.equal(d.texte, ligne); assert.match(d.vu[0], phrase); if (suite !== null) assert.equal(d.vu[1], suite); else assert.match(d.vu[1], /^Ton corps /, 'rien à ajouter : la suite est où en est le corps');
+    for (const t of [ligne, d.vu[0], d.vu[1]]) conforme(t);
+  }
+});
+
+test('194 (b), 184 (c) : « contre un reste d\'Azur » quand il use plus de tes cellules qu\'elle ; où, seulement quand c\'est d\'un côté', () => {
+  const corps = [...goutte(52, 52, 40), [59, 52], [59, 53]], elle = [[60, 52], [60, 53]], C = { corps, etrangers: elle.map(([x, y]) => [x, y, AZUR]), j2: { ...codeAzur(42, 2), contact: (x, y) => (x === 59 ? 2 : 0) } };
+  const r = creerRessenti(), lecteur = F.creerLecteur(), t = (o, tic, gris) => { const v = vueDe(lecteur, pouls({ ...C, ...o }), tic); if (gris) for (const [x, y] of elle) v.cellules[F.CE_LARGEUR * (y * W + x) + F.CE_SAT] = F.SAT_LAMBEAU; r.trame(v); };
+  t({}, 1, true); t({}, 59, true); t({}, 119, true); t({ combat: 4 }, 179, true); assert.equal(net(r.modele.gain.texte), 'Usé contre un reste d\'Azur : − 4 S');
+  assert.equal(net(r.modele.gain.feuille.vu[0]), 'Tes cellules s\'usent contre un reste d\'Azur, vers la droite : 4 S de moins'); conforme(net(r.modele.gain.texte)); conforme(net(r.modele.gain.feuille.vu[0]));
+  // usé partout : pas de côté
+  const autour = { ...C, corps: goutte(52, 52, 40), etrangers: [[60, 52, AZUR]], j2: { ...codeAzur(40, 1), contact: (x, y) => (Math.hypot(x - 52, y - 52) > 3 ? 2 : 0) } };
+  assert.equal(chute(pouls(autour), pouls({ ...autour, combat: 4 })).vu[0], 'Tes cellules s\'usent au contact d\'une rivale : 4 S de moins');
+  // la maigreur : où le tissu a fondu
+  const v = chute(pouls(), pouls({ maigre: 5, corps: goutte(52, 52, 40).filter(([x]) => x < 54) })).vu[0]; assert.equal(v, 'Des cellules maigrissent, surtout vers la droite : 4 S de moins'); conforme(v);
+});
+
+test('194 (b), 184 (d) : l\'Entretien qui monte se dit par ce qui coûte : les veines, les cellules, ou les deux, et chacun pour sa part', () => {
+  const D = pouls(), dit = o => chute(D, { ...D, ...o });
+  const veines = dit({ veines: 6.4, tissu: 1.5 }); assert.equal(veines.texte, 'Tes veines ont épaissi : − 4 S', 'leur part, 4,4 S, pas les 4,9 S de l\'Entretien'); assert.deepEqual(veines.vu.slice(0, 2), ['Tes veines ont épaissi : 4 S de moins', 'Une veine épaisse coûte plus à ton corps.']);
+  const corps = dit({ veines: 2.6, tissu: 5.4, corps: corpsSur([], 60) }); assert.equal(corps.texte, 'Ton corps a grandi : − 4 S'); assert.deepEqual(corps.vu.slice(0, 2), ['Ton corps a grandi : 4 S de moins', 'Chaque cellule de plus coûte un peu de sucre.']);
+  const deux = dit({ veines: 4, tissu: 3.4, corps: corpsSur([], 60) }); assert.equal(deux.texte, 'Ton corps coûte plus : − 4 S'); assert.equal(deux.vu[0], 'Ton corps coûte plus, cellules et veines : 4 S de moins');
+  assert.equal(dit({ veines: 2, tissu: 5.4 }).texte, 'Ton corps coûte plus : − 4 S', 'il n\'a pas une cellule de plus : il n\'a pas grandi');
+  for (const d of [veines, corps, deux]) for (const t of [d.texte, ...d.vu.slice(0, 2)]) conforme(t);
+});
+
+test('194 (b) : la plus lourde des causes, et sa part à elle ; rien sous 3 S ; rien quand les comptes du pouls ne tombent pas juste', () => {
+  const D = pouls({ flocons: { 0: 14 }, sol: 5, maigre: 1 }), d = chute(D, { ...D, flocons: { 0: 11 }, sol: 1, maigre: 3 });
+  assert.equal(d.texte, 'Moins de restes au sol : − 4 S', 'le gain perd 9 S : 4 au sol, 3 au flocon, 2 de maigreur');
+  assert.equal(chute(pouls(), pouls({ maigre: 3 })).ton, 'etat', 'deux S de moins : trop peu pour le dire'); assert.equal(chute(pouls(), pouls({ maigre: 4 })).ton, 'perte');
+  // la chute se compte sur deux pouls : 2 S, puis 2 S
+  assert.equal(jouer([pouls(), pouls(), pouls({ maigre: 3 }), pouls({ maigre: 5 })]).at(-1).texte, 'Des cellules maigrissent : − 4 S');
+  // le bilan perd 9 S dont aucune ligne ne dit rien : pas de phrase plutôt qu'une phrase fausse
+  const r = creerRessenti(), lecteur = F.creerLecteur(); jouer([pouls(), pouls()], { r, lecteur }); const v = vueDe(lecteur, pouls({ maigre: 5 }), 179); v.bilan[F.BI_ECHANGES] = -9; r.trame(v);
+  assert.equal(r.modele.gain.texte, ''); assert.equal(r.modele.gain.cause, null);
+});
+
+test('194 (b) : une cause reste deux pouls au moins, s\'efface quand le gain remonte, ou cinq pouls après la dernière chute ; une autre cause attend ces deux pouls', () => {
+  const m = maigre => pouls({ maigre }), T = P => jouer(P).map(d => (d.ton === 'perte' ? d.texte : ''));
+  const C = 'Des cellules maigrissent : − 5 S';
+  assert.deepEqual(T([m(1), m(1), m(6), m(1), m(1)]), ['', '', C, C, ''], 'remonté au pouls d\'après : encore un pouls, le temps de la lire');
+  assert.deepEqual(T([m(1), m(1), m(6), m(6), m(6), m(6), m(6), m(6), m(6), m(6), m(6)]).map(t => t !== ''), [false, false, true, true, true, true, true, true, false, false, false], 'bas et stable : la chute n\'est plus une nouvelle');
+  const autre = [m(1), m(1), m(6), pouls({ maigre: 6, scalpel: 9 }), pouls({ maigre: 6, scalpel: 9 })];
+  assert.deepEqual(T(autre), ['', '', C, C, 'Le scalpel t\'a pris : − 9 S']);
+});
+
+test('194 (b) : une hausse se dit quand ton Appel l\'a causée, une fois, à l\'arrivée ; jamais sans ordre, ni pour un flocon qui te nourrissait', () => {
+  const pose = { epingles: [{ numero: 7, x: 80, y: 52, type: 1, t0: 5 }] }, avant = pouls(pose), sur = o => pouls({ flocons: { 0: 14, 1: 8 }, corps: corpsSur([1]), ...o });
+  const d = jouer([avant, avant, sur(pose), sur(pose), sur(pose), sur({ ...pose, flocons: { 0: 14, 1: 14 } })]);
+  assert.equal(d[2].texte, 'Flocon riche te nourrit : + 8 S'); assert.equal(d[2].ton, 'hausse'); assert.deepEqual(d[2].vu.slice(0, 2), ['Le flocon riche te nourrit : 8 S de plus', 'Ton Appel t\'y a mené.']); for (const t of [d[2].texte, ...d[2].vu.slice(0, 2)]) conforme(t);
+  assert.deepEqual(d.map(x => x.ton), ['etat', 'etat', 'hausse', 'hausse', 'etat', 'etat'], 'deux pouls ; elle est arrivée depuis longtemps : ce qu\'elle prend de plus n\'est plus une nouvelle');
+  assert.equal(jouer([pouls(), pouls(), sur()]).at(-1).ton, 'etat', 'aucun ordre : ton corps y est allé seul');
+  const nourri = pouls({ ...pose, flocons: { 0: 14, 1: 3 }, corps: corpsSur([1]) }); assert.equal(jouer([nourri, nourri, sur(pose)]).at(-1).ton, 'etat', 'il te nourrissait déjà quand l\'Appel est posé');
+  assert.equal(jouer([pouls(), pouls(), sur({ epingles: [{ numero: 7, x: 80, y: 52, type: 5, t0: 5 }] })]).at(-1).ton, 'etat', 'une Morsure n\'est pas un Appel');
+  // une chute passe devant une hausse encore écrite
+  assert.equal(jouer([avant, avant, sur(pose), sur({ ...pose, scalpel: 20 })]).at(-1).texte, 'Le scalpel t\'a pris : − 20 S');
+});
+
+test('194 (b) : une partie neuve n\'hérite ni de la cause ni des comptes de l\'ancienne', () => {
+  const r = creerRessenti(), lecteur = F.creerLecteur(); jouer([pouls(), pouls(), pouls({ maigre: 6 })], { r, lecteur }); assert.equal(r.modele.gain.ton, 'perte');
+  r.trame(vueDe(lecteur, pouls(), 2)); assert.equal(r.modele.gain.texte, ''); assert.equal(r.modele.gain.tresor, 0); assert.equal(r.modele.gain.feuille, null);
+  r.trame(vueDe(lecteur, pouls({ maigre: 9 }), 59)); assert.equal(r.modele.gain.texte, '');
+});
+
+// ---------------------------------------------------------------- (c) la feuille, le panneau, le portrait
+
+test('194 (c) : la feuille s\'ouvre sur ce que le panneau dit, puis d\'où vient le gain, et nomme les Pertes une à une, la plus lourde d\'abord, avec leur côté', () => {
+  const A = pouls({ flocons: { 0: 14, 1: 9 }, corps: corpsSur([1]), sol: 2 }), i = 52 * W + 60, coupe = [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.coupeEtrangere }, { type: 'coupe', a1: AZUR, a2: 0, a3: 0 }];
+  const d = chute(A, { ...A, coupeElle: 20, delie: 3, maigre: 5, cede: 4, pris: 3, combat: 2, pompe: 1, evenements: coupe, etrangers: [[60, 60, AZUR]], j2: codeAzur(60, 1) });
+  assert.equal(d.vu[0], 'Une coupe d\'Azur t\'a pris des cellules, vers la droite : 20 S de moins');
+  assert.deepEqual(d.pourquoi.slice(0, -1), [
+    'Revenu + 25 S : flocon de départ 14, flocon riche 9, restes au sol 2', 'Entretien − 6 S : veines 2, combat 2, cellules 1, pompe du cœur 1', 'Pertes − 30 S', '· coupe d\'Azur : 20 S, vers la droite', '· cellules qui maigrissent : 5 S',
+    '· fragment coupé de ton cœur : 3 S', '· usure au contact : 2 S', 'Échanges + 1 S : pris à Azur 3, pris par Azur 2',
+  ]);
+  assert.match(d.pourquoi.at(-1), /^écart 0,0 S · arrondi 0,0 S$/);
+  for (const o of [{ rendue: 4 }, { scalpel: 4 }, { coeur: 4 }, { coupe: 4 }, { isolee: 4 }, { trop: 4 }]) {
+    const nom = { rendue: 'branche rétractée', scalpel: 'scalpel', coeur: 'pas de ton cœur', coupe: 'ta coupe', isolee: 'cellules isolées mortes', trop: 'second cœur fondu' }[Object.keys(o)[0]];
+    assert.ok(jouer([pouls(o), pouls(o)]).at(-1).pourquoi.includes(`· ${nom} : 4 S`), nom); conforme(nom);
+  }
+  assert.ok(jouer([pouls(), pouls({ j3: { autodigestion: [1.5, 0, 0] } })]).at(-1).pourquoi.includes('· autodigestion du sel 1,5 S'));
+  for (const t of d.pourquoi.slice(0, -1)) conforme(t);
+});
+
+/** Le HUD et l'écran du J2 à cette taille, avec `gain` et `etat` : `image(gain, etat)` pose le modèle et le rend ; `clics` : les boutons demandés au contrôle. */
+function ecranA([l, h], o = {}) {
+  const v = vueDe(F.creerLecteur(), pouls({ tresor: 7, ...o }), 299), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), clics = [], controle = { bouton: (...a) => { clics.push(a); return true; }, etat: () => ({}) };
+  const doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle }), d = disposition(l, h, { j2: true, u1: true });
+  const j2 = creerEcranJ2({ document: doc, hud: hud.racine, controle }); hud.disposer(l, h, { u1: true }); j2.disposer(l, h, { u1: true });
+  const image = (gain, etat = {}, m = undefined) => { const q = modeleHud({ vue: v, etat, camera, disposition: d, notions: ['morsure'], gain }, m); hud.image(q); j2.image(q); return q; };
+  return { d, hud, image, clics, r: n => role(hud.racine, n) };
+}
+const GAIN = o => ({ texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 1, ...o }), CAUSE = GAIN({ texte: 'Flocon de départ vide : − 12 S', ton: 'perte', tresor: 2, feuille: { vu: ['Ton flocon de départ est vide : 12 S de moins'], pourquoi: ['Pertes − 1 S'] } });
+
+test('194 (a, b, c) : en paysage, le panneau porte la rangée du gain, le Trésor et son verbe, et le signe qui l\'ouvre ; il ne prend qu\'une rangée de plus', () => {
+  for (const taille of TAILLES.slice(0, 2)) {
+    const { image, r, clics } = ecranA(taille); image(CAUSE);
+    assert.equal(net(r('economie-cause').textContent), 'Flocon de départ vide : − 12 S'); assert.equal(r('economie-cause').hidden, false); assert.equal(r('economie-cause').getAttribute('data-ton'), 'perte');
+    assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor baisse à 7 / 15 S'); assert.equal(r('economie-jauge').hidden, false);
+    const o = r('economie-ouvrir'); assert.equal(net(o.textContent), 'Détail ›'); assert.equal(o.getAttribute('aria-label'), 'Ouvrir le détail de ton gain'); conforme('Ouvrir le détail de ton gain');
+    r('economie').declencher('click'); assert.deepEqual(clics, [['bilan']]);
+    image(GAIN({ texte: 'Flocon riche te nourrit : + 8 S', ton: 'hausse', tresor: 1 })); assert.equal(r('economie-cause').getAttribute('data-ton'), 'hausse'); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor monte à 7 / 15 S');
+    image(GAIN({ texte: 'Ton corps tient', tresor: 3 })); assert.equal(r('economie-cause').getAttribute('data-ton'), 'etat'); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor reste à 7 / 15 S');
+    image(GAIN({ texte: 'Ton corps tient', tresor: 4 })); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor 7 / 15 S : rien n\'y arrive'); assert.equal(r('economie-jauge').hidden, true, 'ses mots prennent la place de la jauge');
+    image(GAIN({})); assert.equal(r('economie-cause').hidden, true); assert.equal(net(r('economie-tresor-texte').textContent), 'Trésor 7 / 15 S'); image(null); assert.equal(r('economie-cause').hidden, true);
+  }
+  for (const t of ['Trésor baisse à 7 / 15 S', 'Trésor monte à 7 / 15 S', 'Trésor reste à 7 / 15 S', 'Trésor 7 / 15 S : rien n\'y arrive']) conforme(t);
+  // la rangée ne va jamais à la ligne, le signe se touche sur 44 px, une chute ne porte pas la couleur d'une hausse
+  assert.match(STYLE, /\.economie\.u1 \{[^}]*white-space: nowrap/); assert.doesNotMatch(/\.hud \.economie \.cause \{([^}]*)\}/.exec(STYLE)[1], /white-space: normal|max-width/); assert.match(/\.economie \.ouvrir::after \{([^}]*)\}/.exec(STYLE)[1], /height: calc\(44px/);
+  assert.notEqual(/\.cause\[data-ton="perte"\][^{]*\{ color: (#\w+)/.exec(STYLE)[1], /\.cause\[data-ton="hausse"\][^{]*\{ color: (#\w+)/.exec(STYLE)[1]);
+});
+
+test('194 (c) : la feuille ouverte est celle du gain, avec ou sans boutons, et suit le pouls ; avant le premier pouls, l\'addition', () => {
+  const v = vueDe(F.creerLecteur(), pouls(), 299), f = { genre: 'bilan', leve: false, puces: [] };
+  for (const options of [{ gain: CAUSE }, { gain: CAUSE, notions: ['morsure'] }]) { const q = feuilleDe(v, f, options); assert.deepEqual(q.vu, CAUSE.feuille.vu); assert.deepEqual(q.pourquoi, CAUSE.feuille.pourquoi); }
+  assert.match(net(feuilleDe(v, f, { gain: GAIN({}) }).vu[0]), /^Revenu \+ 14 S$/);
+  const { image, r } = ecranA([823, 707]), m = image(CAUSE, { feuille: f }); assert.equal(m.feuille.vu[0], CAUSE.feuille.vu[0]); assert.match(net(r('feuille').textContent), /Ton flocon de départ est vide : 12 S de moins/); assert.equal(r('feuille').getAttribute('data-genre'), 'bilan');
+  image({ ...CAUSE, version: 2, feuille: { vu: ['Ton corps tient.'], pourquoi: ['Pertes − 2 S'] } }, { feuille: f }, m); assert.match(net(r('feuille').textContent), /Ton corps tient\..*Pertes − 2 S/s);
+  // la même trame, une feuille neuve sous le modèle gardé : sans notions aussi (Éveil)
+  const camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(823, 707, {}), de = (gain, s) => modeleHud({ vue: v, etat: { feuille: f }, camera, disposition: d, gain }, s), s = de(CAUSE);
+  const w = vueDe(F.creerLecteur(), pouls(), 300), x = modeleHud({ vue: w, etat: { feuille: f }, camera, disposition: d, gain: { ...CAUSE, version: 3, feuille: { vu: ['Ton corps tient.'], pourquoi: [] } } }, s); assert.deepEqual(x.feuille.vu, ['Ton corps tient.']);
+});
+
+test('194 (a, b, c) : au portrait, la rangée est sous l\'addition, et l\'ouvre ; une cause passe devant « Cœur repu », l\'état du corps non ; le Trésor dit son verbe', () => {
+  const { image, r, clics, d } = ecranA(TAILLES[2]); let m = image(CAUSE);
+  assert.equal(r('economie').hidden, true); assert.equal(r('gain').hidden, false); assert.equal(net(r('gain').textContent), 'Flocon de départ vide : − 12 S'); assert.equal(r('gain').getAttribute('data-ton'), 'perte'); assert.equal(net(r('tresor-texte').textContent), 'baisse à 7 / 15 S');
+  const A = d.places.addition, P = m.gain.place, O = d.places.objectif; assert.deepEqual([P.x, P.y, P.l], [A.x, A.y + A.h, A.l]); assert.ok(P.x + P.l <= O.x && P.y + P.h <= d.disque.cy - d.disque.rayon, 'dans le bandeau : ni sur l\'Objectif, ni sur le disque');
+  r('gain').declencher('click'); assert.deepEqual(clics, [['bilan']]);
+  image(GAIN({ texte: 'Ton corps tient', tresor: 4 })); assert.equal(net(r('gain').textContent), 'Ton corps tient'); assert.equal(net(r('tresor-texte').textContent), 'reste à 7 / 15 S'); image(GAIN({})); assert.equal(r('gain').hidden, true); assert.equal(net(r('tresor-texte').textContent), '7 / 15 S');
+  const repu = ecranA(TAILLES[2], { coeurs: [{ x: 52, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0], repu: 1 }] });
+  repu.image(GAIN({ texte: 'Ton corps tient' })); assert.equal(repu.r('gain').hidden, true); assert.equal(repu.r('alterne').hidden, false); repu.image(CAUSE); assert.equal(repu.r('gain').hidden, false); assert.equal(repu.r('alterne').hidden, true);
+  // une menace tient cet étage : la cause prend la place de l'addition, le temps d'être lue ; l'état du corps se tait
+  const menace = ecranA(TAILLES[2], { j2: { ...codeAzur(40, 12), mercisCicatrices: [[2, 0, 480, 1]] } }); m = menace.image(CAUSE); assert.ok(m.menace, 'l\'essai veut une menace');
+  assert.equal(menace.r('gain').hidden, true); assert.equal(net(menace.r('addition').textContent), 'Flocon de départ vide : − 12 S'); menace.image(GAIN({ texte: 'Ton corps tient' })); assert.equal(menace.r('gain').hidden, true); assert.match(net(menace.r('addition').textContent), /^Revenu/);
+  assert.match(STYLE, /\.hud \.addition::after, \.hud \.gain::after \{ content: "›"/);
+});
+
+test('194 (b, 3) : la carte n\'en dit rien : ni le ressenti qu\'elle dessine, ni le carnet', () => {
+  const vus = [], r = creerRessenti(), lecteur = F.creerLecteur(); for (const d of jouer([pouls(), pouls(), pouls({ maigre: 6 }), pouls({ flocons: { 0: 0 }, gisements: G(0, { reste: 0 }) })], { r, lecteur })) vus.push(d);
+  assert.deepEqual(vus.map(d => d.carnet), [0, 0, 0, 0]); assert.equal(vus.at(-1).ton, 'perte');
+  for (const k of Object.keys(r.modele)) if (k !== 'gain') assert.equal((r.modele[k].length ?? 0), 0, k);
+});
