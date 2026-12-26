@@ -5,7 +5,7 @@
 // Tout vient de la trame, qui tait ce que le joueur ne voit pas ; ce module retient ce qui dure plus d'une trame. ressenti.js le lit et le pose.
 import {
   JOUEUR, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, CO_X, CO_Y, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES, COMMANDES, RAISONS,
-  SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
+  VI_X, VI_Y, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
 } from './lecteur-trame.js';
 import { estReste, tenueParCoeur } from './vue-ecran.js';
 import { secondDans, secondDansCourt, secondVivant, secondVivantCourt, secondSansFlocon, secondTropPetit, SECOND_RECOUSU } from './textes/ressenti.js';
@@ -19,13 +19,13 @@ const PROCHE2 = 144;
 
 /**
  * Le suivi d'une partie. `trame(vue)`, à chaque trame lue ; puis `parts`, les marques ({ org, mien, x, y, secondes, part : 0 à 1, fin : '' | 'recousue' | 'ne' | 'perdue' }), `nes`,
- * les seconds cœurs vus des rivales ({ x, y }), `butes`, les cœurs qui ont arrêté une coupe ({ x, y }) ; `dit(souche)`, le mot des rivales, `ditMien()`, celui du joueur :
+ * les cœurs vus nés des parts des rivales ({ org, x, y, compte }, `compte` : leur vrai cœur mort, celui-là compte pour la merci), sauf celui que le champ 51 montre déjà, `butes`, les cœurs qui ont arrêté une coupe ({ x, y }) ; `dit(souche)`, le mot des rivales, `ditMien()`, celui du joueur :
  * `{ x, y, texte, court }` ou null. La feuille d'une part promise : feuille-azur.js.
  */
 export function creerSeconds() {
   const suivies = [], parts = [], nes = [], butes = [];
   const pris = new Uint8Array(SC_LIGNES);
-  let tic = -1, avantNes = [];
+  let tic = -1, tous = [], avant = [];   // tous les cœurs nés de cette trame, et de celle d'avant
 
   // la ligne de `T` qui montre encore la part `p` : le même tic promis, sinon la plus proche ; −1 sans aucune
   function ligneDe(T, p) {
@@ -48,7 +48,7 @@ export function creerSeconds() {
   }
   // un second cœur né à cette trame, près de la part `p`
   function neuf(vue, p) {
-    if (p.org !== JOUEUR) return nes.find(h => h.org === p.org && (h.x - p.x) ** 2 + (h.y - p.y) ** 2 <= PROCHE2 && !avantNes.some(q => q.org === h.org && q.x === h.x && q.y === h.y)) ?? null;
+    if (p.org !== JOUEUR) return tous.find(h => h.org === p.org && (h.x - p.x) ** 2 + (h.y - p.y) ** 2 <= PROCHE2 && !avant.some(q => q.org === h.org && q.x === h.x && q.y === h.y)) ?? null;
     const C = vue.coeurs;
     for (let b = 0; b < CO_LIGNES * CO_LARGEUR; b += CO_LARGEUR) if (C[b + CO_X] >= 0 && (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0 && (C[b + CO_X] - p.x) ** 2 + (C[b + CO_Y] - p.y) ** 2 <= PROCHE2) return { x: C[b + CO_X], y: C[b + CO_Y] };
     return null;
@@ -77,14 +77,15 @@ export function creerSeconds() {
 
   function trame(vue) {
     const T = vue.seconds, t = vue.tic;
-    if (t < tic) { suivies.length = 0; butes.length = 0; nes.length = 0; }
+    if (t < tic) { suivies.length = 0; butes.length = 0; tous.length = 0; }
     const neuve = t !== tic; tic = t;
     parts.length = 0;
     if (T === undefined) return;
     if (neuve) arretees(vue);
     while (butes.length > 0 && t - butes[0].t0 > DUREE_FIN) butes.shift();
-    avantNes = nes.slice(); nes.length = 0; pris.fill(0);
-    for (let r = 0; r < SC_LIGNES; r++) { const b = r * SC_LARGEUR; if (T[b + SC_ORG] !== 0 && T[b + SC_ETAT] === ETATS_SECOND.ne) nes.push({ org: T[b + SC_ORG], x: T[b + SC_X], y: T[b + SC_Y] }); }
+    avant = tous; tous = []; nes.length = 0; pris.fill(0);
+    for (let r = 0; r < SC_LIGNES; r++) { const b = r * SC_LARGEUR; if (T[b + SC_ORG] !== 0 && T[b + SC_ETAT] >= ETATS_SECOND.ne) tous.push({ org: T[b + SC_ORG], x: T[b + SC_X], y: T[b + SC_Y], compte: T[b + SC_ETAT] === ETATS_SECOND.compte }); }
+    for (const h of tous) if (!h.compte || vue.vivres === undefined || h.x !== vue.vivres[VI_X] || h.y !== vue.vivres[VI_Y]) nes.push(h);
     for (let k = suivies.length - 1; k >= 0; k--) {
       const p = suivies[k];
       if (p.fin === '') {
@@ -111,7 +112,7 @@ export function creerSeconds() {
   // le mot d'une part, ou null : le compte qui court, ou la fin qui se dit
   function motDe(p, souche) {
     if (p.fin === '') return { x: p.x, y: p.y, texte: secondDans(souche, p.secondes, souche === 0 ? 0 : p.n), court: secondDansCourt(souche, p.secondes) };
-    if (p.fin === 'ne') return souche === 0 ? null : { x: p.x, y: p.y, texte: secondVivant(souche), court: secondVivantCourt(souche) };
+    if (p.fin === 'ne') return souche === 0 || tous.some(h => h.compte && h.org === p.org) ? null : { x: p.x, y: p.y, texte: secondVivant(souche), court: secondVivantCourt(souche) };
     if (p.fin === 'recousue') return souche === 0 && tic - p.t1 <= DUREE_FIN ? { x: p.x, y: p.y, texte: SECOND_RECOUSU, court: null } : null;
     return p.cause === 'flocon' ? { x: p.x, y: p.y, texte: secondSansFlocon(souche), court: null } : p.cause === 'petite' ? { x: p.x, y: p.y, texte: secondTropPetit(souche), court: null } : null;
   }

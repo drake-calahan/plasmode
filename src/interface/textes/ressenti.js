@@ -245,7 +245,7 @@ export const coeurAffame = (souche, k, n) => `${leCoeur(souche)} sans flocon : $
 export const coeurCompte = (souche, k, n) => `${leCoeur(souche)} : ${k}/${n}`;
 export const coeurAMerci = souche => `${leCoeur(souche)} à ta merci`;
 export const coeurTient = (souche, force, tenue) => `${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`;
-/** La feuille d'Azur touchée sur son cœur : tes cellules contre lui, leur force et sa tenue, le compte s'il court (`k` > 0) ; puis le geste qui presse, le meilleur des huit mesurés
+/** La feuille d'Azur touchée sur son cœur : tes cellules contre lui, leur force et sa tenue, le compte s'il court (`k` > 0) ; puis le geste qui presse, le meilleur des sept mesurés
  * (tools/sondes/geste-presser-203.mjs : un Appel et une Morsure ensemble ; une cellule à toi contre la sienne presse 28 fois sur 67, deux 41 sur 48, trois ou plus 42 sur 45). */
 export const coeurIci = (cellules, force, tenue, k, n) => (cellules === 0 ? k > 0 ? `Son cœur : ${k} s sur ${n}.` : 'Rien ne presse son cœur.' : `À son cœur : ${cellules} cellule${cellules > 1 ? 's' : ''} à toi, ta force ${force} contre sa tenue ${tenue}${k > 0 ? ` : ${k} s sur ${n}` : ''}.`);
 export const coeurIciAffame = (k, n) => `Son cœur n'a plus de flocon : ${k} s sur ${n}.`;

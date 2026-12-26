@@ -452,14 +452,15 @@ export const POUSSEE_CADENCE = 4, POUSSEE_CELLULES = 15, POUSSEE_CELLULES_MIN = 
  * (y·W + x), PP_CELLULES au plus. Tout à 0 sans Poussée. Celle d'une rivale n'y est pas : le joueur ne voit pas ce qu'elle vise. */
 export const PP_EPINGLE = 0, PP_N = 1, PP_FAITES = 2, PP_PRIX = 3, PP_PAYE = 4, PP_FIN = 5, PP_RAISON = 6, PP_DETAIL = 7, PP_PREMIER = 8, PP_CELLULES = 22, PP_LARGEUR = 30, PP_LIGNES = 2, PP_APERCU = 1;
 /**
- * Champ 58, `seconds` (décision 203 d du J3), 8 lignes : les parts d'un corps coupées de leur cœur à qui la règle promet un second cœur (coeur.js, `partsPromises`), puis les seconds
- * cœurs nés des rivales, tant qu'elles en ont un vrai (ceux du joueur sont au champ 11). Organisme (SC_ORG, 0 : ligne vide), état (SC_ETAT, ETATS_SECOND), place (SC_X, SC_Y : où il naîtra, ou bat), tic où il naîtra
+ * Champ 58, `seconds` (décision 203 d du J3), 8 lignes : les parts d'un corps coupées de leur cœur à qui la règle promet un second cœur (coeur.js, `partsPromises`), puis les cœurs
+ * nés des parts des rivales (ceux du joueur sont au champ 11). Organisme (SC_ORG, 0 : ligne vide), état (SC_ETAT, ETATS_SECOND), place (SC_X, SC_Y : où il naîtra, ou bat), tic où il naîtra
  * si rien ne change (SC_TIC), cellules de la part (SC_CELLULES), 1 si le joueur les voit toutes (SC_ENTIERE), 1 si une coupe l'a détachée (SC_COUPEE ; 0 : elle s'est usée ou rompue).
  * D'une rivale, rien que le joueur ne voie : une part sans une cellule révélée n'a pas de ligne, SC_CELLULES ne compte que les révélées, et la place est la révélée la plus proche.
  */
 export const SC_ORG = 0, SC_ETAT = 1, SC_X = 2, SC_Y = 3, SC_TIC = 4, SC_CELLULES = 5, SC_ENTIERE = 6, SC_COUPEE = 7, SC_LARGEUR = 8, SC_LIGNES = 8;
-/** attend : il naîtra à SC_TIC ; sansFlocon : aucun flocon sous la part, il ne naîtra pas tant que c'est vrai ; plein : quatre cœurs déjà ; ne : il bat. */
-export const ETATS_SECOND = Object.freeze({ attend: 1, sansFlocon: 2, plein: 3, ne: 4 });
+/** attend : il naîtra à SC_TIC ; sansFlocon : aucun flocon sous la part, il ne naîtra pas tant que c'est vrai ; plein : quatre cœurs déjà ; ne : il bat, et son vrai cœur aussi ; compte : il bat, son
+ * vrai cœur est mort, et celui-ci compte pour la merci (traiter.js, coeurCompte). */
+export const ETATS_SECOND = Object.freeze({ attend: 1, sansFlocon: 2, plein: 3, ne: 4, compte: 5 });
 /**
  * Champ 58, `presse` (décision 203 d) : contre le cœur du champ 51, une fois vu, la cellule de la rivale (PR_X, PR_Y) qui le touche et que tes cellules sont le plus près de faire céder ;
  * combien de tes cellules la touchent (PR_CELLULES), leur force et sa tenue au dernier pas de contact, en centièmes de S par seconde (PR_FORCE, 0 au moins ; PR_TENUE), et 1 si la force

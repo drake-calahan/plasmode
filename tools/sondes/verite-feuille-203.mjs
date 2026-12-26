@@ -5,7 +5,7 @@
 //                   ouvert (une diagonale dont un coin est à toi est fermée : la règle ne la compte pas) ; le compte est celui de la ligne de merci ; « plus de flocon » : aucune cellule
 //                   de son corps n'a rien à manger sous elle ;
 //   la part grise   une part promise contient la place du cercle et touche ce reste, son tic est sa coupure plus 180, son nombre de cellules est le sien ; « aucun flocon » : elle n'en a pas ;
-//   le second cœur  un cœur provisoire bat à deux cellules au plus, et son vrai cœur vit : le presser ne compte pas pour la merci.
+//   le second cœur  un cœur provisoire bat à deux cellules au plus, et son vrai cœur vit : le presser ne compte pas pour la merci ; le geste seul : un tel cœur, et son vrai cœur est mort.
 //   node tools/sondes/verite-feuille-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
@@ -60,6 +60,7 @@ export function mesurerFeuille(plan, graine) {
         continue;
       }
       if (/^Second/.test(mot)) { if (!C.some(c => c.provisoire === 1 && pres(i, c.cellule))) dire('aucun second cœur ici'); else if (!C.some(c => c.provisoire !== 1 && c.cellule >= 0)) dire('le presser compte : son vrai cœur est mort'); continue; }
+      if (/^Presse-le/.test(mot)) { if (!C.some(c => c.provisoire === 1 && pres(i, c.cellule)) || C.some(c => c.provisoire !== 1 && c.cellule >= 0)) dire('aucun cœur né qui compte ici'); continue; }
       const seuls = C.every(c => c.provisoire === 1), c = C.find(c => (seuls || c.provisoire !== 1) && c.cellule === v.vivres[1] * L + v.vivres[0]); if (c === undefined || !pres(i, c.cellule)) { dire('aucun cœur ici'); continue; }
       const q = pas.get(c.cellule); if (q === undefined) continue;   // il a bougé depuis le pas de contact
       const k = mot.match(/(\d+) s sur 6/), f = mot.match(/: (\d+) cellules? à toi, ta force (\d+) contre sa tenue (\d+)/);

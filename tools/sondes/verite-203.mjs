@@ -4,6 +4,7 @@
 //               une coupe du joueur chez Azur dans les dix tics d'avant ;
 //   les fins    recousue : le corps qui porte la place a un cœur, et il n'y est pas né à l'instant ; second cœur : un cœur provisoire y bat ; perdue : moins de quinze cellules, ou plus de flocon ;
 //   l'avance    chaque naissance que la règle fait : depuis combien de tics la marque de cette part (le même tic promis) était là, et depuis combien le joueur voyait la part ;
+//   les cœurs   à chaque trame, tout cœur né d'une part d'Azur et vu du joueur a sa marque (la sienne, ou celle du champ 51), et n'est dit « second » que si le vrai cœur vit ;
 //   la butée    le cœur montré par une coupe « arrêtée au cœur » en est un.
 //   node tools/sondes/verite-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
 import { pathToFileURL } from 'node:url';
@@ -14,6 +15,9 @@ import { joueurALame } from './recousues-203.mjs';
 import { partsSansCoeur } from './second-203.mjs';
 
 const JOUEUR = 1, AZUR = 2, DELAI = 180, DROIT = 15;
+
+/** Le cœur de la cellule i a sa marque sur la carte : la sienne, ou l'anneau du cœur du champ 51. */
+const montre = (v, M, org, i) => M.nes.some(h => h.org === org && h.y * v.W + h.x === i) || v.vivres[1] * v.W + v.vivres[0] === i;
 
 /** Une partie : { plan, graine, marques, comptes (trames relues), faux ([tic, quoi]), fins, naissances: [{ org, tic, avance, vue, tranchee }], mots, butees }. */
 export function mesurerVerite(plan, graine) {
@@ -51,14 +55,19 @@ export function mesurerVerite(plan, graine) {
       }
     }
     // (« second », « il ne nourrit que cette part » : tant que son vrai cœur vit ; après, la merci se compte sur lui)
-    for (const h of M.nes) { const C = m.organismes[h.org].etat.coeurs; if (!C.some(c => c.provisoire === 1 && c.cellule === h.y * L + h.x)) dire('aucun second cœur ici', { ...h, tic: 0 }); else if (!C.some(c => c.provisoire !== 1 && c.cellule >= 0)) dire('son dernier cœur', { ...h, tic: 0 }); }
+    for (const h of M.nes) { const C = m.organismes[h.org].etat.coeurs; if (!C.some(c => c.provisoire === 1 && c.cellule === h.y * L + h.x)) dire('aucun second cœur ici', { ...h, tic: 0 }); else if (h.compte === C.some(c => c.provisoire !== 1 && c.cellule >= 0)) dire(`compte ${h.compte}`, { ...h, tic: 0 }); }
+    if (m.organismes[AZUR]) {
+      const C = m.organismes[AZUR].etat.coeurs, vrai = C.some(c => c.provisoire !== 1 && c.cellule >= 0);
+      for (const c of C) if (c.provisoire === 1 && c.cellule >= 0 && v.revele[c.cellule] === 1 && !montre(v, M, AZUR, c.cellule)) dire('né, vu, sans marque', { org: AZUR, x: c.cellule % L, y: (c.cellule / L) | 0, tic: 0 });
+      const mot = M.restes.find(o => /^Second cœur d.Azur$/.test((o.court ?? '').replaceAll('\u00a0', ' '))); if (!vrai && C.some(c => c.cellule >= 0 && v.revele[c.cellule] === 1) && mot) dire('dit second', { org: AZUR, x: mot.x, y: mot.y, tic: 0 });
+    }
     for (const b of M.butes) if (b.t0 === t) { butees++; if (![JOUEUR, AZUR].some(o => m.organismes[o]?.etat.coeurs.some(c => c.cellule === b.y * L + b.x))) dire('aucun cœur ici', { ...b, org: 0, tic: 0 }); }
     for (const d of [...M.restes.filter(o => o.compte), ...M.coeurs.filter(o => o.second)]) { const k = d.texte.replaceAll('\u00a0', ' ').replace(/\d+/g, 'N'); mots[k] = (mots[k] ?? 0) + 1; }
     for (const n of naissances) if (n.avance === undefined) {
       const s = [...suivies.values()].filter(s => s.org === n.org && n.tic >= s.tic && n.tic - s.tic <= 10 && (s.place % L - n.i % L) ** 2 + (((s.place / L) | 0) - ((n.i / L) | 0)) ** 2 <= 144).sort((a, b) => b.depuis - a.depuis)[0];
       const depuis = [...vues].filter(([k]) => k.startsWith(`${n.org}/`) && Math.abs(+k.split('/')[1] + DELAI - n.tic) <= 10).map(x => x[1]);
       n.avance = s === undefined ? null : n.tic - s.depuis; n.vue = depuis.length > 0 ? n.tic - Math.min(...depuis) : null; n.tranchee = s?.coupee ?? null; n.nomme = [...M.restes, ...M.coeurs].some(o => /[Ss]econd cœur/.test(o.texte));
-      n.montre = n.org === JOUEUR ? true : v.proprio[n.i] === n.org ? M.nes.some(h => h.y * L + h.x === n.i) : null;
+      n.montre = n.org === JOUEUR ? true : v.proprio[n.i] === n.org ? montre(v, M, n.org, n.i) : null;
     }
   } });
   return { plan, graine, issue: p.issue.etat, marques: suivies.size, comptes, faux: faux.slice(0, 20), nFaux: faux.length, fins, naissances: naissances.map(({ i, ...n }) => ({ ...n, x: i % L, y: (i / L) | 0 })), mots, butees };

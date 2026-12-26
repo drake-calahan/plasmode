@@ -20,7 +20,11 @@ export function pourquoiIci(vue, org, souche, x, y) {
     const n = V[VO_PRESSION] | 0, pas = V[VO_PAS] | 0, presse = R[PR_PRESSE] === 1;
     return { reste: false, lignes: [M[VI_RESTE] === 0 && n > 0 && !presse ? coeurIciAffame(n, pas) : coeurIci(Math.max(0, R[PR_CELLULES]), R[PR_FORCE], R[PR_TENUE], n, pas), gestePresser(pas)] };
   }
-  for (let b = 0; b < SC_LIGNES * SC_LARGEUR; b += SC_LARGEUR) if (T[b + SC_ORG] === org && T[b + SC_ETAT] === ETATS_SECOND.ne && pres(x, y, T[b + SC_X], T[b + SC_Y])) return { reste: false, lignes: [SECOND_FEUILLE(souche)] };
+  for (let b = 0; b < SC_LIGNES * SC_LARGEUR; b += SC_LARGEUR) {
+    if (T[b + SC_ORG] !== org || !pres(x, y, T[b + SC_X], T[b + SC_Y])) continue;
+    if (T[b + SC_ETAT] === ETATS_SECOND.ne) return { reste: false, lignes: [SECOND_FEUILLE(souche)] };
+    if (T[b + SC_ETAT] === ETATS_SECOND.compte && V !== undefined && V[VO_PAS] > 0) return { reste: false, lignes: [gestePresser(V[VO_PAS] | 0)] };   // (son vrai cœur mort, celui-ci compte aussi)
+  }
   return null;
 
   // le mot de la part grise qui porte la cellule i, de proche en proche : une seule promesse dessus, sinon rien
@@ -35,7 +39,7 @@ export function pourquoiIci(vue, org, souche, x, y) {
     }
     let b0 = -1;
     for (let b = 0; b < SC_LIGNES * SC_LARGEUR; b += SC_LARGEUR) {
-      if (T[b + SC_ORG] !== org || T[b + SC_ETAT] === ETATS_SECOND.ne || T[b + SC_X] < 0 || !vus.has(T[b + SC_Y] * W + T[b + SC_X])) continue;
+      if (T[b + SC_ORG] !== org || T[b + SC_ETAT] >= ETATS_SECOND.ne || T[b + SC_X] < 0 || !vus.has(T[b + SC_Y] * W + T[b + SC_X])) continue;
       if (b0 >= 0) return null;
       b0 = b;
     }

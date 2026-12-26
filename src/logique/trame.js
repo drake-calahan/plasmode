@@ -758,8 +758,8 @@ function ecrireSeconds(monde, org, t) {
     const cs = o.etat.coeurs;
     for (let h = 0; h < cs.length && !mien && r < SC_LIGNES; h++) {
       const c = cs[h].cellule, b = SC_LARGEUR * r;
-      if (cs[h].provisoire !== 1 || c < 0 || org.revele[c] !== 1 || coeurCompte(cs, h)) continue;   // (son vrai cœur mort, celui-là compte : le champ 51 le montre)
-      t[b + SC_ORG] = id; t[b + SC_ETAT] = ETATS_SECOND.ne; t[b + SC_X] = c % L; t[b + SC_Y] = (c / L) | 0;
+      if (cs[h].provisoire !== 1 || c < 0 || org.revele[c] !== 1) continue;
+      t[b + SC_ORG] = id; t[b + SC_ETAT] = coeurCompte(cs, h) ? ETATS_SECOND.compte : ETATS_SECOND.ne; t[b + SC_X] = c % L; t[b + SC_Y] = (c / L) | 0;
       r++;
     }
   }
