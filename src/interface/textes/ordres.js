@@ -81,7 +81,7 @@ export function texteJalon(rang, cause) {
 export const TEXTES_PROPOSITIONS = Object.freeze({
   mordre: I('Ton corps la touche : mords maintenant'), relier: I('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit'),   // (décisions 191 a et 197 a ; avant, sans « c'est gratuit »)
  
-  tenir: I('Ce bras s\'amincit : tiens-le'), route: I('La Route est un Appel qui passe par où tu veux'), dabord: I('Tes bras se partagent : dis lequel passe d\'abord'),
+  route: I('La Route est un Appel qui passe par où tu veux'), dabord: I('Tes bras se partagent : dis lequel passe d\'abord'),
 });
 /** (Réunion de T2a) La proposition du Cœur quand son Trésor n'est pas vide : ce que dit son étiquette (décision 181 a), et non « a faim ». */
 export const COEUR_PEU_DE_SUCRE = I('Peu de sucre arrive ici : rapproche ton cœur du flocon, c\'est gratuit');

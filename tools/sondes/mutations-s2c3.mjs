@@ -90,7 +90,8 @@ const MUTATIONS = [
   ['P3', 'elle passe devant une menace datée', PR, 'else if (!danger && (!ctx.rencontre', 'else if ((!ctx.rencontre', propose],
   ['P4', 'elle s\'efface avant d\'être lue', PR, ' && !(k !== MORDRE && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)', '', propose],
   ['P5', 'un bout de corps d\'une cellule vaut un Relier', PR, 'depuis = part.filter(i => loin[i] >= ECART_COUPE);', 'depuis = part;', propose],
-  ['P6', '[Tenir] se propose là où l\'on tient déjà', PR, 'if (deja) continue;', '', propose],
+  // (P6 refaite au lot T2b-6, décision 209 : la ligne se tait ; forme d'avant : « [Tenir] se propose là où l'on tient déjà », 'if (deja) continue;' ôté)
+  ['P6', '[Tenir] se propose encore', PR, 'texte: null, cause: null }),', "texte: 'Ce bras s\\'amincit', cause: () => ({ x: 64, y: 52 }) }),", propose],
   ['P7', '[Cœur] se propose à un cœur déjà près de son flocon', PR, 'if (pas[M[r]] > LOIN_DU_FLOCON)', 'if (pas[M[r]] > 0)', propose],
   ['P8', 'elle s\'use pendant la pause', PR, '!occupe(etat) && etat.pause !== true)', '!occupe(etat))', propose],
   ['P9', 'la case de l\'ordre ne bat pas', BA, 'n === propose ? \'1\' : \'0\'', '\'0\'', propose],
@@ -107,9 +108,9 @@ const MUTATIONS = [
   ['P20', 'au portrait, elle n\'attend pas la première rencontre qui s\'y montre', 'src/jeu/principal.js', 'contexte.rencontre = rencontres !== null && rencontres.montree();', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', propose],
   ['P21', 'la fenêtre change de taille : la bulle garde sa place d\'avant', HU, ' && o.largeur === L && o.hauteur === H, x0 = o.x', ', x0 = o.x', propose],
   ['P22', 'au portrait trapu, elle se pose plus bas que l\'écran', HU, 'couvre = y + h <= H - marge ? couvertureBulle(', 'couvre = true ? couvertureBulle(', propose],
-  // (S1-2h, 188 c et e) deux gardes sans essai (contre-s1-2c3, m2 : X20, X9)
+  // (S1-2h, 188 c et e ; le motif de P24 suit la ligne muette de T2b-6) deux gardes sans essai (contre-s1-2c3, m2 : X20, X9)
   ['P23', '[Mordre] ne se propose que si le corps est près de l\'endroit demandé (X20)', 'src/interface/portee-morsure.js', 'return i >= 0 && defautPortee(', 'return i >= 0 && vue.proprio.some((p, k) => p === JOUEUR && Math.max(Math.abs(k % vue.W - demande.x), Math.abs(Math.floor(k / vue.W) - demande.y)) <= RAYON_DEMANDE + 2) && defautPortee(', gestes2],
-  ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n", gestes2],
+  ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n", gestes2],
   // B : un panneau coupé (161, critère 2)
   ['B1', 'au portrait, l\'état Délié est coupé', HU, '(portrait ? DELIE_PORTRAIT : DELIE)(', '(DELIE)(', ecran],
 ];
