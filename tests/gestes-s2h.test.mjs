@@ -8,6 +8,8 @@
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2c3.mjs (G14 à G16, P23, P24).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { pointVise } from '../src/interface/camera.js';
 import { PORTEE_PEAU } from '../src/interface/visee.js';
@@ -77,4 +79,12 @@ test('188 (e), contre-s1-2c3, m2 (X9) : de deux causes vraies ensemble, celle qu
   const b = banc({ monde: { corps: BRAS, etrangers: [], structures: [tronc], gisements: [flocon], coeurs: [{ ...COEUR, faim: 4 }], epingles: [appelEn(3, 60, 40), appelEn(9, 30, 60)], s1: s1(12, 0) } });
   const dit = notions => proposer(b.vue, {}, { notions })?.id, sans = (...n) => TOUT.filter(q => !n.includes(q));
   assert.deepEqual([dit(TOUT), dit(sans('deplacerCoeur')), dit(sans('deplacerCoeur', 'tenir'))], ['coeur', 'tenir', 'dabord'], 'les trois causes sont vraies');
+});
+
+test('fumée : tools/sondes/pierre-188.mjs (critère 188-4) glisse au hasard près des pierres sur de vraies trames, y compte des Morsures et des doutes, et aucune faute', () => {
+  const noeud = (...a) => spawnSync(process.execPath, [fileURLToPath(new URL('../tools/sondes/pierre-188.mjs', import.meta.url)), ...a], { encoding: 'utf8' });
+  assert.equal(noeud('--glisser=3').status, 2, 'une option inconnue est refusée');
+  const s = noeud('--glissers=100', '--graines=1', '--fin=2900'); assert.equal(s.status, 0, s.stdout + s.stderr);
+  const r = JSON.parse(s.stdout); assert.equal(r.glissers, 100); assert.ok(r.trames > 0 && r.pierre > 0 && r.doutePierre > 0 && r.morsures > 0 && r.feuilles > 0, s.stdout);
+  assert.deepEqual([r.morsureSansAppel, r.feuilleSansAppel, r.murTait, r.partiDansLeDoute], [0, 0, 0, 0]);
 });
