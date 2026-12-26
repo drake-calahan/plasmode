@@ -52,7 +52,9 @@ test('161 h, 168 e : la table porte six lignes, chacune sa case (ou son bouton) 
   assert.deepEqual(textes, {
     mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre', coeur: 'Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu\'il a faim',   // (décision 191 a ; forme d'avant : sans « gratuit tant qu'il a faim »)
    
-    tenir: 'Ce bras s\'amincit : tiens-le', route: 'La roche allonge le chemin : trace-le toi-même', dabord: 'Tes bras se partagent : dis lequel passe d\'abord' });
+    tenir: 'Ce bras s\'amincit : tiens-le', route: 'La Route est un Appel qui passe par où tu veux', dabord: 'Tes bras se partagent : dis lequel passe d\'abord' });
+  // (décision 192 c, T2b-1b : une Route tenue ne change l'issue d'aucun des trois lieux, docs/v2/s1/releves/t2b1b-fourche-*.jsonl ; l'écran n'en fait plus une
+  // stratégie. Forme d'avant : route: 'La roche allonge le chemin : trace-le toi-même')
   for (const p of PROPOSITIONS) {
     if (p.id === 'mordre') { assert.equal(p.ordre, null); assert.equal(p.bouton, 'mordre'); assert.equal(p.notion, 'morsure'); continue; }
     const c = CASES.find(x => x.nom === p.ordre); assert.ok(c, `${p.id} : sa case`); assert.equal(p.notion, c.notion, `${p.id} : la notion de sa case`);
