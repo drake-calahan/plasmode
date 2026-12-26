@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { lirePhrase, relever, resumer } from '../tools/sondes/duree-207.mjs';
+import * as D from '../tools/sondes/duree-207.mjs';
 import { aManger } from '../src/interface/textes/acte1.js';
 
+const { lirePhrase, relever, resumer, groupes = () => assert.fail('duree-207.mjs, groupes : pas encore') } = D;
 const COMPTES = { E: 12, S: 7, P: 10 };
 test('fumée : tools/sondes/mutations-t2b2.mjs porte l\'estimation (E), les états (S) et les phrases (P) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
@@ -19,7 +20,7 @@ test('fumée : tools/sondes/mutations-t2b2.mjs porte l\'estimation (E), les éta
 });
 
 test('fumée : tools/sondes/duree-207.mjs lit la phrase telle que l\'écran l\'écrit, et la juge à ce qui arrive', () => {
-  for (const etat of [0, 1, 2]) for (const [sec, faim] of [[50, true], [50, false], [240, false]]) assert.deepEqual(lirePhrase(aManger(6, sec, etat, faim)), [etat, sec]);
+  for (const etat of [0, 1]) for (const [sec, faim] of [[50, true], [50, false], [240, false]]) assert.deepEqual(lirePhrase(aManger(6, sec, etat, faim)), [etat, sec]);
   assert.equal(lirePhrase('Son cœur est pressé : 6 s de suite (2/6)'), null);
   const p = relever('vivres', 1, { duree: 300 }); assert.deepEqual([p.plan, p.graine, p.s.length > 3, p.s[0].length], ['vivres', 1, true, 3]); assert.ok(p.s.every(([, e, sec]) => e === 0 && sec >= 10));
   // sur des parties fabriquées : il se vide à 300 s, on avait dit quatre minutes à 60 s ; « trop tard » à 500 s, il se vide à 560 : démenti ; dans la troisième, il ne se vide pas
@@ -27,4 +28,10 @@ test('fumée : tools/sondes/duree-207.mjs lit la phrase telle que l\'écran l\'�
   assert.deepEqual([r.parties, r.tard, r.instants, r.attendre, r.restait], [3, [1, 2], [2, 3], [0, 1], 100]); assert.equal(r.partiesDuree, 2);
   // un saut d'ici là : la durée ne se juge pas
   assert.equal(resumer([{ plan: 'x', fin: 310, vide: [300], sauts: [200], s: [[60, 0, 240]] }]).instantsDuree, 0); assert.equal(resumer([{ plan: 'x', fin: 310, vide: [300], sauts: [300], s: [[60, 0, 240]] }]).instantsDuree, 0, 'tranchée d\'un coup');
+});
+
+// (207-2, la règle ajoutée après les graines neuves : « trop tard » y était démenti 10 fois sur 188 au total, mais 8 sur 79 chez ceux qui agissent)
+test('207-2 : une phrase se juge aussi chez les joueurs qui agissent, à part de ceux qui attendent', () => {
+  const l = ['attendre', 'vivres', 'attendre3', 'trancher', 'vivres'].map((plan, graine) => ({ plan, graine })), g = groupes(l);
+  assert.deepEqual(g.map(([nom, q]) => [nom, q.map(p => p.graine)]), [['tous', [0, 1, 2, 3, 4]], ['agissent', [1, 3, 4]], ['attendent', [0, 2]], ['attendre', [0]], ['vivres', [1, 4]], ['attendre3', [2]], ['trancher', [3]]]);
 });

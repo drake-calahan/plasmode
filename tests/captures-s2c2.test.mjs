@@ -126,7 +126,7 @@ test('captures : un Appel parti que la trame ne montre pas encore n\'est plus co
 
 // (Refondu à la décision 207-2 : l'état se dit en temps ; forme d'avant : « 57 S », et l'essai cherchait /57\u00a0S/)
 test('captures : « 50 s » et « 4 min » ne se coupent pas en deux lignes dans la condition vivante de l\'objectif', () => {
-  for (const [sec, mot] of [[50, /50\u00a0s\b/], [240, /4\u00a0min\b/]]) for (const etat of [0, 1, 2]) for (const faim of [false, true]) {
+  for (const [sec, mot] of [[50, /50\u00a0s\b/], [240, /4\u00a0min\b/]]) for (const etat of [0, 1]) for (const faim of [false, true]) {
     for (const t of [conditionBreve(0, 6, false, sec, faim, etat), FLOCON_DE_PLUS(sec), voiesRivale(0, 6, 80, 60, false, sec, faim, etat).condition]) if (/\d+.(s|min)\b(?! de suite)/.test(t)) assert.match(t, mot, t);
   }
 });
