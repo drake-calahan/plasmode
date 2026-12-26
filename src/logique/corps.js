@@ -11,6 +11,7 @@ import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I, EPINGLES_MAX, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { PC, PC_TAILLE, SAUVAGE as SAUVAGE_JEU } from './evolution/alleles.js';
 import { chocsNeufs, horlogeNeuve, placeJeu } from './evolution/regles-propres.js';
+import { coupsNeufs } from './coups.js';
 
 export const JAMAIS = -(1 << 30);   // date de dernier passage de l'onde d'une cellule que l'onde n'a jamais touchée
 
@@ -448,6 +449,8 @@ export function etatOrganismeJ2(org) {
     // la faim d'une coupe (décision 164 c du J3 ; rivales/rivale.js, noterVivres), sous `conduite: 1` : ses vivres au tic d'avant et son plus
     // bas depuis la coupe (−1 : aucune). Valeurs neutres ailleurs : l'empreinte des autres lieux ne les voit pas
     faimCoupe: { avant: -1, bas: -1 },
+    // ce que les coups du joueur lui ont pris (décision 194 d du J3 ; coups.js) : aucune règle ne le lit, hors de l'empreinte (monde.js, partiesJ2)
+    coups: coupsNeufs(),
   };
 }
 
@@ -527,10 +530,12 @@ export function installerEtatJ2(monde) {
     // un état sans état du J2 (versionEtat 1) : un drapeau sansTache à 0 par gisement ; un état sans les colonies (J1, J2,
     // C1 du J3) : une colonie à 0 par gisement
     parGisement(m);
-    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id], sansBudget = !org.etatJ2 || org.etatJ2.budget === undefined;
+    for (let id = 1; id < m.organismes.length; id++) { const org = m.organismes[id], sansBudget = !org.etatJ2 || org.etatJ2.budget === undefined, sansCoups = !org.etatJ2 || org.etatJ2.coups === undefined;
       priseParPaire(org.etatJ2); org.etatJ2 = remplirJ2(etatOrganismeJ2(org), org.etatJ2); completerJeux(org.etatJ2.parametresExprimes);
       // (sprint S1, § 2.17) une sauvegarde d'avant le budget : le P déjà pourri n'est pas celui du pouls en cours
       if (sansBudget && m.K > 1) org.etatJ2.budget[8] = org.etat.cumul.perissable[1];
+      // (décision 194 d) une sauvegarde d'avant ce relevé : les coupes déjà données ne sont pas connues, la carte n'en dit pas le nombre
+      if (sansCoups && m.tic > 0) org.etatJ2.coups.coupes = -1;
     }
   });
 }

@@ -92,9 +92,9 @@ const hasard = graine => { let a = (graine * 7919 + 17) | 0; return () => { a = 
  * Joue `plan` à `graine`. `ajouter` : des coupes de plus, au hasard, à un tic sur `ajouter` en moyenne où les deux corps se touchent (0 : aucune). Rend
  * { issue, coupes, morsures, compte, jeu, ecarts } : `ecarts`, chaque tic où le relevé du jeu diffère de celui-ci.
  */
-export function mesurerCoups(plan, graine, { fin = null, ajouter = 0, suivre = null } = {}) {
+export function mesurerCoups(plan, graine, { fin = null, ajouter = 0, suivre = null, voir = null } = {}) {
   const releve = [], ecarts = [], alea = hasard(graine); let compte = null, vu = null;
-  const p = partieEcranJ2('contact', graine, { duree: fin, decider: joueurDePlan(plan), suivre: P => {
+  const p = partieEcranJ2('contact', graine, { duree: fin, decider: joueurDePlan(plan), voir, suivre: P => {
     const m = mondeDe(P);
     if (vu === null) { vu = m; compte = observerMonde(m, releve); return; }
     const jeu = m.organismes[AZUR].etatJ2.coups ?? null;

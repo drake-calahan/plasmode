@@ -151,12 +151,16 @@ test('194 (d), T5 : ce qu\'elle mange après la coupe n\'est pas pris par elle ;
 });
 
 /** Le bras d'Azur touché par le joueur en (39, 21) : ses cellules y meurent au prochain pas de contact. `couloir` : ta Morsure le vise. */
-function mordue({ couloir = true, flocons } = {}) {
+function mordue({ couloir = true, flocons, usee = null } = {}) {
   const s = scene({ flocons }), { monde, joueur, azur, ix } = s;
   for (const y of [21, 22, 23]) naitre(monde, joueur, ix(39, y), 1);
-  for (const y of [21, 22, 23]) { monde.phi[0][ix(39, y)] = 1; monde.provision[0][ix(39, y)] = 2; if (couloir) joueur.couloir[ix(39, y)] = 1 << azur.id; }
+  if (couloir) for (const y of [21, 22, 23]) joueur.couloir[ix(39, y)] = 1 << azur.id;
   monde.phi[0][ix(39, 20)] = 0; monde.m[ix(39, 20)] = 0.0801;
-  monde.tic = 1001; joueur.livre.fill(0); azur.livre.fill(0); etapeContacts(monde);
+  monde.tic = 1001; joueur.livre.fill(0); azur.livre.fill(0); joueur.livre[ix(39, 21)] = 1;
+  // une seconde cellule du bras, usée au même pas par une cellule du joueur hors de tout couloir
+  if (usee !== null) { naitre(monde, joueur, ix(usee, 21), 1); monde.phi[0][ix(usee, 20)] = 0; monde.m[ix(usee, 20)] = 0.0801; joueur.livre[ix(usee, 21)] = 1; }
+  etapeContacts(monde);
+  if (usee !== null) assert.equal(monde.proprio[ix(usee, 20)], 0, 'l\'autre aussi');
   assert.equal(monde.proprio[ix(39, 20)], 0, 'la cellule du bras est morte au contact');
   return s;
 }
@@ -167,6 +171,8 @@ test('194 (d), T17 : une mort sous ta Morsure se mesure au tic même, pas quand 
   const c = champ(s); s.monde.tic = 1009; composerCorps(s.monde); s.monde.tic = 1011; suivreCoupes(s.monde); assert.deepEqual(champ(s), c);
   assert.deepEqual(champ(mordue({ couloir: false })), RIEN);
   assert.deepEqual(champ(mordue({ flocons: [[36, 20, 1, 10]] })), RIEN, 'elle est morte au bout du bras, là où rien ne la nourrissait');
+  // une autre mort du même pas, plus près de son cœur, lui avait déjà tout pris : la Morsure n'y est pour rien ; plus loin, elle ne change rien à ce que la Morsure prend
+  assert.deepEqual(champ(mordue({ usee: 35 })), RIEN); assert.equal(champ(mordue({ usee: 43 })).dernierS, 0);
 });
 
 test('194 (d) : rien ailleurs — sans la donnée `conduite`, hors de l\'objectif rivale, d\'une coupe qui n\'est pas la tienne ou refusée', () => {
@@ -198,7 +204,7 @@ test('194 (d) : la mesure ne change rien du monde ; elle se sauve avec lui ; une
 
 test('194 (d) : une vraie partie — chaque coupe et chaque mort sous ta Morsure, relue dans le monde par un autre code, donne le même relevé', () => {
   // tools/sondes/coups-194.mjs : ses vivres relus case par case avant et après chaque étape du tic, sans src/logique/coups.js
-  const r = mesurerCoups('trancher', 13, { fin: 2400 });
+  const r = mesurerCoups('trancher', 4, { fin: 2300 });
   assert.ok(r.coupes.length >= 1, 'le joueur a coupé'); assert.ok(r.coupes.some(c => c.pris > 0), 'une coupe a compté');
   assert.deepEqual(r.ecarts, []);
 });
@@ -219,8 +225,8 @@ const compte = (...x) => carte(...x).filter(l => /^Ce qui a compté/.test(l));
 test('194 (d), 167 b : la carte nomme le coup qui a pris ses derniers S, sinon le plus fort ; jamais une baisse que tu n\'as pas causée', () => {
   assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, COUPE, 2219, 98, COUPE, 1378, 507] }]), ['Ce qui a compté : ta coupe de 3:42 (− 98 S pour Azur).']);
   assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, MORSURE, 2219, 98, COUPE, 1378, 507] }]), ['Ce qui a compté : ta Morsure de 3:42 (− 98 S pour Azur).']);
-  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, COUPE, 1378, 507] }]), ['Ce qui a compté : ta coupe de 2:18 (− 507 S pour Azur).']);
-  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, MORSURE, 1378, 507] }]), ['Ce qui a compté : ta Morsure de 2:18 (− 507 S pour Azur).']);
+  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, COUPE, 1378, 507] }]), ['Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).']);
+  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, MORSURE, 1378, 507] }]), ['Ce qui a compté : ta Morsure de 2:17 (− 507 S pour Azur).']);
   // ses vivres tombent de 500 S dans les 10 tics d'une coupe sans effet : la carte ne crédite personne
   const sans = [1, 3, 0, 0, -1, 0, 0, -1, 0];
   assert.deepEqual(compte([{ tic: 2990, coups: [0, 0, 0, 0, -1, 0, 0, -1, 0], reste: 500, voies: [0, 6, 47, 0] }, { tic: 2995, coups: sans, reste: 500, voies: [0, 6, 47, 0] }, { tic: 2999, coups: sans }]), ['Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.']);

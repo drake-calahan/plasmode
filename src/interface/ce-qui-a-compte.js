@@ -1,72 +1,40 @@
 // PLASMODE v2 — ce qui a compté à Premier contact (décision 163 j du J3, cahier § 0.45) : ce que la page retient de la trame pour la
 // ligne de la carte de fin (textes/fins.js, ligneCompte).
 //
-// Le quatrième joueur neuf (docs/v2/s1/neuf-s1-1-d.md) a cru que ses quatre coupes avaient affamé Azur ; une seule l'avait fait. La page
-// garde la plus forte baisse des vivres de son cœur, en une fois, causée par le joueur : par une de ses coupes (elle immobilise un jeton,
-// champ 35), ou par une de ses Morsures (une cellule d'Azur y perdait au contact, et n'est plus). Les corps se recomposent tous les
-// 10 tics (coeur.js, composerCorps) : la baisse suit sa cause de 10 tics au plus. « En une fois » : plus que ce qu'elle a pu manger depuis la
-// trame d'avant ; aucun autre plancher, la coupe qui gagne prend parfois ses 98 derniers S (contre-163b.md, D3 ; avant, 100 S au moins).
+// Le quatrième joueur neuf (docs/v2/s1/neuf-s1-1-d.md) a cru que ses quatre coupes avaient affamé Azur ; une seule l'avait fait. (Décision 194 d, 167 entière,
+// cahier § 0.76.) Ce que ses coupes et ses Morsures prennent se mesure dans la règle, au tic où elles tombent (src/logique/coups.js) ; la trame le porte
+// (champ 54) et la page le recopie. Avant, elle le devinait : toute baisse des vivres du cœur d'Azur dans les 10 tics d'une coupe, au-delà de ce qu'elle avait
+// pu manger, était à la coupe, et 10 coupes sans effet sur 93 étaient créditées (docs/v2/s1/contre-163b-b.md, m1).
 // Et (décision 165 b, cahier § 0.47) ce que la carte dit quand rien de cela n'a compté : les flocons que chacun tenait à la fin de sa faim.
-import { VI_RESTE, VI_FLOCONS, VI_COEUR, EJ_LARGEUR, JJ_FIN, JJ_CAUSE, JJ_PREMIERE, JJ_LIGNES, CAUSES_JETON, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES,
-  TYPE_MORSURE, CONTACT_SANS_PERTE, IA_GENRE, IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR,
-  GI_LIGNES, GI_RESTE, TENU_MIN, CE_LARGEUR, CE_SAT, SAT_LAMBEAU, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, JOUEUR, PROPRIO_MUR, VIDE, tenuDe, rayonDe } from './lecteur-trame.js';
-
-/** Ce qu'elle mange au plus, en S par tic et par flocon : ses 13 cellules y prennent 0,03 S chacune (parametres.js, absorption), arrondi au-dessus. */
-const APPETIT = 1;
-/** Les tics entre une coupe ou une mort et la recomposition des corps. */
-const DELAI_CORPS = 10;
-/** Une Morsure agit à 6 cellules (PRES_MORSURE de ressenti.js). */
-const PORTEE = 6, MAX_PERDENT = EP_LIGNES * (2 * PORTEE + 1) ** 2;
+import { VI_COEUR, IA_GENRE, IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR,
+  GI_LIGNES, GI_RESTE, TENU_MIN, CE_LARGEUR, CE_SAT, SAT_LAMBEAU, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, JOUEUR, PROPRIO_MUR, VIDE, tenuDe, rayonDe,
+  CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S, GENRES_COUP } from './lecteur-trame.js';
 
 /**
- * Un suivi neuf. Ce qui se lit à la fin : `baisse` (S, 0 : rien), `quand` (son tic) et `parMorsure` (sinon une coupe) ; `vises`, un bit par
- * flocon tenu qu'Azur a visé ; `tiens` et `siens`, les flocons que tu tenais et ceux qu'elle tenait à la dernière trame où la faim la laissait
- * à ta merci (165 b). Le reste passe d'une trame à l'autre : les vivres de son cœur, lequel (`coeur`) et sur quels flocons, la fin du
- * dernier jeton immobilisé, les tics de la dernière coupe et de la dernière mort, les cellules d'Azur (`perdent`, `n` d'entre elles) qui
- * perdaient au contact près d'une de tes Morsures.
+ * Un suivi neuf. Ce qui se lit à la fin : le coup que la carte nomme, `baisse` (S, 0 : aucun), `quand` (son tic) et `parMorsure` (sinon une coupe) : celui qui a
+ * pris ses derniers S, sinon le plus fort ; `coupes` (−1 : nombre inconnu), `tuees` et `utiles`, tes coupes chez elle, les cellules qu'elles ont tuées, celles
+ * qui lui ont pris du S ; `vises`, un bit par flocon tenu qu'Azur a visé ; `tiens` et `siens`, les flocons que tu tenais et ceux qu'elle tenait à la dernière
+ * trame où la faim la laissait à ta merci (165 b). `tic` : celui de la dernière trame lue.
  */
-export const creerSuiviCompte = () => ({ tic: -1, baisse: 0, quand: -1, parMorsure: false, vises: 0, tiens: 0, siens: 0, reste: -1, coeur: -1, flocons: 0, jeton: -1, coupe: -1, mort: -1, n: 0, perdent: new Int32Array(MAX_PERDENT) });
+export const creerSuiviCompte = () => ({ tic: -1, baisse: 0, quand: -1, parMorsure: false, coupes: 0, tuees: 0, utiles: 0, vises: 0, tiens: 0, siens: 0 });
 
-/** Lit une trame dans le suivi `s`. Hors de la donnée `conduite` (VI_COEUR à −1), rien. Une partie recommencée repart de zéro. Sans allocation. */
+/** Lit une trame dans le suivi `s`. Une partie recommencée repart de zéro. Hors de la donnée `conduite` (VI_COEUR à −1), rien : la fin d'Azur ne montre plus son cœur, et la carte garde le dernier relevé. Sans allocation. */
 export function suivreCompte(vue, s) {
   const M = vue.vivres, tic = vue.tic;
-  if (tic < s.tic) { s.baisse = 0; s.quand = -1; s.parMorsure = false; s.vises = 0; s.tiens = 0; s.siens = 0; s.reste = -1; s.coeur = -1; s.flocons = 0; s.jeton = -1; s.coupe = -1; s.mort = -1; s.n = 0; s.tic = -1; }
-  if (M === undefined || M[VI_COEUR] < 0) { s.tic = tic; s.reste = -1; s.coeur = -1; s.flocons = 0; return; }
-  suivreCoupes(vue, s); suivreMorsures(vue, s); suivreVises(vue, s); suivreTenus(vue, s);
-  // (un autre cœur, moins nourri ou pressé, a ses propres vivres : leur écart n'est pas une baisse)
-  const reste = M[VI_RESTE], baisse = M[VI_COEUR] === s.coeur ? s.reste - reste : 0, coupe = s.coupe >= 0 && tic - s.coupe <= DELAI_CORPS;
-  if (baisse > mangeAuPlus(s.flocons, tic - s.tic) && baisse > s.baisse && (coupe || (s.mort >= 0 && tic - s.mort <= DELAI_CORPS))) { s.baisse = baisse; s.quand = tic; s.parMorsure = !coupe; }
-  s.reste = reste; s.coeur = M[VI_COEUR]; s.flocons = M[VI_FLOCONS]; s.tic = tic;
+  if (tic < s.tic) { s.baisse = 0; s.quand = -1; s.parMorsure = false; s.coupes = 0; s.tuees = 0; s.utiles = 0; s.vises = 0; s.tiens = 0; s.siens = 0; }
+  s.tic = tic;
+  if (vue.coups !== undefined) suivreCoups(vue.coups, s);
+  if (M === undefined || M[VI_COEUR] < 0) return;
+  suivreVises(vue, s); suivreTenus(vue, s);
 }
 
-// ce qu'elle a pu manger en `tics` tics sur ces flocons (un bit par flocon)
-function mangeAuPlus(flocons, tics) { let n = 0; for (let b = flocons; b !== 0; b &= b - 1) n++; return APPETIT * n * tics; }
-
-// une coupe du corps d'Azur : un jeton immobilisé de plus, dont la fin est la plus tardive vue (à la première trame, une coupe déjà faite n'a pas d'heure)
-function suivreCoupes(vue, s) {
-  const E = vue.epinglesJetons;
-  for (let r = 0; r < JJ_LIGNES; r++) {
-    const b = EJ_LARGEUR * (JJ_PREMIERE + r);
-    if (E[b + JJ_CAUSE] !== CAUSES_JETON.coupeEtrangere || E[b + JJ_FIN] <= s.jeton) continue;
-    s.jeton = E[b + JJ_FIN];
-    if (s.tic >= 0) s.coupe = vue.tic;
-  }
-}
-
-// les cellules d'Azur qui perdaient au contact près d'une de tes Morsures à la trame d'avant : une seule n'est plus à elle, ta Morsure l'a tuée
-function suivreMorsures(vue, s) {
-  const P = vue.proprio, K = vue.contact, E = vue.epingles, W = vue.W, H = vue.H, L = s.perdent;
-  for (let k = 0; k < s.n; k++) if (P[L[k]] <= JOUEUR) { s.mort = vue.tic; break; }
-  s.n = 0;
-  for (let r = 0; r < EP_LIGNES; r++) {
-    const b = r * EP_LARGEUR;
-    if (E[b + EP_NUMERO] === VIDE || E[b + EP_TYPE] !== TYPE_MORSURE) continue;
-    const x1 = Math.min(W - 1, E[b + EP_X] + PORTEE), y1 = Math.min(H - 1, E[b + EP_Y] + PORTEE);
-    for (let y = Math.max(0, E[b + EP_Y] - PORTEE); y <= y1; y++) for (let x = Math.max(0, E[b + EP_X] - PORTEE); x <= x1; x++) {
-      const i = y * W + x;
-      if (P[i] > JOUEUR && P[i] !== PROPRIO_MUR && K[i] > 0 && K[i] !== CONTACT_SANS_PERTE) L[s.n++] = i;
-    }
-  }
+// (194 d) le relevé de la règle : le coup qui a pris ses derniers S, tant qu'elle n'a rien retrouvé ; sinon le plus fort (167 b)
+function suivreCoups(C, s) {
+  if (C[CJ_FORT_S] < 0) return;   // (−1 partout : hors de l'objectif rivale, ou Azur n'est plus)
+  const dernier = C[CJ_DERNIER_TIC] >= 0;
+  s.parMorsure = C[dernier ? CJ_DERNIER_GENRE : CJ_FORT_GENRE] === GENRES_COUP.morsure;
+  s.quand = C[dernier ? CJ_DERNIER_TIC : CJ_FORT_TIC]; s.baisse = C[dernier ? CJ_DERNIER_S : CJ_FORT_S];
+  s.coupes = C[CJ_COUPES]; s.tuees = C[CJ_TUEES]; s.utiles = C[CJ_UTILES];
 }
 
 // ses Appels posés (champ 24) sur un flocon que tu tiens (champ 7)

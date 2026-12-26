@@ -45,6 +45,7 @@ import {
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { vivres, affamee } from './rivales/rivale.js';
@@ -686,7 +687,8 @@ const VIVRES_COEUR = new Int32Array(2);
 function ecrireVivres(monde, az, org, v) {
   const vi = v.vivres;
   for (let c = 0; c < VI_LARGEUR; c++) vi[c] = -1;
-  if (az === null || monde.etatJ2.lieu.conduite !== 1) return;
+  if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }
+  ecrireCoups(az.etatJ2.coups, v.coups);
   if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);
   const cs = az.etat.coeurs, M = monde.etatJ2.mercis;
   let choisi = -1, pression = 0, reste = 0, flocons = 0;
@@ -703,6 +705,13 @@ function ecrireVivres(monde, az, org, v) {
   if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
   vi[VI_FAIM] = affamee(az, vivres(monde, az)) ? 1 : 0;
+}
+
+// Champ 54 (décision 194 d ; trame-format.js, CJ_*) : le relevé des coups du joueur sur la rivale visée, tenu par la règle (coups.js), recopié.
+function ecrireCoups(C, t) {
+  t[CJ_COUPES] = C.coupes; t[CJ_TUEES] = C.tuees; t[CJ_UTILES] = C.utiles;
+  t[CJ_DERNIER_GENRE] = C.dernierGenre; t[CJ_DERNIER_TIC] = C.dernierTic; t[CJ_DERNIER_S] = C.dernierS;
+  t[CJ_FORT_GENRE] = C.fortGenre; t[CJ_FORT_TIC] = C.fortTic; t[CJ_FORT_S] = C.fortS;
 }
 
 // Champ 52 (décision 172 c, point 6 ; trame-format.js, CM_*) : le chemin de chaque cœur du joueur qui marche, dans l'ordre du champ 11 ; (décision

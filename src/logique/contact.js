@@ -45,6 +45,7 @@ import { CAUSES_RUPTURE } from './trame-format.js';
 import { evaluerMercis } from './traiter.js';
 import { TYPE_MORSURE, noterMorteVisee } from './intention.js';
 import { sousPacte } from './rivales/lichen.js';
+import { releverMorsures } from './coups.js';
 
 /** Les constantes du cahier (§ 3.10.1). */
 export const CONTACT = Object.freeze({ gamma: 0.25, gammaM: 2, phiM: 0.3, r0: 1, kC: 0.1 });
@@ -309,6 +310,7 @@ export function etapeContacts(monde) {
     const mMort = O[id].P.mMort;
     for (let c = 0; c < nL; c++) { const j = liste[c]; if (proprio[j] === id && cDm[j] > 0 && m[j] <= mMort) { morts[nM++] = j; mourante[j] = 1; } }
   }
+  releverMorsures(monde, morts, nM);   // (décision 194 d : ce que tes Morsures prennent à la rivale visée, au tic même ; coups.js)
   // (sprint S1, § 2.16 : la cause d'une rupture du joueur ; rupture.js ; décision 163 g : la Morsure, ou l'usure)
   for (let a = 0; a < nM; a++) { const j = morts[a], org = O[proprio[j]]; org.etatJ2.contact.mortes++; noterMorteVisee(monde, j); causeMort(monde, causeAuContact(monde, j)); mourir(monde, org, j); }
   causeMort(monde, 0);

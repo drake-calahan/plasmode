@@ -1739,6 +1739,25 @@ Sous la même donnée `conduite: 1`, une rivale répond à un joueur qui tend se
   il serait atteint au tic où il est posé, et elle le reposerait chaque seconde.
 - (b) La reprise, une coupe à elle pour rouvrir son bras fermé en diagonale, a été écrite, mesurée sans effet et retirée (`docs/v2/s1/lot-171.md`).
 
+### 3.32 Ce que les coups du joueur prennent à la rivale visée (`coups.js`, sprint S1, décision 194 d, 167 entière)
+
+Un relevé, pas une règle : rien ne le lit que la trame (champ 54) et la carte de fin ; il est hors de l'empreinte. Sous la donnée `conduite: 1` et
+l'objectif rivale seulement, pour le premier organisme de la souche visée.
+
+- **Ce qu'un cœur atteint** (`atteint`) : le S de toutes les réserves, arrondi au-dessus, sous les cellules reliées à lui de proche en proche par les
+  pas ouverts de `composerCorps` (§ 3.9), lu sur l'état du tic et non sur les étiquettes des corps, qui ne se refont qu'aux tics ≡ 9.
+- **Une coupe du joueur** (`avantCoupe`, `apresCoupe`, appelées par `coupe.js` autour de `couperSegment`) prend à chaque cœur qui compte (`coeurCompte`)
+  ce qu'il atteignait juste avant moins ce qu'il atteint juste après. Une entaille compte comme une coupe, et ne prend rien.
+- **Une mort sous une Morsure du joueur** (`releverMorsures`, au pas de contact, après le relevé des morts et avant elles) : une cellule qui meurt au
+  contact, touchée par une cellule du joueur dans un couloir vers elle (la règle de `noterMorteVisee`, § 3.10). Elle prend ce que ce cœur atteindrait
+  encore si les seules cellules mordues avaient vécu, moins ce qu'il atteint ; les autres morts du même pas sont faites dans les deux lectures.
+- **Le coup se juge** au cœur qu'il laisse le moins nourri, parmi ceux qui perdent ; à égalité, à la plus grande perte.
+- **Le relevé** (`org.etatJ2.coups` de la rivale) : `coupes`, `tuees`, `utiles` (les coupes qui ont pris du S) ; le coup le plus fort (genre, tic, S ; le
+  premier à égalité) ; le dernier, celui après lequel ce cœur n'atteint plus rien. Le dernier s'efface au premier pas de contact (tic ≡ 1) d'après où
+  chacun de ses cœurs qui comptent atteint de nouveau quelque chose, sauf tant qu'elle est à la merci du joueur (`suivreDernier`).
+- **Une sauvegarde d'avant** ce relevé se reprend : `coupes` vaut alors −1, le nombre est inconnu, et la carte ne le dit pas ; les coups d'après se
+  mesurent.
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
