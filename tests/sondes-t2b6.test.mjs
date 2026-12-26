@@ -5,9 +5,11 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { conseilsDe, vrai, resumer } from '../tools/sondes/conseils-209.mjs';
-import { mesurerPlan } from '../tools/sondes/plans-contact.mjs';
+import { joueurDePlan, mesurerPlan } from '../tools/sondes/plans-contact.mjs';
 import { creerMarche, suivreEcran } from '../tools/sondes/suivre-ecran.mjs';
 import { rendreTenir, rendreRelier, resumer as resumerRendre } from '../tools/sondes/rendre-209.mjs';
+import { partieEcranJ2 } from '../tools/arene-ecran.mjs';
+import { conseilCoeur, LOIN_DU_FLOCON } from '../src/interface/propositions.js';
 import { vueDe } from './aides/viser-163.mjs';
 
 const COMPTES = { T: 6, D: 3, R: 12 };
@@ -52,4 +54,13 @@ test('fumée : tools/sondes/rendre-209.mjs (209-3) pose un [Tenir], attend que l
   const r = rendreTenir(1); assert.ok(r.pose >= 1200 && r.dit - r.pose >= 600 && r.dit - r.pose < 630 && r.leve === r.dit + 20, JSON.stringify(r)); assert.ok(r.suite.length > 6 && typeof r.tient === 'boolean');
   const q = rendreRelier(1, { duree: 2200 }); assert.deepEqual([q.relier, /^(N!|R!)*$/.test(q.suite)], [true, true]);
   assert.deepEqual(resumerRendre([r, { ...r, tient: false }, { relier: true, ouvert: 2000, suite: 'N!R!N' }, { relier: true, ouvert: 2000, suite: 'N!NR' }]), { resume: true, parties: 4, posees: 2, dites: 2, levees: 2, jugees: 2, tiennent: r.tient ? 1 : 0, ouverts: 2, inutilesApresLeScalpel: 1 });
+});
+
+// (Décision 209, suite) Le jugement de 209-2 comptait contre [Cœur] un joueur qui ne le suivait pas : la sonde envoyait le cœur sur la cellule voisine, posée sur le flocon vide de la naissance ;
+// l'écran, lui, marque un flocon plein, tenu, à plus de LOIN_DU_FLOCON pas.
+test('fumée (209-2) : `ordres` envoie son cœur là où l\'écran le marque, pas sur le flocon vide où il est', () => {
+  const S = suivreEcran('contact', { suit: true }); let ecran = null;
+  partieEcranJ2('contact', 1302, { duree: 1500, decider: joueurDePlan('vivres'), suivre: S.suivre, voir: v => { const q = conseilCoeur(v); if (ecran === null && q !== null && S.propositions.length > 0) ecran = [q.x, q.y]; S.voir(v); } });
+  const p = S.propositions[0]; assert.equal(p.id, 'coeur'); assert.equal(p.fait, 'fait'); assert.ok(ecran !== null);
+  assert.deepEqual(p.vers, ecran); assert.ok(Math.max(Math.abs(p.vers[0] - p.x), Math.abs(p.vers[1] - p.y)) > LOIN_DU_FLOCON, `de ${p.x},${p.y} à ${p.vers}`);
 });
