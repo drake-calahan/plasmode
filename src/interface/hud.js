@@ -1843,7 +1843,7 @@ export function questionDe(vue, question, attendus) {
  * × 2 en cadre pointillé (`{ cx, cy, rayon, facteur, x, y, pointille: true }`) s'ouvre au-dessus du doigt (au-dessous
  * près du haut de l'écran) et la carte se pose à côté d'elle ; à la souris, la carte suit le pointeur, 16 px en bas à
  * droite (de l'autre côté près d'un bord). La hauteur de la carte compte ses lignes coupées à 27 signes.
- * (T2b-4, décision 206) `dite` : le mot du signe ou du front qui est là (signes.js, phraseSous), en tête de la carte ; seul, là où la maille n'a rien à lire.
+ * (T2b-4, décision 206) `dite` : le mot du signe ou du front qui est là (signes.js, phraseSous), en tête de la carte ; seul, là où la maille n'a rien à lire et sur le sol nu.
  */
 export function carteDe(vue, lecture, camera, d, menaces = AUCUNE, flocons = AUCUNE, dite = null) {
   if (!lecture) return null;
@@ -1851,7 +1851,7 @@ export function carteDe(vue, lecture, camera, d, menaces = AUCUNE, flocons = AUC
   if (!l && dite === null) return null;
   // (lot U1d, U1-13 ; audit M2) sous u1, la ligne en mots d'abord (16 px), puis les chiffres (carteLectureU1)
   const u1 = d.u1 === true, mots = u1 || dite !== null ? 1 : 0;
-  if (!l) return poserCarte([dite], 1, lecture, d, menaces, flocons);
+  if (!l || (dite !== null && solNu(vue, Math.floor(w.y) * vue.W + Math.floor(w.x), l))) return poserCarte([dite], 1, lecture, d, menaces, flocons);
   if (l.flocon) l.flocon.autre = l.flocon.org > 0 ? nomSouche(soucheDe(vue, l.flocon.org)) : null;
   const lignes = u1 ? carteLectureU1(l) : carteLecture(l);
   // (sprint S1, lot S1-1d, § 3.4 ; S1-07) la cellule d'une autre souche porte son nom (« Capillaire d'Azur »)
@@ -1861,6 +1861,8 @@ export function carteDe(vue, lecture, camera, d, menaces = AUCUNE, flocons = AUC
   if (dite !== null) lignes.unshift(dite);
   return poserCarte(lignes, mots, lecture, d, menaces, flocons);
 }
+// (T2b-4, 204 c, 2) à la cellule `i`, lue `l` : ni corps, ni flocon, ni tache, ni sucre ; un signe posé là dit son mot seul
+const solNu = (vue, i, l) => vue.proprio[i] === 0 && l.flocon === null && l.tache === null && !(l.stock > 0);
 // la place de la carte de `lignes`, les `mots` premières en grand
 function poserCarte(lignes, mots, lecture, d, menaces, flocons) {
   const u1 = d.u1 === true;
@@ -2185,7 +2187,8 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
   const L = c.lignes, u1 = d.u1 === true, f = l.flocon, t = l.tache;
   let n = 0;
   if (dite !== null) L[n++] = dite;
-  if (u1) {
+  if (dite !== null && solNu(vue, i, l)) { /* son mot seul */ }
+  else if (u1) {
     // (lot U1d, U1-13) les lignes de carteLectureU1, gardées par la valeur qu'elles affichent
     if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0, f.org > 0 ? soucheDe(vue, f.org) | 0 : 0); L[n++] = L_DEBIT_FLOCON(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
     else if (t !== null) { L[n++] = L_MOTS_TACHE(t.classe); L[n++] = L_TACHE_POURQUOI(t.distance); }
