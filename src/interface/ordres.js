@@ -121,6 +121,9 @@ function viserDabord({ vue, w, echelle, aimant, candidats, rivale = null, souche
   };
   if (sous !== null) return prioriser(sous.numero, sous.x, sous.y);
   if (rivale !== null) return surRivale('dabord', x, y, souche);
+  // (T2b-1b) la goutte d'un ordre encore en attente, sa tête au-dessus d'un mur ou du sol : c'est elle qu'on touche, comme une fois posée. Avant : « Un mur »
+  const goutte = enRoute(x, y);
+  if (goutte !== null) return parti(goutte);
   if (p < 0 || p === PROPRIO_MUR) return refuse(x, y, BULLES.dabordRien, { cle: p < 0 ? 'dehors' : 'mur' });
   // sur son corps, seul un flocon révélé est une cible, comme au repos (toucherSol de controle.js)
   const c = doute !== null ? doute : p !== JOUEUR ? cibleAppel(vue, w.x, w.y, echelle, aimant, w) : gisementDe(vue, y * vue.W + x) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w);
@@ -160,6 +163,9 @@ function viserRelier({ vue, w, echelle, aimant, jalons, rivale = null, souche = 
   if (a.refus !== null) return refuse(x, y, texteRelierRefuse(a.refus.cause, a.cellules), { cle: 'relier', cause: a.refus.cause, cellules: a.cellules }, { dite: true, chemin: a.chemin });
   return reponse(x, y, bulleRelier(a.cellules), { commande: { type: 'appeler', ordre: 'relier', x: jalons[0][0], y: jalons[0][1], jalons: points }, chemin: a.chemin });
 }
+
+/** (T2b-1b, 4) La réponse d'une croix « Rompu ici » que Relier sait recoudre (couture.js, sans refus) : l'ordre, son passage et ses cellules, comme les deux touchers de [Relier]. */
+export const reponseCouture = k => reponse(k.x, k.y, bulleRelier(k.cellules), { commande: { type: 'appeler', ordre: 'relier', x: k.a[0], y: k.a[1], jalons: [k.a, k.b] }, chemin: k.chemin });
 
 // Le doigt, sur la cellule `i` de ton corps, vise-t-il un flocon ? Oui sur lui ou dans son cercle ; à côté, seulement s'il est libre : l'aimant ne sert
 // qu'à aller en chercher un. Un flocon déjà tenu, au bout d'un bras, n'ôte pas au doigt posé sur ce bras le Relier que la souris y donne.

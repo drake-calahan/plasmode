@@ -93,7 +93,7 @@ const COULEURS = {
   voileTraces: 'rgb(236, 230, 214)', selTraces: 'rgba(255, 255, 255, 0.9)',
   // (lot I3b) le voile du Phage (§ 2.4) ; le glyphe des sites (trait et remplissage d'un organe)
   voilePhage: 'rgb(150, 80, 210)', site: 'rgba(255, 236, 170, 0.95)', organe: 'rgba(255, 236, 170, 0.35)',
-  meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', region: 'rgba(240, 232, 205, 0.10)',
+  meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', rentre: 'rgba(10, 16, 22, 0.72)', region: 'rgba(240, 232, 205, 0.10)',
   solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)', cicatriceBord: 'rgba(255, 154, 134, 0.9)',
   stock: 'rgba(250, 244, 226, 0.7)',
   souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
@@ -338,7 +338,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (décision 172 c) la Lame armée éclaire où elle coupe (champ 53)
     if (etat !== null && etat !== undefined && etat.lame === true) tracerLumiereLame(ctx, vue, camera, d.e);
     // le fantôme (champ 22, bits 0 à 2) et l'aperçu d'une carte (bits 3 à 10 : 2 bits par arête, 1 hausse, 2 baisse)
-    const F = vue.fantome;
+    // (T2b-1b, 5) le bras que [Rétracter] rentre s'éteint : l'ocre des cellules qui tombent se perdait sur l'or du corps
+    const F = vue.fantome, tombe = etat !== null && etat !== undefined && etat.fantome?.type === 'rendre' ? COULEURS.rentre : COULEURS.tombe;
     if (F) {
       for (let i = 0; i < vue.N; i++) {
         const b = F[i];
@@ -347,7 +348,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         versEcranDans(camera, x, y, p);
         if (b & 4) { ctx.fillStyle = COULEURS.region; ctx.fillRect(p.x, p.y, ech, ech); }
         if (b & 1) { ctx.fillStyle = COULEURS.meurt; ctx.fillRect(p.x, p.y, ech, ech); }
-        else if (b & 2) { ctx.fillStyle = COULEURS.tombe; ctx.fillRect(p.x, p.y, ech, ech); }
+        else if (b & 2) { ctx.fillStyle = tombe; ctx.fillRect(p.x, p.y, ech, ech); }
         if (b & 0x7f8) {
           let hausse = 0, baisse = 0;
           for (let k = 0; k < 4; k++) { const c = (b >> (3 + 2 * k)) & 3; hausse += c === 1 ? 1 : 0; baisse += c === 2 ? 1 : 0; }

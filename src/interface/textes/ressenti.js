@@ -5,7 +5,7 @@ import { RAISONS, COMMANDES, GENRES_INTENTION, TYPES_EPINGLE, TYPE_MORSURE, PRIX
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
 import { nomSouche, deSouche, CRAN_EN_COURS } from './acte1.js';
-import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse } from './ordres.js';
+import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee } from './ordres.js';
 import { insecable as I } from './typographie.js';
 
 const gele = o => {
@@ -74,7 +74,8 @@ export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOt
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
  * sur une rivale : `{ cle: 'rivale', ordre, souche }` ; 158 d, un Relier : `{ cle: 'relier', cause, cellules }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.`
-  : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.` : MESSAGES_GESTE[message.cle] ?? null);
+  : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.`
+    : message.cle === 'couture' ? texteCoutureRefusee(message.cause, message.cellules, message.part) : MESSAGES_GESTE[message.cle] ?? null);
 
 // ---------------------------------------------------------------- les refus nommés (§ 2.15, § 3.4 ; 151 g, 153 d)
 
@@ -114,7 +115,7 @@ const REMEDES = {
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
   [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.` },
-  [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Cette forme ne se rétracte pas : choisis-en une autre.' },
+  [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Rien à rétracter ici : ce bras te sert, ou il se rétracte déjà.' },
   [C.traiter]: {
     [R.pasAMerci]: 'Plus à ta merci : son cœur s\'est dégagé. Entoure-le encore.',
     [R.dejaEpargnee]: 'Déjà épargnée : elle ne se dévore plus.',
@@ -209,10 +210,11 @@ export const ligneTrou = n => `Ton bras est arrivé, mais il reste un trou devan
 export const COEUR_SAUTE = 'Ton cœur est passé ici, sur ton plus gros morceau';
 export const ligneSaut = (dx, dy) => { const d = direction(dx, dy); return `Ton corps s'est rompu : ton cœur est passé sur le plus gros morceau${d ? `, vers ${d}` : ''}. Pose un Appel sur l'autre part : ton corps la recoud.`; };
 
-/** (décision 157 m) Le second cœur, né seul dans une part coupée (coeur.js, cœur provisoire) : son nom, sa naissance, et ses deux fins. */
+/** (décision 157 m) Le second cœur, né seul dans une part coupée (coeur.js, cœur provisoire) : son nom, sa naissance, et ses deux fins.
+ * (la réunion) Fondu dans un cœur plein, son sucre brûle, et la rangée du gain le compte (« Second cœur fondu ») : ces phrases ne promettent que ce qui tient. */
 export const SECOND_COEUR = 'Second cœur';
-export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra son sucre.';
-export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a rendu son sucre au premier.';
+export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra ce que ton Trésor peut tenir.';
+export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a fondu dans le premier.';
 export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps ne se nourrit plus.';
 /** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
 export const SORT_LEVE = 'Ton cœur est dégagé.';
@@ -292,6 +294,7 @@ const CHEMIN_BOUCHE = Object.freeze({
   [R.plaieFraiche]: { cause: 'plaie', remede: 'Attends, ou appelle d\'un autre côté.' },
   [R.rivaleDevant]: { cause: 'rivale', remede: 'Mords-la ou coupe-la.' },
   [R.murDevant]: { cause: 'mur', remede: REMEDES_ARRET.mur },
+  [R.brasSeRetracte]: { mot: () => 'le bras qui y mène se rétracte', remede: 'Attends qu\'il soit parti.' },
 });
 function texteChemin(raison, quoi) {
   const { mot, cause, remede } = CHEMIN_BOUCHE[raison];
@@ -354,6 +357,9 @@ const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_
 /** (décision 161 k) L'Appel posé sur une odeur devient un Appel sur le flocon qui se révèle : l'étiquette, à ce flocon, et la ligne du carnet. */
 export const ODEUR_SUIVIE = I('L\'odeur menait ici : ton Appel prend ce flocon');
 export const LIGNE_ODEUR = I('L\'odeur que suivait ton Appel s\'est montrée : il va maintenant à ce flocon.');
+/** (T2b-1b, décision 192 c) La fin d'une Route suit une odeur de même. */
+export const ODEUR_SUIVIE_ROUTE = I('L\'odeur menait ici : ta Route finit à ce flocon');
+export const LIGNE_ODEUR_ROUTE = I('L\'odeur que suivait ta Route s\'est montrée : elle finit maintenant à ce flocon.');
 /** (§ 3.3, point 7) Un site : sa maturité sur 10. */
 export const siteMaturite = k => (k >= 10 ? 'mûr' : `${k} sur 10`);
 

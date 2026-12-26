@@ -54,7 +54,7 @@ function releverMort(monde, org, i) {
   for (let a = 0; a < coeurs.length; a++) h = coeurs[a].cellule === i ? a : h;
   e[2] = h === 0 && coeurs.length > 1 ? i : e[2];
   // une cellule rendue par le joueur meurt de maigreur, mais ce n'est pas l'entretien qui l'a tuée
-  const r = monde.rendue[i], rendue = e[1] === CAUSES_RUPTURE.atrophie && r === 1;
+  const r = monde.rendue[i], rendue = e[1] === CAUSES_RUPTURE.atrophie && r > 0;
   W.morts[n] = i; W.causes[i] = h >= 0 ? CAUSES_RUPTURE.coeur : rendue ? SANS_NOM : e[1];
   e[0] = n + 1;
 }

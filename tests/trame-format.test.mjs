@@ -375,7 +375,8 @@ test('trame-format : codes des événements et de leurs arguments (§ 3.6)', () 
     // refondu à la tâche S1-2a1 (§ 2.8 : jalonHorsDePortee 33) ; forme d'avant : « fusionImpossible: 26, fusionDejaFaite: 27, ordreInvalide: 34, dejaLa: 35 }); »
     fusionImpossible: 26, fusionDejaFaite: 27, jalonHorsDePortee: 33, ordreInvalide: 34, dejaLa: 35,
     // refondu à la décision 182 (b) (cahier du J3, § 0.64 : les cinq refus de la Poussée, 36 à 40) ; forme d'avant : « ordreInvalide: 34, dejaLa: 35 }); »
-    brasDejaLa: 36, brasCoupe: 37, plaieFraiche: 38, rivaleDevant: 39, murDevant: 40 });
+    // refondu à la réunion de T2b-1b (décision 201, § 0.83 du cahier du J3 : une Poussée ne part pas d'un bras qui se rétracte) ; forme d'avant : « rivaleDevant: 39, murDevant: 40 }); »
+    brasDejaLa: 36, brasCoupe: 37, plaieFraiche: 38, rivaleDevant: 39, murDevant: 40, brasSeRetracte: 41 });
   // (refondu au lot S1-1b du sprint S1, § 2.6 : la raison 34 ordreInvalide ; forme d'avant : la même table close sur
   // fusionDejaFaite: 27)
   // (refondu au lot R8 du J3, partie 2 § 5.5 : les raisons 26 fusionImpossible et 27 fusionDejaFaite ; forme d'avant : la

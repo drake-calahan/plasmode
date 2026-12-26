@@ -31,6 +31,8 @@ export const BOUTONS = gele({
   // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer] sur la feuille de l'épingle
   // (sprint S1, lot S1-1b, § 3.2) [Tenir] sur la feuille de l'épingle
   tenir: 'Tenir',
+  // (T2b-1b, 4) sur la feuille d'une croix « Rompu ici » : l'ordre de la barre, ses deux bras déjà trouvés
+  recoudre: 'Relier',
   // (lot S1-1d, § 3.2) [D'abord] sur la feuille de l'épingle : elle est servie la première
   dabord: 'D\'abord',
   // (décision 154 f ; 157 i) l'Appel à l'endroit touché, sur la feuille d'une rivale, d'une de ses formes ou de ses épingles

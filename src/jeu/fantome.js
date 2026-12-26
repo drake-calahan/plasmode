@@ -26,6 +26,7 @@ import { creerJumelle, copierDans, avancerJumelle, republierTrame } from './part
 import { TYPE_MORSURE } from '../logique/intention.js';
 import { distanceDansCorps, pasGratuit, PRIX_PAS_COEUR } from '../logique/coeur.js';
 import { trocRendu } from '../logique/troc.js';
+import { apercuRendre, parCellule } from '../logique/rendre.js';
 import { ecrireChemin } from '../logique/poussee.js';
 import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL } from '../logique/trame-format.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
@@ -211,7 +212,9 @@ export function lancerFantome(P, commande, options) {
 // les pas restants se lisent à la fin du fantôme (conclure). (Lot I3, J3-96 (a)) Pour vouer, fermer et ouvrir : la cible
 // est la cellule de la place du site (y·L + x de sa ligne ; −1 sans site), k1 le site, x l'effet dans la jumelle après
 // la commande (vouer : le code de la vocation du site ; fermer, ouvrir : 1 fermé, 0 ouvert), sans coût (Choix du lot I3).
-// Les autres actes de l'acte II viendront avec leurs lots.
+// Les autres actes de l'acte II viendront avec leurs lots. (T2b-1b, 5) Pour rendre, une structure ou une cellule : x les cellules qui partent, k1 le S que
+// leur fonte rend au corps en 3 pouls, × 1 000 (rendre.js, apercuRendre), lus dans la partie avant l'acte ; refusé, sa raison (ecrireFantome).
+const RENDU = new Float64Array(4);
 function apercuActe(m, F, c, src) {
   F.acteCode = 0; F.acteCible = -1; F.actePas = 0; F.actePrix = 0; F.acteReste = -1; F.acteK1 = 0; F.acteX = 0; F.acteK2 = 0; F.acteY = 0;
   if (c !== null && ((c.type === 'traiter' && c.acte === 'troc') || c.type === 'accepter')) { apercuTroc(src, F, c); return; }
@@ -223,6 +226,10 @@ function apercuActe(m, F, c, src) {
     return;
   }
   if (c !== null && (c.type === 'vouer' || c.type === 'fermer' || c.type === 'ouvrir')) { apercuSite(m, F, c); return; }
+  if (c !== null && c.type === 'rendre') {
+    if (F.refus === 0 && apercuRendre(src, 1, parCellule(c) ? c : c.structure, RENDU)) { F.acteCode = COMMANDES.rendre; F.acteX = RENDU[0]; F.acteK1 = Math.round(1000 * RENDU[2]); }
+    return;
+  }
   if (c === null || c.type !== 'deplacerCoeur') return;
   F.acteCode = COMMANDES.deplacerCoeur;
   const L = m.L;
@@ -370,10 +377,11 @@ function effetDirect(C, F) {
 
 // La branche aval d'un rendre (§ 3.10.5) : l'empreinte de la structure visible du joueur, et les cellules de son corps qui
 // ne sont plus reliées au cœur quand on l'ôte ; marquée au bit 1. Rend son nombre de cellules (0 : structure inconnue,
-// ou empreinte sur un cœur).
+// ou empreinte sur un cœur). (T2b-1b, 5) D'une cellule : la branche morte que la commande vient de trouver dans la jumelle (branche.js).
 function brancheRendue(C, c) {
   const m = C.J.monde, o1 = m.organismes[1], S = C.structures, N = C.N, ote = C.ote, r = C.relie;
   if (o1 === undefined) return 0;
+  if (parCellule(c)) { const B = m.travail.branche; for (let a = 0; a < B.n; a++) C.direct[B.cellules[a]] |= 2; return B.n; }
   const n = lireStructures(m, o1, S);
   let s = null;
   for (let a = 0; a < n; a++) if (S[a].numero === c.structure || S[a].id === c.structure) s = S[a];
@@ -602,7 +610,7 @@ export function ecrireFantome(P, F) {
     a[6] = 1000 * (a[5] > 0 && a[5] < FANTOME.marche ? PRIX_PAS_COEUR * C.suivi[1] : F.actePrix * F.actePas); a[7] = F.refus;
   } else if (F.acteCode === COMMANDES.traiter || F.acteCode === COMMANDES.accepter) {   // (lot R6) le Troc
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[4] = F.acteK2; a[5] = F.acteY; a[7] = F.refus;
-  } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir : connus dès le lancement
+  } else if (F.acteCode !== 0) {   // (lot I3) vouer, fermer, ouvrir, (T2b-1b, 5) rendre : connus dès le lancement
     a[0] = F.acteCode; a[1] = F.acteCible; a[2] = F.acteK1; a[3] = F.acteX; a[7] = F.refus;
   } else if (F.refus !== 0 && !(F.code === COMMANDES.couper && F.refus === RAISONS['cœur'])) {
     // (décision 155 d) le refus qu'aurait un acte de l'acte I (Morsure, Poussée, Rétracter, Trancher, Dévorer, Épargner) : l'aperçu
@@ -621,15 +629,19 @@ export function ecrireFantome(P, F) {
     e[0] = 0; e[1] = F.statut; e[2] = Math.floor(1000 * (F.temoin + F.joues) / (F.finTemoin + F.tics)); e[3] = F.code;
     r.fill(0); r[5] = n0; r[6] = n1;
   } else {
-    for (let i = 0; i < N; i++) b[i] = region[i] !== 0 ? 4 : 0;
+    // (T2b-1b, 5) une branche rétractée se montre entière, au bit 1 : au bout d'un pouls, sa fonte n'en a fait mourir qu'une part. Ses morts et ses chutes ne se
+    // comptent pas à côté : k, celles des autres cellules
+    const rentre = F.code === COMMANDES.rendre && F.refus === 0;
+    let k0 = 0, k1 = 0;
+    for (let i = 0; i < N; i++) b[i] = (region[i] !== 0 ? 4 : 0) | (rentre && vu[i] !== 0 ? direct[i] & 2 : 0);
     // (morts et chutes ne retiennent que les cellules vues : conclure)
-    for (let a = 0; a < F.nMorts; a++) b[C.morts[a]] |= 1;
-    for (let a = 0; a < F.nChutes; a++) b[C.chutes[a]] |= 2;
-    for (let a = 0; a < F.nSauvees; a++) b[C.sauvees[a]] |= FANTOME_SAUVEE;
+    for (let a = 0; a < F.nMorts; a++) { const i = C.morts[a]; if (!rentre || (direct[i] & 2) === 0) { b[i] |= 1; k0++; } }
+    for (let a = 0; a < F.nChutes; a++) { const i = C.chutes[a]; if (!rentre || (direct[i] & 2) === 0) { b[i] |= 2; k1++; } }
+    for (let a = 0; a < F.nSauvees; a++) { const i = C.sauvees[a]; if (!rentre || (direct[i] & 2) === 0) b[i] |= FANTOME_SAUVEE; }   // une cellule du bras rétracté n'est pas sauvée : il rentre
     const A = F.change;
     e[0] = 0; e[1] = PRET; e[2] = 1000; e[3] = F.code;
     r[0] = A.revenu; r[1] = A.entretien; r[2] = A.pertes; r[3] = A.echanges; r[4] = A.surplus;
-    r[5] = F.nMorts; r[6] = F.nChutes; r[7] = F.humeur;
+    r[5] = k0; r[6] = k1; r[7] = F.humeur;
   }
   republierTrame(P, C.options);
 }

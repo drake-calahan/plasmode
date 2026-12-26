@@ -298,7 +298,8 @@ test('trame-j2 : codes neufs (§ 3.4, § 3.5, § 3.6)', () => {
   // refondu au lot S1-1f (décision 154 f du J3 : dejaLa 35 s'ajoute) ; forme d'avant : « assert.equal(Object.keys(F.RAISONS).length, 33); »
   // refondu à la tâche S1-2a1 (§ 2.8 : jalonHorsDePortee 33 s'ajoute) ; forme d'avant : « assert.equal(Object.keys(F.RAISONS).length, 34); »
   // refondu à la décision 182 (b) (cahier du J3, § 0.64 : les cinq refus de la Poussée, 36 à 40, s'ajoutent) ; forme d'avant : « assert.equal(Object.keys(F.RAISONS).length, 35); »
-  assert.equal(Object.keys(F.RAISONS).length, 40);
+  // refondu à la réunion de T2b-1b (décision 201, § 0.83 du cahier du J3 : brasSeRetracte 41 s'ajoute) ; forme d'avant : « assert.equal(Object.keys(F.RAISONS).length, 40); »
+  assert.equal(Object.keys(F.RAISONS).length, 41);
   assert.equal(F.RAISONS.greffeExclue, 29); assert.equal(F.RAISONS.alleleNonAcquis, 30);
   // (refondu au lot L1 du J3, J3-62 : les codes neufs de la partie 4 § 2.4 et du § 3.2 du cahier du J3 s'ajoutent, les
   // anciens restent ; forme d'avant : assert.deepEqual(F.OBJECTIFS, { flocons: 1, relie: 2, rivale: 3, tenir: 4, ouvrage: 5 }))

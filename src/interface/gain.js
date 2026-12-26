@@ -104,6 +104,8 @@ export function creerGain() {
     for (let k = 0; k < 8; k++) if (S[k] > S[mieux]) mieux = k;
     return total > 0 && 4 * (S[mieux] + S[(mieux + 1) % 8] + S[(mieux + 7) % 8]) >= 3 * total ? mieux : -1;
   }
+  // où des cellules maigrissent ; sans lieu tant qu'une branche se rétracte : elle fond aussi, et la trame ne dit pas quelles cellules sont les siennes (la réunion de T2b-1b, § 0.83)
+  const lieuFonte = (vue, a, s) => (a.part[F + FA.rendue] < 0 ? -1 : lieuDe(vue, fonte, s));
   // où l'observateur a frappé : le centre de sa dernière annonce de ce genre dont l'heure est venue
   function lieuFrappe(vue, genre) {
     const A = vue.annonces; let m = -1; for (let r = 0; r < AN_LIGNES; r++) { const b = r * AN_LARGEUR; if (A[b + AN_GENRE] === genre && A[b + AN_CX] >= 0 && A[b + AN_T_EFFET] <= vue.tic && (m < 0 || A[b + AN_T_EFFET] > A[m + AN_T_EFFET])) m = b; }
@@ -220,7 +222,7 @@ export function creerGain() {
     else if (famille === FA.pris) c.souche = rivaleSeule(vue, orgs) || rivaleSeule(vue, presentes(vue));
     else if (famille === FA.coupeElle) { c.souche = rivaleSeule(vue, coupeur) || rivaleSeule(vue, presentes(vue)); c.lieu = lieuPoint(vue, coupeElle); }
     else if (famille === FA.coupe) c.lieu = lieuPoint(vue, coupe);
-    else if (famille === FA.maigre) c.lieu = lieuDe(vue, fonte, b.part[f] - a.part[f]);
+    else if (famille === FA.maigre) c.lieu = lieuFonte(vue, a, b.part[f] - a.part[f]);
     else if (famille === FA.scalpel || famille === FA.lampe) c.lieu = lieuFrappe(vue, famille === FA.lampe ? GENRES_ANNONCE.lampe : GENRES_ANNONCE.prelevement);
     else if (famille === FA.entretien) {
       // (décision 184 d) les veines, ou les cellules, n'y sont nommées que pour leur part à elles, et seulement si elles en font les deux tiers
@@ -258,8 +260,11 @@ export function creerGain() {
     modele.cause = dit === null ? null : dit.cause;
   }
 
+  // (la réunion de T2b-1b, § 0.83) tant que la fonte d'une branche rétractée se compte, les cellules qui partent sont les siennes, ou celles de la faim : la trame ne dit pas
+  // lesquelles, et le compte ne se dit pas. Forme d'avant : « Ton corps maigrit : − 20 cellules », trois pouls après un [Rétracter] de vingt-six
+  function etatDe() { const e = etatDuCorps(); return e.e === ETATS_GAIN.maigrit && R[0].part[F + FA.rendue] < 0 ? etatGain(ETATS_GAIN.retracte) : e; }
   // où en est le corps à ce pouls : ses cellules et son tissu si c'est eux que le gain change, sinon le sucre qu'il garde ; quand les Trésors prennent plus que le gain, il maigrit d'autant
-  function etatDe() {
+  function etatDuCorps() {
     const a = R[0], b = R[1];
     if (b.p !== a.p - 1 || !a.bon) return AUCUN;
     const n = a.n - b.n, m = a.m - b.m, sucre = a.net - m - (a.tresors - b.tresors), E = ETATS_GAIN;
@@ -287,7 +292,7 @@ export function creerGain() {
     const flocons = []; for (let g = 0; g < CG_NB_FLOCONS; g++) flocons.push([nomFlocon(nomDe(vue, g)), rnd(x[g])]);
     const qui = rivaleSeule(vue, presentes(vue)), avec = echangesAvec(qui), T = ['Revenu', 'Entretien', 'Pertes', 'Échanges'];
     const pertes = [
-      [NOMS_PERTES.maigre, -x[F + FA.maigre], lieuDe(vue, fonte, -x[F + FA.maigre])], [perteCoupe(rivaleSeule(vue, coupeur) || qui), -x[F + FA.coupeElle], lieuPoint(vue, coupeElle)], [NOMS_PERTES.coupe, -x[F + FA.coupe], lieuPoint(vue, coupe)],
+      [NOMS_PERTES.maigre, -x[F + FA.maigre], lieuFonte(vue, a, -x[F + FA.maigre])], [perteCoupe(rivaleSeule(vue, coupeur) || qui), -x[F + FA.coupeElle], lieuPoint(vue, coupeElle)], [NOMS_PERTES.coupe, -x[F + FA.coupe], lieuPoint(vue, coupe)],
       [NOMS_PERTES.delie, -x[F + FA.delie], -1], [NOMS_PERTES.rendue, -x[F + FA.rendue], -1], [NOMS_PERTES.usure, a.usure, lieuDe(vue, usees, a.usure)], [NOMS_PERTES.isolee, -x[F + FA.isolee], -1],
       [NOMS_PERTES.scalpel, -x[F + FA.scalpel], lieuFrappe(vue, GENRES_ANNONCE.prelevement)], [NOMS_PERTES.lampe, -x[F + FA.lampe], lieuFrappe(vue, GENRES_ANNONCE.lampe)], [NOMS_PERTES.gene, -x[F + FA.gene], -1],
       [NOMS_PERTES.coeurMort, -x[F + FA.coeurMort], -1], [NOMS_PERTES.autre, -x[F + FA.autre], -1], [NOMS_PERTES.coeur, -x[F + FA.coeur], -1], [NOMS_PERTES.trop, -x[F + FA.trop], -1],

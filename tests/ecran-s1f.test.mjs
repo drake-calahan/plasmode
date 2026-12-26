@@ -228,7 +228,7 @@ test('154 f : près d\'Azur, [Appel] envoie ce que le même toucher enverrait sa
   // feuille et s'appelle [Appel au flocon]. Forme d'avant : `decisions.some(d => d.nom === 'appel')` et `bouton('appel')` partout)
   const offert = b => { const D = b.m().feuille.decisions, A = D.filter(d => d.nom === 'appel' || d.nom === 'appelFlocon'); assert.ok(A.length <= 1, 'deux boutons d\'Appel');
     return A.length === 0 ? null : { nom: A[0].nom, premier: D[0] === A[0] }; };
-  let douteux = 0;
+  let douteux = 0, cedes = 0;
   const vus = {}, types = {}, DELLE = ['rivale', 'structureAutre', 'epingleRivale'];
   for (const genre of ['doigt', 'souris']) for (let y = 54; y <= 64; y++) for (let x = 69; x <= 87; x++) {
     if (AZUR.some(a => a[0] === x && a[1] === y)) continue;
@@ -239,6 +239,14 @@ test('154 f : près d\'Azur, [Appel] envoie ce que le même toucher enverrait sa
     const o = offert(b); assert.ok(o, `${ou} : sans [Appel]`);
     const seul = banc({ gisements: G, etrangers: [], j2: codeAzur(CORPS.length, 0) }); seul.clic([x, y], genre);
     assert.equal(seul.soumis.length, 1, ou);
+    // (refondu à la décision 192, T2b-1b : la cellule du flocon que l'Appel viserait sans elle est à elle : il va à une cellule libre du même flocon, un bras n'arrive
+    // jamais sur la cellule d'une autre. Forme d'avant : `b.soumis` égal à `seul.soumis` partout, l'Appel envoyé sur sa cellule)
+    const s0 = seul.soumis[0], ligne = gisementDe(b.vue, s0.y * b.vue.W + s0.x);
+    if (s0.typeAppel === 'gisement' && b.vue.proprio[s0.y * b.vue.W + s0.x] === 2) {
+      const pres = (px, py) => Math.hypot(Math.max(0, px - x - 0.5, x + 0.5 - px - 1), Math.max(0, py - y - 0.5, y + 0.5 - py - 1));
+      let c = null; for (let i = 0; i < b.vue.N; i++) { const px = i % b.vue.W, py = (i - px) / b.vue.W; if (b.vue.proprio[i] === 0 && gisementDe(b.vue, i) === ligne && (c === null || pres(px, py) < pres(c.x, c.y))) c = { x: px, y: py }; }
+      Object.assign(s0, c); cedes++;
+    }
     // sur le flocon (sa cellule, ou le cercle que l'écran dessine) et la feuille d'Azur ouverte : [Appel au flocon], le premier ; à l'aimant près, [Appel], après les ordres
     const flocon = f.genre === 'rivale' && (gisementDe(b.vue, y * b.vue.W + x) >= 0 || floconDessine(b.vue, x + 0.5, y + 0.5) !== null);
     assert.equal(o.nom, flocon ? 'appelFlocon' : 'appel', ou); if (f.genre === 'rivale') assert.equal(o.premier, flocon, ou); if (flocon) { douteux++; assert.equal(seul.soumis[0].typeAppel, 'gisement', ou); }
@@ -258,7 +266,7 @@ test('154 f : près d\'Azur, [Appel] envoie ce que le même toucher enverrait sa
   }
   assert.ok(vus.rivale > 10 && vus.structureAutre > 5 && vus.epingleRivale > 2, JSON.stringify(vus));
   assert.ok(types.gisement > 5 && types.etendue > 20, JSON.stringify(types));
-  assert.ok(douteux > 5, `douteux : ${douteux}`);
+  assert.ok(douteux > 5, `douteux : ${douteux}`); assert.ok(cedes > 0, 'une cellule du flocon qu\'elle tient a été visée');
 });
 
 test('n1 (contre-s1-1d-b.md) : une Morsure due abandonnée parce que le jeu a ouvert une feuille ne dit pas que le joueur l\'a ouverte', () => {

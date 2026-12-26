@@ -16,7 +16,7 @@
 // paramètre, est le point de camera.js (pointVise) ; sans lui, ou sans ondes, les deux mesures sont la même. Forme d'avant :
 // tout dans la maille ; à la souris, un clic au centre de la tête d'une épingle la ratait une fois sur quatre.
 import {
-  JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, TYPES_EPINGLE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
+  JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, TYPES_EPINGLE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, RE_CRAN, RE_LARGEUR,
 } from './lecteur-trame.js';
 import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe } from './vue-ecran.js';
@@ -96,10 +96,12 @@ function ecartDessin(x, y, px, py, vise) {
   else { ECART[0] = x - px; ECART[1] = y - py; }
   return Math.hypot(ECART[0], ECART[1]);
 }
-/** (S1-2c1) Le point `vise` (pointVise) est-il sur la goutte que la toile dessine pour un Appel à la cellule (x, y), à `echelle` px par cellule ? */
-export function surGoutte(vise, x, y, echelle) {
+/** (S1-2c1) Le point `vise` (pointVise) est-il sur la goutte que la toile dessine pour un Appel à la cellule (x, y), à `echelle` px par cellule ?
+ * (T2b-1b) `jalon` : celle d'un jalon, plus grande, à l'échelle de l'écran. */
+export function surGoutte(vise, x, y, echelle, jalon = false) {
   ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise);
-  return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + TETE_EPINGLE) <= RAYON_TETE;
+  const e = jalon && vise.ecran > 0 ? vise.ecran : 1;
+  return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + (jalon ? TETE_JALON * e : TETE_EPINGLE)) <= (jalon ? RAYON_JALON * e : RAYON_TETE);
 }
 const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
 
@@ -310,8 +312,27 @@ export function loupeOuverte(selection, echelle) {
  * 'etendue' ailleurs ; une cellule d'un gisement révélé dans l'aimant (à aimant px au plus) attire l'Appel : la plus
  * proche devient la cible (à égalité, le plus petit indice). (Décision 157 a) Avec un aimant, le cercle dessiné d'un flocon
  * le vise aussi (floconDessine), avant lui : le doigt est sur le flocon qu'il voit. `vise` : le point de pointVise.
+ * (T2b-1b) Une cellule de ce flocon qu'une rivale occupe, vive ou grise, cède à la cellule libre du même flocon la plus proche du doigt, s'il en
+ * reste une : un bras n'arrive jamais sur la cellule d'une autre.
  */
 export function cibleAppel(vue, x, y, echelle, aimant, vise = null) {
+  const c = cibleVoulue(vue, x, y, echelle, aimant, vise);
+  if (c === null || c.typeAppel !== 'gisement') return c;
+  const p = vue.proprio[c.y * vue.W + c.x];
+  return p === PROPRIO_LIBRE || p === JOUEUR ? c : libreDuFlocon(vue, gisementDe(vue, c.y * vue.W + c.x), x, y) ?? c;
+}
+// la cellule libre du flocon de ligne `ligne` (champ 7) la plus proche du point (x, y), à égalité le plus petit indice ; null sans aucune
+function libreDuFlocon(vue, ligne, x, y) {
+  const b = ligne * GI_LARGEUR, gx = vue.gisements[b + GI_X], gy = vue.gisements[b + GI_Y], R = Math.ceil(rayonDe(vue.gisements[b + GI_TENU_RAYON])), W = vue.W;
+  let mieux = null, dMin = Infinity;
+  for (let j = Math.max(0, gy - R); j <= Math.min(vue.H - 1, gy + R); j++) for (let i = Math.max(0, gx - R); i <= Math.min(W - 1, gx + R); i++) {
+    if (vue.proprio[j * W + i] !== PROPRIO_LIBRE || gisementDe(vue, j * W + i) !== ligne) continue;
+    const d = distanceCellule(x, y, i, j);
+    if (d < dMin) { dMin = d; mieux = { x: i, y: j, typeAppel: 'gisement' }; }
+  }
+  return mieux;
+}
+function cibleVoulue(vue, x, y, echelle, aimant, vise) {
   const i = celluleSous(vue, x, y);
   if (i < 0 || vue.proprio[i] === PROPRIO_MUR) return null;
   const W = vue.W, cx = i % W, cy = (i - cx) / W;
