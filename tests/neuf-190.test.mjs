@@ -106,6 +106,7 @@ test('190 (b) : une épingle qui passe derrière celle qui porte « d\'abord » 
   assert.deepEqual(mots([[300, DEUX]], 420), [[300, null], [350, DABORD_DIT]]); conforme(DABORD_DIT);
   // (servie, elle n'attend du sucre qu'à dix-huit secondes : 190 (a), plus haut ; la première forme de cet essai l'attendait à dix)
   assert.deepEqual(mots([[300, DEUX]], 485, { numero: 5 }), [[300, null], [480, SUCRE_DIT]], 'elle passe d\'abord et n\'avance pas : du sucre');
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre(), ordre({ dabord: 1 })] }]], 405, { numero: 5 }), [[300, null], [400, SUCRE_DIT]], 'elle passe d\'abord, rien ne la sert : du sucre, elle n\'est pas derrière elle-même');
   // (la décision écrivait « que rien ne sert ») derrière elle, une épingle reçoit encore des miettes, 1 à 15 pointes par pouls contre 80 à 200 dans de vraies parties : elle
   // passe après, tout autant ; servie autant ou plus que l'autre, non ; sans « d'abord » nulle part non plus ; −1 : la trame ne sait pas ce qui la sert
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 15 }), ordre({ dabord: 1, servie: 80 })] }]], 420), [[300, null], [350, DABORD_DIT]]);
@@ -208,6 +209,9 @@ test('190 (c) : une bulle déjà posée s\'en va ailleurs à l\'image où l\'ann
 test('190 (c) : seul un temps daté pèse ainsi — ni le reste de ta Poussée ni « Azur vient manger » ; une bulle du bord (sous l\'Économie) cède aussi la place', async () => {
   const { placesDatees } = await import('../src/interface/lentilles.js'), { d, camera } = await page([1400, 966]);
   assert.deepEqual(placesDatees(datee({ annonce: [G.appelGisement, 60, 40, -1] }), camera, d.e, []), []);
+  // affamée, elle « vient manger » : une étiquette, sans temps
+  { const { boitesAnnonces } = await import('../src/interface/annonces.js'), { soucheDe } = await import('../src/interface/lentilles.js'), faim = datee({ annonce: [G.appelGisement, 60, 40, -1] }); faim.vivres[F.VI_FAIM] = 1;
+    assert.equal(boitesAnnonces(faim, camera, d.e, t => 7.5 * t.length, soucheDe, []).length, 1, '« Azur vient manger » s\'écrit'); assert.deepEqual(placesDatees(faim, camera, d.e, []), []); }
   assert.deepEqual(placesDatees(datee(), camera, d.e, [{}, {}]), [], 'la liste reprise ne garde rien d\'avant');
   const bulle = { id: 'delie', titre: '', texte: 'Délié : la part coupée coûte.', partante: false, bouton: null, ancre: { genre: 'place', x: 0, y: 0, place: 'economie' } }, v = datee(), pose = datees => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle, datees }).bulle });
   const a = pose([]), q = { x: a.x + 20, y: a.y + 10, l: 150, h: 18 }; assert.equal(couvert(pose([q]), q), 0);
