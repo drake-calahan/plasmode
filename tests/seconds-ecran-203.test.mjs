@@ -61,7 +61,7 @@ test('203-1 : trois fins. Recousue : la marque se ferme, sans un mot. Second cœ
   // né : (SC_ETAT ne) à sa place
   const ne = [AZUR, E.ne, 72, 62, 0, 0, 0, 0], N = { gris: [], vives: PART, seconds: [ne] };
   const nee = suite([{ seconds: [part()] }, { tic: 281, ...N }]);
-  assert.deepEqual(nee.modele.nes, [{ x: 72, y: 62 }]); assert.deepEqual(marque(nee), [], 'une seule marque : la sienne'); assert.deepEqual(mot(nee), ['Second cœur d\'Azur : il ne nourrit que cette part']); assert.equal(net(nee.modele.restes[0].court), 'Second cœur d\'Azur');
+  assert.deepEqual(nee.modele.nes.map(h => [h.x, h.y]), [[72, 62]]); assert.deepEqual(marque(nee), [], 'une seule marque : la sienne'); assert.deepEqual(mot(nee), ['Second cœur d\'Azur : il ne nourrit que cette part']); assert.equal(net(nee.modele.restes[0].court), 'Second cœur d\'Azur');
   nee.trame(lire({ tic: 281 + DUREE_DITE, ...N })); assert.equal(mot(nee).length, 1); nee.trame(lire({ tic: 282 + DUREE_DITE, ...N })); assert.deepEqual([mot(nee), nee.modele.nes.length], [[], 1], 'le mot part, la marque reste');
   nee.trame(lire({ tic: 400, gris: [], vives: PART })); assert.deepEqual(nee.modele.nes, []);
   const usee = suite([{ seconds: [part({ coupee: 0 })] }, { tic: 281, ...N }]); assert.deepEqual([usee.modele.nes.length, mot(usee)], [1, []], 'née d\'une part usée : la marque seule');

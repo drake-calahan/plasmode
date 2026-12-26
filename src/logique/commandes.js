@@ -13,7 +13,7 @@ import { cibleTenir } from './tenir.js';
 import { formeDeRoute } from './route.js';
 import { vouerSite, basculerSphincter } from './organes/vouer.js';
 import { refaireOrganes } from './organes/sites-organe.js';
-import { couperSegment, projectionCoeur, couperEtranger, cicatriser } from './coupe.js';
+import { couperSegment, projectionCoeur, COEUR_ARRETANT, couperEtranger, cicatriser } from './coupe.js';
 import { pousser as pousserRegle } from './poussee.js';
 import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
@@ -342,7 +342,7 @@ function couper(monde, c) {
   if (c.cible !== undefined && c.cible !== org.id) { couperEtranger(monde, c); return; }
   const { x0, y0, x1, y1 } = c;
   if (!(pointValide(monde, x0, y0) && pointValide(monde, x1, y1))) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
-  const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
+  const tStar = projectionCoeur(monde, org, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0, arretant = COEUR_ARRETANT[0];
   causeMort(monde, CAUSES_RUPTURE.coupe);   // (sprint S1, § 2.16 : la cause d'une rupture ; rupture.js)
   const cellules = couperSegment(monde, org, x0, y0, x1, y1, org.P.rayonCoupe, 1, tStar);
   causeMort(monde, 0);
@@ -352,7 +352,7 @@ function couper(monde, c) {
   // (lot E : les coupes de l'organisme dans un lieu qui offre des marques, pour le fait 11 « lieu gagné sans Trancher »)
   const mo = monde.etatJ2 !== undefined ? monde.etatJ2.lieu.marquesOffertes : undefined;
   if (Array.isArray(mo) && mo.length > 0) org.etatJ2.evolution.coupes++;
-  if (partiel === 1) refuser(monde, c, org.id, 'cœur');
+  if (partiel === 1) refuser(monde, c, org.id, 'cœur', arretant);
 }
 
 /**

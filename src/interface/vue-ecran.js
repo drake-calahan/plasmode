@@ -715,6 +715,9 @@ export function lieuSeparation(vue) {
   return bord >= 0 ? bord : celluleDeliee(vue);
 }
 
+/** (Décision 203 d) La cellule i du joueur est-elle reliée, par les veines, à l'un de ses cœurs ? */
+export function tenueParCoeur(vue, i) { const g0 = marquerRelies(vue); return g0 > 0 && vue.proprio[i] === JOUEUR && marques[i] >= g0; }
+
 /**
  * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
  * (composante des arêtes D > 0 du champ 5, comme lobeDe) n'atteint ; parmi elles, la plus proche de leur centre. −1 s'il

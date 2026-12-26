@@ -216,6 +216,20 @@ export const SECOND_COEUR = 'Second cœur';
 export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra ce que ton Trésor peut tenir.';
 export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a fondu dans le premier.';
 export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps ne se nourrit plus.';
+/**
+ * (Décision 203 d, 203-1) La part détachée à qui la règle promet un second cœur (seconds.js) : son compte à rebours, et à l'étroit ; `souche` : celle de la rivale, 0 pour la
+ * tienne ; `n` : ses cellules, quand tu les vois toutes (0 sinon). Quinze au moins : le nombre que la règle demande (coeur.js, composerCorps). Puis ses fins.
+ */
+export const SECOND_MIN = 15;
+const second = souche => `second cœur${souche > 0 ? ` ${deSouche(nomSouche(souche))}` : ''}`, unSecond = souche => second(souche).replace('s', 'S');
+export const secondDans = (souche, s, n = 0) => `Un ${second(souche)} naît ici dans ${s} s${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}`;
+export const secondDansCourt = (souche, s) => `${unSecond(souche)} : ${s} s`;
+/** Né chez une rivale : ce que mange cette part reste à elle, le premier cœur n'en reçoit rien (traiter.js, coeurCompte). */
+export const secondVivant = souche => `${unSecond(souche)} : il ne nourrit que cette part`;
+export const secondVivantCourt = souche => unSecond(souche);
+export const SECOND_RECOUSU = 'Ta part est recousue';
+export const secondSansFlocon = souche => `Aucun flocon ici : pas de ${second(souche)}`;
+export const secondTropPetit = souche => `Moins de ${SECOND_MIN} cellules ici : pas de ${second(souche)}`;
 /** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
 export const SORT_LEVE = 'Ton cœur est dégagé.';
 
