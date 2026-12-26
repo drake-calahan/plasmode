@@ -4,7 +4,7 @@
 //   route   : la Route jusqu'au même endroit, un jalon là où le chemin s'écarte le plus de la ligne droite ; l'Appel d'origine se lève (sans Appel libre, il se lève
 //             d'abord, et la Route part quand son jeton revient, comme la question « Remplacer quelle épingle ? ») ;
 //   relier  : les deux bras du plus court passage (le meilleur choix possible) ;   tenir : Tenir là où la bulle le montre ;
-//   coeur   : la cellule de ton corps sur un flocon tenu la plus proche du cœur ;   dabord : « d'abord » à l'épingle montrée ;   lever : l'épingle montrée, levée.
+//   coeur   : là où [Cœur] armé le marque (conseilCoeur ; avant le 26 décembre, la cellule d'à côté, sur le flocon vide de sa naissance : il ne suivait rien) ;   dabord : « d'abord » à l'épingle montrée ;   lever : l'épingle montrée, levée.
 // Sans Appel libre, Relier et Tenir lèvent l'épingle qu'un joueur lèverait (quiLever ; décision 209, lot T2b-6), et attendent son jeton ATTENTE tics au plus. Forme
 // d'avant, `leve: 'vieille'` : la plus vieille sans « d'abord » ; les trois Appels de l'ouverture ont le même âge, c'était toujours le flocon riche. [Mordre] ne paraît jamais : elle
 // répond à [Appel jusqu'ici], que ces joueurs ne pressent pas. L'ordre part par soumettreJoueur, comme le contrôle l'enverrait ; le joueur est supposé au
@@ -22,9 +22,8 @@ import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { lireLieu } from '../automates/scriptes.mjs';
 import { evenements, soumettreJoueur } from '../../src/jeu/partie.js';
-import { creerPropositions, brasARelier } from '../../src/interface/propositions.js';
+import { creerPropositions, brasARelier, conseilCoeur } from '../../src/interface/propositions.js';
 import { apercuRoute } from '../../src/interface/route.js';
-import { distancesCorps, gisementDe } from '../../src/interface/vue-ecran.js';
 import { coeursMobiles } from '../../src/interface/ordres.js';
 import { jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, BI_REVENU, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, JOUEUR, VIDE } from '../../src/interface/lecteur-trame.js';
@@ -40,15 +39,6 @@ export function routeVers(vue, x, y) {
   let k = C.length >> 1, d = 0; C.forEach(([px, py], q) => { const ecart = Math.abs((bx - ax) * (py - ay) - (by - ay) * (px - ax)); if (ecart > d && q > 0 && q < C.length - 1) { d = ecart; k = q; } });
   for (const rangs of [[k], [k >> 1, k], [k, (k + C.length - 1) >> 1], [k >> 1, k, (k + C.length - 1) >> 1]]) { const jalons = [...rangs.map(q => C[q]), [bx, by]]; if (apercuRoute(vue, jalons).complete) return jalons; }
   return null;
-}
-/** La cellule de ton corps, sur un flocon non vide, la plus proche du cœur `r` par ton corps ; −1 : aucune. */
-function versFlocon(vue, i0) {
-  const vus = new Uint8Array(vue.N), file = [i0]; vus[i0] = 1;
-  for (let q = 0; q < file.length; q++) {
-    const i = file[q], g = gisementDe(vue, i), x = i % vue.W; if (i !== i0 && g >= 0) return i;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * vue.W + dx; if (x + dx < 0 || x + dx >= vue.W || j < 0 || j >= vue.N || vus[j] === 1 || vue.proprio[j] !== JOUEUR) continue; vus[j] = 1; file.push(j); }
-  }
-  return -1;
 }
 /** Ce qu'un joueur voit de ses bras : à chaque épingle, la distance de son corps, relevée chaque seconde ; `quiLever` : celle qu'il lèverait (décision 209-2). D'abord
  * celle où son corps est déjà, sans flocon plein dessous, depuis le plus longtemps ; sinon celle dont le bras a le moins avancé en dix secondes (la plus loin, à égalité). */
@@ -85,7 +75,7 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur' } = 
   function executer(vue, p, o) {
     const { x, y } = p.ancre;
     if (p.id === 'dabord') { const e = epingles(vue).find(q => q.x === x && q.y === y); o.fait = e ? 'fait' : 'impossible'; if (e) donner({ type: 'prioriser', epingle: e.n }); return; }
-    if (p.id === 'coeur') { const r = coeursMobiles(vue).indexOf(y * vue.W + x), i = r < 0 ? -1 : versFlocon(vue, y * vue.W + x); o.fait = i < 0 ? 'impossible' : 'fait'; if (i >= 0) donner({ type: 'deplacerCoeur', coeur: r, x: i % vue.W, y: Math.floor(i / vue.W) }); return; }
+    if (p.id === 'coeur') { const r = coeursMobiles(vue).indexOf(y * vue.W + x), q = r < 0 ? null : conseilCoeur(vue, r); o.fait = q === null ? 'impossible' : 'fait'; if (q !== null) { o.vers = [q.x, q.y]; donner({ type: 'deplacerCoeur', coeur: r, x: q.x, y: q.y }); } return; }
     if (p.id === 'lever') { o.fait = epingles(vue).some(q => q.n === p.numero) ? 'fait' : 'impossible'; if (o.fait === 'fait') donner({ type: 'rappeler', epingle: p.numero }); return; }
     if (p.id === 'relier') { poser(vue, o, v => { const b = brasARelier(v); return b === null ? null : { type: 'appeler', ordre: 'relier', x: b.a[0], y: b.a[1], x2: b.b[0], y2: b.b[1] }; }); return; }
     if (p.id === 'tenir') { poser(vue, o, v => (v.proprio[y * v.W + x] === JOUEUR ? { type: 'appeler', x, y, ordre: 'tenir' } : null)); return; }
