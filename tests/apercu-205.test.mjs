@@ -76,6 +76,8 @@ test('205 (c) : l\'aperçu ne part ni d\'un morceau délié ni d\'un bras qui se
   assert.deepEqual(dites(s.voir()), attendues);
   assert.deepEqual(s.comparer(30, 8), [30, 26, 30, 8]); assert.equal(i(s.comparer(50, 60)) >= 0, true); assert.ok(!attendues.includes(i(s.comparer(50, 60).slice(0, 2))));
   const t = scene([...TRONC, ...NORD], { droit: 0 }); t.monde.tDelie[i(NORD[0])] = 5; t.monde.rendue[i(NORD[1])] = 3; assert.deepEqual(dites(t.voir()), []);
+  // là où un morceau délié pousse de lui-même, la règle s'en sert, et l'aperçu aussi (aucun des quatre lieux ; Azur, elle, est toujours dans ce cas)
+  const u = scene([...TRONC, ...NORD]), w = u.monde; w.etatJ2.lieu.pousseChoisie = 0; w.tDelie[i(NORD[0])] = 5; w.rendue[i(NORD[8])] = 3; assert.deepEqual(dites(u.voir()), [i(NORD[8])]); assert.deepEqual(u.comparer(30, 8), [30, 20, 30, 8]);
 });
 
 test('205 (c) : le trait de l\'aperçu est celui d\'après la pose — droit tant que le passage l\'est à deux cases près, sinon par ses coins', () => {

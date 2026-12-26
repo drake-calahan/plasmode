@@ -94,7 +94,7 @@ const MUTATIONS = [
   ['A12', 'elle le dit aussi où l\'Appel ne va pas droit', IN, 'if (!appelDroit(monde)) return;\n  const { tDelie, rendue }', 'const { tDelie, rendue }', vu],
   ['A13', 'trop loin, il promet quand même', AP, 'HORS_PORTEE = 66;', 'HORS_PORTEE = 1e6;', vu],
   ['A14', 'le détour autour d\'une autre compte dans la portée', AP, 'if (de[chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 1)] >= HORS_PORTEE * PAS) return 0;', 'return 0;', vu],
-  ['A15', 'la portée jugée, il oublie l\'autre', AP, '    s = chercherDepart(vue, t, boite, c, autre, 0);', '', vu],
+  ['A15', 'la portée jugée, il oublie l\'autre', AP, '    s = chercherDepart(vue, t, boite, c, autre, 0);', '    s = chercherDepart(vue, t, boite, c, PROPRIO_MUR - 1, 0);', vu],
   ['A16', 'le trait d\'avant le clic passe droit par-dessus un mur', AP, 'return m === null ? [S[0], S[1], S[n - 2]', 'return true ? [S[0], S[1], S[n - 2]', vu],
   ['A17', 'la croix promet un bras de plus au flocon déjà appelé', CO, "r.appel === 'gisement' && (epingleDuFlocon(vue, r.x, r.y) >= 0 || appelEnRoute(r.x, r.y) !== null) ? null :", '', vu],
   ['A18', 'près d\'Azur, il va sous le doigt et non où l\'Appel se posera', CO, 'return d !== null ? appelProche(sx, sy, d) : {', 'return {', vu],
