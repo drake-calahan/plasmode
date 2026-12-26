@@ -144,7 +144,7 @@ du § 5 de la partie 4 depuis la tâche 4 du lot L2 (lot-l2-4.md) : J3-60, J3-68
 | eveil | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-droit.jsonl`, `t2b1c-j2-38.jsonl` | 1 à 10 (J2-38), 1 à 40 et 341 à 380 (le bras) | J2-38 10/10, du tic 940 au 1 100 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
 | detour | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-droit.jsonl`, `t2b1c-j2-38.jsonl` | 1 à 10 (J2-38), 1 à 40 et 341 à 380 (le bras) | J2-38 10/10 au tic 6 290 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
 | contact | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-droit.jsonl`, `t2b1c-j2-38.jsonl`, `t2b1c-plans.jsonl`, `t2b1c-ecran.jsonl` | 1 à 10 (J2-38), 1 à 200 (plans), 1 à 80 (écran), 1 à 40 et 341 à 380 (le bras) | J2-38 10/10 ; aucun plan qui joue ne perd par paires ; écran 73/80 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
-| lampe | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-droit.jsonl`, `t2b1c-j2-38.jsonl` | 1 à 10 (J2-38) | J2-38 10/10 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
+| lampe | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-j2-38.jsonl` | 1 à 10 (J2-38) | J2-38 10/10 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
 
 ## Leviers
 
