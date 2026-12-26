@@ -16,7 +16,7 @@ const net = t => (t ?? '').replaceAll('\u00a0', ' '), { orange: ORANGE } = COULE
 const TRONC = [...goutte(52, 52), ...segment(55, 52, 60, 52)], BOUT = segment(63, 52, 70, 52);
 const ordre = ({ sans = 60, reste = 240, o = 2 } = {}) => { const l = new Array(OR_LARGEUR).fill(-1); l[0] = o; l[1] = 0; l[2] = 1; l[3] = 0; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = reste; return l; };
 /** Un Appel en (80, 52), au bout d'un bras droit ; `bout` : la part que rien ne relie au tronc. `coupe` : la coupe d'Azur, en (62, 52), à ce tic. */
-const lire = ({ tronc = TRONC, bout = BOUT, tic = 300, evenements = [], type = TYPES_EPINGLE.etendue, ...o } = {}) => { const corps = [...tronc, ...bout]; return creerLecteur().lire(trameEveil({ corps, epingles: [{ numero: 3, x: 80, y: 52, t0: 100, type }], jetons: { libres: 1 }, tic, gisements: [], taches: [], evenements, s1: { ordres: [ordre(o)] }, j2: codeAzur(corps.length, 0) })); };
+const lire = ({ tronc = TRONC, bout = BOUT, tic = 300, evenements = [], type = TYPES_EPINGLE.etendue, ou = [80, 52], ...o } = {}) => { const corps = [...tronc, ...bout]; return creerLecteur().lire(trameEveil({ corps, epingles: [{ numero: 3, x: ou[0], y: ou[1], t0: 100, type }], jetons: { libres: 1 }, tic, gisements: [], taches: [], evenements, s1: { ordres: [ordre(o)] }, j2: codeAzur(corps.length, 0) })); };
 const page = (o = {}, plus = {}) => pageDe(lire(o), plus);
 /** Les traits d'ordre tracés : couleur, tirets, sommets en cellules (au demi près). */
 const traits = q => { const { c, N } = toileQuiNote(); tracerRessenti(c, q.s.ressenti, q.d.e); const o0 = versEcran(q.camera, 0, 0), k = q.camera.echelle; return N.traits.map(t => ({ couleur: t.couleur, tirets: t.tirets.length, bouts: t.chemins.map(L => L.map(([x, y]) => [Math.round(2 * ((x - o0.x) / k - 0.5)) / 2, Math.round(2 * ((y - o0.y) / k - 0.5)) / 2])) })); };
@@ -28,6 +28,9 @@ test('208 b, 3 : le trait d\'ordre d\'un bras coupé est un pointillé orange, d
     const croix = T.filter(t => t.couleur === ORANGE && t.tirets === 0).flatMap(t => t.bouts); assert.equal(croix.length, 2, 'les deux branches de la croix');
     for (const t of T) for (const b of t.bouts) for (const [x] of b) assert.ok(x >= 59, `rien sur le tronc : ${x}`);
   }
+});
+test('208 b, 3 : la croix plus près de l\'épingle que le bout du bras : le trait va droit à elle, sans la dépasser ni revenir (vu à L12)', () => {
+  for (const ou of [[64, 47], [64, 58]]) { const [fil] = traits(page({ ou, bout: segment(66, 52, 74, 52) })).filter(t => t.couleur === ORANGE && t.tirets === 2), L = fil.bouts[0], fin = L.at(-1), d = ([x, y]) => Math.hypot(x - ou[0], y - ou[1]); assert.deepEqual(L[0], ou); for (const p of L) assert.ok(d(p) <= d(fin) + 1e-9, `${ou} : ${JSON.stringify(L)}`); }
 });
 test('208 b, 3 : la pastille « cœur, croix, tiret » n\'existe plus ; le compte revient à côté de l\'épingle dans les dix dernières secondes', () => {
   assert.equal(DESSIN.DESSINS.rompu, undefined); assert.deepEqual(page().signes.pose, []);
