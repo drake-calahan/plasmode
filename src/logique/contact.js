@@ -42,7 +42,7 @@ import { ORGANISMES_MAX, publier, travailGarde } from './monde.js';
 import { mourir } from './corps.js';
 import { causeMort } from './rupture.js';
 import { CAUSES_RUPTURE } from './trame-format.js';
-import { evaluerMercis } from './traiter.js';
+import { evaluerMercis, VOLETS } from './traiter.js';
 import { TYPE_MORSURE, noterMorteVisee } from './intention.js';
 import { sousPacte } from './rivales/lichen.js';
 import { releverMorsures, garderSol, noterFaims } from './coups.js';
@@ -196,6 +196,15 @@ function diastole(monde, org) {
   return age / per >= 0.5;
 }
 
+const PRESSES = new Int32Array(1 << 15).fill(-1);
+function attendreLesParts(monde, liste, nL, pression, tenue) {
+  const { tDelie, droitProvisoire: droit, corps, tic } = monde, O = monde.organismes; let vu = 0;
+  for (let c = 0; c < nL; c++) { const j = liste[c]; if (tDelie[j] >= 0 && droit[j] === 1 && (VOLETS.contact === 1 || pression[j] > tenue[j])) { PRESSES[corps[j]] = tic; vu = 1; } }
+  if (vu === 0) return;
+  for (let id = 1; id < O.length; id++) { const org = O[id]; for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (tDelie[i] >= 0 && PRESSES[corps[i]] === tic) { const t = tDelie[i] + 10; tDelie[i] = t < tic ? t : tic; } } }
+  PRESSES.fill(-1);
+}
+
 /** Étape 11 du tic (tic ≡ 1) : forces sur l'état figé, puis transferts et morts. */
 export function etapeContacts(monde) {
   if (!actif(monde)) { compterContacts(monde, 0); return; }
@@ -244,6 +253,7 @@ export function etapeContacts(monde) {
       contactN[j] = t < 254 ? t : 254;
     } else contactN[j] = 255;
   }
+  if (VOLETS.part === 1) attendreLesParts(monde, liste, nL, pression, tenue);
   // la merci (traiter.js), sur l'état figé de la phase 1 : forces F, voisines k et tenue R de ce pas
   evaluerMercis(monde, sansK);
   noterFaims(monde);   // (décision 194, point 4 : lesquels de ces pas sont de la faim, pour la carte de fin ; coups.js)

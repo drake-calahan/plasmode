@@ -140,7 +140,8 @@ export function noterFaims(monde) {
     // (une ligne libre, celle d'une rivale, ou une merci déjà gagnée : ce pas n'y a rien compté)
     if (l.org === 0 || l.attaquant !== 1 || (l.fin >= 0 && l.fin !== monde.tic + MERCI.duree) || !releveCoups(monde, O[l.org])) continue;
     const org = O[l.org], F = org.etatJ2.coups.faims;
-    if (l.compte === 1) F[a] = 0;
+    if (l.compte === 1 && l.presse === 1) F[a] = 0;
+    if (l.presse === 0) { if (F[a] > l.compte) F[a] = l.compte; continue; }
     if (assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;
   }
 }
