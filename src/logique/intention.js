@@ -66,7 +66,7 @@ import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
 import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from './route.js';
 import { installerCheminPoussee } from './chemin-poussee.js';
 import { installerRelier, jugerRelier, noterTetes, plaieDevant, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
-import { PORTEE_MORSURE } from './trame-format.js';
+import { PORTEE_MORSURE, PL_SANS_APPEL } from './trame-format.js';
 import { installerPassage, appelDroit, tracerPassage, cellulesDuPassage, etatDuPassage, facteursHorsPassage, quiSeRetracte, DU_CORPS, COORDONNEES, CELLULES_MAX } from './passage.js';
 
 // (les écrans de contrôle et les outils jugent un Relier par la même fonction que la commande)
@@ -536,6 +536,12 @@ function passer(monde, org, t) {
   let change = 0;
   for (let k = 0; k < COORDONNEES; k++) { change |= passage[k] !== S[k] ? 1 : 0; passage[k] = S[k]; }
   return change;
+}
+/** (Décision 205 c) Ajoute PL_SANS_APPEL dans `sortie` (champ 53) à chaque cellule de `org` d'où aucun passage ne part (passage.js, depart), là où un Appel va droit. Lit l'état sans y écrire. */
+export function cellulesSansAppel(monde, org, sortie) {
+  if (!appelDroit(monde)) return;
+  const { tDelie, rendue } = monde, liste = org.liste, n = org.n, choisi = 1 - compteDelies(monde, org);
+  for (let a = 0; a < n; a++) { const i = liste[a]; sortie[i] |= PL_SANS_APPEL * ((rendue[i] !== 0 ? 1 : 0) | (choisi & (tDelie[i] >= 0 ? 1 : 0))); }
 }
 /** Une fois par seconde, après releverDistances : le passage d'un Appel se refait si une autre s'y montre, ou si plus aucune de ses cellules n'est au corps ; son record repart de lui. */
 function refairePassages(monde, org) {

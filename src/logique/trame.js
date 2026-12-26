@@ -50,7 +50,7 @@ import {
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { vivres, affamee } from './rivales/rivale.js';
-import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, cellulesSansAppel, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { nbJalons } from './route.js';
 import { pousseesDe } from './relier.js';
 import { seuilTenue } from './tenue.js';
@@ -753,11 +753,12 @@ function ecrireChemins(monde, org, t) {
 }
 
 // Champ 53 (décision 172 c, point 2 ; PL_*) : où la Lame du joueur porte chez une rivale, écrit par la règle même (coupe.js, porteeLame) ; puis ses pointes qu'une
-// plaie arrête (décision 185 ; coupe.js, plaiesVisees), que la coupe soit ouverte ou non.
+// plaie arrête (décision 185 ; coupe.js, plaiesVisees), que la coupe soit ouverte ou non ; puis ses cellules d'où ne part aucun Appel (décision 205 c ; intention.js).
 function ecrirePorteeLame(monde, org, t) {
   if (org === null || monde.etatJ2 === undefined || monde.travail.bDist === undefined || !notionOuverte(monde, 'coupe')) t.fill(0);
   else porteeLame(monde, org, t);
   if (org !== null && monde.cicatrice !== undefined) plaiesVisees(monde, org, t);
+  if (org !== null && monde.etatJ2 !== undefined) cellulesSansAppel(monde, org, t);
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

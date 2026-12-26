@@ -26,7 +26,8 @@
 //     refus      null, { cle, … } (textes/ressenti.js) ou { commande, raison } (codes de la trame) : l'ordre reste armé
 //     dite       vrai : la bulle dit déjà la cause de ce refus, la ligne du haut ne la redit pas à l'œil (164 h)
 //     mot        la bulle ;  x, y   la cellule visée ;  disque   le rayon à dessiner, en cellules (0 : aucun)
-//     chemin     les cellules du tracé, ou null }
+//     chemin     les cellules du tracé, ou null
+//     appel      le type de l'Appel neuf qu'il poserait en (x, y), dont l'aperçu montre le passage (décision 205 c), ou null }
 import {
   JOUEUR, PROPRIO_MUR, CO_X, CO_Y, CO_REPU, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, COMMANDES, RAISONS, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_TENU_RAYON, GI_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
@@ -39,7 +40,7 @@ import { PORTEE_PEAU } from './visee.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 import { AIDES, BULLES, bulleDabord, bulleJalon, bulleJalonRefuse, bulleRelier, bulleRivale, texteRelierRefuse } from './textes/ordres.js';
 
-const reponse = (x, y, mot, o = null) => ({ commande: null, enRoute: null, dabord: false, jalon: null, envoi: false, refus: null, dite: false, mot, x, y, disque: 0, chemin: null, ...o });
+const reponse = (x, y, mot, o = null) => ({ commande: null, enRoute: null, dabord: false, jalon: null, envoi: false, refus: null, dite: false, mot, x, y, disque: 0, chemin: null, appel: null, ...o });
 const refuse = (x, y, mot, refus, o = null) => reponse(x, y, mot, { refus, ...o });
 const proprioA = (vue, x, y) => (x >= 0 && y >= 0 && x < vue.W && y < vue.H ? vue.proprio[y * vue.W + x] : -1);
 // (166 b) ni [D'abord] ni [Tenir] ne servent une rivale : la bulle dit qui elle est et quoi toucher
@@ -79,7 +80,7 @@ function viserAppel({ vue, w, echelle, aimant, candidats, rivale = null, doute =
   if (rivale !== null || doute !== null || (candidats.length > 0 && candidats[0].genre !== 'structure')) return reponse(x, y, BULLES.feuille);
   if (p === JOUEUR && gisementDe(vue, y * vue.W + x) < 0) return reponse(x, y, candidats.length > 0 ? BULLES.feuille : null);
   const c = p < 0 ? null : cibleAppel(vue, w.x, w.y, echelle, aimant, w);
-  return c === null ? refuse(x, y, null, { cle: p === PROPRIO_MUR ? 'mur' : 'dehors' }) : reponse(c.x, c.y, c.typeAppel === 'gisement' ? BULLES.prendre : BULLES.explorer);
+  return c === null ? refuse(x, y, null, { cle: p === PROPRIO_MUR ? 'mur' : 'dehors' }) : reponse(c.x, c.y, c.typeAppel === 'gisement' ? BULLES.prendre : BULLES.explorer, { appel: c.typeAppel });
 }
 
 function viserTenir({ vue, w, echelle, aimant, candidats, rivale = null, souche = 2, enRoute = personne }) {
@@ -98,7 +99,7 @@ function viserTenir({ vue, w, echelle, aimant, candidats, rivale = null, souche 
   if (convient) {
     const flocon = tenirAttire(vue, c.x, c.y), mot = flocon ? BULLES.tenirFlocon : BULLES.tenirBras, disque = flocon ? 0 : RAYON_Z, a = enRoute(c.x, c.y);
     // (contre-s1-2c1-b.md, n1) celui qui va vers une cellule libre au bord du corps n'est pas ce que vise [Tenir] : le bras visé l'est
-    if (a === null || a.route || !tenirConvient(vue, a.x, a.y)) return reponse(c.x, c.y, mot, { commande: { ...appeler(c), ordre: 'tenir' }, disque });
+    if (a === null || a.route || !tenirConvient(vue, a.x, a.y)) return reponse(c.x, c.y, mot, { commande: { ...appeler(c), ordre: 'tenir' }, disque, appel: c.typeAppel });
     // (contre-s1-2c1.md, m1) l'Appel déjà parti vers ce flocon devient Tenir : un second prendrait un jeton pour rien
     return a.tenir ? refuse(a.x, a.y, BULLES.tenirRien, { cle: 'dejaTenu' }) : reponse(a.x, a.y, mot, { enRoute: { x: a.x, y: a.y, typeAppel: c.typeAppel, ordre: 'tenir' }, disque });
   }
@@ -132,7 +133,7 @@ function viserDabord({ vue, w, echelle, aimant, candidats, rivale = null, souche
   if (r >= 0) return prioriser(vue.epingles[b + EP_NUMERO], vue.epingles[b + EP_X], vue.epingles[b + EP_Y]);
   const a = enRoute(c.x, c.y);
   if (a !== null) return parti(a);
-  return reponse(c.x, c.y, c.typeAppel === 'gisement' ? avertir(BULLES.prendreDabord, 'Prendre') : avertir(BULLES.explorerDabord, 'Explorer'), { commande: appeler(c), dabord: true });
+  return reponse(c.x, c.y, c.typeAppel === 'gisement' ? avertir(BULLES.prendreDabord, 'Prendre') : avertir(BULLES.explorerDabord, 'Explorer'), { commande: appeler(c), dabord: true, appel: c.typeAppel });
 }
 
 function viserRoute({ vue, w, echelle, aimant, jeu, jalons, apercu = apercuRoute }) {
