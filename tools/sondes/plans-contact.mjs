@@ -21,7 +21,7 @@ import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
   ME_LIGNES, ME_ORG, ME_ATTAQUANT, MC_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y,
-  GI_RESTE, GI_TENU_RAYON, JOUEUR, PROPRIO_LIBRE, RAISONS, VIDE,
+  GI_RESTE, GI_TENU_RAYON, VI_RESTE, JOUEUR, PROPRIO_LIBRE, RAISONS, VIDE,
 } from '../../src/interface/lecteur-trame.js';
 
 const AZUR = 2, RICHE = 2, PROCHE = 1;
@@ -271,6 +271,15 @@ function complet2(t, sauf = '', tot = false) {
   prendre();
 }
 
+// (décision 202) ordresTout : `ordres`, la coupe vraie, et « va à son cœur » dès que l'écran peut le dire : ce qui reste à manger à son cœur (champ 51, le nombre
+// du panneau), au débit le plus lent mesuré (1,2 S par seconde), la nourrit encore après 0:00, une fois son bras coupé (ou à 180 s). Il y va alors à chaque décision, et prend avec ce qui reste.
+const DEBIT10 = 12, FIN = 6000;
+function ordresTout(t) {
+  const { v, m } = t, reste = v.vivres !== undefined ? v.vivres[VI_RESTE] : -1;
+  if (m.versCoeur === undefined && (m.coupee === true || v.tic >= 1800) && reste >= 0 && reste * 100 > DEBIT10 * (FIN - v.tic)) m.versCoeur = v.tic;
+  if (m.versCoeur !== undefined && t.libres() > 0) auCoeur(t, 0);
+  vivres(t);
+}
 // (décision 202) ordresLame : `ordres`, et la Lame quand elle peut trancher dix cellules : ce que vaudrait l'écran s'il proposait la coupe
 function ordresLame(t) {
   const { v, m } = t;
@@ -291,7 +300,7 @@ export const PLANS = Object.freeze({
   ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
   lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, gardeSans: { ouverture: [RICHE, PROCHE], suite: gardeSans }, complet: { ouverture: [RICHE, PROCHE], suite: t => complet(t) },
   completSansLame: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'lame') }, completSansCoeur: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'coeur') }, completSansPrise: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'prise') },
-  ordresCoupe: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, coupe: true }, ordresLame: { ouverture: [RICHE, 5, 4], suite: ordresLame, suit: true },
+  ordresTout: { ouverture: [RICHE, 5, 4], suite: ordresTout, suit: true, coupe: true }, ordresCoupe: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, coupe: true }, ordresLame: { ouverture: [RICHE, 5, 4], suite: ordresLame, suit: true },
   complet2: { ouverture: [RICHE], suite: t => complet2(t) }, complet2SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame') }, complet2SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur') }, complet2SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise') },
   complet3: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet3SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame', true) }, complet3SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur', true) }, complet3SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise', true) },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
@@ -318,14 +327,14 @@ export function joueurDePlan(plan, { repitLame = 180, odeurs = ODEURS } = {}) {
     const t = table(v, D, m, sortie, odeurs);
     if (!m.ouvert) { m.ouvert = true; for (const n of PLANS[plan].ouverture) t.appel(t.odeurs[n], 0); } else PLANS[plan].suite?.(t);
     return sortie.length;
-  }, { entendre });
+  }, { entendre, memoire: m });
 }
 
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null } = {}) {
   const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true }), C = proposerCoupe(PLANS[plan].coupe === true);
   const p = partieEcranJ2('contact', graine, {
-    duree: fin, source, decider: (o, sortie) => { let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
+    duree: fin, source, decider: (o, sortie) => { if (C.dites.length > 0 && C.dites[0].suivi !== null) joueur.memoire.coupee = true; let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
     voir: PLANS[plan].suit === true ? v => { S.voir(v); C.voir(v); } : S.voir,
     suivre: P => {
       const ev = evenements(P);
@@ -337,7 +346,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
       }
     },
   });
-  return { ...r, ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(PLANS[plan].suit === true ? { dites: C.dites } : {}) };
+  return { ...r, ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
