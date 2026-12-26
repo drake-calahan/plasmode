@@ -82,7 +82,7 @@ export function creerMaquette({ document, apres, genre = '' }) {
   function chiffre(...A) { dessins.push(() => tracerChiffre(...A)); }
   function tracerChiffre(texte, x, y, couleur = BLANC, taille = 13) {
     ctx.font = `700 ${Math.round(taille * e)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.setLineDash([]);
-    ctx.lineJoin = 'round'; ctx.strokeStyle = NOIR; ctx.lineWidth = 4.5 * e; ctx.strokeText(texte, x, y); ctx.fillStyle = couleur; ctx.fillText(texte, x, y);
+    ctx.lineJoin = 'round'; ctx.strokeStyle = NOIR; ctx.lineWidth = 4.5 * e; ctx.strokeText(insecable(texte), x, y); ctx.fillStyle = couleur; ctx.fillText(insecable(texte), x, y);
   }
 
   // le temps d'une cellule qui tombe : un écusson aux bouts ronds, elle est à toi ; aux bouts pointus, à Azur
@@ -90,7 +90,7 @@ export function creerMaquette({ document, apres, genre = '' }) {
   function tracerEcusson(texte, x, y, couleur, azur) {
     ctx.font = `700 ${Math.round(13 * e)}px system-ui, sans-serif`; const l = ctx.measureText(texte).width / 2 + 4 * e, h = 9 * e; ctx.setLineDash([]); ctx.beginPath();
     if (azur) { ctx.moveTo(x - l, y - h); ctx.lineTo(x + l, y - h); ctx.lineTo(x + l + h, y); ctx.lineTo(x + l, y + h); ctx.lineTo(x - l, y + h); ctx.lineTo(x - l - h, y); ctx.closePath(); } else { ctx.arc(x + l - 2 * e, y, h, -Math.PI / 2, Math.PI / 2); ctx.arc(x - l + 2 * e, y, h, Math.PI / 2, 1.5 * Math.PI); ctx.closePath(); }
-    ctx.fillStyle = NOIR; ctx.fill(); ctx.strokeStyle = couleur; ctx.lineWidth = 1.5 * e; ctx.stroke(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = couleur; ctx.fillText(texte, x, y + 0.5 * e);
+    ctx.fillStyle = NOIR; ctx.fill(); ctx.strokeStyle = couleur; ctx.lineWidth = 1.5 * e; ctx.stroke(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = couleur; ctx.fillText(insecable(texte), x, y + 0.5 * e);
   }
 
   // ---------------------------------------------------------------- le front : des dents du côté de qui perd (la carte du temps qu'il fait)
