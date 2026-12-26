@@ -17,6 +17,8 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const REMEDE = Object.freeze({ coupe: 'recoudre', plaie: 'attendre', rivale: 'mordre', usure: 'mordre', mur: 'contourner', dabord: 'servir', sucre: 'nourrir' });
+/** Le remède d'une cause ; (208) derrière une épingle qui ne porte pas « d'abord » (`place`), garder moins d'Appels à la fois, comme pour le sucre. */
+export const remedeDe = o => (o.cause === 'dabord' && o.place ? REMEDE.sucre : REMEDE[o.cause]);
 const LOIN = 1e9, rivale = o => o > 1 && o < 5;
 const haut = (o, sinon) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] ?? sinon;
 
@@ -49,10 +51,11 @@ export function creerVerite(m) {
     }
     return vu;
   }
-  // (190 b) une autre épingle passe d'abord, et celle de rang r en a reçu moins depuis un pouls (les six cases de dix tics de la règle)
+  // (190 b) une autre épingle passe d'abord, et celle de rang r en a reçu moins depuis un pouls (les six cases de dix tics de la règle) ; (208) sans [D'abord], une autre a reçu dix fois plus
   function derriere(o, r) {
-    const d = o.epingleDabord?.[0] ?? 0, I = o.etat.intentions; if (d === 0 || I[r].n === d) return false;
+    const d = o.epingleDabord?.[0] ?? 0, I = o.etat.intentions; if (I[r].n === d) return false;
     const s = I.map(() => 0); for (let c = 0; c < 42; c += 7) for (let k = 0; k < s.length; k++) s[k] += o.serviesEpingles[c + k + 1];
+    if (d === 0) return s.some(n => 10 * s[r] < n);
     const p = I.findIndex(e => e.n === d); return p >= 0 && (s[r] === 0 || s[r] < s[p]);
   }
   function etat(D, vu, apres) {
@@ -81,7 +84,7 @@ export function creerVerite(m) {
       S.set(e.n, null); if (e.type !== 1 && e.type !== 2) return;
       let q = B.get(e.n); if (q === undefined || q.x !== e.x || q.y !== e.y) B.set(e.n, q = { x: e.x, y: e.y, D: distances(e.y * L + e.x), record: LOIN, t: m.tic });
       const s = etat(q.D, vu ??= relies(), derriere(org, rang)), avance = s.d < q.record; if (avance) { q.record = s.d; q.t = m.tic; }
-      S.set(e.n, { cause: s.cause, vrai: s.vrai, fin: s.fin, arrive: s.d === 0, avance, marche: s.d > 0 && m.tic - q.t < 50 && !(org.sansProgres[rang] >= 50) });
+      S.set(e.n, { cause: s.cause, vrai: s.vrai, fin: s.fin, place: (org.epingleDabord?.[0] ?? 0) === 0, arrive: s.d === 0, avance, marche: s.d > 0 && m.tic - q.t < 50 && !(org.sansProgres[rang] >= 50) });
     });
     return S;
   } };
@@ -102,14 +105,14 @@ export function creerCompte() {
       if (w.arrive || w.avance) { q.k = 0; q.muet = 0; q.neuf = 50; q.J = {}; q.K = {}; }
       else {
         q.J[w.cause] = (q.J[w.cause] ?? 0) + 1; if (a === null) q.muet++; else q.K[a.cause] = (q.K[a.cause] ?? 0) + 1;
-        // le bras vient d'avancer : cinq secondes de silence sont dues, dix avant « il attend du sucre »
-        const cause = ++q.k < 100 ? null : haut(q.J), du = cause === 'sucre' ? 2 * q.neuf : q.neuf;
-        if (q.k === 200 || (cause !== null && cause !== 'sucre')) { R.tranches.push([tic, n, cause, haut(q.K, 'rien'), haut({ ...q.K, rien: Math.max(0, q.muet - du) }, 'rien')]); q.k = 0; q.muet = 0; q.neuf = 0; q.J = {}; q.K = {}; }
+        // le bras vient d'avancer : cinq secondes de silence sont dues, dix avant « il attend du sucre », ou avant une épingle mieux placée (208)
+        const cause = ++q.k < 100 ? null : haut(q.J), lente = cause === 'sucre' || (cause === 'dabord' && w.place), du = lente ? 2 * q.neuf : q.neuf;
+        if (q.k === 200 || (cause !== null && !lente)) { R.tranches.push([tic, n, cause, haut(q.K, 'rien'), haut({ ...q.K, rien: Math.max(0, q.muet - du) }, 'rien')]); q.k = 0; q.muet = 0; q.neuf = 0; q.J = {}; q.K = {}; }
       }
       if (a === null) { clore(q); continue; }
       R.affiches++; if (w.arrive || w.marche) R.reprise++;
       if (a.cause === 'plaie' && w.fin > 0) { R.temps[0]++; if (Math.abs(a.fin - tic - w.fin) > 10) R.temps[1]++; }
-      if (w.arrive || REMEDE[a.cause] === REMEDE[w.cause]) { clore(q); continue; }
+      if (w.arrive || remedeDe(a) === remedeDe(w)) { clore(q); continue; }
       R.autres++; const paire = `${a.cause} → ${w.cause}`, cle = `${paire} ${t0}`; R.paires[paire] = (R.paires[paire] ?? 0) + 1;
       if (cle !== q.cle) clore(q); q.cle = cle; q.suite = [tic, n, a.cause, w.cause, ++q.n];
     }

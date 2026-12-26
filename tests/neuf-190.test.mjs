@@ -108,10 +108,12 @@ test('190 (b) : une épingle qui passe derrière celle qui porte « d\'abord » 
   assert.deepEqual(mots([[300, DEUX]], 485, { numero: 5 }), [[300, null], [480, SUCRE_DIT]], 'elle passe d\'abord et n\'avance pas : du sucre');
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre(), ordre({ dabord: 1 })] }]], 405, { numero: 5 }), [[300, null], [400, SUCRE_DIT]], 'elle passe d\'abord, rien ne la sert : du sucre, elle n\'est pas derrière elle-même');
   // (la décision écrivait « que rien ne sert ») derrière elle, une épingle reçoit encore des miettes, 1 à 15 pointes par pouls contre 80 à 200 dans de vraies parties : elle
-  // passe après, tout autant ; servie autant ou plus que l'autre, non ; sans « d'abord » nulle part non plus ; −1 : la trame ne sait pas ce qui la sert
+  // passe après, tout autant ; servie autant ou plus que l'autre, non ; −1 : la trame ne sait pas ce qui la sert
+  // (décision 208, lot T2b-4 ; causes-208) sans « d'abord » nulle part, celle que rien ne sert passe après aussi, et le dit à dix secondes : dans le monde, 9 de ces bras sur 10 ont du
+  // sucre à leur pointe, et c'est une autre qui est mieux placée ; forme d'avant : « il attend du sucre »
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 15 }), ordre({ dabord: 1, servie: 80 })] }]], 420), [[300, null], [350, DABORD_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 40 }), ordre({ dabord: 1, servie: 40 })] }]], 485), [[300, null], [480, SUCRE_DIT]]);
-  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ servie: 40 })] }]], 420), [[300, null], [400, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ servie: 40 })] }]], 420), [[300, null], [400, DABORD_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: -1 }), ordre({ dabord: 1, servie: -1 })] }]], 420), [[300, null]], 'sans le service de la trame, aucun mot de service');
 });
 

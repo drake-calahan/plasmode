@@ -14,6 +14,6 @@ test('206 f, 208 : le résumé des signes : la médiane des sauts par minute, la
 });
 test('la sonde des signes joue une partie à l\'écran : des signes, leur bilan 204-1 et 204-2, et leurs premières phrases', async () => {
   const q = mesurerSignes(await chargerEcran204(), 'attendre3', 1, { tailles: [[1400, 966]], fin: 1100 }), [t] = q.tailles, [b] = q.bilans;
-  assert.equal(t.images, 220); assert.equal(b.images, 110); assert.ok(t.minutes.length >= 1); assert.equal(t.sur, 0); assert.ok(Object.keys(q.premieres).length >= 1); assert.ok(Object.values(q.premieres).some(p => p.dit !== null)); assert.ok(q.bras.sans <= q.bras.arretes);
+  assert.equal(t.images, 220); assert.equal(b.images, 110); assert.ok(t.minutes.length >= 1); assert.equal(t.sur, 0); assert.ok(Object.keys(q.premieres).length >= 1); assert.ok(Object.values(q.premieres).some(p => p.dit !== null)); assert.ok(q.bras.arretes > 5); assert.equal(q.bras.sans, 0, 'un bras arrêté dit par quoi (208 ; causes-208)');
   assert.ok(Object.keys(b.genres).every(g => !/^bras\.|^combat\./.test(g)), 'plus un mot d\'un bras ni d\'un combat sur la carte');
 });

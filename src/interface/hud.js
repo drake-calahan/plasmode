@@ -66,8 +66,9 @@ import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MER
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, SENS_TRESOR } from './textes/gain.js';
 import { DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
-import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
+  consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
+import { SANS_PROGRES } from './ressenti.js';
+import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
@@ -1507,8 +1508,8 @@ function enU1(f) {
   return f;
 }
 // (Sprint S1, lot S1-1d, § 3.4) Ce que dit une épingle que rien ne sert : le rang de la première servie (« l'épingle 1 passe
-// d'abord »), ou que rien ne pousse encore ; null si elle est servie, sans ligne au champ 50, ou si elle n'attire rien.
-function sansService(vue, numero) {
+// d'abord »), ou que rien ne pousse encore, si sa feuille n'en dit pas déjà la cause (`dite`, 208) ; null si elle est servie, sans ligne au champ 50, ou si elle n'attire rien.
+function sansService(vue, numero, dite = false) {
   const T = vue.ordres, r = ligneEpingle(vue, numero);
   if (T === undefined || r < 0 || T[r * OR_LARGEUR + OR_SERVIE] !== 0) return null;
   const type = vue.epingles[r * EP_LARGEUR + EP_TYPE];
@@ -1517,7 +1518,7 @@ function sansService(vue, numero) {
   // (décision 157 l) celle qui porte « d'abord » passe la première, servie ou non ; sinon la première servie
   let premiere = 0;
   for (const c of [OR_DABORD, OR_SERVIE]) for (let k = 0; k < EP_LIGNES && premiere === 0; k++) if (vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE && T[k * OR_LARGEUR + c] > 0) premiere = k + 1;
-  return ligneSansService(r + 1, premiere);
+  return dite && (premiere === 0 || premiere === r + 1) ? null : ligneSansService(r + 1, premiere);
 }
 // (Lot S1-1d, § 3.3 point 5) La force et la tenue (champ 34) au contact de la rivale `org` : la cellule touchée si elle y est, sinon
 // la plus pressée ; null sans contact.
@@ -1537,7 +1538,7 @@ function contactRivale(vue, org, x, y) {
   return l < 0 ? null : { pression: F[l * CT_LARGEUR + CT_PRESSION], tenue: F[l * CT_LARGEUR + CT_TENUE] };
 }
 const travailContact = {};
-function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, gain = null }) {
+function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, causes: retenus = AUCUNE, gain = null }) {
   const ouverte = n => notions.includes(n), decision = nom => ({ nom, texte: texteBouton(nom) });
   // (décision 155 d) l'offre lit le même refus que la commande (offre.js) : la décision `nom` est offerte, grisée avec sa cause
   // écrite dans `causes`, ou absente (JAMAIS)
@@ -1587,9 +1588,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       if (feuille.cible === 'attente') base.pourquoi = [LIGNE_REMPLACER, ...base.pourquoi];
       // (sprint S1, lot S1-1d, § 3.4) une épingle que rien ne sert (OR_SERVIE = 0 au champ 50) dit laquelle passe d'abord
       // (décision 183) ce qui arrête son bras, d'abord, et quoi faire : le mot de l'étiquette (ressenti.js, modele.arrets)
-      const arret = arrets.find(a => a.numero === feuille.numero), sans = arret?.cause === 'dabord' ? null : sansService(vue, feuille.numero);   // (190 b) sans le redire
+      // (208) avant que la carte le dise, ce qui le retient déjà, si rien ne le sert ou si son compte court : la phrase de la souris (signes.js)
+      const arret = arrets.find(a => a.numero === feuille.numero), O = vue.ordres, b = l / EP_LARGEUR * OR_LARGEUR, court = O !== undefined && l >= 0 && O[b + OR_SANS_PROGRES] >= SANS_PROGRES;
+      const fond = arret === undefined ? retenus.find(a => a.numero === feuille.numero && (court || a.cause === 'seule' || O[b + OR_SERVIE] === 0)) : undefined, cause = arret ?? fond;
+      const sans = cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined);   // (190 b) sans le redire
       if (sans !== null) base.pourquoi = [...base.pourquoi, sans];
-      if (arret !== undefined) base.pourquoi = [phraseArret(arret, vue.tic, soucheDe(vue, arret.org)), ...base.pourquoi];
+      if (cause !== undefined) base.pourquoi = [(arret !== undefined || court ? phraseArret : phraseAttente)(cause, vue.tic, soucheDe(vue, cause.org)), ...base.pourquoi];
       // (décision 163 e) ce que la Poussée offerte coûtera à cet instant ; avant, la feuille ne parlait que des 5 S qu'il faut
       // (décision 194 f) et ce que [D'abord] offert ôtera aux autres bras ; déjà donné à celle-ci, il ne ralentit plus personne : il s'ôte
       const lents = feuille.numero !== epinglePremiere(vue) && decisions.some(x => x.nom === 'dabord' && !x.inactif) ? brasRalentis(vue, feuille.numero) : 0;
@@ -2915,7 +2919,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, datees = AUCUNE, signes = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, causes = AUCUNE, datees = AUCUNE, signes = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2987,7 +2991,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     m.legende = o;
   }
   // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
-  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, gain);
+  if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain);
   m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
@@ -3080,7 +3084,7 @@ function cacheTrouve(vue, numero, p, montre) {
 // (Lame armée), la feuille avec ses décisions (la feuille neuve d'une rivale, Traiter…), le panneau Pouls quand sa feuille
 // est ouverte, l'écran de la pioche quand elle est ouverte. Refaits à chaque image (Divergence au rapport du lot I : le
 // modèle gardé sans allocation du J1-21 ne couvre pas encore ces places).
-function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE, seuilPoussee = 5, arrets = AUCUNE, gain = null) {
+function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = null, lieuEcran = null, sorts = AUCUNE, seuilPoussee = 5, arrets = AUCUNE, causes = AUCUNE, gain = null) {
   immobilisesDans(vue, m.bandeau);
   // (lot U1e, décision 138 a) les menaces datées du lieu (lieuEcran : ecranDuLieu de la page)
   // (sprint S1, lot S1-1d, S1-03) le sort annoncé d'une rivale sur un cœur du joueur passe avant tout : il ne dure que 6 s
@@ -3090,7 +3094,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const u1 = d.u1 === true, pause = !!e.pause;
   // (lot S1-1d) la lentille Besoins allumée : les chiffres bruts de la rivale
   const besoins = (e.lentille | 0) === LENTILLE_BESOINS;
-  const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets, gain } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets, gain };
+  const attendus = e.attendus ?? AUCUNE, options = actes === undefined ? { notions, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain } : { notions, actes, u1, pause, besoins, seuilPoussee, attendus, arrets, causes, gain };
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
   m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)

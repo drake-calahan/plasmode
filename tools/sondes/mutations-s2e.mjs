@@ -142,7 +142,7 @@ const MUTATIONS = [
   ['E23', 'la lumière de la Lame garde le tic d\'avant (X19)', LU, 'M.tic !== vue.tic || ', '', causes],
   // F : ce qui arrête un Appel (décision 183)
   // (190-1 : le motif de F1 suit le code ; forme d'avant : « ? tic - l.t0 >= ARRET_SUCRE : »)
-  ['F1', 'la cause se dit dès que le bras marque le pas', AR, 'const arrete = S.cause === \'sucre\' ? tic - l.t0 >= (servie > 0 && d.cause !== \'sucre\' ? ARRET_SERVIE : ARRET_SUCRE) : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;', 'const arrete = true;', arret],
+  ['F1', 'la cause se dit dès que le bras marque le pas', AR, 'const arrete = S.cause === \'sucre\' || (S.cause === \'dabord\' && S.place) ? tic - l.t0 >= (servie > 0 && d.cause !== \'sucre\' ? ARRET_SERVIE : ARRET_SUCRE) : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;', 'const arrete = true;', arret],
   // (décision 187 a : le pouls ne tient plus qu'entre deux causes du même remède, d'où d'autres motifs pour F2, F4, F7, F8, F9, F27 et H5)
   ['F2', 'une cause part avant son pouls', AR, '(d.cause !== null && tic - d.t0 < ARRET_TENUE) || ', '', cede],
   ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, '    if (cause === \'plaie\' && d.cause !== \'plaie\' && S.fin > 0 && S.fin - tic < ARRET_TENUE) cause = null;\n', '', arret],
@@ -164,7 +164,7 @@ const MUTATIONS = [
   ['F19', 'le carnet répète chaque cause du même Appel', RE, '    if (ditsArret.has(arret.numero)) return;\n', '', arret],
   ['F20', 'pendant une question, la cause répète le numéro', RE, '(question ? o.motsNus : o.mots)', '(o.mots)', arret],
   ['F21', 'la cause se pose sur la flèche du cœur en marche', RE, 'genre === \'reste\' || propre ? 1 : 2', 'genre === \'reste\' ? 1 : 2', captures],
-  ['F22', 'la feuille ne dit pas quoi faire', HU, 'if (arret !== undefined) base.pourquoi', 'if (false) base.pourquoi', arret],
+  ['F22', 'la feuille ne dit pas quoi faire', HU, 'if (cause !== undefined) base.pourquoi', 'if (false) base.pourquoi', arret],
   ['F23', 'la page ne donne pas la cause à la feuille', PR, 'arrets: ressenti.modele.arrets, ', '', arret],
   ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, '` ${temps(fin - tic)}`', '` ${temps(fin)}`', arret],
   ['F25', '« Mords-la » d\'un reste, qui est « le »', TR, 'arret.cause === \'usure\' && arret.reste ? ', 'false ? ', arret],
@@ -199,7 +199,7 @@ const MUTATIONS = [
   ['K13', 'coupé, le bras garde le temps d\'avant de sa plaie', AR, 'if (coupe && l.dit.cause !== \'plaie\')', 'if (coupe)', cede],
   ['K14', 'de deux plaies l\'une sur l\'autre, le premier cercle donne le temps', AR, 'd < pres || (d === pres && T[b + 3] > fin)', 'd < pres', cede],
   ['K15', 'un mot attend une seconde entière, comme la décision l\'écrivait', AR, 'ARRET_SURE = 5,', 'ARRET_SURE = 10,', cede],
-  ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && remede(cause)', 'if (cause !== null && d.cause !== null && remede(cause)', cede],
+  ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && remede(cause, S.place)', 'if (cause !== null && d.cause !== null && remede(cause, S.place)', cede],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

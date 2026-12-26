@@ -45,7 +45,8 @@ test('206 b, 3 et 208 b, 1 : l\'anneau est plein quand le compte commence à s\'
   const ordre = (sans, reste) => { const t = new Array(OR_LARGEUR).fill(0); t[OR_ORDRE] = 1; t[OR_SERVIE] = 1; t[OR_SANS_PROGRES] = sans; t[OR_RESTE] = reste; return t; };
   const lireOrdre = (sans, reste) => { const q = pageDe(vue([[1, 60, 40]], { s1: { ordres: [ordre(sans, reste)] } })), [o] = bras(q); return o === undefined ? null : [o.nom, net(o.texte), Math.round(100 * o.part)]; };
   // (208 b, 1) formes d'avant : ['barre', '15 s', 100] à 150, ['goutte', '7 s', 50] à 225
-  assert.equal(lireOrdre(149, 151), null); assert.deepEqual(lireOrdre(150, 150), ['barre', '', -100]); assert.deepEqual(lireOrdre(200, 100), ['goutte', 'Appel s\'éteint : 10 s', 100]); assert.deepEqual(lireOrdre(225, 75), ['goutte', 'Appel s\'éteint : 7 s', 75], 'dix secondes sans avancer : c\'est du sucre');
+  // (208, causes-208) à 150, l'écran sait déjà qu'il attend du sucre ; forme d'avant : `barre`, bloqué sans dire par quoi
+  assert.equal(lireOrdre(149, 151), null); assert.deepEqual(lireOrdre(150, 150), ['goutte', '', -100]); assert.deepEqual(lireOrdre(200, 100), ['goutte', 'Appel s\'éteint : 10 s', 100]); assert.deepEqual(lireOrdre(225, 75), ['goutte', 'Appel s\'éteint : 7 s', 75], 'dix secondes sans avancer : c\'est du sucre');
 });
 test('206 b, 3 : trois signes au plus à moins de six cases d\'un contact : la coupe d\'Azur, puis le bras qui se perd, puis ce que fait ton bras ; l\'autre se dit à la souris', () => {
   assert.equal(SIGNES_MAX, 3); assert.equal(PRES_SIGNE, 6);

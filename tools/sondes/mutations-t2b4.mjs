@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-4 (décisions 204 et 206 du cahier du J3, § 0.86 et 0.88 ; docs/v2/s1/lot-t2b-4.md), sur le modèle de mutations-s2i.mjs.
 // F : la flèche d'un combat (208 b, 2, et ses retouches du 26/12 ; d'abord des dents) ; C : la coupe d'Azur ; B : les bras ; X : les croix ; K : ton cœur ; P : la place des signes ; T : les textes ; A : ce
-// qui est à Azur ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4) ; M : les mots (208 b, 5) ; G : la première fois d'un signe et sa page (206 b, 5). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
+// qui est à Azur ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4) ; M : les mots (208 b, 5) ; G : la première fois d'un signe et sa page (206 b, 5) ; R : ce qui retient un bras (208). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b4.mjs <copie> [--json] [--seules=F1,P2,…]
 //         node tools/sondes/mutations-t2b4.mjs <dépôt> --verifier [--json]
@@ -12,9 +12,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const FR = 'src/interface/front.js', CG = 'src/interface/cote-gagnant.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js', BA = 'src/interface/barre.js';
+const FR = 'src/interface/front.js', CG = 'src/interface/cote-gagnant.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js', BA = 'src/interface/barre.js', AR = 'src/interface/arret.js', RO = 'src/interface/route.js';
 const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'], coeur = ['tests/coeur-206.test.mjs'];
-const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js';
+const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js', causes = ['tests/causes-208.test.mjs'], cede = ['tests/arret-187.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F4', 'un contact sans perte a sa flèche', FR, 'vue.contact[i] > 0 && vue.contact[i] !== CONTACT_SANS_PERTE', 'vue.contact[i] > 0', fleche],
@@ -79,7 +79,7 @@ const MUTATIONS = [
   ['C14', 'la coupe cherche mieux pendant son compte', SI, 'o.fidele = true; o.couleur = C.rouge;', 'o.couleur = C.rouge;', coupe],
   ['B1', 'un mur a son signe à lui', SI, "mur: 'barre'", "mur: 'pause'", bras],
   ['B2', 'un bras coupé de ton cœur est dit bloqué', SI, 'a !== null && a.cause !== \'coupe\' ? ETATS[a.cause] :', 'a !== null ? ETATS[a.cause] ?? \'barre\' :', bras],
-  ['B3', 'un bras coupé de ton cœur, qui s\'éteint, n\'a plus de signe', SI, 'finit(o) || (a === null && o.dans !== null) ? \'barre\' : null);', 'a === null && o.dans !== null ? \'barre\' : null);', bras],
+  ['B3', 'un bras coupé de ton cœur, qui s\'éteint, n\'a plus de signe', SI, 'finit(o) || (a === null && o.dans !== null) ? enFond', 'a === null && o.dans !== null ? enFond', bras],
   ['B4', 'les bras qui se perdent passent après les autres', SI, 'bras(true); bras(false); azurAnnonce(1);', 'bras(false); bras(true); azurAnnonce(1);', bras],
   ['B5', 'quatre signes près du contact', SI, 'SIGNES_MAX = 3,', 'SIGNES_MAX = 4,', bras],
   ['B6', 'le bras d\'une épingle passe avant la coupe', SI, 'azurAnnonce(0); combats(); bras(true); bras(false);', 'bras(true); bras(false); azurAnnonce(0); combats();', bras],
@@ -145,7 +145,7 @@ const MUTATIONS = [
   ['N8', 'les textes de l\'écran ne comptent pas', SI, 'centre(b); textes++;', 'centre(b);', nombres],
   ['N9', 'un signe dont le texte change repart ailleurs', SI, 'if (o.posee && o.large > 0 && o.l !== o.avant)', 'if (false)', nombres],
   // D : le trait d'un bras coupé (208 b, 3)
-  ['D1', 'le trait d\'un bras coupé reste plein', RE, 'if (o.coupe) { fil(', 'if (false) { fil(', trait],
+  ['D1', 'le trait d\'un bras coupé reste plein', RE, 'if (o.coupe) { tracerCoupe(', 'if (false) { tracerCoupe(', trait],
   ['D2', 'le trait passe la croix', RE, 'ctx.lineTo(o.x0, o.y0); ctx.lineTo(o.xc, o.yc); ctx.stroke(); }', 'ctx.lineTo(o.x0, o.y0); ctx.stroke(); }', trait],
   ['D3', 'la croix d\'une autre rupture', FI, 'if (q.soi === true && loin(q.x, q.y) <= PRES_CROIX) c = q;', 'if (q.soi === true) c = q;', trait],
   ['D4', 'la rupture d\'Azur est la tienne', FI, 'if (q.soi === true && loin', 'if (loin', trait],
@@ -163,8 +163,8 @@ const MUTATIONS = [
   ['L7', 'elle couvre la légende d\'une lentille', HU, 'z.liste[10] = legende !== null ? legende.place : null;', 'z.liste[10] = null;', bulles],
   ['L8', 'elle redescend à la première place libre', HU, 'if (meme && couvertureBulle(', 'if (false && couvertureBulle(', bulles],
   ['L9', 'elle monte plus haut que l\'écran plutôt que de se faire étroite', HU, 'for (let y = bas; y >= marge; y -= PAS_LIGNE * e)', 'for (let y = bas; y >= -1e4; y -= PAS_LIGNE * e)', bulles],
-  ['L10', 'ce qu\'elle désigne n\'est pas entouré', SI, 'if (bulle && bulle.vise !== null && !bulle.partante) coins(ctx, bulle.vise);', '', bulles],
-  ['L11', 'une bulle partie entoure encore', SI, 'bulle.vise !== null && !bulle.partante)', 'bulle.vise !== null)', bulles],
+  ['L10', 'ce qu\'elle désigne n\'est pas entouré', SI, 'else if (bulle.vise !== null) coins(ctx, bulle.vise);', '', bulles],
+  ['L11', 'une bulle partie entoure encore', SI, 'if (bulle && !bulle.partante) {', 'if (bulle) {', bulles],
   ['L12', 'les coins se ferment en cadre', DE, 'Math.min(12 * e, 0.3 * l, 0.3 * h)', 'Math.max(l, h) / 2', bulles],
   ['M1', 'la Lame sans Appel libre perd ses tirets', BA, "attribut(f.b, 'data-prive', prive ? '1' : '0');", '', mots],
   ['M2', 'la phrase de la Lame ne vient pas au survol', BA, "b.addEventListener('pointerenter', venir); ", '', mots],
@@ -196,6 +196,23 @@ const MUTATIONS = [
   ['G15', 'la page donne à la flèche d\'une rivale la couleur de la tienne', LS, '1, 0, 30, C.bleu, true, 1)', '1, 0, 30, C.or, true, 1)', fois],
   ['G16', 'la phrase passe d\'un signe à un autre pareil', SI, 'if (premiers[k] === null || o.cle === cles[k]) premiers[k] = o;', 'if (premiers[k] === null) premiers[k] = o;', fois],
   ['G17', 'une bulle de première rencontre attend la phrase d\'un signe', PJ, 'rencontres.bulle() ?? premieres.bulle()', 'premieres.bulle() ?? rencontres.bulle()', fois],
+  ['R1', 'un bras que rien ne sert dit encore « en attente »', SI, 'fond: f, dans: q.dans,', 'fond: null, dans: q.dans,', causes],
+  ['R2', 'sans sucre, il dit d\'abord ce qu\'il faut faire, comme à dix secondes', TR, '(cause.cause === \'sucre\' ? `', '(false ? `', causes],
+  ['R3', 'une épingle mieux placée ne passe pas d\'abord : « il attend du sucre »', AR, 'premiere === 0 ? (servie >= 0 && ARRET_PLACE * servie < plus ? servi : 0) :', 'premiere === 0 ? 0 :', causes],
+  ['R4', 'la plus servie passe avant elle-même', AR, '(servie >= 0 && ARRET_PLACE * servie < plus ? servi : 0)', 'servi', causes],
+  ['R5', 'derrière une épingle mieux placée, son signe vient à cinq secondes', AR, 'S.cause === \'sucre\' || (S.cause === \'dabord\' && S.place) ? tic', 'S.cause === \'sucre\' ? tic', causes],
+  ['R6', 'on lui dit de retirer un [D\'abord] que personne ne porte', TR, 'arret.cause === \'dabord\' && arret.place ? \'place\' : arret.cause', 'arret.cause', causes],
+  ['R7', 'son compte court : bloqué, sans dire que c\'est le sucre', SI, 'ETATS[c.cause] ?? \'barre\'', '\'barre\'', causes],
+  ['R8', 'une part qui vit seule sur le flocon n\'en dit rien', AR, 'if ((tient ??= corpsQuiTient(vue))[y * vue.W + x] === 0) S.cause = \'seule\'; else if', 'if', causes],
+  ['R9', 'un second cœur tient un flocon', RO, '(seconds || (coeurs', '(true || (coeurs', causes],
+  ['R10', 'la feuille n\'en dit la cause que quand son compte court', HU, ' || a.cause === \'seule\' || O[b + OR_SERVIE] === 0)', ')', causes],
+  ['R11', 'la feuille dit deux fois que rien ne pousse', HU, 'return dite && (premiere === 0 || premiere === r + 1) ? null : ', 'return ', causes],
+  ['R12', 'la page ne donne pas les causes au panneau', PJ, 'causes: ressenti.modele.causes, ', '', causes],
+  ['R13', 'arrivé, il lui manque des cellules : il ne dit pas pourquoi', AR, 'else if (servie === 0 && O[b + OR_TENUES] < O[b + OR_SEUIL])', 'else if (false)', causes],
+  ['R14', 'entre le sucre et une épingle mieux placée, le mot change à la seconde', AR, 'cause === \'dabord\' && place ? REMEDES.sucre : ', '', cede],
+  ['R15', 'ses cellules tenues cachent la cause', TS, '`${tenu} ${retenu}`', 'tenu', causes],
+  ['R16', 'au contact, la cause change à chaque tic', AR, ' && !frequente(l, tic, S.cause)) return;', ' && false) return;', causes],
+  ['R17', 'toutes ses cellules prises, il attend encore', AR, 'servie === 0 && O[b + OR_TENUES] < O[b + OR_SEUIL]', 'servie === 0', causes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

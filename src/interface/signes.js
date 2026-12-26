@@ -279,10 +279,12 @@ export function creerSignes() {
   }
 
   // ---------------------------------------------------------------- tes bras : ce qui les arrête, à côté de la tête de leur épingle
+  const causeDe = o => { const A = modele.causes; for (let k = 0; A !== undefined && k < A.length; k++) if (A[k].numero === o.numero) return A[k]; return null; };
   const arretDe = o => { const A = modele.arrets; for (let k = 0; k < A.length; k++) if (A[k].numero === o.numero) return A[k]; return null; };
   // (208 b, 1) il s'éteint dans dix secondes au plus : avant, c'est un bras bloqué comme un autre, et une Morsure n'a rien à montrer
   const finit = o => o.dans !== null && o.dans <= DERNIERES;
-  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (finit(o) ? 'machoires' : null) : a !== null && a.cause !== 'coupe' ? ETATS[a.cause] : finit(o) || (a === null && o.dans !== null) ? 'barre' : null);
+  const enFond = c => (c === null ? 'barre' : ETATS[c.cause] ?? 'barre');   // (208) son compte court, l'écran n'a pas encore dit pourquoi : le signe est déjà celui de sa cause
+  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (finit(o) ? 'machoires' : null) : a !== null && a.cause !== 'coupe' ? ETATS[a.cause] : finit(o) || (a === null && o.dans !== null) ? enFond(a === null ? causeDe(o) : null) : null);
   let tete = 0;
   const cotes = o => { const g = tete + 3 + o.l / 2, t = o.l / 2 - o.large; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -(tete + 3 + o.demi)); souhaiter(-t, -(tete + 3 + o.demi)); };
   // ceux qui s'éteignent, le plus pressé d'abord ; puis les autres
@@ -414,8 +416,8 @@ export function creerSignes() {
   }
   // ce que fait le bras d'une épingle, qu'il ait un signe ou non
   function epingle(q) {
-    const a = arretDe(q); poussees(vue, enCours); let pousse = false; for (let r = 0; r < enCours.n; r++) pousse = pousse || enCours.lignes[r].epingle === q.numero;
-    return phraseBras({ numero: modele.services.length > 1 ? q.rang ?? 0 : 0, arret: a, dans: q.dans, type: q.type, faites: vue.cheminsPoussee?.[PP_FAITES] ?? 0, n: pousse ? vue.cheminsPoussee?.[PP_N] ?? 0 : 0, garde: q.garde, attente: q.etat === 'attente', tic: vue.tic, souche: a === null ? 0 : soucheDe(vue, a.org) });
+    const a = arretDe(q), f = causeDe(q); poussees(vue, enCours); let pousse = false; for (let r = 0; r < enCours.n; r++) pousse = pousse || enCours.lignes[r].epingle === q.numero;
+    return phraseBras({ numero: modele.services.length > 1 ? q.rang ?? 0 : 0, arret: a, fond: f, dans: q.dans, type: q.type, faites: vue.cheminsPoussee?.[PP_FAITES] ?? 0, n: pousse ? vue.cheminsPoussee?.[PP_N] ?? 0 : 0, garde: q.garde, attente: q.etat === 'attente', tic: vue.tic, souche: a !== null ? soucheDe(vue, a.org) : f !== null ? soucheDe(vue, f.org) : 0 });
   }
   function phraseDe(o) {
     if (o.genre === 'combat') return combatA(o.ax, o.ay, PRES_COMBAT) ?? COMBAT_FINI;

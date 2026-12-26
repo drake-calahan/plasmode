@@ -5,7 +5,7 @@
 //
 // `sauts` (206 f) : un signe qui reste et change de place à l'écran, sans que ce qu'il nomme ait bougé d'autant ; par minute de jeu où il y a des signes. La caméra est fixe.
 // `pres` (206 b, 3) : les images où plus de trois signes, la flèche à part, sont à moins de six cases d'un contact. `sur` (204 c) : celles où un signe est sur une cellule de contact.
-// `bras` (208) : les bras arrêtés (ni Morsure, ni bras qui avance), en secondes, et ceux que rien n'explique : un temps court ou « en attente », et ressenti.js n'en sait pas la cause.
+// `bras` (208) : les bras arrêtés (ni Morsure, ni bras qui avance), en secondes, et ceux que rien n'explique : un temps court ou « en attente », et ressenti.js n'en sait pas la cause (`arrets`, puis `causes` : 208).
 // `passages` (208 b, 5) : les passages fermés, et ceux dont on sait par qui. `premieres` (206 b, 5) : la seconde où chaque signe se montre, et celle où sa phrase vient.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +36,7 @@ export function mesurerSignes(M, plan, graine, { tailles = TAILLES, fin = null }
     const la = new Set();
     for (const q of ressenti.services) {
       if (q.type === TYPE_MORSURE) continue; const a = ressenti.arrets.find(o => o.numero === q.numero) ?? null; if (a === null && q.dans === null && q.etat !== 'attente') continue;
-      bras.arretes += 0.5; if (a !== null) continue; bras.sans += 0.5; la.add(q.numero);
+      bras.arretes += 0.5; if (a !== null || ressenti.causes.some(o => o.numero === q.numero)) continue; bras.sans += 0.5; la.add(q.numero);
       let c = courants.get(q.numero); if (c === undefined) { courants.set(q.numero, c = { numero: q.numero, tic: vue.tic, fin: vue.tic, etat: q.etat, dans: q.dans, dabord: q.dabord === true, route: q.route === true, garde: q.garde, x: q.x1, y: q.y1, loin: Math.round(Math.hypot(q.x1 - q.x0, q.y1 - q.y0)) }); bras.cas.push(c); } c.fin = vue.tic;
     }
     for (const n of [...courants.keys()]) if (!la.has(n)) courants.delete(n);

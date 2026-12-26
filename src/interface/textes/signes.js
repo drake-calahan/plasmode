@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
-import { combat, phraseArret, suse } from './ressenti.js';
+import { combat, phraseArret, phraseAttente, suse } from './ressenti.js';
 import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS } from './acte1.js';
 import { paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseFaim } from './eveil.js';
@@ -51,16 +51,18 @@ export const secondesDe = tics => Math.max(1, Math.floor(tics / 10));
 const enSecondes = tics => `${secondesDe(tics)} s`;
 /**
  * Un bras, ou ta Morsure (un service de ressenti.js) : ce qui l'arrête et quoi faire (`arret`), dans combien il s'éteint (`dans`), ce que sa Poussée a fait (`faites` sur `n`), ce
- * qu'il tient déjà (`garde`) ; null quand il avance et qu'il n'y a rien à en dire. `numero` : celui des feuilles, 0 quand il n'y a qu'une épingle.
+ * qu'il tient déjà (`garde`), et, sans attendre, ce qui le retient (`fond`, une ligne de `causes` ; 208) si rien ne le sert (`attente`) ou si son compte court ; null quand il avance et qu'il n'y a rien à en dire. `numero` : celui des feuilles, 0 quand il n'y a qu'une épingle.
  */
-export function phraseBras({ numero = 0, arret = null, dans = null, type = 0, faites = 0, n = 0, garde = null, attente = false, tic = 0, souche = 0 }) {
+export function phraseBras({ numero = 0, arret = null, fond = null, dans = null, type = 0, faites = 0, n = 0, garde = null, attente = false, tic = 0, souche = 0 }) {
   let dit = null;
   if (type === TYPE_MORSURE) dit = dans === null ? null : `${suse(dans, type, null, enSecondes)}. Elle ne mord que là où ton corps touche le sien.`;
   else if (arret !== null) dit = `${phraseArret(arret, tic, souche, enSecondes)}${dans === null ? '' : ` ${suse(dans, type, '', enSecondes)}.`}`;
-  else if (dans !== null) dit = `${suse(dans, type, null, enSecondes)}.`;
+  else if (dans !== null) dit = fond === null ? `${suse(dans, type, null, enSecondes)}.` : `${phraseArret(fond, tic, souche, enSecondes)} ${suse(dans, type, '', enSecondes)}.`;
   else if (n > 0) dit = `Ta Poussée a fait ${faites} cellule${faites > 1 ? 's' : ''} sur ${n}.`;
-  else if (garde !== null) dit = `${garde[0].toUpperCase()}${garde.slice(1)}.`;
-  else if (attente) dit = 'En attente : rien n\'y pousse pour l\'instant.';
+  else {
+    const tenu = garde === null ? '' : `${garde[0].toUpperCase()}${garde.slice(1)}.`, retenu = fond !== null && (attente || fond.cause === 'seule') ? phraseAttente(fond, tic, souche, enSecondes) : attente && garde === null ? 'En attente : rien n\'y pousse pour l\'instant.' : '';
+    dit = tenu !== '' && retenu !== '' ? `${tenu} ${retenu}` : tenu || retenu || null;
+  }
   return dit === null || numero === 0 ? dit : `Épingle ${numero}. ${dit}`;
 }
 

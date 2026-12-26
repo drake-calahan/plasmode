@@ -256,6 +256,7 @@ export function motArret({ cause, fin = 0, org = 0, rang = 0, reste = false, rou
     case 'mur': return 'un mur l\'arrête';
     case 'usure': return `ce bras s'use contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
     case 'dabord': return `l'épingle ${rang} passe d'abord`;
+    case 'seule': return 'cette part de ton corps est coupée et vit seule : elle ne tient pas ce flocon pour toi';   // (208) reliée au seul second cœur
     default: return `${route ? 'elle' : 'il'} attend du sucre`;
   }
 }
@@ -280,10 +281,17 @@ const REMEDES_ARRET = Object.freeze({
   mur: 'Appelle au coin du mur, puis derrière.',
   usure: 'Mords-la, ou rappelle ton bras.',
   dabord: 'Retire-lui [D\'abord], ou attends qu\'elle arrive.',
+  seule: 'Touche-la pour la recoudre.',
+  place: 'Attends qu\'elle arrive, ou garde moins d\'Appels à la fois.',   // (208) elle passe d'abord sans porter « d'abord »
   sucre: 'Peu de sucre arrive au bout de ce bras. Garde moins d\'Appels à la fois, ou prends un flocon plus près.',
 });
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
-export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(motArret(arret, tic, souche, temps))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause]}`;
+export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(motArret(arret, tic, souche, temps))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause === 'dabord' && arret.place ? 'place' : arret.cause]}`;
+/**
+ * (Décision 208, lot T2b-4) Ce qui retient un bras que rien ne sert (OR_SERVIE à 0), à la souris et dans sa feuille, sans attendre les délais de la carte (`cause` : une ligne de
+ * `causes`, arret.js) ; « en attente », la forme d'avant, ne disait pas de quoi.
+ */
+export const phraseAttente = (cause, tic, souche, temps = duree) => (cause.cause === 'sucre' ? `${majuscule(motArret(cause))} : rien n'y pousse pour l'instant.` : phraseArret(cause, tic, souche, temps));
 /**
  * (Décision 182 b, lot T2b-1a) Une Poussée dont le chemin est bouché ne part pas, et ne coûte rien : ce qui le bouche, dans les mots de 190 (d), puis quoi faire. `quoi` : le tic où
  * la plaie se referme, ou la souche de la rivale. Forme d'avant, à l'aperçu d'une Poussée qui partait quand même : « Elle n'y poussera rien » d'une plaie, « sans doute rien » du reste.

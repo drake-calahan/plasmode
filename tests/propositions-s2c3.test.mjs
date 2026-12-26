@@ -207,7 +207,8 @@ test('161 h, 162 : au plus un message à la fois : [Mordre], puis la bulle déj�
   assert.equal(jouer(Q, m, 1, { h, etat: { ...REPOS, jusquici: DEMANDE }, ctx: { rencontre: R }, monde: coupe })[0], 'mordre');
   // la page (que la suite n'ouvre pas) : la proposition, sinon la bulle de rencontre, dont le temps attend ; la ligne du carnet se tait
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
-  assert.match(src, /bulleVue = rencontres && !vise \? propositions\.proposition\(\) \?\? rencontres\.bulle\(\) : null/);
+  // (T2b-4, décision 206 b, 5) la première fois d'un signe vient après elles ; forme d'avant : « … ?? rencontres.bulle() : null »
+  assert.match(src, /bulleVue = rencontres && !vise \? propositions\.proposition\(\) \?\? rencontres\.bulle\(\) \?\? premieres\.bulle\(\) : null/);
   // (refondu, décisions 206 d et 208 b 4 ; forme d'avant : « ligne = propose || redite(bulleVue, dite) ? null : dite ») : sous toute bulle, et elle attend (ligne-bas.js)
   assert.match(src, /dite = ligneDuBas\(carnet, bulleVue, temps\), ligne = vise \? null : dite/);
   assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null\)/);

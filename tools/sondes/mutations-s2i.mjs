@@ -19,7 +19,7 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : « il attend du sucre » attend dix secondes sans progrès (190 a)
   ['A1', 'le sucre se dit après cinq secondes, comme les autres', AR, 'ARRET_SUCRE = 100', 'ARRET_SUCRE = 50', neuf],
-  ['A2', 'le compte de la règle suffit au sucre', AR, "S.cause === 'sucre' ? tic - l.t0 >=", "S.cause === 'sucre' ? sans >= ARRET_SUCRE || tic - l.t0 >=", neuf],
+  ['A2', 'le compte de la règle suffit au sucre', AR, "S.cause === 'sucre' || (S.cause === 'dabord' && S.place) ? tic - l.t0 >=", "S.cause === 'sucre' || (S.cause === 'dabord' && S.place) ? sans >= ARRET_SUCRE || tic - l.t0 >=", neuf],
   ['A3', 'les autres causes attendent dix secondes aussi', AR, 'ARRET_SUCRE) : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;', 'ARRET_SUCRE) : tic - l.t0 >= ARRET_SUCRE;', neuf],
   ['A4', 'une partie reprise oublie le temps que la règle a compté', AR, 'l.t0 = neuve ? tic - Math.max(0, sans) : tic;', 'l.t0 = tic;', neuf],
   ['A5', 'une épingle servie dit « sucre » à dix secondes aussi', AR, "servie > 0 && d.cause !== 'sucre' ? ARRET_SERVIE", "false ? ARRET_SERVIE", neuf],
@@ -27,13 +27,13 @@ const MUTATIONS = [
   ['A7', 'là où la règle ne compte pas ses pointes, elle attend comme servie', AR, "servie > 0 && d.cause !== 'sucre' ?", "servie !== 0 && d.cause !== 'sucre' ?", neuf],
   ['A8', 'servie, elle ne dit jamais « sucre »', AR, 'ARRET_SERVIE = 180', 'ARRET_SERVIE = 1800', neuf],
   // B : [D'abord] est la septième cause (190 b)
-  ['B1', 'l\'épingle qui attend derrière dit « sucre »', AR, "apres !== 0 ? 'dabord' : 'sucre'", "'sucre'", neuf],
+  ['B1', 'l\'épingle qui attend derrière dit « sucre »', AR, "'usure' : apres !== 0 ? 'dabord' : 'sucre'", "'usure' : 'sucre'", neuf],
   ['B2', 'celle qui passe d\'abord le dit d\'elle-même', AR, 'premiere !== r + 1 && (servie', '(servie', neuf],
   ['B3', 'une épingle mieux servie que celle qui passe d\'abord le dit aussi', AR, '(servie === 0 || (servie > 0 && servie < part))', 'true', neuf],
   ['B4', 'elle passe avant l\'usure', AR, "S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'", "apres !== 0 ? 'dabord' : S.org !== 0 ? 'usure' : 'sucre'", neuf],
-  ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, "if (d.cause === 'dabord' && S.rang !== 0) d.rang = S.rang;", '', neuf],
+  ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, "if (d.cause === 'dabord' && S.rang !== 0) { d.rang = S.rang; d.place = S.place; }", '', neuf],
   ['B6', 'le remède ne dit pas de retirer [D\'abord]', TE, "dabord: 'Retire-lui [D\\'abord], ou attends qu\\'elle arrive.'", "dabord: 'Attends qu\\'elle arrive.'", neuf],
-  ['B7', 'la feuille le redit deux fois', HU, "arret?.cause === 'dabord' ? null : sansService(vue, feuille.numero)", 'sansService(vue, feuille.numero)', neuf],
+  ['B7', 'la feuille le redit deux fois', HU, "cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined)", 'sansService(vue, feuille.numero)', neuf],
   ['B8', 'derrière [D\'abord], l\'écran annonce que l\'épingle s\'éteint', RE, 'court = premiere < 0 || premiere === r', 'court = true', neuf],
   // C : aucune bulle sur un compte à rebours de l'adversaire (190 c)
   ['C1', 'la bulle ne sait rien des étiquettes datées', HU, 'for (let k = 0; k < datees.length; k++) z.liste[ZONES_FIXES + k] = datees[k];\n  return tronquer(z.liste, ZONES_FIXES + datees.length);', 'return tronquer(z.liste, ZONES_FIXES);', neuf],
@@ -68,10 +68,10 @@ const MUTATIONS = [
   // G : la page « Les gestes » (190 g)
   ['G1', '[Fermer] défile avec la page', HU, '.tete { position: sticky; top: 0;', '.tete { position: relative; top: 0;', neuf],
   ['G2', 'la tête s\'arrête 48 px plus bas', HU, '.hud .cartePleine[data-role="aide-gestes"] { padding-top: 0; }\n', '', neuf],
-  ['G3', '[Fermer] après les lignes', EC, 'remplir(aide, [tete, lignes, ...pied]);', 'remplir(aide, [lignes, ...pied, tete]);', neuf],
+  ['G3', '[Fermer] après les lignes', EC, 'remplir(aide, [tete, lignes, ...pageDesSignes(creer, notions), ...pied]);', 'remplir(aide, [lignes, ...pageDesSignes(creer, notions), ...pied, tete]);', neuf],
   ['G4', 'la page rouverte reste où elle avait défilé', EC, ' aide.scrollTop = 0;', '', neuf],
   ['G5', 'elle s\'ouvre sur les gestes d\'avant', A2, 'return [...barre, ...lignes.filter(l => !barre.includes(l))];', 'return lignes;', neuf],
-  ['G6', 'le choix des raccourcis passe devant les ordres', EC, 'remplir(aide, [tete, lignes, ...pied]);', 'remplir(aide, [tete, ...pied, lignes]);', neuf],
+  ['G6', 'le choix des raccourcis passe devant les ordres', EC, 'remplir(aide, [tete, lignes, ...pageDesSignes(creer, notions), ...pied]);', 'remplir(aide, [tete, ...pied, lignes, ...pageDesSignes(creer, notions)]);', neuf],
   // H : quatre lignes (190 h)
   ['H1', 'toucher un cœur fixe ne dit rien, par sa feuille', CT, 'direCoeurTenu(c); return true;', 'return true;', neuf],
   ['H2', 'toucher un cœur fixe ne dit rien, par la loupe', CT, 'direCoeurTenu(sel.candidats[0]); return true;', 'return true;', neuf],
