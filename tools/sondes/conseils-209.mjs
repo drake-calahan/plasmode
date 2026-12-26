@@ -6,7 +6,7 @@
 //   route  : l'Appel montré. Vrai : une minute après, ton corps n'y est pas.
 //   tenir  : le bras montré. Vrai : dans la minute, la cellule montrée n'est plus à toi, ou ton corps relié perd un tiers de ce qui est autour (25 cellules).
 //
-//   node tools/sondes/conseils-209.mjs [--lieu contact] [--graines 1-60]      une ligne par proposition montrée, puis une ligne par partie
+//   node tools/sondes/conseils-209.mjs [--lieu contact] [--graines 1-60] [--fige]   une ligne par proposition montrée, puis une ligne par partie
 //   node tools/sondes/conseils-209.mjs --resumer f.jsonl [g.jsonl …]          par lieu et par proposition : combien, combien de vraies
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -28,12 +28,14 @@ function epingles(v) {
 const flocons = v => { const l = []; for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (v.gisements[b + GI_NUMERO] >= 0) l.push([v.gisements[b + GI_X], v.gisements[b + GI_Y], Math.round(v.gisements[b + GI_RESTE])]); } return l; };
 function coeurs(v) { const l = []; for (let r = 0; r < CO_LIGNES; r++) { const c = r * CO_LARGEUR; if (v.coeurs[c + CO_X] >= 0) l.push([v.coeurs[c + CO_X], v.coeurs[c + CO_Y], v.coeurs[c + CO_FAIM], Math.round(v.coeurs[c + CO_TRESOR])]); } return l; }
 
-/** Une partie de `lieu` où personne ne suit l'écran : `{ issue, avis }`, un avis par proposition montrée. */
-export function conseilsDe(lieu, graine, { duree = null } = {}) {
-  const S = suivreEcran(lieu, { suit: false }), avis = []; let vus = 0, tic = 0;
-  const p = partieEcranJ2(lieu, graine, { duree, ...(lieu === 'contact' ? { decider: joueurDePlan('vivres') } : {}), suivre: S.suivre, voir: v => {
+/** Une partie de `lieu` où personne ne suit l'écran : `{ issue, avis }`, un avis par proposition montrée.
+ * `fige` : l'avis de D'abord lu, ce joueur laisse ses Appels comme ils sont une minute (sinon il lève l'épingle oubliée, et on ne sait plus). Premier contact seulement. */
+export function conseilsDe(lieu, graine, { duree = null, fige = false } = {}) {
+  const S = suivreEcran(lieu, { suit: false }), avis = []; let vus = 0, tic = 0, laisse = -Infinity;
+  const plan = lieu === 'contact' ? joueurDePlan('vivres') : null, decider = plan && Object.assign((o, sortie) => { if (fige && o.tic < laisse) { sortie.length = 0; return 0; } return plan(o, sortie); }, plan);
+  const p = partieEcranJ2(lieu, graine, { duree, ...(plan ? { decider } : {}), suivre: S.suivre, voir: v => {
     S.voir(v); tic = v.tic;
-    for (; vus < S.propositions.length; vus++) { const q = S.propositions[vus]; avis.push({ lieu, graine, id: q.id, tic: q.tic, x: q.x, y: q.y, n: taille(v), epingles: epingles(v), flocons: flocons(v), coeurs: coeurs(v), d: [], sert: [], faim: [], a: [autour(v, q.x, q.y)], mien: [], n60: null }); }
+    for (; vus < S.propositions.length; vus++) { const q = S.propositions[vus]; if (q.id === 'dabord') laisse = q.tic + MINUTE; avis.push({ lieu, graine, id: q.id, tic: q.tic, x: q.x, y: q.y, n: taille(v), epingles: epingles(v), flocons: flocons(v), coeurs: coeurs(v), d: [], sert: [], faim: [], a: [autour(v, q.x, q.y)], mien: [], n60: null }); }
     if (v.tic % 10 !== 0) return;
     for (const a of avis) {
       const t = v.tic - a.tic; if (t <= 0 || t > SUITE) continue;
@@ -68,6 +70,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (k >= 0) console.log(JSON.stringify(resumer(process.argv.slice(k + 1).flatMap(f => readFileSync(f, 'utf8').trim().split('\n').map(x => JSON.parse(x))))));
   else {
     const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; }, [a, b = a] = lire('graines', '1-60').split('-').map(Number), lieu = lire('lieu', 'contact');
-    for (let g = a; g <= b; g++) { const { issue, fin, avis } = conseilsDe(lieu, g); for (const q of avis) console.log(JSON.stringify({ ...q, vrai: vrai(q, fin) })); console.log(JSON.stringify({ partie: true, lieu, graine: g, etat: issue.etat, fin, avis: avis.length })); }
+    for (let g = a; g <= b; g++) { const { issue, fin, avis } = conseilsDe(lieu, g, { fige: process.argv.includes('--fige') }); for (const q of avis) console.log(JSON.stringify({ ...q, vrai: vrai(q, fin) })); console.log(JSON.stringify({ partie: true, lieu, graine: g, etat: issue.etat, fin, avis: avis.length })); }
   }
 }

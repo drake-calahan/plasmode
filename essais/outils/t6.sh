@@ -6,6 +6,7 @@ cp tools/sondes/plans-contact.mjs tools/sondes/suivre-ecran.mjs tools/sondes/ouv
 for k in 0 1 2 3; do ( for g in $(seq $((A + k)) 4 $B); do case $Q in
   plan) node $S/ouvertures-196.mjs --ouverture sans --plans $P --graines $g --nom "+$N";;
   conseils) node $S/conseils-209.mjs --lieu $P --graines $g;;
+  fige) node $S/conseils-209.mjs --lieu $P --graines $g --fige;;
   serie) node $S/serie-209.mjs $P $g;;
   suivre) node $S/suivre-ecran.mjs --lieu $P --graines $g $SUIVRE | grep -v '"resume"';;
 esac || echo "@echec $g"; done > "out/c-ouv-$Q+$N-$P$SUIVRE-$k.jsonl" ) & done; wait; grep -h '^@echec' out/c-*.jsonl; wc -l out/c-*.jsonl
