@@ -65,7 +65,8 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
   const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8');
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 104 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
   // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 248 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
-  for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 700 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « '18 700 octets']) assert »
+  for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 980 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('162 (e), trame : le reste sous le corps du cœur, les flocons qui le nourrissent, et sa place seulement une fois vue', () => {
