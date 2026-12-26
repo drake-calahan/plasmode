@@ -164,7 +164,9 @@ Toutes tenues ; aucun plan actif ne perd par paires. « Vivres » reste le plus 
 
 ## 10. L'aperçu dit vrai (décision 205 c)
 
-**Le trait montré avant de cliquer est le passage que la pose trace**, pierre et rivale contournées, et il part du bras qui servira. Il vaut pour l'Appel au doigt, à la souris et au clavier, pour [D'abord] visé sur le sol et pour un Appel tiré sur la part d'un second cœur.
+**Le trait montré avant de cliquer est le passage que la pose trace**, pierre et rivale contournées, et il part du bras qui servira. Il vaut pour l'Appel glissé depuis le corps, au doigt et à la souris, à la croix du clavier, pour [D'abord] et [Tenir] armés et visés sur le sol, et pour un Appel tiré sur la part d'un second cœur.
+
+> **Corrigé au lot T2b-1d (décision 211 a).** Ce rapport disait : « Il vaut pour l'Appel au doigt, à la souris et au clavier ». C'était faux pour le geste le plus courant : la souris sur le sol, puis un clic, sans rien d'armé, n'avait aucun aperçu, et la carte « Hors de ton corps, Stock 0 S » s'ouvrait à la place. La raison : la sonde 205-1 jugeait le calcul (`apercuAppel` contre la pose, 100 % juste), pas les gestes qui le montrent, et `ordreVise` ne rend rien sans ordre armé ni ruban. Je n'avais pas fait ce geste sur la vraie page avant d'écrire la phrase. Le trait au survol, et la sonde qui part des gestes : [lot-t2b-1d.md](lot-t2b-1d.md).
 
 `tools/sondes/apercu-205.mjs points` : des cellules visées au hasard, une sur deux près d'Azur quand elle se voit, dans des parties où des bras se rétractent et où des morceaux sont coupés. L'aperçu se lit de la trame seule, la pose se joue par la règle.
 
