@@ -71,7 +71,8 @@ const MUTATIONS = [
   ['S6', 'l\'ordre tombé garde son jeton', IN, "    org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;\n    publier(monde, 'relierTombe'", "    publier(monde, 'relierTombe'", vite],
   ['S7', 'un passage refait trop long tenu quand même', IN, 'if (v !== null && v.cause !== 0) {', 'if (v !== null && v.cause !== 0 && v.cause !== 3) {', vite],
   ['S8', 'une cellule poussée ne fait pas repartir l\'usure', IN, 'org.meilleuresTenues[r] = mieux ? fait : p; org.sansProgres[r] = mieux ? 0 : org.sansProgres[r] + pas;', 'org.meilleuresTenues[r] = mieux ? fait : p; org.sansProgres[r] = org.sansProgres[r] + pas;', vite],
-  ['S9', 'un Relier ne s\'use jamais', IN, 'pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10); }\n    else if', '0); }\n    else if', vite],
+  // (T2b-1b : le motif suit la règle de la plaie ; forme d'avant : « … || suspendue(org, t.n) ? 0 : 10); } »)
+  ['S9', 'un Relier ne s\'use jamais', IN, 'pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) || plaieDevant(monde, org.id, t) ? 0 : 10); }\n    else if', '0); }\n    else if', vite],
   ['S10', 'le chemin refait ne fait pas repartir l\'usure', IN, 'org.meilleuresTenues[a] = -1; return 1; }', 'return 1; }', vite],
   ['S11', 'relie sans le nombre de cellules', IN, 'milieu: c[c.length >> 1], cellules: c.length - 2, tenu: 1 });', 'milieu: c[c.length >> 1], cellules: c.length, tenu: 1 });', vite],
   // l'ouverture dans les lieux
