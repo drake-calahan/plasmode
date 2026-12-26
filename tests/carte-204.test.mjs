@@ -1,0 +1,33 @@
+// Décision 204 du J3 : la sonde de la carte (tools/sondes/carte-204.mjs) compte bien ce qu'elle dit : la zone de contact, ce qu'un texte en couvre, ce qui passe près d'elle, le genre d'une phrase.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cellulesDeContact, zoneDeContact, partCouverte, presDuContact, genreDe, sujetsDe, resumer } from '../tools/sondes/carte-204.mjs';
+import { versEcranDans } from '../src/interface/camera.js';
+
+// une maille de 10 × 6 : ton corps en colonne 3, Azur en colonne 4 sur trois rangs, une cellule d'Azur cachée à la quatrième
+const vue = () => { const W = 10, N = 60, proprio = new Uint8Array(N).fill(255), revele = new Uint8Array(N).fill(1); for (let y = 1; y <= 3; y++) { proprio[y * W + 3] = 1; proprio[y * W + 4] = 2; } proprio[5 * W + 3] = 1; proprio[5 * W + 4] = 2; revele[5 * W + 4] = 0; return { W, N, proprio, revele }; };
+// 10 px par cellule, le coin de la maille au coin de l'écran
+const camera = { largeurEcran: 100, hauteurEcran: 60, marges: { haut: 0, bas: 0, gauche: 0, droite: 0 }, cx: 5, cy: 3, echelle: 10 };
+
+test('la zone de contact : les cellules révélées des deux corps qui se touchent, élargies d\'une cellule', () => {
+  const v = vue(), C = cellulesDeContact(v); assert.deepEqual(C, [13, 14, 23, 24, 33, 34], 'une rivale cachée ne fait pas de contact');
+  assert.equal(zoneDeContact(v, C).size, 4 * 5);
+});
+test('la part couverte est celle de l\'union des boîtes, et chaque boîte a la sienne', () => {
+  const v = vue(), Z = zoneDeContact(v, cellulesDeContact(v)), T = [{ x: 20, y: 0, l: 40, h: 10 }, { x: 20, y: 0, l: 20, h: 20 }], r = partCouverte(v, Z, camera, T, versEcranDans);
+  assert.ok(Math.abs(r.part - 6 / 20) < 1e-9, `${r.part}`); assert.deepEqual(r.seules.map(q => Math.round(20 * q)), [4, 4]);
+  assert.equal(partCouverte(v, Z, camera, [], versEcranDans).part, 0);
+});
+test('près du contact : la boîte passe à moins de six cases du centre d\'une cellule de contact', () => {
+  const v = vue(), C = cellulesDeContact(v);
+  assert.equal(presDuContact(v, C, camera, { x: 100, y: 10, l: 5, h: 5 }, versEcranDans), true); assert.equal(presDuContact(v, C, camera, { x: 106, y: 10, l: 5, h: 5 }, versEcranDans), false);
+});
+test('le genre et le sujet d\'une phrase d\'aujourd\'hui', () => {
+  for (const [module, texte, genre] of [['usure', '2 · il attend du sucre', 'bras.attend'], ['usure', "Ton Appel s'éteint dans 0:34 : ce bras est coupé de ton cœur", 'bras.coupe'], ['usure', "3 cellules sur 8 · Azur lui barre le passage", 'bras.barre'], ['service', '3 cellules sur 8', 'bras.avance'], ['service', '2', 'chiffre'], ['service', "d'abord", 'bras.dabord'],
+    ['tombe', "Ta cellule tombe dans 2 pouls contre Azur", 'combat.soi'], ['tombe', "3 cellules à toi et 1 d'Azur s'usent, une d'Azur tombe dans 1 pouls", 'combat.soi'], ['tombe', "Une cellule d'Azur tombe dans 3 pouls contre toi", 'combat.elle'], ['reste', "Reste d'Azur : coupé de son cœur", 'reste']]) assert.equal(genreDe(module, texte), genre, texte);
+  assert.deepEqual(sujetsDe("Ton Appel vers la droite n'avance plus : il attend du sucre."), ['attente']);
+});
+test('le résumé réunit les parties et tient les deux critères', () => {
+  const b = (n, couvert) => ({ plan: 'vivres', graine: 1, taille: '1400x966', images: 10, contact: 10, carnet: 0, n, pres: { 0: 10 }, signes: { 0: 10 }, couvert, genres: {} }), [r] = resumer([b({ 2: 10 }, { 0: 10 }), b({ 3: 5, 4: 5 }, { 0: 5, 9: 5 })]);
+  assert.equal(r['204-1'].tenu, 75); assert.equal(r['204-1'].pire, 4); assert.equal(r['204-2'].mediane, 0); assert.equal(r['204-2'].sous5, 75);
+});

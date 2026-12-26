@@ -20,7 +20,7 @@ import { chargerEcran, TAILLES } from './bulles-190.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 import { creerCarnetActe1, avecAnnonces } from '../../src/interface/carnet.js';
 import { redite } from '../../src/interface/rencontres.js';
-import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_TYPE, EP_X, EP_Y, TYPES_EPINGLE, GENRES_INTENTION, JOUEUR, SO_LIGNES } from '../../src/interface/lecteur-trame.js';
+import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, OR_LARGEUR, OR_ORDRE, TYPE_MORSURE, GENRES_INTENTION, JOUEUR, SO_LIGNES, VIDE } from '../../src/interface/lecteur-trame.js';
 
 export const PLANS_204 = Object.freeze(['attendre3', 'vivres', 'trancher', 'assaut']), PRES = 6, TEXTES_MAX = 3, PRES_MAX = 1, COUVERT_MAX = 0.05;
 const REPOS = Object.freeze({ jusquici: null }), PAR_CELLULE = 3;
@@ -144,11 +144,11 @@ export function mesurerCarte(M, plan, graine, { tailles = TAILLES, fin = null, p
     });
     const Su = suites[k]; for (const g of vus) plus(Su, g); for (const g of Object.keys(Su)) if (!vus.has(g)) { fermer(B.genres[g], Su[g]); delete Su[g]; }
     if (k === 0) {
-      const E = vue.epingles, I = vue.intentionsAutres, morsures = []; let coupe = -1;
-      for (let r = 0; r < EP_LIGNES; r++) { const e = r * EP_LARGEUR; if (E[e + EP_NUMERO] !== -1 && E[e + EP_TYPE] === TYPES_EPINGLE.morsure) morsures.push([E[e + EP_X], E[e + EP_Y]]); }
-      const R = { n: 0, lignes: [] }; M.epinglesRivales(vue, R); for (let r = 0; r < R.n; r++) if (R.lignes[r].genre === GENRES_INTENTION.coupe && R.lignes[r].decompte >= 0) coupe = R.lignes[r].decompte;
+      const E = vue.epingles, morsures = []; let coupe = -1;
+      for (let r = 0; r < EP_LIGNES; r++) { const e = r * EP_LARGEUR; if (E[e + EP_NUMERO] !== VIDE && vue.ordres[r * OR_LARGEUR + OR_ORDRE] === TYPE_MORSURE) morsures.push([E[e + EP_X], E[e + EP_Y]]); }
+      const R = { n: 0, lignes: [] }; M.epinglesRivales(vue, R); for (let r = 0; r < R.n; r++) if (R.lignes[r].genre === GENRES_INTENTION.coupeEtrangere && R.lignes[r].decompte >= 0) coupe = R.lignes[r].decompte;
       const X = contacts.map(i => i % vue.W), Y = contacts.map(i => Math.floor(i / vue.W));
-      instants.push({ tic: vue.tic, n: T.length, pres: nPres, signes, part: Math.round(100 * C.part), contacts: contacts.length, boite: contacts.length ? [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] : null, coupe, morsures, genres: T.map(q => q.genre).sort().join(' '), intentions: I ? undefined : null });
+      instants.push({ tic: vue.tic, n: T.length, pres: nPres, signes, part: Math.round(100 * C.part), contacts: contacts.length, boite: contacts.length ? [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] : null, coupe, morsures, genres: T.map(q => q.genre).sort().join(' ') });
     }
   } });
   const p = partieEcranJ2('contact', graine, { duree: fin, decider: joueurDePlan(plan), suivre: q => { P = q; }, voir });
