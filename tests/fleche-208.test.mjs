@@ -46,6 +46,16 @@ test('208 b, 2 et 204 c : la flèche est à côté du contact, jamais dessus, à
   }
   const q = pageDe(lire([[66, 52, 1]], { gisements: [], taches: [] })), [o] = fleches(q); assert.ok(o.x > versEcran(q.camera, 68, 52).x, 'derrière Azur, qui avance');
 });
+test('208 b, 2 : où qu\'elle se pose derrière ou de côté, sa pointe vise la cellule qui tombe ; elle ne passe devant que si tout le reste est pris, et montre alors où l\'on avance (vu à L04 et L05 : de côté, elle montrait le vide)', () => {
+  // une boîte de l'écran sur ces cases
+  const prise = (q, x0, y0, x1, y1) => { const a = versEcran(q.camera, x0, y0), b = versEcran(q.camera, x1, y1); return { x: a.x, y: a.y, l: b.x - a.x, h: b.y - a.y }; };
+  for (const [l, h] of TAILLES) for (const [cas, y0, y1] of [['derrière', 50, 50], ['tout droit pris', 50, 55], ['et plus large', 46, 59]]) {
+    const v = lire([[66, 52, 1]], { gisements: [], taches: [] }), vide = pageDe(v, { l, h }), q = pageDe(v, { l, h, boites: [prise(vide, 67, y0, 82, y1)] }), [t] = tracees(q), [o] = fleches(q), ou = `${l}, ${cas}`; assert.ok(o, ou);
+    const p = versEcran(q.camera, 66.5, 52.5), m = t.points.reduce(([a, b], [x, y]) => [a + x / t.points.length, b + y / t.points.length], [0, 0]), u = [t.points[0][0] - m[0], t.points[0][1] - m[1]], w = [p.x - o.x, p.y - o.y];
+    assert.ok(o.x > p.x, `${ou} : du côté d'Azur`); assert.ok((u[0] * w[0] + u[1] * w[1]) / Math.hypot(...u) / Math.hypot(...w) > Math.cos(Math.PI / 12), `${ou} : elle vise à côté, ${u} pour ${w}`);
+  }
+  const v = lire([[66, 52, 1]], { gisements: [], taches: [] }), vide = pageDe(v), q = pageDe(v, { boites: [prise(vide, 64, 2, 101, 101)] }), [t] = tracees(q), [o] = fleches(q); assert.ok(o.x < versEcran(q.camera, 66, 52).x, 'devant'); assert.deepEqual(t.sens, [-1, 0], 'elle montre où Azur avance');
+});
 test('204-4 : sans les couleurs, la flèche d\'Azur se distingue encore : une queue fendue ; la tienne est droite', () => {
   const [sienne] = tracees(pageDe(lire([[66, 52, 1]]))), [tienne] = tracees(pageDe(lire([[67, 52, 1]]))); assert.equal(tienne.n, 7); assert.equal(sienne.n, 8);
 });
