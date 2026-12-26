@@ -57,6 +57,9 @@ export const RAISONS = Object.freeze({
   'passage trop long': 33,
   // sprint S1, lot S1-1f (décision 154 f du J3) : un Appel du joueur vers une cible que son corps tient déjà
   'déjà là': 35,
+  // (décision 182 b du J3, lot T2b-1a) une Poussée qui n'aurait pas de chemin, dans l'ordre où elle le dit (chemin-poussee.js, CAUSES_POUSSEE) : `detail`
+  // dans l'événement, le tic où la plaie se referme, ou le numéro de la rivale
+  'bras déjà là': 36, 'bras coupé': 37, 'plaie fraîche': 38, 'rivale devant': 39, 'mur devant': 40,
 });
 /** Code de chaque commande dans l'événement refus de la trame (§ 3.6 ; J2 : 8 à 13, § 3.4) ; toute autre : 7. */
 export const COMMANDES = Object.freeze({
@@ -128,9 +131,11 @@ function uneVocationOuverte(monde) {
   return false;
 }
 
-/** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0. */
-export function refuser(monde, c, org, raison) {
-  publier(monde, 'refus', { commande: c.type, org, raison, code: RAISONS[raison], epingle: Number.isInteger(c.epingle) ? c.epingle : 0 });
+/** Publie le refus de la commande `c` pour la raison `raison` ; `org` : l'organisme s'il est valide, sinon 0 ; `detail` : ce que la raison précise (RAISONS), s'il y en a. */
+export function refuser(monde, c, org, raison, detail = 0) {
+  const e = { commande: c.type, org, raison, code: RAISONS[raison], epingle: Number.isInteger(c.epingle) ? c.epingle : 0 };
+  if (detail !== 0) e.detail = detail;
+  publier(monde, 'refus', e);
 }
 
 /** Refuse la commande « notion fermée » si sa notion est fermée ; rend vrai si elle l'est. */

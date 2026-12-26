@@ -38,6 +38,7 @@ import { jeuGenome, PC, PC_TAILLE } from './evolution/alleles.js';
 import { GREFFES } from './evolution/greffes.js';
 import { offrirGreffe } from './evolution/expression.js';
 import { DONNEES_RIVALES } from './rivales/donnees.js';
+import { viderPoussee } from './poussee.js';
 
 const FU = DONNEES_RIVALES.fusion, POULS = 60;
 /** La Fusion (§ 3.6) : Humeur minimale, pouls de contact ami, cellules de contact, tics sans Morsure, cœurs au plus. */
@@ -167,7 +168,7 @@ function effectuer(monde, r, contact) {
     const p = PZ[a];
     if (p.org !== r) continue;
     tresor[0] += p.reste; Tj[0] += p.reste;
-    p.org = 0; p.coeur = -1; p.epingle = -1; p.reste = 0; p.fin = -1;
+    viderPoussee(p);
   }
   const coeurs = R.etat.coeurs, Jc = J.etat.coeurs, c0 = Jc.length > 0 ? Jc[0] : null, per = J.P.periodePouls | 0;
   for (let h = 0; h < coeurs.length; h++) {

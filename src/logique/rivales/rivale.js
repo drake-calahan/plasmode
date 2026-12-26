@@ -66,6 +66,7 @@ import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanc
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
+import { pousseeUtile } from '../poussee.js';
 import { acteOuvert, assiegee, coeurCompte, soucheVisee } from '../traiter.js';
 import { gisementRevele, tache } from '../sol.js';
 import { jetonDans, LIBRE, TYPE_ETENDUE } from '../intention.js';
@@ -385,10 +386,10 @@ function calculerCandidats(monde, o) {
       cand.x1 = T.pX1[p]; cand.y1 = T.pY1[p];
     }
   }
-  // Poussée : sur chacune de ses épingles d'Appel
+  // Poussée : sur chacune de ses épingles d'Appel où elle ferait son chemin (182 d du J3 : la règle du joueur, refus compris ; pas d'annonce pour rien)
   if (libre && notionOuverte(monde, 'poussee') && !enAttente(org, G.poussee) && !pousseeEnCours(monde, o) && tresorS(org) >= 1) {
     const I = E.intentions;
-    for (let a = 0; a < I.length; a++) ajouter(T, G.poussee, I[a].n, I[a].x, I[a].y, I[a].y * L + I[a].x);
+    for (let a = 0; a < I.length; a++) if (pousseeUtile(monde, org, I[a])) ajouter(T, G.poussee, I[a].n, I[a].x, I[a].y, I[a].y * L + I[a].x);
   }
   // Rétracter : ses structures sans cœur (8 au plus)
   if (notionOuverte(monde, 'rendre') && org.structEtat) {

@@ -124,9 +124,9 @@ test('182 (b) : le refus vient avant de payer et nomme ce qui bloque, dans l\'or
       composerCorps(s.monde); s.monde.tDelie[ix(25, 20)] = s.monde.tDelie[ix(26, 20)] = s.monde.tDelie[ix(27, 20)] = 0;
       return s;
     },
-    'plaie fraîche': () => { const s = scene({ murs: colonne(16, 1, 19).concat(colonne(16, 21, 38)) }); s.monde.cicatrice[ix(16, 20)] = 90; return s; },
-    'rivale devant': () => scene({ murs: colonne(16, 1, 18).concat(colonne(16, 22, 38)), rival: [[18, 20], [18, 19], [18, 21]] }),
-    'mur devant': () => scene({ murs: colonne(16, 1, 38) }),
+    'plaie fraîche': () => { const s = scene({ murs: colonne(15, 1, 19).concat(colonne(15, 21, 38)) }); s.monde.cicatrice[ix(15, 20)] = 90; return s; },
+    'rivale devant': () => scene({ murs: colonne(15, 1, 18).concat(colonne(15, 22, 38)), rival: [[16, 20], [16, 19], [16, 21]] }),
+    'mur devant': () => scene({ murs: colonne(15, 1, 38) }),
   };
   const codes = [];
   for (const [raison, faire] of Object.entries(cas)) {
@@ -145,7 +145,7 @@ test('182 (b) : le refus vient avant de payer et nomme ce qui bloque, dans l\'or
   assert.deepEqual(codes, [...codes].sort((a, b) => a - b), 'les codes suivent l\'ordre de 182 (b)');
   assert.equal(new Set(codes).size, 5);
   // l'ordre : une plaie et un mur derrière elle ne disent pas la plaie ; une plaie devant une rivale dit la plaie
-  const s = scene({ murs: colonne(16, 1, 19).concat(colonne(16, 21, 38), colonne(20, 1, 38)) }); s.monde.cicatrice[ix(16, 20)] = 90;
+  const s = scene({ murs: colonne(15, 1, 19).concat(colonne(15, 21, 38), colonne(20, 1, 38)) }); s.monde.cicatrice[ix(15, 20)] = 90;
   pousser(s);
   assert.deepEqual(refus(s.monde), [RAISONS['mur devant']], 'la plaie refermée, le mur reste');
 });

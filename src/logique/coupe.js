@@ -245,7 +245,7 @@ export function cicatriser(monde, n) {
 }
 
 /** La fin `c` lue au champ cicatrice ferme-t-elle encore la cellule au tic `tic` ? 1 ou 0, sans branche ; ce que la règle et la trame demandent toutes deux. */
-function enPlaie(c, tic) { const reste = (c - tic) & 0xffff; return (c !== 0 ? 1 : 0) & (reste > 0 ? 1 : 0) & (reste <= COUPE.lectureCicatrice ? 1 : 0); }
+export function enPlaie(c, tic) { const reste = (c - tic) & 0xffff; return (c !== 0 ? 1 : 0) & (reste > 0 ? 1 : 0) & (reste <= COUPE.lectureCicatrice ? 1 : 0); }
 
 /**
  * (Décision 185) Ajoute PL_PLAIE dans `sortie` (champ 53) à chaque pointe de `org` qui vise une cellule où sa plaie refuse une naissance : la pointe et sa visée sont
