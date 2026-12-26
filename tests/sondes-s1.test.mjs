@@ -376,12 +376,13 @@ test('fumée : tools/sondes/mutations-171.mjs (Azur voit venir, décision 171) p
   assert.equal(noeud(['tools/sondes/mutations-171.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
 
-test('fumée : tools/sondes/mutations-s2e.mjs (tâche S1-2e, « les causes », décision 172 c) porte les six points — la prévision (P), la Lame (L), à qui ce qui s\'use (U), le gain (G), les restes (R), la flèche du cœur (C) — ce que les captures ont montré (V), les mots de la décision 181 (D) et la décision 184 (E), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+test('fumée : tools/sondes/mutations-s2e.mjs (tâche S1-2e, « les causes », décision 172 c) porte les six points — la prévision (P), la Lame (L), à qui ce qui s\'use (U), le gain (G), les restes (R), la flèche du cœur (C) — ce que les captures ont montré (V), les mots de la décision 181 (D), les décisions 183 (F), 184 (E), 185 (H) et 187 (K), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {
+  // (refondu, décision 187 : la série K, seize sabotages de S1-2g ; forme d'avant : la liste s'arrêtait à H6)
   const noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s2e.mjs', racine, '--verifier', '--json']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), rangs = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...rangs('P', 12), ...rangs('L', 16), ...rangs('U', 10), ...rangs('G', 12), ...rangs('R', 11), ...rangs('C', 9), ...rangs('V', 7), ...rangs('D', 10), ...rangs('E', 23), ...rangs('F', 33), ...rangs('H', 6)]);
+  assert.deepEqual(l.map(m => m.id), [...rangs('P', 12), ...rangs('L', 16), ...rangs('U', 10), ...rangs('G', 12), ...rangs('R', 11), ...rangs('C', 9), ...rangs('V', 7), ...rangs('D', 10), ...rangs('E', 23), ...rangs('F', 33), ...rangs('H', 6), ...rangs('K', 16)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2e.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });
@@ -401,7 +402,8 @@ test('fumée : tools/sondes/arret-183.mjs (décision 183) juge un Appel arrêté
   const d = JSON.parse(readFileSync(`${racine}tests/donnees/neuf-d-contact-13.json`, 'utf8')), neuf = d.ordres.map(([tic, commande]) => ({ tic, commande })), R = jugerPartie(13, neuf, 2600, d.azur);
   const plaies = R.tranches.filter(x => x.n === 15 && x.juge === 'plaie');
   assert.ok(plaies.length >= 2 && plaies.every(x => x.ecran === 'plaie' && x.t > 2200 && x.t < 2600), JSON.stringify(R.tranches));
-  assert.equal(R.courts.length, 0); assert.ok(R.montres >= 5 && R.neufs.plaie[0] >= 1 && R.neufs.plaie[1] === 0, JSON.stringify(R.neufs));
+  // (refondu, décision 187 a : un mot cède après deux secondes de lecture si la vraie cause demande autre chose ; forme d'avant : `R.courts.length === 0`, un pouls plein)
+  assert.ok(R.courts.every(([, , t]) => t >= 20), JSON.stringify(R.courts)); assert.ok(R.montres >= 5 && R.neufs.plaie[0] >= 1 && R.neufs.plaie[1] === 0, JSON.stringify(R.neufs));
   assert.equal(typeof journalDePlan, 'function');
 });
 
