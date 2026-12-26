@@ -1,0 +1,81 @@
+// Lot T2b-7 (décision 212 a du cahier du J3), le geste. « Un Appel ou une Morsure posé sur le cœur d'une rivale suit ce cœur » : il faut encore pouvoir l'y poser. Le doigt dans l'anneau
+// de son cœur vise son cœur, pas la cellule d'à côté : la Morsure du glisser, la feuille du toucher, l'[Appel] de l'une et de l'autre. Un ordre qui attend (un jeton, une réponse)
+// part là où est son cœur, tant que le joueur le voit.
+// Formes d'avant : une Morsure à la cellule la plus proche du doigt, un cœur sous un doigt manqué trois fois sur quatre ; [Appel ici] à la cellule libre d'à côté, qui ne suit rien ;
+// et sur la feuille d'Azur touchée à son cœur, aucun Appel. Un ordre déjà posé sur son cœur ne cache plus son cœur au glisser : le second ordre devenait un Appel.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b7.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { doigt, effet, vueDe } from './aides/viser-163.mjs';
+import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+
+const CORPS = [...goutte(40, 52), ...segment(43, 52, 60, 52)], COEUR = [76, 60];
+// un corps large : son cœur au milieu, des cellules d'elle tout autour
+const ELLE = goutte(76, 60, 20).map(([x, y]) => [x, y, 2]);
+function vue({ coeur = COEUR, epingles = [], libres = 1, gisements = [], merci = false, voile = false, compte = 0, tic = 300 } = {}) {
+  const v = vueDe(descriptionEveil({ corps: CORPS, etrangers: ELLE, gisements, taches: [], epingles, coeurs: [{ x: 40, y: 52 }], jetons: { libres }, tic, j2: { ...codeAzur(CORPS.length, ELLE.length, { merci }), voies: [compte, 6, ELLE.length, 0] },
+    s1: { vivres: voile ? [-1, -1, 200, 1, 0, 0] : [...coeur, 200, 1, 0, 0] } }));
+  v.revele.fill(1); return v;
+}
+const banc = (o, b = {}) => { const v = vue(o), d = doigt(v, { camera: { cx: 68, cy: 56, echelle: 9.5, palier: 1 }, ...b }), c = d.ecran(...(o?.coeur ?? COEUR)); return { ...d, v, c, de: d.ecran(55, 52), pres: (dx, dy) => [c[0] + dx, c[1] + dy] }; };
+const morsure = r => r.lances.find(c => c.type === 'mordre') ?? r.etat.question, ici = m => [m.x, m.y];
+const boutons = r => r.hud().feuille.decisions.map(d => d.nom);
+/** Autour du centre de son cœur : dedans l'anneau de 15 px, et dehors. */
+const DEDANS = [[0, 0], [9, 0], [0, -13], [-10, 10], [12, 6]], DEHORS = [[24, 0], [0, 27], [-20, -20]];
+
+test('212 (a), le geste : dans l\'anneau de son cœur, le glisser et le toucher visent son cœur ; dehors, la cellule la plus proche ; la croix, sa cellule', () => {
+  for (const genre of ['souris', 'doigt']) for (const graine of [0, 4]) {
+    const b = banc({}, { genre, graine });
+    for (const [dx, dy] of DEDANS) {
+      const g = b.glisser(b.de, b.pres(dx, dy)), t = b.toucher(b.pres(dx, dy)), ou = `${genre}, graine ${graine}, ${dx} ${dy}`;
+      assert.deepEqual([g.ruban, effet(g), effet(t)], ['morsure', 'morsure', 'azur'], ou); assert.deepEqual(ici(morsure(g)), COEUR, ou); assert.deepEqual(ici(t.etat.feuille), COEUR, ou);
+    }
+    for (const [dx, dy] of DEHORS) { const p = b.pres(dx, dy), az = b.proche(p, 2); assert.notDeepEqual([az.x, az.y], COEUR); assert.deepEqual(ici(morsure(b.glisser(b.de, p))), [az.x, az.y], `${genre}, ${dx} ${dy}`); }
+  }
+  // un cœur que le joueur ne voit pas : rien de plus que la cellule sous le doigt, et rien ne le trahit
+  const n = banc({ voile: true }), p = n.pres(9, 0), az = n.proche(p, 2); assert.deepEqual(ici(morsure(n.glisser(n.de, p))), [az.x, az.y]); assert.notDeepEqual([az.x, az.y], COEUR); assert.deepEqual(boutons(n.toucher(p)), ['morsure']);
+});
+
+test('212 (a), [Appel au cœur] : sur la feuille de son cœur, et à côté de la Morsure en attente ; il part sur son cœur même', () => {
+  const b = banc({}), t = b.toucher(b.pres(8, 2)); assert.deepEqual(boutons(t), ['morsure', 'appelCoeur']);
+  const texte = t.hud().feuille.decisions[1].texte; assert.equal(texte, 'Appel au cœur'); assert.deepEqual(relever(texte), [], decrireManques(texte, relever(texte)));
+  assert.ok(t.ctl.bouton('appelCoeur')); assert.deepEqual(t.soumis, [{ type: 'appeler', x: 76, y: 60, typeAppel: 'etendue' }]); assert.equal(t.ctl.etat().feuille, null);
+  // le glisser : l'aperçu de la Morsure, et son [Appel]
+  const g = b.glisser(b.de, b.c); assert.equal(g.etat.appelIci, 'appelCoeur'); assert.ok(g.ctl.bouton('appelIci')); assert.deepEqual(g.soumis, [{ type: 'appeler', x: 76, y: 60, typeAppel: 'etendue' }]);
+  // ailleurs sur elle : la forme d'avant, la cellule libre la plus proche, et pas de bouton sur sa feuille
+  const h = b.glisser(b.de, b.pres(0, 27)); assert.equal(h.etat.appelIci, 'appel'); h.ctl.bouton('appelIci'); assert.equal(h.soumis.length, 1); assert.notDeepEqual(ici(h.soumis[0]), COEUR); assert.equal(b.v.proprio[h.soumis[0].y * b.v.W + h.soumis[0].x], 0);
+  assert.deepEqual(boutons(b.toucher(b.pres(0, 27))), ['morsure']);
+  // sur un flocon, son cœur dessus : toujours l'Appel au cœur ; à ta merci, le choix d'abord, sans lui
+  const f = banc({ gisements: [{ numero: 0, x: 76, y: 60, reste: 200, resteInitial: 200, rayon: 3 }] }), u = f.toucher(f.c); assert.deepEqual(boutons(u), ['morsure', 'appelCoeur']); u.ctl.bouton('appelCoeur'); assert.deepEqual(u.soumis, [{ type: 'appeler', x: 76, y: 60, typeAppel: 'etendue' }]);
+  const m = banc({ merci: true, compte: 6 }); assert.ok(!boutons(m.toucher(m.c)).includes('appelCoeur'));
+});
+
+test('212 (a) : pendant que sa feuille est ouverte, son cœur marche : [Morsure] et [Appel au cœur] partent où il est ; hors de vue, l\'Appel n\'est plus offert', () => {
+  const marche = [79, 58], ouvrir = () => { const b = banc({}), t = b.toucher(b.c); return t; };
+  const t = ouvrir(); t.ctl.trame(vue({ coeur: marche, tic: 301 })); assert.ok(t.ctl.bouton('appelCoeur')); assert.deepEqual(ici(t.soumis[0]), marche);
+  const u = ouvrir(); u.ctl.trame(vue({ coeur: marche, tic: 301 })); assert.ok(u.ctl.bouton('morsure')); assert.deepEqual(u.lances.map(ici), [marche]);
+  const w = ouvrir(); w.ctl.trame(vue({ voile: true, tic: 301 })); assert.equal(w.ctl.bouton('appelCoeur'), false); assert.deepEqual(w.soumis, []); assert.ok(w.ctl.bouton('morsure')); assert.deepEqual(w.lances.map(ici), [COEUR], 'la dernière case vue');
+});
+
+test('212 (a) : ton Appel déjà sur son cœur ne le cache pas : le glisser y pose la Morsure ; et l\'inverse ; le toucher ouvre la feuille de ton épingle', () => {
+  for (const type of ['etendue', 'morsure']) {
+    const b = banc({ epingles: [{ numero: 3, x: 76, y: 60, t0: 100, type }] });
+    for (const [dx, dy] of [[0, 0], [9, 0], [-10, 8]]) { const g = b.glisser(b.de, b.pres(dx, dy)); assert.deepEqual([g.ruban, effet(g)], ['morsure', 'morsure'], `${type}, ${dx} ${dy}`); assert.deepEqual(ici(morsure(g)), COEUR); assert.equal(g.etat.appelIci, 'appelCoeur'); }
+    assert.equal(b.toucher(b.c).etat.feuille?.genre, 'epingle');
+  }
+  // une épingle à toi ailleurs, à la portée du doigt, passe toujours devant (165 a)
+  const b = banc({ coeur: [60, 40], epingles: [{ numero: 3, x: 62, y: 52, t0: 100 }] }); assert.equal(effet(b.glisser(b.de, b.ecran(62, 52))), 'appel');
+});
+
+test('212 (a) : sans Appel libre, l\'ordre qui attend part où est son cœur quand son jeton arrive', () => {
+  const EP = [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 4, x: 50, y: 40, t0: 100 }], marche = [79, 58];
+  // la Morsure : « Remplacer quelle épingle ? », puis l'aperçu quand le jeton est là
+  const b = banc({ libres: 0, epingles: EP }), g = b.glisser(b.de, b.pres(6, 0)); assert.equal(g.etat.question?.type, 'mordre'); assert.deepEqual(ici(g.etat.question), COEUR);
+  g.ctl.trame(vue({ coeur: marche, libres: 1, epingles: EP, tic: 301 })); g.ctl.trame(vue({ coeur: marche, libres: 1, epingles: EP, tic: 302 }));
+  assert.deepEqual(g.lances.filter(c => c.type === 'mordre').map(ici), [marche]);
+  // l'Appel de sa feuille : la même question, la même réponse
+  const t = b.toucher(b.c); assert.ok(t.ctl.bouton('appelCoeur')); assert.equal(t.ctl.etat().question !== null, true); t.ctl.trame(vue({ coeur: marche, libres: 1, epingles: EP, tic: 301 })); t.ctl.trame(vue({ coeur: marche, libres: 1, epingles: EP, tic: 302 }));
+  assert.deepEqual(t.soumis.filter(c => c.type === 'appeler').map(ici), [marche]); assert.ok(t.soumis.every(c => !('coeur' in c)), 'la commande ne porte rien de plus');
+});
