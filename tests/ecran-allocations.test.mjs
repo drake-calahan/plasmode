@@ -59,10 +59,17 @@ test('écran : un redessin alloue au plus 96 octets sans panneau et au plus 256 
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const MELEE = { meme: 9600, neuve: 18900 };
+const melee = (...options) => new Promise((resoudre, rejeter) => execFile(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', '--min-semi-space-size=128', '--max-semi-space-size=128',
+  fileURLToPath(new URL('./aides/allocations-melee.mjs', import.meta.url)), ...options], { encoding: 'utf8', timeout: 170000 }, (e, s, err) => (e ? rejeter(new Error(`${e.message}\n${err}`)) : resoudre(s))));
 test('écran : en pleine mêlée, les causes écrites, un redessin n\'alloue pas plus qu\'avant S1-2e (décision 184 g)', async () => {
-  const sortie = await new Promise((resoudre, rejeter) => execFile(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', '--min-semi-space-size=128', '--max-semi-space-size=128',
-    fileURLToPath(new URL('./aides/allocations-melee.mjs', import.meta.url))], { encoding: 'utf8', timeout: 170000 }, (e, s, err) => (e ? rejeter(new Error(`${e.message}\n${err}`)) : resoudre(s))));
-  const m = JSON.parse(sortie.trim().split('\n').at(-1));
+  const sortie = await melee(), m = JSON.parse(sortie.trim().split('\n').at(-1));
   assert.equal(m.trames, 100); assert.equal(m.ramassages, 0, sortie); assert.ok(m.mots >= 4, `une mêlée, ses causes écrites\n${sortie}`);
   assert.ok(m.meme <= MELEE.meme && m.neuve <= MELEE.neuve, `au plus ${MELEE.meme} et ${MELEE.neuve} octets\n${sortie}`);
+});
+// Décision 204 (d) 5, lot T2b-4 : la même mêlée, comme la page la montre aujourd'hui : les signes à la place des mots, et la première phrase d'un signe. Mesuré le 26/12 : 3 225 octets
+// la même trame, 4 738 une trame neuve ; les mots, eux, 3 168 et 3 554. Le plafond n'est pas celui d'avant, trop haut pour voir une fuite : la mesure, et la moitié de plus.
+test('écran : en pleine mêlée, avec les signes de la carte, un redessin n\'alloue pas plus (décision 204 d, 5)', async () => {
+  const sortie = await melee('--signes'), m = JSON.parse(sortie.trim().split('\n').at(-1));
+  assert.equal(m.trames, 100); assert.equal(m.ramassages, 0, sortie); assert.ok(m.signes >= 1.5, `des signes à l'écran\n${sortie}`);
+  assert.ok(m.meme <= 4900 && m.neuve <= 7200, `au plus 4 900 et 7 200 octets\n${sortie}`);
 });
