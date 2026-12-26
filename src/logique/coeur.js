@@ -738,13 +738,13 @@ export function coeursProvisoires(monde) {
  * autre souche ; chaque corps délié (sans cœur) qui en a une est touché, et toutes ses cellules prennent pour tDelie le dernier calcul des corps (tic ≡ 9) : son second cœur naît
  * DELAI_SECOND tics plus tard, au tic que la trame annonce (champ 58). Les deux camps. Forme d'avant : l'attente partait de la coupure, quoi que fasse l'adversaire.
  */
-export function toucherParts(monde, liste, n) {
+export function toucherParts(monde, liste, n, premier = 1) {
   const { corps, tDelie, tic } = monde, touches = monde.travail.corpsTouches, orgs = monde.organismes, t = tic - tic % 10 - 1;
   let vus = 0;
   for (let c = 0; c < n; c++) { const j = liste[c], lab = tDelie[j] >= 0 ? corps[j] : 0; touches[lab] = 1; vus |= lab; }
   touches[0] = 0;
   if (vus === 0) return;
-  for (let id = 1; id < orgs.length; id++) {
+  for (let id = premier; id < orgs.length; id++) {
     const org = orgs[id], cellules = org.liste;
     for (let a = 0; a < org.n; a++) { const i = cellules[a], d = tDelie[i]; tDelie[i] = (d >= 0) & (d < t) & (touches[corps[i]] === 1) ? t : d; }
   }

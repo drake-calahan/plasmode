@@ -43,7 +43,7 @@ import { mourir } from './corps.js';
 import { toucherParts } from './coeur.js';
 import { causeMort } from './rupture.js';
 import { CAUSES_RUPTURE } from './trame-format.js';
-import { evaluerMercis } from './traiter.js';
+import { evaluerMercis, VOLETS } from './traiter.js';
 import { TYPE_MORSURE, noterMorteVisee } from './intention.js';
 import { sousPacte } from './rivales/lichen.js';
 import { releverMorsures, garderSol, noterFaims } from './coups.js';
@@ -245,7 +245,7 @@ export function etapeContacts(monde) {
       contactN[j] = t < 254 ? t : 254;
     } else contactN[j] = 255;
   }
-  toucherParts(monde, liste, nL);   // (décision 210-3 : une part détachée que l'autre touche recommence son attente ; coeur.js)
+  if (VOLETS.part !== 0) toucherParts(monde, liste, nL, VOLETS.part);   // (décision 210-3 : une part détachée que l'autre touche recommence son attente ; coeur.js)
   // la merci (traiter.js), sur l'état figé de la phase 1 : forces F, voisines k et tenue R de ce pas
   evaluerMercis(monde, sansK);
   noterFaims(monde);   // (décision 194, point 4 : lesquels de ces pas sont de la faim, pour la carte de fin ; coups.js)
