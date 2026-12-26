@@ -112,7 +112,7 @@ test('190 (b) : le numéro est celui des feuilles à cet instant ; la carte, la 
   const r = creerRessenti(), L = [], lu = (tic, o) => { const v = lire(tic, o); r.trame(v); for (const a of r.annonces()) if (a.cle === 'arret') L.push(net(a.texte)); return v; };
   let v; for (let tic = 300; tic <= 350; tic++) v = lu(tic, DEUX);
   const s = r.modele.services.find(q => q.numero === 3); assert.deepEqual(s.mots.map(net), [`1 · ${DABORD_DIT}`]); assert.deepEqual(s.motsNus.map(net), ['L\'épingle 2 passe d\'abord']);
-  assert.deepEqual(L, ['Ton Appel vers la droite n\'avance plus : l\'épingle 2 passe d\'abord.']); L.forEach(conforme);
+  assert.deepEqual(L, ['Ton Appel vers la droite n\'avance plus : l\'épingle 2 passe d\'abord']); L.forEach(conforme);
   const feuille = feuilleDe(v, { genre: 'epingle', numero: 3 }, { notions: OPTIONS, actes: [], arrets: r.modele.arrets }).pourquoi.map(net);
   assert.equal(feuille[0], 'L\'épingle 2 passe d\'abord. Retire-lui [D\'abord], ou attends qu\'elle arrive.'); conforme(feuille[0]);
   assert.equal(feuille.filter(t => /passe d'abord/.test(t)).length, 1, feuille.join(' | '));
@@ -208,4 +208,64 @@ test('190 (c) : la page donne au HUD les places des étiquettes datées à chaqu
 test('190-3 : dans une vraie partie, Le détour joué par l\'automate à l\'écran, graine 2, jusqu\'à 3:04 : aucune image où une bulle couvre une étiquette datée, aux trois tailles (à 3:00, en 823 × 707, la bulle « Menace » mordait sur « Scalpel 2:59 »)', async () => {
   const { bullesDe, chargerEcran } = await import('../tools/sondes/bulles-190.mjs'), B = bullesDe(await chargerEcran(), 'detour', 2, { duree: 1840 });
   assert.deepEqual(B.map(b => [b.taille, b.couvertes, b.cas]), TAILLES.map(t => [t.join('x'), 0, []])); assert.ok(B.every(b => b.datees >= 30 && b.images > 300), JSON.stringify(B.map(b => [b.images, b.datees])));
+});
+
+// ---------------------------------------------------------------- (d) la Poussée vers un bras arrêté
+
+const ARRET = { coupe: {}, plaie: { fin: 420 }, rivale: { org: AZUR }, mur: {}, dabord: { rang: 2 }, usure: { org: AZUR }, sucre: {} }, FERMEES = ['coupe', 'plaie', 'rivale', 'mur', 'dabord'];
+const arrete = (cause, numero = 3) => ({ numero, cause, depuis: 250, fin: 0, org: 0, rang: 0, reste: false, route: false, ...ARRET[cause] });
+/** Une trame où le cœur est repu, la Poussée permise, avec ces épingles. */
+const repue = (epingles, tic = 300) => {
+  const v = lire(tic, { epingles }); v.coeurs[F.CO_X] = 52; v.coeurs[F.CO_Y] = 52; v.coeurs[F.CO_REPU] = 1; v.coeurs[F.CO_TRESOR] = 40; return v;
+};
+const seulRepu = async () => { const { creerRencontres, BULLES } = await import('../src/interface/rencontres.js'); return creerRencontres({ lieu: 'contact', notions: ['poussee'], vues: ((1 << BULLES.length) - 1) & ~(1 << BULLES.indexOf('repu')) }); };
+
+test('190 (d) : la bulle « Cœur repu » ne propose pas de pousser vers une épingle que coupe, plaie, rivale, mur ou [D\'abord] arrête : elle désigne la suivante, ou attend', async () => {
+  const vise = R => { const b = R.bulle(); return b === null ? null : [b.id, b.ancre.x, b.ancre.y]; };
+  for (const cause of Object.keys(ARRET)) {
+    const R = await seulRepu(); R.trame(repue([APPEL, AUTRE]), 30, {}, [arrete(cause)]);
+    assert.deepEqual(vise(R), FERMEES.includes(cause) ? ['repu', AUTRE.x, AUTRE.y] : ['repu', APPEL.x, APPEL.y], cause);
+    const S = await seulRepu(); S.trame(repue([APPEL]), 30, {}, [arrete(cause)]);
+    if (!FERMEES.includes(cause)) continue;
+    assert.equal(vise(S), null, `${cause} : aucune autre épingle`);
+    S.trame(repue([APPEL], 310), 31, {}, []); assert.deepEqual(vise(S), ['repu', APPEL.x, APPEL.y], `${cause} : plus rien ne l'arrête, la bulle n'était pas perdue`);
+  }
+});
+
+test('190 (d) : montrée, la bulle quitte l\'épingle qu\'une cause arrête, pour une autre ou pour rien', async () => {
+  const R = await seulRepu(); R.trame(repue([APPEL, AUTRE]), 30, {}, []); assert.equal(R.bulle().ancre.x, APPEL.x);
+  R.trame(repue([APPEL, AUTRE], 310), 31, {}, [arrete('plaie')]); assert.deepEqual([R.bulle().ancre.x, R.bulle().ancre.y], [AUTRE.x, AUTRE.y]);
+  R.trame(repue([APPEL, AUTRE], 320), 32, {}, [arrete('plaie'), arrete('rivale', 5)]); assert.equal(R.bulle(), null);
+});
+
+test('190 (d) : l\'aperçu d\'une Poussée vers une épingle arrêtée dit pourquoi elle n\'y poussera rien ; [Confirmer] reste permis', async () => {
+  const { d, camera } = await page([1400, 966]), v = repue([APPEL, AUTRE]), etat = { fantome: { type: 'pousser', epingle: 3 } };
+  const bande = (arrets, e = etat, vue = v) => modeleHud({ vue, etat: e, camera, disposition: d, notions: OPTIONS, arrets }).fantome;
+  const dit = cause => net(bande([arrete(cause)]).alerte ?? 'rien');
+  assert.equal(dit('plaie'), 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:12');
+  // mesuré (poussee-190.mjs) : une plaie qui se ferme pendant la Poussée (6 s) la laisse pousser ensuite ; vers un bras coupé, une Poussée sur sept gagne une cellule de plus
+  assert.equal(net(bande([{ ...arrete('plaie'), fin: 340 }]).alerte), 'Elle n\'y poussera rien d\'abord : une plaie l\'arrête encore 0:04');
+  assert.deepEqual(['coupe', 'rivale', 'mur', 'dabord'].map(dit), ['Elle n\'y poussera sans doute rien : ce bras est coupé de ton cœur', 'Elle n\'y poussera sans doute rien : Azur lui barre le passage', 'Elle n\'y poussera sans doute rien : un mur l\'arrête', 'Elle n\'y poussera sans doute rien : l\'épingle 2 passe d\'abord']);
+  assert.deepEqual(['usure', 'sucre'].map(dit), ['rien', 'rien'], 'elle y pousse');
+  for (const c of FERMEES) { conforme(dit(c)); const f = bande([arrete(c)]); assert.equal(f.inactif, false); assert.equal(f.confirmer, bande([]).confirmer); assert.equal(f.texte, bande([]).texte, 'ses chiffres restent'); }
+  assert.equal(bande([]).alerte ?? null, null); assert.equal(bande([arrete('plaie', 5)]).alerte ?? null, null, 'une autre épingle'); assert.equal(bande([arrete('coupe')], { fantome: { type: 'rendre', epingle: 3 } })?.alerte ?? null, null, 'un autre acte');
+});
+
+test('190 (d) : l\'alerte s\'écrit en rouge, au-dessus des chiffres de l\'aperçu, et la bande prend sa hauteur', async () => {
+  const { creerDocument, role } = await import('./aides/dom.mjs'), { creerHud } = await import('../src/interface/hud.js'), { creerEcranJ2 } = await import('../src/interface/ecran-j2.js');
+  for (const taille of TAILLES) {
+    const { d: D, camera } = await page(taille), document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    hud.disposer(...taille, { u1: true, j2: true }); const d = ecran.disposer(...taille, { u1: true, j2: true }), v = repue([APPEL]), un = n => role(document.body, n); assert.ok(D);
+    const image = (alerte, haut) => { Object.defineProperty(un('fantome-texte'), 'offsetHeight', { value: haut, configurable: true }); const m = modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS }); hud.image(m); m.fantome = { nom: 'Poussée', texte: 'Poussée · Trésor : 7 S de moins', confirmer: 'Confirmer', inactif: false, alerte }; ecran.image(m, v, camera, {}, {}); return parseFloat(un('fantome').style.height); };
+    const avant = image(null, 40), rouge = un('fantome-alerte'); assert.ok(rouge, 'fantome-alerte, pas encore'); assert.equal(rouge.hidden, true);
+    const apres = image('Elle n\'y poussera rien : une plaie l\'arrête encore 0:12', 90); assert.equal(rouge.hidden, false); assert.equal(net(rouge.textContent), 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:12');
+    assert.match(rouge.style.cssText, /color:#ff8a70/); assert.ok(un('fantome-texte').children[0] === rouge, 'au-dessus'); assert.ok(apres >= 90 && apres > avant, `${taille} : ${avant} puis ${apres}`);
+    assert.equal(net(un('fantome-texte').children[1].textContent), 'Poussée · Trésor : 7 S de moins'); assert.equal(un('fantome-texte').children[1].hidden, false);
+    image(null, 40); assert.equal(rouge.hidden, true);
+  }
+});
+
+test('190 (d) : la page donne aux premières rencontres ce qui arrête chaque épingle, celui de la même trame', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /rencontres\.trame\(vue, temps, controle\.etat\(\), ressenti\.modele\.arrets\)/);
 });
