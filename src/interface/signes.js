@@ -56,6 +56,7 @@ class Marque {
     this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
     this.sens = 0; this.loin = 0.5;     // la flèche d'un combat ; jusqu'où (px) elle cherche, une fois ses places prises
     this.clair = 0;         // tant de ses places préférées ne valent que si rien n'est entre elles et ce qu'elle nomme (la flèche)
+    this.cede = false;      // ce qui n'est qu'à Azur laisse sa place à une flèche, aussitôt
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
   }
@@ -114,17 +115,17 @@ export function creerSignes() {
     if (dehors(x, y, o.l, o.h)) return false;
     const R = reserves.t;
     for (let k = 0; k < reserves.n; k++) if (Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return false;
-    for (let k = 0; k < marques.length; k++) { const q = marques[k]; if (q !== o && q.demandee && q.montree && Math.abs(x - q.x) < (o.l + q.l) / 2 + 2 && Math.abs(y - q.y) < (o.h + q.h) / 2 + 2) return false; }
+    for (let k = 0; k < marques.length; k++) { const q = marques[k]; if (q !== o && q.demandee && q.montree && !(q.cede && o.clair > 0) && Math.abs(x - q.x) < (o.l + q.l) / 2 + 2 && Math.abs(y - q.y) < (o.h + q.h) / 2 + 2) return false; }
     const loin = (ECART_CONTACT * camera.echelle) ** 2;
     return auContact(x, y, o.l, o.h, loin) >= loin;
   }
   // rien de ce qu'aucun signe ne couvre n'est entre la place (x, y) et ce que la marque nomme : une flèche ne montre pas ce qui est devant sa cible
   function degagee(o, x, y) {
-    const R = reserves.t, dx = o.ax - x, dy = o.ay - y;
+    const R = reserves.t;
     for (let k = 0; k < reserves.n; k++) {
-      const u = R[4 * k] - x, w = R[4 * k + 1] - y, l = R[4 * k + 2] / 2, h = R[4 * k + 3] / 2; if (Math.abs(u - dx) <= l && Math.abs(w - dy) <= h) continue;
-      const a = Math.abs(dx) < 1e-6 ? (Math.abs(u) < l ? 0 : 2) : (u - Math.sign(dx) * l) / dx, b = Math.abs(dy) < 1e-6 ? (Math.abs(w) < h ? 0 : 2) : (w - Math.sign(dy) * h) / dy;
-      const c = Math.abs(dx) < 1e-6 ? 1 : (u + Math.sign(dx) * l) / dx, d = Math.abs(dy) < 1e-6 ? 1 : (w + Math.sign(dy) * h) / dy; if (Math.max(0, a, b) <= Math.min(1, c, d)) return false;
+      // l'ovale que tient ce rectangle, ramené à un disque de rayon 1
+      const l = R[4 * k + 2] / 2, h = R[4 * k + 3] / 2, u = (x - R[4 * k]) / l, w = (y - R[4 * k + 1]) / h, U = (o.ax - R[4 * k]) / l, W = (o.ay - R[4 * k + 1]) / h;
+      if (Math.max(Math.abs(U), Math.abs(W)) > 1 && aCote(0, 0, u, w, U, W) < 1) return false;
     }
     return true;
   }
@@ -143,7 +144,7 @@ export function creerSignes() {
   function demander(genre, cle, nom, wx, wy, oy = 0) {
     let o = null, vide = null;
     for (let k = 0; k < marques.length && o === null; k++) { const q = marques[k]; if (q.cle === cle) o = q; else if (vide === null && q.cle === -1) vide = q; }
-    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.l = 0; }
+    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.cede = false; o.l = 0; }
     ecran(o.wx, o.wy, p); const x0 = p.x, y0 = p.y; ecran(wx, wy, p);
     if (o.tient && o.posee) { o.dx += x0 - p.x; o.dy += y0 - p.y; }
     o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.loin = 200; o.clair = 0; o.part = -1; o.ecrite = false; nSouhaits = 0;
@@ -157,7 +158,7 @@ export function creerSignes() {
     else {
       const tient = libre(o, o.ax + o.dx, o.ay + o.dy); let mieux = !tient;
       for (let k = 0; tient && !mieux && !o.fidele && k < nSouhaits && k < o.souhait; k++) mieux = vaut(o, k);
-      if (!mieux) o.depuis = -1; else if (o.depuis < 0 || o.depuis > tic) o.depuis = tic; else if (tic - o.depuis >= PATIENCE) ou = chercher(o);
+      if (!mieux) o.depuis = -1; else if (!tient && o.cede) ou = chercher(o); else if (o.depuis < 0 || o.depuis > tic) o.depuis = tic; else if (tic - o.depuis >= PATIENCE) ou = chercher(o);
     }
     if (ou >= 0) { o.dx = essai.x; o.dy = essai.y; o.souhait = ou; o.posee = true; o.depuis = -1; o.echelle = camera.echelle; }
     o.x = o.ax + o.dx; o.y = o.ay + o.dy; o.montree = o.posee && ou !== -2;
@@ -238,7 +239,7 @@ export function creerSignes() {
   }
   // une marque d'elle sans temps ni mot, à `ecart` px de ce qu'elle nomme : au-dessus, à droite, à gauche, au-dessous
   function marquer(o, couleur, ecart) {
-    o.azur = true; o.couleur = couleur; o.r = 8.5 * e; o.demi = o.large = demiPastille(o.r, true, -1, e); o.l = o.h = 2 * o.demi; o.vide = ecart;
+    o.azur = o.cede = true; o.couleur = couleur; o.r = 8.5 * e; o.demi = o.large = demiPastille(o.r, true, -1, e); o.l = o.h = 2 * o.demi; o.vide = ecart;
     const g = ecart + 3 + o.demi; souhaiter(0, -g); souhaiter(g, 0); souhaiter(-g, 0); souhaiter(0, g); o.pres = g + 5 * e; placer(o); retenir(o);
   }
   // son cœur, contre son anneau ; là où elle vient manger ; ce qui n'est plus relié à lui
