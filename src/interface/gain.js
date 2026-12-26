@@ -245,7 +245,7 @@ export function creerGain() {
     const n = a.n - b.n, m = a.m - b.m, sucre = a.net - m - (a.tresors - b.tresors), E = ETATS_GAIN;
     // (l'observateur et une carte prennent leur part juste après le bilan : ce pouls-ci ne la compte pas, le suivant la compte ; ces deux-là, on ne dit que ce que les cellules ont fait)
     if (a.frappe || b.frappe) return n < 0 ? etatGain(E.maigrit, n) : m > NEUTRE ? (n > 0 ? etatGain(E.grandit, n) : etatGain(E.epaissit)) : etatGain(m < -NEUTRE ? E.maigrit : E.tient);
-    if (a.s >= 1 && a.net > NEUTRE) return n > 0 ? etatGain(E.grandit, n) : sucre > NEUTRE && sucre > m ? etatGain(E.garde) : m > 0 ? etatGain(E.epaissit) : m < -NEUTRE ? etatGain(E.maigrit, Math.min(0, n)) : etatGain(E.tient);
+    if (a.s >= 1 && a.net > NEUTRE) return n > 0 ? etatGain(E.grandit, n) : sucre > NEUTRE && sucre > m ? etatGain(E.garde) : m > 0 ? etatGain(E.epaissit) : m < -NEUTRE || (n < 0 && m < 0) ? etatGain(E.maigrit, Math.min(0, n)) : etatGain(E.tient);
     if (a.s <= -1 && a.net < -NEUTRE) return n < 0 ? etatGain(E.maigrit, n) : sucre < -NEUTRE && sucre < m ? etatGain(E.puise) : etatGain(m < 0 ? E.maigrit : E.tient);
     return n > 0 && m > 0 ? etatGain(E.grandit, n) : n < 0 && m < 0 ? etatGain(E.maigrit, n) : etatGain(E.tient);
   }
