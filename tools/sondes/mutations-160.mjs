@@ -11,15 +11,15 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const CT = 'src/interface/controle.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js';
+const CT = 'src/interface/controle.js', OR = 'src/interface/ordres.js', RS = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', EJ = 'src/interface/ecran-j2.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js';
 const ordres = ['tests/ordres-155.test.mjs'], lame = ['tests/ordres-155.test.mjs', 'tests/textes-157.test.mjs'], feuille = ['tests/ordres-155.test.mjs', 'tests/controle.test.mjs'], attente = ['tests/ecran-s1f.test.mjs'], bande = ['tests/ecran-j2.test.mjs'];
 const victoire = ['tests/fin-contact-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  ['J1', 'une Poussée en route ne prend aucun jeton au compte de l\'écran (forme d\'avant)', CT, " || c.type === 'pousser' || (c.type", " || (c.type", ordres],
-  ['J2', 'une Morsure en route non plus', CT, "c.type === 'appeler' || c.type === 'mordre' ||", "c.type === 'appeler' ||", ordres],
-  ['J3', 'une coupe chez Azur en route non plus', CT, " || (c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR);", ';', ordres],
-  ['J4', 'une coupe de son corps en prend un', CT, "(c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR)", "c.type === 'couper'", ordres],
+  ['J1', 'une Poussée en route ne prend aucun jeton au compte de l\'écran (forme d\'avant)', OR, " || c.type === 'pousser' || (c.type", " || (c.type", ordres],
+  ['J2', 'une Morsure en route non plus', OR, "c.type === 'appeler' || c.type === 'mordre' ||", "c.type === 'appeler' ||", ordres],
+  ['J3', 'une coupe chez Azur en route non plus', OR, " || (c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR);", ';', ordres],
+  ['J4', 'une coupe de son corps en prend un', OR, "(c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR)", "c.type === 'couper'", ordres],
   ['J5', 'le jeton d\'une Poussée ne revient pas : l\'Appel ouvre la question', CT, "if (c.type === 'pousser') rendus++;", '', ordres],
   ['J6', 'celui d\'une Morsure ou d\'une coupe revient aussi', CT, "if (c.type === 'pousser') rendus++;", "if (c.type !== 'appeler') rendus++;", ordres],
   ['J7', 'la trame suivante ne remet pas le compte à elle', CT, 'ticVu = v.tic; enVol = 0; rendus = 0;', 'ticVu = v.tic;', ordres],
@@ -29,15 +29,15 @@ const MUTATIONS = [
   ['L2', 'la règle qui refuse laisse la Lame rangée', CT, '        rearmer(a1, raison);\n', '', lame],
   ['L3', 'tout refus d\'une coupe arme la Lame', CT, 'tracee && malPlacee(raison) && feuille', 'tracee && feuille', lame],
   ['L4', 'un [Trancher] refusé l\'arme aussi', CT, 'tracee = false; lancer(segmentCoupe(px, py, n[0], n[1], 0));', 'tracee = true; lancer(segmentCoupe(px, py, n[0], n[1], 0));', lame],
-  ['L5', 'la ligne dit la Lame armée sans lire son état', HU, 'texteCoupeRefusee(e.refus.raison, e.lame)', 'texteCoupeRefusee(e.refus.raison, true)', lame],
-  ['L6', 'la ligne ne dit plus qu\'elle est armée', RS, "${armee ? ` ${LAME_ARMEE}` : ''}", '', lame],
+  ['L5', 'la ligne dit la Lame armée sans lire son état', HU, 'texteCoupeRefusee(e.refus.raison, e.lame, ', 'texteCoupeRefusee(e.refus.raison, true, ', lame],
+  ['L6', 'la ligne ne dit plus qu\'elle est armée', RS, "return armee ? `${t}${/[.!]$/.test(t) ? '' : '.'} ${LAME_ARMEE}` : t; };", 'return t; };', lame],
   ['F1', '[Lever] laisse la feuille ouverte', CT, 'ouverte et vide, elle prenait le toucher suivant pour se fermer\n        feuille = null;', 'ouverte et vide, elle prenait le toucher suivant pour se fermer', feuille],
   ['P1', 'une épingle remplacée laisse dire « Aucun Appel »', HU, 'if (vue.jetons[JE_PREMIER + j * JE_LARGEUR + JE_X] >= 0) return 0;', ';', attente],
   ['P2', 'son décompte dit un jeton qui se libère', HU, 'if (vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0) return true;', '', attente],
   ['P3', 'tout jeton verrouillé se lit comme un Appel qui se pose', HU, 'vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0', 'vue.jetons[b + JE_FIN] === fin', attente],
   ['P4', 'un Appel qui attend ailleurs prend le décompte du premier jeton', HU, 'vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0', 'vue.jetons[b + JE_X] >= 0', attente],
   ['G1', 'la barre de Premier contact suit encore l\'avancement de la logique', HU, 'p.progres = vu ? Math.max(0, Math.min(1000, Math.round(1000 * V[VO_PRESSION] / pas))) | 0 : 0;', '', attente],
-  ['B1', '[Confirmer] est centré avec son texte (forme d\'avant)', EJ, 'align-items:center;justify-content:flex-end;background', 'align-items:center;justify-content:center;background', bande],
+  ['B1', '[Confirmer] est centré avec son texte (forme d\'avant)', EJ, 'align-content:center;justify-content:flex-end;background', 'align-content:center;justify-content:center;background', bande],
   ['B2', 'le texte de l\'aperçu ne prend que sa largeur', EJ, 'flex:1 1 0;min-width:0;text-align:right;white-space:pre-line', 'min-width:0;text-align:right;white-space:pre-line', bande],
   ['I1', 'la carte d\'un flocon ne voit pas Azur dessus (forme d\'avant)', HU, 'f.org = autreSur(vue, g);', 'f.org = 0;', attente],
   ['I2', 'le disque d\'un flocon est un carré', HU, ' || (x - gx) * (x - gx) + (y - gy) * (y - gy) > r * r', '', attente],

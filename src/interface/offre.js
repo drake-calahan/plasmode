@@ -2,22 +2,23 @@
 // L'offre lit le même refus que la commande : pour chaque décision d'une feuille qui peut être refusée, une fonction relit
 // dans la trame les conditions de la logique, dans leur ordre (poussee.js `pousser`, coupe.js `couperEtranger`, commandes.js
 // `remplacer`), et rend le code du refus (RAISONS), 0 si rien ne s'y oppose. La feuille (hud.js) grise alors le bouton et écrit
-// la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (le couloir d'une Morsure, deux
+// la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  BP_SEUL, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JOUEUR, PROPRIO_LIBRE, PROPRIO_MUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  PL_BOUT, PL_BRAS, PL_TRAIT, OR_DABORD, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES,
 } from './lecteur-trame.js';
-import { tenirAttire, tenirConvient } from './vue-ecran.js';
+import { passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
 import { corpsAtteint } from './selection.js';
+import { porteeMorsure } from './portee-morsure.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 
 /** Une décision qui n'a pas de sens sur cette cible : elle n'est pas offerte du tout. */
 export const JAMAIS = -1;
 /** (J2) La portée du segment de [Trancher] de part et d'autre de la puce, en cellules (de puce − 2·n à puce + 2·n). */
 export const DEMI_COUPE = 2;
-const PAS_DROITS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const POULS = 60;
 
 function ligneDe(vue, numero) {
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] === numero && numero !== VIDE) return r * EP_LARGEUR;
@@ -25,15 +26,17 @@ function ligneDe(vue, numero) {
 }
 
 // l'épingle de la ligne b attire-t-elle des veines ? (intention.js, `attire`) Ni une Morsure, ni un soin, ni celle qui tient le corps
-function attire(vue, b) {
-  const type = vue.epingles[b + EP_TYPE];
-  return type !== TYPE_MORSURE && type !== TYPES_EPINGLE.soin && !(type === TYPES_EPINGLE.tenir && !tenirAttire(vue, vue.epingles[b + EP_X], vue.epingles[b + EP_Y]));
-}
+const attire = (vue, b) => attireA(vue, vue.epingles[b + EP_TYPE], vue.epingles[b + EP_X], vue.epingles[b + EP_Y]);
+function attireA(vue, type, x, y) { return type !== TYPE_MORSURE && type !== TYPES_EPINGLE.soin && !(type === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)); }
+
+// un Relier dont le passage est ouvert et entier : il ne pousse plus rien
+function relierPlein(vue, b) { if (vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.relier) return false; const p = passageDe(vue, b / EP_LARGEUR); return p.ouvert && p.faites >= p.n; }
 
 /** [Poussée] vers l'épingle `numero`, au seuil de trésor `seuil` du lieu : JAMAIS sur une Morsure ou une épingle qui tient le corps. */
 export function refusPoussee(vue, numero, seuil = 5) {
   const b = ligneDe(vue, numero);
   if (b < 0 || !attire(vue, b)) return JAMAIS;
+  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;   // (165) la règle la prend, et ne pousse rien
   if (vue.jetons[JE_LIBRES] <= 0) return RAISONS.aucunJeton;
   for (let r = 0; r < PO_LIGNES; r++) if (vue.poussees[r * PO_LARGEUR + PO_ORG] === JOUEUR && vue.poussees[r * PO_LARGEUR + PO_FIN] > vue.tic) return RAISONS.verrou;
   let coeurs = 0, riche = 0;
@@ -54,13 +57,27 @@ export function pousseePossible(vue, seuil = 5) {
 /**
  * [D'abord] sur l'épingle `numero` : JAMAIS sur celle qui n'attire rien (intention.js, prioriserEpingle) ; (décision 163 e) refusé
  * quand elle est la seule à attirer : tout le corps y va déjà. Forme d'avant : offert, un ordre sans effet et sans un mot.
+ * (186 f) Refusé aussi sur un Relier ouvert et plein, comme la Poussée : rien n'y pousserait. Forme d'avant : offert.
+ * `autres` : les Appels en route (appelsEnRoute), que la trame ne montre pas encore (160 a, 161). Lu par le bouton de la feuille (hud.js),
+ * par F et les deux touchers (controle.js) et par la case de la barre (ordres.js) : tous disent la même chose (164 h).
  */
-export function refusDabord(vue, numero) {
+export function refusDabord(vue, numero, autres = 0) {
   const b = ligneDe(vue, numero);
   if (b < 0 || !attire(vue, b)) return JAMAIS;
+  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;
   let n = 0;
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && attire(vue, r * EP_LARGEUR)) n++;
-  return n > 1 ? 0 : REFUS_ECRAN.seul;
+  return n + autres > 1 ? 0 : REFUS_ECRAN.seul;
+}
+/**
+ * Les Appels en route que la trame ne montre pas en épingle : ceux qu'un jeton sous verrou attend (champ 10), et, dans `attendus`
+ * (controle.js), ceux qui viennent d'être donnés, sauf celui qui prend la place d'une épingle, que la trame compte encore.
+ */
+export function appelsEnRoute(vue, attendus) {
+  let n = 0;
+  for (let j = 0; j < JE_LIGNES; j++) { const b = JE_PREMIER + j * JE_LARGEUR; if (vue.jetons[b + JE_X] >= 0 && attireA(vue, vue.jetons[b + JE_TYPE], vue.jetons[b + JE_X], vue.jetons[b + JE_Y])) n++; }
+  if (Array.isArray(attendus)) for (let k = 0; k < attendus.length; k++) { const a = attendus[k]; if (a.genre === 'appel' && a.remplace === undefined && !(a.tenir === true && !tenirAttire(vue, a.x, a.y))) n++; }
+  return n;
 }
 
 /** (Poussée, poussee.js, POUSSEE.quantite) Ce qu'elle prend au plus. Une carte de l'acte II le porte à 60 : la trame ne le dit pas. */
@@ -88,10 +105,16 @@ export function coutDePoussee(vue, numero) {
   return { s: Math.round(Math.min(POUSSEE_MAX, t)), tout: t <= POUSSEE_MAX };
 }
 
+/** L'épingle qui passe « d'abord » (champ 50, OR_DABORD), par son numéro ; 0 sans elle. La commande la lui ôte (docs/v2/s1/SPEC.md § 2.2). */
+export function epinglePremiere(vue) {
+  if (vue.ordres !== undefined) for (let r = 0; r < EP_LIGNES; r++) if (vue.ordres[r * OR_LARGEUR + OR_DABORD] === 1 && vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE) return vue.epingles[r * EP_LARGEUR + EP_NUMERO];
+  return 0;
+}
+
 /** [Tenir] sur l'épingle `numero` : JAMAIS sur une Morsure ou une épingle Tenir ; sinon sa cible doit convenir. */
 export function refusTenir(vue, numero) {
   const b = ligneDe(vue, numero);
-  if (b < 0 || vue.epingles[b + EP_TYPE] === TYPE_MORSURE || vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.tenir) return JAMAIS;
+  if (b < 0 || vue.epingles[b + EP_TYPE] === TYPE_MORSURE || vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.tenir || vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.relier) return JAMAIS;
   return tenirConvient(vue, vue.epingles[b + EP_X], vue.epingles[b + EP_Y]) ? 0 : RAISONS.ordreInvalide;
 }
 
@@ -135,45 +158,39 @@ export function segmentCoupe(px, py, nx, ny, cible) {
 }
 
 /**
- * Une coupe chez une rivale : le trait passe dans ton territoire (champ 20) ou à 2 cellules de ton corps, puis un jeton libre
- * (décision 157 g ; avant : un de ses bouts). Une Morsure posée ouvre aussi son couloir, que la trame ne porte pas : le lieu n'est alors pas jugé ici, l'aperçu le dira.
+ * Une coupe chez une rivale : le trait passe là où ta Lame porte (champ 53), puis un jeton libre. (Décision 172 c, point 2) La trame dit où, par le
+ * juge même de la commande (coupe.js, caseAcceptee), couloirs de Morsure compris : l'écran ne relit plus la règle, il la lit. Formes d'avant : une
+ * copie de sa mesure sur les cellules (décision 157 g), et rien de jugé dès qu'une Morsure était posée : son couloir ne passait pas par la trame.
+ * Hors de cette zone, mais le long du bras qu'une Morsure posée va tracer : REFUS_ECRAN.pasPrise et les secondes qui l'en séparent.
  */
 export function refusCoupe(vue, c) {
   if (!(c.cible > 0) || c.cible === JOUEUR) return 0;
-  if (!traitChezToi(vue, c) && !morsurePosee(vue)) return RAISONS.horsTerritoire;
+  if (!surLeTrait(vue, c, (i, bout) => (vue.porteeLame[i] & (bout ? PL_BOUT : PL_TRAIT)) !== 0)) return pasEncorePrise(vue, c) || RAISONS.horsTerritoire;
   return vue.jetons[JE_LIBRES] <= 0 ? RAISONS.aucunJeton : 0;
 }
-function morsurePosee(vue) {
-  for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPE_MORSURE) return true;
-  return false;
-}
-// les cases du trait, d'un bout à l'autre, par demi-pas, comme la commande les lit (coupe.js, acceptee) ; ses deux bouts dans un
-// lieu d'avant la pousse choisie (champ 49, BP_SEUL à 0)
-function traitChezToi(vue, c) {
+// une case du trait suffit-elle ? D'un bout à l'autre, par demi-pas, comme la commande les lit (coupe.js, acceptee)
+function surLeTrait(vue, c, suffit) {
   const n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(c.x1 - c.x0), Math.abs(c.y1 - c.y0))));
-  const tout = vue.budget !== undefined && vue.budget[BP_SEUL] > 0, pas = tout ? 1 : n;
-  for (let s = 0; s <= n; s += pas) if (pointChezToi(vue, c.x0 + (c.x1 - c.x0) * s / n, c.y0 + (c.y1 - c.y0) * s / n, s === 0 || s === n)) return true;
-  return false;
-}
-// le point (x, y) est dans le territoire du joueur, ou à 2 cellules d'une des siennes (COUPE.acceptation, 10), comme la commande la mesure (coupe.js,
-// chercherBorne : 5 par pas droit, 7 en diagonale) : les murs et les cellules d'une autre bloquent, et leur coin ferme la diagonale.
-// Forme d'avant : à vol d'oiseau, un bout derrière le mur de la brèche passait, et la commande le refusait. À 2 cellules, seuls un
-// pas droit, une diagonale ou deux pas droits tiennent dans la portée. Un mur entre les deux bouts du trait n'est pas lu ; un bout posé
-// sur un mur l'est, comme par la commande (le trait qui barre une brèche va d'un mur à l'autre).
-function pointChezToi(vue, x, y, bout) {
-  const cx = Math.round(x), cy = Math.round(y), W = vue.W;
-  if (!(cx >= 0 && cy >= 0 && cx < W && cy < vue.H)) return false;
-  if (vue.territoire[cy * W + cx] === JOUEUR || vue.proprio[cy * W + cx] === JOUEUR) return true;
-  if (!bout && vue.proprio[cy * W + cx] === PROPRIO_MUR) return false;
-  const en = (i, j) => (i >= 0 && j >= 0 && i < W && j < vue.H ? vue.proprio[j * W + i] : PROPRIO_MUR);
-  const passe = q => q === PROPRIO_LIBRE || q === JOUEUR;
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    if (i === 0 && j === 0) continue;
-    const q = en(cx + i, cy + j);
-    if (i !== 0 && j !== 0) { if (q === JOUEUR && passe(en(cx + i, cy)) && passe(en(cx, cy + j))) return true; continue; }
-    if (q === JOUEUR) return true;
-    if (q !== PROPRIO_LIBRE) continue;
-    for (const [a, b] of PAS_DROITS) if (en(cx + i + a, cy + j + b) === JOUEUR) return true;
+  for (let s = 0; s <= n; s++) {
+    const x = Math.round(c.x0 + (c.x1 - c.x0) * s / n), y = Math.round(c.y0 + (c.y1 - c.y0) * s / n);
+    if (x >= 0 && y >= 0 && x < vue.W && y < vue.H && suffit(y * vue.W + x, s === 0 || s === n)) return true;
   }
   return false;
+}
+/** Une Morsure du joueur a-t-elle pris : son bras s'ouvre-t-il à la Lame à cet instant (champ 53) ? */
+export function brasDeMorsure(vue) {
+  for (let i = 0; i < vue.N; i++) if ((vue.porteeLame[i] & PL_BRAS) !== 0) return true;
+  return false;
+}
+// (décision 172 c, point 2) Une Morsure trace son bras à la fin du pouls (tic ≡ 59, intention.js, entretenirMorsures) ; sa cible en est toujours. Une
+// Morsure posée dont la cible n'y est pas encore n'a pas pris : si le trait passe par le bras qu'elle va tracer (portee-morsure.js), le refus dit
+// dans combien de secondes. 0 sinon.
+function pasEncorePrise(vue, c) {
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR, E = vue.epingles, x = E[b + EP_X], y = E[b + EP_Y];
+    if (E[b + EP_NUMERO] === VIDE || E[b + EP_TYPE] !== TYPE_MORSURE || (vue.porteeLame[y * vue.W + x] & PL_BRAS) !== 0) continue;
+    const R = porteeMorsure(vue, c.cible, x, y);
+    if (surLeTrait(vue, c, i => R.couloir[i] === R.marque)) return REFUS_ECRAN.pasPrise + Math.ceil((POULS - vue.tic % POULS - 1 || POULS) / 10);
+  }
+  return 0;
 }

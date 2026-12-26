@@ -118,14 +118,17 @@ test('163 (a) : au bord d\'un flocon qu\'Azur borde, la cellule sous le doigt es
   }
 });
 
+// (refondu à S1-2c3, décision 172 b, 1) une cellule à toi au milieu d'Azur : le ruban dit toujours Appel, et l'écran demande (sa feuille, l'Appel d'abord) ;
+// forme d'avant : `assert.deepEqual([r.g.ruban, effet(r.g)], ['appel', 'appel'])` là, et `effet(r.g) === 'appel'` sur ton cœur
 test('163 (a) : une épingle, ton cœur et une cellule à toi plus proche passent avant elle ; sans la Morsure ouverte, le glisser reste un Appel ; aucune rivale, rien ne change', () => {
   const voir = (o, [x, y], extra = {}) => { const b = doigt(monde(o), extra), p = b.ecran(x, y); return { g: b.glisser(b.ecran(55, 52), p), t: b.toucher(p) }; };
   let r = voir({ epingles: [{ numero: 3, x: 76, y: 38, t0: 100 }] }, [76, 38]);
   assert.deepEqual([r.g.ruban, effet(r.g), effet(r.t)], ['appel', 'appel', 'epingle']);
+  const demande = g => { assert.deepEqual([g.ruban, effet(g), g.soumis], ['appel', 'azur', []]); assert.ok(/^appel/.test(g.hud().feuille.decisions[0].nom)); };
   r = voir({ corps: [...CORPS, [76, 38]] }, [76, 38]);
-  assert.deepEqual([r.g.ruban, effet(r.g)], ['appel', 'appel']); assert.notEqual(effet(r.t), 'azur');
+  demande(r.g); assert.notEqual(effet(r.t), 'azur');
   r = voir({ corps: [...CORPS, [76, 38]], coeurs: [{ x: 76, y: 38 }] }, [76, 38.4]);
-  assert.equal(effet(r.t), 'coeur'); assert.equal(effet(r.g), 'appel');
+  assert.equal(effet(r.t), 'coeur'); demande(r.g);
   // la cellule d'Azur plus proche que la tienne : elle
   r = voir({ corps: [...CORPS, [76, 36]] }, [76, 38.6]);
   assert.deepEqual([r.g.ruban, effet(r.g), effet(r.t)], ['morsure', 'morsure', 'azur']);

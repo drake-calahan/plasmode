@@ -181,12 +181,13 @@ test('décision 68 (c) du J3 : lampe.debut et lampe.gagne au texte de la décisi
 // a pris le relais. », aparté, dans les trois lieux du carnet de l'acte I, au relevé du lexique » : pour chaque lieu, la ligne
 // `${lieu}.succession` trouvée, « A.texteLigne(l, GRANDEURS) === 'Un autre cœur a pris le relais.' », « l.voix === 'aparte' », sans
 // structure ni grandeur, conforme au lexique ; trois lignes en tout.)
+// (Décision 186 e : les côtés se disent comme on les voit. Forme d'avant : « Ton cœur de l'est… Celui de l'ouest », « du sud », « du nord ».)
 test('décision 74 (b) du J3, refondue par S1 § 3.4 : la ligne du relais nomme le cœur mort et celui qui le relaie, dans les quatre directions, au relevé du lexique', () => {
   for (const [dx, dy, faim, texte] of [
-    [30, 2, true, 'Ton cœur de l\'est est mort de faim ici. Celui de l\'ouest prend le relais.'],
-    [-30, 2, false, 'Ton cœur de l\'ouest est mort ici. Celui de l\'est prend le relais.'],
-    [2, 30, false, 'Ton cœur du sud est mort ici. Celui du nord prend le relais.'],
-    [2, -30, true, 'Ton cœur du nord est mort de faim ici. Celui du sud prend le relais.'],
+    [30, 2, true, 'Ton cœur de droite est mort de faim ici. Celui de gauche prend le relais.'],
+    [-30, 2, false, 'Ton cœur de gauche est mort ici. Celui de droite prend le relais.'],
+    [2, 30, false, 'Ton cœur du bas est mort ici. Celui du haut prend le relais.'],
+    [2, -30, true, 'Ton cœur du haut est mort de faim ici. Celui du bas prend le relais.'],
   ]) {
     assert.equal(ligneRelais(dx, dy, faim), texte);
     conforme(texte, { carnet: true });

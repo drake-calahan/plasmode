@@ -40,6 +40,7 @@ import { installerBilans, faireBilans } from './bilan.js';
 import { installerStructures } from './structures/index.js';
 import { etapeObjectifs } from './lieux/regle.js';
 import { installerAppels } from './appels.js';
+import { suivreOdeurs } from './odeur.js';
 import { installerContacts, etapeContacts, demandeContact, arbitrageNaissance } from './contact.js';
 import { calculerTerritoire, installerTerritoire, pointsTerritoire, facteurTerritoire } from './territoire.js';
 import { humeurFinDePouls } from './humeur.js';
@@ -154,6 +155,8 @@ export function installerRegles(monde, options = {}) {
   // (J3-22, lot R4 : dans un lieu qui a un Phage, ses morts sont marquées en phase 1, après le relevé, et meurent en
   // phase 2, après les morts de maigreur ; rivales/phage.js. Rien ailleurs)
   etape(monde, 'enterrer', enterrerDuTic);
+  // (décision 161 k du J3, tâche S1-2c3) les Appels du joueur posés sur une odeur suivent les flocons révélés par les naissances du tic
+  etape(monde, 'odeurs', suivreOdeurs);
   // la migration de faim ne fait un pas qu'aux tics ≡ 59 (mod 60), mais son choix est calculé à chaque tic (coeur.js)
   etape(monde, 'coeurs', etapeCoeurs);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });

@@ -35,7 +35,10 @@ const ANNEXE = {
     'Semer', 'Réflexe', 'SI', 'ALORS', 'Écrire', 'Route', 'Charger', 'Décharger', 'Corps actif', 'Échelle',
     'Exprimer', 'Ambition', 'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer',
     'Continuer', 'Rejouer', 'Choisir', 'Refaire',
-    'Tenir'],   // Tenir : sprint S1 (docs/v2/s1/SPEC.md § 2.7 et § 3.2 ; décision 151 a), à la fin de sa famille ; forme d'avant : sans lui
+    'Tenir',   // Tenir : sprint S1 (docs/v2/s1/SPEC.md § 2.7 et § 3.2 ; décision 151 a), à la fin de sa famille ; forme d'avant : sans lui
+    'Envoyer', 'Annuler',   // les boutons de la Route : décision 161 (j) du J3, tâche S1-2c1, de même ; forme d'avant : sans eux
+    // les mots de la barre d'ordres : décision 164 (h) du J3, tâche S1-2c2, de même ; forme d'avant : sans eux
+    'Ordres', 'D\'abord', 'Prendre', 'Explorer', 'Servir d\'abord', 'Tenir ce bras', 'Tenir ce flocon', 'Rien à tenir ici', 'Passage ouvert'],
   'Actes propres à un lieu': ['Dévorer', 'Épargner', 'Tribut', 'Pacte', 'Fusionner', 'Amputation', 'Prise',
     'Détourner une piste', 'Partage'],
   'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],
@@ -44,7 +47,8 @@ const ANNEXE = {
   'Feuille du bas et carte de lecture': ['Vu', 'Pourquoi', 'Décision', 'Branche', 'biomasse', 'concentration',
     'Stock', 'calibre', 'débit', 'reste', 'U', 'maturité'],
   'Écrans': ['carte de titre', 'carte de fin', 'planche datée', 'carte de lecture', 'pioche', 'carnet', 'Jour',
-    'aparté', 'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille', 'Acte I', 'Acte II'],
+    'aparté', 'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille', 'Acte I', 'Acte II',
+    'jalon'],   // l'épingle de passage d'une Route : décision 164 (h) du J3, tâche S1-2c2 ; forme d'avant : sans lui
   'Crans et réglages': ['Calme', 'Franc', 'Fort', 'Curiosité', 'Curiosité 0', 'Curiosité 1', 'Curiosité 2', 'Garde',
     'Garde Forte', 'Garde Moyenne', 'Garde Faible', 'Forte', 'Moyenne', 'Faible', 'Retenue', 'Retenue Cueillir',
     'Retenue Récolter', 'Retenue Piller', 'Cueillir', 'Récolter', 'Piller', 'Phase des relais'],
@@ -141,7 +145,9 @@ test('décision 59 du J3 : les termes arrêtés sont dans leur famille, et aucun
     'Allèles': ['Arborescence', 'Trésor gonflé', 'Symbiose'] };
   for (const [famille, termes] of Object.entries(dans)) for (const t of termes) assert.ok(LEXIQUE[famille].includes(t), `${t} dans ${famille}`);
   for (const t of ['germe', 'site', 'vocation', 'maturité']) assert.ok(!LEXIQUE.Structures.includes(t), `${t} n'est pas une structure du réseau`);
-  for (const t of ['Photosynthèse', 'Lenteur', 'Essaimage', 'Paroi commune', 'Canalisation', 'Prendre']) assert.ok(!TERMES.includes(t), `${t} n'entre pas (décision 59)`);
+  // (refondu à la tâche S1-2c2, décision 164 h du J3 : « Prendre » est aujourd'hui une case de la barre d'ordres ; forme d'avant : la
+  // liste finissait par « 'Prendre' »)
+  for (const t of ['Photosynthèse', 'Lenteur', 'Essaimage', 'Paroi commune', 'Canalisation']) assert.ok(!TERMES.includes(t), `${t} n'entre pas (décision 59)`);
   // « site » et « vocation » entrent au lexique et restent interdits à la voix du carnet
   for (const t of ['site', 'vocation']) assert.ok(INTERDITS_CARNET.includes(t));
 });

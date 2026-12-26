@@ -160,7 +160,8 @@ test('U1e (c) Le détour : chaque cran du Pouls dit ce qu\'il fait et ce qu\'il 
   (function chercher(e) { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-nom') === 'cran') crans.push(c); chercher(c); } })(document.body);
   assert.equal(crans.length, 3);
   crans.forEach((b, k) => {
-    const enfants = b.children.map(c => [c.className, c.textContent]);
+    // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `c.textContent` tel quel)
+    const enfants = b.children.map(c => [c.className, c.textContent.replaceAll('\u00a0', ' ')]);
     const attendu = [['nom', R.crans[k].nom], ['detail', R.crans[k].detail], ['effet', R.crans[k].effet]];
     if (R.crans[k].courant) attendu.push(['etat', 'en cours']);
     assert.deepEqual(enfants, attendu, `cran ${k}`);

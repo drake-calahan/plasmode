@@ -71,7 +71,8 @@ test('163 (g) : l\'étiquette et la ligne du carnet disent l\'usure et nomment l
   assert.equal(ligneRupture(7, 2), 'Rompu ici : usé au contact d\'Azur. Ce qui est au-delà n\'est plus relié à ton cœur.');
   assert.equal(etiquetteRupture(5, 2), 'Rompu ici : Morsure');
   // à l'écran : la rivale est celle qui touche la cellule morte
-  const corps = [...goutte(52, 52), ...segment(55, 52, 59, 52)], azur = [...segment(60, 53, 66, 53)].map(([x, y]) => [x, y, 2]);
+  // (refondu, décision 190 e : « Rompu ici » ne se dit que d'une rupture qui sépare au moins cinq cellules ; forme d'avant : rien derrière la cellule morte)
+  const corps = [...goutte(52, 52), ...segment(55, 52, 59, 52), ...segment(61, 52, 66, 52), ...segment(61, 40, 65, 40)], azur = [...segment(60, 53, 66, 53)].map(([x, y]) => [x, y, 2]);
   const lire = (tic, evenements = [], etrangers = azur) => creerLecteur().lire(trameEveil({ corps, etrangers, epingles: [], tic, evenements, j2: codeAzur(corps.length, etrangers.length) }));
   const v0 = lire(300), r = creerRessenti();
   r.trame(v0);

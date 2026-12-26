@@ -168,10 +168,12 @@ test('U1-11 : le DOM — la feuille porte data-cartes, son entête (titre, Temps
   assert.ok(entete && visible(entete), 'l\'entête des cartes');
   assert.equal(role(entete, 'feuille-titre').textContent, 'Azur est à ta merci · 0:18');
   const arret = role(entete, 'feuille-arret');
-  assert.ok(visible(arret)); assert.equal(arret.textContent, 'Temps arrêté : choisis');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
+  assert.ok(visible(arret)); assert.equal(arret.textContent, 'Temps arrêté\u00a0: choisis');
   const cartes = chercher(feuille, e => e.tagName === 'BUTTON' && ['devorer', 'epargner'].includes(e.getAttribute('data-nom')));
   assert.deepEqual(cartes.map(b => b.getAttribute('data-nom')), ['devorer', 'epargner']);
-  const effet = b => chercher(b, e => e.getAttribute && e.getAttribute('data-role') === 'apercu')[0]?.textContent;
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `textContent` tel quel)
+  const effet = b => chercher(b, e => e.getAttribute && e.getAttribute('data-role') === 'apercu')[0]?.textContent.replaceAll('\u00a0', ' ');
   assert.equal(effet(cartes[0]), DEVORER);
   assert.equal(effet(cartes[1]), EPARGNER);
   cartes[0].declencher('click'); cartes[1].declencher('click');

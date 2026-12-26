@@ -19,9 +19,11 @@ const panneau = (v, [l, h] = [1400, 966]) => {
   return { ...b.panneau, pastilles: { ...b.panneau.pastilles }, abrege: [...b.objectif] };
 };
 
-test('155 g : Le détour entier (Scripté, graine 1) : après le premier prélèvement, « Un coup de scalpel » ; après le second, « Reste relié », un décompte jusqu\'à la fin du lieu et une barre qui avance', () => {
+test('155 g : Le détour entier (Scripté, graine 2) : après le premier prélèvement, « Un coup de scalpel » ; après le second, « Reste relié », un décompte jusqu\'à la fin du lieu et une barre qui avance', () => {
   const lecteur = creerLecteur(), carnet = creerCarnetActe1({ lieu: 'detour' }), dites = new Set(), P = new Map();
-  jouerScripte('detour', { graine: 1, suivre: partie => {
+  // (refondu à la tâche S1-2c3 : la graine 1 avant ; depuis la décision 161 k le second prélèvement y rompt le flocon riche, que le Scripté relie
+  // en 45 s : « Relie-le », puis « Reste relié »)
+  jouerScripte('detour', { graine: 2, suivre: partie => {
     const prise = prendreTrame(partie); if (prise === null) return;
     const v = lecteur.lire(prise.buffer);
     carnet.trame(v, v.tic / 10, { notions: ['appel', 'poussee'] }); const l = carnet.ligne(); if (l !== null) dites.add(l.texte);

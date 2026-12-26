@@ -1,10 +1,10 @@
 {
  "eveil": {
-  "decision": "décision 155 c et f du J3 (sprint S1, corrections de S1-1 : coeurFixe 1 à l'Éveil, au Détour et à La lampe ; une part déliée ne vaut plus le corps du joueur ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "753e1e2",
+  "decision": "décision 158 b et c du J3 (sprint S1, lot S1-2 : notion route au plan des lieux et donnée ordres ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "d45439b",
   "run": null,
   "releves": [
-   "docs/v2/s1/releves/155-j2-38-eveil.jsonl"
+   "docs/v2/s1/releves/s2a1-j2-38-eveil.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -13,11 +13,11 @@
   "seuil": "gagnée"
  },
  "detour": {
-  "decision": "décision 155 c et f du J3 (sprint S1, corrections de S1-1 : coeurFixe 1 à l'Éveil, au Détour et à La lampe ; une part déliée ne vaut plus le corps du joueur ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "753e1e2",
-  "run": null,
+  "decision": "décisions 158 b et d du J3 (sprint S1, tâche S1-2a2 : l'aide et l'ordre Relier ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "5cfc20ab",
+  "run": 51599532760,
   "releves": [
-   "docs/v2/s1/releves/155-j2-38-detour.jsonl"
+   "docs/v2/s1/releves/s2a2-j2-38-detour.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -26,11 +26,11 @@
   "seuil": "gagnée au tic 6 290"
  },
  "contact": {
-  "decision": "décision 162 du J3 et ses deux amendements (sprint S1 : Azur suit ses vivres, conduite 1 ; le siège compté à son cœur ; trois façons de la battre ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "7187b670",
-  "run": null,
+  "decision": "décisions 158 b, d et e du J3 (sprint S1, tâche S1-2a2 : les aides Relier et Déplacer le cœur, l'ordre Relier ; le Scripté sait déplacer son cœur, et laisse marcher un cœur qui marche déjà seul ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "2068d6b1",
+  "run": 51622393562,
   "releves": [
-   "docs/v2/s1/releves/162-j2-38-contact.jsonl"
+   "docs/v2/s1/releves/s2a2-j2-38-contact.jsonl"
   ],
   "j238": {
    "parties": 10,
@@ -39,11 +39,11 @@
   "seuil": "gagnée avant 6 000"
  },
  "lampe": {
-  "decision": "décision 155 c et f du J3 (sprint S1, corrections de S1-1 : coeurFixe 1 à l'Éveil, au Détour et à La lampe ; une part déliée ne vaut plus le corps du joueur ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "753e1e2",
-  "run": null,
+  "decision": "décisions 158 b, d et e du J3 (sprint S1, tâche S1-2a2 : les aides Relier et Déplacer le cœur, l'ordre Relier ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "5cfc20ab",
+  "run": 51599532760,
   "releves": [
-   "docs/v2/s1/releves/155-j2-38-lampe.jsonl"
+   "docs/v2/s1/releves/s2a2-j2-38-lampe.jsonl"
   ],
   "j238": {
    "parties": 10,

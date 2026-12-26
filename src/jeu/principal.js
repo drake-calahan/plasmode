@@ -43,6 +43,7 @@ import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE 
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
 import { creerRencontres, redite } from '../interface/rencontres.js';
+import { creerPropositions } from '../interface/propositions.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
 import { creerLecteur, PROPRIO_MUR, VIDE, BP_STOCK_P, EP_LIGNES, EP_LARGEUR, ST_LIGNES, ST_LARGEUR, ST_NUMERO, ST_X, ST_Y } from '../interface/lecteur-trame.js';
 import { creerAdaptateur } from '../peau/adaptateur.js';
@@ -50,11 +51,13 @@ import { masqueMurs } from '../peau/murs.js';
 import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } from '../interface/camera.js';
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
-import { creerHud, modeleHud, creerEmergences, placeLigneLibre } from '../interface/hud.js';
-import { creerLentilles, etiquettesScene, zonesMenace, rectanglesToile } from '../interface/lentilles.js';
+import { casesBarre, ordreEnCours } from '../interface/ordres.js';
+import { creerHud, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesOuvertes } from '../interface/hud.js';
+import { creerLentilles, etiquettesScene, zonesMenace, placesDatees, rectanglesToile } from '../interface/lentilles.js';
+import { creerRaccourcis } from '../interface/raccourcis.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
-import { creerEcranJ2 } from '../interface/ecran-j2.js';
+import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
@@ -300,7 +303,11 @@ async function demarrer() {
   // (I8) une caméra du J2 à la page du J2 : les paliers du portrait (§ 5.7)
   const camera = creerCamera({ largeur: W, hauteur: H, j2: J2 });
   const horloge = creerHorloge({ dt: 0.1, ticsMax: 2 });
+  // (S1-2c1, décision 161 a) les places de la barre d'ordres, gardées du chargement du lieu à sa fin ; [] à l'Éveil
+  const barre = casesBarre(notions);
   const controle = creerControle({
+    ...(barre.length > 0 ? { hauteurFeuille: () => d.hauteur - d.places.feuille.y } : null),   // (S1-2c1) la barre sous la feuille compte avec elle
+    coeurFixe: lieu.coeurFixe === 1,   // (190 h) toucher un cœur que rien ne déplace le dit
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande
     camera,
     // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte
@@ -331,12 +338,20 @@ async function demarrer() {
   // (lot U1c du J3, U1-9) les bulles de première rencontre de la campagne, à l'acte I (J2 hors acte II) : la liste des vues
   // relue de l'enregistrement, réécrite à chaque bulle qui vient (une bulle vue reste vue après rechargement)
   const rencontres = regles.rencontres ? creerRencontres({ vues: enreg.rencontres(), lieu: LIEUX_CAMPAGNE[rangJ2], notions, seuilPoussee: seuilPoussee(lieu) }) : null;
-  let rencontresNotees = rencontres ? rencontres.vues() : 0;
+  // (S1-2c3, décisions 161 h et 168 e) et les propositions de l'écran, une fois par cause dans ce lieu (la même mémoire) ; au plus un message à
+  // la fois : qui passe devant est écrit en tête de propositions.js. Le contexte est repris d'une image à l'autre. (Décision 186 f) Au portrait
+  // comme en paysage, une bulle de première rencontre se voit, et la proposition l'attend.
+  const lieuJoue = LIEUX_CAMPAGNE[rangJ2], propositions = creerPropositions({ notions: rencontres ? notions : null, vues: rencontres ? enreg.propositions(lieuJoue) : 0 });
+  const contexte = { etat: null, rencontre: false, carte: false };
+  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; return contexte; };
+  let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues();
   function lireRencontres() {
     if (rencontres === null) return;
-    rencontres.trame(vue, temps, controle.etat());
-    const v = rencontres.vues();
+    rencontres.trame(vue, temps, controle.etat(), ressenti.modele.arrets);
+    propositions.trame(vue, temps, contexteEcran());
+    const v = rencontres.vues(), p = propositions.vues();
     if (v !== rencontresNotees) { rencontresNotees = v; enreg.noterRencontres(v); }
+    if (p !== propositionsNotees) { propositionsNotees = p; enreg.noterPropositions(lieuJoue, p); }
   }
   let enJeu = BANC && !CARTES, finMontree = false;
   const hud = creerHud({
@@ -344,7 +359,7 @@ async function demarrer() {
     commencer: () => { hud.cacher(); commencer(); },
     continuer: async () => { hud.cacher(); const R = await reprise(); if (R) remplacer(R); commencer(); },
     rejouer: () => { try { sessionStorage.setItem('plasmode.v2.rejouer', '1'); } catch { /* rien */ } enreg.effacer(); location.reload(); },
-    fermerBulle: () => { if (rencontres) rencontres.fermer(); },
+    fermerBulle: () => { if (propositions.proposition() !== null) propositions.fermer(); else if (rencontres) rencontres.fermer(); },
   });
   // (J2) window.__v2.fantome, pioche, campagne, observer (page.js)
   const crochets = J2 ? crochetsBanc({
@@ -353,7 +368,7 @@ async function demarrer() {
   }) : null;
   // (J2) l'écran du J2 : places neuves, cartes de la campagne ; ses actions passent par la séance
   const ecranJ2 = J2 ? creerEcranJ2({
-    document, hud: hud.racine, controle,
+    document, hud: hud.racine, controle, coeurFixe: lieu.coeurFixe === 1,
     actions: {
       // (décision 159 a) une nouvelle version du site qui se charge est attendue avant de jouer (mise-a-jour.js)
       commencer: async () => { if (!(await maj.avantDeJouer())) return; ecranJ2.cacher(); seance.commencer(); commencer(); },
@@ -367,6 +382,7 @@ async function demarrer() {
       fantomeCarte: fantomeCarteDe(controle, seance),
       annulerFantomeCarte: () => seance.annulerFantomeCarte(),
       progression: () => (vue && vue.pioche ? progressionVue() : 0),
+      raccourcis: creerRaccourcis({ controle }),   // (S1-2c2, 164 h) les raccourcis d'une lettre, coupés ou non, à la page des gestes
     },
   }) : null;
   const progressionVue = () => { const H = crochets ? crochets.pioche() : null; return H ? H.progression : 0; };
@@ -375,8 +391,8 @@ async function demarrer() {
   function disposer() {
     const w = Math.max(1, racine.clientWidth || innerWidth), h = Math.max(1, racine.clientHeight || innerHeight);
     // (lot U1a, U1-2) la disposition u1 (panneaux Objectif et Menace en haut à gauche) à l'acte I ; l'acte II garde la sienne
-    d = hud.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1 });
-    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1, rang: rangJ2 });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
+    d = hud.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1, barre, carnetPage: carnetMontre(rangJ2) });
+    if (ecranJ2 && notions) d = ecranJ2.disposer(w, h, { u1: U1, portraitU1: regles.portraitU1, rang: rangJ2, barre });   // (J2) les places du J2 (la feuille du portrait sous les boutons)
     else if (ecranJ2) ecranJ2.placerRefus(d, w);   // (lot S1-1d) à l'Éveil, la réponse d'un geste raté a sa place aussi
     redimensionner(camera, w, h, d.marges);
     return { w, h };
@@ -587,12 +603,14 @@ async function demarrer() {
   let ligneVue = null;
   function ecran(forcer, ts) {
     // (S1-1d, § 3.5) la bulle montrée dit déjà ce conseil : la ligne se tait à l'écran, et reste au carnet
-    const dite = carnet.ligne(), bulleVue = rencontres ? rencontres.bulle() : null, ligne = redite(bulleVue, dite) ? null : dite;
+    // (S1-2c1, 161 i) un ordre armé fait taire la ligne du carnet, dont l'aide prend la place, et la bulle de première rencontre
+    const etat = controle.etat(), vise = ordreEnCours(etat), dite = vise ? null : carnet.ligne(), bulleVue = rencontres && !vise ? propositions.proposition() ?? rencontres.bulle() : null;
+    const propose = propositions.proposition() !== null, ligne = propose || redite(bulleVue, dite) ? null : dite;
     const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
-    cleNeuve[12] = rencontres ? rencontres.version() : 0;   // (U1-9) une bulle qui vient ou s'en va
+    cleNeuve[12] = rencontres ? rencontres.version() + 65536 * propositions.version() : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition
     // (corrections de S1-1f, m6) et un panneau dont la taille mesurée change sous une bulle (ecran-j2.js) : la bulle le quitte
     let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
     for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
@@ -600,7 +618,7 @@ async function demarrer() {
     cle.set(cleNeuve); ligneVue = ligne;
     // (les entrées de la surcouche et du HUD sont reprises d'un redessin à l'autre, comme le modèle : un redessin n'alloue
     // rien, arbitrage du 08/12, J1-21)
-    const etat = controle.etat(), actives = emergences.actives(vue, temps, ligne, etat.pause);
+    const actives = emergences.actives(vue, temps, ligne, etat.pause);
     vitesseEcran.choisie = choisie; vitesseEcran.effective = ecartAffiche(choisie, effective) ? effective : null;
     entreeLentilles.largeur = camera.largeurEcran; entreeLentilles.hauteur = camera.hauteurEcran; entreeLentilles.emergences = actives;
     entreeLentilles.echelle = d.e;   // (lot U1a, U1-1) les étiquettes de la toile à l'échelle de l'écran
@@ -620,8 +638,10 @@ async function demarrer() {
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles, des croix et de la bulle ; sous une feuille ou une question, sa place
     entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, mImage !== null && bulleVue !== null ? mImage.bulle : null, ligne, placeLigneVue) : null;
-    entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? d.places.carnet : null);   // l'étiquette de l'objectif la cède aussi
+    entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? placeCarnet(d, etat, placeLigneMontee) : null);   // l'étiquette de l'objectif la cède aussi ; montée au-dessus d'une fiche (réunion de T2a)
+    if (vise && d.places.aide) entreeLentilles.carnet = d.places.aide;
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
+    placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = bulleVue;
     // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
@@ -643,10 +663,13 @@ async function demarrer() {
   // (lot U1d, U1-12) entre la scène et son tracé : les étiquettes de la toile que les puces évitent (les fortes en tête :
   // menace, objectif, cœur, Azur), les zones des menaces que la carte de lecture et le panneau Pouls évitent, puis le
   // modèle du HUD ; rend les puces, auxquelles les chiffres de la lentille cèdent (une fonction et des listes reprises)
+  const datees = [], AUCUNE_DATEE = Object.freeze([]);
   let mImage = null, sceneVue = null;   // sceneVue : la scène du dernier tracé, lue par le banc (__v2.dessins)
   function avantTrace(s) {
-    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes);
+    entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
+    // (décision 190 c) là où l'autre toile écrit le temps d'un geste d'Azur ou d'un scalpel : la bulle n'y va pas
+    entreeHud.datees = entreeHud.bulle === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees);
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
@@ -655,7 +678,7 @@ async function demarrer() {
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false }, sortieHud = {};
-  const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'carnetPage'];
+  const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
@@ -663,8 +686,8 @@ async function demarrer() {
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, placeLigne: null, suiviAzur };
-  const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, placeLigne: null, suiviAzur };
+  const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, placeLigneMontee = { x: 0, y: 0, l: 0, h: 0 };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;
@@ -710,7 +733,8 @@ async function demarrer() {
     // l'écran
     controle.image(now, rdt);
     carnet.avancer(temps);
-    if (rencontres) rencontres.avancer(temps, controle.etat().pause);
+    // (S1-2c1, 161 i) son temps attend la fin de l'ordre, et (S1-2c3, 161 h) celle d'une proposition
+    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null); }
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;
@@ -952,12 +976,14 @@ async function demarrer() {
     camera: () => ({ cx: camera.cx, cy: camera.cy, echelle: camera.echelle, marges: { ...camera.marges }, largeur: camera.largeurEcran, hauteur: camera.hauteurEcran }),
     controle: () => controle.etat(),
     /** (S1-1d, S1-01 à S1-05) Ce que la dernière image a tracé sur la toile, en px : le trait du geste, les traits de service, les
-     * croix, les ondes, les glyphes de site, les étiquettes du ressenti, et tous les rectangles d'étiquette (rectanglesToile). */
+     * croix, les ondes, les glyphes de site, les étiquettes du ressenti, et tous les rectangles d'étiquette (rectanglesToile) ; `mots` : ceux de la toile du J2,
+     * centrés (S1-2c2). */
     dessins() {
       const s = sceneVue, r = s ? s.ressenti : null;
       return !s ? null : { ruban: s.ruban ? { ...s.ruban } : null, traits: r ? r.traits : [], croix: r ? r.croix : [], ondes: r ? r.ondes : [], glyphes: r ? r.glyphes : [],
         etiquettes: r ? r.etiquettes : [], cachees: r ? r.cachees : 0, azur: s.azur ? { ...s.azur, etiquette: { ...s.azur.etiquette } } : null, menaces: s.menaces ? s.menaces.length : 0,
-        cicatrices: ecranJ2 ? ecranJ2.cicatrices() : 0, attendus: s.attendus.map(a => ({ ...a })), rectangles: rectanglesToile(s, mImage ? mImage.emergences : []) };
+        cicatrices: ecranJ2 ? ecranJ2.cicatrices() : 0, attendus: s.attendus.map(a => ({ ...a })), rectangles: rectanglesToile(s, mImage ? mImage.emergences : []),
+        mots: ecranJ2 ? ecranJ2.mots().filter(m => m.l > 0).map(m => ({ ...m })) : [] };
     },
     /** Le point de l'écran (px CSS) où se montre le point (x, y) de la maille (cellules). */
     versEcran: (x, y) => versEcran(camera, x, y),

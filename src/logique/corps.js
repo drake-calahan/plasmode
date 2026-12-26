@@ -363,7 +363,7 @@ export function etatOrganismeJ2(org) {
     // la Fusion (lot R8 du J3, partie 2 § 3.6 et § 5.2 ; fusion.js) : contactAmi, les pouls de suite de contact ami avec le
     // joueur (fin de pouls, acte II) ; derniereMorsure, le tic de la dernière Morsure entre elle et le joueur (−1 : aucune ;
     // posée à l'acte II seulement) ; fusionnee, la rivale fusionnée dans le joueur (un booléen, comme epargnee : la
-    // campagne le lit, campagne.js, sortDe ; écart au § 5.2, qui dit Uint8). Valeurs neutres hors de la Fusion
+    // campagne le lit, partie.js, sortRivale ; écart au § 5.2, qui dit Uint8). Valeurs neutres hors de la Fusion
     contactAmi: 0, derniereMorsure: -1, fusionnee: false,
     // le raid de Carmin (lot R9 du J3, partie 2 § 2.8 et § 5.2 ; rivales/carmin.js) : phase 0 sans raid, 1 annoncé (t_A),
     // 2 Poussée (t_A + 180), 3 Morsure et coupe 1 (t_A + 240), 4 coupe 2 (t_A + 300), 5 fini, en attente du verdict (t_A +

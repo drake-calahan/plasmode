@@ -75,7 +75,13 @@ test('J2-50 : notions.json, au plus 3 notions jouables neuves par lieu, chacune 
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 0.4 : la notion priorite s'ouvre à Éveil, mesurée par S1-08) ; forme d'avant : « const attendu = { eveil: [['appel'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], []], lampe: [['curiosite'], ['garde']] }; »
   // refondu au lot S1-1b (décision 151 a : Tenir s'ouvre à Premier contact ; une aide, car trois notions neuves y sont déjà, le
   // plafond du § 4.1) ; forme d'avant : « contact: [['coupe', 'morsure', 'traiter'], []] »
-  const attendu = { eveil: [['appel', 'priorite'], []], detour: [['cran', 'poussee'], ['rendre']], contact: [['coupe', 'morsure', 'traiter'], ['tenir']], lampe: [['curiosite'], ['garde']] };
+  // refondu à la tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8, décision 158 c : la Route s'ouvre au Détour, sa troisième notion neuve, au
+  // plafond) ; forme d'avant : « detour: [['cran', 'poussee'], ['rendre']] »
+  // refondu à la tâche S1-2a2 (décision 158 b : Relier s'ouvre au Détour, une aide, hors du plafond) ; forme d'avant : « detour: [['cran',
+  // 'poussee', 'route'], ['rendre']] »
+  // refondu à la tâche S1-2a2 (décision 158 b et e : Déplacer le cœur s'ouvre à Premier contact, une aide) ; forme d'avant : « contact: [['coupe',
+  // 'morsure', 'traiter'], ['tenir']] »
+  const attendu = { eveil: [['appel', 'priorite'], []], detour: [['cran', 'poussee', 'route'], ['rendre', 'relier']], contact: [['coupe', 'morsure', 'traiter'], ['tenir', 'deplacerCoeur']], lampe: [['curiosite'], ['garde']] };
   for (const l of T.lieux) {
     assert.deepEqual([l.neuves, l.aides], attendu[l.nom], `table du § 4.1, ${l.nom}`);
     assert.ok(l.neuves.length <= 3, `${l.nom} : ${l.neuves.length} notions neuves`);

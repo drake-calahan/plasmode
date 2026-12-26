@@ -39,7 +39,8 @@ const MUTATIONS = [
     // (lot S1-1b du sprint S1 : la raison 34 à la liste ; motif d'avant : la même liste finissant à 32)
     'export const RAISONS_ANNONCEES = gele([21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34]);', 'export const RAISONS_ANNONCEES = gele([29, 30, 31, 32, 34]);', REFUS],
   ['R3', 'refus 32 annoncé d\'une rivale (a3 non lu)', 'src/interface/controle.js',
-    'RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR :', 'RAISONS_ORGANISME.includes(raison) ? true :', REFUS],
+    // (tâche S1-2a2 : les 4 bits bas de a3 ; motif d'avant : le même avec 'a3 === JOUEUR')
+    'RAISONS_ORGANISME.includes(raison) ? (a3 & 15) === JOUEUR :', 'RAISONS_ORGANISME.includes(raison) ? true :', REFUS],
   // le Front commun sous Besoins (J3-87)
   ['F1', 'l\'alerte du Front commun au seuil plein (sans les 0,05)', 'src/interface/lentilles.js',
     'Math.round(f.seuil * 1000) - ALERTE_FRONT_COMMUN', 'Math.round(f.seuil * 1000)', LENTILLES],

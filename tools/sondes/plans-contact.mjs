@@ -5,7 +5,8 @@
 //   attendre3 : trois Appels, dont les deux flocons qu'Azur visera, puis rien ;
 //   vivres    : prendre et tenir les flocons avant elle, sans coupe ni Morsure ;
 //   trancher  : le flocon riche, puis la Lame sur le bras qui nourrit son cœur (automates/coupe-affame.js), en s'en approchant au besoin ;
-//   assaut    : le flocon riche, puis aller au bord de son cœur, mordre et pousser.
+//   assaut    : le flocon riche, puis aller au bord de son cœur, mordre et pousser ;
+//   ordres    : vivres, et l'ordre de chaque proposition que l'écran lui montre (décision 189 c ; tools/sondes/suivre-ecran.mjs) : Route, Relier, Tenir, Cœur, D'abord.
 // Tous traitent (épargnent) dès que son cœur est à leur merci. Une ligne JSON par partie (issue, tic, ordres décidés, coupes jouées par
 // lui et par Azur, refus et leur raison), puis un résumé par plan.
 //   node tools/sondes/plans-contact.mjs [--graines 1-20] [--plans attendre,vivres,…]
@@ -14,6 +15,7 @@ import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { evenements } from '../../src/jeu/partie.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
 import { coupeQuiAffame } from '../../src/interface/automates/coupe-affame.js';
+import { suivreEcran } from './suivre-ecran.mjs';
 import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
@@ -89,6 +91,7 @@ function assaut(t) {
 export const PLANS = Object.freeze({
   attendre: { ouverture: [RICHE, PROCHE], suite: null }, attendre3: { ouverture: [RICHE, 5, 4], suite: null },
   vivres: { ouverture: [RICHE, 5, 4], suite: vivres }, trancher: { ouverture: [RICHE, PROCHE], suite: trancher }, assaut: { ouverture: [RICHE, PROCHE], suite: assaut },
+  ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
 });
 
 /** Le joueur d'un plan : `(sortie d'observer, commandes)`, la forme `decider` de partieEcranJ2. */
@@ -116,17 +119,20 @@ export function joueurDePlan(plan) {
 
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null } = {}) {
-  const joueur = joueurDePlan(plan), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} };
+  const joueur = joueurDePlan(plan), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true });
   const p = partieEcranJ2('contact', graine, {
     duree: fin, decider: (o, sortie) => { const n = joueur(o, sortie); r.ordres += n; return n; },
+    voir: S.voir,
     suivre: P => {
-      for (const e of evenements(P)) {
-        if (e.type === 'coupe') { if (e.org === JOUEUR) r.coupes++; else r.siennes++; }
+      const ev = evenements(P);
+      S.suivre(P, ev);
+      for (const e of ev) {
+        if (e.type === 'coupe') { if (e.attaquant === JOUEUR) r.coupes++; else r.siennes++; }
         if (e.type === 'refus' && e.org === JOUEUR) { const k = `${e.commande} : ${e.raison}`; r.refus[k] = (r.refus[k] ?? 0) + 1; }
       }
     },
   });
-  return { ...r, ...p.issue };
+  return { ...r, ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

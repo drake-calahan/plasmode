@@ -9,7 +9,8 @@
 //
 // (J2, I7, décision 90 d) Dans les lieux du J2 (option `lieu`), la politique est celle du Scripté du lieu réécrite sur
 // observer() (politiques-ecran.js), et chaque commande se joue par les gestes de l'écran au contrôle (jouerJ2) : l'Appel
-// par un glisser depuis le corps, ou un toucher sur une cellule de son corps qui porte un gisement (décision 90 a) ; le
+// par un glisser depuis le corps, ou un toucher sur une cellule de son corps qui porte un gisement (décision 90 a), et tant
+// que le ruban annonce Relier ou Tenir (décision 161 d) le doigt bouge encore avant de lâcher (reprises) ; le
 // remplacement par le glisser puis l'épingle choisie dans la question ; Lever et Poussée ici par la feuille de l'épingle ;
 // Rétracter par la feuille de la structure ; le cran par le bouton Pouls ; la coupe d'un pont par [Trancher] dans sa
 // feuille, une autre coupe par la Lame armée et un glisser ; la Morsure par un glisser relâché sur une cellule d'Azur à 2
@@ -25,7 +26,7 @@
 import { observer } from '../observer.js';
 import { versEcran } from '../camera.js';
 import { LOIN, placeEpingleRivale } from '../vue-ecran.js';
-import { JOUEUR, VOCATIONS_SITE, GENRES_INTENTION, COMMANDES } from '../lecteur-trame.js';
+import { JOUEUR, PROPRIO_LIBRE, VOCATIONS_SITE, GENRES_INTENTION, COMMANDES } from '../lecteur-trame.js';
 import { decide } from './scripte.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from './politiques-ecran.js';
 import { CRANS_RETENUE, MONTANTS_ECHANGE } from '../textes/acte2.js';
@@ -57,7 +58,8 @@ export const notionDe = type => NOTIONS_COMMANDES[type] ?? null;
 const ACTES_DE_NOTION = Object.freeze(['troc', 'tribut', 'pacte', 'fusionner']);
 /** La notion d'une commande `c` à l'écran, son ordre, son acte et son réglage compris. */
 export const notionDeCommandeEcran = c => notionCommande(c);
-const notionCommande = c => ((c.type === 'appeler' || c.type === 'remplacer') && c.ordre === 'tenir' ? 'tenir' : c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte
+// (tâche S1-2a1, § 2.8) appeler avec l'ordre « route » porte la notion route ; (158 d) avec « relier », la notion relier
+const notionCommande = c => ((c.type === 'appeler' || c.type === 'remplacer') && c.ordre === 'tenir' ? 'tenir' : c.type === 'appeler' && (c.ordre === 'route' || c.ordre === 'relier') ? c.ordre : c.type === 'traiter' && ACTES_DE_NOTION.includes(c.acte) ? c.acte
   : c.type === 'regler' && (c.curiosite !== undefined || c.reglage === 'curiosite') ? 'curiosite'
   : c.type === 'regler' && (c.garde !== undefined || c.reglage === 'garde') ? 'garde'
     : c.type === 'vouer' && typeof c.carte === 'string' ? c.carte
@@ -134,6 +136,7 @@ function creerHasard(graine) {
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+
 /**
  * (J2, décision 90 c) La cellule de l'organisme `org` la plus proche de (x, y) dont tout le voisinage à r cellules est à
  * lui (r = 2 : à 2 cellules au moins de son bord ; puis r = 1), sur la carte d'observer() `{ W, H, proprio }` (tableaux
@@ -178,6 +181,8 @@ export function plusEpaisse(C, org) {
   return m < 0 ? null : { x: m % C.W, y: (m - (m % C.W)) / C.W };
 }
 
+// (S1-2c3, décision 161 d) les ordres d'un glisser de ton corps à ton corps, tels que le ruban les nomme
+const CORPS_A_CORPS = Object.freeze(['relier', 'tenir']);
 /**
  * Crée l'automate à l'écran sur un contrôle (creerControle) et sa caméra (au palier × 1). `graine` : celle du bruit ;
  * `bruit` : l'amplitude du bruit en px (0 : gestes exacts) ; `forme` : 'carre' (chaque axe dans ± bruit, la lecture
@@ -215,9 +220,14 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     joues.push({ genre: 'touche', code });
   }
   // (sprint S1, lot S1-1b, § 3.2) `tenir` : T pressée avant le relâcher, l'Appel porte l'ordre « tenir »
-  function glisser(a, b, tenir = false) {
+  // (S1-2c3, décision 161 d) `reprises` : où aller, l'une après l'autre, tant que le ruban annonce Relier ou Tenir et non un Appel
+  function glisser(a, b, tenir = false, reprises = []) {
     pointeur('bas', a);
     for (let k = 1; k <= 5; k++) { attendre(30); pointeur('bouge', { x: a.x + (b.x - a.x) * k / 5, y: a.y + (b.y - a.y) * k / 5 }); }
+    for (const c of reprises) {
+      if (!CORPS_A_CORPS.includes(controle.etat().ruban?.genre)) break;
+      b = point(c.x, c.y); attendre(30); pointeur('bouge', b);
+    }
     if (tenir) touche('KeyT');
     pointeur('haut', b); attendre(20);
     joues.push({ genre: 'glisser', de: a, vers: b });
@@ -260,10 +270,34 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
     const k = m2 >= 0 ? m2 : m;
     return k < 0 ? null : { x: k % C.W, y: (k - (k % C.W)) / C.W };
   }
+  // (S1-2c3, décision 161 d) le centre d'une odeur peut être sous ton corps : un glisser de ton corps à ton corps n'y est plus un Appel (il
+  // relie, ou il tient). La cellule libre la plus proche de (x, y), sans ton corps à une cellule d'elle quand il y en a une (le jeu du doigt) ;
+  // à égalité, le plus petit indice ; null, aucune
+  function solPres(C, x, y) {
+    let m = -1, dm = Infinity, m2 = -1, dm2 = Infinity;
+    for (let i = 0; i < C.W * C.H; i++) {
+      if (C.proprio[i] !== PROPRIO_LIBRE) continue;
+      const cx = i % C.W, cy = (i - cx) / C.W, d = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+      if (d < dm) { dm = d; m = i; }
+      if (d >= dm2) continue;
+      let seule = true;
+      for (let v = -1; v <= 1 && seule; v++) for (let u = -1; u <= 1 && seule; u++) seule = !aMoi(C, cx + u, cy + v);
+      if (seule) { dm2 = d; m2 = i; }
+    }
+    const k = m2 >= 0 ? m2 : m;
+    return k < 0 ? null : { x: k % C.W, y: (k - (k % C.W)) / C.W };
+  }
+  // les reprises d'un glisser d'Appel, trois au plus : la cible, que le doigt a manquée ; le sol à côté quand elle est sous ton corps
+  function reprises(C, d) {
+    const c = d.typeAppel !== 'gisement' && aMoi(C, d.x, d.y) ? solPres(C, d.x, d.y) ?? d : d;
+    return [c, c, c];
+  }
   // un toucher sur la cellule (x, y) ; si la loupe s'ouvre (deux candidats sous le doigt, § 6.4), un second toucher sur
   // l'image de la cellule dans la loupe, bruité de même
   function toucherCible(x, y) {
-    toucher(point(x, y));
+    toucher(point(x, y)); dansLaLoupe(x, y);
+  }
+  function dansLaLoupe(x, y) {
     const l = controle.etat().loupe;
     if (!l) return;
     const p = versEcran(camera, x + 0.5, y + 0.5);
@@ -380,13 +414,14 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           fermer();
           // (S1-1b) l'ordre Tenir : toujours un glisser, T avant le relâcher
           const corps = d.ordre !== 'tenir' && k === 0 && aMoi(C, d.x, d.y), a = corps ? null : point(de.x, de.y), b = point(d.x, d.y);
-          if (corps) toucher(b); else glisser(a, b, d.ordre === 'tenir');
+          if (corps) toucher(b); else glisser(a, b, d.ordre === 'tenir', d.ordre === 'tenir' ? [] : reprises(C, d));
           if (controle.etat().appels > avant) return true;
           mots.push(controle.etat().message?.cle ?? null);
           // (décision 163 a) le glisser a visé la rivale voisine (une Morsure) : l'Appel passe par sa feuille (154 f), ouverte là même où le
-          // doigt s'est relevé
+          // doigt s'est relevé ; (réunion de T2a) la loupe, si elle s'ouvre là (un flocon contre la rivale), se lit comme pour tout autre toucher
           if (controle.etat().fantome?.type !== 'mordre' && controle.etat().question?.type !== 'mordre') continue;
-          fermer(); toucher(b);
+          fermer(); toucher(b); dansLaLoupe(d.x, d.y);
+          if (controle.etat().appels > avant) return true;
           if (controle.etat().feuille?.genre === 'rivale' && !bouton('appel')) bouton('appelFlocon');
           if (controle.etat().appels > avant) return true;
         }
@@ -412,7 +447,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
         } else if (o.jetons.libres > 0) return false;
         const de = departJ2(C, d.x, d.y);
         if (!de) return false;
-        if (aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y));
+        if (aMoi(C, d.x, d.y)) toucher(point(d.x, d.y)); else glisser(point(de.x, de.y), point(d.x, d.y), false, reprises(C, d));
         return controle.etat().question ? bouton('remplacer', d.epingle) : false;
       }
       case 'rappeler': case 'pousser': {

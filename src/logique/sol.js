@@ -10,7 +10,7 @@
 // par un mur de coin ; une cellule étrangère ne cache rien). Un gisement est révélé à un organisme dès qu'une de ses
 // cellules l'est (gisementRevele, une fois). Un gisement non révélé se montre en tache floue (tache, fonction pure).
 
-import { champ, champOrganisme, compte, publier, publierSi, aLaNaissance, apresRestauration, variables } from './monde.js';
+import { champ, champOrganisme, compte, publier, publierSi, aLaNaissance, apresRestauration, apresCopie, variables } from './monde.js';
 import { hache } from './alea.js';
 import { LOIN } from './distances.js';
 import { agrandirTravail } from './retenue.js';
@@ -223,13 +223,27 @@ export function gisementRevele(monde, numero, org) {
   return ((monde.etat.gisementsReveles[numero] ?? 0) & (1 << (org.id - 1))) !== 0;
 }
 
-/** Révèle le gisement `numero` à l'organisme `org` s'il ne l'est pas encore, et publie gisementRevele { gisement, org }. */
+/**
+ * Révèle le gisement `numero` à l'organisme `org` s'il ne l'est pas encore, et publie gisementRevele { gisement, org }. Révélé au joueur
+ * qui a un jeton en main, il se note pour l'étape « odeurs » (décision 161 k du J3 : odeur.js), qui vide la liste à chaque tic.
+ */
 function annoncerGisement(monde, org, numero) {
   const r = monde.etat.gisementsReveles, bit = 1 << (org.id - 1);
   if ((r[numero] & bit) !== 0) return;
   r[numero] |= bit;
   publier(monde, 'gisementRevele', { gisement: numero, org: org.id });
+  const T = monde.travail;
+  if (org.id === 1 && enMain(org) && T.nSuivis[0] < SUIVIS_MAX) T.suivis[T.nSuivis[0]++] = numero;
 }
+// une épingle posée, ou une cible qui attend la fin d'un verrou ? (avant le premier Appel, rien ne se note : ni au chargement d'un lieu)
+function enMain(org) {
+  if (org.etat.intentions.length > 0) return true;
+  const J = org.etat.jetons;
+  for (let a = 0; a < J.length; a++) if (J[a].x >= 0) return true;
+  return false;
+}
+/** Les flocons révélés d'un tic, au plus (au-delà, les suivants ne se suivent pas ; un lieu a 10 flocons au plus à l'acte I). */
+const SUIVIS_MAX = 64;
 
 /**
  * Tableaux de travail de la recherche bornée (sans allocation pendant le tic, remis à zéro cellule touchée par cellule
@@ -244,6 +258,8 @@ function installerRevelation(monde) {
   T.seauxRev = Array.from({ length: 8 }, () => new Int32Array(N)); T.tailleRev = new Int32Array(8);
   T.gisRev = new Int32Array(N);                    // gisements rencontrés qui ne sont pas encore révélés (doublons permis)
   T.nRev = new Int32Array(2);                      // taille du tas, cellules touchées
+  T.suivis = new Int32Array(SUIVIS_MAX); T.nSuivis = new Int32Array(1);   // les flocons révélés au joueur ce tic (odeur.js)
+  apresRestauration(monde, m => { m.travail.nSuivis[0] = 0; }); apresCopie(monde, m => { m.travail.nSuivis[0] = 0; });
   // Dijkstra (b > 0) ou Dial (b = 0) : drapeau entier de bruitLongueur, posé à la création du monde et reposé après chaque
   // restauration (restaurer reprend le bruitLongueur de l'instantané)
   T.dijkstraRev = monde.bruitLongueur > 0 ? 1 : 0;

@@ -48,7 +48,9 @@ function corpsDelie(graine = 11) {
 const evenementsDe = (M, type) => M.evenements.filter(e => e.type === type);
 
 test('155 f : un Appel sur la part déliée part (ce que la bulle Délié demande) ; l\'épingle tient tant que le corps relié n\'occupe pas la cible, puis elle est atteinte', () => {
-  for (const graine of [11, 1, 2]) {
+  // (refondu à la tâche S1-2c3 : les graines 11, 1 et 2 ; depuis la décision 161 k ses Appels posés sur une odeur suivent le flocon, et le
+  // corps de la graine 2 ne se rompt plus : la 6 la remplace)
+  for (const graine of [11, 1, 6]) {
     const { P, M, org, cible, pos } = corpsDelie(graine);
     soumettreJoueur(P, { type: 'appeler', ...pos }); avancerPartie(P, 1);
     assert.deepEqual(evenementsDe(M, 'refus').map(e => e.raison), [], 'l\'Appel part');

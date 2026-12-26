@@ -10,9 +10,10 @@
 // (evenementsReportes les compte), et son tampon redevient libre. prendreTrame rend toujours la trame du dernier tic joué.
 // Le lecteur garde 2 tampons au plus (prendreTrame lève une RangeError s'il en tient déjà 2).
 
-import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans } from '../logique/monde.js';
+import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans, pointsSimples } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
+import { sansCoeur } from '../logique/lieux/objectifs.js';
 import {
   sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps, scenePhage, sceneLichen,
 } from '../logique/scenes.js';
@@ -148,7 +149,14 @@ function verifierGraine(g) { if (!(Number.isInteger(g) && g >= 1)) throw new Ran
 // texte, un nombre ou un booléen, et devient null sinon (le journal reste enregistrable ; la logique la refuse de même)
 function commandeJoueur(c) {
   if (c === null || typeof c !== 'object') return typeof c === 'string' || typeof c === 'number' || typeof c === 'boolean' ? c : null;
-  try { return { ...c, org: 1 }; } catch { return { org: 1 }; }
+  try { const d = { ...c, org: 1 }; if (d.jalons !== undefined) d.jalons = pointsSimples(d.jalons); return d; } catch { return { org: 1 }; }
+}
+// la copie d'une commande du journal (les jalons d'une Route compris : sprint S1, § 2.8)
+function copieCommande(c) {
+  if (c === null || typeof c !== 'object') return c;
+  const d = { ...c };
+  if (Array.isArray(d.jalons)) d.jalons = d.jalons.map(p => (Array.isArray(p) ? p.slice() : p));
+  return d;
 }
 
 function verifierJournal(journal) {
@@ -439,10 +447,20 @@ function rejouerPioche(P) {
 }
 
 /**
+ * Le sort d'une rivale à la fin d'un lieu : 'epargnee', 'fusionnee', et, quand elle n'a plus une cellule ou plus un cœur vivant (décision 176 du J3 :
+ * elle est vaincue ainsi, avec ses cellules), 'devoree' ou 'eteinte' ; sinon null. Azur (porteePartie) et les rivales de l'acte II (campagne.js).
+ */
+export function sortRivale(m, o) {
+  if (o.etatJ2.epargnee) return 'epargnee';
+  if (o.etatJ2.fusionnee === true) return 'fusionnee';
+  if (o.n === 0 || sansCoeur(o)) return o.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte';
+  return null;
+}
+/**
  * L'état à porter au lieu suivant (§ 3.3) : `{ genome, expressionEnAttente, marques, profil, azur : { sort, humeur },
  * devoresAPorter }` ; sort ∈ { null, 'devoree', 'eteinte', 'epargnee' } (dévorée : Azur touchée n'a plus de cellule après
  * un Dévorer du joueur, devoresAPorter > 0 ; éteinte, décision 91 a, J2-53 : Azur n'a plus de cellule sans Dévorer — faim,
- * Morsures hors Traiter).
+ * Morsures hors Traiter ; décision 176 du J3 : ou plus un cœur vivant). La règle est sortRivale.
  */
 export function porteePartie(P) {
   const m = P.monde, o1 = m.organismes[1], az = m.organismes[2], x = o1 ? o1.etatJ2.expressionEnAttente : null;
@@ -451,7 +469,7 @@ export function porteePartie(P) {
     expressionEnAttente: x === null || x === undefined ? null : { ...x },
     marques: o1 ? Array.from(o1.marques) : [],
     profil: o1 ? Array.from(o1.profil) : [],
-    azur: { sort: az ? (az.etatJ2.epargnee ? 'epargnee' : az.n === 0 ? (az.etatJ2.touchees > 0 && m.etatJ2.observateur.devoresAPorter > 0 ? 'devoree' : 'eteinte') : null) : null, humeur: az ? az.humeur[0] : 0 },
+    azur: { sort: az ? sortRivale(m, az) : null, humeur: az ? az.humeur[0] : 0 },
     devoresAPorter: m.etatJ2.observateur.devoresAPorter,
     // (acte II, lot E2 du J3 : l'acquis, les cases de greffe et les greffes offertes passent au lieu suivant ; absents à
     // l'acte I, où ils ne s'écrivent pas et où l'état porté enregistré des journaux du J2 n'en a pas, J2-45)
@@ -535,7 +553,7 @@ export function tableau(P) {
   };
 }
 
-const NUMERO_DU_LIEU = { gisementRevele: 'gisement', floconTenu: 'gisement', gisementAtteint: 'numero', gisementEpuise: 'numero' };
+const NUMERO_DU_LIEU = { gisementRevele: 'gisement', floconTenu: 'gisement', odeurSuivie: 'gisement', gisementAtteint: 'numero', gisementEpuise: 'numero' };
 
 /**
  * Tous les événements publiés depuis l'appel précédent, complets ({ tic, type, ... }), dans l'ordre ; les gisements y
@@ -563,7 +581,7 @@ export function evenements(P) {
 }
 
 /** Copie du journal [{ tic, commande }]. */
-export function journal(P) { return P.journal.map(e => ({ tic: e.tic, commande: e.commande !== null && typeof e.commande === 'object' ? { ...e.commande } : e.commande })); }
+export function journal(P) { return P.journal.map(e => ({ tic: e.tic, commande: copieCommande(e.commande) })); }
 
 /** `{ version : 1, lieu, graine, monde : instantane(monde), journal, pic }`. */
 export function instantanePartie(P) {

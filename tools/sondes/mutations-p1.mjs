@@ -49,8 +49,9 @@ const MUTATIONS = [
     'for (const e of [titre, fin, acte, aide, pageCarnet, pioche, refusLigne]) montrer(e, false);', 'for (const e of [titre, fin, acte, aide, pageCarnet, refusLigne]) montrer(e, false);', FIN],
   ['M9', 'lirePause ne relit pas la trame après le choix du Scripté', 'src/jeu/principal.js',
     "if (conseil !== null && seance.pause() === 'pioche') { decider(); prendre(); }", "if (conseil !== null && seance.pause() === 'pioche') { decider(); }", FIN],
+  // (lot S1-2c3, 163 a : cibleCoeur lit l'aimant de ton corps, `aimantCorps` ; motif d'avant : « camera.echelle, aimant() »)
   ['M10', 'cibleCoeur sans la cellule du cœur (toute cellule du joueur)', 'src/interface/controle.js',
-    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant(), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant())', CIBLE],
+    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()))', CIBLE],
   ['M11', 'les cellules atteintes passent les coins de mur en diagonale', 'src/interface/selection.js',
     'if (dx !== 0 && dy !== 0 && (pr[iy * W + nx] > JOUEUR || pr[ny * W + ix] > JOUEUR)) continue;', 'if (false) continue;', CIBLE],
   ['M12', 'la cellule du joueur sous le doigt gardée même hors d\'atteinte', 'src/interface/selection.js',

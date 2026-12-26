@@ -80,6 +80,22 @@ function ecart(w, px, py) {
   const q = w.versAffiche(px, py);
   return Math.hypot(w.ax - q[0], w.ay - q[1]);
 }
+/**
+ * (S1-2c3, décision 172 b, 1) Le doute d'un glisser : le doigt est à la fois sur la peau d'une rivale et sur la tienne (PORTEE_PEAU au plus de
+ * l'une et de l'autre, là où elles sont dessinées). Rend la cellule de la rivale la plus proche, comme rivaleVisee, ou null. Forme d'avant : la
+ * plus proche des deux l'emportait, en silence ; six ordres du cinquième joueur neuf y sont partis de travers (docs/v2/s1/neuf-s1-1-e.md, § 5).
+ */
+export function glisserDouteux(vue, w) {
+  const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), R = Math.ceil(1.6 * PORTEE_PEAU) + 1;
+  let elle = -1, dElle = Infinity, dToi = Infinity;
+  for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
+    const p = vue.proprio[y * W + x];
+    if (p !== JOUEUR && !etrangere(p)) continue;
+    const d = ecart(w, x + 0.5, y + 0.5);
+    if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d < dElle) { dElle = d; elle = y * W + x; }
+  }
+  return dElle > PORTEE_PEAU || dToi > PORTEE_PEAU ? null : { genre: 'rivale', org: vue.proprio[elle], x: elle % W, y: (elle - (elle % W)) / W, distance: dElle };
+}
 // la ligne (champ 7) du flocon révélé sous le doigt : son disque de cellules, ou le cercle que la lentille dessine ; −1 sans flocon
 function floconSous(vue, w) {
   const i = Math.floor(w.y) * vue.W + Math.floor(w.x), g = gisementDe(vue, i);
@@ -123,22 +139,30 @@ function celluleLibreDu(vue, numero) {
   }
   return null;
 }
+/** Le bouton d'un Appel vers `cible` : [Appel au flocon], ou [Appel ici]. */
+export const nomAppel = cible => (cible.typeAppel === 'gisement' ? 'appelFlocon' : 'appel');
 /**
  * (154 f, 163 b) L'[Appel] de la feuille d'une rivale, pour l'endroit touché `sol` ({ x, y, cible, flocon }) : `{ nom, cible }`, ou null
  * (il n'est pas offert). `nom` : 'appel' vers cet endroit tant qu'il est libre ; 'appelFlocon' sur un flocon qu'elle couvre, vers sa
  * cellule libre la plus proche du centre, `cible` null quand il n'en reste aucune (le bouton est gris et dit pourquoi). Lu par la
  * feuille (hud.js) et par le bouton (controle.js). (164 a) Après un toucher douteux (`sol.dabord`), 'appelFlocon' vers l'endroit touché tant qu'il
- * est libre, sinon vers la cellule libre du flocon ; `dabord` : ce bouton est le premier de la feuille.
+ * est libre, sinon vers la cellule libre du flocon ; `dabord` : ce bouton est le premier de la feuille. (172 b, 1) Après un glisser douteux
+ * (`sol.proche`), l'Appel que le contrôle tient à jour, à la cellule libre la plus proche du doigt.
  */
 export function appelDuSol(vue, sol) {
   if (!sol) return null;
+  if (sol.proche === true) return sol.cible === null ? null : { nom: nomAppel(sol.cible), cible: sol.cible, dabord: sol.dabord };
   if (sol.dabord === true) return { nom: 'appelFlocon', cible: vue.proprio[sol.cible.y * vue.W + sol.cible.x] === PROPRIO_LIBRE ? sol.cible : celluleLibreDu(vue, sol.flocon), dabord: true };
   if (sol.flocon >= 0) return { nom: 'appelFlocon', cible: celluleLibreDu(vue, sol.flocon) };
   return sol.cible !== null && vue.proprio[sol.y * vue.W + sol.x] === PROPRIO_LIBRE ? { nom: 'appel', cible: sol.cible } : null;
 }
 /** (163 b) Le refus que l'écran dit quand la rivale `org` couvre le flocon tout entier (textes/ressenti.js, REFUS_ECRAN) : sa souche y est. */
 export function refusCouvert(vue, org) {
+  return REFUS_ECRAN.couvert + soucheDe(vue, org);
+}
+/** La souche (champ 23) de l'organisme `org` ; son numéro sans sa ligne. */
+export function soucheDe(vue, org) {
   const S = vue.souches;
-  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return REFUS_ECRAN.couvert + S[r * SO_LARGEUR + SO_SOUCHE];
-  return REFUS_ECRAN.couvert + org;
+  for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE];
+  return org;
 }

@@ -221,6 +221,40 @@ test('rotation (S1) : service relatif, prise, usure et d\'abord — mêmes évé
   assert.ok(types.has('epingleUsee 1') && types.has('epingleUsee 2'), 'les deux organismes ont usé leur épingle de l\'enclos');
 });
 
+// Sprint S1, tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8) : la Route joue par organisme et par numéro d'épingle croissants, comme les
+// autres épingles : son passage d'un jalon au suivant, son couloir et sa fin ne dépendent pas de l'ordre de service.
+test('rotation (S1, Route) : deux corps, une Route chacun, un Appel et « d\'abord » — mêmes événements, mêmes jalons et même empreinte dans les trois ordres de service, 240 s', async () => {
+  const { installerService, appelerEpingle, leverTout, jugerJalons, poserRoute } = await import('../src/logique/intention.js');
+  const parties = [[1, 0], [-1, 0], [1, 1]].map(([sens, decalage]) => {
+    const p = sceneDeuxOrganismes({ graine: 3, bruitLongueur: 0.15 }), m = p.monde;
+    installerService(m, { service: 'relatif', usure: 300 }); m.sensRotation = sens; m.decalageRotation = decalage;
+    return p;
+  });
+  const rangs = new Set();
+  for (let t = 1; t <= 2400; t++) {
+    for (const p of parties) {
+      if (t === 100) for (const org of p.orgs) {
+        leverTout(p.monde, org); for (const j of org.etat.jetons) { j.etat = 0; j.fin = -1; j.x = -1; j.y = -1; j.type = 0; }
+        // la Route va du bout du corps vers l'autre corps, puis au sud ; ses jalons, à 6 cellules l'un de l'autre
+        const m = p.monde, L = m.L, autre = p.orgs.find(o => o !== org), sens = autre.liste[0] % L > org.liste[0] % L ? 1 : -1;
+        let bout = org.liste[0]; for (let a = 0; a < org.n; a++) if (sens * (org.liste[a] % L - bout % L) > 0) bout = org.liste[a];
+        const x = bout % L, y = (bout - x) / L, v = jugerJalons(m, org, [[x + 6 * sens, y], [x + 6 * sens, y + 6], [x, y + 12]]);
+        assert.equal(v.rang, 0, `${v.raison}, jalon ${v.rang}`); poserRoute(m, org, v.jalons);
+        appelerEpingle(m, org, x - 20 * sens, y, 2); org.epingleDabord[0] = org.etat.intentions[0].n;
+      }
+      avancer(p.monde);
+    }
+    const ev = parties.map(p => JSON.stringify([p.monde.evenements, p.orgs.map(o => o.etat.intentions)]));
+    assert.equal(ev[1], ev[0], `tic ${t} : événements et épingles, rotation inversée`); assert.equal(ev[2], ev[0], `tic ${t} : événements et épingles, rotation décalée`);
+    for (const o of parties[0].orgs) for (const q of o.etat.intentions) if (q.type === 4) rangs.add(`${o.id} ${q.jalon}`);
+    for (const p of parties) p.monde.evenements.length = 0;
+    if (t % 200 !== 0) continue;
+    const e = parties.map(p => empreinteMonde(p.monde));
+    assert.equal(e[1], e[0], `tic ${t} : empreinte, rotation inversée`); assert.equal(e[2], e[0], `tic ${t} : empreinte, rotation décalée`);
+  }
+  assert.ok(rangs.has('1 2') && rangs.has('2 2'), `les deux corps ont passé un jalon : ${[...rangs]}`);
+});
+
 // Lot S1-1c (§ 2.16 et § 2.17, S1-13) : les ruptures sont dans les événements comparés ; le budget, hors de l'empreinte, se
 // compare à part.
 test('rotation (S1-1c) : scène contact (Morsure du corps 2) — mêmes ruptures et même budget du pouls dans les trois ordres de service, 90 s', () => {
@@ -503,8 +537,10 @@ test('ordre du J2 : les étapes neuves à leur place, avec leurs congruences (§
   const etapes = monde.etapes.map(e => e.nom);
   // (lot C1 du J3, seconde partie, J3-04 : l'étape tissusPassifs du bloc 1/s, après les intentions ; forme d'avant : la
   // même liste sans elle, 'intentions' suivie de 'contacts')
+  // (refondu à la tâche S1-2c3, décision 161 k du J3 : l'étape « odeurs », après les morts ; forme d'avant : la même liste
+  // sans elle, « 'enterrer', 'coeurs', 'mucus' »)
   assert.deepEqual(etapes, ['jetons', 'commandes', 'lieu', 'pouls', 'pointes', 'transport', 'veines', 'tissu', 'croissance', 'morts',
-    'enterrer', 'coeurs', 'mucus', 'gisements', 'intentions', 'tissusPassifs', 'contacts', 'structuresDues', 'structures', 'territoires', 'rivales',
+    'enterrer', 'odeurs', 'coeurs', 'mucus', 'gisements', 'intentions', 'tissusPassifs', 'contacts', 'structuresDues', 'structures', 'territoires', 'rivales',
     'objectifs', 'bilans', 'finDePouls', 'observateur']);
   const e = nom => monde.etapes.find(x => x.nom === nom);
   assert.deepEqual([e('tissusPassifs').periode, e('tissusPassifs').phase], [10, 9], 'tissus passifs au bloc 1/s (tic ≡ 9)');

@@ -44,7 +44,7 @@ const flocon = (v, numero, x, y) => { v.objectif[F.OB_GISEMENT] = numero; v.gise
 test('U1-9 : les textes des bulles (audit § 3.5, décision 125 c) passent le relevé du lexique', () => {
   // (refondu au lot I5-carmin : les bulles de l'acte II s'ajoutent à la suite, les bits d'avant ne bougent pas ; forme
   // d'avant : assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur']);)
-  assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid']);
+  assert.deepEqual([...BULLES], ['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid', 'morsure', 'tenir', 'relier']);   // (S1-2c3, 173 a, 4) forme d'avant : la liste finissait à 'raid'
   assert.equal(DUREE_BULLE, 10);
   const R = creerRencontres({ lieu: 'detour', notions: ['poussee'] });
   const v = coeur(pont(azur(scalpel(delie(epingle(flocon(vueVide(3), 4, 6, 6), 3, 3), 1, 9.2), 5, 1793), 8, 8), 4, 4), 2, 2, true);
@@ -137,7 +137,8 @@ test('U1-9 : la bulle se ferme au premier geste sur ce qu\'elle désigne ; l\'ob
 });
 
 test('157 (j), N5 : la bulle « Cœur repu » ne vient que sur une épingle dont la feuille offre [Poussée], et s\'en va si elle ne l\'offre plus', () => {
-  const vues = 1 << BULLES.indexOf('epingle'), v = tic => epingle(coeur(vueVide(tic), 6, 6, true), 3, 4);
+  // (S1-2c3, 173 a, 4) la bulle de la Morsure, vue elle aussi ; forme d'avant : `const vues = 1 << BULLES.indexOf('epingle')`
+  const vues = (1 << BULLES.indexOf('epingle')) | (1 << BULLES.indexOf('morsure')), v = tic => epingle(coeur(vueVide(tic), 6, 6, true), 3, 4);
   const neuve = (o = {}) => creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'], vues, ...o });
   const refus = {
     'aucun Appel libre': w => { w.jetons[F.JE_LIBRES] = 0; }, 'une Morsure': w => { w.epingles[F.EP_TYPE] = 5; },
@@ -154,6 +155,27 @@ test('157 (j), N5 : la bulle « Cœur repu » ne vient que sur une épingle dont
   // deux épingles, la première est une Morsure : la bulle va sur l'autre
   const deux = v(9); deux.epingles[F.EP_TYPE] = 5; deux.epingles.set([2, 11, 12], F.EP_LARGEUR); deux.epingles[F.EP_LARGEUR + F.EP_TYPE] = 1;
   const D = neuve(); D.trame(deux, 0, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [11, 12]);
+});
+
+test('S1-2c1, décisions 158 (c) et 161 (c) : la bulle « Cœur repu » suit son épingle ; sur une Route, elle passe avec elle au jalon suivant, montrée ou en attente', () => {
+  // vu sur la vraie page au Détour (capture 009) : la bulle dit « Touche cette épingle » et restait sur le jalon 2, déjà passé ;
+  // le toucher y posait un Appel. Forme d'avant : l'ancre se fixait à la naissance de la bulle.
+  const epinglee = 1 << BULLES.indexOf('epingle');
+  const v = (tic, x, y) => epingle(coeur(vueVide(tic), 6, 6, true), x, y);
+  const R = creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'], vues: epinglee });
+  R.trame(v(9, 3, 4), 0, {}); assert.deepEqual([R.bulle().id, R.bulle().ancre.x, R.bulle().ancre.y], ['repu', 3, 4]);
+  R.trame(v(10, 11, 12), 0.1, {}); assert.deepEqual([R.bulle().ancre.x, R.bulle().ancre.y], [11, 12], 'montrée : au jalon courant');
+  // en attente derrière la bulle de l'épingle, elle vient là où l'épingle est
+  const A = creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'] });
+  A.trame(v(9, 3, 4), 0, {}); assert.equal(A.bulle().id, 'epingle');
+  A.trame(v(10, 11, 12), 0.1, {}); A.fermer();
+  assert.deepEqual([A.bulle().id, A.bulle().ancre.x, A.bulle().ancre.y], ['repu', 11, 12], 'en attente : au jalon courant');
+  // deux épingles : elle garde la sienne tant que celle-ci l'offre, puis va sur l'autre
+  const deux = (tic, un) => { const w = v(tic, 3, 4); w.epingles[F.EP_TYPE] = un; w.epingles.set([2, 11, 12], F.EP_LARGEUR); w.epingles[F.EP_LARGEUR + F.EP_TYPE] = 1; return w; };
+  const D = creerRencontres({ lieu: 'contact', notions: ['appel', 'poussee'], vues: epinglee });
+  D.trame(deux(9, 5), 0, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [11, 12], 'la première est une Morsure');
+  D.trame(deux(10, 1), 0.1, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [11, 12], 'elle ne saute pas d\'une épingle à l\'autre');
+  D.trame(v(11, 3, 4), 0.2, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], [3, 4], 'la sienne levée : elle va sur celle qui l\'offre');
 });
 
 test('157 (j), N12 : en pause, une bulle reste ; échue, elle s\'efface à sa place avant de s\'en aller ; la croix la ferme aussitôt', () => {
@@ -226,7 +248,8 @@ test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10
   const b = role(document.body, 'bulle');
   assert.ok(b && visible(b), 'la bulle est montrée');
   assert.equal(role(b, 'bulle-titre').textContent, 'Première fois');
-  assert.equal(role(b, 'bulle-texte').textContent, 'Ton Appel : ton corps pousse vers cette épingle.');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
+  assert.equal(role(b, 'bulle-texte').textContent, 'Ton Appel\u00a0: ton corps pousse vers cette épingle.');
   const t = role(document.body, 'bulle-trait');
   assert.ok(t && visible(t), 'son trait');
   for (const s of ['.hud .bulle', '#f1ead6', '#17130c', 'border-radius: 10px', '.hud .bulle-trait']) assert.ok(STYLE.includes(s), s);
@@ -235,12 +258,12 @@ test('U1-9 : le DOM — la bulle crème (#f1ead6, texte #17130c, 14 px, coins 10
   assert.ok(croix, 'la croix');
   croix.ecouteurs.get('click')[0]({});
   assert.equal(fermee, 1, 'la croix appelle fermerBulle');
-  // (S1-1d, § 3.2, S1-04) un clic sur le titre ou le texte la ferme aussi : la bulle prend le clic, il a donc un effet ; avant,
-  // il n'en avait aucun, ni sur la carte ni sur la bulle (banc gestes-s1 à Éveil : « toucher le sol » tombé sur un titre)
-  b.ecouteurs.get('click')[0]({ target: role(b, 'bulle-texte') });
-  assert.equal(fermee, 2, 'le texte aussi');
-  b.ecouteurs.get('click')[0]({ target: croix });
-  assert.equal(fermee, 2, 'le clic de la croix, qui remonte, ne ferme pas deux fois (la bulle suivante resterait)');
+  // (refondu à S1-2c2, décision 164 h : la bulle ne prend le doigt que sur sa croix ; un toucher sur son titre ou son texte va à la carte,
+  // il garde donc un effet. Forme d'avant, S1-1d, § 3.2, S1-04 : « un clic sur le titre ou le texte la ferme aussi », lu par
+  // « b.ecouteurs.get('click')[0]({ target: role(b, 'bulle-texte') }); assert.equal(fermee, 2, 'le texte aussi') »)
+  for (const target of [role(b, 'bulle-texte'), croix]) for (const f of b.ecouteurs.get('click') ?? []) f({ target });
+  assert.equal(fermee, 1, 'ni le texte, ni le clic de la croix qui remonte ne la ferment une seconde fois');
+  assert.match(STYLE, /\.hud \.bulle \{[^}]*pointer-events: none/, 'le toucher passe au travers');
   R.fermer();
   hud.image(modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle: R.bulle() }));
   assert.equal(R.bulle().id, 'delie');

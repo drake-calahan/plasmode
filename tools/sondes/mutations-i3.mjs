@@ -66,7 +66,8 @@ const MUTATIONS = [
   // (lot I4 : refusDuTic lit a1 et a3 pour les refus 21 à 28 et 32 ; motif d'avant : 'RAISONS_ANNONCEES.includes(v.evenements[b
   // + EV_A2]) && v.evenements[b + EV_A3] === JOUEUR) {', remplacé par le même suivi de ' && !(refus && refus.tic === v.tic)) {')
   ['C4', 'l\'annonce garde le premier refus du tic, pas le dernier', 'src/interface/controle.js',
-    'if (RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR : a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)) {', 'if ((RAISONS_ORGANISME.includes(raison) ? a3 === JOUEUR : a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)) && !(refus && refus.tic === v.tic)) {', ['tests/refus-acte2.test.mjs']],
+    // (tâche S1-2a2 : l'organisme tient dans les 4 bits bas de a3 ; motif d'avant : le même avec 'a3 === JOUEUR')
+    'if (RAISONS_ORGANISME.includes(raison) ? (a3 & 15) === JOUEUR : a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)) {', 'if ((RAISONS_ORGANISME.includes(raison) ? (a3 & 15) === JOUEUR : a3 === 0 && (a1 === COMMANDES.traiter || a1 === COMMANDES.accepter)) && !(refus && refus.tic === v.tic)) {', ['tests/refus-acte2.test.mjs']],
   ['C5', 'la feuille ne passe plus de « site » à « organe » quand le site est voué', 'src/interface/controle.js',
     "else { const g = l.etat <= ETATS_SITE.mur ? 'site' : 'organe'; if (g !== feuille.genre) feuille = { ...feuille, genre: g }; }", 'else { }', ['tests/gestes-acte2.test.mjs']],
   ['C6', 'la feuille ne se ferme plus quand la piste de sa ligne change', 'src/interface/controle.js',

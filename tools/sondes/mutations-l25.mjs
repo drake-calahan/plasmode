@@ -52,7 +52,8 @@ const MUTATIONS = [
   ['N10', 'la sauvegarde d\'entrée sans sauverLieu', 'src/jeu/principal.js',
     'if (J2 && sauverLieu) enreg.sauver(P).catch(() => {});', 'if (J2) enreg.sauver(P).catch(() => {});', PAGE('5')],
   ['N11', 'l\'aide du soin sans son jeton', 'src/interface/textes/acte2.js',
-    "[Nourrir d\\'abord] y pose un jeton", "[Nourrir d\\'abord] y pose une marque", CARNET('7')],
+    // (S1-2c2, 164 h : « Appel », plus « jeton » ; forme d'avant : « y pose un jeton »)
+    "[Nourrir d\\'abord] y garde un Appel", "[Nourrir d\\'abord] y garde une marque", CARNET('7')],
   ['N12', 'verifier-ecran : une commande ouverte compte au lieu même si son Scripté ne la porte pas', 'tools/verifier-ecran.mjs',
     '(z1 || !Array.isArray(r.portees) || r.portees.includes(libelle))', '(z1 || true)', ECRAN],
   ['N13', 'le juge commun compte l\'échec d\'un fichier comme une prise', 'tools/sondes/juger-mutation.mjs',

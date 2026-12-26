@@ -21,11 +21,11 @@ const MUTATIONS = [
   ['A3', 'une cellule à toi plus proche cède', VI, '|| dToi < dElle) return null;', ') return null;', viser],
   ['A4', 'une épingle cède', VI, "Object.freeze(['epingle', 'epingleRivale', 'coeur',", "Object.freeze(['coeur',", viser],
   ['A5', 'un flocon libre cède', VI, 'return v === null || v.flocon >= 0 ? null : v.rivale;', 'return v === null ? null : v.rivale;', viser],   // (A5, A9 : motifs refondus, décision 164 a ; avant : « if (dedans && … dNue <= dElle && (… floconSous(vue, w) >= 0)) return null; »)
-  ['A6', 'une cellule voisine de la plus proche', VI, 'if (d < dElle) { dElle = d;', 'if (d <= portee) { dElle = d;', viser],
+  ['A6', 'une cellule voisine de la plus proche', VI, 'if (d < dNue) { dNue = d; nue = y * W + x; } } else if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d < dElle) {', 'if (d < dNue) { dNue = d; nue = y * W + x; } } else if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d <= portee) {', viser],   // (S1-2c3 : le motif commence plus haut, glisserDouteux mesure de même)
   ['A7', 'le glisser ne lit plus la visée', CT, 'const w = pointVise(camera, sx, sy), r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats, rivaleGlissee);', 'const w = pointVise(camera, sx, sy), r = null;', viser],
   ['A8', 'le toucher ne lit plus la visée', CT, 'const r = rivaleSous(sx, sy, w, tout.candidats), sel = sansRivale(tout)', 'const r = null, sel = sansRivale(tout)', viser],
   ['A9', 'au bord d\'un flocon, la cellule des règles et non celle qu\'on voit', VI, '=== PROPRIO_LIBRE && dNue <= dElle) {', '=== PROPRIO_LIBRE) {', viser],
-  ['A10', 'le ruban d\'une Morsure écrit « Appel »', LE, "lame: TEXTE_COUPE, morsure: 'Morsure' }", 'lame: TEXTE_COUPE }', viser],
+  ['A10', 'le ruban d\'une Morsure écrit « Appel »', LE, "lame: TEXTE_COUPE, morsure: 'Morsure', ", 'lame: TEXTE_COUPE, ', viser],
   ['A11', 'l\'automate ouvre la feuille ailleurs qu\'où son doigt s\'est relevé', EC, 'fermer(); toucher(b);', 'fermer(); toucher(point(d.x, d.y));', viser],
   ['A12', 'au front, la feuille de ton corps perd la puce d\'Azur', CT, 'if (!ouvrirSous(sx, sy, w, sel, tout)) toucherSol(', 'if (!ouvrirSous(sx, sy, w, sel)) toucherSol(', viser],
   ['B1', 'le flocon couvert oublié', CT, 'flocon: floconCouvert(vue, w) };', 'flocon: -1 };', viser],
@@ -36,14 +36,16 @@ const MUTATIONS = [
   ['C2', 'un mot du J2 non noté', J2, 'mots.noter(genre, t, x, y, l, hauteurEtiquette, o);', '', mots],
   ['C3', 'les chiffres de Flux lus avant « vide »', ET, "const CHIFFRES = Object.freeze(['gisement', 'revenu', 'troncon']);", 'const CHIFFRES = Object.freeze([]);', mots],
   ['C4', 'le mot passe avant l\'épingle dessinée dessous', CT, "return la !== undefined && (la.genre === 'epingle' || la.genre === 'epingleRivale' || la.genre === 'coeur') ? null :", 'return', mots],
-  ['C5', 'la carte de lecture n\'est pas tenue', CT, 'const tenueIci = g => lecture !== null && lecture.tenue !== undefined &&', 'const tenueIci = g => false && lecture.tenue !== undefined &&', mots],
-  ['C6', 'la carte de lecture ne suit pas la vue', CT, 'versEcranDans(camera, lecture.tenue.x, lecture.tenue.y, lecture);', '', mots],
+  // (S1-2c3, décision 172 b, 2) un mot sans feuille laisse le toucher passer. Formes d'avant : C5 « la carte de lecture n'est pas tenue », C6 « la carte
+  // de lecture ne suit pas la vue » (tenueIci, versEcranDans de controle.js, retirés avec elle)
+  ['C5', 'un mot qui n\'ouvre rien avale l\'ordre', CT, 'if (c === null) return false;\n    if (c.genre !== \'epingle\' || c.numero !== fermee)', 'if (c === null) return m !== null;\n    if (c.genre !== \'epingle\' || c.numero !== fermee)', mots],
+  ['C6', 'le repos de la souris n\'ouvre plus la carte de lecture', CT, 'compte.lectures++; lecture = { x: g.x, y: g.y, doigt: false }; break;', 'break;', mots],
   ['C7', 'la puce vieillit pendant l\'arrêt', HU, 'if (pause && temps > vuA) for', 'if (false) for', mots],
   ['C8', 'l\'étiquette d\'une annonce ouvre la carte de lecture', ET, "intention: 'epingleRivale'", 'intention: null', mots],
   ['C9', 'le numéro d\'une épingle ne la nomme plus dans la question', CT, "m !== null && m.c !== null && m.c.genre === 'epingle' ? m.c : sel.candidats[0];", 'false ? m.c : sel.candidats[0];', mots],
   ['D1', 'le panneau garde le doigt, la Lame armée', J2, "attribut(hud, 'data-lame', B.lameArmee ? '1' : '0');", "attribut(hud, 'data-lame', '0');", lame],
   ['D2', 'le panneau Économie oublié', HU, ':is(.objectif, .menace, .economie, .legende,', ':is(.objectif, .menace, .legende,', lame],
-  ['E1', '« D\'abord » offert sur un Appel seul', OF, 'return n > 1 ? 0 : REFUS_ECRAN.seul;', 'return 0;', lame],
+  ['E1', '« D\'abord » offert sur un Appel seul', OF, 'return n + autres > 1 ? 0 : REFUS_ECRAN.seul;', 'return 0;', lame],
   ['E2', 'une Morsure compte pour un Appel', OF, '!== VIDE && attire(vue, r * EP_LARGEUR)) n++;', '!== VIDE) n++;', lame],
   ['E3', 'le prix de la Poussée sans le Trésor', OF, 's: Math.round(Math.min(POUSSEE_MAX, t))', 's: POUSSEE_MAX', lame],
   ['E4', 'le prix pris au premier cœur', OF, 'if (d < dMin) { dMin = d; paie = c; }', '', lame],

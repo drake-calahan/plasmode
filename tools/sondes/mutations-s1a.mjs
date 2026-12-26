@@ -27,7 +27,9 @@ const MUTATIONS = [
   // § 2.1, le service relatif
   ['D1', 'dmin_p ôté du maximum (l\'attrait redevient portée − d)', IN, 'v = portee - (d - m) / PAS + bonus', 'v = portee - d / PAS + bonus', appels('2.1')],
   ['D2', 'l\'attrait relatif n\'est plus refait chaque seconde', IN, 'user(monde, org, usure); retirees = 1; }', 'user(monde, org, usure); }', appels('2.1')],
-  ['D3', 'le champ d_p recalculé chaque seconde', IN, '  if (s0 >= 0) return s0;\n', '  if (s0 >= 0) E.cible[s0] = -1;\n', appels('2.1')],
+  // (tâche S1-2a1 : la recherche de la case est à part du calcul ; motif d'avant : « if (s0 >= 0) return s0; », suivi de
+  // « if (s0 >= 0) E.cible[s0] = -1; »)
+  ['D3', 'le champ d_p recalculé chaque seconde', IN, '  return s >= 0 ? s : calculerCible(monde, org, E, t);\n', '  if (s >= 0) E.cible[s] = -1;\n  return calculerCible(monde, org, E, t);\n', appels('2.1')],
   ['D4', 'epingleDe n\'est pas refait quand une Morsure tombe', IN, 'if (tombees > 0 && serviceRelatif(monde)) recalculerAttrait(monde, org);', '', appels('2.1 et § 3.1')],
   // § 2.2, d'abord (A1, forme d'avant : « export const BONUS_DABORD = 3; » mis à 0)
   ['A1', 'le bonus d\'abord nul', IN, 'bonus = notes[0] * dabord;', 'bonus = 0;', appels('2.2')],
@@ -43,9 +45,12 @@ const MUTATIONS = [
   ['P4', 'les cellules tenues relevées pour le joueur seul', TE, '  for (let id = 1; id < O.length; id++) {\n    const org = O[id], liste = org.etat.intentions;', '  for (let id = 1; id < 2; id++) {\n    const org = O[id], liste = org.etat.intentions;', appels('2.3')],
   // § 2.4, l'usure
   ['U1', 'le compteur d\'usure jamais remis à 0', IN, 'sans[r] = mieuxD | mieuxT ? 0 : sans[r] + pas;', 'sans[r] = sans[r] + pas;', appels('2.4')],
-  ['U2', 'l\'usure lue à vol d\'oiseau (Chebyshev)', IN, 'progresser(E.dmin, caseCible(E, t.y * monde.L + t.x), org.meilleureDist', 'progresser(Float64Array.of(org.liste.subarray(0, org.n).reduce((v, i) => Math.min(v, PAS * Math.max(Math.abs(i % monde.L - t.x), Math.abs(((i / monde.L) | 0) - t.y))), LOIN)), 0, org.meilleureDist', appels('2.4')],
+  // (tâche S1-2a1 : la case d'une épingle se cherche par caseDe ; motif d'avant : « caseCible(E, t.y * monde.L + t.x) »)
+  ['U2', 'l\'usure lue à vol d\'oiseau (Chebyshev)', IN, 'progresser(E.dmin, caseDe(E, t, monde.L), org.meilleureDist', 'progresser(Float64Array.of(org.liste.subarray(0, org.n).reduce((v, i) => Math.min(v, PAS * Math.max(Math.abs(i % monde.L - t.x), Math.abs(((i / monde.L) | 0) - t.y))), LOIN)), 0, org.meilleureDist', appels('2.4')],
   ['U3', 'le jeton d\'une épingle usée est verrouillé', IN, "    org.etat.jetons[jetonDans(org, PRIS)].etat = LIBRE;\n    publier(monde, 'epingleUsee'", "    { const j = org.etat.jetons[jetonDans(org, PRIS)]; j.etat = VERROUILLE; j.fin = monde.tic + VERROU_JETON; }\n    publier(monde, 'epingleUsee'", appels('2.4')],
-  ['U4', 'le compteur avance pendant une Poussée vers l\'épingle', IN, 'pousseeVers(monde, org.id, t.n) || suspendue(', 'suspendue(', appels('2.4')],
+  ['U4', 'le compteur avance pendant une Poussée vers l\'épingle', IN,
+    // (tâche S1-2a2 : un Relier compte aussi les siennes, sur sa ligne ; motif d'avant : 'pousseeVers(monde, org.id, t.n) || suspendue(')
+    'org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(', 'org.sansProgres, r, suspendue(', appels('2.4')],
   ['U5', 'les compteurs ne suivent plus leur épingle quand une autre part', IN, 'function decaler(t, a, fin) { t.copyWithin(a, a + 1, fin); t[fin - 1] = 0; }', 'function decaler() {}', appels('2.4')],
   ['U6', 'la Poussée d\'un autre organisme arrête le compteur', IN, 'oui |= (l[a].org === id) & (l[a].epingle === n)', 'oui |= (l[a].epingle === n)', appels('2.4')],
   ['U7', 'une Poussée vers une autre épingle arrête le compteur', IN, 'oui |= (l[a].org === id) & (l[a].epingle === n)', 'oui |= (l[a].org === id)', appels('2.4')],

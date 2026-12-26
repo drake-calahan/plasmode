@@ -16,7 +16,7 @@
 // paramètre, est le point de camera.js (pointVise) ; sans lui, ou sans ondes, les deux mesures sont la même. Forme d'avant :
 // tout dans la maille ; à la souris, un clic au centre de la tête d'une épingle la ratait une fois sur quatre.
 import {
-  JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
+  JOUEUR, PROPRIO_MUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, TYPES_EPINGLE, OR_JALON, OR_NB_JALONS, OR_X1, OR_LARGEUR, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_LARGEUR, ST_LIGNES, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, RE_CRAN, RE_LARGEUR,
 } from './lecteur-trame.js';
 import { gisementDe, tacheDe, epinglesRivales, placeEpingleRivale, structuresAutres, siteDe } from './vue-ecran.js';
@@ -27,6 +27,22 @@ export const RAYON_EPINGLE = 8;
 /** (Décision 154 d) L'épingle dessinée : une goutte, sa pointe sur la cible ; TETE_EPINGLE px au-dessus, le centre de sa tête, de
  * RAYON_TETE px ; SOMMET_EPINGLE, son sommet. Un toucher sur la tête la choisit aussi, après celles dont la cible est sous le doigt. */
 export const TETE_EPINGLE = 13, RAYON_TETE = 7, SOMMET_EPINGLE = TETE_EPINGLE + RAYON_TETE;
+/** (S1-2c1) Le jalon d'une Route : la même goutte, plus grande, à l'échelle de l'écran, car son rang s'y lit en 14 px : le centre de sa tête
+ * TETE_JALON px au-dessus de sa cellule, son rayon, son sommet. */
+export const TETE_JALON = 21, RAYON_JALON = 11, SOMMET_JALON = TETE_JALON + RAYON_JALON;
+/**
+ * (S1-2c1, décision 157 a) Les gouttes que la toile dessine pour l'épingle du rang r, écrites dans `t` ({ n, route, xy }, tetesNeuves) : la
+ * sienne ; pour une Route (champ 50), celle de chaque jalon qui reste, le courant d'abord. `xy` : leurs cellules, deux par deux.
+ */
+export function tetesDe(vue, r, t) {
+  const b = r * EP_LARGEUR, q = r * OR_LARGEUR, E = vue.epingles, O = vue.ordres;
+  t.n = 1; t.route = false; t.xy[0] = E[b + EP_X]; t.xy[1] = E[b + EP_Y];
+  if (E[b + EP_TYPE] !== TYPES_EPINGLE.route || O === undefined || !(O[q + OR_NB_JALONS] > 0)) return t;
+  t.route = true; t.n = 0;
+  for (let k = Math.max(1, O[q + OR_JALON]); k <= O[q + OR_NB_JALONS]; k++) { t.xy[2 * t.n] = O[q + OR_X1 + 2 * k - 2]; t.xy[2 * t.n + 1] = O[q + OR_X1 + 2 * k - 1]; t.n++; }
+  return t;
+}
+export const tetesNeuves = () => ({ n: 0, route: false, xy: new Int32Array(8) });
 /** Le rayon du disque du cœur, en cellules, et celui du cœur gonflé. */
 export const RAYON_COEUR = 0.6, RAYON_COEUR_GONFLE = 1;
 /** Une structure est candidate quand une cellule de son empreinte, ou celle de sa puce, est à 1,5 cellule au plus du toucher. */
@@ -46,9 +62,10 @@ export const PUCES = 4;
 export const STRUCTURES_EN_SCENE = Object.freeze([0, 1, 6, 7, 9]);
 /**
  * (J2, J2-58) Les types que l'écran du J2 nomme par une puce : ceux d'Éveil, plus Boucle (et Anneau), Pont, Charnière,
- * Fourche, Empreinte et Isthme (rangs 2, 3, 4, 8, 10 et 11). La Veine en déclin (rang 12) n'a pas de puce.
+ * Fourche et Isthme (rangs 2, 3, 4, 8 et 11). La Veine en déclin (rang 12) n'a pas de puce. (Décision 190 h) L'Empreinte (rang 10)
+ * n'en a plus : aucune feuille ne dit ce qu'elle est, et le joueur neuf qui touchait sa puce a vu s'ouvrir celle du Tronc.
  */
-export const STRUCTURES_PUCE_J2 = Object.freeze([...STRUCTURES_EN_SCENE, 2, 3, 4, 8, 10, 11]);
+export const STRUCTURES_PUCE_J2 = Object.freeze([...STRUCTURES_EN_SCENE, 2, 3, 4, 8, 11]);
 /** Le type codé (champ 15 : t + 16·c) est-il mis en scène ? */
 export const enScene = type => STRUCTURES_EN_SCENE.includes(type & 15);
 /**
@@ -73,11 +90,16 @@ function distanceCellule(x, y, i, j) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 // (157 a) l'écart du doigt au point (px, py) du monde là où il est dessiné, en cellules : écrit dans ECART (x, y), sa longueur rendue
-const ECART = new Float64Array(2);
+const ECART = new Float64Array(2), TETES = tetesNeuves();
 function ecartDessin(x, y, px, py, vise) {
   if (vise !== null && vise.versAffiche !== null) { const q = vise.versAffiche(px, py); ECART[0] = vise.ax - q[0]; ECART[1] = vise.ay - q[1]; }
   else { ECART[0] = x - px; ECART[1] = y - py; }
   return Math.hypot(ECART[0], ECART[1]);
+}
+/** (S1-2c1) Le point `vise` (pointVise) est-il sur la goutte que la toile dessine pour un Appel à la cellule (x, y), à `echelle` px par cellule ? */
+export function surGoutte(vise, x, y, echelle) {
+  ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise);
+  return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + TETE_EPINGLE) <= RAYON_TETE;
 }
 const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
 
@@ -105,12 +127,18 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
   if (!fini(x) || !fini(y) || !(echelle > 0)) return resultat;
   const a = fini(aimant) && aimant > 0 ? aimant : 0;
   // les épingles, la plus proche d'abord
-  const epingles = [], grossi = vise !== null && vise.echelle > 0 ? echelle / vise.echelle : 1;
+  const epingles = [], grossi = vise !== null && vise.echelle > 0 ? echelle / vise.echelle : 1, jalon = vise !== null && vise.ecran > 0 ? vise.ecran : 1;
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, numero = vue.epingles[b + EP_NUMERO];
     if (numero === VIDE) continue;
     const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], d = ecartDessin(x, y, ex + 0.5, ey + 0.5, vise) * echelle;
-    const tete = Math.max(0, Math.hypot(ECART[0] * echelle, ECART[1] * echelle + TETE_EPINGLE * grossi) - RAYON_TETE * grossi);
+    // (S1-2c1) la tête la plus proche : celle de l'épingle, ou d'un jalon de sa Route (à l'échelle de l'écran, comme trace-ordres.js)
+    const T = tetesDe(vue, r, TETES), haut = T.route ? TETE_JALON * jalon : TETE_EPINGLE, rayon = T.route ? RAYON_JALON * jalon : RAYON_TETE;
+    let tete = Infinity;
+    for (let k = 0; k < T.n; k++) {
+      ecartDessin(x, y, T.xy[2 * k] + 0.5, T.xy[2 * k + 1] + 0.5, vise);
+      tete = Math.min(tete, Math.max(0, Math.hypot(ECART[0] * echelle, ECART[1] * echelle + haut * grossi) - rayon * grossi));
+    }
     if (d <= a + RAYON_EPINGLE || tete === 0) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d, bord: Math.min(tete, Math.max(0, d - RAYON_EPINGLE)) });
   }
   epingles.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
@@ -341,6 +369,12 @@ export function celluleCorpsAimantee(vue, x, y, echelle, aimant, depuis = -1) {
 const atteinte = { marques: new Int32Array(0), file: new Int32Array(0), g: 0 };
 /** (163 e) `i => vrai` pour les cellules du corps que le cœur en `depuis` atteint, jusqu'à la demande suivante. */
 export function corpsAtteint(vue, depuis) { const g = atteintesDuCoeur(vue, depuis); return i => atteinte.marques[i] === g; }
+/** (S1-2c3) Marque 1 dans `marques` les cellules que ce cœur atteint ; rend combien ne l'étaient pas. Rien d'alloué : lue pendant une visée. */
+export function marquerAtteint(vue, depuis, marques) {
+  const g = atteintesDuCoeur(vue, depuis), M = atteinte.marques; let n = 0;
+  for (let i = 0; i < vue.N; i++) if (M[i] === g && marques[i] === 0) { marques[i] = 1; n++; }
+  return n;
+}
 function atteintesDuCoeur(vue, depuis) {
   const N = vue.N, W = vue.W, H = vue.H, pr = vue.proprio;
   if (atteinte.marques.length !== N) { atteinte.marques = new Int32Array(N); atteinte.file = new Int32Array(N); atteinte.g = 0; }

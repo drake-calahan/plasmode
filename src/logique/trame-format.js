@@ -33,13 +33,15 @@
 // réservés, suivent le champ 50, à 78·N + 17 856 et 78·N + 18 048 ; la trame fait 78·N + 18 080 octets.
 // Décision 162 (e) (cahier du J3, § 0.44) : le champ 51 (Vivres de la rivale, Int32 × 6) suit le champ 49, à 78·N + 18 080 ; la
 // trame fait 78·N + 18 104 octets.
+// Décision 172 (c) (cahier du J3, § 0.54), les causes : le champ 52 (Chemins des cœurs, Int32 4 × 9) suit le champ 51, à 78·N + 18 104, et le
+// champ 53 (Portée de la Lame, Uint8 × N) le suit, à 78·N + 18 248 ; la trame fait 79·N + 18 248 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 51 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 53 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 à 53 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -105,6 +107,9 @@ const CHAMPS = [
   [49, 'budget', 'Budget du pouls', [['budget', 'Float32', 1, 8]]],
   // champ 51 (décision 162 e) : où en est le cœur de la rivale visée, lu par le panneau Objectif et l'anneau de Premier contact
   [51, 'vivres', 'Vivres de la rivale', [['vivres', 'Int32', 1, 6]]],
+  // champs 52 et 53 (décision 172 c, les causes) : le chemin de chaque cœur qui marche (la flèche), et où ta Lame porte (sa lumière, son refus)
+  [52, 'chemins', 'Chemins des cœurs', [['chemins', 'Int32', 4, 9]]],
+  [53, 'porteeLame', 'Portée de la Lame', [['porteeLame', 'Uint8', 0, 1]]],
 ];
 
 function verifierMaille(W, H) {
@@ -112,7 +117,8 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 78·N + 18 104 (décision 162 e, champ 51 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 79·N + 18 248 (décision 172 c, champs 52 et 53 ; avant :
+ * 78·N + 18 104, décision 162 e, champ 51 ; avant :
  * 78·N + 18 080, sprint S1, champs 48 et 49 ;
  * avant : 78·N + 17 856, lot S1-1a, champ 50 ; avant : 78·N + 17 448,
  * lot V1 du J3, champ 47 ; avant : 78·N + 17 432,
@@ -122,16 +128,16 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 78 * W * H + 18104;
+  return 79 * W * H + 18248;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 50 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 53 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48 et 49), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49 et 51 à 53), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -314,7 +320,9 @@ export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF =
 /** Champ 45, aperçu de l'acte (le fantôme de l'acte II ; 0 hors du fantôme) : code de l'acte (celui de COMMANDES ; 0
  * aucun), cible (une cellule ; −1 sans), k1, x, k2, y, coût en S × 1 000, raison du refus prévu (RAISONS ; 0 aucune).
  * deplacerCoeur : k1 le nombre de pas, k2 le cœur déplacé (rang + 1 ; 0 au refus prévu : décision 96 d, lot I3), x les pas qui restent jusqu'à l'arrivée, comptés à la fin du fantôme (−1 tant
- * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas. */
+ * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas ; 0 S tant que
+ * son cœur a faim, là où sa marche de faim est ouverte (décision 164 g, coeur.js : pasGratuit) ; y les tics par pas (décision 165 e, rythmePas ; 0 avant, et
+ * au refus prévu) : 10 pour un pas payé, pasFaim (60) pour un pas gratuit, 10 encore quand une rivale presse ce cœur. */
 export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
 /** Champ 39, relations des rivales (lot R6 ; cahier du J3, partie 2 § 5.4 ; décision 116 d), une ligne par organisme 2 à
  * 5 (0 partout sur une ligne sans organisme, et dans tout le champ à l'acte I) : Humeur, fin du Pacte (lot R7 ; −1 sans
@@ -349,15 +357,21 @@ export const RE_POULS = Object.freeze([2, 4, -1]);
 export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2;
 /** Champ 50, ordres et routes (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; écrit par trame.js) : une ligne par épingle du joueur,
  * dans l'ordre du champ 9 (0 partout sans épingle, sauf les jalons et OR_RESTE à −1). OR_ORDRE le type de l'épingle (1
- * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
+ * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure, 6 Tenir, 7 Relier) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
  * vers elle, tic par tic, sur les 51 à 60 derniers tics (6 cases de 10 tics ; −1 sous le service « max », qui ne les
  * compte pas) ; OR_TENUES les cellules tenues sur sa cible (Prendre, dernier relevé) ; OR_SANS_PROGRES les tics sans
- * progrès ; OR_JALON et OR_NB_JALONS, puis OR_X1 à OR_X1 + 7 (x1, y1 … x4, y4), la route d'une tête (S1-1c : 0 et −1 d'ici
- * là). Puis (écart du lot S1-1a, décision 148 b) OR_SEUIL les cellules à tenir pour que l'épingle se libère (min(8 ;
- * cellules du gisement) pour Prendre, 1 pour Explorer, 0 pour un soin ou une Morsure), et OR_RESTE les tics avant qu'elle
- * ne s'use (−1 : elle ne s'use pas). */
+ * progrès ; OR_JALON et OR_NB_JALONS, puis OR_X1 à OR_X1 + 7 (x1, y1 … x4, y4), les jalons d'une Route (tâche S1-2a1) : le rang
+ * du jalon courant (1 à 4), leur nombre (2 à 4) et leurs cellules, −1 au-delà ; 0, 0 et −1 pour toute autre épingle. Sur une
+ * Route, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL et OR_RESTE parlent du jalon courant. Puis (écart du lot S1-1a, décision 148 b) OR_SEUIL les cellules à tenir pour que l'épingle se libère (min(8 ;
+ * cellules du gisement) pour Prendre et pour le dernier jalon d'une Route sur un gisement révélé, 1 pour Explorer et les autres
+ * jalons, 0 pour un soin ou une Morsure), et OR_RESTE les tics avant qu'elle
+ * ne s'use (−1 : elle ne s'use pas). Un Relier (décision 158 d du J3, tâche S1-2a2) y écrit son passage : OR_JALON ses cellules poussées,
+ * OR_NB_JALONS et OR_SEUIL ses cellules, OR_X1 à OR_X1 + 3 les deux bouts (x, y, x2, y2), OR_X1 + 4 à + 6 ses pas depuis le premier bout
+ * (PAS_X ; OR_NB_JALONS + 1 pas, 21 au plus), OR_TENUES à 0, et OR_TENU, la case du dernier jalon (décision 164 f, tâche S1-2a3 ; −1 avant) : 1, le passage
+ * est ouvert et cet Appel le tient (OR_RESTE −1 : il ne s'use plus ; OR_JALON sous OR_NB_JALONS : des cellules meurent et se repoussent) ; 0, il se
+ * pousse encore, ou de nouveau. */
 export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
-  OR_X1 = 7, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
+  OR_X1 = 7, OR_TENU = 14, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
 /** Champ 48, échéances (sprint S1, docs/v2/s1/SPEC.md § 2.11 et § 2.16 ; écrit par trame.js) : ce qui est daté, le plus tôt
  * d'abord (puis genre, puis x) ; une ligne vide a le genre 0, et 0 partout. EC_GENRE (GENRES_ECHEANCE), EC_DEBUT et EC_EFFET
  * des tics, EC_X et EC_Y la cellule, EC_ETAT selon le genre. Faim (4, le seul écrit au lot S1-1c) : une ligne par cœur
@@ -379,6 +393,18 @@ export const BP_REVENU = 0, BP_ENTRETIEN = 1, BP_SURPLUS = 2, BP_STOCK_P = 3, BP
  * VI_FAIM 1 quand elle a faim (rivales/rivale.js, affamee) ; VI_COEUR le rang du cœur. −1 partout hors de l'objectif rivale,
  * dans un lieu qui ne donne pas `conduite: 1`, et sans cœur vivant. */
 export const VI_X = 0, VI_Y = 1, VI_RESTE = 2, VI_FLOCONS = 3, VI_FAIM = 4, VI_COEUR = 5, VI_LARGEUR = 6;
+/** Champ 52, chemins des cœurs (décision 172 c ; écrit par trame.js, coeur.js, cheminDuCoeur) : une ligne par cœur du joueur, dans l'ordre du
+ * champ 11. CM_PAS, le nombre de pas qu'il a devant lui jusqu'à sa cible par le plus court chemin dans son corps, celui que la règle
+ * prend (80 au plus : la suite n'est pas écrite) ; 0 s'il ne marche pas à cet instant (faim sous 3, cœur fixe, un autre corps
+ * trop près, arrivé). CM_PREMIER et la suite : ses pas depuis sa cellule, PAS_PAR_ENTIER par entier, codés comme au champ 50 (PAS_X). (Décision
+ * 186 b) Un déplacement ordonné y écrit aussi son chemin, à toute faim et dans tout lieu, jusqu'à la cellule où le joueur l'envoie : CM_ORDONNE, un
+ * bit que les dix pas n'emploient pas, le marque dans l'entier CM_PREMIER. Le champ 11 garde la cible de la faim. */
+export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4, CM_ORDONNE = 1 << 30;
+/** Champ 53, portée de la Lame (décision 172 c ; écrit par la règle même, coupe.js, porteeLame), en bits, par cellule : PL_TRAIT, un trait du joueur
+ * qui passe ici est accepté chez une rivale ; PL_BOUT, un trait qui commence ou finit ici l'est ; PL_BRAS, la cellule est dans le couloir d'une de ses
+ * Morsures qui a pris. Ces trois-là, 0 partout tant que la coupe n'est pas ouverte. PL_PLAIE (décision 185 ; coupe.js, plaiesVisees) : cette pointe du joueur vise
+ * une cellule où une plaie refuse une naissance ; seulement sur ses cellules, et pour dire ce qui arrête un Appel : aucune conduite ne le lit. */
+export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
@@ -450,6 +476,13 @@ export const EVENEMENTS = Object.freeze({
   // décision 162 (f) : une annonce d'une rivale refusée à son échéance ; a1 l'organisme, a2 la cellule (y·L + x), a3 le genre
   // (GENRES_INTENTION)
   annonceTombee: 63,
+  // décision 158 (d) du J3 (tâche S1-2a2) : relie, le passage d'un Relier ouvert ; relierTombe, son passage perdu. a1 l'épingle, a3 une
+  // cellule du passage, au milieu (y·L + x) ; a2, relie : 1, l'épingle reste et tient le passage (décision 164 f ; avant, l'organisme, 1
+  // aussi) ; relierTombe : la cause (CAUSES_RELIER). Du joueur seulement
+  relie: 64, relierTombe: 65,
+  // décision 161 (k) du J3 (tâche S1-2c3) : l'Appel du joueur posé sur une odeur suit le flocon révélé ; a1 l'épingle (0 : une cible qui attend
+  // la fin de son verrou), a2 le numéro du gisement dans le lieu, a3 sa nouvelle cible (y·L + x)
+  odeurSuivie: 66,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
@@ -478,8 +511,11 @@ export const RAISONS = Object.freeze({
   pacteEnCours: 28,
   // lot R8 (partie 2 § 3.6 et § 5.5) : la Fusion refusée (une condition manque) ; une fusion déjà faite dans l'acte
   fusionImpossible: 26, fusionDejaFaite: 27,
-  // sprint S1, § 2.6 (lot S1-1b) : un ordre inconnu, ou une cible qui ne convient pas à l'ordre (33, un jalon de Route hors de
-  // portée, vient avec T2)
+  // sprint S1, § 2.8 (tâche S1-2a1) : un jalon de Route hors de portée du précédent (le premier : du corps) ; a3 porte son rang, de
+  // 1 à 4 ; et (décision 158 d du J3, tâche S1-2a2) le passage d'un Relier trop long : a3 porte ses cellules, plus de 20
+  jalonHorsDePortee: 33,
+  // sprint S1, § 2.6 (lot S1-1b) : un ordre inconnu ou fermé dans le lieu, ou une cible qui ne convient pas à l'ordre
+  // (a3 : l'organisme, plus 16 fois la cause d'un Relier refusé, CAUSES_RELIER ; 0 ailleurs)
   ordreInvalide: 34,
   // lot S1-1f (décision 154 f du J3) : un Appel vers une cible que le corps tient déjà
   dejaLa: 35,
@@ -494,7 +530,13 @@ export const DEBORDEMENTS = Object.freeze({
   cellulesPistes: 17, paires: 18, noyaux: 19, terminaux: 20,
 });
 /** Le type d'une épingle (champ 9) et d'une cible en attente (champ 10 ; 0 sans cible) : celui de l'Appel (typeAppel). */
-export const TYPES_EPINGLE = Object.freeze({ gisement: 1, etendue: 2, soin: 3, route: 4, tenir: 6 });   // tenir : sprint S1, § 2.7 (5 : TYPE_MORSURE)
+export const TYPES_EPINGLE = Object.freeze({ gisement: 1, etendue: 2, soin: 3, route: 4, tenir: 6, relier: 7 });   // tenir : sprint S1, § 2.7 (5 : TYPE_MORSURE) ; relier : 158 d du J3
+/** Pourquoi un Relier est refusé, ou tombe (décision 158 d du J3 ; src/logique/relier.js) : pas deux bras, aucun passage, trop long, déjà
+ * reliés de près, deux parts détachées du cœur. */
+export const CAUSES_RELIER = Object.freeze({ bras: 1, mur: 2, loin: 3, pres: 4, detache: 5 });
+/** Un pas du passage d'un Relier (champ 50) : dx et dy selon son code, de 0 à 7 (les droites, puis les diagonales) ; PAS_PAR_ENTIER pas de
+ * trois bits par entier, le premier au plus bas. */
+export const PAS_X = Object.freeze([1, -1, 0, 0, 1, -1, -1, 1]), PAS_Y = Object.freeze([0, 0, 1, -1, 1, -1, 1, -1]), PAS_PAR_ENTIER = 10;
 /** La classe d'une tache (champ 8) : matière de départ < 200, < 1 000, ≥ 1 000. */
 export const CLASSES_TACHE = Object.freeze({ petite: 0, moyenne: 1, riche: 2 });
 /** La classe d'un tronçon épais (champ 16), selon son D moyen. */
@@ -557,7 +599,7 @@ const CODES = Object.freeze({
   typesEpingle: TYPES_EPINGLE, classesTache: CLASSES_TACHE, classesTroncon: CLASSES_TRONCON, causesPerte: CAUSES_PERTE,
   causesDeplacement: CAUSES_DEPLACEMENT, objectifs: OBJECTIFS, typesStructure: TYPES_STRUCTURE,
   genresIntention: GENRES_INTENTION, categoriesMarque: CATEGORIES_MARQUE, causesJeton: CAUSES_JETON, actesSort: ACTES_SORT,
-  causesRupture: CAUSES_RUPTURE, genresEcheance: GENRES_ECHEANCE,
+  causesRupture: CAUSES_RUPTURE, genresEcheance: GENRES_ECHEANCE, causesRelier: CAUSES_RELIER,
   genresAnnonce: GENRES_ANNONCE, causesHumeur: CAUSES_HUMEUR,
 });
 

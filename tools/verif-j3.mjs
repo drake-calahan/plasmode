@@ -269,15 +269,20 @@ export function lireCommits({ base = BASE_J3, tete = 'HEAD', depot = RACINE } = 
 // ------------------------------------------------------------------------ le registre des tâches (J3-111)
 
 const HASH = /\b[0-9a-f]{7,40}\b/;
-/** Les lignes du registre des tâches (docs/v2/j3/taches.md) : genre, lot, codes, tâche, agent, commits, verdict. */
+// (décision 165 h) « S1-2a2, corrections (décision 70 f) » : la suite « corrections… » dit de quoi parle la ligne, ce n'est pas un code
+const CORRECTIONS = /,\s*corrections\b.*$/;
+/**
+ * Les lignes du registre des tâches (docs/v2/j3/taches.md) : genre, lot, codes, corrections (la ligne parle des corrections de la tâche que
+ * disent ses codes), tâche, agent, commits, verdict.
+ */
 export function lireTaches(texte) {
   const lignes = [];
   for (const l of texte.split('\n')) {
     if (!/^\| (tâche|contre-épreuve) \|/.test(l)) continue;
     const c = l.split('|').slice(1, -1).map(x => x.trim());
     const [genre, lot, tache, agent, premier, dernier, mutations, verdict, rapport] = c;
-    const codes = tache.split(' : ')[0].split(/,\s*/).map(x => x.trim()).filter(Boolean);
-    lignes.push({ genre, lot, tache, codes, agent, premier: HASH.exec(premier)?.[0] ?? null, dernier: HASH.exec(dernier)?.[0] ?? null, mutations, verdict, rapport });
+    const nom = tache.split(' : ')[0], codes = nom.replace(CORRECTIONS, '').split(/,\s*/).map(x => x.trim()).filter(Boolean);
+    lignes.push({ genre, lot, tache, codes, corrections: CORRECTIONS.test(nom), agent, premier: HASH.exec(premier)?.[0] ?? null, dernier: HASH.exec(dernier)?.[0] ?? null, mutations, verdict, rapport });
   }
   return lignes;
 }
@@ -289,7 +294,9 @@ export function lireTaches(texte) {
  * divergence-l25.mjs avant son essai de fumée c93b5ba (décision 123 c) ; la fusion de j3-murs 738d478 et la contre-épreuve de R7
  * df0687b qu'elle fait lire tardive (décision 129 a) ; les refontes d'essais venues après leur code, 8e19753 (après 7f04bdc) et
  * 5faa212 (après a01f265), sous « essai refondu après le code » (décision 139 f), et 4ab3d8f (après ba0753b1), au même titre
- * (décision 165 d). Une exception n'excuse que ce commit sous cette règle ; tout autre manquement reste relevé.
+ * (décision 165 d) ; la fusion 37d0de0 de S1-2a3, poussée avec trois marqueurs de conflit au registre (décision 168 g) ; les
+ * fusions des réunions 163 et 164 et de la barre d'ordres, lots menés en parallèle (décision 166 h). Une exception n'excuse que
+ * ce commit sous cette règle ; tout autre manquement reste relevé.
  */
 export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '09a7fe2', regle: 'essais avant le code', raison: 'P0 : tools/repro-r2.mjs et tools/plafond-empreintes.mjs commis sans essai, avant la décision 62 (a) ; violation permanente de l\'historique', decision: '69 (f)' }),
@@ -304,6 +311,24 @@ export const EXCEPTIONS_TACHES = Object.freeze([
   Object.freeze({ commit: '4ab3d8f', regle: 'essai refondu après le code', raison: 'S1-1, viser juste (décision 163, lot A) : l\'essai I7 des graines 3 et 7 (tests/automate-ecran-lieux-j2.test.mjs) refondu après le code ba0753b1 qui l\'a rompu ; déclaré au registre, n3 de contre-163a.md', decision: '165 (d)' }),
   Object.freeze({ commit: '7dc0f8d', regle: 'essai refondu après le code', raison: 'S1-1, réunion 163, corrections : 160 (j) et 159 (b) (tests/fin-contact-s1.test.mjs) refondus après le code a33b3ad2 (165 b) qui les a rompus, plus exigeants ; déclaré au registre, contre-164-b.md', decision: '170 (e)' }),
   Object.freeze({ commit: 'be2281b', regle: 'fusion', raison: 'fusion d\'ui-u1 (lots U1a à U1e de la passe d\'interface, menés sur leur branche depuis v2, décisions 125 à 128 et 138) dans j3 par le directeur', decision: '129 (b)' }),
+  Object.freeze({ commit: '37d0de0', regle: 'fusion', raison: 'S1-2a3 : fusion de la seconde contre-épreuve de S1-2a2 dans j3, poussée avec trois marqueurs de conflit dans docs/v2/j3/taches.md, ôtés au commit suivant, 0084620', decision: '168 (g)' }),
+  // (décision 166 h) les réunions des lots menés en parallèle, excusées comme en 129 (a) ; rien d'autre
+  Object.freeze({ commit: '2680727', regle: 'fusion', raison: 'réunion 163 et 164 : les deux lots de la décision 163 (viser juste, la vraie cause) dans claude/ordre-juste, menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'ee3eadd', regle: 'fusion', raison: 'réunion 163 et 164 : la contre-épreuve du lot A, menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'e49aa8a', regle: 'fusion', raison: 'réunion 163 et 164 : la contre-épreuve du lot B et ses corrections, menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'cf4d710', regle: 'fusion', raison: 'réunion 163 et 164 : les corrections du lot B après sa contre-épreuve, menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'd3d6cd0', regle: 'fusion', raison: 'réunion 163 et 164 : claude/alloc-duel (décision 168 h), menés en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '7483cf8', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de j3 (Relier et Déplacer le cœur, S1-2a2), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '481ef9f', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/viser-juste (163, lot A), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '1155836', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/cause-juste (163, lot B), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'a23bc7c', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (163, 164 a à e), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'cb871ad', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de j3 (S1-2a3), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'ad54555', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/alloc-duel (168 h), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '25cda14', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (165 a à d, 168 a et b), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '73389c9', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (documents des corrections après contre-épreuve), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'a9d0172', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (décision 170 : glisser, coin fermé, carte de fin), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: 'd4074a2', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (décision 170 h : « Presque »), menée en parallèle', decision: '166 (h)' }),
+  Object.freeze({ commit: '4be4aef', regle: 'fusion', raison: 'barre d\'ordres (S1-2c1, S1-2c2) : fusion de claude/ordre-juste (l\'oubli de 170 e, essai et registre), menée en parallèle', decision: '166 (h)' }),
 ]);
 
 /**
@@ -340,7 +365,8 @@ const toucheCode = c => c.fichiers.some(f => !f.startsWith('docs/') && !f.starts
  *   - dans une tâche, un commit qui n'ajoute que des essais précède le premier commit qui touche son code ;
  *   - chaque tâche a sa contre-épreuve (même lot, codes de la tâche, agent autre, verdict « tenu »), inscrite (commit de
  *     la contre-épreuve) après le dernier commit de la tâche et avant le premier commit de la tâche suivante qui a des
- *     commits ;
+ *     commits ; la dernière contre-épreuve d'une tâche, celle de ses corrections comprise, dit son verdict, et ses corrections
+ *     ne sont pas la tâche suivante (décision 165 h) ;
  *   - aucun commit de fusion.
  * Une tâche sans contre-épreuve et sans tâche suivante (ou sans commit sur j3 : essais sur une branche essais/**) est en
  * attente ; au contrôle final (`final`), une attente est un manquement. Une violation inscrite dans la table
@@ -365,10 +391,11 @@ export function verifierTaches(taches, commits, { final = false, exceptions = EX
     if (k >= 0 && !cs.slice(0, k).some(estEssai)) violations.push({ regle: 'essais avant le code', tache: t.codes.join(', '), commit: cs[k].hash.slice(0, 7), detail: 'le code précède ses essais (aucun commit d\'essais seul avant lui)' });
   }
   T.forEach((t, k) => {
-    const suivante = T.slice(k + 1).find(u => u.p0 >= 0);
-    const contres = taches.filter(x => x.genre === 'contre-épreuve' && x.lot === t.lot && x.codes.length && x.codes.every(c => t.codes.includes(c)));
-    const bonne = contres.find(x => tenue(x.verdict) && x.agent !== t.agent);
-    const nom = t.codes.join(', ');
+    const duMeme = x => x.lot === t.lot && x.codes.length > 0 && x.codes.every(c => t.codes.includes(c));
+    const suivante = T.slice(k + 1).find(u => u.p0 >= 0 && !(u.corrections && duMeme(u)));
+    const contres = taches.filter(x => x.genre === 'contre-épreuve' && duMeme(x)), derniere = contres.filter(x => x.agent !== t.agent).at(-1);
+    const bonne = derniere && tenue(derniere.verdict) ? derniere : undefined;
+    const nom = t.codes.join(', ') + (t.corrections ? ', corrections' : '');
     if (!bonne) {
       const defaut = contres.length ? `contre-épreuve ${contres.map(x => `« ${x.verdict} » par ${x.agent}`).join(', ')}` : 'aucune contre-épreuve inscrite';
       if (t.p0 >= 0 && suivante) violations.push({ regle: 'contre-épreuve', tache: nom, detail: defaut });

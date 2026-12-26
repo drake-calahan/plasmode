@@ -151,7 +151,9 @@ test('J3-91 (Déplacer le cœur) : toucher le cœur, [Déplacer le cœur], touch
 });
 
 test('J3-91 (Déplacer le cœur) : un toucher hors du corps annule avec le refus « hors du corps » ; rien sans la notion ni sans feuille du cœur', () => {
-  for (const [x, y] of [[8, 4], [6, 1], [0, 0]]) {
+  // (refondu à la tâche S1-2c3 : ton corps se vise là où il est dessiné, jusqu'à 1,75 cellule du bord des siennes, décision 163 a ; formes d'avant : la cellule [6, 1], à
+  // une cellule et demie du corps, et le mur [0, 0] à son coin, hors de lui)
+  for (const [x, y] of [[8, 4], [7, 1], [4, 6]]) {
     const b = bancFantome();
     b.toucher(1, 1);
     assert.ok(b.bouton('deplacerCoeur'));

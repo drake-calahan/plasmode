@@ -13,11 +13,11 @@ import { disposition } from '../src/interface/hud.js';
 import { trameEveil, goutte } from './aides/eveil-trame.mjs';
 
 const W = 104, H = 104;
-function banc({ notions, decider, L = 823, Ht = 707 } = {}) {
+function banc({ notions, decider, L = 823, Ht = 707, graine = 1, parGestes = false } = {}) {
   const camera = creerCamera({ largeur: W, hauteur: H, j2: true });
   redimensionner(camera, L, Ht, disposition(L, Ht, { j2: true }).marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
   const soumis = [], controle = creerControle({ camera, soumettre: c => soumis.push(c), notions, actes: [] });
-  const automate = creerAutomateEcran({ controle, camera, graine: 1, notions, decider });
+  const automate = creerAutomateEcran({ controle, camera, graine, notions, decider, parGestes });
   return { camera, soumis, controle, automate };
 }
 
@@ -41,6 +41,26 @@ test('I7 : chaque commande a sa notion ; l\'automate ne joue que les notions ouv
   assert.deepEqual(vus, [true]);
   assert.deepEqual(b.automate.decisions().map(d => d.type), ['appeler']);
   assert.deepEqual(b.soumis.map(c => c.type), ['appeler']);
+});
+
+// (S1-2c3, décision 161 d) un glisser de ton corps à ton corps relie deux bras, ou tient : le ruban le dit avant que le doigt se lève.
+// L'automate qui veut un Appel lit ce ruban, comme un joueur, et bouge encore avant de lâcher. Sans cela il perdait l'Appel (le Détour, graine 1,
+// tic 4919 : « relier » trois fois), ou posait un ordre que sa politique n'avait pas demandé (le Détour, graine 7 : un Relier).
+test('161 (d) : l\'automate à l\'écran qui veut un Appel vers le sol ne relie ni ne tient jamais : 100 suites de gestes, cible sous son corps, puis au ras de lui', () => {
+  const vue = creerLecteur().lire(trameEveil({ tic: 59, corps: goutte(52, 52, 120), gisements: [], taches: [] }));
+  const aMoi = (x, y) => vue.proprio[y * vue.W + x] === 1;
+  let bord = 52; while (aMoi(bord + 1, 52)) bord++;
+  for (const [cas, x] of [['sous le corps', bord - 1], ['au ras du corps', bord + 1]]) for (let graine = 1; graine <= 100; graine++) {
+    assert.equal(aMoi(x, 52), cas === 'sous le corps');
+    const decider = (o, sortie) => { sortie.length = 0; sortie.push({ type: 'appeler', x, y: 52, typeAppel: 'etendue' }); return 1; };
+    const b = banc({ notions: ['appel', 'relier', 'tenir'], decider, graine, parGestes: true });
+    b.controle.trame(vue); b.automate.trame(vue);
+    const dit = `${cas}, graine ${graine} : ${JSON.stringify([b.soumis, b.automate.bilan().manques])}`;
+    assert.equal(b.soumis.length, 1, dit);
+    assert.deepEqual([b.soumis[0].type, b.soumis[0].ordre], ['appeler', undefined], dit);
+    assert.ok(Math.hypot(b.soumis[0].x - x, b.soumis[0].y - 52) <= 6, dit);
+    assert.deepEqual(b.automate.bilan().manques, [], dit);
+  }
 });
 
 // ---------------------------------------------------------------- la graine 1 d'Éveil, partie réelle

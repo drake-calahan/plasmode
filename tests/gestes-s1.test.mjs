@@ -1,7 +1,7 @@
 // Sprint S1, lot S1-1d, paire D, les gestes et les refus (docs/v2/s1/SPEC.md § 3.2, § 3.3 points 8 et 10, § 4.3 ; décisions
 // 151 (g), 152, 153 (d) et 153 (e) ; S1-02, S1-04). La table état × geste de J1-17 étendue : à la souris, le glisser gauche
 // dans le vide ne bouge plus la vue et dit pourquoi ; le bouton du milieu la bouge ; Tab passe aux épingles, V à la lentille,
-// B tient le ralenti ; un clic sur une bulle ne traverse pas ; une colonie couverte ouvre sa feuille ; une Morsure sans jeton
+// B tient le ralenti ; un clic sur la croix d'une bulle ne traverse pas ; une colonie couverte ouvre sa feuille ; une Morsure sans jeton
 // demande quelle épingle remplacer ; chaque refus du joueur se lit en mots à la trame qui suit. Trames fabriquées.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +19,7 @@ import { tresorMinPoussee } from '../src/logique/poussee.js';
 import { creerPartie, avancerPartie, soumettreJoueur, prendreTrame, rendreTrame, mondeDe } from '../src/jeu/partie.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import * as T from '../src/interface/textes/ressenti.js';
+import { aideOrdre } from '../src/interface/textes/ordres.js';
 
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
 const AZUR = [...segment(72, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
@@ -151,7 +152,11 @@ test('S1 § 3.2 : Tab passe à l\'épingle suivante, Maj et Tab à la précéden
     s.touche('KeyF'); s.touche('Delete');
     assert.deepEqual(s.soumis, [{ type: 'prioriser', epingle: 3 }, { type: 'rappeler', epingle: 3 }]);
     // sans épingle visée, F et Suppr le disent
-    const n = banc({ notions }); n.touche('KeyF'); assert.deepEqual(n.soumis, []); assert.match(n.ligne() ?? '', /épingle/);
+    // (S1-2c1, décision 161 e ; forme d'avant : au J2 aussi, F disait « Aucune épingle choisie ») là où la barre d'ordres existe, F sans
+    // épingle visée arme [D'abord], dont la ligne d'aide dit de toucher une épingle ; à l'Éveil, sans barre, F le dit comme avant
+    const n = banc({ notions }); n.touche('KeyF'); assert.deepEqual(n.soumis, []);
+    if (notions === null) assert.match(n.ligne() ?? '', /épingle/); else { assert.equal(n.etat().arme, 'dabord'); assert.match(aideOrdre(n.etat()).texte, /touche une épingle/); }
+    n.touche('Escape'); n.touche('Delete'); assert.deepEqual(n.soumis, []); assert.match(n.ligne() ?? '', /épingle/);
   }
 });
 
@@ -186,9 +191,12 @@ test('S1 § 3.2 : deux clics rapides sur une épingle la mettent d\'abord ; [D\'
   }
 });
 
-test('S1 § 3.2 : un clic sur une bulle, sa croix ou son texte ne traverse jamais vers la carte (deux Appels non voulus au Détour, audit M1)', () => {
-  const regle = /\.hud \.bulle \{[^}]*pointer-events: (\w+)/.exec(STYLE);
-  assert.ok(regle, 'la règle de la bulle'); assert.equal(regle[1], 'auto', 'la bulle prend le clic : la toile ne le reçoit pas');
+// (refondu à S1-2c2, décision 164 h : « une bulle de première rencontre ne prend le doigt que sur sa croix ». Forme d'avant : « un clic sur une
+// bulle, sa croix ou son texte ne traverse jamais vers la carte », .hud .bulle à « auto » ; la raison d'alors, deux Appels non voulus au
+// Détour, va au directeur avec le rapport : la bulle évite désormais les puces, la Route et les épingles)
+test('S1 § 3.2, 164 (h) : un clic sur la croix d\'une bulle ne traverse jamais vers la carte ; son texte, lui, laisse passer le toucher', () => {
+  const regle = s => new RegExp(`\\.hud ${s} \\{[^}]*pointer-events: (\\w+)`).exec(STYLE)?.[1];
+  assert.equal(regle('\\.bulle \\.fermer'), 'auto', 'la croix prend le clic : la toile ne le reçoit pas'); assert.equal(regle('\\.bulle'), 'none');
 });
 
 test('S1 § 3.3 point 8, proposition 19 : toucher une colonie couverte ouvre la feuille gisement, sans Appel, à toute échelle ; un gisement sans colonie donne l\'Appel, comme avant (décision 90 a)', () => {
@@ -238,7 +246,8 @@ test('S1 § 3.2 et § 2.15, S1-02, 153 (d) : chaque refus du joueur est écrit �
   p.refus(COMMANDES.pousser, RAISONS.tresorVide, 3);
   assert.equal(p.ligne(), 'Trésor trop bas : il faut 5 S dans ce cœur pour pousser.');
   const m = banc(); m.glisser([64, 52], [76, 60]); m.ctl.bouton('confirmer'); m.refus(COMMANDES.mordre, RAISONS.aucunJeton);
-  assert.equal(m.ligne(), 'Aucun Appel libre : lève une épingle, son jeton revient en 1 pouls.');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « … son jeton revient en 1 pouls. »)
+  assert.equal(m.ligne(), 'Aucun Appel libre : lève une épingle, son Appel revient en 1 pouls.');
   const s = banc({ monde: { j2: codeAzur(CORPS.length, AZUR.length, { merci: true }) } });
   s.clic([78, 60]); s.ctl.bouton('traiter'); s.ctl.bouton('devorer'); s.ctl.bouton('confirmer'); s.refus(COMMANDES.traiter, RAISONS.pasAMerci);
   assert.match(s.ligne(), /merci/); assert.match(s.ligne(), /cœur/, 'le remède : assiéger son cœur');

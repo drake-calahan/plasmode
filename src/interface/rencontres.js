@@ -10,11 +10,14 @@
 // Les déclencheurs (audit § 3.5) :
 // - objectif : au premier tic d'un lieu qui a son texte (Le détour seul : les autres lieux n'en ont pas, au directeur),
 //   le flocon visé connu (OB_GISEMENT) ; ancrée sur lui ;
-// - epingle : la première épingle du joueur (champ 9) ; ancrée sur elle ;
+// - epingle : la première épingle du joueur (champ 9) ; ancrée sur elle ; (S1-2c3, décision 173 a, 4) d'un Appel ou d'une Route ;
+// - morsure, tenir, relier (173 a, 4) : la première épingle de cet ordre ; ancrée sur elle ; (décision 186 f) celle d'un Relier s'en va quand son passage
+//   s'ouvre (événement relie), et ne vient pas pour un passage déjà ouvert : elle dit que ton corps le pousse ; (190 h) de même celle d'un Appel, qui
+//   dit que ton corps pousse vers lui, quand le bras est arrivé, quand l'épingle n'est plus là, ou quand quelque chose l'arrête (son étiquette dit quoi) ;
 // - menace : la première annonce d'un scalpel (champ 26, genre prélèvement, annoncée) ; ancrée sur sa cible ; le temps
 //   qui reste lu par resteMenace, comme le panneau Menace ;
 // - repu : le premier cœur repu en S (champ 11, bit 0), une fois la Poussée ouverte et permise vers une épingle (offre.js : le
-//   texte dit de la faire ; décision 157 j, N5) ; ancrée sur cette épingle ; elle s'en va si la Poussée n'y est plus permise ;
+//   texte dit de la faire ; décision 157 j, N5) ; ancrée sur cette épingle, qu'elle suit ; elle s'en va si la Poussée n'y est plus permise ;
 // - delie : la première ligne Délié non nulle (champ 13 : au moins un corps délié qui coûte) ; sous l'Économie, sans trait ;
 // - pont : la première puce Pont (champ 15) ; ancrée sur elle ;
 // - azur : la première trame où une cellule d'Azur est révélée (champ 3, l'organisme de souche Azur au champ 23) ; ancrée
@@ -28,18 +31,20 @@ import {
 } from './lecteur-trame.js';
 import {
   RE_COLONIE, RE_LARGEUR, RE_LIGNES, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, SG_X, SG_Y, SG_LARGEUR,
-  SG_LIGNES, JOUEUR, VOCATIONS_SITE,
+  SG_LIGNES, JOUEUR, VOCATIONS_SITE, EP_TYPE, TYPES_EPINGLE, TYPE_MORSURE,
 } from './lecteur-trame.js';
 import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.js';
 import { BULLES_ACTE_II } from './textes/acte2.js';
 import { refusPoussee } from './offre.js';
-import { celluleAzur, celluleDeliee, celluleSouche, coeurRepu } from './vue-ecran.js';
+import { POUSSEE_VAINE } from './arret.js';
+import { celluleAzur, celluleDeliee, celluleSouche, coeurRepu, passageDe } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
 // (Lot I5-carmin, décision 144 c) Les bulles de l'acte II, à la suite (les bits d'avant ne bougent pas : un masque gardé se
-// relit) : la colonie (la Retenue), le site mûr qui offre la Citerne, Carmin (souche 3), le raid annoncé.
-export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid']);
+// relit) : la colonie (la Retenue), le site mûr qui offre la Citerne, Carmin (souche 3), le raid annoncé. (S1-2c3) Puis les trois ordres.
+export const BULLES = Object.freeze(['objectif', 'epingle', 'menace', 'repu', 'delie', 'pont', 'azur', 'colonie', 'citerne', 'carmin', 'raid',
+  'morsure', 'tenir', 'relier']);
 const BULLES_TEXTES = Object.freeze({ ...BULLES_ACTE_I, ...BULLES_ACTE_II });
 /** (Lot I5-carmin) La souche de Carmin (partie 2 § 1). */
 const SOUCHE_CARMIN = 3;
@@ -61,7 +66,7 @@ export const TEXTES_BULLES = BULLES_TEXTES;
 /** Les lieux qui ont une bulle d'objectif (audit § 3.5 : Le détour) : ceux qui ont un texte dans BULLES_OBJECTIF. */
 const OBJECTIF_DES_LIEUX = Object.freeze(Object.keys(BULLES_OBJECTIF));
 /** La feuille dont l'ouverture ferme chaque bulle (le premier geste sur la chose) ; l'objectif se ferme au premier Appel. */
-const FEUILLE_QUI_FERME = Object.freeze({ epingle: 'epingle', menace: 'observateur', repu: 'epingle', delie: 'bilan', pont: 'structure', azur: 'rivale', colonie: 'gisement', citerne: 'site', carmin: 'rivale', raid: 'rivale' });
+const FEUILLE_QUI_FERME = Object.freeze({ epingle: 'epingle', menace: 'observateur', repu: 'epingle', delie: 'bilan', pont: 'structure', azur: 'rivale', colonie: 'gisement', citerne: 'site', carmin: 'rivale', raid: 'rivale', morsure: 'epingle', tenir: 'epingle', relier: 'epingle' });
 const TOUTES = (1 << BULLES.length) - 1;
 const K = Object.freeze(Object.fromEntries(BULLES.map((n, k) => [n, k])));
 
@@ -70,6 +75,21 @@ function premiereEpingle(vue) {
   const P = vue.epingles;
   for (let r = 0; r < EP_LIGNES; r++) if (P[r * EP_LARGEUR + EP_NUMERO] !== VIDE) return r;
   return -1;
+}
+/** (S1-2c3, décision 173 a, 4) La bulle de l'ordre que porte une épingle de ce type : la sienne, ou « Ton Appel » (« Ta Route »). */
+const bulleDuType = type => (type === TYPE_MORSURE ? K.morsure : type === TYPES_EPINGLE.tenir ? K.tenir : type === TYPES_EPINGLE.relier ? K.relier : K.epingle);
+const BULLES_EPINGLE = Object.freeze([K.epingle, K.morsure, K.tenir, K.relier]);
+const AUCUN = Object.freeze([]);
+/** (Décision 190 d) L'épingle `numero` est-elle arrêtée par ce qu'une Poussée n'ouvre pas ? (arret.js, POUSSEE_VAINE) */
+function fermee(arrets, numero) {
+  for (let k = 0; k < arrets.length; k++) if (arrets[k].numero === numero && POUSSEE_VAINE.includes(arrets[k].cause)) return true;
+  return false;
+}
+/** (190 h) « Ton corps pousse vers cette épingle » n'est plus vrai de celle du rang `r` : quelque chose l'arrête, ou, une Route à part, une cellule du joueur est dessus. */
+function neVaPlus(vue, r, arrets) {
+  const b = r * EP_LARGEUR, P = vue.epingles;
+  for (let k = 0; k < arrets.length; k++) if (arrets[k].numero === P[b + EP_NUMERO]) return true;
+  return P[b + EP_TYPE] !== TYPES_EPINGLE.route && vue.proprio[P[b + EP_Y] * vue.W + P[b + EP_X]] === JOUEUR;
 }
 /** La première annonce d'un scalpel encore annoncée (champ 26), son rang, ou −1. */
 function annonceScalpel(vue) {
@@ -102,11 +122,16 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   const sortie = { id: '', titre: '', texte: '', partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let texteVu = '', lu = false;   // lu : une trame a déjà été lue (l'objectif ne se déclenche qu'à la première)
 
+  // (décision 186 f) la bulle du Relier : montrée, elle se ferme ; en attente, elle n'aura pas été dite, et le prochain Relier l'aura
+  let ouvert = false;
+  function passageOuvert() { ouvert = true; attente &= ~(1 << K.relier); }
+  // (190 h) de même celle d'un Appel ou d'une Route : `pousse`, l'épingle qu'elle désigne est là, et ton corps y pousse encore
+  let pousse = false;
   const libre = k => ((vu | attente) & (1 << k)) === 0 && courante !== k;
   function declencher(k) { attente |= 1 << k; }
 
   // les déclencheurs lus dans la trame, et la place de chaque chose (gardée tant qu'elle se lit)
-  function lire(vue) {
+  function lire(vue, arrets) {
     // l'objectif : au premier tic lu, le flocon visé connu
     const g = vue.objectif ? vue.objectif[OB_GISEMENT] | 0 : -1;
     if (objectifIci && g >= 0 && (libre(K.objectif) || courante === K.objectif)) {
@@ -117,13 +142,20 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
       for (let r = 0; T && r < TA_LIGNES && !trouve; r++) { const b = r * TA_LARGEUR; if (T[b + TA_NUMERO] === g) { a.x = T[b + TA_CX]; a.y = T[b + TA_CY]; trouve = true; } }
       if (trouve && libre(K.objectif) && !lu) declencher(K.objectif);
     }
-    // l'épingle du joueur
-    const re = premiereEpingle(vue);
-    if (re >= 0) {
-      const a = ancres[K.epingle], P = vue.epingles, b = re * EP_LARGEUR;
-      if (libre(K.epingle)) { a.numero = P[b + EP_NUMERO]; declencher(K.epingle); }
-      for (let r = 0; r < EP_LIGNES; r++) { const c = r * EP_LARGEUR; if (P[c + EP_NUMERO] === a.numero) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; } }
+    // l'épingle du joueur, une bulle par ordre
+    const P = vue.epingles;
+    pousse = false;
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const c = r * EP_LARGEUR, n = P[c + EP_NUMERO];
+      if (n === VIDE) continue;
+      const k = bulleDuType(P[c + EP_TYPE]);
+      if (k === K.epingle && (libre(k) || ancres[k].numero === n)) { if (neVaPlus(vue, r, arrets)) continue; pousse = true; }
+      // (décision 186 f) le passage de celle qu'elle désigne est ouvert (le champ 50 le garde, l'événement ne passe qu'une fois) : elle s'en va, ou n'est pas dite
+      if (k === K.relier && passageDe(vue, r).ouvert) { if (ancres[k].numero === n) passageOuvert(); continue; }
+      if (libre(k)) { ancres[k].numero = n; declencher(k); }
+      for (let q = 0; q < BULLES_EPINGLE.length; q++) { const a = ancres[BULLES_EPINGLE[q]]; if (a.numero === n) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; a.valeur = P[c + EP_TYPE] === TYPES_EPINGLE.route ? 1 : 0; } }
     }
+    if (!pousse) attente &= ~(1 << K.epingle);
     // le scalpel annoncé
     const ra = annonceScalpel(vue);
     if (ra >= 0) {
@@ -140,12 +172,20 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         const a = ancres[K.repu];
         // (lot U1e, décision 138 c ; 157 j) sur la première épingle dont la feuille offre [Poussée] à cet instant ; sans elle, la
         // bulle attend (forme d'avant : sur la première épingle, ou sur le cœur, la Poussée permise ou non)
-        if (poussee && (libre(K.repu) || courante === K.repu)) {
+        // (S1-2c1, décision 158 c) elle suit son épingle, montrée ou en attente : une Route change de place à chaque jalon, et la
+        // bulle dit « cette épingle » (forme d'avant : l'ancre se fixait à la naissance, sur un jalon passé)
+        // (décision 190 d) jamais une épingle que quelque chose arrête : la Poussée n'y ferait rien
+        if (poussee && ((vu & (1 << K.repu)) === 0 || courante === K.repu)) {
           const E = vue.epingles;
           let p = -1;
-          for (let r = 0; r < EP_LIGNES && p < 0; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE && refusPoussee(vue, E[r * EP_LARGEUR + EP_NUMERO], seuilPoussee) === 0) p = r * EP_LARGEUR;
+          for (let r = 0; r < EP_LIGNES; r++) {
+            const b = r * EP_LARGEUR, n = E[b + EP_NUMERO];
+            if (n === VIDE || (p >= 0 && n !== a.numero) || refusPoussee(vue, n, seuilPoussee) !== 0 || fermee(arrets, n)) continue;
+            p = b;
+            if (n === a.numero) break;
+          }
           a.valeur = p < 0 ? 0 : 1;
-          if (p >= 0 && libre(K.repu)) { a.x = E[p + EP_X]; a.y = E[p + EP_Y]; declencher(K.repu); }
+          if (p >= 0) { a.numero = E[p + EP_NUMERO]; a.x = E[p + EP_X]; a.y = E[p + EP_Y]; if (libre(K.repu)) declencher(K.repu); }
         }
         break;
       }
@@ -210,7 +250,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         const a = ancres[K.citerne], S2 = vue.sitesOrgane, s = V[b + EV_A1] | 0;
         if (S2 && s >= 0 && s < SG_LIGNES) { a.x = S2[s * SG_LARGEUR + SG_X]; a.y = S2[s * SG_LARGEUR + SG_Y]; }
         declencher(K.citerne);
-      }
+      } else if (ty === EVENEMENTS.relie && V[b + EV_A1] === ancres[K.relier].numero) passageOuvert();
     }
     if (courante === K.raid || libre(K.raid) === false) { const a = ancres[K.raid]; a.valeur = Math.max(0, a.numero - vue.tic); }
     lu = true;
@@ -237,17 +277,19 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   }
 
   return {
-    /** Une trame lue (vue), au temps d'affichage `temps` (s), l'état du contrôle `etat` (sa feuille ouverte). */
-    trame(vue, temps, etat) {
+    /** Une trame lue (vue), au temps d'affichage `temps` (s), l'état du contrôle `etat` (sa feuille ouverte) ; `arrets` : ce qui arrête chaque épingle (ressenti.js). */
+    trame(vue, temps, etat, arrets = AUCUN) {
       if (!vue) return;
       maintenant = Number.isFinite(temps) ? temps : maintenant;
-      const avant = courante;
-      lire(vue);
+      const avant = courante; ouvert = false;
+      lire(vue, arrets);
       if (courante >= 0) {
         const id = BULLES[courante], f = etat && etat.feuille ? etat.feuille.genre : null;
         let fin = echue(maintenant) || (f !== null && FEUILLE_QUI_FERME[id] === f);
         if (id === 'objectif' && premiereEpingle(vue) >= 0) fin = true;   // le premier Appel
         if (id === 'repu' && ancres[K.repu].valeur === 0) fin = true;     // (157 j) la Poussée n'est plus permise
+        if (id === 'relier' && ouvert) fin = true;
+        if (id === 'epingle' && !pousse) fin = true;
         if (fin) suivante();
       }
       if (courante < 0 && attente !== 0) suivante();
@@ -274,6 +316,8 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
       else { o.ancre.genre = 'monde'; o.ancre.place = null; o.ancre.x = a.x; o.ancre.y = a.y; }
       return o;
     },
+    /** (S1-2c3) Une bulle est-elle montrée ? Lu à chaque image : rien d'alloué. */
+    montree: () => courante >= 0,
     /** La croix : la bulle montrée s'en va (elle reste vue). */
     fermer() { if (courante >= 0) suivante(); },
     /** Le masque des bulles vues (bit k : BULLES[k]), montrées ou en train de l'être. */

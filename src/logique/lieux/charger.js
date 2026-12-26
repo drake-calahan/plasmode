@@ -32,7 +32,7 @@ import { appliquerReglage, REGLAGES } from '../parametres.js';
 import { configurerObservateur, verifierInterventions, tauxPerteAntibiotique } from '../observateur.js';
 import { poserSelLieu } from '../sel.js';
 import { JETONS_ACTE_I, JETONS_ACTE_II, nouveauJeton, installerService } from '../intention.js';
-import { NOTIONS_J1, NOTIONS_J2, NOTIONS_J3 } from '../commandes.js';
+import { NOTIONS_J1, NOTIONS_J2, NOTIONS_J3, ORDRES } from '../commandes.js';
 import { ORGANISMES_MAX } from '../monde.js';
 import { installerLieu } from './regle.js';
 import { chaufferObjectifs } from './chauffe-objectifs.js';
@@ -200,7 +200,19 @@ export function verifierLieu(d) {
   if (d.objectif !== undefined && d.objectif !== null) verifierObjectif(d.objectif, 'objectif', d);
   if (d.objectifVariante !== undefined) verifierObjectif(d.objectifVariante, 'objectifVariante', d);
   verifierActeII(d);
+  verifierOrdres(d);
   return true;
+}
+
+// (sprint S1, § 2.6 ; tâche S1-2a1) `ordres`, facultative : les ordres d'un Appel que le lieu ouvre (commandes.js, ORDRES), une fois
+// chacun, d'accord avec ses notions et ses aides pour « tenir », « route » et « relier », qui en sont aussi (l'écran, l'arène et la table des notions
+// les lisent là) ; absente, les notions disent seules quels ordres sont ouverts
+function verifierOrdres(d) {
+  const o = d.ordres;
+  if (o === undefined) return;
+  if (!(Array.isArray(o) && o.length > 0 && o.every((n, a) => ORDRES.includes(n) && o.indexOf(n) === a))) throw new RangeError(`lieu : ordres ${JSON.stringify(o)} (une liste, sans doublon, de ${ORDRES.join(', ')})`);
+  const ouvertes = [...d.notions, ...(d.aides ?? [])];
+  for (const n of ['tenir', 'route', 'relier']) if (o.includes(n) !== ouvertes.includes(n)) throw new RangeError(`lieu : ordres et notions ne disent pas la même chose de « ${n} » (${o.includes(n) ? 'un ordre sans sa notion' : 'une notion sans son ordre'})`);
 }
 
 // Les données du sprint S1 (docs/v2/s1/SPEC.md § 0.4, § 2.1, § 2.4 et § 2.5 ; lot S1-1a) : `service`, « max » (la règle du
@@ -462,15 +474,16 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // les aides sont des commandes ouvertes hors du plafond des notions (§ 4.1) : le monde les ouvre avec les notions
   const ouvertes = [...d.notions];
   for (const a of d.aides ?? []) if (!ouvertes.includes(a)) ouvertes.push(a);
-  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: d.nutriments ?? 1, bruitLongueur, notions: ouvertes, succession: d.succession === true });
+  const monde = creerMonde({ largeur: W, hauteur: H, graine, nutriments: d.nutriments ?? 1, bruitLongueur, notions: ouvertes, ordres: d.ordres ?? null, succession: d.succession === true });
   // (l'antibiotique du laborantin de l'acte II, J3-61 : le point d'appel tauxPerte, posé seulement dans un lieu qui l'a)
   const abLieu = d.observateur && d.observateur.type === 'laborantin' && d.observateur.antibiotique !== undefined;
   // (la Citerne n'y passe plus : sa perte suit la notion ouverte, tissu.js, perteComposee ; décision 98 j du J3)
   const tp = abLieu ? tauxPerteAntibiotique : null;
-  // (sprint S1, § 2.7 : le masque de descente de Tenir, posé seulement dans un lieu qui l'ouvre ; ailleurs, rien n'est préparé)
+  // (sprint S1, § 2.7, et décision 164 f du J3 : le masque de descente de Tenir et d'un Relier tenu, posé seulement dans un lieu qui ouvre l'un ou
+  // l'autre ; ailleurs, rien n'est préparé)
   const appels = {};
   if (tp !== null) appels.tauxPerte = tp;
-  if (ouvertes.includes('tenir')) appels.masqueDescente = masquerTenir;
+  if (ouvertes.includes('tenir') || ouvertes.includes('relier')) appels.masqueDescente = masquerTenir;
   installerRegles(monde, tp !== null || appels.masqueDescente !== undefined ? { appels } : {});
   monde.etat.acte = d.acte;
   // les zones de sel du lieu (J3-61 ; partie 4 § 2.3 : bit 0 du champ sel, sel.js)
@@ -546,6 +559,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   if (d.riposte10 !== undefined) L.riposte10 = d.riposte10;
   // la conduite des rivales (décision 162 ; rivales/rivale.js) : posée seulement si le lieu la donne
   if (d.conduite !== undefined) L.conduite = d.conduite;
+  // et d'où part le joueur, connu de toutes : sa rivale ne lit pas où est son cœur tant qu'elle ne le voit pas (décision 171 a)
+  if (d.conduite === 1) L.departJoueur = { x: d.depart.x, y: d.depart.y };
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
   if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;
   // pousser seul (décision 154 a ; pointes.js, porteeSeule) : posé seulement si le lieu le donne

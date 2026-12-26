@@ -34,7 +34,8 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // décision 115 (a) : garde et dehors par défaut, l'outil ne les porte plus
   ['A1', 'garde fausse par défaut', PD, 'traine = false, garde = true, dehors = true', 'traine = false, garde = false, dehors = true', T_PD15],
-  ['A2', 'dehors faux par défaut', PD, 'garde = true, dehors = true, zone = ZONE', 'garde = true, dehors = false, zone = ZONE', T_PD15],
+  // (tâche S1-2a1 : l'option route s'ajoute à la signature ; motif d'avant : « garde = true, dehors = true, zone = ZONE »)
+  ['A2', 'dehors faux par défaut', PD, 'garde = true, dehors = true, route = false, zone = ZONE', 'garde = true, dehors = false, route = false, zone = ZONE', T_PD15],
   ['A3', 'l\'outil porte encore garde et dehors (forme du lot L2D)', V, "complet: { automate: 'scripte', options: {} },", "complet: { automate: 'scripte', options: { garde: true, dehors: true } },", T_V3],
   // décision 115 (e) : aucun levier sous seuil tenu ; la médiane
   ['E1', 'le seuil 112 (e) ignoré par prochainEssai', V, 'if (dernier.seuil?.tient === true) {', 'if (false) {', T_V5B],

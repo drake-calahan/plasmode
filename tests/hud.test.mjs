@@ -97,8 +97,9 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   const verrou = { ...base, tic: 300, jetons: { libres: 0, verrous: [{ fin: 360 }] } };
   b = bandeau(vueDe(verrou), 0);
   assert.deepEqual(b.jetons, ['pris', 'verrou']);
-  assert.equal(b.decompte, 'jeton libre dans 1 pouls');
-  assert.equal(bandeau(vueDe({ ...verrou, tic: 335 }), 0).decompte, 'jeton libre dans 0:03');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' », ici et plus bas)
+  assert.equal(b.decompte, 'Appel libre dans 1 pouls');
+  assert.equal(bandeau(vueDe({ ...verrou, tic: 335 }), 0).decompte, 'Appel libre dans 0:03');
   // Cœur repu et la ligne Délié : en alternance toutes les 3 s quand ils existent tous deux
   const deux = { ...base, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }], delie: { n: 2, x: 14 } };
   assert.equal(ALTERNANCE, 3);
@@ -135,13 +136,16 @@ test('B2 : la feuille du bas — Vu / Pourquoi / Décision pour l\'épingle, le 
   const monde = { tic: 420, bilan: BILAN, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }],
     epingles: [{ numero: 3, x: 68, y: 52, t0: 0 }, { numero: 5, x: 72, y: 30, t0: 100 }, { numero: 6, x: 40, y: 80, t0: 300 }], jetons: { libres: 0 } };
   let v = vueDe(monde);
-  const epingle = (numero, rang, leve = false) => ({ genre: 'epingle', numero, rang, x: 0, y: 0, leve, puces: [] });
-  assert.deepEqual(feuilleDe(v, epingle(3, 0)), { genre: 'epingle', vu: ['Cible : flocon de classe moyenne · âge 0:42'], pourquoi: ['Son jeton est pris tant qu’elle tient.'], decision: { nom: 'lever', texte: 'Lever' } });
+  const epingle = (numero, rang) => ({ genre: 'epingle', numero, rang, x: 0, y: 0, puces: [] });
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'Son jeton est pris tant qu’elle tient.' »)
+  assert.deepEqual(feuilleDe(v, epingle(3, 0)), { genre: 'epingle', vu: ['Cible : flocon de classe moyenne · âge 0:42'], pourquoi: ['Elle garde ton Appel tant qu’elle tient.'], decision: { nom: 'lever', texte: 'Lever' } });
   assert.deepEqual(feuilleDe(v, epingle(5, 1)).vu, ['Cible : tache moyenne · âge 0:32']);
   assert.deepEqual(feuilleDe(v, epingle(6, 2)).vu, ['Cible : sol · âge 0:12']);
-  // après [Lever] : l'annonce du verrou, plus de bouton (l'épingle peut avoir disparu)
-  assert.deepEqual(feuilleDe(v, epingle(3, 0, true)), { genre: 'epingle', vu: ['Cible : flocon de classe moyenne · âge 0:42'], pourquoi: ['jeton libre dans 1 pouls'], decision: null });
-  assert.deepEqual(feuilleDe(vueDe({ ...monde, epingles: [] }), epingle(3, 0, true)), { genre: 'epingle', vu: [], pourquoi: ['jeton libre dans 1 pouls'], decision: null });
+  // (S1-2c1, décision 160 e) après [Lever], la feuille se ferme : l'état `leve` n'existe plus, le bandeau porte seul le décompte. Forme d'avant :
+  // « feuilleDe(v, epingle(3, 0, true)) » rendait « jeton libre dans 1 pouls » sans bouton, avec l'épingle ou sans elle ; un état que le
+  // contrôle ne posait plus (la branche était morte). Une épingle disparue n'a pas de feuille, et `leve` passé ici ne change rien.
+  assert.equal(feuilleDe(vueDe({ ...monde, epingles: [] }), epingle(3, 0)), null);
+  assert.deepEqual(feuilleDe(v, { ...epingle(3, 0), leve: true }), feuilleDe(v, epingle(3, 0)));
   // le cœur : trésor sur plafond, repu ; Pourquoi : le surplus du pouls ; aucun bouton
   assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }), { genre: 'coeur', vu: ['Trésor 60 / 60 S · Cœur repu'], pourquoi: ['Surplus du pouls : + 2 S'], decision: null });
   v = vueDe({ ...monde, coeurs: [{ x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0], faim: 3 }] });
@@ -179,7 +183,8 @@ test('B2 : la feuille du bas — Vu / Pourquoi / Décision pour l\'épingle, le 
 test('B2 : « Remplacer quelle épingle ? » — l\'annonce du verrou et les épingles posées, la plus ancienne d\'abord', () => {
   const v = vueDe({ tic: 300, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 68, y: 52, t0: 50 }], jetons: { libres: 0 } });
   assert.deepEqual(questionDe(v, { x: 80, y: 40, typeAppel: 'etendue' }), {
-    texte: 'Remplacer quelle épingle ?', annonce: 'jeton libre dans 1 pouls',
+    // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
+    texte: 'Remplacer quelle épingle ?', annonce: 'Un Appel se libère dans 1 pouls',
     epingles: [{ numero: 5, rang: 1, texte: 'Cible 1 : flocon de classe moyenne · âge 0:25' }, { numero: 3, rang: 2, texte: 'Cible 2 : sol · âge 0:20' }] });
   // chaque choix porte le rang que la surcouche écrit près de son épingle sur la carte (banc, ctr-d-07-question)
   assert.equal(questionDe(v, null), null);
@@ -322,7 +327,8 @@ test('B2 : le DOM — chaque place reçoit son texte, un texte inchangé n\'est 
   assert.equal(role(racine, 'carnet').getAttribute('data-voix'), 'aparte');
   const feuille = role(racine, 'feuille');
   assert.ok(visible(feuille));
-  assert.equal(role(feuille, 'vu').textContent, 'VuCible : flocon de classe moyenne · âge 0:42');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
+  assert.equal(role(feuille, 'vu').textContent, 'VuCible\u00a0: flocon de classe moyenne · âge 0:42');
   assert.equal(role(feuille, 'decision').textContent, 'DécisionLever');
   assert.deepEqual(chercher(role(racine, 'puces'), e => e.getAttribute('data-puce') !== null).map(e => e.textContent), ['Épingle', 'Cœur']);
   assert.deepEqual(chercher(role(racine, 'emergences'), e => e.getAttribute('data-numero') !== null).map(e => e.textContent), ['Tronc']);
@@ -353,8 +359,10 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
     camera: camera(), disposition: disposition(823, 707), emergences: [] }));
   const q = role(racine, 'question');
   assert.ok(visible(q) && !visible(role(racine, 'feuille')));
-  assert.equal(role(q, 'texte').textContent, 'Remplacer quelle épingle ?');
-  assert.equal(role(q, 'annonce').textContent, 'jeton libre dans 1 pouls');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
+  assert.equal(role(q, 'texte').textContent, 'Remplacer quelle épingle\u00a0?');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
+  assert.equal(role(q, 'annonce').textContent, 'Un Appel se libère dans 1 pouls');
   const choix = chercher(q, e => e.getAttribute('data-epingle') !== null);
   assert.deepEqual(choix.map(e => e.getAttribute('data-epingle')), ['3', '5']);
   choix[1].declencher('click');
@@ -375,7 +383,8 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
   // (refondu au lot V1 du J3, décision 148 c : « Fin datée » devient « Temps écoulé », la carte dit la cause et ce qui
   // aurait gagné, textes/fins.js) ; forme d'avant :
   //   assert.match(fin.textContent, /^Fin datéeDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Rejouer/);
-  assert.match(fin.textContent, /^Temps écouléDurée 8:00Pic de cellules : 640Flocons tenus 2\/3Tu n'as pas tenu 3 flocons à la fois\.Pour gagner : tiens 3 flocons à la fois, hors le premier\.Rejouer/);
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : des espaces ordinaires)
+  assert.match(fin.textContent, /^Temps écouléDurée 8:00Pic de cellules\u00a0: 640Flocons tenus 2\/3Tu n'as pas tenu 3 flocons à la fois\.Pour gagner\u00a0: tiens 3 flocons à la fois, hors le premier\.Rejouer/);
   assert.deepEqual(chercher(role(fin, 'planche'), e => e.getAttribute('data-tic') !== null).map(e => [e.getAttribute('data-tic'), e.textContent]), [['720', 'Tronc · 1:12'], ['1100', 'Delta · 1:50']]);
   assert.equal(chercher(role(fin, 'planche'), e => e.tagName === 'IMG')[0].getAttribute('src'), 'data:image/png;base64,AA');
   chercher(fin, e => e.getAttribute('data-nom') === 'rejouer')[0].declencher('click');
@@ -411,7 +420,9 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   const s = scene(v, etat, cam), etiquettes = etiquettesScene(s, []);
   assert.equal(etiquettes.length, 1, 'l\'étiquette de la flèche de faim');
   const f = etiquettes[0];
-  assert.equal(f.texte, 'Ton cœur → flocon');
+  // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur → flocon' »
+  // (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part vers ce qui te nourrit »)
+  assert.equal(f.texte, 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit');
   assert.ok(f.l > 0 && f.h === 18 && f.y < s.fleche.y0, 'au-dessus du milieu de la flèche');
   const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 59, y: 52 }];
   const entree = { vue: v, etat, ligne: null, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition };

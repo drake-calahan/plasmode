@@ -2,7 +2,7 @@
 // 1 000e tic (une version optimisée qui rencontre un cas jamais vu repasse par l'interpréteur : tic lent, allocations).
 //
 //   node tools/desopt.mjs [--scene partie|explo|gelose|reseau|deux-organismes|deux-nutriments|disque|eveil|contact|duelMiroir] [--graine 1] [--rayon 35]
-//                         [--tics 6000] [--apres 1000] [--appel 3000] [--structures]
+//                         [--tics 6000] [--apres 1000] [--appel 3000] [--relier 3000] [--structures]
 //   node tools/desopt.mjs --lieu detour|contact|lampe [--graine 1] [--tics 7200]   (J2-43 b sur les lieux : le lieu joué par
 //                         son Scripté, structures et trame comprises ; au-delà de l'issue, la pioche fermée par la carte 0)
 //
@@ -10,6 +10,8 @@
 // gelose, reseau : scènes de tools/perf.mjs (disque de rayon R) ; deux-organismes, deux-nutriments : les scènes de
 // scenes.js, avec leurs joueurs scriptés à intentions (commandes appeler et rappeler). --appel t (partie, explo) : au tic t,
 // l'organisme appelle le gisement le plus loin de son cœur (la première commande de l'exploration, qui n'en a aucune).
+// --relier t (partie, explo ; tâche S1-2a2 du sprint S1) : au tic t, l'organisme relie deux de ses bras (158 d), la première paire de cellules de son
+// corps que la règle accepte, tirées d'une suite fixe ; ce tic-là porte aussi les désoptimisations de cette recherche.
 // disque (J1-13a) : la scène disque de partie.js, 2 000 cellules à K = 1, menée par avancerPartie (structures et trame
 // comprises, la trame prise puis rendue à chaque tic) ; eveil : le lieu Éveil joué par le scripté d'Éveil (comme l'arène,
 // événements lus à chaque tic), la trame prise puis rendue à chaque tic ; contact, duelMiroir (cahier du jalon 2, J2-43 b) :
@@ -24,6 +26,7 @@ import { avancer, soumettre } from '../src/logique/monde.js';
 import { sceneReference, creerJoueurPrototype, sceneDeuxOrganismes, sceneDeuxNutriments } from '../src/logique/scenes.js';
 import { sceneGelose } from './perf.mjs';
 import { celluleCoeur } from '../src/logique/coeur.js';
+import { jugerRelier } from '../src/logique/relier.js';
 import { creerPartie, avancerPartie, prendreTrame, rendreTrame, evenements, etatPartie, choisirCarte } from '../src/jeu/partie.js';
 import { creerScripteLieu, lireLieu as lireLieuJ2 } from './automates/scriptes.mjs';
 import { creerAutomate } from './automates/automates.mjs';
@@ -32,14 +35,15 @@ import { lireLieu } from './arene.mjs';
 const CHEMIN = fileURLToPath(import.meta.url);
 
 /** Lance la scène dans un processus `node --trace-deopt` et rend les désoptimisations survenues après le tic `apres`. */
-export function desoptimisations({ scene = 'partie', lieu = null, graine = 1, rayon = 35, tics = 6000, apres = 1000, appel = -1, structures = false } = {}) {
-  const r = spawnSync(process.execPath, ['--trace-deopt', CHEMIN, '--enfant', lieu !== null ? `lieu:${lieu}` : scene, String(graine), String(rayon), String(tics), String(appel), structures ? '1' : '0'],
+export function desoptimisations({ scene = 'partie', lieu = null, graine = 1, rayon = 35, tics = 6000, apres = 1000, appel = -1, relier = -1, structures = false } = {}) {
+  const r = spawnSync(process.execPath, ['--trace-deopt', CHEMIN, '--enfant', lieu !== null ? `lieu:${lieu}` : scene, String(graine), String(rayon), String(tics), String(appel), structures ? '1' : '0', String(relier)],
     { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(`desopt : le processus enfant a échoué (${r.status}) ${r.stderr}`);
   const liste = []; let tic = 0;
   for (const ligne of r.stdout.split('\n')) {
     const m = ligne.match(/^@@ tic (\d+)/);
     if (m) { tic = Number(m[1]); continue; }
+    if (ligne.startsWith('@@ Relier')) { liste.relier = ligne.slice(3); continue; }
     if (!ligne.startsWith('[bailout') || tic < apres) continue;
     const f = ligne.match(/<JSFunction ([^ >]*)/), raison = ligne.match(/reason: ([^)]*)\)/);
     liste.push({ tic, fonction: f ? f[1] : '?', raison: raison ? raison[1] : '?' });
@@ -47,7 +51,27 @@ export function desoptimisations({ scene = 'partie', lieu = null, graine = 1, ra
   return liste;
 }
 
-function enfant(scene, graine, rayon, tics, appel, structures) {
+/** Au tic t, la commande « relier » entre deux cellules du corps que la règle accepte ; dit sa pose et, plus tard, sa jonction. */
+function suivreRelier(monde, org, t) {
+  let pose = null, vus = 0;
+  return () => {
+    if (monde.tic < t || pose === 'dite') return;
+    if (pose === null) {
+      const L = monde.L; let g = 12345;
+      const tirer = () => { g = (Math.imul(g, 1103515245) + 12345) & 0x7fffffff; return org.liste[g % org.n]; };
+      for (let k = 0; k < 4000 && pose === null; k++) {
+        const a = tirer(), b = tirer(), c = { x: a % L, y: Math.floor(a / L), x2: b % L, y2: Math.floor(b / L) };
+        const v = a === b ? null : jugerRelier(monde, org, c.x, c.y, c.x2, c.y2);
+        if (v !== null && v.cause === 0 && v.n >= 4) { pose = { n: v.n }; vus = monde.evenements.length; soumettre(monde, { type: 'appeler', org: org.id, ordre: 'relier', ...c }); }
+      }
+      if (pose === null) throw new Error(`desopt : aucun Relier possible au tic ${t}`);
+      return;
+    }
+    for (; vus < monde.evenements.length; vus++) if (monde.evenements[vus].type === 'relie') { process.stdout.write(`@@ Relier posé au tic ${t}, ${pose.n} cellules, joint au tic ${monde.tic}\n`); pose = 'dite'; return; }
+  };
+}
+
+function enfant(scene, graine, rayon, tics, appel, structures, relier) {
   let monde, j = { tic() {} };
   const regles = structures ? {} : { structures: false };
   if (scene.startsWith('lieu:')) {
@@ -67,9 +91,10 @@ function enfant(scene, graine, rayon, tics, appel, structures) {
     const s = sceneReference({ graine, regles });
     monde = s.monde;
     if (scene === 'partie') j = creerJoueurPrototype(s.monde, s.org);
-    const appeler = j;
+    const appeler = j, relie = relier < 0 ? null : suivreRelier(s.monde, s.org, relier);
     j = { tic() {
       appeler.tic();
+      if (relie !== null) relie();
       if (monde.tic !== appel) return;
       const c = celluleCoeur(s.org), L = monde.L;
       const loin = g => { const dx = g.x - c % L, dy = g.y - ((c / L) | 0); return dx * dx + dy * dy; };
@@ -98,9 +123,9 @@ function enfant(scene, graine, rayon, tics, appel, structures) {
 
 if (process.argv[1] === CHEMIN) {
   const args = process.argv.slice(2);
-  if (args[0] === '--enfant') enfant(args[1], Number(args[2]), Number(args[3]), Number(args[4]), Number(args[5]), args[6] === '1');
+  if (args[0] === '--enfant') enfant(args[1], Number(args[2]), Number(args[3]), Number(args[4]), Number(args[5]), args[6] === '1', Number(args[7] ?? -1));
   else {
-    const o = { scene: 'partie', lieu: null, graine: 1, rayon: 35, tics: 6000, apres: 1000, appel: -1, structures: false };
+    const o = { scene: 'partie', lieu: null, graine: 1, rayon: 35, tics: 6000, apres: 1000, appel: -1, relier: -1, structures: false };
     for (let a = 0; a < args.length; a++) {
       const cle = args[a].replace(/^--/, '');
       if (cle === 'structures') { o.structures = true; continue; }
@@ -110,6 +135,7 @@ if (process.argv[1] === CHEMIN) {
     const liste = desoptimisations(o);
     console.log(`${o.lieu !== null ? `lieu ${o.lieu} (Scripté)` : o.scene}${['gelose', 'reseau'].includes(o.scene) && o.lieu === null ? ' rayon ' + o.rayon : ' graine ' + o.graine}, ${o.tics} tics : ` +
       `${liste.length} désoptimisation(s) après le tic ${o.apres}`);
+    if (liste.relier !== undefined) console.log(`  ${liste.relier}`);
     for (const d of liste) console.log(`  vers le tic ${d.tic} : ${d.fonction} (${d.raison})`);
   }
 }

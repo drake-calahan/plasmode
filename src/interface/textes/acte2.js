@@ -4,7 +4,7 @@
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
 import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
-import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, TITRE_PREMIERE_FOIS, TITRE_PREMIERE_RENCONTRE, cellulesVues } from './acte1.js';
+import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, TITRE_PREMIERE_FOIS, TITRE_PREMIERE_RENCONTRE, cellulesVues, ligneFaimRivale } from './acte1.js';
 
 const gele = o => Object.freeze(o);
 const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
@@ -75,26 +75,43 @@ export const LIGNES_DEPLACER = gele({
   refus: 'Le cœur ne peut pas y aller.',
 });
 
+// (Décision 186 a) Le prix, ce que tu as, et la durée au rythme vrai : « 62 S, tu en as 15 · environ 1 min 20 ». `duree` : les tics de l'ordre à
+// l'arrivée, lus dans la jumelle (champ 45, y) ; 0 tant qu'elle calcule, −1 s'il n'arrive pas, MARCHE_LONGUE et plus au-delà. Tant que l'arrivée n'est
+// pas sue, le prix est celui du premier pas pour tous : il se dit « au plus », ou « tant qu'il a faim ». Avant (décision 169 b) : « 62 S, 31 s » pour un
+// cœur qui n'avait que 15 S et mettait plus d'une minute ; les pas restants d'un pouls (J3-88) se lisent toujours au champ 45, plus sur la fiche.
+const MARCHE_LONGUE = 1800;
+function trajetDit({ pas, duree = 0, cout, tresor }) {
+  if (duree < 0) return `${entier(pas)} pas · il n'arrivera pas : ce bras se retire avant`;
+  const su = duree > 0 && duree < MARCHE_LONGUE, prix = cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : su ? 'gratuit' : 'gratuit tant qu\'il a faim';
+  return `${entier(pas)} pas · ${prix} · ${su ? dureeDite(Math.max(1, Math.round(duree / 10))) : duree > 0 ? `plus de ${MARCHE_LONGUE / 600} min` : 'durée en calcul'}`;
+}
+/** Une durée en mots : à la seconde sous une minute, à dix secondes près au-delà (« 54 s », « environ 2 min 40 », « environ 3 min »), d'un seul tenant sur la ligne. */
+export function dureeDite(s) {
+  if (s < 60) return `${s} s`;
+  const d = Math.round(s / 10) * 10, m = Math.floor(d / 60), r = d % 60; return `environ\u00a0${m}\u00a0min${r > 0 ? `\u00a0${r}` : ''}`;
+}
+
 /**
  * (Lot I2b, partie 5 § 2.3) La feuille du cœur à l'acte II : `{ vu, pourquoi }`. Vu : le trésor sur le plafond, repu ou
  * affamé (la feuille d'Éveil), et la faim en pouls de suite (champ 11, CO_FAIM). Pourquoi : le surplus du pouls, puis
- * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, pas restants à la fin du fantôme, ou le refus
- * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul), cout (S × 1 000),
+ * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, durée, ou le refus
+ * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul ; plus écrits), duree (tics jusqu'à l'arrivée ; 0 en calcul, −1 il n'arrive pas), cout (S × 1 000),
  * refus (true : refus prévu), horsCorps (refus prévu de raison « cible invalide »), coeur (le cœur déplacé, rang + 1 ;
  * 0 ou absent : non nommé) }` ou null ; `etat` : null, 'attente',
  * 'horsCorps'.
  */
-export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche = null, apercu = null, etat = null }) {
-  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus, marche });
+export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche = null, ordre = 0, apercu = null, etat = null }) {
+  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus, marche, ordre });
   const pourquoi = [base.pourquoi].flat();
+  let trajet = null;
   if (etat === 'attente') pourquoi.push(LIGNES_DEPLACER.attente);
   else if (etat === 'horsCorps') pourquoi.push(LIGNES_DEPLACER.horsCorps);
   else if (apercu !== null) {
     if (apercu.refus) pourquoi.push(apercu.horsCorps ? LIGNES_DEPLACER.horsCorps : LIGNES_DEPLACER.refus);
     // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
-    else pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${entier(apercu.pas)} pas · coût ${entier(apercu.cout / 1000)} S${apercu.restants >= 0 ? ` · ${entier(apercu.restants)} pas restants` : ''}`);
+    else { trajet = trajetDit({ ...apercu, tresor }); pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${trajet}`); }
   }
-  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
+  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi, trajet };
 }
 
 /**
@@ -139,7 +156,7 @@ export const NOMS_VOCATIONS_ECRAN = gele({ 1: 'Citerne', 2: 'Sphincter', 3: 'Cœ
  * relais, un cœur et un jeton de plus ; Bouche, absorption × 1,5 ; Jardin, la colonie sous le site repousse ; Enclos, la
  * Boucle fermée aux pointes étrangères.
  */
-export const EFFETS_VOCATION = gele({ 1: 'P perdu ÷ 2', 2: 'flux à 2 %', 3: 'cœur + jeton', 4: 'absorbe × 1,5', 5: 'colonie neuve', 6: 'Boucle close' });
+export const EFFETS_VOCATION = gele({ 1: 'P perdu ÷ 2', 2: 'flux à 2 %', 3: 'cœur + Appel', 4: 'absorbe × 1,5', 5: 'colonie neuve', 6: 'Boucle close' });
 /** Les états d'un site, par leur code (champ 41, colonne état ; ETATS_SITE de trame-format.js). */
 export const ETATS_SITE_ECRAN = gele(['germe', 'mûr', 'en construction', 'actif', 'étiolé']);
 /** Les boutons des feuilles du site et de l'organe (Commandes et boutons du lexique). */
@@ -150,14 +167,14 @@ export const ETATS_SITE_ECRAN = gele(['germe', 'mûr', 'en construction', 'actif
 export const CARNET_ACTE_II = gele({ bouton: 'Carnet', pageNeuve: 'page neuve' });
 export const BOUTONS_SITE = gele({ nourrir: 'Nourrir d\'abord', fermerSphincter: 'Fermer', ouvrirSphincter: 'Ouvrir' });
 /** L'aperçu de [Nourrir d'abord] (§ 3.1 : « aperçu ») : son prix ; ce qu'il garde est écrit dans la feuille. */
-export const APERCU_SOIN = '1 jeton';
+export const APERCU_SOIN = '1 Appel';
 /**
  * (Lot I3, J3-95) Le texte de chaque raison de refus (RAISONS de trame-format.js, par code), en minuscules : la feuille
  * l'écrit après « Refus prévu : » et l'annonce d'un refus après le nom de la commande. 29 à 31 : la partie 3 (« carte non
  * acquise » est le nom du lexique de l'allèle non acquis).
  */
 export const TEXTES_REFUS = gele({
-  1: 'notion fermée', 2: 'aucun jeton libre', 3: 'le cœur est là', 4: 'commande inconnue', 5: 'invalide', 6: 'verrou',
+  1: 'notion fermée', 2: 'aucun Appel libre', 3: 'le cœur est là', 4: 'commande inconnue', 5: 'invalide', 6: 'verrou',
   7: 'épingle inconnue', 8: 'souche inconnue', 9: 'souche morte', 10: 'hors de portée', 11: 'hors du territoire',
   12: 'lieu déjà gagné', 13: 'exclu', 14: 'pas à ta merci', 15: 'déjà épargnée', 16: 'structure inconnue', 17: 'trésor vide',
   18: 'cible invalide', 19: 'aucune pioche', 20: 'expression en attente', 29: 'greffe exclue', 30: 'carte non acquise',
@@ -333,11 +350,13 @@ export const PREMIER_COEUR_SEUL = 'Ton premier cœur est mort.';
  */
 export const AIDE_GESTES_ACTE_II = gele({
   deplacerCoeur: 'Touche ton cœur : sa feuille. [Déplacer le cœur], puis touche la cellule de ton corps où le mener ; le fantôme dit ses pas et leur prix, puis [Confirmer].',
+  // (S1-2c3, décisions 158 d, 164 f) la case [Relier] : ses deux touchers, et ce qui tient le passage
+  relier: 'Relier : touche deux de tes bras, et ton corps pousse un passage de l\'un à l\'autre. Il tient tant que son Appel y reste.',
   // (lot L2-5, décision 119 g, proposées au directeur) vouer, par la notion citerne : les trois touchers du contrôle (la
   // feuille d'un site mûr, une carte, [Confirmer]) ; le soin : [Nourrir d'abord] de la feuille d'un site (BOUTONS_SITE),
   // son prix (APERCU_SOIN) et ce qu'il garde (la ligne de feuilleSite)
   citerne: 'Touche un site mûr de ton corps : sa feuille montre ses cartes. Touche une carte, puis [Confirmer] : le site devient cet organe.',
-  soin: 'Touche un site de ton corps : sa feuille. [Nourrir d\'abord] y pose un jeton : sa maturité ne baisse pas.',
+  soin: 'Touche un site de ton corps : sa feuille. [Nourrir d\'abord] y garde un Appel : sa maturité ne baisse pas.',
   // (lot I5-carmin) la Retenue, le premier lieu qui la sert : les trois crans de la feuille d'une colonie (BOUTONS_RETENUE)
   retenue: 'Touche une colonie : sa feuille. [Cueillir], [Récolter] ou [Piller] règle ce que tu y prends ; l\'aperçu dit l\'équilibre de chaque cran.',
 });
@@ -348,17 +367,22 @@ export const AIDE_GESTES_ACTE_II = gele({
  */
 export const NOTIONS_GESTES_ACTE_I = gele({
   appel: gele(['appel']), appelFlocon: gele(['appel']), feuille: gele([]), morsure: gele(['morsure']), lame: gele(['coupe']),
+  barre: gele(['tenir', 'route', 'coupe']), route: gele(['route']), croix: gele(['appel']),   // (S1-2c1) la barre naît avec l'un de ces ordres (casesBarre)
   pouls: gele(['cran', 'curiosite', 'garde']), pioche: null, lire: gele([]),
 });
+/** (Décision 190 g) Les ordres de la barre, dans l'ordre de ses cases : la page des gestes s'ouvre sur eux. Le sixième joueur neuf : « un mur de texte de douze phrases ». */
+const GESTES_BARRE = gele(['barre', 'appel', 'route', 'relier', 'lame']);
 /**
- * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : celles de l'acte I (AIDE_GESTES) que les
- * notions du lieu ouvrent (et la pioche si `pioche`), puis chaque geste de l'acte II dont la notion est ouverte
- * (`notions` : notions et aides du lieu).
+ * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : les ordres de la barre (GESTES_BARRE), puis les autres
+ * lignes de l'acte I (AIDE_GESTES), puis celles de l'acte II ; un geste s'écrit si les notions du lieu l'ouvrent (la pioche
+ * si `pioche` ; `notions` : notions et aides du lieu).
  */
 export function aideGestes(notions = [], { pioche = false } = {}) {
   const n = Array.isArray(notions) ? notions : [];
   const ouvert = cle => { const l = NOTIONS_GESTES_ACTE_I[cle]; return l === null ? pioche === true : l === undefined || l.length === 0 || l.some(x => n.includes(x)); };
-  return [...Object.entries(AIDE_GESTES).filter(([cle]) => ouvert(cle)), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
+  const lignes = [...Object.entries(AIDE_GESTES).filter(([cle]) => ouvert(cle)), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
+  const barre = GESTES_BARRE.map(cle => lignes.find(l => l[0] === cle)).filter(l => l !== undefined);
+  return [...barre, ...lignes.filter(l => !barre.includes(l))];
 }
 
 // ---------------------------------------------------------------- lot I4 (partie 5 § 2.3, § 3.1, § 3.2 ; partie 2 § 3)
@@ -396,8 +420,12 @@ export const titreRaidPossible = souche => `${nomSouche(souche)} peut lancer un 
 /** (Sprint S1, § 3.3 point 9 ; S1-03) Le sort qu'une rivale annonce à ton cœur : son temps, puis la parade ouverte dans le lieu. */
 export const titreSort = (souche, tics) => `${nomSouche(souche)} va dévorer ton cœur dans ${duree(tics)}`;
 // (décision 159 c : la parade écrite est celle qui marche ; la merci d'une rivale tombe quand elle ne presse plus ton cœur, traiter.js.
-// Avant, « Dégage-le : Poussée vers lui, Morsure sur elle. », où la Morsure ne dégage rien, et « Tiens-le ou éloigne-le. »)
-export const LIGNE_SORT = 'Dégage-le : tranche à la Lame ce qui le presse.', LIGNE_SORT_TENIR = 'Tranche ce qui le presse, ou éloigne-le.';
+// Avant, « Dégage-le : Poussée vers lui, Morsure sur elle. », où la Morsure ne dégage rien, et « Tiens-le ou éloigne-le. ». Tâche S1-2a2 :
+// « Tranche ce qui le presse, ou éloigne-le. », dite là où Tenir et Déplacer le cœur sont ouverts, est retirée ; mesuré par
+// tools/sondes/coeur-presse-s1.mjs, un cœur qui part se dégage, mais son trésor ne paie un pas que 25 fois sur 86.)
+export const LIGNE_SORT = 'Dégage-le : tranche à la Lame ce qui le presse.';
+/** (Décision 169 b) La même là où le cœur se déplace : affamé et pressé, il court, gratuitement (décision 165 e, critère 165-2). */
+export const LIGNE_SORT_PART = 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.';
 export const LIGNE_RAID_PREVU = 'Elle coupera un pont vers une colonie. Un second chemin te la garde.';
 export const LIGNE_RAID = 'Sur ton pont : Poussée vers lui, Morsure sur elle.';
 /**
@@ -451,14 +479,15 @@ export const pastilleTroc = tics => `Troc · ${secondes(tics)} s`;
  * La situation, dans cet ordre : son cœur à ta merci, le Pacte, le Pacte rompu, la proposition de Troc, épargnée, sinon
  * « ta rivale ».
  */
-export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0 } = {}, r, tic = 0) {
+export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0, faim = false } = {}, r, tic = 0) {
   const nom = nomSouche(souche), pacte = r.pacteFin > tic, rompu = !pacte && r.pacteRompuFin > tic;
   const situation = aMerci ? 'son cœur est à ta merci' : pacte ? 'en Pacte avec toi' : rompu ? 'Pacte rompu'
     : r.propose !== null ? 'elle te propose un Troc' : epargnee ? 'épargnée' : 'ta rivale';
   const vu = [`${nom} : ${situation}`, `${cellulesVues(cellules)} · Humeur ${signeEntier(humeur)}`];
   if (pacte) vu.push(`Pacte : encore ${duree(r.pacteFin - tic)}`);
   else if (rompu) vu.push(`Pacte rompu : encore ${duree(r.pacteRompuFin - tic)}`);
-  const pourquoi = r.propose !== null ? [`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`] : [];
+  const pourquoi = faim ? [ligneFaimRivale(nom)] : [];   // (décision 168 d) sa faim d'abord
+  if (r.propose !== null) pourquoi.push(`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`);
   pourquoi.push(`Elle prépare : ${nomAction(genre)}`);
   if (r.frontCommun.actif) pourquoi.push(ligneFrontCommun(r.frontCommun.part, r.frontCommun.seuil));
   if (r.besoins.some(v => v >= 0)) pourquoi.push(ligneBesoins(r.besoins));

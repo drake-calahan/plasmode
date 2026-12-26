@@ -89,7 +89,9 @@ test('I5-carmin-b (2), m2 : la règle de la page (reglesPage de page.js) — act
   assert.match(p, /const rencontres = regles\.rencontres \?/);
   assert.match(p, /const lieuEcran = regles\.lieuEcran \? ecranDuLieu\(lieu\) : null;/);
   assert.doesNotMatch(p, /grammaireU1\(/, 'la règle n\'est plus écrite dans la page');
-  assert.match(p, /hud\.disposer\(w, h, \{ u1: U1, portraitU1: regles\.portraitU1 \}\)/);
+  // (refondu à la tâche S1-2c1 : la disposition reçoit aussi les places de la barre d'ordres et si [Carnet] se montre ; forme d'avant :
+  // « /hud\.disposer\(w, h, \{ u1: U1, portraitU1: regles\.portraitU1 \}\)/ »)
+  assert.match(p, /hud\.disposer\(w, h, \{ u1: U1, portraitU1: regles\.portraitU1, barre, carnetPage: carnetMontre\(rangJ2\) \}\)/);
 });
 
 test('I5-carmin-b (3), D1 : la page fait décider le Scripté sur la trame du tic 0, comme l\'arène — mêmes commandes au tic 1', async () => {
@@ -240,7 +242,8 @@ test('I5-carmin-b (7), D8 : la grammaire d\'U1 en portrait à Carmin — Objecti
   assert.match(ob.textContent, /100 P/);
   assert.match(ob.textContent, /60 P/);
   assert.match(me.className, /\bu1\b/);
-  assert.match(me.textContent, /Carmin : raids dans 6:00/);
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : /Carmin : raids dans 6:00/)
+  assert.match(me.textContent, /Carmin\u00a0: raids dans 6:00/);
 });
 
 test('I5-carmin-b (7 b), D8 : en portrait sous les panneaux d\'U1, les boutons que le HUD place (Lentille, −, +, temps) descendent avec le disque, comme Pouls et Lame', () => {

@@ -30,6 +30,9 @@ const vueCarte = (lignes, coeur, { tic = 600, libres = 2, epingles = [] } = {}) 
   return vueDe({ carte: c, revele: true, tic, jetons: { libres }, coeurs: coeur === null ? [] : [{ x: coeur[0], y: coeur[1], tresor: [30, 0, 0] }], epingles, j2: codeAzur(compte('1'), compte('2')) });
 };
 const mordre = (x, y) => ({ type: 'mordre', cible: 2, x, y });
+// (décision 189 a) l'aperçu a calculé, et la Morsure n'y prendra rien : le champ 45 de cette trame le dit. Avant la 189, ces essais le laissaient vide, et
+// l'écran disait « Trop loin » sans savoir ; vide, il dit maintenant « portée en calcul » (cloture-189).
+const calcule = v => { v.apercuActe.set([FORMAT.COMMANDES.mordre, 2, 0, 0, 0, 150, 0, 0]); return v; };
 
 test('164 b : le couloir que l\'écran lit dans la trame est celui de la règle, cellule par cellule (deux parties du joueur neuf, sept instants)', async () => {
   const { porteeMorsure } = await module();
@@ -79,7 +82,7 @@ test('164 b : au contact, elle mord ; à une cellule libre de là, elle est trop
 });
 
 test('164 b : l\'aperçu le dit avant de confirmer, [Appel jusqu\'ici] d\'abord, [Mordre quand même] ensuite ; au contact, rien ne change', () => {
-  const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] }).fantome;
+  const lire = (v, fantome) => modeleHud({ vue: calcule(v), etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] }).fantome;
   // (refondu, décision 170 h : une seule cellule libre entre eux, leurs peaux se touchent à l'image, c'est « Presque » ; avant, cette carte disait LOIN)
   const loin = vueCarte(['', '1111..2222'], [1, 2]), f = lire(loin, mordre(7, 2));
   assert.equal(f.texte, LOIN);
@@ -106,7 +109,7 @@ test('164 b : [Appel jusqu\'ici] appelle ton corps sur la cellule libre la plus 
   // les Morsures que le joueur neuf a ratées, à la place de son doigt : l'aperçu s'ouvre, et le premier bouton est l'Appel
   let dits = 0;
   for (const e of RATES.filter(r => r.de)) {
-    const w = vueRatee(e), d = doigt(w, { graine: e.graine, camera: e.camera });
+    const w = calcule(vueRatee(e)), d = doigt(w, { graine: e.graine, camera: e.camera });
     const r = d.glisser(e.de, e.a), c = r.lances[0];
     assert.equal(c.type, 'mordre', e.nom);
     const f = r.hud().fantome;
@@ -189,7 +192,7 @@ test('D2 (contre-164.md), la règle : un bout délié mord tant qu\'il a du S �
 
 test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu et la question disent « Ce bout est délié. Recouds-le d\'abord. », jamais « ton corps ne la touche pas ici » ni « il ne mord pas »', async () => {
   const { tropLoin } = await module(), options = { disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] };
-  const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
+  const lire = (v, fantome) => modeleHud({ vue: calcule(v), etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
   const cas = [
     ['un bout délié la touche, ton corps est loin', ['', '1111...1122222'], [1, 2], [10, 2], DELIE],
     // (refondu : la décision dit « touchée à l'image ». Deux peaux se touchent à l'écran à PORTEE_PEAU cellules l'une de l'autre, 2,25, une cellule
@@ -215,15 +218,17 @@ test('168 b : quand seul un bout délié touche Azur dans le couloir, l\'aperçu
   assert.equal(lire(deux, mordre(5, 2)).confirmer, 'Confirmer');
   // la question « Remplacer quelle épingle ? » le dit aussi, avant qu'il en lève une
   const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }], q = (l, x) => questionDe(vueCarte(l, [1, 2], { libres: 0, epingles }), mordre(x, 2), undefined).annonce;
-  assert.equal(q(cas[0][1], 10), 'Ce bout est délié. Recouds-le d\'abord. · jeton libre dans 1 pouls');
-  assert.ok(q(cas[1][1], 11).startsWith(DELIE)); assert.ok(q(cas[3][1], 11).startsWith(LOIN));
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton libre dans 1 pouls »)
+  assert.equal(q(cas[0][1], 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 1 pouls');
+  // (refondu, décision 189 a : la question vient avant tout aperçu, elle ne sait pas si ton corps y arrivera ; forme d'avant : LOIN)
+  assert.ok(q(cas[1][1], 11).startsWith(DELIE)); assert.ok(q(cas[3][1], 11).startsWith('Ton corps ne la touche pas ici ·'));
 });
 
 // Décision 170 (h) (cahier, § 0.52) : une peau dessinée a quatre cellules de large. Quand il ne reste qu'une cellule libre entre ton corps et elle, les deux
 // se touchent à l'image : « ton corps ne la touche pas ici » y contredisait ce qu'on voit, une fois sur deux (1 326 cellules d'Azur sur 3 032, graines 1 à 3).
 test('170 h : ton corps à une cellule d\'elle, l\'aperçu et la question disent « Presque : il manque une cellule pour la mordre » ; plus loin, ou une pierre entre eux, « Trop loin »', async () => {
   const { tropLoin } = await module(), options = { disposition: disposition(1400, 966, { j2: true, u1: true }), notions: NOTIONS, actes: [] };
-  const lire = (v, fantome) => modeleHud({ vue: v, etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
+  const lire = (v, fantome) => modeleHud({ vue: calcule(v), etat: { ...doigt(v).toucher([5, 5]).ctl.etat(), feuille: null, fantome }, camera: doigt(v).camera, ...options }).fantome;
   const cas = [
     ['une cellule libre entre eux', ['', '1111.2222'], [1, 2], [6, 2], PRESQUE],
     ['un pas de cavalier', ['', '1111', '.....2222'], [1, 2], [6, 3], PRESQUE], ['un pas de cavalier, debout', ['', '1111', '', '....2222'], [1, 2], [5, 4], PRESQUE],
@@ -242,5 +247,5 @@ test('170 h : ton corps à une cellule d\'elle, l\'aperçu et la question disent
     assert.deepEqual(f, { nom: 'Morsure', texte: dit, appelJusquici: 'Appel jusqu\'ici', confirmer: 'Mordre quand même', inactif: false }, nom);
   }
   const epingles = [{ numero: 1, x: 3, y: 5, type: 2, t0: 10 }, { numero: 2, x: 5, y: 6, type: 2, t0: 20 }];
-  assert.equal(questionDe(vueCarte(cas[0][1], [1, 2], { libres: 0, epingles }), mordre(6, 2), undefined).annonce, 'Presque : il manque une cellule pour la mordre · jeton libre dans 1 pouls');
+  assert.equal(questionDe(vueCarte(cas[0][1], [1, 2], { libres: 0, epingles }), mordre(6, 2), undefined).annonce, 'Presque : il manque une cellule pour la mordre · Un Appel se libère dans 1 pouls');   // (accordé dans la fusion, S1-2c2, 164 h : « · jeton libre dans 1 pouls » avant)
 });

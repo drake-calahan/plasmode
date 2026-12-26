@@ -22,6 +22,9 @@ import assert from 'node:assert/strict';
 // images par seconde ; le coût de J1-21 est l'attente de la carte). npm test garde les deux fenêtres 400 et 1 000 à ces
 // seuils ; le balayage complet est la batterie tools/balayage-allocations.mjs, hors npm test, qui partage ces seuils et
 // ces variantes.
+// Contre-épreuve de S1-2c1 (docs/v2/s1/contre-s1-2c1.md, D3) : la variante « route », trois Routes à la fois (l'une qu'on trace, l'une qui
+// attend le tic suivant, l'une posée), sans panneau : le même seuil de 96 octets, « aucun octet de plus avec une Route ».
+// Tâche S1-2c3 : la variante « relier », un Relier posé, un autre parti, et le Cœur armé dont les cellules s'éclairent, au même seuil.
 import { SEUIL_SANS_PANNEAU, SEUIL_AVEC_PANNEAU, VARIANTES, mesurer as mesurerFenetre } from '../tools/balayage-allocations.mjs';
 
 async function mesurer(panneau, options, debut) {
@@ -32,13 +35,16 @@ async function mesurer(panneau, options, debut) {
   assert.equal(m.debut, debut);
   assert.equal(m.ramassages, 0, texte);
   const seuil = panneau ? SEUIL_AVEC_PANNEAU : SEUIL_SANS_PANNEAU;
+  if (options.includes('--route')) assert.deepEqual(m.route, [3, 9], `les trois Routes sont à l'écran : leurs chemins, leurs jalons\n${texte}`);
+  if (options.includes('--relier')) assert.ok(m.relier[0] === 1 && m.relier[1] === 1 && m.relier[2] > 20, `les deux Relier et les cellules du Cœur sont à l'écran\n${texte}`);
   assert.ok(m.parRedessin <= seuil, `${panneau || 'aucun panneau'} ${options.join(' ')}, trames ${debut} : ${m.parRedessin.toFixed(1)} octets par redessin (seuil ${seuil})\n${texte}`);
   return m;
 }
 
 test('écran : un redessin alloue au plus 96 octets sans panneau et au plus 256 avec un panneau ouvert, 0 ramassage (2 000 redessins d\'une vue d\'Éveil réelle qui change, toutes les variantes, fenêtres 400 et 1 000)', { concurrency: 4 }, async t => {
   assert.deepEqual([SEUIL_SANS_PANNEAU, SEUIL_AVEC_PANNEAU], [96, 256], 'les seuils de l\'arbitrage du 08/12 à 4 h 45');
-  assert.equal(VARIANTES.length, 7, 'sans panneau, quatre lectures, question, feuille');
+  // formes d'avant : 7 variantes (S1-2c1), « sans panneau, quatre lectures, question, feuille » ; 8 (S1-2c3), la Route de plus
+  assert.equal(VARIANTES.length, 9, 'sans panneau, quatre lectures, question, feuille, Route, Relier et le Cœur');
   const essais = [];
   for (const debut of [1000, 400]) {
     for (const [nom, panneau, options] of VARIANTES) {
@@ -46,4 +52,17 @@ test('écran : un redessin alloue au plus 96 octets sans panneau et au plus 256 
     }
   }
   await Promise.all(essais);
+});
+
+// Décision 184 (g) du J3 (contre-épreuve de S1-2e, défaut 7) : la fenêtre d'une vraie mêlée, où les causes sont écrites (tests/aides/allocations-melee.mjs). Avant
+// S1-2e, 9 600 octets par redessin de la même trame et 18 900 d'une trame neuve ; S1-2e les avait portés à 16 700 et 29 300. Le plafond est celui d'avant.
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const MELEE = { meme: 9600, neuve: 18900 };
+test('écran : en pleine mêlée, les causes écrites, un redessin n\'alloue pas plus qu\'avant S1-2e (décision 184 g)', async () => {
+  const sortie = await new Promise((resoudre, rejeter) => execFile(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', '--min-semi-space-size=128', '--max-semi-space-size=128',
+    fileURLToPath(new URL('./aides/allocations-melee.mjs', import.meta.url))], { encoding: 'utf8', timeout: 170000 }, (e, s, err) => (e ? rejeter(new Error(`${e.message}\n${err}`)) : resoudre(s))));
+  const m = JSON.parse(sortie.trim().split('\n').at(-1));
+  assert.equal(m.trames, 100); assert.equal(m.ramassages, 0, sortie); assert.ok(m.mots >= 4, `une mêlée, ses causes écrites\n${sortie}`);
+  assert.ok(m.meme <= MELEE.meme && m.neuve <= MELEE.neuve, `au plus ${MELEE.meme} et ${MELEE.neuve} octets\n${sortie}`);
 });

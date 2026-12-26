@@ -7,6 +7,8 @@
 // tools/automates/automates.mjs) ; `decisions` : [{ tic, commandes }] de chaque trame où il a décidé quelque chose.
 // options : celles de la politique (contact : sort ; lampe : curiosite, avance ; dedale : parade, sansDeplacer, autoCoupe,
 // zone — lot L2, tâche 2 ; carmin : parade, jardinier, sansCiterne, cran — lot L3, tâche 2) et `envelopper(vue, tic)` → la vue que lit la politique (un relevé, J2-52), null par défaut.
+// Et `changer(commandes, vue, tic)` → les commandes à soumettre à la place (tâche S1-2a1 : la Route contre un Appel,
+// tools/sondes/route-s1.mjs), null par défaut.
 import { soumettreJoueur, prendreTrame, rendreTrame, etatPartie, choisirCarte, creerPartie, avancerPartie, evenements, empreintePartie, journal, mondeDe } from '../../src/jeu/partie.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { distancesCorps } from '../../src/interface/vue-ecran.js';
@@ -33,7 +35,7 @@ function politiqueDe(nom, options) {
     case 'lampe': { const m = creerMemoireLampe(options); return { decider: (vue, d, s) => politiqueLampe(vue, d, s, m), memoire: m }; }
     case 'dedale': { const m = creerMemoireDedale(options); return { decider: (vue, d, s) => politiqueDedale(vue, d, s, m), memoire: m }; }
     // (lot L3, tâche 4) envelopper est une option de la boucle, non du Scripté de Carmin, qui refuse une option inconnue
-    case 'carmin': { const { envelopper, ...o } = options; const m = creerMemoireCarmin(o); return { decider: (vue, d, s) => politiqueCarmin(vue, d, s, m), memoire: m }; }
+    case 'carmin': { const { envelopper, changer, ...o } = options; const m = creerMemoireCarmin(o); return { decider: (vue, d, s) => politiqueCarmin(vue, d, s, m), memoire: m }; }
     default: throw new RangeError(`Scripté inconnu « ${nom} » (${SCRIPTES.join(', ')})`);
   }
 }
@@ -41,7 +43,7 @@ function politiqueDe(nom, options) {
 /** Le Scripté du lieu `nom` (voir l'en-tête). */
 export function creerScripteLieu(nom, options = {}) {
   const lecteur = creerLecteur(), sortie = [], decisions = [], { decider, memoire } = politiqueDe(nom, options);
-  const envelopper = options.envelopper ?? null;
+  const envelopper = options.envelopper ?? null, changer = options.changer ?? null;
   let distances = null;
   return {
     nom, decisions, memoire,
@@ -55,7 +57,8 @@ export function creerScripteLieu(nom, options = {}) {
       if (distances === null || distances.length < lue.N) distances = new Int32Array(lue.N);
       distancesCorps(lue, distances);
       const vue = envelopper === null ? lue : envelopper(lue, tic);
-      const n = decider(vue, distances, sortie);
+      let n = decider(vue, distances, sortie);
+      if (changer !== null) { const c = changer(sortie.slice(0, n), vue, tic); sortie.length = 0; n = sortie.push(...c); }
       rendreTrame(P, t.buffer);
       if (n > 0) decisions.push({ tic, commandes: sortie.slice(0, n).map(c => ({ ...c })) });
       for (let a = 0; a < n; a++) {

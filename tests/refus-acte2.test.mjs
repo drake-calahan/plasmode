@@ -46,6 +46,8 @@ function page(L, H) {
 }
 const trameRefus = (tic, evenements) => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic, revele: true, coeurs: [{ x: 2, y: 2, tresor: [10, 0, 0] }], evenements }));
 
+// (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `ligne.textContent` tel quel) ce qu'une ligne écrit, l'espace insécable lue comme une espace
+const ecrit = e => e.textContent.replaceAll('\u00a0', ' ');
 test('J3-95 (31) : vouer un germe dans une partie — « site pas mûr » écrit en 14 px au moins à l\'image qui suit le tic', () => {
   const P = PARTIE.creerPartie({ scene: 'phage', sphincter: true }, { graine: 1 });
   const monde = PARTIE.mondeDe(P), org = monde.organismes[1], L = monde.L;
@@ -67,7 +69,7 @@ test('J3-95 (31) : vouer un germe dans une partie — « site pas mûr » écrit
     assert.deepEqual(m.refus, { texte: annonceRefus(F.RAISONS.sitePasMur) });
     assert.match(m.refus.texte, new RegExp(TEXTES_REFUS[31]));
     assert.ok(ligne && !ligne.hidden, 'la ligne du refus est montrée');
-    assert.equal(ligne.textContent, m.refus.texte);
+    assert.equal(ecrit(ligne), m.refus.texte);
     assert.ok(parseFloat(ligne.style.fontSize) >= 14, `${ligne.style.fontSize} : 14 px au moins`);
   }
 });
@@ -81,7 +83,7 @@ test('J3-95 (29, 30) : « greffe exclue » et « carte non acquise » (trames fa
     const { m, ligne } = p.voir(trameRefus(600, [{ type: 'refus', a1: commande, a2: raison, a3: 1 }]));
     assert.deepEqual(m.refus, { texte: annonceRefus(raison) }, `raison ${raison}`);
     assert.ok(m.refus.texte.includes(TEXTES_REFUS[raison]));
-    assert.ok(ligne && !ligne.hidden && ligne.textContent === m.refus.texte && parseFloat(ligne.style.fontSize) >= 14);
+    assert.ok(ligne && !ligne.hidden && ecrit(ligne) === m.refus.texte && parseFloat(ligne.style.fontSize) >= 14);
     // le tic d'après, sans événement : l'annonce reste ; DUREE_REFUS tics après, elle se retire
     assert.deepEqual(p.voir(trameRefus(601, [])).m.refus, { texte: annonceRefus(raison) });
     const fin = p.voir(trameRefus(600 + DUREE_REFUS, []));
@@ -99,7 +101,7 @@ test('J3-95 (contre-i3 m2) : deux refus annoncés au même tic — l\'annonce di
     // (lot I3b, décision 106 d : a3 = 1, le joueur ; forme d'avant : les deux événements sans a3, à 0)
     const { m, ligne } = p.voir(trameRefus(600, [{ type: 'refus', a1: a[0], a2: a[1], a3: 1 }, { type: 'refus', a1: b[0], a2: b[1], a3: 1 }]));
     assert.deepEqual(m.refus, { texte: annonceRefus(b[1]) }, `${a[1]} puis ${b[1]} : le second`);
-    assert.equal(ligne.textContent, annonceRefus(b[1]));
+    assert.equal(ecrit(ligne), annonceRefus(b[1]));
   }
 });
 
@@ -152,7 +154,7 @@ test('J3-95 (lot I4) : refus 21 à 28 de traiter et d\'accepter, 32 du joueur �
     assert.ok(TEXTES_REFUS[raison], `raison ${raison} : un texte écrit`);
     const { m, ligne } = page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: commande, a2: raison, a3: 0 }]));
     assert.deepEqual(m.refus, { texte: annonceRefus(raison) }, `raison ${raison} annoncée`);
-    assert.ok(ligne && !ligne.hidden && ligne.textContent === m.refus.texte && parseFloat(ligne.style.fontSize) >= 14);
+    assert.ok(ligne && !ligne.hidden && ecrit(ligne) === m.refus.texte && parseFloat(ligne.style.fontSize) >= 14);
   }
   // une autre commande refusée pour 22 (code hors de traiter et accepter) n'est pas annoncée
   assert.equal(page(823, 707).voir(trameRefus(600, [{ type: 'refus', a1: C.appeler, a2: R.trocRefuse, a3: 0 }])).m.refus, null);

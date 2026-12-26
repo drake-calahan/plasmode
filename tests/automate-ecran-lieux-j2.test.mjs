@@ -12,7 +12,7 @@ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { observer } from '../src/interface/observer.js';
-import { creerLecteur, EVENEMENTS, COMMANDES, RAISONS, EV_LARGEUR, EV_LIGNES } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, EVENEMENTS, COMMANDES, RAISONS, EV_LARGEUR, EV_LIGNES, ST_LARGEUR, ST_NUMERO, ST_TYPE, TYPES_STRUCTURE, typeDeCode } from '../src/interface/lecteur-trame.js';
 import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { creerPolitiqueEcran, LIEUX_ECRAN_J2 } from '../src/interface/automates/politiques-ecran.js';
 import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
@@ -49,9 +49,13 @@ test('I7 (90 d) : observer() au J2 nomme les structures à puce du J2 (Boucle, P
 
 test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (observer seul) décide comme le Scripté à chaque tic', () => {
   assert.deepEqual(LIEUX_ECRAN_J2, ['detour', 'contact', 'lampe']);
-  for (const lieu of LIEUX_ECRAN_J2) {
+  // (refondu à la tâche S1-2c3, décision 161 k : la partie de la graine 1 du Détour change, et le Scripté y rend une Veine en déclin que l'écran ne
+  // nomme pas (vue-observee.js). Forme d'avant : la graine 1 de chaque lieu, l'égalité entière. Le Détour la garde aux graines 2, 3 et 4 ; à la
+  // graine 1, il ne manque que cet ordre-là)
+  for (const [lieu, graine] of [...LIEUX_ECRAN_J2.map(l => [l, 1]), ['detour', 2], ['detour', 3], ['detour', 4]]) {
     const pe = creerPolitiqueEcran(lieu), sortie = [], ombre = new Map();
-    const r = jouerScripte(lieu, { graine: 1, options: { envelopper: (vue, tic) => {
+    const declins = new Set(), r = jouerScripte(lieu, { graine, options: { envelopper: (vue, tic) => {
+      for (let b = 0; b < vue.structures.length; b += ST_LARGEUR) if (typeDeCode(vue.structures[b + ST_TYPE]) === TYPES_STRUCTURE.declin) declins.add(vue.structures[b + ST_NUMERO]);
       const n = pe.decider(observer(vue, { j2: true }), sortie);
       if (n > 0) ombre.set(tic, JSON.stringify(sortie.slice(0, n)));
       return vue;
@@ -59,7 +63,8 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
     assert.equal(r.issue.etat, 'gagne', lieu);
     const vrai = new Map(r.scripte.decisions.map(x => [x.tic, JSON.stringify(x.commandes)]));
     assert.ok(vrai.size > 0, lieu);
-    assert.deepEqual([...ombre.entries()], [...vrai.entries()], lieu);
+    if (lieu === 'detour' && graine === 1) for (const x of r.scripte.decisions) if (!ombre.has(x.tic) && x.commandes.every(c => c.type === 'rendre' && declins.has(c.structure))) vrai.delete(x.tic);
+    assert.deepEqual([...ombre.entries()], [...vrai.entries()], `${lieu}, graine ${graine}`);
   }
 });
 
@@ -121,14 +126,18 @@ test('I7 (90 d) : agreger36 rend, par lieu et profil, la part de victoires, la r
 // (refondu, décision 163 a) Une partie de Premier contact et ses coupes arrêtées au cœur. Une coupe qui atteint le cœur d'une rivale a lieu en
 // deçà de lui et l'événement de refus le dit quand même (coupe.js, raison « cœur ») : la seule exception que l'essai 155 (d) admette. Elle est
 // comptée à part, et seulement si la rivale a perdu des cellules à ce tic. Forme d'avant : r.refus lu tel quel, « autres » compris.
+// (refondu à la réunion de T2a, décision 186 i) Un Appel vers un flocon que le corps tient déjà est refusé aussi, avec sa phrase (« Ton corps y est déjà »,
+// décision 154 f) : ce n'est pas une coupe. Compté à part, un par partie au plus ; sous la conduite d'Azur de 171, la graine 7 du lieu livré en a un, au tic
+// 2 940. Tout autre refus compte encore. Forme d'avant : celui-ci comptait comme « une coupe refusée ».
 function partieAuCoeur(graine, donnees) {
-  let coeur = 0, avant = 0;
+  let coeur = 0, avant = 0, dejaLa = 0;
   const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', donnees), voir: vue => {
     let n = 0; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === 2) n++;
-    for (let l = 0; l < EV_LIGNES; l++) { const b = l * EV_LARGEUR, E = vue.evenements; if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.couper && E[b + 2] === RAISONS.coeur && n < avant) coeur++; }
+    for (let l = 0; l < EV_LIGNES; l++) { const b = l * EV_LARGEUR, E = vue.evenements; if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.couper && E[b + 2] === RAISONS.coeur && n < avant) coeur++; else if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.appeler && E[b + 2] === RAISONS.dejaLa) dejaLa++; }
     avant = n;
   } });
-  return { ...r, coeur, refus: { ...r.refus, autres: r.refus.autres - coeur } };
+  assert.ok(dejaLa <= 1, `graine ${graine} : ${dejaLa} Appels vers un flocon déjà tenu`);
+  return { ...r, coeur, dejaLa, refus: { ...r.refus, autres: r.refus.autres - coeur - dejaLa } };
 }
 
 test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manqué, et tranchent depuis le bout de la rivale (Premier contact, graines 3 et 7)', () => {
@@ -171,6 +180,7 @@ test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la ci
   // (refondu au lot S1-1f, décision 154 a : les données d'avant la pousse choisie gardent « chaque coupe est jouée » ; le lieu livré,
   // joué en plus, garde le bout de départ, et une coupe n'y manque qu'après trois tracés. Forme d'avant : « partieEcranJ2('contact',
   // graine) », une passe par graine)
+  // (décisions 171 et 177 du J3 : les graines 3 et 7, comme avant 171 ; entre les deux, la 2, où le joueur automatique n'a plus de coupe à portée au lieu livré ; mêmes exigences)
   for (const donnees of ['libre', 'lieu']) for (const graine of [3, 7]) {
     const r = partieAuCoeur(graine, donnees);   // (refondu, décision 163 a ; ancienne forme : partieEcranJ2, une coupe arrêtée au cœur comptée refusée)
     assert.ok(Array.isArray(r.coupes) && r.coupes.length > 0, `graine ${graine} : aucune coupe à la Lame au bilan`);

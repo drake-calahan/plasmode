@@ -82,7 +82,10 @@ test('verif-dedale (1) : la base est dedale.json ; les leviers 1, 2 et 5 ne chan
   const de = n => leviers.find(l => l.levier.replace(/\s*\(directeur\)/, '') === n);
   // refondu au lot S1-1f (décision 154 a du J3 : pousseChoisie, une règle de lieu du directeur, déclarée au registre hors des
   // leviers du § 3.1) ; forme d'avant : « assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5']); »
-  assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)']);
+  // refondu à la tâche S1-2a1 (décision 158 b du J3 : la notion route et la donnée ordres, une règle de lieu du directeur) ; forme
+  // d'avant : « assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)']); »
+  assert.deepEqual(leviers.map(l => l.levier), ['1', '2', '3 (directeur)', '4 (directeur)', '5', '154 a (directeur)', '158 b (directeur)']);
+  assert.deepEqual([de('158 b').cles, base.notions.indexOf('route'), base.ordres], [['notions[15]', 'ordres', 'aides[6]'], 15, ['prendre', 'explorer', 'route', 'relier']]);   // (refondu à la tâche S1-2a2, décision 158 b : Le dédale ouvre Relier, une aide ; forme d'avant : « [['notions[15]', 'ordres'], 15, ['prendre', 'explorer', 'route']] »)
   assert.deepEqual([de('154 a').cles, base.pousseChoisie], [['pousseChoisie'], 1]);
   assert.deepEqual(clesChangees(base, l1).sort(), de('1').cles.sort(), 'levier 1 : ses clés au registre');
   assert.deepEqual(clesChangees(base, l2).sort(), de('2').cles.sort(), 'levier 2 : ses clés au registre');
@@ -639,4 +642,33 @@ test('verif-dedale (4) quater : la publication — culs-de-sac atteints, rendus 
     const r = spawnSync(process.execPath, [OUTIL, '--verdict', f], { encoding: 'utf8' });
     assert.equal(JSON.parse(r.stdout).publication.necessite.culsDeSac.parties, 2, r.stderr);
   } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+// (sprint S1, tâche S1-2a1 ; docs/v2/s1/SPEC.md S1-17) La variante « route » : l'option `route` du Scripté du Dédale.
+test('verif-dedale (9) : S1-17 — sous l\'option route, le Scripté pose au tic 0 une seule Route de 4 jalons, du départ au point au-delà de la sortie, que l\'aperçu accepte ; aucun Appel de chemin tant qu\'elle court ; par défaut, aucune Route', async () => {
+  const { jouerScripte } = await import('../tools/automates/scriptes.mjs');
+  assert.deepEqual(VARIANTES.route, { automate: 'scripte', options: { route: true } });
+  const r = jouerScripte('dedale', { graine: 1, duree: 900, options: { route: true } }), appels = r.scripte.decisions.flatMap(d => d.commandes.filter(c => c.type === 'appeler' || c.type === 'remplacer').map(c => ({ tic: d.tic, ...c })));
+  assert.deepEqual([appels.length, appels[0].tic, appels[0].ordre, appels[0].jalons.length], [1, 0, 'route', 4], JSON.stringify(appels));
+  const [x, y] = appels[0].jalons[3]; assert.ok((x - 62) ** 2 + (y - 62) ** 2 > 42 * 42, `le dernier jalon (${x}, ${y}) est hors du disque`);
+  assert.equal(r.journal.filter(j => j.commande.ordre === 'route').length, 1);
+  const defaut = jouerScripte('dedale', { graine: 1, duree: 300 }); assert.ok(defaut.scripte.decisions.every(d => d.commandes.every(c => c.ordre === undefined)));
+});
+
+test('verif-dedale (9) : S1-17 — la ligne porte la sortie du corps de l\'anneau extérieur (une cellule à plus de 43 du centre), les Appels soumis jusque-là et les refus ; --route juge : au plus 5 % plus tard (médianes), 4 Appels au plus', async () => {
+  const a = jouerDedale({ graine: 1, variante: 'route', duree: 600 });
+  assert.deepEqual(a.anneau, { sortie: null, appels: 1, refus: 0 });
+  const { verdictRoute } = await import('../tools/verif-dedale.mjs');
+  const ligne = (variante, graine, sortie, appels) => ({ lieu: 'dedale', variante, graine, ticGagne: 6000, anneau: { sortie, appels, refus: 0 } });
+  const lot = (tic, appels) => [...Array(10)].flatMap((_, g) => [ligne('complet', g + 1, 1000 + g, 9), ligne('route', g + 1, tic === null ? null : tic + g, appels)]);   // (corrigé avec le code : null + g valait g)
+  assert.deepEqual([lot(1050, 4), lot(1056, 4), lot(1000, 5), lot(null, 1)].map(l => verdictRoute(l).tient), [true, false, false, false]);
+  assert.deepEqual(verdictRoute(lot(1050, 4)).medianes, { complet: 1004.5, route: 1054.5 });
+  assert.throws(() => verdictRoute(lot(1000, 1).slice(1)), /graines 1 à 10/);
+});
+
+// (D1 de contre-s1-2a1.md) La graine 8 sous l'option route : l'Appel vers G3, soumis au tic 3 719, puis « déjà là » à chaque pouls dès 3 960
+// (deux fois ici, onze fois jusqu'à la sortie de l'anneau) tant que le corps ne tenait que le centre du flocon.
+test('verif-dedale (9) : S1-17 — graine 8, option route, 4 030 tics : le Scripté ne repose pas un Appel que la commande refuse « déjà là »', () => {
+  const a = jouerDedale({ graine: 8, variante: 'route', duree: 4030 });
+  assert.deepEqual(a.anneau, { sortie: null, appels: 2, refus: 0 });
 });

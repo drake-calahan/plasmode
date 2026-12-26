@@ -26,10 +26,11 @@
 //   picAzur, cellulesAzur : le pic des cellules d'Azur et leur nombre à la fin ; l'issue ; les commandes soumises.
 // Une ligne JSON par partie, puis un résumé par joueur (parties, mercis, gagnées, tics de la merci).
 //   node tools/sondes/merci-contact-v1.mjs [--graines 1-10] [--joueurs ecran,naif,naifContact] [--profil paysage] [--json]
+//   node tools/sondes/merci-contact-v1.mjs --graines 1 --joueurs ecran --journal tests/donnees/s1-2c2-merci-g1.json
 //     [--siege breche|sansBreche] [--riposte10 n] [--usureMorsure n|sans] : ces données au lieu de celles du fichier (n : le
 //     facteur en dixièmes ; les tics d'usure d'une Morsure, « sans » : elle ne s'use pas, la règle d'avant le lot S1-1f)
 // Sous charge : les durées ne sont pas des mesures de coût.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { mondeDe } from '../../src/jeu/partie.js';
@@ -46,7 +47,7 @@ const azurDe = m => m.organismes.find((o, q) => q >= 2 && o && o.etatJ2 && o.eta
 const nonVide = (m, g) => g !== 0 && m.etat.gisements[g].reste > 0;
 
 /** Une partie de Premier contact à la graine `graine`, jouée par `joueur` ; voir l'en-tête. */
-export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', duree = null, siege = null, riposte10 = null, usureMorsure = null } = {}) {
+export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', duree = null, siege = null, riposte10 = null, usureMorsure = null, journal = null } = {}) {
   if (!JOUEURS.includes(joueur)) throw new RangeError(`merci-contact-v1 : joueur « ${joueur} » (${JOUEURS.join(', ')})`);
   const lieu = JSON.parse(readFileSync(new URL('../../src/logique/lieux/contact.json', import.meta.url), 'utf8'));
   if (siege !== null) lieu.objectif.siege = siege;
@@ -55,8 +56,10 @@ export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', dur
   verifierLieu(lieu);
   const r = { siege: lieu.objectif.siege ?? 'breche', riposte10: lieu.riposte10 ?? null, usureMorsure: lieu.usureMorsure ?? null, merci: false, ticMerci: null, voie: null, compteMax: 0, ticBreche: null, ticAssiegee: null, contactAzur: null, picAzur: 0, cellulesAzur: 0, idAzur: null,
     perdues: 0, perduesSiege: 0, perduesGisement: 0, prises: 0, prisesSiege: 0, appelsRiposte: 0, tenirPosees: 0 };
+  // (S1-2c2, décision 166 f) `journal` : une liste qui reçoit les ordres du joueur, `{ tic, commande }`, au format des journaux d'une partie
   let avant = null, assiegeeAvant = false; const vues = new Set(), tenues = new Set();
   const suivre = P => {
+    if (journal !== null) for (let k = journal.length; k < P.journal.length; k++) journal.push(P.journal[k]);
     const m = mondeDe(P), az = azurDe(m);
     if (az === null) return;
     r.idAzur = az.id;
@@ -96,7 +99,7 @@ export function mesurerMerci(graine, { joueur = 'ecran', profil = 'paysage', dur
   };
   const decider = joueur === 'ecran' ? null : joueur === 'inerte' ? (o, sortie) => { sortie.length = 0; return 0; } : creerNaifContact({ variante: joueur === 'naifContact' ? 'contact' : 'etiquette', tenir: joueur === 'naifTenir' }).decider;
   const p = partieEcranJ2('contact', graine, { profil, duree, decider, suivre, source: lieu });
-  return { graine, joueur, profil, ...r, issue: p.issue, ticGagne: p.ticGagne, soumises: p.soumises, manques: p.manques, cellules: p.cellules, temps: p.temps };
+  return { graine, joueur, profil, ...r, issue: p.issue, ticGagne: p.ticGagne, avancement: +p.avancement.toFixed(3), soumises: p.soumises, manques: p.manques, cellules: p.cellules, temps: p.temps };
 }
 
 const mediane = (L, c) => { const v = L.map(l => l[c]).sort((a, b) => a - b); return v.length ? v[(v.length - 1) >> 1] : null; };
@@ -124,6 +127,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const G = graines(opt('--graines', '1-10')), J = opt('--joueurs', JOUEURS.join(',')).split(','), profil = opt('--profil', 'paysage');
   const siege = opt('--siege', null), riposte10 = opt('--riposte10', null) === null ? null : Number(opt('--riposte10', null));
   const uM = opt('--usureMorsure', null), usureMorsure = uM === null || uM === 'sans' ? uM : Number(uM);
+  // --journal <fichier> : la partie du premier joueur à la première graine, écrite comme tests/donnees/s1-2c2-merci-g1.json (décision 166 f)
+  const vers = opt('--journal', null);
+  if (vers !== null) {
+    const J0 = [], l = mesurerMerci(G[0], { joueur: J[0], profil, siege, riposte10, usureMorsure, journal: J0 });
+    writeFileSync(vers, `${JSON.stringify({ source: `tools/sondes/merci-contact-v1.mjs --graines ${G[0]} --joueurs ${J[0]} --journal`, lieu: 'contact', graine: G[0], ticMerci: l.ticMerci, fin: l.issue.tic, journal: J0 })}\n`);
+    console.log(`journal : ${J0.length} ordres, merci au tic ${l.ticMerci}, ${l.issue.etat} au tic ${l.issue.tic}`); process.exit(0);
+  }
   const lignes = [];
   for (const joueur of J) for (const g of G) {
     const l = mesurerMerci(g, { joueur, profil, siege, riposte10, usureMorsure });

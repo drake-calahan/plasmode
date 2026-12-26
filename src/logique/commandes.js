@@ -8,8 +8,9 @@
 
 import { executeur, publier, REFUS_COMMANDE_INCONNUE } from './monde.js';
 import { REGLAGES, VERROU_REGLAGE, appliquerReglage } from './parametres.js';
-import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, poserSoin, prioriserEpingle, serviceRelatif, dejaTenue, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR } from './intention.js';
+import { appelerEpingle, leverEpingle, leverTout, remplacerEpingle, rangEpingle, jetonDans, typeDeCible, aPortee, poserMorsure, poserSoin, prioriserEpingle, serviceRelatif, dejaTenue, jugerJalons, routeDejaTenue, poserRoute, jugerRelier, poserRelier, LIBRE, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR } from './intention.js';
 import { cibleTenir } from './tenir.js';
+import { formeDeRoute } from './route.js';
 import { vouerSite, basculerSphincter } from './organes/vouer.js';
 import { refaireOrganes } from './organes/sites-organe.js';
 import { couperSegment, projectionCoeur, couperEtranger, cicatriser } from './coupe.js';
@@ -21,7 +22,7 @@ import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
 import { distanceDansCorps } from './coeur.js';
 import { causeMort } from './rupture.js';
-import { CAUSES_RUPTURE } from './trame-format.js';
+import { CAUSES_RUPTURE, CAUSES_RELIER } from './trame-format.js';
 import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC, tribut, pacte, rompreSiPacte } from './troc.js';
 import { fusionner, noterMorsure } from './fusion.js';
 
@@ -48,8 +49,12 @@ export const RAISONS = Object.freeze({
   // partie 3 § 5, lot E4 : vouer sur un site qui n'est pas mûr
   'site pas mûr': 31,
   // sprint S1 (docs/v2/s1/SPEC.md § 2.6 ; lot S1-1b) : un ordre d'Appel inconnu, ou une cible qui ne lui convient pas (Tenir
-  // sur le sol libre ou sur un gisement sans cellule à soi) ; 33 est gardé pour le jalon hors de portée (T2)
+  // sur le sol libre ou sur un gisement sans cellule à soi)
   'ordre invalide': 34,
+  // (§ 2.8, tâche S1-2a1) un jalon de Route trop loin du précédent (le premier : du corps), murs contournés
+  'jalon hors de portée': 33,
+  // (décision 158 d du J3, tâche S1-2a2) le passage d'un Relier fait plus de RELIER_MAX cellules : le même code, le refus de longueur
+  'passage trop long': 33,
   // sprint S1, lot S1-1f (décision 154 f du J3) : un Appel du joueur vers une cible que son corps tient déjà
   'déjà là': 35,
 });
@@ -80,14 +85,19 @@ export const NOTIONS_J2 = Object.freeze(['appel', 'cran', 'poussee', 'rendre', '
 /**
  * Les notions de l'acte II livrées par les lots du jalon 3 (cahier du jalon 3, § 3.2) : 'retenue' (lot C2, retenue.js) ;
  * les suivantes viennent avec leurs lots. Et 'priorite' (sprint S1, § 2.2 : prioriser), ouverte dès l'Éveil par les lieux, et
- * 'tenir' (§ 2.7 : l'ordre « tenir » d'appeler et de remplacer), dès Premier contact (décision 151 a).
+ * 'tenir' (§ 2.7 : l'ordre « tenir » d'appeler et de remplacer), dès Premier contact (décision 151 a) ; 'route' (§ 2.8 : l'ordre
+ * « route » d'appeler, la Route), dès le Détour (décision 158 c) ; 'relier' (l'ordre « relier » d'appeler, Relier deux bras), une aide du
+ * Détour (décision 158 b et d).
  */
-export const NOTIONS_J3 = Object.freeze(['retenue', 'priorite', 'tenir']);
+export const NOTIONS_J3 = Object.freeze(['retenue', 'priorite', 'tenir', 'route', 'relier']);
+/** Les ordres d'un Appel (sprint S1, § 2.6), hors de « defaut » (sans champ : le même) ; la donnée `ordres` d'un lieu en est une liste. */
+export const ORDRES = Object.freeze(['prendre', 'explorer', 'tenir', 'route', 'relier']);
 /** Les notions que les règles connaissent : celles du J1, du J2 et celles de l'acte II déjà livrées. */
 const NOTIONS_CONNUES = Object.freeze([...new Set([...NOTIONS_J1, ...NOTIONS_J2, ...NOTIONS_J3])]);
 /**
  * Les notions de l'acte II connues des règles à l'acte II seulement (fermées dans tout monde de l'acte I, même quand il
- * ouvre tout ou les nomme, comme deplacerCoeur, J3-83) : deplacerCoeur, et celles du lot E4 (partie 3 § 2.8) : soin
+ * ouvre tout ou les nomme) : deplacerCoeur (J3-83 ; depuis la décision 158 e, un lieu de l'acte I qui la nomme l'ouvre : Premier
+ * contact et La lampe ; un monde de l'acte I qui ouvre tout la garde fermée), et celles du lot E4 (partie 3 § 2.8) : soin
  * (Nourrir d'abord), et les vocations livrées, citerne et sphincter, puis bouche (lot E4b). Les vocations relais, jardin
  * et enclos viennent avec leur lot ; vouer est ouvert dès qu'une vocation l'est (VOCATIONS_NOTIONS). Lot R6 (partie 2 § 3) :
  * troc (traiter { acte: 'troc' }, accepter, le Troc proposé des rivales). Lot R7 (partie 2 § 3.4 et § 3.5) : tribut (une
@@ -107,7 +117,8 @@ export function notionOuverte(monde, notion) {
   if (notion === 'vouer') return uneVocationOuverte(monde);
   // (deplacerCoeur, J3-83, et les notions du lot E4 : des notions de l'acte II, connues des règles à l'acte II seulement ;
   // fermées dans tout monde de l'acte I, même quand il ouvre tout ou les nomme, comme au J1)
-  const connue = NOTIONS_CONNUES.includes(notion) || (NOTIONS_ACTE_II.includes(notion) && monde.etat.acte >= 2);
+  // (décision 158 e, tâche S1-2a2) Déplacer le cœur, à l'acte I : connue là où le lieu la nomme, jamais dans un monde qui ouvre tout
+  const connue = NOTIONS_CONNUES.includes(notion) || (NOTIONS_ACTE_II.includes(notion) && (monde.etat.acte >= 2 || (notion === 'deplacerCoeur' && monde.notions !== null)));
   return connue && (monde.notions === null || monde.notions.includes(notion));
 }
 
@@ -162,17 +173,24 @@ function pointValide(monde, x, y) {
  * cellule de l'organisme : toutes sont à P.porteeIntention ou plus, murs contournés ; intention.js, aPortee), 'aucun
  * jeton'.
  * `ordre` (sprint S1, § 2.6 ; facultatif) : absent ou 'defaut', la règle ci-dessus ; 'tenir', l'épingle Tenir (tenir.js), sur
- * une cellule du corps ou un gisement révélé et non vide où il en a une. Refus de plus : 'ordre invalide' (tout autre ordre, un
- * ordre avec l'Appel de soin, une cible qui ne convient pas), 'notion fermée' (tenir), après l'organisme (décision 151 f).
+ * une cellule du corps ou un gisement révélé et non vide où il en a une ; 'prendre', l'épingle Prendre, sur un gisement révélé ;
+ * 'explorer', l'épingle Explorer, partout, un gisement compris ; 'route', la Route (appelerRoute) ; 'relier', Relier deux bras
+ * (appelerRelier). Refus de plus : 'ordre invalide'
+ * (tout autre ordre, un ordre que le lieu ferme, un typeAppel contraire à l'ordre, une cible qui ne convient pas), 'notion fermée'
+ * (tenir), après l'organisme (décision 151 f).
  * 'déjà là' (décision 154 f du J3 ; dejaLa), avant 'aucun jeton' : le corps du joueur tient déjà la cible.
  */
 function appeler(monde, c) {
-  // (les Appels « soin » et « route » sont des notions fermées au J1 ; soin s'ouvre à l'acte II, lot E4)
-  if (fermee(monde, c, c.typeAppel === 'soin' || c.typeAppel === 'route' ? c.typeAppel : 'appel')) return;
+  // (les Appels « soin » et « route » sont des notions fermées au J1 ; soin s'ouvre à l'acte II, lot E4. La Route du sprint S1 est un
+  // ordre, non un typeAppel : typeAppel 'route' reste refusé, sa notion ouverte ou non)
+  if (c.typeAppel === 'route') { refuser(monde, c, 0, 'notion fermée'); return; }
+  if (fermee(monde, c, c.typeAppel === 'soin' ? 'soin' : 'appel')) return;
   const org = organismeDe(monde, c); if (!org) return;
   if (!ordreValide(monde, c, org)) return;
+  if (c.ordre === 'route') { appelerRoute(monde, c, org); return; }
+  if (c.ordre === 'relier') { appelerRelier(monde, c, org); return; }
   if (!cibleValide(monde, c, org)) return;
-  if (c.ordre === 'tenir' && (c.typeAppel === 'soin' || !cibleTenir(monde, org, c.x, c.y))) { refuser(monde, c, org.id, 'ordre invalide'); return; }
+  if (!ordreConvient(monde, c, org)) { refuser(monde, c, org.id, 'ordre invalide'); return; }
   // Nourrir d'abord (lot E4, partie 3 § 2.8) : sur une cellule du corps (sinon 'invalide'), avec un jeton libre
   if (c.typeAppel === 'soin') {
     if (monde.proprio[c.y * monde.L + c.x] !== org.id) { refuser(monde, c, org.id, 'invalide'); return; }
@@ -182,13 +200,43 @@ function appeler(monde, c) {
   }
   let type = typeDeCible(monde, org, c.x, c.y);
   if (c.typeAppel === 'gisement') { if (type !== TYPE_GISEMENT) { refuser(monde, c, org.id, 'invalide'); return; } }
-  else if (c.typeAppel === 'etendue') type = TYPE_ETENDUE;
+  else if (c.typeAppel === 'etendue' || (c.ordre === 'explorer' && c.typeAppel === undefined)) type = TYPE_ETENDUE;
   else if (c.typeAppel !== undefined) { refuser(monde, c, org.id, 'invalide'); return; }
   if (c.ordre === 'tenir') type = TYPE_TENIR;
   if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
   if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }
   if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
   appelerEpingle(monde, org, c.x, c.y, type);
+}
+
+/**
+ * `{ type: 'appeler', org, ordre: 'route', jalons: [[x, y], …] }` : la Route (sprint S1, § 2.8 ; route.js, intention.js) par 2 à 4
+ * jalons, x et y de la commande ignorés : une épingle de type 4, un jeton jusqu'à la fin. Refus, dans l'ordre : 'ordre invalide' (34)
+ * pour une liste qui n'est pas 2 à 4 points, ou avec un typeAppel (rang 0) ; pour le premier jalon refusé, 'ordre invalide' (hors de
+ * la maille, ou dans un mur) ou 'jalon hors de portée' (33 : le premier depuis le corps, les autres depuis le précédent), avec son
+ * rang de 1 à 4 dans `rang` ; 'déjà là' (comme un Appel) ; 'aucun jeton'.
+ */
+function appelerRoute(monde, c, org) {
+  const v = c.typeAppel === undefined && formeDeRoute(c.jalons) ? jugerJalons(monde, org, c.jalons) : { rang: 0, raison: 'ordre invalide', jalons: null };
+  if (v.raison !== null) { publier(monde, 'refus', { commande: c.type, org: org.id, raison: v.raison, code: RAISONS[v.raison], epingle: 0, rang: v.rang }); return; }
+  if (org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 && routeDejaTenue(monde, org, v.jalons)) { refuser(monde, c, org.id, 'déjà là'); return; }
+  if (poserRoute(monde, org, v.jalons) < 0) refuser(monde, c, org.id, 'aucun jeton');
+}
+
+/**
+ * `{ type: 'appeler', org, ordre: 'relier', x, y, x2, y2 }` : Relier deux bras (décision 158 d du J3 ; relier.js, intention.js), deux
+ * cellules du corps : une épingle de type 7, un jeton jusqu'à [Lever] (164 f : la jonction faite, il tient le passage). Refus, avec leur cause (CAUSES_RELIER) dans `cause` et les
+ * cellules du passage dans `cellules` (0 sans passage) : 'ordre invalide' (34) avec un typeAppel (cause 0), pour deux cellules qui ne sont pas
+ * deux bras du corps, deux parts détachées, aucun passage, ou deux bras déjà reliés de près ; 'passage trop long' (33) ; puis 'aucun jeton'.
+ */
+function appelerRelier(monde, c, org) {
+  const v = c.typeAppel === undefined ? jugerRelier(monde, org, c.x, c.y, c.x2, c.y2) : { cause: 0, n: 0, chemin: null };
+  if (v.cause !== 0 || v.chemin === null) {
+    const raison = v.cause === CAUSES_RELIER.loin ? 'passage trop long' : 'ordre invalide';
+    publier(monde, 'refus', { commande: c.type, org: org.id, raison, code: RAISONS[raison], epingle: 0, cause: v.cause, cellules: v.n });
+    return;
+  }
+  if (poserRelier(monde, org, v.chemin) < 0) refuser(monde, c, org.id, 'aucun jeton');
 }
 
 /**
@@ -199,15 +247,32 @@ function appeler(monde, c) {
 export function dejaLa(monde, org, x, y, type) { return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 && dejaTenue(monde, org, x, y, type); }
 
 /**
- * L'ordre d'un Appel ou d'un remplacement (sprint S1, § 2.6) : absent ou 'defaut', ou 'tenir' si sa notion est ouverte. Sinon,
- * le refus est publié ('ordre invalide' pour un ordre inconnu, 'notion fermée' pour tenir fermé).
+ * L'ordre d'un Appel ou d'un remplacement (sprint S1, § 2.6) : absent ou 'defaut', ou l'un d'ORDRES que le lieu ouvre (sa donnée
+ * `ordres`, monde.ordres ; sans elle, 'prendre' et 'explorer', et 'tenir', 'route' et 'relier' selon leur notion). Sinon, le refus est publié :
+ * 'notion fermée' pour tenir fermé (décision 151 f), 'ordre invalide' pour tout le reste. Une Route et un Relier se posent, ils ne remplacent pas.
  */
 function ordreValide(monde, c, org) {
   const ordre = c.ordre;
   if (ordre === undefined || ordre === 'defaut') return true;
-  const raison = ordre !== 'tenir' ? 'ordre invalide' : notionOuverte(monde, 'tenir') ? null : 'notion fermée';
+  let raison = null;
+  const pose = ordre === 'route' || ordre === 'relier';
+  if (!ORDRES.includes(ordre) || (pose && c.type !== 'appeler')) raison = 'ordre invalide';
+  else if (ordre === 'tenir' && !notionOuverte(monde, 'tenir')) raison = 'notion fermée';
+  else if ((monde.ordres !== null && !monde.ordres.includes(ordre)) || (pose && !notionOuverte(monde, ordre))) raison = 'ordre invalide';
   if (raison !== null) refuser(monde, c, org.id, raison);
   return raison === null;
+}
+
+/**
+ * La cible (c.x, c.y), une cellule hors des murs, convient-elle à l'ordre de `c` (sprint S1, § 2.6) ? 'tenir' : cibleTenir, sans
+ * l'Appel de soin ; 'prendre' : un gisement révélé, sans typeAppel ou avec 'gisement' ; 'explorer' : partout, sans typeAppel ou avec
+ * 'etendue'. (remplacer ne lit pas typeAppel : il n'en a pas)
+ */
+function ordreConvient(monde, c, org) {
+  const t = c.type === 'appeler' ? c.typeAppel : undefined;
+  if (c.ordre === 'tenir') return t !== 'soin' && cibleTenir(monde, org, c.x, c.y);
+  if (c.ordre === 'prendre') return (t === undefined || t === 'gisement') && typeDeCible(monde, org, c.x, c.y) === TYPE_GISEMENT;
+  return c.ordre !== 'explorer' || t === undefined || t === 'etendue';
 }
 
 /** La cible (c.x, c.y) d'un Appel ou d'un remplacement est-elle une cellule de la maille hors des murs ? Sinon, le refus est publié. */
@@ -222,7 +287,8 @@ function cibleValide(monde, c, org) {
  * (x, y), de type tiré de la cible ; elle se pose à la fin du verrou (intention.js). La cible est validée comme celle
  * d'appeler. Refus (épingle et jeton intacts) : 'notion fermée', 'organisme inconnu', 'organisme mort', 'intention inconnue',
  * 'coordonnées invalides', 'mur', 'hors de portée'. L'ordre (sprint S1, § 2.6) : sans champ `ordre`, une épingle Tenir reste
- * Tenir ; 'defaut' ou 'tenir' le changent ; Tenir vers une cible qui ne lui convient pas : 'ordre invalide'. 'déjà là'
+ * Tenir ; 'defaut', 'tenir', 'prendre' ou 'explorer' le changent ; une Route ou un Relier sans champ `ordre` devient un Appel ; une
+ * cible qui ne convient pas à l'ordre, ou les ordres 'route' et 'relier' : 'ordre invalide'. 'déjà là'
  * (décision 154 f du J3), comme appeler : l'épingle et son jeton restent.
  */
 function remplacer(monde, c) {
@@ -231,9 +297,9 @@ function remplacer(monde, c) {
   if (!(Number.isInteger(c.epingle) && rangEpingle(org, c.epingle) >= 0)) { refuser(monde, c, org.id, 'intention inconnue'); return; }
   if (!ordreValide(monde, c, org) || !cibleValide(monde, c, org)) return;
   const tenir = c.ordre === 'tenir' || (c.ordre === undefined && org.etat.intentions[rangEpingle(org, c.epingle)].type === TYPE_TENIR);
-  if (tenir && !cibleTenir(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'ordre invalide'); return; }
+  if (tenir ? !cibleTenir(monde, org, c.x, c.y) : !ordreConvient(monde, c, org)) { refuser(monde, c, org.id, 'ordre invalide'); return; }
   if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
-  const type = tenir ? TYPE_TENIR : typeDeCible(monde, org, c.x, c.y);
+  const type = tenir ? TYPE_TENIR : c.ordre === 'explorer' ? TYPE_ETENDUE : typeDeCible(monde, org, c.x, c.y);
   if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }
   remplacerEpingle(monde, org, c.epingle, c.x, c.y, type);
   refaireOrganes(monde);   // (une épingle de soin remplacée : lot E4)
@@ -306,7 +372,7 @@ function regler(monde, c) {
 /**
  * `{ type: 'deplacerCoeur', org, coeur, x, y }` (J3-83 ; cahier du J3, partie 4, § 12 et § 18 du modèle) : le cœur de rang
  * `coeur` part vers la cellule (x, y) de son corps, un pas par seconde (coeur.js, avancerDeplacements), 2 S par pas pris à
- * son trésor. Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
+ * son trésor ; tant qu'il a faim, là où sa marche de faim est ouverte, gratuitement, au rythme de cette marche (décision 164 g, pasGratuit), ou d'un par seconde si une rivale le presse (décision 165 e, rythmePas). Refus : « notion fermée » (acte I, ou lieu qui ne la nomme pas) ; « invalide » (rang hors de coeurs[]) ;
  * « coordonnées invalides » ; « cible invalide » pour une cible hors de son corps (Choix du lot L1 : la raison 18
  * existante ; l'écran écrit « hors du corps », partie 5 § 3.3). Une commande neuve remplace la cible en cours.
  */

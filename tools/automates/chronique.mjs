@@ -5,6 +5,7 @@
 //   Appel « étendue » vers le centre de la tache de F2 ;
 // - au gisementRevele de F2, il remplace cette épingle par F2 (gisement) et appelle le centre de la tache de F4 avec le
 //   jeton libre ; si l'épingle de la tache de F2 n'est pas posée (F2 révélé avant elle), il appelle F2 et la tache de F4 ;
+//   (décision 161 k du J3, tâche S1-2c3) si l'épingle a suivi l'odeur (odeurSuivie), elle vise déjà F2 : il appelle la tache de F4 ;
 // - au gisementAtteint de F4, il remplace l'épingle de F4 par le centre de la tache de F3 ; si elle est déjà atteinte (son
 //   jeton est libre), il appelle la tache de F3 ;
 // - ensuite, il ne fait plus rien.
@@ -37,17 +38,19 @@ export function creerChronique() {
     apres(P, evenements) {
       if (etape === 3) return;
       const tic = etatPartie(P).tic, f1 = REPERES[1];
-      let atteinteF1 = false, reveleF2 = false, atteintF4 = false;
+      let atteinteF1 = false, reveleF2 = false, atteintF4 = false, suitF2 = false;
       for (const e of evenements) {
         if (e.type === 'intentionAtteinte' && e.x === f1.x && e.y === f1.y) atteinteF1 = true;
         else if (e.type === 'gisementRevele' && e.gisement === 2) reveleF2 = true;
         else if (e.type === 'gisementAtteint' && e.gisement === 4) atteintF4 = true;
+        else if (e.type === 'odeurSuivie' && e.gisement === 2) suitF2 = true;
       }
       if (etape === 0 && atteinteF1) { etape = 1; ticEtendue = tic + ATTENTE_ETENDUE; }
       if (etape <= 1 && reveleF2) {
         const e2 = epingleEn(P, c2);
         c4 = centreTache(P, 4);
-        if (e2 !== null) soumettreJoueur(P, { type: 'remplacer', epingle: e2.numero, x: REPERES[2].x, y: REPERES[2].y });
+        if (suitF2) { /* rien : elle prend déjà F2 */ }
+        else if (e2 !== null) soumettreJoueur(P, { type: 'remplacer', epingle: e2.numero, x: REPERES[2].x, y: REPERES[2].y });
         else appeler(P, REPERES[2], 'gisement');
         appeler(P, c4, 'etendue');
         etape = 2;

@@ -4,12 +4,15 @@
 //     --largeur 1400 --hauteur 966 --requete "mute&banc&campagne=1&vitesse=0&sauver=0&reprendre=1&dpr=1&pc"
 //   (en portrait : --largeur 390 --hauteur 844 --requete "…&dpr=1&touch")
 //   VISER=peau     : la distance (en cellules) des pixels bleus à la cellule d'Azur la plus proche, à chaque palier de zoom : ce
-//                    qui fixe PORTEE_PEAU (src/interface/visee.js) ; avec les mesures d'un fil et d'une masse
+//                    qui fixe PORTEE_PEAU (src/interface/visee.js) ; avec les mesures d'un fil et d'une masse. QUI=toi (S1-2c3) : les pixels jaunes de ton
+//                    corps, à ta cellule la plus proche ; `manques` : la part de ceux que l'aimant de la souris (3 px) laissait à côté d'elle
 //   VISER=rates    : les sept ordres ratés du joueur neuf (critère 163-2 ; la décision en annonce six, sa liste en compte sept)
 //   VISER=points   : POINTS (200) points de la peau bleue visible et autant du sol nu, à plus de 3 cellules d'elle, dans les trois
 //                    scènes : un glisser du corps relâché là, et un toucher (critère 163-1). Un point que la décision ne lui donne pas
 //                    (163 a, « passent avant elle ») est joué et compté à part, en plus des POINTS (`avantElle`, `aCote`) : sous une
 //                    épingle, plus proche d'une cellule du joueur, ou sur un flocon dont la cellule dessinée sous le doigt est libre
+//                    (186 g) `tenus` : les glissers qui donnent ce que le ruban disait, ou la feuille des deux ordres (critère 186-3) ; `appelsBleu` : ceux
+//                    qui posent ou demandent un Appel
 //   VISER=douteux  : (critère 164-1, décision 164 a) POINTS (200) points tirés, dans les trois scènes, là où un flocon libre et la peau d'Azur sont
 //                    tous deux sous le doigt : un toucher sur chacun, qui ne doit rien poser et ouvrir la feuille qui offre les deux ;
 //                    `offrent` : les feuilles qui offrent les deux ; `dabord` : [Appel au flocon] en tête (ailleurs, la cellule sous le doigt est à
@@ -19,19 +22,28 @@
 //                    joué et compté à part (`auDela`)
 //   VISER=glissers : (critère 165-1, décision 165 a) POINTS (200) glissers vers un pixel de la peau bleue d'Azur, ses épingles comprises ; seuls une
 //                    épingle à toi et un flocon libre se mettent à part (`avantGlisser`). `sousElle` : ceux qui tombent sous une de ses épingles
-//                    (l'aimant du doigt), `toiPlusPres` : ceux où ton corps est plus près du doigt qu'elle. Au palier de départ : CRAN=0
+//                    (l'aimant du doigt), `toiPlusPres` : ceux où ton corps est plus près du doigt qu'elle ; `doutes`
+//                    (S1-2c3, 172 b) : les feuilles d'un glisser douteux qui offrent les deux ordres, celui du ruban d'abord. Au palier de départ : CRAN=0
 //   VISER=captures : ce que le joueur voit, une image par geste, dans CAPTURES : le ruban puis l'aperçu d'une Morsure, la feuille
 //                    d'Azur, un flocon qu'elle couvre, une étiquette touchée, un Appel seul, un trait de Lame parti d'un panneau
 //   VISER=captures164 : (PARTS=abdc, les scènes) les mêmes pour la décision 164 : le toucher douteux, la Morsure trop loin et celle au contact, l'annonce d'Azur
 //                    et sa feuille, Azur juste après la coupe qui lui prend plus de la moitié de ses vivres
+//   VISER=captures166 : (PARTS=abcdefgh, tâche S1-2c2 ; docs/v2/s1/lot-s1-2c2.md) l'écran des ordres : [Tenir] armé qui refuse Azur, « Remplacer quelle
+//                    épingle ? », une Route posée, la Morsure qui ne prendra rien, la feuille d'Azur, celle de ton cœur, la Lame armée, ton cœur à la merci
+//                    d'Azur. `couvre` : les textes du bandeau, de la barre et de la carte qui en couvrent un autre, `[rôle, rôle, largeur, hauteur]` ;
+//                    `coupes` : ceux qui sortent de leur boîte ; `erreurs` : celles de la console
+//   VISER=captures186 : (PARTS=abdef, tâche S1-2f ; docs/v2/s1/lot-s1-2f.md) les mots de la décision 186, avec les mêmes relevés : l'aperçu d'un déplacement du
+//                    cœur, sa marche ordonnée et sa fiche, un Appel qui s'éteint, le carnet quand il s'est éteint, une bulle de première rencontre
 //   SCENES=0,1,2   : les scènes voulues ; CRAN=1 : le palier de zoom de `points` ; CAPTURES=<dossier> : une capture par scène
 // Le code mesuré est celui du dossier d'où vient conteneur.mjs : le lancer par une copie d'avant donne le nombre d'avant.
 // Les parties sont celles du joueur neuf (docs/v2/s1/neuf-s1-1-d.md), rejouées de ses ordres : la sonde joue la logique dans la page
 // jusqu'au tic voulu, l'enregistre comme le jeu (enregistrement.js) et recharge la page dessus. Pendant les gestes, les images sont
 // retenues (le contrôle décide aux événements, pas aux images) : un geste dure 30 ms au lieu de 6 s en rendu logiciel sous charge.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PORTEE_PEAU } from '../../src/interface/visee.js';
+import { rendreAzur } from '../../tests/aides/rejeu-neuf.mjs';
+import { chevauchements, RELEVE } from '../banc/ui-u1-captures.mjs';
 
 const A = (x, y, typeAppel = 'etendue') => ({ type: 'appeler', x, y, typeAppel }), G = 'gisement', L = epingle => ({ type: 'rappeler', epingle });
 const D = epingle => ({ type: 'prioriser', epingle }), M = (x, y) => ({ type: 'mordre', cible: 2, x, y }), P = epingle => ({ type: 'pousser', epingle });
@@ -46,21 +58,45 @@ export const PARTIES = Object.freeze({
 });
 /** Les ordres d'avant le tic `tic` de l'écran, tels que la logique les reçoit (au tic suivant de l'écran). */
 export const ordresAvant = (graine, tic) => PARTIES[graine].filter(([t]) => t < tic).map(([t, c]) => [t + 1, c]);
+/** (Décision 186 i) Les ordres d'Azur de cette partie, relevés une fois sur la règle de son jour (tools/sondes/ordres-azur.mjs). */
+export const azurDe = graine => JSON.parse(readFileSync(new URL(`../../tests/donnees/neuf-d-contact-${graine}.json`, import.meta.url), 'utf8')).azur;
+/**
+ * Joue la partie `P` jusqu'au tic `tic` de l'écran, avec les ordres `O` du joueur neuf et ceux d'Azur, `azur` (azurDe) ; dans la page aussi (son texte y
+ * passe) : les fonctions du jeu et `rendreAzur` (tests/aides/rejeu-neuf.mjs) lui sont données. (S1-2c3) Il a joué avant la décision 161 (k) : l'étape
+ * « odeurs » se tait, sans quoi ses Appels posés sur une odeur suivraient le flocon et son corps ne serait plus sous son doigt. (186 i) Et contre l'Azur de
+ * son jour : ses ordres lui sont rendus jusqu'au tic `tic`, sa conduite d'aujourd'hui reprend après (forme d'avant : elle décidait dès le départ).
+ * `azur` null : le journal d'une autre partie, sous la règle d'aujourd'hui.
+ */
+export function jouerSaPartie(P, tic, O, { avancerPartie, soumettreJoueur, mondeDe, rendreAzur }, azur = null) {
+  const m = mondeDe(P), odeurs = azur === null ? undefined : m.etapes.find(e => e.nom === 'odeurs'); if (odeurs) odeurs.periode = 1 << 30;
+  if (azur !== null) rendreAzur(m, azur, tic);
+  let k = 0; for (let t = 0; t < tic; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); if (avancerPartie(P, 1) === 0) throw new Error('partie finie au tic ' + t); }
+  while (k < O.length) soumettreJoueur(P, O[k++][1]);
+}
 /**
  * Les ordres ratés du joueur neuf, à la place de son doigt (px, 1400 × 966) : `crans`, ses coups de molette ; `centre`, le centre de
- * sa vue quand une feuille l'avait déplacée ; `alors`, la cellule où son ordre avait posé un Appel ; `mord`, celle d'Azur que sa
- * Morsure vise maintenant (relevée sur la page). Sept : la décision 163 en annonce
- * six, sa liste en compte sept (deux fois 4:07 : un glisser, puis un toucher).
+ * sa vue quand une feuille l'avait déplacée ; `vue`, sa caméra au moment du geste, `[cx, cy, échelle]` (tests/donnees/viser-163.json) ;
+ * `alors`, la cellule où son ordre avait posé un Appel ; `mord`, celle d'Azur que sa Morsure vise maintenant (relevée sur la page). Sept :
+ * la décision 163 en annonce six, sa liste en compte sept (deux fois 4:07 : un glisser, puis un toucher).
  */
 export const RATES = Object.freeze([
-  { nom: 'graine 13, 2:09', graine: 13, tic: 1286, crans: [[632, 495]], de: [800, 560], a: [930, 455], alors: [71, 56], mord: [72, 56] },
-  { nom: 'graine 13, 2:10', graine: 13, tic: 1296, crans: [[632, 495]], de: [800, 565], a: [905, 490], alors: [69, 58], mord: [69, 59] },
-  { nom: 'graine 13, 2:37', graine: 13, tic: 1563, crans: [[632, 495], [880, 600]], centre: [57.9, 65.5], de: [700, 410], a: [1052, 345], alors: [79, 57], mord: [78, 58] },
-  { nom: 'graine 14, 4:00', graine: 14, tic: 2393, crans: [[640, 500]], de: [690, 345], a: [850, 280], alors: [67, 41], mord: [65, 41] },
-  { nom: 'graine 14, 4:07', graine: 14, tic: 2463, crans: [[640, 500]], de: [700, 330], a: [845, 300], alors: [66, 43], mord: [66, 44] },
-  { nom: 'graine 14, 4:07, un toucher', graine: 14, tic: 2465, crans: [[640, 500]], a: [868, 305], alors: [67, 44] },
-  { nom: 'graine 14, 4:20', graine: 14, tic: 2602, crans: [[640, 500]], de: [745, 302], a: [888, 330], alors: [69, 46], mord: [69, 47] },
+  { nom: 'graine 13, 2:09', graine: 13, tic: 1286, vue: [54.24, 58.1, 12.923560314443717], crans: [[632, 495]], de: [800, 560], a: [930, 455], alors: [71, 56], mord: [72, 56] },
+  { nom: 'graine 13, 2:10', graine: 13, tic: 1296, vue: [54.24, 58.1, 12.923560314443717], crans: [[632, 495]], de: [800, 565], a: [905, 490], alors: [69, 58], mord: [69, 59] },
+  { nom: 'graine 13, 2:37', graine: 13, tic: 1563, vue: [57.94, 65.5, 17.231413752591624], crans: [[632, 495], [880, 600]], centre: [57.9, 65.5], de: [700, 410], a: [1052, 345], alors: [79, 57], mord: [78, 58] },
+  { nom: 'graine 14, 4:00', graine: 14, tic: 2393, vue: [54.84, 58, 12.923560314443717], crans: [[640, 500]], de: [690, 345], a: [850, 280], alors: [67, 41], mord: [65, 41] },
+  { nom: 'graine 14, 4:07', graine: 14, tic: 2463, vue: [54.84, 58, 12.923560314443717], crans: [[640, 500]], de: [700, 330], a: [845, 300], alors: [66, 43], mord: [66, 44] },
+  { nom: 'graine 14, 4:07, un toucher', graine: 14, tic: 2465, vue: [54.84, 58, 12.923560314443717], crans: [[640, 500]], a: [868, 305], alors: [67, 44] },
+  { nom: 'graine 14, 4:20', graine: 14, tic: 2602, vue: [54.84, 58, 12.923560314443717], crans: [[640, 500]], de: [745, 302], a: [888, 330], alors: [69, 46], mord: [69, 47] },
 ]);
+/**
+ * Le pixel où la page montre maintenant ce que le joueur neuf avait sous le doigt au pixel [x, y] : sa page de 1400 × 966 n'avait pas de
+ * marges, la barre d'ordres (161) prend le bas de l'écran et la carte y est plus haute et plus petite. `vue` : sa caméra ; `c` : celle de
+ * la page, window.__v2.camera(). La courbe de la peau est la même aux deux.
+ */
+export function memeLieu([x, y], [cx, cy, echelle], c) {
+  const g = c.marges, ox = g.gauche + (c.largeur - g.gauche - g.droite) / 2, oy = g.haut + (c.hauteur - g.haut - g.bas) / 2;
+  return [ox + (cx + (x - 700) / echelle - c.cx) * c.echelle, oy + (cy + (y - 483) / echelle - c.cy) * c.echelle];
+}
 /** Les trois scènes de 163-1 : cellules d'Azur montrées, épaisses (cinq voisines à elle au moins), au contact du joueur. */
 export const SCENES = Object.freeze([
   { nom: 'fil mince', graine: 14, tic: 2463 },      // 52 cellules à la vue, peu épaisses
@@ -77,6 +113,16 @@ export const avantElle = (q, aimant) => (q.ep <= aimant ? 'epingle' : q.jo < q.a
 /** (Critère 165-1) Au glisser, ce qui se met à part sous un point de sa peau : une épingle à toi (`q.moi`, px), un flocon à la cellule libre ; ou
  * null. Une épingle d'Azur ne compte plus, et ton corps plus près d'elle n'est pas mis à part. */
 export const avantGlisser = (q, aimant) => (q.moi <= aimant ? 'epingle' : q.fl ? 'flocon' : null);
+/**
+ * (S1-2c3, décision 172 b, 1) Sans Appel libre, un glisser relâché à portée des deux corps ouvre la feuille d'Azur : vrai si elle offre les deux ordres
+ * (`deux`), celui que le ruban annonçait d'abord. Compté à part (`doutes`), jamais comme une Morsure.
+ */
+export const douteOffert = (ruban, apres) => apres.feuille === 'rivale' && apres.deux === true && (apres.dabord ? 'appel' : 'morsure') === ruban;
+/**
+ * (Critère 186-3, décision 186 g : 163-1 dans sa forme neuve) Un glisser relâché sur sa peau tient s'il donne ce que le ruban disait, ou la feuille des deux
+ * ordres ; un Appel, posé ou demandé, ne tient jamais, même quand le ruban le disait.
+ */
+export const glisserTient = g => g.doute || (g.fait === g.ruban && g.fait !== 'appel');
 /** Un tirage reproductible (mulberry32), de 0 à 1. */
 export function tirage(graine) { let a = graine >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** Ce qu'un geste a fait, de l'état du contrôle avant et après : 'morsure', 'azur' (sa feuille), 'appel', 'appel demandé' (sans jeton
@@ -91,16 +137,16 @@ export function effet(avant, apres) {
 
 // ---- dans la page -------------------------------------------------------------------------------------------------------------
 // le relevé de la peau : les pixels bleus (hors du corps du joueur), chacun avec sa distance affichée à la cellule d'Azur la plus proche
-const PEAU = (seuil, pas) => `(() => { const v = window.__v2, vue = v.vue(), c = v.camera(); v.capture();
+const PEAU = (seuil, pas, toi = false) => `(() => { const v = window.__v2, vue = v.vue(), c = v.camera(); v.capture();
   const t = [...document.querySelectorAll('canvas')].find(e => e.getContext('webgl2')), k = document.createElement('canvas'); k.width = t.width; k.height = t.height;
   const g = k.getContext('2d', { willReadFrequently: true }); g.drawImage(t, 0, 0); const D = g.getImageData(0, 0, k.width, k.height).data, s = t.width / c.largeur, W = vue.W;
-  const AZ = [], JO = []; for (let i = 0; i < vue.N; i++) { const o = vue.proprio[i]; if (o !== 1 && o !== 2) continue; const x = i % W, y = (i - x) / W, p = v.versEcran(x + 0.5, y + 0.5);
-    let q = 0; if (o === 2) for (const d of [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1]) if (vue.proprio[i + d] === 2) q++;
+  const AZ = [], JO = []; for (let i = 0; i < vue.N; i++) { const o = ${toi ? '3 - vue.proprio[i]' : 'vue.proprio[i]'}; if (o !== 1 && o !== 2) continue; const x = i % W, y = (i - x) / W, p = v.versEcran(x + 0.5, y + 0.5);
+    let q = 0; if (o === 2) for (const d of [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1]) if (vue.proprio[i + d] === ${toi ? 1 : 2}) q++;
     (o === 2 ? AZ : JO).push([p.x, p.y, x, y, q]); }
   const pres = (L, x, y) => { let b = Infinity, m = null; for (const a of L) { const d = (a[0] - x) ** 2 + (a[1] - y) ** 2; if (d < b) { b = d; m = a; } } return [Math.sqrt(b) / c.echelle, m]; };
   const R = [], X = AZ.map(a => a[0]), Y = AZ.map(a => a[1]), m = 5 * c.echelle;
   for (let y = Math.max(1, Math.floor(Math.min(...Y) - m)); y < Math.min(c.hauteur - 1, Math.max(...Y) + m); y += ${pas}) for (let x = Math.max(1, Math.floor(Math.min(...X) - m)); x < Math.min(c.largeur - 1, Math.max(...X) + m); x += ${pas}) {
-    const o = (Math.round(y * s) * k.width + Math.round(x * s)) * 4; if (D[o + 2] - D[o] < ${seuil}) continue;
+    const o = (Math.round(y * s) * k.width + Math.round(x * s)) * 4; if (${toi ? 'D[o] - D[o + 2]' : 'D[o + 2] - D[o]'} < ${seuil}) continue;
     const [d, a] = pres(AZ, x, y); if (d > 5) continue; const [j] = pres(JO, x, y); R.push([x, y, +d.toFixed(3), a[4], +j.toFixed(3)]); }
   return JSON.stringify({ c, cellules: AZ.length, R }); })()`;
 // le doigt posé là tombe-t-il sur la carte (aucun panneau dessus) et hors de toute étiquette de la toile ? la cellule, sa part, et les distances
@@ -119,7 +165,10 @@ const OU = `(async () => { const F = await import('/src/interface/lecteur-trame.
   return { etiquette: !!r, az, jo, ep, moi, pose, fl }; }; return 1; })()`;
 const ETAT = `JSON.stringify((() => { const e = window.__v2.controle(), j = window.__v2.journal(), d = j.length ? j[j.length - 1].commande : null;
   const q = e.question || (e.fantome && e.fantome.type === 'mordre' ? e.fantome : null);
-  return { ruban: e.ruban && e.ruban.genre, question: q && (q.type || 'appel'), cible: q && [q.x, q.y], feuille: e.feuille && e.feuille.genre, dabord: !!(e.feuille && e.feuille.sol && e.feuille.sol.dabord), offre: !!(e.feuille && e.feuille.sol && (e.feuille.sol.dabord || e.feuille.sol.flocon >= 0)), loupe: !!e.loupe, message: e.message && e.message.cle, n: j.length, dernier: d && d.type, ou: d && [d.x, d.y] }; })())`;
+  return { ruban: e.ruban && e.ruban.genre, question: q && (q.type || 'appel'), cible: q && [q.x, q.y], feuille: e.feuille && e.feuille.genre, dabord: !!(e.feuille && e.feuille.sol && e.feuille.sol.dabord), deux: !!(e.feuille && e.feuille.sol && e.feuille.sol.proche && e.feuille.sol.cible), offre: !!(e.feuille && e.feuille.sol && (e.feuille.sol.dabord || e.feuille.sol.flocon >= 0)), loupe: !!e.loupe, message: e.message && e.message.cle, n: j.length, dernier: d && d.type, ou: d && [d.x, d.y] }; })())`;
+
+// la croix d'une bulle de première rencontre, si l'écran en montre une
+const CROIX_BULLE = `JSON.stringify((() => { const b = [...document.querySelectorAll('button')].find(q => q.textContent.trim() === '×' && q.getBoundingClientRect().width > 0 && getComputedStyle(q).visibility !== 'hidden'); const r = b && b.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })())`;
 
 export default async function (api) {
   const mode = process.env.VISER || 'points', N = Number(process.env.POINTS || 200), CAP = process.env.CAPTURES || null;
@@ -134,14 +183,14 @@ export default async function (api) {
     throw new Error('la page ne revient pas');
   }
   // la partie de `graine`, au tic `tic` de l'écran : jouée dans la page par ses modules, enregistrée, reprise (la reprise joue un tic)
-  async function poser(graine, tic) {
+  async function poser(graine, tic, ordres = null, azur = ordres === null ? azurDe(graine) : null) {
     await api.eval(`(async () => {
-      const { creerSeance } = await import('/src/jeu/page.js'), { avancerPartie, soumettreJoueur } = await import('/src/jeu/partie.js');
+      const { creerSeance } = await import('/src/jeu/page.js'), regle = { ...await import('/src/logique/monde.js'), ...await import('/src/logique/rivales/rivale.js') };
+      const jeu = { ...await import('/src/jeu/partie.js'), rendreAzur: (m, azur, jusqua) => (${rendreAzur})(m, azur, jusqua, regle) };
       const { creerEnregistrement } = await import('/src/jeu/enregistrement.js'), { creerStockage, supportNavigateur } = await import('/src/jeu/stockage.js');
       const lieux = {}; for (const n of ['eveil', 'detour', 'contact', 'lampe']) lieux[n] = await (await fetch('/src/logique/lieux/' + n + '.json')).json();
-      const s = creerSeance({ lieux, lieu: 'contact', graine: ${graine} }), P = s.partie(), O = ${JSON.stringify(ordresAvant(graine, tic))};
-      let k = 0; for (let t = 0; t < ${tic}; t++) { while (k < O.length && O[k][0] <= t) soumettreJoueur(P, O[k++][1]); if (avancerPartie(P, 1) === 0) throw new Error('partie finie au tic ' + t); }
-      while (k < O.length) soumettreJoueur(P, O[k++][1]);
+      const s = creerSeance({ lieux, lieu: 'contact', graine: ${graine} }), P = s.partie(), O = ${JSON.stringify(ordres ?? ordresAvant(graine, tic))};
+      (${jouerSaPartie})(P, ${tic}, O, jeu, ${JSON.stringify(azur)});
       for (const c of Object.keys(localStorage)) if (c.startsWith('plasmode.v2.')) localStorage.removeItem(c);
       await creerEnregistrement({ stockage: creerStockage(supportNavigateur()), memoire: localStorage, nom: 'acte1', campagne: () => s.campagne() }).sauver(P); return 1; })()`);
     await recharger();
@@ -168,7 +217,7 @@ export default async function (api) {
     : type === 'bas' ? api.mouse('mousePressed', x, y) : type === 'haut' ? api.mouse('mouseReleased', x, y) : api.move(x, y, 1));
   async function glisser([x0, y0], [x1, y1]) {
     const avant = await etat(); if (!portrait) await api.move(x0, y0); await doigt('bas', x0, y0); for (let i = 1; i <= 5; i++) await doigt('bouge', x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5);
-    const { ruban } = await etat(); await doigt('haut', x1, y1); const apres = await etat(); await echap(); return { ruban, fait: effet(avant, apres), cible: apres.cible, ou: apres.n > avant.n ? apres.ou : null };
+    const { ruban } = await etat(); await doigt('haut', x1, y1); const apres = await etat(); await echap(); return { ruban, fait: effet(avant, apres), doute: douteOffert(ruban, apres), cible: apres.cible, ou: apres.n > avant.n ? apres.ou : null };
   }
   // le même geste, sans rien fermer après
   async function tirer([x0, y0], [x1, y1]) { if (!portrait) await api.move(x0, y0); await doigt('bas', x0, y0); for (let i = 1; i <= 5; i++) await doigt('bouge', x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5); await doigt('haut', x1, y1); }
@@ -181,7 +230,7 @@ export default async function (api) {
   if (portrait) await api.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   // la cellule d'Azur la plus entourée des siennes : ce qu'un œil touche pour ouvrir sa feuille
   const epaisseAzur = () => lire(`JSON.stringify((() => { const v = window.__v2.vue(), n = (x, y) => { let t = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (x + i >= 0 && x + i < v.W && y + j >= 0 && y + j < v.H && v.proprio[(y + j) * v.W + x + i] === 2) t++; return t; }; let m = null, q = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === 2) { const x = i % v.W, y = (i - x) / v.W, t = n(x, y); if (t > q) { q = t; m = [x, y]; } } return m; })())`);
-  const milieuAzur = () => lire(`JSON.stringify((() => { const v = window.__v2.vue(); let n = 0, x = 0, y = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === 2) { n++; x += i % v.W + 0.5; y += Math.floor(i / v.W) + 0.5; } return [x / n, y / n]; })())`);
+  const milieuAzur = (qui = 2) => lire(`JSON.stringify((() => { const v = window.__v2.vue(); let n = 0, x = 0, y = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === ${qui}) { n++; x += i % v.W + 0.5; y += Math.floor(i / v.W) + 0.5; } return [x / n, y / n]; })())`);
 
   // les points bleus où elle céderait à un flocon libre (avantElle), `n` au plus, tirés par lots de 100 dans la page ; `loin` : ceux qui sont au-delà de sa portée
   async function douteux(n, i) {
@@ -199,15 +248,17 @@ export default async function (api) {
   }
 
   if (mode === 'peau') {
+    const toi = process.env.QUI === 'toi';
     for (const s of scenes) {
-      await poser(s.graine, s.tic); const m = await milieuAzur();
+      await poser(s.graine, s.tic); const m = await milieuAzur(toi ? 1 : 2);
       for (let k = 0; k < 3; k++) {
         if (k > 0) await zoomer(taille[0] / 2, taille[1] / 2);
         if (k > 0 || portrait) await centrer(...m);
         await api.sleep(5000);
-        const r = await lire(PEAU(SEUIL_BLEU, 1)), libres = r.R.filter(p => p[4] > 3), rangs = f => libres.filter(f).map(p => p[2]).sort((a, b) => a - b);
+        const r = await lire(PEAU(SEUIL_BLEU, 1, toi)), libres = r.R.filter(p => p[4] > 3), rangs = f => libres.filter(f).map(p => p[2]).sort((a, b) => a - b);
         const dire1 = l => ({ pixels: l.length, median: quantile(l, 0.5), q90: quantile(l, 0.9), q95: quantile(l, 0.95), q98: quantile(l, 0.98), q99: quantile(l, 0.99), max: l.at(-1) ?? null });
-        dire({ mode, scene: s.nom, ecran: taille.join('x'), palier: k, echelle: +r.c.echelle.toFixed(2), cellules: r.cellules, tout: dire1(rangs(() => true)), fil: dire1(rangs(p => p[3] <= 2)), masse: dire1(rangs(p => p[3] >= 5)) });
+        const horsAimant = libres.filter(p => p[2] > 0.5 + 3 / r.c.echelle).length;
+        dire({ mode, ...(toi ? { qui: 'toi', manques: Math.round(1000 * horsAimant / Math.max(1, libres.length)) / 1000 } : {}), scene: s.nom, ecran: taille.join('x'), palier: k, echelle: +r.c.echelle.toFixed(2), cellules: r.cellules, tout: dire1(rangs(() => true)), fil: dire1(rangs(p => p[3] <= 2)), masse: dire1(rangs(p => p[3] >= 5)) });
         await photo(`peau-${SCENES.indexOf(s)}-${taille[0]}-${k}`);
       }
     }
@@ -216,15 +267,19 @@ export default async function (api) {
   if (mode === 'rates') {
     let n = 0;
     for (const r of RATES) {
-      await poser(r.graine, r.tic); for (const c of r.crans) await zoomer(...c);
+      // (S1-2c2) sur une autre fenêtre que la sienne, le même coup de molette au même endroit de la vue (ses pixels tombaient hors d'un écran de 390 px, et le
+      // geste se jouait à la vue entière) ; puis la vue se centre entre le départ et la cible quand l'un des deux est sorti de l'écran
+      await poser(r.graine, r.tic); for (const [x, y] of r.crans) await zoomer(x * taille[0] / 1400, y * taille[1] / 966);
       if (r.centre) await centrer(...r.centre);
-      await api.sleep(2000); await api.eval(OU); const ou = await lire(`JSON.stringify(window.__ou(${r.a}))`);
+      const c0 = await cam(), cellule = ([x, y]) => [r.vue[0] + (x - 700) / r.vue[2], r.vue[1] + (y - 483) / r.vue[2]], dehors = (c, p) => { const [x, y] = memeLieu(p, r.vue, c); return x < 30 || x > taille[0] - 30 || y < 120 || y > taille[1] - 180; };
+      if (taille[0] !== 1400 && [r.de ?? r.a, r.a].some(p => dehors(c0, p))) { const [p, q] = [cellule(r.de ?? r.a), cellule(r.a)]; await centrer((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }
+      await api.sleep(2000); await api.eval(OU); const c1 = await cam(), a = memeLieu(r.a, r.vue, c1), ou = await lire(`JSON.stringify(window.__ou(${a}))`), aimant = portrait ? 14 : 3;
       await photo(`rate-${RATES.indexOf(r)}`); await tenir(true);
-      const e = r.de ? await glisser(r.de, r.a) : await toucher(r.a), bon = e.fait === (r.de ? 'morsure' : 'azur'); if (bon) n++;
+      const de = r.de ? memeLieu(r.de, r.vue, c1) : null, e = r.de ? await glisser(de, a) : await toucher(a), bon = e.fait === (r.de ? 'morsure' : 'azur'); if (bon) n++;
       await tenir(false);
       // (décision 164 b) le même glisser, les images dessinées : ce que l'aperçu dit avant de confirmer, et ses boutons dans l'ordre
-      let apercu; if (r.de && bon) { await tirer(r.de, r.a); for (let k = 0; k < 60 && !(apercu = await bande()); k++) await api.sleep(500); await photo(`rate-${RATES.indexOf(r)}-apercu`); await echap(); }
-      dire({ mode, nom: r.nom, geste: r.de ? 'glisser' : 'toucher', px: r.a, azurA: ou && +ou.az.toFixed(2), corpsA: ou && +ou.jo.toFixed(2), ...e, alors: r.alors, bon, apercu });
+      let apercu; if (r.de && bon) { await tirer(de, a); for (let k = 0; k < 60 && !(apercu = await bande()); k++) await api.sleep(500); await photo(`rate-${RATES.indexOf(r)}-apercu`); await echap(); }
+      dire({ mode, nom: r.nom, geste: r.de ? 'glisser' : 'toucher', px: a.map(Math.round), echelle: +c1.echelle.toFixed(2), azurA: ou && +ou.az.toFixed(2), corpsA: ou && +ou.jo.toFixed(2), avantElle: ou && (r.de ? avantGlisser : avantElle)(ou, aimant), ...e, alors: r.alors, bon, apercu });
     }
     dire({ mode, bons: n, sur: RATES.length }); return;
   }
@@ -293,6 +348,73 @@ export default async function (api) {
     }
     return;
   }
+  if (mode === 'captures166' || mode === 'captures186') {
+    const parts = process.env.PARTS || 'abcdefgh', place = async (x, y) => { const p = await lire(`JSON.stringify(window.__v2.versEcran(${x} + 0.5, ${y} + 0.5))`); return [p.x, p.y]; };
+    const milieu = sel => lire(`JSON.stringify((() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(q => q.getBoundingClientRect().width > 0 && getComputedStyle(q).visibility !== 'hidden'), r = e && e.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })())`);
+    const presser = async sel => { const q = await milieu(sel); if (q === null) throw new Error(`rien à presser : ${sel}`); await toucher0(q); await api.sleep(900); };
+    const sansBulle = async () => { for (let k = 0; k < 8; k++) { const q = await lire(CROIX_BULLE); if (q === null) return; await toucher0(q); await api.sleep(900); } };
+    const erreurs = () => lire('JSON.stringify([...(window.__erreurs ?? []), ...(window.__errs ?? [])])');
+    const au = async (graine, tic, [cx, cy], { crans = 1, ordres, azur, bulles = false } = {}) => {
+      await poser(graine, tic, ordres, azur);
+      await api.eval(`(() => { window.__erreurs = []; const n = t => window.__erreurs.push(String(t)); addEventListener('error', e => n(e.message)); addEventListener('unhandledrejection', e => n('rejet ' + e.reason)); for (const g of ['error', 'warn']) { const f = console[g]; console[g] = (...x) => { n(g + ' ' + x.map(String).join(' ')); f(...x); }; } return 1; })()`);
+      for (let k = 0; k < crans; k++) await zoomer(taille[0] / 2, taille[1] / 2);
+      await centrer(cx, cy); await api.sleep(1500); if (!bulles) await sansBulle();
+    };
+    // (la bulle et la ligne d'un refus vivent 3 s : cette scène se prend plus tôt)
+    const voir = async (nom, apres = 4000) => {
+      await api.sleep(apres); await photo(`${taille[0]}-${nom}`);
+      const r = await lire(`JSON.stringify(${RELEVE})`), d = await lire('JSON.stringify((d => d === null ? [] : [...d.rectangles.map(q => ({ role: "carte : " + q.texte, x: q.x, y: q.y, l: q.l, h: q.h })), ...d.mots.map(m => ({ role: "carte : " + m.texte, x: m.x - m.l / 2, y: m.y - m.h / 2, l: m.l, h: m.h }))])(window.__v2.dessins()))');
+      // (les boîtes que RELEVE ne connaît pas : la question, la bande de l'aperçu, les puces d'une feuille)
+      const autres = await lire('JSON.stringify([...document.querySelectorAll(\'[data-role="question"], [data-role="fantome"], [data-role="puces"] button\')].map(e => [e, e.getBoundingClientRect()]).filter(([e, q]) => q.width > 0 && getComputedStyle(e).visibility !== "hidden").map(([e, q]) => ({ role: e.dataset.role ?? "puce " + e.textContent.trim(), x: q.x, y: q.y, l: q.width, h: q.height })))');
+      // (un nom dont la structure est hors de la vue garde une boîte hors de l'écran : seul ce qui est dans la fenêtre se lit)
+      const dansLaVue = q => q.x < taille[0] && q.y < taille[1] && q.x + q.l > 0 && q.y + q.h > 0, textes = [...r.places, ...autres, ...d].filter(dansLaVue);
+      dire({ mode, nom, ecran: taille.join('x'), places: r.places.length, surLaCarte: d.length, couvre: chevauchements(textes), coupes: r.coupes, erreurs: await erreurs(), etat: await etat() });
+    };
+    const annuler = async () => { await echap(); if (await milieu('[data-role="annuler-ordre"]') !== null) await presser('[data-role="annuler-ordre"]'); };
+    const azur = [72, 56], coeur = () => lire('JSON.stringify((() => { const v = window.__v2.vue(); return [v.coeurs[0], v.coeurs[1]]; })())');
+    if (mode === 'captures186') {
+      // les parties entières des joueurs neufs, Azur rejouant ses ordres (186 i) ; `t` : leurs ordres d'avant ce tic seulement
+      const neuve = (joueur, graine, t) => { const d = JSON.parse(readFileSync(new URL(`../../tests/donnees/neuf-${joueur}-contact-${graine}.json`, import.meta.url), 'utf8')); return { ordres: d.ordres.filter(([q]) => q < t), azur: d.azur }; };
+      const avancer = async s => { for (let k = 0; k < s; k++) await api.eval('Promise.resolve(window.__v2.avancer(1)).then(() => 1)'); }, dite = async motif => { for (let k = 0; k < 90 && !motif.test((await bande())?.texte ?? ''); k++) await api.sleep(500); return (await bande())?.texte ?? null; };
+      if (/[ab]/.test(parts)) {
+        await au(13, 2400, [44, 58], { crans: 0, ...neuve('d', 13, 2400) }); const loin = await lire('JSON.stringify(window.__v2.corpsProche(50, 56))');
+        await presser('.hud [data-ordre="coeur"]'); await toucher0([loin.ex, loin.ey]); dire({ mode, nom: 'a', dit: await dite(/environ|arrivera|plus de/) }); await voir('a-prix-et-duree', 800);
+        if (parts.includes('b')) { await presser('[data-nom="confirmer"]'); await avancer(3); await voir('b-coeur-ordonne', 1500); for (let k = 0; k < 2 && (await etat()).feuille !== 'coeur'; k++) await toucher0(await place(...await coeur())); await voir('b-feuille-coeur', 1500); await echap(); }   // (la loupe s'ouvre : le cœur, ou le flocon)
+      }
+      // (d) son Appel s'use contre un reste d'Azur ; (e) laissé là, il s'éteint, et le carnet le dit
+      if (parts.includes('d')) { await au(22, 1800, [60, 54], neuve('e', 22, 1790)); await avancer(1); await voir('d-s-eteint-dans', 1500); }
+      if (parts.includes('e')) { await au(22, 2070, [60, 54], neuve('e', 22, 1790)); const eteint = () => api.eval(`/éteint/.test(document.querySelector('[data-role="carnet-texte"]')?.textContent ?? '')`); for (let k = 0; k < 40 && !await eteint(); k++) await api.eval('Promise.resolve(window.__v2.avancer(0.2)).then(() => 1)'); await voir('e-s-est-eteint', 300); }
+      // (f) la bulle d'une première rencontre, à la place des propositions au portrait
+      if (parts.includes('f')) { await au(13, 940, [56, 56], { crans: 0, bulles: true, ...neuve('d', 13, 940) }); await avancer(2); await voir('f-premiere-rencontre', 1500); }
+      return;
+    }
+    if (/[abdefg]/.test(parts)) await au(13, 1286, [68, 57]);
+    if (parts.includes('a')) { await presser('.hud [data-ordre="tenir"]'); const q = await place(...azur); await toucher0(q); await voir('a-tenir-refuse-azur', 1200); await annuler(); }
+    if (parts.includes('d')) {
+      const de = await lire('JSON.stringify((p => [p.ex, p.ey])(window.__v2.corpsProche(61, 63, 5)))'); await sansBulle(); await tirer(de, await place(61, 63));
+      for (let k = 0; k < 60 && !/Elle tient ici/.test((await bande())?.texte ?? ''); k++) await api.sleep(500);
+      await voir('d-morsure-tient'); await echap();
+    }
+    if (parts.includes('e')) { await sansBulle(); await toucher0(await place(...await epaisseAzur())); await voir('e-feuille-azur'); await echap(); }
+    if (parts.includes('f')) { const c = await coeur(); await centrer(...c); await sansBulle(); await toucher0(await place(...c)); await voir('f-feuille-coeur'); await echap(); await centrer(68, 57); }
+    if (parts.includes('g')) { await presser('.hud [data-ordre="lame"]'); await voir('g-lame-armee'); await annuler(); }
+    if (parts.includes('b')) {
+      // autant d'Appels qu'il en faut : le premier sans jeton libre ouvre la question
+      // (au portrait, la moitié basse de la carte est sous les boutons : ses cibles sont au-dessus)
+      for (const [x, y] of portrait ? [[62, 47], [66, 45], [70, 43], [60, 52], [58, 44]] : [[50, 74], [56, 76], [62, 76], [44, 70], [38, 66], [70, 74]]) { if ((await etat()).question) break; await toucher0(await place(x, y)); await api.sleep(900); }
+      await voir('b-question'); await echap();
+    }
+    if (parts.includes('c')) {
+      await au(13, 5, [40, 50], { crans: 0 }); await presser('.hud [data-ordre="route"]'); for (const j of [[34, 40], [40, 56]]) { await toucher0(await place(...j)); await api.sleep(900); }
+      await presser('.hud [data-ordre="route"]'); await api.eval('window.__v2.avancer(0.4)'); await voir('c-route-posee');
+    }
+    if (parts.includes('h')) {
+      const j = JSON.parse(readFileSync(new URL('../../tests/donnees/s1-2f-coeur-merci-g10.json', import.meta.url), 'utf8')), tic = j.ticMerci - 4;
+      // la partie se pose avant l'annonce, et l'horloge la passe : reprise après elle, la page n'a pas vu l'événement et n'ouvre pas le panneau
+      await au(j.graine, tic, [60, 52], { ordres: j.journal.filter(e => e.tic < tic).map(e => [e.tic, e.commande]) }); await api.eval('window.__v2.avancer(1.4)'); await centrer(...await coeur()); await voir('h-coeur-a-merci');
+    }
+    return;
+  }
   for (const s of scenes) {
     await poser(s.graine, s.tic); const m = await milieuAzur(), i = SCENES.indexOf(s);
     // la vue : le palier demandé, entre le corps du joueur le plus proche et le milieu d'Azur
@@ -314,7 +436,7 @@ export default async function (api) {
     // N points à elle, et ceux que la décision donne à autre chose, tirés en chemin
     const aCote = {}; let aElle = 0;
     // (165-1) les glissers seuls : ce que la décision y met à part n'est pas joué ; `epingles` et `toi`, les points sous une de ses épingles et ceux où ton corps est plus près
-    const seuls = mode === 'glissers', epingles = new Set(), toi = new Set(), clef = (x, y) => `${x} ${y}`; let sousElle = 0, toiPlusPres = 0, mordSous = 0;
+    const seuls = mode === 'glissers', epingles = new Set(), toi = new Set(), clef = (x, y) => `${x} ${y}`; let sousElle = 0, toiPlusPres = 0, mordSous = 0, doutes = 0, tenus = 0, appelsBleu = 0;
     while (aElle < N) {
       const p = R[Math.floor(alea() * R.length)], q = await ou(p[0], p[1]); if (!q || q.etiquette) continue;
       const a = seuls ? avantGlisser(q, aimant) : avantElle(q, aimant); if (a) aCote[a] = (aCote[a] ?? 0) + 1; else aElle++;
@@ -339,14 +461,14 @@ export default async function (api) {
         if (k === file.length) { avance(`la partie est reprise, reste ${file.length}`); await tenir(false); await reprendre(); await tenir(true); k = 0; }
         const [x, y, d, avant] = file.splice(k, 1)[0], b = bilan[avant ? 'avantElle' : genre];
         const de = departs.find(p => Math.hypot(p[0] - x, p[1] - y) > 40) ?? departs[0], g = await glisser(de, [x, y]), t = seuls ? { fait: 'azur', ou: null } : await toucher([x, y]);
-        compter(b.glisser, g.fait); compter(b.ruban, g.ruban ?? 'rien'); compter(b.toucher, t.fait);
+        compter(b.glisser, g.fait); if (genre === 'bleu' && !avant && g.doute) doutes++; if (genre === 'bleu' && !avant) { if (glisserTient(g)) tenus++; if (g.fait === 'appel' || g.fait === 'appel demandé') appelsBleu++; } compter(b.ruban, g.ruban ?? 'rien'); compter(b.toucher, t.fait);
         if (epingles.has(clef(x, y))) { sousElle++; if (g.fait === 'morsure') mordSous++; } if (toi.has(clef(x, y))) toiPlusPres++;
         if (genre === 'bleu' ? g.fait !== 'morsure' || t.fait !== 'azur' : g.fait === 'morsure' || t.fait === 'azur') manques.push([avant ?? genre, x, y, d, g.fait, t.fait, g.ou ?? t.ou]);
       }
     }
     avance(`${s.nom} : ${bleus.length + sols.length} points tirés`); await jouer('bleu', bleus); avance('peau jouée'); await jouer('sol', sols); await tenir(false);
-    if (seuls) { dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, sousElle, mordSous, toiPlusPres, glisser: bilan.bleu.glisser, ruban: bilan.bleu.ruban, manques: manques.map(m => [m[1], m[2], m[3], m[4], m[6]]).slice(0, 40) }); continue; }
-    dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
+    if (seuls) { dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, tenus, appelsBleu, morsures: bilan.bleu.glisser.morsure ?? 0, doutes, sousElle, mordSous, toiPlusPres, glisser: bilan.bleu.glisser, ruban: bilan.bleu.ruban, manques: manques.map(m => [m[1], m[2], m[3], m[4], m[6]]).slice(0, 40) }); continue; }
+    dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, tenus, appelsBleu, morsures: bilan.bleu.glisser.morsure ?? 0, doutes, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
   }
 }
 

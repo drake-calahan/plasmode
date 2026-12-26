@@ -62,10 +62,12 @@ test('I3 : le marqueur de menace — Scalpel pendant une annonce, Vigilance en p
   const scalpel = marqueurMenace(vue({ annonces: [[GENRES_ANNONCE.prelevement, 600, 1000, 1100, 0, 70, 60, 3, 0, 0, 0, 0]] }));
   assert.deepEqual([scalpel.genre, scalpel.texte], ['scalpel', 'Scalpel · 0:40']);
   // (refondu au lot S1-1d, SPEC S1 § 3.4 : une phrase. Forme d'avant : « 'Vigilance 6/6' »)
-  assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6] })).texte, 'Le laborantin t\'observe : 6 (au-delà de 6, il agit).');
+  // (refondu à la tâche S1-2d, décision 189 : les points d'aujourd'hui, champ 26, et non ceux du départ ; il agit à 6. Forme d'avant : « 'Le laborantin
+  // t'observe : 6 (au-delà de 6, il agit).' »)
+  assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6] })).texte, 'Le laborantin t\'observe : 8 (dès 6, il agit).');
   assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6], annonces: [[GENRES_ANNONCE.lampe, 600, 1900, 2400, 0, 70, 60, 0, 0, 0, 0, 0]] })).texte, 'Lampe · 2:10');
   assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6], annonces: [[GENRES_ANNONCE.lampe, 0, 400, 1100, 0, 70, 60, 0, 0, 0, 0, 1]] })).texte, 'Lampe · 0:50');
-  garder(scalpel.texte, 'Le laborantin t\'observe : 6 (au-delà de 6, il agit).', 'Lampe · 2:10');
+  garder(scalpel.texte, 'Le laborantin t\'observe : 8 (dès 6, il agit).', 'Lampe · 2:10');
   // sa place : étage 2 à gauche, 90 × 40 ; « Cœur repu » et Délié à sa droite, 90 × 40
   for (const [L, H] of [[823, 707], [369, 905]]) {
     const p = disposition(L, H, { j2: true }).places;
@@ -85,7 +87,8 @@ test('I3 : les jetons immobilisés (Morsure, coupe étrangère, Poussée) et le 
   const b = bandeau(v, 0, { j2: true });
   assert.equal(b.jetons.filter(j => j === 'immobilise').length, 2);
   assert.deepEqual(b.immobilises.map(i => i.cause), ['morsure', 'poussee']);
-  assert.equal(b.decompteImmobilise, 'jeton libre dans 10 s', 'le premier qui revient : la Poussée, dans 100 tics');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 10 s' »)
+  assert.equal(b.decompteImmobilise, 'Appel libre dans 10 s', 'le premier qui revient : la Poussée, dans 100 tics');
   // sans J2, rien de neuf
   assert.equal(bandeau(v, 0).jetons.includes('immobilise'), false);
   garder(b.decompteImmobilise);

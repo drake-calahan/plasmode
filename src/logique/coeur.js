@@ -19,6 +19,7 @@ import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 import { estCarmin } from './rivales/carmin.js';
+import { GENRES_INTENTION } from './trame-format.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -207,7 +208,7 @@ const SANS_ANNONCE = {};   // (ce que publierSi range à l'écart quand il n'y a
 // ESSAIS_ANNONCE premiers appels où elle le peut : le moteur ne donne à une fonction son vecteur de retour de types
 // qu'après quelques appels, et une annonce créée avant n'y laisse aucune trace. monde.travail.essaiAnnonces, une case par
 // fonction : les essais qui restent.
-const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_REFUGE = 4, ESSAI_MORCEAU = 5, ESSAIS_ANNONCE = 16;
+const ESSAI_REPU = 0, ESSAI_TUER = 1, ESSAI_CORPS = 2, ESSAI_MIGRER = 3, ESSAI_REFUGE = 4, ESSAI_MORCEAU = 5, ESSAI_CHEMIN = 6, ESSAIS_ANNONCE = 16;
 
 /**
  * Les compteurs accusFlux (J2-23, J2-24) avancent-ils ? 1 sans lieu ou tant que son issue est en cours, 0 après : ils se
@@ -386,7 +387,7 @@ export function installerCoeur(monde) {
   T.vusC = new Int32Array(N); T.nC = new Int32Array(2);
   // morceaux (rassemblerCoeurs, outils seulement)
   T.morceau = new Int32Array(N).fill(-1); T.pileMorceau = new Int32Array(N); T.tailleMorceau = new Int32Array(N);
-  T.essaiAnnonces = new Int32Array(6).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
+  T.essaiAnnonces = new Int32Array(7).fill(ESSAIS_ANNONCE);   // (annonces rares : voir ESSAI_REPU)
   auDeces(monde, siCoeurMeurt);
 }
 
@@ -899,6 +900,39 @@ export function coeurIrait(monde, org, H) {
     && cibleMigration(monde, org, monde.corps[c], c) !== c;
 }
 
+/**
+ * (Décision 172 c, point 6) Le chemin qu'un cœur H d'`org` en marche a devant lui, écrit dans `pas` (des directions de VX et VY), et le nombre de ses
+ * pas, `pas.length` au plus : le plus court chemin dans son corps jusqu'à sa cible, par les fonctions mêmes de migrerCoeurs (cibleMigration,
+ * distancesCorps, pasDepuis) ; son premier pas est celui que la règle fera si le corps ne change pas d'ici là. 0 si sa faim est sous 3, s'il n'irait nulle
+ * part (coeurIrait), ou dans un corps qui n'absorbe pas. Lu par la trame (champ 52) ; rien n'y change de l'état (le travail est remis à LOIN).
+ * (J2-43 b) Ses premiers chemins se cherchent sans attendre la faim (ESSAI_CHEMIN, comme les annonces rares) : une fonction optimisée avant le premier
+ * cœur affamé serait jetée ce jour-là (relevé sur duelMiroir, au tic 4 100). Un cœur déjà sur sa cible n'a pas de chemin : son essai va à une voisine
+ * de son corps, sinon la boucle attend le premier vrai pas (relevé sur la scène disque, au tic 2 100). Un essai rend 0.
+ * (Décision 186 b) Un cœur que le joueur envoie quelque part : le chemin de son ordre (cheminOrdonne), et non celui de sa faim, que la règle tait alors.
+ */
+export function cheminDuCoeur(monde, org, H, pas) {
+  if (H.deplacement.actif === 1) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);
+  const c = H.cellule, T = monde.travail, id = org.id, affame = H.faim >= 3, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
+  if (c < 0 || (!affame && !essai)) return 0;
+  const irait = coeurIrait(monde, org, H);
+  if (!irait && !essai) return 0;
+  const cible = cibleMigration(monde, org, monde.corps[c], c), voisin = monde.voisin;
+  let t = cible;
+  if (essai && t === c) for (let d = 0; d < voisin.length; d++) if (monde.corps[c + voisin[d]] === monde.corps[c] && monde.proprio[c + voisin[d]] === id) t = c + voisin[d];
+  const vraie = t === cible;
+  distancesCorps(monde, T, id, t, c, SANS_BORNE);
+  let n = 0;
+  for (let i = c; i !== t && n < pas.length;) {
+    const j = pasDepuis(monde, T, id, i);
+    if (j === i) break;
+    let d = 0; while (i + voisin[d] !== j) d++;
+    pas[n++] = d; i = j;
+  }
+  effacerC(T);
+  if (essai && n > 0) { T.essaiAnnonces[ESSAI_CHEMIN]--; cheminOrdonne(monde, org, c, t, pas); }   // (186 b) celui d'un ordre se cherche aussi d'avance
+  return affame && irait && vraie ? n : 0;
+}
+
 export function migrerCoeurs(monde) {
   const T = monde.travail, tic = monde.tic, phi0 = monde.phi[0], corps = monde.corps, tissu = monde.tissu, orgs = monde.organismes;
   const essai = T.essaiAnnonces[ESSAI_MIGRER] > 0 ? 1 : 0;
@@ -1040,6 +1074,8 @@ export function rassemblerCoeurs(monde) {
 
 /** Le prix d'un pas de deplacerCoeur, en S pris au trésor du cœur et brûlé (cahier du J3, partie 4, § 12 du modèle). */
 export const PRIX_PAS_COEUR = 2;
+/** Le rythme d'un pas payé (J3-83) : un par seconde, au tic ≡ 9 (mod 10). */
+export const TICS_PAS = 10;
 
 // distances (pas, 8 voisines, pas ouverts) dans le corps de org depuis la cellule `depuis` : travail.deplacer.dist
 function distancesDepuis(monde, org, depuis) {
@@ -1063,6 +1099,32 @@ function distancesDepuis(monde, org, depuis) {
   return X;
 }
 
+// La cellule du pas ordonné depuis `c` : la première voisine, dans l'ordre des voisines, un pas plus près de la cible (X : distancesDepuis la cible) ; −1
+// sans elle. Lue par avancerDeplacements, et par le chemin que la trame en écrit (décision 186 b).
+function pasOrdonne(monde, X, c) {
+  const dist = X.dist, gen = X.gen, g = X.g, voisin = monde.voisin;
+  for (let d = 0; d < 8; d++) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] - 1 && ouverte(monde, c, d)) return v; }
+  return -1;
+}
+/**
+ * (Décision 186 b) Le chemin d'un déplacement ordonné, de la cellule `c` d'`org` à `t`, écrit dans `pas` comme celui de cheminDuCoeur, par les fonctions
+ * mêmes d'avancerDeplacements : son premier pas est celui que la règle fera si le corps ne change pas d'ici là. 0 arrivé, ou sans chemin (la règle
+ * arrêtera l'ordre). Rien n'y change de l'état : `monde.travail.deplacer` est un travail, refait à chaque lecture.
+ */
+function cheminOrdonne(monde, org, c, t, pas) {
+  if (c < 0 || c === t) return 0;
+  const X = distancesDepuis(monde, org, t), voisin = monde.voisin;
+  if (X.gen[c] !== X.g) return 0;
+  let n = 0;
+  for (let i = c; i !== t && n < pas.length;) {
+    const j = pasOrdonne(monde, X, i);
+    if (j < 0) break;
+    let d = 0; while (i + voisin[d] !== j) d++;
+    pas[n++] = d; i = j;
+  }
+  return n;
+}
+
 /** Le nombre de pas dans le corps de org de la cellule a à la cellule b (8 voisines, pas ouverts) ; −1 hors de son corps. */
 export function distanceDansCorps(monde, org, a, b) {
   const X = distancesDepuis(monde, org, a);
@@ -1070,14 +1132,56 @@ export function distanceDansCorps(monde, org, a, b) {
 }
 
 /**
+ * (décision 164 g du J3) La faim du cœur H d'`org` à la fin de ce tic : celle que migrerCoeurs, juste après les pas ordonnés, comptera à la
+ * fin d'un pouls ; sinon celle qu'il a. Pur.
+ */
+function faimDuTic(monde, org, H) {
+  const P = org.P, per = P.periodePouls | 0;
+  return monde.tic % per !== per - 1 ? H.faim : monde.phi[0][H.cellule] - P.phiCoeur[0] < P.faimCoeur ? H.faim + 1 : 0;
+}
+
+/**
+ * (décision 164 g du J3) Les pas ordonnés du cœur H d'`org` sont-ils gratuits ? Le cœur du joueur, là où sa marche de faim est ouverte (pas de
+ * `coeurFixe`), tant qu'il a faim : 3 pouls, la condition même de cette marche. Lue par avancerDeplacements et par l'aperçu (fantome.js). Pur.
+ */
+export function pasGratuit(monde, org, H) { return org.id === 1 && !coeurFixe(monde, org) && faimDuTic(monde, org, H) >= 3; }
+
+/**
+ * (décision 165 e du J3) Une rivale presse-t-elle le cœur de rang `h` d'`org` ? Sa ligne de merci le dit : comptée dès le premier pas de contact où elle
+ * le presse, libérée au premier sans pression (evaluerMercis, traiter.js) ; ou le sort qu'elle annonce à cet organisme : Dévorer prend tous ses cœurs
+ * (télégraphe, rivales/rivale.js). La trame publie l'une au sixième pas (champ 28), l'autre dès l'annonce (champ 24). Pur.
+ */
+export function coeurPresse(monde, org, h) {
+  const M = monde.etatJ2.mercis, O = monde.organismes, id = org.id;
+  for (let a = 0; a < M.length; a++) if (M[a].org === id && M[a].coeur === h && M[a].attaquant !== id) return true;
+  for (let o = 1; o < O.length; o++) {
+    if (o === id) continue;
+    const t = O[o].etatJ2.telegraphes;
+    for (let a = 0; a < t.length; a++) if (t[a].genre === GENRES_INTENTION.sort && t[a].cible === id) return true;
+  }
+  return false;
+}
+
+/**
+ * (décision 165 e du J3) Les tics entre deux pas ordonnés du cœur de rang `h` d'`org` : TICS_PAS, le rythme payé de J3-83 ; gratuits, celui de la
+ * marche de faim (pasFaim), sauf quand une rivale le presse : affamé, il marche ; affamé et pressé, il court. Lue par avancerDeplacements et par
+ * l'aperçu (fantome.js). Pur.
+ */
+export function rythmePas(monde, org, h) { return pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }
+
+/**
  * Étape des cœurs, tic ≡ 9 (mod 10), avant la migration de faim (J3-83) : chaque cœur dont le deplacerCoeur est actif
  * fait un pas vers sa cible, le long d'un plus court chemin dans son corps (la voisine la plus proche de la cible, la
  * première dans l'ordre des voisines), s'il a PRIX_PAS_COEUR S au trésor : ils sont brûlés (Pertes de l'organisme), et
  * coeurDeplace { cause: 'commande' } est publié. Sous 2 S, ou si la case suivante porte un autre cœur, le pas attend.
- * La cible atteinte, sortie du corps ou coupée de lui : le déplacement finit. Un cœur ne change jamais de corps.
+ * (décision 164 g du J3) Tant que ses pas sont gratuits (pasGratuit), il ne paie rien, trésor vide ou non, et va au rythme de sa marche de
+ * faim : un pas aux tics ≡ pasFaim − 1 seulement ; (décision 165 e) un par seconde tant qu'une rivale le presse (rythmePas). Rassasié, le prix et le
+ * pas par seconde reviennent. La faim lue est celle de la cellule qu'il quitte ; la marche de faim la compte ensuite sur celle où il arrive.
+ * La cible atteinte, sortie du corps ou coupée de lui : le déplacement finit (au passage suivant pour un pas gratuit : la marche de faim n'en
+ * ajoute pas un second au même tic). Un cœur ne change jamais de corps.
  */
 export function avancerDeplacements(monde) {
-  const orgs = monde.organismes, L = monde.L, tissu = monde.tissu, voisin = monde.voisin, proprio = monde.proprio;
+  const orgs = monde.organismes, L = monde.L, tissu = monde.tissu, proprio = monde.proprio;
   for (let id = 1; id < orgs.length; id++) {
     const org = orgs[id], cs = org.etat.coeurs;
     for (let h = 0; h < cs.length; h++) {
@@ -1085,19 +1189,19 @@ export function avancerDeplacements(monde) {
       if (D.actif !== 1) continue;
       const t = D.y * L + D.x, c = H.cellule;
       if (c === t || c < 0 || proprio[t] !== id) { D.actif = 0; continue; }
-      const X = distancesDepuis(monde, org, t), dist = X.dist, gen = X.gen, g = X.g;
-      if (gen[c] !== g) { D.actif = 0; continue; }
-      if (!(H.tresor[0] >= PRIX_PAS_COEUR)) continue;
-      let j = -1;
-      for (let d = 0; d < 8 && j < 0; d++) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] - 1 && ouverte(monde, c, d)) j = v; }
+      const X = distancesDepuis(monde, org, t);
+      if (X.gen[c] !== X.g) { D.actif = 0; continue; }
+      const gratuit = pasGratuit(monde, org, H), rythme = rythmePas(monde, org, h);
+      if (monde.tic % rythme !== rythme - 1 || (!gratuit && !(H.tresor[0] >= PRIX_PAS_COEUR))) continue;
+      const j = pasOrdonne(monde, X, c);
       if (j < 0) continue;
       let occupe = false;
       for (let q = 0; q < cs.length; q++) if (q !== h && cs[q].cellule === j) occupe = true;
       if (occupe) continue;
-      H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR;
+      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; }
       tissu[c] = 0; tissu[j] = 1; H.cellule = j;
       publier(monde, 'coeurDeplace', { org: id, coeur: h, vers: j, cause: 'commande' });
-      if (j === t) D.actif = 0;
+      if (j === t && !gratuit) D.actif = 0;
     }
   }
 }

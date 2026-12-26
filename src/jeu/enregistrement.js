@@ -41,6 +41,8 @@ export function creerEnregistrement({ stockage = null, memoire = null, nom, peri
   // rencontres.js), gardées dans la mémoire locale à côté de la sauvegarde, effacées avec elle : le conteneur PLSM et sa
   // version ne changent pas ; une sauvegarde d'avant le lot n'a pas la clé (aucune bulle vue)
   const CLE_RENCONTRES = `plasmode.v2.rencontres.${nom}`;
+  // (S1-2c3, décision 161 h) de même, les propositions déjà dites dans chaque lieu : { lieu: masque de propositions.js }
+  const CLE_PROPOSITIONS = `plasmode.v2.propositions.${nom}`;
   const lireMemoire = cle => { try { return memoire ? memoire.getItem(cle) : null; } catch { return null; } };
   const ecrireMemoire = (cle, v) => { try { if (!memoire) return false; memoire.setItem(cle, v); return true; } catch { return false; } };
   const lireJSON = cle => { try { const t = lireMemoire(cle); return t ? JSON.parse(t) : null; } catch { return null; } };
@@ -144,7 +146,7 @@ export function creerEnregistrement({ stockage = null, memoire = null, nom, peri
     /** Oublie la sauvegarde désignée et la queue (fin de partie, [Rejouer]) : plus de [Continuer]. */
     effacer() {
       derniere = null;
-      try { if (memoire) { memoire.removeItem(CLE_DERNIERE); memoire.removeItem(CLE_QUEUE); memoire.removeItem(CLE_RENCONTRES); } } catch { /* gardé */ }
+      try { if (memoire) { memoire.removeItem(CLE_DERNIERE); memoire.removeItem(CLE_QUEUE); memoire.removeItem(CLE_RENCONTRES); memoire.removeItem(CLE_PROPOSITIONS); } } catch { /* gardé */ }
     },
     /** (U1-9) Le masque des bulles de première rencontre vues dans la campagne (0 sans clé, ou si elle est illisible). */
     rencontres() {
@@ -154,6 +156,9 @@ export function creerEnregistrement({ stockage = null, memoire = null, nom, peri
     },
     /** (U1-9) Garde le masque des bulles vues (à chaque bulle qui vient) ; rien sans mémoire locale. */
     noterRencontres(vues) { if (Number.isInteger(vues) && vues >= 0) ecrireMemoire(CLE_RENCONTRES, String(vues)); },
+    /** (S1-2c3, 161 h) Le masque des propositions déjà dites dans ce lieu (0 sans clé, ou si elle est illisible), et sa garde. */
+    propositions(lieu) { const v = lireJSON(CLE_PROPOSITIONS)?.[lieu]; return Number.isInteger(v) && v >= 0 ? v : 0; },
+    noterPropositions(lieu, vues) { if (Number.isInteger(vues) && vues >= 0) ecrireMemoire(CLE_PROPOSITIONS, JSON.stringify({ ...lireJSON(CLE_PROPOSITIONS), [lieu]: vues })); },
     disponible,
     /** Vrai s'il y a une sauvegarde à reprendre (et un stockage pour la lire) : la carte de titre montre [Continuer]. */
     aSauvegarde() { return disponible() && lireJSON(CLE_DERNIERE) !== null; },

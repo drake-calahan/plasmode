@@ -8,7 +8,7 @@
 //   moins 95 % ouvrent la cible (D13), 100 % par la puce ou la loupe.
 // - J2-57 : moins de 2 % de ces gestes donnent un résultat d'un autre type que le voulu (D13).
 // - J2-58 : chaque première apparition d'une structure nommée par une puce au J2 (Pont, Boucle ou Anneau, Charnière, Isthme,
-//   Fourche, Veine en déclin, Empreinte) a sa puce à moins d'une cellule de son empreinte (champ 4) à chaque image, pendant
+//   Fourche, Veine en déclin ; l'Empreinte n'en a plus, décision 190 h) a sa puce à moins d'une cellule de son empreinte (champ 4) à chaque image, pendant
 //   au moins 3 s d'affichage, à × 1 et à × 4, en paysage et en portrait, la caméra changeant de palier et se déplaçant.
 //   Écart publié (docs/v2/j2/lot-i8.md, au directeur) : une puce dont la structure quitte le champ 15 avant 3 s
 //   d'affichage s'éteint avec elle (hud.js, actives : « dont la structure est encore visible ») ; sur ces trois parties,
@@ -25,7 +25,7 @@ import { creerCamera, redimensionner, poserBoite, versMonde, allerAuPalier, anim
 import { regleD13 } from './aides/touchers.mjs';
 import { PARTIES_SCRIPTE, rejouerScripte, toucherGraineScripte } from './aides/trames-scripte-j2.mjs';
 
-const IMAGES = 60, NOMS_J2 = ['Pont', 'Boucle', 'Anneau', 'Charnière', 'Isthme', 'Fourche', 'Veine en déclin', 'Empreinte'];
+const IMAGES = 60, NOMS_J2 = ['Pont', 'Boucle', 'Anneau', 'Charnière', 'Isthme', 'Fourche', 'Veine en déclin'];   // (S1-2i, décision 190 h) forme d'avant : avec 'Empreinte'
 const ECRANS = [[823, 707, 'paysage'], [369, 905, 'portrait']], VITESSES = [1, 4];
 // les puces écourtées par la fin de leur structure (partie, nom, vitesse) ; refondu (décision 91 a, J2-58 : une puce garde
 // 3 s au moins sur sa dernière cellule, sa structure partie) : aucune ; ancienne forme :
@@ -168,7 +168,7 @@ for (const [, , ecran] of ECRANS) {
       }
       assert.deepEqual(ecourtees, ECOURTEES.filter(c => c[2] === v), 'les puces sous 3 s d\'affichage');
       // les noms du J2 que montrent ces parties (Isthme et Boucle n'y paraissent pas : la Boucle y naît Anneau)
-      assert.deepEqual([...vus].sort(), ['Anneau', 'Charnière', 'Empreinte', 'Fourche', 'Pont', 'Veine en déclin']);
+      assert.deepEqual([...vus].sort(), ['Anneau', 'Charnière', 'Fourche', 'Pont', 'Veine en déclin']);   // (S1-2i, décision 190 h : l'Empreinte n'a plus de puce ; forme d'avant : avec 'Empreinte')
     });
   }
 }

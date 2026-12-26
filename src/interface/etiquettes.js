@@ -2,22 +2,24 @@
 // 1:11 : « j'ai cliqué sur l'étiquette « Veine en déclin » en croyant ouvrir sa feuille : à la place une épingle s'est posée
 // dessous »). Deux toiles écrivent des mots sur la carte : la surcouche (lentilles.js, sa scène) et l'écran du J2 (ecran-j2.js, qui
 // note chaque mot qu'il trace, `creerMots`). `etiquetteSous` rend celui qui est sous le doigt, `sujetDe` la chose qu'il nomme, quand
-// elle a une feuille. Le contrôle (controle.js, toucherEtiquette) ouvre cette feuille ; sans feuille, la carte de lecture du lieu
-// nommé. Jamais un Appel sous un mot. Le mot « Azur » a sa règle à lui (153 e). Fonctions pures, sans navigateur.
+// elle a une feuille. Le contrôle (controle.js, toucherEtiquette) ouvre cette feuille ; sans feuille, le toucher va à ce qui est dessous
+// (S1-2c3, décision 172 b, 2 : « un mot de la carte n'avale pas un ordre » ; avant, « jamais un Appel sous un mot », et la carte de lecture du lieu
+// nommé). Le mot « Azur » a sa règle à lui (153 e). Fonctions pures, sans navigateur.
 import { gisementDe, siteDe, epinglesRivales, structuresAutres } from './vue-ecran.js';
 import { versEcran } from './camera.js';
+import { TETE_JALON, RAYON_JALON } from './selection.js';
 import {
   JOUEUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, SG_LIGNES, ETATS_SITE,
 } from './lecteur-trame.js';
 
 /**
- * Ce que nomme chaque genre d'étiquette : le genre de la feuille à ouvrir, la plus proche de l'ancre du mot, ou null (la carte de
- * lecture du lieu). Les genres du ressenti sont ceux de placerRessenti (ressenti.js), ceux de Flux ceux d'etiquettesFlux.
+ * Ce que nomme chaque genre d'étiquette : le genre de la feuille à ouvrir, la plus proche de l'ancre du mot, ou null (aucune : le
+ * toucher va à ce qui est dessous). Les genres du ressenti sont ceux de placerRessenti (ressenti.js), ceux de Flux ceux d'etiquettesFlux.
  */
 export const SUJETS = Object.freeze({
-  // la surcouche : l'épingle que le corps sert ou qui s'use, le cœur en marche, affamé ou passé ailleurs, le combat, le site
-  service: 'epingle', usure: 'epingle', fleche: 'coeur', faim: 'coeur', saut: 'coeur', revenu: 'coeur', tombe: 'rivale', site: 'site',
-  vide: null, objectif: null, menace: null, rupture: null, trou: null, paree: null, gisement: null, troncon: null, marque: 'epingle',
+  // la surcouche : l'épingle que le corps sert ou qui s'use, le cœur en marche, affamé ou passé ailleurs, le combat, le reste gris d'une rivale, le site
+  service: 'epingle', usure: 'epingle', fleche: 'coeur', faim: 'coeur', saut: 'coeur', revenu: 'coeur', tombe: 'rivale', reste: 'rivale', site: 'site',
+  vide: null, objectif: null, menace: null, rupture: null, trou: null, paree: null, gisement: null, troncon: null, marque: 'epingle', demande: null,
   // l'écran du J2 : l'annonce ou l'Appel d'une rivale, ta Poussée, les mots de la Solidité et du Front commun
   intention: 'epingleRivale', poussee: 'epingle', structureAutre: 'structureAutre', frontCommun: 'rivale', fragilite: null,
 });
@@ -53,6 +55,9 @@ export function etiquetteSous(s, mots, x, y) {
   const O = s.objectif;
   if (O && O.etiquette && !O.etiquette.cachee && dans(O.etiquette, x, y)) return { genre: 'objectif', texte: O.texte, ax: O.x, ay: O.y };
   for (const m of s.marques ?? []) if (dans(m, x, y)) return rendre('marque', m, m.ax, m.ay);
+  // (S1-2c2) le « ? » de l'ordre qui attend la réponse à « Remplacer quelle épingle ? » (trace-ordres.js) : il se lit, il n'en pose pas un autre
+  const D = s.ordres?.demande ?? null, e = s.ordres?.echelle ?? 1;
+  if (D !== null && Math.abs(x - D.x) <= RAYON_JALON * e && Math.abs(y - D.y + TETE_JALON * e) <= RAYON_JALON * e) return { genre: 'demande', texte: '?', ax: D.x, ay: D.y };
   const F = s.fleche;
   if (F && F.texte !== '' && dans(F, x, y)) return rendre('fleche', F, F.x0, F.y0);
   const R = s.ressenti?.etiquettes ?? [];

@@ -139,7 +139,8 @@ test('U1-13 : la feuille d\'une structure sous u1 ne dit plus « en amont » ; l
   }
   assert.ok(vues > 0, 'au moins une feuille de structure');
   const f = feuilleRivale({ souche: 2, cellules: 40, humeur: 2, u1: true });
-  assert.ok(f.vu.some(t => /Humeur \+ 2/.test(t) && /au plus \+ 5/.test(t)), JSON.stringify(f.vu));
+  // (S1-2c2, vu aux captures : la feuille d'Azur coupait la ligne entre « + » et « 5 » ; forme d'avant : /au plus \+ 5/, avec une espace ordinaire)
+  assert.ok(f.vu.some(t => /Humeur \+ 2/.test(t) && /au plus \+\u00a05/.test(t)), JSON.stringify(f.vu));
   for (const t of f.vu) assert.deepEqual(relever(t), [], t);
 });
 
@@ -187,5 +188,6 @@ test('U1d, m4 : la borne de l\'Humeur que l\'écran écrit est celle de la règl
   const m = /\bHUMEUR_BORNE = (\d+)\b/.exec(source);
   assert.ok(m, 'campagne.js : HUMEUR_BORNE');
   assert.equal(HUMEUR_BORNE, Number(m[1]));
-  assert.equal(feuilleRivale({ souche: 2, cellules: 1, humeur: 0, u1: true }).vu[1].endsWith(`au plus + ${m[1]}`), true);
+  // (S1-2c2 : le signe et le chiffre ne se quittent plus ; forme d'avant : `au plus + ${m[1]}`, avec une espace ordinaire)
+  assert.equal(feuilleRivale({ souche: 2, cellules: 1, humeur: 0, u1: true }).vu[1].endsWith(`au plus +\u00a0${m[1]}`), true);
 });

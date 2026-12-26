@@ -18,7 +18,7 @@
 // (Reprise après la contre-épreuve, contre-i5-dedale.md, D1 et D2) (4) et (5) gagnent : le conseil du premier site mûr
 // (§ 4.4 : `siteMur` porte un aparté ou un conseil), ancré sur le premier siteMur du joueur ; la page du jour 13 lue par
 // `page()` du carnet, sur une trame fabriquée (b2 l'ouvre, G3 non) et sur les parties du Scripté (graine 2 complet : b2 au
-// tic 5 159 ; graine 1 complet : jamais ; graine 1 autoCoupe : b1 au tic 4 039).
+// tic 4 639, 5 159 avant la décision 164 g ; graine 1 complet : jamais ; graine 1 autoCoupe : b1 au tic 4 039).
 // Mutations qui doivent faire échouer ces essais : l'ancrage du cul-de-sac sur un autre gisement (3 au lieu de 2) ; une
 // ligne qui sort deux fois (déclenchée non retenue) ; la cause coeurDepartMort sans sa ligne ; Déplacer le cœur dans l'aide
 // sans la notion ; la page du jour 13 sans « nulle part » ; la page du jour 13 jamais retenue (`pageOuverte` reste null,
@@ -227,8 +227,11 @@ test('I5-dédale (5) : J3-98 — Scripté complet, graines 1 et 2, et autoCoupe,
   // complet 3 779) et à 2 579 en autoCoupe
   assert.deepEqual([g1, g2, coupe].map(r => r.ancrages['dedale.siteMur']), [2459, 3779, 2579]);
   // (reprise D2) la page du jour 13, ouverte par le carnet (page()) au tic du premier cul-de-sac : graine 2 complet, b2 au
-  // tic 5 159 (515,9 s) ; graine 1 complet, jamais ; graine 1 autoCoupe, b1 au tic 4 039
-  assert.deepEqual([g1, g2, coupe].map(r => r.page13), [null, 5159, 4039]);
+  // tic 4 639 (463,9 s) ; graine 1 complet, jamais ; graine 1 autoCoupe, b1 au tic 4 039
+  // (refondu à la tâche S1-2a3, décision 164 g : un relevé de partie, non un seuil. Le cœur affamé suit maintenant l'ordre sans payer, un pas par
+  // pouls ; la partie de la graine 2 change et son corps atteint b2 plus tôt. Le tic se lit sur l'événement brut, ligne suivante. Forme d'avant :
+  // « [null, 5159, 4039] »)
+  assert.deepEqual([g1, g2, coupe].map(r => r.page13), [null, 4639, 4039]);
   assert.equal(g2.page13, g2.ancrages['dedale.culDeSac.aparte']);
   // (6) la carte de fin de cette partie dit la mort du cœur de départ (108 i)
   assert.equal(coupe.issue.cause, 'plusDeCoeur');
@@ -279,7 +282,7 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   //     const a = aideGestes(ouvertes);)
   const de = (...cles) => cles.map(c => [c, AIDE_GESTES[c]]);
   assert.deepEqual(aideGestes([]), de('feuille', 'lire'), 'sans notion : la feuille et la lecture, toujours ouvertes');
-  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), de('appel', 'appelFlocon', 'feuille', 'pouls', 'lire'));
+  assert.deepEqual(aideGestes(['appel', 'cran', 'poussee']), de('appel', 'appelFlocon', 'feuille', 'pouls', 'lire', 'croix'));   // (S1-2c1, 161 e : la croix du clavier ; forme d'avant : sans elle)
   const ouvertes = [...dedale.notions, ...dedale.aides];
   const a = aideGestes(ouvertes, { pioche: dedale.pioche });
   // (refondu au lot L2-5, décision 119 g : les aides de vouer, par la notion citerne, et de [Nourrir d'abord], par la
@@ -288,8 +291,11 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   // (refondu au lot I5-carmin : la Retenue, ouverte au Dédale, a son aide, qui s'ajoute après le soin ; forme d'avant :
   //     assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur],
   //       ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin]]);)
-  assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur],
-    ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin], ['retenue', AIDE_GESTES_ACTE_II.retenue]]);
+  // (refondu à la tâche S1-2c3 : Relier, ouvert au Dédale, a sa ligne après Déplacer le cœur ; forme d'avant : sans elle)
+  // (refondu à la tâche S1-2i, décision 190 g : les ordres de la barre d'abord, Relier compris ; forme d'avant : « assert.deepEqual(a,
+  //     [...Object.entries(AIDE_GESTES), ['deplacerCoeur', …], ['relier', …], ['citerne', … », la suite inchangée)
+  assert.deepEqual(a, [...de('barre', 'appel', 'route'), ['relier', AIDE_GESTES_ACTE_II.relier], ...de('lame', 'appelFlocon', 'feuille', 'morsure', 'pouls', 'pioche', 'lire', 'croix'),
+    ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur], ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin], ['retenue', AIDE_GESTES_ACTE_II.retenue]]);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Déplacer le cœur\]/);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Confirmer\]/);
   conforme(AIDE_GESTES_ACTE_II.deplacerCoeur);
@@ -299,7 +305,8 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   assert.match(AIDE_GESTES_ACTE_II.citerne ?? '', /mûr/);
   assert.match(AIDE_GESTES_ACTE_II.citerne ?? '', /\[Confirmer\]/);
   assert.match(AIDE_GESTES_ACTE_II.soin ?? '', /\[Nourrir d'abord\]/);
-  assert.match(AIDE_GESTES_ACTE_II.soin ?? '', /jeton/);
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « /jeton/ »)
+  assert.match(AIDE_GESTES_ACTE_II.soin ?? '', /Appel/);
   for (const cle of ['citerne', 'soin']) conforme(AIDE_GESTES_ACTE_II[cle] ?? '');
   assert.deepEqual(aideGestes(['appel', 'citerne']).map(([c]) => c).slice(-1), ['citerne']);
   assert.deepEqual(aideGestes(['appel', 'soin']).map(([c]) => c).slice(-1), ['soin']);
@@ -347,7 +354,8 @@ test('I5-dédale (9), décision 119 c : au premier cul-de-sac, le bouton du carn
   assert.equal(ecran.carteMontree(), 'page');
   const carte = role(document.body, 'page-carnet'), p = pageDuLieu(R);
   assert.ok(visible(carte));
-  assert.ok(carte.textContent.includes(p.titre) && carte.textContent.includes(p.texte), 'la page du jour 13');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `carte.textContent` tel quel)
+  assert.ok(carte.textContent.replaceAll('\u00a0', ' ').includes(p.titre) && carte.textContent.replaceAll('\u00a0', ' ').includes(p.texte), 'la page du jour 13');
   nommes(carte, 'fermer')[0].declencher('click');
   assert.equal(ecran.carteMontree(), null);
   ecran.carnet({ rang: R, page: PAGE });

@@ -74,18 +74,31 @@ test('U1-14 : sous u1, chaque bouton de coin porte un signe (18 px) puis un mot 
 
 test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — Éveil n\'a ni Morsure ni Lame', () => {
   const cles = (l, o) => aideGestes(ouvertes(l), o).map(([c]) => c);
+  // (refondu à la tâche S1-2c1, décision 161 a, c, e : la barre d'ordres, la Route et la croix du clavier ont leur ligne ; formes d'avant, dans
+  // l'ordre : ['appel', 'appelFlocon', 'feuille', 'lire'] ; ['appel', 'appelFlocon', 'feuille', 'pouls', 'lire'] ; ['appel', 'appelFlocon',
+  // 'feuille', 'morsure', 'lame', 'pouls', 'lire'])
   // Éveil : l'Appel (et l'Appel sur un flocon), la feuille, la lecture ; ni Morsure, ni Lame, ni Pouls, ni pioche
-  assert.deepEqual(cles(LIEUX.eveil, { pioche: LIEUX.eveil.pioche }), ['appel', 'appelFlocon', 'feuille', 'lire']);
+  assert.deepEqual(cles(LIEUX.eveil, { pioche: LIEUX.eveil.pioche }), ['appel', 'appelFlocon', 'feuille', 'lire', 'croix']);
   // Le détour : le Pouls (cran) s'ajoute ; ni Morsure ni Lame
-  assert.deepEqual(cles(LIEUX.detour, { pioche: LIEUX.detour.pioche }), ['appel', 'appelFlocon', 'feuille', 'pouls', 'lire']);
+  // (refondu à la tâche S1-2i, décision 190 g : la page s'ouvre sur les ordres de la barre, dans l'ordre de ses cases ; formes d'avant : au Détour
+  // ['appel', 'appelFlocon', 'feuille', 'barre', 'route', 'pouls', 'lire', 'croix', 'relier'] ; à Premier contact ['appel', 'appelFlocon', 'feuille',
+  // 'morsure', 'barre', 'route', 'lame', 'pouls', 'lire', 'croix', 'deplacerCoeur', 'relier'] ; à La lampe et au dédale [...Object.keys(AIDE_GESTES),
+  // 'deplacerCoeur', 'relier', …], sans autre changement)
+  // (refondu à la tâche S1-2c3 : Relier s'ouvre au Détour, à Premier contact, à La lampe et au dédale, décision 164 f, et sa ligne vient à la suite ; formes d'avant : sans elle)
+  assert.deepEqual(cles(LIEUX.detour, { pioche: LIEUX.detour.pioche }), ['barre', 'appel', 'route', 'relier', 'appelFlocon', 'feuille', 'pouls', 'lire', 'croix']);
   // Premier contact : la Morsure et la Lame (coupe) s'ajoutent ; pas de pioche
-  assert.deepEqual(cles(LIEUX.contact, { pioche: LIEUX.contact.pioche }), ['appel', 'appelFlocon', 'feuille', 'morsure', 'lame', 'pouls', 'lire']);
+  // (refondu à la tâche S1-2a2 : Déplacer le cœur s'ouvre à Premier contact et à La lampe, décision 158 e, et son geste vient à la suite ;
+  // formes d'avant : « ['appel', 'appelFlocon', 'feuille', 'morsure', 'lame', 'pouls', 'lire'] » et « Object.keys(AIDE_GESTES) » ; à la tâche
+  // S1-2c1b, les lignes de 161 et celle de 158 e ensemble : « […, 'barre', 'route', 'lame', 'pouls', 'lire', 'croix'] » d'un côté,
+  // « ['appel', 'appelFlocon', 'feuille', 'morsure', 'lame', 'pouls', 'lire', 'deplacerCoeur'] » de l'autre)
+  assert.deepEqual(cles(LIEUX.contact, { pioche: LIEUX.contact.pioche }), ['barre', 'appel', 'route', 'relier', 'lame', 'appelFlocon', 'feuille', 'morsure', 'pouls', 'lire', 'croix', 'deplacerCoeur']);
   // La lampe : la pioche (lampe.json : "pioche": true)
-  assert.deepEqual(cles(LIEUX.lampe, { pioche: LIEUX.lampe.pioche }), Object.keys(AIDE_GESTES));
+  const LAMPE = ['barre', 'appel', 'route', 'relier', 'lame', 'appelFlocon', 'feuille', 'morsure', 'pouls', 'pioche', 'lire', 'croix', 'deplacerCoeur'];
+  assert.deepEqual(cles(LIEUX.lampe, { pioche: LIEUX.lampe.pioche }), LAMPE); assert.ok(Object.keys(AIDE_GESTES).every(c => LAMPE.includes(c)), 'tout l\'acte I');
   // le dédale : tout l'acte I, puis les gestes de l'acte II ouverts
   // (refondu au lot I5-carmin : la Retenue, ouverte au Dédale, a son aide, AIDE_GESTES_ACTE_II.retenue ; forme d'avant :
   //     assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin']);)
-  assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...Object.keys(AIDE_GESTES), 'deplacerCoeur', 'citerne', 'soin', 'retenue']);
+  assert.deepEqual(cles(LIEUX.dedale, { pioche: LIEUX.dedale.pioche }), [...LAMPE, 'citerne', 'soin', 'retenue']);
   // la carte de titre de la séance dit si le lieu a une pioche
   for (const nom of ['eveil', 'lampe']) {
     const t = creerSeance({ lieux: LIEUX, lieu: nom, titre: true }).carteTitre();
@@ -103,7 +116,7 @@ test('U1-14 : l\'aide des gestes filtre l\'acte I par les notions du lieu — É
   const aide = role(document.body, 'aide-gestes');
   assert.ok(aide && visible(aide), 'l\'aide montrée');
   const lignes = chercher(aide, e => e.getAttribute && e.getAttribute('data-role') === 'geste').map(e => e.textContent);
-  assert.equal(lignes.length, 4, lignes.join(' | '));
+  assert.equal(lignes.length, 5, lignes.join(' | '));   // (S1-2c1) la croix du clavier en plus ; forme d'avant : 4
   assert.ok(!lignes.some(l => /Morsure|Lame|pioche|carte/.test(l)), `ni Morsure, ni Lame, ni pioche : ${lignes.join(' | ')}`);
 });
 

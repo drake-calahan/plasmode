@@ -59,7 +59,8 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     assert.equal(p.but, 'Mets Azur à ta merci, puis choisis');
     // (refondu à la décision 162 e : le moyen reste dit, l'état de son cœur le suit, lu au champ 51 ; formes d'avant : « Prive-la de flocons : 6 s de suite
     // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
-    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${v.vivres[F.VI_RESTE]} S.`); assert.ok(v.vivres[F.VI_RESTE] > 0);
+    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${v.vivres[F.VI_RESTE]}\u00a0S.`);   // (S1-2c2) forme d'avant : une espace ordinaire avant « S »
+    assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
     assert.equal(panneau(voies(copier(v), 3, 47, F.VO_ASSIEGEE), L, H).condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');

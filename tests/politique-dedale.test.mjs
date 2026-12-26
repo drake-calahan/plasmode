@@ -601,3 +601,17 @@ test('politique-dedale (19) : n2 de contre-l2-5-b.md — une cellule de l\'écar
   const une = deciderAvec(preparer(), d => { for (const j of ecart) d[j] = j === k ? PD.PORTEE_APPEL - 5 : PD.PORTEE_APPEL; });
   assert.deepEqual(une.filter(dansEcart).map(c => c.y * W + c.x), [k], `à portée : le raccord est la cellule ${k}`);
 });
+
+// (Tâche S1-2a1, D1 de contre-s1-2a1.md ; S1-17) Au Dédale, sous le service « max », l'Appel vers G3 s'éteint dès qu'une cellule du corps
+// en tient le centre ; un nouvel Appel y serait refusé « déjà là » (décision 154 f, commandes.js), alors que « tenu » demande 8 cellules.
+// Entre les deux, le Scripté reposait le même Appel à chaque pouls : onze fois de suite à la graine 8 sous l'option route. Il ne le pose
+// plus ; il le pose toujours quand la cellule du centre est à un morceau délié, que la commande ne compte pas pour le corps (155 f).
+test('politique-dedale (20) : D1 de contre-s1-2a1.md — G3 révélé, non tenu : Appelé quand son centre est libre ou à un morceau délié, jamais quand le corps du cœur y est déjà', () => {
+  const g3 = (tenu = 0) => ({ gisements: [{ numero: PD.G3, x: 12, y: 12, reste: 500, initial: 500, tenu, rayon: 2 }] }), versG3 = s => seuls(s, 'appeler').filter(c => c.typeAppel === 'gisement');
+  const appel = [{ type: 'appeler', x: 12, y: 12, typeAppel: 'gisement' }];
+  assert.deepEqual(versG3(decider(memoireCouloir(), { tic: 59, corps: [...BLOB, ...rangee(3, 7)], ...g3() })), appel, 'centre libre');
+  assert.deepEqual(versG3(decider(memoireCouloir(), { tic: 59, corps: [...BLOB, ...rangee(3, 11)], ...g3() })), appel, 'le corps au bord du flocon, le centre libre');
+  assert.deepEqual(versG3(decider(memoireCouloir(), { tic: 59, corps: [...BLOB, ...rangee(3, 12)], ...g3() })), [], 'le corps sur le centre, 3 cellules sur 8 : l\'Appel serait refusé');
+  assert.deepEqual(versG3(decider(memoireCouloir(), { tic: 59, corps: [...BLOB, ...rangee(3, 7), ...rangee(11, 13)], ...g3() })), appel, 'le centre à un morceau délié');
+  assert.deepEqual(versG3(decider(memoireCouloir(), { tic: 59, corps: [...BLOB, ...rangee(3, 7)], ...g3(1) })), [], 'tenu');
+});

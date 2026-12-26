@@ -42,7 +42,7 @@ export const LIGNES_PAGE = gele({
 export const CONSEILS = gele({
   appel: 'Glisse depuis ton corps vers un flocon.',
   deuxJetons: 'Deux Appels au plus. Touche une épingle, puis [Lever], ou glisse encore pour en remplacer une.',
-  atteint: 'Ton Appel est atteint, son jeton revient. Glisse depuis ton corps pour le reposer.',
+  atteint: 'Ton Appel est atteint : le voici libre. Glisse depuis ton corps pour le reposer.',
   lire: 'Appui long (au doigt) ou survol (à la souris) : lire ce qui est sous le pointeur.',
   lentille: 'V ou le bouton Lentille : voir ce que portent les veines.',
   // les deux gestes des arbitrages du second contrôle du lot C (point 3), dans la voix du carnet (carnet.js : CONSEILS_CARNET)
@@ -54,11 +54,11 @@ export const CONSEILS = gele({
 export const ETIQUETTES = gele({
   coeurRepu: 'Cœur repu', coeurAffame: 'Cœur affamé', lever: 'Lever', temps: 'Temps', lentille: 'Lentille', flux: 'Flux',
   commencer: 'Commencer', continuer: 'Continuer', rejouer: 'Rejouer', fermer: 'Fermer', question: 'Remplacer quelle épingle ?',
-  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceVerrou: 'jeton libre dans 1 pouls', repu: 'repu', pause: 'pause',
+  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceVerrou: 'Appel libre dans 1 pouls', annonceQuestion: 'Un Appel se libère dans 1 pouls', repu: 'repu', pause: 'pause',
   plus: '+', moins: '−', aucuneLentille: 'aucune',
   // la carte de titre, les puces, la planche, le ruban et les jetons du bandeau (noms lus par un lecteur d'écran)
   jeu: 'PLASMODE', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',
-  jetonLibre: 'jeton libre', jetonPris: 'jeton pris', jetonVerrouille: 'jeton verrouillé', reprendre: 'reprendre',
+  jetonLibre: 'Appel libre', jetonPris: 'Appel posé', jetonVerrouille: 'Appel qui revient', reprendre: 'reprendre',
   // (décision 159 a) [Commencer] ou [Continuer] pendant que la nouvelle version du site se charge (jeu/mise-a-jour.js)
   nouvelleVersion: 'Une nouvelle version se charge. La page va se rouvrir seule.',
 });
@@ -130,6 +130,8 @@ export const tresor = (t, plafond) => `${entier(t)} / ${entier(plafond)} S`;
 /** La ligne Délié : « Délié : 2 corps déliés, −14 S » (x : les pertes des corps déliés sur le dernier pouls). */
 // des pertes arrondies à zéro s'écrivent « ± 0 S », comme un terme nul de l'addition, jamais « −0 S »
 export const delie = (n, x) => `Délié : ${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
+/** (S1-2c3) La même au portrait, sur deux lignes de 70 px : « Délié, −1 S », « 2 déliés, −14 S ». */
+export const deliePortrait = (n, x) => `${Math.round(n) > 1 ? `${entier(n)} déliés` : 'Délié'}, ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S`;
 // (Lot U1b, U1-5 ; audit D6, D7, § 3.8) Les textes du panneau Économie de l'acte I : le surplus par pouls en tête, puis
 // l'addition sans son total, le trésor nommé, les Appels libres, et la puce Délié entière avec sa perte.
 /** Le surplus du dernier pouls, arrondi : « + 9 S par pouls », « − 1 S par pouls », « ± 0 S par pouls ». */
@@ -145,6 +147,24 @@ export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges
   const t = (k, x) => `${BILAN.termes[k]} ${signe(rnd(x))}`;
   return `${t(0, revenu)} · ${t(1, entretien)}\n${t(2, pertes)} · ${t(3, echanges)}`;
 };
+/**
+ * (Décision 172 c, point 1) Les mêmes termes dans l'aperçu d'un acte : ce que l'acte change, et lui seul ; un terme qui ne bouge pas ne s'écrit pas.
+ * Forme d'avant : les quatre termes du pouls entier, « Revenu + 28 · Entretien − 16 · Pertes − 3 · Échanges ± 0 ».
+ * (Décision 181 c) L'Entretien et les Pertes sont des dépenses : « Entretien + 1 », un gain, se lisait comme une dépense de plus. Elles se disent en mots,
+ * « Entretien : 1 S de moins » ; quand l'une d'elles ouvre la ligne, « effet : » s'efface, pour ne pas mettre deux fois deux points à la suite.
+ */
+export const effetNomme = (...termes) => {
+  const l = termesNommes(termes);
+  return `${l.length > 0 && l[0].depense ? '' : 'effet : '}${l.length > 0 ? l.map(t => t.dit).join(' · ') : 'ton sucre ne change pas'}`;
+};
+// les termes qui bougent, chacun en mots
+const termesNommes = termes => termes.map((x, k) => ({ x: rnd(x), nom: BILAN.termes[k], depense: k === 1 || k === 2 })).filter(t => t.x !== 0)
+  .map(t => ({ depense: t.depense, dit: t.depense ? `${t.nom} : ${entier(Math.abs(t.x))} S de ${t.x > 0 ? 'moins' : 'plus'}` : `${t.nom} ${signe(t.x)}` }));
+/**
+ * (Décision 184 b) Ceux d'une Poussée, après son prix, `s` S pris au Trésor : « Trésor : 15 S de moins · Revenu + 3 ». Forme d'avant, fausse : « effet : ton
+ * sucre ne change pas », quand elle vidait le Trésor.
+ */
+export const effetPoussee = (s, ...termes) => [`Trésor : ${entier(s)} S de moins`, ...termesNommes(termes).map(t => t.dit)].join(' · ');
 /** Le trésor nommé : « Trésor 15 / 15 S ». */
 export const tresorNomme = (t, plafond) => `Trésor ${tresor(t, plafond)}`;
 /** Les jetons libres nommés : « Appels libres : 2 ». */
@@ -174,13 +194,13 @@ export const objectifAbrege = ({ progres = 0, cible = 0, resteTics = 0 } = {}) =
 export const objectifPanneau = n => ({ but: `Tiens ${entier(n)} flocons à la fois`, condition: 'hors le premier' });
 /** « Flocons tenus : 1 sur 3 », l'étape du panneau d'Éveil. */
 export const etapeFlocons = (p, n) => `Flocons tenus : ${entier(p)} sur ${entier(n)}`;
-/** Le décompte du verrou d'un jeton : « jeton libre dans 1 pouls » au retrait, puis les secondes qui restent. */
+/** Le décompte du verrou d'un jeton : « Appel libre dans 1 pouls » au retrait, puis les secondes qui restent. */
 /** Avant la fin du premier pouls (tic 59), l'addition n'existe pas encore : « Premier pouls dans 0:04 ». */
 export const attentePouls = tic => `Premier pouls dans ${duree(10 * Math.ceil(Math.max(0, 59 - tic) / 10))}`;
 export function decompteVerrou(tics) {
   if (tics >= 60) return ETIQUETTES.annonceVerrou;
   const s = Math.max(0, Math.ceil(tics / 10));
-  return `jeton libre dans 0:${String(s).padStart(2, '0')}`;
+  return `Appel libre dans 0:${String(s).padStart(2, '0')}`;
 }
 /** (Décision 160 f) Le même décompte quand le jeton porte déjà un Appel ([Remplacer]) : « ton Appel se pose dans 0:03 ». */
 export const decomptePose = tics => (tics >= 60 ? 'ton Appel se pose dans 1 pouls' : `ton Appel se pose dans 0:${String(Math.max(0, Math.ceil(tics / 10))).padStart(2, '0')}`);
@@ -242,7 +262,7 @@ export function phraseDistance(d) {
 // (lot V1, joueur neuf, m1) une épingle de Morsure (type 5) dit sa morsure et la rivale mordue, nommée par l'appelant
 // (« Morsure sur Azur ») ; elle se lisait « sol »
 const cibleEpingle = (cible, classe, nom = '') => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
-  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : 'sol');
+  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : cible === 'route' ? 'Route' : cible === 'relier' ? `ton passage${classe > 0 ? ' ouvert' : ''}` : 'sol');
 
 /**
  * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de
@@ -257,13 +277,14 @@ export const LIGNES_TENIR = Object.freeze({
 });
 /**
  * La feuille d'une épingle : `{ cible: 'flocon' | 'tache' | 'sol' | 'morsure', classe, nom (la rivale mordue, pour une
- * Morsure), age (tics), leve }` → { vu, pourquoi, decision }.
+ * Morsure), age (tics), etape (une Route : « Route : jalon 2 sur 3 » ; un Relier : « Relier : 8 cellules sur 14 »), tient (ce que garde une
+ * épingle qui ne garde pas seulement son Appel : un Relier) }` → { vu, pourquoi, decision }. (S1-2c1, 160 e) Sans `leve` : la feuille se ferme avec [Lever].
  */
-export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, leve = false, tenir = false } = {}) {
+export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, tenir = false, etape = null, tient = null } = {}) {
   return {
-    vu: `${debutEpingle(cible, classe, 0, nom, tenir)}${duree(age)}`,
-    pourquoi: leve ? ETIQUETTES.annonceVerrou : tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Son jeton est pris tant qu’elle tient.'] : 'Son jeton est pris tant qu’elle tient.',
-    decision: leve ? null : ETIQUETTES.lever,
+    vu: etape !== null ? `${etape} · âge ${duree(age)}` : `${debutEpingle(cible, classe, 0, nom, tenir)}${duree(age)}`,
+    pourquoi: tenir ? [cible === 'corps' ? LIGNES_TENIR.corps : LIGNES_TENIR.flocon, 'Elle garde ton Appel tant qu’elle tient.'] : tient !== null ? tient : 'Elle garde ton Appel tant qu’elle tient.',
+    decision: ETIQUETTES.lever,
   };
 }
 // (décision 155 c, défaut D2 du joueur neuf de S1-1) La faim du cœur : sa cause, puis ce qui la guérit (un cœur qui reste en
@@ -277,18 +298,20 @@ export const phraseFaim = marche => (marche < 0 ? 'Ton corps dépense plus qu’
 const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
 export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
-export const etiquetteDepart = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
+// (décision 181 a) « a faim » reste au cœur affamé (aFaim, 163 k) ; un autre part parce qu’il lui arrive peu de sucre (183 d : sa faim lit le sucre de sa cellule, pas le flocon). `court` : à l'étroit
+export const etiquetteDepart = (pouls, affame = true) => `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${entier(pouls)} pouls`;
+export const departCourt = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
 /**
  * (Décision 163 k) Un cœur a faim quand son Trésor est vide et que son corps ne gagne rien, aux nombres que l'écran montre ; « Cœur affamé » ne
  * se dit que de lui. Avant : d'un corps qui ne gagne rien, à la feuille, et de tout cœur en route sans cible à montrer, à l'étiquette.
  * (0,5 : l'arrondi de rnd, sans l'appeler : à chaque image, son nombre rendu coûtait 16 octets, essai ecran-allocations.)
  */
 export const aFaim = (tresor, surplus) => !(tresor >= 0.5) && !(surplus >= 0.5);
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire) ; aucun bouton. */
-export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null } = {}) {
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire ; `ordre` : ses pas vers la cellule où le joueur l'envoie, 0 sans ordre) ; aucun bouton. */
+export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null, ordre = 0 } = {}) {
   const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && aFaim(t, surplus) ? ETIQUETTES.coeurAffame : null;
   return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
-    pourquoi: marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
+    pourquoi: ordre > 0 ? [`${etiquetteOrdre(ordre)}.`, `Surplus du pouls : ${signe(rnd(surplus))} S`] : marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
 }
 /** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
 export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {
@@ -387,10 +410,16 @@ export function phraseCauseU1(cause) {
   return `Le débit vient ${cause.source === 'flocon' ? 'd’un flocon' : 'de ton corps'} ; il ralentit surtout à ${d} cellule${d > 1 ? 's' : ''} d’ici, côté ${cote}, ${DANS[cause.calibre] ?? DANS[0]}.`;
 }
 
-/** La flèche du cœur en marche (§ 1, 4 ; décision 157 e) : « Ton cœur → flocon » vers un flocon révélé, « → ce qui te nourrit » ailleurs ; sans
- * flèche, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon COEUR_CHERCHE (décision 163 k). */
+/** L'étiquette du cœur qui a faim (§ 1, 4). En route (`vers`, le long de sa flèche), elle dit pourquoi il part (décision 172 c, point 6 ; formes
+ * d'avant : « Ton cœur → flocon » et « → ce qui te nourrit », décision 157 e). Sans chemin, « Cœur affamé » d'un cœur qui a faim (`affame`, aFaim), et sinon
+ * COEUR_CHERCHE (décision 163 k). (Décision 181 a) En route de même : « a faim » du seul cœur affamé ; forme d'avant : de tout cœur en route. */
 export const COEUR_CHERCHE = 'Ton cœur cherche à manger';
-export const etiquetteFaim = (vers, affame = true) => (vers ? `Ton cœur → ${vers === 'flocon' ? 'flocon' : 'ce qui te nourrit'}` : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
+export const etiquetteFaim = (vers, affame = true) => (vers ? (affame ? 'Ton cœur a faim : il part vers ce qui te nourrit' : 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit') : affame ? ETIQUETTES.coeurAffame : COEUR_CHERCHE);
+/** (Décision 172 c, point 6) La même, quand elle prendrait plus des deux tiers de la largeur de l'écran (au portrait d'un téléphone). */
+export const COEUR_FAIM_COURT = 'Ton cœur a faim : il part manger', COEUR_PART_COURT = 'Ton cœur part manger';
+/** (Décision 186 b) Un déplacement ordonné, `pas` pas devant lui (80 au plus au champ 52) : l'étiquette de sa flèche, et le mot court à l'étroit. */
+const pasDits = pas => `${entier(pas)} pas${pas >= 80 ? ' ou plus' : ''}`;
+export const etiquetteOrdre = pas => `Ton cœur va où tu l’envoies : ${pasDits(pas)}`, ordreCourt = pas => `Ton cœur y va : ${pasDits(pas)}`;
 /** Une entrée de la planche datée : le nom de la structure et l'heure de sa première apparition (m:ss de jeu). */
 export const lignePlanche = (nom, tic) => `${nom} · ${duree(tic)}`;
 

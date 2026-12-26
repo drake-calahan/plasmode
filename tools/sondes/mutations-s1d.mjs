@@ -25,20 +25,21 @@ const gestes = ['tests/gestes-s1.test.mjs'], ressenti = ['tests/ressenti-s1.test
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // § 3.2, les gestes
-  ['B1', 'une bulle qui laisse passer le clic', HU, '.hud .bulle { cursor: pointer; position: absolute; box-sizing: border-box; background: #f1ead6; color: #17130c; border-radius: 10px; padding: calc(8px * var(--e, 1)) calc(28px * var(--e, 1)) calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); font-size: var(--t, 14px); line-height: 1.35; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: auto; z-index: 3; }', '.hud .bulle { cursor: pointer; position: absolute; box-sizing: border-box; background: #f1ead6; color: #17130c; border-radius: 10px; padding: calc(8px * var(--e, 1)) calc(28px * var(--e, 1)) calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); font-size: var(--t, 14px); line-height: 1.35; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }', gestes],
+  // (B1 renversée à S1-2c2, décision 164 h : la bulle laisse passer le toucher, sa croix seule le prend. Forme d'avant : « une bulle qui laisse passer le clic », auto rendu à none)
+  ['B1', 'une bulle qui prend le toucher donné à la carte', HU, 'rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }', 'rgba(0, 0, 0, 0.6); pointer-events: auto; z-index: 3; }', gestes],
   ['G1', 'le glisser gauche de la souris bouge la vue', GE, "} else if (videSansVue && contact.genre === 'souris') {", '} else if (false) {', gestes],
-  ['G2', 'un glisser parti à côté du corps ne dit rien', CT, "if (!consommeVide) dire(vue === null ? 'ouverture' : 'depart');", '', gestes],
+  ['G2', 'un glisser parti à côté du corps ne dit rien', CT, "else dire(vue === null ? 'ouverture' : 'depart'); }", '}', gestes],
   ['G3', 'un glisser vers un mur ne dit rien', CT, "dire(proprioSous(cx, cy) === PROPRIO_MUR ? 'mur' : 'dehors');", '', gestes],
-  ['G4', 'Tab gardée quand une feuille est ouverte', CT, 'return vue !== null && feuille === null && question === null && loupe === null && fantome === null && pioche === null && epingleVoisine(0, 1) !== 0;', 'return vue !== null;', gestes],
+  ['G4', 'Tab gardée quand une feuille est ouverte', CT, 'return lettres && vue !== null && feuille === null && question === null && loupe === null && fantome === null && pioche === null && epingleVoisine(0, 1) !== 0;', 'return vue !== null;', gestes],
   ['G5', 'Maj et Tab vont dans le même sens que Tab', CT, 'parcourir(maj ? -1 : 1);', 'parcourir(1);', gestes],
   ['G6', 'un refus sans organisme tu', CT, 'if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {', 'if (false) {', gestes],
   ['G7', 'la Morsure ne reprend pas au jeton rendu', CT, '    rendreMorsure(v);\n', '', gestes],
-  ['G8', 'un ordre soumis ne se voit qu\'au tic suivant', CT, 'attendus = [...attendus, genre', 'attendus = [genre', gestes],
+  ['G8', 'un ordre soumis ne se voit qu\'au tic suivant', CT, 'attendus = [...attendus, o];', 'attendus = [o];', gestes],
   ['G9', 'le mot « Azur » n\'est plus une cible', CT, 'if (j2 && surAzur(sx, sy, false)) { choisirAzur(); return; }', '', gestes],   // (motif refondu, décision 163 c ; forme d'avant : « if (j2 && azurToile !== null) { »)
   ['G10', 'deux touchers sur une épingle ferment sa feuille', CT, 'instant - d.t <= DOUBLE_TOUCHER &&', 'instant - d.t < 0 &&', gestes],
   ['G11', 'Maj ralentit encore', GE, "KeyB: 'lent',", "KeyB: 'lent', ShiftLeft: 'lent',", gestes],
   ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],
-  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? P.carnet.y - h - 4 : 100,', ': 100,', fenetre],
+  ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? P.carnet.y - h - 4 : d.alerte', ': d.alerte', fenetre],
   // S1-03, les coups subis
   ['X1', 'une séparation sans mort reste muette', RE, 'if (delie && t - ticRupture > APPARIEMENT) {', 'if (false) {', ressenti],
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],
@@ -47,7 +48,7 @@ const MUTATIONS = [
   // (motif refondu, décision 155 c ; forme d'avant : « k <= FAIM_MORTELLE && !repuEn(vue, x, y) », mis à « k <= FAIM_MORTELLE »)
   ['X5', 'un cœur repu dit affamé', RE, 'C[b + CO_X] < 0 || (C[b + CO_REPU] & 1) === 1 ? null', 'C[b + CO_X] < 0 ? null', ressenti],
   ['X6', 'une épingle sans service en trait plein', RE, 'const servie = O[b + OR_SERVIE] > 0,', 'const servie = true,', ressenti],
-  ['X7', 'une cellule à toi dite à elle', RE, 'soi = P[mieux] === JOUEUR, n = haut - fait;', 'soi = P[mieux] !== JOUEUR, n = haut - fait;', ressenti],   // (155 e : une étiquette par combat ; avant, dans `texte: tombe(K[mieux], soi)`)
+  ['X7', 'une cellule à toi dite à elle', RE, 'soi = P[mieux] === JOUEUR, reste = ', 'soi = P[mieux] !== JOUEUR, reste = ', ressenti],   // (155 e : une étiquette par combat ; avant, dans `texte: tombe(K[mieux], soi)`)
   ['X8', 'une annonce attend la fin de la ligne du carnet', CA, 'ligne: () => courante ?? c.ligne(),', 'ligne: () => c.ligne() ?? courante,', ressenti],
   ['X9', 'le compte des cellules tenues dépasse le seuil', RE, 'serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), ', 'serviceTenues(O[b + OR_TENUES], ', ressenti],
   // § 2.11 et § 3.3 point 9, la Menace
@@ -61,13 +62,13 @@ const MUTATIONS = [
   // § 3.4 et § 3.5, les textes et la place
   ['E1', '« ronde » de retour dans les faits des marques', TR, 'organe actif 3:00 de suite', 'organe actif toute une ronde', essai('S1-07 : carmin', 'tests/ecran-s1.test.mjs')],
   ['E2', 'une cellule d\'Azur dite « de ton corps »', HU, 'return org > 0 && org !== JOUEUR ? MOTS_AUTRE', 'return false ? MOTS_AUTRE', ressenti],
-  ['E3', 'la ligne du carnet reste sur une épingle', HU, 'if (E[b + EP_NUMERO] !== VIDE && sousLigne(', 'if (false && sousLigne(', ressenti],
+  ['E3', 'la ligne du carnet reste sur une épingle', HU, 'for (let k = 0; k < T.n; k++) if (sousLigne(', 'for (let k = 0; k < T.n; k++) if (false && sousLigne(', ressenti],   // (S1-2c1 : chaque jalon d'une Route aussi)
   ['E4', 'deux sites collés, deux étiquettes', RE, 'SITES_JOINTS = 3;', 'SITES_JOINTS = -1;', ressenti],
-  ['E5', 'la bulle se pose sur [Carnet]', HU, "'pouls', 'lame', 'carnetPage']", "'pouls', 'lame']", fenetre],
+  ['E5', 'la bulle se pose sur [Carnet]', HU, "'pouls', 'lame', 'barre', 'carnetPage']", "'pouls', 'lame', 'barre']", fenetre],
   ['E6', 'la bulle et la ligne du carnet disent la même phrase', RC, 'REDITES[bulle.id].includes(ligne.id)', 'false', fenetre],
   ['E7', 'le cran choisi attend la trame', HU, "return k >= 0 ? k : proche(RANGEES[p], v); };", 'return proche(RANGEES[p], v); };', ressenti],
   ['E8', 'le bouton focalisé perd Entrée', EC, "|| (e.code === 'Enter' && !!e.target && e.target.tagName === 'BUTTON')", '', ['tests/ecoute.test.mjs']],
-  ['E9', 'au portrait de l\'acte I, l\'étiquette de l\'objectif sous la ligne du carnet', 'src/interface/lentilles.js', 'if (sortie.objectif) cederAuCarnet(sortie.objectif, carnet);', '', fenetre],
+  ['E9', 'au portrait de l\'acte I, l\'étiquette de l\'objectif sous la ligne du carnet', 'src/interface/lentilles.js', 'cederAuCarnet(sortie.objectif, carnet); if (sousPlace', 'if (sousPlace', fenetre],
   ['E10', 'la bulle sur l\'aperçu d\'un acte', HU, 'z.liste[0] = fantome ? z.fantome : null;', 'z.liste[0] = null;', fenetre],
   ['E11', 'la bulle sous la réponse d\'un geste', HU, 'z.liste[1] = refus !== null ? z.refus : null;', 'z.liste[1] = null;', fenetre],
   // les corrections après la contre-épreuve (contre-s1-1d.md) ; C1 à C12 : les douze qui survivaient (Y4 à Y6, Y19, Y8 à Y12, Y16, Y18, Y20)

@@ -28,6 +28,9 @@
 // un état d'un site), « Choisir » et « Refaire » (Commandes et boutons), et les trois greffes du J3, « Arborescence »,
 // « Trésor gonflé » et « Symbiose » (Allèles ; « Symbiose » est aussi une fin de campagne). Lenteur, Essaimage, Paroi
 // commune et Canalisation n'entrent qu'avec leurs cartes (J4, J5).
+// Décision 161 (j) du J3 (tâche S1-2c1) : entrent « Envoyer » et « Annuler », les deux boutons de la Route (Commandes et boutons).
+// Décision 164 (h) du J3 (tâche S1-2c2) : entrent les mots de la barre d'ordres (Commandes et boutons), « Passage ouvert » compris, et
+// « jalon » (Écrans). « Prendre » n'entrait pas (décision 59) : c'est aujourd'hui une case. Relier et Cœur viendront avec les leurs.
 
 const gele = o => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) gele(v); }
@@ -47,7 +50,8 @@ export const LEXIQUE = gele({
     'Rétracter', 'Vouer', 'Fermer', 'Ouvrir', 'Enkyster', 'Déplacer le cœur', 'Traiter', 'Troc', 'Accepter', 'Semer',
     'Réflexe', 'SI', 'ALORS', 'Écrire', 'Route', 'Charger', 'Décharger', 'Corps actif', 'Échelle', 'Exprimer', 'Ambition',
     'Remplacer', 'Confirmer', 'Passer', 'Pouls', 'Temps', 'Lentille', 'Lire', 'Commencer', 'Continuer', 'Rejouer', 'Choisir',
-    'Refaire', 'Tenir'],
+    'Refaire', 'Tenir', 'Envoyer', 'Annuler', 'Ordres', 'D\'abord', 'Prendre', 'Explorer', 'Servir d\'abord',
+    'Tenir ce bras', 'Tenir ce flocon', 'Rien à tenir ici', 'Passage ouvert'],
   'Actes propres à un lieu': ['Dévorer', 'Épargner', 'Tribut', 'Pacte', 'Fusionner', 'Amputation', 'Prise',
     'Détourner une piste', 'Partage'],
   'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],
@@ -56,7 +60,7 @@ export const LEXIQUE = gele({
   'Feuille du bas et carte de lecture': ['Vu', 'Pourquoi', 'Décision', 'Branche', 'biomasse', 'concentration', 'Stock',
     'calibre', 'débit', 'reste', 'U', 'maturité'],
   'Écrans': ['carte de titre', 'carte de fin', 'planche datée', 'carte de lecture', 'pioche', 'carnet', 'Jour', 'aparté',
-    'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille', 'Acte I', 'Acte II'],
+    'conseil', 'puce', 'épingle', 'ruban', 'loupe', 'feuille', 'Acte I', 'Acte II', 'jalon'],
   'Crans et réglages': ['Calme', 'Franc', 'Fort', 'Curiosité', 'Curiosité 0', 'Curiosité 1', 'Curiosité 2', 'Garde',
     'Garde Forte', 'Garde Moyenne', 'Garde Faible', 'Forte', 'Moyenne', 'Faible', 'Retenue', 'Retenue Cueillir',
     'Retenue Récolter', 'Retenue Piller', 'Cueillir', 'Récolter', 'Piller', 'Phase des relais'],

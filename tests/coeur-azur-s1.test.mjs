@@ -74,10 +74,11 @@ function panneau(v, L = 1400, H = 966) {
 test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, elle a faim, il ne mange plus, on le presse', () => {
   const objectif = { id: F.OBJECTIFS.rivale, fin: 6000 };
   const p = (vivres, voies) => panneau(lire({ vivres, voies, objectif })).condition;
-  assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.');
-  assert.equal(p([74, 60, 60, 32, 1, 0]), 'Prive-la de flocons, 6 s de suite. Azur a faim : plus que 60 S.');
-  assert.equal(p([74, 60, 60, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60 S.', 'la faim est celle du champ 51');
-  assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.', 'son cœur caché, l\'état reste dit');
+  // (refondu à la tâche S1-2c2 : le nombre ne quitte plus son « S », U+00A0 ; forme d'avant : une espace ordinaire, « encore 165 S. »)
+  assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165\u00a0S.');
+  assert.equal(p([74, 60, 60, 32, 1, 0]), 'Prive-la de flocons, 6 s de suite. Azur a faim : plus que 60\u00a0S.');
+  assert.equal(p([74, 60, 60, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60\u00a0S.', 'la faim est celle du champ 51');
+  assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165\u00a0S.', 'son cœur caché, l\'état reste dit');
   assert.equal(p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE)), 'Son cœur ne mange plus : 6 s de suite (3/6)');
   assert.equal(p(VIVRES, VOIES(2)), 'Son cœur est pressé : 6 s de suite (2/6)');
   assert.equal(p(null), 'Prive-la de flocons : 6 s de suite (0/6)', 'une trame sans le champ : la forme d\'avant');
@@ -176,14 +177,23 @@ test('162 (g) : perdue au temps sans qu\'Azur ait eu faim une seconde, la carte 
   assert.match(carte([nourrie(0b0010), { ...nourrie(0), voies: VOIES(3, F.VO_ASSIEGEE) }])[0], /privée de flocons que 3 s/);
 });
 
-test('162 (g) : hors d\'une Morsure, un combat dit « usées au contact » ; « mordues », près d\'une Morsure posée, la tienne ou la sienne, et d\'elle seule', () => {
+// (refondu à la décision 172 (c), point 3, cahier du J3, § 0.54 : le combat dit à qui est ce qui s'use et contre quoi, donc
+// « mordues » par la rivale seulement si c'est elle qui mord là ; formes d'avant : « 2 cellules usées au contact, toutes à toi, … » et « 2 cellules mordues, toutes à
+// toi, … », que la Morsure posée là soit la sienne ou la tienne)
+test('162 (g) : hors d\'une Morsure, un combat dit que tes cellules s\'usent ; « mordues par Azur », dans le bras d\'une Morsure posée par elle, et d\'elle seule', () => {
   const pres = [[61, 52, 1], [62, 52, 2]], contact = (x, y) => pres.find(c => c[0] === x && c[1] === y)?.[2] ?? 0;
-  const texte = (o = {}) => { const { j2 = {}, ...reste } = o, r = creerRessenti(); r.trame(lire({ ...reste, j2: { contact, ...j2 } })); return r.modele.tombes.map(t => [t.texte, t.court]); };
-  assert.deepEqual(texte(), [['2 cellules usées au contact, toutes à toi, la première tombe dans 1 pouls', '2 usées, la première dans 1 pouls']]);
-  const MORDUES = [['2 cellules mordues, toutes à toi, la première tombe dans 1 pouls', '2 mordues, la première dans 1 pouls']];
-  assert.deepEqual(texte({ j2: { intentionsAutres: [[AZUR, G.morsure, 60, 50, 1, -1]] } }), MORDUES, 'la sienne, posée');
-  assert.deepEqual(texte({ epingles: [{ numero: 3, x: 65, y: 53, t0: 100, type: F.TYPE_MORSURE }] }), MORDUES, 'la tienne');
-  assert.notDeepEqual(texte({ j2: { intentionsAutres: [[AZUR, G.morsure, 60, 50, 1, 400]] } }), MORDUES, 'annoncée, elle ne mord pas encore');
-  assert.notDeepEqual(texte({ j2: { intentionsAutres: [[AZUR, G.morsure, 40, 30, 1, -1]] } }), MORDUES, 'loin de là');
+  const texte = (o = {}) => { const { j2 = {}, ...reste } = o, r = creerRessenti(); r.trame(lire({ etrangers: [...CORPS_AZUR, [63, 52, AZUR]], ...reste, j2: { contact, ...j2 } })); return r.modele.tombes.map(t => [t.texte, t.court]); };
+  const USEES = [['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls']];
+  assert.deepEqual(texte(), USEES);
+  const MORDUES = [['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls', '2 à toi mordues par Azur : 1 pouls']];
+  // refondu à la décision 184 (a), cahier du J3, § 0.66 : une Morsure mord à la fin d'un pouls, dans son bras. Forme d'avant : au milieu d'un pouls (tic 300), une
+  // Morsure posée à 6 cellules, en (60, 50) hors de ton corps, disait déjà « mordues » ; c'était faux 42 fois sur 64 (docs/v2/s1/contre-s1-2e.md, défaut 1)
+  const FIN = 299, mord = (x, y, fin = -1) => ({ j2: { intentionsAutres: [[AZUR, G.morsure, x, y, 1, fin]] } });
+  assert.deepEqual(texte({ tic: FIN, ...mord(62, 52) }), MORDUES, 'la sienne, posée, qui prend à la fin du pouls');
+  assert.deepEqual(texte(mord(62, 52)), USEES, 'posée au milieu d\'un pouls, elle n\'a pas encore pris');
+  assert.deepEqual(texte({ tic: FIN, ...mord(60, 50) }), USEES, 'à deux cellules de ton corps, elle ne prend rien');
+  assert.deepEqual(texte({ epingles: [{ numero: 3, x: 65, y: 53, t0: 100, type: F.TYPE_MORSURE }] }), USEES, 'la tienne mord les siennes, pas celles-ci');
+  assert.notDeepEqual(texte({ j2: { intentionsAutres: [[AZUR, G.morsure, 62, 52, 1, 400]] }, tic: FIN }), MORDUES, 'annoncée, elle ne mord pas encore');
+  assert.notDeepEqual(texte({ j2: { intentionsAutres: [[AZUR, G.morsure, 40, 30, 1, -1]] }, tic: FIN }), MORDUES, 'loin de là');
   conforme(texte()[0][0]); conforme(texte()[0][1]);
 });

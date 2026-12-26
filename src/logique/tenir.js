@@ -6,8 +6,9 @@
 //   ignorés), les veines descendent FACTEUR_TENIR fois moins vite : τDown × 4 par le point d'appel masqueDescente (décision
 //   58), à l'étape « veines ». Une arête est celle de sa cellule de tête i (4·i + k), comme dans la forme mesurée (E5 de la
 //   proposition A). Rien d'autre : ni attrait, ni prix, ni règle de coupe (T2).
+// Le passage d'un Relier tenu (décision 164 f du J3 ; relier.js) descend de même, sur ses seules cellules au corps : ni rayon, ni voisines.
 
-import { attireTenir, TYPE_TENIR } from './intention.js';
+import { attireTenir, TYPE_TENIR, TYPE_RELIER } from './intention.js';
 import { gisementRevele } from './sol.js';
 
 /** Le rayon de Z (cellules, à vol d'oiseau, borne comprise) et le facteur de τDown dans Z (Choix A4 : ceux d'E5). */
@@ -28,13 +29,14 @@ export function cibleTenir(monde, org, x, y) {
 }
 
 /**
- * Le point d'appel masqueDescente (appels.js), posé dans un lieu qui ouvre Tenir : facteur[4·i + k] ← FACTEUR_TENIR pour les
- * cellules i de Z de chaque épingle Tenir de l'organisme o posée sur son corps. Sans allocation.
+ * Le point d'appel masqueDescente (appels.js), posé dans un lieu qui ouvre Tenir ou Relier : facteur[4·i + k] ← FACTEUR_TENIR pour les
+ * cellules i de Z de chaque épingle Tenir de l'organisme o posée sur son corps, et du passage de chacun de ses Relier tenus. Sans allocation.
  */
 export function masquerTenir(monde, o, facteur) {
   const liste = monde.organismes[o].etat.intentions, { L, H, proprio } = monde, r2 = RAYON_TENIR * RAYON_TENIR;
   for (let a = 0; a < liste.length; a++) {
     const e = liste[a];
+    if (e.type === TYPE_RELIER && e.tenu === 1) masquerPassage(proprio, o, e.chemin, facteur);
     if (e.type !== TYPE_TENIR || attireTenir(monde, e)) continue;
     const y0 = Math.max(0, e.y - RAYON_TENIR), y1 = Math.min(H - 1, e.y + RAYON_TENIR);
     const x0 = Math.max(0, e.x - RAYON_TENIR), x1 = Math.min(L - 1, e.x + RAYON_TENIR);
@@ -44,5 +46,13 @@ export function masquerTenir(monde, o, facteur) {
       const b = 4 * i;
       facteur[b] = FACTEUR_TENIR; facteur[b + 1] = FACTEUR_TENIR; facteur[b + 2] = FACTEUR_TENIR; facteur[b + 3] = FACTEUR_TENIR;
     }
+  }
+}
+// les cellules du passage `chemin` qui sont au corps de l'organisme o (164 f)
+function masquerPassage(proprio, o, chemin, facteur) {
+  for (let k = 0; k < chemin.length; k++) {
+    if (proprio[chemin[k]] !== o) continue;
+    const b = 4 * chemin[k];
+    facteur[b] = FACTEUR_TENIR; facteur[b + 1] = FACTEUR_TENIR; facteur[b + 2] = FACTEUR_TENIR; facteur[b + 3] = FACTEUR_TENIR;
   }
 }

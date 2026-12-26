@@ -54,10 +54,12 @@ test('160 (f) : une épingle remplacée attend son jeton — la ligne ne dit plu
     const m = modele(attente(fin)); assert.equal(m.etatCorps ?? null, null, texte); assert.equal(m.bandeau.decompte, texte); assert.deepEqual(relever(texte), []);
   }
   // une épingle levée : son jeton revient, sans Appel
-  const l = modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: 330 }] } }); assert.equal(l.etatCorps?.texte, ATTEND); assert.equal(l.bandeau.decompte, 'jeton libre dans 0:03');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 0:03' »)
+  const l = modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: 330 }] } }); assert.equal(l.etatCorps?.texte, ATTEND); assert.equal(l.bandeau.decompte, 'Appel libre dans 0:03');
   // les deux : le décompte est celui du premier qui finit
   const deux = (a, b) => modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: a }, { fin: b, x: 80, y: 60, type: 'etendue' }] } }).bandeau.decompte;
-  assert.equal(deux(310, 340), 'jeton libre dans 0:01'); assert.equal(deux(340, 310), 'ton Appel se pose dans 0:01'); assert.equal(deux(320, 320), 'ton Appel se pose dans 0:02');
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 0:01' »)
+  assert.equal(deux(310, 340), 'Appel libre dans 0:01'); assert.equal(deux(340, 310), 'ton Appel se pose dans 0:01'); assert.equal(deux(320, 320), 'ton Appel se pose dans 0:02');
 });
 
 test('160 (g) : la barre de Premier contact montre le compte écrit au-dessus d\'elle, k pas sur 6, et rien d\'autre', () => {
@@ -76,7 +78,8 @@ test('154 c : la ligne tient dans la place des états — le panneau Économie a
     const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
     hud.disposer(l, h, { u1: true, j2: true }); ecran.disposer(l, h, { u1: true, j2: true });
     const cherche = (e, r) => { for (const c of e.children ?? []) { if (c.getAttribute && c.getAttribute('data-role') === r) return c; const q = cherche(c, r); if (q) return q; } return null; };
-    const texte = e => (e === null || e.hidden ? '' : (e.children ?? []).length ? e.children.map(texte).join('') : e.textContent);
+    // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `e.textContent` tel quel)
+    const texte = e => (e === null || e.hidden ? '' : (e.children ?? []).length ? e.children.map(texte).join('') : e.textContent.replaceAll('\u00a0', ' '));
     const d = disposition(l, h, { j2: true, u1: true }), ou = d.portrait ? 'refus' : 'economie-etat';
     for (const [o, vu] of [[seul(3), ATTEND], [{ ...seul(3), epingles: EPINGLES }, '']]) {
       const m = modele(o, {}, [l, h]);
@@ -168,7 +171,8 @@ test('154 e : une Morsure qui n\'avance plus dit quand elle s\'use, puis s\'effa
   r.trame(lire({ tic: 301, epingles: E, s1: { ordres: [ordre(200, 100)] } }));
   assert.equal(r.modele.services.find(s => s.numero === 3)?.use, T.suse(100));
   r.trame(lire({ tic: 302, evenements: [{ type: 'morsureUsee', a1: 3, a2: 1, a3: 60 * 104 + 72 }] }));
-  assert.deepEqual(r.annonces().map(a => a.texte), ['Ta Morsure vers l\'est s\'est épuisée : son bras n\'avance plus.']);
+  // (refondu, décision 186 d et e ; forme d'avant : « Ta Morsure vers l'est s'est épuisée : son bras n'avance plus. »)
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ta Morsure vers la droite s\'est éteinte : elle ne prenait rien.']);
   assert.deepEqual(r.modele.usees.map(u => [u.x, u.y]), [[72, 60]]);
   assert.deepEqual(relever(T.ligneMorsureUsee(3, 0)), []);
 });

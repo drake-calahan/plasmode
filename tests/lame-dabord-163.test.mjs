@@ -29,7 +29,8 @@ const CAMERA = { cx: 56, cy: 50, rayon: 26 };
 
 // ---------------------------------------------------------------- (d) la Lame et les panneaux
 
-const PANNEAUX = ['.objectif', '.menace', '.economie', '.legende', '.bulle', '.carnet > span', '.refus > span', '.carte'];
+// (refondu à la tâche S1-2c2 : l'aide d'un ordre armé est une plaque, décision 166 d, sauf celle de la Lame, que son trait traverse ; forme d'avant : sans `.aideOrdre .dit`)
+const PANNEAUX = ['.objectif', '.menace', '.economie', '.legende', '.bulle', '.carnet > span', '.refus > span', '.carte', '.aideOrdre .dit'];
 const regles = STYLE.split('\n').flatMap(l => { const m = /^(\.hud[^{]*)\{([^}]*)\}/.exec(l); return m ? [{ selecteurs: m[1].split(/,(?![^(]*\))/).map(s => s.trim()), corps: m[2] }] : []; });
 test('163 (d) : la Lame armée, chaque panneau de texte laisse passer le doigt ; aucun autre élément qui le prend n\'est un simple panneau', () => {
   const r = regles.find(x => x.selecteurs.some(s => s.startsWith('.hud[data-lame="1"]')));

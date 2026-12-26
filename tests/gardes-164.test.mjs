@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerHud } from '../src/interface/hud.js';
+import { creerHud, STYLE } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, pointVise } from '../src/interface/camera.js';
@@ -30,8 +30,10 @@ test('164, gardes de 163 (c) : la page donne au contrôle les mots des deux toil
   const appels = l => [...principal.matchAll(l)].map(m => m[1].replace(/\s+/g, ' '));
   assert.deepEqual(appels(/controle\.etiquettes\((.*?)\);/g), ['s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null']);
   assert.deepEqual(appels(/emergences\.actives\((.*?)\)[,;]/g), ['vue, temps, ligne, etat.pause']);
-  // l'état d'où vient la pause est celui du contrôle, à la même image
-  assert.match(principal, /const etat = controle\.etat\(\), actives = emergences\.actives\(/);
+  // l'état d'où vient la pause est celui du contrôle, à la même image (refondu à la fusion dans la barre, où la page lit l'état avant de choisir la
+  // ligne du carnet, 161 i ; forme d'avant : « const etat = controle.etat(), actives = emergences.actives( », d'un seul tenant)
+  const lu = [...principal.matchAll(/const etat = controle\.etat\(\)/g)], demande = principal.indexOf('const actives = emergences.actives(');
+  assert.equal(lu.length, 1); assert.ok(demande > lu[0].index && !/^ {2}(?:function|\})/m.test(principal.slice(lu[0].index, demande)), 'dans la même fonction, à la même image');
 });
 
 test('164, garde de 163 (c) : les mots de l\'écran du J2 sont ceux de la dernière image : l\'annonce passée, son mot ne se touche plus', () => {
@@ -98,12 +100,14 @@ test('164, garde de 163 (a) : un site de nœud sous le doigt passe avant la peau
   for (const genre of ['structure', 'structureAutre', 'corps']) assert.equal(visee([{ genre }])?.org, 2, `${genre} ne passe pas avant elle`);
 });
 
-test('164, garde de 163 (c) : la carte de lecture ouverte par un mot se dit tenue au modèle de l\'écran, celle du survol non', () => {
+// (refondu à S1-2c3, décision 172 b, 2) forme d'avant : « la carte de lecture ouverte par un mot se dit tenue au modèle de l'écran, celle du survol non » :
+// `r.etat.lecture` y était ouverte et `r.hud().tenue` vrai. Un mot n'ouvre plus cette carte, et aucune ne prend plus le doigt
+test('164, garde de 163 (c) : un mot n\'ouvre pas de carte de lecture ; celle du survol, ouverte, laisse passer le toucher', () => {
   const vue = monde({ gisements: [{ numero: 0, x: 60, y: 62, reste: 0, resteInitial: 200, rayon: 3 }] }), b = sur(vue), m = mot(b, 'vide'), r = b.toucher([m.x, m.y]);
-  assert.ok(r.etat.lecture); assert.equal(r.hud().tenue, true, 'elle prend le doigt : sa carte ne laisse pas passer un toucher');
+  assert.equal(r.etat.lecture, null); assert.deepEqual(r.soumis.map(c => c.type), ['appeler'], 'le toucher va au flocon vide');
   const s = b.toucher(b.ecran(76, 70)); s.ctl.bouton('fermer'); const q = b.ecran(60, 62);
   s.ctl.gestes.pointeur({ phase: 'bouge', id: 1, x: q[0], y: q[1], t: 9000, genre: 'souris', bouton: -1 }); for (let t = 9000; t < 12000; t += 100) s.ctl.image(t, 0);
-  assert.ok(s.ctl.etat().lecture, 'le repos de la souris ouvre la sienne'); assert.equal(s.hud().tenue, false);
+  assert.ok(s.ctl.etat().lecture, 'le repos de la souris ouvre la sienne'); assert.equal('tenue' in s.hud(), false); assert.doesNotMatch(STYLE, /\.carte(?![\w-])[^{]*\{[^}]*pointer-events: auto/);
 });
 
 test('164, garde de 163 (a) : l\'automate à l\'écran, son glisser vers un flocon tombé sur Azur, passe par [Appel au flocon] de la feuille d\'Azur', () => {
@@ -123,11 +127,11 @@ test('164, garde de 163 (a) : l\'automate à l\'écran, son glisser vers un floc
 });
 
 test('164, garde de 163 (c) : dans l\'anneau de l\'Objectif, le mot d\'une épingle nomme son épingle, pas l\'anneau autour duquel il est écrit', () => {
-  // l'Objectif est un flocon où deux épingles sont plantées : celle qui s'use, à son bord, et une autre au centre de l'anneau
+  // (refondu, décision 186 d : forme d'avant, /s'use dans/) l'Objectif est un flocon où deux épingles sont plantées : celle qui s'éteint, à son bord, et une autre au centre de l'anneau
   const ordre = o => { const l = new Array(F.OR_LARGEUR).fill(-1); for (const [k, v] of Object.entries({ 0: 2, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 15: 1, ...o })) l[k] = v; return l; };
   const vue = monde({ objectif: { id: 1, progres: 1, cible: 8, gisement: 1 }, gisements: [{ numero: 1, x: 60, y: 62, reste: 120, resteInitial: 200, rayon: 4 }],
     epingles: [{ numero: 3, x: 62, y: 62, t0: 100 }, { numero: 5, x: 60, y: 62, t0: 160 }], s1: { ordres: [ordre({ 1: 1, 2: 1, 4: 200, 16: 100 }), ordre({})] } });
-  const b = sur(vue), m = mot(b, /s'use dans/), O = b.scene.objectif, p = b.ecran(62, 62); assert.ok(Math.hypot(p[0] - O.x, p[1] - O.y) < O.r, `l'épingle est dans l'anneau : ${JSON.stringify([p, O.x, O.y, O.r])}`);
+  const b = sur(vue), m = mot(b, /s'éteint dans/), O = b.scene.objectif, p = b.ecran(62, 62); assert.ok(Math.hypot(p[0] - O.x, p[1] - O.y) < O.r, `l'épingle est dans l'anneau : ${JSON.stringify([p, O.x, O.y, O.r])}`);
   const r = b.toucher([m.x, m.y]);
   assert.deepEqual([r.etat.feuille?.genre, r.etat.feuille?.numero, r.soumis.length], ['epingle', 3, 0]);
 });

@@ -42,18 +42,22 @@ import {
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
-  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_X1, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES,
+  OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
-  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './trame-format.js';
-import { MERCI, assiegee, vivresDuCoeur } from './traiter.js';
+import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { vivres, affamee } from './rivales/rivale.js';
-import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { serviceRelatif, TYPE_GISEMENT, TYPE_ETENDUE, TYPE_TENIR, TYPE_ROUTE, TYPE_RELIER, routePrend, attireTenir, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
+import { nbJalons } from './route.js';
+import { pousseesDe } from './relier.js';
 import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
-import { coeurIrait, plafondCoeur } from './coeur.js';
+import { cheminDuCoeur, coeurIrait, plafondCoeur } from './coeur.js';
+import { plaiesVisees, porteeLame } from './coupe.js';
+import { notionOuverte } from './commandes.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
 import { tache } from './sol.js';
 import { profilFin } from './evolution/marques.js';
@@ -180,8 +184,11 @@ function ranger(E, type, a1, a2, a3) {
 }
 
 // (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
-// (sprint S1, lot S1-1b) et 34, l'ordre invalide
-const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34;
+// (sprint S1, lot S1-1b) et 34, l'ordre invalide, plus 16 fois sa cause quand c'est un Relier (158 d, tâche S1-2a2 : 34, CAUSES_RELIER) ;
+// 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20)
+const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_LONGUEUR = 33, PAR_CAUSE = 16;
+const detailRefus = (e, r) => (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? e.org | 0 : r === REFUS_ORDRE ? (e.org | 0) + PAR_CAUSE * (e.cause | 0)
+  : r === REFUS_LONGUEUR ? (e.cause === CAUSES_RELIER.loin ? e.cellules : e.rang) | 0 : e.epingle | 0);
 // a3 de l'événement fusion (lot R8) : round(S) + 65 536·round(P) du trésor passé, bornés
 function tresorFusion(t) {
   if (t === undefined || t === null) return 0;
@@ -213,8 +220,8 @@ function coder(E, e, L) {
     case 'coeurFondu': ranger(E, T, e.coeur | 0, e.recoit | 0, org | 0); break;
     case 'coeurPerdu': ranger(E, T, e.coeur | 0, e.cellule | 0, org | 0); break;
     case 'organismeMort': ranger(E, T, org | 0, 0, 0); break;
-    // (décision 106 d du J3, lot I3b) les refus 29 à 32 (et 34, S1) portent en a3 l'organisme refusé, les autres l'épingle (0 sans)
-    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX) || r === REFUS_ORDRE ? org | 0 : e.epingle | 0); break; }
+    // (décision 106 d du J3, lot I3b ; S1, § 2.6 et § 2.8 ; 158 d) a3 : detailRefus
+    case 'refus': { const r = e.code | 0; ranger(E, T, aCle(COMMANDES, e.commande) ? COMMANDES[e.commande] : COMMANDES.autre, r, detailRefus(e, r)); break; }
     case 'structure': {
       const nom = e.structure, t = aCle(TYPES_STRUCTURE, nom) ? TYPES_STRUCTURE[nom] : -1;
       const c = t >= 0 ? CLASSES_STRUCTURE[t].indexOf(e.classe) : 0;
@@ -259,6 +266,11 @@ function coderJ2(E, e, T, L) {
     case 'merciLeve': ranger(E, T, e.coeur | 0, e.org | 0, 0); break;
     // décision 162 (f) : une annonce d'une rivale refusée à son échéance ; a2 la cellule annoncée
     case 'annonceTombee': ranger(E, T, e.org | 0, (e.y | 0) * L + (e.x | 0), e.genre | 0); break;
+    // décision 158 (d), tâche S1-2a2 : le passage d'un Relier du joueur ouvert (a2 : tenu, 164 f), ou perdu ; a3 une cellule du passage
+    case 'relie': if ((e.org | 0) === 1) ranger(E, T, e.epingle | 0, e.tenu | 0, e.milieu | 0); break;
+    case 'relierTombe': if ((e.org | 0) === 1) ranger(E, T, e.epingle | 0, e.cause | 0, e.milieu | 0); break;
+    // décision 161 (k), tâche S1-2c3 : l'Appel posé sur une odeur suit le flocon (odeur.js ne publie que pour l'organisme 1)
+    case 'odeurSuivie': ranger(E, T, e.epingle | 0, e.gisement - 1, (e.y | 0) * L + (e.x | 0)); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
     // sprint S1, § 2.16 : la cellule rompue du joueur et sa cause (rupture.js ne publie que pour l'organisme 1)
@@ -548,6 +560,8 @@ function ecrireJ3(v, monde, org) {
   ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
   ecrireEcheances(monde, org, v.echeances);
+  // 52 et 53 (décision 172 c) : le chemin de chaque cœur qui marche, et où la Lame du joueur porte
+  ecrireChemins(monde, org, v.chemins); ecrirePorteeLame(monde, org, v.porteeLame);
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
   for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
   // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)
@@ -598,19 +612,40 @@ function ecrireOrdres(monde, org, t, tic) {
     for (let c = OR_X1; c < OR_SEUIL; c++) t[b + c] = -1;
     t[b + OR_SEUIL] = 0; t[b + OR_RESTE] = -1;
     if (r >= n) continue;
-    const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE;
-    const g = relatif && (type === TYPE_GISEMENT || type === TYPE_TENIR && attireTenir(monde, e)) ? monde.gisement[e.y * monde.L + e.x] : 0;
+    const e = liste[r], type = e.type, appel = type === TYPE_GISEMENT || type === TYPE_ETENDUE || type === TYPE_ROUTE || type === TYPE_RELIER;
+    const g = relatif && (type === TYPE_GISEMENT || type === TYPE_TENIR && attireTenir(monde, e) || type === TYPE_ROUTE && routePrend(monde, org, e)) ? monde.gisement[e.y * monde.L + e.x] : 0;
     let servie = 0;
     for (let c = 0; c < SERVIES_CASES; c++) servie += org.serviesEpingles[SERVIES_LARGEUR * c + r + 1];
     t[b + OR_ORDRE] = type; t[b + OR_DABORD] = org.epingleDabord[0] === e.n ? 1 : 0; t[b + OR_SERVIE] = relatif ? servie : -1;
     t[b + OR_TENUES] = org.tenuesEpingles[r]; t[b + OR_SANS_PROGRES] = org.sansProgres[r];
     t[b + OR_SEUIL] = g !== 0 ? seuilTenue(monde, g) : appel ? 1 : 0;
-    t[b + OR_RESTE] = usure > 0 && appel ? usure - org.sansProgres[r] : -1;
+    t[b + OR_RESTE] = usure > 0 && appel && !(type === TYPE_RELIER && e.tenu === 1) ? usure - org.sansProgres[r] : -1;
+    // (tâche S1-2a1, § 2.8 : le rang du jalon courant, le nombre de jalons et leurs cellules ; l'origine, à l'état, ne s'écrit pas)
+    if (type === TYPE_ROUTE) {
+      t[b + OR_JALON] = e.jalon; t[b + OR_NB_JALONS] = nbJalons(e);
+      for (let c = 2; c < e.jalons.length; c++) t[b + OR_X1 + c - 2] = e.jalons[c];
+    }
+    if (type === TYPE_RELIER) ecrirePassage(monde, org, e, t, b);
     // (décision 154 e du J3 : une Morsure qui s'use dit de même ses tics sans effet et ceux qui lui restent, 0 au moins ;
     // relevée à la fin d'un pouls)
     if (usureM > 0 && type === TYPE_MORSURE && e.vu !== undefined) {
       const sans = tic - e.vu; t[b + OR_SANS_PROGRES] = sans; t[b + OR_RESTE] = sans < usureM ? usureM - sans : 0;
     }
+  }
+}
+
+// (décision 158 d, tâche S1-2a2) le passage d'un Relier, à la ligne b du champ 50 : ses cellules poussées et son nombre, ses deux
+// bouts, ses pas depuis le premier, PAS_PAR_ENTIER par entier (trame-format.js, PAS_X), et s'il est ouvert et tenu (164 f)
+function ecrirePassage(monde, org, e, t, b) {
+  const c = e.chemin, n = c.length - 2, L = monde.L;
+  t[b + OR_JALON] = pousseesDe(monde, org.id, e); t[b + OR_NB_JALONS] = n; t[b + OR_SEUIL] = n; t[b + OR_TENUES] = 0;
+  t[b + OR_X1] = e.x; t[b + OR_X1 + 1] = e.y; t[b + OR_X1 + 2] = e.x2; t[b + OR_X1 + 3] = e.y2; t[b + OR_TENU] = e.tenu;
+  for (let k = 4; k < 7; k++) t[b + OR_X1 + k] = 0;
+  for (let k = 0; k <= n; k++) {
+    const x = c[k] % L, u = c[k + 1] % L, dx = u - x, dy = (c[k + 1] - u - c[k] + x) / L;
+    let d = 0;
+    while (PAS_X[d] !== dx || PAS_Y[d] !== dy) d++;
+    t[b + OR_X1 + 4 + ((k / PAS_PAR_ENTIER) | 0)] |= d << (3 * (k % PAS_PAR_ENTIER));
   }
 }
 
@@ -656,7 +691,7 @@ function ecrireVivres(monde, az, org, v) {
   const cs = az.etat.coeurs, M = monde.etatJ2.mercis;
   let choisi = -1, pression = 0, reste = 0, flocons = 0;
   for (let h = 0; h < cs.length; h++) {
-    if (cs[h].cellule < 0) continue;
+    if (!coeurCompte(cs, h)) continue;
     let p = 0;
     for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.coeur === h && l.attaquant === 1 && l.compte > p) p = l.compte; }
     vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR);
@@ -668,6 +703,29 @@ function ecrireVivres(monde, az, org, v) {
   if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
   vi[VI_FAIM] = affamee(az, vivres(monde, az)) ? 1 : 0;
+}
+
+// Champ 52 (décision 172 c, point 6 ; trame-format.js, CM_*) : le chemin de chaque cœur du joueur qui marche, dans l'ordre du champ 11 ; (décision
+// 186 b) celui d'un déplacement ordonné, marqué CM_ORDONNE.
+const PAS_DU_COEUR = new Uint8Array((CM_LARGEUR - CM_PREMIER) * PAS_PAR_ENTIER);
+function ecrireChemins(monde, org, t) {
+  t.fill(0);
+  const cs = org !== null ? org.etat.coeurs : null, nb = cs === null ? 0 : cs.length < CM_LIGNES ? cs.length : CM_LIGNES;
+  for (let h = 0; h < nb; h++) {
+    const b = h * CM_LARGEUR, n = cheminDuCoeur(monde, org, cs[h], PAS_DU_COEUR);
+    t[b + CM_PAS] = n;
+    // (J2-43 b) la même boucle, qu'il marche ou non : le premier cœur affamé ne prend pas la fonction optimisée au dépourvu
+    for (let k = 0; k < PAS_DU_COEUR.length; k++) { const d = PAS_DU_COEUR[k]; t[b + CM_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] |= (k < n ? d : 0) << (3 * (k % PAS_PAR_ENTIER)); }
+    t[b + CM_PREMIER] |= n > 0 && cs[h].deplacement.actif === 1 ? CM_ORDONNE : 0;
+  }
+}
+
+// Champ 53 (décision 172 c, point 2 ; PL_*) : où la Lame du joueur porte chez une rivale, écrit par la règle même (coupe.js, porteeLame) ; puis ses pointes qu'une
+// plaie arrête (décision 185 ; coupe.js, plaiesVisees), que la coupe soit ouverte ou non.
+function ecrirePorteeLame(monde, org, t) {
+  if (org === null || monde.etatJ2 === undefined || monde.travail.bDist === undefined || !notionOuverte(monde, 'coupe')) t.fill(0);
+  else porteeLame(monde, org, t);
+  if (org !== null && monde.cicatrice !== undefined) plaiesVisees(monde, org, t);
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

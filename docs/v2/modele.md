@@ -106,7 +106,7 @@ pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). 
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `tissusPassifs` (1/s) (J3-04 : rien avant l'acte II) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `odeurs` (décision 161 k) → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `tissusPassifs` (1/s) (J3-04 : rien avant l'acte II) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic (matière de
@@ -127,6 +127,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `croissance` | `bourgeonner` (`croissance.js`) | en deux phases : les pointes prêtes demandent leur voisine, puis chaque cellule demandée naît de la plus forte demande | 3.6 |
 | `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres, sur l'état du début de l'étape | 3.7 |
 | `enterrer` | `enterrer` (`croissance.js`) | elles meurent ; leur matière va à leurs voisines vivantes, ou au sol | 3.7 |
+| `odeurs` | `suivreOdeurs` (`odeur.js`) | les Appels du joueur posés sur une odeur suivent les flocons révélés par les naissances du tic | 3.10 |
 | `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps, le cœur d'un corps séparé sans coupe dans le plus grand morceau et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
@@ -780,10 +781,12 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   baryPoids, baryY / baryPoids, § 3.3), par dx² + dy², la plus petite en indice en cas d'égalité. Le pas suit un plus
   court chemin dans son corps (pas ouverts entre ses cellules, pas droits 5 et diagonaux 7 multipliés chacun par le
   facteur de longueur de son arête ; à distance égale, la voisine de plus petit indice). Il ne bouge pas si une cellule
-  d'un autre organisme est à 6 cellules au plus (dx² + dy² ≤ 36), ni pendant un `deplacerCoeur` actif. Annonces :
+  d'un autre organisme est à 6 cellules au plus (dx² + dy² ≤ 36), ni pendant un `deplacerCoeur` actif (ses pas ordonnés sont alors gratuits, ci-dessous). Annonces :
   `coeurAffame` { coeur, cible } au premier pas d'un épisode (la faim revenue sous 3 le finit : `cible` = −1),
   `coeurDeplace` { coeur, vers, cause : 'faim' } à chaque pas. Elle remplace le cœur affamé du prototype (`coeurMobile`,
   retiré) : un cœur ne bouge plus d'une case par seconde, mais d'un pas par pouls au plus, après trois pouls de faim.
+  Rejugée à Premier contact, où le cœur se déplace aussi sur ordre depuis la tâche S1-2a2, par la règle de 155 (c) : elle y reste, le
+  Scripté perd la graine 2 sans elle (`docs/v2/s1/releves/s2a2-coeur-fixe.jsonl`).
   **En place** (`coeurFixe`, une donnée de lieu, 0 ou 1, décision 155 c du J3 : 1 à l'Éveil, au Détour et à La lampe, posée à
   l'état du lieu par `lieux/charger.js` ; absente, la marche d'avant, pour les rivales, Premier contact (le Scripté y perdrait
   une victoire), Le dédale, Carmin, les scènes d'essai et
@@ -792,6 +795,22 @@ tous les cœurs de `coeurs[]` : une composante du corps qui en porte un n'est pa
   pas. Mesure : `tools/sondes/coeur-fixe-s1.mjs`, `docs/v2/s1/releves/155-coeur-fixe.jsonl`.
   Une marche ne se date dans la trame (champ 48) que si elle aura lieu : `coeurIrait` relit les conditions de la migration, sauf
   la faim et l'heure (décision 157 e). Un cœur déjà sur sa cible n'a donc plus de date.
+- **Déplacer le cœur** (`avancerDeplacements`, au tic de reste 9 modulo 10, avant la migration de faim ; J3-83 ; commande `deplacerCoeur`, § 4) : un pas
+  par seconde vers la cible, par un plus court chemin de son corps, `PRIX_PAS_COEUR` = 2 S par pas pris, brûlés de son trésor ; sous 2 S le pas attend.
+  L'ordre finit quand la cible est atteinte, quitte le corps ou s'en trouve coupée.
+  **Affamé, il va où on lui dit, gratuitement** (décision 164 g du J3, tâche S1-2a3 ; `pasGratuit`) : pour le joueur, là où la marche de faim est
+  ouverte (pas de `coeurFixe`), tant que ce cœur a faim (3 pouls, la condition même de la marche), ses pas ordonnés ne coûtent rien, trésor vide ou
+  non, et vont au rythme de cette marche : un pas aux tics de reste `pasFaim` − 1. Dès qu'il n'a plus faim, le prix et le pas par seconde reviennent.
+  La faim qui dit le prix est lue sur la cellule qu'il quitte, comme la migration la compterait à ce tic s'il y restait : le pouls qui l'y rassasie rend le
+  pas payant, celui où elle atteint 3 le rend gratuit. La migration, juste après, la compte sur la cellule où il arrive : le pas qui mène au sucre est
+  donc gratuit et finit la faim ; celui qui quitte le sucre est payé.
+  **Affamé et pressé, il court** (décision 165 e du J3 ; `rythmePas`, `coeurPresse`) : tant qu'une rivale presse ce cœur, ses pas gratuits vont d'un par
+  seconde, comme les pas payés. « Pressé » se lit dans l'état : sa ligne de merci, comptée dès le premier pas de contact où une rivale le presse, libérée au
+  premier sans pression (§ 3.14) ; ou le sort qu'une rivale annonce au joueur. Pressé sans faim, il paie ; sans ordre, rien ne change.
+  Un pas gratuit qui arrive laisse l'ordre actif jusqu'au passage suivant : la marche n'ajoute pas un second pas au même tic. « Une rivale à 6 cellules »
+  et « un organisme qui n'absorbe rien » retiennent la marche autonome, non les pas ordonnés : ce sont des conditions du choix du cœur, pas de sa faim.
+  L'aperçu (`fantome.js`, champ 45) lit les mêmes fonctions : 0 S tant qu'il a faim, et les tics par pas. Mesures : `tools/sondes/coeur-affame-s1.mjs`,
+  `tools/sondes/coeur-presse-s1.mjs`.
 - **Cœur provisoire et fonte** (`coeursProvisoires`, au tic de reste 9 modulo 10, après les corps et la migration).
   Fontes d'abord, du plus grand rang au plus petit : un cœur provisoire dont le corps est celui d'un autre cœur fond dans
   le premier cœur non provisoire de ce corps (rang dans `coeurs[]`), sinon dans le provisoire de plus petit rang (entre
@@ -927,6 +946,83 @@ fermée, puis l'ordre et la cible.
   Z n'agit pas. Le gisement épuisé, l'attrait s'éteint et Z s'allume.
 - Elle n'est ni atteinte ni usée : le joueur la lève, ou la remplace. `remplacer` sans champ `ordre` garde Tenir ; lever ou
   remplacer coûte le verrou de 60 tics. Une Tenir sans attrait ne reçoit pas de Poussée.
+
+**Le champ `ordre`** (sprint S1, § 2.6 ; tâche S1-2a1 ; `tests/route-s1.test.mjs`). Un Appel porte l'un des ordres d'`ORDRES`
+(commandes.js), ou aucun (« defaut » : le type tiré de la cible, comme avant) :
+- « prendre » : une épingle de type 1, sur un gisement révélé seulement (sinon « ordre invalide », 34) ; atteinte à la prise ;
+- « explorer » : une épingle de type 2 partout, un gisement compris ; atteinte à la première cellule ;
+- « tenir » (ci-dessus), « route » et « relier » (ci-dessous). Un `typeAppel` contraire à l'ordre est refusé 34.
+
+La donnée `ordres` d'un lieu est la liste de ceux qu'il ouvre (`monde.ordres` ; vérifiée au chargement : des noms d'`ORDRES`, une
+fois chacun, et « tenir », « route » et « relier » là seulement où leur notion est ouverte). Elle est donnée à l'Éveil (prendre,
+explorer), au Détour (et route, relier), à Premier contact et à La lampe (et tenir, route, relier), au Dédale (prendre, explorer, route,
+relier). Sans elle (Carmin, scènes), « prendre » et « explorer » sont ouverts, « tenir », « route » et « relier » selon leur notion. Un ordre fermé
+par la donnée est refusé 34 ; « tenir » sans sa notion garde « notion fermée ». C'est une donnée de la partie, comme
+`monde.notions` : ni sauvegardée, ni dans l'empreinte. `remplacer` porte les mêmes ordres, sauf « route » et « relier » (34) ; sans
+champ, il garde Tenir et tire le type de la cible pour les autres : une Route ou un Relier remplacés deviennent un Appel.
+
+**La Route** (sprint S1, § 2.8, décision 158 c ; tâche S1-2a1 ; `route.js`, `intention.js`, `tests/route-s1.test.mjs`).
+`{ type: 'appeler', org, ordre: 'route', jalons: [[x, y], …] }`, 2 à 4 jalons, pose une épingle de type 4 (`TYPE_ROUTE`), un numéro et
+un jeton jusqu'à la fin : { n, x, y, type, t0, `jalon`, `jalons` }, où (x, y) est le jalon courant, `jalon` son rang (1 à 4) et
+`jalons` la liste à plat [x0, y0, x1, y1, …], l'origine (x0, y0) en tête : la cellule du corps la plus proche du premier jalon.
+- *Portée.* Le premier jalon se juge du corps, chacun des autres du précédent : à moins de `porteeIntention` (60) cellules de
+  chemin, murs contournés, sinon « jalon hors de portée » (33). Un jalon hors de la maille ou dans un mur : 34. Le premier refusé
+  arrête la commande ; l'événement `refus` porte son `rang` (1 à 4, 0 pour une liste mal formée) ; rien ne change.
+  La distance de ces jugements et du chemin est en pas nominaux (5 et 7), sans le bruit de longueur de la maille : c'est ce que
+  l'écran peut refaire de la trame seule (`src/interface/route.js`, `apercuRoute`).
+- *Un seul jalon attire, et aucun autre bord ne part.* Le champ de distance du jalon courant n'existe que dans son couloir, les cellules
+  à `RAYON_ROUTE` = 6 au plus du chemin de l'origine jusqu'à lui (Choix, mesuré : docs/v2/s1/lot-s1-2a1.md) ; hors de lui, la
+  Route n'attire rien. Dans le couloir, la règle d'une épingle qui attire, sous « relatif » comme sous « max ». Les étapes
+  passées restent au couloir : un bras qui a reculé repousse le long de la Route.
+- *Passage.* À l'étape `intentions`, une fois par seconde, un jalon occupé par une cellule de l'organisme passe au suivant au
+  même tic, sans événement, et les compteurs de l'usure repartent pour le nouveau ; des jalons déjà occupés se sautent, à la pose
+  comme en route. Le dernier finit en Prendre (min(8 ; cellules) tenues, sous « relatif ») s'il est sur un gisement révélé à cet
+  instant, en Explorer sinon : `intentionAtteinte`, le jeton redevient libre.
+- *Lever* (`rappeler`) lève toute la Route et verrouille son jeton 60 tics, à tout jalon. *Usure* : `usure` tics sans progrès vers le
+  jalon courant font tomber toute la Route (`epingleUsee`), son jeton libre. Une Route tenue en entier est refusée « déjà là »
+  (35) sous `pousseChoisie`, atteinte à la pose ailleurs. « D'abord » vaut pour la Route, d'un jalon à l'autre.
+
+**Relier deux bras** (sprint S1, décision 158 d ; tâche S1-2a2 ; `relier.js`, `intention.js`, `tests/relier-s1.test.mjs`).
+`{ type: 'appeler', org, ordre: 'relier', x, y, x2, y2 }`, deux cellules du corps, pose une épingle de type 7 (`TYPE_RELIER`), un numéro et
+un jeton jusqu'à [Lever] : { n, x, y, type, t0, x2, y2, `chemin`, `tenu` }, où `chemin` est la liste des cellules du passage, les deux bouts compris,
+et `tenu` 0 tant qu'il se pousse, 1 une fois ouvert (décision 164 f du J3, tâche S1-2a3 ; avant, la jonction rendait l'épingle et le jeton).
+- *Le passage.* Le plus court chemin libre entre les deux bras, en pas nominaux (5 et 7), sans le bruit de longueur de la maille : ni mur,
+  ni cellule d'un organisme ; un pas en biais est fermé par un coin de mur ou d'un autre organisme ; à chaque pas, la voisine d'indice le
+  plus petit. Il est jugé sur la maille vraie, pénombre comprise.
+- *Un bout* est la cellule choisie et les cellules du corps à `RAYON_BOUT` = 3 cellules d'elle au plus, dans le corps ; au cœur d'un amas,
+  jusqu'à son bord et une cellule de plus. À longueur égale, le passage part de la cellule la plus proche de celle qui est choisie.
+- *Refus*, avec leur cause (`CAUSES_RELIER`) et les cellules du passage dans l'événement ; rien ne change. « Ordre invalide » (34) : 1 `bras`,
+  pas deux cellules du corps ou deux bouts qui se touchent ; 5 `detache`, deux parts détachées du cœur, où rien ne pousse ; 2 `mur`, aucun
+  passage ; 4 `pres`, le chemin par le corps n'est pas plus long que `DETOUR_MIN` = 1 fois le passage (2 fois avant 164 f). « Passage trop long » (33) : 3 `loin`, plus de
+  `RELIER_MAX` = 20 cellules libres. Puis « aucun jeton ».
+- *Deux têtes attirent, elles seules* : la première cellule libre du passage depuis chaque bout, avec la note d'un Appel à sa cible, refaite à
+  chaque tic à l'étape `jetons`. « D'abord » leur donne la fenêtre de service et sa marge.
+  L'étape ne lit les épingles que des organismes qui ont un Relier : leur compte (`travail.posesRelier`) est refait de l'état après une
+  restauration et après une copie (`compterRelier`), si bien qu'une partie reprise pendant un Relier est la même au bit près.
+- *Une Poussée vers un Relier* presse ses deux bouts : une pointe compte sa distance au plus proche des deux. Le cœur qui paie est le plus proche
+  du premier bout.
+- *La jonction.* Une fois par seconde, toutes les cellules du passage au corps : le passage est ouvert, `relie` (`tenu` = 1), et **il tient tant qu'on le
+  tient** (164 f) : l'épingle et son jeton restent. Les veines de ses cellules descendent `FACTEUR_TENIR` = 4 fois moins vite (`masquerTenir`, posé là où
+  Tenir ou Relier est ouvert) ; une cellule qui meurt attire de nouveau et se repousse, un bout mort compris tant que son bras est à 3 cellules ; il ne
+  s'use plus. C'est le passage qui tient, pas la boucle : le flux prend le plus court, l'ancien bras peut mourir.
+- *Coupé.* Si un autre organisme prend une cellule du passage, ou si un bout meurt pendant la poussée, le passage se refait de ce qui est déjà poussé
+  (un bout mort se reprend à 3 cellules au plus) ; `tenu` revient à 0 jusqu'à la jonction neuve, qui publie `relie` de nouveau. Deux pousses qui se
+  touchent déjà par le corps : le passage devient ce chemin du corps. Sans passage, ou à plus de 20 cellules, l'ordre tombe : `relierTombe` et sa
+  cause, jeton libre.
+- *Lever* verrouille le jeton 60 tics ; le passage redevient une veine comme une autre. *Usure*, en poussée seulement : `usure` tics sans une cellule de
+  plus au passage font tomber l'ordre (`epingleUsee`) ; un passage refait remet son compteur à 0.
+- Mesuré, passage encore ouvert 90 s après la jonction : 45 fois sur 49 (`docs/v2/s1/lot-s1-2a3.md` § 3).
+- *L'aperçu.* `apercuRelier(vue, a, b)` et `cheminRelier(vue, r)` (`src/interface/relier.js`) refont la règle et le passage de la trame seule.
+
+**L'Appel posé sur une odeur** (décision 161 k du J3, tâche S1-2c3 ; `odeur.js`). Un flocon caché se voit par sa tache floue (§ 3.8). Au tic où il se
+révèle au joueur, après les naissances, chaque épingle Explorer (type 2) du joueur dont la cible est dans cette tache devient Prendre (type 1) sur la
+cellule du flocon la plus proche d'elle (la plus petite distance à vol d'oiseau ; à égalité, le plus petit indice) : même numéro, même jeton ;
+« d'abord » lui reste ; ses compteurs (cellules tenues, meilleure distance, usure) repartent comme à la pose ; `odeurSuivie` le dit. Dans un lieu qui donne `pousseChoisie` seulement (un journal d'avant se rejoue au bit près). Une cible en
+attente de la fin d'un verrou suit de même (`epingle` = 0). Plusieurs flocons au même tic : le plus proche ; un flocon qu'une autre épingle du joueur
+prend déjà ne compte pas. Rien ne change pour une épingle posée après la révélation, hors d'une tache, pour une Route, Tenir ou une rivale, ni pour
+un gisement `sansTache`. Aucun état de plus : `travail.suivis` est vide entre deux tics. **Jamais sous une lampe qui brûle** (décision 188 a, tâche
+S1-2h ; `sousLampe`, `observateur.js`) : une cellule du flocon dans le disque d'une lampe annoncée ou allumée ne se vise pas ; sans autre cellule,
+l'épingle reste Explorer là où le joueur l'a posée, et `odeurSuivie` ne se publie pas.
 
 La donnée `jetonsJoueur` (2 à 6) remplace le nombre de jetons de départ de l'acte pour le joueur, sous l'un ou l'autre
 service : 2 à Éveil, 3 au Détour, à Premier contact et à La lampe.
@@ -1150,6 +1246,13 @@ Cahier du jalon 2, § 3.10.6 et § 3.10.7.
   une voisine j de la cellule du cœur (8 voisines, pas ouvert, cellule de q) où N_j(o) = Σ_{i de o} f_ij − F_j > R_j
   (f_ij = F_i/k_i, ou F_i sous le repli `force & 2` du contact), le compte de la paire monte de 1 ; sinon la ligne de
   comptage est libérée. À 6, la merci court 180 tics : `fin` = tic + 180, `coeurAMerci { coeur, org, attaquant }`.
+- **Cœur provisoire** (décision 175 du J3) : le cœur que reçoit un corps délié (§ 3.9) ne compte ni sous la pression ni au siège tant que
+  son organisme a un cœur vivant qui n'est pas provisoire (`coeurCompte`) ; un compte commencé libère alors sa ligne. Seul, il compte. Un
+  relais compte toujours. Avant, presser un bout de 30 cellules livrait l'organisme entier, puisque Dévorer prend tous les corps
+  (docs/v2/s1/lot-171.md). La même fonction dit quels cœurs lisent les vivres d'une rivale (§ 3.30, § 3.31) et le champ 51 de la trame.
+- **Sans cœur** (décision 176 du J3) : sous l'objectif rivale, la rivale visée est vaincue quand elle n'a plus aucun cœur vivant, provisoire
+  compris (`sansCoeur`, lieux/objectifs.js), comme le joueur perd avec son dernier cœur ; et toujours si elle est dévorée, épargnée ou sans
+  cellule. Avant, ses cellules déliées fondaient jusqu'à la fin du temps, et la partie se perdait.
 - **Siège** (décision 86 a du cahier) : la brèche de l'objectif rivale coupée (`etatJ2.brecheC` = 1), un pas sans
   pression compte aussi quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (`assiegee` :
   aucune de ses cellules sur une cellule de gisement dont une réserve n'est pas vide). L'estimateur de l'objectif rivale
@@ -1615,12 +1718,34 @@ La donnée `conduite: 1` du lieu (Premier contact seul) donne à une rivale des 
   l'étape des rivales (`suivreCoupes`, `noterVivres`), avant toute décision. Il est sauvé, repris et copié avec le reste de l'état
   (`tests/faim-coupee-164.test.mjs`) ; à −1 partout ailleurs, l'empreinte des autres lieux ne le voit pas.
 
+### 3.31 La conduite d'une rivale pressée (`rivales/rivale.js`, sprint S1, décisions 171, 177 et 179)
+
+Sous la même donnée `conduite: 1`, une rivale répond à un joueur qui tend ses bras puis attend. Les seuils sont dans `CONDUITE`.
+
+- **Servie** (`servie`) : `CONDUITE.sources` flocons (2) ou plus portent chacun plus de `CONDUITE.bouchee` (100 S) sous le corps qui porte son cœur.
+- **(a) La hâte** (`pressee`) : le joueur a un Appel (types 1 et 2) à `CONDUITE.cote` cellules (3) ou moins du bord d'un flocon non vide, ce
+  flocon est plus près d'un de ses cœurs à elle que de l'endroit d'où le joueur est parti (`lieu.departJoueur`), et elle n'est pas servie.
+  Elle ne lit que ce qu'elle a vu : la cellule de l'épingle et le flocon lui sont révélés. L'Appel vers un flocon vaut alors pour elle ce
+  qu'il contient, comme affamée (`affamer`). Elle n'a pas faim pour autant : la trame ne lève pas `VI_FAIM`.
+- **(c) L'Appel gardé** : servie et sans faim, elle ne pose d'Appel que s'il lui en reste un autre de disponible (`jetonsDisponibles`, 2).
+- **D'abord chez elle** (décision 177, `dAbordChezElle`) : tant qu'elle a moins de `CONDUITE.sources` flocons (2) de son côté, mangés (plus de
+  `CONDUITE.bouchee` sous le corps qui porte son cœur) ou appelés (vus ou flairés), les candidats « Appel vers un flocon » et « Appel au flair »
+  qui ne sont pas de son côté prennent U = 0, à condition qu'il en reste un de son côté avec U > 0. Sinon rien ne change. « De son côté »
+  (`deSonCote`) se juge comme à la hâte : plus près d'un de ses cœurs que de `lieu.departJoueur` ; un flocon flairé se juge là où elle le sent, sa
+  tache, jamais à sa vraie place. Un flocon compte dès qu'il est appelé : à Premier contact elle en appelle d'abord un à elle, puis souvent celui du
+  centre une seconde après. Ses autres genres d'action (Morsure, coupe, défense, organe) ne bougent pas. La hâte (a) s'applique avant.
+- **Pas d'Appel sans effet** (décision 179) : l'Appel que 162 (c) propose vers la cellule pleine la plus proche d'un flocon presque vidé sous elle
+  n'est pas proposé si elle tient déjà le flocon au sens de l'Appel « Prendre » (`dejaTenue`, `intention.js` : `TENU_MIN` cellules, 8, ou toutes) ;
+  il serait atteint au tic où il est posé, et elle le reposerait chaque seconde.
+- (b) La reprise, une coupe à elle pour rouvrir son bras fermé en diagonale, a été écrite, mesurée sans effet et retirée (`docs/v2/s1/lot-171.md`).
+
 ## 4. Les commandes (`commandes.js`)
 
 `soumettre(monde, commande)` : la commande ({ type, org, … }) s'applique au début du prochain tic (étape `commandes`,
 § 2), dans l'ordre de soumission, et elle est gardée dans `monde.journal` avec son tic : la graine et le journal
 suffisent à rejouer la partie. La file en garde une copie en données simples : chaque champ propre qui est une chaîne, un booléen ou un nombre
-fini est copié, tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève) devient null,
+fini est copié, tout autre valeur (objet, tableau, fonction, BigInt, nombre non fini, accesseur qui lève) devient null ; seul le champ
+`jalons` d'une Route garde une liste, 8 points [x, y] de nombres finis au plus, copiée (`pointsSimples`, monde.js ; sprint S1) ;
 une clé `__proto__` est ignorée ; l'objet soumis peut changer ensuite sans effet. Chaque exécuteur vérifie d'abord que
 la notion de la commande est ouverte, puis valide ses arguments ; une commande invalide ne change rien et publie `refus`
 { commande, org, raison, code, epingle } (org = 0 quand l'organisme n'est pas valide ou pas encore lu ; code : celui de
@@ -1640,8 +1765,10 @@ quittent la file : aucune ne s'applique deux fois.
 **Notions.** `monde.notions` (option `notions` de `creerMonde`, et de `sceneReference`) est la liste des notions que le
 lieu ou la scène ouvre ; null (par défaut, scènes d'essai et outils) les ouvre toutes. Les notions qu'un lieu du J1
 peut ouvrir sont `NOTIONS_J1` (commandes.js) : appel (`appeler`, `remplacer`, `rappeler`), coupe (`couper`), cran et
-curiosite (`regler` de ce paramètre), visee (`viser`). garde, phaseRelais, deplacerCoeur et les Appels de type « soin »
-ou « route » sont fermés dans tout lieu du J1, même s'il les nomme. Une commande d'une notion fermée est refusée
+curiosite (`regler` de ce paramètre), visee (`viser`). garde, phaseRelais et les Appels de type « soin »
+ou « route » sont fermés dans tout lieu du J1, même s'il les nomme. deplacerCoeur, notion de l'acte II, s'ouvre à l'acte I là où le lieu la
+nomme (Premier contact et La lampe, une aide ; décision 158 e, tâche S1-2a2) ; un monde de l'acte I qui ouvre toutes les notions la garde
+fermée (J3-83). Une commande d'une notion fermée est refusée
 « notion fermée » (org = 0), avant tout autre refus, et ne change rien.
 
 **Codes des raisons** (`RAISONS`, commandes.js ; cahier du jalon 1, § 3.6) : 1 « notion fermée », 2 « aucun jeton »,
@@ -1661,7 +1788,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'rappeler', org, epingle }`, `{ type: 'rappeler', org, tout: true }` | lève l'épingle de ce numéro (son jeton est verrouillé 60 tics) ; avec `tout: true`, les lève toutes et annule les cibles en attente | « intention inconnue » | — |
 | `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus, richesse au moins `richesseDetritus`) et chacune laisse du mucus 1 (§ 3.7). Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
 | `{ type: 'regler', org, parametre, valeur }` | un réglage de jeu (`REGLAGES`, parametres.js) : `cran` kc ∈ {1, 2, 4} → `pompe` 0,15·kc, `aspiration` kc, `modulationCoeur` min(1 ; 0,5·kc) ; `curiosite` 0 → `gExploratrice` 0 (et `phiExploratrice` 0,4, `bloc` 16) ; 1 → 0,3, 0,4, 16 ; 2 → 0,6, 0,3, 12 et `entretien` × 1,15 (de l'entretien à la curiosité 1, gardé dans `org.etat.entretien1`) ; `org.etat.cran` ou `org.etat.curiosite` prend la valeur, et le réglage est verrouillé 300 tics (`org.etat.verrous[parametre]` = tic + 300, le premier tic où il se peut de nouveau). Au départ : cran 1, curiosité 1, garde 0 | dans l'ordre : « paramètre non réglable » (pas un réglage de `REGLAGES` ; les anciens champs `nom` et `k` ne sont plus lus), « notion fermée » (sa notion ; `garde` et `phaseRelais` toujours au J1), « valeur invalide » (hors de la table, ou un champ `k`), « verrou » | — |
-| `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 | « notion fermée », toujours au J1 | — |
+| `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 (J3-83) : le cœur de ce rang va d'un pas par seconde par son corps, 2 S par pas pris à son trésor ; sous 2 S le pas attend et l'ordre reste ; affamé, là où sa marche de faim est ouverte, gratuit et au rythme de cette marche (décision 164 g, § 3.9), ou d'un pas par seconde si une rivale le presse (décision 165 e) | « notion fermée » à l'acte I hors de Premier contact et de La lampe (décision 158 e, tâche S1-2a2) | `coeurDeplace` |
 | `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js) ; le cœur qui paie a 1 S au moins, ou, pour le joueur, `tresorMinJoueur` du lieu (sprint S1, § 2.15 : 5 S aux quatre lieux de l'acte I ; les rivales et le raid gardent 1 S), sinon « trésor vide » (17) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible (numéro d'organisme, décision 56) en (x, y) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
@@ -1672,7 +1799,9 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'retenue', org, gisement, cran }` | J3 (code 14) : le cran de la Retenue (0 Cueillir, 1 Récolter, 2 Piller) de l'organisme sur le gisement de ce numéro dans le lieu (§ 3.16) | « notion fermée » (retenue), « organisme inconnu », « organisme mort », « invalide » (pas une colonie, décision 13 du J3), « valeur invalide » (cran) | — |
 | `{ type: 'vouer', org, site, carte }` | J3 (lot E4, code 16) : la vocation `carte` (nom : citerne, sphincter…) du site de ce rang (0 à 31), qui doit être mûr et l'offrir parmi ses cartes ; le site passe en construction et se verrouille 300 tics, ses cellules vivantes demandent le tissu organe (§ 3.21) | « notion fermée » (vouer : ouverte dès qu'une vocation l'est), « organisme inconnu », « organisme mort », puis dans l'ordre « invalide » (pas un site occupé, ou carte inconnue), « verrou », « site pas mûr » (31), « invalide » (carte absente des cartes du site : une vocation fermée n'y est jamais) | `voeu` |
 | `{ type: 'fermer', org, site }`, `{ type: 'ouvrir', org, site }` | J3 (lot E4, codes 17 et 18) : ferme (facteur 0,02) ou ouvre (0,8) un Sphincter actif (§ 3.21) ; sans effet s'il l'est déjà | « notion fermée » (sphincter), « organisme inconnu », « organisme mort », « invalide » (pas un Sphincter actif), « verrou » (moins de 60 tics depuis la dernière bascule) | `sphincter` |
-| champ `ordre` d'`appeler` et de `remplacer` | sprint S1 (lot S1-1b) : « defaut » ou absent, ou « tenir » (§ 3.10, Tenir) | « notion fermée » (tenir), « ordre invalide » (34 : autre ordre, `typeAppel` 'soin', cible qui n'est ni une cellule du corps ni un gisement non vide touché) | — |
+| champ `ordre` d'`appeler` et de `remplacer` | sprint S1 (lot S1-1b, tâche S1-2a1) : « defaut » ou absent, « prendre », « explorer », « tenir » (§ 3.10) ; pour `appeler` seul, « route » | « notion fermée » (tenir), « ordre invalide » (34 : ordre inconnu ou que le lieu ferme, `typeAppel` contraire à l'ordre, cible qui ne lui convient pas : hors d'un gisement révélé pour prendre ; ni une cellule du corps ni un gisement non vide touché pour tenir) | — |
+| `{ type: 'appeler', org, ordre: 'route', jalons }` | sprint S1 (tâche S1-2a1) : une Route par 2 à 4 jalons [[x, y], …] (§ 3.10, la Route) ; `x`, `y` ignorés | « ordre invalide » (34 : ordre fermé, liste mal formée, `typeAppel` présent, jalon hors de la maille ou dans un mur), « jalon hors de portée » (33), « déjà là » (35), « aucun jeton » ; `rang` : celui du jalon refusé | `intentionAtteinte` si elle est tenue en entier (hors de `pousseChoisie`) |
+| `{ type: 'appeler', org, ordre: 'relier', x, y, x2, y2 }` | sprint S1 (tâches S1-2a2 et S1-2a3) : Relier deux cellules du corps par le plus court passage libre, et tenir ce passage jusqu'à [Lever] (§ 3.10, Relier) | « ordre invalide » (34, avec sa `cause` : 1, 2, 4 ou 5 ; 0 pour un ordre fermé ou un `typeAppel`), « passage trop long » (33, cause 3), « aucun jeton » ; `cellules` : celles du passage | `relie`, `relierTombe` |
 | `{ type: 'prioriser', org, epingle }` | sprint S1 (code 19) : l'épingle de ce numéro passe « d'abord », ou ne l'est plus si elle l'était (§ 3.10, le service relatif) | « notion fermée » (priorite, ou un lieu sous le service « max »), « organisme inconnu », « organisme mort », « intention inconnue » (aussi pour une épingle de soin ou de Morsure) | — |
 | `{ type: 'viser', org, x, y }` (commande de scène, `scenes.js`) | la cible unique du joueur scripté du prototype, qui remplace la précédente ; x < 0 : plus de cible ; elle n'est pas retirée quand le corps l'atteint | « notion fermée » (visee), « coordonnées invalides » (ni le mur ni la portée ne sont refusés) | — |
 
@@ -1690,6 +1819,9 @@ liste vide). Chacun porte `tic` et `type`.
 | `intentionAtteinte` | org, epingle, x, y | une cellule de l'organisme occupe la cible de l'épingle (vérifié à l'appel, à la pose d'une épingle en fin de verrou, puis une fois par seconde) ; son jeton est libre au même tic |
 | `epingleUsee` | org, epingle, x, y | sprint S1 : une épingle sans progrès depuis `usure` tics est retirée, son jeton libre au même tic, sans verrou (§ 3.10, le service relatif) |
 | `morsureUsee` | org, epingle, x, y | sprint S1 (décision 154 e) : une Morsure du joueur sans progrès depuis `usureMorsure` tics tombe, son jeton libre au même tic, sans verrou (§ 3.10) |
+| `relie` | org, epingle, x, y, x2, y2, milieu, cellules, tenu = 1 | sprint S1 (décisions 158 d et 164 f) : le passage d'un Relier est au corps en entier, ouvert ; son épingle et son jeton restent et le tiennent jusqu'à [Lever] ; publié de nouveau après un passage refait (§ 3.10) |
+| `relierTombe` | org, epingle, x, y, x2, y2, milieu, cellules, cause | sprint S1 (décision 158 d) : le passage d'un Relier s'est refermé, ou ne se refait qu'à plus de 20 cellules (`cellules`) ; cause : CAUSES_RELIER ; l'épingle part, son jeton est libre (§ 3.10) |
+| `odeurSuivie` | org (1), epingle, gisement, x, y | sprint S1 (décision 161 k) : l'Appel du joueur posé sur une odeur suit le flocon révélé ; (x, y) sa nouvelle cible ; epingle 0 : une cible qui attend la fin de son verrou (§ 3.10) |
 | `rupture` | org (1), cellule, cause | sprint S1 (§ 2.16, lot S1-1c ; rupture.js) : au tic même, la mort d'une cellule du joueur sépare un morceau vivant de ses cœurs ; cause (CAUSES_RUPTURE) : 1 atrophie, 2 coupe du joueur, 3 coupe d'une rivale, 4 prélèvement, 5 Morsure, 6 mort d'un cœur (aussi au relais, sans séparation), 0 une autre mort. Lue par l'écran seul ; `delie` suit au calcul des corps |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |
@@ -1699,7 +1831,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `delie` | org, corps, cellules | un corps (composante connexe, étiquette `corps`) se retrouve sans cœur au calcul des corps (§ 3.9) ; cellules : sa taille |
 | `coeurProvisoire` | org, coeur, cellule | un corps délié depuis 180 tics, qui a son droit (né à 30 cellules ou plus, encore 15) et touchant un gisement non vide reçoit un cœur provisoire (§ 3.9) ; coeur : son rang dans coeurs[] |
 | `coeurFondu` | org, coeur, recoit | un cœur provisoire dont le corps rejoint celui d'un autre cœur fond dans celui-ci (rangs avant le départ du cœur fondu, § 3.9) |
-| `refus` | commande, org, raison, code, epingle | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
+| `refus` | commande, org, raison, code, epingle ; pour une Route, rang (1 à 4 : le jalon refusé ; 0 sinon) ; pour un Relier, cause et cellules | une commande invalide, d'une notion fermée ou inconnue (§ 4) |
 | `siteNe` | org, site, typeStructure | J3 (lot E4) : un site d'organe naît sur une piste suivie depuis 300 tics (typeStructure : indice du type de structure ; § 3.21) |
 | `siteMur` | org, site, cartes | le site atteint la maturité 10 (cartes : c1 + 8·c2 + 64·c3, codes des vocations, 0 sans carte) |
 | `voeu` | org, site, vocation | après un `vouer` accepté (vocation : son code) |

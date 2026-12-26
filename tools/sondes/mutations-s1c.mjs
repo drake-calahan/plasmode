@@ -28,7 +28,9 @@ const MUTATIONS = [
   ['P2', 'le seuil du joueur ignoré', PO, 'const v = o === 1 ? monde.etatJ2.lieu.tresorMinJoueur : undefined;', 'const v = undefined;', refus],
   ['P3', 'le chargeur ne pose pas la donnée', 'src/logique/lieux/charger.js', 'if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur', 'if (false) L.tresorMinJoueur', refus],
   ['P4', 'l\'expert pousse sous le seuil', 'src/jeu/automates/expert.js', 'if (s >= tresorMinPoussee(monde, o)) {', 'if (s >= 1) {', refus],
-  ['P5', 'un refus sans code (153 d)', CO, 'code: RAISONS[raison]', 'code: 0', refus],
+  ['P5', 'un refus sans code (153 d)', CO,
+    // (tâche S1-2a2 : le refus d'un Relier a sa propre ligne ; motif d'avant : 'code: RAISONS[raison]')
+    'code: RAISONS[raison], epingle: Number', 'code: 0, epingle: Number', refus],
   // § 2.16, l'événement rupture
   ['R1', 'une branche rendue dite atrophie', RU, ': rendue ? SANS_NOM : e[1];', ': e[1];', rupture],
   ['R2', 'l\'essai à blanc publié', RU, 'dire = essai === 0;', 'dire = true;', rupture],

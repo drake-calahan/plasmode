@@ -1,0 +1,281 @@
+// PLASMODE v2 — l'écran propose l'ordre qui répond au problème (tâche S1-2c3 ; décisions 161 h et 168 e du cahier du J3). L'autonomie du corps
+// reste (le régime) ; quand la trame montre un problème qu'un ordre de la barre résout, sa case s'illumine et une bulle dit le problème, puis
+// l'ordre. Rien ne part seul.
+//
+// La table PROPOSITIONS : une ligne par problème, dans l'ordre où elles passent quand plusieurs tombent ensemble (l'ordre du joueur, puis ce qui
+// coupe, ce qui affame, ce qui s'amincit, ce qui traîne). Une ligne porte `id`, `ordre` (la case qui bat ; null : le bouton de la bulle),
+// `bouton` (celui du contrôle ; null : aucun), `notion` (celle du lieu qui ouvre l'ordre), `texte` (textes/ordres.js), `tient` (lectures de
+// suite avant de paraître), `lache` (lectures sans la cause avant de s'en aller), `tousLes` (une lecture sur combien la cherche) et `cause(vue, etat)` : { x, y } en cellules, ce que la bulle
+// désigne (et `texte`, s'il n'est pas celui de la ligne), ou null. Une cause ne lit que la trame (et, pour [Mordre], la demande que garde le contrôle) ; la même trame rend la même réponse.
+//
+// creerPropositions garde la mémoire d'une partie : chaque ligne parle une fois par lieu (vues(), que la page garde avec les bulles de première
+// rencontre), DUREE_PROPOSITION secondes en tout ; [Mordre], une fois par [Appel jusqu'ici], tant que le contact dure. Muette pendant une visée
+// et sous une carte : son temps attend, elle reprend si sa cause tient encore. Qui passe devant (161 h, « jamais deux à la fois ») :
+//   1. ce que le joueur est en train de faire : une visée, une question, un aperçu, une feuille, une carte ;
+//   2. [Mordre], la réponse à l'ordre qu'il vient de donner ;
+//   3. la bulle déjà là (de première rencontre, ou une des cinq lignes) : elle ne change pas sous ses yeux ;
+//   4. ce qu'Azur annonce contre lui (« Coupe d'Azur dans N s », « Azur dévore ton cœur dans N s ») : un danger daté, le conseil attend ;
+//   5. les cinq lignes de 161 (h). La ligne du carnet se tait sous l'une d'elles. Ce qui reste du flocon d'Azur (162 e) est un état au panneau
+//      Objectif, pas un message : il reste écrit, et ne fait taire personne.
+import {
+  JOUEUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
+  CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, CO_LARGEUR, CO_LIGNES, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TYPES_STRUCTURE, typeDeCode, sursisDe,
+  AN_GENRE, AN_ETAT, AN_C0, AN_LARGEUR, AN_LIGNES, BI_SURPLUS, CO_TRESOR, GENRES_ANNONCE, GENRES_INTENTION, OR_DABORD, OR_SERVIE, OR_LARGEUR,
+} from './lecteur-trame.js';
+import { apercuRoute, corpsRelie } from './route.js';
+import { apercuRelier, RELIER_MAX } from './relier.js';
+import { epinglesRivales, ordreDuCoeur, tenirConvient, RAYON_Z } from './vue-ecran.js';
+import { FAIM_AFFAME } from './observer.js';
+import { refusDabord } from './offre.js';
+import { coeursMobiles } from './ordres.js';
+import { contactPres } from './portee-morsure.js';
+import { TEXTES_PROPOSITIONS, COEUR_PEU_DE_SUCRE } from './textes/ordres.js';
+import { aFaim } from './textes/eveil.js';
+
+/** Secondes d'affichage d'une ligne (161 h) ; tics entre deux lectures. */
+export const DUREE_PROPOSITION = 6, PAS_PROPOSITION = 5;
+/** Secondes qu'une ligne montrée reste au moins, sa cause partie : le temps de la lire (chez le joueur neuf, « Tes bras se partagent » ne durait qu'une seconde). */
+export const LECTURE_MIN = 3;
+/** (161 h) Le chemin d'un Appel « derrière la roche » : plus de ALLONGE fois la ligne droite, et ETAPE_MIN cellules au moins ; jugé NEUF tics après sa pose. */
+export const ALLONGE = 2, ETAPE_MIN = 10, NEUF = 100;
+/** À quelle distance d'une coupe, par le corps, chercher les deux bras d'un Relier : ce qu'elle sépare de moins long n'en vaut pas un. */
+export const ECART_COUPE = 8;
+/** Le rayon de corps ôté autour de la puce d'un bras pour savoir s'il sert un flocon ; la distance d'un cœur à son flocon où le déplacer sert encore. */
+export const RAYON_BRAS = 3, LOIN_DU_FLOCON = 6;
+/** Les tics sans un pas après lesquels un cœur ne marche plus : affamé, il en fait un par pouls (60 tics ; coeur.js, rythmePas). */
+export const ARRET = 70;
+/** Les tics de deux Appels posés avant de dire que le corps n'en sert qu'un (deux pouls : la mesure de `servie` en couvre un). */
+export const AGE_PARTAGE = 120;
+
+const VX = [1, -1, 0, 0, 1, 1, -1, -1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
+// Les distances en pas, par les cellules où `passe(i)` est vrai, depuis `sources` ; −1 : pas atteinte. `de` : la source de chacune, si elle est donnée.
+function parcourir(vue, sources, passe, de = null, max = Infinity) {
+  const { W, H, N } = vue, pas = new Int32Array(N).fill(-1), file = [];
+  for (const i of sources) if (pas[i] < 0) { pas[i] = 0; if (de) de[i] = i; file.push(i); }
+  for (let q = 0; q < file.length; q++) {
+    const i = file[q], x = i % W, y = (i - x) / W;
+    if (pas[i] >= max) continue;
+    for (let v = 0; v < 8; v++) {
+      const nx = x + VX[v], ny = y + VY[v], j = ny * W + nx;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || pas[j] >= 0 || !passe(j)) continue;
+      if (v >= 4 && (vue.proprio[y * W + nx] > JOUEUR || vue.proprio[ny * W + x] > JOUEUR)) continue;   // le coin d'un mur ou d'un autre
+      pas[j] = pas[i] + 1; if (de) de[j] = de[i]; file.push(j);
+    }
+  }
+  return pas;
+}
+const lieuDe = (vue, i) => { const x = i % vue.W; return { x, y: (i - x) / vue.W }; };
+/** Les cellules de ton corps sur un flocon non vide, flocon par flocon. */
+function floconsTenus(vue) {
+  const G = vue.gisements, tenus = [];
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR;
+    if (G[b + GI_NUMERO] < 0 || !(G[b + GI_RESTE] > 0)) continue;
+    const gx = G[b + GI_X], gy = G[b + GI_Y], R = rayonDe(G[b + GI_TENU_RAYON]), l = [];
+    for (let y = Math.max(0, gy - R); y <= Math.min(vue.H - 1, gy + R); y++) for (let x = Math.max(0, gx - R); x <= Math.min(vue.W - 1, gx + R); x++)
+      if ((x - gx) ** 2 + (y - gy) ** 2 <= R * R && vue.proprio[y * vue.W + x] === JOUEUR) l.push(y * vue.W + x);
+    if (l.length > 0) tenus.push(l);
+  }
+  return tenus;
+}
+const coeursDe = vue => { const l = []; for (let r = 0; r < CO_LIGNES; r++) { const c = r * CO_LARGEUR; if (vue.coeurs[c + CO_X] >= 0) l.push(vue.coeurs[c + CO_Y] * vue.W + vue.coeurs[c + CO_X]); } return l; };
+
+// ---------------------------------------------------------------- les causes, une par ligne
+
+/** [Mordre] : la rivale que visait le dernier [Appel jusqu'ici] se mord maintenant, près de l'endroit demandé. */
+const causeMordre = (vue, etat) => (etat.jusquici ? contactPres(vue, etat.jusquici) : null);
+
+/** Relier : un scalpel annoncé sur un pont unique (sans ses trois cellules, une part du corps perd ton cœur), et un passage possible d'une part à l'autre : les
+ * deux bras du plus court (`a`, `b`, [x, y]) et `coupe`, ce que la bulle désigne ; null sinon. (Exportée pour tools/sondes/suivre-ecran.mjs, décision 189 c.) */
+export function brasARelier(vue) {
+  const A = vue.annonces, E = vue.epingles;
+  let r = -1;
+  if (A) for (let k = 0; k < AN_LIGNES && r < 0; k++) if (A[k * AN_LARGEUR + AN_GENRE] === GENRES_ANNONCE.prelevement && A[k * AN_LARGEUR + AN_ETAT] === 0 && A[k * AN_LARGEUR + AN_C0] >= 0) r = k * AN_LARGEUR;
+  if (r < 0) return null;
+  for (let k = 0; k < EP_LIGNES; k++) if (E[k * EP_LARGEUR + EP_NUMERO] !== VIDE && E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;
+  const coupe = [0, 1, 2].map(k => A[r + AN_C0 + k]).filter(i => i >= 0), P = vue.proprio, mien = i => P[i] === JOUEUR, hors = i => mien(i) && !coupe.includes(i);
+  const tenu = parcourir(vue, coeursDe(vue).filter(hors), hors), part = corpsRelie(vue).filter(i => tenu[i] < 0 && !coupe.includes(i));
+  // de chaque côté, loin de la coupe : la plus courte traversée par les cellules libres, puis la règle de Relier la juge
+  const loin = parcourir(vue, coupe, mien), depuis = part.filter(i => loin[i] >= ECART_COUPE);
+  if (depuis.length === 0) return null;
+  const de = new Int32Array(vue.N).fill(-1);
+  const libre = parcourir(vue, depuis, i => P[i] === 0 || (tenu[i] >= 0 && loin[i] >= ECART_COUPE), de, RELIER_MAX + 1);
+  let b = -1;
+  for (let i = 0; i < vue.N; i++) if (libre[i] > 0 && tenu[i] >= 0 && (b < 0 || libre[i] < libre[b])) b = i;
+  if (b < 0) return null;
+  const p = lieuDe(vue, de[b]), q = lieuDe(vue, b);
+  return apercuRelier(vue, [p.x, p.y], [q.x, q.y]).refus === null ? { a: [p.x, p.y], b: [q.x, q.y], coupe: lieuDe(vue, coupe[coupe.length >> 1]) } : null;
+}
+const causeRelier = vue => brasARelier(vue)?.coupe ?? null;
+
+/** Cœur : un cœur affamé qui peut marcher et ne marche pas, et un flocon tenu, relié à lui, à plus de LOIN_DU_FLOCON cellules par ton corps. */
+function causeCoeur(vue, etat, marche) {
+  const C = vue.coeurs, M = coeursMobiles(vue);
+  let pas = null;
+  for (let r = 0; r < M.length; r++) {
+    const c = r * CO_LARGEUR;
+    if (M[r] < 0 || !(C[c + CO_FAIM] >= FAIM_AFFAME) || C[c + CO_CIBLE_X] >= 0 || marche(r, vue)) continue;
+    pas ??= parcourir(vue, floconsTenus(vue).flat(), i => vue.proprio[i] === JOUEUR);
+    // (réunion de T2a ; 181 a) « a faim » du seul cœur dont l'étiquette le dit aussi
+    if (pas[M[r]] > LOIN_DU_FLOCON) return { ...lieuDe(vue, M[r]), texte: aFaim(C[c + CO_TRESOR], vue.bilan[BI_SURPLUS]) ? null : COEUR_PEU_DE_SUCRE };
+  }
+  return null;
+}
+
+/** Tenir : un Tronc en sursis (« Veine en déclin »), sans lequel ton cœur perd un flocon non vide ; pas s'il est déjà tenu. */
+function causeTenir(vue) {
+  const S = vue.structures, E = vue.epingles, W = vue.W;
+  let tenus = null, avant = null;
+  for (let r = 0; r < ST_LIGNES; r++) {
+    const b = r * ST_LARGEUR, type = typeDeCode(S[b + ST_TYPE]), x = S[b + ST_X], y = S[b + ST_Y];
+    if (S[b + ST_NUMERO] === VIDE || !((type === TYPES_STRUCTURE.tronc && sursisDe(S[b + ST_ETAT]) === 1) || type === TYPES_STRUCTURE.declin) || !tenirConvient(vue, x, y)) continue;
+    let deja = false;
+    for (let e = 0; e < EP_LIGNES; e++) { const p = e * EP_LARGEUR; if (E[p + EP_NUMERO] !== VIDE && E[p + EP_TYPE] === TYPES_EPINGLE.tenir && (E[p + EP_X] - x) ** 2 + (E[p + EP_Y] - y) ** 2 <= RAYON_Z ** 2) deja = true; }
+    if (deja) continue;
+    tenus ??= floconsTenus(vue); avant ??= parcourir(vue, coeursDe(vue), i => vue.proprio[i] === JOUEUR);
+    const reste = i => vue.proprio[i] === JOUEUR && ((i % W) - x) ** 2 + (Math.floor(i / W) - y) ** 2 > RAYON_BRAS ** 2, apres = parcourir(vue, coeursDe(vue).filter(reste), reste);
+    if (tenus.some(l => l.some(i => avant[i] >= 0) && l.every(i => apres[i] < 0))) return { x, y };
+  }
+  return null;
+}
+
+/** Route : un Appel neuf dont le chemin, murs contournés, fait plus de ALLONGE fois la ligne droite. */
+function causeRoute(vue) {
+  const E = vue.epingles;
+  let relie = null;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR, x = E[b + EP_X], y = E[b + EP_Y];
+    if (E[b + EP_NUMERO] === VIDE || (E[b + EP_TYPE] !== TYPES_EPINGLE.gisement && E[b + EP_TYPE] !== TYPES_EPINGLE.etendue) || vue.tic - E[b + EP_T0] > NEUF) continue;
+    let droit = Infinity;
+    for (const i of relie ??= corpsRelie(vue)) { const dx = Math.abs((i % vue.W) - x), dy = Math.abs(Math.floor(i / vue.W) - y), d = Math.max(dx, dy) + 0.4 * Math.min(dx, dy); if (d < droit) droit = d; }
+    const etape = droit > 0 && droit < Infinity ? apercuRoute(vue, [[x, y]]).etapes[0] : undefined;
+    if (etape !== undefined && etape.longueur >= ETAPE_MIN && etape.longueur > ALLONGE * droit) return { x, y };
+  }
+  return null;
+}
+
+/** D'abord : deux Appels posés depuis AGE_PARTAGE tics ; le corps en sert un, et pas celui-ci ; le joueur n'a pas encore choisi. */
+function causeDabord(vue) {
+  const E = vue.epingles, O = vue.ordres;
+  let servie = false, oubliee = -1;
+  if (O === undefined) return null;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR, o = r * OR_LARGEUR;
+    if (E[b + EP_NUMERO] === VIDE) continue;
+    if (O[o + OR_DABORD] === 1) return null;
+    if (refusDabord(vue, E[b + EP_NUMERO]) !== 0 || vue.tic - E[b + EP_T0] < AGE_PARTAGE) continue;
+    if (O[o + OR_SERVIE] > 0) servie = true; else if (O[o + OR_SERVIE] === 0 && oubliee < 0 && E[b + EP_TYPE] !== TYPES_EPINGLE.relier) oubliee = b;
+  }
+  return servie && oubliee >= 0 ? { x: E[oubliee + EP_X], y: E[oubliee + EP_Y] } : null;
+}
+
+const ligne = o => Object.freeze({ ordre: null, bouton: null, tient: 2, lache: 2, tousLes: 1, texte: TEXTES_PROPOSITIONS[o.id], ...o });
+/** (161 h, 168 e) Les propositions, dans l'ordre où elles passent. Le bit k du masque vues() est PROPOSITIONS[k] : une ligne neuve s'ajoute à la fin, ou le masque gardé ment. */
+export const PROPOSITIONS = Object.freeze([
+  ligne({ id: 'mordre', bouton: 'mordre', notion: 'morsure', tient: 1, lache: 1, cause: causeMordre }),
+  // (un passage se cherche sur toute la maille, 6 ms sous charge : toutes les deux secondes ; un scalpel s'annonce trois minutes avant, et sa cause ne clignote pas)
+  ligne({ id: 'relier', ordre: 'relier', notion: 'relier', tient: 1, tousLes: 4, cause: causeRelier }),
+  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur }),
+  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),
+  ligne({ id: 'route', ordre: 'route', notion: 'route', cause: causeRoute }),
+  ligne({ id: 'dabord', ordre: 'dabord', notion: 'priorite', tient: 6, cause: causeDabord }),   // (le service d'un Appel vacille : trois secondes sans lui)
+]);
+const MORDRE = 0, TOUTES = (1 << PROPOSITIONS.length) - 1;
+const JAMAIS_VU = () => false;   // une trame seule ne dit pas si un cœur marche
+const dite = (p, c) => ({ id: p.id, ordre: p.ordre, bouton: p.bouton, texte: c.texte ?? p.texte, x: c.x, y: c.y });
+
+/** (161 h) La proposition que mérite cette trame, ou null : la première ligne de la table dont l'ordre est ouvert et la cause vraie. `etat` : celui du contrôle (sa demande `jusquici`). */
+export function proposer(vue, etat = {}, { notions = null } = {}) {
+  for (const p of PROPOSITIONS) {
+    const c = Array.isArray(notions) && notions.includes(p.notion) ? p.cause(vue, etat, JAMAIS_VU) : null;
+    if (c !== null) return dite(p, c);
+  }
+  return null;
+}
+
+// (161 h) ce que le joueur est en train de faire : rien ne se propose par-dessus
+const occupe = e => e.lame === true || !!(e.arme || e.ruban || e.question || e.fantome || e.feuille || e.loupe || e.lecture || e.pioche);
+const rivales = { n: 0, lignes: [] };
+/** (162) Azur annonce, avec sa date, une coupe sur toi ou la fin de ton cœur : son étiquette est sur la carte, le conseil attend. */
+export function dangerDate(vue) {
+  epinglesRivales(vue, rivales);
+  for (let k = 0; k < rivales.n; k++) { const l = rivales.lignes[k]; if (l.decompte >= 0 && (l.genre === GENRES_INTENTION.coupeEtrangere || l.genre === GENRES_INTENTION.sort)) return true; }
+  return false;
+}
+
+/**
+ * Les propositions d'une partie d'un lieu. `notions` : celles du lieu ; `vues` : le masque des lignes déjà dites ici. Rend `{ trame(vue, temps,
+ * ctx), avancer(temps, ctx), proposition(), fermer(), vues(), version() }` ; ctx : `{ etat (du contrôle), rencontre (vrai : une bulle de première
+ * rencontre est montrée), carte (vrai : une carte pleine) }`. proposition() rend la même forme que la bulle de rencontres.js, plus
+ * `ordre` (la case qui bat) et `bouton`, un objet repris, ou null ; version() change dès que ce qu'elle rend change.
+ */
+export function creerPropositions({ notions = null, vues = 0 } = {}) {
+  const n = PROPOSITIONS.length, ouverte = PROPOSITIONS.map(p => Array.isArray(notions) && notions.includes(p.notion));
+  const tient = new Int32Array(n), manque = new Int32Array(n), reste = new Float64Array(n).fill(DUREE_PROPOSITION), lieux = PROPOSITIONS.map(p => ({ x: 0, y: 0, texte: p.texte }));
+  const sortie = { id: '', titre: '', texte: '', ordre: null, bouton: null, partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
+  let vu = (Number.isInteger(vues) ? vues : 0) & TOUTES & ~(1 << MORDRE);
+  for (let k = 0; k < n; k++) if ((vu & (1 << k)) !== 0) reste[k] = 0;   // déjà dite ici, avant ce chargement
+  let montree = -1, tic = -Infinity, instant = null, version = 0, demande = null, demandeVue = null, danger = false, lecture = -1;
+  // le tic du dernier pas de chaque cœur, et celui où le joueur visait encore sa place (l'ordre parti, le premier pas attend jusqu'à un pouls)
+  const places = [], pas = [], mobiles = []; let vise = -Infinity;
+  // (décision 186 b) un ordre en cours se lit au champ 52, même quand le cœur attend le sucre de son pas
+  const marche = (r, vue) => ordreDuCoeur(vue, r) > 0 || tic - Math.max(pas[r], vise) < ARRET, viser = etat => { if (etat.arme === 'coeur' || etat.fantome) vise = tic; };
+
+  const finie = k => (k === MORDRE ? demande === null : reste[k] <= 0);
+  function finir(k) { if (k === MORDRE) demande = null; else { reste[k] = 0; vu |= 1 << k; } tient[k] = 0; }
+  // celle qui se montre : personne pendant une visée ; [Mordre] d'abord ; puis celle qui est déjà là, puis la première de la table
+  function choisir(ctx) {
+    const etat = ctx.etat ?? {}, avant = montree;
+    let k = -1;
+    if (!occupe(etat) && ctx.carte !== true) {
+      if (tient[MORDRE] >= PROPOSITIONS[MORDRE].tient && !finie(MORDRE)) k = MORDRE;
+      else if (!danger && (!ctx.rencontre || (avant > MORDRE && !finie(avant)))) {
+        if (avant > MORDRE && tient[avant] > 0 && !finie(avant)) k = avant;
+        else for (let q = 1; q < n && k < 0; q++) if (tient[q] >= PROPOSITIONS[q].tient && !finie(q)) k = q;
+      }
+    }
+    if (k > MORDRE) vu |= 1 << k;
+    if (k !== avant) { montree = k; version++; }
+  }
+  return {
+    trame(vue, temps, ctx = {}) {
+      if (!vue) return;
+      const etat = ctx.etat ?? {};
+      if (vue.tic < tic) { tic = -Infinity; tient.fill(0); demande = null; vise = -Infinity; places.length = 0; }   // une partie rejouée : ce qui a été dit ici reste dit
+      if ((etat.jusquici ?? null) !== demandeVue) { demandeVue = etat.jusquici ?? null; demande = demandeVue; tient[MORDRE] = 0; }
+      if (vue.tic - tic >= PAS_PROPOSITION) {
+        tic = vue.tic; danger = dangerDate(vue); lecture++; viser(etat);
+        const M = coeursMobiles(vue, mobiles); for (let r = 0; r < M.length; r++) if (M[r] !== places[r]) { pas[r] = places[r] === undefined ? -Infinity : tic; places[r] = M[r]; }
+        for (let k = 0; k < n; k++) {
+          const p = PROPOSITIONS[k];
+          if (!ouverte[k] || finie(k) || lecture % p.tousLes !== 0) continue;
+          const c = p.cause(vue, etat, marche);
+          if (c !== null) { if (tient[k] === 0) lieux[k].texte = c.texte ?? p.texte; manque[k] = 0; tient[k]++; if (lieux[k].x !== c.x || lieux[k].y !== c.y) { lieux[k].x = c.x; lieux[k].y = c.y; if (k === montree) version++; } }
+          else if (tient[k] < p.tient) tient[k] = 0;
+          else if (++manque[k] >= p.lache && !(k !== MORDRE && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)) { manque[k] = 0; if (k === montree || (vu & (1 << k)) !== 0) finir(k); else tient[k] = 0; }   // montrée, elle est dite
+        }
+      }
+      choisir(ctx);
+    },
+    /** Le temps passe : la ligne montrée s'use, hors de la pause ; l'ordre qu'elle propose, armé, la ferme. */
+    avancer(temps, ctx = {}) {
+      if (!Number.isFinite(temps)) return;
+      const etat = ctx.etat ?? {}, dt = instant === null ? 0 : Math.max(0, temps - instant);
+      instant = temps; viser(etat);
+      if (etat.arme) for (let k = 1; k < n; k++) if (PROPOSITIONS[k].ordre === etat.arme && (vu & (1 << k)) !== 0 && !finie(k)) finir(k);
+      if (montree > MORDRE && !occupe(etat) && etat.pause !== true) { reste[montree] -= dt; if (reste[montree] <= 1e-9) finir(montree); }
+      choisir(ctx);
+    },
+    /** La proposition montrée (un objet repris), ou null. */
+    proposition() {
+      if (montree < 0) return null;
+      const p = PROPOSITIONS[montree], o = sortie;
+      o.id = p.id; o.texte = lieux[montree].texte; o.ordre = p.ordre; o.bouton = p.bouton; o.ancre.x = lieux[montree].x; o.ancre.y = lieux[montree].y;
+      return o;
+    },
+    /** La croix : elle s'en va, et reste dite. */
+    fermer() { if (montree >= 0) { finir(montree); montree = -1; version++; } },
+    vues: () => vu,
+    version: () => version,
+  };
+}

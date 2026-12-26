@@ -438,8 +438,9 @@ test('J2-41 (S1-1b, 151 e) : le Scripté sans coupe est une variante de Premier 
   const V = J2.VARIANTES_41.contact.scripteSansCoupe;
   assert.ok(V, 'variante scripteSansCoupe');
   assert.equal(V.automate, 'scripte');
-  const r = J2.jouerLieu({ lieu: 'contact', graine: 1, automate: 'scripte', options: V.options, duree: 2400 });
-  const complet = J2.jouerLieu({ lieu: 'contact', graine: 1, automate: 'scripte', duree: 2400 });
+  // (décision 171 : Azur garde un jeton et se hâte, le Scripté ne la tranche plus avant 2 400 qu'à la graine 7. Forme d'avant : graine 1)
+  const r = J2.jouerLieu({ lieu: 'contact', graine: 7, automate: 'scripte', options: V.options, duree: 2400 });
+  const complet = J2.jouerLieu({ lieu: 'contact', graine: 7, automate: 'scripte', duree: 2400 });
   const coupes = P => journal(P).filter(e => e.commande.type === 'couper' && (e.commande.org ?? 1) === 1).length;
   assert.equal(coupes(r.P), 0, 'aucune coupe du joueur');
   assert.ok(coupes(complet.P) > 0, 'le Scripté complet coupe avant 2 400');

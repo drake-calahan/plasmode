@@ -27,9 +27,10 @@ test('157 (i), N13 : touchée à côté d\'Azur, sa feuille nomme tous ses bouto
   assert.deepEqual(pucesRangee(vue, f).map(p => p.texte), ['Azur', 'Épingle']);
 });
 
-test('157 (i) : en vraie partie (Premier contact, graines 4 et 7), aucune feuille d\'Azur, de ses formes ni de ses épingles n\'a de bouton ou de puce sans nom', () => {
+// (décision 171 : aux graines 4 et 7, Azur ne montre plus de forme avant 1 500 ; la graine 1 en montre une dès 1 140. Forme d'avant : [4, 7])
+test('157 (i) : en vraie partie (Premier contact, graines 1, 4 et 7), aucune feuille d\'Azur, de ses formes ni de ses épingles n\'a de bouton ou de puce sans nom', () => {
   const vus = new Set();
-  for (const graine of [4, 7]) {
+  for (const graine of [1, 4, 7]) {
     const P = creerPartie(lireLieu('contact'), { graine }), A = creerScripteLieu('contact'), lecteur = creerLecteur();
     for (let t = 0; t < 1500; t++) {
       avancerPartie(P, 1); A.apres(P, evenements(P));
@@ -56,7 +57,8 @@ test('157 (i) : en vraie partie (Premier contact, graines 4 et 7), aucune feuill
 test('157 (i), N13 : la cause d\'un bouton grisé porte son nom ; plus de « Refus : » sur une feuille que personne n\'a refusée', () => {
   const dit = feuilleSur(vueDe({ jetons: { libres: 0 } }), { genre: 'epingle', numero: 3, rang: 0, leve: false }).pourquoi;
   assert.ok(dit.includes('Tenir : ton corps n\'est pas encore à cette épingle, attends qu\'il y arrive.'), dit.join('\n'));
-  assert.ok(dit.includes('Poussée : aucun Appel libre, lève une épingle, son jeton revient en 1 pouls.'), dit.join('\n'));
+  // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « … son jeton revient en 1 pouls. »)
+  assert.ok(dit.includes('Poussée : aucun Appel libre, lève une épingle, son Appel revient en 1 pouls.'), dit.join('\n'));
   assert.ok(!dit.some(l => l.includes('Refus')), dit.join('\n'));
 });
 

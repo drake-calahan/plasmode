@@ -29,7 +29,8 @@
 // haut, l'image descend : dy > 0.
 //
 // Les entrées :
-//   pointeur({ phase: 'bas' | 'bouge' | 'haut' | 'annule', id, x, y, t, genre: 'doigt' | 'souris' | 'stylet', bouton })
+//   pointeur({ phase: 'bas' | 'bouge' | 'haut' | 'annule', id, x, y, t, genre: 'doigt' | 'souris' | 'stylet', bouton, maj })
+//     maj : Maj tenue, que la machine ne lit pas (le contrôle : un clic y pose un jalon) ;
 //     bouton : celui qui s'enfonce pour 'bas' (0 gauche, 1 milieu, 2 droit), celui qui est tenu pour 'bouge' (−1 : aucun).
 //     Un contact s'ouvre par 'bas' et se ferme par 'haut' ou 'annule', quel que soit le bouton relâché. Sans contact,
 //     'annule' dit que le pointeur qui survolait est parti. La souris et le stylet bougent aussi sans contact : pour eux, un
@@ -63,14 +64,14 @@ export const TOUCHES = Object.freeze({
  * La table du J1 (cahier du J1, § 6.5), refondue au sprint S1 (docs/v2/s1/SPEC.md § 3.2) : celle du socle, où Tab passe à
  * l'épingle suivante (avec Maj, la précédente : l'action porte `maj: true`), plus V (la lentille suivante, à la place de Tab),
  * B (l'action « lent », × 0,5 tant qu'elle est tenue, à la place de Maj), F (« d'abord »), Suppr (lever) et Entrée (ouvrir la
- * feuille de l'épingle choisie, ou confirmer). Chaque action part à l'appui (phase 'bas') et au relâchement (phase 'haut'). La
+ * feuille de l'épingle choisie, ou confirmer) ; (S1-2c1, décision 161 e) C, la croix de visée. Chaque action part à l'appui (phase 'bas') et au relâchement (phase 'haut'). La
  * page la passe à creerGestes ; la table du socle reste telle quelle.
  */
-export const TOUCHES_J1 = Object.freeze({ ...TOUCHES, Tab: 'epingle:suivante', KeyV: 'lentille:suivante', KeyB: 'lent', KeyF: 'dabord', Delete: 'lever', Enter: 'valider' });
+export const TOUCHES_J1 = Object.freeze({ ...TOUCHES, Tab: 'epingle:suivante', KeyV: 'lentille:suivante', KeyB: 'lent', KeyF: 'dabord', Delete: 'lever', Enter: 'valider', KeyC: 'croix' });
 
 /**
  * La table du J2 (cahier du jalon 2, § 6.1 et § 5.3) : celle du J1, plus L (arme ou désarme la Lame) et P (ouvre et ferme
- * le panneau Pouls), émises comme actions.
+ * le panneau Pouls), émises comme actions. (S1-2c1) Le contrôle y ajoute les touches des cases de la barre d'ordres (ordres.js, CASES).
  */
 export const TOUCHES_J2 = Object.freeze({ ...TOUCHES_J1, KeyL: 'lame', KeyP: 'pouls', KeyT: 'tenir' });
 

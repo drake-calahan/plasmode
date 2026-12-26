@@ -86,7 +86,8 @@ test('160 (h) : [Confirmer] ne bouge pas quand le texte de l\'aperçu s\'allonge
     const { hud } = page(L, H), boite = cherche(hud.racine, 'fantome'), dit = cherche(hud.racine, 'fantome-texte'), css = e => e.style.cssText ?? '';
     assert.match(css(boite), /display:\s*flex/, forme); assert.doesNotMatch(css(boite), /justify-content:\s*(center|space)/, forme);
     assert.match(css(dit), /flex:\s*1 1 0/, `${forme} : le texte prend la place qui reste, quelle que soit sa longueur`); assert.match(css(dit), /min-width:\s*0/, forme); assert.match(css(dit), /text-align:\s*right/, forme);
-    assert.equal(boite.children.at(-1).attributs.get('data-nom'), 'confirmer', `${forme} : le bouton est le dernier de sa bande`); assert.ok(boite.children[0] === dit, forme);
+    // (refondu, S1-2c3, décision 172 b, 1 : [Appel ici] suit [Mordre], au bord droit lui aussi, caché sans un glisser. Forme d'avant : `children.at(-1)` est [Confirmer])
+    const [bouton, ici] = boite.children.slice(-2); assert.deepEqual([bouton, ici].map(b => b.attributs.get('data-nom')), ['confirmer', 'appelIci'], `${forme} : les boutons finissent la bande`); assert.equal(ici.hidden, true, forme); assert.ok(boite.children[0] === dit, forme);
   }
   assert.match(STYLE, /\.hud \.fantome-j2 \.action \{ flex: 0 0 auto;/);
 });
@@ -341,7 +342,8 @@ test('décision 93 (a) du J2 : la carte de titre porte [Gestes], qui ouvre l\'ai
   // notions de l'acte I et la pioche, pour que chaque geste de AIDE_GESTES s'écrive ; forme d'avant :
   //     const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'] };)
   const t = { rang: 1, lieu: 'detour', titre: 'Acte I · Le détour', question: 'Où vas-tu ?', page: { titre: 'Jour 2', texte: 'La page.' }, boutons: ['commencer'],
-    notions: ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'rendre', 'garde'], pioche: true };
+    // (S1-2c1 : la Route a sa ligne ; forme d'avant : la même liste sans 'route')
+    notions: ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'rendre', 'garde', 'route'], pioche: true };
   const nommes = (racine, n) => chercher(racine, e => e.getAttribute && e.getAttribute('data-nom') === n);
   for (const sauvegarde of [false, true]) {
     ecran.titre(t, { sauvegarde });
@@ -356,8 +358,12 @@ test('décision 93 (a) du J2 : la carte de titre porte [Gestes], qui ouvre l\'ai
     assert.ok(visible(aide) && !visible(carte), 'l\'aide remplace la carte de titre');
     assert.equal(role(aide, 'aide-titre').textContent, AIDE_TITRE);
     const lignes = chercher(aide, e => e.getAttribute && e.getAttribute('data-role') === 'geste');
-    assert.deepEqual(lignes.map(e => e.textContent), Object.values(AIDE_GESTES), 'chaque geste, dans l\'ordre de AIDE_GESTES');
-    assert.deepEqual(lignes.map(e => e.getAttribute('data-geste')), Object.keys(AIDE_GESTES));
+    // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `e.textContent` tel quel)
+    // (refondu à la tâche S1-2i, décision 190 g : les ordres de la barre d'abord ; forme d'avant : Object.values(AIDE_GESTES) et Object.keys(AIDE_GESTES), dans leur ordre)
+    const ORDRE = ['barre', 'appel', 'route', 'lame', 'appelFlocon', 'feuille', 'morsure', 'pouls', 'pioche', 'lire', 'croix'];
+    assert.deepEqual([...ORDRE].sort(), Object.keys(AIDE_GESTES).sort(), 'chaque geste de AIDE_GESTES, une fois');
+    assert.deepEqual(lignes.map(e => e.textContent.replaceAll('\u00a0', ' ')), ORDRE.map(c => AIDE_GESTES[c]), 'la barre, ses ordres, puis les autres gestes');
+    assert.deepEqual(lignes.map(e => e.getAttribute('data-geste')), ORDRE);
     const [f] = nommes(aide, 'fermer');
     assert.equal(f.textContent, texteDe('fermer'));
     f.declencher('click');

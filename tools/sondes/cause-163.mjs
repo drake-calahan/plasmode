@@ -19,15 +19,16 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { rendreAzur } from '../../tests/aides/rejeu-neuf.mjs';
 
 const BOUCHEE = 100, MOI = fileURLToPath(new URL('../..', import.meta.url));
 
 /** Les modules du dépôt `base` que la sonde lit. */
 async function modules(base) {
   const u = p => import(pathToFileURL(join(base, p)).href);
-  const [partie, trame, format, lecteur, ressenti, lentilles, camera, suivi, fin, campagne] = await Promise.all(['src/jeu/partie.js', 'src/logique/trame.js', 'src/logique/trame-format.js', 'src/interface/lecteur-trame.js',
-    'src/interface/ressenti.js', 'src/interface/lentilles.js', 'src/interface/camera.js', 'src/interface/vue-ecran.js', 'src/interface/ecran-j2.js', 'src/interface/textes/campagne.js'].map(u));
-  return { base, partie, trame, format, lecteur, ressenti, lentilles, camera, suivi, fin, campagne };
+  const [partie, trame, format, lecteur, ressenti, lentilles, camera, suivi, fin, campagne, monde, rivale] = await Promise.all(['src/jeu/partie.js', 'src/logique/trame.js', 'src/logique/trame-format.js', 'src/interface/lecteur-trame.js',
+    'src/interface/ressenti.js', 'src/interface/lentilles.js', 'src/interface/camera.js', 'src/interface/vue-ecran.js', 'src/interface/ecran-j2.js', 'src/interface/textes/campagne.js', 'src/logique/monde.js', 'src/logique/rivales/rivale.js'].map(u));
+  return { base, partie, trame, format, lecteur, ressenti, lentilles, camera, suivi, fin, campagne, regle: { publier: monde.publier, suivreCoupes: rivale.suivreCoupes } };
 }
 const mediane = l => { const t = [...l].sort((a, b) => a - b); return t.length ? t[t.length >> 1] : null; };
 const centile = (l, q) => { const t = [...l].sort((a, b) => a - b); return t.length ? t[Math.min(t.length - 1, Math.floor(q * t.length))] : null; };
@@ -49,6 +50,9 @@ const deuxNombres = l => [mediane(l), centile(l, 0.95)].map(x => +x.toFixed(4)),
 export async function rejouer(M, graine, { fin = null, cout = false, contre = null } = {}) {
   const { format: F, base } = M, d = JSON.parse(readFileSync(join(MOI, 'tests', 'donnees', `neuf-d-contact-${graine}.json`), 'utf8'));
   const lieu = JSON.parse(readFileSync(join(base, 'src', 'logique', 'lieux', 'contact.json'), 'utf8')), P = M.partie.creerPartie(lieu, { graine: d.graine }), m = M.partie.mondeDe(P);
+  const odeurs = m.etapes.find(e => e.nom === 'odeurs'); if (odeurs) odeurs.periode = 1 << 30;   // (S1-2c3) il a joué avant la décision 161 k ; un code d'avant n'a pas l'étape
+  // (186 i) et contre l'Azur de son jour : ses ordres relevés ; un code d'avant qui ne suit pas ses coupes (164 c) garde la conduite de ce jour-là
+  if (M.regle.suivreCoupes) rendreAzur(m, d.azur, Infinity, M.regle);
   const lecteur = M.lecteur.creerLecteur(), bancs = cout ? [await banc(M, m), ...(contre ? [await banc(contre, m)] : [])] : [];
   const camera = M.camera.creerCamera({ largeur: m.L, hauteur: m.H, j2: true });
   M.camera.redimensionner(camera, 1400, 966); M.camera.poserBoite(camera, { cx: m.L / 2, cy: m.H / 2, rayon: m.L / 2 - 2 });
