@@ -25,7 +25,7 @@ import { apercuRoute } from '../../src/interface/route.js';
 import { distancesCorps, gisementDe } from '../../src/interface/vue-ecran.js';
 import { coeursMobiles } from '../../src/interface/ordres.js';
 import { jetonsLibres } from '../../src/interface/automates/scripte.js';
-import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, BI_REVENU, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_TENU_RAYON, JOUEUR, VIDE } from '../../src/interface/lecteur-trame.js';
+import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, BI_REVENU, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, JOUEUR, VIDE } from '../../src/interface/lecteur-trame.js';
 
 /** Le temps de lire la bulle, et celui d'attendre un jeton levé (tics). */
 export const REACTION = 20, ATTENTE = 120;
@@ -48,18 +48,38 @@ function versFlocon(vue, i0) {
   }
   return -1;
 }
+/** Ce qu'un joueur voit de ses bras : à chaque épingle, la distance de son corps, relevée chaque seconde ; `quiLever` : celle qu'il lèverait (décision 209-2). D'abord
+ * celle où son corps est déjà, sans flocon plein dessous, depuis le plus longtemps ; sinon celle dont le bras a le moins avancé en dix secondes (la plus loin, à égalité). */
+function creerMarche() {
+  const H = new Map(), G = v => { const l = []; for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (v.gisements[b + GI_NUMERO] >= 0 && v.gisements[b + GI_RESTE] > 0) l.push([v.gisements[b + GI_X], v.gisements[b + GI_Y]]); } return l; };
+  return {
+    voir(v) {
+      if (v.tic % 10 !== 0) return;
+      for (const e of epingles(v)) {
+        let d = Infinity; for (let i = 0; i < v.N; i++) if (v.proprio[i] === JOUEUR) { const x = i % v.W, q = Math.hypot(x - e.x, (i - x) / v.W - e.y); if (q < d) d = q; }
+        const h = H.get(e.n) ?? { d: [], arrivee: null }; H.set(e.n, h); h.d.push(d); if (h.d.length > 11) h.d.shift(); if (h.arrivee === null && d <= 2) h.arrivee = v.tic;
+      }
+    },
+    quiLever(v) {
+      const l = epingles(v).filter(e => !e.dabord).map(e => { const h = H.get(e.n) ?? { d: [0], arrivee: null }; return { n: e.n, arrivee: h.arrivee !== null && !G(v).some(([x, y]) => Math.hypot(x - e.x, y - e.y) <= 4) ? h.arrivee : null, avance: h.d[0] - h.d.at(-1), d: h.d.at(-1) }; });
+      const vides = l.filter(e => e.arrivee !== null).sort((a, b) => a.arrivee - b.arrivee); if (vides.length > 0) return vides[0].n;
+      return l.sort((a, b) => a.avance - b.avance || b.d - a.d)[0]?.n;
+    },
+  };
+}
 // une sur deux, tirée de la graine et du rang de la proposition dans la partie (mélange de 32 bits)
 const pileOuFace = (g, k) => { let h = Math.imul(g * 1009 + k, 0x9E3779B1); h ^= h >>> 15; h = Math.imul(h, 0x85EBCA6B); return ((h ^ (h >>> 13)) & 1) === 1; };
 /** Le joueur qui suit l'écran : à donner à partieEcranJ2 (`suivre`, `voir`) ; `suit` : false, il lit et ne fait rien. */
-export function suivreEcran(lieu, { suit = true, sauf = [], moitie = null } = {}) {   // `sauf` : les propositions qu'il lit et ne suit pas ; `moitie` : une graine, il n'en suit qu'une sur deux, tirée d'elle (décision 207)
+export function suivreEcran(lieu, { suit = true, sauf = [], moitie = null, leve = 'vieille' } = {}) {   // `sauf` : les propositions qu'il lit et ne suit pas ; `moitie` : une graine, il n'en suit qu'une sur deux, tirée d'elle ; `leve` : sans Appel libre, il lève la plus vieille épingle, la plus « jeune », celle qu'un « joueur » lèverait (quiLever), ou « aucune » (il attend qu'un Appel se libère) (décision 207)
   const L = lireLieu(lieu), Q = creerPropositions({ notions: [...L.notions, ...(L.aides ?? [])] }), propositions = [], refus = {}, envois = [], ob = L.objectif?.type === 'relie' ? L.objectif : null, mesures = { revenu: 0, ...(ob ? { coupure: ob.prelevements.map(() => 0) } : {}) };
-  let P = null, courante = null, attente = null;
+  let P = null, courante = null, attente = null; const marche = creerMarche();
   const ctx = arme => ({ etat: { jusquici: null, ...(arme ? { arme } : {}) }, rencontre: false, carte: false });
   const donner = c => { envois.push(c.type); soumettreJoueur(P, c); };
   // l'ordre `c` avec un Appel libre, ou celui que lève l'épingle `leve` (la plus vieille sans « d'abord », sinon)
-  function poser(vue, o, faire, leve = null) {
-    if (jetonsLibres(vue) > 0) { const c = faire(vue); o.fait = c === null ? 'impossible' : 'fait'; if (c !== null) { donner(c); if (leve !== null) donner({ type: 'rappeler', epingle: leve }); } return; }
-    const e = leve ?? epingles(vue).filter(q => !q.dabord).sort((a, b) => a.t0 - b.t0)[0]?.n; if (e === undefined) { o.fait = 'aucun jeton'; return; }
+  function poser(vue, o, faire, aLever = null) {
+    if (jetonsLibres(vue) > 0) { const c = faire(vue); o.fait = c === null ? 'impossible' : 'fait'; if (c !== null) { donner(c); if (aLever !== null) donner({ type: 'rappeler', epingle: aLever }); } return; }
+    if (aLever === null && leve === 'aucune') { o.suivi = null; return; }   // (il la suivra tant qu'elle est dite, dès qu'un Appel se libère)
+    const e = aLever ?? (leve === 'joueur' ? marche.quiLever(vue) : epingles(vue).filter(q => !q.dabord).sort((a, b) => (leve === 'jeune' ? b.t0 - a.t0 || b.n - a.n : a.t0 - b.t0))[0]?.n); if (e === undefined) { o.fait = 'aucun jeton'; return; }
     donner({ type: 'rappeler', epingle: e }); attente = { o, faire, fin: vue.tic + ATTENTE }; o.fait = 'attend un jeton';
   }
   function executer(vue, p, o) {
@@ -77,13 +97,14 @@ export function suivreEcran(lieu, { suit = true, sauf = [], moitie = null } = {}
     voir(vue) {
       if (vue.tic % 60 === 59) mesures.revenu = Math.round(mesures.revenu + vue.bilan[BI_REVENU]);
       if (ob !== null) for (let k = 0; k < ob.prelevements.length; k++) if (vue.tic > ob.prelevements[k] && vue.tic <= ob.prelevements[k] + ob.duree && !tenu(vue, ob.gisement)) mesures.coupure[k]++;
+      marche.voir(vue);
       const t = vue.tic / 10; Q.avancer(t, ctx()); Q.trame(vue, t, ctx());
       if (attente !== null) {
         if (jetonsLibres(vue) > 0) { const c = attente.faire(vue); attente.o.fait = c === null ? 'impossible' : 'fait'; if (c !== null) donner(c); attente = null; } else if (vue.tic > attente.fin) { attente.o.fait = 'jeton jamais revenu'; attente = null; }
       }
       const p = Q.proposition();
       if (p === null) { courante = null; return; }
-      if (courante === null || courante.id !== p.id) { propositions.push(courante = { id: p.id, tic: vue.tic, suivi: null, fait: null }); if (moitie !== null && pileOuFace(moitie, propositions.length)) { courante.suivi = vue.tic; courante.fait = 'laissée'; } }
+      if (courante === null || courante.id !== p.id) { propositions.push(courante = { id: p.id, tic: vue.tic, suivi: null, fait: null, x: p.ancre.x, y: p.ancre.y }); if (moitie !== null && pileOuFace(moitie, propositions.length)) { courante.suivi = vue.tic; courante.fait = 'laissée'; } }
       if (suit && !sauf.includes(p.id) && courante.suivi === null && vue.tic - courante.tic >= REACTION) { courante.suivi = vue.tic; executer(vue, p, courante); Q.avancer(t, ctx(p.ordre)); Q.avancer(t, ctx()); }
     },
   };

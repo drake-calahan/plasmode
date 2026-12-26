@@ -306,6 +306,9 @@ export const PLANS = Object.freeze({
   ordresSansRelier: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, sauf: ['relier'] },
   ordresSansRoute: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, sauf: ['route'] },
   ordresSansCoeur: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, sauf: ['coeur'] },
+  ordresJeune: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'jeune' }, ordresAttend: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'aucune' },
+  ordresJoueur: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'joueur' }, ordresJoueurMoitie: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'joueur', moitie: true },
+  ordresJoueurSansTenir: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'joueur', sauf: ['tenir'] },
   ordresMoitie: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, moitie: true },
   // (décision 207-3) l'écran neuf : aucune des propositions d'aujourd'hui, seulement la coupe vraie et « va à son cœur »
   ordresNeuf: { ouverture: [RICHE, 5, 4], suite: ordresTout, suit: true, coupe: true, sauf: ['dabord', 'tenir', 'relier', 'route', 'coeur'] },
@@ -341,7 +344,7 @@ export function joueurDePlan(plan, { repitLame = 180, odeurs = ODEURS } = {}) {
 
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null } = {}) {
-  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null }), C = proposerCoupe(PLANS[plan].coupe === true);
+  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null, leve: PLANS[plan].leve ?? 'vieille' }), C = proposerCoupe(PLANS[plan].coupe === true);
   const p = partieEcranJ2('contact', graine, {
     duree: fin, source, decider: (o, sortie) => { if (C.dites.length > 0 && C.dites[0].suivi !== null) joueur.memoire.coupee = true; let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
     voir: PLANS[plan].suit === true ? v => { S.voir(v); C.voir(v); } : S.voir,
