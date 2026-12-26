@@ -36,12 +36,14 @@ function cibleDe(m) {
 }
 const longueur = l => l.reduce((s, c, k) => (k === 0 ? 0 : s + (c[0] !== l[k - 1][0] && c[1] !== l[k - 1][1] ? 7 : 5)), 0);
 
+// (décision 191 du J3) le cœur du joueur en marche garde sa cible jusqu'à ce qu'il y arrive, tant qu'elle est dans son corps ; forme d'avant : celle de cibleDe, à chaque pas
+const cibleTenue = m => { const H = m.organismes[1].etat.coeurs[0], t = H.cible; return t >= 0 && t !== H.cellule && m.corps[t] === m.corps[H.cellule] ? [t % m.L, (t / m.L) | 0] : cibleDe(m); };
 test('172 (c) 6 : ses deux parties — le chemin de la trame est celui que le cœur prend : chaque pas de faim va à sa première cellule, dans le corps, jusqu\'à la cible', () => {
   const bilan = [];
   for (const [graine, de, a] of [[21, 1070, 1400], [22, 600, 1000], [22, 2700, 3000]]) {
     let avant = null, pas = 0, contre = 0, chemins = 0;
     suivre(graine, de, a, (v, P) => {
-      const x = v.coeurs[F.CO_X], y = v.coeurs[F.CO_Y], l = cheminLu(v.chemins, 0, x, y), [cx, cy] = cibleDe(mondeDe(P));
+      const x = v.coeurs[F.CO_X], y = v.coeurs[F.CO_Y], l = cheminLu(v.chemins, 0, x, y), [cx, cy] = cibleTenue(mondeDe(P));
       if (l.length > 0) {
         chemins++;
         assert.deepEqual(l.at(-1), [cx, cy], `graine ${graine}, tic ${v.tic} : il finit à la cible, celle que la règle vise à cet instant`);

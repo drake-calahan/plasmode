@@ -830,6 +830,17 @@ function cibleMigration(monde, org, lab, defaut) {
   return b;
 }
 
+/**
+ * (Décision 191 du J3) La cible du cœur H d'`org` que la faim fait marcher. Le cœur du joueur en marche garde la sienne (H.cible, posée par migrerCoeurs, −1 hors
+ * d'une marche) jusqu'à ce qu'il y arrive, tant qu'elle est dans son corps ; sinon, et toujours pour une rivale, celle de cibleMigration. Sa propre cellule dans un
+ * corps qui n'absorbe pas : il ne va nulle part. Forme d'avant : cibleMigration à chaque pas, et le cœur faisait demi-tour quand ce qui le nourrit changeait.
+ */
+function cibleFaim(monde, org, H) {
+  const corps = monde.corps, c = H.cellule, neuve = cibleMigration(monde, org, corps[c], -1), t = H.cible, q = t < 0 ? c : t;
+  const garde = (org.id === 1 ? 1 : 0) & (neuve >= 0 ? 1 : 0) & (q !== c ? 1 : 0) & (corps[q] === corps[c] ? 1 : 0);
+  return garde === 1 ? q : neuve < 0 ? c : neuve;
+}
+
 /** Une cellule d'un autre organisme est-elle à 6 cellules au plus de la cellule c (dx² + dy² ≤ 36) ? 1 ou 0 (entiers seulement). */
 function corpsEtranger(monde, c, id) {
   const L = monde.L, H = monde.H, proprio = monde.proprio, cx = c % L, cy = (c / L) | 0;
@@ -892,17 +903,17 @@ export function coeurFixe(monde, org) { return org.id === 1 && monde.etatJ2.lieu
  * dont la cible n'est pas sa propre cellule. Lue par la trame (champ 48) : une marche ne se date que si elle aura lieu. Pur.
  * (J2-43 b) Aucun nombre à virgule n'est lu ici : appelée aux seuls tics où un cœur a faim, elle reste interprétée des milliers
  * de tics selon le moment où le moteur compile la trame, et l'interpréteur met en boîte chaque champ à virgule lu (16 octets).
- * Le corps qui n'absorbe pas (baryPoids nul) est écarté par cibleMigration, qui rend alors la cellule du cœur.
+ * Le corps qui n'absorbe pas (baryPoids nul) est écarté par cibleFaim, qui rend alors la cellule du cœur.
  */
 export function coeurIrait(monde, org, H) {
   const c = H.cellule;
   return !coeurFixe(monde, org) && H.deplacement.actif === 0 && corpsEtranger(monde, c, org.id) === 0
-    && cibleMigration(monde, org, monde.corps[c], c) !== c;
+    && cibleFaim(monde, org, H) !== c;
 }
 
 /**
  * (Décision 172 c, point 6) Le chemin qu'un cœur H d'`org` en marche a devant lui, écrit dans `pas` (des directions de VX et VY), et le nombre de ses
- * pas, `pas.length` au plus : le plus court chemin dans son corps jusqu'à sa cible, par les fonctions mêmes de migrerCoeurs (cibleMigration,
+ * pas, `pas.length` au plus : le plus court chemin dans son corps jusqu'à sa cible, par les fonctions mêmes de migrerCoeurs (cibleFaim,
  * distancesCorps, pasDepuis) ; son premier pas est celui que la règle fera si le corps ne change pas d'ici là. 0 si sa faim est sous 3, s'il n'irait nulle
  * part (coeurIrait), ou dans un corps qui n'absorbe pas. Lu par la trame (champ 52) ; rien n'y change de l'état (le travail est remis à LOIN).
  * (J2-43 b) Ses premiers chemins se cherchent sans attendre la faim (ESSAI_CHEMIN, comme les annonces rares) : une fonction optimisée avant le premier
@@ -916,7 +927,7 @@ export function cheminDuCoeur(monde, org, H, pas) {
   if (c < 0 || (!affame && !essai)) return 0;
   const irait = coeurIrait(monde, org, H);
   if (!irait && !essai) return 0;
-  const cible = cibleMigration(monde, org, monde.corps[c], c), voisin = monde.voisin;
+  const cible = cibleFaim(monde, org, H), voisin = monde.voisin;
   let t = cible;
   if (essai && t === c) for (let d = 0; d < voisin.length; d++) if (monde.corps[c + voisin[d]] === monde.corps[c] && monde.proprio[c + voisin[d]] === id) t = c + voisin[d];
   const vraie = t === cible;
@@ -947,7 +958,7 @@ export function migrerCoeurs(monde) {
       const fa = affame === 1 ? f1 : 0, f = faimTic === 1 ? fa : f0;
       H.faim = f;
       rendreTresor(monde, org, H, c, (rendre === 1) & (f >= 3) ? 1 : 0);
-      const t = cibleMigration(monde, org, corps[c], c), etranger = corpsEtranger(monde, c, id);
+      const t = cibleFaim(monde, org, H), etranger = corpsEtranger(monde, c, id);
       const veut = marche & agir & (f >= 3 ? 1 : 0) & nourri & (etranger ^ 1) & (H.deplacement.actif === 0 ? 1 : 0) & (t !== c ? 1 : 0);
       distancesCorps(monde, T, id, veut === 1 ? t : c, veut === 1 ? c : -1, veut === 1 ? SANS_BORNE : 14);
       const j = pasDepuis(monde, T, id, c);
