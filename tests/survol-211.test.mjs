@@ -165,6 +165,17 @@ test('211-3, vu aux images à 390 px : la ligne « Aucun Appel : ton corps atten
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(d\.ligneDite\) entreeLentilles\.eviterRessenti\.push\(d\.ligneDite\);[^\n]*\n[^\n]*\n(?:[^\n]*\n)*?    sceneVue = lentilles\.dessiner/);
 });
 
+test('211-3, vu aux images à 390 px : « Remplacer quelle épingle ? » couvrait la tête d\'une épingle — le mot de l\'aperçu ne couvre ni une épingle, posée ou qui part, ni un cœur, s\'il a une autre place ; un panneau, plus fort, passe d\'abord', () => {
+  const b = neuf({ monde: { jetons: { libres: 0 } } }), q = page(b), p = b.ecran(NU), S = plus => ({ objectif: null, menaces: [], epingles: [], attendus: [], coeurs: [], ...plus }), en = (plus, eviter = []) => q.image(true, S(plus), eviter).bulle;
+  b.survol(NU); const { x, y, l, h } = en({}); assert.ok(y < p.y); const cote = Math.round(2 * p.y - y);
+  const coupe = (B, g, d, haut, bas) => B.x - B.l / 2 < d && B.x + B.l / 2 > g && B.y - B.h / 2 < bas && B.y + B.h / 2 > haut;
+  for (const nom of ['epingles', 'attendus']) { const B = en({ [nom]: [{ x, y: y + 13 }] }); assert.ok(!coupe(B, x - 7, x + 7, y - 7, y + 13), `${nom} : ${B.x}, ${B.y}`); assert.ok(B.x - B.l / 2 <= p.x && B.x + B.l / 2 >= p.x, 'le point reste à son droit'); }
+  const c = en({ coeurs: [{ x, y, r: 9 }] }); assert.ok(!coupe(c, x - 9, x + 9, y - 9, y + 9), `cœur : ${c.x}, ${c.y}`);
+  // rien autour : elle ne bouge pas ; un panneau de l'autre côté et de quoi la gêner ici : elle reste, lisible, sur l'épingle
+  const loin = en({ epingles: [{ x: x + 200, y }] }); assert.deepEqual([loin.x, loin.y], [x, y]);
+  const E = { x: 0, y: cote - 40, l: 4000, h: 80 }, reste = en({ epingles: [{ x, y: y + 13 }, { x: x - l / 2, y: y + 13 }, { x: x + l / 2, y: y + 13 }, { x: x - l, y: y + 13 }, { x: x + l, y: y + 13 }] }, [E]); assert.ok(reste.y + h / 2 <= E.y, `${reste.y} sous le panneau ${E.y}`);
+});
+
 test('211 (a) : au survol, aucun mot de la carte ne bouge — un mot poussé sous la souris changerait ce que fait le clic, donc l\'aperçu, donc le mot, à chaque image', () => {
   // la toile des lentilles ne sait rien de l'aperçu d'un Appel : ni son trait, ni sa bulle, que les puces éviteraient ; elle montre ceux de la croix du clavier
   const b = neuf({ monde: { jetons: { libres: 0 } } }), dits = () => etiquettesScene(peindre(b), []).map(e => e.texte);
