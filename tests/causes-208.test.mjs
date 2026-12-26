@@ -66,6 +66,16 @@ test('208, 187 a : du sucre à une épingle mieux placée, le remède est le mê
   for (let tic = 300; tic <= ecrit + 70; tic++) { const seul = tic <= ecrit + 5; r.trame(lire({ tic, ...(seul ? {} : { epingles: [APPEL, AUTRE], ordres: [ordre(), ordre({ servie: 40 })] }) })); L.push([tic - ecrit, mot()]); }
   const a = d => L.find(([t]) => t === d)[1]; assert.deepEqual([a(-1), a(0), a(30), a(59)], [null, 'sucre', 'sucre', 'sucre']); assert.equal(a(70), 'dabord');
 });
+test('208 b 3, vu au second passage (vivres 75, 4:36) : un bras coupé de ton cœur le dit après une seconde, même s\'il pousse encore ce qui lui reste ; un bras relié qui avance ne dit rien', () => {
+  // la part coupée gagne une cellule tous les deux pas : « sans progrès » ne court pas ; la tête reliée, elle, ne bouge plus
+  const COUPE = n => [...goutte(52, 52), ...segment(55, 52, 60, 52), ...segment(63, 52, 66 + n, 52)], suivre = corps => { const r = creerRessenti(), L = []; for (let tic = 300; tic <= 340; tic++) { r.trame(lire({ tic, corps: corps(tic - 300), ordres: [ordre({ tenues: tic - 300 })] })); L.push([r.modele.arrets[0]?.cause ?? null, r.modele.services[0].coupe !== null && r.modele.services[0].coupe !== undefined]); } return L; };
+  const L = suivre(k => COUPE(k >> 2)); assert.deepEqual([L[0], L[9], L[10], L[40]], [[null, false], [null, false], ['coupe', true], ['coupe', true]]);
+  // un bras barré, puis coupé avant d'avoir dit qu'Azur le barre : la coupe n'attend pas d'être la plus fréquente
+  const r = creerRessenti(); for (let tic = 300; tic < 340; tic++) r.trame(lire({ tic, etrangers: BARRE })); for (let tic = 340; tic <= 350; tic++) r.trame(lire({ tic, corps: COUPE(0), etrangers: BARRE })); assert.equal(r.modele.arrets[0]?.cause, 'coupe');
+  // recousu avant une seconde, il ne l'a jamais dit
+  const u = creerRessenti(); for (let tic = 300; tic <= 312; tic++) u.trame(lire({ tic, corps: tic < 309 ? COUPE(0) : CORPS })); assert.deepEqual(u.modele.arrets, []);
+  assert.ok(suivre(k => [...goutte(52, 52), ...segment(55, 52, 66 + (k >> 2), 52)]).every(([c]) => c === null));
+});
 test('208 : la page donne au panneau les causes que le ressenti a lues', () => {
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /arrets: ressenti\.modele\.arrets, causes: ressenti\.modele\.causes,/);
   const v = lire(), r = creerRessenti(); r.trame(v);
