@@ -94,7 +94,7 @@ import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteus
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps, reponseCouture } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
-import { apercuAppel, traitDePassage } from './passage-appel.js';
+import { apercuAppel, encadrer, traitDePassage } from './passage-appel.js';
 import { BULLES } from './textes/ordres.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
 import { brancheMorte } from './branche.js';
@@ -1132,12 +1132,14 @@ export function creerControle({
   }
   // (205 c) Le trait de l'Appel visé à la cellule `c`, par son passage (passage-appel.js), ou null : refait à un nouveau tic ou à une autre cellule, et la même liste tant qu'il ne change pas
   let trait = null, loin = false, vMot = null, vRefus = false, tCellule = -1, tTic = -1;   // `loin` : la pose serait refusée, trop loin
-  const passageVu = new Int32Array(2 * PS_SOMMETS), passageDit = new Int32Array(2 * PS_SOMMETS);
+  let boiteLue = false;   // la boîte du corps, une fois par trame
+  const boite = new Int32Array(4), passageVu = new Int32Array(2 * PS_SOMMETS), passageDit = new Int32Array(2 * PS_SOMMETS);
   function traitVers(c) {
     if (c === null || !droit) return null;
     const i = c.y * vue.W + c.x;
     if (i === tCellule && vue.tic === tTic) return trait;
-    const n = apercuAppel(vue, c.x, c.y, passageVu);
+    if (!boiteLue) { encadrer(vue, boite); boiteLue = true; }
+    const n = apercuAppel(vue, c.x, c.y, passageVu, boite);
     let change = i !== tCellule;
     for (let k = 0; k < passageVu.length; k++) if (passageVu[k] !== passageDit[k]) { change = true; passageDit[k] = passageVu[k]; }
     if (change) { const l = traitDePassage(passageVu, n); trait = l.length > 0 ? l : null; loin = n === 0; }
@@ -1605,7 +1607,7 @@ export function creerControle({
   /** La vue de la dernière trame lue : les états dont la cible a disparu se ferment. */
   function trame(v) { parTrame = true; suivreTrame(v); parTrame = false; }
   function suivreTrame(v) {
-    vue = v; version++;
+    vue = v; boiteLue = false; version++;
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; rendus = 0; attendus = AUCUN_ATTENDU; porteuseDue = -1; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
     oublierMorts(v);
     // (172 b, 1) la feuille du doute : la cellule du doigt vient d'être prise, son Appel va à la plus proche encore libre
