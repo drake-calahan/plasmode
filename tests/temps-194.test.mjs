@@ -26,7 +26,7 @@ test('194 (e) : un seul trait l\'aurait affamée — la carte dit de trancher, a
   assert.equal(temps([[1, F3], [FIN, F3]], { azur: BRAS }), 'Azur mangeait encore sur un flocon, depuis le début. Tranche à la Lame le bras qui la nourrit.');
   assert.equal(temps(TARD, { azur: BRAS }), 'Azur mangeait encore sur un flocon, depuis 3:20. Tranche à la Lame le bras qui la nourrit.');
   // le trait se cherche tout le long de son bras, loin de ce qu'elle mange aussi
-  assert.match(temps([[1, F3], [FIN, F3]], { azur: [...segment(74, 60, 81, 60), ...EPAIS.filter(([x]) => x > 81)] }), /Tranche à la Lame le bras qui la nourrit\.$/);
+  assert.match(temps([[1, F3], [FIN, F3]], { azur: [...segment(74, 60, 78, 60), ...EPAIS.filter(([x]) => x > 78)] }), /Tranche à la Lame le bras qui la nourrit\.$/);
   // une cellule cachée à côté de son corps peut la nourrir : l'écran ne promet rien
   const cache = [...BRAS, ...segment(74, 61, 74, 70)], revele = i => Math.floor(i / 104) < 69;
   assert.doesNotMatch(temps([[1, F3], [FIN, F3]], { azur: cache, revele }), /Lame/);

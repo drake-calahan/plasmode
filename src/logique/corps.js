@@ -11,7 +11,7 @@ import { deposerDetritus } from './sol.js';
 import { nouveauJeton, JETONS_ACTE_I, EPINGLES_MAX, SERVIES_CASES, SERVIES_LARGEUR } from './intention.js';
 import { PC, PC_TAILLE, SAUVAGE as SAUVAGE_JEU } from './evolution/alleles.js';
 import { chocsNeufs, horlogeNeuve, placeJeu } from './evolution/regles-propres.js';
-import { coupsNeufs } from './coups.js';
+import { coupsNeufs, coupsInconnus } from './coups.js';
 
 export const JAMAIS = -(1 << 30);   // date de dernier passage de l'onde d'une cellule que l'onde n'a jamais touchée
 
@@ -535,7 +535,7 @@ export function installerEtatJ2(monde) {
       // (sprint S1, § 2.17) une sauvegarde d'avant le budget : le P déjà pourri n'est pas celui du pouls en cours
       if (sansBudget && m.K > 1) org.etatJ2.budget[8] = org.etat.cumul.perissable[1];
       // (décision 194 d) une sauvegarde d'avant ce relevé : les coupes déjà données ne sont pas connues, la carte n'en dit pas le nombre
-      if (sansCoups && m.tic > 0) org.etatJ2.coups.coupes = -1;
+      if (sansCoups && m.tic > 0) coupsInconnus(org.etatJ2.coups);
     }
   });
 }

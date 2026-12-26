@@ -41,7 +41,7 @@ import {
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, CASE_GREFFE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
-  GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
+  GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE, VO_FAIMS,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
@@ -662,14 +662,14 @@ function rivaleVisee(monde) {
 // Champ 47 (lot V1 du J3, décision 148 b ; trame-format.js, VO_*) : à l'objectif rivale du lieu, le plus long compte de
 // pas de merci (monde.etatJ2.mercis, traiter.js) d'un cœur du premier organisme de la souche visée envers le joueur, borné
 // à MERCI.pas ; MERCI.pas ; ses cellules vivantes ; la brèche coupée (etatJ2.brecheC) et le siège (assiegee, la règle de
-// traiter.js, sans masque de pénombre : celle qui fait compter les pas). −1 partout ailleurs. Rien de neuf dans l'état.
+// traiter.js, sans masque de pénombre : celle qui fait compter les pas), et les pas de faim de ce compte (coups.js, noterFaims). −1 partout ailleurs.
 function ecrireVoies(monde, az, vo) {
   if (az === null) { vo[VO_PRESSION] = -1; vo[VO_PAS] = -1; vo[VO_RESTE] = -1; vo[VO_SIEGE] = -1; return; }
   const J = monde.etatJ2, M = J.mercis;
-  let p = 0;
-  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) p = l.compte; }
+  const sue = J.lieu.conduite === 1; let p = 0, faims = sue ? 0 : -1;
+  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) { p = l.compte; if (sue) faims = az.etatJ2.coups.faims[a]; } }
   vo[VO_PRESSION] = p < MERCI.pas ? p : MERCI.pas; vo[VO_PAS] = MERCI.pas; vo[VO_RESTE] = az.n;
-  vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0);
+  vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0) | (faims < 0 ? 0 : (faims + 1) << VO_FAIMS);
 }
 
 // (décision 163 i) Un lambeau de la rivale visée `az` (un corps sans cœur : tDelie, composerCorps) ne la nourrit plus, et l'écran l'éteint : la

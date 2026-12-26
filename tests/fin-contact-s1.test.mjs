@@ -29,7 +29,7 @@ function trame({ k = 0, siege = true, reste = 40, ev = [], pas = MERCI.pas, coeu
   const v = {}; for (const [c, x] of Object.entries(VUE)) v[c] = ArrayBuffer.isView(x) ? x.slice() : x;
   const b = F.SO_LARGEUR; v.souches.fill(0, b, 2 * b);
   v.souches[b + F.SO_NUMERO] = 2; v.souches[b + F.SO_SOUCHE] = F.SOUCHE_AZUR; v.souches[b + F.SO_ETAT] = F.SO_VIVANT; v.souches[b + F.SO_CELLULES] = reste;
-  v.voies[F.VO_PRESSION] = k; v.voies[F.VO_PAS] = pas; v.voies[F.VO_RESTE] = reste; v.voies[F.VO_SIEGE] = siege ? F.VO_ASSIEGEE : 0;
+  v.voies[F.VO_PRESSION] = k; v.voies[F.VO_PAS] = pas; v.voies[F.VO_RESTE] = reste; v.voies[F.VO_SIEGE] = (siege ? F.VO_ASSIEGEE : 0) | ((siege ? k : 0) + 1) << F.VO_FAIMS;   // (refondu, 194, point 4 : la règle dit combien de ces pas sont de la faim. Forme d'avant : le siège seul)
   if (coeur !== undefined) v.vivres[F.VI_COEUR] = coeur;
   v.evenements.fill(0);
   ev.forEach(([type, a1, a2, a3 = 0], r) => { const o = r * F.EV_LARGEUR; v.evenements[o + F.EV_TYPE] = F.EVENEMENTS[type]; v.evenements[o + F.EV_A1] = a1; v.evenements[o + F.EV_A2] = a2; v.evenements[o + F.EV_A3] = a3; });

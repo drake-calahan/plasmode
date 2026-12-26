@@ -2,7 +2,7 @@
 // la partie entière ; l'écran lit chaque trame et écrit sa carte (carteFinLieuModele, ecran-j2.js), comme la page. Un autre code, sans rien de src/interface que ce texte, lit
 // le monde à chaque pas de contact (une fois par seconde) et au dernier tic, puis juge la carte phrase par phrase (`juger`). Une phrase qu'il ne connaît pas est fausse.
 //   - ce qui nourrit chaque cœur d'Azur, de proche en proche sur son corps ; ce que tu tiens, de même depuis tes cœurs (8 cellules reliées, tenue.js) ;
-//   - ses faims (un de ses cœurs n'atteint plus rien), ta pression (le compte de sa merci sans faim), ses mercis ; tes coupes et tes Morsures (coups-194.mjs) ;
+//   - ses faims (sous le corps d'un de ses cœurs, plus rien : la définition de la règle, refaite ici), ta pression (le compte de sa merci sans faim), ses mercis ; tes coupes et tes Morsures (coups-194.mjs) ;
 //   - à la fin : la case de son cœur, si tu la vois, l'ombre autour de son corps, un trait de la Lame qui l'affamerait, essayé partout (cartes-194.mjs, brasTranchable).
 // Une ligne JSON par partie : la carte, les faits, `fausses` (les phrases fausses, avec la raison).
 // Les gestes conseillés (« Prends-le avant elle ») sont des ordres : ce qu'ils auraient changé se mesure dans le jeu même, par gestes-194.mjs.
@@ -45,8 +45,8 @@ export function jouer(plan, graine, { fin = null } = {}) {
   // à chaque pas de contact, juste avant lui : l'état que la règle de la merci lit (traiter.js). (Première forme : juste après ; une cellule morte à ce pas et née
   // de nouveau avant le suivant y passait pour une faim, et une cellule née à ce pas pour un repas : 14 phrases vraies jugées fausses sur 200 parties)
   const lire = M => {
-    const A = M.organismes[AZUR], H = A.n > 0 ? coeursAzur(M) : [], l = H.map(h => mange(M, h)), nue = l.some(b => b === 0), T = tient(M, JOUEUR);
-    F.pas.push(M.tic); F.elle.push(H.reduce((a, h, k) => a | l[k] | mangeAuCorps(M, h), 0)); F.toi.push(T); F.faim.push(nue ? 1 : 0);
+    const A = M.organismes[AZUR], H = A.n > 0 ? coeursAzur(M) : [], l = H.map(h => mange(M, h)), corps = H.map(h => mangeAuCorps(M, h)), nue = corps.some(b => b === 0), T = tient(M, JOUEUR);
+    F.pas.push(M.tic); F.elle.push(H.reduce((a, h, k) => a | l[k] | corps[k], 0)); F.toi.push(T); F.faim.push(nue ? 1 : 0);
     // la merci tenue : ce que tu tiens tant que la faim dure
     if (M.etatJ2.mercis.some(x => x.org === AZUR && x.attaquant === JOUEUR && x.fin >= 0)) { if (nue && F.mercis.length > 0) F.mercis.at(-1)[1] = T; }
     if (A.n > 0) for (const e of A.etat.intentions) { const i = e.y * M.L + e.x, g = M.gisement[i]; if (g > 0 && (T >> (g - 1)) & 1) F.vises |= 1 << (g - 1); }

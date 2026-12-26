@@ -187,11 +187,13 @@ test('194 (d), T17 : une mort sous ta Morsure se mesure au tic même, pas quand 
   assert.deepEqual(champ(mordue({ usee: 35 })), RIEN); assert.equal(champ(mordue({ usee: 43 })).dernierS, 0);
 });
 
-/** Le champ 47 après un pas de contact au tic `tic` : [pas comptés, pas sans rien à manger dans ce compte (−1 : inconnu)]. `presse` : une cellule du joueur touche une voisine de son cœur, plus forte qu'elle. */
+/** Le champ 47 après un pas de contact au tic `tic` : [pas comptés, pas sans rien à manger dans ce compte (négatif : inconnu)]. `presse` : la cellule du joueur en (30, 18), entre celles
+ * d'Azur, pousse fort sur celle qui touche son cœur, en (30, 19) ; leurs blessures d'avant sont refermées. */
 function pasDe(s, tic, presse = false) {
-  const { monde, joueur, azur, ix } = s, forte = ix(30, 18);
-  joueur.livre.fill(0); azur.livre.fill(0); if (presse) joueur.livre[forte] = 3;
-  monde.tic = tic; if (presse) monde.m[ix(30, 19)] = 1; etapeContacts(monde);
+  const { monde, joueur, azur, ix } = s;
+  joueur.livre.fill(0); azur.livre.fill(0); monde.tic = tic;
+  if (presse) { joueur.livre[ix(30, 18)] = 12; for (const [x, y] of [[29, 18], [31, 18], [29, 19], [30, 19], [31, 19]]) { if (monde.proprio[ix(x, y)] === 0) naitre(monde, azur, ix(x, y), 1); monde.m[ix(x, y)] = 1; } }
+  etapeContacts(monde);
   const tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]); ecrireTrame(E, 0); const V = creerLecteur().lire(tampon).voies;
   return [V[F.VO_PRESSION], F.faimsDe(V[F.VO_SIEGE])];
 }
@@ -202,7 +204,7 @@ test('194, point 4 : la règle dit elle-même combien de pas de sa merci sont de
   const a = neuve({ flocons: [[46, 20, 2, 10]] });
   assert.deepEqual(pasDe(a, 1001), [0, 0], 'elle mange, personne ne la presse');
   lame(a, 39); a.monde.tic = 1009; composerCorps(a.monde);
-  assert.deepEqual([1011, 1021, 1031].map(t => pasDe(a, t)), [[1, 1], [2, 2], [3, 3]], 'sans rien à manger');
+  assert.deepEqual([1011, 1021, 1031, 1041, 1051, 1061, 1071].map(t => pasDe(a, t)), [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [6, 6]], 'sans rien à manger ; à ta merci, le compte s\'arrête');
   const b = presser(neuve()); assert.deepEqual([1001, 1011].map(t => pasDe(b, t, true)), [[1, 0], [2, 0]], 'pressée, elle mange');
   // son flocon se vide entre deux pas : la trame d'avant la montre qui mange, le pas compte pour la faim
   for (let y = 18; y <= 22; y++) for (let x = 44; x <= 48; x++) b.monde.reserve[0][b.ix(x, y)] = 0;

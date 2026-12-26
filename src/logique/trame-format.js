@@ -358,8 +358,12 @@ export const RE_POULS = Object.freeze([2, 4, -1]);
  * au nombre de pas (VO_PRESSION : 6 à la merci), ce nombre de pas (VO_PAS : MERCI.pas de traiter.js), les cellules vivantes
  * de la souche visée (VO_RESTE : toutes, révélées ou non — la condition de victoire les compte toutes), et le siège
  * (VO_SIEGE : VO_BRECHE la brèche de l'objectif coupée, etatJ2.brecheC ; VO_ASSIEGEE la souche assiégée, assiegee de
- * traiter.js, la règle même du siège, décision 86 a). −1 partout hors de l'objectif rivale. */
-export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2;
+ * traiter.js, la règle même du siège, décision 86 a). (Décision 194, point 4) À partir du bit VO_FAIMS : un de plus que les pas de ce compte où ce cœur n'avait rien
+ * à manger, comptés par la règle au pas même (coups.js, noterFaims) ; 0, inconnu : un lieu sans la donnée `conduite: 1`, ou un compte qui courait dans une sauvegarde
+ * d'avant. −1 partout hors de l'objectif rivale. */
+export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2, VO_FAIMS = 2;
+/** Les pas de faim du compte, lus dans la case VO_SIEGE ; négatif : inconnu. */
+export const faimsDe = siege => (siege >> VO_FAIMS) - 1;
 /** Champ 50, ordres et routes (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; écrit par trame.js) : une ligne par épingle du joueur,
  * dans l'ordre du champ 9 (0 partout sans épingle, sauf les jalons et OR_RESTE à −1). OR_ORDRE le type de l'épingle (1
  * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure, 6 Tenir, 7 Relier) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
