@@ -15,6 +15,7 @@
 
 import { publierSi, publier, auDeces, champ, VX, VY, ouverte } from './monde.js';
 import { nouveauCoeur } from './corps.js';
+import { coeurParti } from './viser-coeur.js';
 import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
@@ -450,6 +451,7 @@ export function tuerCoeur(monde, org, h) {
     const l = M[a], r = l.coeur, s = (e === 1) & (l.org === id);
     l.coeur = s === 1 ? (r === hv ? -1 : r > hv ? r - 1 : r) : r;
   }
+  coeurParti(monde, id, e === 1 ? hv : n, c >= 0 ? c : 0);   // (décision 212 a : les ordres du joueur qui le visaient ; un essai : le rang n, à personne)
   // la Poussée en cours de l'organisme suit de même le rang de son cœur ; celle du cœur tué verse son reste au sol de sa
   // cellule, avec le trésor (poussee.reste compte dans les trésors, § 3.10.4 ; trésor au sol, § 3.10.7 ; Choix de ce lot,
   // au directeur), et s'éteint (rang −1 : versementPoussee ne verse plus rien, la ligne est remise à fin)
@@ -683,6 +685,7 @@ function fondreCoeur(monde, org, p, r) {
 function oterCoeur(monde, org, p, r) {
   const coeurs = org.etat.coeurs;
   monde.tissu[coeurs[p].cellule] = 0;
+  coeurParti(monde, org.id, p, coeurs[p].cellule);   // (décision 212 a)
   for (let a = p; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1];
   coeurs.length--;
   publier(monde, 'coeurFondu', { org: org.id, coeur: p, recoit: r });
@@ -1189,12 +1192,12 @@ export const ORDRE_GRATUIT = 2;
 
 /**
  * (décision 165 e du J3) Une rivale presse-t-elle le cœur de rang `h` d'`org` ? Sa ligne de merci le dit : comptée dès le premier pas de contact où elle
- * le presse, libérée au premier sans pression (evaluerMercis, traiter.js) ; ou le sort qu'elle annonce à cet organisme : Dévorer prend tous ses cœurs
+ * le presse, libérée ou marquée `redescend` au premier sans pression (décision 210-1 ; evaluerMercis, traiter.js) ; ou le sort qu'elle annonce à cet organisme : Dévorer prend tous ses cœurs
  * (télégraphe, rivales/rivale.js). La trame publie l'une au sixième pas (champ 28), l'autre dès l'annonce (champ 24). Pur.
  */
 export function coeurPresse(monde, org, h) {
   const M = monde.etatJ2.mercis, O = monde.organismes, id = org.id;
-  for (let a = 0; a < M.length; a++) if (M[a].org === id && M[a].coeur === h && M[a].attaquant !== id) return true;
+  for (let a = 0; a < M.length; a++) if (M[a].org === id && M[a].coeur === h && M[a].attaquant !== id && (M[a].redescend === 0 || M[a].fin >= 0)) return true;
   for (let o = 1; o < O.length; o++) {
     if (o === id) continue;
     const t = O[o].etatJ2.telegraphes;

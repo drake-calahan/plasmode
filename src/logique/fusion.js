@@ -202,7 +202,7 @@ function effectuer(monde, r, contact) {
   if (E.trocPropose !== undefined) E.trocPropose.fin = -1;
   if (E.pacte !== undefined) E.pacte.fin = -1;
   const M = monde.etatJ2.mercis;
-  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === r || l.attaquant === r) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; } }
+  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === r || l.attaquant === r) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; l.siege = 0; l.redescend = 0; } }
   monde.etatJ2.fusionFaite = 1;
   publier(monde, 'fusion', { org: 1, rivale: r, cellules: n, tresor });
   noterFusion(monde);   // (fait 23, lot E3b)

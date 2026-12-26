@@ -132,15 +132,21 @@ export function suivreDernier(monde, org) {
   if (vus > 0) { C.dernierGenre = 0; C.dernierTic = -1; C.dernierS = 0; }
 }
 
+/** (Décision 210-1) Le compte de rang a a perdu `n` pas (redescendre, traiter.js) : ses pas de faim en perdent autant, d'abord eux ; il n'est tout entier de faim que si tous ses pas l'ont été. */
+export function retirerFaims(monde, a, n) {
+  const l = monde.etatJ2.mercis[a], org = monde.organismes[l.org];
+  if (l.attaquant !== 1 || !releveCoups(monde, org)) return;
+  const F = org.etatJ2.coups.faims; F[a] = F[a] > n ? F[a] - n : F[a] < 0 ? F[a] : 0;
+}
 /** Au pas de contact, juste après que la règle a compté la merci (evaluerMercis, traiter.js), sur le même état : les pas de chaque compte du joueur où ce cœur n'avait rien à manger, pressé ou non. */
 export function noterFaims(monde) {
   const M = monde.etatJ2.mercis, O = monde.organismes;
   for (let a = 0; a < M.length; a++) {
     const l = M[a];
-    // (une ligne libre, celle d'une rivale, ou une merci déjà gagnée : ce pas n'y a rien compté)
-    if (l.org === 0 || l.attaquant !== 1 || (l.fin >= 0 && l.fin !== monde.tic + MERCI.duree) || !releveCoups(monde, O[l.org])) continue;
+    // (une ligne libre, celle d'une rivale, un compte qui redescend, ou une merci déjà gagnée : ce pas n'y a rien compté)
+    if (l.org === 0 || l.attaquant !== 1 || l.redescend === 1 || (l.fin >= 0 && l.fin !== monde.tic + MERCI.duree) || !releveCoups(monde, O[l.org])) continue;
     const org = O[l.org], F = org.etatJ2.coups.faims;
     if (l.compte === 1) F[a] = 0;
-    if (assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;
+    if (F[a] >= 0 && assiegee(monde, org, null, org.etat.coeurs[l.coeur].cellule)) F[a]++;   // (inconnu, coupsInconnus : jusqu'au compte suivant)
   }
 }

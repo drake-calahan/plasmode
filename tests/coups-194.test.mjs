@@ -222,13 +222,18 @@ test('194, point 4 : la règle dit elle-même combien de pas de sa merci sont de
   // son flocon se vide entre deux pas : la trame d'avant la montre qui mange, le pas compte pour la faim
   for (let y = 18; y <= 22; y++) for (let x = 44; x <= 48; x++) b.monde.reserve[0][b.ix(x, y)] = 0;
   assert.deepEqual(pasDe(b, 1021, false), [3, 1]); assert.deepEqual(pasDe(b, 1031, true), [4, 2], 'les deux à la fois');
-  // un pas sans l'un ni l'autre : le compte et sa faim repartent
-  b.monde.reserve[0][b.ix(46, 20)] = 5; assert.deepEqual(pasDe(b, 1041), [0, 0]); assert.deepEqual(pasDe(b, 1051, true), [1, 0]);
+  // (refondu, décision 210-1, lot T2b-7) un pas sans l'un ni l'autre : le pas du siège seul tombe, et un pas pressé avec lui ; leur faim aussi. Forme d'avant : « le compte et sa faim
+  // repartent », [0, 0] puis [1, 0]
+  b.monde.reserve[0][b.ix(46, 20)] = 5; assert.deepEqual(pasDe(b, 1041), [2, 0]); assert.deepEqual(pasDe(b, 1051, true), [3, 0]);
   // ailleurs, ou une partie reprise d'une sauvegarde d'avant ce relevé pendant un compte : inconnu, jusqu'au compte suivant
   const c = presser(neuve({ conduite: 0 })); assert.deepEqual(pasDe(c, 1001, true), [1, -1]);
   const v = JSON.parse(JSON.stringify(instantane(b.monde))); for (const o of v.organismes) if (o && o.etatJ2) delete o.etatJ2.coups;
   const r = neuve(); restaurer(r.monde, v); r.azur = r.monde.organismes[2]; r.joueur = r.monde.organismes[1];
-  assert.deepEqual(pasDe(r, 1061, true), [2, -1]); assert.deepEqual(pasDe(r, 1071), [0, 0]); assert.deepEqual(pasDe(r, 1081, true), [1, 0]);
+  // (refondu, 210-1 : le compte redescend d'un pas, sa faim reste inconnue jusqu'à zéro. Forme d'avant : [2, -1], puis [0, 0] et [1, 0])
+  assert.deepEqual([1061, 1071, 1081, 1091, 1101, 1111, 1121].map(t => pasDe(r, t, t === 1061 || t === 1121)), [[4, -1], [3, -1], [2, -1], [1, -1], [0, 0], [0, 0], [1, 0]]);
+  // et tant que le compte monte et descend sans finir, elle le reste
+  const u = neuve(); restaurer(u.monde, JSON.parse(JSON.stringify(v))); u.azur = u.monde.organismes[2]; u.joueur = u.monde.organismes[1]; for (let y = 18; y <= 22; y++) for (let x = 44; x <= 48; x++) u.monde.reserve[0][u.ix(x, y)] = 0;
+  for (let k = 0; k < 14; k++) { const l = pasDe(u, 1061 + 10 * k, k % 2 === 0); assert.equal(l[1], -1, `pas ${k}`); if (l[0] > 4) u.monde.etatJ2.mercis.find(m => m.org === 2).compte = 3; }
 });
 
 test('194 (d) : rien ailleurs — sans la donnée `conduite`, hors de l\'objectif rivale, d\'une coupe qui n\'est pas la tienne ou refusée', () => {

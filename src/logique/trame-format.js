@@ -556,6 +556,9 @@ export const EVENEMENTS = Object.freeze({
   // décision 161 (k) du J3 (tâche S1-2c3) : l'Appel du joueur posé sur une odeur suit le flocon révélé ; a1 l'épingle (0 : une cible qui attend
   // la fin de son verrou), a2 le numéro du gisement dans le lieu, a3 sa nouvelle cible (y·L + x)
   odeurSuivie: 66,
+  // décision 212 (a) du J3 (lot T2b-7) : le cœur d'une rivale que visait un ordre du joueur sort de sa vue ; a1 l'épingle (0 : une cible qui attend la fin de son verrou), a3 la
+  // case où elle reste, la dernière où il l'a vu (y·L + x)
+  coeurHorsDeVue: 67,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({
