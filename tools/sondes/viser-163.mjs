@@ -11,6 +11,8 @@
 //                    scènes : un glisser du corps relâché là, et un toucher (critère 163-1). Un point que la décision ne lui donne pas
 //                    (163 a, « passent avant elle ») est joué et compté à part, en plus des POINTS (`avantElle`, `aCote`) : sous une
 //                    épingle, plus proche d'une cellule du joueur, ou sur un flocon dont la cellule dessinée sous le doigt est libre
+//                    (186 g) `tenus` : les glissers qui donnent ce que le ruban disait, ou la feuille des deux ordres (critère 186-3) ; `appelsBleu` : ceux
+//                    qui posent ou demandent un Appel
 //   VISER=douteux  : (critère 164-1, décision 164 a) POINTS (200) points tirés, dans les trois scènes, là où un flocon libre et la peau d'Azur sont
 //                    tous deux sous le doigt : un toucher sur chacun, qui ne doit rien poser et ouvrir la feuille qui offre les deux ;
 //                    `offrent` : les feuilles qui offrent les deux ; `dabord` : [Appel au flocon] en tête (ailleurs, la cellule sous le doigt est à
@@ -114,6 +116,11 @@ export const avantGlisser = (q, aimant) => (q.moi <= aimant ? 'epingle' : q.fl ?
  * (`deux`), celui que le ruban annonçait d'abord. Compté à part (`doutes`), jamais comme une Morsure.
  */
 export const douteOffert = (ruban, apres) => apres.feuille === 'rivale' && apres.deux === true && (apres.dabord ? 'appel' : 'morsure') === ruban;
+/**
+ * (Critère 186-3, décision 186 g : 163-1 dans sa forme neuve) Un glisser relâché sur sa peau tient s'il donne ce que le ruban disait, ou la feuille des deux
+ * ordres ; un Appel, posé ou demandé, ne tient jamais, même quand le ruban le disait.
+ */
+export const glisserTient = g => g.doute || (g.fait === g.ruban && g.fait !== 'appel');
 /** Un tirage reproductible (mulberry32), de 0 à 1. */
 export function tirage(graine) { let a = graine >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** Ce qu'un geste a fait, de l'état du contrôle avant et après : 'morsure', 'azur' (sa feuille), 'appel', 'appel demandé' (sans jeton
@@ -411,7 +418,7 @@ export default async function (api) {
     // N points à elle, et ceux que la décision donne à autre chose, tirés en chemin
     const aCote = {}; let aElle = 0;
     // (165-1) les glissers seuls : ce que la décision y met à part n'est pas joué ; `epingles` et `toi`, les points sous une de ses épingles et ceux où ton corps est plus près
-    const seuls = mode === 'glissers', epingles = new Set(), toi = new Set(), clef = (x, y) => `${x} ${y}`; let sousElle = 0, toiPlusPres = 0, mordSous = 0, doutes = 0;
+    const seuls = mode === 'glissers', epingles = new Set(), toi = new Set(), clef = (x, y) => `${x} ${y}`; let sousElle = 0, toiPlusPres = 0, mordSous = 0, doutes = 0, tenus = 0, appelsBleu = 0;
     while (aElle < N) {
       const p = R[Math.floor(alea() * R.length)], q = await ou(p[0], p[1]); if (!q || q.etiquette) continue;
       const a = seuls ? avantGlisser(q, aimant) : avantElle(q, aimant); if (a) aCote[a] = (aCote[a] ?? 0) + 1; else aElle++;
@@ -436,14 +443,14 @@ export default async function (api) {
         if (k === file.length) { avance(`la partie est reprise, reste ${file.length}`); await tenir(false); await reprendre(); await tenir(true); k = 0; }
         const [x, y, d, avant] = file.splice(k, 1)[0], b = bilan[avant ? 'avantElle' : genre];
         const de = departs.find(p => Math.hypot(p[0] - x, p[1] - y) > 40) ?? departs[0], g = await glisser(de, [x, y]), t = seuls ? { fait: 'azur', ou: null } : await toucher([x, y]);
-        compter(b.glisser, g.fait); if (genre === 'bleu' && !avant && g.doute) doutes++; compter(b.ruban, g.ruban ?? 'rien'); compter(b.toucher, t.fait);
+        compter(b.glisser, g.fait); if (genre === 'bleu' && !avant && g.doute) doutes++; if (genre === 'bleu' && !avant) { if (glisserTient(g)) tenus++; if (g.fait === 'appel' || g.fait === 'appel demandé') appelsBleu++; } compter(b.ruban, g.ruban ?? 'rien'); compter(b.toucher, t.fait);
         if (epingles.has(clef(x, y))) { sousElle++; if (g.fait === 'morsure') mordSous++; } if (toi.has(clef(x, y))) toiPlusPres++;
         if (genre === 'bleu' ? g.fait !== 'morsure' || t.fait !== 'azur' : g.fait === 'morsure' || t.fait === 'azur') manques.push([avant ?? genre, x, y, d, g.fait, t.fait, g.ou ?? t.ou]);
       }
     }
     avance(`${s.nom} : ${bleus.length + sols.length} points tirés`); await jouer('bleu', bleus); avance('peau jouée'); await jouer('sol', sols); await tenir(false);
-    if (seuls) { dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, doutes, sousElle, mordSous, toiPlusPres, glisser: bilan.bleu.glisser, ruban: bilan.bleu.ruban, manques: manques.map(m => [m[1], m[2], m[3], m[4], m[6]]).slice(0, 40) }); continue; }
-    dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, morsures: bilan.bleu.glisser.morsure ?? 0, doutes, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
+    if (seuls) { dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, tenus, appelsBleu, morsures: bilan.bleu.glisser.morsure ?? 0, doutes, sousElle, mordSous, toiPlusPres, glisser: bilan.bleu.glisser, ruban: bilan.bleu.ruban, manques: manques.map(m => [m[1], m[2], m[3], m[4], m[6]]).slice(0, 40) }); continue; }
+    dire({ mode, scene: s.nom, ecran: taille.join('x'), echelle: +echelle.toFixed(2), points: N, aCote, tenus, appelsBleu, morsures: bilan.bleu.glisser.morsure ?? 0, doutes, feuilles: bilan.bleu.toucher.azur ?? 0, morsuresSol: bilan.sol.glisser.morsure ?? 0, feuillesSol: bilan.sol.toucher.azur ?? 0, bilan, manques: manques.slice(0, 40) });
   }
 }
 
