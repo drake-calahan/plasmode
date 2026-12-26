@@ -7,13 +7,13 @@
 //   morsure   une Morsure sur la cellule de la part la plus proche du corps ;
 //   flocon    un Appel sur le flocon qu'elle touche ;     part   un Appel sur la cellule du milieu de la part.
 // Fin de la part : 'ne' (un cœur y naît), 'recousue' (son corps la rejoint : pas de second cœur, mais Azur la garde), 'morte', 'petite', 'faim' (plus de flocon dessous).
-//   node tools/sondes/parade-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3] [--reactions 20,80]
+//   node tools/sondes/parade-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…] [--reactions 20,80]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, prendreTrame, rendreTrame, restaurerPartie, tailleEtat } from '../../src/jeu/partie.js';
 import { refusCoupe } from '../../src/interface/offre.js';
 import { lireLieu } from '../automates/scriptes.mjs';
-import { joueurDePlan } from './plans-contact.mjs';
+import { joueurALame } from './recousues-203.mjs';
 import { partsSansCoeur } from './second-203.mjs';
 
 const JOUEUR = 1, AZUR = 2, DELAI = 180, APRES = 60, DROIT = 15, PORTEE2 = 2.25;
@@ -82,14 +82,14 @@ function rejouer(lieu, T0, depuis, cellules, commande, quand) {
 
 /** Une partie : les parts d'Azur vues, et pour chacune ce que fait chaque geste, à chaque `reaction` après sa copie (deux secondes après la coupure). */
 export function mesurerParade(plan, graine, reactions = [20, 80]) {
-  const lieu = lireLieu('contact'), vues = new Set(), cas = []; let P0 = null;
-  const p = partieEcranJ2('contact', graine, { decider: joueurDePlan(plan), suivre: P => { P0 = P; }, voir: v => {
-    const m = mondeDe(P0); if (v.tic % 10 !== 9 || m.organismes[AZUR] === undefined) return;
+  const lieu = lireLieu('contact'), vues = new Set(), cas = [], J = joueurALame(plan, graine); let P0 = null, coupe = -9999;
+  const p = partieEcranJ2('contact', graine, { decider: J.decider, suivre: P => { P0 = P; for (const e of evenements(P)) if (e.type === 'coupe' && e.org === AZUR && e.attaquant === JOUEUR) coupe = mondeDe(P).tic - 1; }, voir: v => {
+    const m = mondeDe(P0); J.voir(v, m); if (v.tic % 10 !== 9 || m.organismes[AZUR] === undefined) return;
     for (const q of partsSansCoeur(m, AZUR)) {
       if (!q.droit || v.tic - q.depuis < 20 || v.tic - q.depuis > 60 || q.cellules.some(i => vues.has(`${q.depuis}/${i}`))) continue;
       const nVues = q.cellules.filter(i => v.proprio[i] === AZUR).length; if (nVues === 0) continue;
       for (const i of q.cellules) vues.add(`${q.depuis}/${i}`);
-      const T0 = new ArrayBuffer(tailleEtat(P0)); copierEtat(P0, T0); cas.push({ depuis: q.depuis, tic: v.tic, tm: m.tic, n: q.cellules.length, vues: nVues, cellules: q.cellules, G: gestesSur(m, v, q), T0, libres: m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length });
+      const T0 = new ArrayBuffer(tailleEtat(P0)); copierEtat(P0, T0); cas.push({ depuis: q.depuis, tranchee: q.depuis - coupe >= 0 && q.depuis - coupe <= 10, tic: v.tic, tm: m.tic, n: q.cellules.length, vues: nVues, cellules: q.cellules, G: gestesSur(m, v, q), T0, libres: m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length });
     }
   } });
   return { plan, graine, issue: p.issue, parts: cas.map(({ T0, cellules, G, tm, ...x }) => {
