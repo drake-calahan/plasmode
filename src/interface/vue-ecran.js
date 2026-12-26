@@ -597,14 +597,22 @@ export function choixAzur(vue) {
  * (Décision 163 j) `compte` : ce que les coups du joueur lui ont pris (194 d), et les flocons tenus qu'elle visait (ce-qui-a-compte.js).
  * (Décision 194 e) `repas` : depuis quand chaque flocon la nourrit, et ceux que tu tenais (repas-azur.js) ; `vue` : la dernière trame lue, que la page garde
  * jusqu'à la suivante ; la carte de fin y relève où en était Azur (fin-azur.js).
+ * (Décision 194, point 4) `melee` : cette suite de pas mêle la faim et la pression, `siege` dit alors faux ; `pasVus` et `faims` : le compte qui court, et ses pas
+ * de faim ; `tic` et `nue` : la dernière trame lue, et si Azur y était assiégée.
  */
-export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte(), repas: creerSuiviRepas(), vue: null }; }
+export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte(), repas: creerSuiviRepas(), vue: null, melee: false, pasVus: 0, faims: 0, tic: -1, nue: false }; }
 
 // (159 b) le compte de pas du champ 47 dans le suivi ; −1 hors de l'objectif rivale : rien
-function suivreVoies(V, s) {
-  const k = V[VO_PRESSION] | 0;
+// (194, point 4) Un pas compte pour la faim ou pour la pression (traiter.js) : la trame d'avant le pas (tic ≡ 1) dit si elle avait de quoi manger ; celle d'après le
+// dit mal, sa dernière cellule sur un flocon peut mourir à ce pas même. Sans trame à cet instant (une page qui saute des trames), celle d'après. Forme d'avant : la
+// trame d'après, pour toute la suite ; 2 victoires sur 99 disaient « 6 s sans flocon » d'une Azur pressée une à trois secondes (tools/sondes/verite-194.mjs)
+function suivreVoies(V, s, tic) {
+  const k = V[VO_PRESSION] | 0, nue = (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, pas = tic - (tic + 9) % 10;
   if (V[VO_PAS] > 0) s.pas = V[VO_PAS] | 0;
-  if (k > s.serie) { s.serie = k; s.siege = (V[VO_SIEGE] & VO_ASSIEGEE) !== 0; }
+  if (k <= 0 || k < s.pasVus) { s.pasVus = 0; s.faims = 0; }
+  if (k > s.pasVus) { if (k === s.pasVus + 1 && s.tic >= pas - 2 && s.tic < pas ? s.nue : nue) s.faims += k - s.pasVus; s.pasVus = k; }
+  s.tic = tic; s.nue = nue;
+  if (k > s.serie) { s.serie = k; s.siege = s.faims === k; s.melee = s.faims > 0 && s.faims < k; }
   if (s.pas > 0 && k >= s.pas) s.merci = 'tenue';
 }
 
@@ -631,7 +639,7 @@ export function suivreAzur(vue, s) {
     else if ((e & SO_DEVOREE) !== 0) s.choix = 'devoree';
   }
   const V = vue.evenements;
-  if (vue.voies) suivreVoies(vue.voies, s);
+  if (vue.voies) suivreVoies(vue.voies, s, vue.tic);
   if (vue.vivres && vue.vivres[VI_COEUR] >= 0) s.flocons |= vue.vivres[VI_FLOCONS];
   suivreVivres(vue, s.vivres); suivreCompte(vue, s.compte); suivreRepas(vue, s.repas); s.vue = vue;
   if (!V) return s.choix;

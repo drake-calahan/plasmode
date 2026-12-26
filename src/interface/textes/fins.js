@@ -97,7 +97,7 @@ export function causeContact(cause, azur, fin = null) {
   if (azur.serie === 0) return repas(azur.flocons ?? 0);
   return tropPeu(azur);
 }
-const tropPeu = azur => `${azur.siege ? 'Azur n\'a été privée de flocons que' : 'Tu as pressé le cœur d\'Azur'} ${secondes(azur.serie)} : il en faut ${azur.pas} de suite.`;
+const tropPeu = azur => `${azur.melee ? 'Azur n\'a été privée de flocons ou pressée au cœur que' : azur.siege ? 'Azur n\'a été privée de flocons que' : 'Tu as pressé le cœur d\'Azur'} ${secondes(azur.serie)} : il en faut ${azur.pas} de suite.`;
 const CHOISIS = 'Choisis Dévorer ou Épargner tant que le temps est arrêté.';
 
 /** (Décision 194 e) À partir de quel tic « Prends-le avant elle » est un geste possible (3:00) : ton corps a eu le temps d'y aller ; et combien de pas de sa merci font un geste à refaire plus tôt. */
@@ -129,7 +129,7 @@ function manqueContact(azur, f) {
   const geste = gesteContact(f), repas = `mangeait ${azur.serie > 0 ? '' : 'encore '}sur ${flocons(f.n)}${depuisQuand(f.depuis)}.`;
   if (f.compte > 0 && f.compte === azur.serie) {
     const reste = `depuis ${secondes(f.compte)} : il en faut ${azur.pas}.`;
-    return f.siege ? `Au temps écoulé, Azur n'avait plus de flocon ${reste} ${f.compte >= ASSEZ ? 'Fais la même chose plus tôt.' : geste}` : `Au temps écoulé, tu pressais le cœur d'Azur ${reste} Presse-le plus tôt.`;
+    return f.siege || f.melee ? `Au temps écoulé, Azur ${f.melee ? 'était sans flocon ou le cœur pressé' : 'n\'avait plus de flocon'} ${reste} ${f.compte >= ASSEZ ? 'Fais la même chose plus tôt.' : geste}` : `Au temps écoulé, tu pressais le cœur d'Azur ${reste} Presse-le plus tôt.`;
   }
   if (azur.serie > 0) return `${tropPeu(azur)}${f.n > 0 ? ` À la fin, elle ${repas}` : ''} ${geste}`;
   return f.n > 0 ? `Azur ${repas} ${geste}` : `Au temps écoulé, Azur venait de perdre son dernier flocon : elle doit en manquer ${secondes(azur.pas)} de suite. ${geste}`;
@@ -144,13 +144,14 @@ const aMerci = (choix, azur) => azur !== null && azur.pas > 0 && azur.serie >= a
  */
 function voieContact(choix, azur) {
   if (!aMerci(choix, azur)) return null;
-  return `${azur.siege ? `Azur est restée ${secondes(azur.pas)} sans flocon` : `Tu as pressé le cœur d'Azur ${secondes(azur.pas)}`} : à ta merci, ${CHOIX_FAIT[choix]}`;
+  return `${azur.siege || azur.melee ? `Azur est restée ${secondes(azur.pas)} sans flocon${azur.melee ? ' ou le cœur pressé' : ''}` : `Tu as pressé le cœur d'Azur ${secondes(azur.pas)}`} : à ta merci, ${CHOIX_FAIT[choix]}`;
 }
 
 /**
  * (Décision 163 j ; 194 d) Ce qui a compté à Premier contact, d'après le suivi `compte` (ce-qui-a-compte.js) : la coupe ou la Morsure qui a pris au cœur
  * d'Azur ses derniers S, avec son heure (comptée comme la durée de la carte) ; sans elle, les flocons tenus qu'elle
- * visait ; sans eux, les flocons que chacun tenait à la fin de sa faim (décision 165 b, cahier § 0.47 : la carte se taisait 25 fois sur 40 ; au passé, 170 c), jamais une
+ * visait ; sans eux, les flocons que tu tenais à la fin de sa faim (décision 165 b, cahier § 0.47 : la carte se taisait 25 fois sur 40 ; au passé, 170 c ; et non plus ceux
+ * qu'elle tenait, 194 point 4 : l'écran ne voit pas ses cellules dans l'ombre), jamais une
  * cause que la partie n'a pas eue. Une seule ligne, toujours : le quatrième joueur neuf a cru que ses quatre coupes avaient compté, une seule l'avait fait. Elle n'est dite que
  * de la « Victoire par la faim » (lignesFin) : son cœur pressé 6 s, une coupe d'avant n'y est pour rien (contre-163b.md, D2).
  */
@@ -159,7 +160,7 @@ export function ligneCompte(compte) {
   const n = compter(compte.vises);
   if (n > 0) return `Ce qui a compté : tu tenais ${flocons(n)} qu'elle visait.`;
   if (compte.tiens <= compte.siens) return 'Ce qui a compté : Azur n\'a plus trouvé de quoi manger.';
-  return `Ce qui a compté : tu tenais ${flocons(compte.tiens)}, Azur ${compte.siens === 0 ? 'aucun' : compte.siens}. Elle n'avait plus de quoi manger.`;
+  return `Ce qui a compté : tu tenais ${flocons(compte.tiens)}, et Azur ne mangeait plus sur aucun.`;
 }
 const flocons = n => (n === 1 ? 'un flocon' : `${n} flocons`);
 /**

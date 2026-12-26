@@ -1,6 +1,6 @@
 // PLASMODE v2 — où en était Azur quand le temps s'est écoulé (décision 194 e du J3, cahier § 0.76) : ce que la dernière trame montre et ce que le suivi a retenu
 // (repas-azur.js), pour la phrase qui dit ce qui a manqué et le geste qui le changeait (textes/fins.js, manqueContact). Un relevé, sans un mot ; il se fait une fois.
-import { VI_COEUR, VI_FLOCONS, VO_PRESSION, VO_SIEGE, VO_ASSIEGEE } from './lecteur-trame.js';
+import { VI_COEUR, VI_FLOCONS, VO_PRESSION } from './lecteur-trame.js';
 import { coeurAzur } from './vue-ecran.js';
 import { coeurMange, cheminDuRepas, corpsDansLOmbre } from './nourrice.js';
 
@@ -27,21 +27,21 @@ export function unTraitAffame(vue, coeur) {
 }
 
 /**
- * Où en était Azur à la trame `vue`, d'après le suivi `s` (repas-azur.js) ; null hors de la donnée `conduite`, ou sans cœur vivant.
+ * Où en était Azur à la trame `vue`, d'après son suivi (creerSuiviAzur, vue-ecran.js ; `s`, ses repas : repas-azur.js) ; null hors de la donnée `conduite`, ou sans cœur vivant.
  *   n        combien de flocons la nourrissent ;  depuis   leurs dates, de la plus ancienne à la dernière, ou null si l'une n'est pas sûre
  *   dernier  la date du dernier gagné (−1 : pas sûre) ;  tenu   le dernier tic où tu le tenais, avant de le perdre (−1 : jamais) ;  encore   tu le tiens toujours
- *   compte   les pas de sa merci qui courent, `siege` s'ils sont de la faim ;  vu   son cœur est montré ;  dessus   il est posé sur un flocon
+ *   compte   les pas de sa merci qui courent, `siege` s'ils sont tous de la faim, `melee` si quelques-uns seulement ;  vu   son cœur est montré ;  dessus   il est posé sur un flocon
  *   trait    un seul trait l'affamerait ;  ombre   une cellule cachée touche son corps
  */
-export function releverFin(vue, s) {
-  const M = vue.vivres, V = vue.voies;
+export function releverFin(vue, azur) {
+  const M = vue.vivres, V = vue.voies, s = azur.repas;
   if (M === undefined || V === undefined || M[VI_COEUR] < 0) return null;
   const l = []; for (let g = 0; g < s.debut.length; g++) if ((M[VI_FLOCONS] >> g & 1) === 1) l.push(g);
   l.sort((a, b) => s.debut[a] - s.debut[b] || a - b);
   const sur = !s.plusieurs && l.every(g => s.debut[g] >= 0), g = l.at(-1), date = !s.plusieurs && l.length > 0 && s.debut[g] >= 0, coeur = coeurAzur(vue), vu = coeur >= 0;
   return {
     n: l.length, depuis: sur ? l.map(k => s.debut[k]) : null, dernier: date ? s.debut[g] : -1, tenu: date ? s.tenu[g] : -1, encore: date && s.lache[g] < 0,
-    compte: V[VO_PRESSION], siege: (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, vu, dessus: vu && l.length > 0 && coeurMange(vue, coeur, i => i !== coeur, false),
+    compte: V[VO_PRESSION], siege: azur.faims > 0 && azur.faims === azur.pasVus, melee: azur.faims > 0 && azur.faims < azur.pasVus, vu, dessus: vu && l.length > 0 && coeurMange(vue, coeur, i => i !== coeur, false),
     trait: vu && l.length > 0 && unTraitAffame(vue, coeur), ombre: vu && corpsDansLOmbre(vue, coeur),
   };
 }
