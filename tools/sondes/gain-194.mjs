@@ -33,7 +33,7 @@ export function relieesDe(m) {
 }
 /** Le livre de comptes d'une partie : `tic(P)` après chaque tic joué ; `pouls` : une ligne par pouls. `sur` : ({ m, org, la }) à chaque fin de pouls. */
 export function creerLivre({ sur = null } = {}) {
-  let m = null, mAvant = null, pAvant = null, dAvant = null, rAvant = null, cum = null, morts = [], L = {}, lieux = {}, resteAvant = null, deces = {}, tresorAvant = 0, tresors = [], solAvant = null, versCoeur = 0, nAvant = 0, evs = [], retenu = {}, cotes = {}, dernier = -1, versee = 0, poussee = 0;
+  let m = null, mAvant = null, pAvant = null, dAvant = null, rAvant = null, cum = null, morts = [], L = {}, lieux = {}, resteAvant = null, deces = {}, tresorAvant = 0, tresors = [], solAvant = null, versCoeur = 0, nAvant = 0, evs = [], retenu = {}, cotes = {}, dernier = -1, versee = 0, poussee = 0, phiMax = 0;
   const pouls = [];
   const ajouter = (k, x, i = -1, poids = Math.abs(x)) => {
     if (!(Math.abs(x) > 0)) return; L[k] = (L[k] ?? 0) + x;
@@ -94,7 +94,7 @@ export function creerLivre({ sur = null } = {}) {
     // --- le contact : ce qu'elles lui prennent, là où il perd ; ce qu'il leur prend
     if (d.cede > 0) { const Q = []; let s = 0; for (let i = 0; i < m.N; i++) if (pAvant[i] === J && T.cK[i] > 0 && T.cDm[i] > 0) { Q.push([i, T.cDm[i]]); s += T.cDm[i]; } if (s > 0) for (const [i, q] of Q) ajouter('mordu', -d.cede * q / s, i); else ajouter('mordu', -d.cede); }
     ajouter('pris', d.recu);
-    versCoeur += d.coeur; for (const [, x] of morts) deces[NOMS[x] ?? 'autre'] = (deces[NOMS[x] ?? 'autre'] ?? 0) + 1;
+    versCoeur += d.coeur; { const H = org.etat.coeurs[0]; if (H) phiMax = Math.max(phiMax, m.phi[0][H.cellule]); } for (const [, x] of morts) deces[NOMS[x] ?? 'autre'] = (deces[NOMS[x] ?? 'autre'] ?? 0) + 1;
     for (const e of ev) if (['coupe', 'rupture', 'delie', 'recousu', 'poussee', 'coeurDeplace', 'coeurRepu', 'gisementEpuise', 'epingleAtteinte', 'gisementAtteint'].includes(e.type) && (e.org === undefined || e.org === J || e.attaquant === J)) evs.push([t, e.type, e.cause ?? e.gisement ?? e.cellules ?? e.org ?? 0, e.attaquant ?? 0]);
     morts = [];
     if (t % POULS === POULS - 1) {
@@ -107,8 +107,8 @@ export function creerLivre({ sur = null } = {}) {
       const o = {}; for (const k in L) if (Math.abs(L[k]) >= 0.005) o[k] = +L[k].toFixed(3);
       const ou = {}; for (const k in lieux) if (lieux[k][0] > 0.2) ou[k] = [Math.round(lieux[k][1] / lieux[k][0]), Math.round(lieux[k][2] / lieux[k][0])];
       const la = { t, terme: [B.termes[0], B.termes[1], B.termes[2], B.termes[3]], s: B.surplus[0], net: +somme(Object.values(L)).toFixed(3), L: o, ou, cotes: octants(h), n: org.n, dn: org.n - nAvant, del, stock: { mobile: +mobile.toFixed(1), prov: +prov.toFixed(1), chan: +chan.toFixed(1), tissu: +(bio * K.composition[0]).toFixed(1) },
-        coeur: H ? { x: h % m.L, y: (h / m.L) | 0, tresor: +H.tresor[0].toFixed(2), plafond: plafondCoeur(m, org, 0, 0), repu: H.repu[0], faim: H.faim, phi: +m.phi[0][h].toFixed(3), pris: +versCoeur.toFixed(2), autres: +org.etat.coeurs.slice(1).reduce((x, c) => x + (c ? c.tresor[0] : 0), 0).toFixed(2) } : null, fl, deces, ev: evs, poussee: +poussee.toFixed(2) };
-      pouls.push(la); if (sur !== null) sur({ m, org, la }); L = {}; lieux = {}; cotes = {}; deces = {}; versCoeur = 0; nAvant = org.n; evs = []; poussee = 0;
+        coeur: H ? { x: h % m.L, y: (h / m.L) | 0, tresor: +H.tresor[0].toFixed(2), plafond: plafondCoeur(m, org, 0, 0), repu: H.repu[0], faim: H.faim, phi: +m.phi[0][h].toFixed(3), phiMax: +phiMax.toFixed(3), pris: +versCoeur.toFixed(2), autres: +org.etat.coeurs.slice(1).reduce((x, c) => x + (c ? c.tresor[0] : 0), 0).toFixed(2) } : null, fl, deces, ev: evs, poussee: +poussee.toFixed(2) };
+      pouls.push(la); if (sur !== null) sur({ m, org, la }); L = {}; lieux = {}; cotes = {}; deces = {}; versCoeur = 0; nAvant = org.n; evs = []; poussee = 0; phiMax = 0;
     }
     garder(org);
   } };

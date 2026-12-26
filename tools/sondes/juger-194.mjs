@@ -60,6 +60,9 @@ function nomme(corps, f, a, b, lieu) {
 }
 const NEUTRE = 0.5, GROSSE = 5, EN_PLACE = /dépense plus|ne reçoit rien|Peu de sucre arrive à/;   // la faim d'un cœur qui reste en place, et non son départ
 
+/** Rien n'est arrivé au Trésor du premier cœur dans le pouls a : le livre ne compte que ce que tous les cœurs ont pris (`pris`) ; avec un second cœur, plein ou non, c'est la concentration de sa cellule, jamais
+ *  au-dessus de 0,6 de tout le pouls, qui le dit (forme d'avant : ce que les autres ont gagné, ôté ; faux quand ils sont pleins : le Dédale 481, trois cœurs). */
+const rienArrive = (a, b) => (a.coeur.autres > 0 || (b.coeur?.autres ?? 0) > 0 ? a.coeur.phiMax <= 0.602 : a.coeur.pris <= 0.3);
 const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 
 // Avec `pousser`, le même joueur demande aussi une Poussée vers son dernier Appel, une fois tous les deux pouls au plus, dès que son Trésor a 5 S.
@@ -124,7 +127,7 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
       J.etats++; if (vrai) J.etatsJustes++; else dire(a, `état : « ${e[0]} » net ${a.net} cellules ${a.dn} tissu ${tissu.toFixed(1)} sucre ${sucre.toFixed(1)}`);
     }
     if (u.tresor > 0 && b.coeur && a.coeur) {
-      const d = a.coeur.tresor - b.coeur.tresor, pris = a.coeur.pris - Math.max(0, a.coeur.autres - b.coeur.autres), vrai = { 1: d >= 0.2, 2: d <= -0.2, 3: Math.abs(d) <= 0.3, 4: Math.abs(d) <= 0.3 && pris <= 0.3 && a.net > 0 }[u.tresor];
+      const d = a.coeur.tresor - b.coeur.tresor, vrai = { 1: d >= 0.2, 2: d <= -0.2, 3: Math.abs(d) <= 0.3, 4: Math.abs(d) <= 0.3 && rienArrive(a, b) && a.net > 0 }[u.tresor];
       J.tresors++; if (vrai) J.tresorsJustes++; else dire(a, `Trésor : ${u.tresor}, il change de ${d.toFixed(2)}, il a pris ${a.coeur.pris}`);
     }
     // (c) où : le côté que la feuille donne à une perte en porte la moitié au moins, avec ses deux voisins
@@ -133,7 +136,7 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
       const cles = PERTES.find(([q]) => q.test(t))?.[1] ?? [], S = [0, 0, 0, 0, 0, 0, 0, 0]; for (const c of cles) (a.cotes[c] ?? []).forEach((q, n) => { S[n] += q; });
       const d = VERS[x[1]], tout = S.reduce((p, q) => p + q, 0); J.lieux++; if (tout > 0 && 2 * (S[d] + S[(d + 1) % 8] + S[(d + 7) % 8]) >= tout) J.lieuxJustes++; else dire(a, `lieu : « ${t} », le livre dit ${JSON.stringify(S.map(q => +q.toFixed(2)))}`);
     }
-    if (u.feuille !== null && u.feuille.vu.some(t => t.startsWith('Rien n\'arrive à ton Trésor')) && !(a.coeur.pris - Math.max(0, a.coeur.autres - (b.coeur?.autres ?? 0)) <= 0.3 && a.coeur.phi <= 0.6)) dire(a, `feuille : le Trésor a pris ${a.coeur.pris}, φ ${a.coeur.phi}`);
+    if (u.feuille !== null && u.feuille.vu.some(t => t.startsWith('Rien n\'arrive à ton Trésor')) && !(rienArrive(a, b) && a.coeur.phi <= 0.6)) dire(a, `feuille : le Trésor a pris ${a.coeur.pris}, φ ${a.coeur.phi}`);
     // (198 c) « Ton Trésor a payé ta Poussée. » : elle a payé dans ce pouls, et il a baissé ; `pousseesTues` : 1 S payé ou plus, un Trésor en baisse, et la feuille se tait
     if (u.feuille !== null && a.coeur && b.coeur) {
       const dit = u.feuille.vu.includes('Ton Trésor a payé ta Poussée.'), d = a.coeur.tresor + a.coeur.autres - b.coeur.tresor - b.coeur.autres;
