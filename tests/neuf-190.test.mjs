@@ -1,0 +1,147 @@
+// Décision 190 du J3 (cahier, § 0.72), points (a) et (b) : ce que le sixième joueur neuf a lu de faux sur ses Appels (docs/v2/s1/neuf-s1-1-f.md, point 6, 2).
+// « N'avance plus : il attend du sucre » s'écrivait à 0:05 pendant que le bras avançait, et quand la vraie cause était son propre [D'abord].
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2i.mjs, séries A et B. Mesure contre le monde : tools/sondes/sucre-190.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/interface/lecteur-trame.js';
+import { avancerPartie, creerPartie, mondeDe, prendreTrame, rendreTrame, soumettreJoueur } from '../src/jeu/partie.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import { feuilleDe, modeleHud, disposition } from '../src/interface/hud.js';
+import { creerCamera, poserBoite, redimensionner } from '../src/interface/camera.js';
+import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { lireLieu } from '../tools/automates/scriptes.mjs';
+
+const AZUR = 2, W = 104, net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
+const TETE = [66, 52], APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue }, AUTRE = { numero: 5, x: 52, y: 80, t0: 160, type: F.TYPES_EPINGLE.etendue };
+const CORPS = [...goutte(52, 52), ...segment(55, 52, ...TETE)];   // un bras droit vers l'est ; sa tête en (66, 52), l'Appel en (80, 52)
+const BARRE = segment(67, 48, 67, 56).map(([x, y]) => [x, y, AZUR]);
+const ordre = ({ o = 2, dabord = 0, servie = 1, sans = 0, reste = 240 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = 0; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = reste; return l; };
+/** Une trame au tic `tic` ; `ordres` : une ligne du champ 50 par épingle ; `visent` : les pointes qui visent une plaie (PL_PLAIE). */
+function lire(tic, { corps = CORPS, etrangers = [], plaies = [], visent = [], epingles = [APPEL], ordres = epingles.map(() => ordre()) } = {}) {
+  const v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles, jetons: { libres: 1 }, tic, s1: { ordres },
+    j2: { ...codeAzur(corps.length, etrangers.length), mercisCicatrices: [...Array.from({ length: 4 }, () => [F.VIDE, 0, 0, 0]), ...plaies] } }));
+  v.revele.forEach((_, i) => { if (v.proprio[i] !== 255) v.revele[i] = 1; });
+  for (const [x, y] of visent) v.porteeLame[y * W + x] |= F.PL_PLAIE;
+  return v;
+}
+const plus = n => ({ corps: [...CORPS, ...(n > 0 ? segment(67, 52, 66 + n, 52) : [])] });
+/** Les états du bras, chacun depuis son tic, tenus jusqu'au tic `fin` : `[tic, le mot de l'étiquette de l'épingle `numero`]` à chaque changement, le temps d'une plaie à part. */
+function mots(etats, fin, { r = creerRessenti(), numero = 3 } = {}) {
+  const L = []; let mot;
+  for (let tic = etats[0][0]; tic <= fin; tic++) {
+    r.trame(lire(tic, etats.filter(([t]) => t <= tic).at(-1)[1]));
+    const s = r.modele.services.find(q => q.numero === numero), m = (s?.mot ?? null) === null ? null : net(s.mot).replace(/ \d+:\d\d$/, '');
+    if (m !== mot) { L.push([tic, m]); mot = m; }
+  }
+  return L;
+}
+const SUCRE_DIT = 'il attend du sucre', BARRE_DIT = 'Azur lui barre le passage', PLAIE_DIT = 'une plaie l\'arrête encore';
+
+// ---------------------------------------------------------------- (a) « il attend du sucre » : dix secondes sans progrès
+
+test('190 (a) : « il attend du sucre » se dit après dix secondes sans avancer ; les autres causes, après cinq', () => {
+  assert.deepEqual(mots([[300, {}]], 410), [[300, null], [400, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, { etrangers: BARRE }]], 360), [[300, null], [350, BARRE_DIT]]);
+  assert.deepEqual(mots([[300, { visent: [TETE], plaies: [[...TETE, 3, 900]] }]], 360), [[300, null], [350, PLAIE_DIT]]);
+});
+
+test('190 (a) : un bras qui pousse lentement, une cellule toutes les neuf secondes, n\'attend rien ; dix secondes après sa dernière cellule, si', () => {
+  assert.deepEqual(mots([[300, plus(0)], [390, plus(1)], [480, plus(2)], [570, plus(3)]], 675), [[300, null], [670, SUCRE_DIT]]);
+  // le compte de la règle (OR_SANS_PROGRES, relevé tous les dix tics) ne le dit pas plus tôt : l'écran a vu avancer le bras
+  assert.deepEqual(mots([[300, plus(0)], [350, { ...plus(1), ordres: [ordre({ sans: 140 })] }]], 455), [[300, null], [450, SUCRE_DIT]]);
+});
+
+test('190 (a) : une épingle que l\'écran voit pour la première fois (une partie reprise) garde le temps que la règle a compté', () => {
+  const reprise = sans => mots([[300, { ordres: [ordre({ sans })] }]], 330); assert.deepEqual(reprise(100), [[300, SUCRE_DIT]]); assert.deepEqual(reprise(90), [[300, null], [310, SUCRE_DIT]]);
+  // le jalon suivant d'une Route est une autre cible : son compte repart, celui de la règle aussi
+  const route = x => ({ epingles: [{ ...APPEL, x, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: F.TYPES_EPINGLE.route })] });
+  assert.deepEqual(mots([[300, route(80)], [350, route(84)]], 455), [[300, null], [450, 'elle attend du sucre']]);
+});
+
+test('190 (a) : quand ce qui l\'arrêtait finit, le mot d\'avant s\'efface ; « il attend du sucre » ne prend sa place que dix secondes après son dernier progrès', () => {
+  // (et la plus fréquente des huit dernières secondes, comme tout premier mot)
+  assert.deepEqual(mots([[300, { etrangers: BARRE }], [360, {}]], 405), [[300, null], [350, BARRE_DIT], [370, null], [400, SUCRE_DIT]]);
+});
+
+/** Une vraie partie de `lieu`, `ordres` : [[tic, commande], …] ; `voir(v, modele, m)` après chaque tic jusqu'à `fin`. */
+function jouer(lieu, graine, ordres, fin, voir) {
+  const P = creerPartie(lireLieu(lieu), { graine }), m = mondeDe(P), lecteur = F.creerLecteur(), r = creerRessenti(); let k = 0;
+  while (m.tic < fin) {
+    while (k < ordres.length && ordres[k][0] <= m.tic) { const c = ordres[k++][1]; soumettreJoueur(P, typeof c === 'function' ? c(m) : c); }
+    if (avancerPartie(P, 1) === 0) break;
+    const t = prendreTrame(P), v = lecteur.lire(t.buffer); r.trame(v); voir(v, r.modele, m, r); rendreTrame(P, t.buffer);
+  }
+}
+const vers = (x, y) => ({ type: 'appeler', x, y, typeAppel: 'etendue' });
+
+test('190 (a) : aux dix premières secondes de vraies parties, deux Appels posés au départ, aucun mot « sucre » (l\'écran le disait à 0:05, son bras avançait dans la seconde)', () => {
+  let tics = 0; const tot = [];
+  for (const graine of [1, 2, 5]) jouer('contact', graine, [[0, vers(47, 55)], [0, vers(34, 36)]], 100, (v, modele, m) => { tics++; for (const a of modele.arrets) if (a.cause === 'sucre') tot.push([graine, m.tic, a.numero]); });
+  assert.ok(tics >= 290, `${tics} tics`); assert.deepEqual(tot, []);
+});
+
+// ---------------------------------------------------------------- (b) [D'abord] est une cause
+
+// l'Appel 3 ne reçoit rien, l'Appel 5 porte « d'abord » : il est l'épingle 2 des feuilles
+const DEUX = { epingles: [APPEL, AUTRE], ordres: [ordre({ servie: 0 }), ordre({ dabord: 1, servie: 40 })] };
+const DABORD_DIT = 'l\'épingle 2 passe d\'abord', OPTIONS = ['appel', 'poussee', 'priorite', 'tenir', 'coupe', 'morsure'];
+
+test('190 (b) : une épingle qui passe derrière celle qui porte « d\'abord » le dit après cinq secondes, par son numéro ; celle-là ne le dit pas d\'elle-même', () => {
+  assert.deepEqual(mots([[300, DEUX]], 420), [[300, null], [350, DABORD_DIT]]); conforme(DABORD_DIT);
+  assert.deepEqual(mots([[300, DEUX]], 420, { numero: 5 }), [[300, null], [400, SUCRE_DIT]], 'elle passe d\'abord et n\'avance pas : du sucre');
+  // (la décision écrivait « que rien ne sert ») derrière elle, une épingle reçoit encore des miettes, 1 à 15 pointes par pouls contre 80 à 200 dans de vraies parties : elle
+  // passe après, tout autant ; servie autant ou plus que l'autre, non ; sans « d'abord » nulle part non plus ; −1 : la trame ne sait pas ce qui la sert
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 15 }), ordre({ dabord: 1, servie: 80 })] }]], 420), [[300, null], [350, DABORD_DIT]]);
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 40 }), ordre({ dabord: 1, servie: 40 })] }]], 420), [[300, null], [400, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ servie: 40 })] }]], 420), [[300, null], [400, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: -1 }), ordre({ dabord: 1, servie: -1 })] }]], 420), [[300, null]], 'sans le service de la trame, aucun mot de service');
+});
+
+test('190 (b) : la septième cause vient après l\'usure et avant le sucre', () => {
+  assert.deepEqual(mots([[300, { ...DEUX, etrangers: BARRE }]], 360), [[300, null], [350, BARRE_DIT]]);
+  assert.deepEqual(mots([[300, { ...DEUX, corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]] }], [301, { ...DEUX, etrangers: [[68, 53, AZUR]] }]], 351).at(-1), [350, 'ce bras s\'use contre Azur']);
+  // un remède à elle : dès que la cause vraie en demande un autre, elle cède aux conditions de 187 (a), et de même quand [D'abord] est retiré
+  assert.deepEqual(mots([[300, DEUX], [380, { ...DEUX, etrangers: BARRE }]], 390).at(-1), [385, BARRE_DIT]);
+  assert.deepEqual(mots([[300, DEUX], [355, { ...DEUX, ordres: [ordre({ servie: 5 }), ordre({ servie: 40 })] }]], 402).slice(-2), [[370, null], [400, SUCRE_DIT]]);
+});
+
+test('190 (b) : le numéro est celui des feuilles à cet instant ; la carte, la feuille et le carnet le disent, avec quoi faire, une seule fois', () => {
+  const r = creerRessenti(), L = [], lu = (tic, o) => { const v = lire(tic, o); r.trame(v); for (const a of r.annonces()) if (a.cle === 'arret') L.push(net(a.texte)); return v; };
+  let v; for (let tic = 300; tic <= 350; tic++) v = lu(tic, DEUX);
+  const s = r.modele.services.find(q => q.numero === 3); assert.deepEqual(s.mots.map(net), [`1 · ${DABORD_DIT}`]); assert.deepEqual(s.motsNus.map(net), ['L\'épingle 2 passe d\'abord']);
+  assert.deepEqual(L, ['Ton Appel vers la droite n\'avance plus : l\'épingle 2 passe d\'abord.']); L.forEach(conforme);
+  const feuille = feuilleDe(v, { genre: 'epingle', numero: 3 }, { notions: OPTIONS, actes: [], arrets: r.modele.arrets }).pourquoi.map(net);
+  assert.equal(feuille[0], 'L\'épingle 2 passe d\'abord. Retire-lui [D\'abord], ou attends qu\'elle arrive.'); conforme(feuille[0]);
+  assert.equal(feuille.filter(t => /passe d'abord/.test(t)).length, 1, feuille.join(' | '));
+  // une épingle posée avant les deux se lève : celle qui passe d'abord change de numéro, le mot aussi, au tic même
+  const u = creerRessenti(), avant = { ...APPEL, numero: 1, x: 24, y: 52 }, trois = { epingles: [avant, APPEL, AUTRE], ordres: [ordre({ servie: 0 }), ordre({ servie: 0 }), ordre({ dabord: 1, servie: 40 })] };
+  assert.deepEqual(mots([[300, trois], [355, DEUX]], 356, { r: u }), [[300, null], [350, 'l\'épingle 3 passe d\'abord'], [355, DABORD_DIT]]);
+});
+
+test('190 (b) : derrière une épingle « d\'abord », le temps d\'une épingle ne court pas (154 g) : rien n\'annonce qu\'elle s\'éteint', () => {
+  const tard = { ...DEUX, ordres: [ordre({ servie: 0, sans: 200, reste: 120 }), ordre({ dabord: 1, servie: 40 })] }, r = creerRessenti(); for (let tic = 300; tic <= 350; tic++) r.trame(lire(tic, tard));
+  const s = r.modele.services.find(q => q.numero === 3); assert.deepEqual([s.use, s.mots.map(net)], [null, [`1 · ${DABORD_DIT}`]]);
+  // celle qui passe d'abord, elle, s'éteint
+  const elle = { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ dabord: 1, servie: 40, sans: 200, reste: 120 })] }, q = creerRessenti(); for (let tic = 300; tic <= 301; tic++) q.trame(lire(tic, elle));
+  assert.match(net(q.modele.services.find(k => k.numero === 5).use), /^Ton Appel s'éteint dans 0:12/);
+});
+
+test('190 (b) : éteinte, elle le dit au passé', async () => {
+  const { motArretPasse, ligneUsure } = await import('../src/interface/textes/ressenti.js');
+  assert.equal(net(motArretPasse({ cause: 'dabord', rang: 2 })), 'l\'épingle 2 passait d\'abord'); assert.equal(net(ligneUsure(5, 0, { cause: 'dabord', rang: 2 })), 'Ton Appel vers la droite s\'est éteint : l\'épingle 2 passait d\'abord.');
+});
+
+test('190-2 : dans de vraies parties, deux Appels et [D\'abord] à l\'un : l\'autre dit « l\'épingle passe d\'abord », jamais « sucre », tant que l\'épingle qui passe d\'abord est là', () => {
+  let dits = 0; const faux = [];
+  for (const [lieu, graine, a, b] of [['contact', 5, vers(47, 55), vers(34, 36)], ['contact', 9, vers(34, 40), vers(47, 55)], ['detour', 31, vers(30, 40), vers(74, 40)]]) {
+    let derriere = 0;   // l'Appel qui passe après, et depuis combien de tics
+    jouer(lieu, graine, [[0, a], [0, b], [60, m => ({ type: 'prioriser', epingle: m.organismes[1].etat.intentions[1].n })]], 700, (v, modele, m) => {
+      const I = m.organismes[1].etat.intentions, d = m.organismes[1].epingleDabord[0], e = I.find(q => q.n !== d); derriere = d !== 0 && e !== undefined ? derriere + 1 : 0;
+      const q = e === undefined ? undefined : modele.arrets.find(w => w.numero === e.n); if (derriere < 80 || q === undefined) return;
+      if (q.cause === 'sucre') { if (faux.length < 9) faux.push([lieu, graine, m.tic]); } else if (q.cause === 'dabord') { dits++; assert.equal(q.rang, I.findIndex(w => w.n === d) + 1); }
+    });
+  }
+  assert.deepEqual(faux, []); assert.ok(dits >= 150, `${dits} tics`);
+});
