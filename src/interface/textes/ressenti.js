@@ -224,6 +224,10 @@ export const SECOND_MIN = 15;
 const second = souche => `second cœur${souche > 0 ? ` ${deSouche(nomSouche(souche))}` : ''}`, unSecond = souche => second(souche).replace('s', 'S');
 export const secondDans = (souche, s, n = 0) => `Un ${second(souche)} naît ici dans ${s} s${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}`;
 export const secondDansCourt = (souche, s) => `${unSecond(souche)} : ${s} s`;
+/** (Décisions 210-3 et 212 c) Une part que l'adversaire touche recommence son attente à chaque seconde : tant que le contact tient, aucun second cœur n'y naît. Celle d'une rivale, puis la tienne. */
+export const SECOND_TOUCHE = `Garde le contact : pas de ${second(0)}`;
+export const maPartTouchee = souche => `${nomSouche(souche)} touche ta part : son ${second(0)} attend`;
+export const SECOND_TOUCHE_FEUILLE = `Tant que tu la touches, aucun ${second(0)} n'y naît.`;
 /** Né chez une rivale : ce que mange cette part reste à elle, le premier cœur n'en reçoit rien (traiter.js, coeurCompte). */
 export const secondVivant = souche => `${unSecond(souche)} : il ne nourrit que cette part`;
 export const secondVivantCourt = souche => unSecond(souche);
@@ -236,25 +240,32 @@ export const secondSansFlocon = souche => `Aucun flocon ici : pas de ${second(so
 export const secondTropPetit = souche => `Moins de ${SECOND_MIN} cellules ici : pas de ${second(souche)}`;
 /**
  * (Décision 203 d, 203-3) L'étiquette du cœur d'Azur, à la place de son Humeur (pression.js) : le compte des pas où il est pressé, ou sans flocon ; ta force contre sa tenue quand tes
- * cellules le touchent sans le presser, dans l'unité de sa feuille (ligneForce) ; et pourquoi un compte vient de retomber. Avant : le compte partait sans un mot.
+ * cellules le touchent sans le presser, dans l'unité de sa feuille (ligneForce) ; et pourquoi un compte redescend ou vient de retomber. Avant : le compte partait sans un mot.
  */
 const leCoeur = souche => `Cœur ${deSouche(nomSouche(souche))}`;
 export const coeurPresse = (souche, k, n) => `${leCoeur(souche)} pressé : ${k}/${n}`;
 export const coeurAffame = (souche, k, n) => `${leCoeur(souche)} sans flocon : ${k}/${n}`;
-/** Il mange de nouveau, et le compte attend le pas suivant pour retomber. */
+/** Il mange de nouveau, et le compte attend le pas suivant pour retomber ; ou il redescend (décision 210-1), et rien à l'écran n'en montre la cause. */
 export const coeurCompte = (souche, k, n) => `${leCoeur(souche)} : ${k}/${n}`;
 export const coeurAMerci = souche => `${leCoeur(souche)} à ta merci`;
 export const coeurTient = (souche, force, tenue) => `${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`;
-/** La feuille d'Azur touchée sur son cœur : tes cellules contre lui, leur force et sa tenue, le compte s'il court (`k` > 0) ; puis le geste qui presse, le meilleur des sept mesurés
+/** La feuille d'Azur touchée sur son cœur : tes cellules contre lui, leur force et sa tenue, le compte s'il court (`k` > 0), et s'il redescend (`baisse`, décision 210-1) ; puis le geste qui presse, le meilleur des sept mesurés
  * (tools/sondes/geste-presser-203.mjs : un Appel et une Morsure ensemble ; une cellule à toi contre la sienne presse 28 fois sur 67, deux 41 sur 48, trois ou plus 42 sur 45). */
-export const coeurIci = (cellules, force, tenue, k, n) => (cellules === 0 ? k > 0 ? `Son cœur : ${k} s sur ${n}.` : 'Rien ne presse son cœur.' : `À son cœur : ${cellules} cellule${cellules > 1 ? 's' : ''} à toi, ta force ${force} contre sa tenue ${tenue}${k > 0 ? ` : ${k} s sur ${n}` : ''}.`);
+export const coeurIci = (cellules, force, tenue, k, n, baisse = false) => { const c = k > 0 ? ` : ${k} s sur ${n}${baisse ? ', le compte redescend' : ''}` : '';
+  return cellules === 0 ? `${k > 0 && !baisse ? 'Son cœur' : 'Rien ne presse son cœur'}${c}.` : `À son cœur : ${cellules} cellule${cellules > 1 ? 's' : ''} à toi, ta force ${force} contre sa tenue ${tenue}${c}.`; };
 export const coeurIciAffame = (k, n) => `Son cœur n'a plus de flocon : ${k} s sur ${n}.`;
-export const gestePresser = n => `Presse-le ${n} s de suite : un Appel contre lui et une Morsure, ensemble. D'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.`;
+/** (Décisions 210-1 et 212 a) Forme d'avant : « Presse-le 6 s de suite : un Appel contre lui et une Morsure, ensemble. » ; le compte repartait de zéro, et l'ordre restait à la case touchée. */
+export const gestePresser = n => `Presse-le ${n} s : un Appel et une Morsure posés sur lui le suivent tant que tu le vois. Une seconde sans pression en retire une. D'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.`;
 const CHUTES = Object.freeze({
   bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', encore: () => 'son cœur a encore mangé', cedee: () => 'la cellule pressée est tombée', coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
   tombe: (souche, n) => (n > 1 ? `${n} cellules à toi sont tombées` : 'une cellule à toi est tombée'), force: (souche, f, t) => `ta force ${f}, sa tenue ${t}`,
 });
-export const compteRetombe = (cause, souche, a = 0, b = 0) => `Retour à 0 : ${CHUTES[cause](souche, a, b)}`;
+/** `n` : ce qu'il reste du compte (décision 210-1). Forme d'avant : « Retour à 0 » à tout pas sans pression. */
+export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0) => `${n > 0 ? 'Il redescend' : 'Retour à 0'} : ${CHUTES[cause](souche, a, b)}`;
+/** (Décision 212 a) L'épingle qui suit le cœur d'une rivale, sur sa feuille ; et, hors de vue, à la dernière case vue et au carnet, une fois par ordre. */
+export const COEUR_HORS_DE_VUE = 'Son cœur est sorti de ta vue', LIGNE_HORS_DE_VUE = `${COEUR_HORS_DE_VUE} : ton ordre reste là où tu l'as vu.`;
+/** `souche` : 0, l'écran ne sait pas de qui (la case n'est plus à elle). */
+export const suitSonCoeur = (vu, souche = 0) => (vu ? `Elle suit ${souche > 0 ? `le cœur ${deSouche(nomSouche(souche))}` : 'son cœur'} tant que tu le vois.` : `${COEUR_HORS_DE_VUE} : elle reste là où tu l'as vu.`);
 /** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
 export const SORT_LEVE = 'Ton cœur est dégagé.';
 

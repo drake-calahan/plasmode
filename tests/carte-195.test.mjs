@@ -8,7 +8,7 @@ import { POUR_GAGNER } from '../src/interface/textes/fins.js';
 import { carte, FAIM, PRESSION } from './aides/carte-194.mjs';
 
 const COUPE = F.GENRES_COUP.coupe, MORSURE = F.GENRES_COUP.morsure, FIN = 5999;
-const FACONS = `Pour gagner : ${POUR_GAGNER.contact}`, BUT = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé.';
+const FACONS = `Pour gagner : ${POUR_GAGNER.contact}`, BUT = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon, ou le cœur pressé 6 s.';   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « 6 s de suite sans flocon ou le cœur pressé. »)
 /** Une partie gagnée par la faim, gagnée en pressant son cœur, ou perdue au temps, dont la règle a relevé `coups` ; la ligne de tes coups, ou null. */
 const issues = {
   faim: coups => carte([{ tic: 3000, coups }, { tic: 3060, reste: 0, flocons: 0, merci: FAIM, coups }]),
