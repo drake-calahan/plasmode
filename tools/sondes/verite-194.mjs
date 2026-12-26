@@ -42,7 +42,7 @@ const bits = b => Array.from({ length: 31 }, (_, g) => g).filter(g => (b >> g) &
 
 /** Joue une partie et rend `{ carte, faits }`. */
 export function jouer(plan, graine, { fin = null } = {}) {
-  const s = creerSuiviAzur(), F = { pas: [], elle: [], entre: [], toi: [], faim: [], suite: [], mercis: [], leves: 0, vises: 0, etat: null }; let m = null, merci = false, entre = 0;
+  const s = creerSuiviAzur(), F = { pas: [], elle: [], entre: [], toi: [], faim: [], suite: [], mercis: [], leves: 0, subi: 0, vises: 0, etat: null }; let m = null, merci = false, entre = 0;
   // à chaque pas de contact, juste avant lui : l'état que la règle de la merci lit (traiter.js). (Première forme : juste après ; une cellule morte à ce pas et née
   // de nouveau avant le suivant y passait pour une faim, et une cellule née à ce pas pour un repas : 14 phrases vraies jugées fausses sur 200 parties)
   const lire = M => {
@@ -53,6 +53,7 @@ export function jouer(plan, graine, { fin = null } = {}) {
     if (A.n > 0) for (const e of A.etat.intentions) { const i = e.y * M.L + e.x, g = M.gisement[i]; if (g > 0 && (T >> (g - 1)) & 1) F.vises |= 1 << (g - 1); }
   };
   const relire = M => {
+    for (const x of M.etatJ2.mercis) if (x.org === JOUEUR && x.attaquant === AZUR) F.subi = Math.max(F.subi, x.compte);
     const l = M.etatJ2.mercis.filter(x => x.org === AZUR && x.attaquant === JOUEUR), k = Math.max(0, ...l.map(x => x.compte)), la = l.some(x => x.fin >= 0);
     F.suite.push(k); 
     if (la && !merci) F.mercis.push([M.tic, F.toi.at(-1), F.vises]); if (!la && merci) F.leves++; merci = la;
@@ -111,16 +112,19 @@ export function juger({ carte, faits: F }) {
   const coupeA = (T, S) => F.coupes.find(c => seconde(c.tic) === sec(T) && pres(c.pris, Number(S))), morsureA = (T, S) => F.morsures.find(c => seconde(c.tic) === sec(T) && pres(c.pris, Number(S)));
   const n = F.coupes.length, tuees = F.coupes.reduce((a, c) => a + c.tuees, 0), utiles = F.coupes.filter(c => c.pris > 0), forte = Math.max(0, ...utiles.map(c => c.pris)), M = F.mercis.at(-1);
   const total = (phrase, k, t) => { dire(phrase, k === n, `${n} coupes`); dire(phrase, nombre(t) === tuees, `${tuees} cellules tuées`); };
-  // les six pas qui ont mené chaque merci au bout, dans l'ordre : 1, elle était sans flocon ; 0, son cœur pressé
-  const sixPas = F.mercis.map(([t]) => { const k = F.pas.indexOf(t); return F.suite[k] >= 6 ? F.faim.slice(k - 5, k + 1) : []; });
-  // la plus longue suite de pas comptés, avec ses pas de faim ; et celle qui court à la fin
-  const comptes = []; F.suite.forEach((k, a) => { if (k === 0) return; if (k === 1 || comptes.length === 0 || F.suite[a - 1] === 0) comptes.push([0, 0]); comptes.at(-1)[0]++; comptes.at(-1)[1] += F.faim[a]; });
-  const long = Math.max(0, ...comptes.map(c => c[0])), encore = F.suite.at(-1) > 0 ? comptes.at(-1) : [0, 0];
+  // les pas que le compte tient à chaque lecture, dans l'ordre : 1, elle était sans flocon ; 0, son cœur pressé. Un pas compté s'ajoute, un pas perdu retire les derniers (décision 210-1 :
+  // un compte pressé redescend d'un pas ; un pas de siège n'en laisse aucun des siens). (Forme d'avant : le compte retombait à zéro, et ses pas étaient les derniers lus, tous de suite)
+  const tenus = []; F.suite.forEach((k, a) => { const l = (tenus[a - 1] ?? []).slice(0, k); while (l.length < k) l.push(F.faim[a]); tenus.push(l); });
+  const faims = l => l.reduce((a, x) => a + x, 0), sixPas = F.mercis.map(([t]) => tenus[F.pas.indexOf(t)]).filter(l => l.length >= 6);
+  // chaque compte lu, [pas, sans flocon] ; le plus haut, et celui de la fin
+  const comptes = tenus.filter(l => l.length > 0).map(l => [l.length, faims(l)]);
+  const long = Math.max(0, ...F.suite), encore = [F.suite.at(-1), faims(tenus.at(-1))], hauts = JSON.stringify(comptes.filter(c => c[0] === long));
   const REGLES = [
-    [/^Pour gagner : trois façons\. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur\. Après 6 s de suite, elle est à ta merci : choisis\.$/, p => { dire(p, perdue, 'gagnée'); dire(p, !carte.some(l => GESTE.test(l)), 'un geste choisi est déjà dit (195 c)'); }],
-    // (195 c) le but, sous un geste : la règle compte un pas quand elle est sans flocon ou le cœur pressé, et la met à ta merci au sixième de suite (MERCI.pas)
-    [/^Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé\.$/, p => { dire(p, perdue && MERCI.pas === 6, 'gagnée, ou un autre nombre de pas'); dire(p, carte.some(l => GESTE.test(l)), 'aucun geste au-dessus'); dire(p, long === 0 || F.cellules[0] === 0, `la cause devait dire ses ${long} pas`); }],
-    [/^Azur est restée 6 s sans flocon : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.every(x => x === 1)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
+    [/^Pour gagner : trois façons\. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur\. Après 6 s, elle est à ta merci : choisis\.$/, p => { dire(p, perdue, 'gagnée'); dire(p, !carte.some(l => GESTE.test(l)), 'un geste choisi est déjà dit (195 c)'); }],
+    // (195 c) le but, sous un geste : la règle compte un pas quand elle est sans flocon ou le cœur pressé, et la met à ta merci au sixième (MERCI.pas) ;
+    // un pas sans pression en retire un, un pas nourri les pas de faim (210-1) : « de suite » ne vaut que sans flocon (forme d'avant : « 6 s de suite sans flocon ou le cœur pressé »)
+    [/^Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon, ou le cœur pressé 6 s\.$/, p => { dire(p, perdue && MERCI.pas === 6, 'gagnée, ou un autre nombre de pas'); dire(p, carte.some(l => GESTE.test(l)), 'aucun geste au-dessus'); dire(p, long === 0 || F.cellules[0] === 0, `la cause devait dire ses ${long} pas`); }],
+    [/^Azur est restée 6 s sans flocon : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.every(x => x === 1)) && F.mercis.some(([t]) => { const k = F.pas.indexOf(t); return k >= 5 && F.faim.slice(k - 5, k + 1).every(x => x === 1); }), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
     [/^Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.includes(1) && l.includes(0)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
     [/^Tu as pressé le cœur d'Azur 6 s : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.every(x => x === 0)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
     [/^Azur n'a plus de cellule\.$/, p => dire(p, F.cellules[1] === 0, `${F.cellules[1]} cellules`)],
@@ -138,16 +142,15 @@ export function juger({ carte, faits: F }) {
     [/^(Toutes|\d+) lui ont ôté de quoi manger(?:, la plus forte à (\d+:\d\d) \(− (\d+) S\))?\.$/, (p, k, T, S) => { dire(p, utiles.length === (k === 'Toutes' ? n : Number(k)), `${utiles.length} coupes`); if (S !== undefined) dire(p, coupeA(T, S) !== undefined && pres(Number(S), forte), `la plus forte : ${forte} S`); }],
     [/^Ta Morsure de (\d+:\d\d) (?:aussi|lui a ôté de quoi manger) \(− (\d+) S\)\.$/, (p, T, S) => { const c = morsureA(T, S); dire(p, c !== undefined, 'aucune Morsure pareille'); if (c !== undefined) dire(p, Number(S) >= 3 || (c.reste === 0 && F.pas.every((t, k) => t <= c.tic + 10 || (M !== undefined && t > M[0]) || F.faim[k] === 1)), 'moins de 3 S, et pas ses derniers (195 b)'); }],
     // perdue
-    [/^Azur a pressé ton cœur 6 s de suite, puis l'a dévoré, et ton corps avec\.$/, p => dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`)],
+    [/^Azur a pressé ton cœur 6 s, puis l'a dévoré, et ton corps avec\.$/, p => { dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`); dire(p, F.subi >= 6, `son compte sur ton cœur : ${F.subi}`); }],
     [/^À la Lame, tranche ce qui le presse\.$/, () => {}],
     [new RegExp(`^Azur mangeait encore sur ${QUOI}(?:, depuis (.+))?\\.$`), (p, q, d) => { mangeait(p, q, d ?? null); dire(p, long === 0, `${long} pas de sa merci comptés : la carte devait le dire`); }],
     [new RegExp(`^À la fin, elle mangeait sur ${QUOI}(?:, depuis (.+))?\\.$`), (p, q, d) => mangeait(p, q, d ?? null)],
-    [/^Azur n'a été privée de flocons que (\d+) s : il en faut 6 de suite\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] === long), `ses suites [pas, sans flocon] : ${JSON.stringify(comptes)}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
-    [/^Azur n'a été privée de flocons ou pressée au cœur que (\d+) s : il en faut 6 de suite\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] > 0 && c[1] < long), `ses suites [pas, sans flocon] : ${JSON.stringify(comptes)}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
-    [/^Tu as pressé le cœur d'Azur (\d+) s : il en faut 6 de suite\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] === 0), `ses suites [pas, sans flocon] : ${JSON.stringify(comptes)}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
+    [/^Azur n'a été privée de flocons que (\d+) s : il en faut 6 de suite\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] === long), `ses comptes les plus hauts [pas, sans flocon] : ${hauts}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
+    [/^Sans flocon ou le cœur pressé, le compte d'Azur n'est monté qu'à (\d+) s : il en faut 6\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] > 0 && c[1] < long), `ses comptes les plus hauts [pas, sans flocon] : ${hauts}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
+    [/^Tu as pressé le cœur d'Azur jusqu'à (\d+) s : il en faut 6\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] === 0), `ses comptes les plus hauts [pas, sans flocon] : ${hauts}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
     [/^Au temps écoulé, Azur n'avait plus de flocon depuis (\d+) s : il en faut 6\.$/, (p, k) => dire(p, encore[0] === Number(k) && encore[1] === encore[0] && H.some(h => h.mange === 0), `la suite qui court : ${encore}`)],
-    [/^Au temps écoulé, Azur était sans flocon ou le cœur pressé depuis (\d+) s : il en faut 6\.$/, (p, k) => dire(p, encore[0] === Number(k) && encore[1] > 0 && encore[1] < encore[0], `la suite qui court : ${encore}`)],
-    [/^Au temps écoulé, tu pressais le cœur d'Azur depuis (\d+) s : il en faut 6\.$/, (p, k) => dire(p, encore[0] === Number(k) && encore[1] === 0, `la suite qui court : ${encore}`)],
+    [/^Au temps écoulé, le compte de son cœur était à (\d+) s : il en faut 6\.$/, (p, k) => dire(p, encore[0] === Number(k) && encore[1] < encore[0], `le compte de la fin : ${encore}`)],
     [/^Au temps écoulé, Azur venait de perdre son dernier flocon : elle doit en manquer 6 s de suite\.$/, p => dire(p, H.some(h => h.mange === 0) && faim.fin <= 1, `${faim.fin} s`)],
     [/^Azur a été à ta merci, mais tu n'as pas choisi à temps\.$/, p => dire(p, F.mercis.length > 0 && !F.epargnee, 'jamais à ta merci')],
     [/^Azur a été à ta merci, mais son cœur est mort avant ton choix\.$/, p => dire(p, F.mercis.length > 0 && F.leves > 0, 'jamais à ta merci')],

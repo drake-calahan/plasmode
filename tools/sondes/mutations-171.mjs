@@ -53,7 +53,7 @@ const MUTATIONS = [
   ['E1', 'un cœur provisoire compte toujours', TR, "if (coeurs[h].provisoire !== 1) return true;", 'return true;', merci],
   ['E2', 'seul, un cœur provisoire ne compte jamais', TR, 'if (coeurs[h].provisoire !== 1) return true;', 'return coeurs[h].provisoire !== 1;', merci],
   ['E3', 'la garde ne vaut que pour le joueur', TR, 'compte = coeurCompte(coeurs, h);', 'compte = !O[q].joueur || coeurCompte(coeurs, h);', merci],
-  ['E4', 'le siège compte un cœur provisoire', TR, 'if (presse === 0 && compte && siegeOuvert', 'if (presse === 0 && siegeOuvert', merci],
+  ['E4', 'le siège compte un cœur provisoire', TR, 'const siege = presse === 0 && compte && siegeOuvert', 'const siege = presse === 0 && siegeOuvert', merci],
   ['E5', 'un compte commencé garde sa ligne', TR, 'if (c < 0 || proprio[c] !== q) continue;\n      for (let o', 'if (!compte || proprio[c] !== q) continue;\n      for (let o', merci],
   ['E6', 'ses vivres comptent le cœur d\'un bout délié', RI, 'if (!coeurCompte(cs, h)) continue;\n    const c = monde.corps', 'if (cs[h].cellule < 0) continue;\n    const c = monde.corps', vivre],
   ['E7', 'le champ 51 montre le cœur d\'un bout délié', 'src/logique/trame.js', '    if (!coeurCompte(cs, h)) continue;\n    let p = 0;', '    if (cs[h].cellule < 0) continue;\n    let p = 0;', vivre],

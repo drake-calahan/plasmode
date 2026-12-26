@@ -7,13 +7,15 @@ import {
   JOUEUR, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, CO_X, CO_Y, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES, COMMANDES, RAISONS,
   VI_X, VI_Y, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
 } from './lecteur-trame.js';
-import { estReste, tenueParCoeur } from './vue-ecran.js';
-import { secondDans, secondDansCourt, secondVivant, secondVivantCourt, secondSansFlocon, secondTropPetit, SECOND_RECOUSU } from './textes/ressenti.js';
+import { estReste, tenueParCoeur, toucheur } from './vue-ecran.js';
+import { secondDans, secondDansCourt, SECOND_TOUCHE, maPartTouchee, secondVivant, secondVivantCourt, secondSansFlocon, secondTropPetit, SECOND_RECOUSU } from './textes/ressenti.js';
 
 /** En tics : la fin d'une part se dessine 3 s ; la phrase d'une fin se lit 6 s ; le nom d'un second cœur du joueur, 18 s, autant que son compte à rebours. */
 export const DUREE_FIN = 30, DUREE_DITE = 60, DUREE_NOMME = 180;
 /** Le délai de la règle (coeur.js, DELAI_SECOND) : le cercle est plein à la coupure, vide à la naissance. */
 const DELAI = 180;
+/** (Décision 210-3) Touchée au dernier pas de contact (tic ≡ 1), une part a de nouveau toute son attente : le tic promis est à 169 tics au moins de la trame ; non touchée, à 168 au plus. */
+export const attenteEntiere = (vue, promis) => promis - vue.tic >= DELAI - 11;
 /** La place où un cœur naîtrait suit les plus grosses veines : d'une trame à l'autre, la même part est à 12 cellules au plus. */
 const PROCHE2 = 144;
 
@@ -98,11 +100,13 @@ export function creerSeconds() {
     for (let r = 0; r < SC_LIGNES; r++) {
       const b = r * SC_LARGEUR, org = T[b + SC_ORG];
       if (org === 0 || pris[r] === 1 || T[b + SC_ETAT] !== ETATS_SECOND.attend) continue;
-      // la promesse revient (un flocon de nouveau sous elle) : c'est la même part, tranchée ou non comme avant
-      const a = suivies.findIndex(p => p.fin === 'perdue' && p.org === org && p.tic === T[b + SC_TIC]), vieille = a >= 0 ? suivies.splice(a, 1)[0] : null;
-      suivies.push({ org, mien: org === JOUEUR, x: T[b + SC_X], y: T[b + SC_Y], tic: T[b + SC_TIC], n: T[b + SC_ENTIERE] === 1 ? T[b + SC_CELLULES] : 0, coupee: vieille !== null ? vieille.coupee : T[b + SC_COUPEE] === 1, fin: '', cause: '', cache: false, t1: -1, secondes: 0, part: 0 });
+      // la promesse revient (un flocon de nouveau sous elle) : c'est la même part, tranchée ou non comme avant ; (210-3) touchée entre-temps, son attente a recommencé
+      const a = suivies.findIndex(p => p.fin === 'perdue' && p.org === org && (p.tic === T[b + SC_TIC] || (T[b + SC_TIC] > p.tic && (T[b + SC_X] - p.x) ** 2 + (T[b + SC_Y] - p.y) ** 2 <= PROCHE2))), vieille = a >= 0 ? suivies.splice(a, 1)[0] : null;
+      suivies.push({ org, mien: org === JOUEUR, x: T[b + SC_X], y: T[b + SC_Y], tic: T[b + SC_TIC], n: T[b + SC_ENTIERE] === 1 ? T[b + SC_CELLULES] : 0, coupee: vieille !== null ? vieille.coupee : T[b + SC_COUPEE] === 1, fin: '', cause: '', cache: false, touche: 0, t1: -1, secondes: 0, part: 0 });
     }
     for (const p of suivies) {
+      // (210-3) l'attente recommence tant que l'adversaire la touche : le mot reste, même si une cellule tombe entre deux pas
+      if (p.fin !== '' || !attenteEntiere(vue, p.tic)) p.touche = 0; else if (p.touche === 0) p.touche = toucheur(vue, p.org, p.x, p.y);
       p.secondes = p.fin === '' ? Math.max(0, Math.ceil((p.tic - t) / 10)) : 0; p.part = p.fin === '' ? Math.max(0, Math.min(1, (p.tic - t) / DELAI)) : 0;
       if (p.cache && neuf(vue, p) !== null) p.cache = false;
       if (p.fin === '' || ((p.fin !== 'ne' || p.cache) && t - p.t1 <= DUREE_FIN)) parts.push(p);   // né et vu, son cœur a sa propre marque
@@ -110,7 +114,8 @@ export function creerSeconds() {
   }
 
   // le mot d'une part, ou null : le compte qui court, ou la fin qui se dit
-  function motDe(p, souche) {
+  function motDe(p, souche, soucheDe) {
+    if (p.touche > 0) return { x: p.x, y: p.y, texte: p.mien ? maPartTouchee(soucheDe(p.touche)) : SECOND_TOUCHE, court: null };
     if (p.fin === '') return { x: p.x, y: p.y, texte: secondDans(souche, p.secondes, souche === 0 ? 0 : p.n), court: secondDansCourt(souche, p.secondes) };
     if (p.fin === 'ne') return souche === 0 || tous.some(h => h.compte && h.org === p.org) ? null : { x: p.x, y: p.y, texte: secondVivant(souche), court: secondVivantCourt(souche) };
     if (p.fin === 'recousue') return souche === 0 && tic - p.t1 <= DUREE_FIN ? { x: p.x, y: p.y, texte: SECOND_RECOUSU, court: null } : null;
@@ -123,11 +128,11 @@ export function creerSeconds() {
       if (p.mien !== mien || (!mien && !p.coupee)) continue;
       const q = p.fin === 'ne' ? 0 : p.fin === '' ? 1 + p.secondes : 1000 + tic - p.t1;
       if (q >= rang) continue;
-      m = motDe(p, mien ? 0 : soucheDe(p.org));
+      m = motDe(p, mien ? 0 : soucheDe(p.org), soucheDe);
       if (m !== null) { rang = q; mieux = m; }
     }
     return mieux;
   }
 
-  return { trame, parts, nes, butes, dit: soucheDe => choisir(false, soucheDe), ditMien: () => choisir(true, null) };
+  return { trame, parts, nes, butes, dit: soucheDe => choisir(false, soucheDe), ditMien: soucheDe => choisir(true, soucheDe) };
 }
