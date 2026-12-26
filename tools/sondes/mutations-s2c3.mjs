@@ -92,7 +92,7 @@ const MUTATIONS = [
   ['P5', 'un bout de corps d\'une cellule vaut un Relier', PR, 'depuis = part.filter(i => loin[i] >= ECART_COUPE);', 'depuis = part;', propose],
   // (P6 refaite au lot T2b-6, décision 209 : la ligne se tait ; forme d'avant : « [Tenir] se propose là où l'on tient déjà », 'if (deja) continue;' ôté)
   ['P6', '[Tenir] se propose encore', PR, "notion: 'tenir', texte: null, cause: null }),", "notion: 'tenir', texte: 'Ce bras s\\'amincit', cause: () => ({ x: 64, y: 52 }) }),", propose],
-  ['P7', '[Cœur] se propose à un cœur déjà près de son flocon', PR, 'if (pas[M[r]] > LOIN_DU_FLOCON)', 'if (pas[M[r]] > 0)', propose],
+  ['P7', '[Cœur] armé marque un endroit à un cœur déjà près de son flocon', PR, 'if (pas[M[r]] > LOIN_DU_FLOCON)', 'if (pas[M[r]] > 0)', propose],
   ['P8', 'elle s\'use pendant la pause', PR, '!occupe(etat) && etat.pause !== true)', '!occupe(etat))', propose],
   ['P9', 'la case de l\'ordre ne bat pas', BA, 'n === propose ? \'1\' : \'0\'', '\'0\'', propose],
   ['P10', 'ce qui a été dit dans un lieu s\'oublie au chargement', EN, '[lieu]: vues }))', 'oublie: vues }))', propose],
@@ -102,8 +102,7 @@ const MUTATIONS = [
   ['P13', '[D\'abord] se propose à qui l\'a déjà donné, comme à tout le monde', PR, "notion: 'priorite', texte: null, cause: null }),", "notion: 'priorite', texte: 'Tes bras', cause: () => ({ x: 30, y: 60 }) }),", propose],
   ['P14', '[Route] se propose pour un détour ordinaire', PR, 'etape.longueur >= ETAPE_MIN && etape.longueur > ALLONGE * droit', 'etape.longueur > 0', propose],
   ['P15', '[Relier] se propose alors qu\'un passage est déjà posé', PR, 'E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;', 'false) return null;', propose],
-  ['P16', '[Cœur] se propose à un cœur qui marche déjà', PR, 'pas[r] = places[r] === undefined ? -Infinity : tic;', 'pas[r] = -Infinity;', propose],
-  ['P17', '[Cœur] se propose à celui dont l\'ordre vient de partir', PR, 'if (etat.arme === \'coeur\' || etat.fantome) vise = tic;', '', propose],
+  // (P16 et P17 ôtées, lot T2b-6 : [Cœur] se tait, l'écran ne suit plus les pas d'un cœur pour le proposer. Formes d'avant : il se proposait à un cœur qui marche, à celui dont l'ordre part)
   ['P18', 'au portrait, la proposition ne se voit pas', HU, 'm.bulle = bulle && (d.u1 === true || d.portrait || proposition) ?', 'm.bulle = bulle && d.u1 === true ?', propose],
   ['P19', 'au portrait, sa bulle couvre le disque', HU, 'if (d.portrait && pire > 0) {', 'if (false) {', propose],
   ['P20', 'au portrait, elle n\'attend pas la première rencontre qui s\'y montre', 'src/jeu/principal.js', 'contexte.rencontre = rencontres !== null && rencontres.montree();', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', propose],
@@ -111,7 +110,7 @@ const MUTATIONS = [
   ['P22', 'au portrait trapu, elle se pose plus bas que l\'écran', HU, 'couvre = y + h <= H - marge ? couvertureBulle(', 'couvre = true ? couvertureBulle(', propose],
   // (S1-2h, 188 c et e ; le motif de P24 suit la ligne muette de T2b-6) deux gardes sans essai (contre-s1-2c3, m2 : X20, X9)
   ['P23', '[Mordre] ne se propose que si le corps est près de l\'endroit demandé (X20)', 'src/interface/portee-morsure.js', 'return i >= 0 && defautPortee(', 'return i >= 0 && vue.proprio.some((p, k) => p === JOUEUR && Math.max(Math.abs(k % vue.W - demande.x), Math.abs(Math.floor(k / vue.W) - demande.y)) <= RAYON_DEMANDE + 2) && defautPortee(', gestes2],
-  ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n", gestes2],
+  ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', texte: null, cause: null }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', texte: null, cause: null }),\n", gestes2],
   // B : un panneau coupé (161, critère 2)
   ['B1', 'au portrait, l\'état Délié est coupé', HU, '(portrait ? DELIE_PORTRAIT : DELIE)(', '(DELIE)(', ecran],
 ];

@@ -1,6 +1,6 @@
 // Tâche S1-2f (décision 186 b du cahier du J3, § 0.68) : le champ 52 donne aussi le chemin d'un déplacement ordonné, par les fonctions de sa
 // marche (coeur.js, avancerDeplacements), et l'écran le trace. Relevé avant : [Déplacer le cœur] confirmé, plus rien à l'écran ne disait où il
-// allait ; affamé, il portait même « Ton cœur ne reçoit rien », et la proposition « rapproche-le du flocon » pendant qu'il attendait son sucre.
+// allait ; affamé, il portait même « Ton cœur ne reçoit rien », et la proposition « rapproche-le du flocon » (muette depuis la décision 209) pendant qu'il attendait son sucre.
 // 1. La règle : chaque pas de la partie est le premier pas annoncé, jusqu'à l'arrivée. 2. Le champ 11 garde la faim. 3 à 5. Les mots, la flèche.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs. L'état identique : tools/sondes/etat-identique.mjs.
 import test from 'node:test';
@@ -13,7 +13,7 @@ import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/inter
 import { scene } from '../src/interface/lentilles.js';
 import { marcheDuCoeur } from '../src/interface/vue-ecran.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
-import { creerPropositions } from '../src/interface/propositions.js';
+import { conseilCoeur } from '../src/interface/propositions.js';
 import { feuilleDe, modeleHud, disposition } from '../src/interface/hud.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { cellulesDuChemin, cheminLu, ligneDuChemin } from './aides/chemin-coeur.mjs';
@@ -89,7 +89,7 @@ test('186 (b) : la flèche existe et le dit : « Ton cœur va où tu l\'envoies 
   for (const t of ['Ton cœur va où tu l\'envoies : 12 pas', 'Ton cœur y va : 12 pas']) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
 });
 
-test('186 (b) : pendant l\'ordre, ni l\'étiquette de la faim, ni sa phrase au carnet et à la fiche ; la fiche dit l\'ordre ; la proposition de le déplacer se tait', () => {
+test('186 (b) : pendant l\'ordre, ni l\'étiquette de la faim, ni sa phrase au carnet et à la fiche ; la fiche dit l\'ordre ; l\'endroit où l\'envoyer ne se marque plus', () => {
   // `surplus` : le corps gagne, ou il perd (survivante B6 de mutations-s2f.mjs : le corps qui gagne n'annonce rien, ordre ou pas)
   for (const [faim, surplus] of [[2, 20], [5, 20], [5, -5]]) {
     const v = vueOrdonnee({ faim, tresor: [0, 0, 0] }), sans = vueOrdonnee({ faim, tresor: [0, 0, 0] }), n = v.chemins[F.CM_PAS]; sans.chemins.fill(0);
@@ -102,14 +102,14 @@ test('186 (b) : pendant l\'ordre, ni l\'étiquette de la faim, ni sa phrase au c
     assert.match(t, new RegExp(`Ton cœur va où tu l'envoies : ${n} pas`)); assert.ok(!/ne reçoit rien|marche vers|va suivre/.test(t), t);
     const g = net([feuilleDe(sans, { genre: 'coeur', rang: 0 }, { notions: ['deplacerCoeur'] }).pourquoi].flat().join('\n')); assert.ok(!/tu l'envoies/.test(g), g);
   }
-  // la proposition : le même cœur affamé, à plus de huit cellules de son flocon ; l'ordre donné, il attend son sucre sans un pas, et elle ne le propose plus
-  const dites = v => { const p = creerPropositions({ notions: ['deplacerCoeur'] }); let s = null; for (let k = 0; k < 60; k++) { v.tic = 300 + 10 * k; p.trame(v, k, { etat: {} }); s ??= p.proposition(); } return s && s.id; };
+  // la marque de [Cœur] armé : le même cœur affamé, à plus de huit cellules de son flocon ; l'ordre donné, il attend son sucre sans un pas, et elle ne le conseille plus (décision 209 :
+  // la proposition, qui lisait la même condition, se tait. Forme d'avant : ce que dit creerPropositions, ['coeur', null])
   const BRAS = [...goutte(52, 52), ...segment(56, 52, 76, 52), ...segment(56, 53, 76, 53)];
   const loin = ordre => {
     const v = F.creerLecteur().lire(trameEveil({ corps: BRAS, tic: 300, gisements: [{ numero: 4, x: 76, y: 52, reste: 200, resteInitial: 481 }], coeurs: [{ x: 52, y: 52, tresor: [0, 0, 0], plafond: [60, 0, 0], faim: 5 }] }));
     if (ordre) { const l = ligneDuChemin(cellulesDuChemin(v, [52, 52], [66, 52])); l[F.CM_PREMIER] |= F.CM_ORDONNE; v.chemins.set(l, 0); } return v;
   };
-  assert.deepEqual([dites(loin(false)), dites(loin(true))], ['coeur', null]);
+  assert.deepEqual([conseilCoeur(loin(false))?.coeur, conseilCoeur(loin(true))], [0, null]);
 });
 
 // (vu sur la vraie page, partie du joueur neuf, graine 13 à 4:00 : « Trésor plein : dépense-le (Déplacer le cœur) » pendant trois secondes sous « Trésor 12 / 15 S »,
