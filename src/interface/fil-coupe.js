@@ -13,15 +13,16 @@ export function creerFils() {
   const fils = new Map();
   function de(vue, numero, x, y, ruptures) {
     const { W, N, proprio: P, tic } = vue, avant = fils.get(numero);
-    if (avant !== undefined && tic >= avant.t0 && tic - avant.t0 < REFAIT && P[avant.ay * W + avant.ax] === JOUEUR) return avant;
+    if (avant !== undefined && tic >= avant.t0 && tic - avant.t0 < REFAIT && P[avant.bout] === JOUEUR) return avant;
     const relie = corpsMarque(vue), pres = (u, w, r) => { let i = -1, d0 = Infinity; for (let j = 0; j < N; j++) if (P[j] === JOUEUR && relie[j] === r) { const c = j % W, d = (c - u) * (c - u) + ((j - c) / W - w) * ((j - c) / W - w); if (d < d0) { d0 = d; i = j; } } return i; };
     const a = pres(x, y, 0); if (a < 0) { fils.delete(numero); return null; }
     const o = bordARecoudre(vue, a), u = o % W, w = (o - u) / W, b = pres(u, w, 1), loin = (q, r) => Math.max(Math.abs(q - u), Math.abs(r - w));
     let c = null;
     for (const q of ruptures) if (q.soi === true && loin(q.x, q.y) <= PRES_CROIX) c = q;
     if (c === null && avant !== undefined && tic >= avant.t0 && loin(avant.x, avant.y) <= PRES_CROIX) c = avant;
-    const f = { ax: a % W, ay: Math.floor(a / W), x: u, y: w, t0: tic };
+    const f = { bout: a, ax: a % W, ay: Math.floor(a / W), x: u, y: w, t0: tic };
     if (c !== null) { f.x = c.x; f.y = c.y; } else if (b >= 0) { const dx = b % W - u, dy = Math.floor(b / W) - w, d = Math.hypot(dx, dy), k = Math.min(d / 2, RECUL) / d; f.x += k * dx; f.y += k * dy; }
+    if (Math.hypot(f.x - x, f.y - y) < Math.hypot(f.ax - x, f.ay - y)) { f.ax = f.x; f.ay = f.y; }   // la croix est avant le bras : il y va droit
     fils.set(numero, f); return f;
   }
   return { de };

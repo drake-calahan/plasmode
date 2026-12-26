@@ -131,6 +131,7 @@ const MUTATIONS = [
   ['D4', 'la rupture d\'Azur est la tienne', FI, 'if (q.soi === true && loin', 'if (loin', trait],
   ['D5', 'le trait saute quand la croix de la rupture s\'efface', FI, 'loin(avant.x, avant.y) <= PRES_CROIX) c = avant;', 'false) c = avant;', trait],
   ['D6', 'un bras coupé ne dit rien le long de son trait', SI, '<= 8 * e || jusqua(x, y, f.ax, f.ay, f.x, f.y) <= 8 * e)) return epingle(q); }', '<= 0)) return epingle(q); }', trait],
+  ['D8', 'le trait dépasse la croix, et y revient', FI, '{ f.ax = f.x; f.ay = f.y; }', '{}', trait],
   ['D7', 'le liseré orange d\'un bras qui s\'use vient au milieu de son compte', RE, '(muets === null || o.dans <= DERNIERES)', 'true', trait],
   // L : la ligne du bas (206 d, 208 b, 4)
   ['L1', 'la bulle et la ligne du carnet se couvrent', LB, 'return bulle !== null ? null : dite;', 'return dite;', bulles],
