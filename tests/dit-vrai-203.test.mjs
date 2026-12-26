@@ -55,6 +55,17 @@ test('203-4 : sans parade, la vérité à la même place, 3 s : plus assez près
   const r = suite([{ tic: 360, evenements: [tombee()] }]); r.trame(lire({ tic: 390 })); assert.equal(r.modele.parees.length, 1); r.trame(lire({ tic: 391 })); assert.equal(r.modele.parees.length, 0);
 });
 
+test('203-4 : près d\'un cœur à toi, sa coupe a pu partir et buter sur lui : ni « parée » ni « plus assez près » tant qu\'Azur peut encore tenir l\'autre bout', () => {
+  // (au banc, 4 fins sur 302 : la règle avait refusé pour le cœur, et l'écran disait « plus assez près » ; la trame ne porte qu'un bout de la coupe, l'autre est à cinq cellules et demie au plus)
+  const SEUL = [[62, 52, 'Azur n\'a pas coupé']], fin = { tic: 360, evenements: [tombee()] }, coeurs = [{ x: 56, y: 51 }], LOIN_D_ELLE = segment(71, 52, 84, 52);
+  assert.deepEqual(mots(suite([{ ...fin, coeurs }])), SEUL, 'une cellule d\'Azur à quatre cellules'); assert.deepEqual(mots(suite([{ ...fin, coeurs, elle: LOIN_D_ELLE }])), PAS, 'plus rien d\'elle : c\'est la distance');
+  assert.deepEqual(mots(suite([{ ...fin, coeurs, elle: LOIN_D_ELLE, sienne: [[66, 54]] }])), SEUL, 'un sol à elle'); assert.deepEqual(mots(suite([{ ...fin, coeurs, elle: LOIN_D_ELLE, voile: [[62, 45]] }])), SEUL, 'une cellule que le joueur ne voit pas');
+  assert.deepEqual(mots(suite([{ ...fin, coeurs: [{ x: 54, y: 52 }] }])), PAS, 'un cœur à huit cellules n\'arrête pas cette coupe');
+  // la parade, de même
+  const trames = elle => [{ tic: 300, elle: [...elle, [63, 53]], annonces: VISEE, coeurs }, { tic: 330, coupes: 1, elle, annonces: VISEE, coeurs }, { ...fin, elle, coeurs }];
+  assert.deepEqual(mots(suite(trames(SON_CORPS))), SEUL); assert.deepEqual(mots(suite(trames(LOIN_D_ELLE))), [[62, 52, 'Coupe d\'Azur parée']]);
+});
+
 const EPINGLE = { numero: 3, x: 68, y: 52, type: 5 }, SANS = SON_CORPS.filter(([x]) => x !== 68), CONTRE = [...MOI, [65, 52], [67, 51]];
 test('203-4 : une Morsure qui a pris le dit, là où était son épingle, quand elle part ; l\'Appel est rendu', () => {
   // la cible cède au pas de contact (tic ≡ 1), une cellule du joueur contre elle ; l'épingle part à la fin du pouls (tic ≡ 59)
