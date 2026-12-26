@@ -6,8 +6,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerRessenti, SILENCE_RUPTURE } from '../src/interface/ressenti.js';
+import { creerRessenti, placerRessenti, SILENCE_RUPTURE } from '../src/interface/ressenti.js';
 import { creerBoucles, DETOUR_BOUCLE } from '../src/interface/boucle.js';
+import { versEcran } from '../src/interface/camera.js';
+import { banc, resume, TOUT } from './aides/ordres-s2c1.mjs';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
@@ -116,4 +118,17 @@ test('211-6 : un organe qui se détache se dit, même dans un morceau de moins d
   for (const etat of [E.germe, E.mur]) assert.deepEqual(perdre([site(62, 52, etat)]), []);
   assert.deepEqual(perdre([site(57, 52, E.actif)]), [], 'l\'organe est du côté du cœur');
   assert.deepEqual(perdre([site(80, 52, E.actif)]), [], 'l\'organe n\'est plus sur ton corps');
+});
+
+test('211-6 : toucher la croix d\'une boucle : l\'Appel part dessus, sans « Un seul bras ici » ; un détour assez long pour Relier ouvre la feuille de la croix', () => {
+  const toucher = corps => {
+    const b = banc({ notions: TOUT, monde: { corps, structures: [], epingles: [], etrangers: [] } }), r = creerRessenti();
+    const poser = (c, tic) => { b.trame({ corps: c, structures: [], epingles: [], etrangers: [], tic }); r.trame(b.vue); b.ctl.etiquettes(null, { ressenti: placerRessenti(r.modele, b.camera, (x, y) => versEcran(b.camera, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length }) }, null); };
+    const c = corps.find(([x, y]) => y === 40 && x === 62) ? [62, 40] : [57, 48]; poser(corps, 300); poser(sans(corps, c), 301); assert.equal(r.modele.ruptures.length, 1); b.clic(c);
+    return { b, c, dit: b.ligne() };
+  };
+  // un tour de 9 cellules de creux : les deux bouts se tiennent à deux cellules, Relier n'a rien à pousser de mieux qu'un Appel
+  const p = toucher([...goutte(52, 52), ...tour(55, 48, 59, 52)]); assert.deepEqual([resume(p.b), p.b.soumis], ['repos', [{ type: 'appeler', x: p.c[0], y: p.c[1], typeAppel: 'etendue' }]]);
+  assert.doesNotMatch(net(p.dit ?? ''), /Un seul bras/);
+  const g = toucher([...goutte(52, 52), ...tour(55, 40, 84, 52)]); assert.deepEqual([resume(g.b), g.b.soumis], ['feuille rupture', []]);
 });
