@@ -408,8 +408,15 @@ export const MORSURE_PRESQUE = 'Presque : il manque une cellule pour la mordre';
  * docs/v2/s1/lot-s1-2c3.md, § 7, 20). Forme d'avant : « Trop loin pour mordre », toujours.
  */
 export const MORSURE_ARRIVE = 'Ton corps y arrive : elle mordra d\'ici 15 s';
-/** Le défaut de portée d'une Morsure (defautPortee : 'loin', 'presque' ou 'delie'), en mots. */
+/**
+ * (Décision 189 a) La même, tant que l'aperçu n'a pas calculé si ton corps y arrivera : ce qu'on voit, et que le reste se calcule. Forme d'avant : « Trop loin
+ * pour mordre » dès l'ouverture, remplacé un instant après par « Ton corps y arrive ». La question « Remplacer quelle épingle ? » vient avant tout aperçu :
+ * elle ne dit que ce qu'on voit.
+ */
+export const MORSURE_PAS_ICI = 'Ton corps ne la touche pas ici', MORSURE_CALCUL = `${MORSURE_PAS_ICI} : portée en calcul`;
+/** Le défaut de portée d'une Morsure (defautPortee : 'loin', 'presque' ou 'delie'), en mots ; et ce que la question en dit, avant tout aperçu. */
 export const DEFAUTS_MORSURE = Object.freeze({ loin: MORSURE_LOIN, presque: MORSURE_PRESQUE, delie: MORSURE_DELIEE });
+export const DEFAUTS_QUESTION = Object.freeze({ ...DEFAUTS_MORSURE, loin: MORSURE_PAS_ICI });
 
 // ---------------------------------------------------------------- les marques de la carte de fin (§ 3.3 point 7, § 3.4)
 
