@@ -67,3 +67,23 @@ test('réunion : à l\'aperçu de [Rétracter], aucune cellule du bras n\'est «
   assert.ok(resultatFantome(F).sauvees.includes(i), 'le pouls sans l\'ordre la tuait'); ecrireFantome(P, F); const t = prendreTrame(P), v = creerLecteur().lire(t.buffer);
   assert.deepEqual(bras.filter(j => (v.fantome[j] & FANTOME_SAUVEE) !== 0), []); assert.ok(bras.every(j => (v.fantome[j] & 2) !== 0)); rendreTrame(P, t.buffer);
 });
+
+test('réunion : le second cœur fond dans un cœur plein, son sucre brûle : le gain le compte, et aucune phrase ne dit qu\'il l\'a rendu ; à sa naissance, la phrase ne le promet pas non plus', () => {
+  // Premier contact, graine 42 (le septième joueur) : Azur coupe au tic 2012 ; le joueur touche la croix et relie au tic 2105. Vu sur la vraie page : « Second cœur fondu : − 15 S » et, dessous,
+  // « ton second cœur a rendu son sucre au premier »
+  const D = JSON.parse(readFileSync(new URL('./donnees/neuf-g-contact-42.json', import.meta.url), 'utf8')), relier = { type: 'appeler', ordre: 'relier', x: 62, y: 58, x2: 58, y2: 58, org: 1 };
+  const P = creerPartie(lireLieu('contact'), { graine: 42, journal: [...D.ordres.filter(o => o[0] < 2100).map(([tic, commande]) => ({ tic, commande: { ...commande, org: 1 } })), { tic: 2105, commande: relier }] });
+  const M = mondeDe(P), L = creerLecteur(), r = creerRessenti(), dits = [], C = () => M.organismes[1].etat.coeurs; let avant = null, fonte = null, rangee = null;
+  while (M.tic < 2460) {
+    if (M.tic >= 2000) avant = C().map(c => c.tresor[0]);
+    avancerPartie(P, 1); const E = evenements(P); if (M.tic < 2000) continue;
+    const t = prendreTrame(P), v = L.lire(t.buffer); r.trame(v); for (const a of r.annonces()) if (/second cœur/i.test(a.texte)) dits.push(a.texte);
+    if (E.some(e => e.type === 'coeurFondu' && e.org === 1)) fonte = { avant, apres: C()[0].tresor[0] };
+    if (fonte !== null && rangee === null && v.tic % 60 === 59) rangee = net(r.modele.gain.texte);
+    rendreTrame(P, t.buffer);
+  }
+  assert.ok(fonte !== null && fonte.avant.length === 2 && fonte.avant[1] > 14 && fonte.apres - fonte.avant[0] < 0.5, `rien n'est passé au premier : ${JSON.stringify(fonte)}`);
+  assert.match(rangee, /^Second cœur fondu : − \d+ S$/);
+  assert.equal(dits.length, 2, JSON.stringify(dits)); for (const t of dits) { assert.doesNotMatch(t, /rend(u|ra) son sucre/, t); conforme(t); assert.ok(t.length <= 131, `${t.length} signes`); }
+  assert.match(dits[0], /ce que ton Trésor peut tenir/); assert.match(dits[1], /^Ton corps est recousu/);
+});
