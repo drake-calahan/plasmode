@@ -22,16 +22,24 @@ export const DESSINS = Object.freeze({
     c.moveTo(-1.25, 0.62); c.bezierCurveTo(-2.2, -0.05, -1.95, -0.72, -1.58, -0.68); c.bezierCurveTo(-1.38, -0.66, -1.25, -0.48, -1.25, -0.32); c.bezierCurveTo(-1.25, -0.48, -1.12, -0.66, -0.92, -0.68); c.bezierCurveTo(-0.55, -0.72, -0.3, -0.05, -1.25, 0.62);
     trait(c, 0.02, -0.42, 0.86, 0.42); trait(c, 0.86, -0.42, 0.02, 0.42); trait(c, 1.3, 0, 1.95, 0);
   },
+  // le cœur d'une autre
+  coeur(c) { c.moveTo(0, 0.85); c.bezierCurveTo(-1.25, 0, -0.95, -0.85, -0.42, -0.8); c.bezierCurveTo(-0.15, -0.78, 0, -0.55, 0, -0.38); c.bezierCurveTo(0, -0.55, 0.15, -0.78, 0.42, -0.8); c.bezierCurveTo(0.95, -0.85, 1.25, 0, 0, 0.85); },
+  // un reste, coupé de son cœur : le même, brisé
+  brise(c) { DESSINS.coeur(c); c.moveTo(0.12, -0.42); c.lineTo(-0.22, -0.08); c.lineTo(0.18, 0.18); c.lineTo(-0.05, 0.6); },
+  // elle vient manger ici : une goutte pleine
+  mange(c) { DESSINS.goutte(c); },
   // sa coupe : une paire de ciseaux ouverte
   ciseaux(c) { trait(c, -0.35, 0.3, 0.75, -0.95); trait(c, 0.35, 0.3, -0.75, -0.95); c.moveTo(-0.18, 0.62); c.arc(-0.48, 0.62, 0.3, 0, TAU); c.moveTo(0.78, 0.62); c.arc(0.48, 0.62, 0.3, 0, TAU); },
   // ça mord : une gueule ouverte (des dents, à cette taille, faisaient quatre croix)
   machoires(c) { c.moveTo(0.05, 0); c.lineTo(0.78, -0.55); c.arc(0, 0, 0.95, -0.62, 0.62, true); c.lineTo(0.05, 0); },
 });
 
+const PLEINS = Object.freeze(new Set(['coeur', 'mange']));
 /** Le dessin `nom` centré en (x, y), dans un carré de demi-côté `r` px. */
 export function tracerDessin(ctx, nom, x, y, r, couleur, e) {
   ctx.setLineDash(PLEIN); ctx.save(); ctx.translate(x, y); ctx.scale(r, r); ctx.beginPath(); DESSINS[nom](ctx); ctx.restore();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = couleur; ctx.lineWidth = Math.max(1.8, 2 * e); ctx.stroke();
+  if (PLEINS.has(nom)) { ctx.fillStyle = couleur; ctx.fill(); }
 }
 // le tour d'une pastille à `r` px, allongée de `long` px de chaque côté, depuis midi : il rend sa longueur
 function tour(ctx, x, y, r, azur, long) {

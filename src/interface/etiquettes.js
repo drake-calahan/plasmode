@@ -23,7 +23,7 @@ export const SUJETS = Object.freeze({
   // l'écran du J2 : l'annonce ou l'Appel d'une rivale, ta Poussée, les mots de la Solidité et du Front commun
   intention: 'epingleRivale', poussee: 'epingle', structureAutre: 'structureAutre', frontCommun: 'rivale', fragilite: null,
   // (T2b-4, 206) les signes : la coupe et le sort qu'Azur annonce, ce que fait un bras, la première cellule qui tombe au front
-  coupeAzur: 'epingleRivale', sortAzur: 'epingleRivale', bras: 'epingle', chute: 'rivale', coeur: 'coeur',
+  coupeAzur: 'epingleRivale', sortAzur: 'epingleRivale', bras: 'epingle', chute: 'rivale', coeur: 'coeur', coeurAzur: 'rivale', morsureAzur: 'epingleRivale', mange: 'epingleRivale',
 });
 // les chiffres de la lentille Flux, posés sur le corps et les flocons mêmes : ils n'y cachent que ce qu'ils nomment
 const CHIFFRES = Object.freeze(['gisement', 'revenu', 'troncon']);

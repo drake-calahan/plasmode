@@ -56,7 +56,7 @@ test('206 b : un reste d\'Azur porte un cœur brisé, gris, en losange ; « il u
   assert.ok(r); assert.equal(net(use.signes.phraseSous(m.x, m.y)), 'Reste d\'Azur : coupé de son cœur, il use encore ce qui le touche.');
 });
 test('204 c : plus un de ces mots sur les deux toiles, aux trois tailles ; un raid et un Troc gardent le leur', () => {
-  for (const g of ['azur', 'reste', 'appelGisement', 'morsure', 'poussee']) assert.ok(MUETS.has(g), g);
+  for (const g of ['azur', 'reste', 'appel', 'morsure', 'poussee']) assert.ok(MUETS.has(g), g);
   const page = v => doigt(v, { page: { signes: creerSignes() } }).ecrits.map(o => net(o.texte)), L = [[2, G.appelGisement, 60, 40, 0, -1], [2, G.morsure, 66, 52, 1, 340], [2, G.poussee, 58, 44, 1, 350]];
   assert.deepEqual(page(vue({ faim: 1, annonces: L, gris: RESTE })).filter(t => /Azur/.test(t)), []);
   for (const [g, mot] of [[G.raid, /raid/i], [G.trocPropose, /Troc/]]) assert.equal(page(vue({ annonces: [[2, g, 62, 52, 1, 360]] })).filter(t => mot.test(t)).length, 1);

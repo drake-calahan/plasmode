@@ -398,7 +398,7 @@ export const rayonAnneauAzur = e => Math.round(15 * (Number.isFinite(e) && e > 1
 const MARGE_REPERE = 34;
 // (S1-1d, § 3.3 point 5) l'Humeur d'Azur envers le joueur (champ 23), sur son étiquette quand elle n'est pas nulle
 const TEXTE_AZUR_HUMEUR = memoire(h => etiquetteAzur(h)), TEXTE_COEUR_AZUR = memoire(h => etiquetteCoeurAzur(h));
-function humeurAzur(vue) {
+export function humeurAzur(vue) {
   const S = vue.souches;
   for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_SOUCHE] === SOUCHE_AZUR_TOILE) return S[r * SO_LARGEUR + SO_HUMEUR] | 0;
   return 0;
@@ -413,7 +413,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
     if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
     repere = true;
   }
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, muette: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
   if (repere) centreDans(camera, depart.x, depart.y, p);
   else { const x = i % vue.W; centreDans(camera, x, (i - x) / vue.W, p); }
   const e = echelle > 1 ? echelle : 1;
@@ -482,6 +482,8 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   // (lot U1c, U1-10) Azur nommée, sous la grammaire u1 (l'acte I) seulement
   // (lot U1e, 138 b) `azur` : son départ (ecranDuLieu), pour le repère tant qu'elle n'est pas révélée
   sortie.azur = u1 === true ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur) : null;
+  // (T2b-4, 206 c) son nom et son Humeur sont à la souris, dans sa feuille, et ici quand une lentille est ouverte ; son repère, tant qu'on ne l'a pas vue, garde son nom
+  if (sortie.azur !== null) sortie.azur.muette = muets !== null && muets.has('azur') && !(e.lentille > 0) && !sortie.azur.repere;
   const epingles = (sortie.epingles ??= []), P = vue.epingles;
   // (sprint S1, lot S1-1b, § 3.3 point 1) le disque de Z d'une épingle Tenir du corps : le rayon 6 et une demi-cellule
   const zones = (sortie.zones ??= []);
@@ -763,7 +765,7 @@ function prioritesDans(s, t, echelle, carnet, camera, eviter, combats, annonces)
   const a = s.azur;
   if (a !== null) {
     const E = a.etiquette;
-    if (placerAzur(a, s, t, n, pas, camera, eviter, carnet, combats, echelle > 1 ? echelle : 1)) F[n++] = E; else E.cachee = true;
+    if (!a.muette && placerAzur(a, s, t, n, pas, camera, eviter, carnet, combats, echelle > 1 ? echelle : 1)) F[n++] = E; else E.cachee = true;
   }
   tronquer(F, n);
   s.fortes = F; s.nFortes = n; s.pas = pas;

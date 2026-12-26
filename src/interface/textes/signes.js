@@ -1,7 +1,8 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
 import { combat, phraseArret, suse } from './ressenti.js';
-import { nomSouche, epingleDans } from './acte1.js';
+import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS } from './acte1.js';
+import { paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseFaim } from './eveil.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 
@@ -22,6 +23,18 @@ export function motCoupe(souche, secondes) {
 export const phraseCoupe = (souche, tics, libre) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
 /** Le sort de ton cœur, dans `tics`. */
 export const phraseSort = (souche, tics) => `${epingleDans(G.sort, souche, tics)}. Écarte-la de lui avant la fin du compte.`;
+
+/**
+ * Son épingle (une ligne d'epinglesRivales) : son geste, dans `tics` (− 1 : posé), ce qu'il fait et la parade du moment, les phrases de sa feuille ; `faim` : elle vient manger là.
+ */
+export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0, faim = false }) {
+  if (genre === G.coupeEtrangere) return phraseCoupe(souche, tics, libres > 0);
+  if (genre === G.sort) return cible === 1 ? phraseSort(souche, tics) : `${epingleDans(genre, souche, tics, cible)}.`;
+  const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
+  return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
+}
+/** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une. */
+export const phraseAzur = (souche, humeur, coeur) => `${coeur ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
 
 // ---------------------------------------------------------------- tes bras
 /** Un temps de la carte, en secondes : le chiffre de la feuille (« 0:14 ») est le même. */
