@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import * as F from '../src/logique/trame-format.js';
 import { avancer, soumettre } from '../src/logique/monde.js';
 import { creerControle } from '../src/interface/controle.js';
-import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
+import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { disposition, modeleHud, texteFantome } from '../src/interface/hud.js';
@@ -39,7 +39,7 @@ function aMerci({ vitesse = 1 } = {}) {
   trame(299, [], false); if (vitesse > 1) ctl.bouton('vitesse');
   reglages.length = 0; trame(300, [{ type: 'coeurAMerci', a1: 0, a2: 2, a3: 1 }]);
   assert.deepEqual([ctl.etat().feuille?.genre, ctl.etat().pause, reglages], ['traiter', true, [0]], 'la page arrête le temps à la merci');
-  return { ctl, soumis, reglages, trame };
+  return { ctl, soumis, reglages, trame, camera };
 }
 const choisir = (b, acte) => { assert.ok(b.ctl.bouton('traiter', acte) || b.ctl.bouton(acte), acte); assert.equal(b.ctl.etat().fantome?.acte, acte); };
 
@@ -56,6 +56,9 @@ test('194 (f) 1 : le temps que le joueur a arrêté ou relancé lui-même reste 
   assert.ok(b.ctl.bouton('confirmer')); assert.deepEqual([b.ctl.etat().pause, b.reglages], [true, []]);
   // il a relancé le temps, l'aperçu s'ouvre et se confirme pendant qu'il court : rien ne l'arrête
   const c = aMerci(); c.ctl.bouton('pause'); c.trame(301); choisir(c, 'epargner'); c.reglages.length = 0; assert.ok(c.ctl.bouton('confirmer')); assert.deepEqual([c.ctl.etat().pause, c.reglages], [false, []]);
+  // un autre ordre, confirmé pendant que le choix attend, ne le relance pas
+  const e = aMerci(), p = (phase, x, y, t) => { const q = versEcran(e.camera, x + 0.5, y + 0.5); e.ctl.gestes.pointeur({ phase, id: 1, x: q.x, y: q.y, t, genre: 'souris', bouton: 0 }); };
+  e.ctl.bouton('fermer'); p('bas', 64, 52, 1000); p('bouge', 70, 58, 1040); p('bouge', 74, 60, 1080); p('haut', 74, 60, 1120); assert.equal(e.ctl.etat().fantome?.type, 'mordre'); assert.ok(e.ctl.bouton('confirmer')); assert.deepEqual([e.soumis.at(-1).type, e.ctl.etat().pause], ['mordre', true]);
   const d = aMerci(); choisir(d, 'epargner'); d.ctl.bouton('annulerFantome') || d.ctl.bouton('annuler'); assert.deepEqual([d.ctl.etat().pause, d.reglages], [true, [0]], 'un aperçu fermé laisse le choix ouvert, temps arrêté');
 });
 
@@ -129,6 +132,14 @@ test('194 (f) 3 : les mots, seuls ou après ceux qui meurent ; rien sauvé, rien
   assert.equal(dit([], [{ n: 3, nom: null }]), 'sauve 3 cellules à toi'); assert.equal(dit([], [{ n: 1, nom: null }]), 'sauve 1 cellule à toi');
   assert.equal(dit([{ n: 2, nom: null }], [{ n: 3, nom: null }, { n: 1, nom: 'Azur' }]), 'meurent : 2 à toi · en sauve 3 à toi, 1 à Azur');
   assert.equal(dit([{ n: 2, nom: null }], []), 'meurent : 2 à toi');
+});
+test('194 (f) 3 : une Morsure qui ne prend rien n\'en compte aucune, comme ses morts (173 a) ; celle qui prend les dit', () => {
+  const ici = [...CORPS, [81, 61]], dit = prise => {
+    const v = creerLecteur().lire(trameEveil({ corps: ici, etrangers: AZUR, tic: 300, jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], j2: { ...codeAzur(ici.length, AZUR.length), pause: [1, 2, 1000, F.COMMANDES.mordre], additionFantome: [23, -8, -1, -2, 12, 5, 0, 0] }, j3: { apercuActe: [F.COMMANDES.mordre, 2, Math.round(1000 * prise), 0, 0, 150, 0, 0] } }));
+    for (const [x, y] of [[66, 52], [65, 52]]) v.fantome[y * v.W + x] |= F.FANTOME_SAUVEE;
+    return net(texteFantome(v, { type: 'mordre', cible: 2, x: 82, y: 60 }));
+  };
+  assert.match(dit(2), /en sauve 2 à toi/); assert.match(dit(0), /^Elle tient ici/); assert.doesNotMatch(dit(0), /sauve/);
 });
 
 // ---------------------------------------------------------------- 4. [D'abord] ralentit les autres

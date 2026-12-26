@@ -103,6 +103,11 @@ test('194 (d), 167-1 : une coupe qui ne prend rien n\'est créditée de rien, m�
   assert.deepEqual([champ(d).coupes, champ(d).utiles, champ(d).dernierTic, champ(d).fortS], [2, 1, 1000, 50]);
 });
 
+test('194 (d) : son cœur n\'atteint rien par une diagonale dont un coin est à toi, ou une pierre', () => {
+  const s = mur => { const c = scene({ bras: 38, flocons: [[46, 21, 1, 10]] }); for (let x = 39; x <= 48; x++) naitre(c.monde, c.azur, c.ix(x, 21), 1); if (mur === 1) c.monde.mur[c.ix(39, 20)] = 1; if (mur === 2) naitre(c.monde, c.joueur, c.ix(38, 21), 1); lame(c, 42); return champ(c).utiles; };
+  assert.deepEqual([s(0), s(1), s(2)], [1, 0, 0]);
+});
+
 test('194 (d), 163 b : la plus forte est gardée, à son heure ; à égalité, la première', () => {
   const s = scene({ flocons: [[46, 20, 2, 10], [36, 20, 1, 4]] }); lame(s, 41);
   s.monde.tic = 1200; lame(s, 34);
@@ -122,6 +127,9 @@ test('194 (d), T13 : à deux cœurs, la coupe se juge au cœur qu\'elle laisse l
   assert.deepEqual(champ(s), avant);
   // le second, provisoire : seul le premier compte
   const p = deux(1); lame(p, 39); assert.equal(champ(p).fortS, 50);
+  // le cœur provisoire serait le moins nourri : il ne compte pas
+  const nu = k => { const s = scene({ flocons: [[46, 20, 2, 6], [29, 20, 1, 10]] }); s.azur.etat.coeurs.push(nouveauCoeur(s.monde.K, s.ix(47, 20), s.azur.etat.coeurs[0].prochain, k)); lame(s, 39); return champ(s).fortS; };
+  assert.deepEqual([nu(0), nu(1)], [50, 30]);
   // sans aucun cœur : une coupe se compte, elle ne prend rien
   const z = scene(); z.azur.etat.coeurs.length = 0; lame(z, 39);
   assert.deepEqual([z.azur.etatJ2.coups.coupes, z.azur.etatJ2.coups.utiles], [1, 0]);
@@ -227,17 +235,17 @@ const compte = (...x) => carte(...x).filter(l => /^Ce qui a compté/.test(l));
 test('194 (d), 167 b : la carte nomme le coup qui a pris ses derniers S, jamais le plus fort à sa place ; jamais une baisse que tu n\'as pas causée', () => {
   assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, COUPE, 2219, 98, COUPE, 1378, 507] }]), ['Ce qui a compté : ta coupe de 3:42 (− 98 S pour Azur).']);
   assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, MORSURE, 2219, 98, COUPE, 1378, 507] }]), ['Ce qui a compté : ta Morsure de 3:42 (− 98 S pour Azur).']);
-  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, COUPE, 1378, 507] }]), ['Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.']);
-  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, MORSURE, 1378, 507] }]), ['Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.']);
+  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, COUPE, 1378, 507] }]), ['Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus sur aucun.']);
+  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, MORSURE, 1378, 507] }]), ['Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus sur aucun.']);
   // ses vivres tombent de 500 S dans les 10 tics d'une coupe sans effet : la carte ne crédite personne
   const sans = [1, 3, 0, 0, -1, 0, 0, -1, 0];
-  assert.deepEqual(compte([{ tic: 2990, coups: [0, 0, 0, 0, -1, 0, 0, -1, 0], reste: 500, voies: [0, 6, 47, 0] }, { tic: 2995, coups: sans, reste: 500, voies: [0, 6, 47, 0] }, { tic: 2999, coups: sans }]), ['Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.']);
+  assert.deepEqual(compte([{ tic: 2990, coups: [0, 0, 0, 0, -1, 0, 0, -1, 0], reste: 500, voies: [0, 6, 47, 0] }, { tic: 2995, coups: sans, reste: 500, voies: [0, 6, 47, 0] }, { tic: 2999, coups: sans }]), ['Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus sur aucun.']);
   assert.deepEqual(compte([{ tic: 2990, coups: sans, vise: true }]), ['Ce qui a compté : tu tenais un flocon qu\'elle visait.']);
 });
 
 test('194 (d), T14 et T15 : une partie recommencée oublie le coup de celle d\'avant, son heure et son jeton', () => {
   const avant = { tic: 3000, coups: [3, 12, 2, COUPE, 2219, 98, COUPE, 1378, 507] }, rien = [0, 0, 0, 0, -1, 0, 0, -1, 0];
-  assert.deepEqual(compte([avant, { tic: 10, coups: rien, voies: [0, 6, 47, 0], reste: 900 }, { tic: 900, coups: rien }]), ['Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.']);
+  assert.deepEqual(compte([avant, { tic: 10, coups: rien, voies: [0, 6, 47, 0], reste: 900 }, { tic: 900, coups: rien }]), ['Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus sur aucun.']);
   // la partie neuve a sa première coupe avant l'heure de l'ancienne : c'est la sienne qui se dit
   assert.deepEqual(compte([avant, { tic: 10, coups: rien, voies: [0, 6, 47, 0], reste: 900 }, { tic: 900, coups: [1, 3, 1, COUPE, 800, 40, COUPE, 800, 40] }]), ['Ce qui a compté : ta coupe de 1:20 (− 40 S pour Azur).']);
 });

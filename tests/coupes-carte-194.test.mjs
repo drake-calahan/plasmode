@@ -9,7 +9,7 @@ import * as F from '../src/logique/trame-format.js';
 import { carte, FAIM, PRESSION } from './aides/carte-194.mjs';
 
 const COUPE = F.GENRES_COUP.coupe, MORSURE = F.GENRES_COUP.morsure;
-const VOIE = 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', SANS = 'Ce qui a compté : tu tenais 2 flocons, Azur aucun. Elle n\'avait plus de quoi manger.';
+const VOIE = 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', SANS = 'Ce qui a compté : tu tenais 2 flocons, et Azur ne mangeait plus sur aucun.';
 /** Une victoire par la faim dont la règle a relevé `coups`. */
 const gagnee = coups => carte([{ tic: 3000, coups }, { tic: 3060, reste: 0, flocons: 0, merci: FAIM, coups }]);
 /** Ce que la carte dit de tes coupes, et rien d'autre. */
@@ -25,6 +25,18 @@ test('194 (d) b : la coupe qui a pris ses derniers S est « ce qui a compté » 
   // une Morsure aussi
   assert.equal(gagnee({ dernier: [MORSURE, 2990, 98], fort: [MORSURE, 2990, 98] })[1], 'Ce qui a compté : ta Morsure de 4:59 (− 98 S pour Azur).');
   assert.deepEqual(gagnee({ fort: [MORSURE, 904, 319] }), [VOIE, SANS, 'Ta Morsure de 1:30 lui a ôté de quoi manger (− 319 S).']);
+});
+
+// Rejouée à la sonde de vérité (tools/sondes/verite-194.mjs), une merci se mène parfois au bout par un pas de pression et cinq de faim (vivres, graine 245) : « Azur est restée 6 s
+// sans flocon » y était faux. La trame d'avant le pas de contact dit si elle mangeait ; celle d'après ne le dit pas : la dernière cellule meurt à ce pas même (assaut, graine 228).
+test('194, point 4 : sa merci menée au bout par la faim et par la pression dit les deux ; la carte ne dit pas lequel a compté, et ce que tes coups ont pris reste un fait', () => {
+  const coups = { dernier: [MORSURE, 2951, 2], fort: [MORSURE, 2941, 2] }, pas = faims => faims.flatMap((f, k) => { const v = f ? F.VO_ASSIEGEE : 0, t = 2941 + 10 * k; return [{ tic: t - 1, reste: f ? 0 : 2, flocons: f ? 0 : 1, merci: [k, v], coups }, { tic: t, reste: 0, flocons: 0, merci: [k + 1, F.VO_ASSIEGEE], coups }]; });
+  assert.deepEqual(carte(pas([1, 0, 0, 0, 1, 1])), ['Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.', 'Ta Morsure de 4:54 lui a ôté de quoi manger (− 2 S).']);
+  assert.equal(carte(pas([0, 1, 1, 1, 1, 1]), { choix: 'devoree' })[0], 'Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as dévorée.');
+  assert.deepEqual(carte(pas([1, 1, 1, 1, 1, 1])).slice(0, 2), [VOIE, 'Ce qui a compté : ta Morsure de 4:55 (− 2 S pour Azur).']);
+  assert.equal(carte(pas([0, 0, 0, 0, 0, 0]))[0], 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.');
+  // un compte tombé repart : la faim d'avant ne s'y ajoute pas
+  assert.equal(carte([{ tic: 2900, reste: 0, flocons: 0, merci: [0, F.VO_ASSIEGEE] }, { tic: 2901, reste: 0, flocons: 0, merci: [1, F.VO_ASSIEGEE] }, { tic: 2911, merci: [0, 0] }, ...pas([0, 0, 0, 0, 0, 0])])[0], 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.');
 });
 
 test('172 (d) : la carte dit ce que tes coupes ont tué, et si elles lui ont ôté de quoi manger', () => {
