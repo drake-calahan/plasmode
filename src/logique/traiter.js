@@ -48,7 +48,7 @@ export const MERCI = Object.freeze({ pas: 6, duree: 180, richesseLysat: 2, eparg
 /** (essai T2b-7) les volets de la décision 210, réglables : jamais fusionné tel quel. */
 const VENV = typeof process !== 'undefined' ? process.env.VOLETS ?? '' : '';
 export const VOLETS = { redescend: 0, coeur: 0, part: 0, contact: 0 };
-export function reglerVolets(v) { VOLETS.redescend = v.includes('1') ? 1 : 0; VOLETS.coeur = v.includes('2') ? 1 : 0; VOLETS.part = v.includes('3') ? 1 : 0; VOLETS.contact = v.includes('c') ? 1 : 0; VOLETS.zero = v.includes('z') ? 1 : 0; }
+export function reglerVolets(v) { VOLETS.redescend = v.includes('1') ? 1 : 0; VOLETS.coeur = v.includes('2') ? 1 : 0; VOLETS.part = v.includes('3') ? 1 : 0; VOLETS.contact = v.includes('c') ? 1 : 0; VOLETS.zero = v.includes('z') ? 1 : 0; VOLETS.suit = v.includes('s') ? 1 : 0; }
 reglerVolets(VENV);
 /** Le drapeau d'acte du joueur (Uint8Array(1)), posé avant la chauffe par installerRegles. */
 export function installerTraiter(monde) { monde.travail.acteJoueur = new Uint8Array(1); }

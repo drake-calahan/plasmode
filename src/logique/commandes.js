@@ -17,6 +17,7 @@ import { couperSegment, projectionCoeur, COEUR_ARRETANT, couperEtranger, cicatri
 import { pousser as pousserRegle } from './poussee.js';
 import { rendre as rendreRegle } from './rendre.js';
 import { traiter as traiterRegle } from './traiter.js';
+import { coeurVise, noterVisee } from './viser-coeur.js';
 import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
@@ -205,7 +206,9 @@ function appeler(monde, c) {
     refaireOrganes(monde);
     return;
   }
-  let type = typeDeCible(monde, org, c.x, c.y);
+  // (décision 212 a) sur le cœur vu d'une rivale, sauf un ordre qui nomme le flocon, l'Appel vise ce cœur et le suivra (viser-coeur.js)
+  const i = c.y * monde.L + c.x, vise = c.typeAppel === 'gisement' || c.ordre === 'prendre' || c.ordre === 'tenir' ? -1 : coeurVise(monde, org, i);
+  let type = vise >= 0 ? TYPE_ETENDUE : typeDeCible(monde, org, c.x, c.y);
   if (c.typeAppel === 'gisement') { if (type !== TYPE_GISEMENT) { refuser(monde, c, org.id, 'invalide'); return; } }
   else if (c.typeAppel === 'etendue' || (c.ordre === 'explorer' && c.typeAppel === undefined)) type = TYPE_ETENDUE;
   else if (c.typeAppel !== undefined) { refuser(monde, c, org.id, 'invalide'); return; }
@@ -213,7 +216,8 @@ function appeler(monde, c) {
   if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
   if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }
   if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
-  appelerEpingle(monde, org, c.x, c.y, type);
+  const n = appelerEpingle(monde, org, c.x, c.y, type);
+  if (vise >= 0) noterVisee(org, n, -1, monde.proprio[i], vise);
 }
 
 /**
@@ -306,9 +310,11 @@ function remplacer(monde, c) {
   const tenir = c.ordre === 'tenir' || (c.ordre === undefined && org.etat.intentions[rangEpingle(org, c.epingle)].type === TYPE_TENIR);
   if (tenir ? !cibleTenir(monde, org, c.x, c.y) : !ordreConvient(monde, c, org)) { refuser(monde, c, org.id, 'ordre invalide'); return; }
   if (!aPortee(monde, org, c.x, c.y)) { refuser(monde, c, org.id, 'hors de portée'); return; }
-  const type = tenir ? TYPE_TENIR : c.ordre === 'explorer' ? TYPE_ETENDUE : typeDeCible(monde, org, c.x, c.y);
+  const i = c.y * monde.L + c.x, vise = tenir || c.ordre === 'prendre' ? -1 : coeurVise(monde, org, i);   // (décision 212 a, comme un Appel)
+  const type = tenir ? TYPE_TENIR : c.ordre === 'explorer' || vise >= 0 ? TYPE_ETENDUE : typeDeCible(monde, org, c.x, c.y);
   if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }
-  remplacerEpingle(monde, org, c.epingle, c.x, c.y, type);
+  const j = remplacerEpingle(monde, org, c.epingle, c.x, c.y, type);
+  if (vise >= 0) noterVisee(org, 0, j, monde.proprio[i], vise);
   refaireOrganes(monde);   // (une épingle de soin remplacée : lot E4)
 }
 
@@ -434,7 +440,8 @@ function mordre(monde, c) {
   const i = c.y * monde.L + c.x;
   if (monde.proprio[i] !== c.cible || !org.revele[i]) { refuser(monde, c, org.id, 'invalide'); return; }
   if (jetonDans(org, LIBRE) < 0) { refuser(monde, c, org.id, 'aucun jeton'); return; }
-  poserMorsure(monde, org, c.x, c.y, c.cible);
+  const n = poserMorsure(monde, org, c.x, c.y, c.cible), vise = coeurVise(monde, org, i);
+  if (vise >= 0) noterVisee(org, n, -1, c.cible, vise);   // (décision 212 a : la Morsure suit le cœur visé)
   // (lot R8, partie 2 § 3.6 : le tic d'une Morsure entre le joueur et une rivale, que la Fusion lit ; fusion.js)
   noterMorsure(monde, org.id, c.cible);
   // (lot R7, partie 2 § 3.5 : une Morsure du joueur sur une rivale sous Pacte n'est pas refusée ; elle rompt le Pacte)

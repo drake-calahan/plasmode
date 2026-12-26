@@ -67,6 +67,7 @@ import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from '
 import { installerCheminPoussee } from './chemin-poussee.js';
 import { installerRelier, jugerRelier, noterTetes, plaieDevant, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
 import { PORTEE_MORSURE, PL_SANS_APPEL } from './trame-format.js';
+import { viseeDuJeton } from './viser-coeur.js';
 import { installerPassage, appelDroit, tracerPassage, cellulesDuPassage, etatDuPassage, facteursHorsPassage, quiSeRetracte, DU_CORPS, COORDONNEES, CELLULES_MAX } from './passage.js';
 
 // (les écrans de contrôle et les outils jugent un Relier par la même fonction que la commande)
@@ -572,14 +573,20 @@ export function prendreAppelDroit(monde) {
  * L'épingle Explorer de rang r devient Prendre sur la cellule c d'un gisement (décision 161 k du J3 ; odeur.js) : même numéro, même jeton ; ses
  * compteurs repartent, comme à la pose.
  */
-export function viserFlocon(monde, org, r, c) {
+export function viserFlocon(monde, org, r, c) { org.etat.intentions[r].type = TYPE_GISEMENT; placerEpingle(monde, org, r, c); }
+/**
+ * L'épingle de rang r, un Appel ou une Morsure, va à la cellule c (viserFlocon ; décision 212 a : le cœur qu'elle vise a marché, viser-coeur.js) : même numéro, même jeton, le
+ * passage d'un Appel se retend, et ses compteurs repartent comme à la pose.
+ */
+export function placerEpingle(monde, org, r, c) {
   const t = org.etat.intentions[r];
-  t.x = c % monde.L; t.y = (c / monde.L) | 0; t.type = TYPE_GISEMENT;
+  t.x = c % monde.L; t.y = (c / monde.L) | 0;
+  if (t.type === TYPE_MORSURE) { if (t.vu !== undefined) { t.proche = -1; t.vu = monde.tic; t.morte = 0; } return; }
   noterBornes(travailEpingles(monde, org.id), org.P);
   passer(monde, org, t);
   recalculerAttrait(monde, org);
   if (!serviceRelatif(monde)) return;
-  const w = travailEpingles(monde, org.id), s = caseDe(w, t, monde.L), tenues = tenuesDe(monde, org, monde.gisement[c]);
+  const w = travailEpingles(monde, org.id), s = caseDe(w, t, monde.L), tenues = t.type === TYPE_GISEMENT ? tenuesDe(monde, org, monde.gisement[c]) : 0;
   org.tenuesEpingles[r] = tenues; org.meilleuresTenues[r] = tenues; org.sansProgres[r] = 0; org.meilleureDist[r] = s >= 0 ? w.dmin[s] : 0;
 }
 
@@ -893,7 +900,7 @@ export function leverTout(monde, org) {
  */
 export function remplacerEpingle(monde, org, n, x, y, type = typeDeCible(monde, org, x, y)) {
   const a = rangEpingle(org, n);
-  if (a < 0) return false;
+  if (a < 0) return -1;
   const morsure = org.etat.intentions[a].type === TYPE_MORSURE;
   retirerEpingle(org, a);
   // (décision 145 a du J3 : l'épingle d'une Morsure se traite comme leverEpingle — son jeton est le jeton immobilisé,
@@ -903,7 +910,7 @@ export function remplacerEpingle(monde, org, n, x, y, type = typeDeCible(monde, 
   if (morsure) { const c = org.etatJ2.jetons[j]; c.cause = 0; c.fin = -1; }
   verrouiller(monde, org.etat.jetons[j], x, y, type);
   recalculerAttrait(monde, org);
-  return true;
+  return j;
 }
 
 /**
@@ -926,7 +933,7 @@ export function finirVerrous(monde) {
       jeton.etat = libere === 1 ? LIBRE : etat; jeton.fin = libere === 1 ? -1 : fin;
       const c = J2[a], cause = c.cause, finC = c.fin;
       c.cause = finitI === 1 ? 0 : cause; c.fin = finitI === 1 ? -1 : finC;
-      if ((finit & (x >= 0)) === 1) poserEpingle(monde, O[id], a, x, y, type, fin);
+      if ((finit & (x >= 0)) === 1) viseeDuJeton(O[id], a, poserEpingle(monde, O[id], a, x, y, type, fin));
     }
   }
 }

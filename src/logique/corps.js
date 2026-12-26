@@ -419,6 +419,8 @@ export function etatOrganismeJ2(org) {
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
+    // (décision 212 a du J3, lot T2b-7) les ordres du joueur qui visent le cœur d'une rivale (viser-coeur.js) ; org 0 : ligne libre
+    visees: lignes(JETONS_MAX, () => ({ epingle: 0, jeton: -1, org: 0, coeur: -1, perdu: 0 })),
     // options de la scène contact (§ 2.2 : paroi, morsure ; Choix de rangement, lues par la règle du contact) : morsure 1,
     // toutes les cellules au contact de l'organisme mordent (γM) ; 0, la valeur hors de la scène (les couloirs de Morsure
     // des épingles viennent des commandes, § 3.10.3)

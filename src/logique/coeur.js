@@ -15,6 +15,7 @@
 
 import { publierSi, publier, auDeces, champ, VX, VY, ouverte } from './monde.js';
 import { nouveauCoeur } from './corps.js';
+import { coeurParti } from './viser-coeur.js';
 import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
@@ -450,6 +451,7 @@ export function tuerCoeur(monde, org, h) {
     const l = M[a], r = l.coeur, s = (e === 1) & (l.org === id);
     l.coeur = s === 1 ? (r === hv ? -1 : r > hv ? r - 1 : r) : r;
   }
+  if (e === 1) coeurParti(monde, id, hv, c);   // (décision 212 a : les ordres du joueur qui le visaient)
   // la Poussée en cours de l'organisme suit de même le rang de son cœur ; celle du cœur tué verse son reste au sol de sa
   // cellule, avec le trésor (poussee.reste compte dans les trésors, § 3.10.4 ; trésor au sol, § 3.10.7 ; Choix de ce lot,
   // au directeur), et s'éteint (rang −1 : versementPoussee ne verse plus rien, la ligne est remise à fin)
@@ -683,6 +685,7 @@ function fondreCoeur(monde, org, p, r) {
 function oterCoeur(monde, org, p, r) {
   const coeurs = org.etat.coeurs;
   monde.tissu[coeurs[p].cellule] = 0;
+  coeurParti(monde, org.id, p, coeurs[p].cellule);   // (décision 212 a)
   for (let a = p; a + 1 < coeurs.length; a++) coeurs[a] = coeurs[a + 1];
   coeurs.length--;
   publier(monde, 'coeurFondu', { org: org.id, coeur: p, recoit: r });
