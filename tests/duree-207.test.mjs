@@ -85,6 +85,14 @@ test('207-2 : un flocon de plus, un bras tranché, un autre cœur ou une partie 
   assert.ok(Math.abs(apres(mange(410, 560, 900, 4, A | B)) - 4) < 0.1, 'dès le troisième relevé, sans ce qu\'il mangeait avant');
 });
 
+// (vu sur la vraie page : « 8 min », « 9 min », « 8 min », « 9 min », une fois toutes les deux secondes)
+test('207-2 : la durée dite ne va pas et vient entre deux minutes : elle change quand l\'estimation s\'en écarte de huit dixièmes de cran', () => {
+  assert.deepEqual([[268, 240], [272, 240], [287, 240], [289, 240], [193, 240], [191, 240], [57, 50], [59, 50], [130, 110], [100, 120], [268, -1]].map(([d, dite]) => arrondirDuree(d, dite)), [240, 240, 240, 300, 240, 180, 50, 60, 120, 100, 240]);
+  // 412 S puis 384 : 4 min 55 puis 4 min 36 au débit mesuré ; un repas qui ralentit d'un rien ne fait pas remonter la minute dite
+  const s = creerSuiviVivres(), dites = []; for (const t of [...mange(100, 400, 500, 1.5), ...mange(410, 460, 454.2, 1.3)]) { suivreVivres(lire(...t), s); dites.push(s.dite); }
+  assert.ok(dites.every((d, k) => k === 0 || d <= dites[k - 1]), dites.join(' '));
+});
+
 test('207-2 : un flocon de plus dit la durée neuve, pas des S', () => {
   assert.deepEqual(dit([[300, [330, A]], [310, [835, A | B]]]), ['Un flocon de plus : 10 min à manger', 'Un flocon de plus : 10 min à manger']);
 });
