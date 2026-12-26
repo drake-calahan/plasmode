@@ -52,7 +52,7 @@ import {
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { nutrimentsEnJeu, passageDe, tenirAttire, retenueDe, equilibreCran, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur } from './vue-ecran.js';
-import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
+import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, LIGNES_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
   titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
@@ -1584,7 +1584,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       if (ouverte('priorite')) offrir(decisions, 'dabord', COMMANDES.prioriser, refusDabord(vue, feuille.numero, appelsEnRoute(vue, attendus)));
       if (ouverte('tenir')) offrir(decisions, 'tenir', COMMANDES.remplacer, refusTenir(vue, feuille.numero));
       if (ouverte('poussee')) offrir(decisions, 'poussee', COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee));
-      if (feuille.cible === 'attente') base.pourquoi = [LIGNE_REMPLACER, ...base.pourquoi];
+      if (feuille.cible === 'attente') base.pourquoi = [LIGNES_REMPLACER[type] ?? LIGNE_REMPLACER, ...base.pourquoi];
       // (sprint S1, lot S1-1d, § 3.4) une épingle que rien ne sert (OR_SERVIE = 0 au champ 50) dit laquelle passe d'abord
       // (décision 183) ce qui arrête son bras, d'abord, et quoi faire : le mot de l'étiquette (ressenti.js, modele.arrets)
       const arret = arrets.find(a => a.numero === feuille.numero), sans = arret?.cause === 'dabord' ? null : sansService(vue, feuille.numero);   // (190 b) sans le redire
