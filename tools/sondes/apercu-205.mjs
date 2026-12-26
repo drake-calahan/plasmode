@@ -34,7 +34,7 @@ function viser(v, alea, pres = false) {
     if (c !== null) return c;
   }
 }
-/** Les points d'une partie : `{ lieu, graine, tic, x, y, sommets, memes, bras, sans }` ; `sans` : ses cellules du joueur d'où ne part aucun Appel ; `refus` : l'ordre refusé, ou déjà atteint, un autre point le remplace. */
+/** Les points d'une partie : `{ lieu, graine, tic, x, y, sommets, memes, bras, sans }` ; `sans` : ses cellules du joueur d'où ne part aucun Appel ; `limite` : l'aperçu dit « à la limite de ta portée » ; `refus` : l'ordre refusé, ou déjà atteint, un autre point le remplace. */
 export function comparer(nom, graine, { instants = INSTANTS, par = PAR_INSTANT } = {}) {
   const P = creerPartie(lireLieu(nom), { graine }), J = creerJumelle(P), m = mondeDe(P), alea = creerAlea(1000 * graine + LIEUX.indexOf(nom)), lecteur = creerLecteur(), S = new Int32Array(2 * PS_SOMMETS), points = [];
   const libres = () => m.organismes[1].etat.jetons.filter(j => j.etat === 0).length, duCorps = () => { const o = m.organismes[1]; return o.liste[alea.entier(o.n)]; };
@@ -60,7 +60,7 @@ export function comparer(nom, graine, { instants = INSTANTS, par = PAR_INSTANT }
     const t = prendreTrame(P), v = lecteur.lire(t.buffer);
     let sans = 0; for (let i = 0; i < v.N; i++) if ((v.porteeLame[i] & PL_SANS_APPEL) !== 0) sans++;
     for (let q = 0, r = 0; q < par && r < 20 * par; r++) {
-      const c = viser(v, alea, r % 2 === 1), n = apercuAppel(v, c.x, c.y, S), p = { lieu: nom, graine, tic: m.tic, x: c.x, y: c.y, sommets: n / 2, sans };
+      const c = viser(v, alea, r % 2 === 1), n = apercuAppel(v, c.x, c.y, S), p = { lieu: nom, graine, tic: m.tic, x: c.x, y: c.y, sommets: Math.abs(n) / 2, sans, ...(n < 0 ? { limite: true } : {}) };
       copierDans(J, P); const o = J.monde.organismes[1], avant = o.etat.numeroIntention;
       if (o.etat.jetons.every(j => j.etat !== 0)) Object.assign(o.etat.jetons[0], { etat: 0, fin: -1 });   // (un Appel libre de plus : la pose se juge, pas le jeton)
       soumettre(J.monde, { org: 1, type: 'appeler', x: c.x, y: c.y, typeAppel: c.typeAppel }); avancerJumelle(J, 1);
@@ -73,9 +73,9 @@ export function comparer(nom, graine, { instants = INSTANTS, par = PAR_INSTANT }
   }
   return points;
 }
-/** Le résumé : par lieu et en tout, les points posés, les mêmes, ceux dont le passage tourne, ceux pris pendant qu'une cellule du joueur ne sert aucun Appel, et l'écart du bras (le plus grand, et la part à plus de deux cases) ; `refuses`, les points que la règle refuse, et `promis`, ceux d'entre eux dont l'aperçu montrait quand même un trait. */
+/** Le résumé : par lieu et en tout, les points posés, les mêmes, ceux dont le passage tourne, ceux pris pendant qu'une cellule du joueur ne sert aucun Appel, et l'écart du bras (le plus grand, et la part à plus de deux cases) ; `refuses`, les points que la règle refuse, `promis`, ceux d'entre eux que l'aperçu promettait quand même, et `limiteRefus`, ceux où il disait « à la limite de ta portée » ; `limite`, les points posés où il le disait aussi. */
 export function resumerPoints(L) {
-  const un = l => { const p = l.filter(x => x.refus !== true), non = l.filter(x => x.refus === true); return { refuses: non.length, promis: non.filter(x => x.sommets > 1).length, points: p.length, memes: p.filter(x => x.memes).length, tournent: p.filter(x => x.sommets > 2).length, sans: p.filter(x => x.sans > 0).length, bras: p.reduce((n, x) => Math.max(n, x.bras), 0), brasLoin: p.filter(x => x.bras > 2).length, refus: l.length - p.length }; };
+  const un = l => { const p = l.filter(x => x.refus !== true), non = l.filter(x => x.refus === true); return { refuses: non.length, promis: non.filter(x => x.sommets > 1 && x.limite !== true).length, limiteRefus: non.filter(x => x.limite === true).length, limite: p.filter(x => x.limite === true).length, points: p.length, memes: p.filter(x => x.memes).length, tournent: p.filter(x => x.sommets > 2).length, sans: p.filter(x => x.sans > 0).length, bras: p.reduce((n, x) => Math.max(n, x.bras), 0), brasLoin: p.filter(x => x.bras > 2).length, refus: l.length - p.length }; };
   return { ...Object.fromEntries([...new Set(L.map(x => x.lieu))].map(n => [n, un(L.filter(x => x.lieu === n))])), tout: un(L) };
 }
 

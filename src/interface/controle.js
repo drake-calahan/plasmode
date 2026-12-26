@@ -1131,7 +1131,7 @@ export function creerControle({
     return passage;
   }
   // (205 c) Le trait de l'Appel visé à la cellule `c`, par son passage (passage-appel.js), ou null : refait à un nouveau tic ou à une autre cellule, et la même liste tant qu'il ne change pas
-  let trait = null, loin = false, limite = false, vMot = null, vRefus = false, tCellule = -1, tTic = -1;   // `loin` : la pose serait refusée, trop loin ; `limite` : elle peut l'être
+  let trait = null, loin = false, limite = false, vMot = null, tCellule = -1, tTic = -1;   // `loin` : la pose serait refusée, trop loin ; `limite` : elle peut l'être
   let boiteLue = false;   // la boîte du corps, une fois par trame
   const boite = new Int32Array(4), passageVu = new Int32Array(2 * PS_SOMMETS), passageDit = new Int32Array(2 * PS_SOMMETS);
   function traitVers(c) {
@@ -1149,9 +1149,9 @@ export function creerControle({
   }
   // ce trait dans la visée `v`, ou « Trop loin », ou « À la limite de ta portée », à la place de sa promesse
   function direTrait(v) {
-    const t = traitVers(v.appel), refus = vRefus || (droit && loin), doute = !refus && droit && limite;
-    if (t === v.trait && refus === v.refus && doute === v.limite) return;
-    v.trait = t; v.refus = refus; v.limite = doute; v.mot = droit && loin ? BULLES.tropLoin : doute ? BULLES.limite : vMot; version++;
+    const t = traitVers(v.appel);   // (une réponse qui a sa cellule d'Appel n'est jamais un refus : le seul est « Trop loin »)
+    if (t === v.trait && loin === v.refus && limite === v.limite) return;
+    v.trait = t; v.refus = loin; v.limite = limite; v.mot = loin ? BULLES.tropLoin : limite ? BULLES.limite : vMot; version++;
   }
   // la cellule où l'Appel de la réponse `r` se poserait au point (sx, sy), ou null : au glisser, celle du relâcher (`relacher`) ; à la croix, pas sur un flocon déjà appelé (sa feuille s'ouvre)
   function appelVise(nom, r, sx, sy) {
@@ -1194,7 +1194,7 @@ export function creerControle({
     const r = parCroix ? aLaCroix(lire) : lire(x, y);
     const cible = r.mot === null || !droit ? null : appelVise(nom, r, x, y);
     const neuve = r.mot === null ? null : { nom, mot: r.mot, x: r.x, y: r.y, refus: r.refus !== null, disque: r.disque, chemin: r.chemin, envoi: r.envoi, depart: versCorps === null ? null : versCorps.depart, appel: cible, trait: null, limite: false };
-    if (neuve !== null && cible !== null) { vMot = r.mot; vRefus = neuve.refus; direTrait(neuve); }
+    if (neuve !== null && cible !== null) { vMot = r.mot; direTrait(neuve); }
     if (neuve !== null || visee !== null) { visee = neuve; version++; }
   }
 
