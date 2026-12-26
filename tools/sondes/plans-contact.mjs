@@ -12,15 +12,15 @@
 //   node tools/sondes/plans-contact.mjs [--graines 1-20] [--plans attendre,vivres,…]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
-import { evenements } from '../../src/jeu/partie.js';
+import { evenements, soumettreJoueur } from '../../src/jeu/partie.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
 import { coupeQuiAffame, coupeQuiPrive } from '../../src/interface/automates/coupe-affame.js';
-import { suivreEcran } from './suivre-ecran.mjs';
+import { suivreEcran, REACTION, ATTENTE } from './suivre-ecran.mjs';
 import { refusCoupe } from '../../src/interface/offre.js';
 import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
-  ME_LIGNES, ME_ORG, ME_ATTAQUANT, MC_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y,
+  ME_LIGNES, ME_ORG, ME_ATTAQUANT, MC_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y,
   GI_RESTE, GI_TENU_RAYON, JOUEUR, PROPRIO_LIBRE, RAISONS, VIDE,
 } from '../../src/interface/lecteur-trame.js';
 
@@ -180,6 +180,55 @@ function traitQuiSepare(v, mini) {
   }
   return mieux;
 }
+// (décision 202) la coupe vraie, celle que l'écran peut proposer : un trait que la Lame porte à cet instant qui sépare de son cœur (ou, caché, de sa
+// cellule vue la plus proche de lui) une part vue de son corps posée sur un flocon non vide : ce flocon la nourrissait, il ne la nourrit plus. Le trait qui
+// lui ôte le plus de cellules ; { coupe, cellules, flocon } ou null. Ce qui n'est pas relié à cette cellule dans ce qu'on voit ne compte pas.
+export function coupeVraie(v) {
+  const W = v.W, H = v.H, P = v.proprio, i0 = coeurAzur(v), sol = new Int8Array(v.N).fill(-1), vu = new Uint8Array(v.N), avant = new Uint8Array(v.N), file = [];
+  let source = i0, d0 = Infinity;
+  if (i0 < 0) for (let i = 0; i < v.N; i++) if (P[i] === AZUR) { const x = i % W - GOUTTE_BLEUE.x, y = (i - i % W) / W - GOUTTE_BLEUE.y, e = x * x + y * y; if (e < d0) { d0 = e; source = i; } }
+  if (source < 0) return null;
+  for (let r = 0; r < GI_LIGNES; r++) {
+    const b = r * GI_LARGEUR, n = v.gisements[b + GI_NUMERO], gx = v.gisements[b + GI_X], gy = v.gisements[b + GI_Y]; if (n === VIDE || !(v.gisements[b + GI_RESTE] > 0)) continue;
+    for (let y = gy - 2; y <= gy + 2; y++) for (let x = gx - 2; x <= gx + 2; x++) if (x >= 0 && y >= 0 && x < W && y < H && (x - gx) * (x - gx) + (y - gy) * (y - gy) <= 4) sol[y * W + x] = n;
+  }
+  const suivre = (marque, ote) => {
+    marque.fill(0); file.length = 0; file.push(source); marque[source] = 1;
+    for (let q = 0; q < file.length; q++) { const i = file[q], x = i % W; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const j = i + b * W + a; if (x + a < 0 || x + a >= W || j < 0 || j >= v.N || marque[j] === 1 || P[j] !== AZUR || ote(j)) continue; marque[j] = 1; file.push(j); } }
+    return file.length;
+  };
+  suivre(avant, () => false); const corps = file.slice();
+  let mieux = null;
+  for (const i of corps) {
+    const x = i % W, y = (i - x) / W; if (!azurPresJoueur(v, x, y)) continue;
+    for (const [nx, ny] of [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]]) {
+      const c = { type: 'couper', x0: Math.round(x - 2 * nx), y0: Math.round(y - 2 * ny), x1: Math.round(x + 2 * nx), y1: Math.round(y + 2 * ny), cible: AZUR };
+      const non = refusCoupe(v, c); if (non !== 0 && non !== RAISONS.aucunJeton) continue;
+      const ux = c.x1 - c.x0, uy = c.y1 - c.y0, uu = ux * ux + uy * uy, ote = j => { const a = j % W - c.x0, b = (j - j % W) / W - c.y0, t = Math.max(0, Math.min(1, (a * ux + b * uy) / uu)), e = a - t * ux, f = b - t * uy; return e * e + f * f < 2.25; };
+      if (ote(source)) continue;
+      suivre(vu, ote);
+      let n = 0, flocon = -1; for (const j of corps) if (vu[j] === 0 && !ote(j)) { n++; if (sol[j] >= 0) flocon = sol[j]; }
+      if (flocon >= 0 && (mieux === null || n > mieux.cellules)) mieux = { coupe: c, cellules: n, flocon };
+    }
+  }
+  return mieux;
+}
+function azurPresJoueur(v, x, y) { for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (x + a >= 0 && x + a < v.W && y + b >= 0 && y + b < v.H && v.proprio[(y + b) * v.W + x + a] === JOUEUR) return true; return false; }
+/** L'écran qui propose la coupe vraie, lu toutes les secondes ; le joueur la suit REACTION tics après, si elle tient encore. Sans jeton, il lève sa plus vieille
+ * épingle sans « d'abord », comme pour Relier et Tenir (suivre-ecran.mjs), et ne pose rien d'ici là, ATTENTE tics au plus. `dites` : [{ tic, suivi, cellules, flocon }]. */
+function proposerCoupe(suit) {
+  const dites = []; let P = null, courante = null, derniere = -Infinity, attend = -Infinity;
+  return { dites, partie(p) { P = p; }, attend: tic => tic - attend < ATTENTE, voir(v) {
+    if (v.tic % 10 !== 0 || v.tic - derniere < 180) return;
+    const c = coupeVraie(v); if (c === null) { courante = null; attend = -Infinity; return; }
+    if (courante === null) dites.push(courante = { tic: v.tic, suivi: null, cellules: c.cellules, flocon: c.flocon });
+    if (!suit || v.tic - courante.tic < REACTION) return;
+    if (jetonsLibres(v) > 0) { courante.suivi = derniere = v.tic; courante = null; attend = -Infinity; soumettreJoueur(P, c.coupe); return; }
+    if (v.tic - attend < ATTENTE) return;
+    let vieille = null; for (let e = 0; e < EP_LIGNES; e++) { const b = e * EP_LARGEUR, n = v.epingles[b + EP_NUMERO]; if (n !== VIDE && v.ordres?.[e * OR_LARGEUR + OR_DABORD] !== 1 && (vieille === null || v.epingles[b + EP_T0] < vieille.t0)) vieille = { n, t0: v.epingles[b + EP_T0] }; }
+    if (vieille !== null) { attend = v.tic; soumettreJoueur(P, { type: 'rappeler', epingle: vieille.n }); }
+  } };
+}
 // garde : le riche et le sien ; la Lame dès que son bras approche ; et, le bras repoussé (ou à 150 s), un flocon à elle, puis l'autre
 function garde(t, coupe = true) {
   const { v, m } = t;
@@ -242,7 +291,7 @@ export const PLANS = Object.freeze({
   ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
   lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, gardeSans: { ouverture: [RICHE, PROCHE], suite: gardeSans }, complet: { ouverture: [RICHE, PROCHE], suite: t => complet(t) },
   completSansLame: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'lame') }, completSansCoeur: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'coeur') }, completSansPrise: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'prise') },
-  ordresLame: { ouverture: [RICHE, 5, 4], suite: ordresLame, suit: true },
+  ordresCoupe: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, coupe: true }, ordresLame: { ouverture: [RICHE, 5, 4], suite: ordresLame, suit: true },
   complet2: { ouverture: [RICHE], suite: t => complet2(t) }, complet2SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame') }, complet2SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur') }, complet2SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise') },
   complet3: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet3SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame', true) }, complet3SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur', true) }, complet3SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise', true) },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
@@ -274,13 +323,13 @@ export function joueurDePlan(plan, { repitLame = 180, odeurs = ODEURS } = {}) {
 
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null } = {}) {
-  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true });
+  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true }), C = proposerCoupe(PLANS[plan].coupe === true);
   const p = partieEcranJ2('contact', graine, {
-    duree: fin, source, decider: (o, sortie) => { const n = joueur(o, sortie); r.ordres += n; return n; },
-    voir: S.voir,
+    duree: fin, source, decider: (o, sortie) => { let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
+    voir: PLANS[plan].suit === true ? v => { S.voir(v); C.voir(v); } : S.voir,
     suivre: P => {
       const ev = evenements(P);
-      S.suivre(P, ev); joueur.entendre(ev);
+      S.suivre(P, ev); C.partie(P); joueur.entendre(ev);
       if (relever !== null) relever(P, ev);
       for (const e of ev) {
         if (e.type === 'coupe') { if (e.attaquant === JOUEUR) r.coupes++; else r.siennes++; }
@@ -288,7 +337,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
       }
     },
   });
-  return { ...r, ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus };
+  return { ...r, ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(PLANS[plan].suit === true ? { dites: C.dites } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
