@@ -316,10 +316,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (lot U1a, U1-1) la police et la hauteur des étiquettes à l'échelle de l'écran (refaites quand la disposition change)
   // (lot I4) `ton` : la couleur du texte (le ton d'alerte du Front commun), COULEURS.texte sinon
   const annonces = [];
+  let sansMots = false;
   const mots = creerMots();   // (163 c) les mots de la dernière image, que le contrôle lit
   let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
   // (décision 163 c) `genre`, `o` : ce que nomme le mot, pour le toucher (etiquettes.js)
   function etiquette(t, x, y, ton, genre, o) {
+    if (sansMots) return;   // (T2b-4) une maquette dit ce mot autrement
     if (d.e !== echelleEtiquette) { echelleEtiquette = d.e; policeEtiquette = `${Math.round(14 * d.e)}px system-ui, sans-serif`; hauteurEtiquette = Math.round(18 * d.e); }
     const l = Math.round(largeurTexte(t) * d.e);
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);
@@ -537,7 +539,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (o.x !== x || o.y !== y || o.l !== l || o.h !== h) { o.x = x; o.y = y; o.l = l; o.h = h; V.change = true; }
   }
   const sous = (e, haut) => { const h = e.hidden ? 0 : e.offsetHeight; return Number.isFinite(h) && h > 0 ? haut + h + ECART_MENACE : 0; };
-  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null } = {}) {
+  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null, muet: tait = false } = {}) {
+    sansMots = tait;
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace

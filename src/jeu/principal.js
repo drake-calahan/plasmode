@@ -385,6 +385,8 @@ async function demarrer() {
       raccourcis: creerRaccourcis({ controle }),   // (S1-2c2, 164 h) les raccourcis d'une lettre, coupés ou non, à la page des gestes
     },
   }) : null;
+  // (T2b-4, décision 204 e) les maquettes de la carte, au banc seulement : `&maquette=A`, B ou C (vide : l'écran d'aujourd'hui) ; le jeu publié ne charge pas ce fichier
+  const maquette = BANC && J2 && q.has('maquette') ? (await import('../interface/maquettes-204.js')).creerMaquette({ document, apres: document.querySelector('.couchesJ2'), genre: q.get('maquette') }) : null;
   const progressionVue = () => { const H = crochets ? crochets.pioche() : null; return H ? H.progression : 0; };
   const lentilles = creerLentilles({ toile: toile2d });
   let d = null;
@@ -652,7 +654,9 @@ async function demarrer() {
     hud.image(m);
     if (ecranJ2) {
       optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
+      optionsEcranJ2.muet = maquette !== null && maquette.actif();
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
+      if (maquette !== null) maquette.tracer({ vue, camera, d, m, s: sceneVue, modele: ressenti.modele, densite: devicePixelRatio || 1 });
       // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve » ; (m3 de contre-l2-5.md) sans
       // allocation : l'entrée est reprise d'une image à l'autre, et pageVue() rend la page sans copie
       entreeCarnet.rang = rangJ2; entreeCarnet.page = carnet.pageVue();
@@ -666,6 +670,7 @@ async function demarrer() {
   const datees = [], AUCUNE_DATEE = Object.freeze([]);
   let mImage = null, sceneVue = null;   // sceneVue : la scène du dernier tracé, lue par le banc (__v2.dessins)
   function avantTrace(s) {
+    if (maquette !== null) maquette.depouiller(s, entreeHud);
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
     // (décision 190 c) là où l'autre toile écrit le temps d'un geste d'Azur ou d'un scalpel : la bulle n'y va pas
@@ -675,6 +680,7 @@ async function demarrer() {
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
     controle.etiquettes(s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null);   // (S1-1d, 153 e) le mot « Azur » et son anneau : une cible du toucher ; (163 c) les autres mots aussi
     mImage = modeleHud(entreeHud, sortieHud);
+    if (maquette !== null) maquette.habiller(mImage);
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false }, sortieHud = {};
@@ -1020,6 +1026,16 @@ async function demarrer() {
       return l;
     },
   };
+  if (maquette !== null) Object.assign(window.__v2, {
+    atelier: maquette,
+    /** (T2b-4) Change de maquette et redessine la même image : '' (aujourd'hui), 'A', 'B' ou 'C'. */
+    maquette(g) { maquette.choisir(g); ecran(true, maintenant()); return g; },
+    /** (T2b-4) Joue la partie jusqu'au tic `jusque`, chaque ordre `[tic, commande]` donné à son tic ; avec `&temps=tics`, le carnet et les bulles vivent au rythme du joueur. */
+    rejouer(ordres, jusque) {
+      for (let k = 0; vue.tic < jusque && enJeu;) { const t = etatPartie(P).tic + 1; while (k < ordres.length && ordres[k][0] < t) k++; for (; k < ordres.length && ordres[k][0] === t; k++) seance.soumettre(ordres[k][1]); if (jouerTic() < 0) break; fin(); carnet.avancer(temps); propositions.avancer(temps, contexteEcran()); if (rencontres) rencontres.avancer(temps, propositions.proposition() !== null); }
+      peau.tic(adaptateur.remplir(vue), true); return vue.tic;
+    },
+  });
 }
 
 if (MESURE) import('./mesure.js').then(m => m.lancerMesure({ creerMoteur, boiteDe, sourceDe })).catch(e => { (window.__errs || []).push(String(e && e.stack || e)); });
