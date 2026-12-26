@@ -2,14 +2,15 @@
 // le monde, et jamais la trame ni l'écran, puis laisse la partie courir sans un ordre de plus pour voir ce qui arrive vraiment (qui perd la première cellule du contact, et quand).
 //   nice -n 10 node tools/sondes/verites-204.mjs <plan> <graine> <tic> [suite, en tics : 200]
 // Une ligne JSON : `coupe` (dans combien de tics Azur coupe, et où), `chutes` (les cellules du contact qui tombent, dans l'ordre ; `premiere`, la première de chaque côté ; `pouls`, ce que la trame en promet ; `promis`, les secondes à la vitesse du moment), `morceaux` (tes parts de corps, reliées ou non à un de
-// tes cœurs), `restes` (celles d'Azur sans cœur), `flocons` (ce qui reste dans chacun), `coeurs` (les tiens : faim, repu), `azur` (où est son cœur), `bras` (chaque Appel : relié, barré, et
-// les cellules qu'il gagne ensuite vers sa cible).
+// tes cœurs), `restes` (celles d'Azur sans cœur), `flocons` (ce qui reste dans chacun), `coeurs` (les tiens : faim, repu), `azur` (où est son cœur), `bras` (chaque Appel : relié ou non, ce qui est
+// devant sa tête, la cause, et les cellules qu'il gagne en dix secondes ; « libre » sans gain : il manque de sucre, ou un autre passe d'abord).
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { mondeDe } from '../../src/jeu/partie.js';
 import { joueurDePlan } from './plans-contact.mjs';
 import { coeursAzur } from './coups-194.mjs';
 import { GENRES_INTENTION } from '../../src/interface/lecteur-trame.js';
+import { enPlaie } from '../../src/logique/coupe.js';
 
 const JOUEUR = 1, AZUR = 2, PAS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 const xy = (m, i) => [i % m.L, Math.floor(i / m.L)];
@@ -29,6 +30,18 @@ export function morceaux(m, org) {
 /** Les cases de `org` qui touchent l'autre corps. */
 function auContact(m, org, autre) { const S = new Set(), { L, N, proprio } = m; for (let i = 0; i < N; i++) if (proprio[i] === org) for (const [dx, dy] of PAS) { const j = i + dx + dy * L; if (j >= 0 && j < N && proprio[j] === autre) { S.add(i); break; } } return S; }
 
+/** L'Appel `e` : sa tête est la case à toi la plus proche de sa cible par le chemin (les murs se contournent, les corps non) ; `devant`, à qui sont les cases où elle irait. */
+function brasVers(m, miens, e) {
+  const { L, N, mur, proprio, cicatrice, tic } = m, D = new Int32Array(N).fill(-1), F = [e.y * L + e.x]; D[F[0]] = 0;
+  for (let k = 0; k < F.length; k++) for (const [dx, dy] of PAS) { const i = F[k], j = i + dx + dy * L; if (j < 0 || j >= N || mur[j] !== 0 || D[j] >= 0 || (dx !== 0 && dy !== 0 && (mur[i + dx] !== 0 || mur[i + dy * L] !== 0))) continue; D[j] = D[i] + 1; F.push(j); }
+  let tete = -1, mor = null; for (const p of miens) for (const i of p.cases) if (D[i] >= 0 && (tete < 0 || D[i] < D[tete])) { tete = i; mor = p; }
+  if (tete < 0) return { n: e.n, type: e.type, x: e.x, y: e.y, tete: null };
+  const devant = { libre: 0, azur: 0, plaie: 0 }; if (D[tete] > 0) for (const [dx, dy] of PAS) { const j = tete + dx + dy * L; if (D[j] === D[tete] - 1) devant[proprio[j] === AZUR ? 'azur' : enPlaie(cicatrice[j], tic) === 1 ? 'plaie' : 'libre']++; }
+  // une seule cause, dans l'ordre où le joueur peut y répondre ; `suivre` y ajoute s'il avance dans les dix secondes qui suivent
+  const cause = D[tete] === 0 ? 'arrivé' : !mor.coeur ? 'coupé' : devant.libre > 0 ? 'libre' : devant.azur > 0 ? 'barré' : 'plaie';
+  return { n: e.n, type: e.type, x: e.x, y: e.y, tete: xy(m, tete), loin: D[tete], relie: mor.coeur, devant, cause, gagne: 0, D };
+}
+
 export function verites(plan, graine, tic, suite = 200) {
   const jouer = joueurDePlan(plan), R = { plan, graine, tic }; let M = null, C = null, bras = null, fini = false;
   partieEcranJ2('contact', graine, {
@@ -44,13 +57,14 @@ export function verites(plan, graine, tic, suite = 200) {
         R.morceaux = miens.filter(p => p.n >= 3).map(({ n, coeur, centre }) => ({ n, relie: coeur, centre })); R.restes = siens.filter(p => !p.coeur && p.n >= 2).map(({ n, centre }) => ({ n, centre }));
         R.flocons = m.etat.gisements.filter(Boolean).map(g => ({ x: g.x, y: g.y, reste: Math.round(g.reste), vide: !(g.reste > 0) })); R.coeurs = E.coeurs.filter(c => c.cellule >= 0).map(c => ({ ou: xy(m, c.cellule), faim: c.faim, repu: c.repu[0], tresor: Math.round(c.tresor[0] * 10) / 10, provisoire: c.provisoire }));
         R.azur = coeursAzur(m).map(i => xy(m, i));
-        bras = E.intentions.map(e => { const d = i => { const [x, y] = xy(m, i); return Math.hypot(x - e.x, y - e.y); }; let k = -1, mor = null; for (const p of miens) for (const i of p.cases) if (k < 0 || d(i) < d(k)) { k = i; mor = p; } const [x, y] = xy(m, k), dx = Math.sign(e.x - x), dy = Math.sign(e.y - y), dev = [[dx, dy], [dx, 0], [0, dy]].filter(([a, b]) => a || b).map(([a, b]) => k + a + b * m.L); return { n: e.n, type: e.type, x: e.x, y: e.y, tete: [x, y], loin: Math.round(d(k) * 10) / 10, relie: mor.coeur, barre: dev.some(j => m.proprio[j] === AZUR), mur: dev.every(j => m.mur[j] !== 0), gagne: 0 }; }); R.bras = bras;
+        bras = E.intentions.map(e => brasVers(m, miens, e)); R.bras = bras;
         return;
       }
       for (const i of [...C.toi]) if (m.proprio[i] !== JOUEUR) { C.toi.delete(i); R.chutes.push({ a: 'toi', dans: t - tic, ou: xy(m, i) }); } for (const i of [...C.azur]) if (m.proprio[i] !== AZUR) { C.azur.delete(i); R.chutes.push({ a: 'azur', dans: t - tic, ou: xy(m, i) }); }
-      if (t === tic + 100) for (const b of bras) { let l = Infinity; for (let i = 0; i < m.N; i++) if (m.proprio[i] === JOUEUR) { const [x, y] = xy(m, i); l = Math.min(l, Math.hypot(x - b.x, y - b.y)); } b.gagne = Math.round((b.loin - l) * 10) / 10; }
+      if (t === tic + 100) for (const b of bras) if (b.D) { let l = Infinity; for (let i = 0; i < m.N; i++) if (m.proprio[i] === JOUEUR && b.D[i] >= 0 && b.D[i] < l) l = b.D[i]; b.gagne = b.loin - l; }
     },
   });
+  for (const b of R.bras) delete b.D;
   const premiere = a => R.chutes.find(c => c.a === a)?.dans ?? null; R.premiere = { toi: premiere('toi'), azur: premiere('azur') }; R.chutes = R.chutes.slice(0, 6); return R;
 }
 
