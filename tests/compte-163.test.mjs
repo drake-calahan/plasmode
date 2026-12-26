@@ -178,7 +178,7 @@ test('163 (j), la réunion de T2b : un flocon qu\'elle visait et que tu prends u
   const ligne = l => compte(l, 'objectif', 'contact', sans), tard = [[66, 52], [53, 52]];
   assert.equal(ligne([a, { tic: 960, reste: 0, merci: [5, F.VO_ASSIEGEE], vise: tard }, { tic: 970, reste: 0, merci: FAIM }]), deux, 'le témoin : visé avant le sixième pas');
   assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM, vise: tard }]), un, 'visé au sixième pas');
-  assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 965, reste: 0, merci: FAIM, vise: tard }]), un, 'pendant ta merci');
+  assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 965, reste: 0, merci: FAIM, vise: tard }, { tic: 970, reste: 0, merci: FAIM }]), un, 'pendant ta merci, et à la trame d\'après');
   assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 970, reste: 0, merci: [0, F.VO_ASSIEGEE], vise: tard }]), un, 'à la dernière trame, ton choix fait, le compte retombé');
   // une première merci passée : ce qu'elle a visé jusqu'à la suivante compte pour la suivante
   assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 1100, reste: 90, merci: [0, 0], vise: tard }, { tic: 1300, reste: 0, merci: FAIM }]), deux);
