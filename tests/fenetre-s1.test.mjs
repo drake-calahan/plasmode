@@ -3,6 +3,7 @@
 // --fenetre`, tools/banc/fenetre-s1.mjs) ; ces essais tiennent, sans navigateur, les fautes qu'elle a trouvées au premier
 // relevé : [Carnet] sur l'Économie (112 × 48 px à Carmin et au Dédale) et sur l'Objectif du portrait (112 × 30 px), la Menace du
 // portrait descendue sur le disque, des textes coupés, l'étiquette de l'objectif sous la ligne du carnet.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerDocument, role, visible } from './aides/dom.mjs';
@@ -277,7 +278,7 @@ test('§ 3.5 (vu au banc étendu, Le détour, 1400 : 65 × 59 px) : la réponse 
   }
 });
 
-test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le panneau Pouls dit le cran « en cours », « au prochain pouls » à l\'image du clic, puis « verrouillé · 4 pouls »', () => {
+test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le panneau Pouls dit le cran « en cours », « au prochain pouls » à l\'image du clic, puis « verrouillé · 24 s »', () => {
   for (const [l, h] of TAILLES) for (const portraitU1 of [false, true]) {
     const p = panneauOuvert(l, h, portraitU1), ou = `${l} × ${h}, acte ${portraitU1 ? 'II' : 'I'}`;
     assert.equal(p.texte().split('en cours').length - 1, 3, `${ou} : un cran en cours par réglage : ${p.texte()}`);
@@ -285,9 +286,9 @@ test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le pa
     p.controle.bouton('cran', 'cran', 2); p.image();
     assert.match(p.texte(), /au prochain pouls/, ou); assert.doesNotMatch(p.texte(), /verrouillé/, ou);
     p.tic = 369; p.image({ cran: 2, verrou: 610 });
-    assert.match(p.texte(), /verrouillé · 4 pouls/, ou); assert.doesNotMatch(p.texte(), /au prochain pouls/, ou);
+    assert.match(p.texte(), /verrouillé · 24 s/, ou); assert.doesNotMatch(p.texte(), /au prochain pouls/, ou);
     // au portrait, la ligne au-dessus de la rangée nomme le cran tenu
-    if (l < h) assert.match(p.texte(), /Franc en cours · verrouillé · 4 pouls/, ou);
+    if (l < h) assert.match(p.texte(), /Franc en cours · verrouillé · 24 s/, ou);
   }
 });
 

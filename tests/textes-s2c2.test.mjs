@@ -1,6 +1,7 @@
 // Tâche S1-2c2 : les mots de l'écran (décisions 164 h et 166 g du cahier du J3, § 0.46 et 0.47). L'écran disait « jeton » là où tout le reste
 // dit « Appel » ; un deux-points commençait une ligne de la carte de début de Premier contact ; « Azur a dévoré ton cœur » taisait
 // sa cause ; les mots de la barre d'ordres manquaient au lexique. Mutations : tools/sondes/mutations-s2c2.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -32,11 +33,11 @@ test('164 (h) : l\'écran ne dit jamais « jeton » au joueur : c\'est un Appel'
   assert.deepEqual(ecrites, []);
 });
 
-test('164 (h) : pendant « Remplacer quelle épingle ? », l\'écran dit « Un Appel se libère dans 1 pouls », et le bandeau compte les Appels', () => {
+test('164 (h) : pendant « Remplacer quelle épingle ? », l\'écran dit « Un Appel se libère dans 6 s », et le bandeau compte les Appels', () => {
   const b = banc(); b.trame({ jetons: { libres: 0 } }); b.clic([40, 30]);
   const m = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707, { j2: true, u1: true }), notions: TOUT });
   assert.ok(m.question, 'la question est ouverte'); assert.equal(m.question.texte, 'Remplacer quelle épingle ?');
-  assert.equal(m.question.annonce, 'Un Appel se libère dans 1 pouls'); conforme(m.question.annonce);
+  assert.equal(m.question.annonce, 'Un Appel se libère dans 6 s'); conforme(m.question.annonce);
   b.trame({ jetons: { libres: 1, verrous: [{ fin: 340 }] } });
   const n = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707, { j2: true, u1: true }), notions: TOUT });
   assert.match(n.bandeau.decompte, /^Appel libre dans /);

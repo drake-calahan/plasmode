@@ -3,6 +3,7 @@
 // dans le vide ne bouge plus la vue et dit pourquoi ; le bouton du milieu la bouge ; Tab passe aux épingles, V à la lentille,
 // B tient le ralenti ; un clic sur la croix d'une bulle ne traverse pas ; une colonie couverte ouvre sa feuille ; une Morsure sans jeton
 // demande quelle épingle remplacer ; chaque refus du joueur se lit en mots à la trame qui suit. Trames fabriquées.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerControle } from '../src/interface/controle.js';
@@ -247,7 +248,7 @@ test('S1 § 3.2 et § 2.15, S1-02, 153 (d) : chaque refus du joueur est écrit �
   assert.equal(p.ligne(), 'Trésor trop bas : il faut 5 S dans ce cœur pour pousser.');
   const m = banc(); m.glisser([64, 52], [76, 60]); m.ctl.bouton('confirmer'); m.refus(COMMANDES.mordre, RAISONS.aucunJeton);
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « … son jeton revient en 1 pouls. »)
-  assert.equal(m.ligne(), 'Aucun Appel libre : lève une épingle, son Appel revient en 1 pouls.');
+  assert.equal(m.ligne(), 'Aucun Appel libre : lève une épingle, son Appel revient en 6 s.');
   const s = banc({ monde: { j2: codeAzur(CORPS.length, AZUR.length, { merci: true }) } });
   s.clic([78, 60]); s.ctl.bouton('traiter'); s.ctl.bouton('devorer'); s.ctl.bouton('confirmer'); s.refus(COMMANDES.traiter, RAISONS.pasAMerci);
   assert.match(s.ligne(), /merci/); assert.match(s.ligne(), /cœur/, 'le remède : assiéger son cœur');
@@ -346,7 +347,7 @@ test('contre-s1-1d m2 : en pause, un cran cliqué sous le verrou est refusé à 
   b.ctl.bouton('cran', 'cran', 4);
   assert.equal(b.soumis.length, 1, 'aucune commande que la règle refuserait');
   assert.match(b.ligne() ?? '', /^Réglage verrouillé/, 'le refus à la même trame');
-  assert.deepEqual([courant(b).valeur, courant(b).effet], [2, 'verrouillé · 5 pouls']);
+  assert.deepEqual([courant(b).valeur, courant(b).effet], [2, 'verrouillé · 30 s']);
   // le refus s'efface comme les autres, et le verrou fini, le choix passe
   while (b.vue.tic < 600) b.trame(tableau({ cran: 2, verrou: 602 }));
   assert.equal(b.ligne(), null);
@@ -357,14 +358,14 @@ test('contre-s1-1d m2 : en pause, un cran cliqué sous le verrou est refusé à 
 
 test('contre-s1-1d m2 : le verrou est celui du réglage changé : les autres rangées ne se disent pas verrouillées et se règlent (la trame ne porte que la fin la plus lointaine des trois)', () => {
   const b = bancReglages(); b.ctl.bouton('cran', 'cran', 2); b.trame(tableau({ cran: 2, verrou: 602 }));
-  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).verrou), ['verrouillé · 5 pouls', null, null]);
-  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).etat), ['Franc en cours · verrouillé · 5 pouls', 'Curiosité 1 en cours', 'Garde Moyenne en cours']);
+  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).verrou), ['verrouillé · 30 s', null, null]);
+  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).etat), ['Franc en cours · verrouillé · 30 s', 'Curiosité 1 en cours', 'Garde Moyenne en cours']);
   b.ctl.bouton('cran', 'curiosite', 2); assert.equal(b.soumis.length, 2); assert.equal(b.ligne(), null);
   for (let k = 0; k < 99; k++) b.trame(tableau({ cran: 2, curiosite: k < 98 ? 1 : 2, verrou: k < 98 ? 602 : 701 }));   // tic 401 : la Curiosité prise
-  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).verrou), ['verrouillé · 3 pouls', 'verrouillé · 5 pouls', null]);
+  assert.deepEqual([0, 1, 2].map(k => rangee(b, k).verrou), ['verrouillé · 21 s', 'verrouillé · 30 s', null]);
   // un réglage changé sans clic d'ici (un automate, un journal rejoué) : sa colonne a changé
-  b.trame(tableau({ cran: 2, curiosite: 2, garde: 0.8, verrou: 702 })); assert.equal(rangee(b, 2).verrou, 'verrouillé · 5 pouls');
-  assert.equal(rangee(b, 0).verrou, 'verrouillé · 3 pouls');
+  b.trame(tableau({ cran: 2, curiosite: 2, garde: 0.8, verrou: 702 })); assert.equal(rangee(b, 2).verrou, 'verrouillé · 30 s');
+  assert.equal(rangee(b, 0).verrou, 'verrouillé · 20 s');
 });
 
 test('contre-s1-1d m2 : un second choix du même réglage, avant que la trame ait pris le premier, est refusé tout de suite (la règle le refuserait) ; le même cran recliqué ne soumet rien et ne se plaint pas', () => {

@@ -2,6 +2,7 @@
 // § 4 et § 6, défauts 4 et 7) a lu « 2 usées, la première dans 1 pouls » sans savoir si c'étaient les siennes, « s'use dans 0:00 » sans savoir ce qui
 // s'usait, et a cru mort sans danger un bras coupé qui usait encore le sien. Rejouées : presque toutes ses usures de la graine 22, et trois de la graine 21,
 // viennent d'un reste d'Azur coupé de son cœur, non d'elle. Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -33,19 +34,19 @@ const quiTouche = (v, i, org) => { const l = []; for (let b = -1; b <= 1; b++) f
 
 // ses coups du § 4, au tic où il les a lus : [graine, tic, ce que l'écran dit désormais]
 const LUS = [
-  [21, 1489, ['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls']],                 // 2:29, « je n'étais pas sûr que ce soient les miennes »
-  [21, 1580, ['2 cellules d\'Azur s\'usent contre toi, la première tombe dans 1 pouls']],                // 2:38
+  [21, 1489, ['2 cellules à toi s\'usent contre Azur, la première tombe en moins de 6 s']],                 // 2:29, « je n'étais pas sûr que ce soient les miennes »
+  [21, 1580, ['2 cellules d\'Azur s\'usent contre toi, la première tombe en moins de 6 s']],                // 2:38
   // (refondu à la décision 184 (a), cahier du J3, § 0.66 : sa Morsure, posée au tic 1 581, ne prend qu'au tic 1 619 ; forme d'avant, fausse : « mordues par toi »)
-  [21, 1589, ['2 cellules d\'Azur s\'usent contre toi, la première tombe dans 1 pouls']],                 // 2:38, sa Morsure vient d'être posée
-  [21, 3020, ['Ta cellule tombe dans 2 pouls contre un reste d\'Azur']],                               // 5:02
-  [21, 3560, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 2 pouls']],     // 5:56
-  [22, 1530, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', 'Ta cellule tombe dans 1 pouls contre un reste d\'Azur']],
-  [22, 1720, ['Ta cellule tombe dans 1 pouls contre Azur', 'Ta cellule tombe dans 3 pouls contre un reste d\'Azur']],
-  [22, 1740, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls']],     // 2:52 à 2:56, « je croyais ce bras mort sans danger »
-  [22, 1790, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls']],     // 2:59
-  [22, 2670, ['Ta cellule tombe dans 1 pouls contre un reste d\'Azur']],                               // 4:27, « contact avec un filament gris, je crois »
+  [21, 1589, ['2 cellules d\'Azur s\'usent contre toi, la première tombe en moins de 6 s']],                 // 2:38, sa Morsure vient d'être posée
+  [21, 3020, ['Ta cellule tombe en moins de 12 s contre un reste d\'Azur']],                               // 5:02
+  [21, 3560, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe en moins de 12 s']],     // 5:56
+  [22, 1530, ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe en moins de 6 s', 'Ta cellule tombe en moins de 6 s contre un reste d\'Azur']],
+  [22, 1720, ['Ta cellule tombe en moins de 6 s contre Azur', 'Ta cellule tombe en moins de 18 s contre un reste d\'Azur']],
+  [22, 1740, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe en moins de 6 s']],     // 2:52 à 2:56, « je croyais ce bras mort sans danger »
+  [22, 1790, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe en moins de 6 s']],     // 2:59
+  [22, 2670, ['Ta cellule tombe en moins de 6 s contre un reste d\'Azur']],                               // 4:27, « contact avec un filament gris, je crois »
   // (refondu à la décision 184 (a) : posée au tic 2 701, elle ne prend qu'au tic 2 759 ; forme d'avant, fausse : « mordues par toi »)
-  [22, 2750, ['2 cellules d\'Azur s\'usent contre toi, la première tombe dans 1 pouls']],
+  [22, 2750, ['2 cellules d\'Azur s\'usent contre toi, la première tombe en moins de 6 s']],
 ];
 
 test('172 (c) 3 : ses usures rejouées — chaque combat dit à qui est ce qui s\'use et contre quoi, à l\'instant où il l\'a lu', () => {
@@ -100,27 +101,27 @@ const poser = (m, c, o = {}) => placerRessenti(m, c, (x, y) => versEcran(c, x + 
 
 test('172 (c) 3 : les mots — à toi, à elle, des deux côtés, seule ; « mordues » par celle dont la Morsure est posée là, et le court dit la même chose', () => {
   const cas = [
-    [{ contact: PRES }, '2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls'],
-    [{ contact: SIENNES }, '3 cellules d\'Azur s\'usent contre toi, la première tombe dans 2 pouls', '3 d\'Azur s\'usent contre toi : 2 pouls'],
-    [{ contact: [...PRES, ...SIENNES] }, '2 cellules à toi et 3 d\'Azur s\'usent, une à toi tombe dans 1 pouls', '2 à toi, 3 d\'Azur s\'usent : 1 pouls'],
-    [{ contact: [[65, 52, 3], ...SIENNES] }, '1 cellule à toi et 3 d\'Azur s\'usent, une d\'Azur tombe dans 2 pouls', '1 à toi, 3 d\'Azur s\'usent : 2 pouls'],
-    [{ contact: [[66, 52, 2]] }, 'Ta cellule tombe dans 2 pouls contre Azur', 'Ta cellule contre Azur : 2 pouls'],
-    [{ contact: [[67, 52, 2]] }, 'Une cellule d\'Azur tombe dans 2 pouls contre toi', 'Une d\'Azur : 2 pouls'],
+    [{ contact: PRES }, '2 cellules à toi s\'usent contre Azur, la première tombe en moins de 6 s', '2 à toi s\'usent contre Azur : 6 s'],
+    [{ contact: SIENNES }, '3 cellules d\'Azur s\'usent contre toi, la première tombe en moins de 12 s', '3 d\'Azur s\'usent contre toi : 12 s'],
+    [{ contact: [...PRES, ...SIENNES] }, '2 cellules à toi et 3 d\'Azur s\'usent, une à toi tombe en moins de 6 s', '2 à toi, 3 d\'Azur s\'usent : 6 s'],
+    [{ contact: [[65, 52, 3], ...SIENNES] }, '1 cellule à toi et 3 d\'Azur s\'usent, une d\'Azur tombe en moins de 12 s', '1 à toi, 3 d\'Azur s\'usent : 12 s'],
+    [{ contact: [[66, 52, 2]] }, 'Ta cellule tombe en moins de 12 s contre Azur', 'Ta cellule contre Azur : 12 s'],
+    [{ contact: [[67, 52, 2]] }, 'Une cellule d\'Azur tombe en moins de 12 s contre toi', 'Une d\'Azur : 12 s'],
     // une Morsure ne se dit que du côté qu'elle mord : la tienne mord les siennes, la sienne mord les tiennes
-    [{ contact: PRES, ...SIENNE }, '2 cellules à toi mordues par Azur, la première tombe dans 1 pouls', '2 à toi mordues par Azur : 1 pouls'],
-    [{ contact: PRES, ...MIENNE }, '2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls'],
-    [{ contact: SIENNES, ...MIENNE }, '3 cellules d\'Azur mordues par toi, la première tombe dans 2 pouls', '3 d\'Azur mordues par toi : 2 pouls'],
-    [{ contact: SIENNES, ...SIENNE }, '3 cellules d\'Azur s\'usent contre toi, la première tombe dans 2 pouls', '3 d\'Azur s\'usent contre toi : 2 pouls'],
-    [{ contact: [[66, 52, 2]], ...SIENNE }, 'Ta cellule mordue par Azur tombe dans 2 pouls', 'Ta cellule mordue par Azur : 2 pouls'],
-    [{ contact: [[67, 52, 2]], ...MIENNE }, 'Une cellule d\'Azur mordue par toi tombe dans 2 pouls', 'Une d\'Azur mordue : 2 pouls'],
+    [{ contact: PRES, ...SIENNE }, '2 cellules à toi mordues par Azur, la première tombe en moins de 6 s', '2 à toi mordues par Azur : 6 s'],
+    [{ contact: PRES, ...MIENNE }, '2 cellules à toi s\'usent contre Azur, la première tombe en moins de 6 s', '2 à toi s\'usent contre Azur : 6 s'],
+    [{ contact: SIENNES, ...MIENNE }, '3 cellules d\'Azur mordues par toi, la première tombe en moins de 12 s', '3 d\'Azur mordues par toi : 12 s'],
+    [{ contact: SIENNES, ...SIENNE }, '3 cellules d\'Azur s\'usent contre toi, la première tombe en moins de 12 s', '3 d\'Azur s\'usent contre toi : 12 s'],
+    [{ contact: [[66, 52, 2]], ...SIENNE }, 'Ta cellule mordue par Azur tombe en moins de 12 s', 'Ta cellule mordue par Azur : 12 s'],
+    [{ contact: [[67, 52, 2]], ...MIENNE }, 'Une cellule d\'Azur mordue par toi tombe en moins de 12 s', 'Une d\'Azur mordue : 12 s'],
     // contre un reste si plus de cellules grises que de vives touchent ses cellules qui s'usent (refondu à la décision 184 (c) ; forme d'avant : « seulement si rien de vif »)
-    [{ contact: PRES, gris: [[67, 51], [67, 52], [67, 53]] }, '2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', '2 à toi contre un reste d\'Azur : 1 pouls'],
-    [{ contact: PRES, gris: [[67, 51]] }, '2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls'],
-    [{ contact: [[66, 52, 2]], gris: [[67, 51], [67, 52], [67, 53]] }, 'Ta cellule tombe dans 2 pouls contre un reste d\'Azur', 'Ta cellule contre un reste : 2 pouls'],
+    [{ contact: PRES, gris: [[67, 51], [67, 52], [67, 53]] }, '2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe en moins de 6 s', '2 à toi contre un reste d\'Azur : 6 s'],
+    [{ contact: PRES, gris: [[67, 51]] }, '2 cellules à toi s\'usent contre Azur, la première tombe en moins de 6 s', '2 à toi s\'usent contre Azur : 6 s'],
+    [{ contact: [[66, 52, 2]], gris: [[67, 51], [67, 52], [67, 53]] }, 'Ta cellule tombe en moins de 12 s contre un reste d\'Azur', 'Ta cellule contre un reste : 12 s'],
     // deux rivales la touchent : aucune n'est accusée seule
-    [{ contact: PRES, autres: [[67, 51, 3]] }, '2 cellules à toi s\'usent contre tes rivales, la première tombe dans 1 pouls', '2 à toi contre tes rivales : 1 pouls'],
+    [{ contact: PRES, autres: [[67, 51, 3]] }, '2 cellules à toi s\'usent contre tes rivales, la première tombe en moins de 6 s', '2 à toi contre tes rivales : 6 s'],
     // une cellule qui ne touche plus rien de montré : elle tombe, sans adversaire inventé
-    [{ contact: [[58, 52, 2]] }, 'Ta cellule tombe dans 2 pouls', 'Ta cellule : 2 pouls'],
+    [{ contact: [[58, 52, 2]] }, 'Ta cellule tombe en moins de 12 s', 'Ta cellule : 12 s'],
   ];
   for (const [o, long, court] of cas) {
     assert.deepEqual(combatDe(o), [long, court]); conforme(long); conforme(court);
@@ -130,11 +131,11 @@ test('172 (c) 3 : les mots — à toi, à elle, des deux côtés, seule ; « mor
 
 test('172 (c) 3 : à l\'étroit, le combat garde à qui et contre quoi ; sous la lentille Solidité aussi', () => {
   const v = lire({ contact: PRES }), c = cameraDe(v, 300, 640), [e] = poser(modeleDe(v), c).etiquettes.filter(q => q.genre === 'tombe');
-  assert.equal(net(e.texte), '2 à toi s\'usent contre Azur : 1 pouls'); assert.equal(e.alerte, true, 'rouge : à toi');
+  assert.equal(net(e.texte), '2 à toi s\'usent contre Azur : 6 s'); assert.equal(e.alerte, true, 'rouge : à toi');
   const seul = lire({ contact: [[66, 52, 2]], gris: [[67, 51], [67, 52], [67, 53]] }), [q] = poser(modeleDe(seul), cameraDe(seul, 260, 640)).etiquettes.filter(x => x.genre === 'tombe');
-  assert.equal(net(q.texte), 'Ta cellule contre un reste : 2 pouls');
+  assert.equal(net(q.texte), 'Ta cellule contre un reste : 12 s');
   const dits = o => { const w = lire(o); return couchesJ2(w, { lentille: 2 }, cameraDe(w), { solidite: 2 }).solidite.tombe.map(t => net(t.texte)); };
-  assert.deepEqual([dits({ contact: [[66, 52, 2]] }), dits({ contact: [[67, 52, 2]] })], [['Ta cellule tombe dans 2 pouls'], ['Une cellule à elle tombe dans 2 pouls']]);
+  assert.deepEqual([dits({ contact: [[66, 52, 2]] }), dits({ contact: [[67, 52, 2]] })], [['Ta cellule tombe en moins de 12 s'], ['Une cellule à elle tombe en moins de 12 s']]);
 });
 
 const ordre = ({ o = 2, dabord = 0, servie = 1, tenues = 0, sans = 0, seuil = 1, reste = -1 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = tenues; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = seuil; l[16] = reste; return l; };
@@ -186,9 +187,9 @@ test('172 (c) 5 : à sa naissance, un reste se nomme trois pouls même s\'il ne 
   const colle = segment(67, 48, 67, 56);
   assert.deepEqual(a({ tic: 1200, gris: colle }), [COUPE], 'il touche ton corps'); assert.deepEqual(a({ tic: 1210, gris: colle, contact: PRES }), [REST], 'et l\'use');
   // chaque cellule du reste a son terme (champ 21) : il tombe avec la dernière ; une seule qui tient, et rien ne se dit
-  assert.deepEqual(a({ tic: 1300, gris: colle, contact: [...PRES, ...colle.map(([x, y], k) => [x, y, 4 + k % 3])] }), ['Reste d\'Azur : il use encore ce qui le touche, et tombe dans 6 pouls']);
+  assert.deepEqual(a({ tic: 1300, gris: colle, contact: [...PRES, ...colle.map(([x, y], k) => [x, y, 4 + k % 3])] }), ['Reste d\'Azur : il use encore ce qui le touche, et tombe en moins de 36 s']);
   assert.deepEqual(a({ tic: 1400, gris: colle, contact: [...PRES, ...colle.map(([x, y], k) => [x, y, k === 4 ? 255 : 5])] }), [REST]);
-  for (const t of [REST, 'Reste d\'Azur : il use encore ce qui le touche, et tombe dans 6 pouls']) conforme(t);
+  for (const t of [REST, 'Reste d\'Azur : il use encore ce qui le touche, et tombe en moins de 36 s']) conforme(t);
 });
 
 test('172 (c) 5 : le nom reste au même reste tant qu\'il te touche, même si un autre te touche davantage', () => {

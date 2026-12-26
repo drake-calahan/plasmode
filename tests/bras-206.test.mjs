@@ -37,15 +37,15 @@ test('206 b, 1 : un bras qui avance, ou qui attend sans cause connue, n\'a pas d
 test('206 b, 3 et 4 : un bras qui se perd est orange, son anneau se vide et ses secondes s\'écrivent ; les autres n\'ont pas de temps', () => {
   // (décision 208 b, 1) forme d'avant : « 28 s » et « 14 s » nus dès le début du compte, l'anneau plein à ce moment-là
   const lire = dans => { const q = page([[1, 60, 40, 'rivale', { dans }]]), [o] = bras(q); assert.equal(o.couleur, ORANGE); return [q.N.mots.map(net), q.N.traits.filter(t => t.couleur === ORANGE && t.tirets.length === 2 && t.tirets[1] > 40).map(t => Math.round(100 * t.tirets[0] / t.tirets[1]))]; };
-  assert.deepEqual([100, 52, 14, 4].map(lire), [[['s\'éteint : 10 s'], [100]], [['s\'éteint : 5 s'], [52]], [['s\'éteint : 1 s'], [14]], [['s\'éteint : 1 s'], [4]]]);
+  assert.deepEqual([100, 52, 14, 4].map(lire), [[['Appel s\'éteint : 10 s'], [100]], [['Appel s\'éteint : 5 s'], [52]], [['Appel s\'éteint : 1 s'], [14]], [['Appel s\'éteint : 1 s'], [4]]]);
   const calme = page([[1, 60, 40, 'rivale']]); assert.deepEqual(calme.N.mots, []); assert.equal(calme.N.traits.filter(t => t.tirets.length === 2).length, 0);
-  const [m] = bras(page([[1, 60, 50, null, MORSURE]])); assert.equal(m.nom, 'machoires', 'ta Morsure qui s\'éteint'); assert.equal(net(m.texte), 's\'éteint : 9 s');
+  const [m] = bras(page([[1, 60, 50, null, MORSURE]])); assert.equal(m.nom, 'machoires', 'ta Morsure qui s\'éteint'); assert.equal(net(m.texte), 'Morsure s\'éteint : 9 s');
 });
 test('206 b, 3 et 208 b, 1 : l\'anneau est plein quand le compte commence à s\'écrire, dix secondes avant la fin, puis se vide avec lui (la trame)', () => {
   const ordre = (sans, reste) => { const t = new Array(OR_LARGEUR).fill(0); t[OR_ORDRE] = 1; t[OR_SERVIE] = 1; t[OR_SANS_PROGRES] = sans; t[OR_RESTE] = reste; return t; };
   const lireOrdre = (sans, reste) => { const q = pageDe(vue([[1, 60, 40]], { s1: { ordres: [ordre(sans, reste)] } })), [o] = bras(q); return o === undefined ? null : [o.nom, net(o.texte), Math.round(100 * o.part)]; };
   // (208 b, 1) formes d'avant : ['barre', '15 s', 100] à 150, ['goutte', '7 s', 50] à 225
-  assert.equal(lireOrdre(149, 151), null); assert.deepEqual(lireOrdre(150, 150), ['barre', '', -100]); assert.deepEqual(lireOrdre(200, 100), ['goutte', 's\'éteint : 10 s', 100]); assert.deepEqual(lireOrdre(225, 75), ['goutte', 's\'éteint : 7 s', 75], 'dix secondes sans avancer : c\'est du sucre');
+  assert.equal(lireOrdre(149, 151), null); assert.deepEqual(lireOrdre(150, 150), ['barre', '', -100]); assert.deepEqual(lireOrdre(200, 100), ['goutte', 'Appel s\'éteint : 10 s', 100]); assert.deepEqual(lireOrdre(225, 75), ['goutte', 'Appel s\'éteint : 7 s', 75], 'dix secondes sans avancer : c\'est du sucre');
 });
 test('206 b, 3 : trois signes au plus à moins de six cases d\'un contact : la coupe d\'Azur, puis le bras qui se perd, puis ce que fait ton bras ; l\'autre se dit à la souris', () => {
   assert.equal(SIGNES_MAX, 3); assert.equal(PRES_SIGNE, 6);

@@ -7,8 +7,6 @@ import { JOUEUR, SO_LIGNES } from './lecteur-trame.js';
  * trait ; et de la boîte à la cellule du contact la plus proche, au moins. Pour prendre une place, puis pour la garder : le contact bouge de case en case, elle non.
  */
 export const PRENDRE = Object.freeze({ loin: 8, corps: 2, bout: 1.5, contact: 1.4 }), GARDER = Object.freeze({ loin: 11, corps: 5, bout: 3.5, contact: 0.8 });
-/** (Cases) Un corps que le trait ne fait qu'effleurer, par un coin, ne se voit pas derrière elle. */
-const EFFLEURE = 0.3;
 const PORTEE = 14;
 
 /** Les écarts où la chercher, en cases, du plus près au plus loin. */
@@ -26,7 +24,7 @@ export function duCoteGagnant(vue, x, y, toi, u, w, demi, jusqu) {
   let X = Math.floor(u), Y = Math.floor(w), s = 0, sx = tx * (px > 0 ? X + 1 - u : u - X), sy = ty * (py > 0 ? Y + 1 - w : w - Y), vu = false;
   while (s < d) {
     const o = X < 0 || Y < 0 || X >= vue.W || Y >= vue.H || vue.revele[Y * vue.W + X] !== 1 ? 0 : vue.proprio[Y * vue.W + X];
-    if (o === JOUEUR || (o > JOUEUR && o <= SO_LIGNES)) { if ((o === JOUEUR) === toi) { if (!vu && s > demi + jusqu.corps) return false; vu = vu || Math.min(sx, sy) - s >= EFFLEURE; } else if (d - s > jusqu.bout) return false; }
+    if (o === JOUEUR || (o > JOUEUR && o <= SO_LIGNES)) { if ((o === JOUEUR) === toi) { if (!vu && s > demi + jusqu.corps) return false; vu = true; } else if (d - s > jusqu.bout) return false; }
     if (sx < sy) { s = sx; sx += tx; X += px; } else { s = sy; sy += ty; Y += py; }
   }
   return vu;

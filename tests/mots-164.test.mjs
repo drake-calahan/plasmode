@@ -6,6 +6,7 @@
 // 3. La feuille d'une annonce d'Azur écrivait « Pourquoi » suivi de rien : elle dit la parade du moment. Ce qui pare vraiment, et ce qui ne
 //    pare pas, se mesure : tools/sondes/parades-164.mjs.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-164.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -23,7 +24,7 @@ function monde({ annonce = null, libres = 1, tic = 300 } = {}) {
   if (annonce) [2, annonce[0], annonce[1], annonce[2], 1, tic + annonce[3]].forEach((x, k) => { v.intentionsAutres[k] = x; });
   return v;
 }
-const G = F.GENRES_INTENTION, USEES = '1 cellule à toi et 3 d\'Azur s\'usent, une à toi tombe dans 3 pouls', COURT = '1 à toi, 3 d\'Azur s\'usent : 3 pouls';   // (refondu à la décision 172 (c), point 3 ; formes d'avant : « 4 cellules usées au contact, dont 1 à toi, la première tombe dans 3 pouls », « 4 usées, la première dans 3 pouls »)
+const G = F.GENRES_INTENTION, USEES = '1 cellule à toi et 3 d\'Azur s\'usent, une à toi tombe en moins de 18 s', COURT = '1 à toi, 3 d\'Azur s\'usent : 18 s';   // (refondu à la décision 172 (c), point 3 ; formes d'avant : « 4 cellules usées au contact, dont 1 à toi, la première tombe dans 3 pouls », « 4 usées, la première dans 3 pouls »)
 const combat = (x, y, r = 1) => m => { m.tombes.push({ x, y, texte: USEES, court: COURT, soi: true, n: 3, x0: x - r, y0: y - r, x1: x + r, y1: y + r }); };
 const recouvre = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
 

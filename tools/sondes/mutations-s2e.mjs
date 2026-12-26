@@ -106,14 +106,14 @@ const MUTATIONS = [
   ['V7', 'sans place libre, un mot couvre la flèche plutôt qu\'un flocon', RE, '(rang === 1 && coupeUne(o, EVITES, K.nTrajet)) || ', '', captures],
   // D : les trois mots de la décision 181 (a, b, c)
   ['D1', '« a faim » se dit de tout cœur en route', LE, '(affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS)', 'TEXTE_FAIM_VERS', mots],
-  ['D2', 'avant son premier pas aussi', RE, 'etiquetteDepart(m, affame)', 'etiquetteDepart(m)', mots],
+  ['D2', 'avant son premier pas aussi', RE, 'etiquetteDepart(s, affame)', 'etiquetteDepart(s)', mots],
   ['D3', 'au téléphone aussi', LE, 'affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;', 'COEUR_FAIM_COURT;', mots],
   ['D4', 'la première faim annonce un départ qui n\'a pas lieu', VE, '    if (C[c + CO_FAIM] < 2) return null;\n', '', mots],
   ['D5', 'la deuxième se tait aussi', VE, 'if (C[c + CO_FAIM] < 2) return null;', 'if (C[c + CO_FAIM] < 3) return null;', mots],
   ['D6', 'une dépense garde son signe dans l\'aperçu', EV, 'depense: k === 1 || k === 2', 'depense: false', mots],
   ['D7', 'une dépense qui baisse se dit « de plus »', EV, 't.x > 0 ? \'moins\' : \'plus\'', 't.x > 0 ? \'plus\' : \'moins\'', mots],
   ['D8', 'les Pertes gardent leur signe', EV, 'depense: k === 1 || k === 2', 'depense: k === 1', mots],
-  ['D9', 'à l\'étroit, le départ n\'a pas de mot plus court', RE, 'court: affame ? null : departCourt(m)', 'court: null', mots],
+  ['D9', 'à l\'étroit, le départ n\'a pas de mot plus court', RE, 'court: affame ? null : departCourt(s)', 'court: null', mots],
   ['D10', '« effet : Entretien : »', EV, 'l.length > 0 && l[0].depense ? \'\' : \'effet : \'', '\'effet : \'', mots],
   // E : la décision 184, ce que la contre-épreuve a trouvé (docs/v2/s1/contre-s1-2e.md) ; E18 à E23 : ses sabotages X1, X12, X13, X15, X17 et X19, qui survivaient
   ['E1', 'une Morsure posée mord toute cellule qui te touche, son bras ou non', RE, 'if ((vue.porteeLame[j] & PL_BRAS) !== 0) face.mord = true;', 'face.mord = true;', causes],

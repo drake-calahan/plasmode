@@ -714,6 +714,15 @@ export function lieuSeparation(vue) {
   }
   return bord >= 0 ? bord : celluleDeliee(vue);
 }
+/** (208 b, 5) L'organisme dont une cellule vue ferme, à un coin de la cellule i, un pas en diagonale vers une autre des tiennes ; 0, aucun. */
+export function fermeur(vue, i) {
+  const W = vue.W, P = vue.proprio, x = i % W, y = (i - x) / W;
+  for (let dy = -1; dy <= 1; dy += 2) for (let dx = -1; dx <= 1; dx += 2) {
+    const u = x + dx, v = y + dy; if (u < 0 || v < 0 || u >= W || v >= vue.H || P[v * W + u] !== JOUEUR) continue;
+    for (const j of [y * W + u, v * W + x]) if (P[j] > JOUEUR && P[j] !== PROPRIO_MUR && vue.revele[j] === 1) return P[j];
+  }
+  return 0;
+}
 
 /**
  * (Lot U1e du J3, décision 138 c) Une cellule d'une part déliée du joueur : une cellule du joueur qu'aucun corps d'un cœur
@@ -1173,6 +1182,8 @@ export function departDuCoeur(vue, r) {
   for (let l = 0; T !== undefined && l < EC_LIGNES; l++) { const b = l * EC_LARGEUR; if (T[b + EC_GENRE] === GENRES_ECHEANCE.faim && T[b + EC_X] === C[c + CO_X] && T[b + EC_Y] === C[c + CO_Y]) return T[b + EC_EFFET] < 0 ? -1 : Math.max(0, T[b + EC_EFFET] - vue.tic); }
   return -1;
 }
+/** Le même départ, en secondes (208 b, 5 : le même chiffre à son signe, à sa feuille et au carnet) ; undefined sans date. */
+export const departEnSecondes = (vue, r) => { const t = departDuCoeur(vue, r); return t < 0 ? undefined : Math.max(1, Math.ceil(t / 10)); };
 /**
  * (décisions 155 c, 157 e) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en
  * place et ton corps perd ; sinon les pouls avant son premier pas (0 : il marche, sa cible est au champ 11) ; null, rien à

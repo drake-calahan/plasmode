@@ -1,4 +1,5 @@
 // Décision 204 du J3 : la sonde de la carte (tools/sondes/carte-204.mjs) compte bien ce qu'elle dit : la zone de contact, ce qu'un texte en couvre, ce qui passe près d'elle, le genre d'une phrase.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cellulesDeContact, zoneDeContact, partCouverte, presDuContact, genreDe, sujetsDe, resumer } from '../tools/sondes/carte-204.mjs';
@@ -24,7 +25,7 @@ test('près du contact : la boîte passe à moins de six cases du centre d\'une 
 });
 test('le genre et le sujet d\'une phrase d\'aujourd\'hui', () => {
   for (const [module, texte, genre] of [['usure', '2 · il attend du sucre', 'bras.attend'], ['usure', "Ton Appel s'éteint dans 0:34 : ce bras est coupé de ton cœur", 'bras.coupe'], ['usure', "3 cellules sur 8 · Azur lui barre le passage", 'bras.barre'], ['service', '3 cellules sur 8', 'bras.avance'], ['service', '2', 'chiffre'], ['service', "d'abord", 'bras.dabord'],
-    ['tombe', "Ta cellule tombe dans 2 pouls contre Azur", 'combat.soi'], ['tombe', "3 cellules à toi et 1 d'Azur s'usent, une d'Azur tombe dans 1 pouls", 'combat.soi'], ['tombe', "Une cellule d'Azur tombe dans 3 pouls contre toi", 'combat.elle'], ['reste', "Reste d'Azur : coupé de son cœur", 'reste']]) assert.equal(genreDe(module, texte), genre, texte);
+    ['tombe', "Ta cellule tombe en moins de 12 s contre Azur", 'combat.soi'], ['tombe', "3 cellules à toi et 1 d'Azur s'usent, une d'Azur tombe en moins de 6 s", 'combat.soi'], ['tombe', "Une cellule d'Azur tombe en moins de 18 s contre toi", 'combat.elle'], ['reste', "Reste d'Azur : coupé de son cœur", 'reste']]) assert.equal(genreDe(module, texte), genre, texte);
   assert.deepEqual(sujetsDe("Ton Appel vers la droite n'avance plus : il attend du sucre."), ['attente']);
 });
 test('le résumé réunit les parties et tient les deux critères', () => {

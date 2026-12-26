@@ -5,6 +5,7 @@
 // sans le moyen (« 6 s de suite ») ; la faim lue du reste et non du champ ; le compte tu pendant qu'on presse son cœur ; « vient manger
 // ici » sur un Appel sans faim, sans flocon ou d'une autre rivale ; « affame » dit d'une coupe qui laisse un chemin, un voisin caché ou un
 // flocon sous le cœur ; « parée » d'une annonce dans l'ombre, ou plus de 3 s ; « mordues » hors d'une Morsure ; un flocon compté deux fois.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -186,9 +187,9 @@ test('162 (g) : perdue au temps sans qu\'Azur ait eu faim une seconde, la carte 
 test('162 (g) : hors d\'une Morsure, un combat dit que tes cellules s\'usent ; « mordues par Azur », dans le bras d\'une Morsure posée par elle, et d\'elle seule', () => {
   const pres = [[61, 52, 1], [62, 52, 2]], contact = (x, y) => pres.find(c => c[0] === x && c[1] === y)?.[2] ?? 0;
   const texte = (o = {}) => { const { j2 = {}, ...reste } = o, r = creerRessenti(); r.trame(lire({ etrangers: [...CORPS_AZUR, [63, 52, AZUR]], ...reste, j2: { contact, ...j2 } })); return r.modele.tombes.map(t => [t.texte, t.court]); };
-  const USEES = [['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', '2 à toi s\'usent contre Azur : 1 pouls']];
+  const USEES = [['2 cellules à toi s\'usent contre Azur, la première tombe en moins de 6 s', '2 à toi s\'usent contre Azur : 6 s']];
   assert.deepEqual(texte(), USEES);
-  const MORDUES = [['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls', '2 à toi mordues par Azur : 1 pouls']];
+  const MORDUES = [['2 cellules à toi mordues par Azur, la première tombe en moins de 6 s', '2 à toi mordues par Azur : 6 s']];
   // refondu à la décision 184 (a), cahier du J3, § 0.66 : une Morsure mord à la fin d'un pouls, dans son bras. Forme d'avant : au milieu d'un pouls (tic 300), une
   // Morsure posée à 6 cellules, en (60, 50) hors de ton corps, disait déjà « mordues » ; c'était faux 42 fois sur 64 (docs/v2/s1/contre-s1-2e.md, défaut 1)
   const FIN = 299, mord = (x, y, fin = -1) => ({ j2: { intentionsAutres: [[AZUR, G.morsure, x, y, 1, fin]] } });

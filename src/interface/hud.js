@@ -65,10 +65,10 @@ import { vivresAuPanneau, vifAuPortrait } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, SENS_TRESOR } from './textes/gain.js';
-import { DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
+import { DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
-import { contactDe, marcheDuCoeur, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
+import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { vientMangerLa } from './annonces.js';
@@ -501,7 +501,7 @@ const ATTENTE = tableEntiers(k => attentePouls(59 - 10 * k), 6);
 const DELIE = memoire((n, x) => delie(n, x)), DELIE_PORTRAIT = memoire((n, x) => deliePortrait(n, x));
 // (décision 194 a) `sens` : ce que fait le Trésor (SENS_TRESOR de textes/gain.js), 0 : ne rien en dire ; au portrait, sans le mot, comme avant
 const TRESOR = memoire((t, plafond, sens) => ligneTresor(tresor(t, plafond), sens, true));
-const DECOMPTE = tableEntiers(k => (k === 0 ? decompteVerrou(0) : decompteVerrou(10 * k)), 6), ANNONCE = decompteVerrou(60);
+const DECOMPTE = tableEntiers(k => decompteVerrou(10 * k), 6), ANNONCE = decompteVerrou(60);
 // (décision 160 f) le même quand ce jeton porte déjà un Appel ([Remplacer]) : il ne se libère pas, il se pose
 const DECOMPTE_POSE = tableEntiers(k => decomptePose(10 * k), 6), ANNONCE_POSE = decomptePose(60);
 const OBJECTIF = memoire((progres, cible) => objectifAbrege({ progres, cible, resteTics: 0 })[0]);
@@ -799,16 +799,16 @@ export function boutonsCoin(notions) {
 /**
  * (J2, § 5.3) Le panneau Pouls : `{ rangees: [{ parametre, verrou, crans: [{ valeur, texte, courant }] }] }`, une rangée par
  * réglage ouvert (Cran, Curiosité, Garde), chaque cran avec son aperçu chiffré du champ 29 ; le cran en cours marqué ; le
- * verrou de réglage en pouls (null sans verrou). (Sprint S1, lot S1-1d, § 3.3 point 10) `reglages` : les réglages choisis que la
+ * verrou de réglage en secondes (null sans verrou). (Sprint S1, lot S1-1d, § 3.3 point 10) `reglages` : les réglages choisis que la
  * trame n'a pas encore pris (controle.etat().reglages, { paramètre: valeur }) : le cran choisi est « en cours » à l'image
- * qui suit le clic, « au prochain pouls » ; puis, sous le verrou, « verrouillé · 4 pouls ». `etat` d'une rangée : les mêmes
+ * qui suit le clic, « au prochain pouls » ; puis, sous le verrou, « verrouillé · 24 s ». `etat` d'une rangée : les mêmes
  * mots sur une ligne, pour le portrait (contre-s1-1d.md, D2). `court` d'un cran : ses chiffres sur une ligne, quand le mot du
  * réglage prend la dernière. `verrous` : la fin du verrou de chaque réglage, que le contrôle suit (controle.etat().verrous) ; sans
  * lui, la fin la plus lointaine des trois, la seule que la trame porte (contre-s1-1d.md, m2).
  */
 export function panneauPouls(vue, notions, reglages = null, verrous = null) {
   const T = vue.tableauBord, n = Array.isArray(notions) ? notions : [], rangees = [];
-  const verrouDe = p => { const fin = verrous ? verrous[p] : T[TB_VERROU]; return fin > vue.tic ? verrouPouls(Math.max(1, Math.round((fin - vue.tic) / 60))) : null; };
+  const verrouDe = p => { const fin = verrous ? verrous[p] : T[TB_VERROU]; return fin > vue.tic ? verrouille(Math.max(1, Math.ceil((fin - vue.tic) / 10))) : null; };
   const proche = (valeurs, v) => { let k = 0; for (let i = 1; i < valeurs.length; i++) if (Math.abs(valeurs[i] - v) < Math.abs(valeurs[k] - v)) k = i; return k; };
   // le cran tenu : le choix en attente, sinon celui de la trame ; et ce que dit sa troisième ligne
   const tenu = (p, v) => { const x = reglages ? reglages[p] : undefined, k = x === undefined ? -1 : RANGEES[p].indexOf(x); return k >= 0 ? k : proche(RANGEES[p], v); };
@@ -1354,7 +1354,7 @@ export function feuilleDe(vue, feuille, options = null) {
     case 'coeur': {
       const C = vue.coeurs, b = (feuille.rang | 0) * CO_LARGEUR;
       if (!(feuille.rang >= 0 && feuille.rang < CO_LIGNES) || C[b + CO_X] < 0) return null;
-      return forme(feuilleCoeur({ tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM], surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, feuille.rang | 0), ordre: ordreDuCoeur(vue, feuille.rang | 0), libres: vue.jetons[JE_LIBRES] }));
+      return forme(feuilleCoeur({ tresor: C[b + CO_TRESOR], plafond: C[b + CO_PLAFOND], repu: (C[b + CO_REPU] & 1) === 1, faim: C[b + CO_FAIM], surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, feuille.rang | 0), ordre: ordreDuCoeur(vue, feuille.rang | 0), libres: vue.jetons[JE_LIBRES], secondes: departEnSecondes(vue, feuille.rang | 0) }));
     }
     case 'structure': {
       const r = ligneStructure(vue, feuille.numero, feuille.t);
@@ -2303,8 +2303,8 @@ function signatureCoeur(vue, rang, sig) {
   if (!(rang >= 0 && rang < CO_LIGNES) || C[b + CO_X] < 0) { sig[0] = 0; return 1; }
   sig[0] = 1; sig[1] = Math.round(C[b + CO_TRESOR]) | 0; sig[2] = Math.round(C[b + CO_PLAFOND]) | 0; sig[3] = C[b + CO_REPU] & 1;
   const m = marcheDuCoeur(vue, rang); sig[4] = C[b + CO_FAIM] >= 3 && !(rnd(vue.bilan[BI_SURPLUS]) > 0) ? 1 : 0; sig[5] = rnd(vue.bilan[BI_SURPLUS]) | 0;
-  sig[6] = m === null ? -3 : m; sig[7] = ordreDuCoeur(vue, rang); sig[8] = vue.jetons[JE_LIBRES] > 0 ? 1 : 0;
-  return 9;
+  sig[6] = m === null ? -3 : m; sig[7] = ordreDuCoeur(vue, rang); sig[8] = vue.jetons[JE_LIBRES] > 0 ? 1 : 0; sig[9] = m > 0 ? departEnSecondes(vue, rang) ?? 6 * m : 0;
+  return 10;
 }
 function signatureFeuille(vue, f, sig, gain) {
   switch (f.genre) {
@@ -2614,14 +2614,14 @@ function feuilleGardee(c, vue, f, gain) {
   // la feuille du cœur (celle qu'on garde ouverte en jouant) : ses deux lignes gardées par leurs valeurs, dans un objet repris
   if (f.genre === 'coeur' && sig[0] === 1) {
     const o = c.coeur;
-    o.vu[0] = VU_COEUR(sig[1], sig[2], sig[3], sig[4]); o.pourquoi = POURQUOI_COEUR(sig[5], sig[6], sig[7], sig[1], sig[8]);
+    o.vu[0] = VU_COEUR(sig[1], sig[2], sig[3], sig[4]); o.pourquoi = POURQUOI_COEUR(sig[5], sig[6], sig[7], sig[1], sig[8], sig[9]);
     return (c.valeur = o);
   }
   return (c.valeur = feuilleDe(vue, f, { gain }));
 }
 const VU_COEUR = memoire((tresor, plafond, repu, affame) => feuilleCoeur({ tresor, plafond, repu: repu === 1, faim: affame === 1 ? 3 : 0 }).vu);
 // (décision 155 c) marche : −3 sans faim à dire, sinon celle de marcheDuCoeur ; la liste des lignes, gardée par ses valeurs
-const POURQUOI_COEUR = memoire((surplus, marche, ordre, tresor, libres) => [feuilleCoeur({ tresor, surplus, marche: marche === -3 ? null : marche, ordre, libres }).pourquoi].flat());   // ordre : ses pas (186 b) ; tresor, libres : ce que dit phraseFaim (199 a)
+const POURQUOI_COEUR = memoire((surplus, marche, ordre, tresor, libres, secondes) => [feuilleCoeur({ tresor, surplus, marche: marche === -3 ? null : marche, ordre, libres, secondes }).pourquoi].flat());   // ordre : ses pas (186 b) ; tresor, libres : ce que dit phraseFaim (199 a)
 // la question, relue à chaque trame dans ses objets repris (questionDans)
 function questionGardee(c, vue, q, attendus) {
   if (!q) return null;

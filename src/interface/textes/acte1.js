@@ -255,8 +255,8 @@ export const resteRelie = tics => `Reste relié : ${duree(tics)}`;
 export const relieLe = tics => `Relie-le : ${duree(tics)}`;
 // ---------------------------------------------------------------- la lentille Solidité et la carte (§ 5.2, § 5.7)
 
-/** « Ta cellule tombe dans 3 pouls » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N (`soi` : à toi ; décision 172 c, point 3 ; avant : « tombe dans 3 pouls »). */
-export const tombeDans = (n, soi = true) => `${soi ? 'Ta cellule' : 'Une cellule à elle'} tombe dans ${Math.round(n)} pouls`;
+/** « Ta cellule tombe en moins de 18 s » : l'étiquette d'un front qui perd, sur sa cellule de plus petit N, des pouls au plus (`soi` : à toi ; décision 172 c, point 3). */
+export const tombeDans = (n, soi = true) => `${soi ? 'Ta cellule' : 'Une cellule à elle'} tombe en moins de ${6 * Math.round(n)} s`;
 /** « Fragilité 0,42 », en haut de la lentille Solidité complète. */
 export const fragiliteDe = f => `Fragilité ${virgule(f, 2)}`;
 /** Le décompte d'une épingle télégraphiée d'une rivale : « dans 10 s ». */
@@ -314,7 +314,7 @@ export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee =
   // (décision 168 d) sa faim d'abord : c'est elle qui dit où elle va
   const force = [...(faim ? [ligneFaimRivale(nom)] : []), ...(contact === undefined ? [] : [contact === null ? sansContact(nom) : ligneForce(contact.pression, contact.tenue)])];
   // U (l'utilité de l'action, champ 25) n'a pas de terme au lexique : elle ouvre sa ligne (rapport du lot I, au directeur)
-  const chiffres = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`, `U ${virgule(U)} · prix ${virgule(prix)}`];
+  const chiffres = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S en 60 s', `Elle prépare : ${nomAction(genre)}`, `U ${virgule(U)} · prix ${virgule(prix)}`];
   if (!u1) return { vu, pourquoi: [...force, ...chiffres] };
   let p = -1;
   for (let k = 0; k < TEMPERAMENTS.length; k++) if ((pulsions[k] ?? 0) > 0 && (p < 0 || pulsions[k] > pulsions[p])) p = k;
@@ -563,7 +563,7 @@ export const LIGNES_ACTE_I = gele([
   // grandeur `scalpel` lue dans la trame. Avant, « Le scalpel prendra ce pont à la fin de la ronde. Un second chemin le
   // double. »)
   ligne('detour.annonce.conseil', 'conseil', g => `Dans ${duree(g.scalpel)}, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.`, { structures: [TYPES_STRUCTURE.pont], grandeurs: ['scalpel'] }),
-  ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 3 pouls ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
+  ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 18 s ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
   // (lot U1b, U1-6 ; décision 125 c, audit D9 : le bouton nommé paraît avec la feuille de l'épingle. Avant, « Ton cœur est
   // repu : il ne tire plus. Touche une épingle, puis [Poussée] : 40 S partent vers elle. »)
   // (lot U1e, décision 138 c : l'épingle dite. Avant, « Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et
@@ -610,7 +610,7 @@ export const LIGNES_ACTE_I = gele([
   // (décision 68 c du J3 ; avant, « Curiosité : tu vois plus loin, et lui te voit mieux. Bouton Pouls. »)
   ligne('lampe.debut', 'conseil', 'Curiosité 1 : ton corps suit l\'odeur des flocons. À 2, il explore partout. Bouton Pouls.'),
   ligne('lampe.annonce.aparte', 'aparte', 'Je règle la lampe sur le grain riche.'),
-  ligne('lampe.annonce.conseil', 'conseil', "La lampe s'allumera sur le grain marqué : elle y brûle tout sauf les cœurs pendant 12 pouls, puis y laisse une cicatrice 10 pouls."),
+  ligne('lampe.annonce.conseil', 'conseil', "La lampe s'allumera sur le grain marqué : elle y brûle tout sauf les cœurs pendant 72 s, puis y laisse une cicatrice 60 s."),
   ligne('lampe.intervention', 'aparte', 'La lampe chauffe le grain. Tout ce qui y pousse brûle.'),
   ligne('lampe.finLampe', 'conseil', 'Garde Faible : ton cœur garde moins, tes pointes reçoivent plus. Bouton Pouls.'),
   // (décision 68 c du J3 ; avant, « Elle a atteint le grain d'en face. »)

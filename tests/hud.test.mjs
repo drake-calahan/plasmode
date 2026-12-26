@@ -3,6 +3,7 @@
 // et de fin avec la planche datée. Sous Node : la mise en page et le modèle (ce que chaque place montre, tiré de la
 // trame, de l'état du contrôle et du carnet), puis le DOM sur un document factice (textes posés, boutons branchés). Le
 // rendu à l'œil est vu au banc par le lot C.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -89,8 +90,8 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   // avant la fin du premier pouls (tic 59), la trame porte un bilan tout nul : pas d'addition « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   // (banc, ctr-d-02-depart), mais l'attente du premier pouls et son décompte
   const zero = { S: { revenu: 0, entretien: 0, pertes: 0, echanges: 0, surplus: 0, arrondi: 0, ecart: 0 } };
-  assert.equal(bandeau(vueDe({ ...base, tic: 17, bilan: zero }), 0).addition, 'Premier pouls dans 0:05');
-  assert.equal(bandeau(vueDe({ ...base, tic: 0, bilan: zero }), 0, { portrait: true }).addition, 'Premier pouls dans 0:06');
+  assert.equal(bandeau(vueDe({ ...base, tic: 17, bilan: zero }), 0).addition, 'Premier pouls dans 5 s');
+  assert.equal(bandeau(vueDe({ ...base, tic: 0, bilan: zero }), 0, { portrait: true }).addition, 'Premier pouls dans 6 s');
   // après le premier pouls, une addition nulle s'écrit telle quelle
   assert.equal(bandeau(vueDe({ ...base, tic: 130, bilan: zero }), 0).addition, '± 0 ± 0 ± 0 ± 0 = ± 0');
   // le jeton levé : verrouillé 1 pouls, le bandeau montre son décompte
@@ -98,8 +99,8 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   b = bandeau(vueDe(verrou), 0);
   assert.deepEqual(b.jetons, ['pris', 'verrou']);
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' », ici et plus bas)
-  assert.equal(b.decompte, 'Appel libre dans 1 pouls');
-  assert.equal(bandeau(vueDe({ ...verrou, tic: 335 }), 0).decompte, 'Appel libre dans 0:03');
+  assert.equal(b.decompte, 'Appel libre dans 6 s');
+  assert.equal(bandeau(vueDe({ ...verrou, tic: 335 }), 0).decompte, 'Appel libre dans 3 s');
   // Cœur repu et la ligne Délié : en alternance toutes les 3 s quand ils existent tous deux
   const deux = { ...base, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }], delie: { n: 2, x: 14 } };
   assert.equal(ALTERNANCE, 3);
@@ -185,7 +186,7 @@ test('B2 : « Remplacer quelle épingle ? » — l\'annonce du verrou et les ép
   const v = vueDe({ tic: 300, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 68, y: 52, t0: 50 }], jetons: { libres: 0 } });
   assert.deepEqual(questionDe(v, { x: 80, y: 40, typeAppel: 'etendue' }), {
     // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
-    texte: 'Remplacer quelle épingle ?', annonce: 'Un Appel se libère dans 1 pouls',
+    texte: 'Remplacer quelle épingle ?', annonce: 'Un Appel se libère dans 6 s',
     epingles: [{ numero: 5, rang: 1, texte: 'Cible 1 : flocon de classe moyenne · âge 0:25' }, { numero: 3, rang: 2, texte: 'Cible 2 : sol · âge 0:20' }] });
   // chaque choix porte le rang que la surcouche écrit près de son épingle sur la carte (banc, ctr-d-07-question)
   assert.equal(questionDe(v, null), null);
@@ -363,7 +364,7 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
   assert.equal(role(q, 'texte').textContent, 'Remplacer quelle épingle\u00a0?');
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
-  assert.equal(role(q, 'annonce').textContent, 'Un Appel se libère dans 1 pouls');
+  assert.equal(role(q, 'annonce').textContent, 'Un Appel se libère dans 6 s');
   const choix = chercher(q, e => e.getAttribute('data-epingle') !== null);
   assert.deepEqual(choix.map(e => e.getAttribute('data-epingle')), ['3', '5']);
   choix[1].declencher('click');

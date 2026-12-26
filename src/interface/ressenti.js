@@ -14,7 +14,7 @@ import {
   BI_SURPLUS, JE_LIBRES, PL_BRAS,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
-import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
+import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { creerFils } from './fil-coupe.js';
@@ -24,7 +24,7 @@ import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/e
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
-  suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
+  suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, passageFerme, lignePassage, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
   COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ligneParee, ODEUR_SUIVIE, LIGNE_ODEUR, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE,
 } from './textes/ressenti.js';
 import { creerGain } from './gain.js';
@@ -160,8 +160,8 @@ export function creerRessenti() {
     if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) {   // (190 e, 205 e) une part de moins de cinq cellules ne coupe rien. Forme d'avant : une croix pour une cellule
       const i = lieuSeparation(vue);
       if (i >= 0) {
-        modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: PASSAGE_FERME, dit: LIGNE_PASSAGE, t0: t, soi: true });
-        if (!(t - (silences.get('passage') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('passage', t); annonces.push({ cle: 'rupture.passage', texte: LIGNE_PASSAGE }); }
+        const org = fermeur(vue, i), souche = org > 0 ? soucheDe(vue, org) : 0, dit = lignePassage(souche); modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: passageFerme(souche), dit, t0: t, soi: true });
+        if (!(t - (silences.get('passage') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('passage', t); annonces.push({ cle: 'rupture.passage', texte: dit }); }
       }
     }
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
@@ -445,10 +445,10 @@ export function creerRessenti() {
       if (C[b + CO_X] >= 0 && (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0) { L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: SECOND_COEUR, court: null }); continue; }
       const m = C[b + CO_X] < 0 || (C[b + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r);
       if (m === null) continue;
-      if (m > 0) { const affame = aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]); L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: etiquetteDepart(m, affame), court: affame ? null : departCourt(m) }); }
+      if (m > 0) { const affame = aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), s = departEnSecondes(vue, r) ?? 6 * m; L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: etiquetteDepart(s, affame), court: affame ? null : departCourt(s) }); }
       // au carnet, une fois par minute au plus : la cause et le remède, ou la cause, le délai et la destination un pouls avant le pas
       // (décision 199 a, 3) la phrase d'un cœur en place dit ton gain de ce pouls : `tient` la relit, et le carnet la tait quand il a changé (avecAnnonces). Forme d'avant : elle attendait son tour, et se lisait à + 3 S
-      const dite = m === 1 || m === -1 ? phraseFaim(m, { gain: rnd(vue.bilan[BI_SURPLUS]), affame: aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), libres: vue.jetons[JE_LIBRES] }) : null; if (m === -1) enPlace = dite;
+      const dite = m === 1 || m === -1 ? phraseFaim(m, { gain: rnd(vue.bilan[BI_SURPLUS]), affame: aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), libres: vue.jetons[JE_LIBRES], secondes: departEnSecondes(vue, r) }) : null; if (m === -1) enPlace = dite;
       if (dite !== null && !(t - (silences.get('faim') ?? -Infinity) < SILENCE_FAIM)) { silences.set('faim', t); annonces.push(m === 1 ? { cle: 'faim', texte: dite } : { cle: 'faim', texte: dite, tient: () => enPlace === dite }); }
     }
   }

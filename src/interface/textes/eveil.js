@@ -54,7 +54,7 @@ export const CONSEILS = gele({
 export const ETIQUETTES = gele({
   coeurRepu: 'Cœur repu', coeurAffame: 'Cœur affamé', lever: 'Lever', temps: 'Temps', lentille: 'Lentille', flux: 'Flux',
   commencer: 'Commencer', continuer: 'Continuer', rejouer: 'Rejouer', fermer: 'Fermer', question: 'Remplacer quelle épingle ?',
-  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceVerrou: 'Appel libre dans 1 pouls', annonceQuestion: 'Un Appel se libère dans 1 pouls', repu: 'repu', pause: 'pause',
+  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceQuestion: 'Un Appel se libère dans 6 s', repu: 'repu', pause: 'pause',
   plus: '+', moins: '−', aucuneLentille: 'aucune',
   // la carte de titre, les puces, la planche, le ruban et les jetons du bandeau (noms lus par un lecteur d'écran)
   jeu: 'PLASMODE', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',
@@ -193,16 +193,14 @@ export const objectifAbrege = ({ progres = 0, cible = 0, resteTics = 0 } = {}) =
 export const objectifPanneau = n => ({ but: `Tiens ${entier(n)} flocons à la fois`, condition: 'hors le premier' });
 /** « Flocons tenus : 1 sur 3 », l'étape du panneau d'Éveil. */
 export const etapeFlocons = (p, n) => `Flocons tenus : ${entier(p)} sur ${entier(n)}`;
-/** Le décompte du verrou d'un jeton : « Appel libre dans 1 pouls » au retrait, puis les secondes qui restent. */
-/** Avant la fin du premier pouls (tic 59), l'addition n'existe pas encore : « Premier pouls dans 0:04 ». */
-export const attentePouls = tic => `Premier pouls dans ${duree(10 * Math.ceil(Math.max(0, 59 - tic) / 10))}`;
-export function decompteVerrou(tics) {
-  if (tics >= 60) return ETIQUETTES.annonceVerrou;
-  const s = Math.max(0, Math.ceil(tics / 10));
-  return `Appel libre dans 0:${String(s).padStart(2, '0')}`;
-}
-/** (Décision 160 f) Le même décompte quand le jeton porte déjà un Appel ([Remplacer]) : « ton Appel se pose dans 0:03 ». */
-export const decomptePose = tics => (tics >= 60 ? 'ton Appel se pose dans 1 pouls' : `ton Appel se pose dans 0:${String(Math.max(0, Math.ceil(tics / 10))).padStart(2, '0')}`);
+// (208 b, 5) une durée se dit en secondes ; formes d'avant : « dans 1 pouls », puis « dans 0:05 »
+const dans = tics => `dans ${Math.max(1, Math.ceil(tics / 10))} s`;
+/** Avant la fin du premier pouls (tic 59), l'addition n'existe pas encore : « Premier pouls dans 4 s ». */
+export const attentePouls = tic => `Premier pouls ${dans(59 - tic)}`;
+/** Le décompte du verrou d'un jeton : « Appel libre dans 6 s » au retrait, puis les secondes qui restent. */
+export const decompteVerrou = tics => `Appel libre ${dans(tics)}`;
+/** (Décision 160 f) Le même décompte quand le jeton porte déjà un Appel ([Remplacer]) : « ton Appel se pose dans 3 s ». */
+export const decomptePose = tics => `ton Appel se pose ${dans(tics)}`;
 /** (Lot U1e, décision 138 c) Le mot du bouton du temps à la vitesse 0 (le banc) sous u1 : sa vitesse, pas « pause ». */
 export const VITESSE_NULLE = '× 0';
 /** La vitesse du bouton Temps : « × 4 », et la vitesse effective quand elle s'écarte de plus de 5 % : « × 4 → × 2,6 ». */
@@ -288,33 +286,33 @@ export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, t
   };
 }
 // (décision 155 c, défaut D2 du joueur neuf de S1-1) La faim du cœur : sa cause, puis ce qui la guérit (un cœur qui reste en
-// place) ou ce qu'il va faire, quand et vers où (un cœur qui marche seul). `marche` : −1, il reste en place ; sinon les pouls
+// place) ou ce qu'il va faire, quand et vers où (un cœur qui marche seul), dans `secondes`. `marche` : −1, il reste en place ; sinon les pouls
 // avant son premier pas (0 : il marche). (décision 157 e, défaut N3 du second joueur neuf) « Le sucre n'arrive pas » s'affichait
 // sur un corps qui gagne : en place, la phrase ne se dit que d'un corps qui perd.
 // Un cœur qui marche ne manque de rien non plus (mesuré à Premier contact : faim 14 à 24, le corps gagne) : il suit la nourriture.
 // (Décision 199 a, 3 ; défaut 14 du septième joueur neuf) `gain` : le chiffre du panneau ; « dépense plus qu’il ne gagne » ne se dit que d’un gain négatif, et l’Appel ne se conseille que s’il en reste un (`libres`).
 // « a faim » et « ne reçoit rien » du seul Trésor vide (`affame`, aFaim, 181 a), sinon ce que sa faim lit : peu de sucre lui arrive (mesuré : il en prend encore, 0 à 4 S par pouls). Forme d’avant : « Ton corps dépense plus
 // qu’il ne gagne : ton cœur ne reçoit rien. Pose un Appel vers un flocon. » à tout gain nul ou négatif, même sans Appel libre.
-export const phraseFaim = (marche, { gain = -1, affame = true, libres = 1 } = {}) => (marche < 0 ? `${gain < 0 ? `Ton corps dépense plus qu’il ne gagne : ${affame ? 'ton cœur ne reçoit rien' : 'peu de sucre arrive à ton cœur'}.` : affame ? 'Ton cœur a faim : il ne reçoit rien.' : 'Peu de sucre arrive à ton cœur.'}${libres > 0 ? ' Pose un Appel vers un flocon.' : ''}`
-  : marche > 0 ? `Ton cœur va suivre ce qui te nourrit : il part dans ${entier(marche)} pouls.` : 'Ton cœur marche vers ce qui te nourrit.');
+export const phraseFaim = (marche, { gain = -1, affame = true, libres = 1, secondes = 6 * marche } = {}) => (marche < 0 ? `${gain < 0 ? `Ton corps dépense plus qu’il ne gagne : ${affame ? 'ton cœur ne reçoit rien' : 'peu de sucre arrive à ton cœur'}.` : affame ? 'Ton cœur a faim : il ne reçoit rien.' : 'Peu de sucre arrive à ton cœur.'}${libres > 0 ? ' Pose un Appel vers un flocon.' : ''}`
+  : marche > 0 ? `Ton cœur va suivre ce qui te nourrit : il part dans ${secondes} s.` : 'Ton cœur marche vers ce qui te nourrit.');
 /** Un corps qui gagne et dont le cœur n'a rien de trop (`marche` : FAIM_MUETTE de vue-ecran.js) : où va ce qu'il gagne. */
 const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
 export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien', COEUR_PEU = 'Peu de sucre arrive ici';   // (199 a, 3) le premier d’un Trésor vide
 // (décision 181 a) « a faim » reste au cœur affamé (aFaim, 163 k) ; un autre part parce qu’il lui arrive peu de sucre (183 d : sa faim lit le sucre de sa cellule, pas le flocon). `court` : à l'étroit
-export const etiquetteDepart = (pouls, affame = true) => `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${entier(pouls)} pouls`;
-export const departCourt = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
+export const etiquetteDepart = (secondes, affame = true) => `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${secondes} s`;
+export const departCourt = secondes => `Ton cœur part dans ${secondes} s`;
 /**
  * (Décision 163 k) Un cœur a faim quand son Trésor est vide et que son corps ne gagne rien, aux nombres que l'écran montre ; « Cœur affamé » ne
  * se dit que de lui. Avant : d'un corps qui ne gagne rien, à la feuille, et de tout cœur en route sans cible à montrer, à l'étiquette.
  * (0,5 : l'arrondi de rnd, sans l'appeler : à chaque image, son nombre rendu coûtait 16 octets, essai ecran-allocations.)
  */
 export const aFaim = (tresor, surplus) => !(tresor >= 0.5) && !(surplus >= 0.5);
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire ; `ordre` : ses pas vers la cellule où le joueur l'envoie, 0 sans ordre ; `libres` : ses Appels libres) ; aucun bouton. */
-export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null, ordre = 0, libres = 1 } = {}) {
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire ; `ordre` : ses pas vers la cellule où le joueur l'envoie, 0 sans ordre ; `libres` : ses Appels libres ; `secondes`, avant qu'il parte) ; aucun bouton. */
+export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null, ordre = 0, libres = 1, secondes } = {}) {
   const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && aFaim(t, surplus) ? ETIQUETTES.coeurAffame : null;
   return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
-    pourquoi: ordre > 0 ? [`${etiquetteOrdre(ordre)}.`, `Surplus du pouls : ${signe(rnd(surplus))} S`] : marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche, { gain: rnd(surplus), affame: aFaim(t, surplus), libres }), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
+    pourquoi: ordre > 0 ? [`${etiquetteOrdre(ordre)}.`, `Surplus du pouls : ${signe(rnd(surplus))} S`] : marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche, { gain: rnd(surplus), affame: aFaim(t, surplus), libres, secondes }), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
 }
 /** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
 export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {

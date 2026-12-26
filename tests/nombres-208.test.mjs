@@ -38,7 +38,7 @@ test('208 b, 1 : ton cœur dit « part : 9 s » dans les dix dernières secondes
 test('208 b, 1 : aucun nombre nu : une seconde coupe, le sort de ton cœur et sa Morsure gardent leur anneau, et leur temps à la souris', () => {
   const COUPE = (t, x, y) => [2, G.coupeEtrangere, x, y, 1, t], q = page([[1, 40, 30, 85], [2, 60, 80, 140]], {}, [COUPE(330, 58, 70), COUPE(350, 66, 54), [2, G.sort, 52, 52, 1, 340], [2, G.morsure, 66, 49, 1, 355]]);
   assert.deepEqual(q.signes.pose.filter(o => o.azur && o.part >= 0).map(o => [o.nom, Math.round(100 * o.part)]).sort(), [['ciseaux', 50], ['ciseaux', 83], ['machoires', 67], ['machoires', 92]]);
-  assert.deepEqual(mots(q).sort(), ['Coupe d\'Azur dans 3 s', 'Appel s\'éteint : 8 s']); for (const m of mots(q)) assert.match(m, /^[^\d<]{4}/, m);
+  assert.deepEqual(mots(q).sort(), ['Appel s\'éteint : 8 s', 'Coupe d\'Azur dans 3 s']); for (const m of mots(q)) assert.match(m, /^[^\d<]{4}/, m);
   for (const [genre, dit] of [['coupeAzur', /^Coupe d'Azur dans 5 s/], ['sortAzur', /dans 4 s/], ['morsureAzur', /dans 6 s/]]) { const o = q.signes.pose.filter(m => m.genre === genre).at(-1); assert.match(net(q.signes.phraseSous(o.x, o.y)), dit); }
 });
 test('208 b, 1 : une coupe sans place pour sa phrase dit encore son nom', () => {

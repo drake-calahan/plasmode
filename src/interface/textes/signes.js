@@ -8,7 +8,7 @@ import { insecable } from './typographie.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 
 /** Un combat (ressenti.js, modele.combats) : qui perd, contre quoi, et en combien de temps au plus. */
-export const phraseCombat = q => `${combat(q, false, true)}.`;
+export const phraseCombat = q => `${combat(q)}.`;
 /** Deux corps se touchent, et personne n'y perd. */
 export const frontCalme = souche => `Tu touches ${nomSouche(souche)} ici : personne n'y perd.`;
 /** La flèche d'un combat est encore là, et plus rien ne s'y touche. */
@@ -27,7 +27,7 @@ export function motCoupe(souche, secondes) {
  * la carte ne les écrit que dans les dix dernières secondes.
  */
 const comptes = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
-export const motExtinction = comptes('s\'éteint'), motDepart = comptes('part'), motCoupeCourt = comptes('coupe');
+export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint'), motDepart = comptes('part'), motCoupeCourt = comptes('coupe');
 /** Sa coupe, dans `tics`, et la parade du moment (textes/parades.js en dit plus, dans la feuille) ; `libre` : un Appel libre pour trancher. */
 export const phraseCoupe = (souche, tics, libre) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
 /** Le sort de ton cœur, dans `tics`. */

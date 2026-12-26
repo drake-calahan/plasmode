@@ -34,11 +34,11 @@ export const MESSAGES_GESTE = gele({
   sansEpingle: 'Aucune épingle choisie : mets la souris dessus. Tab va aussi de l\'une à l\'autre.',
   // une Morsure sans Appel libre et sans épingle à lever : tous les jetons sont verrouillés
   // (décision 157 h) l'Appel donné juste après [Lever] : il attend le jeton qui revient
-  appelDu: 'Appel noté : il part dans 1 pouls, dès qu\'un Appel se libère.',
+  appelDu: 'Appel noté : il part dans 6 s, dès qu\'un Appel se libère.',
   appelAbandonne: 'Appel annulé : aucun ne s\'est libéré à temps. Rappelle.',
   sansJeton: 'Aucun Appel libre : attends qu\'un Appel se libère, puis mords.',
   // l'épingle choisie est levée pour une Morsure ; son jeton est verrouillé un pouls
-  morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dans 1 pouls, dès que son Appel se libère.',
+  morsureDue: 'Épingle levée : l\'aperçu de la Morsure s\'ouvre dans 6 s, dès que son Appel se libère.',
   // (contre-s1-1d.md, m4 ; contre-s1-1d-b.md, n1) autre chose s'est ouvert avant que le jeton se libère, par le joueur ou par le jeu
   morsureQuittee: 'Morsure annulée : autre chose s\'est ouvert. Touche la rivale pour recommencer.',
   // la cible de cette Morsure n'est plus là quand le jeton se libère
@@ -100,7 +100,7 @@ const PASSAGE_PLEIN = I('Ce passage est déjà ouvert et plein, rien n\'y pousse
 // par commande, puis par raison ; `*` : la raison pour toute commande
 const REMEDES = {
   '*': {
-    [R.aucunJeton]: 'Aucun Appel libre : lève une épingle, son Appel revient en 1 pouls.',
+    [R.aucunJeton]: 'Aucun Appel libre : lève une épingle, son Appel revient en 6 s.',
     [R.epingleInconnue]: 'Cette épingle n\'est plus là : choisis-en une autre.',
     [R.horsDePortee]: 'Trop loin : pose d\'abord un Appel plus près.',
     [R.notionFermee]: 'Pas encore dans ce lieu : ce geste s\'ouvre plus loin.',
@@ -110,7 +110,7 @@ const REMEDES = {
     [R.ordreInvalide]: MESSAGES_GESTE.tenirCible, [R.jalonHorsDePortee]: I('Route refusée : un jalon est à plus de 60 cellules du précédent, ou dans un mur. Repose-la.') },
   [C.prioriser]: { [R.epingleInconnue]: 'Rien à mettre d\'abord : choisis l\'épingle d\'un Appel.', [REFUS_ECRAN.seul]: 'Un seul Appel : tout y va déjà.', [REFUS_ECRAN.plein]: PASSAGE_PLEIN },
   [C.remplacer]: { [R.invalide]: 'Rien à appeler ici : vise le sol ou un flocon que tu sens.', [R.dejaLa]: DEJA_LA, [R.ordreInvalide]: 'Ton corps n\'est pas encore à cette épingle : attends qu\'il y arrive.' },
-  [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 1 pouls au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.',
+  [C.pousser]: { [R.verrou]: 'Une Poussée est déjà en route : attends sa fin, dans 6 s au plus.', [R.tresorVide]: tresorBas(5), [R.invalide]: 'Rien à pousser : cette épingle n\'attire aucune veine.',
     [REFUS_ECRAN.plein]: PASSAGE_PLEIN },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
@@ -142,7 +142,7 @@ export const texteRefus = (commande, raison, seuilPoussee = 5, bras = true, reli
 export const LAME_ARMEE = 'La Lame reste armée.';
 export const texteCoupeRefusee = (raison, armee, bras = true) => { const t = texteRefus(C.couper, raison, 5, bras); return armee ? `${t}${/[.!]$/.test(t) ? '' : '.'} ${LAME_ARMEE}` : t; };
 
-/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son Appel revient en 1 pouls. » */
+/** (décision 157 i) La cause d'un bouton grisé, sous son nom : « Poussée : aucun Appel libre, lève une épingle, son Appel revient en 6 s. » */
 export const causeBouton = (bouton, cause) => `${bouton} : ${cause[0].toLowerCase()}${cause.slice(1).replace(' : ', ', ')}`;
 
 /**
@@ -227,8 +227,8 @@ export function ligneRelais(dx, dy, faim) {
   const [mort, vif] = COTES[Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'droite' : 'gauche') : dy >= 0 ? 'bas' : 'haut'];
   return `Ton cœur ${mort} est mort${faim ? ' de faim' : ''} ici. Celui ${vif} prend le relais.`;
 }
-/** Une séparation sans mort : une cellule d'une rivale a fermé le dernier passage (constat 1 du lot S1-1c). */
-export const PASSAGE_FERME = 'Passage fermé ici', LIGNE_PASSAGE = 'Passage fermé ici : une part de ton corps n\'est plus reliée à ton cœur.';
+/** Une séparation sans mort : une cellule d'une rivale a fermé le dernier passage (constat 1 du lot S1-1c) ; `souche`, la sienne (208 b, 5 : par quoi) ; 0, l'écran ne le voit pas. */
+export const passageFerme = souche => `Passage fermé ${souche > 0 ? `par ${nomSouche(souche)}` : 'ici'}`, lignePassage = souche => `${passageFerme(souche)} : une part de ton corps n'est plus reliée à ton cœur.`;
 /** Une rivale sans plus une cellule : l'étiquette au lieu de sa dernière cellule vue, et la ligne du carnet. */
 const SOUCHE_LICHEN = 4;
 export const rivaleMorte = souche => `${nomSouche(souche)} est ${souche === SOUCHE_LICHEN ? 'mort' : 'morte'} ici`;
@@ -328,12 +328,14 @@ export function suse(tics, type = TYPES_EPINGLE.etendue, cause = null, temps = d
  * contre quoi : `miennes` et `leurs` cellules y perdent, la première dans `n` pouls (à toi : `soi`) ; `souche`, la rivale qui les touche (0 : l'écran
  * n'en montre pas ; − 1 : plusieurs) ; `reste`, elles ne touchent que des restes coupés de son cœur ; `contreMoi`, les siennes touchent les tiennes ;
  * `parElle`, `parToi` : une Morsure posée là les mord (162 g : « mordues » ne se dit que d'elle). Formes d'avant : « 5 cellules usées au contact, dont 2 à
- * toi, la première tombe dans 1 pouls », « 5 usées, la première dans 1 pouls », « tombe dans 1 pouls ».
+ * toi, la première tombe dans 1 pouls », « 5 usées, la première dans 1 pouls », « tombe dans 1 pouls » (206 b, 4 et 208 b, 5 : une durée se dit en secondes).
  */
-export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, contreMoi = true, parElle = false, parToi = false }, court = false, secondes = false) {
+// `n` pouls au plus : le champ 21 arrondit au-dessus
+const enMoins = n => `en moins de ${6 * n} s`;
+export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, contreMoi = true, parElle = false, parToi = false }, court = false) {
   const nom = souche > 0 ? nomSouche(souche) : 'tes rivales', de = deSouche(nom);
   const contre = souche === 0 ? '' : reste ? ` contre un reste${court && miennes === 1 ? '' : ` ${de}`}` : ` contre ${nom}`, mordue = parElle && souche !== 0 && !reste;
-  const temps = secondes ? `en moins de ${6 * n} s` : `dans ${n} pouls`, fin = court ? ` : ${n} pouls` : `, la première tombe ${temps}`;   // (206 b, 4) le champ 21 arrondit au-dessus : au plus
+  const temps = enMoins(n), fin = court ? ` : ${6 * n} s` : `, la première tombe ${temps}`;
   if (leurs === 0) {
     if (miennes === 1) return court ? `Ta cellule${mordue ? ` mordue par ${nom}` : contre}${fin}` : mordue ? `Ta cellule mordue par ${nom} tombe ${temps}` : `Ta cellule tombe ${temps}${contre}`;
     return `${miennes}${court ? '' : ' cellules'} à toi${mordue ? ` mordues par ${nom}` : court && (reste || souche < 0) ? contre : ` s'usent${contre}`}${fin}`;
@@ -346,7 +348,7 @@ export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, cont
  * (Décision 172 c, point 5) Un reste d'une rivale : des cellules coupées de son cœur, grises. `n` : les pouls avant que sa dernière cellule tombe, quand la trame
  * le sait (0 : elle ne le sait pas) ; `use` : une cellule à toi qui le touche perd (décision 184 f ; forme d'avant : « il use encore ce qui le touche » toujours).
  */
-export const resteDe = (souche, n = 0, use = true) => `Reste ${deSouche(nomSouche(souche))} : ${use ? `il use encore ce qui le touche${n > 0 ? `, et tombe dans ${n} pouls` : ''}` : `coupé de son cœur${n > 0 ? `, il tombe dans ${n} pouls` : ''}`}`;
+export const resteDe = (souche, n = 0, use = true) => `Reste ${deSouche(nomSouche(souche))} : ${use ? `il use encore ce qui le touche${n > 0 ? `, et tombe ${enMoins(n)}` : ''}` : `coupé de son cœur${n > 0 ? `, il tombe ${enMoins(n)}` : ''}`}`;
 /** Le même, à l'étroit. */
 export const resteCourt = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))}${use ? ' : il use encore' : ''}`;
 /** Le même, sur sa feuille. */
@@ -384,8 +386,8 @@ const avecSigne = x => (x > 0 ? `+ ${x}` : x < 0 ? `${N} ${-x}` : '± 0');
 
 /** (§ 3.3, point 10) Le réglage : le choix que le prochain pouls prendra, puis son verrou. */
 export const REGLAGE_ATTENDU = 'au prochain pouls';
-export const verrouPouls = n => `verrouillé · ${n} pouls`;
-/** La même chose en une ligne, au-dessus d'une rangée du portrait : « Franc en cours · verrouillé · 4 pouls ». */
+export const verrouille = secondes => `verrouillé · ${secondes} s`;
+/** La même chose en une ligne, au-dessus d'une rangée du portrait : « Franc en cours · verrouillé · 24 s ». */
 export const etatReglage = (nom, mot) => `${nom} ${CRAN_EN_COURS}${mot ? ` · ${mot}` : ''}`;
 
 /** (§ 3.3, point 5) L'aperçu d'un acte. */
@@ -408,7 +410,7 @@ export function consequencesFantome({ morts = [], sauves = [], total = 0, tomben
   if (humeurVa) l.push(`Humeur ${humeurVa}`);
   else if (humeur !== 0) l.push(`Humeur ${avecSigne(humeur)}`);
   if (jeton === 'morsure') l.push('Appel pris tant qu\'elle mord');
-  else if (jeton > 0) l.push(`Appel bloqué ${jeton} pouls`);
+  else if (jeton > 0) l.push(`Appel bloqué ${6 * jeton} s`);
   return l.join(' · ');
 }
 

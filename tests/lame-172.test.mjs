@@ -136,12 +136,13 @@ test('172 (c) 2 : sans Appel libre, le bouton de la Lame et sa ligne d\'aide le 
   b.disposer({ places: { cases: { lame: {} }, aide: {} } }, [{ nom: 'lame', ouverte: true }]);
   const mot = () => net(chercher(role(parent, 'ordre-lame'), e => e.className === 'mot')[0].textContent), aide = () => net(role(parent, 'aide-ordre').textContent);
   b.image(repos, false, 2); assert.equal(mot(), caseDe('lame').mot);
-  b.image(repos, false, 0); assert.match(mot(), /^Lame\s+chez toi$/, 'avant même de l\'armer');
-  b.image(arme, false, 0); assert.match(aide(), /Aucun Appel libre/); assert.match(aide(), /chez toi/); assert.doesNotMatch(aide(), /1 Appel chez/);
+  // (208 b, 5, réponse du 26/12) la case garde son nom ; la ligne dit le reste (tests/mots-208.test.mjs) ; forme d'avant : « Lame chez toi » sur la case
+  b.image(repos, false, 0); assert.equal(mot(), 'Lame');
+  b.image(arme, false, 0); assert.equal(aide(), 'Sans Appel libre, la Lame ne coupe que ton corps.');
   b.image(arme, false, 1); assert.equal(mot(), 'Lame'); assert.match(aide(), /gratuit chez toi, 1 Appel chez une rivale$/);
   assert.equal(aideOrdre({ arme: null, lame: false, jalons: [] }, 0), null);
   // la case d'un lecteur d'écran garde le nom de l'ordre et la cause
-  b.image(repos, false, 0); assert.match(net(role(parent, 'ordre-lame').getAttribute('aria-label') ?? ''), /^Lame.*Aucun Appel libre/i);
+  b.image(repos, false, 0); assert.match(net(role(parent, 'ordre-lame').getAttribute('aria-label') ?? ''), /^Lame, sans Appel libre$/);
 });
 
 // une toile qui note les rectangles pleins, et les cellules qu'ils couvrent
@@ -173,7 +174,7 @@ test('172 (c) 2 : Lame armée, chaque cellule d\'Azur à portée est éclairée 
   assert.ok(fortes >= 10, `${fortes} cellules d'Azur éclairées`);
 });
 
-test('172 (c) 2 : sur l\'écran entier, sa partie de la graine 21 — la Lame armée éclaire la zone, rangée non ; sans Appel libre la case le dit ; le refus ne conseille un bras de Morsure que s\'il y en a un', () => {
+test('172 (c) 2 : sur l\'écran entier, sa partie de la graine 21 — la Lame armée éclaire la zone, rangée non ; sans Appel libre la case garde son nom ; le refus ne conseille un bras de Morsure que s\'il y en a un', () => {
   const lecteur = F.creerLecteur(); let vus = 0;
   rejouerNeuf(21, { joueur: 'e', fin: 2662, suivre(m, P) {
     if (m.tic !== 2541) return;
@@ -189,7 +190,7 @@ test('172 (c) 2 : sur l\'écran entier, sa partie de la graine 21 — la Lame ar
     };
     const libres = v.jetons[F.JE_LIBRES]; v.jetons[F.JE_LIBRES] = 1;
     assert.deepEqual([image({}).eclaire, image({ lame: true }).eclaire], [false, true], 'la zone, Lame armée seulement'); assert.equal(image({ lame: true }).mot, 'Lame');
-    v.jetons[F.JE_LIBRES] = 0; assert.match(image({}).mot, /^Lame\s+chez toi$/); v.jetons[F.JE_LIBRES] = libres;
+    v.jetons[F.JE_LIBRES] = 0; assert.equal(image({}).mot, 'Lame'); v.jetons[F.JE_LIBRES] = libres;
     const loin = { lame: true, refus: { commande: couper, raison: R.horsTerritoire } }, zone = Uint8Array.from(v.porteeLame);
     for (let i = 0; i < v.N; i++) v.porteeLame[i] &= ~F.PL_BRAS;
     assert.doesNotMatch(image(loin).refus, /Morsure/); assert.match(image(loin).refus, /^Trop loin pour couper/);

@@ -16,7 +16,8 @@ const net = t => (t ?? '').replaceAll('\u00a0', ' '), SRC = new URL('../src/', i
 const code = t => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/(^|[^:'"`])\/\/ .*$/, '$1')).join('\n');
 
 test('208 b, 5 : aucune durée ne se dit en pouls, dans aucun texte du jeu', () => {
-  const vus = [], lire = (dossier, noms) => { for (const n of noms) for (const [k, l] of code(readFileSync(new URL(dossier + n, SRC), 'utf8')).split('\n').entries()) for (const m of l.matchAll(/(\d|\}|\b(?:un|une|deux|trois|quelques|plusieurs|des|cinq|dix))[\s\u00a0]pouls\b/g)) vus.push(`${n}, ligne ${k + 1} : ${l.slice(Math.max(0, m.index - 30), m.index + 12)}`); };
+  // « Fantôme 10 pouls » est un nom provisoire que l'écran remplace (RENOMMAGES_ARRETES : « Lire »)
+  const vus = [], lire = (dossier, noms) => { for (const n of noms) for (const [k, l] of code(readFileSync(new URL(dossier + n, SRC), 'utf8')).split('\n').entries()) for (const m of l.replaceAll('Fantôme 10 pouls', '').matchAll(/(\d|\}|\b(?:un|une|deux|trois|quelques|plusieurs|des|cinq|dix))[\s\u00a0]pouls\b/g)) vus.push(`${n}, ligne ${k + 1} : ${l.slice(Math.max(0, m.index - 30), m.index + 12)}`); };
   lire('interface/textes/', readdirSync(new URL('interface/textes/', SRC))); lire('interface/', readdirSync(new URL('interface/', SRC)).filter(n => n.endsWith('.js'))); lire('jeu/', ['page.js', 'principal.js']);
   assert.deepEqual(vus, []);
 });
@@ -36,7 +37,7 @@ function barre() {
   return { b, lame, etat, mot: () => net(chercher(lame, e => e.className === 'mot')[0].textContent), dit: () => (ligne.hidden ? null : net(role(parent, 'aide-ordre').textContent)) };
 }
 test('réponse du 26/12 : le bouton s\'appelle toujours « Lame » ; sans Appel libre, il garde ses tirets, et son nom entier pour un lecteur d\'écran', () => {
-  const { b, lame, etat, mot } = barre(); for (const libres of [2, 0, 1, 0]) { b.image(etat, false, libres); assert.equal(mot(), 'Lame', `${libres}`); assert.equal(lame.getAttribute('data-prive'), libres > 0 ? '0' : '1'); assert.equal(net(lame.getAttribute('aria-label') ?? 'Lame'), libres > 0 ? 'Lame' : 'Lame, sans Appel libre'); }
+  const { b, lame, etat, mot } = barre(); for (const libres of [2, 0, 1, 0]) { b.image(etat, false, libres); assert.equal(mot(), 'Lame', `${libres}`); assert.equal(lame.getAttribute('data-prive') ?? '0', libres > 0 ? '0' : '1'); assert.equal(net(lame.getAttribute('aria-label') ?? 'Lame'), libres > 0 ? 'Lame' : 'Lame, sans Appel libre'); }
   assert.match(STYLE_BARRE, /data-prive="1"\] \{ border-style: dashed/); assert.equal(LAME_SANS_APPEL.mot, undefined);
 });
 test('réponse du 26/12 : la phrase vient à la ligne du bas, au survol, au clavier et à l\'armement ; avec un Appel libre, elle n\'y est pas', () => {

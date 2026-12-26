@@ -35,7 +35,7 @@ test('208 b, 3 : la croix plus près de l\'épingle que le bout du bras : le tra
 });
 test('208 b, 3 : la pastille « cœur, croix, tiret » n\'existe plus ; le compte revient à côté de l\'épingle dans les dix dernières secondes', () => {
   assert.equal(DESSIN.DESSINS.rompu, undefined); assert.deepEqual(page().signes.pose, []);
-  const q = page({ sans: 215, reste: 85 }), [o, ...plus] = q.signes.pose; assert.equal(plus.length, 0); assert.deepEqual([o.genre, o.couleur, net(o.texte)], ['bras', ORANGE, 's\'éteint : 8 s']); assert.equal(q.s.ressenti.traits[0].coupe, true);
+  const q = page({ sans: 215, reste: 85 }), [o, ...plus] = q.signes.pose; assert.equal(plus.length, 0); assert.deepEqual([o.genre, o.couleur, net(o.texte)], ['bras', ORANGE, 'Appel s\'éteint : 8 s']); assert.equal(q.s.ressenti.traits[0].coupe, true);
 });
 test('208 b, 3 : un bras relié garde son trait, sans croix ni pointillé orange ; et le liseré orange n\'y vient que dans ses dix dernières secondes', () => {
   const entier = page({ tronc: [...goutte(52, 52), ...segment(55, 52, 62, 52)] }); assert.equal(entier.s.ressenti.traits[0].coupe, false); assert.equal(traits(entier).filter(t => t.couleur === ORANGE).length, 0);

@@ -8,6 +8,7 @@
 // Et le coût (189 e) : la portée de la Lame, écrite dans la trame à chaque tic (champ 53, décision 172 c), lançait une recherche par case autour du corps ; elle
 // prenait le tiers d'un tic en mêlée (tools/sondes/cout-melee.mjs). Elle se lit maintenant sur les voisines, avec les mêmes octets.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs, série Q.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -96,9 +97,9 @@ test('189 (a) : hors de portée, tant que l\'aperçu calcule, il ne dit pas « T
 
 test('189 (a) : la question « Remplacer quelle épingle ? » vient avant tout aperçu : elle dit que ton corps ne la touche pas ici, jamais « Trop loin »', () => {
   const dite = (lignes, x) => net(questionDe(vue(lignes, champ({ code: 0 }), 0), mordre(x), undefined).annonce);
-  assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère dans 1 pouls'); conforme('Ton corps ne la touche pas ici');
-  assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère dans 1 pouls');
-  assert.equal(dite(DELIE, 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 1 pouls');
+  assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère dans 6 s'); conforme('Ton corps ne la touche pas ici');
+  assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère dans 6 s');
+  assert.equal(dite(DELIE, 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 6 s');
 });
 
 // ---------------------------------------------------------------- les directions, comme partout ailleurs

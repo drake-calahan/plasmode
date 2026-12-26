@@ -15,7 +15,7 @@ import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
-import { phraseCombat, frontCalme, COMBAT_FINI, motCoupe, motCoupeCourt, motExtinction, motDepart, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
+import { phraseCombat, frontCalme, COMBAT_FINI, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
 import { phraseReste } from './textes/ressenti.js';
 import { DERNIERES } from './ressenti.js';
 import { aFaim, rnd } from './textes/eveil.js';
@@ -289,7 +289,7 @@ export function creerSignes() {
       const q = L[presses[k]], nom = etatDe(q, arretDe(q)), haut = q.route ? TETE_JALON * e : TETE_EPINGLE, o = demander('bras', 1000 + q.numero, nom, q.x1, q.y1, haut); if (o === null) return;
       tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; o.couleur = perdus ? C.orange : C.or; o.r = 8.5 * e; o.part = finit(q) ? q.dans / DERNIERES : -1; o.demi = demiPastille(o.r, false, o.part, e); o.large = o.demi;
       o.h = 2 * o.demi; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; o.pres = tete + 3 + o.large + 5 * e;
-      dater(o, finit(q) ? motExtinction(secondesDe(q.dans)) : null, finit(q) ? largeur(motExtinction(10), 15) + 8 * e : 0, cotes);
+      const compte = q.type === TYPE_MORSURE ? motMorsure : motExtinction; dater(o, finit(q) ? compte(secondesDe(q.dans)) : null, finit(q) ? largeur(compte(10), 15) + 8 * e : 0, cotes);
     }
   }
 

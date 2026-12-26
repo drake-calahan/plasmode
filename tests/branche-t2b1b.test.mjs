@@ -6,6 +6,7 @@
 // - l'aperçu montre les cellules qui partent, leur nombre et ce qu'elles rendent (champ 45) ;
 // - le toucher sur un tel bras ouvre sa feuille et [Rétracter] ; le bras qui sert garde ses réponses d'avant.
 // Les scènes sont dessinées : le bras mort y est connu d'avance, à la fourche près. Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1b.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -135,7 +136,7 @@ test('T2b-1b, 5 : l\'aperçu montre les cellules qui partent, les compte et dit 
   // tout le bras a la même marque, une cellule déjà morte au bout d'un pouls aussi ; la ligne compte ses cellules, et ne dit pas « meurent » pour elles, seulement pour les autres
   assert.deepEqual([...new Set(attendu.map(i => v.fantome[i] & 3))], [2]); const ligne = net(texteFantome(v, { type: 'rendre', x: 28, y: 61 }));
   // (une ligne à 390 × 844, 260 px à 13 px de corps, relevé sur la vraie page ; premier jet : « 26 cellules se rétractent : 11 S pour ton corps en 3 pouls », sur deux)
-  const effet = `${attendu.length} cellules rendent ${Math.round(A[AA_K1] / 1000)} S en 3 pouls`; assert.ok(ligne.includes(`\n${effet}\n`) || ligne.endsWith(`\n${effet}`), ligne); assert.ok(effet.length <= 38, effet); const B = new Set(attendu); let autres = 0; for (let i = 0; i < v.N; i++) if ((v.fantome[i] & 1) === 1 && v.proprio[i] === 1 && !B.has(i)) autres++;
+  const effet = `${attendu.length} cellules rendent ${Math.round(A[AA_K1] / 1000)} S en 18 s`; assert.ok(ligne.includes(`\n${effet}\n`) || ligne.endsWith(`\n${effet}`), ligne); assert.ok(effet.length <= 38, effet); const B = new Set(attendu); let autres = 0; for (let i = 0; i < v.N; i++) if ((v.fantome[i] & 1) === 1 && v.proprio[i] === 1 && !B.has(i)) autres++;
   assert.equal(Number(/meurent : (\d+) à toi/.exec(ligne)?.[1] ?? 0), autres, ligne); assert.ok(autres < 5, `${autres}`); conforme(ligne.split('\n')[1]);
   // ce que le corps garde de plus que le bras n'ait brûlé : la matière du bras, moins ce que la fonte brûle (cumul pertes), relevée dans le monde
   const c0 = org.P.composition[0], de = i => c0 * M.m[i], m0 = attendu.reduce((s, i) => s + de(i), 0); soumettreJoueur(P, { type: 'rendre', x: 28, y: 61 }); for (let k = 0; k < 180; k++) avancerPartie(P, 1);

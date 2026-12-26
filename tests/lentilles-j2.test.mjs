@@ -3,6 +3,7 @@
 // en plus Charnières et Isthmes, Fragilité en haut, « tombe dans N pouls » sur les fronts, contours de territoire de 2 px
 // par souche, structures des autres souches) ; et ce qui se voit sans lentille : les épingles des rivales et leur
 // décompte, les épingles de Poussée et leur reste, les cicatrices. En portrait, les étiquettes ne s'écrivent qu'au palier × 3.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { couchesJ2, scene, TRAIT_TERRITOIRE } from '../src/interface/lentilles.js';
@@ -68,7 +69,7 @@ test('I4 : Solidité complète — Charnières, Fragilité, « tombe dans N poul
   assert.deepEqual(numeros(s.solidite), [4, 5, 6]);
   assert.equal(s.solidite.fragilite, 'Fragilité 0,42');
   // un front, une étiquette : sur la cellule de plus petit N ; le contact sans perte (255) n'écrit rien
-  assert.deepEqual(s.solidite.tombe.map(e => [e.cx, e.cy, e.texte]), [[66, 52, 'Ta cellule tombe dans 3 pouls']]);   // (refondu à la décision 172 (c), point 3 : à qui elle est ; avant : « tombe dans 3 pouls »)
+  assert.deepEqual(s.solidite.tombe.map(e => [e.cx, e.cy, e.texte]), [[66, 52, 'Ta cellule tombe en moins de 18 s']]);   // (refondu à la décision 172 (c), point 3 : à qui elle est ; avant : « tombe dans 3 pouls »)
   // territoires : un contour par souche, trait de 2 px de sa couleur ; personne, rien
   assert.equal(TRAIT_TERRITOIRE, 2);
   assert.deepEqual(s.solidite.territoires.map(t => t.org).sort(), [1, 2]);

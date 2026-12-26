@@ -2,6 +2,7 @@
 // du tic 1 080 au tic 1 380 : son cœur recule de quatre cellules à gauche pendant que sa flèche pointe à droite. La règle suit le plus court
 // chemin dans le corps ; la flèche était un trait droit. La trame porte désormais ce chemin (champ 52), écrit par la règle (coeur.js,
 // cheminDuCoeur), et l'écran le trace. Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -112,6 +113,6 @@ test('172 (c) 6 : au téléphone, la flèche dit le mot court, et son étiquette
 test('172 (c) 6 : avant son premier pas, le cœur dit pourquoi il part et quand', () => {
   const dits = new Set(), r = creerRessenti();
   suivre(21, 480, 720, v => { r.trame(v); for (const c of r.modele.coeurs) dits.add(net(c.texte)); });
-  assert.deepEqual([...dits], ['Peu de sucre arrive ici : ton cœur part dans 1 pouls']);
-  assert.equal(net(etiquetteDepart(2)), 'Ton cœur a faim : il part dans 2 pouls');
+  assert.deepEqual([...dits], [3, 2, 1].map(s => `Peu de sucre arrive ici : ton cœur part dans ${s} s`), 'le vrai temps : « dans 1 pouls » en durait trois secondes');
+  assert.equal(net(etiquetteDepart(12)), 'Ton cœur a faim : il part dans 12 s');
 });

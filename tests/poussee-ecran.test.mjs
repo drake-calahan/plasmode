@@ -1,6 +1,7 @@
 // Décisions 182 (b), (c), 191 (b) du cahier du J3 (lot T2b-1a), l'écran de la Poussée : la trame porte son chemin (champ 56), l'aperçu montre celui que la règle
 // prendra, cellule par cellule, avec son prix ; pendant la Poussée il se remplit ; un refus dit ce qui bloque et quoi faire, avant de payer.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1a.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -125,8 +126,8 @@ test('182 (c) : la carte dessine le chemin de l\'aperçu, une marque par cellule
 
 test('182 (c) : le devis dit le prix réel, ses cellules et le temps qu\'elles prennent', () => {
   const dit = (cellules, termes = []) => { const v = poser(lire(), 1, { cellules }); v.pause[1] = 2; v.fantome.fill(0); v.additionFantome.fill(0); termes.forEach((x, k) => { v.additionFantome[k] = x; }); return net(texteFantome(v, { type: 'pousser', epingle: 3 })); };
-  assert.equal(dit(DROIT), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins\nAppel bloqué 1 pouls');
-  assert.equal(dit(segment(67, 52, 81, 52), [3, -1]), 'Poussée · 15 cellules en 6 s · Trésor : 11 S de moins · Revenu + 3 · Entretien : 1 S de plus\nAppel bloqué 1 pouls');
+  assert.equal(dit(DROIT), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins\nAppel bloqué 6 s');
+  assert.equal(dit(segment(67, 52, 81, 52), [3, -1]), 'Poussée · 15 cellules en 6 s · Trésor : 11 S de moins · Revenu + 3 · Entretien : 1 S de plus\nAppel bloqué 6 s');
   for (const t of [dit(DROIT), dit(segment(67, 52, 81, 52), [3, -1])]) conforme(t);
 });
 

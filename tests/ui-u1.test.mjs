@@ -1,6 +1,7 @@
 // Lot U1a du J3 (décisions 125 et 126 ; audit-design.md § 3 et § 5) : la passe d'interface de l'acte I, sous Node.
 // U1-1 l'échelle et les variables de style ; U1-2 le panneau Objectif ; U1-3 la cible de l'objectif (OB_GISEMENT, champ
 // 14) ; U1-4 le panneau Menace et une seule heure partout. Le rendu à l'œil est vu au banc (tools/banc/ui-u1-captures.mjs).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -463,7 +464,7 @@ test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa 
   for (const autre of vues.slice(1)) assert.deepEqual(autre.puces, e.puces, 'les deux puces s\'empilent à tout instant (plus d\'alternance toutes les 3 s)');
   // avant le premier pouls : l'attente en tête, pas d'addition
   const d = bandeau(vueDuLieu('detour', 1), 0, { j2: true }).economie;
-  assert.equal(d.surplus, 'Premier pouls dans 0:06'); assert.equal(d.ton, 'attente'); assert.equal(d.addition, '');
+  assert.equal(d.surplus, 'Premier pouls dans 6 s'); assert.equal(d.ton, 'attente'); assert.equal(d.addition, '');
   // (refondu par S1-1a, décision 151 : le Détour ouvre à 3 jetons, donnée jetonsJoueur. Forme d'avant :
   //   assert.equal(d.appels, 'Appels libres : 2');)
   assert.equal(d.tresor, 'Trésor 0 / 15 S'); assert.equal(d.appels, 'Appels libres : 3');

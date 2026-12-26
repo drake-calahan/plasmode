@@ -479,7 +479,7 @@ export function creerSeance({
       const r = S.resultatCarte();
       if (r === null) return null;
       if (resultat.texte === null) {
-        resultat.texte = `${r.pouls} pouls : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`;
+        resultat.texte = `${6 * r.pouls} s : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`;
       }
       return resultat.texte;
     },

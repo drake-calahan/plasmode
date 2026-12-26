@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-4 (décisions 204 et 206 du cahier du J3, § 0.86 et 0.88 ; docs/v2/s1/lot-t2b-4.md), sur le modèle de mutations-s2i.mjs.
-// F : la flèche d'un combat (208 b, 2 ; d'abord des dents) ; C : la coupe d'Azur ; B : les bras ; X : les croix ; K : ton cœur ; P : la place des signes ; T : les textes ; A : ce
-// qui est à Azur ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
+// F : la flèche d'un combat (208 b, 2, et ses retouches du 26/12 ; d'abord des dents) ; C : la coupe d'Azur ; B : les bras ; X : les croix ; K : ton cœur ; P : la place des signes ; T : les textes ; A : ce
+// qui est à Azur ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4) ; M : les mots (208 b, 5). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b4.mjs <copie> [--json] [--seules=F1,P2,…]
 //         node tools/sondes/mutations-t2b4.mjs <dépôt> --verifier [--json]
@@ -12,37 +12,55 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const FR = 'src/interface/front.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js';
+const FR = 'src/interface/front.js', CG = 'src/interface/cote-gagnant.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js', BA = 'src/interface/barre.js';
 const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'], coeur = ['tests/coeur-206.test.mjs'];
-const fleche = ['tests/fleche-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'];
+const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F4', 'un contact sans perte a sa flèche', FR, 'vue.contact[i] > 0 && vue.contact[i] !== CONTACT_SANS_PERTE', 'vue.contact[i] > 0', fleche],
   ['F1', 'la flèche a la couleur de celui qui perd', SI, 'o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu;', 'o.azur = f.toi; o.couleur = f.toi ? C.bleu : C.or;', fleche],
-  ['F2', 'la flèche se pose du côté de celui qui perd', FR, 'Math.atan2(-ny, -nx)', 'Math.atan2(ny, nx)', fleche],
+  ['F2', 'la flèche se pose du côté de celui qui perd', SI, 'duCoteGagnant(vue, f.x, f.y, f.toi,', 'duCoteGagnant(vue, f.x, f.y, !f.toi,', cote],
   ['F3', 'celui qui perd le dernier donne le sens', FR, '(j < 0 || vue.contact[i] < vue.contact[j] ||', '(j < 0 || vue.contact[i] > vue.contact[j] ||', fleche],
-  ['F5', 'une seule taille de flèche', FR, 'forte = force >= FORCE_DURE;', 'forte = false;', fleche],
-  ['F6', 'la taille compte tout le combat, et non ce qui tombe ici', FR, 'pasDe(vue, i, j) > PRES_FRONT) continue;', 'pasDe(vue, i, j) > 99) continue;', fleche],
-  ['F7', 'un combat où rien ne tombe bientôt a sa flèche', FR, 'BIENTOT = 1, ENCORE = 2', 'BIENTOT = 3, ENCORE = 3', fleche],
+  ['F5', 'une seule taille de flèche', FR, 'return n >= FORCE_DURE; }', 'return false; }', fleche],
+  ['F6', 'la taille compte tout le combat, et non ce qui tombe ici', FR, 'pasDe(vue, i, j) <= PRES_FRONT) n +=', 'pasDe(vue, i, j) <= 99) n +=', fleche],
+  ['F7', 'un combat où rien ne tombe bientôt a sa flèche', FR, 'BIENTOT = 2,', 'BIENTOT = 3,', fleche],
   ['F8', 'deux combats loin l\'un de l\'autre n\'ont qu\'une flèche', FR, 'PRES_COMBAT = 8;', 'PRES_COMBAT = 80;', fleche],
-  ['F9', 'une flèche s\'en va dans la seconde', FR, 'if (f.lue !== tic && tic - f.nee >= PATIENCE_FRONT) f.vive = false;', 'if (f.lue !== tic) f.vive = false;', fleche],
-  ['F10', 'une flèche se retourne dans la seconde', FR, '{ if (tic - f.nee < PATIENCE_FRONT) return; regler(', '{ regler(', fleche],
-  ['F15', 'une flèche change de taille dans la seconde', FR, 'f.grandit >= 0 && tic - f.grandit >= PATIENCE_FRONT', 'f.grandit >= 0', fleche],
-  ['F16', 'la flèche passe devant celui qui avance avant tout', SI, 'entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy);', 'entourer(o, DEVANT, 0.6, ux, uy); entourer(o, DERRIERE, 1.6, ux, uy);', fleche],
-  ['F17', 'posée de côté, la flèche montre le vide', SI, 'Math.atan2(y, x) * SENS_X.length / TAU', 'Math.atan2(uy, ux) * SENS_X.length / TAU', fleche],
-  ['F24', 'la flèche montre ce qui est entre elle et la cellule qui tombe', SI, 'if (k === 0) o.clair = nSouhaits;', '', fleche],
-  ['F25', 'sans place dégagée, la flèche se tait', SI, 'if (k === 0) o.clair = nSouhaits;', 'o.clair = nSouhaits;', fleche],
-  ['F26', 'un signe de ce qui n\'est qu\'à Azur garde sa place devant une flèche', SI, ' && !(q.cede && o.clair > 0)', '', fleche],
+  ['F9', 'une flèche s\'en va deux secondes après sa cause, même toute neuve', FR, 'tic - f.lue > SURSIS && tic - f.nee >= VIE', 'tic - f.lue > SURSIS', cote],
+  ['F10', 'une flèche s\'en va avec sa cause', FR, 'tic - f.lue > SURSIS && tic - f.nee >= VIE', 'tic - f.lue > 0 && tic - f.nee >= VIE', cote],
+  ['F29', 'une flèche paraît sans attendre une seconde de cause', FR, 'if (f.compte >= CAUSE) paraitre(', 'if (f.compte >= 1) paraitre(', cote],
+  ['F30', 'deux demi-secondes de cause font une seconde', FR, 'f.compte += cause && f.toi === toi ? pas : -pas;', 'f.compte += cause && f.toi === toi ? pas : 0;', cote],
+  ['F31', 'une flèche se retourne avant d\'avoir vécu', FR, 'f.toi !== toi && tic - f.nee >= VIE)', 'f.toi !== toi)', cote],
+  ['F32', 'une flèche se retourne dès que l\'autre camp perd le premier', FR, 'if (f.compte > CAUSE && f.toi !== toi', 'if (f.compte > 0 && f.toi !== toi', cote],
+  ['F33', 'une flèche ne se retourne jamais', FR, 'if (f.compte > CAUSE && f.toi !== toi', 'if (f.compte > 99 && f.toi !== toi', cote],
+  ['F15', 'une flèche change de taille dans la seconde', FR, 'tic - f.grandit >= CAUSE', 'tic - f.grandit >= 0', fleche],
+  ['F16', 'un corps loin d\'elle suffit à la flèche', CG, 'if (!vu && s > demi + jusqu.corps) return false; ', '', cote],
+  ['F34', 'la flèche passe par le corps de celui qui perd', CG, 'else if (d - s > jusqu.bout) return false;', '', cote],
+  ['F35', 'sans aucun corps, la flèche montre le vide', CG, 'return vu;\n}', 'return true;\n}', cote],
+  ['F17', 'posée de côté, la flèche montre le vide', SI, 'Math.atan2(y, x) * SENS_X.length / TAU', 'Math.atan2(0, x) * SENS_X.length / TAU', fleche],
+  ['F24', 'la flèche montre ce qui est entre elle et la cellule qui tombe', SI, '(claire && !degagee(', '(false && !degagee(', fleche],
+  ['F25', 'sans place dégagée, la flèche se tait', SI, 'chercherLa(o, f, petite, true) || chercherLa(o, f, petite, false);', 'chercherLa(o, f, petite, true);', fleche],
+  ['F37', 'la place manque pour une grande : aucune flèche', SI, 'if (!o.posee) o.petite = o.posee =', 'if (false) o.petite = o.posee =', cote],
+  ['F38', 'la place vient à manquer : elle ne rapetisse pas', SI, 'if (!ici && o.posee && vautLa(', 'if (false && vautLa(', cote],
+  ['F39', 'la place revient : elle reste petite', SI, 'if (ici) o.petite = false;', 'if (ici && o.petite) o.l = o.h = petite;', cote],
+  ['F40', 'la flèche hésite entre ses deux tailles', SI, 'grande, o.petite ? PRENDRE : GARDER)', 'grande, GARDER)', cote],
+  ['F41', 'une petite flèche n\'a pas la place de grandir', SI, 'o.posee = chercherLa(o, f, place, true);', 'o.posee = chercherLa(o, f, grande, true);', cote],
+  ['F42', 'le contact bouge d\'une case : la flèche change de place', CG, 'GARDER = Object.freeze({ loin: 11, corps: 5, bout: 3.5, contact: 0.8 })', 'GARDER = PRENDRE', cote],
+  ['F43', 'un panneau s\'ouvre sur elle : elle attend une seconde', SI, '!touche(o, o.ax + o.dx, o.ay + o.dy, panneaux) && !dehors(', '!dehors(', cote],
+  ['F44', 'mal placée, elle bouge aussitôt', SI, 'tic - o.depuis < PATIENCE)) {', 'false)) {', cote],
+  ['F45', 'la carte change de taille : la flèche change d\'endroit', SI, 'zoome = o.posee && o.echelle !== camera.echelle; if', 'zoome = false; if', cote],
+  ['F26', 'un signe de ce qui n\'est qu\'à Azur garde sa place devant une flèche', SI, ' && !(q.cede && o.passe)', '', fleche],
   ['F27', 'un signe d\'Azur reste une seconde sous la flèche', SI, '(o.cede || touche(', '(touche(', fleche],
   ['F28', 'l\'anneau d\'un reste est entre la flèche et sa cellule', SI, 'k < s.ressenti.restes.length;', 'k < 0;', fleche],
-  ['F18', 'la flèche suit la première cellule de case en case', SI, 'o.tient = true; o.loin = 0; o.azur', 'o.tient = false; o.loin = 0; o.azur', fleche],
-  ['F19', 'la flèche compte parmi les trois signes', SI, 'const neuve = !o.posee; placer(o);', 'const neuve = !o.posee; placer(o); retenir(o);', fleche],
+  ['F18', 'la flèche suit la première cellule de case en case', SI, 'o.tient = o.passe = true;', 'o.passe = true;', fleche],
+  ['F19', 'la flèche compte parmi les trois signes', SI, 'placerFleche(o, f);\n', 'placerFleche(o, f); retenir(o);\n', fleche],
+  ['F46', 'un combat fini laisse une flèche sans mot', SI, ' ?? COMBAT_FINI', '', cote],
+  ['F47', 'la flèche ne trouve son mot que sur le contact', SI, 'combatA(o.ax, o.ay, PRES_COMBAT)', 'combatA(o.ax, o.ay)', cote],
   ['F20', 'sans les couleurs, la flèche d\'Azur est la tienne', DE, 'if (azur) ctx.lineTo(', 'if (false) ctx.lineTo(', fleche],
-  ['F21', 'la flèche ne dit rien à la souris', SI, 'if (o.genre === \'combat\') return combatA(o.ax, o.ay);', 'if (o.genre === \'combat\') return null;', fleche],
+  ['F21', 'la flèche ne dit rien à la souris', SI, 'return combatA(o.ax, o.ay, PRES_COMBAT) ?? COMBAT_FINI;', 'return null;', fleche],
   ['F22', 'toucher la flèche n\'ouvre rien', ET, 'combat: \'rivale\', bras:', 'combat: null, bras:', fleche],
   ['F23', 'un signe ou une flèche se pose sur ce que l\'écran tient déjà', SI, 'if (dehors(x, y, o.l, o.h) || touche(o, x, y, reserves.n)) return false;', 'if (dehors(x, y, o.l, o.h)) return false;', bras],
   ['F11', 'la carte écrit encore le combat', LE, 'optionsRess.muets = muets;', 'optionsRess.muets = null;', front],
-  ['F12', 'le combat se dit en pouls', TS, 'combat(q, false, true)', 'combat(q)', front],
+  ['F12', 'le combat se dit en pouls', TR, 'const enMoins = n => `en moins de ${6 * n} s`;', 'const enMoins = n => `dans ${n} pouls`;', front],
   ['F13', 'un combat lent ne se dit pas à la souris', RE, 'modele.combats.push(dit); if (K[mieux] > TOMBE_MAX) continue;', 'if (K[mieux] > TOMBE_MAX) continue; modele.combats.push(dit);', front],
   ['F14', 'la carte de lecture ne porte pas le mot du front', HU, 'if (dite !== null) lignes.unshift(dite);', '', front],
   ['C1', 'l\'anneau reste plein', DE, 'RESTE[0] = bord * Math.min(1, part);', 'RESTE[0] = bord;', coupe],
@@ -83,7 +101,7 @@ const MUTATIONS = [
   ['X5', 'un passage fermé pour une cellule', RE, 'delie >= ROMPU_MIN && t', 'delie > 0 && t', croix],
   ['X6', 'une annonce parée se tait', RE, "annonces.push({ cle: 'paree', texte: ligneParee(a3, texte) }); }", '}', croix],
   ['X7', 'le passage perdu ne dit pas sa cause', RE, 'texte: PASSAGE_PERDU, dit: texteChuteRelier(a2), t0', 'texte: PASSAGE_PERDU, t0', croix],
-  ['X8', 'un passage fermé ne dit rien à la souris', RE, 'texte: PASSAGE_FERME, dit: LIGNE_PASSAGE, t0', 'texte: PASSAGE_FERME, t0', croix],
+  ['X8', 'un passage fermé ne dit rien à la souris', RE, 'texte: passageFerme(souche), dit, t0', 'texte: passageFerme(souche), t0', croix],
   ['X9', 'le trou garde la phrase de sa naissance seulement', RE, 'dit: ligneTrou(o.n), t0: L[k].t0', 't0: L[k].t0', croix],
   ['K1', 'un cœur en route porte encore la goutte', SI, 'if (m === null || m === 0 || m < -1) continue;', 'if (m === null || m < -1) continue;', coeur],
   ['K2', 'un cœur dont le corps gagne porte la goutte', SI, 'if (m === null || m === 0 || m < -1) continue;', 'if (m === null || m === 0) continue;', coeur],
@@ -117,7 +135,7 @@ const MUTATIONS = [
   ['A10', 'toucher son cœur n\'ouvre rien', ET, 'coeurAzur: \'rivale\'', 'coeurAzur: null', azur],
   ['A11', 'la carte écrit encore son nom', SI, '\'vide\', \'azur\', \'reste\',', '\'vide\', \'reste\',', azur],
   // N : un nombre porte son mot (208 a et b, 1), et 204-1
-  ['N1', 'le temps d\'un bras s\'écrit sans son mot', TS, 'motExtinction = comptes(\'s\\\'éteint\')', 'motExtinction = comptes(\'\')', nombres],
+  ['N1', 'le temps d\'un bras s\'écrit sans son mot', TS, 'motExtinction = comptes(\'Appel s\\\'éteint\')', 'motExtinction = comptes(\'\')', nombres],
   ['N2', 'le compte d\'un bras s\'écrit dès qu\'il court', SI, 'o.dans !== null && o.dans <= DERNIERES', 'o.dans !== null', nombres],
   ['N3', 'le départ du cœur s\'écrit de loin', SI, 'depart > DERNIERES ? -1 : depart', 'depart', nombres],
   ['N4', 'une seconde coupe écrit son temps', SI, 'ecrite ? motCoupeCourt(s) : null', 'motCoupeCourt(s)', nombres],
@@ -148,6 +166,18 @@ const MUTATIONS = [
   ['L10', 'ce qu\'elle désigne n\'est pas entouré', SI, 'if (bulle && bulle.vise !== null && !bulle.partante) coins(ctx, bulle.vise);', '', bulles],
   ['L11', 'une bulle partie entoure encore', SI, 'bulle.vise !== null && !bulle.partante)', 'bulle.vise !== null)', bulles],
   ['L12', 'les coins se ferment en cadre', DE, 'Math.min(12 * e, 0.3 * l, 0.3 * h)', 'Math.max(l, h) / 2', bulles],
+  ['M1', 'la Lame sans Appel libre perd ses tirets', BA, "attribut(f.b, 'data-prive', prive ? '1' : '0');", '', mots],
+  ['M2', 'la phrase de la Lame ne vient pas au survol', BA, "b.addEventListener('pointerenter', venir); ", '', mots],
+  ['M3', 'la phrase de la Lame ne vient pas au clavier', BA, "b.addEventListener('focus', venir); ", '', mots],
+  ['M4', 'un doigt posé compte pour un survol', BA, "if (ev?.pointerType !== 'touch') survolee = c.nom;", 'survolee = c.nom;', mots],
+  ['M5', 'avec un Appel libre, la phrase vient encore', BA, "survolee === 'lame' && !(libres > 0) ?", "survolee === 'lame' ?", mots],
+  ['M6', 'la phrase reste quand la souris est partie', BA, 'if (survolee === c.nom) survolee = null; };', '};', mots],
+  ['M7', 'elle prend la place de l\'ordre armé', BA, 'aideOrdre(etat, libres, eclaire) ?? (survolee', 'null ?? (survolee', mots],
+  ['M8', 'un lecteur d\'écran ne sait pas qu\'il manque un Appel', BA, 'if (prive) f.b.setAttribute(', 'if (false) f.b.setAttribute(', mots],
+  ['M9', 'un passage fermé ne dit pas par quoi', RE, 'const org = fermeur(vue, i),', 'const org = 0,', croix],
+  ['M10', 'une Morsure qui s\'éteint est dite un Appel', SI, 'q.type === TYPE_MORSURE ? motMorsure : motExtinction;', 'motExtinction;', nombres],
+  ['M11', 'le départ du cœur s\'arrondit au pouls', VU, 'Math.max(1, Math.ceil(t / 10)); };', '6 * Math.ceil(t / 60); };', depart],
+  ['M12', 'une durée des textes d\'ordre se dit en pouls', 'src/interface/textes/ordres.js', 'S en 18 s`);', 'S en 3 pouls`);', mots],
   ['L13', 'les coins ne prennent que la pointe d\'une épingle', SI, 'y = q.y - SOMMET_EPINGLE / 2; l = 2 * RAYON_TETE + 14 * e; h = SOMMET_EPINGLE + 14 * e;', '', bulles],
 ];
 

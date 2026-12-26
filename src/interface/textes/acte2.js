@@ -51,7 +51,7 @@ export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuise
     pourquoi: [
       `Retenue ${nom} : prévu ${virgule(prevu)} P par pouls.`,
       equilibre < 0 ? 'Au rythme prévu, aucun équilibre : la colonie se vide.' : `Au rythme prévu, la colonie tient à ${entier(equilibre)} P.`,
-      epuisement < 0 ? 'À ce rythme, elle ne s\'épuise pas.' : `Vide dans ${entier(epuisement)} pouls.`,
+      epuisement < 0 ? 'À ce rythme, elle ne s\'épuise pas.' : `Vide dans ${dureeDite(6 * Math.round(epuisement))}.`,
     ],
   };
 }
@@ -111,7 +111,7 @@ export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche
     // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
     else { trajet = trajetDit({ ...apercu, tresor }); pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${trajet}`); }
   }
-  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi, trajet };
+  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${dureeDite(6 * Math.round(faim))}`], pourquoi, trajet };
 }
 
 /**
@@ -515,7 +515,7 @@ export const SIGNES_ECHANGE = gele({
  */
 export function feuilleProposition({ souche = 2, pulsions = [], genre = 0 } = {}, propose) {
   const nom = nomSouche(souche);
-  const pourquoi = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`];
+  const pourquoi = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S en 60 s', `Elle prépare : ${nomAction(genre)}`];
   if (propose === null) return { vu: [`${nom} ne propose plus de Troc`], pourquoi };
   return {
     vu: [`${nom} te propose un Troc · encore ${secondes(propose.reste)} s`, `Tu reçois ${propose.x} ${lettre(propose.k1)}, tu donnes ${propose.y} ${lettre(propose.k2)}`],

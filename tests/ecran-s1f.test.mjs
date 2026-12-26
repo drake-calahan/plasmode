@@ -5,6 +5,7 @@
 // refus ; « attend » écrit au cran 2 ; la ligne écrite sous la règle d'avant ; l'Appel redessiné en disque sur sa cible ; la
 // Morsure usée sans ligne de carnet ; [Appel] offert sur une cellule d'Azur ; Z1 et Z12 (les verrous lus après les réglages ;
 // le cran tenu, recliqué, qui ne verrouille rien à l'écran).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -51,16 +52,16 @@ test('154 c : sans Appel, une ligne d\'état dit ce que fait le corps — il att
 
 test('160 (f) : une épingle remplacée attend son jeton — la ligne ne dit plus « Aucun Appel », et le décompte dit que l\'Appel se pose, pas qu\'un jeton se libère', () => {
   const attente = (fin, o = {}) => ({ ...seul(3), jetons: { libres: 0, verrous: [{ fin, x: 80, y: 60, type: 'etendue', ...o }] } });
-  for (const [fin, texte] of [[360, 'ton Appel se pose dans 1 pouls'], [330, 'ton Appel se pose dans 0:03'], [301, 'ton Appel se pose dans 0:01']]) {
+  for (const [fin, texte] of [[360, 'ton Appel se pose dans 6 s'], [330, 'ton Appel se pose dans 3 s'], [301, 'ton Appel se pose dans 1 s']]) {
     const m = modele(attente(fin)); assert.equal(m.etatCorps ?? null, null, texte); assert.equal(m.bandeau.decompte, texte); assert.deepEqual(relever(texte), []);
   }
   // une épingle levée : son jeton revient, sans Appel
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 0:03' »)
-  const l = modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: 330 }] } }); assert.equal(l.etatCorps?.texte, ATTEND); assert.equal(l.bandeau.decompte, 'Appel libre dans 0:03');
+  const l = modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: 330 }] } }); assert.equal(l.etatCorps?.texte, ATTEND); assert.equal(l.bandeau.decompte, 'Appel libre dans 3 s');
   // les deux : le décompte est celui du premier qui finit
   const deux = (a, b) => modele({ ...seul(3), jetons: { libres: 0, verrous: [{ fin: a }, { fin: b, x: 80, y: 60, type: 'etendue' }] } }).bandeau.decompte;
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 0:01' »)
-  assert.equal(deux(310, 340), 'Appel libre dans 0:01'); assert.equal(deux(340, 310), 'ton Appel se pose dans 0:01'); assert.equal(deux(320, 320), 'ton Appel se pose dans 0:02');
+  assert.equal(deux(310, 340), 'Appel libre dans 1 s'); assert.equal(deux(340, 310), 'ton Appel se pose dans 1 s'); assert.equal(deux(320, 320), 'ton Appel se pose dans 2 s');
 });
 
 test('160 (g) : la barre de Premier contact montre le compte écrit au-dessus d\'elle, k pas sur 6, et rien d\'autre', () => {

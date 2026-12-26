@@ -77,6 +77,8 @@ test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni u
     for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - r.x, f.y + k * (p.y - f.y) / 20 - r.y) >= r.r - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre le reste`);
     // un mur entre le contact et la seule place, sur le corps d'Azur : elle s'y pose plutôt que de se taire (forme d'avant : un mur tout autour, à trois cases, et elle derrière lui)
     const large = segment(67, 40, 84, 40).flatMap(([x]) => segment(x, 40, x, 66)).map(([x, y]) => [x, y, 2]), g2 = lire([[66, 52, 1]], { gisements: [], taches: [], etrangers: large, j2: { ...codeAzur(CORPS.length, large.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0) } });
+    // sur ce grand corps, une chose entre la place la plus proche et la cellule : elle se met là où rien ne les sépare
+    const C = prise(vide, 68.5, 51, 70, 54), z = pageDe(g2, { l, h, boites: [C] }), [n] = fleches(z); assert.ok(n, `${l}`); for (let k = 0; k <= 20; k++) assert.ok(Math.hypot((n.x + k * (p.x - n.x) / 20 - C.x) * 2 / C.l - 1, (n.y + k * (p.y - n.y) / 20 - C.y) * 2 / C.h - 1) >= 1, `${l} : elle montre ce qui est entre elles`);
     const m = pageDe(g2, { l, h, boites: [prise(vide, 67, 30, 71, 76)] }), [d] = fleches(m); assert.ok(d, `${l} : muette`); assert.ok(d.x > versEcran(m.camera, 71, 52).x, `${l} : au-delà du mur`);
   }
 });

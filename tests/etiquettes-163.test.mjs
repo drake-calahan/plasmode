@@ -1,6 +1,7 @@
 // Décision 163 (c) du J3 (sprint S1, lot A « Viser juste ») : « toucher une étiquette, c'est toucher ce qu'elle nomme. Jamais un Appel
 // posé sous un mot qu'on voulait lire. » Le joueur neuf (graine 13, 1:11) a touché « Veine en déclin » : un Appel s'est posé dessous.
 // Les mots sont relevés sur les appels faits aux deux toiles de la page (pageDe), non sur ce que le contrôle en lit.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -69,11 +70,11 @@ test('163 (c) et 172 (b) 2 : un mot tracé sur la carte ouvre la feuille de ce q
     }
   }
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; formes d'avant : « 'Ton cœur → flocon' », ici et à la feuille plus bas
-  for (const t of ['vide', 'Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', 'Objectif · flocon riche', '✂ Scalpel 1:00', POUSSE, 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
+  for (const t of ['vide', 'Ta cellule tombe en moins de 12 s', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', 'Objectif · flocon riche', '✂ Scalpel 1:00', POUSSE, 'Pont', '1']) assert.ok(vus.has(t), `${t} : ${[...vus].join(' | ')}`);
   assert.ok([...vus].some(t => /^Coupe d'Azur dans/.test(t)), [...vus].join(' | '));
   for (const t of ['vide', 'Objectif · flocon riche', '✂ Scalpel 1:00']) assert.ok(passent.has(t) && !ouvrent.has(t), `${t} n'ouvre rien : ${[...passent].join(' | ')}`);
   // (refondu à la réunion de T2a ; formes d'avant, d'avant la décision 172 c : « 'ta cellule tombe dans 2 pouls', 'Ton cœur → flocon' »)
-  for (const t of ['Ta cellule tombe dans 2 pouls', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', POUSSE, 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
+  for (const t of ['Ta cellule tombe en moins de 12 s', 'Ton cœur a faim\u00a0: il part vers ce qui te nourrit', POUSSE, 'Pont', '1']) assert.ok(ouvrent.has(t) && !passent.has(t), `${t} ouvre : ${[...ouvrent].join(' | ')}`);
 });
 
 test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annoncée, la cellule qui tombe, le cœur en marche, la Poussée, la structure d\'Azur', () => {
@@ -81,7 +82,7 @@ test('163 (c) : chaque mot ouvre la feuille de ce qu\'il nomme : la coupe annonc
   const feuille = t => { const m = mot(b, t); return b.toucher([m.x, m.y]).etat.feuille; };
   assert.deepEqual([feuille(/^Coupe d'Azur/).genre, feuille(/^Coupe d'Azur/).org], ['epingleRivale', 2]);
   // (refondu à la décision 172 (c), point 3 : les deux couches disent à qui est la cellule ; formes d'avant : « ta cellule tombe dans 2 pouls », et de la Solidité « tombe dans 2 pouls »)
-  const tombe = b.ecrits.filter(e => dit(e) === 'Ta cellule tombe dans 2 pouls'); assert.equal(tombe.length, 2);
+  const tombe = b.ecrits.filter(e => dit(e) === 'Ta cellule tombe en moins de 12 s'); assert.equal(tombe.length, 2);
   for (const m of tombe) assert.equal(b.toucher([m.x, m.y]).etat.feuille.genre, 'rivale');
   assert.equal(feuille('Ton cœur a faim : il part vers ce qui te nourrit').genre, 'coeur');
   assert.deepEqual([feuille('2 cellules sur 8').genre, feuille('2 cellules sur 8').numero], ['epingle', 3]);
