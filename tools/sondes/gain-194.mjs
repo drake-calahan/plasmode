@@ -39,8 +39,9 @@ export function creerLivre({ sur = null } = {}) {
     if (!(Math.abs(x) > 0)) return; L[k] = (L[k] ?? 0) + x;
     if (i >= 0) { const l = lieux[k] ??= [0, 0, 0]; l[0] += poids; l[1] += poids * (i % m.L); l[2] += poids * ((i / m.L) | 0); situer(k, i, poids); }
   };
-  // le côté d'une perte, vu du premier cœur : sa part dans chacune des huit directions (0 : la droite, 2 : le bas)
-  const situer = (k, i, poids) => { const h = m.organismes[J].etat.coeurs[0]?.cellule ?? -1; if (h < 0) return; const c = cotes[k] ??= [0, 0, 0, 0, 0, 0, 0, 0]; c[(Math.round(Math.atan2(((i / m.L) | 0) - ((h / m.L) | 0), i % m.L - h % m.L) / (Math.PI / 4)) + 8) % 8] += poids; };
+  // le côté d'une perte, vu du premier cœur où il est à la fin du pouls (il a pu marcher) : sa part dans chacune des huit directions (0 : la droite, 2 : le bas)
+  const situer = (k, i, poids) => { const c = cotes[k] ??= new Map(); c.set(i, (c.get(i) ?? 0) + poids); };
+  const octants = h => Object.fromEntries(Object.entries(cotes).map(([k, c]) => { const S = [0, 0, 0, 0, 0, 0, 0, 0]; if (h >= 0) for (const [i, p] of c) S[(Math.round(Math.atan2(((i / m.L) | 0) - ((h / m.L) | 0), i % m.L - h % m.L) / (Math.PI / 4)) + 8) % 8] += p; return [k, S]; }));
   const cumuls = org => { const c = org.etat.cumul, x = org.etatJ2.contact; return { l0: c.extraitGisement[0], ex: c.extrait[0], ent: c.entretien[0], pompe: c.pompe[0], per: c.pertes[0], faim: c.faim[0] + c.perissable[0], trop: c.tropPlein[0] + c.gaspille[0], det: c.detritus[0], dep: c.depense[0], brule: x.brule[0], recu: x.recu[0], cede: x.cede[0], coeur: c.coeur[0], ap: (org.etatJ2.apporte ?? [0])[0], ech: (org.etatJ2.echange ?? [0])[0], sorti: m.etatJ2.sorti[0], sel: org.etatJ2.autodigestion[0] }; };
   function garder(org) {
     mAvant.set(m.m); pAvant.set(m.proprio); dAvant.set(m.tDelie); rAvant.set(m.rendue); cum = cumuls(org); tresors = org.etat.coeurs.map(H => H.tresor[0]); tresorAvant = tresors[0] ?? 0; if (m.K > 1) solAvant.set(m.reserve[0]);
@@ -104,7 +105,7 @@ export function creerLivre({ sur = null } = {}) {
       let mobile = 0, prov = 0, chan = 0, bio = 0, del = 0; for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (K.capacite[0] * m.m[i] + K.capaciteVeine[0] * m.vol[i]) * m.facteurC[i] * m.phi[0][i]; prov += m.provision[0][i]; chan += m.chantier[0][i]; bio += m.m[i]; if (m.tDelie[i] >= 0) del++; }
       const o = {}; for (const k in L) if (Math.abs(L[k]) >= 0.005) o[k] = +L[k].toFixed(3);
       const ou = {}; for (const k in lieux) if (lieux[k][0] > 0.2) ou[k] = [Math.round(lieux[k][1] / lieux[k][0]), Math.round(lieux[k][2] / lieux[k][0])];
-      const la = { t, terme: [B.termes[0], B.termes[1], B.termes[2], B.termes[3]], s: B.surplus[0], net: +somme(Object.values(L)).toFixed(3), L: o, ou, cotes, n: org.n, dn: org.n - nAvant, del, stock: { mobile: +mobile.toFixed(1), prov: +prov.toFixed(1), chan: +chan.toFixed(1), tissu: +(bio * K.composition[0]).toFixed(1) },
+      const la = { t, terme: [B.termes[0], B.termes[1], B.termes[2], B.termes[3]], s: B.surplus[0], net: +somme(Object.values(L)).toFixed(3), L: o, ou, cotes: octants(h), n: org.n, dn: org.n - nAvant, del, stock: { mobile: +mobile.toFixed(1), prov: +prov.toFixed(1), chan: +chan.toFixed(1), tissu: +(bio * K.composition[0]).toFixed(1) },
         coeur: H ? { x: h % m.L, y: (h / m.L) | 0, tresor: +H.tresor[0].toFixed(2), plafond: plafondCoeur(m, org, 0, 0), repu: H.repu[0], faim: H.faim, phi: +m.phi[0][h].toFixed(3), pris: +versCoeur.toFixed(2), autres: +org.etat.coeurs.slice(1).reduce((x, c) => x + (c ? c.tresor[0] : 0), 0).toFixed(2) } : null, fl, deces, ev: evs };
       pouls.push(la); if (sur !== null) sur({ m, org, la }); L = {}; lieux = {}; cotes = {}; deces = {}; versCoeur = 0; nAvant = org.n; evs = [];
     }

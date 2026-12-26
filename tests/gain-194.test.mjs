@@ -213,6 +213,24 @@ test('194 (c) : où des cellules maigrissent : ce que la faim ôte aux cellules 
   assert.equal(lieu([D, D, { ...D, maigre: 5 }], { entre: k => (k === 2 ? [{ decalage: 20, m: x => (x > 54 ? 0.7 : 1) }, { decalage: 40 }] : []) }), '· cellules qui maigrissent : 5 S, vers la droite');
 });
 
+test('194 (c) : un côté ne se dit qu\'à partir de 2 S, s\'il porte avec ses voisins les trois quarts de la perte, vu du cœur où il est quand tu le lis, et pour ce pouls-là', () => {
+  // un bras à droite, un bras à gauche, dix cellules chacun ; `part` : ce que la droite a perdu, sur dix
+  const bras = [...goutte(52, 52, 40), ...Array.from({ length: 10 }, (_, k) => [[56 + k, 52], [48 - k, 52]]).flat()], D = pouls({ corps: bras }), fond = part => (x, y) => (y !== 52 || Math.abs(x - 52) < 4 ? 1 : x > 52 ? 1 - part / 50 : 1 - (10 - part) / 50);
+  const dit = (P, o, quoi = '· cellules qui maigrissent') => jouer(P, o).at(-1).pourquoi.find(t => t.startsWith(quoi)), perd = (maigre, part) => ({ ...D, maigre, m: fond(part) });
+  assert.equal(dit([D, D, perd(5, 8)]), '· cellules qui maigrissent : 5 S, vers la droite'); assert.equal(dit([D, D, perd(5, 7)]), '· cellules qui maigrissent : 5 S', 'sept dixièmes : la faim est des deux côtés');
+  assert.equal(dit([D, D, perd(2, 10)]), '· cellules qui maigrissent : 2 S, vers la droite'); assert.equal(dit([D, D, perd(1, 10)]), '· cellules qui maigrissent : 1 S', 'une cellule ou deux : trop peu pour un côté');
+  assert.equal(jouer([D, D, perd(5, 7)]).at(-1).vu[0], 'Des cellules maigrissent : 4 S de moins');
+  // au pouls d'avant, c'était à gauche
+  assert.equal(dit([D, D, perd(5, 0), { ...D, maigre: 5, m: (x, y) => (y === 52 && x > 55 ? 0.8 : fond(0)(x, y)) }]), '· cellules qui maigrissent : 5 S, vers la droite');
+  // le cœur a marché dans le pouls : ce qui maigrissait à sa droite est maintenant à sa gauche
+  const coeur = x => ({ coeurs: [{ x, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0] }] }), milieu = (x, y) => (y === 52 && x > 55 && x < 60 ? 0.6 : 1);
+  assert.equal(dit([D, D, { ...D, maigre: 5, m: milieu, ...coeur(65) }], { entre: k => (k === 2 ? [{ decalage: 20, ...coeur(52) }, { decalage: 40, ...coeur(65) }] : []) }), '· cellules qui maigrissent : 5 S, vers la gauche');
+  // l'usure de même
+  const front = { ...D, cede: 10, etrangers: [[58, 51, AZUR]], j2: { ...codeAzur(40, 1), contact: (x, y) => (x === 58 && y === 52 ? 2 : 0) } }, usure = '· usure au contact';
+  assert.equal(dit([D, front, front], {}, usure), '· usure au contact : 5 S, vers la droite'); assert.equal(dit([D, front, { ...front, cede: 2 }], {}, usure), '· usure au contact : 1 S');
+  assert.equal(dit([D, front, { ...front, ...coeur(65) }], { entre: k => (k === 2 ? [{ decalage: 20, ...coeur(52) }, { decalage: 40, ...coeur(52) }] : []) }, usure), '· usure au contact : 5 S, vers la gauche');
+});
+
 test('194 (b), 184 (d) : l\'Entretien qui monte se dit par ce qui coûte : les veines, les cellules, ou les deux, et chacun pour sa part', () => {
   const D = pouls(), dit = o => chute(D, { ...D, ...o });
   const veines = dit({ veines: 6.4, tissu: 1.5 }); assert.equal(veines.texte, 'Tes veines ont épaissi : − 4 S', 'leur part, 4,4 S, pas les 4,9 S de l\'Entretien'); assert.deepEqual(veines.vu.slice(0, 2), ['Tes veines ont épaissi : 4 S de moins', 'Une veine épaisse coûte plus à ton corps.']);
