@@ -1,6 +1,6 @@
 // PLASMODE v2 — décision 209 (209-1, cahier du J3, § 0.91 ; docs/v2/s1/lot-t2b-6.md) : ce qu'une proposition de l'écran annonce arrive-t-il, dans la minute, à qui ne la suit pas ?
 // Un joueur qui joue sans rien suivre (le plan `vivres` à Premier contact, l'automate à l'écran au Détour) ; à chaque proposition montrée, ce que la partie devient :
-//   dabord : l'épingle montrée, « celle que rien ne sert » : la distance de ton corps à elle, seconde par seconde. Vrai : une minute après, ton corps n'y est pas (à plus de deux cellules).
+//   dabord : l'épingle montrée, « celle que rien ne sert » : la distance de ton corps à elle, seconde par seconde. Vrai : en une minute, il ne s'en approche pas de plus de trois cellules.
 //   coeur  : le cœur montré : ses pouls de faim. Vrai : affamé la moitié de la minute au moins, ou mort.
 //   relier : la coupe annoncée. Vrai : à l'heure dite, la cellule montrée n'est plus à toi.
 //   route  : l'Appel montré. Vrai : une minute après, ton corps n'y est pas.
@@ -49,7 +49,9 @@ export function conseilsDe(lieu, graine, { duree = null } = {}) {
 /** L'avis disait-il vrai ? true, false, ou null (la partie finit avant qu'on le sache). */
 export function vrai(a, fin) {
   const minute = fin - a.tic >= MINUTE, S = MINUTE / 10;
-  if (a.id === 'dabord' || a.id === 'route') { const k = a.d.slice(0, S).findIndex(d => d <= 2); return k >= 0 ? false : minute ? true : null; }
+  // (D'abord) le bras oublié n'a pas bougé : trois cellules gagnées au plus en une minute, tant que son Appel est là ; levé avant trente secondes : on ne sait pas
+  if (a.id === 'dabord') { const e = a.epingles.find(q => q.x === a.x && q.y === a.y), la = a.sert.slice(0, S), n = la.indexOf(-1) < 0 ? la.length : la.indexOf(-1); return e === undefined || n < S / 2 ? null : e.d - Math.min(...a.d.slice(0, n)) > 3 ? false : n >= S || !minute ? (minute ? true : null) : true; }
+  if (a.id === 'route') { const k = a.d.slice(0, S).findIndex(d => d <= 2); return k >= 0 ? false : minute ? true : null; }
   if (a.id === 'coeur') return !minute ? null : a.faim.slice(0, S).filter(f => f >= FAIM_AFFAME).length >= S / 2;
   if (a.id === 'relier') { const k = a.mien.indexOf(0); return k >= 0 ? true : fin - a.tic >= SUITE - 10 ? false : null; }
   if (a.id === 'tenir') return a.mien.slice(0, S).includes(0) || a.a.slice(0, S + 1).some(n => n < a.a[0] * 2 / 3) ? true : minute ? false : null;
