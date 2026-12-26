@@ -145,7 +145,8 @@ test('B3 : la flèche du cœur affamé se voit toujours, sans lentille ; le ruba
   assert.ok(Math.hypot(f.x1 - f.x0, f.y1 - f.y0) >= 3 * E - 1e-6, `longueur ${Math.hypot(f.x1 - f.x0, f.y1 - f.y0)}`);
   // le ruban
   s = scene(v, { lentille: 0, ruban: { x0: 400, y0: 350, x: 500, y: 300, valide: true } }, cam);
-  assert.deepEqual(s.ruban, { x0: 400, y0: 350, x1: 500, y1: 300, valide: true, texte: 'Appel' });
+  // (refondu, décision 205 c du J3 : le ruban d'un Appel qui irait droit porte les `n` points de son passage, aucun ici. Forme d'avant : { x0, y0, x1, y1, valide, texte })
+  assert.deepEqual(s.ruban, { x0: 400, y0: 350, x1: 500, y1: 300, valide: true, texte: 'Appel', n: 0, xs: [], ys: [] });
   assert.equal(scene(v, { lentille: 0, ruban: { x0: 400, y0: 350, x: 5, y: 5, valide: false } }, cam).ruban.valide, false);
   // avec Flux : les étiquettes
   assert.ok(scene(v, { lentille: 1 }, cam).etiquettes.posees.length > 0);

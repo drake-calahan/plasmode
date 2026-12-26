@@ -31,7 +31,7 @@ const MUTATIONS = [
   ['G4', 'la Morsure se cherche chez le joueur, pas chez la rivale', CT, 'for (let o = 2; o < O.length; o++) {\n    const I = O[o].etat.intentions;', 'for (let o = 1; o < 2; o++) {\n    const I = O[o].etat.intentions;', usure],
   ['G5', 'une Morsure sur une autre rivale est la cause', CT, 'I[a].type === TYPE_MORSURE && I[a].cible === 1 && dx', 'I[a].type === TYPE_MORSURE && dx', usure],
   ['G6', 'un Appel de la rivale est la cause', CT, 'I[a].type === TYPE_MORSURE && I[a].cible === 1 && dx', 'dx', usure],
-  ['G7', 'l\'usure ne nomme plus la rivale', RS, 'a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0', '0', usure],
+  ['G7', 'l\'usure ne nomme plus la rivale', RS, 'cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, c) : 0', '0', usure],
   ['G8', 'une Morsure à plus de 6 cellules à l\'ouest est la cause', CT, 'dx >= -MORSURE_PRES && ', '', usure],
   ['G9', 'une Morsure à plus de 6 cellules au nord est la cause', CT, ' && dy >= -MORSURE_PRES', '', usure],
   ['H1', 'la barre ne montre que le compte', VI, 'return haut > 0 ? Math.round(', 'return false ? Math.round(', barre],

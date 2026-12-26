@@ -13,6 +13,7 @@
 import { avancer, soumettre, instantane, restaurer, empreinteMonde, copierMondeDans, pointsSimples } from '../logique/monde.js';
 import { chargerLieu } from '../logique/lieux/charger.js';
 import { installerLieu } from '../logique/lieux/regle.js';
+import { prendreAppelDroit } from '../logique/intention.js';
 import { sansCoeur } from '../logique/lieux/objectifs.js';
 import {
   sceneReference, creerJoueurPrototype, sceneBarre, sceneDisqueNourri, sceneAppel, sceneDisque, sceneContact, sceneDuelMiroir, sceneColonie, sceneGrandCorps, scenePhage, sceneLichen,
@@ -625,6 +626,7 @@ export function restaurerPartie(source, sauvegarde, { queue = [] } = {}) {
     pic = l.pic; journalPartie = l.journal; inst = l.instantane;
   } else { pic = sauvegarde.pic; journalPartie = sauvegarde.journal; inst = sauvegarde.monde; }
   restaurer(b.monde, inst);
+  if (source.appelDroit === 1) prendreAppelDroit(b.monde);   // (décision 199 b : une sauvegarde d'avant n'a pas les passages de ses Appels)
   const P = nouvellePartie(source, b);
   P.pic = pic;
   for (const e of journalPartie) P.journal.push({ tic: e.tic, commande: e.commande });

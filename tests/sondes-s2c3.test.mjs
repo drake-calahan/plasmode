@@ -9,19 +9,21 @@ import { propositionsDe, resumer } from '../tools/sondes/propositions-s2c3.mjs';
 
 // (Refait à la décision 186 (i) : sous la conduite de 171, 175 à 179, la partie de la graine 5 n'y arrive plus ; avant, s1-2c3-coeur-merci-g5.json, tic 2 353.
 // Refait à la décision 191 (a) : le cœur de Premier contact ne marche que sur ordre, le plan « vivres » n'y arrive plus de 1 à 14 ; avant, s1-2f-coeur-merci-g10.json, tic 3 893.
-// Refait aux décisions 197 (a) et (b), même plan : un ordre gratuit le reste jusqu'au bout ; avant, t2b1a-coeur-merci-g12.json, tic 3 623)
-test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/t2b1a-coeur-merci-g13.json ; arrêtée avant, elle dit « jamais »', () => {
-  const garde = JSON.parse(readFileSync(new URL('./donnees/t2b1a-coeur-merci-g13.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine, { plan: 'assaut' });
+// Refait aux décisions 197 (a) et (b), même plan : un ordre gratuit le reste jusqu'au bout ; avant, t2b1a-coeur-merci-g12.json, tic 3 623.
+// Refait à la décision 199 (b), même plan : l'Appel va droit ; avant, t2b1a-coeur-merci-g13.json, tic 4 233)
+test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/t2b1c-coeur-merci-g6.json ; arrêtée avant, elle dit « jamais »', () => {
+  const garde = JSON.parse(readFileSync(new URL('./donnees/t2b1c-coeur-merci-g6.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine, { plan: 'assaut' });
   assert.deepEqual([r.graine, r.ticMerci, r.journal], [garde.graine, garde.ticMerci, garde.journal]);
   assert.deepEqual(mesurerCoeurMerci(5, { fin: 60 }), { graine: 5, ticMerci: null, journal: [] });
 });
-test('fumée : tools/sondes/propositions-s2c3.mjs suit une partie jouée : la première proposition du Détour paraît au tic, à la place et pour la durée du relevé ; le résumé les compte par lieu', () => {
+test('fumée : tools/sondes/propositions-s2c3.mjs suit une partie jouée : la première proposition du Dédale paraît au tic, à la place et pour la durée du relevé ; le résumé les compte par lieu', () => {
   const releve = readFileSync(new URL('../docs/v2/s1/releves/s2c3-propositions.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
-  const garde = releve.find(o => o.lieu === 'detour' && o.graine === 1 && o.joueur === 'ecran'), premiere = garde.dites[0], r = propositionsDe('detour', 1, 'ecran', { duree: premiere.tic + 80 });
+  // (refondu, décision 209, lot T2b-6 : [D'abord], la première du Détour, se tait ; celle du Dédale est la Route, au tic 65. Forme d'avant : 'detour', les deux fois)
+  const garde = releve.find(o => o.lieu === 'dedale' && o.graine === 1 && o.joueur === 'ecran'), premiere = garde.dites[0], r = propositionsDe('dedale', 1, 'ecran', { duree: premiere.tic + 80 });
   assert.deepEqual([r.dites[0].id, r.dites[0].tic, r.dites[0].ici, r.dites[0].s], [premiere.id, premiere.tic, premiere.ici, premiere.s]);
   assert.ok(r.lectures > 0 && r.ms >= 0);
   const R = resumer([r, { ...r, graine: 2, dites: [] }]);
-  assert.deepEqual([R['detour ecran'].parties, R['detour ecran'][premiere.id], R['detour ecran'].parPartie], [2, 1, Math.round(r.dites.length / 2 * 10) / 10]);
+  assert.deepEqual([R['dedale ecran'].parties, R['dedale ecran'][premiere.id], R['dedale ecran'].parPartie], [2, 1, Math.round(r.dites.length / 2 * 10) / 10]);
 });
 test('fumée : tools/sondes/viser-163.mjs, VISER=peau QUI=toi — les pixels jaunes de ton corps, à ta cellule la plus proche ; le relevé tient sous PORTEE_PEAU (98 sur 100), et l\'aimant de la souris en laissait plus d\'un sur quatre', async () => {
   const { PORTEE_PEAU } = await import('../src/interface/visee.js'), lire = f => readFileSync(new URL(f, import.meta.url), 'utf8');

@@ -86,8 +86,9 @@ test('fumée : tools/sondes/plans-contact.mjs, un joueur, un seul plan, par l\'�
 });
 
 test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le joueur qui suit l\'écran vidait les événements avant elle : 0 coupe sur 200 parties ; et `org` est le corps coupé, non celui qui coupe)', () => {
-  const r = mesurerPlan('attendre3', 1, { fin: 1400 }), q = mesurerPlan('trancher', 8, { fin: 2300 });
-  assert.deepEqual([r.coupes, r.siennes], [0, 1], 'attendre3 ne coupe jamais ; Azur le coupe au tic 1 352');
+  const r = mesurerPlan('attendre3', 3, { fin: 1700 }), q = mesurerPlan('trancher', 5, { fin: 2300 });
+  // (refondu, décision 199 b : les Appels vont droit, les parties changent. Formes d'avant : attendre3 à la graine 1, [0, 1] au tic 1 400 ; trancher à la graine 8, les mêmes nombres)
+  assert.deepEqual([r.coupes, r.siennes], [0, 2], 'attendre3 ne coupe jamais ; Azur le coupe deux fois avant le tic 1 700');
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : les parties changent, celle de la graine 4 n'a plus de Lame avant le tic 2 300. Forme d'avant : graine 4, [1, 2])
   assert.deepEqual([q.coupes, q.siennes], [1, 3], 'trancher : une Lame, et trois coupes d\'Azur');
 });
@@ -95,10 +96,11 @@ test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le j
 // ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran
 
 test('189 (c) : à la même graine, `ordres` joue comme `vivres` jusqu\'à la première proposition, puis donne son ordre deux secondes après, et la règle l\'accepte', () => {
-  const a = mesurerPlan('vivres', 1, { fin: 1000 }), b = mesurerPlan('ordres', 1, { fin: 1000 });
+  // (décision 209, lot T2b-6 : [D'abord] ne sort plus, la première proposition est le Cœur, à la graine 1 vers le tic 1 400. Forme d'avant : `fin: 1000`, et 'dabord')
+  const a = mesurerPlan('vivres', 1, { fin: 1500 }), b = mesurerPlan('ordres', 1, { fin: 1500 });
   assert.deepEqual(a.propositions.map(p => [p.id, p.tic]), b.propositions.map(p => [p.id, p.tic]), 'la même proposition, au même tic');
   assert.ok(b.propositions.length >= 1); assert.ok(a.propositions.every(p => p.suivi === null), 'le témoin ne suit rien');
-  assert.deepEqual(b.propositions.map(p => [p.id, p.suivi - p.tic, p.fait]), [['dabord', REACTION, 'fait']]); assert.deepEqual(b.refusSuivis, {});
+  assert.deepEqual(b.propositions.map(p => [p.id, p.suivi - p.tic, p.fait]), [['coeur', REACTION, 'fait']]); assert.deepEqual(b.refusSuivis, {});
 });
 
 test('189 (c) : la Route de qui suit l\'écran contourne la roche par deux jalons au moins, que l\'aperçu accepte ; sans chemin, il n\'en trace pas', () => {

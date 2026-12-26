@@ -423,7 +423,8 @@ test('S1 § 3.1 : le champ 50 d\'une Route — ordre 4, jalonCourant, nbJalons, 
 test('S1 § 2.8 : une Route au Détour, graine 1 — chaque cellule née pendant qu\'elle est seule est dans son couloir ou sur un flocon touché ; la matière est gardée', () => {
   const P = creerPartie(lireLieu('detour'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1], L = M.L, m0 = matiere(M, 0);
   avancerPartie(P, 60); evenements(P);
-  soumettreJoueur(P, route([[40, 30], [34, 50], [57, 72]])); avancerPartie(P, 1);
+  // (refondu, décision 199 b : une Route suit son tracé, 77 cellules y suffisent ; un quatrième jalon, le minimum de 100 inchangé. Forme d'avant : [[40, 30], [34, 50], [57, 72]])
+  soumettreJoueur(P, route([[40, 30], [34, 50], [57, 72], [80, 60]])); avancerPartie(P, 1);
   assert.deepEqual(evenements(P).filter(e => e.type === 'refus'), []);
   const t = org.etat.intentions[0], pts = []; for (let k = 0; k < t.jalons.length; k += 2) pts.push(t.jalons[k + 1] * L + t.jalons[k]);
   let avant = Uint8Array.from(M.proprio), nees = 0, dehors = 0; const rangs = new Set(), couloirs = [null];

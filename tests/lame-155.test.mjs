@@ -31,8 +31,8 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
   // (décision 157 g) les longs traits, dont les bouts sont loin de toi, passent quand leur milieu est à portée
   const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, milieu = 0, autres = 0;
   // (décision 197 a et b : la partie de la graine 11 change, aucun de ses longs traits n'y passe plus par son seul milieu ; la graine 10, qui en a, s'y
-  // ajoute, mêmes essais. Forme d'avant : la graine 11 seule)
-  for (const graine of [11, 10]) jouerScripte('contact', { graine, duree: 3000, suivre(P, ev, tic) {
+  // ajoute, mêmes essais. Forme d'avant : la graine 11 seule) (décision 199 b : de même, la graine 1 au lieu de la 10. Forme d'avant : [11, 10])
+  for (const graine of [11, 1]) jouerScripte('contact', { graine, duree: 3000, suivre(P, ev, tic) {
     // (décision 171 : au tic 2 399 un jeton revenait au tic suivant, celui où la commande est jugée ; la trame, elle, dit encore « aucun ».
     // On regarde donc au milieu d'un pouls. Forme d'avant : tic % 600 = 599)
     if (tic !== 1025 && tic % 600 !== 569) return;
@@ -94,8 +94,9 @@ test('155 (g), D6 : à la brèche d\'Azur, un bout à 2 cellules de ton corps ma
   // (refondu à la décision 162 : sous `conduite: 1` le Scripté ne se bat plus à la brèche ; la partie se joue sans cette donnée, la même
   // qu'avant à l'octet. Forme d'avant : le lieu livré) (refondu, lot T2b-1a, décision 191 a : sans `coeurFixe` non plus, elle est encore la même ; avec elle, 8 coupes permises
   // seulement sur 204 tracés. Forme d'avant : « const { conduite, ...source } »)
-  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0; const ecarts = [], { conduite, coeurFixe, ...source } = lireLieu('contact');
-  assert.deepEqual([conduite, coeurFixe], [1, 1]);
+  // (refondu, lot T2b-1c, décision 199 b : sans `appelDroit` non plus, elle est encore la même. Forme d'avant : « const { conduite, coeurFixe, ...source } »)
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0; const ecarts = [], { conduite, coeurFixe, appelDroit, ...source } = lireLieu('contact');
+  assert.deepEqual([conduite, coeurFixe, appelDroit], [1, 1, 1]);
   jouerScripte('contact', { graine: 7, duree: 3100, source, suivre(P, ev, tic) {
     if (tic < 1739 || tic % 240 !== 59) return;
     const L = mondeDe(P).L, t = prendreTrame(P); if (t === null) return;

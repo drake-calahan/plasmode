@@ -82,7 +82,7 @@ const MUTATIONS = [
   ['R6', 'la feuille d\'une cellule grise parle d\'Azur entière', HU, 'if (feuille.x >= 0 && feuille.y >= 0 && estReste(vue, feuille.y * vue.W + feuille.x)) f.pourquoi = [phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x)), ...f.pourquoi];', '', usures],
   ['R7', 'l\'anneau qui montre le reste n\'est pas placé', RE, 's.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) });', '', captures],
   ['R8', 'il est placé, et n\'est pas tracé', RE, 'if (s.restes) for (let k = 0;', 'if (false) for (let k = 0;', captures],
-  ['R9', 'une rupture contre un reste accuse Azur', RE, 'reste = souche > 0 && resteAutour(vue, a2);', 'reste = false;', captures],
+  ['R9', 'une rupture contre un reste accuse Azur', RE, 'reste = souche > 0 && resteAutour(vue, c);', 'reste = false;', captures],
   ['R10', 'une rupture contre Azur vivante accuse un reste', RE, 'n += estReste(vue, j) ? 1 : -1; }', 'n += 1; }', captures],
   ['R11', 'une cellule à toi coupée du cœur passe pour un reste', VE, 'vue.proprio[i] > JOUEUR && vue.proprio[i] !== PROPRIO_MUR && vue.cellules !== undefined', 'vue.cellules !== undefined', usures],
   // C : la flèche du cœur suit son chemin (point 6)
