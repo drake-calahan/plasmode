@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { evenements } from '../../src/jeu/partie.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
-import { coupeQuiAffame } from '../../src/interface/automates/coupe-affame.js';
+import { coupeQuiAffame, coupeQuiPrive } from '../../src/interface/automates/coupe-affame.js';
 import { suivreEcran } from './suivre-ecran.mjs';
 import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
@@ -87,11 +87,70 @@ function assaut(t) {
   riche(t);
 }
 
+// (décision 196, prototype) les réponses visées. lame : trancher sans attendre qu'elle ait vidé son flocon de départ, le trait qui lui ôte le plus de flocons
+function lame(t) {
+  if (t.v.tic > OUVERTURE) {
+    const i0 = coeurAzur(t.v), W = t.v.W, a = coupeQuiAffame(t.v, i0, t.D), r = a.etat === 'dessus' || (a.etat === 'nourri' && a.coupe === null && a.lieu < 0) ? coupeQuiPrive(t.v, i0, t.D) : a;
+    if (a.etat === 'cache') t.appel({ x: GOUTTE_BLEUE.x - 15, y: GOUTTE_BLEUE.y }, REPIT.bras);
+    else if (r.coupe !== null) { if (t.libres() > 0) t.jouer(r.coupe); }
+    else if (r.lieu >= 0) t.appel({ x: r.lieu % W, y: (r.lieu - r.lieu % W) / W }, REPIT.bras);
+  }
+  riche(t);
+}
+// voit-on Azur à quatre cellules ou moins de (x, y) ?
+function azurPres(v, x, y, r = 4) { for (let b = y - r; b <= y + r; b++) for (let a = x - r; a <= x + r; a++) if (a >= 0 && b >= 0 && a < v.W && b < v.H && v.proprio[b * v.W + a] === AZUR) return true; return false; }
+// centreDabord : le riche seul, puis un seul des deux flocons d'Azur (celui où on ne la voit pas), puis le sien, puis l'autre
+function centreDabord(t) {
+  const { v, m } = t;
+  if (t.aPrendre(RICHE) !== null && v.tic < 900 && m.riche !== true) { t.appel(ODEURS[RICHE], REPIT.vivres); return; }
+  m.riche = true;
+  if (m.cible === undefined) m.cible = azurPres(v, ODEURS[5].x, ODEURS[5].y) && !azurPres(v, ODEURS[4].x, ODEURS[4].y) ? 4 : 5;
+  for (const n of [RICHE, m.cible, PROCHE, 9 - m.cible]) { const p = t.aPrendre(n); if (p !== null) t.appel(p, REPIT.vivres); }
+}
+// tenir : le riche et le sien, Tenir sur le bras au plus près d'elle, l'autre Appel reprend ce qu'elle a pris, puis va aux flocons libres
+function tenir(t) {
+  const { v, m } = t, W = v.W;
+  for (const n of [RICHE, PROCHE]) { const p = t.aPrendre(n); if (p !== null) t.appel(p, REPIT.vivres); }
+  if (v.tic > OUVERTURE && t.libres() > 0 && v.tic - (m.tenir ?? -Infinity) > 900) {
+    let i = -1, d = Infinity;
+    for (let a = 0; a < v.N; a++) {
+      if (v.proprio[a] !== JOUEUR) continue;
+      const x = a % W, y = (a - x) / W, e = (x - GOUTTE_BLEUE.x) * (x - GOUTTE_BLEUE.x) + (y - GOUTTE_BLEUE.y) * (y - GOUTTE_BLEUE.y);
+      if (e < d) { d = e; i = a; }
+    }
+    if (i >= 0) { m.tenir = v.tic; t.jouer({ type: 'appeler', x: i % W, y: (i - i % W) / W, ordre: 'tenir' }); }
+  }
+  for (const n of [5, 4]) { const p = t.aPrendre(n); if (p !== null && !azurPres(v, p.x, p.y)) t.appel(p, REPIT.vivres); }
+}
+// raid : dès que son bras est dehors (ou à 90 s), droit sur son cœur : un Appel au plus près de lui, la Poussée dessus, et mordre ce qui bouche
+function raid(t) {
+  const { v, m } = t, W = v.W, H = v.H, P = v.proprio, i0 = coeurAzur(v);
+  if (m.parti !== true && v.tic > 300) { if (v.tic > 900) m.parti = true; else for (let i = 0; i < v.N && m.parti !== true; i++) if (P[i] === AZUR && i % W < 78) m.parti = true; }
+  if (m.parti === true) {
+    const c = i0 >= 0 ? { x: i0 % W, y: (i0 - i0 % W) / W } : GOUTTE_BLEUE;
+    let bord = -1, db = Infinity, mord = -1, dm = Infinity;
+    for (let i = 0; i < v.N; i++) {
+      const x = i % W, y = (i - x) / W, e = (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y); if (e > 400) continue;
+      if (P[i] === PROPRIO_LIBRE && t.D[i] < 200 && e >= 4 && (e < db || (e === db && t.D[i] < t.D[bord]))) { db = e; bord = i; }
+      if (P[i] === AZUR && i !== i0 && e < dm && v.tic - (m.morsures[i] ?? -Infinity) >= REPIT.morsure) {
+        let touche = false; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (x + a >= 0 && y + b >= 0 && x + a < W && y + b < H && P[(y + b) * W + x + a] === JOUEUR) touche = true;
+        if (touche) { dm = e; mord = i; }
+      }
+    }
+    const e = t.epingles.find(q => (q.x - c.x) * (q.x - c.x) + (q.y - c.y) * (q.y - c.y) <= 400);
+    if (e === undefined) { if (bord >= 0) t.appel({ x: bord % W, y: (bord - bord % W) / W }, REPIT.bord); else t.appel({ x: GOUTTE_BLEUE.x - 15, y: GOUTTE_BLEUE.y }, REPIT.bras); }
+    else if (v.tic - m.poussee > 360 && t.libres() > 0) { m.poussee = v.tic; t.jouer({ type: 'pousser', epingle: e.n }); }
+    if (mord >= 0 && t.libres() > 0) { m.morsures[mord] = v.tic; t.jouer({ type: 'mordre', cible: AZUR, x: mord % W, y: (mord - mord % W) / W }); }
+  }
+  riche(t);
+}
+
 /** Les plans : les odeurs appelées à l'ouverture, et ce qu'il fait ensuite. */
 export const PLANS = Object.freeze({
   attendre: { ouverture: [RICHE, PROCHE], suite: null }, attendre3: { ouverture: [RICHE, 5, 4], suite: null },
   vivres: { ouverture: [RICHE, 5, 4], suite: vivres }, trancher: { ouverture: [RICHE, PROCHE], suite: trancher }, assaut: { ouverture: [RICHE, PROCHE], suite: assaut },
   ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
+  lame: { ouverture: [RICHE, PROCHE], suite: lame }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
 /** Le joueur d'un plan : `(sortie d'observer, commandes)`, la forme `decider` de partieEcranJ2. */
@@ -118,14 +177,15 @@ export function joueurDePlan(plan) {
 }
 
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
-export function mesurerPlan(plan, graine, { fin = null } = {}) {
+export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null } = {}) {
   const joueur = joueurDePlan(plan), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true });
   const p = partieEcranJ2('contact', graine, {
-    duree: fin, decider: (o, sortie) => { const n = joueur(o, sortie); r.ordres += n; return n; },
+    duree: fin, source, decider: (o, sortie) => { const n = joueur(o, sortie); r.ordres += n; return n; },
     voir: S.voir,
     suivre: P => {
       const ev = evenements(P);
       S.suivre(P, ev);
+      if (relever !== null) relever(P, ev);
       for (const e of ev) {
         if (e.type === 'coupe') { if (e.attaquant === JOUEUR) r.coupes++; else r.siennes++; }
         if (e.type === 'refus' && e.org === JOUEUR) { const k = `${e.commande} : ${e.raison}`; r.refus[k] = (r.refus[k] ?? 0) + 1; }

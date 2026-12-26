@@ -19,6 +19,7 @@
 import { creerMonde } from '../monde.js';
 import { marquerRivale } from '../rivales/carmin.js';
 import { DONNEES_RIVALES } from '../rivales/donnees.js';
+import { codeOuverture, OUVERTURES } from '../rivales/rivale.js';
 import { installerPhage } from '../rivales/phage.js';
 import { installerRegles } from '../regles.js';
 import { creerCorps, naitre, JETONS_MAX } from '../corps.js';
@@ -249,6 +250,7 @@ function verifierService(d) {
   if (ob !== null && ob.siege !== undefined && !(rivale && SIEGES.includes(ob.siege))) throw new RangeError(`lieu : siege ${JSON.stringify(ob.siege)} (« breche » ou « sansBreche », à un objectif rivale)`);
   if (d.riposte10 !== undefined && !(rivale && entier(d.riposte10) && d.riposte10 >= RIPOSTE_MIN && d.riposte10 <= RIPOSTE_MAX)) throw new RangeError(`lieu : riposte10 ${JSON.stringify(d.riposte10)} (des dixièmes, ${RIPOSTE_MIN} à ${RIPOSTE_MAX}, dans un lieu à objectif rivale)`);
   if (d.conduite !== undefined && !((d.conduite === 0 || d.conduite === 1) && Array.isArray(d.rivales) && d.rivales.length > 0)) throw new RangeError(`lieu : conduite ${JSON.stringify(d.conduite)} (0 ou 1, dans un lieu qui a une rivale)`);
+  if (d.ouverture !== undefined && !(d.conduite === 1 && OUVERTURES.includes(d.ouverture))) throw new RangeError(`lieu : ouverture ${JSON.stringify(d.ouverture)} (${OUVERTURES.join(', ')}, sous conduite 1)`);
   if (d.tresorMinJoueur !== undefined && !(entier(d.tresorMinJoueur) && d.tresorMinJoueur >= POUSSEE.tresorMin && d.tresorMinJoueur <= POUSSEE.quantite)) throw new RangeError(`lieu : tresorMinJoueur ${JSON.stringify(d.tresorMinJoueur)} (des S, un entier de ${POUSSEE.tresorMin} à ${POUSSEE.quantite})`);
   if (d.pousseChoisie !== undefined && d.pousseChoisie !== 0 && d.pousseChoisie !== 1) throw new RangeError(`lieu : pousseChoisie ${JSON.stringify(d.pousseChoisie)} (0 ou 1)`);
   if (d.coeurFixe !== undefined && d.coeurFixe !== 0 && d.coeurFixe !== 1) throw new RangeError(`lieu : coeurFixe ${JSON.stringify(d.coeurFixe)} (0 ou 1)`);
@@ -560,6 +562,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // la conduite des rivales (décision 162 ; rivales/rivale.js) : posée seulement si le lieu la donne
   if (d.conduite !== undefined) L.conduite = d.conduite;
   // et d'où part le joueur, connu de toutes : sa rivale ne lit pas où est son cœur tant qu'elle ne le voit pas (décision 171 a)
+  // (décision 196, prototype) l'ouverture de la rivale : son code, une fois pour toutes ; posée seulement si le lieu la donne
+  if (d.ouverture !== undefined) L.ouverture = codeOuverture(d.ouverture, monde.graine);
   if (d.conduite === 1) L.departJoueur = { x: d.depart.x, y: d.depart.y };
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
   if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;
