@@ -2,12 +2,12 @@
 // le cœur d'Azur, le monde est copié, puis rejoué quatre-vingt-dix secondes sans autre ordre du joueur que le geste essayé :
 //   rien       aucun ordre ;                          appel     un Appel sur la cellule libre la plus proche de son cœur ;
 //   deux       un second Appel, à l'opposé si possible ;    morsure   une Morsure sur la cellule d'Azur qui touche son cœur, la plus proche de ton corps ;
-//   ensemble   l'Appel et la Morsure.
+//   ensemble   l'Appel et la Morsure ;                 puis, puis3   l'Appel, puis la Morsure quand une, ou trois, de tes cellules touchent la même cellule contre son cœur.
 // Pour chaque geste : le plus de tes cellules collées à une cellule contre son cœur, les pas où ta force a passé sa tenue, le plus long compte pressé, et le tic de la merci.
 //   node tools/sondes/geste-presser-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
-import { avancerPartie, copierEtat, mondeDe, prendreTrame, rendreTrame, restaurerPartie, tailleEtat } from '../../src/jeu/partie.js';
+import { avancerPartie, copierEtat, mondeDe, prendreTrame, rendreTrame, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';
 import { VI_X, VI_Y } from '../../src/logique/trame-format.js';
 import { lireLieu } from '../automates/scriptes.mjs';
 import { autourDuCoeur } from './presser-203.mjs';
@@ -24,20 +24,22 @@ function gestes(v, cx, cy) {
   libres.sort((a, b) => loin(a, [cx, cy]) - loin(b, [cx, cy]) || corps(a) - corps(b)); siennes.sort((a, b) => corps(a) - corps(b));
   const A = libres[0] ?? null, B = A === null ? null : libres.filter(c => loin(c, A) >= 3).sort((a, b) => loin(a, [cx, cy]) - loin(b, [cx, cy]))[0] ?? null, M = siennes[0] ?? null;
   const appel = c => ({ type: 'appeler', x: c[0], y: c[1], typeAppel: 'etendue' }), mordre = c => ({ type: 'mordre', cible: AZUR, x: c[0], y: c[1] });
-  return { ecart: +ecart.toFixed(1), bord: A === null ? null : +loin(A, [cx, cy]).toFixed(1), G: { rien: [], appel: A && [appel(A)], deux: B && [appel(A), appel(B)], morsure: M && [mordre(M)], ensemble: A && M && [appel(A), mordre(M)] } };
+  return { ecart: +ecart.toFixed(1), bord: A === null ? null : +loin(A, [cx, cy]).toFixed(1), G: { rien: [], appel: A && [appel(A)], deux: B && [appel(A), appel(B)], morsure: M && [mordre(M)], ensemble: A && M && [appel(A), mordre(M)], puis: A && [appel(A)], puis3: A && [appel(A)] } };
 }
-function rejouer(lieu, T0, commandes, tic) {
+function rejouer(lieu, T0, commandes, tic, apres = 0) {
   const P = restaurerPartie(lieu, T0, { queue: commandes.map(c => ({ tic, commande: { org: JOUEUR, ...c } })) }), m = mondeDe(P), r = { n: 0, pas: 0, pres: null, serie: 0, merci: null };
-  const E = m.etapes.find(e => e.nom === 'contacts'), contacts = E.fonction; let serie = 0;
+  const E = m.etapes.find(e => e.nom === 'contacts'), contacts = E.fonction; let serie = 0, mordre = null, mordu = false;
   E.fonction = m => {
     const Q = m.proprio.slice(), az = m.organismes[AZUR]; contacts(m);
     if (m.tic % 10 !== 1 || az === undefined || r.merci !== null) return;
     const H = az.etat.coeurs.find(c => c.provisoire !== 1); if (H === undefined || H.cellule < 0) return;
-    let presse = false; for (const a of autourDuCoeur(m, Q, H.cellule)) { if (a.n > r.n) r.n = a.n; if (a.n > 0 && a.f > a.r) presse = true; }
+    let presse = false; for (const a of autourDuCoeur(m, Q, H.cellule)) { if (a.n > r.n) r.n = a.n; if (a.n > 0 && a.f > a.r) presse = true; if (apres > 0 && !mordu && a.n >= apres && mordre === null) mordre = a.j; }
     if (presse) { r.pas++; r.pres ??= m.tic - tic; serie++; r.serie = Math.max(r.serie, serie); } else serie = 0;
     if (m.etatJ2.mercis.some(l => l.org === AZUR && l.attaquant === JOUEUR && l.fin >= 0)) { r.merci = m.tic - tic; r.par = presse ? 'presse' : 'siege'; }
   };
-  while (m.tic < tic + DUREE && m.etat.lieu.issue.etat === 'enCours' && r.merci === null) { if (avancerPartie(P, 1) === 0) break; for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer ?? q); }
+  while (m.tic < tic + DUREE && m.etat.lieu.issue.etat === 'enCours' && r.merci === null) {
+    if (mordre !== null && !mordu) { mordu = true; r.mord = m.tic - tic; soumettreJoueur(P, { type: 'mordre', cible: AZUR, x: mordre % m.L, y: (mordre / m.L) | 0 }); }
+    if (avancerPartie(P, 1) === 0) break; for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer ?? q); }
   return r;
 }
 
@@ -49,7 +51,7 @@ export function mesurerGestes(plan, graine) {
     const m = mondeDe(P0), g = gestes(v, v.vivres[VI_X], v.vivres[VI_Y]), T0 = new ArrayBuffer(tailleEtat(P0)); copierEtat(P0, T0);
     cas.push({ tic: v.tic, tm: m.tic, ...g, libres: m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length, T0 });
   } });
-  return { plan, graine, issue: p.issue.etat, cas: cas.map(({ T0, G, tm, ...x }) => ({ ...x, ...Object.fromEntries(Object.entries(G).map(([k, c]) => [k, c === null ? null : rejouer(lieu, T0, c, tm + 5)])) })) };
+  return { plan, graine, issue: p.issue.etat, cas: cas.map(({ T0, G, tm, ...x }) => ({ ...x, ...Object.fromEntries(Object.entries(G).map(([k, c]) => [k, c === null ? null : rejouer(lieu, T0, c, tm + 5, k === 'puis' ? 1 : k === 'puis3' ? 3 : 0)])) })) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
