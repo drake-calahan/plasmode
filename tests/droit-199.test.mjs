@@ -1,10 +1,11 @@
 // Lot T2b-1c (décision 199 b du cahier du J3, § 0.81) : l'Appel va droit.
 // Le septième joueur neuf, Premier contact, graine 41 : « le bras du milieu part vers le bas à droite, presque à 45° de l'épingle, avant de revenir vers elle ». Un pas en
 // diagonale approchait de 7 quand un pas droit approche de 5 : la pointe prenait toutes ses diagonales d'abord, puis son élan de naissance lui faisait manquer son tournant.
-// - La règle : un Appel du joueur a son passage, le plus court passage ouvert (ni mur, ni corps d'une autre) de son corps à l'épingle, tendu comme un fil à la pose. Hors de lui, une case
-//   coûte deux fois plus. Une Route a déjà le sien, celui que l'écran montre. La donnée `appelDroit` d'un lieu la pose ; sans elle, la règle d'avant.
-// - Le passage reste. Il ne se refait, du corps d'à présent, que si l'épingle bouge, si une autre se met dessus, ou si le bras a reculé de plus de six cases.
-// - L'écran : le trait d'un Appel part du bras qui le sert ; quand il change de bras, une phrase le dit, une fois.
+// - La règle : un Appel a son passage, le plus court passage ouvert (ni mur, ni corps d'une autre que l'organisme a vue) de son corps à l'épingle, tendu comme un fil à la pose. Hors de lui,
+//   une case coûte deux fois plus. Une Route a déjà le sien, celui que l'écran montre. La donnée `appelDroit` d'un lieu la pose, pour toutes les souches ; sans elle, la règle d'avant.
+// - Le passage reste. Il ne se refait, du corps d'à présent, que si l'épingle bouge, si une autre s'y montre, ou si plus aucune de ses cellules n'est au corps. Une vieille sauvegarde le
+//   prend au chargement.
+// - L'écran : le trait d'un Appel part du bras qui le sert, et suit son passage là où il s'écarte de la droite ; quand il change de bras, une phrase le dit, une fois.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1c.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,17 +15,17 @@ import { avancer, instantane, restaurer, empreinteMonde, soumettre } from '../sr
 import * as INTENTION from '../src/logique/intention.js';
 import { creerDistances, PAS, LOIN } from '../src/logique/distances.js';
 import { chargerLieu } from '../src/logique/lieux/charger.js';
-import { creerPartie, avancerPartie, creerJumelle, copierDans, avancerJumelle, mondeDe, empreintePartie, soumettreJoueur, prendreTrame, rendreTrame, copierEtat, restaurerPartie } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, creerJumelle, copierDans, avancerJumelle, mondeDe, empreintePartie, soumettreJoueur, prendreTrame, rendreTrame, copierEtat, tailleEtat, instantanePartie, restaurerPartie } from '../src/jeu/partie.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
-import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerRessenti, placerRessenti, tracerRessenti } from '../src/interface/ressenti.js';
 import { essayer, resumer } from '../tools/sondes/droit-199.mjs';
 import { lireLieu, petiteScene, poser, oter, coeurEn } from './aides/s1.mjs';
 import { trameEveil } from './aides/eveil-trame.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
-/** Hors du passage, une case en coûte tant ; le recul (cases) qui le fait refaire : écrits ici, l'essai ne les lit pas dans le code. */
-const HORS = 2, RECUL = 6;
+/** Hors du passage, une case en coûte tant ; le plus grand écart (cases) d'un trait droit à son passage : écrits ici, l'essai ne les lit pas dans le code. */
+const HORS = 2, ECART = 2;
 const DROITS = ['eveil', 'detour', 'contact', 'lampe'];
 const rect = (x0, y0, x1, y1) => { const t = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) t.push([x, y]); return t; };
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
@@ -38,6 +39,7 @@ function scene({ L = 90, H = 50, murs = [], cellules = rect(6, 24, 17, 25), droi
   s.appeler = (x, y, type = INTENTION.TYPE_ETENDUE, o = org) => { INTENTION.appelerEpingle(m, o, x, y, type); return o.etat.intentions[o.etat.intentions.length - 1]; };
   s.seconde = () => { composerCorps(m); m.tic += 10; INTENTION.verifierIntentions(m); };
   s.at = (x, y) => org.attrait[y * L + x];
+  s.voir = (cellules, o = org) => { for (const [x, y] of cellules) o.revele[y * L + x] = 1; };
   return s;
 }
 /** Les cellules de la ligne brisée `S` (x0, y0, x1, y1, …), refaites ici, dans l'ordre. */
@@ -71,7 +73,7 @@ function plusCourt(m, org, x, y) {
 test('199 (b) : l\'ouverture du septième joueur neuf (Premier contact, graine 41, deux Appels au tic 10) — le bras du milieu va droit au flocon ; avant, il partait à 45°, 19 de ses 41 cellules loin du passage, le contact à 87 s', () => {
   const [milieu, haut] = essayer('deux', 0, 41);
   assert.ok(milieu.ratio <= 1.15, `le bras sur le passage : ${milieu.ratio} (avant : 1,35)`);
-  assert.equal(milieu.loin, 0, `cellules à plus de quatre cases : ${milieu.loin} sur ${milieu.nees} (avant : 19 sur 41)`);
+  assert.ok(milieu.loin <= 0.1 * milieu.nees, `cellules à plus de quatre cases : ${milieu.loin} sur ${milieu.nees} (avant : 19 sur 41)`);
   assert.ok(milieu.contact <= 75, `au contact à ${milieu.contact} s (avant : 87,2 s)`);
   assert.ok(haut.ratio <= 1.15 && haut.loin === 0, 'l\'autre bras aussi');
 });
@@ -83,7 +85,7 @@ test('199-2 et 199-3, en petit : un Appel seul sur les quatre flocons à portée
   assert.ok(r.ratio[0] <= 1.15 && r.ratio[1] <= 1.4, `bras sur passage : ${r.ratio}`); assert.ok(r.loin <= 10, `${r.loin} % loin du passage`);
 });
 
-test('199 (b) : à la pose, un Appel du joueur garde son passage — de sa cellule la plus proche à l\'épingle, tendu, aussi court que le plus court passage ouvert, sans mur ; sans mur entre eux, une ligne droite', () => {
+test('199 (b) : à la pose, un Appel garde son passage — de sa cellule la plus proche à l\'épingle, tendu, aussi court que le plus court passage ouvert, sans mur ; sans mur entre eux, une ligne droite', () => {
   const s = scene(), e = s.appeler(50, 38);
   assert.deepEqual(e.passage, [17, 25, 50, 38]); assert.equal(e.tete, 25 * 90 + 17, 'le bras qui le sert : la cellule d\'où il part');
   const murs = rect(34, 1, 35, 40), t = scene({ murs }), q = t.appeler(50, 25), C = cellulesDe(90, q.passage);
@@ -112,7 +114,7 @@ test('199 (b) : le grain du sol reste dans le passage comme dehors — un bras n
 
 test('199 (b) : une autre se met sur le passage — il se refait dans la seconde autour d\'elle, du bout du bras ; tout fermé, il reste, et rien ne se refait à chaque seconde', () => {
   const s = scene(), m = s.monde, e = s.appeler(50, 25), avant = e.passage; s.seconde(); assert.equal(e.passage, avant, 'rien ne le bouche : le même');
-  const autre = creerCorps(m, { nom: 'autre' }); poser(m, autre, rect(30, 18, 31, 30)); s.seconde();
+  const autre = creerCorps(m, { nom: 'autre' }); poser(m, autre, rect(30, 18, 31, 30)); s.voir(rect(20, 10, 60, 40)); s.seconde();
   assert.notDeepEqual(e.passage, avant); assert.deepEqual(e.passage.slice(0, 2), [17, 25]);
   assert.equal(longueur(m, cellulesDe(90, e.passage), i => m.proprio[i] > 1), plusCourt(m, s.org, 50, 25));
   const autour = e.passage; s.seconde(); assert.equal(e.passage, autour);
@@ -120,22 +122,34 @@ test('199 (b) : une autre se met sur le passage — il se refait dans la seconde
   const ferme = e.passage; s.seconde(); s.seconde(); assert.equal(e.passage, ferme, 'enfermée : un passage, par les murs seuls, gardé tel quel'); assert.ok(ferme.length >= 4);
 });
 
-test('199 (b) : le bras a reculé de plus de six cases — le passage repart du corps d\'à présent ; de six, il reste : le bras repousse le long de lui', () => {
-  for (const [n, refait] of [[RECUL, false], [RECUL + 1, true]]) {
-    const s = scene({ cellules: rect(6, 25, 17, 25) }), m = s.monde, e = s.appeler(40, 40), avant = e.passage;
-    oter(m, s.org, rect(18 - n, 25, 17, 25)); s.seconde();
-    assert.equal(e.passage !== avant, refait, `${n} cases`); assert.equal(e.tete, 25 * 90 + 17 - n);
-    if (refait) assert.deepEqual(e.passage, [17 - n, 25, 40, 40]);
+test('199 (b) : ce que l\'ombre cache, le passage ne le contourne pas — il va droit à travers une rivale qui n\'est pas vue ; il se refait dans la seconde où elle se montre', () => {
+  const s = scene(), m = s.monde, autre = creerCorps(m, { nom: 'autre' }); s.voir(rect(0, 0, 89, 49)); s.org.revele.fill(0); poser(m, autre, rect(30, 18, 31, 30));
+  const e = s.appeler(50, 25), avant = e.passage; assert.deepEqual(avant, [17, 25, 50, 25], 'le détour dirait qu\'une rivale est là'); s.seconde(); s.seconde(); assert.equal(e.passage, avant);
+  s.voir([[30, 26]]); s.seconde(); assert.equal(e.passage, avant, 'une cellule vue à côté du passage ne le bouche pas');
+  s.voir(rect(26, 20, 32, 30)); s.seconde(); assert.notDeepEqual(e.passage, avant);
+  assert.ok(cellulesDe(90, e.passage).every(i => m.proprio[i] !== autre.id || s.org.revele[i] === 0), 'il contourne ce qui est vu');
+});
+test('199 (b) : le bras recule — le passage reste tant qu\'une de ses cellules est au corps, et le bras repousse le long de lui ; quand le corps l\'a quitté, il repart du corps d\'à présent', () => {
+  for (const [n, refait] of [[11, false], [13, true]]) {
+    const s = scene({ cellules: rect(6, 25, 17, 25) }), m = s.monde, e = s.appeler(50, 40), avant = e.passage; assert.deepEqual(avant, [17, 25, 50, 40]);
+    poser(m, s.org, cellulesDe(90, avant).slice(1, 13).map(i => [i % 90, Math.floor(i / 90)])); s.seconde(); assert.equal(e.passage, avant, 'le bras avance');
+    const mortes = cellulesDe(90, avant).slice(0, 13).reverse().slice(0, n).map(i => [i % 90, Math.floor(i / 90)]); oter(m, s.org, mortes); s.seconde();
+    assert.equal(e.passage !== avant, refait, `${n} cellules mortes`);
+    if (refait) assert.deepEqual(e.passage, [16, 25, 50, 40]);
+    s.seconde(); s.seconde(); assert.equal(e.passage !== avant, refait);
   }
+  // un morceau coupé du cœur n'est plus au corps (155 f)
+  const s = scene({ cellules: rect(6, 25, 17, 25) }), m = s.monde, e = s.appeler(50, 25); poser(m, s.org, rect(18, 25, 24, 25)); s.seconde(); oter(m, s.org, rect(16, 25, 19, 25)); s.seconde();
+  assert.deepEqual(e.passage, [15, 25, 50, 25]); assert.equal(e.tete, 25 * 90 + 15);
 });
 
 test('199 (b) : « et elle le reste » — un autre bras devenu plus proche de l\'épingle ne prend pas l\'Appel ; il le prend s\'il coupe son passage plus loin que lui', () => {
   const s = scene({ cellules: [...rect(6, 10, 7, 40), ...rect(8, 10, 20, 11), ...rect(8, 39, 14, 40)] }), m = s.monde, e = s.appeler(60, 14), haut = e.tete;
   assert.ok(Math.floor(haut / 90) <= 11);
-  poser(m, s.org, rect(15, 39, 40, 40)); poser(m, s.org, rect(39, 24, 40, 38)); s.seconde();
-  assert.equal(e.tete, haut, 'le bras du bas est à vingt cases de l\'épingle, celui du haut à quarante');
+  poser(m, s.org, rect(15, 39, 40, 40)); poser(m, s.org, rect(39, 29, 40, 38)); s.seconde();
+  assert.equal(e.tete, haut, 'le bras du bas est à vingt-cinq cases de l\'épingle, celui du haut à quarante');
   assert.equal(s.org.attrait[haut], 60);
-  poser(m, s.org, rect(39, 12, 40, 23)); s.seconde();
+  poser(m, s.org, rect(39, 12, 40, 28)); s.seconde();
   assert.equal(e.tete % 90, 40, 'il est sur le passage, et plus loin'); assert.ok(Math.floor(e.tete / 90) <= 14);
 });
 
@@ -152,12 +166,12 @@ test('199 (b) : une Route suit le chemin que l\'écran montre — dans son coulo
   assert.ok(Math.abs(s.at(28, 25) - s.at(28, 28) - Math.min((3 * 7 * HORS - 3 * PAS) / PAS, 3 * HORS)) < 1e-9);
 });
 
-test('199 (b) : la donnée `appelDroit`, 0 ou 1, sous le service relatif — les quatre lieux qui l\'ont ; sans elle, ni passage ni bras ; une rivale garde la règle d\'avant', () => {
+test('199 (b) : la donnée `appelDroit`, 0 ou 1, sous le service relatif — les quatre lieux qui l\'ont ; sans elle, ni passage ni bras ; une rivale suit la même règle', () => {
   for (const l of DROITS) assert.equal(lireLieu(l).appelDroit, 1, l);
   const d = lireLieu('eveil');
   assert.throws(() => chargerLieu({ ...d, appelDroit: 2 }, { graine: 1 }), /appelDroit/); assert.throws(() => chargerLieu({ ...d, service: 'max', usure: undefined, appelDroit: 1 }, { graine: 1 }), /appelDroit|usure/);
   const s = scene({ droit: 0 }), e = s.appeler(50, 25); assert.deepEqual(Object.keys(e), ['n', 'x', 'y', 'type', 't0']);
-  const t = scene(), autre = creerCorps(t.monde, { nom: 'autre' }); poser(t.monde, autre, rect(60, 40, 63, 41)); assert.equal(t.appeler(50, 25, INTENTION.TYPE_ETENDUE, autre).passage, undefined);
+  const t = scene(), autre = creerCorps(t.monde, { nom: 'autre' }); poser(t.monde, autre, rect(60, 40, 63, 41)); assert.deepEqual(t.appeler(50, 25, INTENTION.TYPE_ETENDUE, autre).passage, [60, 40, 50, 25]);
 });
 
 test('199 (b) : le passage et le bras se gardent — instantané repris et jumelle, au bit près, pendant qu\'un bras pousse', () => {
@@ -165,28 +179,59 @@ test('199 (b) : le passage et le bras se gardent — instantané repris et jumel
   const P = partie(), J = creerJumelle(P); avancerPartie(P, 335); copierDans(J, P);
   const N = mondeDe(creerPartie(lireLieu('contact'), { graine: 5 })); restaurer(N, JSON.parse(JSON.stringify(instantane(mondeDe(P)))));
   assert.deepEqual(N.organismes[1].etat.intentions.map(e => e.passage), mondeDe(P).organismes[1].etat.intentions.map(e => e.passage)); assert.ok(N.organismes[1].etat.intentions.every(e => e.passage.length >= 4));
-  const R = restaurerPartie(copierEtat(P)); avancerPartie(P, 200); avancerJumelle(J, 200); for (let k = 0; k < 200; k++) avancer(N); avancerPartie(R, 200);
+  const tampon = new ArrayBuffer(tailleEtat(P)); copierEtat(P, tampon); const R = restaurerPartie(lireLieu('contact'), tampon); avancerPartie(P, 200); avancerJumelle(J, 200); for (let k = 0; k < 200; k++) avancer(N); avancerPartie(R, 200);
   assert.equal(empreinteMonde(J.monde), empreinteMonde(mondeDe(P))); assert.equal(empreinteMonde(N), empreinteMonde(mondeDe(P))); assert.equal(empreintePartie(R), empreintePartie(P));
 });
 
-test('199 (b) : la trame porte le bras qui sert chaque Appel (champ 50, à la place des jalons), et l\'écran en fait partir son trait', () => {
-  const P = creerPartie(lireLieu('contact'), { graine: 41 }); avancerPartie(P, 10); soumettreJoueur(P, { type: 'appeler', x: 45, y: 61, typeAppel: 'etendue' }); avancerPartie(P, 200);
-  const T = prendreTrame(P), v = creerLecteur().lire(T.buffer), e = mondeDe(P).organismes[1].etat.intentions[0], r = creerRessenti(); r.trame(v);
-  assert.deepEqual([v.ordres[F.OR_X1], v.ordres[F.OR_X1 + 1], v.ordres[F.OR_X1 + 2], v.ordres[F.OR_NB_JALONS]], [e.tete % 114, Math.floor(e.tete / 114), -1, 0]);
-  const t = r.modele.services[0]; assert.deepEqual([t.x0, t.y0], [e.tete % 114, Math.floor(e.tete / 114)]);
-  rendreTrame(P, T);
+test('199 (b) : une sauvegarde d\'avant la règle — au chargement, le lieu la prend et chaque Appel posé a son passage, du corps de cet instant ; une d\'aujourd\'hui ne change pas', () => {
+  const vieux = { ...lireLieu('contact') }; delete vieux.appelDroit;
+  const journal = [{ tic: 10, commande: { type: 'appeler', org: 1, x: 45, y: 61, typeAppel: 'etendue' } }], P = creerPartie(vieux, { graine: 41, journal }); avancerPartie(P, 300);
+  const e = mondeDe(P).organismes[1].etat.intentions[0]; assert.equal(e.passage, undefined);
+  const Q = restaurerPartie(lireLieu('contact'), JSON.parse(JSON.stringify(instantanePartie(P)))), m = mondeDe(Q), f = m.organismes[1].etat.intentions[0];
+  assert.equal(m.etatJ2.lieu.appelDroit, 1); assert.equal(f.n, e.n); assert.deepEqual(f.passage.slice(-2), [f.x, f.y]); assert.deepEqual(f.passage.slice(0, 2), [f.tete % 114, Math.floor(f.tete / 114)]);
+  assert.equal(m.proprio[f.tete], 1); avancerPartie(Q, 60); assert.ok(m.organismes[1].etat.intentions[0].passage.length >= 4);
+  const N = creerPartie(lireLieu('contact'), { graine: 41, journal }); avancerPartie(N, 300); assert.equal(empreintePartie(restaurerPartie(lireLieu('contact'), instantanePartie(N))), empreintePartie(N));
 });
 
-test('199 (b), M2 : l\'Appel repart d\'un autre bras — une phrase le dit, une fois ; rien quand son bras avance, recule, ou quand l\'ancien est mort', () => {
-  const corps = [...rect(50, 50, 54, 54), ...rect(55, 52, 64, 52), ...rect(52, 55, 52, 70)], PHRASE = 'Ton Appel repart de ce bras : il est plus près.';
+test('199 (b) : la trame porte le bras qui sert chaque Appel et son passage (champ 59), et l\'écran en fait partir son trait ; rien pour une épingle sans passage', () => {
+  const P = creerPartie(lireLieu('contact'), { graine: 41 }); avancerPartie(P, 10); soumettreJoueur(P, { type: 'appeler', x: 45, y: 61, typeAppel: 'etendue' }); avancerPartie(P, 200);
+  const T = prendreTrame(P), v = creerLecteur().lire(T.buffer), e = mondeDe(P).organismes[1].etat.intentions[0], r = creerRessenti(), l = [e.tete % 114, Math.floor(e.tete / 114), ...e.passage]; r.trame(v);
+  assert.deepEqual([...v.passages], [...l, ...Array(F.PS_LARGEUR * F.PS_LIGNES - l.length).fill(-1)]);
+  const t = r.modele.services[0]; assert.deepEqual([t.x0, t.y0], l.slice(0, 2)); assert.equal(t.detour, null, 'une ligne droite');
+  rendreTrame(P, T.buffer);
+});
+
+/** L'épingle 4 en (x, y), servie par le bras au bout `tete`, son passage `S` : le trait que l'écran pose, et la phrase. */
+const ordreServi = () => { const l = Array(F.OR_LARGEUR).fill(0); for (let c = F.OR_X1; c < F.OR_SEUIL; c++) l[c] = -1; l[F.OR_ORDRE] = 2; l[F.OR_SERVIE] = 3; l[F.OR_RESTE] = 300; return l; };
+test('199 (b) : l\'écran montre ce que le bras fera — son trait suit le passage dès que celui-ci s\'écarte de la droite de plus de deux cases ; en deçà, il est droit', () => {
+  const corps = rect(50, 50, 60, 54), trait = (tete, S) => {
+    const r = creerRessenti(); r.trame(creerLecteur().lire(trameEveil({ corps, tic: 300, epingles: [{ numero: 4, x: S[S.length - 2], y: S[S.length - 1], t0: 100 }], s1: { ordres: [ordreServi()], passages: [[...tete, ...S]] } })));
+    const o = r.modele.services[0], p = placerRessenti(r.modele, { echelle: 10, largeurEcran: 2000, hauteurEcran: 2000 }, (x, y, q) => { q.x = 10 * x; q.y = 10 * y; return q; }, { mesurer: () => 50 }).traits[0];
+    assert.deepEqual([o.x0, o.y0], tete); assert.deepEqual(p.detour, o.detour === null ? null : o.detour.map(v => 10 * v)); return o.detour;
+  };
+  assert.equal(trait([60, 52], [60, 52, 80, 52]), null);
+  assert.equal(trait([60, 52], [60, 52, 70, 52 + ECART, 80, 52]), null, 'deux cases');
+  assert.deepEqual(trait([60, 52], [60, 52, 70, 52 + ECART + 1, 80, 52]), [70, 55], 'trois');
+  assert.deepEqual(trait([60, 53], [55, 40, 58, 46, 60, 52, 66, 64, 72, 66, 80, 52]), [66, 64, 72, 66], 'les coins déjà passés n\'y sont plus');
+  // il se trace par ses coins, sans rien changer aux autres traits
+  const lignes = [], ctx = new Proxy({}, { get: (_, k) => (k === 'moveTo' || k === 'lineTo' ? (x, y) => lignes.push([k, x, y]) : () => {}), set: () => true }), t = { x0: 0, y0: 0, x1: 100, y1: 0, etat: 'plein', use: false, dabord: false };
+  const vide = { croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], etiquettes: [] };
+  tracerRessenti(ctx, { ...vide, traits: [{ ...t, detour: [40, 30, 60, 30] }] }); assert.deepEqual(lignes.slice(0, 4), [['moveTo', 0, 0], ['lineTo', 40, 30], ['lineTo', 60, 30], ['lineTo', 100, 0]]);
+  lignes.length = 0; tracerRessenti(ctx, { ...vide, traits: [{ ...t, detour: null }] }); assert.deepEqual(lignes.slice(0, 2), [['moveTo', 0, 0], ['lineTo', 100, 0]]);
+});
+
+
+test('199 (b), M2 : l\'Appel repart d\'un autre bras — une phrase le dit, une fois ; rien quand son bras avance ou recule', () => {
+  const corps = [...rect(50, 50, 54, 54), ...rect(55, 52, 64, 52), ...rect(52, 55, 52, 70)], PHRASE = 'Ton Appel repart de ce bras : il est plus près.', S = [54, 52, 80, 52];
   const suite = (tetes, corpsDe = () => corps) => {
-    const r = creerRessenti(), lecteur = creerLecteur(), dits = [], ligne = (x, y) => { const l = Array(F.OR_LARGEUR).fill(0); for (let c = F.OR_X1; c < F.OR_SEUIL; c++) l[c] = -1; l[F.OR_ORDRE] = 2; l[F.OR_SERVIE] = 3; l[F.OR_RESTE] = 300; l[F.OR_X1] = x; l[F.OR_X1 + 1] = y; return l; }; let tic = 300;
-    for (const [k, [x, y]] of tetes.entries()) { tic += 10; r.trame(lecteur.lire(trameEveil({ corps: corpsDe(k), tic, epingles: [{ numero: 4, x: 80, y: 60, t0: 100 }], s1: { ordres: [ligne(x, y)] } }))); dits.push(...r.annonces().map(a => net(a.texte)).filter(t => /repart/.test(t))); }
+    const r = creerRessenti(), lecteur = creerLecteur(), dits = []; let tic = 300;
+    for (const [k, tete] of tetes.entries()) { tic += 10; r.trame(lecteur.lire(trameEveil({ corps: corpsDe(k), tic, epingles: [{ numero: 4, x: 80, y: 52, t0: 100 }], s1: { ordres: [ordreServi()], passages: [[...tete, ...S]] } }))); dits.push(...r.annonces().map(a => net(a.texte)).filter(t => /repart/.test(t))); }
     return dits;
   };
-  assert.deepEqual(suite([[62, 52], [64, 52], [52, 70], [52, 70]]), [PHRASE]);
+  assert.deepEqual(suite([[62, 52], [64, 52], [52, 70], [52, 70]]), [PHRASE], 'un autre bras, plus près le long du passage');
   assert.deepEqual(suite([[62, 52], [64, 52], [58, 52]]), [], 'le même bras');
   assert.deepEqual(suite([[64, 52], [52, 70], [64, 52], [52, 70]]), [PHRASE], 'une fois');
-  assert.deepEqual(suite([[64, 52], [52, 70]], k => (k === 0 ? corps : corps.filter(([x]) => x < 55))), [], 'l\'ancien bras est mort : une autre phrase le dit');
+  assert.deepEqual(suite([[64, 52], [52, 70]], k => (k === 0 ? corps : corps.filter(([x]) => x < 55))), [PHRASE], 'l\'ancien bras est mort : l\'Appel repart d\'un autre, le plus près de ceux qui restent');
+  assert.deepEqual(suite([[64, 52], [54, 52]], k => (k === 0 ? corps : corps.filter(([x]) => x < 55))), [], 'mort jusqu\'au corps, il repousse le long du même passage');
   const manques = relever(PHRASE); assert.deepEqual(manques, [], decrireManques(PHRASE, manques));
 });

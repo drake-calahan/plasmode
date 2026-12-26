@@ -58,6 +58,7 @@
 //   Clé `vivres` (champ 51, décision 162 e : une ligne de 6 entiers au plus, colonnes VI_*) ; ce qui n'est pas donné vaut −1.
 //   Clé `chemins` (champ 52, décision 172 c : 4 lignes au plus de 9 entiers au plus, colonnes CM_*) ; sans elle, celui de chaque cœur qui a une
 //   `cible`, sur la carte (chemin-coeur.mjs). Clé `cheminsPoussee` (champ 54, décision 182 c : la Poussée en cours, puis l'aperçu, 30 entiers au plus, colonnes PP_*) ; 0 sans elle.
+//   Clé `passages` (champ 59, décision 199 b : 6 lignes au plus de 18 entiers au plus, colonnes PS_*) ; ce qui n'est pas donné vaut −1.
 //   Clé `porteeLame` (champ 53 : un nombre, une fonction (x, y, i) ou un tableau de N octets, PL_*) ; sans elle, celle de la carte (portee-lame.mjs).
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
@@ -370,7 +371,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'cheminsPoussee'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'cheminsPoussee', 'passages'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
     for (let r = 0; r < P.ordres.lignes; r++) {
@@ -382,7 +383,9 @@ export function fabriquerTrame(d, tampon) {
   // 51. Vivres de la rivale (décision 162 e) : −1 partout sans description (hors de l'objectif rivale).
   if (P.vivres !== undefined) for (let c = 0; c < P.vivres.largeur; c++) ecrire('vivres', c, -1);
   // 48. Échéances et 49. Budget du pouls (lot S1-1c) : 0 partout sans description.
-  for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'cheminsPoussee']) {
+  // 59. Passages des Appels (décision 199 b) : −1 partout sans description (aucun Appel ne va droit).
+  if (P.passages !== undefined) for (let c = 0; c < P.passages.lignes * P.passages.largeur; c++) ecrire('passages', c, -1);
+  for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'cheminsPoussee', 'passages']) {
     if (d.s1?.[nom] === undefined) continue;
     if (P[nom] === undefined) throw new RangeError(`fabrique : ${nom} n'est pas dans la disposition de la trame`);
     const lignes = liste(nom === 'budget' || nom === 'vivres' ? [d.s1[nom]] : d.s1[nom], P[nom].lignes, `lignes de ${nom}`);
