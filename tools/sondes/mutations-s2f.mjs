@@ -82,8 +82,8 @@ const MUTATIONS = [
   ['Q8', 'une Morsure qui prendrait moins que rien reste « en calcul »', FA, 'F.prise = Math.max(0, ', 'F.prise = Math.max(-1e9, ', ['tests/aveux-s2c2.test.mjs']],
   // (189 e) la portée de la Lame lue sur les voisines : une case à deux pas droits, une cellule d'une autre sur le chemin, une diagonale entre deux cellules d'une autre
   ['Q9', 'à deux pas, la Lame ne porte plus', CP, 'if (k >= 0 && k < N && !mur[k] && proprio[k] === o) return true;', '', portee],
-  ['Q10', 'une cellule d\'une rivale laisse passer la portée', CP, 'if (pj !== 0 && pj !== o) continue;', '', portee],
-  ['Q11', 'deux cellules d\'une rivale ne ferment plus la diagonale', CP, 'if ((pa === 0 || pa === o) && (pb === 0 || pb === o)) return true;', 'return true;', portee],
+  ['Q10', 'une cellule d\'une rivale laisse passer la portée', CP, 'if (proprio[j] !== 0) continue;', '', portee],
+  ['Q11', 'une diagonale suffit, même entre deux cellules d\'une rivale', CP, 'for (let d = 0; d < 4; d++) {\n    const j = i + voisin[d]; if (j < 0 || j >= N || mur[j]) continue;', 'for (let d = 0; d < 8; d++) {\n    const j = i + voisin[d]; if (j < 0 || j >= N || mur[j]) continue;', portee],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
