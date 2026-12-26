@@ -1329,7 +1329,7 @@ function lectureDans(vue, x, y, s, f, t) {
  * { nom, texte } | null }`, ou null (aucune feuille, ou sa cible a disparu ; la feuille d'une épingle levée reste, sans
  * bouton). Épingle : cible et âge, état du jeton, [Lever] ; cœur : trésor sur plafond, repu ou affamé, surplus du pouls ;
  * structure : nom, longueur, débit, phrase de cause ; bilan : ce que dit le panneau du gain, d'où il vient, les Pertes une à une (`options.gain` :
- * ressenti.js, modele.gain) ; sans lui, les termes et leurs lignes, l'écart et l'arrondi.
+ * ressenti.js, modele.gain) ; sans lui, les termes et leurs lignes.
  */
 export function feuilleDe(vue, feuille, options = null) {
   if (!feuille) return null;
@@ -1361,8 +1361,7 @@ export function feuilleDe(vue, feuille, options = null) {
       if (g !== null && g.feuille !== null) return forme({ ...g.feuille, decision: null });
       const B = vue.bilan, lignes = [];
       for (let k = 0; k < LI_LARGEUR; k++) lignes.push(vue.lignes[k]);
-      const f = forme(feuilleBilan({ revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], pertes: B[BI_PERTES], echanges: B[BI_ECHANGES], surplus: B[BI_SURPLUS],
-        arrondi: B[BI_ARRONDI], ecart: B[BI_ECART] }, lignes));
+      const f = forme(feuilleBilan({ revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], pertes: B[BI_PERTES], echanges: B[BI_ECHANGES], surplus: B[BI_SURPLUS] }, lignes));
       // (décision 92 e, lot I2b) la ligne « Autodigestion » sous les lignes des Pertes (après « vers le sol »), lue au
       // champ 46, quand la perte du dernier pouls n'est pas nulle (Choix : hors du sel, la feuille reste celle du J1)
       const a = vue.autodigestion !== undefined ? vue.autodigestion[0] : 0;
@@ -3891,8 +3890,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       attribut(feuille, 'data-genre', f.genre);
       lignes(vuLignes, f.vu); lignes(pourquoiLignes, f.pourquoi);
       montrer(vu, f.vu.length > 0); montrer(decision, f.decision !== null);
-      // (lot I4c, décision 141 d) sous la grammaire d'U1, un Pourquoi sans ligne laisse sa largeur à Vu
-      montrer(pourquoi, f.u1 !== true || f.pourquoi.length > 0);
+      // (lot I4c, décision 141 d) sous la grammaire d'U1, un Pourquoi sans ligne laisse sa largeur à Vu ; (décision 198 b) la feuille du bilan aussi, avant le premier pouls
+      montrer(pourquoi, (f.u1 !== true && f.genre !== 'bilan') || f.pourquoi.length > 0);
     }
     montrer(question, m.question !== null);
     if (m.question) {

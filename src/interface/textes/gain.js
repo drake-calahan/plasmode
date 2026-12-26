@@ -7,6 +7,9 @@ import { deSouche, nomSouche } from './acte1.js';
 const N = '−', signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `${N} ${-n}` : '± 0'), pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const majuscule = t => t.charAt(0).toUpperCase() + t.slice(1);
 
+/** À partir de combien de S un coup vaut une phrase : la cause d'une chute du gain (décision 194 b, gain.js), une Morsure sur la carte de fin (195 b, fins.js). Écrit ici, une seule fois (198 e). */
+export const SEUIL_DIT = 3;
+
 // ---------------------------------------------------------------- le panneau
 
 /** (194 a) Où en est le corps au dernier pouls, sous le gain. `cellules` : combien de plus ou de moins (0 : ne pas le dire). */

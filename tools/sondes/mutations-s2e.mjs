@@ -62,7 +62,7 @@ const MUTATIONS = [
   // G : un flocon vide se relie au gain (point 4)
   // (refondues à la décision 194 b du J3, § 0.76 : la règle vit dans gain.js, une seule pour toutes les causes ; formes d'avant : direVide et direGrandi de ressenti.js, DUREE_GAIN, le carnet)
   ['G1', 'le nombre est ce que le flocon donnait, pas ce qu\'il donne de moins', GA, 'part: Math.max(1, Math.round(b.part[f] - a.part[f]))', 'part: Math.max(1, Math.round(b.part[f]))', gain],
-  ['G2', 'deux S de moins se disent déjà', GA, 'BAISSE = 3', 'BAISSE = 2', gain],
+  ['G2', 'deux S de moins se disent déjà', 'src/interface/textes/gain.js', 'SEUIL_DIT = 3', 'SEUIL_DIT = 2', gain],   // (décision 198 e : le seuil y est écrit une seule fois ; forme d'avant : BAISSE, gain.js)
   ['G3', 'la phrase s\'efface au bout de deux pouls', GA, 'PLAFOND = 5', 'PLAFOND = 1', gain],
   ['G4', 'tout flocon est « de départ »', GA, 'if (numero === depart) return NOMS_FLOCON.depart;', 'return NOMS_FLOCON.depart;', gain],
   ['G5', 'le carnet le dit aussi', RE, 'gain.trame(vue, neuve);', "gain.trame(vue, neuve); if (modele.gain.cause !== null) annonces.push({ cle: 'gain', texte: modele.gain.texte });", gain],

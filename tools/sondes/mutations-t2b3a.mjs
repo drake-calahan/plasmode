@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-3a (décision 194 a, b et c du cahier du J3, § 0.76 ; docs/v2/s1/lot-t2b-3a.md), sur le modèle de mutations-s2i.mjs.
 // A : le champ 55, les comptes du gain ; B : où en est le corps ; C : la ligne du Trésor ; D : la cause la plus lourde ; E : ce qui arrive à un flocon, et son nom ; F : qui, et où ;
-// G : combien de temps, et la hausse qu'un Appel a causée ; H : la feuille ; I : le panneau et le portrait ; P : les phrases, une à une. Les règles que l'écran avait déjà (seuil de 3 S,
+// G : combien de temps, et la hausse qu'un Appel a causée ; H : la feuille ; R : ce que la décision 198 (b, d, e) en ôte ; I : le panneau et le portrait ; P : les phrases, une à une. Les règles que l'écran avait déjà (seuil de 3 S,
 // nom de départ, veines et cellules, le carnet qui se tait) sont à mutations-s2e.mjs : G1 à G12, V4, E9, E10 et E22. Relevé : docs/v2/s1/releves/t2b3a-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b3a.mjs <copie> [--json] [--seules=A1,D2,…]
@@ -15,7 +15,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const CO = 'src/logique/comptes.js', CP = 'src/logique/corps.js', OB = 'src/logique/observateur.js', GA = 'src/interface/gain.js', TG = 'src/interface/textes/gain.js', HU = 'src/interface/hud.js';
 // (les pouls fabriqués d'abord ; les trois parties jugées par le monde, au premier essai de gain-194, prennent une minute)
-const comptes = ['tests/comptes-194.test.mjs'], dits = ['--test-name-pattern=194 \\((a|b|c|b, c|a, b, c|b, 3)\\)', 'tests/gain-194.test.mjs'];
+const comptes = ['tests/comptes-194.test.mjs'], dits = ['--test-name-pattern=194 \\((a|b|c|b, c|a, b, c|b, 3)\\)', 'tests/gain-194.test.mjs'], reunion = ['tests/gain-198.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : le champ 55 est le livre du monde (194 b)
@@ -145,7 +145,7 @@ const MUTATIONS = [
   ['G9', 'une cause qui s\'alourdit repart pour deux pouls', GA, 'if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); ', '', dits],
   // H : la feuille (194 a et c)
   ['H1', 'elle ne s\'ouvre pas sur la cause', GA, "    if (modele.cause !== null) vu.push(...phraseCause(modele.cause).filter(t => t !== ''));\n", '', dits],
-  ['H2', 'elle tait où en est le corps', GA, "    if (etat !== '') vu.push(`${etat}.`);\n", '', dits],
+  ['H2', 'elle tait où en est le corps', GA, "    if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);\n", '', reunion],
   ['H3', 'un Trésor qui baisse : « tes S restent dans ton corps »', GA, ' && dT > -TRESOR_BOUGE) vu', ') vu', dits],
   ['H4', 'elle tait pourquoi le Trésor ne se remplit pas', GA, '    if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);\n', '', dits],
   ['H5', 'les Pertes sans ordre', GA, '.sort((p, q) => q[1] - p[1])', '', dits],
@@ -153,13 +153,28 @@ const MUTATIONS = [
   ['H7', 'une coupe sans son côté', GA, '-x[F + FA.coupeElle], lieuPoint(vue, coupeElle)]', '-x[F + FA.coupeElle], -1]', dits],
   ['H8', 'l\'usure comptée aussi aux Échanges', GA, 'rnd(a.cede - a.usure)', 'rnd(a.cede)', dits],
   ['H9', 'le sel de l\'autodigestion n\'y est plus', GA, ', ...(sel !== 0 ? [ligneAutodigestion(sel)] : []),', ',', dits],
-  ['H10', 'l\'arrondi passe pour l\'écart', GA, 'ecart: B[BI_ECART], arrondi: B[BI_ARRONDI]', 'ecart: B[BI_ARRONDI], arrondi: B[BI_ECART]', dits],
+  ['H10', 'la ligne « écart · arrondi » y revient', GA, '[avec.cede, rnd(a.cede - a.usure)]])),\n', "[avec.cede, rnd(a.cede - a.usure)]])), 'écart 0,0 S · arrondi 0,0 S',\n", reunion],   // (décision 198 b ; forme d'avant : « l'arrondi passe pour l'écart »)
   ['H11', 'la feuille ouverte reste au pouls d\'avant', HU, 'sig[7 + LI_LARGEUR] = gain === null ? -1 : gain.version;', 'sig[7 + LI_LARGEUR] = -1;', dits],
   ['H12', 'elle rouvre l\'ancienne addition', HU, "      if (g !== null && g.feuille !== null) return forme({ ...g.feuille, decision: null });\n", '', dits],
   ['H13', 'avec les boutons du J2, elle rouvre l\'ancienne addition', HU, 'const base = feuilleDe(vue, feuille, { gain });', 'const base = feuilleDe(vue, feuille);', dits],
   ['H14', 'une perte sans nom se tait', GA, ', [NOMS_PERTES.autre, -x[F + FA.autre], -1]', '', dits],
   ['H15', 'la lampe sans son côté', GA, '-x[F + FA.lampe], lieuFrappe(vue, GENRES_ANNONCE.lampe)]', '-x[F + FA.lampe], -1]', dits],
   ['H16', 'le scalpel sans son côté', GA, '-x[F + FA.scalpel], lieuFrappe(vue, GENRES_ANNONCE.prelevement)]', '-x[F + FA.scalpel], -1]', dits],
+  // R : ce que la décision 198 ôte de la feuille (b, d), et le seuil écrit une seule fois (e)
+  ['R1', 'elle dit l\'état du corps sous toute cause', GA, 'etat !== AUCUN && dansLeSens(modele.cause, etat.e)', 'etat !== AUCUN', reunion],
+  ['R2', 'elle ne le dit jamais sous une cause', GA, 'c === null || (c.hausse', 'c === null || c === undefined && (c.hausse', reunion],
+  ['R3', 'elle ne le dit que sous une cause', GA, 'c === null || (c.hausse', 'c !== null && (c.hausse', reunion],
+  ['R4', 'sous une chute, « Ton corps tient »', GA, ': e > ETATS_GAIN.tient);', ': e >= ETATS_GAIN.tient);', reunion],
+  ['R5', 'sous une chute, il puise dans son sucre et elle le tait', GA, ': e > ETATS_GAIN.tient);', ': e === ETATS_GAIN.maigrit);', reunion],
+  ['R6', 'une hausse jugée comme une chute', GA, 'c.hausse ? e < ETATS_GAIN.tient :', 'c.hausse ? e > ETATS_GAIN.tient :', reunion],
+  ['R7', 'un corps qui a grandi jugé comme une chute', GA, 'c.famille === FA.entretien ? e === ETATS_GAIN.grandit || e === ETATS_GAIN.epaissit :', '', reunion],
+  ['R8', 'sous « Tes veines ont épaissi », il garde du sucre', GA, 'e === ETATS_GAIN.grandit || e === ETATS_GAIN.epaissit', 'e < ETATS_GAIN.tient', reunion],
+  ['R9', 'sous « Tes veines ont épaissi », il épaissit et elle le tait', GA, 'e === ETATS_GAIN.grandit || e === ETATS_GAIN.epaissit', 'e === ETATS_GAIN.grandit', reunion],
+  ['R10', 'avant le premier pouls, la ligne d\'outil y revient', 'src/interface/textes/eveil.js', '    pourquoi: [],\n    decision: null,\n', "    pourquoi: ['écart 0,0 S', 'arrondi 0,0 S'],\n    decision: null,\n", reunion],
+  ['R11', 'un « Pourquoi » sans ligne s\'écrit', HU, "(f.u1 !== true && f.genre !== 'bilan') || f.pourquoi.length > 0", 'f.u1 !== true || f.pourquoi.length > 0', reunion],
+  ['R12', 'le seuil d\'une chute s\'écrit à part', GA, 'if (d <= -SEUIL_DIT)', 'if (d <= -3)', reunion],
+  ['R13', 'le seuil d\'une Morsure s\'écrit à part', 'src/interface/textes/fins.js', 'if (compte.forte >= SEUIL_DIT)', 'if (compte.forte >= 3)', reunion],
+  ['R14', 'à quatre S seulement', TG, 'SEUIL_DIT = 3', 'SEUIL_DIT = 4', reunion],
   // I : le panneau et le portrait (194 a, b, c)
   ['I1', 'la jauge reste sous « rien n\'y arrive »', HU, 'montrer(ecJauge, ec.sens !== SENS_TRESOR.sec);', '', dits],
   ['I2', 'le signe n\'a pas de nom pour un lecteur d\'écran', HU, "  ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);\n", '', dits],

@@ -2,27 +2,27 @@
 // panneau Économie et sa feuille en disent. Les mots sont dans textes/gain.js, la place dans hud.js.
 //
 // Le livre de comptes d'un pouls se lit aux champs 18 (les huit lignes, dont L2 à L7 sont des sorties, positives), 55 (ce que chaque flocon donne, ce que chaque perte ôte), 46 (le sel) et 29 (veines et tissu) : une famille
-// par cause que l'écran sait nommer, et une, `autre`, pour ce qu'il ne sait pas dire, en S, signée ; leur somme est la variation de matière du corps, dont le chiffre du panneau est l'arrondi. Quand ce chiffre perd BAISSE S ou plus en deux pouls, la
+// par cause que l'écran sait nommer, et une, `autre`, pour ce qu'il ne sait pas dire, en S, signée ; leur somme est la variation de matière du corps, dont le chiffre du panneau est l'arrondi. Quand ce chiffre perd SEUIL_DIT S ou plus en deux pouls, la
 // famille qui a le plus baissé en deux pouls est la cause, et sa baisse à elle est sa part. Un pouls dont la somme ne retombe pas sur le chiffre (la reprise d'une vieille sauvegarde, un
 // Troc de l'acte II) ne nomme rien : pas de phrase vaut mieux qu'une phrase fausse. La vérité est relue dans le monde par tools/sondes/gain-194.mjs et tools/sondes/juger-194.mjs.
 import {
   JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
-  BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_ARRONDI, BI_ECART, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RUPTURE, EP_NUMERO, EP_X, EP_Y,
+  BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RUPTURE, EP_NUMERO, EP_X, EP_Y,
   EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
   CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, AN_GENRE, AN_T_EFFET, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE,
 } from './lecteur-trame.js';
-import { classeDe, feuilleBilan, rnd } from './textes/eveil.js';
+import { classeDe, rnd } from './textes/eveil.js';
 import { ligneAutodigestion } from './textes/acte2.js';
 import { corpsMarque } from './route.js';
 import { estReste } from './vue-ecran.js';
 import {
-  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, SENS_TRESOR, etatGain, ligneCause, phraseCause, partageGain, TRESOR_SEC, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
+  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
 } from './textes/gain.js';
 
-/** Une baisse (ou une hausse) de BAISSE S ou plus en deux pouls a sa cause écrite ; elle reste TENUE pouls au moins, puis jusqu'à ce que le gain remonte, ou PLAFOND pouls après
+/** Une baisse (ou une hausse) de SEUIL_DIT S ou plus en deux pouls a sa cause écrite ; elle reste TENUE pouls au moins, puis jusqu'à ce que le gain remonte, ou PLAFOND pouls après
  * la dernière chute ; une hausse, TENUE pouls. */
-export const BAISSE = 3, TENUE = 2, PLAFOND = 5, POULS = 60;
+export const TENUE = 2, PLAFOND = 5, POULS = 60;
 /** Le Trésor monte, ou baisse, dès ce qu'il a changé en un pouls, en S ; en deçà, il reste. */
 export const TRESOR_BOUGE = 0.25;
 /** Le puits du cœur ne prend rien d'un cœur dont la concentration ne dépasse pas ce seuil (coeur.js, crediterTresor) : ce que lit « rien n'arrive à ton Trésor » de la feuille. */
@@ -34,6 +34,12 @@ const MOURANTE = 0.3;
 /** En deçà de ce que la feuille écrit « 2 S », une perte n'a pas de côté : c'est une cellule ou deux. */
 const LIEU_MIN = 1.5;
 const TYPE_MORSURE = 5, NF = CG_NB_FLOCONS + 19, F = CG_NB_FLOCONS;   // une famille par flocon, puis FAMILLES (1 à 18)
+
+/** Où en est le corps (ETATS_GAIN) et ses mots ; AUCUN : l'écran n'a rien à comparer. */
+const AUCUN = Object.freeze({ e: 0, texte: '' }), etatGain = (e, cellules = 0) => ({ e, texte: motsEtat(e, cellules) });
+/** (Décision 198 d) La feuille dit l'état `e` du corps sous la cause `c` s'il va dans son sens : sous une chute il maigrit ou puise dans son sucre, sous une hausse il grandit, épaissit ou garde du sucre ; quand
+ * c'est lui qui coûte plus, il a grandi, ou ses veines : il grandit ou épaissit. Les deux sont vrais, l'un du pouls, l'autre de deux, mais « Des cellules maigrissent » puis « Ton corps tient » se contredisent. */
+export const dansLeSens = (c, e) => c === null || (c.hausse ? e < ETATS_GAIN.tient : c.famille === FA.entretien ? e === ETATS_GAIN.grandit || e === ETATS_GAIN.epaissit : e > ETATS_GAIN.tient);
 
 const releve = () => ({
   p: -9, bon: false, frappe: false, s: 0, net: 0, n: 0, m: 0, tresor: 0, tresors: 0, veines: 0, tissu: 0, phi: 0, pompe: 0, combat: 0, cede: 0, usure: 0, part: new Float64Array(NF), termes: [0, 0, 0, 0],
@@ -47,13 +53,13 @@ const releve = () => ({
  */
 export function creerGain() {
   const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 };
-  let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = '';   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls
+  let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = AUCUN;   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls
   const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8);
   let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée
 
   function remettre() {
     for (const r of R) r.p = -9;
-    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = ''; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; masses.fill(0); fonte.fill(0); usees.fill(0);
+    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = AUCUN; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; masses.fill(0); fonte.fill(0); usees.fill(0);
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
@@ -226,8 +232,8 @@ export function creerGain() {
   function juger(vue) {
     const a = R[0], b = R[2], suite = b.p === a.p - 2 && a.bon && b.bon, d = suite ? a.s - b.s : 0;
     let c = null;
-    if (d <= -BAISSE) { const f = plusLourde(a, b, 1); if (f >= 0) c = causeDe(vue, a, b, f); }
-    else if (d >= BAISSE) {
+    if (d <= -SEUIL_DIT) { const f = plusLourde(a, b, 1); if (f >= 0) c = causeDe(vue, a, b, f); }
+    else if (d >= SEUIL_DIT) {
       const f = plusLourde(a, b, -1);
       if (f >= 0 && f < F && ordonnes.has(f)) c = { famille: FA.flocon, etat: 0, flocon: f, nom: nomDe(vue, f), part: Math.round(a.part[f] - b.part[f]), souche: 0, reste: false, lieu: -1, hausse: true, p: a.p };
     }
@@ -241,7 +247,7 @@ export function creerGain() {
   // où en est le corps à ce pouls : ses cellules et son tissu si c'est eux que le gain change, sinon le sucre qu'il garde ; quand les Trésors prennent plus que le gain, il maigrit d'autant
   function etatDe() {
     const a = R[0], b = R[1];
-    if (b.p !== a.p - 1 || !a.bon) return '';
+    if (b.p !== a.p - 1 || !a.bon) return AUCUN;
     const n = a.n - b.n, m = a.m - b.m, sucre = a.net - m - (a.tresors - b.tresors), E = ETATS_GAIN;
     // (l'observateur et une carte prennent leur part juste après le bilan : ce pouls-ci ne la compte pas, le suivant la compte ; ces deux-là, on ne dit que ce que les cellules ont fait)
     if (a.frappe || b.frappe) return n < 0 ? etatGain(E.maigrit, n) : m > NEUTRE ? (n > 0 ? etatGain(E.grandit, n) : etatGain(E.epaissit)) : etatGain(m < -NEUTRE ? E.maigrit : E.tient);
@@ -257,9 +263,9 @@ export function creerGain() {
   }
 
   function feuille(vue) {
-    const a = R[0], b = R[1], x = a.part, B = vue.bilan, sel = vue.autodigestion[0], vu = [], gros = l => l.filter(q => q[1] >= 1).sort((p, q) => q[1] - p[1]);
+    const a = R[0], b = R[1], x = a.part, sel = vue.autodigestion[0], vu = [], gros = l => l.filter(q => q[1] >= 1).sort((p, q) => q[1] - p[1]);
     if (modele.cause !== null) vu.push(...phraseCause(modele.cause).filter(t => t !== ''));
-    if (etat !== '') vu.push(`${etat}.`);
+    if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);
     const suite = b.p === a.p - 1 && a.bon, dT = a.tresors - b.tresors;
     if (suite && !a.frappe && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));
     if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);
@@ -276,7 +282,6 @@ export function creerGain() {
       ligneTerme(T[1], a.termes[1], gros([[NOMS_ENTRETIEN.tissu, rnd(a.tissu)], [NOMS_ENTRETIEN.veines, rnd(a.veines)], [NOMS_ENTRETIEN.pompe, rnd(a.pompe)], [NOMS_ENTRETIEN.combat, rnd(a.combat)]])),
       ligneTerme(T[2], a.termes[2], []), ...gros(pertes).map(q => lignePerte(...q)), ...(sel !== 0 ? [ligneAutodigestion(sel)] : []),
       ligneTerme(T[3], a.termes[3], gros([[avec.pris, rnd(x[F + FA.pris])], [avec.cede, rnd(a.cede - a.usure)]])),
-      feuilleBilan({ ecart: B[BI_ECART], arrondi: B[BI_ARRONDI] }).pourquoi.join(' · '),
     ] };
     modele.version++;
   }
@@ -291,7 +296,7 @@ export function creerGain() {
       evenements(vue); if (t % RELEVE === RELEVE - 1) chocsDe(vue);
       if (p >= 1 && p !== R[0].p) {
         relever(vue, p); juger(vue); etat = etatDe();
-        modele.texte = dit !== null ? ligneCause(dit.cause) : etat; modele.ton = dit === null ? 'etat' : dit.cause.hausse ? 'hausse' : 'perte';
+        modele.texte = dit !== null ? ligneCause(dit.cause) : etat.texte; modele.ton = dit === null ? 'etat' : dit.cause.hausse ? 'hausse' : 'perte';
         modele.tresor = tresor(vue); feuille(vue);
         usees.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0; frappe = false; fonte.fill(0);
       } else if (t % RELEVE === RELEVE - 1) fondre(vue, corpsMarque(vue));

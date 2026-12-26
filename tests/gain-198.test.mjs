@@ -36,8 +36,8 @@ test('198 (d) : sous une chute, la feuille dit que ton corps maigrit ou puise da
   for (const [o, avant] of [[{ corps: n(44) }], [{ m: 1.2 }], [{}], [{ flocons: { 0: 9 }, maigre: 6 }, pouls({ flocons: { 0: 9 } })]]) {
     const d = dit(o, avant); assert.equal(d.ton, 'perte'); assert.match(d.vu[0], /^Des cellules maigrissent : 5 S de moins$/); assert.equal(d.etat, null, d.vu.join(' | '));
   }
-  // le dire d'une chute dure plus d'un pouls : l'état se juge à chacun, contre la cause encore écrite
-  const tient = suite(pouls(bas), pouls({ ...bas, maigre: 6, corps: n(37) }), pouls({ ...bas, maigre: 6, corps: n(40) })); assert.equal(tient.ton, 'perte'); assert.equal(tient.etat, null, tient.vu.join(' | '));
+  // une cause reste écrite deux pouls au moins : l'état se juge à chacun, contre elle ; la capture de la décision, « Ton corps tient » sous « Des cellules maigrissent »
+  const tient = suite(pouls(bas), pouls({ ...bas, maigre: 6, corps: n(37) }), pouls({ ...bas, corps: n(37) })); assert.equal(tient.ton, 'perte'); assert.match(tient.vu[0], /^Des cellules maigrissent/); assert.equal(tient.etat, null, tient.vu.join(' | '));
   // une autre cause : un flocon vide, et ton corps grandit encore
   const vide = suite(pouls({ flocons: { 0: 14, 1: 8 }, corps: corpsSur([1]) }), pouls({ corps: [...corpsSur([1]), [52, 60], [52, 61]], gisements: GISEMENTS.map(g => ({ ...g, reste: g.numero === 1 ? 0 : g.reste })) }));
   assert.equal(vide.vu[0], 'Le flocon riche est vide : 8 S de moins'); assert.equal(vide.etat, null, vide.vu.join(' | '));
@@ -46,8 +46,8 @@ test('198 (d) : sous une chute, la feuille dit que ton corps maigrit ou puise da
 test('198 (d) : sous une chute où c\'est ton corps qui coûte plus, il a grandi : la feuille dit qu\'il grandit, jamais qu\'il maigrit', () => {
   const avant = pouls({ veines: 2, tissu: 1 }), dit = o => suite(avant, { ...avant, ...o }), G = { veines: 2.6, tissu: 5.4 };
   const plus = dit({ ...G, corps: n(60) }); assert.equal(plus.vu[0], 'Ton corps a grandi : 4 S de moins'); assert.equal(plus.etat, 'Ton corps grandit : + 20 cellules.');
-  const veines = dit({ veines: 6.4, tissu: 1.5, corps: n(38), flocons: { 0: 7 } }); assert.equal(veines.ton, 'perte');
-  const moins = suite(pouls({ flocons: { 0: 4 } }), pouls({ flocons: { 0: 4 }, veines: 6.4, tissu: 1.5, corps: n(37) })); assert.equal(moins.vu[0], 'Tes veines ont épaissi : 4 S de moins'); assert.equal(moins.etat, null, moins.vu.join(' | '));
+  const V = { veines: 6.4, tissu: 1.5 }, garde = dit(V); assert.equal(garde.vu[0], 'Tes veines ont épaissi : 4 S de moins'); assert.equal(garde.etat, null, garde.vu.join(' | ')); assert.equal(dit({ ...V, m: 1.2 }).etat, 'Ton corps épaissit.');
+  const moins = suite(pouls({ flocons: { 0: 4 } }), pouls({ flocons: { 0: 4 }, ...V, corps: n(37) })); assert.equal(moins.vu[0], 'Tes veines ont épaissi : 4 S de moins'); assert.equal(moins.etat, null, moins.vu.join(' | '));
 });
 
 test('198 (d) : sous une hausse, elle dit qu\'il grandit, épaissit ou garde du sucre, jamais qu\'il maigrit ; sans cause écrite, elle dit toujours où il en est', () => {
@@ -65,6 +65,6 @@ test('198 (e) : le seuil de 3 S s\'écrit une seule fois, dans textes/gain.js : 
   const cause = s => suite(pouls(), pouls({ maigre: 1 + s })).ton; assert.equal(cause(SEUIL_DIT), 'perte'); assert.equal(cause(SEUIL_DIT - 1), 'etat');
   const mordue = s => carte([{ tic: 1 }, { tic: 5999, coups: { fort: [F.GENRES_COUP.morsure, 904, s] } }], { cause: 'finDatee' }).filter(t => /Morsure de/.test(t)).length; assert.equal(mordue(SEUIL_DIT), 1); assert.equal(mordue(SEUIL_DIT - 1), 0);
   const dir = new URL('../src/interface/', import.meta.url), lus = f => readFileSync(new URL(f, dir), 'utf8');
-  for (const f of ['gain.js', 'textes/fins.js']) { assert.match(lus(f), /import \{[^}]*\bSEUIL_DIT\b[^}]*\} from '\.\/(textes\/)?gain\.js'/, f); assert.match(lus(f), /(>=|<=) -?SEUIL_DIT\b/, f); }
+  for (const [f, fois] of [['gain.js', 2], ['textes/fins.js', 1]]) { assert.match(lus(f), /import \{[^}]*\bSEUIL_DIT\b[^}]*\} from '\.\/(textes\/)?gain\.js'/, f); assert.equal(lus(f).match(/(>=|<=) -?SEUIL_DIT\b/g).length, fois, f); }   // une chute et une hausse ; une Morsure
   assert.equal(readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.js')).filter(f => /\b(SEUIL_DIT|BAISSE|MORSURE_DITE)\s*=\s*\d/.test(lus(f))).length, 1);
 });

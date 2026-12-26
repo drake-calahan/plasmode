@@ -11,6 +11,7 @@ import { duree } from './eveil.js';
 import { CHOIX_AZUR, PRELEVEMENTS_DETOUR } from './acte1.js';
 import { ligneIssue } from './acte2.js';
 import { nomLieu, rangLieu } from './campagne.js';
+import { SEUIL_DIT } from './gain.js';
 
 const gele = o => Object.freeze(o);
 const FLOCONS_EVEIL = 3, DELAI_DETOUR = duree(900), STOCK_CARMIN = 100, SEUIL_COLONIE = 60;
@@ -178,11 +179,9 @@ export function ligneCompte(compte) {
   return `Ce qui a compté : tu tenais ${flocons(compte.tiens)}, et Azur ne mangeait plus sur aucun.`;
 }
 const flocons = n => (n === 1 ? 'un flocon' : `${n} flocons`);
-/** (Décision 195 b) À partir de combien de S une Morsure se dit : le seuil de la cause d'une baisse (194 b, BAISSE de gain.js à la réunion). Forme d'avant : dès 1 S. */
-const MORSURE_DITE = 3;
 /**
  * (Décision 172 d, 194 d) Ce que tes coupes ont tué chez Azur, combien lui ont ôté de quoi manger, et la plus forte, d'après le même suivi ; de la Morsure, seulement
- * qu'elle a pris plus que toute coupe, et MORSURE_DITE S au moins (195 b) ; en dessous, la carte ne dit que celle qui a pris ses derniers S. Gagnée ou perdue ; null sans rien à en dire. `nommee` : la carte nomme déjà le coup qui a pris ses derniers S (ligneCompte),
+ * qu'elle a pris plus que toute coupe, et SEUIL_DIT S au moins (195 b ; forme d'avant : dès 1 S) ; en dessous, la carte ne dit que celle qui a pris ses derniers S. Gagnée ou perdue ; null sans rien à en dire. `nommee` : la carte nomme déjà le coup qui a pris ses derniers S (ligneCompte),
  * qui ne se redit pas. Un fait, jamais « ce qui a compté » : la plus forte n'est pas toujours celle sans qui la partie ne se gagnait pas.
  */
 export function ligneCoupes(compte, nommee = false) {
@@ -199,7 +198,7 @@ export function ligneCoupes(compte, nommee = false) {
     else l.push(`${tes}. ${u === n ? 'Toutes' : u} lui ont ôté de quoi manger${laCoupe ? `, la plus forte à ${heure} ${pris}` : ''}.`);
   }
   if (forte && compte.forteMorsure) {
-    if (compte.forte >= MORSURE_DITE) l.push(`Ta Morsure de ${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
+    if (compte.forte >= SEUIL_DIT) l.push(`Ta Morsure de ${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
     else if (!nommee && compte.baisse > 0 && compte.parMorsure) l.push(`Ta Morsure de ${duree(compte.quand + 1)} ${u > 0 ? 'aussi' : ote} (− ${Math.round(compte.baisse)} S).`);
   }
   return l.length === 0 ? null : l.join(' ');
