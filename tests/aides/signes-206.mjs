@@ -12,11 +12,11 @@ import { codeAzur } from './gestes-s1.mjs';
 export const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(66, 49, 66, 56)], AZUR = [...segment(67, 48, 67, 57), ...segment(68, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
 export const lire = (contacts, o = {}) => creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 1 }, tic: 300, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => contacts.find(c => c[0] === x && c[1] === y)?.[2] ?? 0 }, ...o }));
 export const cameraDe = (v, l = 1400, h = 966) => { const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, l, h); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 }); return c; };
-/** Une toile qui note : chaque triangle rempli ({ couleur, base, pointe }), chaque trait et ses tirets, chaque mot. */
+/** Une toile qui note : chaque triangle rempli ({ couleur, base, pointe }), chaque forme de plus de trois sommets ({ couleur, points }), chaque trait et ses tirets, chaque mot. */
 export function toileQuiNote() {
-  const N = { triangles: [], traits: [], mots: [] }; let chemins = [], tirets = [];
+  const N = { triangles: [], traits: [], mots: [], formes: [] }; let chemins = [], tirets = [];
   const c = { fillStyle: '', strokeStyle: '', lineWidth: 1, setLineDash(t) { tirets = [...t]; }, beginPath() { chemins = []; }, moveTo(x, y) { chemins.push([[x, y]]); }, lineTo(x, y) { chemins.at(-1).push([x, y]); }, closePath() {}, arc() {}, save() {}, restore() {}, translate() {}, scale() {}, bezierCurveTo() {},
-    fill() { for (const [a, b, p] of chemins.filter(q => q.length === 3)) N.triangles.push({ couleur: c.fillStyle, base: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], pointe: p, large: Math.hypot(a[0] - b[0], a[1] - b[1]), haut: Math.hypot(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2) }); },
+    fill() { for (const points of chemins.filter(q => q.length > 3)) N.formes.push({ couleur: c.fillStyle, points }); for (const [a, b, p] of chemins.filter(q => q.length === 3)) N.triangles.push({ couleur: c.fillStyle, base: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], pointe: p, large: Math.hypot(a[0] - b[0], a[1] - b[1]), haut: Math.hypot(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2) }); },
     stroke() { N.traits.push({ couleur: c.strokeStyle, epais: c.lineWidth, n: chemins.length, chemins, tirets }); }, fillText(t) { N.mots.push(t); }, strokeText() {}, fillRect() {}, strokeRect() {} };
   return { c, N };
 }

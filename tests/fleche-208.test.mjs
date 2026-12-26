@@ -1,0 +1,64 @@
+// Décision 208 (b 2) du J3 (cahier, § 0.90), lot T2b-4 : un combat est une flèche, et une seule. Elle a la couleur de celui qui avance, et sa pointe va vers celui qui perd sa
+// première cellule le premier ; deux tailles au plus ; à côté du contact, jamais dessus. Personne n'y perd de cellule bientôt : rien. Les dents (206 b) se mêlaient (L04, L06), et
+// une petite dent dans un combat calme a fait dire « Azur » (L10) : elles sortent, avec la ligne claire, dont les petits bouts se lisaient « + » et « − ».
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { creerSignes, COULEURS_SIGNES, ECART_CONTACT } from '../src/interface/signes.js';
+import { creerLecteur, GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
+import { versEcran } from '../src/interface/camera.js';
+import { SUJETS } from '../src/interface/etiquettes.js';
+import { trameEveil, segment } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { doigt } from './aides/viser-163.mjs';
+import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
+
+const net = t => (t ?? '').replaceAll('\u00a0', ' '), { or: OR, bleu: BLEU } = COULEURS_SIGNES, TAILLES = [[1400, 966], [823, 707], [390, 844]];
+const fleches = q => q.signes.pose.filter(o => o.genre === 'combat');
+/** Une flèche tracée : sa couleur, où est sa pointe et où est sa queue ; `n`, ses sommets. */
+const tracees = q => q.N.formes.filter(f => f.couleur === OR || f.couleur === BLEU).filter(f => f.points.length >= 7).map(f => { const [pointe] = f.points, m = f.points.reduce(([a, b], [x, y]) => [a + x / f.points.length, b + y / f.points.length], [0, 0]); return { couleur: f.couleur, sens: [Math.sign(Math.round(pointe[0] - m[0])), Math.sign(Math.round(pointe[1] - m[1]))], n: f.points.length, points: f.points }; });
+const contactDe = q => { const L = []; for (let y = 48; y <= 57; y++) for (const x of [66, 67]) if (x === 67 || (y >= 49 && y <= 56)) L.push(versEcran(q.camera, x + 0.5, y + 0.5)); return L; };
+const ecart = (o, p) => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2));
+
+test('208 b, 2 : une flèche par combat, de la couleur de celui qui avance, tournée vers celui qui perd sa première cellule', () => {
+  let q = pageDe(lire([[66, 50, 1], [66, 51, 2], [66, 52, 3]])), [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens, plus.length], [BLEU, [-1, 0], 0], 'ta cellule tombe : la flèche est bleue et va chez toi'); assert.equal(fleches(q).length, 1);
+  q = pageDe(lire([[67, 52, 1], [67, 53, 1], [67, 54, 1], [66, 54, 2]])); [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens, plus.length], [OR, [1, 0], 0], 'des deux camps, la sienne tombe la première : une seule flèche, dorée, vers elle');
+});
+test('208 b, 2 : personne ne perd de cellule bientôt : rien, ni flèche, ni ligne, ni dent ; le combat se dit à la souris', () => {
+  for (const contacts of [[], [[66, 50, 255], [67, 50, 255]], [[66, 52, 2], [67, 52, 2]], [[67, 50, 9]]]) { const q = pageDe(lire(contacts)); assert.deepEqual(fleches(q), [], JSON.stringify(contacts)); assert.deepEqual(q.N, { triangles: [], traits: [], mots: [], formes: [] }, JSON.stringify(contacts)); }
+  assert.equal(net(pageDe(lire([[66, 52, 2]])).au(66, 52)), 'Ta cellule tombe en moins de 12 s contre Azur.');
+});
+test('208 b, 2 : deux combats loin l\'un de l\'autre ont chacun la leur ; un combat de dix cellules n\'en a qu\'une', () => {
+  assert.equal(fleches(pageDe(lire([...segment(67, 48, 67, 57).map(([x, y]) => [x, y, 1])]))).length, 1);
+  const moi = [...CORPS, ...segment(60, 53, 60, 72), ...segment(61, 72, 66, 72)], elle = [...AZUR, ...segment(67, 70, 67, 74).map(([x, y]) => [x, y, 2])];
+  const v = creerLecteur().lire(trameEveil({ corps: moi, etrangers: elle, epingles: [], jetons: { libres: 1 }, tic: 300, j2: { ...codeAzur(moi.length, elle.length), contact: (x, y) => ((x === 66 && y === 50) || (x === 67 && y === 72) ? 1 : 0) } }));
+  assert.deepEqual(tracees(pageDe(v)).map(t => [t.couleur, t.sens[0]]).sort(), [[BLEU, -1], [OR, 1]].sort());
+});
+test('208 b, 2 : deux tailles, et deux seulement : la grande quand deux cellules au moins tombent en six secondes', () => {
+  const taille = contacts => Math.round(Math.max(...fleches(pageDe(lire(contacts))).map(o => o.l)));
+  const petite = taille([[67, 52, 1]]), grande = taille([[67, 51, 1], [67, 52, 1]]); assert.ok(petite > 0 && grande >= 1.35 * petite, `${petite} puis ${grande}`);
+  assert.equal(taille([[67, 49, 1], [67, 56, 1]]), petite, 'à plus de quatre cases, ce n\'est pas le même effort'); assert.equal(taille(segment(67, 48, 67, 57).map(([x, y]) => [x, y, 1])), grande); assert.equal(taille([[67, 52, 1], [66, 50, 2], [66, 51, 2]]), petite, 'ce que perd l\'autre ne compte pas');
+});
+test('208 b, 2 et 204 c : la flèche est à côté du contact, jamais dessus, à huit cases au plus ; d\'abord derrière celui qui avance', () => {
+  for (const [l, h] of TAILLES) for (const contacts of [[[66, 50, 1]], [[67, 57, 1]], [[67, 48, 1], [67, 49, 1]], [[66, 56, 1], [66, 55, 1]]]) {
+    const q = pageDe(lire(contacts), { l, h }), [o] = fleches(q), c = q.camera.echelle, ou = `${l}, ${contacts}`; assert.ok(o, ou);
+    for (const p of contactDe(q)) assert.ok(ecart(o, p) >= (ECART_CONTACT - 0.01) * c, `${ou} : sur le contact`);
+    const [x, y] = contacts[0], p = versEcran(q.camera, x + 0.5, y + 0.5); assert.ok(ecart(o, p) <= 8 * c, `${ou} : trop loin`);
+  }
+  const q = pageDe(lire([[66, 52, 1]], { gisements: [], taches: [] })), [o] = fleches(q); assert.ok(o.x > versEcran(q.camera, 68, 52).x, 'derrière Azur, qui avance');
+});
+test('204-4 : sans les couleurs, la flèche d\'Azur se distingue encore : une queue fendue ; la tienne est droite', () => {
+  const [sienne] = tracees(pageDe(lire([[66, 52, 1]]))), [tienne] = tracees(pageDe(lire([[67, 52, 1]]))); assert.equal(tienne.n, 7); assert.equal(sienne.n, 8);
+});
+test('206 f et 208 : la flèche ne se retourne et ne s\'en va qu\'une seconde après ; elle ne suit pas la première cellule de case en case', () => {
+  const signes = creerSignes(), image = (t, contacts) => { const q = pageDe(lire(contacts, { tic: t }), { signes }); return fleches(q).map(o => [o.couleur, Math.round(o.x), Math.round(o.y)]); };
+  const [P] = image(300, [[66, 50, 1], [66, 53, 2]]); assert.equal(P[0], BLEU); for (let t = 301; t < 330; t++) assert.deepEqual(image(t, t % 2 ? [[66, 50, 2], [66, 53, 1]] : [[66, 50, 1], [66, 53, 2]]), [P], `tic ${t}`);
+  for (let t = 330; t < 340; t++) assert.deepEqual(image(t, [[67, 51, 1], [66, 50, 2]]), [P], `tic ${t} : elle ne se retourne pas encore`); assert.deepEqual(image(340, [[67, 51, 1], [66, 50, 2]]).map(o => o[0]), [OR]);
+  const Q = image(341, [[67, 51, 1]]); for (let t = 342; t < 351; t++) assert.deepEqual(image(t, []), Q, `tic ${t} : elle reste une seconde`); assert.deepEqual(image(353, []), []);
+});
+test('204 c et 163 c : la flèche dit le combat à la souris et au doigt, en secondes, et ouvre la feuille d\'Azur', () => {
+  const q = pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]])), [o] = fleches(q); assert.equal(net(q.signes.phraseSous(o.x, o.y)), '2 cellules à toi et 1 d\'Azur s\'usent, une à toi tombe en moins de 6 s.');
+  assert.equal(SUJETS.combat, 'rivale'); const signes = creerSignes(), b = doigt(lire([[66, 52, 1]]), { genre: 'doigt', page: { signes } }), [f] = signes.pose.filter(m => m.genre === 'combat'), r = b.toucher([f.x, f.y]); assert.equal(r.etat.feuille?.genre, 'rivale'); assert.deepEqual(r.soumis, []);
+});
+test('206 b, 3 : la flèche ne compte pas parmi les trois signes, et la coupe garde sa phrase à côté d\'elle', () => {
+  const v = lire([[66, 52, 1]], { j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } }), q = pageDe(v); assert.equal(fleches(q).length, 1); assert.deepEqual(q.N.mots.map(net), ['Coupe d\'Azur dans 6 s']);
+});
