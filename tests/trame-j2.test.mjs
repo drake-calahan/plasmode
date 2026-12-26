@@ -195,7 +195,8 @@ test('trame-j2 : champs 20 à 35 aux décalages, tailles, types et titres du tab
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « assert.equal(d.champs[55].decalage + d.champs[55].longueur, d.taille, 'la trame finit avec le champ 56'); »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.champs[55].decalage + d.champs[55].longueur, d.taille, 'la trame finit avec le champ 56'); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    assert.equal(d.champs[55].decalage + d.champs[55].longueur, d.champs[56].decalage, 'le champ 59 suit le champ 56'); assert.equal(d.champs[56].decalage + d.champs[56].longueur, d.taille, 'la trame finit avec le champ 59');
+    assert.equal(d.champs[55].decalage + d.champs[55].longueur, d.champs[56].decalage, 'le champ 58 suit le champ 56'); assert.equal(d.champs[56].decalage + d.champs[56].longueur, d.champs[57].decalage, 'le champ 59 suit le champ 58');
+    assert.equal(d.champs[57].decalage + d.champs[57].longueur, d.taille, 'la trame finit avec le champ 59');
   }
 });
 

@@ -263,7 +263,7 @@ test('trame-format : les parties, leurs lignes et leurs colonnes', () => {
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56) ; forme d'avant : la liste close sur cheminsPoussee
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
     ordres: ['Int32', 6, 17], echeances: ['Int32', 8, 6], budget: ['Float32', 1, 8], vivres: ['Int32', 1, 6], chemins: ['Int32', 4, 9], porteeLame: ['Uint8', N, 1], coups: ['Int32', 1, 9], comptes: ['Float32', 1, 44], cheminsPoussee: ['Int32', 2, 30],
-    passages: ['Int32', 6, 18],
+    seconds: ['Int32', 8, 8], presse: ['Int32', 1, 6], passages: ['Int32', 6, 18],
   };
   assert.deepEqual(Object.keys(d.parties), Object.keys(attendu), 'les parties, dans l\'ordre de la trame');
   for (const [nom, [type, lignes, largeur]] of Object.entries(attendu)) {
