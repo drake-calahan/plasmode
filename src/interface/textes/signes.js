@@ -76,3 +76,25 @@ export function phraseCoeur({ ordre = 0, marche = null, depart = -1, gain = 0, a
   if (marche === null || marche < -1) return null;
   return marche > 0 && depart >= 0 ? `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${Math.max(1, Math.ceil(depart / 10))} s, vers ce qui te nourrit.` : phraseFaim(marche, { gain, affame, libres });
 }
+
+// ---------------------------------------------------------------- « Les signes », à la page des gestes, et la première fois de chacun (206 b, 5)
+export const SIGNES_TITRE = 'Les signes';
+/** Chaque signe : sa clé (premieres.js, SIGNES_DITS), son nom, qui est aussi le titre de sa première phrase, ce qu'il dit, et la notion qui l'ouvre dans un lieu : sans rivale, rien d'elle. */
+export const LEGENDE_SIGNES = Object.freeze([
+  { cle: 'forme', nom: 'Rond ou losange', dit: 'un rond parle de toi, un losange d\'une rivale.', notion: 'poussee' },
+  { cle: 'anneau', nom: 'Anneau', dit: 'il se vide avec le temps qui reste.' },
+  { cle: 'avance', nom: 'Flèche jaune', dit: 'ton corps avance ici, une rivale recule.', notion: 'poussee' },
+  { cle: 'recule', nom: 'Flèche bleue, queue fendue', dit: 'une rivale avance ici, ton corps recule.', notion: 'poussee' },
+  { cle: 'attend', nom: 'Goutte', dit: 'le sucre manque au bras, ou au cœur, qui la porte.' },
+  { cle: 'passe', nom: 'Pause', dit: 'ce bras attend, un autre passe d\'abord.' },
+  { cle: 'bloque', nom: 'Flèche contre une barre', dit: 'ce bras est bloqué. Touche-le : il dit par quoi.' },
+  { cle: 'coupe', nom: 'Croix au bout d\'un trait', dit: 'ce bras est coupé de ton cœur, là.' },
+  { cle: 'ciseaux', nom: 'Ciseaux', dit: 'une rivale va couper ton corps ici.', notion: 'poussee' },
+  { cle: 'mord', nom: 'Gueule dans un losange', dit: 'une rivale va mordre ici.', notion: 'poussee' },
+  { cle: 'finit', nom: 'Gueule dans un rond', dit: 'ta Morsure ne prend rien, et va s\'éteindre.', notion: 'morsure' },
+  { cle: 'coeurAzur', nom: 'Cœur dans un losange', dit: 'le cœur d\'une rivale.', notion: 'poussee' },
+  { cle: 'mange', nom: 'Goutte pleine', dit: 'une rivale vient manger ici.', notion: 'poussee' },
+  { cle: 'reste', nom: 'Cœur brisé', dit: 'ce morceau d\'une rivale est coupé de son cœur.', notion: 'poussee' },
+].map(Object.freeze));
+/** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
+export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));

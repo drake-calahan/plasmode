@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { creerPremieres, DUREE_PREMIERE, LUE, VU, SIGNES_DITS } from '../src/interface/premieres.js';
+import { creerSignes } from '../src/interface/signes.js';
 import { LEGENDE_SIGNES, SIGNES_TITRE, legendeSignes } from '../src/interface/textes/signes.js';
 import { COULEURS_SIGNES, DESSINS } from '../src/interface/dessins-signes.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
@@ -18,12 +19,12 @@ const net = t => (t ?? '').replaceAll('\u00a0', ' '), CREME = '#f1ead6', rang = 
 /** Des signes montrés : `m` : { clé: { texte, wx, wy } } ; premieres.js n'en lit que cela. */
 const signes = m => ({ premiers: SIGNES_DITS.map(cle => m[cle] ?? null), phraseDuSigne: o => o.texte });
 const GOUTTE = { texte: 'Il attend du sucre.', wx: 60, wy: 40 }, BARRE = { texte: 'Un mur l\'arrête.', wx: 40, wy: 30 };
-/** Joue de `t0` à `t1` (s) : une trame par dixième de seconde ; `f(t)` : ce que l'écran montre, { signes, ligne, cachee }. Rend [t, titre] à chaque changement. */
+/** Joue de `t0` à `t1` (s) : une trame par dixième de seconde ; `f(t)` : ce que l'écran montre, { signes, cachee }. Rend [t, titre] à chaque changement. */
 function jouer(P, t0, t1, f) {
   const L = []; let avant;
   for (let k = Math.round(10 * t0); k <= Math.round(10 * t1); k++) {
-    const t = k / 10, o = f(t); P.trame(k, t, o.signes ?? signes({}), o.ligne === true); P.avancer(t, o.cachee === true);
-    const b = P.bulle(), dit = b === null ? null : b.titre; if (dit !== avant) L.push([t, dit]); avant = dit;
+    const t = k / 10, o = f(t); P.trame(k, t, o.signes ?? signes({})); P.avancer(t, o.cachee === true);
+    const b = P.bulle(), dit = b === null || b.partante ? null : b.titre; if (dit !== avant) L.push([t, dit]); avant = dit;
   }
   return L;
 }
@@ -40,11 +41,11 @@ test('206 b, 5 : un signe qui passe sans rester n\'a pas de phrase ; une phrase 
   assert.deepEqual(L.map(q => q[1]), [null, 'Goutte', null, 'Goutte', null]); assert.ok(L[2][0] >= 3 && L[2][0] <= 4.2, `partie avec son signe : ${L[2][0]}`); assert.ok(L[4][0] - L[3][0] >= DUREE_PREMIERE - 0.01, 'entière cette fois');
   const R = creerPremieres(); jouer(R, 0, 20, t => ({ signes: signes(t < VU / 10 + LUE + 0.5 ? { attend: GOUTTE } : {}) })); assert.equal(R.vus(), 1 << rang('attend'), 'lue : elle ne revient pas');
 });
-test('206 b, 5 et 206 d : une phrase à la fois ; elle attend la ligne du carnet, et tout ce qui passe devant elle arrête son temps', () => {
-  const P = creerPremieres(), deux = signes({ attend: GOUTTE, bloque: BARRE }), L = jouer(P, 0, 40, () => ({ signes: deux })); assert.deepEqual(L.map(q => q[1]).filter(q => q !== null), ['Goutte', 'Flèche contre une barre']);
-  const Q = creerPremieres(); assert.deepEqual(jouer(Q, 0, 9, t => ({ signes: deux, ligne: t < 6 }))[1], [6, 'Goutte'], 'la ligne du carnet finit d\'abord');
+test('206 b, 5 et 206 d : une phrase à la fois, ce qui menace ton corps d\'abord ; ce qui passe devant elle arrête son temps', () => {
+  const P = creerPremieres(), deux = signes({ attend: GOUTTE, bloque: BARRE }), L = jouer(P, 0, 40, () => ({ signes: deux })); assert.deepEqual(L.map(q => q[1]).filter(q => q !== null), ['Flèche contre une barre', 'Goutte']);
+  const Q = creerPremieres(), tous = signes(Object.fromEntries(SIGNES_DITS.map(cle => [cle, { texte: cle, wx: 1, wy: 1 }]))), ordre = jouer(Q, 0, 160, () => ({ signes: tous })).map(q => q[1]).filter(q => q !== null); assert.equal(new Set(ordre).size, SIGNES_DITS.length); assert.deepEqual(ordre.slice(0, 4), ['Ciseaux', 'Gueule dans un losange', 'Croix au bout d\'un trait', 'Flèche bleue, queue fendue']);
   const R = creerPremieres(); assert.deepEqual(jouer(R, 0, 40, t => ({ signes: signes({ attend: GOUTTE }), cachee: t >= 3 && t < 9 })).slice(1), [[1, 'Goutte'], [17, null]], 'six secondes cachée, six de plus');
-  const S = creerPremieres(); jouer(S, 0, 2, () => ({ signes: deux })); S.fermer(); assert.equal(S.bulle(), null); assert.equal(S.vus(), 1 << rang('attend'), 'la croix : elle est dite');
+  const S = creerPremieres(); jouer(S, 0, 2, () => ({ signes: deux })); S.fermer(); assert.equal(S.bulle(), null); assert.equal(S.vus(), 1 << rang('bloque'), 'la croix : elle est dite');
 });
 test('206 b, 5 : sa phrase est celle que dit la souris, et elle suit son temps ; ses coins sont autour du signe, non de ce qu\'il nomme', () => {
   const j2 = { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 60]] }, q = pageDe(lire([], { tic: 300, j2 }), {}), k = rang('ciseaux'), o = q.signes.premiers[k];
@@ -52,6 +53,12 @@ test('206 b, 5 : sa phrase est celle que dit la souris, et elle suit son temps ;
   const bulle = { id: 'signe-ciseaux', titre: 'Ciseaux', texte: 'x', partante: false, signe: k, ancre: { genre: 'monde', x: 66, y: 53, place: null } }, b = pageDe(lire([], { tic: 300, j2 }), { bulle });
   const T = b.N.traits.filter(t => t.couleur === CREME && t.n === 4); assert.equal(T.length, 1); const P = T[0].chemins.flat(), s = b.signes.premiers[k], x = P.map(p => p[0]), y = P.map(p => p[1]);
   assert.ok(Math.min(...x) < s.x - s.l / 2 && Math.max(...x) > s.x + s.l / 2 && Math.min(...y) < s.y - s.h / 2 && Math.max(...y) > s.y + s.h / 2, 'autour du signe'); assert.ok(Math.max(...y) - Math.min(...y) < s.h + 30 * b.d.e, 'au plus près');
+});
+test('206 b, 5 : le temps de la phrase est celui du signe, seconde après seconde ; et le signe qu\'elle désigne reste le même quand un autre pareil se montre', () => {
+  const P = creerPremieres(), o = { texte: 'dans 9 s', wx: 60, wy: 40 }; jouer(P, 0, 2, () => ({ signes: signes({ ciseaux: o }) })); const v = P.version(); assert.equal(P.bulle().texte, 'dans 9 s');
+  jouer(P, 2.1, 3, () => ({ signes: signes({ ciseaux: { texte: 'dans 8 s', wx: 61, wy: 41 } }) })); assert.deepEqual([P.bulle().texte, P.bulle().ancre.x, P.bulle().ancre.y], ['dans 8 s', 61, 41]); assert.ok(P.version() > v, 'l\'image se refait');
+  const S = creerSignes(), page = L => pageDe(lire([], { epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { signes: S, modele: m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } } });
+  page([[2, 40, 30]]); assert.equal(S.premiers[rang('bloque')].numero, 2); page([[1, 60, 40], [2, 40, 30]]); assert.equal(S.premiers[rang('bloque')].numero, 2, 'pas l\'autre'); page([[1, 60, 40]]); assert.equal(S.premiers[rang('bloque')].numero, 1);
 });
 test('206 b, 5 : chaque signe de la carte a sa première fois : la flèche de qui avance, tes bras, ta coupe, ce qu\'une rivale annonce', () => {
   assert.deepEqual([...SIGNES_DITS], ['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'reste']);
@@ -77,7 +84,7 @@ test('206 b, 5 : la page suit les signes, et ses autres bulles passent devant', 
 /** La page des gestes d'un lieu : [clé, texte, toile] par signe. */
 function pageGestes(notions) {
   const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle });
-  creerEcranJ2({ document, hud: hud.racine, controle, actions: {} }).aide(undefined, notions); const aide = role(document.body, 'aide'); assert.ok(visible(aide));
+  creerEcranJ2({ document, hud: hud.racine, controle, actions: {} }).aide(undefined, notions); const aide = role(document.body, 'aide-gestes'); assert.ok(visible(aide));
   return { aide, titre: role(aide, 'signes-titre'), lignes: tous(aide, e => e.getAttribute('data-role') === 'signe').map(e => ({ cle: e.getAttribute('data-signe'), texte: net(e.textContent), toiles: tous(e, q => q.tagName === 'CANVAS') })) };
 }
 test('206 b, 5 : la page des gestes a « Les signes » : chacun son dessin, celui de la carte, son nom et ce qu\'il dit', () => {

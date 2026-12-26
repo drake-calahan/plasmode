@@ -698,11 +698,13 @@ function saut(ctx, o, r, couleur, epaisseur) {
   for (let d = 0.5; d >= -0.5; d -= 1) trait(ctx, o.x1 - r * Math.cos(a + d), o.y1 - r * Math.sin(a + d), o.x1, o.y1, couleur, epaisseur, PLEIN);
 }
 
+/** Un bras coupé de ton cœur (208 b, 3) : son trait orange, de son épingle à la croix, là où il est coupé ; la carte et la page des gestes le tracent. */
+export function tracerCoupe(ctx, o, e) { fil(ctx, o, COULEURS.noir, 6 * e, PLEIN); fil(ctx, o, COULEURS.use, 3 * e, COUPE); ctx.setLineDash(PLEIN); croix(ctx, o.xc, o.yc, 7 * e, COULEURS.noir, 6 * e); croix(ctx, o.xc, o.yc, 7 * e, COULEURS.use, 3 * e); }
 /** Trace la pose `s` (placerRessenti) sur `ctx`, police et alignement déjà réglés ; rien n'est alloué (décision 184 g). */
 export function tracerRessenti(ctx, s, e = 1) {
   for (let k = 0; k < s.traits.length; k++) {
     const o = s.traits[k], x0 = o.x0, y0 = o.y0, x1 = o.x1, y1 = o.y1;
-    if (o.coupe) { fil(ctx, o, COULEURS.noir, 6 * e, PLEIN); fil(ctx, o, COULEURS.use, 3 * e, COUPE); ctx.setLineDash(PLEIN); croix(ctx, o.xc, o.yc, 7 * e, COULEURS.noir, 6 * e); croix(ctx, o.xc, o.yc, 7 * e, COULEURS.use, 3 * e); continue; }
+    if (o.coupe) { tracerCoupe(ctx, o, e); continue; }
     if (o.use) trait(ctx, x0, y0, x1, y1, COULEURS.use, 6 * e, PLEIN);   // le liseré de l'épingle qui s'use
     else trait(ctx, x0, y0, x1, y1, COULEURS.noir, 4 * e, PLEIN);
     if (o.use) trait(ctx, x0, y0, x1, y1, COULEURS.noir, 3.5 * e, PLEIN);

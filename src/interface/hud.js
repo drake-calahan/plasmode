@@ -2570,7 +2570,7 @@ function travailHud(m) {
       legende: { vue: 0, depuis: 0, rouvrir: false, l: { lentille: 0, titre: '', ligne: '', rangs: AUCUNE_LEGENDE, repli: '', replie: false, place: null } },
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
-      bulle: { id: '', titre: '', texte: '', bouton: null, x: 0, y: 0, l: 0, h: 0, largeur: 0, hauteur: 0, vise: null, p: { x: 0, y: 0 } },
+      bulle: { id: '', titre: '', texte: '', bouton: null, signe: -1, x: 0, y: 0, l: 0, h: 0, largeur: 0, hauteur: 0, vise: null, p: { x: 0, y: 0 } },
       reserveEmergences: [],
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
       placesHud: [],
@@ -2870,7 +2870,7 @@ export function placeBulle(d, camera, bulle, o = { id: '', vise: null, p: { x: 0
   const etroite = Math.min(LARGEUR_BULLE * e, L - 2 * marge), haute = hauteurBulle(bulle.texte, etroite, e, titre, bouton);
   const meme = o.id === bulle.id && (o.l === l && o.h === h || o.l === etroite && o.h === haute) && o.largeur === L && o.hauteur === H;   // (S1-2c3) une fenêtre d'une autre taille (un téléphone tourné) : sa place d'avant peut être hors de l'écran
   o.largeur = L; o.hauteur = H;
-  o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.bouton = bulle.bouton ?? null;
+  o.id = bulle.id; o.titre = bulle.titre; o.texte = bulle.texte; o.partante = bulle.partante === true; o.bouton = bulle.bouton ?? null; o.signe = bulle.signe ?? -1;
   const a = bulle.ancre; o.vise = a.genre === 'place' ? null : versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, o.p, 0.5);
   const p = o.vise ?? SANS_POINT, Eco = placeEconomie(o, P, economie, e), x = Math.max(marge, C.x), bas = C.y + C.h - h;
   if (meme && couvertureBulle(o.x, o.y, o.l, o.h, p, e, P, camera, Eco, zones, epingles) === 0) return o;

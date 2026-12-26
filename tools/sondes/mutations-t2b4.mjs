@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-4 (décisions 204 et 206 du cahier du J3, § 0.86 et 0.88 ; docs/v2/s1/lot-t2b-4.md), sur le modèle de mutations-s2i.mjs.
 // F : la flèche d'un combat (208 b, 2, et ses retouches du 26/12 ; d'abord des dents) ; C : la coupe d'Azur ; B : les bras ; X : les croix ; K : ton cœur ; P : la place des signes ; T : les textes ; A : ce
-// qui est à Azur ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4) ; M : les mots (208 b, 5). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
+// qui est à Azur ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4) ; M : les mots (208 b, 5) ; G : la première fois d'un signe et sa page (206 b, 5). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b4.mjs <copie> [--json] [--seules=F1,P2,…]
 //         node tools/sondes/mutations-t2b4.mjs <dépôt> --verifier [--json]
@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const FR = 'src/interface/front.js', CG = 'src/interface/cote-gagnant.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js', BA = 'src/interface/barre.js';
 const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'], coeur = ['tests/coeur-206.test.mjs'];
-const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'];
+const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F4', 'un contact sans perte a sa flèche', FR, 'vue.contact[i] > 0 && vue.contact[i] !== CONTACT_SANS_PERTE', 'vue.contact[i] > 0', fleche],
@@ -179,6 +179,23 @@ const MUTATIONS = [
   ['M11', 'le départ du cœur s\'arrondit au pouls', VU, 'Math.max(1, Math.ceil(t / 10)); };', '6 * Math.ceil(t / 60); };', depart],
   ['M12', 'une durée des textes d\'ordre se dit en pouls', 'src/interface/textes/ordres.js', 'S en 18 s`);', 'S en 3 pouls`);', mots],
   ['L13', 'les coins ne prennent que la pointe d\'une épingle', SI, 'y = q.y - SOMMET_EPINGLE / 2; l = 2 * RAYON_TETE + 14 * e; h = SOMMET_EPINGLE + 14 * e;', '', bulles],
+  ['G1', 'un signe qui passe a sa phrase', PR, 'tic - depuis[k] < VU ||', '', fois],
+  ['G2', 'la phrase reste quand son signe est parti', PR, 'else if (tic - dernier >= VU || tic < dernier) partir();', '', fois],
+  ['G3', 'une phrase partie trop tôt compte pour dite', PR, 'if (age >= LUE) vu |=', 'vu |=', fois],
+  ['G4', 'une phrase lue revient', PR, 'if (age >= LUE) vu |= 1 << courante;', '', fois],
+  ['G5', 'elles se disent dans l\'ordre du masque, et non dans celui de l\'urgence', PR, 'const k = URGENCE[r];', 'const k = r;', fois],
+  ['G6', 'cachée, elle vieillit', PR, 'if (!cachee) age += passe;', 'age += passe;', fois],
+  ['G7', 'ses coins sont autour de ce que le signe nomme', SI, 'if (bulle.signe >= 0) coinsDuSigne(ctx, premiers[bulle.signe]); else if', 'if', fois],
+  ['G8', 'un bras coupé n\'a pas de première fois', SI, 'coupee.wy = f.y; premiers[COUPE] = coupee;', 'coupee.wy = f.y;', fois],
+  ['G9', 'fermée à la croix, elle revient', PR, 'vu |= 1 << courante; finir();', 'finir();', fois],
+  ['G10', 'le texte ne suit pas le temps du signe', PR, 'if (L[courante] !== null) suivre(L[courante], signes, tic);', 'if (L[courante] !== null) dernier = tic;', fois],
+  ['G11', 'les signes dits restent quand la campagne s\'efface', EN, 'memoire.removeItem(CLE_SIGNES);', '', fois],
+  ['G12', 'les signes dits se gardent avec les bulles', EN, 'signes: () => masque(CLE_SIGNES),', 'signes: () => masque(CLE_RENCONTRES),', fois],
+  ['G13', 'la page montre les signes d\'une rivale là où il n\'y en a pas', TS, 's.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion))', 'true', fois],
+  ['G14', 'un signe de la page n\'a pas de dessin', LS, 'if (c) { c.scale(FIN, FIN); dessin(c); }', '', fois],
+  ['G15', 'la page donne à la flèche d\'une rivale la couleur de la tienne', LS, '1, 0, 30, C.bleu, true, 1)', '1, 0, 30, C.or, true, 1)', fois],
+  ['G16', 'la phrase passe d\'un signe à un autre pareil', SI, 'if (premiers[k] === null || o.cle === cles[k]) premiers[k] = o;', 'if (premiers[k] === null) premiers[k] = o;', fois],
+  ['G17', 'une bulle de première rencontre attend la phrase d\'un signe', PJ, 'rencontres.bulle() ?? premieres.bulle()', 'premieres.bulle() ?? rencontres.bulle()', fois],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

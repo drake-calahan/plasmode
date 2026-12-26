@@ -18,6 +18,7 @@ import { insecable } from './textes/typographie.js';
 import { phraseCombat, frontCalme, COMBAT_FINI, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
 import { phraseReste } from './textes/ressenti.js';
 import { DERNIERES } from './ressenti.js';
+import { SIGNES_DITS } from './premieres.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
 import { JOUEUR, EP_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
@@ -39,6 +40,9 @@ const ANNONCE = 60, SOUCHE_AZUR = 2;
  */
 const ETATS = Object.freeze({ sucre: 'goutte', dabord: 'pause', rivale: 'barre', mur: 'barre', plaie: 'barre', usure: 'barre' });
 const C = COULEURS_SIGNES;
+/** (206 b, 5) Le signe d'une marque, dans l'ordre de SIGNES_DITS : son dessin, sinon à qui est la flèche ou la gueule. */
+const rangDe = cle => SIGNES_DITS.indexOf(cle), AVANCE = rangDe('avance'), RECULE = rangDe('recule'), MORD = rangDe('mord'), FINIT = rangDe('finit'), COUPE = rangDe('coupe');
+const RANGS = Object.freeze({ goutte: rangDe('attend'), pause: rangDe('passe'), barre: rangDe('bloque'), ciseaux: rangDe('ciseaux'), coeur: rangDe('coeurAzur'), mange: rangDe('mange'), brise: rangDe('reste') });
 
 // des classes, et non des objets écrits : leurs nombres restent des nombres (ressenti.js, 184 g)
 class Rectangles {
@@ -319,6 +323,15 @@ export function creerSignes() {
     return null;
   }
 
+  // (206 b, 5) le signe de chaque sorte que cette image montre, le même tant qu'il est là : premieres.js en dit la phrase, la première fois. Un bras coupé n'a pas de marque, son
+  // trait est tracé avec le ressenti : `coupee` en tient lieu, à sa croix.
+  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), coupee = { cle: -1, wx: 0.5, wy: 0.5, service: null };
+  function lirePremiers() {
+    premiers.fill(null); coupee.service = null;
+    for (let i = 0; i < pose.length; i++) { const o = pose[i], k = o.genre === 'combat' ? (o.azur ? RECULE : AVANCE) : o.nom === 'machoires' ? (o.azur ? MORD : FINIT) : RANGS[o.nom]; if (premiers[k] === null || o.cle === cles[k]) premiers[k] = o; }
+    for (let i = 0; i < modele.services.length; i++) { const q = modele.services[i], f = q.coupe ?? null; if (f === null || (coupee.service !== null && q.numero !== cles[COUPE])) continue; coupee.service = q; coupee.cle = q.numero; coupee.wx = f.x; coupee.wy = f.y; premiers[COUPE] = coupee; }
+    for (let k = 0; k < cles.length; k++) cles[k] = premiers[k] === null ? -1 : premiers[k].cle;
+  }
   function poser(entree) {
     vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; tic = vue.tic; pres = textes = textesPres = 0; ordre.length = 0; pose.length = 0;
     for (let k = 0; k < marques.length; k++) marques[k].demandee = false;
@@ -328,6 +341,7 @@ export function creerSignes() {
     demanderTout();
     for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (o.cle >= 0 && !ordre.includes(o)) { o.cle = -1; o.demandee = false; o.montree = false; o.posee = false; } }
     for (let k = 0; k < ordre.length; k++) if (ordre[k].montree) pose.push(ordre[k]);
+    lirePremiers();
     // (163 c) ce que le toucher en lit : un signe ouvre la feuille de ce qu'il nomme (etiquettes.js, SUJETS)
     if (entree.noter) for (let k = 0; k < pose.length; k++) { const o = pose[k]; ancre.x = o.ax; ancre.y = o.ay; entree.noter(o.genre, o.texte ?? o.nom, o.x, o.y, o.l, o.h, ancre); }
     return pose;
@@ -363,7 +377,7 @@ export function creerSignes() {
   }
   function tracer(ctx, bulle) {
     if (vue === null) return;
-    if (bulle && bulle.vise !== null && !bulle.partante) coins(ctx, bulle.vise);
+    if (bulle && !bulle.partante) { if (bulle.signe >= 0) coinsDuSigne(ctx, premiers[bulle.signe]); else if (bulle.vise !== null) coins(ctx, bulle.vise); }
     ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (let k = 0; k < pose.length; k++) if (pose[k].genre !== 'combat') fil(ctx, pose[k]);
     for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'combat') tracerFleche(ctx, o.x, o.y, SENS_X[o.sens], SENS_Y[o.sens], 2 * o.r, o.couleur, o.azur, e); else pastille(ctx, o); }
@@ -371,6 +385,8 @@ export function creerSignes() {
   }
 
   // ---------------------------------------------------------------- ce que dit la ligne du bas (206 b, 5 ; 208 b, 4)
+  // la première fois d'un signe : ses coins sont autour de lui, et non de ce qu'il nomme
+  function coinsDuSigne(ctx, o) { if (o === null) return; if (o === coupee) { ecran(o.wx, o.wy, p); tracerCoins(ctx, p.x, p.y, 30 * e, 30 * e, e); } else tracerCoins(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e, e); }
   // ses quatre coins : autour de l'épingle, de sa pointe à sa tête, du cœur, du flocon, de l'anneau d'Azur, sinon de la cellule
   function coins(ctx, v) {
     const J = scene.ordres ? scene.ordres.jalons : scene.epingles, ici = (q, r) => (q.x - v.x) ** 2 + (q.y - v.y) ** 2 < r * r; let x = v.x, y = v.y, l = 30 * e, h = 30 * e;
@@ -445,7 +461,9 @@ export function creerSignes() {
   }
 
   return {
-    poser, tracer, phraseSous, pose, front: front.modele,
+    poser, tracer, phraseSous, pose, front: front.modele, premiers,
+    /** Ce que dit un signe de `premiers` : la phrase de la souris. */
+    phraseDuSigne: o => (o === coupee ? epingle(o.service) : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur). */
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); },
     /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */

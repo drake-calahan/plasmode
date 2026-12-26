@@ -43,6 +43,7 @@ import { LIEUX_ACTE_I, LIEUX_CAMPAGNE, ecrireBlocCampagne, TAILLE_BLOC_CAMPAGNE 
 import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vitesseChoisie, ecartAffiche } from './horloge.js';
 import { creerEnregistrement } from './enregistrement.js';
 import { creerRencontres } from '../interface/rencontres.js';
+import { creerPremieres } from '../interface/premieres.js';
 import { avecAttente, ligneDuBas } from '../interface/ligne-bas.js';
 import { creerPropositions } from '../interface/propositions.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
@@ -344,10 +345,12 @@ async function demarrer() {
   // (S1-2c3, décisions 161 h et 168 e) et les propositions de l'écran, une fois par cause dans ce lieu (la même mémoire) ; au plus un message à
   // la fois : qui passe devant est écrit en tête de propositions.js. Le contexte est repris d'une image à l'autre. (Décision 186 f) Au portrait
   // comme en paysage, une bulle de première rencontre se voit, et la proposition l'attend.
+  // (T2b-4, 206 b 5) et la phrase de chaque signe de la carte, la première fois qu'il se montre
+  const premieres = creerPremieres({ vus: enreg.signes() });
   const lieuJoue = LIEUX_CAMPAGNE[rangJ2], propositions = creerPropositions({ notions: rencontres ? notions : null, vues: rencontres ? enreg.propositions(lieuJoue) : 0 });
   const contexte = { etat: null, rencontre: false, carte: false };
   const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; return contexte; };
-  let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues();
+  let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues(), signesNotes = premieres.vus();
   function lireRencontres() {
     if (rencontres === null) return;
     rencontres.trame(vue, temps, controle.etat(), ressenti.modele.arrets);
@@ -355,14 +358,17 @@ async function demarrer() {
     const v = rencontres.vues(), p = propositions.vues();
     if (v !== rencontresNotees) { rencontresNotees = v; enreg.noterRencontres(v); }
     if (p !== propositionsNotees) { propositionsNotees = p; enreg.noterPropositions(lieuJoue, p); }
+    if (signesMontres) premieres.trame(vue.tic, temps, signes);
+    noterPremieres();
   }
+  function noterPremieres() { const s = premieres.vus(); if (s !== signesNotes) { signesNotes = s; enreg.noterSignes(s); } }
   let enJeu = BANC && !CARTES, finMontree = false;
   const hud = creerHud({
     document, racine, controle, toiles: [toile, toile2d],
     commencer: () => { hud.cacher(); commencer(); },
     continuer: async () => { hud.cacher(); const R = await reprise(); if (R) remplacer(R); commencer(); },
     rejouer: () => { try { sessionStorage.setItem('plasmode.v2.rejouer', '1'); } catch { /* rien */ } enreg.effacer(); location.reload(); },
-    fermerBulle: () => { if (propositions.proposition() !== null) propositions.fermer(); else if (rencontres) rencontres.fermer(); },
+    fermerBulle: () => { if (propositions.proposition() !== null) propositions.fermer(); else if (rencontres && rencontres.montree()) rencontres.fermer(); else { premieres.fermer(); noterPremieres(); } },
   });
   // (J2) window.__v2.fantome, pioche, campagne, observer (page.js)
   const crochets = J2 ? crochetsBanc({
@@ -610,13 +616,13 @@ async function demarrer() {
   function ecran(forcer, ts) {
     // (S1-2c1, 161 i) un ordre armé fait taire la ligne du carnet, dont l'aide prend la place, et la bulle de première rencontre
     // (206 d, 208 b 4) sinon la bulle passe devant la ligne, qui attend. Forme d'avant : la ligne ne se taisait que sous une proposition, ou si la bulle la disait déjà
-    const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? rencontres.bulle() : null;
+    const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? rencontres.bulle() ?? premieres.bulle() : null;
     const dite = ligneDuBas(carnet, bulleVue, temps), ligne = vise ? null : dite;
     const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
-    cleNeuve[12] = rencontres ? rencontres.version() + 65536 * propositions.version() : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition
+    cleNeuve[12] = rencontres ? rencontres.version() + 65536 * (propositions.version() + 65536 * premieres.version()) : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition, (206 b 5) la phrase d'un signe
     // (corrections de S1-1f, m6) et un panneau dont la taille mesurée change sous une bulle (ecran-j2.js) : la bulle le quitte
     let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
     for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
@@ -743,7 +749,7 @@ async function demarrer() {
     controle.image(now, rdt);
     carnet.avancer(temps);
     // (S1-2c1, 161 i) son temps attend la fin de l'ordre, et (S1-2c3, 161 h) celle d'une proposition
-    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null); }
+    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null); }
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;
@@ -1034,7 +1040,7 @@ async function demarrer() {
     signes(g) { signesMontres = g > 0; ecran(true, maintenant()); return signes.pose; },
     /** (T2b-4) Joue la partie jusqu'au tic `jusque`, chaque ordre `[tic, commande]` donné à son tic ; avec `&temps=tics`, le carnet et les bulles vivent au rythme du joueur. */
     rejouer(ordres, jusque) {
-      for (let k = 0; vue.tic < jusque && enJeu;) { const t = etatPartie(P).tic + 1; while (k < ordres.length && ordres[k][0] < t) k++; for (; k < ordres.length && ordres[k][0] === t; k++) seance.soumettre(ordres[k][1]); if (jouerTic() < 0) break; fin(); carnet.avancer(temps); propositions.avancer(temps, contexteEcran()); if (rencontres) rencontres.avancer(temps, propositions.proposition() !== null); }
+      for (let k = 0; vue.tic < jusque && enJeu;) { const t = etatPartie(P).tic + 1; while (k < ordres.length && ordres[k][0] < t) k++; for (; k < ordres.length && ordres[k][0] === t; k++) seance.soumettre(ordres[k][1]); if (jouerTic() < 0) break; fin(); carnet.avancer(temps); propositions.avancer(temps, contexteEcran()); if (rencontres) { rencontres.avancer(temps, propositions.proposition() !== null); premieres.avancer(temps, rencontres.montree() || propositions.proposition() !== null); } }
       peau.tic(adaptateur.remplir(vue), true); return vue.tic;
     },
   });

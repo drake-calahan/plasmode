@@ -30,6 +30,7 @@ import { releverFin } from './fin-azur.js';
 import { lignesFin, ligneStockFin, COEUR_DEVORE } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
+import { pageDesSignes } from './legende-signes.js';
 
 /** (Lot V1) L'écart entre le bas du panneau Objectif et la Menace, à l'échelle 1 (ECART_U1 de hud.js). */
 const ECART_MENACE = 8;
@@ -869,7 +870,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       choix.style.cssText = 'max-width:32em;margin:16px auto 0;text-align:left'; b.style.cssText = 'min-height:44px;padding:8px 14px';
       ecrireChoix(); pied.push(choix);
     }
-    remplir(aide, [tete, lignes, ...pied]);
+    remplir(aide, [tete, lignes, ...pageDesSignes(creer, notions), ...pied]);   // (T2b-4, 206 b 5) « Les signes », sous les gestes
     cacher(); montrer(aide, true); montree = 'aide'; aide.scrollTop = 0;
   }
   return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, mots: () => mots.liste, noter: mots.noter, contexte: () => ctx, carteMontree: () => montree, disposition: () => d };

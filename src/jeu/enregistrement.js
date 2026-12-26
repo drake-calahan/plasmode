@@ -43,8 +43,11 @@ export function creerEnregistrement({ stockage = null, memoire = null, nom, peri
   const CLE_RENCONTRES = `plasmode.v2.rencontres.${nom}`;
   // (S1-2c3, décision 161 h) de même, les propositions déjà dites dans chaque lieu : { lieu: masque de propositions.js }
   const CLE_PROPOSITIONS = `plasmode.v2.propositions.${nom}`;
+  // (T2b-4, décision 206 b, 5) de même, les signes dont la première phrase a été dite : le masque de premieres.js
+  const CLE_SIGNES = `plasmode.v2.signes.${nom}`;
   const lireMemoire = cle => { try { return memoire ? memoire.getItem(cle) : null; } catch { return null; } };
   const ecrireMemoire = (cle, v) => { try { if (!memoire) return false; memoire.setItem(cle, v); return true; } catch { return false; } };
+  const masque = cle => { const t = lireMemoire(cle); return t === null || !/^\d{1,9}$/.test(t) ? 0 : Number(t) | 0; };
   const lireJSON = cle => { try { const t = lireMemoire(cle); return t ? JSON.parse(t) : null; } catch { return null; } };
 
   let tampons = null, prochain = 0, enCours = null, enAttente = null, suspendu = false;
@@ -146,16 +149,15 @@ export function creerEnregistrement({ stockage = null, memoire = null, nom, peri
     /** Oublie la sauvegarde désignée et la queue (fin de partie, [Rejouer]) : plus de [Continuer]. */
     effacer() {
       derniere = null;
-      try { if (memoire) { memoire.removeItem(CLE_DERNIERE); memoire.removeItem(CLE_QUEUE); memoire.removeItem(CLE_RENCONTRES); memoire.removeItem(CLE_PROPOSITIONS); } } catch { /* gardé */ }
+      try { if (memoire) { memoire.removeItem(CLE_DERNIERE); memoire.removeItem(CLE_QUEUE); memoire.removeItem(CLE_RENCONTRES); memoire.removeItem(CLE_PROPOSITIONS); memoire.removeItem(CLE_SIGNES); } } catch { /* gardé */ }
     },
     /** (U1-9) Le masque des bulles de première rencontre vues dans la campagne (0 sans clé, ou si elle est illisible). */
-    rencontres() {
-      const t = lireMemoire(CLE_RENCONTRES);
-      if (t === null || !/^\d{1,9}$/.test(t)) return 0;
-      return Number(t) | 0;
-    },
+    rencontres: () => masque(CLE_RENCONTRES),
     /** (U1-9) Garde le masque des bulles vues (à chaque bulle qui vient) ; rien sans mémoire locale. */
     noterRencontres(vues) { if (Number.isInteger(vues) && vues >= 0) ecrireMemoire(CLE_RENCONTRES, String(vues)); },
+    /** (T2b-4) Le masque des signes déjà dits, et sa garde. */
+    signes: () => masque(CLE_SIGNES),
+    noterSignes(vus) { if (Number.isInteger(vus) && vus >= 0) ecrireMemoire(CLE_SIGNES, String(vus)); },
     /** (S1-2c3, 161 h) Le masque des propositions déjà dites dans ce lieu (0 sans clé, ou si elle est illisible), et sa garde. */
     propositions(lieu) { const v = lireJSON(CLE_PROPOSITIONS)?.[lieu]; return Number.isInteger(v) && v >= 0 ? v : 0; },
     noterPropositions(lieu, vues) { if (Number.isInteger(vues) && vues >= 0) ecrireMemoire(CLE_PROPOSITIONS, JSON.stringify({ ...lireJSON(CLE_PROPOSITIONS), [lieu]: vues })); },
