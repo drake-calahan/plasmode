@@ -79,6 +79,7 @@ import { poserGisement } from '../sol.js';
 import { appelerEpingle, dejaTenue, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
 import { couperDuGue } from '../coupe.js';
+import { suivreDernier } from '../coups.js';
 import { proposerTroc, satisfactionOrganisme } from '../troc.js';
 import { estColonie } from '../retenue.js';
 import { candidatRaid, lancerRaid, avancerRaid, enRaid } from './carmin.js';
@@ -601,7 +602,7 @@ export function noterVivres(f, v) {
 export function suivreCoupes(monde) {
   if (!conduite(monde)) return;
   const O = monde.organismes;
-  for (let o = 1; o < O.length; o++) if (estRivale(monde, o)) noterVivres(O[o].etatJ2.faimCoupe, vivres(monde, O[o]));
+  for (let o = 1; o < O.length; o++) if (estRivale(monde, o)) { noterVivres(O[o].etatJ2.faimCoupe, vivres(monde, O[o])); suivreDernier(monde, O[o]); }
 }
 
 // (décision 163 f) l'étiquette du corps qui porte le cœur vivant le moins nourri de org (le premier, à égalité) ; 0, toutes ses

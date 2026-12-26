@@ -1,4 +1,4 @@
-// Décision 194 (b) du J3 (cahier, § 0.76) : le champ 54, « Comptes du gain ». Le bilan donne huit lignes ; aucune ne dit quel flocon nourrit le joueur quand une rivale y mange aussi, ni ce
+// Décision 194 (b) du J3 (cahier, § 0.76) : le champ 55, « Comptes du gain ». Le bilan donne huit lignes ; aucune ne dit quel flocon nourrit le joueur quand une rivale y mange aussi, ni ce
 // qu'une coupe, une usure, un morceau coupé ou le scalpel lui ont ôté. La règle les compte au pouls, là où elle les prend. La vérité, elle, est relue dans le monde, cellule par cellule, par une
 // sonde qui n'emprunte rien à la règle (tools/sondes/gain-194.mjs). Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b3a.mjs.
 import test from 'node:test';
@@ -18,7 +18,7 @@ import { appliquerJeu, PC, SAUVAGE } from '../src/logique/evolution/alleles.js';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
 
 const { CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR, CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, CG_LARGEUR } = F;
-/** Les pouls d'une partie : le livre de la sonde (le monde) et, au même tic, le champ 54, les lignes du bilan et l'Entretien nommé (la trame). */
+/** Les pouls d'une partie : le livre de la sonde (le monde) et, au même tic, le champ 55, les lignes du bilan et l'Entretien nommé (la trame). */
 async function deux(quoi, graine, fin) {
   const vus = new Map();
   const { pouls } = await livreDe(quoi, graine, { fin, voir(v) { if (v.tic % 60 === 59) vus.set(v.tic, { c: Float64Array.from(v.comptes), l: Float64Array.from(v.lignes.subarray(0, 8)), e: [v.tableauBord[F.TB_ENTRETIEN_VEINES], v.tableauBord[F.TB_ENTRETIEN_TISSU]] }); } });
@@ -27,14 +27,16 @@ async function deux(quoi, graine, fin) {
 }
 const pres = (x, y, quoi, jeu = 0.02) => assert.ok(Math.abs(x - y) <= jeu, `${quoi} : ${x} à l'écran, ${y} dans le monde`);
 
-test('194 (b) : le champ 54 suit le champ 53 ; quarante-quatre colonnes, une par flocon, puis douze causes', () => {
+// refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` prend 55) ; forme d'avant : « 194 (b) : le champ 54 suit le champ 53 ; … » et
+// « assert.equal(P.decalage, D.parties.porteeLame.decalage + D.N); assert.equal(D.taille, 79 * D.N + 18248 + 176); »
+test('194 (b) : le champ 55 suit le champ 54 ; quarante-quatre colonnes, une par flocon, puis douze causes', () => {
   const D = F.disposition(112, 112), P = D.parties.comptes;
   assert.equal(CG_FLOCONS, 0); assert.equal(CG_NB_FLOCONS, 32); assert.equal(CG_LARGEUR, 44); assert.deepEqual([P.type, P.lignes, P.largeur], ['Float32', 1, 44]);
-  assert.equal(P.decalage, D.parties.porteeLame.decalage + D.N); assert.equal(D.taille, 79 * D.N + 18248 + 176);
+  assert.equal(D.champs.at(-1).numero, 55); assert.equal(P.decalage, D.parties.coups.decalage + 36); assert.equal(D.taille, 79 * D.N + 18284 + 176);
   assert.deepEqual([CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR, CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE], [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]);
 });
 
-test('194 (b) : à chaque pouls, le champ 54 est le livre du monde, terme par terme, dans deux parties de Premier contact, une du Détour, une de La lampe et une de Carmin, où un flocon n\'a que du phosphore', async () => {
+test('194 (b) : à chaque pouls, le champ 55 est le livre du monde, terme par terme, dans deux parties de Premier contact, une du Détour, une de La lampe et une de Carmin, où un flocon n\'a que du phosphore', async () => {
   const vus = {};
   for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 3, 3800], ['carmin', 1, 1900]]) {
     const L = await deux(quoi, graine, fin); assert.ok(L.length >= 30, `${quoi} : ${L.length} pouls`);

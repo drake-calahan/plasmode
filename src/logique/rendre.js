@@ -140,7 +140,7 @@ export function fonteRendre(monde) {
     const org = O[id], liste = org.liste, n = org.n, P = org.P, cu = org.etat.cumul, base = id * K;
     // le recyclage du jeu (place `recyclage` : 0,8 sauvage, RENDRE.recyclage ; 0,95 avec l'Autotomie, lot E1b) : celui
     // du corps, ou celui de chaque cellule pendant une onde d'expression (appels.js, modeJeu)
-    let perdu = -0;   // (décision 194 b : la colonne CG_RENDUE du champ 54 ; −0, comme les sommes du transport)
+    let perdu = -0;   // (décision 194 b : la colonne CG_RENDUE du champ 55 ; −0, comme les sommes du transport)
     const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = mode === 0 ? RENDRE.recyclage : JEU_FONTE[PC.recyclage];
     // (toutes les cellules, sans branche : dm = 0 hors d'une branche rendue, et chaque ajout vaut alors 0 ; la première
     // branche rendue, souvent tardive, n'emprunte ainsi aucun chemin que la version optimisée n'a jamais vu)

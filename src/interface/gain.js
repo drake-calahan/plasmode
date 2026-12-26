@@ -1,7 +1,7 @@
 // PLASMODE v2 — le gain du joueur, lu dans la trame à chaque fin de pouls (décision 194 a, b et c du J3, cahier § 0.76 ; lot T2b-3a) : où il va, pourquoi il baisse, et ce que le
 // panneau Économie et sa feuille en disent. Les mots sont dans textes/gain.js, la place dans hud.js.
 //
-// Le livre de comptes d'un pouls se lit aux champs 18 (les huit lignes, dont L2 à L7 sont des sorties, positives), 54 (ce que chaque flocon donne, ce que chaque perte ôte), 46 (le sel) et 29 (veines et tissu) : une famille
+// Le livre de comptes d'un pouls se lit aux champs 18 (les huit lignes, dont L2 à L7 sont des sorties, positives), 55 (ce que chaque flocon donne, ce que chaque perte ôte), 46 (le sel) et 29 (veines et tissu) : une famille
 // par cause que l'écran sait nommer, et une, `autre`, pour ce qu'il ne sait pas dire, en S, signée ; leur somme est la variation de matière du corps, dont le chiffre du panneau est l'arrondi. Quand ce chiffre perd BAISSE S ou plus en deux pouls, la
 // famille qui a le plus baissé en deux pouls est la cause, et sa baisse à elle est sa part. Un pouls dont la somme ne retombe pas sur le chiffre (la reprise d'une vieille sauvegarde, un
 // Troc de l'acte II) ne nomme rien : pas de phrase vaut mieux qu'une phrase fausse. La vérité est relue dans le monde par tools/sondes/gain-194.mjs et tools/sondes/juger-194.mjs.

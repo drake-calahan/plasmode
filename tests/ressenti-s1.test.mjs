@@ -498,11 +498,12 @@ test('S1-03 (écart 3 de ressenti.md) : Azur sans plus une cellule meurt à l\'�
 });
 
 test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur ton cœur passe au panneau Menace, avec son temps et la parade ouverte dans le lieu ; épargné, rien', () => {
-  const sort = (tic, x = 52, y = 52) => ({ tic, j2: { ...codeAzur(CORPS.length, AZUR.length), intentionsAutres: [[3, F.GENRES_INTENTION.sort, x, y, 1, 360]] } });
+  // (refondu, décision 194 f : la trame dit qu'un sort épargne par une cible négative, trame.md, champ 24. Forme d'avant : 1 pour les deux sorts, une trame que la règle n'écrit plus)
+  const sort = (tic, x = 52, y = 52, cible = 1) => ({ tic, j2: { ...codeAzur(CORPS.length, AZUR.length), intentionsAutres: [[3, F.GENRES_INTENTION.sort, x, y, cible, 360]] } });
   const de = (acte, tic, notions, xy = [52, 52]) => {
-    const r = creerRessenti(), o = sort(300, ...xy); o.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
+    const r = creerRessenti(), cible = acte === F.ACTES_SORT.epargner ? -1 : 1, o = sort(300, ...xy, cible); o.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
     r.trame(lire({ ...o, evenements: [{ type: 'sortAnnonce', a1: 3, a2: acte, a3: 360 }] }));
-    const p = sort(tic, ...xy); p.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
+    const p = sort(tic, ...xy, cible); p.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
     const v = lire(p); r.trame(v);
     return modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: 104, hauteur: 104 }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions, sorts: r.modele.sorts }).menace;
   };

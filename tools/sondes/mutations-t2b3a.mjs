@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-3a (décision 194 a, b et c du cahier du J3, § 0.76 ; docs/v2/s1/lot-t2b-3a.md), sur le modèle de mutations-s2i.mjs.
-// A : le champ 54, les comptes du gain ; B : où en est le corps ; C : la ligne du Trésor ; D : la cause la plus lourde ; E : ce qui arrive à un flocon, et son nom ; F : qui, et où ;
+// A : le champ 55, les comptes du gain ; B : où en est le corps ; C : la ligne du Trésor ; D : la cause la plus lourde ; E : ce qui arrive à un flocon, et son nom ; F : qui, et où ;
 // G : combien de temps, et la hausse qu'un Appel a causée ; H : la feuille ; I : le panneau et le portrait ; P : les phrases, une à une. Les règles que l'écran avait déjà (seuil de 3 S,
 // nom de départ, veines et cellules, le carnet qui se tait) sont à mutations-s2e.mjs : G1 à G12, V4, E9, E10 et E22. Relevé : docs/v2/s1/releves/t2b3a-mutations.jsonl.
 //
@@ -18,7 +18,7 @@ const CO = 'src/logique/comptes.js', CP = 'src/logique/corps.js', OB = 'src/logi
 const comptes = ['tests/comptes-194.test.mjs'], dits = ['--test-name-pattern=194 \\((a|b|c|b, c|a, b, c|b, 3)\\)', 'tests/gain-194.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  // A : le champ 54 est le livre du monde (194 b)
+  // A : le champ 55 est le livre du monde (194 b)
   ['A1', 'ce que ta coupe laisse au sol passe pour une coupe d\'elle', CO, 'COLONNE[CAUSES_RUPTURE.coupe] = CG_COUPE;', 'COLONNE[CAUSES_RUPTURE.coupe] = CG_COUPE_ELLE;', comptes],
   ['A2', 'sa coupe passe pour la tienne', CO, 'COLONNE[CAUSES_RUPTURE.coupeEtrangere] = CG_COUPE_ELLE;', 'COLONNE[CAUSES_RUPTURE.coupeEtrangere] = CG_COUPE;', comptes],
   ['A3', 'le phosphore compte comme du sucre', CO, 'garde = k === 0 ? 1 : 0;', 'garde = 1;', comptes],

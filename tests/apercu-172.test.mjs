@@ -45,7 +45,8 @@ test('172-2 : ses treize coupes, graines 21 et 22 — les cellules « à toi » 
       ecrireFantome(P, F); const t = prendreTrame(P), v = lecteur.lire(t.buffer);
       assert.equal(v.additionFantome[AF_MEURENT], R.morts.length);
       const C = R.change; [C.revenu, C.entretien, C.pertes, C.echanges, C.surplus].forEach((x, k) => assert.ok(Math.abs(v.additionFantome[k] - x) < 1e-3, `graine ${graine}, tic ${m.tic}, terme ${k} : la trame porte ${v.additionFantome[k]}, la coupe change ${x}`));
-      if (toi.length === 0) assert.doesNotMatch(texteFantome(v, c), /à toi/, `graine ${graine}, tic ${m.tic}`);
+      // (refondu, décision 194 f : « en sauve 3 à toi » dit celles que la coupe garde en vie ; seules les mortes sont en cause ici. Forme d'avant : /à toi/, partout)
+      if (toi.length === 0) assert.doesNotMatch(texteFantome(v, c), /meurent : \d+ à toi/, `graine ${graine}, tic ${m.tic}`);
       rendreTrame(P, t.buffer); annulerFantome(F); vus.push(m.tic - 1);
     } });
   }

@@ -91,7 +91,7 @@ export function poserTypeTissu(monde, i, type) {
 export function ajusterTissu(monde) {
   const orgs = ordre(monde);
   for (let o = 0; o < orgs.length; o++) {
-    // (décision 194 b, le champ 54 : ce que le tissu coupé de tout cœur brûle)
+    // (décision 194 b, le champ 55 : ce que le tissu coupé de tout cœur brûle)
     const org = orgs[o], perdu = org.etat.cumul.pertesDelie, avant = perdu[0];
     tissuOrganisme(monde, org); org.etatJ2.comptes[CG_DELIE] += perdu[0] - avant;
   }

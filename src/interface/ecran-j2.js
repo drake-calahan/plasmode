@@ -17,7 +17,7 @@ import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGE
 export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, soucheDe, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
-import { JE_LIBRES } from './lecteur-trame.js';
+import { JE_LIBRES, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
 import { eclaireRivale, tracerLumiereLame } from './lumiere-lame.js';
 import { creerMots } from './etiquettes.js';
@@ -26,6 +26,7 @@ import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIG
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
+import { releverFin } from './fin-azur.js';
 import { lignesFin, ligneStockFin, COEUR_DEVORE } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
@@ -58,7 +59,10 @@ export function carteFinLieuModele(carte) {
   // choixAzur de vue-ecran.js, suivi de trame en trame ; lot U1e, décision 138 c) ; au Dédale et à Carmin, leurs lignes de
   // l'acte II (ligneIssue, décision 108 i). Forme d'avant : la ligne de l'acte II seule (ligneIssue), puis CHOIX_AZUR à
   // Premier contact quand un choix était lu ; aucune ligne de plus aux lieux de l'acte I.
-  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur)) lignes.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
+  // (décision 194 e) une partie perdue au temps dit ce qui a manqué et un geste : la dernière trame dit où en était Azur (fin-azur.js)
+  const derniere = carte.cause === 'finDatee' ? azur?.vue ?? null : null, lieu = CAMPAGNE[carte.rang]?.lieu;
+  const fin = derniere === null ? null : lieu === 'contact' ? releverFin(derniere, azur) : lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ? { tenu: derniere.objectif[OB_PROGRES] >= 999 } : null;
+  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur, fin)) lignes.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
   // (lot S1-1d, S1-06) à Carmin, le P stocké du dernier pouls (champ 49), la valeur du bandeau
   if (Number.isFinite(carte.stockP)) lignes.push(ligneStockFin(carte.stockP));
   // (lot S1-1d, § 3.3 point 7) les marques gagnées dans le lieu, chacune avec ce qui l'a donnée, puis le profil

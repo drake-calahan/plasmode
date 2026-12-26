@@ -22,7 +22,7 @@ Le jugement est celui de 65d5cc1f. Le code livré, rejoué sur les mêmes graine
 **La trame ne portait pas de quoi dire une cause vraie.** Le champ 18 donne huit lignes ; il manquait ce que chaque flocon donne au joueur (une rivale mange au même), et la part de chaque perte. Champ 54, « Comptes du gain » :
 44 nombres, **176 octets** (`src/logique/comptes.js`, `docs/v2/trame.md`). La trame fait 79·N + 18 424 octets. Chaque nombre est compté là où la règle prend le sucre. Aucune règle ne les lit.
 
-**Aucune partie ne change** : onze parties, état comparé octet par octet (`etat-identique.mjs --sauf=comptes`), aucun écart ; quinze autres (Premier contact, Le détour, La lampe, Le dédale, Carmin), même empreinte finale.
+**Aucune partie ne change** : onze parties, état comparé octet par octet (`etat-identique.mjs --hors=comptes`), aucun écart ; quinze autres (Premier contact, Le détour, La lampe, Le dédale, Carmin), même empreinte finale.
 **Tic médian en mêlée** : 0,991 fois celui d'avant (de 0,968 à 1,008 sur 21 essais) ; tic et lecture ensemble, 1,001. La borne est 1,10. Le code des règles n'a pas changé depuis cette mesure. À l'écran, `gain.js` prend 0,3 ms une fois par pouls, 0,07 ms deux autres fois, presque rien le reste du temps.
 
 ## 2. Les critères

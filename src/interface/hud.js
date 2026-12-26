@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
-import { etapeRoute, feuilleRelier } from './textes/ordres.js';
+import { dabordRalentit, etapeRoute, feuilleRelier } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -67,9 +67,9 @@ import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MER
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, SENS_TRESOR } from './textes/gain.js';
 import { alertePoussee, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouPouls, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
-import { BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
+import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
-import { JAMAIS, appelsEnRoute, brasDeMorsure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
+import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, coutDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe } from './visee.js';
 import { vientMangerLa } from './annonces.js';
 import { defautPortee } from './portee-morsure.js';
@@ -1425,12 +1425,16 @@ function appelIci(vue, feuille, notions, causes) {
 export function texteFantome(vue, c) {
   const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tient = neprendPas(vue, c), tete = nom ? `${nom} · ` : '';
   if (!(A && A[1] === 2)) return `${tete}${fantomeEnCalcul(Math.round((A ? A[2] : 0) / 10))}`;
-  const meurent = new Map(), Q = vue.proprio;
-  for (let i = 0; i < vue.N; i++) if ((vue.fantome[i] & 1) === 1 && Q[i] !== PROPRIO_MUR && Q[i] > 0) meurent.set(Q[i], (meurent.get(Q[i]) ?? 0) + 1);
-  const morts = [...meurent].sort((a, b) => a[0] - b[0]).map(([org, n]) => ({ n, nom: org === JOUEUR ? null : nomSouche(soucheDe(vue, org)) }));
+  const Q = vue.proprio;
+  const parSouche = bit => {
+    const l = new Map();
+    for (let i = 0; i < vue.N; i++) if ((vue.fantome[i] & bit) !== 0 && Q[i] !== PROPRIO_MUR && Q[i] > 0) l.set(Q[i], (l.get(Q[i]) ?? 0) + 1);
+    return [...l].sort((a, b) => a[0] - b[0]).map(([org, n]) => ({ n, nom: org === JOUEUR ? null : nomSouche(soucheDe(vue, org)) }));
+  };
+  const morts = parSouche(1), sauves = tient ? [] : parSouche(FANTOME_SAUVEE);   // (194 f) une Morsure qui ne prend rien n'en compte aucune, comme ses morts (173 a)
   // (décision 162 e) la coupe qui laisse le cœur d'Azur sans rien à manger le dit, avant le compte des morts
   const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
-  const autres = consequencesFantome({ morts: tient ? [] : morts, total: tient ? 0 : Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), humeurVa: humeurDEpargner(vue, c), jeton: jetonDeLActe(c) });
+  const autres = consequencesFantome({ morts: tient ? [] : morts, sauves, total: tient ? 0 : Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), humeurVa: humeurDEpargner(vue, c), jeton: jetonDeLActe(c) });
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
   // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord
   const termes = c.type === 'pousser' ? effetPoussee(coutDePoussee(vue, c.epingle)?.s ?? 0, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
@@ -1576,6 +1580,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       if (sans !== null) base.pourquoi = [...base.pourquoi, sans];
       if (arret !== undefined) base.pourquoi = [phraseArret(arret, vue.tic, soucheDe(vue, arret.org)), ...base.pourquoi];
       // (décision 163 e) ce que la Poussée offerte coûtera à cet instant ; avant, la feuille ne parlait que des 5 S qu'il faut
+      // (décision 194 f) et ce que [D'abord] offert ôtera aux autres bras ; déjà donné à celle-ci, il ne ralentit plus personne : il s'ôte
+      const lents = feuille.numero !== epinglePremiere(vue) && decisions.some(x => x.nom === 'dabord' && !x.inactif) ? brasRalentis(vue, feuille.numero) : 0;
+      if (lents > 0) causes.push(dabordRalentit(lents));
       const cout = decisions.some(x => x.nom === 'poussee' && !x.inactif) ? coutDePoussee(vue, feuille.numero) : null;
       if (cout !== null) causes.push(coutPoussee(cout.s, cout.tout));
       if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];

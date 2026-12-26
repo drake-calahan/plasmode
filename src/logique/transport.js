@@ -761,7 +761,7 @@ function transporterOrganisme(monde, org) {
     ecartB[k] += R + dL2;
     if (negatif === 1) publier(monde, 'debordement', { debordement: 'stock', org: id, k });
     cu.extraitGisement[k] += extraitG; cu.pertesDelie[k] += brDelie;
-    verserFlocons(monde, org, k);   // (décision 194 b : le champ 54)
+    verserFlocons(monde, org, k);   // (décision 194 b : le champ 55)
     org.etatJ2.contact.brule[k] += bruleContact; bruleContact = -0;
     // le prélèvement de chaque cœur (les sorties multipliées par theta), à son trésor ; celui de l'organisme, leur somme
     let preleve = 0;

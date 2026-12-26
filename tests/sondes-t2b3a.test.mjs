@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-test('fumée : tools/sondes/mutations-t2b3a.mjs (décision 194 a, b, c) porte le champ 54 (A), l\'état du corps (B), le Trésor (C), la cause (D), le flocon (E), qui et où (F), la durée et la hausse (G), la feuille (H), le panneau (I) et chaque phrase (P), trouve chaque motif une fois, refuse le dépôt lui-même, et son relevé ne porte aucune survivante', () => {
+test('fumée : tools/sondes/mutations-t2b3a.mjs (décision 194 a, b, c) porte le champ 55 (A), l\'état du corps (B), le Trésor (C), la cause (D), le flocon (E), qui et où (F), la durée et la hausse (G), la feuille (H), le panneau (I) et chaque phrase (P), trouve chaque motif une fois, refuse le dépôt lui-même, et son relevé ne porte aucune survivante', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-t2b3a.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);

@@ -1,4 +1,4 @@
-// PLASMODE v2 — les comptes du gain (décision 194 b du J3, cahier § 0.76 ; lot T2b-3a) : les colonnes du champ 54 de la trame (trame-format.js, CG_*). Le bilan du pouls (bilan.js) donne huit
+// PLASMODE v2 — les comptes du gain (décision 194 b du J3, cahier § 0.76 ; lot T2b-3a) : les colonnes du champ 55 de la trame (trame-format.js, CG_*). Le bilan du pouls (bilan.js) donne huit
 // lignes ; aucune ne dit quel flocon nourrit un corps quand un autre y mange aussi, ni ce qu'une coupe, l'usure, un morceau coupé ou le scalpel lui ont ôté. La règle qui prend un S le compte ici,
 // dans la même quantité que le cumul du bilan. Aucune règle ne les lit : une partie n'en change pas.
 //

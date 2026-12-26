@@ -28,7 +28,7 @@ export function faireBilans(monde, agir = true) {
     const org = monde.organismes[id], E = org.etat, per = org.P.periodePouls | 0;
     matiereOrganisme(monde, org);
     bilanPouls(monde, org, tic % per === per - 1);
-    clorePouls(org, tic % per === per - 1 ? 1 : 0);   // (décision 194 b : le champ 54, au même tic que les lignes)
+    clorePouls(org, tic % per === per - 1 ? 1 : 0);   // (décision 194 b : le champ 55, au même tic que les lignes)
     const meurt = agir & (org.n === 0) & !E.mort, a = annonces[id];
     E.mort = (meurt | E.mort) !== 0;
     (meurt !== 0 ? a : annonces[0]).tic = tic;
