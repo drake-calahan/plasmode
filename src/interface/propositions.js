@@ -3,10 +3,13 @@
 // l'ordre. Rien ne part seul.
 //
 // La table PROPOSITIONS : une ligne par problème, dans l'ordre où elles passent quand plusieurs tombent ensemble (l'ordre du joueur, puis ce qui
-// coupe, ce qui affame, ce qui s'amincit, ce qui traîne). Une ligne porte `id`, `ordre` (la case qui bat ; null : le bouton de la bulle),
+// coupe, ce qui affame, ce qui traîne). Une ligne porte `id`, `ordre` (la case qui bat ; null : le bouton de la bulle),
 // `bouton` (celui du contrôle ; null : aucun), `notion` (celle du lieu qui ouvre l'ordre), `texte` (textes/ordres.js), `tient` (lectures de
 // suite avant de paraître), `lache` (lectures sans la cause avant de s'en aller), `revient` et `calme` (les secondes avant de se redire, une fois sa cause tue ; 0 : une fois par lieu), `tousLes` (une lecture sur combien la cherche) et `cause(vue, etat)` : { x, y } en cellules, ce que la bulle
 // désigne (et `texte`, s'il n'est pas celui de la ligne), ou null. Une cause ne lit que la trame (et, pour [Mordre], la demande que garde le contrôle) ; la même trame rend la même réponse.
+//
+// (Décision 209, lot T2b-6 ; docs/v2/s1/lot-t2b-6.md) Un conseil de l'écran ne fait jamais perdre : ce qu'une ligne annonce arrive dans la minute à qui ne la
+// suit pas, deux fois sur trois au moins ; sinon elle se tait (`cause` : null) et garde sa place dans la table. [Tenir] se tait.
 //
 // creerPropositions garde la mémoire d'une partie : chaque ligne parle une fois par lieu ([Cœur] revient à une autre faim, décision 191 a) (vues(), que la page garde avec les bulles de première
 // rencontre), DUREE_PROPOSITION secondes en tout ; [Mordre], une fois par [Appel jusqu'ici], tant que le contact dure. Muette pendant une visée
@@ -19,12 +22,12 @@
 //      Objectif, pas un message : il reste écrit, et ne fait taire personne.
 import {
   JOUEUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
-  CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, CO_LARGEUR, CO_LIGNES, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TYPES_STRUCTURE, typeDeCode, sursisDe,
+  CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, CO_LARGEUR, CO_LIGNES,
   AN_GENRE, AN_ETAT, AN_C0, AN_LARGEUR, AN_LIGNES, BI_SURPLUS, CO_TRESOR, GENRES_ANNONCE, GENRES_INTENTION, OR_DABORD, OR_SERVIE, OR_LARGEUR,
 } from './lecteur-trame.js';
 import { apercuRoute, corpsRelie } from './route.js';
 import { apercuRelier, RELIER_MAX } from './relier.js';
-import { epinglesRivales, ordreDuCoeur, tenirConvient, RAYON_Z } from './vue-ecran.js';
+import { epinglesRivales, ordreDuCoeur } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import { refusDabord } from './offre.js';
 import { coeursMobiles } from './ordres.js';
@@ -40,8 +43,8 @@ export const LECTURE_MIN = 3;
 export const ALLONGE = 2, ETAPE_MIN = 10, NEUF = 100;
 /** À quelle distance d'une coupe, par le corps, chercher les deux bras d'un Relier : ce qu'elle sépare de moins long n'en vaut pas un. */
 export const ECART_COUPE = 8;
-/** Le rayon de corps ôté autour de la puce d'un bras pour savoir s'il sert un flocon ; la distance d'un cœur à son flocon où le déplacer sert encore. */
-export const RAYON_BRAS = 3, LOIN_DU_FLOCON = 6;
+/** La distance d'un cœur à son flocon où le déplacer sert encore. */
+export const LOIN_DU_FLOCON = 6;
 /** Les tics sans un pas après lesquels un cœur ne marche plus : affamé, il en fait un par pouls (60 tics ; coeur.js, rythmePas). */
 export const ARRET = 70;
 /** Les tics de deux Appels posés avant de dire que le corps n'en sert qu'un (deux pouls : la mesure de `servie` en couvre un). */
@@ -144,23 +147,6 @@ function causeCoeur(vue, etat, marche) {
   return { x: C[c + CO_X], y: C[c + CO_Y], texte: aFaim(C[c + CO_TRESOR], vue.bilan[BI_SURPLUS]) ? null : COEUR_PEU_DE_SUCRE };
 }
 
-/** Tenir : un Tronc en sursis (« Veine en déclin »), sans lequel ton cœur perd un flocon non vide ; pas s'il est déjà tenu. */
-function causeTenir(vue) {
-  const S = vue.structures, E = vue.epingles, W = vue.W;
-  let tenus = null, avant = null;
-  for (let r = 0; r < ST_LIGNES; r++) {
-    const b = r * ST_LARGEUR, type = typeDeCode(S[b + ST_TYPE]), x = S[b + ST_X], y = S[b + ST_Y];
-    if (S[b + ST_NUMERO] === VIDE || !((type === TYPES_STRUCTURE.tronc && sursisDe(S[b + ST_ETAT]) === 1) || type === TYPES_STRUCTURE.declin) || !tenirConvient(vue, x, y)) continue;
-    let deja = false;
-    for (let e = 0; e < EP_LIGNES; e++) { const p = e * EP_LARGEUR; if (E[p + EP_NUMERO] !== VIDE && E[p + EP_TYPE] === TYPES_EPINGLE.tenir && (E[p + EP_X] - x) ** 2 + (E[p + EP_Y] - y) ** 2 <= RAYON_Z ** 2) deja = true; }
-    if (deja) continue;
-    tenus ??= floconsTenus(vue); avant ??= parcourir(vue, coeursDe(vue), i => vue.proprio[i] === JOUEUR);
-    const reste = i => vue.proprio[i] === JOUEUR && ((i % W) - x) ** 2 + (Math.floor(i / W) - y) ** 2 > RAYON_BRAS ** 2, apres = parcourir(vue, coeursDe(vue).filter(reste), reste);
-    if (tenus.some(l => l.some(i => avant[i] >= 0) && l.every(i => apres[i] < 0))) return { x, y };
-  }
-  return null;
-}
-
 /** Route : un Appel neuf dont le chemin, murs contournés, fait plus de ALLONGE fois la ligne droite. */
 function causeRoute(vue) {
   const E = vue.epingles;
@@ -200,7 +186,9 @@ export const PROPOSITIONS = Object.freeze([
   // (un passage se cherche sur toute la maille, 6 ms sous charge : toutes les deux secondes ; un scalpel s'annonce trois minutes avant, et sa cause ne clignote pas)
   ligne({ id: 'relier', ordre: 'relier', notion: 'relier', tient: 1, tousLes: 4, cause: causeRelier }),
   ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),
-  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),
+  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),
+  // (décision 209) [Tenir] est muet : « Ce bras s'amincit : tiens-le » se disait d'un Tronc en sursis (la détection ne l'a pas revu), et le bras était toujours là une
+  // minute après. Aucune lecture de sa masse n'annonce une rupture deux fois sur trois. Le geste reste dans la barre ; la ligne garde son rang, et son bit.
   ligne({ id: 'route', ordre: 'route', notion: 'route', cause: causeRoute }),
   ligne({ id: 'dabord', ordre: 'dabord', notion: 'priorite', tient: 6, cause: causeDabord }),   // (le service d'un Appel vacille : trois secondes sans lui)
 ]);
@@ -211,7 +199,7 @@ const dite = (p, c) => ({ id: p.id, ordre: p.ordre, bouton: p.bouton, texte: c.t
 /** (161 h) La proposition que mérite cette trame, ou null : la première ligne de la table dont l'ordre est ouvert et la cause vraie. `etat` : celui du contrôle (sa demande `jusquici`). */
 export function proposer(vue, etat = {}, { notions = null } = {}) {
   for (const p of PROPOSITIONS) {
-    const c = Array.isArray(notions) && notions.includes(p.notion) ? p.cause(vue, etat, JAMAIS_VU) : null;
+    const c = p.cause !== null && Array.isArray(notions) && notions.includes(p.notion) ? p.cause(vue, etat, JAMAIS_VU) : null;
     if (c !== null) return dite(p, c);
   }
   return null;
@@ -234,7 +222,7 @@ export function dangerDate(vue) {
  * `ordre` (la case qui bat) et `bouton`, un objet repris, ou null ; version() change dès que ce qu'elle rend change.
  */
 export function creerPropositions({ notions = null, vues = 0 } = {}) {
-  const n = PROPOSITIONS.length, ouverte = PROPOSITIONS.map(p => Array.isArray(notions) && notions.includes(p.notion));
+  const n = PROPOSITIONS.length, ouverte = PROPOSITIONS.map(p => p.cause !== null && Array.isArray(notions) && notions.includes(p.notion));
   const dite = new Float64Array(n).fill(-Infinity), calme = new Uint8Array(n);   // (191 a) l'instant où une ligne qui revient a fini, et si sa cause s'est tue depuis
   const tient = new Int32Array(n), manque = new Int32Array(n), reste = new Float64Array(n).fill(DUREE_PROPOSITION), lieux = PROPOSITIONS.map(p => ({ x: 0, y: 0, texte: p.texte }));
   const sortie = { id: '', titre: '', texte: '', ordre: null, bouton: null, partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
