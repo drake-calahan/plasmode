@@ -947,7 +947,7 @@ export function migrerCoeurs(monde) {
       const fa = affame === 1 ? f1 : 0, f = faimTic === 1 ? fa : f0;
       H.faim = f;
       rendreTresor(monde, org, H, c, (rendre === 1) & (f >= 3) ? 1 : 0);
-      const t = cibleMigration(monde, org, corps[c], c), etranger = corpsEtranger(monde, c, id);
+      const neuve = cibleMigration(monde, org, corps[c], c), t = id === 1 && H.cible >= 0 && H.cible !== c && corps[H.cible] === corps[c] ? H.cible : neuve, etranger = corpsEtranger(monde, c, id);
       const veut = marche & agir & (f >= 3 ? 1 : 0) & nourri & (etranger ^ 1) & (H.deplacement.actif === 0 ? 1 : 0) & (t !== c ? 1 : 0);
       distancesCorps(monde, T, id, veut === 1 ? t : c, veut === 1 ? c : -1, veut === 1 ? SANS_BORNE : 14);
       const j = pasDepuis(monde, T, id, c);
