@@ -3,7 +3,8 @@
 // épisode commence à une baisse que deux pouls au moins séparent de la précédente.
 //   194-1 : l'épisode a sa cause écrite, à ce pouls ou à l'un des deux suivants ;
 //   194-2 : la cause écrite au pouls d'une baisse est la famille du livre qui a le plus baissé en deux pouls ; sa part, à 1 S près ; et elle existe (son flocon est vide, coupé du cœur…) ;
-//   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et rien n'arrive au Trésor.
+//   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et rien n'arrive au Trésor ;
+//   198 (d) : sous une cause, la feuille ne dit l'état du corps que dans son sens (`sousCause` : les pouls qui ont une cause, `sousDites` : ceux où elle le dit, `contraires` : à contresens).
 //
 //   nice -n 10 node tools/sondes/juger-194.mjs <vivres | trancher | assaut | detour | …> <a-b> [--fin=6000] [--dire]        une ligne JSON par partie, puis le total ; --dire : chaque écart
 import { pathToFileURL } from 'node:url';
@@ -45,7 +46,7 @@ const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
 export async function juger(quoi, graine, { fin = null } = {}) {
-  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, carnet: 0, phrases: [], ecarts: [] };
+  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, carnet: 0, phrases: [], ecarts: [] };
   let lieu = null, vu = null;
   const q = await livreDe(quoi, graine, { fin, voir(v) {
     r.trame(v); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
@@ -85,12 +86,16 @@ export async function juger(quoi, graine, { fin = null } = {}) {
         if (a.s - b.s >= 3 && g >= 0 && nomJuste(hausse[1], g, { depart: lieu.depart, G: a.G }, a.coeur) && ordre && Math.abs(D[0][1] - Number(hausse[2])) <= 1) J.haussesJustes++; else dire(a, `hausse : « ${u.texte} » ${JSON.stringify(D.slice(0, 2))} ordre ${ordre}`);
       }
     }
-    // (a) où en est le corps, d'après ses cellules, son tissu et ses réserves
-    const b = P[k - 1], e = /^Ton corps (grandit|garde du sucre|épaissit|tient|maigrit|puise dans son sucre)(?: : ([+−]) (\d+) cellules?)?$/.exec(u.texte);
+    // (a) où en est le corps, d'après ses cellules, son tissu et ses réserves : la rangée du panneau, ou, sous une cause, la feuille
+    const ETAT = /^Ton corps (grandit|garde du sucre|épaissit|tient|maigrit|puise dans son sucre)(?: : ([+−]) (\d+) cellules?)?\.?$/, b = P[k - 1], e = ETAT.exec(u.texte) ?? u.feuille?.vu.map(t => ETAT.exec(t)).find(x => x !== null) ?? null;
+    if (dit || hausse) {
+      J.sousCause++; const sens = hausse ? /^(grandit|garde du sucre|épaissit)$/ : /^(Tes veines ont épaissi|Ton corps a grandi|Ton corps coûte plus) :/.test(u.texte) ? /^(grandit|épaissit)$/ : /^(maigrit|puise dans son sucre)$/;
+      if (e) { J.sousDites++; if (!sens.test(e[1])) { J.contraires++; dire(a, `à contresens : « ${u.texte} », puis « ${e[0]} »`); } }
+    }
     if (e && b.coeur && a.coeur) {
       const garde = q => q.stock.mobile + q.stock.prov + q.stock.chan, sucre = garde(a) - garde(b), tissu = a.masse - b.masse, n = e[3] === undefined ? 0 : (e[2] === '+' ? 1 : -1) * Number(e[3]);
       const vrai = { grandit: n > 0 && a.dn === n, 'garde du sucre': sucre > 0, 'épaissit': tissu > 0, tient: Math.abs(a.net) <= 2.6 || (a.dn >= 0 && tissu >= -1), maigrit: e[3] === undefined ? tissu < 0 : a.dn === n && n < 0, 'puise dans son sucre': sucre < 0 }[e[1]];
-      J.etats++; if (vrai) J.etatsJustes++; else dire(a, `état : « ${u.texte} » net ${a.net} cellules ${a.dn} tissu ${tissu.toFixed(1)} sucre ${sucre.toFixed(1)}`);
+      J.etats++; if (vrai) J.etatsJustes++; else dire(a, `état : « ${e[0]} » net ${a.net} cellules ${a.dn} tissu ${tissu.toFixed(1)} sucre ${sucre.toFixed(1)}`);
     }
     if (u.tresor > 0 && b.coeur && a.coeur) {
       const d = a.coeur.tresor - b.coeur.tresor, pris = a.coeur.pris - Math.max(0, a.coeur.autres - b.coeur.autres), vrai = { 1: d >= 0.2, 2: d <= -0.2, 3: Math.abs(d) <= 0.3, 4: Math.abs(d) <= 0.3 && pris <= 0.3 && a.net > 0 }[u.tresor];

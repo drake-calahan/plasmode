@@ -43,7 +43,7 @@ const ANNEXE = {
     'Détourner une piste', 'Partage'],
   'Lentilles': ['Flux', 'Solidité', 'Besoins', 'Traces', 'Signaux'],
   'Bandeau, feuille du bilan et états du cœur': ['Revenu', 'Entretien', 'Pertes', 'Échanges', 'Surplus', 'Trésor',
-    'jetons', 'Cœur repu', 'Cœur affamé', 'Délié', 'Objectif', 'écart', 'arrondi'],
+    'jetons', 'Cœur repu', 'Cœur affamé', 'Délié', 'Objectif'],   // décision 198 (b) du J3 : ils ne se lisent plus à l'écran ; forme d'avant : « 'Objectif', 'écart', 'arrondi'], »
   'Feuille du bas et carte de lecture': ['Vu', 'Pourquoi', 'Décision', 'Branche', 'biomasse', 'concentration',
     'Stock', 'calibre', 'débit', 'reste', 'U', 'maturité'],
   'Écrans': ['carte de titre', 'carte de fin', 'planche datée', 'carte de lecture', 'pioche', 'carnet', 'Jour',

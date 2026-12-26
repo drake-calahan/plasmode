@@ -34,6 +34,7 @@ test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c
   assert.ok(T.episodes >= 10 && T.ecrites === T.episodes, JSON.stringify(T)); assert.ok(T.dites >= 15 && T.justes === T.dites && T.existe === T.nees && T.parts === T.nees, JSON.stringify(T));
   assert.ok(T.hausses >= 1 && T.haussesJustes === T.hausses, JSON.stringify(T)); assert.ok(T.etats >= 40 && T.etatsJustes === T.etats && T.tresors >= 40 && T.tresorsJustes === T.tresors, JSON.stringify(T));
   assert.ok(T.lieux >= 60 && T.lieuxJustes === T.lieux, JSON.stringify(T));   // (c) le côté de chaque perte de la feuille
+  assert.ok(T.sousCause >= 40 && T.sousDites >= 5 && T.contraires === 0, JSON.stringify(T));   // (décision 198 d) l'état du corps sous une cause, dans son sens seulement
   assert.equal(T.carnet, 0, 'le carnet n\'en dit rien : la phrase est au panneau (194-3)');
 });
 
@@ -153,9 +154,10 @@ test('194 (b) : chaque autre cause a sa phrase, et la feuille dit où', () => {
     [{ coeurMort: 9 }, {}, 'Un de tes cœurs est mort : − 9 S', /^Un de tes cœurs est mort : 9 S de moins$/, 'Son Trésor est tombé au sol.'],
     [{ trop: 7 }, {}, 'Second cœur fondu : − 7 S', /^Ton second cœur a fondu : 7 S de moins$/, 'Son Trésor n\'avait plus de place dans le premier : le reste a brûlé.'],
   ];
+  // refondu à la décision 198 (d) (cahier du J3, § 0.80 : sous une cause, l'état du corps ne se dit que dans son sens) ; forme d'avant : « else assert.match(d.vu[1], /^Ton corps /, 'rien à ajouter : la suite est où en est le corps'); »
   for (const [apres, avant, ligne, phrase, suite] of cas) {
-    const d = chute({ ...D, ...avant }, { ...D, ...apres }); assert.equal(d.texte, ligne); assert.match(d.vu[0], phrase); if (suite !== null) assert.equal(d.vu[1], suite); else assert.match(d.vu[1], /^Ton corps /, 'rien à ajouter : la suite est où en est le corps');
-    for (const t of [ligne, d.vu[0], d.vu[1]]) conforme(t);
+    const d = chute({ ...D, ...avant }, { ...D, ...apres }); assert.equal(d.texte, ligne); assert.match(d.vu[0], phrase); if (suite !== null) assert.equal(d.vu[1], suite); else assert.match(d.vu[1] ?? '', /^$|^Ton corps (maigrit|puise)|^Tes \d+ S gagnés|^Rien n'arrive/, 'rien à ajouter sur la cause');
+    for (const t of [ligne, d.vu[0], d.vu[1] ?? '']) conforme(t);
   }
 });
 
@@ -306,12 +308,12 @@ test('194 (c) : la feuille s\'ouvre sur ce que le panneau dit, puis d\'où vient
   const A = pouls({ flocons: { 0: 14, 1: 9 }, corps: corpsSur([1]), sol: 2 }), i = 52 * W + 60, coupe = [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.coupeEtrangere }, { type: 'coupe', a1: AZUR, a2: 0, a3: 0 }];
   const d = chute(A, { ...A, coupeElle: 20, delie: 3, maigre: 5, cede: 4, pris: 3, combat: 2, pompe: 1, evenements: coupe, etrangers: [[60, 60, AZUR]], j2: codeAzur(60, 1) });
   assert.equal(d.vu[0], 'Une coupe d\'Azur t\'a pris des cellules, vers la droite : 20 S de moins');
-  assert.deepEqual(d.pourquoi.slice(0, -1), [
+  // refondu à la décision 198 (b) (cahier du J3, § 0.80 : la ligne d'outil quitte la feuille ; tests/gain-198.test.mjs) ; forme d'avant : « assert.deepEqual(d.pourquoi.slice(0, -1), […]); assert.match(d.pourquoi.at(-1), /^écart 0,0 S · arrondi
+  // 0,0 S$/); », puis, sur un pouls à l'écart de 0,5 et l'arrondi de −0,2, « assert.equal(net(q.modele.gain.feuille.pourquoi.at(-1)), 'écart 0,5 S · arrondi −0,2 S'); »
+  assert.deepEqual(d.pourquoi, [
     'Revenu + 25 S : flocon de départ 14, flocon riche 9, restes au sol 2', 'Entretien − 6 S : veines 2, combat 2, cellules 1, pompe du cœur 1', 'Pertes − 30 S', '· coupe d\'Azur : 20 S, vers la droite', '· cellules qui maigrissent : 5 S',
     '· fragment coupé de ton cœur : 3 S', '· usure au contact : 2 S', 'Échanges + 1 S : pris à Azur 3, pris par Azur 2',
   ]);
-  assert.match(d.pourquoi.at(-1), /^écart 0,0 S · arrondi 0,0 S$/);
-  const u = vueDe(F.creerLecteur(), pouls(), 59), q = creerRessenti(); u.bilan[F.BI_ECART] = 0.5; u.bilan[F.BI_ARRONDI] = -0.2; q.trame(u); assert.equal(net(q.modele.gain.feuille.pourquoi.at(-1)), 'écart 0,5 S · arrondi −0,2 S');
   for (const o of [{ rendue: 4 }, { scalpel: 4 }, { coeur: 4 }, { coupe: 4 }, { isolee: 4 }, { trop: 4 }]) {
     const nom = { rendue: 'branche rétractée', scalpel: 'scalpel', coeur: 'pas de ton cœur', coupe: 'ta coupe', isolee: 'cellules isolées mortes', trop: 'second cœur fondu' }[Object.keys(o)[0]];
     assert.ok(jouer([pouls(o), pouls(o)]).at(-1).pourquoi.includes(`· ${nom} : 4 S`), nom); conforme(nom);
@@ -319,7 +321,7 @@ test('194 (c) : la feuille s\'ouvre sur ce que le panneau dit, puis d\'où vient
   // deux rivales : les Échanges ne nomment personne
   const E = codeAzur(40, 12); assert.ok(jouer([pouls(), pouls({ pris: 3, cede: 4, j2: { souches: [...E.souches, [3, 3, 40, 0, 0, -1, 1, 9, 0, 0]] } })]).at(-1).pourquoi.includes('Échanges + 1 S : pris aux rivales 3, pris par elles 2')); conforme('pris aux rivales 3, pris par elles 2');
   assert.ok(jouer([pouls(), pouls({ j3: { autodigestion: [1.5, 0, 0] } })]).at(-1).pourquoi.includes('· autodigestion du sel 1,5 S'));
-  for (const t of d.pourquoi.slice(0, -1)) conforme(t);
+  for (const t of d.pourquoi) conforme(t);
 });
 
 /** Le HUD et l'écran du J2 à cette taille, avec `gain` et `etat` : `image(gain, etat)` pose le modèle et le rend ; `clics` : les boutons demandés au contrôle. */
