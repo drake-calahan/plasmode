@@ -5,7 +5,7 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  PL_BOUT, PL_BRAS, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  PL_BOUT, PL_BRAS, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
 } from './lecteur-trame.js';
@@ -93,8 +93,12 @@ export const BRAS_AVANCE = 20;
 /**
  * (Décision 194 f) Combien d'autres bras que celui de `numero` ralentiront si celui-ci passe d'abord : les épingles Prendre, Explorer et Route qui ont reçu au
  * moins BRAS_AVANCE pointes au dernier pouls (champ 50). [D'abord] leur en ôte plus des trois quarts ; un Tenir, une Morsure et un Relier n'ont pas été mesurés, et ne se disent pas.
+ * (La troisième réunion de T2b, décision 199 b.) Aucun si `numero`, posé depuis un pouls ou plus, en a reçu moins lui-même : arrivé, son bras prend peu,
+ * et quatre fois sur dix les autres gardent leur rythme (docs/v2/s1/lot-t2b-1c.md) ; la phrase serait fausse trop souvent.
  */
 export function brasRalentis(vue, numero) {
+  const l = ligneDe(vue, numero);
+  if (l >= 0 && vue.tic - vue.epingles[l + EP_T0] >= POULS && vue.ordres[l / EP_LARGEUR * OR_LARGEUR + OR_SERVIE] < BRAS_AVANCE) return 0;
   let n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {
     const e = vue.epingles[r * EP_LARGEUR + EP_NUMERO], b = r * OR_LARGEUR, t = vue.ordres[b + OR_ORDRE];
