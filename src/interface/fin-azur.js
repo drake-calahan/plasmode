@@ -1,6 +1,6 @@
 // PLASMODE v2 — où en était Azur quand le temps s'est écoulé (décision 194 e du J3, cahier § 0.76) : ce que la dernière trame montre et ce que le suivi a retenu
 // (repas-azur.js), pour la phrase qui dit ce qui a manqué et le geste qui le changeait (textes/fins.js, manqueContact). Un relevé, sans un mot ; il se fait une fois.
-import { GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, VI_COEUR, VI_FLOCONS, VO_PRESSION, rayonDe } from './lecteur-trame.js';
+import { GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, VI_COEUR, VI_FLOCONS, VO_PRESSION, OB_FIN, rayonDe } from './lecteur-trame.js';
 import { coeurAzur } from './vue-ecran.js';
 import { coeurMange, cheminDuRepas, corpsDansLOmbre } from './nourrice.js';
 
@@ -37,6 +37,7 @@ function sousLeCoeur(vue, coeur, bits) {
 
 /**
  * Où en était Azur à la trame `vue`, d'après son suivi (creerSuiviAzur, vue-ecran.js ; `s`, ses repas : repas-azur.js) ; null hors de la donnée `conduite`, ou sans cœur vivant.
+ *   fin      (T2b-4, 199 d) la fin datée du lieu, d'où se compte le temps restant ;
  *   n        combien de flocons la nourrissent ;  depuis   leurs dates, de la plus ancienne à la dernière, ou null si l'une n'est pas sûre
  *   dernier  la date du dernier gagné (−1 : pas sûre) ;  tenu   le dernier tic où tu le tenais, avant de le perdre (−1 : jamais) ;  encore   tu le tiens toujours
  *   compte   les pas de sa merci qui courent, `siege` s'ils sont tous de la faim, `melee` si quelques-uns seulement ;  vu   son cœur est montré ;  dessus   il est posé sur un des flocons qui la nourrissent
@@ -49,7 +50,7 @@ export function releverFin(vue, azur) {
   l.sort((a, b) => s.debut[a] - s.debut[b] || a - b);
   const sur = !s.plusieurs && l.every(g => s.debut[g] >= 0), g = l.at(-1), date = !s.plusieurs && l.length > 0 && s.debut[g] >= 0, coeur = coeurAzur(vue), vu = coeur >= 0;
   return {
-    n: l.length, depuis: sur ? l.map(k => s.debut[k]) : null, dernier: date ? s.debut[g] : -1, tenu: date ? s.tenu[g] : -1, encore: date && s.lache[g] < 0,
+    fin: vue.objectif[OB_FIN], n: l.length, depuis: sur ? l.map(k => s.debut[k]) : null, dernier: date ? s.debut[g] : -1, tenu: date ? s.tenu[g] : -1, encore: date && s.lache[g] < 0,
     compte: V[VO_PRESSION], siege: azur.faims > 0 && azur.faims === V[VO_PRESSION], melee: azur.faims > 0 && azur.faims < V[VO_PRESSION], vu, dessus: vu && sousLeCoeur(vue, coeur, M[VI_FLOCONS]),
     trait: vu && l.length > 0 && unTraitAffame(vue, coeur), ombre: vu && corpsDansLOmbre(vue, coeur),
   };

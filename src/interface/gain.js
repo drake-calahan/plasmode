@@ -9,11 +9,12 @@ import {
   JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
   BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RUPTURE, EP_NUMERO, EP_X, EP_Y,
   EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
-  CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, AN_GENRE, AN_T_EFFET, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, PP_PAYE,
+  CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, AN_GENRE, AN_T_EFFET, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, PP_PAYE, JE_LIBRES,
 } from './lecteur-trame.js';
 import { classeDe, rnd } from './textes/eveil.js';
 import { ligneAutodigestion } from './textes/acte2.js';
 import { corpsMarque } from './route.js';
+import { nombreEpingles } from './numeros.js';
 import { estReste } from './vue-ecran.js';
 import {
   ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
@@ -283,7 +284,7 @@ export function creerGain() {
 
   function feuille(vue) {
     const a = R[0], b = R[1], x = a.part, sel = vue.autodigestion[0], vu = [], gros = l => l.filter(q => q[1] >= 1).sort((p, q) => q[1] - p[1]);
-    if (modele.cause !== null) vu.push(...phraseCause(modele.cause).filter(t => t !== ''));
+    if (modele.cause !== null) vu.push(...phraseCause(modele.cause, vue.jetons[JE_LIBRES], nombreEpingles(vue)).filter(t => t !== ''));
     if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);
     const suite = b.p === a.p - 1 && a.bon, dT = a.tresors - b.tresors;
     if (suite && !a.frappe && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));

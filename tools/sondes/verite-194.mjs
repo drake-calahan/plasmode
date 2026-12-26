@@ -64,7 +64,7 @@ export function jouer(plan, graine, { fin = null } = {}) {
   const J = m.organismes[JOUEUR], A = m.organismes[AZUR], H = A.n > 0 ? coeursAzur(m) : [], revele = J.revele;
   F.fin = H.map(h => { let ombre = false; corps(m, AZUR, h, i => { for (const [dx, dy] of PAS) { const j = i + dx + dy * m.L; if (m.mur[j] === 0 && revele[j] === 0) ombre = true; } });
     const g = m.gisement[h], b = mange(m, h); return { mange: b, dessus: g > 0 && ((b >> (g - 1)) & 1) === 1, vu: revele[h] !== 0, ombre, trait: r.issue.etat === 'gagne' ? null : brasTranchable(m, h) }; });
-  Object.assign(F, { etat: r.issue.etat, cause: r.issue.cause, tic: r.issue.tic, coeurs: H.length, coeursToi: J.etat.coeurs.filter(c => c.cellule >= 0).length, cellules: [J.n, A.n], epargnee: A.etatJ2.epargnee === true, toiFin: tient(m, JOUEUR), coupes: r.coupes, morsures: r.morsures.filter(x => x.pris > 0), ecarts: r.ecarts.length });
+  Object.assign(F, { echeance: m.etat.lieu.fin, etat: r.issue.etat, cause: r.issue.cause, tic: r.issue.tic, coeurs: H.length, coeursToi: J.etat.coeurs.filter(c => c.cellule >= 0).length, cellules: [J.n, A.n], epargnee: A.etatJ2.epargnee === true, toiFin: tient(m, JOUEUR), coupes: r.coupes, morsures: r.morsures.filter(x => x.pris > 0), ecarts: r.ecarts.length });
   const carte = carteFinLieuModele({ rang: rangLieu('contact'), cause: r.issue.cause, tic: r.issue.tic, pic: 0, choix: s.choix, azur: s });
   return { plan, graine, titre: carte.titre, carte: carte.lignes.slice(3), faits: F };
 }
@@ -86,26 +86,30 @@ function debuts(F, b, trou) {
   return r;
 }
 /** Un geste choisi pour cette partie (195 c) : la carte n'en donne alors pas d'autre. */
+// (T2b-4, décision 199 d) une date est le temps qui restait, celui du compteur de l'écran ; forme d'avant : le temps écoulé, « de 3:24 »
+const QUAND = ', quand il restait (\\d+:\\d\\d)';
 const GESTE = /Tranche à la Lame le bras|repose un Appel|avant elle\.$|presse-le\.$|pose un Appel vers elle|Pose un Appel vers elle|Presse son cœur\.$|plus tôt\.$|Choisis Dévorer ou Épargner|tranche ce qui le presse/;
 const TEMPS = '\\d+:\\d\\d', QUOI = '(un flocon|\\d+ flocons)', combien = t => (t === 'un flocon' ? 1 : parseInt(t, 10));
 
 /** Juge une carte : la liste des phrases fausses, [phrase, raison]. */
 export function juger({ carte, faits: F }) {
   const faux = [], dire = (phrase, vrai, raison) => { if (!vrai) faux.push([phrase, raison]); }, perdue = F.etat !== 'gagne', faim = suites(F.faim), cause = F.cause;
+  // `t` secondes restaient : la seconde écoulée `x` est-elle celle-là, à une seconde de lecture près ? (Une seconde du compteur est à cheval sur deux secondes écoulées.)
+  const ecoule = (t, x) => { const e = F.echeance / 10 - t; return pres(e, x) || pres(e - 1, x); };
   // le cœur le moins nourri, puis tout autre : celui dont la carte parle
   const H = F.fin; let parle = null, D = b => debuts(F, b, 6);
   const mangeait = (phrase, quoi, dates) => {
     const n = combien(quoi), c = H.filter(h => compte(h.mange) === n); dire(phrase, c.length > 0, `elle mange sur ${H.map(h => compte(h.mange))} flocons`); if (c.length === 0) return;
     parle = c[0]; if (dates === null) return;
-    const dit = dates.split(/, | et /).map(t => t.replace(/^depuis /, '')).map(t => (t === 'le début' ? 0 : sec(t))), vrais = [6, 5].map(trou => debuts(F, parle.mange, trou));
-    const k = vrais.findIndex(v => { const l = Object.values(v); return dit.every(t => l.some(x => pres(t, x))) && l.every(x => dit.some(t => pres(t, x))); });
+    const dit = dates.split(/, | et /).map(t => t.replace(/^depuis /, '').replace(/^qu'il restait /, '')).map(t => (t === 'le début' ? null : sec(t))), vrais = [6, 5].map(trou => debuts(F, parle.mange, trou));
+    const meme = (t, x) => (t === null ? x <= 1 : ecoule(t, x)), k = vrais.findIndex(v => { const l = Object.values(v); return dit.every(t => l.some(x => meme(t, x))) && l.every(x => dit.some(t => meme(t, x))); });
     dire(phrase, k >= 0, `depuis ${Object.values(vrais[0])} s, lu dans le monde`); if (k >= 0) D = () => vrais[k];
   };
   const dernier = () => { const d = D(parle?.mange ?? 0), l = Object.entries(d).sort((a, b) => b[1] - a[1]); return l.length === 0 ? null : { g: Number(l[0][0]), depuis: l[0][1], pareils: l.filter(x => pres(x[1], l[0][1])).map(x => Number(x[0])) }; };
   // tes tenues d'un flocon : [première, dernière seconde], de six secondes ou plus. Lue une fois par seconde, une tenue de `min` secondes en dure de `min` à `min` + 2 : `min` à 5 ou
   // à 6 rend l'une ou l'autre date, les deux sont vraies, comme pour un trou (`debuts`). (Forme d'avant : 5 seulement ; une tenue de 50 à 60 tics passait pour une de six secondes, vivres 298)
   const tenues = (g, min = 5) => { const l = []; F.toi.forEach((b, k) => { if (!((b >> g) & 1)) return; const t = seconde(F.pas[k]), d = l.at(-1); if (d !== undefined && t - d[1] <= 7) d[1] = t; else l.push([t, t]); }); return l.filter(([a, b]) => b - a >= min); };
-  const coupeA = (T, S) => F.coupes.find(c => seconde(c.tic) === sec(T) && pres(c.pris, Number(S))), morsureA = (T, S) => F.morsures.find(c => seconde(c.tic) === sec(T) && pres(c.pris, Number(S)));
+  const restait = tic => Math.floor((F.echeance - tic) / 10), coupeA = (T, S) => F.coupes.find(c => restait(c.tic) === sec(T) && pres(c.pris, Number(S))), morsureA = (T, S) => F.morsures.find(c => restait(c.tic) === sec(T) && pres(c.pris, Number(S)));
   const n = F.coupes.length, tuees = F.coupes.reduce((a, c) => a + c.tuees, 0), utiles = F.coupes.filter(c => c.pris > 0), forte = Math.max(0, ...utiles.map(c => c.pris)), M = F.mercis.at(-1);
   const total = (phrase, k, t) => { dire(phrase, k === n, `${n} coupes`); dire(phrase, nombre(t) === tuees, `${tuees} cellules tuées`); };
   // les six pas qui ont mené chaque merci au bout, dans l'ordre : 1, elle était sans flocon ; 0, son cœur pressé
@@ -122,18 +126,18 @@ export function juger({ carte, faits: F }) {
     [/^Tu as pressé le cœur d'Azur 6 s : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.every(x => x === 0)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
     [/^Azur n'a plus de cellule\.$/, p => dire(p, F.cellules[1] === 0, `${F.cellules[1]} cellules`)],
     [/^Le dernier cœur d'Azur est mort\.$/, p => dire(p, F.coeurs === 0, `${F.coeurs} cœurs`)],
-    [/^Ce qui a compté : ta (coupe|Morsure) de (\d+:\d\d) \(− (\d+) S pour Azur\)\.$/, (p, q, T, S) => { const c = (q === 'coupe' ? coupeA : morsureA)(T, S); dire(p, c !== undefined && c.reste === 0, c === undefined ? 'aucun coup pareil à cette heure' : 'il lui restait de quoi manger');
+    [new RegExp(`^Ce qui a compté : ta (coupe|Morsure)${QUAND} \\(− (\\d+) S pour Azur\\)\\.$`), (p, q, T, S) => { const c = (q === 'coupe' ? coupeA : morsureA)(T, S); dire(p, c !== undefined && c.reste === 0, c === undefined ? 'aucun coup pareil à cette heure' : 'il lui restait de quoi manger');
       if (c !== undefined && M !== undefined) dire(p, F.pas.every((t, k) => t <= c.tic + 10 || t > M[0] || F.faim[k] === 1), 'elle a remangé entre ce coup et ta merci'); }],
     [/^Ce qui a compté : tu tenais (un flocon|\d+ flocons) qu'elle visait\.$/, (p, q) => dire(p, M !== undefined && compte(M[2]) >= combien(q), `avant ta merci, elle en a visé ${M && compte(M[2])} que tu tenais`)],   // (la réunion de T2b : un flocon pris une fois sa faim comptée n'y est pour rien)
     [/^Ce qui a compté : Azur n'a plus trouvé de quoi manger\.$/, p => dire(p, faim.max >= 6, `faim ${faim.max} s`)],
     [/^Ce qui a compté : tu tenais (un flocon|\d+ flocons), et Azur ne mangeait plus sur aucun\.$/, (p, q) => { dire(p, M !== undefined && compte(M[1]) === combien(q), `toi ${M && compte(M[1])}`); dire(p, faim.max >= 6, `faim ${faim.max} s`); }],
     // tes coupes
-    [/^Ta coupe(?: de (\d+:\d\d))? (?:n')?a tué (aucune|\d+) cellules? d'Azur(, sans rien lui ôter à manger| et lui a ôté de quoi manger(?: \(− (\d+) S\))?)?\.$/, (p, T, k, suite, S) => { total(p, 1, k === 'aucune' ? 0 : k);
+    [/^Ta coupe(?:, quand il restait (\d+:\d\d),)? (?:n')?a tué (aucune|\d+) cellules? d'Azur(, sans rien lui ôter à manger| et lui a ôté de quoi manger(?: \(− (\d+) S\))?)?\.$/, (p, T, k, suite, S) => { total(p, 1, k === 'aucune' ? 0 : k);
       if (suite?.startsWith(',')) dire(p, utiles.length === 0, 'elle lui a ôté du S'); if (suite?.startsWith(' et')) dire(p, utiles.length === 1, 'elle ne lui a rien ôté'); if (S !== undefined) dire(p, coupeA(T, S) !== undefined, 'aucune coupe pareille'); }],
     [/^Tes (\d+) coupes (?:n')?ont tué (aucune|\d+) cellules? d'Azur(, sans rien lui ôter à manger)?\.$/, (p, k, t, rien) => { total(p, Number(k), t === 'aucune' ? 0 : t); if (rien !== undefined) dire(p, utiles.length === 0, `${utiles.length} lui ont ôté du S`); }],
-    [/^Une seule lui a ôté de quoi manger(?:, à (\d+:\d\d) \(− (\d+) S\))?\.$/, (p, T, S) => { dire(p, utiles.length === 1, `${utiles.length} coupes`); if (S !== undefined) dire(p, coupeA(T, S) !== undefined, 'aucune coupe pareille'); }],
-    [/^(Toutes|\d+) lui ont ôté de quoi manger(?:, la plus forte à (\d+:\d\d) \(− (\d+) S\))?\.$/, (p, k, T, S) => { dire(p, utiles.length === (k === 'Toutes' ? n : Number(k)), `${utiles.length} coupes`); if (S !== undefined) dire(p, coupeA(T, S) !== undefined && pres(Number(S), forte), `la plus forte : ${forte} S`); }],
-    [/^Ta Morsure de (\d+:\d\d) (?:aussi|lui a ôté de quoi manger) \(− (\d+) S\)\.$/, (p, T, S) => { const c = morsureA(T, S); dire(p, c !== undefined, 'aucune Morsure pareille'); if (c !== undefined) dire(p, Number(S) >= 3 || (c.reste === 0 && F.pas.every((t, k) => t <= c.tic + 10 || (M !== undefined && t > M[0]) || F.faim[k] === 1)), 'moins de 3 S, et pas ses derniers (195 b)'); }],
+    [/^Une seule lui a ôté de quoi manger(?:, quand il restait (\d+:\d\d) \(− (\d+) S\))?\.$/, (p, T, S) => { dire(p, utiles.length === 1, `${utiles.length} coupes`); if (S !== undefined) dire(p, coupeA(T, S) !== undefined, 'aucune coupe pareille'); }],
+    [/^(Toutes|\d+) lui ont ôté de quoi manger(?:, la plus forte quand il restait (\d+:\d\d) \(− (\d+) S\))?\.$/, (p, k, T, S) => { dire(p, utiles.length === (k === 'Toutes' ? n : Number(k)), `${utiles.length} coupes`); if (S !== undefined) dire(p, coupeA(T, S) !== undefined && pres(Number(S), forte), `la plus forte : ${forte} S`); }],
+    [/^Ta Morsure, quand il restait (\d+:\d\d), (?:aussi|lui a ôté de quoi manger) \(− (\d+) S\)\.$/, (p, T, S) => { const c = morsureA(T, S); dire(p, c !== undefined, 'aucune Morsure pareille'); if (c !== undefined) dire(p, Number(S) >= 3 || (c.reste === 0 && F.pas.every((t, k) => t <= c.tic + 10 || (M !== undefined && t > M[0]) || F.faim[k] === 1)), 'moins de 3 S, et pas ses derniers (195 b)'); }],
     // perdue
     [/^Azur a pressé ton cœur 6 s de suite, puis l'a dévoré, et ton corps avec\.$/, p => dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`)],
     [/^À la Lame, tranche ce qui le presse\.$/, () => {}],
@@ -152,7 +156,7 @@ export function juger({ carte, faits: F }) {
     [/^Ton organisme n'a plus de cellule\.$/, p => dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`)],
     // les gestes : ce qu'ils supposent
     [/^Tranche à la Lame le bras qui la nourrit\.$/, p => dire(p, H.some(h => h.trait > 0), `aucun trait n'affame son cœur (${H.map(h => h.trait)})`)],
-    [new RegExp(`^(Tu le tenais|Tu tenais le dernier) jusqu'à (${TEMPS}) : repose un Appel dessus\\.$`), (p, _, T) => { const d = dernier(); dire(p, d !== null && d.pareils.some(g => [5, 6].some(min => { const l = tenues(g, min); return l.length > 0 && pres(l.at(-1)[1], sec(T)); }) && !((F.toiFin >> g) & 1)), `tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
+    [new RegExp(`^(Tu le tenais|Tu tenais le dernier) encore quand il restait (${TEMPS}) : repose un Appel dessus\\.$`), (p, _, T) => { const d = dernier(); dire(p, d !== null && d.pareils.some(g => [5, 6].some(min => { const l = tenues(g, min); return l.length > 0 && ecoule(sec(T), l.at(-1)[1]); }) && !((F.toiFin >> g) & 1)), `tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
     [/^Prends(-le| le dernier) avant elle\.$/, p => { const d = dernier(); dire(p, d !== null && d.depuis >= 179 && d.pareils.some(g => tenues(g).length === 0 && !((F.toiFin >> g) & 1)), `gagné à ${d?.depuis} s, tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
     [/^Son cœur est posé (dessus|sur l'un d'eux) : presse-le\.$/, p => dire(p, H.some(h => h.dessus && h.vu), 'son cœur n\'est sur aucun flocon')],
     [/^Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher\.$/, p => dire(p, H.some(h => !h.vu), 'son cœur est montré')],

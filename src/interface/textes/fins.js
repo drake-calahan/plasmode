@@ -14,6 +14,11 @@ import { nomLieu, rangLieu } from './campagne.js';
 import { SEUIL_DIT } from './gain.js';
 
 const gele = o => Object.freeze(o);
+// (T2b-4, décision 199 d) Une date de la carte est celle que l'écran montrait, le temps qui restait (`fin` : la fin datée du lieu, champ 14) ; sans fin datée, le temps écoulé. Forme
+// d'avant : toujours le temps écoulé, « ta coupe de 9:06 », quand l'écran disait 5:54. « Durée 14:59 », en tête de la carte, est une durée : elle ne change pas.
+const datee = fin => fin >= 0, reste = (tic, fin) => duree(Math.max(0, fin - tic));
+/** ` de 9:06`, ou `, quand il restait 5:54` ; `suite` : la phrase continue, la virgule se ferme. */
+const quandIl = (tic, fin, suite = false) => (datee(fin) ? `, quand il restait ${reste(tic, fin)}${suite ? ',' : ''}` : ` de ${duree(tic + 1)}`);
 const FLOCONS_EVEIL = 3, DELAI_DETOUR = duree(900), STOCK_CARMIN = 100, SEUIL_COLONIE = 60;
 
 /** Ce qui aurait gagné, par lieu, après « Pour gagner : ». */
@@ -104,9 +109,10 @@ const CHOISIS = 'Choisis Dévorer ou Épargner tant que le temps est arrêté.';
 /** (Décision 194 e) À partir de quel tic « Prends-le avant elle » est un geste possible (3:00) : ton corps a eu le temps d'y aller ; et combien de pas de sa merci font un geste à refaire plus tôt. */
 const A_PORTEE = 1800, ASSEZ = 3;
 /** « , depuis 1:22 et 9:06 » : depuis quand ils la nourrissent ; '' sans dates sûres, une seule quand elles sont pareilles. */
-function depuisQuand(dates) {
+function depuisQuand(dates, fin) {
   if (dates === null) return '';
-  const l = [...new Set(dates.map(t => (t === 0 ? 'le début' : duree(t + 1))))], tete = l[0] === 'le début' ? l.map((t, k) => (k === 0 ? t : `depuis ${t}`)) : l;
+  const l = [...new Set(dates.map(t => (t === 0 ? 'le début' : datee(fin) ? reste(t, fin) : duree(t + 1))))], premiere = l[0] === 'le début' ? 1 : 0;
+  const tete = l.map((t, k) => (k < premiere ? t : `${premiere === 1 && (k === 1 || !datee(fin)) ? 'depuis ' : ''}${k === premiere && datee(fin) ? 'qu\'il restait ' : ''}${t}`));
   return `, depuis ${tete.length === 1 ? tete[0] : `${tete.slice(0, -1).join(', ')} et ${tete.at(-1)}`}`;
 }
 /**
@@ -118,7 +124,7 @@ function gesteContact(f) {
   const seul = f.n === 1;
   if (f.trait) return 'Tranche à la Lame le bras qui la nourrit.';
   if (f.dernier >= A_PORTEE && !f.encore) {
-    if (f.tenu >= 0) return `${seul ? 'Tu le tenais' : 'Tu tenais le dernier'} jusqu'à ${duree(f.tenu + 1)} : repose un Appel dessus.`;
+    if (f.tenu >= 0) return `${seul ? 'Tu le tenais' : 'Tu tenais le dernier'} ${datee(f.fin) ? `encore quand il restait ${reste(f.tenu, f.fin)}` : `jusqu'à ${duree(f.tenu + 1)}`} : repose un Appel dessus.`;
     return seul ? 'Prends-le avant elle.' : 'Prends le dernier avant elle.';
   }
   if (f.dessus) return `Son cœur est posé ${seul ? 'dessus' : 'sur l\'un d\'eux'} : presse-le.`;
@@ -127,7 +133,7 @@ function gesteContact(f) {
 }
 // (décision 194 e) ce qui a manqué, puis le geste : le compte qui courait encore ; sinon le plus long, et où elle mangeait à la fin ; sinon où elle mangeait
 function manqueContact(azur, f) {
-  const geste = gesteContact(f), repas = `mangeait ${azur.serie > 0 ? '' : 'encore '}sur ${flocons(f.n)}${depuisQuand(f.depuis)}.`;
+  const geste = gesteContact(f), repas = `mangeait ${azur.serie > 0 ? '' : 'encore '}sur ${flocons(f.n)}${depuisQuand(f.depuis, f.fin)}.`;
   if (f.compte > 0 && f.compte === azur.serie) {
     const reste = `depuis ${secondes(f.compte)} : il en faut ${azur.pas}.`;
     return f.siege || f.melee ? `Au temps écoulé, Azur ${f.melee ? 'était sans flocon ou le cœur pressé' : 'n\'avait plus de flocon'} ${reste} ${f.compte >= ASSEZ ? 'Fais la même chose plus tôt.' : geste}` : `Au temps écoulé, tu pressais le cœur d'Azur ${reste} Presse-le plus tôt.`;
@@ -172,7 +178,7 @@ function voieContact(choix, azur) {
  * de la « Victoire par la faim » (lignesFin) : son cœur pressé 6 s, une coupe d'avant n'y est pour rien (contre-163b.md, D2).
  */
 export function ligneCompte(compte) {
-  if (compte.baisse > 0) return `Ce qui a compté : ta ${compte.parMorsure ? 'Morsure' : 'coupe'} de ${duree(compte.quand + 1)} (− ${Math.round(compte.baisse)} S pour Azur).`;
+  if (compte.baisse > 0) return `Ce qui a compté : ta ${compte.parMorsure ? 'Morsure' : 'coupe'}${quandIl(compte.quand, compte.fin)} (− ${Math.round(compte.baisse)} S pour Azur).`;
   const n = compter(compte.vises);
   if (n > 0) return `Ce qui a compté : tu tenais ${flocons(n)} qu'elle visait.`;
   if (compte.tiens <= compte.siens) return 'Ce qui a compté : Azur n\'a plus trouvé de quoi manger.';
@@ -187,19 +193,19 @@ const flocons = n => (n === 1 ? 'un flocon' : `${n} flocons`);
 export function ligneCoupes(compte, nommee = false) {
   const { coupes: n, tuees, utiles: u } = compte, une = n === 1, dernier = nommee && compte.baisse > 0;
   const forte = compte.forte > 0 && !(dernier && compte.quand === compte.forteQuand), laCoupe = forte && !compte.forteMorsure;
-  const pris = `(− ${Math.round(compte.forte)} S)`, heure = duree(compte.forteQuand + 1), ote = 'lui a ôté de quoi manger', l = [];
-  if (n < 0 && laCoupe) l.push(`Ta coupe de ${heure} ${ote} ${pris}.`);   // (une sauvegarde d'avant 194 d : le nombre de tes coupes n'est pas connu)
+  const pris = `(− ${Math.round(compte.forte)} S)`, heure = quandIl(compte.forteQuand, compte.fin, true), ici = datee(compte.fin) ? `quand il restait ${reste(compte.forteQuand, compte.fin)}` : `à ${duree(compte.forteQuand + 1)}`, ote = 'lui a ôté de quoi manger', l = [];
+  if (n < 0 && laCoupe) l.push(`Ta coupe${heure} ${ote} ${pris}.`);   // (une sauvegarde d'avant 194 d : le nombre de tes coupes n'est pas connu)
   if (n > 0) {
     const tue = `${tuees === 0 ? 'n\'' : ''}${une ? 'a' : 'ont'} tué ${tuees === 0 ? 'aucune cellule' : tuees === 1 ? '1 cellule' : `${tuees} cellules`} d'Azur`;
-    const tes = une ? `Ta coupe${laCoupe && u > 0 ? ` de ${heure}` : ''} ${tue}` : `Tes ${n} coupes ${tue}`;
+    const tes = une ? `Ta coupe${laCoupe && u > 0 ? heure : ''} ${tue}` : `Tes ${n} coupes ${tue}`;
     if (u === 0) l.push(tuees === 0 ? `${tes}.` : `${tes}, sans rien lui ôter à manger.`);
     else if (une) l.push(dernier && !compte.parMorsure ? `${tes}.` : `${tes} et ${ote}${laCoupe ? ` ${pris}` : ''}.`);
-    else if (u === 1) l.push(`${tes}. Une seule ${ote}${laCoupe ? `, à ${heure} ${pris}` : ''}.`);
-    else l.push(`${tes}. ${u === n ? 'Toutes' : u} lui ont ôté de quoi manger${laCoupe ? `, la plus forte à ${heure} ${pris}` : ''}.`);
+    else if (u === 1) l.push(`${tes}. Une seule ${ote}${laCoupe ? `, ${ici} ${pris}` : ''}.`);
+    else l.push(`${tes}. ${u === n ? 'Toutes' : u} lui ont ôté de quoi manger${laCoupe ? `, la plus forte ${ici} ${pris}` : ''}.`);
   }
   if (forte && compte.forteMorsure) {
-    if (compte.forte >= SEUIL_DIT) l.push(`Ta Morsure de ${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
-    else if (!nommee && compte.baisse > 0 && compte.parMorsure) l.push(`Ta Morsure de ${duree(compte.quand + 1)} ${u > 0 ? 'aussi' : ote} (− ${Math.round(compte.baisse)} S).`);
+    if (compte.forte >= SEUIL_DIT) l.push(`Ta Morsure${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
+    else if (!nommee && compte.baisse > 0 && compte.parMorsure) l.push(`Ta Morsure${quandIl(compte.quand, compte.fin, true)} ${u > 0 ? 'aussi' : ote} (− ${Math.round(compte.baisse)} S).`);
   }
   return l.length === 0 ? null : l.join(' ');
 }

@@ -85,10 +85,11 @@ import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import { estCaractere } from './raccourcis.js';
 import {
   versMonde, versEcran, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
-  garderAuDessus, animer, estPortrait,
+  garderAuDessus, redescendre, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE, morsurePasPrise } from './textes/ressenti.js';
+import { ligneForme } from './formes.js';
 import { tropLoin, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
 import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
@@ -167,7 +168,7 @@ const puceDe = c => c.genre === 'coeur' ? { genre: c.genre, rang: c.rang } : c.g
     : c.genre === 'structureAutre' ? { genre: c.genre, org: c.org, numero: c.numero, t: c.t, rang: c.rang }
       : c.genre === 'site' || c.genre === 'organe' ? { genre: c.genre, numero: c.numero, rang: c.rang, piste: c.piste } : { genre: c.genre, numero: c.numero, rang: c.rang };
 // Les champs d'identité d'une cible ouverte (une structure se nomme par son numéro et son type t, § 3.5).
-const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { numero: c.numero, t: c.t }
+const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' || c.genre === 'forme' ? { numero: c.numero, t: c.t }
   : c.genre === 'site' || c.genre === 'organe' ? { numero: c.numero, piste: c.piste }
   : c.genre === 'rivale' || c.genre === 'epingleRivale' ? { org: c.org }
     : c.genre === 'structureAutre' ? { org: c.org, numero: c.numero, t: c.t, nx: c.nx, ny: c.ny } : { numero: c.numero };
@@ -1580,6 +1581,7 @@ export function creerControle({
     if (feuille) {
       if (feuille.genre === 'epingle' && !cherche(v.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, feuille.numero)) feuille = null;
       else if (feuille.genre === 'structure' && ligneStructure(v, feuille.numero, feuille.t) < 0) feuille = null;
+      else if (feuille.genre === 'forme' && ligneForme(v, feuille.numero, feuille.t) < 0) feuille = null;
       else if (feuille.genre === 'coeur' && v.coeurs[feuille.rang * CO_LARGEUR + CO_X] < 0) feuille = null;
       else if (feuille.genre === 'gisement' && colonieDe(v, feuille.numero) < 0) feuille = null;   // (J3) la colonie disparue
       // (T2b-1b, 4) les deux bras se sont joints, ou plus rien ne les joindrait : la feuille de la croix se ferme
@@ -1750,6 +1752,8 @@ export function creerControle({
     }
     const d = machine.deplacement(), s = Number.isFinite(secondes) && secondes > 0 ? Math.min(secondes, 0.1) : 0;
     if (s > 0 && (d.x !== 0 || d.y !== 0)) deplacerCamera(camera, d.x * VITESSE_CLAVIER * s, d.y * VITESSE_CLAVIER * s);
+    // (T2b-4, 199 d) plus rien en bas : la vue reprend sa place ; jamais sous un geste en cours, dont elle ôterait le départ et la cible
+    if (camera.avantFeuille && feuille === null && question === null && questionGardee === null && fantome === null && machine.etat() === 'repos') redescendre(camera);
     const bouge = animer(camera, s);
     rendreQuestion(); majVisee();
     return bouge;
@@ -1808,10 +1812,10 @@ export function creerControle({
         return true;
       }
       case 'structure': {
-        const c = vue ? trouver({ genre: 'structure', numero: k, t }) : null;
+        const c = vue ? trouver({ genre: 'structure', numero: k, t }) ?? trouver({ genre: 'forme', numero: k, t }) : null;
         if (!c) return false;
         if (ouvert()) fermerHaut();
-        else ouvrirFeuille(c, [c]);
+        else ouvrirFeuille(c, c.genre === 'forme' ? [] : [c]);
         return true;
       }
       case 'fermer': return fermerHaut();
@@ -2242,6 +2246,10 @@ export function creerControle({
     if (p.genre === 'site' || p.genre === 'organe') {   // (lot I3) relu au champ 41 ; voué entre-temps, il est un organe
       const l = siteDe(vue, p.numero, ligneSite);
       return l === null || l.piste !== p.piste ? null : { genre: l.etat <= ETATS_SITE.mur ? 'site' : 'organe', numero: p.numero, rang: p.numero, piste: l.piste, x: l.x, y: l.y };
+    }
+    if (p.genre === 'forme') {   // (T2b-4, 193 c) une forme nommée qui n'est pas une cible de la carte
+      const r = ligneForme(vue, p.numero, p.t);
+      return r < 0 ? null : { genre: 'forme', numero: p.numero, t: p.t, rang: r, x: vue.structures[r * ST_LARGEUR + 2], y: vue.structures[r * ST_LARGEUR + 3] };
     }
     if (p.genre === 'gisement') {
       const r = colonieDe(vue, p.numero);

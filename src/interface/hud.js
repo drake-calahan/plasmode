@@ -45,7 +45,7 @@ import {
 } from './lecteur-trame.js';
 import {
   ETIQUETTES, PAGE_JOUR_1, addition, tresor, delie, deliePortrait, objectifAbrege, decompteVerrou, decomptePose, attentePouls, vitesse as texteVitesse,
-  calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
+  calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, GAIN_INCHANGE, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
   objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, effetPoussee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
@@ -68,6 +68,10 @@ import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, SENS_TRESOR } from './textes
 import { DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { SANS_PROGRES } from './ressenti.js';
+import { deliesDits } from './delies.js';
+import { phraseForme } from './textes/formes.js';
+import { ligneForme } from './formes.js';
+import { conseilDe } from './conseil.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurRepu, estReste, resteUse } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
@@ -661,7 +665,7 @@ function acte2Dans(vue, nutriment, portrait, places, b) {
   }
   tronquer(a.jauges, premier < 0 ? 0 : a.stock !== null ? 1 : K);
   const I = a.icones;
-  I.repus = repus; I.delies = Math.round(vue.delieN) | 0;
+  I.repus = repus; I.delies = deliesDits(vue);
   if (portrait && !sousMenace) { I.place.x = L.x + n * (PUCE_TOUCHER + ECART); I.place.y = L.y; I.place.l = LARGEUR_ICONES; I.place.h = ETAGE; }
   else if (iconesSousMenace) { I.place.x = M.x; I.place.y = M.y + M.h; I.place.l = LARGEUR_ICONES_MENACE; I.place.h = ETAGE; }
   else { I.place.x = L.x; I.place.y = L.y; I.place.l = L.l; I.place.h = L.h; }
@@ -957,9 +961,9 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
   // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   b.addition = vue.tic < 59 && B[BI_REVENU] === 0 && B[BI_ENTRETIEN] === 0 && B[BI_PERTES] === 0 && B[BI_ECHANGES] === 0
     ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_PORTRAIT(r, (e + p + x) | 0) : ADDITION(r, e, p, x);   // (S1-07 : en mots ; avant, « + 28 − 24 = + 4 »)
-  const nAlternes = (repu ? 1 : 0) + (vue.delieN >= 1 ? 1 : 0);
+  const delies = deliesDits(vue), nAlternes = (repu ? 1 : 0) + (delies >= 1 ? 1 : 0);   // (T2b-4, 193 c) dès cinq cellules, comme « Rompu ici » ; forme d'avant : dès trois, le compte de la trame
   b.alterne = nAlternes === 0 ? null : repu && (nAlternes === 1 || phase % 2 === 0) ? ETIQUETTES.coeurRepu
-    : (portrait ? DELIE_PORTRAIT : DELIE)(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0);   // (S1-2c3) au portrait, sa place n'a que deux lignes
+    : (portrait ? DELIE_PORTRAIT : DELIE)(delies, Math.round(Math.abs(vue.delieX)) | 0);   // (S1-2c3) au portrait, sa place n'a que deux lignes
   b.tresor = premier < 0 ? null : TRESOR(Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0, sens);
   b.sens = premier < 0 ? 0 : sens;
   const t = travailBandeau(b), j = jetonsVus(vue, t.jetons), jetons = b.jetons;
@@ -1000,7 +1004,7 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
   ec.pourri = aP && Math.abs(G[BP_POURRI_P]) > 0 ? POURRIS_P(Math.round(Math.abs(G[BP_POURRI_P])) | 0) : null;
   ec.plein = null; ec.corps = null; ec.cause = null;
   ec.puces.repu = repu;
-  ec.puces.delie = vue.delieN >= 1 ? DELIE_ETAT(Math.round(vue.delieN) | 0, Math.round(Math.abs(vue.delieX)) | 0) : null;
+  ec.puces.delie = delies >= 1 ? DELIE_ETAT(delies, Math.round(Math.abs(vue.delieX)) | 0) : null;
   b.economie = ec;
   const id = O[OB_ID] | 0, OA = vue.objectifActe, typeActe = OA !== undefined ? OA[OA_TYPE] | 0 : 0;
   if (typeActe >= 7 && typeActe <= 12) {
@@ -1447,7 +1451,8 @@ export function texteFantome(vue, c) {
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
   // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord ; (182 c) celui du chemin qu'elle fera (champ 56)
   const P = PP_APERCU * PP_LARGEUR, n = c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;
-  const termes = c.type === 'pousser' ? effetPoussee(n, n * vue.cheminsPoussee[P + PP_PRIX] / 1000, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
+  // (T2b-4, 197 f) le trajet du cœur se paie au Trésor, hors des termes du pouls : « ton sucre ne change pas » se lisait à côté de « 38 S »
+  const termes = c.type === 'deplacerCoeur' && F[0] === 0 && F[1] === 0 && F[2] === 0 && F[3] === 0 ? GAIN_INCHANGE : c.type === 'pousser' ? effetPoussee(n, n * vue.cheminsPoussee[P + PP_PRIX] / 1000, F[0], F[1], F[2], F[3]) : effetNomme(F[0], F[1], F[2], F[3]);
   // (décision 190 h) une coupe qui tue laisse une plaie où rien ne naît, chez toi non plus : le joueur neuf l'apprenait quand ses bras s'y arrêtaient
   const plaie = c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ? `\n${PLAIE_DE_COUPE}` : '';
   // (T2b-1b, 5) [Rétracter] : les cellules qui partent, et ce que leur fonte rend au corps (champ 45)
@@ -1527,7 +1532,7 @@ function contactRivale(vue, org, x, y) {
   if (I === undefined || F === undefined) return null;
   if (Number.isInteger(x) && Number.isInteger(y) && dedans(vue, x, y)) {
     const i = y * vue.W + x, c = contactDe(vue, i, travailContact);
-    if (vue.proprio[i] === org && c.ligne >= 0) return { pression: c.pression, tenue: c.tenue };
+    if (vue.proprio[i] === org && c.ligne >= 0) return { pression: c.pression, tenue: c.tenue, ici: true };
   }
   let l = -1, mieux = -Infinity;
   for (let k = 0; k < I.length; k++) {
@@ -1535,7 +1540,7 @@ function contactRivale(vue, org, x, y) {
     const d = F[k * CT_LARGEUR + CT_PRESSION] - F[k * CT_LARGEUR + CT_TENUE];
     if (d > mieux) { mieux = d; l = k; }
   }
-  return l < 0 ? null : { pression: F[l * CT_LARGEUR + CT_PRESSION], tenue: F[l * CT_LARGEUR + CT_TENUE] };
+  return l < 0 ? null : { pression: F[l * CT_LARGEUR + CT_PRESSION], tenue: F[l * CT_LARGEUR + CT_TENUE], ici: false };
 }
 const travailContact = {};
 function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 = false, pause = false, besoins = false, seuilPoussee = 5, attendus = AUCUNE, arrets = AUCUNE, causes: retenus = AUCUNE, gain = null }) {
@@ -1553,6 +1558,10 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
   };
   const avec = (f, decisions) => ({ genre: feuille.genre, vu: [f.vu].flat(), pourquoi: [f.pourquoi, causes].flat(), decision: decisions[0] ?? null, decisions });
   switch (feuille.genre) {
+    case 'forme': {   // (T2b-4, 193 c) une forme que l'écran nomme sans décision à y prendre : ce que c'est (textes/formes.js). Forme d'avant : sa puce se touchait, et rien ne s'ouvrait
+      const r = ligneForme(vue, feuille.numero, feuille.t);
+      return r < 0 ? null : { genre: 'forme', vu: [nomJ2(vue, r)], pourquoi: [phraseForme(feuille.t)], decision: null, decisions: [] };
+    }
     case 'structure': {
       const base = feuilleDe(vue, feuille);
       if (!base) return null;
@@ -1593,7 +1602,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const fond = arret === undefined ? retenus.find(a => a.numero === feuille.numero && (court || a.cause === 'seule' || O[b + OR_SERVIE] === 0)) : undefined, cause = arret ?? fond;
       const sans = cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined);   // (190 b) sans le redire
       if (sans !== null) base.pourquoi = [...base.pourquoi, sans];
-      if (cause !== undefined) base.pourquoi = [(arret !== undefined || court ? phraseArret : phraseAttente)(cause, vue.tic, soucheDe(vue, cause.org)), ...base.pourquoi];
+      if (cause !== undefined) base.pourquoi = [conseilDe(vue, (arret !== undefined || court ? phraseArret : phraseAttente)(cause, vue.tic, soucheDe(vue, cause.org))), ...base.pourquoi];
       // (décision 163 e) ce que la Poussée offerte coûtera à cet instant ; avant, la feuille ne parlait que des 5 S qu'il faut
       // (décision 194 f) et ce que [D'abord] offert ôtera aux autres bras ; déjà donné à celle-ci, il ne ralentit plus personne : il s'ôte
       const lents = feuille.numero !== epinglePremiere(vue) && decisions.some(x => x.nom === 'dabord' && !x.inactif) ? brasRalentis(vue, feuille.numero) : 0;
@@ -2479,6 +2488,17 @@ const essai = { l: 0.5, h: 0.5, x: 0.5, y: 0.5 }, POINTE = { x: 0, y: 0 };
 export function pucesEcran(vue, actives, camera, etiquettes = [], places = []) {
   return pucesEcranDans(vue, actives, camera, [], [], etiquettes, places);
 }
+// (T2b-4, décision 203 b) la boîte `b` couvre-t-elle la marque d'un de tes cœurs, au doigt (44 px) ? Une puce y prenait le toucher du cœur (« Veine en déclin », à 823 × 966)
+const POINT_COEUR = { x: 0, y: 0 }, DOIGT_COEUR = 22, SUR_COEUR = 1e6;
+function surTonCoeur(b, vue, camera) {
+  const C = vue.coeurs; if (C === undefined) return false;
+  for (let r = 0; r < CO_LIGNES; r++) {
+    const k = r * CO_LARGEUR; if (C[k + CO_X] < 0) continue;
+    const q = versEcranDans(camera, 2 * C[k + CO_X] + 1, 2 * C[k + CO_Y] + 1, POINT_COEUR, 0.5);
+    if (Math.min(b.x + b.l, q.x + DOIGT_COEUR) > Math.max(b.x, q.x - DOIGT_COEUR) && Math.min(b.y + b.h, q.y + DOIGT_COEUR) > Math.max(b.y, q.y - DOIGT_COEUR)) return true;
+  }
+  return false;
+}
 function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places) {
   const L = camera.largeurEcran, H = camera.hauteurEcran, fortes = etiquettes.fortes | 0;
   let n = 0;
@@ -2493,14 +2513,15 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
     const l = largeurPuce(a.nom);
     let choisie = -1, moindre = Infinity, sous = false;
     for (let c = 0; c < TOUTES_PLACES.length; c++) {
-      if (c === PLACES_PUCE.length && (choisie >= 0 || !sous)) break;   // les coins : seulement quand un autre nom ou un panneau a pris les quatre places
+      if (c === PLACES_PUCE.length && ((choisie >= 0 && moindre < SUR_COEUR) || !sous)) break;   // les coins : seulement quand un autre nom ou un panneau a pris les quatre places
       const b = boiteA(p, l, TOUTES_PLACES[c], essai);
       // dans l'écran (au-dessus : la règle d'avant, la place d'un toucher et un écart sous le haut)
       if (b.x < 0 || b.x + b.l > L || b.y + b.h > H || (c === 0 ? p.y < PUCE_TOUCHER + ECART : b.y < 0)) continue;
       // (lot U1d, U1-12) jamais sur une étiquette plus forte (menace, objectif, cœur, Azur : les `fortes` premières)
       if (fortes > 0 && coupeFortes(b, etiquettes, fortes)) continue;
       if (coupePanneaux(b, places) || coupePosees(b, liste, n)) { sous = true; continue; }   // (S1-2c2) ni sous un panneau, ni sur un autre nom
-      const r = recouvrement(b, etiquettes, places, liste, n) + (couvrePointe(b, actives, k, camera) ? 1 : 0);
+      const dessus = surTonCoeur(b, vue, camera);   // (203 b) sur ton cœur, en dernier recours
+      const r = recouvrement(b, etiquettes, places, liste, n) + (couvrePointe(b, actives, k, camera) ? 1 : 0) + (dessus ? SUR_COEUR : 0);
       if (r < moindre) { moindre = r; choisie = c; }
       if (r === 0) break;
     }

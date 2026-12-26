@@ -89,7 +89,7 @@ const MUTATIONS = [
   ['E6', 'une partie recommencée garde les dates d\'avant', RA, 'premiere = s.tic < 0 || tic < s.tic', 'premiere = s.tic < 0', temps],
   ['E7', 'un flocon touché en passant se dit tenu', RA, 'if (tic - s.prise[g] >= TROU) s.tenu[g] = tic;', 's.tenu[g] = tic;', temps],
   ['E8', 'une date inconnue se dit quand même', FA, '!s.plusieurs && l.every(g => s.debut[g] >= 0)', '!s.plusieurs', temps],
-  ['E9', 'la même date se dit deux fois', FI, '[...new Set(dates.map(t => (t === 0 ? \'le début\' : duree(t + 1))))]', 'dates.map(t => (t === 0 ? \'le début\' : duree(t + 1)))', temps],
+  ['E9', 'la même date se dit deux fois', FI, '[...new Set(dates.map(t => (t === 0 ? \'le début\' : datee(fin) ? reste(t, fin) : duree(t + 1))))]', 'dates.map(t => (t === 0 ? \'le début\' : datee(fin) ? reste(t, fin) : duree(t + 1)))', temps],
   ['E10', 'son dernier flocon est le premier', FA, 'l.sort((a, b) => s.debut[a] - s.debut[b] || a - b);', 'l.sort((a, b) => s.debut[b] - s.debut[a] || a - b);', temps],
   // F : le geste, un par façon de perdre (194 e)
   ['F1', 'un trait qui l\'affame ne se conseille pas', FI, "if (f.trait) return 'Tranche", "if (false) return 'Tranche", temps],

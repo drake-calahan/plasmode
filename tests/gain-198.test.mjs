@@ -79,7 +79,7 @@ test('198 (c) : dans une vraie partie du Détour où le joueur pousse souvent, l
 test('198 (e) : le seuil de 3 S s\'écrit une seule fois, dans textes/gain.js : une chute a sa cause, et une Morsure sa ligne, à partir de lui, pas en dessous', async () => {
   const { SEUIL_DIT } = await import('../src/interface/textes/gain.js'); assert.equal(SEUIL_DIT, 3);
   const cause = s => suite(pouls(), pouls({ maigre: 1 + s })).ton; assert.equal(cause(SEUIL_DIT), 'perte'); assert.equal(cause(SEUIL_DIT - 1), 'etat');
-  const mordue = s => carte([{ tic: 1 }, { tic: 5999, coups: { fort: [F.GENRES_COUP.morsure, 904, s] } }], { cause: 'finDatee' }).filter(t => /Morsure de/.test(t)).length; assert.equal(mordue(SEUIL_DIT), 1); assert.equal(mordue(SEUIL_DIT - 1), 0);
+  const mordue = s => carte([{ tic: 1 }, { tic: 5999, coups: { fort: [F.GENRES_COUP.morsure, 904, s] } }], { cause: 'finDatee' }).filter(t => /Morsure, quand il restait/.test(t)).length; assert.equal(mordue(SEUIL_DIT), 1); assert.equal(mordue(SEUIL_DIT - 1), 0);
   const dir = new URL('../src/interface/', import.meta.url), lus = f => readFileSync(new URL(f, dir), 'utf8');
   for (const [f, fois] of [['gain.js', 3], ['textes/fins.js', 1]]) { assert.match(lus(f), /import \{[^}]*\bSEUIL_DIT\b[^}]*\} from '\.\/(textes\/)?gain\.js'/, f); assert.equal(lus(f).match(/(>=|<=) -?SEUIL_DIT\b/g).length, fois, f); }   // une chute, d'un pouls à l'autre et en deux pouls, et une hausse (forme d'avant : 2, une chute en deux pouls seulement, décision 199 a) ; une Morsure
   assert.equal(readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.js')).filter(f => /\b(SEUIL_DIT|BAISSE|MORSURE_DITE)\s*=\s*\d/.test(lus(f))).length, 1);

@@ -150,7 +150,7 @@ test('182 (b) et 155 (d) : quand ton bras est déjà à l\'épingle, [Poussée] 
   // (vu en partie jouée, Le détour, graine 1, tic 3 779 : l'écran refusait « ton bras y est déjà » sur un bras coupé que la règle rejoint en quatorze cellules. Ce
   // bras n'est pas marqué dans la trame, SAT_LAMBEAU ne l'est que pour une rivale : l'écran suit le corps depuis le cœur. Forme d'avant : la marque posée à la main)
   const coupe = v => { for (const x of [59, 60]) for (let y = 50; y <= 54; y++) v.proprio[y * W + x] = 0; }; assert.equal(refus(68, 52, {}, coupe), 0, 'ces cellules ne tiennent plus au cœur');
-  const t = net(texteRefus(pousser, R.brasDejaLa)); assert.equal(t, 'Elle n\'y poussera rien : ton bras y est déjà. Vise plus loin.');
+  const t = net(texteRefus(pousser, R.brasDejaLa)); assert.equal(t, 'Elle n\'y poussera rien : ton bras y arrive. Vise plus loin.');   // (T2b-4, décision 199 d) forme d'avant : « ton bras y est déjà », à côté de « Ton corps n'est pas encore à cette épingle »
 });
 
 test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et quoi faire ; une plaie compte son temps, une rivale a son nom', () => {
@@ -168,7 +168,7 @@ test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et qu
     return [t, dit(311, false)];
   }
   const net2 = (raison, detail, texte, suite = texte) => assert.deepEqual(refuse(raison, detail), [texte, suite]);
-  net2(R.brasDejaLa, 0, 'Elle n\'y poussera rien : ton bras y est déjà. Vise plus loin.');
+  net2(R.brasDejaLa, 0, 'Elle n\'y poussera rien : ton bras y arrive. Vise plus loin.');
   net2(R.brasCoupe, 0, 'Elle n\'y poussera rien : ce bras est coupé de ton cœur. Relie-le d\'abord.');
   net2(R.plaieFraiche, 421, 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:12. Attends, ou appelle d\'un autre côté.', 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:11. Attends, ou appelle d\'un autre côté.');
   net2(R.rivaleDevant, 2, 'Elle n\'y poussera rien : Azur lui barre le passage. Mords-la ou coupe-la.');

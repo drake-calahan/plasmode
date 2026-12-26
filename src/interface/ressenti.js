@@ -19,6 +19,7 @@ import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { creerFils } from './fil-coupe.js';
 import { morceauRompu } from './route.js';
+import { conseilDe } from './conseil.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
@@ -114,7 +115,7 @@ export function creerRessenti() {
         if (morceauRompu(vue, a2) < ROMPU_MIN) continue;   // (décision 190 e) une cellule du bord qui tombe ne coupe rien : ni croix, ni phrase, ni silence
         const souche = a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0, reste = souche > 0 && resteAutour(vue, a2);   // (décisions 163 g et 172 c)
         modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3, souche, reste), dit: ligneRupture(a3, souche, reste), t0: t, soi: true });
-        if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3, souche, reste) }); }
+        if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: conseilDe(vue, ligneRupture(a3, souche, reste)) }); }
       } else if ((type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0) {
         const x = a3 % W, y = (a3 - x) / W;
         let c = null;
@@ -172,7 +173,7 @@ export function creerRessenti() {
     if (o === null || modele.trous.some(q => q.x1 === o.x0 && q.y1 === o.y0 && q.x0 === o.x1 && q.y0 === o.y1)) return;
     modele.trous.push({ ...o, texte: trouReste(o.n), dit: ligneTrou(o.n), t0: vue.tic });
     if (modele.trous.length > TROUS_MAX) modele.trous.shift();
-    if (!(vue.tic - (silences.get('trou') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('trou', vue.tic); annonces.push({ cle: 'trou', texte: ligneTrou(o.n) }); }
+    if (!(vue.tic - (silences.get('trou') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('trou', vue.tic); annonces.push({ cle: 'trou', texte: conseilDe(vue, ligneTrou(o.n)) }); }
   }
   // chaque trou, à cette trame : son compte suit ; comblé, il part
   function trous(vue) {
@@ -263,7 +264,7 @@ export function creerRessenti() {
     const la = coeursDe(vue), parti = coeursAvant.find(h => !la.some(c => c.x === h.x && c.y === h.y));
     if (parti === undefined || !la.some(c => c.x === x && c.y === y)) return;
     modele.sauts.push({ x0: parti.x, y0: parti.y, x1: x, y1: y, texte: COEUR_SAUTE, dit: ligneSaut(x - parti.x, y - parti.y), t0: vue.tic });
-    if (!(vue.tic - (silences.get('saut') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('saut', vue.tic); annonces.push({ cle: 'saut', texte: ligneSaut(x - parti.x, y - parti.y) }); }
+    if (!(vue.tic - (silences.get('saut') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('saut', vue.tic); annonces.push({ cle: 'saut', texte: conseilDe(vue, ligneSaut(x - parti.x, y - parti.y)) }); }
   }
   // le relais du cœur : celui de la trame d'avant qui n'est plus là, le plus loin de celui qui prend le relais
   function relais(vue, x, y) {

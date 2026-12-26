@@ -28,6 +28,7 @@ import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee } from './trace-ordres.js';
+import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
@@ -36,6 +37,7 @@ export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
 export const largeurTexte = texte => 8 * [...String(texte)].length + 8;
 
 const POLICE = `600 ${TAILLE_TEXTE}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+const POLICE_NUMERO = POLICE.replace(/^600 /, '700 ');   // (199 d) le numéro d'une épingle, dans sa tête, qui ne grandit pas avec l'écran
 // (lot U1a, U1-3 ; audit § 3.4) l'or de l'objectif : l'anneau et la plaque de son étiquette sur la toile
 const COULEUR_OBJECTIF = '#ffd27a';
 // (lot U1c, U1-10 ; audit § 3.4) le bleu d'Azur : son anneau et la plaque de son étiquette ; le texte sombre dessus
@@ -486,7 +488,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   if (sortie.azur !== null) sortie.azur.muette = muets !== null && muets.has('azur') && !(e.lentille > 0) && !sortie.azur.repere;
   const epingles = (sortie.epingles ??= []), P = vue.epingles;
   // (sprint S1, lot S1-1b, § 3.3 point 1) le disque de Z d'une épingle Tenir du corps : le rayon 6 et une demi-cellule
-  const zones = (sortie.zones ??= []);
+  const zones = (sortie.zones ??= []), numerotees = numerosDe(vue, e) === NUMEROS.epingles;   // (199 d) la tête de chacune porte le numéro des feuilles (numeros.js)
   let nz = 0;
   n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {
@@ -494,7 +496,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (P[b + EP_NUMERO] === VIDE || tetesDe(vue, r, TETES).route) continue;   // (S1-2c1) une Route a ses jalons (trace-ordres.js)
     centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
     const o = objet(R.epingles, epingles, n++);
-    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false;
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false; o.chiffre = numerotees ? CHIFFRES[r + 1] : '';
     if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, P[b + EP_X], P[b + EP_Y])) {
       const z = objet(R.zones, zones, nz++); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
     }
@@ -511,7 +513,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const w = j.attentes[a];
     centreDans(camera, w.x, w.y, p);
     const o = objet(R.epingles, epingles, n++);
-    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true;
+    o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true; o.chiffre = '';
   }
   tronquer(epingles, n);
   // (S1-1d, S1-01) les ordres soumis que la trame ne montre pas encore (etat().attendus de controle.js)
@@ -1493,6 +1495,11 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   function goutteEpingle(x, y) {
     ctx.moveTo(x, y); ctx.arc(x, y - TETE_EPINGLE, RAYON_TETE, GOUTTE_DEBUT, GOUTTE_FIN); ctx.closePath();   // closePath trace le second flanc
   }
+  // (199 d) la même à tête carrée : Tenir, dont le numéro prend la place du carré
+  function carreEpingle(x, y) {
+    const g = x - RAYON_TETE, d = x + RAYON_TETE, h = y - SOMMET_EPINGLE, b = y - TETE_EPINGLE;
+    ctx.moveTo(x, y); ctx.lineTo(g, b); ctx.lineTo(g, h); ctx.lineTo(d, h); ctx.lineTo(d, b); ctx.closePath();
+  }
   function tracerAttendus(attendus) {
     for (let k = 0; k < attendus.length; k++) {
       // (décision 154 d) l'Appel qui part a déjà la forme de son épingle ; « d'abord » entoure la tête, lever la barre
@@ -1610,8 +1617,9 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       const p = s.epingles[k], x = Math.round(p.x) | 0, y = Math.round(p.y) | 0;
       ctx.setLineDash(p.attente ? TIRETS_ATTENTE : PLEIN);
       ctx.lineWidth = p.attente ? 2 : 2.5; ctx.strokeStyle = p.attente ? COULEURS.epingle : COULEURS.epingleBord;
-      ctx.beginPath(); goutteEpingle(x, y); ctx.stroke();
+      ctx.beginPath(); if (p.chiffre !== '' && p.type === 'tenir') carreEpingle(x, y); else goutteEpingle(x, y); ctx.stroke();   // (199 d) numérotée, Tenir garde sa forme : la tête est carrée
       if (!p.attente) { ctx.fillStyle = COULEURS.epingle; ctx.fill(); }
+      if (p.chiffre !== '') { ctx.fillStyle = COULEURS.epingleBord; ctx.font = POLICE_NUMERO; ctx.fillText(p.chiffre, x, y - TETE_EPINGLE); ctx.font = police; continue; }
       // (S1-1b) Tenir : un carré plein au centre, une forme de plus que la couleur (§ 3.5)
       if (!p.attente && p.type === 'tenir') { ctx.fillStyle = COULEURS.epingleBord; ctx.fillRect(x - 3, y - TETE_EPINGLE - 3, 6, 6); }
       else if (!p.attente && p.type !== 'gisement') { ctx.fillStyle = COULEURS.epingleBord; ctx.beginPath(); ctx.arc(x, y - TETE_EPINGLE, 3, 0, 2 * Math.PI); ctx.fill(); }

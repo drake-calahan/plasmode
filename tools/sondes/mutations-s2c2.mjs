@@ -100,7 +100,7 @@ const MUTATIONS = [
   ['V12', 'un nom coupé à demi par un panneau s\'écrit quand même', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePosees(b, liste, n))', captures],
   ['V13', '« Pont » s\'écrit sur « Tronc »', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePanneaux(b, places))', captures],
   ['V14', 'un nom couvre la pointe de son voisin, qui n\'a plus de place', HU, '(couvrePointe(b, actives, k, camera) ? 1 : 0)', '0', captures],
-  ['V15', 'les quatre côtés pris, un nom se tait', HU, 'if (c === PLACES_PUCE.length && (choisie >= 0 || !sous)) break;', 'if (c === PLACES_PUCE.length) break;', captures],
+  ['V15', 'les quatre côtés pris, un nom se tait', HU, 'if (c === PLACES_PUCE.length && ((choisie >= 0 && moindre < SUR_COEUR) || !sous)) break;', 'if (c === PLACES_PUCE.length) break;', captures],
   ['V16', 'les mots de la carte passent sous les puces de la feuille', HU, 'if (etat.feuille && Array.isArray(etat.feuille.puces) && etat.feuille.puces.length > 0) liste.push(d.places.puces);', '', captures],
   ['V17', 'et sous l\'Objectif', HU, 'if (V.objectif.h > 0) liste.push(V.objectif);', '', captures],
   ['V18', 'et sous la Menace', HU, 'if (V.menace.h > 0) liste.push(V.menace);', '', captures],

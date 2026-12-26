@@ -3,6 +3,7 @@
 // n'est écrit sur la carte (194-3).
 import { insecable as I } from './typographie.js';
 import { deSouche, nomSouche } from './acte1.js';
+import { conseilLibre } from './ressenti.js';
 
 const N = '−', signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `${N} ${-n}` : '± 0'), pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const majuscule = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -85,16 +86,17 @@ const FEUILLE = [
   () => ['Un de tes cœurs est mort', 'Son Trésor est tombé au sol.'],
 ];
 /** La même, en tête de la feuille : la phrase entière (`#` : la part, quand elle est dans la phrase), puis ce qu'elle veut dire ou quoi faire ('' : rien à ajouter). */
-export function phraseCause(c) {
+export function phraseCause(c, libres = 1, poses = 0) {
   if (c.hausse) return [I(`${majuscule(article(c.nom))} te nourrit : ${c.part} S de plus`), 'Ton Appel t\'y a mené.'];
   const [quoi, suite] = FEUILLE[c.famille](c);
-  return [I(quoi.includes('#') ? quoi.replace('#', c.part) : `${quoi} : ${c.part} S de moins`), I(suite)];
+  return [I(quoi.includes('#') ? quoi.replace('#', c.part) : `${quoi} : ${c.part} S de moins`), I(conseilLibre(suite, libres, poses))];   // (199 d) sans Appel libre, la suite dit d'où il viendra
 }
 
 // ---------------------------------------------------------------- la feuille
 
 /** (194 a) Où va un gain positif : ce que le corps garde, ce que le Trésor prend (`deux` : ceux des deux cœurs). */
 export function partageGain(gain, tresor, deux = false) {
+  if (gain === 1) return I(tresor <= 0 ? 'Le S gagné reste dans ton corps.' : `Le S gagné va à ${deux ? 'tes deux Trésors' : 'ton Trésor'}.`);   // (203 b) forme d'avant : « Tes 1 S gagnés »
   if (tresor <= 0) return I(`Tes ${gain} S gagnés restent dans ton corps.`);
   if (tresor >= gain) return I(`Tes ${gain} S gagnés vont à ${deux ? 'tes deux Trésors' : 'ton Trésor'}.`);
   return I(`Sur ${gain} S gagnés, ${deux ? 'tes deux Trésors en prennent' : 'ton Trésor en prend'} ${tresor}, ton corps garde le reste.`);

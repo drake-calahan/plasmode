@@ -156,6 +156,8 @@ export const effetNomme = (...termes) => {
   const l = termesNommes(termes);
   return `${l.length > 0 && l[0].depense ? '' : 'effet : '}${l.length > 0 ? l.map(t => t.dit).join(' · ') : 'ton sucre ne change pas'}`;
 };
+/** (T2b-4, décision 197 f) L'effet d'un acte que ton Trésor paie et qui ne change rien au pouls : ton gain, non ton sucre. */
+export const GAIN_INCHANGE = 'effet : ton gain ne change pas';
 // les termes qui bougent, chacun en mots
 const termesNommes = termes => termes.map((x, k) => ({ x: rnd(x), nom: BILAN.termes[k], depense: k === 1 || k === 2 })).filter(t => t.x !== 0)
   .map(t => ({ depense: t.depense, dit: t.depense ? `${t.nom} : ${entier(Math.abs(t.x))} S de ${t.x > 0 ? 'moins' : 'plus'}` : `${t.nom} ${signe(t.x)}` }));

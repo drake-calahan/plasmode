@@ -41,7 +41,7 @@ export function creerCamera({ largeur, hauteur, j2 = false } = {}) {
   if (!Number.isInteger(largeur) || !Number.isInteger(hauteur) || largeur < 1 || hauteur < 1)
     throw new RangeError('caméra : la maille a des dimensions entières, d\'au moins une cellule');
   const camera = { largeur, hauteur, cx: largeur / 2, cy: hauteur / 2, echelle: 0, echelleMin: 0, echelleMax: ECHELLE_MAX,
-    largeurEcran: 0, hauteurEcran: 0, marges: null, cible: null, j2: j2 === true };
+    largeurEcran: 0, hauteurEcran: 0, marges: null, cible: null, avantFeuille: null, j2: j2 === true };
   return redimensionner(camera, 0, 0);
 }
 
@@ -327,5 +327,19 @@ export function garderAuDessus(c, x, y, hauteurFeuille) {
   const depart = c.cible ?? c;
   const ecranY = centreY(c) + (y - depart.cy) * depart.echelle, limite = c.hauteurEcran - hauteurFeuille - JEU_FEUILLE;
   if (ecranY <= limite) return c;
-  return viser(c, { cx: depart.cx, cy: depart.cy + (ecranY - limite) / depart.echelle, echelle: depart.echelle });
+  if (!montee(c)) c.avantFeuille = { cx: depart.cx, cy: depart.cy, echelle: depart.echelle, palier: c.palier };
+  viser(c, { cx: depart.cx, cy: depart.cy + (ecranY - limite) / depart.echelle, echelle: depart.echelle });
+  const ici = c.cible ?? c; Object.assign(c.avantFeuille, { ax: ici.cx, ay: ici.cy, ae: ici.echelle });
+  return c;
+}
+// la vue est-elle encore où la feuille l'a montée ? Un glisser, un zoom ou une autre visée l'ont reprise au joueur
+function montee(c) {
+  const a = c.avantFeuille ?? null, ici = c.cible ?? c;
+  return a !== null && a.palier === c.palier && ici.cx === a.ax && ici.cy === a.ay && ici.echelle === a.ae;
+}
+/** (T2b-4, décision 199 d) La feuille refermée, la vue qu'elle avait montée (garderAuDessus) redescend où elle était, sauf si le joueur l'a bougée entre-temps. */
+export function redescendre(c) {
+  const a = c.avantFeuille ?? null; if (a === null) return c;
+  const rendre = montee(c); c.avantFeuille = null;
+  return rendre ? viser(c, { cx: a.cx, cy: a.cy, echelle: a.echelle }) : c;
 }

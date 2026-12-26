@@ -15,6 +15,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const FR = 'src/interface/front.js', CG = 'src/interface/cote-gagnant.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js', BA = 'src/interface/barre.js', AR = 'src/interface/arret.js', RO = 'src/interface/route.js';
 const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'], coeur = ['tests/coeur-206.test.mjs'];
 const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js', causes = ['tests/causes-208.test.mjs'], rentre = ['tests/poussee-rentre-204.test.mjs'], croixClavier = ['tests/signes-clavier-204.test.mjs'];
+const NU = 'src/interface/numeros.js', DL = 'src/interface/delies.js', FO = 'src/interface/formes.js', TF = 'src/interface/textes/formes.js', CJ = 'src/interface/conseil.js', TO = 'src/interface/trace-ordres.js', LL = 'src/interface/lumiere-lame.js', CM = 'src/interface/camera.js', CT = 'src/interface/controle.js';
+const TA = 'src/interface/textes/acte1.js', TG = 'src/interface/textes/gain.js', TN = 'src/interface/textes/fins.js', CC = 'src/interface/ce-qui-a-compte.js', FA = 'src/interface/fin-azur.js', GA = 'src/interface/gain.js', listes = ['tests/listes-204.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F4', 'un contact sans perte a sa flèche', FR, 'vue.contact[i] > 0 && vue.contact[i] !== CONTACT_SANS_PERTE', 'vue.contact[i] > 0', fleche],
@@ -225,6 +227,44 @@ const MUTATIONS = [
   ['V3', 'la croix passe avant la souris', HU, 'if (!lu && signes !== null && e.croix', 'if (signes !== null && e.croix', croixClavier],
   ['V4', 'la croix ouvre une carte là où aucun signe n\'a de mot', HU, 'if (dite !== null) lu = q;', 'lu = q;', croixClavier],
   ['V5', 'la flèche d\'une rivale a la forme de la tienne', DE, 'if (azur) ctx.lineTo(', 'if (false) ctx.lineTo(', croixClavier],
+  // W : les listes laissées à ce lot (204 e : 192 e, 193 c, 197 f, 199 d, 203 b)
+  ['W1', 'une seule épingle porte un numéro', NU, 'return n > 1 ? NUMEROS.epingles : n === 1', 'return n > 0 ? NUMEROS.epingles : n === 1', listes],
+  ['W2', 'les épingles gardent leurs numéros pendant qu\'on pose une Route', NU, 'if (pointsDe(etat.arme ?? null) !== null || (etat.visee?.depart ?? null) !== null) return NUMEROS.esquisse;\n', '\n', listes],
+  ['W3', 'deux numérotations pendant « Remplacer quelle épingle ? »', NU, 'if ((etat.question ?? null) !== null) return NUMEROS.question;', '', listes],
+  ['W4', 'la tête d\'une épingle ne porte plus son numéro', LE, 'if (p.chiffre !== \'\') { ctx.fillStyle = COULEURS.epingleBord; ctx.font = POLICE_NUMERO; ctx.fillText(p.chiffre, x, y - TETE_EPINGLE); ctx.font = police; continue; }', '', listes],
+  ['W5', 'le numéro d\'une épingle n\'est pas celui des feuilles', LE, 'numerotees ? CHIFFRES[r + 1] : \'\'', 'numerotees ? CHIFFRES[EP_LIGNES - r] : \'\'', listes],
+  ['W6', 'une Route garde tous ses rangs à côté d\'épingles numérotées', TO, 'numeros === NUMEROS.jalons ? CHIFFRES[k] :', 'numeros !== NUMEROS.esquisse ? CHIFFRES[k] :', listes],
+  ['W7', 'le jalon où va la Route ne dit pas le numéro de son épingle', TO, 'numeros === NUMEROS.epingles && k === courant ? CHIFFRES[r + 1] : \'\'', '\'\'', listes],
+  ['W8', 'les jalons qu\'on pose n\'ont plus de rang', TO, 'numeros === NUMEROS.esquisse ? CHIFFRES[n + 1] : \'\'', '\'\'', listes],
+  ['W9', 'numérotée, Tenir perd sa forme', LE, 'if (p.chiffre !== \'\' && p.type === \'tenir\') carreEpingle(x, y); else', '', listes],
+  ['W10', '« Au contact » ailleurs qu\'au contact', HU, 'tenue: F[l * CT_LARGEUR + CT_TENUE], ici: false }', 'tenue: F[l * CT_LARGEUR + CT_TENUE], ici: true }', listes],
+  ['W11', 'une force négative écrite telle quelle', TA, 'return f < 0 ? `${ou} : elle pousse plus fort que toi. Mords un bras plus fin.` : `', 'return `', listes],
+  ['W12', 'la zone de la Lame ne se voit plus sur le sol', LL, '0.13)\'', '0.07)\'', listes],
+  ['W13', 'la puce d\'une forme n\'ouvre rien', CT, ' ?? trouver({ genre: \'forme\', numero: k, t })', '', listes],
+  ['W14', 'la feuille d\'une forme lui survit', CT, 'feuille.genre === \'forme\' && ligneForme(v, feuille.numero, feuille.t) < 0', 'false', listes],
+  ['W15', 'un Isthme n\'a pas sa phrase', TF, '  [T.isthme]: \'Le passage étroit entre deux grandes parts de ton corps.\',\n', '', listes],
+  ['W16', 'une miette se compte comme un corps délié', DL, 'if (fin >= ROMPU_MIN) n++;', 'n++;', listes],
+  ['W17', 'le trajet du cœur, payé au Trésor, dit « ton sucre »', HU, 'c.type === \'deplacerCoeur\' && F[0] === 0', 'c.type === \'jamais\' && F[0] === 0', listes],
+  ['W18', 'sans Appel libre, « Pose un Appel » reste', CJ, 'texte === null || vue.jetons[JE_LIBRES] > 0', 'true', listes],
+  ['W19', 'une épingle à lever, et l\'écran dit d\'attendre', TR, 'poses > 0 ? \'Lève une épingle, puis pose son Appel \' : \'Ton Appel revient, pose-le \'', '\'Ton Appel revient, pose-le \'', listes],
+  ['W20', 'la feuille d\'une épingle garde le conseil impossible', HU, 'base.pourquoi = [conseilDe(vue, (', 'base.pourquoi = [((_, t) => t)(vue, (', listes],
+  ['W21', 'le carnet garde le conseil impossible', RE, 'texte: conseilDe(vue, ligneRupture(a3, souche, reste))', 'texte: ligneRupture(a3, souche, reste)', listes],
+  ['W22', 'la feuille du gain garde le conseil impossible', TG, 'I(conseilLibre(suite, libres, poses))', 'I(suite)', listes],
+  ['W23', 'la feuille du gain ne sait pas s\'il reste un Appel', GA, 'phraseCause(modele.cause, vue.jetons[JE_LIBRES], nombreEpingles(vue))', 'phraseCause(modele.cause)', listes],
+  ['W24', 'sous la souris, le conseil impossible reste', SI, '(vue === null ? null : conseilDe(vue, dite(x, y)))', '(vue === null ? null : dite(x, y))', listes],
+  ['W25', '« ton bras y est déjà » deux cases avant', TR, 'mot: () => \'ton bras y arrive\'', 'mot: () => \'ton bras y est déjà\'', listes],
+  ['W26', 'la carte de fin date par le temps écoulé', TN, 'const datee = fin => fin >= 0', 'const datee = fin => false', listes],
+  ['W27', 'le suivi ne lit pas la fin du lieu', CC, 's.fin = vue.objectif !== undefined ? vue.objectif[OB_FIN] : -1;', '', listes],
+  ['W28', 'la fin d\'Azur ne porte pas la fin du lieu', FA, 'fin: vue.objectif[OB_FIN], n:', 'fin: -1, n:', listes],
+  ['W29', 'la vue reste montée', CM, 'return rendre ? viser(c, { cx: a.cx, cy: a.cy, echelle: a.echelle }) : c;', 'return c;', listes],
+  ['W30', 'la vue redescend même si tu l\'as bougée', CM, 'const rendre = montee(c);', 'const rendre = true;', listes],
+  ['W31', 'une seconde feuille oublie la place d\'avant la première', CM, 'if (!montee(c)) c.avantFeuille = {', 'c.avantFeuille = {', listes],
+  ['W32', 'au contrôle, fermer une feuille ne rend pas la vue', CT, 'if (camera.avantFeuille && feuille === null &&', 'if (false && feuille === null &&', listes],
+  ['W37', 'la vue redescend sous un geste en cours', CT, ' && machine.etat() === \'repos\') redescendre(camera);', ') redescendre(camera);', listes],
+  ['W33', 'la vue redescend sous une feuille ouverte', CT, 'if (camera.avantFeuille && feuille === null &&', 'if (camera.avantFeuille &&', listes],
+  ['W34', '« Tes 1 S gagnés »', TG, 'if (gain === 1) return', 'if (gain === -1) return', listes],
+  ['W35', 'le nom d\'une forme prend le doigt du cœur', HU, '(dessus ? SUR_COEUR : 0)', '0', listes],
+  ['W36', 'les coins ne servent pas à laisser le cœur', HU, '((choisie >= 0 && moindre < SUR_COEUR) || !sous)', '(choisie >= 0 || !sous)', listes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

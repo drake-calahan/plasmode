@@ -63,7 +63,7 @@ const COMPTE = 'Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus
 test('159 (b) : le temps écoulé, la carte dit jusqu\'où tu es allé : jamais, k s sur 6 par le siège ou par la pression', () => {
   const l = trames => { const c = carte('finDatee', trames); assert.equal(c.titre, 'Temps écoulé'); assert.deepEqual(c.lignes.slice(1), / il en faut \d/.test(c.lignes[0]) ? [] : [POUR_GAGNER]); return c.lignes[0]; };
   assert.equal(l([{ k: 0, siege: false }, { k: 0, siege: false }]), JAMAIS);
-  assert.equal(l([{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 0, siege: false }, { k: 2 }, { k: 0, siege: false }]), `Azur n'a été privée de flocons que 4 s : il en faut 6 de suite.${REPAS.replace('flocon.', 'flocon, depuis 0:06.')}`, 'la plus longue suite, pas la dernière');
+  assert.equal(l([{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 0, siege: false }, { k: 2 }, { k: 0, siege: false }]), `Azur n'a été privée de flocons que 4 s : il en faut 6 de suite.${REPAS.replace('flocon.', 'flocon, depuis qu\'il restait 9:54.')}`, 'la plus longue suite, pas la dernière');   // (T2b-4, décision 199 d) au temps qui restait ; forme d'avant : « depuis 0:06 »
   assert.equal(l([{ k: 1, siege: false }, { k: 2, siege: false }, { k: 0, siege: false }]), `Tu as pressé le cœur d'Azur 2 s : il en faut 6 de suite.${REPAS}`);
   assert.match(l([{ k: 4, pas: 8 }, { k: 0, pas: 8 }]), /il en faut 8 de suite/, 'le nombre vient de la règle'); assert.match(l([{ k: 4, pas: 8 }]), /depuis 4 s : il en faut 8\./, 'et quand il court encore');
 });

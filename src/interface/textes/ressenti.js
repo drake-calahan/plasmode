@@ -273,6 +273,12 @@ export function motArretPasse({ cause, org = 0, rang = 0, reste = false, route =
     default: return `${route ? 'elle' : 'il'} attendait du sucre`;
   }
 }
+const POSE = 'Pose un Appel ';
+/**
+ * (T2b-4, décision 199 d) Le conseil `texte`, qu'il te reste `libres` Appels et que `poses` épingles sont posées : sans Appel libre, « Pose un Appel » ne se peut pas, et la phrase dit
+ * d'abord d'où il viendra. (conseil.js la passe à qui l'écrit.)
+ */
+export const conseilLibre = (texte, libres, poses) => (libres > 0 || !texte.includes(POSE) ? texte : texte.replace(POSE, poses > 0 ? 'Lève une épingle, puis pose son Appel ' : 'Ton Appel revient, pose-le '));
 /** Ce que la feuille de l'épingle dit d'y faire. */
 const REMEDES_ARRET = Object.freeze({
   coupe: 'Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.',
@@ -297,7 +303,7 @@ export const phraseAttente = (cause, tic, souche, temps = duree) => (cause.cause
  * la plaie se referme, ou la souche de la rivale. Forme d'avant, à l'aperçu d'une Poussée qui partait quand même : « Elle n'y poussera rien » d'une plaie, « sans doute rien » du reste.
  */
 const CHEMIN_BOUCHE = Object.freeze({
-  [R.brasDejaLa]: { mot: () => 'ton bras y est déjà', remede: 'Vise plus loin.' },
+  [R.brasDejaLa]: { mot: () => 'ton bras y arrive', remede: 'Vise plus loin.' },   // (T2b-4, 199 d) deux cases avant, la règle refuse déjà ; forme d'avant : « ton bras y est déjà », à côté de « Ton corps n'est pas encore à cette épingle » sous [Tenir]
   [R.brasCoupe]: { cause: 'coupe', remede: 'Relie-le d\'abord.' },
   [R.plaieFraiche]: { cause: 'plaie', remede: 'Attends, ou appelle d\'un autre côté.' },
   [R.rivaleDevant]: { cause: 'rivale', remede: 'Mords-la ou coupe-la.' },

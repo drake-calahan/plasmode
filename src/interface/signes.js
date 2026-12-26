@@ -18,6 +18,7 @@ import { insecable } from './textes/typographie.js';
 import { phraseCombat, frontCalme, COMBAT_FINI, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
 import { phraseReste } from './textes/ressenti.js';
 import { DERNIERES } from './ressenti.js';
+import { conseilDe } from './conseil.js';
 import { SIGNES_DITS } from './premieres.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
@@ -453,8 +454,8 @@ export function creerSignes() {
     for (let g = 0; g < 2; g++) { const L = g === 0 ? modele.trous : modele.sauts; for (let k = L.length - 1; k >= 0; k--) { const o = L[k]; if (o.dit && jusqua(x, y, o.x0, o.y0, o.x1, o.y1) <= 10 * e) return o.dit; } }
     return null;
   }
-  function phraseSous(x, y) {
-    if (vue === null) return null;
+  const phraseSous = (x, y) => (vue === null ? null : conseilDe(vue, dite(x, y)));   // (199 d) sans Appel libre, « Pose un Appel » dit d'abord d'où il viendra
+  function dite(x, y) {
     for (let k = pose.length - 1; k >= 0; k--) if (dans(pose[k], x, y)) return phraseDe(pose[k]);
     const neuf = arrive(x, y); if (neuf !== null) return neuf;
     // ce qu'un signe nomme dit la même chose, montré ou non ; de même une épingle, de sa pointe à sa tête
@@ -467,7 +468,7 @@ export function creerSignes() {
   return {
     poser, tracer, phraseSous, pose, front: front.modele, premiers,
     /** Ce que dit un signe de `premiers` : la phrase de la souris. */
-    phraseDuSigne: o => (o === coupee ? epingle(o.service) : phraseDe(o)),
+    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingle(o.service) : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur). */
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); },
     /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */

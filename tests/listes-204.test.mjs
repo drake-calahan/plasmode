@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { scene } from '../src/interface/lentilles.js';
+import { scene, creerLentilles } from '../src/interface/lentilles.js';
 import { feuilleDe, pucesEcran, texteFantome, modeleHud, disposition } from '../src/interface/hud.js';
 import { COULEURS_LUMIERE } from '../src/interface/lumiere-lame.js';
 import * as CAM from '../src/interface/camera.js';
@@ -14,7 +14,9 @@ import { ligneForce } from '../src/interface/textes/acte1.js';
 import { partageGain, phraseCause } from '../src/interface/textes/gain.js';
 import * as TR from '../src/interface/textes/ressenti.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
-import { CORPS, AZUR, lire, cameraDe, toileQuiNote } from './aides/signes-206.mjs';
+import { CORPS, AZUR, lire, cameraDe, pageDe, toileQuiNote } from './aides/signes-206.mjs';
+import { jouer, pouls, corpsSur, GISEMENTS } from './aides/gain-194.mjs';
+import { carte } from './aides/carte-194.mjs';
 
 const { creerCamera, redimensionner, poserBoite, garderAuDessus, animer, versEcran, viser } = CAM, { COMMANDES: CO, RAISONS: RA } = F;
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), L = 104, { TYPES_EPINGLE: TE, TYPES_STRUCTURE: TS } = F;
@@ -33,6 +35,15 @@ test('199 d : dès deux épingles, la tête de chacune porte le numéro que dise
   // celui des feuilles et de l'épingle « d'abord » : le rang dans la trame
   const v = vueDe(EPINGLES), f = feuilleDe(lire([], { epingles: EPINGLES, s1: { ordres: [ordre({ dabord: 1 }), ordre({ servie: 0 })] } }), { genre: 'epingle', numero: 7, x: 30, y: 60 }, { notions: ['appel'] });
   assert.ok(f.pourquoi.some(l => net(l).includes('l\'épingle 2 : l\'épingle 1 passe d\'abord')), f.pourquoi.join(' | ')); assert.equal(v.epingles[F.EP_LARGEUR + F.EP_NUMERO], 7);
+});
+test('199 d : la toile écrit le numéro dans la tête de chaque épingle, et Tenir y garde sa forme, une tête carrée ; une seule épingle garde son point', () => {
+  const trace = epingles => {
+    const v = lire([], { epingles }), { c, N } = toileQuiNote(), ctx = new Proxy(c, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? t => ({ width: 8 * t.length }) : () => {}), set: (o, k, x) => { o[k] = x; return true; } });
+    creerLentilles({ toile: { getContext: () => ctx, width: 1400, height: 966 }, densite: () => 1 }).dessiner(v, {}, cameraDe(v), { largeur: 1400, hauteur: 966, u1: true });
+    return { chiffres: N.mots.filter(t => /^\d$/.test(t)), carrees: N.formes.filter(f => f.points.length === 5).length };
+  };
+  assert.deepEqual(trace(EPINGLES), { chiffres: ['1', '2'], carrees: 0 }); assert.deepEqual(trace([EPINGLES[0], { ...EPINGLES[1], type: TE.tenir }]), { chiffres: ['1', '2'], carrees: 1 });
+  assert.deepEqual(trace([{ ...EPINGLES[1], type: TE.tenir }]), { chiffres: [], carrees: 0 });
 });
 test('199 d : une Route posée compte ses jalons tant qu\'elle est seule ; à côté d\'autres épingles, le jalon où elle va porte son numéro d\'épingle, et les autres se taisent', () => {
   assert.deepEqual(chiffres(vueDe([trois[2]])).route, ['1', '2', '3']);
@@ -97,6 +108,11 @@ test('199 d : sans Appel libre, l\'écran ne dit plus « Pose un Appel » ; il d
   const rompu = libres => { const r = creerRessenti(), corps = CORPS.filter(([x, y]) => x !== 58 || y !== 52), o = { corps, jetons: { libres }, epingles: libres > 0 ? [] : EPINGLES }; r.trame(lire([], { ...o, tic: 300 })); r.trame(lire([], { ...o, tic: 301, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 58, a3: 1 }] })); return r.annonces().map(a => net(a.texte)).join(' | '); };
   assert.match(rompu(1), /Pose un Appel dessus/); assert.match(rompu(0), /Lève une épingle, puis pose son Appel dessus/);
   const vide = { famille: 0, etat: 0, nom: 'riche', part: 9, lieu: null }; assert.match(net(phraseCause(vide, 1, 2).join(' ')), /Pose un Appel sur un autre flocon/); assert.match(net(phraseCause(vide, 0, 2).join(' ')), /Lève une épingle, puis pose son Appel sur un autre flocon/);
+  const gain = libres => { const plein = { flocons: { 0: 14, 1: 9 }, corps: corpsSur([1]), jetons: { libres }, epingles: EPINGLES }; return jouer([pouls(plein), pouls(plein), pouls(plein), pouls({ ...plein, flocons: { 0: 14 }, gisements: GISEMENTS.map(g => (g.numero === 1 ? { ...g, reste: 0 } : { ...g })) })]).at(-1).vu.join(' | '); };
+  assert.match(gain(1), /Pose un Appel sur un autre flocon/); assert.match(gain(0), /Lève une épingle, puis pose son Appel sur un autre flocon/); assert.doesNotMatch(gain(0), /Pose un Appel/);
+  // à la souris, sur la tête d'une épingle dont le bras est coupé
+  const souris = libres => { const v = lire([], { epingles: EPINGLES, jetons: { libres } }), q = pageDe(v, { modele: m => { m.services.push({ numero: 4, rang: 1, x0: 57, y0: 30, x1: 60, y1: 30, etat: 'plein', texte: null, dans: null, type: TE.gisement, garde: null, mot: null, mots: null, route: false }); m.arrets.push({ numero: 4, cause: 'coupe', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } }); return net(q.au(60, 30)); };
+  assert.match(souris(1), /Pose un Appel dessus/); assert.match(souris(0), /Lève une épingle, puis pose son Appel dessus/);
 });
 test('199 d : [Tenir] et [Poussée] ne se contredisent plus sur la même feuille : ton bras arrive, il n\'y est pas encore', () => {
   const tenir = TR.texteRefus(CO.remplacer, RA.ordreInvalide), poussee = TR.texteRefus(CO.pousser, RA.brasDejaLa);
@@ -109,6 +125,12 @@ test('199 d : la carte de fin date tes coups par le temps qui restait, celui que
   const date = suivi(9000), sans = suivi(-1);
   assert.equal(net(ligneCompte(date)), 'Ce qui a compté : ta coupe, quand il restait 10:00 (− 12 S pour Azur).'); assert.equal(net(ligneCompte(sans)), 'Ce qui a compté : ta coupe de 5:00 (− 12 S pour Azur).');
   assert.match(net(ligneCoupes(date)), /Une seule lui a ôté de quoi manger, quand il restait 11:00 \(− 30 S\)\./); assert.match(net(ligneCoupes(sans)), /, à 4:00 \(− 30 S\)\./);
+});
+
+test('199 d : ce qui a manqué se date comme l\'écran aussi : les flocons d\'Azur, et le dernier que tu tenais', () => {
+  // la fin datée du lieu est au tic 6 000 : la page lit la trame, la carte écrit ce que le compteur montrait (toutes les formes : tests/temps-194.test.mjs, tests/verite-194.test.mjs)
+  const dit = fin => net(carte([{ tic: 1, flocons: 1 }, { tic: 2000, flocons: 5 }, { tic: 2100, flocons: 4 }, { tic: 5999, flocons: 4 }].map(t => ({ ...t, objectif: { id: F.OBJECTIFS.rivale, fin } })), { cause: 'finDatee' })[0]);
+  assert.match(dit(6000), /^Azur mangeait encore sur un flocon, depuis qu'il restait 6:40\./); assert.match(dit(-1), /^Azur mangeait encore sur un flocon, depuis 3:20\./);
 });
 
 // ---------------------------------------------------------------- 199 (d) : la vue redescend
@@ -124,7 +146,10 @@ test('199 d : la vue, montée pour une feuille, redescend quand elle se ferme ; 
 test('199 d : au contrôle, fermer la feuille d\'une épingle du bas rend la vue', () => {
   const v = lire([], { epingles: [{ numero: 4, x: 60, y: 98, t0: 100 }], s1: { ordres: [ordre()] } }), camera = cameraDe(v, 823, 707), k = creerControle({ camera, soumettre: () => true, notions: ['appel'] });
   k.trame(v); const y0 = camera.cy, p = versEcran(camera, 60.5, 98.5); for (const [phase, t] of [['bas', 1000], ['haut', 1050]]) { k.gestes.pointeur({ phase, id: 1, x: p.x, y: p.y, t, genre: 'souris', bouton: 0 }); k.image(t, 0.05); } assert.equal(k.etat().feuille?.genre, 'epingle'); for (let i = 0; i < 40; i++) k.image(1100 + 50 * i, 0.05); finir(camera); assert.ok(camera.cy > y0 + 1);
-  k.bouton('fermer'); assert.equal(k.etat().feuille, null); for (let i = 40; i < 80; i++) k.image(1100 + 50 * i, 0.05); finir(camera); assert.ok(Math.abs(camera.cy - y0) < 1e-6, `${camera.cy} contre ${y0}`);
+  const haut = camera.cy; assert.ok(haut > y0 + 1);
+  // un geste en cours : la vue attend qu'il finisse
+  k.gestes.pointeur({ phase: 'bas', id: 2, x: 300, y: 200, t: 3150, genre: 'souris', bouton: 1 }); k.bouton('fermer'); assert.equal(k.etat().feuille, null); for (let i = 41; i < 60; i++) k.image(1100 + 50 * i, 0.05); assert.equal(camera.cy, haut);
+  k.gestes.pointeur({ phase: 'haut', id: 2, x: 300, y: 200, t: 4150, genre: 'souris', bouton: 1 }); for (let i = 61; i < 100; i++) k.image(1100 + 50 * i, 0.05); finir(camera); assert.ok(Math.abs(camera.cy - y0) < 1e-6, `${camera.cy} contre ${y0}`);
 });
 
 // ---------------------------------------------------------------- 203 (b)
@@ -136,4 +161,7 @@ test('203 b : le nom d\'une forme ne se pose pas sur ton cœur, dont il prenait 
   const sur = b => Math.min(b.x + b.l, h.x + 22) - Math.max(b.x, h.x - 22) > 0 && Math.min(b.y + b.h, h.y + 22) - Math.max(b.y, h.y - 22) > 0;
   const p = versEcran(camera, 52.5, 50.5), dessus = [{ x: p.x, y: p.y - 60, l: 400, h: 60 }];   // une étiquette au-dessus
   const [q] = pucesEcran(v, actives, camera, dessus, []); assert.ok(q !== undefined); assert.ok(!sur(q.boite), `${q.place} ${JSON.stringify(q.boite)}`);
+  // le cœur au-dessus à gauche, un panneau à droite et dessous : le coin libre
+  const pres = versEcran(camera, 55.5, 55.5), LOIN = Array.from({ length: 10 }, () => ({ x: -900, y: -900, l: 1, h: 1 })), panneau = { x: pres.x - 80, y: pres.y - 4, l: 400, h: 200 };
+  const [w] = pucesEcran(v, [{ ...actives[0], x: 55, y: 55 }], camera, [], [...LOIN, panneau]); assert.equal(w.place, 'dessus-droite'); assert.ok(!sur(w.boite));
 });

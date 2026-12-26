@@ -47,7 +47,7 @@ const MUTATIONS = [
   ['C6', 'l\'état dans la couleur d\'un refus', EJ, "COULEUR_ETAT = '#f1ead6'", "COULEUR_ETAT = '#f0c0a8'", ecran],
   ['C7', 'l\'Éveil en portrait sans ligne d\'état', EJ, 'refusPortrait = disposee.portrait === true;', '', ecran],
   ['C8', 'la ligne d\'état élargit le panneau Économie sous la bulle', HU, '.hud .economie .corps { margin-top: 4px; max-width: calc(186px', '.hud .economie .corps { margin-top: 4px; max-width: calc(260px', ecran],
-  ['D1', 'l\'Appel redessiné en disque sur sa cible', LE, 'ctx.beginPath(); goutteEpingle(x, y); ctx.stroke();', 'ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();', ecran],
+  ['D1', 'l\'Appel redessiné en disque sur sa cible', LE, 'else goutteEpingle(x, y); ctx.stroke();', 'else ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();', ecran],
   ['D2', 'l\'Appel en attente en disque sur sa cible', LE, "else if (a.genre === 'appel') goutteEpingle(x, bas);", "else if (a.genre === 'appel') ctx.arc(x, bas, 9, 0, 2 * Math.PI);", ecran],
   ['D3', 'la tête d\'une épingle ne se touche pas', SE, 'tete = Math.min(tete, Math.max(0,', 'tete = Math.min(Infinity, Infinity + Math.max(0,', ecran],   // (S1-2c1 : la plus proche des jalons d'une Route)
   ['E1', 'une Morsure sans effet ne s\'use pas', IN, 'return monde.tic - t.vu >= usure && !suspendue(org, t.n);', 'return false;', obeit],

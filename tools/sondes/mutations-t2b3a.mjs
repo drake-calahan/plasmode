@@ -144,7 +144,7 @@ const MUTATIONS = [
   ['G8', 'une hausse reste comme une chute', GA, '(dit.cause.hausse || a.s > dit.s ||', '(a.s > dit.s ||', dits],
   ['G9', 'une cause qui s\'alourdit repart pour deux pouls', GA, 'if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); ', '', dits],
   // H : la feuille (194 a et c)
-  ['H1', 'elle ne s\'ouvre pas sur la cause', GA, "    if (modele.cause !== null) vu.push(...phraseCause(modele.cause).filter(t => t !== ''));\n", '', dits],
+  ['H1', 'elle ne s\'ouvre pas sur la cause', GA, "    if (modele.cause !== null) vu.push(...phraseCause(modele.cause, vue.jetons[JE_LIBRES], nombreEpingles(vue)).filter(t => t !== ''));\n", '', dits],
   ['H2', 'elle tait où en est le corps', GA, "    if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);\n", '', reunion],
   ['H3', 'un Trésor qui baisse : « tes S restent dans ton corps »', GA, ' && dT > -TRESOR_BOUGE) vu', ') vu', dits],
   ['H4', 'elle tait pourquoi le Trésor ne se remplit pas', GA, '    if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);\n', '', dits],
@@ -320,7 +320,7 @@ const MUTATIONS = [
   ['P85', 'écrit « Ton corps y est allé. »', TG, '\'Ton Appel t\\\'y a mené.\'', '\'Ton corps y est allé.\'', dits],
   ['P86', 'écrit « quoi : c.part S »', TG, '`${quoi} : ${c.part} S de moins`', '`${quoi} : ${c.part} S`', dits],
   ['P87', 'écrit « S gagnés vont à ton corps et à ton Trésor. »', TG, 'S gagnés restent dans ton corps.`', 'S gagnés vont à ton corps et à ton Trésor.`', dits],
-  ['P88', 'écrit « ton Trésor : ton Trésor . »', TG, '\'tes deux Trésors\' : \'ton Trésor\'}.`', '\'ton Trésor\' : \'ton Trésor\'}.`', dits],
+  ['P88', 'écrit « ton Trésor : ton Trésor . »', TG, 'vont à ${deux ? \'tes deux Trésors\' : \'ton Trésor\'}.`', 'vont à ${deux ? \'ton Trésor\' : \'ton Trésor\'}.`', dits],
   ['P89', 'écrit « ton Trésor en prend : ton Trésor en prend »', TG, '\'tes deux Trésors en prennent\' : \'ton Trésor en prend\'', '\'ton Trésor en prend\' : \'ton Trésor en prend\'', dits],
   ['P90', 'écrit « tresor > 1e9 »', TG, 'tresor >= gain', 'tresor > 1e9', dits],
   ['P91', 'écrit « Rien n arrive à ton Trésor. »', TG, '\'Rien n\\\'arrive à ton Trésor : ton corps boit le sucre avant ton cœur.\'', '\'Rien n\\\'arrive à ton Trésor.\'', dits],

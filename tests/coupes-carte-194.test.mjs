@@ -17,14 +17,14 @@ const desCoupes = coups => { const l = gagnee(coups); assert.equal(l[0], VOIE); 
 
 test('194 (d) b : la coupe qui a pris ses derniers S est « ce qui a compté » ; la plus forte, quand ce n\'est pas elle, se dit sans l\'être', () => {
   const l = gagnee({ coupes: 3, tuees: 11, utiles: 2, dernier: [COUPE, 2990, 98], fort: [COUPE, 1372, 507] });
-  assert.equal(l[1], 'Ce qui a compté : ta coupe de 4:59 (− 98 S pour Azur).');
-  assert.equal(l[2], 'Tes 3 coupes ont tué 11 cellules d\'Azur. 2 lui ont ôté de quoi manger, la plus forte à 2:17 (− 507 S).');
+  assert.equal(l[1], 'Ce qui a compté : ta coupe, quand il restait 5:01 (− 98 S pour Azur).');
+  assert.equal(l[2], 'Tes 3 coupes ont tué 11 cellules d\'Azur. 2 lui ont ôté de quoi manger, la plus forte quand il restait 7:42 (− 507 S).');
   // forme d'avant (194 d, 167 b ; 163 j) : « Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur). »
   const f = gagnee({ coupes: 3, tuees: 11, utiles: 2, fort: [COUPE, 1372, 507] });
-  assert.deepEqual(f, [VOIE, SANS, 'Tes 3 coupes ont tué 11 cellules d\'Azur. 2 lui ont ôté de quoi manger, la plus forte à 2:17 (− 507 S).']);
+  assert.deepEqual(f, [VOIE, SANS, 'Tes 3 coupes ont tué 11 cellules d\'Azur. 2 lui ont ôté de quoi manger, la plus forte quand il restait 7:42 (− 507 S).']);
   // une Morsure aussi
-  assert.equal(gagnee({ dernier: [MORSURE, 2990, 98], fort: [MORSURE, 2990, 98] })[1], 'Ce qui a compté : ta Morsure de 4:59 (− 98 S pour Azur).');
-  assert.deepEqual(gagnee({ fort: [MORSURE, 904, 319] }), [VOIE, SANS, 'Ta Morsure de 1:30 lui a ôté de quoi manger (− 319 S).']);
+  assert.equal(gagnee({ dernier: [MORSURE, 2990, 98], fort: [MORSURE, 2990, 98] })[1], 'Ce qui a compté : ta Morsure, quand il restait 5:01 (− 98 S pour Azur).');
+  assert.deepEqual(gagnee({ fort: [MORSURE, 904, 319] }), [VOIE, SANS, 'Ta Morsure, quand il restait 8:29, lui a ôté de quoi manger (− 319 S).']);
 });
 
 // Rejouée à la sonde de vérité (tools/sondes/verite-194.mjs), une merci se mène parfois au bout par un pas de pression et cinq de faim (vivres, graine 245) : « Azur est restée 6 s
@@ -36,9 +36,9 @@ test('194, point 4 : sa merci menée au bout par la faim et par la pression dit 
   const pas = faims => faims.flatMap((f, k) => { const t = 2941 + 10 * k, n = faims.slice(0, k + 1).reduce((a, b) => a + b, 0); return [{ tic: t - 1, reste: 2, flocons: 1, merci: [k, 0, n - f], coups }, { tic: t, reste: 0, flocons: 0, merci: [k + 1, F.VO_ASSIEGEE, n], coups }]; });
   const MELEE = c => `Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l'as ${c}.`, PRESSEE = 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.';
   // (refondu, décision 195 b : à moins de 3 S, la Morsure dite est celle qui a pris ses derniers S, à 4:55. Forme d'avant : la plus forte, « Ta Morsure de 4:54 … (− 2 S). »)
-  assert.deepEqual(carte(pas([1, 0, 0, 0, 1, 1])), [MELEE('épargnée'), 'Ta Morsure de 4:55 lui a ôté de quoi manger (− 2 S).']);
+  assert.deepEqual(carte(pas([1, 0, 0, 0, 1, 1])), [MELEE('épargnée'), 'Ta Morsure, quand il restait 5:04, lui a ôté de quoi manger (− 2 S).']);
   assert.equal(carte(pas([0, 1, 1, 1, 1, 1]), { choix: 'devoree' })[0], MELEE('dévorée')); assert.equal(carte(pas([1, 1, 1, 1, 1, 0]))[0], MELEE('épargnée'));
-  assert.deepEqual(carte(pas([1, 1, 1, 1, 1, 1])).slice(0, 2), [VOIE, 'Ce qui a compté : ta Morsure de 4:55 (− 2 S pour Azur).']);
+  assert.deepEqual(carte(pas([1, 1, 1, 1, 1, 1])).slice(0, 2), [VOIE, 'Ce qui a compté : ta Morsure, quand il restait 5:04 (− 2 S pour Azur).']);
   assert.equal(carte(pas([0, 0, 0, 0, 0, 0]))[0], PRESSEE);
   // une page qui n'a vu que la dernière trame en sait autant
   assert.equal(carte(pas([0, 1, 1, 1, 1, 1]).slice(-1))[0], MELEE('épargnée')); assert.equal(carte(pas([1, 1, 1, 1, 1, 1]).slice(-1))[0], VOIE);
@@ -54,9 +54,9 @@ test('172 (d) : la carte dit ce que tes coupes ont tué, et si elles lui ont ôt
   assert.equal(desCoupes({ coupes: 2 }), 'Tes 2 coupes n\'ont tué aucune cellule d\'Azur.');
   assert.equal(desCoupes({ coupes: 1, tuees: 1 }), 'Ta coupe a tué 1 cellule d\'Azur, sans rien lui ôter à manger.');
   assert.equal(desCoupes({ coupes: 4, tuees: 12 }), 'Tes 4 coupes ont tué 12 cellules d\'Azur, sans rien lui ôter à manger.');
-  assert.equal(desCoupes({ coupes: 1, tuees: 5, utiles: 1, fort: [COUPE, 2280, 271] }), 'Ta coupe de 3:48 a tué 5 cellules d\'Azur et lui a ôté de quoi manger (− 271 S).');
-  assert.equal(desCoupes({ coupes: 4, tuees: 12, utiles: 1, fort: [COUPE, 2280, 271] }), 'Tes 4 coupes ont tué 12 cellules d\'Azur. Une seule lui a ôté de quoi manger, à 3:48 (− 271 S).');
-  assert.equal(desCoupes({ coupes: 2, tuees: 12, utiles: 2, fort: [COUPE, 2280, 271] }), 'Tes 2 coupes ont tué 12 cellules d\'Azur. Toutes lui ont ôté de quoi manger, la plus forte à 3:48 (− 271 S).');
+  assert.equal(desCoupes({ coupes: 1, tuees: 5, utiles: 1, fort: [COUPE, 2280, 271] }), 'Ta coupe, quand il restait 6:12, a tué 5 cellules d\'Azur et lui a ôté de quoi manger (− 271 S).');
+  assert.equal(desCoupes({ coupes: 4, tuees: 12, utiles: 1, fort: [COUPE, 2280, 271] }), 'Tes 4 coupes ont tué 12 cellules d\'Azur. Une seule lui a ôté de quoi manger, quand il restait 6:12 (− 271 S).');
+  assert.equal(desCoupes({ coupes: 2, tuees: 12, utiles: 2, fort: [COUPE, 2280, 271] }), 'Tes 2 coupes ont tué 12 cellules d\'Azur. Toutes lui ont ôté de quoi manger, la plus forte quand il restait 6:12 (− 271 S).');
 });
 
 test('172 (d) : la coupe que « ce qui a compté » nomme déjà ne se dit pas deux fois', () => {
@@ -71,18 +71,18 @@ test('172 (d) : la coupe que « ce qui a compté » nomme déjà ne se dit pas d
 
 test('172 (d) : quand une Morsure a pris plus que toute coupe, la carte ne lui prête pas l\'heure d\'une coupe', () => {
   const m = { fort: [MORSURE, 904, 319] };
-  assert.equal(desCoupes({ coupes: 4, tuees: 12, utiles: 1, ...m }), 'Tes 4 coupes ont tué 12 cellules d\'Azur. Une seule lui a ôté de quoi manger. Ta Morsure de 1:30 aussi (− 319 S).');
-  assert.equal(desCoupes({ coupes: 4, tuees: 12, ...m }), 'Tes 4 coupes ont tué 12 cellules d\'Azur, sans rien lui ôter à manger. Ta Morsure de 1:30 lui a ôté de quoi manger (− 319 S).');
-  assert.equal(desCoupes({ coupes: 1, tuees: 5, utiles: 1, ...m }), 'Ta coupe a tué 5 cellules d\'Azur et lui a ôté de quoi manger. Ta Morsure de 1:30 aussi (− 319 S).');
+  assert.equal(desCoupes({ coupes: 4, tuees: 12, utiles: 1, ...m }), 'Tes 4 coupes ont tué 12 cellules d\'Azur. Une seule lui a ôté de quoi manger. Ta Morsure, quand il restait 8:29, aussi (− 319 S).');
+  assert.equal(desCoupes({ coupes: 4, tuees: 12, ...m }), 'Tes 4 coupes ont tué 12 cellules d\'Azur, sans rien lui ôter à manger. Ta Morsure, quand il restait 8:29, lui a ôté de quoi manger (− 319 S).');
+  assert.equal(desCoupes({ coupes: 1, tuees: 5, utiles: 1, ...m }), 'Ta coupe a tué 5 cellules d\'Azur et lui a ôté de quoi manger. Ta Morsure, quand il restait 8:29, aussi (− 319 S).');
 });
 
 test('172 (d) : une partie reprise d\'une sauvegarde d\'avant ne sait pas combien de coupes : la carte n\'en compte aucune, et dit la plus forte depuis', () => {
   assert.equal(desCoupes({ coupes: -1 }), null);
-  assert.equal(desCoupes({ coupes: -1, utiles: 2, fort: [COUPE, 2280, 271] }), 'Ta coupe de 3:48 lui a ôté de quoi manger (− 271 S).');
+  assert.equal(desCoupes({ coupes: -1, utiles: 2, fort: [COUPE, 2280, 271] }), 'Ta coupe, quand il restait 6:12, lui a ôté de quoi manger (− 271 S).');
 });
 
 test('172 (d) : la ligne de tes coupes se dit aussi d\'une partie perdue, ou gagnée en pressant son cœur ; jamais ailleurs qu\'à Premier contact', () => {
-  const coups = { coupes: 4, tuees: 12, utiles: 1, fort: [COUPE, 2280, 271] }, dite = 'Tes 4 coupes ont tué 12 cellules d\'Azur. Une seule lui a ôté de quoi manger, à 3:48 (− 271 S).';
+  const coups = { coupes: 4, tuees: 12, utiles: 1, fort: [COUPE, 2280, 271] }, dite = 'Tes 4 coupes ont tué 12 cellules d\'Azur. Une seule lui a ôté de quoi manger, quand il restait 6:12 (− 271 S).';
   const trames = [{ tic: 3000, coups }, { tic: 5999, coups }];
   for (const cause of ['finDatee', 'plusDeCellule', 'plusDeCoeur']) assert.equal(carte(trames, { cause }).filter(l => l === dite).length, 1, cause);
   assert.deepEqual(carte([{ tic: 3000, coups }, { tic: 3060, merci: PRESSION, coups }]), ['Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.', dite]);

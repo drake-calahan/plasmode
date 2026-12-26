@@ -14,7 +14,7 @@ import { scene, etiquettesScene } from '../src/interface/lentilles.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
-import { trameEveil, goutte, segment, puce } from './aides/eveil-trame.mjs';
+import { trameEveil, goutte, segment, puce, partsDeliees } from './aides/eveil-trame.mjs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { attentePouls } from '../src/interface/textes/eveil.js';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
@@ -102,12 +102,12 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   assert.equal(b.decompte, 'Appel libre dans 6 s');
   assert.equal(bandeau(vueDe({ ...verrou, tic: 335 }), 0).decompte, 'Appel libre dans 3 s');
   // Cœur repu et la ligne Délié : en alternance toutes les 3 s quand ils existent tous deux
-  const deux = { ...base, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }], delie: { n: 2, x: 14 } };
+  const deux = { ...base, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }], delie: { n: 2, x: 14 }, corps: [...goutte(52, 52), ...partsDeliees(2)] };   // (T2b-4, décision 193 c) les parts que compte `delie` sont au corps, de cinq cellules chacune ; forme d'avant : le compte de la trame seul
   assert.equal(ALTERNANCE, 3);
   assert.deepEqual([0, 2.9, 3.1, 5.9, 6.2].map(t => bandeau(vueDe(deux), t).alterne),
     ['Cœur repu', 'Cœur repu', 'Délié : 2 corps déliés, −14 S', 'Délié : 2 corps déliés, −14 S', 'Cœur repu']);
   assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...deux, delie: { n: 0, x: 0 } }), t).alterne), ['Cœur repu', 'Cœur repu']);
-  assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...base, delie: { n: 1, x: 3.2 } }), t).alterne), ['Délié : 1 corps délié, −3 S', 'Délié : 1 corps délié, −3 S']);
+  assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...base, delie: { n: 1, x: 3.2 }, corps: [...goutte(52, 52), ...partsDeliees(1)] }), t).alterne), ['Délié : 1 corps délié, −3 S', 'Délié : 1 corps délié, −3 S']);
   // sans cœur : pas de trésor
   assert.equal(bandeau(vueDe({ ...base, coeurs: [] }), 0).tresor, null);
 });
@@ -284,7 +284,7 @@ test('B2 : les cartes de titre et de fin, et la planche datée dans l\'ordre du 
 
 test('B2 : tous les textes du bandeau, des feuilles et des cartes passent le relevé du lexique', () => {
   const v = vueDe({ tic: 420, bilan: BILAN, lignes: { S: [70, 4, -57, -3, -6, -3, 0, -2] }, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }],
-    delie: { n: 2, x: 14 }, objectif: { id: 1, progres: 1, cible: 3, fin: 4800 }, epingles: [{ numero: 3, x: 68, y: 52 }], jetons: { libres: 0, verrous: [{ fin: 450 }] } });
+    delie: { n: 2, x: 14 }, corps: [...goutte(52, 52), ...partsDeliees(2)], objectif: { id: 1, progres: 1, cible: 3, fin: 4800 }, epingles: [{ numero: 3, x: 68, y: 52 }], jetons: { libres: 0, verrous: [{ fin: 450 }] } });
   const textes = [];
   for (const t of [0, 3.5]) { const b = bandeau(v, t); textes.push(b.addition, b.alterne, b.tresor, b.decompte, ...b.objectif); }
   textes.push(attentePouls(0), attentePouls(58));
@@ -426,7 +426,8 @@ test('B2 : la puce d\'une première apparition évite les étiquettes de la toil
   // (refondu à la décision 181 (a), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : « a faim » ne se dit que le Trésor vide et le corps sans gain ; forme d'avant : « Ton cœur a faim : il part vers ce qui te nourrit »)
   assert.equal(f.texte, 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit');
   assert.ok(f.l > 0 && f.h === 18 && f.y < s.fleche.y0, 'au-dessus du milieu de la flèche');
-  const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 59, y: 52 }];
+  // (T2b-4, décision 203 b) à trois cellules de plus du cœur : une puce ne prend plus son toucher, et au-dessus de (59, 52) elle le couvrait
+  const apparition = [{ numero: 7, t: 0, nom: 'Tronc', x: 62, y: 52 }];
   const entree = { vue: v, etat, ligne: null, temps: 1, vitesse: { choisie: 1, effective: null }, camera: cam, disposition: d, emergences: apparition };
   const croise = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.h && b.y < a.y + a.h;
   const rect = e => ({ x: e.x - e.l / 2, y: e.y - e.h / 2, l: e.l, h: e.h });

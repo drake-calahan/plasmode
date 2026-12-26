@@ -13,6 +13,7 @@ import { bulleJalonRefuse, BULLES } from './textes/ordres.js';
 import { bullePoussee } from './textes/ressenti.js';
 import { conseilCoeur } from './propositions.js';
 import { tronquer } from './garde.js';
+import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON } from './selection.js';
@@ -33,7 +34,7 @@ function travail(sortie) {
     t = {
       o: { echelle: 1, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
-      disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
+      disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
       eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
     };
     TRAVAUX.set(sortie, t);
@@ -50,11 +51,11 @@ function cheminDe(vue, memo, jalons, k) {
   return memo.chemin;
 }
 const ROUTE = pointsDe('route');
-// un jalon de plus à montrer ; `texte` : la cause d'un refusé
-function poserJalon(t, camera, mesurer, rang, genre, x, y, texte) {
-  const p = t.p, m = t.jalons[t.nJalons] ?? (t.jalons[t.nJalons] = { rang: 0, genre: '', x: 0, y: 0, texte: null, bulle: bulleNeuve() });
+// un jalon de plus à montrer ; `texte` : la cause d'un refusé ; `chiffre` : ce que sa tête porte, '' : rien (numeros.js)
+function poserJalon(t, camera, mesurer, rang, genre, x, y, texte, chiffre) {
+  const p = t.p, m = t.jalons[t.nJalons] ?? (t.jalons[t.nJalons] = { rang: 0, chiffre: '', genre: '', x: 0, y: 0, texte: null, bulle: bulleNeuve() });
   centreDans(camera, x, y, p);
-  m.rang = rang; m.genre = genre; m.x = Math.round(p.x) | 0; m.y = Math.round(p.y) | 0; m.texte = texte; t.o.jalons[t.nJalons++] = m;
+  m.rang = rang; m.chiffre = chiffre; m.genre = genre; m.x = Math.round(p.x) | 0; m.y = Math.round(p.y) | 0; m.texte = texte; t.o.jalons[t.nJalons++] = m;
   if (texte !== null) poserBulle(m.bulle, t, texte, true, camera, mesurer);
 }
 // un chemin de plus à montrer, par ses cellules, de la `de`-ième à celle d'avant la `a`-ième
@@ -187,7 +188,7 @@ function sousPanneau(B, Q) {
 }
 
 /**
- * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, genre, x, y, texte }], chemins: [{ n,
+ * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, chiffre, genre, x, y, texte }], chemins: [{ n,
  * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
@@ -200,6 +201,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
   const p = t.p, v = etat.visee ?? null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null, W = vue.W;
   t.nJalons = 0; t.nChemins = 0; t.nPoussees = 0;
+  const numeros = numerosDe(vue, etat);   // (199 d) une seule numérotation par image (numeros.js)
   // les Routes posées : le chemin du corps au dernier jalon par ceux qui restent
   const E = vue.epingles, R = vue.ordres;
   if (R !== undefined) for (let r = 0; r < EP_LIGNES; r++) {
@@ -216,7 +218,8 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
       m.dizaine = -1;
     }
     poserChemin(t, camera, W, cheminDe(vue, m, m.jalons, ROUTE), R[b + OR_SERVIE] === 0 ? 'attente' : 'route');
-    for (let k = 1; k <= n; k++) poserJalon(t, camera, mesurer, k, k < courant ? 'passe' : k === courant ? 'courant' : 'suite', R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1], null);
+    for (let k = 1; k <= n; k++) poserJalon(t, camera, mesurer, k, k < courant ? 'passe' : k === courant ? 'courant' : 'suite', R[b + OR_X1 + 2 * k - 2], R[b + OR_X1 + 2 * k - 1], null,
+      numeros === NUMEROS.jalons ? CHIFFRES[k] : numeros === NUMEROS.epingles && k === courant ? CHIFFRES[r + 1] : '');
   }
   // les Routes et les Relier partis que la trame ne montre pas encore
   const A = etat.attendus ?? JALONS_VIDES;
@@ -225,19 +228,19 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     const js = A[a].jalons;
     if (js === undefined) continue;
     poserChemin(t, camera, W, cheminDe(vue, t.attendues[na] ?? (t.attendues[na] = memoChemin()), js, pointsDe(A[a].ordre)), 'attendue'); na++;
-    for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, 'attendu', js[k][0], js[k][1], null);
+    for (let k = 0; k < js.length; k++) poserJalon(t, camera, mesurer, k + 1, 'attendu', js[k][0], js[k][1], null, numeros === NUMEROS.aucun ? CHIFFRES[k + 1] : '');
   }
   // l'esquisse : jusqu'au point visé, sinon jusqu'au dernier jalon ; et celle dont la question attend une épingle à remplacer
   // (S1-2c3, décision 161 d) un glisser d'un bras à l'autre montre les deux bras et le passage, comme les deux touchers de [Relier] : `depart`
   const k0 = pointsDe(etat.arme), enQuestion = q !== null && Array.isArray(q.jalons), direct = k0 === null && v !== null && (v.depart ?? null) !== null, k = k0 ?? (direct ? pointsDe(v.nom) : enQuestion ? pointsDe(q.ordre) : null);
   const js = k0 !== null ? J : direct ? v.depart : enQuestion ? q.jalons : JALONS_VIDES, refus = etat.jalonRefuse ?? null, vise = direct || (k0 !== null && v !== null && v.nom === etat.arme) ? v : null;
   if (vise !== null && vise.chemin !== null) poserChemin(t, camera, W, vise.chemin, vise.refus && k.corps ? 'refusee' : 'esquisse'); else if (js.length > 0) poserChemin(t, camera, W, cheminDe(vue, t.esquisse, js, k), 'esquisse');
-  for (let n = 0; n < js.length; n++) poserJalon(t, camera, mesurer, n + 1, 'pose', js[n][0], js[n][1], null);
+  for (let n = 0; n < js.length; n++) poserJalon(t, camera, mesurer, n + 1, 'pose', js[n][0], js[n][1], null, numeros === NUMEROS.esquisse ? CHIFFRES[n + 1] : '');
   if (k0 !== null && refus !== null) {
     if (t.refus !== refus) { t.refus = refus; t.texteRefus = bulleJalonRefuse(refus.rang, refus.cause); }
-    poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus);
+    poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus, CHIFFRES[refus.rang]);
   }
-  if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null);
+  if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null, CHIFFRES[js.length + 1]);
   if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
   o.demande = null;
@@ -355,8 +358,8 @@ function tracerEclairees(ctx, E, L) {
   ctx.beginPath(); for (let k = 0; k < E.nBords; k += 4) { ctx.moveTo(x + S[k] * c, y + S[k + 1] * c); ctx.lineTo(x + S[k + 2] * c, y + S[k + 3] * c); }
   ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E5]; ctx.stroke(); ctx.strokeStyle = COULEURS.ordre; ctx.lineWidth = L[E2]; ctx.stroke();
 }
-// Un jalon : plein (posé, courant), creux (le suivant, une étape qui attend), en tirets (refusé, visé, parti ; la cible d'un ordre en question, « ? ») ; passé, une pastille cochée. Le rang se
-// lit dans tous.
+// Un jalon : plein (posé, courant), creux (le suivant, une étape qui attend), en tirets (refusé, visé, parti ; la cible d'un ordre en question, « ? ») ; passé, une pastille cochée. Son chiffre
+// y est, s'il en a un (numeros.js : jamais deux numérotations par image). Forme d'avant : le rang, dans tous.
 function tracerJalon(ctx, j, M, police, grasse) {
   const refuse = j.genre === 'refuse', plein = j.genre === 'pose' || j.genre === 'courant', couleur = refuse ? COULEURS.refus : COULEURS.ordre, L = M.epais;
   if (j.genre === 'passe') {
@@ -370,9 +373,8 @@ function tracerJalon(ctx, j, M, police, grasse) {
   ctx.fillStyle = plein ? COULEURS.ordre : COULEURS.fond; ctx.fill();
   ctx.setLineDash(refuse || j.genre === 'vise' || j.genre === 'attendu' || j.genre === 'demande' ? TIRETS_JALON : PLEIN); ctx.strokeStyle = couleur; ctx.lineWidth = L[E2]; ctx.stroke();
   ctx.setLineDash(PLEIN);
-  ctx.font = grasse; ctx.fillStyle = plein ? COULEURS.encre : couleur; ctx.fillText(CHIFFRES[j.rang], j.x, j.y - M.tete); ctx.font = police;
+  ctx.font = grasse; ctx.fillStyle = plein ? COULEURS.encre : couleur; if (j.chiffre !== '') ctx.fillText(j.chiffre, j.x, j.y - M.tete); ctx.font = police;
 }
-const CHIFFRES = ['?', '1', '2', '3', '4', '5'];
 
 /** Trace en dernier la cause d'un jalon refusé, la bulle de visée et la croix : elles répondent au geste en cours. */
 export function tracerVisee(ctx, o, e) {
