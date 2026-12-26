@@ -267,7 +267,7 @@ function suivreMarche(m, F) {
   if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0 || F.marche !== 0) return;
   const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
   if (H !== undefined && H.cellule === F.acteCible) F.marche = F.joues;
-  else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;
+  else if (H === undefined || H.deplacement.actif === 0) F.marche = -1;
   else if (F.joues >= FANTOME.marche) F.marche = FANTOME.marche;
 }
 
@@ -275,7 +275,7 @@ function suivreMarche(m, F) {
 function resteActe(m, F) {
   if (F.acteCode !== COMMANDES.deplacerCoeur || F.refus !== 0) return;
   const org = m.organismes[1], H = org.etat.coeurs[F.commande.coeur];
-  F.acteReste = H !== undefined && H.deplacement.actif === 1 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
+  F.acteReste = H !== undefined && H.deplacement.actif !== 0 ? Math.max(0, distanceDansCorps(m, org, H.cellule, F.acteCible)) : 0;
 }
 
 const mordDeja = org => { const I = org.etat.intentions; for (let a = 0; a < I.length; a++) if (I[a].type === TYPE_MORSURE) return true; return false; };

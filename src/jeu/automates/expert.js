@@ -630,7 +630,7 @@ function pasDansCorps(monde, org, c0) {
 // Lot A1 du J3 : les cibles de deplacerCoeur du cœur de départ (voir l'en-tête) ; aucune si un déplacement est en cours
 function candidatsDeplacer(monde, org, opt) {
   const H = coeurDeDepart(org), r = [];
-  if (H === null || H.cellule < 0 || H.deplacement === undefined || H.deplacement.actif === 1) return r;
+  if (H === null || H.cellule < 0 || H.deplacement === undefined || H.deplacement.actif !== 0) return r;
   if (monde.proprio[H.cellule] !== org.id) return r;
   const rang = org.etat.coeurs.indexOf(H), L = monde.L, liste = org.liste, c0 = H.cellule, cibles = [];
   const pas = pasDansCorps(monde, org, c0);

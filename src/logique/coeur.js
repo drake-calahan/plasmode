@@ -911,7 +911,7 @@ export function coeurIrait(monde, org, H) {
  * (Décision 186 b) Un cœur que le joueur envoie quelque part : le chemin de son ordre (cheminOrdonne), et non celui de sa faim, que la règle tait alors.
  */
 export function cheminDuCoeur(monde, org, H, pas) {
-  if (H.deplacement.actif === 1) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);
+  if (H.deplacement.actif !== 0) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);
   const c = H.cellule, T = monde.travail, id = org.id, affame = H.faim >= 3, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
   if (c < 0 || (!affame && !essai)) return 0;
   const irait = coeurIrait(monde, org, H);
@@ -1145,7 +1145,11 @@ function faimDuTic(monde, org, H) {
  * marche de faim, qu'il la fasse encore (Le dédale, Carmin) ou non (décision 191 a ; avant, là où il reste en place, `coeurFixe`, l'affamé payait aussi).
  * Lue par avancerDeplacements et par l'aperçu (fantome.js). Pur.
  */
-export function pasGratuit(monde, org, H) { return org.id === 1 && faimDuTic(monde, org, H) >= 3; }
+export function pasGratuit(monde, org, H) { return org.id === 1 && (H.deplacement.actif === ORDRE_GRATUIT || faimDuTic(monde, org, H) >= 3); }
+/** Le cœur du joueur a-t-il faim, au sens de la marche de faim (3 pouls) ? Ce que demande un ordre pour être gratuit jusqu'au bout (deplacerCoeur, commandes.js). */
+export function coeurAffame(monde, org, H) { return org.id === 1 && faimDuTic(monde, org, H) >= 3; }
+/** (décision 191 a) `deplacement.actif` d'un ordre donné à un cœur affamé : ses pas ne coûtent rien jusqu'à sa cible ; 1 : un ordre payé, 0 : aucun. */
+export const ORDRE_GRATUIT = 2;
 
 /**
  * (décision 165 e du J3) Une rivale presse-t-elle le cœur de rang `h` d'`org` ? Sa ligne de merci le dit : comptée dès le premier pas de contact où elle
@@ -1168,7 +1172,7 @@ export function coeurPresse(monde, org, h) {
  * marche de faim (pasFaim), sauf quand une rivale le presse : affamé, il marche ; affamé et pressé, il court. Lue par avancerDeplacements et par
  * l'aperçu (fantome.js). Pur.
  */
-export function rythmePas(monde, org, h) { return pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }
+export function rythmePas(monde, org, h) { return coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }
 
 /**
  * Étape des cœurs, tic ≡ 9 (mod 10), avant la migration de faim (J3-83) : chaque cœur dont le deplacerCoeur est actif
@@ -1187,7 +1191,7 @@ export function avancerDeplacements(monde) {
     const org = orgs[id], cs = org.etat.coeurs;
     for (let h = 0; h < cs.length; h++) {
       const H = cs[h], D = H.deplacement;
-      if (D.actif !== 1) continue;
+      if (D.actif === 0) continue;
       const t = D.y * L + D.x, c = H.cellule;
       if (c === t || c < 0 || proprio[t] !== id) { D.actif = 0; continue; }
       const X = distancesDepuis(monde, org, t);

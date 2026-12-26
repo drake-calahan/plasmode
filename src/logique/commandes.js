@@ -20,7 +20,7 @@ import { traiter as traiterRegle } from './traiter.js';
 import { exprimer as exprimerRegle } from './evolution/expression.js';
 import { piocher as piocherRegle } from './evolution/pioche.js';
 import { reglerRetenue } from './retenue.js';
-import { distanceDansCorps } from './coeur.js';
+import { distanceDansCorps, coeurAffame, ORDRE_GRATUIT } from './coeur.js';
 import { causeMort } from './rupture.js';
 import { CAUSES_RUPTURE, CAUSES_RELIER } from './trame-format.js';
 import { trocJoueur, accepterTroc, estRivaleTroc, TAILLES_TROC, tribut, pacte, rompreSiPacte } from './troc.js';
@@ -389,7 +389,7 @@ function deplacerCoeur(monde, c) {
   if (!celluleValide(monde, c.x, c.y)) { refuser(monde, c, org.id, 'coordonnées invalides'); return; }
   const i = c.y * monde.L + c.x;
   if (distanceDansCorps(monde, org, i, cs[h].cellule) < 0) { refuser(monde, c, org.id, 'cible invalide'); return; }
-  const D = cs[h].deplacement; D.actif = 1; D.x = c.x; D.y = c.y;
+  const D = cs[h].deplacement; D.actif = coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1; D.x = c.x; D.y = c.y;
 }
 
 // ---------------------------------------------------------------- commandes du J2 (cahier du jalon 2, § 3.4)
