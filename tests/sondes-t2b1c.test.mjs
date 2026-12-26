@@ -26,7 +26,7 @@ test('fumée : tools/sondes/mutations-t2b1c.mjs porte la règle (R), le passage 
   const R = releve('t2b1c-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
 });
 
-test('les relevés t2b1c-* portent les nombres que le rapport cite : 199-2 et 199-3 sur deux fois quarante graines, les bornes sur 200, l\'écran, J2-38', () => {
+test('les relevés t2b1c-* portent les nombres que le rapport cite : 199-2 et 199-3 sur deux fois quarante graines, les bornes sur 200, l\'écran, J2-38, le tic en mêlée', () => {
   const D = releve('t2b1c-droit'), rang = (l, p) => { const s = [...l].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]; }, a2 = x => Math.round(x * 100) / 100;
   const droit = (regle, a, b) => { const J = D.filter(x => x.regle === regle && x.graine >= a && x.graine <= b && x.passage !== undefined && x.refus === undefined), C = J.filter(x => x.ratio !== undefined), s = c => J.reduce((n, x) => n + x[c], 0);
     return [J.length, C.length, a2(rang(C.map(x => x.ratio), 0.5)), a2(rang(C.map(x => x.ratio), 0.95)), Math.round(1000 * s('loin') / s('nees')) / 10, rang(C.map(x => x.contact), 0.5)]; };
@@ -39,4 +39,6 @@ test('les relevés t2b1c-* portent les nombres que le rapport cite : 199-2 et 19
   assert.deepEqual(['tous', 'joueur'].map(r => [gagne(E, x => x.regle === r && x.graine <= 20), gagne(E, x => x.regle === r)]), [[19, 73], [20, 73]]);
   const J = releve('t2b1c-j2-38'); for (const lieu of ['eveil', 'detour', 'contact', 'lampe']) assert.deepEqual(J.filter(x => x.lieu === lieu && x.gagne).map(x => x.graine), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], lieu);
   assert.equal(releve('t2b1c-j2-38-joueur').filter(x => x.gagne).length, 10);
+  const M = releve('t2b1c-melee'), rapport = c => Math.round(1000 * rang([1, 2, 3, 4, 5].map(g => rang(M.filter(x => x.graine === g).map(x => x.apres[c] / x.avant[c]), 0.5)), 0.5)) / 1000;
+  assert.deepEqual([M.length, rapport('mediane'), rapport('moyenne')], [45, 1.026, 1.055], 'le tic en mêlée (192 a) : la médiane des médianes de chaque graine');
 });
