@@ -12,6 +12,7 @@
 //   diagonale dont une rivale tient un coin est un passage barré.
 // 183-2 : à chaque tic où un mot s'écrit (`neufs`) et à chaque tic où il est lu (`tics`), est-il vrai dans le monde ?
 // 183-3 : les mots montrés moins d'un pouls quand leur Appel reste là (`courts`).
+//   (Décision 187 a : un mot d'un autre remède que la cause vraie n'attend plus son pouls ; son plancher est de deux secondes, que lit arret-187.mjs.)
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { avancerPartie, creerPartie, journal, mondeDe, prendreTrame, rendreTrame } from '../../src/jeu/partie.js';
