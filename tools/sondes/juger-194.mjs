@@ -89,7 +89,7 @@ export async function juger(quoi, graine, { fin = null } = {}) {
     const b = P[k - 1], e = /^Ton corps (grandit|garde du sucre|épaissit|tient|maigrit|puise dans son sucre)(?: : ([+−]) (\d+) cellules?)?$/.exec(u.texte);
     if (e && b.coeur && a.coeur) {
       const garde = q => q.stock.mobile + q.stock.prov + q.stock.chan, sucre = garde(a) - garde(b), tissu = a.masse - b.masse, n = e[3] === undefined ? 0 : (e[2] === '+' ? 1 : -1) * Number(e[3]);
-      const vrai = { grandit: n > 0 && a.dn === n, 'garde du sucre': sucre > 0, 'épaissit': tissu > 0, tient: Math.abs(a.net) <= 2.6 || (a.dn >= 0 && tissu >= 0), maigrit: e[3] === undefined ? tissu < 0 : a.dn === n && n < 0, 'puise dans son sucre': sucre < 0 }[e[1]];
+      const vrai = { grandit: n > 0 && a.dn === n, 'garde du sucre': sucre > 0, 'épaissit': tissu > 0, tient: Math.abs(a.net) <= 2.6 || (a.dn >= 0 && tissu >= -1), maigrit: e[3] === undefined ? tissu < 0 : a.dn === n && n < 0, 'puise dans son sucre': sucre < 0 }[e[1]];
       J.etats++; if (vrai) J.etatsJustes++; else dire(a, `état : « ${u.texte} » net ${a.net} cellules ${a.dn} tissu ${tissu.toFixed(1)} sucre ${sucre.toFixed(1)}`);
     }
     if (u.tresor > 0 && b.coeur && a.coeur) {

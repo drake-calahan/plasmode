@@ -61,6 +61,7 @@ test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grand
   // un second cœur a son Trésor : ce qu'il prend n'est pas du sucre que le corps garde
   const coeurs = t => [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0] }, { x: 54, y: 52, tresor: [t, 0, 0], plafond: [15, 0, 0] }], lui = o => ({ coeurs: coeurs(0), ...o });
   const pris = dit(lui({ coeurs: coeurs(12), corps: n(38) }), lui()); assert.equal(pris.texte, 'Ton corps maigrit : − 2 cellules', 'gain + 10, et 12 S au second cœur'); assert.ok(pris.vu.includes('Tes 10 S gagnés vont à tes deux Trésors.'));
+  assert.equal(dit(lui({ coeurs: coeurs(12), corps: n(38), m: 1.045 }), lui()).texte, 'Ton corps maigrit : − 2 cellules', 'deux cellules de moins, presque le même tissu : il ne « tient » pas (Le détour 10, huit cellules)');
   const un = dit(lui({ coeurs: coeurs(4) }), lui()); assert.equal(un.texte, 'Ton corps garde du sucre'); assert.ok(un.vu.includes('Sur 10 S gagnés, tes deux Trésors en prennent 4, ton corps garde le reste.')); for (const t of [...pris.vu, ...un.vu]) conforme(t);
   assert.equal(dit(lui({ coeurs: coeurs(12) }), lui()).texte, 'Ton corps tient');
   for (const o of [{ corps: n(44) }, {}, { m: 1.2 }]) { const d = dit(o); assert.equal(d.ton, 'etat'); conforme(d.texte); }
