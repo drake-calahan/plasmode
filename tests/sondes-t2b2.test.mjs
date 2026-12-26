@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { lirePhrase, relever, resumer } from '../tools/sondes/duree-207.mjs';
 import { aManger } from '../src/interface/textes/acte1.js';
 
-const COMPTES = { E: 10, S: 6, P: 10 };
+const COMPTES = { E: 12, S: 7, P: 10 };
 test('fumée : tools/sondes/mutations-t2b2.mjs porte l\'estimation (E), les états (S) et les phrases (P) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-t2b2.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);

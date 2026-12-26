@@ -91,6 +91,8 @@ test('207-2 : un flocon de plus, un bras tranché, un autre cœur ou une partie 
   assert.equal(apres(mange(410, 600, 438, 0)), 0, 'rien de mangé : pas de durée sans fin');
   assert.ok(Math.abs(apres(mange(450, 700, 900, 4, A | B)) - 4) < 0.1, 'puis elle se mesure de nouveau');
   assert.ok(Math.abs(apres(mange(410, 560, 900, 4, A | B)) - 4) < 0.1, 'dès le troisième relevé, sans ce qu\'il mangeait avant');
+  // elle couvre peu à peu plus de sucre, ou en perd peu à peu : aucun saut d'une trame à l'autre, et la mesure repart pourtant
+  assert.ok(Math.abs(apres([...mange(410, 450, 443, -4), ...mange(460, 560, 457, 2)]) - 2) < 0.1, 'peu à peu plus'); assert.ok(Math.abs(apres([...mange(410, 450, 432, 8), ...mange(460, 560, 398, 2)]) - 2) < 0.1, 'peu à peu moins');
 });
 
 // (vu sur la vraie page : « 8 min », « 9 min », « 8 min », « 9 min », une fois toutes les deux secondes)

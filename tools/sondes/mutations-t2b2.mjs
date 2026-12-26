@@ -16,16 +16,18 @@ const duree = ['tests/duree-207.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // E : l'estimation
-  ['E1', 'le débit forfaitaire, jamais mesuré', VA, 's.debit = v > DEBIT_MIN ? v : DEBIT;', 's.debit = DEBIT;', duree],
+  ['E1', 'le débit supposé, jamais mesuré', VA, 's.debit = v > DEBIT_MIN ? v : 0;', 's.debit = 0;', duree],
   ['E2', 'la moyenne depuis le début, pas les vingt dernières secondes', VA, 'FENETRE = 4,', 'FENETRE = 400,', duree],
-  ['E3', 'un flocon de plus compte comme un repas', VA, 'if (d > MONTE * pas || d < -CHUTE * pas) m.n = 0;', 'if (d < -CHUTE * pas) m.n = 0;', duree],
-  ['E4', 'un bras tranché compte comme un repas', VA, 'if (d > MONTE * pas || d < -CHUTE * pas) m.n = 0;', 'if (d > MONTE * pas) m.n = 0;', duree],
-  ['E5', 'un autre cœur continue la mesure du premier', VA, 'if (tic < m.tic || coeur !== m.coeur) m.n = 0;', 'if (tic < m.tic) m.n = 0;', duree],
-  ['E6', 'une partie recommencée garde la mesure', VA, 'if (tic < m.tic || coeur !== m.coeur) m.n = 0;', 'if (coeur !== m.coeur) m.n = 0;', duree],
-  ['E7', 'rien de mangé : une durée sans fin', VA, 'v > DEBIT_MIN ? v : DEBIT', 'm.n > 2 ? v : DEBIT', duree],
+  ['E3', 'elle couvre peu à peu plus de sucre : la mesure le mélange', VA, 'if (d > MONTE * pas || d < -CHUTE * pas) m.n = 0;', 'if (d < -CHUTE * pas) m.n = 0;', duree],
+  ['E4', 'elle en perd peu à peu : la mesure le mélange', VA, 'if (d > MONTE * pas || d < -CHUTE * pas) m.n = 0;', 'if (d > MONTE * pas) m.n = 0;', duree],
+  ['E5', 'un autre cœur continue la mesure du premier', VA, 'tic < m.tic || coeur !== m.coeur || reste', 'tic < m.tic || reste', duree],
+  ['E6', 'une partie recommencée garde la mesure', VA, 'tic < m.tic || coeur !== m.coeur || reste', 'coeur !== m.coeur || reste', duree],
+  ['E7', 'rien de mangé : une durée sans fin', VA, 'v > DEBIT_MIN ? v : 0', 'm.n > 2 ? Math.max(1e-9, v) : 0', duree],
   ['E8', 'deux relevés suffisent : cinq secondes', VA, 'm.n > 2 ? 10 *', 'm.n > 1 ? 10 *', duree],
-  ['E9', 'le reliquat oublié', VA, 'RELIQUAT + reste / debit', 'reste / debit', duree],
-  ['E10', 'le panneau ne lit pas le débit mesuré', VA, 'dureeVivres(M[VI_RESTE], s.debit)', 'dureeVivres(M[VI_RESTE])', duree],
+  ['E9', 'le reliquat oublié', VA, 'RELIQUAT + reste / (debit', 'reste / (debit', duree],
+  ['E10', 'le panneau ne lit pas le débit mesuré', VA, 's.dite = arrondirDuree(dureeVivres(reste, s.debit), s.dite);', 's.dite = arrondirDuree(dureeVivres(reste), s.dite);', duree],
+  ['E11', 'un flocon de plus ne se voit qu\'au relevé d\'après', VA, ' || reste - m.vu > MONTE || reste - m.vu < -CHUTE) m.n', ') m.n', duree],
+  ['E12', 'avant la mesure, le même débit pour tous', VA, '1.3 + reste / 600', '1.5', duree],
   // S : les états
   ['S1', '« trop tard » dès que la durée passe le temps restant', VA, 'TROP_TARD = 2.25;', 'TROP_TARD = 1;', duree],
   ['S2', 'jamais « trop tard »', VA, 'duree <= TROP_TARD * restant ? 1 : 2', 'duree <= TROP_TARD * restant ? 1 : 1', duree],
@@ -33,6 +35,7 @@ const MUTATIONS = [
   ['S4', 'le temps restant lu en tics', VA, 'vue.objectif[OB_FIN] - vue.tic) / 10', 'vue.objectif[OB_FIN] - vue.tic)', duree],
   ['S5', 'la seconde au lieu de la dizaine', VA, '10 * Math.round(duree / 10)', 'Math.round(duree)', duree],
   ['S6', '« 0 s à manger » à un cœur qui mange encore', VA, 'Math.max(10, 10 *', 'Math.max(0, 10 *', duree],
+  ['S7', 'la minute dite va et vient', VA, 'RETENUE = 0.8;', 'RETENUE = 0;', duree],
   // P : les phrases
   ['P1', 'la durée sans sa condition', A1, "}, si elle ne prend rien d'autre.`", '}.`', duree],
   ['P2', '« trop tard » ne nomme pas l\'autre voie', A1, "Trop tard pour l'affamer : presse son cœur, ${pas} s de suite.", "Trop tard pour l'affamer.", duree],
