@@ -125,7 +125,7 @@ const MUTATIONS = [
   ['G1', 'le toucher ne l\'ouvre pas', CT, 'if (mort !== null && sel.candidats.length === 0) { ouvrirBranche(mort); return; }', '', branche],
   ['G2', 'là où Rendre est fermé, la feuille s\'ouvre', CT, "if (!j2 || !ouverte('rendre')) return null;", 'if (!j2) return null;', branche],
   ['G3', 'le sol à trois cellules l\'ouvre aussi', CT, 'const PORTEE_BRAS = 1.25;', 'const PORTEE_BRAS = 3.5;', branche],
-  ['G4', 'un flocon ou une tache à côté du bras cède', CT, "if (c === null || c.typeAppel !== 'etendue' || c.x !== x || c.y !== y || tacheDe(vue, y * W + x) >= 0) return null;", '', branche],
+  ['G4', 'un flocon ou une tache à côté du bras cède', CT, "if (c === null || (!vide && (c.typeAppel !== 'etendue' || c.x !== x || c.y !== y)) || tacheDe(vue, y * W + x) >= 0) return null;", '', branche],
   ['G5', 'l\'appui long ne le trouve pas à l\'aimant', CT, 'Math.max(PORTEE_BRAS, aimant() / camera.echelle)', 'PORTEE_BRAS', branche],
   ['G6', 'un flocon vide sur le bras prend l\'Appel', CT, 'if (mort === null && j2 && appelSurCorps(sel))', 'if (j2 && appelSurCorps(sel))', branche],
   ['G7', 'sur une forme, [Rétracter] rend la branche aval', CT, 'if (b !== null) feuille.branche = b;', '', branche],
@@ -133,6 +133,8 @@ const MUTATIONS = [
   ['G9', 'la feuille d\'une forme ne dit pas que le bras est mort', HU, 'if (mort !== null) base.vu = [ligneBrasMort(mort.n), ...base.vu];', '', branche],
   ['G10', 'la feuille n\'a pas son bouton', HU, "case 'branche': return avec(feuilleBranche(feuille.n), ouverte('rendre') ? [decision('retracter')] : []);", "case 'branche': return avec(feuilleBranche(feuille.n), []);", branche],
   ['G11', 'la feuille tait ce que devient le bras laissé', TO, " Laissé, il s\\'amincit seul, le plus souvent.", '', branche],
+  ['G12', 'le sol d\'un flocon vide, à côté du bras, y pose encore un Appel', CT, "if (c === null || (!vide && (c.typeAppel", "if (c === null || ((c.typeAppel", branche],
+  ['G13', 'un flocon où il reste à manger cède aussi au bras', CT, 'vue.gisements[g * GI_LARGEUR + GI_RESTE] <= 0', 'true', branche],
   // R : la réunion de T2b-1b et de T2b-3 (§ 0.83) — un bras rétracté n'a qu'une cause, et une Poussée n'en part pas
   ['R1', 'le rang d\'une cellule rétractée multiplie ce que sa mort compte', CP, 'const rr = monde.rendue[i] === 0 ? 0 : 1,', 'const rr = monde.rendue[i],', reunion],
   ['R2', 'la rangée du gain dit encore que le corps maigrit', GA, 'e.e === ETATS_GAIN.maigrit && R[0].part[F + FA.rendue] < 0', 'false', reunion],

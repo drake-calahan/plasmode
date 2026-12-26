@@ -103,7 +103,7 @@ import {
   JE_FIN, JE_X, JE_LARGEUR, JE_LIGNES, JE_PREMIER,
   JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RELIER, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
-  GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
+  GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
   OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON, PP_APERCU, PP_LARGEUR, PP_DETAIL,
 } from './lecteur-trame.js';
 
@@ -876,7 +876,7 @@ export function creerControle({
   }
   // (T2b-1b, 5) Le bras de ton corps qui ne mène à rien (branche.js), sous le point du monde `w` : { x, y, n }, la cellule du corps et le nombre de ses cellules ;
   // null sans lui, et là où [Rétracter] est fermé. Sur le sol, la cellule la plus proche à `r` cellules au plus : à PORTEE_BRAS de ton corps, un Appel sur le
-  // sol nu ne mènerait à rien ; un flocon, une tache ou une odeur sous le doigt passent avant
+  // sol nu ne mènerait à rien ; un flocon où il reste à manger, une tache ou une odeur sous le doigt passent avant
   const PORTEE_BRAS = 1.25;
   function brasMort(w, r = PORTEE_BRAS) {
     if (!j2 || !ouverte('rendre')) return null;
@@ -884,7 +884,9 @@ export function creerControle({
     let m = x >= 0 && y >= 0 && x < W && y < H && vue.proprio[y * W + x] === JOUEUR ? y * W + x : -1;
     if (m < 0) {
       const c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
-      if (c === null || c.typeAppel !== 'etendue' || c.x !== x || c.y !== y || tacheDe(vue, y * W + x) >= 0) return null;
+      // (la réunion) le sol d'un flocon vide aussi : le bras mort mène d'ordinaire au sien, et un Appel n'y prendrait rien
+      const g = gisementDe(vue, y * W + x), vide = g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] <= 0 && c !== null && gisementDe(vue, c.y * W + c.x) === g;
+      if (c === null || (!vide && (c.typeAppel !== 'etendue' || c.x !== x || c.y !== y)) || tacheDe(vue, y * W + x) >= 0) return null;
       let dm = r * r;
       for (let v = Math.max(0, Math.floor(w.y - r)); v <= Math.min(H - 1, Math.floor(w.y + r)); v++) for (let u = Math.max(0, Math.floor(w.x - r)); u <= Math.min(W - 1, Math.floor(w.x + r)); u++) {
         const d = (u + 0.5 - w.x) * (u + 0.5 - w.x) + (v + 0.5 - w.y) * (v + 0.5 - w.y);
