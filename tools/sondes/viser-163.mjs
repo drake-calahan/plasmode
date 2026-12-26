@@ -32,6 +32,8 @@
 //                    épingle ? », une Route posée, la Morsure qui ne prendra rien, la feuille d'Azur, celle de ton cœur, la Lame armée, ton cœur à la merci
 //                    d'Azur. `couvre` : les textes du bandeau, de la barre et de la carte qui en couvrent un autre, `[rôle, rôle, largeur, hauteur]` ;
 //                    `coupes` : ceux qui sortent de leur boîte ; `erreurs` : celles de la console
+//   VISER=captures186 : (PARTS=abdef, tâche S1-2f ; docs/v2/s1/lot-s1-2f.md) les mots de la décision 186, avec les mêmes relevés : l'aperçu d'un déplacement du
+//                    cœur, sa marche ordonnée et sa fiche, un Appel qui s'éteint, le carnet quand il s'est éteint, une bulle de première rencontre
 //   SCENES=0,1,2   : les scènes voulues ; CRAN=1 : le palier de zoom de `points` ; CAPTURES=<dossier> : une capture par scène
 // Le code mesuré est celui du dossier d'où vient conteneur.mjs : le lancer par une copie d'avant donne le nombre d'avant.
 // Les parties sont celles du joueur neuf (docs/v2/s1/neuf-s1-1-d.md), rejouées de ses ordres : la sonde joue la logique dans la page
@@ -181,14 +183,14 @@ export default async function (api) {
     throw new Error('la page ne revient pas');
   }
   // la partie de `graine`, au tic `tic` de l'écran : jouée dans la page par ses modules, enregistrée, reprise (la reprise joue un tic)
-  async function poser(graine, tic, ordres = null) {
+  async function poser(graine, tic, ordres = null, azur = ordres === null ? azurDe(graine) : null) {
     await api.eval(`(async () => {
       const { creerSeance } = await import('/src/jeu/page.js'), regle = { ...await import('/src/logique/monde.js'), ...await import('/src/logique/rivales/rivale.js') };
       const jeu = { ...await import('/src/jeu/partie.js'), rendreAzur: (m, azur, jusqua) => (${rendreAzur})(m, azur, jusqua, regle) };
       const { creerEnregistrement } = await import('/src/jeu/enregistrement.js'), { creerStockage, supportNavigateur } = await import('/src/jeu/stockage.js');
       const lieux = {}; for (const n of ['eveil', 'detour', 'contact', 'lampe']) lieux[n] = await (await fetch('/src/logique/lieux/' + n + '.json')).json();
       const s = creerSeance({ lieux, lieu: 'contact', graine: ${graine} }), P = s.partie(), O = ${JSON.stringify(ordres ?? ordresAvant(graine, tic))};
-      (${jouerSaPartie})(P, ${tic}, O, jeu, ${ordres === null ? JSON.stringify(azurDe(graine)) : null});
+      (${jouerSaPartie})(P, ${tic}, O, jeu, ${JSON.stringify(azur)});
       for (const c of Object.keys(localStorage)) if (c.startsWith('plasmode.v2.')) localStorage.removeItem(c);
       await creerEnregistrement({ stockage: creerStockage(supportNavigateur()), memoire: localStorage, nom: 'acte1', campagne: () => s.campagne() }).sauver(P); return 1; })()`);
     await recharger();
@@ -346,17 +348,17 @@ export default async function (api) {
     }
     return;
   }
-  if (mode === 'captures166') {
+  if (mode === 'captures166' || mode === 'captures186') {
     const parts = process.env.PARTS || 'abcdefgh', place = async (x, y) => { const p = await lire(`JSON.stringify(window.__v2.versEcran(${x} + 0.5, ${y} + 0.5))`); return [p.x, p.y]; };
     const milieu = sel => lire(`JSON.stringify((() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find(q => q.getBoundingClientRect().width > 0 && getComputedStyle(q).visibility !== 'hidden'), r = e && e.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })())`);
     const presser = async sel => { const q = await milieu(sel); if (q === null) throw new Error(`rien à presser : ${sel}`); await toucher0(q); await api.sleep(900); };
     const sansBulle = async () => { for (let k = 0; k < 8; k++) { const q = await lire(CROIX_BULLE); if (q === null) return; await toucher0(q); await api.sleep(900); } };
     const erreurs = () => lire('JSON.stringify([...(window.__erreurs ?? []), ...(window.__errs ?? [])])');
-    const au = async (graine, tic, [cx, cy], { crans = 1, ordres } = {}) => {
-      await poser(graine, tic, ordres);
+    const au = async (graine, tic, [cx, cy], { crans = 1, ordres, azur, bulles = false } = {}) => {
+      await poser(graine, tic, ordres, azur);
       await api.eval(`(() => { window.__erreurs = []; const n = t => window.__erreurs.push(String(t)); addEventListener('error', e => n(e.message)); addEventListener('unhandledrejection', e => n('rejet ' + e.reason)); for (const g of ['error', 'warn']) { const f = console[g]; console[g] = (...x) => { n(g + ' ' + x.map(String).join(' ')); f(...x); }; } return 1; })()`);
       for (let k = 0; k < crans; k++) await zoomer(taille[0] / 2, taille[1] / 2);
-      await centrer(cx, cy); await api.sleep(1500); await sansBulle();
+      await centrer(cx, cy); await api.sleep(1500); if (!bulles) await sansBulle();
     };
     // (la bulle et la ligne d'un refus vivent 3 s : cette scène se prend plus tôt)
     const voir = async (nom, apres = 4000) => {
@@ -370,6 +372,22 @@ export default async function (api) {
     };
     const annuler = async () => { await echap(); if (await milieu('[data-role="annuler-ordre"]') !== null) await presser('[data-role="annuler-ordre"]'); };
     const azur = [72, 56], coeur = () => lire('JSON.stringify((() => { const v = window.__v2.vue(); return [v.coeurs[0], v.coeurs[1]]; })())');
+    if (mode === 'captures186') {
+      // les parties entières des joueurs neufs, Azur rejouant ses ordres (186 i) ; `t` : leurs ordres d'avant ce tic seulement
+      const neuve = (joueur, graine, t) => { const d = JSON.parse(readFileSync(new URL(`../../tests/donnees/neuf-${joueur}-contact-${graine}.json`, import.meta.url), 'utf8')); return { ordres: d.ordres.filter(([q]) => q < t), azur: d.azur }; };
+      const avancer = async s => { for (let k = 0; k < s; k++) await api.eval('Promise.resolve(window.__v2.avancer(1)).then(() => 1)'); }, dite = async motif => { for (let k = 0; k < 90 && !motif.test((await bande())?.texte ?? ''); k++) await api.sleep(500); return (await bande())?.texte ?? null; };
+      if (/[ab]/.test(parts)) {
+        await au(13, 2400, [44, 58], { crans: 0, ...neuve('d', 13, 2400) }); const loin = await lire('JSON.stringify(window.__v2.corpsProche(50, 56))');
+        await presser('.hud [data-ordre="coeur"]'); await toucher0([loin.ex, loin.ey]); dire({ mode, nom: 'a', dit: await dite(/environ|arrivera|plus de/) }); await voir('a-prix-et-duree', 800);
+        if (parts.includes('b')) { await presser('[data-nom="confirmer"]'); await avancer(3); await voir('b-coeur-ordonne', 1500); for (let k = 0; k < 2 && (await etat()).feuille !== 'coeur'; k++) await toucher0(await place(...await coeur())); await voir('b-feuille-coeur', 1500); await echap(); }   // (la loupe s'ouvre : le cœur, ou le flocon)
+      }
+      // (d) son Appel s'use contre un reste d'Azur ; (e) laissé là, il s'éteint, et le carnet le dit
+      if (parts.includes('d')) { await au(22, 1800, [60, 54], neuve('e', 22, 1790)); await avancer(1); await voir('d-s-eteint-dans', 1500); }
+      if (parts.includes('e')) { await au(22, 2070, [60, 54], neuve('e', 22, 1790)); const eteint = () => api.eval(`/éteint/.test(document.querySelector('[data-role="carnet-texte"]')?.textContent ?? '')`); for (let k = 0; k < 40 && !await eteint(); k++) await api.eval('Promise.resolve(window.__v2.avancer(0.2)).then(() => 1)'); await voir('e-s-est-eteint', 300); }
+      // (f) la bulle d'une première rencontre, à la place des propositions au portrait
+      if (parts.includes('f')) { await au(13, 940, [56, 56], { crans: 0, bulles: true, ...neuve('d', 13, 940) }); await avancer(2); await voir('f-premiere-rencontre', 1500); }
+      return;
+    }
     if (/[abdefg]/.test(parts)) await au(13, 1286, [68, 57]);
     if (parts.includes('a')) { await presser('.hud [data-ordre="tenir"]'); const q = await place(...azur); await toucher0(q); await voir('a-tenir-refuse-azur', 1200); await annuler(); }
     if (parts.includes('d')) {

@@ -56,3 +56,12 @@ test('186-1 et 186-2 : les relevés du jugement, graines 61 à 90 — trente dé
   const C = DUREE.resumer(c), M = ARRIVE.resumer(m); assert.equal(C.dates, 30); assert.deepEqual(new Set(c.map(o => o.lieu)), new Set(DUREE.LIEUX_COEUR));
   assert.ok(M.promesses >= 40, `${M.promesses} promesses`);
 });
+test('186-3 : le relevé, aux trois tailles, trois scènes, 200 points de la peau d\'Azur — 98 glissers sur 100 au moins tiennent ; chaque manque est un Appel que le ruban annonçait, sur un pixel hors de PORTEE_PEAU', async () => {
+  const { PORTEE_PEAU } = await import('../src/interface/visee.js'), l = lire('../docs/v2/s1/releves/s2f-points.jsonl'); assert.equal(l.length, 9);
+  assert.deepEqual([...new Set(l.map(o => o.ecran))], ['1400x966', '823x707', '390x844']);
+  for (const o of l) {
+    const ou = `${o.ecran}, ${o.scene}`, appels = o.manques.filter(m => m[0] === 'bleu' && /^appel/.test(m[4])); assert.equal(o.points, 200);
+    assert.ok(o.tenus >= 196, ou); assert.equal(o.tenus + o.appelsBleu, 200, ou); assert.equal(o.tenus, o.morsures + o.doutes, ou); assert.equal(o.bilan.bleu.ruban.appel ?? 0, o.appelsBleu, ou);
+    assert.equal(appels.length, o.appelsBleu, ou); assert.ok(appels.every(m => m[3] > PORTEE_PEAU), ou); assert.deepEqual([o.morsuresSol, o.feuillesSol], [0, 0], ou);
+  }
+});
