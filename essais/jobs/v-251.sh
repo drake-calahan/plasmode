@@ -1,0 +1,1 @@
+for g in $(seq 251 260); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/sondes/verite-194.mjs --graines {} --plans vivres,trancher,assaut,attendre3 > out/v-{}.txt'; cat out/v-*.txt > out/c-verite-$(cat essais/nom).jsonl
