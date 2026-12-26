@@ -23,7 +23,7 @@ const MUTATIONS = [
   ['O1', 'un lieu sans pousseChoisie suit aussi : ses journaux ne se rejouent plus', OD, 'if (!choisitSaPousse(monde, org)) return;', '', odeur],
   ['O2', 'un flocon qu\'une autre épingle prend déjà compte', OD, ' || (pris !== null && pris(monde, org, g))', '', odeur],
   ['O3', 'tout flocon révélé attire l\'Appel, même hors de sa tache', OD, 'if ((x - lue.cx) * (x - lue.cx) + (y - lue.cy) * (y - lue.cy) > lue.rayon * lue.rayon) continue;', '', odeur],
-  ['O4', 'une cible qui attend la fin d\'un verrou ne suit pas', OD, 'if (J[a].etat === VERROUILLE && J[a].x >= 0 && J[a].type === TYPE_ETENDUE) {', 'if (false) {', odeur],
+  ['O4', 'une cible qui attend la fin d\'un verrou ne suit pas', OD, 'if (J[a].etat === VERROUILLE && J[a].x >= 0 && J[a].type === TYPE_ETENDUE && !viseUnCoeur(org, 0, a)) {', 'if (false) {', odeur],
   ['O5', 'la dernière cellule lue l\'emporte sur la plus proche', OD, 'if (d < d2) { d2 = d; mieux = i; }', 'd2 = d; mieux = i;', odeur],
   ['O6', 'la liste du tic se garde pour le suivant', OD, '  T.nSuivis[0] = 0;\n', '', odeur],
   ['O7', 'l\'usure de l\'épingle ne repart pas de zéro', IN, 'org.sansProgres[r] = 0; org.meilleureDist[r] = s >= 0', 'org.meilleureDist[r] = s >= 0', odeur],
