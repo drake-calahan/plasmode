@@ -29,10 +29,12 @@ export const TRESOR_BOUGE = 0.25;
 export const CONCENTRATION_PUITS = 0.6;
 /** Un flocon est vide quand la carte y écrit « 0 S ». */
 const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEUTRE = 0.5, MEME_COTE = 5;
+/** Le tissu d'une cellule disparue sous lequel c'est la faim qui l'a prise ; au-dessus, c'est une coupe, l'observateur, l'usure : elles ont leur ligne. */
+const MOURANTE = 0.3;
 const TYPE_MORSURE = 5, NF = CG_NB_FLOCONS + 19, F = CG_NB_FLOCONS;   // une famille par flocon, puis FAMILLES (1 à 18)
 
 const releve = () => ({
-  p: -9, bon: false, s: 0, net: 0, n: 0, m: 0, tresor: 0, tresors: 0, veines: 0, tissu: 0, phi: 0, pompe: 0, combat: 0, cede: 0, usure: 0, part: new Float64Array(NF), termes: [0, 0, 0, 0],
+  p: -9, bon: false, frappe: false, s: 0, net: 0, n: 0, m: 0, tresor: 0, tresors: 0, veines: 0, tissu: 0, phi: 0, pompe: 0, combat: 0, cede: 0, usure: 0, part: new Float64Array(NF), termes: [0, 0, 0, 0],
   miennes: new Int32Array(CG_NB_FLOCONS), nourries: new Int32Array(CG_NB_FLOCONS), rivales: new Int32Array(CG_NB_FLOCONS), coupees: new Int32Array(CG_NB_FLOCONS), reste: new Float64Array(CG_NB_FLOCONS),
 });
 
@@ -45,11 +47,11 @@ export function creerGain() {
   const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 };
   let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), dit = null, etat = '';
   const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8), chocs = new Float64Array(8);
-  let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls
+  let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée
 
   function remettre() {
     for (const r of R) r.p = -9;
-    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = ''; ordonnes.clear(); epingles.clear(); chocs.fill(0); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0;
+    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = ''; ordonnes.clear(); epingles.clear(); chocs.fill(0); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; masses.fill(0); secteurs.fill(0);
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
@@ -113,7 +115,8 @@ export function creerGain() {
     const E = vue.evenements, W = vue.W;
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE];
-      if (type === EVENEMENTS.coupe && E[b + EV_A1] !== JOUEUR) coupeur |= 1 << E[b + EV_A1];
+      if ((type === EVENEMENTS.intervention && E[b + EV_A1] === GENRES_ANNONCE.prelevement) || (type === EVENEMENTS.expression && E[b + EV_A1] === JOUEUR)) frappe = true;
+      else if (type === EVENEMENTS.coupe && E[b + EV_A1] !== JOUEUR) coupeur |= 1 << E[b + EV_A1];
       else if (type === EVENEMENTS.rupture && E[b + EV_A1] === JOUEUR) {
         const i = E[b + EV_A2], c = { x: i % W, y: (i - i % W) / W };
         if (E[b + EV_A3] === CAUSES_RUPTURE.coupe) coupe = c; else if (E[b + EV_A3] === CAUSES_RUPTURE.coupeEtrangere) coupeElle = c;
@@ -138,11 +141,22 @@ export function creerGain() {
     }
   }
 
+  // trois fois par pouls, où le tissu fond : ce qu'ont perdu les cellules reliées au cœur (`relie`), et celles, déjà maigres, qui viennent de disparaître
+  function fondre(vue, relie) {
+    if (masses.length !== vue.N) masses = new Float32Array(vue.N);
+    const M = vue.cellules, P = vue.proprio, W = vue.W, h = coeurDe(vue), hx = h < 0 ? 0 : vue.coeurs[h + CO_X], hy = h < 0 ? 0 : vue.coeurs[h + CO_Y];
+    for (let i = 0; i < vue.N; i++) {
+      const m = P[i] === JOUEUR ? M[i * CE_LARGEUR + CE_M] : 0;
+      if (masses[i] > m && (m > 0 ? relie[i] === 1 : masses[i] < MOURANTE)) secteurs[octant(i % W - hx, (i - i % W) / W - hy)] += masses[i] - m;
+      masses[i] = m;
+    }
+  }
+
   // le relevé du pouls fini `p`
   function relever(vue, p) {
     const a = R[2], B = vue.bilan, L = vue.lignes, C = vue.comptes, G = vue.gisements, P = vue.proprio, W = vue.W, x = a.part, h = coeurDe(vue);
     R = [a, R[0], R[1]];
-    a.p = p; a.termes[0] = rnd(B[BI_REVENU]); a.termes[1] = rnd(B[BI_ENTRETIEN]); a.termes[2] = rnd(B[BI_PERTES]); a.termes[3] = rnd(B[BI_ECHANGES]);
+    a.p = p; a.frappe = frappe; a.termes[0] = rnd(B[BI_REVENU]); a.termes[1] = rnd(B[BI_ENTRETIEN]); a.termes[2] = rnd(B[BI_PERTES]); a.termes[3] = rnd(B[BI_ECHANGES]);
     a.s = a.termes[0] + a.termes[1] + a.termes[2] + a.termes[3];
     a.veines = vue.tableauBord[TB_ENTRETIEN_VEINES]; a.tissu = vue.tableauBord[TB_ENTRETIEN_TISSU]; a.pompe = L[3]; a.combat = Math.max(0, L[2] - a.veines - a.tissu); a.cede = C[CG_CEDE];
     let flocons = 0; for (let g = 0; g < CG_NB_FLOCONS; g++) { x[g] = C[CG_FLOCONS + g]; flocons += x[g]; }
@@ -156,18 +170,10 @@ export function creerGain() {
     a.bon = Math.abs(flocons - L[0]) <= ECART_FLOCONS && Math.abs(a.net - a.s) <= ECART_BILAN;
     a.tresor = h < 0 ? 0 : vue.coeurs[h + CO_TRESOR]; a.phi = phi; a.tresors = 0;
     for (let q = 0; q < CO_LIGNES; q++) if (vue.coeurs[q * CO_LARGEUR + CO_X] >= 0) a.tresors += vue.coeurs[q * CO_LARGEUR + CO_TRESOR];   // un second cœur a le sien
-    // les cellules : combien, leur tissu, où il a fondu depuis le pouls d'avant
-    if (masses.length !== vue.N) masses = new Float32Array(vue.N);
-    const M = vue.cellules, hx = h < 0 ? 0 : vue.coeurs[h + CO_X], hy = h < 0 ? 0 : vue.coeurs[h + CO_Y];
-    a.n = 0; a.m = 0; secteurs.fill(0);
-    for (let i = 0; i < vue.N; i++) {
-      const m = P[i] === JOUEUR ? M[i * CE_LARGEUR + CE_M] : 0;
-      if (P[i] === JOUEUR) { a.n++; a.m += m; }
-      if (masses[i] > m) secteurs[octant(i % W - hx, (i - i % W) / W - hy)] += masses[i] - m;
-      masses[i] = m;
-    }
+    // les cellules : combien, et leur tissu
+    const M = vue.cellules; a.n = 0; a.m = 0; for (let i = 0; i < vue.N; i++) if (P[i] === JOUEUR) { a.n++; a.m += M[i * CE_LARGEUR + CE_M]; }
     // chaque flocon révélé : les cellules du joueur qui y sont, reliées ou non, celles qui y trouvent du sucre, celles d'une autre souche
-    const relie = corpsMarque(vue), sol = vue.resteSol;
+    const relie = corpsMarque(vue), sol = vue.resteSol; fondre(vue, relie);
     a.miennes.fill(0); a.nourries.fill(0); a.rivales.fill(0); a.coupees.fill(0); a.reste.fill(0);
     for (let r = 0; r < GI_LIGNES; r++) {
       const b = r * GI_LARGEUR, g = G[b + GI_NUMERO];
@@ -231,6 +237,8 @@ export function creerGain() {
     const a = R[0], b = R[1];
     if (b.p !== a.p - 1 || !a.bon) return '';
     const n = a.n - b.n, m = a.m - b.m, sucre = a.net - m - (a.tresors - b.tresors), E = ETATS_GAIN;
+    // (l'observateur et une carte prennent leur part juste après le bilan : ce pouls-ci ne la compte pas, le suivant la compte ; ces deux-là, on ne dit que ce que les cellules ont fait)
+    if (a.frappe || b.frappe) return n < 0 ? etatGain(E.maigrit, n) : m > NEUTRE ? (n > 0 ? etatGain(E.grandit, n) : etatGain(E.epaissit)) : etatGain(m < -NEUTRE ? E.maigrit : E.tient);
     if (a.s >= 1 && a.net > NEUTRE) return n > 0 ? etatGain(E.grandit, n) : sucre > NEUTRE && sucre > m ? etatGain(E.garde) : m > 0 ? etatGain(E.epaissit) : m < -NEUTRE ? etatGain(E.maigrit, Math.min(0, n)) : etatGain(E.tient);
     if (a.s <= -1 && a.net < -NEUTRE) return n < 0 ? etatGain(E.maigrit, n) : sucre < -NEUTRE && sucre < m ? etatGain(E.puise) : etatGain(m < 0 ? E.maigrit : E.tient);
     return n > 0 && m > 0 ? etatGain(E.grandit, n) : n < 0 && m < 0 ? etatGain(E.maigrit, n) : etatGain(E.tient);
@@ -247,7 +255,7 @@ export function creerGain() {
     if (modele.cause !== null) vu.push(...phraseCause(modele.cause).filter(t => t !== ''));
     if (etat !== '') vu.push(`${etat}.`);
     const suite = b.p === a.p - 1 && a.bon, dT = a.tresors - b.tresors;
-    if (suite && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));
+    if (suite && !a.frappe && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));
     if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);
     const flocons = []; for (let g = 0; g < CG_NB_FLOCONS; g++) flocons.push([nomFlocon(nomDe(vue, g)), rnd(x[g])]);
     const qui = rivaleSeule(vue, presentes(vue)), avec = echangesAvec(qui), T = ['Revenu', 'Entretien', 'Pertes', 'Échanges'];
@@ -279,8 +287,8 @@ export function creerGain() {
         relever(vue, p); juger(vue); etat = etatDe();
         modele.texte = dit !== null ? ligneCause(dit.cause) : etat; modele.ton = dit === null ? 'etat' : dit.cause.hausse ? 'hausse' : 'perte';
         modele.tresor = tresor(vue); feuille(vue);
-        chocs.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0;
-      }
+        chocs.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0; frappe = false; secteurs.fill(0);
+      } else if (t % RELEVE === RELEVE - 1) fondre(vue, corpsMarque(vue));
       ordres(vue);
     }
     modele.tresor = tresor(vue);

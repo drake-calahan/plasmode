@@ -34,13 +34,14 @@ test('194 (b) : le champ 54 suit le champ 53 ; quarante-quatre colonnes, une par
   assert.deepEqual([CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR, CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE], [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]);
 });
 
-test('194 (b) : à chaque pouls, le champ 54 est le livre du monde, terme par terme, dans deux parties de Premier contact, une du Détour, une de La lampe et une du Dédale', async () => {
+test('194 (b) : à chaque pouls, le champ 54 est le livre du monde, terme par terme, dans deux parties de Premier contact, une du Détour, une de La lampe et une de Carmin, où un flocon n\'a que du phosphore', async () => {
   const vus = {};
-  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 3, 3800], ['dedale', 1, 1900]]) {
+  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 3, 3800], ['carmin', 1, 1900]]) {
     const L = await deux(quoi, graine, fin); assert.ok(L.length >= 30, `${quoi} : ${L.length} pouls`);
     for (const { la, c, l } of L) {
       const ici = `${quoi} ${graine}, tic ${la.t}`, v = k => la.L[k] ?? 0; let somme = 0;
       for (let g = 0; g < CG_NB_FLOCONS; g++) { pres(c[CG_FLOCONS + g], v(`f${g}`), `${ici}, flocon ${g}`); somme += c[g]; if (c[g] > 0) vus[`${quoi} f${g}`] = 1; if ((la.fl[g]?.[1] ?? 0) - c[g] > 1) vus.partage = 1; }
+      if (quoi === 'carmin' && la.fl[7][3] > 0) vus.phosphore = 1;   // (son huitième flocon ne porte que du phosphore : il ne nourrit pas de sucre)
       pres(somme, l[0], `${ici}, la somme des flocons est la ligne L0`);
       for (const [k, col, s] of [['mordu', CG_CEDE, -1], ['pris', CG_PRIS, 1], ['coupe', CG_COUPE, -1], ['coupeElle', CG_COUPE_ELLE, -1], ['scalpel', CG_SCALPEL, -1], ['lampe', CG_LAMPE, -1], ['gene', CG_GENE, -1], ['autre', CG_AUTRE, -1], ['coeur', CG_COEUR, -1]]) { pres(s * c[col], v(k), `${ici}, ${k}`); if (c[col] > 0.5) vus[k] = 1; }
       pres(-c[CG_ISOLEE], v('isolee') + v('abattue'), `${ici}, isolée`);
@@ -50,7 +51,7 @@ test('194 (b) : à chaque pouls, le champ 54 est le livre du monde, terme par te
       pres(l[7], c[CG_COUPE] + c[CG_COUPE_ELLE] + c[CG_ISOLEE] + c[CG_CEDE] / 2, `${ici}, la ligne L7`);
     }
   }
-  for (const k of ['partage', 'mordu', 'pris', 'coupeElle', 'scalpel', 'lampe', 'delie']) assert.ok(vus[k], `aucun pouls avec ${k} : l'essai ne le voit pas`);
+  for (const k of ['partage', 'mordu', 'pris', 'coupeElle', 'scalpel', 'lampe', 'delie', 'phosphore']) assert.ok(vus[k], `aucun pouls avec ${k} : l'essai ne le voit pas`);
 });
 
 test('194 (b) : ce que ta propre coupe te coûte, une branche rendue et son morceau se comptent à part, comme le monde les perd', () => {

@@ -33,6 +33,7 @@ test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c
   // (assez de cas pour que l'essai voie quelque chose)
   assert.ok(T.episodes >= 10 && T.ecrites === T.episodes, JSON.stringify(T)); assert.ok(T.dites >= 15 && T.justes === T.dites && T.existe === T.nees && T.parts === T.nees, JSON.stringify(T));
   assert.ok(T.hausses >= 1 && T.haussesJustes === T.hausses, JSON.stringify(T)); assert.ok(T.etats >= 40 && T.etatsJustes === T.etats && T.tresors >= 40 && T.tresorsJustes === T.tresors, JSON.stringify(T));
+  assert.ok(T.lieux >= 60 && T.lieuxJustes === T.lieux, JSON.stringify(T));   // (c) le côté de chaque perte de la feuille
   assert.equal(T.carnet, 0, 'le carnet n\'en dit rien : la phrase est au panneau (194-3)');
 });
 
@@ -40,7 +41,7 @@ test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c
 
 test('194 (b, à La lampe) : elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
   const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.ecrites >= 3 && T.ecrites === T.episodes && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
-  assert.ok(T.phrases.some(t => /^La lampe t'a brûlé : − 3\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
+  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 3\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
 });
 
 test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grandit, garde du sucre, épaissit, tient, maigrit, ou puise dans son sucre', () => {
@@ -64,6 +65,20 @@ test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grand
   assert.equal(dit(lui({ coeurs: coeurs(12) }), lui()).texte, 'Ton corps tient');
   for (const o of [{ corps: n(44) }, {}, { m: 1.2 }]) { const d = dit(o); assert.equal(d.ton, 'etat'); conforme(d.texte); }
   for (const o of [{ corps: n(37) }, { m: 0.9 }, {}]) conforme(dit({ ...faim, ...o }, faim).texte);
+});
+
+test('194 (a) : au pouls où le scalpel prend, ou celui où une carte est exprimée, le corps perd ce que son bilan n\'a pas encore : la rangée ne dit que ses cellules, là et au pouls d\'après', () => {
+  const n = k => corpsSur([], k), D = o => pouls({ flocons: { 0: 7 }, ...o }), frappe = a1 => ({ evenements: [{ type: 'intervention', a1, a2: 4, a3: 0 }] }), dits = (...P) => jouer([D(), ...P.map(D)]);
+  // le bilan dit + 3 S ; le scalpel vient d'ôter quatre cellules, et leur sucre
+  const s = dits({ ...frappe(1), corps: n(36) }).at(-1); assert.equal(s.texte, 'Ton corps maigrit : − 4 cellules'); assert.ok(!s.vu.some(t => /gagnés/.test(t)), s.vu.join(' | '));
+  assert.equal(dits({ ...frappe(1), corps: n(44) }).at(-1).texte, 'Ton corps grandit : + 4 cellules', 'il en a poussé plus qu\'il n\'en a pris'); assert.equal(dits({ ...frappe(1), m: 0.9 }).at(-1).texte, 'Ton corps maigrit');
+  // au pouls d'après, le chiffre compte le scalpel : + 3 S gagnés, 2 S pris au pouls d'avant
+  const apres = o => dits({ ...frappe(1), corps: n(36) }, { scalpel: 2, corps: n(36), ...o }).at(-1).texte;
+  assert.equal(apres({}), 'Ton corps tient'); assert.equal(apres({ m: 1.2 }), 'Ton corps épaissit'); assert.equal(apres({ corps: n(38) }), 'Ton corps grandit : + 2 cellules');
+  assert.equal(dits({ ...frappe(1), corps: n(36) }, { scalpel: 2, corps: n(36) }, { corps: n(36) }).at(-1).texte, 'Ton corps garde du sucre', 'deux pouls après, tout se tient');
+  // la lampe, elle, brûle dans le pouls : son allumage n'ôte rien
+  assert.equal(dits({ ...frappe(2), corps: n(36) }).at(-1).texte, 'Ton corps garde du sucre');
+  const carte = a1 => dits({ tresor: 2, evenements: [{ type: 'expression', a1, a2: 0, a3: 1 }] }).at(-1).texte; assert.equal(carte(F.JOUEUR), 'Ton corps tient', 'son prix sort du Trésor, il n\'est pas resté dans le corps'); assert.equal(carte(AZUR), 'Ton corps garde du sucre');
 });
 
 test('194 (a) : la ligne du Trésor dit s\'il monte, baisse ou reste ; quand le gain est positif et que le cœur n\'a pas de quoi le remplir, que rien n\'y arrive', () => {
@@ -146,7 +161,7 @@ test('194 (b) : chaque autre cause a sa phrase, et la feuille dit où', () => {
 test('194 (b, c) : la lampe n\'est pas le scalpel, ni l\'un ni l\'autre la faim : chacun a sa phrase et son côté, celui de son annonce ; ce que l\'écran ne sait pas nommer se tait, et la feuille le compte à part', () => {
   const D = pouls(), an = (genre, x, y, tEffet = 100, etat = 1) => ({ j2: { annonces: [[genre, 0, tEffet, 9999, 0, x, y, 0, -1, -1, -1, etat]] } });
   const l = chute({ ...D, ...an(F.GENRES_ANNONCE.lampe, 52, 80) }, { ...D, ...an(F.GENRES_ANNONCE.lampe, 52, 80), lampe: 33 });
-  assert.equal(l.texte, 'La lampe t\'a brûlé : − 33 S'); assert.deepEqual(l.vu.slice(0, 2), ['La lampe a brûlé tes cellules, vers le bas : 33 S de moins', 'Tout ce qui pousse sous elle brûle, sauf les cœurs.']); assert.ok(l.pourquoi.includes('· lampe : 33 S, vers le bas'));
+  assert.equal(l.texte, 'Brûlé par la lampe : − 33 S'); assert.deepEqual(l.vu.slice(0, 2), ['Tes cellules ont brûlé sous la lampe, vers le bas : 33 S de moins', 'Tout ce qui pousse sous elle brûle, sauf les cœurs.']); assert.ok(l.pourquoi.includes('· lampe : 33 S, vers le bas'));
   const s = chute(D, { ...D, ...an(F.GENRES_ANNONCE.prelevement, 80, 52, 120, 2), scalpel: 9 }); assert.equal(s.vu[0], 'Le scalpel t\'a pris des cellules, vers la droite : 9 S de moins'); assert.ok(s.pourquoi.includes('· scalpel : 9 S, vers la droite'));
   // l'annonce d'un prélèvement à venir ne dit rien de celui qui vient d'avoir lieu ; celle d'un autre genre non plus
   for (const o of [an(F.GENRES_ANNONCE.prelevement, 80, 52, 1800, 0), an(F.GENRES_ANNONCE.sel, 80, 52)]) assert.equal(chute(D, { ...D, ...o, scalpel: 9 }).vu[0], 'Le scalpel t\'a pris des cellules : 9 S de moins');
@@ -182,7 +197,20 @@ test('194 (b), 184 (c) : « contre un reste d\'Azur » quand il use plus de tes 
   const autour = { ...C, corps: goutte(52, 52, 40), etrangers: [[60, 52, AZUR]], j2: { ...codeAzur(40, 1), contact: (x, y) => (Math.hypot(x - 52, y - 52) > 3 ? 2 : 0) } };
   assert.equal(chute(pouls(autour), pouls({ ...autour, combat: 4 })).vu[0], 'Tes cellules s\'usent au contact d\'une rivale : 4 S de moins');
   // la maigreur : où le tissu a fondu
-  const v = chute(pouls(), pouls({ maigre: 5, corps: goutte(52, 52, 40).filter(([x]) => x < 54) })).vu[0]; assert.equal(v, 'Des cellules maigrissent, surtout vers la droite : 4 S de moins'); conforme(v);
+  const v = chute(pouls(), pouls({ maigre: 5, m: x => (x >= 54 ? 0.9 : 1) })).vu[0]; assert.equal(v, 'Des cellules maigrissent, surtout vers la droite : 4 S de moins'); conforme(v);
+});
+
+test('194 (c) : où des cellules maigrissent : ce que la faim ôte aux cellules reliées, tout au long du pouls ; ni une coupe, ni un morceau coupé, ni ce qui repousse n\'y change rien', () => {
+  const lieu = (P, o) => jouer(P, o).at(-1).pourquoi.find(t => t.startsWith('· cellules qui maigrissent')), D = pouls(), droite = x => (x > 54 ? 0.9 : 1), rond = goutte(52, 52, 40);
+  // Azur en a coupé neuf à gauche ; la faim, elle, est à droite
+  assert.equal(lieu([D, D, { ...D, corps: rond.filter(([x]) => x > 49), coupeElle: 9, maigre: 5, m: droite }]), '· cellules qui maigrissent : 5 S, vers la droite');
+  // un morceau coupé de lui se vide à gauche : il a sa ligne à lui
+  const loin = Array.from({ length: 9 }, (_, k) => [30 + k % 3, 50 + ((k / 3) | 0)]), avec = { ...D, corps: [...rond, ...loin] };
+  assert.equal(lieu([avec, avec, { ...avec, delie: 4, maigre: 5, m: x => (x < 40 ? 0.4 : droite(x)) }]), '· cellules qui maigrissent : 5 S, vers la droite');
+  // une cellule morte de faim en était : à droite, les cellules déjà maigres ne sont plus là
+  const maigres = { ...D, m: x => (x > 54 ? 0.2 : 1) }; assert.equal(lieu([maigres, maigres, { ...D, corps: rond.filter(([x]) => x <= 54), maigre: 5 }]), '· cellules qui maigrissent : 5 S, vers la droite');
+  // ce qu'elles ont perdu au premier tiers du pouls, puis repris, a brûlé quand même
+  assert.equal(lieu([D, D, { ...D, maigre: 5 }], { entre: k => (k === 2 ? [{ decalage: 20, m: x => (x > 54 ? 0.7 : 1) }, { decalage: 40 }] : []) }), '· cellules qui maigrissent : 5 S, vers la droite');
 });
 
 test('194 (b), 184 (d) : l\'Entretien qui monte se dit par ce qui coûte : les veines, les cellules, ou les deux, et chacun pour sa part', () => {

@@ -25,20 +25,28 @@ const NOMS = Object.fromEntries(Object.entries(C).map(([n, c]) => [c, n]));
 /** Ce qu'un tic change au livre, terme par terme ; `positif` : une entrée. */
 export const ENTREES = Object.freeze(['sol', 'pris', 'apporte']);
 
+/** Les cellules du joueur reliées à un de ses cœurs en ce moment (huit voisins, jamais par le coin d'une rivale) ; monde.tDelie, lui, attend le tic suivant quand le scalpel vient de passer. */
+export function relieesDe(m) {
+  const v = new Uint8Array(m.N), pile = m.organismes[J].etat.coeurs.map(H => H.cellule), a = i => m.proprio[i], L = m.L; for (const c of pile) v[c] = 1;
+  while (pile.length > 0) { const i = pile.pop(), x = i % L, y = (i / L) | 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const X = x + p, Y = y + q, j = Y * L + X; if (X < 0 || Y < 0 || X >= L || Y >= m.H || v[j] === 1 || a(j) !== J || (p !== 0 && q !== 0 && (a(y * L + X) > J || a(Y * L + x) > J))) continue; v[j] = 1; pile.push(j); } }
+  return v;
+}
 /** Le livre de comptes d'une partie : `tic(P)` après chaque tic joué ; `pouls` : une ligne par pouls. `sur` : ({ m, org, la }) à chaque fin de pouls. */
 export function creerLivre({ sur = null } = {}) {
-  let m = null, mAvant = null, pAvant = null, dAvant = null, rAvant = null, cum = null, morts = [], L = {}, lieux = {}, resteAvant = null, deces = {}, tresorAvant = 0, tresors = [], solAvant = null, versCoeur = 0, nAvant = 0, evs = [], retenu = {};
+  let m = null, mAvant = null, pAvant = null, dAvant = null, rAvant = null, cum = null, morts = [], L = {}, lieux = {}, resteAvant = null, deces = {}, tresorAvant = 0, tresors = [], solAvant = null, versCoeur = 0, nAvant = 0, evs = [], retenu = {}, cotes = {}, dernier = -1;
   const pouls = [];
   const ajouter = (k, x, i = -1, poids = Math.abs(x)) => {
     if (!(Math.abs(x) > 0)) return; L[k] = (L[k] ?? 0) + x;
-    if (i >= 0) { const l = lieux[k] ??= [0, 0, 0]; l[0] += poids; l[1] += poids * (i % m.L); l[2] += poids * ((i / m.L) | 0); }
+    if (i >= 0) { const l = lieux[k] ??= [0, 0, 0]; l[0] += poids; l[1] += poids * (i % m.L); l[2] += poids * ((i / m.L) | 0); situer(k, i, poids); }
   };
+  // le côté d'une perte, vu du premier cœur : sa part dans chacune des huit directions (0 : la droite, 2 : le bas)
+  const situer = (k, i, poids) => { const h = m.organismes[J].etat.coeurs[0]?.cellule ?? -1; if (h < 0) return; const c = cotes[k] ??= [0, 0, 0, 0, 0, 0, 0, 0]; c[(Math.round(Math.atan2(((i / m.L) | 0) - ((h / m.L) | 0), i % m.L - h % m.L) / (Math.PI / 4)) + 8) % 8] += poids; };
   const cumuls = org => { const c = org.etat.cumul, x = org.etatJ2.contact; return { l0: c.extraitGisement[0], ex: c.extrait[0], ent: c.entretien[0], pompe: c.pompe[0], per: c.pertes[0], faim: c.faim[0] + c.perissable[0], trop: c.tropPlein[0] + c.gaspille[0], det: c.detritus[0], dep: c.depense[0], brule: x.brule[0], recu: x.recu[0], cede: x.cede[0], coeur: c.coeur[0], ap: (org.etatJ2.apporte ?? [0])[0], ech: (org.etatJ2.echange ?? [0])[0], sorti: m.etatJ2.sorti[0], sel: org.etatJ2.autodigestion[0] }; };
   function garder(org) {
     mAvant.set(m.m); pAvant.set(m.proprio); dAvant.set(m.tDelie); rAvant.set(m.rendue); cum = cumuls(org); tresors = org.etat.coeurs.map(H => H.tresor[0]); tresorAvant = tresors[0] ?? 0; if (m.K > 1) solAvant.set(m.reserve[0]);
   }
   return { pouls, tic(P) {
-    const monde = mondeDe(P), org = monde.organismes[J]; if (!org) return;
+    const monde = mondeDe(P), org = monde.organismes[J]; if (!org || (m === monde && monde.tic === dernier)) return; dernier = monde.tic;   // (une partie finie ne joue plus)
     if (m !== monde) {
       m = monde; mAvant = new Float64Array(m.N); pAvant = new Uint8Array(m.N); dAvant = new Int32Array(m.N); rAvant = new Uint8Array(m.N); solAvant = new Float64Array(m.N);
       resteAvant = m.etat.gisements.map(g => g?.initial ?? 0);
@@ -58,9 +66,10 @@ export function creerLivre({ sur = null } = {}) {
     let per = d.per; const ev = m.evenements.filter(e => e.tic === t);
     // (l'observateur passe après l'écriture du bilan, au dernier tic du pouls : le chiffre du panneau ne le compte qu'au pouls suivant)
     // (un scalpel, ou une carte exprimée ; la lampe, elle, brûle au début du tic)
-    for (const k in retenu) ajouter(k, -retenu[k]); retenu = {};
-    const apresBilan = (k, x) => { per -= x; if (t % POULS === POULS - 1) retenu[k] = x; else ajouter(k, -x); };
-    if (d.sorti > 0) { if (lampe) { ajouter('lampe', -d.sorti); per -= d.sorti; } else apresBilan('scalpel', d.sorti); }
+    for (const k in retenu) { ajouter(k, -retenu[k].x); for (const [i, q] of retenu[k].prises) situer(k, i, q); } retenu = {};
+    const prises = d.sorti > 0 ? morts.filter(([, x]) => x === C.prelevement || lampe).map(([i]) => [i, mAvant[i]]) : [];   // (les cellules que l'observateur a ôtées)
+    const apresBilan = (k, x) => { per -= x; if (t % POULS === POULS - 1) retenu[k] = { x, prises: k === 'scalpel' ? prises : [] }; else { ajouter(k, -x); if (k === 'scalpel') for (const [i, q] of prises) situer(k, i, q); } };
+    if (d.sorti > 0) { if (lampe) { ajouter('lampe', -d.sorti); per -= d.sorti; for (const [i, q] of prises) situer('lampe', i, q); } else apresBilan('scalpel', d.sorti); }
     if (ev.some(e => e.type === 'expression' && e.org === J)) { const { k, quantite: q } = prixExpression(m.etat.acte ?? 1); if (k === 0 && tresorAvant - org.etat.coeurs[0].tresor[0] > q / 2) apresBilan('gene', q); }
     if (d.sel > 0) { ajouter('sel', -d.sel); per -= d.sel; }
     if (ev.some(e => e.type === 'coeurDeplace' && e.org === J && e.cause === 'commande') && per >= 2 && tresorAvant - (org.etat.coeurs[0]?.tresor[0] ?? 0) > 1) { ajouter('coeur', -2); per -= 2; }
@@ -91,13 +100,13 @@ export function creerLivre({ sur = null } = {}) {
       matiereOrganisme(m, org);
       // l'entretien du corps, partagé entre ses veines et son tissu comme la règle le partage (apercus.js : TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU)
       const ev = V[6], et = V[7], corps = L.corps ?? 0; delete L.corps; if (ev + et > 0) { L.veines = corps * ev / (ev + et); L.tissu = corps * et / (ev + et); } else L.tissu = corps;
-      const G = m.etat.gisements; for (let g = 1; g < G.length; g++) { let miennes = 0, leurs = 0, reste = 0, pleines = 0, coupees = 0; for (let i = 0; i < m.N; i++) if (m.gisement[i] === g) { if (m.proprio[i] === J && m.tDelie[i] < 0) { miennes++; if (m.reserve[0][i] > 0) pleines++; } else if (m.proprio[i] === J) coupees++; else if (m.proprio[i] > 1) leurs++; reste += m.reserve[0][i]; } fl[g - 1] = [+(L[`f${g - 1}`] ?? 0).toFixed(2), +(resteAvant[g] - reste).toFixed(2), +reste.toFixed(1), miennes, leurs, pleines, coupees]; resteAvant[g] = reste; }
+      const lie = relieesDe(m), G = m.etat.gisements; for (let g = 1; g < G.length; g++) { let miennes = 0, leurs = 0, reste = 0, pleines = 0, coupees = 0; for (let i = 0; i < m.N; i++) if (m.gisement[i] === g) { if (lie[i] === 1) { miennes++; if (m.reserve[0][i] > 0) pleines++; } else if (m.proprio[i] === J) coupees++; else if (m.proprio[i] > 1) leurs++; reste += m.reserve[0][i]; } fl[g - 1] = [+(L[`f${g - 1}`] ?? 0).toFixed(2), +(resteAvant[g] - reste).toFixed(2), +reste.toFixed(1), miennes, leurs, pleines, coupees]; resteAvant[g] = reste; }
       let mobile = 0, prov = 0, chan = 0, bio = 0, del = 0; for (let a = 0; a < org.n; a++) { const i = org.liste[a]; mobile += (K.capacite[0] * m.m[i] + K.capaciteVeine[0] * m.vol[i]) * m.facteurC[i] * m.phi[0][i]; prov += m.provision[0][i]; chan += m.chantier[0][i]; bio += m.m[i]; if (m.tDelie[i] >= 0) del++; }
       const o = {}; for (const k in L) if (Math.abs(L[k]) >= 0.005) o[k] = +L[k].toFixed(3);
       const ou = {}; for (const k in lieux) if (lieux[k][0] > 0.2) ou[k] = [Math.round(lieux[k][1] / lieux[k][0]), Math.round(lieux[k][2] / lieux[k][0])];
-      const la = { t, terme: [B.termes[0], B.termes[1], B.termes[2], B.termes[3]], s: B.surplus[0], net: +somme(Object.values(L)).toFixed(3), L: o, ou, n: org.n, dn: org.n - nAvant, del, stock: { mobile: +mobile.toFixed(1), prov: +prov.toFixed(1), chan: +chan.toFixed(1), tissu: +(bio * K.composition[0]).toFixed(1) },
+      const la = { t, terme: [B.termes[0], B.termes[1], B.termes[2], B.termes[3]], s: B.surplus[0], net: +somme(Object.values(L)).toFixed(3), L: o, ou, cotes, n: org.n, dn: org.n - nAvant, del, stock: { mobile: +mobile.toFixed(1), prov: +prov.toFixed(1), chan: +chan.toFixed(1), tissu: +(bio * K.composition[0]).toFixed(1) },
         coeur: H ? { x: h % m.L, y: (h / m.L) | 0, tresor: +H.tresor[0].toFixed(2), plafond: plafondCoeur(m, org, 0, 0), repu: H.repu[0], faim: H.faim, phi: +m.phi[0][h].toFixed(3), pris: +versCoeur.toFixed(2), autres: +org.etat.coeurs.slice(1).reduce((x, c) => x + (c ? c.tresor[0] : 0), 0).toFixed(2) } : null, fl, deces, ev: evs };
-      pouls.push(la); if (sur !== null) sur({ m, org, la }); L = {}; lieux = {}; deces = {}; versCoeur = 0; nAvant = org.n; evs = [];
+      pouls.push(la); if (sur !== null) sur({ m, org, la }); L = {}; lieux = {}; cotes = {}; deces = {}; versCoeur = 0; nAvant = org.n; evs = [];
     }
     garder(org);
   } };
