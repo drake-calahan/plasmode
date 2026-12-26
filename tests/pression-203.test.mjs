@@ -62,6 +62,9 @@ test('203-3 : le compte retombe : la cause se dit trois secondes, puis l\'étiqu
   assert.equal(mot(apres({})), 'Retour à 0 : ta force 12, sa tenue 16');
   // le siège levé
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 110, presse: null, reste: 40 }])), 'Retour à 0 : son cœur mange de nouveau');
+  // (au banc, vivres 30 : entre deux pas il a mangé un reste, puis plus rien ; le compte de 4 retombait sans un mot) ; ce qu'il mangeait avant le dernier pas compté n'y est pour rien
+  assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 102, presse: null, reste: 25, compte: 4 }, { tic: 110, presse: null, reste: 0 }])), 'Retour à 0 : son cœur a encore mangé');
+  assert.equal(mot(suite([{ presse: null, reste: 0, compte: 3 }, { tic: 102, presse: null, reste: 25, compte: 3 }, { tic: 110, presse: null, reste: 0, compte: 4 }, { tic: 120, presse: null, reste: 0 }])), '');
   // il a trouvé à manger entre deux pas : le compte est encore là, sans un mot faux
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 103, presse: null, reste: 40, compte: 4 }])), 'Cœur d\'Azur : 4/6');
   // il sort de ta vue : l'écran ne sait pas, il ne dit rien ; Azur épargnée ou dévorée après la merci : ce n'est pas une chute
@@ -106,6 +109,6 @@ test('203-3 : au téléphone, qui n\'a ni l\'anneau ni l\'étiquette, le compte 
 });
 
 test('203-3 : les mots sont ceux de l\'écran, et tiennent au téléphone', () => {
-  const textes = [T.coeurPresse(2, 4, 6), T.coeurAffame(2, 4, 6), T.coeurCompte(2, 4, 6), T.coeurAMerci(2), T.coeurTient(2, 12, 16), ...['bouge', 'coupe', 'cedee', 'mange'].map(c => T.compteRetombe(c, 2)), T.compteRetombe('tombe', 2, 1), T.compteRetombe('tombe', 2, 3), T.compteRetombe('force', 2, 12, 16)];
+  const textes = [T.coeurPresse(2, 4, 6), T.coeurAffame(2, 4, 6), T.coeurCompte(2, 4, 6), T.coeurAMerci(2), T.coeurTient(2, 12, 16), ...['bouge', 'coupe', 'cedee', 'mange', 'encore'].map(c => T.compteRetombe(c, 2)), T.compteRetombe('tombe', 2, 1), T.compteRetombe('tombe', 2, 3), T.compteRetombe('force', 2, 12, 16)];
   for (const t of textes) { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.ok(t.length <= 42, `${t.length} signes : ${t}`); assert.doesNotMatch(t, /—|–/); }
 });
