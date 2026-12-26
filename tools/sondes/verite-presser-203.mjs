@@ -11,14 +11,14 @@ import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { evenements, mondeDe } from '../../src/jeu/partie.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
-import { autourDuCoeur } from './presser-203.mjs';
+import { autourDuCoeur, passage } from './presser-203.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 
 const JOUEUR = 1, AZUR = 2, VOISINES = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 
 /** Une partie : { plan, graine, issue, dits: { mot: trames }, faux, nFaux, chutes: { cause: fois }, muettes }. */
 export function mesurerVeritePresser(plan, graine) {
-  const r = creerRessenti(), faux = [], dits = {}, chutes = {}; let pose = false, premiere = true, coupe = -1, compte = null, muettes = 0, suites = 0, nFaux = 0, chute = null, dite = '', M0 = null, mange = -1;
+  const r = creerRessenti(), faux = [], dits = {}, chutes = {}; let pose = false, premiere = true, coupe = -1, compte = null, muettes = 0, suites = 0, nFaux = 0, chute = null, dite = '', tombes = 0, M0 = null, mange = -1;
   const p = partieEcranJ2('contact', graine, { decider: joueurDePlan(plan), suivre: P => {
     const m = M0 = mondeDe(P);
     // son cœur a de quoi manger à cet instant : une cellule de son corps sur un flocon qui n'est pas vide
@@ -32,7 +32,7 @@ export function mesurerVeritePresser(plan, graine) {
       const T = m.travail, C = new Map();
       for (let h = 0; h < az.etat.coeurs.length; h++) {
         const c = az.etat.coeurs[h].cellule; if (c < 0) continue;
-        const A = autourDuCoeur(m, Q, c).filter(a => a.n > 0).map(a => ({ j: a.j, n: a.n, force: 100 * (a.f - T.cF[a.j]), tenue: 100 * T.contactTenue[a.j], presse: a.f > a.r, mes: VOISINES.map(([u, w]) => a.j + u + w * m.L).filter(i => Q[i] === JOUEUR) }));
+        const A = autourDuCoeur(m, Q, c).filter(a => a.n > 0).map(a => ({ j: a.j, n: a.n, force: 100 * (a.f - T.cF[a.j]), tenue: 100 * T.contactTenue[a.j], presse: a.f > a.r && passage(m, c, a.j, Q), mes: VOISINES.map(([u, w]) => a.j + u + w * m.L).filter(i => Q[i] === JOUEUR) }));
         const l = m.etatJ2.mercis.find(x => x.org === AZUR && x.attaquant === JOUEUR && x.coeur === h);
         C.set(h, { c, A, compte: l?.compte ?? 0, fin: l?.fin ?? -1 });
       }
@@ -46,6 +46,8 @@ export function mesurerVeritePresser(plan, graine) {
     dits[mot.replace(/\d+/g, 'N')] = (dits[mot.replace(/\d+/g, 'N')] ?? 0) + 1;
     const dire = q => { nFaux++; if (faux.length < 20) faux.push([v.tic, mot, q]); };
     if (compte === null) return;
+    // (le cœur que le compte visait meurt au pas même : sa ligne n'a plus de cœur, la trame dit encore son compte ce tic-là ; compté à part, comme dans verite-feuille-203)
+    if (M0.etatJ2.mercis.some(z => z.org === AZUR && z.attaquant === JOUEUR && z.coeur < 0)) { tombes++; chute = null; dite = mot; return; }
     const x = v.vivres[0], y = v.vivres[1], L = v.W, moi = [...compte.C.values()].find(h => h.c === y * L + x);
     if (mot === '') { if (chute !== null && x >= 0) { muettes++; dire(`chute muette de ${chute.avant.max}`); } chute = null; dite = ''; return; }
     if (x < 0) dire('caché'); 
@@ -73,7 +75,7 @@ export function mesurerVeritePresser(plan, graine) {
     } else if (chute !== null) { if (x >= 0 && descend === null) { muettes++; dire(`chute muette de ${chute.avant.max}`); } chute = null; }
     dite = mot;
   } });
-  return { plan, graine, issue: p.issue.etat, dits, faux, nFaux, chutes, suites, muettes };
+  return { plan, graine, issue: p.issue.etat, dits, faux, nFaux, chutes, suites, muettes, tombes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

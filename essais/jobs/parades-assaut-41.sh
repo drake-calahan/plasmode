@@ -1,0 +1,1 @@
+bash essais/outils/par.sh parades-212 41 50 assaut
