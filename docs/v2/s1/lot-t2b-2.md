@@ -76,7 +76,7 @@ Sur 62f05c46, à 390 px, « Trop tard : presse le cœur d'Azur » est sorti une 
 - `tests/duree-207.test.mjs` (10), vus échouer dans leurs commits : ead7272b, 3460b0d5 et 35bb486d après la vraie page, 99cc7b75 après les graines neuves. `tests/sondes-t2b2.test.mjs` (3).
 - `tools/sondes/mutations-t2b2.mjs` : **30 mutations, 30 prises** (`releves/t2b2-mutations.jsonl`). E3 et P9 survivaient d'abord ; un essai de plus pour chacune. Celles de « trop tard » sont parties avec lui. Trois motifs d'avant suivent le texte neuf : E3 de 162, H7 de 163b, V11 de s2c2.
 - Six fichiers d'essais d'avant refondus, chacun cite sa forme d'avant : `vivres-azur-163`, `merci-ecran-s1`, `affichage-s2c2`, `ui-u1`, `coeur-azur-s1`, `captures-s2c2`.
-- CI : 62f05c46 a les six dettes connues et la fumée de `mutations-t2b1c.mjs`, rouge sur sa base et corrigée par d74a8b4e, reçu depuis ; celle du dernier commit reste à lire.
+- CI : 62f05c46 a les six dettes connues et la fumée de `mutations-t2b1c.mjs`, rouge sur sa base et corrigée par d74a8b4e, reçu depuis ; 8e7b5035, qui l'a reçue, n'a que les six dettes.
 
 ## 7. La réunion avec T2b-5
 
