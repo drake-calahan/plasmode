@@ -2,7 +2,7 @@
 // quatre journaux des joueurs neufs, une où le joueur mène son cœur (décision 186 b), et six parties des plans (assaut, trancher, vivres, graines 1 et 2). Chaque copie joue le même journal et écrit sa trame à
 // chaque tic ; les deux mondes sont comparés après chaque tic : tous les champs du monde et des organismes, octet par octet, et le reste de l'état.
 //
-//   nice -n 19 node tools/sondes/etat-identique.mjs <copie d'avant> <copie d'après> [--fin=6000] [--parties=2]
+//   nice -n 19 node tools/sondes/etat-identique.mjs <copie d'avant> <copie d'après> [--fin=6000] [--parties=2] [--sauf=comptes]
 //
 // Une ligne par partie : tics comparés, premier écart (null : aucun), `trame` : le premier tic dont les octets de la trame diffèrent (null : aucun ; décision 189 e ; une
 // trame plus grande diffère dès le premier, sans que l'état ait changé), et le temps médian d'un tic, trame comprise, dans chaque copie. Code 1 au premier écart d'état.
@@ -10,7 +10,10 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
-const typer = (cle, x) => (ArrayBuffer.isView(x) ? [x.constructor.name, ...x] : x instanceof Map ? ['Map', ...x] : x instanceof Set ? ['Set', ...x] : typeof x === 'number' && !Number.isFinite(x) ? String(x) : x);
+// (décision 194 b) `--sauf=comptes` : des clés de l'état que l'une des deux copies n'a pas encore, laissées hors de la comparaison
+const SAUF = (process.argv.find(a => a.startsWith('--sauf='))?.slice(7) ?? '').split(',').filter(Boolean);
+const typer = (cle, x) => (SAUF.includes(cle) ? undefined : typer1(x));
+const typer1 = x => (ArrayBuffer.isView(x) ? [x.constructor.name, ...x] : x instanceof Map ? ['Map', ...x] : x instanceof Set ? ['Set', ...x] : typeof x === 'number' && !Number.isFinite(x) ? String(x) : x);
 const octets = t => new Uint8Array(t.buffer, t.byteOffset, t.byteLength), pareils = (a, b) => a.byteLength === b.byteLength && Buffer.compare(octets(a), octets(b)) === 0;
 /** Le premier écart entre deux mondes, null s'ils sont les mêmes à l'octet. */
 export function ecartMondes(a, b) {

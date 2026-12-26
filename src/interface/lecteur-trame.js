@@ -15,7 +15,7 @@
 // mercisCicatrices, tableauBord, pioche, apercusCartes, pause, additionFantome, structuresAutres, marques, profilFin,
 // contactIndices, contactForces, epinglesJetons, puis ceux des champs 36 à 38 de l'acte II (cahier du jalon 3, partie 1
 // § 5.4 ; J3-19) : cellulesP, tissus, retenue, et des champs 39 à 45 (lot I2) : relations, phage, sitesOrgane, ambitions,
-// selHab, objectifActe, apercuActe, puis autodigestion (champ 46), voies (champ 47, lot V1) ordres (champ 50), echeances (champ 48), budget (champ 49), vivres (champ 51), chemins (champ 52) et porteeLame (champ 53), sprint S1. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…,
+// selHab, objectifActe, apercuActe, puis autodigestion (champ 46), voies (champ 47, lot V1) ordres (champ 50), echeances (champ 48), budget (champ 49), vivres (champ 51), chemins (champ 52), porteeLame (champ 53) et comptes (champ 54), sprint S1. Les colonnes et les codes sont ceux de trame-format.js (CE_, VE_, GI_…,
 // CP_, TI_, RE_, SH_, OA_, AA_, EVENEMENTS…).
 export * from '../logique/trame-format.js';
 import { disposition, EN_TIC, EN_POULS, EN_W, EN_H, EN_VIVANTES, EN_LARGEUR } from '../logique/trame-format.js';
@@ -69,6 +69,8 @@ function creerPlace(tampon, entete) {
     vivres: tableau(tampon, P.vivres),
     // champs 52 et 53 (décision 172 c) : le chemin de chaque cœur qui marche (CM_*), et où la Lame du joueur porte (PL_*, un octet par cellule)
     chemins: tableau(tampon, P.chemins), porteeLame: tableau(tampon, P.porteeLame),
+    // champ 54 (décision 194 b) : ce que chaque flocon a donné au joueur au dernier pouls, et ce que chaque cause lui a ôté (CG_*)
+    comptes: tableau(tampon, P.comptes),
   };
   return { tampon, vue, entete, delieN: tableau(tampon, P.delieN), delieX: tableau(tampon, P.delieX) };
 }

@@ -5,6 +5,7 @@
 // Un organisme qui n'a plus aucune cellule publie organismeMort, une seule fois.
 
 import { publierSi, apresRestauration, apresCopie } from './monde.js';
+import { clorePouls } from './comptes.js';
 
 /** Prépare l'annonce organismeMort de chaque organisme (et un brouillon) : publiée au plus une fois, sans branche. */
 export function installerBilans(monde) {
@@ -27,6 +28,7 @@ export function faireBilans(monde, agir = true) {
     const org = monde.organismes[id], E = org.etat, per = org.P.periodePouls | 0;
     matiereOrganisme(monde, org);
     bilanPouls(monde, org, tic % per === per - 1);
+    clorePouls(org, tic % per === per - 1 ? 1 : 0);   // (décision 194 b : le champ 54, au même tic que les lignes)
     const meurt = agir & (org.n === 0) & !E.mort, a = annonces[id];
     E.mort = (meurt | E.mort) !== 0;
     (meurt !== 0 ? a : annonces[0]).tic = tic;

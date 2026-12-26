@@ -22,6 +22,7 @@ import { lireStructures } from './structures/api.js';
 import { RENDRE } from './parametres.js';
 import { modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
+import { CG_RENDUE } from './trame-format.js';
 
 export { RENDRE };
 
@@ -139,6 +140,7 @@ export function fonteRendre(monde) {
     const org = O[id], liste = org.liste, n = org.n, P = org.P, cu = org.etat.cumul, base = id * K;
     // le recyclage du jeu (place `recyclage` : 0,8 sauvage, RENDRE.recyclage ; 0,95 avec l'Autotomie, lot E1b) : celui
     // du corps, ou celui de chaque cellule pendant une onde d'expression (appels.js, modeJeu)
+    let perdu = -0;   // (décision 194 b : la colonne CG_RENDUE du champ 54 ; −0, comme les sommes du transport)
     const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = mode === 0 ? RENDRE.recyclage : JEU_FONTE[PC.recyclage];
     // (toutes les cellules, sans branche : dm = 0 hors d'une branche rendue, et chaque ajout vaut alors 0 ; la première
     // branche rendue, souvent tardive, n'emprunte ainsi aucun chemin que la version optimisée n'a jamais vu)
@@ -151,7 +153,7 @@ export function fonteRendre(monde) {
         // (mt perd la part Δm/m = k0·ri, J3-02 : composition·Δm plus la même part de l'écart)
         const ek = monde.mtEcart[k], e = ek[i], qe = e * f; ek[i] = e - qe;
         const q = P.composition[k] * dm + qe, r = recy * q, br = q - r;
-        monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0;
+        monde.provision[k][i] += r; bo[base + k] += br; cu.recycle[k] += r; cu.pertes[k] += br; cu.pertesDelie[k] += delie ? br : 0; perdu += k === 0 ? br : 0;
       }
       m[i] = mi;
       const vi = vol[i];
@@ -160,6 +162,7 @@ export function fonteRendre(monde) {
         monde.phi[k][i] *= ri === 1 ? f : 1;
       }
     }
+    org.etatJ2.comptes[CG_RENDUE] += perdu;
   }
 }
 

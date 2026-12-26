@@ -491,8 +491,9 @@ function champNeutre(c, t) {
 // chaque champ du J2 qui n'est pas partout à sa valeur par défaut, en entier, sous son nom.
 function partiesJ2(etatJ2, modele, parties) {
   // (sprint S1, § 2.17 : le budget du pouls se déduit du reste, aucune règle ne le lit ; hors de l'empreinte, il laisse aux
-  // journaux d'avant S1 les leurs. Ses propres essais : tests/pouls-s1.test.mjs)
-  for (const k of trier(Object.keys(etatJ2), c => c)) if (k !== 'budget' && !neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, k === 'prise' ? priseEmpreinte(etatJ2[k]) : etatJ2[k]);
+  // journaux d'avant S1 les leurs. Ses propres essais : tests/pouls-s1.test.mjs. Décision 194 b : les comptes du gain de même,
+  // comptes.js, tests/comptes-194.test.mjs)
+  for (const k of trier(Object.keys(etatJ2), c => c)) if (k !== 'budget' && k !== 'comptes' && !neutre(etatJ2[k], modele ? modele[k] : undefined)) parties.push(k, k === 'prise' ? priseEmpreinte(etatJ2[k]) : etatJ2[k]);
 }
 // (décision 101 e du J3, lot R5) la prise par paire (5 nombres, indice = l'organisme qui a pris) entre à l'empreinte comme
 // le nombre du J2 quand seul le joueur (indice 1) a pris, le seul cas d'une partie du J2 : les journaux du J2 gardent

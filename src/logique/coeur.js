@@ -19,7 +19,7 @@ import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 import { estCarmin } from './rivales/carmin.js';
-import { GENRES_INTENTION } from './trame-format.js';
+import { GENRES_INTENTION, CG_COEUR } from './trame-format.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -1198,7 +1198,7 @@ export function avancerDeplacements(monde) {
       let occupe = false;
       for (let q = 0; q < cs.length; q++) if (q !== h && cs[q].cellule === j) occupe = true;
       if (occupe) continue;
-      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; }
+      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; org.etatJ2.comptes[CG_COEUR] += PRIX_PAS_COEUR; }
       tissu[c] = 0; tissu[j] = 1; H.cellule = j;
       publier(monde, 'coeurDeplace', { org: id, coeur: h, vers: j, cause: 'commande' });
       if (j === t && !gratuit) D.actif = 0;

@@ -53,6 +53,7 @@ import { nbJalons } from './route.js';
 import { pousseesDe } from './relier.js';
 import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
+import { ecrireComptes } from './comptes.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { cheminDuCoeur, coeurIrait, plafondCoeur } from './coeur.js';
@@ -562,6 +563,7 @@ function ecrireJ3(v, monde, org) {
   ecrireEcheances(monde, org, v.echeances);
   // 52 et 53 (décision 172 c) : le chemin de chaque cœur qui marche, et où la Lame du joueur porte
   ecrireChemins(monde, org, v.chemins); ecrirePorteeLame(monde, org, v.porteeLame);
+  ecrireComptes(org, v.comptes);   // 54 (décision 194 b) : les comptes du gain, tenus par comptes.js
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
   for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
   // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)

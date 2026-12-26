@@ -35,13 +35,14 @@
 // trame fait 78·N + 18 104 octets.
 // Décision 172 (c) (cahier du J3, § 0.54), les causes : le champ 52 (Chemins des cœurs, Int32 4 × 9) suit le champ 51, à 78·N + 18 104, et le
 // champ 53 (Portée de la Lame, Uint8 × N) le suit, à 78·N + 18 248 ; la trame fait 79·N + 18 248 octets.
+// Décision 194 (b) (cahier du J3, § 0.76) : le champ 54 (Comptes du gain, Float32 × 41) suit le champ 53, à 79·N + 18 248 ; la trame fait 79·N + 18 412 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 53 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 à 53 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 54 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49 et 51 à 54 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -110,6 +111,8 @@ const CHAMPS = [
   // champs 52 et 53 (décision 172 c, les causes) : le chemin de chaque cœur qui marche (la flèche), et où ta Lame porte (sa lumière, son refus)
   [52, 'chemins', 'Chemins des cœurs', [['chemins', 'Int32', 4, 9]]],
   [53, 'porteeLame', 'Portée de la Lame', [['porteeLame', 'Uint8', 0, 1]]],
+  // champ 54 (décision 194 b) : ce que chaque flocon a donné au joueur, et ce que chaque cause lui a ôté, au dernier pouls (comptes.js) ; lu par le panneau Économie
+  [54, 'comptes', 'Comptes du gain', [['comptes', 'Float32', 1, 41]]],
 ];
 
 function verifierMaille(W, H) {
@@ -117,7 +120,8 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 79·N + 18 248 (décision 172 c, champs 52 et 53 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 79·N + 18 412 (décision 194 b, champ 54 ; avant :
+ * 79·N + 18 248, décision 172 c, champs 52 et 53 ; avant :
  * 78·N + 18 104, décision 162 e, champ 51 ; avant :
  * 78·N + 18 080, sprint S1, champs 48 et 49 ;
  * avant : 78·N + 17 856, lot S1-1a, champ 50 ; avant : 78·N + 17 448,
@@ -128,16 +132,16 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 79 * W * H + 18248;
+  return 79 * W * H + 18412;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 53 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 54 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49 et 51 à 53), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49 et 51 à 54), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -405,6 +409,14 @@ export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4, CM_ORDON
  * Morsures qui a pris. Ces trois-là, 0 partout tant que la coupe n'est pas ouverte. PL_PLAIE (décision 185 ; coupe.js, plaiesVisees) : cette pointe du joueur vise
  * une cellule où une plaie refuse une naissance ; seulement sur ses cellules, et pour dire ce qui arrête un Appel : aucune conduite ne le lit. */
 export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8;
+/**
+ * Champ 54, comptes du gain (décision 194 b ; comptes.js), en S, sur le dernier pouls, non arrondis, tous positifs. CG_FLOCONS + n : ce que les cellules du joueur ont tiré du flocon
+ * numéro n (leur somme est la ligne L0 ; au champ 7, GI_DEBIT compte toutes les souches). CG_CEDE : ce que ses cellules ont cédé au contact (la moitié au sol, l'autre à qui les use) ;
+ * CG_PRIS : ce qu'il a pris au contact. Ce qui est tombé au sol avec des cellules : CG_COUPE sous sa coupe, CG_COUPE_ELLE sous celle d'une rivale, CG_ISOLEE pour toute autre mort sans
+ * voisine. CG_SCALPEL : ce que l'observateur a emporté ; CG_COEUR : les pas ordonnés du cœur ; CG_DELIE, CG_RENDUE : la part brûlée des cellules coupées de tout cœur, et d'une branche rendue.
+ * Ce qui reste des lignes L4 et L5 est la maigreur du corps relié.
+ */
+export const CG_FLOCONS = 0, CG_NB_FLOCONS = 32, CG_CEDE = 32, CG_PRIS = 33, CG_COUPE = 34, CG_COUPE_ELLE = 35, CG_ISOLEE = 36, CG_SCALPEL = 37, CG_COEUR = 38, CG_DELIE = 39, CG_RENDUE = 40, CG_LARGEUR = 41;
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */

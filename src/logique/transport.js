@@ -42,6 +42,7 @@
 
 import { ordre, publier, rangerAnnonces, travailGarde } from './monde.js';
 import { verserBrule } from './corps.js';
+import { verserFlocons } from './comptes.js';
 import { perirHorsTissu } from './perir.js';
 import { plafonnerRetenue, finirRetenue, debuterRetenue } from './retenue.js';
 import { blocDe, nombreBlocsAxe } from './pointes.js';
@@ -699,7 +700,7 @@ function transporterOrganisme(monde, org) {
     let brEntretien = 0, brPompe = 0, brPerissable = 0, extrait = 0, extraitG = -0, brDelie = -0;
     // le plafond de la Retenue sur les colonies (J3-05 ; retenue.js) : le facteur de chaque gisement, 1 hors d'une colonie
     // plafonnée (et xa·1 = xa : le tic du J2 est inchangé) ; posé avant l'application, remis à 1 après
-    const fR = T.facteurRetenue, plafonne = plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs);
+    const xP = T.extraitPar, fR = T.facteurRetenue, plafonne = plafonnerRetenue(monde, org, k, n, psit, jxF, fAbs);
     for (let a = 0; a < n; a++) {
       const i = liste[a], s = sK[i], pointe = qP[a], ech = qR[a];
       // les transferts, appliqués (les sorties multipliées par le theta de son corps)
@@ -726,7 +727,7 @@ function transporterOrganisme(monde, org) {
         const xF = xa * jxF[a]; xa = surG ? xF : xa;
         if (fAbs !== null) xa *= fAbs(monde, i);
         xa *= faO[i];   // (la Bouche, lot E4b : absorption × 1,5 ; 1 ailleurs)
-        if (xa > 0) { if (xa > rs) xa = rs; xa *= fR[gis[i]]; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; u += xa * iDt; absorbe[i] += pF * xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
+        if (xa > 0) { if (xa > rs) xa = rs; xa *= fR[gis[i]]; sol[i] = mutDO === 1 ? rs : rs - xa; pv += xa; extrait += xa; extraitG += gis[i] !== 0 ? xa : 0; xP[gis[i]] += xa; u += xa * iDt; absorbe[i] += pF * xa * iDt; baryP += xa; baryX += xa * (i % L); baryY += xa * ((i / L) | 0); }
       }
       u += theta * qC[a] * iDt;
       prov[i] = pv;
@@ -760,6 +761,7 @@ function transporterOrganisme(monde, org) {
     ecartB[k] += R + dL2;
     if (negatif === 1) publier(monde, 'debordement', { debordement: 'stock', org: id, k });
     cu.extraitGisement[k] += extraitG; cu.pertesDelie[k] += brDelie;
+    verserFlocons(monde, org, k);   // (décision 194 b : le champ 54)
     org.etatJ2.contact.brule[k] += bruleContact; bruleContact = -0;
     // le prélèvement de chaque cœur (les sorties multipliées par theta), à son trésor ; celui de l'organisme, leur somme
     let preleve = 0;
