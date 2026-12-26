@@ -14,7 +14,7 @@ import { scene } from '../src/interface/lentilles.js';
 import { marcheDuCoeur } from '../src/interface/vue-ecran.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerPropositions } from '../src/interface/propositions.js';
-import { feuilleDe } from '../src/interface/hud.js';
+import { feuilleDe, modeleHud, disposition } from '../src/interface/hud.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { cellulesDuChemin, cheminLu, ligneDuChemin } from './aides/chemin-coeur.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
@@ -105,4 +105,15 @@ test('186 (b) : pendant l\'ordre, ni l\'étiquette de la faim, ni sa phrase au c
     if (ordre) { const l = ligneDuChemin(cellulesDuChemin(v, [52, 52], [66, 52])); l[F.CM_PREMIER] |= F.CM_ORDONNE; v.chemins.set(l, 0); } return v;
   };
   assert.deepEqual([dites(loin(false)), dites(loin(true))], ['coeur', null]);
+});
+
+// (vu sur la vraie page, partie du joueur neuf, graine 13 à 4:00 : « Trésor plein : dépense-le (Déplacer le cœur) » pendant trois secondes sous « Trésor 12 / 15 S »,
+// le cœur déjà en route vers la cellule où le joueur l'envoyait)
+test('186 (b) : pendant l\'ordre, « Trésor plein : dépense-le » ne propose plus de déplacer le cœur ; sans ordre, comme avant', () => {
+  const plein = (ordre, notions) => {
+    const v = vueOrdonnee({ tresor: [60, 0, 0] }); if (!ordre) v.chemins.fill(0); v.budget[F.BP_PLEIN] = 3;
+    return net(modeleHud({ vue: v, etat: {}, camera: cameraDe(v), disposition: disposition(1400, 966), notions }).bandeau.economie?.plein ?? null);
+  };
+  assert.equal(plein(false, ['deplacerCoeur']), 'Trésor plein : dépense-le (Déplacer le cœur)'); assert.equal(plein(true, ['deplacerCoeur']), '');
+  assert.equal(plein(true, ['deplacerCoeur', 'exprimer']), plein(false, ['exprimer']), 'les autres gestes restent');
 });
