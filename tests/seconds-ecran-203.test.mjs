@@ -82,6 +82,18 @@ test('203-1 : rien n\'est dit de ce que le joueur ne voit pas : une part qui sor
   const b = suite([{ tic: 200, seconds: [part({ tic: 380 })] }, { tic: 5 }]); assert.deepEqual([marque(b), b.modele.restes.filter(o => /second/.test(o.texte))], [[], []]);
 });
 
+// (sonde verite-203, 280 parties : sept parts tranchées dont le second cœur battait dans l'ombre se fermaient « recousues »)
+test('203-1 : il naît hors de ta vue : au tic promis, ce que tu vois de la part reprend vie ; ce n\'est pas une couture : la marque d\'un second cœur là où le compte finissait, trois secondes, et son mot', () => {
+  const vu = { entiere: 0, n: 9 }, VIT = { gris: [], vives: PART }, r = suite([{ seconds: [part(vu)] }, { tic: 280, ...VIT }]);
+  assert.deepEqual([marque(r), mot(r), r.modele.nes], [[[72, 62, 'ne', 0]], ['Second cœur d\'Azur : il ne nourrit que cette part'], []]); const s = pose(r); assert.deepEqual([s.parts.length, s.nes.length], [0, 1], 'dessiné comme un second cœur');
+  r.trame(lire({ tic: 280 + DUREE_FIN, ...VIT })); assert.equal(marque(r).length, 1); r.trame(lire({ tic: 281 + DUREE_FIN, ...VIT })); assert.deepEqual([marque(r), mot(r).length], [[], 1]);
+  // il entre dans ta vue : sa vraie place, une seule marque
+  const v = suite([{ seconds: [part(vu)] }, { tic: 280, ...VIT }, { tic: 290, ...VIT, seconds: [[AZUR, E.ne, 74, 64, 0, 0, 0, 0]] }]); assert.deepEqual([marque(v), v.modele.nes.map(h => [h.x, h.y])], [[], [[74, 64]]]);
+  // une part usée : la marque, sans un mot ; une seconde avant le tic promis, c'est une couture
+  const u = suite([{ seconds: [part({ ...vu, coupee: 0 })] }, { tic: 280, ...VIT }]); assert.deepEqual([marque(u)[0][2], mot(u)], ['ne', []]);
+  assert.equal(marque(suite([{ seconds: [part(vu)] }, { tic: 279, ...VIT }]))[0][2], 'recousue');
+});
+
 test('203-1 : deux parts à la fois se suivent chacune ; un seul mot, celui de la plus pressée des tranchées', () => {
   const AUTRE = bloc(40, 70, 6, 6), gris = [...PART, ...AUTRE], deux = (tic, o = {}) => ({ tic, gris, seconds: [part({ tic: 280, ...o }), [AZUR, E.attend, 42, 72, 230, 36, 1, 1]] });
   const r = suite([deux(100)]); assert.deepEqual(marque(r), [[72, 62, '', 18], [42, 72, '', 13]]); assert.deepEqual(mot(r), ['Un second cœur d\'Azur naît ici dans 13 s : 36 cellules, il en faut 15']);
