@@ -31,6 +31,8 @@ export const CONCENTRATION_PUITS = 0.6;
 const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEUTRE = 0.5, MEME_COTE = 5;
 /** Le tissu d'une cellule disparue sous lequel c'est la faim qui l'a prise ; au-dessus, c'est une coupe, l'observateur, l'usure : elles ont leur ligne. */
 const MOURANTE = 0.3;
+/** En deçà de ce que la feuille écrit « 2 S », une perte n'a pas de côté : c'est une cellule ou deux. */
+const LIEU_MIN = 1.5;
 const TYPE_MORSURE = 5, NF = CG_NB_FLOCONS + 19, F = CG_NB_FLOCONS;   // une famille par flocon, puis FAMILLES (1 à 18)
 
 const releve = () => ({
@@ -45,13 +47,13 @@ const releve = () => ({
  */
 export function creerGain() {
   const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 };
-  let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), dit = null, etat = '';
-  const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8), chocs = new Float64Array(8);
+  let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), fonte = new Float32Array(0), usees = new Float32Array(0), dit = null, etat = '';   // fonte, usees : ce que chaque case du joueur a perdu, de faim et au contact, depuis le début du pouls
+  const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8);
   let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0, frappe = false;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls ; frappe : ce pouls finit sur un prélèvement, ou sur une carte exprimée
 
   function remettre() {
     for (const r of R) r.p = -9;
-    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = ''; ordonnes.clear(); epingles.clear(); chocs.fill(0); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; masses.fill(0); secteurs.fill(0);
+    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = ''; ordonnes.clear(); epingles.clear(); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0; frappe = false; masses.fill(0); fonte.fill(0); usees.fill(0);
     modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
   }
   const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
@@ -82,10 +84,14 @@ export function creerGain() {
     const k = octant(cote(dx(b)), cote(dy(b)));
     return seul(croix) ? croix(b) : seul(huit) ? huit(b) : montre(k) ? k : riche(b) ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
   }
-  // où est le gros d'une perte, vu du cœur : la direction qui en porte, avec ses deux voisines, les deux tiers au moins ; − 1 quand elle est partout
-  function lieuDe(S) {
-    let total = 0, mieux = 0; for (let k = 0; k < 8; k++) { total += S[k]; if (S[k] > S[mieux]) mieux = k; }
-    return total > 0 && 3 * (S[mieux] + S[(mieux + 1) % 8] + S[(mieux + 7) % 8]) >= 2 * total ? mieux : -1;
+  // où est le gros d'une perte de `s` S, case par case (`X`), vu du cœur là où il est maintenant : la direction qui en porte, avec ses deux voisines, les trois quarts au moins ; − 1 quand elle
+  // est partout, ou trop petite pour un côté
+  function lieuDe(vue, X, s) {
+    const h = coeurDe(vue), S = secteurs, W = vue.W; if (h < 0 || s < LIEU_MIN) return -1;
+    const hx = vue.coeurs[h + CO_X], hy = vue.coeurs[h + CO_Y]; let total = 0, mieux = 0; S.fill(0);
+    for (let i = 0; i < X.length; i++) if (X[i] > 0) { const x = i % W; S[octant(x - hx, (i - x) / W - hy)] += X[i]; total += X[i]; }
+    for (let k = 0; k < 8; k++) if (S[k] > S[mieux]) mieux = k;
+    return total > 0 && 4 * (S[mieux] + S[(mieux + 1) % 8] + S[(mieux + 7) % 8]) >= 3 * total ? mieux : -1;
   }
   // où l'observateur a frappé : le centre de sa dernière annonce de ce genre dont l'heure est venue
   function lieuFrappe(vue, genre) {
@@ -96,12 +102,12 @@ export function creerGain() {
 
   // trois fois par pouls, qui use les cellules du joueur au contact : les souches qui les touchent, et combien de cellules grises de plus que de vives (184 c, 185)
   function chocsDe(vue) {
-    const K = vue.contact, P = vue.proprio, W = vue.W, h = coeurDe(vue);
-    if (h < 0) return;
+    const K = vue.contact, P = vue.proprio, W = vue.W;
+    if (usees.length !== vue.N) usees = new Float32Array(vue.N);
     for (let i = 0; i < vue.N; i++) {
       if (P[i] !== JOUEUR || K[i] === 0) continue;
       const x = i % W, y = (i - x) / W;
-      if (K[i] !== CONTACT_SANS_PERTE) chocs[octant(x - vue.coeurs[h + CO_X], y - vue.coeurs[h + CO_Y])]++;
+      if (K[i] !== CONTACT_SANS_PERTE) usees[i]++;
       for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const j = i + v * W + u, o = P[j]; if (o > JOUEUR && o <= SO_LIGNES) { orgs |= 1 << o; griffes += (estReste(vue, j) ? 1 : -1) * (K[i] === CONTACT_SANS_PERTE ? 1 : 4); } }
     }
   }
@@ -143,11 +149,11 @@ export function creerGain() {
 
   // trois fois par pouls, où le tissu fond : ce qu'ont perdu les cellules reliées au cœur (`relie`), et celles, déjà maigres, qui viennent de disparaître
   function fondre(vue, relie) {
-    if (masses.length !== vue.N) masses = new Float32Array(vue.N);
-    const M = vue.cellules, P = vue.proprio, W = vue.W, h = coeurDe(vue), hx = h < 0 ? 0 : vue.coeurs[h + CO_X], hy = h < 0 ? 0 : vue.coeurs[h + CO_Y];
+    if (masses.length !== vue.N) { masses = new Float32Array(vue.N); fonte = new Float32Array(vue.N); }
+    const M = vue.cellules, P = vue.proprio;
     for (let i = 0; i < vue.N; i++) {
       const m = P[i] === JOUEUR ? M[i * CE_LARGEUR + CE_M] : 0;
-      if (masses[i] > m && (m > 0 ? relie[i] === 1 : masses[i] < MOURANTE)) secteurs[octant(i % W - hx, (i - i % W) / W - hy)] += masses[i] - m;
+      if (masses[i] > m && (m > 0 ? relie[i] === 1 : masses[i] < MOURANTE)) fonte[i] += masses[i] - m;
       masses[i] = m;
     }
   }
@@ -199,11 +205,11 @@ export function creerGain() {
     const famille = f < F ? FA.flocon : f - F; if (famille === FA.autre) return null;
     const c = { famille, etat: 0, flocon: VIDE, nom: 0, part: Math.max(1, Math.round(b.part[f] - a.part[f])), souche: 0, reste: false, lieu: -1, hausse: false, p: a.p };
     if (famille === FA.flocon) { c.flocon = f; c.nom = nomDe(vue, f); c.etat = etatFlocon(a, b, f); }
-    else if (famille === FA.combat) { c.souche = rivaleSeule(vue, orgs); c.reste = griffes > 0; c.lieu = lieuDe(chocs); }
+    else if (famille === FA.combat) { c.souche = rivaleSeule(vue, orgs); c.reste = griffes > 0; c.lieu = lieuDe(vue, usees, b.part[f] - a.part[f]); }
     else if (famille === FA.pris) c.souche = rivaleSeule(vue, orgs) || rivaleSeule(vue, presentes(vue));
     else if (famille === FA.coupeElle) { c.souche = rivaleSeule(vue, coupeur) || rivaleSeule(vue, presentes(vue)); c.lieu = lieuPoint(vue, coupeElle); }
     else if (famille === FA.coupe) c.lieu = lieuPoint(vue, coupe);
-    else if (famille === FA.maigre) c.lieu = lieuDe(secteurs);
+    else if (famille === FA.maigre) c.lieu = lieuDe(vue, fonte, b.part[f] - a.part[f]);
     else if (famille === FA.scalpel || famille === FA.lampe) c.lieu = lieuFrappe(vue, famille === FA.lampe ? GENRES_ANNONCE.lampe : GENRES_ANNONCE.prelevement);
     else if (famille === FA.entretien) {
       // (décision 184 d) les veines, ou les cellules, n'y sont nommées que pour leur part à elles, et seulement si elles en font les deux tiers
@@ -260,8 +266,8 @@ export function creerGain() {
     const flocons = []; for (let g = 0; g < CG_NB_FLOCONS; g++) flocons.push([nomFlocon(nomDe(vue, g)), rnd(x[g])]);
     const qui = rivaleSeule(vue, presentes(vue)), avec = echangesAvec(qui), T = ['Revenu', 'Entretien', 'Pertes', 'Échanges'];
     const pertes = [
-      [NOMS_PERTES.maigre, -x[F + FA.maigre], lieuDe(secteurs)], [perteCoupe(rivaleSeule(vue, coupeur) || qui), -x[F + FA.coupeElle], lieuPoint(vue, coupeElle)], [NOMS_PERTES.coupe, -x[F + FA.coupe], lieuPoint(vue, coupe)],
-      [NOMS_PERTES.delie, -x[F + FA.delie], -1], [NOMS_PERTES.rendue, -x[F + FA.rendue], -1], [NOMS_PERTES.usure, a.usure, lieuDe(chocs)], [NOMS_PERTES.isolee, -x[F + FA.isolee], -1],
+      [NOMS_PERTES.maigre, -x[F + FA.maigre], lieuDe(vue, fonte, -x[F + FA.maigre])], [perteCoupe(rivaleSeule(vue, coupeur) || qui), -x[F + FA.coupeElle], lieuPoint(vue, coupeElle)], [NOMS_PERTES.coupe, -x[F + FA.coupe], lieuPoint(vue, coupe)],
+      [NOMS_PERTES.delie, -x[F + FA.delie], -1], [NOMS_PERTES.rendue, -x[F + FA.rendue], -1], [NOMS_PERTES.usure, a.usure, lieuDe(vue, usees, a.usure)], [NOMS_PERTES.isolee, -x[F + FA.isolee], -1],
       [NOMS_PERTES.scalpel, -x[F + FA.scalpel], lieuFrappe(vue, GENRES_ANNONCE.prelevement)], [NOMS_PERTES.lampe, -x[F + FA.lampe], lieuFrappe(vue, GENRES_ANNONCE.lampe)], [NOMS_PERTES.gene, -x[F + FA.gene], -1],
       [NOMS_PERTES.coeurMort, -x[F + FA.coeurMort], -1], [NOMS_PERTES.autre, -x[F + FA.autre], -1], [NOMS_PERTES.coeur, -x[F + FA.coeur], -1], [NOMS_PERTES.trop, -x[F + FA.trop], -1],
     ].map(([quoi, s, lieu]) => [quoi, rnd(s), lieu]);
@@ -287,7 +293,7 @@ export function creerGain() {
         relever(vue, p); juger(vue); etat = etatDe();
         modele.texte = dit !== null ? ligneCause(dit.cause) : etat; modele.ton = dit === null ? 'etat' : dit.cause.hausse ? 'hausse' : 'perte';
         modele.tresor = tresor(vue); feuille(vue);
-        chocs.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0; frappe = false; secteurs.fill(0);
+        usees.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0; frappe = false; fonte.fill(0);
       } else if (t % RELEVE === RELEVE - 1) fondre(vue, corpsMarque(vue));
       ordres(vue);
     }

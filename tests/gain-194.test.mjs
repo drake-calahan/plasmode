@@ -228,6 +228,7 @@ test('194 (c) : un côté ne se dit qu\'à partir de 2 S, s\'il porte avec ses v
   // l'usure de même
   const front = { ...D, cede: 10, etrangers: [[58, 51, AZUR]], j2: { ...codeAzur(40, 1), contact: (x, y) => (x === 58 && y === 52 ? 2 : 0) } }, usure = '· usure au contact';
   assert.equal(dit([D, front, front], {}, usure), '· usure au contact : 5 S, vers la droite'); assert.equal(dit([D, front, { ...front, cede: 2 }], {}, usure), '· usure au contact : 1 S');
+  const autre = { ...front, cede: 4, etrangers: [[46, 51, AZUR]], j2: { ...codeAzur(40, 1), contact: (x, y) => (x === 46 && y === 52 ? 2 : 0) } }; assert.equal(dit([D, front, autre], {}, usure), '· usure au contact : 2 S, vers la gauche', 'au pouls d\'avant, c\'était à droite');
   assert.equal(dit([D, front, { ...front, ...coeur(65) }], { entre: k => (k === 2 ? [{ decalage: 20, ...coeur(52) }, { decalage: 40, ...coeur(52) }] : []) }, usure), '· usure au contact : 5 S, vers la gauche');
 });
 
