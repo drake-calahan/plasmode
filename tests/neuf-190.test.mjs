@@ -75,7 +75,8 @@ test('190 (a) : un bras dont une pointe est servie n\'attend pas de sucre, il po
   assert.deepEqual(mots([[300, servie(0)], [410, servie(3)], [470, { ...servie(3), ...plus(1) }]], 480), [[300, null], [400, SUCRE_DIT], [475, null]], 'servie de nouveau, puis il avance');
   // une autre cause n'attend pas : une pointe servie bute aussi sur une rivale
   assert.deepEqual(mots([[300, { ...servie(3), etrangers: BARRE }]], 355), [[300, null], [350, BARRE_DIT]]);
-  assert.deepEqual(mots([[300, servie(-1)]], 405), [[300, null], [400, SUCRE_DIT]], 'un lieu dont la règle ne le compte pas');
+  // là où la règle ne compte pas ses pointes servies (−1), l'étiquette se tait et la feuille garde les dix secondes
+  { const r = creerRessenti(), causes = fin => { mots([[300, servie(-1)]], fin, { r }); return r.modele.arrets.map(a => [a.cause, a.t0]); }; assert.deepEqual(causes(405), [['sucre', 400]]); }
 });
 
 /** Une vraie partie de `lieu`, `ordres` : [[tic, commande], …] ; `voir(v, modele, m)` après chaque tic jusqu'à `fin`. */
@@ -103,11 +104,12 @@ const DABORD_DIT = 'l\'épingle 2 passe d\'abord', OPTIONS = ['appel', 'poussee'
 
 test('190 (b) : une épingle qui passe derrière celle qui porte « d\'abord » le dit après cinq secondes, par son numéro ; celle-là ne le dit pas d\'elle-même', () => {
   assert.deepEqual(mots([[300, DEUX]], 420), [[300, null], [350, DABORD_DIT]]); conforme(DABORD_DIT);
-  assert.deepEqual(mots([[300, DEUX]], 420, { numero: 5 }), [[300, null], [400, SUCRE_DIT]], 'elle passe d\'abord et n\'avance pas : du sucre');
+  // (servie, elle n'attend du sucre qu'à dix-huit secondes : 190 (a), plus haut ; la première forme de cet essai l'attendait à dix)
+  assert.deepEqual(mots([[300, DEUX]], 485, { numero: 5 }), [[300, null], [480, SUCRE_DIT]], 'elle passe d\'abord et n\'avance pas : du sucre');
   // (la décision écrivait « que rien ne sert ») derrière elle, une épingle reçoit encore des miettes, 1 à 15 pointes par pouls contre 80 à 200 dans de vraies parties : elle
   // passe après, tout autant ; servie autant ou plus que l'autre, non ; sans « d'abord » nulle part non plus ; −1 : la trame ne sait pas ce qui la sert
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 15 }), ordre({ dabord: 1, servie: 80 })] }]], 420), [[300, null], [350, DABORD_DIT]]);
-  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 40 }), ordre({ dabord: 1, servie: 40 })] }]], 420), [[300, null], [400, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 40 }), ordre({ dabord: 1, servie: 40 })] }]], 485), [[300, null], [480, SUCRE_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: 0 }), ordre({ servie: 40 })] }]], 420), [[300, null], [400, SUCRE_DIT]]);
   assert.deepEqual(mots([[300, { ...DEUX, ordres: [ordre({ servie: -1 }), ordre({ dabord: 1, servie: -1 })] }]], 420), [[300, null]], 'sans le service de la trame, aucun mot de service');
 });
@@ -117,7 +119,7 @@ test('190 (b) : la septième cause vient après l\'usure et avant le sucre', () 
   assert.deepEqual(mots([[300, { ...DEUX, corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]] }], [301, { ...DEUX, etrangers: [[68, 53, AZUR]] }]], 351).at(-1), [350, 'ce bras s\'use contre Azur']);
   // un remède à elle : dès que la cause vraie en demande un autre, elle cède aux conditions de 187 (a), et de même quand [D'abord] est retiré
   assert.deepEqual(mots([[300, DEUX], [380, { ...DEUX, etrangers: BARRE }]], 390).at(-1), [385, BARRE_DIT]);
-  assert.deepEqual(mots([[300, DEUX], [355, { ...DEUX, ordres: [ordre({ servie: 5 }), ordre({ servie: 40 })] }]], 402).slice(-2), [[370, null], [400, SUCRE_DIT]]);
+  assert.deepEqual(mots([[300, DEUX], [355, { ...DEUX, ordres: [ordre({ servie: 5 }), ordre({ servie: 40 })] }]], 482).slice(-2), [[370, null], [480, SUCRE_DIT]]);
 });
 
 test('190 (b) : le numéro est celui des feuilles à cet instant ; la carte, la feuille et le carnet le disent, avec quoi faire, une seule fois', () => {

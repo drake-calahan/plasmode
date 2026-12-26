@@ -4,8 +4,9 @@
 // Une cause à la fois, la première vraie dans l'ordre d'ARRETS : bras coupé, plaie, rivale, mur, usure, une autre épingle d'abord, sucre. Au contact, deux causes se relaient d'un tic à
 // l'autre (la tête meurt, repousse, est barrée) : le premier mot ne s'écrit que s'il est vrai à ce tic et le plus fréquent des huit dernières secondes, et de même
 // entre deux causes qui ont le même remède. (Décision 187 a, § 0.69) Dès que la cause vraie demande autre chose au joueur, elle n'attend plus qu'une demi-seconde.
-// (Décision 190 a et b, § 0.72) Un bras qui pousse lentement n'est pas arrêté : le sucre, dit quand rien d'autre n'arrête le bras, attend dix secondes, et non cinq. Une
-// épingle que rien ne sert, ou qui l'est moins que celle qui porte « d'abord », ne manque pas de sucre : elle passe après, et le dit.
+// (Décision 190 a et b, § 0.72) Un bras qui pousse lentement n'est pas arrêté : le sucre, dit quand rien d'autre n'arrête le bras, attend dix secondes, et non cinq ;
+// si une de ses pointes est servie (OR_SERVIE), une cellule vient, et il en attend dix-huit. Une épingle que rien ne sert, ou qui l'est moins que celle qui porte
+// « d'abord », ne manque pas de sucre : elle passe après, et le dit.
 // Mesure contre le monde : tools/sondes/arret-183.mjs, arret-187.mjs et sucre-190.mjs.
 import {
   EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
@@ -19,9 +20,11 @@ export const ARRETS = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'usure',
 export const POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'dabord']);
 /**
  * Tics : cinq secondes sans progrès avant un mot, dix avant « il attend du sucre » (décision 190 a ; forme d'avant : cinq, et 41 % de ces mots étaient suivis d'une avance
- * dans les deux secondes) ; un mot tient un pouls au moins ; les causes se comptent sur huit secondes ; une cellule morte au contact, sur dix.
+ * dans les deux secondes), dix-huit, trois pouls, tant qu'une de ses pointes est servie (190-1 : dix secondes seules, 20,1 % sur les graines 11 à 30, et une attente plus
+ * longue n'y suffit pas, un bras repart sans mémoire du temps passé) ; un mot tient un pouls au moins ; les causes se comptent sur huit secondes ; une cellule morte au
+ * contact, sur dix.
  */
-export const ARRET_DEBUT = 50, ARRET_SUCRE = 100, ARRET_TENUE = 60, ARRET_COMPTE = 80, ARRET_USURE = 100;
+export const ARRET_DEBUT = 50, ARRET_SUCRE = 100, ARRET_SERVIE = 180, ARRET_TENUE = 60, ARRET_COMPTE = 80, ARRET_USURE = 100;
 /**
  * (Décision 187 a) Tics : un mot cède à une cause d'un autre remède vraie depuis une demi-seconde sans interruption, s'il est écrit depuis deux secondes, le temps d'être
  * lu. La décision écrivait une seconde entière : 2,82 % des tics disaient alors un autre remède sur les graines 101 à 110 (1,87 % sur 111 à 120), pour 2 % au plus ; à
@@ -125,9 +128,10 @@ export function creerArrets() {
   }
   // ce qui se dit de la ligne l. Un mot d'un autre remède que la cause vraie lui cède dès qu'elle est sûre et qu'il a été lu (187 a), et s'efface de même quand
   // plus rien n'arrête le bras ; un mot du même remède tient un pouls, puis cède à la plus fréquente. Une plaie qui se ferme avant un pouls n'en commence pas un
-  function dire(l, tic, sans) {
+  // `servie` : les pointes qu'elle a servies depuis un pouls ; −1 là où la règle ne les compte pas. Écrit, « sucre » reste tant que le bras n'avance pas
+  function dire(l, tic, sans, servie) {
     const d = l.dit; d.neuf = false;
-    const arrete = S.cause === 'sucre' ? tic - l.t0 >= ARRET_SUCRE : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;
+    const arrete = S.cause === 'sucre' ? tic - l.t0 >= (servie > 0 && d.cause !== 'sucre' ? ARRET_SERVIE : ARRET_SUCRE) : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;
     let cause = arrete ? S.cause : null;
     if (cause !== l.vraie) { l.vraie = cause; l.depuis = tic; }
     if (d.cause === 'plaie' && S.bute) d.fin = S.fin;   // relu à chaque tic : une plaie neuve a pu s'ouvrir sur l'ancienne
@@ -161,7 +165,7 @@ export function creerArrets() {
         if (!dites.has(numero)) dites.set(numero, { cause: null, org: 0, rang: 0, reste: false, route: l.dit.route });
       }
       const servie = O[b + OR_SERVIE], apres = premiere !== r + 1 && (servie === 0 || (servie > 0 && servie < part)) ? premiere : 0;
-      juger(vue, l, relie ??= corpsMarque(vue), apres); noter(l, vue.tic, O[b + OR_TENUES], O[b + OR_SANS_PROGRES]); dire(l, vue.tic, O[b + OR_SANS_PROGRES]);
+      juger(vue, l, relie ??= corpsMarque(vue), apres); noter(l, vue.tic, O[b + OR_TENUES], O[b + OR_SANS_PROGRES]); dire(l, vue.tic, O[b + OR_SANS_PROGRES], servie);
       if (l.dit.cause !== null) dits.push(l.dit);
       if (l.dit.neuf) { const d = dites.get(numero); d.cause = l.dit.cause; d.org = l.dit.org; d.rang = l.dit.rang; d.reste = l.dit.reste; }
     }

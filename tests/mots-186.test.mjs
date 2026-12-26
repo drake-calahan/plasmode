@@ -16,7 +16,8 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 const AZUR = 2, W = 104, net = t => t.replaceAll('\u00a0', ' ').replaceAll('\u2019', '\''), conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
 const TETE = [66, 52], CORPS = [...goutte(52, 52), ...segment(55, 52, ...TETE)], BARRE = segment(67, 48, 67, 56).map(([x, y]) => [x, y, AZUR]);
 const APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue }, PLAIE = fin => [...Array.from({ length: 4 }, () => [F.VIDE, 0, 0, 0]), [...TETE, 3, fin]];
-const ordre = ({ o = 2, sans = 60, reste = 240, passage = [0, 0] } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = 0; l[2] = 1; l[3] = 0; l[4] = sans; l[F.OR_JALON] = passage[0]; l[F.OR_NB_JALONS] = passage[1]; l[15] = 1; l[16] = reste; return l; };
+// (190 a, 190-1 : servie, une épingle n'attend du sucre qu'à dix-huit secondes ; ici aucune pointe ne l'est. Forme d'avant : `l[2] = 1`)
+const ordre = ({ o = 2, sans = 60, reste = 240, passage = [0, 0] } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = 0; l[2] = 0; l[3] = 0; l[4] = sans; l[F.OR_JALON] = passage[0]; l[F.OR_NB_JALONS] = passage[1]; l[15] = 1; l[16] = reste; return l; };
 function lire({ corps = CORPS, etrangers = [], gris = [], plaies = null, visent = [], ordres = [ordre()], epingles = [APPEL], ...o } = {}) {
   const v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles, jetons: { libres: 1 }, tic: 300, s1: { ordres }, j2: { ...codeAzur(corps.length, etrangers.length), ...(plaies ? { mercisCicatrices: plaies } : {}) }, ...o }));
   v.revele.forEach((_, i) => { if (v.proprio[i] !== 255) v.revele[i] = 1; });

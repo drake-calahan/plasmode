@@ -17,7 +17,8 @@ const AZUR = 2, W = 104, net = t => t.replaceAll('\u00a0', ' ');
 const TETE = [66, 52], APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue };
 const CORPS = [...goutte(52, 52), ...segment(55, 52, ...TETE)];   // un bras droit vers l'est ; sa tête en (66, 52), l'Appel en (80, 52)
 const BARRE = segment(67, 48, 67, 56).map(([x, y]) => [x, y, AZUR]);
-const ordre = (sans = 100) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = 2; l[1] = 0; l[2] = 1; l[3] = 0; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = 240; return l; };
+// (190 a, 190-1 : servie, une épingle n'attend du sucre qu'à dix-huit secondes ; ici aucune pointe ne l'est. Forme d'avant : `l[2] = 1`)
+const ordre = (sans = 100) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = 2; l[1] = 0; l[2] = 0; l[3] = 0; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = 240; return l; };
 /** Une trame au tic `tic` ; `plaies` : [x, y, rayon, tic où elle se ferme] ; `visent` : les pointes qui visent une plaie (PL_PLAIE). */
 function lire(tic, { corps = CORPS, etrangers = [], plaies = [], visent = [], sans = 100, epingles = [APPEL] } = {}) {
   const v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles, jetons: { libres: 1 }, tic, s1: { ordres: epingles.map(() => ordre(sans)) },
