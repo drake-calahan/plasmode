@@ -1,1 +1,0 @@
-ls tests/*.test.mjs tests/**/*.test.mjs | sort -u | awk 'NR%4==1' > /tmp/l; nice node --test --test-reporter=tap $(cat /tmp/l) > /tmp/tap.txt 2>&1; { grep -E '^# (tests|pass|fail|skipped)' /tmp/tap.txt; grep -E '^ *not ok' /tmp/tap.txt; } | sed 's/^/{"t":"/;s/$/"}/' > out/c-tests-2.jsonl
