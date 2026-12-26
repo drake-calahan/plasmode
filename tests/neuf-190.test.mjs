@@ -264,11 +264,14 @@ test('190 (d) : montrée, la bulle quitte l\'épingle qu\'une cause arrête, pou
 // (refondu à la décision 182 (b) du J3, § 0.64 : cette Poussée ne part plus et ne coûte rien ; l'aperçu se ferme et la ligne du refus dit la cause, dans les mêmes mots, puis quoi
 // faire. Formes d'avant : « l'aperçu d'une Poussée vers une épingle arrêtée dit pourquoi elle n'y poussera rien ; [Confirmer] reste permis », l'alerte rouge au-dessus des chiffres,
 // « sans doute rien » d'un bras coupé ou barré ; et « l'alerte s'écrit en rouge, au-dessus des chiffres de l'aperçu, et la bande prend sa hauteur »)
-test('190 (d) : ce que le refus d\'une Poussée dit d\'un bras arrêté est ce que son étiquette en dit, mot pour mot', async () => {
+test('190 (d) : ce que le refus d\'une Poussée dit d\'un bras arrêté est ce que son étiquette en dit, mot pour mot, sauf devant une rivale : la Poussée y parle de son chemin', async () => {
   const { motArret, texteRefus } = await import('../src/interface/textes/ressenti.js'), R = F.RAISONS;
   for (const [cause, raison, detail] of [['coupe', R.brasCoupe, 0], ['plaie', R.plaieFraiche, 420], ['rivale', R.rivaleDevant, AZUR], ['mur', R.murDevant, 0]]) {
     const dit = net(texteRefus(F.COMMANDES.pousser, raison, 5, true, null, { detail, tic: 300, souche: AZUR })); conforme(dit);
-    assert.ok(dit.startsWith(`Elle n'y poussera rien : ${net(motArret(arrete(cause), 300, AZUR))}. `), `${cause} : ${dit}`); assert.doesNotMatch(dit, /sans doute/);
+    // (troisième réunion de T2b, 205 du cahier du J3 : l'Appel contourne maintenant Azur, et la Poussée, qui vise au plus court, se refuse encore devant elle (197 b) : son refus parle de
+    // son chemin. Forme d'avant, de la rivale aussi : « Azur lui barre le passage », faux d'un bras qui en fait le tour)
+    const cale = cause === 'rivale' ? 'son chemin bute sur Azur' : net(motArret(arrete(cause), 300, AZUR));
+    assert.ok(dit.startsWith(`Elle n'y poussera rien : ${cale}. `), `${cause} : ${dit}`); assert.doesNotMatch(dit, /sans doute/);
   }
 });
 

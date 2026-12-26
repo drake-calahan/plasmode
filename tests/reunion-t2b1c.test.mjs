@@ -1,7 +1,8 @@
-// La troisième réunion de T2b (décisions 199 b et 205 c et d du cahier du J3, § 0.87) : l'Appel va droit (T2b-1c) et un bras se rétracte (T2b-1b), dans la même partie. Deux heurts de sens :
+// La troisième réunion de T2b (décisions 199 b et 205 c et d du cahier du J3, § 0.87) : l'Appel va droit (T2b-1c) et un bras se rétracte (T2b-1b), dans la même partie. Trois heurts de sens :
 // - le bras qui sert un Appel n'est plus toujours le plus près de l'épingle : la règle lui garde son bras tant que l'autre ne l'est pas deux fois plus. « Ce bras ne mène à rien » se jugeait
 //   au plus près : l'écran l'aurait dit du bras qui sert, et [Rétracter] l'aurait pris ;
-// - un bras qui se rétracte ne pousse plus : un Appel dont le passage en partait attendait qu'il soit fondu. Il part maintenant d'une cellule qui reste.
+// - un bras qui se rétracte ne pousse plus : un Appel dont le passage en partait attendait qu'il soit fondu. Il part maintenant d'une cellule qui reste ;
+// - la Poussée refusée devant Azur disait « Azur lui barre le passage » d'un bras dont le trait en fait le tour : c'est le chemin de la Poussée qui bute.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1c.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,9 +10,12 @@ import { composerCorps } from '../src/logique/coeur.js';
 import { soumettre } from '../src/logique/monde.js';
 import * as INTENTION from '../src/logique/intention.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
-import { tailleTrame, PS_TETE_X, PS_TETE_Y } from '../src/logique/trame-format.js';
+import { tailleTrame, PS_TETE_X, PS_TETE_Y, RAISONS, COMMANDES } from '../src/logique/trame-format.js';
+import { creerCorps } from '../src/logique/corps.js';
+import { LOIN } from '../src/logique/distances.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { brancheMorte } from '../src/interface/branche.js';
+import { texteRefus } from '../src/interface/textes/ressenti.js';
 import { petiteScene, poser, coeurEn } from './aides/s1.mjs';
 import { segment } from './aides/eveil-trame.mjs';
 
@@ -66,4 +70,16 @@ test('réunion : le bras d\'un Appel posé se rétracte — en une seconde, le p
 test('réunion : dans un lieu où l\'Appel ne va pas droit, rien ne change — Le dédale et Carmin gardent leur règle (205 e)', () => {
   const s = scene([...TRONC, ...NORD, ...SUD], { droit: 0 }), t = scene([...TRONC, ...NORD, ...SUD], { droit: 0 }); for (const [x, y] of NORD) t.monde.rendue[i([x, y])] = 1;
   s.appeler(30, 8); t.appeler(30, 8); assert.deepEqual(t.org.attrait, s.org.attrait);
+});
+
+// Vu sur la vraie page (Premier contact, graine 1) : le trait de l'Appel contournait Azur, et sa Poussée se refusait d'un « Azur lui barre le passage ». La Poussée vise au plus court, murs seuls
+// comptés, et se refuse quand ce chemin-là bute (décision 197 b) ; l'Appel, lui, fait le tour. Le refus parle donc du chemin de la Poussée, pas du passage du bras.
+test('réunion : l\'Appel contourne Azur, sa Poussée bute sur elle — le refus dit que c\'est son chemin qui bute, pas que le passage est fermé', () => {
+  const s = scene(TRONC), { monde: m, org } = s, azur = creerCorps(m, { nom: 'azur' });
+  poser(m, azur, [...segment(66, 10, 66, 50), ...segment(67, 10, 67, 50), ...segment(68, 10, 68, 50)]); coeurEn(m, azur, 66, 10); composerCorps(m);
+  const e = s.appeler(80, 34), sommets = e.passage.filter(x => x >= 0).length / 2; assert.ok(sommets >= 3, `le passage tourne : ${e.passage}`);
+  org.etat.coeurs[0].tresor[0] = 50; const r = s.commander({ type: 'pousser', epingle: e.n }); assert.deepEqual(r, [['refus', RAISONS.rivaleDevant]]);
+  assert.ok(m.travail.cheminPoussee.dOuvert < LOIN, 'un passage reste ouvert');
+  const dit = texteRefus(COMMANDES.pousser, RAISONS.rivaleDevant, 0, true, null, { detail: azur.id, tic: m.tic, souche: 2 }).replaceAll('\u00a0', ' ');
+  assert.equal(dit, 'Elle n\'y poussera rien : son chemin bute sur Azur. Mords-la ou coupe-la.');
 });
