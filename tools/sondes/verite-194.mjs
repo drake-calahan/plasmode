@@ -55,7 +55,7 @@ export function jouer(plan, graine, { fin = null } = {}) {
   const relire = M => {
     const l = M.etatJ2.mercis.filter(x => x.org === AZUR && x.attaquant === JOUEUR), k = Math.max(0, ...l.map(x => x.compte)), la = l.some(x => x.fin >= 0);
     F.suite.push(k); 
-    if (la && !merci) F.mercis.push([M.tic, F.toi.at(-1)]); if (!la && merci) F.leves++; merci = la;
+    if (la && !merci) F.mercis.push([M.tic, F.toi.at(-1), F.vises]); if (!la && merci) F.leves++; merci = la;
   };
   const r = mesurerCoups(plan, graine, { fin, voir: v => suivreAzur(v, s), suivre: (P, monde) => {
     if (m !== null) return; m = monde;
@@ -102,8 +102,9 @@ export function juger({ carte, faits: F }) {
     dire(phrase, k >= 0, `depuis ${Object.values(vrais[0])} s, lu dans le monde`); if (k >= 0) D = () => vrais[k];
   };
   const dernier = () => { const d = D(parle?.mange ?? 0), l = Object.entries(d).sort((a, b) => b[1] - a[1]); return l.length === 0 ? null : { g: Number(l[0][0]), depuis: l[0][1], pareils: l.filter(x => pres(x[1], l[0][1])).map(x => Number(x[0])) }; };
-  // tes tenues d'un flocon : [première, dernière seconde], de six secondes ou plus
-  const tenues = g => { const l = []; F.toi.forEach((b, k) => { if (!((b >> g) & 1)) return; const t = seconde(F.pas[k]), d = l.at(-1); if (d !== undefined && t - d[1] <= 7) d[1] = t; else l.push([t, t]); }); return l.filter(([a, b]) => b - a >= 5); };
+  // tes tenues d'un flocon : [première, dernière seconde], de six secondes ou plus. Lue une fois par seconde, une tenue de `min` secondes en dure de `min` à `min` + 2 : `min` à 5 ou
+  // à 6 rend l'une ou l'autre date, les deux sont vraies, comme pour un trou (`debuts`). (Forme d'avant : 5 seulement ; une tenue de 50 à 60 tics passait pour une de six secondes, vivres 298)
+  const tenues = (g, min = 5) => { const l = []; F.toi.forEach((b, k) => { if (!((b >> g) & 1)) return; const t = seconde(F.pas[k]), d = l.at(-1); if (d !== undefined && t - d[1] <= 7) d[1] = t; else l.push([t, t]); }); return l.filter(([a, b]) => b - a >= min); };
   const coupeA = (T, S) => F.coupes.find(c => seconde(c.tic) === sec(T) && pres(c.pris, Number(S))), morsureA = (T, S) => F.morsures.find(c => seconde(c.tic) === sec(T) && pres(c.pris, Number(S)));
   const n = F.coupes.length, tuees = F.coupes.reduce((a, c) => a + c.tuees, 0), utiles = F.coupes.filter(c => c.pris > 0), forte = Math.max(0, ...utiles.map(c => c.pris)), M = F.mercis.at(-1);
   const total = (phrase, k, t) => { dire(phrase, k === n, `${n} coupes`); dire(phrase, nombre(t) === tuees, `${tuees} cellules tuées`); };
@@ -123,7 +124,7 @@ export function juger({ carte, faits: F }) {
     [/^Le dernier cœur d'Azur est mort\.$/, p => dire(p, F.coeurs === 0, `${F.coeurs} cœurs`)],
     [/^Ce qui a compté : ta (coupe|Morsure) de (\d+:\d\d) \(− (\d+) S pour Azur\)\.$/, (p, q, T, S) => { const c = (q === 'coupe' ? coupeA : morsureA)(T, S); dire(p, c !== undefined && c.reste === 0, c === undefined ? 'aucun coup pareil à cette heure' : 'il lui restait de quoi manger');
       if (c !== undefined && M !== undefined) dire(p, F.pas.every((t, k) => t <= c.tic + 10 || t > M[0] || F.faim[k] === 1), 'elle a remangé entre ce coup et ta merci'); }],
-    [/^Ce qui a compté : tu tenais (un flocon|\d+ flocons) qu'elle visait\.$/, (p, q) => dire(p, compte(F.vises) >= combien(q), `elle en a visé ${compte(F.vises)} que tu tenais`)],
+    [/^Ce qui a compté : tu tenais (un flocon|\d+ flocons) qu'elle visait\.$/, (p, q) => dire(p, M !== undefined && compte(M[2]) >= combien(q), `avant ta merci, elle en a visé ${M && compte(M[2])} que tu tenais`)],   // (la réunion de T2b : un flocon pris une fois sa faim comptée n'y est pour rien)
     [/^Ce qui a compté : Azur n'a plus trouvé de quoi manger\.$/, p => dire(p, faim.max >= 6, `faim ${faim.max} s`)],
     [/^Ce qui a compté : tu tenais (un flocon|\d+ flocons), et Azur ne mangeait plus sur aucun\.$/, (p, q) => { dire(p, M !== undefined && compte(M[1]) === combien(q), `toi ${M && compte(M[1])}`); dire(p, faim.max >= 6, `faim ${faim.max} s`); }],
     // tes coupes
@@ -151,7 +152,7 @@ export function juger({ carte, faits: F }) {
     [/^Ton organisme n'a plus de cellule\.$/, p => dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`)],
     // les gestes : ce qu'ils supposent
     [/^Tranche à la Lame le bras qui la nourrit\.$/, p => dire(p, H.some(h => h.trait > 0), `aucun trait n'affame son cœur (${H.map(h => h.trait)})`)],
-    [new RegExp(`^(Tu le tenais|Tu tenais le dernier) jusqu'à (${TEMPS}) : repose un Appel dessus\\.$`), (p, _, T) => { const d = dernier(); dire(p, d !== null && d.pareils.some(g => { const l = tenues(g); return l.length > 0 && pres(l.at(-1)[1], sec(T)) && !((F.toiFin >> g) & 1); }), `tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
+    [new RegExp(`^(Tu le tenais|Tu tenais le dernier) jusqu'à (${TEMPS}) : repose un Appel dessus\\.$`), (p, _, T) => { const d = dernier(); dire(p, d !== null && d.pareils.some(g => [5, 6].some(min => { const l = tenues(g, min); return l.length > 0 && pres(l.at(-1)[1], sec(T)); }) && !((F.toiFin >> g) & 1)), `tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
     [/^Prends(-le| le dernier) avant elle\.$/, p => { const d = dernier(); dire(p, d !== null && d.depuis >= 179 && d.pareils.some(g => tenues(g).length === 0 && !((F.toiFin >> g) & 1)), `gagné à ${d?.depuis} s, tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
     [/^Son cœur est posé (dessus|sur l'un d'eux) : presse-le\.$/, p => dire(p, H.some(h => h.dessus && h.vu), 'son cœur n\'est sur aucun flocon')],
     [/^Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher\.$/, p => dire(p, H.some(h => !h.vu), 'son cœur est montré')],

@@ -173,6 +173,17 @@ test('163 (j) : sans coupe ni Morsure qui ait compté, les flocons tenus qu\'ell
   assert.match(compte([{ ...COUPE, vise: [[66, 52]] }, ...APRES]), /ta coupe/);
 });
 
+test('163 (j), la réunion de T2b : un flocon qu\'elle visait et que tu prends une fois sa faim comptée n\'y est pour rien (forme d\'avant : « 2 flocons », la partie 286, au tic où tu l\'épargnes)', () => {
+  const a = { tic: 900, reste: 500, vise: [[66, 52]] }, un = 'Ce qui a compté : tu tenais un flocon qu\'elle visait.', deux = 'Ce qui a compté : tu tenais 2 flocons qu\'elle visait.', sans = { merci: null };
+  const ligne = l => compte(l, 'objectif', 'contact', sans), tard = [[66, 52], [53, 52]];
+  assert.equal(ligne([a, { tic: 960, reste: 0, merci: [5, F.VO_ASSIEGEE], vise: tard }, { tic: 970, reste: 0, merci: FAIM }]), deux, 'le témoin : visé avant le sixième pas');
+  assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM, vise: tard }]), un, 'visé au sixième pas');
+  assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 965, reste: 0, merci: FAIM, vise: tard }]), un, 'pendant ta merci');
+  assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 970, reste: 0, merci: [0, F.VO_ASSIEGEE], vise: tard }]), un, 'à la dernière trame, ton choix fait, le compte retombé');
+  // une première merci passée : ce qu'elle a visé jusqu'à la suivante compte pour la suivante
+  assert.equal(ligne([a, { tic: 960, reste: 0, merci: FAIM }, { tic: 1100, reste: 90, merci: [0, 0], vise: tard }, { tic: 1300, reste: 0, merci: FAIM }]), deux);
+});
+
 test('163 (j) : la ligne suit ce que tu as fait d\'Azur, à la victoire de Premier contact seulement ; une partie recommencée repart de rien', () => {
   // (refondu, D2 ; forme d'avant : la première ligne était « Tu as épargné Azur. », la carte étant dite sans que sa merci ait été vue)
   // (refondu, 172 d ; forme d'avant : la carte s'arrêtait à « Ce qui a compté »)
