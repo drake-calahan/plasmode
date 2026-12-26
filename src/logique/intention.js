@@ -62,7 +62,7 @@ import { seuilTenue, tenuesDe } from './tenue.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
 import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from './route.js';
 import { installerCheminPoussee } from './chemin-poussee.js';
-import { installerRelier, jugerRelier, noterTetes, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
+import { installerRelier, jugerRelier, noterTetes, plaieDevant, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
 import { PORTEE_MORSURE } from './trame-format.js';
 
 // (les écrans de contrôle et les outils jugent un Relier par la même fonction que la commande)
@@ -957,8 +957,8 @@ function user(monde, org, usure) {
   const liste = org.etat.intentions, E = travailEpingles(monde, org.id);
   for (let r = 0; r < liste.length; r++) {
     const t = liste[r];
-    // (158 d du J3 : le progrès d'un Relier, ses cellules poussées ; 164 f : tenu, il ne s'use plus)
-    if (t.type === TYPE_RELIER) { if (t.tenu === 0) progresserRelier(org, r, pousseesDe(monde, org.id, t), pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10); }
+    // (158 d du J3 : le progrès d'un Relier, ses cellules poussées ; 164 f : tenu, il ne s'use plus ; T2b-1b : une plaie devant ses deux têtes, il attend)
+    if (t.type === TYPE_RELIER) { if (t.tenu === 0) progresserRelier(org, r, pousseesDe(monde, org.id, t), pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) || plaieDevant(monde, org.id, t) ? 0 : 10); }
     else if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseDe(E, t, monde.L), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10);
   }
   for (let r = 0; r < liste.length;) {

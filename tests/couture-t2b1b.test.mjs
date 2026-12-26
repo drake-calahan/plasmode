@@ -83,7 +83,7 @@ test('T2b-1b, 4 : toucher la croix ouvre sa feuille aux trois tailles — le pas
     const f = b.feuille(), v = b.etat().visee;
     assert.deepEqual(f.decisions.map(d => [d.nom, net(d.texte), d.inactif ?? false]), [['recoudre', 'Relier', false], ['appel', 'Appel ici', false]]);
     assert.deepEqual([v.nom, net(v.mot), v.refus, v.chemin.length], ['relier', 'Relier · 5 cellules', false, 7]); assert.deepEqual(v.depart.length, 1);
-    const dit = net([...f.vu, ...f.pourquoi].join(' | ')); assert.match(dit, /5 cellules/); assert.match(dit, /1 Appel/); for (const t of [...f.vu, ...f.pourquoi]) conforme(t);
+    const dit = net([...f.vu, ...f.pourquoi].join(' | ')); assert.match(dit, /5 cellules/); assert.match(dit, /1 Appel/); assert.match(dit, /sur une plaie fraîche, ils attendent/); for (const t of [...f.vu, ...f.pourquoi]) conforme(t);
     assert.ok(b.ctl.bouton('recoudre')); assert.equal(resume(b), 'repos');
     const [c] = b.soumis; assert.deepEqual([b.soumis.length, c.type, c.ordre], [1, 'appeler', 'relier']); assert.deepEqual([[c.x, c.y], [c.x2, c.y2]].sort((p, r) => p[0] - r[0]), [[64, 58], [70, 58]]);
   }
