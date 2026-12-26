@@ -95,10 +95,11 @@ test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le j
 // ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran
 
 test('189 (c) : à la même graine, `ordres` joue comme `vivres` jusqu\'à la première proposition, puis donne son ordre deux secondes après, et la règle l\'accepte', () => {
-  const a = mesurerPlan('vivres', 1, { fin: 1000 }), b = mesurerPlan('ordres', 1, { fin: 1000 });
+  // (décision 209, lot T2b-6 : [D'abord] ne sort plus, la première proposition est le Cœur, à la graine 1 vers le tic 1 400. Forme d'avant : `fin: 1000`, et 'dabord')
+  const a = mesurerPlan('vivres', 1, { fin: 1500 }), b = mesurerPlan('ordres', 1, { fin: 1500 });
   assert.deepEqual(a.propositions.map(p => [p.id, p.tic]), b.propositions.map(p => [p.id, p.tic]), 'la même proposition, au même tic');
   assert.ok(b.propositions.length >= 1); assert.ok(a.propositions.every(p => p.suivi === null), 'le témoin ne suit rien');
-  assert.deepEqual(b.propositions.map(p => [p.id, p.suivi - p.tic, p.fait]), [['dabord', REACTION, 'fait']]); assert.deepEqual(b.refusSuivis, {});
+  assert.deepEqual(b.propositions.map(p => [p.id, p.suivi - p.tic, p.fait]), [['coeur', REACTION, 'fait']]); assert.deepEqual(b.refusSuivis, {});
 });
 
 test('189 (c) : la Route de qui suit l\'écran contourne la roche par deux jalons au moins, que l\'aperçu accepte ; sans chemin, il n\'en trace pas', () => {

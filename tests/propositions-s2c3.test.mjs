@@ -57,7 +57,8 @@ test('161 h, 168 e : la table porte six lignes, chacune sa case (ou son bouton) 
     mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre', coeur: 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit',   // (décision 191 a ; formes d'avant : sans « c'est gratuit », puis « gratuit tant qu'il a faim », jusqu'à 197 a)
    
     tenir: null,   // (décision 209, lot T2b-6 : la ligne garde sa place dans le masque, et se tait. Forme d'avant : 'Ce bras s\'amincit : tiens-le')
-    route: 'La Route est un Appel qui passe par où tu veux', dabord: 'Tes bras se partagent : dis lequel passe d\'abord' });
+    route: 'La Route est un Appel qui passe par où tu veux',
+    dabord: null });   // (décision 209, lot T2b-6, comme [Tenir]. Forme d'avant : 'Tes bras se partagent : dis lequel passe d\'abord')
   // (décision 192 c, T2b-1b : une Route tenue ne change l'issue d'aucun des trois lieux, docs/v2/s1/releves/t2b1b-fourche-*.jsonl ; l'écran n'en fait plus une
   // stratégie. Forme d'avant : route: 'La roche allonge le chemin : trace-le toi-même')
   for (const p of PROPOSITIONS) {
@@ -117,13 +118,10 @@ test('161 h, Cœur : un cœur qui marche déjà, sur ton ordre, ne se propose pa
   q = partie(); q.lire(52, 1, { ...REPOS, fantome: { type: 'deplacerCoeur' } }); assert.equal(q.lire(52, 12), null, 'par la feuille du cœur non plus');
 });
 
-test('161 h, D\'abord : deux Appels, le corps ne sert que l\'un', () => {
-  const p = proposer(scene.dabord().vue, {}, { notions: TOUT }); assert.deepEqual([p?.id, p?.x, p?.y], ['dabord', 30, 60], 'celui que rien ne sert');
-  assert.equal(propose(scene.dabord(ordre(12), ordre(5))), null, 'il sert les deux');
-  assert.equal(propose(scene.dabord(ordre(0), ordre(0))), null, 'il n\'en sert aucun');
-  assert.equal(propose(scene.dabord(ordre(12, { dabord: 1 }), ordre(0))), null, 'le joueur a déjà choisi');
-  assert.equal(propose(scene.dabord(ordre(12), ordre(0), 280)), null, 'le second vient d\'être posé');
-  assert.equal(propose(banc({ monde: { corps: goutte(52, 52), etrangers: [], structures: [], epingles: [appelEn(60, 40, { t0: 100 })], s1: s1(ordre(12)) } })), null, 'un seul Appel');
+// (décision 209, lot T2b-6 ; forme d'avant : « 161 h, D'abord : deux Appels, le corps ne sert que l'un », et la scène proposait [D'abord] ; tests/conseils-209.test.mjs dit pourquoi)
+test('209 : D\'abord ne se propose plus, ni sur la scène qui le proposait, ni avec lui seul ouvert', () => {
+  assert.equal(propose(scene.dabord()), null, 'un Appel que rien ne sert trois secondes est servi peu après');
+  assert.equal(proposer(scene.dabord().vue, {}, { notions: ['priorite'] }), null);
 });
 
 test('168 e, Mordre : après [Appel jusqu\'ici], le corps touche Azur près de l\'endroit demandé ; rien sans cette demande', () => {
@@ -181,9 +179,10 @@ test('161 h : jamais pendant une visée, ni sous une carte ; son temps attend, e
 });
 
 test('161 h : jamais deux à la fois ; de deux causes, celle qui coupe passe devant, l\'autre vient après', () => {
-  const P = creerPropositions({ notions: TOUT }), h = { t: 0 }, b = bancBras({ monde: { ...scalpel(COUPE), epingles: [appelEn(60, 38, { t0: 100 }), appelEn(30, 60, { numero: 9, t0: 100 })], s1: s1(ordre(12), ordre(0)) } });
-  const vus = jouer(P, b, 40, { h }); assert.deepEqual([...new Set(vus.filter(Boolean))], ['relier', 'dabord']);
-  assert.equal(vus.filter(x => x === 'relier').length, 12); assert.equal(vus.filter(x => x === 'dabord').length, 12);
+  const P = creerPropositions({ notions: TOUT }), h = { t: 0 }, b = bancBras({ monde: { ...scalpel(COUPE), gisements: [flocon(76, 45)], coeurs: [{ ...COEUR, faim: 4 }] } });
+  // (décision 209, lot T2b-6 : la seconde est le Cœur, [D'abord] se tait. Forme d'avant : deux Appels dont un seul est servi, ['relier', 'dabord'])
+  const vus = jouer(P, b, 40, { h }); assert.deepEqual([...new Set(vus.filter(Boolean))], ['relier', 'coeur']);
+  assert.equal(vus.filter(x => x === 'relier').length, 12); assert.equal(vus.filter(x => x === 'coeur').length, 12);
 });
 
 test('168 e : [Mordre] vit tant que le contact dure et s\'efface avec lui ; une fois par [Appel jusqu\'ici]', () => {
@@ -238,7 +237,7 @@ test('161 h, 168 e : à l\'écran, la bulle porte sa phrase sans titre et son bo
 // (vraie page, Le détour en 390 × 844 : la proposition comptait, faisait taire le carnet six secondes, et ne se voyait nulle part)
 test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et des boutons, et la case bat ; une bulle de première rencontre aussi', () => {
   const notions = TOUT, barre = casesBarre(notions), coupe = (a, b) => a.x < b.x + b.l - 0.5 && b.x < a.x + a.l - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
-  for (const [L, H] of [[390, 844], [369, 905]]) for (const [nom, b, etat, ordreDit] of [['relier', scene.relier(), {}, 'relier'], ['coeur', scene.coeur(), {}, 'coeur'], ['route', scene.route(), {}, 'route'], ['dabord', scene.dabord(), {}, 'dabord'], ['mordre', scene.mordre(), { jusquici: DEMANDE }, null]]) {
+  for (const [L, H] of [[390, 844], [369, 905]]) for (const [nom, b, etat, ordreDit] of [['relier', scene.relier(), {}, 'relier'], ['coeur', scene.coeur(), {}, 'coeur'], ['route', scene.route(), {}, 'route'], ['mordre', scene.mordre(), { jusquici: DEMANDE }, null]]) {
     const faits = [], document = creerDocument(), controle = { bouton: (...a) => { faits.push(a); return true; }, etat: () => b.etat() }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
     hud.disposer(L, H, { u1: true, barre });
     const d = ecran.disposer(L, H, { u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
