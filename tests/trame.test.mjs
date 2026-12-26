@@ -205,7 +205,8 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 18080); »
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 78 * N + 18104); »
   // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 79 * N + 18248); »
-  assert.equal(tailleTrame(monde.L, monde.H), 79 * N + 18488);
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 79 * N + 18488); »
+  assert.equal(tailleTrame(monde.L, monde.H), 79 * N + 18920);
   // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861072); »
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861080); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861096); »
@@ -213,7 +214,8 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861728); »
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 861752); »
   // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 872712); »
-  assert.equal(tailleTrame(monde.L, monde.H), 872952);
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.equal(tailleTrame(monde.L, monde.H), 872952); »
+  assert.equal(tailleTrame(monde.L, monde.H), 873384);
   // refondu à la tâche I1b du J3 (décision 82 d, essais de taille refondus une fois, reste de 1e66926) ; forme d'avant : « new ArrayBuffer(836595) » refusé, trois « new ArrayBuffer(836596) » acceptés
   // refondu à la tâche I2 du J3 (décisions 85 d et 89 b : les champs 39 à 45 suivent le champ 38, la trame fait 78·N + 17 412 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(836979) » refusé, trois « new ArrayBuffer(836980) » acceptés
   // refondu à la tâche I2b du J3 (décision 92 e : le champ 46, autodigestion, suit le champ 45 ; la trame fait 78·N + 17 424 octets ; les essais de taille refondus une fois) ; forme d'avant : « new ArrayBuffer(861059) » refusé, trois « new ArrayBuffer(861060) » acceptés
@@ -232,7 +234,8 @@ test('trame : 63·N + 13 812 octets (695 220 à Éveil ; J1 : 59·N + 9 788, 647
   // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861728), new ArrayBuffer(861728), new ArrayBuffer(861728)])); »
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(861752), new ArrayBuffer(861752), new ArrayBuffer(861752)])); »
   // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(872712), new ArrayBuffer(872712), new ArrayBuffer(872712)])); »
-  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(872952), new ArrayBuffer(872952), new ArrayBuffer(872952)]));
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(872952), new ArrayBuffer(872952), new ArrayBuffer(872952)])); »
+  assert.doesNotThrow(() => creerEcrivain(monde, [new ArrayBuffer(873384), new ArrayBuffer(873384), new ArrayBuffer(873384)]));
 });
 
 test('trame : aller-retour écriture → lecteur, champ par champ contre le monde, et tous les événements du joueur dans l\'ordre', () => {

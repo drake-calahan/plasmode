@@ -18,13 +18,14 @@ import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { morceauRompu } from './route.js';
+import { teteAppel, detourAppel, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ODEUR_SUIVIE, LIGNE_ODEUR, floconVideGain, ligneFloconVide, corpsGrandi, veinesEpaissies,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ODEUR_SUIVIE, LIGNE_ODEUR, LIGNE_AUTRE_BRAS, floconVideGain, ligneFloconVide, corpsGrandi, veinesEpaissies,
 } from './textes/ressenti.js';
 
 /** (Décision 162 f) L'annonce d'une rivale qui n'a pas lieu se dit « parée » à sa place, 3 s (tics) ; (161 k) l'odeur suivie, au flocon, aussi. */
@@ -67,7 +68,7 @@ const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
 /**
  * Le ressenti d'une partie : `trame(vue)` à chaque trame lue (les événements d'un tic déjà lu ne comptent pas deux fois),
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
- * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1 }), `arrets` (arret.js), `ruptures` ({ x, y, texte }),
+ * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1, detour : les cellules où son trait tourne, à plat, ou null, décision 199 b }), `arrets` (arret.js), `ruptures` ({ x, y, texte }),
  * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
  * `gain` ({ texte, t0 } : pourquoi le gain baisse, '' sinon, décision 172 c, point 4), `restes` ({ x, y, texte, court } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
@@ -287,13 +288,15 @@ export function creerRessenti() {
       }
       if (O[b + OR_SERVIE] < 0) continue;
       if (type === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)) continue;
-      const p = plusProche(vue, x, y);
+      // (199 b) le trait part du bras qui sert l'Appel, et suit son passage là où une ligne droite s'en écarterait ; avant, de la cellule la plus proche à vol d'oiseau, tout droit
+      const suit = teteAppel(vue, r, tete), p = suit ? { x: tete.x, y: tete.y } : plusProche(vue, x, y);
       if (p === null) continue;
+      if (suit && suiviBras.repart(vue, r, numero, p.x, p.y)) annonces.push({ cle: 'autreBras', texte: LIGNE_AUTRE_BRAS });
       const servie = O[b + OR_SERVIE] > 0, dabord = O[b + OR_DABORD] === 1, arret = modele.arrets.find(a => a.numero === numero) ?? null, mot = arret === null ? null : motArret(arret, vue.tic, soucheDe(vue, arret.org));
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       // (décision 157 l) mise d'abord, une épingle ne se dit plus « en attente », servie ou non
       const garde = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : prend || null, texte = garde ?? (servie ? null : SERVICE_ATTENTE);
-      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, route: o === TYPES_EPINGLE.route });
+      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, route: o === TYPES_EPINGLE.route, detour: suit ? detourAppel(vue, r, p.x, p.y) : null });
       if (arret !== null && arret.neuf) direArret(vue, arret, x, y);
     }
     // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles ; `nu`, son mot sans lui, pendant
@@ -306,6 +309,7 @@ export function creerRessenti() {
       s.motsNus = etiquettesArret(o); if (rangs && s.rang !== undefined) o.rang = s.rang; s.mots = etiquettesArret(o);
     }
   }
+  const tete = { x: 0, y: 0 }, suiviBras = creerSuiviBras();
   // (décision 183) le carnet le dit une fois par Appel, du côté du cœur le plus proche, comme ligneUsure
   const ditsArret = new Set();
   function direArret(vue, arret, x, y) {
@@ -497,7 +501,7 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; modele.gain.texte = ''; passe = []; vides = []; premier = -1; depart = -1; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
+      if (vue.tic < dernierTic) { suiviBras.oublier(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; modele.gain.texte = ''; passe = []; vides = []; premier = -1; depart = -1; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic;
       if (neuve) evenements(vue);
       finsRivales(vue, neuve);
@@ -527,7 +531,7 @@ export function direRessenti(ressenti, vue, carnet, temps) {
 const ECART_TEXTE = 6, ECART_ALERTES = 6;
 
 /**
- * Le modèle `m` posé à l'écran : `{ traits: [{ x0, y0, x1, y1, etat, use, dabord }], croix: [{ x, y }], ondes: [{ x, y, r }],
+ * Le modèle `m` posé à l'écran : `{ traits: [{ x0, y0, x1, y1, etat, use, dabord, detour : les coins qu'il contourne, à plat, ou null, décision 199 b }], croix: [{ x, y }], ondes: [{ x, y, r }],
  * usees: [{ x, y, part }], trous: [{ x0, y0, x1, y1 }], sauts: [{ x0, y0, x1, y1 }], glyphes: [{ x, y, r, mur }], restes: [{ x, y, r }], etiquettes: [{ genre, texte, x, y, l, h, alerte }], cachees }`, px de
  * l'écran, étiquettes centrées. Une étiquette se pose au-dessus de son lieu, sinon dessous, à droite, à gauche ; jamais hors
  * de la fenêtre, ni sur une étiquette plus forte (`fortes`, centrées), ni sur le bandeau (`bandeau`, coins haut gauche), ni sur
@@ -557,7 +561,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     const o = S[k];
     if (o.route || (o.x0 === o.x1 && o.y0 === o.y1)) continue;   // une Morsure (154 e) n'a pas de trait ; une Route a son chemin (trace-ordres.js)
     const a = versEcran(o.x0, o.y0, PA), b = versEcran(o.x1, o.y1, PB);
-    s.traits.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, etat: o.etat, use: o.use !== null, dabord: o.dabord });
+    let detour = null;   // (199 b) les coins que le trait contourne, en px, à plat
+    if (o.detour) { detour = []; for (let q = 0; q < o.detour.length; q += 2) { const c = versEcran(o.detour[q], o.detour[q + 1], PC); detour.push(c.x, c.y); } }
+    s.traits.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, etat: o.etat, use: o.use !== null, dabord: o.dabord, detour });
   }
   for (let j = 0; j < m.ondes.length; j++) {
     const o = m.ondes[j], a = versEcran(o.x0, o.y0, PA), b = versEcran(o.x1, o.y1, PB), k = Math.min(1, Math.max(0, o.age / DUREE_ONDE));
@@ -702,6 +708,18 @@ const PLEIN = [], ATTENTE = [3, 7], SITE = [4, 4], TROU = [2, 5], SAUT = [10, 6]
 function trait(ctx, x0, y0, x1, y1, couleur, epaisseur, tirets) {
   ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.setLineDash(tirets); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
 }
+// le trait de service `o`, par les coins de son détour s'il en a (199 b)
+function service(ctx, o, couleur, epaisseur, tirets) {
+  const D = o.detour;
+  ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.setLineDash(tirets); ctx.beginPath(); ctx.moveTo(o.x0, o.y0);
+  if (D) for (let q = 0; q < D.length; q += 2) ctx.lineTo(D[q], D[q + 1]);
+  ctx.lineTo(o.x1, o.y1); ctx.stroke();
+}
+// le chevron doré d'un trait mis d'abord, vers l'épingle : au milieu du trait, de son dernier tronçon s'il a un détour
+function chevron(ctx, o, r) {
+  const D = o.detour, n = D ? D.length : 0, xa = n > 0 ? D[n - 2] : o.x0, ya = n > 0 ? D[n - 1] : o.y0, x = (xa + o.x1) / 2, y = (ya + o.y1) / 2, a = Math.atan2(o.y1 - ya, o.x1 - xa);
+  ctx.moveTo(x - r * Math.cos(a - 0.7), y - r * Math.sin(a - 0.7)); ctx.lineTo(x, y); ctx.lineTo(x - r * Math.cos(a + 0.7), y - r * Math.sin(a + 0.7));
+}
 function cercle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke(); }
 function croix(ctx, o, r, couleur, epaisseur) {
   ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.beginPath();
@@ -717,16 +735,12 @@ function saut(ctx, o, r, couleur, epaisseur) {
 /** Trace la pose `s` (placerRessenti) sur `ctx`, police et alignement déjà réglés ; rien n'est alloué (décision 184 g). */
 export function tracerRessenti(ctx, s, e = 1) {
   for (let k = 0; k < s.traits.length; k++) {
-    const o = s.traits[k], x0 = o.x0, y0 = o.y0, x1 = o.x1, y1 = o.y1;
-    if (o.use) trait(ctx, x0, y0, x1, y1, COULEURS.use, 6 * e, PLEIN);   // le liseré de l'épingle qui s'use
-    else trait(ctx, x0, y0, x1, y1, COULEURS.noir, 4 * e, PLEIN);
-    if (o.use) trait(ctx, x0, y0, x1, y1, COULEURS.noir, 3.5 * e, PLEIN);
-    trait(ctx, x0, y0, x1, y1, o.etat === 'plein' ? COULEURS.plein : COULEURS.attente, 2 * e, o.etat === 'plein' ? PLEIN : ATTENTE);
-    if (o.dabord) {   // un chevron doré au milieu du trait, vers l'épingle
-      const x = (x0 + x1) / 2, y = (y0 + y1) / 2, a = Math.atan2(y1 - y0, x1 - x0), r = 8 * e;
-      ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.dabord; ctx.lineWidth = 3 * e; ctx.beginPath();
-      ctx.moveTo(x - r * Math.cos(a - 0.7), y - r * Math.sin(a - 0.7)); ctx.lineTo(x, y); ctx.lineTo(x - r * Math.cos(a + 0.7), y - r * Math.sin(a + 0.7)); ctx.stroke();
-    }
+    const o = s.traits[k];
+    if (o.use) service(ctx, o, COULEURS.use, 6 * e, PLEIN);   // le liseré de l'épingle qui s'use
+    else service(ctx, o, COULEURS.noir, 4 * e, PLEIN);
+    if (o.use) service(ctx, o, COULEURS.noir, 3.5 * e, PLEIN);
+    service(ctx, o, o.etat === 'plein' ? COULEURS.plein : COULEURS.attente, 2 * e, o.etat === 'plein' ? PLEIN : ATTENTE);
+    if (o.dabord) { ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.dabord; ctx.lineWidth = 3 * e; ctx.beginPath(); chevron(ctx, o, 8 * e); ctx.stroke(); }
   }
   // (décision 155 f) le trou devant un bras arrivé : un pointillé doré de bord à bord
   for (let k = 0; k < s.trous.length; k++) { const o = s.trous[k]; trait(ctx, o.x0, o.y0, o.x1, o.y1, COULEURS.noir, 5 * e, TROU); trait(ctx, o.x0, o.y0, o.x1, o.y1, COULEURS.plein, 3 * e, TROU); }

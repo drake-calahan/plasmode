@@ -50,8 +50,10 @@ const VIDE = { epingle: 0, n: 0, faites: 0, prix: 0, paye: 0, fin: 0, raison: 0,
 
 test('182 (c) : le champ 54 porte deux chemins, la Poussée en cours et l\'aperçu ; 240 octets de plus', () => {
   const d = F.disposition(104, 104), p = d.parties.cheminsPoussee;
-  assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [54, 'Int32', 2, 30, 240]);
-  assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18248 + 240);
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [54, 'Int32', 2, 30, 240]); »
+  assert.deepEqual([d.champs.at(-2).numero, p.type, p.lignes, p.largeur, p.octets], [54, 'Int32', 2, 30, 240]);
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18248 + 240); »
+  assert.equal(p.decalage + p.octets, 79 * 104 * 104 + 18248 + 240);
   assert.equal(F.PP_LARGEUR, F.PP_PREMIER + F.PP_CELLULES);
 });
 

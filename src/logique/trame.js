@@ -45,6 +45,7 @@ import {
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU,
+  PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { vivres, affamee } from './rivales/rivale.js';
@@ -568,6 +569,8 @@ function ecrireJ3(v, monde, org) {
   const po = v.cheminsPoussee;
   if (org !== null && monde.etatJ2 !== undefined) ecrireChemin(monde, 1, po, 0); else po.fill(0, 0, PP_LARGEUR);
   po.fill(0, PP_APERCU * PP_LARGEUR);
+  // 59 (décision 199 b) : le bras qui sert chaque Appel du joueur, et son passage
+  ecrirePassages(monde, org, v.passages);
   const bp = v.budget, B = org !== null && org.etatJ2 ? org.etatJ2.budget : undefined;
   for (let a = 0; a < BP_LARGEUR; a++) bp[a] = B !== undefined ? B[a] : 0;
   // (décision 154 c) la règle de pousse du corps : 0, il explore comme avant ; sinon 3 moins sa portée (pointes.js)
@@ -637,6 +640,18 @@ function ecrireOrdres(monde, org, t, tic) {
     if (usureM > 0 && type === TYPE_MORSURE && e.vu !== undefined) {
       const sans = tic - e.vu; t[b + OR_SANS_PROGRES] = sans; t[b + OR_RESTE] = sans < usureM ? usureM - sans : 0;
     }
+  }
+}
+
+// (décision 199 b) une ligne par épingle du joueur : le bout du bras qui la sert et les sommets de son passage (intention.js, `tete` et `passage`) ; −1 au-delà, et sans passage
+function ecrirePassages(monde, org, t) {
+  const liste = org !== null ? org.etat.intentions : null, n = liste !== null ? liste.length : 0, L = monde.L;
+  t.fill(-1);
+  for (let r = 0; r < n; r++) {
+    const e = liste[r], S = e.passage, b = PS_LARGEUR * r;
+    if (S === undefined || S[0] < 0 || e.tete < 0) continue;
+    const x = e.tete % L; t[b + PS_TETE_X] = x; t[b + PS_TETE_Y] = (e.tete - x) / L;
+    for (let c = 0; c < S.length; c++) t[b + PS_PREMIER + c] = S[c];
   }
 }
 

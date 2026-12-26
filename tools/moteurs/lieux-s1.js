@@ -9,7 +9,7 @@
 // (tests/ecran-allocations.test.mjs).
 /** Une copie de `lieu` sans les données ni la notion du sprint S1 (paire A) : la règle « max » du J1. */
 export function sansS1(lieu) {
-  const { service, usure, jetonsJoueur, riposte10, tresorMinJoueur, pousseChoisie, usureMorsure, coeurFixe, conduite, ordres, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
+  const { service, usure, jetonsJoueur, riposte10, tresorMinJoueur, pousseChoisie, usureMorsure, coeurFixe, appelDroit, conduite, ordres, ...reste } = lieu, d = JSON.parse(JSON.stringify(reste));
   for (const c of ['notions', 'aides']) if (Array.isArray(d[c])) d[c] = d[c].filter(n => n !== 'priorite' && n !== 'tenir' && n !== 'route' && n !== 'relier' && !(n === 'deplacerCoeur' && lieu.acte !== 2));
   if (d.objectif && d.objectif.siege !== undefined) delete d.objectif.siege;
   return d;

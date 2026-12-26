@@ -9,6 +9,7 @@
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1c.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { creerCorps } from '../src/logique/corps.js';
 import { composerCorps } from '../src/logique/coeur.js';
 import { avancer, instantane, restaurer, empreinteMonde, soumettre } from '../src/logique/monde.js';
@@ -28,6 +29,8 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 const HORS = 2, ECART = 2;
 const DROITS = ['eveil', 'detour', 'contact', 'lampe'];
 const rect = (x0, y0, x1, y1) => { const t = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) t.push([x, y]); return t; };
+/** Les sommets d'un passage : l'état en garde seize nombres, −1 au-delà. */
+const passageDe = e => { const f = e.passage.indexOf(-1); return e.passage.slice(0, f < 0 ? e.passage.length : f); };
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 
 /** Un corps, son cœur sur sa première cellule, sous le service relatif d'un lieu qui donne `appelDroit` (sauf `droit` 0) ; aucune cellule ne pousse d'elle-même : l'essai pose et ôte. */
@@ -87,9 +90,9 @@ test('199-2 et 199-3, en petit : un Appel seul sur les quatre flocons à portée
 
 test('199 (b) : à la pose, un Appel garde son passage — de sa cellule la plus proche à l\'épingle, tendu, aussi court que le plus court passage ouvert, sans mur ; sans mur entre eux, une ligne droite', () => {
   const s = scene(), e = s.appeler(50, 38);
-  assert.deepEqual(e.passage, [17, 25, 50, 38]); assert.equal(e.tete, 25 * 90 + 17, 'le bras qui le sert : la cellule d\'où il part');
-  const murs = rect(34, 1, 35, 40), t = scene({ murs }), q = t.appeler(50, 25), C = cellulesDe(90, q.passage);
-  assert.ok(q.passage.length >= 6, `il tourne au coin du mur : ${q.passage}`);
+  assert.deepEqual(passageDe(e), [17, 25, 50, 38]); assert.equal(e.tete, 25 * 90 + 17, 'le bras qui le sert : la cellule d\'où il part');
+  const murs = rect(34, 1, 35, 40), t = scene({ murs }), q = t.appeler(50, 25), C = cellulesDe(90, passageDe(q));
+  assert.ok(passageDe(q).length >= 6, `il tourne au coin du mur : ${passageDe(q)}`);
   assert.equal(longueur(t.monde, C, i => t.monde.mur[i] !== 0), plusCourt(t.monde, t.org, 50, 25), 'aussi court');
   assert.deepEqual([C[0], C[C.length - 1]], [25 * 90 + 17, 25 * 90 + 50]);
 });
@@ -107,40 +110,40 @@ test('199 (b) : hors de son passage une case coûte deux fois plus — le long d
 
 test('199 (b) : le grain du sol reste dans le passage comme dehors — un bras n\'est pas un trait de règle ; il se mesure en pas nominaux, comme celui de l\'écran', () => {
   const s = scene({ bruitLongueur: 0.15 }), e = s.appeler(50, 25), L = 90, f = s.monde.facteurLongueur;
-  assert.deepEqual(e.passage, [17, 25, 50, 25]);
+  assert.deepEqual(passageDe(e), [17, 25, 50, 25]);
   assert.ok(Math.abs(s.at(49, 25) - s.at(48, 25) - f[4 * (25 * L + 48)]) < 1e-9, 'le pas de 48 à 49 vaut son facteur');
   assert.ok(new Set(Array.from({ length: 12 }, (_, k) => (s.at(31 + k, 25) - s.at(30 + k, 25)).toFixed(4))).size > 6);
 });
 
 test('199 (b) : une autre se met sur le passage — il se refait dans la seconde autour d\'elle, du bout du bras ; tout fermé, il reste, et rien ne se refait à chaque seconde', () => {
-  const s = scene(), m = s.monde, e = s.appeler(50, 25), avant = e.passage; s.seconde(); assert.equal(e.passage, avant, 'rien ne le bouche : le même');
+  const s = scene(), m = s.monde, e = s.appeler(50, 25), avant = passageDe(e); s.seconde(); assert.deepEqual(passageDe(e), avant, 'rien ne le bouche : le même');
   const autre = creerCorps(m, { nom: 'autre' }); poser(m, autre, rect(30, 18, 31, 30)); s.voir(rect(20, 10, 60, 40)); s.seconde();
-  assert.notDeepEqual(e.passage, avant); assert.deepEqual(e.passage.slice(0, 2), [17, 25]);
-  assert.equal(longueur(m, cellulesDe(90, e.passage), i => m.proprio[i] > 1), plusCourt(m, s.org, 50, 25));
-  const autour = e.passage; s.seconde(); assert.equal(e.passage, autour);
+  assert.notDeepEqual(passageDe(e), avant); assert.deepEqual(passageDe(e).slice(0, 2), [17, 25]);
+  assert.equal(longueur(m, cellulesDe(90, passageDe(e)), i => m.proprio[i] > 1), plusCourt(m, s.org, 50, 25));
+  const autour = passageDe(e); s.seconde(); assert.deepEqual(passageDe(e), autour);
   poser(m, autre, rect(47, 22, 53, 28).filter(([x, y]) => x === 47 || x === 53 || y === 22 || y === 28)); s.seconde();
-  const ferme = e.passage; s.seconde(); s.seconde(); assert.equal(e.passage, ferme, 'enfermée : un passage, par les murs seuls, gardé tel quel'); assert.ok(ferme.length >= 4);
+  const ferme = passageDe(e); s.seconde(); s.seconde(); assert.deepEqual(passageDe(e), ferme, 'enfermée : un passage, par les murs seuls, gardé tel quel'); assert.ok(ferme.length >= 4);
 });
 
 test('199 (b) : ce que l\'ombre cache, le passage ne le contourne pas — il va droit à travers une rivale qui n\'est pas vue ; il se refait dans la seconde où elle se montre', () => {
   const s = scene(), m = s.monde, autre = creerCorps(m, { nom: 'autre' }); s.voir(rect(0, 0, 89, 49)); s.org.revele.fill(0); poser(m, autre, rect(30, 18, 31, 30));
-  const e = s.appeler(50, 25), avant = e.passage; assert.deepEqual(avant, [17, 25, 50, 25], 'le détour dirait qu\'une rivale est là'); s.seconde(); s.seconde(); assert.equal(e.passage, avant);
-  s.voir([[30, 26]]); s.seconde(); assert.equal(e.passage, avant, 'une cellule vue à côté du passage ne le bouche pas');
-  s.voir(rect(26, 20, 32, 30)); s.seconde(); assert.notDeepEqual(e.passage, avant);
-  assert.ok(cellulesDe(90, e.passage).every(i => m.proprio[i] !== autre.id || s.org.revele[i] === 0), 'il contourne ce qui est vu');
+  const e = s.appeler(50, 25), avant = passageDe(e); assert.deepEqual(avant, [17, 25, 50, 25], 'le détour dirait qu\'une rivale est là'); s.seconde(); s.seconde(); assert.deepEqual(passageDe(e), avant);
+  s.voir([[30, 26]]); s.seconde(); assert.deepEqual(passageDe(e), avant, 'une cellule vue à côté du passage ne le bouche pas');
+  s.voir(rect(26, 20, 32, 30)); s.seconde(); assert.notDeepEqual(passageDe(e), avant);
+  assert.ok(cellulesDe(90, passageDe(e)).every(i => m.proprio[i] !== autre.id || s.org.revele[i] === 0), 'il contourne ce qui est vu');
 });
 test('199 (b) : le bras recule — le passage reste tant qu\'une de ses cellules est au corps, et le bras repousse le long de lui ; quand le corps l\'a quitté, il repart du corps d\'à présent', () => {
   for (const [n, refait] of [[11, false], [13, true]]) {
-    const s = scene({ cellules: rect(6, 25, 17, 25) }), m = s.monde, e = s.appeler(50, 40), avant = e.passage; assert.deepEqual(avant, [17, 25, 50, 40]);
-    poser(m, s.org, cellulesDe(90, avant).slice(1, 13).map(i => [i % 90, Math.floor(i / 90)])); s.seconde(); assert.equal(e.passage, avant, 'le bras avance');
+    const s = scene({ cellules: rect(6, 25, 17, 25) }), m = s.monde, e = s.appeler(50, 40), avant = passageDe(e); assert.deepEqual(avant, [17, 25, 50, 40]);
+    poser(m, s.org, cellulesDe(90, avant).slice(1, 13).map(i => [i % 90, Math.floor(i / 90)])); s.seconde(); assert.deepEqual(passageDe(e), avant, 'le bras avance');
     const mortes = cellulesDe(90, avant).slice(0, 13).reverse().slice(0, n).map(i => [i % 90, Math.floor(i / 90)]); oter(m, s.org, mortes); s.seconde();
-    assert.equal(e.passage !== avant, refait, `${n} cellules mortes`);
-    if (refait) assert.deepEqual(e.passage, [16, 25, 50, 40]);
-    s.seconde(); s.seconde(); assert.equal(e.passage !== avant, refait);
+    assert.equal(!isDeepStrictEqual(passageDe(e), avant), refait, `${n} cellules mortes`);
+    if (refait) assert.deepEqual(passageDe(e), [16, 25, 50, 40]);
+    s.seconde(); s.seconde(); assert.equal(!isDeepStrictEqual(passageDe(e), avant), refait);
   }
   // un morceau coupé du cœur n'est plus au corps (155 f)
   const s = scene({ cellules: rect(6, 25, 17, 25) }), m = s.monde, e = s.appeler(50, 25); poser(m, s.org, rect(18, 25, 24, 25)); s.seconde(); oter(m, s.org, rect(16, 25, 19, 25)); s.seconde();
-  assert.deepEqual(e.passage, [15, 25, 50, 25]); assert.equal(e.tete, 25 * 90 + 15);
+  assert.deepEqual(passageDe(e), [15, 25, 50, 25]); assert.equal(e.tete, 25 * 90 + 15);
 });
 
 test('199 (b) : « et elle le reste » — un autre bras devenu plus proche de l\'épingle ne prend pas l\'Appel ; il le prend s\'il coupe son passage plus loin que lui', () => {
@@ -155,9 +158,9 @@ test('199 (b) : « et elle le reste » — un autre bras devenu plus proche de l
 
 test('199 (b) : l\'odeur se montre et l\'épingle bouge — son passage se refait du bout du bras ; Tenir un flocon a le sien aussi', () => {
   const s = scene(), e = s.appeler(44, 30); INTENTION.viserFlocon(s.monde, s.org, 0, 25 * 90 + 50);
-  assert.deepEqual(e.passage, [17, 25, 50, 25]);
+  assert.deepEqual(passageDe(e), [17, 25, 50, 25]);
   const P = creerPartie(lireLieu('contact'), { graine: 3, journal: [{ tic: 5, commande: { type: 'appeler', org: 1, x: 22, y: 57, ordre: 'tenir' } }] }); avancerPartie(P, 8);
-  assert.equal(mondeDe(P).organismes[1].etat.intentions[0].passage.length % 2, 0);
+  assert.equal(passageDe(mondeDe(P).organismes[1].etat.intentions[0]).length % 2, 0);
 });
 
 test('199 (b) : une Route suit le chemin que l\'écran montre — dans son couloir, une case hors de lui coûte deux fois plus ; avant, un petit bras partait à côté (graine 42)', () => {
@@ -171,14 +174,14 @@ test('199 (b) : la donnée `appelDroit`, 0 ou 1, sous le service relatif — les
   const d = lireLieu('eveil');
   assert.throws(() => chargerLieu({ ...d, appelDroit: 2 }, { graine: 1 }), /appelDroit/); assert.throws(() => chargerLieu({ ...d, service: 'max', usure: undefined, appelDroit: 1 }, { graine: 1 }), /appelDroit|usure/);
   const s = scene({ droit: 0 }), e = s.appeler(50, 25); assert.deepEqual(Object.keys(e), ['n', 'x', 'y', 'type', 't0']);
-  const t = scene(), autre = creerCorps(t.monde, { nom: 'autre' }); poser(t.monde, autre, rect(60, 40, 63, 41)); assert.deepEqual(t.appeler(50, 25, INTENTION.TYPE_ETENDUE, autre).passage, [60, 40, 50, 25]);
+  const t = scene(), autre = creerCorps(t.monde, { nom: 'autre' }); poser(t.monde, autre, rect(60, 40, 63, 41)); assert.deepEqual(passageDe(t.appeler(50, 25, INTENTION.TYPE_ETENDUE, autre)), [60, 40, 50, 25]);
 });
 
 test('199 (b) : le passage et le bras se gardent — instantané repris et jumelle, au bit près, pendant qu\'un bras pousse', () => {
   const partie = () => creerPartie(lireLieu('contact'), { graine: 41, journal: [[10, 45, 61], [10, 33, 37], [300, 68, 38]].map(([tic, x, y]) => ({ tic, commande: { type: 'appeler', org: 1, x, y, typeAppel: 'etendue' } })) });
   const P = partie(), J = creerJumelle(P); avancerPartie(P, 335); copierDans(J, P);
   const N = mondeDe(creerPartie(lireLieu('contact'), { graine: 5 })); restaurer(N, JSON.parse(JSON.stringify(instantane(mondeDe(P)))));
-  assert.deepEqual(N.organismes[1].etat.intentions.map(e => e.passage), mondeDe(P).organismes[1].etat.intentions.map(e => e.passage)); assert.ok(N.organismes[1].etat.intentions.every(e => e.passage.length >= 4));
+  assert.deepEqual(N.organismes[1].etat.intentions.map(e => passageDe(e)), mondeDe(P).organismes[1].etat.intentions.map(e => passageDe(e))); assert.ok(N.organismes[1].etat.intentions.every(e => passageDe(e).length >= 4));
   const tampon = new ArrayBuffer(tailleEtat(P)); copierEtat(P, tampon); const R = restaurerPartie(lireLieu('contact'), tampon); avancerPartie(P, 200); avancerJumelle(J, 200); for (let k = 0; k < 200; k++) avancer(N); avancerPartie(R, 200);
   assert.equal(empreinteMonde(J.monde), empreinteMonde(mondeDe(P))); assert.equal(empreinteMonde(N), empreinteMonde(mondeDe(P))); assert.equal(empreintePartie(R), empreintePartie(P));
 });
@@ -188,14 +191,14 @@ test('199 (b) : une sauvegarde d\'avant la règle — au chargement, le lieu la 
   const journal = [{ tic: 10, commande: { type: 'appeler', org: 1, x: 45, y: 61, typeAppel: 'etendue' } }], P = creerPartie(vieux, { graine: 41, journal }); avancerPartie(P, 300);
   const e = mondeDe(P).organismes[1].etat.intentions[0]; assert.equal(e.passage, undefined);
   const Q = restaurerPartie(lireLieu('contact'), JSON.parse(JSON.stringify(instantanePartie(P)))), m = mondeDe(Q), f = m.organismes[1].etat.intentions[0];
-  assert.equal(m.etatJ2.lieu.appelDroit, 1); assert.equal(f.n, e.n); assert.deepEqual(f.passage.slice(-2), [f.x, f.y]); assert.deepEqual(f.passage.slice(0, 2), [f.tete % 114, Math.floor(f.tete / 114)]);
-  assert.equal(m.proprio[f.tete], 1); avancerPartie(Q, 60); assert.ok(m.organismes[1].etat.intentions[0].passage.length >= 4);
+  assert.equal(m.etatJ2.lieu.appelDroit, 1); assert.equal(f.n, e.n); assert.deepEqual(passageDe(f).slice(-2), [f.x, f.y]); assert.deepEqual(passageDe(f).slice(0, 2), [f.tete % 114, Math.floor(f.tete / 114)]);
+  assert.equal(m.proprio[f.tete], 1); avancerPartie(Q, 60); assert.ok(passageDe(m.organismes[1].etat.intentions[0]).length >= 4);
   const N = creerPartie(lireLieu('contact'), { graine: 41, journal }); avancerPartie(N, 300); assert.equal(empreintePartie(restaurerPartie(lireLieu('contact'), instantanePartie(N))), empreintePartie(N));
 });
 
 test('199 (b) : la trame porte le bras qui sert chaque Appel et son passage (champ 59), et l\'écran en fait partir son trait ; rien pour une épingle sans passage', () => {
   const P = creerPartie(lireLieu('contact'), { graine: 41 }); avancerPartie(P, 10); soumettreJoueur(P, { type: 'appeler', x: 45, y: 61, typeAppel: 'etendue' }); avancerPartie(P, 200);
-  const T = prendreTrame(P), v = creerLecteur().lire(T.buffer), e = mondeDe(P).organismes[1].etat.intentions[0], r = creerRessenti(), l = [e.tete % 114, Math.floor(e.tete / 114), ...e.passage]; r.trame(v);
+  const T = prendreTrame(P), v = creerLecteur().lire(T.buffer), e = mondeDe(P).organismes[1].etat.intentions[0], r = creerRessenti(), l = [e.tete % 114, Math.floor(e.tete / 114), ...passageDe(e)]; r.trame(v);
   assert.deepEqual([...v.passages], [...l, ...Array(F.PS_LARGEUR * F.PS_LIGNES - l.length).fill(-1)]);
   const t = r.modele.services[0]; assert.deepEqual([t.x0, t.y0], l.slice(0, 2)); assert.equal(t.detour, null, 'une ligne droite');
   rendreTrame(P, T.buffer);

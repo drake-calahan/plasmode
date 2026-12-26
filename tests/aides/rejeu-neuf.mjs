@@ -11,10 +11,13 @@
 // (Décision 182, lot T2b-1a) Ils ont joué avec la Poussée de leur jour : min(40 ; trésor S) versé au cœur en 60 tics, sans chemin, celle que le raid de Carmin
 // garde (poussee.js, `quantiteRaid`). Leurs Poussées et celles d'Azur la suivent donc ici, comme Azur suit ses ordres de ce jour-là. Forme d'avant : la commande
 // `pousser` telle que la règle la joue, qui était encore la leur. (Décision 191 a) Leur cœur affamé marchait de lui-même : jusqu'au même tic, `coeurFixe` vaut 0.
+// (Décision 199 b, lot T2b-1c) Leurs Appels, et ceux d'Azur, n'avaient pas de passage : jusqu'au même tic, le lieu n'a pas `appelDroit` ; il le prend ensuite, comme une vieille
+// sauvegarde. Forme d'avant : ils suivaient la règle du jour, et la partie n'aurait plus été la leur dès le premier Appel.
 import { readFileSync } from 'node:fs';
 import { creerPartie, avancerPartie, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { publier } from '../../src/logique/monde.js';
 import { pousser } from '../../src/logique/poussee.js';
+import { prendreAppelDroit } from '../../src/logique/intention.js';
 import { suivreCoupes } from '../../src/logique/rivales/rivale.js';
 import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';
 import { tailleTrame } from '../../src/logique/trame-format.js';
@@ -31,14 +34,16 @@ export function empreinteCellules(m) { let h = 0x811c9dc5; const p = m.proprio; 
  * quantité, celle du raid). `regle` : les fonctions de la règle qu'il lui faut (viser-163.mjs, dont le texte passe
  * dans la page, et cause-163.mjs, qui lit un autre dépôt, donnent les leurs).
  */
-export function rendreAzur(m, azur, jusqua = Infinity, regle = { publier, suivreCoupes, pousser }) {
-  const AZUR = 2, { publier, suivreCoupes, pousser } = regle, etape = m.etapes.find(e => e.nom === 'rivales'), decide = etape.fonction, pousse = m.executeurs.pousser;
+export function rendreAzur(m, azur, jusqua = Infinity, regle = { publier, suivreCoupes, pousser, prendreAppelDroit }) {
+  const AZUR = 2, { publier, suivreCoupes, pousser, prendreAppelDroit } = regle, etape = m.etapes.find(e => e.nom === 'rivales'), decide = etape.fonction, pousse = m.executeurs.pousser;
   if (pousser !== undefined) m.executeurs.pousser = (monde, c) => { if (monde.tic > jusqua) pousse(monde, c); else pousser(monde, c, 40); };
-  const lieu = m.etatJ2.lieu, fixe = lieu.coeurFixe;
+  const lieu = m.etatJ2.lieu, fixe = lieu.coeurFixe, droit = lieu.appelDroit;
+  delete lieu.appelDroit;
   if (fixe === 1) lieu.coeurFixe = 0;
   let k = 0;
   etape.fonction = monde => {
     if (fixe === 1 && monde.tic >= jusqua) lieu.coeurFixe = 1;   // (dès ce tic : un état pris juste après porte la règle d'aujourd'hui)
+    if (droit === 1 && monde.tic >= jusqua && prendreAppelDroit !== undefined) prendreAppelDroit(monde);
     if (monde.tic > jusqua) { decide(monde); return; }
     const org = monde.organismes[AZUR], T = org.etatJ2.telegraphes;
     suivreCoupes(monde);
