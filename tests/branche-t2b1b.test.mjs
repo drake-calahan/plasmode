@@ -115,7 +115,8 @@ const vueDe = P => { const t = prendreTrame(P), v = structuredClone({ ...creerLe
 test('T2b-1b, 5 : l\'écran voit la même branche que la règle, cellule par cellule, dans la partie du sixième joueur ; son geste du tic 4140 en désigne une', () => {
   for (const tic of [1200, 2400, 4140]) {
     const P = partie31(tic), M = mondeDe(P), org = M.organismes[1], v = vueDe(P); let mortes = 0, vives = 0;
-    for (let a = 0; a < org.n; a += 5) {
+    // (une cellule sur trois ; une sur cinq avant 199 f, qui change cette partie : ses deux Routes tiennent maintenant leur flocon)
+    for (let a = 0; a < org.n; a += 3) {
       const i = org.liste[a], x = i % M.L, y = Math.floor(i / M.L), r = brancheMorte(v, x, y), avant = rendues(M);
       const e = commander(M, { type: 'rendre', x, y }), code = e.map(q => q.type)[0];
       if (code === 'refus') { vives++; assert.equal(r, null, `${tic}, (${x}, ${y})`); } else { mortes++; assert.deepEqual([...r].sort((p, q) => p - q), rendues(M), `${tic}, (${x}, ${y})`); }

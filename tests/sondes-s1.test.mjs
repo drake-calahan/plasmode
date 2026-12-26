@@ -806,3 +806,11 @@ test('T2b-1b, 2 : fumée des variantes de La lampe — route-s1.mjs les joue par
   const e = lancer('route-s1.mjs', '--fourche', '--lieu', 'lampe', '--graines', '1-1', '--options', 'fil,attend', '--duree', '300', '--json'); assert.equal(e.code, 0, e.erreur);
   assert.deepEqual(e.lignes.filter(l => l.graine).map(l => [l.option, l.but]), [['fil', { touche: null, tenus: 0, coupe: null }], ['attend', { touche: null, tenus: 0, coupe: null }]]);
 });
+
+test('T2b-1b, les bornes de 191 (d), relues dans le relevé : les nombres du rapport, contre 17d5ec11 ; l\'écran manque la sienne aux graines 1 à 20, d\'une partie, comme la base et aux mêmes graines', () => {
+  const L = readFileSync(new URL('../docs/v2/s1/releves/t2b1b-bornes.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)), de = (plan, a = 1, b = 200) => L.filter(l => l.plan === plan && l.graine >= a && l.graine <= b);
+  const deux = (...q) => ['base', 'etat'].map(k => de(...q).filter(l => l[k] === 'gagne').length);
+  assert.deepEqual(['vivres', 'trancher', 'assaut', 'attendre3', 'attendre'].map(q => [q, new Set(de(q).map(l => l.graine)).size, ...deux(q)]), [['vivres', 200, 167, 168], ['trancher', 200, 113, 116], ['assaut', 200, 127, 124], ['attendre3', 200, 35, 35], ['attendre', 200, 3, 3]]);
+  assert.deepEqual([deux('ecran'), deux('ecran', 1, 20), deux('j2-38')], [[74, 74], [18, 18], [10, 10]]);
+  assert.deepEqual(['base', 'etat'].map(k => de('ecran', 1, 20).filter(l => l[k] !== 'gagne').map(l => l.graine)), [[2, 16], [2, 16]]);
+});
