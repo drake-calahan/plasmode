@@ -17,6 +17,7 @@ import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selecti
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
+import { creerFils } from './fil-coupe.js';
 import { morceauRompu } from './route.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
@@ -37,6 +38,8 @@ export const DUREE_PAREE = 30;
  */
 export const PRES_MORSURE = 6;
 /** Les durées, en tics : la croix d'une rupture, le trou devant un bras arrivé et le saut du cœur (3 pouls), l'onde d'une Poussée (1 pouls), l'épingle usée (0,5 s). */
+/** (Décision 208 b, 1) Ce qui s'éteint ne le montre que dans ses dernières secondes : son compte, son anneau, le liseré de son trait. */
+export const DERNIERES = 100;
 export const DUREE_RUPTURE = 180, DUREE_ONDE = 60, DUREE_USURE = 5, DUREE_TROU = 180, DUREE_SAUT = 180;
 /** (Décision 172 c, point 5) Un reste d'une rivale se nomme 3 pouls à sa naissance (tics), puis tant qu'il touche ton corps. */
 export const DUREE_RESTE = 180;
@@ -76,6 +79,7 @@ function estRoute(vue, numero) {
  */
 export function creerRessenti() {
   const arrets = creerArrets();   // (décision 183) ce qui arrête chaque Appel
+  const fils = creerFils();   // (décision 208 b, 3) où s'arrête le trait d'un bras coupé
   const gain = creerGain();     // (décision 194) où va le gain, et pourquoi il baisse : au panneau Économie, jamais sur la carte
   const modele = { gain: gain.modele, services: [], arrets: arrets.dits, ruptures: [], tombes: [], combats: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
@@ -306,7 +310,7 @@ export function creerRessenti() {
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       // (décision 157 l) mise d'abord, une épingle ne se dit plus « en attente », servie ou non
       const garde = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : prend || null, texte = garde ?? (servie ? null : SERVICE_ATTENTE);
-      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, route: o === TYPES_EPINGLE.route });
+      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, route: o === TYPES_EPINGLE.route, coupe: arret !== null && arret.cause === 'coupe' ? fils.de(vue, numero, x, y, modele.ruptures) : null });
       if (arret !== null && arret.neuf) direArret(vue, arret, x, y);
     }
     // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles ; `nu`, son mot sans lui, pendant
@@ -529,9 +533,12 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   for (let k = 0; k < evites.length; k++) { const q = evites[k]; EVITES.ajouter(q.x, q.y, q.l, q.h); }
   for (let k = 0; k < S.length; k++) {
     const o = S[k];
+    // (208 b, 3) un bras coupé de ton cœur : son trait va de l'épingle au bout du bras, puis à la croix de la rupture, où il s'arrête ; la croix se recoud au toucher
+    const f = o.coupe ?? null;
+    if (f !== null) { const a = versEcran(f.ax, f.ay, PA), b = versEcran(o.x1, o.y1, PB), c = versEcran(f.x, f.y, PC); s.traits.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, etat: o.etat, use: false, dabord: false, coupe: true, xc: c.x, yc: c.y }); continue; }
     if (o.route || (o.x0 === o.x1 && o.y0 === o.y1)) continue;   // une Morsure (154 e) n'a pas de trait ; une Route a son chemin (trace-ordres.js)
     const a = versEcran(o.x0, o.y0, PA), b = versEcran(o.x1, o.y1, PB);
-    s.traits.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, etat: o.etat, use: o.use !== null, dabord: o.dabord });
+    s.traits.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y, etat: o.etat, use: o.use !== null && (muets === null || o.dans <= DERNIERES), dabord: o.dabord, coupe: false, xc: 0.5, yc: 0.5 });
   }
   for (let j = 0; j < m.ondes.length; j++) {
     const o = m.ondes[j], a = versEcran(o.x0, o.y0, PA), b = versEcran(o.x1, o.y1, PB), k = Math.min(1, Math.max(0, o.age / DUREE_ONDE));
@@ -542,6 +549,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   // l'ordre de pose est l'ordre de force : la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le reste gris, le site, le service
   const large = Math.max(8, ech);
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = versEcran(o.x, o.y, PA); s.croix.push({ x: p.x, y: p.y }); if (o.soi === true) s.coutures.push({ x: o.x, y: o.y, px: p.x, py: p.y, r: RAYON_COUTURE * e }); etiquette('rupture', o.texte, p, 8 * e, true); }
+  for (let k = 0; k < S.length; k++) { const f = S[k].coupe ?? null; if (f === null) continue; const x = Math.round(f.x), y = Math.round(f.y); let la = false; for (let j = 0; j < s.coutures.length; j++) la = la || (s.coutures[j].x === x && s.coutures[j].y === y); if (la) continue; const p = versEcran(f.x, f.y, PA); s.coutures.push({ x, y, px: p.x, py: p.y, r: RAYON_COUTURE * e }); }
   if (m.sauts) for (let k = 0; k < m.sauts.length; k++) {
     const o = m.sauts[k], a = versEcran(o.x0, o.y0, PA), b = versEcran(o.x1, o.y1, PB);
     s.sauts.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y }); etiquette('saut', o.texte, b, large, true);
@@ -671,15 +679,17 @@ const COULEURS = Object.freeze({
   plein: '#ffe08a', attente: '#c2c8bd', dabord: '#ffd27a', use: '#ff9d3c', rupture: '#ff8a70', onde: '#fff3b0', site: '#a5e88f', reste: '#d3cfe6',
   fond: 'rgba(6, 10, 4, 0.88)', fondAlerte: 'rgba(48, 16, 8, 0.94)', texte: '#f2f7ea', texteAlerte: '#ffd9c8', noir: 'rgba(0, 0, 0, 0.75)',
 });
-const PLEIN = [], ATTENTE = [3, 7], SITE = [4, 4], TROU = [2, 5], SAUT = [10, 6], RESTE = [5, 4];
+const PLEIN = [], COUPE = [6, 7], ATTENTE = [3, 7], SITE = [4, 4], TROU = [2, 5], SAUT = [10, 6], RESTE = [5, 4];
 
 function trait(ctx, x0, y0, x1, y1, couleur, epaisseur, tirets) {
   ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.setLineDash(tirets); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
 }
+// le trait d'un bras coupé : de l'épingle au bout du bras, puis à la croix
+function fil(ctx, o, couleur, epaisseur, tirets) { ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.setLineDash(tirets); ctx.beginPath(); ctx.moveTo(o.x1, o.y1); ctx.lineTo(o.x0, o.y0); ctx.lineTo(o.xc, o.yc); ctx.stroke(); }
 function cercle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke(); }
-function croix(ctx, o, r, couleur, epaisseur) {
+function croix(ctx, x, y, r, couleur, epaisseur) {
   ctx.strokeStyle = couleur; ctx.lineWidth = epaisseur; ctx.beginPath();
-  ctx.moveTo(o.x - r, o.y - r); ctx.lineTo(o.x + r, o.y + r); ctx.moveTo(o.x + r, o.y - r); ctx.lineTo(o.x - r, o.y + r); ctx.stroke();
+  ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
 }
 // le trait d'un saut et les deux ailes de sa pointe
 function saut(ctx, o, r, couleur, epaisseur) {
@@ -692,6 +702,7 @@ function saut(ctx, o, r, couleur, epaisseur) {
 export function tracerRessenti(ctx, s, e = 1) {
   for (let k = 0; k < s.traits.length; k++) {
     const o = s.traits[k], x0 = o.x0, y0 = o.y0, x1 = o.x1, y1 = o.y1;
+    if (o.coupe) { fil(ctx, o, COULEURS.noir, 6 * e, PLEIN); fil(ctx, o, COULEURS.use, 3 * e, COUPE); ctx.setLineDash(PLEIN); croix(ctx, o.xc, o.yc, 7 * e, COULEURS.noir, 6 * e); croix(ctx, o.xc, o.yc, 7 * e, COULEURS.use, 3 * e); continue; }
     if (o.use) trait(ctx, x0, y0, x1, y1, COULEURS.use, 6 * e, PLEIN);   // le liseré de l'épingle qui s'use
     else trait(ctx, x0, y0, x1, y1, COULEURS.noir, 4 * e, PLEIN);
     if (o.use) trait(ctx, x0, y0, x1, y1, COULEURS.noir, 3.5 * e, PLEIN);
@@ -722,7 +733,7 @@ export function tracerRessenti(ctx, s, e = 1) {
   }
   ctx.setLineDash(PLEIN);
   for (let k = 0; k < s.usees.length; k++) { const o = s.usees[k]; ctx.strokeStyle = COULEURS.use; ctx.lineWidth = 2 * e; ctx.globalAlpha = Math.max(0.1, o.part); cercle(ctx, o.x, o.y, 8 * e * (2 - o.part)); ctx.globalAlpha = 1; }
-  for (let k = 0; k < s.croix.length; k++) { croix(ctx, s.croix[k], 7 * e, COULEURS.noir, 6 * e); croix(ctx, s.croix[k], 7 * e, COULEURS.rupture, 3 * e); }
+  for (let k = 0; k < s.croix.length; k++) { const o = s.croix[k]; croix(ctx, o.x, o.y, 7 * e, COULEURS.noir, 6 * e); croix(ctx, o.x, o.y, 7 * e, COULEURS.rupture, 3 * e); }
   for (let k = 0; k < s.etiquettes.length; k++) {
     const o = s.etiquettes[k];
     ctx.fillStyle = o.alerte ? COULEURS.fondAlerte : COULEURS.fond; ctx.fillRect(o.x - o.l / 2, o.y - o.h / 2, o.l, o.h);

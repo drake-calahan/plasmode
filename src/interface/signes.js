@@ -8,7 +8,7 @@
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans, versMonde } from './camera.js';
 import { creerFront, SENS_X, SENS_Y } from './front.js';
-import { COULEURS_SIGNES, tracerPastille, tracerFleche, demiPastille, allonge, FLECHES, LARGE_FLECHE } from './dessins-signes.js';
+import { COULEURS_SIGNES, tracerPastille, tracerFleche, demiPastille, FLECHES, LARGE_FLECHE } from './dessins-signes.js';
 import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAzur, celluleAzur, estReste, resteUse } from './vue-ecran.js';
 import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
@@ -16,6 +16,7 @@ import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMM
 import { insecable } from './textes/typographie.js';
 import { phraseCombat, frontCalme, motCoupe, motCoupeCourt, motExtinction, motDepart, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
 import { phraseReste } from './textes/ressenti.js';
+import { DERNIERES } from './ressenti.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
 import { JOUEUR, EP_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
@@ -24,15 +25,18 @@ export { COULEURS_SIGNES };
 
 /** (Décision 206 b, 3) Au plus trois signes à moins de six cases d'un contact, la flèche du combat à part ; (206 f) tics de meilleure place avant qu'un signe bouge. */
 export const SIGNES_MAX = 3, PRES_SIGNE = 6, PATIENCE = 10;
-/** (204-1) Trois textes au plus sur la carte, ceux de l'écran compris, et un seul près d'un contact ; (208 b, 1) un compte s'écrit dans ses `DERNIERES` tics. */
-export const TEXTES_MAX = 3, TEXTES_PRES = 1, DERNIERES = 100;
+/** (204-1) Trois textes au plus sur la carte, ceux de l'écran compris, et un seul près d'un contact ; (208 b, 1) un compte s'écrit dans ses DERNIERES tics (ressenti.js). */
+export const TEXTES_MAX = 3, TEXTES_PRES = 1;
 /** Un signe se tient à 1,4 case au moins d'une cellule du contact. */
 export const ECART_CONTACT = 1.4;
 const TAU = 2 * Math.PI, PLEIN = [];
 /** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
 const ANNONCE = 60, SOUCHE_AZUR = 2;
-/** Le signe de chaque cause qui arrête un bras (arret.js, ARRETS) : trois états, et l'attente dit si c'est de sucre qu'il s'agit (206 b, 1). */
-const ETATS = Object.freeze({ sucre: 'goutte', dabord: 'pause', rivale: 'barre', mur: 'barre', plaie: 'barre', usure: 'barre', coupe: 'rompu' });
+/**
+ * Le signe de chaque cause qui arrête un bras (arret.js, ARRETS) : il attend, et c'est de sucre qu'il s'agit ou non ; ou il est bloqué (206 b, 1). (208 b, 3) Coupé de ton cœur, il
+ * se lit sur son trait (ressenti.js) : il n'a de signe que pour le temps qui lui reste.
+ */
+const ETATS = Object.freeze({ sucre: 'goutte', dabord: 'pause', rivale: 'barre', mur: 'barre', plaie: 'barre', usure: 'barre' });
 const C = COULEURS_SIGNES;
 
 // des classes, et non des objets écrits : leurs nombres restent des nombres (ressenti.js, 184 g)
@@ -232,19 +236,16 @@ export function creerSignes() {
   const arretDe = o => { const A = modele.arrets; for (let k = 0; k < A.length; k++) if (A[k].numero === o.numero) return A[k]; return null; };
   // (208 b, 1) il s'éteint dans dix secondes au plus : avant, c'est un bras bloqué comme un autre, et une Morsure n'a rien à montrer
   const finit = o => o.dans !== null && o.dans <= DERNIERES;
-  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (finit(o) ? 'machoires' : null) : a !== null ? ETATS[a.cause] : o.dans !== null ? 'barre' : null);
-  // un bras qui se perd : coupé de ton cœur, ou qui s'éteint
-  const perdu = (o, a) => finit(o) || (a !== null && a.cause === 'coupe');
-  const reste = o => (finit(o) ? o.dans : DERNIERES + 1);
+  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (finit(o) ? 'machoires' : null) : a !== null && a.cause !== 'coupe' ? ETATS[a.cause] : finit(o) || (a === null && o.dans !== null) ? 'barre' : null);
   let tete = 0;
   const cotes = o => { const g = tete + 3 + o.l / 2, t = o.l / 2 - o.large; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -(tete + 3 + o.demi)); souhaiter(-t, -(tete + 3 + o.demi)); };
-  // ceux qui se perdent, le plus pressé d'abord ; puis les autres
+  // ceux qui s'éteignent, le plus pressé d'abord ; puis les autres
   function bras(perdus) {
     const L = modele.services; let n = 0;
-    for (let r = 0; r < L.length && n < presses.length; r++) { const a = arretDe(L[r]); if (etatDe(L[r], a) === null || perdu(L[r], a) !== perdus) continue; let k = n++; while (k > 0 && reste(L[presses[k - 1]]) > reste(L[r])) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
+    for (let r = 0; r < L.length && n < presses.length; r++) { const a = arretDe(L[r]); if (etatDe(L[r], a) === null || finit(L[r]) !== perdus) continue; let k = n++; while (perdus && k > 0 && L[presses[k - 1]].dans > L[r].dans) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
     for (let k = 0; k < n; k++) {
       const q = L[presses[k]], nom = etatDe(q, arretDe(q)), haut = q.route ? TETE_JALON * e : TETE_EPINGLE, o = demander('bras', 1000 + q.numero, nom, q.x1, q.y1, haut); if (o === null) return;
-      tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; o.couleur = perdus ? C.orange : C.or; o.r = 8.5 * e; o.part = finit(q) ? q.dans / DERNIERES : -1; o.demi = demiPastille(o.r, false, o.part, e); o.large = o.demi + allonge(nom) * o.r;
+      tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; o.couleur = perdus ? C.orange : C.or; o.r = 8.5 * e; o.part = finit(q) ? q.dans / DERNIERES : -1; o.demi = demiPastille(o.r, false, o.part, e); o.large = o.demi;
       o.h = 2 * o.demi; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; o.pres = tete + 3 + o.large + 5 * e;
       dater(o, finit(q) ? motExtinction(secondesDe(q.dans)) : null, finit(q) ? largeur(motExtinction(10), 15) + 8 * e : 0, cotes);
     }
@@ -383,6 +384,7 @@ export function creerSignes() {
     const neuf = arrive(x, y); if (neuf !== null) return neuf;
     // ce qu'un signe nomme dit la même chose, montré ou non ; de même une épingle, de sa pointe à sa tête
     for (let k = 0; k < ordre.length; k++) { const o = ordre[k]; if (o.demi > 0 && Math.hypot(x - o.ax, y - o.ay) <= 10 * e) return phraseDe(o); }
+    for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k], f = q.coupe ?? null; if (f !== null && (jusqua(x, y, q.x1, q.y1, f.ax, f.ay) <= 8 * e || jusqua(x, y, f.ax, f.ay, f.x, f.y) <= 8 * e)) return epingle(q); }
     for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k]; const haut = q.route ? TETE_JALON * e : TETE_EPINGLE; ecran(q.x1, q.y1, p); if (Math.hypot(x - p.x, y - Math.min(p.y, Math.max(p.y - haut, y))) <= 10 * e) return epingle(q) ?? combatA(x, y); }
     return coeurSous(x, y) ?? delle(x, y) ?? combatA(x, y);
   }
