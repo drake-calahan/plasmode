@@ -16,7 +16,7 @@ import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { GENRES_ANNONCE, GENRES_INTENTION, TYPES_EPINGLE, OR_ORDRE, OR_DABORD, OR_SERVIE } from '../src/interface/lecteur-trame.js';
 import { creerEnregistrement } from '../src/jeu/enregistrement.js';
 
-const { PROPOSITIONS, proposer, creerPropositions, DUREE_PROPOSITION, LECTURE_MIN } = await import('../src/interface/propositions.js').catch(() => ({ proposer: () => assert.fail('propositions.js : pas encore'), creerPropositions: () => assert.fail('propositions.js : pas encore') }));
+const { PROPOSITIONS, proposer, creerPropositions, conseilCoeur, DUREE_PROPOSITION, LECTURE_MIN } = await import('../src/interface/propositions.js').catch(() => ({ proposer: () => assert.fail('propositions.js : pas encore'), creerPropositions: () => assert.fail('propositions.js : pas encore') }));
 const nue = t => t.replaceAll('\u00a0', ' ').replaceAll('\u2019', '\'');
 const W = 104, idx = ([x, y]) => y * W + x;
 /** Une ligne du champ 50 pour une épingle d'Appel : `servie` pointes, `dabord` ou non. */
@@ -54,8 +54,7 @@ const propose = (b, etat = {}) => { const p = proposer(b.vue, etat, { notions: T
 test('161 h, 168 e, 209-3 : la table porte sept lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
   const textes = Object.fromEntries(PROPOSITIONS.map(p => [p.id, p.texte && nue(p.texte)]));
   assert.deepEqual(textes, {
-    mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre · 1 Appel', coeur: 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit',   // (décision 191 a ; formes d'avant : sans « c'est gratuit », puis « gratuit tant qu'il a faim », jusqu'à 197 a)
-   
+    mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre · 1 Appel', coeur: null,   // (décision 209, lot T2b-6, comme [Tenir]. Forme d'avant : 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit')
     tenir: null,   // (décision 209, lot T2b-6 : la ligne garde sa place dans le masque, et se tait. Forme d'avant : 'Ce bras s\'amincit : tiens-le')
     route: 'La Route est un Appel qui passe par où tu veux',
     lever: 'Ce bras tient : lève l\'épingle',   // (décision 209-3)
@@ -68,7 +67,7 @@ test('161 h, 168 e, 209-3 : la table porte sept lignes, chacune sa case (ou son 
     const c = CASES.find(x => x.nom === p.ordre); assert.ok(c, `${p.id} : sa case`); assert.equal(p.notion, c.notion, `${p.id} : la notion de sa case`);
   }
   // un lieu qui n'ouvre pas l'ordre ne le propose pas
-  assert.equal(proposer(scene.coeur().vue, {}, { notions: TOUT.filter(n => n !== 'deplacerCoeur') }), null);
+  assert.equal(proposer(scene.route().vue, {}, { notions: TOUT.filter(n => n !== 'route') }), null);
 });
 
 test('161 h, Route : un Appel visé derrière la roche, son chemin plus de deux fois la ligne droite', () => {
@@ -97,27 +96,17 @@ test('209 : Tenir ne se propose plus, ni sur la scène qui le proposait, ni avec
   assert.equal(proposer(scene.tenir().vue, {}, { notions: ['tenir'] }), null);
 });
 
-test('161 h, Cœur : un cœur affamé, un flocon tenu plus proche ; jamais si le déplacement est impossible ou inutile', () => {
-  const p = proposer(scene.coeur().vue, {}, { notions: TOUT }); assert.deepEqual([p?.id, p?.x, p?.y], ['coeur', 52, 52]);
-  assert.equal(propose(scene.coeur({}, { faim: 2 })), null, 'moins de trois pouls de faim : il n\'est pas affamé');
-  assert.equal(propose(scene.coeur({ gisements: [flocon(54, 52)] })), null, 'il est déjà au flocon');
-  for (const x of [57, 58, 59]) assert.equal(propose(scene.coeur({ gisements: [flocon(x, 52)] })), null, `le flocon est à ${x - 52} cellules : l'approcher ne sert plus`);
-  assert.equal(propose(scene.coeur({ gisements: [flocon(76, 52, { reste: 0 })] })), null, 'le flocon est vide');
-  assert.equal(propose(scene.coeur({ corps: [...goutte(52, 52), ...segment(64, 52, 76, 52)] })), null, 'le bras est coupé : le cœur n\'y va pas');
-  assert.equal(propose(scene.coeur({}, { cible: [60, 52] })), null, 'il marche déjà');
-});
-
-// (vraie page, Premier contact, graine 14, tic 2350) le joueur avait donné l'ordre au tic 2090 ; la trame ne porte que la marche de la faim, et
-// l'écran proposait de rapprocher un cœur qui y allait
-test('161 h, Cœur : un cœur qui marche déjà, sur ton ordre, ne se propose pas, ni celui à qui l\'ordre vient d\'être donné ; arrêté plus d\'un pouls et toujours affamé, si', () => {
-  const vers = x => ({ corps: BRAS, etrangers: [], epingles: [], structures: [], gisements: [flocon(76, 52)], coeurs: [{ ...COEUR, faim: 4, x }] });
-  const partie = () => { const b = scene.coeur(), P = creerPropositions({ notions: TOUT }); return { P, lire(x, n, etat = REPOS) { let id = null; for (let k = 0; k < n; k++) { b.trame(vers(x), null, 5); P.trame(b.vue, b.vue.tic / 10, { etat }); id = P.proposition()?.id ?? id; } return id; } }; };
-  let { lire } = partie(); assert.equal(lire(52, 1), null);
-  for (let x = 53; x <= 60; x++) assert.equal(lire(x, 12), null, `en marche, à ${x}`);   // affamé, il fait un pas par pouls (coeur.js, rythmePas)
-  assert.equal(lire(60, 6), 'coeur', 'il ne marche plus');
-  // l'ordre donné, son premier pas attend jusqu'à un pouls
-  let q = partie(); q.lire(52, 1, { ...REPOS, arme: 'coeur' }); assert.equal(q.lire(52, 12), null, 'le premier pas n\'est pas fait'); assert.equal(q.lire(52, 6), 'coeur');
-  q = partie(); q.lire(52, 1, { ...REPOS, fantome: { type: 'deplacerCoeur' } }); assert.equal(q.lire(52, 12), null, 'par la feuille du cœur non plus');
+// (décision 209, lot T2b-6 : la proposition se tait, tests/conseils-209.test.mjs dit pourquoi ; ses conditions sont celles de la marque que montre [Cœur] armé. Formes d'avant : la scène
+// proposait [Cœur] ; et un cœur en marche, ou dont l'ordre venait de partir, ne se proposait pas)
+test('209 : Cœur ne se propose plus ; armé, il marque où manger : un cœur affamé, un flocon tenu plus proche ; jamais si le déplacement est impossible ou inutile', () => {
+  const marque = b => { assert.equal(propose(b), null); return conseilCoeur(b.vue); };
+  const c = marque(scene.coeur()); assert.ok(c !== null && c.coeur === 0 && c.x >= 73 && c.x <= 76, JSON.stringify(c));
+  assert.equal(marque(scene.coeur({}, { faim: 2 })), null, 'moins de trois pouls de faim : il n\'est pas affamé');
+  assert.equal(marque(scene.coeur({ gisements: [flocon(54, 52)] })), null, 'il est déjà au flocon');
+  for (const x of [57, 58, 59]) assert.equal(marque(scene.coeur({ gisements: [flocon(x, 52)] })), null, `le flocon est à ${x - 52} cellules : l'approcher ne sert plus`);
+  assert.equal(marque(scene.coeur({ gisements: [flocon(76, 52, { reste: 0 })] })), null, 'le flocon est vide');
+  assert.equal(marque(scene.coeur({ corps: [...goutte(52, 52), ...segment(64, 52, 76, 52)] })), null, 'le bras est coupé : le cœur n\'y va pas');
+  assert.equal(marque(scene.coeur({}, { cible: [60, 52] })), null, 'il marche déjà');
 });
 
 // (décision 209, lot T2b-6 ; forme d'avant : « 161 h, D'abord : deux Appels, le corps ne sert que l'un », et la scène proposait [D'abord] ; tests/conseils-209.test.mjs dit pourquoi)
@@ -181,10 +170,10 @@ test('161 h : jamais pendant une visée, ni sous une carte ; son temps attend, e
 });
 
 test('161 h : jamais deux à la fois ; de deux causes, celle qui coupe passe devant, l\'autre vient après', () => {
-  const P = creerPropositions({ notions: TOUT }), h = { t: 0 }, b = bancBras({ monde: { ...scalpel(COUPE), gisements: [flocon(76, 45)], coeurs: [{ ...COEUR, faim: 4 }] } });
-  // (décision 209, lot T2b-6 : la seconde est le Cœur, [D'abord] se tait. Forme d'avant : deux Appels dont un seul est servi, ['relier', 'dabord'])
-  const vus = jouer(P, b, 40, { h }); assert.deepEqual([...new Set(vus.filter(Boolean))], ['relier', 'coeur']);
-  assert.equal(vus.filter(x => x === 'relier').length, 12); assert.equal(vus.filter(x => x === 'coeur').length, 12);
+  const P = creerPropositions({ notions: TOUT }), h = { t: 0 }, b = bancBras({ monde: { ...scalpel(COUPE), epingles: [appelEn(56, 45, { t0: -1000, type: TYPES_EPINGLE.tenir })] } });
+  // (décision 209, lot T2b-6 : la seconde est [Lever], [D'abord] et le Cœur se taisent. Formes d'avant : ['relier', 'dabord'], puis ['relier', 'coeur'])
+  const vus = jouer(P, b, 40, { h }); assert.deepEqual([...new Set(vus.filter(Boolean))], ['relier', 'lever']);
+  assert.equal(vus.filter(x => x === 'relier').length, 12); assert.equal(vus.filter(x => x === 'lever').length, 12);
 });
 
 test('168 e : [Mordre] vit tant que le contact dure et s\'efface avec lui ; une fois par [Appel jusqu\'ici]', () => {
@@ -239,7 +228,7 @@ test('161 h, 168 e : à l\'écran, la bulle porte sa phrase sans titre et son bo
 // (vraie page, Le détour en 390 × 844 : la proposition comptait, faisait taire le carnet six secondes, et ne se voyait nulle part)
 test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et des boutons, et la case bat ; une bulle de première rencontre aussi', () => {
   const notions = TOUT, barre = casesBarre(notions), coupe = (a, b) => a.x < b.x + b.l - 0.5 && b.x < a.x + a.l - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
-  for (const [L, H] of [[390, 844], [369, 905]]) for (const [nom, b, etat, ordreDit] of [['relier', scene.relier(), {}, 'relier'], ['coeur', scene.coeur(), {}, 'coeur'], ['route', scene.route(), {}, 'route'], ['mordre', scene.mordre(), { jusquici: DEMANDE }, null]]) {
+  for (const [L, H] of [[390, 844], [369, 905]]) for (const [nom, b, etat, ordreDit] of [['relier', scene.relier(), {}, 'relier'], ['route', scene.route(), {}, 'route'], ['mordre', scene.mordre(), { jusquici: DEMANDE }, null]]) {
     const faits = [], document = creerDocument(), controle = { bouton: (...a) => { faits.push(a); return true; }, etat: () => b.etat() }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
     hud.disposer(L, H, { u1: true, barre });
     const d = ecran.disposer(L, H, { u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });

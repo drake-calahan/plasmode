@@ -2,7 +2,7 @@
 // lui-même vers ce qui nourrit le corps, et la carte le datait (« Ton cœur part dans 2 pouls »). Le joueur : « plus de contrôle ». Maintenant :
 // - la règle : `coeurFixe` 1 à Premier contact, et au Dédale où la mesure n'y perd rien (docs/v2/s1/releves/191-coeur-acte2.jsonl) ; un cœur affamé y reste ; l'ordre qu'on lui donne est gratuit jusqu'au bout (197 a), dans tous les lieux, La lampe
 //   comprise (formes d'avant : contact.json sans la donnée ; coeur.js, pasGratuit, « !coeurFixe(monde, org) && », décision 164 g). Azur garde sa marche ;
-// - l'écran : la proposition du [Cœur] dit que c'est gratuit, et revient quand il a de nouveau faim (avant : une fois par lieu, 161 h, tant qu'il marchait seul) ;
+// - l'écran : (décision 209, lot T2b-6) la proposition du [Cœur], qui disait que c'est gratuit et revenait à chaque faim, se tait : la suivre n'aidait à rien (tests/conseils-209.test.mjs) ;
 //   [Cœur] armé, l'endroit où l'envoyer est marqué sur la carte ; « il part dans N pouls » ne se dit plus là où il ne part plus.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1a.mjs, série C.
 import test from 'node:test';
@@ -13,7 +13,7 @@ import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { marcheDuCoeur } from '../src/interface/vue-ecran.js';
 import { scene } from '../src/interface/lentilles.js';
 import * as PROPOSITIONS from '../src/interface/propositions.js';
-import { aideOrdre, COEUR_PEU_DE_SUCRE, TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
+import { aideOrdre } from '../src/interface/textes/ordres.js';
 import { ANCRAGES_ACTE_II } from '../src/interface/carnet.js';
 import { texteLigne } from '../src/interface/textes/acte1.js';
 import { LIGNES_ACTE_II } from '../src/interface/textes/acte2.js';
@@ -22,12 +22,12 @@ import { observer } from '../src/interface/observer.js';
 import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { creerScripteLieu } from '../tools/automates/scriptes.mjs';
 import { lireLieu } from './aides/s1.mjs';
-import { banc, COEUR, TOUT } from './aides/ordres-s2c1.mjs';
+import { banc, COEUR } from './aides/ordres-s2c1.mjs';
 import { goutte, segment } from './aides/eveil-trame.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
 const net = t => t.replaceAll('\u00a0', ' ').replaceAll('\u2019', '\''), conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
-const { creerPropositions, proposer } = PROPOSITIONS, conseil = (vue, seul) => (PROPOSITIONS.conseilCoeur ?? (() => assert.fail('propositions.js, conseilCoeur : pas encore')))(vue, seul);
+const conseil = (vue, seul) => (PROPOSITIONS.conseilCoeur ?? (() => assert.fail('propositions.js, conseilCoeur : pas encore')))(vue, seul);
 
 // ---------------------------------------------------------------- la règle
 
@@ -96,12 +96,8 @@ const affame = (o, c) => banc({ monde: scenes(o, c) });
 // (vu sur la vraie page, Premier contact, graine 2, tic 1 400 : « c'est gratuit », puis « 21 pas · 38 S, tu en as 5 » sur la fiche. Les pas ne coûtent rien tant qu'il a faim, 164 g ;
 // nourri par les veines de son bras dès le troisième pas, il payait les autres, 186 a. L'écran l'a dit : « gratuit tant qu'il a faim », « Ton cœur ici · gratuit au départ ». La décision 197 (a) a
 // changé la règle à la place : l'ordre donné à un cœur affamé est gratuit jusqu'au bout, et l'écran dit de nouveau « c'est gratuit », ce qui est vrai)
-test('191 (a), 197 (a) : la proposition du [Cœur] dit que c\'est gratuit, affamé ou à court de sucre ; l\'aide de l\'ordre aussi, dans tous les lieux', () => {
-  assert.equal(net(TEXTES_PROPOSITIONS.coeur), 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit');
-  assert.equal(net(COEUR_PEU_DE_SUCRE), 'Peu de sucre arrive ici : rapproche ton cœur du flocon, c\'est gratuit');
+test('191 (a), 197 (a) : l\'aide de l\'ordre [Cœur] dit que c\'est gratuit s\'il a faim, dans tous les lieux', () => {
   assert.equal(net(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }).texte), 'Cœur : touche une cellule éclairée de ton corps · 2 S par pas, gratuit s\'il a faim');
-  for (const t of [TEXTES_PROPOSITIONS.coeur, COEUR_PEU_DE_SUCRE]) conforme(t);
-  assert.equal(net(proposer(affame({}, { tresor: [0, 0, 0] }).vue, {}, { notions: TOUT }).texte), net(TEXTES_PROPOSITIONS.coeur));
 });
 
 test('191 (a) : l\'endroit où l\'envoyer : la cellule de ton corps la plus proche de lui sur un flocon tenu ; aucun s\'il n\'a pas faim, s\'il y est, s\'il y va, ou si Azur touche ce flocon', () => {
@@ -111,7 +107,6 @@ test('191 (a) : l\'endroit où l\'envoyer : la cellule de ton corps la plus proc
   assert.equal(conseil(affame({ gisements: [flocon(57, 52)] }).vue), null, 'il y est presque');
   assert.equal(conseil(affame({}, { cible: [60, 52] }).vue), null, 'il marche seul (Le dédale, Carmin)');
   assert.equal(conseil(affame({ etrangers: segment(80, 48, 80, 56).map(([x, y]) => [x, y, 2]) }).vue), null, 'Azur à quatre cellules : elle l\'y mangerait');
-  assert.equal(proposer(affame({ etrangers: segment(80, 48, 80, 56).map(([x, y]) => [x, y, 2]) }).vue, {}, { notions: TOUT }), null, 'et rien ne se propose');
   assert.ok(conseil(affame({ etrangers: segment(90, 48, 90, 56).map(([x, y]) => [x, y, 2]) }).vue) !== null, 'Azur plus loin');
 });
 
@@ -122,18 +117,4 @@ test('191 (a) : [Cœur] armé, affamé : l\'endroit conseillé est marqué sur l
   assert.deepEqual([o.demande?.x, o.demande?.y, net(o.bulle?.texte ?? ''), o.bulle?.refus], [Math.round(p.x), Math.round(p.y), 'Ton cœur ici · gratuit', false]); conforme(o.bulle.texte);
   b.survol([60, 52]); assert.equal(net(toile(b).ordres.bulle.texte), 'Ton cœur ici', 'la visée');
   const n = affame({}, { faim: 0 }); assert.ok(n.ordre('coeur')); assert.deepEqual([toile(n).ordres.demande, toile(n).ordres.bulle], [null, null]);
-});
-
-test('191 (a) : la proposition du [Cœur] revient quand il a de nouveau faim, une minute au moins après la précédente ; jamais deux fois pour la même faim ; les autres lignes ne se disent qu\'une fois', () => {
-  const REPOS = Object.freeze({ arme: null, lame: false, ruban: null, question: null, fantome: null, feuille: null, loupe: null, lecture: null, pioche: null, pause: false });
-  const partie = (vues = 0) => {
-    const b = affame(), P = creerPropositions({ notions: TOUT, vues }); let t = 0;
-    return { P, lire(n, c = {}) { const vus = []; for (let k = 0; k < n; k++) { b.trame(scenes({}, c), null, 5); t += 0.5; P.avancer(t, { etat: REPOS }); P.trame(b.vue, t, { etat: REPOS }); vus.push(P.proposition()?.id ?? null); } return vus; } };
-  };
-  const { P, lire } = partie();
-  assert.equal(lire(300).filter(x => x === 'coeur').length, 12, 'six secondes, puis plus rien de la même faim');
-  assert.ok(lire(6, { faim: 0 }).every(x => x === null)); assert.equal(lire(4).filter(Boolean).length, 3, 'nourri, puis affamé de nouveau');
-  lire(20); lire(6, { faim: 0 }); assert.ok(lire(20).every(x => x === null), 'moins d\'une minute après : elle attend');
-  // une partie reprise : déjà dite, elle attend une autre faim
-  const r = partie(P.vues()); assert.ok(r.lire(20).every(x => x === null)); r.lire(6, { faim: 0 }); assert.equal(r.lire(3).at(-1), 'coeur');
 });

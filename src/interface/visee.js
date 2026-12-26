@@ -53,11 +53,13 @@ export function rivaleDouteuse(vue, w, echelle, aimant, candidats, anneau = fals
 function viser(vue, w, echelle, aimant, candidats, anneau) {
   for (const c of candidats) if (PASSENT.includes(c.genre)) return null;
   const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), dedans = x0 >= 0 && y0 >= 0 && x0 < W && y0 < vue.H, i = dedans ? y0 * W + x0 : -1;
-  const but = butSous(vue, w, echelle, aimant), grise = k => but && cede(vue, k);
+  let but = null;   // (211-2) lu seulement si un reste gris est là : c'est la part chère, et la souris qui court la relirait à chaque image
+  const grise = k => cede(vue, k) && (but ?? (but = butSous(vue, w, echelle, aimant)));
   if (dedans && etrangere(vue.proprio[i]) && !grise(i)) return { rivale: { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0 }, flocon: -1, nue: null };
   const portee = anneau ? Infinity : Math.max(PORTEE_PEAU, echelle > 0 && aimant > 0 ? aimant / echelle + 0.5 : 0);
   // la peau courbée écarte une cellule de sa place d'un rien : la fenêtre lue est plus large que la portée
   const R = anneau ? Math.max(W, vue.H) : Math.ceil(1.6 * portee) + 1;
+  if (!uneAutre(vue, x0, y0, R, grise)) return null;   // (211-2) sans elle, rien à mesurer : l'écart d'une cellule, là où la peau la dessine, est la part chère
   let elle = -1, dElle = Infinity, dToi = Infinity, nue = -1, dNue = Infinity;
   for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
     const p = vue.proprio[y * W + x], voisine = p === PROPRIO_LIBRE && Math.abs(x - x0) <= 2 && Math.abs(y - y0) <= 2;
@@ -70,6 +72,11 @@ function viser(vue, w, echelle, aimant, candidats, anneau) {
   let flocon = -1, sienne = false;
   if (dedans && vue.proprio[i] === PROPRIO_LIBRE && dNue <= dElle) { flocon = gisementDe(vue, nue); sienne = flocon >= 0; if (!sienne) flocon = floconSous(vue, w); }
   return { rivale: { genre: 'rivale', org: vue.proprio[elle], x: elle % W, y: (elle - (elle % W)) / W, distance: dElle }, flocon, nue: sienne ? { x: nue % W, y: (nue - (nue % W)) / W } : null };
+}
+// une cellule d'une rivale, hors de ses restes gris qui cèdent, à R cellules au plus de (x0, y0) ?
+function uneAutre(vue, x0, y0, R, grise) {
+  for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(vue.W - 1, x0 + R); x++) if (etrangere(vue.proprio[y * vue.W + x]) && !grise(y * vue.W + x)) return true;
+  return false;
 }
 /** La sélection `sel` sans ses candidats 'rivale', quand rien de PASSENT n'y est : une rivale que rivaleVisee ne vise pas cède à ce qui est dessous. */
 export function sansRivale(sel) {

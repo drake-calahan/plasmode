@@ -78,8 +78,8 @@ test('188 (e), contre-s1-2c3, m2 (X9) : de deux causes vraies ensemble, celle qu
   const flocon = { numero: 4, x: 76, y: 52, reste: 200, resteInitial: 481 }, tronc = { numero: 7, t: 'tronc', cellules: segment(60, 52, 68, 52), sursis: true };
   const b = banc({ monde: { corps: BRAS, etrangers: [], structures: [tronc], gisements: [flocon], coeurs: [{ ...COEUR, faim: 4 }], epingles: [appelEn(3, 60, 40), appelEn(9, 30, 60)], s1: s1(12, 0) } });
   const dit = notions => proposer(b.vue, {}, { notions })?.id, sans = (...n) => TOUT.filter(q => !n.includes(q));
-  // (décision 209, lot T2b-6 : [Tenir] et [D'abord] gardent leur rang et se taisent. Forme d'avant : ['coeur', 'tenir', 'dabord'], « les trois causes sont vraies »)
-  assert.deepEqual([dit(TOUT), dit(sans('deplacerCoeur')), dit(sans('deplacerCoeur', 'tenir'))], ['coeur', undefined, undefined], 'des trois causes d\'avant, le Cœur seul parle');
+  // (décision 209, lot T2b-6 : [Cœur], [Tenir] et [D'abord] gardent leur rang et se taisent. Formes d'avant : ['coeur', 'tenir', 'dabord'], puis ['coeur', undefined, undefined])
+  assert.deepEqual([dit(TOUT), dit(sans('deplacerCoeur')), dit(sans('deplacerCoeur', 'tenir'))], [undefined, undefined, undefined], 'des trois causes d\'avant, aucune ne parle');
 });
 
 test('fumée : tools/sondes/pierre-188.mjs (critère 188-4) glisse au hasard près des pierres sur de vraies trames, y compte des Morsures et des doutes, et aucune faute', () => {

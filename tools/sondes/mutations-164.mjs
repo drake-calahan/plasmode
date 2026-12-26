@@ -25,7 +25,7 @@ const MOT_QUESTION = '      if (m !== null && m.c !== null) { questionGardee = q
 const MOT_FEUILLE = '    if (toucherEtiquette(sx, sy, w, numero)) return;\n    if (c !== undefined && c.genre === \'epingle\') { if (c.numero !== numero) ouvrirFeuille(c, [c]); return; }\n', DOUTE_FEUILLE = '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n';
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
-  ['A1', 'le toucher douteux pose l\'Appel, comme avant', CT, '    if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;   // (164 a)\n', '', douteux],
+  ['A1', 'le toucher douteux pose l\'Appel, comme avant', CT, 'if (d !== null) return effet(() => ouvrirDouteuse(d, w, camera.echelle, tout.candidats));   // (164 a)', '', douteux],   // (motif refondu, décision 211 a : lireRien)
   ['A2', 'une question ou une feuille ouverte, il pose l\'Appel', CT, '    if (toucherDouteux(w, camera.echelle, candidats, dansAnneau(sx, sy))) return;   // (164 a)\n', '', douteux],
   ['A3', 'sous la loupe, il pose l\'Appel', CT, ' else if ((!choisi || choisi.genre === \'rivale\') && toucherDouteux(w, echelle, selection.candidats, false)) return;', ' else if (false) return;', douteux],
   ['A4', '[Appel au flocon] après [Morsure]', HU, "decisions[feuille.sol?.dabord === true ? 'unshift' : 'push']", "decisions['push']", douteux],
@@ -76,7 +76,7 @@ const MUTATIONS = [
   ['F4', 'm1 : le second cœur du joueur ne mord pas', PM, 'for (let c = 0; c < CO_LIGNES * CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR)', 'for (let c = 0; c < CO_LARGEUR && relie > VOISINE; c += CO_LARGEUR)', gardesB],
   ['F5', 'm1 : les boîtes des annonces d\'avant restent', AN, 'return tronquer(sortie, n);', 'return sortie;', gardesB],
   ['F6', 'm1 : l\'Appel du doute part à l\'étendue', VI, "cible = appel !== null && appel.typeAppel === 'gisement' ? appel :", 'cible = appel !== null ? appel :', gardesB],
-  ['F7', 'm1 : dans l\'anneau de son cœur, plus de doute', CT, 'if (toucherDouteux(w, camera.echelle, tout.candidats, dansAnneau(sx, sy))) return;', 'if (toucherDouteux(w, camera.echelle, tout.candidats, false)) return;', gardesB],
+  ['F7', 'm1 : dans l\'anneau de son cœur, plus de doute', CT, 'tout.candidats, dansAnneau(sx, sy)); if (d !== null) return', 'tout.candidats, false); if (d !== null) return', gardesB],   // (motif refondu, décision 211 a : lireRien)
   ['F8', '165 a : au glisser, l\'épingle d\'Azur passe encore devant elle', VI, "candidats.filter(c => c.genre === 'epingle'), anneau)", "candidats.filter(c => c.genre === 'epingle' || c.genre === 'epingleRivale'), anneau)", glisser],
   ['F9', '165 a : au glisser, ton épingle ne passe plus devant elle', VI, "candidats.filter(c => c.genre === 'epingle'), anneau)", '[], anneau)', glisser],
   ['F10', '165 a : au toucher aussi, son épingle ne répond plus', CT, 'candidats, viser = rivaleVisee)', 'candidats, viser = rivaleGlissee)', glisser],
