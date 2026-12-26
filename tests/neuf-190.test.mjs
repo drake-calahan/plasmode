@@ -291,9 +291,9 @@ test('190 (d) : la page donne aux premières rencontres ce qui arrête chaque é
 // ---------------------------------------------------------------- (e) « Rompu ici » ne se dit que pour un morceau de cinq cellules au moins
 
 const C_ = F.CAUSES_RUPTURE, RACINE = [...goutte(52, 52), ...segment(55, 52, 59, 52)], ROMPU = 52 * W + 60;
-/** Le corps de RACINE, une cellule morte en (60, 52), et derrière elle `morceau` ; `evenements` en plus. Rend [croix, lignes du carnet]. */
+/** Le corps de RACINE, une cellule morte en (60, 52) (`cellule` −1 : aucune à cette trame), et derrière elle `morceau` ; `evenements` en plus. Rend [croix, lignes du carnet]. */
 const rompre = (morceau, { r = creerRessenti(), tic = 300, cause = C_.atrophie, evenements = [], etrangers = [], cellule = ROMPU, coeurs = [{ x: 52, y: 52 }] } = {}) => {
-  const corps = [...RACINE, ...morceau], v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles: [], coeurs, jetons: { libres: 1 }, tic, evenements: [{ type: 'rupture', a1: 1, a2: cellule, a3: cause }, ...evenements], s1: { ordres: [] }, j2: codeAzur(corps.length, etrangers.length) }));
+  const corps = [...RACINE, ...morceau], v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles: [], coeurs, jetons: { libres: 1 }, tic, evenements: [...(cellule < 0 ? [] : [{ type: 'rupture', a1: 1, a2: cellule, a3: cause }]), ...evenements], s1: { ordres: [] }, j2: codeAzur(corps.length, etrangers.length) }));
   v.revele.fill(1); r.trame(v);
   return [r.modele.ruptures.filter(c => c.t0 === tic).map(c => net(c.texte)), r.annonces().map(a => net(a.texte))];
 };
@@ -321,6 +321,22 @@ test('190 (e) : une petite rupture tue ne prend la place de rien : la grande qui
   const r = creerRessenti(); assert.deepEqual(rompre([[61, 52]], { r }), RIEN);
   assert.equal(rompre(segment(61, 52, 70, 52), { r, tic: 301 })[1].length, 1, 'le silence de trente secondes n\'a pas commencé');
   const q = creerRessenti(); rompre([[61, 52]], { r: q }); const [croix, lignes] = rompre([[61, 52]], { r: q, tic: 304, evenements: [{ type: 'delie', a1: 1, a2: 1, a3: 0 }] }); assert.deepEqual([croix, lignes], RIEN);
+});
+
+test('190 (e) et S1-03 : une petite rupture tue ne cache pas une grande part séparée dans les dix tics qui suivent (Premier contact, graines 14 et 15, l\'Appel va droit)', () => {
+  // avant : toute rupture, dite ou tue, faisait taire « Passage fermé » dix tics ; une cellule tombée au tic 2731 cachait les 46 cellules séparées au tic 2739
+  const delie = [{ type: 'delie', a1: 1, a2: 2, a3: 0 }], LIGNE = 'Passage fermé ici : une part de ton corps n\'est plus reliée à ton cœur.';
+  const a = creerRessenti(); assert.deepEqual(rompre([[61, 52]], { r: a }), RIEN);
+  assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 70, 52)], { r: a, tic: 308, evenements: delie, cellule: -1 }), [['Passage fermé ici'], [LIGNE]], 'la part séparée est ailleurs que la cellule tombée');
+  assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 70, 52)], { r: a, tic: 312, evenements: delie, cellule: -1 })[1], [], 'dite une fois, elle a sa ligne');
+  // la part que la rupture tue tient en atteint cinq : c'est cette rupture, à sa place et avec sa cause
+  const b = creerRessenti(); assert.deepEqual(rompre(segment(61, 52, 64, 52), { r: b }), RIEN);
+  const [croix, lignes] = rompre(segment(61, 52, 65, 52), { r: b, tic: 307, evenements: delie, cellule: -1 });
+  assert.deepEqual(croix, [FIN]); assert.equal(lignes.length, 1); assert.ok(lignes[0].startsWith(`${FIN}. `));
+  assert.deepEqual([b.modele.ruptures[0].x, b.modele.ruptures[0].y], [60, 52]);
+  // au-delà de dix tics, la petite rupture ne compte plus ; et quatre cellules restent tues
+  const c = creerRessenti(); rompre(segment(61, 52, 64, 52), { r: c }); assert.deepEqual(rompre(segment(61, 52, 65, 52), { r: c, tic: 311, evenements: delie, cellule: -1 })[0], ['Passage fermé ici']);
+  const d = creerRessenti(); rompre([[61, 52]], { r: d }); assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 68, 52)], { r: d, tic: 308, evenements: delie, cellule: -1 }), RIEN);
 });
 
 test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 9 : deux ruptures d\'une cellule se taisent, celles de 16, de 21 et de 22 se disent au tic même', async () => {
