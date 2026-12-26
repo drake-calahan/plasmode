@@ -35,7 +35,7 @@ const MUTATIONS = [
   ['G6', 'un refus sans organisme tu', CT, 'if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {', 'if (false) {', gestes],
   ['G7', 'la Morsure ne reprend pas au jeton rendu', CT, '    rendreMorsure(v);\n', '', gestes],
   ['G8', 'un ordre soumis ne se voit qu\'au tic suivant', CT, 'attendus = [...attendus, o];', 'attendus = [o];', gestes],
-  ['G9', 'le mot « Azur » n\'est plus une cible', CT, 'if (j2 && surAzur(sx, sy, false)) { choisirAzur(); return; }', '', gestes],   // (motif refondu, décision 163 c ; forme d'avant : « if (j2 && azurToile !== null) { »)
+  ['G9', 'le mot « Azur » n\'est plus une cible', CT, 'if (j2 && surAzur(sx, sy, false)) return effet(choisirAzur);', '', gestes],   // (motif refondu, décisions 163 c et 211 a ; forme d'avant : « if (j2 && azurToile !== null) { »)
   ['G10', 'deux touchers sur une épingle ferment sa feuille', CT, 'instant - d.t <= DOUBLE_TOUCHER &&', 'instant - d.t < 0 &&', gestes],
   ['G11', 'Maj ralentit encore', GE, "KeyB: 'lent',", "KeyB: 'lent', ShiftLeft: 'lent',", gestes],
   ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],

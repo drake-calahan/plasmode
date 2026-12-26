@@ -21,8 +21,8 @@ const MUTATIONS = [
   // A : sur un flocon, une odeur ou une tache, un reste gris laisse passer l'Appel (point 1)
   ['A1', 'un reste gris prend encore le doigt posé sur lui', VI, 'etrangere(vue.proprio[i]) && !grise(i)', 'etrangere(vue.proprio[i])', viser],
   ['A2', 'un reste gris prend encore le doigt posé à côté de lui', VI, '(p !== JOUEUR && !etrangere(p) && !voisine) || grise(y * W + x)', '(p !== JOUEUR && !etrangere(p) && !voisine)', viser],
-  ['A3', 'les cellules vives cèdent aussi', VI, 'grise = k => but && cede(vue, k)', 'grise = k => but && etrangere(vue.proprio[k])', viser],
-  ['A4', 'un reste gris cède partout, hors d\'un flocon aussi', VI, 'grise = k => but && cede(vue, k)', 'grise = k => cede(vue, k)', viser],
+  ['A3', 'les cellules vives cèdent aussi', VI, 'grise = k => cede(vue, k) && (but ??', 'grise = k => etrangere(vue.proprio[k]) && (but ??', viser],   // (motif refondu, 211-2 : le but se lit en second)
+  ['A4', 'un reste gris cède partout, hors d\'un flocon aussi', VI, 'grise = k => cede(vue, k) && (but ?? (but = butSous(vue, w, echelle, aimant)));', 'grise = k => cede(vue, k);', viser],   // (motif refondu, 211-2)
   ['A5', 'une odeur ne compte pas comme un but', VI, ' !== null : tacheDe(vue, i) >= 0;', ' !== null : false;', viser],
   ['A6', 'un flocon couvert en entier laisse passer aussi', VI, 'celluleLibreDu(vue, vue.gisements[gisementDe(vue, i) * GI_LARGEUR + GI_NUMERO]) !== null', 'true', viser],
   ['A7', 'un reste gris près de ton corps fait encore douter le glisser', VI, '|| (but && cede(vue, y * W + x))) continue;', ') continue;', viser],
@@ -62,14 +62,14 @@ const MUTATIONS = [
   ['B9', 'la carte dit que c\'est un Appel', RE, 'texte = route ? ODEUR_SUIVIE_ROUTE : ODEUR_SUIVIE', 'texte = ODEUR_SUIVIE', route],
   ['B10', 'l\'écran propose encore la Route comme un raccourci', TO, "route: I('La Route est un Appel qui passe par où tu veux')", "route: I('La roche allonge le chemin : trace-le toi-même')", ['tests/propositions-s2c3.test.mjs']],
   // C : recoudre à la croix d'une rupture (point 4)
-  ['C1', 'la croix ne se touche pas', CT, "if (sel.candidats.every(c => c.genre === 'structure') && toucherCroix(sx, sy, w)) return;", '', couture],
-  ['C2', 'la croix passe avant une épingle', CT, "if (sel.candidats.every(c => c.genre === 'structure') && toucherCroix(sx, sy, w)) return;", 'if (toucherCroix(sx, sy, w)) return;', couture],
+  ['C1', 'la croix ne se touche pas', CT, 'croisee = formes ? lireCroix(sx, sy, w) : null;', 'croisee = null;', couture],   // (motif refondu, décision 211 a : lireRien)
+  ['C2', 'la croix passe avant une épingle', CT, 'croisee = formes ? lireCroix(sx, sy, w) : null;', 'croisee = lireCroix(sx, sy, w);', couture],   // (motif refondu, décision 211 a : lireRien)
   ['C3', 'le glisser jusqu\'à la croix pose un Appel', CT, "if (c !== null && c.refus === null) return { nom: 'relier', r: reponseCouture(c), depart: [c.a] };", '', couture],
   ['C4', 'là où Relier est fermé, la croix répond', CT, 'j2 && ouverte(ORDRE_COUTURE) ?', 'j2 ?', couture],
   ['C5', 'refermée, la croix répond encore', CT, ' && vue.proprio[k.y * vue.W + k.x] !== JOUEUR) { dMin = d; mieux = k; }', ') { dMin = d; mieux = k; }', couture],
   ['C6', 'un glisser refusé ne dit pas pourquoi', CT, 'const k = croixRompue(sx, sy); if (k !== null) direCouture(coutureMemo(k));', '', couture],
-  ['C7', 'un toucher refusé ne dit pas pourquoi', CT, '{ toucherSol(w, camera.echelle); direCouture(c); return true; }', '{ toucherSol(w, camera.echelle); return true; }', couture],
-  ['C8', 'un toucher refusé ne pose pas l\'Appel', CT, '{ toucherSol(w, camera.echelle); direCouture(c); return true; }', '{ direCouture(c); return true; }', couture],
+  ['C7', 'un toucher refusé ne dit pas pourquoi', CT, 'effet(() => { e.faire(); direCouture(c); }, e.appel)', 'effet(() => { e.faire(); }, e.appel)', couture],   // (motif refondu, décision 211 a : lireRien)
+  ['C8', 'un toucher refusé ne pose pas l\'Appel', CT, 'effet(() => { e.faire(); direCouture(c); }, e.appel)', 'effet(() => { direCouture(c); }, e.appel)', couture],   // (motif refondu, décision 211 a : lireRien)
   ['C9', 'la feuille n\'offre pas l\'Appel ordinaire', HU, "[decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]", "[decision('recoudre')]", couture],
   ['C10', 'la feuille de la croix ne trace pas le passage', CT, "if (feuille?.genre === 'rupture' && fantome === null) {", 'if (false) {', couture],
   ['C11', 'la feuille reste quand les bras se sont joints', CT, 'if (c === null || c.refus !== null) feuille = null; else if (c !== feuille.couture)', 'if (c === null || c.refus !== null) { /* rien */ } else if (c !== feuille.couture)', couture],
@@ -122,7 +122,7 @@ const MUTATIONS = [
   ['F5', 'la ligne ne dit pas combien partent', HU, '${termes}${rentre}${suite', '${termes}${suite', branche],
   ['F6', 'à l\'aperçu, le bras rentré rougeoie comme une chute', EJ, "etat.fantome?.type === 'rendre' ? COULEURS.rentre : COULEURS.tombe", 'COULEURS.tombe', branche],
   // G : toucher un bras mort (point 5)
-  ['G1', 'le toucher ne l\'ouvre pas', CT, 'if (mort !== null && sel.candidats.length === 0) { ouvrirBranche(mort); return; }', '', branche],
+  ['G1', 'le toucher ne l\'ouvre pas', CT, 'if (mort !== null && sel.candidats.length === 0) return effet(() => ouvrirBranche(mort));', '', branche],   // (motif refondu, décision 211 a : lireRien)
   ['G2', 'là où Rendre est fermé, la feuille s\'ouvre', CT, "if (!j2 || !ouverte('rendre')) return null;", 'if (!j2) return null;', branche],
   ['G3', 'le sol à trois cellules l\'ouvre aussi', CT, 'const PORTEE_BRAS = 1.25;', 'const PORTEE_BRAS = 3.5;', branche],
   ['G4', 'un flocon ou une tache à côté du bras cède', CT, "if (c === null || (!vide && (c.typeAppel !== 'etendue' || c.x !== x || c.y !== y)) || tacheDe(vue, y * W + x) >= 0) return null;", '', branche],

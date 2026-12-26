@@ -23,8 +23,8 @@ const MUTATIONS = [
   ['V2', 'la tête de l\'épingle n\'est pas grossie dans la loupe', SE, 'vise !== null && vise.echelle > 0 ? echelle / vise.echelle : 1', '1', viser],
   ['V3', 'le cercle dessiné d\'un flocon n\'attire que par l\'aimant', SE, 'if (dessine !== null) return dessine;', '', viser],
   ['V4', 'le toucher simple ne passe pas le point affiché', CT, 'const w = pointVise(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', 'const w = versMonde(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', viser],
-  ['T1', 'toucher un flocon déjà appelé pose un second Appel', CT, "if (!c || c.typeAppel !== 'gisement') { appel(c); return; }", 'appel(c); return;', viser],
-  ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, "{ dire('dejaAppele'); return; }", '{ }', viser],
+  ['T1', 'toucher un flocon déjà appelé pose un second Appel', CT, "if (!c || c.typeAppel !== 'gisement') return effet(() => appel(c), c);", 'return effet(() => appel(c), c);', viser],   // (motif refondu, décision 211 a : lireRien)
+  ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, "return effet(() => dire('dejaAppele'));", '{ }', viser],   // (motif refondu, décision 211 a : lireRien)
   ['T3', 'une Morsure plantée sur le flocon compte pour un Appel', CT, '!APPELS_FLOCON.includes(E[b + EP_TYPE]) || ', '', viser],
   ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'return;', ordres],
   ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
