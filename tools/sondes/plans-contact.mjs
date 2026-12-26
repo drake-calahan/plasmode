@@ -306,6 +306,8 @@ export const PLANS = Object.freeze({
   ordresSansRelier: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, sauf: ['relier'] },
   ordresSansRoute: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, sauf: ['route'] },
   ordresSansCoeur: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, sauf: ['coeur'] },
+  // (décision 207-3) l'écran neuf : aucune des propositions d'aujourd'hui, seulement la coupe vraie et « va à son cœur »
+  ordresNeuf: { ouverture: [RICHE, 5, 4], suite: ordresTout, suit: true, coupe: true, sauf: ['dabord', 'tenir', 'relier', 'route', 'coeur'] },
   ordresTout: { ouverture: [RICHE, 5, 4], suite: ordresTout, suit: true, coupe: true }, ordresCoupe: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, coupe: true }, ordresLame: { ouverture: [RICHE, 5, 4], suite: ordresLame, suit: true },
   complet2: { ouverture: [RICHE], suite: t => complet2(t) }, complet2SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame') }, complet2SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur') }, complet2SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise') },
   complet3: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet3SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame', true) }, complet3SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur', true) }, complet3SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise', true) },
