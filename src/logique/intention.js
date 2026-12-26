@@ -624,7 +624,8 @@ function suivreChemin(monde, org, t, r, chemin) {
 function avancerRelier(monde, org, a) {
   const t = org.etat.intentions[a], etat = etatDuChemin(monde, org, t), tenu = t.tenu;
   if (etat === OUVERT || (etat === JOINT && tenu === 1)) return 0;
-  const v = etat === COUPE ? refaireChemin(monde, org, t) : null;
+  // (décision 200, prototype) le second chemin d'une rivale ne se refait pas : perdu, elle en décide un autre
+  const v = etat === COUPE ? (org.id === 1 ? refaireChemin(monde, org, t) : { cause: 1, n: 0, chemin: null, joint: false }) : null;
   if (v !== null && v.cause !== 0) {
     const c = t.chemin;
     retirerEpingle(org, a);

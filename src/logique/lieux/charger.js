@@ -564,6 +564,8 @@ export function chargerLieu(donnees, { graine = 1, bruitLongueur = 0.15, genome 
   // et d'où part le joueur, connu de toutes : sa rivale ne lit pas où est son cœur tant qu'elle ne le voit pas (décision 171 a)
   // (décision 196, prototype) l'ouverture de la rivale : son code, une fois pour toutes ; posée seulement si le lieu la donne
   if (d.ouverture !== undefined) L.ouverture = codeOuverture(d.ouverture, monde.graine);
+  // (décision 200, prototype) les réglages d'essai de la roue et de la plaie, posés seulement si le lieu les donne
+  if (d.roue200 !== undefined) L.roue200 = JSON.parse(JSON.stringify(d.roue200));
   if (d.conduite === 1) L.departJoueur = { x: d.depart.x, y: d.depart.y };
   // le trésor S qu'il faut au joueur pour pousser (sprint S1, § 2.15 ; poussee.js) : posé seulement si le lieu le donne
   if (d.tresorMinJoueur !== undefined) L.tresorMinJoueur = d.tresorMinJoueur;

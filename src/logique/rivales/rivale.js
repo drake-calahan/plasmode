@@ -62,6 +62,7 @@
 
 import { facteurFront } from './front-commun.js';
 import { DONNEES_RIVALES } from './donnees.js';
+import { doubler } from './second-chemin.js';
 import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanceRivale, GENRE_CRAN } from './estimateurs.js';
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
@@ -981,6 +982,8 @@ export function deciderRivales(monde, sortie) {
     if (!estRivale(monde, o)) continue;
     try { echeances(monde, O[o], T); } finally { invaliderEstimateurs(monde); }
   }
+  // (décision 200, prototype) ce qu'elle retient du joueur, et le second chemin, qui passe avant ses Appels
+  if (monde.etatJ2.lieu.roue200 !== undefined) for (let o = 1; o < nO; o++) if (estRivale(monde, o)) tournerRoue(monde, O[o]);
   // 2. les décisions, sur l'état figé
   for (let o = 1; o < nO; o++) {
     const ch = T.choix[o]; ch.actif = 0; ch.genre = 0; ch.sort = 0;
@@ -1005,6 +1008,13 @@ export function deciderRivales(monde, sortie) {
     retenueAzur(monde, O[o], T);
   }
   return n;
+}
+
+/** (Décision 200, prototype) Un pas de la roue de `org`, à chaque décision ; `second` : coupée deux fois, elle double son bras. */
+function tournerRoue(monde, org) {
+  const R = monde.etatJ2.lieu.roue200, E = org.etatJ2, M = E.roue ?? (E.roue = { coupes: [] });
+  if (R.soude === 1 && M.coupes.length >= (R.seuil ?? 2)) M.soude = 1;
+  if (R.second === 1 && M.coupes.length >= (R.seuil ?? 2) && doubler(monde, org)) publier(monde, 'essaiDouble', { org: org.id });
 }
 
 /**

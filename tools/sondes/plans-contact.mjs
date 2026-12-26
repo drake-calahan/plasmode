@@ -175,7 +175,7 @@ function traitQuiSepare(v, mini) {
 // garde : le riche et le sien ; la Lame dès que son bras approche ; et, le bras repoussé (ou à 150 s), un flocon à elle, puis l'autre
 function garde(t) {
   const { v, m } = t;
-  if (t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > 180) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
+  if (t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
   for (const n of [RICHE, PROCHE]) { const p = t.aPrendre(n); if (p !== null) t.appel(p, REPIT.vivres); }
   if (m.repousse !== true && v.tic < 1500) return;
   if (m.cible === undefined) m.cible = azurPres(v, ODEURS[5].x, ODEURS[5].y) && !azurPres(v, ODEURS[4].x, ODEURS[4].y) ? 4 : 5;
@@ -191,9 +191,9 @@ export const PLANS = Object.freeze({
 });
 
 /** Le joueur d'un plan : `(sortie d'observer, commandes)`, la forme `decider` de partieEcranJ2. */
-export function joueurDePlan(plan) {
+export function joueurDePlan(plan, { repitLame = 180 } = {}) {
   if (!Object.hasOwn(PLANS, plan)) throw new RangeError(`plans-contact : plan « ${plan} » (${Object.keys(PLANS).join(', ')})`);
-  const vue = creerVueObservee(), m = { appels: {}, morsures: {}, poussee: -Infinity, traite: -Infinity, ouvert: false };
+  const vue = creerVueObservee(), m = { repitLame, appels: {}, morsures: {}, poussee: -Infinity, traite: -Infinity, ouvert: false };
   let D = new Int32Array(0);
   return (o, sortie) => {
     sortie.length = 0;
@@ -215,7 +215,7 @@ export function joueurDePlan(plan) {
 
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null } = {}) {
-  const joueur = joueurDePlan(plan), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true });
+  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180 }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true });
   const p = partieEcranJ2('contact', graine, {
     duree: fin, source, decider: (o, sortie) => { const n = joueur(o, sortie); r.ordres += n; return n; },
     voir: S.voir,

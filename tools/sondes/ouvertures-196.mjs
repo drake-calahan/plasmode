@@ -23,6 +23,8 @@ export function creerReleve() {
         if (e.type === 'coeurAMerci') r.merci.push([e.org, t]);
         if (e.type === 'coupe') (e.attaquant === 1 ? r.coupesJ : r.coupesA).push(t);
         if (e.type === 'telegraphe' && e.org === 2 && e.genre === 4) r.morsuresA.push(t);
+        if (e.type === 'essaiDouble') (r.doubles ??= []).push(t);
+        if (e.type === 'relie' && e.org === 2) (r.joints ??= []).push(t);
       }
       if (t % 10 !== 0) return;
       const L = m.L;
@@ -58,7 +60,8 @@ export function lieuChange(texte) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
-  const [a, b = a] = lire('graines', '401-420').split('-').map(Number), fin = lire('fin', null), lieu = lieuChange(lire('lieu', '')), nom = lire('nom', '');
+  const [a, b = a] = lire('graines', '401-420').split('-').map(Number), fin = lire('fin', null), lieu = lieuChange(lire('lieu', '')), nom = lire('nom', ''), roue = lire('roue', '');
+  if (roue !== '') lieu.roue200 = JSON.parse(roue);   // (décision 200) les réglages d'essai : {"second":1}, {"plaies":[360,240,120],"pres":8,"suite":600}, {"lame":400}
   for (const o of lire('ouverture', 'centre,chezElle,versToi').split(',')) for (const plan of lire('plans', 'vivres,trancher,assaut').split(','))
     for (let g = a; g <= b; g++) { const r = jouer(o, plan, g, { lieu, fin: fin === null ? null : Number(fin) }); r.ouverture += nom; console.log(JSON.stringify(r)); }
 }

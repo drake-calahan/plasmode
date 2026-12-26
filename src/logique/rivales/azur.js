@@ -44,6 +44,15 @@ export function touchePlusieursCorps(monde, o, i) {
   return false;
 }
 
+// (décision 200, prototype, volet A1) la règle se lève sur le passage de son second chemin (un Relier, épingle de type 7), ou partout quand elle double
+// ses bras (etatJ2.roue.soude, posé par rivale.js)
+function soudeIci(org, i) {
+  if (org.etatJ2.roue !== undefined && org.etatJ2.roue.soude === 1) return true;
+  const I = org.etat.intentions;
+  for (let a = 0; a < I.length; a++) if (I[a].type === 7 && I[a].chemin.includes(i)) return true;
+  return false;
+}
+
 /**
  * Point d'appel naissancePermise (croissance.js, étape 9) : la cellule libre i peut-elle naître pour l'organisme o ?
  * Vrai pour toute souche autre qu'Azur ; pour Azur, un seul arc de voisines d'Azur et un seul corps touché.
@@ -51,6 +60,7 @@ export function touchePlusieursCorps(monde, o, i) {
 export function naissanceAzur(monde, o, i) {
   const org = monde.organismes[o];
   if (org === undefined || org.etatJ2 === undefined || org.etatJ2.souche !== SOUCHE_AZUR) return true;
+  if (monde.etatJ2.lieu.roue200 !== undefined && soudeIci(org, i)) return true;
   return arcsAzur(monde, o, i) === 1 && !touchePlusieursCorps(monde, o, i);
 }
 

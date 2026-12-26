@@ -229,7 +229,7 @@ function dansBreche(monde, r, i) { const x = i % monde.L, y = (i / monde.L) | 0;
  */
 export function cicatriser(monde, n) {
   const T = monde.travail; if (n <= 0 || !T.coupees || !monde.cicatrice) return;
-  const fin = monde.tic + COUPE.dureeCicatrice, fin16 = (fin & 0xffff) || 1, L = monde.L;
+  const fin = monde.tic + dureePlaie(monde, n), fin16 = (fin & 0xffff) || 1, L = monde.L;
   let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
   for (let a = 0; a < n; a++) {
     const i = T.coupees[a]; T.bTouchees[a] = i;
@@ -244,6 +244,19 @@ export function cicatriser(monde, n) {
   for (let a = 1; a < lignes.length; a++) if (lignes[a].fin < lignes[k].fin) k = a;
   const l = lignes[k], hx = (xmax - xmin) / 2, hy = (ymax - ymin) / 2;
   l.fin = fin; l.x = (xmin + xmax) / 2; l.y = (ymin + ymax) / 2; l.rayon = Math.sqrt(hx * hx + hy * hy) + COUPE.cicatrice / 5;
+}
+
+// (décision 200, prototype, volet A2) la durée de la plaie des n cellules coupées T.coupees : COUPE.dureeCicatrice, sauf dans un lieu dont le réglage
+// d'essai `roue200` donne `plaies`, la durée de la première, de la deuxième et des suivantes d'une même suite ; une suite : à `pres` cellules ou moins et
+// `suite` tics ou moins de la coupe d'avant.
+function dureePlaie(monde, n) {
+  const E = monde.etatJ2, R = E ? E.lieu.roue200 : undefined; if (R === undefined || R.plaies === undefined) return COUPE.dureeCicatrice;
+  const L = monde.L, S = E.suites ?? (E.suites = []); let x = 0, y = 0, m = null;
+  for (let a = 0; a < n; a++) { const i = monde.travail.coupees[a]; x += i % L; y += (i / L) | 0; }
+  x /= n; y /= n;
+  for (const s of S) if (monde.tic - s.t <= R.suite && (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) <= R.pres * R.pres && (m === null || s.t > m.t)) m = s;
+  if (m === null) { m = { x, y, t: monde.tic, rang: 0 }; if (S.length >= 8) S.shift(); S.push(m); } else { m.x = x; m.y = y; m.t = monde.tic; m.rang++; }
+  return R.plaies[Math.min(m.rang, R.plaies.length - 1)];
 }
 
 /** La fin `c` lue au champ cicatrice ferme-t-elle encore la cellule au tic `tic` ? 1 ou 0, sans branche ; ce que la règle et la trame demandent toutes deux. */
@@ -307,6 +320,9 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
   if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
   const pouls = Math.floor(monde.tic / COUPE.pouls), E2 = org.etatJ2;
   if (!org.joueur && E2.derniereCoupe === pouls) { refuser(monde, c, o, 'verrou'); return; }
+  // (décision 200, prototype, volet A3) la Lame du joueur se réaiguise en `lame` tics
+  const R200 = monde.etatJ2.lieu.roue200;
+  if (R200 !== undefined && org.joueur && R200.lame !== undefined && E2.ticLame !== undefined && monde.tic - E2.ticLame < R200.lame) { refuser(monde, c, o, 'verrou'); return; }
   const cib = O[q], tStar = projectionCoeur(monde, cib, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
   const breche = org.joueur && cib.etatJ2.souche === 2 && monde.etatJ2.lieu.breche ? monde.etatJ2.lieu.breche : null;
   // point 5 : les arêtes de q de D ≥ 0,5·Dmax que le segment croise avant t*
@@ -369,6 +385,8 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
   }
   if (releve) apresCoupe(monde, cib, cellules);
   if (org.joueur && !cib.joueur) changerHumeur(monde, q, HUMEUR.coupe, 'coupe');
+  // (décision 200, prototype) la Lame du joueur, et ce qu'elle retient de lui : l'heure de chaque coupe reçue
+  if (R200 !== undefined && org.joueur) { E2.ticLame = monde.tic; if (!cib.joueur && cib.etatJ2.roue !== undefined) cib.etatJ2.roue.coupes.push(monde.tic); }
   // (lot R7, partie 2 § 3.5 : une coupe du joueur sur une rivale sous Pacte n'est pas refusée ; elle rompt le Pacte,
   // après l'Humeur de la coupe)
   if (org.joueur) rompreSiPacte(monde, o, q);
