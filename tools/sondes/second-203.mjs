@@ -26,6 +26,13 @@ export function partsSansCoeur(m, id) {
   return [...P.values()];
 }
 
+const PAS8 = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+/** (Lot T2b-7, décision 210-3) Une cellule d'un autre que `id` touche-t-elle cette part, par un passage sans mur ? Relu dans le monde, sans rien de l'écran ni de la règle ; `P` : les cellules d'avant le pas de contact, celles que la règle lit. */
+export function partTouchee(m, id, cellules, P = m.proprio) {
+  const { L, mur } = m;
+  return cellules.some(i => PAS8.some(([x, y]) => { const j = i + x + y * L; return mur[j] === 0 && P[j] !== 0 && P[j] !== id && mur[i + x] === 0 && mur[i + y * L] === 0; }));
+}
+
 /** Joue `quoi` (un plan de Premier contact, ou un lieu) à `graine`. Rend { quoi, graine, issue, merci, parts } ; `suivre(P, m, evenements)`, après chaque tic. `par` : qui a coupé la part (0 : personne, elle s'est usée ou rompue). */
 export function mesurerSeconds(quoi, graine, { sans = [], fin = null, suivre = null } = {}) {
   const plan = Object.hasOwn(PLANS, quoi), parts = [], vives = []; let m = null, coupe = null, merci = null;
