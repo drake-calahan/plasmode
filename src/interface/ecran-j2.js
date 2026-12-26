@@ -576,7 +576,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       else listeDecisions.replaceChildren(...D.map(decisionDe));
     }
     // (décision 82 d) les boutons à aperçu (la Retenue) sur deux colonnes ; au portrait, Vu, les boutons, puis Pourquoi
-    // (lot I4) plus de 3 boutons sans aperçu (la feuille de la rivale de l'acte II) : la grille de 2 colonnes, 3 au portrait
+    // (lot I4) plus de 3 boutons sans aperçu (la feuille de la rivale de l'acte II) : la grille de 2 colonnes ; au portrait, ce que la largeur en tient, 3 à 390 px
     // (lot I4c, décision 141 d) une feuille d'I4 sous la grammaire d'U1 : data-u1, ses boutons en ligne (sans grille)
     const u1 = !!(m.feuille && m.feuille.u1);
     if (duHud.feuille) attribut(duHud.feuille, 'data-u1', u1 ? '1' : '0');

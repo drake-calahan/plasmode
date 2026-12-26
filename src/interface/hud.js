@@ -3358,7 +3358,7 @@ export const STYLE = `
 .hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.vu { flex: 1 0 100%; }
 .hud .feuille-j2[data-forme="portrait"][data-grille="1"] section.decision { flex: 1 0 100%; order: 2; }
 .hud .feuille-j2[data-grille="2"] section.decision > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }
-.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision > div { grid-template-columns: repeat(3, max-content); }
+.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision > div { grid-template-columns: repeat(auto-fill, minmax(96px, max-content)); }
 .hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.vu { flex: 1 0 100%; }
 .hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision { flex: 1 0 100%; order: 2; }
 .hud .feuille-j2[data-forme="portrait"] { flex-wrap: wrap; row-gap: 10px; align-content: flex-start; }

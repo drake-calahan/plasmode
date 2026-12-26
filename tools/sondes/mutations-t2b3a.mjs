@@ -189,6 +189,7 @@ const MUTATIONS = [
   ['I11', 'le panneau ne s\'élargit pas pour une cause longue', HU, '  if (ec.cause) w = Math.max(w, longueur(ec.cause) * 7 * e);\n', '', dits],
   ['I12', 'au portrait, une puce d\'apparition peut la couvrir', HU, 'F[1] = m.gain !== null ? m.gain.place : P.alterne;', 'F[1] = P.alterne;', dits],
   ['I13', 'le Trésor garde ses mots d\'avant sans sa jauge', HU, 'ec.sens = sens; ec.jauge', 'ec.sens = 0; ec.jauge', dits],
+  ['I14', 'au portrait large, [Poussée] reste sur une seconde rangée, sous le bas de la feuille', HU, 'repeat(auto-fill, minmax(96px, max-content))', 'repeat(3, max-content)', ['tests/fenetre-197.test.mjs']],
   // P : les phrases, une à une
   ['P1', 'écrit « Ton corps grossit »', TG, '\'Ton corps grandit\'', '\'Ton corps grossit\'', dits],
   ['P2', 'écrit « Ton corps gagne du sucre »', TG, '\'Ton corps garde du sucre\'', '\'Ton corps gagne du sucre\'', dits],
