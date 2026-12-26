@@ -107,15 +107,13 @@ export function reponses(v) {
   // 4, un bras coupé ou relié depuis un pouls, et sans second cœur (il ne serait ni l'un ni l'autre) : a, coupé de ton cœur ; b, bloqué, par Azur, un mur, une plaie, ou usé au contact ; c, il attend ; d, il avance
   const etat = b => (b.cause === 'coupé' ? 'a' : b.cause === 'barré' || b.cause === 'plaie' || (b.touche && b.gagne <= 0) ? 'b' : b.gagne <= 0 ? 'c' : 'd'), A = v.bras.filter(b => b.type <= 2 && b.tete !== null && b.cause !== 'arrivé' && b.depuis >= PASSE && !b.second).sort((a, b) => etat(a).localeCompare(etat(b)));
   if (A.length) Q.push({ q: 4, repere: 'B', ou: [A[0].x, A[0].y], dit: etat(A[0]), epingle: A[0].n });
-  // 5 : une part de ton corps, jamais celle d'un second cœur, qui n'est ni reliée ni perdue
-  const rang = v.graine % 2, parts = v.morceaux.filter(p => !p.second), P = parts[Math.min(rang, parts.length - 1)]; if (P) Q.push({ q: 5, repere: 'C', ou: P.centre, dit: P.relie ? 'oui' : 'non' });
-  const vides = v.flocons.filter(f => f.vide), pleins = v.flocons.filter(f => f.reste > 100), f = (rang === 0 ? vides[0] ?? pleins[0] : pleins[0]) ?? v.flocons[0]; Q.push({ q: 6, repere: 'D', ou: [f.x, f.y], dit: f.vide ? 'oui' : 'non' });
-  const h = v.coeurs.filter(k => k.provisoire !== 1)[0] ?? v.coeurs[0]; if (h) Q.push({ q: 7, ou: h.ou, dit: h.repu === 1 ? 'oui' : 'non' });
-  // 8 : le cœur d'Azur, entre d'autres lieux où l'on se bat, dans un ordre tiré de la graine
-  if (v.azur.length) {
-    const faux = [...v.restes.map(p => p.centre), ...v.combats.map(k => k.ou), ...v.bras.map(b => [b.x, b.y])].filter(p => Math.hypot(p[0] - v.azur[0][0], p[1] - v.azur[0][1]) > 8).filter((p, k, T) => T.findIndex(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 8) === k).slice(0, 2), T = [...faux];
-    T.splice(v.graine % (T.length + 1), 0, v.azur[0]); Q.push({ q: 8, reperes: T.map((ou, k) => ({ repere: 'EFG'[k], ou })), dit: 'EFG'[T.indexOf(v.azur[0])] });
-  }
+  // 5 : une part de ton corps est-elle reliée à ton cœur ? Une part coupée s'il y en a une de cinq cellules (190 e), sinon la plus grosse ; jamais celle d'un second cœur, qui n'est ni reliée ni perdue
+  const parts = v.morceaux.filter(p => !p.second), P = parts.find(p => !p.relie && p.n >= 5) ?? parts[0]; if (P) Q.push({ q: 5, repere: 'C', ou: P.centre, dit: P.relie ? 'oui' : 'non' });
+  const vides = v.flocons.filter(f => f.vide), pleins = v.flocons.filter(f => f.reste > 100), f = (v.graine % 2 === 0 ? vides[0] ?? pleins[0] : pleins[0]) ?? v.flocons[0]; Q.push({ q: 6, repere: 'D', ou: [f.x, f.y], dit: f.vide ? 'oui' : 'non' });
+  // 7 : ton cœur manque-t-il de sucre ? Oui, son Trésor est à sec ; non, il est plein ; entre les deux, le monde ne tranche pas
+  const h = v.coeurs.filter(k => k.provisoire !== 1)[0]; if (h && (h.repu === 1 || h.tresor < 1)) Q.push({ q: 7, ou: h.ou, dit: h.repu === 1 ? 'non' : 'oui' });
+  // 8 : où est le cœur d'Azur ? Le lecteur le montre, comme la coupe à la question 3 : des lettres sur l'image diraient où regarder
+  if (v.azur.length) Q.push({ q: 8, dit: 'cette place', ou: v.azur[0] });
   Q.push({ q: 9, dit: null }); return Q;
 }
 
