@@ -14,6 +14,9 @@ import { creerPartie, avancerPartie, mondeDe, soumettreJoueur, empreintePartie, 
 import { FANTOME, lancerFantome, avancerFantome, resultatFantome, annulerFantome, ecrireFantome } from '../src/jeu/fantome.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { feuilleCoeurActe2 } from '../src/interface/textes/acte2.js';
+import { modeleHud, disposition } from '../src/interface/hud.js';
+import { creerCamera, redimensionner } from '../src/interface/camera.js';
+import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { lieuCouloir } from './aides/couloir-sortie.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
@@ -36,6 +39,26 @@ test('186 (a) : l\'aperçu dit les pas, le prix, ce que tu as et la durée : « 
   assert.equal(dit(27, 0, 0, FANTOME.marche), 'Déplacement : 27 pas · gratuit tant qu\'il a faim · plus de 3 min');
   assert.equal(dit(31, 62, 15, -1), 'Déplacement : 31 pas · il n\'arrivera pas : ce bras se retire avant');
   for (const t of [dit(31, 62, 15, 800), dit(27, 0, 0, 0), dit(31, 62, 0, 1800), dit(31, 62, 15, -1)]) conforme(t);
+});
+
+// (vu sur la vraie page, 390 × 844 : la bande de l'aperçu prend la moitié de la fiche, et « 29 pas · 42 S, tu en as 15 · environ 1 min 30 », sous « Pourquoi »,
+// passait sous les boutons d'ordre : le joueur confirmait sans l'avoir lu)
+test('186 (a) : au portrait, la bande de l\'aperçu dit elle-même les pas, le prix et la durée, au-dessus de ce que le pouls perd ; ailleurs, la fiche seule le dit', () => {
+  const modele = ([L, H], duree, c = { type: 'deplacerCoeur', coeur: 0, x: 60, y: 52 }) => {
+    const corps = [...goutte(52, 52), ...segment(55, 52, 66, 52)], j3 = { apercuActe: [COMMANDES.deplacerCoeur, 52 * 104 + 60, 29, 4, 1, duree, 42000, 0] };
+    const v = creerLecteur().lire(trameEveil({ corps, tic: 300, coeurs: [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0] }], epingles: [{ numero: 3, x: 66, y: 52, t0: 100, type: 1 }], j3, j2: { pause: [1, duree === 0 ? 1 : 2, 1000, COMMANDES.deplacerCoeur] } }));
+    const k = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(k, L, H);
+    const m = modeleHud({ vue: v, etat: { feuille: { genre: 'coeur', rang: 0, cible: 'choisie' }, fantome: c }, camera: k, disposition: disposition(L, H, { j2: true, u1: true, portraitU1: true }), notions: ['appel', 'poussee', 'deplacerCoeur'] });
+    return [net(m.fantome.texte), net(m.feuille.pourquoi.at(-1))];
+  };
+  const ligne = '29 pas · 42 S, tu en as 15 · environ 1 min 30';
+  for (const taille of [[1400, 966], [823, 707], [390, 844]]) {
+    const [bande, fiche] = modele(taille, 900), ou = taille.join(' × '); assert.equal(fiche, `Déplacement du cœur 1 : ${ligne}`, ou);
+    if (taille[0] > taille[1]) { assert.ok(!/ pas · /.test(bande), `${ou} : ${bande}`); continue; }
+    assert.equal(bande.split('\n')[0], ligne, ou); assert.ok(bande.split('\n').length > 1, `${ou} : ce que le pouls perd reste dit`); conforme(bande);
+    assert.equal(modele(taille, 0)[0].split('\n')[0], '29 pas · 42 S au plus, tu en as 15 · durée en calcul', 'dès le calcul');
+    assert.ok(!/ pas · /.test(modele(taille, 900, { type: 'pousser', epingle: 3 })[0]), 'l\'aperçu d\'un autre ordre');
+  }
 });
 
 // ---------------------------------------------------------------- la partie et l'aperçu
