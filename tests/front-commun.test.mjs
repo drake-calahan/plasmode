@@ -140,11 +140,13 @@ test('J3-24 (2) : actif, une Poussée dont l\'intention porte le numéro 1 ou 2 
   const joueur = creerCorps(monde, { nom: 'joueur', joueur: true }), azur = creerCorps(monde, { nom: 'azur' }), carmin = creerCorps(monde, { nom: 'carmin' });
   marquerRivale(azur, 2); marquerRivale(carmin, 3);
   for (const [org, x] of [[joueur, 11], [carmin, 12], [azur, 13]]) {
-    for (let y = 5; y <= 30; y++) naitre(monde, org, y * monde.L + x, 1);
+    for (let y = org === carmin ? 5 : 8; y <= (org === carmin ? 30 : 27); y++) naitre(monde, org, y * monde.L + x, 1);
     const c = nouveauCoeur(monde.K); c.cellule = 20 * monde.L + x; org.etat.coeurs.push(c);
   }
   for (const c of carmin.etat.coeurs) c.tresor[0] = 50;
-  carmin.etat.intentions.push({ n: 1, x: 12, y: 8 }, { n: 2, x: 12, y: 25 });
+  // (refondu à la décision 182 (d) du J3, § 0.64 : une rivale ne propose plus une Poussée sans chemin ; ses deux Appels sont devant ses deux bouts, qui dépassent. Forme d'avant : les
+  // trois colonnes de 5 à 30, et les Appels en (12, 8) et (12, 25), sur son corps)
+  carmin.etat.intentions.push({ n: 1, x: 12, y: 1 }, { n: 2, x: 12, y: 34 });
   const n0 = candidatsRivale(monde, carmin.id), avant = copie(listeCandidats(monde), n0);
   monde.etatJ2.frontCommun.actif = 1;
   const n1 = candidatsRivale(monde, carmin.id), apres = copie(listeCandidats(monde), n1);

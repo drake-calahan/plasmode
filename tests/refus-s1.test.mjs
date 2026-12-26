@@ -47,21 +47,25 @@ const exec = (monde, c) => monde.executeurs[c.type](monde, c);
 const refus = monde => monde.evenements.filter(e => e.type === 'refus').map(e => [e.org, e.code]);
 const etat = monde => { const t = JSON.parse(JSON.stringify(instantane(monde))); delete t.evenements; delete t.etatJ2.lieu.tresorMinJoueur; return JSON.stringify(t); };
 
-test('S1 § 2.15 : la Poussée du joueur sous tresorMinJoueur est refusée « trésor vide » (17), état intact ; à 5 S elle part ; sans donnée, la forme d\'avant (1 S)', () => {
+// (Refondu à la décision 182 (a) et (b) du J3 : il faut aussi de quoi payer trois cellules, 2,25 S, et l'ordre ne prend rien au trésor. Formes d'avant : sans donnée, elle partait dès
+// 1 S, et tout le trésor passait à `reste`)
+test('S1 § 2.15 : la Poussée du joueur sous tresorMinJoueur est refusée « trésor vide » (17), état intact ; à 5 S elle part ; sans donnée, dès trois cellules payées (2,25 S)', () => {
   for (const tresor of [0, 0.5, 1, 1.5, 3, 4.999]) {
     const s = scene({ tresor, tresorMinJoueur: 5 }), avant = etat(s.monde);
     exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
     assert.deepEqual(refus(s.monde), [[1, 17]], `${tresor} S sous 5`);
     assert.equal(etat(s.monde), avant, `${tresor} S : état intact`);
   }
-  for (const [tresor, tresorMinJoueur] of [[5, 5], [12, 5], [1, undefined], [3, undefined], [4.999, undefined]]) {
+  for (const [tresor, tresorMinJoueur] of [[5, 5], [12, 5], [2.25, undefined], [3, undefined], [4.999, undefined]]) {
     const s = scene({ tresor, tresorMinJoueur });
     exec(s.monde, { type: 'pousser', org: 1, epingle: s.n });
     assert.deepEqual(refus(s.monde), [], `${tresor} S, donnée ${tresorMinJoueur}`);
-    assert.equal(s.monde.etatJ2.poussees.find(p => p.org === 1)?.reste, tresor, 'le trésor passe à la Poussée');
+    const p = s.monde.etatJ2.poussees.find(q => q.org === 1); assert.deepEqual([p?.n, p?.reste, s.a.etat.coeurs[0].tresor[0]], [Math.min(6, Math.floor(tresor / 0.75)), 0, tresor], 'les cellules que ce trésor paie, six jusqu\'à l\'épingle');
   }
-  const s = scene({ tresor: 0.999 });
-  exec(s.monde, { type: 'pousser', org: 1, epingle: s.n }); assert.deepEqual(refus(s.monde), [[1, 17]], 'sans donnée, sous 1 S');
+  for (const tresor of [0.999, 1, 2.249]) {
+    const s = scene({ tresor }), avant = etat(s.monde);
+    exec(s.monde, { type: 'pousser', org: 1, epingle: s.n }); assert.deepEqual(refus(s.monde), [[1, 17]], `sans donnée, ${tresor} S`); assert.equal(etat(s.monde), avant);
+  }
 });
 
 test('S1 § 2.15 : la place du refus — intention inconnue (7), aucun jeton (2), verrou (6) et cœur absent (5) passent avant le trésor vide (17)', () => {
@@ -85,7 +89,8 @@ test('S1 § 2.15 : une rivale garde 1 S — à 3 S, sa Poussée et celle d\'un r
       const s = scene({ tresor: 3, tresorMinJoueur });
       if (raid > 0) pousser(s.monde, { type: 'pousser', org: 2, epingle: s.m }, raid); else exec(s.monde, { type: 'pousser', org: 2, epingle: s.m });
       assert.deepEqual(refus(s.monde), [], `raid ${raid}, donnée ${tresorMinJoueur}`);
-      assert.equal(s.monde.etatJ2.poussees.find(p => p.org === 2)?.reste, 3);
+      // (refondu à la décision 182 (a) et (d) : quatre cellules pour elle, 3 S d'un coup pour le raid ; forme d'avant : « reste, 3 » aux deux)
+      const p = s.monde.etatJ2.poussees.find(q => q.org === 2); assert.deepEqual([p?.reste, p?.n], raid > 0 ? [3, 0] : [0, 4]);
       return etat(s.monde);
     };
     assert.equal(joue(5), joue(undefined));
