@@ -42,7 +42,8 @@ const MUTATIONS = [
   ['H6', 'le flocon de plus dit plus de 6 s', VI, 'export const DUREE_DE_PLUS = 60;', 'export const DUREE_DE_PLUS = 90;', barre],
   ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0 || !vientDeTrouver', 'if (!vientDeTrouver', barre],
   ['H8', 'la couleur d\'alerte tue', HU, "attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');", "attribut(obCondition, 'data-alerte', '0');", barre],
-  ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur };', 'placeLigne: null };', barre],
+  // (motif refondu, T2b-4 : l'entrée du panneau porte aussi les signes ; forme d'avant : « placeLigne: null, suiviAzur }; »)
+  ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur, signes: null };', 'placeLigne: null, signes: null };', barre],
   ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.flocons & s.deplus) !== 0;', ';', barre],
   ['H11', 'une partie recommencée se souvient des flocons d\'avant', VI, 's.flocons = 0; s.vus = 0; s.deplus = 0;', 's.flocons = 0; s.deplus = 0;', barre],
   ['I1', 'le lambeau éteint dans tous les lieux', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', 'if (az !== null && org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n  if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', lambeau],

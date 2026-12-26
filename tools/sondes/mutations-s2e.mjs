@@ -53,7 +53,7 @@ const MUTATIONS = [
   ['U2', 'un reste gris passe pour Azur', RE, 'face.gris += estReste(vue, j) ? 1 : -1;', 'face.gris -= 1;', usures],
   ['U3', 'ta Morsure mord tes cellules', RE, 'if ((bras[j] & (1 << o)) !== 0) face.mord = true;', 'if (((bras[j] & (1 << o)) | (vue.porteeLame[j] & PL_BRAS)) !== 0) face.mord = true;', usures],
   ['U4', 'ce qui use Azur ne se dit pas « contre toi »', RE, 'contreMoi: face.moi', 'contreMoi: false', usures],
-  ['U5', 'une épingle « s\'use dans 0:00 »', TR, '${tics >= 10 ? ` dans ${duree(tics)}` : \'\'}', ' dans ${duree(tics)}', usures],
+  ['U5', 'une épingle « s\'use dans 0:00 »', TR, '${tics >= 10 ? ` dans ${temps(tics)}` : \'\'}', ' dans ${temps(tics)}', usures],   // (motifs de U5, F24 et F32 refondus, décision 206 b, 4 : `temps` dit la durée ; forme d'avant : « duree »)
   ['U6', 'une Route qui s\'use se dit « Ton Appel »', RE, 'use: dans === null ? null : suse(dans, type, mot)', 'use: dans === null ? null : suse(dans, undefined, mot)', usures],
   ['U7', 'à l\'étroit, le combat n\'a pas de mot plus court', RE, 'court: combat(dit, true), soi', 'court: combat(dit), soi', usures],
   ['U8', 'sous la lentille Solidité, une cellule d\'Azur est à toi', LE, 'tombeDans(nb[k], vue.proprio[i] === JOUEUR)', 'tombeDans(nb[k])', usures],
@@ -166,7 +166,7 @@ const MUTATIONS = [
   ['F21', 'la cause se pose sur la flèche du cœur en marche', RE, 'genre === \'reste\' || propre ? 1 : 2', 'genre === \'reste\' ? 1 : 2', captures],
   ['F22', 'la feuille ne dit pas quoi faire', HU, 'if (arret !== undefined) base.pourquoi', 'if (false) base.pourquoi', arret],
   ['F23', 'la page ne donne pas la cause à la feuille', PR, 'arrets: ressenti.modele.arrets, ', '', arret],
-  ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, '` ${duree(fin - tic)}`', '` ${duree(fin)}`', arret],
+  ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, '` ${temps(fin - tic)}`', '` ${temps(fin)}`', arret],
   ['F25', '« Mords-la » d\'un reste, qui est « le »', TR, 'arret.cause === \'usure\' && arret.reste ? ', 'false ? ', arret],
   ['F26', 'une Route attend « il »', TR, '${route ? \'elle\' : \'il\'} attend du sucre', 'il attend du sucre', arret],
   ['F27', 'le mot suit le dernier tic, pas la cause la plus fréquente', AR, '(cause !== null && !frequente(l, tic, cause))', 'false', [...arret, ...cede]],
@@ -174,7 +174,7 @@ const MUTATIONS = [
   ['F29', 'une cellule tenue de plus n\'est pas un progrès', AR, 'if (S.tete < l.record || tenues > l.tenues)', 'if (S.tete < l.record)', arret],
   ['F30', 'les causes d\'il y a plus de huit secondes comptent encore', AR, 'if (l.quand[k] > tic - ARRET_COMPTE) ', '', arret],
   ['F31', 'une plaie fermée garde son mot tant qu\'elle est la plus fréquente', AR, ' && !(d.cause === \'plaie\' && d.fin <= tic)', '', arret],
-  ['F32', 'une plaie « l\'arrête encore 0:00 »', TR, '${fin - tic >= 10 ? ` ${duree(fin - tic)}` : \'\'}', ' ${duree(fin - tic)}', arret],
+  ['F32', 'une plaie « l\'arrête encore 0:00 »', TR, '${fin - tic >= 10 ? ` ${temps(fin - tic)}` : \'\'}', ' ${temps(fin - tic)}', arret],
   ['F33', 'en lieu encombré, la cause se cache au lieu de chercher une rangée de plus', RE, '(genre === \'usure\' ? PLACES : PLACES - 2)', 'PLACES - 2', ['tests/captures-s2e.test.mjs']],
   // H : la règle dit elle-même qu'une plaie arrête une pointe (décision 185)
   ['H1', 'écrire la trame efface une plaie finie', CP, 'enPlaie(cicatrice[i + voisin[d & 7]], tic));', '(naissanceCicatrice(monde, 1, i + voisin[d & 7]) ? 0 : 1));', plaie],
