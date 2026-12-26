@@ -99,11 +99,11 @@ const TIRETS = [5, 4], PLEIN = [];
 
 /**
  * Crée l'écran du J2 dans `hud` (l'élément .hud de creerHud). `actions` : { commencer, continuer, rejouer, rejouerActe,
- * reprendre (le [Continuer] de la carte de titre, la sauvegarde), fantomeCarte(k), annulerFantomeCarte(), progression() } ; `coeurFixe` : la donnée du lieu (barre.js).
+ * reprendre (le [Continuer] de la carte de titre, la sauvegarde), fantomeCarte(k), annulerFantomeCarte(), progression() }.
  * Rend `{ disposer(l, h), image(m, vue, camera, etat, options), titre(t, o), fin(carte, o), finActe(carte), cacher(),
  * carteMontree() }`.
  */
-export function creerEcranJ2({ document = globalThis.document, hud, controle, actions = {}, coeurFixe = false }) {
+export function creerEcranJ2({ document = globalThis.document, hud, controle, actions = {} }) {
   const A = { commencer() {}, continuer() {}, rejouer() {}, rejouerActe() {}, reprendre() {}, fantomeCarte() {}, annulerFantomeCarte() {}, progression: () => 0, ...actions };
   const creer = (tag, classe, role, parent) => {
     const e = document.createElement(tag);
@@ -162,7 +162,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (S1-2c1, décision 161 a) là où la barre d'ordres existe, elle reprend ce bouton (barre.js) et n'en laisse rien à redessiner ici
   let armee = false, u1Coin = false, enBarre = false;
   const motLame = () => enBarre || signeMot(lame, u1Coin, armee ? SIGNES_BOUTONS.lameArmee : SIGNES_BOUTONS.lame, texteBouton('lame'));
-  const barreOrdres = creerBarre({ document, parent: hud, controle, placer: (e, r) => placer(e, r), boutons: { lame }, coeurFixe });
+  const barreOrdres = creerBarre({ document, parent: hud, controle, placer: (e, r) => placer(e, r), boutons: { lame } });
   // les décisions, dans la feuille du J1 (sa section Décision du J1 ne porte que [Lever] : elle est cachée au J2)
   const feuille = hud.querySelector('[data-role=feuille]'), decisionJ1 = hud.querySelector('[data-role=decision]');
   const decisions = creer('section', 'decision', 'decisions', feuille || hud);

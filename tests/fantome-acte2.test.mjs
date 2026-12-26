@@ -316,11 +316,12 @@ test('J3-96 (a), lot I4b : l\'effet sur l\'Humeur prévu par le fantôme du Trib
   assert.ok(effets.some(h => h !== 0), `un acte change l'Humeur (${effets})`);
 });
 
-// Décision 164 (g), tâche S1-2a3 : tant que son cœur a faim, là où sa marche de faim est ouverte, les pas ordonnés sont gratuits, un par pasFaim
-// (coeur.js) : l'aperçu dit 0 S et compte les pas restants de cette marche ; rassasié, ou dans un lieu où le cœur reste en place, le prix.
-test('164 g : l\'aperçu dit le prix de la règle : 0 S pour un cœur affamé, au rythme de sa marche ; 2 S par pas dès qu\'il n\'a plus faim, et partout où il reste en place (coeurFixe) ; égal à l\'exécution', () => {
+// Décision 164 (g), tâche S1-2a3 : tant que son cœur a faim, les pas ordonnés sont gratuits, un par pasFaim
+// (coeur.js) : l'aperçu dit 0 S et compte les pas restants de cette marche ; rassasié, le prix. (Refondu, décision 191 a :
+// là où le cœur reste en place, coeurFixe, gratuit aussi ; forme d'avant : ['affamé, coeurFixe', 1e9, 5, 1, 40, false], le prix)
+test('164 g : l\'aperçu dit le prix de la règle : 0 S pour un cœur affamé, au rythme de sa marche ; 2 S par pas dès qu\'il n\'a plus faim ; de même où il reste en place (coeurFixe) ; égal à l\'exécution', () => {
   const lecteur = creerLecteur();
-  for (const [nom, seuil, faim, fixe, tresor, gratuit] of [['affamé, sans trésor', 1e9, 3, 0, 0, true], ['affamé, 40 S', 1e9, 5, 0, 40, true], ['2 pouls de faim', 1e9, 2, 0, 40, false], ['jamais affamé', -1e9, 0, 0, 40, false], ['affamé, coeurFixe', 1e9, 5, 1, 40, false]]) {
+  for (const [nom, seuil, faim, fixe, tresor, gratuit] of [['affamé, sans trésor', 1e9, 3, 0, 0, true], ['affamé, 40 S', 1e9, 5, 0, 40, true], ['2 pouls de faim', 1e9, 2, 0, 40, false], ['jamais affamé', -1e9, 0, 0, 40, false], ['affamé, coeurFixe', 1e9, 5, 1, 40, true], ['nourri, coeurFixe', -1e9, 0, 1, 40, false]]) {
     const preparer = () => {
       const P = partie(), M = PARTIE.mondeDe(P), org = M.organismes[1], H = org.etat.coeurs[0];
       PARTIE.avancerPartie(P, 5); org.P.faimCoeur = seuil; org.P.prelevement[0] = 0; H.faim = faim; H.tresor[0] = tresor; if (fixe) M.etatJ2.lieu.coeurFixe = 1;

@@ -48,7 +48,8 @@ test('191 (a) : à Premier contact, le cœur du joueur ne fait aucun pas de lui-
 });
 
 test('191 (a) : dans tous les lieux où [Cœur] est ouvert, les pas ordonnés d\'un cœur affamé sont gratuits, ceux d\'un cœur nourri se paient ; ceux d\'Azur aussi', () => {
-  for (const nom of ['contact', 'lampe', 'dedale', 'carmin']) {
+  // (à Carmin, [Cœur] n'est pas ouvert : sa marche de faim y reste, comme au Dédale ; mesuré, docs/v2/s1/lot-t2b-1a.md)
+  for (const nom of ['contact', 'lampe', 'dedale']) {
     const L = lireLieu(nom); assert.ok([...L.notions, ...(L.aides ?? [])].includes('deplacerCoeur'), `${nom} : [Cœur] y est ouvert`);
     const m = mondeDe(creerPartie(L, { graine: 1 })), org = m.organismes[1], H = org.etat.coeurs[0];
     while (m.tic % (org.P.periodePouls | 0) === (org.P.periodePouls | 0) - 1) m.tic++;

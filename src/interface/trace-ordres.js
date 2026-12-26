@@ -11,6 +11,7 @@ import { cheminRelier } from './relier.js';
 import { insecable } from './textes/typographie.js';
 import { bulleJalonRefuse, BULLES } from './textes/ordres.js';
 import { bullePoussee } from './textes/ressenti.js';
+import { conseilCoeur } from './propositions.js';
 import { tronquer } from './garde.js';
 import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
@@ -33,7 +34,7 @@ function travail(sortie) {
       o: { echelle: 1, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
       disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
-      eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5 },
+      eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
     };
     TRAVAUX.set(sortie, t);
   }
@@ -99,7 +100,7 @@ function eclairer(t, vue, camera, nom, seul) {
   const E = t.eclairees, dizaine = Math.floor(vue.tic / 10), { W, H, N } = vue, p = t.p;
   if (E.nom !== nom || E.seul !== seul || E.dizaine !== dizaine || E.marques.length !== N) {
     if (E.marques.length !== N) { E.marques = new Uint8Array(N); E.bandes = new Int16Array(3 * N); E.bords = new Int16Array(16 * N); }   // la place du pire : rien ne s'alloue ensuite
-    E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul);
+    E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul); E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul) : null;
     const M = E.marques, B = E.bandes, S = E.bords;
     let b = 0, s = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y)) { const de = x; while (marquee(M, W, H, x, y)) x++; B[b++] = y; B[b++] = de; B[b++] = x; }
@@ -266,6 +267,13 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     const i = P[AA_CIBLE], x = i % W; centreDans(camera, x, (i - x) / W, p);
     o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
     poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
+  }
+  // (décision 191 a) le Cœur armé, ou sa feuille qui attend la destination : l'endroit où l'envoyer s'il a faim ; la bulle d'une visée passe devant la sienne
+  const Q = o.eclairees === null ? null : o.eclairees.conseil;
+  if (Q !== null) {
+    centreDans(camera, Q.x, Q.y, p);
+    o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
+    if (v === null) { poserBulle(t.bulle, t, BULLES.coeurConseil, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y; }
   }
   // (182 c) le prix du chemin de l'aperçu, au bout du chemin
   const A1 = PP_APERCU * PP_LARGEUR, T = vue.cheminsPoussee;

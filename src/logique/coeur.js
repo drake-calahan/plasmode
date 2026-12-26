@@ -1141,10 +1141,11 @@ function faimDuTic(monde, org, H) {
 }
 
 /**
- * (décision 164 g du J3) Les pas ordonnés du cœur H d'`org` sont-ils gratuits ? Le cœur du joueur, là où sa marche de faim est ouverte (pas de
- * `coeurFixe`), tant qu'il a faim : 3 pouls, la condition même de cette marche. Lue par avancerDeplacements et par l'aperçu (fantome.js). Pur.
+ * (décision 164 g du J3) Les pas ordonnés du cœur H d'`org` sont-ils gratuits ? Le cœur du joueur, tant qu'il a faim : 3 pouls, la condition même de la
+ * marche de faim, qu'il la fasse encore (Le dédale, Carmin) ou non (décision 191 a ; avant, là où il reste en place, `coeurFixe`, l'affamé payait aussi).
+ * Lue par avancerDeplacements et par l'aperçu (fantome.js). Pur.
  */
-export function pasGratuit(monde, org, H) { return org.id === 1 && !coeurFixe(monde, org) && faimDuTic(monde, org, H) >= 3; }
+export function pasGratuit(monde, org, H) { return org.id === 1 && faimDuTic(monde, org, H) >= 3; }
 
 /**
  * (décision 165 e du J3) Une rivale presse-t-elle le cœur de rang `h` d'`org` ? Sa ligne de merci le dit : comptée dès le premier pas de contact où elle

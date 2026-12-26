@@ -7,7 +7,7 @@
 //   (5) sous 2 S au trésor, le pas attend, et le déplacement reste actif jusqu'à la cible ;
 //   (6) l'événement coeurDeplace { cause: 'commande' } est publié ;
 //   (7) la migration de faim attend la fin du déplacement ; un cœur ne change jamais de corps ;
-//   (164 g, décision 164) là où la marche de faim du joueur est ouverte, tant que son cœur a faim (3 pouls : la condition de cette
+//   (164 g, décision 164 ; 191 a : dans tous les lieux, coeurFixe compris) tant que le cœur du joueur a faim (3 pouls : la condition de cette
 //       marche), les pas ordonnés sont gratuits, au rythme de cette marche (un pas par pasFaim) ; dès qu'il n'a plus faim, (3) et (4) reviennent ;
 //   (165 e, décision 165) affamé et pressé par une rivale (sa ligne de merci, dès le premier pas de contact sous sa pression, ou le sort qu'elle
 //       annonce), le même pas reste gratuit et va d'un par seconde ; pressé sans faim, il paie ; la pression finie, le rythme de la marche revient ;
@@ -16,7 +16,7 @@
 //   (9) le cœur de départ (org.etatJ2.coeurDepart, écart au rapport) et le déplacement entrent dans l'instantané.
 // Mutations qui doivent faire échouer l'essai : (a) prix rendu au stock (point 4) ; (b) pas fait sous 2 S (point 5) ;
 // (c) cible hors du corps acceptée (point 2) ; (d) deux pas par seconde (point 3) ; (164 g) l'affamé paie encore, ou marche à un pas par
-// seconde ; la faim lue avant son compte du tic ; la règle étendue aux rivales, ou aux lieux coeurFixe ; un pas ordonné et un pas de faim au même tic ;
+// seconde ; la faim lue avant son compte du tic ; la règle étendue aux rivales, ou refusée aux lieux coeurFixe ; un pas ordonné et un pas de faim au même tic ;
 // la faim lue à l'arrivée du pas, ou au rythme de pasFaim ; (165 e) les mutations P de tools/sondes/mutations-s2a3.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -290,9 +290,10 @@ test('164 g : arrivé par un pas gratuit, le cœur n\'en fait pas un second au m
   const [[vers, cause], ...reste] = pas(119); assert.deepEqual([reste.length, cause], [0, 'faim']); assert.notEqual(vers, c + 1);
 });
 
-test('164 g : ni une rivale ni un lieu où le cœur reste en place (coeurFixe, 155 c) : affamé, un pas ordonné y coûte 2 S, un par seconde ; ni le corps à jeun ni une rivale proche n\'arrêtent l\'ordre gratuit', () => {
+// (refondu, décision 191 a ; forme d'avant, sous coeurFixe : [PAYE, PAYE, ATTEND], « 5 S font deux pas »)
+test('164 g, 191 a : pas une rivale : affamé, un pas ordonné y coûte 2 S, un par seconde ; un lieu où le cœur reste en place (coeurFixe, 155 c), gratuit ; ni le corps à jeun ni une rivale proche n\'arrêtent l\'ordre gratuit', () => {
   const f = ordonne({ faim: 5, seuil: TOUJOURS }); f.monde.etatJ2.lieu.coeurFixe = 1;
-  assert.deepEqual([9, 19, 59].map(t => { f.monde.tic = t; return unPas(f); }), [PAYE, PAYE, ATTEND], 'coeurFixe : 5 S font deux pas');
+  assert.deepEqual([9, 19, 59].map(t => { f.monde.tic = t; return unPas(f); }), [ATTEND, ATTEND, GRATUIT], 'coeurFixe : au rythme de la marche');
   // (le même corps, tenu pour celui d'une rivale : la règle ne regarde que l'organisme 1)
   const { monde } = scene(), autre = creerCorps(monde, { nom: 'autre' }), L = monde.L; assert.equal(autre.id, 2);
   for (let x = 21; x < 28; x++) { monde.mur[13 * L + x] = 0; assert.ok(naitre(monde, autre, 13 * L + x, 1)); }
@@ -323,7 +324,7 @@ test('165 e : affamé et pressé, le pas ordonné reste gratuit et va d\'un par 
   for (const faim of [0, 2]) { const r = ordonne({ faim, tresor: 3 }); rivale(r.monde); presser(r.monde, {}); assert.deepEqual(aux(r, [9, 19]), [PAYE, ATTEND], `pressé, ${faim} pouls de faim : 2 S, puis il attend`); }
 });
 
-test('165 e : le sort annoncé contre lui presse aussi son cœur ; ni une autre annonce, ni un sort sur un autre, ni la pression sur un autre cœur ou celui d\'une rivale ; coeurFixe : il paie', () => {
+test('165 e : le sort annoncé contre lui presse aussi son cœur ; ni une autre annonce, ni un sort sur un autre, ni la pression sur un autre cœur ou celui d\'une rivale ; coeurFixe : il court aussi', () => {
   const pas = f => { const r = ordonne({ faim: 3, tresor: 0, seuil: TOUJOURS }), o = rivale(r.monde); f(r.monde, o); return aux(r, [9, 19]); }, COURT = [GRATUIT, GRATUIT], MARCHE = [ATTEND, ATTEND];
   assert.deepEqual(pas((m, o) => annoncer(m, o, {})), COURT, 'annoncé, la ligne de merci entre deux');
   // (décision 169 c ; contre-s1-2a3-b.md, n2') ni la ligne de télégraphe où il est écrit, ni la rivale qui le porte ne compte (mutations W2 et W3)
@@ -337,7 +338,7 @@ test('165 e : le sort annoncé contre lui presse aussi son cœur ; ni une autre 
   assert.deepEqual(pas(m => presser(m, { org: 2, attaquant: 3 })), MARCHE, 'le cœur d\'une rivale, pressé par une autre (mutation P7)');
   assert.deepEqual(pas(m => { presser(m, { org: 2, attaquant: 1 }); Object.assign(m.etatJ2.mercis[3], { org: 1, coeur: 0, attaquant: 2, compte: 1 }); }), COURT, 'la dernière ligne');
   const f = ordonne({ faim: 5, tresor: 3, seuil: TOUJOURS }); rivale(f.monde); presser(f.monde, {}); f.monde.etatJ2.lieu.coeurFixe = 1;
-  assert.deepEqual(aux(f, [9, 19]), [PAYE, ATTEND], 'coeurFixe');
+  assert.deepEqual(aux(f, [9, 19]), COURT, 'coeurFixe (refondu, décision 191 a ; forme d\'avant : [PAYE, ATTEND])');
 });
 
 test('165 e : dans un corps à deux cœurs, chacun a sa faim et sa pression : l\'affamé pressé court, l\'affamé marche, le pressé nourri paie', () => {

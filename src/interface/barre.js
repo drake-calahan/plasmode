@@ -64,9 +64,9 @@ function dessiner(document, parent, signe) {
  * ({ lame }) ; `placer(element, rect)` de l'appelant. Rend `{ disposer(d, barre), image(etat, cachee, libres, eclaire, propose) }` : `barre`, les places de
  * casesBarre (vide : pas de barre) ; `cachee` : sous la pioche, ou une feuille qui a pris la place de l'aide ; `libres` : les Appels libres (champ 10 ; sans
  * aucun, la case de la Lame dit « chez toi », décision 172 c) ; `eclaire` : la Lame armée éclaire une cellule d'une rivale (184 e) ; `propose` : la case qu'une
- * proposition fait battre, ou null. `coeurFixe` : le lieu tient le cœur en place, et l'aide de [Cœur] ne promet aucun pas gratuit (décision 189 a).
+ * proposition fait battre, ou null.
  */
-export function creerBarre({ document, parent, avant = null, controle, placer, boutons = {}, coeurFixe = false }) {
+export function creerBarre({ document, parent, avant = null, controle, placer, boutons = {} }) {
   const creer = (tag, classe, role, dans) => { const e = document.createElement(tag); if (classe) e.className = classe; if (role) e.setAttribute('data-role', role); if (dans) dans.appendChild(e); return e; };
   const montrer = (e, oui) => { if (e.hidden === oui) e.hidden = !oui; };
   const ecrire = (e, t) => { if (e.texteBarre !== t) { e.texteBarre = t; e.textContent = insecable(t); } };
@@ -134,7 +134,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
       if (f.lettres !== lettres) { f.lettres = lettres; f.b.tabIndex = lettres ? -1 : 0; attribut(f.b, 'aria-keyshortcuts', lettres ? f.c.lettre ?? '' : ''); }
     }
     // la ligne d'aide, à la hauteur de celle du carnet ; une feuille ou une question ouverte prend cette place
-    const a = cachee || etat.feuille || etat.question ? null : aideOrdre(etat, libres, eclaire, coeurFixe);
+    const a = cachee || etat.feuille || etat.question ? null : aideOrdre(etat, libres, eclaire);
     montrer(ligne, a !== null);
     if (a !== null) { ecrire(aide, a.texte); montrer(annuler, a.annuler); }
   }
