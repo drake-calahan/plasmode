@@ -17,6 +17,7 @@ import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selecti
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
+import { morceauRompu } from './route.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
@@ -45,6 +46,11 @@ export const DUREE_RESTE = 180;
 export const DUREE_GAIN = 300, DUREE_GRANDI = 120, PASSE = 10, PERTE_FLOCON = 2, BAISSE_GAIN = 3, POULS = 60;
 /** Au plus quatre croix et deux trous à la fois ; une ligne de carnet par cause de rupture en 30 s, et de faim en 60 s ; le liseré dès 15 s sans progrès. */
 export const RUPTURES_MAX = 4, TROUS_MAX = 2, SILENCE_RUPTURE = 300, SILENCE_FAIM = 600, SANS_PROGRES = 150;
+/**
+ * (Décision 190 e) « Rompu ici » ne se dit que d'une rupture qui sépare un morceau d'au moins cinq cellules vivantes. Sur trente parties (vivres, assaut, Le détour, graines 1
+ * à 10 ; tools/sondes/rompu-190.mjs), 115 des 181 ruptures en séparaient moins, 82 une seule : le corps passait de 55 à 54 cellules, et l'écran lui disait coupé ce qui n'existait pas.
+ */
+export const ROMPU_MIN = 5;
 /** « tombe dans N » : N au plus. */
 export const TOMBE_MAX = 3;
 /**
@@ -98,6 +104,7 @@ export function creerRessenti() {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
       if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
         ticRupture = t;
+        if (morceauRompu(vue, a2) < ROMPU_MIN) continue;   // (décision 190 e) une cellule du bord qui tombe ne coupe rien : ni croix, ni phrase, ni silence
         const souche = a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0, reste = souche > 0 && resteAutour(vue, a2);   // (décisions 163 g et 172 c)
         modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3, souche, reste), t0: t });
         if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3, souche, reste) }); }

@@ -78,14 +78,19 @@ function cheminDans(vue, dist, a, sortie, n) {
 }
 /** Dans `t.corps` : les cellules du joueur reliées à l'un de ses cœurs (coeur.js, composerCorps : un coin tenu par un autre ou un mur est fermé) ; rend leur nombre. */
 function corpsRelieDans(vue, t) {
-  const { W, H, proprio, coeurs } = vue, { vu, corps } = t;
+  const { W, proprio, coeurs } = vue, { vu, corps } = t;
   let n = 0;
   vu.fill(0);
   for (let r = 0; r < CO_LIGNES; r++) {
     const x = coeurs[r * CO_LARGEUR + CO_X], c = coeurs[r * CO_LARGEUR + CO_Y] * W + x;
     if (x >= 0 && proprio[c] === JOUEUR && vu[c] === 0) { vu[c] = 1; corps[n++] = c; }
   }
-  for (let q = 0; q < n; q++) {
+  return repandre(vue, t, 0, n);
+}
+// depuis les cellules de `t.corps` rangées de `q` à `n`, déjà marquées dans `t.vu` : celles du joueur qu'elles atteignent, à la suite ; rend leur fin
+function repandre(vue, t, q, n) {
+  const { W, H, proprio } = vue, { vu, corps } = t;
+  for (; q < n; q++) {
     const i = corps[q], x = i % W, y = (i - x) / W;
     for (let v = 0; v < 8; v++) {
       const nx = x + VX[v], ny = y + VY[v], j = ny * W + nx;
@@ -103,6 +108,21 @@ export function corpsRelie(vue) {
 }
 /** Les mêmes, marquées : un octet par cellule, 1 si elle est au joueur et reliée ; le tableau est repris, le lire tout de suite (arret.js, décision 183). */
 export function corpsMarque(vue) { const t = tamponsDe(vue.N); corpsRelieDans(vue, t); return t.vu; }
+/**
+ * (Décision 190 e) Où ton corps vient de se rompre : combien de cellules a le plus gros morceau, encore vivant et relié à aucun de tes cœurs, qui touche la cellule
+ * morte `c` (un des huit pas) ; 0 sans morceau.
+ */
+export function morceauRompu(vue, c) {
+  const { W, H, proprio } = vue, t = tamponsDe(vue.N), x = c % W, y = (c - x) / W;
+  let n = corpsRelieDans(vue, t), mieux = 0;
+  for (let v = 0; v < 8; v++) {
+    const nx = x + VX[v], ny = y + VY[v], j = ny * W + nx;
+    if (nx < 0 || ny < 0 || nx >= W || ny >= H || proprio[j] !== JOUEUR || t.vu[j] !== 0) continue;
+    const debut = n; t.vu[j] = 1; t.corps[n++] = j;
+    n = repandre(vue, t, debut, n); mieux = Math.max(mieux, n - debut);
+  }
+  return mieux;
+}
 /** Dans `dist` (Int32Array de N cases) : les distances à la cellule c (distancesA), INATTEIGNABLE sans chemin. */
 export function distancesVers(vue, c, dist) { const t = tamponsDe(vue.N); distancesA(vue, c, t); dist.set(t.dist); }
 export const INATTEIGNABLE = LOIN;

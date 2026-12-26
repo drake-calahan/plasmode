@@ -30,6 +30,9 @@ import { codeAzur } from './aides/gestes-s1.mjs';
 import { lireLieu } from './aides/s1.mjs';
 
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)], AZUR = [...segment(72, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
+// (refondu, décision 190 e) le bras rompu en (x, 52), le reste vivant jusqu'à (66, 52), qui n'a plus de cœur : « Rompu ici » ne se dit que d'une rupture qui sépare au
+// moins cinq cellules. Forme d'avant, à chaque essai qui s'en sert : le corps entier, la cellule dite morte encore à lui
+const rompuEn = x => ({ corps: CORPS.filter(([a, b]) => a !== x || b !== 52) });
 const EPINGLES = [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 30, y: 60, t0: 160 }];
 const L = 104;
 const placeLigneLibre = (...a) => H.placeLigneLibre(...a);
@@ -154,7 +157,7 @@ test('S1-03 : une croix et « Rompu ici : … » pendant 3 pouls pour chaque cau
   // (décision 163 g : l'usure au contact, sans rivale autour de la cellule morte ; forme d'avant : six causes)
   const attendus = { atrophie: 'capillaire trop fin', coupe: 'ta coupe', coupeEtrangere: 'coupe d\'une rivale', prelevement: 'scalpel', morsure: 'Morsure', coeur: 'ton cœur est mort', usure: 'usé au contact d\'une rivale' };
   for (const [nom, mots] of Object.entries(attendus)) {
-    const r = suite({ tic: 300 }, { tic: 301, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: CAUSES_RUPTURE[nom] }] });
+    const r = suite({ tic: 300 }, { tic: 301, ...rompuEn(60), evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: CAUSES_RUPTURE[nom] }] });
     const [c] = r.modele.ruptures;
     assert.deepEqual([c.x, c.y, c.texte], [60, 52, `Rompu ici : ${mots}`]);
     // (décision 155 h : « capillaire trop fin » dit aussi quoi faire ; ce que la ligne promet est joué à arrivee-155.test.mjs, l'Appel
@@ -169,12 +172,12 @@ test('S1-03 : une croix et « Rompu ici : … » pendant 3 pouls pour chaque cau
 test('S1-03 : des ruptures de même cause à moins de 30 s donnent chacune leur croix (4 au plus) et une seule ligne', () => {
   const r = creerRessenti(), lignes = [];
   for (let k = 0; k < 6; k++) {
-    r.trame(lire({ tic: 300 + 10 * k, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 56 + k, a3: 1 }] }));
+    r.trame(lire({ tic: 300 + 10 * k, ...rompuEn(56 + k), evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 56 + k, a3: 1 }] }));
     lignes.push(...r.annonces());
   }
   assert.equal(r.modele.ruptures.length, 4); assert.equal(lignes.length, 1);
   assert.deepEqual(r.modele.ruptures.map(c => c.x).sort(), [58, 59, 60, 61], 'les plus récentes');
-  r.trame(lire({ tic: 355, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 4 }] }));
+  r.trame(lire({ tic: 355, ...rompuEn(60), evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 4 }] }));
   assert.equal(r.annonces().length, 1, 'une autre cause a sa ligne');
 });
 
@@ -629,7 +632,7 @@ test('contre-s1-1d m3 (Y9 à Y12) : le relais, l\'épingle usée, la rupture et 
   const cas = {
     relais: org => [{ coeurs: deux }, { coeurs: [deux[1]], evenements: [{ type: 'coeurSuccede', a1: 0, a2: 52 * L + 45, a3: org }] }],
     usure: org => [{}, { epingles: [EPINGLES[0]], evenements: [{ type: 'epingleUsee', a1: 5, a2: org, a3: 40 * L + 40 }] }],
-    rupture: org => [{}, { evenements: [{ type: 'rupture', a1: org, a2: 52 * L + 60, a3: 1 }] }],
+    rupture: org => [{}, { ...rompuEn(60), evenements: [{ type: 'rupture', a1: org, a2: 52 * L + 60, a3: 1 }] }],
     separation: org => [{ corps, etrangers }, { corps, etrangers, evenements: [{ type: 'delie', a1: org, a2: 0, a3: loin.length }] }],
   };
   for (const [nom, trames] of Object.entries(cas)) for (const org of [1, 2, 3]) {
@@ -640,19 +643,19 @@ test('contre-s1-1d m3 (Y9 à Y12) : le relais, l\'épingle usée, la rupture et 
 
 test('contre-s1-1d m3 (Y4 à Y6) : une partie neuve, le tic recule : ni croix, ni marque, ni silence de la partie d\'avant', () => {
   const rompre = { type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 1 };
-  const r = suite({ tic: 300, evenements: [rompre, { type: 'marque', a1: 1, a2: 6, a3: 1 }] });
+  const r = suite({ tic: 300, ...rompuEn(60), evenements: [rompre, { type: 'marque', a1: 1, a2: 6, a3: 1 }] });
   assert.deepEqual([r.modele.ruptures.length, r.modele.marques.length, r.annonces().length], [1, 1, 1], 'témoin');
   r.trame(lire({ tic: 10 }));
   assert.deepEqual([r.modele.ruptures.length, r.modele.marques.length], [0, 0]);
   // la même cause, moins de 30 s après la ligne de l'autre partie : elle a sa ligne ici aussi
-  const s = suite({ tic: 300, evenements: [rompre] }); s.trame(lire({ tic: 290, evenements: [rompre] }));
+  const s = suite({ tic: 300, ...rompuEn(60), evenements: [rompre] }); s.trame(lire({ tic: 290, ...rompuEn(60), evenements: [rompre] }));
   assert.equal(s.annonces().length, 1); assert.equal(s.modele.ruptures.length, 1);
 });
 
 test('contre-s1-1d m3 (Y16) : la page dit au carnet ce que la trame lue vient de faire naître, au même tic, non celle d\'avant', () => {
   const r = creerRessenti(), dites = [], carnet = { annoncer: (a, t) => dites.push([a.texte, t]) };
   direRessenti(r, lire({ tic: 300 }), carnet, 30); assert.deepEqual(dites, []);
-  direRessenti(r, lire({ tic: 301, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 1 }] }), carnet, 30.1);
+  direRessenti(r, lire({ tic: 301, ...rompuEn(60), evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: 1 }] }), carnet, 30.1);
   assert.deepEqual(dites, [['Rompu ici : capillaire trop fin. Ce qui est au-delà n\'est plus relié à ton cœur. Pose un Appel dessus : ton corps le recoud.', 30.1]]);
   direRessenti(r, lire({ tic: 302 }), carnet, 30.2); assert.equal(dites.length, 1, 'une fois');
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /direRessenti\(ressenti, vue, carnet, temps\);/);

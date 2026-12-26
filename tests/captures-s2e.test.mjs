@@ -95,10 +95,11 @@ test('captures s2e : dans ses deux parties, ce que l\'Économie dit d\'un Entret
 });
 
 test('captures s2e : une rupture par l\'usure contre un reste gris le dit, sur la carte et au carnet ; contre une cellule vivante, « d\'Azur »', () => {
-  const lecteur = F.creerLecteur(), W = 104, CORPS = segment(48, 52, 66, 52), i = 52 * W + 66;
+  // (refondu, décision 190 e : la rupture sépare cinq cellules, sans quoi l'écran se tait ; forme d'avant : `corps` = CORPS.slice(0, -1), rien derrière la cellule morte)
+  const lecteur = F.creerLecteur(), W = 104, corps = [...segment(48, 52, 65, 52), ...segment(67, 51, 71, 51)], i = 52 * W + 66;
   const dit = gris => {
     const r = creerRessenti(); const cellules = segment(67, 52, 72, 52);
-    const v = lecteur.lire(trameEveil({ tic: 300, corps: CORPS.slice(0, -1), etrangers: cellules.map(([x, y]) => [x, y, AZUR]), j2: codeAzur(CORPS.length, cellules.length), evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.usure }] }));
+    const v = lecteur.lire(trameEveil({ tic: 300, corps, etrangers: cellules.map(([x, y]) => [x, y, AZUR]), j2: codeAzur(corps.length, cellules.length), evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.usure }] }));
     for (const [x, y] of cellules) if (gris) v.cellules[F.CE_LARGEUR * (y * v.W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
     r.trame(v); return [net(r.modele.ruptures[0].texte), net(r.annonces().find(a => /^rupture/.test(a.cle)).texte)];
   };

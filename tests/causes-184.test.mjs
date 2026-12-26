@@ -162,8 +162,10 @@ test('184 (c) : partie du cinquième joueur neuf, graine 21, 6:32 — le reste g
 });
 
 test('184 (c) : une rupture par l\'usure nomme elle aussi ce qui l\'a le plus usée', () => {
+  // (refondu, décision 190 e : la rupture sépare cinq cellules, sans quoi l'écran se tait ; forme d'avant : CORPS.slice(0, -1), rien derrière la cellule morte)
+  const corps = [...CORPS.filter(([x]) => x < 65), ...segment(66, 47, 66, 51)];
   const i = 52 * 104 + 66, dit = (gris, cellules = [[67, 51], [67, 52], [67, 53]]) => {
-    const v = F.creerLecteur().lire(trameEveil({ tic: 300, corps: CORPS.slice(0, -1), etrangers: cellules.map(([x, y]) => [x, y, AZUR]), j2: codeAzur(CORPS.length, 3), evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.usure }] }));
+    const v = F.creerLecteur().lire(trameEveil({ tic: 300, corps, etrangers: cellules.map(([x, y]) => [x, y, AZUR]), j2: codeAzur(corps.length, cellules.length), evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.usure }] }));
     for (const [x, y] of cellules.slice(0, gris)) v.cellules[F.CE_LARGEUR * (y * v.W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
     return net(modeleDe(v).ruptures[0].texte);
   };
