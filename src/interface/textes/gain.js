@@ -52,7 +52,7 @@ const LIGNES = [
   c => `${majuscule(nomFlocon(c.nom))} ${FL[c.etat]}`, () => 'Moins de restes au sol', c => (c.souche > 0 ? `Moins pris à ${nomSouche(c.souche)}` : 'Moins pris aux rivales'),
   c => (c.souche === 0 ? 'Usé au contact' : `Usé contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`), c => (c.souche > 0 ? `${nomSouche(c.souche)} t'a coupé` : 'Une rivale t\'a coupé'), () => 'Ta coupe',
   () => 'Des cellules maigrissent', () => 'Fragment coupé de toi', () => 'Branche rétractée', () => 'Le scalpel t\'a pris', () => 'Ton cœur s\'est déplacé', () => 'Cellules isolées mortes', c => EN[c.etat], () => 'Second cœur fondu',
-  () => 'La lampe t\'a brûlé', () => 'Carte exprimée', () => 'Le sel brûle tes cellules', () => 'Un de tes cœurs est mort',
+  () => 'Brûlé par la lampe', () => 'Carte exprimée', () => 'Le sel brûle tes cellules', () => 'Un de tes cœurs est mort',
 ];
 /**
  * La rangée sous le gain : ce qui pèse le plus dans sa chute, et sa part à lui, en S (« Flocon de départ vide : − 9 S ») ; ou, `c.hausse`, le flocon où un Appel du joueur l'a mené
@@ -78,7 +78,7 @@ const FEUILLE = [
   c => [`Des cellules maigrissent${surtout(c.lieu)}`, 'Mal nourries, elles brûlent leur matière.'], c => [`Un fragment coupé de ton cœur se vide${la(c.lieu)}`, RECOUDRE],
   () => ['Ta branche rétractée se vide', 'Elle te rend une part de sa matière et brûle le reste.'], c => [`Le scalpel t'a pris des cellules${la(c.lieu)}`, ''], () => ['Ton cœur s\'est déplacé', 'Chaque pas prend 2 S à son Trésor.'],
   () => ['Des cellules isolées sont mortes', 'Leur matière est tombée au sol.'], c => FEUILLE_ENTRETIEN[c.etat](c), () => ['Ton second cœur a fondu', 'Son Trésor n\'avait plus de place dans le premier : le reste a brûlé.'],
-  c => [`La lampe a brûlé tes cellules${la(c.lieu)}`, 'Tout ce qui pousse sous elle brûle, sauf les cœurs.'], () => ['Ta carte est exprimée', 'Son prix est pris à ton Trésor.'], () => ['Le sel brûle tes cellules', ''],
+  c => [`Tes cellules ont brûlé sous la lampe${la(c.lieu)}`, 'Tout ce qui pousse sous elle brûle, sauf les cœurs.'], () => ['Ta carte est exprimée', 'Son prix est pris à ton Trésor.'], () => ['Le sel brûle tes cellules', ''],
   () => ['Un de tes cœurs est mort', 'Son Trésor est tombé au sol.'],
 ];
 /** La même, en tête de la feuille : la phrase entière (`#` : la part, quand elle est dans la phrase), puis ce qu'elle veut dire ou quoi faire ('' : rien à ajouter). */

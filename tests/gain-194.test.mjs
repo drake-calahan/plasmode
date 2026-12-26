@@ -197,7 +197,7 @@ test('194 (b), 184 (c) : « contre un reste d\'Azur » quand il use plus de tes 
   const autour = { ...C, corps: goutte(52, 52, 40), etrangers: [[60, 52, AZUR]], j2: { ...codeAzur(40, 1), contact: (x, y) => (Math.hypot(x - 52, y - 52) > 3 ? 2 : 0) } };
   assert.equal(chute(pouls(autour), pouls({ ...autour, combat: 4 })).vu[0], 'Tes cellules s\'usent au contact d\'une rivale : 4 S de moins');
   // la maigreur : où le tissu a fondu
-  const v = chute(pouls(), pouls({ maigre: 5, corps: goutte(52, 52, 40).filter(([x]) => x < 54) })).vu[0]; assert.equal(v, 'Des cellules maigrissent, surtout vers la droite : 4 S de moins'); conforme(v);
+  const v = chute(pouls(), pouls({ maigre: 5, m: x => (x >= 54 ? 0.9 : 1) })).vu[0]; assert.equal(v, 'Des cellules maigrissent, surtout vers la droite : 4 S de moins'); conforme(v);
 });
 
 test('194 (c) : où des cellules maigrissent : ce que la faim ôte aux cellules reliées, tout au long du pouls ; ni une coupe, ni un morceau coupé, ni ce qui repousse n\'y change rien', () => {
