@@ -91,14 +91,15 @@ const MUTATIONS = [
   ['P4', 'elle s\'efface avant d\'être lue', PR, ' && !(k !== MORDRE && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)', '', propose],
   ['P5', 'un bout de corps d\'une cellule vaut un Relier', PR, 'depuis = part.filter(i => loin[i] >= ECART_COUPE);', 'depuis = part;', propose],
   // (P6 refaite au lot T2b-6, décision 209 : la ligne se tait ; forme d'avant : « [Tenir] se propose là où l'on tient déjà », 'if (deja) continue;' ôté)
-  ['P6', '[Tenir] se propose encore', PR, 'texte: null, cause: null }),', "texte: 'Ce bras s\\'amincit', cause: () => ({ x: 64, y: 52 }) }),", propose],
+  ['P6', '[Tenir] se propose encore', PR, "notion: 'tenir', texte: null, cause: null }),", "notion: 'tenir', texte: 'Ce bras s\\'amincit', cause: () => ({ x: 64, y: 52 }) }),", propose],
   ['P7', '[Cœur] se propose à un cœur déjà près de son flocon', PR, 'if (pas[M[r]] > LOIN_DU_FLOCON)', 'if (pas[M[r]] > 0)', propose],
   ['P8', 'elle s\'use pendant la pause', PR, '!occupe(etat) && etat.pause !== true)', '!occupe(etat))', propose],
   ['P9', 'la case de l\'ordre ne bat pas', BA, 'n === propose ? \'1\' : \'0\'', '\'0\'', propose],
   ['P10', 'ce qui a été dit dans un lieu s\'oublie au chargement', EN, '[lieu]: vues }))', 'oublie: vues }))', propose],
   ['P11', '[Mordre] part sans contact', CT, 'null : contactPres(vue, jusquici);', 'null : { x: jusquici.x, y: jusquici.y };', propose],
   ['P12', 'fermée à la croix, elle revient', PR, 'fermer() { if (montree >= 0) { finir(montree); montree = -1;', 'fermer() { if (montree >= 0) { montree = -1;', propose],
-  ['P13', '[D\'abord] se propose à qui l\'a déjà donné', PR, 'if (O[o + OR_DABORD] === 1) return null;', '', propose],
+  // (P13 refaite, lot T2b-6 : [D'abord] se tait. Forme d'avant : il se propose à qui l'a déjà donné, « if (O[o + OR_DABORD] === 1) return null; » ôté)
+  ['P13', '[D\'abord] se propose à qui l\'a déjà donné, comme à tout le monde', PR, "notion: 'priorite', texte: null, cause: null }),", "notion: 'priorite', texte: 'Tes bras', cause: () => ({ x: 30, y: 60 }) }),", propose],
   ['P14', '[Route] se propose pour un détour ordinaire', PR, 'etape.longueur >= ETAPE_MIN && etape.longueur > ALLONGE * droit', 'etape.longueur > 0', propose],
   ['P15', '[Relier] se propose alors qu\'un passage est déjà posé', PR, 'E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;', 'false) return null;', propose],
   ['P16', '[Cœur] se propose à un cœur qui marche déjà', PR, 'pas[r] = places[r] === undefined ? -Infinity : tic;', 'pas[r] = -Infinity;', propose],

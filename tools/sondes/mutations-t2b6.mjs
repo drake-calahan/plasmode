@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations du lot T2b-6 (décision 209 du cahier du J3, § 0.91 ; docs/v2/s1/lot-t2b-6.md), sur le modèle de mutations-t2b3b.mjs.
-// T : [Tenir] se tait, et sa ligne garde sa place. Relevé : docs/v2/s1/releves/t2b6-mutations.jsonl.
+// T : [Tenir] se tait, et sa ligne garde sa place ; D : [D'abord] aussi. Relevé : docs/v2/s1/releves/t2b6-mutations.jsonl.
 //
-// Usage : node tools/sondes/mutations-t2b6.mjs <copie> [--json] [--seules=T1,…]
+// Usage : node tools/sondes/mutations-t2b6.mjs <copie> [--json] [--seules=T1,D1…]
 //         node tools/sondes/mutations-t2b6.mjs <dépôt> --verifier [--json]
 //   <copie> : une copie jetable du dépôt ; le dépôt de la sonde lui-même est refusé (code 2). Code 1 si un motif manque ou se répète, ou si une mutation
 //   survit.
@@ -13,16 +13,20 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const PR = 'src/interface/propositions.js', TO = 'src/interface/textes/ordres.js', A1 = 'src/interface/textes/acte1.js';
 const conseils = ['tests/conseils-209.test.mjs'];
-const LIGNE = "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n";
+const LIGNE = "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n", DABORD = LIGNE.replaceAll('tenir', 'dabord').replace("notion: 'dabord'", "notion: 'priorite'");
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // T : [Tenir] se tait (209-1), et sa ligne garde sa place
-  ['T1', '[Tenir] se propose encore', PR, 'texte: null, cause: null }),', "texte: 'Ce bras', cause: () => ({ x: 64, y: 52 }) }),", conseils],
+  ['T1', '[Tenir] se propose encore', PR, "notion: 'tenir', texte: null, cause: null }),", "notion: 'tenir', texte: 'Ce bras', cause: () => ({ x: 64, y: 52 }) }),", conseils],
   ['T2', 'sa ligne ôtée, le masque gardé ment', PR, LIGNE, '', conseils],
   ['T3', 'une ligne muette fait tomber qui lit une trame', PR, 'const c = p.cause !== null && Array.isArray', 'const c = Array.isArray', conseils],
   ['T4', 'une ligne muette fait tomber la partie', PR, 'ouverte = PROPOSITIONS.map(p => p.cause !== null && Array.isArray', 'ouverte = PROPOSITIONS.map(p => Array.isArray', conseils],
   ['T5', 'son texte revient', TO, "  route: I('La Route est", "  tenir: I('Ce bras s\\'amincit : tiens-le'), route: I('La Route est", conseils],
   ['T6', 'la bulle de première fois ne dit plus comment rendre l\'Appel', A1, 'Ton corps tient cet endroit. Pour arrêter, lève l\\\'épingle.', 'Ton corps tient cet endroit.', conseils],
+  // D : [D'abord] se tait (209-1), et sa ligne garde sa place
+  ['D1', '[D\'abord] se propose encore', PR, "notion: 'priorite', texte: null, cause: null }),", "notion: 'priorite', texte: 'Tes bras', cause: () => ({ x: 30, y: 60 }) }),", conseils],
+  ['D2', 'sa ligne ôtée, un masque gardé perd son bit', PR, DABORD, '', conseils],
+  ['D3', 'son texte revient', TO, "  route: I('La Route est", "  dabord: I('Tes bras se partagent : dis lequel passe d\\'abord'), route: I('La Route est", conseils],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
@@ -34,7 +38,7 @@ for (const a of args.filter(x => x.startsWith('--'))) {
   else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
   else ok = false;
 }
-const usage = () => { console.error('usage : node tools/sondes/mutations-t2b6.mjs <copie> [--json] [--seules=T1,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+const usage = () => { console.error('usage : node tools/sondes/mutations-t2b6.mjs <copie> [--json] [--seules=T1,D1…] | <dépôt> --verifier [--json]'); process.exit(2); };
 if (!ok || !existsSync(join(pos[0], 'src'))) usage();
 const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
 if (!opts.verifier && R === MOI) { console.error('mutations-t2b6 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
