@@ -71,6 +71,12 @@ test('198 (c), avec la Poussée à chemin (182 a) : ton Trésor baisse parce que
   assert.deepEqual(dits([{ ...P, tresor: 15 }, { ...P, tresor: 6, paye: 9 }, { ...P, tresor: 4.5, paye: 1.5 }]), [0, 1, 1]);
 });
 
+// (banc de la réunion, joueur qui pousse : au Dédale 481, à 6479, son Trésor a pris 10 S et ta Poussée les a payés ; l'écran disait « rien n'y arrive ». Quatre fois sur 9 108 lectures du Trésor, 140 parties)
+test('198 (c) : ton Trésor reste au même point parce que ta Poussée boit ce qui y arrive : il « reste », jamais « rien n\'y arrive » ; au pouls d\'après, sans elle, la phrase revient', () => {
+  const sec = pouls({ phi: 0.4, tresor: 6 }), dit = l => jouer(l).map(d => [d.tresor, d.vu.some(t => t.startsWith('Rien n\'arrive'))]);
+  assert.deepEqual(dit([sec, sec]).at(-1), [4, true], 'le témoin'); assert.deepEqual(dit([sec, { ...sec, paye: 5 }, { ...sec, paye: 5 }]).slice(1), [[3, false], [4, true]]);
+});
+
 test('198 (c) : dans une vraie partie du Détour où le joueur pousse souvent, le livre du monde confirme chaque « Ton Trésor a payé ta Poussée. », et tout ce que la feuille dit à côté', async () => {
   const { juger } = await import('../tools/sondes/juger-194.mjs'), J = await juger('detour', 241, { fin: 3000, pousser: true });
   assert.ok(J.poussees >= 2, `${J.poussees} dites`); assert.deepEqual([J.pousseesJustes, J.pousseesTues, J.contraires], [J.poussees, 0, 0]); assert.equal(J.etatsJustes, J.etats); assert.equal(J.tresorsJustes, J.tresors); assert.deepEqual(J.ecarts, []);
