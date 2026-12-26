@@ -1,16 +1,44 @@
 name: Vérification
+# Les branches essais/** et batteries/** (essais et batteries du J3, jamais fusionnées ; lot K1, partie 5 § 7) ne se
+# vérifient pas : elles partent de la tête de j3, vérifiée à sa propre poussée. Les étiquettes restent vérifiées.
 on:
   push:
+    branches-ignore: ['essais/**', 'batteries/**']
+    tags: ['**']
   pull_request:
 permissions:
   contents: read
+  actions: write
 jobs:
+  # la suite entière prenait 55 minutes sur une machine (réunion de T2a) : quatre machines s'en partagent les fichiers
   verifier:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [1, 2, 3, 4]
     steps:
+      # tout l'historique : J3-111 (tools/verif-j3.mjs --taches, tests/verif-j3.test.mjs) lit git log depuis b63cc08 ;
+      # un clone à un seul commit faisait échouer l'essai « J3-111 : l'historique se lit par git log » (run 48762577538)
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm run verifier
-      - run: npm run construire
+      - if: matrix.partie == 1
+        run: npm run verifier
+      - if: matrix.partie == 1
+        run: npm run construire
+      - run: node --test --test-shard=${{ matrix.partie }}/4 "tests/**/*.test.mjs"
+  # La branche v2 se regarde en ligne sous /v2/ : le site est publié depuis main, on lui demande de se republier.
+  apercu:
+    needs: verifier
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v2'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publication.yml --ref main

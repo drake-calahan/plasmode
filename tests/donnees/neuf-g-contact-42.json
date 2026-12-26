@@ -1,0 +1,42 @@
+{
+ "source": "docs/v2/s1/neuf-s1-1-g.md, partie 42 jusqu'à 7:00 ; ordres relus dans son relevé",
+ "regle": "86a410d9",
+ "lieu": "contact",
+ "graine": 42,
+ "fin": 1811,
+ "ordres": [
+  [11,{"type":"appeler","ordre":"route","jalons":[[48,59],[79,57]]}],
+  [731,{"type":"appeler","x":68,"y":39,"typeAppel":"etendue"}],
+  [881,{"type":"prioriser","epingle":1}],
+  [1061,{"type":"appeler","ordre":"route","jalons":[[72,61],[81,57]]}],
+  [1111,{"type":"prioriser","epingle":3}],
+  [1201,{"type":"rappeler","epingle":1}],
+  [1201,{"type":"rappeler","epingle":2}],
+  [1281,{"type":"appeler","x":68,"y":77,"typeAppel":"gisement"}],
+  [1341,{"type":"pousser","epingle":4}],
+  [1421,{"type":"appeler","x":31,"y":40,"typeAppel":"etendue"}],
+  [1541,{"type":"deplacerCoeur","coeur":0,"x":49,"y":59}],
+  [1651,{"type":"mordre","cible":2,"x":82,"y":57}]
+ ],
+ "azur": [
+  [2,{"type":"appeler","x":68,"y":39,"typeAppel":"etendue"}],
+  [12,{"type":"appeler","x":48,"y":59,"typeAppel":"etendue"}],
+  [1022,{"annonce":0,"genre":6,"x":66,"y":56,"cible":1,"tEffet":1082,"x1":62,"y1":54,"acte":0}],
+  [1082,{"echue":0}],
+  [1082,{"type":"couper","x0":66,"y0":56,"x1":62,"y1":54,"cible":1}],
+  [1262,{"type":"appeler","x":67,"y":57,"typeAppel":"etendue"}],
+  [1292,{"type":"appeler","x":66,"y":59,"typeAppel":"etendue"}],
+  [1392,{"type":"appeler","x":65,"y":60,"typeAppel":"etendue"}],
+  [1422,{"type":"appeler","x":64,"y":59,"typeAppel":"etendue"}],
+  [1462,{"annonce":0,"genre":6,"x":76,"y":60,"cible":1,"tEffet":1522,"x1":74,"y1":64,"acte":0}],
+  [1522,{"echue":0}],
+  [1522,{"dit":{"type":"refus","commande":"couper","org":2,"raison":"hors territoire","code":11,"epingle":0}}],
+  [1522,{"dit":{"type":"annonceTombee","org":2,"x":76,"y":60,"genre":6}}],
+  [1582,{"type":"appeler","x":63,"y":58,"typeAppel":"etendue"}],
+  [1712,{"annonce":0,"genre":6,"x":81,"y":57,"cible":1,"tEffet":1772,"x1":77,"y1":57,"acte":0}],
+  [1742,{"type":"appeler","x":62,"y":57,"typeAppel":"etendue"}],
+  [1772,{"echue":0}],
+  [1772,{"type":"couper","x0":81,"y0":57,"x1":77,"y1":57,"cible":1}]
+ ],
+ "empreintes": "cvn3t3 cvn3t3 cvn3t3 cvn3t3 1mnq547 kpjmp7 kpjmp7 1ujgo5q 6t4qat 12g90o5 1066s32 xmy6eh y5sryx 1kv3qg8 tp27qd x4upss ghd131 183kfmk d4gjiv h87a2k 7das92 1r3r59d pqcn50 pqcn50 bzpbip 1gmojcb 1eju3nq 1qaja1c 1ta15xa qqaika drbo1f 9dhc7t 6mmrz0 14qs05l 4cd6c7 4cd6c7 bvywbd bvywbd 1ik98re 1tedner tpoepp tpoepp 173zk93 inbzok ddwfia 10leexu 13o5lt7 14e4ax6 jf6m1j 1qsff28 1llby8r 1hzrl4p 1vnxw6p 1vnxw6p 11ti0i8 h9tbzv 76ofeq of2m80 1w6nw7g shf9fi kar7ps 1si5mbe lpusmr 1hul427 1hul427 u2urnk 1mpq8gi n3xd8v 1c6m8a9 6eyue0 2t410k 19iacio ojkgri 1u0w3gp 1uegfh3 vn2sa4 1hrt1vt ag0qkv 125y5ux 1w2uidu 1rdftnw 1rdftnw 1xnp2ds lxhz79 ou6f4k ndwk99 1pn4l0m 18u7m9f 10kgg18 no7cfu enn09d hhojr6 1u5fyq2 14dah0f 14dah0f 1whxyic q6bslu 5wd3ud ol4ipk 1jb29am 1nvg7 1nvg7 1f75slh 186u2lc 1t89d4v 1t89d4v if4nwf if4nwf 1mgfw4x ukfbp5 yt48wn dw0rjc dw0rjc yigxp9 1w1qkf5 vm77f9 17mjy02 1kcjpfk ge6bri 1vn566a 1r9rwxx 1lfr9fn 1kj08cw l2iq9 14t3fnh xmeg6l 8ae4uh vjg89d 1atb2io 105b8lp uodu0p uodu0p g5pd4t g5pd4t 1uc98uk tjf27o 11hibsy 1s6pec4 1ue9vll 1jg6ju7 8f9yoi 1xag4hp 1dlyaiz 1d7pafc y2gng2 75xiuw 1imgn78 1imgn78 wgfyof fobxye 1cjxfbb hcke5r 13f2an6 1byl4ay 107g9he 107g9he 9k3fs9 1fgq2ha 3hd8fc 3hd8fc jvnkb0 1dy4xft 1dy4xft ra7dke yx0d9a 1bpie1t 1ljm99g 12zgxk7 1hbirga 1gvqhhi 1pq7xhq 1hg7cat uxb2qx 11obdwi sae8bc 1qswmd5 1qswmd5 1s9173r 1iah2z5 1bbpsj4 9dl5q9"
+}

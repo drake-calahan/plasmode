@@ -1,0 +1,69 @@
+{
+ "scene": "merci",
+ "lieu": "contact",
+ "graine": 1,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "merci-01-merci.png",
+   "quoi": "Azur à merci par le siège, annoncée, et la feuille Dévorer / Épargner ouverte seule",
+   "tic": 3131,
+   "texte": "+ 11 S par pouls Revenu + 31 · Entretien − 20 Pertes ± 0 · Échanges ± 0 Trésor 15 / 15 S Appels libres : 2 Trésor plein : dépense-le (Poussée) Cœur repu OBJECTIF Mets Azur à ta merci, puis choisis Elle est sans flocon : 6 s de suite (6/6) ou tue toutes ses cellules (reste 78, dont 66 visibles) Temps restant 4:46 À 0:00, le lieu est perdu. ◎ Lentille ▶ Jouer ◷ × 0 ⊕ Zoom ⊖ Zoom Azur est à ta merci · 0:18 Temps arrêté : choisis Azur : 66 cellules vues · Trésor 15 S · Humeur − 10 Dévorer Toute Azur meurt et nourrit le sol. Le laborantin qui t'observe le saura : Vigilance + 4, il interviendra plus tôt. Épargner Son Humeur passe de − 10 à + 3 : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra. À TA MERCI Azur à ta merci, encore 0:18 Choisis Dévorer ou Épargner avant la fin. ♥ Pouls ⟋ Lame Refus : hors du territoire",
+   "menace": "À TA MERCI Azur à ta merci, encore 0:18 Choisis Dévorer ou Épargner avant la fin.",
+   "epingles": [
+    {
+     "numero": 10,
+     "x": 91,
+     "y": 57,
+     "type": "etendue",
+     "age": 251,
+     "cible": {
+      "genre": "tache",
+      "numero": 3,
+      "classe": "moyenne",
+      "distance": null
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": 140
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": "traiter",
+   "carte": null
+  },
+  {
+   "fichier": "merci-02-carte-de-fin.png",
+   "quoi": "la carte de fin",
+   "tic": 3180,
+   "texte": "+ 11 S par pouls Revenu + 34 · Entretien − 20 Pertes − 2 · Échanges − 1 Trésor 15 / 15 S Appels libres : 2 Trésor plein : dépense-le (Poussée) Cœur repu OBJECTIF Mets Azur à ta merci, puis choisis Elle est sans flocon : 6 s de suite (0/6) ou tue toutes ses cellules (reste 0, dont 0 visible) Temps restant 4:42 À 0:00, le lieu est perdu. ◎ Lentille ❚❚ Pause ◷ × 1 ⊕ Zoom ⊖ Zoom Elle a tout pris de la bleue. ♥ Pouls ⟋ Lame Objectif tenu Acte I · Jour 3 · Premier contact Durée 5:18 Pic de cellules : 232 Tu as dévoré Azur. Exploration + 1 : gisement trouvé en explorant Réseau + 1 : cœur remplaçable Prédation + 1 : Azur dévorée Sobriété + 1 : gagné sans Trancher Profil : Réseau 16 % · Prédation 32 % · Alliance 0 % · Exploration 32 % · Sobriété 21 % · Apprentissage 0 % ContinuerRejouer",
+   "menace": "",
+   "epingles": [
+    {
+     "numero": 10,
+     "x": 91,
+     "y": 57,
+     "type": "etendue",
+     "age": 300,
+     "cible": {
+      "genre": "tache",
+      "numero": 3,
+      "classe": "moyenne",
+      "distance": 16.8
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": 90
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": null,
+   "carte": "fin"
+  }
+ ],
+ "erreurs": []
+}

@@ -1,0 +1,93 @@
+// PLASMODE v2 — la branche morte sous le doigt (lot T2b-1b, point 5 ; décisions 190 et 191 c du cahier du J3) : le bras de ton corps qui porte la cellule
+// touchée et ne mène à rien, lu dans la trame. Rétracter le prend tout entier (`rendre { x, y }`, src/logique/branche.js, dont l'en-tête dit la règle : ce qui
+// sert, la remontée vers le cœur, la fourche) ; un essai compare les deux, cellule par cellule (tests/branche-t2b1b.test.mjs). Des fonctions pures de la vue :
+// ni dessin, ni geste, ni lecture du monde. Ses tableaux de travail sont repris d'un appel à l'autre ; à l'appel, pas à l'image.
+import { JOUEUR, VIDE, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, GI_RESTE, GI_LARGEUR, OR_ORDRE, OR_X1, OR_LARGEUR, PP_EPINGLE, PP_N, PP_FAITES, PP_PREMIER, PAS_X, PAS_Y } from './lecteur-trame.js';
+import { gisementDe } from './vue-ecran.js';
+import { cheminRelier } from './relier.js';
+import { distancesVers, INATTEIGNABLE } from './route.js';
+import { teteAppel } from './passage-appel.js';
+
+/** La plus petite branche qui se rentre, en cellules (src/logique/branche.js). */
+export const BRANCHE_MIN = 5;
+
+let tampons = null;
+function tamponsDe(N) {
+  if (tampons === null || tampons.pas.length !== N) tampons = { pas: new Int32Array(N), file: new Int32Array(N), utile: new Uint8Array(N), boule: new Uint8Array(N), vu: new Uint8Array(N), dist: new Int32Array(N) };
+  return tampons;
+}
+// la voisine du joueur par le pas d, ou −1 (hors de la maille, à un autre, ou un coin fermé par un mur ou un autre organisme)
+function voisine(vue, i, d) {
+  const { W, H, proprio } = vue, x = i % W, y = (i - x) / W, nx = x + PAS_X[d], ny = y + PAS_Y[d];
+  if (nx < 0 || ny < 0 || nx >= W || ny >= H || proprio[ny * W + nx] !== JOUEUR) return -1;
+  return d >= 4 && (proprio[y * W + nx] > JOUEUR || proprio[ny * W + x] > JOUEUR) ? -1 : ny * W + nx;
+}
+// le corps vu des cœurs, hors de la boule, marqué dans `vu` ; `pas`, s'il est donné, la distance en pas
+function parcourir(vue, coeurs, t, pas) {
+  const { file, vu, boule } = t;
+  let n = 0;
+  vu.fill(0);
+  for (const c of coeurs) if (boule[c] === 0 && vu[c] === 0) { vu[c] = 1; if (pas !== null) pas[c] = 0; file[n++] = c; }
+  for (let q = 0; q < n; q++) for (let d = 0; d < 8; d++) {
+    const i = file[q], j = voisine(vue, i, d);
+    if (j < 0 || vu[j] !== 0 || boule[j] !== 0) continue;
+    vu[j] = 1; if (pas !== null) pas[j] = pas[i] + 1; file[n++] = j;
+  }
+}
+// ce qui sert, dans `utile` : un flocon où il reste à manger, la cellule reliée la plus proche d'une épingle en chemin, le bout du bras qui sert un Appel (199 b), le
+// passage d'un Relier et ses deux bouts, la cellule d'où ta Poussée continue (un cœur se garde tout seul : le parcours part de chacun)
+const TETE = { x: 0, y: 0 };
+function noterUtiles(vue, t) {
+  const { W, N, proprio } = vue, { utile, pas, dist } = t, points = [], P = vue.cheminsPoussee;
+  utile.fill(0);
+  for (let i = 0; i < N; i++) if (proprio[i] === JOUEUR) { const g = gisementDe(vue, i); if (g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0) utile[i] = 1; }
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const b = r * EP_LARGEUR, o = r * OR_LARGEUR;
+    if (vue.epingles[b + EP_NUMERO] === VIDE) continue;
+    if (P[PP_EPINGLE] === vue.epingles[b + EP_NUMERO] && P[PP_FAITES] < P[PP_N]) points.push(P[PP_PREMIER + P[PP_FAITES]]);
+    points.push(vue.epingles[b + EP_Y] * W + vue.epingles[b + EP_X]);
+    if (teteAppel(vue, r, TETE) && pas[TETE.y * W + TETE.x] >= 0) utile[TETE.y * W + TETE.x] = 1;
+    if (vue.ordres === undefined || vue.ordres[o + OR_ORDRE] !== TYPES_EPINGLE.relier) continue;
+    points.push(vue.ordres[o + OR_X1 + 3] * W + vue.ordres[o + OR_X1 + 2]);
+    for (const i of cheminRelier(vue, r)) if (proprio[i] === JOUEUR) utile[i] = 1;
+  }
+  for (const c of points) {
+    let m = -1, dm = INATTEIGNABLE;
+    distancesVers(vue, c, dist);
+    for (let i = 0; i < N; i++) if (proprio[i] === JOUEUR && pas[i] >= 0 && dist[i] < dm) { dm = dist[i]; m = i; }
+    if (m >= 0) utile[m] = 1;
+  }
+}
+
+// la cellule i touche-t-elle encore une cellule reliée hors de la coupe ? (non : elle part avec l'aval)
+function tient(vue, vu, i) { for (let d = 0; d < 8; d++) { const j = voisine(vue, i, d); if (j >= 0 && vu[j] === 1) return true; } return false; }
+
+/** Les cellules (leurs indices, dans l'ordre) de la branche morte qui porte la cellule (x, y) de ton corps ; null si elle sert, si elle n'est pas à toi ou reliée à un de tes cœurs. */
+export function brancheMorte(vue, x, y) {
+  const { W, H, N, proprio } = vue, c = y * W + x;
+  if (!(x >= 0 && y >= 0 && x < W && y < H) || proprio[c] !== JOUEUR) return null;
+  const t = tamponsDe(N), { pas, utile, boule, vu } = t, coeurs = [];
+  for (let r = 0; r < CO_LIGNES; r++) { const b = r * CO_LARGEUR, i = vue.coeurs[b + CO_Y] * W + vue.coeurs[b + CO_X]; if (vue.coeurs[b + CO_X] >= 0 && proprio[i] === JOUEUR) coeurs.push(i); }
+  pas.fill(-1); boule.fill(0);
+  parcourir(vue, coeurs, t, pas);
+  if (pas[c] <= 0) return null;
+  noterUtiles(vue, t);
+  let mieux = null;
+  for (let p = c; pas[p] > 0;) {
+    boule.fill(0); boule[p] = 1;
+    for (let d = 0; d < 8; d++) { const j = voisine(vue, p, d); if (j >= 0) boule[j] = 1; }
+    if (coeurs.some(h => boule[h] === 1)) break;
+    parcourir(vue, coeurs, t, null);
+    if (vu[c] === 0 && (boule[c] === 0 || !tient(vue, vu, c))) {
+      const aval = [];
+      let sert = false;
+      for (let i = 0; i < N; i++) if (pas[i] >= 0 && vu[i] === 0) { if (utile[i] === 1) sert = true; if (boule[i] === 0 || !tient(vue, vu, i)) aval.push(i); }
+      if (sert) break;
+      if (aval.length > (mieux === null ? 0 : mieux.length)) mieux = aval;
+    }
+    let s = -1;
+    for (let d = 0; d < 8; d++) { const j = voisine(vue, p, d); if (j >= 0 && pas[j] === pas[p] - 1 && (s < 0 || j < s)) s = j; }
+    p = s;
+  }
+  return mieux !== null && mieux.length >= BRANCHE_MIN ? mieux : null;
+}

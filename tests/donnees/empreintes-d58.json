@@ -1,0 +1,9 @@
+{
+ "decision": "décision 58 du J3 (voie a) : la clé plafondActeI sort de org.P ; l'empreinte complète la hache, la partie jouée ne change pas",
+ "preuve": "node tools/plafond-empreintes.mjs --lignes <racine> J2-32:eveil:expert:4 J2-38:contact:scripte:3 J2-38:lampe:scripte:4, sur la copie d'avant (c7fe816) et d'après : l'empreinte sans la clé d'avant égale l'empreinte complète d'après ; l'empreinte sans org.P est la même des deux côtés",
+ "lignes": [
+  { "critere": "J2-32", "lieu": "eveil", "variante": "expert", "graine": 4, "ancienne": 938309908, "nouvelle": 279146790 },
+  { "critere": "J2-38", "lieu": "contact", "variante": "scripte", "graine": 3, "ancienne": 3809830970, "nouvelle": 4237501160 },
+  { "critere": "J2-38", "lieu": "lampe", "variante": "scripte", "graine": 4, "ancienne": 533257532, "nouvelle": 2918488220 }
+ ]
+}

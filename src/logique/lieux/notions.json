@@ -1,0 +1,34 @@
+{ "lieux": [
+  { "nom": "eveil", "neuves": ["appel", "priorite"], "aides": [],
+    "necessite": { "appel": "Fin datée à 8:00 ; les données du lieu tiennent le corps sans commande sous 3 flocons avant 10 min",
+      "priorite": "Deux Appels avancent ensemble et le plus proche arrive le premier ; pour tenir d'abord le plus loin, seul « d'abord » le sert avant l'autre" },
+    "criteres": { "appel": ["J1-02", "J2-33"], "priorite": ["S1-08"] },
+    "regles": { "appel": "fin", "priorite": "service" } },
+  { "nom": "detour", "neuves": ["cran", "poussee", "route"], "aides": ["rendre", "relier"],
+    "necessite": {
+      "route": "La roche est entre le départ et le flocon du but : un Appel la contourne par le plus court. Pour choisir le côté, ou passer par un flocon en chemin, avec un seul jeton, seule une Route le peut" },
+    "criteres": { "route": ["S1-20"] },
+    "regles": { "cran": "observateur", "poussee": "acte", "route": "murs.rectangles" } },
+  { "nom": "contact", "neuves": ["coupe", "morsure", "traiter"], "aides": ["tenir", "deplacerCoeur"],
+    "necessite": {
+      "coupe": "Le cœur d'Azur est derrière un mur dont la seule brèche porte son pont principal. La coupe l'ouvre en 2 coups ; la Morsure seule n'y perce presque jamais avant la fin datée",
+      "morsure": "Une voisine du cœur d'Azur tient 1,25 en systole : sans Morsure, la mettre à merci demande φ ≥ 5,6 ; avec elle, φ 1 suffit (pression 1,33)",
+      "traiter": "Seul Dévorer ôte d'un coup toutes les cellules d'Azur ; seul Épargner porte son Humeur à +3, Troc et Tribut étant fermés" },
+    "criteres": { "coupe": ["J2-33", "J2-41"], "morsure": ["J2-41"], "traiter": ["J2-33", "J2-41"] },
+    "regles": { "coupe": "murs.anneaux", "morsure": "rivales", "traiter": "actes" } },
+  { "nom": "lampe", "neuves": ["curiosite"], "aides": ["garde"],
+    "necessite": {
+      "curiosite": "Au cran 1, tes cellules en quête trouvent le garde-manger sans odeur (F6) à 16 cellules ; il faut l'avoir touché pour gagner. Au cran 0, il ne se révèle jamais" },
+    "criteres": { "curiosite": ["J2-33", "J2-41"] },
+    "regles": { "curiosite": "revelerParExploratrices" } },
+  { "nom": "carmin", "neuves": ["retenue", "citerne"], "aides": ["exprimer", "ambition"],
+    "necessite": {
+      "retenue": "Piller, cran de départ : un Delta de 6 cellules tue une colonie en moins de 3 min",
+      "citerne": "Hors Citerne, le P perd 10 % par pouls, et 5 % dans une Citerne. En Récolter, les 2 colonies rendent 8 P par pouls : sans Citerne, le stock tend vers 80 P, sous les 100 P de la métrique" },
+    "criteres": { "retenue": ["J3-71", "J3-58"], "citerne": ["J3-71", "J3-58"] },
+    "regles": { "retenue": "objectif.colonies", "citerne": "objectif.quantite" } },
+  { "nom": "dedale", "neuves": ["deplacerCoeur"], "aides": [],
+    "necessite": {
+      "deplacerCoeur": "La faim seule met 15 min ; couper refuse la cellule du cœur. Seul compte le cœur de départ : sa mort perd le lieu, même si un relais devient coeurs[0]. Un cœur provisoire ne compte jamais" },
+    "criteres": { "deplacerCoeur": ["J3-73", "J3-58"] },
+    "regles": { "deplacerCoeur": "murs.anneaux" } } ] }

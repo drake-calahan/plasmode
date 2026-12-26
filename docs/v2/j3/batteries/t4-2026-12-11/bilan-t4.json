@@ -1,0 +1,1214 @@
+{
+ "a": {
+  "S0": {
+   "parties": 100,
+   "victoires": 90,
+   "avant6000": 84,
+   "dix": "10/10",
+   "dixDetail": [
+    [
+     1,
+     4020
+    ],
+    [
+     2,
+     3240
+    ],
+    [
+     3,
+     2940
+    ],
+    [
+     4,
+     3060
+    ],
+    [
+     5,
+     3420
+    ],
+    [
+     6,
+     3120
+    ],
+    [
+     7,
+     3240
+    ],
+    [
+     8,
+     2940
+    ],
+    [
+     9,
+     4620
+    ],
+    [
+     10,
+     2940
+    ]
+   ],
+   "pasAvant6000": [
+    [
+     13,
+     "plusDeCellule 4472"
+    ],
+    [
+     15,
+     "finDatee 7199"
+    ],
+    [
+     17,
+     "finDatee 7199"
+    ],
+    [
+     24,
+     "finDatee 7199"
+    ],
+    [
+     29,
+     "plusDeCoeur 5752"
+    ],
+    [
+     34,
+     "plusDeCoeur 2421"
+    ],
+    [
+     37,
+     6340
+    ],
+    [
+     55,
+     "finDatee 7199"
+    ],
+    [
+     62,
+     "finDatee 7199"
+    ],
+    [
+     65,
+     6570
+    ],
+    [
+     68,
+     "finDatee 7199"
+    ],
+    [
+     83,
+     "finDatee 7199"
+    ],
+    [
+     86,
+     6180
+    ],
+    [
+     88,
+     7160
+    ],
+    [
+     91,
+     6180
+    ],
+    [
+     96,
+     6470
+    ]
+   ],
+   "campagnes": {
+    "1": "gagne 6380",
+    "2": "gagne 3060",
+    "3": "gagne 3420",
+    "4": "finDatee 7199",
+    "5": "gagne 3000",
+    "6": "gagne 2940",
+    "7": "gagne 3360",
+    "8": "gagne 3360",
+    "9": "finDatee 7199",
+    "10": "finDatee 7199"
+   }
+  },
+  "S1": {
+   "parties": 100,
+   "victoires": 81,
+   "avant6000": 79,
+   "dix": "8/10",
+   "dixDetail": [
+    [
+     1,
+     4020
+    ],
+    [
+     2,
+     3240
+    ],
+    [
+     3,
+     3480
+    ],
+    [
+     4,
+     3060
+    ],
+    [
+     5,
+     3000
+    ],
+    [
+     6,
+     "finDatee"
+    ],
+    [
+     7,
+     "finDatee"
+    ],
+    [
+     8,
+     5280
+    ],
+    [
+     9,
+     4620
+    ],
+    [
+     10,
+     2940
+    ]
+   ],
+   "pasAvant6000": [
+    [
+     6,
+     "finDatee 7199"
+    ],
+    [
+     7,
+     "finDatee 7199"
+    ],
+    [
+     11,
+     "plusDeCellule 5330"
+    ],
+    [
+     13,
+     "finDatee 7199"
+    ],
+    [
+     15,
+     "plusDeCellule 5676"
+    ],
+    [
+     24,
+     "finDatee 7199"
+    ],
+    [
+     29,
+     "plusDeCoeur 5752"
+    ],
+    [
+     34,
+     "plusDeCoeur 2421"
+    ],
+    [
+     38,
+     "finDatee 7199"
+    ],
+    [
+     41,
+     "plusDeCoeur 5206"
+    ],
+    [
+     53,
+     "finDatee 7199"
+    ],
+    [
+     55,
+     "finDatee 7199"
+    ],
+    [
+     62,
+     "finDatee 7199"
+    ],
+    [
+     65,
+     "finDatee 7199"
+    ],
+    [
+     68,
+     "finDatee 7199"
+    ],
+    [
+     76,
+     "plusDeCoeur 6719"
+    ],
+    [
+     78,
+     "finDatee 7199"
+    ],
+    [
+     83,
+     "finDatee 7199"
+    ],
+    [
+     86,
+     6000
+    ],
+    [
+     96,
+     6450
+    ],
+    [
+     100,
+     "finDatee 7199"
+    ]
+   ],
+   "campagnes": {
+    "1": "finDatee 7199",
+    "2": "gagne 3060",
+    "3": "gagne 3420",
+    "4": "finDatee 7199",
+    "5": "gagne 3000",
+    "6": "gagne 2700",
+    "7": "gagne 3360",
+    "8": "plusDeCellule 3152",
+    "9": "plusDeCoeur 7122",
+    "10": "gagne 2820"
+   },
+   "gagneesEnPlus": [
+    17,
+    37,
+    88,
+    91
+   ],
+   "perduesEnPlus": [
+    6,
+    7,
+    11,
+    38,
+    41,
+    53,
+    76,
+    78,
+    100
+   ]
+  },
+  "P1": {
+   "parties": 100,
+   "victoires": 89,
+   "avant6000": 86,
+   "dix": "10/10",
+   "dixDetail": [
+    [
+     1,
+     4020
+    ],
+    [
+     2,
+     3240
+    ],
+    [
+     3,
+     2940
+    ],
+    [
+     4,
+     3060
+    ],
+    [
+     5,
+     3300
+    ],
+    [
+     6,
+     3120
+    ],
+    [
+     7,
+     3240
+    ],
+    [
+     8,
+     2940
+    ],
+    [
+     9,
+     4620
+    ],
+    [
+     10,
+     2940
+    ]
+   ],
+   "pasAvant6000": [
+    [
+     13,
+     "finDatee 7199"
+    ],
+    [
+     15,
+     "finDatee 7199"
+    ],
+    [
+     17,
+     "finDatee 7199"
+    ],
+    [
+     24,
+     "finDatee 7199"
+    ],
+    [
+     29,
+     "plusDeCoeur 5752"
+    ],
+    [
+     34,
+     "plusDeCoeur 2421"
+    ],
+    [
+     55,
+     "finDatee 7199"
+    ],
+    [
+     62,
+     "finDatee 7199"
+    ],
+    [
+     68,
+     "finDatee 7199"
+    ],
+    [
+     78,
+     "finDatee 7199"
+    ],
+    [
+     83,
+     "finDatee 7199"
+    ],
+    [
+     86,
+     6000
+    ],
+    [
+     88,
+     7170
+    ],
+    [
+     96,
+     6550
+    ]
+   ],
+   "campagnes": {
+    "1": "gagne 3840",
+    "2": "gagne 3060",
+    "3": "gagne 3420",
+    "4": "gagne 5580",
+    "5": "gagne 3000",
+    "6": "gagne 2940",
+    "7": "gagne 3360",
+    "8": "gagne 3360",
+    "9": "finDatee 7199",
+    "10": "gagne 6360"
+   },
+   "gagneesEnPlus": [
+    37,
+    65,
+    91
+   ],
+   "perduesEnPlus": [
+    78
+   ]
+  }
+ },
+ "b": {
+  "F60": {
+   "fin": 6000,
+   "prive": {
+    "parties": 240,
+    "defaites": 212,
+    "part": 0.883,
+    "wilson": [
+     0.837,
+     0.918
+    ],
+    "gagnees": [
+     [
+      2,
+      3720
+     ],
+     [
+      5,
+      3600
+     ],
+     [
+      8,
+      3660
+     ],
+     [
+      15,
+      5960
+     ],
+     [
+      17,
+      5940
+     ],
+     [
+      21,
+      5880
+     ],
+     [
+      23,
+      5980
+     ],
+     [
+      25,
+      4620
+     ],
+     [
+      36,
+      1680
+     ],
+     [
+      40,
+      4080
+     ],
+     [
+      43,
+      3360
+     ],
+     [
+      49,
+      3960
+     ],
+     [
+      52,
+      5990
+     ],
+     [
+      60,
+      5940
+     ],
+     [
+      73,
+      3540
+     ],
+     [
+      92,
+      4560
+     ],
+     [
+      105,
+      3660
+     ],
+     [
+      106,
+      5990
+     ],
+     [
+      113,
+      4020
+     ],
+     [
+      115,
+      4080
+     ],
+     [
+      129,
+      5790
+     ],
+     [
+      143,
+      3540
+     ],
+     [
+      154,
+      5650
+     ],
+     [
+      170,
+      4140
+     ],
+     [
+      173,
+      2700
+     ],
+     [
+      197,
+      5880
+     ],
+     [
+      216,
+      3660
+     ],
+     [
+      238,
+      3540
+     ]
+    ]
+   },
+   "novice": {
+    "parties": 240,
+    "victoires": 199,
+    "intervalle": [
+     0.776,
+     0.872
+    ],
+    "nom": "J2-32 novice"
+   },
+   "scripte": {
+    "parties": 240,
+    "victoires": 194,
+    "intervalle": [
+     0.754,
+     0.853
+    ],
+    "nom": "J2-38",
+    "perdues": [
+     [
+      13,
+      "plusDeCellule 4472"
+     ],
+     [
+      15,
+      "finDatee 5999"
+     ],
+     [
+      17,
+      "finDatee 5999"
+     ],
+     [
+      24,
+      "finDatee 5999"
+     ],
+     [
+      29,
+      "plusDeCoeur 5752"
+     ],
+     [
+      34,
+      "plusDeCoeur 2421"
+     ],
+     [
+      37,
+      "finDatee 5999"
+     ],
+     [
+      55,
+      "finDatee 5999"
+     ],
+     [
+      62,
+      "finDatee 5999"
+     ],
+     [
+      65,
+      "finDatee 5999"
+     ],
+     [
+      68,
+      "finDatee 5999"
+     ],
+     [
+      83,
+      "finDatee 5999"
+     ],
+     [
+      86,
+      "finDatee 5999"
+     ],
+     [
+      88,
+      "finDatee 5999"
+     ],
+     [
+      91,
+      "finDatee 5999"
+     ],
+     [
+      96,
+      "finDatee 5999"
+     ],
+     [
+      101,
+      "finDatee 5999"
+     ],
+     [
+      103,
+      "plusDeCellule 5802"
+     ],
+     [
+      105,
+      "finDatee 5999"
+     ],
+     [
+      107,
+      "finDatee 5999"
+     ],
+     [
+      110,
+      "finDatee 5999"
+     ],
+     [
+      113,
+      "finDatee 5999"
+     ],
+     [
+      117,
+      "plusDeCoeur 5499"
+     ],
+     [
+      119,
+      "finDatee 5999"
+     ],
+     [
+      122,
+      "finDatee 5999"
+     ],
+     [
+      142,
+      "finDatee 5999"
+     ],
+     [
+      150,
+      "finDatee 5999"
+     ],
+     [
+      157,
+      "plusDeCoeur 5875"
+     ],
+     [
+      159,
+      "finDatee 5999"
+     ],
+     [
+      160,
+      "plusDeCoeur 4763"
+     ],
+     [
+      161,
+      "finDatee 5999"
+     ],
+     [
+      163,
+      "plusDeCellule 4402"
+     ],
+     [
+      165,
+      "finDatee 5999"
+     ],
+     [
+      169,
+      "finDatee 5999"
+     ],
+     [
+      177,
+      "finDatee 5999"
+     ],
+     [
+      178,
+      "finDatee 5999"
+     ],
+     [
+      179,
+      "finDatee 5999"
+     ],
+     [
+      184,
+      "finDatee 5999"
+     ],
+     [
+      189,
+      "finDatee 5999"
+     ],
+     [
+      192,
+      "finDatee 5999"
+     ],
+     [
+      198,
+      "finDatee 5999"
+     ],
+     [
+      203,
+      "finDatee 5999"
+     ],
+     [
+      204,
+      "finDatee 5999"
+     ],
+     [
+      206,
+      "finDatee 5999"
+     ],
+     [
+      215,
+      "finDatee 5999"
+     ],
+     [
+      216,
+      "finDatee 5999"
+     ]
+    ]
+   },
+   "expert": {
+    "parties": 240,
+    "victoires": 211,
+    "intervalle": [
+     0.832,
+     0.915
+    ],
+    "nom": "J2-32 expert",
+    "perdues": [
+     7,
+     17,
+     24,
+     25,
+     34,
+     35,
+     41,
+     49,
+     53,
+     55,
+     68,
+     86,
+     99,
+     103,
+     107,
+     108,
+     117,
+     119,
+     130,
+     160,
+     169,
+     179,
+     188,
+     189,
+     201,
+     214,
+     215,
+     224,
+     238
+    ]
+   },
+   "j238dix": "10/10",
+   "campagnes": {
+    "1": "finDatee 5999",
+    "2": "gagne 3060",
+    "3": "gagne 3420",
+    "4": "finDatee 5999",
+    "5": "gagne 3000",
+    "6": "gagne 2940",
+    "7": "gagne 3360",
+    "8": "gagne 3360",
+    "9": "finDatee 5999",
+    "10": "finDatee 5999"
+   },
+   "conditions": {
+    "wilsonBas080": true,
+    "j238dixSurDix": true,
+    "aucuneCampagneArretee": false,
+    "arretees": [
+     1,
+     4,
+     9,
+     10
+    ]
+   },
+   "tient": false
+  },
+  "F54": {
+   "fin": 5400,
+   "prive": {
+    "parties": 240,
+    "defaites": 222,
+    "part": 0.925,
+    "wilson": [
+     0.885,
+     0.952
+    ],
+    "gagnees": [
+     [
+      2,
+      3720
+     ],
+     [
+      5,
+      3600
+     ],
+     [
+      8,
+      3660
+     ],
+     [
+      25,
+      4620
+     ],
+     [
+      36,
+      1680
+     ],
+     [
+      40,
+      4080
+     ],
+     [
+      43,
+      3360
+     ],
+     [
+      49,
+      3960
+     ],
+     [
+      73,
+      3540
+     ],
+     [
+      92,
+      4560
+     ],
+     [
+      105,
+      3660
+     ],
+     [
+      113,
+      4020
+     ],
+     [
+      115,
+      4080
+     ],
+     [
+      143,
+      3540
+     ],
+     [
+      170,
+      4140
+     ],
+     [
+      173,
+      2700
+     ],
+     [
+      216,
+      3660
+     ],
+     [
+      238,
+      3540
+     ]
+    ]
+   },
+   "novice": {
+    "parties": 240,
+    "victoires": 188,
+    "intervalle": [
+     0.727,
+     0.831
+    ],
+    "nom": "J2-32 novice"
+   },
+   "scripte": {
+    "parties": 240,
+    "victoires": 189,
+    "intervalle": [
+     0.731,
+     0.835
+    ],
+    "nom": "J2-38",
+    "perdues": [
+     [
+      13,
+      "plusDeCellule 4472"
+     ],
+     [
+      15,
+      "finDatee 5399"
+     ],
+     [
+      17,
+      "finDatee 5399"
+     ],
+     [
+      24,
+      "finDatee 5399"
+     ],
+     [
+      29,
+      "finDatee 5399"
+     ],
+     [
+      33,
+      "finDatee 5399"
+     ],
+     [
+      34,
+      "plusDeCoeur 2421"
+     ],
+     [
+      37,
+      "finDatee 5399"
+     ],
+     [
+      50,
+      "finDatee 5399"
+     ],
+     [
+      55,
+      "finDatee 5399"
+     ],
+     [
+      58,
+      "finDatee 5399"
+     ],
+     [
+      62,
+      "finDatee 5399"
+     ],
+     [
+      65,
+      "finDatee 5399"
+     ],
+     [
+      68,
+      "finDatee 5399"
+     ],
+     [
+      83,
+      "finDatee 5399"
+     ],
+     [
+      86,
+      "finDatee 5399"
+     ],
+     [
+      88,
+      "finDatee 5399"
+     ],
+     [
+      91,
+      "finDatee 5399"
+     ],
+     [
+      94,
+      "finDatee 5399"
+     ],
+     [
+      96,
+      "finDatee 5399"
+     ],
+     [
+      101,
+      "finDatee 5399"
+     ],
+     [
+      103,
+      "finDatee 5399"
+     ],
+     [
+      105,
+      "finDatee 5399"
+     ],
+     [
+      107,
+      "finDatee 5399"
+     ],
+     [
+      110,
+      "finDatee 5399"
+     ],
+     [
+      113,
+      "finDatee 5399"
+     ],
+     [
+      117,
+      "finDatee 5399"
+     ],
+     [
+      119,
+      "finDatee 5399"
+     ],
+     [
+      122,
+      "finDatee 5399"
+     ],
+     [
+      142,
+      "finDatee 5399"
+     ],
+     [
+      150,
+      "finDatee 5399"
+     ],
+     [
+      157,
+      "finDatee 5399"
+     ],
+     [
+      159,
+      "finDatee 5399"
+     ],
+     [
+      160,
+      "plusDeCoeur 4763"
+     ],
+     [
+      161,
+      "finDatee 5399"
+     ],
+     [
+      163,
+      "plusDeCellule 4402"
+     ],
+     [
+      165,
+      "finDatee 5399"
+     ],
+     [
+      169,
+      "finDatee 5399"
+     ],
+     [
+      177,
+      "finDatee 5399"
+     ],
+     [
+      178,
+      "finDatee 5399"
+     ],
+     [
+      179,
+      "finDatee 5399"
+     ],
+     [
+      184,
+      "finDatee 5399"
+     ],
+     [
+      189,
+      "finDatee 5399"
+     ],
+     [
+      192,
+      "finDatee 5399"
+     ],
+     [
+      198,
+      "finDatee 5399"
+     ],
+     [
+      203,
+      "finDatee 5399"
+     ],
+     [
+      204,
+      "finDatee 5399"
+     ],
+     [
+      206,
+      "finDatee 5399"
+     ],
+     [
+      215,
+      "finDatee 5399"
+     ],
+     [
+      216,
+      "finDatee 5399"
+     ],
+     [
+      228,
+      "finDatee 5399"
+     ]
+    ]
+   },
+   "expert": {
+    "parties": 240,
+    "victoires": 202,
+    "intervalle": [
+     0.79,
+     0.882
+    ],
+    "nom": "J2-32 expert",
+    "perdues": [
+     7,
+     9,
+     17,
+     21,
+     24,
+     25,
+     33,
+     34,
+     35,
+     41,
+     49,
+     51,
+     53,
+     55,
+     64,
+     68,
+     71,
+     86,
+     91,
+     94,
+     99,
+     103,
+     107,
+     108,
+     117,
+     119,
+     130,
+     160,
+     169,
+     179,
+     184,
+     188,
+     189,
+     201,
+     214,
+     215,
+     224,
+     238
+    ]
+   },
+   "j238dix": "10/10",
+   "campagnes": {
+    "1": "finDatee 5399",
+    "2": "gagne 3060",
+    "3": "gagne 3420",
+    "4": "finDatee 5399",
+    "5": "gagne 3000",
+    "6": "gagne 2940",
+    "7": "gagne 3360",
+    "8": "gagne 3360",
+    "9": "finDatee 5399",
+    "10": "finDatee 5399"
+   },
+   "conditions": {
+    "wilsonBas080": true,
+    "j238dixSurDix": true,
+    "aucuneCampagneArretee": false,
+    "arretees": [
+     1,
+     4,
+     9,
+     10
+    ]
+   },
+   "tient": false
+  }
+ },
+ "troncature": {
+  "comparees": 960,
+  "egales": 960,
+  "ecarts": [],
+  "S0->F60": {
+   "comparees": 100,
+   "egales": 100
+  },
+  "S0->F54": {
+   "comparees": 100,
+   "egales": 100
+  }
+ },
+ "regle": "retour au directeur (ni 6 000 ni 5 400 ne tient les trois conditions)"
+}

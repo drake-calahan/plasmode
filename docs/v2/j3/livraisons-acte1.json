@@ -1,0 +1,54 @@
+{
+ "eveil": {
+  "decision": "décision 199 b du J3 (lot T2b-1c : l'Appel va droit, donnée `appelDroit` ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
+  "commit": "f636f5fc",
+  "run": null,
+  "releves": [
+   "docs/v2/s1/releves/t2b1c-j2-38.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée"
+ },
+ "detour": {
+  "decision": "décision 199 b du J3 (lot T2b-1c : l'Appel va droit, donnée `appelDroit` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "f636f5fc",
+  "run": 51958634662,
+  "releves": [
+   "docs/v2/s1/releves/t2b1c-j2-38.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée au tic 6 290"
+ },
+ "contact": {
+  "decision": "décision 199 b du J3 (lot T2b-1c : l'Appel va droit, donnée `appelDroit` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "f636f5fc",
+  "run": 51958634662,
+  "releves": [
+   "docs/v2/s1/releves/t2b1c-j2-38.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée avant 6 000"
+ },
+ "lampe": {
+  "decision": "décision 199 b du J3 (lot T2b-1c : l'Appel va droit, donnée `appelDroit` ; relivraison selon la décision 62 d ; relevé joué à l'atelier d'essais de GitHub)",
+  "commit": "f636f5fc",
+  "run": 51958634662,
+  "releves": [
+   "docs/v2/s1/releves/t2b1c-j2-38.jsonl"
+  ],
+  "j238": {
+   "parties": 10,
+   "tenues": 10
+  },
+  "seuil": "gagnée avant 6 000"
+ }
+}

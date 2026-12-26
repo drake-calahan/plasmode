@@ -1,0 +1,55 @@
+{
+ "scene": "use",
+ "lieu": "detour",
+ "graine": 3,
+ "riposte10": null,
+ "captures": [
+  {
+   "fichier": "use-01-une-epingle-s-use.png",
+   "quoi": "une épingle qui s'use, son décompte",
+   "tic": 1880,
+   "texte": "PREMIÈRE FOIS Le scalpel coupera ici dans 2:51. Un second chemin autour de la pierre te garde relié. × + 2 S par pouls Revenu + 15 · Entretien − 12 Pertes − 1 · Échanges ± 0 Trésor 6 / 15 S Appels libres : 1 OBJECTIF Relie le flocon riche Coupé : relie-le en 1:30. Prélèvements : 0 sur 2 Prélèvement : une coupe. ◎ Lentille ❚❚ Pause ◷ × 0 ⊕ Zoom ⊖ Zoom Je note l'endroit où elle fait passer le plus. ✂ MENACE Scalpel dans 2:51 Il coupera le chemin où passe le plus. ♥ Pouls Ton corps y est déjà : vise un endroit qu'il n'a pas atteint.",
+   "menace": "✂ MENACE Scalpel dans 2:51 Il coupera le chemin où passe le plus.",
+   "epingles": [
+    {
+     "numero": 2,
+     "x": 57,
+     "y": 65,
+     "type": "etendue",
+     "age": 1820,
+     "cible": {
+      "genre": "sol",
+      "distance": 5.6
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": 150
+     }
+    },
+    {
+     "numero": 5,
+     "x": 56,
+     "y": 73,
+     "type": "gisement",
+     "age": 380,
+     "cible": {
+      "genre": "flocon",
+      "numero": 3,
+      "reste": 1398.88134765625,
+      "distance": 0
+     },
+     "service": {
+      "etat": "plein",
+      "dabord": false,
+      "use": null
+     }
+    }
+   ],
+   "croix": 0,
+   "feuille": null,
+   "carte": null
+  }
+ ],
+ "erreurs": []
+}

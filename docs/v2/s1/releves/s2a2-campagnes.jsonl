@@ -1,0 +1,60 @@
+{"code":"base 01445336","campagne":1,"lieu":"contact","etat":"perdu","cause":"plusDeCoeur","tic":3536,"fin":6000,"commandes":{"appeler":17},"lames":[]}
+{"code":"base 01445336","campagne":1,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":25,"regler":1,"pousser":1},"lames":[]}
+{"code":"base 01445336","campagne":1,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1070,"fin":4800,"commandes":{"appeler":4,"remplacer":2},"lames":[]}
+{"code":"S1-2a2","campagne":1,"lieu":"contact","etat":"perdu","cause":"plusDeCoeur","tic":3536,"fin":6000,"commandes":{"appeler":17},"lames":[]}
+{"code":"S1-2a2","campagne":1,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":25,"regler":1,"pousser":1},"lames":[]}
+{"code":"S1-2a2","campagne":1,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1070,"fin":4800,"commandes":{"appeler":4,"remplacer":2},"lames":[]}
+{"code":"base 01445336","campagne":2,"lieu":"contact","etat":"gagne","cause":"objectif","tic":2940,"fin":6000,"commandes":{"appeler":13,"couper":1,"traiter":1},"lames":[2040]}
+{"code":"base 01445336","campagne":2,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":29,"regler":1},"lames":[]}
+{"code":"base 01445336","campagne":2,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1160,"fin":4800,"commandes":{"appeler":4,"remplacer":1},"lames":[]}
+{"code":"S1-2a2","campagne":2,"lieu":"contact","etat":"gagne","cause":"objectif","tic":2940,"fin":6000,"commandes":{"appeler":13,"couper":1,"traiter":1},"lames":[2040]}
+{"code":"S1-2a2","campagne":2,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":29,"regler":1},"lames":[]}
+{"code":"S1-2a2","campagne":2,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1160,"fin":4800,"commandes":{"appeler":4,"remplacer":1},"lames":[]}
+{"code":"base 01445336","campagne":3,"lieu":"contact","etat":"gagne","cause":"objectif","tic":2940,"fin":6000,"commandes":{"appeler":10,"traiter":1},"lames":[]}
+{"code":"base 01445336","campagne":3,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":33},"lames":[]}
+{"code":"base 01445336","campagne":3,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1190,"fin":4800,"commandes":{"appeler":4,"remplacer":1},"lames":[]}
+{"code":"S1-2a2","campagne":3,"lieu":"contact","etat":"gagne","cause":"objectif","tic":2940,"fin":6000,"commandes":{"appeler":10,"traiter":1},"lames":[]}
+{"code":"S1-2a2","campagne":3,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":33},"lames":[]}
+{"code":"S1-2a2","campagne":3,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1190,"fin":4800,"commandes":{"appeler":4,"remplacer":1},"lames":[]}
+{"code":"base 01445336","campagne":4,"lieu":"contact","etat":"gagne","cause":"objectif","tic":4380,"fin":6000,"commandes":{"appeler":15,"couper":1,"traiter":1},"lames":[4260]}
+{"code":"base 01445336","campagne":4,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":21,"regler":1},"lames":[]}
+{"code":"base 01445336","campagne":4,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1310,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"code":"S1-2a2","campagne":4,"lieu":"contact","etat":"gagne","cause":"objectif","tic":4380,"fin":6000,"commandes":{"appeler":15,"couper":1,"traiter":1},"lames":[4260]}
+{"code":"S1-2a2","campagne":4,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":21,"regler":1},"lames":[]}
+{"code":"S1-2a2","campagne":4,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1310,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"code":"base 01445336","campagne":5,"lieu":"contact","etat":"perdu","cause":"plusDeCellule","tic":3082,"fin":6000,"commandes":{"appeler":8,"couper":2},"lames":[2820,3060]}
+{"code":"base 01445336","campagne":5,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":22,"pousser":1},"lames":[]}
+{"code":"base 01445336","campagne":5,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1050,"fin":4800,"commandes":{"appeler":4,"remplacer":2},"lames":[]}
+{"code":"S1-2a2","campagne":5,"lieu":"contact","etat":"perdu","cause":"plusDeCellule","tic":3082,"fin":6000,"commandes":{"appeler":8,"couper":2},"lames":[2820,3060]}
+{"code":"S1-2a2","campagne":5,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":22,"pousser":1},"lames":[]}
+{"code":"S1-2a2","campagne":5,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1050,"fin":4800,"commandes":{"appeler":4,"remplacer":2},"lames":[]}
+{"code":"base 01445336","campagne":6,"lieu":"contact","etat":"gagne","cause":"objectif","tic":3060,"fin":6000,"commandes":{"appeler":9,"couper":1,"traiter":1},"lames":[2940]}
+{"code":"base 01445336","campagne":6,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":31,"regler":1},"lames":[]}
+{"code":"base 01445336","campagne":6,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1000,"fin":4800,"commandes":{"appeler":4,"remplacer":2},"lames":[]}
+{"code":"S1-2a2","campagne":6,"lieu":"contact","etat":"gagne","cause":"objectif","tic":3060,"fin":6000,"commandes":{"appeler":9,"couper":1,"traiter":1},"lames":[2940]}
+{"code":"S1-2a2","campagne":6,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":31,"regler":1},"lames":[]}
+{"code":"S1-2a2","campagne":6,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1000,"fin":4800,"commandes":{"appeler":4,"remplacer":2},"lames":[]}
+{"code":"base 01445336","campagne":7,"lieu":"contact","etat":"gagne","cause":"objectif","tic":3840,"fin":6000,"commandes":{"appeler":16,"couper":2,"traiter":1},"lames":[1980,3720]}
+{"code":"base 01445336","campagne":7,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":40,"rendre":1,"regler":1,"pousser":1},"lames":[]}
+{"code":"base 01445336","campagne":7,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1310,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"code":"S1-2a2","campagne":7,"lieu":"contact","etat":"gagne","cause":"objectif","tic":3840,"fin":6000,"commandes":{"appeler":16,"couper":2,"traiter":1},"lames":[1980,3720]}
+{"code":"S1-2a2","campagne":7,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":40,"rendre":1,"regler":1,"pousser":1},"lames":[]}
+{"code":"S1-2a2","campagne":7,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1310,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"code":"base 01445336","campagne":8,"lieu":"contact","etat":"gagne","cause":"objectif","tic":3060,"fin":6000,"commandes":{"appeler":13,"couper":1,"traiter":1},"lames":[1920]}
+{"code":"base 01445336","campagne":8,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":23,"regler":1,"pousser":1},"lames":[]}
+{"code":"base 01445336","campagne":8,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1180,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"code":"S1-2a2","campagne":8,"lieu":"contact","etat":"gagne","cause":"objectif","tic":3060,"fin":6000,"commandes":{"appeler":13,"couper":1,"traiter":1},"lames":[1920]}
+{"code":"S1-2a2","campagne":8,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":23,"regler":1,"pousser":1},"lames":[]}
+{"code":"S1-2a2","campagne":8,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1180,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"code":"base 01445336","campagne":9,"lieu":"contact","etat":"gagne","cause":"objectif","tic":2160,"fin":6000,"commandes":{"appeler":7,"couper":1,"traiter":1},"lames":[2040]}
+{"code":"base 01445336","campagne":9,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":40,"rendre":1,"pousser":3,"regler":1},"lames":[]}
+{"code":"base 01445336","campagne":9,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1300,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"code":"S1-2a2","campagne":9,"lieu":"contact","etat":"gagne","cause":"objectif","tic":2160,"fin":6000,"commandes":{"appeler":7,"couper":1,"deplacerCoeur":2,"traiter":1},"lames":[2040]}
+{"code":"S1-2a2","campagne":9,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":40,"rendre":1,"pousser":3,"regler":1},"lames":[]}
+{"code":"S1-2a2","campagne":9,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1300,"fin":4800,"commandes":{"appeler":5,"remplacer":1},"lames":[]}
+{"code":"base 01445336","campagne":10,"lieu":"contact","etat":"gagne","cause":"objectif","tic":2640,"fin":6000,"commandes":{"appeler":9,"traiter":1},"lames":[]}
+{"code":"base 01445336","campagne":10,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":26,"regler":1},"lames":[]}
+{"code":"base 01445336","campagne":10,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1260,"fin":4800,"commandes":{"appeler":5,"remplacer":2},"lames":[]}
+{"code":"S1-2a2","campagne":10,"lieu":"contact","etat":"gagne","cause":"objectif","tic":2640,"fin":6000,"commandes":{"appeler":9,"traiter":1},"lames":[]}
+{"code":"S1-2a2","campagne":10,"lieu":"detour","etat":"gagne","cause":"objectif","tic":6290,"fin":6300,"commandes":{"appeler":26,"regler":1},"lames":[]}
+{"code":"S1-2a2","campagne":10,"lieu":"eveil","etat":"gagne","cause":"objectif","tic":1260,"fin":4800,"commandes":{"appeler":5,"remplacer":2},"lames":[]}

@@ -1,0 +1,243 @@
+{
+ "total_count": 3,
+ "jobs": [
+  {
+   "id": 149685230796,
+   "run_id": 48696586848,
+   "workflow_name": "Essais",
+   "head_branch": "essais/batteries-j2",
+   "head_sha": "f3115b5f7ba16f38bfd4c47bfce0896cd7dea9cd",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-11T02:14:43Z",
+   "started_at": "2026-12-11T02:14:46Z",
+   "completed_at": "2026-12-11T02:14:51Z",
+   "name": "plan",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-11T02:14:46Z",
+     "completed_at": "2026-12-11T02:14:47Z"
+    },
+    {
+     "name": "Run actions/checkout@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-11T02:14:47Z",
+     "completed_at": "2026-12-11T02:14:49Z"
+    },
+    {
+     "name": "Run echo \"ids=$(ls essais/jobs/*.sh | xargs -n1 basename | sed 's/\\.sh$//' | jq -R . | jq -sc .)\" >> \"$GITHUB_OUTPUT\"",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3,
+     "started_at": "2026-12-11T02:14:49Z",
+     "completed_at": "2026-12-11T02:14:49Z"
+    },
+    {
+     "name": "Post Run actions/checkout@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6,
+     "started_at": "2026-12-11T02:14:49Z",
+     "completed_at": "2026-12-11T02:14:50Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 7,
+     "started_at": "2026-12-11T02:14:50Z",
+     "completed_at": "2026-12-11T02:14:50Z"
+    }
+   ]
+  },
+  {
+   "id": 149685289240,
+   "run_id": 48696586848,
+   "workflow_name": "Essais",
+   "head_branch": "essais/batteries-j2",
+   "head_sha": "f3115b5f7ba16f38bfd4c47bfce0896cd7dea9cd",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-11T02:14:52Z",
+   "started_at": "2026-12-11T02:14:54Z",
+   "completed_at": "2026-12-11T02:16:28Z",
+   "name": "essai (n3v2-J2-03-permuteeMeme-171-240)",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-11T02:14:55Z",
+     "completed_at": "2026-12-11T02:14:56Z"
+    },
+    {
+     "name": "Run actions/checkout@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-11T02:14:56Z",
+     "completed_at": "2026-12-11T02:14:58Z"
+    },
+    {
+     "name": "Run actions/setup-node@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3,
+     "started_at": "2026-12-11T02:14:58Z",
+     "completed_at": "2026-12-11T02:14:58Z"
+    },
+    {
+     "name": "Run mkdir -p out && (bash essais/jobs/n3v2-J2-03-permuteeMeme-171-240.sh > out/journal.log 2>&1; echo \"code $?\" >> out/journal.log)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4,
+     "started_at": "2026-12-11T02:14:58Z",
+     "completed_at": "2026-12-11T02:16:25Z"
+    },
+    {
+     "name": "Run for f in out/resume.txt out/c-*.jsonl; do [ -f \"$f\" ] && sed \"s|^|@@ $(basename $f) |\" \"$f\"; done; tail -5 out/journal.log",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5,
+     "started_at": "2026-12-11T02:16:25Z",
+     "completed_at": "2026-12-11T02:16:25Z"
+    },
+    {
+     "name": "Run actions/upload-artifact@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6,
+     "started_at": "2026-12-11T02:16:25Z",
+     "completed_at": "2026-12-11T02:16:26Z"
+    },
+    {
+     "name": "Post Run actions/setup-node@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 11,
+     "started_at": "2026-12-11T02:16:26Z",
+     "completed_at": "2026-12-11T02:16:26Z"
+    },
+    {
+     "name": "Post Run actions/checkout@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 12,
+     "started_at": "2026-12-11T02:16:26Z",
+     "completed_at": "2026-12-11T02:16:26Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13,
+     "started_at": "2026-12-11T02:16:26Z",
+     "completed_at": "2026-12-11T02:16:26Z"
+    }
+   ]
+  },
+  {
+   "id": 149685289357,
+   "run_id": 48696586848,
+   "workflow_name": "Essais",
+   "head_branch": "essais/batteries-j2",
+   "head_sha": "f3115b5f7ba16f38bfd4c47bfce0896cd7dea9cd",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-11T02:14:52Z",
+   "started_at": "2026-12-11T02:14:54Z",
+   "completed_at": "2026-12-11T02:16:19Z",
+   "name": "essai (n3v2-J2-03-tourneeMeme-171-240)",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "steps": [
+    {
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 1,
+     "started_at": "2026-12-11T02:14:55Z",
+     "completed_at": "2026-12-11T02:14:55Z"
+    },
+    {
+     "name": "Run actions/checkout@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 2,
+     "started_at": "2026-12-11T02:14:55Z",
+     "completed_at": "2026-12-11T02:14:58Z"
+    },
+    {
+     "name": "Run actions/setup-node@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 3,
+     "started_at": "2026-12-11T02:14:58Z",
+     "completed_at": "2026-12-11T02:14:58Z"
+    },
+    {
+     "name": "Run mkdir -p out && (bash essais/jobs/n3v2-J2-03-tourneeMeme-171-240.sh > out/journal.log 2>&1; echo \"code $?\" >> out/journal.log)",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 4,
+     "started_at": "2026-12-11T02:14:58Z",
+     "completed_at": "2026-12-11T02:16:15Z"
+    },
+    {
+     "name": "Run for f in out/resume.txt out/c-*.jsonl; do [ -f \"$f\" ] && sed \"s|^|@@ $(basename $f) |\" \"$f\"; done; tail -5 out/journal.log",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 5,
+     "started_at": "2026-12-11T02:16:15Z",
+     "completed_at": "2026-12-11T02:16:15Z"
+    },
+    {
+     "name": "Run actions/upload-artifact@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 6,
+     "started_at": "2026-12-11T02:16:15Z",
+     "completed_at": "2026-12-11T02:16:16Z"
+    },
+    {
+     "name": "Post Run actions/setup-node@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 11,
+     "started_at": "2026-12-11T02:16:16Z",
+     "completed_at": "2026-12-11T02:16:16Z"
+    },
+    {
+     "name": "Post Run actions/checkout@v4",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 12,
+     "started_at": "2026-12-11T02:16:16Z",
+     "completed_at": "2026-12-11T02:16:17Z"
+    },
+    {
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "number": 13,
+     "started_at": "2026-12-11T02:16:17Z",
+     "completed_at": "2026-12-11T02:16:17Z"
+    }
+   ]
+  }
+ ]
+}

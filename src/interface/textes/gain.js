@@ -1,0 +1,119 @@
+// PLASMODE v2 — les mots du gain (décision 194 a, b et c du J3, cahier § 0.76 ; lot T2b-3a) : ce que le panneau Économie écrit sous le gain et sur la ligne du Trésor, et la feuille
+// qu'il ouvre. gain.js (l'interface) choisit quoi dire ; ici, seulement comment. Une rangée du panneau tient en 262 px à 823 × 707 : ses mots sont comptés. Aucun de ces mots
+// n'est écrit sur la carte (194-3).
+import { insecable as I } from './typographie.js';
+import { deSouche, nomSouche } from './acte1.js';
+
+const N = '−', signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `${N} ${-n}` : '± 0'), pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const majuscule = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** À partir de combien de S un coup vaut une phrase : la cause d'une chute du gain (décision 194 b, gain.js), une Morsure sur la carte de fin (195 b, fins.js). Écrit ici, une seule fois (198 e). */
+export const SEUIL_DIT = 3;
+
+// ---------------------------------------------------------------- le panneau
+
+/** (194 a) Où en est le corps au dernier pouls, sous le gain. `cellules` : combien de plus ou de moins (0 : ne pas le dire). */
+export const ETATS_GAIN = Object.freeze({ grandit: 1, garde: 2, epaissit: 3, tient: 4, maigrit: 5, puise: 6, retracte: 7 });
+const ETATS = ['', 'Ton corps grandit', 'Ton corps garde du sucre', 'Ton corps épaissit', 'Ton corps tient', 'Ton corps maigrit', 'Ton corps puise dans son sucre', 'Ta branche se rétracte'];
+export const etatGain = (etat, cellules = 0) => (etat > 0 ? I(`${ETATS[etat]}${cellules !== 0 ? ` : ${signe(cellules).replace(/\d+/, d => pluriel(Number(d), 'cellule'))}` : ''}`) : '');
+
+/** (194 a) Ce que fait le Trésor : il monte, il baisse, il reste ; ou rien n'y arrive (il reste, et le gain est positif). 0 : ne rien en dire. */
+export const SENS_TRESOR = Object.freeze({ monte: 1, baisse: 2, reste: 3, sec: 4 });
+const SENS = [t => `Trésor ${t}`, t => `Trésor monte à ${t}`, t => `Trésor baisse à ${t}`, t => `Trésor reste à ${t}`, t => `Trésor ${t} : rien n'y arrive`];
+/** La ligne du Trésor : `nombre`, « 7 / 15 S » ; au portrait (`etroit`), sans le mot Trésor, que sa place n'a jamais porté. */
+export const ligneTresor = (nombre, sens = 0, etroit = false) => { const t = SENS[sens](nombre); return I(etroit ? (sens === SENS_TRESOR.sec ? `reste à ${nombre}` : t.slice(7)) : t); };
+
+/** (194 c) Le signe d'ouverture du panneau, et ce qu'en dit un lecteur d'écran. */
+export const OUVRIR_GAIN = 'Détail ›', OUVRIR_GAIN_DIT = 'Ouvrir le détail de ton gain';
+
+// ---------------------------------------------------------------- le nom d'un flocon
+
+/** Où est un flocon vu du cœur, dans l'ordre des huit directions de textes/ressenti.js : « flocon de droite », « flocon du haut à gauche ». */
+const DE_LIEU = ['de droite', 'du bas à droite', 'du bas', 'du bas à gauche', 'de gauche', 'du haut à gauche', 'du haut', 'du haut à droite'];
+export const NOMS_FLOCON = Object.freeze({ depart: -1, riche: -2, sous: -3, un: -4, unRiche: -5 });
+const UN = ['un flocon', 'un flocon riche'], UN_DE = ['un de tes flocons', 'un de tes flocons riches'], sansNom = nom => nom <= NOMS_FLOCON.un;
+/** « flocon de départ » ; `nom` : un de NOMS_FLOCON (`un`, `unRiche` : aucun nom ne va qu'à lui), ou une direction de 0 à 7. */
+export const nomFlocon = nom => (sansNom(nom) ? UN[NOMS_FLOCON.un - nom] : `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`);
+const article = nom => (sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? 'ton' : 'le'} ${nomFlocon(nom)}`);
+const au = nom => (sansNom(nom) ? `à ${article(nom)}` : nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
+
+/** Où cela se passe, vu du cœur : « vers le haut à gauche » ; `lieu` : une direction de 0 à 7, −1 : sans lieu (partout, ou l'écran ne le sait pas). */
+const VERS = ['la droite', 'le bas à droite', 'le bas', 'le bas à gauche', 'la gauche', 'le haut à gauche', 'le haut', 'le haut à droite'];
+export const versOu = lieu => (lieu >= 0 ? `vers ${VERS[lieu]}` : '');
+const surtout = lieu => (lieu >= 0 ? `, surtout ${versOu(lieu)}` : ''), la = lieu => (lieu >= 0 ? `, ${versOu(lieu)}` : '');
+
+// ---------------------------------------------------------------- la cause d'une chute, ou d'une hausse
+
+/** Ce qui a baissé (`famille`), et comment (`etat` : d'un flocon, ou de l'Entretien). `autre` : ce que l'écran ne sait pas nommer, qui n'a pas de phrase. */
+export const FAMILLES = Object.freeze({ flocon: 0, sol: 1, pris: 2, combat: 3, coupeElle: 4, coupe: 5, maigre: 6, delie: 7, rendue: 8, scalpel: 9, coeur: 10, isolee: 11, entretien: 12, trop: 13, lampe: 14, gene: 15, sel: 16, coeurMort: 17, autre: 18 });
+export const ETATS_FLOCON = Object.freeze({ vide: 0, coupe: 1, perdu: 2, epuise: 3, moins: 4, partage: 5, plein: 6 });
+export const ETATS_ENTRETIEN = Object.freeze({ veines: 0, corps: 1, deux: 2 });
+const FL = ['vide', 'coupé de toi', 'perdu', 'se vide', 'moins tenu', 'partagé', 'donne moins'];
+const EN = ['Tes veines ont épaissi', 'Ton corps a grandi', 'Ton corps coûte plus'];
+const souche = c => (c.souche > 0 ? nomSouche(c.souche) : 'une rivale'), deElle = c => (c.souche > 0 ? deSouche(nomSouche(c.souche)) : 'd\'une rivale');
+const LIGNES = [
+  c => `${majuscule(nomFlocon(c.nom))} ${FL[c.etat]}`, () => 'Moins de restes au sol', c => (c.souche > 0 ? `Moins pris à ${nomSouche(c.souche)}` : 'Moins pris aux rivales'),
+  c => (c.souche === 0 ? 'Usé au contact' : `Usé contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`), c => (c.souche > 0 ? `${nomSouche(c.souche)} t'a coupé` : 'Une rivale t\'a coupé'), () => 'Ta coupe',
+  () => 'Des cellules maigrissent', () => 'Fragment coupé de toi', () => 'Branche rétractée', () => 'Le scalpel t\'a pris', () => 'Ton cœur s\'est déplacé', () => 'Cellules isolées mortes', c => EN[c.etat], () => 'Second cœur fondu',
+  () => 'Brûlé par la lampe', () => 'Carte exprimée', () => 'Le sel brûle tes cellules', () => 'Un de tes cœurs est mort',
+];
+/**
+ * La rangée sous le gain : ce qui pèse le plus dans sa chute, et sa part à lui, en S (« Flocon de départ vide : − 9 S ») ; ou, `c.hausse`, le flocon où un Appel du joueur l'a mené
+ * (« Flocon riche te nourrit : + 8 S »).
+ */
+export const ligneCause = c => I(c.hausse ? `${majuscule(nomFlocon(c.nom))} te nourrit : +\u00a0${c.part}\u00a0S` : `${LIGNES[c.famille](c)} : ${N}\u00a0${c.part}\u00a0S`);   // (insécables : au téléphone, « − » finissait une ligne et « 72 S » commençait l'autre)
+
+const RECOUDRE = 'Pose un Appel dessus : ton corps le recoud.';
+const FEUILLE_FLOCON = [
+  c => [`${majuscule(article(c.nom))} est vide`, 'Pose un Appel sur un autre flocon.'],
+  c => [`${majuscule(article(c.nom))} est coupé de ton cœur`, `Tes cellules y sont, mais rien ne te revient. ${RECOUDRE}`],
+  c => [`Tu ne tiens plus ${article(c.nom)}`, 'Un Appel posé dessus y ramène ton corps.'],
+  c => [`${majuscule(article(c.nom))} se vide`, 'Une partie de tes cellules n\'y trouve plus de sucre.'],
+  c => [`Tu as moins de cellules sur ${article(c.nom)}`, 'Un Appel posé dessus y ramène ton corps.'],
+  c => [`Une rivale mange aussi ${au(c.nom)}`, 'Ce qu\'elle y prend, tu ne l\'as pas.'],
+  c => [`${majuscule(article(c.nom))} te donne # S de moins`, 'Tes cellules y sont pleines : elles boivent moins. Ce sucre reste au flocon.'],
+];
+const FEUILLE_ENTRETIEN = [() => ['Tes veines ont épaissi', 'Une veine épaisse coûte plus à ton corps.'], () => ['Ton corps a grandi', 'Chaque cellule de plus coûte un peu de sucre.'], () => ['Ton corps coûte plus, cellules et veines', '']];
+const FEUILLE = [
+  c => FEUILLE_FLOCON[c.etat](c), () => ['Les restes au sol te donnent # S de moins', ''], c => [`Tu prends # S de moins ${c.souche > 0 ? `à ${nomSouche(c.souche)}` : 'aux rivales'}`, ''],
+  c => [`Tes cellules s'usent ${c.souche === 0 ? 'au contact d\'une rivale' : `contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`}${la(c.lieu)}`, ''],
+  c => [`Une coupe ${deElle(c)} t'a pris des cellules${la(c.lieu)}`, ''], c => [`Ta coupe a laissé des cellules au sol${la(c.lieu)}`, ''],
+  c => [`Des cellules maigrissent${surtout(c.lieu)}`, 'Mal nourries, elles brûlent leur matière.'], c => [`Un fragment coupé de ton cœur se vide${la(c.lieu)}`, RECOUDRE],
+  () => ['Ta branche rétractée se vide', 'Elle te rend une part de sa matière et brûle le reste.'], c => [`Le scalpel t'a pris des cellules${la(c.lieu)}`, ''], () => ['Ton cœur s\'est déplacé', 'Chaque pas prend 2 S à son Trésor.'],
+  () => ['Des cellules isolées sont mortes', 'Leur matière est tombée au sol.'], c => FEUILLE_ENTRETIEN[c.etat](c), () => ['Ton second cœur a fondu', 'Son Trésor n\'avait plus de place dans le premier : le reste a brûlé.'],
+  c => [`Tes cellules ont brûlé sous la lampe${la(c.lieu)}`, 'Tout ce qui pousse sous elle brûle, sauf les cœurs.'], () => ['Ta carte est exprimée', 'Son prix est pris à ton Trésor.'], () => ['Le sel brûle tes cellules', ''],
+  () => ['Un de tes cœurs est mort', 'Son Trésor est tombé au sol.'],
+];
+/** La même, en tête de la feuille : la phrase entière (`#` : la part, quand elle est dans la phrase), puis ce qu'elle veut dire ou quoi faire ('' : rien à ajouter). */
+export function phraseCause(c) {
+  if (c.hausse) return [I(`${majuscule(article(c.nom))} te nourrit : ${c.part} S de plus`), 'Ton Appel t\'y a mené.'];
+  const [quoi, suite] = FEUILLE[c.famille](c);
+  return [I(quoi.includes('#') ? quoi.replace('#', c.part) : `${quoi} : ${c.part} S de moins`), I(suite)];
+}
+
+// ---------------------------------------------------------------- la feuille
+
+/** (194 a) Où va un gain positif : ce que le corps garde, ce que le Trésor prend (`deux` : ceux des deux cœurs). */
+export function partageGain(gain, tresor, deux = false) {
+  if (tresor <= 0) return I(`Tes ${gain} S gagnés restent dans ton corps.`);
+  if (tresor >= gain) return I(`Tes ${gain} S gagnés vont à ${deux ? 'tes deux Trésors' : 'ton Trésor'}.`);
+  return I(`Sur ${gain} S gagnés, ${deux ? 'tes deux Trésors en prennent' : 'ton Trésor en prend'} ${tresor}, ton corps garde le reste.`);
+}
+/** (194 a) Pourquoi le Trésor ne se remplit pas : le puits du cœur ne prend que d'un cœur assez sucré. */
+export const TRESOR_SEC = I('Rien n\'arrive à ton Trésor : ton corps boit le sucre avant ton cœur.');
+/** (198 c) Il baisse parce que ta Poussée se paie, 0,75 S la cellule (182 a) : ta dépense, pas une perte ; son prix ne change pas le gain. */
+export const TRESOR_POUSSEE = I('Ton Trésor a payé ta Poussée.');
+
+/** Une ligne de l'addition : le terme, puis ce qui le compose, le plus gros d'abord : « Revenu + 28 S : flocon riche 14, flocon de départ 12, restes au sol 2 ». */
+export const ligneTerme = (terme, valeur, parts) => I(`${terme} ${signe(valeur)} S${parts.length > 0 ? ` : ${parts.map(([quoi, x]) => `${quoi} ${x}`).join(', ')}` : ''}`);
+/** Une perte, à sa ligne : laquelle, combien, où. */
+export const lignePerte = (quoi, x, lieu = -1) => I(`· ${quoi} : ${x} S${lieu >= 0 ? `, ${versOu(lieu)}` : ''}`);
+export const NOMS_REVENU = Object.freeze({ sol: 'restes au sol' });
+export const NOMS_ENTRETIEN = Object.freeze({ tissu: 'cellules', veines: 'veines', pompe: 'pompe du cœur', combat: 'combat' });
+export const NOMS_PERTES = Object.freeze({
+  maigre: 'cellules qui maigrissent', delie: 'fragment coupé de ton cœur', rendue: 'branche rétractée', coeur: 'pas de ton cœur', scalpel: 'scalpel', coupe: 'ta coupe',
+  isolee: 'cellules isolées mortes', trop: 'second cœur fondu', usure: 'usure au contact', lampe: 'lampe', gene: 'carte exprimée', coeurMort: 'Trésor d\'un cœur mort', autre: 'autres pertes',
+});
+export const perteCoupe = s => `coupe ${s > 0 ? deSouche(nomSouche(s)) : 'd\'une rivale'}`;
+export const NOMS_ECHANGES = Object.freeze({ pris: 'pris aux rivales', cede: 'pris par elles' });
+export const echangesAvec = s => (s > 0 ? { pris: `pris à ${nomSouche(s)}`, cede: `pris par ${nomSouche(s)}` } : NOMS_ECHANGES);

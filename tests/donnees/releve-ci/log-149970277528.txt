@@ -1,0 +1,61 @@
+﻿2026-12-11T12:19:59.3375275Z Current runner version: '2.338.2'
+2026-12-11T12:20:08.2480017Z ##[group]Run nice -n 19 node tools/tranche-ci.mjs --dossier out
+2026-12-11T12:20:08.2480721Z [36;1mnice -n 19 node tools/tranche-ci.mjs --dossier out[0m
+2026-12-11T12:20:08.2699618Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-11T12:20:08.2700300Z env:
+2026-12-11T12:20:08.2700951Z   TRANCHE_CAS: {
+  "id": "J2-38-contact-scripte-1-2",
+  "critere": "J2-38",
+  "lieu": "contact",
+  "variante": "scripte",
+  "graines": [
+    1,
+    2
+  ]
+}
+2026-12-11T12:20:08.2701814Z ##[endgroup]
+2026-12-11T12:20:16.2842095Z @@ J2-38-contact-scripte-1-2 {"critere":"J2-38","lieu":"contact","automate":"scripte","variante":"scripte","graine":1,"duree":null,"issue":{"etat":"gagne","cause":"objectif","tic":4020},"gagne":true,"ticGagne":4020,"avancement":1,"score":1.4417,"cellules":162,"empreinte":3918828780,"chronique":{"gisementAtteint F1":null,"contactNoue":1021,"telegraphe morsure Azur":null,"entaille Azur":null,"coupe Azur":3960,"delie Azur":1169,"coeurAMerci":4011,"devore ou epargne":4020,"marque 5 ou 17":4020,"lieuGagne":4020},"premierRepu":null,"pontBreche2400":0.0809,"traiter":{"devorer":{"acte":"devorer","refus":null,"ticEffet":4012,"azurApres":0,"humeur":-10,"epargnee":false,"ticGagne":4020,"depuis":4012},"epargner":{"acte":"epargner","refus":null,"ticEffet":4012,"azurApres":37,"humeur":3,"epargnee":true,"ticGagne":4020,"depuis":4012},"troc":{"acte":"troc","refus":5,"ticEffet":null,"azurApres":null,"humeur":null,"epargnee":null,"ticGagne":null,"depuis":4012},"tribut":{"acte":"tribut","refus":5,"ticEffet":null,"azurApres":null,"humeur":null,"epargnee":null,"ticGagne":null,"depuis":4012}}}
+2026-12-11T12:20:16.2851191Z @@ J2-38-contact-scripte-1-2 {"critere":"J2-38","lieu":"contact","automate":"scripte","variante":"scripte","graine":2,"duree":null,"issue":{"etat":"gagne","cause":"objectif","tic":3240},"gagne":true,"ticGagne":3240,"avancement":1,"score":1.55,"cellules":137,"empreinte":3596746198,"chronique":{"gisementAtteint F1":889,"contactNoue":1141,"telegraphe morsure Azur":null,"entaille Azur":null,"coupe Azur":2220,"delie Azur":2229,"coeurAMerci":3201,"devore ou epargne":3240,"marque 5 ou 17":3240,"lieuGagne":3240},"premierRepu":1372,"pontBreche2400":0.0529,"traiter":{"devorer":{"acte":"devorer","refus":null,"ticEffet":3202,"azurApres":0,"humeur":-10,"epargnee":false,"ticGagne":3210,"depuis":3202},"epargner":{"acte":"epargner","refus":null,"ticEffet":3202,"azurApres":72,"humeur":3,"epargnee":true,"ticGagne":3210,"depuis":3202},"troc":{"acte":"troc","refus":5,"ticEffet":null,"azurApres":null,"humeur":null,"epargnee":null,"ticGagne":null,"depuis":3202},"tribut":{"acte":"tribut","refus":5,"ticEffet":null,"azurApres":null,"humeur":null,"epargnee":null,"ticGagne":null,"depuis":3202}}}
+2026-12-11T12:20:16.2855644Z @@ tache {"id":"J2-38-contact-scripte-1-2","outil":"arene","cas":{"critere":"J2-38","lieu":"contact","variante":"scripte","graines":[1,2]},"parties":2,"victoires":2,"code":0,"commit":"815f715a101368f8c7c5aa9ee97c9c9a2dc8a6c7","run":"48781313105"}
+2026-12-11T12:20:16.2951540Z ##[group]Run actions/upload-artifact@v4
+2026-12-11T12:20:16.2951969Z with:
+2026-12-11T12:20:16.2952320Z   name: J2-38-contact-scripte-1-2
+2026-12-11T12:20:16.2952690Z   path: out/
+2026-12-11T12:20:16.2953025Z   retention-days: 5
+2026-12-11T12:20:16.2953596Z   if-no-files-found: warn
+2026-12-11T12:20:16.2953937Z   compression-level: 6
+2026-12-11T12:20:16.2954264Z   overwrite: false
+2026-12-11T12:20:16.2954597Z   include-hidden-files: false
+2026-12-11T12:20:16.2954973Z ##[endgroup]
+2026-12-11T12:20:16.4655647Z (node:2454) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-11T12:20:16.4656621Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-11T12:20:16.4727870Z With the provided path, there will be 3 files uploaded
+2026-12-11T12:20:16.4733280Z Artifact name is valid!
+2026-12-11T12:20:16.4734272Z Root directory input is valid!
+2026-12-11T12:20:16.7147688Z Beginning upload of artifact content to blob storage
+2026-12-11T12:20:16.7372015Z (node:2454) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-11T12:20:16.8022034Z Uploaded bytes 1604
+2026-12-11T12:20:16.8241539Z Finished uploading artifact content to blob storage!
+2026-12-11T12:20:16.8242852Z SHA256 digest of uploaded artifact zip is a4f9ce31d15b6f6ebeb1fa6a3c3a2003813bf35c43d87d213b94f0f580f5a66d
+2026-12-11T12:20:16.8243783Z Finalizing artifact upload
+2026-12-11T12:20:17.1398203Z Artifact J2-38-contact-scripte-1-2.zip successfully finalized. Artifact ID 16520469330
+2026-12-11T12:20:17.1400033Z Artifact J2-38-contact-scripte-1-2 has been successfully uploaded! Final size is 1604 bytes. Artifact ID is 16520469330
+2026-12-11T12:20:17.1613216Z Post job cleanup.
+2026-12-11T12:20:17.2842277Z (node:2467) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-11T12:20:17.2843578Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-11T12:20:17.3010390Z Post job cleanup.
+2026-12-11T12:20:17.4040359Z [command]/usr/bin/git version
+2026-12-11T12:20:17.4085927Z git version 2.56.1
+2026-12-11T12:20:17.4131142Z Temporarily overriding HOME='/home/runner/work/_temp/4bab258c-d00f-4124-bdf9-c1be76c2c122' before making global git config changes
+2026-12-11T12:20:17.4134705Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-11T12:20:17.4135911Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/plasmode/plasmode
+2026-12-11T12:20:17.4176729Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-11T12:20:17.4213440Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-11T12:20:17.4526857Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-11T12:20:17.4561747Z http.https://github.com/.extraheader
+2026-12-11T12:20:17.4565387Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-11T12:20:17.4614845Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-11T12:20:17.4943096Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-11T12:20:17.4981568Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-11T12:20:17.5527270Z Cleaning up orphan processes
+2026-12-11T12:20:17.5873291Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
