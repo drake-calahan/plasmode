@@ -1,6 +1,7 @@
 // Décision 190 du J3 (cahier, § 0.72), points (a) et (b) : ce que le sixième joueur neuf a lu de faux sur ses Appels (docs/v2/s1/neuf-s1-1-f.md, point 6, 2).
 // « N'avance plus : il attend du sucre » s'écrivait à 0:05 pendant que le bras avançait, et quand la vraie cause était son propre [D'abord].
-// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2i.mjs, séries A et B. Mesure contre le monde : tools/sondes/sucre-190.mjs.
+// (c) Une bulle posée sur « Poussée d'Azur dans 2 s » cachait le temps de l'adversaire.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2i.mjs. Mesure contre le monde : tools/sondes/sucre-190.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -144,4 +145,66 @@ test('190-2 : dans de vraies parties, deux Appels et [D\'abord] à l\'un : l\'au
     });
   }
   assert.deepEqual(faux, []); assert.ok(dits >= 150, `${dits} tics`);
+});
+
+// ---------------------------------------------------------------- (c) aucun compte à rebours de l'adversaire sous une bulle
+
+const TAILLES = [[1400, 966], [823, 707], [390, 844]], G = F.GENRES_INTENTION, S_ = F.GENRES_ANNONCE.prelevement;
+const couvert = (b, q) => Math.max(0, Math.min(b.x + b.l, q.x + q.l) - Math.max(b.x, q.x)) * Math.max(0, Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y));
+/** Une trame où Azur annonce `annonce` ([genre, x, y, tic]) et où un scalpel vise `scalpel` ([x, y]). */
+const datee = ({ annonce = null, scalpel = null, tic = 300 } = {}) => {
+  const v = F.creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: [[70, 60, AZUR], [71, 60, AZUR]], epingles: [], jetons: { libres: 1 }, tic, s1: { ordres: [] },
+    j2: { ...codeAzur(CORPS.length, 2), ...(annonce ? { intentionsAutres: [[2, annonce[0], annonce[1], annonce[2], 0, annonce[3]]] } : {}), ...(scalpel ? { annonces: [[S_, 200, 1000, 1100, 0, scalpel[1] * W + scalpel[0], scalpel[1] * W + scalpel[0] + 1, 3, 0, 0, 0, 0]] } : {}) } }));
+  v.revele.forEach((_, i) => { v.revele[i] = 1; }); return v;
+};
+const page = async ([l, h]) => {
+  const { casesBarre } = await import('../src/interface/ordres.js'), d = disposition(l, h, { j2: true, u1: true, barre: casesBarre(OPTIONS) }), camera = creerCamera({ largeur: W, hauteur: W, j2: true });
+  redimensionner(camera, l, h, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 }); return { d, camera };
+};
+const bulleSur = (x, y, id = 'tenir') => ({ id, titre: '', texte: 'Ce bras s\'amincit : tiens-le', partante: false, bouton: null, ancre: { genre: 'monde', x, y, place: null } });
+
+test('190 (c) : aux trois tailles, où que soient la bulle et l\'annonce, une bulle ne couvre ni « Poussée d\'Azur dans 2 s » ni « Scalpel 0:12 »', async () => {
+  const { placesDatees } = await import('../src/interface/lentilles.js'); assert.equal(typeof placesDatees, 'function', 'lentilles.js : placesDatees, pas encore');
+  for (const taille of TAILLES) {
+    const { d, camera } = await page(taille); let avant = 0; const mal = [];
+    for (const [ax, ay] of [[30, 30], [52, 40], [70, 34], [40, 60], [60, 72], [78, 56]]) for (const [dx, dy] of [[-6, -9], [0, -4], [4, 5], [10, -8], [14, 0], [-12, 6]]) for (const scalpel of [false, true]) {
+      const v = datee(scalpel ? { scalpel: [ax + dx, ay + dy] } : { annonce: [G.poussee, ax + dx, ay + dy, 320] }), D = placesDatees(v, camera, d.e, []); assert.equal(D.length, 1, `${scalpel ? 'scalpel' : 'annonce'} ${ax + dx}, ${ay + dy}`);
+      const pose = datees => modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle: bulleSur(ax, ay), datees }).bulle;
+      if (couvert(pose(undefined), D[0]) > 0) avant++;
+      if (couvert(pose(D), D[0]) > 0) mal.push([ax, ay, dx, dy, scalpel]);
+    }
+    assert.ok(avant >= 3, `${taille} : sans la règle, ${avant} fois couverte`); assert.deepEqual(mal, [], taille.join(' × '));
+  }
+});
+
+test('190 (c) : une bulle déjà posée s\'en va ailleurs à l\'image où l\'annonce arrive dessous ; le modèle repris d\'une image à l\'autre aussi', async () => {
+  const { placesDatees } = await import('../src/interface/lentilles.js'), { versEcran } = await import('../src/interface/camera.js');
+  for (const taille of TAILLES) {
+    const { d, camera } = await page(taille), sortie = {}, D = [], image = v => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle: bulleSur(66, 52), datees: placesDatees(v, camera, d.e, D) }, sortie).bulle });
+    const a = image(datee({ tic: 299 })), b = image(datee({ tic: 300 })); assert.deepEqual([b.x, b.y], [a.x, a.y], 'elle tient sa place');
+    // la cellule dont le mot s'écrirait au milieu de la bulle
+    let sous = null; for (let y = 6; y < 98 && sous === null; y++) for (let x = 6; x < 98; x++) { const p = versEcran(camera, x + 0.5, y + 0.5); if (Math.abs(p.x - a.x - a.l / 2) < 8 && Math.abs(p.y - 18 - a.y - a.h / 2) < 8) { sous = [x, y]; break; } }
+    if (sous === null) { assert.equal(taille[0], 390, `${taille} : la bulle est sur le disque`); continue; }   // au téléphone, elle est sous le disque : rien ne s'y écrit
+    const v = datee({ annonce: [G.coupe, ...sous, 340], tic: 301 }), c = image(v), q = placesDatees(v, camera, d.e, [])[0];
+    assert.ok(couvert(a, q) > 0, `${taille} : le témoin, l'annonce est sous la bulle`); assert.equal(couvert(c, q), 0, taille.join(' × '));
+  }
+});
+
+test('190 (c) : seul un temps daté pèse ainsi — ni le reste de ta Poussée ni « Azur vient manger » ; une bulle du bord (sous l\'Économie) cède aussi la place', async () => {
+  const { placesDatees } = await import('../src/interface/lentilles.js'), { d, camera } = await page([1400, 966]);
+  assert.deepEqual(placesDatees(datee({ annonce: [G.appelGisement, 60, 40, -1] }), camera, d.e, []), []);
+  assert.deepEqual(placesDatees(datee(), camera, d.e, [{}, {}]), [], 'la liste reprise ne garde rien d\'avant');
+  const bulle = { id: 'delie', titre: '', texte: 'Délié : la part coupée coûte.', partante: false, bouton: null, ancre: { genre: 'place', x: 0, y: 0, place: 'economie' } }, v = datee(), pose = datees => ({ ...modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle, datees }).bulle });
+  const a = pose([]), q = { x: a.x + 20, y: a.y + 10, l: 150, h: 18 }; assert.equal(couvert(pose([q]), q), 0);
+});
+
+test('190 (c) : la page donne au HUD les places des étiquettes datées à chaque image où une bulle se montre', async () => {
+  const { readFileSync } = await import('node:fs');
+  // (la suite n'ouvre pas principal.js : sa ligne s'y lit)
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud\.datees = entreeHud\.bulle === null \? AUCUNE_DATEE : placesDatees\(vue, camera, d\.e, datees\)/);
+});
+
+test('190-3 : dans une vraie partie, Le détour joué par l\'automate à l\'écran, graine 2, jusqu\'à 3:04 : aucune image où une bulle couvre une étiquette datée, aux trois tailles (à 3:00, en 823 × 707, la bulle « Menace » mordait sur « Scalpel 2:59 »)', async () => {
+  const { bullesDe, chargerEcran } = await import('../tools/sondes/bulles-190.mjs'), B = bullesDe(await chargerEcran(), 'detour', 2, { duree: 1840 });
+  assert.deepEqual(B.map(b => [b.taille, b.couvertes, b.cas]), TAILLES.map(t => [t.join('x'), 0, []])); assert.ok(B.every(b => b.datees >= 30 && b.images > 300), JSON.stringify(B.map(b => [b.images, b.datees])));
 });
