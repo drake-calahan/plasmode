@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerSignes, MUETS } from '../src/interface/signes.js';
 import { phraseCombat, frontCalme } from '../src/interface/textes/signes.js';
-import { carteDe } from '../src/interface/hud.js';
+import { carteDe, modeleHud } from '../src/interface/hud.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { versEcran } from '../src/interface/camera.js';
 import { trameEveil } from './aides/eveil-trame.mjs';
@@ -23,6 +23,14 @@ test('206 b, 4 : le mot d\'un combat est à la souris, en secondes, et la carte 
 test('206 b, 4 : la carte de lecture porte ce mot en tête, à la souris et au doigt', () => {
   const v = lire([[66, 52, 1]]), q = pageDe(v), p = versEcran(q.camera, 66.5, 52.5);
   for (const doigt of [false, true]) { const c = carteDe(v, { x: p.x, y: p.y, doigt }, q.camera, q.d, [], [], q.signes.phraseSous(p.x, p.y)); assert.equal(c.lignes[0], 'Ta cellule tombe en moins de 6 s contre Azur.'); assert.equal(c.mots, 1); assert.ok(c.lignes.length > 1); }
+});
+test('204 c, 2, vu sur la vraie page : un signe posé sur le sol nu dit son mot seul ; « Hors de ton corps, Stock 0 S, biomasse 0 % » ne le suit plus', () => {
+  const v = lire([[66, 52, 1]]), q = pageDe(v), sol = versEcran(q.camera, 60.5, 30.5), corps = versEcran(q.camera, 60.5, 52.5);
+  const lire2 = (p, doigt, dite) => { const l = { x: p.x, y: p.y, doigt }, a = carteDe(v, l, q.camera, q.d, [], [], dite), s = {}; const m = modeleHud({ vue: v, etat: { lecture: l }, camera: q.camera, disposition: q.d, notions: ['appel'], signes: { phraseSous: () => dite, pose: [] } }, s); assert.deepEqual([...m.lecture.lignes], a.lignes, 'les deux chemins de la carte'); return a.lignes; };
+  for (const doigt of [false, true]) {
+    assert.deepEqual(lire2(sol, doigt, 'Azur vient manger ici.'), ['Azur vient manger ici.']); assert.ok(lire2(corps, doigt, 'Azur vient manger ici.').length > 1, 'sur ton corps, la cellule se lit aussi');
+    assert.ok(lire2(sol, doigt, null).length > 1, 'sans signe, le sol se lit comme avant');
+  }
 });
 // (décision 208 a) l'essai du réglage des chiffres (206 b, 2) est parti avec eux ; nombres-208 dit qu'ils ne reviennent pas
 test('206 f : un signe ne bouge qu\'après une seconde entière de meilleure place, et ne revient pas', () => {
