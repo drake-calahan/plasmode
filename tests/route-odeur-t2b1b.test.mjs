@@ -134,18 +134,32 @@ test('T2b-1b, 3 et 199 (f) : deux ordres sur la même odeur — la Route va au f
   assert.equal(gisementRevele(c.monde, c.nums[0], c.org), true); assert.deepEqual([c.epingles()[0].fin, suivies(c.monde)], [but, []]);
 });
 
-test('T2b-1b, 3 : deux odeurs qui se recouvrent — la Route garde l\'odeur encore cachée quand le flocon révélé est déjà pris ; révélés ensemble, chacune le sien ; seule, elle prend le premier révélé', () => {
+test('T2b-1b, 3 : deux odeurs qui se recouvrent — la Route garde l\'odeur encore cachée quand le flocon révélé est déjà pris ; révélés ensemble, chacune le sien ; une fin déjà sur un flocon connu ne le quitte jamais', () => {
   // (au Dédale, 58 graines sur 60 ont deux taches qui se recouvrent)
-  const G = [{ x: 36, y: 24 }, { x: 45, y: 24 }], essai = (n, ordres) => {
+  const G = [{ x: 36, y: 24 }, { x: 41, y: 24 }], essai = (n, ordres) => {
     const s = scene({ gisements: G }), { monde: m } = s, T = s.nums.map(g => tache(m, g)); let p = null;
     for (let y = 0; y < m.H && p === null; y++) for (let x = 0; x < m.L && p === null; x++) if (T.every(t => (x - t.cx) ** 2 + (y - t.cy) ** 2 <= t.rayon ** 2) && m.gisement[y * m.L + x] === 0) p = [x, y];
     assert.ok(p !== null, 'un point dans les deux taches'); ordres(s, p, T); s.pousser(n);
     return { s, m, p, fins: s.epingles().map(e => (e.type === ROUTE ? e.fin : [e.x, e.y])), revele: s.nums.map(g => gisementRevele(m, g, s.org)) };
   };
+  const C0 = q => procheDe(q.m, q.s.nums[0], ...q.p);
   const a = essai(8, (s, p) => { s.route([20, 30], p); s.route([20, 34], p); });
   assert.deepEqual(a.revele, [true, false]); assert.deepEqual(a.fins, [procheDe(a.m, a.s.nums[0], ...a.p), a.p], 'la seconde garde l\'odeur encore cachée');
   a.s.pousser(9); assert.equal(gisementRevele(a.m, a.s.nums[1], a.s.org), true);
   assert.deepEqual(a.s.epingles().map(e => e.fin), [procheDe(a.m, a.s.nums[0], ...a.p), procheDe(a.m, a.s.nums[1], ...a.p)]);
+  // une Route tracée jusqu'à un flocon connu, dans l'odeur d'un autre : elle y reste quand l'autre se montre
+  const c = essai(8, () => {}), t = tache(c.m, c.s.nums[1]), but = procheDe(c.m, c.s.nums[0], t.cx, t.cy);
+  assert.ok((but[0] - t.cx) ** 2 + (but[1] - t.cy) ** 2 <= t.rayon ** 2, 'dans l\'odeur de l\'autre');
+  c.s.route([20, 30], but); c.s.pousser(9);
+  assert.equal(gisementRevele(c.m, c.s.nums[1], c.s.org), true); assert.deepEqual([c.s.epingles()[0].fin, suivies(c.m)], [but, []]);
+  // un Appel qui prend le flocon révélé compte comme une Route : la Route garde l'autre odeur
+  const d = essai(8, (s, p, T) => { const q = [0, 1, 2, 3].map(k => [T[0].cx - 6, T[0].cy + k]).find(([x, y]) => (x - T[1].cx) ** 2 + (y - T[1].cy) ** 2 > T[1].rayon ** 2); s.appel(...q); s.route([20, 34], p); });
+  assert.deepEqual([d.revele, d.s.epingles().map(e => e.type), d.fins[1]], [[true, false], [PRENDRE, ROUTE], d.p]);
+  // un flocon caché sans odeur à l'écran ne retient rien : les deux Routes vont au premier
+  const f = essai(8, (s, p) => { s.monde.etatJ2.sansTache[s.nums[1]] = 1; s.route([20, 30], p); s.route([20, 34], p); });
+  assert.deepEqual([f.revele, f.fins], [[true, false], [C0(f), C0(f)]]);
+  // la fin posée par chance sur une cellule du flocon caché : elle y reste, et l'écran le sait
+  const e = scene(); e.route([20, 30], [36, 24]); e.pousser(8); assert.deepEqual([e.epingles()[0].fin, suivies(e.monde).length], [[36, 24], 1]);
   const b = essai(17, (s, p) => { s.route([20, 30], p); s.route([20, 34], p); }), C = b.s.nums.map(g => procheDe(b.m, g, ...b.p));
   assert.deepEqual(b.revele, [true, true]); assert.deepEqual([...b.fins].sort(), [...C].sort(), 'révélés au même tic, chacune le sien');
 });

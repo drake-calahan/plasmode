@@ -12,9 +12,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const VI = 'src/interface/visee.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', CO = 'src/interface/couture.js', OR = 'src/interface/ordres.js', HU = 'src/interface/hud.js', TO = 'src/interface/textes/ordres.js';
+const VI = 'src/interface/visee.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', CO = 'src/interface/couture.js', OR = 'src/interface/ordres.js', HU = 'src/interface/hud.js', TO = 'src/interface/textes/ordres.js', SE = 'src/interface/selection.js';
 const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', RL = 'src/logique/relier.js', BR = 'src/logique/branche.js', BE = 'src/interface/branche.js', RN = 'src/logique/rendre.js', CR = 'src/logique/croissance.js', CP = 'src/logique/corps.js', FA = 'src/jeu/fantome.js', EJ = 'src/interface/ecran-j2.js';
-const viser = ['tests/viser-t2b1b.test.mjs'], route = ['tests/route-odeur-t2b1b.test.mjs'], couture = ['tests/couture-t2b1b.test.mjs'], branche = ['tests/branche-t2b1b.test.mjs'], relier = ['tests/relier-s1.test.mjs'];
+const viser = ['tests/viser-t2b1b.test.mjs'], route = ['tests/route-odeur-t2b1b.test.mjs'], couture = ['tests/couture-t2b1b.test.mjs'], branche = ['tests/branche-t2b1b.test.mjs'], relier = ['tests/relier-s1.test.mjs'], ecranT = ['tests/ecran-t2b1b.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : sur un flocon, une odeur ou une tache, un reste gris laisse passer l'Appel (point 1)
@@ -35,14 +35,30 @@ const MUTATIONS = [
   ['A15', 'la merci qu\'une autre rivale tient compte aussi', VI, ' && M[b + ME_ATTAQUANT] === JOUEUR', '', viser],
   // B : la fin d'une Route posée sur une odeur tient le flocon (point 3, 192 c)
   ['B1', 'la fin d\'une Route ne suit pas l\'odeur', OD, '} else if (t.type === TYPE_ROUTE) {', '} else if (false) {', route],
-  ['B2', 'le jalon courant suit, au lieu du dernier', OD, 'floconSuivi(monde, org, t.jalons[t.jalons.length - 2], t.jalons[t.jalons.length - 1], n)', 'floconSuivi(monde, org, t.x, t.y, n)', route],
+  ['B2', 'le jalon courant suit, au lieu du dernier', OD, 'const x = t.jalons[t.jalons.length - 2], y = t.jalons[t.jalons.length - 1], g', 'const x = t.x, y = t.y, g', route],
   ['B3', 'en route vers un jalon d\'avant, elle saute à la fin', IN, '  if (t.jalon < nb) return true;\n', '', route],
   ['B4', 'un flocon trop loin du jalon d\'avant est suivi', IN, 'if (!(d < LOIN && portee - d / PAS > 0)) return false;', '', route],
   ['B5', 'le dernier jalon arrivé garde sa cible d\'avant', IN, '  t.x = J[2 * nb]; t.y = J[2 * nb + 1];\n  if (serviceRelatif(monde)) repartir(monde, org, r);\n  recalculerAttrait(monde, org);\n  if (serviceRelatif(monde)) { const w', '  if (serviceRelatif(monde)) repartir(monde, org, r);\n  recalculerAttrait(monde, org);\n  if (serviceRelatif(monde)) { const w', route],
   ['B6', 'l\'attrait reste à l\'endroit d\'avant', IN, '  t.x = J[2 * nb]; t.y = J[2 * nb + 1];\n  if (serviceRelatif(monde)) repartir(monde, org, r);\n  recalculerAttrait(monde, org);\n', '  t.x = J[2 * nb]; t.y = J[2 * nb + 1];\n  if (serviceRelatif(monde)) repartir(monde, org, r);\n', route],
-  ['B7', '« d\'abord » ne passe pas en premier', OD, 'if (liste[r].n === dabord) suivre', 'if (false) suivre', route],
-  ['B8', 'un flocon que prend déjà la fin d\'une Route est suivi aussi', OD, 'fin = t.type === TYPE_ROUTE ? t.jalons.length - 2 : -1', 'fin = -1', route],
-  ['B9', 'la carte dit que c\'est un Appel', RE, 'texte: route ? ODEUR_SUIVIE_ROUTE : ODEUR_SUIVIE', 'texte: ODEUR_SUIVIE', route],
+  ['B7', 'une Route laisse un flocon déjà pris', OD, 'if (c < 0 && !odeurCachee(monde, org, x, y)) c = floconSuivi(monde, org, x, y, n, null);', '', route],
+  ['B8', 'elle quitte une odeur encore cachée pour un flocon déjà pris', OD, 'if (c < 0 && !odeurCachee(monde, org, x, y)) c', 'if (c < 0) c', route],
+  ['B11', 'révélés ensemble, deux Routes vont au même flocon', OD, 'let c = floconSuivi(monde, org, x, y, n, dejaVise);', 'let c = floconSuivi(monde, org, x, y, n, null);', route],
+  ['B12', 'une fin sur un flocon connu saute au suivant', OD, 'if (g !== 0 && gisementRevele(monde, g, org) && !vientDeSeMontrer(monde, g, n)) return;', '', route],
+  ['B13', 'la fin posée sur le flocon caché même ne le dit pas', OD, ' && !vientDeSeMontrer(monde, g, n)) return;', ') return;', route],
+  ['B14', 'un Appel laisse le flocon à la Route', OD, 'const c = floconSuivi(monde, org, t.x, t.y, n, dejaAppele);', 'const c = floconSuivi(monde, org, t.x, t.y, n, dejaVise);', route],
+  ['B15', 'la fin d\'une Route ne compte pas comme une prise', OD, 'if (liste[r].type === TYPE_ROUTE) {\n    const J', 'if (false) {\n    const J', route],
+  ['B16', 'un Appel ne compte pas comme une prise', OD, '  return dejaAppele(monde, org, g);', '  return false;', route],
+  ['B17', 'une odeur d\'un flocon déjà montré compte comme cachée', OD, 'if (sansTache[g] === 1 || gisementRevele(monde, g, org)) continue;', 'if (sansTache[g] === 1) continue;', route],
+  ['B20', 'un flocon caché dont l\'écran ne montre aucune odeur retient la Route', OD, 'if (sansTache[g] === 1 || gisementRevele(monde, g, org)) continue;', 'if (gisementRevele(monde, g, org)) continue;', route],
+  ['B18', 'deux étiquettes au même flocon', RE, 'if (!modele.parees.some(p => p.t0 === t && p.flocon === a2)) {', '{', ecranT],
+  ['B19', 'deux flocons, une étiquette', RE, 'p.t0 === t && p.flocon === a2', 'p.t0 === t', ecranT],
+  // H : [D'abord] sur la tête d'une Route en attente (neuf-s1-1-g, contact 42)
+  ['H1', 'la tête d\'un jalon en attente ne se touche pas', CT, 'a.jalons.some(([jx, jy]) => surGoutte(w, jx, jy, camera.echelle, true))', 'false', ecranT],
+  ['H2', 'seul le premier jalon se touche', CT, 'a.jalons.some(([jx, jy]) => surGoutte(w, jx, jy, camera.echelle, true))', 'surGoutte(w, a.x, a.y, camera.echelle, true)', ecranT],
+  ['H3', 'la tête d\'un jalon a la taille de celle d\'un Appel', SE, '(jalon ? TETE_JALON * e : TETE_EPINGLE)', '(TETE_EPINGLE)', ecranT],
+  ['H4', 'la tête ne suit pas l\'échelle de l\'écran', SE, 'const e = jalon && vise.ecran > 0 ? vise.ecran : 1;', 'const e = 1;', ecranT],
+  ['H5', 'un mur sous la tête répond avant elle', OR, "  const goutte = enRoute(x, y);\n  if (goutte !== null) return parti(goutte);\n", '', ecranT],
+  ['B9', 'la carte dit que c\'est un Appel', RE, 'texte = route ? ODEUR_SUIVIE_ROUTE : ODEUR_SUIVIE', 'texte = ODEUR_SUIVIE', route],
   ['B10', 'l\'écran propose encore la Route comme un raccourci', TO, "route: I('La Route est un Appel qui passe par où tu veux')", "route: I('La roche allonge le chemin : trace-le toi-même')", ['tests/propositions-s2c3.test.mjs']],
   // C : recoudre à la croix d'une rupture (point 4)
   ['C1', 'la croix ne se touche pas', CT, "if (sel.candidats.every(c => c.genre === 'structure') && toucherCroix(sx, sy, w)) return;", '', couture],
