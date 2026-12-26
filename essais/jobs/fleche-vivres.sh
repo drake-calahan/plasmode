@@ -1,0 +1,1 @@
+for g in $(seq 1 10); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/sondes/fleche-208.mjs --plans vivres --graines {}-{} --json | head -1 > out/i-{}.txt'; cat out/i-*.txt > out/c-fleche-vivres.jsonl
