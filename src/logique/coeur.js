@@ -362,7 +362,7 @@ const SANS_BORNE = 0x3fffffff;
 export function installerCoeur(monde) {
   const N = monde.N, T = monde.travail;
   champ(monde, 'corps', { type: Int32Array });               // corps de la cellule (composerCorps) ; 0 avant son premier calcul
-  champ(monde, 'tDelie', { type: Int32Array, defaut: -1 });   // tic où son corps est devenu délié ; -1 : pas délié
+  champ(monde, 'tDelie', { type: Int32Array, defaut: -1 });   // tic où son corps est devenu délié, ou du dernier contact de l'adversaire (toucherParts) ; -1 : pas délié
   // droit de son corps délié au cœur provisoire (1 : né délié à 30 cellules ou plus, et encore 15 au moins ; composerCorps)
   champ(monde, 'droitProvisoire', { type: Uint8Array });
   // Lobe gras : relaxation des distances (lobeGras), listes de chaque cœur (transport, evaluerRepu, crediterTresor), liste
@@ -377,7 +377,7 @@ export function installerCoeur(monde) {
   // corps (composerCorps) : pile du parcours ; par étiquette : taille, cœur, cellules nouvellement déliées, plus petit
   // tDelie, organisme
   T.pileCorps = new Int32Array(N); T.corpsTaille = new Int32Array(N + 1); T.corpsCoeur = new Uint8Array(N + 1);
-  T.corpsNouveaux = new Int32Array(N + 1); T.corpsDepuis = new Int32Array(N + 1); T.corpsOrg = new Uint8Array(N + 1); T.nCorps = 0;
+  T.corpsNouveaux = new Int32Array(N + 1); T.corpsTouches = new Uint8Array(N + 1); T.corpsDepuis = new Int32Array(N + 1); T.corpsOrg = new Uint8Array(N + 1); T.nCorps = 0;
   T.corpsDroit = new Uint8Array(N + 1);   // droit du corps au cœur provisoire (composerCorps, lu par coeursProvisoires)
   // corps de chaque cellule au calcul précédent, plus petite cellule de chaque corps (cœur d'un corps séparé sans coupe)
   T.corpsAvant = new Int32Array(N); T.corpsMin = new Int32Array(N + 1);
@@ -702,7 +702,7 @@ function quorum(monde, org, lab, taille) {
  * Étape d'une fois par seconde (tic ≡ 9 mod 10), après les corps et la migration. Fontes d'abord : un cœur provisoire dont
  * le corps est celui d'un autre cœur fond, dans le premier cœur non provisoire de ce corps (rang dans coeurs[]), sinon
  * dans le provisoire de plus petit rang (entre deux provisoires, celui de plus grand rang fond) ; du plus grand rang au plus
- * petit. Puis naissances : un corps délié depuis 180 tics au moins (tic − tDelie ≥ 180, le plus petit tDelie du corps),
+ * petit. Puis naissances : un corps délié, et que l'adversaire ne touche plus (toucherParts), depuis 180 tics au moins (tic − tDelie ≥ 180, le plus petit tDelie du corps),
  * qui a son droit au cœur provisoire (né délié à 30 cellules au moins, encore 15 au moins : composerCorps), dont une
  * cellule touche un gisement non vide, reçoit un cœur provisoire (naitreProvisoire) ; jamais de
  * cinquième cœur. Quorum (lot E1b du J3) : sans gisement, un corps de 30 cellules au moins dont le jeu porte `quorum` ;
@@ -731,6 +731,24 @@ export function coeursProvisoires(monde) {
       naitreProvisoire(monde, org, lab);
     }
   }
+}
+
+/**
+ * (Décisions 210-3 et 212 c du J3) Une part détachée que l'adversaire touche recommence son attente. Au pas de contact (contact.js), `liste` : les n premières cellules qui touchent une
+ * autre souche ; chaque corps délié (sans cœur) qui en a une est touché, et toutes ses cellules prennent pour tDelie le dernier calcul des corps (tic ≡ 9) : son second cœur naît
+ * DELAI_SECOND tics plus tard, au tic que la trame annonce (champ 58). Les deux camps. Forme d'avant : l'attente partait de la coupure, quoi que fasse l'adversaire.
+ */
+export function toucherParts(monde, liste, n) {
+  const { corps, tDelie, tic } = monde, touches = monde.travail.corpsTouches, orgs = monde.organismes, t = tic - tic % 10 - 1;
+  let vus = 0;
+  for (let c = 0; c < n; c++) { const j = liste[c], lab = tDelie[j] >= 0 ? corps[j] : 0; touches[lab] = 1; vus |= lab; }
+  touches[0] = 0;
+  if (vus === 0) return;
+  for (let id = 1; id < orgs.length; id++) {
+    const org = orgs[id], cellules = org.liste;
+    for (let a = 0; a < org.n; a++) { const i = cellules[a], d = tDelie[i]; tDelie[i] = (d >= 0) & (d < t) & (touches[corps[i]] === 1) ? t : d; }
+  }
+  for (let c = 0; c < n; c++) touches[corps[liste[c]]] = 0;
 }
 
 /**

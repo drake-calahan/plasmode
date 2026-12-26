@@ -40,6 +40,7 @@
 import { PART_MORDUE } from './organes/organes.js';
 import { ORGANISMES_MAX, publier, travailGarde } from './monde.js';
 import { mourir } from './corps.js';
+import { toucherParts } from './coeur.js';
 import { causeMort } from './rupture.js';
 import { CAUSES_RUPTURE } from './trame-format.js';
 import { evaluerMercis } from './traiter.js';
@@ -244,6 +245,7 @@ export function etapeContacts(monde) {
       contactN[j] = t < 254 ? t : 254;
     } else contactN[j] = 255;
   }
+  toucherParts(monde, liste, nL);   // (décision 210-3 : une part détachée que l'autre touche recommence son attente ; coeur.js)
   // la merci (traiter.js), sur l'état figé de la phase 1 : forces F, voisines k et tenue R de ce pas
   evaluerMercis(monde, sansK);
   noterFaims(monde);   // (décision 194, point 4 : lesquels de ces pas sont de la faim, pour la carte de fin ; coups.js)
