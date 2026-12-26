@@ -4,7 +4,7 @@ Branche `claude/barre-ordres`, partie de c1f91d88 (même `src` que 2e3c600f). La
 S1-2c3 (`contre-s1-2c3.md`). Le point (e) ne change rien : six seuils gardés, et l'ordre des lignes a maintenant son essai.
 
 **En bref.** À La lampe, un Appel posé sur une odeur emmenait le corps sous la lampe que le laborantin venait d'annoncer. Il reste maintenant où le joueur l'a posé, et la partie
-retrouve sa durée d'avant : 4 520 tics au lieu de 4 940. Près d'une pierre, l'écran n'ouvre plus jamais une Morsure sans [Appel ici]. Les cinq critères sont tenus.
+retrouve sa durée d'avant : 4 520 tics au lieu de 4 940. Le doigt sur une pierre près d'Azur, l'écran n'ouvre plus de Morsure sans [Appel ici] : 0 sur 3 328, contre 1 215. Les cinq critères sont tenus.
 
 ## Au directeur : trois précisions sur la condition
 
@@ -40,7 +40,7 @@ La troisième ligne va un peu plus loin que la lettre de 188 (b), qui ne parle q
 | 188-2, J2-38 à La lampe : 10 sur 10 | **tenu** | 10 sur 10, de 4 420 à 4 600 tics, médiane 4 435 |
 | 188-3, Premier contact, Éveil et Détour identiques à 2e3c600f | **tenu** | 24 parties, 24 empreintes identiques. En plus, 17 parties de Premier contact comparées à l'octet, tic par tic : aucun écart |
 | 188-4, 10 000 glissers près des deux portes : aucune Morsure sans [Appel ici] | **tenu** | 0 sur 3 328 Morsures, et 0 feuille sans Appel sur 734. Les mêmes glissers sur c1f91d88 : 1 215 Morsures et 28 feuilles sans Appel, et 245 refus « mur » |
-| 188-5, les cinq mutations meurent | **tenu** | X9, X13, X20, X22, X23 : 5 sur 5 prises, et les neuf autres jouées aussi (sept neuves, G5 et G6) |
+| 188-5, les cinq mutations meurent | **tenu** | X9, X13, X20, X22, X23 : 5 sur 5 prises. Toute la sonde rejouée sur le nouveau code : 83 sur 83 |
 
 Commandes, dans l'ordre des critères (`nice -n 10` ou plus, machine partagée) :
 
@@ -58,7 +58,8 @@ node tools/sondes/mutations-s2c3.mjs <copie jetable>
 - **188-3** : `releves/s2h-empreintes.jsonl`, graines 1 à 4 : Premier contact par les plans « trancher » et « vivres », Éveil et Détour par le joueur scripté et par l'automate à l'écran.
 - **188-4** : `pierre-188.mjs` est neuve. Le doigt se relâche à deux cellules au plus d'une pierre, là où ton corps et Azur sont tous deux à trois cellules d'elle ; 104 trames de vraies parties, trois tailles
   d'écran ; 4 123 relâchés sur la pierre même.
-- **188-5** : `releves/s2h-mutations.jsonl`. O9 à O15, G14 à G16, P23 et P24 sont neuves dans `mutations-s2c3.mjs` ; G6 suit sa ligne.
+- **188-5** : `releves/s2h-mutations.jsonl`. O9 à O15, G14 à G16, P23 et P24 sont neuves dans `mutations-s2c3.mjs` ; G6 suit sa ligne. L'essai « une partie où aucune tache n'est
+  touchée », rouge avant la tâche, n'est jamais le seul à prendre une mutation.
 
 ## 3. Essais
 
@@ -66,10 +67,12 @@ node tools/sondes/mutations-s2c3.mjs <copie jetable>
   change pas), et 779cf5c2, 2 sur 2. Ceux de (c) passent sur le code d'avant, qui était juste, et échouent sous leur mutation (f68c4ad0).
 - **Refondu** : `sondes-s2c3`, qui compte les mutations. Sa forme d'avant et la décision sont citées sur place.
 - **`modele.md`**, § 3.10, dit la règle.
+- **Intégration continue** : run 51870150693, sur c63a0aaa (le `src` final) : 3 821 essais, 16 échouent, **les mêmes 16** qu'à c1f91d88 avant la tâche (run 51867728553, 3 808 essais). Six
+  sont la dette nommée. Huit viennent de la réunion de T2a et passent à eddf8ee8 (`claude/t2a`, run 51867696386). Les deux derniers y échouent encore : « 164 (h) : la bulle de première rencontre »
+  (`affichage-s2c2`) et « décision 74 (b) : la ligne du relais » (`textes-j2`). La tâche n'en corrige aucun.
 
 ## 4. Ce qui n'est pas fait
 
 - **Huit parties sur quarante durent encore plus de 4 900 tics à La lampe** (graines 3, 7, 8, 29, 36, 38, 39 et 40), sans aucun Appel sous la lampe. Avant 161 (k), sept dépassaient aussi cette
   durée. La cause n'est pas cherchée.
-- Les 71 mutations d'avant de `mutations-s2c3.mjs` n'ont pas été rejouées sur le nouveau code, sauf G5 et G6 : `--verifier` dit seulement que chaque motif se trouve une fois.
 - La réunion avec S1-2f, qui change aussi `controle.js` (`relacher`, `majRuban`), reste à faire.
