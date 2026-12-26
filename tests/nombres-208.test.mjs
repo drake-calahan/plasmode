@@ -52,6 +52,8 @@ test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins d
   assert.equal(TEXTES_MAX, 3); const contact = (x, y) => (x === 66 && y === 52 ? 255 : 0);
   // quatre bras loin du contact : les trois plus pressés s'écrivent
   const loin = page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60], [4, 45, 85, 40]]); assert.deepEqual(mots(loin).sort(), ['s\'éteint : 2 s', 's\'éteint : 4 s', 's\'éteint : 6 s']);
+  // ceux que l'écran écrit encore comptent aussi
+  const ecrit = (x, y) => ({ genre: 'gain', texte: 'un mot', x, y, l: 80, h: 20 }); assert.deepEqual(mots(page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60]], { mots: [ecrit(900, 700), ecrit(950, 800)] })), ['s\'éteint : 2 s']);
   assert.deepEqual(bras(loin).map(o => o.numero).sort(), [1, 2, 3, 4]); assert.equal(anneau(loin).length, 4); assert.match(net(loin.au(30, 30)), /s'éteint dans 9 s/);
   // deux bras au contact : un seul texte, le plus pressé, dans l'ordre où ils viennent ou dans l'autre
   for (const [a, b] of [[85, 30], [30, 85]]) { const q = page([[1, 63, 47, a], [2, 63, 58, b]], {}, [], contact); assert.deepEqual(mots(q), ['s\'éteint : 3 s']); assert.equal(bras(q).length, 2); assert.equal(anneau(q).length, 2); }

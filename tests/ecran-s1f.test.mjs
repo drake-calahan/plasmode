@@ -113,6 +113,7 @@ test('154 c : le panneau Économie passe à la ligne : « Trésor plein » et la
 // vu au banc de la fenêtre (tools/verifier-ecran.mjs --fenetre, Carmin, 823 × 707 : la bulle coupait l'Économie de 30 × 112 px)
 test('154 c : une bulle évite le panneau Économie à la largeur que lui donnent « Trésor plein » et la ligne d\'état (leur largeur au style, 12 px de marge de chaque côté, le bord), aux deux tailles du paysage', () => {
   const css = readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8'), max = c => Number(css.match(new RegExp(`\\.hud \\.economie \\.${c} \\{[^}]*max-width: calc\\((\\d+)px`))[1]);
+  for (const c of ['plein', 'corps']) assert.equal(max(c), Number(css.match(/const LIGNE_ETAT = (\d+)/)[1]), `${c} : la place que la bulle évite est celle du style`);   // (208 b, 4) en bas, elle n'est plus jamais assez près pour le voir
   const vide = { surplus: '', addition: '', appels: '', tresor: null, stockP: null, pourri: null, plein: null, corps: null, nutriments: false, puces: { repu: false, delie: null } };
   for (const [L, H] of [[823, 707], [1400, 966]]) {
     const d = disposition(L, H, { j2: true, u1: true }), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }), E = d.places.economie;

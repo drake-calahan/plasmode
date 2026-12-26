@@ -101,7 +101,6 @@ const MUTATIONS = [
   ['K14', 'le second cœur se dessine plein', LE, 'if (c.second) { ctx.fillStyle', 'if (false) { ctx.fillStyle', coeur],
   ['P1', 'un signe se pose sur le contact', SI, 'return auContact(x, y, o.l, o.h, loin) >= loin;', 'return true;', front],
   ['P2', 'un signe change de place à la première meilleure place', SI, 'PATIENCE = 10;', 'PATIENCE = 1;', front],
-  ['P3', 'l\'écusson suit la cellule qui tombe', SI, 'o.tient = true;', 'o.tient = false;', front],
   ['T1', 'un contact sans perte se tait', SI, 'return frontCalme(soucheDe(vue, org));', 'return null;', front],
   // A : ce qui est à Azur (206 b et c, 204 c)
   ['A1', 'son cœur n\'a pas de signe', SI, 'if (i >= 0) { const o = demander(\'coeurAzur\'', 'if (false) { const o = demander(\'coeurAzur\'', azur],

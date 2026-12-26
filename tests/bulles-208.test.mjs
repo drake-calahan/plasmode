@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { creerEmergences, creerHud, disposition, modeleHud, placeBulle, STYLE } from '../src/interface/hud.js';
+import { creerEmergences, creerHud, disposition, modeleHud, placeBulle, LARGEUR_BULLE, STYLE } from '../src/interface/hud.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { creerCarnetActe1, avecAnnonces, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { avecAttente, ligneDuBas } from '../src/interface/ligne-bas.js';
@@ -53,6 +53,13 @@ test('208 b, 4 : elle monte de ce qu\'il faut, et pas plus, au-dessus d\'une feu
       if (coupe({ ...C, y: C.y + C.h - b.h, h: b.h }, E)) { montees++; assert.ok(b.y < C.y + C.h - b.h && b.y + b.h > E.y - 24 * p.d.e - 4, `${T}, (${x}, ${y}) : ${b.y} pour une épingle à ${E.y}`); } else assert.equal(Math.round(b.y + b.h), Math.round(C.y + C.h));
     }
     assert.ok(montees > 3, `${T} : ${montees}`);
+  }
+});
+test('208 b, 4 : aucune place à sa largeur au-dessus de la ligne : plus étroite, elle se glisse à côté, dans l\'écran, sans rien couvrir', () => {
+  for (const T of TAILLES.slice(0, 2)) {
+    const p = page(T), epingles = [10, 21, 32, 43, 54, 65].map((y, k) => ({ numero: 10 + k, x: 52, y, t0: 100 })), b = p.b(monde(20, 40), { epingles, etat: { feuille: { genre: 'coeur', rang: 0, x: 52, y: 52, puces: [] } }, neuf: true }), ou = `${T}`;
+    assert.equal(Math.round(b.l), Math.round(LARGEUR_BULLE * p.d.e), ou); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.l <= p.l && b.y + b.h <= p.h, `${ou} : ${b.x}, ${b.y}`);
+    for (const e of epingles) assert.ok(!coupe(b, surEpingle(p, e.x, e.y)), `${ou} : l'épingle en ${e.y}`); for (const nom of PANNEAUX) if (p.d.places[nom]) assert.ok(!coupe(b, p.d.places[nom]), `${ou} : ${nom}`); assert.ok(!coupe(b, p.d.places.feuille), `${ou} : la feuille`);
   }
 });
 test('208 b, 4 : la même bulle garde sa place d\'une image à l\'autre tant qu\'elle y tient ; une autre reprend la place du bas', () => {

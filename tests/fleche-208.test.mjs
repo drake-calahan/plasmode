@@ -33,6 +33,10 @@ test('208 b, 2 : deux combats loin l\'un de l\'autre ont chacun la leur ; un com
   const moi = [...CORPS, ...segment(60, 53, 60, 72), ...segment(61, 72, 66, 72)], elle = [...AZUR, ...segment(67, 70, 67, 74).map(([x, y]) => [x, y, 2])];
   const v = creerLecteur().lire(trameEveil({ corps: moi, etrangers: elle, epingles: [], jetons: { libres: 1 }, tic: 300, j2: { ...codeAzur(moi.length, elle.length), contact: (x, y) => ((x === 66 && y === 50) || (x === 67 && y === 72) ? 1 : 0) } }));
   assert.deepEqual(tracees(pageDe(v)).map(t => [t.couleur, t.sens[0]]).sort(), [[BLEU, -1], [OR, 1]].sort());
+  // ce qui se touche sans rien perdre ne fait pas un seul combat de deux
+  const calme = [...CORPS, ...segment(66, 57, 66, 74)], face = [...segment(67, 48, 67, 74)].map(([x, y]) => [x, y, 2]);
+  const w = creerLecteur().lire(trameEveil({ corps: calme, etrangers: face, epingles: [], jetons: { libres: 1 }, tic: 300, j2: { ...codeAzur(calme.length, face.length), contact: (x, y) => (x === 66 ? (y === 50 || y === 72 ? 1 : 255) : 0) } }));
+  assert.equal(fleches(pageDe(w)).length, 2, 'deux combats, une ligne calme entre eux');
 });
 test('208 b, 2 : deux tailles, et deux seulement : la grande quand deux cellules au moins tombent en six secondes', () => {
   const taille = contacts => Math.round(Math.max(...fleches(pageDe(lire(contacts))).map(o => 2 * o.r)));
@@ -88,6 +92,8 @@ test('206 f et 208 : une flèche née, ou retournée, reste une seconde au moins
   const [P] = image(300, [[66, 50, 1], [66, 53, 2]]); assert.equal(P[0], BLEU); for (let t = 301; t < 330; t++) assert.deepEqual(image(t, t % 2 ? [[66, 50, 2], [66, 53, 1]] : [[66, 50, 1], [66, 53, 2]]), [P], `tic ${t}`);
   const [Q] = image(330, [[67, 51, 1], [66, 50, 2]]); assert.equal(Q[0], OR, 'elle a trois secondes : elle se retourne'); for (let t = 331; t < 340; t++) assert.deepEqual(image(t, [[66, 50, 1]]), [Q], `tic ${t} : retournée depuis moins d'une seconde`); assert.equal(image(340, [[66, 50, 1]])[0][0], BLEU);
   for (const t of [341, 360, 380]) assert.equal(image(t, [[66, 50, 2]]).length, 1, 'la cellule suivante du même camp tombe presque aussi tôt : elle reste'); assert.deepEqual(image(381, [[66, 50, 3]]), [], 'plus rien ne tombe bientôt : elle s\'en va');
+  const taille = (t, contacts) => Math.round(2 * fleches(pageDe(lire(contacts, { tic: t }), { signes: grande })).map(o => o.r)[0]), grande = creerSignes(), petit = taille(300, [[66, 50, 1]]);
+  for (let t = 301; t < 330; t++) assert.equal(taille(t, t % 4 ? [[66, 50, 1], [66, 51, 1]] : [[66, 50, 1]]), petit, `tic ${t} : une taille qui ne dure pas une seconde ne se montre pas`); for (let t = 330; t < 341; t++) taille(t, [[66, 50, 1], [66, 51, 1]]); assert.ok(taille(341, [[66, 50, 1], [66, 51, 1]]) > petit);
   assert.equal(image(390, [[66, 50, 2]]).length, 0, 'à douze secondes, elle ne naît pas'); assert.equal(image(400, [[66, 50, 1]]).length, 1); assert.equal(image(405, []).length, 1); assert.equal(image(410, []).length, 0);
 });
 test('204 c et 163 c : la flèche dit le combat à la souris et au doigt, en secondes, et ouvre la feuille d\'Azur', () => {
@@ -96,4 +102,8 @@ test('204 c et 163 c : la flèche dit le combat à la souris et au doigt, en sec
 });
 test('206 b, 3 : la flèche ne compte pas parmi les trois signes, et la coupe garde sa phrase à côté d\'elle', () => {
   const v = lire([[66, 52, 1]], { j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } }), q = pageDe(v); assert.equal(fleches(q).length, 1); assert.deepEqual(q.N.mots.map(net), ['Coupe d\'Azur dans 6 s']);
+  // deux bras arrêtés près du contact, une coupe et une flèche : les quatre sont là
+  const L = [[1, 63, 47], [2, 63, 58]], w = lire([[66, 52, 1]], { epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })), j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } });
+  const modele = m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 0, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } };
+  const p = pageDe(w, { modele }).signes.pose; assert.deepEqual(p.map(o => o.genre).sort(), ['bras', 'bras', 'combat', 'coupeAzur']); assert.equal(p.filter(o => o.proche).length, 4, 'tous près du contact');
 });

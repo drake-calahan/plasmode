@@ -28,7 +28,7 @@ test('206 b et c : le cœur d\'Azur, dès qu\'il est vu, porte un cœur bleu en 
 });
 test('206 c : son nom et son Humeur ne s\'écrivent plus ; une lentille ouverte les rend ; tant qu\'on ne l\'a pas vue, son repère garde son nom', () => {
   const q = pageDe(vue({ humeur: -10 }), { lentille: 2 }); assert.equal(q.s.azur.etiquette.cachee, false); assert.equal(net(q.s.azur.etiquette.texte), 'Cœur d\'Azur · Humeur − 10');
-  const seul = pageDe(lire([], { etrangers: [], s1: { vivres: [-1, -1, 60, 32, 0, 0] }, j2: codeAzur(CORPS.length, 0) }), { azur: { x: 80, y: 60 } }); assert.equal(seul.s.azur.repere, true); assert.equal(seul.s.azur.etiquette.cachee, false); assert.deepEqual(tous(seul), []);
+  const seul = pageDe(lire([], { etrangers: [], s1: { vivres: [-1, -1, 60, 32, 0, 0] }, j2: codeAzur(CORPS.length, 0) }), { azur: { x: 80, y: 60 } }); assert.equal(seul.s.azur.repere, true); assert.equal(seul.s.azur.etiquette.cachee, false); assert.deepEqual(tous(seul), []); assert.equal(seul.signes.phraseSous(seul.s.azur.x, seul.s.azur.y), null, 'son repère a son mot : la souris ne dit pas « Cœur d\'Azur » d\'un cœur que tu n\'as pas vu');
 });
 test('206 c : l\'Humeur est à la souris, sur l\'anneau et sur son signe ; nulle, elle ne se dit pas', () => {
   const dit = (o, x = 84, y = 60) => net(pageDe(vue(o)).au(x, y));
@@ -46,6 +46,7 @@ test('206 b : sa Morsure annoncée est une gueule rouge en losange et son anneau
   const mord = [2, G.morsure, 66, 52, 1, 340], q = pageDe(vue({ annonces: [mord] })), [o] = signe(q, 'morsureAzur'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte], ['machoires', ROUGE, true, null]); assert.ok(Math.abs(o.part - 40 / 60) < 1e-9); assert.deepEqual(q.N.mots, [], '(208 b, 1) forme d\'avant : « 4 s » nu');
   assert.equal(net(q.au(66, 52)), 'Morsure d\'Azur dans 4 s. Elle ne mord que là où son corps touche le tien. Pour la parer : tranche le bras qui te touche.');
   assert.equal(net(pageDe(vue({ annonces: [mord], libres: 0 })).au(66, 52)), 'Morsure d\'Azur dans 4 s. Elle ne mord que là où son corps touche le tien. Pour la parer, il te faut un Appel libre : lève une épingle, puis tranche le bras qui te touche.');
+  assert.deepEqual(signe(pageDe(vue({ annonces: [[2, G.morsure, 66, 52, 3, 340]] })), 'morsureAzur'), [], 'sur une autre que toi, elle garde son mot');
   const pose = pageDe(vue({ annonces: [[2, G.morsure, 66, 52, 1, -1]] })); assert.deepEqual(signe(pose, 'morsureAzur'), [], 'posée, elle n\'a plus de date'); assert.match(net(pose.au(66, 52)), /^Morsure d'Azur\. Elle ne mord que/);
   const pousse = pageDe(vue({ annonces: [[2, G.poussee, 60, 40, 1, 340]] })); assert.deepEqual(tous(pousse), ['coeurAzur']); assert.match(net(pousse.au(60, 40)), /^Poussée d'Azur dans 4 s\. Son corps va pousser plus vite vers cette épingle\./);
 });

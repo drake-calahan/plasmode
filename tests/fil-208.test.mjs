@@ -40,6 +40,9 @@ test('208 b, 3 : un bras relié garde son trait, sans croix ni pointillé orange
 test('208 b, 3 : la croix est celle de la rupture dite, quand elle est là ; le trait ne saute pas quand elle s\'efface', () => {
   const coupee = (tic, bout) => lire({ tic, bout, evenements: tic === 300 ? [{ type: 'rupture', a1: 1, a2: 52 * 104 + 62, a3: 2 }] : [] }), fin = q => { const t = q.s.ressenti.traits[0]; return [Math.round(t.xc), Math.round(t.yc)]; };
   const avant = [lire({ tic: 299, bout: [...segment(61, 52, 62, 52), ...BOUT] })], q = pageDe(coupee(300, BOUT), { avant }), p = versEcran(q.camera, 62.5, 52.5); assert.equal(q.s.ressenti.croix.length, 1); assert.deepEqual(fin(q), [Math.round(p.x), Math.round(p.y)]);
+  // la croix d'une autre rupture, loin de ce bord, ou celle qui a coupé Azur, n'est pas la sienne
+  const croixDe = (x, qui) => fin(pageDe(lire({ tic: 300, bout: BOUT, evenements: [{ type: 'rupture', a1: qui, a2: 52 * 104 + x, a3: qui === 1 ? 2 : 1 }] }), { avant })), sans = fin(page());
+  assert.deepEqual(croixDe(40, 1), sans, 'une rupture à vingt cases'); assert.deepEqual(croixDe(63, 2), sans, 'une rupture d\'Azur');
   for (const tic of [301, 330, 470, 490]) avant.push(coupee(tic, BOUT)); const tard = pageDe(coupee(500, BOUT), { avant: [avant[0], coupee(300, BOUT), ...avant.slice(1)] }); assert.equal(tard.s.ressenti.croix.length, 0, 'dix-huit secondes après, la croix de l\'événement est partie'); assert.deepEqual(fin(tard), fin(q));
 });
 test('204 c : le mot est à la souris, sur l\'épingle, sur le trait et sur la croix ; pas sur le tronc', () => {

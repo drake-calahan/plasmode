@@ -58,6 +58,7 @@ test('204 c : à la souris et au doigt, sur le signe comme à l\'endroit visé :
   for (const [libres, dit] of [[1, AVEC], [0, SANS]]) { const q = pageDe(vue([COUPE(360)], 300, libres)), [o] = signe(q, 'coupeAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), dit); const p = versEcran(q.camera, 62.5, 52.5); assert.equal(net(q.signes.phraseSous(p.x + 4, p.y + 3)), dit); assert.equal(q.signes.phraseSous(o.x, o.y + 60), null); }
   assert.equal(net(phraseCoupe(2, 14, true)), AVEC.replace('6 s', '2 s'));
   const q = pageDe(vue([SORT(350)])), [o] = signe(q, 'sortAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), 'Azur dévore ton cœur dans 5 s. Écarte-la de lui avant la fin du compte.');
+  { const p = versEcran(q.camera, 52.5, 52.5); assert.match(net(q.signes.phraseSous(p.x, p.y)), /^Azur dévore ton cœur dans 5 s\./, 'sur ton cœur aussi : c\'est ce qui presse'); }
 });
 test('163 c et 206 : toucher le signe ouvre la feuille de l\'épingle d\'Azur, sans poser d\'Appel dessous', () => {
   assert.equal(SUJETS.coupeAzur, 'epingleRivale'); assert.equal(SUJETS.sortAzur, 'epingleRivale');
