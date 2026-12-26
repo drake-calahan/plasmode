@@ -1,0 +1,1 @@
+mkdir -p copie && git worktree add --detach copie/m HEAD; T() { node tools/sondes/mutations-$1.mjs copie/m --json --seules=$2; }; { T 163b I1,J1,J2,J3,J4,J5,J6,J7,J8,J9,J10,J11,J12,J13,J14,J15,J16,J17,J18,J19; T 162 T4; T 157 K2; T s1c C5; T s2c1 F1; T s2c3 A3; T 159 B5; T 160 V2; } > out/c-mut-vieux.jsonl
