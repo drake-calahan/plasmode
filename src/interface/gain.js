@@ -47,7 +47,7 @@ const AUCUN = Object.freeze({ e: 0, texte: '' }), etatGain = (e, cellules = 0) =
 export const dansLeSens = (c, e) => c === null || (c.hausse ? e < ETATS_GAIN.tient : c.famille === FA.entretien ? e === ETATS_GAIN.grandit || e === ETATS_GAIN.epaissit : e > ETATS_GAIN.tient);
 
 const releve = () => ({
-  p: -9, bon: false, frappe: false, pousse: false, s: 0, net: 0, n: 0, m: 0, tresor: 0, tresors: 0, veines: 0, tissu: 0, phi: 0, pompe: 0, combat: 0, cede: 0, usure: 0, part: new Float64Array(NF), termes: [0, 0, 0, 0],
+  p: -9, bon: false, frappe: false, s: 0, net: 0, n: 0, m: 0, tresor: 0, tresors: 0, veines: 0, tissu: 0, phi: 0, pompe: 0, combat: 0, cede: 0, usure: 0, part: new Float64Array(NF), termes: [0, 0, 0, 0],
   miennes: new Int32Array(CG_NB_FLOCONS), nourries: new Int32Array(CG_NB_FLOCONS), rivales: new Int32Array(CG_NB_FLOCONS), coupees: new Int32Array(CG_NB_FLOCONS), reste: new Float64Array(CG_NB_FLOCONS),
 });
 
@@ -173,7 +173,7 @@ export function creerGain() {
   function relever(vue, p) {
     const a = R[2], B = vue.bilan, L = vue.lignes, C = vue.comptes, G = vue.gisements, P = vue.proprio, W = vue.W, x = a.part, h = coeurDe(vue);
     R = [a, R[0], R[1]];
-    a.p = p; a.frappe = frappe; a.pousse = pousse; a.termes[0] = rnd(B[BI_REVENU]); a.termes[1] = rnd(B[BI_ENTRETIEN]); a.termes[2] = rnd(B[BI_PERTES]); a.termes[3] = rnd(B[BI_ECHANGES]);
+    a.p = p; a.frappe = frappe; a.termes[0] = rnd(B[BI_REVENU]); a.termes[1] = rnd(B[BI_ENTRETIEN]); a.termes[2] = rnd(B[BI_PERTES]); a.termes[3] = rnd(B[BI_ECHANGES]);
     a.s = a.termes[0] + a.termes[1] + a.termes[2] + a.termes[3];
     a.veines = vue.tableauBord[TB_ENTRETIEN_VEINES]; a.tissu = vue.tableauBord[TB_ENTRETIEN_TISSU]; a.pompe = L[3]; a.combat = Math.max(0, L[2] - a.veines - a.tissu); a.cede = C[CG_CEDE];
     let flocons = 0; for (let g = 0; g < CG_NB_FLOCONS; g++) { x[g] = C[CG_FLOCONS + g]; flocons += x[g]; }
@@ -273,7 +273,7 @@ export function creerGain() {
     const h = coeurDe(vue), a = R[0], b = R[1];
     if (h < 0 || a.p < 0 || b.p !== a.p - 1 || rnd(vue.coeurs[h + CO_TRESOR]) >= rnd(vue.coeurs[h + CO_PLAFOND])) return 0;
     const depuis = vue.coeurs[h + CO_TRESOR] - a.tresor, d = Math.abs(depuis) >= TRESOR_BOUGE ? depuis : a.tresor - b.tresor;
-    return d >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse : a.bon && a.s >= 1 && a.net > NEUTRE && a.phi <= CONCENTRATION_PUITS && !a.pousse ? SENS_TRESOR.sec : SENS_TRESOR.reste;
+    return d >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse : a.bon && a.s >= 1 && a.net > NEUTRE && a.phi <= CONCENTRATION_PUITS ? SENS_TRESOR.sec : SENS_TRESOR.reste;
   }
 
   function feuille(vue) {
