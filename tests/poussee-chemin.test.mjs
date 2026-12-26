@@ -181,6 +181,9 @@ test('197 (b) : le chemin qui bute sur le flanc d\'une rivale et ne gagne rien p
   // le même, une ouverture en face de l'épingle : il y passe
   const t = scene({ x: 30, rival: [...mur3(19, 1, 16), ...mur3(19, 24, 38)] }); pousser(t);
   assert.deepEqual(refus(t.monde), []); assert.equal(chemin(ligne(t.monde)).at(-1), ix(27, 20));
+  // trois cellules, pas deux : le flanc, deux cellules plus court, laisse gagner 17 au lieu de 11 (5 la cellule droite, 7 la diagonale)
+  refusee(scene({ x: 30, rival: mur3(23, 1, 30) }), 'rivale devant', 2, 'deux cellules gagnées');
+  const u = scene({ x: 30, rival: mur3(23, 1, 28) }); pousser(u); assert.deepEqual(refus(u.monde), []); assert.equal(ligne(u.monde).n, 9);
 });
 
 test('197 (b) : une épingle qu\'une rivale enferme se refuse, même de loin, quand le chemin ne la touche pas encore ; sans rivale, les murs seuls ne changent rien', () => {

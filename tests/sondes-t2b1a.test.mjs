@@ -41,17 +41,21 @@ test('fumée : tools/sondes/mutations-t2b1a.mjs porte le chemin de la Poussée (
   const R = releve('t2b1a-mutations'); assert.deepEqual(R.filter(m => m.prise !== true || m.invalide !== false).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(R.map(m => m.id), ids);
 });
 // Les tableaux du rapport (docs/v2/s1/lot-t2b-1a.md) se relisent dans les relevés
+// (étendu, décision 197 a et b : la règle rendue, `final`, à côté de celles d'avant, `base`, `poussee`, `coeur` et `gratuit` ; 180-1 aux graines 241 à 320, que personne
+// n'avait lues. Forme d'avant : les mêmes nombres, sans `final` ; t2b1a-j2-38 était celui de `coeur`, dix sur dix aussi)
 test('les relevés t2b1a-* portent les bornes que le rapport cite : 200 graines par plan, l\'écran, J2-38, les ordres suivis, et 180-1', () => {
   const gagne = x => x.etat === 'gagne' || x.gagne === true, compte = (L, f) => [L.filter(f).filter(gagne).length, L.filter(f).length], P = releve('t2b1a-plans'), E = releve('t2b1a-ecran'), J = releve('t2b1a-j2-38-neuves'), O = releve('t2b1a-ordres');
   const plan = (regle, nom) => compte(P, x => x.regle === regle && x.plan === nom);
-  for (const [nom, ...v] of [['vivres', 173, 172, 167], ['trancher', 107, 111, 113], ['assaut', 121, 134, 127], ['attendre3', 33, 35, 35], ['attendre', 1, 5, 3]]) assert.deepEqual(['base', 'poussee', 'coeur'].map(r => plan(r, nom)), v.map(n => [n, 200]), nom);
+  for (const [nom, ...v] of [['vivres', 173, 172, 167, 167], ['trancher', 107, 111, 113, 112], ['assaut', 121, 134, 127, 124], ['attendre3', 33, 35, 35, 38], ['attendre', 1, 5, 3, 3]]) assert.deepEqual(['base', 'poussee', 'coeur', 'final'].map(r => plan(r, nom)), v.map(n => [n, 200]), nom);
+  assert.deepEqual(plan('sansRefus', 'assaut'), [125, 200], 'assaut, sans le refus de 197 (b) : il n\'y perd rien');
   const ecran = (regle, a, b) => compte(E, x => x.regle === regle && x.graine >= a && x.graine <= b);
-  assert.deepEqual(['base', 'poussee', 'coeur', 'gratuit'].map(r => [ecran(r, 1, 20)[0], ecran(r, 1, 80)[0]]), [[19, 74], [19, 76], [18, 74], [19, 74]]);
+  assert.deepEqual(['base', 'poussee', 'coeur', 'gratuit', 'final'].map(r => [ecran(r, 1, 20)[0], ecran(r, 1, 80)[0]]), [[19, 74], [19, 76], [18, 74], [19, 74], [19, 75]]);
   assert.deepEqual(['base', 'coeur', 'gratuit'].map(r => ecran(r, 201, 280)), [[66, 80], [67, 80], [64, 80]]);
-  assert.deepEqual(['base', 'poussee', 'coeur', 'gratuit'].map(r => compte(J, x => x.regle === r)), [[32, 40], [33, 40], [33, 40], [31, 40]]); assert.deepEqual(compte(releve('t2b1a-j2-38'), () => true), [10, 10]);
+  assert.deepEqual(['base', 'poussee', 'coeur', 'gratuit', 'final'].map(r => compte(J, x => x.regle === r)), [[32, 40], [33, 40], [33, 40], [31, 40], [30, 40]]); assert.deepEqual(compte(releve('t2b1a-j2-38'), () => true), [10, 10]);
   assert.deepEqual(['base', 'coeur', 'gratuit'].map(r => compte(O, x => x.regle === r && x.plan === 'ordres')), [[136, 160], [128, 160], [131, 160]]);
-  const Q = releve('t2b1a-180'), S = Q.filter(l => l.resume && !l.variante), poussees = Q.filter(l => !l.resume), dans = { '1-40': x => x.graine <= 40, '201-240': x => x.graine > 200, '1-40 et 201-240': () => true };
+  const Q = releve('t2b1a-180'), S = Q.filter(l => l.resume && !l.variante), poussees = Q.filter(l => !l.resume), dans = { '1-40': x => x.graine <= 40, '201-240': x => x.graine > 200 && x.graine <= 240, '1-40 et 201-240': x => x.graine <= 240, '241-320': x => x.graine > 240 };
   for (const s of S) { const { resume: _, plan: p, graines, ...r } = s; assert.equal(p, 'assaut'); assert.deepEqual(POUSSEE.resumer(poussees.filter(dans[graines])), r, graines); }
-  assert.deepEqual(S.map(s => [s.gains[0].mediane, s.gains[1].mediane, s.payees]), [[5, 4, 29], [4, 1, 47], [5, 2, 76]]);
+  assert.deepEqual(S.map(s => [s.gains[0].mediane, s.gains[1].mediane, s.payees]), [[5, 4, 29], [4, 1, 47], [5, 2, 76], [6.5, 5, 30]]);
+  const neuves = Q.filter(l => l.resume && l.graines === '241-320'); assert.deepEqual(neuves.map(s => [s.variante ?? 'final', s.gains[1].mediane, s.gains[1].trois, s.payees, s.bouches.payees]), [['final', 5, 19, 30, 0], ['sansRefus', 1, 34, 87, 106]], '197 (b)');
   assert.deepEqual(Q.filter(l => l.variante === 'passageOuvert').map(s => s.gains[1].mediane), [2, 1, 1], 'viser par le passage ouvert ne fait pas mieux');
 });
