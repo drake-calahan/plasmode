@@ -1,0 +1,1 @@
+for g in $(seq 1 10); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/arene.mjs --critere J2-38 --lieu detour --variante scripte --graines {}-{} --sortie out/j-{}.jsonl'; cat out/j-*.jsonl > out/c-detour-$(cat essais/nom).jsonl
