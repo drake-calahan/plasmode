@@ -5,7 +5,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
 import { creerSuiviAzur, suivreAzur } from '../src/interface/vue-ecran.js';
-import { ligneCompte } from '../src/interface/textes/fins.js';
 import { grandeursTrame } from '../src/interface/carnet.js';
 import { porteeMorsure, defautPortee } from '../src/interface/portee-morsure.js';
 import { PORTEE_PEAU } from '../src/interface/visee.js';
@@ -36,17 +35,19 @@ function siens(cellules, pierres = []) {
   const elle = [...FIL, ...cellules.map(c => [...c, 2])], s = creerSuiviAzur();
   suivreAzur(monde({ tic: 3060, corps: CORPS, etrangers: [...elle, ...pierres.map(c => [...c, F.PROPRIO_MUR])], gisements: [{ numero: 0, x: 40, y: 52, reste: 300, resteInitial: 300, rayon: 3, tenu: 1 }, { numero: 1, x: 24, y: 52, reste: 300, resteInitial: 300, rayon: 3, tenu: 1 }, { numero: 4, x: CX, y: CY, reste: 300, resteInitial: 300, rayon: RAYON }],
     objectif: { id: F.OBJECTIFS.rivale, fin: 6000 }, s1: { vivres: [74, 40, 0, 0, 0, 0] }, j2: { voies: [6, 6, 47, F.VO_ASSIEGEE] } }), s);
-  return /Azur (aucun|\d+)\./.exec(ligneCompte(s.compte))[1];
+  // lu au suivi depuis que la carte ne dit plus combien Azur en tenait (194 e, « , et Azur ne mangeait plus sur aucun ») ; la forme d'avant lisait « Azur aucun. » ou
+  // « Azur 1. » dans la phrase. Le nombre décide encore de la phrase : à égalité, « Azur n'a plus trouvé de quoi manger. »
+  return s.compte.siens;
 }
 test('garde 2 (165 b) : un flocon est un disque, pas un carré : ses coins ne le font pas tenir', () => {
   assert.ok(COINS.length >= 8 && DISQUE.length > 8);
-  assert.equal(siens(DISQUE.slice(0, F.TENU_MIN)), '1', 'le témoin : huit cellules sur le flocon');
-  assert.equal(siens([...DISQUE.slice(0, F.TENU_MIN - 1), ...COINS]), 'aucun', 'sept sur le flocon, les autres aux coins');
-  assert.equal(siens(COINS), 'aucun');
+  assert.equal(siens(DISQUE.slice(0, F.TENU_MIN)), 1, 'le témoin : huit cellules sur le flocon');
+  assert.equal(siens([...DISQUE.slice(0, F.TENU_MIN - 1), ...COINS]), 0, 'sept sur le flocon, les autres aux coins');
+  assert.equal(siens(COINS), 0);
 });
 test('garde 3 (165 b) : une pierre sur le disque d\'un flocon ne compte pas pour elle', () => {
-  assert.equal(siens(DISQUE.slice(0, F.TENU_MIN - 1), DISQUE.slice(F.TENU_MIN - 1)), 'aucun', 'sept cellules à elle, tout le reste en pierre');
-  assert.equal(siens(DISQUE.slice(0, F.TENU_MIN), DISQUE.slice(F.TENU_MIN)), '1', 'le témoin');
+  assert.equal(siens(DISQUE.slice(0, F.TENU_MIN - 1), DISQUE.slice(F.TENU_MIN - 1)), 0, 'sept cellules à elle, tout le reste en pierre');
+  assert.equal(siens(DISQUE.slice(0, F.TENU_MIN), DISQUE.slice(F.TENU_MIN)), 1, 'le témoin');
 });
 
 test('garde 4 (168 a) : le délai de sa Morsure est celui de sa Morsure, jamais celui d\'une autre de ses annonces', () => {
