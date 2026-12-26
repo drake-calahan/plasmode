@@ -106,7 +106,8 @@ test('T2b-1b, 5 : l\'aperçu montre les cellules qui partent, les compte et dit 
   const M = mondeDe(P), org = M.organismes[1], montre = attendu.filter(i => (v.fantome[i] & 3) !== 0); assert.equal(montre.length, attendu.length, 'le tracé');
   // tout le bras a la même marque, une cellule déjà morte au bout d'un pouls aussi ; la ligne compte ses cellules, et ne dit pas « meurent » pour elles, seulement pour les autres
   assert.deepEqual([...new Set(attendu.map(i => v.fantome[i] & 3))], [2]); const ligne = net(texteFantome(v, { type: 'rendre', x: 28, y: 61 }));
-  assert.ok(ligne.includes(`${attendu.length} cellules se rétractent : ${Math.round(A[AA_K1] / 1000)} S pour ton corps en 3 pouls`), ligne); const B = new Set(attendu); let autres = 0; for (let i = 0; i < v.N; i++) if ((v.fantome[i] & 1) === 1 && v.proprio[i] === 1 && !B.has(i)) autres++;
+  // (une ligne à 390 × 844, 260 px à 13 px de corps, relevé sur la vraie page ; premier jet : « 26 cellules se rétractent : 11 S pour ton corps en 3 pouls », sur deux)
+  const effet = `${attendu.length} cellules rendent ${Math.round(A[AA_K1] / 1000)} S en 3 pouls`; assert.ok(ligne.includes(`\n${effet}\n`) || ligne.endsWith(`\n${effet}`), ligne); assert.ok(effet.length <= 38, effet); const B = new Set(attendu); let autres = 0; for (let i = 0; i < v.N; i++) if ((v.fantome[i] & 1) === 1 && v.proprio[i] === 1 && !B.has(i)) autres++;
   assert.equal(Number(/meurent : (\d+) à toi/.exec(ligne)?.[1] ?? 0), autres, ligne); assert.ok(autres < 5, `${autres}`); conforme(ligne.split('\n')[1]);
   // ce que le corps garde de plus que le bras n'ait brûlé : la matière du bras, moins ce que la fonte brûle (cumul pertes), relevée dans le monde
   const c0 = org.P.composition[0], de = i => c0 * M.m[i], m0 = attendu.reduce((s, i) => s + de(i), 0); soumettreJoueur(P, { type: 'rendre', x: 28, y: 61 }); for (let k = 0; k < 180; k++) avancerPartie(P, 1);
