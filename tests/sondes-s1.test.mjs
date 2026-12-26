@@ -153,7 +153,8 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
   // (refondu à la décision 162 : le naïf ne met plus Azur à merci à la graine 1 ; puis à la décision 177, ni à la 2 ; il le fait à la
   // graine 10. Formes d'avant : « '1-1' », « '2-2' »)
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : il le fait de nouveau à la graine 1, plus à la 10. Forme d'avant : « '10-10' »)
-  const e = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
+  // (refondu, décision 199 b : l'Appel va droit, et il ne le fait plus à la graine 1 ; de 1 à 10, à la graine 6. Forme d'avant : « '1-1' »)
+  const e = lancer('merci-contact-v1.mjs', '--graines', '6-6', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
   const n = e.lignes[0];
   assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
 });
@@ -201,11 +202,11 @@ test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 6, 6 000 tics, c
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
-  // Premier contact, graine 2 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
+  // Premier contact, graine 5 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
   // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre ; graine 14 depuis la
   // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux ; graine 9 depuis la décision 161 k, au tic 1 475 ;
-  // graine 2 depuis la conduite d'Azur de 171, réunie ici, au tic 1 238)
-  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '2-2', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  // graine 2 depuis la conduite d'Azur de 171, réunie ici, au tic 1 238 ; graine 5 depuis la décision 199 b, l'Appel va droit, quatorze cellules au tic 1 161)
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '5-5', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 

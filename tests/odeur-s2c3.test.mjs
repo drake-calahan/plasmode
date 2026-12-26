@@ -168,7 +168,9 @@ const SANS_TACHE = [
 // « odeurs » muette comme avec elle. Forme d'avant : 3731356418)
 // (refondu, lot T2b-1a, décision 191 a : à Premier contact et au Dédale le cœur ne marche plus que sur ordre ; sans `coeurFixe`, 2311686396 et 1181522768, les formes d'avant ; les nouvelles
 // sont les mêmes, l'étape « odeurs » muette comme avec elle)
-const EMPREINTES = [4275027133, 3245722213, 1744338325];
+// (refondu, décision 199 b : l'Appel va droit au Détour et à Premier contact, chez Azur aussi ; sans `appelDroit`, 4275027133 et 3245722213, les formes d'avant ; les nouvelles sont les mêmes,
+// l'étape « odeurs » muette comme avec elle)
+const EMPREINTES = [3585719377, 1257505331, 1744338325];
 export function jouerSansTache([lieu, graine, fin, ordres]) {
   const P = creerPartie(lireLieu(lieu), { graine }), M = mondeDe(P);
   for (const [tic, c] of ordres) {

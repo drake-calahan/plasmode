@@ -55,7 +55,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const A = await charger(avant), B = await charger(apres), { journalDePlan } = await import('./arret-183.mjs'), parties = [];
   for (const [j, g] of [['d', 13], ['d', 14], ['e', 21], ['e', 22]]) parties.push([`joueur neuf ${j}`, g, () => JSON.parse(readFileSync(new URL(`../../tests/donnees/neuf-${j}-contact-${g}.json`, import.meta.url), 'utf8')).ordres.map(([tic, commande]) => ({ tic, commande }))]);
   // (décision 186 b) une partie où le joueur envoie son cœur quelque part : le champ 52 y écrit le chemin de l'ordre
-  const mene = JSON.parse(readFileSync(new URL('../../tests/donnees/t2b1a-coeur-merci-g13.json', import.meta.url), 'utf8')); parties.push(['cœur mené', mene.graine, () => mene.journal]);
+  const mene = JSON.parse(readFileSync(new URL('../../tests/donnees/t2b1c-coeur-merci-g6.json', import.meta.url), 'utf8')); parties.push(['cœur mené', mene.graine, () => mene.journal]);
   for (let g = 1; g <= option('parties', 2); g++) for (const plan of ['assaut', 'trancher', 'vivres']) parties.push([plan, g, () => journalDePlan(plan, g)]);
   let faux = 0;
   for (const [nom, g, lire] of parties) { const r = comparerPartie(A, B, g, await lire(), option('fin', 6000)); faux += r.ecart === null ? 0 : 1; console.log(JSON.stringify({ partie: nom, graine: g, tics: r.tics, ecart: r.ecart, trame: r.trame, avant: +r.avant.toFixed(3), apres: +r.apres.toFixed(3) })); }
