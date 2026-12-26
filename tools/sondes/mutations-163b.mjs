@@ -63,7 +63,7 @@ const MUTATIONS = [
   ['J4', 'une mort loin de la Morsure est à elle', CO, '(mordues & mordue[j]) === 0', 'mordues === 0', mesurer],
   ['J5', 'un flocon tenu qu\'elle ne vise pas', CP, '&& dx * dx + dy * dy <= rayon * rayon) s.vises', ') s.vises', compter],
   ['J6', 'la ligne dite d\'un autre lieu', FI, "parLaFaim = lieu === 'contact' && azur !== null", 'parLaFaim = azur !== null', compter],
-  ['J7', 'une partie reprise d\'avant ce relevé se dit sans coupe', CS, 'if (sansCoups && m.tic > 0) org.etatJ2.coups.coupes = -1;', '', mesurer],
+  ['J7', 'une partie reprise d\'avant ce relevé se dit sans coupe', CO, 'C.coupes = -1; ', '', mesurer],
   ['J8', 'la page ne suit plus ce qui a compté', VE, 'suivreVivres(vue, s.vivres); suivreCompte(vue, s.compte);', 'suivreVivres(vue, s.vivres);', compter],
   ['J9', 'la marque dit « gagné sans couper ton corps » (forme d\'avant)', TR, "'sans coupe dans ton propre corps'", "'gagné sans couper ton corps'", compter],
   ['J10', 'la ligne dite d\'une victoire en pressant son cœur (forme d\'avant)', FI, 'azur.siege && (aMerci(choix, azur) ||', '(aMerci(choix, azur) ||', compter],
