@@ -67,6 +67,15 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
   assert.deepEqual(vus, [1, 1], 'l\'essai a vu une Morsure qui prend et une qui ne prend rien');
 });
 
+// (décision 189 a) L'écran dit « portée en calcul » tant que ce champ est vide : il doit finir par se remplir, même quand la Morsure ferait prendre moins que sans
+// elle (une autre mord déjà, et la nouvelle lui prend son S). Aucun cas vu sur 215 secondes Morsures de cette partie ; la jumelle est donc retouchée ici.
+test('189 (a) : une Morsure qui prendrait moins que rien annonce 0 S : l\'aperçu n\'est jamais « en calcul » pour toujours', () => {
+  const P = partieAu(1440), G = lancerFantome(P, { type: 'mordre', cible: 2, x: 55, y: 59 }, { mode: 'complet' });
+  while (!avancerFantome(G, 0).fini); G.jumelle.monde.organismes[1].etatJ2.evolution.morsure -= 50;
+  for (let k = 0; k < 400 && G.suite; k++) avancerFantome(G, 0);
+  assert.equal(G.suite, false, 'il a fini'); assert.deepEqual(trameDuFantome(P, G).acte, [COMMANDES.mordre, 2, 0, 0, 0, 150, 0, 0]); annulerFantome(G);
+});
+
 test('168 (c) : le S pris avant l\'ordre ne compte pas : une seconde Morsure annonce ce qu\'elle prendra, elle', () => {
   // (mutation M4, survivante de la première passe : aucune partie de l'essai précédent n'avait encore mordu)
   // (refondu avec le journal de la décision 161 k : tic 1470, en 51, 59 puis en 57, 58, où la seconde ne prenait rien ; ici elle prend ; et avec celui de la
