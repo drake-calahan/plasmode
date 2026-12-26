@@ -11,6 +11,8 @@ import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 export const phraseCombat = q => `${combat(q, false, true)}.`;
 /** Deux corps se touchent, et personne n'y perd. */
 export const frontCalme = souche => `Tu touches ${nomSouche(souche)} ici : personne n'y perd.`;
+/** La flèche d'un combat est encore là, et plus rien ne s'y touche. */
+export const COMBAT_FINI = 'Le combat vient de finir ici.';
 
 // ---------------------------------------------------------------- ce qu'Azur annonce
 const COUPES = new Map();

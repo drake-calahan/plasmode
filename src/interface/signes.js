@@ -7,14 +7,15 @@
 //   Rien ne couvre le contact, ni la tête d'une épingle, ni un flocon, ni un cœur (204 c).
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans, versMonde } from './camera.js';
-import { creerFront, SENS_X, SENS_Y } from './front.js';
+import { creerFront, PRES_COMBAT, SENS_X, SENS_Y } from './front.js';
+import { duCoteGagnant, ECARTS_X, ECARTS_Y, PRENDRE, GARDER } from './cote-gagnant.js';
 import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerCoins, demiPastille, FLECHES } from './dessins-signes.js';
 import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAzur, celluleAzur, estReste, resteUse } from './vue-ecran.js';
 import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
-import { phraseCombat, frontCalme, motCoupe, motCoupeCourt, motExtinction, motDepart, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
+import { phraseCombat, frontCalme, COMBAT_FINI, motCoupe, motCoupeCourt, motExtinction, motDepart, phraseEpingle, phraseAzur, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
 import { phraseReste } from './textes/ressenti.js';
 import { DERNIERES } from './ressenti.js';
 import { aFaim, rnd } from './textes/eveil.js';
@@ -28,7 +29,7 @@ export const SIGNES_MAX = 3, PRES_SIGNE = 6, PATIENCE = 10;
 /** (204-1) Trois textes au plus sur la carte, ceux de l'écran compris, et un seul près d'un contact ; (208 b, 1) un compte s'écrit dans ses DERNIERES tics (ressenti.js). */
 export const TEXTES_MAX = 3, TEXTES_PRES = 1;
 /** Un signe se tient à 1,4 case au moins d'une cellule du contact. */
-export const ECART_CONTACT = 1.4;
+export const ECART_CONTACT = PRENDRE.contact;
 const TAU = 2 * Math.PI, PLEIN = [];
 /** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
 const ANNONCE = 60, SOUCHE_AZUR = 2;
@@ -54,8 +55,7 @@ class Marque {
     this.cle = -1; this.genre = ''; this.nom = ''; this.wx = 0.5; this.wy = 0.5; this.ax = 0.5; this.ay = 0.5; this.dx = 0.5; this.dy = 0.5; this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5;
     this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.rang = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5; this.large = 0.5; this.oy = 0.5; this.vide = 0.5; this.pres = 0.5; this.avant = 0.5;
     this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
-    this.sens = 0; this.loin = 0.5;     // la flèche d'un combat ; jusqu'où (px) elle cherche, une fois ses places prises
-    this.clair = 0;         // tant de ses places préférées ne valent que si rien n'est entre elles et ce qu'elle nomme (la flèche)
+    this.sens = 0; this.passe = false; this.petite = false;     // la flèche d'un combat : son sens ; elle passe avant ce qui cède ; la place lui a manqué, elle reste petite
     this.cede = false;      // ce qui n'est qu'à Azur laisse sa place à une flèche, aussitôt
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
@@ -117,10 +117,10 @@ export function creerSignes() {
     const R = reserves.t; for (let k = 0; k < n; k++) if (Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return true;
     return false;
   }
-  function libre(o, x, y) {
+  function libre(o, x, y, ecart = ECART_CONTACT) {
     if (dehors(x, y, o.l, o.h) || touche(o, x, y, reserves.n)) return false;
-    for (let k = 0; k < marques.length; k++) { const q = marques[k]; if (q !== o && q.demandee && q.montree && !(q.cede && o.clair > 0) && Math.abs(x - q.x) < (o.l + q.l) / 2 + 2 && Math.abs(y - q.y) < (o.h + q.h) / 2 + 2) return false; }
-    const loin = (ECART_CONTACT * camera.echelle) ** 2;
+    for (let k = 0; k < marques.length; k++) { const q = marques[k]; if (q !== o && q.demandee && q.montree && !(q.cede && o.passe) && Math.abs(x - q.x) < (o.l + q.l) / 2 + 2 && Math.abs(y - q.y) < (o.h + q.h) / 2 + 2) return false; }
+    const loin = (ecart * camera.echelle) ** 2;
     return auContact(x, y, o.l, o.h, loin) >= loin;
   }
   // rien de ce qu'aucun signe ne couvre n'est entre la place (x, y) et ce que la marque nomme : une flèche ne montre pas ce qui est devant sa cible
@@ -133,12 +133,11 @@ export function creerSignes() {
     }
     return true;
   }
-  // sa place préférée de rang k ; les `clair` premières ne valent que dégagées
-  const vaut = (o, k) => libre(o, o.ax + SX[k], o.ay + SY[k]) && (k >= o.clair || degagee(o, o.ax + SX[k], o.ay + SY[k]));
+  const vaut = (o, k) => libre(o, o.ax + SX[k], o.ay + SY[k]);
   // la première place libre, d'abord celles qu'il préfère, puis de plus en plus loin ; dans `essai`, et son rang (− 2 : aucune)
   function chercher(o) {
     for (let k = 0; k < nSouhaits; k++) if (vaut(o, k)) { essai.x = SX[k]; essai.y = SY[k]; return k; }
-    for (let d = 5 * e; d < o.loin * e; d += 6 * e) for (let k = 0; k < 16; k++) {
+    for (let d = 5 * e; d < 200 * e; d += 6 * e) for (let k = 0; k < 16; k++) {
       const a = -Math.PI / 4 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * TAU / 16, x = Math.cos(a) * (d + o.l / 2), y = Math.sin(a) * (d + o.h / 2);
       if (libre(o, o.ax + x, o.ay + y)) { essai.x = x; essai.y = y; return 90; }
     }
@@ -148,10 +147,10 @@ export function creerSignes() {
   function demander(genre, cle, nom, wx, wy, oy = 0) {
     let o = null, vide = null;
     for (let k = 0; k < marques.length && o === null; k++) { const q = marques[k]; if (q.cle === cle) o = q; else if (vide === null && q.cle === -1) vide = q; }
-    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.cede = false; o.l = 0; }
+    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.cede = false; o.petite = false; o.l = 0; }
     ecran(o.wx, o.wy, p); const x0 = p.x, y0 = p.y; ecran(wx, wy, p);
     if (o.tient && o.posee) { o.dx += x0 - p.x; o.dy += y0 - p.y; }
-    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.loin = 200; o.clair = 0; o.part = -1; o.ecrite = false; nSouhaits = 0;
+    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.passe = false; o.part = -1; o.ecrite = false; nSouhaits = 0;
     ordre.push(o); return o;
   }
   // la pose : elle garde sa place tant qu'elle vaut, et attend une seconde avant d'en changer
@@ -188,21 +187,40 @@ export function creerSignes() {
   }
 
   // ---------------------------------------------------------------- les combats : une flèche chacun (208 b, 2)
-  // de plus en plus loin de la cellule qui tombe, jusqu'à huit cases : derrière celui qui avance, de côté, puis devant lui, rien entre elle et la cellule ; puis de même, quoi qu'il y
-  // ait entre elles
-  const DERRIERE = Float64Array.of(0, 0.5, -0.5, 1.05, -1.05, 1.4, -1.4), DEVANT = Float64Array.of(Math.PI, Math.PI - 0.6, Math.PI + 0.6);
-  function entourer(o, tours, marge, ux, uy) {
-    for (let d = 0; d < 6; d++) for (let q = 0; q < tours.length; q++) { const a = tours[q], x = -ux * Math.cos(a) + uy * Math.sin(a), y = -uy * Math.cos(a) - ux * Math.sin(a), g = (ECART_CONTACT + marge + 0.8 * d) * camera.echelle + (Math.abs(x) + Math.abs(y)) * o.l / 2; souhaiter(x * g, y * g); }
+  // la flèche `f`, de `l` px, vaut-elle en (x, y) ? Près de la cellule qui tombe, du côté de celui qui avance (cote-gagnant.js), sur rien. `jusqu` : pour la prendre, ou la garder
+  function vautLa(o, f, x, y, l, jusqu) {
+    const c = camera.echelle, dx = x - o.ax, dy = y - o.ay; o.l = o.h = l;
+    return Math.hypot(Math.max(0, Math.abs(dx) - l / 2), Math.max(0, Math.abs(dy) - l / 2)) <= jusqu.loin * c && duCoteGagnant(vue, f.x, f.y, f.toi, f.x + 0.5 + dx / c, f.y + 0.5 + dy / c, FLECHES[0] * e / 2 / c, jusqu) && libre(o, x, y, jusqu.contact);
+  }
+  // la place la plus proche de la cellule qui tombe ; dégagée d'abord : une flèche ne montre pas ce qui est entre elle et sa cible
+  function chercherLa(o, f, l, claire) {
+    for (let k = 0; k < ECARTS_X.length; k++) {
+      const dx = ECARTS_X[k] * camera.echelle, dy = ECARTS_Y[k] * camera.echelle; if (!vautLa(o, f, o.ax + dx, o.ay + dy, l, PRENDRE) || (claire && !degagee(o, o.ax + dx, o.ay + dy))) continue;
+      o.dx = dx; o.dy = dy; return true;
+    }
+    return false;
+  }
+  // elle garde sa place tant qu'elle y vaut, plus petite s'il le faut ; mal placée, elle attend une seconde, puis en prend une autre ; sans place, elle se tait
+  function placerFleche(o, f) {
+    const place = FLECHES[1] * e, petite = FLECHES[0] * e, grande = f.forte ? place : petite, zoome = o.posee && o.echelle !== camera.echelle; if (zoome) { o.dx *= camera.echelle / o.echelle; o.dy *= camera.echelle / o.echelle; }
+    let ici = o.posee && vautLa(o, f, o.ax + o.dx, o.ay + o.dy, grande, o.petite ? PRENDRE : GARDER);
+    if (ici) o.petite = false;
+    if (!ici && o.posee && vautLa(o, f, o.ax + o.dx, o.ay + o.dy, petite, GARDER)) { ici = true; o.petite = true; }
+    if (ici) o.depuis = -1;
+    else if (o.posee && !zoome && !touche(o, o.ax + o.dx, o.ay + o.dy, panneaux) && !dehors(o.ax + o.dx, o.ay + o.dy, o.l, o.h) && (o.depuis < 0 || o.depuis > tic || tic - o.depuis < PATIENCE)) { if (o.depuis < 0 || o.depuis > tic) o.depuis = tic; o.l = o.h = o.avant; }
+    else {
+      o.petite = false; o.posee = chercherLa(o, f, place, true); if (o.posee) o.l = o.h = grande; if (!o.posee) o.petite = o.posee = chercherLa(o, f, petite, true) || chercherLa(o, f, petite, false);
+      o.depuis = -1;
+    }
+    o.echelle = camera.echelle; o.x = o.ax + o.dx; o.y = o.ay + o.dy; o.montree = o.posee; o.r = o.l / 2; if (o.montree) o.proche = proche(o.x, o.y, o.l, o.h);
   }
   function combats() {
     const F = front.modele.fleches;
     for (let k = 0; k < F.length; k++) {
       const f = F[k]; if (!f.vive) continue;
-      const o = demander('combat', 5000 + f.cle, 'fleche', f.x, f.y), ux = SENS_X[f.sens], uy = SENS_Y[f.sens]; if (o === null) return;
-      o.tient = true; o.loin = 0; o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu; o.l = o.h = FLECHES[f.forte ? 1 : 0] * e; o.r = o.l / 2;
-      for (let k = 0; k < 2; k++) { entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy); if (k === 0) o.clair = nSouhaits; }
-      if (o.posee && Math.hypot(o.dx, o.dy) > 8 * camera.echelle + o.r) o.souhait = nSouhaits;   // le combat s'est déplacé sans elle : elle le rejoint, après une seconde
-      const neuve = !o.posee; placer(o);
+      const o = demander('combat', 5000 + f.cle, 'fleche', f.x, f.y); if (o === null) return;
+      o.tient = o.passe = true; o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu;
+      const neuve = !o.posee; placerFleche(o, f);
       // sa pointe vise la cellule qui tombe, d'où qu'elle soit ; elle ne tourne que si elle vise à plus de 20° de là
       const x = o.ax - o.x, y = o.ay - o.y; if (neuve || x * SENS_X[o.sens] + y * SENS_Y[o.sens] < 0.94 * Math.hypot(x, y)) o.sens = Math.round(Math.atan2(y, x) * SENS_X.length / TAU) & (SENS_X.length - 1);
     }
@@ -366,9 +384,9 @@ export function creerSignes() {
 
   // ---------------------------------------------------------------- les mots, là où est le joueur
   const dans = (o, x, y) => Math.abs(x - o.x) <= o.l / 2 && Math.abs(y - o.y) <= o.h / 2;
-  // le combat à cet endroit : la case lue est au contact, ou touche une case du contact
-  function combatA(x, y) {
-    const T = front.modele.contacts, c = camera.echelle, r = (1.6 * c) ** 2; let mieux = r, i = -1;
+  // le combat à cet endroit : la case lue est au contact, ou touche une case du contact ; `portee` : de la flèche, à tant de cases
+  function combatA(x, y, portee = 1.6) {
+    const T = front.modele.contacts, c = camera.echelle, r = (portee * c) ** 2; let mieux = r, i = -1;
     for (let k = 0; k < T.n; k++) { const j = T.t[k], u = j % vue.W; ecran(u, (j - u) / vue.W, p); const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < mieux) { mieux = d; i = j; } }
     if (i < 0) return null;
     const u = i % vue.W, w = (i - u) / vue.W; let q = null, loin = Infinity;
@@ -384,7 +402,7 @@ export function creerSignes() {
     return phraseBras({ numero: modele.services.length > 1 ? q.rang ?? 0 : 0, arret: a, dans: q.dans, type: q.type, faites: vue.cheminsPoussee?.[PP_FAITES] ?? 0, n: pousse ? vue.cheminsPoussee?.[PP_N] ?? 0 : 0, garde: q.garde, attente: q.etat === 'attente', tic: vue.tic, souche: a === null ? 0 : soucheDe(vue, a.org) });
   }
   function phraseDe(o) {
-    if (o.genre === 'combat') return combatA(o.ax, o.ay);
+    if (o.genre === 'combat') return combatA(o.ax, o.ay, PRES_COMBAT) ?? COMBAT_FINI;
     if (o.genre === 'coeur') return coeur(o.rang);
     if (o.genre === 'bras') { for (let k = 0; k < modele.services.length; k++) if (modele.services[k].numero === o.numero) return epingle(modele.services[k]); return null; }
     if (o.genre === 'coeurAzur') return azurIci();
