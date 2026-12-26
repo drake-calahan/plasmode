@@ -7,14 +7,14 @@
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans } from './camera.js';
 import { creerFront } from './front.js';
-import { COULEURS_SIGNES, tracerPastille, demiPastille } from './dessins-signes.js';
-import { epinglesRivales, jetonsVus } from './vue-ecran.js';
+import { COULEURS_SIGNES, tracerPastille, demiPastille, allonge } from './dessins-signes.js';
+import { epinglesRivales, jetonsVus, poussees } from './vue-ecran.js';
 import { largeurTexte } from './lentilles.js';
-import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, SOMMET_JALON } from './selection.js';
+import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
-import { phraseCombat, frontCalme, motCoupe, phraseCoupe, phraseSort } from './textes/signes.js';
+import { phraseCombat, frontCalme, motCoupe, phraseCoupe, phraseSort, phraseBras, secondesDe } from './textes/signes.js';
 import { soucheDe } from './visee.js';
-import { JOUEUR, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G } from './lecteur-trame.js';
+import { JOUEUR, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES } from './lecteur-trame.js';
 
 export { COULEURS_SIGNES };
 
@@ -25,6 +25,8 @@ export const ECART_CONTACT = 1.4;
 const TAU = 2 * Math.PI, PLEIN = [], SECONDES_FRONT = 18;
 /** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
 const ANNONCE = 60;
+/** Le signe de chaque cause qui arrête un bras (arret.js, ARRETS) : trois états, et l'attente dit si c'est de sucre qu'il s'agit (206 b, 1). */
+const ETATS = Object.freeze({ sucre: 'goutte', dabord: 'pause', rivale: 'barre', mur: 'barre', plaie: 'barre', usure: 'barre', coupe: 'rompu' });
 const C = COULEURS_SIGNES;
 const nombres = Array.from({ length: 121 }, (_, n) => insecable(`${n} s`)), bornes = Array.from({ length: 31 }, (_, n) => insecable(`< ${6 * n} s`));
 
@@ -35,13 +37,14 @@ class Rectangles {
 }
 /**
  * Une marque posée : sa clé, ce qu'elle nomme (cellule wx, wy ; à l'écran ax, ay), son écart (dx, dy) et sa boîte (l × h, px) centrée en (x, y). La boîte tient la pastille
- * (`demi`, de son centre à son bord) du côté de ce qu'elle nomme, puis son texte.
+ * (`large` de son centre à son bord, `demi` en hauteur) du côté de ce qu'elle nomme, puis son texte. `oy` : ce qu'elle nomme est à tant de px au-dessus de sa cellule (la tête
+ * d'une épingle) ; `vide` : le trait qui y mène s'arrête à tant de px ; `pres` : sous cette distance, il n'y en a pas.
  */
 class Marque {
   constructor() {
     this.cle = -1; this.genre = ''; this.nom = ''; this.wx = 0.5; this.wy = 0.5; this.ax = 0.5; this.ay = 0.5; this.dx = 0.5; this.dy = 0.5; this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5;
-    this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5;
-    this.ecrite = false; this.courte = false; this.date = -1; this.dite = -1; this.fidele = false;
+    this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5; this.large = 0.5; this.oy = 0.5; this.vide = 0.5; this.pres = 0.5; this.avant = 0.5;
+    this.ecrite = false; this.courte = false; this.date = -1; this.fidele = false;
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
   }
@@ -57,7 +60,7 @@ export function creerSignes({ chiffres = false } = {}) {
   const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), p = { x: 0.5, y: 0.5 }, ancre = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
   const SX = new Float64Array(64), SY = new Float64Array(64); let nSouhaits = 0;
-  const annonces = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), largeurs = new Map(); let toile = null;
+  const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), largeurs = new Map(); let toile = null;
   let vue = null, camera = null, e = 1, modele = null, tic = -1, pres = 0, avecChiffres = chiffres === true;
 
   const ecran = (x, y, q) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, q, 0.5);
@@ -111,17 +114,18 @@ export function creerSignes({ chiffres = false } = {}) {
     return -2;
   }
   /** Demande une marque : la même, à sa place, si elle était là à l'image d'avant. */
-  function demander(genre, cle, nom, wx, wy) {
+  function demander(genre, cle, nom, wx, wy, oy = 0) {
     let o = null, vide = null;
     for (let k = 0; k < marques.length && o === null; k++) { const q = marques[k]; if (q.cle === cle) o = q; else if (vide === null && q.cle === -1) vide = q; }
-    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.dite = -1; o.l = 0; }
+    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.l = 0; }
     ecran(o.wx, o.wy, p); const x0 = p.x, y0 = p.y; ecran(wx, wy, p);
     if (o.tient && o.posee) { o.dx += x0 - p.x; o.dy += y0 - p.y; }
-    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.ax = p.x; o.ay = p.y; o.demandee = true; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.part = -1; o.ecrite = false; o.date = -1; nSouhaits = 0;
+    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.part = -1; o.ecrite = false; o.date = -1; nSouhaits = 0;
     ordre.push(o); return o;
   }
   // la pose : elle garde sa place tant qu'elle vaut, attend une seconde avant d'en changer, et se tait quand trois autres sont déjà près du contact
   function placer(o, compte = true) {
+    if (o.posee && o.large > 0 && o.l !== o.avant) o.dx += (o.dx >= 0 ? 1 : -1) * (o.l - o.avant) / 2;   // son texte change : elle grandit de l'autre côté, sans se couvrir
     const neuve = !o.posee || o.echelle !== camera.echelle || dehors(o.ax + o.dx, o.ay + o.dy, o.l, o.h); let ou = -1;
     if (neuve) ou = chercher(o);
     else {
@@ -154,16 +158,16 @@ export function creerSignes({ chiffres = false } = {}) {
     return l * taille / 15 * e;
   }
   // le signe à l'aplomb de l'endroit visé, son texte à droite ou à gauche ; de plus en plus loin au-dessus, puis au-dessous
-  function aplomb(o) { nSouhaits = 0; const t = o.l / 2 - o.demi; for (let k = 1; k < 16; k++) for (let c = 0; c < 4; c++) souhaiter(c % 2 === 0 ? t : -t, (c < 2 ? -1 : 1) * (o.demi + 6 * k * e)); }
+  function aplomb(o) { nSouhaits = 0; const t = o.l / 2 - o.large; for (let k = 1; k < 16; k++) for (let c = 0; c < 4; c++) souhaiter(c % 2 === 0 ? t : -t, (c < 2 ? -1 : 1) * (o.demi + 6 * k * e)); }
   const date = l => l.decompte >= 0 && (l.genre === G.coupeEtrangere || (l.genre === G.sort && l.cible === JOUEUR));
   function annoncer(l, r, ecrite) {
     const coupe = l.genre === G.coupeEtrangere, o = demander(coupe ? 'coupeAzur' : 'sortAzur', 100 + r * 10 + (coupe ? 0 : 1), coupe ? 'ciseaux' : 'machoires', l.x, l.y);
     if (o === null) return;
-    const s = Math.ceil(l.decompte / 10); o.azur = true; o.fidele = true; o.couleur = C.rouge; o.org = l.org; o.date = l.decompte; o.r = 11 * e; o.part = l.decompte / ANNONCE; o.demi = demiPastille(o.r, true, o.part, e); o.h = 2 * o.demi;
+    const s = Math.ceil(l.decompte / 10); o.azur = true; o.fidele = true; o.couleur = C.rouge; o.org = l.org; o.date = l.decompte; o.r = 11 * e; o.part = l.decompte / ANNONCE; o.demi = o.large = demiPastille(o.r, true, o.part, e); o.h = 2 * o.demi; o.pres = o.r + 5 * e;
     // la phrase quand elle a une place, sinon les secondes seules ; l'une ou l'autre, jusqu'à la fin du compte
     for (let essais = 0; essais < 2; essais++) {
       o.ecrite = ecrite && !o.courte; o.texte = o.ecrite ? motCoupe(soucheDe(vue, l.org), s) : nombres[Math.min(120, s)];
-      o.l = 2 * o.demi + (o.ecrite ? largeur(o.texte, 15) + 14 * e : 34 * e); aplomb(o); placer(o);
+      o.l = 2 * o.large + (o.ecrite ? largeur(o.texte, 15) + 14 * e : 34 * e); aplomb(o); placer(o);
       if (o.montree || !o.ecrite) return;
       o.courte = true;
     }
@@ -175,12 +179,27 @@ export function creerSignes({ chiffres = false } = {}) {
     for (let k = 0; k < n; k++) { const l = annonces.lignes[rangs[k]], coupe = l.genre === G.coupeEtrangere; annoncer(l, rangs[k], coupe && !dite); dite = dite || coupe; }
   }
 
+  // ---------------------------------------------------------------- tes bras : ce qui les arrête, à côté de la tête de leur épingle
+  const arretDe = o => { const A = modele.arrets; for (let k = 0; k < A.length; k++) if (A[k].numero === o.numero) return A[k]; return null; };
+  const etatDe = (o, a) => (o.type === TYPE_MORSURE ? (o.dans === null ? null : 'machoires') : a !== null ? ETATS[a.cause] : o.dans !== null ? 'barre' : null);
+  // un bras qui se perd : coupé de ton cœur, ou qui s'éteint
+  const perdu = (o, a) => o.dans !== null || (a !== null && a.cause === 'coupe');
+  function bras(perdus) {
+    for (let k = 0; k < modele.services.length; k++) {
+      const q = modele.services[k], a = arretDe(q), nom = etatDe(q, a); if (nom === null || perdu(q, a) !== perdus) continue;
+      const haut = q.route ? TETE_JALON * e : TETE_EPINGLE, tete = q.route ? 20 * e : RAYON_TETE + 2 * e, o = demander('bras', 1000 + q.numero, nom, q.x1, q.y1, haut); if (o === null) return;
+      o.numero = q.numero; o.couleur = perdus ? C.orange : C.or; o.r = 8.5 * e; o.part = q.dans === null ? -1 : q.dans / Math.max(1, q.sur); o.demi = demiPastille(o.r, false, o.part, e); o.large = o.demi + allonge(nom) * o.r;
+      o.texte = q.dans === null ? null : nombres[Math.min(120, secondesDe(q.dans))]; o.l = 2 * o.large + (o.texte === null ? 0 : 34 * e); o.h = 2 * o.demi; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1;
+      const g = tete + 3 + o.l / 2; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(o.l / 2 - o.large, -(tete + 3 + o.demi)); souhaiter(-(o.l / 2 - o.large), -(tete + 3 + o.demi)); o.pres = tete + 3 + o.large + 5 * e; placer(o);
+    }
+  }
+
   function poser(entree) {
     vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; tic = vue.tic; pres = 0; ordre.length = 0; pose.length = 0;
     for (let k = 0; k < marques.length; k++) marques[k].demandee = false;
     front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null);
     // la dernière image a montré celles-ci : une marque qui naît ne prend pas leur place
-    for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (!o.montree) continue; ecran(o.wx, o.wy, p); o.x = p.x + o.dx; o.y = p.y + o.dy; o.demandee = true; }
+    for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (!o.montree) continue; ecran(o.wx, o.wy, p); o.x = p.x + o.dx; o.y = p.y - o.oy + o.dy; o.demandee = true; }
     demanderTout();
     for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (o.cle >= 0 && !ordre.includes(o)) { o.cle = -1; o.demandee = false; o.montree = false; o.posee = false; } }
     for (let k = 0; k < ordre.length; k++) if (ordre[k].montree) pose.push(ordre[k]);
@@ -188,21 +207,21 @@ export function creerSignes({ chiffres = false } = {}) {
     if (entree.noter) for (let k = 0; k < pose.length; k++) { const o = pose[k]; ancre.x = o.ax; ancre.y = o.ay; entree.noter(o.genre, o.texte ?? o.nom, o.x, o.y, o.l, o.h, ancre); }
     return pose;
   }
-  // dans l'ordre de leur force : la coupe d'Azur ; les chiffres du front en dernier, pour que rien ne bouge quand on les ôte
+  // dans l'ordre de leur force (206 b, 3) : la coupe d'Azur, le bras qui se perd, ce que font tes autres bras ; les chiffres du front en dernier, pour que rien ne bouge quand on les ôte
   function demanderTout() {
-    azurAnnonce();
+    azurAnnonce(); bras(true); bras(false);
     if (avecChiffres) { chute(front.modele.soi, 1, false); chute(front.modele.elle, 2, true); }
   }
 
   // ---------------------------------------------------------------- le tracé
   // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre
-  const milieu = o => (o.demi === 0 ? o.x : o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.demi));
+  const milieu = o => (o.large === 0 ? o.x : o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.large));
   // le fil d'une marque à ce qu'elle nomme, quand elle a dû s'en écarter
   function fil(ctx, o) {
-    const x0 = o.ax, y0 = o.ay, x1 = milieu(o), d = Math.hypot(x1 - x0, o.y - y0); if (d < o.r + 5 * e) return;
-    const x = x1 + (x0 - x1) * o.r / d, y = o.y + (y0 - o.y) * o.r / d, epais = o.ecrite ? 2.5 : 1.5;
+    const x1 = milieu(o), d = Math.hypot(x1 - o.ax, o.y - o.ay); if (d < (o.pres > 0 ? o.pres : o.r + 5 * e)) return;
+    const x0 = o.ax + (x1 - o.ax) * o.vide / d, y0 = o.ay + (o.y - o.ay) * o.vide / d, x = x1 + (x0 - x1) * o.r / d, y = o.y + (y0 - o.y) * o.r / d, epais = o.ecrite ? 2.5 : 1.5;
     for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? C.noir : o.couleur; ctx.lineWidth = (k === 0 ? epais + 2.5 : epais) * e; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke(); }
-    for (let k = 0; k < 2; k++) { ctx.fillStyle = k === 0 ? C.noir : o.couleur; ctx.beginPath(); ctx.arc(x0, y0, (k === 0 ? 3.7 : 2.2) * e, 0, TAU); ctx.fill(); }
+    if (o.vide === 0) for (let k = 0; k < 2; k++) { ctx.fillStyle = k === 0 ? C.noir : o.couleur; ctx.beginPath(); ctx.arc(x0, y0, (k === 0 ? 3.7 : 2.2) * e, 0, TAU); ctx.fill(); }
   }
   // un écusson aux bouts ronds : la cellule qui tombe est à toi ; aux bouts pointus, à Azur
   function ecusson(ctx, o) {
@@ -212,11 +231,11 @@ export function creerSignes({ chiffres = false } = {}) {
   }
   // une pastille, et son texte : une phrase sur sa plaque claire, ou des secondes
   function pastille(ctx, o) {
-    const x = milieu(o), cote = o.dx >= 0 ? 1 : -1, l = o.l - 2 * o.demi, t = x + cote * (o.demi + l / 2);
+    const x = milieu(o), cote = o.dx >= 0 ? 1 : -1, l = o.l - 2 * o.large, t = x + cote * (o.large + l / 2);
     if (o.ecrite) {
-      const h = 22 * e, bord = x + cote * o.demi * 0.55, bout = x + cote * (o.demi + l), g = Math.min(bord, bout), L = Math.abs(bout - bord);
+      const h = 22 * e, bord = x + cote * o.large * 0.55, bout = x + cote * (o.large + l), g = Math.min(bord, bout), L = Math.abs(bout - bord);
       ctx.setLineDash(PLEIN); ctx.fillStyle = C.plaque; ctx.fillRect(g, o.y - h / 2, L, h); ctx.strokeStyle = o.couleur; ctx.lineWidth = 2 * e; ctx.strokeRect(g, o.y - h / 2, L, h); ecrire(ctx, o.texte, t, o.y + 0.5 * e, C.encre, 15);
-    } else if (o.texte !== null) { ecrire(ctx, o.texte, t, o.y + 0.5 * e, C.blanc, 15, true); }
+    } else if (o.texte !== null) { ecrire(ctx, o.texte, t, o.y + 0.5 * e, o.azur ? C.blanc : o.couleur, 15, true); }
     tracerPastille(ctx, o.nom, x, o.y, o.r, o.couleur, o.azur, o.part, e);
   }
   let police = 0, POLICE = ''; const polices = new Map();
@@ -249,15 +268,22 @@ export function creerSignes({ chiffres = false } = {}) {
     for (let v = 0; org === JOUEUR && v < 9; v++) { const j = i + (Math.floor(v / 3) - 1) * vue.W + v % 3 - 1; if (vue.proprio[j] > JOUEUR && vue.proprio[j] <= SO_LIGNES) org = vue.proprio[j]; }
     return frontCalme(soucheDe(vue, org));
   }
+  // ce que fait le bras d'une épingle, qu'il ait un signe ou non
+  function epingle(q) {
+    const a = arretDe(q); poussees(vue, enCours); let pousse = false; for (let r = 0; r < enCours.n; r++) pousse = pousse || enCours.lignes[r].epingle === q.numero;
+    return phraseBras({ numero: modele.services.length > 1 ? q.rang ?? 0 : 0, arret: a, dans: q.dans, type: q.type, faites: vue.cheminsPoussee?.[PP_FAITES] ?? 0, n: pousse ? vue.cheminsPoussee?.[PP_N] ?? 0 : 0, garde: q.garde, attente: q.etat === 'attente', tic: vue.tic, souche: a === null ? 0 : soucheDe(vue, a.org) });
+  }
   function phraseDe(o) {
     if (o.genre === 'chute') return combatA(o.ax, o.ay);
+    if (o.genre === 'bras') { for (let k = 0; k < modele.services.length; k++) if (modele.services[k].numero === o.numero) return epingle(modele.services[k]); return null; }
     return (o.genre === 'coupeAzur' ? phraseCoupe : phraseSort)(soucheDe(vue, o.org), o.date, jetonsVus(vue).libres > 0);
   }
   function phraseSous(x, y) {
     if (vue === null) return null;
     for (let k = pose.length - 1; k >= 0; k--) if (dans(pose[k], x, y)) return phraseDe(pose[k]);
-    // ce qu'un signe nomme dit la même chose, montré ou non
+    // ce qu'un signe nomme dit la même chose, montré ou non ; de même une épingle, de sa pointe à sa tête
     for (let k = 0; k < ordre.length; k++) { const o = ordre[k]; if (o.demi > 0 && Math.hypot(x - o.ax, y - o.ay) <= 10 * e) return phraseDe(o); }
+    for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k]; const haut = q.route ? TETE_JALON * e : TETE_EPINGLE; ecran(q.x1, q.y1, p); if (Math.hypot(x - p.x, y - Math.min(p.y, Math.max(p.y - haut, y))) <= 10 * e) return epingle(q) ?? combatA(x, y); }
     return combatA(x, y);
   }
 
@@ -271,4 +297,4 @@ export function creerSignes({ chiffres = false } = {}) {
   };
 }
 /** Ce que les signes disent à la place d'un mot de la carte, par genre d'étiquette (etiquettes.js, SUJETS). */
-export const MUETS = Object.freeze(new Set(['tombe', 'coupeEtrangere', 'sort']));
+export const MUETS = Object.freeze(new Set(['tombe', 'usure', 'service', 'poussee', 'coupeEtrangere', 'sort']));

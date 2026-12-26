@@ -8,7 +8,7 @@ import { phraseBras } from '../src/interface/textes/signes.js';
 import { versEcran } from '../src/interface/camera.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
 import { RAYON_TETE, TETE_EPINGLE } from '../src/interface/selection.js';
-import { GENRES_INTENTION as G, TYPES_EPINGLE, TYPE_MORSURE } from '../src/interface/lecteur-trame.js';
+import { GENRES_INTENTION as G, TYPES_EPINGLE, TYPE_MORSURE, OR_ORDRE, OR_SERVIE, OR_SANS_PROGRES, OR_RESTE, OR_LARGEUR } from '../src/interface/lecteur-trame.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { doigt } from './aides/viser-163.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
@@ -39,6 +39,11 @@ test('206 b, 3 et 4 : un bras qui se perd est orange, son anneau se vide et ses 
   const calme = page([[1, 60, 40, 'rivale']]); assert.deepEqual(calme.N.mots, []); assert.equal(calme.N.traits.filter(t => t.tirets.length === 2).length, 0);
   const [m] = bras(page([[1, 60, 50, null, MORSURE]])); assert.equal(m.nom, 'machoires', 'ta Morsure qui s\'éteint'); assert.equal(net(m.texte), '14 s');
 });
+test('206 b, 3 : l\'anneau est plein quand le compte commence à se dire, puis se vide avec lui (la trame, sans rien ajouter au ressenti)', () => {
+  const ordre = (sans, reste) => { const t = new Array(OR_LARGEUR).fill(0); t[OR_ORDRE] = 1; t[OR_SERVIE] = 1; t[OR_SANS_PROGRES] = sans; t[OR_RESTE] = reste; return t; };
+  const lireOrdre = (sans, reste) => { const q = pageDe(vue([[1, 60, 40]], { s1: { ordres: [ordre(sans, reste)] } })), [o] = bras(q); return o === undefined ? null : [o.nom, net(o.texte), Math.round(100 * o.part)]; };
+  assert.equal(lireOrdre(149, 151), null); assert.deepEqual(lireOrdre(150, 150), ['barre', '15 s', 100]); assert.deepEqual(lireOrdre(225, 75), ['goutte', '7 s', 50], 'dix secondes sans avancer : c\'est du sucre');
+});
 test('206 b, 3 : trois signes au plus à moins de six cases d\'un contact : la coupe d\'Azur, puis le bras qui se perd, puis ce que fait ton bras ; l\'autre se dit à la souris', () => {
   assert.equal(SIGNES_MAX, 3); assert.equal(PRES_SIGNE, 6);
   const L = [[1, 63, 47, 'mur'], [2, 63, 58, 'sucre'], [3, 71, 53, 'coupe'], [4, 40, 30, 'mur']], j2 = { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 255 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] };
@@ -66,8 +71,8 @@ test('204 c : le signe d\'un bras est à côté de la tête de son épingle, ne 
   const q = page([[1, 60, 40, 'sucre']]), [o] = bras(q), p = versEcran(q.camera, 60.5, 40.5); assert.ok(o.x > p.x && o.x - o.l / 2 - p.x < 16 && Math.abs(o.y - p.y + TETE_EPINGLE) < 6, 'juste à droite');
 });
 test('206 f : un bras qui change d\'état garde son signe en place, avec ou sans ses secondes', () => {
-  const signes = creerSignes(), milieu = o => o.x - o.l / 2 + o.large; let P = null;
-  ['sucre', 'rivale', 'usure', 'rivale', 'sucre', 'mur'].forEach((cause, k) => { for (let t = 0; t < 4; t++) { const [o] = bras(page([[1, 60, 40, cause, k > 2 ? { dans: 200, sur: 280 } : {}]], { signes }, {}, 300 + 4 * k + t)), g = [Math.round(milieu(o) - (o.large - o.r)), Math.round(o.y)]; P ??= g; assert.ok(Math.abs(g[0] - P[0]) <= 1 && g[1] === P[1], `${cause}, ${g} pour ${P}`); } });
+  const signes = creerSignes(); let P = null;
+  ['sucre', 'rivale', 'usure', 'rivale', 'sucre', 'mur'].forEach((cause, k) => { for (let t = 0; t < 4; t++) { const [o] = bras(page([[1, 60, 40, cause, k > 2 ? { dans: 200, sur: 280 } : {}]], { signes }, {}, 300 + 4 * k + t)), g = [Math.round(o.x - o.l / 2), Math.round(o.y)]; P ??= g; assert.ok(Math.abs(g[0] - P[0]) <= 1 && g[1] === P[1], `${cause}, ${g} pour ${P}`); } });
 });
 test('163 c et 206 : toucher le signe d\'un bras ouvre la feuille de son épingle, sans poser d\'Appel dessous', () => {
   assert.equal(SUJETS.bras, 'epingle');

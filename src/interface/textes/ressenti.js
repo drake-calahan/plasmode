@@ -245,13 +245,13 @@ export const serviceNumero = (rang, texte) => (texte === null ? String(rang) : `
 /**
  * (Décision 183) Ce qui arrête un Appel (`arret` : arret.js), en une proposition ; `tic` : l'instant, pour le temps d'une plaie. Le pronom est celui de l'Appel, « il »,
  * ou de la Route, « elle ». (184 c) Des cellules mortes surtout contre des grises : « un reste d'Azur ». (190 b) `rang` : le numéro, celui des feuilles, de l'épingle
- * qui passe d'abord.
+ * qui passe d'abord. (206 b, 4) `temps` : comment se dit une durée ; sur la carte, en secondes.
  */
-export function motArret({ cause, fin = 0, org = 0, rang = 0, reste = false, route = false }, tic = 0, souche = org) {
+export function motArret({ cause, fin = 0, org = 0, rang = 0, reste = false, route = false }, tic = 0, souche = org, temps = duree) {
   const nom = souche > 0 ? nomSouche(souche) : 'une rivale';
   switch (cause) {
     case 'coupe': return 'ce bras est coupé de ton cœur';
-    case 'plaie': return `une plaie l'arrête encore${fin - tic >= 10 ? ` ${duree(fin - tic)}` : ''}`;
+    case 'plaie': return `une plaie l'arrête encore${fin - tic >= 10 ? ` ${temps(fin - tic)}` : ''}`;
     case 'rivale': return `${nom} lui barre le passage`;
     case 'mur': return 'un mur l\'arrête';
     case 'usure': return `ce bras s'use contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
@@ -283,7 +283,7 @@ const REMEDES_ARRET = Object.freeze({
   sucre: 'Peu de sucre arrive au bout de ce bras. Garde moins d\'Appels à la fois, ou prends un flocon plus près.',
 });
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
-export const phraseArret = (arret, tic, souche) => `${majuscule(motArret(arret, tic, souche))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause]}`;
+export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(motArret(arret, tic, souche, temps))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause]}`;
 /**
  * (Décision 182 b, lot T2b-1a) Une Poussée dont le chemin est bouché ne part pas, et ne coûte rien : ce qui le bouche, dans les mots de 190 (d), puis quoi faire. `quoi` : le tic où
  * la plaie se referme, ou la souche de la rivale. Forme d'avant, à l'aperçu d'une Poussée qui partait quand même : « Elle n'y poussera rien » d'une plaie, « sans doute rien » du reste.
@@ -318,10 +318,10 @@ export function etiquettesArret({ rang = 0, garde = null, mot = null, use = null
  * null quand rien ne la dit ; '' : sans pourquoi). (Décision 172 c, point 3 ; forme d'avant : « s'use dans 0:12 », puis « s'use dans 0:00 », sans dire quoi.)
  * (Décision 186 d) Un bras s'use, une épingle s'éteint ; forme d'avant : « Ton Appel s'use dans 0:15 : ce bras s'use contre un reste d'Azur ».
  */
-export function suse(tics, type = TYPES_EPINGLE.etendue, cause = null) {
+export function suse(tics, type = TYPES_EPINGLE.etendue, cause = null, temps = duree) {
   const [quoi, plainte] = type === TYPE_MORSURE ? ['Ta Morsure', 'elle ne prend rien'] : type === TYPES_EPINGLE.route ? ['Ta Route', 'elle n\'avance plus'] : ['Ton Appel', 'il n\'avance plus'];
   const pourquoi = cause ?? plainte;
-  return `${quoi} s'éteint${tics >= 10 ? ` dans ${duree(tics)}` : ''}${pourquoi === '' ? '' : ` : ${pourquoi}`}`;
+  return `${quoi} s'éteint${tics >= 10 ? ` dans ${temps(tics)}` : ''}${pourquoi === '' ? '' : ` : ${pourquoi}`}`;
 }
 /**
  * (§ 3.3, point 5 ; décision 155 e) L'étiquette d'un combat, et la même à l'étroit (`court`). (Décision 172 c, point 3) Elle dit à qui est ce qui s'use et

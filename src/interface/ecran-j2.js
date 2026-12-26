@@ -321,7 +321,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
   // (décision 163 c) `genre`, `o` : ce que nomme le mot, pour le toucher (etiquettes.js)
   function etiquette(t, x, y, ton, genre, o) {
-    if (muets !== null && (muets.has(genre) || (genre === 'intention' && muets.has(o.genre) && (o.genre !== 'sort' || o.cible === 1)))) return;   // un sort qui n'est pas pour ton cœur garde son mot
+    if (muets !== null && (muets.has(genre) || (genre === 'intention' && (o.genre === 'coupeEtrangere' || (o.genre === 'sort' && o.cible === 1)) && muets.has(o.genre)))) return;   // un sort qui n'est pas pour ton cœur garde son mot
     if (d.e !== echelleEtiquette) { echelleEtiquette = d.e; policeEtiquette = `${Math.round(14 * d.e)}px system-ui, sans-serif`; hauteurEtiquette = Math.round(18 * d.e); }
     const l = Math.round(largeurTexte(t) * d.e);
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);

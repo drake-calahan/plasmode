@@ -3,7 +3,7 @@
 //   nice -n 10 node tools/sondes/verites-204.mjs <plan> <graine> <tic> [suite, en tics : 200]
 // Une ligne JSON : `coupe` (dans combien de tics Azur coupe, et où), `chutes` (les cellules du contact qui tombent, dans l'ordre ; `premiere`, la première de chaque côté ; `pouls`, ce que la trame en promet ; `promis`, les secondes à la vitesse du moment), `morceaux` (tes parts de corps, reliées ou non à un de
 // tes cœurs), `restes` (celles d'Azur sans cœur), `flocons` (ce qui reste dans chacun), `coeurs` (les tiens : faim, repu), `azur` (où est son cœur), `bras` (chaque Appel : relié ou non, ce qui est
-// devant sa tête, la cause, et les cellules qu'il gagne en dix secondes ; « libre » sans gain : il manque de sucre, ou un autre passe d'abord).
+// devant sa tête, la cause, et les cellules qu'il gagne en dix secondes ; `partie` : dans combien de tics son épingle, ou ta Morsure, type 5, s'en va si tu ne donnes plus un ordre ; « libre » sans gain : il manque de sucre, ou un autre passe d'abord).
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { mondeDe } from '../../src/jeu/partie.js';
@@ -61,6 +61,7 @@ export function verites(plan, graine, tic, suite = 200) {
         return;
       }
       for (const i of [...C.toi]) if (m.proprio[i] !== JOUEUR) { C.toi.delete(i); R.chutes.push({ a: 'toi', dans: t - tic, ou: xy(m, i) }); } for (const i of [...C.azur]) if (m.proprio[i] !== AZUR) { C.azur.delete(i); R.chutes.push({ a: 'azur', dans: t - tic, ou: xy(m, i) }); }
+      for (const b of bras) if (b.partie === undefined && !m.organismes[JOUEUR].etat.intentions.some(e => e.n === b.n)) b.partie = t - tic;
       if (t === tic + 100) for (const b of bras) if (b.D) { let l = Infinity; for (let i = 0; i < m.N; i++) if (m.proprio[i] === JOUEUR && b.D[i] >= 0 && b.D[i] < l) l = b.D[i]; b.gagne = b.loin - l; }
     },
   });
