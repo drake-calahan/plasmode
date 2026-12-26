@@ -39,7 +39,8 @@ test('194 (b) : le champ 55 suit le champ 54 ; quarante-quatre colonnes, une par
 
 test('194 (b) : à chaque pouls, le champ 55 est le livre du monde, terme par terme, dans deux parties de Premier contact, une du Détour, une de La lampe et une de Carmin, où un flocon n\'a que du phosphore', async () => {
   const vus = {};
-  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 3, 3800], ['carmin', 1, 1900]]) {
+  // (T2b-4, décision 199 d : la vue redescend quand une feuille se ferme, l'automate touche à d'autres pixels, et à la graine 3 de La lampe elle ne brûle plus rien ; forme d'avant : ['lampe', 3, 3800])
+  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 4200], ['detour', 1, 3800], ['lampe', 8, 3800], ['carmin', 1, 1900]]) {
     const L = await deux(quoi, graine, fin); assert.ok(L.length >= 30, `${quoi} : ${L.length} pouls`);
     for (const { la, c, l } of L) {
       const ici = `${quoi} ${graine}, tic ${la.t}`, v = k => la.L[k] ?? 0; let somme = 0;

@@ -330,6 +330,8 @@ test('U1-9 : la bulle ne couvre ni un mur, ni le corps (Le détour, tic 1, 823 �
 test('U1-9 : la bulle évite le panneau Économie élargi par sa puce Délié (au-delà de sa place nominale)', () => {
   const v = vueDuLieu('contact', 1);
   v.delieN = 1; v.delieX = 0;
+  // (T2b-4, décisions 193 c et 204 e : la puce compte les parts de cinq cellules au moins ; forme d'avant : `delieN` seul, sans une cellule)
+  for (let k = 0; k < 5; k++) { assert.equal(v.proprio[20 * v.W + 50 + k], 0); v.proprio[20 * v.W + 50 + k] = 1; }
   for (const [L, H] of [[823, 707], [1400, 966]]) {
     const d = disposition(L, H, { j2: true, u1: true }), e = d.e, E = d.places.economie, c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
     redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
