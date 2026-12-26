@@ -795,6 +795,20 @@ export function zonesMenace(s, liste) {
   return tronquer(liste, M.length);
 }
 
+const datees = { mots: [], menaces: [], cellules: [], sortie: [], observateur: {}, p: { x: 0.5, y: 0.5 } };
+/**
+ * (Décision 190 c) Les comptes à rebours de l'adversaire à l'écran, qu'aucune bulle ne couvre : les mots datés des rivales (« Coupe d'Azur dans 6 s », boitesAnnonces)
+ * et la plaque de chaque scalpel ou lampe (« Scalpel 2:59 »), là où l'écran du J2 les trace, à toute taille ; des places `{ x, y, l, h }` (coin haut gauche), écrites
+ * dans `liste` (ses objets repris), que modeleHud reçoit. Un temps caché se lit trop tard ; une bulle, elle, a d'autres places.
+ */
+export function placesDatees(vue, camera, echelle, liste) {
+  let n = 0;
+  const poser = q => { const o = liste[n] ?? (liste[n] = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }); o.x = q.x - q.l / 2; o.y = q.y - q.h / 2; o.l = q.l; o.h = q.h; n++; };
+  const B = boitesAnnonces(vue, camera, echelle, largeurTexte, soucheDe, datees.mots); for (let k = 0; k < B.length; k++) if (B[k].datee) poser(B[k]);
+  const m = menacesDans(vue, camera, echelle, datees, datees.sortie, observateurDe(vue, datees.observateur), datees.p); for (let k = 0; k < m; k++) poser(datees.sortie[k].plaque);
+  return tronquer(liste, n);
+}
+
 /**
  * (Lot U1d, U1-12) Les rectangles d'étiquette de la toile et des puces, avec leur rang dans PRIORITES_TOILE : `[{ priorite,
  * texte, x, y, l, h }]` (coin haut gauche), écrits dans `liste` (des objets neufs : pour les essais et le banc). Menace :

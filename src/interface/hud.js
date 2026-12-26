@@ -2893,9 +2893,11 @@ export function placeBulle(d, camera, bulle, o = { id: '', trait: null, t: { x0:
 }
 // (S1-1d, § 3.3 point 5 et § 3.5) ce que la bulle évite tant que c'est montré : l'aperçu d'un acte, la réponse d'un geste,
 // (corrections de S1-1f, m6) la place ouverte en bas, `ouvert` (le panneau Pouls, ou la feuille ; null sans elle), les panneaux du haut à leur taille vraie ; une liste reprise, ses places refaites quand la disposition change
-// (S1-2c2, 164 h) la rangée des puces d'une feuille ouverte, tant qu'elle en a
-function zonesBulle(d, fantome, refus, ouvert, t, haut, puces) {
-  const z = t.zonesBulle ??= { d: null, liste: Array(10).fill(null), fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
+// (S1-2c2, 164 h) la rangée des puces d'une feuille ouverte, tant qu'elle en a ; (décision 190 c) les comptes à rebours de l'adversaire (`datees`, placesDatees de
+// lentilles.js), au poids d'un panneau : une bulle déjà posée s'en va quand l'un d'eux arrive dessous
+const ZONES_FIXES = 10;
+function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees) {
+  const z = t.zonesBulle ??= { d: null, liste: Array(ZONES_FIXES).fill(null), fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; z.refus = placeRefus(d, d.largeur); }
   if (fantome) zoneFantome(d, z.fantome);   // (S1-2c2) sa hauteur suit son texte
   if (d.panneaux && !d.portrait) z.refus.y = haut;
@@ -2904,7 +2906,8 @@ function zonesBulle(d, fantome, refus, ouvert, t, haut, puces) {
   const v = d.vraies ?? null; z.liste[3] = v && v.objectif; z.liste[4] = v && v.menace; z.liste[5] = v && v.economie; z.liste[6] = puces ? d.places.puces : null;
   // (S1-2c3, 161 h) au portrait, les étages du haut : le revenu, le trésor et l'état du cœur (l'Objectif est déjà une place de PLACES_BULLE)
   const P = d.portrait ? d.places : null; z.liste[7] = P && P.addition; z.liste[8] = P && P.tresor; z.liste[9] = P && P.alterne;
-  return z.liste;
+  for (let k = 0; k < datees.length; k++) z.liste[ZONES_FIXES + k] = datees[k];
+  return tronquer(z.liste, ZONES_FIXES + datees.length);
 }
 const AUCUNE_PUCE = Object.freeze([]);
 const AUCUNE_LEGENDE = Object.freeze([]);
@@ -2913,7 +2916,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * Ce que l'écran montre à une image. Entrées : `vue` (la dernière trame lue), `etat` (controle.etat()), `ligne`
  * (carnet.ligne()), `temps` (secondes d'affichage), `vitesse` (`{ choisie, effective }`, vitesseAffichee de l'horloge),
  * `camera`, `disposition`, `emergences` (actives() du suivi), `etiquettes` (celles de la toile, etiquettesScene de
- * lentilles.js : les puces d'apparition les évitent). Rend `{ bandeau, temps: { pause, vitesse }, lentille:
+ * lentilles.js : les puces d'apparition les évitent), `datees` (placesDatees de lentilles.js, que la bulle ne couvre pas). Rend `{ bandeau, temps: { pause, vitesse }, lentille:
  * { active, texte }, feuille, question, puces, carnet: { voix, texte, place } | null, lecture, loupe, emergences }`.
  * La loupe de sélection a un cadre plein (`plein: true`) ; la ligne du carnet monte au-dessus de la rangée de puces quand
  * une feuille est ouverte.
@@ -2922,7 +2925,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, datees = AUCUNE }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -2999,7 +3002,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // désigne, hors des panneaux fixes, son trait vers la chose
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
-  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0)) : null;
+  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, etiquettes, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0, datees)) : null;
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)

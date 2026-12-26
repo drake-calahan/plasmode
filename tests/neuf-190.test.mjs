@@ -166,10 +166,11 @@ const bulleSur = (x, y, id = 'tenir') => ({ id, titre: '', texte: 'Ce bras s\'am
 test('190 (c) : aux trois tailles, où que soient la bulle et l\'annonce, une bulle ne couvre ni « Poussée d\'Azur dans 2 s » ni « Scalpel 0:12 »', async () => {
   const { placesDatees } = await import('../src/interface/lentilles.js'); assert.equal(typeof placesDatees, 'function', 'lentilles.js : placesDatees, pas encore');
   for (const taille of TAILLES) {
-    const { d, camera } = await page(taille); let avant = 0; const mal = [];
+    // au téléphone, la bulle a sa place sous le disque, sauf quand une feuille l'a prise
+    const { d, camera } = await page(taille), etat = taille[0] === 390 ? { feuille: { genre: 'bilan' } } : {}; let avant = 0; const mal = [];
     for (const [ax, ay] of [[30, 30], [52, 40], [70, 34], [40, 60], [60, 72], [78, 56]]) for (const [dx, dy] of [[-6, -9], [0, -4], [4, 5], [10, -8], [14, 0], [-12, 6]]) for (const scalpel of [false, true]) {
       const v = datee(scalpel ? { scalpel: [ax + dx, ay + dy] } : { annonce: [G.poussee, ax + dx, ay + dy, 320] }), D = placesDatees(v, camera, d.e, []); assert.equal(D.length, 1, `${scalpel ? 'scalpel' : 'annonce'} ${ax + dx}, ${ay + dy}`);
-      const pose = datees => modeleHud({ vue: v, camera, disposition: d, notions: OPTIONS, bulle: bulleSur(ax, ay), datees }).bulle;
+      const pose = datees => modeleHud({ vue: v, etat, camera, disposition: d, notions: OPTIONS, bulle: bulleSur(ax, ay), datees }).bulle;
       if (couvert(pose(undefined), D[0]) > 0) avant++;
       if (couvert(pose(D), D[0]) > 0) mal.push([ax, ay, dx, dy, scalpel]);
     }

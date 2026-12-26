@@ -61,6 +61,7 @@ const rivales = { n: 0, lignes: [] }, place = new Float64Array(2), p = { x: 0.5,
 /**
  * Où l'écran du J2 écrit ces mots : des boîtes `{ x, y, l, h }` centrées, en px de l'écran, dans `sortie` (reprise). `echelle` : celle de
  * l'écran ; `largeur(mot)` : la largeur du mot à l'échelle 1 ; `soucheDe(vue, org)`. L'écran du J2 les trace dans cet ordre, à ces places.
+ * (Décision 190 c) `datee` : ce mot dit dans combien de temps une rivale agit (placesDatees de lentilles.js).
  */
 export function boitesAnnonces(vue, camera, echelle, largeur, soucheDe, sortie = []) {
   epinglesRivales(vue, rivales);
@@ -70,15 +71,15 @@ export function boitesAnnonces(vue, camera, echelle, largeur, soucheDe, sortie =
     if (mot === null) continue;
     placeEpingleRivale(vue, l, camera.echelle, place);
     versEcranDans(camera, (place[0] * 4096) | 0, (place[1] * 4096) | 0, p, 1 / 4096);
-    const o = reserve[n] ?? (reserve[n] = { x: 0.5, y: 0.5, l: 0, h: 0 });
-    o.x = p.x; o.y = p.y - HAUT_ANNONCE; o.l = Math.round(largeur(mot) * echelle); o.h = Math.round(HAUTEUR_MOT * echelle);
+    const o = reserve[n] ?? (reserve[n] = { x: 0.5, y: 0.5, l: 0, h: 0, datee: false });
+    o.datee = l.decompte >= 0; o.x = p.x; o.y = p.y - HAUT_ANNONCE; o.l = Math.round(largeur(mot) * echelle); o.h = Math.round(HAUTEUR_MOT * echelle);
     monter(o, sortie, n); sortie[n++] = o;
   }
   poussees(vue, enCours);
   for (let k = 0; k < enCours.n; k++) {
     if (!motPoussee(vue, camera, echelle, enCours.lignes[k], p)) continue;
-    const o = reserve[n] ?? (reserve[n] = { x: 0.5, y: 0.5, l: 0, h: 0 });
-    o.x = p.x; o.y = p.y; o.l = Math.round(largeur(p.texte) * echelle); o.h = Math.round(HAUTEUR_MOT * echelle);
+    const o = reserve[n] ?? (reserve[n] = { x: 0.5, y: 0.5, l: 0, h: 0, datee: false });
+    o.datee = false; o.x = p.x; o.y = p.y; o.l = Math.round(largeur(p.texte) * echelle); o.h = Math.round(HAUTEUR_MOT * echelle);
     monter(o, sortie, n); sortie[n++] = o;
   }
   return tronquer(sortie, n);
