@@ -10,8 +10,8 @@ import {
   OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
-  IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, GI_NUMERO, GI_X, GI_Y, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES,
-  BI_REVENU, BI_ENTRETIEN, BI_SURPLUS, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, PL_BRAS, tenuDe, rayonDe,
+  IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE,
+  BI_SURPLUS, PL_BRAS,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
@@ -24,8 +24,9 @@ import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ODEUR_SUIVIE, LIGNE_ODEUR, floconVideGain, ligneFloconVide, corpsGrandi, veinesEpaissies,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ODEUR_SUIVIE, LIGNE_ODEUR,
 } from './textes/ressenti.js';
+import { creerGain } from './gain.js';
 
 /** (Décision 162 f) L'annonce d'une rivale qui n'a pas lieu se dit « parée » à sa place, 3 s (tics) ; (161 k) l'odeur suivie, au flocon, aussi. */
 export const DUREE_PAREE = 30;
@@ -39,11 +40,7 @@ export const PRES_MORSURE = 6;
 export const DUREE_RUPTURE = 180, DUREE_ONDE = 60, DUREE_USURE = 5, DUREE_TROU = 180, DUREE_SAUT = 180;
 /** (Décision 172 c, point 5) Un reste d'une rivale se nomme 3 pouls à sa naissance (tics), puis tant qu'il touche ton corps. */
 export const DUREE_RESTE = 180;
-/**
- * (Décision 172 c, point 4) Pourquoi le gain baisse : un flocon vide reste écrit 30 s à l'Économie, un corps qui a grandi 2 pouls (tics) ; un flocon vide compte ce qu'il donnait au plus dans les
- * PASSE derniers pouls ; un corps qui a grandi, sur deux pouls. Une baisse de moins de 2 S pour un flocon, de 3 S de gain pour un corps, ne se dit pas.
- */
-export const DUREE_GAIN = 300, DUREE_GRANDI = 120, PASSE = 10, PERTE_FLOCON = 2, BAISSE_GAIN = 3, POULS = 60;
+const POULS = 60;
 /** Au plus quatre croix et deux trous à la fois ; une ligne de carnet par cause de rupture en 30 s, et de faim en 60 s ; le liseré dès 15 s sans progrès. */
 export const RUPTURES_MAX = 4, TROUS_MAX = 2, SILENCE_RUPTURE = 300, SILENCE_FAIM = 600, SANS_PROGRES = 150;
 /**
@@ -69,12 +66,13 @@ const ORDRE_PRENDRE = 1, ORDRE_MORSURE = 5, FAIM_MORTELLE = 2;
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
  * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1 }), `arrets` (arret.js), `ruptures` ({ x, y, texte }),
  * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
- * `gain` ({ texte, t0 } : pourquoi le gain baisse, '' sinon, décision 172 c, point 4), `restes` ({ x, y, texte, court } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c),
+ * `gain` (où va le gain et pourquoi il baisse : le modèle de gain.js, décision 194), `restes` ({ x, y, texte, court } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
  */
 export function creerRessenti() {
   const arrets = creerArrets();   // (décision 183) ce qui arrête chaque Appel
-  const modele = { gain: { texte: '', t0: 0, flocon: false }, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
+  const gain = creerGain();     // (décision 194) où va le gain, et pourquoi il baisse : au panneau Économie, jamais sur la carte
+  const modele = { gain: gain.modele, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [];
@@ -411,51 +409,6 @@ export function creerRessenti() {
     const s = soucheDe(vue, P[mieux]), x = mieux % W;
     L.push({ x, y: (mieux - x) / W, texte: resteDe(s, terme, use), court: resteCourt(s, use) });
   }
-  // (décision 172 c, point 4) les PASSE derniers pouls : le bilan, la taille du corps, et ce que chaque flocon tenu donnait. Un flocon épuisé (événement
-  // gisementEpuise) attend la fin du pouls, où le revenu dit s'il a baissé avec lui
-  let passe = [], vides = [], depart = -1, premier = -1;
-  function gain(vue, neuve) {
-    const G = vue.gisements, B = vue.bilan, E = vue.evenements, t = vue.tic, c = coeursDe(vue)[0], g = modele.gain;
-    if (premier < 0) { premier = t; if (t < POULS && c !== undefined) depart = floconSous(G, c); }
-    if (g.texte !== '' && t - g.t0 > (g.flocon ? DUREE_GAIN : DUREE_GRANDI)) g.texte = '';
-    if (!neuve) return;
-    if (t % POULS === POULS - 1) {
-      let n = 0; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === JOUEUR) n++;
-      const debits = new Map();
-      for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] !== VIDE && tenuDe(G[b + GI_TENU_RAYON]) > 0) debits.set(G[b + GI_NUMERO], G[b + GI_DEBIT]); }
-      const la = { revenu: B[BI_REVENU], entretien: B[BI_ENTRETIEN], surplus: B[BI_SURPLUS], n, debits, veines: vue.tableauBord[TB_ENTRETIEN_VEINES], tissu: vue.tableauBord[TB_ENTRETIEN_TISSU] };
-      if (!vides.reduce((dit, numero) => direVide(vue, numero, la, c) || dit, false)) direGrandi(t, la);
-      vides = []; passe.push(la); if (passe.length > PASSE) passe.shift();
-    }
-    for (let r = 0; r < EV_LIGNES; r++) { const b = r * EV_LARGEUR; if (E[b + EV_TYPE] === EVENEMENTS.gisementEpuise) vides.push(E[b + EV_A1]); }
-  }
-  // le numéro du flocon où est le point c, ou − 1
-  function floconSous(G, c) {
-    for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] !== VIDE && Math.hypot(G[b + GI_X] - c.x, G[b + GI_Y] - c.y) <= rayonDe(G[b + GI_TENU_RAYON])) return G[b + GI_NUMERO]; }
-    return -1;
-  }
-  function direVide(vue, numero, la, c) {
-    const G = vue.gisements;
-    let donnait = 0, revenu = 0;
-    for (const p of passe) { donnait = Math.max(donnait, p.debits.get(numero) ?? 0); revenu = Math.max(revenu, p.revenu); }
-    const s = Math.round(Math.min(donnait, revenu - la.revenu));
-    if (s < PERTE_FLOCON) return false;
-    let dx = 0, dy = 0;
-    if (c !== undefined && floconSous(G, c) !== numero) for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] === numero) { dx = G[b + GI_X] - c.x; dy = G[b + GI_Y] - c.y; } }
-    modele.gain.texte = floconVideGain(numero === depart, dx, dy, s); modele.gain.t0 = vue.tic; modele.gain.flocon = true;
-    annonces.push({ cle: 'gain', texte: ligneFloconVide(numero === depart, dx, dy, s) });
-    return true;
-  }
-  // le gain baisse et le revenu n'y est pour rien : l'Entretien a monté (la moitié de la baisse au moins), et la trame dit ce que coûtent les veines et le
-  // tissu (champ 29) : le plus fort des deux est nommé, s'ils expliquent à eux deux la moitié de la hausse au moins ; sinon rien (forme d'avant, vue aux
-  // captures : « ton corps a grandi de 2 cellules : Entretien − 2 S », quand c'étaient ses veines). (Décision 184 d) Le nombre écrit est sa part à lui, non toute la hausse
-  function direGrandi(t, la) {
-    const p = passe[passe.length - 2];
-    if (p === undefined || (modele.gain.texte !== '' && modele.gain.flocon)) return;   // un flocon vide, encore écrit, compte plus
-    const baisse = p.surplus - la.surplus, s = Math.round(p.entretien - la.entretien), veines = la.veines - p.veines, tissu = la.tissu - p.tissu;
-    if (baisse < BAISSE_GAIN || 2 * s < baisse || 2 * (veines + tissu) < s || (tissu >= veines && la.n <= p.n)) return;
-    modele.gain.texte = veines > tissu ? veinesEpaissies(Math.round(veines)) : corpsGrandi(la.n - p.n, Math.round(tissu)); modele.gain.t0 = t; modele.gain.flocon = false;
-  }
   function faim(vue) {
     const T = vue.echeances, L = modele.coeurs;
     L.length = 0; faims = [];
@@ -497,7 +450,7 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; modele.gain.texte = ''; passe = []; vides = []; premier = -1; depart = -1; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
+      if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic;
       if (neuve) evenements(vue);
       finsRivales(vue, neuve);
@@ -505,7 +458,7 @@ export function creerRessenti() {
       dernierTic = vue.tic;
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
       trous(vue); brasDesRivales(vue, neuve);
-      services(vue); tombes(vue); restes(vue); gain(vue, neuve); faim(vue); sites(vue);
+      services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); sites(vue);
       coeursAvant = coeursDe(vue);
     },
     annonces: () => annonces,

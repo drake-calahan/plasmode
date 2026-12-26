@@ -1,0 +1,274 @@
+// PLASMODE v2 — le gain du joueur, lu dans la trame à chaque fin de pouls (décision 194 a, b et c du J3, cahier § 0.76 ; lot T2b-3a) : où il va, pourquoi il baisse, et ce que le
+// panneau Économie et sa feuille en disent. Les mots sont dans textes/gain.js, la place dans hud.js.
+//
+// Le livre de comptes d'un pouls se lit aux champs 18 (les huit lignes, dont L2 à L7 sont des sorties, positives), 54 (ce que chaque flocon donne, ce que chaque perte ôte) et 29 (veines et tissu) : une famille par cause que
+// l'écran sait nommer, en S, signée ; leur somme est la variation de matière du corps, dont le chiffre du panneau est l'arrondi. Quand ce chiffre perd BAISSE S ou plus en deux pouls, la
+// famille qui a le plus baissé en deux pouls est la cause, et sa baisse à elle est sa part. Un pouls dont la somme ne retombe pas sur le chiffre (la reprise d'une vieille sauvegarde, un
+// Troc de l'acte II) ne nomme rien : pas de phrase vaut mieux qu'une phrase fausse. La vérité est relue dans le monde par tools/sondes/gain-194.mjs et tools/sondes/juger-194.mjs.
+import {
+  JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
+  BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, BI_ARRONDI, BI_ECART, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RUPTURE, EP_NUMERO, EP_X, EP_Y,
+  EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
+  CG_DELIE, CG_RENDUE,
+} from './lecteur-trame.js';
+import { classeDe, feuilleBilan, rnd } from './textes/eveil.js';
+import { ligneAutodigestion } from './textes/acte2.js';
+import { corpsMarque } from './route.js';
+import { estReste } from './vue-ecran.js';
+import {
+  ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, SENS_TRESOR, etatGain, ligneCause, phraseCause, partageGain, TRESOR_SEC, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
+  NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
+} from './textes/gain.js';
+
+/** Une baisse (ou une hausse) de BAISSE S ou plus en deux pouls a sa cause écrite ; elle reste TENUE pouls au moins, puis jusqu'à ce que le gain remonte, ou PLAFOND pouls après
+ * la dernière chute ; une hausse, TENUE pouls. */
+export const BAISSE = 3, TENUE = 2, PLAFOND = 5, POULS = 60;
+/** Le Trésor monte, ou baisse, dès ce qu'il a changé en un pouls, en S ; en deçà, il reste. */
+export const TRESOR_BOUGE = 0.25;
+/** Le puits du cœur ne prend rien d'un cœur dont la concentration ne dépasse pas ce seuil (coeur.js, crediterTresor) : ce que lit « rien n'arrive à ton Trésor » de la feuille. */
+export const CONCENTRATION_PUITS = 0.6;
+/** Un flocon est vide quand la carte y écrit « 0 S ». */
+const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEUTRE = 0.5, MEME_COTE = 5;
+const TYPE_MORSURE = 5, NF = CG_NB_FLOCONS + 14, F = CG_NB_FLOCONS;   // une famille par flocon, puis FAMILLES (1 à 13)
+
+const releve = () => ({
+  p: -9, bon: false, s: 0, net: 0, n: 0, m: 0, tresor: 0, tresors: 0, veines: 0, tissu: 0, phi: 0, pompe: 0, combat: 0, cede: 0, usure: 0, part: new Float64Array(NF), termes: [0, 0, 0, 0],
+  miennes: new Int32Array(CG_NB_FLOCONS), nourries: new Int32Array(CG_NB_FLOCONS), rivales: new Int32Array(CG_NB_FLOCONS), coupees: new Int32Array(CG_NB_FLOCONS), reste: new Float64Array(CG_NB_FLOCONS),
+});
+
+/**
+ * Le gain d'une partie : `trame(vue, neuve)` à chaque trame lue, `modele` ce que le panneau montre : `texte`, la rangée sous le gain ('' avant le deuxième pouls) ; `ton`, 'perte' (une chute),
+ * 'hausse' ou 'etat' ; `cause`, la cause écrite, ou null ({ famille, etat, flocon, nom, part, souche, reste, lieu, hausse, p : le pouls où elle est née }) ; `tresor`, SENS_TRESOR ou 0 ; `feuille`,
+ * les lignes de la feuille du bilan, { vu, pourquoi }, ou null avant le premier pouls ; `version`, qui change avec elle.
+ */
+export function creerGain() {
+  const modele = { texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 0 };
+  let R = [releve(), releve(), releve()], dernier = -1, depart = VIDE, vus = 0, masses = new Float32Array(0), dit = null, etat = '';
+  const ordonnes = new Set(), epingles = new Set(), secteurs = new Float64Array(8), chocs = new Float64Array(8);
+  let coupe = null, coupeElle = null, coupeur = 0, griffes = 0, orgs = 0, phi = 0;   // phi : la plus haute concentration de la cellule du cœur, dans le pouls
+
+  function remettre() {
+    for (const r of R) r.p = -9;
+    dernier = -1; depart = VIDE; vus = 0; dit = null; etat = ''; ordonnes.clear(); epingles.clear(); chocs.fill(0); coupe = coupeElle = null; coupeur = 0; griffes = 0; orgs = 0; phi = 0;
+    modele.texte = ''; modele.ton = 'etat'; modele.cause = null; modele.tresor = 0; modele.feuille = null; modele.version++;
+  }
+  const coeurDe = vue => { const C = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) if (C[r * CO_LARGEUR + CO_X] >= 0) return r * CO_LARGEUR; return -1; };
+  const soucheDe = (vue, org) => { const S = vue.souches; for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE] | 0; return 0; };
+  const octant = (dx, dy) => (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
+  // la ligne du champ 7 du flocon `numero`, ou − 1
+  function ligneDe(G, numero) { for (let r = 0; r < GI_LIGNES; r++) if (G[r * GI_LARGEUR + GI_NUMERO] === numero) return r * GI_LARGEUR; return -1; }
+
+  // le flocon où est (x, y), par son numéro, ou VIDE
+  function floconSous(G, x, y) {
+    for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR; if (G[b + GI_NUMERO] !== VIDE && Math.hypot(G[b + GI_X] - x, G[b + GI_Y] - y) <= rayonDe(G[b + GI_TENU_RAYON])) return G[b + GI_NUMERO]; }
+    return VIDE;
+  }
+  // un nom qui ne va qu'à lui : celui du départ, le seul riche, sinon où il est vu du cœur, au plus court qui le distingue des autres flocons révélés
+  function nomDe(vue, numero) {
+    const G = vue.gisements, b = ligneDe(G, numero), h = coeurDe(vue);
+    if (numero === depart) return NOMS_FLOCON.depart;
+    if (b < 0 || h < 0) return NOMS_FLOCON.sous;
+    const cx = vue.coeurs[h + CO_X], cy = vue.coeurs[h + CO_Y], riche = q => classeDe(G[q + GI_RESTE_INITIAL]) === 2;
+    if (floconSous(G, cx, cy) === numero) return NOMS_FLOCON.sous;
+    const seul = f => { for (let r = 0; r < GI_LIGNES; r++) { const q = r * GI_LARGEUR; if (G[q + GI_NUMERO] !== VIDE && q !== b && G[q + GI_NUMERO] !== depart && f(q) === f(b)) return false; } return true; };
+    if (riche(b) && seul(riche)) return NOMS_FLOCON.riche;
+    const dx = q => G[q + GI_X] - cx, dy = q => G[q + GI_Y] - cy, cote = x => (Math.abs(x) >= MEME_COTE ? Math.sign(x) : 0);
+    const croix = q => (Math.abs(dx(q)) >= Math.abs(dy(q)) ? (dx(q) > 0 ? 0 : 4) : dy(q) > 0 ? 2 : 6), huit = q => octant(dx(q), dy(q));
+    return seul(croix) ? croix(b) : seul(huit) ? huit(b) : octant(cote(dx(b)), cote(dy(b)));
+  }
+  // où est le gros d'une perte, vu du cœur : la direction qui en porte, avec ses deux voisines, les deux tiers au moins ; − 1 quand elle est partout
+  function lieuDe(S) {
+    let total = 0, mieux = 0; for (let k = 0; k < 8; k++) { total += S[k]; if (S[k] > S[mieux]) mieux = k; }
+    return total > 0 && 3 * (S[mieux] + S[(mieux + 1) % 8] + S[(mieux + 7) % 8]) >= 2 * total ? mieux : -1;
+  }
+  const lieuPoint = (vue, c) => { const h = coeurDe(vue); return c === null || h < 0 ? -1 : octant(c.x - vue.coeurs[h + CO_X], c.y - vue.coeurs[h + CO_Y]); };
+
+  // trois fois par pouls, qui use les cellules du joueur au contact : les souches qui les touchent, et combien de cellules grises de plus que de vives (184 c, 185)
+  function chocsDe(vue) {
+    const K = vue.contact, P = vue.proprio, W = vue.W, h = coeurDe(vue);
+    if (h < 0) return;
+    for (let i = 0; i < vue.N; i++) {
+      if (P[i] !== JOUEUR || K[i] === 0) continue;
+      const x = i % W, y = (i - x) / W;
+      if (K[i] !== CONTACT_SANS_PERTE) chocs[octant(x - vue.coeurs[h + CO_X], y - vue.coeurs[h + CO_Y])]++;
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const j = i + v * W + u, o = P[j]; if (o > JOUEUR && o <= SO_LIGNES) { orgs |= 1 << o; griffes += (estReste(vue, j) ? 1 : -1) * (K[i] === CONTACT_SANS_PERTE ? 1 : 4); } }
+    }
+  }
+  // la seule rivale du lieu (0 : plusieurs, ou aucune en vue)
+  function rivaleSeule(vue, masque) {
+    let qui = 0, n = 0; for (let o = 2; o <= SO_LIGNES; o++) if ((masque & (1 << o)) !== 0) { qui = o; n++; }
+    return n === 1 ? soucheDe(vue, qui) : 0;
+  }
+
+  function evenements(vue) {
+    const E = vue.evenements, W = vue.W;
+    for (let r = 0; r < EV_LIGNES; r++) {
+      const b = r * EV_LARGEUR, type = E[b + EV_TYPE];
+      if (type === EVENEMENTS.coupe && E[b + EV_A1] !== JOUEUR) coupeur |= 1 << E[b + EV_A1];
+      else if (type === EVENEMENTS.rupture && E[b + EV_A1] === JOUEUR) {
+        const i = E[b + EV_A2], c = { x: i % W, y: (i - i % W) / W };
+        if (E[b + EV_A3] === CAUSES_RUPTURE.coupe) coupe = c; else if (E[b + EV_A3] === CAUSES_RUPTURE.coupeEtrangere) coupeElle = c;
+      }
+    }
+  }
+  // le joueur a-t-il une cellule sur ce flocon ?
+  function surFlocon(vue, g) {
+    const G = vue.gisements, b = ligneDe(G, g), q = rayonDe(G[b + GI_TENU_RAYON]);
+    for (let v = -q; v <= q; v++) for (let u = -q; u <= q; u++) if (u * u + v * v <= q * q && vue.proprio[(G[b + GI_Y] + v) * vue.W + G[b + GI_X] + u] === JOUEUR) return true;
+    return false;
+  }
+  // un Appel (ou une Route, un Tenir) posé sur un flocon où ce corps n'a pas une cellule : ce qu'il donnera ensuite vient de cet ordre
+  function ordres(vue) {
+    const T = vue.epingles;
+    for (let r = 0; r < EP_LIGNES; r++) {
+      const b = r * EP_LARGEUR, numero = T[b + EP_NUMERO];
+      if (numero === VIDE || T[b + EP_TYPE] === TYPE_MORSURE || epingles.has(numero)) continue;
+      epingles.add(numero);
+      const g = floconSous(vue.gisements, T[b + EP_X], T[b + EP_Y]);
+      if (g !== VIDE && g < CG_NB_FLOCONS && !surFlocon(vue, g)) ordonnes.add(g);
+    }
+  }
+
+  // le relevé du pouls fini `p`
+  function relever(vue, p) {
+    const a = R[2], B = vue.bilan, L = vue.lignes, C = vue.comptes, G = vue.gisements, P = vue.proprio, W = vue.W, x = a.part, h = coeurDe(vue);
+    R = [a, R[0], R[1]];
+    a.p = p; a.termes[0] = rnd(B[BI_REVENU]); a.termes[1] = rnd(B[BI_ENTRETIEN]); a.termes[2] = rnd(B[BI_PERTES]); a.termes[3] = rnd(B[BI_ECHANGES]);
+    a.s = a.termes[0] + a.termes[1] + a.termes[2] + a.termes[3];
+    a.veines = vue.tableauBord[TB_ENTRETIEN_VEINES]; a.tissu = vue.tableauBord[TB_ENTRETIEN_TISSU]; a.pompe = L[3]; a.combat = Math.max(0, L[2] - a.veines - a.tissu); a.cede = C[CG_CEDE];
+    let flocons = 0; for (let g = 0; g < CG_NB_FLOCONS; g++) { x[g] = C[CG_FLOCONS + g]; flocons += x[g]; }
+    a.usure = Math.max(0, L[7] - C[CG_COUPE] - C[CG_COUPE_ELLE] - C[CG_ISOLEE]);
+    x[F + FA.sol] = L[1]; x[F + FA.pris] = C[CG_PRIS]; x[F + FA.combat] = -a.combat - a.cede; x[F + FA.coupeElle] = -C[CG_COUPE_ELLE]; x[F + FA.coupe] = -C[CG_COUPE];
+    x[F + FA.delie] = -C[CG_DELIE]; x[F + FA.rendue] = -C[CG_RENDUE]; x[F + FA.scalpel] = -C[CG_SCALPEL]; x[F + FA.coeur] = -C[CG_COEUR]; x[F + FA.isolee] = -C[CG_ISOLEE];
+    x[F + FA.maigre] = -Math.max(0, L[4] + L[5] - C[CG_DELIE] - C[CG_RENDUE] - C[CG_SCALPEL] - C[CG_COEUR]); x[F + FA.entretien] = -(L[2] - a.combat) - L[3]; x[F + FA.trop] = -L[6];
+    a.net = 0; for (let k = 0; k < NF; k++) a.net += x[k];
+    a.bon = Math.abs(flocons - L[0]) <= ECART_FLOCONS && Math.abs(a.net - a.s) <= ECART_BILAN;
+    a.tresor = h < 0 ? 0 : vue.coeurs[h + CO_TRESOR]; a.phi = phi; a.tresors = 0;
+    for (let q = 0; q < CO_LIGNES; q++) if (vue.coeurs[q * CO_LARGEUR + CO_X] >= 0) a.tresors += vue.coeurs[q * CO_LARGEUR + CO_TRESOR];   // un second cœur a le sien
+    // les cellules : combien, leur tissu, où il a fondu depuis le pouls d'avant
+    if (masses.length !== vue.N) masses = new Float32Array(vue.N);
+    const M = vue.cellules, hx = h < 0 ? 0 : vue.coeurs[h + CO_X], hy = h < 0 ? 0 : vue.coeurs[h + CO_Y];
+    a.n = 0; a.m = 0; secteurs.fill(0);
+    for (let i = 0; i < vue.N; i++) {
+      const m = P[i] === JOUEUR ? M[i * CE_LARGEUR + CE_M] : 0;
+      if (P[i] === JOUEUR) { a.n++; a.m += m; }
+      if (masses[i] > m) secteurs[octant(i % W - hx, (i - i % W) / W - hy)] += masses[i] - m;
+      masses[i] = m;
+    }
+    // chaque flocon révélé : les cellules du joueur qui y sont, reliées ou non, celles qui y trouvent du sucre, celles d'une autre souche
+    const relie = corpsMarque(vue), sol = vue.resteSol;
+    a.miennes.fill(0); a.nourries.fill(0); a.rivales.fill(0); a.coupees.fill(0); a.reste.fill(0);
+    for (let r = 0; r < GI_LIGNES; r++) {
+      const b = r * GI_LARGEUR, g = G[b + GI_NUMERO];
+      if (g === VIDE || g >= CG_NB_FLOCONS) continue;
+      const q = rayonDe(G[b + GI_TENU_RAYON]), gx = G[b + GI_X], gy = G[b + GI_Y]; a.reste[g] = G[b + GI_RESTE];
+      for (let v = -q; v <= q; v++) for (let u = -q; u <= q; u++) {
+        const X = gx + u, Y = gy + v; if (u * u + v * v > q * q || X < 0 || Y < 0 || X >= W || Y >= vue.H) continue;
+        const i = Y * W + X;
+        if (P[i] === JOUEUR) { if (relie[i] === 1) { a.miennes[g]++; if (sol[i] > 0) a.nourries[g]++; } else a.coupees[g]++; } else if (P[i] > JOUEUR && P[i] <= SO_LIGNES) a.rivales[g]++;
+      }
+    }
+  }
+
+  // la famille qui a le plus baissé de b à a (`sens` 1), ou le plus monté (− 1) ; − 1 si aucune
+  function plusLourde(a, b, sens) { let k = -1, x = NEUTRE; for (let f = 0; f < NF; f++) { const d = sens * (b.part[f] - a.part[f]); if (d > x) { x = d; k = f; } } return k; }
+  function etatFlocon(a, b, g) {
+    if (a.reste[g] < VIDE_ECRIT) return ETATS_FLOCON.vide;
+    if (a.miennes[g] === 0) return a.coupees[g] > 0 ? ETATS_FLOCON.coupe : ETATS_FLOCON.perdu;
+    if (a.nourries[g] < b.nourries[g] && a.miennes[g] >= b.miennes[g]) return ETATS_FLOCON.epuise;
+    return a.miennes[g] < b.miennes[g] ? ETATS_FLOCON.moins : a.rivales[g] > b.rivales[g] ? ETATS_FLOCON.partage : ETATS_FLOCON.plein;
+  }
+  function causeDe(vue, a, b, f) {
+    const famille = f < F ? FA.flocon : f - F, c = { famille, etat: 0, flocon: VIDE, nom: 0, part: Math.max(1, Math.round(b.part[f] - a.part[f])), souche: 0, reste: false, lieu: -1, hausse: false, p: a.p };
+    if (famille === FA.flocon) { c.flocon = f; c.nom = nomDe(vue, f); c.etat = etatFlocon(a, b, f); }
+    else if (famille === FA.combat) { c.souche = rivaleSeule(vue, orgs); c.reste = griffes > 0; c.lieu = lieuDe(chocs); }
+    else if (famille === FA.pris) c.souche = rivaleSeule(vue, orgs) || rivaleSeule(vue, presentes(vue));
+    else if (famille === FA.coupeElle) { c.souche = rivaleSeule(vue, coupeur) || rivaleSeule(vue, presentes(vue)); c.lieu = lieuPoint(vue, coupeElle); }
+    else if (famille === FA.coupe) c.lieu = lieuPoint(vue, coupe);
+    else if (famille === FA.maigre) c.lieu = lieuDe(secteurs);
+    else if (famille === FA.entretien) {
+      // (décision 184 d) les veines, ou les cellules, n'y sont nommées que pour leur part à elles, et seulement si elles en font les deux tiers
+      const v = a.veines - b.veines, t = a.tissu - b.tissu, tout = b.part[f] - a.part[f];
+      c.etat = 3 * v >= 2 * tout ? ETATS_ENTRETIEN.veines : 3 * t >= 2 * tout && a.n > b.n ? ETATS_ENTRETIEN.corps : ETATS_ENTRETIEN.deux;
+      if (c.etat !== ETATS_ENTRETIEN.deux) c.part = Math.max(1, Math.round(c.etat === ETATS_ENTRETIEN.veines ? v : t));
+    }
+    return c;
+  }
+  // les rivales du lieu dont l'écran connaît le nom
+  function presentes(vue) { const S = vue.souches; let m = 0; for (let r = 0; r < SO_LIGNES; r++) { const o = S[r * SO_LARGEUR + SO_NUMERO]; if (o > JOUEUR && o <= SO_LIGNES) m |= 1 << o; } return m; }
+  const meme = (c, d) => c.famille === d.famille && c.flocon === d.flocon && c.hausse === d.hausse;
+
+  function juger(vue) {
+    const a = R[0], b = R[2], suite = b.p === a.p - 2 && a.bon && b.bon, d = suite ? a.s - b.s : 0;
+    let c = null;
+    if (d <= -BAISSE) { const f = plusLourde(a, b, 1); if (f >= 0) c = causeDe(vue, a, b, f); }
+    else if (d >= BAISSE) {
+      const f = plusLourde(a, b, -1);
+      if (f >= 0 && f < F && ordonnes.has(f)) c = { famille: FA.flocon, etat: 0, flocon: f, nom: nomDe(vue, f), part: Math.round(a.part[f] - b.part[f]), souche: 0, reste: false, lieu: -1, hausse: true, p: a.p };
+    }
+    const age = dit === null ? Infinity : a.p - dit.cause.p;
+    if (c !== null && (dit === null || meme(c, dit.cause) || age >= TENUE || (!c.hausse && dit.cause.hausse))) { if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); dit = { cause: c, vu: a.p, s: a.s }; }
+    else if (c !== null) { if (!c.hausse) { dit.vu = a.p; dit.s = a.s; } }
+    else if (dit !== null && a.p - dit.cause.p >= TENUE && (dit.cause.hausse || a.s > dit.s || a.p - dit.vu >= PLAFOND)) { if (dit.cause.hausse) ordonnes.delete(dit.cause.flocon); dit = null; }   // une hausse ne se dit qu'à l'arrivée
+    modele.cause = dit === null ? null : dit.cause;
+  }
+
+  // où en est le corps à ce pouls : ses cellules et son tissu si c'est eux que le gain change, sinon le sucre qu'il garde ; quand les Trésors prennent plus que le gain, il maigrit d'autant
+  function etatDe() {
+    const a = R[0], b = R[1];
+    if (b.p !== a.p - 1 || !a.bon) return '';
+    const n = a.n - b.n, m = a.m - b.m, sucre = a.net - m - (a.tresors - b.tresors), E = ETATS_GAIN;
+    if (a.s >= 1 && a.net > NEUTRE) return n > 0 ? etatGain(E.grandit, n) : sucre > NEUTRE && sucre > m ? etatGain(E.garde) : m > 0 ? etatGain(E.epaissit) : m < -NEUTRE ? etatGain(E.maigrit, Math.min(0, n)) : etatGain(E.tient);
+    if (a.s <= -1 && a.net < -NEUTRE) return n < 0 ? etatGain(E.maigrit, n) : sucre < -NEUTRE && sucre < m ? etatGain(E.puise) : etatGain(m < 0 ? E.maigrit : E.tient);
+    return n > 0 && m > 0 ? etatGain(E.grandit, n) : n < 0 && m < 0 ? etatGain(E.maigrit, n) : etatGain(E.tient);
+  }
+  function tresor(vue) {
+    const h = coeurDe(vue), a = R[0], b = R[1];
+    if (h < 0 || a.p < 0 || b.p !== a.p - 1 || rnd(vue.coeurs[h + CO_TRESOR]) >= rnd(vue.coeurs[h + CO_PLAFOND])) return 0;
+    const depuis = vue.coeurs[h + CO_TRESOR] - a.tresor, d = Math.abs(depuis) >= TRESOR_BOUGE ? depuis : a.tresor - b.tresor;
+    return d >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse : a.bon && a.s >= 1 && a.net > NEUTRE && a.phi <= CONCENTRATION_PUITS ? SENS_TRESOR.sec : SENS_TRESOR.reste;
+  }
+
+  function feuille(vue) {
+    const a = R[0], b = R[1], x = a.part, B = vue.bilan, sel = vue.autodigestion[0], vu = [], gros = l => l.filter(q => q[1] >= 1).sort((p, q) => q[1] - p[1]);
+    if (modele.cause !== null) vu.push(...phraseCause(modele.cause).filter(t => t !== ''));
+    if (etat !== '') vu.push(`${etat}.`);
+    const suite = b.p === a.p - 1 && a.bon, dT = a.tresors - b.tresors;
+    if (suite && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));
+    if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);
+    const flocons = []; for (let g = 0; g < CG_NB_FLOCONS; g++) if (x[g] > 0) flocons.push([nomFlocon(nomDe(vue, g)), rnd(x[g])]);
+    const qui = rivaleSeule(vue, presentes(vue)), avec = echangesAvec(qui), T = ['Revenu', 'Entretien', 'Pertes', 'Échanges'];
+    const pertes = [
+      [NOMS_PERTES.maigre, -x[F + FA.maigre], lieuDe(secteurs)], [perteCoupe(rivaleSeule(vue, coupeur) || qui), -x[F + FA.coupeElle], lieuPoint(vue, coupeElle)], [NOMS_PERTES.coupe, -x[F + FA.coupe], lieuPoint(vue, coupe)],
+      [NOMS_PERTES.delie, -x[F + FA.delie], -1], [NOMS_PERTES.rendue, -x[F + FA.rendue], -1], [NOMS_PERTES.usure, a.usure, lieuDe(chocs)], [NOMS_PERTES.isolee, -x[F + FA.isolee], -1],
+      [NOMS_PERTES.scalpel, -x[F + FA.scalpel], -1], [NOMS_PERTES.coeur, -x[F + FA.coeur], -1], [NOMS_PERTES.trop, -x[F + FA.trop], -1],
+    ].map(([quoi, s, lieu]) => [quoi, rnd(s), lieu]);
+    modele.feuille = { vu, pourquoi: [
+      ligneTerme(T[0], a.termes[0], gros([...flocons, [NOMS_REVENU.sol, rnd(x[F + FA.sol])]])),
+      ligneTerme(T[1], a.termes[1], gros([[NOMS_ENTRETIEN.tissu, rnd(a.tissu)], [NOMS_ENTRETIEN.veines, rnd(a.veines)], [NOMS_ENTRETIEN.pompe, rnd(a.pompe)], [NOMS_ENTRETIEN.combat, rnd(a.combat)]])),
+      ligneTerme(T[2], a.termes[2], []), ...gros(pertes).map(q => lignePerte(...q)),
+      ligneTerme(T[3], a.termes[3], gros([[avec.pris, rnd(x[F + FA.pris])], [avec.cede, rnd(a.cede - a.usure)]])),
+      ...(sel !== 0 ? [ligneAutodigestion(sel)] : []), feuilleBilan({ ecart: B[BI_ECART], arrondi: B[BI_ARRONDI] }).pourquoi.join(' · '),
+    ] };
+    modele.version++;
+  }
+
+  return { modele, trame(vue, neuve) {
+    const t = vue.tic, p = Math.floor((t + 1) / POULS);
+    if (t < dernier) remettre();
+    dernier = t;
+    if (vus++ === 0 && t < POULS) { const h = coeurDe(vue); if (h >= 0) depart = floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]); }
+    if (neuve) {
+      { const h = coeurDe(vue); if (h >= 0) phi = Math.max(phi, vue.phi[vue.coeurs[h + CO_Y] * vue.W + vue.coeurs[h + CO_X]]); }
+      evenements(vue); if (t % RELEVE === RELEVE - 1) chocsDe(vue);
+      if (p >= 1 && p !== R[0].p) {
+        relever(vue, p); juger(vue); etat = etatDe();
+        modele.texte = dit !== null ? ligneCause(dit.cause) : etat; modele.ton = dit === null ? 'etat' : dit.cause.hausse ? 'hausse' : 'perte';
+        modele.tresor = tresor(vue); feuille(vue);
+        chocs.fill(0); griffes = 0; orgs = 0; coupeur = 0; coupe = coupeElle = null; phi = 0;
+      }
+      ordres(vue);
+    }
+    modele.tresor = tresor(vue);
+  } };
+}

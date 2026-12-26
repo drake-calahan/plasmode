@@ -16,13 +16,15 @@ import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { tracerLumiereLame, COULEURS_LUMIERE } from '../src/interface/lumiere-lame.js';
 import { refusCoupe } from '../src/interface/offre.js';
-import { floconVideGain, REFUS_ECRAN } from '../src/interface/textes/ressenti.js';
+import { REFUS_ECRAN } from '../src/interface/textes/ressenti.js';
+import { versOu } from '../src/interface/textes/gain.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { chercher, creerDocument, role } from './aides/dom.mjs';
 import { rejouerNeuf } from './aides/rejeu-neuf.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { TOUT } from './aides/ordres-s2c1.mjs';
+import { corpsSur, jouer, pouls } from './aides/gain-194.mjs';
 
 const AZUR = 2, G = F.GENRES_INTENTION, net = t => t.replaceAll('\u00a0', ' ');
 const conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
@@ -180,16 +182,18 @@ test('184 : un combat où les deux côtés perdent n\'est pas un combat contre u
 
 // ---------------------------------------------------------------- (d) la part des veines, celle du corps
 
+// (refondu, décision 194 b : la phrase dit « − 2 S », et le pouls où elle est née est dans sa cause ; quand ni les
+// unes ni les autres ne font les deux tiers de la hausse, « Ton corps coûte plus » porte tout, et se juge ici aussi ; formes d'avant : « Entretien − 2 S par pouls », `gain.t0`)
 test('184 (d) : trois parties de joueurs neufs — « Tes veines ont épaissi » et « Ton corps a grandi » ne portent que leur propre part de la hausse', () => {
   let dits = 0;
   for (const [joueur, graine, fin] of [['e', 21, 3600], ['e', 22, 3200], ['d', 13, 1500]]) {
     const pouls = [];
     suivre(joueur, graine, 60, fin, (v, m) => {
       if (v.tic % 60 !== 59) return;
-      pouls.push({ veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], tissu: v.tableauBord[F.TB_ENTRETIEN_TISSU] });
-      const g = m.gain, t = net(g.texte); if (g.flocon || t === '' || g.t0 !== v.tic) return;
-      const p = pouls.at(-3), la = pouls.at(-1), n = Number(/Entretien − (\d+) S/.exec(t)[1]); dits++;
-      assert.equal(n, Math.round(/veines/.test(t) ? la.veines - p.veines : la.tissu - p.tissu), `${joueur} ${graine}, tic ${v.tic} : « ${t} »`);
+      pouls.push({ veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], tissu: v.tableauBord[F.TB_ENTRETIEN_TISSU], pompe: v.lignes[3] });
+      const g = m.gain, t = net(g.texte), q = /^(?:Tes veines ont épaissi|Ton corps a grandi|Ton corps coûte plus) : − (\d+) S$/.exec(t); if (q === null || g.cause.p !== (v.tic + 1) / 60) return;
+      const p = pouls.at(-3), la = pouls.at(-1), n = Number(q[1]); dits++;
+      const dv = la.veines - p.veines, dt = la.tissu - p.tissu; assert.equal(n, Math.max(1, Math.round(/veines/.test(t) ? dv : /grandi/.test(t) ? dt : dv + dt + la.pompe - p.pompe)), `${joueur} ${graine}, tic ${v.tic} : « ${t} »`);
     });
   }
   assert.ok(dits >= 5, `${dits} fois`);
@@ -292,7 +296,11 @@ test('184 (h) : la feuille d\'une structure d\'Azur trop loin ne conseille le br
 });
 
 // (refondu, décision 186 e : « vers la droite » ; formes d'avant : « l'est », « l'ouest », « le sud », « le nord », « le sud-est »…)
-test('184 (h) : « Ton flocon vers… » dit le bon côté, des huit', () => {
-  const vers = (dx, dy) => /vers (.*?) est vide/.exec(net(floconVideGain(false, dx, dy, 9)))[1];
+// (refondu, décision 194 b : le flocon a son nom, « du haut à gauche » ; la feuille du gain garde les huit côtés pour dire où cela se passe ; forme d'avant : « Ton flocon vers la droite est vide »)
+test('184 (h) : la feuille du gain dit le bon côté, des huit', () => {
+  const E = corps => ({ corps, evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: 0, a3: F.CAUSES_RUPTURE.coupe }] }), vers = (dx, dy) => {
+    const o = E(corpsSur([])); o.evenements[0].a2 = (52 + dy) * 104 + 52 + dx; return / : 6 S, vers (.*)$/.exec(jouer([pouls(), pouls({ ...o, coupe: 6 })]).at(-1).pourquoi.find(t => t.startsWith('· ta coupe')))[1];
+  };
   assert.deepEqual([[9, 0], [-9, 0], [0, 9], [0, -9], [9, 9], [-9, 9], [9, -9], [-9, -9]].map(([a, b]) => vers(a, b)), ['la droite', 'la gauche', 'le bas', 'le haut', 'le bas à droite', 'le bas à gauche', 'le haut à droite', 'le haut à gauche']);
+  assert.equal(versOu(-1), '', 'partout, ou l\'écran ne le sait pas : rien');
 });

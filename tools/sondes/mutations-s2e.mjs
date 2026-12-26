@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', CP = 'src/logique/coupe.js', TA = 'src/logique/trame.js', HU = 'src/interface/hud.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js';
+const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', CP = 'src/logique/coupe.js', TA = 'src/logique/trame.js', HU = 'src/interface/hud.js', RE = 'src/interface/ressenti.js', GA = 'src/interface/gain.js', LE = 'src/interface/lentilles.js';
 const LU = 'src/interface/lumiere-lame.js', OF = 'src/interface/offre.js', BA = 'src/interface/barre.js', CT = 'src/interface/controle.js', J2 = 'src/interface/ecran-j2.js', VE = 'src/interface/vue-ecran.js';
 const EV = 'src/interface/textes/eveil.js', TR = 'src/interface/textes/ressenti.js', OR = 'src/interface/textes/ordres.js', PO = 'src/interface/portee-morsure.js', AR = 'src/interface/arret.js', PR = 'src/jeu/principal.js';
 const apercu = ['tests/apercu-172.test.mjs'], lame = ['tests/lame-172.test.mjs'], usures = ['tests/usures-172.test.mjs'], gain = ['tests/gain-172.test.mjs'], coeur = ['tests/coeur-172.test.mjs'], mots = ['tests/mots-181.test.mjs'], causes = ['tests/causes-184.test.mjs'], arret = ['tests/arret-183.test.mjs'], plaie = ['tests/plaie-185.test.mjs'], captures = ['tests/captures-s2e.test.mjs'], cede = ['tests/arret-187.test.mjs'];
@@ -60,18 +60,19 @@ const MUTATIONS = [
   ['U9', 'deux rivales à la fois : la dernière lue est accusée seule', RE, '      face.org = face.org === 0 || face.org === o ? o : -1;\n', '      face.org = o;\n', usures],
   ['U10', 'les cellules d\'Azur se disent mordues par toi sans Morsure', RE, 'parToi = parToi || face.mord;', 'parToi = true;', usures],
   // G : un flocon vide se relie au gain (point 4)
-  ['G1', 'le nombre est ce que le flocon donnait, même si le revenu a moins baissé', RE, 'Math.round(Math.min(donnait, revenu - la.revenu))', 'Math.round(donnait)', gain],
-  ['G2', 'un flocon vide se dit même sans baisse du revenu', RE, 'if (s < PERTE_FLOCON) return false;', '', gain],
-  ['G3', 'la ligne s\'efface au bout de deux pouls', RE, '(g.flocon ? DUREE_GAIN : DUREE_GRANDI)', 'DUREE_GRANDI', gain],
-  ['G4', 'tout flocon vide est « de départ »', RE, 'modele.gain.texte = floconVideGain(numero === depart, dx, dy, s);', 'modele.gain.texte = floconVideGain(true, dx, dy, s);', gain],
-  ['G5', 'le carnet se tait', RE, 'annonces.push({ cle: \'gain\', texte: ligneFloconVide(numero === depart, dx, dy, s) });', '', gain],
-  ['G6', 'un corps qui grandit efface le flocon vide', RE, 'if (p === undefined || (modele.gain.texte !== \'\' && modele.gain.flocon)) return;', 'if (p === undefined) return;', gain],
-  ['G7', 'des veines qui épaississent passent pour des cellules', RE, 'veines > tissu ? veinesEpaissies(Math.round(veines)) : ', '', gain],
-  ['G8', 'une hausse que ni l\'un ni l\'autre n\'explique se dit quand même', RE, ' || 2 * (veines + tissu) < s', '', gain],
-  ['G9', 'une baisse qui vient du revenu est mise au compte du corps', RE, ' || 2 * s < baisse', '', gain],
+  // (refondues à la décision 194 b du J3, § 0.76 : la règle vit dans gain.js, une seule pour toutes les causes ; formes d'avant : direVide et direGrandi de ressenti.js, DUREE_GAIN, le carnet)
+  ['G1', 'le nombre est ce que le flocon donnait, pas ce qu\'il donne de moins', GA, 'part: Math.max(1, Math.round(b.part[f] - a.part[f]))', 'part: Math.max(1, Math.round(b.part[f]))', gain],
+  ['G2', 'deux S de moins se disent déjà', GA, 'BAISSE = 3', 'BAISSE = 2', gain],
+  ['G3', 'la phrase s\'efface au bout de deux pouls', GA, 'PLAFOND = 5', 'PLAFOND = 1', gain],
+  ['G4', 'tout flocon est « de départ »', GA, 'if (numero === depart) return NOMS_FLOCON.depart;', 'return NOMS_FLOCON.depart;', gain],
+  ['G5', 'le carnet le dit aussi', RE, 'gain.trame(vue, neuve);', "gain.trame(vue, neuve); if (modele.gain.cause !== null) annonces.push({ cle: 'gain', texte: modele.gain.texte });", gain],
+  ['G6', 'une cause plus légère prend la place de la plus lourde', GA, 'if (d > x) { x = d; k = f; }', 'if (d > x) k = f;', gain],
+  ['G7', 'des veines qui épaississent passent pour des cellules', GA, '3 * v >= 2 * tout ? ETATS_ENTRETIEN.veines : ', '', gain],
+  ['G8', 'à parts égales, les cellules sont accusées', GA, '3 * t >= 2 * tout && a.n > b.n', 'a.n > b.n', gain],
+  ['G9', 'un corps qui n\'a pas une cellule de plus a grandi', GA, '3 * t >= 2 * tout && a.n > b.n', '3 * t >= 2 * tout', gain],
   ['G10', 'l\'Économie n\'écrit pas la cause', HU, 'gain !== null && gain.texte !== \'\' ? gain.texte : null', 'null', gain],
-  ['G11', 'l\'Économie ne se fait pas plus haute pour elle', HU, '  if (ec.cause) n += Math.ceil(longueur(ec.cause) * 7.4 / LIGNE_ETAT);\n', '', gain],
-  ['G12', 'une partie neuve garde la cause de l\'ancienne', RE, 'modele.gain.texte = \'\'; passe = []; vides = []; ', '', gain],
+  ['G11', 'l\'Économie ne se fait pas plus haute pour elle', HU, '  if (ec.cause) n++;', '', gain],
+  ['G12', 'une partie neuve garde la cause de l\'ancienne', GA, 'if (t < dernier) remettre();', '', gain],
   // R : les restes gris ont un nom (point 5)
   ['R1', 'un reste qui te touche perd son nom au bout de trois pouls', RE, 'const f = touche > 0 ? N + touche + (garde ? N : 0) : t - ne', 'const f = t - ne', usures],
   ['R2', 'un reste que rien ne touche garde son nom', RE, 't - ne <= DUREE_RESTE ? n : 0;', 'n;', usures],
@@ -98,7 +99,8 @@ const MUTATIONS = [
   ['V1', 'au téléphone, « Ton cœur a faim » couvre le « vide » d\'un flocon', LE, '  for (let k = 0; k < s.vides.length; k++) F[n++] = s.vides[k];\n  tronquer(F, n);', '  tronquer(F, n);', captures],
   ['V2', 'une puce de structure le couvre', LE, 'if (Array.isArray(s.vides)) for (let k = 0; k < s.vides.length; k++) liste[n++] = s.vides[k];', '', captures],
   ['V3', 'au téléphone, « Tronc » couvre une cause', LE, 'liste.fortes = u1 || s.ressenti ? n : 0;', 'liste.fortes = u1 ? n : 0;', captures],
-  ['V4', 'un corps qui coûte plus s\'écrit en rouge', HU, 'm.bandeau.economie.causeAlerte = gain !== null && gain.flocon === true;', 'm.bandeau.economie.causeAlerte = gain !== null;', captures],
+  // (V4, E9 et E10 refondues à la décision 194 b : le ton de la rangée, et la part des veines ou des cellules dans gain.js)
+  ['V4', 'où en est le corps s\'écrit de la couleur d\'une chute', HU, "m.bandeau.economie.causeTon = gain !== null ? gain.ton : 'etat';", "m.bandeau.economie.causeTon = 'perte';", captures],
   ['V5', '« Tronc » couvre la flèche du cœur en marche', LE, 'liste[n++] = B[k]; }', 'n += 0; }', captures],
   ['V6', 'au téléphone, la flèche du cœur couvre le nombre d\'un combat', LE, 'if (s.fleche && s.fleche.trait) { const B = boitesDuTrajet(s.fleche); for (let k = 0; k < s.fleche.pas; k++) boite(B[k].x, B[k].y, B[k].l, B[k].h); }', '', captures],
   ['V7', 'sans place libre, un mot couvre la flèche plutôt qu\'un flocon', RE, '(rang === 1 && coupeUne(o, EVITES, K.nTrajet)) || ', '', captures],
@@ -122,8 +124,8 @@ const MUTATIONS = [
   ['E6', 'autant de grises que de vives : une rupture se dit d\'un reste', RE, 'return n > 0;', 'return n >= 0;', causes],
   ['E7', 'une seule cellule grise, et le combat se dit contre un reste', RE, 'face.gris += estReste(vue, j) ? 1 : -1;', 'face.gris += estReste(vue, j) ? 1 : 0;', causes],
   ['E8', 'un combat des deux côtés se dit contre un reste (X9)', RE, 'reste = face.gris > 0 && miennes === haut - fait;', 'reste = face.gris > 0;', causes],
-  ['E9', '« Tes veines ont épaissi » porte aussi la part du tissu', RE, 'veinesEpaissies(Math.round(veines))', 'veinesEpaissies(Math.round(veines + tissu))', causes],
-  ['E10', '« Ton corps a grandi » porte aussi la part des veines', RE, 'corpsGrandi(la.n - p.n, Math.round(tissu))', 'corpsGrandi(la.n - p.n, Math.round(veines + tissu))', [...causes, ...gain, ...captures]],
+  ['E9', '« Tes veines ont épaissi » porte aussi la part du tissu', GA, 'c.etat === ETATS_ENTRETIEN.veines ? v : t', 'c.etat === ETATS_ENTRETIEN.veines ? v + t : t', causes],
+  ['E10', '« Ton corps a grandi » porte aussi la part des veines', GA, 'c.etat === ETATS_ENTRETIEN.veines ? v : t', 'c.etat === ETATS_ENTRETIEN.veines ? v : v + t', [...causes, ...gain, ...captures]],
   ['E11', 'la Lame dit « Passe par la lumière » quand ton corps seul est éclairé', LU, 'proprio[i] > JOUEUR && proprio[i] !== PROPRIO_MUR) return true;', 'proprio[i] >= JOUEUR && proprio[i] !== PROPRIO_MUR) return true;', causes],
   ['E12', 'un reste use toujours ce qui le touche', RE, 'perd = perd || (K[j] > 0 && K[j] !== CONTACT_SANS_PERTE);', 'perd = true;', causes],
   ['E13', 'la feuille d\'un reste aussi', HU, 'phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x))', 'phraseReste(r.souche)', causes],
@@ -135,7 +137,8 @@ const MUTATIONS = [
   ['E19', 'un reste neuf passe avant celui qui te touche (X12)', RE, 'touche > 0 ? N + touche + (garde ? N : 0)', 'touche > 0 ? touche + (garde ? N : 0)', causes],
   ['E20', 'une Morsure qui a pris dit encore « pas encore pris » (X13)', OF, ' || (vue.porteeLame[y * vue.W + x] & PL_BRAS) !== 0) continue;', ') continue;', causes],
   ['E21', 'le bouton gris conseille toujours le bras d\'une Morsure (X15)', HU, 'texteRefus(commande, raison, seuilPoussee, raison !== RAISONS.horsTerritoire || brasDeMorsure(vue))', 'texteRefus(commande, raison, seuilPoussee, true)', causes],
-  ['E22', 'est et sud échangés dans « Ton flocon vers… » (X17)', TR, 'const d = direction(dx, dy); return `Ton flocon', 'const d = direction(dy, dx); return `Ton flocon', causes],
+  // (E22 refondue à la décision 194 b : la phrase, et le côté qu'elle nomme, sont à gain.js)
+  ['E22', 'est et sud échangés dans « Flocon de droite… » (X17)', GA, 'Math.atan2(dy, dx) / (Math.PI / 4)', 'Math.atan2(dx, dy) / (Math.PI / 4)', ['tests/gain-194.test.mjs']],
   ['E23', 'la lumière de la Lame garde le tic d\'avant (X19)', LU, 'M.tic !== vue.tic || ', '', causes],
   // F : ce qui arrête un Appel (décision 183)
   // (190-1 : le motif de F1 suit le code ; forme d'avant : « ? tic - l.t0 >= ARRET_SUCRE : »)

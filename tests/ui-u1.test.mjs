@@ -481,7 +481,7 @@ test('U1-5 : la place de l\'Économie en haut à droite (212 px à e = 1, 288 px
   assert.equal(disposition(823, 707, { j2: true }).places.economie, undefined);
 });
 
-test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 212 px et libre au-delà (rien de coupé) ; l\'addition, le trésor et l\'alternance d\'avant cachés sous u1', () => {
+test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 246 px et libre au-delà (rien de coupé) ; l\'addition, le trésor et l\'alternance d\'avant cachés sous u1', () => {
   const document = creerDocument(), controle = { bouton: () => true };
   const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
   const d = hud.disposer(823, 707, { u1: true }); ecran.disposer(823, 707, { u1: true });
@@ -489,7 +489,8 @@ test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 
   hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d }));
   const E = role(document.body, 'economie');
   assert.ok(E && visible(E), 'le panneau Économie');
-  assert.equal(E.style.right, '8px'); assert.equal(E.style.top, '8px'); assert.equal(E.style.minWidth, '212px');
+  // (refondu, décision 194 a et c : « Trésor baisse à 10 / 15 S » et sa jauge, « Détail › » à côté du gain ; forme d'avant : au moins 212 px)
+  assert.equal(E.style.right, '8px'); assert.equal(E.style.top, '8px'); assert.equal(E.style.minWidth, '246px');
   assert.ok(!E.style.left && !E.style.width, 'ni gauche ni largeur fixées : le panneau s\'élargit vers la gauche');
   const b = modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d }).bandeau.economie;
   assert.equal(role(E, 'economie-surplus').textContent, b.surplus);
