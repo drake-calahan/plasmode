@@ -6,14 +6,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { conseilsDe, vrai, resumer } from '../tools/sondes/conseils-209.mjs';
 import { joueurDePlan, mesurerPlan } from '../tools/sondes/plans-contact.mjs';
-import { creerMarche, suivreEcran } from '../tools/sondes/suivre-ecran.mjs';
+import { creerMarche, suivreEcran, partieSuivie, REACTION } from '../tools/sondes/suivre-ecran.mjs';
 import { rendreTenir, rendreRelier, resumer as resumerRendre } from '../tools/sondes/rendre-209.mjs';
 import { partieEcranJ2 } from '../tools/arene-ecran.mjs';
 import { conseilCoeur, LOIN_DU_FLOCON } from '../src/interface/propositions.js';
 import { vueDe } from './aides/viser-163.mjs';
 
-const COMPTES = { T: 6, D: 3, R: 12 };
-test('fumée : tools/sondes/mutations-t2b6.mjs porte [Tenir] et [D\'abord] muets (T, D), l\'Appel qui se dit et se rend (R) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
+const COMPTES = { T: 6, D: 3, C: 5, R: 12 };
+test('fumée : tools/sondes/mutations-t2b6.mjs porte [Tenir], [D\'abord] et [Cœur] muets (T, D, C), l\'Appel qui se dit et se rend (R) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-t2b6.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = l.map(m => m.id), par = {}; for (const id of ids) par[id[0]] = (par[id[0]] ?? 0) + 1;
@@ -24,8 +24,9 @@ test('fumée : tools/sondes/mutations-t2b6.mjs porte [Tenir] et [D\'abord] muets
 });
 
 test('fumée : tools/sondes/conseils-209.mjs (209-1) relève chaque proposition montrée à qui ne la suit pas, et ce que la minute d\'après en fait', () => {
-  const { avis, fin } = conseilsDe('contact', 1, { duree: 2100 }); assert.ok(avis.length >= 1 && avis[0].id === 'coeur', JSON.stringify(avis.map(a => a.id)));
-  const a = avis[0]; assert.ok(fin - a.tic >= 600 && a.faim.length >= 60 && a.epingles.length > 0); assert.equal(typeof vrai(a, fin), 'boolean');
+  assert.deepEqual(conseilsDe('contact', 1, { duree: 1500 }).avis, [], 'à Premier contact, l\'écran ne propose plus rien (décision 209)');
+  const { avis, fin } = conseilsDe('detour', 1, { duree: 2300 }); assert.ok(avis.length >= 1 && avis[0].id === 'relier', JSON.stringify(avis.map(a => a.id)));
+  const a = avis[0]; assert.ok(fin - a.tic >= 600 && a.mien.length >= 1 && a.epingles.length > 0); assert.equal(typeof vrai(a, fin), 'boolean');
   // ce que « vrai » veut dire, sur des avis fabriqués : une minute, seconde par seconde
   const suite = (n, f) => Array.from({ length: n }, (_, k) => f(k)), dabord = (d, sert, o = {}) => ({ id: 'dabord', tic: 1000, x: 9, y: 9, epingles: [{ x: 9, y: 9, d: 12 }], d, sert, ...o });
   assert.equal(vrai(dabord(suite(60, () => 12), suite(60, () => 0)), 2000), true, 'le bras ne bouge pas');
@@ -37,9 +38,9 @@ test('fumée : tools/sondes/conseils-209.mjs (209-1) relève chaque proposition 
   assert.deepEqual([r.parties, r['contact coeur']], [1, { avis: 3, vrais: 1, faux: 1, inconnus: 1, part: 50 }]);
 });
 
-test('fumée (209-2) : `ordres` sait ôter une proposition (`sauf`) : à la même graine il joue comme `vivres`, et la proposition a paru', () => {
-  const a = mesurerPlan('ordres', 1, { fin: 1700, sauf: ['coeur'] }), b = mesurerPlan('vivres', 1, { fin: 1700 }), c = mesurerPlan('ordres', 1, { fin: 1700 });
-  assert.ok(a.propositions.length >= 1 && a.propositions.every(p => p.suivi === null)); assert.deepEqual(a.propositions.map(p => [p.id, p.tic]), b.propositions.map(p => [p.id, p.tic])); assert.ok(c.propositions[0].suivi !== null);
+test('fumée (209-2) : qui suit l\'écran sait ôter une proposition (`sauf`) : au Détour, à la même graine, il joue comme qui ne suit rien, et la proposition a paru', () => {
+  const a = partieSuivie('detour', 1, { duree: 2300, sauf: ['relier'] }), b = partieSuivie('detour', 1, { duree: 2300, suit: false }), c = partieSuivie('detour', 1, { duree: 2300 });
+  assert.ok(a.propositions.length >= 1 && a.propositions.every(p => p.suivi === null)); assert.deepEqual(a.propositions.map(p => [p.id, p.tic]), b.propositions.map(p => [p.id, p.tic])); assert.ok(c.propositions[0].suivi !== null); assert.equal(a.revenu, b.revenu);
 });
 
 test('fumée (209-2) : sans Appel libre, le joueur lève l\'épingle qu\'un joueur lèverait : celle où son corps est arrivé sans flocon dessous, sinon celle dont le bras n\'avance pas', () => {
@@ -56,11 +57,13 @@ test('fumée : tools/sondes/rendre-209.mjs (209-3) pose un [Tenir], attend que l
   assert.deepEqual(resumerRendre([r, { ...r, tient: false }, { relier: true, ouvert: 2000, suite: 'N!R!N' }, { relier: true, ouvert: 2000, suite: 'N!NR' }]), { resume: true, parties: 4, posees: 2, dites: 2, levees: 2, jugees: 2, tiennent: r.tient ? 1 : 0, ouverts: 2, inutilesApresLeScalpel: 1 });
 });
 
-// (Décision 209, suite) Le jugement de 209-2 comptait contre [Cœur] un joueur qui ne le suivait pas : la sonde envoyait le cœur sur la cellule voisine, posée sur le flocon vide de la naissance ;
-// l'écran, lui, marque un flocon plein, tenu, à plus de LOIN_DU_FLOCON pas.
-test('fumée (209-2) : `ordres` envoie son cœur là où l\'écran le marque, pas sur le flocon vide où il est', () => {
-  const S = suivreEcran('contact', { suit: true }); let ecran = null;
-  partieEcranJ2('contact', 1302, { duree: 1500, decider: joueurDePlan('vivres'), suivre: S.suivre, voir: v => { const q = conseilCoeur(v); if (ecran === null && q !== null && S.propositions.length > 0) ecran = [q.x, q.y]; S.voir(v); } });
-  const p = S.propositions[0]; assert.equal(p.id, 'coeur'); assert.equal(p.fait, 'fait'); assert.ok(ecran !== null);
-  assert.deepEqual(p.vers, ecran); assert.ok(Math.max(Math.abs(p.vers[0] - p.x), Math.abs(p.vers[1] - p.y)) > LOIN_DU_FLOCON, `de ${p.x},${p.y} à ${p.vers}`);
+// (Décision 209, suite) Le jugement de 209-2 ne disait rien de [Cœur] : la sonde envoyait le cœur sur la cellule voisine, posée sur le flocon vide de la naissance ; l'écran, lui, marque un
+// flocon plein, tenu, à plus de LOIN_DU_FLOCON pas. [Cœur] se tait depuis ; `coeur: true` suit la marque de [Cœur] armé, pour qui veut mesurer ce que vaut d'y mener son cœur.
+test('fumée (209-2) : avec `coeur`, `ordres` envoie son cœur là où [Cœur] armé le marque, pas sur le flocon vide où il est, une fois par minute au plus', () => {
+  const S = suivreEcran('contact', { suit: true, coeur: true }); let ecran = null;
+  partieEcranJ2('contact', 1302, { duree: 2100, decider: joueurDePlan('vivres'), suivre: S.suivre, voir: v => { if (S.propositions.length === 1 && S.propositions[0].suivi === null) { const q = conseilCoeur(v); if (q !== null) ecran = [q.x, q.y]; } S.voir(v); } });
+  const p = S.propositions[0]; assert.deepEqual([p.id, p.fait, p.suivi - p.tic], ['coeur', 'fait', REACTION]); assert.deepEqual(p.vers, ecran);
+  assert.ok(Math.max(Math.abs(p.vers[0] - p.x), Math.abs(p.vers[1] - p.y)) > LOIN_DU_FLOCON, `de ${p.x},${p.y} à ${p.vers}`);
+  for (let k = 1; k < S.propositions.length; k++) assert.ok(S.propositions[k].tic - S.propositions[k - 1].suivi >= 600);
+  assert.equal(mesurerPlan('ordres', 1302, { fin: 1500, coeur: true }).propositions[0]?.id, 'coeur'); assert.deepEqual(mesurerPlan('vivres', 1302, { fin: 1500, coeur: true }).propositions, [], 'qui ne suit rien ne la suit pas');
 });
