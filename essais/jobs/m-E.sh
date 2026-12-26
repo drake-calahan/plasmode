@@ -1,0 +1,1 @@
+mkdir -p copie && git worktree add --detach copie/m HEAD && node tools/sondes/mutations-t2b3b.mjs copie/m --json --seules=$(grep -oE "^  \['E[0-9]+'" tools/sondes/mutations-t2b3b.mjs | grep -oE '[A-Z][0-9]+' | paste -sd,) > out/c-mut-E.jsonl
