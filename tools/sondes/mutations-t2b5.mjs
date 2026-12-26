@@ -51,6 +51,8 @@ const MUTATIONS = [
   ['B18', 'recousu une seconde trop tôt, il se dit né', SE, 'vue.tic >= p.tic; p.fin', 'vue.tic + 10 >= p.tic; p.fin', parts],
   ['B19', 'il entre dans ta vue : deux marques', SE, 'if (p.cache && neuf(vue, p) !== null) p.cache = false;', '', parts],
   ['B20', 'né hors de vue, sa marque est celle d\'une couture', RE, 'if (o.fin === \'ne\') s.nes.push(rond(o, rayonMarque(10, e, ech), null)); else ', '', parts],
+  ['B21', 'l\'étiquette d\'Azur couvre la marque d\'une part', LE, 'couvreMarques(E, t.detachees.parts, camera, p, e) || ', '', pression],
+  ['B22', 'l\'étiquette d\'Azur couvre son second cœur', LE, ' || couvreMarques(E, t.detachees.nes, camera, p, e)', '', pression],
   ['C1', 'le compte se dit sans être pressé', PR, 'if (n > 0 && n !== compte) { tPas = t; coeur = h; siege = M[VI_RESTE] === 0; }', 'if (n > 0 && n !== compte) { tPas = t; coeur = h; siege = false; }', pression],
   ['C2', 'la chute se tait', PR, 'if (n < compte && compte < pas) { chute = pourquoi(vue, h); tChute = t; }', '', pression],
   ['C3', 'Azur dévorée passe pour une chute', PR, 'if (n < compte && compte < pas) {', 'if (n < compte) {', pression],

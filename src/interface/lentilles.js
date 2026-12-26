@@ -79,7 +79,7 @@ function travail(sortie) {
       faits: new Int32Array(ST_LIGNES), ordre: new Int32Array(TR_LIGNES), choix: new Int32Array(EP_LIGNES),
       revenu: memoire((r, repu) => etiquetteRevenu(r, repu)),
       // (lot U1d, U1-12) les menaces que la scène lit sous u1, et les étiquettes fortes de l'ordre de priorité
-      menaces: { menaces: [], cellules: [] }, observateur: {}, fortes: [],
+      menaces: { menaces: [], cellules: [] }, observateur: {}, fortes: [], detachees: null,
     };
     TRAVAUX.set(sortie, t);
   }
@@ -451,9 +451,9 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, pressio
  * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
  * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE, annonces = AUCUNE_PLACE, pression = null } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE, annonces = AUCUNE_PLACE, pression = null, detachees = null } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
-  t.nCotes = 0;
+  t.nCotes = 0; t.detachees = detachees;
   const taches = (sortie.taches ??= []), T = vue.taches;
   let n = 0;
   for (let r = 0; r < TA_LIGNES; r++) {
@@ -706,6 +706,12 @@ function azurCouvre(E, s, t, camera, combats) {
     const o = combats[k]; centreDans(camera, o.x0, o.y0, p); const x0 = p.x - d, y0 = p.y - d;
     centreDans(camera, o.x1, o.y1, p); if (azurCoupe(E, x0, y0, p.x + d, p.y + d)) return true;
   }
+  // (décision 203 d) la marque d'une part détachée et un second cœur (ressenti.js, rayonMarque) : ils se lisent quand Azur parle
+  return t.detachees !== null && (couvreMarques(E, t.detachees.parts, camera, p, e) || couvreMarques(E, t.detachees.nes, camera, p, e));
+}
+function couvreMarques(E, M, camera, p, e) {
+  const r = Math.max(Math.round(13 * e), 1.6 * camera.echelle);
+  for (let k = 0; k < M.length; k++) { centreDans(camera, M[k].x, M[k].y, p); if (azurCoupe(E, p.x - r, p.y - r, p.x + r, p.y + r)) return true; }
   return false;
 }
 function azurLibre(E, s, t, n, camera, eviter, carnet, combats) {
@@ -1405,7 +1411,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     return halosUnite[cran];
   };
   let largeurStyle = -1, hauteurStyle = -1, d = 1;
-  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, eviterBulle: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null, combats: AUCUNE_PLACE, annonces: [], pression: null };
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, eviterBulle: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null, combats: AUCUNE_PLACE, annonces: [], pression: null, detachees: null };
   // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
   // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
   // n'insère pas, ils seraient mis en boîte à chaque appel.)
@@ -1545,7 +1551,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.height !== h) toile.height = h;
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
-    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE; optionsScene.pression = ressenti !== null && ressenti.pression !== undefined ? ressenti.pression : null;
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE; optionsScene.pression = ressenti !== null && ressenti.pression !== undefined ? ressenti.pression : null; optionsScene.detachees = ressenti !== null && ressenti.parts !== undefined ? ressenti : null;
     annoncerAvant(vue, camera, ressenti !== null);
     const s = scene(vue, etat, camera, optionsScene);
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices : calculées avant les puces ;
