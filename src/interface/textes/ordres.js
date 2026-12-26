@@ -94,7 +94,7 @@ export const texteRelierRefuse = (cause, n = 0) => (cause === CAUSES.loin ? I(`T
 export const feuilleCouture = n => ({ vu: [I(`Relier : ${cellules(n)} à pousser, ${PRIX_APPEL}`)], pourquoi: [I('Tes deux bras poussent l\'un vers l\'autre ; sur une plaie fraîche, ils attendent.'), I('Le passage tient tant que cet Appel y reste.')] });
 /** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. */
 export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
-export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps.')] });
+export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps. Laissé, il s\'amincit seul, le plus souvent.')] });
 /** (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend. */
 export const effetRetracter = (n, s) => I(`${cellules(n)} rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 3 pouls`);
 /** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */

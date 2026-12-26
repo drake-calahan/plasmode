@@ -115,6 +115,7 @@ const MUTATIONS = [
   ['G8', 'la feuille reste quand le bras sert de nouveau', CT, 'if (n === 0) feuille = null; else if (n !== feuille.n)', 'if (n !== feuille.n)', branche],
   ['G9', 'la feuille d\'une forme ne dit pas que le bras est mort', HU, 'if (mort !== null) base.vu = [ligneBrasMort(mort.n), ...base.vu];', '', branche],
   ['G10', 'la feuille n\'a pas son bouton', HU, "case 'branche': return avec(feuilleBranche(feuille.n), ouverte('rendre') ? [decision('retracter')] : []);", "case 'branche': return avec(feuilleBranche(feuille.n), []);", branche],
+  ['G11', 'la feuille tait ce que devient le bras laissé', TO, " Laissé, il s\\'amincit seul, le plus souvent.", '', branche],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
