@@ -66,7 +66,7 @@ restent.
 | `corps` | cellule | corps de la cellule au dernier calcul des corps (composantes connexes des arêtes de son organisme, § 3.9) ; 0 avant le premier |
 | `tDelie` | cellule | tic où son corps est devenu délié, sans cœur (§ 3.9) ; −1 : pas délié |
 | `droitProvisoire` | cellule | 1 : son corps délié a droit au cœur provisoire (né délié à 30 cellules ou plus, encore 15 au moins ; § 3.9) |
-| `rendue` | cellule (Uint8, J2) | 1 : la cellule appartient à une branche rendue par Rétracter (§ 3.13) ; mC = 0, plus de pointe, fonte en τM ; 0 sinon |
+| `rendue` | cellule (Uint8, J2) | 1 et plus : la cellule appartient à une branche rendue par Rétracter (§ 3.13), son rang depuis la fourche ; mC = 0, plus de pointe, fonte en τM ; 0 sinon |
 | `D` | arête | conductance (la veine) |
 | `Q` | arête | débit du dernier tic : Σ_k `poidsFlux` · \|flux_k\| |
 | `Qm[k]` | arête | flux net lissé de chaque nutriment (signé, de la cellule de départ vers l'autre) |
@@ -570,7 +570,7 @@ Pour chaque cellule :
   fondait jusqu'à la mort (partie de référence, graine 1, plafond 15 S : m 0,08 au tic 6 500, cœur perdu au tic 6 692) ;
 - nourriture : si t < `mNourrie` et que la cellule porte un gisement non vide, t = `mNourrie` ;
 - `cible` = t (elle sert à l'épaississement du tic suivant, § 3.3) ;
-- cellule rendue (`rendue` = 1, § 3.13) : `cible` = 0, ni résorption ni épaississement ; à la place, la fonte (`fonteRendre`,
+- cellule rendue (`rendue` > 0, § 3.13) : `cible` = 0, ni résorption ni épaississement ; à la place, la fonte (`fonteRendre`,
   appelée par `ajusterTissu` avant le versement du brûlé) ; l'autodigestion reste ;
 - résorption : si t < m, Δm = (m − t)·dt / `tauTissu` ; m −= Δm ; pour chaque nutriment, `recyclage`·`composition`·Δm
   va à la réserve de la cellule (`cumul.recycle`), le reste brûle (`cumul.pertes`) ;
@@ -1230,7 +1230,7 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   pas, le corps se coupe là (la cellule et ses huit voisines). Tant que ni la coupe ni ce qu'elle détache ne servent, ce qui se détache est la branche, avec
   les cellules de la coupe qui ne touchent plus à rien de relié ; on s'arrête au premier pas qui sert, et la plus grande branche trouvée est rendue. Une
   boucle ne se détache pas ; il faut `BRANCHE_MIN` = 5 cellules. Sans elle, ou déjà rendue tout entière : refus 18 (« cible invalide »).
-- **Effet** : `rendue` = 1, `cible` = 0, `front` = 0 sur la branche ; publie `retracte { org, identite, cellules }`
+- **Effet** : `rendue` = 1 (branche morte : le rang de la cellule, ses pas depuis la fourche, de 1 à 255), `cible` = 0, `front` = 0 sur la branche ; publie `retracte { org, identite, cellules }`
   (code 30, identite : le numéro de la structure, 0 pour une branche morte).
 - **Fonte**, à chaque tic dans `tissu` : dm = m·dt / τM (τM = `RENDRE.tauM` = 6 s) ; pour chaque nutriment,
   `RENDRE.recyclage` (0,8)·`composition`·dm va à la réserve (`cumul.recycle`), le reste brûle (`cumul.pertes`, et
@@ -1239,6 +1239,8 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   tardif ne désoptimise pas le tic.
 - **Mort** : sous `mMort`, la cellule meurt (§ 3.7) ; sa matière est léguée avec le recyclage 0,8 au lieu de
   `recyclage` (`leguer`, corps.js). Une cellule rendue seule de son organisme rend tout au sol, comme au J1.
+  Une branche morte part par le bout (`retenir`, croissance.js) : sous `mMort`, une cellule rendue attend que ses voisines rendues de rang plus haut soient
+  parties. Rien ne se délie, et ses réserves passent de proche en proche au corps. Une branche aval, à rang 1 partout, meurt comme avant ce lot.
 - **Aperçu** : `apercuRendre(monde, o, structure, sortie)` (`structure` : aussi `{ x, y }`) écrit [cellules de la branche, M = Σ composition[0]·m,
   0,8·(1 − e^−3)·M, `recyclage`·(1 − e^−3)·M] (part rendue en 180 tics par Rétracter, puis par la résorption) ; false et
   une sortie nulle quand rendre refuserait. La page le lit hors de la trame (cahier du jalon 2, § 0.10, décision 57,

@@ -13,7 +13,8 @@
 // les rivales passent), ou son numéro quand une seule structure visible le porte (l'écran envoie le numéro du champ 15) ;
 // un numéro que portent deux structures visibles de types différents est refusé (16).
 // (T2b-1b, décision 191 c) `rendre { org, x, y }` : la branche morte de la cellule touchée (branche.js), le bras qui ne mène à rien, à la place de la branche aval
-// d'une structure ; sans elle, ou toute déjà rendue, 18 (« cible invalide »). Le reste est la même règle ; l'identité publiée est 0.
+// d'une structure ; sans elle, ou toute déjà rendue, 18 (« cible invalide »). Le reste est la même règle ; l'identité publiée est 0. Le champ `rendue` y porte le rang
+// de la cellule, compté en pas depuis la fourche (1 à RANG_MAX) : le bras meurt par le bout (croissance.js, retenir). Une branche rendue par sa structure : 1 partout.
 // Aperçu (§ 5.8 ; décision 45) : apercuRendre rend, pour une structure, les cellules et la matière (S) de sa branche aval,
 // 0,8 × (1 − e^−3) de cette matière (ce que Rétracter rend en 3 pouls) et 0,6 × (1 − e^(−18/tauTissu)) (la résorption en
 // 180 tics de la branche laissée, tauTissu = 10 s : ≈ 0,50 ; décision 54).
@@ -53,6 +54,8 @@ export function installerRendre(monde) {
   installerBranche(monde);
 }
 
+// le plus haut rang d'un champ d'un octet ; au-delà, le bout part d'un coup
+const RANG_MAX = 255;
 const VU_EMPREINTE = 1, VU_SANS = 2, VU_AVEC = 4;
 
 // la structure visible `structure` de org (identifiant, ou numéro porté par une seule), ou null
@@ -128,10 +131,12 @@ export function rendre(monde, c) {
   let neuves = 0;
   for (let a = 0; a < org.n; a++) { const i = liste[a]; neuves += dansBranche(marque[i]) & (rendue[i] === 0 ? 1 : 0); }
   if (neuves === 0) { effacer(monde, org); refuser(monde, c, o, cellule ? 'cible invalide' : 'structure inconnue'); return; }
-  const { cible, front } = monde;
+  const { cible, front } = monde, pas = monde.travail.branche.pas;
+  let fourche = Infinity;   // les pas du cœur à la première cellule du bras
+  if (cellule) for (let a = 0; a < org.n; a++) if (dansBranche(marque[liste[a]]) === 1) fourche = Math.min(fourche, pas[liste[a]]);
   for (let a = 0; a < org.n; a++) {
     const i = liste[a]; if (dansBranche(marque[i]) === 0) continue;
-    rendue[i] = 1; cible[i] = 0; front[i] = 0;
+    rendue[i] = cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : Math.max(1, rendue[i]); cible[i] = 0; front[i] = 0;
   }
   effacer(monde, org);
   publier(monde, 'retracte', { org: o, identite: s === null ? 0 : s.numero, cellules: n });
@@ -157,7 +162,7 @@ export function fonteRendre(monde) {
     // (toutes les cellules, sans branche : dm = 0 hors d'une branche rendue, et chaque ajout vaut alors 0 ; la première
     // branche rendue, souvent tardive, n'emprunte ainsi aucun chemin que la version optimisée n'a jamais vu)
     for (let a = 0; a < n; a++) {
-      const i = liste[a], ri = rendue[i];
+      const i = liste[a], ri = rendue[i] === 0 ? 0 : 1;
       let recy = recyCorps;
       if (mode === 2) { monde.appels.parametresCellule(monde, id, i, JEU_FONTE); recy = JEU_FONTE[PC.recyclage]; }
       const mAvant = m[i], dm = mAvant * k0 * ri, mi = mAvant - dm, delie = tDelie[i] >= 0, f = k0 * ri;

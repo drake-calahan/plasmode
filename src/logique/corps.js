@@ -494,7 +494,7 @@ export function installerEtatJ2(monde) {
   champ(monde, 'contactN', { type: Uint8Array, vivant: false, j2: true });              // N du contact (§ 3.10.1)
   champ(monde, 'cicatrice', { type: Uint16Array, vivant: false, j2: true });            // fin de la cicatrice (tic, modulo)
   champ(monde, 'entaillee', { type: Uint8Array, par: 'arete', vivant: false, j2: true }); // arête entaillée (§ 3.10.3)
-  champ(monde, 'rendue', { type: Uint8Array, j2: true });                              // cellule d'une branche rendue (§ 3.10.5) ; 0 à sa mort
+  champ(monde, 'rendue', { type: Uint8Array, j2: true });                              // cellule d'une branche rendue (§ 3.10.5) : son rang, 1 et plus (rendre.js) ; 0 à sa mort
   champOrganisme(monde, 'humeur', { type: Int8Array, taille: 1, j2: true });           // envers l'organisme 1
   champOrganisme(monde, 'livre', { j2: true });                                         // sur ses cellules (§ 3.10.11)
   champOrganisme(monde, 'couloir', { type: Uint8Array, j2: true });                    // couloirs de Morsure : bit q, numéro de l'organisme visé (§ 3.10.3, décision 56)
@@ -589,7 +589,7 @@ export function leguer(monde, org, i, ecrire) {
   // (une cellule d'une branche rendue meurt avec le recyclage de Rendre, 0,8 : cahier du jalon 2, § 3.10.5 ; celui du
   // jeu de la cellule, 0,95 avec l'Autotomie : lot E1b du J3 ; en arithmétique, sans branche : la première mort d'une
   // cellule rendue, tardive, ne désoptimise pas leguer)
-  const rr = monde.rendue[i], P = org.P, recy0 = (1 - rr) * P.recyclage + rr * placeJeu(monde, org, i, PC.recyclage);
+  const rr = monde.rendue[i] === 0 ? 0 : 1, P = org.P, recy0 = (1 - rr) * P.recyclage + rr * placeJeu(monde, org, i, PC.recyclage);
   const seule = nb === 0, mi = monde.m[i], vi = monde.vol[i], recy = seule ? 1 : recy0;
   const cumul = org.etat.cumul, rDet = monde.etat.regles.richesseDetritus, delie = monde.tDelie[i] >= 0;
   for (let k = 0; k < K; k++) {

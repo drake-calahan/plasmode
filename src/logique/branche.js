@@ -14,7 +14,7 @@ import { gisementRevele } from './sol.js';
 /** La plus petite branche qui se rentre, en cellules. */
 export const BRANCHE_MIN = 5;
 
-/** Les tableaux de travail (jamais l'état) ; `cellules`, `n` : la dernière branche trouvée. */
+/** Les tableaux de travail (jamais l'état) ; `cellules`, `n` : la dernière branche trouvée ; `pas` : la distance de chaque cellule au cœur, en pas. */
 export function installerBranche(monde) {
   const N = monde.N;
   monde.travail.branche = { pas: new Int32Array(N), file: new Int32Array(N), utile: new Uint8Array(N), boule: new Uint8Array(N), vu: new Uint8Array(N), cellules: new Int32Array(N), n: 0 };

@@ -224,6 +224,7 @@ function naissances(monde) {
  * l'étape suivante (enterrer). Les deux étapes sont séparées pour qu'un appel jamais vu ne désoptimise pas le relevé à
  * la première mort, qui survient souvent après plusieurs minutes (consigne 10 c) : enterrer, appelée depuis la boucle
  * des étapes, n'est pas incorporée au relevé et n'a presque rien à faire tant qu'aucune cellule ne meurt.
+ * (T2b-1b) Une cellule d'un bras qui se rentre attend son tour (retenir).
  */
 export function releverMorts(monde) {
   const O = monde.organismes, T = monde.travail, morts = T.morts, fin = T.mortsFin, mourante = T.mourante, m = monde.m;
@@ -231,8 +232,27 @@ export function releverMorts(monde) {
   for (let id = 1; id < O.length; id++) {
     const org = O[id], mMort = org.P.mMort, liste = org.liste;
     for (let a = org.n - 1; a >= 0; a--) { const i = liste[a], meurt = m[i] > mMort ? 0 : 1; morts[nM] = i; nM += meurt; mourante[i] = meurt; }
-    fin[id] = nM;
+    fin[id] = nM = retenir(monde, id, id > 1 ? fin[id - 1] : 0, nM);
   }
+}
+/**
+ * (T2b-1b, point 5) Un bras rentré part par le bout : parmi les morts relevées de l'organisme `id` (de `debut` à `nM`), une cellule rendue attend, sous le seuil,
+ * que les cellules rendues de rang plus haut qui la touchent soient parties (`rendue` : son rang depuis la fourche, rendre.js) ; ses réserves passent ainsi de
+ * proche en proche au corps. Forme d'avant : le milieu, plus fin, mourait le premier ; le bout se déliait, et 21 S sur 44 tombaient au sol (docs/v2/s1/lot-t2b-1b.md).
+ * Une branche rendue par sa structure n'a que des rangs 1 : rien n'y change. Rend le nombre de morts gardées. Le dernier tour est un essai sur une vivante, sans effet,
+ * comme celui d'enterrer : la boucle est vue avant la première mort.
+ */
+function retenir(monde, id, debut, nM) {
+  const { morts, mourante } = monde.travail, { rendue, proprio, voisin } = monde;
+  let n = debut;
+  for (let a = debut; a <= nM; a++) {
+    const i = morts[a], r = rendue[i], vraie = a < nM ? 1 : 0;
+    let tenue = 0;
+    for (let d = 0; d < 8; d++) { const j = i + voisin[d]; tenue |= (proprio[j] === id) & (r > 0) & (rendue[j] > r); }
+    const part = vraie * (1 - tenue);
+    morts[n] = i; n += part; mourante[i] = part + (1 - vraie) * mourante[i];
+  }
+  return n;
 }
 
 /**
