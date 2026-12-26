@@ -16,11 +16,12 @@ import { evenements } from '../../src/jeu/partie.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
 import { coupeQuiAffame, coupeQuiPrive } from '../../src/interface/automates/coupe-affame.js';
 import { suivreEcran } from './suivre-ecran.mjs';
+import { refusCoupe } from '../../src/interface/offre.js';
 import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
   ME_LIGNES, ME_ORG, ME_ATTAQUANT, MC_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y,
-  GI_RESTE, GI_TENU_RAYON, JOUEUR, PROPRIO_LIBRE, VIDE,
+  GI_RESTE, GI_TENU_RAYON, JOUEUR, PROPRIO_LIBRE, RAISONS, VIDE,
 } from '../../src/interface/lecteur-trame.js';
 
 const AZUR = 2, RICHE = 2, PROCHE = 1;
@@ -145,12 +146,48 @@ function raid(t) {
   riche(t);
 }
 
+// le trait accepté ici qui sépare de son cœur (ou de sa brèche, tant qu'il n'est pas vu) le plus de cellules d'Azur parmi celles qu'on voit, `mini` au moins ; null sinon
+function traitQuiSepare(v, mini) {
+  const W = v.W, H = v.H, P = v.proprio, i0 = coeurAzur(v), vu = new Uint8Array(v.N), file = [], cs = [];
+  let source = i0, d0 = Infinity, n = 0;
+  for (let i = 0; i < v.N; i++) if (P[i] === AZUR) { n++; cs.push(i); if (i0 < 0) { const x = i % W - GOUTTE_BLEUE.x, y = (i - i % W) / W - GOUTTE_BLEUE.y, e = x * x + y * y; if (e < d0) { d0 = e; source = i; } } }
+  if (n < mini) return null;
+  const compter = c => {   // les cellules encore reliées à la source, le trait passé
+    const ux = c.x1 - c.x0, uy = c.y1 - c.y0, uu = ux * ux + uy * uy, ote = i => { const x = i % W - c.x0, y = (i - i % W) / W - c.y0, t = Math.max(0, Math.min(1, (x * ux + y * uy) / uu)), a = x - t * ux, b = y - t * uy; return a * a + b * b < 2.25; };
+    if (ote(source)) return n;
+    vu.fill(0); file.length = 0; file.push(source); vu[source] = 1;
+    for (let q = 0; q < file.length; q++) { const i = file[q], x = i % W; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const j = i + b * W + a; if (x + a < 0 || x + a >= W || j < 0 || j >= v.N || vu[j] === 1 || P[j] !== AZUR) continue; vu[j] = 1; if (!ote(j)) file.push(j); } }
+    return file.length;
+  };
+  let mieux = null, sm = mini - 1;
+  for (const i of cs) {
+    const x = i % W, y = (i - x) / W; let pres = false;
+    for (let b = -4; b <= 4 && !pres; b++) for (let a = -4; a <= 4; a++) if (x + a >= 0 && x + a < W && y + b >= 0 && y + b < H && P[(y + b) * W + x + a] === JOUEUR) { pres = true; break; }
+    if (!pres) continue;
+    for (const [nx, ny] of [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]]) {
+      const c = { type: 'couper', x0: Math.round(x - 2 * nx), y0: Math.round(y - 2 * ny), x1: Math.round(x + 2 * nx), y1: Math.round(y + 2 * ny), cible: AZUR };
+      if (refusCoupe(v, c) === RAISONS.horsTerritoire) continue;
+      const s = n - compter(c); if (s > sm) { sm = s; mieux = c; }
+    }
+  }
+  return mieux;
+}
+// garde : le riche et le sien ; la Lame dès que son bras approche ; et, le bras repoussé (ou à 150 s), un flocon à elle, puis l'autre
+function garde(t) {
+  const { v, m } = t;
+  if (t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > 180) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
+  for (const n of [RICHE, PROCHE]) { const p = t.aPrendre(n); if (p !== null) t.appel(p, REPIT.vivres); }
+  if (m.repousse !== true && v.tic < 1500) return;
+  if (m.cible === undefined) m.cible = azurPres(v, ODEURS[5].x, ODEURS[5].y) && !azurPres(v, ODEURS[4].x, ODEURS[4].y) ? 4 : 5;
+  for (const n of [m.cible, 9 - m.cible]) { const p = t.aPrendre(n); if (p !== null && t.libres() > 1) t.appel(p, REPIT.vivres); }
+}
+
 /** Les plans : les odeurs appelées à l'ouverture, et ce qu'il fait ensuite. */
 export const PLANS = Object.freeze({
   attendre: { ouverture: [RICHE, PROCHE], suite: null }, attendre3: { ouverture: [RICHE, 5, 4], suite: null },
   vivres: { ouverture: [RICHE, 5, 4], suite: vivres }, trancher: { ouverture: [RICHE, PROCHE], suite: trancher }, assaut: { ouverture: [RICHE, PROCHE], suite: assaut },
   ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
-  lame: { ouverture: [RICHE, PROCHE], suite: lame }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
+  lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
 /** Le joueur d'un plan : `(sortie d'observer, commandes)`, la forme `decider` de partieEcranJ2. */

@@ -197,6 +197,10 @@ function deliees(monde, o, q, x0, y0, x1, y1) {
   let nf = 0, lu = 0;
   const cs = Q.etat.coeurs;
   for (let k = 0; k < cs.length; k++) { const i = cs[k].cellule; if (i >= 0 && revele[i] === 1 && proprio[i] === q && ote[i] === 0 && vu[i] === 0) { vu[i] = 1; file[nf++] = i; } }
+  // (décision 196, prototype) sans cœur vu, dans une ouverture à `amont` : depuis sa cellule vue la plus proche de l'endroit d'où est parti le joueur
+  if (nf === 0 && q === 1 && enAmont(monde)) {
+    const s = plusProcheDuDepart(monde, Q, revele, ote); if (s >= 0) { vu[s] = 1; file[nf++] = s; }
+  }
   while (lu < nf) {
     const i = file[lu++];
     for (let d = 0; d < 8; d++) {
@@ -211,6 +215,17 @@ function deliees(monde, o, q, x0, y0, x1, y1) {
   for (let a = 0; a < nf; a++) vu[file[a]] = 0;
   for (let a = 0; a < no; a++) ote[otees[a]] = 0;
   return no === 0 ? 0 : vues - nf - no;
+}
+
+/** (Décision 196, prototype) L'ouverture de la partie compte-t-elle une coupe depuis l'endroit d'où est parti le joueur ? */
+function enAmont(monde) { const c = monde.etatJ2.lieu.ouverture; return c !== undefined && DONNEES_RIVALES.ouvertures[c - 1].amont; }
+function plusProcheDuDepart(monde, Q, revele, ote) {
+  const L = monde.L, d = monde.etatJ2.lieu.departJoueur, liste = Q.liste; let m = -1, dm = 0;
+  for (let a = 0; a < Q.n; a++) {
+    const i = liste[a]; if (revele[i] === 0 || ote[i] === 1) continue;
+    const x = i % L - d.x, y = (i - i % L) / L - d.y, e = x * x + y * y; if (m < 0 || e < dm || (e === dm && i < m)) { m = i; dm = e; }
+  }
+  return m;
 }
 
 /**

@@ -180,7 +180,7 @@ function travail(monde) {
   if (T) return T;
   const N = monde.N;
   T = monde.travail.rivale = {
-    candidats: Array.from({ length: CANDIDATS_MAX }, nouveauCandidat), n: 0, g: new Float64Array(5), fait: new Int32Array(3), tenu: new Int32Array(3), adv: new Int32Array(ORGANISMES_MAX + 1),
+    candidats: Array.from({ length: CANDIDATS_MAX }, nouveauCandidat), n: 0, essai: nouveauCandidat(), g: new Float64Array(5), appeles: new Int32Array(3), manges: new Int32Array(3), perdus: new Int32Array(3), adv: new Int32Array(ORGANISMES_MAX + 1),
     marque: new Uint8Array(N), liste: new Int32Array(N), cle: new Float64Array(N),
     structsR: [], t: { cx: 0, cy: 0, rayon: 0, classe: 0 }, gs: new Float64Array(3),
     // Ponts vus (coupe étrangère) : Tarjan itératif sur les cellules vues du joueur, puis les morceaux de cellules de coupe
@@ -288,7 +288,7 @@ function riposter(monde, org, T) {
 function calculerCandidats(monde, o) {
   const O = ouvertureDe(monde);   // (décision 196, prototype)
   const T = travail(monde), org = monde.organismes[o], L = monde.L, E = org.etat, w = O === null ? poidsRivale(org) : O.w, g = T.g;
-  T.n = 0; T.fait.fill(0); T.tenu.fill(0);
+  T.n = 0; T.appeles.fill(0); T.manges.fill(0); T.perdus.fill(0);
   preparerEstimateurs(monde, o);
   // (décision 162 a : dans un lieu à `conduite`, le jeton de ce qu'elle a annoncé est réservé)
   const reglee = conduite(monde), corps = reglee ? corpsMoinsNourri(monde, org) : 0, faim = reglee && affamee(org, vivresDe(monde, org, corps));
@@ -385,6 +385,7 @@ function calculerCandidats(monde, o) {
     const np = pontsVus(monde, org, q, T), h = coeurVu(monde, org, q), hx = h % L, hy = (h - hx) / L;
     const liste = T.liste, cle = T.cle, m = H <= -5 ? MORSURES_COEUR : COUPES_MAX;
     let nc = 0;
+    if (O !== null && O.traque && q === 1) traquer(monde, o, org, T, np, w, O);
     for (let p = 0; p < np; p++) {
       if (!acceptable(monde, o, T.pX0[p], T.pY0[p]) && !acceptable(monde, o, T.pX1[p], T.pY1[p])) continue;
       const mi = T.pMi[p], mx = mi % L, my = (mi - mx) / L, k = h < 0 ? 0 : (mx - hx) * (mx - hx) + (my - hy) * (my - hy);
@@ -423,8 +424,9 @@ function calculerCandidats(monde, o) {
   }
   for (let a = 0; a < T.n; a++) {
     const c = T.candidats[a]; estimerCandidat(monde, o, c, g);
-    if (O !== null && c.genre === G.morsure) { c.prix *= O.prixMorsure; if (g[3] < O.rancune) g[3] = O.rancune; }
-    utiliteDans(c, g, w);
+    utiliteDans(c, g, w); if (O !== null) valoirBras(c, g, O);
+    // (décision 196, prototype) l'approche d'un bras à couper : ce que vaudrait la coupe, moins le chemin
+    if (c.genre === G.appelEtendue && c.valeur > 0) c.U = c.valeur - c.prix;
   }
   // (décision 171 a) un Appel de l'autre sur un flocon de son côté la presse comme la faim
   const presse = reglee && !faim && !servie(monde, org, corps, CONDUITE.sources) && pressee(monde, org);
@@ -553,9 +555,37 @@ function servie(monde, org, corps, sources) {
 function lieuDe(monde, org, T, k, x, y) { return deSonCote(monde, org, x, y) ? 0 : tache(monde, k, T.t).classe === 2 ? CENTRE : TIEN; }
 // (décision 196, prototype) note le flocon k dans les comptes d'un vœu : appelé, mangé, ou vu sous le joueur
 function noterVoeu(monde, org, T, k, x, y, pris, mange) {
-  const l = lieuDe(monde, org, T, k, x, y), perdu = !mange && vuAuJoueur(monde, org, monde.etat.gisements[k]);
-  if (pris || mange || perdu) T.fait[l]++;
-  if (mange || perdu) T.tenu[l]++;
+  const l = lieuDe(monde, org, T, k, x, y);
+  if (mange) T.manges[l]++; else if (vuAuJoueur(monde, org, monde.etat.gisements[k])) T.perdus[l]++;
+  if (pris && !mange) T.appeles[l]++;
+}
+/**
+ * (Décision 196, prototype) Le bras du joueur, vu et hors de portée de sa Lame, dont la coupe séparerait le plus de cellules : un Appel d'étendue à la
+ * cellule libre la plus proche d'elle à deux cellules de lui. Sa valeur (c.valeur) est celle de la coupe ; aucune, si elle a déjà une épingle par là.
+ */
+const BRAS_MIN = 6;
+function valoirBras(c, g, O) {
+  if (O.lame === 0 || c.genre !== G.coupeEtrangere || c.cible !== 1 || g[1] < BRAS_MIN * DONNEES_RIVALES.estimateurs.e) return;
+  const u = O.lame + g[1] - c.prix; if (u > c.U) c.U = u;
+}
+function traquer(monde, o, org, T, np, w, O) {
+  const L = monde.L, c = T.essai, g = T.g; let m = -1, vm = 0;
+  for (let p = 0; p < np; p++) {
+    if (acceptable(monde, o, T.pX0[p], T.pY0[p]) || acceptable(monde, o, T.pX1[p], T.pY1[p])) continue;
+    c.genre = G.coupeEtrangere; c.cible = 1; c.x = T.pX0[p]; c.y = T.pY0[p]; c.x1 = T.pX1[p]; c.y1 = T.pY1[p];
+    estimerCandidat(monde, o, c, g); utiliteDans(c, g, w); valoirBras(c, g, O);
+    if (c.U > vm) { vm = c.U; m = p; }
+  }
+  if (m < 0) return;
+  const mi = T.pMi[m], x0 = mi % L, y0 = (mi - x0) / L; let i = -1, di = Infinity;
+  if (dejaAppele(org.etat.intentions, x0, y0)) return;
+  for (let y = y0 - 2; y <= y0 + 2; y++) for (let x = x0 - 2; x <= x0 + 2; x++) {
+    if (x < 1 || y < 1 || x >= L - 1 || y >= monde.H - 1) continue;
+    const j = y * L + x; if (monde.mur[j] || monde.proprio[j] !== 0) continue;
+    const d = distanceRivale(monde, j); if (d < di) { di = d; i = j; }
+  }
+  if (i < 0) return;
+  const k = ajouter(T, G.appelEtendue, i, i % L, (i - i % L) / L, i); if (k !== null) k.valeur = vm;
 }
 // (décision 196, prototype) voit-elle une cellule du joueur sur le flocon f ?
 function vuAuJoueur(monde, org, f) {
@@ -574,10 +604,10 @@ function vuAuJoueur(monde, org, f) {
 function ouvrir(monde, org, T, O) {
   const Gs = monde.etat.gisements, V = DONNEES_RIVALES.estimateurs.valeursTache;
   for (let b = 0; b < O.voeux.length; b++) {
-    const v = O.voeux[b]; let reste = false;
-    for (let a = 0; a < T.n && !reste; a++) { const c = T.candidats[a]; reste = vaManger(c) && c.prix < Infinity && lieuDe(monde, org, T, c.cible, c.x, c.y) === v.lieu; }
-    const appele = v.malgre ? T.fait[v.lieu] - T.tenu[v.lieu] > 0 : T.fait[v.lieu] >= v.n;
-    if (!v.malgre && T.tenu[v.lieu] >= v.n) continue;
+    const v = O.voeux[b], l = v.lieu, acquis = T.manges[l] + (v.malgre ? 0 : T.perdus[l]); let reste = false;
+    if (acquis >= v.n) continue;
+    for (let a = 0; a < T.n && !reste; a++) { const c = T.candidats[a]; reste = vaManger(c) && c.prix < Infinity && lieuDe(monde, org, T, c.cible, c.x, c.y) === l; }
+    const appele = T.appeles[l] > 0 && (acquis + T.appeles[l] >= v.n || !reste);
     if (!appele && !reste) continue;
     if (appele && !v.attendre) continue;
     for (let a = 0; a < T.n; a++) {
@@ -585,7 +615,7 @@ function ouvrir(monde, org, T, O) {
       if (vaManger(c)) {
         if (!appele && lieuDe(monde, org, T, c.cible, c.x, c.y) === v.lieu) c.U = (c.genre === G.appelGisement ? Gs[c.cible].reste : V[tache(monde, c.cible, T.t).classe]) - c.prix;
         else c.U = 0;
-      } else if (c.genre === G.appelEtendue) c.U = 0;
+      } else if (c.genre === G.appelEtendue && c.valeur === 0) c.U = 0;
     }
     return;
   }

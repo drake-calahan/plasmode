@@ -1,1 +1,1 @@
-bash essais/outils/ouv.sh centre trancher 401 500
+bash essais/outils/ouv.sh centre trancher 401 460

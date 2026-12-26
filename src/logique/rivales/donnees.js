@@ -22,16 +22,17 @@ export const DONNEES_RIVALES = gel({
   sauvage: gel({ souche: 1, poids: gel({ voracite: 1, expansion: 1, prudence: 1, rancune: 1, flair: 1 }), periode: 60 }),
   // (décision 196, prototype) les ouvertures d'Azur, dans un lieu qui donne `ouverture`. `code` : ce que porte le lieu une fois la partie chargée ;
   // `voeux` : ses premiers buts dans l'ordre, par lieu (0 de son côté, celui sous son cœur compris ; 1 le riche du milieu ; 2 du côté du joueur),
-  // combien elle en veut (`n`), si elle attend de les manger avant le vœu suivant (`attendre`), et si elle y va même quand le joueur l'a
-  // (`malgre`) ; `sources` : ses flocons à partir desquels elle garde un Appel ; `poids` : son penchant ; `prixMorsure`, un facteur, et
-  // `rancune`, la moindre prise qu'elle venge.
+  // combien elle en veut (`n`), si elle attend de les manger avant le vœu suivant (`attendre`), et si elle y va même quand elle y voit le joueur
+  // (`malgre`) ; `sources` : ses flocons à partir desquels elle garde un Appel ; `poids` : son penchant ; `amont` : une coupe compte ce qu'elle sépare
+  // de là d'où est parti le joueur, tant qu'elle ne voit pas son cœur ; `lame` : ce que
+  // vaut pour elle, en S, un bras du joueur séparé de son corps (six cellules vues au moins) ; `traque` : elle va au bord du bras dont la coupe sépare le plus.
   ouvertures: gel([
     gel({ nom: 'centre', code: 1, voeux: gel([gel({ lieu: 1, n: 1, attendre: true, malgre: false }), gel({ lieu: 0, n: 2, attendre: false, malgre: false })]),
-      sources: 2, poids: gel([1.0, 1.4, 0.6, 0.8, 0.8]), prixMorsure: 1, rancune: 0 }),
-    gel({ nom: 'chezElle', code: 2, voeux: gel([gel({ lieu: 0, n: 3, attendre: true, malgre: false }), gel({ lieu: 1, n: 1, attendre: false, malgre: false })]),
-      sources: 3, poids: gel([1.0, 1.0, 1.0, 0.8, 0.8]), prixMorsure: 1, rancune: 0 }),
-    gel({ nom: 'versToi', code: 3, voeux: gel([gel({ lieu: 1, n: 1, attendre: false, malgre: true }), gel({ lieu: 2, n: 1, attendre: false, malgre: true })]),
-      sources: 2, poids: gel([1.4, 1.6, 0.4, 1.4, 0.8]), prixMorsure: 0.4, rancune: 40 }),
+      sources: 2, poids: gel([1.0, 1.4, 0.6, 0.8, 0.8]), amont: false, lame: 0, traque: false }),
+    gel({ nom: 'chezElle', code: 2, voeux: gel([gel({ lieu: 0, n: 3, attendre: true, malgre: true }), gel({ lieu: 1, n: 1, attendre: false, malgre: false })]),
+      sources: 3, poids: gel([1.0, 1.5, 0.6, 0.8, 0.8]), amont: true, lame: 0, traque: false }),
+    gel({ nom: 'versToi', code: 3, voeux: gel([gel({ lieu: 0, n: 2, attendre: false, malgre: false }), gel({ lieu: 1, n: 1, attendre: true, malgre: true })]),
+      sources: 2, poids: gel([1.0, 2.0, 0.4, 0.8, 0.8]), amont: true, lame: 60, traque: true }),
   ]),
   // seuils (a ; b) des pulsions, dans l'ordre V, E, P, R, F (§ 3.10.8)
   seuils: gel({ a: gel([5, 5, 10, 0, 3]), b: gel([40, 30, 60, 20, 20]) }),
