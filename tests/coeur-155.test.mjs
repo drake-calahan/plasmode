@@ -110,8 +110,8 @@ test('155 c, 157 e, sans marche : le corps perd — la feuille du cœur dit la c
     const [vuG, ditG] = feuille(lireVue(3, -1), options);
     assert.doesNotMatch(vuG, /affamé/); assert.match(ditG, /gagne 17 S ce pouls.*pousser.*Trésor/); assert.doesNotMatch(ditG, /n.arrive pas|ne reçoit rien|Surplus du pouls/);
   }
-  // un surplus nul à l'arrondi ne gagne rien
-  assert.match(feuille(lireVue(3, -1, { bilan: { S: { surplus: 0.4 } } }))[1], REMEDE);
+  // un surplus nul à l'arrondi ne gagne rien, et ne dépense pas plus qu'il ne gagne (refait à la décision 199 a, 3 ; forme d'avant : REMEDE entier, « Ton corps dépense plus qu'il ne gagne » à côté d'un ± 0)
+  for (const [coeur, dit] of [[{}, /^Peu de sucre arrive à ton cœur\. Pose un Appel vers un flocon\./], [SEC, /^Ton cœur a faim : il ne reçoit rien\. Pose un Appel vers un flocon\./]]) { const t = feuille(lireVue(3, -1, { bilan: { S: { surplus: 0.4 } }, coeur }))[1]; assert.match(t, dit); assert.doesNotMatch(t, /dépense/); }
   // un cœur nourri, ou repu : la ligne d'avant
   assert.equal(feuille(lireVue(0, 0))[1], 'Surplus du pouls : + 17 S');
   assert.equal(feuille(lireVue(3, -1, { coeur: { repu: 1 } }))[1], 'Surplus du pouls : + 17 S');

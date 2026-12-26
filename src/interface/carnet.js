@@ -652,24 +652,28 @@ export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
  * événement (une rupture, une épingle usée, le relais du cœur) : `annoncer({ cle, texte }, temps)` prend la ligne tout de
  * suite, DUREE_LIGNE secondes, puis l'annonce suivante, puis la ligne d'avant reprend. Le temps que voit le carnet d'en
  * dessous s'arrête pendant une annonce : aucune de ses lignes ne perd ses secondes. (Un aparté : aucun conseil n'en meurt.)
+ * (Décision 199 a, 3) Une annonce qui porte `tient()` ne se montre, et ne reste, que tant qu'il dit vrai : la file la gardait jusqu'à deux pouls, et elle parlait d'un gain d'avant.
  */
 export function avecAnnonces(c) {
   const file = [];
+  const TOUJOURS = () => true, vraie = a => (a.tient ?? TOUJOURS)();
   let courante = null, avance = 0;   // avance : les secondes prises par les annonces, ôtées au temps du carnet
   // le temps du carnet d'en dessous à l'instant t (figé au début de l'annonce affichée)
   const dessous = t => (courante === null ? t : Math.min(t, courante.debut)) - avance;
   function avancer(t) {
-    while (courante !== null && t >= courante.fin) {
-      const fin = courante.fin;
-      avance += courante.fin - courante.debut; courante = null;
+    while (courante !== null && (t >= courante.fin || !courante.tient())) {
+      const fin = Math.min(t, courante.fin);
+      avance += fin - courante.debut; courante = null;
       if (file.length > 0) montrer(fin);
     }
     c.avancer(dessous(t));
     return courante ?? c.ligne();
   }
   function montrer(t) {
+    while (file.length > 0 && !vraie(file[0])) file.shift();
+    if (file.length === 0) return;
     const a = file.shift();
-    courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true };
+    courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, tient: a.tient ?? TOUJOURS };
   }
   return Object.assign(Object.create(c), {
     commencer: t => (typeof c.commencer === 'function' ? c.commencer(dessous(t)) : undefined),

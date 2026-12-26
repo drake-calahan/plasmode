@@ -2,8 +2,8 @@
 // panneau Économie et sa feuille en disent. Les mots sont dans textes/gain.js, la place dans hud.js.
 //
 // Le livre de comptes d'un pouls se lit aux champs 18 (les huit lignes, dont L2 à L7 sont des sorties, positives), 55 (ce que chaque flocon donne, ce que chaque perte ôte), 46 (le sel) et 29 (veines et tissu) : une famille
-// par cause que l'écran sait nommer, et une, `autre`, pour ce qu'il ne sait pas dire, en S, signée ; leur somme est la variation de matière du corps, dont le chiffre du panneau est l'arrondi. Quand ce chiffre perd SEUIL_DIT S ou plus en deux pouls, la
-// famille qui a le plus baissé en deux pouls est la cause, et sa baisse à elle est sa part. Un pouls dont la somme ne retombe pas sur le chiffre (la reprise d'une vieille sauvegarde, un
+// par cause que l'écran sait nommer, et une, `autre`, pour ce qu'il ne sait pas dire, en S, signée ; leur somme est la variation de matière du corps, dont le chiffre du panneau est l'arrondi. Quand ce chiffre tombe (juger), la
+// famille qui a le plus baissé est la cause, et sa baisse à elle est sa part. Un pouls dont la somme ne retombe pas sur le chiffre (la reprise d'une vieille sauvegarde, un
 // Troc de l'acte II) ne nomme rien : pas de phrase vaut mieux qu'une phrase fausse. La vérité est relue dans le monde par tools/sondes/gain-194.mjs et tools/sondes/juger-194.mjs.
 import {
   JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
@@ -20,8 +20,8 @@ import {
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
 } from './textes/gain.js';
 
-/** Une baisse (ou une hausse) de SEUIL_DIT S ou plus en deux pouls a sa cause écrite ; elle reste TENUE pouls au moins, puis jusqu'à ce que le gain remonte, ou PLAFOND pouls après
- * la dernière chute ; une hausse, TENUE pouls. */
+/** Une cause reste écrite TENUE pouls au moins, puis jusqu'à ce que le gain remonte, ou PLAFOND pouls après la dernière chute ; une hausse, TENUE pouls, et pas un de plus que le gain ne monte. (Décision 199 a, 1)
+ * Une cause plus lourde n'attend pas, ni ce que fait une rivale ou l'observateur (PREND). Forme d'avant : toute autre cause attendait TENUE pouls ; Azur coupait, et la ligne disait « maigrissent : − 2 S ». */
 export const TENUE = 2, PLAFOND = 5, POULS = 60;
 /** Le Trésor monte, ou baisse, dès ce qu'il a changé en un pouls, en S ; en deçà, il reste. */
 export const TRESOR_BOUGE = 0.25;
@@ -33,7 +33,12 @@ const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEU
 const MOURANTE = 0.3;
 /** En deçà de ce que la feuille écrit « 2 S », une perte n'a pas de côté : c'est une cellule ou deux. */
 const LIEU_MIN = 1.5;
+/** (199 a, 1) Les familles qui prennent toujours la place : une coupe, une Morsure ou l'usure d'une rivale, le scalpel, la lampe. */
+const PREND = new Set([FA.coupeElle, FA.combat, FA.scalpel, FA.lampe]);
 const TYPE_MORSURE = 5, NF = CG_NB_FLOCONS + 19, F = CG_NB_FLOCONS;   // une famille par flocon, puis FAMILLES (1 à 18)
+
+/** (199 a) Un gain `avant` qui perd `d` S tombe-t-il ? SEUIL_DIT S, un tiers de ce qu'il était, ou son signe. */
+const tombe = (avant, d) => d >= SEUIL_DIT || (d > 0 && (avant > 0 ? 3 * d >= avant : avant === 0));
 
 /** Où en est le corps (ETATS_GAIN) et ses mots ; AUCUN : l'écran n'a rien à comparer. */
 const AUCUN = Object.freeze({ e: 0, texte: '' }), etatGain = (e, cellules = 0) => ({ e, texte: motsEtat(e, cellules) });
@@ -48,7 +53,7 @@ const releve = () => ({
 
 /**
  * Le gain d'une partie : `trame(vue, neuve)` à chaque trame lue, `modele` ce que le panneau montre : `texte`, la rangée sous le gain ('' avant le deuxième pouls) ; `ton`, 'perte' (une chute),
- * 'hausse' ou 'etat' ; `cause`, la cause écrite, ou null ({ famille, etat, flocon, nom, part, souche, reste, lieu, hausse, p : le pouls où elle est née }) ; `tresor`, SENS_TRESOR ou 0 ; `feuille`,
+ * 'hausse' ou 'etat' ; `cause`, la cause écrite, ou null ({ famille, etat, flocon, nom, part, poids : la part, sans arrondi, souche, reste, lieu, hausse, p : le pouls où elle est née }) ; `tresor`, SENS_TRESOR ou 0 ; `feuille`,
  * les lignes de la feuille du bilan, { vu, pourquoi }, ou null avant le premier pouls ; `version`, qui change avec elle.
  */
 export function creerGain() {
@@ -209,7 +214,7 @@ export function creerGain() {
   }
   function causeDe(vue, a, b, f) {
     const famille = f < F ? FA.flocon : f - F; if (famille === FA.autre) return null;
-    const c = { famille, etat: 0, flocon: VIDE, nom: 0, part: Math.max(1, Math.round(b.part[f] - a.part[f])), souche: 0, reste: false, lieu: -1, hausse: false, p: a.p };
+    const c = { famille, etat: 0, flocon: VIDE, nom: 0, part: Math.max(1, Math.round(b.part[f] - a.part[f])), poids: b.part[f] - a.part[f], souche: 0, reste: false, lieu: -1, hausse: false, p: a.p };
     if (famille === FA.flocon) { c.flocon = f; c.nom = nomDe(vue, f); c.etat = etatFlocon(a, b, f); }
     else if (famille === FA.combat) { c.souche = rivaleSeule(vue, orgs); c.reste = griffes > 0; c.lieu = lieuDe(vue, usees, b.part[f] - a.part[f]); }
     else if (famille === FA.pris) c.souche = rivaleSeule(vue, orgs) || rivaleSeule(vue, presentes(vue));
@@ -227,20 +232,29 @@ export function creerGain() {
   }
   // les rivales du lieu dont l'écran connaît le nom
   function presentes(vue) { const S = vue.souches; let m = 0; for (let r = 0; r < SO_LIGNES; r++) { const o = S[r * SO_LARGEUR + SO_NUMERO]; if (o > JOUEUR && o <= SO_LIGNES) m |= 1 << o; } return m; }
+  const finir = () => { if (dit.cause.hausse) ordonnes.delete(dit.cause.flocon); dit = null; };   // une hausse ne se dit qu'à l'arrivée
   const meme = (c, d) => c.famille === d.famille && c.flocon === d.flocon && c.hausse === d.hausse;
 
+  // (décision 199 a) Le joueur lit un chiffre par pouls. Il tombe quand il perd SEUIL_DIT S ou plus depuis le pouls d'avant ou depuis celui d'avant encore, ou, depuis le pouls d'avant, un tiers ou son signe ; la
+  // cause se cherche là où la chute est la plus forte des deux. Forme d'avant : à deux pouls d'écart seulement ; + 6 puis − 6 y donnaient zéro. Une hausse se juge sur deux pouls, et jamais quand le chiffre baisse.
   function juger(vue) {
-    const a = R[0], b = R[2], suite = b.p === a.p - 2 && a.bon && b.bon, d = suite ? a.s - b.s : 0;
+    const a = R[0], b = R[1], e = R[2], d1 = b.p === a.p - 1 && a.bon && b.bon ? b.s - a.s : 0, d2 = e.p === a.p - 2 && a.bon && e.bon ? e.s - a.s : 0;
     let c = null;
-    if (d <= -SEUIL_DIT) { const f = plusLourde(a, b, 1); if (f >= 0) c = causeDe(vue, a, b, f); }
-    else if (d >= SEUIL_DIT) {
-      const f = plusLourde(a, b, -1);
-      if (f >= 0 && f < F && ordonnes.has(f)) c = { famille: FA.flocon, etat: 0, flocon: f, nom: nomDe(vue, f), part: Math.round(a.part[f] - b.part[f]), souche: 0, reste: false, lieu: -1, hausse: true, p: a.p };
+    const la = tombe(b.s, d1);
+    if (la || d2 >= SEUIL_DIT) {
+      let r = d2 > d1 ? e : b, f = plusLourde(a, r, 1);
+      if (la && r === e && !PREND.has(f - F)) { const g = plusLourde(a, b, 1); if (PREND.has(g - F)) { r = b; f = g; } }   // ce qu'une rivale ou l'observateur vient de faire, devant une chute qui dure
+      if (f >= 0) c = causeDe(vue, a, r, f);
     }
+    else if (d2 <= -SEUIL_DIT && d1 <= 0) {
+      const f = plusLourde(a, e, -1);
+      if (f >= 0 && f < F && ordonnes.has(f)) c = { famille: FA.flocon, etat: 0, flocon: f, nom: nomDe(vue, f), part: Math.round(a.part[f] - e.part[f]), poids: a.part[f] - e.part[f], souche: 0, reste: false, lieu: -1, hausse: true, p: a.p };
+    }
+    if (dit !== null && dit.cause.hausse && b.s > a.s) finir();
     const age = dit === null ? Infinity : a.p - dit.cause.p;
-    if (c !== null && (dit === null || meme(c, dit.cause) || age >= TENUE || (!c.hausse && dit.cause.hausse))) { if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); dit = { cause: c, vu: a.p, s: a.s }; }
+    if (c !== null && (dit === null || meme(c, dit.cause) || age >= TENUE || (!c.hausse && (dit.cause.hausse || c.poids > dit.cause.poids || PREND.has(c.famille))))) { if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); dit = { cause: c, vu: a.p, s: a.s }; }
     else if (c !== null) { if (!c.hausse) { dit.vu = a.p; dit.s = a.s; } }
-    else if (dit !== null && a.p - dit.cause.p >= TENUE && (dit.cause.hausse || a.s > dit.s || a.p - dit.vu >= PLAFOND)) { if (dit.cause.hausse) ordonnes.delete(dit.cause.flocon); dit = null; }   // une hausse ne se dit qu'à l'arrivée
+    else if (dit !== null && a.p - dit.cause.p >= TENUE && (dit.cause.hausse || a.s > dit.s || a.p - dit.vu >= PLAFOND)) finir();
     modele.cause = dit === null ? null : dit.cause;
   }
 

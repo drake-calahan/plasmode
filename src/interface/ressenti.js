@@ -11,7 +11,7 @@ import {
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE,
-  BI_SURPLUS, PL_BRAS,
+  BI_SURPLUS, JE_LIBRES, PL_BRAS,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
@@ -19,7 +19,7 @@ import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { morceauRompu } from './route.js';
 import { insecable } from './textes/typographie.js';
-import { aFaim, departCourt, etiquetteDepart, phraseFaim } from './textes/eveil.js';
+import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
@@ -75,7 +75,7 @@ export function creerRessenti() {
   const modele = { gain: gain.modele, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
-  let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [];
+  let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], enPlace = null;   // enPlace : la phrase vraie d'un cœur affamé qui reste en place, à cette trame
 
   // les cœurs du joueur de la trame, dans l'ordre du champ 11
   function coeursDe(vue) {
@@ -417,7 +417,7 @@ export function creerRessenti() {
   }
   function faim(vue) {
     const T = vue.echeances, L = modele.coeurs;
-    L.length = 0; faims = [];
+    L.length = 0; faims = []; enPlace = null;
     for (let r = 0; T !== undefined && r < EC_LIGNES; r++) {
       const b = r * EC_LARGEUR;
       if (T[b + EC_GENRE] !== GENRES_ECHEANCE.faim) continue;
@@ -435,7 +435,9 @@ export function creerRessenti() {
       if (m === null) continue;
       if (m > 0) { const affame = aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]); L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: etiquetteDepart(m, affame), court: affame ? null : departCourt(m) }); }
       // au carnet, une fois par minute au plus : la cause et le remède, ou la cause, le délai et la destination un pouls avant le pas
-      if ((m === 1 || m === -1) && !(t - (silences.get('faim') ?? -Infinity) < SILENCE_FAIM)) { silences.set('faim', t); annonces.push({ cle: 'faim', texte: phraseFaim(m) }); }
+      // (décision 199 a, 3) la phrase d'un cœur en place dit ton gain de ce pouls : `tient` la relit, et le carnet la tait quand il a changé (avecAnnonces). Forme d'avant : elle attendait son tour, et se lisait à + 3 S
+      const dite = m === 1 || m === -1 ? phraseFaim(m, { gain: rnd(vue.bilan[BI_SURPLUS]), affame: aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), libres: vue.jetons[JE_LIBRES] }) : null; if (m === -1) enPlace = dite;
+      if (dite !== null && !(t - (silences.get('faim') ?? -Infinity) < SILENCE_FAIM)) { silences.set('faim', t); annonces.push(m === 1 ? { cle: 'faim', texte: dite } : { cle: 'faim', texte: dite, tient: () => enPlace === dite }); }
     }
   }
   function sites(vue) {

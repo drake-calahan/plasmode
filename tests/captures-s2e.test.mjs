@@ -87,9 +87,13 @@ test('captures s2e : dans ses deux parties, ce que l\'Économie dit d\'un Entret
       pouls.push({ n, total: v.lignes[2] + v.lignes[3] - combat, veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], tissu: v.tableauBord[F.TB_ENTRETIEN_TISSU] });
       const t = net(m.gain.texte), ou = `graine ${graine}, tic ${v.tic} : « ${t} »`, q = /^(Ton corps a grandi|Tes veines ont épaissi|Ton corps coûte plus) : − (\d+) S$/.exec(t);
       if (q === null || m.gain.cause.p !== Math.floor((v.tic + 1) / 60)) return;
-      const p = pouls.at(-3), la = pouls.at(-1), dv = la.veines - p.veines, dt = la.tissu - p.tissu, tout = la.total - p.total; dits[q[1]] = (dits[q[1]] ?? 0) + 1;
-      assert.equal(Number(q[2]), Math.max(1, Math.round(q[1] === 'Tes veines ont épaissi' ? dv : q[1] === 'Ton corps a grandi' ? dt : tout)), ou);
-      if (q[1] === 'Tes veines ont épaissi') assert.ok(3 * dv >= 2 * tout, ou); else if (q[1] === 'Ton corps a grandi') assert.ok(3 * dt >= 2 * tout && la.n > p.n, ou); else assert.ok(3 * dv < 2 * tout && (3 * dt < 2 * tout || la.n <= p.n), ou);
+      // (refait à la décision 199 a, 2 : vraie de bout en bout depuis le pouls d'avant, ou depuis celui d'avant encore ; forme d'avant : celui d'avant encore seulement)
+      dits[q[1]] = (dits[q[1]] ?? 0) + 1; const la = pouls.at(-1), vraie = p => {
+        const dv = la.veines - p.veines, dt = la.tissu - p.tissu, tout = la.total - p.total;
+        if (Number(q[2]) !== Math.max(1, Math.round(q[1] === 'Tes veines ont épaissi' ? dv : q[1] === 'Ton corps a grandi' ? dt : tout))) return false;
+        return q[1] === 'Tes veines ont épaissi' ? 3 * dv >= 2 * tout : q[1] === 'Ton corps a grandi' ? 3 * dt >= 2 * tout && la.n > p.n : 3 * dv < 2 * tout && (3 * dt < 2 * tout || la.n <= p.n);
+      };
+      assert.ok(vraie(pouls.at(-2)) || vraie(pouls.at(-3)), ou);
     });
   }
   assert.ok(Object.values(dits).reduce((s, x) => s + x, 0) >= 4 && dits['Tes veines ont épaissi'] >= 1, JSON.stringify(dits));

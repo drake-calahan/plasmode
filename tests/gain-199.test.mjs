@@ -18,7 +18,7 @@ const COUPE = 'Une rivale t\'a coupé : − 10 S';
 
 test('199 (a) : la partie 42 du septième joueur neuf — « Azur t\'a coupé » à 8:06 et à 7:00, le flocon vide à 7:30, et chaque chute nomme la perte la plus lourde du livre', async () => {
   const { ecarts, phrases, ...J } = await juger('neuf-g', 42); assert.deepEqual(ecarts, []);
-  assert.ok(J.pertes >= 9 && J.nommees === J.pertes, JSON.stringify(J)); assert.ok(J.grosses >= 3 && J.grossesNommees === J.grosses, JSON.stringify(J)); assert.deepEqual([J.coupures, J.coupuresNommees, J.vertes], [2, 2, 0]);
+  assert.ok(J.pertes >= 6 && J.nommeesUn === J.pertes, JSON.stringify(J)); assert.ok(J.grosses >= 3 && J.grossesNommees === J.grosses, JSON.stringify(J)); assert.deepEqual([J.coupures, J.coupuresNommees, J.vertes], [2, 2, 0]);
   assert.equal(phrases.filter(t => /^Azur t'a coupé : − 10 S$/.test(t)).length, 1, phrases.join(' | ')); assert.ok(phrases.some(t => /^Flocon de départ .+ : − [79] S$/.test(t)), phrases.join(' | '));
 });
 

@@ -24,14 +24,15 @@ const chute = (avant, apres, o) => jouer([avant, avant, ...[apres].flat()], o).a
 
 // ---------------------------------------------------------------- 194-1, 194-2 : les parties, jugées par le monde
 
-test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c\'est la plus lourde, sa part est juste, et le corps fait ce que l\'écran en dit', async () => {
+test('194 (a, b) : dans trois parties, chaque chute a sa cause écrite, c\'est la plus lourde, sa part est juste, et le corps fait ce que l\'écran en dit', async () => {
   const T = {};
   for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 4, 3000], ['vivres', 2, 3000]]) {
     const { ecarts, ...J } = await juger(quoi, graine, { fin }); assert.deepEqual(ecarts, [], `${quoi} ${graine}`);
     for (const k in J) if (typeof J[k] === 'number') T[k] = (T[k] ?? 0) + J[k];
   }
   // (assez de cas pour que l'essai voie quelque chose)
-  assert.ok(T.episodes >= 10 && T.ecrites === T.episodes, JSON.stringify(T)); assert.ok(T.dites >= 15 && T.justes === T.dites && T.existe === T.nees && T.parts === T.nees, JSON.stringify(T));
+  // (refait à la décision 199 a : chaque pouls où le chiffre tombe compte, et la ligne y nomme la perte la plus lourde ; jamais une ligne verte à une baisse. Forme d'avant : une chute de 3 S en deux pouls avait une cause, à ce pouls ou à l'un des deux suivants)
+  assert.ok(T.pertes >= 20 && T.nommees === T.pertes && T.vertes === 0, JSON.stringify(T)); assert.ok(T.dites >= 15 && T.justes === T.dites && T.existe === T.nees && T.parts === T.nees, JSON.stringify(T));
   assert.ok(T.hausses >= 1 && T.haussesJustes === T.hausses, JSON.stringify(T)); assert.ok(T.etats >= 40 && T.etatsJustes === T.etats && T.tresors >= 40 && T.tresorsJustes === T.tresors, JSON.stringify(T));
   assert.ok(T.lieux >= 60 && T.lieuxJustes === T.lieux, JSON.stringify(T));   // (c) le côté de chaque perte de la feuille
   assert.ok(T.sousCause >= 40 && T.sousDites >= 5 && T.contraires === 0, JSON.stringify(T));   // (décision 198 d) l'état du corps sous une cause, dans son sens seulement
@@ -41,7 +42,7 @@ test('194 (a, b) : dans trois parties, chaque chute de 3 S a sa cause écrite, c
 // ---------------------------------------------------------------- (a) où va le gain
 
 test('194 (b, à La lampe) : elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
-  const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.ecrites >= 3 && T.ecrites === T.episodes && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
+  const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.pertes >= 3 && T.nommees === T.pertes && T.vertes === 0 && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
   // (refait à la réunion de T2b, décisions 191 a et 195 e : son corps est ailleurs, la lampe en brûle plus ; forme d'avant : − 3\d S)
   assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 5\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
 });
@@ -75,10 +76,11 @@ test('194 (a) : au pouls où le scalpel prend, ou celui où une carte est exprim
   // le bilan dit + 3 S ; le scalpel vient d'ôter quatre cellules, et leur sucre
   const s = dits({ ...frappe(1), corps: n(36) }).at(-1); assert.equal(s.texte, 'Ton corps maigrit : − 4 cellules'); assert.ok(!s.vu.some(t => /gagnés/.test(t)), s.vu.join(' | '));
   assert.equal(dits({ ...frappe(1), corps: n(44) }).at(-1).texte, 'Ton corps grandit : + 4 cellules', 'il en a poussé plus qu\'il n\'en a pris'); assert.equal(dits({ ...frappe(1), m: 0.9 }).at(-1).texte, 'Ton corps maigrit');
-  // au pouls d'après, le chiffre compte le scalpel : + 3 S gagnés, 2 S pris au pouls d'avant
-  const apres = o => dits({ ...frappe(1), corps: n(36) }, { scalpel: 2, corps: n(36), ...o }).at(-1).texte;
+  // au pouls d'après, le chiffre compte le scalpel : + 10 S gagnés, 2 S pris au pouls d'avant (forme d'avant : + 3 S gagnés ; 2 S y sont maintenant une chute, deux tiers du gain, qui a sa cause écrite, décision 199 a)
+  const plus = { flocons: { 0: 14 } }, apres = o => jouer([D(plus), D({ ...plus, ...frappe(1), corps: n(36) }), D({ ...plus, scalpel: 2, corps: n(36), ...o })]).at(-1).texte;
+  assert.equal(dits({ ...frappe(1), corps: n(36) }, { scalpel: 2, corps: n(36) }).at(-1).texte, 'Le scalpel t\'a pris : − 2 S');
   assert.equal(apres({}), 'Ton corps tient'); assert.equal(apres({ m: 1.2 }), 'Ton corps épaissit'); assert.equal(apres({ corps: n(38) }), 'Ton corps grandit : + 2 cellules');
-  assert.equal(dits({ ...frappe(1), corps: n(36) }, { scalpel: 2, corps: n(36) }, { corps: n(36) }).at(-1).texte, 'Ton corps garde du sucre', 'deux pouls après, tout se tient');
+  assert.equal(jouer([D(plus), D({ ...plus, ...frappe(1), corps: n(36) }), D({ ...plus, scalpel: 2, corps: n(36) }), D({ ...plus, corps: n(36) })]).at(-1).texte, 'Ton corps garde du sucre', 'deux pouls après, tout se tient');
   // la lampe, elle, brûle dans le pouls : son allumage n'ôte rien
   assert.equal(dits({ ...frappe(2), corps: n(36) }).at(-1).texte, 'Ton corps garde du sucre');
   const carte = a1 => dits({ tresor: 2, evenements: [{ type: 'expression', a1, a2: 0, a3: 1 }] }).at(-1).texte; assert.equal(carte(F.JOUEUR), 'Ton corps tient', 'son prix sort du Trésor, il n\'est pas resté dans le corps'); assert.equal(carte(AZUR), 'Ton corps garde du sucre');
@@ -274,13 +276,14 @@ test('194 (b) : l\'écran n\'accuse que ce qu\'il sait : deux rivales, un contac
   const r = creerRessenti(), lecteur = F.creerLecteur(); jouer([pouls(), pouls()], { r, lecteur }); const v = vueDe(lecteur, pouls({ maigre: 5 }), 179); v.comptes[F.CG_FLOCONS] -= 2; r.trame(v); assert.equal(r.modele.gain.texte, '');
 });
 
-test('194 (b) : une cause reste deux pouls au moins, s\'efface quand le gain remonte, ou cinq pouls après la dernière chute ; une autre cause attend ces deux pouls', () => {
+test('194 (b) : une cause reste deux pouls au moins, s\'efface quand le gain remonte, ou cinq pouls après la dernière chute ; une autre cause, plus légère, attend ces deux pouls', () => {
   const m = maigre => pouls({ maigre }), T = P => jouer(P).map(d => (d.ton === 'perte' ? d.texte : ''));
   const C = 'Des cellules maigrissent : − 5 S';
   assert.deepEqual(T([m(1), m(1), m(6), m(1), m(1)]), ['', '', C, C, ''], 'remonté au pouls d\'après : encore un pouls, le temps de la lire');
   assert.deepEqual(T([m(1), m(1), m(6), m(6), m(6), m(6), m(6), m(6), m(6), m(6), m(6)]).map(t => t !== ''), [false, false, true, true, true, true, true, true, false, false, false], 'bas et stable : la chute n\'est plus une nouvelle');
-  const autre = [m(1), m(1), m(6), pouls({ maigre: 6, scalpel: 9 }), pouls({ maigre: 6, scalpel: 9 })];
-  assert.deepEqual(T(autre), ['', '', C, C, 'Le scalpel t\'a pris : − 9 S']);
+  // (refait à la décision 199 a, 1 : ta coupe, 4 S, plus légère ; forme d'avant : le scalpel, 9 S, qui attendait lui aussi ; il prend maintenant la place tout de suite, tests/gain-199.test.mjs)
+  const autre = coupe => [m(1), m(1), m(6), pouls({ maigre: 6, coupe }), pouls({ maigre: 6, coupe })];
+  assert.deepEqual(T(autre(4)), ['', '', C, C, 'Ta coupe : − 4 S']); assert.deepEqual(T(autre(9)), ['', '', C, 'Ta coupe : − 9 S', 'Ta coupe : − 9 S']);
   // la même cause s'alourdit : elle est écrite depuis deux pouls déjà, une autre peut passer
   assert.equal(T([m(1), m(1), m(6), m(12), pouls({ maigre: 12, scalpel: 20 })]).at(-1), 'Le scalpel t\'a pris : − 20 S');
 });

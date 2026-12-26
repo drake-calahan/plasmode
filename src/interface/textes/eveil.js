@@ -292,7 +292,9 @@ export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, t
 // avant son premier pas (0 : il marche). (décision 157 e, défaut N3 du second joueur neuf) « Le sucre n'arrive pas » s'affichait
 // sur un corps qui gagne : en place, la phrase ne se dit que d'un corps qui perd.
 // Un cœur qui marche ne manque de rien non plus (mesuré à Premier contact : faim 14 à 24, le corps gagne) : il suit la nourriture.
-export const phraseFaim = marche => (marche < 0 ? 'Ton corps dépense plus qu’il ne gagne : ton cœur ne reçoit rien. Pose un Appel vers un flocon.'
+// (Décision 199 a, 3 ; défaut 14 du septième joueur neuf) `gain` : le chiffre du panneau ; « dépense plus qu’il ne gagne » ne se dit que d’un gain négatif, et l’Appel ne se conseille que s’il en reste un (`libres`).
+// À ± 0, « a faim » du seul Trésor vide (`affame`, aFaim, 181 a), sinon ce que sa faim lit : peu de sucre lui arrive. Forme d’avant : la première phrase à tout gain nul ou négatif, même sans Appel libre.
+export const phraseFaim = (marche, { gain = -1, affame = true, libres = 1 } = {}) => (marche < 0 ? `${gain < 0 ? 'Ton corps dépense plus qu’il ne gagne : ton cœur ne reçoit rien.' : affame ? 'Ton cœur a faim : il ne reçoit rien.' : 'Peu de sucre arrive à ton cœur.'}${libres > 0 ? ' Pose un Appel vers un flocon.' : ''}`
   : marche > 0 ? `Ton cœur va suivre ce qui te nourrit : il part dans ${entier(marche)} pouls.` : 'Ton cœur marche vers ce qui te nourrit.');
 /** Un corps qui gagne et dont le cœur n'a rien de trop (`marche` : FAIM_MUETTE de vue-ecran.js) : où va ce qu'il gagne. */
 const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
@@ -307,11 +309,11 @@ export const departCourt = pouls => `Ton cœur part dans ${entier(pouls)} pouls`
  * (0,5 : l'arrondi de rnd, sans l'appeler : à chaque image, son nombre rendu coûtait 16 octets, essai ecran-allocations.)
  */
 export const aFaim = (tresor, surplus) => !(tresor >= 0.5) && !(surplus >= 0.5);
-/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire ; `ordre` : ses pas vers la cellule où le joueur l'envoie, 0 sans ordre) ; aucun bouton. */
-export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null, ordre = 0 } = {}) {
+/** La feuille du cœur : `{ tresor, plafond, repu, faim, surplus, marche }` (affamé : faim ≥ 3 et aFaim ; `marche` : phraseFaim, sous −1 surplusPousse, null sans faim à dire ; `ordre` : ses pas vers la cellule où le joueur l'envoie, 0 sans ordre ; `libres` : ses Appels libres) ; aucun bouton. */
+export function feuilleCoeur({ tresor: t = 0, plafond = 0, repu = false, faim = 0, surplus = 0, marche = null, ordre = 0, libres = 1 } = {}) {
   const etat = repu ? ETIQUETTES.coeurRepu : faim >= 3 && aFaim(t, surplus) ? ETIQUETTES.coeurAffame : null;
   return { vu: `Trésor ${tresor(t, plafond)}${etat ? ` · ${etat}` : ''}`,
-    pourquoi: ordre > 0 ? [`${etiquetteOrdre(ordre)}.`, `Surplus du pouls : ${signe(rnd(surplus))} S`] : marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
+    pourquoi: ordre > 0 ? [`${etiquetteOrdre(ordre)}.`, `Surplus du pouls : ${signe(rnd(surplus))} S`] : marche === null || repu ? `Surplus du pouls : ${signe(rnd(surplus))} S` : marche < -1 ? surplusPousse(rnd(surplus)) : [phraseFaim(marche, { gain: rnd(surplus), affame: aFaim(t, surplus), libres }), `Surplus du pouls : ${signe(rnd(surplus))} S`], decision: null };
 }
 /** La feuille d'une structure : `{ t, c, longueur, debit (null : « — »), cause }` (cause : la phrase de cause) ; aucun bouton. */
 export function feuilleStructure({ t = 0, c = 0, longueur = 0, debit = null, cause = phraseCause(null) } = {}) {

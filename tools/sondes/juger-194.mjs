@@ -1,11 +1,12 @@
 // Décision 194 (a, b) du J3 (cahier, § 0.76) : ce que le panneau Économie écrit est-il vrai ? À chaque fin de pouls, la phrase que lit le joueur (son texte, rien d'autre : ni la cause que
 // l'écran a calculée, ni ses nombres) est comparée au livre de comptes tenu dans le monde par gain-194.mjs.
 //   199-1 : à chaque pouls où le chiffre affiché perd un tiers, 4 S ou son signe d'un pouls à l'autre (`tombe`, ce que le joueur voit), la ligne de ce pouls-là nomme la perte la plus lourde du livre (`pertes`,
-//           `nommees` ; `grosses`, `grossesNommees` : de 5 S ou plus). Le livre se lit entre ce pouls et celui d'avant, ou celui d'avant encore si la baisse y est plus forte (décision 199 a, 2).
+//           `nommees` ; `grosses`, `grossesNommees` : de 5 S ou plus). Le livre se lit entre ce pouls et celui d'avant (`nommeesUn` : lui seul), ou celui d'avant encore si la baisse y est plus forte (décision 199 a, 2).
 //           `sansPerte` : aucune famille du livre n'a perdu 0,5 S, le chiffre est tombé d'un arrondi ; hors du compte. `vertes` : une ligne verte à un pouls où le chiffre baisse, si peu que ce soit.
 //           (Forme d'avant, 194-1 : un épisode, une baisse de 3 S en deux pouls, avait sa cause à ce pouls ou à l'un des deux suivants, quelle qu'elle soit ; il comparait comme la ligne, et n'a pas vu
 //           « maigrissent : − 2 S » quand Azur prenait 10 S, ni un vert à une chute de moitié : le septième joueur neuf, si.)
-//   194-2 : la cause écrite au pouls d'une baisse où elle naît ou change est la perte la plus lourde ; sa part, à 1 S près ; et elle existe (son flocon est vide, coupé du cœur…) ;
+//   194-2 : la cause écrite au pouls d'une baisse où elle naît ou change est la perte la plus lourde ; sa part, à 1 S près ; et elle existe (son flocon est vide, coupé du cœur…) ; toutes trois dans le même livre,
+//           d'un pouls ou de deux (forme d'avant : de deux) ;
 //   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et rien n'arrive au Trésor ;
 //   198 (c) : « Ton Trésor a payé ta Poussée. » se dit quand elle a payé dans ce pouls et qu'il a baissé (`poussees`, `pousseesJustes`), et se tait sinon (`pousseesTues` : elle devait le dire) ;
 //   198 (d) : sous une cause, la feuille ne dit l'état du corps que dans son sens (`sousCause` : les pouls qui ont une cause, `sousDites` : ceux où elle le dit, `contraires` : à contresens).
@@ -62,7 +63,7 @@ const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 const pousserAussi = P => { const m = mondeDe(P), org = m.organismes[1], e = org?.etat.intentions.at(-1); if (m.tic % 120 === 40 && e !== undefined && (org.etat.coeurs[0]?.tresor[0] ?? 0) >= 5) soumettreJoueur(P, { type: 'pousser', epingle: e.n }); };
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
 export async function juger(quoi, graine, { fin = null, pousser = false } = {}) {
-  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, carnet: 0, phrases: [], ecarts: [] };
+  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, nommeesUn: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, carnet: 0, phrases: [], ecarts: [] };
   let lieu = null, vu = null;
   const q = await livreDe(quoi, graine, { fin, voir(v) {
     r.trame(v); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
@@ -80,26 +81,27 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
     const dit = / : − (\d+) S$/.exec(u.texte), hausse = /^(?:Flocon|(?=Un flocon)) ?(.+?) te nourrit : \+ (\d+) S$/.exec(u.texte), neuf = u.texte !== avant; avant = u.texte;
     { const b = P[k - 1], c = P[k - 2], d = b.s - a.s; if (d > 0 && hausse) { J.vertes++; dire(a, `en vert à une baisse : ${b.s} → ${a.s}, « ${u.texte} »`); }
       if (tombe(b.s, a.s)) {
-        const C = c !== undefined && c.s - a.s > d ? chutes(a, c) : chutes(a, b), corps = dit ? u.texte.slice(0, dit.index) : '', oui = dit !== null && nomme(corps, C[0][0], a, b, lieu);
-        if (C[0][1] < NEUTRE) J.sansPerte++;
-        else { J.pertes++; if (oui) J.nommees++; if (d >= GROSSE) { J.grosses++; if (oui) J.grossesNommees++; } if (d < 2) { J.petites++; if (oui) J.petitesNommees++; } if (C[0][0] === 'coupeElle') { J.coupures++; if (oui) J.coupuresNommees++; }
-          if (!oui) dire(a, `${b.s} → ${a.s}, « ${u.texte} », le livre dit ${JSON.stringify(C.slice(0, 3))}`); }
+        const C = chutes(a, b), deux = c !== undefined && c.s - a.s > d ? chutes(a, c) : null, corps = dit ? u.texte.slice(0, dit.index) : '', un = dit !== null && nomme(corps, C[0][0], a, b, lieu), oui = un || (dit !== null && deux !== null && nomme(corps, deux[0][0], a, b, lieu));
+        if (C[0][1] < NEUTRE && deux === null) J.sansPerte++;
+        else { J.pertes++; if (oui) J.nommees++; if (un) J.nommeesUn++; if (d >= GROSSE) { J.grosses++; if (oui) J.grossesNommees++; } if (d < 2) { J.petites++; if (oui) J.petitesNommees++; } if (C[0][0] === 'coupeElle') { J.coupures++; if (oui) J.coupuresNommees++; }
+          if (!oui) dire(a, `${b.s} → ${a.s}, « ${u.texte} », le livre dit ${JSON.stringify(C.slice(0, 3))}${deux === null ? '' : `, ou en deux pouls ${JSON.stringify(deux.slice(0, 2))}`}`); }
       } }
     if (k >= 2) {
-      // le livre où la chute est la plus forte : depuis le pouls d'avant, ou celui d'avant encore ; la ligne dit sa part dans l'un des deux
-      const deux = [P[k - 1], P[k - 2]].sort((x, y) => y.s - x.s), fort = deux[0];
-      // la cause écrite, à chaque pouls où elle naît ou change
+      // la cause écrite, à chaque pouls où elle naît ou change : vraie de bout en bout depuis le pouls d'avant, ou depuis celui d'avant encore (le plus fort des deux d'abord), jamais un bout dans chacun
       if (dit && neuf) {
-        const corps = u.texte.slice(0, dit.index), d = DITS.find(([m]) => m.test(corps)), s = Number(dit[1]); let cle = d?.[1] ?? null, ok = d !== undefined;
-        const b = fort, C = chutes(a, b);
-        const x = d && d[0].exec(corps); let g = -1;
-        if (cle === 'flocon') { const l = C.filter(([f]) => /^f\d+$/.test(f)).map(([f]) => Number(f.slice(1))); if (/^Un /.test(x[1])) J.vagues++; g = l.find(n => nomJuste(x[1], n, { depart: lieu.depart, G: a.G }, a.coeur ?? b.coeur)) ?? -1; cle = `f${g}`; }
-        J.nees++; if (!J.phrases.includes(u.texte)) J.phrases.push(u.texte);
-        const part = C.find(([f]) => f === cle)?.[1] ?? 0, tete = C[0];
-        if (b.s > a.s) { J.dites++; if (cle === tete[0]) J.justes++; else dire(a, `« ${u.texte} », le livre dit ${JSON.stringify(C.slice(0, 3))}`); }
-        const propre = corps === 'Tes veines ont épaissi' ? (b.L.veines ?? 0) - (a.L.veines ?? 0) : corps === 'Ton corps a grandi' ? (b.L.tissu ?? 0) - (a.L.tissu ?? 0) : part;
-        if (Math.abs(propre - s) <= 1) J.parts++; else dire(a, `part : « ${u.texte} », le livre dit ${propre.toFixed(1)}`);
-        if (ok && part >= 0.5 && (g < 0 ? !/^f/.test(cle) : flEtat(x[2], b.fl[g], a.fl[g])) && (corps !== 'Ton corps a grandi' || a.n > b.n)) J.existe++; else dire(a, `n'existe pas : « ${u.texte} » ${g >= 0 ? JSON.stringify([b.fl[g], a.fl[g]]) : ''} ${part.toFixed(1)}`);
+        const corps = u.texte.slice(0, dit.index), d = DITS.find(([m]) => m.test(corps)), s = Number(dit[1]), x = d && d[0].exec(corps);
+        const lire = b => {
+          const C = chutes(a, b); let cle = d?.[1] ?? null, g = -1;
+          if (cle === 'flocon') { const l = C.filter(([f]) => /^f\d+$/.test(f)).map(([f]) => Number(f.slice(1))); g = l.find(n => nomJuste(x[1], n, { depart: lieu.depart, G: a.G }, a.coeur ?? b.coeur)) ?? -1; cle = `f${g}`; }
+          const part = C.find(([f]) => f === cle)?.[1] ?? 0, propre = corps === 'Tes veines ont épaissi' ? (b.L.veines ?? 0) - (a.L.veines ?? 0) : corps === 'Ton corps a grandi' ? (b.L.tissu ?? 0) - (a.L.tissu ?? 0) : part;
+          return { b, C, g, part, propre, juste: b.s <= a.s || cle === C[0][0], sa: Math.abs(propre - s) <= 1,
+            est: d !== undefined && part >= 0.5 && (g < 0 ? !/^f/.test(cle) : flEtat(x[2], b.fl[g], a.fl[g])) && (corps !== 'Ton corps a grandi' || a.n > b.n) };
+        };
+        const deux = [P[k - 1], P[k - 2]].sort((x, y) => y.s - x.s).map(lire), l = deux.find(q => q.juste && q.sa && q.est) ?? deux[0], { b, C, g, part, propre } = l;
+        J.nees++; if (!J.phrases.includes(u.texte)) J.phrases.push(u.texte); if (x && d[1] === 'flocon' && /^Un /.test(x[1])) J.vagues++;
+        if (b.s > a.s) { J.dites++; if (l.juste) J.justes++; else dire(a, `« ${u.texte} », le livre dit ${JSON.stringify(C.slice(0, 3))}`); }
+        if (l.sa) J.parts++; else dire(a, `part : « ${u.texte} », le livre dit ${propre.toFixed(1)}`);
+        if (l.est) J.existe++; else dire(a, `n'existe pas : « ${u.texte} » ${g >= 0 ? JSON.stringify([b.fl[g], a.fl[g]]) : ''} ${part.toFixed(1)}`);
       }
       if (hausse && neuf) {
         J.hausses++; const b = P[k - 2], D = chutes(b, a), g = Number((/^f(\d+)$/.exec(D[0][0]) ?? [0, -1])[1]);

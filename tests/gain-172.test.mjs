@@ -21,9 +21,9 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 
 const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
 /** Sa partie du début à `fin` ; `voir(v, texte de l'Économie, annonces du carnet)` à chaque tic, le bilan de chaque pouls dans `pouls`. */
-function suivre(graine, fin, voir) {
+function suivre(graine, fin, voir, joueur = 'e') {
   const lecteur = F.creerLecteur(), r = creerRessenti(), pouls = [];
-  rejouerNeuf(graine, { joueur: 'e', fin: fin + 1, suivre(m, P) {
+  rejouerNeuf(graine, { joueur, fin: fin + 1, suivre(m, P) {
     if (m.tic === 0) return;
     const t = prendreTrame(P), v = lecteur.lire(t.buffer);
     if (v.tic % 60 === 59) { let n = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === F.JOUEUR) n++; pouls.push({ tic: v.tic, revenu: v.bilan[F.BI_REVENU], entretien: v.bilan[F.BI_ENTRETIEN], veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], n }); }
@@ -56,10 +56,12 @@ test('172 (c) 4 : ses deux parties — au pouls où son gain baisse, l\'Économi
 // deux viennent des veines et un tiers de S des treize cellules neuves. Forme d'avant : « Ton corps a grandi de 13 cellules : Entretien − 3 S par pouls »
 // refondu à la décision 184 (d), cahier du J3, § 0.66 : le nombre est la part des veines (2,2 S), non toute la hausse de l'Entretien (3 S, forme d'avant)
 // refondu à la décision 194 (b) ; forme d'avant : « Tes veines ont épaissi : Entretien − 2 S par pouls »
-test('172 (c) 4 : graine 21, 4:06 — son gain tombe à + 1 S sans que son revenu baisse : ses veines ont épaissi, l\'Économie dit ce qu\'elles coûtent', () => {
-  let gain = '', vus = [];
-  suivre(21, 2461, (v, g, annonces, pouls) => { if (v.tic === 2460) { gain = g; vus = pouls.slice(-3); } });
-  const m = /^Tes veines ont épaissi : − (\d+) S$/.exec(gain);
+// refondu à la décision 199 (a, 2) : à 4:06 le gain tombe de + 5 à + 1 depuis le pouls d'avant, et là des cellules maigrissent (2,6 S) plus que l'Entretien ne monte (1,6 S) ; forme d'avant :
+// « Tes veines ont épaissi : − 2 S », la plus lourde en deux pouls (2,5 S contre 2,3). La phrase des veines se lit à la graine 13, à 7:42
+test('172 (c) 4 : graine 21, 4:06 — son gain tombe à + 1 S sans que son revenu baisse : l\'Économie n\'accuse aucun flocon ; graine 13, 7:42 — ses veines ont épaissi, elle dit ce qu\'elles coûtent', () => {
+  let gain = '', vus = []; const lire = tic => (v, g, annonces, pouls) => { if (v.tic === tic) { gain = g; vus = pouls.slice(-3); } };
+  suivre(21, 2461, lire(2460)); assert.equal(gain, 'Des cellules maigrissent : − 3 S'); conforme(gain);
+  suivre(13, 1381, lire(1380), 'd'); const m = /^Tes veines ont épaissi : − (\d+) S$/.exec(gain);
   assert.ok(m, gain); assert.equal(Number(m[1]), Math.round(vus[2].veines - vus[0].veines)); assert.equal(Number(m[1]), 2);
   conforme(gain);
 });
@@ -89,7 +91,9 @@ test('172 (c) 4 : ce qui a grandi, veines ou cellules, ne se dit que s\'il expli
   const la = (veines, tissu, n, o = {}) => pouls({ veines, tissu, corps: corpsSur([], n), ...o }), A = la(6, 4, 40), dit = (...a) => dits([A, A, la(...a)])[2];
   assert.equal(dit(6.8, 7.2, 52), 'Ton corps a grandi : − 3 S'); assert.equal(dit(9, 4.8, 52), 'Tes veines ont épaissi : − 3 S'); assert.equal(dit(9, 4.8, 38), 'Tes veines ont épaissi : − 3 S', 'même si le corps a perdu deux cellules');
   assert.equal(dit(8, 6, 52), 'Ton corps coûte plus : − 4 S', 'à parts égales : ni l\'un ni l\'autre'); assert.equal(dit(6.5, 7.5, 40), 'Ton corps coûte plus : − 4 S', 'le corps n\'a pas grandi');
-  assert.equal(dit(6, 6, 52), '', 'deux S de moins : trop peu pour le dire'); assert.equal(dit(6.2, 4.8, 52, { flocons: { 0: 8 } }), 'Flocon de départ donne moins : − 6 S', 'le revenu a baissé bien plus que l\'Entretien n\'a monté');
+  // (refait à la décision 199 a : deux S de moins sur treize ; forme d'avant : sur trois, où c'est maintenant une chute, les deux tiers du gain)
+  const riche = { flocons: { 0: 24 } }, B = la(6, 4, 40, riche); assert.equal(dits([B, B, la(6, 6, 52, riche)])[2], '', 'deux S de moins : trop peu pour le dire'); assert.equal(dit(6, 6, 52), 'Ton corps a grandi : − 2 S');
+  assert.equal(dit(6.2, 4.8, 52, { flocons: { 0: 8 } }), 'Flocon de départ donne moins : − 6 S', 'le revenu a baissé bien plus que l\'Entretien n\'a monté');
   for (const t of [dit(6.8, 7.2, 52), dit(9, 4.8, 52), dit(8, 6, 52)]) conforme(t);
 });
 

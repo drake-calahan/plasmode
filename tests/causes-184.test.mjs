@@ -196,8 +196,10 @@ test('184 (d) : trois parties de joueurs neufs — « Tes veines ont épaissi »
       if (v.tic % 60 !== 59) return;
       pouls.push({ veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], tissu: v.tableauBord[F.TB_ENTRETIEN_TISSU], pompe: v.lignes[3] });
       const g = m.gain, t = net(g.texte), q = /^(?:Tes veines ont épaissi|Ton corps a grandi|Ton corps coûte plus) : − (\d+) S$/.exec(t); if (q === null || g.cause.p !== (v.tic + 1) / 60) return;
-      const p = pouls.at(-3), la = pouls.at(-1), n = Number(q[1]); dits++;
-      const dv = la.veines - p.veines, dt = la.tissu - p.tissu; assert.equal(n, Math.max(1, Math.round(/veines/.test(t) ? dv : /grandi/.test(t) ? dt : dv + dt + la.pompe - p.pompe)), `${joueur} ${graine}, tic ${v.tic} : « ${t} »`);
+      // (refait à la décision 199 a, 2 : depuis le pouls d'avant, ou celui d'avant encore ; forme d'avant : celui d'avant encore seulement)
+      const la = pouls.at(-1), n = Number(q[1]); dits++;
+      const part = p => { const dv = la.veines - p.veines, dt = la.tissu - p.tissu; return Math.max(1, Math.round(/veines/.test(t) ? dv : /grandi/.test(t) ? dt : dv + dt + la.pompe - p.pompe)); };
+      assert.ok([part(pouls.at(-3)), part(pouls.at(-2))].includes(n), `${joueur} ${graine}, tic ${v.tic} : « ${t} », ${part(pouls.at(-3))} en deux pouls, ${part(pouls.at(-2))} en un`);
     });
   }
   assert.ok(dits >= 5, `${dits} fois`);
