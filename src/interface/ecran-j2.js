@@ -512,7 +512,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // La bande de l'aperçu à sa place (zoneFantome de hud.js), et, au portrait, celle de la feuille ouverte dessous
   function poserBande() {
     const f = d.places.feuille, q = zoneFantome(d, placeFantome);
-    if (d.portrait) { feuilleSousFantome.x = f.x; feuilleSousFantome.y = f.y + q.h; feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.h - q.h); }
+    if (d.portrait) { feuilleSousFantome.x = f.x; feuilleSousFantome.y = Math.max(f.y, q.y + q.h); feuilleSousFantome.l = f.l; feuilleSousFantome.h = Math.max(0, f.y + f.h - feuilleSousFantome.y); }   // (197 e) la bande a pu remonter
     placer(fantome, q);
   }
   // (S1-2c2, vu aux captures) La bande prend la hauteur de son texte, lue ici et seulement quand le texte, le bouton à côté ou la place change :

@@ -365,10 +365,16 @@ const CASE_BASE = 80, CASE_PORTRAIT = 96, CASE_MIN = 54, ECART_CASE = 6;
 // La question « Remplacer quelle épingle ? » entière, sans défiler : ses bords, sa phrase et son annonce à l'échelle, un choix par jeton de
 // l'acte II (48 px et sa marge ; style .question). Au portrait, elle garde la place de la feuille, plus haute sauf à l'acte II.
 const CHOIX_QUESTION = 3, hauteurQuestion = e => 34 + 2 * aEchelle(18, e) + CHOIX_QUESTION * 54;
+const rangsPortrait = (L, m) => Math.ceil(m / Math.max(1, Math.floor((L + ECART_CASE) / (CASE_MIN + ECART_CASE)))), hauteurBarre = (rangs, BOUTON) => rangs * BOUTON + (rangs - 1) * ECART_CASE;
+// (décision 197 e) Le disque du portrait cède ce qu'il faut pour que les boutons, la feuille et la barre tiennent dessous. Avant, il prenait
+// toujours la largeur : à 823 × 966, la feuille et [Confirmer] tombaient hors de la fenêtre et la barre couvrait la pause et le zoom. `reste` :
+// ce que le bandeau, les boutons et la barre lui laissent. La feuille garde 150 px (161 i) tant que le disque en a 300 ; ensuite elle cède.
+const FEUILLE_PORTRAIT = 150, DISQUE_PORTRAIT = 300;
+const disquePortrait = (L, reste) => Math.max(0, Math.min(L, Math.max(Math.min(DISQUE_PORTRAIT, reste), reste - FEUILLE_PORTRAIT)));
 function barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, u1, j2, carnetPage }) {
-  const cases = {}, m = barre.length + (portrait && carnetPage ? 1 : 0), parRang = portrait ? Math.max(1, Math.floor((L + ECART_CASE) / (CASE_MIN + ECART_CASE))) : m;
-  const rangs = Math.ceil(m / parRang), n = Math.ceil(m / rangs), x0 = portrait ? 0 : BOUTON + ECART, x1 = portrait ? L : L - 2 * BOUTON - ECART;
-  const l = Math.min(portrait ? CASE_PORTRAIT : aEchelle(CASE_BASE, e), Math.floor((x1 - x0 - (n - 1) * ECART_CASE) / n)), total = n * l + (n - 1) * ECART_CASE, h = rangs * BOUTON + (rangs - 1) * ECART_CASE;
+  const cases = {}, m = barre.length + (portrait && carnetPage ? 1 : 0);
+  const rangs = portrait ? rangsPortrait(L, m) : 1, n = Math.ceil(m / rangs), x0 = portrait ? 0 : BOUTON + ECART, x1 = portrait ? L : L - 2 * BOUTON - ECART;
+  const l = Math.min(portrait ? CASE_PORTRAIT : aEchelle(CASE_BASE, e), Math.floor((x1 - x0 - (n - 1) * ECART_CASE) / n)), total = n * l + (n - 1) * ECART_CASE, h = hauteurBarre(rangs, BOUTON);
   const x = Math.min(x1 - total, Math.max(x0, Math.round(L / 2 - total / 2))), y = H - h;
   const place = k => rect(x + (k % n) * (l + ECART_CASE), y + Math.floor(k / n) * (BOUTON + ECART_CASE), l, BOUTON);
   barre.forEach((c, k) => { cases[c.nom] = place(k); });
@@ -410,6 +416,7 @@ function barreAuBas({ L, H, portrait, e, BOUTON, disque, marges, places, barre, 
  * de la feuille), carnet (la ligne au bas du disque), chacune `{ x, y, l, h }`.
  * Paysage : le disque occupe toute la hauteur, le bandeau tient sur deux étages de 40 px de chaque côté du disque, les
  * boutons aux coins du bas. Portrait : le bandeau passe au-dessus du disque, les boutons au-dessous, la feuille en bas.
+ * (décision 197 e) le disque du portrait a toute la largeur si ce qui est dessous y tient, moins sinon (disquePortrait).
  * (S1-2c1, décision 161 i) `barre` : les places de la barre d'ordres du lieu (casesBarre d'ordres.js), ouvertes ou réservées ; `places` a
  * alors `barre`, `cases` ({ nom: rect }), `aide` (la ligne d'aide, à la hauteur de celle du carnet) et `question` (ses trois choix entiers) ; `carnetPage` : au portrait, le bouton
  * [Carnet] de l'acte II prend une place au bout de la barre. Sans `barre`, rien ne change.
@@ -450,7 +457,8 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false, portrait
     const panneauxP = u1 && portraitU1, hp = aEchelle(OBJECTIF_U1.hauteur, e), ep = aEchelle(ECART_U1 / 2, e), yp = 3 * ETAGE + ep;
     // (J2, contre-épreuve du lot C2, c2-7) la ligne du carnet du portrait prend toute la largeur et quatre lignes : les
     // lignes de l'acte I vont jusqu'à 131 caractères, que 295 px sur deux lignes coupaient
-    const d = L, haut = panneauxP ? yp + hp + ep : 2 * ETAGE, bas = haut + d, lc = j2 ? L - 2 * ECART : Math.round(0.8 * d), hc = j2 ? LIGNE_CARNET_PORTRAIT : LIGNE_CARNET;
+    const haut = panneauxP ? yp + hp + ep : 2 * ETAGE, sous = barre !== null && barre.length > 0 ? BOUTON + ECART_CASE + hauteurBarre(rangsPortrait(L, barre.length + (carnetPage ? 1 : 0)), BOUTON) : 2 * BOUTON;
+    const d = disquePortrait(L, H - haut - sous), bas = haut + d, lc = j2 ? L - 2 * ECART : Math.round(0.8 * L), hc = j2 ? LIGNE_CARNET_PORTRAIT : LIGNE_CARNET;
     disque = { cx: L / 2, cy: haut + d / 2, rayon: d / 2 };
     // (J2, § 5.7) la feuille tient dans ce qui reste sous les deux rangées de boutons (344 px à 369 × 905)
     const feuille = j2 ? rect(0, bas + 2 * BOUTON, L, Math.max(0, H - bas - 2 * BOUTON)) : rect(0, H - HAUTEUR_FEUILLE, L, HAUTEUR_FEUILLE);
@@ -2671,10 +2679,12 @@ export const surDisque = (d, pouls) => d.portrait && pouls !== null && pouls.pla
  * (S1-2c2, vu aux captures) `d.bandeFantome` : la hauteur que son texte demande, lue par ecran-j2.js (absente : la place seule). Plus haute que
  * la place, la bande monte au paysage et descend au portrait : le bord où tient [Confirmer] ne bouge pas. Avant, un aperçu de trois lignes
  * débordait d'une bande d'une ligne, et la première s'écrivait sur la carte, sans fond.
+ * (Décision 197 e) Au portrait, si la place manque sous elle, elle remonte : jamais hors de la fenêtre, jamais sur la barre d'ordres.
  */
 export function zoneFantome(d, o) {
   const q = d.portrait ? d.places.feuille : d.places.puces, base = d.portrait ? 2 * PUCE_TOUCHER : q.h, h = Math.max(base, d.bandeFantome ?? 0);
-  o.x = q.x; o.y = d.portrait ? q.y : q.y + base - h; o.l = q.l; o.h = h;
+  const bas = d.places.barre ? d.places.barre.y - ECART_CASE : d.hauteur;
+  o.x = q.x; o.y = d.portrait ? Math.max(0, Math.min(q.y, bas - h)) : q.y + base - h; o.l = q.l; o.h = h;
   return o;
 }
 // La bande, gardée par la disposition (un objet du module, à lui seul, ajoutait 150 octets à chaque redessin : tests/ecran-allocations.test.mjs)
