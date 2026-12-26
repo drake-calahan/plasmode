@@ -2,7 +2,7 @@
 // flocon épuisé (graine 31, tic 4140) : « C'est ton corps… », et aucun ordre. [Rétracter] ne connaît que les structures, et la branche aval d'une structure n'était la
 // branche morte que 6 fois sur 92 (docs/v2/s1/lot-t2b-1b.md).
 // - `rendre { org, x, y }` : la cellule touchée est sur un bras qui ne mène à rien (ni flocon où il reste à manger, ni épingle, ni cœur, ni passage d'un Relier) :
-//   tout ce bras se rétracte, jusqu'à la fourche, et rend ce que Rendre rend déjà (rendre.js) ; sinon 18 (« cible invalide »), et rien ne change ;
+//   tout ce bras se rétracte, jusqu'à la fourche, par le bout, et rend ce que Rendre rend déjà (rendre.js) ; sinon 18 (« cible invalide »), et rien ne change ;
 // - l'aperçu montre les cellules qui partent, leur nombre et ce qu'elles rendent (champ 45) ;
 // - le toucher sur un tel bras ouvre sa feuille et [Rétracter] ; le bras qui sert garde ses réponses d'avant.
 // Les scènes sont dessinées : le bras mort y est connu d'avance, à la fourche près. Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1b.mjs.
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { composerCorps } from '../src/logique/coeur.js';
 import { soumettre, instantane } from '../src/logique/monde.js';
 import { poserGisement } from '../src/logique/sol.js';
-import { creerPartie, avancerPartie, evenements, mondeDe, prendreTrame, rendreTrame, soumettreJoueur } from '../src/jeu/partie.js';
+import { creerPartie, avancerPartie, evenements, mondeDe, prendreTrame, rendreTrame, soumettreJoueur, instantanePartie, restaurerPartie, empreintePartie } from '../src/jeu/partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome } from '../src/jeu/fantome.js';
 import { creerLecteur, AA_CODE, AA_K1, AA_X, COMMANDES } from '../src/interface/lecteur-trame.js';
 import { brancheMorte } from '../src/interface/branche.js';
@@ -104,6 +104,25 @@ test('T2b-1b, 5 : l\'aperçu montre les cellules qui partent, les compte et dit 
   const c0 = org.P.composition[0], de = i => c0 * M.m[i], m0 = attendu.reduce((s, i) => s + de(i), 0); soumettreJoueur(P, { type: 'rendre', x: 28, y: 61 }); for (let k = 0; k < 180; k++) avancerPartie(P, 1);
   const reste = attendu.reduce((s, i) => s + (M.proprio[i] === 1 && M.rendue[i] ? de(i) : 0), 0), rendu = 0.8 * (m0 - reste);
   assert.ok(Math.abs(A[AA_K1] / 1000 - rendu) <= 0.25 * rendu, `${A[AA_K1] / 1000} annoncé, ${rendu} rendu`);
+});
+
+test('T2b-1b, 5 : le bras se rentre par le bout — rien ne se rompt, rien ne se délie, rien ne tombe au sol, et tout ce qu\'il portait revient au corps, moins ce que la fonte brûle ; sauvé en route, pareil', () => {
+  const P = partie31(4140), M = mondeDe(P), org = M.organismes[1], cu = org.etat.cumul, bras = brancheMorte(vueDe(P), 28, 61), sol0 = cu.detritus[0], delie0 = cu.pertesDelie[0];
+  // ce qu'une cellule porte (tissu, réserve, chantier, stock mobile), relevé dans le monde ; `loin` : les pas depuis la fourche, le long du bras, par un parcours à part
+  const porte = i => org.P.composition[0] * M.m[i] + M.mtEcart[0][i] + M.provision[0][i] + M.chantier[0][i] + (org.P.capacite[0] * M.m[i] + org.P.capaciteVeine[0] * M.vol[i]) * M.facteurC[i] * M.phi[0][i];
+  const B = new Set(bras), loin = new Map(), file = [], voisines = [...M.voisin.slice(0, 8)]; for (const i of bras) if (voisines.some(d => M.proprio[i + d] === 1 && !B.has(i + d))) { loin.set(i, 0); file.push(i); }
+  for (let q = 0; q < file.length; q++) for (const d of voisines) { const j = file[q] + d; if (B.has(j) && !loin.has(j)) { loin.set(j, loin.get(file[q]) + 1); file.push(j); } }
+  const avant = bras.reduce((t, i) => t + porte(i), 0); assert.ok(avant > 30, `${avant}`);
+  soumettreJoueur(P, { type: 'rendre', x: 28, y: 61 }); const vus = [], mort = new Map(); let Q = null;
+  for (let k = 1; k <= 240; k++) {
+    for (const X of Q === null ? [P] : [P, Q]) avancerPartie(X, 1); for (const e of evenements(P)) if (e.org === 1 && (e.type === 'rupture' || e.type === 'delie')) vus.push(`${e.tic} ${e.type}`);
+    for (const i of bras) if (!mort.has(i) && M.proprio[i] !== 1) mort.set(i, k); if (k === 100) Q = restaurerPartie(lireLieu('detour'), structuredClone(instantanePartie(P)));
+  }
+  assert.deepEqual(vus, [], 'ni rupture ni part déliée'); assert.equal(mort.size, bras.length, 'tout le bras est parti'); assert.equal(empreintePartie(Q), empreintePartie(P), 'sauvé en route');
+  assert.ok(Math.abs(cu.detritus[0] - sol0) < 1e-9 && Math.abs(cu.pertesDelie[0] - delie0) < 1e-9, `au sol ${cu.detritus[0] - sol0}, en part déliée ${cu.pertesDelie[0] - delie0}`);
+  // le bout d'abord : la dernière cellule partie touche la fourche, la moitié du bout est partie avant la moitié de la fourche
+  const fin = Math.max(...mort.values()), l = Math.max(...loin.values()); assert.ok([...mort].filter(([, k]) => k === fin).every(([i]) => loin.get(i) <= 1), 'la fourche en dernier');
+  const moy = f => { const v = [...mort].filter(([i]) => f(loin.get(i))).map(([, k]) => k); return v.reduce((x, y) => x + y, 0) / v.length; }; assert.ok(moy(d => d > l / 2) < moy(d => d <= l / 2), 'le bout d\'abord');
 });
 
 // ------------------------------------------------------------------------------------------------ l'écran
