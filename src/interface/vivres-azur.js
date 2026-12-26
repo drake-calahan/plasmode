@@ -63,11 +63,14 @@ const BREVE = memoire((compte, pas, etat, mange) => conditionBreve(compte, pas, 
 /**
  * (S1-2c2, décision 164 h) La barre du portrait n'a pas la place du panneau : elle en porte la condition vivante, en bref, et la jauge.
  * `p` : le panneau après vivresAuPanneau ; écrit et rend `o` ({ texte, progres, alerte }), ou null sans les vivres (le texte fixe reste).
+ * (Décision 203 d) `pression` : l'état de pression.js, ou null. Le téléphone n'a pas l'étiquette du cœur d'Azur : ta force contre sa tenue, et pourquoi le compte vient de retomber
+ * (en alerte), prennent ici la place de la condition ; un compte qui court a déjà sa phrase.
  */
-export function vifAuPortrait(vue, p, o) {
+export function vifAuPortrait(vue, p, o, pression = null) {
   const M = vue.vivres, V = vue.voies;
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return null;
   o.alerte = p.alerte === true; o.progres = p.progres;
   o.texte = o.alerte ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (M[VI_FAIM] === 1 ? 2 : 0), M[VI_RESTE] | 0);
+  if (pression !== null && pression.texte !== '' && (pression.chute || pression.compte === 0)) { o.texte = pression.texte; o.alerte = pression.chute; }
   return o;
 }

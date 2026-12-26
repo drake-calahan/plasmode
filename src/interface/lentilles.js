@@ -404,7 +404,7 @@ function humeurAzur(vue) {
   return 0;
 }
 const SOUCHE_AZUR_TOILE = 2;
-// (décision 203 d) `pression` : l'état de pression.js ; son texte prend la place de l'Humeur, son compte se montre en `pas` parts autour de l'anneau
+// (décision 203 d) `pression` : l'état de pression.js ; son texte prend la place de l'Humeur ; son compte se dessine autour de l'anneau (ressenti.js, tracerRessenti)
 function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, pression = null) {
   const i = celluleAzur(vue);
   let repere = false;
@@ -414,7 +414,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, pressio
     if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
     repere = true;
   }
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, bord: false, angle: 0, compte: 0, pas: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
   if (repere) centreDans(camera, depart.x, depart.y, p);
   else { const x = i % vue.W; centreDans(camera, x, (i - x) / vue.W, p); }
   const e = echelle > 1 ? echelle : 1;
@@ -422,7 +422,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, pressio
   a.repere = repere; a.bord = false; a.angle = 0;
   const E = a.etiquette;
   // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
-  const montre = !repere && pression !== null && pression.texte !== '' && coeurAzur(vue) >= 0; a.compte = montre ? pression.compte : 0; a.pas = montre ? pression.pas : 0;
+  const montre = !repere && pression !== null && pression.texte !== '' && coeurAzur(vue) >= 0;
   a.texte = repere ? ETIQUETTE_AZUR : montre ? pression.texte : coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
   // (`mesurer` rend déjà la largeur à la police de l'écran, comme pour l'objectif ; 1,08 : le gras)
   E.l = Math.round(mesurer(a.texte) * 1.08 + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
@@ -1463,7 +1463,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (let k = 0; k < c.poussees.length; k++) { const o = c.poussees[k]; texte(o.texte, placer(o.x, o.y, mesurer(o.texte))); }
   }
   let camera0 = null, cameraRess = null;
-  const eviterRess = [], optionsRess = { mesurer, echelle: 1, fortes: eviterRess, nFortes: 0, bandeau: AUCUNE_PLACE, sansTombe: false, anneau: null, evites: [], nTrajet: 0, annonces: [] };
+  const eviterRess = [], optionsRess = { mesurer, echelle: 1, fortes: eviterRess, nFortes: 0, bandeau: AUCUNE_PLACE, sansTombe: false, anneau: null, azur: null, evites: [], nTrajet: 0, annonces: [] };
   const versEcranRess = (x, y, q) => centreDans(cameraRess, x, y, q);   // (184 g) écrit dans le point que placerRessenti donne
 
   // (S1-1d) ces trois-là hors de dessiner : V8 a un budget d'intégration par fonction, et dessiner, plus longue d'eux, le dépassait
@@ -1489,7 +1489,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   function poserLeRessenti(s, vue, ressenti, sansTombe, camera, bandeau) {
     const F = etiquettesScene(s, eviterRess), pas = Math.round(PAS_EVITER * echelleToile);
     optionsRess.echelle = echelleToile; optionsRess.fortes = F; optionsRess.nFortes = F.length - (s.etiquettes ? s.etiquettes.posees.length : 0) - s.tombe.length;
-    optionsRess.bandeau = bandeau; optionsRess.sansTombe = sansTombe; optionsRess.anneau = s.objectif; optionsRess.question = s.marques.length > 0;
+    optionsRess.bandeau = bandeau; optionsRess.sansTombe = sansTombe; optionsRess.anneau = s.objectif; optionsRess.azur = s.azur; optionsRess.question = s.marques.length > 0;
     evitesDuRessenti(s, optionsRess.evites);
     optionsRess.annonces = optionsScene.annonces;   // (164 d) les mots de l'autre toile, calculés avant la scène (dessiner)
     cameraRess = camera;
@@ -1682,15 +1682,6 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
 
   // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir ; (S1-2c2, vu aux captures) tracé sous les mots de la carte,
   // avec le trait qui le relie à son étiquette quand elle est loin (décision 155 e) : ils barraient « la première tombe »
-  // (décision 203 d) le compte de la merci, autour de l'anneau : une part par pas, dans le sens des aiguilles depuis le haut, pleine quand le pas est compté
-  function partsDuCompte(a) {
-    const r = a.r + 7 * echelleToile, tour = 2 * Math.PI / a.pas, jeu = 0.16;
-    for (let k = 0; k < a.pas; k++) {
-      const d = k * tour - Math.PI / 2 + jeu, f = d + tour - 2 * jeu;
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'; ctx.lineWidth = 7 * echelleToile; ctx.beginPath(); ctx.arc(a.x, a.y, r, d, f); ctx.stroke();
-      if (k < a.compte) { ctx.strokeStyle = COULEURS.coeur; ctx.lineWidth = 4 * echelleToile; ctx.beginPath(); ctx.arc(a.x, a.y, r, d, f); ctx.stroke(); }
-    }
-  }
   function anneauAzur(a) {
     // (lot U1e, 138 b) le repère d'Azur non révélée : l'anneau en pointillé ; au bord de l'écran, une pointe vers elle
     ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);
@@ -1699,7 +1690,6 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.strokeStyle = COULEUR_AZUR; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
     ctx.setLineDash(PLEIN);
-    if (a.pas > 0) partsDuCompte(a);
     if (a.bord) {
       const c = Math.cos(a.angle), s = Math.sin(a.angle), r = a.r, x0 = a.x + c * (r + 3), y0 = a.y + s * (r + 3);
       ctx.fillStyle = COULEUR_AZUR; ctx.beginPath();

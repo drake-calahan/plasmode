@@ -3000,7 +3000,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, datees = AUCUNE }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, datees = AUCUNE, pression = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -3017,7 +3017,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) {
     vivresAuPanneau(vue, suiviAzur.vivres, m.bandeau.panneau);
     // (S1-2c2, 164 h) au portrait, la barre porte cette condition vivante, en bref, et sa jauge, à la place du texte fixe
-    m.objectifVif = d.panneaux ? null : vifAuPortrait(vue, m.bandeau.panneau, t.vif ??= { texte: '', progres: 0, alerte: false });
+    m.objectifVif = d.panneaux ? null : vifAuPortrait(vue, m.bandeau.panneau, t.vif ??= { texte: '', progres: 0, alerte: false }, pression);
   } else m.objectifVif = null;
   if (lieuEcran !== null && lieuEcran.toucher > 0) cacheTrouve(vue, lieuEcran.toucher, travailBandeau(m.bandeau).panneau, m.bandeau.panneau);
   // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du

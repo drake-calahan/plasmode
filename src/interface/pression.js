@@ -10,9 +10,12 @@ import { coeurPresse, coeurAffame, coeurCompte, coeurAMerci, coeurTient, compteR
 export const DUREE_CHUTE = 30;
 const SOUCHE_AZUR = 2, VX = [1, 0, -1, 0, 1, -1, -1, 1], VY = [0, 1, 0, -1, 1, 1, -1, -1];
 
-/** Le suivi d'une partie : `trame(vue)` à chaque trame lue ; `etat` : `{ texte, compte, pas }`, l'étiquette ('' : rien à dire) et l'anneau (`pas` à 0 : pas d'anneau). */
+/**
+ * Le suivi d'une partie : `trame(vue)` à chaque trame lue ; `etat` : `{ x, y, texte, compte, pas, chute }`, la cellule de son cœur (−1 : pas vu), l'étiquette ('' : rien à dire),
+ * l'anneau (`pas` à 0 : pas d'anneau), et si l'étiquette est la cause d'un compte qui vient de retomber.
+ */
 export function creerPression() {
-  const etat = { texte: '', compte: 0, pas: 0 };
+  const etat = { x: -1, y: -1, texte: '', compte: 0, pas: 0, chute: false };
   // au dernier pas compté : son tic, son cœur, la cellule d'Azur pressée, les tiennes contre elle, et si c'était un siège
   const mes = new Int32Array(8);
   let tic = -1, compte = 0, coeur = -1, sienne = -1, nMes = 0, siege = false, chute = '', tPas = -1, tCoupe = -1, tChute = -1;
@@ -46,7 +49,7 @@ export function creerPression() {
   function trame(vue) {
     const V = vue.voies, M = vue.vivres, R = vue.presse, t = vue.tic;
     if (t < tic) { compte = 0; chute = ''; tCoupe = -1; }
-    tic = t; coupes(vue); etat.texte = ''; etat.compte = 0; etat.pas = 0;
+    tic = t; coupes(vue); etat.x = -1; etat.y = -1; etat.texte = ''; etat.compte = 0; etat.pas = 0; etat.chute = false;
     if (V === undefined || M === undefined || R === undefined || !(V[VO_PAS] > 0)) return;
     const n = V[VO_PRESSION] | 0, pas = V[VO_PAS] | 0, h = M[VI_X] >= 0 ? M[VI_Y] * vue.W + M[VI_X] : -1;
     if (n < compte && compte < pas) { chute = pourquoi(vue, h); tChute = t; }
@@ -55,7 +58,8 @@ export function creerPression() {
     compte = n;
     if (h < 0) { chute = ''; return; }
     const touche = R[PR_CELLULES] > 0;
-    etat.texte = n >= pas ? coeurAMerci(SOUCHE_AZUR) : chute !== '' && t - tChute <= DUREE_CHUTE ? chute
+    etat.x = M[VI_X] | 0; etat.y = M[VI_Y] | 0; etat.chute = n < pas && chute !== '' && t - tChute <= DUREE_CHUTE;
+    etat.texte = n >= pas ? coeurAMerci(SOUCHE_AZUR) : etat.chute ? chute
       : n > 0 ? (!siege ? coeurPresse : M[VI_RESTE] === 0 ? coeurAffame : coeurCompte)(SOUCHE_AZUR, n, pas) : touche && R[PR_PRESSE] !== 1 ? coeurTient(SOUCHE_AZUR, R[PR_FORCE], R[PR_TENUE]) : '';
     if (etat.texte !== '') { etat.compte = n; etat.pas = pas; }
   }

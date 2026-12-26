@@ -9,6 +9,7 @@ import { creerCamera, poserBoite, redimensionner } from '../src/interface/camera
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { DUREE_CHUTE } from '../src/interface/pression.js';
+import { vifAuPortrait } from '../src/interface/vivres-azur.js';
 import * as T from '../src/interface/textes/ressenti.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -18,17 +19,17 @@ const AZUR = 2, W = 104, net = t => (t === null || t === undefined ? t : t.repla
 // son cœur en (72, 52), son corps vers la droite ; ton bras arrive par la gauche, trois cellules contre (71, 52)
 const COEUR = [72, 52], ELLE = segment(71, 52, 84, 52), BRAS = [...goutte(52, 52), ...segment(55, 52, 70, 52), [70, 51], [70, 53]], CONTRE = [[70, 51], [70, 52], [70, 53]];
 /** `presse` : [cellules, force, tenue] de la cellule (71, 52) d'Azur ; `compte` : les pas de suite ; `reste` : ce qui reste à manger à son cœur. */
-function lire({ tic = 100, compte = 0, presse = [3, 12, 16], coeur = COEUR, reste = 300, corps = BRAS, elle = ELLE, contre = [71, 52], merci = false, voile = false, ...o } = {}) {
+function lire({ tic = 100, compte = 0, presse = [3, 12, 16], coeur = COEUR, reste = 300, corps = BRAS, elle = ELLE, contre = [71, 52], merci = false, voile = false, seconds = [], ...o } = {}) {
   const passe = presse !== null && presse[1] > presse[2] ? 1 : 0;
   const l = F.creerLecteur().lire(trameEveil({ corps, etrangers: elle.map(([x, y]) => [x, y, AZUR]), coeurs: [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }], gisements: [], taches: [], epingles: [], jetons: { libres: 2 }, tic, delie: { n: 0, x: 0 },
-    j2: { ...codeAzur(corps.length, elle.length, { merci }), voies: [compte, 6, elle.length, reste === 0 ? F.VO_ASSIEGEE : 0] }, s1: { vivres: [voile ? -1 : coeur[0], voile ? -1 : coeur[1], reste, reste > 0 ? 1 : 0, 0, 0], presse: presse === null || voile ? [-1, -1, -1, -1, -1, -1] : [...contre, ...presse, passe] }, ...o }));
+    j2: { ...codeAzur(corps.length, elle.length, { merci }), voies: [compte, 6, elle.length, reste === 0 ? F.VO_ASSIEGEE : 0] }, s1: { vivres: [voile ? -1 : coeur[0], voile ? -1 : coeur[1], reste, reste > 0 ? 1 : 0, 0, 0], presse: presse === null || voile ? [-1, -1, -1, -1, -1, -1] : [...contre, ...presse, passe], seconds }, ...o }));
   l.revele.fill(1); return l;
 }
 const suite = trames => { const r = creerRessenti(); for (const t of trames) r.trame(lire(t)); return r; }, mot = r => net(r.modele.pression.texte);
 const PRESSE = { presse: [3, 17, 16] };
-function dessiner(v, r, [L, H] = [1400, 966], ctx = null) {
+function dessiner(v, r, [L, H] = [1400, 966], ctx = null, u1 = true) {
   const c = creerCamera({ largeur: W, hauteur: W, j2: true }); redimensionner(c, L, H); poserBoite(c, { cx: 60, cy: 52, rayon: 30 });
-  return creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, c, { largeur: L, hauteur: H, u1: true, azur: { x: 85, y: 52 }, ressenti: r.modele, eviter: [], eviterRessenti: [] });
+  return creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, c, { largeur: L, hauteur: H, u1, azur: { x: 85, y: 52 }, ressenti: r.modele, eviter: [], eviterRessenti: [] });
 }
 
 test('203-3 : tes cellules contre son cœur, sans le presser : ta force et sa tenue ; pressé : le compte ; sans tes cellules : rien', () => {
@@ -74,11 +75,21 @@ test('203-3 : le compte retombe : la cause se dit trois secondes, puis l\'étiqu
 
 test('203-3 : c\'est l\'étiquette de son cœur qui le dit, à la place de l\'Humeur, aux trois tailles ; l\'anneau a six parts, pleines jusqu\'au compte', () => {
   const v = lire({ ...PRESSE, compte: 4 }), r = creerRessenti(); r.trame(v);
-  for (const t of [[1400, 966], [823, 707], [390, 844]]) { const s = dessiner(v, r, t); assert.equal(net(s.azur.etiquette.texte), 'Cœur d\'Azur pressé : 4/6'); assert.ok(s.azur.etiquette.x - s.azur.etiquette.l / 2 >= 0 && s.azur.etiquette.x + s.azur.etiquette.l / 2 <= t[0], `${t}`); assert.deepEqual([s.azur.compte, s.azur.pas], [4, 6]); }
-  const nu = lire({ presse: null }), q = creerRessenti(); q.trame(nu); const s = dessiner(nu, q); assert.deepEqual([net(s.azur.etiquette.texte), s.azur.pas], ['Cœur d\'Azur · Humeur − 1', 0]);
+  for (const t of [[1400, 966], [823, 707], [390, 844]]) { const s = dessiner(v, r, t); assert.equal(net(s.azur.etiquette.texte), 'Cœur d\'Azur pressé : 4/6'); assert.ok(s.azur.etiquette.x - s.azur.etiquette.l / 2 >= 0 && s.azur.etiquette.x + s.azur.etiquette.l / 2 <= t[0], `${t}`); const q = s.ressenti.pression; assert.deepEqual([q.compte, q.pas, q.seul, q.x, q.y], [4, 6, false, s.azur.x, s.azur.y]); assert.ok(q.tour > s.azur.r); }
+  const nu = lire({ presse: null }), q = creerRessenti(); q.trame(nu); const s = dessiner(nu, q); assert.deepEqual([net(s.azur.etiquette.texte), s.ressenti.pression], ['Cœur d\'Azur · Humeur − 1', null]);
   // le dessin : six arcs de plus autour de lui, quatre à la couleur du joueur
   const arcs = (v, r) => { const j = []; const ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? t => ({ width: 7 * t.length }) : k === 'strokeStyle' ? j.trait : (...a) => { if (k === 'arc') j.push([j.trait, ...a]); }), set: (_, k, x) => { if (k === 'strokeStyle') j.trait = x; return true; } }); const s = dessiner(v, r, [1400, 966], ctx); return j.filter(a => Math.abs(a[1] - s.azur.x) < 1e-6 && Math.abs(a[2] - s.azur.y) < 1e-6 && a[5] - a[4] < Math.PI); };
   const A = arcs(v, r), couleurs = new Set(A.map(a => a[0])); assert.equal(arcs(nu, q).length, 0); assert.equal(couleurs.size, 2, [...couleurs].join()); const par = [...couleurs].map(c => A.filter(a => a[0] === c).length).sort(); assert.deepEqual(par, [4, 6], 'six fonds sombres, quatre pleins');
+});
+
+test('203-3 : au téléphone, qui n\'a ni l\'anneau ni l\'étiquette, le compte entoure un cercle à lui, et la condition du bandeau cède sa place à ta force, puis à la cause', () => {
+  const v = lire({ ...PRESSE, compte: 4 }), r = creerRessenti(); r.trame(v); const s = dessiner(v, r, [390, 844], null, false); assert.equal(s.azur, null); assert.deepEqual([s.ressenti.pression.seul, s.ressenti.pression.compte], [true, 4]);
+  // un second cœur d'Azur se voit : le vrai aussi, sans compte ; sinon rien de plus
+  const nu = { presse: null }, q = suite([nu]); assert.equal(dessiner(lire(nu), q, [390, 844], null, false).ressenti.pression, null);
+  const N = { ...nu, seconds: [[AZUR, F.ETATS_SECOND.ne, 82, 52, 0, 0, 0, 0]] }, n = suite([N]), z = dessiner(lire(N), n, [390, 844], null, false).ressenti; assert.deepEqual([z.pression.seul, z.pression.pas, z.nes.length], [true, 0, 1]); assert.equal(dessiner(lire(N), n).ressenti.pression, null, 'ailleurs, son anneau est déjà là');
+  const vif = t => { const r = suite(t), v = lire(t.at(-1)), o = vifAuPortrait(v, { progres: 0, alerte: false, condition: '' }, {}, r.modele.pression); return [net(o.texte), o.alerte]; };
+  assert.deepEqual(vif([{}]), ['Cœur d\'Azur : ta force 12, sa tenue 16', false]); assert.deepEqual(vif([{ ...PRESSE, compte: 4 }]), ['Le cœur d\'Azur est pressé : 4 s sur 6', false]); assert.deepEqual(vif([nu]), ['Le cœur d\'Azur mange : encore 300 S', false]);
+  assert.deepEqual(vif([{ ...PRESSE, compte: 4 }, { tic: 110 }]), ['Retour à 0 : ta force 12, sa tenue 16', true]);
 });
 
 test('203-3 : les mots sont ceux de l\'écran, et tiennent au téléphone', () => {

@@ -524,13 +524,14 @@ const RAYON_COUTURE = 9;
  * ils passent toujours. `options.question` : une question écrit le numéro de chaque épingle ; le mot de service se dit alors sans lui.
  * (S1-2c2, lot-s1-2c1b § 5) Le mot d'une épingle prend d'abord, lui aussi, une place hors des autres épingles et des flocons (celui qu'elle
  * désigne ne compte pas) ; la faim d'un cœur ne se colle pas à une rupture : à ECART_ALERTES px au moins, à côté, ou elle attend.
+ * (Décision 203 d) `options.azur` : l'anneau du cœur d'Azur que l'autre toile a tracé (`{ r }`), ou null quand elle n'en trace pas (au téléphone).
  * (T2b-1b) `coutures: [{ x, y, px, py, r }]` : les croix d'une rupture de ton corps et les trous devant un bras, leur cellule, leur centre et leur rayon à l'écran (couture.js).
  * (Décision 172 c) Les `nTrajet` premières des `evites` sont les segments de la flèche du cœur en marche : sans place libre, un mot couvre un flocon ou
  * une épingle avant de la couvrir.
  */
-export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = RIEN, nFortes = fortes.length, bandeau = RIEN, sansTombe = false, anneau = null, evites = RIEN, nTrajet = 0, annonces = RIEN, question = false } = {}) {
+export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = RIEN, nFortes = fortes.length, bandeau = RIEN, sansTombe = false, anneau = null, azur = null, evites = RIEN, nTrajet = 0, annonces = RIEN, question = false } = {}) {
   const e = echelle > 1 ? echelle : 1, ech = camera.echelle, S = m.services;
-  const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], parts: [], nes: [], butes: [], etiquettes: [], coutures: [], cachees: 0 };
+  const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], parts: [], nes: [], butes: [], pression: null, etiquettes: [], coutures: [], cachees: 0 };
   K.s = s; K.services = S; K.versEcran = versEcran; K.mesurer = mesurer; K.e = e; K.h = Math.round(18 * e); K.L = camera.largeurEcran; K.H = camera.hauteurEcran;
   K.bandeau = bandeau; K.anneau = anneau; K.nTrajet = nTrajet;
   FORTES.n = ANNONCES.n = EVITES.n = POSEES.n = 0;
@@ -553,6 +554,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   if (m.parts) for (let k = 0; k < m.parts.length; k++) { const o = m.parts[k]; s.parts.push(rond(o, rayonMarque(13, e, ech), o)); }
   if (m.nes) for (let k = 0; k < m.nes.length; k++) s.nes.push(rond(m.nes[k], rayonMarque(10, e, ech), null));
   if (m.butes) for (let k = 0; k < m.butes.length; k++) s.butes.push(rond(m.butes[k], rayonMarque(14, e, ech), null));
+  // le cœur d'Azur : le compte de sa merci en parts, autour de son anneau ; au téléphone, qui n'a pas cet anneau, un cercle à lui, dès qu'un compte ou un second cœur est là
+  const p = m.pression;
+  if (p && p.x >= 0 && (p.pas > 0 || (azur === null && m.nes.length > 0))) { const r = azur !== null ? azur.r : rayonMarque(13, e, ech), q = rond(p, r + 7 * e, null); s.pression = { x: q.x, y: q.y, r, tour: q.r, seul: azur === null, compte: p.compte, pas: p.pas }; }
   // l'ordre de pose est l'ordre de force : la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le reste gris, le site, le service
   const large = Math.max(8, ech);
   for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = versEcran(o.x, o.y, PA); s.croix.push({ x: p.x, y: p.y }); if (o.soi === true) s.coutures.push({ x: o.x, y: o.y, px: p.x, py: p.y, r: RAYON_COUTURE * e }); etiquette('rupture', o.texte, p, 8 * e, true); }
@@ -723,6 +727,17 @@ function marquePart(ctx, o, e) {
   if (o.fin === 'perdue') croix(ctx, o, o.r * 0.5, c, 3 * e);
 }
 
+// (décision 203 d) le cœur d'Azur : son cercle quand l'autre toile n'en trace pas ; le compte de sa merci autour, une part par pas, dans le sens des aiguilles depuis le haut
+const JEU = 0.16;
+function marquePression(ctx, o, e) {
+  if (o.seul) { ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = 7 * e; cercle(ctx, o.x, o.y, o.r); ctx.strokeStyle = COULEURS.azur; ctx.lineWidth = 3 * e; cercle(ctx, o.x, o.y, o.r); }
+  const pas = 2 * Math.PI / (o.pas > 0 ? o.pas : 1);
+  for (let k = 0; k < o.pas; k++) for (let q = 0; q < (k < o.compte ? 2 : 1); q++) {
+    ctx.strokeStyle = q === 0 ? COULEURS.noir : COULEURS.plein; ctx.lineWidth = (q === 0 ? 7 : 4) * e;
+    ctx.beginPath(); ctx.arc(o.x, o.y, o.tour, k * pas - Math.PI / 2 + JEU, (k + 1) * pas - Math.PI / 2 - JEU); ctx.stroke();
+  }
+}
+
 /** Trace la pose `s` (placerRessenti) sur `ctx`, police et alignement déjà réglés ; rien n'est alloué (décision 184 g). */
 export function tracerRessenti(ctx, s, e = 1) {
   for (let k = 0; k < s.traits.length; k++) {
@@ -763,6 +778,7 @@ export function tracerRessenti(ctx, s, e = 1) {
     ctx.fillStyle = COULEURS.azur; ctx.beginPath(); ctx.arc(o.x, o.y, 4 * e, 0, 2 * Math.PI); ctx.fill();
   }
   if (s.butes) for (let k = 0; k < s.butes.length; k++) { const o = s.butes[k]; ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = 7 * e; cercle(ctx, o.x, o.y, o.r); ctx.strokeStyle = COULEURS.rupture; ctx.lineWidth = 4 * e; cercle(ctx, o.x, o.y, o.r); }
+  if (s.pression) marquePression(ctx, s.pression, e);
   for (let k = 0; k < s.usees.length; k++) { const o = s.usees[k]; ctx.strokeStyle = COULEURS.use; ctx.lineWidth = 2 * e; ctx.globalAlpha = Math.max(0.1, o.part); cercle(ctx, o.x, o.y, 8 * e * (2 - o.part)); ctx.globalAlpha = 1; }
   for (let k = 0; k < s.croix.length; k++) { croix(ctx, s.croix[k], 7 * e, COULEURS.noir, 6 * e); croix(ctx, s.croix[k], 7 * e, COULEURS.rupture, 3 * e); }
   for (let k = 0; k < s.etiquettes.length; k++) {
