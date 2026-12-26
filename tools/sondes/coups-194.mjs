@@ -1,0 +1,126 @@
+// Sonde de la décision 194 (d) du J3 (cahier § 0.76 ; 167 entière) : ce que tes coups prennent à Azur, relu dans le monde par un autre code que celui du
+// jeu. Elle joue un plan (plans-contact.mjs) à Premier contact et lit le monde juste avant et juste après chaque coupe du joueur, et chaque pas de contact :
+// le S sous les cellules que chaque cœur d'Azur atteint de proche en proche (un ensemble de cases, sans src/logique/coups.js ni les étiquettes de corps). Une
+// coupe prend la différence ; une mort sous ta Morsure prend ce que ce cœur aurait encore atteint si les seules cellules mordues avaient vécu. Puis elle compare
+// au relevé du jeu (etatJ2.coups, champ 54 de la trame) : `ecarts` liste ce qui diffère.
+//
+// Critère 167-1 (--ajouter n) : n coupes ajoutées à un instant quelconque des phases de contact de chaque partie, tracées au hasard près d'Azur ; celles qui ne
+// prennent rien (relues ici) doivent n'être créditées de rien.
+//   node tools/sondes/coups-194.mjs [--graines 1-10] [--plans trancher,assaut] [--ajouter 0]
+import { pathToFileURL } from 'node:url';
+import { partieEcranJ2 } from '../arene-ecran.mjs';
+import { mondeDe, soumettreJoueur } from '../../src/jeu/partie.js';
+import { joueurDePlan } from './plans-contact.mjs';
+
+const AZUR = 2, JOUEUR = 1, MUR = 255, COUPE = 1, MORSURE = 2;
+const PAS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+
+/** Le S sous les cases d'Azur que le cœur posé sur `depart` atteint ; `morte(i)` : cette case n'est plus à personne. Une diagonale passe si aucun de ses deux coins n'est un mur ou à un autre. */
+export function atteint(monde, proprio, depart, morte = () => false) {
+  const L = monde.L, qui = i => (morte(i) ? 0 : monde.mur[i] ? MUR : proprio[i]);
+  if (qui(depart) !== AZUR) return 0;
+  const vues = new Set([depart]);
+  let s = 0;
+  for (const i of vues) {   // (un Set se parcourt avec ce qu'on lui ajoute)
+    if (monde.gisement[i] > 0) for (const R of monde.reserve) s += R[i];
+    for (const [dx, dy] of PAS) {
+      const j = i + dx + dy * L;
+      if (qui(j) !== AZUR || (dx !== 0 && dy !== 0 && [qui(i + dx), qui(i + dy * L)].some(c => c !== 0 && c !== AZUR))) continue;
+      vues.add(j);
+    }
+  }
+  return Math.ceil(s);
+}
+/** Les cases des cœurs d'Azur qui comptent : les vrais ; un cœur provisoire seulement s'il n'y en a pas d'autre. */
+export function coeursAzur(monde) {
+  const l = monde.organismes[AZUR].etat.coeurs.filter(c => c.cellule >= 0), vrais = l.filter(c => c.provisoire !== 1);
+  return (vrais.length > 0 ? vrais : l).map(c => c.cellule);
+}
+/** Ce qui est pris : au cœur laissé le moins nourri parmi ceux qui ont perdu, la perte la plus grande à égalité. */
+function pris(avant, apres) {
+  let r = { pris: 0, reste: -1 };
+  avant.forEach((a, h) => { const p = a - apres[h]; if (p > 0 && (r.pris === 0 || apres[h] < r.reste || (apres[h] === r.reste && p > r.pris))) r = { pris: p, reste: apres[h] }; });
+  return r;
+}
+const aMerci = monde => monde.etatJ2.mercis.some(l => l.org === AZUR && l.attaquant === JOUEUR && l.fin >= 0);
+
+/** Pose les lectures autour des coupes et des contacts de `monde` ; `releve` reçoit { tic, genre, tuees, pris, reste }. `compte` : le relevé refait ici. */
+function observerMonde(monde, releve) {
+  const compte = { coupes: 0, tuees: 0, utiles: 0, dernierGenre: 0, dernierTic: -1, dernierS: 0, fortGenre: 0, fortTic: -1, fortS: 0 };
+  const noter = (genre, tuees, r) => {
+    releve.push({ tic: monde.tic, genre, tuees, ...r });
+    if (r.pris <= 0) return;
+    if (genre === COUPE) compte.utiles++;
+    if (r.pris > compte.fortS) { compte.fortGenre = genre; compte.fortTic = monde.tic; compte.fortS = r.pris; }
+    if (r.reste === 0) { compte.dernierGenre = genre; compte.dernierTic = monde.tic; compte.dernierS = r.pris; }
+  };
+  const couper = monde.executeurs.couper;
+  monde.executeurs.couper = (m, c) => {
+    if (c.org !== JOUEUR || c.cible !== AZUR || monde.organismes[AZUR].n === 0) { couper(m, c); return; }
+    const P = m.proprio.slice(), H = coeursAzur(m), libres = m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length;
+    couper(m, c);
+    if (m.organismes[JOUEUR].etat.jetons.filter(j => j.etat === 0).length === libres) return;   // (refusée : aucun jeton pris)
+    let tuees = 0; for (let i = 0; i < P.length; i++) if (P[i] === AZUR && m.proprio[i] !== AZUR) tuees++;
+    compte.coupes++; compte.tuees += tuees;
+    noter(COUPE, tuees, pris(H.map(h => atteint(m, P, h)), H.map(h => atteint(m, m.proprio, h))));
+  };
+  const pas = monde.etapes.find(e => e.nom === 'contacts'), contacts = pas.fonction;
+  pas.fonction = m => {
+    const P = m.proprio.slice(), H = coeursAzur(m), cou = m.organismes[JOUEUR].couloir.slice();
+    contacts(m);
+    const mortes = new Set(), mordues = new Set();
+    for (let i = 0; i < P.length; i++) if (P[i] !== 0 && P[i] !== MUR && m.proprio[i] === 0) mortes.add(i);
+    for (const i of mortes) if (P[i] === AZUR && PAS.some(([dx, dy]) => { const j = i + dx + dy * m.L; return P[j] === JOUEUR && ((cou[j] >> AZUR) & 1) === 1; })) mordues.add(i);
+    if (mordues.size > 0) {
+      const V = H.filter(h => !mortes.has(h)), r = pris(V.map(h => atteint(m, P, h, i => mortes.has(i) && !mordues.has(i))), V.map(h => atteint(m, P, h, i => mortes.has(i))));
+      noter(MORSURE, mordues.size, r);
+    }
+  };
+  // ses derniers S : jusqu'à ce que chacun de ses cœurs ait retrouvé de quoi manger, un pas de contact plus tard au moins, et hors de ta merci
+  monde.etapes.push({ nom: 'coups-194', periode: 10, phase: 1, fonction: m => {
+    if (compte.dernierTic < 0 || compte.dernierTic === m.tic || aMerci(m)) return;
+    const H = coeursAzur(m);
+    if (H.length > 0 && H.every(h => atteint(m, m.proprio, h) > 0)) { compte.dernierGenre = 0; compte.dernierTic = -1; compte.dernierS = 0; }
+  } });
+  return compte;
+}
+
+/** Un hasard à part, hors de celui du jeu. */
+const hasard = graine => { let a = (graine * 7919 + 17) | 0; return () => { a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d) + 0x297a2d39 | 0; return ((a ^ (a >>> 13)) >>> 0) / 4294967296; }; };
+
+/**
+ * Joue `plan` à `graine`. `ajouter` : des coupes de plus, au hasard, à un tic sur `ajouter` en moyenne où les deux corps se touchent (0 : aucune). Rend
+ * { issue, coupes, morsures, compte, jeu, ecarts } : `ecarts`, chaque tic où le relevé du jeu diffère de celui-ci.
+ */
+export function mesurerCoups(plan, graine, { fin = null, ajouter = 0, suivre = null } = {}) {
+  const releve = [], ecarts = [], alea = hasard(graine); let compte = null, vu = null;
+  const p = partieEcranJ2('contact', graine, { duree: fin, decider: joueurDePlan(plan), suivre: P => {
+    const m = mondeDe(P);
+    if (vu === null) { vu = m; compte = observerMonde(m, releve); return; }
+    const jeu = m.organismes[AZUR].etatJ2.coups ?? null;
+    if (jeu !== null && ecarts.length < 20) for (const k in compte) if (jeu[k] !== compte[k]) { ecarts.push({ tic: m.tic - 1, colonne: k, jeu: jeu[k], ici: compte[k] }); break; }
+    if (ajouter > 0 && alea() * ajouter < 1) coupeAuHasard(P, m, alea);
+    suivre?.(P, m, releve, compte);
+  } });
+  if (vu !== null && vu.organismes[AZUR].etatJ2.coups === undefined) ecarts.push({ tic: -1, colonne: 'absent' });
+  return { plan, graine, issue: p.issue, coupes: releve.filter(r => r.genre === COUPE), morsures: releve.filter(r => r.genre === MORSURE), compte, jeu: { ...vu?.organismes[AZUR].etatJ2.coups }, ecarts };
+}
+// une coupe de quatre cases au hasard autour d'une cellule d'Azur que le joueur touche ; un jeton du joueur se libère pour elle
+function coupeAuHasard(P, m, alea) {
+  const A = m.organismes[AZUR], J = m.organismes[JOUEUR], L = m.L, bord = [];
+  for (let a = 0; a < A.n; a++) { const i = A.liste[a]; if (m.voisin.some(d => m.proprio[i + d] === JOUEUR)) bord.push(i); }
+  if (bord.length === 0) return;
+  const c = bord[Math.floor(alea() * bord.length)], x = c % L + Math.floor(alea() * 5) - 2, y = Math.floor(c / L) + Math.floor(alea() * 5) - 2, [dx, dy] = PAS[Math.floor(alea() * 8)];
+  if (!J.etat.jetons.some(j => j.etat === 0)) return;
+  soumettreJoueur(P, { type: 'couper', x0: x - 2 * dx, y0: y - 2 * dy, x1: x + 2 * dx, y1: y + 2 * dy, cible: AZUR });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
+  const [a, b = a] = lire('graines', '1-10').split('-').map(Number), ajouter = Number(lire('ajouter', '0'));
+  for (const plan of lire('plans', 'trancher,assaut').split(',')) for (let g = a; g <= b; g++) {
+    const r = mesurerCoups(plan, g, { ajouter }), sans = r.coupes.filter(c => c.pris === 0);
+    console.log(JSON.stringify({ plan, graine: g, etat: r.issue.etat, cause: r.issue.cause, tic: r.issue.tic, coupes: r.coupes.length, sansEffet: sans.length, morsures: r.morsures.length,
+      morsuresUtiles: r.morsures.filter(c => c.pris > 0).length, ecarts: r.ecarts, jeu: r.jeu, releve: r.coupes.concat(r.morsures.filter(c => c.pris > 0)) }));
+  }
+}
