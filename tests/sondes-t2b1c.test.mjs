@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CAS, essayer, resumer } from '../tools/sondes/droit-199.mjs';
+import { comparer, couterImage, resumerPoints, LIEUX } from '../tools/sondes/apercu-205.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = a => spawnSync(process.execPath, a, { cwd: racine, encoding: 'utf8' });
 const releve = f => readFileSync(new URL(`../docs/v2/s1/releves/${f}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
@@ -24,6 +25,14 @@ test('fumée : tools/sondes/mutations-t2b1c.mjs porte la règle (R), le passage 
   assert.deepEqual(l.map(m => m.id), [...suite('R', 15), ...suite('G', 7), ...suite('S', 8), ...suite('E', 10), ...suite('U', 4)]);
   assert.equal(noeud(['tools/sondes/mutations-t2b1c.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const R = releve('t2b1c-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
+});
+
+test('fumée : tools/sondes/apercu-205.mjs (critère 205-1) — dans les quatre lieux, graine 1, trois instants : l\'aperçu est le passage que la pose trace, à tous les points, et le bras qui sert part de là ; l\'image pendant qu\'on vise ; usage refusé', () => {
+  const L = LIEUX.flatMap(l => comparer(l, 1, { instants: [63, 304, 707], par: 5 })), R = resumerPoints(L);
+  assert.deepEqual(Object.keys(R), [...LIEUX, 'tout']); assert.deepEqual([R.tout.points, R.tout.memes, R.tout.brasLoin], [60, 60, 0], JSON.stringify(L.filter(p => p.refus !== true && (!p.memes || p.bras > 2))));
+  assert.ok(R.tout.sans > 0, 'des cellules du joueur ne servent aucun Appel');
+  const i = couterImage({ images: 60, tours: 1, tic: 100 }); assert.ok(i.vises > 0 && i.avec > 0 && i.sans > 0, JSON.stringify(i));
+  assert.equal(noeud(['tools/sondes/apercu-205.mjs', 'rien']).status, 2); assert.equal(noeud(['tools/sondes/apercu-205.mjs', 'points', '1-1', '--lieux', 'rien']).status, 2);
 });
 
 test('les relevés t2b1c-* portent les nombres que le rapport cite : 199-2 et 199-3 sur deux fois quarante graines, les bornes sur 200, l\'écran, J2-38, le tic en mêlée', () => {
