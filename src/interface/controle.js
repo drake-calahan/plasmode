@@ -811,10 +811,10 @@ export function creerControle({
       ruban = { x0, y0, x, y, genre: 'tenir', valide: c !== null && tenirConvient(vue, c.x, c.y), cx: c === null ? -1 : c.x, cy: c === null ? -1 : c.y };
       return;
     }
-    const morsure = morsureSous(x, y) !== null;
-    if (!morsure && doute(w) === null) versCorps = corpsACorps(x0, y0, x, y);
+    const morsure = morsureSous(x, y) !== null, d = morsure ? null : doute(w);
+    if (!morsure && d === null) versCorps = corpsACorps(x0, y0, x, y);
     if (versCorps !== null) { ruban = { x0, y0, x, y, genre: versCorps.nom, valide: versCorps.r.refus === null, cx: versCorps.r.x, cy: versCorps.r.y }; return; }
-    ruban = { x0, y0, x, y, genre: morsure ? 'morsure' : 'appel', valide: morsure || cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w) !== null };
+    ruban = { x0, y0, x, y, genre: morsure ? 'morsure' : 'appel', valide: morsure || d !== null || cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w) !== null };
   }
   // (161 d) ce que donnerait un glisser de (x0, y0) à (x, y), d'un endroit de ton corps à un autre (ordres.js, viserCorps), ou null
   function corpsACorps(x0, y0, x, y) {
@@ -829,25 +829,26 @@ export function creerControle({
     const p = vue.proprio[c.y * vue.W + c.x];
     return c.typeAppel !== undefined && (p === PROPRIO_LIBRE || (p === JOUEUR && c.typeAppel === 'gisement')) ? c : cibleAppelJusquici(vue, c);
   }
-  // (172 b, 1) l'Appel que demandait un doigt sur la peau d'une rivale : sa cible, ou la cellule libre la plus proche ; null, aucune
-  function appelProche(sx, sy) {
+  // (172 b, 1) l'Appel que demandait un doigt sur la peau d'une rivale : sa cible, ou la cellule libre la plus proche ; null, aucune. (188 b) Sur une
+  // pierre, d'où aucun chemin ne part, la recherche part de `r`, la cellule de la rivale que la Morsure vise
+  function appelProche(sx, sy, r) {
     const w = pointVise(camera, sx, sy), c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
-    return encoreLibre(c !== null ? versPart(c) : { x: Math.floor(w.x), y: Math.floor(w.y) });
+    return encoreLibre(c !== null ? versPart(c) : { x: r.x, y: r.y });
   }
   // Un glisser sans ordre armé, parti de (x0, y0), relâché en (sx, sy) : l'ordre que le ruban annonçait
   function relacher(x0, y0, sx, sy) {
     relache = null;
     if (ordreTenir) { appel(cibleTenirSous(sx, sy), true); return; }
-    const m = morsureSous(sx, sy), w = pointVise(camera, sx, sy), c = m !== null ? null : cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w), d = m !== null || c !== null ? doute(w) : null;
+    const m = morsureSous(sx, sy), w = pointVise(camera, sx, sy), c = m !== null ? null : cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w), d = doute(w);   // (188 b) sur une pierre aussi
     // (172 b, 1) le doute se demande : l'aperçu de la Morsure a son [Appel ici] ; sans lui (le ruban disait Appel, ou aucun Appel n'est libre), la feuille
     // de la rivale offre les deux, l'ordre du ruban d'abord. Rien ne part en silence
     if (d !== null && (m === null || (libres() <= 0 && aRevenir() <= 0))) {
-      const cible = appelProche(sx, sy);
+      const cible = appelProche(sx, sy, m ?? d);
       ouvrirFeuille(m === null ? d : { ...d, x: m.x, y: m.y }, [d]);
       solTouche = { x: Math.floor(w.x), y: Math.floor(w.y), cible, flocon: -1, proche: true, dabord: m === null }; poserSol();
       return;
     }
-    if (m !== null) { demanderMorsure(m, appelProche(sx, sy)); return; }
+    if (m !== null) { demanderMorsure(m, appelProche(sx, sy, m)); return; }
     const g = corpsACorps(x0, y0, sx, sy);
     if (g !== null) { if (g.r.refus !== null) refuserReponse(g.r); else partir(g.r); return; }
     if (c === null) { direSansCible(sx, sy); return; }
