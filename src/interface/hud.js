@@ -523,6 +523,8 @@ const ADDITION_NOMMEE = memoire((r, e, p, x) => additionNommee({ revenu: r, entr
 const TRESOR_NOMME = memoire((t, plafond, sens) => (sens === 0 ? tresorNomme(t, plafond) : ligneTresor(tresor(t, plafond), sens)) + (t > plafond ? LOBE_EN_PLUS : ''));
 const STOCK_P = tableEntiers(n => stockP(n), 2000), POURRIS_P = tableEntiers(n => pourrisP(n), 500), ADDITION_PORTRAIT = memoire((r, d) => additionPortrait(r, d));
 // la ligne du trésor plein, par ses gestes ouverts (bit 0 : Poussée, bit 1 : Exprimer, bit 2 : Déplacer le cœur) ; null sans geste
+/** Déplacer un de tes cœurs coûte-t-il du S ? Affamé (3 pouls, FAIM_AFFAME d'observer.js, qui lit ce fichier-ci), ses pas sont gratuits. */
+const PAS_GRATUIT = 3, deplacerCoute = C => { for (let h = 0; h < CO_LIGNES; h++) if (C[h * CO_LARGEUR + CO_X] >= 0 && C[h * CO_LARGEUR + CO_FAIM] < PAS_GRATUIT) return true; return false; };
 const PLEIN = tableEntiers(g => { const l = GESTES_TRESOR.filter((x, k) => (g >> k) & 1); return l.length ? tresorPlein(l) : null; }, 8);
 const APPELS = tableEntiers(n => appelsLibres(n), 8);
 const DELIE_ETAT = memoire((n, x) => delieEtat(n, x));
@@ -2995,8 +2997,9 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (sprint S1, lot S1-1d, § 3.3 point 4) le trésor plein depuis au moins 2 pouls : par quels gestes ouverts le dépenser
   // (décision 155 d : la Poussée n'y est nommée que si une épingle posée peut la recevoir ; forme d'avant : la notion ouverte)
   // (décision 186 b : ni le déplacement du cœur quand le joueur l'a déjà envoyé quelque part)
+  // (décision 197 a, la réunion de T2b : ni quand il a faim, ses pas sont gratuits ; l'écran le disait à côté de « rapproche ton cœur du flocon, c'est gratuit »)
   if (vue.budget !== undefined && m.bandeau.economie !== null && vue.budget[BP_PLEIN] >= 2 && Array.isArray(notions)) {
-    m.bandeau.economie.plein = PLEIN((notions.includes('poussee') && pousseePossible(vue, seuilPoussee) ? 1 : 0) | (notions.includes('exprimer') ? 2 : 0) | (notions.includes('deplacerCoeur') && ordreDuCoeur(vue, 0) === 0 && ordreDuCoeur(vue, 1) === 0 ? 4 : 0));
+    m.bandeau.economie.plein = PLEIN((notions.includes('poussee') && pousseePossible(vue, seuilPoussee) ? 1 : 0) | (notions.includes('exprimer') ? 2 : 0) | (notions.includes('deplacerCoeur') && ordreDuCoeur(vue, 0) === 0 && ordreDuCoeur(vue, 1) === 0 && deplacerCoute(vue.coeurs) ? 4 : 0));
   }
   // (décision 163 h) Premier contact : la barre et le flocon de plus, de ce que la page a vu des vivres d'Azur (vivres-azur.js)
   if (suiviAzur !== null && (vue.objectif[OB_ID] | 0) === OBJECTIFS.rivale && m.bandeau.panneau !== null) {

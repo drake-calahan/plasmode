@@ -190,6 +190,9 @@ const MUTATIONS = [
   ['I12', 'au portrait, une puce d\'apparition peut la couvrir', HU, 'F[1] = m.gain !== null ? m.gain.place : P.alterne;', 'F[1] = P.alterne;', dits],
   ['I13', 'le Trésor garde ses mots d\'avant sans sa jauge', HU, 'ec.sens = sens; ec.jauge', 'ec.sens = 0; ec.jauge', dits],
   ['I14', 'au portrait large, [Poussée] reste sur une seconde rangée, sous le bas de la feuille', HU, 'repeat(auto-fill, minmax(96px, max-content))', 'repeat(3, max-content)', ['tests/fenetre-197.test.mjs']],
+  ['I15', 'le cœur affamé, « Trésor plein : dépense-le » propose encore de le déplacer, ce qui est gratuit', HU, ' && deplacerCoute(vue.coeurs) ? 4 : 0', ' ? 4 : 0', ['tests/coeur-ordonne-186.test.mjs']],
+  ['I16', 'à deux pouls sans sucre, il se dit déjà gratuit', HU, 'CO_FAIM] < PAS_GRATUIT)', 'CO_FAIM] < PAS_GRATUIT - 1)', ['tests/coeur-ordonne-186.test.mjs']],
+  ['I17', 'un seul cœur affamé suffit à taire l\'autre', HU, 'CO_FAIM] < PAS_GRATUIT) return true; return false; };', 'CO_FAIM] >= PAS_GRATUIT) return false; return true; };', ['tests/coeur-ordonne-186.test.mjs']],
   // P : les phrases, une à une
   ['P1', 'écrit « Ton corps grossit »', TG, '\'Ton corps grandit\'', '\'Ton corps grossit\'', dits],
   ['P2', 'écrit « Ton corps gagne du sucre »', TG, '\'Ton corps garde du sucre\'', '\'Ton corps gagne du sucre\'', dits],
