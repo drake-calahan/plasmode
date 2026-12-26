@@ -5,9 +5,11 @@
 //   lames     le même, puis un second trait sur ce qui reste (deux Appels libres) ;
 //   milieu    un trait de quatre cellules en travers du milieu de la part (ce que tracerait un joueur qui ne compte pas) ;
 //   morsure   une Morsure sur la cellule de la part la plus proche du corps ;
-//   flocon    un Appel sur le flocon qu'elle touche ;     part   un Appel sur la cellule du milieu de la part.
+//   flocon    un Appel sur le flocon qu'elle touche ;     part   un Appel sur la cellule du milieu de la part ;
+//   breche    un Appel dans la brèche : au milieu de la plus courte distance entre la part et le corps de son cœur.
 // Fin de la part : 'ne' (un cœur y naît), 'recousue' (son corps la rejoint : pas de second cœur, mais Azur la garde), 'morte', 'petite', 'faim' (plus de flocon dessous).
-//   node tools/sondes/parade-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…] [--reactions 20,80]
+// `--recousues` : les parts qui, sans geste, se recousent (celles que le contact a usées) sont essayées aussi : quel geste les en empêche ?
+//   node tools/sondes/parade-203.mjs [--recousues] [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…] [--reactions 20,80]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, prendreTrame, rendreTrame, restaurerPartie, tailleEtat } from '../../src/jeu/partie.js';
@@ -53,9 +55,12 @@ export function gestesSur(m, v, q) {
   // la cellule de la part la plus proche du corps du joueur
   let proche = null; for (const i of vues) { const [x, y] = P(i); for (let a = 0; a < org.n; a++) { const [u, w] = P(org.liste[a]), d = (u - x) ** 2 + (w - y) ** 2; if (proche === null || d < proche.d) proche = { i, d }; } }
   let G = null; for (const i of q.cellules) { const g = m.gisement[i]; if (g !== 0 && !m.etat.gisements[g].epuise) { G = { x: m.etat.gisements[g].x, y: m.etat.gisements[g].y, g }; break; } }
+  // le milieu de la brèche : entre la part et la cellule de son corps (celui d'un cœur) la plus proche d'elle, vue du joueur
+  const az = m.organismes[AZUR]; let B = null;
+  for (let a = 0; a < az.n; a++) { const i = az.liste[a]; if (m.tDelie[i] >= 0 || v.proprio[i] !== AZUR) continue; const [x, y] = P(i); for (const j of vues) { const [u, w] = P(j), d = (u - x) ** 2 + (w - y) ** 2; if (B === null || d < B.d) B = { d, x: Math.round((x + u) / 2), y: Math.round((y + w) / 2) }; } }
   const [bx, by] = P(proche.i), [px, py] = P(milieu);
   return { ecart: +Math.sqrt(proche.d).toFixed(1), flocon: G?.g ?? 0, resteLame: lame?.r ?? null, resteLames: seconde?.r ?? null, C: { lame: lame?.c ?? null, lames: seconde === null ? null : [lame.c, seconde.c], milieu: travers?.c ?? null, morsure: { type: 'mordre', cible: AZUR, x: bx, y: by },
-    flocon: G === null ? null : { type: 'appeler', x: G.x, y: G.y }, part: { type: 'appeler', x: px, y: py } } };
+    flocon: G === null ? null : { type: 'appeler', x: G.x, y: G.y }, part: { type: 'appeler', x: px, y: py }, breche: B === null ? null : { type: 'appeler', x: B.x, y: B.y } }, trou: B === null ? null : +Math.sqrt(B.d).toFixed(1) };
 }
 
 // ce que le joueur a : le sucre de ses cœurs, et la matière de son corps
@@ -81,7 +86,7 @@ function rejouer(lieu, T0, depuis, cellules, commande, quand) {
 }
 
 /** Une partie : les parts d'Azur vues, et pour chacune ce que fait chaque geste, à chaque `reaction` après sa copie (deux secondes après la coupure). */
-export function mesurerParade(plan, graine, reactions = [20, 80]) {
+export function mesurerParade(plan, graine, reactions = [20, 80], recousues = false) {
   const lieu = lireLieu('contact'), vues = new Set(), cas = [], J = joueurALame(plan, graine); let P0 = null, coupe = -9999;
   const p = partieEcranJ2('contact', graine, { decider: J.decider, suivre: P => { P0 = P; for (const e of evenements(P)) if (e.type === 'coupe' && e.org === AZUR && e.attaquant === JOUEUR) coupe = mondeDe(P).tic - 1; }, voir: v => {
     const m = mondeDe(P0); J.voir(v, m); if (v.tic % 10 !== 9 || m.organismes[AZUR] === undefined) return;
@@ -94,7 +99,7 @@ export function mesurerParade(plan, graine, reactions = [20, 80]) {
   } });
   return { plan, graine, issue: p.issue, parts: cas.map(({ T0, cellules, G, tm, ...x }) => {
     const base = rejouer(lieu, T0, x.depuis, cellules, null, 0), { C, ...g } = G;
-    if (base.sort !== 'ne') return { ...x, ...g, base };
+    if (base.sort !== 'ne' && !(recousues && base.sort === 'recousue')) return { ...x, ...g, base };
     return { ...x, ...g, base, essais: reactions.map(r => ({ r, ...Object.fromEntries(Object.entries(C).map(([k, c]) => [k, c === null ? null : rejouer(lieu, T0, x.depuis, cellules, c, tm + r)])) })) };
   }) };
 }
@@ -102,5 +107,5 @@ export function mesurerParade(plan, graine, reactions = [20, 80]) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
   const [a, b = a] = lire('graines', '1-40').split('-').map(Number), reactions = lire('reactions', '20,80').split(',').map(Number);
-  for (const plan of lire('plans', 'vivres,trancher,assaut,attendre3').split(',')) for (let g = a; g <= b; g++) console.log(JSON.stringify(mesurerParade(plan, g, reactions)));
+  for (const plan of lire('plans', 'vivres,trancher,assaut,attendre3').split(',')) for (let g = a; g <= b; g++) console.log(JSON.stringify(mesurerParade(plan, g, reactions, process.argv.includes('--recousues'))));
 }
