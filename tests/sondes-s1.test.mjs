@@ -815,3 +815,10 @@ test('T2b-1b, les bornes de 191 (d), relues dans le relevé : les nombres du rap
   assert.deepEqual([deux('ecran'), deux('ecran', 1, 20), deux('j2-38')], [[74, 74], [18, 18], [10, 10]]);
   assert.deepEqual(['base', 'etat'].map(k => de('ecran', 1, 20).filter(l => l[k] !== 'gagne').map(l => l.graine)), [[2, 16], [2, 16]]);
 });
+
+test('T2b-1b, la seconde réunion : les bornes de 191 (d) relues dans leur relevé, contre claude/t2b-3 à 49fa833c — toutes tenues, l\'écran à 19 sur 20', () => {
+  const L = readFileSync(new URL('../docs/v2/s1/releves/t2b1b-reunion-bornes.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)), de = (plan, a = 1, b = 200) => L.filter(l => l.plan === plan && l.graine >= a && l.graine <= b);
+  const deux = (...q) => ['base', 'etat'].map(k => de(...q).filter(l => l[k] === 'gagne').length);
+  assert.deepEqual(['vivres', 'trancher', 'assaut', 'attendre3', 'attendre'].map(q => [q, new Set(de(q).map(l => l.graine)).size, ...deux(q)]), [['vivres', 200, 167, 168], ['trancher', 200, 112, 115], ['assaut', 200, 124, 123], ['attendre3', 200, 38, 38], ['attendre', 200, 3, 3]]);
+  assert.deepEqual([deux('ecran'), deux('ecran', 1, 20), deux('j2-38')], [[75, 75], [19, 19], [10, 10]]);
+});
