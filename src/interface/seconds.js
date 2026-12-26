@@ -38,11 +38,11 @@ export function creerSeconds() {
     }
     return mieux;
   }
-  // une ligne de la part `p` dans un autre état que l'attente : la promesse est tombée (plus de flocon, ou quatre cœurs)
+  // une ligne de la part `p` dans un autre état que l'attente : la promesse est tombée (plus de flocon, ou quatre cœurs), et la part est là
   function tombee(T, p) {
     for (let r = 0; r < SC_LIGNES; r++) {
       const b = r * SC_LARGEUR, e = T[b + SC_ETAT];
-      if (T[b + SC_ORG] === p.org && (e === ETATS_SECOND.sansFlocon || e === ETATS_SECOND.plein) && (T[b + SC_X] - p.x) ** 2 + (T[b + SC_Y] - p.y) ** 2 <= PROCHE2) return e;
+      if (T[b + SC_ORG] === p.org && (e === ETATS_SECOND.sansFlocon || e === ETATS_SECOND.plein) && (T[b + SC_X] - p.x) ** 2 + (T[b + SC_Y] - p.y) ** 2 <= PROCHE2) { p.x = T[b + SC_X]; p.y = T[b + SC_Y]; return e; }
     }
     return 0;
   }

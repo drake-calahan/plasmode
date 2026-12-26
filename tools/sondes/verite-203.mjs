@@ -3,7 +3,7 @@
 //   le compte   la part existe là, sans cœur, avec son droit et un flocon ; le tic promis est sa coupure plus 180 ; son nombre de cellules, s'il est dit, est le sien ; « tranchée » :
 //               une coupe du joueur chez Azur dans les dix tics d'avant ;
 //   les fins    recousue : le corps qui porte la place a un cœur ; second cœur : un cœur provisoire y bat ; perdue : moins de quinze cellules, ou plus de flocon ;
-//   l'avance    chaque naissance que la règle fait : depuis combien de tics la marque était là, et depuis combien le joueur voyait la part ;
+//   l'avance    chaque naissance que la règle fait : depuis combien de tics la marque de cette part (le même tic promis) était là, et depuis combien le joueur voyait la part ;
 //   la butée    le cœur montré par une coupe « arrêtée au cœur » en est un.
 //   node tools/sondes/verite-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
 import { pathToFileURL } from 'node:url';
@@ -17,7 +17,7 @@ const JOUEUR = 1, AZUR = 2, DELAI = 180, DROIT = 15;
 
 /** Une partie : { plan, graine, marques, comptes (trames relues), faux ([tic, quoi]), fins, naissances: [{ org, tic, avance, vue, tranchee }], mots, butees }. */
 export function mesurerVerite(plan, graine) {
-  const J = joueurALame(plan, graine), r = creerRessenti(), faux = [], suivies = new Map(), naissances = [], fins = {}, mots = {}, vues = new Map(); let P0 = null, m = null, coupes = [], comptes = 0, butees = 0, L = 0;
+  const J = joueurALame(plan, graine), r = creerRessenti(), faux = [], suivies = new Map(), naissances = [], fins = {}, mots = {}, vues = new Map(), premiers = new Map(); let P0 = null, m = null, coupes = [], comptes = 0, butees = 0, L = 0;
   const partDe = (org, i) => partsSansCoeur(m, org).find(q => q.cellules.includes(i));
   const p = partieEcranJ2('contact', graine, { decider: J.decider, suivre: P => {
     P0 = P; m = mondeDe(P); L = m.L; const t = m.tic - 1;
@@ -33,7 +33,7 @@ export function mesurerVerite(plan, graine) {
     for (const p of M.parts) {
       const i = p.y * L + p.x, o = m.organismes[p.org];
       if (p.fin === '') {
-        let s = suivies.get(p); if (s === undefined) suivies.set(p, s = { depuis: t, fin: false }); comptes++;
+        let s = suivies.get(p); if (s === undefined) suivies.set(p, s = { depuis: premiers.get(`${p.org}/${p.tic}`) ?? t, fin: false }); if (!premiers.has(`${p.org}/${p.tic}`)) premiers.set(`${p.org}/${p.tic}`, t); comptes++;
         const q = partDe(p.org, i);
         if (q === undefined) { dire('aucune part ici', p); continue; }
         if (!q.droit) dire('sans droit', p); if (q.flocon === 0) dire('sans flocon', p); if (q.depuis + DELAI !== p.tic) dire(`tic ${q.depuis + DELAI}`, p);

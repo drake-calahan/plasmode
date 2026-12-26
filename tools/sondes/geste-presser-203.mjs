@@ -2,12 +2,13 @@
 // le cœur d'Azur, le monde est copié, puis rejoué quatre-vingt-dix secondes sans autre ordre du joueur que le geste essayé :
 //   rien       aucun ordre ;                          appel     un Appel sur la cellule libre la plus proche de son cœur ;
 //   deux       un second Appel, à l'opposé si possible ;    morsure   une Morsure sur la cellule d'Azur qui touche son cœur, la plus proche de ton corps ;
+//   coeur      l'Appel, et la Morsure sur son cœur même (ce que donne le bouton [Morsure] de sa feuille, ouverte en le touchant) ;
 //   ensemble   l'Appel et la Morsure ;                 puis, puis3   l'Appel, puis la Morsure quand une, ou trois, de tes cellules touchent la même cellule contre son cœur.
 // Pour chaque geste : le plus de tes cellules collées à une cellule contre son cœur, les pas où ta force a passé sa tenue, le plus long compte pressé, et le tic de la merci.
 //   node tools/sondes/geste-presser-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
-import { avancerPartie, copierEtat, mondeDe, prendreTrame, rendreTrame, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';
+import { avancerPartie, copierEtat, evenements, mondeDe, prendreTrame, rendreTrame, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';
 import { VI_X, VI_Y } from '../../src/logique/trame-format.js';
 import { lireLieu } from '../automates/scriptes.mjs';
 import { autourDuCoeur } from './presser-203.mjs';
@@ -24,10 +25,10 @@ function gestes(v, cx, cy) {
   libres.sort((a, b) => loin(a, [cx, cy]) - loin(b, [cx, cy]) || corps(a) - corps(b)); siennes.sort((a, b) => corps(a) - corps(b));
   const A = libres[0] ?? null, B = A === null ? null : libres.filter(c => loin(c, A) >= 3).sort((a, b) => loin(a, [cx, cy]) - loin(b, [cx, cy]))[0] ?? null, M = siennes[0] ?? null;
   const appel = c => ({ type: 'appeler', x: c[0], y: c[1], typeAppel: 'etendue' }), mordre = c => ({ type: 'mordre', cible: AZUR, x: c[0], y: c[1] });
-  return { ecart: +ecart.toFixed(1), bord: A === null ? null : +loin(A, [cx, cy]).toFixed(1), G: { rien: [], appel: A && [appel(A)], deux: B && [appel(A), appel(B)], morsure: M && [mordre(M)], ensemble: A && M && [appel(A), mordre(M)], puis: A && [appel(A)], puis3: A && [appel(A)] } };
+  return { ecart: +ecart.toFixed(1), bord: A === null ? null : +loin(A, [cx, cy]).toFixed(1), G: { rien: [], appel: A && [appel(A)], deux: B && [appel(A), appel(B)], morsure: M && [mordre(M)], ensemble: A && M && [appel(A), mordre(M)], coeur: A && [appel(A), mordre([cx, cy])], puis: A && [appel(A)], puis3: A && [appel(A)] } };
 }
 function rejouer(lieu, T0, commandes, tic, apres = 0) {
-  const P = restaurerPartie(lieu, T0, { queue: commandes.map(c => ({ tic, commande: { org: JOUEUR, ...c } })) }), m = mondeDe(P), r = { n: 0, pas: 0, pres: null, serie: 0, merci: null };
+  const P = restaurerPartie(lieu, T0, { queue: commandes.map(c => ({ tic, commande: { org: JOUEUR, ...c } })) }), m = mondeDe(P), r = { refus: [], n: 0, pas: 0, pres: null, serie: 0, merci: null };
   const E = m.etapes.find(e => e.nom === 'contacts'), contacts = E.fonction; let serie = 0, mordre = null, mordu = false;
   E.fonction = m => {
     const Q = m.proprio.slice(), az = m.organismes[AZUR]; contacts(m);
@@ -39,7 +40,7 @@ function rejouer(lieu, T0, commandes, tic, apres = 0) {
   };
   while (m.tic < tic + DUREE && m.etat.lieu.issue.etat === 'enCours' && r.merci === null) {
     if (mordre !== null && !mordu) { mordu = true; r.mord = m.tic - tic; soumettreJoueur(P, { type: 'mordre', cible: AZUR, x: mordre % m.L, y: (mordre / m.L) | 0 }); }
-    if (avancerPartie(P, 1) === 0) break; for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer ?? q); }
+    if (avancerPartie(P, 1) === 0) break; for (const e of evenements(P)) if (e.type === 'refus' && e.org === JOUEUR) r.refus.push(e.raison); for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer ?? q); }
   return r;
 }
 
