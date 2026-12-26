@@ -48,8 +48,10 @@ function versFlocon(vue, i0) {
   }
   return -1;
 }
+// une sur deux, tirée de la graine et du rang de la proposition dans la partie (mélange de 32 bits)
+const pileOuFace = (g, k) => { let h = Math.imul(g * 1009 + k, 0x9E3779B1); h ^= h >>> 15; h = Math.imul(h, 0x85EBCA6B); return ((h ^ (h >>> 13)) & 1) === 1; };
 /** Le joueur qui suit l'écran : à donner à partieEcranJ2 (`suivre`, `voir`) ; `suit` : false, il lit et ne fait rien. */
-export function suivreEcran(lieu, { suit = true, sauf = [] } = {}) {   // `sauf` : les propositions qu'il lit et ne suit pas (décision 207)
+export function suivreEcran(lieu, { suit = true, sauf = [], moitie = null } = {}) {   // `sauf` : les propositions qu'il lit et ne suit pas ; `moitie` : une graine, il n'en suit qu'une sur deux, tirée d'elle (décision 207)
   const L = lireLieu(lieu), Q = creerPropositions({ notions: [...L.notions, ...(L.aides ?? [])] }), propositions = [], refus = {}, envois = [], ob = L.objectif?.type === 'relie' ? L.objectif : null, mesures = { revenu: 0, ...(ob ? { coupure: ob.prelevements.map(() => 0) } : {}) };
   let P = null, courante = null, attente = null;
   const ctx = arme => ({ etat: { jusquici: null, ...(arme ? { arme } : {}) }, rencontre: false, carte: false });
@@ -81,7 +83,7 @@ export function suivreEcran(lieu, { suit = true, sauf = [] } = {}) {   // `sauf`
       }
       const p = Q.proposition();
       if (p === null) { courante = null; return; }
-      if (courante === null || courante.id !== p.id) propositions.push(courante = { id: p.id, tic: vue.tic, suivi: null, fait: null });
+      if (courante === null || courante.id !== p.id) { propositions.push(courante = { id: p.id, tic: vue.tic, suivi: null, fait: null }); if (moitie !== null && pileOuFace(moitie, propositions.length)) { courante.suivi = vue.tic; courante.fait = 'laissée'; } }
       if (suit && !sauf.includes(p.id) && courante.suivi === null && vue.tic - courante.tic >= REACTION) { courante.suivi = vue.tic; executer(vue, p, courante); Q.avancer(t, ctx(p.ordre)); Q.avancer(t, ctx()); }
     },
   };

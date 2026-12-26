@@ -1,0 +1,4 @@
+# bash essais/outils/autre.sh COMMIT "PLANS" A B [propre] : mes joueurs sur le jeu d'un autre commit, à son lieu ; `propre` : la sonde de ce commit, telle quelle
+git fetch -q --depth 1 origin $1 && mkdir -p /tmp/autre && git archive FETCH_HEAD | tar -x -C /tmp/autre || exit 1
+[ -z "$5" ] && cp tools/sondes/plans-contact.mjs tools/sondes/suivre-ecran.mjs tools/sondes/ouvertures-196.mjs /tmp/autre/tools/sondes/
+for k in 0 1 2 3; do ( for g in $(seq $(($3 + k)) 4 $4); do if [ -n "$5" ]; then node /tmp/autre/tools/sondes/plans-contact.mjs --plans $2 --graines $g | grep -v '"resume"'; else node /tmp/autre/tools/sondes/ouvertures-196.mjs --ouverture sans --plans $2 --graines $g --nom +v2; fi || echo "@echec $g"; done > out/c-ouv-sans+v2$5-$2-$k.jsonl ) & done; wait; grep -h '^@echec' out/c-*.jsonl; wc -l out/c-*.jsonl
