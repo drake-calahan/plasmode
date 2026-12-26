@@ -67,6 +67,8 @@ const MUTATIONS = [
   ['C11', 'le téléphone n\'a pas de cercle à son cœur', RE, 'seul: azur === null, compte', 'seul: false, compte', pression],
   ['C12', 'au téléphone, la condition ne cède pas sa place', VI, 'if (pression !== null && pression.texte !== \'\'', 'if (false && pression.texte !== \'\'', pression],
   ['C13', 'la force et la tenue échangées', TE, '`${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`', '`${leCoeur(souche)} : ta force ${tenue}, sa tenue ${force}`', pression],
+  ['C15', 'il a mangé entre deux pas, la chute se tait', PR, "tMange > tPas ? compteRetombe('encore', SOUCHE_AZUR) : ''", "''", pression],
+  ['C16', 'ce qu\'il mangeait avant le pas compté passe pour la cause', PR, 'tMange > tPas ?', 'tMange >= 0 ?', pression],
   ['D1', 'la carte ne dit pas comment presser', A1, 'ou presse son cœur 6 s : un Appel contre lui, 2 ou 3 cellules, une Morsure.', 'ou presse son cœur.', comment],
   ['D2', 'la feuille du cœur parle du front', HU, 'if (ici !== null) f.pourquoi =', 'if (false) f.pourquoi =', comment],
   ['D3', 'le cœur se touche de loin', FE, 'const PRES = 2;', 'const PRES = 3;', comment],

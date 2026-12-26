@@ -16,9 +16,9 @@ const SOUCHE_AZUR = 2, VX = [1, 0, -1, 0, 1, -1, -1, 1], VY = [0, 1, 0, -1, 1, 1
  */
 export function creerPression() {
   const etat = { x: -1, y: -1, texte: '', compte: 0, pas: 0, chute: false, faim: false };
-  // au dernier pas compté : son tic, son cœur, la cellule d'Azur pressée, les tiennes contre elle, et si c'était un siège
+  // au dernier pas compté : son tic, son cœur, la cellule d'Azur pressée, les tiennes contre elle, et si c'était un siège ; tMange : le dernier tic où il avait de quoi manger
   const mes = new Int32Array(8);
-  let tic = -1, compte = 0, coeur = -1, sienne = -1, nMes = 0, siege = false, chute = '', tPas = -1, tCoupe = -1, tChute = -1;
+  let tic = -1, compte = 0, coeur = -1, sienne = -1, nMes = 0, siege = false, chute = '', tPas = -1, tCoupe = -1, tChute = -1, tMange = -1;
 
   // la cellule d'Azur que les tiennes sont le plus près de faire céder, et les tiennes contre elle ; tombée au pas même qu'elle a fait compter, celle d'avant reste la bonne
   function viser(vue, compteDeja) {
@@ -29,7 +29,7 @@ export function creerPression() {
   }
   // pourquoi le compte vient de retomber : la cause qui se voit, dans l'ordre de la règle ; '' quand rien ne la montre
   function pourquoi(vue, h) {
-    if (siege) return vue.vivres[VI_RESTE] > 0 ? compteRetombe('mange', SOUCHE_AZUR) : '';
+    if (siege) return vue.vivres[VI_RESTE] > 0 ? compteRetombe('mange', SOUCHE_AZUR) : tMange > tPas ? compteRetombe('encore', SOUCHE_AZUR) : '';
     if (h !== coeur) return compteRetombe('bouge', SOUCHE_AZUR);
     let mortes = 0, coupees = 0;
     for (let k = 0; k < nMes; k++) if (vue.proprio[mes[k]] !== JOUEUR) mortes++; else if (!tenueParCoeur(vue, mes[k])) coupees++;
@@ -47,10 +47,11 @@ export function creerPression() {
 
   function trame(vue) {
     const V = vue.voies, M = vue.vivres, R = vue.presse, t = vue.tic;
-    if (t < tic) { compte = 0; chute = ''; tCoupe = -1; }
+    if (t < tic) { compte = 0; chute = ''; tCoupe = -1; tMange = -1; }
     tic = t; coupes(vue); etat.x = -1; etat.y = -1; etat.texte = ''; etat.compte = 0; etat.pas = 0; etat.chute = false; etat.faim = false;
     if (V === undefined || M === undefined || R === undefined || !(V[VO_PAS] > 0)) return;
     const n = V[VO_PRESSION] | 0, pas = V[VO_PAS] | 0, h = M[VI_X] >= 0 ? M[VI_Y] * vue.W + M[VI_X] : -1;
+    if (M[VI_RESTE] > 0) tMange = t;
     if (n < compte && compte < pas) { chute = pourquoi(vue, h); tChute = t; }
     if (n === 0 || n !== compte) viser(vue, n > 0);
     if (n > 0 && n !== compte) { tPas = t; coeur = h; siege = M[VI_RESTE] === 0; }

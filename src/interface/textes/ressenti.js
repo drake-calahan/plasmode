@@ -251,7 +251,7 @@ export const coeurIci = (cellules, force, tenue, k, n) => (cellules === 0 ? k > 
 export const coeurIciAffame = (k, n) => `Son cœur n'a plus de flocon : ${k} s sur ${n}.`;
 export const gestePresser = n => `Presse-le ${n} s de suite : un Appel contre lui et une Morsure, ensemble. D'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.`;
 const CHUTES = Object.freeze({
-  bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', cedee: () => 'la cellule pressée est tombée', coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
+  bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', encore: () => 'son cœur a encore mangé', cedee: () => 'la cellule pressée est tombée', coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
   tombe: (souche, n) => (n > 1 ? `${n} cellules à toi sont tombées` : 'une cellule à toi est tombée'), force: (souche, f, t) => `ta force ${f}, sa tenue ${t}`,
 });
 export const compteRetombe = (cause, souche, a = 0, b = 0) => `Retour à 0 : ${CHUTES[cause](souche, a, b)}`;
