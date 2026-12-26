@@ -4,6 +4,7 @@ import { joueurDePlan, PLANS } from './plans-contact.mjs';
 import { suivreEcran } from './suivre-ecran.mjs';
 import { evenements, mondeDe } from '../../src/jeu/partie.js';
 import { assiegee, coeurCompte, loinDuFlocon, vivresDuCoeur, FAIM } from '../../src/logique/traiter.js';
+import { marcheDuCoeur } from '../../src/interface/vue-ecran.js';
 import * as F from '../../src/logique/trame-format.js';
 const lire = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; }, [a, b = a] = lire('graines', '501').split('-').map(Number), coeur = process.argv.includes('--coeur');
 for (const plan of lire('plans', 'vivres').split(',')) for (let g = a; g <= b; g++) {
@@ -32,7 +33,7 @@ for (const plan of lire('plans', 'vivres').split(',')) for (let g = a; g <= b; g
     voir: v => {
       S.voir(v); if (v.tic % 100 !== 0) return; const C = v.coeurs; let n = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === 1) n++;
       const tenus = []; for (let r = 0; r < F.GI_LIGNES; r++) { const k = r * F.GI_LARGEUR; if (v.gisements[k + F.GI_NUMERO] >= 0 && (v.gisements[k + F.GI_TENU_RAYON] & 1)) tenus.push(v.gisements[k + F.GI_NUMERO]); }
-      s.push([v.tic / 10, C[F.CO_X], C[F.CO_Y], Math.round(C[F.CO_TRESOR]), C[F.CO_FAIM], n, tenus.join('')]);
+      s.push([v.tic / 10, C[F.CO_X], C[F.CO_Y], Math.round(C[F.CO_TRESOR]), C[F.CO_FAIM], n, tenus.join(''), marcheDuCoeur(v, 0) === -1 ? 1 : 0, loin !== null ? 1 : 0]);
     } });
   console.log(JSON.stringify({ faim: process.env.NOM ?? (FAIM || 'base'), plan: plan + (coeur ? '+coeur' : ''), graine: g, ...p.issue, fonte: M.travail.fontes?.[1]?.[3] ?? 0, fonteAzur: M.travail.fontes?.[2]?.[3] ?? 0, sieges, loins, loinsAzur, ev: ev1, propositions: S.propositions, s }));
 }
