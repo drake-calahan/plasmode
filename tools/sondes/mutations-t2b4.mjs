@@ -273,6 +273,11 @@ const MUTATIONS = [
   ['W46', 'la croix prend la lecture à un doigt posé', CT, 'if (lecture !== null && !lecture.doigt) lecture = null; }\n  function montrerCroix()', 'lecture = null; }\n  function montrerCroix()', ['tests/signes-clavier-204.test.mjs']],
   ['W47', 'Tab mène la croix, et la souris garde la lecture', CT, 'y: vue.epingles[b + EP_Y] }; croixLit(); }', 'y: vue.epingles[b + EP_Y] }; parCroix = true; }', ['tests/signes-clavier-204.test.mjs']],
   ['W48', 'la case P reste en petit, collée au bord', HU, 'width: max-content !important; padding: 0 calc(10px * var(--e, 1)); font-size: var(--t, 14px); white-space: nowrap; }', 'padding: 0 10px; }', listes],
+  // 208 b 3, vu au second passage : un bras coupé le dit après deux secondes
+  ['W49', 'un bras coupé attend cinq secondes sans progrès', 'src/interface/arret.js', "arrete || (S.cause === 'coupe' && tic - l.coupee >= ARRET_COUPE) ? S.cause : null", 'arrete ? S.cause : null', ['tests/causes-208.test.mjs']],
+  ['W50', 'une coupe attend d\'être la cause la plus fréquente', 'src/interface/arret.js', "cause !== null && cause !== 'coupe' && !frequente", 'cause !== null && !frequente', ['tests/causes-208.test.mjs']],
+  ['W51', 'une coupe se dit au premier tic', 'src/interface/arret.js', 'export const ARRET_COUPE = 20;', 'export const ARRET_COUPE = 0;', ['tests/causes-208.test.mjs']],
+  ['W52', 'recousu puis recoupé, le compte ne repart pas', 'src/interface/arret.js', "if (S.cause !== 'coupe') l.coupee = -1; else if (l.coupee < 0) l.coupee = tic;", "if (S.cause === 'coupe' && l.coupee < 0) l.coupee = tic;", ['tests/causes-208.test.mjs']],
   ['W33', 'la vue redescend sous une feuille ouverte', CT, 'if (camera.avantFeuille && feuille === null &&', 'if (camera.avantFeuille &&', listes],
   ['W34', '« Tes 1 S gagnés »', TG, 'if (gain === 1) return', 'if (gain === -1) return', listes],
   ['W35', 'le nom d\'une forme prend le doigt du cœur', HU, '(dessus ? SUR_COEUR : 0)', '0', listes],

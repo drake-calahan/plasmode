@@ -248,3 +248,7 @@
 {"id": "W46", "nom": "la croix prend la lecture à un doigt posé", "fichier": "src/interface/controle.js", "essais": ["tests/signes-clavier-204.test.mjs"], "tests": 5, "echecs": 1, "prise": true, "invalide": false}
 {"id": "W47", "nom": "Tab mène la croix, et la souris garde la lecture", "fichier": "src/interface/controle.js", "essais": ["tests/signes-clavier-204.test.mjs"], "tests": 5, "echecs": 1, "prise": true, "invalide": false}
 {"id": "W48", "nom": "la case P reste en petit, collée au bord", "fichier": "src/interface/hud.js", "essais": ["tests/listes-204.test.mjs"], "tests": 20, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W49", "nom": "un bras coupé attend cinq secondes sans progrès", "fichier": "src/interface/arret.js", "essais": ["tests/causes-208.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W50", "nom": "une coupe attend d'être la cause la plus fréquente", "fichier": "src/interface/arret.js", "essais": ["tests/causes-208.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W51", "nom": "une coupe se dit au premier tic", "fichier": "src/interface/arret.js", "essais": ["tests/causes-208.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W52", "nom": "recousu puis recoupé, le compte ne repart pas", "fichier": "src/interface/arret.js", "essais": ["tests/causes-208.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}
