@@ -22,7 +22,7 @@ export const POUR_GAGNER = gele({
   detour: `garde le flocon riche relié ; s'il est coupé, relie-le en ${DELAI_DETOUR}.`,
   // (décision 162 g : les façons de faire, et non la seule condition ; avant, lot S1-1b, décision 153 a : « prive Azur de flocons,
   // 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules. »)
-  contact: 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.',
+  contact: 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis.',   // (210-1) « de suite » ne vaut plus que sans flocon
   lampe: 'touche le flocon caché, puis tiens le riche après la lampe.',
   dedale: 'mène ton cœur de départ hors du dernier cercle de murs.',
   carmin: `garde ${STOCK_CARMIN} P en stock et tes 2 colonies au-dessus de ${SEUIL_COLONIE} P jusqu'à la fin de la ronde 4 sur 4.`,
@@ -89,7 +89,7 @@ const secondes = n => `${n} s`;   // (un pas de merci par seconde : contact.js, 
 export function causeContact(cause, azur, fin = null) {
   if (azur === null || !(azur.pas > 0)) return null;
   if (cause === 'plusDeCellule' || cause === 'plusDeCoeur') {
-    return azur.devore ? `Azur a pressé ton cœur ${secondes(azur.pas)} de suite, puis l'a dévoré, et ton corps avec. À la Lame, tranche ce qui le presse.` : null;
+    return azur.devore ? `Azur a pressé ton cœur ${secondes(azur.pas)}, puis l'a dévoré, et ton corps avec. À la Lame, tranche ce qui le presse.` : null;
   }
   if (cause !== 'finDatee') return null;
   if (azur.merci === 'coeurMort') return `Azur a été à ta merci, mais son cœur est mort avant ton choix. ${CHOISIS}`;
@@ -98,7 +98,8 @@ export function causeContact(cause, azur, fin = null) {
   if (azur.serie === 0) return repas(azur.flocons ?? 0);
   return tropPeu(azur);
 }
-const tropPeu = azur => `${azur.melee ? 'Azur n\'a été privée de flocons ou pressée au cœur que' : azur.siege ? 'Azur n\'a été privée de flocons que' : 'Tu as pressé le cœur d\'Azur'} ${secondes(azur.serie)} : il en faut ${azur.pas} de suite.`;
+// (décision 210-1) un compte pressé monte et redescend : il est allé jusqu'à là ; « de suite » reste au siège. Forme d'avant : « Tu as pressé le cœur d'Azur 4 s : il en faut 6 de suite. »
+const tropPeu = azur => `${azur.melee ? 'Azur, sans flocon ou le cœur pressé, n\'est montée qu\'à' : azur.siege ? 'Azur n\'a été privée de flocons que' : 'Tu as pressé le cœur d\'Azur jusqu\'à'} ${secondes(azur.serie)} : il en faut ${azur.pas}${azur.siege && !azur.melee ? ' de suite' : ''}.`;
 const CHOISIS = 'Choisis Dévorer ou Épargner tant que le temps est arrêté.';
 
 /** (Décision 194 e) À partir de quel tic « Prends-le avant elle » est un geste possible (3:00) : ton corps a eu le temps d'y aller ; et combien de pas de sa merci font un geste à refaire plus tôt. */
@@ -129,8 +130,9 @@ function gesteContact(f) {
 function manqueContact(azur, f) {
   const geste = gesteContact(f), repas = `mangeait ${azur.serie > 0 ? '' : 'encore '}sur ${flocons(f.n)}${depuisQuand(f.depuis)}.`;
   if (f.compte > 0 && f.compte === azur.serie) {
-    const reste = `depuis ${secondes(f.compte)} : il en faut ${azur.pas}.`;
-    return f.siege || f.melee ? `Au temps écoulé, Azur ${f.melee ? 'était sans flocon ou le cœur pressé' : 'n\'avait plus de flocon'} ${reste} ${f.compte >= ASSEZ ? 'Fais la même chose plus tôt.' : geste}` : `Au temps écoulé, tu pressais le cœur d'Azur ${reste} Presse-le plus tôt.`;
+    // (210-1) un compte pressé peut redescendre à cet instant : où il en était, non depuis quand ; forme d'avant : « tu pressais le cœur d'Azur depuis 4 s »
+    const reste = `${secondes(f.compte)} : il en faut ${azur.pas}.`;
+    return `Au temps écoulé, ${f.siege ? 'Azur n\'avait plus de flocon depuis' : 'le compte de son cœur était à'} ${reste} ${!f.siege && !f.melee ? 'Presse-le plus tôt.' : f.compte >= ASSEZ ? 'Fais la même chose plus tôt.' : geste}`;
   }
   if (azur.serie > 0) return `${tropPeu(azur)}${f.n > 0 ? ` À la fin, elle ${repas}` : ''} ${geste}`;
   return f.n > 0 ? `Azur ${repas} ${geste}` : `Au temps écoulé, Azur venait de perdre son dernier flocon : elle doit en manquer ${secondes(azur.pas)} de suite. ${geste}`;
@@ -143,7 +145,7 @@ function manqueContact(azur, f) {
  */
 function butContact(cause, azur, fin) {
   if (azur === null || !(azur.pas > 0)) return null;
-  const but = `Pour gagner : mets Azur à ta merci, ${secondes(azur.pas)} de suite sans flocon ou le cœur pressé.`;
+  const but = `Pour gagner : mets Azur à ta merci, ${secondes(azur.pas)} de suite sans flocon, ou le cœur pressé ${secondes(azur.pas)}.`;
   if (cause === 'plusDeCellule' || cause === 'plusDeCoeur') return azur.devore === true ? but : null;
   if (cause !== 'finDatee') return null;
   if (azur.merci !== null) return '';

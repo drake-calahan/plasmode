@@ -4,7 +4,7 @@
 // Le quatrième joueur neuf (docs/v2/s1/neuf-s1-1-d.md) a vu « encore 235 S » devenir « encore 835 S » sans un mot, sous une barre vide :
 // rien ne disait qu'attendre venait d'échouer. La page retient, d'une trame à l'autre, le plus haut des vivres de son cœur et ses
 // flocons ; le panneau se calcule de ce suivi et de la trame, à chaque image, et ne retient rien lui-même.
-import { VI_RESTE, VI_FLOCONS, VI_COEUR, VI_FAIM, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE } from './lecteur-trame.js';
+import { VI_RESTE, VI_FLOCONS, VI_COEUR, VI_FAIM, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, VO_REDESCEND } from './lecteur-trame.js';
 import { FLOCON_DE_PLUS, FLOCON_RETROUVE, SUCRE_DE_PLUS, conditionBreve } from './textes/acte1.js';
 import { memoire } from './garde.js';
 
@@ -44,7 +44,7 @@ export const vientDeTrouver = (s, tic) => s.depuis >= 0 && tic - s.depuis < DURE
 
 /**
  * La barre, en millièmes, sans état : vide quand ses vivres `reste` sont au plus haut vu (`haut`), à 80 % quand il n'en reste rien ; le
- * dernier cinquième compte les pas de suite (`compte` sur `pas`), par le siège ou en pressant son cœur, comme la ligne au-dessus (160 g).
+ * dernier cinquième compte les pas de sa merci (`compte` sur `pas`), par le siège ou en pressant son cœur, comme la ligne au-dessus (160 g).
  */
 export function barreVivres(haut, reste, compte, pas) {
   if (compte > 0 && pas > 0) return PART_VIVRES + Math.round((1000 - PART_VIVRES) * Math.min(1, compte / pas)) | 0;
@@ -65,7 +65,7 @@ export function vivresAuPanneau(vue, s, p) {
   if (s.hausse >= 0 && vue.tic - s.hausse < DUREE_DE_PLUS && M[VI_RESTE] > s.base) { p.condition = SUCRE_DE_PLUS(M[VI_RESTE] | 0); p.hausse = true; }
 }
 
-const BREVE = memoire((compte, pas, etat, mange) => conditionBreve(compte, pas, (etat & 1) !== 0, mange, (etat & 2) !== 0));
+const BREVE = memoire((compte, pas, etat, mange) => conditionBreve(compte, pas, (etat & 1) !== 0, mange, (etat & 2) !== 0, (etat & 4) !== 0));
 /**
  * (S1-2c2, décision 164 h) La barre du portrait n'a pas la place du panneau : elle en porte la condition vivante, en bref, et la jauge.
  * `p` : le panneau après vivresAuPanneau ; écrit et rend `o` ({ texte, progres, alerte }), ou null sans les vivres (le texte fixe reste).
@@ -76,7 +76,7 @@ export function vifAuPortrait(vue, p, o, pression = null) {
   const M = vue.vivres, V = vue.voies;
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return null;
   o.alerte = p.alerte === true; o.progres = p.progres;
-  o.texte = o.alerte || p.hausse === true ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (M[VI_FAIM] === 1 ? 2 : 0), M[VI_RESTE] | 0);
+  o.texte = o.alerte || p.hausse === true ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (M[VI_FAIM] === 1 ? 2 : 0) | ((V[VO_SIEGE] & VO_REDESCEND) !== 0 ? 4 : 0), M[VI_RESTE] | 0);
   if (pression !== null && pression.texte !== '' && (pression.chute || pression.compte === 0)) { o.texte = pression.texte; o.alerte = pression.chute; }
   return o;
 }
