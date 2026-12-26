@@ -2,11 +2,13 @@
 // parties, 106 annonces tombées, 3 par un ordre du joueur (tools/sondes/parees-203.mjs). Une Morsure du joueur qui a tué sa cible disparaissait sans un mot (défaut 8 du joueur neuf).
 // Tout vient de la trame ; ce module retient ce qui dure plus d'une trame, ressenti.js le lit et le pose à la place de l'annonce ou de l'épingle.
 import {
-  JOUEUR, PROPRIO_MUR, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, CJ_COUPES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPE_MORSURE, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES,
+  JOUEUR, PROPRIO_MUR, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, CJ_COUPES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPE_MORSURE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES,
 } from './lecteur-trame.js';
 
 /** La règle : un bout de coupe porte à deux cellules d'une rivale, ou dans son territoire (rivales/rivale.js, acceptable). */
 const PORTEE = 2;
+/** Une coupe va de l'endroit annoncé à un autre bout que la trame ne porte pas, à 5,42 cellules au plus (rivales/rivale.js, pontsVus) ; un cœur du joueur à 1,5 cellule d'elle l'arrête. */
+const BOUT = 5.5, BUTOIR = 7;
 /** Le territoire suit la coupe une trame plus tard : au-delà, ce n'est plus elle qui a éloigné Azur. */
 const SUITE_COUPE = 2;
 /** L'étape des contacts, où une cellule cède (tic ≡ 1 mod 10) ; la fin d'un pouls, où une Morsure sans cible rend son Appel (tic ≡ 59 mod 60). */
@@ -27,9 +29,22 @@ function portee(vue, org, i) {
   return cachee ? -1 : 0;
 }
 
+/** Un cœur du joueur a pu arrêter cette coupe : il est à portée, et elle peut encore tenir l'autre bout. La règle la dit tombée aussi : l'écran ne sait plus pourquoi. */
+function butee(vue, org, i) {
+  const { W, H, proprio, revele, territoire, coeurs } = vue, x = i % W, y = (i - x) / W; let pres = false;
+  for (let b = 0; b < CO_LIGNES * CO_LARGEUR; b += CO_LARGEUR) if (coeurs[b + CO_X] >= 0 && (coeurs[b + CO_X] - x) ** 2 + (coeurs[b + CO_Y] - y) ** 2 <= BUTOIR * BUTOIR) pres = true;
+  if (!pres) return false;
+  const r = BOUT + PORTEE, R = Math.ceil(r);
+  for (let v = Math.max(0, y - R); v <= Math.min(H - 1, y + R); v++) for (let u = Math.max(0, x - R); u <= Math.min(W - 1, x + R); u++) {
+    const j = v * W + u, d = (u - x) * (u - x) + (v - y) * (v - y);
+    if (d <= r * r && (proprio[j] === org || (revele[j] !== 1 && proprio[j] !== PROPRIO_MUR)) || d <= BOUT * BOUT && territoire !== undefined && territoire[j] === org) return true;
+  }
+  return false;
+}
+
 /**
  * Le suivi d'une partie. `trame(vue)` d'abord, à chaque trame neuve ; puis `tombee(vue, org, genre, i)`, pourquoi l'annonce de la cellule i est tombée : 'paree' (la Lame du joueur a tué,
- * pendant l'annonce, les dernières cellules d'elle à portée), 'loin' (elle n'y est plus, sans lui), '' (l'écran ne le voit pas) ; et `finies`, les Morsures du joueur dont la cible n'est plus
+ * pendant l'annonce, les dernières cellules d'elle à portée), 'loin' (elle n'y est plus, sans lui), '' (l'écran ne le voit pas, ou un cœur du joueur a pu l'arrêter) ; et `finies`, les Morsures du joueur dont la cible n'est plus
  * là et dont l'épingle vient de partir : `{ x, y, prise, n }`, `prise` : elle a cédé au pas de contact, une cellule du joueur contre elle ; `n` : combien,
  * au même endroit.
  */
@@ -89,7 +104,7 @@ export function creerIssues() {
     },
     tombee(vue, org, genre, i) {
       const a = annonces.find(a => a.org === org && a.i === i && a.genre === genre);
-      return a !== undefined && a.paree ? 'paree' : portee(vue, org, i) === 0 ? 'loin' : '';
+      return butee(vue, org, i) ? '' : a !== undefined && a.paree ? 'paree' : portee(vue, org, i) === 0 ? 'loin' : '';
     },
     finies,
   };
