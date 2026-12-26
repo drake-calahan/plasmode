@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const CP = 'src/logique/chemin-poussee.js', PO = 'src/logique/poussee.js', RG = 'src/logique/regles.js', RV = 'src/logique/rivales/rivale.js', CO = 'src/logique/coeur.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js';
 const OF = 'src/interface/offre.js', TO = 'src/interface/trace-ordres.js', TE = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', CT = 'src/interface/controle.js', PR = 'src/interface/propositions.js', CA = 'src/interface/carnet.js';
-const VO = 'src/interface/automates/vue-observee.js', PC = 'src/interface/automates/politique-contact.js', LC = 'src/logique/lieux/contact.json', LD = 'src/logique/lieux/dedale.json', AR = 'src/interface/arret.js';
+const VO = 'src/interface/automates/vue-observee.js', PC = 'src/interface/automates/politique-contact.js', LC = 'src/logique/lieux/contact.json', LD = 'src/logique/lieux/dedale.json', AR = 'src/interface/arret.js', TM = 'src/interface/textes/ordres.js';
 const chemin = ['tests/poussee-chemin.test.mjs'], ecran = ['tests/poussee-ecran.test.mjs'], coeur = ['tests/coeur-ordre-191.test.mjs'], scriptes = ['tests/scriptes.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -51,6 +51,7 @@ const MUTATIONS = [
   ['E13', 'le refus ne compte pas le temps de la plaie', TE, 'fin: quoi?.detail ?? 0', 'fin: 0', ecran],
   ['E14', 'le refus ne dit pas quoi faire', TE, 'quoi?.souche ?? 0)}. ${remede}`;', 'quoi?.souche ?? 0)}.`;', ecran],
   ['E15', 'le refus de l\'aperçu perd son détail', CT, 'A[AA_CODE] === COMMANDES.pousser ? v.cheminsPoussee[PP_APERCU * PP_LARGEUR + PP_DETAIL] : 0', '0', ecran],
+  ['E16', 'la bande de l\'aperçu couvre l\'épingle', CT, "if (commande.type === 'pousser' && feuille !== null && !estPortrait(camera)) garderAuDessus(", 'if (false) garderAuDessus(', ecran],
   // C : le cœur ne marche que sur ordre (191 a)
   ['C1', 'à Premier contact, il part de lui-même', LC, '"coeurFixe": 1', '"coeurFixe": 0', coeur],
   ['C2', 'au Dédale, il part de lui-même', LD, '"coeurFixe": 1', '"coeurFixe": 0', coeur],
@@ -67,6 +68,7 @@ const MUTATIONS = [
   ['C13', 'la leçon du Dédale attend un pas qui ne vient plus', CA, "evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR)", "evenement(E.coeurDeplace, (a1, a2, a3) => a3 === JOUEUR)", coeur],
   ['C14', 'l\'automate de l\'écran croit son cœur toujours en route', VO, 'o.coeur.cible?.x ?? -1', 'o.coeur.cible?.x ?? 0', coeur],
   ['C15', 'le Scripté renvoie un cœur déjà sur son flocon', PC, 'if (pas <= LOIN_DU_FLOCON) return;', '', scriptes],
+  ['C16', 'la proposition promet gratuit tout le chemin', TM, "rapproche-le du flocon, gratuit tant qu\\'il a faim'", "rapproche-le du flocon, c\\'est gratuit'", coeur],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

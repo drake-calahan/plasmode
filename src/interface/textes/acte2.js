@@ -285,7 +285,7 @@ export const LIGNES_ACTE_II = gele([
   ligne('dedale.debut', 'conseil', 'Seul ton cœur de départ compte : mène-le hors du dernier cercle de murs. Touche-le, puis [Déplacer le cœur].'),
   // (décision 191 a) il ne marche plus seul ; avant : « Ton cœur affamé avance seul, d'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur]. »
   // (décision 164 d) « a faim » seulement quand il a faim (163 k ; `faim`, lue dans la trame)
-  ligne('dedale.faim', 'conseil', g => `${g.faim === 0 ? 'Peu de sucre arrive à ton cœur' : 'Ton cœur a faim'}. Il ne bouge que si tu le mènes : [Déplacer le cœur], c'est gratuit.`),
+  ligne('dedale.faim', 'conseil', g => `${g.faim === 0 ? 'Peu de sucre arrive à ton cœur' : 'Ton cœur a faim'}. Il ne bouge que si tu le mènes : [Déplacer le cœur], gratuit tant qu'il ${g.faim === 0 ? 'en manque' : 'a faim'}.`),
   ligne('dedale.marche', 'aparte', 'Son cœur se met en route. Il suit ses propres fils.'),
   ligne('dedale.culDeSac.aparte', 'aparte', "Le couloir s'arrête sur le grain. Il ne mène nulle part."),
   ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter].'),

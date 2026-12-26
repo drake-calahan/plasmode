@@ -59,7 +59,7 @@ export const BULLES = Object.freeze({
  
   envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),
   // (S1-2c3) Relier, puis le déplacement du cœur
-  premierBras: 'Premier bras', relierRien: 'Rien à relier ici', coeurIci: 'Ton cœur ici', coeurConseil: 'Ton cœur ici · gratuit', coeurRien: I('Ton cœur ne va pas ici'),
+  premierBras: 'Premier bras', relierRien: 'Rien à relier ici', coeurIci: 'Ton cœur ici', coeurConseil: 'Ton cœur ici · gratuit au départ', coeurRien: I('Ton cœur ne va pas ici'),
 });
 const A_LA_PLACE = Object.freeze({ dabord: 'touche une épingle ou un flocon', tenir: 'touche ton corps ou un flocon tenu', relier: 'touche un de tes bras', coeur: 'touche une cellule éclairée' });
 /** (166 b) La bulle d'un ordre armé qui ne sert jamais une rivale : c'est elle, et ce que l'ordre prend ; en une ligne. `souche` : la sienne. */
@@ -76,12 +76,12 @@ export function texteJalon(rang, cause) {
 }
 /** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
 export const TEXTES_PROPOSITIONS = Object.freeze({
-  mordre: I('Ton corps la touche : mords maintenant'), relier: I('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit'),   // (décision 191 a ; avant, sans « c'est gratuit »)
+  mordre: I('Ton corps la touche : mords maintenant'), relier: I('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu\'il a faim'),   // (décision 191 a ; avant, sans « gratuit tant qu'il a faim »)
  
   tenir: I('Ce bras s\'amincit : tiens-le'), route: I('La roche allonge le chemin : trace-le toi-même'), dabord: I('Tes bras se partagent : dis lequel passe d\'abord'),
 });
 /** (Réunion de T2a) La proposition du Cœur quand son Trésor n'est pas vide : ce que dit son étiquette (décision 181 a), et non « a faim ». */
-export const COEUR_PEU_DE_SUCRE = I('Peu de sucre arrive ici : rapproche ton cœur du flocon, c\'est gratuit');
+export const COEUR_PEU_DE_SUCRE = I('Peu de sucre arrive ici : rapproche ton cœur du flocon, gratuit tant qu\'il en manque');
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
 export const bulleRelier = n => I(`Relier · ${cellules(n)}`);

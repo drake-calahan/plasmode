@@ -37,7 +37,7 @@ test('186 et 181 (a) : la proposition de rapprocher le cœur ne dit « a faim »
   const BRAS = Array.from({ length: 25 }, (_, k) => [52 + k, 52]), flocon = { numero: 4, x: 76, y: 52, reste: 200, resteInitial: 481 };
   const lire = (tresor, tic = 300) => vue({ corps: BRAS, etrangers: [], gisements: [flocon], coeurs: [{ x: 52, y: 52, faim: 4, tresor: [tresor, 0, 0], plafond: [60, 0, 0] }], tic });
   const surplus = lire(0).bilan[0]; assert.ok(surplus < 0.5, 'le corps de la scène ne gagne rien');
-  for (const [tresor, dit] of [[0, "Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu'il a faim"], [0.4, "Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu'il a faim"], [30, "Peu de sucre arrive ici : rapproche ton cœur du flocon, gratuit tant qu'il a faim"]]) {
+  for (const [tresor, dit] of [[0, "Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu'il a faim"], [0.4, "Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu'il a faim"], [30, "Peu de sucre arrive ici : rapproche ton cœur du flocon, gratuit tant qu'il en manque"]]) {
     const v = lire(tresor), p = proposer(v, {}, { notions: ['deplacerCoeur'] }); assert.equal(p?.id, 'coeur'); assert.equal(net(p.texte), dit); assert.equal(/a faim/.test(p.texte), aFaim(tresor, surplus));
     const m = relever(net(p.texte)); assert.deepEqual(m, [], decrireManques(p.texte, m));
     const P = creerPropositions({ notions: ['deplacerCoeur'] }); for (let k = 0; k < 40; k++) P.trame(lire(tresor, 300 + 5 * k), k / 2, { etat: {} }); assert.equal(net(P.proposition()?.texte), dit, 'à l\'écran');

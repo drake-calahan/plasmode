@@ -121,6 +121,8 @@ export const DOUBLE_TOUCHER = 400, JEU_DOUBLE = 12;
 export const HAUTEUR_FEUILLE = 200;
 /** (J2, § 5.7) En portrait, la loupe grossit × 3 (8 px par cellule au palier × 1) et la feuille du bas tient 344 px. */
 export const LOUPE_FACTEUR_PORTRAIT = 3, HAUTEUR_FEUILLE_PORTRAIT = 344;
+// la bande de l'aperçu au paysage, trois lignes et ses jeux (zoneFantome de hud.js), en px
+const HAUTEUR_BANDE = 80;
 /** Le grossissement de la loupe de sélection pour cette caméra : × 3 au J2 en portrait, × 2 sinon. */
 export const facteurLoupe = (camera, j2) => (j2 && estPortrait(camera) ? LOUPE_FACTEUR_PORTRAIT : LOUPE_FACTEUR);
 /** La vitesse de la vue aux flèches, ZQSD ou WASD, en pixels par seconde. */
@@ -624,7 +626,10 @@ export function creerControle({
   // (J2) le fantôme en attente est annulé : la commande n'est pas soumise ; sa feuille se ferme avec lui
   function annuler() { fantome = null; feuille = null; annulerFantome(); }
   // (J2) le premier toucher d'un acte à fantôme : la pause, la commande en attente de [Confirmer] ; `ici` : l'Appel de son [Appel ici] (172 b, 1)
-  function lancer(commande, ici = null) { oublierRefus(); fantome = commande; appelOffert = ici === null ? null : { acte: commande, cible: ici }; lancerFantome(commande); }
+  function lancer(commande, ici = null) { oublierRefus(); fantome = commande; appelOffert = ici === null ? null : { acte: commande, cible: ici }; lancerFantome(commande);
+    // (182 c) au paysage, la bande de l'aperçu se pose sur la feuille : la vue monte d'autant, sinon elle couvre l'épingle et le bout du chemin
+    if (commande.type === 'pousser' && feuille !== null && !estPortrait(camera)) garderAuDessus(camera, feuille.x + 0.5, feuille.y + 0.5, hFeuille() + HAUTEUR_BANDE);
+  }
   const offertIci = () => (fantome !== null && appelOffert !== null && appelOffert.acte === fantome ? appelOffert.cible : null);
 
   function ouvrirFeuille(c, puces) {

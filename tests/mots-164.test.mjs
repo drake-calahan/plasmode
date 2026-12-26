@@ -62,10 +62,10 @@ function pasSeul({ tresor, surplus }) {
 // (refondu, lot T2b-1a, décision 191 a : au Dédale non plus il n'avance plus seul. Forme d'avant : « Ton cœur affamé avance seul, d'un pas par pouls : trop lent
 // pour sortir à temps. Mène-le : [Déplacer le cœur]. », sans « affamé » quand il n'avait pas faim ; la règle du mot « a faim » est la même)
 test('164 (d) : « Ton cœur a faim », au Dédale, ne se dit que d\'un cœur qui a faim', () => {
-  const suite = ' Il ne bouge que si tu le mènes : [Déplacer le cœur], gratuit tant qu\'il a faim.';
-  assert.equal(pasSeul({ tresor: 0, surplus: -4 }), `Ton cœur a faim.${suite}`);
-  for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), `Peu de sucre arrive à ton cœur.${suite}`, JSON.stringify(o));
-  conforme(`Peu de sucre arrive à ton cœur.${suite}`);
+  const suite = quoi => ` Il ne bouge que si tu le mènes : [Déplacer le cœur], gratuit tant qu'il ${quoi}.`, peu = `Peu de sucre arrive à ton cœur.${suite('en manque')}`;
+  assert.equal(pasSeul({ tresor: 0, surplus: -4 }), `Ton cœur a faim.${suite('a faim')}`);
+  for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), peu, JSON.stringify(o));
+  conforme(peu);
 });
 
 test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « Pourquoi » n\'est plus vide', () => {
