@@ -136,4 +136,5 @@ Sur la tête réunie, les mêmes 21 parties : 185 chutes sur 185 ont leur cause,
 
 - Essais : `tests/gain-198.test.mjs`, cinq, vus échouer (f7d3e246). Changés, forme d'avant et décision citées : `gain-194` (la feuille, la suite d'une cause sans conseil), `hud` (B2), `lexique`, `coups-194` et `comptes-194` (les numéros).
 - `juger-194.mjs` compte maintenant `sousCause`, `sousDites` et `contraires`, et juge l'état que dit la feuille, pas seulement celui du panneau.
-- Mutations : quatorze de plus (R), H10 refaite, toutes prises : **290 sur 290**. R12 survivait d'abord, l'essai (e) a été complété. Rejouées pour la réunion : A13, C5, L1 et L2 de `mutations-t2b3b`, G2 de `mutations-s2e`, prises.
+- Mutations : quatorze de plus (R), H10 refaite, toutes prises : **290 sur 290**. R12 survivait d'abord, l'essai (e) a été complété. Rejouées pour la réunion : A13, C5, L1 et L2 de `mutations-t2b3b`, G2 de `mutations-s2e`, prises ; U4 de `mutations-i4c`, dont ma ligne de `hud.js` avait pris le motif (deux essais rouges à la CI de 023bb3f3), refaite et prise.
+  Au banc distant, les deux lots entiers sur la tête réunie : **290 sur 290 et 122 sur 122**.

@@ -28,7 +28,7 @@ const MUTATIONS = [
   ['U3', 'la liste des décisions d\'U1 en colonne (la règle de rangée ôtée)', 'src/interface/hud.js',
     'section.decision > div { flex-direction: row; align-items: stretch; }', 'section.decision > div { }', U1],
   ['U4', 'sous data-u1, un Pourquoi vide montré', 'src/interface/hud.js',
-    'montrer(pourquoi, f.u1 !== true || f.pourquoi.length > 0);', 'montrer(pourquoi, true);', U1],
+    'montrer(pourquoi, (f.u1 !== true && f.genre !== \'bilan\') || f.pourquoi.length > 0);', 'montrer(pourquoi, true);', U1],   // (198 b : la feuille du bilan s'y ajoute ; avant, « f.u1 !== true || f.pourquoi.length > 0 »)
   // (data-grille gardé sous data-u1 n'est pas ici : la règle d'U1 vient après celles de la grille dans STYLE et l'emporte,
   // la mutation ne change rien à l'écran ; vue survivre, 0 échec sur 7, au rapport du lot)
   ['F1', 'le Front commun posé d\'une hauteur d\'étiquette sans l\'échelle', 'src/interface/lentilles.js',
