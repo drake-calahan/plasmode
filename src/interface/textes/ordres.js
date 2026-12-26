@@ -79,9 +79,9 @@ export function texteJalon(rang, cause) {
 }
 /** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
 export const TEXTES_PROPOSITIONS = Object.freeze({
-  mordre: I('Ton corps la touche : mords maintenant'), relier: I('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit'),   // (décisions 191 a et 197 a ; avant, sans « c'est gratuit »)
+  mordre: I('Ton corps la touche : mords maintenant'), relier: prix('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit'),   // (décisions 191 a et 197 a ; avant, sans « c'est gratuit »)
  
-  route: I('La Route est un Appel qui passe par où tu veux'), dabord: I('Tes bras se partagent : dis lequel passe d\'abord'),
+  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
 });
 /** (Réunion de T2a) La proposition du Cœur quand son Trésor n'est pas vide : ce que dit son étiquette (décision 181 a), et non « a faim ». */
 export const COEUR_PEU_DE_SUCRE = I('Peu de sucre arrive ici : rapproche ton cœur du flocon, c\'est gratuit');
