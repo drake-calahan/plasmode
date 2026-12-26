@@ -65,6 +65,13 @@ test('163 c et 206 : toucher le signe ouvre la feuille de l\'épingle d\'Azur, s
   for (const genre of ['souris', 'doigt']) { const signes = creerSignes(), b = doigt(vue([COUPE(360, 62, 60)]), { genre, page: { signes } }), [o] = signes.pose, r = b.toucher([o.x, o.y]);
     assert.equal(r.etat.feuille?.genre, 'epingleRivale', genre); assert.deepEqual([r.etat.feuille.x, r.etat.feuille.y], [62, 60]); assert.deepEqual(r.soumis, []); }
 });
+test('204 c : un panneau qui grandit sur la coupe la fait partir à l\'image même, le jeu en pause compris (vu à L05, en 823 × 707 : sa phrase passait sous l\'Économie)', () => {
+  const zero = () => ({ x: 0, y: 0, l: 0, h: 0 });
+  for (const [l, h] of TAILLES) {
+    const signes = creerSignes(), [a] = signe(pageDe(vue([COUPE(360)]), { l, h, signes }), 'coupeAzur'), P = { x: a.x - 20, y: a.y - 200, l: 400, h: 205 }, vraies = { objectif: zero(), menace: zero(), economie: P };
+    const [b] = signe(pageDe(vue([COUPE(360)]), { l, h, signes, vraies }), 'coupeAzur'); assert.ok(b, `${l}`); assert.ok(b.x + b.l / 2 <= P.x || b.y - b.h / 2 >= P.y + P.h || b.y + b.h / 2 <= P.y, `${l} : ${b.x}, ${b.y} sous le panneau`);
+  }
+});
 test('206 f : pendant tout son compte, la coupe ne bouge pas', () => {
   const signes = creerSignes(); let P = null;
   for (let t = 300; t < 360; t += 2) { pageDe(vue([COUPE(360, 66, 53)], t), { signes }); const [o] = signes.pose; P ??= [o.x, o.y]; assert.deepEqual([o.x, o.y], P, `tic ${t}`); }
