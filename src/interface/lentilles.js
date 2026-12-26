@@ -578,9 +578,9 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   for (let a = 0; a < emergences.length; a++) ajouterContour(t, vue, camera, contours, emergences[a].numero, emergences[a].t, false, true);
   tronquer(contours, t.nContours);
   let ruban = null;
-  if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; ruban.valide = !!e.ruban.valide && !(e.visee && e.visee.refus); ruban.texte = MOTS_RUBAN[e.ruban.genre] ?? ETIQUETTES.appel;
-    // (205 c) un Appel qui irait droit : le ruban suit son passage, du bras qui servira à la cible ; `n` points, 0 : de la cellule attrapée au doigt
-    const l = ruban.valide && e.visee ? e.visee.trait ?? null : null;
+  if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; const doute = e.visee?.limite === true; ruban.valide = !!e.ruban.valide && !(e.visee && e.visee.refus) && !doute; ruban.texte = MOTS_RUBAN[e.ruban.genre] ?? ETIQUETTES.appel;
+    // (205 c) un Appel qui irait droit : le ruban suit son passage, du bras qui servira à la cible ; `n` points, 0 : de la cellule attrapée au doigt. À la limite de la portée aussi, mais gris et en tirets
+    const l = (ruban.valide || doute) && e.visee ? e.visee.trait ?? null : null;
     ruban.n = l === null ? 0 : l.length / 2;
     for (let k = 0; k < ruban.n; k++) { centreDans(camera, l[2 * k], l[2 * k + 1], p); ruban.xs[k] = p.x; ruban.ys[k] = p.y; }
   }

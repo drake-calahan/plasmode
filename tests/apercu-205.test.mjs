@@ -215,6 +215,11 @@ test('205 (c) : trop loin — la pose serait refusée, aucun passage ne se trace
   // le détour autour d'une autre ne compte pas : la règle ne juge la portée que par les murs
   const d = scene(segment(4, 34, 10, 34), { autres: segment(40, 4, 40, 64) }); assert.ok(d.comparer(62, 34).length > 4);
   { const m = PASSAGE.apercuAppel(d.voir(), 73, 34, S); assert.ok(m < -4, `${m} : à 63 cases par les murs, la limite, le passage la contourne toujours`); }
+  // près de la cible, une cellule d'où ne part aucun Appel : d'un bras qui se rétracte, la règle la compte dans la portée ; d'un morceau délié, non. La trame ne dit pas lequel des deux : la limite
+  for (const [bras, permis] of [['rendue', true], ['tDelie', false]]) {
+    const e = scene([...segment(4, 34, 10, 34), [50, 34]]), m = e.monde; m.tDelie[i([50, 34])] = -1; m[bras][i([50, 34])] = 5; const S = new Int32Array(2 * F.PS_SOMMETS);
+    assert.equal(INTENTION.aPortee(m, e.org, 80, 34), permis, bras); assert.equal(PASSAGE.apercuAppel(e.voir(), 80, 34, S), -4, bras); assert.deepEqual([...S].slice(0, 4), [10, 34, 80, 34]);
+  }
   const b = banc({ appelDroit: true, monde: { corps: segment(10, 45, 14, 45), coeurs: [{ x: 12, y: 45, tresor: [30, 0, 0], plafond: [60, 0, 0] }], etrangers: [] } }), LOIN = [90, 45];
   tirer(b, [14, 45], LOIN); assert.equal(vise(b), null); assert.deepEqual([b.etat().visee.refus, b.etat().visee.mot], [true, 'Trop loin']);
   const r = peindre(b).ruban; assert.deepEqual([r.n, r.valide, r.texte], [0, false, 'Trop loin']);

@@ -1131,7 +1131,7 @@ export function creerControle({
     return passage;
   }
   // (205 c) Le trait de l'Appel visé à la cellule `c`, par son passage (passage-appel.js), ou null : refait à un nouveau tic ou à une autre cellule, et la même liste tant qu'il ne change pas
-  let trait = null, loin = false, vMot = null, vRefus = false, tCellule = -1, tTic = -1;   // `loin` : la pose serait refusée, trop loin
+  let trait = null, loin = false, limite = false, vMot = null, vRefus = false, tCellule = -1, tTic = -1;   // `loin` : la pose serait refusée, trop loin ; `limite` : elle peut l'être
   let boiteLue = false;   // la boîte du corps, une fois par trame
   const boite = new Int32Array(4), passageVu = new Int32Array(2 * PS_SOMMETS), passageDit = new Int32Array(2 * PS_SOMMETS);
   function traitVers(c) {
@@ -1142,15 +1142,16 @@ export function creerControle({
     const n = apercuAppel(vue, c.x, c.y, passageVu, boite);
     let change = i !== tCellule;
     for (let k = 0; k < passageVu.length; k++) if (passageVu[k] !== passageDit[k]) { change = true; passageDit[k] = passageVu[k]; }
-    if (change) { const l = traitDePassage(passageVu, n); trait = l.length > 0 ? l : null; loin = n === 0; }
+    if (change) { const l = traitDePassage(passageVu, n); trait = l.length > 0 ? l : null; }
+    loin = n === 0; limite = n < 0;   // (la portée compte aussi le corps d'où ne part aucun Appel : elle change sans que le passage bouge)
     tCellule = i; tTic = vue.tic;
     return trait;
   }
-  // ce trait dans la visée `v`, ou « Trop loin » à la place de sa promesse
+  // ce trait dans la visée `v`, ou « Trop loin », ou « À la limite de ta portée », à la place de sa promesse
   function direTrait(v) {
-    const t = traitVers(v.appel), refus = vRefus || (droit && loin);
-    if (t === v.trait && refus === v.refus) return;
-    v.trait = t; v.refus = refus; v.mot = droit && loin ? BULLES.tropLoin : vMot; version++;
+    const t = traitVers(v.appel), refus = vRefus || (droit && loin), doute = !refus && droit && limite;
+    if (t === v.trait && refus === v.refus && doute === v.limite) return;
+    v.trait = t; v.refus = refus; v.limite = doute; v.mot = droit && loin ? BULLES.tropLoin : doute ? BULLES.limite : vMot; version++;
   }
   // la cellule où l'Appel de la réponse `r` se poserait au point (sx, sy), ou null : au glisser, celle du relâcher (`relacher`) ; à la croix, pas sur un flocon déjà appelé (sa feuille s'ouvre)
   function appelVise(nom, r, sx, sy) {
@@ -1172,7 +1173,7 @@ export function creerControle({
     // (161 d, 172 b, 1) le doigt est immobile, mais la trame ou la vue ont changé : le ruban dit ce que le relâcher donnerait maintenant
     if (j2 && ruban !== null && ruban.genre !== undefined && ruban.genre !== 'lame' && pioche === null && (vue.tic !== rTic || camera.cx !== rcx || camera.cy !== rcy || camera.echelle !== rEchelle)) { majRuban(ruban.x0, ruban.y0, ruban.x, ruban.y); version++; }
     // (T2b-1b, 4) la feuille d'une croix montre le passage de son [Relier], comme le second toucher de l'ordre armé
-    if (feuille?.genre === 'rupture' && fantome === null) { const c = feuille.couture; vOrdre = null; if (visee === null || visee.chemin !== c.chemin) { const r = reponseCouture(c); visee = { nom: 'relier', mot: r.mot, x: r.x, y: r.y, refus: false, disque: 0, chemin: r.chemin, envoi: false, depart: [c.a], appel: null, trait: null }; version++; } return; }
+    if (feuille?.genre === 'rupture' && fantome === null) { const c = feuille.couture; vOrdre = null; if (visee === null || visee.chemin !== c.chemin) { const r = reponseCouture(c); visee = { nom: 'relier', mot: r.mot, x: r.x, y: r.y, refus: false, disque: 0, chemin: r.chemin, envoi: false, depart: [c.a], appel: null, trait: null, limite: false }; version++; } return; }
     const nom = ordreVise();
     if (nom === null) { vOrdre = null; if (visee !== null) { visee = null; version++; } return; }
     const x = parCroix ? croix.x : pointe.x, y = parCroix ? croix.y : pointe.y, tic = Math.floor(vue.tic / 10), g = parCroix ? 'croix' : genre, premiere = premiereAnnoncee();
@@ -1192,7 +1193,7 @@ export function creerControle({
     };
     const r = parCroix ? aLaCroix(lire) : lire(x, y);
     const cible = r.mot === null || !droit ? null : appelVise(nom, r, x, y);
-    const neuve = r.mot === null ? null : { nom, mot: r.mot, x: r.x, y: r.y, refus: r.refus !== null, disque: r.disque, chemin: r.chemin, envoi: r.envoi, depart: versCorps === null ? null : versCorps.depart, appel: cible, trait: null };
+    const neuve = r.mot === null ? null : { nom, mot: r.mot, x: r.x, y: r.y, refus: r.refus !== null, disque: r.disque, chemin: r.chemin, envoi: r.envoi, depart: versCorps === null ? null : versCorps.depart, appel: cible, trait: null, limite: false };
     if (neuve !== null && cible !== null) { vMot = r.mot; vRefus = neuve.refus; direTrait(neuve); }
     if (neuve !== null || visee !== null) { visee = neuve; version++; }
   }
