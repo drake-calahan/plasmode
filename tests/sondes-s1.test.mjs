@@ -791,3 +791,18 @@ test('163-3 : fumée de journaux-163.mjs — l\'automate à l\'écran joue 900 t
   assert.deepEqual([b.ordres, b.journal, b.empreinte], [a.ordres, a.journal, a.empreinte]);
   assert.equal(lancer('journaux-163.mjs', '--lieux', 'contact').code, 2);
 });
+
+test('T2b-1b, 2 (décision 192 c) : pourquoi la Route de La lampe perd, relu sur 20 graines — par F2, à l\'est, le corps s\'étire et se coupe ; par le garde-manger, droit devant, ou une fois la lampe éteinte, elle gagne toujours', () => {
+  const L = readFileSync(new URL('../docs/v2/s1/releves/t2b1b-lampe.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)), de = o => L.filter(l => l.option === o);
+  const gagne = o => { assert.equal(new Set(de(o).map(l => l.graine)).size, 20, o); return de(o).filter(l => l.issue === 'gagne').length; };
+  assert.deepEqual(['sans', 'est', 'tour', 'libre', 'attend', 'ouest', 'fil'].map(o => [o, gagne(o)]), [['sans', 20], ['est', 16], ['tour', 15], ['libre', 18], ['attend', 20], ['ouest', 20], ['fil', 20]]);
+  // chaque défaite a un bras coupé qui s'est fait un second cœur ; où la Route gagne toujours, aucun
+  assert.ok(L.filter(l => l.issue !== 'gagne').every(l => l.but.coupe !== null)); assert.ok(['sans', 'attend', 'ouest', 'fil'].every(o => de(o).every(l => l.but.coupe === null && l.but.touche !== null)));
+  // la même Route, au même tic, au même but : seul son premier jalon change
+  assert.deepEqual(['est', 'ouest', 'fil'].map(o => new Set(de(o).map(l => l.route.pose)).size), [1, 1, 1]);
+});
+
+test('T2b-1b, 2 : fumée des variantes de La lampe — route-s1.mjs les joue par leur nom, hors du verdict ; elles ont le champ but', () => {
+  const e = lancer('route-s1.mjs', '--fourche', '--lieu', 'lampe', '--graines', '1-1', '--options', 'fil,attend', '--duree', '300', '--json'); assert.equal(e.code, 0, e.erreur);
+  assert.deepEqual(e.lignes.filter(l => l.graine).map(l => [l.option, l.but]), [['fil', { touche: null, tenus: 0, coupe: null }], ['attend', { touche: null, tenus: 0, coupe: null }]]);
+});
