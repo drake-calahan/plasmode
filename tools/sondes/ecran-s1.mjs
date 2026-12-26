@@ -6,7 +6,8 @@
 //   carte de fin) et ceux qui portent un mot interdit ;
 // - S1-06 (Carmin) : à chaque fin de pouls, le P stocké au bandeau, au panneau Objectif et au champ 49, la perte affichée ;
 //   à la fin, celui de la carte ;
-// - S1-03 : chaque coup subi (`cause`), son tic, le tic où son lieu est à l'écran et celui où sa cause est écrite.
+// - S1-03 : chaque coup subi (`cause`), son tic, le tic où son lieu est à l'écran et celui où sa cause est écrite. Une part déliée de moins de cinq
+//   cellules n'en est pas un (décision 190 e : l'écran ne dit rien d'elle) ; la sonde les compte à part, `petits`.
 //
 // Usage : node tools/sondes/ecran-s1.mjs [--lieux a,b] [--graines 1-3] [--joueur scripte|seul] [--duree 7220] [--json]
 //   Une ligne par partie. Code 1 si un mot interdit, un écart de P ou un coup sans cause ; 2 pour un usage refusé.
@@ -14,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
 import * as F from '../../src/interface/lecteur-trame.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
-import { creerRessenti } from '../../src/interface/ressenti.js';
+import { creerRessenti, ROMPU_MIN } from '../../src/interface/ressenti.js';
+import { corpsMarque } from '../../src/interface/route.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces } from '../../src/interface/carnet.js';
 import { creerRencontres } from '../../src/interface/rencontres.js';
 import { modeleHud, disposition, feuilleDe } from '../../src/interface/hud.js';
@@ -36,6 +38,18 @@ export const INTERDITS = Object.freeze([
 export const DELAI = 10;
 /** Les genres de coup que la sonde relève (S1-03) : le numéro est celui de ressenti.md § 2.1. */
 export const COUPS = Object.freeze({ delie: 1, scalpel: 2, azur: 3, tenue: 5, pourri: 6, raid: 7, relais: 8, fin: 9, sort: 10 });
+
+/** (Décision 190 e) Les cellules vivantes de la plus grande part du joueur qu'aucun de ses cœurs ne tient, par les huit pas (deux parts qui ne se touchent que d'un coin en font une). */
+export function plusGrandePart(vue) {
+  const { W, H, N, proprio } = vue, vu = Uint8Array.from(corpsMarque(vue)); let mieux = 0;
+  for (let i = 0; i < N; i++) {
+    if (proprio[i] !== F.JOUEUR || vu[i] !== 0) continue;
+    const l = [i]; vu[i] = 1;
+    for (const c of l) for (let y = Math.max(0, Math.floor(c / W) - 1); y <= Math.min(H - 1, Math.floor(c / W) + 1); y++) for (let x = Math.max(0, c % W - 1); x <= Math.min(W - 1, c % W + 1); x++) { const j = y * W + x; if (proprio[j] === F.JOUEUR && vu[j] === 0) { vu[j] = 1; l.push(j); } }
+    mieux = Math.max(mieux, l.length);
+  }
+  return mieux;
+}
 
 // les textes d'un modèle rendu, sans ses codes (id, genre, clé…)
 const SANS_TEXTE = new Set(['id', 'cle', 'genre', 'lieu', 'nom', 'etat', 'ton', 'cause', 'voix', 'place', 'ancre', 'role']);
@@ -63,7 +77,7 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
   const carnet = avecAnnonces(base), rencontres = creerRencontres({ vues: 0, lieu, notions });
   const camera = creerCamera({ largeur: donnees.largeur ?? 104, hauteur: donnees.hauteur ?? 104, j2: true }), d = disposition(largeur, hauteur, { j2: true, u1: true, portraitU1: true });
   redimensionner(camera, largeur, hauteur);
-  const releve = { lieu, graine, joueur, trames: 0, textes: 0, interdits: [], stock: { pouls: 0, egaux: 0, pertes: 0, pertesDites: 0, carte: null }, coups: [] };
+  const releve = { lieu, graine, joueur, trames: 0, textes: 0, interdits: [], stock: { pouls: 0, egaux: 0, pertes: 0, pertesDites: 0, carte: null }, coups: [], petits: [] };
   const textes = new Set(), sortie = {}, enAttente = [];
   let avant = { delie: 0, vue: null }, derniere = null, pic = 0, prelevements = new Set();
   let courante = {};
@@ -108,7 +122,10 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
     for (let r = 0; r < F.IA_LIGNES; r++) { const b = r * F.IA_LARGEUR, g = vue.intentionsAutres[b + 1]; if (vue.intentionsAutres[b] !== F.VIDE && vue.intentionsAutres[b + 2] >= 0) { if (g === F.GENRES_INTENTION.sort) courante.sort = true; if (g === F.GENRES_INTENTION.raid) courante.raid = true; } }
     // S1-03 : les coups de cette trame, puis ceux qui attendent leur lieu ou leur cause
     const etiquette = t => R.ruptures.some(c => c.t0 >= t - DELAI && c.texte !== 'Rompu ici');
-    if (vue.delieN > 0 && avant.delie === 0) coup('delie', tic, () => ici(tic), () => etiquette(tic));
+    if (vue.delieN > 0 && avant.delie === 0) {
+      const cellules = plusGrandePart(vue);
+      if (cellules >= ROMPU_MIN) coup('delie', tic, () => ici(tic), () => etiquette(tic)); else releve.petits.push({ tic, cellules });
+    }
     for (const e of ev) {
       if (e.type === 'annonce' && e.genre === F.GENRES_ANNONCE.prelevement) { prelevements.add(e.tEffet); coup('scalpel', tic, () => courante.annonce, () => /^Scalpel dans /.test(courante.menace?.titre ?? '')); }
       if (e.type === 'coeurSuccede' && (e.org ?? 1) === F.JOUEUR) coup('relais', tic, () => R.ruptures.some(c => c.texte === 'Ton cœur est mort ici' && c.t0 >= tic - DELAI), () => courante.dites.some(t => /prend le relais/.test(t)));
@@ -167,7 +184,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     if (o.json) console.log(JSON.stringify({ ...r, muets }));
     else {
       const n = {}; for (const c of r.coups) n[c.genre] = (n[c.genre] ?? 0) + 1;
-      console.log(`${lieu} ${g} ${o.joueur} : ${r.trames} trames, ${r.textes} textes, ${r.interdits.length} mot(s) interdit(s)${r.interdits.slice(0, 4).map(i => ` [${i.mot} : ${i.texte.slice(0, 80)}]`).join('')} ; coups ${Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ') || 'aucun'}, ${muets.length} sans lieu ou sans cause${muets.slice(0, 6).map(c => ` [${c.genre} ${c.tic} lieu ${c.lieu} cause ${c.cause}]`).join('')}${S.pouls > 0 ? ` ; P : ${S.egaux}/${S.pouls} pouls égaux, pertes ${S.pertesDites}/${S.pertes}, carte ${S.carte}` : ''}`);
+      console.log(`${lieu} ${g} ${o.joueur} : ${r.trames} trames, ${r.textes} textes, ${r.interdits.length} mot(s) interdit(s)${r.interdits.slice(0, 4).map(i => ` [${i.mot} : ${i.texte.slice(0, 80)}]`).join('')} ; coups ${Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ') || 'aucun'}, ${r.petits.length} part(s) de moins de cinq cellules, ${muets.length} sans lieu ou sans cause${muets.slice(0, 6).map(c => ` [${c.genre} ${c.tic} lieu ${c.lieu} cause ${c.cause}]`).join('')}${S.pouls > 0 ? ` ; P : ${S.egaux}/${S.pouls} pouls égaux, pertes ${S.pertesDites}/${S.pertes}, carte ${S.carte}` : ''}`);
     }
   }
   process.exit(mauvais > 0 ? 1 : 0);
