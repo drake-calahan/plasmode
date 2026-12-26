@@ -42,10 +42,11 @@ test('194 (a, b) : dans trois parties, chaque chute a sa cause écrite, c\'est l
 // ---------------------------------------------------------------- (a) où va le gain
 
 test('194 (b, à La lampe) : elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
-  const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.pertes >= 3 && T.nommees === T.pertes && T.vertes === 0 && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
+  const { ecarts, ...T } = await juger('lampe', 8, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.pertes >= 3 && T.nommees === T.pertes && T.vertes === 0 && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
   // (refait à la réunion de T2b, décisions 191 a et 195 e : son corps est ailleurs, la lampe en brûle plus ; forme d'avant : − 3\d S)
-  // (T2b-4, décision 199 d : la vue redescend quand une feuille se ferme, les touchers de l'automate tombent à d'autres pixels et la partie n'est plus la même ; forme d'avant : − 5\d S)
-  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 3\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
+  // (T2b-4, décision 199 d : la vue redescend quand une feuille se ferme et attend le doigt ; les touchers de l'automate tombent à d'autres pixels, et à la graine 3 son corps n'est plus sous la lampe ;
+  //  forme d'avant : la graine 3, − 5\d S)
+  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 4\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
 });
 
 test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grandit, garde du sucre, épaissit, tient, maigrit, ou puise dans son sucre', () => {
