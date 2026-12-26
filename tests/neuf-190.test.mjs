@@ -18,7 +18,8 @@ const AZUR = 2, W = 104, net = t => t.replaceAll('\u00a0', ' '), conforme = t =>
 const TETE = [66, 52], APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue }, AUTRE = { numero: 5, x: 52, y: 80, t0: 160, type: F.TYPES_EPINGLE.etendue };
 const CORPS = [...goutte(52, 52), ...segment(55, 52, ...TETE)];   // un bras droit vers l'est ; sa tête en (66, 52), l'Appel en (80, 52)
 const BARRE = segment(67, 48, 67, 56).map(([x, y]) => [x, y, AZUR]);
-const ordre = ({ o = 2, dabord = 0, servie = 1, sans = 0, reste = 240 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = 0; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = reste; return l; };
+// (`servie` : les pointes que l'épingle a servies depuis un pouls ; aucune, sauf où un essai le dit)
+const ordre = ({ o = 2, dabord = 0, servie = 0, sans = 0, reste = 240 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = 0; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = reste; return l; };
 /** Une trame au tic `tic` ; `ordres` : une ligne du champ 50 par épingle ; `visent` : les pointes qui visent une plaie (PL_PLAIE). */
 function lire(tic, { corps = CORPS, etrangers = [], plaies = [], visent = [], epingles = [APPEL], ordres = epingles.map(() => ordre()) } = {}) {
   const v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles, jetons: { libres: 1 }, tic, s1: { ordres },
@@ -64,6 +65,17 @@ test('190 (a) : une épingle que l\'écran voit pour la première fois (une part
 test('190 (a) : quand ce qui l\'arrêtait finit, le mot d\'avant s\'efface ; « il attend du sucre » ne prend sa place que dix secondes après son dernier progrès', () => {
   // (et la plus fréquente des huit dernières secondes, comme tout premier mot)
   assert.deepEqual(mots([[300, { etrangers: BARRE }], [360, {}]], 405), [[300, null], [350, BARRE_DIT], [370, null], [400, SUCRE_DIT]]);
+});
+
+// (190-1) Dix secondes seules laissaient 20,1 % de mots suivis d'une avance en deux secondes, graines 11 à 30 : une pointe servie mange encore, sa cellule vient. Le champ 50 le dit.
+test('190 (a) : un bras dont une pointe est servie n\'attend pas de sucre, il pousse : le mot attend qu\'aucune ne le soit depuis un pouls, ou dix-huit secondes ; écrit, il reste jusqu\'à ce que le bras avance', () => {
+  const servie = n => ({ ordres: [ordre({ servie: n })] });
+  assert.deepEqual(mots([[300, servie(3)]], 485), [[300, null], [480, SUCRE_DIT]], 'toujours servie');
+  assert.deepEqual(mots([[300, servie(3)], [430, servie(0)]], 440), [[300, null], [430, SUCRE_DIT]], 'plus servie à treize secondes');
+  assert.deepEqual(mots([[300, servie(0)], [410, servie(3)], [470, { ...servie(3), ...plus(1) }]], 480), [[300, null], [400, SUCRE_DIT], [475, null]], 'servie de nouveau, puis il avance');
+  // une autre cause n'attend pas : une pointe servie bute aussi sur une rivale
+  assert.deepEqual(mots([[300, { ...servie(3), etrangers: BARRE }]], 355), [[300, null], [350, BARRE_DIT]]);
+  assert.deepEqual(mots([[300, servie(-1)]], 405), [[300, null], [400, SUCRE_DIT]], 'un lieu dont la règle ne le compte pas');
 });
 
 /** Une vraie partie de `lieu`, `ordres` : [[tic, commande], …] ; `voir(v, modele, m)` après chaque tic jusqu'à `fin`. */
