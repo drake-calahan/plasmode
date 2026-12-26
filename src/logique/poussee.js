@@ -112,6 +112,7 @@ export function versementPoussee(monde, rhs) {
     if (tic >= p.fin) { p.org = 0; p.coeur = -1; p.epingle = -1; p.reste = 0; p.fin = -1; continue; }
     const org = monde.organismes[o], H = org.etat.coeurs[p.coeur], c = H === undefined ? -1 : H.cellule;
     if (c < 0 || monde.proprio[c] !== o) continue;
+    if (G.AU_BOUT && (o === 1 || G.AU_BOUT === 2)) { auBout(monde, org, p); if (tic === p.fin - 1 && p.reste > 0) { H.tresor[0] += p.reste; p.reste = 0; } continue; }
     const q = p.reste / (p.fin - tic);
     const a2 = monde.pos[c], V = monde.travail.verse;
     rhs[a2] += q / monde.dt; p.reste -= q; V[0] = a2; V[1] = q;
@@ -137,4 +138,37 @@ export function facteurPoussee(monde, o, i) {
     if (d < dMin) { dMin = d; best = e.n; }
   }
   return best === p.epingle ? POUSSEE.facteur : 1;
+}
+
+const G = globalThis.PROTO ??= { AU_BOUT: Number(process.env.AU_BOUT ?? 0), TIENT: Number(process.env.TIENT ?? 0), TENU: Number(process.env.TENU ?? 0.5), CADENCE: Number(process.env.CADENCE ?? 4), GAIN: Number(process.env.GAIN ?? 1), EVITE: Number(process.env.EVITE ?? 0) };
+// (prototype 5) la Poussée fait son chemin. Son budget : une cellule tous les CADENCE tics jusqu'à sa fin, au plus ce que son reste paie. Depuis toutes les
+// cellules du corps qui tiennent à un cœur, par les cellules libres où l'organisme peut naître (ni mur, ni corps, ni cicatrice), on cherche, à ce budget
+// au plus, la cellule qui finit le plus près de l'épingle (puis le chemin le plus court) ; la tête du chemin reçoit de quoi faire une cellule et la fait
+// dessus. Rien de plus près que le corps d'au moins GAIN cellules : rien n'est payé. Le reste revient au trésor à la fin.
+let DIST = null, FILE = null, AVANT = null; 
+// (variante) une cellule au contact d'une rivale s'use : le chemin n'y passe pas
+function touche(monde, id, j) { const L = monde.L; for (let v = 0; v < 8; v++) { const k = j + monde.voisin[v]; if (k >= 0 && k < monde.N && Math.abs(k % L - j % L) <= 1 && monde.proprio[k] !== 0 && monde.proprio[k] !== id) return true; } return false; }
+function auBout(monde, org, p) {
+  p.tete = -1; if ((p.fin - monde.tic) % G.CADENCE !== 0) return;
+  const N = monde.N, L = monde.L, pin = org.etat.intentions.find(e => e.n === p.epingle); if (pin === undefined) return;
+  if (DIST === null || DIST.length !== N) { DIST = new Int32Array(N); FILE = new Int32Array(N); AVANT = new Int32Array(N); } DIST.fill(-1);
+  const P = monde.proprio, M = monde.mur, id = org.id, V = monde.voisin, X = monde.pasX, Y = monde.pasY, ok = monde.appels.naissancePermise, prix = org.P.composition[0] * org.P.mNeuve * 1.02;
+  const loin = i => { const x = Math.abs(i % L - pin.x), y = Math.abs(((i / L) | 0) - pin.y); return 5 * Math.max(x, y) + 2 * Math.min(x, y); };
+  const B = Math.min(Math.floor((p.fin - monde.tic) / G.CADENCE), Math.floor(p.reste / prix + 1e-6)); let t = 0, q = 0, dCorps = 1 << 30, best = -1, dB = 1 << 30; if (B < 1) return;
+  for (let a = 0; a < org.n; a++) { const i = org.liste[a]; if (monde.tDelie[i] >= 0) continue; DIST[i] = 0; AVANT[i] = -1; FILE[q++] = i; const d = loin(i); if (d < dCorps) dCorps = d; }
+  // (la file part des cellules les plus proches de l'épingle : à longueur égale, le chemin sort du bras qui y va)
+  FILE.subarray(0, q).sort((a, b) => loin(a) - loin(b) || a - b);
+  while (t < q) {
+    const i = FILE[t++], di = DIST[i]; if (di >= B) break;
+    for (let v = 0; v < 8; v++) {
+      const j = i + V[v]; if (j < 0 || j >= N || M[j] || P[j] !== 0 || DIST[j] >= 0 || Math.abs(j % L - i % L) > 1) continue; const a = i + X[v], b = i + Y[v]; if (M[a] || M[b] || (P[a] !== 0 && P[a] !== id) || (P[b] !== 0 && P[b] !== id) || !ok(monde, id, j) || (G.EVITE && touche(monde, id, j))) continue;
+      DIST[j] = di + 1; AVANT[j] = i; FILE[q++] = j; const d = loin(j); if (d < dB) { dB = d; best = j; }
+    }
+  }
+  if (best < 0 || dB > dCorps - 5 * G.GAIN) return;
+  let j = best, i = AVANT[j]; while (DIST[i] > 0) { j = i; i = AVANT[j]; }
+  let d = -1; for (let v = 0; v < 8; v++) if (i + V[v] === j) d = v;
+  const ch = monde.chantier[0], m = Math.max(0, prix - ch[i]); if (m > p.reste) return;
+  if (G.TIENT > 0) { const T = monde.travail; (T.tientPoussee ??= new Int32Array(N))[j] = p.fin + G.TIENT; }
+  p.tete = i; ch[i] += m; p.reste -= m; monde.front[i] = 1; monde.bdir[i] = d; monde.dirige[i] = 1;
 }

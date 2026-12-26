@@ -334,6 +334,7 @@ function tissuOrganisme(monde, org) {
     }
     // une cellule d'une branche rendue (rendre.js) : mC = 0, et sa fonte (fonteRendre, appelée par ajusterTissu
     // après cette boucle) remplace la résorption
+    if (T.tientPoussee !== undefined && T.tientPoussee[i] > monde.tic && t < globalThis.PROTO.TENU) t = globalThis.PROTO.TENU;
     const ri = rendue[i], xg = i % LG, yg = (i / LG) | 0;
     t *= 1 - 0.5 * ((xg >= gx0) & (xg <= gx1) & (yg >= gy0) & (yg <= gy1));
     cible[i] = ri === 0 ? t : 0;
