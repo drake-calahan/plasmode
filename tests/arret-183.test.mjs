@@ -144,6 +144,16 @@ test('203 (d) : la part qui usait ce bras reprend vie : il s\'use contre Azur, a
   assert.equal(puis({ etrangers: ELLE, gris: [[68, 51]] }), 'Ce bras s\'use contre Azur');
 });
 
+// (vu aux captures du lot, assaut, graine 11, 6:42, au téléphone : quatre mots sur trois cellules, dont deux pour le même reste)
+test('203 (d) : l\'Appel dit « contre un reste d\'Azur » : le reste ne se nomme pas une seconde fois ; son anneau reste', () => {
+  const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], GRIS = ELLE.map(([x, y]) => [x, y]), { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: GRIS, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: GRIS });
+  assert.equal(r.modele.restes.length, 1);
+  for (const taille of [LARGE, TELEPHONE]) { const c = cameraDe(v, ...taille), s = placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7.5 * t.length + 8 }); assert.deepEqual([s.etiquettes.map(e => e.genre), s.restes.length], [['usure'], 1]); }
+  // il s'use contre Azur vive : le reste, à côté, garde son mot
+  const w = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: [[68, 51]], tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: [[68, 51]] }), c = cameraDe(w.v);
+  assert.deepEqual(placerRessenti(w.r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7.5 * t.length + 8 }).etiquettes.map(e => e.genre), ['usure', 'reste']);
+});
+
 // (Refondu à la décision 187 (a), cahier du J3, § 0.69 : d'un remède à un autre, le mot n'attend plus la fin de son pouls. Forme d'avant : « la cause tient un pouls
 // au moins, puis suit » ; barré au tic 300, libre dès 301, le mot tenait jusqu'à 359 ; barré de nouveau dès 361, il revenait à 420 ; le bras qui avance à 430, il
 // partait à 480. Le pouls reste entre deux causes du même remède : tests/arret-187.test.mjs.)
