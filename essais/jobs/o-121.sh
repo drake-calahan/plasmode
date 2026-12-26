@@ -1,0 +1,1 @@
+seq 121 140 | xargs -P 4 -I{} bash -c 'node tools/sondes/plans-contact.mjs --graines {}-{} --plans ordres,vivres > out/t-{}.txt'; cat out/t-*.txt | grep '^{' | grep -v '"resume":true' > out/c-ordres.jsonl
