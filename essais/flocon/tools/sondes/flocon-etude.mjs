@@ -62,7 +62,8 @@ for (const plan of lire('plans', 'vivres').split(',')) for (let g = a; g <= b; g
         const [x1, y1] = xy(z.i), [x2, y2] = xy(z.j), x = (x1 + x2) / 2, y = (y1 + y2) / 2, l = PETITS.filter(f => !tient(1, f) && !tient(2, f)).map(f => ({ f, d: Math.hypot(m0[f].x - x, m0[f].y - y), moi: Math.min(...corps(1).map(i => dist(i, m0[f].x, m0[f].y))) })).sort((u, w) => u.d - w.d);
         if (l.length < 2 || l.at(-1).d - l[0].d < 8) return;
         const vide = VIDES.map(([vx, vy]) => ({ x: vx, y: vy, moi: Math.min(...corps(1).map(i => dist(i, vx, vy))) })).sort((u, w) => Math.abs(u.moi - l.at(-1).moi) - Math.abs(w.moi - l.at(-1).moi))[0];
-        m = { tic: t, x, y, p: l[0].f, a: l.at(-1).f, dp: Math.round(l[0].d), da: Math.round(l.at(-1).d), mp: Math.round(l[0].moi), ma: Math.round(l.at(-1).moi), mv: Math.round(vide.moi), ecart: Math.round(z.d), vide: [vide.x, vide.y] };
+        m = { tic: t, x, y, p: l[0].f, a: l.at(-1).f, dp: Math.round(l[0].d), da: Math.round(l.at(-1).d), mp: Math.round(l[0].moi), ma: Math.round(l.at(-1).moi), mv: Math.round(vide.moi), ecart: Math.round(z.d), vide: [vide.x, vide.y],
+          azur: M.organismes[2].etat.intentions.map(i => [i.type, i.x, i.y, v.revele?.[i.y * L + i.x] ?? -1]) };   // ses épingles à cet instant, et si le joueur en voit la cible (champ 24)
         X = bras === 'proche' ? m0[m.p] : bras === 'autre' ? m0[m.a] : bras === 'vide' ? vide : { x: m0[m.p].x + 1, y: m0[m.p].y }; e.push(etat());
       }
       // question 2 : les fronts que la trame montre (toutes les 10 s) : la paire la plus proche entre le corps et ce qu'on voit d'elle, à RAYON cases au plus, trois fronts au plus
