@@ -327,6 +327,22 @@ test('S1 § 2.4 : un Relier s\'use comme un Appel — `usure` tics sans une cell
   for (let k = 0; k < 4; k++) r.seconde(); poser(r.monde, a, rect(38, 28, 42, 28)); assert.deepEqual(r.seconde(), []); assert.equal(r.org.sansProgres[0], 0);
 });
 
+test('T2b-1b, 4 : tant qu\'une plaie ferme les deux têtes d\'un Relier, il attend sans s\'user ; la plaie refermée, ou une seule tête fermée, son compteur court', async () => {
+  // la plaie d'une coupe dure 360 tics, l'usure 300 : posé sur la croix du scalpel, un Relier tombait avant que rien puisse y naître (tools/sondes/couture-t2b1b.mjs)
+  const s = await scene({ usure: 50 }), m = s.monde, org = s.org; commander(m, relier(40, 20, 40, 35));
+  const fin = m.tic + 205; for (let y = 21; y <= 34; y++) m.cicatrice[s.i(40, y)] = fin;
+  for (let k = 0; k < 20; k++) assert.deepEqual(s.seconde(), [], `seconde ${k}`);
+  assert.deepEqual([org.sansProgres[0], org.etat.intentions.length], [0, 1]);
+  for (let k = 0; k < 4; k++) assert.deepEqual(s.seconde(), []);
+  assert.deepEqual(s.seconde(), [['epingleUsee', 1]], 'refermée : cinquante tics sans une cellule de plus');
+  // une seule tête dans la plaie : l'autre bras peut pousser, et s'use s'il ne le fait pas
+  const u = await scene({ usure: 50 }); commander(u.monde, relier(40, 20, 40, 35)); u.monde.cicatrice[u.i(40, 21)] = u.monde.tic + 205;
+  for (let k = 0; k < 4; k++) u.seconde(); assert.deepEqual(u.seconde(), [['epingleUsee', 1]]);
+  // un Appel s'use comme avant : il peut passer à côté
+  const p = await scene({ usure: 50 }); commander(p.monde, { type: 'appeler', org: 1, x: 40, y: 28, typeAppel: 'etendue' }); for (let y = 21; y <= 34; y++) p.monde.cicatrice[p.i(40, y)] = p.monde.tic + 205;
+  let usee = false; for (let k = 0; k < 8; k++) usee ||= p.seconde().some(e => e[0] === 'epingleUsee'); assert.equal(usee, true);
+});
+
 test('158 d : lever un Relier verrouille son jeton 60 tics ; remplacer en fait un Appel, et un Relier ne remplace pas', async () => {
   const s = await scene(), m = s.monde, org = s.org; commander(m, relier(40, 20, 40, 35));
   assert.deepEqual(commander(m, { type: 'remplacer', org: 1, epingle: 1, ordre: 'relier', x: 40, y: 20, x2: 40, y2: 35 }).map(e => e.code), [34]); assert.equal(org.etat.intentions.length, 1);
