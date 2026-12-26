@@ -72,7 +72,7 @@ const MUTATIONS = [
   ['M1', 'tout acte joue 15 s', FA, 'c !== null && c.type === \'mordre\' && F.refus === 0', 'c !== null && F.refus === 0', aveux],
   ['M2', 'l\'aperçu ne sait jamais ce qu\'elle prendra', FA, 'F.suite = mord || (C.suivi[0] > 0 && F.refus === 0);', 'F.suite = C.suivi[0] > 0 && F.refus === 0;', aveux],
   ['M3', 'il le dit au bout d\'un pouls', FA, 'if (F.joues >= FANTOME.prise) {', 'if (F.joues >= FANTOME.tics) {', aveux],
-  ['M4', 'le S pris avant l\'ordre compte', FA, 'evolution.morsure - F.pris0 - C.temoin.pris; }', 'evolution.morsure; }', aveux],
+  ['M4', 'le S pris avant l\'ordre compte', FA, 'evolution.morsure - F.pris0 - C.temoin.pris);', 'evolution.morsure);', aveux],
   ['M5', 'l\'écran le garde pour lui', HU, '${tient ? `${MORSURE_TIENT}\\n` : \'\'}', '', aveux],
   ['M6', 'il le dit avant de le savoir', HU, 'A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] <', 'A[AA_RAISON] === 0 && A[AA_K1] <', aveux],
   ['M7', 'une cellule prise se dit « elle tient »', HU, 'export const CELLULE_PRISE = 0.3;', 'export const CELLULE_PRISE = 3;', aveux],

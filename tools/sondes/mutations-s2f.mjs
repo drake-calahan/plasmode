@@ -79,6 +79,7 @@ const MUTATIONS = [
   ['Q5', 'l\'aperçu d\'un autre acte sait déjà', HU, 'A[AA_CODE] !== COMMANDES.mordre || (A[AA_RAISON]', '(A[AA_RAISON]', cloture],
   ['Q6', 'la question promet encore « Trop loin »', HU, '`${DEFAUTS_QUESTION[d]} · ', '`${DEFAUTS_MORSURE[d]} · ', cloture],
   ['Q7', 'une avancée va vers le nord-est', TS, 'NE: \'le haut à droite\'', 'NE: \'le nord-est\'', cloture],
+  ['Q8', 'une Morsure qui prendrait moins que rien reste « en calcul »', FA, 'F.prise = Math.max(0, ', 'F.prise = Math.max(-1e9, ', ['tests/aveux-s2c2.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

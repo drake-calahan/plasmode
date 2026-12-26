@@ -98,7 +98,7 @@ function creerContexte(P) {
     // l'aperçu de l'acte de l'acte II (champ 45 ; lot I2) : code (0 sans acte de l'acte II), cible, pas, pas restants
     acteCode: 0, acteCible: -1, actePas: 0, actePrix: 0, acteReste: -1, acteK2: 0, acteK1: 0, acteX: 0, acteY: 0,
     // (décision 168 c) une Morsure : `suite`, elle joue encore après son pouls ; `pris0`, le S pris en mordant au lancement ; `prise`, ce qu'elle
-    // aura pris au bout de FANTOME.prise tics (−1 : pas encore su, ou un autre acte)
+    // aura pris au bout de FANTOME.prise tics (−1 : pas encore su, ou un autre acte ; jamais moins que 0 une fois su, décision 189 a)
     suite: false, pris0: 0, prise: -1,
     // (décision 186 a) un déplacement du cœur : `marche`, les tics de l'ordre à l'arrivée (0 : pas encore su, ou un autre acte ; FANTOME.marche :
     // au moins autant ; −1 : il n'arrive pas)
@@ -504,7 +504,7 @@ function poursuivre(C, F, budgetMs) {
     if (F.mode === 'local') figer(C);
     const t2 = maintenant();
     F.moyenneTic = 0.8 * F.moyenneTic + 0.2 * (t2 - t1);
-    if (coeur) { suivreMarche(C.J.monde, F); F.suite = F.marche === 0; } else if (F.joues >= FANTOME.prise) { F.suite = false; F.prise = C.J.monde.organismes[1].etatJ2.evolution.morsure - F.pris0 - C.temoin.pris; }
+    if (coeur) { suivreMarche(C.J.monde, F); F.suite = F.marche === 0; } else if (F.joues >= FANTOME.prise) { F.suite = false; F.prise = Math.max(0, C.J.monde.organismes[1].etatJ2.evolution.morsure - F.pris0 - C.temoin.pris); }
   } while (F.suite && maintenant() - t0 + F.moyenneTic <= budgetMs);
 }
 
