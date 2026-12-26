@@ -1089,7 +1089,7 @@ function panneauDans(vue, id, p) {
     if (id === OBJECTIFS.rivale) {
       const V = vue.voies, pas = V !== undefined ? V[VO_PAS] | 0 : -1, vu = pas > 0;
       // (décision 162 e) ce qui reste à manger à son cœur, et sa faim (champ 51)
-      // (décision 207-2) en temps, au débit forfaitaire ; avec le suivi de la page, vivresAuPanneau y met la durée mesurée
+      // (décision 207-2) en temps, sans rien mesurer ; avec le suivi de la page, vivresAuPanneau y met la durée mesurée
       const M = vue.vivres, mange = M !== undefined && M[VI_COEUR] >= 0, duree = mange ? dureeVivres(M[VI_RESTE]) : 0;
       const w = voiesRivale(vu ? V[VO_PRESSION] | 0 : 0, pas, vu ? V[VO_RESTE] | 0 : 0, vu ? cellulesAzurVues(vue) : 0, vu && (V[VO_SIEGE] & VO_ASSIEGEE) !== 0, mange ? arrondirDuree(duree) : -1, mange && M[VI_FAIM] === 1, etatVivres(duree, reste < 0 ? -1 : reste / 10));
       p.but = w.but; p.condition = w.condition; p.etape = w.etape;

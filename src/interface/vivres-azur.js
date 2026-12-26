@@ -14,40 +14,50 @@ export const DUREE_DE_PLUS = 60;
 const PART_VIVRES = 800;
 
 // (Décision 207-2 ; docs/v2/s1/lot-t2b-2.md) Combien de temps son cœur a encore à manger : ce qui reste, sur ce qu'il mange par seconde, plus RELIQUAT. Ce qu'il mange va de 1 à 3 S par seconde
-// selon les cellules qu'elle a sur le sucre : la page le mesure sur les vingt dernières secondes. Réglé sur 600 parties (graines 501 à 600) : 17 % d'erreur au médian, 24 % sans la mesure.
-/** S par seconde, tant que rien n'est mesuré ; et les secondes que prennent les dernières cellules, presque vides. */
-export const DEBIT = 1.5, RELIQUAT = 20;
+// selon les cellules qu'elle a sur le sucre : la page le mesure sur les vingt dernières secondes. Réglé sur 600 parties (graines 501 à 600).
+/** Tant que rien n'est mesuré, en S par seconde : celui d'un cœur qui a autant à manger (sur deux flocons, il a plus de cellules à table). */
+export const debitSuppose = reste => 1.3 + reste / 600;
+/** Les secondes que prennent les dernières cellules, presque vides. */
+export const RELIQUAT = 20;
 /** Un relevé toutes les PAS_RELEVE tics, FENETRE pas au plus, deux au moins ; d'un relevé à l'autre, une hausse de plus de MONTE S ou une chute de plus de CHUTE S est un saut, pas un repas. */
 const PAS_RELEVE = 50, FENETRE = 4, MONTE = 5, CHUTE = 20, DEBIT_MIN = 0.2;
 /** « Trop tard pour l'affamer » : la durée passe TROP_TARD fois le temps restant. Dès une fois, c'est faux une fois sur trois : on lui prend un flocon, on tranche ; à 2,25, 13 fois sur 286. */
 export const TROP_TARD = 2.25;
-export const dureeVivres = (reste, debit = DEBIT) => RELIQUAT + reste / debit;
+export const dureeVivres = (reste, debit = 0) => RELIQUAT + reste / (debit > 0 ? debit : debitSuppose(reste));
 /** 0 : attendre peut suffire ; 1 : elle passe le temps restant (en secondes ; −1 : pas de fin datée) ; 2 : trop tard. */
 export const etatVivres = (duree, restant) => (restant < 0 || duree <= restant ? 0 : duree <= TROP_TARD * restant ? 1 : 2);
-/** Telle qu'elle se dit : à dix secondes près sous deux minutes, à la minute au-delà. */
-export const arrondirDuree = duree => (duree < 115 ? Math.max(10, 10 * Math.round(duree / 10)) : 60 * Math.max(2, Math.round(duree / 60))) | 0;
+/** Telle qu'elle se dit : à dix secondes près sous deux minutes, à la minute au-delà. `dite`, celle que l'écran dit déjà : elle reste tant que l'estimation en est à moins de RETENUE de son cran
+ * (vu sur la vraie page : 8 min, 9 min, 8 min, 9 min, toutes les deux secondes). */
+export const RETENUE = 0.8;
+export function arrondirDuree(duree, dite = -1) {
+  const longue = duree >= 115;
+  if (dite > 0 && longue === dite >= 120 && Math.abs(duree - dite) < RETENUE * (longue ? 60 : 10)) return dite;
+  return (longue ? 60 * Math.max(2, Math.round(duree / 60)) : Math.max(10, 10 * Math.round(duree / 10))) | 0;
+}
 /** Les secondes qui restent au lieu, −1 sans fin datée. */
 export const tempsRestantDe = vue => (vue.objectif[OB_FIN] >= 0 ? Math.max(0, vue.objectif[OB_FIN] - vue.tic) / 10 : -1);
-/** Relève ce qui reste à son cœur, et écrit `s.debit`. Un saut, un autre cœur ou une partie recommencée : la mesure repart. Sans allocation. */
+/** Relève ce qui reste à son cœur, et écrit `s.debit`, 0 tant que rien n'est mesuré. Un saut, un autre cœur ou une partie recommencée : la mesure repart. Sans allocation. */
 function mesurerDebit(s, tic, reste, coeur) {
   const m = s.mesure;
-  if (tic < m.tic || coeur !== m.coeur) m.n = 0;
+  // (un saut d'une trame à l'autre se voit tout de suite ; entre deux relevés, ce qui monte peu à peu : elle couvre plus de sucre)
+  if (tic < m.tic || coeur !== m.coeur || reste - m.vu > MONTE || reste - m.vu < -CHUTE) m.n = 0;
+  m.vu = reste;
   if (m.n > 0 && tic - m.tic < PAS_RELEVE) return;
   const d = m.n > 0 ? reste - m.restes[m.n - 1] : 0, pas = m.n > 0 ? (tic - m.tic) / PAS_RELEVE : 1;
   if (d > MONTE * pas || d < -CHUTE * pas) m.n = 0;
   if (m.n > FENETRE) { m.restes.copyWithin(0, 1); m.tics.copyWithin(0, 1); m.n = FENETRE; }
   m.restes[m.n] = reste; m.tics[m.n] = tic; m.n++; m.tic = tic; m.coeur = coeur;
   const v = m.n > 2 ? 10 * (m.restes[0] - reste) / (tic - m.tics[0]) : 0;
-  s.debit = v > DEBIT_MIN ? v : DEBIT;
+  s.debit = v > DEBIT_MIN ? v : 0;
 }
 
 /**
  * Un suivi neuf : `haut`, le plus haut des vivres de son cœur ; `flocons` et `coeur`, ceux de la dernière trame (−1 : rien vu encore) ;
  * `vus`, tous les flocons qui l'ont nourri ; `deplus` et `depuis`, les derniers flocons gagnés et leur tic ; `autre`, vrai dès que l'un
- * d'eux ne l'avait jamais nourri (la ligne du carnet). (207-2) `debit` : ce que son cœur mange par seconde, et ses relevés (mesurerDebit).
+ * d'eux ne l'avait jamais nourri (la ligne du carnet). (207-2) `debit` : ce que son cœur mange par seconde, et ses relevés (mesurerDebit) ; `dite` : la durée dite, en secondes.
  */
 export const creerSuiviVivres = () => ({ tic: -1, haut: 0, coeur: -1, flocons: 0, vus: 0, deplus: 0, depuis: -1, autre: false,
-  debit: DEBIT, mesure: { n: 0, tic: -1, coeur: -1, restes: new Float64Array(FENETRE + 1), tics: new Float64Array(FENETRE + 1) } });
+  debit: 0, dite: -1, mesure: { n: 0, tic: -1, coeur: -1, vu: 0, restes: new Float64Array(FENETRE + 1), tics: new Float64Array(FENETRE + 1) } });
 
 /** Lit une trame dans le suivi `s`. Hors de la donnée `conduite` (VI_COEUR à −1), rien. Une partie recommencée repart de zéro. Sans allocation. */
 export function suivreVivres(vue, s) {
@@ -57,6 +67,7 @@ export function suivreVivres(vue, s) {
   if (M === undefined || M[VI_COEUR] < 0) return;
   const f = M[VI_FLOCONS] | 0, reste = M[VI_RESTE], neufs = f & ~s.flocons;
   mesurerDebit(s, vue.tic, reste, M[VI_COEUR] | 0);
+  s.dite = arrondirDuree(dureeVivres(reste, s.debit), s.dite);
   // (son premier repas n'est pas un flocon de plus ; un autre cœur, moins nourri, a ses propres flocons)
   if (neufs !== 0 && s.vus !== 0 && M[VI_COEUR] === s.coeur) {
     s.deplus = neufs; s.depuis = vue.tic;
@@ -86,8 +97,7 @@ export function vivresAuPanneau(vue, s, p) {
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return;
   const compte = V[VO_PRESSION] | 0;
   p.progres = barreVivres(s.haut, M[VI_RESTE], compte, V[VO_PAS] | 0);
-  const duree = dureeVivres(M[VI_RESTE], s.debit);
-  p.sec = arrondirDuree(duree); p.etat = etatVivres(duree, tempsRestantDe(vue));
+  p.sec = s.dite; p.etat = etatVivres(dureeVivres(M[VI_RESTE], s.debit), tempsRestantDe(vue));
   if (compte > 0) return;
   if (vientDeTrouver(s, vue.tic)) { p.condition = FLOCON_DE_PLUS(p.sec); p.alerte = true; return; }
   if ((V[VO_SIEGE] & VO_ASSIEGEE) === 0) p.condition = A_MANGER(V[VO_PAS] | 0, p.sec, p.etat, M[VI_FAIM] === 1 ? 1 : 0);
