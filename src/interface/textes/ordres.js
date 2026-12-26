@@ -56,7 +56,7 @@ export const bulleDabord = (verbe, n) => I(`${verbe} d'abord : ${n > 1 ? 'les au
 export const dabordRalentit = n => I(`[D'abord] ralentit ${n > 1 ? 'les autres bras' : 'l\'autre bras'}.`);
 /** (161 j) La bulle de visée : ce que l'ordre ferait à la cible sous la souris, le doigt ou la croix. */
 export const BULLES = Object.freeze({
-  prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', feuille: 'Ouvrir sa feuille',
+  prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', tropLoin: 'Trop loin', limite: 'À la limite de ta portée', feuille: 'Ouvrir sa feuille',
   tenirBras: 'Tenir ce bras', tenirFlocon: 'Tenir ce flocon', tenirRien: 'Rien à tenir ici',
   servir: 'Servir d\'abord', plusServir: I('Déjà servie d\'abord : ne plus l\'être'), prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici', dabordSeul: I('Un seul Appel : tout y va déjà'), dabordPlein: I('Passage ouvert et plein : rien n\'y pousse'),   // (186 f) un Relier
  

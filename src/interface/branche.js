@@ -6,6 +6,7 @@ import { JOUEUR, VIDE, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, EP_NUME
 import { gisementDe } from './vue-ecran.js';
 import { cheminRelier } from './relier.js';
 import { distancesVers, INATTEIGNABLE } from './route.js';
+import { teteAppel } from './passage-appel.js';
 
 /** La plus petite branche qui se rentre, en cellules (src/logique/branche.js). */
 export const BRANCHE_MIN = 5;
@@ -33,8 +34,9 @@ function parcourir(vue, coeurs, t, pas) {
     vu[j] = 1; if (pas !== null) pas[j] = pas[i] + 1; file[n++] = j;
   }
 }
-// ce qui sert, dans `utile` : un flocon où il reste à manger, la cellule reliée la plus proche d'une épingle en chemin, le passage d'un Relier et ses deux bouts, la
-// cellule d'où ta Poussée continue (un cœur se garde tout seul : le parcours part de chacun)
+// ce qui sert, dans `utile` : un flocon où il reste à manger, la cellule reliée la plus proche d'une épingle en chemin, le bout du bras qui sert un Appel (199 b), le
+// passage d'un Relier et ses deux bouts, la cellule d'où ta Poussée continue (un cœur se garde tout seul : le parcours part de chacun)
+const TETE = { x: 0, y: 0 };
 function noterUtiles(vue, t) {
   const { W, N, proprio } = vue, { utile, pas, dist } = t, points = [], P = vue.cheminsPoussee;
   utile.fill(0);
@@ -44,6 +46,7 @@ function noterUtiles(vue, t) {
     if (vue.epingles[b + EP_NUMERO] === VIDE) continue;
     if (P[PP_EPINGLE] === vue.epingles[b + EP_NUMERO] && P[PP_FAITES] < P[PP_N]) points.push(P[PP_PREMIER + P[PP_FAITES]]);
     points.push(vue.epingles[b + EP_Y] * W + vue.epingles[b + EP_X]);
+    if (teteAppel(vue, r, TETE) && pas[TETE.y * W + TETE.x] >= 0) utile[TETE.y * W + TETE.x] = 1;
     if (vue.ordres === undefined || vue.ordres[o + OR_ORDRE] !== TYPES_EPINGLE.relier) continue;
     points.push(vue.ordres[o + OR_X1 + 3] * W + vue.ordres[o + OR_X1 + 2]);
     for (const i of cheminRelier(vue, r)) if (proprio[i] === JOUEUR) utile[i] = 1;

@@ -42,6 +42,9 @@ Le dédale et Carmin ne l'ont pas. Depuis la décision 191 a (lot T2b-1a) les pa
 l'envoie, et `coeurFixe` est posée à Premier contact, où aucun plan ne perd par paires (`docs/v2/s1/releves/t2b1a-plans.jsonl`), et au
 Dédale, où les vingt graines restent gagnées (`191-coeur-acte2.jsonl`) ; au Dédale, livré, elle est déclarée au tableau « Leviers ». Carmin garde la marche : [Cœur] n'y est pas ouvert.
 
+Sprint S1, lot T2b-1c (décision 199 b, § 0.81 du cahier) : `appelDroit` est posée aux quatre lieux de l'acte I, sous le service relatif. Le dédale et Carmin gardent
+l'ancien service (« max »), et la règle d'avant.
+
 Sprint S1, tâche S1-2a1 (décision 158 b et c, § 0.40 du cahier) : la notion `route` est ouverte au Détour, à Premier contact, à La lampe
 et au Dédale, et la donnée `ordres` dit à cinq lieux quels ordres un Appel peut porter ; la colonne « Levier » nomme la proposition
 du cahier S1 (7 l'ordre, 9 la Route). Au dédale, livré, c'est une règle de lieu du directeur, déclarée au tableau « Leviers » sous
@@ -138,6 +141,10 @@ du § 5 de la partie 4 depuis la tâche 4 du lot L2 (lot-l2-4.md) : J3-60, J3-68
 | dedale | 158 b (directeur) | `ordres` | `["prendre","explorer","route"]` | `["prendre","explorer","route","relier"]` | `docs/v2/s1/releves/` : les mêmes | 1 à 10 | les mêmes | décision 158 b et d (§ 0.40 du cahier du J3 ; lot-s1-2a2.md) |
 | contact | S1, 191 a (directeur) | `coeurFixe` | absente (0, la marche de faim) | 1 | `docs/v2/s1/releves/t2b1a-plans.jsonl`, `t2b1a-ecran.jsonl`, `t2b1a-j2-38.jsonl` | 1 à 200 (plans), 1 à 80 (écran), 1 à 10 et 201 à 240 (J2-38) | aucun plan ne perd par paires ; J2-38 10/10 | décision 191 a (§ 0.73 du cahier du J3 ; docs/v2/s1/lot-t2b-1a.md) |
 | dedale | 191 a (directeur) | `coeurFixe` | absente (0, la marche de faim) | 1 | `docs/v2/s1/releves/191-coeur-acte2.jsonl` | 1 à 20 | Scripté complet 20/20 sous les deux règles ; naïf 0/20 sous les deux, l'avancement moyen de 0,28 à 0,38 | décision 191 a (§ 0.73 du cahier du J3 ; docs/v2/s1/lot-t2b-1a.md) |
+| eveil | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-droit.jsonl`, `t2b1c-j2-38.jsonl` | 1 à 10 (J2-38), 1 à 40 et 341 à 380 (le bras) | J2-38 10/10, du tic 940 au 1 100 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
+| detour | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-droit.jsonl`, `t2b1c-j2-38.jsonl` | 1 à 10 (J2-38), 1 à 40 et 341 à 380 (le bras) | J2-38 10/10 au tic 6 290 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
+| contact | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-droit.jsonl`, `t2b1c-j2-38.jsonl`, `t2b1c-plans.jsonl`, `t2b1c-ecran.jsonl` | 1 à 10 (J2-38), 1 à 200 (plans), 1 à 80 (écran), 1 à 40 et 341 à 380 (le bras) | J2-38 10/10 ; aucun plan qui joue ne perd par paires ; écran 73/80 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
+| lampe | S1, 199 b (directeur) | `appelDroit` | absente (0, un Appel lit la distance à l'épingle) | 1 | `docs/v2/s1/releves/` : `t2b1c-j2-38.jsonl` | 1 à 10 (J2-38) | J2-38 10/10 | décision 199 b (§ 0.81 du cahier du J3 ; docs/v2/s1/lot-t2b-1c.md) |
 
 ## Leviers
 

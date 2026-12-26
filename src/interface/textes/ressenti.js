@@ -292,13 +292,14 @@ const CHEMIN_BOUCHE = Object.freeze({
   [R.brasDejaLa]: { mot: () => 'ton bras y est déjà', remede: 'Vise plus loin.' },
   [R.brasCoupe]: { cause: 'coupe', remede: 'Relie-le d\'abord.' },
   [R.plaieFraiche]: { cause: 'plaie', remede: 'Attends, ou appelle d\'un autre côté.' },
-  [R.rivaleDevant]: { cause: 'rivale', remede: 'Mords-la ou coupe-la.' },
+  // (la troisième réunion de T2b, 205) l'Appel, lui, contourne la rivale ; la Poussée vise au plus court, et se refuse (197 b). Forme d'avant : « Azur lui barre le passage »
+  [R.rivaleDevant]: { mot: souche => `son chemin bute sur ${souche > 0 ? nomSouche(souche) : 'une rivale'}`, remede: 'Mords-la ou coupe-la.' },
   [R.murDevant]: { cause: 'mur', remede: REMEDES_ARRET.mur },
   [R.brasSeRetracte]: { mot: () => 'le bras qui y mène se rétracte', remede: 'Attends qu\'il soit parti.' },
 });
 function texteChemin(raison, quoi) {
   const { mot, cause, remede } = CHEMIN_BOUCHE[raison];
-  return `Elle n'y poussera rien : ${mot ? mot() : motArret({ cause, fin: quoi?.detail ?? 0 }, quoi?.tic ?? 0, quoi?.souche ?? 0)}. ${remede}`;
+  return `Elle n'y poussera rien : ${mot ? mot(quoi?.souche ?? 0) : motArret({ cause, fin: quoi?.detail ?? 0 }, quoi?.tic ?? 0)}. ${remede}`;
 }
 /** Au carnet, une fois par Appel : lequel, par son côté, et ce qui l'arrête. */
 export function ligneArret(arret, tic, dx, dy, souche) { const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
@@ -357,6 +358,8 @@ const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_
 /** (décision 161 k) L'Appel posé sur une odeur devient un Appel sur le flocon qui se révèle : l'étiquette, à ce flocon, et la ligne du carnet. */
 export const ODEUR_SUIVIE = I('L\'odeur menait ici : ton Appel prend ce flocon');
 export const LIGNE_ODEUR = I('L\'odeur que suivait ton Appel s\'est montrée : il va maintenant à ce flocon.');
+/** (décision 199 b) L'Appel que sert maintenant un autre bras, d'où son trait part : la ligne du carnet, une fois par Appel. */
+export const LIGNE_AUTRE_BRAS = I('Ton Appel repart de ce bras : il est plus près.');
 /** (T2b-1b, décision 192 c) La fin d'une Route suit une odeur de même. */
 export const ODEUR_SUIVIE_ROUTE = I('L\'odeur menait ici : ta Route finit à ce flocon');
 export const LIGNE_ODEUR_ROUTE = I('L\'odeur que suivait ta Route s\'est montrée : elle finit maintenant à ce flocon.');

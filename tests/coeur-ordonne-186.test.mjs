@@ -42,7 +42,8 @@ function mener(nom, tic, d, voir, prep = () => {}) {
 test('186 (b) : le champ 52 porte le chemin d\'un déplacement ordonné : jusqu\'à sa cible, dans le corps, et chaque pas de la partie est le premier annoncé', () => {
   let avant = null, pas = 0, trames = 0;
   // (décision 191 a : le cœur de Premier contact ne marche plus de lui-même ; l'essai partait du tic 1 470, où le bras se retire désormais avant l'arrivée)
-  const { H, t } = mener('contact', 900, 12, (v, m, cible) => {
+  // (décision 199 b : les Appels vont droit, la partie change ; c'est du tic 900 que le bras se retire avant l'arrivée, et du tic 1 470 qu'il tient. Forme d'avant : 900)
+  const { H, t } = mener('contact', 1470, 12, (v, m, cible) => {
     const x = v.coeurs[F.CO_X], y = v.coeurs[F.CO_Y], l = cheminLu(v.chemins, 0, x, y);
     if (avant !== null && (avant.x !== x || avant.y !== y)) { assert.deepEqual([x, y], avant.l[1], `tic ${v.tic} : le pas annoncé`); pas++; }
     if (x !== cible[0] || y !== cible[1]) {

@@ -28,7 +28,8 @@ test('S1-08 : fumée de file-appels-s1.mjs — deux Appels à Éveil, graine 1, 
 });
 
 test('S1-08 : --usure n joue le même Appel sous un autre délai d\'usure (proposition mesurée du rapport S1-1a), refusé sous 0 tic', () => {
-  const base = ['--lieu', 'eveil', '--graines', '1-1', '--tic', '300', '--cibles', '68,52', '72,30', '--duree', '1500', '--json'];
+  // (refondu, décision 199 b : l'Appel en (72, 30) y va droit et l'atteint ; celui en (40, 30), derrière A, s'use. Forme d'avant : '68,52', '72,30')
+  const base = ['--lieu', 'eveil', '--graines', '1-1', '--tic', '300', '--cibles', '68,52', '40,30', '--duree', '1500', '--json'];
   const donnee = lancer('file-appels-s1.mjs', ...base), autre = lancer('file-appels-s1.mjs', ...base, '--usure', '450');
   assert.equal(autre.code, 0, autre.erreur);
   assert.deepEqual([donnee.lignes[0].usure, autre.lignes[0].usure], [300, 450]);
@@ -152,7 +153,8 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
   // (refondu à la décision 162 : le naïf ne met plus Azur à merci à la graine 1 ; puis à la décision 177, ni à la 2 ; il le fait à la
   // graine 10. Formes d'avant : « '1-1' », « '2-2' »)
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : il le fait de nouveau à la graine 1, plus à la 10. Forme d'avant : « '10-10' »)
-  const e = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
+  // (refondu, décision 199 b : l'Appel va droit, et il ne le fait plus à la graine 1 ; de 1 à 10, à la graine 6. Forme d'avant : « '1-1' »)
+  const e = lancer('merci-contact-v1.mjs', '--graines', '6-6', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
   const n = e.lignes[0];
   assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
 });
@@ -188,22 +190,23 @@ test('S1-1f : merci-contact-v1.mjs --usureMorsure surcharge la donnée de Premie
 });
 
 // Lot S1-1c : les ruptures d'une partie et leur `delie` (§ 2.16), et les Poussées sous `tresorMinJoueur` (§ 2.15, § 6.2).
-test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 6 000 tics, chaque `delie` a sa rupture, dans les dix tics d\'avant, et sa cause ; lieu ou graines invalides refusés', () => {
+test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 6, 6 000 tics, chaque `delie` a sa rupture, dans les dix tics d\'avant, et sa cause ; lieu ou graines invalides refusés', () => {
   // (refondu à la tâche S1-2c3 : la graine 2 avant ; depuis la décision 161 k son corps ne se rompt plus dans ces 2 400 tics)
   // (refondu, lot T2b-1a, décision 182 a : les Poussées du Scripté font leur chemin, et aucune graine de 1 à 9 n'a plus de part déliée en 2 400 tics ; sur 6 000, la graine 2 a trois ruptures
   // et trois parts déliées. Forme d'avant : graine 3, 2 400 tics)
-  const r = lancer('ruptures-s1c.mjs', '--lieux', 'detour', '--graines', '2-2', '--duree', '6000'); assert.equal(r.code, 0, r.erreur);
+  // (refondu, décision 199 b : les Appels vont droit, la partie de la graine 2 n'a plus de rupture ; celle de la graine 6 en a trois. Forme d'avant : '2-2', et 2)
+  const r = lancer('ruptures-s1c.mjs', '--lieux', 'detour', '--graines', '6-6', '--duree', '6000'); assert.equal(r.code, 0, r.erreur);
   const [p, s] = r.lignes;
-  assert.deepEqual([p.lieu, p.graine, s.resume, s.parties], ['detour', 2, true, 1]);
+  assert.deepEqual([p.lieu, p.graine, s.resume, s.parties], ['detour', 6, true, 1]);
   assert.ok(p.ruptures >= 1 && p.delies >= 1, JSON.stringify(p));
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
   assert.equal(lancer('ruptures-s1c.mjs', '--graines', '2-1').code, 2);
-  // Premier contact, graine 2 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
+  // Premier contact, graine 5 : une cellule d'Azur née au coin d'un pas en diagonale sépare un morceau, sans aucune mort (graine 5
   // avant la décision 155 f, qui change le cours des parties : l'épingle posée sur la part déliée la fait recoudre ; graine 14 depuis la
   // décision 162, qui change celles de Premier contact, au tic 1 107 ; 7 entre les deux ; graine 9 depuis la décision 161 k, au tic 1 475 ;
-  // graine 2 depuis la conduite d'Azur de 171, réunie ici, au tic 1 238)
-  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '2-2', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
+  // graine 2 depuis la conduite d'Azur de 171, réunie ici, au tic 1 238 ; graine 5 depuis la décision 199 b, l'Appel va droit, quatorze cellules au tic 1 161)
+  const f = lancer('ruptures-s1c.mjs', '--lieux', 'contact', '--graines', '5-5', '--duree', '1500', '--fermetures'); assert.equal(f.code, 0, f.erreur);
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 
@@ -506,9 +509,14 @@ test('S1-17 : fumée de route-s1.mjs --refus — des Routes au sort, un jalon re
 });
 
 test('S1-2a1 : fumée de route-s1.mjs --couloir — deux bras au Détour, une Route qui finit près du second : la part des cellules nées loin de son chemin, sous un couloir de rayon 6 et sans couloir', () => {
-  const e = lancer('route-s1.mjs', '--couloir', '6,sans', '--lieu', 'detour', '--graines', '1-1', '--json'); assert.equal(e.code, 0, e.erreur);
-  const [a, b] = e.lignes; assert.deepEqual([a.rayon, b.rayon], [6, null]);
-  assert.ok(a.jalons.length >= 3 && a.fin !== null, JSON.stringify(a)); assert.ok(a.nees > 0 && a.loin < b.loin, JSON.stringify([a, b]));
+  // (refondu, décision 199 b : hors de son chemin, une case d'une Route coûte deux fois plus, et le couloir n'a presque plus rien à retenir : aucune des deux ne s'égare. Ce qu'il retenait se
+  // lit sous la règle d'avant. Forme d'avant : la seule paire, a.loin < b.loin)
+  for (const options of [[], ['--sans-droit']]) {
+    const e = lancer('route-s1.mjs', '--couloir', '6,sans', '--lieu', 'detour', '--graines', '1-1', '--json', ...options); assert.equal(e.code, 0, e.erreur);
+    const [a, b] = e.lignes; assert.deepEqual([a.rayon, b.rayon], [6, null]);
+    assert.ok(a.jalons.length >= 3 && a.fin !== null, JSON.stringify(a));
+    assert.ok(a.nees > 0 && (options.length === 0 ? a.loin <= 0.03 && b.loin <= 0.03 : a.loin < b.loin), JSON.stringify([a, b]));
+  }
 });
 
 test('fumée : tools/sondes/mutations-s2a1.mjs (tâche S1-2a1) porte les mutations de la Route et du champ ordre (§ 2.6, § 2.8), trouve chaque motif une fois (--verifier) et refuse de muter le dépôt lui-même', () => {

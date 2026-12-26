@@ -42,12 +42,12 @@ const bits = b => Array.from({ length: 31 }, (_, g) => g).filter(g => (b >> g) &
 
 /** Joue une partie et rend `{ carte, faits }`. */
 export function jouer(plan, graine, { fin = null } = {}) {
-  const s = creerSuiviAzur(), F = { pas: [], elle: [], toi: [], faim: [], suite: [], mercis: [], leves: 0, vises: 0, etat: null }; let m = null, merci = false;
+  const s = creerSuiviAzur(), F = { pas: [], elle: [], entre: [], toi: [], faim: [], suite: [], mercis: [], leves: 0, vises: 0, etat: null }; let m = null, merci = false, entre = 0;
   // à chaque pas de contact, juste avant lui : l'état que la règle de la merci lit (traiter.js). (Première forme : juste après ; une cellule morte à ce pas et née
   // de nouveau avant le suivant y passait pour une faim, et une cellule née à ce pas pour un repas : 14 phrases vraies jugées fausses sur 200 parties)
   const lire = M => {
     const A = M.organismes[AZUR], H = A.n > 0 ? coeursAzur(M) : [], l = H.map(h => mange(M, h)), corps = H.map(h => mangeAuCorps(M, h)), nue = corps.some(b => b === 0), T = tient(M, JOUEUR);
-    F.pas.push(M.tic); F.elle.push(H.reduce((a, h, k) => a | l[k] | corps[k], 0)); F.toi.push(T); F.faim.push(nue ? 1 : 0);
+    F.pas.push(M.tic); F.entre.push(entre); entre = 0; F.elle.push(H.reduce((a, h, k) => a | l[k] | corps[k], 0)); F.toi.push(T); F.faim.push(nue ? 1 : 0);
     // la merci tenue : ce que tu tiens tant que la faim dure
     if (M.etatJ2.mercis.some(x => x.org === AZUR && x.attaquant === JOUEUR && x.fin >= 0)) { if (nue && F.mercis.length > 0) F.mercis.at(-1)[1] = T; }
     if (A.n > 0) for (const e of A.etat.intentions) { const i = e.y * M.L + e.x, g = M.gisement[i]; if (g > 0 && (T >> (g - 1)) & 1) F.vises |= 1 << (g - 1); }
@@ -58,7 +58,10 @@ export function jouer(plan, graine, { fin = null } = {}) {
     if (la && !merci) F.mercis.push([M.tic, F.toi.at(-1), F.vises]); if (!la && merci) F.leves++; merci = la;
   };
   const r = mesurerCoups(plan, graine, { fin, voir: v => suivreAzur(v, s), suivre: (P, monde) => {
-    if (m !== null) return; m = monde;
+    // entre deux pas, ce qui l'a nourrie, ne serait-ce que quelques tics : la carte date un repas de sa première bouchée. (Forme d'avant : une lecture par seconde ; un repas de six tics, trois
+    // secondes avant le suivant, assaut 208 à 5:06, passait inaperçu, et la phrase vraie pour fausse ; décision 205, la troisième réunion)
+    if (m !== null) { if (m.organismes[AZUR].n > 0) for (const h of coeursAzur(m)) entre |= mange(m, h) | mangeAuCorps(m, h); return; }
+    m = monde;
     const pas = m.etapes.find(e => e.nom === 'contacts'), contacts = pas.fonction; pas.fonction = M => { lire(M); contacts(M); relire(M); };
   } });
   const J = m.organismes[JOUEUR], A = m.organismes[AZUR], H = A.n > 0 ? coeursAzur(m) : [], revele = J.revele;
@@ -80,7 +83,7 @@ function debuts(F, b, trou) {
   const r = {};
   for (const g of bits(b)) {
     let k = F.pas.length - 1, d = k, sans = 0;
-    for (; k >= 0 && sans <= trou && (F.faim[k] === 0 || F.suite[k] === 0); k--) if ((F.elle[k] >> g) & 1) { d = k; sans = 0; } else sans++;
+    for (; k >= 0 && sans <= trou && (F.faim[k] === 0 || F.suite[k] === 0); k--) if (((F.elle[k] | F.entre[k]) >> g) & 1) { d = k; sans = 0; } else sans++;
     r[g] = d <= 1 ? 0 : seconde(F.pas[d]);
   }
   return r;

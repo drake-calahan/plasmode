@@ -104,9 +104,14 @@ test('T2b-1b, 5 : la fourche — un bras mort sur un bras qui sert ne prend que 
   for (const [ou, o, [x, y]] of non) { const q = scene(o), avant = JSON.stringify({ ...instantane(q.monde), evenements: null }); assert.deepEqual(commander(q.monde, { type: 'rendre', x, y }).map(e => [e.type, e.code]), [['refus', 18]], ou); assert.equal(rendues(q.monde).length, 0); assert.ok(avant.length > 0); }
 });
 
+// (refondu, décision 199 (b) : il a joué avant que l'Appel aille droit ; sous cette règle ses bras vont ailleurs, et sa partie n'est plus la sienne. Le lieu du Détour la rejoue donc
+// sans `appelDroit`. Forme d'avant : `lireLieu('detour')`, tel quel)
+const { appelDroit: DROIT, ...LIEU31 } = lireLieu('detour');
+
 /** La partie du sixième joueur au tic `tic`, ses ordres rejoués. */
 function partie31(tic) {
-  const D = JSON.parse(readFileSync(new URL('./donnees/detour-31.json', import.meta.url), 'utf8')), P = creerPartie(lireLieu('detour'), { graine: 31, journal: D.journal.map(o => ({ tic: o.tic, commande: { ...o.commande, org: 1 } })) });
+  assert.equal(DROIT, 1);
+  const D = JSON.parse(readFileSync(new URL('./donnees/detour-31.json', import.meta.url), 'utf8')), P = creerPartie(LIEU31, { graine: 31, journal: D.journal.map(o => ({ tic: o.tic, commande: { ...o.commande, org: 1 } })) });
   while (mondeDe(P).tic < tic) { avancerPartie(P, 1); evenements(P); }
   return P;
 }
@@ -153,7 +158,7 @@ test('T2b-1b, 5 : le bras se rentre par le bout — rien ne se rompt, rien ne se
   soumettreJoueur(P, { type: 'rendre', x: 28, y: 61 }); const vus = [], mort = new Map(); let Q = null;
   for (let k = 1; k <= 240; k++) {
     for (const X of Q === null ? [P] : [P, Q]) avancerPartie(X, 1); for (const e of evenements(P)) if (e.org === 1 && (e.type === 'rupture' || e.type === 'delie')) vus.push(`${e.tic} ${e.type}`);
-    for (const i of bras) if (!mort.has(i) && M.proprio[i] !== 1) mort.set(i, k); if (k === 100) Q = restaurerPartie(lireLieu('detour'), structuredClone(instantanePartie(P)));
+    for (const i of bras) if (!mort.has(i) && M.proprio[i] !== 1) mort.set(i, k); if (k === 100) Q = restaurerPartie(LIEU31, structuredClone(instantanePartie(P)));
   }
   assert.deepEqual(vus, [], 'ni rupture ni part déliée'); assert.equal(mort.size, bras.length, 'tout le bras est parti'); assert.equal(empreintePartie(Q), empreintePartie(P), 'sauvé en route');
   assert.ok(Math.abs(cu.detritus[0] - sol0) < 1e-9 && Math.abs(cu.pertesDelie[0] - delie0) < 1e-9, `au sol ${cu.detritus[0] - sol0}, en part déliée ${cu.pertesDelie[0] - delie0}`);

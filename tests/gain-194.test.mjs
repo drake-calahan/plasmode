@@ -26,7 +26,9 @@ const chute = (avant, apres, o) => jouer([avant, avant, ...[apres].flat()], o).a
 
 test('194 (a, b) : dans trois parties, chaque chute a sa cause écrite, c\'est la plus lourde, sa part est juste, et le corps fait ce que l\'écran en dit', async () => {
   const T = {};
-  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 4, 3000], ['vivres', 2, 3000]]) {
+  // (refait à la troisième réunion, décision 199 (b) : l'Appel va droit, les parties changent ; forme d'avant : trancher 4 et vivres 2. À trancher 4, une chute de 2 S garde la cause plus lourde du pouls
+  // d'avant, écrite deux pouls au moins : 199-1 l'admet, 90 % des chutes au moins ; vivres 2 n'a plus de hausse)
+  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 3000], ['vivres', 12, 3000]]) {
     const { ecarts, ...J } = await juger(quoi, graine, { fin }); assert.deepEqual(ecarts, [], `${quoi} ${graine}`);
     for (const k in J) if (typeof J[k] === 'number') T[k] = (T[k] ?? 0) + J[k];
   }
@@ -43,8 +45,8 @@ test('194 (a, b) : dans trois parties, chaque chute a sa cause écrite, c\'est l
 
 test('194 (b, à La lampe) : elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
   const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.pertes >= 3 && T.nommees === T.pertes && T.vertes === 0 && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
-  // (refait à la réunion de T2b, décisions 191 a et 195 e : son corps est ailleurs, la lampe en brûle plus ; forme d'avant : − 3\d S)
-  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 5\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
+  // (refait à la réunion de T2b, décisions 191 a et 195 e : son corps est ailleurs, la lampe en brûle plus ; forme d'avant : − 3\d S ; puis à la troisième, décision 199 (b) ; forme d'avant : − 5\d S)
+  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 6\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
 });
 
 test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grandit, garde du sucre, épaissit, tient, maigrit, ou puise dans son sucre', () => {

@@ -1,0 +1,5 @@
+{"lieu":"detour","graine":1,"joueur":"ecran","dites":[{"id":"dabord","tic":465,"s":3.4,"ici":[59,70]},{"id":"relier","tic":1800,"s":5.9,"ici":[52,22]}],"lectures":1259,"ms":0.1,"pire":14.3}
+{"lieu":"detour","graine":2,"joueur":"ecran","dites":[{"id":"dabord","tic":465,"s":2.9,"ici":[57,69]},{"id":"relier","tic":4360,"s":5.9,"ici":[48,27]}],"lectures":1259,"ms":0.55,"pire":10.6}
+{"lieu":"detour","graine":3,"joueur":"ecran","dites":[{"id":"dabord","tic":1005,"s":4.9,"ici":[57,65]},{"id":"relier","tic":1800,"s":5.9,"ici":[50,23]}],"lectures":1259,"ms":0.08,"pire":5}
+{"lieu":"detour","graine":4,"joueur":"ecran","dites":[{"id":"dabord","tic":445,"s":5.9,"ici":[52,79]},{"id":"relier","tic":2180,"s":5.9,"ici":[47,44]}],"lectures":1259,"ms":0.15,"pire":5.5}
+{"lieu":"detour","graine":5,"joueur":"ecran","dites":[{"id":"dabord","tic":475,"s":5.9,"ici":[62,76]},{"id":"relier","tic":1800,"s":5.9,"ici":[53,22]}],"lectures":1259,"ms":0.07,"pire":5.1}

@@ -18,9 +18,11 @@ import { corpsSur, jouer, net, pouls } from './aides/gain-194.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
 const conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
+// (refondu, décision 199 (b) : le sixième et le septième joueur ont joué avant que l'Appel aille droit ; leurs parties se rejouent sans `appelDroit`. Forme d'avant : `lireLieu(…)`, tel quel)
+const leurLieu = nom => { const { appelDroit, ...l } = lireLieu(nom); assert.equal(appelDroit, 1); return l; };
 /** La partie du sixième joueur au tic 4140, avant le [Rétracter] de son bras mort en (28, 61) ; `voir` donne au ressenti la trame du tic. */
 function partie31() {
-  const D = JSON.parse(readFileSync(new URL('./donnees/detour-31.json', import.meta.url), 'utf8')), P = creerPartie(lireLieu('detour'), { graine: 31, journal: D.journal.filter(o => o.tic < 4140).map(o => ({ tic: o.tic, commande: { ...o.commande, org: 1 } })) });
+  const D = JSON.parse(readFileSync(new URL('./donnees/detour-31.json', import.meta.url), 'utf8')), P = creerPartie(leurLieu('detour'), { graine: 31, journal: D.journal.filter(o => o.tic < 4140).map(o => ({ tic: o.tic, commande: { ...o.commande, org: 1 } })) });
   const M = mondeDe(P), L = creerLecteur(), r = creerRessenti(), s = { P, M, r, v: null };
   s.avancer = () => { avancerPartie(P, 1); const E = evenements(P), t = prendreTrame(P); s.v = L.lire(t.buffer); r.trame(s.v); if (s.lire) s.lire(s.v); rendreTrame(P, t.buffer); return E; };
   while (M.tic < 3960) { avancerPartie(P, 1); evenements(P); } while (M.tic < 4140) s.avancer();
@@ -72,7 +74,7 @@ test('réunion : le second cœur fond dans un cœur plein, son sucre brûle : le
   // Premier contact, graine 42 (le septième joueur) : Azur coupe au tic 2012 ; le joueur touche la croix et relie au tic 2105. Vu sur la vraie page : « Second cœur fondu : − 15 S » et, dessous,
   // « ton second cœur a rendu son sucre au premier »
   const D = JSON.parse(readFileSync(new URL('./donnees/neuf-g-contact-42.json', import.meta.url), 'utf8')), relier = { type: 'appeler', ordre: 'relier', x: 62, y: 58, x2: 58, y2: 58, org: 1 };
-  const P = creerPartie(lireLieu('contact'), { graine: 42, journal: [...D.ordres.filter(o => o[0] < 2100).map(([tic, commande]) => ({ tic, commande: { ...commande, org: 1 } })), { tic: 2105, commande: relier }] });
+  const P = creerPartie(leurLieu('contact'), { graine: 42, journal: [...D.ordres.filter(o => o[0] < 2100).map(([tic, commande]) => ({ tic, commande: { ...commande, org: 1 } })), { tic: 2105, commande: relier }] });
   const M = mondeDe(P), L = creerLecteur(), r = creerRessenti(), dits = [], C = () => M.organismes[1].etat.coeurs; let avant = null, fonte = null, rangee = null;
   while (M.tic < 2460) {
     if (M.tic >= 2000) avant = C().map(c => c.tresor[0]);
