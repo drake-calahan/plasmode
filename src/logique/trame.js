@@ -799,7 +799,9 @@ function ecrireJ2(E, v, monde, org, tic, W) {
       // (les bouts d'une coupe du gué du Lichen ne sont pas entiers, lot R3 : la case du bout, arrondie vers le bas)
       if (t.genre === 0 || t.x < 0 || t.y < 0 || t.x >= W || revele[Math.floor(t.y) * W + Math.floor(t.x)] !== 1) continue;
       const b = IA_LARGEUR * ni++;
-      ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = t.x; ia[b + 3] = t.y; ia[b + 4] = t.cible; ia[b + 5] = t.tEffet;
+      ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = t.x; ia[b + 3] = t.y; ia[b + 5] = t.tEffet;
+      // (décision 194 f) un sort dit s'il épargne : sa cible y est négative ; la page qui reprend une partie n'a pas entendu l'annonce, et une menace ne se dit que si elle dévore
+      ia[b + 4] = t.genre === GENRES_INTENTION.sort && t.acte === ACTES_SORT.epargner ? -t.cible : t.cible;
     }
   }
   // puis (lot R6, partie 2 § 5.4) le Troc proposé ouvert de chaque rivale : genre 11, la cellule de contact du joueur à la

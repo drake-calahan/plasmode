@@ -572,6 +572,8 @@ export const GENRES_INTENTION = Object.freeze({ appelGisement: 1, appelEtendue: 
 export const CATEGORIES_MARQUE = Object.freeze({ reseau: 1, predation: 2, alliance: 3, exploration: 4, sobriete: 5, apprentissage: 6, organes: 7 });
 /** Champ 35 : la cause de l'état d'un jeton. */
 export const CAUSES_JETON = Object.freeze({ aucune: 0, poussee: 1, coupeEtrangere: 2, morsure: 3 });
+/** Champ 22, aperçu prêt (décision 194 f) : la cellule mourrait au pouls sans l'acte, et vit avec lui. */
+export const FANTOME_SAUVEE = 1 << 11;
 /** sortAnnonce : l'acte (a2). */
 export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
 /** annonce, intervention et champ 26 : le genre. */

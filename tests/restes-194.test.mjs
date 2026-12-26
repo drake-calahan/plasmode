@@ -105,9 +105,9 @@ test('194 (f) 3, 181 (d) : l\'aperçu d\'une coupe dit les cellules qu\'elle gar
       if (c.type !== 'couper') return;
       A ??= creerJumelle(P); B ??= creerJumelle(P);
       // un pouls joué par la règle avec la coupe, et sans elle ; les rivales n'y décident rien de neuf, comme dans l'aperçu
-      const jouer = (J, x) => { copierDans(J, P); for (const e of J.monde.etapes) if (e.nom === 'rivales') { e.periode = 1 << 30; e.phase = -1; } if (x !== null) soumettre(J.monde, { ...x, org: 1 }); for (let t = 0; t < FANTOME.tics; t++) { avancer(J.monde); J.monde.evenements.length = 0; } return J.monde.proprio; };
+      const jouer = (J, x) => { copierDans(J, P); for (const e of J.monde.etapes) if (e.nom === 'rivales') { e.periode = 1 << 30; e.phase = -1; } if (x !== null) soumettre(J.monde, { ...x, org: 1 }); for (let t = 0; t < FANTOME.tics; t++) { avancer(J.monde); J.monde.evenements.length = 0; } return J.monde; };
       const avant = Uint8Array.from(m.proprio), avec = jouer(A, c), sans = jouer(B, null), revele = m.organismes[1].revele, sauve = [0, 0, 0];
-      for (let i = 0; i < m.N; i++) if ((avant[i] === 1 || (avant[i] === 2 && revele[i] === 1)) && sans[i] !== avant[i] && avec[i] === avant[i]) sauve[avant[i]]++;
+      for (let i = 0; i < m.N; i++) if ((avant[i] === 1 || (avant[i] === 2 && revele[i] === 1)) && sans.proprio[i] !== avant[i] && avec.proprio[i] === avant[i] && avec.tDelie[i] < 0) sauve[avant[i]]++;   // (une cellule que la coupe délie ne vit qu'en attendant)
       const G = lancerFantome(P, c, { mode: 'complet' }); finir(G); const S = resultatFantome(G).sauvees, n = o => S.filter(i => avant[i] === o).length;
       for (const o of [1, 2]) { assert.ok(Math.abs(n(o) - sauve[o]) <= 1, `graine ${graine}, tic ${m.tic} : ${n(o)} sauvées à ${o}, ${sauve[o]} dans la règle`); total[o - 1] += n(o); }
       ecrireFantome(P, G); const t = prendreTrame(P), v = lecteur.lire(t.buffer), dit = net(texteFantome(v, c)); conforme(dit);

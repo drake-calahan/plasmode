@@ -10,7 +10,7 @@ import {
   OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
-  IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, GI_NUMERO, GI_X, GI_Y, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES,
+  IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, GI_NUMERO, GI_X, GI_Y, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES,
   BI_REVENU, BI_ENTRETIEN, BI_SURPLUS, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, PL_BRAS, tenuDe, rayonDe,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
@@ -180,6 +180,12 @@ export function creerRessenti() {
       modele.sorts.push({ org, souche: rivales.get(org)?.souche ?? soucheDe(vue, org), x, y, tEffet });
       return;
     }
+  }
+  // (décision 194 f) à la première trame d'une partie reprise, l'annonce est déjà passée : les sorts qui dévorent un cœur du joueur (cible positive : trame.md,
+  // champ 24) se relisent à leur épingle. Forme d'avant : la plaque Menace manquait, alors que son cœur allait être dévoré
+  function reprendreSorts(vue) {
+    const T = vue.intentionsAutres;
+    for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (T[b + IA_GENRE] === GENRES_INTENTION.sort && T[b + IA_CIBLE] > 0 && T[b + IA_T_EFFET] > vue.tic && !modele.sorts.some(s => s.org === T[b])) sort(vue, T[b], T[b + IA_T_EFFET]);
   }
   // garde les sorts que `tient` retient, et rend si l'un d'eux est parti
   function sansSorts(tient) { const L = modele.sorts, n = L.length; for (let k = n - 1; k >= 0; k--) if (!tient(L[k])) L.splice(k, 1); return L.length < n; }
@@ -498,8 +504,9 @@ export function creerRessenti() {
     trame(vue) {
       annonces = [];
       if (vue.tic < dernierTic) { modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; modele.gain.texte = ''; passe = []; vides = []; premier = -1; depart = -1; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
-      const neuve = vue.tic !== dernierTic;
+      const neuve = vue.tic !== dernierTic, reprise = dernierTic < 0 || vue.tic < dernierTic;
       if (neuve) evenements(vue);
+      if (reprise) reprendreSorts(vue);
       finsRivales(vue, neuve);
       while (modele.sorts.length > 0 && modele.sorts[0].tEffet <= vue.tic) modele.sorts.shift();
       dernierTic = vue.tic;

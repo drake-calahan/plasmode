@@ -52,6 +52,9 @@ export function aideOrdre(etat, libres = 1, eclaire = false, fixe = false) {
   return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0, fixe), annuler: nom === 'route' };
 }
 
+/** (Décision 194 f) [D'abord] ôte aux autres bras plus des trois quarts de leurs pointes : la bulle qui le propose le dit, et la feuille de l'épingle aussi. `n` : combien. */
+export const bulleDabord = (verbe, n) => I(`${verbe} d'abord : ${n > 1 ? 'les autres bras ralentiront' : 'l\'autre bras ralentira'}`);
+export const dabordRalentit = n => I(`[D'abord] ralentit ${n > 1 ? 'les autres bras' : 'l\'autre bras'}.`);
 /** (161 j) La bulle de visée : ce que l'ordre ferait à la cible sous la souris, le doigt ou la croix. */
 export const BULLES = Object.freeze({
   prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', feuille: 'Ouvrir sa feuille',
@@ -111,6 +114,7 @@ export function tousLesTextesDOrdre() {
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
   for (const c of Object.values(CAUSES)) t.push(texteRelierRefuse(c, 27), texteChuteRelier(c));
   t.push(bulleRelier(1), bulleRelier(14), etapeRelier(0, 14, false), etapeRelier(8, 14, false), etapeRelier(14, 14, true), etapeRelier(13, 14, true), etapeRelier(12, 14, true), PASSAGE_OUVERT, PASSAGE_PERDU, TIENDRA);
+  for (const n of [1, 2]) t.push(...['Servir', 'Prendre', 'Explorer'].map(v => bulleDabord(v, n)), dabordRalentit(n));
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   return t;
 }
