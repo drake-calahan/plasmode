@@ -107,7 +107,8 @@ export function creerRessenti() {
         for (const h of coeursAvant) if (c === null || (h.x - x) ** 2 + (h.y - y) ** 2 < (c.x - x) ** 2 + (c.y - y) ** 2) c = h;
         modele.usees.push({ x, y, age: 0, t0: t });
         const ligne = type === EVENEMENTS.morsureUsee ? ligneMorsureUsee : ligneUsure;   // (décision 154 e)
-        annonces.push({ cle: 'usure', texte: ligne(c === null ? 0 : x - c.x, c === null ? 0 : y - c.y) });
+        const dite = arrets.derniereDite(a1);   // (décision 186 e) ce que son étiquette disait
+        annonces.push({ cle: 'usure', texte: ligne(c === null ? 0 : x - c.x, c === null ? 0 : y - c.y, dite, dite === null ? 0 : soucheDe(vue, dite.org)) });
       } else if (type === EVENEMENTS.annonceTombee && a2 >= 0 && vue.revele[a2] === 1) {
         // (décision 162 f) avant, l'étiquette « Coupe d'Azur dans 0 s » disparaissait, et rien ne disait si elle avait coupé
         const texte = annonceParee(a3, rivales.get(a1)?.souche ?? soucheDe(vue, a1));
@@ -271,7 +272,8 @@ export function creerRessenti() {
       // (158 d, 164 f) un Relier dit ce qu'il a poussé de son passage, puis qu'il est ouvert ; son tracé est sur la carte (trace-ordres.js) :
       // ni trait de service, ni « en attente » une fois ouvert, où il ne pousse plus que ce qui meurt. (183) S'il s'use, une seule étiquette dit les deux
       if (o === TYPES_EPINGLE.relier) {
-        const p = passageDe(vue, r), mot = etapeRelier(p.faites, p.n, p.ouvert), dit = !p.ouvert && O[b + OR_DABORD] === 1 ? `${SERVICE_DABORD} · ${mot}` : mot;
+        const p = passageDe(vue, r), mot = p.n === 0 && !p.ouvert ? null : etapeRelier(p.faites, p.n, p.ouvert);   // (S1-2f) sans passage encore lu, aucun « 0 cellule sur 0 »
+        const dit = !p.ouvert && O[b + OR_DABORD] === 1 ? (mot === null ? SERVICE_DABORD : `${SERVICE_DABORD} · ${mot}`) : mot;
         L.push({ numero, rang: r + 1, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: dit, nu: dit, use: dans === null ? null : suse(dans, type), dans, type, garde: dit, mot: null, mots: null, motsNus: null }); continue;
       }
       if (O[b + OR_SERVIE] < 0) continue;
@@ -514,7 +516,6 @@ export function direRessenti(ressenti, vue, carnet, temps) {
 // ---------------------------------------------------------------- la pose à l'écran
 
 const ECART_TEXTE = 6, ECART_ALERTES = 6;
-const coupent = (o, q) => Math.abs(o.x - q.x) < (o.l + q.l) / 2 - 1 && Math.abs(o.y - q.y) < (o.h + q.h) / 2 - 1;
 
 /**
  * Le modèle `m` posé à l'écran : `{ traits: [{ x0, y0, x1, y1, etat, use, dabord }], croix: [{ x, y }], ondes: [{ x, y, r }],
@@ -538,7 +539,11 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   const e = echelle > 1 ? echelle : 1, ech = camera.echelle, S = m.services;
   const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], etiquettes: [], cachees: 0 };
   K.s = s; K.services = S; K.versEcran = versEcran; K.mesurer = mesurer; K.e = e; K.h = Math.round(18 * e); K.L = camera.largeurEcran; K.H = camera.hauteurEcran;
-  K.fortes = fortes; K.nFortes = nFortes; K.bandeau = bandeau; K.anneau = anneau; K.evites = evites; K.nTrajet = nTrajet; K.annonces = annonces;
+  K.bandeau = bandeau; K.anneau = anneau; K.nTrajet = nTrajet;
+  FORTES.n = ANNONCES.n = EVITES.n = POSEES.n = 0;
+  for (let k = 0; k < nFortes; k++) { const q = fortes[k]; FORTES.ajouter(q.x, q.y, q.l, q.h); }
+  for (let k = 0; k < annonces.length; k++) { const q = annonces[k]; ANNONCES.ajouter(q.x, q.y, q.l, q.h); }
+  for (let k = 0; k < evites.length; k++) { const q = evites[k]; EVITES.ajouter(q.x, q.y, q.l, q.h); }
   for (let k = 0; k < S.length; k++) {
     const o = S[k];
     if (o.route || (o.x0 === o.x1 && o.y0 === o.y1)) continue;   // une Morsure (154 e) n'a pas de trait ; une Route a son chemin (trace-ordres.js)
@@ -591,17 +596,32 @@ class Boite { constructor() { this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h =
 class Coins { constructor() { this.x0 = 0.5; this.y0 = 0.5; this.x1 = 0.5; this.y1 = 0.5; } }
 const RIEN = Object.freeze([]), PLACES = 12, LIEUX = new Float64Array(2 * PLACES), LARGEURS = new Float64Array(3);
 const PA = new Lieu(), PB = new Lieu(), PC = new Lieu(), PD = new Lieu(), PE = new Lieu(), COMBAT = new Coins(), BROUILLON = new Boite();
-const K = { s: null, services: RIEN, versEcran: null, mesurer: null, e: 1, h: 18, L: 0, H: 0, fortes: RIEN, nFortes: 0, bandeau: RIEN, anneau: null, evites: RIEN, nTrajet: 0, annonces: RIEN };
+const K = { s: null, services: RIEN, versEcran: null, mesurer: null, e: 1, h: 18, L: 0, H: 0, bandeau: RIEN, anneau: null, nTrajet: 0 };
+// (Réunion de T2a, décision 186 i) Les rectangles centrés de l'image, à plat (x, y, l, h) : les mots des autres toiles, ce qu'un mot évite, les mots posés. Lus
+// en objets, leurs formes diffèrent, et V8 mettait en boîte chacun de leurs nombres à chaque place essayée : 26 370 octets par redessin dans la vraie partie de
+// la graine 13, à 2:30 (tests/aides/allocations-melee.mjs)
+class Rectangles {
+  constructor() { this.t = new Float64Array(4 * 128); this.n = 0; }
+  ajouter(x, y, l, h) {
+    const b = 4 * this.n++;
+    if (b >= this.t.length) { const t = new Float64Array(2 * this.t.length); t.set(this.t); this.t = t; }
+    this.t[b] = x; this.t[b + 1] = y; this.t[b + 2] = l; this.t[b + 3] = h;
+  }
+}
+const FORTES = new Rectangles(), ANNONCES = new Rectangles(), EVITES = new Rectangles(), POSEES = new Rectangles();
 
-function coupeUne(o, liste, n) {
-  for (let k = 0; k < n; k++) if (coupent(o, liste[k])) return true;
+/** Le rectangle centré `o` coupe-t-il le `k`-ième de `t`, de plus de 1 px dans chaque sens ? */
+const coupe = (o, t, k) => Math.abs(o.x - t[4 * k]) < (o.l + t[4 * k + 2]) / 2 - 1 && Math.abs(o.y - t[4 * k + 1]) < (o.h + t[4 * k + 3]) / 2 - 1;
+function coupeUne(o, R, n = R.n) {
+  const t = R.t;
+  for (let k = 0; k < n; k++) if (coupe(o, t, k)) return true;
   return false;
 }
 function libre(o) {
   if (o.x - o.l / 2 < 0 || o.x + o.l / 2 > K.L || o.y - o.h / 2 < 0 || o.y + o.h / 2 > K.H) return false;
-  if (coupeUne(o, K.fortes, K.nFortes) || coupeUne(o, K.annonces, K.annonces.length)) return false;
+  if (coupeUne(o, FORTES) || coupeUne(o, ANNONCES)) return false;
   for (let k = 0; k < K.bandeau.length; k++) { const b = K.bandeau[k]; if (o.x + o.l / 2 > b.x && o.x - o.l / 2 < b.x + b.l && o.y + o.h / 2 > b.y && o.y - o.h / 2 < b.y + b.h) return false; }
-  return !coupeUne(o, K.s.etiquettes, K.s.etiquettes.length);
+  return !coupeUne(o, POSEES);
 }
 // la tête d'une épingle du joueur sous le rectangle centré o
 function surEpingle(o) {
@@ -612,9 +632,10 @@ function surEpingle(o) {
   return false;
 }
 // (S1-2c2) ce qu'une étiquette couvre, sauf ce que son point `p` désigne : l'épingle dont il est la pointe, le flocon où elle est posée
-const designe = (p, q) => Math.abs(p.x - q.x) <= q.l / 2 && Math.abs(p.y - q.y) <= q.h / 2;
+const designe = (p, t, k) => Math.abs(p.x - t[4 * k]) <= t[4 * k + 2] / 2 && Math.abs(p.y - t[4 * k + 1]) <= t[4 * k + 3] / 2;
 function couvre(o, p, lieu, propre) {
-  for (let k = 0; k < K.evites.length; k++) { const q = K.evites[k]; if (coupent(o, q) && !(propre && k >= K.nTrajet && (designe(p, q) || designe(lieu, q)))) return true; }
+  const t = EVITES.t;
+  for (let k = 0; k < EVITES.n; k++) if (coupe(o, t, k) && !(propre && k >= K.nTrajet && (designe(p, t, k) || designe(lieu, t, k)))) return true;
   return false;
 }
 function colle(o) {
@@ -649,8 +670,8 @@ function etiquette(genre, texte, p, r, alerte = false, tour = false, boite = nul
       const dx = LIEUX[2 * k], dy = LIEUX[2 * k + 1];
       o.x = Math.round(p.x + dx); o.y = Math.round(p.y + dy);
       if (dx === 0) o.x = Math.round(Math.min(Math.max(o.x, o.l / 2 + 2), L - o.l / 2 - 2));
-      if (!libre(o) || (tour && surEpingle(o)) || (rang === 0 && couvre(o, p, lieu, propre)) || (rang === 1 && coupeUne(o, K.evites, K.nTrajet)) || (genre === 'faim' && colle(o))) continue;
-      s.etiquettes.push({ genre, texte: c === 0 ? texte : liste ? court[c] : court, x: o.x, y: o.y, l: o.l, h, alerte, ax: lieu.x, ay: lieu.y });
+      if (!libre(o) || (tour && surEpingle(o)) || (rang === 0 && couvre(o, p, lieu, propre)) || (rang === 1 && coupeUne(o, EVITES, K.nTrajet)) || (genre === 'faim' && colle(o))) continue;
+      s.etiquettes.push({ genre, texte: c === 0 ? texte : liste ? court[c] : court, x: o.x, y: o.y, l: o.l, h, alerte, ax: lieu.x, ay: lieu.y }); POSEES.ajouter(o.x, o.y, o.l, h);
       return;
     }
   }

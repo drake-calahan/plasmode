@@ -534,6 +534,20 @@ function dansLeDisque(monde, O, org, a) {
 }
 
 /**
+ * (Décision 188 a du J3 ; odeur.js) La cellule i est-elle sous une lampe qui brûle, annoncée (état 0) ou allumée (1) ? Son disque, celui que l'écran
+ * montre et que brulerDisque brûle. La lampe à deux octants (Le dédale, Carmin) n'a pas de place à l'écran et ne brûle rien : jamais.
+ */
+export function sousLampe(monde, i) {
+  const O = monde.etatJ2.observateur; if (O.forme !== 1) return false;
+  const An = O.annonces, L = monde.L, x = i % L, y = (i / L) | 0, R2 = O.lampeRayon * O.lampeRayon;
+  for (let r = 0; r < An.length; r++) {
+    const a = An[r]; if (a.genre !== 2 || a.etat === 2 || a.cx < 0) continue;
+    if ((x - a.cx) * (x - a.cx) + (y - a.cy) * (y - a.cy) <= R2) return true;
+  }
+  return false;
+}
+
+/**
  * Lot I5-carmin-b (décision 145 h, D3 d'I5-carmin) : à la chute de la lampe qui brûle, etat.lieu.lampeEvitee — 1 si plus
  * de la moitié des cellules du joueur qui étaient dans le disque à l'annonce (etatJ2.lampeZone) n'y sont plus (2·n1 < n0),
  * sinon 0 ; écrite seulement s'il y en avait (n0 > 0) : la dernière lampe du lieu compte. lampeZone revient à 0.

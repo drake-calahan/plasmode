@@ -28,7 +28,7 @@ const MUTATIONS = [
   ['D2c', 'la trame date une marche qui n\'aura pas lieu', TR, 'coeurIrait(monde, org, coeurs[h]) ? effet : -1, x,', 'effet, x,', coeur],
   ['D2d', 'la page parle d\'un cœur en place comme d\'un cœur qui marche', VE, ' ? FAIM_MUETTE : -1) : null;', ' ? null : null) : null;', coeur],
   ['D3a', '[Poussée] offerte sans lire le refus', HU, 'COMMANDES.pousser, refusPoussee(vue, feuille.numero, seuilPoussee)', 'COMMANDES.pousser, 0', offres],
-  ['D3b', '[D\'abord] offerte sur une épingle qui n\'attire rien', OF, 'if (b < 0 || !attire(vue, b)) return JAMAIS;\n  let n', 'if (b < 0) return JAMAIS;\n  let n', offres],   // (motif refondu, décision 163 e ; forme d'avant : « return b < 0 || !attire(vue, b) ? JAMAIS : 0; »)
+  ['D3b', '[D\'abord] offerte sur une épingle qui n\'attire rien', OF, 'if (b < 0 || !attire(vue, b)) return JAMAIS;\n  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;\n  let n', 'if (b < 0) return JAMAIS;\n  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;\n  let n', offres],   // (motif refondu, décision 163 e ; forme d'avant : « return b < 0 || !attire(vue, b) ? JAMAIS : 0; »)
   ['D3c', 'la cause d\'un bouton grisé n\'est pas écrite', HU, 'if (causes.length > 0) base.pourquoi = [...base.pourquoi, ...causes];', '', offres],
   ['D3d', '[Trancher] offerte sans veine sous la puce', HU, 'vue.structures[r * ST_LARGEUR + ST_Y]) !== null) decisions', 'vue.structures[r * ST_LARGEUR + ST_Y]) !== undefined) decisions', offres],
   ['D3e', '[Rétracter] au numéro que deux structures portent', OF, 'return n > 1 ? PREFIXES_STRUCTURE[t] + numero : numero;', 'return numero;', offres],
@@ -36,7 +36,7 @@ const MUTATIONS = [
   ['D4b', 'le bandeau d\'Azur sur une épingle', LE, 'for (let k = 0; k < s.epingles.length; k++) { const o = s.epingles[k]; if (azurCoupe', 'for (let k = 0; k < 0; k++) { const o = s.epingles[k]; if (azurCoupe', etiquettes],
   ['D4c', 'le bandeau d\'Azur sur un flocon', LE, 'if (azurCoupe(E, o.x - r, o.y - r, o.x + r, o.y + r)) return true;', '', etiquettes],
   ['D4d', 'le bandeau d\'Azur sur le combat', LE, 'if (azurCoupe(E, x0, y0, p.x + d, p.y + d)) return true;', '', etiquettes],
-  ['D4e', 'les mots du ressenti sur un flocon', RE, '  for (let k = 0; k < K.evites.length; k++) { const q = K.evites[k]; if (coupent(o, q) && !(propre', '  for (let k = 0; k < 0; k++) { const q = K.evites[k]; if (coupent(o, q) && !(propre', etiquettes],
+  ['D4e', 'les mots du ressenti sur un flocon', RE, 'for (let k = 0; k < EVITES.n; k++) if (coupe(o, t, k) && !(propre', 'for (let k = 0; k < 0; k++) if (coupe(o, t, k) && !(propre', etiquettes],
   ['D5a', 'une part déliée vaut le corps du joueur', IN, 'return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 ? 0 : 1;', 'return 1;', arrivee],
   ['D5b', 'une épingle atteinte ne dit pas le trou qui reste', RE, 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);', 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) ;', arrivee],
   ['D5c', 'un trou comblé reste dit', RE, 'if (o === null) L.splice(k, 1); else', 'if (o !== null)', arrivee],

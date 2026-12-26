@@ -76,7 +76,7 @@ const MUTATIONS = [
   ['S2', 'le second cœur se fond sans un mot', RS, 'texte: SECOND_FONDU }', 'texte: \'\' }', second],
   ['S3', 'le second cœur disparaît sans un mot', RS, 'texte: SECOND_PERDU }', 'texte: \'\' }', second],
   ['S4', 'le second cœur repu parle pour le premier', VE, ' && (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) === 0;', ';', second],
-  ['S5', 'le second cœur affamé parle pour le premier', VE, ' || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0) return null;', ') return null;', second],
+  ['S5', 'le second cœur affamé parle pour le premier', VE, ' || (C[c + CO_REPU] & REPU_PROVISOIRE) !== 0 || ordreDuCoeur', ' || ordreDuCoeur', second],
   ['S6', 'le second cœur ne porte pas son nom', RS, 'L.push({ x: C[b + CO_X], y: C[b + CO_Y], texte: SECOND_COEUR, court: null }); continue;', 'continue;', second],
   ['S10', 'le carnet dit « Cœur repu » pour le second cœur', 'src/interface/carnet.js', '&& !duSecondCoeur(vue, V[b + EV_TYPE], V[b + EV_A1]) && a.si(', '&& a.si(', second],
   ['S7', 'le passage vers la part traverse les murs et les rivales', VE, 'if (P[j] !== 0) continue;\n      marques[j] = g; avant.set(j, c);', 'marques[j] = g; avant.set(j, c);', second],

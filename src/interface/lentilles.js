@@ -11,7 +11,7 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur } from './vue-ecran.js';
+import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur } from './vue-ecran.js';
 import { insecable } from './textes/typographie.js';
 import { partFrontCommun } from './textes/acte2.js';
 import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonces.js';
@@ -23,7 +23,7 @@ import {
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
-import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, aFaim, COEUR_SANS_SUCRE, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, aFaim, COEUR_SANS_SUCRE, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
@@ -57,6 +57,9 @@ const chevauche = (p, q) => Math.abs(p.x - q.x) < (p.l + q.l) / 2 && Math.abs(p.
 // sortie (TRAVAUX), hors de ce que la scène rend ; les textes qui changent sont gardés par leur valeur affichée (garde.js).
 const TRAVAUX = new WeakMap(), TETES = tetesNeuves();
 const RANGS = Array.from({ length: EP_LIGNES + 1 }, (_, k) => String(k + 1));
+// (décision 186 b) les mots d'un déplacement ordonné, un par nombre de pas, gardés : la flèche se refait à chaque image
+const MOTS_ORDRE = [], MOTS_ORDRE_COURTS = [];
+const motOrdre = pas => (MOTS_ORDRE[pas] ??= etiquetteOrdre(pas)), motOrdreCourt = pas => (MOTS_ORDRE_COURTS[pas] ??= ordreCourt(pas));
 const TEXTE_FAIM = etiquetteFaim(''), TEXTE_CHERCHE = etiquetteFaim('', false), TEXTE_FAIM_VERS = etiquetteFaim('corps'), TEXTE_PART_VERS = etiquetteFaim('corps', false);
 // les restes et les débits de la lentille Flux, écrits d'avance jusqu'à 4 095 S
 const RESTES = tableEntiers(etiquetteReste, 4095, GI_LIGNES), DEBITS = tableEntiers(etiquetteDebit, 4095, TR_LIGNES);
@@ -233,17 +236,19 @@ export const FLECHE_MIN = 3;
  * 163 k), sinon « Ton cœur cherche à manger » ; jamais un trait vers un endroit où il ne va pas (décision 157 e, défaut N4 du second joueur neuf).
  * Un cœur qui reste en place dans un corps qui perd (`enPlace`) n'a pas de flèche : la cause seule, « Ton cœur ne reçoit rien ».
  * Un cœur `repu` ne porte que le mot court, « Ton cœur part manger » (décision 184 h ; avant, sa flèche sans un mot).
+ * (Décision 186 b) Un cœur que le joueur envoie quelque part (`ordre`, ses pas au champ 52) a la même flèche, le long du chemin de son ordre, et dit
+ * « Ton cœur va où tu l'envoies : 12 pas » ; à l'étroit, « Ton cœur y va : 12 pas ».
  * Un trait de moins de FLECHE_MIN pas est allongé dans la direction de son dernier pas. Écrit la flèche de t (p : le centre du cœur à
  * l'écran), la rend.
  */
 // une largeur paire : la moitié d'une largeur impaire est un nombre à virgule, que la toile met en boîte
 const pair = l => (Math.ceil(l) + 1) & -2;
-function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affame, repu) {
+function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affame, repu, ordre) {
   const f = t.fleche, tete = t.q, X = f.px, Y = f.py, C = vue.chemins, b = r * CM_LARGEUR, n = enPlace || C === undefined ? 0 : C[b + CM_PAS];
   const px = Math.round(p.x) | 0, py = Math.round(p.y) | 0;   // aux pixels entiers : un nombre à virgule passé à la toile alloue (ecran-allocations)
   f.x0 = px; f.y0 = py; f.x1 = px; f.y1 = py; f.trait = n > 0; f.pas = n; X[0] = px; Y[0] = py;
-  f.texte = enPlace ? COEUR_SANS_SUCRE : n > 0 ? (affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS) : affame ? TEXTE_FAIM : TEXTE_CHERCHE;   // (décision 181 a)
-  f.court = affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;
+  f.texte = ordre > 0 ? motOrdre(ordre) : enPlace ? COEUR_SANS_SUCRE : n > 0 ? (affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS) : affame ? TEXTE_FAIM : TEXTE_CHERCHE;   // (décision 181 a)
+  f.court = ordre > 0 ? motOrdreCourt(ordre) : affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;
   f.l = pair(mesurer(f.texte)); f.h = HAUTEUR_ETIQUETTE;
   // plus court au portrait d'un téléphone, et là où le long ne trouve pas de place (poserFleche)
   f.lCourt = n > 0 ? pair(mesurer(f.court)) : 0;
@@ -545,6 +550,8 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   const coeurs = (sortie.coeurs ??= []), lobes = (sortie.lobes ??= []), C = vue.coeurs;
   let fleche = null, nl = 0;
   n = 0;
+  let mene = -1;   // (décision 186 b) le premier cœur que le joueur envoie quelque part : la flèche est à lui avant un cœur qui a faim
+  for (let r = CO_LIGNES - 1; r >= 0; r--) if (C[r * CO_LARGEUR + CO_X] >= 0 && ordreDuCoeur(vue, r) > 0) mene = r;
   for (let r = 0; r < CO_LIGNES; r++) {
     const b = r * CO_LARGEUR;
     if (C[b + CO_X] < 0) continue;
@@ -553,10 +560,11 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6;
     const k = lobeDe(vue, r, lobe);
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
-    const marche = fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME ? marcheDuCoeur(vue, r) : FAIM_MUETTE;
+    if (r === mene) { fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, false, false, false, ordreDuCoeur(vue, r)); fleche.repu = false; }
+    const marche = mene < 0 && fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME ? marcheDuCoeur(vue, r) : FAIM_MUETTE;
     if (marche === null || marche === 0 || marche === -1) {   // (décision 157 e) avant son premier pas, l'étiquette datée de ressenti.js suffit
       const repu = (C[b + CO_REPU] & 1) === 1;
-      fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), repu);
+      fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), repu, 0);
       // (lot U1b, U1-7 ; audit D7) un cœur repu (bit du nutriment S) et affamé à la fois : « Cœur repu » le dit au panneau
       // Économie ; « Cœur affamé » se tait, la flèche reste, à 50 % au dessin (repu) ; sans trait, rien
       fleche.repu = repu; if (repu && !fleche.trait) fleche = null;
@@ -819,7 +827,7 @@ const etroit = camera => camera.j2 === true && estPortrait(camera) && !(camera.p
 const SOLIDITE_REDUITE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle];
 const SOLIDITE_COMPLETE = [TYPES_STRUCTURE.pont, TYPES_STRUCTURE.boucle, TYPES_STRUCTURE.charniere, TYPES_STRUCTURE.isthme];
 // la souche de l'organisme `org` (champ des souches) ; 0 s'il n'y est pas
-function soucheDe(vue, org) {
+export function soucheDe(vue, org) {
   const S = vue.souches;
   for (let r = 0; S && r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_NUMERO] === org) return S[r * SO_LARGEUR + SO_SOUCHE] | 0;
   return 0;

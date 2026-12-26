@@ -1,5 +1,5 @@
-// PLASMODE v2 — les mutations de la tâche S1-2c3 (décisions 158 d, 161 d, h et k, 163 a, 164 f, 168 e, 172 b, 173 a ; docs/v2/s1/lot-s1-2c3.md), sur le
-// modèle de mutations-s2c2.mjs. Relevé : docs/v2/s1/releves/s2c3-mutations.jsonl.
+// PLASMODE v2 — les mutations de la tâche S1-2c3 (décisions 158 d, 161 d, h et k, 163 a, 164 f, 168 e, 172 b, 173 a ; docs/v2/s1/lot-s1-2c3.md), et de S1-2h (188 a à c ; lot-s1-2h.md : O9 à O15, G14 à G16, P23 et P24), sur le
+// modèle de mutations-s2c2.mjs. Relevés : docs/v2/s1/releves/s2c3-mutations.jsonl et s2h-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-s2c3.mjs <copie> [--json] [--seules=O1,R3,…]
 //         node tools/sondes/mutations-s2c3.mjs <dépôt> --verifier [--json]
@@ -11,11 +11,12 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', SO = 'src/logique/sol.js', EN = 'src/jeu/enregistrement.js';
+const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', SO = 'src/logique/sol.js', OB = 'src/logique/observateur.js', EN = 'src/jeu/enregistrement.js';
 const OR = 'src/interface/ordres.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js';
 const PR = 'src/interface/propositions.js', OF = 'src/interface/offre.js', RC = 'src/interface/rencontres.js', BA = 'src/interface/barre.js', SE = 'src/interface/selection.js';
 const EC = 'src/interface/automates/ecran.js', automate = ['tests/automate-ecran-j2.test.mjs'];
 const odeur = ['tests/odeur-s2c3.test.mjs'], ecran = ['tests/ecran-s2c3.test.mjs'], ordres = ['tests/ordres-s2c3.test.mjs'], gestes = ['tests/gestes-s2c3.test.mjs'], affichage = ['tests/affichage-s2c3.test.mjs'], propose = ['tests/propositions-s2c3.test.mjs'];
+const odeur2 = ['tests/odeur-s2h.test.mjs'], gestes2 = ['tests/gestes-s2h.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // O : l'Appel posé sur une odeur suit le flocon (161 k)
@@ -27,12 +28,20 @@ const MUTATIONS = [
   ['O6', 'la liste du tic se garde pour le suivant', OD, '  T.nSuivis[0] = 0;\n', '', odeur],
   ['O7', 'l\'usure de l\'épingle ne repart pas de zéro', IN, 'org.sansProgres[r] = 0; org.meilleureDist[r] = s >= 0', 'org.meilleureDist[r] = s >= 0', odeur],
   ['O8', 'l\'épingle change de place sans un mot', RE, 'modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: ODEUR_SUIVIE, age: 0, t0: t });', '', ecran],
+  // (S1-2h, 188 a) pas sous une lampe ; puis trois gardes sans essai (contre-s1-2c3, m2 : X13, X22, X23)
+  ['O9', 'l\'Appel suit un flocon sous la lampe', OD, ' || sousLampe(monde, i)', '', odeur2],
+  ['O10', 'une lampe annoncée ne compte pas encore', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.etat !== 1 || a.cx < 0', odeur2],
+  ['O11', 'une lampe allumée ne compte plus', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.etat !== 0 || a.cx < 0', odeur2],
+  ['O12', 'une lampe éteinte compte encore', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.cx < 0', odeur2],
+  ['O13', 'l\'épingle est sur le flocon, le corps pousse encore vers l\'ancien point (X13)', IN, 't.type = TYPE_GISEMENT;\n  recalculerAttrait(monde, org);\n', 't.type = TYPE_GISEMENT;\n', odeur2],
+  ['O14', 'l\'Appel suit un flocon dont l\'écran n\'a montré aucune odeur (X22)', OD, 'sansTache[g] === 1 || ', '', odeur2],
+  ['O15', 'deux cibles en attente finissent sur un même flocon (X23)', OD, 'if (J[a].x >= 0 && J[a].type === TYPE_GISEMENT && gisement[J[a].y * L + J[a].x] === g) return true;', '', odeur2],
   // R : la case [Relier] (158 d, 161 a à c, 164 f, 165)
   ['R1', 'le second bras part comme le premier', OR, 'x2: b[0], y2: b[1] })', 'x2: a[0], y2: a[1] })', ordres],
   ['R2', 'le refus ne dit pas sa cause', OR, 'texteRelierRefuse(a.refus.cause, a.cellules), { cle:', 'BULLES.relierRien, { cle:', ordres],
   ['R3', 'l\'aperçu ne montre pas le passage', OR, 'jalons: points }, chemin: a.chemin });', 'jalons: points } });', ordres],
   ['R4', 'un premier bras mort pendant la visée reste marqué', CT, 'jalons = SANS_JALON; dire(pointsDe(arme).mots.perdu);', '', ordres],
-  ['R5', '[Poussée] s\'offre à un passage plein, où elle ne pousse rien', OF, 'if (p !== null && p.ouvert && p.faites >= p.n) return REFUS_ECRAN.plein;', '', ordres],
+  ['R5', '[Poussée] s\'offre à un passage plein, où elle ne pousse rien', OF, 'if (relierPlein(vue, b)) return REFUS_ECRAN.plein;   // (165)', '//', ordres],
   ['R6', 'la chute d\'un Relier ne dit pas sa cause', RE, 'annonces.push({ cle: \'relierTombe\', texte: texteChuteRelier(a2) });', '', ordres],
   ['R7', '« Passage ouvert » se dit encore trois fois', RE, 'annonces.push({ cle: \'relie\', texte: `${PASSAGE_OUVERT}.` });', 'annonces.push({ cle: \'relie\', texte: `${PASSAGE_OUVERT}.` }); modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_OUVERT, age: 0, t0: t });', ordres],
   ['R8', 'le refus de la commande perd sa cause', CT, 'if (commande !== COMMANDES.appeler) return null;\n    if (raison === RAISONS.ordreInvalide && a3 >= 16)', 'if (commande !== COMMANDES.appeler) return null;\n    if (false)', ordres],
@@ -55,7 +64,7 @@ const MUTATIONS = [
   ['G3', 'un doigt qui tremble sur un bras donne un ordre', OR, '|| Math.hypot(x - dx, y - dy) <= RAYON_BOUT) return null;', ') return null;', gestes],
   ['G4', 'un flocon que ton corps tient ne garde pas l\'Appel', OR, 'if (gisementDe(vue, i) >= 0 || floconDessine(vue, w.x, w.y, w) !== null) return true;', '', gestes],
   ['G5', 'près d\'Azur, l\'écran choisit seul', CT, 'if (d !== null && (m === null || (libres() <= 0 && aRevenir() <= 0))) {', 'if (false) {', gestes],
-  ['G6', 'l\'aperçu d\'une Morsure glissée n\'offre pas [Appel ici]', CT, 'demanderMorsure(m, appelProche(sx, sy)); return;', 'demanderMorsure(m); return;', gestes],
+  ['G6', 'l\'aperçu d\'une Morsure glissée n\'offre pas [Appel ici]', CT, 'demanderMorsure(m, appelProche(sx, sy, m)); return;', 'demanderMorsure(m); return;', gestes],
   ['G7', 'la feuille du doute ne met pas l\'ordre du ruban d\'abord', CT, 'proche: true, dabord: m === null };', 'proche: true, dabord: false };', gestes],
   ['G8', 'sous un doigt immobile, le ruban garde l\'ordre d\'il y a un tic', CT, 'pioche === null && (vue.tic !== rTic || ', 'pioche === null && (false && vue.tic !== rTic || ', gestes],
   ['G9', 'le ruban de Relier ne dit pas sa longueur', LE, '|| e.ruban.genre === \'tenir\' || e.ruban.genre === \'relier\'))', '|| e.ruban.genre === \'tenir\'))', gestes],
@@ -63,6 +72,10 @@ const MUTATIONS = [
   ['G11', 'un lieu où Relier et Tenir sont fermés change de geste', OR, 'if ((!relier && !tenir) || proprioA(', 'if (proprioA(', gestes],
   ['G12', 'un flocon déjà tenu attire le doigt posé sur un bras', OR, 'return c !== null && c.typeAppel === \'gisement\' && tenuDe(vue.gisements[gisementDe(vue, c.y * vue.W + c.x) * GI_LARGEUR + GI_TENU_RAYON]) !== 1;', 'return c !== null && c.typeAppel === \'gisement\';', gestes],
   ['G13', 'l\'étiquette du ruban couvre la goutte du second bras', LE, 's.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28', '28', gestes],
+  // (S1-2h, 188 b) le doigt sur une pierre
+  ['G14', 'sur une pierre, l\'Appel se cherche depuis la pierre', CT, 'versPart(c) : { x: r.x, y: r.y });', 'versPart(c) : { x: Math.floor(w.x), y: Math.floor(w.y) });', gestes2],
+  ['G15', 'sur une pierre, le doute ne se demande pas', CT, 'd = doute(w);   // (188 b)', 'd = m !== null || c !== null ? doute(w) : null;   // (188 b)', gestes2],
+  ['G16', 'le ruban d\'un doute sur une pierre se dit refusé', CT, 'valide: morsure || d !== null || cibleAppel(', 'valide: morsure || cibleAppel(', gestes2],
   // A : autour des ordres (172 b 3, 173 a)
   ['A1', 'la place de la croix d\'une bulle partie laisse passer le toucher', HU, 'garde.hidden = false;', '', affichage],
   ['A2', 'l\'étiquette d\'Azur garde sa place à toutes les vues', LE, 'a.place = 0; v[0] = camera.cx;', 'v[0] = camera.cx;', affichage],
@@ -89,11 +102,14 @@ const MUTATIONS = [
   ['P15', '[Relier] se propose alors qu\'un passage est déjà posé', PR, 'E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;', 'false) return null;', propose],
   ['P16', '[Cœur] se propose à un cœur qui marche déjà', PR, 'pas[r] = places[r] === undefined ? -Infinity : tic;', 'pas[r] = -Infinity;', propose],
   ['P17', '[Cœur] se propose à celui dont l\'ordre vient de partir', PR, 'if (etat.arme === \'coeur\' || etat.fantome) vise = tic;', '', propose],
-  ['P18', 'au portrait, la proposition ne se voit pas', HU, 'm.bulle = bulle && (d.u1 === true || proposition) ?', 'm.bulle = bulle && d.u1 === true ?', propose],
+  ['P18', 'au portrait, la proposition ne se voit pas', HU, 'm.bulle = bulle && (d.u1 === true || d.portrait || proposition) ?', 'm.bulle = bulle && d.u1 === true ?', propose],
   ['P19', 'au portrait, sa bulle couvre le disque', HU, 'if (d.portrait && pire > 0) {', 'if (false) {', propose],
-  ['P20', 'au portrait, elle attend une bulle que personne ne voit', 'src/jeu/principal.js', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', 'contexte.rencontre = rencontres.montree();', propose],
+  ['P20', 'au portrait, elle n\'attend pas la première rencontre qui s\'y montre', 'src/jeu/principal.js', 'contexte.rencontre = rencontres !== null && rencontres.montree();', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', propose],
   ['P21', 'la fenêtre change de taille : la bulle garde sa place d\'avant', HU, ' && o.largeur === L && o.hauteur === H, x0 = o.x', ', x0 = o.x', propose],
   ['P22', 'au portrait trapu, elle se pose plus bas que l\'écran', HU, 'couvre = y + h <= H - marge ? couvertureBulle(', 'couvre = true ? couvertureBulle(', propose],
+  // (S1-2h, 188 c et e) deux gardes sans essai (contre-s1-2c3, m2 : X20, X9)
+  ['P23', '[Mordre] ne se propose que si le corps est près de l\'endroit demandé (X20)', 'src/interface/portee-morsure.js', 'return i >= 0 && defautPortee(', 'return i >= 0 && vue.proprio.some((p, k) => p === JOUEUR && Math.max(Math.abs(k % vue.W - demande.x), Math.abs(Math.floor(k / vue.W) - demande.y)) <= RAYON_DEMANDE + 2) && defautPortee(', gestes2],
+  ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur }),\n", gestes2],
   // B : un panneau coupé (161, critère 2)
   ['B1', 'au portrait, l\'état Délié est coupé', HU, '(portrait ? DELIE_PORTRAIT : DELIE)(', '(DELIE)(', ecran],
 ];

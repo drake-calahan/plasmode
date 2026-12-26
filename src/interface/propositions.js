@@ -6,7 +6,7 @@
 // coupe, ce qui affame, ce qui s'amincit, ce qui traîne). Une ligne porte `id`, `ordre` (la case qui bat ; null : le bouton de la bulle),
 // `bouton` (celui du contrôle ; null : aucun), `notion` (celle du lieu qui ouvre l'ordre), `texte` (textes/ordres.js), `tient` (lectures de
 // suite avant de paraître), `lache` (lectures sans la cause avant de s'en aller), `tousLes` (une lecture sur combien la cherche) et `cause(vue, etat)` : { x, y } en cellules, ce que la bulle
-// désigne, ou null. Une cause ne lit que la trame (et, pour [Mordre], la demande que garde le contrôle) ; la même trame rend la même réponse.
+// désigne (et `texte`, s'il n'est pas celui de la ligne), ou null. Une cause ne lit que la trame (et, pour [Mordre], la demande que garde le contrôle) ; la même trame rend la même réponse.
 //
 // creerPropositions garde la mémoire d'une partie : chaque ligne parle une fois par lieu (vues(), que la page garde avec les bulles de première
 // rencontre), DUREE_PROPOSITION secondes en tout ; [Mordre], une fois par [Appel jusqu'ici], tant que le contact dure. Muette pendant une visée
@@ -20,16 +20,17 @@
 import {
   JOUEUR, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
   CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, CO_LARGEUR, CO_LIGNES, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TYPES_STRUCTURE, typeDeCode, sursisDe,
-  AN_GENRE, AN_ETAT, AN_C0, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, GENRES_INTENTION, OR_DABORD, OR_SERVIE, OR_LARGEUR,
+  AN_GENRE, AN_ETAT, AN_C0, AN_LARGEUR, AN_LIGNES, BI_SURPLUS, CO_TRESOR, GENRES_ANNONCE, GENRES_INTENTION, OR_DABORD, OR_SERVIE, OR_LARGEUR,
 } from './lecteur-trame.js';
 import { apercuRoute, corpsRelie } from './route.js';
 import { apercuRelier, RELIER_MAX } from './relier.js';
-import { epinglesRivales, tenirConvient, RAYON_Z } from './vue-ecran.js';
+import { epinglesRivales, ordreDuCoeur, tenirConvient, RAYON_Z } from './vue-ecran.js';
 import { FAIM_AFFAME } from './observer.js';
 import { refusDabord } from './offre.js';
 import { coeursMobiles } from './ordres.js';
 import { contactPres } from './portee-morsure.js';
-import { TEXTES_PROPOSITIONS } from './textes/ordres.js';
+import { TEXTES_PROPOSITIONS, COEUR_PEU_DE_SUCRE } from './textes/ordres.js';
+import { aFaim } from './textes/eveil.js';
 
 /** Secondes d'affichage d'une ligne (161 h) ; tics entre deux lectures. */
 export const DUREE_PROPOSITION = 6, PAS_PROPOSITION = 5;
@@ -41,7 +42,7 @@ export const ALLONGE = 2, ETAPE_MIN = 10, NEUF = 100;
 export const ECART_COUPE = 8;
 /** Le rayon de corps ôté autour de la puce d'un bras pour savoir s'il sert un flocon ; la distance d'un cœur à son flocon où le déplacer sert encore. */
 export const RAYON_BRAS = 3, LOIN_DU_FLOCON = 6;
-/** Les tics sans un pas après lesquels un cœur ne marche plus : affamé, il en fait un par pouls (60 tics ; coeur.js, rythmePas), et la trame ne dit pas l'ordre qu'il suit. */
+/** Les tics sans un pas après lesquels un cœur ne marche plus : affamé, il en fait un par pouls (60 tics ; coeur.js, rythmePas). */
 export const ARRET = 70;
 /** Les tics de deux Appels posés avant de dire que le corps n'en sert qu'un (deux pouls : la mesure de `servie` en couvre un). */
 export const AGE_PARTAGE = 120;
@@ -111,9 +112,10 @@ function causeCoeur(vue, etat, marche) {
   let pas = null;
   for (let r = 0; r < M.length; r++) {
     const c = r * CO_LARGEUR;
-    if (M[r] < 0 || !(C[c + CO_FAIM] >= FAIM_AFFAME) || C[c + CO_CIBLE_X] >= 0 || marche(r)) continue;
+    if (M[r] < 0 || !(C[c + CO_FAIM] >= FAIM_AFFAME) || C[c + CO_CIBLE_X] >= 0 || marche(r, vue)) continue;
     pas ??= parcourir(vue, floconsTenus(vue).flat(), i => vue.proprio[i] === JOUEUR);
-    if (pas[M[r]] > LOIN_DU_FLOCON) return lieuDe(vue, M[r]);
+    // (réunion de T2a ; 181 a) « a faim » du seul cœur dont l'étiquette le dit aussi
+    if (pas[M[r]] > LOIN_DU_FLOCON) return { ...lieuDe(vue, M[r]), texte: aFaim(C[c + CO_TRESOR], vue.bilan[BI_SURPLUS]) ? null : COEUR_PEU_DE_SUCRE };
   }
   return null;
 }
@@ -178,7 +180,7 @@ export const PROPOSITIONS = Object.freeze([
 ]);
 const MORDRE = 0, TOUTES = (1 << PROPOSITIONS.length) - 1;
 const JAMAIS_VU = () => false;   // une trame seule ne dit pas si un cœur marche
-const dite = (p, c) => ({ id: p.id, ordre: p.ordre, bouton: p.bouton, texte: p.texte, x: c.x, y: c.y });
+const dite = (p, c) => ({ id: p.id, ordre: p.ordre, bouton: p.bouton, texte: c.texte ?? p.texte, x: c.x, y: c.y });
 
 /** (161 h) La proposition que mérite cette trame, ou null : la première ligne de la table dont l'ordre est ouvert et la cause vraie. `etat` : celui du contrôle (sa demande `jusquici`). */
 export function proposer(vue, etat = {}, { notions = null } = {}) {
@@ -207,14 +209,15 @@ export function dangerDate(vue) {
  */
 export function creerPropositions({ notions = null, vues = 0 } = {}) {
   const n = PROPOSITIONS.length, ouverte = PROPOSITIONS.map(p => Array.isArray(notions) && notions.includes(p.notion));
-  const tient = new Int32Array(n), manque = new Int32Array(n), reste = new Float64Array(n).fill(DUREE_PROPOSITION), lieux = PROPOSITIONS.map(() => ({ x: 0, y: 0 }));
+  const tient = new Int32Array(n), manque = new Int32Array(n), reste = new Float64Array(n).fill(DUREE_PROPOSITION), lieux = PROPOSITIONS.map(p => ({ x: 0, y: 0, texte: p.texte }));
   const sortie = { id: '', titre: '', texte: '', ordre: null, bouton: null, partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let vu = (Number.isInteger(vues) ? vues : 0) & TOUTES & ~(1 << MORDRE);
   for (let k = 0; k < n; k++) if ((vu & (1 << k)) !== 0) reste[k] = 0;   // déjà dite ici, avant ce chargement
   let montree = -1, tic = -Infinity, instant = null, version = 0, demande = null, demandeVue = null, danger = false, lecture = -1;
   // le tic du dernier pas de chaque cœur, et celui où le joueur visait encore sa place (l'ordre parti, le premier pas attend jusqu'à un pouls)
   const places = [], pas = [], mobiles = []; let vise = -Infinity;
-  const marche = r => tic - Math.max(pas[r], vise) < ARRET, viser = etat => { if (etat.arme === 'coeur' || etat.fantome) vise = tic; };
+  // (décision 186 b) un ordre en cours se lit au champ 52, même quand le cœur attend le sucre de son pas
+  const marche = (r, vue) => ordreDuCoeur(vue, r) > 0 || tic - Math.max(pas[r], vise) < ARRET, viser = etat => { if (etat.arme === 'coeur' || etat.fantome) vise = tic; };
 
   const finie = k => (k === MORDRE ? demande === null : reste[k] <= 0);
   function finir(k) { if (k === MORDRE) demande = null; else { reste[k] = 0; vu |= 1 << k; } tient[k] = 0; }
@@ -245,7 +248,7 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
           const p = PROPOSITIONS[k];
           if (!ouverte[k] || finie(k) || lecture % p.tousLes !== 0) continue;
           const c = p.cause(vue, etat, marche);
-          if (c !== null) { manque[k] = 0; tient[k]++; if (lieux[k].x !== c.x || lieux[k].y !== c.y) { lieux[k].x = c.x; lieux[k].y = c.y; if (k === montree) version++; } }
+          if (c !== null) { if (tient[k] === 0) lieux[k].texte = c.texte ?? p.texte; manque[k] = 0; tient[k]++; if (lieux[k].x !== c.x || lieux[k].y !== c.y) { lieux[k].x = c.x; lieux[k].y = c.y; if (k === montree) version++; } }
           else if (tient[k] < p.tient) tient[k] = 0;
           else if (++manque[k] >= p.lache && !(k !== MORDRE && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)) { manque[k] = 0; if (k === montree || (vu & (1 << k)) !== 0) finir(k); else tient[k] = 0; }   // montrée, elle est dite
         }
@@ -265,7 +268,7 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
     proposition() {
       if (montree < 0) return null;
       const p = PROPOSITIONS[montree], o = sortie;
-      o.id = p.id; o.texte = p.texte; o.ordre = p.ordre; o.bouton = p.bouton; o.ancre.x = lieux[montree].x; o.ancre.y = lieux[montree].y;
+      o.id = p.id; o.texte = lieux[montree].texte; o.ordre = p.ordre; o.bouton = p.bouton; o.ancre.x = lieux[montree].x; o.ancre.y = lieux[montree].y;
       return o;
     },
     /** La croix : elle s'en va, et reste dite. */

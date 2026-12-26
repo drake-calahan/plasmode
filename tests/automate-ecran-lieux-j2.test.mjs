@@ -126,14 +126,18 @@ test('I7 (90 d) : agreger36 rend, par lieu et profil, la part de victoires, la r
 // (refondu, décision 163 a) Une partie de Premier contact et ses coupes arrêtées au cœur. Une coupe qui atteint le cœur d'une rivale a lieu en
 // deçà de lui et l'événement de refus le dit quand même (coupe.js, raison « cœur ») : la seule exception que l'essai 155 (d) admette. Elle est
 // comptée à part, et seulement si la rivale a perdu des cellules à ce tic. Forme d'avant : r.refus lu tel quel, « autres » compris.
+// (refondu à la réunion de T2a, décision 186 i) Un Appel vers un flocon que le corps tient déjà est refusé aussi, avec sa phrase (« Ton corps y est déjà »,
+// décision 154 f) : ce n'est pas une coupe. Compté à part, un par partie au plus ; sous la conduite d'Azur de 171, la graine 7 du lieu livré en a un, au tic
+// 2 940. Tout autre refus compte encore. Forme d'avant : celui-ci comptait comme « une coupe refusée ».
 function partieAuCoeur(graine, donnees) {
-  let coeur = 0, avant = 0;
+  let coeur = 0, avant = 0, dejaLa = 0;
   const r = partieEcranJ2('contact', graine, { source: donneesDe('contact', donnees), voir: vue => {
     let n = 0; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === 2) n++;
-    for (let l = 0; l < EV_LIGNES; l++) { const b = l * EV_LARGEUR, E = vue.evenements; if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.couper && E[b + 2] === RAISONS.coeur && n < avant) coeur++; }
+    for (let l = 0; l < EV_LIGNES; l++) { const b = l * EV_LARGEUR, E = vue.evenements; if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.couper && E[b + 2] === RAISONS.coeur && n < avant) coeur++; else if (E[b] === EVENEMENTS.refus && E[b + 1] === COMMANDES.appeler && E[b + 2] === RAISONS.dejaLa) dejaLa++; }
     avant = n;
   } });
-  return { ...r, coeur, refus: { ...r.refus, autres: r.refus.autres - coeur } };
+  assert.ok(dejaLa <= 1, `graine ${graine} : ${dejaLa} Appels vers un flocon déjà tenu`);
+  return { ...r, coeur, dejaLa, refus: { ...r.refus, autres: r.refus.autres - coeur - dejaLa } };
 }
 
 test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manqué, et tranchent depuis le bout de la rivale (Premier contact, graines 3 et 7)', () => {

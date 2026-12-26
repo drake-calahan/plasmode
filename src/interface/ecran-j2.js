@@ -15,13 +15,13 @@
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGEE, placeRefus, surDisque, zoneFantome, placeAlerte } from './hud.js';
 export { placeRefus };
-import { couchesJ2, couchesActe2, largeurTexte, tracerMenace } from './lentilles.js';
+import { couchesJ2, couchesActe2, largeurTexte, soucheDe, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
 import { JE_LIBRES } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
 import { eclaireRivale, tracerLumiereLame } from './lumiere-lame.js';
 import { creerMots } from './etiquettes.js';
-import { HAUT_ANNONCE } from './annonces.js';
+import { boitesAnnonces } from './annonces.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIGNES_BOUTONS } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
@@ -311,6 +311,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   }
   // (lot U1a, U1-1) la police et la hauteur des étiquettes à l'échelle de l'écran (refaites quand la disposition change)
   // (lot I4) `ton` : la couleur du texte (le ton d'alerte du Front commun), COULEURS.texte sinon
+  const annonces = [];
   const mots = creerMots();   // (163 c) les mots de la dernière image, que le contrôle lit
   let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
   // (décision 163 c) `genre`, `o` : ce que nomme le mot, pour le toucher (etiquettes.js)
@@ -407,13 +408,15 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (lot U1a, U1-4) les menaces : cercles de 30 px × e au moins, liserés noirs, tirets rouges, plaque « ✂ Scalpel 2:59 »
     for (const m of C.menaces) tracerMenace(ctx, m, d.e, largeurTexte);
+    boitesAnnonces(vue, camera, d.e, largeurTexte, soucheDe, annonces);   // (réunion de T2a) où chaque mot se pose, l'un au-dessus de l'autre au besoin
+    let a = 0;
     for (const e of C.epinglesRivales) {
       ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
       // (lot I4, § 2.3) la pastille du Troc proposé : un anneau de la souche autour de l'épingle
       if (e.pastille) { ctx.strokeStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
-      if (e.texte) etiquette(e.texte, e.x, e.y - HAUT_ANNONCE, COULEURS.texte, 'intention', e);
+      if (e.texte) { const b = annonces[a++]; etiquette(e.texte, b.x, b.y, COULEURS.texte, 'intention', e); }
     }
-    for (const q of C.poussees) etiquette(q.texte, q.x, q.y, COULEURS.texte, 'poussee', q);
+    for (const q of C.poussees) { const b = annonces[a++]; etiquette(q.texte, b.x, b.y, COULEURS.texte, 'poussee', q); }
     ctx.setLineDash(PLEIN);
   }
 

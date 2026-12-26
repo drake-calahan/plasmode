@@ -54,7 +54,7 @@ const MUTATIONS = [
   ['D1', '« Pourquoi » vide', A1, 'pourquoi: [...paradeAnnonce(genre, libres, faim)],', 'pourquoi: [],', mots],
   ['D2', 'la parade sans regarder les Appels libres', PA, 'p[libres > 0 || p.length === 1 ? 0 : 1]', 'p[0]', mots],
   ['D3', '« affamé » toujours', A2, "g.faim === 0 ? '' : ' affamé'", "' affamé'", mots],
-  ['D4', 'le combat s\'écrit sur l\'annonce', RS, ' || coupeUne(o, K.annonces, K.annonces.length)) return false;', ') return false;', mots],
+  ['D4', 'le combat s\'écrit sur l\'annonce', RS, ' || coupeUne(o, ANNONCES)) return false;', ') return false;', mots],
   ['D5', 'l\'annonce cherchée ailleurs qu\'où elle est tracée', 'src/interface/annonces.js', 'o.y = p.y - HAUT_ANNONCE;', 'o.y = p.y + 3 * HAUT_ANNONCE;', mots],
   ['D6', 'elle vient manger, la feuille ne le dit pas', HU, 'faim: vientMangerLa(vue, l, souche)', 'faim: false', mots],
   ['E1', 'les mots de l\'écran du J2 ne se vident plus d\'une image à l\'autre (Z4)', J2, 'ctx.clearRect(0, 0, L, H); mots.vider();', 'ctx.clearRect(0, 0, L, H);', gardes],

@@ -127,11 +127,11 @@ test('164, garde de 163 (a) : l\'automate à l\'écran, son glisser vers un floc
 });
 
 test('164, garde de 163 (c) : dans l\'anneau de l\'Objectif, le mot d\'une épingle nomme son épingle, pas l\'anneau autour duquel il est écrit', () => {
-  // l'Objectif est un flocon où deux épingles sont plantées : celle qui s'use, à son bord, et une autre au centre de l'anneau
+  // (refondu, décision 186 d : forme d'avant, /s'use dans/) l'Objectif est un flocon où deux épingles sont plantées : celle qui s'éteint, à son bord, et une autre au centre de l'anneau
   const ordre = o => { const l = new Array(F.OR_LARGEUR).fill(-1); for (const [k, v] of Object.entries({ 0: 2, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 15: 1, ...o })) l[k] = v; return l; };
   const vue = monde({ objectif: { id: 1, progres: 1, cible: 8, gisement: 1 }, gisements: [{ numero: 1, x: 60, y: 62, reste: 120, resteInitial: 200, rayon: 4 }],
     epingles: [{ numero: 3, x: 62, y: 62, t0: 100 }, { numero: 5, x: 60, y: 62, t0: 160 }], s1: { ordres: [ordre({ 1: 1, 2: 1, 4: 200, 16: 100 }), ordre({})] } });
-  const b = sur(vue), m = mot(b, /s'use dans/), O = b.scene.objectif, p = b.ecran(62, 62); assert.ok(Math.hypot(p[0] - O.x, p[1] - O.y) < O.r, `l'épingle est dans l'anneau : ${JSON.stringify([p, O.x, O.y, O.r])}`);
+  const b = sur(vue), m = mot(b, /s'éteint dans/), O = b.scene.objectif, p = b.ecran(62, 62); assert.ok(Math.hypot(p[0] - O.x, p[1] - O.y) < O.r, `l'épingle est dans l'anneau : ${JSON.stringify([p, O.x, O.y, O.r])}`);
   const r = b.toucher([m.x, m.y]);
   assert.deepEqual([r.etat.feuille?.genre, r.etat.feuille?.numero, r.soumis.length], ['epingle', 3, 0]);
 });

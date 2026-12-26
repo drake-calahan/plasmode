@@ -78,8 +78,10 @@ const MUTATIONS = [
   // son prix à l'aperçu
   ['V1', 'l\'aperçu dit le prix à un cœur affamé', FA, 'F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;', 'F.actePrix = PRIX_PAS_COEUR;', prix],
   ['V2', 'l\'aperçu dit 0 S à tout cœur affamé, en place ou non', FA, 'F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;', 'F.actePrix = H.faim >= 3 ? 0 : PRIX_PAS_COEUR;', prix],
-  ['V3', 'l\'aperçu ne dit pas le rythme', FA, 'a[4] = F.refus !== 0 ? 0 : F.acteK2; a[5] = F.acteY;', 'a[4] = F.refus !== 0 ? 0 : F.acteK2;', prix],
-  ['V4', 'l\'aperçu dit le rythme du premier cœur', FA, 'rythmePas(m, org, c.coeur)', 'rythmePas(m, org, 0)', prix],
+  // (V3 et V4 suivent la décision 186 a : le champ 45 dit la durée jusqu'à l'arrivée, non plus le rythme d'un pas ; formes d'avant : « a[5] = F.acteY; »
+  // ôté, et « rythmePas(m, org, c.coeur) » lu pour le cœur 0)
+  ['V3', 'l\'aperçu ne dit pas la durée', FA, 'a[4] = F.refus !== 0 ? 0 : F.acteK2; a[5] = F.fini ? F.marche : 0;', 'a[4] = F.refus !== 0 ? 0 : F.acteK2;', prix],
+  ['V4', 'l\'aperçu suit le premier cœur', FA, 'H = org.etat.coeurs[F.commande.coeur];\n  if (H !== undefined && H.cellule === F.acteCible)', 'H = org.etat.coeurs[0];\n  if (H !== undefined && H.cellule === F.acteCible)', prix],
   ['Z11', 'l\'aperçu lit la faim du premier cœur', FA, 'F.actePrix = pasGratuit(m, org, H) ? 0 : PRIX_PAS_COEUR;', 'F.actePrix = pasGratuit(m, org, org.etat.coeurs[0]) ? 0 : PRIX_PAS_COEUR;', prix],
   // les gardes de Relier sans essai (contre-s1-2a3.md, m1 ; contre-s1-2a2-b.md, n2)
   ['Z5', 'le second bout mort d\'un passage tenu n\'est jamais regardé', RE, 'for (let k = 0; k < n; k += n - 1) if (proprio', 'for (let k = 0; k < n; k += n) if (proprio', gardes],

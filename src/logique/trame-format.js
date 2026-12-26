@@ -395,9 +395,11 @@ export const BP_REVENU = 0, BP_ENTRETIEN = 1, BP_SURPLUS = 2, BP_STOCK_P = 3, BP
 export const VI_X = 0, VI_Y = 1, VI_RESTE = 2, VI_FLOCONS = 3, VI_FAIM = 4, VI_COEUR = 5, VI_LARGEUR = 6;
 /** Champ 52, chemins des cœurs (décision 172 c ; écrit par trame.js, coeur.js, cheminDuCoeur) : une ligne par cœur du joueur, dans l'ordre du
  * champ 11. CM_PAS, le nombre de pas qu'il a devant lui jusqu'à sa cible par le plus court chemin dans son corps, celui que la règle
- * prend (80 au plus : la suite n'est pas écrite) ; 0 s'il ne marche pas à cet instant (faim sous 3, cœur fixe, déplacement ordonné, un autre corps
- * trop près, arrivé). CM_PREMIER et la suite : ses pas depuis sa cellule, PAS_PAR_ENTIER par entier, codés comme au champ 50 (PAS_X). */
-export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4;
+ * prend (80 au plus : la suite n'est pas écrite) ; 0 s'il ne marche pas à cet instant (faim sous 3, cœur fixe, un autre corps
+ * trop près, arrivé). CM_PREMIER et la suite : ses pas depuis sa cellule, PAS_PAR_ENTIER par entier, codés comme au champ 50 (PAS_X). (Décision
+ * 186 b) Un déplacement ordonné y écrit aussi son chemin, à toute faim et dans tout lieu, jusqu'à la cellule où le joueur l'envoie : CM_ORDONNE, un
+ * bit que les dix pas n'emploient pas, le marque dans l'entier CM_PREMIER. Le champ 11 garde la cible de la faim. */
+export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4, CM_ORDONNE = 1 << 30;
 /** Champ 53, portée de la Lame (décision 172 c ; écrit par la règle même, coupe.js, porteeLame), en bits, par cellule : PL_TRAIT, un trait du joueur
  * qui passe ici est accepté chez une rivale ; PL_BOUT, un trait qui commence ou finit ici l'est ; PL_BRAS, la cellule est dans le couloir d'une de ses
  * Morsures qui a pris. Ces trois-là, 0 partout tant que la coupe n'est pas ouverte. PL_PLAIE (décision 185 ; coupe.js, plaiesVisees) : cette pointe du joueur vise

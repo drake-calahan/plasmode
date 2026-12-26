@@ -74,7 +74,8 @@ const vide = o => ({ ...o, reste: 0, tenu: 0, debit: 0 });
 test('172 (c) 4 : un autre flocon se dit par sa direction ; rien sans baisse du revenu, ni pour un flocon que ton corps ne tenait pas ; la ligne reste 30 s', () => {
   const D = [{ numero: 0, x: 52, y: 52, reste: 299, resteInitial: 299, tenu: 1, debit: 12 }];
   const nord = jouer([{ revenu: 24 }, { revenu: 24 }, { revenu: 15, flocons: [...D, vide(FLOCON)] }], { epuise: { 2: 3 } });
-  assert.deepEqual(nord, [['', 0], ['', 0], ['Ton flocon vers le nord-ouest est vide : − 9 S par pouls', 1]]);
+  // (refondu, décision 186 e ; forme d'avant : « vers le nord-ouest »)
+  assert.deepEqual(nord, [['', 0], ['', 0], ['Ton flocon vers le haut à gauche est vide : − 9 S par pouls', 1]]);
   assert.equal(jouer([{ revenu: 24 }, { revenu: 24 }, { revenu: 24, flocons: [...D, vide(FLOCON)] }], { epuise: { 2: 3 } })[2][0], '', 'le revenu n\'a pas baissé');
   const sien = { ...FLOCON, tenu: 0 };
   assert.equal(jouer([{ revenu: 24, flocons: [...D, sien] }, { revenu: 24, flocons: [...D, sien] }, { revenu: 15, flocons: [...D, vide(FLOCON)] }], { epuise: { 2: 3 } })[2][0], '', 'il nourrissait Azur, pas toi');
@@ -84,7 +85,7 @@ test('172 (c) 4 : un autre flocon se dit par sa direction ; rien sans baisse du 
   assert.equal(apres[2][0], 'Ton flocon de départ est vide : − 12 S par pouls'); assert.equal(apres.reduce((s, d) => s + d[1], 0), 1, 'une fois au carnet');
   // une partie reprise en route : l'écran ne sait pas lequel était celui du départ, il dit où il est
   assert.equal(jouer([{ revenu: 24 }, { revenu: 24 }, { revenu: 12, flocons: [vide(D[0]), FLOCON] }], { epuise: { 2: 0 }, debutTic: 3059 })[2][0], 'Ton flocon sous ton cœur est vide : − 12 S par pouls');
-  for (const t of ['Ton flocon vers le nord-ouest est vide : − 9 S par pouls', 'Ton flocon sous ton cœur est vide : − 12 S par pouls']) conforme(t);
+  for (const t of ['Ton flocon vers le haut à gauche est vide : − 9 S par pouls', 'Ton flocon sous ton cœur est vide : − 12 S par pouls']) conforme(t);
 });
 
 // refondu avec lui (champ 29) : avant, « grandi » se disait dès que le nombre de cellules montait (2 cellules pour 2 S, graine 21, 5:53)

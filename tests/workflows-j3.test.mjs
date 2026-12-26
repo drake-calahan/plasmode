@@ -90,3 +90,18 @@ test('workflows : la tâche plan vérifie que la branche de batteries n\'ajoute 
   assert.ok(k < plan.indexOf('node tools/verif-j3.mjs --matrice batteries/plan.json'));
   assert.match(plan, /fetch-depth: 0/, 'la branche j3 doit être lue (origin/j3)');
 });
+
+// Ajouté à la réunion de T2a : la suite passait 55 minutes sur une seule machine.
+
+test('workflows : verification.yml joue la suite en parties égales, une par machine, toutes jouées même si l\'une échoue ; le code et les pages se vérifient avant les essais', () => {
+  const w = lire('verification.yml');
+  const parties = /\n\s+partie: \[([^\]]+)\]\n/.exec(w)[1].split(',').map(Number);
+  const total = Number(/node --test --test-shard=\$\{\{ matrix\.partie \}\}\/(\d+) "tests\/\*\*\/\*\.test\.mjs"/.exec(w)[1]);
+  // une partie oubliée laisserait des essais sans personne pour les jouer
+  assert.deepEqual(parties, Array.from({ length: total }, (_, k) => k + 1));
+  assert.match(w, /fail-fast: false/);
+  assert.doesNotMatch(w, /run: npm test/, 'aucune machine ne joue toute la suite');
+  for (const c of ['npm run verifier', 'npm run construire']) assert.ok(w.indexOf(c) > 0 && w.indexOf(c) < w.indexOf('--test-shard'), `${c} avant les essais`);
+  // l'aperçu ne part que si toutes les parties sont vertes
+  assert.match(w.slice(w.indexOf('\n  apercu:')), /needs: verifier/);
+});

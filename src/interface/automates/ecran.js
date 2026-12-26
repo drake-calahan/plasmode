@@ -295,7 +295,9 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
   // un toucher sur la cellule (x, y) ; si la loupe s'ouvre (deux candidats sous le doigt, § 6.4), un second toucher sur
   // l'image de la cellule dans la loupe, bruité de même
   function toucherCible(x, y) {
-    toucher(point(x, y));
+    toucher(point(x, y)); dansLaLoupe(x, y);
+  }
+  function dansLaLoupe(x, y) {
     const l = controle.etat().loupe;
     if (!l) return;
     const p = versEcran(camera, x + 0.5, y + 0.5);
@@ -416,9 +418,10 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           if (controle.etat().appels > avant) return true;
           mots.push(controle.etat().message?.cle ?? null);
           // (décision 163 a) le glisser a visé la rivale voisine (une Morsure) : l'Appel passe par sa feuille (154 f), ouverte là même où le
-          // doigt s'est relevé
+          // doigt s'est relevé ; (réunion de T2a) la loupe, si elle s'ouvre là (un flocon contre la rivale), se lit comme pour tout autre toucher
           if (controle.etat().fantome?.type !== 'mordre' && controle.etat().question?.type !== 'mordre') continue;
-          fermer(); toucher(b);
+          fermer(); toucher(b); dansLaLoupe(d.x, d.y);
+          if (controle.etat().appels > avant) return true;
           if (controle.etat().feuille?.genre === 'rivale' && !bouton('appel')) bouton('appelFlocon');
           if (controle.etat().appels > avant) return true;
         }

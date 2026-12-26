@@ -50,21 +50,26 @@ test('J3-96 (a) : le fantôme de deplacerCoeur écrit pas, pas restants et coût
     //   assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 0, 0, 2000 * d, 0], `${tics} tics : en calcul, x à −1`);
     // (décision 165 e, y porte les tics par pas : 10 pour un pas payé) refondu une seconde fois ; forme d'avant :
     //   assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 1, 0, 2000 * d, 0], `${tics} tics : en calcul, x à −1`);
-    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 1, 10, 2000 * d, 0], `${tics} tics : en calcul, x à −1`);
+    // (décision 186 a, y porte la durée de l'ordre à l'arrivée, 0 tant qu'elle se calcule) refondu une troisième fois ; forme d'avant :
+    //   assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 1, 10, 2000 * d, 0], `${tics} tics : en calcul, x à −1`);
+    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 1, 0, 2000 * d, 0], `${tics} tics : en calcul, x à −1`);
     while (!avancerFantome(Fa, 1e9).fini);
     ecrireFantome(P, Fa);
     const a = apercu(P, lecteur);
     // l'exécution : la même commande dans la partie, le même nombre de tics
     const Q = partie(), mq = PARTIE.mondeDe(Q), org = mq.organismes[1];
+    const H = org.etat.coeurs[0]; let arrive = 0;
     PARTIE.soumettreJoueur(Q, commande);
-    PARTIE.avancerPartie(Q, tics);
-    const H = org.etat.coeurs[0], reste = H.deplacement.actif === 1 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
+    for (let n = 1; n <= tics; n++) { PARTIE.avancerPartie(Q, 1); if (arrive === 0 && H.cellule === t) arrive = n; }
+    const reste = H.deplacement.actif === 1 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
     assert.ok(reste >= 0);
     // (décision 96 d, lot I3) refondu une fois ; forme d'avant :
     //   assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 0, 0, 2000 * d, 0], `${tics} tics : prêt`);
     // (décision 165 e) refondu une seconde fois ; forme d'avant :
     //   assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 1, 0, 2000 * d, 0], `${tics} tics : prêt`);
-    assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 1, 10, 2000 * d, 0], `${tics} tics : prêt`);
+    // (décision 186 a) refondu une troisième fois : y, les tics jusqu'à l'arrivée, 0 si la fin du fantôme ne l'a pas vue ; forme d'avant :
+    //   assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 1, 10, 2000 * d, 0], `${tics} tics : prêt`);
+    assert.deepEqual(a, [F.COMMANDES.deplacerCoeur, t, d, reste, 1, arrive, 2000 * d, 0], `${tics} tics : prêt`); assert.equal(arrive > 0, reste === 0);
     if (tics === 30) assert.ok(reste > 0, 'à 30 tics, le cœur n\'est pas arrivé');
     // hors du fantôme, la trame suivante porte 0
     annulerFantome(Fa); ecrireFantome(P, Fa);
@@ -326,21 +331,24 @@ test('164 g : l\'aperçu dit le prix de la règle : 0 S pour un cœur affamé, a
     const Fa = lancerFantome(P, commande, { mode: 'complet', tics });
     ecrireFantome(P, Fa);
     // (décision 165 e : y, les tics par pas) refondu une fois ; forme d'avant : « -1, 1, 0, gratuit ? 0 : 2000 * d, 0 », et « reste, 1, 0, gratuit … » une fois prêt
-    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 1, gratuit ? 60 : 10, gratuit ? 0 : 2000 * d, 0], `${nom} : en calcul`);
+    // (décision 186 a : y, les tics jusqu'à l'arrivée, 0 si elle n'est pas vue) refondu une seconde fois ; forme d'avant : « gratuit ? 60 : 10 » aux deux
+    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, -1, 1, 0, gratuit ? 0 : 2000 * d, 0], `${nom} : en calcul`);
     while (!avancerFantome(Fa, 1e9).fini);
     ecrireFantome(P, Fa);
     const Q = preparer(), mq = PARTIE.mondeDe(Q), org = mq.organismes[1], H = org.etat.coeurs[0];
-    PARTIE.soumettreJoueur(Q, commande); PARTIE.avancerPartie(Q, tics);
+    PARTIE.soumettreJoueur(Q, commande); let arrive = 0; for (let n = 1; n <= tics; n++) { PARTIE.avancerPartie(Q, 1); if (arrive === 0 && H.cellule === t) arrive = n; }
     const reste = H.deplacement.actif === 1 ? distanceDansCorps(mq, org, H.cellule, t) : 0;
     assert.equal(reste, gratuit ? d - 1 : Math.max(0, d - tics / 10), `${nom} : les pas faits en ${tics} tics`);
     if (gratuit) assert.equal(H.tresor[0], tresor, `${nom} : le trésor intact`);
-    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, reste, 1, gratuit ? 60 : 10, gratuit ? 0 : 2000 * d, 0], `${nom} : prêt`);
+    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, d, reste, 1, arrive, gratuit ? 0 : 2000 * d, 0], `${nom} : prêt`);
   }
 });
 
 // (décision 165 e ; contre-épreuve de S1-2a3, Z11) l'aperçu lit la fonction de la règle pour le cœur déplacé : son prix et son rythme, égaux au premier
 // pas de l'exécution
-test('165 e : l\'aperçu dit le rythme du pas avec son prix (y, en tics) : affamé et pressé, 0 S et 10 tics ; pressé sans faim, 2 S et 10 tics ; dans un corps à deux cœurs, ceux du cœur déplacé, non du premier', () => {
+// (décision 186 a) refondu une fois : y ne dit plus le rythme du premier pas mais la durée entière, au rythme de la règle ; forme d'avant :
+//   assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, 4, -1, coeur + 1, rythme, 1000 * prix * 4, 0], cas); annulerFantome(Fa);
+test('165 e, 186 a : l\'aperçu dit le prix et la durée au rythme de la règle : affamé et pressé, 0 S et 10 tics le pas ; pressé sans faim, 2 S et 10 tics ; dans un corps à deux cœurs, ceux du cœur déplacé, non du premier', () => {
   const lecteur = creerLecteur();
   // [faim du premier, du second, cœur pressé (−1 aucun), cœur déplacé] → [prix d'un pas en S, tics par pas]
   for (const [f0, f1, presse, coeur, prix, rythme] of [[3, 0, 0, 0, 0, 10], [3, 0, -1, 0, 0, 60], [0, 3, 0, 0, 2, 10], [0, 3, 0, 1, 0, 60], [3, 0, 0, 1, 2, 10], [3, 3, 1, 1, 0, 10], [3, 3, 1, 0, 0, 60]]) {
@@ -355,8 +363,11 @@ test('165 e : l\'aperçu dit le rythme du pas avec son prix (y, en tics) : affam
     const { P, M, org } = preparer(), c = org.etat.coeurs[coeur].cellule, L = M.L;
     let t = -1; for (let a = 0; a < org.n; a++) if (distanceDansCorps(M, org, c, org.liste[a]) === 4) t = org.liste[a]; assert.ok(t >= 0);
     const commande = { type: 'deplacerCoeur', coeur, x: t % L, y: (t - t % L) / L }, Fa = lancerFantome(P, commande, { mode: 'complet', tics: 5 }); ecrireFantome(P, Fa);
-    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, 4, -1, coeur + 1, rythme, 1000 * prix * 4, 0], cas); annulerFantome(Fa);
+    assert.deepEqual(apercu(P, lecteur), [F.COMMANDES.deplacerCoeur, t, 4, -1, coeur + 1, 0, 1000 * prix * 4, 0], cas);
+    let su = null; for (let k = 0; k < 400 && su === null; k++) { avancerFantome(Fa, 1e9); ecrireFantome(P, Fa); const a = apercu(P, lecteur); if (a[F.AA_Y] !== 0) su = a; } annulerFantome(Fa);
     const Q = preparer(), H = Q.org.etat.coeurs[coeur]; PARTIE.soumettreJoueur(Q.P, commande); PARTIE.avancerPartie(Q.P, 5);
     assert.deepEqual([H.cellule !== c, 40 - H.tresor[0]], [rythme === 10, prix], `${cas} : l'exécution, au tic 309`);
+    let n = 5; while (H.cellule !== t && n < 400) { PARTIE.avancerPartie(Q.P, 1); n++; }
+    assert.deepEqual([su?.[F.AA_Y], su?.[F.AA_COUT]], [n, 1000 * (40 - H.tresor[0])], `${cas} : la durée et le prix entiers`);
   }
 });

@@ -29,12 +29,14 @@ function ligneDe(vue, numero) {
 const attire = (vue, b) => attireA(vue, vue.epingles[b + EP_TYPE], vue.epingles[b + EP_X], vue.epingles[b + EP_Y]);
 function attireA(vue, type, x, y) { return type !== TYPE_MORSURE && type !== TYPES_EPINGLE.soin && !(type === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)); }
 
+// un Relier dont le passage est ouvert et entier : il ne pousse plus rien
+function relierPlein(vue, b) { if (vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.relier) return false; const p = passageDe(vue, b / EP_LARGEUR); return p.ouvert && p.faites >= p.n; }
+
 /** [Poussée] vers l'épingle `numero`, au seuil de trésor `seuil` du lieu : JAMAIS sur une Morsure ou une épingle qui tient le corps. */
 export function refusPoussee(vue, numero, seuil = 5) {
   const b = ligneDe(vue, numero);
   if (b < 0 || !attire(vue, b)) return JAMAIS;
-  const p = vue.epingles[b + EP_TYPE] === TYPES_EPINGLE.relier ? passageDe(vue, b / EP_LARGEUR) : null;
-  if (p !== null && p.ouvert && p.faites >= p.n) return REFUS_ECRAN.plein;   // (165) la règle la prend, et ne pousse rien
+  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;   // (165) la règle la prend, et ne pousse rien
   if (vue.jetons[JE_LIBRES] <= 0) return RAISONS.aucunJeton;
   for (let r = 0; r < PO_LIGNES; r++) if (vue.poussees[r * PO_LARGEUR + PO_ORG] === JOUEUR && vue.poussees[r * PO_LARGEUR + PO_FIN] > vue.tic) return RAISONS.verrou;
   let coeurs = 0, riche = 0;
@@ -55,12 +57,14 @@ export function pousseePossible(vue, seuil = 5) {
 /**
  * [D'abord] sur l'épingle `numero` : JAMAIS sur celle qui n'attire rien (intention.js, prioriserEpingle) ; (décision 163 e) refusé
  * quand elle est la seule à attirer : tout le corps y va déjà. Forme d'avant : offert, un ordre sans effet et sans un mot.
+ * (186 f) Refusé aussi sur un Relier ouvert et plein, comme la Poussée : rien n'y pousserait. Forme d'avant : offert.
  * `autres` : les Appels en route (appelsEnRoute), que la trame ne montre pas encore (160 a, 161). Lu par le bouton de la feuille (hud.js),
  * par F et les deux touchers (controle.js) et par la case de la barre (ordres.js) : tous disent la même chose (164 h).
  */
 export function refusDabord(vue, numero, autres = 0) {
   const b = ligneDe(vue, numero);
   if (b < 0 || !attire(vue, b)) return JAMAIS;
+  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;
   let n = 0;
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && attire(vue, r * EP_LARGEUR)) n++;
   return n + autres > 1 ? 0 : REFUS_ECRAN.seul;

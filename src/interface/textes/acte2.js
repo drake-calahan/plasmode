@@ -75,35 +75,43 @@ export const LIGNES_DEPLACER = gele({
   refus: 'Le cœur ne peut pas y aller.',
 });
 
-// (Décision 169 b) Le prix et la durée du moment : « gratuit, environ 2 min 40 » pour une marche de faim, « gratuit, 27 s » pour un cœur pressé,
-// « 6 S, 3 s » payé ; `rythme` : les tics par pas (champ 45, y). Avant : « coût 0 S ». Les pas restants d'un pouls suivent, comme avant (J3-88).
-const prixDuTrajet = ({ pas, restants, rythme = 0, cout }) => `${cout > 0 ? `${entier(cout / 1000)} S` : 'gratuit'}${rythme > 0 ? `, ${dureeDite(Math.round(pas * rythme / 10))}` : ''}${restants >= 0 ? ` · ${entier(restants)} pas restants` : ''}`;
-/** Une durée en mots : à la seconde sous une minute, à dix secondes près au-delà (« 54 s », « environ 2 min 40 », « environ 3 min »). */
+// (Décision 186 a) Le prix, ce que tu as, et la durée au rythme vrai : « 62 S, tu en as 15 · environ 1 min 20 ». `duree` : les tics de l'ordre à
+// l'arrivée, lus dans la jumelle (champ 45, y) ; 0 tant qu'elle calcule, −1 s'il n'arrive pas, MARCHE_LONGUE et plus au-delà. Tant que l'arrivée n'est
+// pas sue, le prix est celui du premier pas pour tous : il se dit « au plus », ou « tant qu'il a faim ». Avant (décision 169 b) : « 62 S, 31 s » pour un
+// cœur qui n'avait que 15 S et mettait plus d'une minute ; les pas restants d'un pouls (J3-88) se lisent toujours au champ 45, plus sur la fiche.
+const MARCHE_LONGUE = 1800;
+function trajetDit({ pas, duree = 0, cout, tresor }) {
+  if (duree < 0) return `${entier(pas)} pas · il n'arrivera pas : ce bras se retire avant`;
+  const su = duree > 0 && duree < MARCHE_LONGUE, prix = cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : su ? 'gratuit' : 'gratuit tant qu\'il a faim';
+  return `${entier(pas)} pas · ${prix} · ${su ? dureeDite(Math.max(1, Math.round(duree / 10))) : duree > 0 ? `plus de ${MARCHE_LONGUE / 600} min` : 'durée en calcul'}`;
+}
+/** Une durée en mots : à la seconde sous une minute, à dix secondes près au-delà (« 54 s », « environ 2 min 40 », « environ 3 min »), d'un seul tenant sur la ligne. */
 export function dureeDite(s) {
   if (s < 60) return `${s} s`;
-  const d = Math.round(s / 10) * 10, m = Math.floor(d / 60), r = d % 60; return `environ ${m} min${r > 0 ? ` ${r}` : ''}`;
+  const d = Math.round(s / 10) * 10, m = Math.floor(d / 60), r = d % 60; return `environ\u00a0${m}\u00a0min${r > 0 ? `\u00a0${r}` : ''}`;
 }
 
 /**
  * (Lot I2b, partie 5 § 2.3) La feuille du cœur à l'acte II : `{ vu, pourquoi }`. Vu : le trésor sur le plafond, repu ou
  * affamé (la feuille d'Éveil), et la faim en pouls de suite (champ 11, CO_FAIM). Pourquoi : le surplus du pouls, puis
- * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, pas restants à la fin du fantôme, ou le refus
- * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul), rythme (tics par pas), cout (S × 1 000),
+ * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, durée, ou le refus
+ * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul ; plus écrits), duree (tics jusqu'à l'arrivée ; 0 en calcul, −1 il n'arrive pas), cout (S × 1 000),
  * refus (true : refus prévu), horsCorps (refus prévu de raison « cible invalide »), coeur (le cœur déplacé, rang + 1 ;
  * 0 ou absent : non nommé) }` ou null ; `etat` : null, 'attente',
  * 'horsCorps'.
  */
-export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche = null, apercu = null, etat = null }) {
-  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus, marche });
+export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche = null, ordre = 0, apercu = null, etat = null }) {
+  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus, marche, ordre });
   const pourquoi = [base.pourquoi].flat();
+  let trajet = null;
   if (etat === 'attente') pourquoi.push(LIGNES_DEPLACER.attente);
   else if (etat === 'horsCorps') pourquoi.push(LIGNES_DEPLACER.horsCorps);
   else if (apercu !== null) {
     if (apercu.refus) pourquoi.push(apercu.horsCorps ? LIGNES_DEPLACER.horsCorps : LIGNES_DEPLACER.refus);
     // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
-    else pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${entier(apercu.pas)} pas · ${prixDuTrajet(apercu)}`);
+    else { trajet = trajetDit({ ...apercu, tresor }); pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${trajet}`); }
   }
-  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi };
+  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi, trajet };
 }
 
 /**

@@ -108,17 +108,17 @@ test('163 (h) : la page le montre : la ligne en couleur d\'alerte (data-alerte),
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud = \{[^\n]*\bsuiviAzur\b/);
 });
 
-// (refondu à la décision 177 : un flocon de son côté déjà appelé, elle atteint celui du centre au tic 1 240, 14 s plus tôt. Forme d'avant : au
-// tic 1 380, à dix près)
+// (Refondu à la décision 186 (i) : la partie est de nouveau celle de l'écran, où elle l'atteint au tic 1 383, à dix près, la forme de 163. Forme d'avant :
+// la conduite de 177, qui n'a pas joué cette partie, l'y menait au tic 1 240)
 test('163 (h) : au rejeu de la graine 14, l\'arrivée d\'Azur sur le flocon du centre se dit, et la barre retombe', () => {
   let lireM = null, avant = null, dit = -1;
   const s = creerSuiviAzur(), barres = [];
   rejouerNeuf(14, { fin: 1500, suivre(m) {
     lireM ??= lecteurDuMonde(m); const v = lireM(); suivreAzur(v, s);
-    if (v.tic % 20 !== 0 && v.tic < 1200) return;
+    if (v.tic % 20 !== 0 && v.tic < 1380) return;
     const p = panneau(v, s); barres.push(p.progres);
     if (p.alerte && dit < 0) { dit = v.tic; avant = barres.at(-2); assert.match(p.condition, /^Un flocon de plus : encore \d+\u00a0S$/); }
   } });
-  assert.ok(dit >= 1230 && dit <= 1250, `dit au tic ${dit}`);
+  assert.ok(dit >= 1370 && dit <= 1390, `dit au tic ${dit}`);
   assert.ok(avant >= 300, `la barre montait : ${avant} millièmes`); assert.ok(barres.slice(barres.indexOf(avant) + 1).includes(0), `elle a dépassé son plus haut : la barre s'est vidée (${barres.slice(-12)})`);
 });

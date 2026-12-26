@@ -163,7 +163,9 @@ const SANS_TACHE = [
   ['contact', 3, 1200, []],
   ['dedale', 2, 900, []],
 ];
-const EMPREINTES = [4275027133, 3731356418, 1181522768];
+// (refondu à la réunion de T2a, décision 186 i : celle de Premier contact est reprise, la conduite d'Azur de 171 y change la partie ; la même, 2311686396, l'étape
+// « odeurs » muette comme avec elle. Forme d'avant : 3731356418)
+const EMPREINTES = [4275027133, 2311686396, 1181522768];
 export function jouerSansTache([lieu, graine, fin, ordres]) {
   const P = creerPartie(lireLieu(lieu), { graine }), M = mondeDe(P);
   for (const [tic, c] of ordres) {

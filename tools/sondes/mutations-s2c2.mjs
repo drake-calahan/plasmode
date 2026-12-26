@@ -46,7 +46,7 @@ const MUTATIONS = [
   ['E1', 'le reste d\'une Poussée ne garde pas sa place', AN, 'o.x = p.x; o.y = p.y; o.l = Math.round(largeur(p.texte) * echelle);', 'o.x = -900; o.y = p.y; o.l = Math.round(largeur(p.texte) * echelle);', ecran],
   ['E2', 'la Poussée d\'une Route s\'écrit sur le rang de son jalon', AN, 'sortie.y -= (route ? SOMMET_JALON * echelle : SOMMET_EPINGLE)', 'sortie.y -= SOMMET_EPINGLE', ecran],
   ['E3', 'pendant une question, chaque numéro s\'écrit deux fois', LE, 'optionsRess.question = s.marques.length > 0;', 'optionsRess.question = false;', ecran],
-  ['E4', '« en attente » se pose sur un flocon', RE, '(rang === 0 && couvre(o, p, lieu, propre))', '(rang === 0 && coupeUne(o, K.evites, K.nTrajet))', ecran],   // (motif revu, S1-2e : la flèche du cœur en marche reste libre avant un flocon)
+  ['E4', '« en attente » se pose sur un flocon', RE, '(rang === 0 && couvre(o, p, lieu, propre))', '(rang === 0 && coupeUne(o, EVITES, K.nTrajet))', ecran],   // (motif revu, S1-2e : la flèche du cœur en marche reste libre avant un flocon)
   ['E5', '« Ton cœur ne reçoit rien » se colle à « Rompu ici »', RE, ' || (genre === \'faim\' && colle(o))', '', ecran],
   ['E6', 'la bulle de première rencontre prend le doigt', HU, 'box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }', 'box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); pointer-events: auto; z-index: 3; }', ecran],
   ['E7', 'sa croix redevient petite', HU, 'top: 0; min-width: calc(44px * var(--e, 1)); min-height: calc(44px * var(--e, 1));', 'top: 0; min-width: calc(24px * var(--e, 1)); min-height: calc(24px * var(--e, 1));', ecran],
@@ -70,16 +70,16 @@ const MUTATIONS = [
   ['T6', 'la carte de défaite dit un nombre écrit d\'avance', 'src/interface/textes/fins.js', 'Azur a pressé ton cœur ${secondes(azur.pas)} de suite', 'Azur a pressé ton cœur 10 s de suite', textes],
   // M : la Morsure qui ne prendra rien, « Azur a faim », le prix et la durée (168 c et d, 169 b)
   ['M1', 'tout acte joue 15 s', FA, 'c !== null && c.type === \'mordre\' && F.refus === 0', 'c !== null && F.refus === 0', aveux],
-  ['M2', 'l\'aperçu ne sait jamais ce qu\'elle prendra', FA, 'F.suite = c !== null && c.type === \'mordre\' && F.refus === 0 && tics < FANTOME.prise;', 'F.suite = false;', aveux],
+  ['M2', 'l\'aperçu ne sait jamais ce qu\'elle prendra', FA, 'F.suite = mord || (C.suivi[0] > 0 && F.refus === 0);', 'F.suite = C.suivi[0] > 0 && F.refus === 0;', aveux],
   ['M3', 'il le dit au bout d\'un pouls', FA, 'if (F.joues >= FANTOME.prise) {', 'if (F.joues >= FANTOME.tics) {', aveux],
   ['M4', 'le S pris avant l\'ordre compte', FA, 'evolution.morsure - F.pris0 - C.temoin.pris; }', 'evolution.morsure; }', aveux],
   ['M5', 'l\'écran le garde pour lui', HU, '${tient ? `${MORSURE_TIENT}\\n` : \'\'}', '', aveux],
-  ['M6', 'il le dit avant de le savoir', HU, 'A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1]', 'A[AA_RAISON] === 0 && A[AA_K1]', aveux],
+  ['M6', 'il le dit avant de le savoir', HU, 'A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] <', 'A[AA_RAISON] === 0 && A[AA_K1] <', aveux],
   ['M7', 'une cellule prise se dit « elle tient »', HU, 'export const CELLULE_PRISE = 0.3;', 'export const CELLULE_PRISE = 3;', aveux],
   ['M8', 'sa feuille ne dit pas qu\'Azur a faim', HU, 'vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;', 'false;', aveux],
   ['M9', 'elle le dit repue', HU, 'vue.vivres[VI_COEUR] >= 0 && vue.vivres[VI_FAIM] === 1;', 'vue.vivres[VI_COEUR] >= 0;', aveux],
-  ['M10', 'le déplacement tait sa durée', HU, 'rythme: apercu.rythme, ', '', aveux],
-  ['M11', 'une marche de faim dit « 0 S »', A2, '${cout > 0 ? `${entier(cout / 1000)} S` : \'gratuit\'}', '${entier(cout / 1000)} S', aveux],
+  ['M10', 'le déplacement tait sa durée', HU, 'duree: apercu.duree, ', '', aveux],
+  ['M11', 'une marche de faim dit « 0 S »', A2, 'prix = cout > 0 ? `${entier(cout / 1000)} S', 'prix = cout >= 0 ? `${entier(cout / 1000)} S', aveux],
   ['M12', '« ou éloigne-le » là où le cœur ne bouge pas', HU, 'ligne: part ? LIGNE_SORT_PART : LIGNE_SORT', 'ligne: LIGNE_SORT_PART', aveux],
   ['M13', 'il ne se dit nulle part', HU, 'ligne: part ? LIGNE_SORT_PART : LIGNE_SORT', 'ligne: LIGNE_SORT', aveux],
   // W : les deux gardes de contre-s1-2a3-b.md, n2' (169 c)

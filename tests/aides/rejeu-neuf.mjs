@@ -5,24 +5,56 @@
 // règle de 0686d939, ses 800 relevés d'écran se rejouent sans un écart de cellule. Le tic T de son écran est celui d'une partie à m.tic = T + 1.
 // (S1-2c3) Ils ont joué avant la décision 161 (k) : l'étape « odeurs » se tait ici, sans quoi leurs Appels posés sur une odeur suivraient le flocon
 // et la suite ne serait plus leur partie.
+// (Décision 186 i) Ils ont joué contre l'Azur de leur jour. Ses ordres, relevés une fois sur la version qu'ils ont jouée (tools/sondes/ordres-azur.mjs, champ
+// `azur`), sont rendus au même tic par les exécuteurs de la règle ; sa conduite se tait. Forme d'avant : elle décidait encore, et la partie cessait d'être la
+// leur dès que sa conduite changeait (171, 175 à 179). `empreintes` : toutes les cellules, tous les PAS_EMPREINTE tics (tests/rejeu-neuf.test.mjs).
 import { readFileSync } from 'node:fs';
 import { creerPartie, avancerPartie, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
+import { publier } from '../../src/logique/monde.js';
+import { suivreCoupes } from '../../src/logique/rivales/rivale.js';
 import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';
 import { tailleTrame } from '../../src/logique/trame-format.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
 import { lireLieu } from './s1.mjs';
 
-/** Sa partie : { graine, fin, ordres: [[tic, commande], …] }. */
+/** Les tics entre deux empreintes, et l'empreinte de toutes les cellules (à qui est chacune : FNV-1a, en base 36). */
+export const PAS_EMPREINTE = 10;
+export function empreinteCellules(m) { let h = 0x811c9dc5; const p = m.proprio; for (let i = 0; i < p.length; i++) h = Math.imul(h ^ p[i], 0x01000193); return (h >>> 0).toString(36); }
+
+/**
+ * (Décision 186 i) Les ordres d'Azur `azur` ([[tic, acte], …]) rendus au monde `m` ; sa conduite se tait jusqu'au tic `jusqua` compris, puis reprend.
+ * Le suivi de ses vivres, que l'écran lit (champ 51), continue. `regle` : les deux fonctions de la règle qu'il lui faut (viser-163.mjs, dont le texte passe
+ * dans la page, et cause-163.mjs, qui lit un autre dépôt, donnent les leurs).
+ */
+export function rendreAzur(m, azur, jusqua = Infinity, regle = { publier, suivreCoupes }) {
+  const AZUR = 2, { publier, suivreCoupes } = regle, etape = m.etapes.find(e => e.nom === 'rivales'), decide = etape.fonction;
+  let k = 0;
+  etape.fonction = monde => {
+    if (monde.tic > jusqua) { decide(monde); return; }
+    const org = monde.organismes[AZUR], T = org.etatJ2.telegraphes;
+    suivreCoupes(monde);
+    for (; k < azur.length && azur[k][0] <= monde.tic; k++) {
+      const { annonce, echue, dit, ...acte } = azur[k][1];
+      if (dit !== undefined) { const { type, ...suite } = dit; publier(monde, type, suite); }
+      else if (echue !== undefined) Object.assign(T[echue], { genre: 0, x: -1, y: -1, cible: -1, tEffet: -1, x1: -1, y1: -1, acte: 0 });
+      else if (annonce !== undefined) { Object.assign(T[annonce], acte); publier(monde, 'telegraphe', { org: AZUR, genre: acte.genre, x: acte.x, y: acte.y, cible: acte.cible, tEffet: acte.tEffet }); }
+      else monde.executeurs[acte.type](monde, { ...acte, org: AZUR });
+    }
+  };
+}
+
+/** Sa partie : { graine, fin, ordres: [[tic, commande], …], azur: [[tic, acte], …], empreintes }. */
 export const partieNeuve = (graine, joueur = 'd') => JSON.parse(readFileSync(new URL(`../donnees/neuf-${joueur}-contact-${graine}.json`, import.meta.url), 'utf8'));
 
 /**
  * Rejoue sa partie `graine` jusqu'au tic `fin` (le dernier de son relevé par défaut) ; `garder(ordre)` : ne garder que certains ordres ;
  * `suivre(monde, P)`, après chaque tic ; rendre false arrête ; `avant(commande, monde, P)`, juste avant chaque ordre, la partie comme il la
- * voyait en le donnant. Rend la partie.
+ * voyait en le donnant ; `azur` : le dernier tic où Azur suit les ordres relevés, sa conduite reprenant après (Infinity : toute la partie). Rend la partie.
  */
-export function rejouerNeuf(graine, { fin = null, garder = () => true, suivre = () => true, avant = () => {}, joueur = 'd' } = {}) {
+export function rejouerNeuf(graine, { fin = null, garder = () => true, suivre = () => true, avant = () => {}, joueur = 'd', azur = Infinity } = {}) {
   const d = partieNeuve(graine, joueur), ordres = d.ordres.filter(garder), P = creerPartie(lireLieu(d.lieu), { graine: d.graine }), m = mondeDe(P);
   m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30;
+  rendreAzur(m, d.azur, azur);
   let k = 0;
   while (m.tic < (fin ?? d.fin)) {
     while (k < ordres.length && ordres[k][0] <= m.tic) { avant(ordres[k][1], m, P); soumettreJoueur(P, ordres[k++][1]); }

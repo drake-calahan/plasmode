@@ -47,8 +47,9 @@ function pris(P, c, duree) {
 test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis continue jusqu\'à 15 s et dit au champ 45 le S qu\'elle prendra', () => {
   assert.equal(FANTOME.prise, 150, 'quinze secondes');
   let vus = [0, 0];
-  // (le journal de l'essai D2 est refait depuis la décision 161 k, même outil et même graine : les deux Morsures étaient en 51, 59 et 50, 59)
-  for (const [tic, x, y] of [[1470, 54, 57], [1500, 53, 57]]) {
+  // (le journal de l'essai D2 est refait depuis la décision 161 k, même outil et même graine : les deux Morsures étaient en 51, 59 et 50, 59 ; et de nouveau à la
+  // réunion de T2a, décision 186 i, sous la conduite d'Azur de 171 : elles étaient aux tics 1 470 et 1 500, en 54, 57 et 53, 57)
+  for (const [tic, x, y] of [[1440, 55, 59], [1560, 54, 59]]) {
     const P = partieAu(tic), avant = empreintePartie(P), c = { type: 'mordre', cible: 2, x, y }, S = pris(P, c, 150);
     const G = lancerFantome(P, c, { mode: 'complet' }); assert.equal(G.refus, 0, `tic ${tic} : la Morsure part`);
     let n = 0; while (!avancerFantome(G, 0).fini) n++;
@@ -68,20 +69,21 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
 
 test('168 (c) : le S pris avant l\'ordre ne compte pas : une seconde Morsure annonce ce qu\'elle prendra, elle', () => {
   // (mutation M4, survivante de la première passe : aucune partie de l'essai précédent n'avait encore mordu)
-  // (refondu avec le journal de la décision 161 k : tic 1470, en 51, 59 puis en 57, 58, où la seconde ne prenait rien ; ici elle prend)
-  const P = partieAu(2500), c = { type: 'mordre', cible: 2, x: 67, y: 38 }; soumettre(mondeDe(P), { ...c, org: 1 }); avancerPartie(P, 100, { auDela: true });
+  // (refondu avec le journal de la décision 161 k : tic 1470, en 51, 59 puis en 57, 58, où la seconde ne prenait rien ; ici elle prend ; et avec celui de la
+  // décision 186 i : tic 2500, en 67, 38 puis en 68, 37)
+  const P = partieAu(1790), c = { type: 'mordre', cible: 2, x: 53, y: 59 }; soumettre(mondeDe(P), { ...c, org: 1 }); avancerPartie(P, 100, { auDela: true });
   const deja = mondeDe(P).organismes[1].etatJ2.evolution.morsure; assert.ok(deja > 0.1, `la première a pris ${deja} S`);
-  const b = { type: 'mordre', cible: 2, x: 68, y: 37 }, S = pris(P, b, 150), G = lancerFantome(P, b, { mode: 'complet' }); assert.equal(G.refus, 0, 'la seconde part'); assert.ok(S > 1, `elle prend ${S} S`);
+  const b = { type: 'mordre', cible: 2, x: 53, y: 57 }, S = pris(P, b, 150), G = lancerFantome(P, b, { mode: 'complet' }); assert.equal(G.refus, 0, 'la seconde part'); assert.ok(S > 1, `elle prend ${S} S`);
   for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) avancerFantome(G, 0);
   assert.equal(trameDuFantome(P, G).acte[F.AA_K1], Math.round(1000 * S), `${S} S, sans les ${deja} S d'avant`); annulerFantome(G);
 });
 
 // (S1-2c3, contre-s1-2c2.md, m1, E2 : la remise à zéro au lancement n'avait pas d'essai ; sans elle, le premier aperçu dit d'une Morsure ce qu'une autre prenait)
 test('168 (c) : un aperçu ne dit jamais la prise de l\'aperçu précédent : ni une autre Morsure, tant que la sienne n\'est pas sue, ni une coupe', () => {
-  const P = partieAu(2500), c = { type: 'mordre', cible: 2, x: 67, y: 38 }, G = lancerFantome(P, c, { mode: 'complet' });
+  const P = partieAu(1790), c = { type: 'mordre', cible: 2, x: 53, y: 59 }, G = lancerFantome(P, c, { mode: 'complet' });
   for (let k = 0; k < 400 && trameDuFantome(P, G).acte[F.AA_Y] === 0; k++) avancerFantome(G, 0);
   assert.equal(trameDuFantome(P, G).acte[F.AA_Y], 150, 'la première sait la sienne'); annulerFantome(G);
-  for (const d of [{ type: 'mordre', cible: 2, x: 68, y: 37 }, { type: 'couper', x0: 80, y0: 55, x1: 80, y1: 58, cible: 2 }]) {
+  for (const d of [{ type: 'mordre', cible: 2, x: 53, y: 57 }, { type: 'couper', x0: 54, y0: 57, x1: 54, y1: 60, cible: 2 }]) {
     const H = lancerFantome(P, d, { mode: 'complet' }); assert.equal(H.refus, 0, d.type);
     assert.deepEqual([...trameDuFantome(P, H).acte], [0, 0, 0, 0, 0, 0, 0, 0], `${d.type} : au lancement, rien n'est encore su`); annulerFantome(H);
   }
@@ -152,20 +154,24 @@ test('168 (d) : « Azur a faim » se lit en tête de « Pourquoi » dans sa feui
 
 // ---------------------------------------------------------------- 169 (b)
 
-test('169 (b) : la fiche du cœur dit le prix et la durée du moment : « gratuit, environ 2 min 40 », « gratuit, 27 s », « 6 S, 3 s »', () => {
-  const dit = (pas, y, prix, taille = TAILLES[0], restants = -1) => {
-    const j3 = { apercuActe: [COMMANDES.deplacerCoeur, 60 * 104 + 60, pas, restants, 1, y, 1000 * prix * pas, 0] };
+// (refondu à la tâche S1-2f, décision 186 a : la durée est celle de l'ordre à l'arrivée, mesurée dans la jumelle, et non plus « pas × rythme du
+// premier pas » ; la fiche dit ce que tu as ; les pas restants d'un pouls ne s'y écrivent plus. Formes d'avant : dit(pas, rythme, prix d'un pas),
+// « 27 pas · gratuit, environ 2 min 40 », « 27 pas · gratuit, 27 s », « 3 pas · 6 S, 3 s », « 59 pas · gratuit, environ 5 min 50 », « … · 26 pas restants »)
+test('169 (b), 186 (a) : la fiche du cœur dit le prix et la durée du moment : « gratuit · environ 2 min 40 », « gratuit · 27 s », « 6 S, tu en as 12 · 3 s »', () => {
+  const dit = (pas, duree, prix, taille = TAILLES[0], restants = -1) => {
+    const j3 = { apercuActe: [COMMANDES.deplacerCoeur, 60 * 104 + 60, pas, restants, 1, duree, 1000 * prix, 0] };
     return net(modele(taille, { feuille: { genre: 'coeur', rang: 0, cible: 'choisie' }, fantome: { type: 'deplacerCoeur', coeur: 0, x: 60, y: 60 } }, { notions: ['deplacerCoeur'], plus: { j3, j2: { pause: [1, 2, 1000, COMMANDES.deplacerCoeur] } } }).feuille.pourquoi.at(-1));
   };
+  const T = /tu en as (\d+)/.exec(dit(3, 30, 6))?.[1];
   for (const taille of TAILLES) {
-    assert.equal(dit(27, 60, 0, taille), 'Déplacement du cœur 1 : 27 pas · gratuit, environ 2 min 40');
-    assert.equal(dit(27, 10, 0, taille), 'Déplacement du cœur 1 : 27 pas · gratuit, 27 s');
-    assert.equal(dit(3, 10, 2, taille), 'Déplacement du cœur 1 : 3 pas · 6 S, 3 s');
+    assert.equal(dit(27, 1620, 0, taille), 'Déplacement du cœur 1 : 27 pas · gratuit · environ 2 min 40');
+    assert.equal(dit(27, 270, 0, taille), 'Déplacement du cœur 1 : 27 pas · gratuit · 27 s');
+    assert.equal(dit(3, 30, 6, taille), `Déplacement du cœur 1 : 3 pas · 6 S, tu en as ${T} · 3 s`);
   }
-  assert.equal(dit(30, 60, 0), 'Déplacement du cœur 1 : 30 pas · gratuit, environ 3 min'); assert.equal(dit(11, 60, 0), 'Déplacement du cœur 1 : 11 pas · gratuit, environ 1 min 10');
-  assert.equal(dit(59, 60, 0), 'Déplacement du cœur 1 : 59 pas · gratuit, environ 5 min 50'); assert.equal(dit(9, 60, 0), 'Déplacement du cœur 1 : 9 pas · gratuit, 54 s');
-  assert.equal(dit(27, 60, 0, TAILLES[1], 26), 'Déplacement du cœur 1 : 27 pas · gratuit, environ 2 min 40 · 26 pas restants', 'les pas restants d\'un pouls, comme avant (J3-88)');
-  assert.equal(dit(12, 10, 2), 'Déplacement du cœur 1 : 12 pas · 24 S, 12 s'); for (const t of [dit(27, 60, 0), dit(3, 10, 2)]) conforme(t);
+  assert.equal(dit(30, 1790, 0), 'Déplacement du cœur 1 : 30 pas · gratuit · environ 3 min'); assert.equal(dit(11, 660, 0), 'Déplacement du cœur 1 : 11 pas · gratuit · environ 1 min 10');
+  assert.equal(dit(59, 1800, 0), 'Déplacement du cœur 1 : 59 pas · gratuit tant qu\'il a faim · plus de 3 min'); assert.equal(dit(9, 540, 0), 'Déplacement du cœur 1 : 9 pas · gratuit · 54 s');
+  assert.equal(dit(27, 1620, 0, TAILLES[1], 26), 'Déplacement du cœur 1 : 27 pas · gratuit · environ 2 min 40', 'les pas restants d\'un pouls (J3-88) sont dits par la durée');
+  assert.equal(dit(12, 120, 24), `Déplacement du cœur 1 : 12 pas · 24 S, tu en as ${T} · 12 s`); for (const t of [dit(27, 1620, 0), dit(3, 30, 6)]) conforme(t);
 });
 
 test('169 (b) : le sort annoncé sur ton cœur dit « ou éloigne-le » là où il peut partir, et rien de plus ailleurs', () => {

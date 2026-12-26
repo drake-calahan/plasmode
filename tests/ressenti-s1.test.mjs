@@ -118,8 +118,9 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
   const d = ([x, y]) => (x - 60) ** 2 + (y - 40) ** 2, pres = Math.min(...CORPS.map(d));
   assert.equal(d([a.x0, a.y0]), pres, 'la cellule du corps la plus proche');
   // (refondu à la décision 172 (c), point 3 : le mot dit ce qui s'use et pourquoi ; forme d'avant : « s'use dans 0:15 » ; puis à la décision 183 (a), cahier du J3,
-  // § 0.65 : la cause remplace « il n'avance plus », la forme d'avant ; ici, rien d'autre n'arrête le bras, il attend du sucre)
-  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 'Ton Appel s\'use dans 0:15 : il attend du sucre'], [230, 70, 'Ton Appel s\'use dans 0:07 : il attend du sucre']]) {
+  // § 0.65 : la cause remplace « il n'avance plus », la forme d'avant ; ici, rien d'autre n'arrête le bras, il attend du sucre ;
+  // puis à la décision 186 (d), § 0.68 : elle s'éteint ; forme d'avant : « Ton Appel s'use dans 0:15 »)
+  for (const [sans, reste, use] of [[149, 151, null], [150, 150, 'Ton Appel s\'éteint dans 0:15 : il attend du sucre'], [230, 70, 'Ton Appel s\'éteint dans 0:07 : il attend du sucre']]) {
     const s = suite({ s1: { ordres: [ordre({ servie: 1, sans, reste }), ordre()] } }).modele.services[0];
     assert.equal(s.use, use, `${sans} tics`); assert.equal(s.etat, 'plein');
   }
@@ -130,7 +131,8 @@ test('S1-09 : trait plein vers une épingle servie, « en attente » en pointill
 
 test('S1 § 2.4, § 3.4 : une épingle usée s\'efface en une demi-seconde, et le carnet dit laquelle et pourquoi au même tic', () => {
   const r = suite({ tic: 300, s1: { ordres: [ordre(), ordre()] } }, { tic: 301, epingles: [EPINGLES[0]], evenements: [{ type: 'epingleUsee', a1: 5, a2: 1, a3: 40 * L + 40 }] });
-  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton Appel vers le nord-ouest s\'est épuisé : rien n\'y mène.']);
+  // (refondu, décision 186 d et e : forme d'avant : « Ton Appel vers le nord-ouest s'est épuisé : rien n'y mène. » ; aucune cause n'avait été dite, elle reste)
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton Appel vers le haut à gauche s\'est éteint : rien n\'y mène.']);
   const [u] = r.modele.usees;
   assert.deepEqual([u.x, u.y, u.age], [40, 40, 0]);
   r.trame(lire({ tic: 307, epingles: [EPINGLES[0]] }));
@@ -191,10 +193,11 @@ test('S1-03, § 3.4 : le relais du cœur dit lequel est mort, de quoi, et lequel
   const coeurs = [{ x: 60, y: 52, faim: 2 }, { x: 45, y: 52 }];
   const r = suite({ tic: 300, coeurs, s1: { echeances: [[4, 240, 420, 60, 52, 2]] } },
     { tic: 301, coeurs: [{ x: 45, y: 52 }], evenements: [{ type: 'coeurSuccede', a1: 0, a2: 52 * L + 45, a3: 1 }] });
-  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton cœur de l\'est est mort de faim ici. Celui de l\'ouest prend le relais.']);
+  // (refondu, décision 186 d et e : les côtés se disent en mots de l'écran, « vers la droite » ; forme d'avant : « Ton cœur de l'est … Celui de l'ouest »)
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Ton cœur de droite est mort de faim ici. Celui de gauche prend le relais.']);
   assert.deepEqual(r.modele.ruptures.map(c => [c.x, c.y, c.texte]), [[60, 52, 'Ton cœur est mort ici']]);
   const s = suite({ tic: 300, coeurs: [{ x: 60, y: 52 }] }, { tic: 301, coeurs: [{ x: 45, y: 52 }], evenements: [{ type: 'coeurSuccede', a1: 0, a2: 52 * L + 45, a3: 1 }] });
-  assert.deepEqual(s.annonces().map(a => a.texte), ['Ton cœur de l\'est est mort ici. Celui de l\'ouest prend le relais.']);
+  assert.deepEqual(s.annonces().map(a => a.texte), ['Ton cœur de droite est mort ici. Celui de gauche prend le relais.']);
   for (const lieu of ['detour', 'contact', 'lampe']) assert.ok(!T1.LIGNES_ACTE_I.some(l => l.id === `${lieu}.succession`), 'une seule ligne pour le relais');
 });
 

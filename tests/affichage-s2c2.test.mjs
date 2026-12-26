@@ -119,6 +119,7 @@ test('164 (h) : une bulle de première rencontre ne prend le doigt que sur sa cr
 const coupe = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 0 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0;
 const BULLE = (x, y) => ({ id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x, y } });
 
+// (décision 186 f : au portrait aussi, une première rencontre se montre ; forme d'avant : « au portrait, aucune bulle (disposition sans u1) », et la règle n'y était pas lue)
 test('164 (h) : la bulle de première rencontre évite les puces de la feuille ouverte, tant qu\'il y en a', () => {
   for (const taille of TAILLES) {
     const b = banc({ largeur: taille[0], hauteur: taille[1] }), d = disposition(...taille, { j2: true, u1: true, barre: casesBarre(TOUT) }), P = d.places.puces;
@@ -129,7 +130,7 @@ test('164 (h) : la bulle de première rencontre évite les puces de la feuille o
       presDesPuces++;
       const feuille = { genre: 'structure', numero: 7, t: 1, puces: [{ genre: 'epingle', numero: 3 }, { genre: 'coeur', numero: 0 }] };
       const m = modeleHud({ vue: b.vue, etat: { ...b.etat(), feuille }, camera: b.camera, disposition: d, bulle: BULLE(x, y) });
-      assert.ok(m.puces.length > 0, 'les puces sont montrées'); if (d.portrait) { assert.equal(m.bulle, null, 'au portrait, aucune bulle (disposition sans u1)'); continue; }
+      assert.ok(m.puces.length > 0, 'les puces sont montrées'); assert.ok(m.bulle !== null, `${taille.join(' × ')} : la bulle se montre`);
       assert.ok(!coupe(m.bulle, P), `${taille.join(' × ')}, (${x}, ${y}) : ${JSON.stringify([m.bulle.x, m.bulle.y, m.bulle.l, m.bulle.h])} sur les puces ${JSON.stringify(P)}`);
     }
     assert.ok(presDesPuces > 5, `${taille.join(' × ')} : ${presDesPuces} places près des puces, ${JSON.stringify(cible)}`);

@@ -32,7 +32,8 @@ test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « tra
   assert.equal(carteDe(M, 'vivres', 1, { fin: 40 }), null);
   // (décision 165 b) sans coupe, ni Morsure, ni flocon visé, la carte dit les flocons tenus ; avant, elle se taisait 25 fois sur 40
   // (graine 1 avant la tâche S1-2c3 : elle y dit maintenant « tu tenais un flocon qu'elle visait »)
-  const v = carteDe(M, 'vivres', 3);
+  // (graine 3 avant la décision 186 (i) : même suite, sous la conduite de 171, 175 à 179)
+  const v = carteDe(M, 'vivres', 2);
   assert.deepEqual(v.lignes, ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', `Ce qui a compté : tu tenais ${v.tenus.length} flocons, Azur aucun. Elle n'avait plus de quoi manger.`], JSON.stringify(v));
   for (const args of [[], [racine, '--graines=x'], [racine, '--autre']]) assert.equal(noeud(['tools/sondes/cartes-163.mjs', ...args]).status, 2, args.join(' '));
 });
