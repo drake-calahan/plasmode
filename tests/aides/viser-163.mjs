@@ -63,9 +63,9 @@ export function vueRatee(e, { libres = 1 } = {}) {
  * Les deux toiles de la page qui écrivent sur la carte (lentilles.js, puis ecran-j2.js), dessinées une fois pour `vue` et `camera` comme
  * la page les dessine : `{ scene, azur, mots, ecrits }`. `ecrits` : chaque mot tracé, `{ texte, x, y }` à son centre, relevé sur les
  * appels faits aux toiles (il ne dépend pas de ce que le contrôle en lit). `modele` : complète le modèle du ressenti avant la pose. `ouvert` : les
- * places que la toile évite (la feuille ouverte).
+ * places que la toile évite (la feuille ouverte). `signes` (T2b-4, 206) : ceux de la page, dessinés après les deux toiles ; leurs mots muets le sont.
  */
-export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, besoins = false, modele = null, ouvert = [] } = {}) {
+export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, besoins = false, modele = null, ouvert = [], signes = null } = {}) {
   const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, e = { lentille: 0, ...etat }, ecrits = [];
   const noter = ctx => { for (const a of ctx.appels) if (a[0] === 'fillText') ecrits.push({ texte: a[1], x: a[2], y: a[3] }); };
   const toile = document.createElement('canvas'), ctx = toile.getContext('2d'), ressenti = creerRessenti();
@@ -76,10 +76,11 @@ export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, 
   // (S1-2c2) sous u1 là où la page l'est : le portrait de l'acte I ne l'est pas (avant : partout, et l'ordre de priorité s'y jugeait à tort)
   const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }), taille = [camera.largeurEcran, camera.hauteurEcran], D = disposition(...taille, { u1: true, j2: true });
   hud.disposer(...taille, { u1: true, j2: true }); ecran.disposer(...taille, { u1: true, j2: true });
-  const scene = creerLentilles({ toile, densite: () => 1 }).dessiner(vue, e, camera, { largeur: taille[0], hauteur: taille[1], echelle: D.e, u1: D.u1 === true, emergences, ressenti: ressenti.modele, eviterRessenti: ouvert });
+  const scene = creerLentilles({ toile, densite: () => 1 }).dessiner(vue, e, camera, { largeur: taille[0], hauteur: taille[1], echelle: D.e, u1: D.u1 === true, emergences, ressenti: ressenti.modele, eviterRessenti: ouvert, muets: signes?.muets ?? null });
   noter(ctx);
   const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0;
-  ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, vue, camera, e, { solidite, besoins });
+  ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, vue, camera, e, { solidite, besoins, muets: signes?.muets ?? null });
+  if (signes !== null) signes.image(ecran.contexte(), { vue, camera, d: D, m: { emergences }, s: scene, modele: ressenti.modele, mots: ecran.mots() });
   noter(J2);
   return { scene, azur: scene.azur ?? null, mots: typeof ecran.mots === 'function' ? ecran.mots() : null, ecrits };
 }

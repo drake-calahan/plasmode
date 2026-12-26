@@ -6,35 +6,15 @@ import assert from 'node:assert/strict';
 import { creerFront, DENTS } from '../src/interface/front.js';
 import { creerSignes, MUETS } from '../src/interface/signes.js';
 import { phraseCombat, frontCalme } from '../src/interface/textes/signes.js';
-import { carteDe, disposition } from '../src/interface/hud.js';
+import { carteDe } from '../src/interface/hud.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
-import { creerRessenti } from '../src/interface/ressenti.js';
-import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
-import { creerLentilles } from '../src/interface/lentilles.js';
-import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { versEcran } from '../src/interface/camera.js';
+import { trameEveil } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { CORPS, AZUR, lire, cameraDe, toileQuiNote, pageDe } from './aides/signes-206.mjs';
 
-const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(66, 49, 66, 56)], AZUR = [...segment(67, 48, 67, 57), ...segment(68, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
-const lire = (contacts, o = {}) => creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: AZUR, epingles: [], jetons: { libres: 1 }, tic: 300, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => contacts.find(c => c[0] === x && c[1] === y)?.[2] ?? 0 }, ...o }));
-const cameraDe = (v, l = 1400, h = 966) => { const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, l, h); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 }); return c; };
-/** Une toile qui note : chaque triangle rempli ({ couleur, base, pointe }), chaque trait, chaque mot. */
-function toileQuiNote() {
-  const N = { triangles: [], traits: [], mots: [] }; let chemins = [];
-  const c = { fillStyle: '', strokeStyle: '', lineWidth: 1, setLineDash() {}, beginPath() { chemins = []; }, moveTo(x, y) { chemins.push([[x, y]]); }, lineTo(x, y) { chemins.at(-1).push([x, y]); }, closePath() {}, arc() {}, save() {}, restore() {}, translate() {}, scale() {},
-    fill() { for (const [a, b, p] of chemins.filter(q => q.length === 3)) N.triangles.push({ couleur: c.fillStyle, base: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], pointe: p, large: Math.hypot(a[0] - b[0], a[1] - b[1]), haut: Math.hypot(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2) }); },
-    stroke() { N.traits.push({ couleur: c.strokeStyle, epais: c.lineWidth, n: chemins.length, chemins }); }, fillText(t) { N.mots.push(t); }, strokeText(t) { N.mots.push(t); } };
-  return { c, N };
-}
 const OR = '#ffd84a', BLEU = '#5fc8ff', BLANC = '#fdfaf0';
 const dessiner = v => { const f = creerFront(), cam = cameraDe(v), { c, N } = toileQuiNote(); f.lire(v); f.tracer(c, v, cam, 1); return { N, cam, f: f.modele, dents: N.triangles.filter(t => t.couleur === OR || t.couleur === BLEU) }; };
-/** La page, sans navigateur : la scène, le ressenti et les signes d'une trame. */
-function pageDe(v, { chiffres = false, l = 1400, h = 966, signes = creerSignes({ chiffres }) } = {}) {
-  const r = creerRessenti(), camera = cameraDe(v, l, h), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }); r.trame(v);
-  const s = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, camera, { largeur: l, hauteur: h, ressenti: r.modele, muets: signes.muets, echelle: d.e });
-  const { c, N } = toileQuiNote(); signes.image(c, { vue: v, camera, d, m: { emergences: [] }, s, modele: r.modele, mots: [] });
-  return { s, signes, camera, d, N, au: (x, y) => { const p = versEcran(camera, x + 0.5, y + 0.5); return signes.phraseSous(p.x, p.y); } };
-}
-
 test('206 b : les dents entrent dans le corps qui perd ; celles d\'Azur sont bleues et portent une fente, les tiennes sont dorées et pleines', () => {
   const v = lire([[66, 50, 5], [67, 55, 5]]), { dents, N, cam } = dessiner(v);
   assert.equal(dents.length, 2);
