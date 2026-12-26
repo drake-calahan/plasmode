@@ -7,14 +7,15 @@
 // - Il est celui de ce que l'organisme a vu : une autre dans l'ombre (sol.js, revele) n'y ferme rien, sinon le détour dirait qu'elle s'y cache. Les murs sont vus de tous, à l'écran aussi.
 // - Hors de lui, une case coûte HORS_PASSAGE fois plus : l'attrait mène au passage, puis le long de lui. Le bruit, l'élan, l'odeur et le grain du sol jouent comme avant : le bras ondule
 //   à une ou deux cases de la ligne, et y revient. Un bras à côté n'est pas servi, l'attrait d'une case dehors étant plus bas que la fenêtre de service en trois ou quatre cases.
+// - À ARRIVEE cases de l'épingle, l'Appel est arrivé : une case y vaut une case, le bras s'étale et prend le flocon comme avant. Étroit jusqu'au bout, il le touchait sans le prendre.
 // - Il reste tel quel pendant que le bras avance. Il se refait, du corps de cet instant, si l'épingle bouge, si une autre se montre dessus, ou si plus aucune de ses cellules n'est au corps.
 // - Une Route (route.js) a déjà le sien, celui que l'écran montre : la même règle, dans son couloir.
 // La donnée `appelDroit` du lieu (lieux/charger.js) la pose, pour toutes les souches ; sans elle, l'attrait d'avant. Rien ici ne s'alloue, et tout s'y compte en entiers : un passage se refait en
 // pleine partie, dans du code peu chaud, où l'interpréteur met en boîte chaque nombre à virgule (tests/alloc-s1.test.mjs).
 import { PAS, DIAGONALE, LOIN } from './distances.js';
 
-/** Ce que coûte une case hors du passage, en cases. */
-export const HORS_PASSAGE = 2;
+/** Ce que coûte une case hors du passage, en cases ; à ARRIVEE cases de l'épingle au plus, une case en vaut une. */
+export const HORS_PASSAGE = 2, ARRIVEE = 4;
 /** Les sommets d'un passage au plus (au-delà, le dernier tronçon va droit à l'épingle), et ses cellules. */
 export const SOMMETS_MAX = 8, COORDONNEES = 2 * SOMMETS_MAX, CELLULES_MAX = 512;
 
@@ -116,10 +117,17 @@ const BLOC = 64;
 export function facteursHorsPassage(monde, cellules, base, n) {
   const { sur, facteur } = monde.travail.passage, N = monde.N;
   for (let k = 0; k < n; k++) sur[cellules[base + k]] = 1;
+  autour(sur, cellules[base + n - 1], monde.L, monde.H, 1);
   // (par blocs courts : le calcul est rare et reste interprété, une fonction appelée des centaines de fois par calcul est optimisée dès le premier ; intention.js, attraitBloc)
   for (let a = 0; a < N; a += BLOC) facteursBloc(facteur, monde.facteurLongueur, sur, monde.voisin, a, a + BLOC < N ? a + BLOC : N);
   for (let k = 0; k < n; k++) sur[cellules[base + k]] = 0;
+  autour(sur, cellules[base + n - 1], monde.L, monde.H, 0);
   return facteur;
+}
+// sur ← v aux cases à ARRIVEE au plus de la cellule c
+function autour(sur, c, L, H, v) {
+  const x = c % L, y = (c - x) / L;
+  for (let w = y - ARRIVEE; w <= y + ARRIVEE; w++) for (let u = x - ARRIVEE; u <= x + ARRIVEE; u++) if (u >= 0 && u < L && w >= 0 && w < H && (u - x) * (u - x) + (w - y) * (w - y) <= ARRIVEE * ARRIVEE) sur[w * L + u] = v;
 }
 // l'arête 4·i + k va de i à i + voisin[2·k] ; elle est sur le passage si ses deux bouts y sont
 function facteursBloc(facteur, grain, sur, voisin, a, b) {

@@ -552,7 +552,7 @@ function refairePassages(monde, org) {
 /** Une sauvegarde d'avant la décision 199 (b), au chargement : le lieu prend la règle, et chaque Appel posé son passage, tracé du corps de cet instant. */
 export function prendreAppelDroit(monde) {
   const lieu = monde.etatJ2.lieu, O = monde.organismes;
-  if (lieu.appelDroit !== undefined) return;
+  if (lieu.appelDroit !== undefined || !serviceRelatif(monde)) return;   // (une partie d'avant S1 garde sa règle, « max »)
   lieu.appelDroit = 1;
   for (let o = 1; o < O.length; o++) {
     const org = O[o], liste = org.etat.intentions;
