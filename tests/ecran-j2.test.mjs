@@ -359,8 +359,11 @@ test('décision 93 (a) du J2 : la carte de titre porte [Gestes], qui ouvre l\'ai
     assert.equal(role(aide, 'aide-titre').textContent, AIDE_TITRE);
     const lignes = chercher(aide, e => e.getAttribute && e.getAttribute('data-role') === 'geste');
     // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `e.textContent` tel quel)
-    assert.deepEqual(lignes.map(e => e.textContent.replaceAll('\u00a0', ' ')), Object.values(AIDE_GESTES), 'chaque geste, dans l\'ordre de AIDE_GESTES');
-    assert.deepEqual(lignes.map(e => e.getAttribute('data-geste')), Object.keys(AIDE_GESTES));
+    // (refondu à la tâche S1-2i, décision 190 g : les ordres de la barre d'abord ; forme d'avant : Object.values(AIDE_GESTES) et Object.keys(AIDE_GESTES), dans leur ordre)
+    const ORDRE = ['barre', 'appel', 'route', 'lame', 'appelFlocon', 'feuille', 'morsure', 'pouls', 'pioche', 'lire', 'croix'];
+    assert.deepEqual([...ORDRE].sort(), Object.keys(AIDE_GESTES).sort(), 'chaque geste de AIDE_GESTES, une fois');
+    assert.deepEqual(lignes.map(e => e.textContent.replaceAll('\u00a0', ' ')), ORDRE.map(c => AIDE_GESTES[c]), 'la barre, ses ordres, puis les autres gestes');
+    assert.deepEqual(lignes.map(e => e.getAttribute('data-geste')), ORDRE);
     const [f] = nommes(aide, 'fermer');
     assert.equal(f.textContent, texteDe('fermer'));
     f.declencher('click');

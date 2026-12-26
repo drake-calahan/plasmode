@@ -851,6 +851,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
    * [Fermer], qui appelle `retour` (la carte de titre qui l'a ouverte ; sans elle, l'aide se cache). (Lot I5-dédale)
    * `notions` : celles du lieu (carteTitre().notions) ; un geste de l'acte II s'ajoute quand sa notion est ouverte (aideGestes).
    * (Lot U1d, U1-14) Les gestes de l'acte I aussi suivent les notions ; `pioche` (carteTitre().pioche) ajoute la pioche.
+   * (Décision 190 g) Le titre et [Fermer] sont dans une tête qui ne défile pas ; les ordres de la barre viennent d'abord, le choix
+   * des raccourcis à la fin ; la page rouverte repart du haut.
    */
   function montrerAide(retour = cacher, notions = [], pioche = false) {
     const h = titreDe('h2', AIDE_TITRE); h.setAttribute('data-role', 'aide-titre');
@@ -859,20 +861,20 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       const l = creer('div', null, 'geste', lignes); l.setAttribute('data-geste', cle); l.textContent = insecable(t);
       l.style.cssText = 'max-width:32em;margin:0 auto 12px;text-align:left';
     }
-    const boutons = creer('div', 'boutons');
-    bouton(null, 'fermer', boutons, texteBouton('fermer'), () => retour());
+    const tete = creer('div', 'tete', 'aide-tete'); tete.appendChild(h);
+    bouton(null, 'fermer', tete, texteBouton('fermer'), () => retour());
     // (S1-2c2, décision 164 h ; WCAG 2.1.4) couper les raccourcis d'une lettre : l'état se lit sur le bouton, ce qu'il change dessous
-    const R = actions.raccourcis, enTete = [h];
+    const R = actions.raccourcis, pied = [];
     if (R) {
       const choix = creer('div', null, 'raccourcis'), dit = creer('div', null, 'raccourcis-dit');
       const b = bouton(null, 'raccourcis', choix, '', () => { R.changer(!R.actifs()); ecrireChoix(); if (typeof b.focus === 'function') b.focus(); });
       const ecrireChoix = () => { const [etat, change] = R.actifs() ? RACCOURCIS.actifs : RACCOURCIS.coupes; texte(b, etat); texte(dit, change); };
       dit.setAttribute('role', 'status'); dit.style.cssText = 'margin-top:6px;color:#c9c1ab'; choix.appendChild(dit);
-      choix.style.cssText = 'max-width:32em;margin:0 auto 16px;text-align:left'; b.style.cssText = 'min-height:44px;padding:8px 14px';
-      ecrireChoix(); enTete.push(choix);
+      choix.style.cssText = 'max-width:32em;margin:16px auto 0;text-align:left'; b.style.cssText = 'min-height:44px;padding:8px 14px';
+      ecrireChoix(); pied.push(choix);
     }
-    remplir(aide, [...enTete, lignes, boutons]);
-    cacher(); montrer(aide, true); montree = 'aide';
+    remplir(aide, [tete, lignes, ...pied]);
+    cacher(); montrer(aide, true); montree = 'aide'; aide.scrollTop = 0;
   }
   return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, mots: () => mots.liste, carteMontree: () => montree, disposition: () => d };
 }

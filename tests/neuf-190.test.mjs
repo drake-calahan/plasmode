@@ -364,7 +364,7 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
   const rang = r => carte.children.findIndex(e => dans(e, role(carte, r))); assert.deepEqual([rang('aide-tete'), rang('geste'), rang('raccourcis')], [0, 1, 2]);
   // la tête ne défile pas avec la page, et le bouton y fait 44 px au moins
   const regle = sel => { const r = STYLE.split('\n').filter(l => l.startsWith(`${sel} {`)); assert.equal(r.length, 1, sel); return r[0]; };
-  assert.match(regle('.hud .cartePleine .tete'), /position: sticky; top: 0;/); assert.match(regle('.hud .cartePleine .tete'), /background: #/); assert.match(regle('.hud .cartePleine .tete button'), /position: absolute;[^}]*right: \d+px/);
+  assert.match(regle('.hud .cartePleine .tete'), /position: sticky; top: 0;/); assert.match(regle('.hud .cartePleine[data-role="aide-gestes"]'), /padding-top: 0;/, 'le navigateur compte la marge de la carte : la tête s\'arrêtait 48 px plus bas'); assert.match(regle('.hud .cartePleine .tete'), /background: #/); assert.match(regle('.hud .cartePleine .tete button'), /position: absolute;[^}]*right: \d+px/);
   assert.ok(Number(/min-height: (\d+)px/.exec(regle('.hud .cartePleine button'))[1]) >= 44); assert.ok(!/min-height/.test(regle('.hud .cartePleine .tete button')));
   // rouverte après avoir défilé, elle repart du haut
   carte.scrollTop = 400; fermer[0].declencher('click'); assert.equal(ouvrir('dedale').scrollTop, 0);

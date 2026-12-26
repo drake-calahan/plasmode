@@ -3337,6 +3337,10 @@ export const STYLE = `
 .hud .cartePleine p { margin: 0 auto 18px; max-width: 32em; font-size: var(--t-titre, 16px); line-height: calc(24px * var(--e, 1)); font-style: italic; }
 .hud .cartePleine .lignes div { font-size: var(--t-titre, 16px); line-height: calc(24px * var(--e, 1)); }
 .hud .cartePleine button { min-width: 160px; min-height: 48px; margin: 8px; font-size: var(--t-titre, 16px); padding: 0 18px; }
+.hud .cartePleine[data-role="aide-gestes"] { padding-top: 0; }
+.hud .cartePleine .tete { position: sticky; top: 0; z-index: 1; margin: 0 -16px 12px; padding: 18px 16px; background: #0a0907; }
+.hud .cartePleine .tete h2 { margin: 0; }
+.hud .cartePleine .tete button { position: absolute; right: 16px; top: 8px; min-width: 96px; margin: 0; }
 .hud .planche { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 8px; }
 .hud .planche figure { margin: 0; width: 160px; }
 .hud .planche img, .hud .planche canvas, .hud .planche .vide { display: block; width: 160px; height: 160px; object-fit: cover; border-radius: 8px; background: #1a1712; }

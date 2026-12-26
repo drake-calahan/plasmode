@@ -370,15 +370,19 @@ export const NOTIONS_GESTES_ACTE_I = gele({
   barre: gele(['tenir', 'route', 'coupe']), route: gele(['route']), croix: gele(['appel']),   // (S1-2c1) la barre naît avec l'un de ces ordres (casesBarre)
   pouls: gele(['cran', 'curiosite', 'garde']), pioche: null, lire: gele([]),
 });
+/** (Décision 190 g) Les ordres de la barre, dans l'ordre de ses cases : la page des gestes s'ouvre sur eux. Le sixième joueur neuf : « un mur de texte de douze phrases ». */
+const GESTES_BARRE = gele(['barre', 'appel', 'route', 'relier', 'lame']);
 /**
- * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : celles de l'acte I (AIDE_GESTES) que les
- * notions du lieu ouvrent (et la pioche si `pioche`), puis chaque geste de l'acte II dont la notion est ouverte
- * (`notions` : notions et aides du lieu).
+ * Les lignes de l'aide des gestes d'un lieu, `[[clé, texte]]` dans l'ordre : les ordres de la barre (GESTES_BARRE), puis les autres
+ * lignes de l'acte I (AIDE_GESTES), puis celles de l'acte II ; un geste s'écrit si les notions du lieu l'ouvrent (la pioche
+ * si `pioche` ; `notions` : notions et aides du lieu).
  */
 export function aideGestes(notions = [], { pioche = false } = {}) {
   const n = Array.isArray(notions) ? notions : [];
   const ouvert = cle => { const l = NOTIONS_GESTES_ACTE_I[cle]; return l === null ? pioche === true : l === undefined || l.length === 0 || l.some(x => n.includes(x)); };
-  return [...Object.entries(AIDE_GESTES).filter(([cle]) => ouvert(cle)), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
+  const lignes = [...Object.entries(AIDE_GESTES).filter(([cle]) => ouvert(cle)), ...Object.entries(AIDE_GESTES_ACTE_II).filter(([cle]) => n.includes(cle))];
+  const barre = GESTES_BARRE.map(cle => lignes.find(l => l[0] === cle)).filter(l => l !== undefined);
+  return [...barre, ...lignes.filter(l => !barre.includes(l))];
 }
 
 // ---------------------------------------------------------------- lot I4 (partie 5 § 2.3, § 3.1, § 3.2 ; partie 2 § 3)

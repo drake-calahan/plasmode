@@ -292,8 +292,10 @@ test('I5-dédale (7) : l\'aide des gestes — Déplacer le cœur quand la notion
   //     assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur],
   //       ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin]]);)
   // (refondu à la tâche S1-2c3 : Relier, ouvert au Dédale, a sa ligne après Déplacer le cœur ; forme d'avant : sans elle)
-  assert.deepEqual(a, [...Object.entries(AIDE_GESTES), ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur], ['relier', AIDE_GESTES_ACTE_II.relier],
-    ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin], ['retenue', AIDE_GESTES_ACTE_II.retenue]]);
+  // (refondu à la tâche S1-2i, décision 190 g : les ordres de la barre d'abord, Relier compris ; forme d'avant : « assert.deepEqual(a,
+  //     [...Object.entries(AIDE_GESTES), ['deplacerCoeur', …], ['relier', …], ['citerne', … », la suite inchangée)
+  assert.deepEqual(a, [...de('barre', 'appel', 'route'), ['relier', AIDE_GESTES_ACTE_II.relier], ...de('lame', 'appelFlocon', 'feuille', 'morsure', 'pouls', 'pioche', 'lire', 'croix'),
+    ['deplacerCoeur', AIDE_GESTES_ACTE_II.deplacerCoeur], ['citerne', AIDE_GESTES_ACTE_II.citerne], ['soin', AIDE_GESTES_ACTE_II.soin], ['retenue', AIDE_GESTES_ACTE_II.retenue]]);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Déplacer le cœur\]/);
   assert.match(AIDE_GESTES_ACTE_II.deplacerCoeur, /\[Confirmer\]/);
   conforme(AIDE_GESTES_ACTE_II.deplacerCoeur);
