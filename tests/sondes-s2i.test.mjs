@@ -9,17 +9,22 @@ import * as POUSSEE from '../tools/sondes/poussee-190.mjs';
 import * as ROMPU from '../tools/sondes/rompu-190.mjs';
 import * as SUCRE from '../tools/sondes/sucre-190.mjs';
 import { creerArrets } from '../src/interface/arret.js';
+import { journalDePlan } from '../tools/sondes/arret-183.mjs';
 
 const vers = (x, y) => ({ tic: 0, commande: { type: 'appeler', x, y, typeAppel: 'etendue', org: 1 } });
 
-test('fumée : tools/sondes/sucre-190.mjs (critère 190-1) — Premier contact, graine 1 : un mot « sucre » écrit au tic 49, comme avant la décision, est démenti deux tics après ; l\'écran d\'aujourd\'hui n\'en écrit aucun avant 0:10', () => {
+test('fumée : tools/sondes/sucre-190.mjs (critère 190-1) — Premier contact, graine 1 : un mot « sucre » écrit au tic 49, comme avant la décision, est démenti deux tics après ; l\'écran d\'aujourd\'hui n\'en écrit aucun avant 0:10', async () => {
   // un écran qui dit « sucre » au tic 49 sur l'Appel 1, là où la forme d'avant l'écrivait
   const faux = () => { const dits = []; return { dits, suivre(v) { dits.length = 0; if (v.tic >= 49) dits.push({ numero: 1, cause: 'sucre', neuf: v.tic === 49 }); } }; };
   const M = new Map(SUCRE.motsSucre(1, [vers(47, 55), vers(34, 36)], [['faux', faux], ['écran', creerArrets]], { fin: 620 }));
   assert.deepEqual(M.get('faux'), [{ n: 1, t: 49, vrai: 'sucre', suite: 'avance', dt: 2 }]);
-  assert.deepEqual(M.get('écran'), [{ n: 1, t: 604, vrai: 'sucre', suite: 'partie', dt: 17 }]);
-  const L = [...M.get('faux'), ...M.get('écran'), { n: 2, t: 100, suite: 'avance', dt: 20 }, { n: 2, t: 200, suite: 'arrive', dt: 21 }, { n: 2, t: 300, suite: 'fin', dt: 5 }];
-  assert.deepEqual(SUCRE.compter(L), { mots: 5, en1s: 1, en2s: 2, en10s: 3, eteints: 1, avant10s: 1 });
+  // (lot T2b-4, décision 208, qui étend 190 b) ici l'épingle 2, mieux placée, reçoit tout : l'écran dit « l'épingle 2 passe d'abord », et « sucre » ne s'y écrit plus. Forme d'avant :
+  // [{ n: 1, t: 604, vrai: 'sucre', suite: 'partie', dt: 17 }]. Le mot se lit là où il reste vrai : le plan « vivres », graine 12, l'épingle 1
+  assert.deepEqual(M.get('écran'), []);
+  const [[, mots]] = SUCRE.motsSucre(12, await journalDePlan('vivres', 12), [['écran', creerArrets]], { fin: 600 });
+  assert.deepEqual(mots, [{ n: 1, t: 519, vrai: 'sucre', suite: 'avance', dt: 27 }]);
+  const L = [...M.get('faux'), ...mots, { n: 2, t: 100, suite: 'avance', dt: 20 }, { n: 2, t: 200, suite: 'arrive', dt: 21 }, { n: 2, t: 300, suite: 'fin', dt: 5 }];
+  assert.deepEqual(SUCRE.compter(L), { mots: 5, en1s: 1, en2s: 2, en10s: 4, eteints: 1, avant10s: 1 });
 });
 // (lot T2b-4, décision 206 d : la bulle se lit en bas, où aucune étiquette datée ne vient) forme d'avant : le témoin était l'écran sans les places datées, `placesDatees: undefined` ; il n'en
 // couvre plus une seule. Le témoin est un écran dont la bulle est remise au milieu de la carte
@@ -30,10 +35,11 @@ test('fumée : tools/sondes/bulles-190.mjs (critère 190-3) — le Détour, grai
   assert.equal(BULLES.couvert({ x: 0, y: 0, l: 10, h: 10 }, { x: 10, y: 10, l: 4, h: 4 }), 4); assert.equal(BULLES.couvert({ x: 0, y: 0, l: 10, h: 10 }, { x: 20, y: 5, l: 4, h: 4 }), 0);
   const r = BULLES.resumer([avant, apres]); assert.deepEqual([r['823x707'].parties, r['823x707'].couvertes], [2, avant.couvertes]);
 });
-test('fumée : tools/sondes/poussee-190.mjs (190 d) — Premier contact, plan « vivres », graine 8 : la première épingle arrêtée attend du sucre, une Poussée la fait avancer, sans elle rien ; le résumé compte par cause les gains d\'une cellule de plus', async () => {
+test('fumée : tools/sondes/poussee-190.mjs (190 d) — Premier contact, plan « vivres », graine 8 : la première épingle arrêtée attend son tour, une Poussée la fait avancer, sans elle rien ; le résumé compte par cause les gains d\'une cellule de plus', async () => {
   // (refondu, lot T2b-1a, décision 182 a : la Poussée fait son chemin, près de neuf cellules en six secondes. Forme d'avant : au tic 1 370, avec [21, 21])
-  const L = await POUSSEE.essayer('vivres', 8, { fin: 1341 }); assert.deepEqual(L, [{ t: 1340, n: 3, cause: 'sucre', reste: 0, avec: [44, 44], sans: [0, 0] }]);
-  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 5] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 0 }, sucre: { essais: 2, avance: 1, douze: 2, avec: 44, sans: 0 } });
+  // (lot T2b-4, décision 208) une autre épingle, mieux placée, reçoit le sucre : la cause est son tour, et se dit au délai d'une cause, non du sucre. Forme d'avant : au tic 1 340, « sucre »
+  const L = await POUSSEE.essayer('vivres', 8, { fin: 1371 }); assert.deepEqual(L, [{ t: 1370, n: 3, cause: 'dabord', reste: 0, avec: [44, 44], sans: [0, 0] }]);
+  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 5] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 0 }, dabord: { essais: 2, avance: 1, douze: 2, avec: 44, sans: 0 } });
 });
 test('fumée : tools/sondes/rompu-190.mjs (190 e) — Premier contact, plan « vivres », graine 1 : la première rupture est une coupe d\'Azur, qui sépare dix cellules ; le résumé compte les petites et les recousues', async () => {
   const L = await ROMPU.rupturesDe('vivres', 1, { fin: 1400 }); assert.deepEqual(L, [{ t: 1383, cause: 'coupeEtrangere', taille: 10, recousu: null }]);
