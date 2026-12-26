@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche S1-2f (décision 186 du cahier du J3, § 0.68 ; docs/v2/s1/lot-s1-2f.md), sur le modèle de mutations-s2c2.mjs.
-// Relevé : docs/v2/s1/releves/s2f-mutations.jsonl. (Le registre des causes dites, src/interface/arret.js, n'est touché ici que par ce qui le lit.)
+// Q : les phrases fausses de la clôture de T2a (décision 189 a, § 0.71 ; docs/v2/s1/lot-s1-2d.md). Relevé : docs/v2/s1/releves/s2f-mutations.jsonl. (Le registre des causes dites, src/interface/arret.js, n'est touché ici que par ce qui le lit.)
 //
 // Usage : node tools/sondes/mutations-s2f.mjs <copie> [--json] [--seules=A1,F2,…]
 //         node tools/sondes/mutations-s2f.mjs <dépôt> --verifier [--json]
@@ -14,9 +14,9 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', TR = 'src/logique/trame.js', PA = 'src/jeu/principal.js';
 const HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', VE = 'src/interface/vue-ecran.js', RE = 'src/interface/ressenti.js', PR = 'src/interface/propositions.js', AN = 'src/interface/annonces.js';
 const OF = 'src/interface/offre.js', OR = 'src/interface/ordres.js', RC = 'src/interface/rencontres.js', BA = 'src/interface/barre.js', AU = 'src/interface/automates/ecran.js';
-const A2 = 'src/interface/textes/acte2.js', EV = 'src/interface/textes/eveil.js', TE = 'src/interface/textes/ressenti.js';
+const A2 = 'src/interface/textes/acte2.js', EV = 'src/interface/textes/eveil.js', TE = 'src/interface/textes/ressenti.js', TO = 'src/interface/textes/ordres.js', TS = 'src/interface/textes/structures.js';
 const duree = ['tests/duree-coeur-186.test.mjs'], ordonne = ['tests/coeur-ordonne-186.test.mjs'], arrive = ['tests/morsure-arrive-186.test.mjs'], mots = ['tests/mots-186.test.mjs'], petites = ['tests/petites-186.test.mjs'];
-const reunion = ['tests/reunion-186.test.mjs'], rejeu = ['tests/automate-ecran-lieux-j2.test.mjs'];
+const reunion = ['tests/reunion-186.test.mjs'], rejeu = ['tests/automate-ecran-lieux-j2.test.mjs'], cloture = ['tests/cloture-189.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : l'aperçu d'un déplacement dit le prix, ce qu'on a, et la durée au rythme vrai (186 a)
@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['B8', 'pendant l\'ordre, l\'écran propose de rapprocher le cœur', PR, 'ordreDuCoeur(vue, r) > 0 || tic - Math.max', 'tic - Math.max', ordonne],
   ['B9', 'le cœur en route, « Trésor plein » dit encore de le déplacer', HU, " && ordreDuCoeur(vue, 0) === 0 && ordreDuCoeur(vue, 1) === 0 ? 4 : 0", ' ? 4 : 0', ordonne],
   // C : une Morsure hors de portée qui mordra (186 c)
-  ['C1', '« Trop loin » reste, même quand l\'aperçu la voit mordre', HU, '(yArrive(vue, c, defaut) ? MORSURE_ARRIVE : DEFAUTS_MORSURE[defaut])', 'DEFAUTS_MORSURE[defaut]', arrive],
+  ['C1', '« Trop loin » reste, même quand l\'aperçu la voit mordre', HU, '(yArrive(vue, c, defaut) ? MORSURE_ARRIVE : defaut', '(false ? MORSURE_ARRIVE : defaut', arrive],
   ['C2', 'elle le promet sans rien prendre', HU, 'A[AA_Y] > 0 && A[AA_K1] >= 1000 * CELLULE_PRISE', 'A[AA_Y] > 0 && A[AA_K1] >= 0', arrive],
   ['C3', 'elle le promet avant de le savoir', HU, 'A[AA_Y] > 0 && A[AA_K1] >= 1000 * CELLULE_PRISE', 'A[AA_K1] >= 1000 * CELLULE_PRISE', arrive],
   ['C4', 'un bout délié le promet aussi', HU, 'return defaut !== \'delie\' && c.type === \'mordre\'', 'return c.type === \'mordre\'', arrive],
@@ -71,6 +71,14 @@ const MUTATIONS = [
   ['R4', 'deux mots de la mêlée se posent l\'un sur l\'autre', RE, ' POSEES.ajouter(o.x, o.y, o.l, h);', '', mots],
   ['R5', 'l\'automate ne lit pas la loupe de la rivale', AU, 'fermer(); toucher(b); dansLaLoupe(d.x, d.y);', 'fermer(); toucher(b);', rejeu],
   ['R6', 'une fiche ouverte, les mots évitent la place d\'en bas de la ligne du carnet', PA, '? placeCarnet(d, etat, placeLigneMontee) : null', '? d.places.carnet : null', reunion],
+  // Q : ce que la clôture de T2a trouvait faux à l'écran (189 a)
+  ['Q1', 'l\'aide du [Cœur] promet un pas gratuit là où aucun ne l\'est', TO, '${fixe === true ? ', '${fixe === null ? ', cloture],
+  ['Q2', 'la page ne dit pas à la barre que le lieu tient le cœur en place', PA, 'coeurFixe: lieu.coeurFixe === 1,', 'coeurFixe: false,', cloture],
+  ['Q3', '« Trop loin » avant que l\'aperçu ait calculé', HU, 'defaut === \'loin\' && enCalcul(vue) ? MORSURE_CALCUL', 'false ? MORSURE_CALCUL', cloture],
+  ['Q4', 'une Morsure refusée se dit « en calcul », pour toujours', HU, '(A[AA_RAISON] === 0 && !(A[AA_Y] > 0))', '!(A[AA_Y] > 0)', cloture],
+  ['Q5', 'l\'aperçu d\'un autre acte sait déjà', HU, 'A[AA_CODE] !== COMMANDES.mordre || (A[AA_RAISON]', '(A[AA_RAISON]', cloture],
+  ['Q6', 'la question promet encore « Trop loin »', HU, '`${DEFAUTS_QUESTION[d]} · ', '`${DEFAUTS_MORSURE[d]} · ', cloture],
+  ['Q7', 'une avancée va vers le nord-est', TS, 'NE: \'le haut à droite\'', 'NE: \'le nord-est\'', cloture],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
