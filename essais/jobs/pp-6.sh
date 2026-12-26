@@ -1,0 +1,1 @@
+for g in $(seq 6 10); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/sondes/poussee-180.mjs assaut {}-{} --json > out/q-{}.txt'; cat out/q-*.txt | grep -v resume > out/c-pp-$(cat essais/nom).jsonl
