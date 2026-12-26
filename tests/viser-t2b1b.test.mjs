@@ -33,7 +33,7 @@ test('T2b-1b, 1 : les trois gestes du sixième joueur qui voulaient un Appel l\'
   }
 });
 
-const CORPS = [...goutte(40, 52), ...segment(43, 52, 60, 52)], FIL = segment(68, 40, 90, 40), FLOCON = { numero: 4, x: 78, y: 38, reste: 200, resteInitial: 200, rayon: 2 }, ODEUR = { numero: 5, x: 78, y: 38, rayon: 8, classe: 1 };
+const CORPS = [...goutte(40, 52), ...segment(43, 52, 60, 52)], FIL = segment(68, 40, 90, 40), FLOCON = { numero: 4, x: 78, y: 38, reste: 200, resteInitial: 200, rayon: 2 }, ODEUR = { numero: 5, cx: 78, cy: 38, rayon: 8, classe: 1 };
 /** Un fil d'Azur, gris ou vif, le long d'un flocon, d'une odeur, ou de rien. */
 function monde({ reste = true, flocon = true, odeur = false, fil = FIL, corps = CORPS, vives = [], ...o } = {}) {
   const etrangers = [...fil, ...vives].map(([x, y]) => [x, y, 2]);

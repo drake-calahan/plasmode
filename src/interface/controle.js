@@ -90,7 +90,7 @@ import {
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE, morsurePasPrise } from './textes/ressenti.js';
 import { tropLoin, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
-import { rivaleVisee, rivaleGlissee, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe } from './visee.js';
+import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
@@ -262,7 +262,7 @@ export function creerControle({
 
   const aimant = () => (genre === 'croix' ? 0 : genre === 'souris' ? AIMANT_SOURIS : AIMANT_DOIGT);   // la croix vise sa cellule, sans aimant
   // (décision 157 a) ce que désigne le point `w` (pointVise), mesuré là où c'est dessiné, à l'échelle `echelle`
-  const choisir = (v, w, echelle, a) => (j2 ? selectionnerJ2(v, w.x, w.y, echelle, a, echelle, w) : selectionner(v, w.x, w.y, echelle, a, PORTEE_STRUCTURE, w));
+  const choisir = (v, w, echelle, a) => (j2 ? sansAppelRival(v, selectionnerJ2(v, w.x, w.y, echelle, a, echelle, w), w, echelle, a) : selectionner(v, w.x, w.y, echelle, a, PORTEE_STRUCTURE, w));
   // (J2) en portrait, la feuille du bas tient 344 px, sauf si la page en donne une autre hauteur
   // (lot U1a, U1-1) la feuille de 200 px suit l'échelle de l'écran (270 px à 1400 × 966, comme disposition() de hud.js)
   // (S1-2c1, décision 161 i) la barre est sous la feuille : la page donne alors la distance du bas de l'écran au haut de la feuille
@@ -520,9 +520,9 @@ export function creerControle({
   // seul cercle « Azur ». (Décisions 165 a, 170 a) Seule une épingle à toi passe devant : le glisser vise ce qui est dessous.
   function morsureSous(sx, sy) {
     if (!vue || !ouverte('morsure')) return null;
-    const [cx, cy] = mondeEntier(sx, sy), p = proprioSous(cx, cy);
-    if (etrangere(p)) return { type: 'mordre', cible: p, x: cx, y: cy };
-    const w = pointVise(camera, sx, sy), r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats, rivaleGlissee);
+    const [cx, cy] = mondeEntier(sx, sy), p = proprioSous(cx, cy), w = pointVise(camera, sx, sy);
+    if (etrangere(p) && !resteSousBut(vue, w, camera.echelle, aimant())) return { type: 'mordre', cible: p, x: cx, y: cy };   // (T2b-1b) un reste gris sur un flocon n'en est pas une
+    const r = rivaleSous(sx, sy, w, choisir(vue, w, camera.echelle, aimant()).candidats, rivaleGlissee);
     return r === null ? null : { type: 'mordre', cible: r.org, x: r.x, y: r.y };
   }
   // (décision 163 a) la rivale que vise le point (sx, sy), `w` au monde : lue par le glisser, son ruban, le toucher, et (161 b) l'ordre armé et sa bulle, viserOrdre (visee.js)
@@ -838,7 +838,7 @@ export function creerControle({
       candidats: choisir(vue, w, camera.echelle, 0).candidats, enRoute: (cx, cy) => appelEnRoute(cx, cy, w), apercu: passageMemo });
   }
   // (172 b, 1) la rivale d'un glisser douteux, sa peau et la tienne sous le doigt `w` ; null sans doute, ou là où la Morsure est fermée
-  const doute = w => (j2 && ouverte('morsure') ? glisserDouteux(vue, w) : null);
+  const doute = w => (j2 && ouverte('morsure') ? glisserDouteux(vue, w, camera.echelle, aimant()) : null);
   // la cible d'un Appel encore bonne, ou la cellule libre la plus proche d'elle ; un flocon que ton corps tient se vise dans ton corps
   function encoreLibre(c) {
     const p = vue.proprio[c.y * vue.W + c.x];

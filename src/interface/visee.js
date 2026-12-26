@@ -3,10 +3,10 @@
 // le doigt posé sur le bleu, à côté de la cellule, donnait un Appel. Une rivale se vise là où on la voit. Une seule fonction le
 // décide, lue par le glisser (Morsure), par le ruban qui l'annonce et par le toucher (sa feuille) : l'écran ne peut pas annoncer
 // une chose et en faire une autre. Fonctions pures, sans état ni navigateur.
-import { gisementDe } from './vue-ecran.js';
-import { floconDessine } from './selection.js';
+import { gisementDe, tacheDe, estReste } from './vue-ecran.js';
+import { floconDessine, cibleAppel } from './selection.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
-import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES } from './lecteur-trame.js';
+import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, IA_GENRE, IA_LARGEUR, GENRES_INTENTION } from './lecteur-trame.js';
 
 /**
  * La demi-largeur d'un fil d'une rivale telle que la peau la dessine, en cellules : jusqu'à cette distance d'une de ses cellules
@@ -26,6 +26,7 @@ const PASSENT = Object.freeze(['epingle', 'epingleRivale', 'coeur', 'site', 'org
  * de son bord si c'est plus ; `anneau` : le doigt est dans l'anneau de son cœur, elle y est visée à toute distance. Passent avant
  * elle : un des `candidats` de PASSENT, le disque d'un flocon révélé dont la cellule sous le doigt est libre (et dessinée plus près du
  * doigt qu'une des siennes), une cellule à toi plus proche qu'elle. Une de ses cellules sous le doigt même ne cède qu'aux premiers.
+ * (T2b-1b, décision 192) Sur un flocon, une odeur ou une tache (butSous), ses restes gris ne comptent pas : seule une cellule vive la vise.
  */
 export function rivaleVisee(vue, w, echelle, aimant, candidats, anneau = false) {
   const v = viser(vue, w, echelle, aimant, candidats, anneau);
@@ -52,14 +53,15 @@ export function rivaleDouteuse(vue, w, echelle, aimant, candidats, anneau = fals
 function viser(vue, w, echelle, aimant, candidats, anneau) {
   for (const c of candidats) if (PASSENT.includes(c.genre)) return null;
   const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), dedans = x0 >= 0 && y0 >= 0 && x0 < W && y0 < vue.H, i = dedans ? y0 * W + x0 : -1;
-  if (dedans && etrangere(vue.proprio[i])) return { rivale: { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0 }, flocon: -1, nue: null };
+  const but = butSous(vue, w, echelle, aimant), grise = k => but && estReste(vue, k);
+  if (dedans && etrangere(vue.proprio[i]) && !grise(i)) return { rivale: { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0 }, flocon: -1, nue: null };
   const portee = anneau ? Infinity : Math.max(PORTEE_PEAU, echelle > 0 && aimant > 0 ? aimant / echelle + 0.5 : 0);
   // la peau courbée écarte une cellule de sa place d'un rien : la fenêtre lue est plus large que la portée
   const R = anneau ? Math.max(W, vue.H) : Math.ceil(1.6 * portee) + 1;
   let elle = -1, dElle = Infinity, dToi = Infinity, nue = -1, dNue = Infinity;
   for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
     const p = vue.proprio[y * W + x], voisine = p === PROPRIO_LIBRE && Math.abs(x - x0) <= 2 && Math.abs(y - y0) <= 2;
-    if (p !== JOUEUR && !etrangere(p) && !voisine) continue;
+    if ((p !== JOUEUR && !etrangere(p) && !voisine) || grise(y * W + x)) continue;
     const d = ecart(w, x + 0.5, y + 0.5);
     if (voisine) { if (d < dNue) { dNue = d; nue = y * W + x; } } else if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d < dElle) { dElle = d; elle = y * W + x; }
   }
@@ -84,17 +86,50 @@ function ecart(w, px, py) {
  * (S1-2c3, décision 172 b, 1) Le doute d'un glisser : le doigt est à la fois sur la peau d'une rivale et sur la tienne (PORTEE_PEAU au plus de
  * l'une et de l'autre, là où elles sont dessinées). Rend la cellule de la rivale la plus proche, comme rivaleVisee, ou null. Forme d'avant : la
  * plus proche des deux l'emportait, en silence ; six ordres du cinquième joueur neuf y sont partis de travers (docs/v2/s1/neuf-s1-1-e.md, § 5).
+ * (T2b-1b) Un reste gris sur un flocon ou une odeur (butSous) ne fait pas de doute : le sixième y a perdu un Appel.
  */
-export function glisserDouteux(vue, w) {
+export function glisserDouteux(vue, w, echelle, aimant) {
+  const but = butSous(vue, w, echelle, aimant);
   const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), R = Math.ceil(1.6 * PORTEE_PEAU) + 1;
   let elle = -1, dElle = Infinity, dToi = Infinity;
   for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
     const p = vue.proprio[y * W + x];
-    if (p !== JOUEUR && !etrangere(p)) continue;
+    if ((p !== JOUEUR && !etrangere(p)) || (but && estReste(vue, y * W + x))) continue;
     const d = ecart(w, x + 0.5, y + 0.5);
     if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d < dElle) { dElle = d; elle = y * W + x; }
   }
   return dElle > PORTEE_PEAU || dToi > PORTEE_PEAU ? null : { genre: 'rivale', org: vue.proprio[elle], x: elle % W, y: (elle - (elle % W)) / W, distance: dElle };
+}
+/**
+ * (T2b-1b, décision 192) Le doigt vise-t-il un endroit où manger : un flocon révélé qui a encore une cellule libre, à l'aimant de l'Appel (la cible
+ * même de cibleAppel), ou une odeur ou une tache (champ 8) ? Les restes gris d'une rivale n'y prennent plus le doigt : les trois Appels que le
+ * sixième joueur neuf a perdus tombaient sur eux, sa cellule vive la plus proche à 7, 9 et 24 cellules (docs/v2/s1/lot-t2b-1b.md).
+ */
+export function butSous(vue, w, echelle, aimant) {
+  const c = cibleAppel(vue, w.x, w.y, echelle, aimant, w);
+  if (c === null) return false;
+  const i = c.y * vue.W + c.x;
+  return c.typeAppel === 'gisement' ? celluleLibreDu(vue, vue.gisements[gisementDe(vue, i) * GI_LARGEUR + GI_NUMERO]) !== null : tacheDe(vue, i) >= 0;
+}
+/** (T2b-1b) Le doigt est-il sur un reste gris posé là où l'on mange (butSous) ? Rien d'elle n'y vit : ni sa feuille, ni une Morsure. */
+export function resteSousBut(vue, w, echelle, aimant) {
+  const x = Math.floor(w.x), y = Math.floor(w.y);
+  return x >= 0 && y >= 0 && x < vue.W && y < vue.H && estReste(vue, y * vue.W + x) && butSous(vue, w, echelle, aimant);
+}
+const APPELS_RIVALE = Object.freeze([GENRES_INTENTION.appelGisement, GENRES_INTENTION.appelEtendue, GENRES_INTENTION.appelFlair]);
+/**
+ * (T2b-1b) La sélection `sel` sans l'épingle d'un Appel d'une rivale, là où l'on mange et hors de ton corps (butSous) : le toucher y pose ton Appel. Une
+ * annonce datée (Morsure, coupe, Poussée) garde le doigt : sa feuille dit comment la parer. Forme d'avant : toute épingle d'une rivale passait devant.
+ */
+export function sansAppelRival(vue, sel, w, echelle, aimant) {
+  const cede = c => c.genre === 'epingleRivale' && APPELS_RIVALE.includes(genreAnnonce(vue, c.rang));
+  return sel.proprio === JOUEUR || !sel.candidats.some(cede) || !butSous(vue, w, echelle, aimant) ? sel : { ...sel, candidats: sel.candidats.filter(c => !cede(c)) };
+}
+// le genre (champ 24) de l'épingle de rivale de rang `rang` parmi celles que la trame montre (epinglesRivales, vue-ecran.js)
+function genreAnnonce(vue, rang) {
+  const T = vue.intentionsAutres;
+  for (let b = 0, n = 0; b < T.length; b += IA_LARGEUR) if (T[b] > 0 && n++ === rang) return T[b + IA_GENRE];
+  return -1;
 }
 // la ligne (champ 7) du flocon révélé sous le doigt : son disque de cellules, ou le cercle que la lentille dessine ; −1 sans flocon
 function floconSous(vue, w) {
