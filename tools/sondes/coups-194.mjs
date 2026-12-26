@@ -6,10 +6,15 @@
 //
 // Critère 167-1 (--ajouter n) : n coupes ajoutées à un instant quelconque des phases de contact de chaque partie, tracées au hasard près d'Azur ; celles qui ne
 // prennent rien (relues ici) doivent n'être créditées de rien.
-//   node tools/sondes/coups-194.mjs [--graines 1-10] [--plans trancher,assaut] [--ajouter 0]
+// `--compter` : à chaque partie gagnée dont la carte nommerait une coupe, le même journal rejoué sans elle : Azur passe-t-elle encore à ta merci, et quand ?
+// `--ancien <copie du dépôt d'avant>` : l'écran d'avant (son src/interface/ce-qui-a-compte.js) lit les mêmes vues, et `ancien` compte les coupes sans effet qu'il
+// créditait d'une baisse dans les 10 tics.
+//   node tools/sondes/coups-194.mjs [--graines 1-10] [--plans trancher,assaut] [--ajouter 0] [--ancien ../avant]
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
-import { mondeDe, soumettreJoueur } from '../../src/jeu/partie.js';
+import { avancerPartie, creerPartie, journal, mondeDe, soumettreJoueur } from '../../src/jeu/partie.js';
+import { lireLieu } from '../automates/scriptes.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 
 const AZUR = 2, JOUEUR = 1, MUR = 255, COUPE = 1, MORSURE = 2;
@@ -115,9 +120,55 @@ function coupeAuHasard(P, m, alea) {
   soumettreJoueur(P, { type: 'couper', x0: x - 2 * dx, y0: y - 2 * dy, x1: x + 2 * dx, y1: y + 2 * dy, cible: AZUR });
 }
 
+/**
+ * Critère 167-1 : des coupes au hasard dans la mêlée ; parmi celles qui ne prennent rien (relues ici), combien la règle crédite-t-elle (un coup daté de leur tic, une
+ * coupe utile de plus) ? Et combien l'écran d'avant en créditait-il (`ancien`, son module), chaque coupe jugée à part ?
+ */
+export function crediter(plan, graine, { ajouter = 60, ancien = null, fin = null } = {}) {
+  const s = ancien?.creerSuiviCompte(), juges = []; let vues = 0, utiles = 0, attente = null;
+  const r = mesurerCoups(plan, graine, { fin, ajouter, voir: v => {
+    if (s === undefined) return;
+    ancien.suivreCompte(v, s);
+    if (attente === null) return;
+    if (s.baisse > 0 && s.quand >= attente.tic) attente.ancien = true;
+    if (v.tic >= attente.tic + 10) attente = null;
+  }, suivre: (P, m, releve) => {
+    for (; vues < releve.length; vues++) {
+      const c = releve[vues], J = m.organismes[AZUR].etatJ2.coups ?? null; if (c.genre !== COUPE) continue;
+      const j = { tic: c.tic, pris: c.pris, tuees: c.tuees, jeu: J !== null && (J.utiles > utiles || (J.dernierTic === c.tic && J.dernierGenre === COUPE) || (J.fortTic === c.tic && J.fortGenre === COUPE)), ancien: false };
+      if (J !== null) utiles = J.utiles;
+      juges.push(j); attente = j; if (s !== undefined) { s.baisse = 0; s.quand = -1; }
+    }
+  } });
+  const sans = juges.filter(j => j.pris === 0);
+  return { plan, graine, tic: r.issue.tic, coupes: juges.length, sansEffet: sans.length, crediteesJeu: sans.filter(j => j.jeu).length, crediteesAncien: sans.filter(j => j.ancien).length, utilesTues: juges.filter(j => j.pris > 0 && !j.jeu).length, ecarts: r.ecarts };
+}
+
+const enMerci = m => (m.organismes[AZUR]?.n > 0 && aMerci(m));
+/** Rejoue le journal de `P` sans l'ordre de couper du tic `tic` ; rend le premier tic où Azur passe à ta merci, son état à ta victoire d'alors, ou null jusqu'à `fin`. */
+export function rejouerSans(P, graine, tic, fin) {
+  const ordres = journal(P), garde = ordres.filter(o => !(o.tic === tic && o.commande.type === 'couper')), Q = creerPartie(lireLieu('contact'), { graine, journal: garde }), m = mondeDe(Q);
+  if (garde.length === ordres.length) throw new Error(`coups-194 : aucune coupe au tic ${tic}`);
+  while (m.tic < fin && avancerPartie(Q, 1) === 1) if (enMerci(m)) return m.tic - 1;
+  return null;
+}
+/**
+ * La coupe que la carte nomme a-t-elle compté ? Une partie gagnée après une merci : le même journal, sans cette coupe-là, met-il encore Azur à ta merci, et quand ?
+ * Rend { plan, graine, tic, nommee: 'dernier' | 'fort' | null, coup, avec, sans }.
+ */
+export function compter(plan, graine) {
+  let P = null, avec = null;
+  const r = mesurerCoups(plan, graine, { suivre: (p, m) => { P = p; if (avec === null && enMerci(m)) avec = m.tic - 1; } }), c = r.jeu, dernier = c.dernierTic >= 0;
+  const genre = dernier ? c.dernierGenre : c.fortGenre, tic = dernier ? c.dernierTic : c.fortTic, nommee = r.issue.etat !== 'gagne' || genre !== COUPE ? null : dernier ? 'dernier' : 'fort';
+  return { plan, graine, etat: r.issue.etat, tic: r.issue.tic, nommee, coup: tic, pris: dernier ? c.dernierS : c.fortS, avec, sans: nommee === null ? null : rejouerSans(P, graine, tic, r.issue.tic) };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
-  const [a, b = a] = lire('graines', '1-10').split('-').map(Number), ajouter = Number(lire('ajouter', '0'));
+  const [a, b = a] = lire('graines', '1-10').split('-').map(Number), ajouter = Number(lire('ajouter', '0')), ou = lire('ancien', '');
+  const ancien = ou === '' ? null : await import(pathToFileURL(resolve(ou, 'src/interface/ce-qui-a-compte.js')).href);
+  if (process.argv.includes('--compter')) { for (const plan of lire('plans', 'trancher,assaut').split(',')) for (let g = a; g <= b; g++) console.log(JSON.stringify(compter(plan, g))); process.exit(0); }
+  if (ajouter > 0) { for (const plan of lire('plans', 'vivres,assaut').split(',')) for (let g = a; g <= b; g++) console.log(JSON.stringify(crediter(plan, g, { ajouter, ancien }))); process.exit(0); }
   for (const plan of lire('plans', 'trancher,assaut').split(',')) for (let g = a; g <= b; g++) {
     const r = mesurerCoups(plan, g, { ajouter }), sans = r.coupes.filter(c => c.pris === 0);
     console.log(JSON.stringify({ plan, graine: g, etat: r.issue.etat, cause: r.issue.cause, tic: r.issue.tic, coupes: r.coupes.length, sansEffet: sans.length, morsures: r.morsures.length,
