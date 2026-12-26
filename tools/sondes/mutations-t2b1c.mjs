@@ -114,7 +114,8 @@ const MUTATIONS = [
   ['A32', '[D\'abord] vers un nouvel Appel non plus', OR, 'dabord: true, appel: c.typeAppel });', 'dabord: true });', vu],
   ['A33', 'la boîte du corps ne se relit pas', CO, 'vue = v; boiteLue = false; version++;', 'vue = v; version++;', vu],
   ['A34', 'ce qu\'il reste jusqu\'au corps est compté trop long', AP, 'PAS * u + (DIAGONALE - PAS) * v : PAS * v + (DIAGONALE - PAS) * u;', 'PAS * (u + v) : PAS * (u + v);', vu],
-  ['A35', 'son départ coupe le coin d\'un mur', AP, " || (v >= 4 && (ferme(proprio, bord, autre, c, i + VX[v]) || ferme(proprio, bord, autre, c, i + u)))) continue;", ') continue;', vu],
+  // (la recherche qui couperait le coin d'un mur ne laisse pas la remontée trouver son pas : les essais ne finissent plus. La même ligne se juge donc par ses diagonales)
+  ['A35', 'sa recherche ne va pas en diagonale', AP, " || (v >= 4 && (ferme(proprio, bord, autre, c, i + VX[v]) || ferme(proprio, bord, autre, c, i + u)))) continue;", ' || v >= 4) continue;', vu],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
