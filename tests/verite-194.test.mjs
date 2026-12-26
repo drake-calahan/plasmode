@@ -5,8 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { jouer, juger } from '../tools/sondes/verite-194.mjs';
+import { POUR_GAGNER } from '../src/interface/textes/fins.js';
 
-const POUR = /^Pour gagner : trois façons\./, FAIM = 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.';
+// (refondu, décision 195 c : sous un geste, le but seul ; les trois façons sur une carte sans geste. Forme d'avant : /^Pour gagner : trois façons\./)
+const POUR = /^Pour gagner : (?:trois façons\.|mets Azur à ta merci, 6 s de suite )/, FAIM = 'Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.';
 /** Joue la partie, lit sa carte sans la ligne « Pour gagner », et la juge. */
 function lire(plan, graine) { const p = jouer(plan, graine); assert.deepEqual(juger(p), [], `${plan} ${graine} : une phrase fausse`); return { p, carte: p.carte.filter(l => !POUR.test(l)) }; }
 
@@ -33,4 +35,14 @@ test('194 (e), point 4 : perdue au temps — depuis quand elle mangeait, et le g
   for (const l of [carte[0].replace('1:35', '3:35'), carte[0].replace('un flocon', '2 flocons'), 'Azur mangeait encore sur un flocon, depuis 1:35. Prends-le avant elle.', 'Azur mangeait encore sur un flocon, depuis 1:35. Tu le tenais jusqu\'à 3:10 : repose un Appel dessus.', 'Au temps écoulé, Azur n\'avait plus de flocon depuis 5 s : il en faut 6. Fais la même chose plus tôt.', 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.']) assert.ok(juger({ ...p, carte: [l] }).length > 0, `jugée vraie : ${l}`);
   assert.deepEqual(lire('assaut', 227).carte, ['Azur mangeait encore sur 2 flocons, depuis 2:51 et 5:48. Tu tenais le dernier jusqu\'à 6:26 : repose un Appel dessus.', 'Ta Morsure de 4:37 lui a ôté de quoi manger (− 453 S).']);
   assert.deepEqual(lire('attendre3', 230).carte, ['Azur mangeait encore sur un flocon, depuis 1:33. Son cœur est posé dessus : presse-le.']);
+});
+test('195 (b, c) : le juge connaît le but et le seuil — le but sous un geste, les trois façons sans geste seulement, une petite Morsure si elle a pris ses derniers S', () => {
+  const { p } = lire('attendre3', 233), BUT = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé.', FACONS = `Pour gagner : ${POUR_GAGNER.contact}`;
+  assert.equal(p.carte.length, 2); assert.equal(p.carte[1], BUT);
+  const faux = (...l) => juger({ ...p, carte: l }).length > 0;
+  assert.ok(faux(p.carte[0], FACONS), 'deux conseils'); assert.ok(faux(p.carte[0]), 'plus de but'); assert.ok(faux(BUT), 'le but sans geste'); assert.ok(faux(p.carte[0], BUT.replace('6 s', '5 s')));
+  // une Morsure de 1 S qui a pris ses derniers S : dite ; à 9:10, une autre avait pris 1 S sans la vider, et se disait avant 195 (b)
+  const q = lire('assaut', 228), DITE = 'Ta Morsure de 9:11 lui a ôté de quoi manger (− 1 S).'; assert.deepEqual(q.carte, ['Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.', DITE]);
+  const F = q.p.faits, m = F.morsures.find(c => Math.floor((c.tic + 1) / 10) === 551); assert.equal(m.reste, 0);
+  assert.ok(juger({ ...q.p, faits: { ...F, morsures: F.morsures.map(c => (c === m ? { ...c, reste: 5 } : c)) } }).length > 0);
 });

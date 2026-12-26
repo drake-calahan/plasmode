@@ -163,18 +163,19 @@ test('162 (g) : la première faim d\'Azur, une fois, au carnet de Premier contac
 });
 
 // (refondu, décision 194 e : la carte dit sur combien de flocons elle mangeait encore, depuis quand, et un geste. Formes d'avant, qui restent sans le champ 51 : « Azur a mangé
-// jusqu'au bout : 3 flocons de suite. », « … sur un seul flocon. », et « n'a été privée de flocons que 3 s » pour un compte qui court encore)
-test('162 (g) : perdue au temps sans qu\'Azur ait eu faim une seconde, la carte dit où elle mangeait encore, puis les trois façons de gagner', () => {
+// jusqu'au bout : 3 flocons de suite. », « … sur un seul flocon. », et « n'a été privée de flocons que 3 s » pour un compte qui court encore. Puis décision 195 c : sous le
+// geste, le but seul. Forme d'avant : « Pour gagner : trois façons. Prends ses flocons avant elle, … », qui reste sans le champ 51, là où la carte n'a pas de geste)
+test('162 (g) : perdue au temps sans qu\'Azur ait eu faim une seconde, la carte dit où elle mangeait encore et un geste, puis le but', () => {
   const carte = trames => {
     const s = creerSuiviAzur(); for (const t of trames) suivreAzur(lire(t), s);
     const l = carteFinLieuModele({ rang: rangLieu('contact'), cause: 'finDatee', tic: 5999, pic: 170, choix: s.choix, azur: s }).lignes.slice(3);
     l.forEach(conforme); return l;
   };
   const nourrie = (bits, c = 0) => ({ vivres: [74, 60, 165, bits, 0, c] });
-  const GAGNER = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
+  const GAGNER = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé.', FACONS = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
   assert.deepEqual(carte([nourrie(0b0010), nourrie(0b0110), nourrie(0b0100), nourrie(0b1000)]), ['Azur mangeait encore sur un flocon, depuis 0:30. Tranche à la Lame le bras qui la nourrit.', GAGNER], 'le dernier seul');
   assert.equal(carte([nourrie(0b0010), nourrie(0b0010)])[0], 'Azur mangeait encore sur un flocon. Tranche à la Lame le bras qui la nourrit.');
-  assert.equal(carte([{ vivres: null }])[0], 'Azur a toujours gardé un flocon.', 'sans le champ : la ligne d\'avant');
+  assert.deepEqual(carte([{ vivres: null }]), ['Azur a toujours gardé un flocon.', FACONS], 'sans le champ : les lignes d\'avant');
   assert.equal(carte([{ vivres: [-1, -1, -1, -1, -1, -1] }])[0], 'Azur a toujours gardé un flocon.', 'un champ vide n\'est pas trente-deux flocons');
   assert.match(carte([nourrie(0b0010), { ...nourrie(0), voies: VOIES(3, F.VO_ASSIEGEE) }])[0], /^Au temps écoulé, Azur n'avait plus de flocon depuis 3 s : il en faut 6\./);
 });

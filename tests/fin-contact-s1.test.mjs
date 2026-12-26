@@ -20,7 +20,9 @@ const P = creerPartie(lireLieu('contact'), { graine: 1 }); avancerPartie(P, 60);
 const T = prendreTrame(P), VUE = creerLecteur().lire(T.buffer.slice(0)); rendreTrame(P, T.buffer);
 // (refondu à la décision 162 g ; formes d'avant : « Pour gagner : prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes ses cellules. »,
 // et « Azur a toujours gardé un flocon. » pour une Azur jamais privée : la carte compte maintenant les flocons qui l'ont nourrie, champ 51)
-const POUR_GAGNER = 'Pour gagner : trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis.';
+// (refondu, décision 195 c : sous un geste, le but seul, et rien quand la cause dit déjà les 6 s. Forme d'avant, sous toute défaite : « Pour gagner : trois façons. Prends ses
+// flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s de suite, elle est à ta merci : choisis. »)
+const POUR_GAGNER = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé.';
 // (refondu, décision 194 e : la carte dit ce qui a manqué et un geste. Forme d'avant : « Azur a mangé jusqu'au bout, sur un seul flocon. ». Ces trames sont toutes celles du
 // tic 60, son cœur caché, et sans le départ : la carte ne dit pas depuis quand ; les façons de perdre, une à une : tests/temps-194.test.mjs)
 const GESTE = 'Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.', JAMAIS = `Azur mangeait encore sur un flocon. ${GESTE}`, REPAS = ` À la fin, elle mangeait sur un flocon. ${GESTE}`;
@@ -59,7 +61,7 @@ test('159 (b) : dévoré par Azur, la carte le dit, avec la durée de la règle 
 
 const COMPTE = 'Ce qui a compté : tu tenais un flocon, et Azur ne mangeait plus sur aucun.';
 test('159 (b) : le temps écoulé, la carte dit jusqu\'où tu es allé : jamais, k s sur 6 par le siège ou par la pression', () => {
-  const l = trames => { const c = carte('finDatee', trames); assert.equal(c.titre, 'Temps écoulé'); assert.equal(c.lignes.length, 2); assert.equal(c.lignes[1], POUR_GAGNER); return c.lignes[0]; };
+  const l = trames => { const c = carte('finDatee', trames); assert.equal(c.titre, 'Temps écoulé'); assert.deepEqual(c.lignes.slice(1), / il en faut \d/.test(c.lignes[0]) ? [] : [POUR_GAGNER]); return c.lignes[0]; };
   assert.equal(l([{ k: 0, siege: false }, { k: 0, siege: false }]), JAMAIS);
   assert.equal(l([{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 0, siege: false }, { k: 2 }, { k: 0, siege: false }]), `Azur n'a été privée de flocons que 4 s : il en faut 6 de suite.${REPAS.replace('flocon.', 'flocon, depuis 0:06.')}`, 'la plus longue suite, pas la dernière');
   assert.equal(l([{ k: 1, siege: false }, { k: 2, siege: false }, { k: 0, siege: false }]), `Tu as pressé le cœur d'Azur 2 s : il en faut 6 de suite.${REPAS}`);

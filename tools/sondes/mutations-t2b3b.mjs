@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations de la tâche T2b-3b (décision 194 d, e, f du cahier du J3, § 0.76 ; docs/v2/s1/lot-t2b-3b.md), sur le modèle de mutations-s2i.mjs.
 // A : ce que tes coups prennent se mesure au tic même ; B : la carte nomme le coup qui a compté ; C : ce que tes coupes ont tué ; D : perdue au temps, ce qui a manqué ;
 // E : depuis quand elle mangeait ; F : le geste ; G : les six gardes ; H : [Confirmer] relance le temps ; I : la Menace à la reprise ; J : « en sauve 3 » ;
-// K : [D'abord] prévient. Relevé : docs/v2/s1/releves/t2b3b-mutations.jsonl.
+// K : [D'abord] prévient ; L : une Morsure à partir de 3 S, et un seul conseil par carte (décision 195 b, c). Relevé : docs/v2/s1/releves/t2b3b-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b3b.mjs <copie> [--json] [--seules=A1,H2,…]
 //         node tools/sondes/mutations-t2b3b.mjs <dépôt> --verifier [--json]
@@ -16,7 +16,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const CP = 'src/logique/coups.js', CO = 'src/logique/contact.js', MO = 'src/logique/monde.js', CR = 'src/logique/corps.js', TR = 'src/logique/trame.js', QC = 'src/interface/ce-qui-a-compte.js', FI = 'src/interface/textes/fins.js', FA = 'src/interface/fin-azur.js', RA = 'src/interface/repas-azur.js';
 const NO = 'src/interface/nourrice.js', EC = 'src/interface/ecran-j2.js', VI = 'src/interface/visee.js', CA = 'src/interface/carnet.js', VE = 'src/interface/vue-ecran.js', PM = 'src/interface/portee-morsure.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', A1 = 'src/interface/textes/acte1.js';
 const AN = 'src/interface/annonces.js', FT = 'src/jeu/fantome.js', PA = 'src/jeu/partie.js', HU = 'src/interface/hud.js', TE = 'src/interface/textes/ressenti.js', OF = 'src/interface/offre.js', OR = 'src/interface/ordres.js', TO = 'src/interface/textes/ordres.js';
-const coups = ['tests/coups-194.test.mjs'], lignes = ['tests/coupes-carte-194.test.mjs'], compter = ['tests/compte-163.test.mjs'], temps = ['tests/temps-194.test.mjs'], gardes = ['tests/gardes-194.test.mjs'], restes = ['tests/restes-194.test.mjs'];
+const coups = ['tests/coups-194.test.mjs'], lignes = ['tests/coupes-carte-194.test.mjs'], compter = ['tests/compte-163.test.mjs'], temps = ['tests/temps-194.test.mjs'], gardes = ['tests/gardes-194.test.mjs'], carte195 = ['tests/carte-195.test.mjs'], restes = ['tests/restes-194.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : ce que tes coups prennent se mesure au tic même (194 d, 167 entière ; T5, T13, T17)
@@ -50,7 +50,7 @@ const MUTATIONS = [
   ['C2', 'la carte compte les coupes utiles comme toutes', FI, "u === n ? 'Toutes' : u", "'Toutes'", lignes],
   ['C3', 'la coupe déjà nommée se redit', FI, 'const forte = compte.forte > 0 && !(dernier && compte.quand === compte.forteQuand)', 'const forte = compte.forte > 0', lignes],
   ['C4', 'l\'heure d\'une Morsure est prêtée à une coupe', FI, 'laCoupe = forte && !compte.forteMorsure;', 'laCoupe = forte;', lignes],
-  ['C5', 'la Morsure la plus forte se tait', FI, 'if (forte && compte.forteMorsure) l.push', 'if (false) l.push', lignes],
+  ['C5', 'la Morsure la plus forte se tait', FI, 'if (compte.forte >= MORSURE_DITE) l.push', 'if (false) l.push', lignes],
   ['C6', 'une partie reprise d\'avant compte ses coupes', FI, 'if (n < 0 && laCoupe) l.push', 'if (false) l.push', lignes],
   ['C7', 'une partie perdue n\'en dit rien', FI, "const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null;", 'const c = null;', lignes],
   ['C8', 'une seule coupe utile se dit comme plusieurs', FI, 'else if (u === 1) l.push', 'else if (false) l.push', lignes],
@@ -140,6 +140,20 @@ const MUTATIONS = [
   ['K6', 'plusieurs bras se disent un seul', TO, "`${verbe} d'abord : ${n > 1 ?", "`${verbe} d'abord : ${n > 9 ?", restes],
   ['K7', 'la feuille ne le dit pas', HU, 'if (lents > 0) causes.push(dabordRalentit(lents));', '', restes],
   ['K8', 'la feuille le dit de l\'épingle qui passe déjà d\'abord', HU, 'const lents = feuille.numero !== epinglePremiere(vue) && ', 'const lents = ', restes],
+  // L : une Morsure se dit à partir de 3 S ; un seul conseil par carte, le but gardé (195 b, c)
+  ['L1', 'une Morsure se dit dès 1 S (forme d\'avant)', FI, 'const MORSURE_DITE = 3;', 'const MORSURE_DITE = 1;', carte195],
+  ['L2', 'une Morsure de 3 S se tait', FI, 'compte.forte >= MORSURE_DITE', 'compte.forte > MORSURE_DITE', carte195],
+  ['L3', 'la petite Morsure qui a pris ses derniers S se tait', FI, 'else if (!nommee && compte.baisse > 0 && compte.parMorsure) l.push', 'else if (false) l.push', carte195],
+  ['L4', '« ce qui a compté » et la ligne d\'après nomment la même petite Morsure', FI, 'else if (!nommee && compte.baisse > 0', 'else if (compte.baisse > 0', carte195],
+  ['L5', 'une coupe qui a pris ses derniers S passe pour une Morsure', FI, 'compte.baisse > 0 && compte.parMorsure) l.push', 'compte.baisse > 0) l.push', carte195],
+  ['L6', 'sous un geste, les trois façons se redisent (forme d\'avant)', FI, "(lieu === 'contact' ? butContact(cause, azur, fin) : null) ?? pourGagner(lieu)", 'pourGagner(lieu)', carte195],
+  ['L7', 'sous un geste, la carte perd le but', FI, "return azur.serie > 0 || fin.n === 0 ? '' : but;", "return '';", carte195],
+  ['L8', 'la cause dit déjà les 6 s, et le but les redit', FI, "return azur.serie > 0 || fin.n === 0 ? '' : but;", "return fin.n === 0 ? '' : but;", carte195],
+  ['L9', 'son dernier flocon perdu, le but se redit', FI, "return azur.serie > 0 || fin.n === 0 ? '' : but;", "return azur.serie > 0 ? '' : but;", carte195],
+  ['L10', 'à ta merci sans choix, le but se redit', FI, "if (azur.merci !== null) return '';", 'if (azur.merci !== null) return but;', carte195],
+  ['L11', 'dévoré par Azur, les trois façons reviennent', FI, 'return azur.devore === true ? but : null;', 'return null;', carte195],
+  ['L12', 'ton cœur mort sans elle, la carte ne dit plus que le but', FI, 'return azur.devore === true ? but : null;', 'return but;', carte195],
+  ['L13', 'sans rien savoir d\'Azur, la carte ne dit plus que le but', FI, 'if (fin === null) return null;', 'if (fin === null) return but;', carte195],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

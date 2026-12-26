@@ -13,6 +13,7 @@ import { carteFinLieuModele } from '../../src/interface/ecran-j2.js';
 import { rangLieu } from '../../src/interface/textes/campagne.js';
 import { mesurerCoups, coeursAzur } from './coups-194.mjs';
 import { brasTranchable } from './cartes-194.mjs';
+import { MERCI } from '../../src/logique/traiter.js';
 
 const JOUEUR = 1, AZUR = 2, TENIR = 8, PAS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 let vues = null, file = null, tour = 0;
@@ -84,6 +85,8 @@ function debuts(F, b, trou) {
   }
   return r;
 }
+/** Un geste choisi pour cette partie (195 c) : la carte n'en donne alors pas d'autre. */
+const GESTE = /Tranche à la Lame le bras|repose un Appel|avant elle\.$|presse-le\.$|pose un Appel vers elle|Pose un Appel vers elle|Presse son cœur\.$|plus tôt\.$|Choisis Dévorer ou Épargner|tranche ce qui le presse/;
 const TEMPS = '\\d+:\\d\\d', QUOI = '(un flocon|\\d+ flocons)', combien = t => (t === 'un flocon' ? 1 : parseInt(t, 10));
 
 /** Juge une carte : la liste des phrases fausses, [phrase, raison]. */
@@ -110,7 +113,9 @@ export function juger({ carte, faits: F }) {
   const comptes = []; F.suite.forEach((k, a) => { if (k === 0) return; if (k === 1 || comptes.length === 0 || F.suite[a - 1] === 0) comptes.push([0, 0]); comptes.at(-1)[0]++; comptes.at(-1)[1] += F.faim[a]; });
   const long = Math.max(0, ...comptes.map(c => c[0])), encore = F.suite.at(-1) > 0 ? comptes.at(-1) : [0, 0];
   const REGLES = [
-    [/^Pour gagner : trois façons\. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur\. Après 6 s de suite, elle est à ta merci : choisis\.$/, p => dire(p, perdue, 'gagnée')],
+    [/^Pour gagner : trois façons\. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur\. Après 6 s de suite, elle est à ta merci : choisis\.$/, p => { dire(p, perdue, 'gagnée'); dire(p, !carte.some(l => GESTE.test(l)), 'un geste choisi est déjà dit (195 c)'); }],
+    // (195 c) le but, sous un geste : la règle compte un pas quand elle est sans flocon ou le cœur pressé, et la met à ta merci au sixième de suite (MERCI.pas)
+    [/^Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé\.$/, p => { dire(p, perdue && MERCI.pas === 6, 'gagnée, ou un autre nombre de pas'); dire(p, carte.some(l => GESTE.test(l)), 'aucun geste au-dessus'); dire(p, long === 0 || F.cellules[0] === 0, `la cause devait dire ses ${long} pas`); }],
     [/^Azur est restée 6 s sans flocon : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.every(x => x === 1)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
     [/^Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.includes(1) && l.includes(0)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
     [/^Tu as pressé le cœur d'Azur 6 s : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.every(x => x === 0)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
@@ -127,7 +132,7 @@ export function juger({ carte, faits: F }) {
     [/^Tes (\d+) coupes (?:n')?ont tué (aucune|\d+) cellules? d'Azur(, sans rien lui ôter à manger)?\.$/, (p, k, t, rien) => { total(p, Number(k), t === 'aucune' ? 0 : t); if (rien !== undefined) dire(p, utiles.length === 0, `${utiles.length} lui ont ôté du S`); }],
     [/^Une seule lui a ôté de quoi manger(?:, à (\d+:\d\d) \(− (\d+) S\))?\.$/, (p, T, S) => { dire(p, utiles.length === 1, `${utiles.length} coupes`); if (S !== undefined) dire(p, coupeA(T, S) !== undefined, 'aucune coupe pareille'); }],
     [/^(Toutes|\d+) lui ont ôté de quoi manger(?:, la plus forte à (\d+:\d\d) \(− (\d+) S\))?\.$/, (p, k, T, S) => { dire(p, utiles.length === (k === 'Toutes' ? n : Number(k)), `${utiles.length} coupes`); if (S !== undefined) dire(p, coupeA(T, S) !== undefined && pres(Number(S), forte), `la plus forte : ${forte} S`); }],
-    [/^Ta Morsure de (\d+:\d\d) (?:aussi|lui a ôté de quoi manger) \(− (\d+) S\)\.$/, (p, T, S) => dire(p, morsureA(T, S) !== undefined, 'aucune Morsure pareille')],
+    [/^Ta Morsure de (\d+:\d\d) (?:aussi|lui a ôté de quoi manger) \(− (\d+) S\)\.$/, (p, T, S) => { const c = morsureA(T, S); dire(p, c !== undefined, 'aucune Morsure pareille'); if (c !== undefined) dire(p, Number(S) >= 3 || (c.reste === 0 && F.pas.every((t, k) => t <= c.tic + 10 || (M !== undefined && t > M[0]) || F.faim[k] === 1)), 'moins de 3 S, et pas ses derniers (195 b)'); }],
     // perdue
     [/^Azur a pressé ton cœur 6 s de suite, puis l'a dévoré, et ton corps avec\.$/, p => dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`)],
     [/^À la Lame, tranche ce qui le presse\.$/, () => {}],
@@ -157,12 +162,14 @@ export function juger({ carte, faits: F }) {
     [/^Choisis Dévorer ou Épargner tant que le temps est arrêté\.$/, p => dire(p, F.mercis.length > 0, 'jamais à ta merci')],
   ];
   for (const ligne of carte) for (const p of ligne.replaceAll('\u00a0', ' ').split(/(?<=\.) (?=[A-ZÀ]|\d+ lui )/)) {
-    const r = ligne.startsWith('Pour gagner') ? REGLES[0] : REGLES.find(([re]) => re.test(p));
+    const r = ligne.startsWith('Pour gagner') ? REGLES.slice(0, 2).find(([re]) => re.test(ligne.replaceAll('\u00a0', ' '))) : REGLES.find(([re]) => re.test(p));
     if (r === undefined) { faux.push([p, 'phrase inconnue du juge']); continue; }
     const m = r[0].exec(ligne.startsWith('Pour gagner') ? ligne : p); if (m === null) faux.push([ligne, 'phrase inconnue du juge']); else if (ligne.startsWith('Pour gagner')) { r[1](ligne); break; } else r[1](p, ...m.slice(1));
   }
   // la carte dit la bonne sorte de fin
   if (cause === 'finDatee' && !carte.some(l => /mangeait|Au temps écoulé|à ta merci/.test(l))) faux.push([carte[0], 'perdue au temps, sans ce qui a manqué']);
+  // et le but, une fois : les 6 s, ou sa merci (195 c)
+  if (perdue && !carte.some(l => /il en faut 6|manquer 6 s|à ta merci/.test(l))) faux.push([carte.at(-1), 'perdue, sans le but']);
   return faux;
 }
 

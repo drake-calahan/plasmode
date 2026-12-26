@@ -15,10 +15,14 @@ import { creerPartie, mondeDe } from '../src/jeu/partie.js';
 const SOLS = [{ numero: 3, x: 90, y: 60 }, { numero: 4, x: 74, y: 40 }], SOUS = { numero: 5, x: 74, y: 60 }, [F3, F4, F5] = [8, 16, 32];
 const BRAS = segment(74, 60, 90, 60), EPAIS = Array.from({ length: 13 }, (_, k) => segment(72, 54 + k, 92, 54 + k)).flat();
 const gisements = (tenu = null, plus = []) => [...SOLS, ...plus].map(f => ({ reste: 300, resteInitial: 300, rayon: 3, tenu: f.numero === tenu ? 1 : 0, ...f }));
+// (refondu, décision 195 c : la carte dit le geste, puis le but en une phrase courte, et rien de plus quand la cause dit déjà les 6 s ou ta merci. Forme d'avant : deux lignes
+// toujours, la seconde « Pour gagner : trois façons. … » ; elle reste sur une carte sans geste, `FACONS`)
+const BUT = 'Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon ou le cœur pressé.', FACONS = /^Pour gagner : trois façons\. Prends ses flocons avant elle, /, DEJA = / il en faut 6(?: de suite)?\. | elle doit en manquer 6 s de suite\. |^Azur a été à ta merci, /;
 /** La ligne de cause d'une partie perdue au temps ; `t` : [tic, flocons qui nourrissent son cœur (bits), autres réglages de la trame]. Par défaut son corps est épais, et tout est révélé. */
-function temps(l, commun = {}) {
+function temps(l, commun = {}, geste = true) {
   const lignes = carte(l.map(([tic, flocons, o = {}]) => ({ tic, flocons, reste: flocons === 0 ? 0 : 300, azur: EPAIS, revele: true, gisements: gisements(o.tenu), ...commun, ...o })), { cause: 'finDatee' });
-  assert.equal(lignes.length, 2); assert.match(lignes[1], /^Pour gagner : trois façons\./); return lignes[0];
+  if (geste) assert.deepEqual(lignes.slice(1), DEJA.test(lignes[0]) ? [] : [BUT]); else { assert.equal(lignes.length, 2); assert.match(lignes[1], FACONS); }
+  return lignes[0];
 }
 const FIN = 5999, TARD = [[1, F4], [2000, F3 | F4], [2100, F3], [FIN, F3]];
 
@@ -100,7 +104,7 @@ test('194 (e) : « depuis » suit la règle — un trou de 6 s ne compte pas, un
   assert.match(temps([[1, F3], [3000, F4], [5000, F4], [1, F3], [FIN, F3]]), /un flocon, depuis le début\./);
 });
 test('194 (e) : sans la donnée du champ 51, les lignes d\'avant ; une défaite par le corps, un autre lieu et une victoire n\'en disent rien', () => {
-  assert.equal(temps([[1, F3], [FIN, F3, { coeur: -1 }]]), 'Azur a mangé jusqu\'au bout, sur un seul flocon.');
+  assert.equal(temps([[1, F3], [FIN, F3, { coeur: -1 }]], {}, false), 'Azur a mangé jusqu\'au bout, sur un seul flocon.');
   const autre = o => carte([{ tic: 1, flocons: F3 }, { tic: FIN, flocons: F3 }], o).join(' ');
   assert.doesNotMatch(autre({ cause: 'plusDeCellule' }), /mangeait/); assert.doesNotMatch(autre({ cause: 'objectif' }), /mangeait/); assert.doesNotMatch(autre({ cause: 'finDatee', lieu: 'detour' }), /mangeait/);
 });

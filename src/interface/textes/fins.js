@@ -135,6 +135,21 @@ function manqueContact(azur, f) {
   return f.n > 0 ? `Azur ${repas} ${geste}` : `Au temps écoulé, Azur venait de perdre son dernier flocon : elle doit en manquer ${secondes(azur.pas)} de suite. ${geste}`;
 }
 
+/**
+ * (Décision 195 c) Un seul conseil par carte. Le but, sous un geste choisi pour cette partie (causeContact) : les 6 s, en une phrase courte ; '' quand la cause les dit déjà
+ * (un compte de sa merci, trop court ou qui courait encore, ou son dernier flocon perdu), ou que tu l'as eue à ta merci ; null sans geste : la carte dit alors les trois façons
+ * de gagner. Forme d'avant : les trois façons sous toute défaite, et le geste juste s'y noyait.
+ */
+function butContact(cause, azur, fin) {
+  if (azur === null || !(azur.pas > 0)) return null;
+  const but = `Pour gagner : mets Azur à ta merci, ${secondes(azur.pas)} de suite sans flocon ou le cœur pressé.`;
+  if (cause === 'plusDeCellule' || cause === 'plusDeCoeur') return azur.devore === true ? but : null;
+  if (cause !== 'finDatee') return null;
+  if (azur.merci !== null) return '';
+  if (fin === null) return null;
+  return azur.serie > 0 || fin.n === 0 ? '' : but;
+}
+
 const CHOIX_FAIT = gele({ epargnee: 'tu l\'as épargnée.', devoree: 'tu l\'as dévorée.' });
 // Azur a-t-elle été vue à la merci du joueur, le compte mené au bout, et un choix fait ?
 const aMerci = (choix, azur) => azur !== null && azur.pas > 0 && azur.serie >= azur.pas && CHOIX_FAIT[choix] !== undefined;
@@ -163,9 +178,11 @@ export function ligneCompte(compte) {
   return `Ce qui a compté : tu tenais ${flocons(compte.tiens)}, et Azur ne mangeait plus sur aucun.`;
 }
 const flocons = n => (n === 1 ? 'un flocon' : `${n} flocons`);
+/** (Décision 195 b) À partir de combien de S une Morsure se dit : le seuil de la cause d'une baisse (194 b, BAISSE de gain.js à la réunion). Forme d'avant : dès 1 S. */
+const MORSURE_DITE = 3;
 /**
  * (Décision 172 d, 194 d) Ce que tes coupes ont tué chez Azur, combien lui ont ôté de quoi manger, et la plus forte, d'après le même suivi ; de la Morsure, seulement
- * qu'elle a pris plus que toute coupe. Gagnée ou perdue ; null sans rien à en dire. `nommee` : la carte nomme déjà le coup qui a pris ses derniers S (ligneCompte),
+ * qu'elle a pris plus que toute coupe, et MORSURE_DITE S au moins (195 b) ; en dessous, la carte ne dit que celle qui a pris ses derniers S. Gagnée ou perdue ; null sans rien à en dire. `nommee` : la carte nomme déjà le coup qui a pris ses derniers S (ligneCompte),
  * qui ne se redit pas. Un fait, jamais « ce qui a compté » : la plus forte n'est pas toujours celle sans qui la partie ne se gagnait pas.
  */
 export function ligneCoupes(compte, nommee = false) {
@@ -181,7 +198,10 @@ export function ligneCoupes(compte, nommee = false) {
     else if (u === 1) l.push(`${tes}. Une seule ${ote}${laCoupe ? `, à ${heure} ${pris}` : ''}.`);
     else l.push(`${tes}. ${u === n ? 'Toutes' : u} lui ont ôté de quoi manger${laCoupe ? `, la plus forte à ${heure} ${pris}` : ''}.`);
   }
-  if (forte && compte.forteMorsure) l.push(`Ta Morsure de ${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
+  if (forte && compte.forteMorsure) {
+    if (compte.forte >= MORSURE_DITE) l.push(`Ta Morsure de ${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
+    else if (!nommee && compte.baisse > 0 && compte.parMorsure) l.push(`Ta Morsure de ${duree(compte.quand + 1)} ${u > 0 ? 'aussi' : ote} (− ${Math.round(compte.baisse)} S).`);
+  }
   return l.length === 0 ? null : l.join(' ');
 }
 
@@ -190,7 +210,7 @@ export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'cont
 
 /**
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
- * défaite, sa cause puis « Pour gagner : … ». Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
+ * défaite, sa cause puis « Pour gagner : … » (à Premier contact, sous un geste, le but seul : butContact). Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
  * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact, ligneCompte) ; `fin` : où elle en était au temps
  * écoulé (releverFin, fin-azur.js) ; à La lampe, { tenu } (finLampe).
  */
@@ -200,11 +220,11 @@ export function lignesFin(lieu, cause, choix = null, azur = null, fin = null) {
     const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
     return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null].filter(l => l);
   }
-  const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur, fin) : lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
+  const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur, fin) : lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : null) ?? raisonFin(lieu, cause), g = (lieu === 'contact' ? butContact(cause, azur, fin) : null) ?? pourGagner(lieu);
   if (r !== null) lignes.push(r);
   const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null;
   if (c !== null) lignes.push(c);
-  if (g !== null) lignes.push(g);
+  if (g) lignes.push(g);
   return lignes;
 }
 

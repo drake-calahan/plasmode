@@ -35,7 +35,8 @@ test('194, point 4 : sa merci menée au bout par la faim et par la pression dit 
   const coups = { dernier: [MORSURE, 2951, 2], fort: [MORSURE, 2941, 2] };
   const pas = faims => faims.flatMap((f, k) => { const t = 2941 + 10 * k, n = faims.slice(0, k + 1).reduce((a, b) => a + b, 0); return [{ tic: t - 1, reste: 2, flocons: 1, merci: [k, 0, n - f], coups }, { tic: t, reste: 0, flocons: 0, merci: [k + 1, F.VO_ASSIEGEE, n], coups }]; });
   const MELEE = c => `Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l'as ${c}.`, PRESSEE = 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.';
-  assert.deepEqual(carte(pas([1, 0, 0, 0, 1, 1])), [MELEE('épargnée'), 'Ta Morsure de 4:54 lui a ôté de quoi manger (− 2 S).']);
+  // (refondu, décision 195 b : à moins de 3 S, la Morsure dite est celle qui a pris ses derniers S, à 4:55. Forme d'avant : la plus forte, « Ta Morsure de 4:54 … (− 2 S). »)
+  assert.deepEqual(carte(pas([1, 0, 0, 0, 1, 1])), [MELEE('épargnée'), 'Ta Morsure de 4:55 lui a ôté de quoi manger (− 2 S).']);
   assert.equal(carte(pas([0, 1, 1, 1, 1, 1]), { choix: 'devoree' })[0], MELEE('dévorée')); assert.equal(carte(pas([1, 1, 1, 1, 1, 0]))[0], MELEE('épargnée'));
   assert.deepEqual(carte(pas([1, 1, 1, 1, 1, 1])).slice(0, 2), [VOIE, 'Ce qui a compté : ta Morsure de 4:55 (− 2 S pour Azur).']);
   assert.equal(carte(pas([0, 0, 0, 0, 0, 0]))[0], PRESSEE);
