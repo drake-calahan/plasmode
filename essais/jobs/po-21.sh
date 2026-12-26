@@ -1,0 +1,1 @@
+for g in $(seq 21 30); do echo $g; done | xargs -P 4 -I{} bash -c 'node tools/sondes/plans-contact.mjs --graines {}-{} --plans ordres > out/o-{}.txt'; cat out/o-*.txt | grep '"graine"' > out/c-po-$(cat essais/nom).jsonl
