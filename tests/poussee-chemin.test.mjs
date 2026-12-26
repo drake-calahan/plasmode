@@ -266,6 +266,47 @@ test('182 (a) et 158 (d) : la Poussée d\'un Relier pousse son passage, depuis s
   assert.deepEqual(chemin(ligne(s.monde)), passage.slice(1, 6));
 });
 
+// (La réunion de T2b-1b et de T2b-1a, § 0.83 du cahier) Un bras que tu rétractes s'en va : le corps n'y pousse plus (pointes.js, croissance.js), et la Poussée non plus. Avant, elle
+// partait de son bout, le plus près de l'épingle : payée, puis coupée du corps quand le bras était parti.
+const retracter = (s, x0, x1) => { for (let x = x0; x <= x1; x++) { const i = ix(x, 20); s.monde.rendue[i] = x - x0 + 1; s.monde.cible[i] = 0; s.monde.front[i] = 0; } };
+const bras = (s, x0, x1) => { for (let x = x0; x <= x1; x++) naitre(s.monde, s.a, ix(x, 20), 1); composerCorps(s.monde); return s; };
+test('réunion : une Poussée ne part pas d\'un bras qui se rétracte, même s\'il est le plus près de l\'épingle ; elle part du corps qui reste, et ce qu\'elle gagne se compte de lui', () => {
+  const vif = bras(scene(), 13, 24); pousser(vif); assert.equal(ligne(vif.monde).depart, ix(24, 20), 'le bras vif : de son bout');
+  const s = bras(scene(), 13, 24); retracter(s, 13, 24); pousser(s);
+  assert.deepEqual(refus(s.monde), []); const p = ligne(s.monde), D = p.depart;
+  assert.equal(s.monde.rendue[D], 0, `partie de (${D % W}, ${(D / W) | 0})`); assert.ok(D % W <= 12); assert.equal(p.n, 15);
+  assert.ok(chemin(p)[14] % W <= 27, 'quinze cellules du corps qui reste : trois seulement passent le bout du bras');
+  // jouée : quinze cellules nées sur son chemin, aucune de plus ; le bras parti, elles tiennent toutes au cœur
+  const c = new Set(), nees = []; for (let t = 0; t < 60; t++) { const l0 = new Set(s.a.liste.subarray(0, s.a.n)); avancer(s.monde); for (const i of chemin(p)) c.add(i); for (let k = 0; k < s.a.n; k++) if (!l0.has(s.a.liste[k])) nees.push(s.a.liste[k]); }
+  assert.equal(nees.length, 15); assert.ok(nees.every(i => c.has(i)));
+  for (let x = 13; x <= 24; x++) if (s.monde.proprio[ix(x, 20)] === 1) mourirAuSol(s.monde, s.a, ix(x, 20), 0);
+  composerCorps(s.monde); assert.ok(nees.every(i => s.monde.corps[i] === s.monde.corps[ix(10, 20)]), 'reliées sans lui');
+});
+
+test('réunion : le bras se rétracte pendant la Poussée : elle repart du corps qui reste ; un Relier ne se pousse pas depuis un bout qui se rétracte', () => {
+  const s = scene(); pousser(s); jouer(s, 20); assert.equal(s.a.n, 30); const avant = chemin(ligne(s.monde)).slice(0, 5);
+  avant.forEach((i, k) => { s.monde.rendue[i] = k + 1; s.monde.cible[i] = 0; s.monde.front[i] = 0; });
+  const l0 = new Set(s.a.liste.subarray(0, s.a.n)); for (let t = 0; t < 8; t++) avancer(s.monde);
+  const p = ligne(s.monde), neuves = [...s.a.liste.subarray(0, s.a.n)].filter(i => !l0.has(i)); assert.equal(neuves.length, 2); assert.equal(s.monde.rendue[p.depart], 0);
+  const V = [...s.monde.voisin.slice(0, 8)]; assert.ok(V.some(d => { const j = neuves[0] + d; return s.monde.proprio[j] === 1 && s.monde.rendue[j] === 0 && l0.has(j); }), 'née du corps qui reste');
+  // le passage d'un Relier : son bout relié se rétracte, il ne pousse plus de là
+  const r = bras(scene(), 13, 14); leverEpingle(r.monde, r.a, r.n); const passage = [14, 15, 16, 17, 18, 19, 20].map(x => ix(x, 20)); naitre(r.monde, r.a, ix(20, 20), 1); composerCorps(r.monde); r.monde.tDelie[ix(20, 20)] = 0;
+  r.a.etat.intentions.push({ n: 77, x: 14, y: 20, type: TYPE_RELIER, t0: 0, x2: 20, y2: 20, chemin: passage, tenu: 0 }); r.a.etat.jetons[0].etat = LIBRE; r.n = 77;
+  retracter(r, 13, 14); refusee(r, 'bras qui se rétracte', 0, 'le bout du passage');
+});
+
+test('réunion : quand seul un bras qui se rétracte bouche le chemin, le refus le dit, avant de payer ; parti, la Poussée passe ; une plaie, une rivale ou un mur derrière lui se disent d\'abord', () => {
+  // un couloir d'une cellule, à droite du corps, que le bras remplit
+  const COULOIR = [...Array(17)].flatMap((_, k) => [[14 + k, 19], [14 + k, 21]]).concat(colonne(14, 1, 18), colonne(14, 22, 38)), faire = (o = {}) => { const s = bras(scene({ murs: COULOIR.concat(o.murs ?? []), rival: o.rival ?? [] }), 13, 18); retracter(s, 13, 18); return s; };
+  assert.equal(RAISONS['bras qui se rétracte'], 41);
+  const s = faire(); refusee(s, 'bras qui se rétracte', 0, 'le couloir'); assert.equal(s.a.etat.jetons.filter(j => j.etat === IMMOBILISE).length, 0);
+  for (let x = 13; x <= 18; x++) mourirAuSol(s.monde, s.a, ix(x, 20), 0); composerCorps(s.monde); s.monde.evenements.length = 0; pousser(s); assert.deepEqual(refus(s.monde), [], 'le bras parti');
+  const plaie = faire(); plaie.monde.cicatrice[ix(20, 20)] = 90; refusee(plaie, 'plaie fraîche', 90, 'une plaie derrière lui');
+  refusee(faire({ rival: [[24, 20]] }), 'rivale devant', 2, 'une rivale derrière lui'); refusee(faire({ murs: [[20, 20]] }), 'mur devant', 0, 'un mur derrière lui');
+  // l'épingle à côté du bras qui part : ton bras n'y sera plus, « ton bras y est déjà » serait faux
+  const pres = bras(scene({ x: 26 }), 13, 24); retracter(pres, 13, 24); pousser(pres); assert.deepEqual(refus(pres.monde), []); assert.equal(pres.monde.rendue[ligne(pres.monde).depart], 0);
+});
+
 test('182 : la Poussée reprise d\'une sauvegarde suit le même chemin, tic pour tic ; l\'empreinte d\'un monde sans Poussée ne change pas', () => {
   const s = scene(), q = scene();
   pousser(s); jouer(s, 14);

@@ -172,6 +172,7 @@ test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et qu
   net2(R.plaieFraiche, 421, 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:12. Attends, ou appelle d\'un autre côté.', 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:11. Attends, ou appelle d\'un autre côté.');
   net2(R.rivaleDevant, 2, 'Elle n\'y poussera rien : Azur lui barre le passage. Mords-la ou coupe-la.');
   net2(R.murDevant, 0, 'Elle n\'y poussera rien : un mur l\'arrête. Appelle au coin du mur, puis derrière.');
+  net2(R.brasSeRetracte, 0, 'Elle n\'y poussera rien : un bras qui se rétracte lui barre le passage. Attends qu\'il soit parti.');   // (réunion de T2b-1b et de T2b-1a, § 0.83 du cahier)
   for (const raison of [R.plaieFraiche, R.rivaleDevant]) { const t = texteRefus(pousser, raison); assert.doesNotMatch(t, /NaN|undefined|0:00/); conforme(t); }   // sans son détail
 });
 
