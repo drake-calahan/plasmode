@@ -38,6 +38,7 @@ export const BOUTONS = gele({
   // (décision 154 f ; 157 i) l'Appel à l'endroit touché, sur la feuille d'une rivale, d'une de ses formes ou de ses épingles
   appel: 'Appel ici',
   appelFlocon: 'Appel au flocon',   // (décision 163 b) un flocon qu'elle couvre
+  appelCoeur: 'Appel au cœur',   // (décision 212 a) il suit son cœur
   // (décision 164 b) l'aperçu d'une Morsure que le corps ne peut pas mener d'ici : l'Appel d'abord, la Morsure voulue ensuite
   appelJusquici: 'Appel jusqu\'ici', mordreQuandMeme: 'Mordre quand même', mordre: 'Mordre',
   remplacerEpingle: 'Remplacer', morsure: 'Morsure', traiter: 'Traiter',
@@ -205,26 +206,26 @@ export const OBJECTIFS_PANNEAU = gele({
  * (Décision 162 e) `mange` : ce qui reste à manger à son cœur (S, champ 51 ; −1 sans le champ), `faim` : elle cherche ailleurs. Le
  * moyen reste dit, et l'état de son cœur le suit. Avant : « Prive-la de flocons : 6 s de suite (0/6) » jusqu'au premier pas, et
  * « Elle est sans flocon : … » : rien ne disait si on s'en approchait. (S1-2c2) Un nombre ne quitte pas son « S » à la ligne (U+00A0) : à
- * 390 px, « encore 57 » puis « S » seul.
+ * 390 px, « encore 57 » puis « S » seul. (Décision 210-1) `baisse` : le compte redescend. « de suite » ne se dit plus que du siège ; avant : « Son cœur est pressé : 6 s de suite (3/6) ».
  */
-const etatDuCoeur = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
-  : compte > 0 ? `Son cœur est pressé : ${pas} s de suite (${compte}/${pas})`
+const etatDuCoeur = (compte, pas, sansFlocon, mange, faim, baisse) => sansFlocon ? `Son cœur ne mange plus : ${pas} s de suite (${compte}/${pas})`
+  : compte > 0 ? `${baisse ? 'Le compte redescend' : 'Son cœur est pressé'} : ${compte} s sur ${pas}`
     : `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim ? `Azur a faim : plus que ${mange}\u00a0S.` : `Son cœur mange : encore ${mange}\u00a0S.`}`;
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
  * les vivres de son cœur, sa faim, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres.
  */
-export const conditionBreve = (compte, pas, sansFlocon, mange, faim) => sansFlocon ? `Le cœur d'Azur ne mange plus : ${compte} s sur ${pas}`
-  : compte > 0 ? `Le cœur d'Azur est pressé : ${compte} s sur ${pas}` : faim ? `Azur a faim : plus que ${mange}\u00a0S` : `Le cœur d'Azur mange : encore ${mange}\u00a0S`;
+export const conditionBreve = (compte, pas, sansFlocon, mange, faim, baisse = false) => sansFlocon ? `Le cœur d'Azur ne mange plus : ${compte} s sur ${pas}`
+  : compte > 0 ? `${baisse ? 'Le compte redescend' : 'Le cœur d\'Azur est pressé'} : ${compte} s sur ${pas}` : faim ? `Azur a faim : plus que ${mange}\u00a0S` : `Le cœur d'Azur mange : encore ${mange}\u00a0S`;
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
 export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange}\u00a0S`;
 /** (Décision 203 d, 203-4) Un flocon qu'elle avait perdu la nourrit de nouveau ; et, sur les mêmes flocons, plus de ses cellules ont du sucre sous elles : le compte est ce qu'elle a sous elle. */
 export const FLOCON_RETROUVE = mange => `Un flocon retrouvé : encore ${mange}\u00a0S`;
 export const SUCRE_DE_PLUS = mange => `Azur couvre plus de sucre : encore ${mange}\u00a0S`;
-export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false) => pas > 0
+export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false, baisse = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,
-    condition: mange >= 0 ? etatDuCoeur(compte, pas, sansFlocon, mange, faim) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
+    condition: mange >= 0 ? etatDuCoeur(compte, pas, sansFlocon, mange, faim, baisse) : `${sansFlocon ? 'Elle est sans flocon' : 'Prive-la de flocons'} : ${pas} s de suite (${compte}/${pas})`,
     etape: `${OBJECTIFS_PANNEAU.rivale.etape} (reste ${reste}, dont ${visibles} visible${visibles > 1 ? 's' : ''})`,
   }
   : { but: OBJECTIFS_PANNEAU.rivale.but, condition: OBJECTIFS_PANNEAU.rivale.condition, etape: OBJECTIFS_PANNEAU.rivale.etape };
@@ -605,7 +606,7 @@ export const LIGNES_ACTE_I = gele([
   // presque vidé son flocon : elle part manger ailleurs », faux d'une coupe)
   // (décision 203 d, 203-3 : la troisième façon dit comment, avec le geste que la mesure donne pour le meilleur ; avant, « Azur a faim : elle cherche un flocon. Prends-lui la
   // place, tranche son bras, ou presse son cœur. »)
-  ligne('contact.faim', 'conseil', 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel contre lui, 2 ou 3 cellules, une Morsure.'),
+  ligne('contact.faim', 'conseil', 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.'),   // (212 a) avant : « contre lui » ; posé sur lui, il le suit
   // (décision 163 h) le premier flocon qu'elle trouve après le sien : attendre vient d'échouer
   ligne('contact.flocon', 'conseil', 'Azur a trouvé un autre flocon : attendre ne l\'affamera pas. Tranche son bras ou prends-lui la place.'),
   ligne('contact.merci', 'aparte', 'La bleue est à sa merci.'),   // (153 a, un seul mot ; avant, « Le cœur bleu ne tient plus. »)

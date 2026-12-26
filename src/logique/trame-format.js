@@ -373,10 +373,10 @@ export const RE_POULS = Object.freeze([2, 4, -1]);
  * (VO_SIEGE : VO_BRECHE la brèche de l'objectif coupée, etatJ2.brecheC ; VO_ASSIEGEE la souche assiégée, assiegee de
  * traiter.js, la règle même du siège, décision 86 a). (Décision 194, point 4) À partir du bit VO_FAIMS : un de plus que les pas de ce compte où ce cœur n'avait rien
  * à manger, comptés par la règle au pas même (coups.js, noterFaims) ; 0, inconnu : un lieu sans la donnée `conduite: 1`, ou un compte qui courait dans une sauvegarde
- * d'avant. −1 partout hors de l'objectif rivale. */
-export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2, VO_FAIMS = 2;
-/** Les pas de faim du compte, lus dans la case VO_SIEGE ; négatif : inconnu. */
-export const faimsDe = siege => (siege >> VO_FAIMS) - 1;
+ * d'avant. (Décision 210-1, lot T2b-7) VO_REDESCEND : le dernier pas de ce compte n'a rien compté, il redescend. −1 partout hors de l'objectif rivale. */
+export const VO_PRESSION = 0, VO_PAS = 1, VO_RESTE = 2, VO_SIEGE = 3, VO_LARGEUR = 4, VO_BRECHE = 1, VO_ASSIEGEE = 2, VO_FAIMS = 2, VO_REDESCEND = 256;
+/** Les pas de faim du compte, lus dans la case VO_SIEGE, entre VO_ASSIEGEE et VO_REDESCEND ; négatif : inconnu. */
+export const faimsDe = siege => (siege < 0 ? -1 : ((siege & (VO_REDESCEND - 1)) >> VO_FAIMS) - 1);
 /** Champ 50, ordres et routes (sprint S1, docs/v2/s1/SPEC.md § 3.1 ; écrit par trame.js) : une ligne par épingle du joueur,
  * dans l'ordre du champ 9 (0 partout sans épingle, sauf les jalons et OR_RESTE à −1). OR_ORDRE le type de l'épingle (1
  * Prendre, 2 Explorer, 3 soin, 4 route, 5 Morsure, 6 Tenir, 7 Relier) ; OR_DABORD 1 pour l'épingle « d'abord » ; OR_SERVIE les pointes servies
@@ -391,9 +391,10 @@ export const faimsDe = siege => (siege >> VO_FAIMS) - 1;
  * OR_NB_JALONS et OR_SEUIL ses cellules, OR_X1 à OR_X1 + 3 les deux bouts (x, y, x2, y2), OR_X1 + 4 à + 6 ses pas depuis le premier bout
  * (PAS_X ; OR_NB_JALONS + 1 pas, 21 au plus), OR_TENUES à 0, et OR_TENU, la case du dernier jalon (décision 164 f, tâche S1-2a3 ; −1 avant) : 1, le passage
  * est ouvert et cet Appel le tient (OR_RESTE −1 : il ne s'use plus ; OR_JALON sous OR_NB_JALONS : des cellules meurent et se repoussent) ; 0, il se
- * pousse encore, ou de nouveau. */
+ * pousse encore, ou de nouveau. (Décision 212 a, lot T2b-7) Un Appel (Explorer) ou une Morsure écrit à OR_SUIT, la case du x du quatrième jalon, le cœur de rivale qu'il vise
+ * (viser-coeur.js) : 1, l'épingle le suit ; 0, il est sorti de la vue du joueur, elle reste où il l'a vu ; −1, elle ne vise aucun cœur. Le type (OR_ORDRE) se lit d'abord. */
 export const OR_ORDRE = 0, OR_DABORD = 1, OR_SERVIE = 2, OR_TENUES = 3, OR_SANS_PROGRES = 4, OR_JALON = 5, OR_NB_JALONS = 6,
-  OR_X1 = 7, OR_TENU = 14, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
+  OR_X1 = 7, OR_SUIT = 13, OR_TENU = 14, OR_SEUIL = 15, OR_RESTE = 16, OR_LARGEUR = 17, OR_LIGNES = 6;
 /** Champ 48, échéances (sprint S1, docs/v2/s1/SPEC.md § 2.11 et § 2.16 ; écrit par trame.js) : ce qui est daté, le plus tôt
  * d'abord (puis genre, puis x) ; une ligne vide a le genre 0, et 0 partout. EC_GENRE (GENRES_ECHEANCE), EC_DEBUT et EC_EFFET
  * des tics, EC_X et EC_Y la cellule, EC_ETAT selon le genre. Faim (4, le seul écrit au lot S1-1c) : une ligne par cœur

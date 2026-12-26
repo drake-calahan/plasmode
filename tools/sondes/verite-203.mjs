@@ -1,7 +1,8 @@
 // Sonde de la décision 203 (d) du J3 (cahier § 0.85 ; 203-1) : ce que l'écran dit d'une part détachée est-il vrai ? Un plan joue Premier contact, l'écran lit chaque trame
 // (ressenti.js, seconds.js), et chaque marque, chaque compte et chaque fin est relu dans le monde, par un code qui n'est pas celui de l'écran :
-//   le compte   la part existe là, sans cœur, avec son droit et un flocon ; le tic promis est sa coupure plus 180 ; son nombre de cellules, s'il est dit, est le sien ; « tranchée » :
+//   le compte   la part existe là, sans cœur, avec son droit et un flocon ; le tic promis est sa coupure plus 180, ou le dernier pas où l'adversaire l'a touchée plus 180 (décision 210-3) ; son nombre de cellules, s'il est dit, est le sien ; « tranchée » :
 //               une coupe du joueur chez Azur dans les dix tics d'avant ;
+//   le contact  « Garde le contact : pas de second cœur », « touche ta part » : une cellule de l'autre la touche, et aucun second cœur n'y naît tant que le mot est là ;
 //   les fins    recousue : le corps qui porte la place a un cœur, et il n'y est pas né à l'instant ; second cœur : un cœur provisoire y bat ; perdue : moins de quinze cellules, ou plus de flocon ;
 //   l'avance    chaque naissance que la règle fait : depuis combien de tics la marque de cette part (le même tic promis) était là, et depuis combien le joueur voyait la part ;
 //   les cœurs   à chaque trame, tout cœur né d'une part d'Azur et vu du joueur a sa marque (la sienne, ou celle du champ 51), et n'est dit « second » que si le vrai cœur vit ;
@@ -12,22 +13,22 @@ import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { evenements, mondeDe } from '../../src/jeu/partie.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
 import { joueurALame } from './recousues-203.mjs';
-import { partsSansCoeur } from './second-203.mjs';
+import { partsSansCoeur, partTouchee } from './second-203.mjs';
 
 const JOUEUR = 1, AZUR = 2, DELAI = 180, DROIT = 15;
 
 /** Le cœur de la cellule i a sa marque sur la carte : la sienne, ou l'anneau du cœur du champ 51. */
 const montre = (v, M, org, i) => M.nes.some(h => h.org === org && h.y * v.W + h.x === i) || v.vivres[1] * v.W + v.vivres[0] === i;
 
-/** Une partie : { plan, graine, marques, comptes (trames relues), faux ([tic, quoi]), fins, naissances: [{ org, tic, avance, vue, tranchee }], mots, butees }. */
+/** Une partie : { plan, graine, marques, comptes (trames relues), faux ([tic, quoi]), fins, touches (trames où un mot dit le contact), naissances: [{ org, tic, avance, vue, tranchee }], mots, butees }. */
 export function mesurerVerite(plan, graine) {
-  const J = joueurALame(plan, graine), r = creerRessenti(), faux = [], suivies = new Map(), naissances = [], fins = {}, mots = {}, vues = new Map(), premiers = new Map(); let P0 = null, m = null, coupes = [], comptes = 0, butees = 0, L = 0;
+  const J = joueurALame(plan, graine), r = creerRessenti(), faux = [], suivies = new Map(), naissances = [], fins = {}, mots = {}, vues = new Map(), premiers = new Map(), touchees = new Map(); let P0 = null, m = null, coupes = [], comptes = 0, butees = 0, touches = 0, L = 0;
   const partDe = (org, i) => partsSansCoeur(m, org).find(q => q.cellules.includes(i));
   const p = partieEcranJ2('contact', graine, { decider: J.decider, suivre: P => {
     P0 = P; m = mondeDe(P); L = m.L; const t = m.tic - 1;
     for (const e of evenements(P)) {
       if (e.type === 'coupe' && e.org === AZUR && e.attaquant === JOUEUR) coupes.push(t);
-      if (e.type === 'coeurProvisoire') naissances.push({ org: e.org, tic: t, i: e.cellule });
+      if (e.type === 'coeurProvisoire') { naissances.push({ org: e.org, tic: t, i: e.cellule }); for (const [p, s] of touchees) if (s.org === e.org && t - s.t <= 2 && s.cellules.includes(e.cellule)) faux.push([t, 'né malgré le contact', p.org, p.x, p.y, p.tic]); }
     }
   }, voir: v => {
     m = mondeDe(P0); J.voir(v, m); const t = v.tic; if (t !== m.tic - 1) return;
@@ -35,7 +36,7 @@ export function mesurerVerite(plan, graine) {
     // les parts du monde, et depuis quand le joueur en voit une cellule
     if (t % 10 === 9) for (const org of [JOUEUR, AZUR]) if (m.organismes[org]) for (const q of partsSansCoeur(m, org)) { if (!q.droit) continue; const k = `${org}/${q.depuis}`; if (!vues.has(k) && (org === JOUEUR || q.cellules.some(i => v.proprio[i] === org))) vues.set(k, t); }
     for (const p of M.parts) {
-      const i = p.y * L + p.x, o = m.organismes[p.org];
+      const i = p.y * L + p.x, o = m.organismes[p.org]; if (p.fin !== '') touchees.delete(p);
       if (p.fin === '') {
         let s = suivies.get(p); if (s === undefined) suivies.set(p, s = { depuis: premiers.get(`${p.org}/${p.tic}`) ?? t, fin: false }); if (!premiers.has(`${p.org}/${p.tic}`)) premiers.set(`${p.org}/${p.tic}`, t); comptes++;
         const q = partDe(p.org, i);
@@ -44,6 +45,7 @@ export function mesurerVerite(plan, graine) {
         if (p.n > 0 && p.n !== q.cellules.length) dire(`${p.n} dites, ${q.cellules.length} vraies`, p);
         if (!p.mien && p.coupee !== coupes.some(c => c <= q.depuis && c > q.depuis - 10) && !s.dit) { s.dit = true; dire(`tranchée ${p.coupee}`, p); }
         s.place = i; s.tic = p.tic; s.org = p.org; s.coupee = p.coupee;
+        if (p.touche > 0) { touches++; touchees.set(p, { org: p.org, cellules: q.cellules, t }); if (t % 10 === 1 && !partTouchee(m, p.org, q.cellules)) dire('personne ne la touche', p); } else touchees.delete(p);
       } else if (!suivies.get(p)?.fin) {
         const s = suivies.get(p); if (s !== undefined) s.fin = true; const nom = `${p.mien ? 'mien' : p.coupee ? 'tranchee' : 'usee'}/${p.fin}${p.cause ? `/${p.cause}` : ''}`; fins[nom] = (fins[nom] ?? 0) + 1;
         const q = partDe(p.org, i), relie = m.proprio[i] === p.org && o.etat.coeurs.some(c => c.cellule >= 0 && m.corps[c.cellule] === m.corps[i]);
@@ -70,7 +72,7 @@ export function mesurerVerite(plan, graine) {
       n.montre = n.org === JOUEUR ? true : v.proprio[n.i] === n.org ? montre(v, M, n.org, n.i) : null;
     }
   } });
-  return { plan, graine, issue: p.issue.etat, marques: suivies.size, comptes, faux: faux.slice(0, 20), nFaux: faux.length, fins, naissances: naissances.map(({ i, ...n }) => ({ ...n, x: i % L, y: (i / L) | 0 })), mots, butees };
+  return { plan, graine, issue: p.issue.etat, marques: suivies.size, comptes, faux: faux.slice(0, 20), nFaux: faux.length, fins, naissances: naissances.map(({ i, ...n }) => ({ ...n, x: i % L, y: (i / L) | 0 })), mots, butees, touches };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

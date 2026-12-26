@@ -12,10 +12,10 @@ import { evenements, mondeDe } from '../../src/jeu/partie.js';
 import { joueurDePlan } from './plans-contact.mjs';
 
 const JOUEUR = 1, AZUR = 2, VOISINES = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
-/** Les cellules d'Azur qui touchent son cœur `c`, celles du joueur collées à chacune, la force et la tenue du pas : lu dans l'état d'avant le pas (`P`). */
+/** Les cellules d'Azur qui touchent son cœur `c`, et la cellule du cœur elle-même (décision 210-2 ; forme d'avant : les huit autour seulement), celles du joueur collées à chacune, la force et la tenue du pas : lu dans l'état d'avant le pas (`P`). */
 export function autourDuCoeur(m, P, c) {
   const L = m.L, ouvert = (i, dx, dy) => m.mur[i + dx] === 0 && m.mur[i + dy * L] === 0, T = m.travail, l = [];
-  for (const [dx, dy] of VOISINES) {
+  for (const [dx, dy] of [...VOISINES, [0, 0]]) {
     const j = c + dx + dy * L; if (P[j] !== AZUR || !ouvert(c, dx, dy)) continue;
     let n = 0, f = 0; for (const [u, w] of VOISINES) { const i = j + u + w * L; if (P[i] !== JOUEUR || !ouvert(j, u, w)) continue; n++; if (T.cF[i] > 0) f += T.cF[i] / T.cK[i]; }
     l.push({ j, n, f, r: T.contactTenue[j] + T.cF[j] });
