@@ -60,6 +60,7 @@ class Marque {
     this.cle = -1; this.genre = ''; this.nom = ''; this.wx = 0.5; this.wy = 0.5; this.ax = 0.5; this.ay = 0.5; this.dx = 0.5; this.dy = 0.5; this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5;
     this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.rang = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5; this.large = 0.5; this.oy = 0.5; this.vide = 0.5; this.pres = 0.5; this.avant = 0.5;
     this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
+    this.ecart = ECART_CONTACT; this.recule = 0;     // cases qu'elle laisse entre elle et un contact ; recule : 1, son texte s'écrit à plus de six cases d'un contact ; − 1, il n'y a pas la place
     this.sens = 0; this.passe = false; this.petite = false;     // la flèche d'un combat : son sens ; elle passe avant ce qui cède ; la place lui a manqué, elle reste petite
     this.cede = false;      // ce qui n'est qu'à Azur laisse sa place à une flèche, aussitôt
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
@@ -122,7 +123,7 @@ export function creerSignes() {
     const R = reserves.t; for (let k = 0; k < n; k++) if (Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return true;
     return false;
   }
-  function libre(o, x, y, ecart = ECART_CONTACT) {
+  function libre(o, x, y, ecart = o.ecart) {
     if (dehors(x, y, o.l, o.h) || touche(o, x, y, reserves.n)) return false;
     for (let k = 0; k < marques.length; k++) { const q = marques[k]; if (q !== o && q.demandee && q.montree && !(q.cede && o.passe) && Math.abs(x - q.x) < (o.l + q.l) / 2 + 2 && Math.abs(y - q.y) < (o.h + q.h) / 2 + 2) return false; }
     const loin = (ecart * camera.echelle) ** 2;
@@ -152,10 +153,10 @@ export function creerSignes() {
   function demander(genre, cle, nom, wx, wy, oy = 0) {
     let o = null, vide = null;
     for (let k = 0; k < marques.length && o === null; k++) { const q = marques[k]; if (q.cle === cle) o = q; else if (vide === null && q.cle === -1) vide = q; }
-    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.cede = false; o.petite = false; o.l = 0; }
+    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.cede = false; o.petite = false; o.recule = 0; o.l = 0; }
     ecran(o.wx, o.wy, p); const x0 = p.x, y0 = p.y; ecran(wx, wy, p);
     if (o.tient && o.posee) { o.dx += x0 - p.x; o.dy += y0 - p.y; }
-    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.passe = false; o.part = -1; o.ecrite = false; nSouhaits = 0;
+    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.passe = false; o.part = -1; o.ecrite = false; o.ecart = ECART_CONTACT; nSouhaits = 0;
     ordre.push(o); return o;
   }
   // la pose : elle garde sa place tant qu'elle vaut, et attend une seconde avant d'en changer
@@ -179,15 +180,22 @@ export function creerSignes() {
     if (o.montree && o.proche) { if (pres >= SIGNES_MAX) o.montree = false; else pres++; }
     if (o.montree && o.texte !== null) { textes++; if (o.proche) textesPres++; }
   }
-  // une marque et son compte `texte` (null : elle n'en a pas) ; sans place pour lui, ou quand d'autres textes ont pris les leurs, elle garde son anneau
+  const serre = o => o.proche && textesPres >= TEXTES_PRES;     // près d'un contact, un autre texte a pris la place (204-1)
+  function poserCompte(o, texte, long, places, ecart) { o.texte = texte; o.l = 2 * o.large + (texte === null ? 0 : long); o.ecart = ecart; nSouhaits = 0; places(o); placer(o); o.avant = o.l; return o.montree && !(texte !== null && serre(o)); }
+  // le même, à plus de six cases d'un contact : il y va d'un coup, et son fil le tient à ce qu'il nomme ; sans place là-bas, il reste où il était
+  function reculer(o, texte, long, places) {
+    const posee = o.posee, avant = o.avant; o.posee = false; o.recule = 1; if (poserCompte(o, texte, long, places, PRES_SIGNE)) return true;
+    o.recule = -1; o.posee = posee; o.avant = avant; return false;
+  }
+  // une marque et son compte `texte` (null : elle n'en a pas) ; sans place pour lui, ou quand trois autres textes ont pris les leurs, elle garde son anneau
   function dater(o, texte, long, places) {
-    for (let essais = 0; essais < 2; essais++) {
-      const dit = texte !== null && !o.courte && textes < TEXTES_MAX && !(o.proche && textesPres >= TEXTES_PRES);
-      if (essais > 0) o.avant = o.l;
-      o.texte = dit ? texte : null; o.l = 2 * o.large + (dit ? long : 0); nSouhaits = 0; places(o); placer(o);
-      if (!dit || (o.montree && !(o.proche && textesPres >= TEXTES_PRES))) break;
-      if (!o.montree) o.courte = true;
+    let dite = false;
+    if (texte !== null && textes < TEXTES_MAX) {
+      if (!o.courte && o.recule < 1 && !serre(o)) { dite = poserCompte(o, texte, long, places, ECART_CONTACT); if (!o.montree) o.courte = true; }
+      else if (o.recule === 1) dite = poserCompte(o, texte, long, places, PRES_SIGNE);
+      if (!dite && !o.courte && o.recule >= 0) dite = reculer(o, texte, long, places);
     }
+    if (!dite) poserCompte(o, null, 0, places, ECART_CONTACT);
     retenir(o);
   }
 

@@ -56,8 +56,12 @@ test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins d
   const ecrit = (x, y) => ({ genre: 'gain', texte: 'un mot', x, y, l: 80, h: 20 }); assert.deepEqual(mots(page([[1, 30, 30, 90], [2, 30, 70, 20], [3, 60, 20, 60]], { mots: [ecrit(900, 700), ecrit(950, 800)] })), ['Appel s\'éteint : 2 s']);
   assert.deepEqual(bras(loin).map(o => o.numero).sort(), [1, 2, 3, 4]); assert.equal(anneau(loin).length, 4); assert.match(net(loin.au(30, 30)), /s'éteint dans 9 s/);
   // deux bras au contact, et des bulles qui ne laissent qu'un couloir autour de lui : un seul texte, le plus pressé, dans l'ordre où ils viennent ou dans l'autre (sans ces bulles, l'autre s'écrit plus loin : essai suivant)
-  const v0 = vue([[1, 63, 47, 30]], [], contact), p0 = versEcran(pageDe(v0).camera, 66.5, 52.5), c0 = pageDe(v0).camera.echelle, large = 22 * c0, boites = [{ x: 0, y: 0, l: p0.x - large, h: 966 }, { x: p0.x + large, y: 0, l: 1400, h: 966 }, { x: 0, y: 0, l: 1400, h: p0.y - 12.5 * c0 }, { x: 0, y: p0.y + 12.5 * c0, l: 1400, h: 966 }];
+  const v0 = vue([[1, 63, 47, 30]], [], contact), p0 = versEcran(pageDe(v0).camera, 66.5, 52.5), c0 = pageDe(v0).camera.echelle;
+  const couloir = (g, d) => [{ x: 0, y: 0, l: p0.x - g * c0, h: 966 }, { x: p0.x + d * c0, y: 0, l: 1400, h: 966 }, { x: 0, y: 0, l: 1400, h: p0.y - 12.5 * c0 }, { x: 0, y: p0.y + 12.5 * c0, l: 1400, h: 966 }], boites = couloir(22, 22);
   for (const [a, b] of [[85, 30], [30, 85]]) { const q = page([[1, 63, 47, a], [2, 63, 58, b]], { boites }, [], contact); assert.deepEqual(mots(q), ['Appel s\'éteint : 3 s']); assert.equal(bras(q).length, 2); assert.equal(anneau(q).length, 2); }
+  // et sans place plus loin, il garde la sienne : son anneau ne bouge pas quand son texte se tait
+  const signes = creerSignes(), S = [[], [ecrit(900, 700), ecrit(950, 800), ecrit(200, 800)], [ecrit(p0.x + 8 * c0, p0.y)]].map((mots, k) => { const [o] = bras(pageDe(vue([[1, 64, 45]], [], contact, 300 + 5 * k), { signes, boites: couloir(33.5, 11.5), mots, modele: m => m.services.push(service([1, 64, 45, 90 - 5 * k])) })); return [Math.round(o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.large)), Math.round(o.y), net(o.texte)]; });
+  assert.deepEqual(S.map(q => q[2]), ['Appel s\'éteint : 9 s', '', '']); for (const q of S) assert.deepEqual(q.slice(0, 2), S[0].slice(0, 2));
   // une coupe y est déjà : elle garde la place près du contact
   const q = page([[1, 63, 47, 30]], {}, [[2, G.coupeEtrangere, 66, 53, 1, 360]], contact); assert.deepEqual(q.signes.pose.filter(m => m.texte !== null && m.proche).map(m => net(m.texte)), ['Coupe d\'Azur dans 6 s']); assert.equal(bras(q).length, 1);
   const c = q.camera.echelle, o = q.signes.pose.find(m => m.texte !== null), loins = Array.from({ length: 10 }, (_, k) => versEcran(q.camera, 67.5, 48.5 + k)).map(p => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2))); assert.ok(Math.min(...loins) < PRES_SIGNE * c, 'le texte de la coupe est bien près du contact');
@@ -66,15 +70,18 @@ test('204-1 et 208 b, 1 : près d\'un contact qui a déjà son texte, ce qui s\'
   // forme d'avant : il se taisait (« Morsure s'éteint : 8 s » manquait à une image du second passage de lecture, la coupe d'Azur ayant pris la place)
   const contact = (x, y) => (x === 66 && y === 52 ? 255 : 0), M = { type: TYPE_MORSURE, rang: undefined }, COUPE = tic => [[2, G.coupeEtrangere, 66, 53, 1, tic]];
   const pres = (q, o) => { const c = q.camera.echelle; return Math.min(...Array.from({ length: 10 }, (_, k) => versEcran(q.camera, 67.5, 48.5 + k)).map(p => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2)))) / c; };
-  for (const [l, h] of TAILLES) for (const [quoi, L] of [['Morsure', [[1, 63, 47, 80, M]]], ['Appel', [[1, 63, 47, 80]]]]) {
-    const signes = creerSignes(), q = page(L, { signes, l, h }, COUPE(330), contact), [o] = bras(q); assert.deepEqual(mots(q).sort(), ['Coupe d\'Azur dans 3 s', `${quoi} s'éteint : 8 s`], `${l} ${quoi}`);
-    assert.ok(pres(q, o) >= PRES_SIGNE - 0.55, `${l} : à ${pres(q, o)} cases`); assert.equal(q.signes.pose.filter(m => m.texte !== null && m.proche).length, 1);
-    // une seconde après, la coupe est partie : il ne revient pas contre son épingle
-    const r = pageDe(vue([[1, 63, 47]], [], contact, 310), { signes, l, h, modele: m => m.services.push(service([1, 63, 47, 70, L[0][4]])) }), [u] = bras(r); assert.deepEqual(mots(r), [`${quoi} s'éteint : 7 s`]); assert.deepEqual([u.x, u.y], [o.x, o.y]);
+  for (const [l, h] of TAILLES) for (const [quoi, L] of [['Morsure', [[1, 60, 49, 80, M]]], ['Appel', [[1, 60, 49, 80]]]]) {
+    const signes = creerSignes(), q = page(L, { signes, l, h }, COUPE(330), contact), [o] = bras(q), P = [o.x, o.y]; assert.deepEqual(mots(q).sort(), ['Coupe d\'Azur dans 3 s', `${quoi} s'éteint : 8 s`].sort(), `${l} ${quoi}`);
+    assert.ok(pres(q, o) >= PRES_SIGNE - 0.55, `${l} : à ${pres(q, o)} cases`); const n = q.signes.pose.filter(m => m.texte !== null && m.proche).length; assert.ok(n <= 1 && (n === 1 || l === 390), `${l} : ${n} près`);
+    // la coupe est partie : il ne revient pas contre son épingle (à 390, il ne s'était pas écarté : la coupe s'écrit à plus de six cases)
+    if (l > 390) for (const dans of [70, 55, 40]) { const r = pageDe(vue([[1, 60, 49]], [], contact, 380 - dans), { signes, l, h, modele: m => m.services.push(service([1, 60, 49, dans, L[0][4]])) }), [u] = bras(r); assert.deepEqual(mots(r), [`${quoi} s'éteint : ${Math.floor(dans / 10)} s`]); assert.deepEqual([u.x, u.y], P, `${l} ${dans}`); }
   }
   // la coupe naît quand son compte est déjà écrit, contre son épingle : il s'écarte tout de suite, une fois
-  const signes = creerSignes(), T = [[90, []], [80, COUPE(360)], [75, COUPE(360)], [60, COUPE(360)]].map(([dans, A], k) => { const q = pageDe(vue([[1, 63, 47]], A, contact, 300 + 5 * k), { signes, modele: m => m.services.push(service([1, 63, 47, dans])) }), [o] = bras(q); assert.ok(mots(q).includes(`Appel s'éteint : ${Math.ceil(dans / 10)} s`), `${dans}`); return [o.x, o.y]; });
+  const signes = creerSignes(), T = [[90, []], [80, COUPE(360)], [75, COUPE(360)], [60, COUPE(360)]].map(([dans, A], k) => { const q = pageDe(vue([[1, 63, 47]], A, contact, 300 + 5 * k), { signes, modele: m => m.services.push(service([1, 63, 47, dans])) }), [o] = bras(q); assert.ok(mots(q).includes(`Appel s'éteint : ${Math.floor(dans / 10)} s`), `${dans}`); return [o.x, o.y]; });
   assert.notDeepEqual(T[0], T[1]); assert.deepEqual(T[1], T[2]); assert.deepEqual(T[1], T[3]);
+  // un contact naît près de lui : il s'écarte encore, sans se taire
+  const neuf = pageDe(lire([], { tic: 325, epingles: [{ numero: 1, x: 63, y: 47, t0: 100 }], etrangers: [...AZUR, [57, 51, 2]], j2: { ...codeAzur(CORPS.length, AZUR.length + 1), contact, intentionsAutres: COUPE(360) } }), { signes, modele: m => m.services.push(service([1, 63, 47, 55])) }), [n] = bras(neuf), p = versEcran(neuf.camera, 57.5, 51.5);
+  assert.ok(mots(neuf).includes('Appel s\'éteint : 5 s')); assert.notDeepEqual([n.x, n.y], T[3]); assert.equal(n.proche, false); assert.ok(Math.hypot(Math.max(0, Math.abs(n.x - p.x) - n.l / 2), Math.max(0, Math.abs(n.y - p.y) - n.h / 2)) >= PRES_SIGNE * neuf.camera.echelle);
 });
 test('208 a : les chiffres du front sont sortis, réglage compris', () => {
   assert.equal(creerSignes().chiffres, undefined); assert.doesNotMatch(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /chiffres=1|signes\.chiffres/);

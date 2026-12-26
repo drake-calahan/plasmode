@@ -252,3 +252,10 @@
 {"id": "W50", "nom": "une coupe attend d'être la cause la plus fréquente", "fichier": "src/interface/arret.js", "essais": ["tests/causes-208.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}
 {"id": "W51", "nom": "une coupe se dit au premier tic", "fichier": "src/interface/arret.js", "essais": ["tests/causes-208.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}
 {"id": "W52", "nom": "recousu puis recoupé, le compte ne repart pas", "fichier": "src/interface/arret.js", "essais": ["tests/causes-208.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W53", "nom": "deux textes près du même contact", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 2, "prise": true, "invalide": false}
+{"id": "W54", "nom": "le second se tait au lieu de s'écrire plus loin", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W55", "nom": "il revient contre son épingle dès que l'autre texte s'en va", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W56", "nom": "il ne s'écarte que du contact lui-même", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 2, "prise": true, "invalide": false}
+{"id": "W57", "nom": "sans place plus loin, son anneau change de place", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W58", "nom": "un contact naît près de lui : il attend une seconde sans texte", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W59", "nom": "sans place plus loin, son texte grandit de l'autre côté", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 1, "prise": true, "invalide": false}
