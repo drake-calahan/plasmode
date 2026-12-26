@@ -84,6 +84,9 @@ const MUTATIONS = [
   ['Q9', 'à deux pas, la Lame ne porte plus', CP, 'if (k >= 0 && k < N && !mur[k] && proprio[k] === o) return true;', '', portee],
   ['Q10', 'une cellule d\'une rivale laisse passer la portée', CP, 'if (proprio[j] !== 0) continue;', '', portee],
   ['Q11', 'une diagonale suffit, même entre deux cellules d\'une rivale', CP, 'for (let d = 0; d < 4; d++) {\n    const j = i + voisin[d]; if (j < 0 || j >= N || mur[j]) continue;', 'for (let d = 0; d < 8; d++) {\n    const j = i + voisin[d]; if (j < 0 || j >= N || mur[j]) continue;', portee],
+  // (189 d) La lampe : les points du laborantin, et son seuil
+  ['Q12', 'la Menace dit les points du départ de La lampe', HU, 'menaceVigilance(o.points)', 'menaceVigilance(o.vigilance)', ['tests/cloture-189.test.mjs']],
+  ['Q13', 'la Menace dit qu\'il agit au-delà de son seuil', 'src/interface/textes/acte1.js', '(dès ${seuil}, il agit)', '(dès ${seuil + 1}, il agit)', ['tests/cloture-189.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

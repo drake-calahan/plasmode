@@ -144,14 +144,14 @@ export const LIGNE_SCALPEL = 'Il coupera le chemin où passe le plus.';
 export const titreScalpelPossible = tics => `Scalpel possible à ${duree(tics)}`;
 // (S1-1d, S1-05) les formes courtes du marqueur du portrait (deux lignes de 90 px)
 export const scalpelCourt = tics => `Scalpel dès ${duree(tics)}`;
-export const vigilanceCourte = (v, plafond = 6) => `Vu : ${Math.round(v)}, agit dès ${plafond + 1}`;
+export const vigilanceCourte = (v, seuil = 6) => `Vu : ${Math.round(v)}, agit dès ${seuil}`;
 export const LIGNE_SCALPEL_PREVU = 'S\'il trouve un pont ou un tronc. Un second chemin te garde relié.';
 export const LIGNE_LAMPE = 'Elle brûlera le flocon marqué.';
 export const LIGNE_LAMPE_ALLUMEE = 'Elle brûle le flocon marqué.';
 export const plaqueScalpel = tics => `${SIGNE_SCALPEL} Scalpel ${duree(tics)}`;
 export const plaqueLampe = tics => `Lampe ${duree(tics)}`;
-// (S1-1d, § 3.4 ; avant, « Vigilance 8/6 », qui ne dit ni qui ni quoi)
-export const menaceVigilance = (v, plafond = 6) => `Le laborantin t'observe : ${Math.round(v)} (au-delà de ${plafond}, il agit).`;
+// (S1-1d, § 3.4 ; avant, « Vigilance 8/6 », qui ne dit ni qui ni quoi ; S1-2d, 189 : « (au-delà de 6, il agit) », alors qu'il agit à 6)
+export const menaceVigilance = (v, seuil = 6) => `Le laborantin t'observe : ${Math.round(v)} (dès ${seuil}, il agit).`;
 /** (Lot V1 du J3, décision 148 b) Un cœur d'une rivale à la merci du joueur (champ 28) : le panneau Menace dit qui et le
  * temps qui reste, la ligne ce qu'il faut faire ; le marqueur d'avant (portrait, acte II) « À ta merci · 0:17 ». */
 export const MOT_MERCI = 'À ta merci';
