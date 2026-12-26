@@ -50,7 +50,7 @@ const MUTATIONS = [
   ['D4', 'le refus oublie combien de temps la plaie l\'arrête', HU, 'detail: r.detail ?? 0, tic: vue.tic', 'detail: 0, tic: vue.tic', neuf],
   ['D5', 'il doute de ce que la règle a jugé', TE, "Elle n'y poussera rien : ${mot", "Elle n'y poussera sans doute rien : ${mot", neuf],
   ['D6', 'une plaie s\'y dit sans son temps', TE, 'fin: quoi?.detail ?? 0', 'fin: 0', neuf],
-  ['D7', 'la rivale y perd son nom', TE, 'quoi?.souche ?? 0)', '0)', neuf],
+  ['D7', 'la rivale y perd son nom', TE, 'quoi?.tic ?? 0, quoi?.souche ?? 0)', 'quoi?.tic ?? 0, 0)', neuf],
   ['D8', 'il ne dit pas quoi faire', TE, 'quoi?.souche ?? 0)}. ${remede}`', 'quoi?.souche ?? 0)}.`', neuf],
   ['D9', 'la page ne dit pas aux bulles ce qui arrête', PA, 'rencontres.trame(vue, temps, controle.etat(), ressenti.modele.arrets);', 'rencontres.trame(vue, temps, controle.etat());', neuf],
   // E : « Rompu ici » ne se dit que d'un morceau de cinq cellules (190 e)
