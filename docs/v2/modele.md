@@ -127,7 +127,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `croissance` | `bourgeonner` (`croissance.js`) | en deux phases : les pointes prêtes demandent leur voisine, puis chaque cellule demandée naît de la plus forte demande | 3.6 |
 | `morts` | `releverMorts` (`croissance.js`) | relevé des cellules trop maigres, sur l'état du début de l'étape | 3.7 |
 | `enterrer` | `enterrer` (`croissance.js`) | elles meurent ; leur matière va à leurs voisines vivantes, ou au sol | 3.7 |
-| `odeurs` | `suivreOdeurs` (`odeur.js`) | les Appels du joueur posés sur une odeur suivent les flocons révélés par les naissances du tic | 3.10 |
+| `odeurs` | `suivreOdeurs` (`odeur.js`) | les Appels et les fins de Route du joueur posés sur une odeur suivent les flocons révélés par les naissances du tic | 3.10 |
 | `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps, le cœur d'un corps séparé sans coupe dans le plus grand morceau et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
@@ -1023,7 +1023,10 @@ attente de la fin d'un verrou suit de même (`epingle` = 0). Plusieurs flocons a
 prend déjà ne compte pas. Rien ne change pour une épingle posée après la révélation, hors d'une tache, pour Tenir ou une rivale, ni pour
 un gisement `sansTache`. **La fin d'une Route** (type 4) suit de même (lot T2b-1b, point 3, décision 192 c ; `finirSurFlocon`, `intention.js`) : son
 dernier jalon devient la cellule du flocon, même numéro, même jeton ; elle y va tout de suite si elle en était à son dernier jalon, sinon quand elle y
-arrive, et le tient comme un Appel « Prendre ». Elle reste où le joueur l'a posée si cette cellule est à une portée ou plus du jalon d'avant. Aucun état de plus : `travail.suivis` est vide entre deux tics. **Jamais sous une lampe qui brûle** (décision 188 a, tâche
+arrive, et le tient comme un Appel « Prendre ». Elle reste où le joueur l'a posée si cette cellule est à une portée ou plus du jalon d'avant,
+ou si elle finit déjà sur un flocon révélé avant ce tic. Elle va au flocon même si une autre épingle du joueur le prend déjà (décision 199 f) : deux
+Routes jusqu'à la même odeur, par deux chemins, le tiennent toutes les deux. Un flocon que personne ne prend passe avant ; et si tous sont pris, elle
+garde une odeur encore cachée qui couvre sa fin. Une fin de Route ne compte pas, elle, contre un Appel : il suit comme avant. Aucun état de plus : `travail.suivis` est vide entre deux tics. **Jamais sous une lampe qui brûle** (décision 188 a, tâche
 S1-2h ; `sousLampe`, `observateur.js`) : une cellule du flocon dans le disque d'une lampe annoncée ou allumée ne se vise pas ; sans autre cellule,
 l'épingle reste Explorer là où le joueur l'a posée, et `odeurSuivie` ne se publie pas.
 
@@ -1834,7 +1837,7 @@ liste vide). Chacun porte `tic` et `type`.
 | `morsureUsee` | org, epingle, x, y | sprint S1 (décision 154 e) : une Morsure du joueur sans progrès depuis `usureMorsure` tics tombe, son jeton libre au même tic, sans verrou (§ 3.10) |
 | `relie` | org, epingle, x, y, x2, y2, milieu, cellules, tenu = 1 | sprint S1 (décisions 158 d et 164 f) : le passage d'un Relier est au corps en entier, ouvert ; son épingle et son jeton restent et le tiennent jusqu'à [Lever] ; publié de nouveau après un passage refait (§ 3.10) |
 | `relierTombe` | org, epingle, x, y, x2, y2, milieu, cellules, cause | sprint S1 (décision 158 d) : le passage d'un Relier s'est refermé, ou ne se refait qu'à plus de 20 cellules (`cellules`) ; cause : CAUSES_RELIER ; l'épingle part, son jeton est libre (§ 3.10) |
-| `odeurSuivie` | org (1), epingle, gisement, x, y | sprint S1 (décision 161 k) : l'Appel du joueur posé sur une odeur suit le flocon révélé ; (x, y) sa nouvelle cible ; epingle 0 : une cible qui attend la fin de son verrou (§ 3.10) |
+| `odeurSuivie` | org (1), epingle, gisement, x, y | sprint S1 (décision 161 k) : l'Appel du joueur posé sur une odeur, ou la fin d'une Route (T2b-1b), suit le flocon révélé ; (x, y) sa nouvelle cible ; epingle 0 : une cible qui attend la fin de son verrou (§ 3.10) |
 | `rupture` | org (1), cellule, cause | sprint S1 (§ 2.16, lot S1-1c ; rupture.js) : au tic même, la mort d'une cellule du joueur sépare un morceau vivant de ses cœurs ; cause (CAUSES_RUPTURE) : 1 atrophie, 2 coupe du joueur, 3 coupe d'une rivale, 4 prélèvement, 5 Morsure, 6 mort d'un cœur (aussi au relais, sans séparation), 0 une autre mort. Lue par l'écran seul ; `delie` suit au calcul des corps |
 | `coupe` | org, cellules, x0, y0, x1, y1, partiel | après chaque commande `couper` valide (cellules : le nombre de cellules tuées, 0 compris ; partiel : 1 si un cœur a arrêté la coupe, § 4, 0 sinon) |
 | `coeurRepu` | org, coeur, k | le cœur devient repu du nutriment k (§ 3.9) ; coeur : son rang dans les cœurs de l'organisme (0 : le cœur de départ) |

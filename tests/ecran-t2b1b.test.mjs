@@ -12,7 +12,7 @@ import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/inter
 import { trameEveil } from './aides/eveil-trame.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 import { CORPS, AZUR, JALONS, banc, resume, route } from './aides/ordres-s2c1.mjs';
-import { TETE_JALON } from '../src/interface/selection.js';
+import { TETE_JALON, RAYON_JALON } from '../src/interface/selection.js';
 import { echelleEcran } from '../src/interface/echelle.js';
 
 const W = 104, net = t => (t ?? '').replaceAll('\u00a0', ' ');
@@ -52,10 +52,10 @@ test('T2b-1b, 3 et 199 (f) : deux ordres suivent la même odeur au même tic —
   assert.equal(dits([{ type: 'odeurSuivie', a1: 4, a2: 1, a3: 50 * W + 68 }, { type: 'odeurSuivie', a1: 5, a2: 2, a3: 20 * W + 30 }])[0], 2);
 });
 
-test('T2b-1b : [D\'abord] sur la tête d\'un jalon d\'une Route envoyée, encore en attente — elle passera d\'abord, un mur sous la tête ou non, aux trois tailles', () => {
-  for (const [largeur, hauteur, genre] of [[1400, 966, 'souris'], [823, 707, 'souris'], [390, 844, 'doigt']]) for (const mur of [true, false]) for (const [k, j] of JALONS.slice(0, 3).entries()) {
-    const ou = `${largeur}, jalon ${k + 1}, ${mur ? 'mur' : 'sol'}`, b = banc({ largeur, hauteur, genre }), haut = TETE_JALON * echelleEcran(largeur, hauteur), p = b.ecran(j), tete = { x: p.x, y: p.y - haut };
-    // la cellule sous la tête, et ses voisines, sont des murs ; le jalon, non
+test('T2b-1b : [D\'abord] sur la tête d\'un jalon d\'une Route envoyée, encore en attente — elle passera d\'abord, un mur sous la tête ou non, aux trois tailles et sur un grand écran', () => {
+  for (const [largeur, hauteur, genre] of [[1400, 966, 'souris'], [823, 707, 'souris'], [390, 844, 'doigt'], [2560, 1440, 'souris']]) for (const mur of [true, false]) for (const [k, j] of JALONS.slice(0, 3).entries()) {
+    const ou = `${largeur}, jalon ${k + 1}, ${mur ? 'mur' : 'sol'}`, b = banc({ largeur, hauteur, genre }), haut = (TETE_JALON + RAYON_JALON - 2) * echelleEcran(largeur, hauteur), p = b.ecran(j), tete = { x: p.x, y: p.y - haut };
+    // le haut de la tête, dessinée à l'échelle de l'écran ; la cellule dessous, et ses voisines, sont des murs ; le jalon, non
     const c = [j[0], Math.floor(j[1] + 0.5 - haut / b.camera.echelle)], murs = []; if (mur) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (c[1] + dy < j[1]) murs.push([c[0] + dx, c[1] + dy, 255]);
     const monde = { etrangers: [...AZUR, ...murs], jetons: { libres: 1 } }; b.trame(monde); assert.equal(b.vue.proprio[c[1] * W + c[0]] === 255, mur, ou);
     b.ordre('route'); for (const q of JALONS.slice(0, 3)) b.clic(q); b.ordre('route');
