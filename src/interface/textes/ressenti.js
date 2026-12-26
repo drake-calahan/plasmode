@@ -115,7 +115,7 @@ const REMEDES = {
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
   [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.` },
-  [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Cette forme ne se rétracte pas : choisis-en une autre.' },
+  [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Rien à rétracter ici : ce bras te sert, ou il se rétracte déjà.' },
   [C.traiter]: {
     [R.pasAMerci]: 'Plus à ta merci : son cœur s\'est dégagé. Entoure-le encore.',
     [R.dejaEpargnee]: 'Déjà épargnée : elle ne se dévore plus.',

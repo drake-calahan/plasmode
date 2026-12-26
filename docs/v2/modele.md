@@ -1010,7 +1010,8 @@ et `tenu` 0 tant qu'il se pousse, 1 une fois ouvert (décision 164 f du J3, tâc
   touchent déjà par le corps : le passage devient ce chemin du corps. Sans passage, ou à plus de 20 cellules, l'ordre tombe : `relierTombe` et sa
   cause, jeton libre.
 - *Lever* verrouille le jeton 60 tics ; le passage redevient une veine comme une autre. *Usure*, en poussée seulement : `usure` tics sans une cellule de
-  plus au passage font tomber l'ordre (`epingleUsee`) ; un passage refait remet son compteur à 0.
+  plus au passage font tomber l'ordre (`epingleUsee`) ; un passage refait remet son compteur à 0. Une plaie de coupe (360 tics) devant les deux têtes
+  arrête ce compteur (lot T2b-1b, point 4 ; `plaieDevant`, `relier.js`) : posé sur la croix d'une coupe, l'ordre s'usait à 300 tics, avant qu'elle se referme.
 - Mesuré, passage encore ouvert 90 s après la jonction : 45 fois sur 49 (`docs/v2/s1/lot-s1-2a3.md` § 3).
 - *L'aperçu.* `apercuRelier(vue, a, b)` et `cheminRelier(vue, r)` (`src/interface/relier.js`) refont la règle et le passage de la trame seule.
 
@@ -1019,8 +1020,10 @@ révèle au joueur, après les naissances, chaque épingle Explorer (type 2) du 
 cellule du flocon la plus proche d'elle (la plus petite distance à vol d'oiseau ; à égalité, le plus petit indice) : même numéro, même jeton ;
 « d'abord » lui reste ; ses compteurs (cellules tenues, meilleure distance, usure) repartent comme à la pose ; `odeurSuivie` le dit. Dans un lieu qui donne `pousseChoisie` seulement (un journal d'avant se rejoue au bit près). Une cible en
 attente de la fin d'un verrou suit de même (`epingle` = 0). Plusieurs flocons au même tic : le plus proche ; un flocon qu'une autre épingle du joueur
-prend déjà ne compte pas. Rien ne change pour une épingle posée après la révélation, hors d'une tache, pour une Route, Tenir ou une rivale, ni pour
-un gisement `sansTache`. Aucun état de plus : `travail.suivis` est vide entre deux tics. **Jamais sous une lampe qui brûle** (décision 188 a, tâche
+prend déjà ne compte pas. Rien ne change pour une épingle posée après la révélation, hors d'une tache, pour Tenir ou une rivale, ni pour
+un gisement `sansTache`. **La fin d'une Route** (type 4) suit de même (lot T2b-1b, point 3, décision 192 c ; `finirSurFlocon`, `intention.js`) : son
+dernier jalon devient la cellule du flocon, même numéro, même jeton ; elle y va tout de suite si elle en était à son dernier jalon, sinon quand elle y
+arrive, et le tient comme un Appel « Prendre ». Elle reste où le joueur l'a posée si cette cellule est à une portée ou plus du jalon d'avant. Aucun état de plus : `travail.suivis` est vide entre deux tics. **Jamais sous une lampe qui brûle** (décision 188 a, tâche
 S1-2h ; `sousLampe`, `observateur.js`) : une cellule du flocon dans le disque d'une lampe annoncée ou allumée ne se vise pas ; sans autre cellule,
 l'épingle reste Explorer là où le joueur l'a posée, et `odeurSuivie` ne se publie pas.
 
@@ -1212,7 +1215,8 @@ Lobe gras). Constantes (`CONTACT`) : γ = 0,25 /s, γM = 2 /s, φM = 0,3, r0 = 1
 
 ### 3.13 Rendre (`rendre.js`, jalon 2, lot 0a tâche 6)
 
-Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (notion `rendre` ouverte, organisme valide).
+Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (notion `rendre` ouverte, organisme valide), ou, depuis le lot T2b-1b
+(décision 191 c), `{ type: 'rendre', org, x, y }` : la **branche morte** de la cellule touchée, à la place d'une structure et de sa branche aval.
 
 - **Structure** : son identifiant (`'VD1'`, celui de `lireStructures`) ou son numéro, s'il n'est porté que par une seule
   structure visible de org (le numéro est propre à chaque type) ; sinon refus 16 (« structure inconnue »). Une cellule de
@@ -1220,8 +1224,14 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
 - **Branche aval** : l'empreinte de la structure, plus les cellules de org reliées à un cœur avec l'empreinte et qui ne
   le sont plus sans elle (parcours depuis les cœurs sur les arêtes de `composerCorps` ; tableaux de travail
   `monde.travail.rendre`, transitoires, refaits à chaque commande).
+- **Branche morte** (`branche.js` ; `src/interface/branche.js` la refait de la trame seule, tests/branche-t2b1b.test.mjs les compare) : le bras de la cellule
+  touchée qui ne mène à rien. Servent : une cellule sur un flocon révélé où il reste à manger, un cœur, la cellule du corps la plus proche de la cible de
+  chaque épingle (le jalon courant d'une Route), le passage d'un Relier et ses deux bouts. De la cellule touchée, on remonte au cœur pas à pas ; à chaque
+  pas, le corps se coupe là (la cellule et ses huit voisines). Tant que ni la coupe ni ce qu'elle détache ne servent, ce qui se détache est la branche, avec
+  les cellules de la coupe qui ne touchent plus à rien de relié ; on s'arrête au premier pas qui sert, et la plus grande branche trouvée est rendue. Une
+  boucle ne se détache pas ; il faut `BRANCHE_MIN` = 5 cellules. Sans elle, ou déjà rendue tout entière : refus 18 (« cible invalide »).
 - **Effet** : `rendue` = 1, `cible` = 0, `front` = 0 sur la branche ; publie `retracte { org, identite, cellules }`
-  (code 30, identite : le numéro de la structure).
+  (code 30, identite : le numéro de la structure, 0 pour une branche morte).
 - **Fonte**, à chaque tic dans `tissu` : dm = m·dt / τM (τM = `RENDRE.tauM` = 6 s) ; pour chaque nutriment,
   `RENDRE.recyclage` (0,8)·`composition`·dm va à la réserve (`cumul.recycle`), le reste brûle (`cumul.pertes`, et
   `pertesDelie` si la cellule est déliée) ; la concentration du stock est conservée en matière comme à la résorption.
@@ -1229,7 +1239,7 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   tardif ne désoptimise pas le tic.
 - **Mort** : sous `mMort`, la cellule meurt (§ 3.7) ; sa matière est léguée avec le recyclage 0,8 au lieu de
   `recyclage` (`leguer`, corps.js). Une cellule rendue seule de son organisme rend tout au sol, comme au J1.
-- **Aperçu** : `apercuRendre(monde, o, structure, sortie)` écrit [cellules de la branche, M = Σ composition[0]·m,
+- **Aperçu** : `apercuRendre(monde, o, structure, sortie)` (`structure` : aussi `{ x, y }`) écrit [cellules de la branche, M = Σ composition[0]·m,
   0,8·(1 − e^−3)·M, `recyclage`·(1 − e^−3)·M] (part rendue en 180 tics par Rétracter, puis par la résorption) ; false et
   une sortie nulle quand rendre refuserait. La page le lit hors de la trame (cahier du jalon 2, § 0.10, décision 57,
   proposition B) : `apercuRetracter(P, structure, sortie)` et `grandeursRetracter(P, structure)` → `{ r80, r60 }` (null
@@ -1789,7 +1799,7 @@ entier de 1 au nombre d'organismes) et « organisme mort » (il n'a plus aucune 
 | `{ type: 'couper', org, x0, y0, x1, y1 }` | tue les cellules de l'organisme à une distance au plus `rayonCoupe` du segment ; leur matière va au sol (détritus, richesse au moins `richesseDetritus`) et chacune laisse du mucus 1 (§ 3.7). Jamais un cœur : t* est la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de cœur à au plus `rayonCoupe` du segment ; s'il y en a une, seules les cellules dont la projection est strictement avant t* sont coupées (la cellule du cœur, de projection t*, ne l'est jamais) et la coupe est partielle | « coordonnées invalides » (les extrémités ne sont pas deux points de la maille : x de 0 à L − 1, y de 0 à H − 1, pas forcément entiers) ; « cœur » quand la coupe est partielle (elle a eu lieu en deçà du cœur) | `coupe` (partiel = 1, puis le refus « cœur », si un cœur l'a arrêtée) |
 | `{ type: 'regler', org, parametre, valeur }` | un réglage de jeu (`REGLAGES`, parametres.js) : `cran` kc ∈ {1, 2, 4} → `pompe` 0,15·kc, `aspiration` kc, `modulationCoeur` min(1 ; 0,5·kc) ; `curiosite` 0 → `gExploratrice` 0 (et `phiExploratrice` 0,4, `bloc` 16) ; 1 → 0,3, 0,4, 16 ; 2 → 0,6, 0,3, 12 et `entretien` × 1,15 (de l'entretien à la curiosité 1, gardé dans `org.etat.entretien1`) ; `org.etat.cran` ou `org.etat.curiosite` prend la valeur, et le réglage est verrouillé 300 tics (`org.etat.verrous[parametre]` = tic + 300, le premier tic où il se peut de nouveau). Au départ : cran 1, curiosité 1, garde 0 | dans l'ordre : « paramètre non réglable » (pas un réglage de `REGLAGES` ; les anciens champs `nom` et `k` ne sont plus lus), « notion fermée » (sa notion ; `garde` et `phaseRelais` toujours au J1), « valeur invalide » (hors de la table, ou un champ `k`), « verrou » | — |
 | `{ type: 'deplacerCoeur', org, coeur, x, y }` | commande du J3 (J3-83) : le cœur de ce rang va d'un pas par seconde par son corps, 2 S par pas pris à son trésor ; sous 2 S le pas attend et l'ordre reste ; affamé, là où sa marche de faim est ouverte, gratuit et au rythme de cette marche (décision 164 g, § 3.9), ou d'un pas par seconde si une rivale le presse (décision 165 e) | « notion fermée » à l'acte I hors de Premier contact et de La lampe (décision 158 e, tâche S1-2a2) | `coeurDeplace` |
-| `{ type: 'rendre', org, structure }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) | — |
+| `{ type: 'rendre', org, structure }`, ou `{ type: 'rendre', org, x, y }` | J2 (cahier du jalon 2, § 3.4) : rend une branche (rendre.js, § 3.13) ; par sa cellule (lot T2b-1b), une branche morte | « notion fermée » (rendre), « organisme inconnu », « organisme mort », « structure inconnue » (16), « cœur » (3) ; par une cellule, « cible invalide » (18) | — |
 | `{ type: 'pousser', org, epingle }` | J2 : la Poussée vers une épingle (poussee.js) ; le cœur qui paie a 1 S au moins, ou, pour le joueur, `tresorMinJoueur` du lieu (sprint S1, § 2.15 : 5 S aux quatre lieux de l'acte I ; les rivales et le raid gardent 1 S), sinon « trésor vide » (17) | « notion fermée » (poussee), « organisme inconnu », « organisme mort » | — |
 | `{ type: 'mordre', org, cible, x, y }` | J2 : la Morsure de l'organisme cible (numéro d'organisme, décision 56) en (x, y) | « notion fermée » (morsure), « cible invalide » (soi-même, ou pas un organisme de la maille), « coordonnées invalides » | — |
 | `{ type: 'traiter', org, cible, acte }` | J2 : Dévorer ou Épargner l'organisme cible, acte 'devorer' ou 'epargner' (traiter.js, § 3.14) ; J3, acte II : acte 'troc' avec k1, x, k2, y, le Troc (notion troc, § 3.26) ; lot R7 : acte 'tribut' avec k1, x, le Tribut (notion tribut), acte 'pacte', le Pacte (notion pacte, § 3.27) ; lot R8 : acte 'fusionner', Fusionner (notion fusionner, § 3.28) | « notion fermée » (traiter, ou acte fermé dans le lieu), « cible invalide », « invalide » (acte), « pas à merci », « déjà épargnée » ; Troc : « notion fermée » (troc), « invalide », « cible invalide », « pas de contact », « Humeur insuffisante », « trésor insuffisant », « y changé », « Troc refusé » ; Tribut : « notion fermée » (tribut), « invalide », « cible invalide », « pas de contact », « trésor insuffisant », « Troc refusé » ; Pacte : « notion fermée » (pacte), « invalide », « cible invalide », « pas de contact », « pacte en cours », « Humeur insuffisante » ; Fusionner : « notion fermée » (fusionner), « invalide », « fusion déjà faite », « cible invalide », « pas de contact », « fusion impossible » | `troc`, `tribut`, `pacte`, `fusion` |

@@ -12,6 +12,8 @@
 // Identité de la structure (**Choix** de ce lot, au directeur) : son identifiant (« VD1 », celui de lireStructures, que
 // les rivales passent), ou son numéro quand une seule structure visible le porte (l'écran envoie le numéro du champ 15) ;
 // un numéro que portent deux structures visibles de types différents est refusé (16).
+// (T2b-1b, décision 191 c) `rendre { org, x, y }` : la branche morte de la cellule touchée (branche.js), le bras qui ne mène à rien, à la place de la branche aval
+// d'une structure ; sans elle, ou toute déjà rendue, 18 (« cible invalide »). Le reste est la même règle ; l'identité publiée est 0.
 // Aperçu (§ 5.8 ; décision 45) : apercuRendre rend, pour une structure, les cellules et la matière (S) de sa branche aval,
 // 0,8 × (1 − e^−3) de cette matière (ce que Rétracter rend en 3 pouls) et 0,6 × (1 − e^(−18/tauTissu)) (la résorption en
 // 180 tics de la branche laissée, tauTissu = 10 s : ≈ 0,50 ; décision 54).
@@ -22,6 +24,7 @@ import { lireStructures } from './structures/api.js';
 import { RENDRE } from './parametres.js';
 import { modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
+import { brancheMorte, installerBranche } from './branche.js';
 
 export { RENDRE };
 
@@ -47,6 +50,7 @@ export function unMoinsExpMoins(x) {
 /** Tableaux de travail de la règle (alloués une fois par installerRegles, à la taille de la maille). */
 export function installerRendre(monde) {
   monde.travail.rendre = { marque: new Uint8Array(monde.N), pile: new Int32Array(monde.N), structures: [] };
+  installerBranche(monde);
 }
 
 const VU_EMPREINTE = 1, VU_SANS = 2, VU_AVEC = 4;
@@ -104,23 +108,33 @@ function marquerBranche(monde, org, s) {
 const dansBranche = v => ((v & VU_EMPREINTE) !== 0 || ((v & VU_AVEC) !== 0 && (v & VU_SANS) === 0)) ? 1 : 0;
 function effacer(monde, org) { const marque = monde.travail.rendre.marque, liste = org.liste; for (let a = 0; a < org.n; a++) marque[liste[a]] = 0; }
 
-/** Étape 2 : `{ type : 'rendre', org, structure }`, notion rendre ouverte et organisme valide (commandes.js). */
+/** La commande désigne-t-elle une cellule (x, y), et non une structure ? */
+export const parCellule = c => c.structure === undefined && c.x !== undefined;
+// (T2b-1b) la branche morte de la cellule (x, y), marquée comme une empreinte ; rend son nombre de cellules
+function marquerMorte(monde, org, x, y) {
+  const dedans = Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < monde.L && y < monde.H;
+  const n = dedans ? brancheMorte(monde, org, y * monde.L + x) : 0, cellules = monde.travail.branche.cellules, marque = monde.travail.rendre.marque;
+  for (let a = 0; a < n; a++) marque[cellules[a]] |= VU_EMPREINTE;
+  return n;
+}
+
+/** Étape 2 : `{ type : 'rendre', org, structure }` ou `{ type : 'rendre', org, x, y }`, notion rendre ouverte et organisme valide (commandes.js). */
 export function rendre(monde, c) {
-  const org = monde.organismes[c.org], o = org.id;
-  const s = structureDe(monde, org, c.structure);
-  if (s === null) { refuser(monde, c, o, 'structure inconnue'); return; }
-  if (porteCoeur(monde, org, s)) { refuser(monde, c, o, 'cœur'); return; }
-  const n = marquerBranche(monde, org, s), marque = monde.travail.rendre.marque, rendue = monde.rendue, liste = org.liste;
+  const org = monde.organismes[c.org], o = org.id, cellule = parCellule(c);
+  const s = cellule ? null : structureDe(monde, org, c.structure);
+  if (s === null && !cellule) { refuser(monde, c, o, 'structure inconnue'); return; }
+  if (s !== null && porteCoeur(monde, org, s)) { refuser(monde, c, o, 'cœur'); return; }
+  const n = s === null ? marquerMorte(monde, org, c.x, c.y) : marquerBranche(monde, org, s), marque = monde.travail.rendre.marque, rendue = monde.rendue, liste = org.liste;
   let neuves = 0;
   for (let a = 0; a < org.n; a++) { const i = liste[a]; neuves += dansBranche(marque[i]) & (rendue[i] === 0 ? 1 : 0); }
-  if (neuves === 0) { effacer(monde, org); refuser(monde, c, o, 'structure inconnue'); return; }
+  if (neuves === 0) { effacer(monde, org); refuser(monde, c, o, cellule ? 'cible invalide' : 'structure inconnue'); return; }
   const { cible, front } = monde;
   for (let a = 0; a < org.n; a++) {
     const i = liste[a]; if (dansBranche(marque[i]) === 0) continue;
     rendue[i] = 1; cible[i] = 0; front[i] = 0;
   }
   effacer(monde, org);
-  publier(monde, 'retracte', { org: o, identite: s.numero, cellules: n });
+  publier(monde, 'retracte', { org: o, identite: s === null ? 0 : s.numero, cellules: n });
 }
 
 // le jeu de paramètres d'un organisme ou d'une cellule, lu par fonteRendre et apercuRendre (appels.js, modeJeu)
@@ -188,15 +202,17 @@ export function brancheRendre(monde, o, structure, sortie) {
  * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0), 0,8 × (1 − e^−3) de cette matière (le
  * recyclage du jeu : 0,95 avec l'Autotomie, lot E1b),
  * P.recyclage (0,6, la résorption) × (1 − e^(−18/P.tauTissu))]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).
- * Ne change rien au monde.
+ * Ne change rien au monde. (T2b-1b) `structure` : aussi `{ x, y }`, la cellule d'une branche morte.
  */
 export function apercuRendre(monde, o, structure, sortie) {
   sortie[0] = 0; sortie[1] = 0; sortie[2] = 0; sortie[3] = 0;
   const org = monde.organismes[o];
   if (org === undefined || o < 1) return false;
-  const s = structureDe(monde, org, structure);
-  if (s === null || porteCoeur(monde, org, s)) return false;
-  const n = marquerBranche(monde, org, s), marque = monde.travail.rendre.marque, liste = org.liste, c0 = org.P.composition[0];
+  const cellule = structure !== null && typeof structure === 'object', s = cellule ? null : structureDe(monde, org, structure);
+  if (!cellule && (s === null || porteCoeur(monde, org, s))) return false;
+  const n = cellule ? marquerMorte(monde, org, structure.x, structure.y) : marquerBranche(monde, org, s);
+  if (n === 0) return false;
+  const marque = monde.travail.rendre.marque, liste = org.liste, c0 = org.P.composition[0];
   // le recyclage du jeu (Autotomie : 0,95, lot E1b) : celui du corps, ou celui de chaque cellule pendant une onde
   const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = mode === 0 ? RENDRE.recyclage : JEU_FONTE[PC.recyclage];
   let M = 0, MR = 0;

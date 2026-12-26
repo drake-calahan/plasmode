@@ -92,6 +92,11 @@ const CAUSES = CAUSES_RELIER, SANS_PASSAGE = Object.freeze({
 export const texteRelierRefuse = (cause, n = 0) => (cause === CAUSES.loin ? I(`Trop loin : ${cellules(n)}, ${PASSAGE_MAX} au plus`) : SANS_PASSAGE[cause] ?? SANS_PASSAGE[CAUSES.mur]);
 /** (T2b-1b, 4) La feuille d'une croix « Rompu ici » : ce que [Relier] y fera, `n` cellules libres, et son prix. */
 export const feuilleCouture = n => ({ vu: [I(`Relier : ${cellules(n)} à pousser, ${PRIX_APPEL}`)], pourquoi: [I('Tes deux bras poussent l\'un vers l\'autre ; sur une plaie fraîche, ils attendent.'), I('Le passage tient tant que cet Appel y reste.')] });
+/** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. */
+export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
+export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps.')] });
+/** (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend. */
+export const effetRetracter = (n, s) => I(`${cellules(n)} se rétracte${n > 1 ? 'nt' : ''} : ${Math.round(s)} S pour ton corps en 3 pouls`);
 /** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */
 export const texteCoutureRefusee = (cause, n = 0, part = true) => I(cause === null ? `Un seul bras ici : rien à relier.${part ? ' Ton Appel y va.' : ''}` : `${texteRelierRefuse(cause, n)}.${part ? ' Ton Appel y va seul.' : ''}`);
 /** (158 d, 164 f) Ce qu'un Relier posé a fait : `faites` cellules sur `n` ; `ouvert` : le passage s'est ouvert, les cellules libres repoussent. */
@@ -117,6 +122,7 @@ export function tousLesTextesDOrdre() {
   t.push(bulleRelier(1), bulleRelier(14), etapeRelier(0, 14, false), etapeRelier(8, 14, false), etapeRelier(14, 14, true), etapeRelier(13, 14, true), etapeRelier(12, 14, true), PASSAGE_OUVERT, PASSAGE_PERDU, TIENDRA);
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   for (const n of [1, 5]) { const f = feuilleCouture(n); t.push(...f.vu, ...f.pourquoi); }
+  for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2)); }
   for (const c of [null, ...Object.values(CAUSES)]) for (const part of [true, false]) t.push(texteCoutureRefusee(c, 27, part));
   return t;
 }

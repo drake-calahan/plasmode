@@ -404,7 +404,7 @@ function cibleSouche(monde, c, org) {
   return false;
 }
 
-/** `{ type : 'rendre', org, structure }` : notion rendre (rendre.js). */
+/** `{ type : 'rendre', org, structure }`, ou `{ type : 'rendre', org, x, y }` (T2b-1b) : notion rendre (rendre.js). */
 function rendre(monde, c) {
   if (fermee(monde, c, 'rendre')) return;
   const org = organismeDe(monde, c); if (!org) return;

@@ -1,0 +1,60 @@
+{"lieu":"contact","graine":1,"tic":1805,"croix":[53,51],"cause":null,"libres":2,"cellules":3,"rien":{"joint":null,"usee":324,"refus":0,"relie":157,"biomasse":84.3},"appel":{"joint":null,"usee":294,"refus":0,"relie":136,"biomasse":71.1},"couture":{"joint":354,"usee":324,"refus":0,"relie":152,"biomasse":81.2}}
+{"lieu":"contact","graine":10,"tic":2540,"croix":[49,54],"cause":"un bras","libres":0,"cellules":0}
+{"lieu":"contact","graine":2,"tic":1465,"croix":[48,50],"cause":null,"libres":0,"cellules":1}
+{"lieu":"contact","graine":3,"tic":2750,"croix":[70,72],"cause":"un bras","libres":1,"cellules":0}
+{"lieu":"contact","graine":4,"tic":3285,"croix":[61,44],"cause":null,"libres":2,"cellules":3,"rien":{"joint":null,"usee":284,"refus":0,"relie":135,"biomasse":80.4},"appel":{"joint":null,"usee":284,"refus":0,"relie":135,"biomasse":77.9},"couture":{"joint":357,"usee":284,"refus":0,"relie":160,"biomasse":90.9}}
+{"lieu":"contact","graine":5,"tic":1370,"croix":[59,60],"cause":"un bras","libres":2,"cellules":0}
+{"lieu":"contact","graine":6,"tic":1400,"croix":[51,53],"cause":"un bras","libres":1,"cellules":0}
+{"lieu":"contact","graine":7,"tic":1675,"croix":[54,60],"cause":null,"libres":0,"cellules":3}
+{"lieu":"contact","graine":8,"tic":2513,"croix":[23,59],"cause":null,"libres":0,"cellules":1}
+{"lieu":"contact","graine":9,"tic":2930,"croix":[24,58],"cause":null,"libres":1,"cellules":1,"rien":{"joint":null,"usee":null,"refus":0,"relie":216,"biomasse":145.1},"appel":{"joint":null,"usee":299,"refus":0,"relie":211,"biomasse":140.5},"couture":{"joint":null,"usee":299,"refus":0,"relie":216,"biomasse":145.1}}
+{"lieu":"contact","graine":11,"tic":2485,"croix":[23,58],"cause":null,"libres":2,"cellules":1,"rien":{"joint":null,"usee":154,"refus":0,"relie":155,"biomasse":71.8},"appel":{"joint":42,"usee":154,"refus":0,"relie":145,"biomasse":76.3},"couture":{"joint":24,"usee":154,"refus":0,"relie":163,"biomasse":102.8}}
+{"lieu":"contact","graine":12,"tic":1575,"croix":[52,62],"cause":null,"libres":1,"cellules":4,"rien":{"joint":null,"usee":264,"refus":0,"relie":122,"biomasse":87.4},"appel":{"joint":null,"usee":264,"refus":0,"relie":124,"biomasse":85.9},"couture":{"joint":null,"usee":264,"refus":0,"relie":119,"biomasse":88.7}}
+{"lieu":"contact","graine":13,"tic":1640,"croix":[52,62],"cause":"un bras","libres":3,"cellules":0}
+{"lieu":"contact","graine":14,"tic":2055,"croix":[70,53],"cause":null,"libres":2,"cellules":3,"rien":{"joint":null,"usee":264,"refus":0,"relie":99,"biomasse":50.5},"appel":{"joint":null,"usee":264,"refus":0,"relie":99,"biomasse":50.3},"couture":{"joint":346,"usee":264,"refus":0,"relie":108,"biomasse":51.3}}
+{"lieu":"contact","graine":15,"tic":1755,"croix":[63,38],"cause":null,"libres":1,"cellules":3,"rien":{"joint":null,"usee":254,"refus":0,"relie":162,"biomasse":105.5},"appel":{"joint":null,"usee":254,"refus":0,"relie":160,"biomasse":105.3},"couture":{"joint":408,"usee":254,"refus":0,"relie":68,"biomasse":97.5}}
+{"lieu":"contact","graine":16,"tic":1525,"croix":[52,62],"cause":null,"libres":0,"cellules":3}
+{"lieu":"contact","graine":17,"tic":1850,"croix":[64,40],"cause":"un bras","libres":1,"cellules":0}
+{"lieu":"contact","graine":18,"tic":2695,"croix":[24,58],"cause":"un bras","libres":2,"cellules":0}
+{"lieu":"contact","graine":19,"tic":2210,"croix":[66,76],"cause":"un bras","libres":2,"cellules":0}
+{"lieu":"contact","graine":20,"tic":1725,"croix":[46,56],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":90,"biomasse":41.2},"appel":{"joint":342,"usee":null,"refus":0,"relie":78,"biomasse":49.2},"couture":{"joint":335,"usee":null,"refus":0,"relie":89,"biomasse":39.9}}
+{"lieu":"detour","graine":1,"tic":null}
+{"lieu":"detour","graine":10,"tic":null}
+{"lieu":"detour","graine":2,"tic":5430,"croix":[43,55],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":163,"biomasse":82.8},"appel":{"joint":335,"usee":null,"refus":0,"relie":210,"biomasse":119.4},"couture":{"joint":346,"usee":null,"refus":0,"relie":181,"biomasse":98.7}}
+{"lieu":"detour","graine":3,"tic":3630,"croix":[42,42],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":140,"biomasse":69.6},"appel":{"joint":335,"usee":null,"refus":0,"relie":211,"biomasse":122.9},"couture":{"joint":346,"usee":null,"refus":0,"relie":151,"biomasse":86.8}}
+{"lieu":"detour","graine":4,"tic":5430,"croix":[68,33],"cause":null,"libres":3,"cellules":1,"rien":{"joint":null,"usee":null,"refus":0,"relie":171,"biomasse":103.4},"appel":{"joint":329,"usee":null,"refus":0,"relie":203,"biomasse":124.7},"couture":{"joint":334,"usee":null,"refus":0,"relie":175,"biomasse":111}}
+{"lieu":"detour","graine":5,"tic":5430,"croix":[68,61],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":157,"biomasse":68},"appel":{"joint":85,"usee":null,"refus":0,"relie":204,"biomasse":105.6},"couture":{"joint":348,"usee":null,"refus":0,"relie":171,"biomasse":89.9}}
+{"lieu":"detour","graine":6,"tic":5510,"croix":[60,30],"cause":null,"libres":3,"cellules":1,"rien":{"joint":null,"usee":null,"refus":0,"relie":147,"biomasse":87.3},"appel":{"joint":9,"usee":null,"refus":0,"relie":160,"biomasse":83.9},"couture":{"joint":7,"usee":null,"refus":0,"relie":153,"biomasse":78.7}}
+{"lieu":"detour","graine":7,"tic":3630,"croix":[68,53],"cause":null,"libres":3,"cellules":1,"rien":{"joint":186,"usee":null,"refus":0,"relie":139,"biomasse":73.7},"appel":{"joint":186,"usee":299,"refus":0,"relie":142,"biomasse":77.6},"couture":{"joint":186,"usee":null,"refus":0,"relie":150,"biomasse":99}}
+{"lieu":"detour","graine":8,"tic":5590,"croix":[71,57],"cause":null,"libres":3,"cellules":2,"rien":{"joint":null,"usee":null,"refus":0,"relie":143,"biomasse":78},"appel":{"joint":null,"usee":null,"refus":0,"relie":144,"biomasse":80.7},"couture":{"joint":22,"usee":null,"refus":0,"relie":150,"biomasse":81.7}}
+{"lieu":"detour","graine":9,"tic":null}
+{"lieu":"detour","graine":11,"tic":null}
+{"lieu":"detour","graine":12,"tic":null}
+{"lieu":"detour","graine":13,"tic":3690,"croix":[41,42],"cause":null,"libres":3,"cellules":1,"rien":{"joint":null,"usee":null,"refus":0,"relie":135,"biomasse":64.5},"appel":{"joint":26,"usee":null,"refus":0,"relie":142,"biomasse":69.7},"couture":{"joint":18,"usee":null,"refus":0,"relie":140,"biomasse":68.6}}
+{"lieu":"detour","graine":14,"tic":5430,"croix":[47,66],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":142,"biomasse":64},"appel":{"joint":342,"usee":null,"refus":0,"relie":183,"biomasse":103.6},"couture":{"joint":340,"usee":null,"refus":0,"relie":151,"biomasse":80.8}}
+{"lieu":"detour","graine":15,"tic":5430,"croix":[43,57],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":139,"biomasse":68.2},"appel":{"joint":343,"usee":null,"refus":0,"relie":168,"biomasse":94.6},"couture":{"joint":337,"usee":null,"refus":0,"relie":145,"biomasse":87.3}}
+{"lieu":"detour","graine":16,"tic":null}
+{"lieu":"detour","graine":17,"tic":5430,"croix":[69,31],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":146,"biomasse":88.9},"appel":{"joint":341,"usee":null,"refus":0,"relie":167,"biomasse":106.4},"couture":{"joint":346,"usee":null,"refus":0,"relie":152,"biomasse":99.3}}
+{"lieu":"detour","graine":18,"tic":5430,"croix":[69,57],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":133,"biomasse":78.1},"appel":{"joint":329,"usee":null,"refus":0,"relie":170,"biomasse":110.8},"couture":{"joint":344,"usee":null,"refus":0,"relie":142,"biomasse":95.2}}
+{"lieu":"detour","graine":19,"tic":5430,"croix":[45,51],"cause":null,"libres":3,"cellules":2,"rien":{"joint":null,"usee":null,"refus":0,"relie":137,"biomasse":78.8},"appel":{"joint":339,"usee":null,"refus":0,"relie":154,"biomasse":101.7},"couture":{"joint":329,"usee":null,"refus":0,"relie":140,"biomasse":94.5}}
+{"lieu":"detour","graine":20,"tic":null}
+{"lieu":"lampe","graine":1,"tic":4145,"croix":[56,16],"cause":null,"libres":3,"cellules":1,"rien":{"joint":null,"usee":null,"refus":0,"relie":177,"biomasse":85.5},"appel":{"joint":77,"usee":null,"refus":0,"relie":168,"biomasse":88.8},"couture":{"joint":33,"usee":null,"refus":0,"relie":176,"biomasse":89.9}}
+{"lieu":"lampe","graine":10,"tic":4700,"croix":[58,14],"cause":null,"libres":1,"cellules":2,"rien":{"joint":null,"usee":159,"refus":0,"relie":148,"biomasse":89.7},"appel":{"joint":null,"usee":159,"refus":0,"relie":148,"biomasse":89.4},"couture":{"joint":null,"usee":159,"refus":0,"relie":148,"biomasse":89.4}}
+{"lieu":"lampe","graine":2,"tic":null}
+{"lieu":"lampe","graine":3,"tic":4230,"croix":[44,28],"cause":null,"libres":3,"cellules":5,"rien":{"joint":null,"usee":null,"refus":0,"relie":178,"biomasse":89},"appel":{"joint":120,"usee":null,"refus":0,"relie":167,"biomasse":95.6},"couture":{"joint":58,"usee":null,"refus":0,"relie":187,"biomasse":99.4}}
+{"lieu":"lampe","graine":4,"tic":null}
+{"lieu":"lampe","graine":5,"tic":4175,"croix":[38,32],"cause":null,"libres":3,"cellules":5,"rien":{"joint":null,"usee":null,"refus":0,"relie":182,"biomasse":83.9},"appel":{"joint":86,"usee":null,"refus":0,"relie":175,"biomasse":86.8},"couture":{"joint":41,"usee":null,"refus":0,"relie":227,"biomasse":97.3}}
+{"lieu":"lampe","graine":6,"tic":null}
+{"lieu":"lampe","graine":7,"tic":null}
+{"lieu":"lampe","graine":8,"tic":null}
+{"lieu":"lampe","graine":9,"tic":4125,"croix":[40,29],"cause":null,"libres":3,"cellules":4,"rien":{"joint":null,"usee":null,"refus":0,"relie":185,"biomasse":98.7},"appel":{"joint":109,"usee":null,"refus":0,"relie":179,"biomasse":102.9},"couture":{"joint":48,"usee":null,"refus":0,"relie":191,"biomasse":102.1}}
+{"lieu":"lampe","graine":11,"tic":null}
+{"lieu":"lampe","graine":12,"tic":4250,"croix":[41,28],"cause":null,"libres":3,"cellules":3,"rien":{"joint":null,"usee":null,"refus":0,"relie":186,"biomasse":83.8},"appel":{"joint":141,"usee":null,"refus":0,"relie":186,"biomasse":90.7},"couture":{"joint":36,"usee":null,"refus":0,"relie":188,"biomasse":95}}
+{"lieu":"lampe","graine":13,"tic":3975,"croix":[56,14],"cause":null,"libres":3,"cellules":1,"rien":{"joint":null,"usee":null,"refus":0,"relie":186,"biomasse":88.4},"appel":{"joint":95,"usee":null,"refus":0,"relie":179,"biomasse":90.4},"couture":{"joint":71,"usee":null,"refus":0,"relie":177,"biomasse":92.5}}
+{"lieu":"lampe","graine":14,"tic":null}
+{"lieu":"lampe","graine":15,"tic":4635,"croix":[49,20],"cause":null,"libres":0,"cellules":2}
+{"lieu":"lampe","graine":16,"tic":4350,"croix":[87,41],"cause":null,"libres":2,"cellules":1,"rien":{"joint":null,"usee":null,"refus":0,"relie":212,"biomasse":98.1},"appel":{"joint":null,"usee":null,"refus":0,"relie":212,"biomasse":98.1},"couture":{"joint":null,"usee":null,"refus":0,"relie":212,"biomasse":98.1}}
+{"lieu":"lampe","graine":17,"tic":null}
+{"lieu":"lampe","graine":18,"tic":null}
+{"lieu":"lampe","graine":19,"tic":4710,"croix":[58,15],"cause":null,"libres":1,"cellules":1,"rien":{"joint":null,"usee":209,"refus":0,"relie":152,"biomasse":93},"appel":{"joint":null,"usee":209,"refus":0,"relie":151,"biomasse":81.3},"couture":{"joint":null,"usee":209,"refus":0,"relie":151,"biomasse":81.3}}
+{"lieu":"lampe","graine":20,"tic":4265,"croix":[36,33],"cause":null,"libres":3,"cellules":6,"rien":{"joint":null,"usee":null,"refus":0,"relie":192,"biomasse":98},"appel":{"joint":null,"usee":null,"refus":0,"relie":182,"biomasse":91.1},"couture":{"joint":73,"usee":null,"refus":0,"relie":193,"biomasse":92.3}}

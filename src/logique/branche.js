@@ -1,0 +1,91 @@
+// PLASMODE v2 — la branche morte d'une cellule touchée (lot T2b-1b, point 5 ; décisions 190 et 191 c du cahier du J3) : le bras du corps qui la porte et ne mène à
+// rien, pour `rendre { org, x, y }` (rendre.js). Une branche morte n'est pas une structure : la branche aval d'une structure visible ne l'était que 6 fois sur 92
+// (docs/v2/s1/lot-t2b-1b.md). Ce module dit la géométrie, sans rien changer à l'état :
+// - ce qui sert : une cellule sur un flocon révélé où il reste à manger, un cœur, la cellule du corps la plus proche de la cible d'une épingle (le jalon courant
+//   d'une Route), celles du passage d'un Relier et de ses deux bouts ;
+// - de la cellule touchée, on remonte vers le cœur, pas à pas. À chaque pas, le corps se coupe là (la cellule et ses huit voisines : la coupe) : ce qui n'est plus
+//   relié à un cœur est l'aval. Tant que ni l'aval ni la coupe ne portent rien qui sert, l'aval est la branche morte, avec les cellules de la coupe qui ne
+//   touchent plus à rien de relié ; au premier qui sert, on s'arrête. Une boucle ne se détache pas ;
+// - moins de BRANCHE_MIN cellules : un moignon, pas une branche.
+// L'écran refait la même recherche sur la trame (src/interface/branche.js) ; un essai compare les deux, cellule par cellule (tests/branche-t2b1b.test.mjs).
+// Au moment de l'ordre et de son aperçu seulement, jamais à chaque tic ; ses tableaux de travail sont pris une fois.
+import { gisementRevele } from './sol.js';
+
+/** La plus petite branche qui se rentre, en cellules. */
+export const BRANCHE_MIN = 5;
+
+/** Les tableaux de travail (jamais l'état) ; `cellules`, `n` : la dernière branche trouvée. */
+export function installerBranche(monde) {
+  const N = monde.N;
+  monde.travail.branche = { pas: new Int32Array(N), file: new Int32Array(N), utile: new Uint8Array(N), boule: new Uint8Array(N), vu: new Uint8Array(N), cellules: new Int32Array(N), n: 0 };
+}
+
+// le pas d de la cellule i est-il ouvert au corps ? (une diagonale est fermée par un mur ou par un autre organisme, comme dans rendre.js)
+function ouvert(monde, id, i, d) {
+  const { proprio, mur } = monde, a = i + monde.pasX[d], b = i + monde.pasY[d];
+  return mur[a] === 0 && mur[b] === 0 && (proprio[a] === 0 || proprio[a] === id) && (proprio[b] === 0 || proprio[b] === id);
+}
+// le corps vu des cœurs, hors de la boule : `pas`, la distance en pas (−1 : pas reliée), si `pas` est donné ; `vu` toujours
+function parcourir(monde, org, W, pas) {
+  const { proprio, voisin } = monde, id = org.id, { file, vu, boule } = W, H = org.etat.coeurs;
+  let n = 0;
+  for (let h = 0; h < H.length; h++) { const c = H[h].cellule; if (c >= 0 && proprio[c] === id && boule[c] === 0 && vu[c] === 0) { vu[c] = 1; if (pas !== null) pas[c] = 0; file[n++] = c; } }
+  for (let q = 0; q < n; q++) {
+    const i = file[q];
+    for (let d = 0; d < 8; d++) {
+      const j = i + voisin[d];
+      if (proprio[j] !== id || vu[j] !== 0 || boule[j] !== 0 || !ouvert(monde, id, i, d)) continue;
+      vu[j] = 1; if (pas !== null) pas[j] = pas[i] + 1; file[n++] = j;
+    }
+  }
+}
+// la cellule du corps la plus proche de (x, y), à égalité le plus petit indice, sert
+function noterPres(monde, org, utile, x, y) {
+  const { L } = monde, liste = org.liste;
+  let m = -1, dm = Infinity;
+  for (let a = 0; a < org.n; a++) { const i = liste[a], u = i % L, dx = u - x, dy = (i - u) / L - y, d = dx * dx + dy * dy; if (d < dm || (d === dm && i < m)) { dm = d; m = i; } }
+  if (m >= 0) utile[m] = 1;
+}
+function noterUtiles(monde, org, utile) {
+  const { gisement, proprio } = monde, G = monde.etat.gisements, liste = org.liste, E = org.etat;
+  for (let a = 0; a < org.n; a++) { const i = liste[a], g = gisement[i]; if (g !== 0 && G[g].reste > 0 && gisementRevele(monde, g, org)) utile[i] = 1; }
+  for (let h = 0; h < E.coeurs.length; h++) if (E.coeurs[h].cellule >= 0) utile[E.coeurs[h].cellule] = 1;
+  for (const t of E.intentions) {
+    noterPres(monde, org, utile, t.x, t.y);
+    if (t.chemin === undefined) continue;
+    noterPres(monde, org, utile, t.x2, t.y2);
+    for (const i of t.chemin) if (proprio[i] === org.id) utile[i] = 1;
+  }
+}
+
+// la cellule i du corps touche-t-elle encore une cellule reliée hors de la coupe ? (non : elle part avec l'aval)
+function tient(monde, id, vu, i) {
+  for (let d = 0; d < 8; d++) { const j = i + monde.voisin[d]; if (vu[j] === 1 && monde.proprio[j] === id && ouvert(monde, id, i, d)) return true; }
+  return false;
+}
+
+/** La branche morte de la cellule c du corps de `org`, dans monde.travail.branche.cellules (dans l'ordre de la liste du corps) ; rend son nombre de cellules, 0 sans elle. */
+export function brancheMorte(monde, org, c) {
+  const W = monde.travail.branche, { pas, utile, boule, vu, cellules } = W, { proprio, voisin } = monde, id = org.id, liste = org.liste, H = org.etat.coeurs;
+  W.n = 0;
+  if (!(c >= 0 && c < monde.N) || proprio[c] !== id) return 0;
+  pas.fill(-1); utile.fill(0); boule.fill(0); vu.fill(0);
+  parcourir(monde, org, W, pas); noterUtiles(monde, org, utile);
+  for (let p = c; pas[p] > 0;) {
+    boule.fill(0); vu.fill(0); boule[p] = 1;
+    for (let d = 0; d < 8; d++) { const j = p + voisin[d]; if (proprio[j] === id && ouvert(monde, id, p, d)) boule[j] = 1; }
+    let coeur = false; for (let h = 0; h < H.length; h++) if (H[h].cellule >= 0 && boule[H[h].cellule] === 1) coeur = true;
+    if (coeur) break;
+    parcourir(monde, org, W, null);
+    if (vu[c] === 0 && (boule[c] === 0 || !tient(monde, id, vu, c))) {
+      let n = 0, sert = false;
+      for (let a = 0; a < org.n; a++) { const i = liste[a]; if (pas[i] < 0 || vu[i] === 1) continue; if (utile[i] === 1) sert = true; if (boule[i] === 0 || !tient(monde, id, vu, i)) n++; }
+      if (sert) break;
+      if (n > W.n) { W.n = 0; for (let a = 0; a < org.n; a++) { const i = liste[a]; if (pas[i] >= 0 && vu[i] === 0 && (boule[i] === 0 || !tient(monde, id, vu, i))) cellules[W.n++] = i; } }
+    }
+    let s = -1; for (let d = 0; d < 8; d++) { const j = p + voisin[d]; if (proprio[j] === id && pas[j] === pas[p] - 1 && ouvert(monde, id, p, d) && (s < 0 || j < s)) s = j; }
+    p = s;
+  }
+  if (W.n < BRANCHE_MIN) W.n = 0;
+  return W.n;
+}

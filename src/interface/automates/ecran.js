@@ -465,7 +465,8 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
       case 'rendre': {
         const s = o.structures.find(q => q.numero === d.structure);
         if (!s || !ouvrirFeuille(s.x, s.y, f => f.genre === 'structure' && f.numero === d.structure)) return false;
-        return bouton('retracter') && confirmer(f => f.type === 'rendre' && f.structure === d.structure);
+        // (T2b-1b, 5) sur un bras qui ne mène à rien, la feuille de la forme rentre le bras entier, par sa cellule
+        return bouton('retracter') && confirmer(f => f.type === 'rendre' && (f.structure === d.structure || f.x !== undefined));
       }
       case 'couper': {
         // un pont d'une rivale dont la puce est au milieu du segment : [Trancher] dans sa feuille
