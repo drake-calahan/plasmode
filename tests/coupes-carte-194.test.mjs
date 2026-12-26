@@ -28,15 +28,23 @@ test('194 (d) b : la coupe qui a pris ses derniers S est « ce qui a compté » 
 });
 
 // Rejouée à la sonde de vérité (tools/sondes/verite-194.mjs), une merci se mène parfois au bout par un pas de pression et cinq de faim (vivres, graine 245) : « Azur est restée 6 s
-// sans flocon » y était faux. La trame d'avant le pas de contact dit si elle mangeait ; celle d'après ne le dit pas : la dernière cellule meurt à ce pas même (assaut, graine 228).
+// sans flocon » y était faux. La règle compte elle-même les pas de faim (champ 47, VO_FAIMS). (Première forme, jamais livrée : la trame d'avant le pas disait si elle mangeait ; 3
+// victoires sur 219 y lisaient « ou le cœur pressé » d'une faim entière, son dernier flocon vidé au tic même du pas : trancher 236 et 264, assaut 291.)
 test('194, point 4 : sa merci menée au bout par la faim et par la pression dit les deux ; la carte ne dit pas lequel a compté, et ce que tes coups ont pris reste un fait', () => {
-  const coups = { dernier: [MORSURE, 2951, 2], fort: [MORSURE, 2941, 2] }, pas = faims => faims.flatMap((f, k) => { const v = f ? F.VO_ASSIEGEE : 0, t = 2941 + 10 * k; return [{ tic: t - 1, reste: f ? 0 : 2, flocons: f ? 0 : 1, merci: [k, v], coups }, { tic: t, reste: 0, flocons: 0, merci: [k + 1, F.VO_ASSIEGEE], coups }]; });
-  assert.deepEqual(carte(pas([1, 0, 0, 0, 1, 1])), ['Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as épargnée.', 'Ta Morsure de 4:54 lui a ôté de quoi manger (− 2 S).']);
-  assert.equal(carte(pas([0, 1, 1, 1, 1, 1]), { choix: 'devoree' })[0], 'Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l\'as dévorée.');
+  // elle mange encore à la trame d'avant chaque pas, et n'a plus rien à celle du pas : ni l'une ni l'autre ne dit ce que la règle a compté
+  const coups = { dernier: [MORSURE, 2951, 2], fort: [MORSURE, 2941, 2] };
+  const pas = faims => faims.flatMap((f, k) => { const t = 2941 + 10 * k, n = faims.slice(0, k + 1).reduce((a, b) => a + b, 0); return [{ tic: t - 1, reste: 2, flocons: 1, merci: [k, 0, n - f], coups }, { tic: t, reste: 0, flocons: 0, merci: [k + 1, F.VO_ASSIEGEE, n], coups }]; });
+  const MELEE = c => `Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l'as ${c}.`, PRESSEE = 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.';
+  assert.deepEqual(carte(pas([1, 0, 0, 0, 1, 1])), [MELEE('épargnée'), 'Ta Morsure de 4:54 lui a ôté de quoi manger (− 2 S).']);
+  assert.equal(carte(pas([0, 1, 1, 1, 1, 1]), { choix: 'devoree' })[0], MELEE('dévorée')); assert.equal(carte(pas([1, 1, 1, 1, 1, 0]))[0], MELEE('épargnée'));
   assert.deepEqual(carte(pas([1, 1, 1, 1, 1, 1])).slice(0, 2), [VOIE, 'Ce qui a compté : ta Morsure de 4:55 (− 2 S pour Azur).']);
-  assert.equal(carte(pas([0, 0, 0, 0, 0, 0]))[0], 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.');
+  assert.equal(carte(pas([0, 0, 0, 0, 0, 0]))[0], PRESSEE);
+  // une page qui n'a vu que la dernière trame en sait autant
+  assert.equal(carte(pas([0, 1, 1, 1, 1, 1]).slice(-1))[0], MELEE('épargnée')); assert.equal(carte(pas([1, 1, 1, 1, 1, 1]).slice(-1))[0], VOIE);
   // un compte tombé repart : la faim d'avant ne s'y ajoute pas
-  assert.equal(carte([{ tic: 2900, reste: 0, flocons: 0, merci: [0, F.VO_ASSIEGEE] }, { tic: 2901, reste: 0, flocons: 0, merci: [1, F.VO_ASSIEGEE] }, { tic: 2911, merci: [0, 0] }, ...pas([0, 0, 0, 0, 0, 0])])[0], 'Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.');
+  assert.equal(carte([{ tic: 2901, reste: 0, flocons: 0, merci: [1, F.VO_ASSIEGEE, 1] }, { tic: 2911, merci: [0, 0, 0] }, ...pas([0, 0, 0, 0, 0, 0])])[0], PRESSEE);
+  // un compte qui courait dans une sauvegarde d'avant ce relevé : la trame du pas, comme avant
+  assert.equal(carte([{ tic: 3000, reste: 0, flocons: 0, merci: [6, F.VO_ASSIEGEE] }])[0], VOIE); assert.equal(carte([{ tic: 3000, merci: [6, 0] }])[0], PRESSEE);
 });
 
 test('172 (d) : la carte dit ce que tes coupes ont tué, et si elles lui ont ôté de quoi manger', () => {

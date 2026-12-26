@@ -48,6 +48,7 @@ test('194 (e) : son cœur posé sur son flocon — le presser', () => {
   const sur = (bits, plus) => temps([[1, bits], [FIN, bits]], { gisements: gisements(null, [SOUS]), ...plus });
   assert.equal(sur(F5), 'Azur mangeait encore sur un flocon, depuis le début. Son cœur est posé dessus : presse-le.');
   assert.equal(sur(F5 | F3), 'Azur mangeait encore sur 2 flocons, depuis le début. Son cœur est posé sur l\'un d\'eux : presse-le.');
+  assert.doesNotMatch(sur(F3), /posé/, 'le flocon sous son cœur ne la nourrit plus : elle mange ailleurs');
 });
 test('194 (e) : son cœur vu, aucun trait à l\'écran — un Appel vers elle s\'il reste de l\'ombre autour d\'elle, sinon presser son cœur ; jamais « un seul trait ne suffit pas »', () => {
   assert.equal(temps([[1, F3], [FIN, F3]], { revele: i => i % 104 < 80 }), 'Azur mangeait encore sur un flocon, depuis le début. Pose un Appel vers elle, pour voir quoi trancher.');
@@ -57,7 +58,7 @@ test('194 (e) : son cœur jamais vu — un Appel vers elle, pour voir quoi tranc
   assert.equal(temps([[1, F3], [FIN, F3]], { x: -1 }), 'Azur mangeait encore sur un flocon, depuis le début. Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.');
 });
 test('194 (e) : le compte courait encore au temps écoulé — depuis combien, et le même geste plus tôt, quand il suffisait', () => {
-  const f = (k, voie, o = {}) => temps([[1, F3], [5900, F3], [FIN, voie === FAIM ? 0 : F3, { merci: [k, voie[1]], ...o }]]);
+  const f = (k, voie, o = {}) => temps([[1, F3], [5900, F3], [FIN, voie === FAIM ? 0 : F3, { merci: [k, voie[1], voie === FAIM ? k : 0], ...o }]]);
   assert.equal(f(5, FAIM), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 5 s : il en faut 6. Fais la même chose plus tôt.');
   assert.equal(f(3, FAIM), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 3 s : il en faut 6. Fais la même chose plus tôt.');
   assert.equal(f(2, FAIM), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 2 s : il en faut 6. Presse son cœur.');
@@ -66,20 +67,22 @@ test('194 (e) : le compte courait encore au temps écoulé — depuis combien, e
   assert.equal(f(4, PRESSION), 'Au temps écoulé, tu pressais le cœur d\'Azur depuis 4 s : il en faut 6. Presse-le plus tôt.');
 });
 test('194 (e) : affamée ou pressée trop peu de temps — le plus long compte, puis où elle mangeait à la fin, et depuis quand', () => {
-  const coup = (k, voie) => [[1, F3], [2200, voie === FAIM ? 0 : F3, { merci: [k, voie[1]] }], [2250, F3], [FIN, F3]];
+  const coup = (k, voie) => [[1, F3], [2200, voie === FAIM ? 0 : F3, { merci: [k, voie[1], voie === FAIM ? k : 0] }], [2250, F3], [FIN, F3]];
   assert.equal(temps(coup(4, FAIM)), 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite. À la fin, elle mangeait sur un flocon, depuis 3:45. Prends-le avant elle.');
   assert.equal(temps(coup(2, PRESSION)), 'Tu as pressé le cœur d\'Azur 2 s : il en faut 6 de suite. À la fin, elle mangeait sur un flocon, depuis le début. Presse son cœur.');
   // le plus long compte l'emporte sur celui qui court encore
-  assert.equal(temps([...coup(5, FAIM).slice(0, 3), [FIN, 0, { merci: [1, FAIM[1]] }]]), 'Azur n\'a été privée de flocons que 5 s : il en faut 6 de suite. Presse son cœur.');
+  assert.equal(temps([...coup(5, FAIM).slice(0, 3), [FIN, 0, { merci: [1, FAIM[1], 1] }]]), 'Azur n\'a été privée de flocons que 5 s : il en faut 6 de suite. Presse son cœur.');
 });
 test('194, point 4 : la faim et la pression comptées de suite ensemble — la carte dit les deux, trop peu ou jusqu\'à la fin', () => {
-  // chaque pas de contact : la trame d'avant (tic ≡ 0) dit si elle mangeait, celle du pas porte le compte
-  const pas = (de, faims) => faims.flatMap((f, k) => [[de + 10 * k - 1, f ? 0 : F3, { merci: [k, f ? FAIM[1] : 0] }], [de + 10 * k, f ? 0 : F3, { merci: [k + 1, f ? FAIM[1] : 0] }]]);
+  // la règle compte ses pas de faim (champ 47) ; `f` à chaque pas : 1, elle n'a rien à manger, 0, son cœur est pressé et elle mange
+  const pas = (de, faims) => faims.map((f, k) => [de + 10 * k, f ? 0 : F3, { merci: [k + 1, f ? FAIM[1] : 0, faims.slice(0, k + 1).reduce((a, b) => a + b, 0)] }]);
   assert.equal(temps([[1, F3], ...pas(2201, [0, 1, 1]), [2300, F3], [FIN, F3]]), 'Azur n\'a été privée de flocons ou pressée au cœur que 3 s : il en faut 6 de suite. À la fin, elle mangeait sur un flocon, depuis 3:50. Prends-le avant elle.');
   assert.equal(temps([[1, F3], ...pas(5951, [0, 1, 1, 1, 1])]), 'Au temps écoulé, Azur était sans flocon ou le cœur pressé depuis 5 s : il en faut 6. Fais la même chose plus tôt.');
   assert.equal(temps([[1, F3], ...pas(5981, [0, 1])]), 'Au temps écoulé, Azur était sans flocon ou le cœur pressé depuis 2 s : il en faut 6. Presse son cœur.');
-  // un pas de pression où meurt sa dernière cellule sur un flocon : la trame du pas la montre affamée, elle mangeait encore
-  assert.equal(temps([[1, F3], [2200, F3], [2201, 0, { merci: [1, FAIM[1]] }], [2209, F3, { merci: [1, 0] }], [2211, F3], [FIN, F3]]).split('. ')[0], 'Tu as pressé le cœur d\'Azur 1 s : il en faut 6 de suite');
+  // la trame du pas trompe dans les deux sens. Sa dernière cellule sur un flocon meurt à un pas de pression : elle mangeait encore, et ce repas-là continue
+  assert.equal(temps([[1, F3], [2200, F3], [2201, 0, { merci: [1, FAIM[1], 0] }], [2209, F3, { merci: [1, 0, 0] }], [2211, F3], [FIN, F3]]), 'Tu as pressé le cœur d\'Azur 1 s : il en faut 6 de suite. À la fin, elle mangeait sur un flocon, depuis le début. Presse son cœur.');
+  // une cellule y repousse au pas même où la règle a compté sa faim : ce qu'elle mange depuis, elle l'a regagné
+  assert.match(temps([[1, F3], [2201, F3, { merci: [1, 0, 1] }], [2202, F3, { merci: [1, 0, 1] }], [2211, F3], [FIN, F3]]), /^Azur n'a été privée de flocons que 1 s : il en faut 6 de suite\. À la fin, elle mangeait sur un flocon, depuis 3:40\./);
 });
 test('194 (e) : à ta merci sans choix — le geste est de choisir, le temps arrêté', () => {
   const passe = coeur => temps([[1, F3], [2200, 0, { merci: FAIM, evenements: [['coeurAMerci', 0, 2, 1]] }], [2400, F3, { evenements: [['merciLeve', coeur, 2]] }], [FIN, F3]]);

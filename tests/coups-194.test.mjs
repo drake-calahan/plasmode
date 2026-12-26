@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import * as F from '../src/logique/trame-format.js';
 import { creerMonde, instantane, restaurer, empreinteMonde, avancer } from '../src/logique/monde.js';
 import { installerRegles } from '../src/logique/regles.js';
-import { creerCorps, naitre, nouveauCoeur } from '../src/logique/corps.js';
+import { creerCorps, naitre, nouveauCoeur, mourir } from '../src/logique/corps.js';
 import { placerCoeur, composerCorps } from '../src/logique/coeur.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
@@ -26,6 +26,8 @@ import { mesurerCoups } from '../tools/sondes/coups-194.mjs';
 
 const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } };
 const RIEN = { coupes: 0, tuees: 0, utiles: 0, dernierGenre: 0, dernierTic: -1, dernierS: 0, fortGenre: 0, fortTic: -1, fortS: 0 };
+/** Le relevé neuf, tel que l'état le garde : avec, par ligne de merci, les pas comptés où elle n'avait rien à manger (point 4). */
+const NEUF = { ...RIEN, faims: [0, 0, 0, 0] };
 
 /** Azur : un corps de 5 × 5 en (28..32, 18..22), son cœur en (30, 20), et un bras sur y = 20 jusqu'en x = 48. Le joueur, dessous, à portée de Lame du
  * bras et de rien d'autre. `flocons` : [x, y, rayon, S par cellule]. L'heure est le tic 1000. */
@@ -179,13 +181,44 @@ test('194 (d), T17 : une mort sous ta Morsure se mesure au tic même, pas quand 
   const c = champ(s); s.monde.tic = 1009; composerCorps(s.monde); s.monde.tic = 1011; suivreCoupes(s.monde); assert.deepEqual(champ(s), c);
   assert.deepEqual(champ(mordue({ couloir: false })), RIEN);
   assert.deepEqual(champ(mordue({ flocons: [[36, 20, 1, 10]] })), RIEN, 'elle est morte au bout du bras, là où rien ne la nourrissait');
+  // (point 4) le S que la blessure même fait tomber au sol, sur un flocon vide, n'était pas à manger : la Morsure ne lui a rien pris (assaut graine 264 en disait 2 S)
+  assert.deepEqual(champ(mordue({ flocons: [[39, 20, 0, 0]] })), RIEN, 'la cellule mordue verse la moitié de sa matière sur sa case');
   // une autre mort du même pas, plus près de son cœur, lui avait déjà tout pris : la Morsure n'y est pour rien ; plus loin, elle ne change rien à ce que la Morsure prend
   assert.deepEqual(champ(mordue({ usee: 35 })), RIEN); assert.equal(champ(mordue({ usee: 43 })).dernierS, 0);
 });
 
+/** Le champ 47 après un pas de contact au tic `tic` : [pas comptés, pas sans rien à manger dans ce compte (−1 : inconnu)]. `presse` : une cellule du joueur touche une voisine de son cœur, plus forte qu'elle. */
+function pasDe(s, tic, presse = false) {
+  const { monde, joueur, azur, ix } = s, forte = ix(30, 18);
+  joueur.livre.fill(0); azur.livre.fill(0); if (presse) joueur.livre[forte] = 3;
+  monde.tic = tic; if (presse) monde.m[ix(30, 19)] = 1; etapeContacts(monde);
+  const tampon = new ArrayBuffer(F.tailleTrame(monde.L, monde.H)), E = creerEcrivain(monde, [tampon]); ecrireTrame(E, 0); const V = creerLecteur().lire(tampon).voies;
+  return [V[F.VO_PRESSION], F.faimsDe(V[F.VO_SIEGE])];
+}
+test('194, point 4 : la règle dit elle-même combien de pas de sa merci sont de la faim ; pressée et sans rien à manger au même pas, c\'est de la faim aussi', () => {
+  // une cellule du joueur à deux cases de son cœur, au-dessus d'une cellule d'Azur qui le touche
+  const presser = s => { const { monde, joueur, ix } = s; const i = ix(30, 18); monde.proprio[i] === 2 && s.oter(i); naitre(monde, joueur, i, 1); return s; };
+  const neuve = (o = {}) => { const s = scene(o); s.oter = i => mourir(s.monde, s.azur, i); return s; };
+  const a = neuve({ flocons: [[46, 20, 2, 10]] });
+  assert.deepEqual(pasDe(a, 1001), [0, 0], 'elle mange, personne ne la presse');
+  lame(a, 39); a.monde.tic = 1009; composerCorps(a.monde);
+  assert.deepEqual([1011, 1021, 1031].map(t => pasDe(a, t)), [[1, 1], [2, 2], [3, 3]], 'sans rien à manger');
+  const b = presser(neuve()); assert.deepEqual([1001, 1011].map(t => pasDe(b, t, true)), [[1, 0], [2, 0]], 'pressée, elle mange');
+  // son flocon se vide entre deux pas : la trame d'avant la montre qui mange, le pas compte pour la faim
+  for (let y = 18; y <= 22; y++) for (let x = 44; x <= 48; x++) b.monde.reserve[0][b.ix(x, y)] = 0;
+  assert.deepEqual(pasDe(b, 1021, false), [3, 1]); assert.deepEqual(pasDe(b, 1031, true), [4, 2], 'les deux à la fois');
+  // un pas sans l'un ni l'autre : le compte et sa faim repartent
+  b.monde.reserve[0][b.ix(46, 20)] = 5; assert.deepEqual(pasDe(b, 1041), [0, 0]); assert.deepEqual(pasDe(b, 1051, true), [1, 0]);
+  // ailleurs, ou une partie reprise d'une sauvegarde d'avant ce relevé pendant un compte : inconnu, jusqu'au compte suivant
+  const c = presser(neuve({ conduite: 0 })); assert.deepEqual(pasDe(c, 1001, true), [1, -1]);
+  const v = JSON.parse(JSON.stringify(instantane(b.monde))); for (const o of v.organismes) if (o && o.etatJ2) delete o.etatJ2.coups;
+  const r = neuve(); restaurer(r.monde, v); r.azur = r.monde.organismes[2]; r.joueur = r.monde.organismes[1];
+  assert.deepEqual(pasDe(r, 1061, true), [2, -1]); assert.deepEqual(pasDe(r, 1071), [0, 0]); assert.deepEqual(pasDe(r, 1081, true), [1, 0]);
+});
+
 test('194 (d) : rien ailleurs — sans la donnée `conduite`, hors de l\'objectif rivale, d\'une coupe qui n\'est pas la tienne ou refusée', () => {
   const vide = { coupes: -1, tuees: -1, utiles: -1, dernierGenre: -1, dernierTic: -1, dernierS: -1, fortGenre: -1, fortTic: -1, fortS: -1 };
-  for (const o of [{ conduite: null }, { conduite: 0 }, { objectif: null }]) { const s = scene(o); lame(s, 39); assert.deepEqual(champ(s), vide); assert.deepEqual({ ...s.azur.etatJ2.coups }, RIEN); }
+  for (const o of [{ conduite: null }, { conduite: 0 }, { objectif: null }]) { const s = scene(o); lame(s, 39); assert.deepEqual(champ(s), vide); assert.deepEqual({ ...s.azur.etatJ2.coups }, NEUF); }
   const s = scene(); couper(s, 39, 24, 39, 28, 2, 1); couper(s, 39, 24, 39, 28, 1, 1); assert.deepEqual(champ(s), RIEN, 'elle te coupe, tu te coupes');
   const r = scene(); couper(r, 80, 10, 90, 10); assert.deepEqual(champ(r), RIEN, 'hors de portée');
   // un trait qui passe sur son cœur s'arrête avant lui : ce qu'il a coupé compte
