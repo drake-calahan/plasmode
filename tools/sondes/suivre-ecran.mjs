@@ -10,9 +10,12 @@
 // repos, sans bulle de première rencontre : c'est la borne haute de ce que l'écran propose.
 //
 //   node tools/sondes/suivre-ecran.mjs [--lieu detour] [--graines 1-20] [--sans]     --sans : le même joueur, qui ne suit rien (le témoin)
+//   node tools/sondes/suivre-ecran.mjs --comparer f.jsonl [g.jsonl …]     les mêmes graines, qui suit contre qui ne suit pas (ces lignes, ou celles de plans-contact.mjs,
+//                                                                         plans ordres et vivres) : issues, tics, revenu, coupure, et le sort des parties par ordre proposé
 //
 // Une ligne JSON par partie : l'issue, le tic de victoire, `propositions` [{ id, tic, suivi, fait }], les refus de ses ordres, `revenu` (le S de tous les pouls) et, au
 // Détour, `coupure` : par prélèvement, les tics sans le flocon riche sur les 900 (90 s) où il doit être relié de nouveau ; puis un résumé.
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { lireLieu } from '../automates/scriptes.mjs';
@@ -97,7 +100,21 @@ export function resumer(l) {
   return r;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+const mediane = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n === 0 ? null : n % 2 === 1 ? b[n >> 1] : (b[(n >> 1) - 1] + b[n >> 1]) / 2; };
+/** Les parties qui suivent l'écran contre les mêmes graines sans : ce qui change, graine par graine. */
+export function comparer(l) {
+  const de = suit => new Map(l.filter(p => !p.resume && (p.suit ?? p.plan === 'ordres') === suit).map(p => [p.graine, p])), A = de(true), B = de(false), G = [...A.keys()].filter(g => B.has(g)).sort((x, y) => x - y);
+  const gagne = (m, g) => m.get(g).etat === 'gagne', deux = G.filter(g => gagne(A, g) && gagne(B, g)), ecarts = deux.map(g => A.get(g).tic - B.get(g).tic), coupe = m => G.map(g => m.get(g).coupure?.reduce((x, y) => x + y, 0)).filter(x => x !== undefined), ordres = {};
+  for (const g of G) for (const id of new Set(A.get(g).propositions.map(q => q.id))) { const o = ordres[id] ??= { parties: 0, suivies: 0, gagnees: 0, memesGrainesSans: 0, tic: [] }, q = A.get(g).propositions.filter(x => x.id === id); o.parties++; o.suivies += q.some(x => x.fait === 'fait') ? 1 : 0; o.gagnees += gagne(A, g) ? 1 : 0; o.memesGrainesSans += gagne(B, g) ? 1 : 0; o.tic.push(q[0].tic); }
+  for (const o of Object.values(ordres)) o.tic = mediane(o.tic);
+  return { graines: G.length, gagnees: { suit: G.filter(g => gagne(A, g)).length, sans: G.filter(g => gagne(B, g)).length }, seulement: { suit: G.filter(g => gagne(A, g) && !gagne(B, g)), sans: G.filter(g => !gagne(A, g) && gagne(B, g)) },
+    tic: { suit: mediane(deux.map(g => A.get(g).tic)), sans: mediane(deux.map(g => B.get(g).tic)), ecart: mediane(ecarts), plusTot: ecarts.filter(e => e < 0).length, plusTard: ecarts.filter(e => e > 0).length },
+    revenu: { suit: mediane(G.map(g => A.get(g).revenu)), sans: mediane(G.map(g => B.get(g).revenu)) }, coupure: { suit: mediane(coupe(A)), sans: mediane(coupe(B)) }, ordres };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv.includes('--comparer')) {
+  console.log(JSON.stringify(comparer(process.argv.slice(process.argv.indexOf('--comparer') + 1).flatMap(f => readFileSync(f, 'utf8').trim().split('\n').map(x => JSON.parse(x))))));
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
   const [a, b = a] = lire('graines', '1-20').split('-').map(Number), l = [];
   for (let g = a; g <= b; g++) { l.push(partieSuivie(lire('lieu', 'detour'), g, { suit: !process.argv.includes('--sans') })); console.log(JSON.stringify(l.at(-1))); }
