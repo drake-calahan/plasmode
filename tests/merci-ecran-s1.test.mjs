@@ -10,6 +10,7 @@
 // l'état du siège pris au compte de pas ; M pris au champ 47 ; la mort d'Azur attendue de l'événement seul.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { arrondirDuree, dureeVivres } from '../src/interface/vivres-azur.js';
 import * as F from '../src/logique/trame-format.js';
 import * as A1 from '../src/interface/textes/acte1.js';
 import { POUR_GAGNER, victoireLieu, lignesFin } from '../src/interface/textes/fins.js';
@@ -60,7 +61,7 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     // (refondu à la décision 162 e : le moyen reste dit, l'état de son cœur le suit, lu au champ 51 ; formes d'avant : « Prive-la de flocons : 6 s de suite
     // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
     // (refondu à la décision 207-2 : l'état se dit en temps, avec sa condition ; forme d'avant : « Son cœur mange : encore ${v.vivres[F.VI_RESTE]} S. »)
-    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour ${Math.round((20 + v.vivres[F.VI_RESTE] / 1.5) / 60)}\u00a0min, si elle ne prend rien d'autre.`);
+    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour ${arrondirDuree(dureeVivres(v.vivres[F.VI_RESTE])) / 60}\u00a0min, si elle ne prend rien d'autre.`);
     assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte

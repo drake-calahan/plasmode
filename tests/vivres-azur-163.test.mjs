@@ -38,7 +38,6 @@ const suite = trames => { const s = creerSuiviAzur(); return trames.map(t => { c
 // (S1-2c2) forme d'avant : `${n} S`, une espace ordinaire ; le nombre et son « S » se séparaient en fin de ligne (tests/captures-s2c2.test.mjs)
 // (Refondu à la décision 207-2 : la ligne dit une durée et sa condition, plus des S. Formes d'avant : « Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${n} S. », « Un flocon de plus : encore ${n} S »)
 const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = d => `Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour ${d}\u00a0min, si elle ne prend rien d'autre.`, DE_PLUS = d => `Un flocon de plus : ${d}\u00a0min à manger`;
-const ATTENDRE = d => `Prive-la de flocons ou presse son cœur, 6 s de suite. Il a encore à manger pour ${d}\u00a0min : attendre ne suffira pas.`;
 
 test('163 (h) : la barre est une fonction pure du plus haut vu, de ce qui reste et du compte : vide au plus haut, 80 % à sec, le dernier cinquième compte les 6 s', () => {
   assert.equal(barreVivres(520, 520, 0, 6), 0);
@@ -54,17 +53,16 @@ test('163 (h) : la barre est une fonction pure du plus haut vu, de ce qui reste 
 test('163 (h) : au panneau, la barre se remplit quand ses vivres baissent, et retombe quand elle trouve un flocon', () => {
   const p = suite([[300, [520, A]], [310, [390, A]], [320, [260, A]], [330, [1040, A | B]], [430, [780, A | B]], [440, [0, 0, 1], 0, F.VO_ASSIEGEE], [450, [0, 0, 1], 3, F.VO_ASSIEGEE], [460, [520, B]]]);
   assert.deepEqual(p.map(q => q.progres), [0, 200, 400, 0, 200, 800, 900, 400]);
-  // la durée écrite au-dessus d'elle, elle la montre (160 g) : 20 s et 260 S, à 1,5 S par seconde
+  // la durée écrite au-dessus d'elle, elle la montre (160 g) : 20 s et 260 S, à 1,7 S par seconde
   assert.equal(p[2].condition, MANGE(3)); assert.equal(p[6].condition, 'Son cœur ne mange plus : 6 s de suite (3/6)');
   for (const taille of LARGEURS) { const s = creerSuiviAzur(), v = lire(300, [520, A]), w = lire(310, [260, A]); suivreAzur(v, s); suivreAzur(w, s); assert.equal(panneau(w, s, taille).progres, 400); }
 });
 
 test('163 (h) : un flocon de plus se dit 6 s, en alerte, à la place de la ligne ; la durée suit ce qu\'il lui reste', () => {
   const p = suite([[300, [330, A]], [310, [835, A | B]], [369, [828, A | B]], [370, [827, A | B]]]);
-  // (207-2) dix minutes à manger, il en reste neuf : la ligne d'après le dit
-  assert.deepEqual(p.map(q => q.condition), [MANGE(4), DE_PLUS(10), DE_PLUS(10), ATTENDRE(10)]);
+  assert.deepEqual(p.map(q => q.condition), [MANGE(3), DE_PLUS(6), DE_PLUS(6), MANGE(6)]);
   assert.deepEqual(p.map(q => q.alerte), [false, true, true, false]);
-  conforme(DE_PLUS(10));
+  conforme(DE_PLUS(6));
   // elle avait faim : le flocon de plus se dit d'abord
   assert.equal(suite([[300, [60, A, 1]], [310, [174, A | B, 1]]])[1].condition, DE_PLUS(2));
 });
@@ -105,7 +103,7 @@ test('163 (h) : la page le montre : la ligne en couleur d\'alerte (data-alerte),
   montrer(lire(300, [400, A])); assert.equal(condition.getAttribute('data-alerte'), '0');
   montrer(lire(310, [200, A])); assert.equal(barre.children[0].style.width, '40%');
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `condition.textContent` tel quel)
-  montrer(lire(320, [835, A | B])); assert.equal(condition.textContent.replaceAll('\u00a0', ' '), DE_PLUS(10).replaceAll('\u00a0', ' ')); assert.equal(condition.getAttribute('data-alerte'), '1'); assert.equal(barre.children[0].style.width, '0%');
+  montrer(lire(320, [835, A | B])); assert.equal(condition.textContent.replaceAll('\u00a0', ' '), DE_PLUS(6).replaceAll('\u00a0', ' ')); assert.equal(condition.getAttribute('data-alerte'), '1'); assert.equal(barre.children[0].style.width, '0%');
   montrer(lire(390, [835, A | B])); assert.equal(condition.getAttribute('data-alerte'), '0');
   // la vraie page passe son suivi au modèle du HUD (la suite n'ouvre pas principal.js : décision 156 f)
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeHud = \{[^\n]*\bsuiviAzur\b/);

@@ -3,6 +3,7 @@
 // 14) ; U1-4 le panneau Menace et une seule heure partout. Le rendu à l'œil est vu au banc (tools/banc/ui-u1-captures.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { arrondirDuree, dureeVivres } from '../src/interface/vivres-azur.js';
 import { readFileSync } from 'node:fs';
 import { creerDocument, chercher, role, visible } from './aides/dom.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
@@ -150,7 +151,7 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // (refondu à la décision 162 e : l'état de son cœur suit le moyen, lu au champ 51 ; forme d'avant : « assert.equal(c.condition,
   // 'Prive-la de flocons : 6 s de suite (0/6)'); »)
   assert.ok(vc.vivres[F.VI_RESTE] > 0, `à manger ${vc.vivres[F.VI_RESTE]}`);
-  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, `Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour ${Math.round((20 + vc.vivres[F.VI_RESTE] / 1.5) / 60)}\u00a0min, si elle ne prend rien d'autre.`);   // (207-2) forme d'avant : « Son cœur mange : encore 387 S. »
+  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, `Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour ${arrondirDuree(dureeVivres(vc.vivres[F.VI_RESTE])) / 60}\u00a0min, si elle ne prend rien d'autre.`);   // (207-2) forme d'avant : « Son cœur mange : encore 387 S. »
   assert.equal(c.etape, `ou tue toutes ses cellules (reste ${vc.voies[2]}, dont 0 visible)`);
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);

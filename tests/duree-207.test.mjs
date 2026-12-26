@@ -16,7 +16,7 @@ import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
-const { DEBIT, RELIQUAT, TROP_TARD, arrondirDuree, creerSuiviVivres, dureeVivres, etatVivres, suivreVivres } = V;
+const { RELIQUAT, TROP_TARD, arrondirDuree, creerSuiviVivres, debitSuppose = () => assert.fail('vivres-azur.js, debitSuppose : pas encore'), dureeVivres, etatVivres, suivreVivres } = V;
 const conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 62, 52)], CORPS_AZUR = segment(74, 60, 92, 60).map(([x, y]) => [x, y, 2]), A = 0b0010, B = 0b0100, NB = '\u00a0';
 const lire = (tic, [reste, flocons, faim = 0, coeur = 0], compte = 0, siege = 0, fin = 6000) => creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: CORPS_AZUR, epingles: [], jetons: { libres: 2 }, tic,
@@ -37,7 +37,7 @@ function dit(trames) {
 const mange = (de, a, reste, debit, flocons = A) => Array.from({ length: (a - de) / 10 + 1 }, (_, k) => [de + 10 * k, [Math.ceil(reste - debit * k), flocons]]);
 
 test('207-2 : la durée, d\'un nombre de S et de ce que son cœur mange par seconde ; dite à dix secondes près sous deux minutes, à la minute au-delà', () => {
-  assert.equal(dureeVivres(0), RELIQUAT); assert.equal(dureeVivres(300), RELIQUAT + 300 / DEBIT); assert.equal(dureeVivres(300, 3), RELIQUAT + 100);
+  assert.equal(dureeVivres(0), RELIQUAT); assert.equal(dureeVivres(300), RELIQUAT + 300 / debitSuppose(300)); assert.equal(dureeVivres(300, 3), RELIQUAT + 100);
   assert.deepEqual([3, 20, 44, 46, 114].map(arrondirDuree), [10, 20, 40, 50, 110]);
   assert.deepEqual([116, 149, 151, 330].map(arrondirDuree), [120, 120, 180, 360]);
 });
@@ -48,10 +48,10 @@ test('207-2 : trois états, au temps restant près : la durée et sa condition, 
 });
 
 test('207-2 : au panneau et au portrait, chaque état a sa phrase, et celle qui ne finira plus nomme l\'autre voie', () => {
-  // 300 S, à 1,5 S par seconde et vingt secondes de plus : 3 min 40
-  assert.deepEqual(dit([[600, [300, A]]]), ['Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 4 min, si elle ne prend rien d\'autre.', 'Azur a 4 min de sucre sans autre flocon']);
-  assert.deepEqual(dit([[4500, [300, A]]]), ['Prive-la de flocons ou presse son cœur, 6 s de suite. Il a encore à manger pour 4 min : attendre ne suffira pas.', 'Azur a 4 min de sucre : n\'attends pas']);
-  assert.deepEqual(dit([[5400, [300, A]]]), ['Trop tard pour l\'affamer : presse son cœur, 6 s de suite. Il a encore à manger pour 4 min.', 'Trop tard : presse le cœur d\'Azur']);
+  // 300 S, à 1,8 S par seconde et vingt secondes de plus : 3 min 7
+  assert.deepEqual(dit([[600, [300, A]]]), ['Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 3 min, si elle ne prend rien d\'autre.', 'Azur a 3 min de sucre sans autre flocon']);
+  assert.deepEqual(dit([[4500, [300, A]]]), ['Prive-la de flocons ou presse son cœur, 6 s de suite. Il a encore à manger pour 3 min : attendre ne suffira pas.', 'Azur a 3 min de sucre : n\'attends pas']);
+  assert.deepEqual(dit([[5400, [300, A]]]), ['Trop tard pour l\'affamer : presse son cœur, 6 s de suite. Il a encore à manger pour 3 min.', 'Trop tard : presse le cœur d\'Azur']);
   assert.deepEqual(dit([[600, [45, A]]])[0], 'Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 50 s, si elle ne prend rien d\'autre.');
   // la faim se dit avec la durée, tant qu'attendre peut suffire
   assert.deepEqual(dit([[600, [45, A, 1]]]), ['Prive-la de flocons, 6 s de suite. Azur a faim : plus que 50 s à manger, si elle ne prend rien d\'autre.', 'Azur a faim : plus que 50 s de sucre']);
@@ -66,21 +66,29 @@ test('207-2 : aucune masse, aucun « à temps », nulle part dans ces phrases', 
   for (const reste of [1, 57, 300, 910, 1900]) for (const tic of [10, 3000, 5400, 5990]) for (const faim of [0, 1]) for (const t of dit([[tic, [reste, A, faim]]])) { assert.doesNotMatch(t, /\d S\b|à temps/, t); assert.match(t, /\d (s|min)\b|Trop tard/, t); }
 });
 
-test('207-2 : ce que son cœur mange se mesure sur les vingt dernières secondes, dix au moins ; avant, le débit forfaitaire', () => {
+test('207-2 : ce que son cœur mange se mesure sur les vingt dernières secondes, dix au moins ; avant, rien (0) : la durée se dit au débit supposé', () => {
   const s = creerSuiviVivres(), suivre = l => { for (const t of l) suivreVivres(lire(...t), s); return s.debit; };
-  assert.equal(suivre(mange(100, 190, 500, 3)), DEBIT, 'neuf secondes : pas assez');
+  assert.equal(suivre(mange(100, 190, 500, 3)), 0, 'neuf secondes : pas assez');
   assert.ok(Math.abs(suivre(mange(200, 300, 470, 3)) - 3) < 0.1, `${s.debit}`);
   assert.ok(Math.abs(suivre(mange(310, 600, 438, 1)) - 1) < 0.1, `les vingt dernières secondes, pas la moyenne : ${s.debit}`);
-  // 408 S à 1 S par seconde : 7 minutes, quand le forfait en dirait 5
-  assert.match(dit([...mange(310, 600, 438, 1)])[0], /pour 7 min/); assert.match(dit([[600, [409, A]]])[0], /pour 5 min/);
+  // 409 S à 1 S par seconde : 7 minutes, quand l'estimation d'avant la mesure en dirait 4
+  assert.match(dit([...mange(310, 600, 438, 1)])[0], /pour 7 min/); assert.match(dit([[600, [409, A]]])[0], /pour 4 min/);
+});
+
+// (vu sur la vraie page : « Un flocon de plus : 10 min à manger », puis « 5 min » dix secondes après ; un cœur sur deux flocons a plus de cellules à table)
+test('207-2 : avant la mesure, plus il a à manger, plus vite il mange', () => {
+  assert.deepEqual([100, 400, 800, 1100].map(r => Math.round(10 * debitSuppose(r)) / 10), [1.5, 2, 2.6, 3.1]); assert.equal(dureeVivres(800, 0), dureeVivres(800));
+  // le flocon de plus arrive entre deux relevés : la durée change dans la trame même, sans le débit d'avant
+  const s = creerSuiviVivres(); for (const t of [...mange(100, 400, 500, 1), [420, [900, A | B]]]) suivreVivres(lire(...t), s);
+  assert.equal(s.debit, 0); assert.equal(s.dite, arrondirDuree(dureeVivres(900)));
 });
 
 test('207-2 : un flocon de plus, un bras tranché, un autre cœur ou une partie recommencée : la mesure repart, elle ne compte pas le saut', () => {
   const apres = suite => { const s = creerSuiviVivres(); for (const t of [...mange(100, 400, 500, 2), ...suite]) suivreVivres(lire(...t), s); return s.debit; };
   assert.ok(Math.abs(apres([]) - 2) < 0.1);
-  assert.equal(apres([[450, [900, A | B]]]), DEBIT, 'un flocon de plus'); assert.equal(apres([[450, [100, A]]]), DEBIT, 'un bras tranché');
-  assert.equal(apres([[410, [430, A, 0, 1]]]), DEBIT, 'un autre cœur'); assert.equal(apres([[10, [430, A]]]), DEBIT, 'une partie recommencée');
-  assert.equal(apres(mange(410, 600, 438, 0)), DEBIT, 'rien de mangé : pas de durée sans fin');
+  assert.equal(apres([[450, [900, A | B]]]), 0, 'un flocon de plus'); assert.equal(apres([[450, [100, A]]]), 0, 'un bras tranché');
+  assert.equal(apres([[410, [430, A, 0, 1]]]), 0, 'un autre cœur'); assert.equal(apres([[10, [430, A]]]), 0, 'une partie recommencée');
+  assert.equal(apres(mange(410, 600, 438, 0)), 0, 'rien de mangé : pas de durée sans fin');
   assert.ok(Math.abs(apres(mange(450, 700, 900, 4, A | B)) - 4) < 0.1, 'puis elle se mesure de nouveau');
   assert.ok(Math.abs(apres(mange(410, 560, 900, 4, A | B)) - 4) < 0.1, 'dès le troisième relevé, sans ce qu\'il mangeait avant');
 });
@@ -88,17 +96,17 @@ test('207-2 : un flocon de plus, un bras tranché, un autre cœur ou une partie 
 // (vu sur la vraie page : « 8 min », « 9 min », « 8 min », « 9 min », une fois toutes les deux secondes)
 test('207-2 : la durée dite ne va pas et vient entre deux minutes : elle change quand l\'estimation s\'en écarte de huit dixièmes de cran', () => {
   assert.deepEqual([[268, 240], [272, 240], [287, 240], [289, 240], [193, 240], [191, 240], [57, 50], [59, 50], [130, 110], [100, 120], [268, -1]].map(([d, dite]) => arrondirDuree(d, dite)), [240, 240, 240, 300, 240, 180, 50, 60, 120, 100, 240]);
-  // 412 S puis 384 : 4 min 55 puis 4 min 36 au débit mesuré ; un repas qui ralentit d'un rien ne fait pas remonter la minute dite
-  const s = creerSuiviVivres(), dites = []; for (const t of [...mange(100, 400, 500, 1.5), ...mange(410, 460, 454.2, 1.3)]) { suivreVivres(lire(...t), s); dites.push(s.dite); }
-  assert.ok(dites.every((d, k) => k === 0 || d <= dites[k - 1]), dites.join(' '));
+  // son repas ralentit d'un rien : sans la retenue, la minute dite va et vient, 6, 5, 6, 5, 6
+  const s = creerSuiviVivres(), dites = [], seules = []; for (const t of [...mange(100, 400, 505, 1.5), ...mange(410, 900, 458.7, 1.3)]) { suivreVivres(lire(...t), s); if (t[0] >= 350) { dites.push(s.dite); seules.push(arrondirDuree(dureeVivres(t[1][0], s.debit))); } }
+  const remonte = l => l.filter((d, k) => k > 0 && d > l[k - 1]).length; assert.ok(remonte(seules) >= 2, `sans la retenue : ${seules.join(' ')}`); assert.equal(remonte(dites), 0, dites.join(' '));
 });
 
 test('207-2 : un flocon de plus dit la durée neuve, pas des S', () => {
-  assert.deepEqual(dit([[300, [330, A]], [310, [835, A | B]]]), ['Un flocon de plus : 10 min à manger', 'Un flocon de plus : 10 min à manger']);
+  assert.deepEqual(dit([[300, [330, A]], [310, [835, A | B]]]), ['Un flocon de plus : 6 min à manger', 'Un flocon de plus : 6 min à manger']);
 });
 
-test('207-2 : une trame sans suivi de la page dit la même chose, au débit forfaitaire ; sans le champ 51, la phrase d\'avant', () => {
-  assert.equal(modele(lire(600, [300, A]), null, [1400, 966]).bandeau.panneau.condition, 'Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 4\u00a0min, si elle ne prend rien d\'autre.');
-  assert.equal(modele(lire(5400, [300, A]), null, [1400, 966]).bandeau.panneau.condition, 'Trop tard pour l\'affamer : presse son cœur, 6 s de suite. Il a encore à manger pour 4\u00a0min.');
+test('207-2 : une trame sans suivi de la page dit la même chose, sans rien mesurer ; sans le champ 51, la phrase d\'avant', () => {
+  assert.equal(modele(lire(600, [300, A]), null, [1400, 966]).bandeau.panneau.condition, 'Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 3\u00a0min, si elle ne prend rien d\'autre.');
+  assert.equal(modele(lire(5400, [300, A]), null, [1400, 966]).bandeau.panneau.condition, 'Trop tard pour l\'affamer : presse son cœur, 6 s de suite. Il a encore à manger pour 3\u00a0min.');
   assert.equal(voiesRivale(0, 6, 47, 32, false).condition, 'Prive-la de flocons : 6 s de suite (0/6)');
 });
