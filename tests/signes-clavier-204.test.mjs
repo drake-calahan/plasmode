@@ -8,6 +8,7 @@ import { pageDesSignes } from '../src/interface/legende-signes.js';
 import { GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
+import { banc, EPINGLE, NU } from './aides/ordres-s2c1.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), TAILLES = [[1400, 966], [823, 707], [390, 844]];
 const vue = () => lire([], { tic: 300, jetons: { libres: 1 }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [[2, G.coupeEtrangere, 62, 52, 1, 360]] } });
@@ -27,6 +28,11 @@ test('204-4 : au clavier, la croix posée sur ce qu\'un signe nomme en dit le mo
 test('204-4 : la croix qui ne bouge pas relit sans rien refaire', () => {
   const v = vue(), q = pageDe(v), d = disposition(1400, 966, { j2: true, u1: true }), sortie = {}, etat = { croix: { x: 62, y: 52 } }, lire1 = () => modeleHud({ vue: v, etat, camera: q.camera, disposition: d, signes: q.signes }, sortie).lecture;
   const a = lire1(), l0 = a.lignes; assert.equal(lire1(), a); assert.equal(lire1().lignes, l0);
+});
+test('204-4, vu sur la vraie page : une souris qui dort sur la carte ne garde pas la lecture ; la croix la prend dès qu\'elle bouge, la souris la reprend en bougeant', () => {
+  const b = banc(), lit = () => b.etat().lecture; b.survol(NU); b.attendre(600); assert.equal(lit()?.doigt, false, 'la souris posée lit');
+  b.touche('KeyC'); assert.ok(b.etat().croix !== null); assert.equal(lit(), null, 'C : la croix lit'); b.attendre(1000); assert.equal(lit(), null, 'la souris dort toujours');
+  b.survol(EPINGLE); b.attendre(600); assert.equal(lit()?.doigt, false, 'elle bouge : elle lit'); b.touche('ArrowRight'); assert.equal(lit(), null, 'une flèche : la croix lit'); b.attendre(1000); assert.equal(lit(), null);
 });
 
 // ---------------------------------------------------------------- ce qui se voit
