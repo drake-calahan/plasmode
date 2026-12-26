@@ -1,0 +1,69 @@
+// La troisième réunion de T2b (décisions 199 b et 205 c et d du cahier du J3, § 0.87) : l'Appel va droit (T2b-1c) et un bras se rétracte (T2b-1b), dans la même partie. Deux heurts de sens :
+// - le bras qui sert un Appel n'est plus toujours le plus près de l'épingle : la règle lui garde son bras tant que l'autre ne l'est pas deux fois plus. « Ce bras ne mène à rien » se jugeait
+//   au plus près : l'écran l'aurait dit du bras qui sert, et [Rétracter] l'aurait pris ;
+// - un bras qui se rétracte ne pousse plus : un Appel dont le passage en partait attendait qu'il soit fondu. Il part maintenant d'une cellule qui reste.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1c.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { composerCorps } from '../src/logique/coeur.js';
+import { soumettre } from '../src/logique/monde.js';
+import * as INTENTION from '../src/logique/intention.js';
+import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
+import { tailleTrame, PS_TETE_X, PS_TETE_Y } from '../src/logique/trame-format.js';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { brancheMorte } from '../src/interface/branche.js';
+import { petiteScene, poser, coeurEn } from './aides/s1.mjs';
+import { segment } from './aides/eveil-trame.mjs';
+
+const L = 90, H = 70, i = ([x, y]) => y * L + x;
+/** Un corps sans flocon, son cœur sur sa première cellule, dans un lieu où l'Appel va droit (sauf `droit` 0) ; aucune cellule ne pousse d'elle-même. */
+function scene(corps, { droit = 1, murs = [] } = {}) {
+  const s = petiteScene({ L, H, murs }), { monde: m, org } = s;
+  m.etatJ2.lieu = { ...m.etatJ2.lieu, pousseChoisie: 1, ...(droit ? { appelDroit: 1 } : {}) };
+  poser(m, org, corps); coeurEn(m, org, ...corps[0]); composerCorps(m); org.revele.fill(1);
+  INTENTION.installerService(m, { service: 'relatif', usure: 300 });
+  s.appeler = (x, y) => { INTENTION.appelerEpingle(m, org, x, y, INTENTION.TYPE_ETENDUE); return org.etat.intentions.at(-1); };
+  s.seconde = () => { composerCorps(m); m.tic += 10; INTENTION.verifierIntentions(m); };
+  s.commander = c => { const e0 = m.evenements.length; soumettre(m, { org: 1, ...c }); m.etapes.find(e => e.nom === 'commandes').fonction(m); return m.evenements.slice(e0).map(e => [e.type, e.code]); };
+  const tampon = new ArrayBuffer(tailleTrame(L, H)), E = creerEcrivain(m, [tampon]), l = creerLecteur();
+  s.vue = () => { ecrireTrame(E, 0); return l.lire(tampon); };
+  s.rendues = () => { const r = []; for (let c = 0; c < m.N; c++) if (m.rendue[c] !== 0) r.push(c); return r; };
+  return s;
+}
+// un tronc vers l'est ; un bras au nord, en x = 30 ; un autre au sud, en x = 50
+const TRONC = segment(10, 34, 60, 34), NORD = segment(30, 20, 30, 33), SUD = segment(50, 35, 50, 48);
+
+test('réunion : le bras qui sert un Appel ne se rétracte pas, même si un autre est devenu plus proche de l\'épingle — la règle le refuse, l\'écran ne dit pas qu\'il ne mène à rien ; l\'Appel levé, si', () => {
+  const s = scene([...TRONC, ...NORD]), { monde: m, org } = s, e = s.appeler(30, 8);
+  assert.equal(e.tete, i([30, 20])); assert.deepEqual(s.commander({ type: 'rendre', x: 30, y: 24 }), [['refus', 18]], 'il sert, il est aussi le plus proche');
+  // un autre bras passe à neuf cases de l'épingle, à côté du passage : une case y coûte deux fois plus, le bras du passage reste celui de l'Appel
+  poser(m, org, [...segment(40, 10, 40, 33), [39, 9]]); s.seconde();
+  assert.equal(e.tete, i([30, 20]), 'la règle lui garde son bras'); const v = s.vue(); assert.deepEqual([v.passages[PS_TETE_X], v.passages[PS_TETE_Y]], [30, 20]);
+  for (const [x, y] of [[30, 20], [30, 24], [30, 31]]) {
+    assert.equal(brancheMorte(v, x, y), null, `l'écran, (${x}, ${y})`); assert.deepEqual(s.commander({ type: 'rendre', x, y }), [['refus', 18]], `la règle, (${x}, ${y})`);
+  }
+  assert.deepEqual(s.rendues(), []);
+  INTENTION.leverEpingle(m, org, e.n); s.seconde(); const mort = brancheMorte(s.vue(), 30, 24); assert.ok(mort.length >= 12, `${mort?.length}`);
+  assert.deepEqual(s.commander({ type: 'rendre', x: 30, y: 24 }), [['retracte', undefined]]); assert.deepEqual(s.rendues(), [...mort].sort((a, b) => a - b), 'l\'écran et la règle, la même branche');
+});
+
+test('réunion : un Appel ne part pas d\'un bras qui se rétracte — son passage part de la cellule qui reste la plus proche, et c\'est elle qui le sert', () => {
+  const s = scene([...TRONC, ...NORD, ...SUD]), m = s.monde; assert.deepEqual(s.commander({ type: 'rendre', x: 30, y: 24 }), [['retracte', undefined]]);
+  const rendues = new Set(s.rendues()); assert.ok(rendues.has(i([30, 20])) && rendues.size >= 12);
+  const e = s.appeler(30, 8), depart = i(e.passage.slice(0, 2));
+  assert.ok(!rendues.has(depart) && m.proprio[depart] === 1, `le passage part de (${e.passage.slice(0, 2)})`); assert.ok(!rendues.has(e.tete) && m.proprio[e.tete] === 1, `servi depuis ${e.tete % L}, ${Math.floor(e.tete / L)}`);
+  // sans bras qui se rétracte, il en serait parti : la même épingle, posée avant
+  assert.equal(scene([...TRONC, ...NORD, ...SUD]).appeler(30, 8).tete, i([30, 20]));
+});
+
+test('réunion : le bras d\'un Appel posé se rétracte — en une seconde, le passage se refait d\'une cellule qui reste ; il attendait qu\'il soit fondu', () => {
+  const s = scene([...TRONC, ...NORD, ...SUD]), m = s.monde, e = s.appeler(30, 8), avant = [...e.passage]; assert.equal(e.tete, i([30, 20]));
+  // (une structure se rétracte avec tout ce qui est en aval, épingle ou non : [Rétracter] de sa feuille)
+  for (const [x, y] of NORD) m.rendue[i([x, y])] = 1 + (33 - y); s.seconde();
+  assert.notDeepEqual(e.passage, avant); assert.equal(m.rendue[i(e.passage.slice(0, 2))], 0, `il part de (${e.passage.slice(0, 2)})`); assert.equal(m.rendue[e.tete], 0);
+});
+
+test('réunion : dans un lieu où l\'Appel ne va pas droit, rien ne change — Le dédale et Carmin gardent leur règle (205 e)', () => {
+  const s = scene([...TRONC, ...NORD, ...SUD], { droit: 0 }), t = scene([...TRONC, ...NORD, ...SUD], { droit: 0 }); for (const [x, y] of NORD) t.monde.rendue[i([x, y])] = 1;
+  s.appeler(30, 8); t.appeler(30, 8); assert.deepEqual(t.org.attrait, s.org.attrait);
+});
