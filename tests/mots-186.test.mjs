@@ -47,9 +47,9 @@ test('186 (d) : un Appel, une Route, une Morsure s\'éteignent ; un bras s\'use'
 
 test('186-4 : dans tout ce que le jeu écrit, aucun « s\'use » ni « s\'est épuisé » n\'est dit d\'un Appel, d\'une Route ou d\'une Morsure', () => {
   // toutes les phrases que ces deux fonctions et le carnet composent
-  const E = F.TYPES_EPINGLE, TYPES = [E.etendue, E.gisement, E.route, E.relier, E.tenir, F.TYPE_MORSURE], CAUSES = ['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre'], dits = [];
+  const E = F.TYPES_EPINGLE, TYPES = [E.etendue, E.gisement, E.route, E.relier, E.tenir, F.TYPE_MORSURE], CAUSES = ['coupe', 'plaie', 'rivale', 'mur', 'usure', 'dabord', 'sucre'], dits = [];   // (190 b : `dabord`, septième cause ; forme d'avant : six)
   for (const cause of [null, ...CAUSES]) for (const route of [false, true]) for (const reste of [false, true]) {
-    const a = cause === null ? null : { cause, fin: 420, org: 2, reste, route }, mot = a === null ? null : T.motArret(a, 300, F.SOUCHE_AZUR);
+    const a = cause === null ? null : { cause, fin: 420, org: 2, rang: 2, reste, route }, mot = a === null ? null : T.motArret(a, 300, F.SOUCHE_AZUR);
     for (const type of TYPES) for (const use of [6, 120]) for (const garde of [null, 'd\'abord', '3 cellules sur 8']) dits.push(T.suse(use, type, mot), ...T.etiquettesArret({ rang: 1, garde, mot, use, type }));
     dits.push(T.ligneUsure(3, 0, a, F.SOUCHE_AZUR), T.ligneUsure(0, 0, a), ...(a === null ? [] : [T.phraseArret(a, 300, F.SOUCHE_AZUR), T.ligneArret(a, 300, 3, 0, F.SOUCHE_AZUR)]));
   }

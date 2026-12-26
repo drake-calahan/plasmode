@@ -17,9 +17,9 @@ const AZUR = 2, W = 104, net = t => t.replaceAll('\u00a0', ' ');
 const TETE = [66, 52], APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue };
 const CORPS = [...goutte(52, 52), ...segment(55, 52, ...TETE)];   // un bras droit vers l'est ; sa tête en (66, 52), l'Appel en (80, 52)
 const BARRE = segment(67, 48, 67, 56).map(([x, y]) => [x, y, AZUR]);
-const ordre = (sans = 60) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = 2; l[1] = 0; l[2] = 1; l[3] = 0; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = 240; return l; };
+const ordre = (sans = 100) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = 2; l[1] = 0; l[2] = 1; l[3] = 0; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = 1; l[16] = 240; return l; };
 /** Une trame au tic `tic` ; `plaies` : [x, y, rayon, tic où elle se ferme] ; `visent` : les pointes qui visent une plaie (PL_PLAIE). */
-function lire(tic, { corps = CORPS, etrangers = [], plaies = [], visent = [], sans = 60, epingles = [APPEL] } = {}) {
+function lire(tic, { corps = CORPS, etrangers = [], plaies = [], visent = [], sans = 100, epingles = [APPEL] } = {}) {
   const v = F.creerLecteur().lire(trameEveil({ corps, etrangers, epingles, jetons: { libres: 1 }, tic, s1: { ordres: epingles.map(() => ordre(sans)) },
     j2: { ...codeAzur(corps.length, etrangers.length), mercisCicatrices: [...Array.from({ length: 4 }, () => [F.VIDE, 0, 0, 0]), ...plaies] } }));
   v.revele.forEach((_, i) => { if (v.proprio[i] !== 255) v.revele[i] = 1; });
@@ -36,6 +36,8 @@ function mots(etats, fin, r = creerRessenti()) {
   }
   return L;
 }
+// (Refondu à la décision 190 (a), § 0.72 : « il attend du sucre » attend dix secondes. Forme d'avant : `ordre(sans = 60)`, et le mot dès la première trame ; ce bras est ici
+// arrêté depuis dix secondes, tous les tics attendus sont ceux de 187 (a).)
 const RIVALE = { etrangers: BARRE }, SUCRE = {}, COUPE = { corps: [...goutte(52, 52), ...segment(55, 52, 60, 52), ...segment(63, 52, ...TETE)] };
 const plaie = fin => ({ plaies: [[...TETE, 3, fin]], visent: [TETE] });
 const BARRE_DIT = 'Azur lui barre le passage', COUPE_DIT = 'ce bras est coupé de ton cœur', PLAIE_DIT = 'une plaie l\'arrête encore', SUCRE_DIT = 'il attend du sucre', USE_DIT = 'ce bras s\'use contre Azur';
@@ -46,8 +48,9 @@ test('187 (a) : la cause vraie d\'un autre remède prend la place après une dem
   // trancher 91, 6:58 : le bras barré est coupé ; il fallait recoudre, l'écran disait encore de mordre pendant quatre secondes
   assert.deepEqual(mots([[300, RIVALE], [400, COUPE]], 420), [[300, BARRE_DIT], [405, COUPE_DIT]]);
   // vivres 95, 7:55 : recousu un tic après que « coupé » s'est écrit ; le mot ne dure que les deux secondes qu'il faut pour le lire
-  assert.deepEqual(mots([[300, COUPE], [301, SUCRE]], 340), [[300, COUPE_DIT], [320, SUCRE_DIT]]);
-  assert.deepEqual(mots([[300, COUPE], [318, SUCRE]], 340), [[300, COUPE_DIT], [323, SUCRE_DIT]]);
+  // (190 a : recousu, son bout relié vient d'avancer, il n'attend rien encore ; forme d'avant : `SUCRE_DIT` aux mêmes tics, 320 et 323)
+  assert.deepEqual(mots([[300, COUPE], [301, SUCRE]], 340), [[300, COUPE_DIT], [320, null]]);
+  assert.deepEqual(mots([[300, COUPE], [318, SUCRE]], 340), [[300, COUPE_DIT], [323, null]]);
   // nourrir, attendre, mordre, recoudre, nourrir (un mur, lui, ne vient ni ne part : ses distances se lisent une fois)
   assert.deepEqual(mots([[300, SUCRE], [330, plaie(700)], [360, RIVALE], [390, COUPE], [420, SUCRE]], 435), [[300, SUCRE_DIT], [335, PLAIE_DIT], [365, BARRE_DIT], [395, COUPE_DIT], [425, SUCRE_DIT]]);
 });
@@ -97,8 +100,9 @@ test('187 (b), M2 : un bout détaché aussi loin de l\'Appel que la tête ne cou
   assert.deepEqual(mots([[300, { corps: [...CORPS, [80, 65], [80, 66]] }]], 300), [[300, COUPE_DIT]]);
 });
 
+// (190 a, forme d'avant : les deux au tic 300, juste après la mort ; ce qui n'est pas de l'usure ne dit « sucre » que dix secondes après le dernier progrès, au tic 399)
 test('187 (b), M4 : une cellule morte au contact à deux pas derrière la tête est l\'usure de ce bras ; à trois pas, non', () => {
-  const morte = x => mots([[299, { corps: [...CORPS, [x, 53]], etrangers: [[x, 54, AZUR]], sans: 0 }], [300, { etrangers: [[x, 54, AZUR]] }]], 300).at(-1)[1];
+  const morte = x => mots([[299, { corps: [...CORPS, [x, 53]], etrangers: [[x, 54, AZUR]], sans: 0 }], [300, { etrangers: [[x, 54, AZUR]] }]], 399).at(-1)[1];
   assert.equal(morte(65), USE_DIT); assert.equal(morte(63), SUCRE_DIT);
 });
 

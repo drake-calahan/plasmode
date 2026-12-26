@@ -395,8 +395,11 @@ test('fumée : tools/sondes/mot-coeur-183.mjs (décision 183 d) — graine 22, d
 });
 
 test('fumée : tools/sondes/arret-183.mjs (décision 183) juge un Appel arrêté, par la règle et à vol d\'oiseau, et ce que l\'écran en dit au même tic', async () => {
-  const { CAUSES, jugerPartie, journalDePlan } = await import('../tools/sondes/arret-183.mjs');
-  assert.deepEqual(CAUSES, ['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre']);
+  const { CAUSES, jugerPartie, journalDePlan, trancheFermee } = await import('../tools/sondes/arret-183.mjs');
+  // (refondu, décision 190 b : « l'épingle 2 passe d'abord », septième cause ; forme d'avant : `['coupe', 'plaie', 'rivale', 'mur', 'usure', 'sucre']`)
+  assert.deepEqual(CAUSES, ['coupe', 'plaie', 'rivale', 'mur', 'usure', 'dabord', 'sucre']);
+  // (190 a) une tranche dont la cause est « sucre » se compte sur vingt secondes, les autres sur dix ; forme d'avant : dix pour toutes
+  assert.deepEqual([[99, 'plaie'], [100, 'plaie'], [100, 'sucre'], [199, 'sucre'], [200, 'sucre'], [101, 'dabord']].map(a => trancheFermee(...a)), [false, true, false, false, true, true]);
   // graine 13 du quatrième joueur neuf, de 0:00 à 4:20 : son Appel de 3:12, arrêté par une plaie
   // (refondu, décision 186 i : Azur y rend ses ordres du jour ; forme d'avant : `jugerPartie(13, neuf, 2600)`, Azur décidant encore)
   const d = JSON.parse(readFileSync(`${racine}tests/donnees/neuf-d-contact-13.json`, 'utf8')), neuf = d.ordres.map(([tic, commande]) => ({ tic, commande })), R = jugerPartie(13, neuf, 2600, d.azur);

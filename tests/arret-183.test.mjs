@@ -21,6 +21,9 @@ const TETE = [66, 52], APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES
 const CORPS = [...goutte(52, 52), ...segment(55, 52, ...TETE)];   // un bras droit vers l'est ; sa tête en (66, 52), l'Appel en (80, 52)
 const BARRE = segment(67, 48, 67, 56).map(([x, y]) => [x, y, AZUR]);   // les trois cellules plus proches de l'Appel que la tête sont à Azur
 const ordre = ({ o = 2, dabord = 0, servie = 1, tenues = 0, sans = 60, seuil = 1, reste = 240 } = {}) => { const l = new Array(F.OR_LARGEUR).fill(-1); l[0] = o; l[1] = dabord; l[2] = servie; l[3] = tenues; l[4] = sans; l[5] = 0; l[6] = 0; l[15] = seuil; l[16] = reste; return l; };
+// (Refondu à la décision 190 (a), § 0.72 : « il attend du sucre » se dit après dix secondes, et non cinq. Forme d'avant : le mot s'écrivait dès `sans: 60`, comme les cinq
+// autres causes. Les essais qui l'attendent donnent dix secondes au bras ; les autres causes gardent `sans: 60`. La septième, « l'épingle 2 passe d'abord » : neuf-190.)
+const DIX = { ordres: [ordre({ sans: 100 })] };
 const PLAIE = (x, y, fin, rayon = 3) => [...Array.from({ length: 4 }, () => [F.VIDE, 0, 0, 0]), [x, y, rayon, fin]];
 /**
  * Une trame : `murs`, `gris` et `visent` ([x, y]) écrits après coup. (Décision 185) `visent` : les pointes qui visent une cellule dans une plaie (PL_PLAIE, champ 53),
@@ -54,10 +57,10 @@ const CAUSES = {
   rivale: [[{ etrangers: BARRE }], 'Azur lui barre le passage', 'Mords-la ou coupe-la ici.'],
   mur: [[{ murs: ENCLOS }], 'Un mur l\'arrête', 'Appelle au coin du mur, puis derrière.'],
   usure: [[{ corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]], tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: [[68, 53, AZUR]] }], 'Ce bras s\'use contre Azur', 'Mords-la, ou rappelle ton bras.'],
-  sucre: [[{}], 'Il attend du sucre', 'Peu de sucre arrive au bout de ce bras. Garde moins d\'Appels à la fois, ou prends un flocon plus près.'],
+  sucre: [[DIX], 'Il attend du sucre', 'Peu de sucre arrive au bout de ce bras. Garde moins d\'Appels à la fois, ou prends un flocon plus près.'],
 };
 
-test('183 (a) : après cinq secondes sans avancer, l\'Appel dit laquelle des six causes l\'arrête, à la pointe, aux deux tailles ; sa feuille dit quoi faire', () => {
+test('183 (a), 190 (a) : après cinq secondes sans avancer, dix pour le sucre, l\'Appel dit laquelle des six causes l\'arrête, à la pointe, aux deux tailles ; sa feuille dit quoi faire', () => {
   for (const [nom, [trames, mot, remede]] of Object.entries(CAUSES)) for (const taille of [LARGE, TELEPHONE]) {
     const { r, v } = suite(...trames);
     assert.deepEqual(mots(r, v, taille), [[mot, false]], `${nom}, ${taille.join(' × ')}`);
@@ -76,7 +79,8 @@ test('183 (a) : la page donne au panneau ce que le ressenti a lu ; sans rien qui
 // « Ton Appel s'éteint dans 0:12 : … », « S'use dans 0:12 : … », « vers l'est », « vers le bas »)
 test('183 (a) : pas avant cinq secondes, ni une fois arrivé sur l\'Appel ; Tenir, Relier et la Morsure gardent leurs mots', () => {
   assert.deepEqual(dit({ etrangers: BARRE, ordres: [ordre({ sans: 49 })] }), []); assert.deepEqual(dit({ etrangers: BARRE, ordres: [ordre({ sans: 50 })] }), [['Azur lui barre le passage', false]]);
-  assert.deepEqual(dit({ corps: [...CORPS, ...segment(67, 52, 80, 52)] }), [], 'arrivé');
+  assert.deepEqual(dit({ ordres: [ordre({ sans: 99 })] }), []); assert.deepEqual(dit(DIX), [['Il attend du sucre', false]]);
+  assert.deepEqual(dit({ corps: [...CORPS, ...segment(67, 52, 80, 52)], ...DIX }), [], 'arrivé');
   const seule = (type, o) => dit({ etrangers: BARRE, epingles: [{ ...APPEL, type }], ordres: [ordre({ o, sans: 200, reste: 120 })] });
   assert.deepEqual(seule(F.TYPE_MORSURE, 5), [['Ta Morsure s\'éteint dans 0:12 : elle ne prend rien', true]]);
   assert.deepEqual(seule(F.TYPES_EPINGLE.relier, 7), [['Ton Appel s\'éteint dans 0:12 : il n\'avance plus', true]]);
@@ -102,11 +106,11 @@ test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bra
   const DEUX = [[67, 51, AZUR], [67, 53, AZUR]];
   assert.equal(seul({ plaies, visent, etrangers: DEUX }), CAUSES.plaie[1]); assert.equal(seul({ plaies, etrangers: BARRE }), CAUSES.rivale[1], 'la plaie sous son corps n\'arrête rien');
   // (décision 185) une pointe ne vise qu'une cellule : dans la plaie, rien ne pousse, même si ses voisines sont libres ; un cercle qui la couvre sans qu'elle bute ne dit rien
-  assert.equal(seul({ plaies: PLAIE(67, 52, 420, 1), visent }), CAUSES.plaie[1]); assert.equal(seul({ plaies }), CAUSES.sucre[1]);
+  assert.equal(seul({ plaies: PLAIE(67, 52, 420, 1), visent }), CAUSES.plaie[1]); assert.equal(seul({ plaies, ...DIX }), CAUSES.sucre[1]);
   // une pointe qui bute loin de la tête de ce bras n'est pas ce qui l'arrête
-  assert.equal(seul({ plaies, visent: [[52, 49]] }), CAUSES.sucre[1]);
+  assert.equal(seul({ plaies, visent: [[52, 49]], ...DIX }), CAUSES.sucre[1]);
   // une cellule libre et sans plaie : ni la plaie ni la rivale ne l'arrêtent ; un coin tenu par Azur, lui, ferme le pas en diagonale
-  assert.equal(seul({ etrangers: DEUX }), CAUSES.sucre[1]); assert.equal(seul({ plaies: PLAIE(67, 56, 420) }), CAUSES.sucre[1]);
+  assert.equal(seul({ etrangers: DEUX, ...DIX }), CAUSES.sucre[1]); assert.equal(seul({ plaies: PLAIE(67, 56, 420), ...DIX }), CAUSES.sucre[1]);
   assert.equal(seul({ etrangers: [[67, 52, AZUR]] }), CAUSES.rivale[1]);
   const morte = { corps: [...CORPS, [67, 52]], etrangers: BARRE.filter(c => c[1] !== 52), tic: 299, ordres: [ordre({ sans: 0 })] };
   { const { r, v } = suite(morte, { etrangers: BARRE }); assert.equal(premier(r, v), CAUSES.rivale[1], 'elle a pris la place : elle barre'); }
@@ -120,10 +124,11 @@ test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le r
   assert.equal(mourir([[68, 51]])[0], 'Ce bras s\'use contre Azur');
   assert.deepEqual(mourir([[68, 51], [68, 53]]), ['Ce bras s\'use contre un reste d\'Azur', 'Ce bras s\'use contre un reste d\'Azur. Mords-le, ou rappelle ton bras.']);
   // une cellule morte loin de toute rivale ne s'est pas usée contre elle ; ni une morte il y a plus de dix secondes
-  { const { r, v } = suite({ corps: [...CORPS, [67, 52]], tic: 299, ordres: [ordre({ sans: 0 })] }, {}); assert.equal(premier(r, v), CAUSES.sucre[1]); }
+  // (190 a : le sucre se lit dix secondes après son dernier progrès, au tic 399, où une cellule morte à 300 compte encore ; forme d'avant : dès 300)
+  { const { r, v } = suite({ corps: [...CORPS, [67, 52]], tic: 299, ordres: [ordre({ sans: 0 })] }, {}, { tic: 399 }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
   // ni une cellule morte au contact, mais de l'autre côté du corps, loin de la tête de ce bras. (Sabotage F14) Avant sa mort, l'Appel avance encore (`sans` : 0) :
   // la forme d'avant le disait déjà arrêté, et « il attend du sucre », tenu un pouls, cachait le mot d'après
-  { const OUEST = [[46, 52, AZUR]], { r, v } = suite({ corps: [...CORPS, [47, 52]], etrangers: OUEST, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: OUEST }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
+  { const OUEST = [[46, 52, AZUR]], { r, v } = suite({ corps: [...CORPS, [47, 52]], etrangers: OUEST, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: OUEST }, { etrangers: OUEST, tic: 399 }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
   { const { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, tic: 199, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 200, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 301 }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
 });
 
@@ -131,7 +136,7 @@ test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le r
 // au moins, puis suit » ; barré au tic 300, libre dès 301, le mot tenait jusqu'à 359 ; barré de nouveau dès 361, il revenait à 420 ; le bras qui avance à 430, il
 // partait à 480. Le pouls reste entre deux causes du même remède : tests/arret-187.test.mjs.)
 test('183 (a), 187 (a) : la cause tient deux secondes au moins, puis suit ; une plaie qui se ferme dans moins d\'un pouls ne s\'annonce plus', () => {
-  const r = creerRessenti(), a = (tic, o) => { const v = lire({ tic, ...o }); r.trame(v); return premier(r, v); };
+  const r = creerRessenti(), a = (tic, o) => { const v = lire({ tic, ...DIX, ...o }); r.trame(v); return premier(r, v); };   // (190 a : dix secondes sans avancer ; forme d'avant : six)
   assert.equal(a(300, { etrangers: BARRE }), 'Azur lui barre le passage');
   for (const tic of [301, 310, 319]) assert.equal(a(tic, {}), 'Azur lui barre le passage', `tic ${tic} : elle tient`);
   assert.equal(a(320, {}), 'Il attend du sucre'); assert.equal(a(330, { etrangers: BARRE }), 'Il attend du sucre'); assert.equal(a(339, { etrangers: BARRE }), 'Il attend du sucre');
@@ -150,7 +155,7 @@ test('183 (a), 187 (a) : la cause tient deux secondes au moins, puis suit ; une 
 
 test('183 (a) : une plaie qui se ferme emporte son mot au tic même, jamais « encore 0:00 »', () => {
   const r = creerRessenti(), L = [];
-  for (let tic = 300; tic <= 460; tic++) { const v = lire({ tic, plaies: PLAIE(...TETE, 420), visent: tic < 420 ? [TETE] : [] }); r.trame(v); L.push([tic, premier(r, v)]); }
+  for (let tic = 300; tic <= 460; tic++) { const v = lire({ tic, plaies: PLAIE(...TETE, 420), visent: tic < 420 ? [TETE] : [], ...DIX }); r.trame(v); L.push([tic, premier(r, v)]); }
   assert.deepEqual(L.filter(([, t]) => /0:00|-/.test(t)), []);
   assert.deepEqual([300, 410, 411, 419, 420].map(t => L.find(l => l[0] === t)[1]), ['Une plaie l\'arrête encore 0:12', 'Une plaie l\'arrête encore 0:01', 'Une plaie l\'arrête encore', 'Une plaie l\'arrête encore', 'Il attend du sucre']);
 });
@@ -167,12 +172,14 @@ test('183-1 : deux causes se relaient au contact — la plus fréquente des huit
 
 test('183 (a) : sous une Poussée, ou quand une autre épingle passe d\'abord, le compteur de la règle attend (OR_SANS_PROGRES) ; le bras n\'avance pas pour autant, et sa cause se dit', () => {
   const r = creerRessenti(), a = (tic, o = {}) => { const v = lire({ tic, ordres: [ordre({ sans: 0 })], ...o }); r.trame(v); return premier(r, v); };
-  assert.deepEqual([300, 320, 349, 350].map(t => a(t)), [null, null, null, 'Il attend du sucre']);
+  // (190 a, forme d'avant : `[300, 320, 349, 350]`, le sucre à 350 ; il attend dix secondes, les autres causes cinq)
+  assert.deepEqual([300, 320, 350, 399, 400].map(t => a(t)), [null, null, null, null, 'Il attend du sucre']);
+  { const s = creerRessenti(), b = tic => { const v = lire({ tic, etrangers: BARRE, ordres: [ordre({ sans: 0 })] }); s.trame(v); return premier(s, v); }; assert.deepEqual([300, 320, 349, 350].map(b), [null, null, null, 'Azur lui barre le passage']); }
   // une cellule de plus, sur le chemin ou tenue sur le flocon, est un progrès
-  // (187 a : le mot s'efface une demi-seconde après, au tic 415 ; forme d'avant : au tic même, son pouls passé)
-  assert.equal(a(410, { corps: [...CORPS, [67, 52]] }), 'Il attend du sucre'); assert.equal(a(415, { corps: [...CORPS, [67, 52]] }), null); assert.equal(a(459, { corps: [...CORPS, [67, 52]] }), null);
-  assert.equal(a(460, { corps: [...CORPS, [67, 52]], ordres: [ordre({ sans: 0, tenues: 1 })] }), null); assert.equal(a(509, { ordres: [ordre({ sans: 0, tenues: 1 })] }), null);
-  assert.equal(a(510, { ordres: [ordre({ sans: 0, tenues: 1 })] }), 'Il attend du sucre', 'il a reculé : ce n\'est pas un progrès');
+  // (187 a : le mot s'efface une demi-seconde après, et deux secondes après s'être écrit, au tic 420 ; formes d'avant : au tic même, son pouls passé ; à 415, écrit à 350)
+  assert.equal(a(410, { corps: [...CORPS, [67, 52]] }), 'Il attend du sucre'); assert.equal(a(419, { corps: [...CORPS, [67, 52]] }), 'Il attend du sucre'); assert.equal(a(420, { corps: [...CORPS, [67, 52]] }), null); assert.equal(a(459, { corps: [...CORPS, [67, 52]] }), null);
+  assert.equal(a(460, { corps: [...CORPS, [67, 52]], ordres: [ordre({ sans: 0, tenues: 1 })] }), null); assert.equal(a(559, { ordres: [ordre({ sans: 0, tenues: 1 })] }), null);
+  assert.equal(a(560, { ordres: [ordre({ sans: 0, tenues: 1 })] }), 'Il attend du sucre', 'il a reculé : ce n\'est pas un progrès');
 });
 
 test('183-3 : jamais plus d\'une étiquette par épingle — le rang, « d\'abord » et les cellules tenues entrent dans celle de la cause ; pendant une question, sans le rang', () => {
@@ -191,10 +198,10 @@ test('183-3 : jamais plus d\'une étiquette par épingle — le rang, « d\'abor
 test('183 (a) : le carnet dit la cause une fois par Appel, avec son côté ; un autre Appel a la sienne', () => {
   const r = creerRessenti(), L = [];
   // (187 a : une seconde cause ne s'écrit qu'au bout d'une demi-seconde, d'où les tics 405 et 475 ; forme d'avant : 400 et 470 seuls)
-  for (const [tic, o] of [[300, { etrangers: BARRE }], [301, { etrangers: BARRE }], [400, {}], [405, {}], [470, { etrangers: BARRE }], [475, { etrangers: BARRE }], [600, { epingles: [{ numero: 5, x: 52, y: 80, t0: 160, type: 2 }] }]]) { r.trame(lire({ tic, ...o })); for (const a of r.annonces()) if (a.cle === 'arret') L.push([tic, net(a.texte)]); }
+  for (const [tic, o] of [[300, { etrangers: BARRE }], [301, { etrangers: BARRE }], [400, {}], [405, {}], [470, { etrangers: BARRE }], [475, { etrangers: BARRE }], [600, { epingles: [{ numero: 5, x: 52, y: 80, t0: 160, type: 2 }], ...DIX }]]) { r.trame(lire({ tic, ...o })); for (const a of r.annonces()) if (a.cle === 'arret') L.push([tic, net(a.texte)]); }
   assert.deepEqual(L, [[300, 'Ton Appel vers la droite n\'avance plus : Azur lui barre le passage.'], [600, 'Ton Appel vers le bas n\'avance plus : il attend du sucre.']]);
   for (const [, t] of L) conforme(t);
-  const route = creerRessenti(); route.trame(lire({ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4 })] })); assert.equal(net(route.annonces().find(a => a.cle === 'arret').texte), 'Ta Route vers la droite n\'avance plus : elle attend du sucre.');
+  const route = creerRessenti(); route.trame(lire({ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4, sans: 100 })] })); assert.equal(net(route.annonces().find(a => a.cle === 'arret').texte), 'Ta Route vers la droite n\'avance plus : elle attend du sucre.');
 });
 
 // ---------------------------------------------------------------- de vraies parties, contre le monde

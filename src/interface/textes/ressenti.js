@@ -234,9 +234,10 @@ export const serviceTenues = (k, n) => `${k} cellule${k > 1 ? 's' : ''} sur ${n}
 export const serviceNumero = (rang, texte) => (texte === null ? String(rang) : `${rang} · ${texte}`);
 /**
  * (Décision 183) Ce qui arrête un Appel (`arret` : arret.js), en une proposition ; `tic` : l'instant, pour le temps d'une plaie. Le pronom est celui de l'Appel, « il »,
- * ou de la Route, « elle ». (184 c) Des cellules mortes surtout contre des grises : « un reste d'Azur ».
+ * ou de la Route, « elle ». (184 c) Des cellules mortes surtout contre des grises : « un reste d'Azur ». (190 b) `rang` : le numéro, celui des feuilles, de l'épingle
+ * qui passe d'abord.
  */
-export function motArret({ cause, fin = 0, org = 0, reste = false, route = false }, tic = 0, souche = org) {
+export function motArret({ cause, fin = 0, org = 0, rang = 0, reste = false, route = false }, tic = 0, souche = org) {
   const nom = souche > 0 ? nomSouche(souche) : 'une rivale';
   switch (cause) {
     case 'coupe': return 'ce bras est coupé de ton cœur';
@@ -244,11 +245,12 @@ export function motArret({ cause, fin = 0, org = 0, reste = false, route = false
     case 'rivale': return `${nom} lui barre le passage`;
     case 'mur': return 'un mur l\'arrête';
     case 'usure': return `ce bras s'use contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
+    case 'dabord': return `l'épingle ${rang} passe d'abord`;
     default: return `${route ? 'elle' : 'il'} attend du sucre`;
   }
 }
 /** (Décision 186 e) La même, une fois l'Appel éteint : ce qui l'arrêtait. */
-export function motArretPasse({ cause, org = 0, reste = false, route = false }, souche = org) {
+export function motArretPasse({ cause, org = 0, rang = 0, reste = false, route = false }, souche = org) {
   const nom = souche > 0 ? nomSouche(souche) : 'une rivale';
   switch (cause) {
     case 'coupe': return 'ce bras était coupé de ton cœur';
@@ -256,6 +258,7 @@ export function motArretPasse({ cause, org = 0, reste = false, route = false }, 
     case 'rivale': return `${nom} lui barrait le passage`;
     case 'mur': return 'un mur l\'arrêtait';
     case 'usure': return `ce bras s'usait contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
+    case 'dabord': return `l'épingle ${rang} passait d'abord`;
     default: return `${route ? 'elle' : 'il'} attendait du sucre`;
   }
 }
@@ -266,6 +269,7 @@ const REMEDES_ARRET = Object.freeze({
   rivale: 'Mords-la ou coupe-la ici.',
   mur: 'Appelle au coin du mur, puis derrière.',
   usure: 'Mords-la, ou rappelle ton bras.',
+  dabord: 'Retire-lui [D\'abord], ou attends qu\'elle arrive.',
   sucre: 'Peu de sucre arrive au bout de ce bras. Garde moins d\'Appels à la fois, ou prends un flocon plus près.',
 });
 const majuscule = t => t[0].toUpperCase() + t.slice(1);

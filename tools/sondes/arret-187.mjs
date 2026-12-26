@@ -11,17 +11,18 @@
 //   `affiches`, les tics où le mot est d'un autre remède ; (3) `courts`, les mots écrits moins de deux secondes quand leur épingle vit ; (4) `temps`, à plus d'une
 //   seconde de celui de la règle, sur les tics où une plaie arrête vraiment le bras et se dit.
 // 187-3 : `tranches`, dix secondes sans que le bras approche (183-1) : la cause la plus fréquente, le mot le plus fréquent, et le même en comptant le silence ; `mots`.
+//   (Décision 190 a : une tranche dont la cause est « sucre » dure vingt secondes, et ses dix premières peuvent se taire ; 190 b : septième cause, `dabord`.)
 // À part : `reprise`, les tics où un mot reste alors que le bras vient d'avancer (moins de cinq secondes) ou qu'il est arrivé.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const REMEDE = Object.freeze({ coupe: 'recoudre', plaie: 'attendre', rivale: 'mordre', usure: 'mordre', mur: 'contourner', sucre: 'nourrir' });
+export const REMEDE = Object.freeze({ coupe: 'recoudre', plaie: 'attendre', rivale: 'mordre', usure: 'mordre', mur: 'contourner', dabord: 'servir', sucre: 'nourrir' });
 const LOIN = 1e9, rivale = o => o > 1 && o < 5;
 const haut = (o, sinon) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] ?? sinon;
 
 /**
  * La vérité du monde `m` : `suivre()`, après chaque tic, rend une Map numéro → null (l'épingle vit, mais n'est pas un Appel) ou { cause (la première vraie dans l'ordre
- * mur, coupe, plaie, rivale, usure, sucre), vrai (chacune à part), fin (les tics avant que se ferme la plaie que vise sa pointe), arrive, avance (un record à ce
+ * mur, coupe, plaie, rivale, usure, dabord, sucre), vrai (chacune à part), fin (les tics avant que se ferme la plaie que vise sa pointe), arrive, avance (un record à ce
  * tic), marche (un record il y a moins de cinq secondes) }.
  */
 export function creerVerite(m) {
@@ -48,7 +49,13 @@ export function creerVerite(m) {
     }
     return vu;
   }
-  function etat(D, vu) {
+  // (190 b) une autre épingle passe d'abord, et celle de rang r en a reçu moins depuis un pouls (les six cases de dix tics de la règle)
+  function derriere(o, r) {
+    const d = o.epingleDabord?.[0] ?? 0, I = o.etat.intentions; if (d === 0 || I[r].n === d) return false;
+    const s = I.map(() => 0); for (let c = 0; c < 42; c += 7) for (let k = 0; k < s.length; k++) s[k] += o.serviesEpingles[c + k + 1];
+    const p = I.findIndex(e => e.n === d); return p >= 0 && (s[r] === 0 || s[r] < s[p]);
+  }
+  function etat(D, vu, apres) {
     const o = m.organismes[1]; let d = LOIN, detache = LOIN, libres = 0, prises = 0, plaies = 0, vise = false, fin = 0;
     for (let k = 0; k < o.n; k++) { const i = o.liste[k]; if (vu[i]) d = Math.min(d, D[i]); else detache = Math.min(detache, D[i]); }
     for (let k = 0; k < o.n; k++) {
@@ -61,8 +68,8 @@ export function creerVerite(m) {
         else if (m.mur[j] || (diag && (m.mur[a] || m.mur[b])) || m.proprio[j] === 1) continue; else if (plaie(j)) plaies++; else libres++;
       }
     }
-    const mortes = morts.some(x => x[1] > m.tic - 100 && D[x[0]] <= d + 10), vrai = { mur: d >= LOIN, coupe: detache < d, plaie: vise || (plaies > 0 && libres === 0), rivale: libres === 0 && plaies === 0 && prises > 0, usure: mortes };
-    vrai.sucre = !vrai.coupe && !vise && libres > 0 && !mortes;
+    const mortes = morts.some(x => x[1] > m.tic - 100 && D[x[0]] <= d + 10), vrai = { mur: d >= LOIN, coupe: detache < d, plaie: vise || (plaies > 0 && libres === 0), rivale: libres === 0 && plaies === 0 && prises > 0, usure: mortes, dabord: apres };
+    vrai.sucre = !vrai.coupe && !vise && libres > 0 && !mortes && !apres;
     return { d, vrai, fin, cause: Object.keys(vrai).find(c => vrai[c]) ?? 'sucre' };
   }
   return { suivre() {
@@ -73,7 +80,7 @@ export function creerVerite(m) {
     org.etat.intentions.forEach((e, rang) => {
       S.set(e.n, null); if (e.type !== 1 && e.type !== 2) return;
       let q = B.get(e.n); if (q === undefined || q.x !== e.x || q.y !== e.y) B.set(e.n, q = { x: e.x, y: e.y, D: distances(e.y * L + e.x), record: LOIN, t: m.tic });
-      const s = etat(q.D, vu ??= relies()), avance = s.d < q.record; if (avance) { q.record = s.d; q.t = m.tic; }
+      const s = etat(q.D, vu ??= relies(), derriere(org, rang)), avance = s.d < q.record; if (avance) { q.record = s.d; q.t = m.tic; }
       S.set(e.n, { cause: s.cause, vrai: s.vrai, fin: s.fin, arrive: s.d === 0, avance, marche: s.d > 0 && m.tic - q.t < 50 && !(org.sansProgres[rang] >= 50) });
     });
     return S;
@@ -87,15 +94,17 @@ export function creerCompte() {
   return { bilan: R, noter(tic, S, arrets) {
     const A = new Map(arrets.map(a => [a.numero, a]));
     for (const [n, w] of S) {
-      let q = E.get(n); if (q === undefined) E.set(n, q = { t0: null, n: 0, cle: '', suite: null, k: 0, muet: 0, J: {}, K: {} });
+      let q = E.get(n); if (q === undefined) E.set(n, q = { t0: null, n: 0, cle: '', suite: null, k: 0, muet: 0, neuf: 0, J: {}, K: {} });
       const a = A.get(n) ?? null, t0 = a?.t0 ?? null;
       if (q.t0 !== null && t0 !== q.t0 && tic - q.t0 < 20) R.courts.push([tic, n, tic - q.t0]);
       if (t0 !== null && t0 !== q.t0) R.mots++;
       q.t0 = t0; if (w === null) continue;
-      if (w.arrive || w.avance) { q.k = 0; q.muet = -50; q.J = {}; q.K = {}; }
+      if (w.arrive || w.avance) { q.k = 0; q.muet = 0; q.neuf = 50; q.J = {}; q.K = {}; }
       else {
         q.J[w.cause] = (q.J[w.cause] ?? 0) + 1; if (a === null) q.muet++; else q.K[a.cause] = (q.K[a.cause] ?? 0) + 1;
-        if (++q.k === 100) { R.tranches.push([tic, n, haut(q.J), haut(q.K, 'rien'), haut({ ...q.K, rien: Math.max(0, q.muet) }, 'rien')]); q.k = 0; q.muet = 0; q.J = {}; q.K = {}; }
+        // le bras vient d'avancer : cinq secondes de silence sont dues, dix avant « il attend du sucre »
+        const cause = ++q.k < 100 ? null : haut(q.J), du = cause === 'sucre' ? 2 * q.neuf : q.neuf;
+        if (q.k === 200 || (cause !== null && cause !== 'sucre')) { R.tranches.push([tic, n, cause, haut(q.K, 'rien'), haut({ ...q.K, rien: Math.max(0, q.muet - du) }, 'rien')]); q.k = 0; q.muet = 0; q.neuf = 0; q.J = {}; q.K = {}; }
       }
       if (a === null) { clore(q); continue; }
       R.affiches++; if (w.arrive || w.marche) R.reprise++;

@@ -138,7 +138,7 @@ const MUTATIONS = [
   ['E22', 'est et sud échangés dans « Ton flocon vers… » (X17)', TR, 'const d = direction(dx, dy); return `Ton flocon', 'const d = direction(dy, dx); return `Ton flocon', causes],
   ['E23', 'la lumière de la Lame garde le tic d\'avant (X19)', LU, 'M.tic !== vue.tic || ', '', causes],
   // F : ce qui arrête un Appel (décision 183)
-  ['F1', 'la cause se dit dès que le bras marque le pas', AR, '(sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT)', 'true', arret],
+  ['F1', 'la cause se dit dès que le bras marque le pas', AR, 'const arrete = S.cause === \'sucre\' ? tic - l.t0 >= ARRET_SUCRE : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;', 'const arrete = true;', arret],
   // (décision 187 a : le pouls ne tient plus qu'entre deux causes du même remède, d'où d'autres motifs pour F2, F4, F7, F8, F9, F27 et H5)
   ['F2', 'une cause part avant son pouls', AR, '(d.cause !== null && tic - d.t0 < ARRET_TENUE) || ', '', cede],
   ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, '    if (cause === \'plaie\' && d.cause !== \'plaie\' && S.fin > 0 && S.fin - tic < ARRET_TENUE) cause = null;\n', '', arret],

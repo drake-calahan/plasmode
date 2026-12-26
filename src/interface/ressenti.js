@@ -261,12 +261,14 @@ export function creerRessenti() {
     const O = vue.ordres, E = vue.epingles, L = modele.services;
     L.length = 0; arrets.suivre(vue);
     if (O === undefined) return;
-    let n = 0;
+    let n = 0, premiere = -1;
+    for (let r = 0; r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE && O[r * OR_LARGEUR + OR_DABORD] === 1) premiere = r;
     for (let r = 0; r < EP_LIGNES; r++) {
       const e = r * EP_LARGEUR, b = r * OR_LARGEUR, o = O[b + OR_ORDRE], numero = E[e + EP_NUMERO], type = E[e + EP_TYPE];
       if (numero !== VIDE) n++;
       if (numero === VIDE || !(o > 0)) continue;
-      const x = E[e + EP_X], y = E[e + EP_Y], dans = O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? O[b + OR_RESTE] : null;
+      // (190 b) tant qu'une autre épingle passe d'abord, le temps de celle-ci ne court pas (intention.js, suspendue ; 154 g) : rien ne dit qu'elle s'éteint
+      const x = E[e + EP_X], y = E[e + EP_Y], court = premiere < 0 || premiere === r, dans = court && O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? O[b + OR_RESTE] : null;
       // (décision 154 e) une Morsure n'attire rien : sans trait ni mot de service, elle ne dit que le temps avant de s'user
       if (o === ORDRE_MORSURE) { if (dans !== null) L.push({ numero, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, use: suse(dans, type), dans, type, garde: null, mot: null, mots: null, motsNus: null }); continue; }
       // (158 d, 164 f) un Relier dit ce qu'il a poussé de son passage, puis qu'il est ouvert ; son tracé est sur la carte (trace-ordres.js) :
