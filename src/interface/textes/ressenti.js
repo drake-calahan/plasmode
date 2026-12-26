@@ -353,6 +353,9 @@ export const resteCourt = (souche, use = true) => `Reste ${deSouche(nomSouche(so
 export const phraseReste = (souche, use = true) => `Reste ${deSouche(nomSouche(souche))} : coupé de son cœur${use ? ', il use encore ce qui le touche' : ''}.`;
 /** (décision 162 f) Une annonce d'une rivale qui n'a pas eu lieu : « Coupe d'Azur parée ». `genre` : celui de l'annonce (GENRES_INTENTION). */
 export const annonceParee = (genre, souche) => (ANNONCES[genre] ? `${ANNONCES[genre]} ${deSouche(nomSouche(souche))} parée` : null);
+/** (T2b-4, 206) La même au carnet, seul endroit où elle se dit : ce qui n'a pas eu lieu. */
+export const ligneParee = (genre, texte) => `${texte} : elle n'a ${RIEN_FAIT[genre]}.`;
+const RIEN_FAIT = Object.freeze({ [GENRES_INTENTION.morsure]: 'rien mordu', [GENRES_INTENTION.poussee]: 'pas poussé', [GENRES_INTENTION.coupeEtrangere]: 'rien tranché' });
 const ANNONCES = Object.freeze({ [GENRES_INTENTION.morsure]: 'Morsure', [GENRES_INTENTION.poussee]: 'Poussée', [GENRES_INTENTION.coupeEtrangere]: 'Coupe' });
 /** (décision 161 k) L'Appel posé sur une odeur devient un Appel sur le flocon qui se révèle : l'étiquette, à ce flocon, et la ligne du carnet. */
 export const ODEUR_SUIVIE = I('L\'odeur menait ici : ton Appel prend ce flocon');

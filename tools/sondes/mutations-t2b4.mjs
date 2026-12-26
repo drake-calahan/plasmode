@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const FR = 'src/interface/front.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js';
-const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'];
+const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F1', 'les dents sortent du corps qui perd', FR, 'dents.ux[a] = n > 0.5 ? -sx / n : 0;', 'dents.ux[a] = n > 0.5 ? sx / n : 0;', front],
@@ -62,6 +62,15 @@ const MUTATIONS = [
   ['B16', 'ta Morsure qui s\'éteint est un bras bloqué', SI, "(o.dans === null ? null : 'machoires')", "(o.dans === null ? null : 'barre')", bras],
   ['B17', 'l\'anneau d\'un bras part au milieu de son compte', RE, 'dans + O[b + OR_SANS_PROGRES] - SANS_PROGRES;', 'dans + O[b + OR_SANS_PROGRES];', bras],
   ['B18', 'le signe couvre la tête de son épingle', SI, 'for (let k = 0; k < s.epingles.length; k++) { const q = s.epingles[k]; reserves', 'for (let k = 0; k < 0; k++) { const q = s.epingles[k]; reserves', bras],
+  ['X1', 'la croix d\'une rupture s\'écrit encore', SI, "'sort', 'rupture', 'saut'", "'sort', 'saut'", croix],
+  ['X2', 'une croix ne dit pas quoi faire', RE, 'dit: ligneRupture(a3, souche, reste), t0', 't0', croix],
+  ['X3', 'une croix se lit de trop loin', SI, 'jusqua(x, y, o.x, o.y, o.x, o.y) <= 10 * e', 'jusqua(x, y, o.x, o.y, o.x, o.y) <= 30 * e', croix],
+  ['X4', 'la flèche du cœur ne se lit qu\'à son bout', SI, 'jusqua(x, y, o.x0, o.y0, o.x1, o.y1) <= 10 * e', 'jusqua(x, y, o.x1, o.y1, o.x1, o.y1) <= 10 * e', croix],
+  ['X5', 'un passage fermé pour une cellule', RE, 'delie >= ROMPU_MIN && t', 'delie > 0 && t', croix],
+  ['X6', 'une annonce parée se tait', RE, "annonces.push({ cle: 'paree', texte: ligneParee(a3, texte) }); }", '}', croix],
+  ['X7', 'le passage perdu ne dit pas sa cause', RE, 'texte: PASSAGE_PERDU, dit: texteChuteRelier(a2), t0', 'texte: PASSAGE_PERDU, t0', croix],
+  ['X8', 'un passage fermé ne dit rien à la souris', RE, 'texte: PASSAGE_FERME, dit: LIGNE_PASSAGE, t0', 'texte: PASSAGE_FERME, t0', croix],
+  ['X9', 'le trou garde la phrase de sa naissance seulement', RE, 'dit: ligneTrou(o.n), t0: L[k].t0', 't0: L[k].t0', croix],
   ['P1', 'un signe se pose sur le contact', SI, 'return auContact(x, y, o.l, o.h, loin) >= loin;', 'return true;', front],
   ['P2', 'un signe change de place à la première meilleure place', SI, 'PATIENCE = 10;', 'PATIENCE = 1;', front],
   ['P3', 'l\'écusson suit la cellule qui tombe', SI, 'o.tient = true;', 'o.tient = false;', front],

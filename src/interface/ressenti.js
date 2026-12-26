@@ -24,7 +24,7 @@ import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './
 import {
   etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ODEUR_SUIVIE, LIGNE_ODEUR, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ligneParee, ODEUR_SUIVIE, LIGNE_ODEUR, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE,
 } from './textes/ressenti.js';
 import { creerGain } from './gain.js';
 
@@ -69,7 +69,7 @@ function estRoute(vue, numero) {
 /**
  * Le ressenti d'une partie : `trame(vue)` à chaque trame lue (les événements d'un tic déjà lu ne comptent pas deux fois),
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
- * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1 }), `arrets` (arret.js), `ruptures` ({ x, y, texte }),
+ * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1 }), `arrets` (arret.js), `ruptures` ({ x, y, texte, dit : la phrase de la souris, T2b-4 }),
  * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
  * `gain` (où va le gain et pourquoi il baisse : le modèle de gain.js, décision 194), `restes` ({ x, y, texte, court } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
@@ -102,14 +102,14 @@ export function creerRessenti() {
 
   function evenements(vue) {
     const E = vue.evenements, W = vue.W, t = vue.tic;
-    let delie = false;
+    let delie = 0;
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
       if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
         ticRupture = t;
         if (morceauRompu(vue, a2) < ROMPU_MIN) continue;   // (décision 190 e) une cellule du bord qui tombe ne coupe rien : ni croix, ni phrase, ni silence
         const souche = a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0, reste = souche > 0 && resteAutour(vue, a2);   // (décisions 163 g et 172 c)
-        modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3, souche, reste), t0: t, soi: true });
+        modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3, souche, reste), dit: ligneRupture(a3, souche, reste), t0: t, soi: true });
         if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3, souche, reste) }); }
       } else if ((type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0) {
         const x = a3 % W, y = (a3 - x) / W;
@@ -122,7 +122,7 @@ export function creerRessenti() {
       } else if (type === EVENEMENTS.annonceTombee && a2 >= 0 && vue.revele[a2] === 1) {
         // (décision 162 f) avant, l'étiquette « Coupe d'Azur dans 0 s » disparaissait, et rien ne disait si elle avait coupé
         const texte = annonceParee(a3, rivales.get(a1)?.souche ?? soucheDe(vue, a1));
-        if (texte !== null) modele.parees.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte, age: 0, t0: t });
+        if (texte !== null) { modele.parees.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte, age: 0, t0: t }); annonces.push({ cle: 'paree', texte: ligneParee(a3, texte) }); }   // (206) la carte ne l'écrit plus : le carnet le dit
       } else if (type === EVENEMENTS.odeurSuivie && a3 >= 0) {
         // (161 k) l'épingle a changé de place toute seule : l'écran dit pourquoi, au flocon où elle est, comme une annonce parée
         // (T2b-1b, 199 f) deux ordres vont au même flocon au même tic : une étiquette, une ligne
@@ -137,7 +137,7 @@ export function creerRessenti() {
         annonces.push({ cle: 'relie', texte: `${PASSAGE_OUVERT}.` });
       } else if (type === EVENEMENTS.relierTombe && a3 >= 0) {
         // (165) sa chute dit sa cause ; son Appel est rendu
-        modele.ruptures.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_PERDU, t0: t, soi: true });
+        modele.ruptures.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: PASSAGE_PERDU, dit: texteChuteRelier(a2), t0: t, soi: true });
         annonces.push({ cle: 'relierTombe', texte: texteChuteRelier(a2) });
       } else if (type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);
       else if (type === EVENEMENTS.poussee && a1 === JOUEUR) onde(vue, a2);
@@ -148,15 +148,15 @@ export function creerRessenti() {
       else if (type === EVENEMENTS.coeurFondu && a3 === JOUEUR) annonces.push({ cle: 'second', texte: SECOND_FONDU });
       else if (type === EVENEMENTS.coeurPerdu && a3 === JOUEUR && coeursAvant.some(h => h.second && h.y * W + h.x === a2)) annonces.push({ cle: 'second', texte: SECOND_PERDU });
       else if (type === EVENEMENTS.coeurDeplace && a3 === CAUSES_DEPLACEMENT.morceau) saut(vue, a2 % W, (a2 - a2 % W) / W);
-      else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = true;
+      else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = Math.max(delie, a3);
       else if (type === EVENEMENTS.sortAnnonce && a2 === ACTES_SORT.devorer) sort(vue, a1, a3);
       else if (type === EVENEMENTS.merciLeve && a2 === JOUEUR) leverSorts(vue);
       else if (type === EVENEMENTS.organismeMort && a1 !== JOUEUR) sansSorts(o => o.org !== a1);
     }
-    if (delie && t - ticRupture > APPARIEMENT) {
+    if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) {   // (190 e, 205 e) une part de moins de cinq cellules ne coupe rien. Forme d'avant : une croix pour une cellule
       const i = lieuSeparation(vue);
       if (i >= 0) {
-        modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: PASSAGE_FERME, t0: t, soi: true });
+        modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: PASSAGE_FERME, dit: LIGNE_PASSAGE, t0: t, soi: true });
         if (!(t - (silences.get('passage') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('passage', t); annonces.push({ cle: 'rupture.passage', texte: LIGNE_PASSAGE }); }
       }
     }
@@ -166,7 +166,7 @@ export function creerRessenti() {
   function trou(vue, i) {
     const o = trouPres(vue, i);
     if (o === null || modele.trous.some(q => q.x1 === o.x0 && q.y1 === o.y0 && q.x0 === o.x1 && q.y0 === o.y1)) return;
-    modele.trous.push({ ...o, texte: trouReste(o.n), t0: vue.tic });
+    modele.trous.push({ ...o, texte: trouReste(o.n), dit: ligneTrou(o.n), t0: vue.tic });
     if (modele.trous.length > TROUS_MAX) modele.trous.shift();
     if (!(vue.tic - (silences.get('trou') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('trou', vue.tic); annonces.push({ cle: 'trou', texte: ligneTrou(o.n) }); }
   }
@@ -175,7 +175,7 @@ export function creerRessenti() {
     const L = modele.trous;
     for (let k = L.length - 1; k >= 0; k--) {
       const o = suivreTrou(vue, L[k]);
-      if (o === null) L.splice(k, 1); else L[k] = { ...o, texte: trouReste(o.n), t0: L[k].t0 };
+      if (o === null) L.splice(k, 1); else L[k] = { ...o, texte: trouReste(o.n), dit: ligneTrou(o.n), t0: L[k].t0 };
     }
   }
   // le sort Dévorer de la rivale org, s'il vise un cœur du joueur (l'épingle du sort, champ 24)
@@ -240,7 +240,7 @@ export function creerRessenti() {
     if (mortes > 0) for (const v of rivales.values()) {
       if (!v.morte || v.tue || v.i < 0) continue;
       v.tue = true;
-      modele.ruptures.push({ x: v.i % W, y: (v.i - v.i % W) / W, texte: rivaleMorte(v.souche), t0: vue.tic });
+      modele.ruptures.push({ x: v.i % W, y: (v.i - v.i % W) / W, texte: rivaleMorte(v.souche), dit: ligneRivaleMorte(v.souche), t0: vue.tic });
       annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche) });
     }
   }
@@ -258,7 +258,7 @@ export function creerRessenti() {
   function saut(vue, x, y) {
     const la = coeursDe(vue), parti = coeursAvant.find(h => !la.some(c => c.x === h.x && c.y === h.y));
     if (parti === undefined || !la.some(c => c.x === x && c.y === y)) return;
-    modele.sauts.push({ x0: parti.x, y0: parti.y, x1: x, y1: y, texte: COEUR_SAUTE, t0: vue.tic });
+    modele.sauts.push({ x0: parti.x, y0: parti.y, x1: x, y1: y, texte: COEUR_SAUTE, dit: ligneSaut(x - parti.x, y - parti.y), t0: vue.tic });
     if (!(vue.tic - (silences.get('saut') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('saut', vue.tic); annonces.push({ cle: 'saut', texte: ligneSaut(x - parti.x, y - parti.y) }); }
   }
   // le relais du cœur : celui de la trame d'avant qui n'est plus là, le plus loin de celui qui prend le relais
@@ -271,8 +271,8 @@ export function creerRessenti() {
     }
     if (mort === null || (mort.x === x && mort.y === y)) return;
     const faim = faims.some(f => f.x === mort.x && f.y === mort.y && f.k >= FAIM_MORTELLE);
-    modele.ruptures.push({ x: mort.x, y: mort.y, texte: COEUR_MORT, t0: vue.tic });
-    annonces.push({ cle: 'relais', texte: ligneRelais(mort.x - x, mort.y - y, faim) });
+    const dit = ligneRelais(mort.x - x, mort.y - y, faim); modele.ruptures.push({ x: mort.x, y: mort.y, texte: COEUR_MORT, dit, t0: vue.tic });
+    annonces.push({ cle: 'relais', texte: dit });
   }
 
   // le trait de service de chaque épingle attirante (champ 50, dans l'ordre du champ 9) ; ni Morsure, ni Tenir du corps, ni

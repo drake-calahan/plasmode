@@ -278,9 +278,17 @@ export function creerSignes({ chiffres = false } = {}) {
     if (o.genre === 'bras') { for (let k = 0; k < modele.services.length; k++) if (modele.services[k].numero === o.numero) return epingle(modele.services[k]); return null; }
     return (o.genre === 'coupeAzur' ? phraseCoupe : phraseSort)(soucheDe(vue, o.org), o.date, jetonsVus(vue).libres > 0);
   }
+  // ce qui vient d'arriver, sur son dessin (ressenti.js) : la croix d'une rupture, la flèche du cœur qui a sauté, le pointillé d'un trou ; la plus neuve d'abord
+  function jusqua(x, y, x0, y0, x1, y1) { ecran(x0, y0, p); const u = p.x, w = p.y; ecran(x1, y1, p); const l = (p.x - u) ** 2 + (p.y - w) ** 2, k = l === 0 ? 0 : Math.min(1, Math.max(0, ((x - u) * (p.x - u) + (y - w) * (p.y - w)) / l)); return Math.hypot(x - u - k * (p.x - u), y - w - k * (p.y - w)); }
+  function arrive(x, y) {
+    for (let k = modele.ruptures.length - 1; k >= 0; k--) { const o = modele.ruptures[k]; if (o.dit && jusqua(x, y, o.x, o.y, o.x, o.y) <= 10 * e) return o.dit; }
+    for (let g = 0; g < 2; g++) { const L = g === 0 ? modele.trous : modele.sauts; for (let k = L.length - 1; k >= 0; k--) { const o = L[k]; if (o.dit && jusqua(x, y, o.x0, o.y0, o.x1, o.y1) <= 10 * e) return o.dit; } }
+    return null;
+  }
   function phraseSous(x, y) {
     if (vue === null) return null;
     for (let k = pose.length - 1; k >= 0; k--) if (dans(pose[k], x, y)) return phraseDe(pose[k]);
+    const neuf = arrive(x, y); if (neuf !== null) return neuf;
     // ce qu'un signe nomme dit la même chose, montré ou non ; de même une épingle, de sa pointe à sa tête
     for (let k = 0; k < ordre.length; k++) { const o = ordre[k]; if (o.demi > 0 && Math.hypot(x - o.ax, y - o.ay) <= 10 * e) return phraseDe(o); }
     for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k]; const haut = q.route ? TETE_JALON * e : TETE_EPINGLE; ecran(q.x1, q.y1, p); if (Math.hypot(x - p.x, y - Math.min(p.y, Math.max(p.y - haut, y))) <= 10 * e) return epingle(q) ?? combatA(x, y); }
@@ -297,4 +305,4 @@ export function creerSignes({ chiffres = false } = {}) {
   };
 }
 /** Ce que les signes disent à la place d'un mot de la carte, par genre d'étiquette (etiquettes.js, SUJETS). */
-export const MUETS = Object.freeze(new Set(['tombe', 'usure', 'service', 'poussee', 'coupeEtrangere', 'sort']));
+export const MUETS = Object.freeze(new Set(['tombe', 'usure', 'service', 'poussee', 'coupeEtrangere', 'sort', 'rupture', 'saut', 'trou', 'paree']));
