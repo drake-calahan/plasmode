@@ -17,7 +17,7 @@ import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selecti
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
-import { morceauRompu, plusGrandMorceau } from './route.js';
+import { morceauRompu } from './route.js';
 import { teteAppel, detourAppel, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim } from './textes/eveil.js';
@@ -106,14 +106,14 @@ export function creerRessenti() {
     modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), t0: t });
     if (!(t - (silences.get(cause) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(cause, t); annonces.push({ cle: `rupture.${cause}`, texte: ligneRupture(cause, souche, reste) }); }
   }
-  // une part séparée sans rupture dite. Après une rupture tue (190 e), elle ne se dit que de cinq cellules au moins : la rupture elle-même si c'est la part qu'elle tenait, le passage
-  // fermé sinon (199 b ; avant, une cellule tombée au tic 2731 cachait les 46 séparées au tic 2739, Premier contact, graine 14)
-  function separe(vue) {
+  // une part de `n` cellules séparée sans rupture dite. Après une rupture tue (190 e), elle ne se dit que de cinq cellules au moins : la rupture elle-même si c'est la part qu'elle tenait, le
+  // passage fermé sinon (199 b ; avant, une cellule tombée au tic 2731 cachait les 46 séparées au tic 2739, Premier contact, graine 14)
+  function separe(vue, n) {
     const W = vue.W, t = vue.tic;
     if (tues.length > 0) {
+      if (n < ROMPU_MIN) return;
       const o = tues.find(q => morceauRompu(vue, q.c) >= ROMPU_MIN);
       if (o !== undefined) { rompu(vue, o.c, o.cause); return; }
-      if (plusGrandMorceau(vue) < ROMPU_MIN) return;
     }
     const i = lieuSeparation(vue);
     if (i < 0) return;
@@ -123,7 +123,7 @@ export function creerRessenti() {
 
   function evenements(vue) {
     const E = vue.evenements, W = vue.W, t = vue.tic;
-    let delie = false;
+    let delie = -1;   // les cellules de la plus grande part séparée dite à ce pas ; −1 sans annonce
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
       if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
@@ -162,13 +162,13 @@ export function creerRessenti() {
       else if (type === EVENEMENTS.coeurFondu && a3 === JOUEUR) annonces.push({ cle: 'second', texte: SECOND_FONDU });
       else if (type === EVENEMENTS.coeurPerdu && a3 === JOUEUR && coeursAvant.some(h => h.second && h.y * W + h.x === a2)) annonces.push({ cle: 'second', texte: SECOND_PERDU });
       else if (type === EVENEMENTS.coeurDeplace && a3 === CAUSES_DEPLACEMENT.morceau) saut(vue, a2 % W, (a2 - a2 % W) / W);
-      else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = true;
+      else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = Math.max(delie, a3);
       else if (type === EVENEMENTS.sortAnnonce && a2 === ACTES_SORT.devorer) sort(vue, a1, a3);
       else if (type === EVENEMENTS.merciLeve && a2 === JOUEUR) leverSorts(vue);
       else if (type === EVENEMENTS.organismeMort && a1 !== JOUEUR) sansSorts(o => o.org !== a1);
     }
     while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();
-    if (delie && t - ticRupture > APPARIEMENT) separe(vue);
+    if (delie >= 0 && t - ticRupture > APPARIEMENT) separe(vue, delie);
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
   }
   // (décision 155 f) un bras est arrivé sur son épingle, qui s'efface : le trou qui reste devant l'autre bras, et quoi faire

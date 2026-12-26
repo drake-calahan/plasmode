@@ -325,32 +325,34 @@ test('190 (e) : une petite rupture tue ne prend la place de rien : la grande qui
 
 test('190 (e) et S1-03 : une petite rupture tue ne cache pas une grande part séparée dans les dix tics qui suivent (Premier contact, graines 14 et 15, l\'Appel va droit)', () => {
   // avant : toute rupture, dite ou tue, faisait taire « Passage fermé » dix tics ; une cellule tombée au tic 2731 cachait les 46 cellules séparées au tic 2739
-  const delie = [{ type: 'delie', a1: 1, a2: 2, a3: 0 }], LIGNE = 'Passage fermé ici : une part de ton corps n\'est plus reliée à ton cœur.';
+  const delie = n => [{ type: 'delie', a1: 1, a2: 2, a3: n }], LIGNE = 'Passage fermé ici : une part de ton corps n\'est plus reliée à ton cœur.';
   const a = creerRessenti(); assert.deepEqual(rompre([[61, 52]], { r: a }), RIEN);
-  assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 70, 52)], { r: a, tic: 308, evenements: delie, cellule: -1 }), [['Passage fermé ici'], [LIGNE]], 'la part séparée est ailleurs que la cellule tombée');
-  assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 70, 52)], { r: a, tic: 312, evenements: delie, cellule: -1 })[1], [], 'dite une fois, elle a sa ligne');
+  assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 70, 52)], { r: a, tic: 308, evenements: delie(6), cellule: -1 }), [['Passage fermé ici'], [LIGNE]], 'la part séparée est ailleurs que la cellule tombée');
   // la part que la rupture tue tient en atteint cinq : c'est cette rupture, à sa place et avec sa cause
   const b = creerRessenti(); assert.deepEqual(rompre(segment(61, 52, 64, 52), { r: b }), RIEN);
-  const [croix, lignes] = rompre(segment(61, 52, 65, 52), { r: b, tic: 307, evenements: delie, cellule: -1 });
+  const [croix, lignes] = rompre(segment(61, 52, 65, 52), { r: b, tic: 307, evenements: delie(5), cellule: -1 });
   assert.deepEqual(croix, [FIN]); assert.equal(lignes.length, 1); assert.ok(lignes[0].startsWith(`${FIN}. `));
   assert.deepEqual([b.modele.ruptures[0].x, b.modele.ruptures[0].y], [60, 52]);
-  // au-delà de dix tics, la petite rupture ne compte plus ; et quatre cellules restent tues
-  const c = creerRessenti(); rompre(segment(61, 52, 64, 52), { r: c }); assert.deepEqual(rompre(segment(61, 52, 65, 52), { r: c, tic: 311, evenements: delie, cellule: -1 })[0], ['Passage fermé ici']);
-  const d = creerRessenti(); rompre([[61, 52]], { r: d }); assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 68, 52)], { r: d, tic: 308, evenements: delie, cellule: -1 }), RIEN);
+  // au-delà de dix tics, la petite rupture ne compte plus ; quatre cellules restent tues, et une cellule de plus près d'une grande part déjà séparée aussi (graine 11, plan assaut, tic 1 539)
+  const c = creerRessenti(); rompre(segment(61, 52, 64, 52), { r: c }); assert.deepEqual(rompre(segment(61, 52, 65, 52), { r: c, tic: 311, evenements: delie(5), cellule: -1 })[0], ['Passage fermé ici']);
+  const d = creerRessenti(); rompre([[61, 52]], { r: d }); assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 68, 52)], { r: d, tic: 308, evenements: delie(4), cellule: -1 }), RIEN);
+  const f = creerRessenti(); rompre([[61, 52], ...segment(65, 52, 80, 52)], { r: f }); assert.deepEqual(rompre([[61, 52], ...segment(65, 52, 80, 52)], { r: f, tic: 308, evenements: delie(1), cellule: -1 }), RIEN);
 });
 
-test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 9 : deux ruptures d\'une cellule se taisent, celles de 16, de 21 et de 22 se disent au tic même', async () => {
+test('190 (e) : dans une vraie partie, Premier contact, plan assaut, graine 8 : cinq petites ruptures se taisent, les cinq de cinq cellules ou plus se disent au tic même, et celle de quatre dès que son morceau en a cinq', async () => {
   const { suivreRuptures } = await import('../tools/sondes/rompu-190.mjs'), { journalDePlan } = await import('../tools/sondes/arret-183.mjs');
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : le même plan, la même graine, une autre partie. Forme d'avant, jusqu'au tic 1 290 : deux ruptures de deux
   // et une cellules tues, [1223, 2] et [1282, 1], puis celle de 25, [1283, 25], dite au tic 1 282)
   // (refondu, décision 197 a et b : encore une autre partie, même plan, même graine. Forme d'avant : [[1233, 16], [1473, 16], [1783, 2], [1903, 7], [1903, 7], [2263, 2],
   // [2263, 2]], dites à [1232, 1472, 1902])
-  const P = creerPartie(lireLieu('contact'), { graine: 9, journal: await journalDePlan('assaut', 9) }), lecteur = F.creerLecteur(), r = creerRessenti(), S = suivreRuptures(), dites = [];
-  while (mondeDe(P).tic < 2270 && avancerPartie(P, 1) !== 0) {
+  // (refondu, décision 199 b : l'Appel va droit, la graine 9 n'a plus de petite rupture ; la 8 en a cinq, dont une de quatre cellules au tic 1 271, que son bras fait grandir : dite au tic 1 279, à
+  // l'annonce de la part séparée. Forme d'avant : graine 9, [[1233, 16], [1473, 21], [1953, 1], [2105, 1], [2203, 22]], dites à [1232, 1472, 2202])
+  const P = creerPartie(lireLieu('contact'), { graine: 8, journal: await journalDePlan('assaut', 8) }), lecteur = F.creerLecteur(), r = creerRessenti(), S = suivreRuptures(), dites = [];
+  while (mondeDe(P).tic < 1810 && avancerPartie(P, 1) !== 0) {
     S.voir(P); const t = prendreTrame(P); r.trame(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer);
     for (const c of r.modele.ruptures) if (/^Rompu ici/.test(c.texte) && !dites.includes(c.t0)) dites.push(c.t0);
   }
-  assert.deepEqual(S.L.map(o => [o.t, o.taille]), [[1233, 16], [1473, 21], [1953, 1], [2105, 1], [2203, 22]]); assert.deepEqual(dites, [1232, 1472, 2202], 'le tic joué, que porte la trame ; le monde, lui, en est déjà au suivant');
+  assert.deepEqual(S.L.map(o => [o.t, o.taille]), [[1182, 1], [1222, 1], [1272, 4], [1282, 5], [1312, 12], [1382, 12], [1472, 2], [1563, 19], [1803, 1], [1803, 22]]); assert.deepEqual(dites, [1279, 1281, 1311, 1381, 1562, 1802], 'le tic joué, que porte la trame ; le monde, lui, en est déjà au suivant');
 });
 
 // ---------------------------------------------------------------- (f) un refus s'efface dès que le geste suivant est accepté
