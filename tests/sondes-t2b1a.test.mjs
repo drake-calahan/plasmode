@@ -8,6 +8,7 @@ import * as POUSSEE from '../tools/sondes/poussee-180.mjs';
 import * as COEUR from '../tools/sondes/coeur-acte2-191.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+const releve = nom => readFileSync(new URL(`../docs/v2/s1/releves/${nom}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
 
 test('fumée : tools/sondes/poussee-180.mjs (critères 180-1 et 180-2) — Premier contact, plan « assaut », graine 2 : sa Poussée du tic 1 920 fait cinq cellules, vers une épingle qu\'aucun passage libre n\'atteint ; le résumé compte à part les passages ouverts, et les refus des autres', async () => {
   const L = await POUSSEE.essayer('assaut', 2, { fin: 1921 }), [p] = L.filter(l => !l.bouche);
@@ -26,7 +27,29 @@ test('fumée : tools/sondes/coeur-acte2-191.mjs (191 a) joue une graine du Déda
   const r = COEUR.resumer([{ ...L[0], avancement: 0.5 }, { ...L[1], avancement: 0.25, cause: 'plusDeCoeur' }]);
   assert.deepEqual([r.parties, r.marche.avancement, r.fixe.avancement, r.fixe.sansCoeur, r.mieux, r.moins], [1, 0.5, 0.25, 1, 0, 1]);
   assert.equal(noeud(['tools/sondes/coeur-acte2-191.mjs', 'eveil', '1-1']).status, 2);
-  const releve = readFileSync(new URL('../docs/v2/s1/releves/191-coeur-acte2.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)), S = releve.filter(l => l.resume);
+  const L2 = releve('191-coeur-acte2'), S = L2.filter(l => l.resume);
   assert.equal(S.reduce((a, s) => a + s.parties, 0), 99);
-  for (const s of S) assert.deepEqual(COEUR.resumer(releve.filter(l => !l.resume && l.lieu === s.lieu && l.variante === s.variante)), s, `${s.lieu}, ${s.variante}`);
+  for (const s of S) assert.deepEqual(COEUR.resumer(L2.filter(l => !l.resume && l.lieu === s.lieu && l.variante === s.variante)), s, `${s.lieu}, ${s.variante}`);
+});
+test('fumée : tools/sondes/mutations-t2b1a.mjs porte le chemin de la Poussée (P), son écran (E) et le cœur (C) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les a toutes prises', () => {
+  const r = noeud(['tools/sondes/mutations-t2b1a.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = ['P', 'E', 'C'].flatMap(c => Array.from({ length: 16 }, (_, k) => `${c}${k + 1}`));
+  assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
+  assert.equal(noeud(['tools/sondes/mutations-t2b1a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
+  const R = releve('t2b1a-mutations'); assert.deepEqual(R.filter(m => m.prise !== true || m.invalide !== false).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(R.map(m => m.id), ids);
+});
+// Les tableaux du rapport (docs/v2/s1/lot-t2b-1a.md) se relisent dans les relevés
+test('les relevés t2b1a-* portent les bornes que le rapport cite : 200 graines par plan, l\'écran, J2-38, les ordres suivis, et 180-1', () => {
+  const gagne = x => x.etat === 'gagne' || x.gagne === true, compte = (L, f) => [L.filter(f).filter(gagne).length, L.filter(f).length], P = releve('t2b1a-plans'), E = releve('t2b1a-ecran'), J = releve('t2b1a-j2-38-neuves'), O = releve('t2b1a-ordres');
+  const plan = (regle, nom) => compte(P, x => x.regle === regle && x.plan === nom);
+  for (const [nom, ...v] of [['vivres', 173, 172, 167], ['trancher', 107, 111, 113], ['assaut', 121, 134, 127], ['attendre3', 33, 35, 35], ['attendre', 1, 5, 3]]) assert.deepEqual(['base', 'poussee', 'coeur'].map(r => plan(r, nom)), v.map(n => [n, 200]), nom);
+  const ecran = (regle, a, b) => compte(E, x => x.regle === regle && x.graine >= a && x.graine <= b);
+  assert.deepEqual(['base', 'poussee', 'coeur', 'gratuit'].map(r => [ecran(r, 1, 20)[0], ecran(r, 1, 80)[0]]), [[19, 74], [19, 76], [18, 74], [19, 74]]);
+  assert.deepEqual(['base', 'coeur', 'gratuit'].map(r => ecran(r, 201, 280)), [[66, 80], [67, 80], [64, 80]]);
+  assert.deepEqual(['base', 'poussee', 'coeur', 'gratuit'].map(r => compte(J, x => x.regle === r)), [[32, 40], [33, 40], [33, 40], [31, 40]]); assert.deepEqual(compte(releve('t2b1a-j2-38'), () => true), [10, 10]);
+  assert.deepEqual(['base', 'coeur', 'gratuit'].map(r => compte(O, x => x.regle === r && x.plan === 'ordres')), [[136, 160], [128, 160], [131, 160]]);
+  const Q = releve('t2b1a-180'), S = Q.filter(l => l.resume && !l.variante), poussees = Q.filter(l => !l.resume), dans = { '1-40': x => x.graine <= 40, '201-240': x => x.graine > 200, '1-40 et 201-240': () => true };
+  for (const s of S) { const { resume: _, plan: p, graines, ...r } = s; assert.equal(p, 'assaut'); assert.deepEqual(POUSSEE.resumer(poussees.filter(dans[graines])), r, graines); }
+  assert.deepEqual(S.map(s => [s.gains[0].mediane, s.gains[1].mediane, s.payees]), [[5, 4, 29], [4, 1, 47], [5, 2, 76]]);
+  assert.deepEqual(Q.filter(l => l.variante === 'passageOuvert').map(s => s.gains[1].mediane), [2, 1, 1], 'viser par le passage ouvert ne fait pas mieux');
 });

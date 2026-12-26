@@ -39,8 +39,8 @@ et à La lampe, sur la mesure et la règle écrites là. Premier contact ne l'a 
 sous la marche de faim (`docs/v2/s1/releves/155-coeur-fixe.jsonl`, relevé après 155 f). Rejugé par la même règle quand le Scripté sait
 déplacer son cœur (tâche S1-2a2, décision 158 e) : toujours non, il y perd la graine 2 (`docs/v2/s1/releves/s2a2-coeur-fixe.jsonl`).
 Le dédale et Carmin ne l'ont pas. Depuis la décision 191 a (lot T2b-1a) les pas d'un cœur affamé sont gratuits partout dès qu'un ordre
-l'envoie, et `coeurFixe` est posée à Premier contact et au Dédale, où la mesure n'y perd rien (`docs/v2/s1/releves/t2b1a-plans.jsonl`,
-`191-coeur-acte2.jsonl`) ; au Dédale, livré, elle est déclarée au tableau « Leviers ». Carmin garde la marche : [Cœur] n'y est pas ouvert.
+l'envoie, et `coeurFixe` est posée à Premier contact, où aucun plan ne perd par paires (`docs/v2/s1/releves/t2b1a-plans.jsonl`), et au
+Dédale, où les vingt graines restent gagnées (`191-coeur-acte2.jsonl`) ; au Dédale, livré, elle est déclarée au tableau « Leviers ». Carmin garde la marche : [Cœur] n'y est pas ouvert.
 
 Sprint S1, tâche S1-2a1 (décision 158 b et c, § 0.40 du cahier) : la notion `route` est ouverte au Détour, à Premier contact, à La lampe
 et au Dédale, et la donnée `ordres` dit à cinq lieux quels ordres un Appel peut porter ; la colonne « Levier » nomme la proposition
