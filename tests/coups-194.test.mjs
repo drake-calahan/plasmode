@@ -222,11 +222,13 @@ function carte(trames, { cause = 'objectif', choix = 'epargnee' } = {}) {
 }
 const compte = (...x) => carte(...x).filter(l => /^Ce qui a compté/.test(l));
 
-test('194 (d), 167 b : la carte nomme le coup qui a pris ses derniers S, sinon le plus fort ; jamais une baisse que tu n\'as pas causée', () => {
+// (refondu le jour même : la première forme disait, sans dernier coup, « Ce qui a compté : ta coupe de 2:17 » de la plus forte, comme 167 b et 194 d le demandaient.
+// Rejouée sans elle, la partie se gagnait aussi vite ou plus vite deux fois sur neuf ; la plus forte a sa ligne, un fait : tests/coupes-carte-194.test.mjs)
+test('194 (d), 167 b : la carte nomme le coup qui a pris ses derniers S, jamais le plus fort à sa place ; jamais une baisse que tu n\'as pas causée', () => {
   assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, COUPE, 2219, 98, COUPE, 1378, 507] }]), ['Ce qui a compté : ta coupe de 3:42 (− 98 S pour Azur).']);
   assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, MORSURE, 2219, 98, COUPE, 1378, 507] }]), ['Ce qui a compté : ta Morsure de 3:42 (− 98 S pour Azur).']);
-  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, COUPE, 1378, 507] }]), ['Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).']);
-  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, MORSURE, 1378, 507] }]), ['Ce qui a compté : ta Morsure de 2:17 (− 507 S pour Azur).']);
+  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, COUPE, 1378, 507] }]), ['Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.']);
+  assert.deepEqual(compte([{ tic: 3000, coups: [3, 12, 2, 0, -1, 0, MORSURE, 1378, 507] }]), ['Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.']);
   // ses vivres tombent de 500 S dans les 10 tics d'une coupe sans effet : la carte ne crédite personne
   const sans = [1, 3, 0, 0, -1, 0, 0, -1, 0];
   assert.deepEqual(compte([{ tic: 2990, coups: [0, 0, 0, 0, -1, 0, 0, -1, 0], reste: 500, voies: [0, 6, 47, 0] }, { tic: 2995, coups: sans, reste: 500, voies: [0, 6, 47, 0] }, { tic: 2999, coups: sans }]), ['Ce qui a compté : tu tenais un flocon, Azur aucun. Elle n\'avait plus de quoi manger.']);

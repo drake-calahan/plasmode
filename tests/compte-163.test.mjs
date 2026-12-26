@@ -17,6 +17,9 @@
 // baisses et reçoivent le relevé de la règle (`coups`). Forme d'avant : sans ce relevé, l'écran créditait la baisse à la coupe des 10 tics d'avant, moins ce
 // qu'Azur avait pu manger, et ces essais en jugeaient les bornes ; la même baisse, sans relevé, n'est plus à personne. L'heure dite est celle du coup, et non
 // celle où les corps se recomposaient, jusqu'à 10 tics après.
+// (Refondu une seconde fois, 194 d et 172 d.) « Ce qui a compté : ta coupe de … » ne se dit que de la coupe ou de la Morsure qui a pris ses derniers S (`dernier`) ;
+// forme d'avant : sans elle, la plus forte. Rejouée sans la plus forte, la partie se gagnait aussi vite ou plus vite deux fois sur neuf (tools/sondes/coups-194.mjs,
+// --compter) : ce n'est pas ce qui a compté. La plus forte garde sa ligne, un fait, avec ce que tes coupes ont tué (ligneCoupes, tests/coupes-carte-194.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/logique/trame-format.js';
@@ -67,7 +70,7 @@ function carte(trames, cause = 'objectif', lieu = 'contact', { merci = FAIM, cho
   return c.lignes.slice(3);
 }
 const compte = (...x) => { const l = carte(...x).filter(t => /compté/.test(t)); assert.ok(l.length <= 1, `une seule ligne : ${l.join(' | ')}`); return l[0] ?? null; };
-const UNE = F.GENRES_COUP.coupe, MORD = F.GENRES_COUP.morsure, PRIS = { coupes: 1, tuees: 3, utiles: 1, fort: [UNE, 1372, 507] }, SANS_EFFET = { coupes: 1, tuees: 3 };
+const UNE = F.GENRES_COUP.coupe, MORD = F.GENRES_COUP.morsure, FORTE = { coupes: 1, tuees: 3, utiles: 1, fort: [UNE, 1372, 507] }, PRIS = { ...FORTE, dernier: [UNE, 1372, 507] }, SANS_EFFET = { coupes: 1, tuees: 3 };
 const COUPE = { tic: 1370, reste: 730 }, APRES = [{ tic: 1372, reste: 729, coupe: 1552, coups: PRIS }, { tic: 1379, reste: 222, coupe: 1552, coups: PRIS }];
 /** (194 d) Les mêmes trames, sans que la règle ait relevé un coup qui prenne. */
 const sansReleve = trames => trames.map(t => ({ ...t, coups: SANS_EFFET }));
@@ -79,19 +82,23 @@ test('163 (j) : rejouée, sa partie de la graine 13 dit sa coupe de 2:17, et auc
   rejouerNeuf(13, { suivre(m) { lire13 ??= lecteurDuMonde(m); const v = lire13(), r = v.vivres[F.VI_RESTE]; suivreAzur(v, s); releve13 = Array.from(v.coups); if (avant - r >= CONDUITE.bouchee) baisses.push([v.tic, avant - r]); avant = r; } });
   assert.equal(baisses.length, 1, `une seule de ses quatre coupes lui a pris un flocon : ${JSON.stringify(baisses)}`);
   assert.deepEqual([releve13[F.CJ_COUPES], releve13[F.CJ_UTILES]], [4, 1], 'la règle dit de même : quatre coupes, une utile');
-  const l = carteFinLieuModele({ rang: rangLieu('contact'), cause: 'objectif', tic: 3090, pic: 170, choix: 'epargnee', azur: s }).lignes.filter(t => /Ce qui a compté/.test(t)), pris = releve13[F.CJ_FORT_S];
-  assert.deepEqual(l, [`Ce qui a compté : ta coupe de 2:17 (− ${pris} S pour Azur).`]);
+  // (refondu, 194 d ; forme d'avant : « Ce qui a compté : ta coupe de 2:17 (− 501 S pour Azur). ») elle a remangé ensuite, et sa faim est venue d'ailleurs
+  const l = carteFinLieuModele({ rang: rangLieu('contact'), cause: 'objectif', tic: 3090, pic: 170, choix: 'epargnee', azur: s }).lignes.slice(4), pris = releve13[F.CJ_FORT_S];
+  assert.equal(releve13[F.CJ_DERNIER_TIC], -1, 'aucune de ses coupes ne lui a pris ses derniers S');
+  assert.deepEqual(l, ['Ce qui a compté : tu tenais un flocon qu\'elle visait.', `Tes 4 coupes ont tué ${releve13[F.CJ_TUEES]} cellules d'Azur. Une seule lui a ôté de quoi manger, à 2:17 (− ${pris} S).`]);
   assert.ok(pris > 450 && pris < 560 && Math.abs(pris - baisses[0][1]) <= 10, `son compteur est tombé de 507 S à l'écran : ${pris}, ${baisses[0][1]}`);
 });
 
 test('163 (j) : le coup que la règle a relevé, une coupe ou une Morsure, dit avec son heure et ce qu\'il a pris', () => {
   assert.equal(compte([COUPE, ...APRES]), 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).');
-  // une seconde coupe, moins forte, ne remplace pas la première au relevé ; plus forte, si (coups-194.test.mjs juge la règle)
+  // (refondu, 194 d ; forme d'avant : la plus forte des deux) une seconde coupe prend ses derniers S : c'est elle, même moins forte ; elle n'en prend pas les derniers : aucune
+  // des deux n'est ce qui a compté, même plus forte (coups-194.test.mjs juge la règle)
   const suite = (reste, coups) => [{ tic: 2000, reste: 900, coupe: 1552, coups: PRIS }, { tic: 2001, reste: 899, coupe: 2181, coups }, { tic: 2009, reste, coupe: 2181, coups }];
-  assert.equal(compte([COUPE, ...APRES, ...suite(600, { ...PRIS, coupes: 2, utiles: 2 })]), 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).');
-  assert.equal(compte([COUPE, ...APRES, ...suite(40, { ...PRIS, coupes: 2, utiles: 2, fort: [UNE, 2001, 859] })]), 'Ce qui a compté : ta coupe de 3:20 (− 859 S pour Azur).');
+  assert.equal(compte([COUPE, ...APRES, ...suite(0, { ...PRIS, coupes: 2, utiles: 2, dernier: [UNE, 2001, 300] })]), 'Ce qui a compté : ta coupe de 3:20 (− 300 S pour Azur).');
+  assert.equal(compte([COUPE, ...APRES, ...suite(40, { ...FORTE, coupes: 2, utiles: 2, fort: [UNE, 2001, 859] })]), SANS);
+  assert.equal(compte([COUPE, { ...APRES[0], coups: FORTE }, { ...APRES[1], coups: FORTE }]), SANS, 'la plus forte, sans être la dernière');
   // une cellule d'Azur meurt contre ta Morsure, et son cœur perd un flocon
-  const m = { fort: [MORD, 904, 319] }, mord = [{ tic: 900, reste: 500, morsure: [78, 60], perd: [80, 60, 1] }, { tic: 904, reste: 499, morsure: [78, 60], morte: [80, 60], coups: m }, { tic: 909, reste: 180, morsure: [78, 60], morte: [80, 60], coups: m }];
+  const m = { dernier: [MORD, 904, 319], fort: [MORD, 904, 319] }, mord = [{ tic: 900, reste: 500, morsure: [78, 60], perd: [80, 60, 1] }, { tic: 904, reste: 499, morsure: [78, 60], morte: [80, 60], coups: m }, { tic: 909, reste: 180, morsure: [78, 60], morte: [80, 60], coups: m }];
   assert.equal(compte(mord), 'Ce qui a compté : ta Morsure de 1:30 (− 319 S pour Azur).');
   assert.equal(compte([...mord, { ...COUPE, coups: m }, ...APRES]), 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).');
 });
@@ -141,13 +148,15 @@ test('163 (j) : un autre cœur, moins nourri, montré après une coupe sans effe
 });
 
 test('163 (j) : la ligne n\'est dite que d\'une victoire par la faim — ni son cœur pressé, ni Azur sans plus une cellule, ni une merci que l\'écran n\'a pas vue', () => {
+  // (refondu, 172 d ; forme d'avant : la carte s'arrêtait là) ta coupe dit ce qu'elle a tué, et ce qu'elle a pris si la carte ne l'a pas déjà dit : jamais « ce qui a compté »
+  const TUE = 'Ta coupe a tué 3 cellules d\'Azur.', PRISE = 'Ta coupe de 2:17 a tué 3 cellules d\'Azur et lui a ôté de quoi manger (− 507 S).';
   const trames = [{ ...COUPE, vise: [[66, 52]] }, ...APRES], dite = options => carte(trames, 'objectif', 'contact', options);
-  assert.deepEqual(dite({ merci: FAIM }), ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).']);
-  assert.deepEqual(dite({ merci: FAIM, choix: 'devoree' }), ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as dévorée.', 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).']);
+  assert.deepEqual(dite({ merci: FAIM }), ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).', TUE]);
+  assert.deepEqual(dite({ merci: FAIM, choix: 'devoree' }), ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as dévorée.', 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).', TUE]);
   // elle a regagné 900 S, puis son cœur est pressé 6 s : la coupe n'y est pour rien
-  assert.deepEqual(carte([...trames, { tic: 2000, reste: 900, coupe: 1552, coups: PRIS }], 'objectif', 'contact', { merci: PRESSION }), ['Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.']);
-  assert.deepEqual(dite({ merci: [5, F.VO_ASSIEGEE], choix: 'aucune' }), ['Azur n\'a plus de cellule.']);
-  assert.deepEqual(dite({ merci: null }), ['Tu as épargné Azur.']);
+  assert.deepEqual(carte([...trames, { tic: 2000, reste: 900, coupe: 1552, coups: FORTE }], 'objectif', 'contact', { merci: PRESSION }), ['Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.', PRISE]);
+  assert.deepEqual(dite({ merci: [5, F.VO_ASSIEGEE], choix: 'aucune' }), ['Azur n\'a plus de cellule.', PRISE]);
+  assert.deepEqual(dite({ merci: null }), ['Tu as épargné Azur.', PRISE]);
   // sans coupe qui ait compté, le flocon tenu qu'elle visait : la même règle
   assert.deepEqual(carte([trames[0]], 'objectif', 'contact', { merci: PRESSION }), ['Tu as pressé le cœur d\'Azur 6 s : à ta merci, tu l\'as épargnée.']);
 });
@@ -164,7 +173,8 @@ test('163 (j) : sans coupe ni Morsure qui ait compté, les flocons tenus qu\'ell
 
 test('163 (j) : la ligne suit ce que tu as fait d\'Azur, à la victoire de Premier contact seulement ; une partie recommencée repart de rien', () => {
   // (refondu, D2 ; forme d'avant : la première ligne était « Tu as épargné Azur. », la carte étant dite sans que sa merci ait été vue)
-  assert.deepEqual(carte([COUPE, ...APRES]), ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).']);
+  // (refondu, 172 d ; forme d'avant : la carte s'arrêtait à « Ce qui a compté »)
+  assert.deepEqual(carte([COUPE, ...APRES]), ['Azur est restée 6 s sans flocon : à ta merci, tu l\'as épargnée.', 'Ce qui a compté : ta coupe de 2:17 (− 507 S pour Azur).', 'Ta coupe a tué 3 cellules d\'Azur.']);
   assert.equal(compte([COUPE, ...APRES], 'finDatee'), null); assert.equal(compte([COUPE, ...APRES], 'plusDeCellule'), null);
   assert.equal(compte([COUPE, ...APRES], 'objectif', 'detour'), null);
   assert.equal(compte([COUPE, ...APRES, { tic: 10, reste: 900 }]), SANS);

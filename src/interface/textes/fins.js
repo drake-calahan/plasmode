@@ -106,8 +106,8 @@ function voieContact(choix, azur) {
 }
 
 /**
- * (Décision 163 j) Ce qui a compté à Premier contact, d'après le suivi `compte` (ce-qui-a-compte.js) : la plus forte baisse des
- * vivres du cœur d'Azur causée par le joueur, avec son heure (comptée comme la durée de la carte) ; sans elle, les flocons tenus qu'elle
+ * (Décision 163 j ; 194 d) Ce qui a compté à Premier contact, d'après le suivi `compte` (ce-qui-a-compte.js) : la coupe ou la Morsure qui a pris au cœur
+ * d'Azur ses derniers S, avec son heure (comptée comme la durée de la carte) ; sans elle, les flocons tenus qu'elle
  * visait ; sans eux, les flocons que chacun tenait à la fin de sa faim (décision 165 b, cahier § 0.47 : la carte se taisait 25 fois sur 40 ; au passé, 170 c), jamais une
  * cause que la partie n'a pas eue. Une seule ligne, toujours : le quatrième joueur neuf a cru que ses quatre coupes avaient compté, une seule l'avait fait. Elle n'est dite que
  * de la « Victoire par la faim » (lignesFin) : son cœur pressé 6 s, une coupe d'avant n'y est pour rien (contre-163b.md, D2).
@@ -120,6 +120,27 @@ export function ligneCompte(compte) {
   return `Ce qui a compté : tu tenais ${flocons(compte.tiens)}, Azur ${compte.siens === 0 ? 'aucun' : compte.siens}. Elle n'avait plus de quoi manger.`;
 }
 const flocons = n => (n === 1 ? 'un flocon' : `${n} flocons`);
+/**
+ * (Décision 172 d, 194 d) Ce que tes coupes ont tué chez Azur, combien lui ont ôté de quoi manger, et la plus forte, d'après le même suivi ; de la Morsure, seulement
+ * qu'elle a pris plus que toute coupe. Gagnée ou perdue ; null sans rien à en dire. `nommee` : la carte nomme déjà le coup qui a pris ses derniers S (ligneCompte),
+ * qui ne se redit pas. Un fait, jamais « ce qui a compté » : la plus forte n'est pas toujours celle sans qui la partie ne se gagnait pas.
+ */
+export function ligneCoupes(compte, nommee = false) {
+  const { coupes: n, tuees, utiles: u } = compte, une = n === 1, dernier = nommee && compte.baisse > 0;
+  const forte = compte.forte > 0 && !(dernier && compte.quand === compte.forteQuand), laCoupe = forte && !compte.forteMorsure;
+  const pris = `(− ${Math.round(compte.forte)} S)`, heure = duree(compte.forteQuand + 1), ote = 'lui a ôté de quoi manger', l = [];
+  if (n < 0 && laCoupe) l.push(`Ta coupe de ${heure} ${ote} ${pris}.`);   // (une sauvegarde d'avant 194 d : le nombre de tes coupes n'est pas connu)
+  if (n > 0) {
+    const tue = `${tuees === 0 ? 'n\'' : ''}${une ? 'a' : 'ont'} tué ${tuees === 0 ? 'aucune cellule' : tuees === 1 ? '1 cellule' : `${tuees} cellules`} d'Azur`;
+    const tes = une ? `Ta coupe${laCoupe && u > 0 ? ` de ${heure}` : ''} ${tue}` : `Tes ${n} coupes ${tue}`;
+    if (u === 0) l.push(tuees === 0 ? `${tes}.` : `${tes}, sans rien lui ôter à manger.`);
+    else if (une) l.push(dernier && !compte.parMorsure ? `${tes}.` : `${tes} et ${ote}${laCoupe ? ` ${pris}` : ''}.`);
+    else if (u === 1) l.push(`${tes}. Une seule ${ote}${laCoupe ? `, à ${heure} ${pris}` : ''}.`);
+    else l.push(`${tes}. ${u === n ? 'Toutes' : u} lui ont ôté de quoi manger${laCoupe ? `, la plus forte à ${heure} ${pris}` : ''}.`);
+  }
+  if (forte && compte.forteMorsure) l.push(`Ta Morsure de ${heure} ${u > 0 ? 'aussi' : ote} ${pris}.`);
+  return l.length === 0 ? null : l.join(' ');
+}
 
 /** Ce qui a donné la victoire, ou null. */
 export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'contact' && (voieContact(choix, azur) ?? CHOIX_AZUR[choix])) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
@@ -133,10 +154,12 @@ export function lignesFin(lieu, cause, choix = null, azur = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
   if (cause === 'objectif') {
     const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
-    return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null].filter(l => l);
+    return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null].filter(l => l);
   }
   const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
   if (r !== null) lignes.push(r);
+  const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null;
+  if (c !== null) lignes.push(c);
   if (g !== null) lignes.push(g);
   return lignes;
 }

@@ -11,29 +11,29 @@ import { VI_COEUR, IA_GENRE, IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENR
   CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S, GENRES_COUP } from './lecteur-trame.js';
 
 /**
- * Un suivi neuf. Ce qui se lit à la fin : le coup que la carte nomme, `baisse` (S, 0 : aucun), `quand` (son tic) et `parMorsure` (sinon une coupe) : celui qui a
- * pris ses derniers S, sinon le plus fort ; `coupes` (−1 : nombre inconnu), `tuees` et `utiles`, tes coupes chez elle, les cellules qu'elles ont tuées, celles
+ * Un suivi neuf. Ce qui se lit à la fin : le coup qui a pris ses derniers S, `baisse` (S, 0 : aucun), `quand` (son tic) et `parMorsure` (sinon une coupe) ; le plus
+ * fort de la partie, de même, `forte`, `forteQuand` et `forteMorsure` ; `coupes` (−1 : nombre inconnu), `tuees` et `utiles`, tes coupes chez elle, les cellules qu'elles ont tuées, celles
  * qui lui ont pris du S ; `vises`, un bit par flocon tenu qu'Azur a visé ; `tiens` et `siens`, les flocons que tu tenais et ceux qu'elle tenait à la dernière
  * trame où la faim la laissait à ta merci (165 b). `tic` : celui de la dernière trame lue.
  */
-export const creerSuiviCompte = () => ({ tic: -1, baisse: 0, quand: -1, parMorsure: false, coupes: 0, tuees: 0, utiles: 0, vises: 0, tiens: 0, siens: 0 });
+export const creerSuiviCompte = () => ({ tic: -1, baisse: 0, quand: -1, parMorsure: false, forte: 0, forteQuand: -1, forteMorsure: false, coupes: 0, tuees: 0, utiles: 0, vises: 0, tiens: 0, siens: 0 });
 
 /** Lit une trame dans le suivi `s`. Une partie recommencée repart de zéro. Hors de la donnée `conduite` (VI_COEUR à −1), rien : la fin d'Azur ne montre plus son cœur, et la carte garde le dernier relevé. Sans allocation. */
 export function suivreCompte(vue, s) {
   const M = vue.vivres, tic = vue.tic;
-  if (tic < s.tic) { s.baisse = 0; s.quand = -1; s.parMorsure = false; s.coupes = 0; s.tuees = 0; s.utiles = 0; s.vises = 0; s.tiens = 0; s.siens = 0; }
+  if (tic < s.tic) { s.baisse = 0; s.quand = -1; s.parMorsure = false; s.forte = 0; s.forteQuand = -1; s.forteMorsure = false; s.coupes = 0; s.tuees = 0; s.utiles = 0; s.vises = 0; s.tiens = 0; s.siens = 0; }
   s.tic = tic;
   if (vue.coups !== undefined) suivreCoups(vue.coups, s);
   if (M === undefined || M[VI_COEUR] < 0) return;
   suivreVises(vue, s); suivreTenus(vue, s);
 }
 
-// (194 d) le relevé de la règle : le coup qui a pris ses derniers S, tant qu'elle n'a rien retrouvé ; sinon le plus fort (167 b)
+// (194 d) le relevé de la règle : le coup qui a pris ses derniers S, tant qu'elle n'a rien retrouvé, et le plus fort. Forme d'avant (167 b, 194 d) : le plus fort à la
+// place du dernier, quand il n'y en avait pas ; rejouée sans lui, la partie se gagnait aussi vite deux fois sur neuf (tools/sondes/coups-194.mjs, --compter)
 function suivreCoups(C, s) {
   if (C[CJ_FORT_S] < 0) return;   // (−1 partout : hors de l'objectif rivale, ou Azur n'est plus)
-  const dernier = C[CJ_DERNIER_TIC] >= 0;
-  s.parMorsure = C[dernier ? CJ_DERNIER_GENRE : CJ_FORT_GENRE] === GENRES_COUP.morsure;
-  s.quand = C[dernier ? CJ_DERNIER_TIC : CJ_FORT_TIC]; s.baisse = C[dernier ? CJ_DERNIER_S : CJ_FORT_S];
+  s.parMorsure = C[CJ_DERNIER_GENRE] === GENRES_COUP.morsure; s.quand = C[CJ_DERNIER_TIC]; s.baisse = C[CJ_DERNIER_S];
+  s.forteMorsure = C[CJ_FORT_GENRE] === GENRES_COUP.morsure; s.forteQuand = C[CJ_FORT_TIC]; s.forte = C[CJ_FORT_S];
   s.coupes = C[CJ_COUPES]; s.tuees = C[CJ_TUEES]; s.utiles = C[CJ_UTILES];
 }
 

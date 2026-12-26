@@ -593,7 +593,7 @@ export function choixAzur(vue) {
  * (VO_PAS) ; `merci`, le sort de sa merci : null (jamais), 'tenue', 'coeurMort' (merciLeve, le cœur mort : rang −1) ou 'passee'
  * (merciLeve) ; `devore`, si Azur a dévoré le joueur. (Décision 162 g) `flocons` : un bit par flocon qui a nourri son cœur (champ 51).
  * (Décision 163 h) `vivres` : le plus haut de ses vivres et le flocon de plus, pour le panneau (vivres-azur.js).
- * (Décision 163 j) `compte` : la plus forte baisse de ses vivres que le joueur a causée, et les flocons tenus qu'elle visait (ce-qui-a-compte.js).
+ * (Décision 163 j) `compte` : ce que les coups du joueur lui ont pris (194 d), et les flocons tenus qu'elle visait (ce-qui-a-compte.js).
  */
 export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte() }; }
 
