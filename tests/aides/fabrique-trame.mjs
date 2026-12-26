@@ -56,8 +56,10 @@
 //   Clés `echeances` (champ 48, lot S1-1c : 8 lignes au plus de 6 entiers au plus, colonnes EC_*) et `budget` (champ 49 :
 //   une ligne de 8 nombres au plus, colonnes BP_*) ; ce qui n'est pas donné vaut 0, comme dans une trame sans échéance.
 //   Clé `vivres` (champ 51, décision 162 e : une ligne de 6 entiers au plus, colonnes VI_*) ; ce qui n'est pas donné vaut −1.
+//   Clé `coups` (champ 54, décision 194 d : une ligne de 9 entiers au plus, colonnes CJ_*) ; ce qui n'est pas donné vaut −1.
+//   Clé `comptes` (champ 55, décision 194 b : une ligne de 44 nombres au plus, colonnes CG_*) ; ce qui n'est pas donné vaut 0.
 //   Clé `chemins` (champ 52, décision 172 c : 4 lignes au plus de 9 entiers au plus, colonnes CM_*) ; sans elle, celui de chaque cœur qui a une
-//   `cible`, sur la carte (chemin-coeur.mjs). Clé `cheminsPoussee` (champ 54, décision 182 c : la Poussée en cours, puis l'aperçu, 30 entiers au plus, colonnes PP_*) ; 0 sans elle.
+//   `cible`, sur la carte (chemin-coeur.mjs). Clé `cheminsPoussee` (champ 56, décision 182 c : la Poussée en cours, puis l'aperçu, 30 entiers au plus, colonnes PP_*) ; 0 sans elle.
 //   Clé `porteeLame` (champ 53 : un nombre, une fonction (x, y, i) ou un tableau de N octets, PL_*) ; sans elle, celle de la carte (portee-lame.mjs).
 // Une liste trop longue, une carte mal formée ou un nom inconnu lèvent une RangeError.
 //
@@ -370,7 +372,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'cheminsPoussee'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
     for (let r = 0; r < P.ordres.lignes; r++) {
@@ -381,11 +383,14 @@ export function fabriquerTrame(d, tampon) {
   } else if (d.s1?.ordres !== undefined) throw new RangeError('fabrique : ordres n\'est pas dans la disposition de la trame');
   // 51. Vivres de la rivale (décision 162 e) : −1 partout sans description (hors de l'objectif rivale).
   if (P.vivres !== undefined) for (let c = 0; c < P.vivres.largeur; c++) ecrire('vivres', c, -1);
+  // 54. Coups du joueur sur la rivale (décision 194 d) : −1 partout sans description, de même.
+  if (P.coups !== undefined) for (let c = 0; c < P.coups.largeur; c++) ecrire('coups', c, -1);
   // 48. Échéances et 49. Budget du pouls (lot S1-1c) : 0 partout sans description.
-  for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'cheminsPoussee']) {
+  // 55. Comptes du gain (décision 194 b) : 0 partout sans description.
+  for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'coups', 'comptes', 'cheminsPoussee']) {
     if (d.s1?.[nom] === undefined) continue;
     if (P[nom] === undefined) throw new RangeError(`fabrique : ${nom} n'est pas dans la disposition de la trame`);
-    const lignes = liste(nom === 'budget' || nom === 'vivres' ? [d.s1[nom]] : d.s1[nom], P[nom].lignes, `lignes de ${nom}`);
+    const lignes = liste(nom === 'budget' || nom === 'vivres' || nom === 'coups' || nom === 'comptes' ? [d.s1[nom]] : d.s1[nom], P[nom].lignes, `lignes de ${nom}`);
     lignes.forEach((l, r) => {
       if (l === null || l === undefined) return;
       if (l.length > P[nom].largeur) throw new RangeError(`fabrique : ligne de ${l.length} valeurs dans ${nom}, ${P[nom].largeur} au plus`);

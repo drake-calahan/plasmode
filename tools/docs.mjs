@@ -1,13 +1,15 @@
 // Les documents disent-ils la même chose que le jeu ? Une seule source de vérité : ACTS et LEVELS dans src/levels.js.
 //   node tools/docs.mjs            vérifie le manuel, le LISEZMOI et le README (sort en erreur si un compte ou un nom diverge)
 //   node tools/docs.mjs --ecrire   réécrit dans docs/MANUEL.md le tableau des actes et des lieux, entre ses deux repères
-import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // levels.js importe sim.js : on charge les deux depuis une copie en .mjs, pour que Node les lise comme des modules
-const tmp = tmpdir();
+// (décision 197 e : dans un dossier à elle seule, effacé à la sortie)
+const tmp = mkdtempSync(path.join(tmpdir(), 'plasmode-docs-'));
+process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));
 copyFileSync('src/sim.js', path.join(tmp, 'plasmode-sim.mjs'));
 copyFileSync('src/gl.js', path.join(tmp, 'gl.js'));
 writeFileSync(path.join(tmp, 'plasmode-levels.mjs'), readFileSync('src/levels.js', 'utf8').replace("'./sim.js'", "'./plasmode-sim.mjs'"));

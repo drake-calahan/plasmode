@@ -50,7 +50,7 @@ const propose = (b, etat = {}) => { const p = proposer(b.vue, etat, { notions: T
 test('161 h, 168 e : la table porte six lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
   const textes = Object.fromEntries(PROPOSITIONS.map(p => [p.id, nue(p.texte)]));
   assert.deepEqual(textes, {
-    mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre', coeur: 'Ton cœur a faim ici : rapproche-le du flocon, gratuit tant qu\'il a faim',   // (décision 191 a ; forme d'avant : sans « gratuit tant qu'il a faim »)
+    mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre', coeur: 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit',   // (décision 191 a ; formes d'avant : sans « c'est gratuit », puis « gratuit tant qu'il a faim », jusqu'à 197 a)
    
     tenir: 'Ce bras s\'amincit : tiens-le', route: 'La Route est un Appel qui passe par où tu veux', dabord: 'Tes bras se partagent : dis lequel passe d\'abord' });
   // (décision 192 c, T2b-1b : une Route tenue ne change l'issue d'aucun des trois lieux, docs/v2/s1/releves/t2b1b-fourche-*.jsonl ; l'écran n'en fait plus une

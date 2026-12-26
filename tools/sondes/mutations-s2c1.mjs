@@ -90,7 +90,7 @@ const MUTATIONS = [
   ['P2', 'la bulle de première rencontre s\'use pendant un ordre', PR, 'e.pause || ordreEnCours(e)', 'e.pause', ecran],
   // Les corrections après la contre-épreuve (docs/v2/s1/contre-s1-2c1.md)
   // F : D1 et m1, ce que « d'abord » fera, et l'Appel déjà parti
-  ['F1', 'la bulle dit « Servir d\'abord » à l\'épingle qui l\'est déjà', OR, 'const mot = deja => (deja ? BULLES.plusServir : BULLES.servir),', 'const mot = () => BULLES.servir,', corr],
+  ['F1', 'la bulle dit « Servir d\'abord » à l\'épingle qui l\'est déjà', OR, "const mot = (deja, sien) => (deja ? BULLES.plusServir : avertir(BULLES.servir, 'Servir', sien)),", "const mot = (deja, sien) => avertir(BULLES.servir, 'Servir', sien),", corr],
   ['F2', '« d\'abord » s\'ôte sans un mot', CT, 'if (sienne) dire(\'dabordOte\');', '', corr],
   ['F3', 'à la pause, la bulle oublie le « d\'abord » qu\'on vient de donner', CT, 'const porteuse = () => (porteuseDue >= 0 ? porteuseDue : epinglePremiere(vue));', 'const porteuse = () => epinglePremiere(vue);', corr],
   ['F4', '[Tenir] sur un Appel déjà parti prend un second jeton', OR, 'if (a === null || a.route || !tenirConvient(vue, a.x, a.y)) return reponse(', 'if (a !== undefined) return reponse(', corr],

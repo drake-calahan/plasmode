@@ -212,6 +212,7 @@ export function creerControle({
   // (contre-s1-2c1.md, D2) la question recouverte par ce qui s'est ouvert sur elle, ou par le glisser en cours : elle revient (rendreQuestion)
   let questionGardee = null;
   let vitesse = 1, memoire = 1, lents = 0, lentille = 0;
+  let arretDeLaPage = false;   // (décision 194 f) la page a arrêté le temps elle-même, à la merci ; le joueur n'y a pas touché depuis
   let nutriment = 0;                         // (J3, § 2.1) le nutriment de l'addition du bandeau à K ≥ 2 : S au départ
   let consomme = false;                      // le glisser en cours ne donnera rien (la pioche est ouverte)
   let pincement = false, pinceX = NaN, pinceY = NaN, cumulMolette = 0;
@@ -1293,11 +1294,13 @@ export function creerControle({
   function palier(pas, x, y) { changerPalier(camera, pas, x, y); loupe = null; }
 
   function basculerPause() {
+    arretDeLaPage = false;
     if (vitesse > 0) { memoire = vitesse; vitesse = 0; } else vitesse = memoire;
     regler(vitesse);
   }
-  function choisirVitesse(v) { vitesse = v; memoire = v; regler(v); }
+  function choisirVitesse(v) { arretDeLaPage = false; vitesse = v; memoire = v; regler(v); }
   function vitesseSuivante() {
+    arretDeLaPage = false;
     if (vitesse === 0) vitesse = memoire;
     else vitesse = VITESSES[(VITESSES.indexOf(vitesse) + 1) % VITESSES.length];
     memoire = vitesse;
@@ -1671,7 +1674,7 @@ export function creerControle({
     const A = v.apercuActe;
     if (fantome === null || A === undefined || A[AA_RAISON] === 0 || A[AA_CODE] !== COMMANDES[fantome.type] || !APERCUS_ACTE_I.has(fantome.type) || (fantome.type === 'traiter' && fantome.acte !== 'devorer' && fantome.acte !== 'epargner')) return;
     fantome = null; annulerFantome();
-    // (182 b) une Poussée dont le chemin est bouché : le champ 54 porte le détail de sa raison
+    // (182 b) une Poussée dont le chemin est bouché : le champ 56 porte le détail de sa raison
     refuserIci(A[AA_CODE], A[AA_RAISON], A[AA_CODE] === COMMANDES.pousser ? v.cheminsPoussee[PP_APERCU * PP_LARGEUR + PP_DETAIL] : 0); rearmer(A[AA_CODE], A[AA_RAISON]);
   }
   function trameJ2(v) {
@@ -1715,7 +1718,7 @@ export function creerControle({
       // (lot V1, décision 148 b) la feuille ouverte d'elle-même ne recouvre pas le corps de la rivale à merci : la caméra
       // garde sa cellule révélée la plus basse au-dessus de la feuille, comme une feuille ouverte sur une cellule
       garderRivaleAuDessus(v, feuille.org);
-      if (vitesse > 0) basculerPause();
+      if (vitesse > 0) { basculerPause(); arretDeLaPage = true; }
       return;
     }
   }
@@ -2044,6 +2047,9 @@ export function creerControle({
         if (refusPrevuEchange(c)) return false;
         fantome = null; feuille = null;
         soumettre(c); confirmerFantome(c);
+        // (décision 194 f) Dévorer ou Épargner choisi, la page relance le temps qu'elle avait arrêté pour ce choix : rien d'autre n'attend le joueur, et la
+        // plaque lui demandait encore de choisir. Forme d'avant : le temps restait arrêté, jusqu'à ▶
+        if (c.type === 'traiter' && arretDeLaPage && vitesse === 0) basculerPause();
         return true;
       }
       // (lot I4, § 3.1 et § 3.2) la feuille de la rivale à l'acte II : [Troc] ouvre la feuille de Troc à l'étape 1

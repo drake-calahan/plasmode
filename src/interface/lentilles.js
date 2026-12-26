@@ -23,7 +23,7 @@ import {
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
-import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, aFaim, COEUR_SANS_SUCRE, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
@@ -234,7 +234,7 @@ export const FLECHE_MIN = 3;
  * ou le centre de son flocon ; le cœur du cinquième joueur neuf a reculé de quatre cellules pendant qu'elle pointait devant lui.
  * Sans chemin, l'étiquette seule au-dessus du cœur (`trait` faux) : « Cœur affamé » s'il a faim (`affame`, décision
  * 163 k), sinon « Ton cœur cherche à manger » ; jamais un trait vers un endroit où il ne va pas (décision 157 e, défaut N4 du second joueur neuf).
- * Un cœur qui reste en place dans un corps qui perd (`enPlace`) n'a pas de flèche : la cause seule, « Ton cœur ne reçoit rien ».
+ * Un cœur qui reste en place dans un corps qui perd (`enPlace`) n'a pas de flèche : la cause seule, « Ton cœur ne reçoit rien » d'un Trésor vide, sinon « Peu de sucre arrive ici » (199 a, 3).
  * Un cœur `repu` ne porte que le mot court, « Ton cœur part manger » (décision 184 h ; avant, sa flèche sans un mot).
  * (Décision 186 b) Un cœur que le joueur envoie quelque part (`ordre`, ses pas au champ 52) a la même flèche, le long du chemin de son ordre, et dit
  * « Ton cœur va où tu l'envoies : 12 pas » ; à l'étroit, « Ton cœur y va : 12 pas ».
@@ -247,7 +247,7 @@ function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affa
   const f = t.fleche, tete = t.q, X = f.px, Y = f.py, C = vue.chemins, b = r * CM_LARGEUR, n = enPlace || C === undefined ? 0 : C[b + CM_PAS];
   const px = Math.round(p.x) | 0, py = Math.round(p.y) | 0;   // aux pixels entiers : un nombre à virgule passé à la toile alloue (ecran-allocations)
   f.x0 = px; f.y0 = py; f.x1 = px; f.y1 = py; f.trait = n > 0; f.pas = n; X[0] = px; Y[0] = py;
-  f.texte = ordre > 0 ? motOrdre(ordre) : enPlace ? COEUR_SANS_SUCRE : n > 0 ? (affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS) : affame ? TEXTE_FAIM : TEXTE_CHERCHE;   // (décision 181 a)
+  f.texte = ordre > 0 ? motOrdre(ordre) : enPlace ? (affame ? COEUR_SANS_SUCRE : COEUR_PEU) : n > 0 ? (affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS) : affame ? TEXTE_FAIM : TEXTE_CHERCHE;   // (décision 181 a)
   f.court = ordre > 0 ? motOrdreCourt(ordre) : affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;
   f.l = pair(mesurer(f.texte)); f.h = HAUTEUR_ETIQUETTE;
   // plus court au portrait d'un téléphone, et là où le long ne trouve pas de place (poserFleche)

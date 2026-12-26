@@ -5,7 +5,7 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  PL_BOUT, PL_BRAS, PL_TRAIT, OR_DABORD, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  PL_BOUT, PL_BRAS, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
 } from './lecteur-trame.js';
@@ -87,6 +87,20 @@ export function refusDabord(vue, numero, autres = 0) {
   let n = 0;
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && attire(vue, r * EP_LARGEUR)) n++;
   return n + autres > 1 ? 0 : REFUS_ECRAN.seul;
+}
+/** (194 f) Les pointes d'un pouls à partir desquelles un bras avance à vue d'œil : dessous, « ralentira » ne se verrait pas (tools/sondes/dabord-194.mjs). */
+export const BRAS_AVANCE = 20;
+/**
+ * (Décision 194 f) Combien d'autres bras que celui de `numero` ralentiront si celui-ci passe d'abord : les épingles Prendre, Explorer et Route qui ont reçu au
+ * moins BRAS_AVANCE pointes au dernier pouls (champ 50). [D'abord] leur en ôte plus des trois quarts ; un Tenir, une Morsure et un Relier n'ont pas été mesurés, et ne se disent pas.
+ */
+export function brasRalentis(vue, numero) {
+  let n = 0;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const e = vue.epingles[r * EP_LARGEUR + EP_NUMERO], b = r * OR_LARGEUR, t = vue.ordres[b + OR_ORDRE];
+    if (e !== VIDE && e !== numero && (t === TYPES_EPINGLE.gisement || t === TYPES_EPINGLE.etendue || t === TYPES_EPINGLE.route) && vue.ordres[b + OR_SERVIE] >= BRAS_AVANCE) n++;
+  }
+  return n;
 }
 /**
  * Les Appels en route que la trame ne montre pas en épingle : ceux qu'un jeton sous verrou attend (champ 10), et, dans `attendus`

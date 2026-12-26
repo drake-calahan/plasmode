@@ -26,7 +26,7 @@ const site = (x, y, mat, etat) => { const l = new Array(16).fill(0); l[0] = 4; l
 
 // tout ce que la carte sait écrire à l'acte I, dans des scènes qui ne se gênent pas
 const G = F.GENRES_INTENTION, EPINGLES = [{ numero: 3, x: 50, y: 42, t0: 100 }, { numero: 5, x: 62, y: 34, t0: 160 }];
-// (refondu à la décision 182 (c) du J3 : l'épingle dit ce que la Poussée a fait de son chemin, champ 54 ; forme d'avant, partout : le reste à verser, « 20 S »)
+// (refondu à la décision 182 (c) du J3 : l'épingle dit ce que la Poussée a fait de son chemin, champ 56 ; forme d'avant, partout : le reste à verser, « 20 S »)
 const POUSSE = '2\u00a0cellules sur\u00a08';
 const PLEINE = () => monde({
   s1: { cheminsPoussee: [[3, 8, 2, 750, 1500, 340]] },

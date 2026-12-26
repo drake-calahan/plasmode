@@ -30,15 +30,15 @@ const MUTATIONS = [
   ['A8', 'un cœur qui n\'arrivera pas ne le dit pas', A2, 'if (duree < 0) return', 'if (duree < -9) return', duree],
   ['A9', 'au portrait, la bande ne dit ni les pas, ni le prix, ni la durée', HU, 'if (d.portrait && m.fantome !== null && e.fantome.type', 'if (d.portrait && m.fantome === null && e.fantome.type', duree],
   // B : la flèche suit un déplacement ordonné (186 b)
-  ['B1', 'la trame ne porte que le chemin de la faim', CO, 'if (H.deplacement.actif === 1) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);', '', ordonne],
-  ['B2', 'le chemin d\'un ordre n\'est pas marqué', TR, 'cs[h].deplacement.actif === 1 ? CM_ORDONNE : 0', 'cs[h].deplacement.actif === 1 ? 0 : 0', ordonne],
+  ['B1', 'la trame ne porte que le chemin de la faim', CO, 'if (H.deplacement.actif !== 0) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);', '', ordonne],
+  ['B2', 'le chemin d\'un ordre n\'est pas marqué', TR, 'cs[h].deplacement.actif !== 0 ? CM_ORDONNE : 0', 'cs[h].deplacement.actif !== 0 ? 0 : 0', ordonne],
   ['B3', 'le premier pas annoncé n\'est pas celui de la règle', CO, 'for (let d = 0; d < 8; d++) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] - 1 && ouverte(monde, c, d)) return v; }\n  return -1;\n}\n/**\n * (Décision 186 b) Le chemin', 'for (let d = 7; d >= 0; d--) { const v = c + voisin[d]; if (gen[v] === g && dist[v] === dist[c] + 1 && ouverte(monde, c, d)) return v; }\n  return -1;\n}\n/**\n * (Décision 186 b) Le chemin', ordonne],
   ['B4', 'la flèche d\'un ordre dit la faim', LE, 'f.texte = ordre > 0 ? motOrdre(ordre) : enPlace', 'f.texte = enPlace', ordonne],
   ['B5', 'au téléphone aussi', LE, 'f.court = ordre > 0 ? motOrdreCourt(ordre) : affame', 'f.court = affame', ordonne],
   ['B6', 'pendant l\'ordre, la faim annonce encore un départ', VE, ' || ordreDuCoeur(vue, r) > 0) return null;', ') return null;', ordonne],
   ['B7', 'la fiche ne dit pas l\'ordre', EV, 'pourquoi: ordre > 0 ? [', 'pourquoi: false ? [', ordonne],
   ['B8', 'pendant l\'ordre, l\'écran propose de rapprocher le cœur', PR, 'ordreDuCoeur(vue, r) > 0 || tic - Math.max', 'tic - Math.max', ordonne],
-  ['B9', 'le cœur en route, « Trésor plein » dit encore de le déplacer', HU, " && ordreDuCoeur(vue, 0) === 0 && ordreDuCoeur(vue, 1) === 0 ? 4 : 0", ' ? 4 : 0', ordonne],
+  ['B9', 'le cœur en route, « Trésor plein » dit encore de le déplacer', HU, " && ordreDuCoeur(vue, 0) === 0 && ordreDuCoeur(vue, 1) === 0 && deplacerCoute", ' && deplacerCoute', ordonne],
   // C : une Morsure hors de portée qui mordra (186 c)
   ['C1', '« Trop loin » reste, même quand l\'aperçu la voit mordre', HU, '(yArrive(vue, c, defaut) ? MORSURE_ARRIVE : defaut', '(false ? MORSURE_ARRIVE : defaut', arrive],
   ['C2', 'elle le promet sans rien prendre', HU, 'A[AA_Y] > 0 && A[AA_K1] >= 1000 * CELLULE_PRISE', 'A[AA_Y] > 0 && A[AA_K1] >= 0', arrive],

@@ -193,7 +193,7 @@ function faireCellule(monde, org, p) {
 }
 
 /**
- * Écrit dans `t`, à partir de `b`, le chemin de la Poussée en cours de l'organisme o (champ 54, PP_* de trame-format.js) ; des 0 sans elle. La trame l'écrit pour le
+ * Écrit dans `t`, à partir de `b`, le chemin de la Poussée en cours de l'organisme o (champ 56, PP_* de trame-format.js) ; des 0 sans elle. La trame l'écrit pour le
  * joueur, l'aperçu pour la jumelle où sa commande vient de jouer : le même calcul que la règle, puisque c'est sa ligne.
  */
 export function ecrireChemin(monde, o, t, b) {

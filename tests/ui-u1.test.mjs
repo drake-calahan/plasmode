@@ -250,15 +250,15 @@ test('U1-3 : champ 14 — OB_GISEMENT (gisement de relie et tenir, −1 sinon) e
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861504, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50)'); »
   // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861728, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49)'); »
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 861752, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51)'); »
-  // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 872712, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49),  … »
-  assert.equal(F.tailleTrame(104, 104), 872952, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53), puis + 240 (champ 54)');
+  // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 872712, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53)'); »
+  assert.equal(F.tailleTrame(104, 104), 873164, 'Éveil : 861 072 + 8 octets, puis + 16 (champ 47), puis + 408 (champ 50), puis + 224 (champs 48 et 49), puis + 24 (champ 51), puis + 144 et + 10 816 (champs 52 et 53), puis + 36 (champ 54), puis + 176 (champ 55), puis + 240 (champ 56)');
   // refondu au lot V1 du J3 (décision 148 b : le champ 47, « Voies de la rivale », Int32 × 4, suit le champ 46 ; la trame fait 78·N + 17 448 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031120); »
   // refondu au lot S1-1a (docs/v2/s1/SPEC.md § 3.1 : le champ 50, « Ordres et routes », Int32 × 6 × 17, suit le champ 47, 48 et 49 réservés ; la trame fait 78·N + 17 856 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031136); »
   // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031544); »
   // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031768); »
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1031792); »
-  // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1044932); »
-  assert.equal(F.tailleTrame(114, 114), 1045172);
+  // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(F.tailleTrame(114, 114), 1044932); »
+  assert.equal(F.tailleTrame(114, 114), 1045384);
   const ob = (nom, tic, journal) => [...vueDuLieu(nom, tic, journal).objectif];
   assert.deepEqual(ob('detour', 1).slice(4), [3, 0], 'Le détour : le flocon riche, gisement 3 ; aucun prélèvement passé');
   assert.deepEqual(ob('lampe', 1).slice(4), [3, -1], 'La lampe : tenir le gisement 3 ; pas de prélèvement');
@@ -481,7 +481,7 @@ test('U1-5 : la place de l\'Économie en haut à droite (212 px à e = 1, 288 px
   assert.equal(disposition(823, 707, { j2: true }).places.economie, undefined);
 });
 
-test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 212 px et libre au-delà (rien de coupé) ; l\'addition, le trésor et l\'alternance d\'avant cachés sous u1', () => {
+test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 246 px et libre au-delà (rien de coupé) ; l\'addition, le trésor et l\'alternance d\'avant cachés sous u1', () => {
   const document = creerDocument(), controle = { bouton: () => true };
   const hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
   const d = hud.disposer(823, 707, { u1: true }); ecran.disposer(823, 707, { u1: true });
@@ -489,7 +489,8 @@ test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 
   hud.image(modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d }));
   const E = role(document.body, 'economie');
   assert.ok(E && visible(E), 'le panneau Économie');
-  assert.equal(E.style.right, '8px'); assert.equal(E.style.top, '8px'); assert.equal(E.style.minWidth, '212px');
+  // (refondu, décision 194 a et c : « Trésor baisse à 10 / 15 S » et sa jauge, « Détail › » à côté du gain ; forme d'avant : au moins 212 px)
+  assert.equal(E.style.right, '8px'); assert.equal(E.style.top, '8px'); assert.equal(E.style.minWidth, '246px');
   assert.ok(!E.style.left && !E.style.width, 'ni gauche ni largeur fixées : le panneau s\'élargit vers la gauche');
   const b = modeleHud({ vue: v, etat: {}, camera: creerCamera({ largeur: v.W, hauteur: v.H }), disposition: d }).bandeau.economie;
   assert.equal(role(E, 'economie-surplus').textContent, b.surplus);

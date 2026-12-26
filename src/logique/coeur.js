@@ -19,7 +19,7 @@ import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 import { estCarmin } from './rivales/carmin.js';
-import { GENRES_INTENTION } from './trame-format.js';
+import { GENRES_INTENTION, CG_AUTRE, CG_COEUR } from './trame-format.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -663,7 +663,7 @@ function fondreCoeur(monde, org, p, r) {
   // Quorum (lot E1b du J3, partie 3 § 2.2) : drapeau `quorum` du jeu de la cellule du cœur qui fond ; son trésor brûle
   // (pertes de l'organisme) au lieu de passer à r
   if (placeJeu(monde, org, Pc.cellule, PC.quorum) === 1) {
-    for (let k = 0; k < monde.K; k++) { const t = Pc.tresor[k]; monde.brule[k] += t; E.cumul.pertes[k] += t; Pc.tresor[k] = 0; }
+    for (let k = 0; k < monde.K; k++) { const t = Pc.tresor[k]; monde.brule[k] += t; E.cumul.pertes[k] += t; Pc.tresor[k] = 0; if (k === 0) org.etatJ2.comptes[CG_AUTRE] += t; }
     oterCoeur(monde, org, p, r);
     return;
   }
@@ -911,7 +911,7 @@ export function coeurIrait(monde, org, H) {
  * (Décision 186 b) Un cœur que le joueur envoie quelque part : le chemin de son ordre (cheminOrdonne), et non celui de sa faim, que la règle tait alors.
  */
 export function cheminDuCoeur(monde, org, H, pas) {
-  if (H.deplacement.actif === 1) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);
+  if (H.deplacement.actif !== 0) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);
   const c = H.cellule, T = monde.travail, id = org.id, affame = H.faim >= 3, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
   if (c < 0 || (!affame && !essai)) return 0;
   const irait = coeurIrait(monde, org, H);
@@ -998,7 +998,7 @@ export function brulerTresorsGonfles(monde) {
     for (let h = 0; h < coeurs.length; h++) {
       const H = coeurs[h];
       if (placeJeu(monde, org, H.cellule, PC.greffeTresor) !== 1) continue;
-      for (let k = 0; k < monde.K; k++) { const q = 0.02 * H.tresor[k]; H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q; }
+      for (let k = 0; k < monde.K; k++) { const q = 0.02 * H.tresor[k]; H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q; if (k === 0) org.etatJ2.comptes[CG_AUTRE] += q; }
     }
   }
 }
@@ -1142,10 +1142,15 @@ function faimDuTic(monde, org, H) {
 
 /**
  * (décision 164 g du J3) Les pas ordonnés du cœur H d'`org` sont-ils gratuits ? Le cœur du joueur, tant qu'il a faim : 3 pouls, la condition même de la
- * marche de faim, qu'il la fasse encore (Le dédale, Carmin) ou non (décision 191 a ; avant, là où il reste en place, `coeurFixe`, l'affamé payait aussi).
+ * marche de faim, qu'il la fasse encore (Le dédale, Carmin) ou non (décision 191 a ; avant, là où il reste en place, `coeurFixe`, l'affamé payait aussi) ;
+ * et jusqu'au bout d'un ordre donné quand il avait faim (décision 197 a : un ordre garde le prix annoncé ; avant, le prix revenait avec le sucre).
  * Lue par avancerDeplacements et par l'aperçu (fantome.js). Pur.
  */
-export function pasGratuit(monde, org, H) { return org.id === 1 && faimDuTic(monde, org, H) >= 3; }
+export function pasGratuit(monde, org, H) { return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H); }
+/** Le cœur du joueur a-t-il faim, au sens de la marche de faim (3 pouls) ? Ce que demande un ordre pour être gratuit jusqu'au bout (deplacerCoeur, commandes.js). */
+export function coeurAffame(monde, org, H) { return org.id === 1 && faimDuTic(monde, org, H) >= 3; }
+/** (décision 197 a) `deplacement.actif` d'un ordre donné au cœur affamé du joueur : ses pas ne coûtent rien jusqu'à sa cible ; 1 : un ordre dont les pas se paient, 0 : aucun. */
+export const ORDRE_GRATUIT = 2;
 
 /**
  * (décision 165 e du J3) Une rivale presse-t-elle le cœur de rang `h` d'`org` ? Sa ligne de merci le dit : comptée dès le premier pas de contact où elle
@@ -1164,11 +1169,11 @@ export function coeurPresse(monde, org, h) {
 }
 
 /**
- * (décision 165 e du J3) Les tics entre deux pas ordonnés du cœur de rang `h` d'`org` : TICS_PAS, le rythme payé de J3-83 ; gratuits, celui de la
+ * (décision 165 e du J3) Les tics entre deux pas ordonnés du cœur de rang `h` d'`org` : TICS_PAS, le rythme de J3-83 ; tant qu'il a faim, celui de la
  * marche de faim (pasFaim), sauf quand une rivale le presse : affamé, il marche ; affamé et pressé, il court. Lue par avancerDeplacements et par
  * l'aperçu (fantome.js). Pur.
  */
-export function rythmePas(monde, org, h) { return pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }
+export function rythmePas(monde, org, h) { return coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse(monde, org, h) ? org.P.pasFaim | 0 : TICS_PAS; }
 
 /**
  * Étape des cœurs, tic ≡ 9 (mod 10), avant la migration de faim (J3-83) : chaque cœur dont le deplacerCoeur est actif
@@ -1176,8 +1181,8 @@ export function rythmePas(monde, org, h) { return pasGratuit(monde, org, org.eta
  * première dans l'ordre des voisines), s'il a PRIX_PAS_COEUR S au trésor : ils sont brûlés (Pertes de l'organisme), et
  * coeurDeplace { cause: 'commande' } est publié. Sous 2 S, ou si la case suivante porte un autre cœur, le pas attend.
  * (décision 164 g du J3) Tant que ses pas sont gratuits (pasGratuit), il ne paie rien, trésor vide ou non, et va au rythme de sa marche de
- * faim : un pas aux tics ≡ pasFaim − 1 seulement ; (décision 165 e) un par seconde tant qu'une rivale le presse (rythmePas). Rassasié, le prix et le
- * pas par seconde reviennent. La faim lue est celle de la cellule qu'il quitte ; la marche de faim la compte ensuite sur celle où il arrive.
+ * faim : un pas aux tics ≡ pasFaim − 1 seulement ; (décision 165 e) un par seconde tant qu'une rivale le presse (rythmePas). Rassasié, le pas par
+ * seconde revient, et le prix aussi, sauf si l'ordre a été donné affamé (décision 197 a). La faim lue est celle de la cellule qu'il quitte ; la marche de faim la compte ensuite sur celle où il arrive.
  * La cible atteinte, sortie du corps ou coupée de lui : le déplacement finit (au passage suivant pour un pas gratuit : la marche de faim n'en
  * ajoute pas un second au même tic). Un cœur ne change jamais de corps.
  */
@@ -1187,7 +1192,7 @@ export function avancerDeplacements(monde) {
     const org = orgs[id], cs = org.etat.coeurs;
     for (let h = 0; h < cs.length; h++) {
       const H = cs[h], D = H.deplacement;
-      if (D.actif !== 1) continue;
+      if (D.actif === 0) continue;
       const t = D.y * L + D.x, c = H.cellule;
       if (c === t || c < 0 || proprio[t] !== id) { D.actif = 0; continue; }
       const X = distancesDepuis(monde, org, t);
@@ -1199,7 +1204,7 @@ export function avancerDeplacements(monde) {
       let occupe = false;
       for (let q = 0; q < cs.length; q++) if (q !== h && cs[q].cellule === j) occupe = true;
       if (occupe) continue;
-      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; }
+      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; org.etatJ2.comptes[CG_COEUR] += PRIX_PAS_COEUR; }
       tissu[c] = 0; tissu[j] = 1; H.cellule = j;
       publier(monde, 'coeurDeplace', { org: id, coeur: h, vers: j, cause: 'commande' });
       if (j === t && !gratuit) D.actif = 0;

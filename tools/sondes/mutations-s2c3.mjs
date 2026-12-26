@@ -79,7 +79,7 @@ const MUTATIONS = [
   // A : autour des ordres (172 b 3, 173 a)
   ['A1', 'la place de la croix d\'une bulle partie laisse passer le toucher', HU, 'garde.hidden = false;', '', affichage],
   ['A2', 'l\'étiquette d\'Azur garde sa place à toutes les vues', LE, 'a.place = 0; v[0] = camera.cx;', 'v[0] = camera.cx;', affichage],
-  ['A3', '« meurent » se redit sous « Elle tient ici »', HU, 'morts: tient ? [] : morts, total: tient ? 0 : Math.round', 'morts, total: Math.round', affichage],
+  ['A3', '« meurent » se redit sous « Elle tient ici »', HU, 'morts: tient ? [] : morts, sauves, total: tient ? 0 : Math.round', 'morts, sauves, total: Math.round', affichage],
   ['A4', 'la première Morsure n\'a pas sa bulle', RC, 'type === TYPE_MORSURE ? K.morsure : ', '', affichage],
   ['A5', 'l\'automate lâche son Appel sans lire le ruban : il relie ou il tient', EC, 'd.ordre === \'tenir\' ? [] : reprises(C, d)', '[]', automate],
   ['A6', 'une odeur sous son corps : l\'automate y vise encore', EC, '? solPres(C, d.x, d.y) ?? d : d;', '? d : d;', automate],

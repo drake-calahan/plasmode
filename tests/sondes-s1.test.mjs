@@ -673,7 +673,8 @@ test('S1-2a2 (décisions 158 e et 159 c) : fumée de coeur-presse-s1.mjs — un 
   const l = (copie, degage, pas, perdu = null) => ({ joueur: 'assaut', graine: 1, moment: 'siege', copie, pas, degage, perdu });
   const r = resumer([l('rien', false, 0, 61), l('deplacer', false, 0, 61), l('riche', true, 5), l('rien', true, 0), l('deplacer', true, 2), l('riche', true, 6)]);
   assert.deepEqual(r.map(x => [x.copie, x.instants, x.payables, x.degages, x.part, x.perdus]), [['rien', 2, 0, 1, 0.5, 1], ['deplacer', 2, 1, 1, 0.5, 1], ['riche', 2, 2, 2, 1, 0]]);
-  const e = lancer('coeur-presse-s1.mjs', '--graines', '1-1', '--joueurs', 'assaut', '--expose', '--duree', '1300'); assert.equal(e.code, 0, e.erreur);
+  // (décision 197 a et b : la partie de la graine 1 change, Azur n'y presse plus son cœur avant 1 300 ; la graine 6 en a. Forme d'avant : graine 1)
+  const e = lancer('coeur-presse-s1.mjs', '--graines', '6-6', '--joueurs', 'assaut', '--expose', '--duree', '1300'); assert.equal(e.code, 0, e.erreur);
   // (décision 164 g, tâche S1-2a3 : la faim à l'instant, et si le pas ordonné est gratuit ; le résumé compte à part les cœurs affamés)
   const af = { ...l('deplacer', true, 1), gratuit: true }, q = resumer([af, { ...af, degage: false }, l('deplacer', true, 2)])[0]; assert.deepEqual([q.affames, q.degagesAffames, q.partAffames], [2, 1, 0.5]);
   assert.equal(resumer([l('rien', true, 0)])[0].partAffames, null);

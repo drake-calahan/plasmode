@@ -44,6 +44,7 @@ import { fluxOuvert } from '../coeur.js';
 import { installerMarques } from './marques.js';
 import { acquerir, estAcquis } from './acquis.js';
 import { greffe as greffeDe, exclue } from './greffes.js';
+import { CG_GENE } from '../trame-format.js';
 
 /** L'onde gagne 4 cellules par pouls. */
 export const RAYON_PAR_POULS = 4;
@@ -187,7 +188,7 @@ export function etapeExpression(monde) {
     // payé, l'attente est levée, le refus est publié, la carte reste acquise
     if (exclue(org, X)) { J.expressionEnAttente = null; refuser(monde, EXPRIMER, o, 'greffe exclue'); continue; }
     if (q > 0) {
-      H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q;
+      H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q; if (k === 0) J.comptes[CG_GENE] += q;   // (décision 194 b : le champ 55)
       J.accusFlux.depense += q * fluxOuvert(monde);   // J2-23 (lot 0a) : exprimer, quand il s'exécute, est une dépense
     }
     // l'ancien jeu : celui en place, sinon (aucune expression encore) celui du génome ; le jeu neuf, celui du génome changé

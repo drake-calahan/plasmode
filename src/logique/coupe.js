@@ -14,6 +14,7 @@ import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { rompreSiPacte } from './troc.js';
 import { causeMort } from './rupture.js';
 import { CAUSES_RUPTURE, PL_TRAIT, PL_BOUT, PL_BRAS, PL_PLAIE } from './trame-format.js';
+import { installerCoups, avantCoupe, apresCoupe } from './coups.js';
 
 /**
  * Projection sur le segment (x0, y0)–(x1, y1) de la cellule i (L : largeur de la maille), bornée à [0, 1], et carré de sa
@@ -84,6 +85,7 @@ export function installerCoupes(monde) {
   const N = monde.N, T = monde.travail;
   T.coupees = new Int32Array(N);
   T.bDist = new Int32Array(N).fill(LOIN); T.bTouchees = new Int32Array(N); T.bCompte = new Int32Array(1);
+  installerCoups(monde);   // (décision 194 d)
   auDeces(monde, tomberEntailles);
 }
 
@@ -336,6 +338,8 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
     }
     if (aEntailler === 0) break;
   }
+  // (décision 194 d : ce que cette coupe du joueur prend aux cœurs de la rivale visée, lu juste avant et juste après ; coups.js)
+  const releve = org.joueur && avantCoupe(monde, cib);
   let cellules = 0;
   if (aEntailler === 0) {
     // drapeau C : une cellule ôtée par ce coup porte une arête de q dont une cellule est dans le rectangle
@@ -363,6 +367,7 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
     publier(monde, 'coupe', { org: q, cellules, x0, y0, x1, y1, partiel, attaquant: o });
     cicatriser(monde, cellules);
   }
+  if (releve) apresCoupe(monde, cib, cellules);
   if (org.joueur && !cib.joueur) changerHumeur(monde, q, HUMEUR.coupe, 'coupe');
   // (lot R7, partie 2 § 3.5 : une coupe du joueur sur une rivale sous Pacte n'est pas refusée ; elle rompt le Pacte,
   // après l'Humeur de la coupe)
