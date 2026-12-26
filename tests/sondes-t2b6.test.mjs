@@ -25,8 +25,8 @@ test('fumée : tools/sondes/mutations-t2b6.mjs porte [Tenir], [D\'abord] et [Cœ
 
 test('fumée : tools/sondes/conseils-209.mjs (209-1) relève chaque proposition montrée à qui ne la suit pas, et ce que la minute d\'après en fait', () => {
   assert.deepEqual(conseilsDe('contact', 1, { duree: 1500 }).avis, [], 'à Premier contact, l\'écran ne propose plus rien (décision 209)');
-  const { avis, fin } = conseilsDe('detour', 1, { duree: 2300 }); assert.ok(avis.length >= 1 && avis[0].id === 'relier', JSON.stringify(avis.map(a => a.id)));
-  const a = avis[0]; assert.ok(fin - a.tic >= 600 && a.mien.length >= 1 && a.epingles.length > 0); assert.equal(typeof vrai(a, fin), 'boolean');
+  const { avis, fin } = conseilsDe('detour', 1, { duree: 2500 }); assert.ok(avis.length >= 1 && avis[0].id === 'relier', JSON.stringify(avis.map(a => a.id)));
+  const a = avis[0]; assert.ok(fin - a.tic >= 600 && a.mien.length >= 60 && a.epingles.length > 0); assert.equal(vrai(a, fin), null, 'le scalpel n\'est pas encore passé');
   // ce que « vrai » veut dire, sur des avis fabriqués : une minute, seconde par seconde
   const suite = (n, f) => Array.from({ length: n }, (_, k) => f(k)), dabord = (d, sert, o = {}) => ({ id: 'dabord', tic: 1000, x: 9, y: 9, epingles: [{ x: 9, y: 9, d: 12 }], d, sert, ...o });
   assert.equal(vrai(dabord(suite(60, () => 12), suite(60, () => 0)), 2000), true, 'le bras ne bouge pas');

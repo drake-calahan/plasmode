@@ -4,13 +4,15 @@
 //   route   : la Route jusqu'au même endroit, un jalon là où le chemin s'écarte le plus de la ligne droite ; l'Appel d'origine se lève (sans Appel libre, il se lève
 //             d'abord, et la Route part quand son jeton revient, comme la question « Remplacer quelle épingle ? ») ;
 //   relier  : les deux bras du plus court passage (le meilleur choix possible) ;   tenir : Tenir là où la bulle le montre ;
-//   coeur   : là où [Cœur] armé le marque (conseilCoeur ; avant le 26 décembre, la cellule d'à côté, sur le flocon vide de sa naissance : il ne suivait rien) ;   dabord : « d'abord » à l'épingle montrée ;   lever : l'épingle montrée, levée.
+//   dabord : « d'abord » à l'épingle montrée ;   lever : l'épingle montrée, levée.
+// [Cœur] ne se propose plus (décision 209). `coeur: true` : il envoie quand même son cœur affamé là où [Cœur] armé le marque (conseilCoeur), REACTION tics après, une fois par minute au plus.
+// (avant le 26 décembre, la sonde l'envoyait à la cellule d'à côté, sur le flocon vide de sa naissance : les relevés d'avant ne disent rien de [Cœur])
 // Sans Appel libre, Relier et Tenir lèvent l'épingle qu'un joueur lèverait (quiLever ; décision 209, lot T2b-6), et attendent son jeton ATTENTE tics au plus. Forme
 // d'avant, `leve: 'vieille'` : la plus vieille sans « d'abord » ; les trois Appels de l'ouverture ont le même âge, c'était toujours le flocon riche. [Mordre] ne paraît jamais : elle
 // répond à [Appel jusqu'ici], que ces joueurs ne pressent pas. L'ordre part par soumettreJoueur, comme le contrôle l'enverrait ; le joueur est supposé au
 // repos, sans bulle de première rencontre : c'est la borne haute de ce que l'écran propose.
 //
-//   node tools/sondes/suivre-ecran.mjs [--lieu detour] [--graines 1-20] [--sans] [--sauf dabord,coeur] [--leve vieille]     --sans : le même joueur, qui ne suit rien (le témoin) ;
+//   node tools/sondes/suivre-ecran.mjs [--lieu detour] [--graines 1-20] [--sans] [--sauf dabord,relier] [--leve vieille] [--coeur]     --sans : le même joueur, qui ne suit rien (le témoin) ;
 //                                                                         --sauf : les propositions qu'il lit et ne suit pas
 //   node tools/sondes/suivre-ecran.mjs --comparer f.jsonl [g.jsonl …]     les mêmes graines, qui suit contre qui ne suit pas (ces lignes, ou celles de plans-contact.mjs,
 //                                                                         plans ordres et vivres) : issues, tics, revenu, coupure, et le sort des parties par ordre proposé
@@ -22,14 +24,14 @@ import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { lireLieu } from '../automates/scriptes.mjs';
 import { evenements, soumettreJoueur } from '../../src/jeu/partie.js';
-import { creerPropositions, brasARelier, conseilCoeur } from '../../src/interface/propositions.js';
+import { creerPropositions, brasARelier, conseilCoeur, PAS_PROPOSITION } from '../../src/interface/propositions.js';
 import { apercuRoute } from '../../src/interface/route.js';
 import { coeursMobiles } from '../../src/interface/ordres.js';
 import { jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, BI_REVENU, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, JOUEUR, VIDE } from '../../src/interface/lecteur-trame.js';
 
 /** Le temps de lire la bulle, et celui d'attendre un jeton levé (tics). */
-export const REACTION = 20, ATTENTE = 120;
+export const REACTION = 20, ATTENTE = 120, MINUTE = 600;
 const epingles = v => { const l = []; for (let r = 0; r < EP_LIGNES; r++) { const b = r * EP_LARGEUR; if (v.epingles[b + EP_NUMERO] !== VIDE) l.push({ n: v.epingles[b + EP_NUMERO], x: v.epingles[b + EP_X], y: v.epingles[b + EP_Y], t0: v.epingles[b + EP_T0], dabord: v.ordres?.[r * OR_LARGEUR + OR_DABORD] === 1 }); } return l; };
 const tenu = (v, n) => { for (let r = 0; r < GI_LIGNES; r++) if (v.gisements[r * GI_LARGEUR + GI_NUMERO] === n) return (v.gisements[r * GI_LARGEUR + GI_TENU_RAYON] & 1) === 1; return false; };
 /** La Route jusqu'à (x, y) : un jalon où le chemin s'écarte le plus de la ligne droite, au besoin un ou deux de plus ; null sans chemin. */
@@ -60,10 +62,10 @@ export function creerMarche() {
   };
 }
 /** Le joueur qui suit l'écran : à donner à partieEcranJ2 (`suivre`, `voir`) ; `suit` : false, il lit et ne fait rien ; `sauf` : les propositions qu'il lit et ne suit
- * pas ; `leve` : sans Appel libre, l'épingle qu'un « joueur » lèverait (quiLever), ou la plus « vieille » (forme d'avant). */
-export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur' } = {}) {
+ * pas ; `leve` : sans Appel libre, l'épingle qu'un « joueur » lèverait (quiLever), ou la plus « vieille » (forme d'avant) ; `coeur` : il mène aussi son cœur affamé là où [Cœur] armé le marque. */
+export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coeur = false } = {}) {
   const L = lireLieu(lieu), Q = creerPropositions({ notions: [...L.notions, ...(L.aides ?? [])] }), propositions = [], refus = {}, envois = [], ob = L.objectif?.type === 'relie' ? L.objectif : null, mesures = { revenu: 0, ...(ob ? { coupure: ob.prelevements.map(() => 0) } : {}) };
-  const marche = creerMarche(); let P = null, courante = null, attente = null;
+  const marche = creerMarche(); let P = null, courante = null, attente = null, marquee = null, repos = 0;
   const ctx = arme => ({ etat: { jusquici: null, ...(arme ? { arme } : {}) }, rencontre: false, carte: false });
   const donner = c => { envois.push(c.type); soumettreJoueur(P, c); };
   // l'ordre `c` avec un Appel libre, ou celui que rend l'épingle `aLever` (celle que choisit `leve`, sinon)
@@ -75,11 +77,17 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur' } = 
   function executer(vue, p, o) {
     const { x, y } = p.ancre;
     if (p.id === 'dabord') { const e = epingles(vue).find(q => q.x === x && q.y === y); o.fait = e ? 'fait' : 'impossible'; if (e) donner({ type: 'prioriser', epingle: e.n }); return; }
-    if (p.id === 'coeur') { const r = coeursMobiles(vue).indexOf(y * vue.W + x), q = r < 0 ? null : conseilCoeur(vue, r); o.fait = q === null ? 'impossible' : 'fait'; if (q !== null) { o.vers = [q.x, q.y]; donner({ type: 'deplacerCoeur', coeur: r, x: q.x, y: q.y }); } return; }
     if (p.id === 'lever') { o.fait = epingles(vue).some(q => q.n === p.numero) ? 'fait' : 'impossible'; if (o.fait === 'fait') donner({ type: 'rappeler', epingle: p.numero }); return; }
     if (p.id === 'relier') { poser(vue, o, v => { const b = brasARelier(v); return b === null ? null : { type: 'appeler', ordre: 'relier', x: b.a[0], y: b.a[1], x2: b.b[0], y2: b.b[1] }; }); return; }
     if (p.id === 'tenir') { poser(vue, o, v => (v.proprio[y * v.W + x] === JOUEUR ? { type: 'appeler', x, y, ordre: 'tenir' } : null)); return; }
     if (p.id === 'route') { const e = epingles(vue).find(q => q.x === x && q.y === y); poser(vue, o, v => { const jalons = routeVers(v, x, y); return jalons === null ? null : { type: 'appeler', ordre: 'route', jalons }; }, e?.n ?? null); }
+  }
+  // [Cœur] armé marque un endroit : il l'y envoie, le temps de le voir
+  function menerCoeur(vue) {
+    const q = conseilCoeur(vue); if (q === null) { marquee = null; return; }
+    if (marquee === null) { const c = coeursMobiles(vue)[q.coeur], x = c % vue.W; propositions.push(marquee = { id: 'coeur', tic: vue.tic, suivi: null, fait: null, x, y: (c - x) / vue.W }); }
+    if (vue.tic - marquee.tic < REACTION) return;
+    marquee.suivi = vue.tic; marquee.fait = 'fait'; marquee.vers = [q.x, q.y]; donner({ type: 'deplacerCoeur', coeur: q.coeur, x: q.x, y: q.y }); marquee = null; repos = vue.tic + MINUTE;
   }
   return {
     propositions, refus, mesures,
@@ -93,6 +101,7 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur' } = 
       if (attente !== null) {
         if (jetonsLibres(vue) > 0) { const c = attente.faire(vue); attente.o.fait = c === null ? 'impossible' : 'fait'; if (c !== null) donner(c); attente = null; } else if (vue.tic > attente.fin) { attente.o.fait = 'jeton jamais revenu'; attente = null; }
       }
+      if (coeur && suit && vue.tic >= repos && vue.tic % PAS_PROPOSITION === 0) menerCoeur(vue);
       const p = Q.proposition();
       if (p === null) { courante = null; return; }
       if (courante === null || courante.id !== p.id) propositions.push(courante = { id: p.id, tic: vue.tic, suivi: null, fait: null, x: p.ancre.x, y: p.ancre.y });
@@ -101,8 +110,8 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur' } = 
   };
 }
 /** Une partie de `lieu`, jouée par l'automate à l'écran qui suit l'écran, ou non. */
-export function partieSuivie(lieu, graine, { suit = true, sauf = [], leve = 'joueur', duree = null } = {}) {
-  const S = suivreEcran(lieu, { suit, sauf, leve }), p = partieEcranJ2(lieu, graine, { duree, suivre: S.suivre, voir: S.voir });
+export function partieSuivie(lieu, graine, { suit = true, sauf = [], leve = 'joueur', coeur = false, duree = null } = {}) {
+  const S = suivreEcran(lieu, { suit, sauf, leve, coeur }), p = partieEcranJ2(lieu, graine, { duree, suivre: S.suivre, voir: S.voir });
   return { lieu, graine, suit, ...p.issue, ticGagne: p.ticGagne, avancement: +p.avancement.toFixed(3), ...S.mesures, propositions: S.propositions, refus: S.refus };
 }
 /** Par ordre proposé : dans combien de parties, combien de fois suivi, fait, et ce que ces parties deviennent. */
@@ -132,6 +141,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
   const [a, b = a] = lire('graines', '1-20').split('-').map(Number), l = [];
-  for (let g = a; g <= b; g++) { l.push(partieSuivie(lire('lieu', 'detour'), g, { suit: !process.argv.includes('--sans'), sauf: lire('sauf', '').split(',').filter(Boolean), leve: lire('leve', 'joueur') })); console.log(JSON.stringify(l.at(-1))); }
+  for (let g = a; g <= b; g++) { l.push(partieSuivie(lire('lieu', 'detour'), g, { suit: !process.argv.includes('--sans'), sauf: lire('sauf', '').split(',').filter(Boolean), leve: lire('leve', 'joueur'), coeur: process.argv.includes('--coeur') })); console.log(JSON.stringify(l.at(-1))); }
   console.log(JSON.stringify(resumer(l)));
 }
