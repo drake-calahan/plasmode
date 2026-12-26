@@ -163,8 +163,8 @@ test('172 (c) 3 : l\'épingle qui s\'éteint dit ce qui s\'éteint et pourquoi �
 // refondu à la décision 184 (f), cahier du J3, § 0.66 : « il use encore ce qui le touche » ne se dit que si une cellule à toi qui le touche perd (champ 21) ;
 // sinon il est coupé de son cœur, sans plus. Forme d'avant : la première phrase toujours, fausse un tiers du temps
 const REST = 'Reste d\'Azur : il use encore ce qui le touche', COUPE = 'Reste d\'Azur : coupé de son cœur', GRIS = segment(68, 60, 84, 60);
-test('172 (c) 5 : graine 22, de 2:44 à 3:10 — un reste d\'Azur qui touche ton corps porte son nom, sauf quand le combat le dit déjà ; un seul à la fois', () => {
-  let nommes = 0, tus = 0, camera = null;
+test('172 (c) 5 : graine 22, de 2:44 à 3:10 — un reste d\'Azur qui touche ton corps porte son nom, sauf quand le combat ou un Appel le dit déjà ; un seul à la fois', () => {
+  let nommes = 0, tus = 0, appel = 0, camera = null;
   suivre(22, [[1640, 1900]], (v, m) => {
     camera ??= cameraDe(v);
     assert.ok(m.restes.length <= 1, `tic ${v.tic} : ${m.restes.length}`);
@@ -173,9 +173,11 @@ test('172 (c) 5 : graine 22, de 2:44 à 3:10 — un reste d\'Azur qui touche ton
     assert.equal(m.restes.length, 1, `tic ${v.tic} : un reste touche ton corps`);
     const o = m.restes[0]; assert.ok(estReste(v, o.y * v.W + o.x)); assert.ok([REST, COUPE].includes(net(o.texte)), net(o.texte));
     const E = poser(m, camera).etiquettes, dit = E.some(e => e.genre === 'reste');
-    if (E.some(e => e.genre === 'tombe' && /reste d'Azur/.test(e.texte))) { assert.ok(!dit, `tic ${v.tic} : deux fois le même`); tus++; } else if (dit) nommes++;
+    // (étendu à la décision 203 d, 203-5 ; forme d'avant : le combat seul, `e.genre === 'tombe'`) un Appel qui s'éteint « contre un reste d'Azur » le nomme aussi : une fois, pas deux
+    if (E.some(e => e.genre === 'tombe' && /reste d'Azur/.test(e.texte))) { assert.ok(!dit, `tic ${v.tic} : deux fois le même`); tus++; }
+    else if (E.some(e => e.genre === 'usure' && /reste d'Azur/.test(e.texte))) { assert.ok(!dit, `tic ${v.tic} : deux fois le même, avec l'Appel`); appel++; } else if (dit) nommes++;
   });
-  assert.ok(nommes >= 40 && tus >= 100, `${nommes} fois nommé, ${tus} fois dit par le combat`);
+  assert.ok(nommes + appel >= 40 && tus >= 100, `${nommes} fois nommé, ${tus} fois dit par le combat, ${appel} par un Appel`);
 });
 
 test('172 (c) 5 : à sa naissance, un reste se nomme trois pouls même s\'il ne touche rien ; une rivale entière n\'en a pas ; son temps ne se dit que si la trame le sait', () => {
