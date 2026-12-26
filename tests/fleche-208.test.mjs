@@ -15,7 +15,7 @@ import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), { or: OR, bleu: BLEU } = COULEURS_SIGNES, TAILLES = [[1400, 966], [823, 707], [390, 844]];
 const fleches = q => q.signes.pose.filter(o => o.genre === 'combat');
 /** Une flèche tracée : sa couleur, où est sa pointe et où est sa queue ; `n`, ses sommets. */
-const tracees = q => q.N.formes.filter(f => f.couleur === OR || f.couleur === BLEU).filter(f => f.points.length >= 7).map(f => { const [pointe] = f.points, m = f.points.reduce(([a, b], [x, y]) => [a + x / f.points.length, b + y / f.points.length], [0, 0]); return { couleur: f.couleur, sens: [Math.sign(Math.round(pointe[0] - m[0])), Math.sign(Math.round(pointe[1] - m[1]))], n: f.points.length, points: f.points }; });
+const tracees = q => q.N.formes.filter(f => f.couleur === OR || f.couleur === BLEU).filter(f => f.points.length >= 7).map(f => { const [pointe] = f.points, m = f.points.reduce(([a, b], [x, y]) => [a + x / f.points.length, b + y / f.points.length], [0, 0]); return { couleur: f.couleur, sens: [Math.sign(Math.round(pointe[0] - m[0])) + 0, Math.sign(Math.round(pointe[1] - m[1])) + 0], n: f.points.length, points: f.points }; });
 const contactDe = q => { const L = []; for (let y = 48; y <= 57; y++) for (const x of [66, 67]) if (x === 67 || (y >= 49 && y <= 56)) L.push(versEcran(q.camera, x + 0.5, y + 0.5)); return L; };
 const ecart = (o, p) => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2));
 
@@ -34,7 +34,7 @@ test('208 b, 2 : deux combats loin l\'un de l\'autre ont chacun la leur ; un com
   assert.deepEqual(tracees(pageDe(v)).map(t => [t.couleur, t.sens[0]]).sort(), [[BLEU, -1], [OR, 1]].sort());
 });
 test('208 b, 2 : deux tailles, et deux seulement : la grande quand deux cellules au moins tombent en six secondes', () => {
-  const taille = contacts => Math.round(Math.max(...fleches(pageDe(lire(contacts))).map(o => o.l)));
+  const taille = contacts => Math.round(Math.max(...fleches(pageDe(lire(contacts))).map(o => 2 * o.r)));
   const petite = taille([[67, 52, 1]]), grande = taille([[67, 51, 1], [67, 52, 1]]); assert.ok(petite > 0 && grande >= 1.35 * petite, `${petite} puis ${grande}`);
   assert.equal(taille([[67, 49, 1], [67, 56, 1]]), petite, 'à plus de quatre cases, ce n\'est pas le même effort'); assert.equal(taille(segment(67, 48, 67, 57).map(([x, y]) => [x, y, 1])), grande); assert.equal(taille([[67, 52, 1], [66, 50, 2], [66, 51, 2]]), petite, 'ce que perd l\'autre ne compte pas');
 });

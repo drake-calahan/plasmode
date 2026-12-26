@@ -64,7 +64,8 @@ test('204 c : plus un de ces mots sur les deux toiles, aux trois tailles ; un ra
 });
 test('206 b, 3 : au plus trois signes près du contact ; la coupe d\'Azur d\'abord, puis tes bras, sa Morsure, et ce qui est à elle en dernier', () => {
   const contacts = [[66, 52, 1], [67, 52, 2]], L = [[2, G.morsure, 66, 54, 1, 330], [2, G.coupeEtrangere, 64, 52, 1, 350], [2, G.appelGisement, 69, 50, 0, -1]];
-  const q = pageDe(vue({ coeur: [70, 54], faim: 1, annonces: L, contacts })), T = tous(q); assert.equal(T[0], 'coupeAzur'); assert.equal(T[1], 'morsureAzur'); assert.ok(T.length <= 3, T.join());
+  const q = pageDe(vue({ coeur: [70, 54], faim: 1, annonces: L, contacts })), T = tous(q).filter(g => g !== 'combat');   // (208 b, 2) la flèche du combat est à part
+  assert.equal(T[0], 'coupeAzur'); assert.equal(T[1], 'morsureAzur'); assert.ok(T.length <= 3, T.join());
 });
 test('163 c : au doigt, chacun ouvre la feuille de ce qu\'il nomme ; et chaque dessin existe', () => {
   assert.deepEqual(['coeurAzur', 'morsureAzur', 'mange', 'reste'].map(g => SUJETS[g]), ['rivale', 'epingleRivale', 'epingleRivale', 'rivale']); for (const n of ['coeur', 'mange', 'brise']) assert.equal(typeof DESSINS[n], 'function', n);

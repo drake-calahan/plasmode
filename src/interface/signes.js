@@ -1,14 +1,14 @@
 // PLASMODE v2 — les signes de la carte (lot T2b-4, décisions 204 et 206 du cahier du J3, § 0.86 et 0.88) : « la carte se lit d'un coup d'œil ». Ce que la carte
 // écrivait se dessine : un état est une marque, et ses mots viennent là où est le joueur (la souris au repos, le doigt posé, la feuille). Ici, la place des marques et leur
-// tracé, sur la toile de l'écran du J2, après tout le reste ; le front et ses dents sont dans front.js, les phrases dans textes/signes.js.
+// tracé, sur la toile de l'écran du J2, après tout le reste ; le front et la flèche de chaque combat sont lus dans front.js, les phrases dans textes/signes.js.
 //   Un signe tient en place (206 f) : il garde son écart à ce qu'il nomme, et n'en change qu'après une seconde entière de meilleure place.
 //   Trois signes au plus à moins de six cases d'un contact (206 b), dans l'ordre de leur force : celui qui n'a pas de place attend, et son mot reste sous la souris.
 //   Un nombre porte son mot (208 b, 1), et ne s'écrit que dans les dix dernières secondes : « s'éteint : 8 s ». Trois textes au plus, un seul près d'un contact (204-1).
 //   Rien ne couvre le contact, ni la tête d'une épingle, ni un flocon, ni un cœur (204 c).
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans, versMonde } from './camera.js';
-import { creerFront } from './front.js';
-import { COULEURS_SIGNES, tracerPastille, demiPastille, allonge } from './dessins-signes.js';
+import { creerFront, SENS_X, SENS_Y } from './front.js';
+import { COULEURS_SIGNES, tracerPastille, tracerFleche, demiPastille, allonge, FLECHES, LARGE_FLECHE } from './dessins-signes.js';
 import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAzur, celluleAzur, estReste, resteUse } from './vue-ecran.js';
 import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
@@ -22,7 +22,7 @@ import { JOUEUR, EP_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MO
 
 export { COULEURS_SIGNES };
 
-/** (Décision 206 b, 3) Au plus trois signes à moins de six cases d'un contact, le front et ses dents à part ; (206 f) tics de meilleure place avant qu'un signe bouge. */
+/** (Décision 206 b, 3) Au plus trois signes à moins de six cases d'un contact, la flèche du combat à part ; (206 f) tics de meilleure place avant qu'un signe bouge. */
 export const SIGNES_MAX = 3, PRES_SIGNE = 6, PATIENCE = 10;
 /** (204-1) Trois textes au plus sur la carte, ceux de l'écran compris, et un seul près d'un contact ; (208 b, 1) un compte s'écrit dans ses `DERNIERES` tics. */
 export const TEXTES_MAX = 3, TEXTES_PRES = 1, DERNIERES = 100;
@@ -50,6 +50,7 @@ class Marque {
     this.cle = -1; this.genre = ''; this.nom = ''; this.wx = 0.5; this.wy = 0.5; this.ax = 0.5; this.ay = 0.5; this.dx = 0.5; this.dy = 0.5; this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5;
     this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.rang = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5; this.large = 0.5; this.oy = 0.5; this.vide = 0.5; this.pres = 0.5; this.avant = 0.5;
     this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
+    this.sens = 0; this.loin = 0.5;     // la flèche d'un combat ; jusqu'où (px) elle cherche, une fois ses places prises
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
   }
@@ -115,7 +116,7 @@ export function creerSignes() {
   // la première place libre, d'abord celles qu'il préfère, puis de plus en plus loin ; dans `essai`, et son rang (− 2 : aucune)
   function chercher(o) {
     for (let k = 0; k < nSouhaits; k++) if (libre(o, o.ax + SX[k], o.ay + SY[k])) { essai.x = SX[k]; essai.y = SY[k]; return k; }
-    for (let d = 5 * e; d < 200 * e; d += 6 * e) for (let k = 0; k < 16; k++) {
+    for (let d = 5 * e; d < o.loin * e; d += 6 * e) for (let k = 0; k < 16; k++) {
       const a = -Math.PI / 4 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * TAU / 16, x = Math.cos(a) * (d + o.l / 2), y = Math.sin(a) * (d + o.h / 2);
       if (libre(o, o.ax + x, o.ay + y)) { essai.x = x; essai.y = y; return 90; }
     }
@@ -128,7 +129,7 @@ export function creerSignes() {
     if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.proche = false; o.l = 0; }
     ecran(o.wx, o.wy, p); const x0 = p.x, y0 = p.y; ecran(wx, wy, p);
     if (o.tient && o.posee) { o.dx += x0 - p.x; o.dy += y0 - p.y; }
-    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.part = -1; o.ecrite = false; nSouhaits = 0;
+    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.oy = oy; o.ax = p.x; o.ay = p.y - oy; o.demandee = true; o.avant = o.l; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.large = 0; o.vide = 0; o.pres = 0; o.loin = 200; o.part = -1; o.ecrite = false; nSouhaits = 0;
     ordre.push(o); return o;
   }
   // la pose : elle garde sa place tant qu'elle vaut, et attend une seconde avant d'en changer
@@ -161,6 +162,22 @@ export function creerSignes() {
       if (!o.montree) o.courte = true;
     }
     retenir(o);
+  }
+
+  // ---------------------------------------------------------------- les combats : une flèche chacun (208 b, 2)
+  // de plus en plus loin de la cellule qui tombe : derrière celui qui avance, de côté, puis devant lui
+  const TOURS = Float64Array.of(0, 0.5, -0.5, 1.05, -1.05, Math.PI, Math.PI - 0.6, Math.PI + 0.6);
+  function combats() {
+    const F = front.modele.fleches, c = camera.echelle;
+    for (let k = 0; k < F.length; k++) {
+      const f = F[k]; if (!f.vive) continue;
+      const o = demander('combat', 5000 + f.cle, 'fleche', f.x, f.y), ux = SENS_X[f.sens], uy = SENS_Y[f.sens]; if (o === null) return;
+      const long = FLECHES[f.forte ? 1 : 0] * e, large = LARGE_FLECHE * long; o.tient = true; o.loin = 0; o.sens = f.sens; o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu; o.r = long / 2;
+      o.l = Math.abs(ux) * long + Math.abs(uy) * large; o.h = Math.abs(uy) * long + Math.abs(ux) * large;
+      for (let d = 0; d < 6; d++) for (let q = 0; q < TOURS.length; q++) { const a = TOURS[q], x = -ux * Math.cos(a) + uy * Math.sin(a), y = -uy * Math.cos(a) - ux * Math.sin(a), g = (ECART_CONTACT + (Math.cos(a) > 0 ? 1.6 : 0.6) + 0.8 * d) * c + (Math.abs(x) * o.l + Math.abs(y) * o.h) / 2; souhaiter(x * g, y * g); }
+      if (o.posee && Math.hypot(o.dx, o.dy) > 8 * c + long / 2) o.souhait = nSouhaits;   // le combat s'est déplacé sans elle : elle le rejoint, après une seconde
+      placer(o);
+    }
   }
 
   // ---------------------------------------------------------------- Azur : ce qu'elle annonce, là où ça tombera
@@ -272,8 +289,8 @@ export function creerSignes() {
     if (entree.noter) for (let k = 0; k < pose.length; k++) { const o = pose[k]; ancre.x = o.ax; ancre.y = o.ay; entree.noter(o.genre, o.texte ?? o.nom, o.x, o.y, o.l, o.h, ancre); }
     return pose;
   }
-  // dans l'ordre de leur force (206 b, 3) : la coupe d'Azur, le bras qui se perd, ce que font tes autres bras
-  function demanderTout() { azurAnnonce(0); bras(true); bras(false); azurAnnonce(1); coeurs(); azur(); }
+  // dans l'ordre de leur force (206 b, 3) : la coupe d'Azur, la flèche de chaque combat, le bras qui se perd, ce que font tes autres bras
+  function demanderTout() { azurAnnonce(0); combats(); bras(true); bras(false); azurAnnonce(1); coeurs(); azur(); }
 
   // ---------------------------------------------------------------- le tracé
   // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre
@@ -304,9 +321,8 @@ export function creerSignes() {
   function tracer(ctx) {
     if (vue === null) return;
     ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    front.tracer(ctx, vue, camera, e);
-    for (let k = 0; k < pose.length; k++) fil(ctx, pose[k]);
-    for (let k = 0; k < pose.length; k++) pastille(ctx, pose[k]);
+    for (let k = 0; k < pose.length; k++) if (pose[k].genre !== 'combat') fil(ctx, pose[k]);
+    for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'combat') tracerFleche(ctx, o.x, o.y, SENS_X[o.sens], SENS_Y[o.sens], 2 * o.r, o.couleur, o.azur, e); else pastille(ctx, o); }
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   }
 
@@ -330,6 +346,7 @@ export function creerSignes() {
     return phraseBras({ numero: modele.services.length > 1 ? q.rang ?? 0 : 0, arret: a, dans: q.dans, type: q.type, faites: vue.cheminsPoussee?.[PP_FAITES] ?? 0, n: pousse ? vue.cheminsPoussee?.[PP_N] ?? 0 : 0, garde: q.garde, attente: q.etat === 'attente', tic: vue.tic, souche: a === null ? 0 : soucheDe(vue, a.org) });
   }
   function phraseDe(o) {
+    if (o.genre === 'combat') return combatA(o.ax, o.ay);
     if (o.genre === 'coeur') return coeur(o.rang);
     if (o.genre === 'bras') { for (let k = 0; k < modele.services.length; k++) if (modele.services[k].numero === o.numero) return epingle(modele.services[k]); return null; }
     if (o.genre === 'coeurAzur') return azurIci();
