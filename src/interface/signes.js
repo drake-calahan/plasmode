@@ -8,7 +8,7 @@
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans, versMonde } from './camera.js';
 import { creerFront, SENS_X, SENS_Y } from './front.js';
-import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerCoins, demiPastille, FLECHES, LARGE_FLECHE } from './dessins-signes.js';
+import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerCoins, demiPastille, FLECHES } from './dessins-signes.js';
 import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAzur, celluleAzur, estReste, resteUse } from './vue-ecran.js';
 import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
@@ -169,18 +169,23 @@ export function creerSignes() {
   }
 
   // ---------------------------------------------------------------- les combats : une flèche chacun (208 b, 2)
-  // de plus en plus loin de la cellule qui tombe : derrière celui qui avance, de côté, puis devant lui
-  const TOURS = Float64Array.of(0, 0.5, -0.5, 1.05, -1.05, Math.PI, Math.PI - 0.6, Math.PI + 0.6);
+  // de plus en plus loin de la cellule qui tombe : derrière celui qui avance, de côté ; puis, si tout est pris jusqu'à huit cases, devant lui
+  const DERRIERE = Float64Array.of(0, 0.5, -0.5, 1.05, -1.05, 1.4, -1.4), DEVANT = Float64Array.of(Math.PI, Math.PI - 0.6, Math.PI + 0.6);
+  function entourer(o, tours, marge, ux, uy) {
+    for (let d = 0; d < 6; d++) for (let q = 0; q < tours.length; q++) { const a = tours[q], x = -ux * Math.cos(a) + uy * Math.sin(a), y = -uy * Math.cos(a) - ux * Math.sin(a), g = (ECART_CONTACT + marge + 0.8 * d) * camera.echelle + (Math.abs(x) + Math.abs(y)) * o.l / 2; souhaiter(x * g, y * g); }
+  }
   function combats() {
-    const F = front.modele.fleches, c = camera.echelle;
+    const F = front.modele.fleches;
     for (let k = 0; k < F.length; k++) {
       const f = F[k]; if (!f.vive) continue;
       const o = demander('combat', 5000 + f.cle, 'fleche', f.x, f.y), ux = SENS_X[f.sens], uy = SENS_Y[f.sens]; if (o === null) return;
-      const long = FLECHES[f.forte ? 1 : 0] * e, large = LARGE_FLECHE * long; o.tient = true; o.loin = 0; o.sens = f.sens; o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu; o.r = long / 2;
-      o.l = Math.abs(ux) * long + Math.abs(uy) * large; o.h = Math.abs(uy) * long + Math.abs(ux) * large;
-      for (let d = 0; d < 6; d++) for (let q = 0; q < TOURS.length; q++) { const a = TOURS[q], x = -ux * Math.cos(a) + uy * Math.sin(a), y = -uy * Math.cos(a) - ux * Math.sin(a), g = (ECART_CONTACT + (Math.cos(a) > 0 ? 1.6 : 0.6) + 0.8 * d) * c + (Math.abs(x) * o.l + Math.abs(y) * o.h) / 2; souhaiter(x * g, y * g); }
-      if (o.posee && Math.hypot(o.dx, o.dy) > 8 * c + long / 2) o.souhait = nSouhaits;   // le combat s'est déplacé sans elle : elle le rejoint, après une seconde
-      placer(o);
+      o.tient = true; o.loin = 0; o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu; o.l = o.h = FLECHES[f.forte ? 1 : 0] * e; o.r = o.l / 2;
+      entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy);
+      if (o.posee && Math.hypot(o.dx, o.dy) > 8 * camera.echelle + o.r) o.souhait = nSouhaits;   // le combat s'est déplacé sans elle : elle le rejoint, après une seconde
+      const neuve = !o.posee; placer(o);
+      // sa pointe vise la cellule qui tombe, d'où qu'elle soit ; de devant, elle montrerait celui qui avance : elle dit où il va. Elle ne tourne que si elle vise à 20° près
+      const x = o.ax - o.x, y = o.ay - o.y, n = Math.hypot(x, y);
+      if (x * ux + y * uy <= 0) o.sens = f.sens; else if (neuve || x * SENS_X[o.sens] + y * SENS_Y[o.sens] < 0.94 * n) o.sens = Math.round(Math.atan2(y, x) * SENS_X.length / TAU) & (SENS_X.length - 1);
     }
   }
 

@@ -51,8 +51,8 @@ export function tracerFleche(ctx, x, y, ux, uy, long, couleur, azur, e) {
   ctx.lineTo(x - a * ux + s * uy, y - a * uy - s * ux); ctx.lineTo(x + b * ux + s * uy, y + b * uy - s * ux); ctx.lineTo(x + b * ux + w * uy, y + b * uy - w * ux); ctx.closePath();
   ctx.strokeStyle = NOIR; ctx.lineWidth = 5 * e; ctx.stroke(); ctx.fillStyle = couleur; ctx.fill();
 }
-/** Ses deux longueurs, et sa largeur pour une longueur de 1. */
-export const FLECHES = Object.freeze([22, 34]), LARGE_FLECHE = 0.76;
+/** Ses deux longueurs. */
+export const FLECHES = Object.freeze([22, 34]);
 /** La place que prend une pastille, de son centre à son bord : avec l'anneau d'un temps qui court (`part` >= 0), ou sans. */
 export const demiPastille = (r, azur, part, e) => (azur ? LOSANGE : 1) * (r + (part >= 0 ? 7.5 : 3) * e);
 /** Une pastille : son fond, son dessin, et `part` (de 1 à 0, − 1 sans temps), ce qu'il reste de son anneau. */

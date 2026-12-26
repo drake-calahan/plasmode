@@ -20,8 +20,9 @@ const contactDe = q => { const L = []; for (let y = 48; y <= 57; y++) for (const
 const ecart = (o, p) => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2));
 
 test('208 b, 2 : une flèche par combat, de la couleur de celui qui avance, tournée vers celui qui perd sa première cellule', () => {
-  let q = pageDe(lire([[66, 50, 1], [66, 51, 2], [66, 52, 3]])), [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens, plus.length], [BLEU, [-1, 0], 0], 'ta cellule tombe : la flèche est bleue et va chez toi'); assert.equal(fleches(q).length, 1);
-  q = pageDe(lire([[67, 52, 1], [67, 53, 1], [67, 54, 1], [66, 54, 2]])); [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens, plus.length], [OR, [1, 0], 0], 'des deux camps, la sienne tombe la première : une seule flèche, dorée, vers elle');
+  const NU = { gisements: [], taches: [] };   // rien d'autre à l'écran : la flèche a sa place derrière, tout droit
+  let q = pageDe(lire([[66, 50, 1], [66, 51, 2], [66, 52, 3]], NU)), [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens, plus.length], [BLEU, [-1, 0], 0], 'ta cellule tombe : la flèche est bleue et va chez toi'); assert.equal(fleches(q).length, 1);
+  q = pageDe(lire([[67, 52, 1], [67, 53, 1], [67, 54, 1], [66, 54, 2]], NU)); [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens, plus.length], [OR, [1, 0], 0], 'des deux camps, la sienne tombe la première : une seule flèche, dorée, vers elle');
 });
 test('208 b, 2 : personne ne perd de cellule bientôt : rien, ni flèche, ni ligne, ni dent ; le combat se dit à la souris', () => {
   for (const contacts of [[], [[66, 50, 255], [67, 50, 255]], [[66, 52, 2], [67, 52, 2]], [[67, 50, 9]]]) { const q = pageDe(lire(contacts)); assert.deepEqual(fleches(q), [], JSON.stringify(contacts)); assert.deepEqual(q.N, { triangles: [], traits: [], mots: [], formes: [] }, JSON.stringify(contacts)); }
