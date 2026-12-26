@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { mesurerCoeurMerci } from '../tools/sondes/coeur-merci-s2c3.mjs';
 import { propositionsDe, resumer } from '../tools/sondes/propositions-s2c3.mjs';
 
-// (Refait à la décision 186 (i) : sous la conduite de 171, 175 à 179, la partie de la graine 5 n'y arrive plus ; avant, s1-2c3-coeur-merci-g5.json, tic 2 353)
-test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/s1-2f-coeur-merci-g10.json ; arrêtée avant, elle dit « jamais »', () => {
-  const garde = JSON.parse(readFileSync(new URL('./donnees/s1-2f-coeur-merci-g10.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine);
+// (Refait à la décision 186 (i) : sous la conduite de 171, 175 à 179, la partie de la graine 5 n'y arrive plus ; avant, s1-2c3-coeur-merci-g5.json, tic 2 353.
+// Refait à la décision 191 (a) : le cœur de Premier contact ne marche que sur ordre, le plan « vivres » n'y arrive plus de 1 à 14 ; avant, s1-2f-coeur-merci-g10.json, tic 3 893)
+test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/t2b1a-coeur-merci-g12.json ; arrêtée avant, elle dit « jamais »', () => {
+  const garde = JSON.parse(readFileSync(new URL('./donnees/t2b1a-coeur-merci-g12.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine, { plan: 'assaut' });
   assert.deepEqual([r.graine, r.ticMerci, r.journal], [garde.graine, garde.ticMerci, garde.journal]);
   assert.deepEqual(mesurerCoeurMerci(5, { fin: 60 }), { graine: 5, ticMerci: null, journal: [] });
 });

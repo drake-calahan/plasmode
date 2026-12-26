@@ -7,11 +7,12 @@
 import {
   PL_BOUT, PL_BRAS, PL_TRAIT, OR_DABORD, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
-  ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR, CE_LARGEUR, CE_SAT, SAT_LAMBEAU,
+  ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
 } from './lecteur-trame.js';
 import { passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
 import { corpsAtteint } from './selection.js';
 import { porteeMorsure } from './portee-morsure.js';
+import { corpsMarque } from './route.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 
 /** Une décision qui n'a pas de sens sur cette cible : elle n'est pas offerte du tout. */
@@ -39,7 +40,8 @@ function relierPlein(vue, b) { if (vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.r
 function brasDejaLa(vue, b) {
   const W = vue.W, x0 = vue.epingles[b + EP_X], y0 = vue.epingles[b + EP_Y];
   const libre = (x, y) => x >= 0 && y >= 0 && x < W && y < vue.H && vue.proprio[y * W + x] !== PROPRIO_MUR;
-  const aToi = (x, y) => vue.proprio[y * W + x] === JOUEUR && vue.cellules[CE_LARGEUR * (y * W + x) + CE_SAT] !== SAT_LAMBEAU;
+  let relie = null;   // (tes cellules reliées à un cœur, cherchées seulement si l'une des tiennes est là ; un bras coupé n'y est pas, la règle le rejoint)
+  const aToi = (x, y) => vue.proprio[y * W + x] === JOUEUR && (relie ??= corpsMarque(vue))[y * W + x] === 1;
   function pas(x, y, reste) {
     if (aToi(x, y)) return true;
     if (reste === 0) return false;

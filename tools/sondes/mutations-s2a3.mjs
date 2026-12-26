@@ -56,8 +56,9 @@ const MUTATIONS = [
   ['G3', 'la faim lue avant son compte du tic', CE, 'faimDuTic(monde, org, H) >= 3; }', 'H.faim >= 3; }', faim],
   ['G4', 'gratuit dès deux pouls de faim', CE, 'faimDuTic(monde, org, H) >= 3; }', 'faimDuTic(monde, org, H) >= 2; }', faim],
   ['G5', 'gratuit à quatre pouls de faim seulement', CE, 'faimDuTic(monde, org, H) >= 3; }', 'faimDuTic(monde, org, H) >= 4; }', faim],
-  ['G6', 'gratuit aussi pour une rivale', CE, 'return org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', 'return !coeurFixe(monde, org) && faimDuTic(', faim],
-  ['G7', 'gratuit aussi où le cœur reste en place', CE, 'org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', 'org.id === 1 && faimDuTic(', faim],
+  ['G6', 'gratuit aussi pour une rivale', CE, 'return org.id === 1 && faimDuTic(', 'return faimDuTic(', faim],
+  // (lot T2b-1a, décision 191 a : la règle s'est retournée ; forme d'avant : « gratuit aussi où le cœur reste en place », la condition ôtée)
+  ['G7', 'payé là où le cœur reste en place', CE, 'org.id === 1 && faimDuTic(', 'org.id === 1 && !coeurFixe(monde, org) && faimDuTic(', faim],
   ['G8', 'un pas ordonné et un pas de faim au même tic', CE, 'if (j === t && !gratuit) D.actif = 0;', 'if (j === t) D.actif = 0;', faim],
   ['G9', 'gratuit seulement quand le trésor ne paie pas', CE, 'const gratuit = pasGratuit(monde, org, H), rythme', 'const gratuit = pasGratuit(monde, org, H) && !(H.tresor[0] >= PRIX_PAS_COEUR), rythme', faim],
   ['G10', 'le pouls qui le nourrit ne finit pas la faim', CE, '< P.faimCoeur ? H.faim + 1 : 0;\n}', '< P.faimCoeur ? H.faim + 1 : H.faim;\n}', faim],

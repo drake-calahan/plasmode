@@ -37,7 +37,7 @@
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY,
   TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, JE_LIBRES, JE_PREMIER,
-  JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR, JE_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_LARGEUR, CO_LIGNES, ST_NUMERO, ST_TYPE, ST_X,
+  JE_FIN, JE_X, JE_Y, JE_TYPE, JE_LARGEUR, JE_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_CIBLE_X, CO_CIBLE_Y, CO_LARGEUR, CO_LIGNES, ST_NUMERO, ST_TYPE, ST_X,
   ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_ETAT, SA_NX, SA_NY, SA_CELLULES, SA_LARGEUR,
   SA_LIGNES, ME_ORG, ME_COEUR, ME_FIN, ME_ATTAQUANT, ME_LIGNES, CI_X, CI_Y, CI_RAYON, CI_FIN, CI_PREMIERE, CI_LIGNES, MC_LARGEUR,
   AN_GENRE, AN_T_ANNONCE, AN_T_EFFET, AN_FIN, AN_CIBLE, AN_CX, AN_CY, AN_N, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, PI_ETAT,
@@ -125,11 +125,13 @@ export function creerVueObservee() {
     o.jetons.attentes.slice(0, JE_LIGNES).forEach((a, j) => { const b = JE_PREMIER + j * JE_LARGEUR; J[b + JE_X] = a.x; J[b + JE_Y] = a.y; J[b + JE_TYPE] = a.type ?? 0; });
     // champ 11 : le cœur (repu, faim) et les disques des autres cœurs
     const C = remplir(v.coeurs, 0);
-    for (let r = 0; r < CO_LIGNES; r++) { C[r * CO_LARGEUR + CO_X] = -1; C[r * CO_LARGEUR + CO_Y] = -1; }
+    // (lot T2b-1a, décision 191 a) où il va, la flèche de l'écran (`coeur.cible` d'observer) : −1 sans marche. Avant, 0 : l'automate lisait un cœur toujours
+    // en route et ne l'envoyait jamais
+    for (let r = 0; r < CO_LIGNES; r++) for (const k of [CO_X, CO_Y, CO_CIBLE_X, CO_CIBLE_Y]) C[r * CO_LARGEUR + k] = -1;
     (c.coeurs ?? []).slice(0, CO_LIGNES).forEach((k, r) => { C[r * CO_LARGEUR + CO_X] = k.x; C[r * CO_LARGEUR + CO_Y] = k.y; });
     if (o.coeur) {
       C[CO_X] = o.coeur.x; C[CO_Y] = o.coeur.y; C[CO_REPU] = o.coeur.repu ? 1 : 0; C[CO_FAIM] = o.coeur.affame ? 3 : 0;
-      C[CO_TRESOR] = o.coeur.tresor ?? 0; C[CO_PLAFOND] = o.coeur.plafond ?? 0;
+      C[CO_TRESOR] = o.coeur.tresor ?? 0; C[CO_PLAFOND] = o.coeur.plafond ?? 0; C[CO_CIBLE_X] = o.coeur.cible?.x ?? -1; C[CO_CIBLE_Y] = o.coeur.cible?.y ?? -1;
     }
     // champ 29 : les réglages des aperçus (lot L2, tâche 4)
     const TB = remplir(v.tableauBord, 0), rg = o.apercus?.reglages;

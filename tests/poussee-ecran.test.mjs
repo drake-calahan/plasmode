@@ -144,7 +144,9 @@ test('182 (b) et 155 (d) : quand ton bras est déjà à l\'épingle, [Poussée] 
   assert.deepEqual([[66, 52], [67, 53], [68, 52], [68, 54], [68, 50]].map(([x, y]) => refus(x, y)), Array(5).fill(R.brasDejaLa));
   assert.deepEqual([[69, 52], [69, 54], [68, 55]].map(([x, y]) => refus(x, y)), [0, 0, 0], 'trois cellules à faire');
   const mur = v => { for (let y = 49; y <= 55; y++) v.proprio[y * W + 67] = F.PROPRIO_MUR; }; assert.equal(refus(68, 52, {}, mur), 0, 'un mur entre les deux');
-  const reste = v => { for (let x = 55; x <= 66; x++) v.cellules[F.CE_LARGEUR * (52 * W + x) + F.CE_SAT] = F.SAT_LAMBEAU; }; assert.equal(refus(68, 52, {}, reste), 0, 'ces cellules ne tiennent plus au cœur : l\'aperçu dira de les relier');
+  // (vu en partie jouée, Le détour, graine 1, tic 3 779 : l'écran refusait « ton bras y est déjà » sur un bras coupé que la règle rejoint en quatorze cellules. Ce
+  // bras n'est pas marqué dans la trame, SAT_LAMBEAU ne l'est que pour une rivale : l'écran suit le corps depuis le cœur. Forme d'avant : la marque posée à la main)
+  const coupe = v => { for (const x of [59, 60]) for (let y = 50; y <= 54; y++) v.proprio[y * W + x] = 0; }; assert.equal(refus(68, 52, {}, coupe), 0, 'ces cellules ne tiennent plus au cœur');
   const t = net(texteRefus(pousser, R.brasDejaLa)); assert.equal(t, 'Elle n\'y poussera rien : ton bras y est déjà. Vise plus loin.');
 });
 
