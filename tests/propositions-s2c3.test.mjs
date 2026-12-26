@@ -39,20 +39,25 @@ const appelEn = (x, y, o = {}) => ({ numero: 3, x, y, t0: 290, type: TYPES_EPING
 const scene = {
   route: (o = {}, epingle = {}) => banc({ monde: { corps: goutte(52, 46), coeurs: [{ ...COEUR, y: 46 }], etrangers: POCHE, epingles: [appelEn(68, 46, epingle)], structures: [], ...o } }),
   relier: (o = {}) => bancBras({ monde: { ...scalpel(COUPE), ...o } }),
+  // (décision 209, lot T2b-6 : [Tenir] ne se propose plus ; la mémoire d'une partie se prouve sur l'autre ligne qui se dit une fois, la Route, son Appel toujours neuf. Forme d'avant : scene.tenir())
+  une: (o = {}) => scene.route(o, { t0: 100000 }),
   tenir: (sursis = true, o = {}) => banc({ monde: { corps: BRAS, etrangers: [], epingles: [], gisements: [flocon(76, 52)], ...tronc(sursis), ...o } }),
   coeur: (o = {}, c = {}) => banc({ monde: { corps: BRAS, etrangers: [], epingles: [], structures: [], gisements: [flocon(76, 52)], coeurs: [{ ...COEUR, faim: 4, ...c }], ...o } }),
   dabord: (a = ordre(12), b = ordre(0), t0 = 100) => banc({ monde: { corps: goutte(52, 52), etrangers: [], structures: [], epingles: [appelEn(60, 40, { t0 }), appelEn(30, 60, { numero: 9, t0 })], s1: s1(a, b) } }),
   mordre: (y = 56, azur = segment(72, 57, 84, 57)) => banc({ monde: { corps: [...goutte(52, 52), ...segment(55, 52, 72, 52), ...segment(72, 53, 72, y)], etrangers: azur.map(([x, v]) => [x, v, 2]), epingles: [], structures: [] } }),
 };
+/** L'Appel de scene.une() sans sa roche, puis avec : sa cause s'en va, et revient. */
+const SANS = Object.freeze({ etrangers: [] }), AVEC = Object.freeze({ etrangers: POCHE });
 const DEMANDE = Object.freeze({ cible: 2, x: 72, y: 57 });
 const propose = (b, etat = {}) => { const p = proposer(b.vue, etat, { notions: TOUT }); return p === null ? null : p.id; };
 
 test('161 h, 168 e : la table porte six lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
-  const textes = Object.fromEntries(PROPOSITIONS.map(p => [p.id, nue(p.texte)]));
+  const textes = Object.fromEntries(PROPOSITIONS.map(p => [p.id, p.texte && nue(p.texte)]));
   assert.deepEqual(textes, {
     mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre', coeur: 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit',   // (décision 191 a ; formes d'avant : sans « c'est gratuit », puis « gratuit tant qu'il a faim », jusqu'à 197 a)
    
-    tenir: 'Ce bras s\'amincit : tiens-le', route: 'La Route est un Appel qui passe par où tu veux', dabord: 'Tes bras se partagent : dis lequel passe d\'abord' });
+    tenir: null,   // (décision 209, lot T2b-6 : la ligne garde sa place dans le masque, et se tait. Forme d'avant : 'Ce bras s\'amincit : tiens-le')
+    route: 'La Route est un Appel qui passe par où tu veux', dabord: 'Tes bras se partagent : dis lequel passe d\'abord' });
   // (décision 192 c, T2b-1b : une Route tenue ne change l'issue d'aucun des trois lieux, docs/v2/s1/releves/t2b1b-fourche-*.jsonl ; l'écran n'en fait plus une
   // stratégie. Forme d'avant : route: 'La roche allonge le chemin : trace-le toi-même')
   for (const p of PROPOSITIONS) {
@@ -83,12 +88,10 @@ test('161 h, Relier : un scalpel annoncé sur un pont unique, et un passage poss
   assert.equal(propose(bancBras({ monde: scalpel([[63, 45], [64, 45], [65, 45]]) })), 'relier', 'neuf : assez');
 });
 
-test('161 h, Tenir : un bras qui sert un flocon s\'amincit (« Veine en déclin »)', () => {
-  assert.equal(propose(scene.tenir()), 'tenir');
-  assert.equal(propose(scene.tenir(false)), null, 'il tient');
-  assert.equal(propose(scene.tenir(true, { gisements: [] })), null, 'il ne sert aucun flocon');
-  assert.equal(propose(scene.tenir(true, { gisements: [flocon(76, 52, { reste: 0 })] })), null, 'le flocon est vide');
-  assert.equal(propose(scene.tenir(true, { epingles: [appelEn(64, 52, { type: TYPES_EPINGLE.tenir })] })), null, 'il est déjà tenu');
+// (décision 209, lot T2b-6 ; forme d'avant : « 161 h, Tenir : un bras qui sert un flocon s'amincit », et la scène proposait [Tenir] ; tests/conseils-209.test.mjs dit pourquoi)
+test('209 : Tenir ne se propose plus, ni sur la scène qui le proposait, ni avec elle seule ouverte', () => {
+  assert.equal(propose(scene.tenir()), null, 'un Tronc en sursis n\'est pas un bras qui va rompre');
+  assert.equal(proposer(scene.tenir().vue, {}, { notions: ['tenir'] }), null);
 });
 
 test('161 h, Cœur : un cœur affamé, un flocon tenu plus proche ; jamais si le déplacement est impossible ou inutile', () => {
@@ -143,38 +146,38 @@ function jouer(P, b, n, { etat = REPOS, monde = {}, ctx = {}, h }) {
 
 test('161 h : une ligne paraît à sa seconde lecture, bat 6 s, puis ne revient jamais pour la même cause, au même lieu', () => {
   assert.equal(DUREE_PROPOSITION, 6);
-  const P = creerPropositions({ notions: TOUT }), b = scene.tenir(), h = { t: 0 };
+  const P = creerPropositions({ notions: TOUT }), b = scene.une(), h = { t: 0 };
   const vus = jouer(P, b, 40, { h });
-  assert.equal(vus[0], null, 'une cause d\'une seule trame ne parle pas'); assert.equal(vus[1], 'tenir');
-  assert.equal(vus.filter(x => x === 'tenir').length, 12, '6 s, à deux lectures par seconde'); assert.equal(vus.indexOf(null, 1), 13); assert.ok(vus.slice(13).every(x => x === null), 'jamais deux fois');
+  assert.equal(vus[0], null, 'une cause d\'une seule trame ne parle pas'); assert.equal(vus[1], 'route');
+  assert.equal(vus.filter(x => x === 'route').length, 12, '6 s, à deux lectures par seconde'); assert.equal(vus.indexOf(null, 1), 13); assert.ok(vus.slice(13).every(x => x === null), 'jamais deux fois');
   // la cause s'en va, puis revient ailleurs : toujours rien
-  jouer(P, b, 4, { h, monde: tronc(false) }); assert.ok(jouer(P, b, 6, { h, monde: tronc(true) }).every(x => x === null));
+  jouer(P, b, 4, { h, monde: SANS }); assert.ok(jouer(P, b, 6, { h, monde: AVEC }).every(x => x === null));
   // la mémoire du lieu se garde : une partie reprise ne la redit pas ; un masque neuf la dit
-  assert.ok(P.vues() > 0); assert.ok(jouer(creerPropositions({ notions: TOUT, vues: P.vues() }), b, 6, { h }).every(x => x === null)); assert.equal(jouer(creerPropositions({ notions: TOUT }), b, 2, { h })[1], 'tenir');
+  assert.ok(P.vues() > 0); assert.ok(jouer(creerPropositions({ notions: TOUT, vues: P.vues() }), b, 6, { h }).every(x => x === null)); assert.equal(jouer(creerPropositions({ notions: TOUT }), b, 2, { h })[1], 'route');
 });
 
 test('161 h : la cause partie, la proposition s\'en va ; la croix la ferme ; l\'ordre qu\'elle propose, armé, la ferme', () => {
   const h = { t: 0 };
-  let P = creerPropositions({ notions: TOUT }), b = scene.tenir();
-  assert.equal(jouer(P, b, 8, { h }).at(-1), 'tenir'); assert.deepEqual(jouer(P, b, 3, { h, monde: tronc(false) }), ['tenir', null, null], 'une trame sans elle ne suffit pas');
+  let P = creerPropositions({ notions: TOUT }), b = scene.une();
+  assert.equal(jouer(P, b, 8, { h }).at(-1), 'route'); assert.deepEqual(jouer(P, b, 3, { h, monde: SANS }), ['route', null, null], 'une trame sans elle ne suffit pas');
   // la cause partie aussitôt : elle reste LECTURE_MIN secondes, le temps de la lire
-  P = creerPropositions({ notions: TOUT }); b = scene.tenir(); jouer(P, b, 2, { h }); assert.equal(jouer(P, b, 12, { h, monde: tronc(false) }).filter(Boolean).length + 1, 2 * LECTURE_MIN);
-  P = creerPropositions({ notions: TOUT }); b = scene.tenir(); jouer(P, b, 2, { h }); P.fermer(); assert.equal(P.proposition(), null); assert.ok(jouer(P, b, 5, { h }).every(x => x === null));
-  P = creerPropositions({ notions: TOUT }); b = scene.tenir(); jouer(P, b, 2, { h }); jouer(P, b, 1, { h, etat: { ...REPOS, arme: 'tenir' } }); assert.ok(jouer(P, b, 5, { h }).every(x => x === null), 'armée puis désarmée : le joueur sait');
+  P = creerPropositions({ notions: TOUT }); b = scene.une(); jouer(P, b, 2, { h }); assert.equal(jouer(P, b, 12, { h, monde: SANS }).filter(Boolean).length + 1, 2 * LECTURE_MIN);
+  P = creerPropositions({ notions: TOUT }); b = scene.une(); jouer(P, b, 2, { h }); P.fermer(); assert.equal(P.proposition(), null); assert.ok(jouer(P, b, 5, { h }).every(x => x === null));
+  P = creerPropositions({ notions: TOUT }); b = scene.une(); jouer(P, b, 2, { h }); jouer(P, b, 1, { h, etat: { ...REPOS, arme: 'route' } }); assert.ok(jouer(P, b, 5, { h }).every(x => x === null), 'armée puis désarmée : le joueur sait');
 });
 
 test('161 h : jamais pendant une visée, ni sous une carte ; son temps attend, et la pause aussi', () => {
   const muets = { arme: { arme: 'dabord' }, lame: { lame: true }, ruban: { ruban: {} }, question: { question: {} }, apercu: { fantome: {} }, feuille: { feuille: { genre: 'bilan' } }, pioche: { pioche: {} }, loupe: { loupe: {} } };
   for (const [nom, o] of Object.entries(muets)) {
-    const P = creerPropositions({ notions: TOUT }), b = scene.tenir(), h = { t: 0 };
+    const P = creerPropositions({ notions: TOUT }), b = scene.une(), h = { t: 0 };
     assert.ok(jouer(P, b, 20, { h, etat: { ...REPOS, ...o } }).every(x => x === null), `${nom} : muette`);
-    assert.equal(jouer(P, b, 13, { h }).filter(x => x === 'tenir').length, 12, `${nom} : ses 6 s restent entières`);
+    assert.equal(jouer(P, b, 13, { h }).filter(x => x === 'route').length, 12, `${nom} : ses 6 s restent entières`);
   }
-  const P = creerPropositions({ notions: TOUT }), b = scene.tenir(), h = { t: 0 };
+  const P = creerPropositions({ notions: TOUT }), b = scene.une(), h = { t: 0 };
   assert.ok(jouer(P, b, 20, { h, ctx: { carte: true } }).every(x => x === null), 'une carte pleine (la merci, la fin)');
   // au milieu de ses 6 s : la visée la suspend, elle reprend où elle en était ; en pause elle reste, et ne s'use pas
-  assert.equal(jouer(P, b, 4, { h }).at(-1), 'tenir'); assert.equal(jouer(P, b, 8, { h, etat: { ...REPOS, arme: 'dabord' } }).filter(Boolean).length, 0);
-  assert.ok(jouer(P, b, 30, { h, etat: { ...REPOS, pause: true } }).every(x => x === 'tenir')); assert.equal(jouer(P, b, 20, { h }).filter(Boolean).length + 4, 12);
+  assert.equal(jouer(P, b, 4, { h }).at(-1), 'route'); assert.equal(jouer(P, b, 8, { h, etat: { ...REPOS, arme: 'dabord' } }).filter(Boolean).length, 0);
+  assert.ok(jouer(P, b, 30, { h, etat: { ...REPOS, pause: true } }).every(x => x === 'route')); assert.equal(jouer(P, b, 20, { h }).filter(Boolean).length + 4, 12);
 });
 
 test('161 h : jamais deux à la fois ; de deux causes, celle qui coupe passe devant, l\'autre vient après', () => {
@@ -195,13 +198,13 @@ test('168 e : [Mordre] vit tant que le contact dure et s\'efface avec lui ; une 
 test('161 h, 162 : au plus un message à la fois : [Mordre], puis la bulle déjà là ou la coupe annoncée par Azur, puis les cinq lignes', () => {
   const R = true, h = { t: 0 };
   // une bulle de première rencontre montrée : la proposition attend, sans s'user
-  let P = creerPropositions({ notions: TOUT }), b = scene.tenir();
+  let P = creerPropositions({ notions: TOUT }), b = scene.une();
   assert.ok(jouer(P, b, 10, { h, ctx: { rencontre: R } }).every(x => x === null)); assert.equal(jouer(P, b, 13, { h }).filter(Boolean).length, 12);
   // montrée, elle finit : la bulle de rencontre vient après elle
-  P = creerPropositions({ notions: TOUT }); b = scene.tenir(); jouer(P, b, 3, { h }); assert.equal(jouer(P, b, 3, { h, ctx: { rencontre: R } }).at(-1), 'tenir');
+  P = creerPropositions({ notions: TOUT }); b = scene.une(); jouer(P, b, 3, { h }); assert.equal(jouer(P, b, 3, { h, ctx: { rencontre: R } }).at(-1), 'route');
   // la coupe annoncée par Azur (champ 24) la suspend, montrée ou non
   const coupe = { j2: { ...codeAzur(60, 13), intentionsAutres: [[2, GENRES_INTENTION.coupeEtrangere, 66, 52, 0, 100000]] } };
-  assert.equal(jouer(P, b, 3, { h, monde: coupe }).at(-1), null); assert.equal(jouer(P, b, 2, { h }).at(-1), 'tenir');
+  assert.equal(jouer(P, b, 3, { h, monde: coupe }).at(-1), null); assert.equal(jouer(P, b, 2, { h }).at(-1), 'route');
   // la réponse à l'ordre du joueur passe devant tout
   const m = scene.mordre(), Q = creerPropositions({ notions: TOUT });
   assert.equal(jouer(Q, m, 1, { h, etat: { ...REPOS, jusquici: DEMANDE }, ctx: { rencontre: R }, monde: coupe })[0], 'mordre');
@@ -225,17 +228,17 @@ test('161 h, 168 e : à l\'écran, la bulle porte sa phrase sans titre et son bo
   const T0 = role(document.body, 'bulle-texte'); assert.deepEqual([T0.getAttribute('role'), T0.getAttribute('aria-live')], ['status', 'polite'], 'dite à qui ne voit pas la case battre (WCAG 4.1.3)');
   assert.ok(visible(mordre)); assert.equal(mordre.textContent, 'Mordre'); mordre.declencher('click'); assert.deepEqual(faits.at(-1), ['mordre']);
   // une ligne qui a sa case : la case bat, sans bouton
-  const t = scene.tenir(), T = creerPropositions({ notions }); jouer(T, t, 2, { h }); dessiner(T.proposition());
-  assert.ok(!visible(mordre)); assert.equal(role(document.body, 'ordre-tenir').getAttribute('data-propose'), '1');
-  for (const c of CASES) if (c.nom !== 'tenir') assert.notEqual(role(document.body, c.nom === 'lame' ? 'lame' : `ordre-${c.nom}`)?.getAttribute('data-propose'), '1', c.nom);
-  dessiner(null); assert.equal(role(document.body, 'ordre-tenir').getAttribute('data-propose'), '0');
+  const t = scene.une(), T = creerPropositions({ notions }); jouer(T, t, 2, { h }); dessiner(T.proposition());
+  assert.ok(!visible(mordre)); assert.equal(role(document.body, 'ordre-route').getAttribute('data-propose'), '1');
+  for (const c of CASES) if (c.nom !== 'route') assert.notEqual(role(document.body, c.nom === 'lame' ? 'lame' : `ordre-${c.nom}`)?.getAttribute('data-propose'), '1', c.nom);
+  dessiner(null); assert.equal(role(document.body, 'ordre-route').getAttribute('data-propose'), '0');
   assert.match(STYLE, /\.ordre\[data-propose="1"\]/); assert.match(STYLE, /@media \(prefers-reduced-motion: reduce\)[^}]*\.ordre\[data-propose="1"\]/s);
 });
 
 // (vraie page, Le détour en 390 × 844 : la proposition comptait, faisait taire le carnet six secondes, et ne se voyait nulle part)
 test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et des boutons, et la case bat ; une bulle de première rencontre aussi', () => {
   const notions = TOUT, barre = casesBarre(notions), coupe = (a, b) => a.x < b.x + b.l - 0.5 && b.x < a.x + a.l - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
-  for (const [L, H] of [[390, 844], [369, 905]]) for (const [nom, b, etat, ordreDit] of [['relier', scene.relier(), {}, 'relier'], ['tenir', scene.tenir(), {}, 'tenir'], ['coeur', scene.coeur(), {}, 'coeur'], ['route', scene.route(), {}, 'route'], ['dabord', scene.dabord(), {}, 'dabord'], ['mordre', scene.mordre(), { jusquici: DEMANDE }, null]]) {
+  for (const [L, H] of [[390, 844], [369, 905]]) for (const [nom, b, etat, ordreDit] of [['relier', scene.relier(), {}, 'relier'], ['coeur', scene.coeur(), {}, 'coeur'], ['route', scene.route(), {}, 'route'], ['dabord', scene.dabord(), {}, 'dabord'], ['mordre', scene.mordre(), { jusquici: DEMANDE }, null]]) {
     const faits = [], document = creerDocument(), controle = { bouton: (...a) => { faits.push(a); return true; }, etat: () => b.etat() }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
     hud.disposer(L, H, { u1: true, barre });
     const d = ecran.disposer(L, H, { u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
@@ -261,7 +264,7 @@ test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et d
 
 // (barre pleine, Premier contact : de 823 × 707 à 369 × 905, la bulle gardait sa place d'avant, à 480 px d'un écran qui en a 369)
 test('161 h : la fenêtre change de taille, téléphone tourné : la bulle reprend une place à l\'écran, pas celle d\'avant', () => {
-  const notions = TOUT, barre = casesBarre(notions), t = scene.tenir(), p = proposer(t.vue, {}, { notions }), bulle = { ...p, titre: '', partante: false, ancre: { genre: 'monde', x: p.x, y: p.y, place: null } };
+  const notions = TOUT, barre = casesBarre(notions), t = scene.une(), p = proposer(t.vue, {}, { notions }), bulle = { ...p, titre: '', partante: false, ancre: { genre: 'monde', x: p.x, y: p.y, place: null } };
   const poser = (L, H, sortie) => {
     const d = disposition(L, H, { j2: true, u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
     const b = modeleHud({ vue: t.vue, etat: t.etat(), camera, disposition: d, notions, bulle }, sortie).bulle; assert.ok(b !== null, `${L} × ${H}`); return { x: b.x, y: b.y, l: b.l, h: b.h };
