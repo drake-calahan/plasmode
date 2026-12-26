@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche S1-2f (décision 186 du cahier du J3, § 0.68 ; docs/v2/s1/lot-s1-2f.md), sur le modèle de mutations-s2c2.mjs.
-// Q : les phrases fausses de la clôture de T2a (décision 189 a, § 0.71 ; docs/v2/s1/lot-s1-2d.md). Relevé : docs/v2/s1/releves/s2f-mutations.jsonl. (Le registre des causes dites, src/interface/arret.js, n'est touché ici que par ce qui le lit.)
+// Q : les phrases fausses de la clôture de T2a (décision 189 a, § 0.71) et son coût (189 e ; docs/v2/s1/lot-s1-2d.md). Relevé : docs/v2/s1/releves/s2f-mutations.jsonl. (Le registre des causes dites, src/interface/arret.js, n'est touché ici que par ce qui le lit.)
 //
 // Usage : node tools/sondes/mutations-s2f.mjs <copie> [--json] [--seules=A1,F2,…]
 //         node tools/sondes/mutations-s2f.mjs <dépôt> --verifier [--json]
@@ -11,12 +11,12 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', TR = 'src/logique/trame.js', PA = 'src/jeu/principal.js';
+const FA = 'src/jeu/fantome.js', CO = 'src/logique/coeur.js', TR = 'src/logique/trame.js', CP = 'src/logique/coupe.js', PA = 'src/jeu/principal.js';
 const HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', VE = 'src/interface/vue-ecran.js', RE = 'src/interface/ressenti.js', PR = 'src/interface/propositions.js', AN = 'src/interface/annonces.js';
 const OF = 'src/interface/offre.js', OR = 'src/interface/ordres.js', RC = 'src/interface/rencontres.js', BA = 'src/interface/barre.js', AU = 'src/interface/automates/ecran.js';
 const A2 = 'src/interface/textes/acte2.js', EV = 'src/interface/textes/eveil.js', TE = 'src/interface/textes/ressenti.js', TO = 'src/interface/textes/ordres.js', TS = 'src/interface/textes/structures.js';
 const duree = ['tests/duree-coeur-186.test.mjs'], ordonne = ['tests/coeur-ordonne-186.test.mjs'], arrive = ['tests/morsure-arrive-186.test.mjs'], mots = ['tests/mots-186.test.mjs'], petites = ['tests/petites-186.test.mjs'];
-const reunion = ['tests/reunion-186.test.mjs'], rejeu = ['tests/automate-ecran-lieux-j2.test.mjs'], cloture = ['tests/cloture-189.test.mjs'];
+const reunion = ['tests/reunion-186.test.mjs'], rejeu = ['tests/automate-ecran-lieux-j2.test.mjs'], cloture = ['tests/cloture-189.test.mjs'], portee = ['tests/coupe-etrangere.test.mjs', 'tests/lame-172.test.mjs', 'tests/cloture-189.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : l'aperçu d'un déplacement dit le prix, ce qu'on a, et la durée au rythme vrai (186 a)
@@ -80,6 +80,10 @@ const MUTATIONS = [
   ['Q6', 'la question promet encore « Trop loin »', HU, '`${DEFAUTS_QUESTION[d]} · ', '`${DEFAUTS_MORSURE[d]} · ', cloture],
   ['Q7', 'une avancée va vers le nord-est', TS, 'NE: \'le haut à droite\'', 'NE: \'le nord-est\'', cloture],
   ['Q8', 'une Morsure qui prendrait moins que rien reste « en calcul »', FA, 'F.prise = Math.max(0, ', 'F.prise = Math.max(-1e9, ', ['tests/aveux-s2c2.test.mjs']],
+  // (189 e) la portée de la Lame lue sur les voisines : une case à deux pas droits, une cellule d'une autre sur le chemin, une diagonale entre deux cellules d'une autre
+  ['Q9', 'à deux pas, la Lame ne porte plus', CP, 'if (k >= 0 && k < N && !mur[k] && proprio[k] === o) return true;', '', portee],
+  ['Q10', 'une cellule d\'une rivale laisse passer la portée', CP, 'if (pj !== 0 && pj !== o) continue;', '', portee],
+  ['Q11', 'deux cellules d\'une rivale ne ferment plus la diagonale', CP, 'if ((pa === 0 || pa === o) && (pb === 0 || pb === o)) return true;', 'return true;', portee],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
