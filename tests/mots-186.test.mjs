@@ -24,8 +24,9 @@ function lire({ corps = CORPS, etrangers = [], gris = [], plaies = null, visent 
   for (const [x, y] of gris) v.cellules[F.CE_LARGEUR * (y * W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
   return v;
 }
-// px par signe, au plus large : la toile de la vraie page, au portrait, mesure 5,4 à 5,7 px par signe de ces étiquettes (12 px, 600)
-const LARGEUR_SIGNE = 6;
+// la largeur d'une étiquette sur la vraie page : 6,4 à 6,7 px par signe en 600 à 14 px (823 × 707, 390 × 844) ; 19 px à 1400 × 966 (échelle 1,35). (Forme d'avant : 6 px
+// partout, mesuré sur une police de 12 px)
+const largeurMot = L => t => 6.7 * (L === 1400 ? 19 / 14 : 1) * t.length + 8;
 /** L'épingle `numero` s'éteint au tic `tic`, à sa place. */
 const eteinte = (tic, { type = 'epingleUsee', numero = 3, x = 80, y = 52, ...o } = {}) => lire({ tic, epingles: [], ordres: [], evenements: [{ type, a1: numero, a2: 1, a3: y * W + x }], ...o });
 /** Ce que le carnet dit de sa fin, après ces trames. */
@@ -72,7 +73,7 @@ test('186 (d) : aux trois tailles, chaque épingle garde la même étiquette, lo
     [{ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4, sans: 200, reste: 120 })] }], [{ etrangers: BARRE, epingles: [{ ...APPEL, type: F.TYPE_MORSURE }], ordres: [ordre({ o: 5, sans: 200, reste: 120 })] }]];
   const rang = (services, vue, [L, H]) => {
     const c = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }); redimensionner(c, L, H); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });
-    const m = { ...creerRessenti().modele, services }, e = placerRessenti(m, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => LARGEUR_SIGNE * t.length + 8 }).etiquettes.find(q => q.genre === 'usure');
+    const m = { ...creerRessenti().modele, services }, e = placerRessenti(m, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: largeurMot(L) }).etiquettes.find(q => q.genre === 'usure');
     return e === undefined ? null : [services[0].mots.indexOf(e.texte), e.h];
   };
   let vues = 0;
@@ -91,7 +92,7 @@ test('186 (d), étiquettes : deux épingles voisines qui s\'éteignent disent ch
   for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
     const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(c, L, H); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });
     const voisine = { ...une, numero: une.numero + 1, x1: une.x1 + 1, y1: une.y1 }, m = { ...creerRessenti().modele, services: [une, voisine] };
-    const E = placerRessenti(m, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => LARGEUR_SIGNE * t.length + 8 }).etiquettes.filter(q => q.genre === 'usure');
+    const E = placerRessenti(m, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: largeurMot(L) }).etiquettes.filter(q => q.genre === 'usure');
     assert.equal(E.length, 2, `${L} × ${H}`); const [a, b] = E;
     assert.ok(Math.abs(a.x - b.x) >= (a.l + b.l) / 2 - 1 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 1, `${L} × ${H} : « ${b.texte} » sur « ${a.texte} »`);
   }

@@ -28,6 +28,7 @@ const MUTATIONS = [
   ['A6', 'la durée pas encore sue, le prix se promet', A2, 'su ? \'\' : \' au plus\'', '\'\'', duree],
   ['A7', 'trois minutes et plus se disent en minutes justes', A2, 'const su = duree > 0 && duree < MARCHE_LONGUE,', 'const su = duree > 0,', duree],
   ['A8', 'un cœur qui n\'arrivera pas ne le dit pas', A2, 'if (duree < 0) return', 'if (duree < -9) return', duree],
+  ['A9', 'au portrait, la bande ne dit ni les pas, ni le prix, ni la durée', HU, 'if (d.portrait && m.fantome !== null && e.fantome.type', 'if (d.portrait && m.fantome === null && e.fantome.type', duree],
   // B : la flèche suit un déplacement ordonné (186 b)
   ['B1', 'la trame ne porte que le chemin de la faim', CO, 'if (H.deplacement.actif === 1) return cheminOrdonne(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x, pas);', '', ordonne],
   ['B2', 'le chemin d\'un ordre n\'est pas marqué', TR, 'cs[h].deplacement.actif === 1 ? CM_ORDONNE : 0', 'cs[h].deplacement.actif === 1 ? 0 : 0', ordonne],

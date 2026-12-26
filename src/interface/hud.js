@@ -1670,7 +1670,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
       const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), ordre: ordreDuCoeur(vue, rang), etat,
         apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, duree: apercu.duree, cout: apercu.cout, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
-      return { ...avec(texte, decisions), coeur, apercu };
+      return { ...avec(texte, decisions), coeur, apercu, trajet: texte.trajet };
     }
     case 'site': case 'organe': {
       // (J3, lot I3, partie 5 § 2.3) le site (germe ou mûr) et l'organe (voué : en construction, actif, étiolé), lus au
@@ -3100,6 +3100,8 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   m.fantome = !e.fantome ? null : defaut !== null
     ? { nom: nomActeFantome(e.fantome), texte: texteLoin(vue, e.fantome, defaut), appelJusquici: texteBouton('appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
     : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton(e.appelIci ? 'mordre' : 'confirmer'), inactif: confirmerInactif(vue, e.fantome) };
+  // (décision 186 a) au portrait, la bande couvre la fiche du cœur jusqu'à « Pourquoi » : elle dit elle-même les pas, le prix et la durée
+  if (d.portrait && m.fantome !== null && e.fantome.type === 'deplacerCoeur' && m.feuille?.trajet) m.fantome.texte = `${m.feuille.trajet}\n${m.fantome.texte}`;
   if (e.appelIci && defaut === null && m.fantome !== null) m.fantome.appelIci = texteBouton(e.appelIci);
 }
 
