@@ -10,7 +10,8 @@
 // Toutes ces parades demandent un Appel libre, et n'en trouvent pas toujours un (`sansAppel`) ; en lever un ne sert à rien, il revient en six secondes, le temps de l'annonce. D'où, avec un « 1 »,
 // les mêmes parades quand l'Appel seul est parti vers son cœur, le second gardé en main ;    seul   leur témoin : l'Appel seul, aucune parade.
 // Par rejeu : [merci (tic, ou null), fin de la partie, coupes tombées sur toi, annonces tombées sans coupe, parades données, refusées ou impossibles, sansAppel].
-//   node tools/sondes/parades-212.mjs [--graines 1-10] [--plans assaut,trancher]
+// La minute n'a toutes ses parades que si une coupe tombe sous `rien` : une mauvaise passe choisie, que n'importe quel écart améliore un peu ; `--toutes rien,attendre` rejoue ces deux-là à chaque minute.
+//   node tools/sondes/parades-212.mjs [--graines 1-10] [--plans assaut,trancher] [--toutes rien,attendre]
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, prendreTrame, rendreTrame, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';
 import { GENRES_INTENTION, VI_X, VI_Y } from '../../src/logique/trame-format.js';
@@ -82,7 +83,7 @@ function rejouer(lieu, T0, G, tic, nom) {
   return [merci, m.etat.lieu.issue.etat, coupes, tombees, donnees, refus, vide];
 }
 const lire = (nom, d) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? d : process.argv[i + 1]; };
-const [a, b = a] = lire('graines', '1').split('-').map(Number), lieu = lireLieu('contact');
+const [a, b = a] = lire('graines', '1').split('-').map(Number), lieu = lireLieu('contact'), toutes = lire('toutes', null)?.split(',') ?? null;
 for (const plan of lire('plans', 'assaut').split(',')) for (let g = a; g <= b; g++) {
   const cas = []; let P0 = null;
   partieEcranJ2('contact', g, { decider: joueurDePlan(plan), suivre: P => { P0 = P; }, voir: v => {
@@ -91,5 +92,5 @@ for (const plan of lire('plans', 'assaut').split(',')) for (let g = a; g <= b; g
     const T0 = new ArrayBuffer(tailleEtat(P0)), x = v.vivres[VI_X], y = v.vivres[VI_Y]; copierEtat(P0, T0);
     cas.push({ tic: v.tic, tm: m.tic, libres, T0, G: [{ type: 'appeler', x, y, typeAppel: 'etendue' }, { type: 'mordre', cible: AZUR, x, y }] });
   } });
-  for (const { T0, G, tm, ...x } of cas) { const rien = rejouer(lieu, T0, G, tm + 5, 'rien'); console.log(JSON.stringify({ plan, g, ...x, r: rien[2] === 0 ? { rien } : Object.fromEntries(PARADES.map(p => [p, p === 'rien' ? rien : rejouer(lieu, T0, G, tm + 5, p)])) })); }
+  for (const { T0, G, tm, ...x } of cas) { const rien = rejouer(lieu, T0, G, tm + 5, 'rien'); console.log(JSON.stringify({ plan, g, ...x, r: Object.fromEntries((toutes ?? (rien[2] === 0 ? ['rien'] : PARADES)).map(p => [p, p === 'rien' ? rien : rejouer(lieu, T0, G, tm + 5, p)])) })); }
 }
