@@ -12,7 +12,7 @@ import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import * as F from '../src/logique/trame-format.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import * as PASSAGE from '../src/interface/passage-appel.js';
-import { scene as toile } from '../src/interface/lentilles.js';
+import { scene as toile, creerLentilles } from '../src/interface/lentilles.js';
 import { tracerOrdres } from '../src/interface/trace-ordres.js';
 import { petiteScene, poser, coeurEn } from './aides/s1.mjs';
 import { segment } from './aides/eveil-trame.mjs';
@@ -47,6 +47,15 @@ test('205 (c) : l\'aperçu est le passage que la pose trace — droit sans rien 
   assert.deepEqual(s.comparer(30, 16), [30, 20, 30, 16]);
   assert.ok(s.comparer(80, 36).length > 4, 'derrière le mur, une ligne brisée'); assert.ok(s.comparer(30, 5).length > 4);
   for (let y = 2; y < H - 2; y += 5) for (let x = 2; x < L - 2; x += 7) if (s.monde.mur[i([x, y])] === 0 && s.monde.proprio[i([x, y])] === 0) s.comparer(x, y);
+});
+
+test('205 (c) : dans un semis de murs, où un pas en diagonale peut avoir la bonne distance et couper un coin, l\'aperçu prend les mêmes pas que la pose', () => {
+  for (let g = 1; g <= 4; g++) {
+    // un semis fixe : un mur sur trois ou quatre cellules, jamais sur le corps ni à côté de lui
+    const murs = []; let a = 7919 * g; for (let y = 2; y < H - 2; y++) for (let x = 2; x < L - 2; x++) { a = (a * 48271) % 2147483647; if (a % 100 < 22 + 2 * g && (y < 33 || y > 35 || x > 26)) murs.push([x, y]); }
+    const s = scene(segment(10, 34, 24, 34), { murs });
+    for (let y = 14; y < 56; y += 2) for (let x = 28; x < 52; x += 2) if (s.monde.mur[i([x, y])] === 0) s.comparer(x, y);
+  }
 });
 
 test('205 (c) : une autre qui se montre ferme le passage de l\'aperçu comme celui de la pose ; dans l\'ombre, ni l\'un ni l\'autre ne la contourne ; tout fermé, tous deux passent par les murs seuls', () => {
@@ -134,6 +143,33 @@ test('205-1, l\'image : le passage ne se refait qu\'à un nouveau tic ou une aut
   b.survol([VERS[0] + 3, VERS[1]]); assert.notDeepEqual(vise(b), t);
 });
 
+test('205-1, l\'image : sur la même cellule et au même tic, la recherche ne se refait pas ; au tic suivant, une fois', () => {
+  const b = banc({ appelDroit: true }); b.ordre('dabord');
+  let lus = 0; const suivre = () => { const P = b.vue.porteeLame; lus = 0; Object.defineProperty(b.vue, 'porteeLame', { configurable: true, get() { lus++; return P; } }); };
+  suivre(); b.survol(VERS); assert.ok(lus >= 1, 'la première fois, elle lit d\'où part un Appel'); lus = 0;
+  for (const d of [0.1, 0.2, 0.3]) b.survol([VERS[0] + d, VERS[1] + d]); assert.equal(lus, 0, 'la souris tremble dans sa cellule');
+  b.trame(); suivre(); b.attendre(20); const un = lus; assert.ok(un >= 1); b.attendre(20); b.attendre(20); assert.equal(lus, un, 'trois images, un tic : une recherche');
+});
+
+test('205 (c), le doigt immobile : un bras pousse loin de l\'ancien corps, le trait part de lui ; trop loin, puis un bras assez près : le refus s\'en va', () => {
+  const b = tirer(banc({ appelDroit: true }), DEPART, VERS); assert.notEqual(vise(b), null);
+  // plus près de la cible, et plus loin qu'elle du corps d'avant
+  b.trame({ corps: [...CORPS, ...segment(88, 44, 88, 48)] }); b.attendre(20); assert.deepEqual(vise(b).slice(0, 2), [88, 44]); assert.deepEqual(vise(b), attendu(b, VERS));
+  const monde = { corps: segment(10, 45, 14, 45), coeurs: [{ x: 12, y: 45, tresor: [30, 0, 0], plafond: [60, 0, 0] }], etrangers: [] }, LOIN = [90, 45], c = tirer(banc({ appelDroit: true, monde }), [14, 45], LOIN);
+  assert.deepEqual([c.etat().visee.refus, c.etat().visee.mot, vise(c)], [true, 'Trop loin', null]);
+  c.trame({ ...monde, corps: segment(10, 45, 40, 45) }); c.attendre(20); const v = c.etat().visee; assert.equal(v.refus, false); assert.notEqual(v.mot, 'Trop loin'); assert.deepEqual(vise(c), [40, 45, 90, 45]);
+});
+
+test('205 (c) : la toile peint le ruban le long du passage, ses coins compris ; là où l\'Appel ne va pas droit, d\'un trait, de la cellule attrapée', () => {
+  const corps = segment(52, 10, 70, 10).concat(segment(70, 11, 70, 13)), monde = { corps, coeurs: [{ x: 60, y: 10, tresor: [30, 0, 0], plafond: [60, 0, 0] }], etrangers: segment(80, 5, 80, 60).map(([x, y]) => [x, y, 2]) };
+  const peint = b => {
+    let largeur = 0, ligne = []; const lignes = [], ctx = new Proxy({}, { get: (_, n) => (n === 'measureText' ? () => ({ width: 6 }) : (...a) => { if (n === 'beginPath') ligne = []; if (n === 'moveTo' || n === 'lineTo') ligne.push(a.map(Math.round)); if (n === 'stroke' && largeur === 6) lignes.push(ligne); return { addColorStop() {} }; }), set: (_, n, v) => { if (n === 'lineWidth') largeur = v; return true; } });
+    creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(b.vue, b.etat(), b.camera, { largeur: 823, hauteur: 707, u1: true }); return lignes;
+  };
+  const b = tirer(banc({ appelDroit: true, monde }), [60, 10], [90, 40]), t = aPx(b, vise(b)); assert.ok(t.length > 2); assert.ok(peint(b).some(l => JSON.stringify(l) === JSON.stringify(t)), JSON.stringify([t, peint(b)]));
+  const d = tirer(banc({ monde }), [60, 10], [90, 40]); assert.ok(peint(d).some(l => JSON.stringify(l) === JSON.stringify(aPx(d, [60, 10, 90, 40]))));
+});
+
 test('205 (c), près d\'Azur : le doigt entre son bras et sa peau, le ruban dit un Appel — son trait va à la cellule que [Appel ici] posera, pas à une autre', () => {
   // un bras qui longe Azur (ligne 70, colonnes 72 à 84) à trois lignes d'elle ; relâché là, l'écran demande lequel des deux ordres (172 b)
   const monde = { corps: [...CORPS, ...segment(66, 53, 66, 67), ...segment(66, 67, 80, 67)], epingles: [], gisements: [] };
@@ -145,6 +181,10 @@ test('205 (c), près d\'Azur : le doigt entre son bras et sa peau, le ruban dit 
     const c = b.soumis[0]; assert.equal(c.type, 'appeler'); assert.deepEqual(t.slice(-2), [c.x, c.y], `(${x}, ${y})`); assert.deepEqual(t, attendu({ vue: v }, [c.x, c.y]));
   }
   assert.ok(demandes >= 3, `${demandes}`);
+  // un petit flocon qu'elle couvre en entier attire le doigt : l'Appel ne se pose pas dans son corps, mais à la cellule libre la plus proche ; le trait va là
+  const couvert = { corps: monde.corps, epingles: [], etrangers: [[78, 70, 2], [77, 70, 2], [79, 70, 2], [78, 69, 2], [78, 71, 2]], gisements: [{ numero: 5, x: 78, y: 70, reste: 200, resteInitial: 250, rayon: 1 }] };
+  const b = tirer(banc({ appelDroit: true, monde: couvert, genre: 'doigt' }), DEPART, [77.2, 68.6]), t = vise(b); assert.equal(b.etat().ruban.genre, 'appel'); b.p('haut', b.ecran([77.2, 68.6])); b.attendre(20);
+  assert.equal(b.ctl.bouton('appel'), true); const c = b.soumis[0]; assert.deepEqual([c.type, c.x, c.y], ['appeler', 78, 68]); assert.deepEqual(t.slice(-2), [78, 68]);
 });
 
 test('205 (c), 157 (m) : tiré sur la part d\'un second cœur, l\'Appel se pose au milieu du passage qui la recoud — le trait va là, pas sous le doigt', () => {
