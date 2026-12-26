@@ -114,4 +114,5 @@ Feuille de l'épingle : « [D'abord] ralentit l'autre bras. » ou « [D'abord] r
 - **Une Morsure qui prend 1 S se dit** : « Ta Morsure de 9:10 lui a ôté de quoi manger (− 1 S). » C'est vrai, et c'est peu. Un seuil serait un choix du directeur.
 - **À 390 px, l'aperçu de six lignes couvre une demi-ligne du Carnet** ; il le faisait déjà pour une Morsure.
 - **La carte dit « 5 s » quand la plaque dit « 0:04 »** : deux arrondis d'avant ce lot.
-- **La réunion avec l'autre moitié de T2b-3** : si elle ajoute aussi un champ à la trame, le numéro 54 est à départager, et les essais de taille avec lui.
+- **La réunion : trois lots ont pris le numéro 54.** Lu sur leurs branches le jour du rapport : `comptes` (l'autre moitié de T2b-3, Float32 × 44), `cheminsPoussee` (T2b-1a, Int32 2 × 30), `coups` ici (Int32 × 9). Les trois réunis, la trame ferait 79·N + 18 700 octets, et les essais de taille sont à refaire une fois.
+  Se croisent aussi : `trame.js`, `lecteur-trame.js`, `corps.js` et `fabrique-trame.mjs` avec les deux ; `monde.js` et `ressenti.js` avec T2b-3 ; `fantome.js`, `partie.js` et `hud.js` avec T2b-1a. Dans `fantome.js`, `bits` passe ici à `Uint16Array` (bit 11) : à garder.
