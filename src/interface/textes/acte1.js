@@ -334,6 +334,9 @@ export function feuilleEpingleRivale({ souche = 2, genre = 0, x = 0, y = 0, deco
     pourquoi: [...paradeAnnonce(genre, libres, faim)],
   };
 }
+/** (Décision 190 h) L'Humeur après [Épargner] (traiter.js : H + 3, 3 au moins ; humeur.js : 10 au plus), et « de − 10 à + 3 », que disent le bouton et l'aperçu. */
+const epargnee = h => Math.min(10, Math.max(Math.round(h) + 3, 3));
+export const humeurEpargnee = h => `de ${signeEntier(h)} à ${signeEntier(epargnee(h))}`;
 /** La feuille Traiter (§ 5.4) : le décompte de la merci, cellules et trésor, Humeur ; le prix réel de chaque acte. */
 export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0, humeur = 0 } = {}) {
   const nom = nomSouche(souche);
@@ -341,7 +344,7 @@ export function feuilleTraiter({ souche = 2, reste = 0, cellules = 0, tresor = 0
     vu: [`Cœur ${deSouche(nom)} à merci · ${duree(reste)}`, `${nom} : ${cellulesVues(cellules)} · trésor ${Math.round(tresor)} S`, `Humeur ${signeEntier(humeur)}`],
     pourquoi: [
       `Dévorer : toute ${nom} meurt et nourrit le sol ; le laborantin le saura : Vigilance + 4 au lieu suivant`,
-      `Épargner : Humeur ${signeEntier(humeur)} → ${Math.max(Math.round(humeur) + 3, 3)} ; tes Morsures sur elle sont levées ; elle reviendra avec cette Humeur, bornée à + 5`,
+      `Épargner : Humeur ${signeEntier(humeur)} → ${epargnee(humeur)} ; tes Morsures sur elle sont levées ; elle reviendra avec cette Humeur, bornée à + 5`,
     ],
   };
 }
@@ -368,7 +371,7 @@ export function feuilleTraiterCartes({ souche = 2, reste = 0, cellules = 0, tres
     pourquoi: [],
     effets: {
       devorer: `Toute ${nom} meurt et nourrit le sol. Le laborantin qui t'observe le saura : Vigilance + 4, il interviendra plus tôt.`,
-      epargner: `Son Humeur passe de ${signeEntier(humeur)} à ${signeEntier(Math.max(Math.round(humeur) + 3, 3))} : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.`,
+      epargner: `Son Humeur passe ${humeurEpargnee(humeur)} : plus haute, plus elle te ménage. Tes Morsures sont levées ; elle reviendra.`,
     },
   };
 }

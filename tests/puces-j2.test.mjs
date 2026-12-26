@@ -1,5 +1,5 @@
 // I6 (cahier du jalon 2, J2-58 ; lot I) : les puces ancrées du J2. À la première apparition de Pont, Boucle, Anneau,
-// Charnière, Isthme, Fourche, Veine en déclin et Empreinte (et des noms du J1), la structure est nommée par une puce posée
+// Charnière, Isthme, Fourche et Veine en déclin (et des noms du J1), la structure est nommée par une puce posée
 // à moins d'une cellule de son empreinte, à chaque image, pendant au moins 3 s d'affichage — en paysage et en portrait,
 // la caméra qui change de palier et se déplace. Ici sur une chronique fabriquée image par image (le passage sur les trames
 // des parties du Scripté est celui d'I8).
@@ -21,7 +21,9 @@ const CHRONIQUE = [
   { numero: 9, t: 'empreinte', de: 800, cellules: segment(68, 44, 72, 44) },
 ];
 const PREMIERES = [['Tronc', 11, 50], ['Pont', 4, 100], ['Boucle', 5, 200], ['Charnière', 6, 300], ['Anneau', 5, 400], ['Isthme', 7, 500],
-  ['Fourche', 8, 600], ['Veine en déclin', 11, 700], ['Empreinte', 9, 800]];
+  ['Fourche', 8, 600], ['Veine en déclin', 11, 700]];
+// (refondu à la tâche S1-2i, décision 190 h : l'Empreinte n'a plus de puce, rien ne s'ouvre quand on la touche ; elle reste dans la chronique, et la planche
+// ne la nomme pas ; forme d'avant : « ['Empreinte', 9, 800] » à la fin de cette liste)
 const vivantes = t => CHRONIQUE.filter(s => t >= s.de);
 const val = (f, t, d) => (typeof f === 'function' ? f(t) : f ?? d);
 

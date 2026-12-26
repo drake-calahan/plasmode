@@ -20,6 +20,7 @@ export const MESSAGES_GESTE = gele({
   depart: 'Pars de ton corps pour appeler.',
   mur: 'Un mur : aucun chemin par là.',
   dehors: 'Hors du lieu : relâche sur le sol.',
+  coeurFixe: 'Ton cœur est fixe dans ce lieu.',   // (décision 190 h)
   corps: 'C\'est ton corps : glisse d\'ici vers le sol ou un flocon pour appeler.',
   // (décision 155 b) ce qu'un état ouvert a pris d'un ordre : le toucher l'a fermé, il reste à refaire
   dejaAppele: 'Un Appel part déjà vers ce flocon.',   // (décision 157 b)
@@ -276,7 +277,7 @@ const majuscule = t => t[0].toUpperCase() + t.slice(1);
 export const phraseArret = (arret, tic, souche) => `${majuscule(motArret(arret, tic, souche))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause]}`;
 /**
  * (Décision 190 d) Ce que l'aperçu d'une Poussée dit, en rouge, quand son bras est arrêté (POUSSEE_VAINE, arret.js). « Elle n'y poussera rien » pour toute cause, écrivait la
- * décision. Mesuré (tools/sondes/poussee-190.mjs) : vrai d'une plaie, tant qu'elle dure ; vers un bras coupé ou barré, une Poussée sur neuf gagne une cellule de plus.
+ * décision. Mesuré (tools/sondes/poussee-190.mjs) : vrai d'une plaie, tant qu'elle dure ; vers un bras coupé ou barré, une Poussée sur sept gagne une cellule de plus.
  */
 export function alertePoussee(arret, tic, souche) {
   const plaie = arret.cause === 'plaie', court = plaie && arret.fin - tic < 60;   // une Poussée dure un pouls (poussee.js)
@@ -375,16 +376,21 @@ export const etatReglage = (nom, mot) => `${nom} ${CRAN_EN_COURS}${mot ? ` · ${
 
 /** (§ 3.3, point 5) L'aperçu d'un acte. */
 export const fantomeEnCalcul = pour100 => `aperçu ${pour100} %`;
+/** (Décision 190 h) Ce que laisse une coupe qui tue : aucune cellule ne naît sur la plaie, les tiennes non plus (coupe.js, COUPE.dureeCicatrice ; un essai compare). */
+const DUREE_PLAIE = 360;
+export const PLAIE_DE_COUPE = `Rien ne pousse sur la plaie ${duree(DUREE_PLAIE)}, tes bras non plus`;
 /**
  * Ce que l'acte entraîne : qui meurt (`morts` : [{ n, nom }], nom null : à toi ; sans propriétaire connu, `total`), ce qui tombe,
- * l'Humeur, et ce qu'il prend à un jeton (`jeton` : 'morsure', ou des pouls ; 0 : rien). '' sans rien.
+ * l'Humeur, et ce qu'il prend à un jeton (`jeton` : 'morsure', ou des pouls ; 0 : rien). '' sans rien. `humeurVa` : l'Humeur d'avant et
+ * d'après, « Humeur de − 10 à + 3 », quand la règle la pose au lieu de l'ajouter ([Épargner], décision 190 h).
  */
-export function consequencesFantome({ morts = [], total = 0, tombent = 0, humeur = 0, jeton = 0 } = {}) {
+export function consequencesFantome({ morts = [], total = 0, tombent = 0, humeur = 0, humeurVa = '', jeton = 0 } = {}) {
   const l = [];
   if (morts.length) l.push(`meurent : ${morts.map(m => `${m.n} à ${m.nom ?? 'toi'}`).join(' · ')}`);
   else if (total > 0) l.push(`meurent : ${total}`);
   if (tombent > 0) l.push(`${tombent} tombent`);
-  if (humeur !== 0) l.push(`Humeur ${avecSigne(humeur)}`);
+  if (humeurVa) l.push(`Humeur ${humeurVa}`);
+  else if (humeur !== 0) l.push(`Humeur ${avecSigne(humeur)}`);
   if (jeton === 'morsure') l.push('Appel pris tant qu\'elle mord');
   else if (jeton > 0) l.push(`Appel bloqué ${jeton} pouls`);
   return l.join(' · ');

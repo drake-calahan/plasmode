@@ -315,7 +315,8 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien : 8 S de plus · Pertes : 1 S de plus · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
   // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
   // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
-  assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 3 pouls$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 1 pouls$/);
+  // (refondu à la tâche S1-2i, décision 190 h : une coupe qui tue dit sa plaie à la dernière ligne ; forme d'avant : « / · Appel bloqué 3 pouls$/ » pour elle aussi)
+  assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 3 pouls\nRien ne pousse sur la plaie 0:36, tes bras non plus$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 1 pouls$/);
   assert.equal(m({ type: 'pousser', epingle: 3 }).texte.split(' · ')[0], 'Poussée');
   assert.equal(m({ type: 'rendre', structure: 1 }).texte.split(' · ')[0], 'Rétracter');
   assert.equal(m({ type: 'couper', x0: 0 }).texte.split(' · ')[0], 'Trancher');

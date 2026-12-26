@@ -307,6 +307,7 @@ async function demarrer() {
   const barre = casesBarre(notions);
   const controle = creerControle({
     ...(barre.length > 0 ? { hauteurFeuille: () => d.hauteur - d.places.feuille.y } : null),   // (S1-2c1) la barre sous la feuille compte avec elle
+    coeurFixe: lieu.coeurFixe === 1,   // (190 h) toucher un cœur que rien ne déplace le dit
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande
     camera,
     // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte

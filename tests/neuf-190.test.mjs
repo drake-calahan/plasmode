@@ -243,7 +243,7 @@ test('190 (d) : l\'aperçu d\'une Poussée vers une épingle arrêtée dit pourq
   const bande = (arrets, e = etat, vue = v) => modeleHud({ vue, etat: e, camera, disposition: d, notions: OPTIONS, arrets }).fantome;
   const dit = cause => net(bande([arrete(cause)]).alerte ?? 'rien');
   assert.equal(dit('plaie'), 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:12');
-  // mesuré (poussee-190.mjs) : une plaie qui se ferme pendant la Poussée (6 s) la laisse pousser ensuite ; vers un bras coupé, une Poussée sur sept gagne une cellule de plus
+  // mesuré (poussee-190.mjs) : une plaie qui se ferme pendant la Poussée (6 s) la laisse pousser ensuite ; vers un bras coupé ou barré, une Poussée sur sept gagne une cellule de plus
   assert.equal(net(bande([{ ...arrete('plaie'), fin: 340 }]).alerte), 'Elle n\'y poussera rien d\'abord : une plaie l\'arrête encore 0:04');
   assert.deepEqual(['coupe', 'rivale', 'mur', 'dabord'].map(dit), ['Elle n\'y poussera sans doute rien : ce bras est coupé de ton cœur', 'Elle n\'y poussera sans doute rien : Azur lui barre le passage', 'Elle n\'y poussera sans doute rien : un mur l\'arrête', 'Elle n\'y poussera sans doute rien : l\'épingle 2 passe d\'abord']);
   assert.deepEqual(['usure', 'sucre'].map(dit), ['rien', 'rien'], 'elle y pousse');
@@ -378,13 +378,13 @@ test('190 (h) : toucher son cœur là où il est fixe répond « Ton cœur est f
   const d = toucher({ notions: FERME, coeurFixe: true }); assert.equal(ligne(d), FIXE); assert.notEqual(resume(d), 'repos', 'la feuille ou la loupe s\'ouvre comme avant'); conforme(FIXE);
   // dans la loupe, le cœur choisi ; et l'appui long, qui l'ouvre aussi
   const g = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); g.clic(COEUR); assert.equal(resume(g), 'loupe'); assert.equal(ligne(g), FIXE); g.clic(COEUR); assert.equal(resume(g), 'feuille coeur'); assert.equal(ligne(g), FIXE);
-  const l = banc({ notions: FERME, coeurFixe: true, genre: 'doigt' }); l.p('bas', l.ecran(COEUR)); for (let k = 0; k < 8; k++) l.attendre(100); assert.notEqual(resume(l), 'repos'); assert.equal(ligne(l), FIXE); l.p('haut', l.ecran(COEUR));
+  const l = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); l.p('bas', l.ecran(COEUR)); for (let k = 0; k < 8; k++) l.attendre(100); assert.notEqual(resume(l), 'repos'); assert.equal(ligne(l), FIXE); l.p('haut', l.ecran(COEUR));
   // à côté du cœur, là où il se déplace (La lampe, même fixe), et là où il marche de lui-même (Premier contact) : pas un mot de plus
   const autre = banc({ notions: FERME, coeurFixe: true }); autre.clic([62, 52]); assert.notEqual(ligne(autre), FIXE);
   assert.equal(ligne(toucher({ notions: TOUT, coeurFixe: true })), null); assert.equal(ligne(toucher({ notions: FERME, coeurFixe: false })), null);
   // la page donne la donnée du lieu au contrôle comme à la barre
   const { readFileSync } = await import('node:fs'); assert.equal((readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8').match(/coeurFixe: lieu\.coeurFixe === 1/g) ?? []).length, 2);
-  assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(n => { const u = lireLieu(n); return u.coeurFixe === 1 && !u.notions.includes('deplacerCoeur'); }), [true, true, false, false]);
+  assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(n => { const u = lireLieu(n); return u.coeurFixe === 1 && ![...u.notions, ...(u.aides ?? [])].includes('deplacerCoeur'); }), [true, true, false, false]);
 });
 
 test('190 (h) : l\'aperçu d\'une coupe qui tue dit que rien ne pousse sur la plaie 0:36, tes bras non plus ; le temps est celui de la règle', async () => {
