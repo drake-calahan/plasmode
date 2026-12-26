@@ -14,7 +14,7 @@ export const SEUIL_DIT = 3;
 
 /** (194 a) Où en est le corps au dernier pouls, sous le gain. `cellules` : combien de plus ou de moins (0 : ne pas le dire). */
 export const ETATS_GAIN = Object.freeze({ grandit: 1, garde: 2, epaissit: 3, tient: 4, maigrit: 5, puise: 6, retracte: 7 });
-const ETATS = ['', 'Ton corps grandit', 'Ton corps garde du sucre', 'Ton corps épaissit', 'Ton corps tient', 'Ton corps maigrit', 'Ton corps puise dans son sucre', 'Ta branche se rétracte'];
+const ETATS = ['', 'Ton corps grandit', 'Ton corps garde du sucre', 'Ton corps épaissit', 'Ton corps tient', 'Ton corps maigrit', 'Ton corps puise dans son sucre', 'Ton bras se rétracte'];
 export const etatGain = (etat, cellules = 0) => (etat > 0 ? I(`${ETATS[etat]}${cellules !== 0 ? ` : ${signe(cellules).replace(/\d+/, d => pluriel(Number(d), 'cellule'))}` : ''}`) : '');
 
 /** (194 a) Ce que fait le Trésor : il monte, il baisse, il reste ; ou rien n'y arrive (il reste, et le gain est positif). 0 : ne rien en dire. */
@@ -54,7 +54,7 @@ const souche = c => (c.souche > 0 ? nomSouche(c.souche) : 'une rivale'), deElle 
 const LIGNES = [
   c => `${majuscule(nomFlocon(c.nom))} ${FL[c.etat]}`, () => 'Moins de restes au sol', c => (c.souche > 0 ? `Moins pris à ${nomSouche(c.souche)}` : 'Moins pris aux rivales'),
   c => (c.souche === 0 ? 'Usé au contact' : `Usé contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`), c => (c.souche > 0 ? `${nomSouche(c.souche)} t'a coupé` : 'Une rivale t\'a coupé'), () => 'Ta coupe',
-  () => 'Des cellules maigrissent', () => 'Fragment coupé de toi', () => 'Branche rétractée', () => 'Le scalpel t\'a pris', () => 'Ton cœur s\'est déplacé', () => 'Cellules isolées mortes', c => EN[c.etat], () => 'Second cœur fondu',
+  () => 'Des cellules maigrissent', () => 'Fragment coupé de toi', () => 'Bras rétracté', () => 'Le scalpel t\'a pris', () => 'Ton cœur s\'est déplacé', () => 'Cellules isolées mortes', c => EN[c.etat], () => 'Second cœur fondu',
   () => 'Brûlé par la lampe', () => 'Carte exprimée', () => 'Le sel brûle tes cellules', () => 'Un de tes cœurs est mort',
 ];
 /**
@@ -79,7 +79,7 @@ const FEUILLE = [
   c => [`Tes cellules s'usent ${c.souche === 0 ? 'au contact d\'une rivale' : `contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`}${la(c.lieu)}`, ''],
   c => [`Une coupe ${deElle(c)} t'a pris des cellules${la(c.lieu)}`, ''], c => [`Ta coupe a laissé des cellules au sol${la(c.lieu)}`, ''],
   c => [`Des cellules maigrissent${surtout(c.lieu)}`, 'Mal nourries, elles brûlent leur matière.'], c => [`Un fragment coupé de ton cœur se vide${la(c.lieu)}`, RECOUDRE],
-  () => ['Ta branche rétractée se vide', 'Elle te rend une part de sa matière et brûle le reste.'], c => [`Le scalpel t'a pris des cellules${la(c.lieu)}`, ''], () => ['Ton cœur s\'est déplacé', 'Chaque pas prend 2 S à son Trésor.'],
+  () => ['Ton bras rétracté se vide', 'Il te rend une part de sa matière et brûle le reste.'], c => [`Le scalpel t'a pris des cellules${la(c.lieu)}`, ''], () => ['Ton cœur s\'est déplacé', 'Chaque pas prend 2 S à son Trésor.'],
   () => ['Des cellules isolées sont mortes', 'Leur matière est tombée au sol.'], c => FEUILLE_ENTRETIEN[c.etat](c), () => ['Ton second cœur a fondu', 'Son Trésor n\'avait plus de place dans le premier : le reste a brûlé.'],
   c => [`Tes cellules ont brûlé sous la lampe${la(c.lieu)}`, 'Tout ce qui pousse sous elle brûle, sauf les cœurs.'], () => ['Ta carte est exprimée', 'Son prix est pris à ton Trésor.'], () => ['Le sel brûle tes cellules', ''],
   () => ['Un de tes cœurs est mort', 'Son Trésor est tombé au sol.'],
@@ -111,7 +111,7 @@ export const lignePerte = (quoi, x, lieu = -1) => I(`· ${quoi} : ${x} S${lieu >
 export const NOMS_REVENU = Object.freeze({ sol: 'restes au sol' });
 export const NOMS_ENTRETIEN = Object.freeze({ tissu: 'cellules', veines: 'veines', pompe: 'pompe du cœur', combat: 'combat' });
 export const NOMS_PERTES = Object.freeze({
-  maigre: 'cellules qui maigrissent', delie: 'fragment coupé de ton cœur', rendue: 'branche rétractée', coeur: 'pas de ton cœur', scalpel: 'scalpel', coupe: 'ta coupe',
+  maigre: 'cellules qui maigrissent', delie: 'fragment coupé de ton cœur', rendue: 'bras rétracté', coeur: 'pas de ton cœur', scalpel: 'scalpel', coupe: 'ta coupe',
   isolee: 'cellules isolées mortes', trop: 'second cœur fondu', usure: 'usure au contact', lampe: 'lampe', gene: 'carte exprimée', coeurMort: 'Trésor d\'un cœur mort', autre: 'autres pertes',
 });
 export const perteCoupe = s => `coupe ${s > 0 ? deSouche(nomSouche(s)) : 'd\'une rivale'}`;

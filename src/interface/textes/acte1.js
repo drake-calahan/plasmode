@@ -563,7 +563,8 @@ export const LIGNES_ACTE_I = gele([
   // grandeur `scalpel` lue dans la trame. Avant, « Le scalpel prendra ce pont à la fin de la ronde. Un second chemin le
   // double. »)
   ligne('detour.annonce.conseil', 'conseil', g => `Dans ${duree(g.scalpel)}, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.`, { structures: [TYPES_STRUCTURE.pont], grandeurs: ['scalpel'] }),
-  ligne('detour.affame', 'conseil', g => `Cette branche ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 18 s ; laissée, elle en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
+  // (204 a : « bras » partout ; avant, « Cette branche ne mange plus. […] laissée, elle en rendrait N. »)
+  ligne('detour.affame', 'conseil', g => `Ce bras ne mange plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S en 18 s ; laissé, il en rendrait ${S_(g.r60)}.`, { grandeurs: ['r80', 'r60'] }),
   // (lot U1b, U1-6 ; décision 125 c, audit D9 : le bouton nommé paraît avec la feuille de l'épingle. Avant, « Ton cœur est
   // repu : il ne tire plus. Touche une épingle, puis [Poussée] : 40 S partent vers elle. »)
   // (lot U1e, décision 138 c : l'épingle dite. Avant, « Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et

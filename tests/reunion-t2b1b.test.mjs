@@ -5,6 +5,7 @@
 // - la feuille : « cellules qui maigrissent : 3 S, vers le bas à gauche », quand c'était le bras qui fondait là ;
 // - l'aperçu : une cellule du bras qui attend son tour ne meurt plus à ce pouls ; elle n'est pas « sauvée » pour autant.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1b.mjs.
+// (décision 204 a, 26/12 : l'écran dit « bras » ; forme d'avant : « Ta branche se rétracte », « Branche rétractée »)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -37,17 +38,17 @@ test('réunion : un bras rétracté n\'a qu\'une cause — le livre la compte un
   assert.ok(Math.abs(brule - 0.2 * tissu) < 1e-3, `${brule} S comptés, ${0.2 * tissu} brûlés`);   // (la trame arrondit à 1e-7 près ; le rang du bout est 24)
   const pendant = dits.filter(d => d.rendue > 0); assert.ok(pendant.length >= 3, JSON.stringify(dits));
   for (const d of pendant) { texte = `${d.p} : ${d.texte} | ${d.feuille.join(' ; ')}`; assert.doesNotMatch(d.texte, /maigri/, texte); assert.ok(!d.feuille.some(t => /maigrissent.*vers/.test(t)), texte); }
-  assert.ok(pendant.some(d => d.texte === 'Ta branche se rétracte'), JSON.stringify(pendant)); assert.ok(pendant.some(d => d.feuille.some(t => /branche rétractée : \d+ S/.test(t))));
+  assert.ok(pendant.some(d => d.texte === 'Ton bras se rétracte'), JSON.stringify(pendant)); assert.ok(pendant.some(d => d.feuille.some(t => /bras rétracté : \d+ S/.test(t))));
 });
 
 test('réunion : la rangée du gain dit la branche qui se rétracte, sans nombre, tant que sa fonte se compte ; sans elle, le corps maigrit comme avant ; un corps qui grandit ou puise le dit encore', () => {
   const n = k => corpsSur([], k), faim = { flocons: { 0: 0 } }, dit = (o, q = {}) => jouer([pouls(q), pouls(o)]).at(-1);
-  assert.equal(dit({ ...faim, corps: n(20), rendue: 2 }, faim).texte, 'Ta branche se rétracte'); conforme('Ta branche se rétracte');
-  assert.equal(dit({ ...faim, corps: n(20) }, faim).texte, 'Ton corps maigrit : − 20 cellules'); assert.equal(dit({ ...faim, m: 0.9, rendue: 1 }, faim).texte, 'Ta branche se rétracte');
+  assert.equal(dit({ ...faim, corps: n(20), rendue: 2 }, faim).texte, 'Ton bras se rétracte'); conforme('Ton bras se rétracte');
+  assert.equal(dit({ ...faim, corps: n(20) }, faim).texte, 'Ton corps maigrit : − 20 cellules'); assert.equal(dit({ ...faim, m: 0.9, rendue: 1 }, faim).texte, 'Ton bras se rétracte');
   assert.equal(dit({ corps: n(44), rendue: 1 }).texte, 'Ton corps grandit : + 4 cellules'); assert.equal(dit({ ...faim, rendue: 1 }, { ...faim, rendue: 1 }).texte, 'Ton corps puise dans son sucre');
   // sous une chute, la feuille le dit aussi : c'est dans son sens
   const d = jouer([pouls(), pouls(), pouls({ rendue: 12, corps: n(20) })]).at(-1);
-  assert.equal(d.texte, 'Branche rétractée : − 12 S'); assert.ok(d.vu.includes('Ta branche se rétracte.'), JSON.stringify(d.vu)); assert.ok(!d.vu.some(t => /maigri/.test(t)));
+  assert.equal(d.texte, 'Bras rétracté : − 12 S'); assert.ok(d.vu.includes('Ton bras se rétracte.'), JSON.stringify(d.vu)); assert.ok(!d.vu.some(t => /maigri/.test(t)));
 });
 
 test('réunion : pendant qu\'une branche se rétracte, l\'écran ne dit pas où des cellules maigrissent : il ne sait pas lesquelles fondent par ton ordre ; sans elle, il le dit', () => {

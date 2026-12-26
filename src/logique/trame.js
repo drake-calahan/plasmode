@@ -59,6 +59,7 @@ import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { cheminDuCoeur, coeurIrait, plafondCoeur } from './coeur.js';
 import { plaiesVisees, porteeLame } from './coupe.js';
+import { cellulesRendues } from './rendre.js';
 import { ecrireChemin, prixCellule } from './poussee.js';
 import { notionOuverte } from './commandes.js';
 import { choisitSaPousse, porteeSeule } from './pointes.js';
@@ -738,11 +739,12 @@ function ecrireChemins(monde, org, t) {
 }
 
 // Champ 53 (décision 172 c, point 2 ; PL_*) : où la Lame du joueur porte chez une rivale, écrit par la règle même (coupe.js, porteeLame) ; puis ses pointes qu'une
-// plaie arrête (décision 185 ; coupe.js, plaiesVisees), que la coupe soit ouverte ou non.
+// plaie arrête (décision 185 ; coupe.js, plaiesVisees) et ses bras qui se rétractent (204 a ; rendre.js, cellulesRendues), que la coupe soit ouverte ou non.
 function ecrirePorteeLame(monde, org, t) {
   if (org === null || monde.etatJ2 === undefined || monde.travail.bDist === undefined || !notionOuverte(monde, 'coupe')) t.fill(0);
   else porteeLame(monde, org, t);
   if (org !== null && monde.cicatrice !== undefined) plaiesVisees(monde, org, t);
+  if (org !== null && monde.rendue !== undefined) cellulesRendues(monde, org, t);
 }
 
 // Champs 23 à 35 (cahier du jalon 2, § 3.5 ; docs/v2/trame.md). Une ligne vide commence par VIDE (−1), le reste à 0.

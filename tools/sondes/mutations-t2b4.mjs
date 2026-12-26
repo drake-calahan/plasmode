@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const FR = 'src/interface/front.js', CG = 'src/interface/cote-gagnant.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js', BA = 'src/interface/barre.js', AR = 'src/interface/arret.js', RO = 'src/interface/route.js';
 const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'], coeur = ['tests/coeur-206.test.mjs'];
-const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js', causes = ['tests/causes-208.test.mjs'], cede = ['tests/arret-187.test.mjs'];
+const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js', causes = ['tests/causes-208.test.mjs'], rentre = ['tests/poussee-rentre-204.test.mjs'], cede = ['tests/arret-187.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F4', 'un contact sans perte a sa flèche', FR, 'vue.contact[i] > 0 && vue.contact[i] !== CONTACT_SANS_PERTE', 'vue.contact[i] > 0', fleche],
@@ -214,6 +214,11 @@ const MUTATIONS = [
   ['R15', 'ses cellules tenues cachent la cause', TS, '`${tenu} ${retenu}`', 'tenu', causes],
   ['R16', 'au contact, la cause change à chaque tic', AR, ' && !frequente(l, tic, S.cause)) return;', ' && false) return;', causes],
   ['R17', 'toutes ses cellules prises, il attend encore', AR, 'servie === 0 && O[b + OR_TENUES] < O[b + OR_SEUIL]', 'servie === 0', causes],
+  // 204 a : un bras qui se rétracte n'est plus « déjà là » ; « bras » partout
+  ['U1', 'la trame ne dit pas quel bras se rétracte', 'src/logique/rendre.js', 'PL_RENDUE * (rendue[i] !== 0 ? 1 : 0)', '0', rentre],
+  ['U2', 'tout le corps passe pour un bras qui se rétracte', 'src/logique/rendre.js', 'PL_RENDUE * (rendue[i] !== 0 ? 1 : 0)', 'PL_RENDUE', rentre],
+  ['U3', '[Poussée] se grise sur un bras qui se rétracte', 'src/interface/offre.js', ' && (vue.porteeLame[y * W + x] & PL_RENDUE) === 0', '', rentre],
+  ['U4', 'l\'écran dit encore « branche »', 'src/interface/textes/gain.js', '\'Ton bras se rétracte\'', '\'Ta branche se rétracte\'', mots],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

@@ -5,7 +5,7 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  PL_BOUT, PL_BRAS, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  PL_BOUT, PL_BRAS, PL_RENDUE, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
 } from './lecteur-trame.js';
@@ -36,12 +36,13 @@ function relierPlein(vue, b) { if (vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.r
 /**
  * (Décision 182 b, lot T2b-1a) Ton bras est-il déjà à l'épingle de la ligne b ? La règle refuse alors la Poussée (chemin-poussee.js, `deja`) : une cellule à toi, reliée, à moins de
  * trois cellules droites, soit deux pas au plus sans traverser un mur ni passer son coin. Le reste de ce qui bouche un chemin est à l'aperçu, qui ne coûte rien.
+ * (204 a) Un bras qui se rétracte n'y est plus : la règle part du corps qui reste. Forme d'avant : il grisait [Poussée], que la règle acceptait.
  */
 function brasDejaLa(vue, b) {
   const W = vue.W, x0 = vue.epingles[b + EP_X], y0 = vue.epingles[b + EP_Y];
   const libre = (x, y) => x >= 0 && y >= 0 && x < W && y < vue.H && vue.proprio[y * W + x] !== PROPRIO_MUR;
   let relie = null;   // (tes cellules reliées à un cœur, cherchées seulement si l'une des tiennes est là ; un bras coupé n'y est pas, la règle le rejoint)
-  const aToi = (x, y) => vue.proprio[y * W + x] === JOUEUR && (relie ??= corpsMarque(vue))[y * W + x] === 1;
+  const aToi = (x, y) => vue.proprio[y * W + x] === JOUEUR && (vue.porteeLame[y * W + x] & PL_RENDUE) === 0 && (relie ??= corpsMarque(vue))[y * W + x] === 1;
   function pas(x, y, reste) {
     if (aToi(x, y)) return true;
     if (reste === 0) return false;

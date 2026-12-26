@@ -26,7 +26,7 @@ import { RENDRE } from './parametres.js';
 import { modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { brancheMorte, installerBranche } from './branche.js';
-import { CG_RENDUE } from './trame-format.js';
+import { CG_RENDUE, PL_RENDUE } from './trame-format.js';
 
 export { RENDRE };
 
@@ -236,4 +236,10 @@ export function apercuRendre(monde, o, structure, sortie) {
   const f = UN_MOINS_E_M3, fT = unMoinsExpMoins(18 / org.P.tauTissu);
   sortie[0] = n; sortie[1] = M; sortie[2] = mode === 2 ? f * MR : recyCorps * f * M; sortie[3] = org.P.recyclage * fT * M;
   return true;
+}
+
+/** (Décision 204 a) Ajoute PL_RENDUE dans `sortie` (champ 53) à chaque cellule de `org` d'un bras qui se rétracte (`rendue`). Lit l'état sans y écrire. */
+export function cellulesRendues(monde, org, sortie) {
+  const { rendue } = monde, liste = org.liste, n = org.n;
+  for (let a = 0; a < n; a++) { const i = liste[a]; sortie[i] |= PL_RENDUE * (rendue[i] !== 0 ? 1 : 0); }
 }

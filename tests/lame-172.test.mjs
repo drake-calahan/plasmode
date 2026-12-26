@@ -71,7 +71,8 @@ test('172 (c) 2 : la zone de la trame est celle de la règle, cellule par cellul
       for (let i = 0; i < v.N; i++) {
         const attendu = o.couloir[i] !== 0 ? 7 : zone[i];
         // (refondu à la décision 185, cahier du J3, § 0.67 : PL_PLAIE, dans le même octet, n'est pas de la zone ; tests/plaie-185.test.mjs le juge. Forme d'avant : l'octet entier)
-        const zoneDite = v.porteeLame[i] & ~F.PL_PLAIE;
+        // (204 a : PL_RENDUE non plus ; tests/poussee-rentre-204.test.mjs. Forme d'avant : `~F.PL_PLAIE`)
+        const zoneDite = v.porteeLame[i] & ~(F.PL_PLAIE | F.PL_RENDUE);
         if (zoneDite !== attendu) ecarts.push([graine, m.tic, i % v.W, Math.floor(i / v.W), zoneDite, attendu]);
         bras += o.couloir[i] !== 0 ? 1 : 0;
       }
