@@ -8,7 +8,7 @@ import { rejouerNeuf, partieNeuve, empreinteCellules, PAS_EMPREINTE } from './ai
 
 // aucune règle du corps ne fait encore diverger ces parties : la borne de chacune est sa fin. Si une décision en fait diverger une, sa ligne prend le premier
 // tic où elle le fait et cite la décision, et les essais qui lisent plus loin en changent (186 i)
-const PARTIES = [['d', 13, 3147], ['d', 14, 3027], ['e', 21, 4601], ['e', 22, 3381]];
+const PARTIES = [['d', 13, 3147], ['d', 14, 3027], ['e', 21, 4601], ['e', 22, 3381], ['g', 42, 1811]];   // (décision 199 : la partie 42 du septième, jouée sur 86a410d9)
 for (const [joueur, graine, borne] of PARTIES) test(`186 (i) : la partie ${graine} rejouée est celle de l'écran, cellule pour cellule, jusqu'au tic ${borne}`, () => {
   const d = partieNeuve(graine, joueur), E = d.empreintes.split(' ');
   let k = 0;
