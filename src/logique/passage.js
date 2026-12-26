@@ -15,6 +15,7 @@
 // La donnée `appelDroit` du lieu (lieux/charger.js) la pose, pour toutes les souches ; sans elle, l'attrait d'avant. Rien ici ne s'alloue, et tout s'y compte en entiers : un passage se refait en
 // pleine partie, dans du code peu chaud, où l'interpréteur met en boîte chaque nombre à virgule (tests/alloc-s1.test.mjs).
 import { PAS, DIAGONALE, LOIN } from './distances.js';
+import { VOLETS } from './traiter.js';
 
 /** Ce que coûte une case hors du passage, en cases ; à ARRIVEE cases de l'épingle au plus, une case en vaut une. */
 export const HORS_PASSAGE = 2, ARRIVEE = 4;
@@ -70,6 +71,25 @@ function depart(monde, org, tous, x, y) {
  * @returns le nombre de ses coordonnées, 4 au moins, −1 au-delà ; 0 : aucun chemin.
  */
 export function tracerPassage(monde, org, x, y, tous) {
+  if (VOLETS.tour === 1) {
+    const { L, H, proprio } = monde, c = y * L + x, q = proprio[c], S = monde.travail.passage.sommets;
+    if (q !== 0 && q !== org.id && org.revele[c] === 1) {
+      let best = -1, bd = 0, bc = 0;
+      const R = 10;
+      for (let v = Math.max(1, y - R); v <= Math.min(H - 2, y + R); v++) for (let u = Math.max(1, x - R); u <= Math.min(L - 2, x + R); u++) {
+        const i = v * L + u, d = (u - x) * (u - x) + (v - y) * (v - y); if ((proprio[i] !== 0 && proprio[i] !== org.id) || monde.mur[i] !== 0 || org.revele[i] !== 1 || (best >= 0 && d > bd)) continue;
+        let dc = 1e9; for (let a = 0; a < org.n; a++) { const j = org.liste[a]; if (tous === 0 && monde.tDelie[j] >= 0) continue; const w = (j % L - u) ** 2 + (((j / L) | 0) - v) ** 2; if (w < dc) dc = w; }
+        if (best < 0 || d < bd || dc < bc) { best = i; bd = d; bc = dc; }
+      }
+      if (best >= 0) {
+        const n = tracer(monde, org, best % L, (best / L) | 0, tous); if (n === 0) return 0;
+        const m = n < COORDONNEES ? n : COORDONNEES - 2; S[m] = x; S[m + 1] = y; return m + 2;
+      }
+    }
+  }
+  return tracer(monde, org, x, y, tous);
+}
+function tracer(monde, org, x, y, tous) {
   const W = monde.travail.passage, D = monde.travail.distances, cible = monde.travail.cibles, F = W.ferme, C = W.chemin, S = W.sommets, { mur, proprio, voisin, pasX, pasY, L, N } = monde, id = org.id, revele = org.revele;
   let s = -1;
   for (let corps = 1; corps >= 0 && s < 0; corps--) {
