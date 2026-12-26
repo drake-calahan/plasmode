@@ -1225,8 +1225,9 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   le sont plus sans elle (parcours depuis les cœurs sur les arêtes de `composerCorps` ; tableaux de travail
   `monde.travail.rendre`, transitoires, refaits à chaque commande).
 - **Branche morte** (`branche.js` ; `src/interface/branche.js` la refait de la trame seule, tests/branche-t2b1b.test.mjs les compare) : le bras de la cellule
-  touchée qui ne mène à rien. Servent : une cellule sur un flocon révélé où il reste à manger, un cœur, la cellule du corps la plus proche de la cible de
-  chaque épingle (le jalon courant d'une Route), le passage d'un Relier et ses deux bouts. De la cellule touchée, on remonte au cœur pas à pas ; à chaque
+  touchée qui ne mène à rien. Servent : une cellule sur un flocon révélé où il reste à manger, un cœur, la cellule du corps relié la plus proche, en
+  chemin (murs contournés, `distances.js` sans facteurs de longueur), de la cible de chaque épingle (le jalon courant d'une Route) et de la prochaine cellule de sa Poussée en
+  cours, le passage d'un Relier et ses deux bouts. De la cellule touchée, on remonte au cœur pas à pas ; à chaque
   pas, le corps se coupe là (la cellule et ses huit voisines). Tant que ni la coupe ni ce qu'elle détache ne servent, ce qui se détache est la branche, avec
   les cellules de la coupe qui ne touchent plus à rien de relié ; on s'arrête au premier pas qui sert, et la plus grande branche trouvée est rendue. Une
   boucle ne se détache pas ; il faut `BRANCHE_MIN` = 5 cellules. Sans elle, ou déjà rendue tout entière : refus 18 (« cible invalide »).

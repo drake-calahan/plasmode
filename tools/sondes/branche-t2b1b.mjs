@@ -5,7 +5,7 @@
 // pouls à partir du tic 600 (`rentre`). Une ligne par partie : l'issue, le tic, le score, et ce que la variante a rentré. À la première branche morte de la partie
 // `laisse`, la partie se copie aussi en deux, la laisser ou la rentrer, pendant `duree` tics sans autre ordre : `copie` dit l'écart (rentrer moins laisser) de la
 // matière du corps (`S`, le tissu ; `porte`, le tissu, les réserves et le stock mobile), du Trésor, de l'entretien payé et de ce qui est tombé au sol, à 180 tics et à la
-// fin ; `rompu`, les ruptures de la copie rentrée en 240 tics. Relevé de la règle d'avant (le bras fondait partout à la fois) : docs/v2/s1/releves/t2b1b-branche-avant.jsonl.
+// fin ; `rompu`, les ruptures de la copie rentrée en 240 tics ; `laisse`, le tissu du bras laissé, au départ, à 180 tics et à la fin. Relevé de la règle d'avant (le bras fondait partout à la fois) : docs/v2/s1/releves/t2b1b-branche-avant.jsonl.
 import { readFileSync } from 'node:fs';
 import { restaurerPartie, instantanePartie, avancerPartie, evenements, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { brancheMorte } from '../../src/logique/branche.js';
@@ -27,14 +27,16 @@ const lireCorps = M => {
   for (let a = 0; a < org.n; a++) { const i = org.liste[a], t = P.composition[0] * M.m[i] + M.mtEcart[0][i]; S += t; porte += t + M.provision[0][i] + M.chantier[0][i] + (P.capacite[0] * M.m[i] + P.capaciteVeine[0] * M.vol[i]) * M.facteurC[i] * M.phi[0][i]; }
   return { S, porte, tresor: org.etat.coeurs.reduce((s, h) => s + (h.cellule >= 0 ? h.tresor[0] : 0), 0), entretien: cu.entretien[0], sol: cu.detritus[0] };
 };
+// le tissu du joueur sur les cellules d'un bras, en S
+const tissu = (M, bras) => +bras.reduce((t, i) => t + (M.proprio[i] === 1 ? M.organismes[1].P.composition[0] * M.m[i] : 0), 0).toFixed(2);
 function copier(P, source, b, duree) {
-  let rompu = 0;
+  let rompu = 0; const M0 = mondeDe(P), bras = [...M0.travail.branche.cellules.slice(0, brancheMorte(M0, M0.organismes[1], b.y * M0.L + b.x))], laisse = [tissu(M0, bras)];
   const etat = instantanePartie(P), lignes = ['laisse', 'rentre'].map(nom => {
     const Q = restaurerPartie(source, structuredClone(etat)), l = []; if (nom === 'rentre') soumettreJoueur(Q, { type: 'rendre', x: b.x, y: b.y });
-    for (let n = 1; n <= duree; n++) { if (avancerPartie(Q, 1) === 0) break; const ev = evenements(Q); if (nom === 'rentre' && n <= 240) rompu += ev.filter(e => e.type === 'rupture' && e.org === 1).length; if (n === 180) l.push(lireCorps(mondeDe(Q))); }
+    for (let n = 1; n <= duree; n++) { if (avancerPartie(Q, 1) === 0) break; const ev = evenements(Q); if (nom === 'rentre' && n <= 240) rompu += ev.filter(e => e.type === 'rupture' && e.org === 1).length; if (nom === 'laisse' && (n === 180 || n === duree)) laisse.push(tissu(mondeDe(Q), bras)); if (n === 180) l.push(lireCorps(mondeDe(Q))); }
     if (l.length === 0) l.push(lireCorps(mondeDe(Q))); l.push(lireCorps(mondeDe(Q))); return l;
   });
-  return [...lignes[0].map((l, k) => Object.fromEntries(Object.keys(l).map(c => [c, +((lignes[1][k] ?? lignes[1].at(-1))[c] - l[c]).toFixed(2)]))), { rompu }];
+  return [...lignes[0].map((l, k) => Object.fromEntries(Object.keys(l).map(c => [c, +((lignes[1][k] ?? lignes[1].at(-1))[c] - l[c]).toFixed(2)]))), { rompu, laisse }];
 }
 /** Une partie du Scripté (voir l'en-tête). */
 export function jouer({ lieu, graine, variante, duree = 720 }) {

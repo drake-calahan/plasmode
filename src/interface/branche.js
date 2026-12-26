@@ -2,16 +2,17 @@
 // touchée et ne mène à rien, lu dans la trame. Rétracter le prend tout entier (`rendre { x, y }`, src/logique/branche.js, dont l'en-tête dit la règle : ce qui
 // sert, la remontée vers le cœur, la fourche) ; un essai compare les deux, cellule par cellule (tests/branche-t2b1b.test.mjs). Des fonctions pures de la vue :
 // ni dessin, ni geste, ni lecture du monde. Ses tableaux de travail sont repris d'un appel à l'autre ; à l'appel, pas à l'image.
-import { JOUEUR, VIDE, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, GI_RESTE, GI_LARGEUR, OR_ORDRE, OR_X1, OR_LARGEUR, PAS_X, PAS_Y } from './lecteur-trame.js';
+import { JOUEUR, VIDE, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, GI_RESTE, GI_LARGEUR, OR_ORDRE, OR_X1, OR_LARGEUR, PP_EPINGLE, PP_N, PP_FAITES, PP_PREMIER, PAS_X, PAS_Y } from './lecteur-trame.js';
 import { gisementDe } from './vue-ecran.js';
 import { cheminRelier } from './relier.js';
+import { distancesVers, INATTEIGNABLE } from './route.js';
 
 /** La plus petite branche qui se rentre, en cellules (src/logique/branche.js). */
 export const BRANCHE_MIN = 5;
 
 let tampons = null;
 function tamponsDe(N) {
-  if (tampons === null || tampons.pas.length !== N) tampons = { pas: new Int32Array(N), file: new Int32Array(N), utile: new Uint8Array(N), boule: new Uint8Array(N), vu: new Uint8Array(N) };
+  if (tampons === null || tampons.pas.length !== N) tampons = { pas: new Int32Array(N), file: new Int32Array(N), utile: new Uint8Array(N), boule: new Uint8Array(N), vu: new Uint8Array(N), dist: new Int32Array(N) };
   return tampons;
 }
 // la voisine du joueur par le pas d, ou −1 (hors de la maille, à un autre, ou un coin fermé par un mur ou un autre organisme)
@@ -32,23 +33,25 @@ function parcourir(vue, coeurs, t, pas) {
     vu[j] = 1; if (pas !== null) pas[j] = pas[i] + 1; file[n++] = j;
   }
 }
-// ce qui sert, dans `utile` : un flocon où il reste à manger, la cellule la plus proche d'une épingle, le passage d'un Relier et ses deux bouts (un cœur se garde
-// tout seul : le parcours part de chacun)
-function noterUtiles(vue, utile) {
-  const { W, N, proprio } = vue, points = [];
+// ce qui sert, dans `utile` : un flocon où il reste à manger, la cellule reliée la plus proche d'une épingle en chemin, le passage d'un Relier et ses deux bouts, la
+// cellule d'où ta Poussée continue (un cœur se garde tout seul : le parcours part de chacun)
+function noterUtiles(vue, t) {
+  const { W, N, proprio } = vue, { utile, pas, dist } = t, points = [], P = vue.cheminsPoussee;
   utile.fill(0);
   for (let i = 0; i < N; i++) if (proprio[i] === JOUEUR) { const g = gisementDe(vue, i); if (g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0) utile[i] = 1; }
   for (let r = 0; r < EP_LIGNES; r++) {
     const b = r * EP_LARGEUR, o = r * OR_LARGEUR;
     if (vue.epingles[b + EP_NUMERO] === VIDE) continue;
-    points.push([vue.epingles[b + EP_X], vue.epingles[b + EP_Y]]);
+    if (P[PP_EPINGLE] === vue.epingles[b + EP_NUMERO] && P[PP_FAITES] < P[PP_N]) points.push(P[PP_PREMIER + P[PP_FAITES]]);
+    points.push(vue.epingles[b + EP_Y] * W + vue.epingles[b + EP_X]);
     if (vue.ordres === undefined || vue.ordres[o + OR_ORDRE] !== TYPES_EPINGLE.relier) continue;
-    points.push([vue.ordres[o + OR_X1 + 2], vue.ordres[o + OR_X1 + 3]]);
+    points.push(vue.ordres[o + OR_X1 + 3] * W + vue.ordres[o + OR_X1 + 2]);
     for (const i of cheminRelier(vue, r)) if (proprio[i] === JOUEUR) utile[i] = 1;
   }
-  for (const [x, y] of points) {
-    let m = -1, dm = Infinity;
-    for (let i = 0; i < N; i++) if (proprio[i] === JOUEUR) { const u = i % W, dx = u - x, dy = (i - u) / W - y, d = dx * dx + dy * dy; if (d < dm) { dm = d; m = i; } }
+  for (const c of points) {
+    let m = -1, dm = INATTEIGNABLE;
+    distancesVers(vue, c, dist);
+    for (let i = 0; i < N; i++) if (proprio[i] === JOUEUR && pas[i] >= 0 && dist[i] < dm) { dm = dist[i]; m = i; }
     if (m >= 0) utile[m] = 1;
   }
 }
@@ -65,7 +68,7 @@ export function brancheMorte(vue, x, y) {
   pas.fill(-1); boule.fill(0);
   parcourir(vue, coeurs, t, pas);
   if (pas[c] <= 0) return null;
-  noterUtiles(vue, utile);
+  noterUtiles(vue, t);
   let mieux = null;
   for (let p = c; pas[p] > 0;) {
     boule.fill(0); boule[p] = 1;

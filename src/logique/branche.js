@@ -2,7 +2,7 @@
 // rien, pour `rendre { org, x, y }` (rendre.js). Une branche morte n'est pas une structure : la branche aval d'une structure visible ne l'était que 6 fois sur 92
 // (docs/v2/s1/lot-t2b-1b.md). Ce module dit la géométrie, sans rien changer à l'état :
 // - ce qui sert : une cellule sur un flocon révélé où il reste à manger, un cœur, la cellule du corps la plus proche de la cible d'une épingle (le jalon courant
-//   d'une Route), celles du passage d'un Relier et de ses deux bouts ;
+//   d'une Route ; en chemin, murs contournés : distances.js), celles du passage d'un Relier et de ses deux bouts, la cellule d'où une Poussée en cours continue ;
 // - de la cellule touchée, on remonte vers le cœur, pas à pas. À chaque pas, le corps se coupe là (la cellule et ses huit voisines : la coupe) : ce qui n'est plus
 //   relié à un cœur est l'aval. Tant que ni l'aval ni la coupe ne portent rien qui sert, l'aval est la branche morte, avec les cellules de la coupe qui ne
 //   touchent plus à rien de relié ; au premier qui sert, on s'arrête. Une boucle ne se détache pas ;
@@ -10,6 +10,8 @@
 // L'écran refait la même recherche sur la trame (src/interface/branche.js) ; un essai compare les deux, cellule par cellule (tests/branche-t2b1b.test.mjs).
 // Au moment de l'ordre et de son aperçu seulement, jamais à chaque tic ; ses tableaux de travail sont pris une fois.
 import { gisementRevele } from './sol.js';
+import { LOIN } from './distances.js';
+import { poussee } from './poussee.js';
 
 /** La plus petite branche qui se rentre, en cellules. */
 export const BRANCHE_MIN = 5;
@@ -39,21 +41,27 @@ function parcourir(monde, org, W, pas) {
     }
   }
 }
-// la cellule du corps la plus proche de (x, y), à égalité le plus petit indice, sert
-function noterPres(monde, org, utile, x, y) {
-  const { L } = monde, liste = org.liste;
-  let m = -1, dm = Infinity;
-  for (let a = 0; a < org.n; a++) { const i = liste[a], u = i % L, dx = u - x, dy = (i - u) / L - y, d = dx * dx + dy * dy; if (d < dm || (d === dm && i < m)) { dm = d; m = i; } }
+// la cellule du corps relié la plus proche de la cellule c en chemin, à égalité le plus petit indice, sert ; aucune, si nul chemin n'y mène
+const source = new Int32Array(1);
+function noterPres(monde, org, W, c) {
+  const { distances } = monde.travail, liste = org.liste, { utile, pas } = W;
+  source[0] = c; distances.calculer(monde.mur, source, 1);
+  const { dist } = distances;
+  let m = -1, dm = LOIN;
+  for (let a = 0; a < org.n; a++) { const i = liste[a], d = dist[i]; if (pas[i] >= 0 && (d < dm || (d === dm && i < m))) { dm = d; m = i; } }
   if (m >= 0) utile[m] = 1;
 }
 // (un cœur se garde tout seul : le parcours part de chacun)
-function noterUtiles(monde, org, utile) {
-  const { gisement, proprio } = monde, G = monde.etat.gisements, liste = org.liste, E = org.etat;
+function noterUtiles(monde, org, W) {
+  const { gisement, proprio, L } = monde, { utile } = W, G = monde.etat.gisements, liste = org.liste, E = org.etat;
   for (let a = 0; a < org.n; a++) { const i = liste[a], g = gisement[i]; if (g !== 0 && G[g].reste > 0 && gisementRevele(monde, g, org)) utile[i] = 1; }
+  const p = poussee(monde, org.id);
   for (const t of E.intentions) {
-    noterPres(monde, org, utile, t.x, t.y);
+    // (la Poussée de cette épingle : sa ligne ne compte la cellule d'un pas qu'au pas suivant, comme ecrireChemin la lit)
+    if (p !== null && p.epingle === t.n) { let f = p.faites; while (f < p.n && proprio[p.chemin[f]] === org.id) f++; if (f < p.n) noterPres(monde, org, W, p.chemin[f]); }
+    noterPres(monde, org, W, t.y * L + t.x);
     if (t.chemin === undefined) continue;
-    noterPres(monde, org, utile, t.x2, t.y2);
+    noterPres(monde, org, W, t.y2 * L + t.x2);
     for (const i of t.chemin) if (proprio[i] === org.id) utile[i] = 1;
   }
 }
@@ -70,7 +78,7 @@ export function brancheMorte(monde, org, c) {
   W.n = 0;
   if (!(c >= 0 && c < monde.N) || proprio[c] !== id) return 0;
   pas.fill(-1); utile.fill(0); boule.fill(0); vu.fill(0);
-  parcourir(monde, org, W, pas); noterUtiles(monde, org, utile);
+  parcourir(monde, org, W, pas); noterUtiles(monde, org, W);
   for (let p = c; pas[p] > 0;) {
     boule.fill(0); vu.fill(0); boule[p] = 1;
     for (let d = 0; d < 8; d++) { const j = p + voisin[d]; if (proprio[j] === id && ouvert(monde, id, p, d)) boule[j] = 1; }
