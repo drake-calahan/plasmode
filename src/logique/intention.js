@@ -175,7 +175,7 @@ function calculerCible(monde, org, E, t) {
   const calc = monde.travail.distances, cibles = monde.travail.cibles, c = t.y * L + t.x;
   if (E.bornes[1] === 0) noterBornes(E, org.P);
   if (t.type === TYPE_ROUTE) {
-    champDeRoute(monde, t, E.bornes, appelDroit(monde) ? facteursHorsPassage : null);
+    champDeRoute(monde, t, E.bornes, appelDroit(monde, org) ? facteursHorsPassage : null);
     E.cible[s] = -2 - c;
   } else {
     // (décision 199 b : un Appel qui va droit se mesure le long de son passage, hors duquel une case coûte plus ; passage.js)
@@ -516,7 +516,7 @@ function poserEpingle(monde, org, j, x, y, type, t0) {
   jeton.etat = PRIS;
   const r = E.intentions.length;
   // (décision 199 b : là où un Appel va droit, il a de plus son passage, −1 partout s'il n'attire pas, et le bout du bras qui le sert)
-  const t = appelDroit(monde) ? { n, x: x | 0, y: y | 0, type, t0, passage: SANS_PASSAGE.slice(), tete: -1 } : { n, x: x | 0, y: y | 0, type, t0 };
+  const t = appelDroit(monde, org) ? { n, x: x | 0, y: y | 0, type, t0, passage: SANS_PASSAGE.slice(), tete: -1 } : { n, x: x | 0, y: y | 0, type, t0 };
   E.intentions.push(t);
   noterBornes(travailEpingles(monde, org.id), org.P);
   passer(monde, org, t);
@@ -967,7 +967,7 @@ export function verifierIntentions(monde) {
       finir(monde, org, a); retirees++;
     }
     if (relatif) {
-      if (releverDistances(monde, org) > 0) { user(monde, org, usure); if (appelDroit(monde)) refairePassages(monde, org); retirees = 1; }
+      if (releverDistances(monde, org) > 0) { user(monde, org, usure); if (appelDroit(monde, org)) refairePassages(monde, org); retirees = 1; }
       if (retirees > 0) { if (org.etat.visee < 0) { poserAttrait(monde, org); poserTetes(monde, org, 0); } else recalculerAttrait(monde, org); }
     } else if (retirees > 0) recalculerAttrait(monde, org);
   }
