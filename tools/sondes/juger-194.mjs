@@ -14,9 +14,9 @@ const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** La famille du livre que nomme une phrase du panneau : [motif, famille, vérification sur le flocon ou le pouls]. Écrite ici, sans lire textes/gain.js. */
 const DITS = [
   [/^(?:Flocon|(?=Un flocon)) ?(.+?) (vide|coupé de toi|perdu|se vide|moins tenu|partagé|donne moins)$/, 'flocon'], [/^Moins de restes au sol$/, 'sol'], [/^Moins pris (à|aux) .+$/, 'pris'], [/^Usé (au contact|contre .+)$/, 'combat'],
-  [/^(Azur|Une rivale) t'a coupé$/, 'coupeElle'], [/^Ta coupe$/, 'coupe'], [/^Des cellules maigrissent$/, 'maigre'], [/^Fragment coupé de toi$/, 'delie'], [/^Branche rétractée$/, 'rendue'], [/^Le scalpel t'a pris$/, 'scalpel'],
+  [/^\p{Lu}[\p{L} ]+ t'a coupé$/u, 'coupeElle'], [/^Ta coupe$/, 'coupe'], [/^Des cellules maigrissent$/, 'maigre'], [/^Fragment coupé de toi$/, 'delie'], [/^Branche rétractée$/, 'rendue'], [/^Le scalpel t'a pris$/, 'scalpel'],
   [/^Ton cœur s'est déplacé$/, 'coeur'], [/^Cellules isolées mortes$/, 'isolee'], [/^(Tes veines ont épaissi|Ton corps a grandi|Ton corps coûte plus)$/, 'entretien'], [/^Second cœur fondu$/, 'lobe'],
-  [/^La lampe t'a brûlé$/, 'lampe'], [/^Carte exprimée$/, 'gene'], [/^Le sel brûle tes cellules$/, 'sel'], [/^Un de tes cœurs est mort$/, 'coeurMort'],
+  [/^Brûlé par la lampe$/, 'lampe'], [/^Carte exprimée$/, 'gene'], [/^Le sel brûle tes cellules$/, 'sel'], [/^Un de tes cœurs est mort$/, 'coeurMort'],
 ];
 const FAMILLE = { mordu: 'combat', combat: 'combat', abattue: 'combat', veines: 'entretien', tissu: 'entretien', pompe: 'entretien' };
 export const familles = la => { const o = {}; for (const k in la.L) { const f = FAMILLE[k] ?? k; o[f] = (o[f] ?? 0) + la.L[k]; } return o; };
@@ -33,6 +33,9 @@ export function nomJuste(nom, g, { depart, G }, coeur) {
   if (COTES[nom] === undefined) return false;
   return angle(G[g]) >= Math.cos(Math.PI / 3) && G.every((f, k) => k === g || k === depart || !f.connu || angle(f) < angle(G[g]));
 }
+/** Les directions de la feuille, et la famille du livre dont chaque ligne des Pertes dit le côté. */
+const VERS = { 'la droite': 0, 'le bas à droite': 1, 'le bas': 2, 'le bas à gauche': 3, 'la gauche': 4, 'le haut à gauche': 5, 'le haut': 6, 'le haut à droite': 7 };
+const PERTES = [[/cellules qui maigrissent|cellules maigrissent/, ['maigre']], [/^· ta coupe|^Ta coupe/, ['coupe']], [/^· coupe d|^Une coupe d/, ['coupeElle']], [/usure au contact|cellules s'usent/, ['mordu', 'abattue']], [/scalpel/, ['scalpel']], [/lampe/, ['lampe']]];
 const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reliées, rivales, mes cellules avec du sucre dessous, mes cellules coupées]
   vide: q1[2] <= 0.5, 'coupé de toi': q1[3] === 0 && q1[6] > 0, perdu: q1[3] === 0 && q1[6] === 0, 'se vide': q1[5] < q0[5] && q1[3] >= q0[3] && q1[2] >= 0.45, 'moins tenu': q1[3] < q0[3], partagé: q1[4] > q0[4],
   'donne moins': q1[2] >= 0.45 && q1[3] >= q0[3] && q1[5] >= q0[5] && q1[4] <= q0[4],
@@ -42,7 +45,7 @@ const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
 export async function juger(quoi, graine, { fin = null } = {}) {
-  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, tresors: 0, tresorsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
+  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, episodes: 0, ecrites: 0, baisses: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, carnet: 0, phrases: [], ecarts: [] };
   let lieu = null, vu = null;
   const q = await livreDe(quoi, graine, { fin, voir(v) {
     r.trame(v); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
@@ -92,6 +95,12 @@ export async function juger(quoi, graine, { fin = null } = {}) {
     if (u.tresor > 0 && b.coeur && a.coeur) {
       const d = a.coeur.tresor - b.coeur.tresor, pris = a.coeur.pris - Math.max(0, a.coeur.autres - b.coeur.autres), vrai = { 1: d >= 0.2, 2: d <= -0.2, 3: Math.abs(d) <= 0.3, 4: Math.abs(d) <= 0.3 && pris <= 0.3 && a.net > 0 }[u.tresor];
       J.tresors++; if (vrai) J.tresorsJustes++; else dire(a, `Trésor : ${u.tresor}, il change de ${d.toFixed(2)}, il a pris ${a.coeur.pris}`);
+    }
+    // (c) où : le côté que la feuille donne à une perte en porte la moitié au moins, avec ses deux voisins
+    if (u.feuille !== null) for (const t of [...(neuf && dit ? u.feuille.vu.slice(0, 1) : []), ...u.feuille.pourquoi]) {
+      const x = /, (?:surtout )?vers (l[ea] [a-zà ]+?)(?: : \d+ S de moins)?$/.exec(t); if (!x) continue;
+      const cles = PERTES.find(([q]) => q.test(t))?.[1] ?? [], S = [0, 0, 0, 0, 0, 0, 0, 0]; for (const c of cles) (a.cotes[c] ?? []).forEach((q, n) => { S[n] += q; });
+      const d = VERS[x[1]], tout = S.reduce((p, q) => p + q, 0); J.lieux++; if (tout > 0 && 2 * (S[d] + S[(d + 1) % 8] + S[(d + 7) % 8]) >= tout) J.lieuxJustes++; else dire(a, `lieu : « ${t} », le livre dit ${JSON.stringify(S.map(q => +q.toFixed(2)))}`);
     }
     if (u.feuille !== null && u.feuille.vu.some(t => t.startsWith('Rien n\'arrive à ton Trésor')) && !(a.coeur.pris - Math.max(0, a.coeur.autres - (b.coeur?.autres ?? 0)) <= 0.3 && a.coeur.phi <= 0.6)) dire(a, `feuille : le Trésor a pris ${a.coeur.pris}, φ ${a.coeur.phi}`);
   }
