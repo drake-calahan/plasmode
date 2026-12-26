@@ -292,13 +292,14 @@ const CHEMIN_BOUCHE = Object.freeze({
   [R.brasDejaLa]: { mot: () => 'ton bras y est déjà', remede: 'Vise plus loin.' },
   [R.brasCoupe]: { cause: 'coupe', remede: 'Relie-le d\'abord.' },
   [R.plaieFraiche]: { cause: 'plaie', remede: 'Attends, ou appelle d\'un autre côté.' },
-  [R.rivaleDevant]: { cause: 'rivale', remede: 'Mords-la ou coupe-la.' },
+  // (la troisième réunion de T2b, 205) l'Appel, lui, contourne la rivale ; la Poussée vise au plus court, et se refuse (197 b). Forme d'avant : « Azur lui barre le passage »
+  [R.rivaleDevant]: { mot: souche => `son chemin bute sur ${souche > 0 ? nomSouche(souche) : 'une rivale'}`, remede: 'Mords-la ou coupe-la.' },
   [R.murDevant]: { cause: 'mur', remede: REMEDES_ARRET.mur },
   [R.brasSeRetracte]: { mot: () => 'le bras qui y mène se rétracte', remede: 'Attends qu\'il soit parti.' },
 });
 function texteChemin(raison, quoi) {
   const { mot, cause, remede } = CHEMIN_BOUCHE[raison];
-  return `Elle n'y poussera rien : ${mot ? mot() : motArret({ cause, fin: quoi?.detail ?? 0 }, quoi?.tic ?? 0, quoi?.souche ?? 0)}. ${remede}`;
+  return `Elle n'y poussera rien : ${mot ? mot(quoi?.souche ?? 0) : motArret({ cause, fin: quoi?.detail ?? 0 }, quoi?.tic ?? 0, quoi?.souche ?? 0)}. ${remede}`;
 }
 /** Au carnet, une fois par Appel : lequel, par son côté, et ce qui l'arrête. */
 export function ligneArret(arret, tic, dx, dy, souche) { const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
