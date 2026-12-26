@@ -124,6 +124,8 @@ test('T2b-1b, 4 : ce qui passe avant la croix — une épingle, une rivale vive 
   const a = scene({ monde: { etrangers: segment(66, 58, 68, 58).map(([x, y]) => [x, y, 2]) } }); a.clic(CROIX); assert.equal(resume(a), 'feuille rivale');
   const s = scene({ notions: TOUT.filter(n => n !== 'relier') }); s.clic(CROIX); assert.deepEqual([resume(s), s.soumis.length], ['repos', 1]);
   const f = scene(); f.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); f.clic(CROIX); assert.notEqual(resume(f), 'feuille rupture'); assert.deepEqual(f.soumis, [], 'c\'est ton corps : aucun Appel');
+  // à côté d'elle, refermée : le sol prend son Appel, sans un mot de rupture
+  const g = scene({ genre: 'doigt' }); g.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); g.clic([CROIX[0], CROIX[1] + 1.85]); assert.deepEqual(g.soumis.map(c => c.type), ['appeler']); assert.doesNotMatch(net(g.ligne()), /relier|bras|Ton Appel y va/);
   // la feuille ouverte se ferme quand les deux bras se joignent
   const j = scene(); j.clic(CROIX); assert.equal(resume(j), 'feuille rupture'); j.poser({}, null); assert.equal(resume(j), 'feuille rupture'); for (let k = 0; k < 12; k++) j.poser({ corps: [...ROMPU, ...PASSAGE.slice(1, -1)] }); assert.equal(resume(j), 'repos');
 });

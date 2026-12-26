@@ -86,6 +86,7 @@ test('T2b-1b, 5 : un bras que ta Poussée allonge mène quelque part, même si s
   const refuse = () => assert.deepEqual([commander(m, { type: 'rendre', x: 40, y: 44 }).map(e => e.code), rendues(m).length], [[18], 0]); refuse();
   // une cellule de plus sur le chemin, que la ligne ne compte qu'au pas suivant ; le chemin fait, la Poussée finie
   poser(m, s.org, [[p.chemin[0] % 90, Math.floor(p.chemin[0] / 90)]]); composerCorps(m, s.org); refuse(); m.tic = p.fin; bas(s, 'la Poussée finie');
+  const fait = essai(true), q = fait.monde.etatJ2.poussees.find(x => x.org === 1); q.n = q.faites = 1; bas(fait, 'son chemin fait');
   const l = essai(true); commander(l.monde, { type: 'rappeler', epingle: 1 }); assert.deepEqual(commander(l.monde, { type: 'rendre', x: 40, y: 31 }).map(e => e.type), ['retracte'], 'son épingle levée');
   // l'écran : le chemin de la Poussée dans la trame (champ 54), sa prochaine cellule touche le bout du bras, sa dernière le tronc, comme son épingle
   const suite = [[66, 70], [67, 70], [74, 56]].map(([x, y]) => y * 104 + x), voir = (n, faites, epingle = 3) => { const b = banc({ notions: TOUT, monde: monde({ epingles: [{ numero: 3, x: 72, y: 57, t0: 100 }], s1: { cheminsPoussee: [[epingle, n, faites, 750, 0, 60, 0, 0, ...suite]] } }) }); b.clic([64, 60]); return resume(b); };
@@ -157,6 +158,18 @@ test('T2b-1b, 5 : le bras se rentre par le bout — rien ne se rompt, rien ne se
   // le bout d'abord : la dernière cellule partie touche la fourche, la moitié du bout est partie avant la moitié de la fourche
   const fin = Math.max(...mort.values()), l = Math.max(...loin.values()); assert.ok([...mort].filter(([, k]) => k === fin).every(([i]) => loin.get(i) <= 1), 'la fourche en dernier');
   const moy = f => { const v = [...mort].filter(([i]) => f(loin.get(i))).map(([, k]) => k); return v.reduce((x, y) => x + y, 0) / v.length; }; assert.ok(moy(d => d > l / 2) < moy(d => d <= l / 2), 'le bout d\'abord');
+});
+
+test('T2b-1b, 5 : le rang ne règle que l\'ordre des morts — au bout du bras comme à sa fourche, une cellule fond de dt/τM par tic, et en mourant lègue 0,8 de son tissu', () => {
+  const s = scene(), m = s.monde, c0 = s.org.P.composition[0]; commander(m, { type: 'rendre', x: 40, y: 38 }); const L = rendues(m), m0 = L.map(i => m.m[i]); assert.ok(new Set(L.map(i => m.rendue[i])).size > 15);
+  m.appels.fonteRendre(m); L.forEach((i, k) => assert.ok(Math.abs(m.m[i] - m0[k] * (1 - m.dt / 6)) < 1e-12, `rang ${m.rendue[i]}`));
+  const bout = L.reduce((a, i) => (m.rendue[i] > m.rendue[a] ? i : a)), r = m.rendue[bout], cu = s.org.etat.cumul; m.m[bout] = 0.08; const r0 = cu.recycle[0], t = c0 * 0.08 + m.mtEcart[0][bout];
+  assert.ok(r > 15); etape(m, 'morts'); etape(m, 'enterrer'); assert.equal(m.proprio[bout], 0); assert.ok(Math.abs(cu.recycle[0] - r0 - 0.8 * t) < 1e-12, `rang ${r} : ${(cu.recycle[0] - r0) / t}`);
+});
+
+test('T2b-1b, 5 : un corps où rien ne sert ne rentre pas son cœur ni ce qui le touche', () => {
+  const s = scene({ flocons: [] }), m = s.monde; assert.deepEqual(commander(m, { type: 'rendre', x: 30, y: 28 }).map(e => e.type), ['retracte']);
+  assert.deepEqual([m.rendue[s.i([20, 28])], m.rendue[s.i([21, 28])]], [0, 0]); assert.ok(rendues(m).length > 40);
 });
 
 // ------------------------------------------------------------------------------------------------ l'écran

@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const VI = 'src/interface/visee.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', CO = 'src/interface/couture.js', OR = 'src/interface/ordres.js', HU = 'src/interface/hud.js', TO = 'src/interface/textes/ordres.js';
 const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', RL = 'src/logique/relier.js', BR = 'src/logique/branche.js', BE = 'src/interface/branche.js', RN = 'src/logique/rendre.js', CR = 'src/logique/croissance.js', CP = 'src/logique/corps.js', FA = 'src/jeu/fantome.js', EJ = 'src/interface/ecran-j2.js';
-const viser = ['tests/viser-t2b1b.test.mjs'], route = ['tests/route-odeur-t2b1b.test.mjs'], couture = ['tests/couture-t2b1b.test.mjs'], branche = ['tests/branche-t2b1b.test.mjs'], relier = ['tests/relier-s1.test.mjs'], puces = ['tests/controle-j2.test.mjs', 'tests/selection-j2.test.mjs'];
+const viser = ['tests/viser-t2b1b.test.mjs'], route = ['tests/route-odeur-t2b1b.test.mjs'], couture = ['tests/couture-t2b1b.test.mjs'], branche = ['tests/branche-t2b1b.test.mjs'], relier = ['tests/relier-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : sur un flocon, une odeur ou une tache, un reste gris laisse passer l'Appel (point 1)
@@ -28,8 +28,8 @@ const MUTATIONS = [
   ['A8', 'le glisser lâché sur un reste gris mord', CT, 'etrangere(p) && !resteSousBut(vue, w, camera.echelle, aimant())', 'etrangere(p)', viser],
   ['A9', 'l\'épingle d\'un Appel d\'Azur garde le toucher sur un flocon', CT, 'sansAppelRival(v, choisirTout(v, w, echelle, a), w, echelle, a)', 'choisirTout(v, w, echelle, a)', viser],
   ['A10', 'une annonce datée cède aussi', VI, 'APPELS_RIVALE.includes(genreAnnonce(vue, c.rang))', 'true', viser],
-  ['A11', 'l\'épingle cédée ne s\'ouvre plus par sa puce', CT, 'ouvrirFeuille(r, [r, ...cedees(w, echelle, candidats),', 'ouvrirFeuille(r, [r,', puces],
-  ['A12', 'l\'appui long n\'atteint plus l\'épingle cédée', CT, "c.genre === 'structure' || c.genre === 'epingleRivale')) return false;", "c.genre === 'structure')) return false;", puces],
+  ['A11', 'l\'épingle cédée ne s\'ouvre plus par sa puce', CT, 'ouvrirFeuille(r, [r, ...cedees(w, echelle, candidats),', 'ouvrirFeuille(r, [r,', viser],
+  ['A12', 'l\'appui long n\'atteint plus l\'épingle cédée', CT, "c.genre === 'structure' || c.genre === 'epingleRivale')) return false;", "c.genre === 'structure')) return false;", viser],
   ['A13', 'à ta merci, un reste gris cède encore', VI, 'estReste(vue, i) && !aTaMerci(vue, vue.proprio[i])', 'estReste(vue, i)', viser],
   ['A14', 'une merci finie compte encore', VI, ' && M[b + ME_FIN] > vue.tic) return true;', ') return true;', viser],
   ['A15', 'la merci qu\'une autre rivale tient compte aussi', VI, ' && M[b + ME_ATTAQUANT] === JOUEUR', '', viser],
@@ -67,7 +67,7 @@ const MUTATIONS = [
   // E : la branche morte, la règle et son miroir (point 5)
   ['E1', 'un flocon vide sert encore', BR, 'G[g].reste > 0 && gisementRevele', 'gisementRevele', branche],
   ['E2', 'un flocon où il reste à manger ne sert pas', BR, 'if (g !== 0 && G[g].reste > 0 && gisementRevele(monde, g, org)) utile[i] = 1;', '', branche],
-  ['E3', 'une épingle ne sert pas', BR, '    noterPres(monde, org, utile, t.x, t.y);\n', '', branche],
+  ['E3', 'une épingle ne sert pas', BR, '    noterPres(monde, org, W, t.y * L + t.x);\n', '', branche],
   ['E4', 'la remontée passe le cœur', BR, '    if (coeur) break;\n', '', branche],
   ['E5', 'le passage d\'un Relier ne sert pas', BR, 'if (t.chemin === undefined) continue;', 'continue;', branche],
   ['E6', 'la branche s\'arrête à la cellule touchée', BR, '    p = s;\n', '    break;\n', branche],
@@ -78,7 +78,7 @@ const MUTATIONS = [
   ['E11', 'sans branche morte, la raison est celle d\'une structure', RN, "cellule ? 'cible invalide' : 'structure inconnue'", "'structure inconnue'", branche],
   ['E12', 'une cellule hors du lieu n\'est pas vérifiée', RN, 'const n = dedans ? brancheMorte', 'const n = true ? brancheMorte', branche],
   ['E13', 'l\'écran croit qu\'un flocon vide sert', BE, 'if (g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] > 0) utile[i] = 1;', 'if (g >= 0) utile[i] = 1;', branche],
-  ['E14', 'l\'écran oublie les épingles', BE, 'points.push([vue.epingles[b + EP_X], vue.epingles[b + EP_Y]]);', '', branche],
+  ['E14', 'l\'écran oublie les épingles', BE, 'points.push(vue.epingles[b + EP_Y] * W + vue.epingles[b + EP_X]);', '', branche],
   ['E15', 'l\'écran coupe sans les voisines', BE, 'if (j >= 0) boule[j] = 1; }', 'if (j >= 0) boule[j] = 0; }', branche],
   ['E16', 'l\'écran laisse la coupe au corps', BE, 'if (boule[i] === 0 || !tient(vue, vu, i)) aval.push(i); }', 'if (boule[i] === 0) aval.push(i); }', branche],
   ['E17', 'la règle coupe sans les voisines', BR, 'if (proprio[j] === id && ouvert(monde, id, p, d)) boule[j] = 1; }', 'if (proprio[j] === id && ouvert(monde, id, p, d)) boule[j] = 0; }', branche],
@@ -87,6 +87,16 @@ const MUTATIONS = [
   ['E20', 'sous le seuil, une cellule n\'attend pas', CR, '(r > 0) & (rendue[j] > r)', '0', branche],
   ['E21', 'elle fond de tout son rang', RN, 'ri = rendue[i] === 0 ? 0 : 1;', 'ri = rendue[i];', branche],
   ['E22', 'elle lègue de tout son rang', CP, 'rr = monde.rendue[i] === 0 ? 0 : 1', 'rr = monde.rendue[i]', branche],
+  ['E23', 'les murs ne se contournent pas', BR, 'distances.calculer(monde.mur, source, 1)', 'distances.calculer(new Uint8Array(monde.N), source, 1)', branche],
+  ['E24', 'une part détachée mène à l\'épingle', BR, 'if (pas[i] >= 0 && (d < dm', 'if ((d < dm', branche],
+  ['E25', 'une Poussée en cours ne garde pas son bras', BR, 'if (p !== null && p.epingle === t.n && p.faites < p.n)', 'if (false)', branche],
+  ['E26', 'elle le garde, son chemin fait', BR, ' && p.faites < p.n) noterPres(monde, org, W, p.chemin[p.faites])', ') noterPres(monde, org, W, p.chemin[Math.min(p.faites, p.n - 1)])', branche],
+  ['E27', 'elle le garde, son épingle levée', BR, '  for (const t of E.intentions) {\n', '  if (p !== null) noterPres(monde, org, W, p.chemin[p.faites]);\n  for (const t of E.intentions) {\n', branche],
+  ['E28', 'l\'écran croit qu\'une part détachée y mène', BE, 'proprio[i] === JOUEUR && pas[i] >= 0 && dist[i] < dm', 'proprio[i] === JOUEUR && dist[i] < dm', branche],
+  ['E29', 'l\'écran oublie la Poussée', BE, 'P[PP_FAITES] < P[PP_N]) points.push(P[PP_PREMIER + P[PP_FAITES]]);', 'false) points.push(0);', branche],
+  ['E30', 'l\'écran la lit au début de son chemin', BE, 'points.push(P[PP_PREMIER + P[PP_FAITES]]);', 'points.push(P[PP_PREMIER]);', branche],
+  ['E31', 'l\'écran la garde, son chemin fait', BE, ' && P[PP_FAITES] < P[PP_N]) points', ') points', branche],
+  ['E32', 'l\'écran la garde pour une autre épingle', BE, 'P[PP_EPINGLE] === vue.epingles[b + EP_NUMERO] && ', '', branche],
   // F : l'aperçu de [Rétracter] (point 5)
   ['F1', 'le champ 45 ne dit rien', FA, 'F.acteCode = COMMANDES.rendre; F.acteX = RENDU[0]; F.acteK1 = Math.round(1000 * RENDU[2]);', '', branche],
   ['F2', 'il promet toute la matière du bras', FA, 'F.acteK1 = Math.round(1000 * RENDU[2])', 'F.acteK1 = Math.round(1000 * RENDU[1])', branche],

@@ -57,8 +57,8 @@ function noterUtiles(monde, org, W) {
   for (let a = 0; a < org.n; a++) { const i = liste[a], g = gisement[i]; if (g !== 0 && G[g].reste > 0 && gisementRevele(monde, g, org)) utile[i] = 1; }
   const p = poussee(monde, org.id);
   for (const t of E.intentions) {
-    // (la Poussée de cette épingle : sa ligne ne compte la cellule d'un pas qu'au pas suivant, comme ecrireChemin la lit)
-    if (p !== null && p.epingle === t.n) { let f = p.faites; while (f < p.n && proprio[p.chemin[f]] === org.id) f++; if (f < p.n) noterPres(monde, org, W, p.chemin[f]); }
+    // (la Poussée de cette épingle : la prochaine cellule de son chemin, ou celle qui vient de naître, que sa ligne ne compte qu'au pas suivant)
+    if (p !== null && p.epingle === t.n && p.faites < p.n) noterPres(monde, org, W, p.chemin[p.faites]);
     noterPres(monde, org, W, t.y * L + t.x);
     if (t.chemin === undefined) continue;
     noterPres(monde, org, W, t.y2 * L + t.x2);
