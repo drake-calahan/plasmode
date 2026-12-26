@@ -120,7 +120,7 @@ Premier contact, graine 41, l'ouverture du joueur neuf, aux tics 250, 410 et 860
 
 - Neufs : `droit-199` (19 essais) et `sondes-t2b1c`, vus échouer avant leur code ; un essai de plus dans `neuf-190` pour la rupture tue.
 - La troisième réunion et l'aperçu : `reunion-t2b1c` et `apercu-205`, un essai de plus dans `sondes-t2b1c`.
-- `tools/sondes/mutations-t2b1c.mjs` : **88 mutations, 88 prises** (`releves/t2b1c-mutations.jsonl`). Onze survivaient d'abord, R8, R12, G6, S6, puis A6, A11, A18, A21, A22, A25 et A33 : dix essais ajoutés ou allongés. A15 et A35 faisaient tourner les essais sans fin : réécrites. Dix d'avant, dont le code a bougé, rejouées et prises : 163b G7, s1d X1, s2e R9, s2i E1, s1a D2, s2a1 R10, R11, R13 et L2, s2c3 O13.
+- `tools/sondes/mutations-t2b1c.mjs` : **88 mutations, 88 prises** (`releves/t2b1c-mutations.jsonl`). Onze survivaient d'abord, R8, R12, G6, S6, puis A6, A11, A18, A21, A22, A25 et A33 : dix essais ajoutés ou allongés. A15 et A35 faisaient tourner les essais sans fin : réécrites. D7 et D8 de `mutations-s2i` et E14 de `mutations-t2b1a` suivent la phrase de la Poussée, qui a bougé : rejouées, prises. Dix d'avant, dont le code a bougé, rejouées et prises : 163b G7, s1d X1, s2e R9, s2i E1, s1a D2, s2a1 R10, R11, R13 et L2, s2c3 O13.
 - **Essais d'avant changés : chacun cite sa forme d'avant et la décision.** Aucun n'est sauté ni affaibli. Trois raisons : la trame a un champ de plus ; la même graine donne une autre partie ; un essai qui rejoue une partie d'avant la règle la rejoue sans elle.
 - Les quatre lieux de l'acte I sont relivrés (`docs/v2/j3/livraisons-acte1.json`, `recalages.md`).
 
