@@ -210,10 +210,11 @@ export const ligneTrou = n => `Ton bras est arrivé, mais il reste un trou devan
 export const COEUR_SAUTE = 'Ton cœur est passé ici, sur ton plus gros morceau';
 export const ligneSaut = (dx, dy) => { const d = direction(dx, dy); return `Ton corps s'est rompu : ton cœur est passé sur le plus gros morceau${d ? `, vers ${d}` : ''}. Pose un Appel sur l'autre part : ton corps la recoud.`; };
 
-/** (décision 157 m) Le second cœur, né seul dans une part coupée (coeur.js, cœur provisoire) : son nom, sa naissance, et ses deux fins. */
+/** (décision 157 m) Le second cœur, né seul dans une part coupée (coeur.js, cœur provisoire) : son nom, sa naissance, et ses deux fins.
+ * (la réunion) Fondu dans un cœur plein, son sucre brûle, et la rangée du gain le compte (« Second cœur fondu ») : ces phrases ne promettent que ce qui tient. */
 export const SECOND_COEUR = 'Second cœur';
-export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra son sucre.';
-export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a rendu son sucre au premier.';
+export const SECOND_NE = 'Un second cœur bat dans la part coupée : elle vit seule. Touche-la pour la recoudre, elle te rendra ce que ton Trésor peut tenir.';
+export const SECOND_FONDU = 'Ton corps est recousu : ton second cœur a fondu dans le premier.';
 export const SECOND_PERDU = 'Ton second cœur est mort : cette part de ton corps ne se nourrit plus.';
 /** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
 export const SORT_LEVE = 'Ton cœur est dégagé.';

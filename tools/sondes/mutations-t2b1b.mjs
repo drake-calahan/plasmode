@@ -154,6 +154,8 @@ const MUTATIONS = [
   ['R16', 'le chemin passe par n\'importe quelle cellule du corps', CH, '(sans & SANS_RENTRE) === 0 || monde.rendue[j] === 0', '(sans & SANS_RENTRE) === 0', poussee],
   ['R17', 'le bout d\'un Relier qui se rétracte se dit coupé', CH, '? C.rentre : C.coupe', '? C.coupe : C.coupe', poussee],
   ['R18', 'l\'écran prend ce refus pour un mur', RE2, "[R.brasSeRetracte]: { mot: () => 'le bras qui y mène se rétracte', remede: 'Attends qu\\'il soit parti.' }", "[R.brasSeRetracte]: { cause: 'mur', remede: REMEDES_ARRET.mur }", pousseeE],
+  ['R19', 'le second cœur fondu dit encore avoir rendu son sucre', RE2, 'ton second cœur a fondu dans le premier.', 'ton second cœur a rendu son sucre au premier.', reunion],
+  ['R20', 'sa naissance promet encore tout son sucre', RE2, 'ce que ton Trésor peut tenir.', 'son sucre.', reunion],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
