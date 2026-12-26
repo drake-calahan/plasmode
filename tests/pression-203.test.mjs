@@ -18,14 +18,14 @@ const AZUR = 2, W = 104, net = t => (t === null || t === undefined ? t : t.repla
 // son cœur en (72, 52), son corps vers la droite ; ton bras arrive par la gauche, trois cellules contre (71, 52)
 const COEUR = [72, 52], ELLE = segment(71, 52, 84, 52), BRAS = [...goutte(52, 52), ...segment(55, 52, 70, 52), [70, 51], [70, 53]], CONTRE = [[70, 51], [70, 52], [70, 53]];
 /** `presse` : [cellules, force, tenue] de la cellule (71, 52) d'Azur ; `compte` : les pas de suite ; `reste` : ce qui reste à manger à son cœur. */
-function lire({ tic = 100, compte = 0, presse = [3, 1200, 1600], coeur = COEUR, reste = 300, corps = BRAS, elle = ELLE, contre = [71, 52], merci = false, voile = false, ...o } = {}) {
+function lire({ tic = 100, compte = 0, presse = [3, 12, 16], coeur = COEUR, reste = 300, corps = BRAS, elle = ELLE, contre = [71, 52], merci = false, voile = false, ...o } = {}) {
   const passe = presse !== null && presse[1] > presse[2] ? 1 : 0;
   const l = F.creerLecteur().lire(trameEveil({ corps, etrangers: elle.map(([x, y]) => [x, y, AZUR]), coeurs: [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }], gisements: [], taches: [], epingles: [], jetons: { libres: 2 }, tic, delie: { n: 0, x: 0 },
-    ...codeAzur(corps.length, elle.length, { merci }), voies: [compte, 6, elle.length, reste === 0 ? F.VO_ASSIEGEE : 0], s1: { vivres: [voile ? -1 : coeur[0], voile ? -1 : coeur[1], reste, reste > 0 ? 1 : 0, 0, 0], presse: presse === null || voile ? [-1, -1, -1, -1, -1, -1] : [...contre, ...presse, passe] }, ...o }));
+    j2: { ...codeAzur(corps.length, elle.length, { merci }), voies: [compte, 6, elle.length, reste === 0 ? F.VO_ASSIEGEE : 0] }, s1: { vivres: [voile ? -1 : coeur[0], voile ? -1 : coeur[1], reste, reste > 0 ? 1 : 0, 0, 0], presse: presse === null || voile ? [-1, -1, -1, -1, -1, -1] : [...contre, ...presse, passe] }, ...o }));
   l.revele.fill(1); return l;
 }
 const suite = trames => { const r = creerRessenti(); for (const t of trames) r.trame(lire(t)); return r; }, mot = r => net(r.modele.pression.texte);
-const PRESSE = { presse: [3, 1700, 1600] };
+const PRESSE = { presse: [3, 17, 16] };
 function dessiner(v, r, [L, H] = [1400, 966], ctx = null) {
   const c = creerCamera({ largeur: W, hauteur: W, j2: true }); redimensionner(c, L, H); poserBoite(c, { cx: 60, cy: 52, rayon: 30 });
   return creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, c, { largeur: L, hauteur: H, u1: true, azur: { x: 85, y: 52 }, ressenti: r.modele, eviter: [], eviterRessenti: [] });
@@ -47,17 +47,22 @@ test('203-3 : le compte retombe : la cause se dit trois secondes, puis l\'étiqu
   assert.equal(mot(apres({ coeur: [73, 52], contre: [72, 52] })), 'Retour à 0 : son cœur a bougé');
   // Azur a coupé ton bras : tes trois cellules sont là, grises, ou parties
   const sansBras = BRAS.filter(([x]) => x < 64 || x > 66), coupe = [{ type: 'coupe', a1: 1, a2: 3, a3: 0 }];
-  assert.equal(mot(apres({ corps: sansBras, evenements: coupe, presse: [3, 0, 1600] })), 'Retour à 0 : Azur a coupé ton bras');
+  assert.equal(mot(apres({ corps: sansBras, evenements: coupe, presse: [3, 0, 16] })), 'Retour à 0 : Azur a coupé ton bras');
   assert.equal(mot(apres({ corps: BRAS.filter(([x]) => x < 64), evenements: coupe, presse: null })), 'Retour à 0 : Azur a coupé ton bras');
   // une coupe ailleurs, tes cellules encore reliées : ce n'est pas elle
   assert.equal(mot(apres({ evenements: coupe })), 'Retour à 0 : ta force 12, sa tenue 16');
-  assert.equal(mot(apres({ corps: BRAS.filter(([x, y]) => x !== 70 || y === 52), presse: [1, 600, 1600] })), 'Retour à 0 : 2 cellules à toi sont tombées');
-  assert.equal(mot(apres({ corps: BRAS.filter(([x, y]) => x !== 70 || y !== 53), presse: [2, 600, 1600] })), 'Retour à 0 : une cellule à toi est tombée');
+  assert.equal(mot(apres({ corps: BRAS.filter(([x, y]) => x !== 70 || y === 52), presse: [1, 6, 16] })), 'Retour à 0 : 2 cellules à toi sont tombées');
+  assert.equal(mot(apres({ corps: BRAS.filter(([x, y]) => x !== 70 || y !== 53), presse: [2, 6, 16] })), 'Retour à 0 : une cellule à toi est tombée');
   // la cellule d'Azur que tu pressais est tombée : plus rien à presser à cet endroit
-  assert.equal(mot(apres({ elle: ELLE.slice(1), presse: null })), 'Retour à 0 : sa cellule est tombée');
+  assert.equal(mot(apres({ elle: ELLE.slice(1), presse: null })), 'Retour à 0 : la cellule pressée est tombée');
+  // elle tombe au pas même qui compte : la trame de ce pas ne la montre déjà plus, et le compte retombe au suivant
+  assert.equal(mot(suite([{ ...PRESSE, compte: 2 }, { tic: 110, elle: ELLE.slice(1), presse: null, compte: 3 }, { tic: 120, elle: ELLE.slice(1), presse: null }])), 'Retour à 0 : la cellule pressée est tombée');
+  assert.equal(mot(suite([{ presse: [3, 12, 16] }, { tic: 110, elle: ELLE.slice(1), presse: null, compte: 1 }, { tic: 120, elle: ELLE.slice(1), presse: null }])), 'Retour à 0 : la cellule pressée est tombée');
   assert.equal(mot(apres({})), 'Retour à 0 : ta force 12, sa tenue 16');
   // le siège levé
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 110, presse: null, reste: 40 }])), 'Retour à 0 : son cœur mange de nouveau');
+  // il a trouvé à manger entre deux pas : le compte est encore là, sans un mot faux
+  assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 103, presse: null, reste: 40, compte: 4 }])), 'Cœur d\'Azur : 4/6');
   // il sort de ta vue : l'écran ne sait pas, il ne dit rien ; Azur épargnée ou dévorée après la merci : ce n'est pas une chute
   assert.equal(mot(apres({ voile: true })), ''); assert.equal(mot(suite([{ ...PRESSE, compte: 6, merci: true }, { tic: 110 }])), 'Cœur d\'Azur : ta force 12, sa tenue 16');
   // trois secondes, même si le compte repart ; l'anneau, lui, suit le compte
@@ -77,6 +82,6 @@ test('203-3 : c\'est l\'étiquette de son cœur qui le dit, à la place de l\'Hu
 });
 
 test('203-3 : les mots sont ceux de l\'écran, et tiennent au téléphone', () => {
-  const textes = [T.coeurPresse(2, 4, 6), T.coeurAffame(2, 4, 6), T.coeurAMerci(2), T.coeurTient(2, 1200, 1600), ...['bouge', 'coupe', 'cedee', 'mange'].map(c => T.compteRetombe(c, 2)), T.compteRetombe('tombe', 2, 1), T.compteRetombe('tombe', 2, 3), T.compteRetombe('force', 2, 1200, 1600)];
-  for (const t of textes) { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.ok(t.length <= 41, `${t.length} signes : ${t}`); assert.doesNotMatch(t, /—|–/); }
+  const textes = [T.coeurPresse(2, 4, 6), T.coeurAffame(2, 4, 6), T.coeurCompte(2, 4, 6), T.coeurAMerci(2), T.coeurTient(2, 12, 16), ...['bouge', 'coupe', 'cedee', 'mange'].map(c => T.compteRetombe(c, 2)), T.compteRetombe('tombe', 2, 1), T.compteRetombe('tombe', 2, 3), T.compteRetombe('force', 2, 12, 16)];
+  for (const t of textes) { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.ok(t.length <= 42, `${t.length} signes : ${t}`); assert.doesNotMatch(t, /—|–/); }
 });

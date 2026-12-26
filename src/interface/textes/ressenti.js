@@ -230,6 +230,22 @@ export const secondVivantCourt = souche => unSecond(souche);
 export const SECOND_RECOUSU = 'Ta part est recousue';
 export const secondSansFlocon = souche => `Aucun flocon ici : pas de ${second(souche)}`;
 export const secondTropPetit = souche => `Moins de ${SECOND_MIN} cellules ici : pas de ${second(souche)}`;
+/**
+ * (Décision 203 d, 203-3) L'étiquette du cœur d'Azur, à la place de son Humeur (pression.js) : le compte des pas où il est pressé, ou sans flocon ; ta force contre sa tenue quand tes
+ * cellules le touchent sans le presser, dans l'unité de sa feuille (ligneForce) ; et pourquoi un compte vient de retomber. Avant : le compte partait sans un mot.
+ */
+const leCoeur = souche => `Cœur ${deSouche(nomSouche(souche))}`;
+export const coeurPresse = (souche, k, n) => `${leCoeur(souche)} pressé : ${k}/${n}`;
+export const coeurAffame = (souche, k, n) => `${leCoeur(souche)} sans flocon : ${k}/${n}`;
+/** Il mange de nouveau, et le compte attend le pas suivant pour retomber. */
+export const coeurCompte = (souche, k, n) => `${leCoeur(souche)} : ${k}/${n}`;
+export const coeurAMerci = souche => `${leCoeur(souche)} à ta merci`;
+export const coeurTient = (souche, force, tenue) => `${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`;
+const CHUTES = Object.freeze({
+  bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', cedee: () => 'la cellule pressée est tombée', coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
+  tombe: (souche, n) => (n > 1 ? `${n} cellules à toi sont tombées` : 'une cellule à toi est tombée'), force: (souche, f, t) => `ta force ${f}, sa tenue ${t}`,
+});
+export const compteRetombe = (cause, souche, a = 0, b = 0) => `Retour à 0 : ${CHUTES[cause](souche, a, b)}`;
 /** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
 export const SORT_LEVE = 'Ton cœur est dégagé.';
 

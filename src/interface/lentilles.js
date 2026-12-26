@@ -404,7 +404,8 @@ function humeurAzur(vue) {
   return 0;
 }
 const SOUCHE_AZUR_TOILE = 2;
-function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
+// (décision 203 d) `pression` : l'état de pression.js ; son texte prend la place de l'Humeur, son compte se montre en `pas` parts autour de l'anneau
+function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, pression = null) {
   const i = celluleAzur(vue);
   let repere = false;
   if (i < 0) {
@@ -413,7 +414,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
     if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
     repere = true;
   }
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, bord: false, angle: 0, compte: 0, pas: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
   if (repere) centreDans(camera, depart.x, depart.y, p);
   else { const x = i % vue.W; centreDans(camera, x, (i - x) / vue.W, p); }
   const e = echelle > 1 ? echelle : 1;
@@ -421,7 +422,8 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
   a.repere = repere; a.bord = false; a.angle = 0;
   const E = a.etiquette;
   // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
-  a.texte = repere ? ETIQUETTE_AZUR : coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
+  const montre = !repere && pression !== null && pression.texte !== '' && coeurAzur(vue) >= 0; a.compte = montre ? pression.compte : 0; a.pas = montre ? pression.pas : 0;
+  a.texte = repere ? ETIQUETTE_AZUR : montre ? pression.texte : coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
   // (`mesurer` rend déjà la largeur à la police de l'écran, comme pour l'objectif ; 1,08 : le gras)
   E.l = Math.round(mesurer(a.texte) * 1.08 + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
   const L = camera.largeurEcran, H = camera.hauteurEcran, m = MARGE_REPERE * e;
@@ -449,7 +451,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
  * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
  * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE, annonces = AUCUNE_PLACE } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE, annonces = AUCUNE_PLACE, pression = null } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
   t.nCotes = 0;
   const taches = (sortie.taches ??= []), T = vue.taches;
@@ -481,7 +483,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   sortie.objectif = anneauObjectifDans(vue, camera, echelle, t, mesurer);
   // (lot U1c, U1-10) Azur nommée, sous la grammaire u1 (l'acte I) seulement
   // (lot U1e, 138 b) `azur` : son départ (ecranDuLieu), pour le repère tant qu'elle n'est pas révélée
-  sortie.azur = u1 === true ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur) : null;
+  sortie.azur = u1 === true ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur, pression) : null;
   const epingles = (sortie.epingles ??= []), P = vue.epingles;
   // (sprint S1, lot S1-1b, § 3.3 point 1) le disque de Z d'une épingle Tenir du corps : le rayon 6 et une demi-cellule
   const zones = (sortie.zones ??= []);
@@ -1403,7 +1405,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     return halosUnite[cran];
   };
   let largeurStyle = -1, hauteurStyle = -1, d = 1;
-  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, eviterBulle: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null, combats: AUCUNE_PLACE, annonces: [] };
+  const optionsScene = { emergences: null, mesurer, sortie, eviter: AUCUNE_PLACE, eviterBulle: AUCUNE_PLACE, echelle: 1, u1: false, azur: null, carnet: null, combats: AUCUNE_PLACE, annonces: [], pression: null };
   // Le disque (o.x, o.y, k·o.r) rempli d'un dégradé unité : le chemin dans le repère de l'écran, le remplissage dans
   // celui du disque. (Les nombres à virgule passent dans des objets : passés seuls à une fonction que le compilateur
   // n'insère pas, ils seraient mis en boîte à chaque appel.)
@@ -1543,7 +1545,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.height !== h) toile.height = h;
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
-    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE;
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE; optionsScene.pression = ressenti !== null && ressenti.pression !== undefined ? ressenti.pression : null;
     annoncerAvant(vue, camera, ressenti !== null);
     const s = scene(vue, etat, camera, optionsScene);
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices : calculées avant les puces ;
@@ -1680,6 +1682,15 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
 
   // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir ; (S1-2c2, vu aux captures) tracé sous les mots de la carte,
   // avec le trait qui le relie à son étiquette quand elle est loin (décision 155 e) : ils barraient « la première tombe »
+  // (décision 203 d) le compte de la merci, autour de l'anneau : une part par pas, dans le sens des aiguilles depuis le haut, pleine quand le pas est compté
+  function partsDuCompte(a) {
+    const r = a.r + 7 * echelleToile, tour = 2 * Math.PI / a.pas, jeu = 0.16;
+    for (let k = 0; k < a.pas; k++) {
+      const d = k * tour - Math.PI / 2 + jeu, f = d + tour - 2 * jeu;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'; ctx.lineWidth = 7 * echelleToile; ctx.beginPath(); ctx.arc(a.x, a.y, r, d, f); ctx.stroke();
+      if (k < a.compte) { ctx.strokeStyle = COULEURS.coeur; ctx.lineWidth = 4 * echelleToile; ctx.beginPath(); ctx.arc(a.x, a.y, r, d, f); ctx.stroke(); }
+    }
+  }
   function anneauAzur(a) {
     // (lot U1e, 138 b) le repère d'Azur non révélée : l'anneau en pointillé ; au bord de l'écran, une pointe vers elle
     ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);
@@ -1688,6 +1699,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.strokeStyle = COULEUR_AZUR; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
     ctx.setLineDash(PLEIN);
+    if (a.pas > 0) partsDuCompte(a);
     if (a.bord) {
       const c = Math.cos(a.angle), s = Math.sin(a.angle), r = a.r, x0 = a.x + c * (r + 3), y0 = a.y + s * (r + 3);
       ctx.fillStyle = COULEUR_AZUR; ctx.beginPath();

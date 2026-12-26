@@ -1,0 +1,63 @@
+// PLASMODE v2 — presser le cœur d'Azur, à l'écran (décision 203 d du J3, cahier § 0.85, 203-3 ; champs 47, 51 et 58). Six pas de suite sous une force plus grande que sa tenue, et son
+// cœur est à ta merci (traiter.js, evaluerMercis). Le joueur neuf y était arrivé par hasard : son compte est monté à 4, puis il est parti sans un mot. L'étiquette du cœur d'Azur
+// (lentilles.js) dit maintenant, à la place de son Humeur, une chose à la fois : la cause d'un compte qui vient de retomber, trois secondes ; sinon le compte ; sinon, quand
+// tes cellules le touchent sans le presser, ta force et sa tenue. Un anneau de six parts montre le compte. Tout vient de la trame ; un cœur que le joueur ne voit pas ne dit rien.
+import { JOUEUR, EVENEMENTS, EV_TYPE, EV_A1, EV_LARGEUR, EV_LIGNES, VO_PRESSION, VO_PAS, VI_X, VI_Y, VI_RESTE, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE } from './lecteur-trame.js';
+import { tenueParCoeur } from './vue-ecran.js';
+import { coeurPresse, coeurAffame, coeurCompte, coeurAMerci, coeurTient, compteRetombe } from './textes/ressenti.js';
+
+/** En tics : la cause d'un compte qui retombe se lit 3 s. */
+export const DUREE_CHUTE = 30;
+const SOUCHE_AZUR = 2, VX = [1, 0, -1, 0, 1, -1, -1, 1], VY = [0, 1, 0, -1, 1, 1, -1, -1];
+
+/** Le suivi d'une partie : `trame(vue)` à chaque trame lue ; `etat` : `{ texte, compte, pas }`, l'étiquette ('' : rien à dire) et l'anneau (`pas` à 0 : pas d'anneau). */
+export function creerPression() {
+  const etat = { texte: '', compte: 0, pas: 0 };
+  // au dernier pas compté : son tic, son cœur, la cellule d'Azur pressée, les tiennes contre elle, et si c'était un siège
+  const mes = new Int32Array(8);
+  let tic = -1, compte = 0, coeur = -1, sienne = -1, nMes = 0, siege = false, chute = '', tPas = -1, tCoupe = -1, tChute = -1;
+
+  // la cellule d'Azur que les tiennes sont le plus près de faire céder, et les tiennes contre elle ; tombée au pas même qu'elle a fait compter, celle d'avant reste la bonne
+  function viser(vue, compteDeja) {
+    const W = vue.W, P = vue.proprio, x = vue.presse[PR_X], y = vue.presse[PR_Y];
+    if (x < 0) { if (!compteDeja) { sienne = -1; nMes = 0; } return; }
+    sienne = y * W + x; nMes = 0;
+    for (let d = 0; d < 8; d++) { const i = sienne + VY[d] * W + VX[d]; if (P[i] === JOUEUR) mes[nMes++] = i; }
+  }
+  // pourquoi le compte vient de retomber : la cause qui se voit, dans l'ordre de la règle ; '' quand rien ne la montre
+  function pourquoi(vue, h) {
+    if (h < 0) return '';
+    if (siege) return vue.vivres[VI_RESTE] > 0 ? compteRetombe('mange', SOUCHE_AZUR) : '';
+    if (h !== coeur) return compteRetombe('bouge', SOUCHE_AZUR);
+    let mortes = 0, coupees = 0;
+    for (let k = 0; k < nMes; k++) if (vue.proprio[mes[k]] !== JOUEUR) mortes++; else if (!tenueParCoeur(vue, mes[k])) coupees++;
+    if (mortes + coupees > 0 && tCoupe >= tPas) return compteRetombe('coupe', SOUCHE_AZUR);
+    if (sienne >= 0 && vue.proprio[sienne] <= JOUEUR) return compteRetombe('cedee', SOUCHE_AZUR);
+    if (mortes > 0) return compteRetombe('tombe', SOUCHE_AZUR, mortes);
+    const M = vue.presse;
+    return M[PR_CELLULES] > 0 && M[PR_PRESSE] !== 1 ? compteRetombe('force', SOUCHE_AZUR, M[PR_FORCE], M[PR_TENUE]) : '';
+  }
+  // le tic de la dernière coupe qui a pris de tes cellules
+  function coupes(vue) {
+    const E = vue.evenements;
+    for (let b = 0; b < EV_LIGNES * EV_LARGEUR; b += EV_LARGEUR) if (E[b + EV_TYPE] === EVENEMENTS.coupe && E[b + EV_A1] === JOUEUR) tCoupe = vue.tic;
+  }
+
+  function trame(vue) {
+    const V = vue.voies, M = vue.vivres, R = vue.presse, t = vue.tic;
+    if (t < tic) { compte = 0; chute = ''; tCoupe = -1; }
+    tic = t; coupes(vue); etat.texte = ''; etat.compte = 0; etat.pas = 0;
+    if (V === undefined || M === undefined || R === undefined || !(V[VO_PAS] > 0)) return;
+    const n = V[VO_PRESSION] | 0, pas = V[VO_PAS] | 0, h = M[VI_X] >= 0 ? M[VI_Y] * vue.W + M[VI_X] : -1;
+    if (n < compte && compte < pas) { chute = pourquoi(vue, h); tChute = t; }
+    if (n === 0 || n !== compte) viser(vue, n > 0);
+    if (n > 0 && n !== compte) { tPas = t; coeur = h; siege = M[VI_RESTE] === 0; }
+    compte = n;
+    if (h < 0) { chute = ''; return; }
+    const touche = R[PR_CELLULES] > 0;
+    etat.texte = n >= pas ? coeurAMerci(SOUCHE_AZUR) : chute !== '' && t - tChute <= DUREE_CHUTE ? chute
+      : n > 0 ? (!siege ? coeurPresse : M[VI_RESTE] === 0 ? coeurAffame : coeurCompte)(SOUCHE_AZUR, n, pas) : touche && R[PR_PRESSE] !== 1 ? coeurTient(SOUCHE_AZUR, R[PR_FORCE], R[PR_TENUE]) : '';
+    if (etat.texte !== '') { etat.compte = n; etat.pas = pas; }
+  }
+  return { trame, etat };
+}
