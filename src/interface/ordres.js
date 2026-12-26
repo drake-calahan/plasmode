@@ -119,6 +119,9 @@ function viserDabord({ vue, w, echelle, aimant, candidats, rivale = null, souche
   };
   if (sous !== null) return prioriser(sous.numero, sous.x, sous.y);
   if (rivale !== null) return surRivale('dabord', x, y, souche);
+  // (T2b-1b) la goutte d'un ordre encore en attente, sa tête au-dessus d'un mur ou du sol : c'est elle qu'on touche, comme une fois posée. Avant : « Un mur »
+  const goutte = enRoute(x, y);
+  if (goutte !== null) return parti(goutte);
   if (p < 0 || p === PROPRIO_MUR) return refuse(x, y, BULLES.dabordRien, { cle: p < 0 ? 'dehors' : 'mur' });
   // sur son corps, seul un flocon révélé est une cible, comme au repos (toucherSol de controle.js)
   const c = doute !== null ? doute : p !== JOUEUR ? cibleAppel(vue, w.x, w.y, echelle, aimant, w) : gisementDe(vue, y * vue.W + x) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w);

@@ -712,7 +712,8 @@ export function creerControle({
   // dabord, remplace }` : est-ce une Route ou un Relier, l'ordre qu'il porte ou qui lui est dû, l'épingle qu'il remplace (0 : aucune) ; null sans lui
   function appelEnRoute(x, y, w = null) {
     const g = gisementDe(vue, y * vue.W + x);
-    const la = a => (a.x === x && a.y === y) || (g >= 0 && gisementDe(vue, a.y * vue.W + a.x) === g) || (w !== null && surGoutte(w, a.x, a.y, camera.echelle));
+    const la = a => (a.x === x && a.y === y) || (g >= 0 && gisementDe(vue, a.y * vue.W + a.x) === g) 
+      || (w !== null && (a.jalons !== undefined ? a.jalons.some(([jx, jy]) => surGoutte(w, jx, jy, camera.echelle, true)) : surGoutte(w, a.x, a.y, camera.echelle)));
     const a = appelsDus.find(la) ?? attendus.find(o => o.genre === 'appel' && la(o)) ?? jetonsVus(vue, jetons).attentes.find(o => APPELS_FLOCON.includes(o.type) && la(o));
     if (a === undefined) return null;
     const memes = o => o.x === a.x && o.y === a.y;

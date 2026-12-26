@@ -96,10 +96,12 @@ function ecartDessin(x, y, px, py, vise) {
   else { ECART[0] = x - px; ECART[1] = y - py; }
   return Math.hypot(ECART[0], ECART[1]);
 }
-/** (S1-2c1) Le point `vise` (pointVise) est-il sur la goutte que la toile dessine pour un Appel à la cellule (x, y), à `echelle` px par cellule ? */
-export function surGoutte(vise, x, y, echelle) {
+/** (S1-2c1) Le point `vise` (pointVise) est-il sur la goutte que la toile dessine pour un Appel à la cellule (x, y), à `echelle` px par cellule ?
+ * (T2b-1b) `jalon` : celle d'un jalon, plus grande, à l'échelle de l'écran. */
+export function surGoutte(vise, x, y, echelle, jalon = false) {
   ecartDessin(vise.x, vise.y, x + 0.5, y + 0.5, vise);
-  return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + TETE_EPINGLE) <= RAYON_TETE;
+  const e = jalon && vise.ecran > 0 ? vise.ecran : 1;
+  return Math.hypot(ECART[0] * echelle, ECART[1] * echelle + (jalon ? TETE_JALON * e : TETE_EPINGLE)) <= (jalon ? RAYON_JALON * e : RAYON_TETE);
 }
 const celluleSous = (vue, x, y) => (fini(x) && fini(y) && x >= 0 && y >= 0 && x < vue.W && y < vue.H) ? Math.floor(y) * vue.W + Math.floor(x) : -1;
 
