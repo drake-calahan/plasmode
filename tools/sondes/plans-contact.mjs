@@ -310,6 +310,8 @@ export const PLANS = Object.freeze({
   ordresJoueur: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'joueur' }, ordresJoueurMoitie: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'joueur', moitie: true },
   ordresJoueurSansTenir: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'joueur', sauf: ['tenir'] },
   ordresMoitie: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, moitie: true },
+  // (décision 209) l'écran sans [Tenir], et une proposition de plus ôtée
+  muetDabord: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'joueur', sauf: ['tenir', 'dabord'] }, muetCoeur: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, leve: 'joueur', sauf: ['tenir', 'coeur'] },
   // (décision 207-3) l'écran neuf : aucune des propositions d'aujourd'hui, seulement la coupe vraie et « va à son cœur »
   ordresNeuf: { ouverture: [RICHE, 5, 4], suite: ordresTout, suit: true, coupe: true, sauf: ['dabord', 'tenir', 'relier', 'route', 'coeur'] },
   ordresTout: { ouverture: [RICHE, 5, 4], suite: ordresTout, suit: true, coupe: true }, ordresCoupe: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, coupe: true }, ordresLame: { ouverture: [RICHE, 5, 4], suite: ordresLame, suit: true },
