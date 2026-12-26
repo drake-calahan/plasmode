@@ -2,7 +2,7 @@
 // Le septième joueur neuf, Premier contact, graine 41 : « le bras du milieu part vers le bas à droite, presque à 45° de l'épingle, avant de revenir vers elle ». Un pas en
 // diagonale approchait de 7 quand un pas droit approche de 5 : la pointe prenait toutes ses diagonales d'abord, puis son élan de naissance lui faisait manquer son tournant.
 // - La règle : un Appel a son passage, le plus court passage ouvert (ni mur, ni corps d'une autre que l'organisme a vue) de son corps à l'épingle, tendu comme un fil à la pose. Hors de lui,
-//   une case coûte deux fois plus. Une Route a déjà le sien, celui que l'écran montre. La donnée `appelDroit` d'un lieu la pose, pour toutes les souches ; sans elle, la règle d'avant.
+//   une case coûte deux fois plus, sauf à quatre cases de l'épingle : arrivé, le bras s'étale et prend le flocon. Une Route a déjà le sien, celui que l'écran montre. La donnée `appelDroit` d'un lieu la pose, pour toutes les souches ; sans elle, la règle d'avant.
 // - Le passage reste. Il ne se refait, du corps d'à présent, que si l'épingle bouge, si une autre s'y montre, ou si plus aucune de ses cellules n'est au corps. Une vieille sauvegarde le
 //   prend au chargement.
 // - L'écran : le trait d'un Appel part du bras qui le sert, et suit son passage là où il s'écarte de la droite ; quand il change de bras, une phrase le dit, une fois.
@@ -106,6 +106,13 @@ test('199 (b) : hors de son passage une case coûte deux fois plus — le long d
   assert.ok(s.at(6, 24) <= 60 - 11);
   const d = scene({ droit: 0 }); d.appeler(50, 25);
   assert.equal(d.at(30, 28), 60 + 13 - 1.2, 'la règle d\'avant : trois cases à côté n\'ôtent qu\'une note et quart');
+});
+
+test('199 (b) : arrivé, l\'Appel prend son flocon comme avant — à quatre cases de l\'épingle au plus, une case en vaut une, passage ou non ; à Premier contact, graines 1 à 3, un Appel seul prend le flocon que son bras touche', () => {
+  const s = scene(); s.appeler(50, 25);
+  assert.deepEqual([[50, 25], [50, 21], [54, 25], [50, 30], [50, 31]].map(([x, y]) => s.at(x, y)), [93, 89, 89, 93 - 4 - HORS, 93 - 4 - 2 * HORS]);
+  // (vu : un bras étroit jusqu'au bout touchait le flocon, et ne posait pas ses huit cellules en trois minutes)
+  for (let g = 1; g <= 3; g++) { const [r] = essayer('seul', 2, g); assert.ok(r.contact !== null && r.pris !== null, `graine ${g} : touché à ${r.contact} s, pris à ${r.pris} s`); }
 });
 
 test('199 (b) : le grain du sol reste dans le passage comme dehors — un bras n\'est pas un trait de règle ; il se mesure en pas nominaux, comme celui de l\'écran', () => {
