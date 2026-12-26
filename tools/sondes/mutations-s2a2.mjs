@@ -112,9 +112,11 @@ const MUTATIONS = [
   ['D2', 'Déplacer le cœur fermé à l\'acte I', CO, " || (notion === 'deplacerCoeur' && monde.notions !== null)", '', coeur],
   ['D3', 'Premier contact ne l\'ouvre pas', CT, '"relier", "tenir", "deplacerCoeur"]', '"relier", "tenir"]', coeur],
   ['D4', 'sansS1 garde Déplacer le cœur à l\'acte I', S1, " && !(n === 'deplacerCoeur' && lieu.acte !== 2)", '', coeur],
-  ['D5', 'le Scripté ne déplace jamais son cœur', PO, 'deplacerSonCoeur(vue, sortie); traiter(', 'traiter(', scripte],
+  ['D5', 'le Scripté ne déplace jamais son cœur', PO, 'deplacerSonCoeur(vue, sortie, memoire); traiter(', 'traiter(', scripte],
   ['D6', 'le Scripté déplace un cœur repu', PO, '!(C[CO_FAIM] >= FAIM_COEUR) || ', '', scripte],
-  ['D7', 'le Scripté demande plus de pas que son trésor n\'en paie', PO, 'pas = Math.floor(C[CO_TRESOR] / PRIX_PAS);', 'pas = 99;', scripte],
+  // (lot T2b-1a, décision 191 a : les pas d'un cœur affamé sont gratuits ; forme d'avant : « le Scripté demande plus de pas que son trésor n'en paie »,
+  // « pas = Math.floor(C[CO_TRESOR] / PRIX_PAS); » changé en « pas = 99; »)
+  ['D7', 'le Scripté attend d\'avoir de quoi payer un pas gratuit', PO, '!(C[CO_FAIM] >= FAIM_COEUR) || ', '!(C[CO_FAIM] >= FAIM_COEUR) || !(C[2] >= 2) || ', scripte],
   ['D8', 'le Scripté arrête un cœur qui marche déjà seul', PO, 'C[CO_CIBLE_X] >= 0 || ', '', scripte],
   // S1-13, l'allocation (L2) et la désoptimisation d'une première commande tardive (L3)
   // (L1, « les notes d'une tête recalculées une seconde fois à l'étape d'une fois par seconde », ôtée : prise jusqu'à bf757f86, où elle allouait,

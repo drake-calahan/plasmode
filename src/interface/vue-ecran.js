@@ -23,9 +23,10 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
+import { creerSuiviRepas, suivreRepas } from './repas-azur.js';
 import { creerSuiviCompte, suivreCompte } from './ce-qui-a-compte.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
@@ -593,15 +594,22 @@ export function choixAzur(vue) {
  * (VO_PAS) ; `merci`, le sort de sa merci : null (jamais), 'tenue', 'coeurMort' (merciLeve, le cœur mort : rang −1) ou 'passee'
  * (merciLeve) ; `devore`, si Azur a dévoré le joueur. (Décision 162 g) `flocons` : un bit par flocon qui a nourri son cœur (champ 51).
  * (Décision 163 h) `vivres` : le plus haut de ses vivres et le flocon de plus, pour le panneau (vivres-azur.js).
- * (Décision 163 j) `compte` : la plus forte baisse de ses vivres que le joueur a causée, et les flocons tenus qu'elle visait (ce-qui-a-compte.js).
+ * (Décision 163 j) `compte` : ce que les coups du joueur lui ont pris (194 d), et les flocons tenus qu'elle visait (ce-qui-a-compte.js).
+ * (Décision 194 e) `repas` : depuis quand chaque flocon la nourrit, et ceux que tu tenais (repas-azur.js) ; `vue` : la dernière trame lue, que la page garde
+ * jusqu'à la suivante ; la carte de fin y relève où en était Azur (fin-azur.js).
+ * (Décision 194, point 4) `melee` : cette suite de pas mêle la faim et la pression, `siege` dit alors faux ; `faims` : les pas de faim du compte qui court.
  */
-export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte() }; }
+export function creerSuiviAzur() { return { org: -1, choix: null, coeur: false, serie: 0, siege: false, pas: 0, merci: null, devore: false, flocons: 0, vivres: creerSuiviVivres(), compte: creerSuiviCompte(), repas: creerSuiviRepas(), vue: null, melee: false, faims: 0 }; }
 
 // (159 b) le compte de pas du champ 47 dans le suivi ; −1 hors de l'objectif rivale : rien
+// (194, point 4) Un pas compte pour la faim ou pour la pression (traiter.js) ; la règle dit combien sont de la faim. Un compte qui courait dans une sauvegarde d'avant ne le
+// sait pas : la trame de ce pas, pour toute la suite, comme avant (forme d'avant ; 2 victoires sur 99 disaient « 6 s sans flocon » d'une Azur pressée une à trois secondes,
+// tools/sondes/verite-194.mjs)
 function suivreVoies(V, s) {
-  const k = V[VO_PRESSION] | 0;
+  const k = V[VO_PRESSION] | 0, f = faimsDe(V[VO_SIEGE]);
   if (V[VO_PAS] > 0) s.pas = V[VO_PAS] | 0;
-  if (k > s.serie) { s.serie = k; s.siege = (V[VO_SIEGE] & VO_ASSIEGEE) !== 0; }
+  s.faims = k <= 0 ? 0 : f >= 0 ? f : (V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? k : 0;
+  if (k > s.serie) { s.serie = k; s.siege = s.faims === k; s.melee = s.faims > 0 && s.faims < k; }
   if (s.pas > 0 && k >= s.pas) s.merci = 'tenue';
 }
 
@@ -630,7 +638,7 @@ export function suivreAzur(vue, s) {
   const V = vue.evenements;
   if (vue.voies) suivreVoies(vue.voies, s);
   if (vue.vivres && vue.vivres[VI_COEUR] >= 0) s.flocons |= vue.vivres[VI_FLOCONS];
-  suivreVivres(vue, s.vivres); suivreCompte(vue, s.compte);
+  suivreVivres(vue, s.vivres); suivreCompte(vue, s.compte); suivreRepas(vue, s.repas); s.vue = vue;
   if (!V) return s.choix;
   let mort = false;
   for (let r = 0; r < EV_LIGNES; r++) {

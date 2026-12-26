@@ -16,8 +16,11 @@ import { estReste } from './vue-ecran.js';
 
 /** Les sept causes, dans l'ordre où l'écran les cherche. */
 export const ARRETS = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'usure', 'dabord', 'sucre']);
-/** (Décision 190 d) Celles qu'une Poussée n'ouvre pas : aucune bulle ne l'y propose, et son aperçu dit pourquoi. L'usure et le sucre n'en sont pas, elle y avance. */
-export const POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'dabord']);
+/**
+ * (Décision 190 d) Celles qu'une Poussée n'ouvre pas à coup sûr : aucune bulle ne l'y propose. L'usure et le sucre n'en sont pas, elle y avance ; (décision 182 a, lot T2b-1a) ni une
+ * autre épingle d'abord : elle fait son chemin sans passer après personne. Elle contourne souvent une plaie, une rivale ou un mur : son aperçu le dit, par la règle.
+ */
+export const POUSSEE_VAINE = Object.freeze(['coupe', 'plaie', 'rivale', 'mur']);
 /**
  * Tics : cinq secondes sans progrès avant un mot, dix avant « il attend du sucre » (décision 190 a ; forme d'avant : cinq, et 41 % de ces mots étaient suivis d'une avance
  * dans les deux secondes), dix-huit, trois pouls, tant qu'une de ses pointes est servie (190-1 : dix secondes seules, 20,1 % sur les graines 11 à 30, et une attente plus

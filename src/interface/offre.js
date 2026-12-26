@@ -5,13 +5,14 @@
 // la cause ; le contrôle (controle.js) la redit sans rien lancer. Ce que la trame ne porte pas (deux
 // cœurs dont un seul paie) reste à l'aperçu, joué dans la jumelle : il publie le refus de la commande (champ 45, fantome.js).
 import {
-  PL_BOUT, PL_BRAS, PL_TRAIT, OR_DABORD, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
+  PL_BOUT, PL_BRAS, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
-  ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES,
+  ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
 } from './lecteur-trame.js';
 import { passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
 import { corpsAtteint } from './selection.js';
 import { porteeMorsure } from './portee-morsure.js';
+import { corpsMarque } from './route.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 
 /** Une décision qui n'a pas de sens sur cette cible : elle n'est pas offerte du tout. */
@@ -32,20 +33,38 @@ function attireA(vue, type, x, y) { return type !== TYPE_MORSURE && type !== TYP
 // un Relier dont le passage est ouvert et entier : il ne pousse plus rien
 function relierPlein(vue, b) { if (vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.relier) return false; const p = passageDe(vue, b / EP_LARGEUR); return p.ouvert && p.faites >= p.n; }
 
+/**
+ * (Décision 182 b, lot T2b-1a) Ton bras est-il déjà à l'épingle de la ligne b ? La règle refuse alors la Poussée (chemin-poussee.js, `deja`) : une cellule à toi, reliée, à moins de
+ * trois cellules droites, soit deux pas au plus sans traverser un mur ni passer son coin. Le reste de ce qui bouche un chemin est à l'aperçu, qui ne coûte rien.
+ */
+function brasDejaLa(vue, b) {
+  const W = vue.W, x0 = vue.epingles[b + EP_X], y0 = vue.epingles[b + EP_Y];
+  const libre = (x, y) => x >= 0 && y >= 0 && x < W && y < vue.H && vue.proprio[y * W + x] !== PROPRIO_MUR;
+  let relie = null;   // (tes cellules reliées à un cœur, cherchées seulement si l'une des tiennes est là ; un bras coupé n'y est pas, la règle le rejoint)
+  const aToi = (x, y) => vue.proprio[y * W + x] === JOUEUR && (relie ??= corpsMarque(vue))[y * W + x] === 1;
+  function pas(x, y, reste) {
+    if (aToi(x, y)) return true;
+    if (reste === 0) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx !== 0 || dy !== 0) && libre(x + dx, y + dy) && libre(x + dx, y) && libre(x, y + dy) && pas(x + dx, y + dy, reste - 1)) return true;
+    return false;
+  }
+  return libre(x0, y0) && pas(x0, y0, POUSSEE_CELLULES_MIN - 1);
+}
+
 /** [Poussée] vers l'épingle `numero`, au seuil de trésor `seuil` du lieu : JAMAIS sur une Morsure ou une épingle qui tient le corps. */
 export function refusPoussee(vue, numero, seuil = 5) {
   const b = ligneDe(vue, numero);
   if (b < 0 || !attire(vue, b)) return JAMAIS;
-  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;   // (165) la règle la prend, et ne pousse rien
+  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;   // (165) la règle la refuse (182 b), et dit que le bras y est déjà
   if (vue.jetons[JE_LIBRES] <= 0) return RAISONS.aucunJeton;
   for (let r = 0; r < PO_LIGNES; r++) if (vue.poussees[r * PO_LARGEUR + PO_ORG] === JOUEUR && vue.poussees[r * PO_LARGEUR + PO_FIN] > vue.tic) return RAISONS.verrou;
   let coeurs = 0, riche = 0;
   for (let r = 0; r < CO_LIGNES; r++) {
     const c = r * CO_LARGEUR;
     if (vue.coeurs[c + CO_X] < 0 || (vue.coeurs[c + CO_REPU] & REPU_PROVISOIRE) !== 0) continue;
-    coeurs++; if (vue.coeurs[c + CO_TRESOR] >= seuil) riche++;
+    coeurs++; if (vue.coeurs[c + CO_TRESOR] >= Math.max(seuil, POUSSEE_CELLULES_MIN * PRIX_CELLULE)) riche++;   // (182 b) de quoi payer trois cellules
   }
-  return coeurs === 0 ? RAISONS.invalide : riche === 0 ? RAISONS.tresorVide : 0;
+  return coeurs === 0 ? RAISONS.invalide : riche === 0 ? RAISONS.tresorVide : vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.relier && brasDejaLa(vue, b) ? RAISONS.brasDejaLa : 0;
 }
 
 /** Une épingle posée peut-elle recevoir une Poussée maintenant ? (la ligne « Trésor plein : dépense-le ») */
@@ -69,6 +88,20 @@ export function refusDabord(vue, numero, autres = 0) {
   for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && attire(vue, r * EP_LARGEUR)) n++;
   return n + autres > 1 ? 0 : REFUS_ECRAN.seul;
 }
+/** (194 f) Les pointes d'un pouls à partir desquelles un bras avance à vue d'œil : dessous, « ralentira » ne se verrait pas (tools/sondes/dabord-194.mjs). */
+export const BRAS_AVANCE = 20;
+/**
+ * (Décision 194 f) Combien d'autres bras que celui de `numero` ralentiront si celui-ci passe d'abord : les épingles Prendre, Explorer et Route qui ont reçu au
+ * moins BRAS_AVANCE pointes au dernier pouls (champ 50). [D'abord] leur en ôte plus des trois quarts ; un Tenir, une Morsure et un Relier n'ont pas été mesurés, et ne se disent pas.
+ */
+export function brasRalentis(vue, numero) {
+  let n = 0;
+  for (let r = 0; r < EP_LIGNES; r++) {
+    const e = vue.epingles[r * EP_LARGEUR + EP_NUMERO], b = r * OR_LARGEUR, t = vue.ordres[b + OR_ORDRE];
+    if (e !== VIDE && e !== numero && (t === TYPES_EPINGLE.gisement || t === TYPES_EPINGLE.etendue || t === TYPES_EPINGLE.route) && vue.ordres[b + OR_SERVIE] >= BRAS_AVANCE) n++;
+  }
+  return n;
+}
 /**
  * Les Appels en route que la trame ne montre pas en épingle : ceux qu'un jeton sous verrou attend (champ 10), et, dans `attendus`
  * (controle.js), ceux qui viennent d'être donnés, sauf celui qui prend la place d'une épingle, que la trame compte encore.
@@ -80,14 +113,12 @@ export function appelsEnRoute(vue, attendus) {
   return n;
 }
 
-/** (Poussée, poussee.js, POUSSEE.quantite) Ce qu'elle prend au plus. Une carte de l'acte II le porte à 60 : la trame ne le dit pas. */
-export const POUSSEE_MAX = 40;
 /**
- * (Décision 163 e) Ce que coûterait la Poussée vers l'épingle `numero` à cet instant : `{ s, tout }`, les S pris au Trésor du cœur qui
- * paie, et s'il n'y reste rien ; null sans cœur. Le cœur qui paie est celui de la règle (poussee.js, coeurPlusProche) : le cœur non
+ * (Décisions 163 e et 182 a) Les cellules que la Poussée vers l'épingle `numero` peut payer à cet instant avec le Trésor du cœur qui paie, quinze au plus (une carte de
+ * l'acte II en permet vingt-deux : la trame ne le dit pas) ; null sans cœur. Son chemin, et donc son prix, sont à l'aperçu. Forme d'avant : les S qu'elle y prenait. Le cœur qui paie est celui de la règle (poussee.js, coeurPlusProche) : le cœur non
  * provisoire dont le corps est le plus proche de l'épingle, le premier à égalité.
  */
-export function coutDePoussee(vue, numero) {
+export function cellulesDePoussee(vue, numero) {
   const b = ligneDe(vue, numero), C = vue.coeurs, W = vue.W;
   if (b < 0) return null;
   const ex = vue.epingles[b + EP_X], ey = vue.epingles[b + EP_Y], loin = (x, y) => { const dx = Math.abs(x - ex), dy = Math.abs(y - ey); return dx > dy ? 5 * dx + 2 * dy : 5 * dy + 2 * dx; };
@@ -101,8 +132,7 @@ export function coutDePoussee(vue, numero) {
     for (let i = 0; i < vue.N; i++) if (sien(i)) { const e = loin(i % W, (i - i % W) / W); if (e < d) d = e; }
     if (d < dMin) { dMin = d; paie = c; }
   }
-  const t = C[paie + CO_TRESOR];
-  return { s: Math.round(Math.min(POUSSEE_MAX, t)), tout: t <= POUSSEE_MAX };
+  return Math.min(POUSSEE_CELLULES, Math.floor(C[paie + CO_TRESOR] / PRIX_CELLULE + 1e-6));
 }
 
 /** L'épingle qui passe « d'abord » (champ 50, OR_DABORD), par son numéro ; 0 sans elle. La commande la lui ôte (docs/v2/s1/SPEC.md § 2.2). */

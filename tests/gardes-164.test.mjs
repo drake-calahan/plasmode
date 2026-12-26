@@ -11,7 +11,7 @@ import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, redimensionner, poserBoite, pointVise } from '../src/interface/camera.js';
 import { creerAutomateEcran } from '../src/interface/automates/ecran.js';
 import { appelDuSol, refusCouvert, rivaleVisee, rivaleDouteuse } from '../src/interface/visee.js';
-import { coutDePoussee } from '../src/interface/offre.js';
+import { cellulesDePoussee } from '../src/interface/offre.js';
 import { REFUS_ECRAN } from '../src/interface/textes/ressenti.js';
 import { doigt, effet, vueDe, NOTIONS } from './aides/viser-163.mjs';
 import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
@@ -77,12 +77,12 @@ test('164, garde de 163 (c) : pendant la question « Remplacer quelle épingle ?
 
 test('164, garde de 163 (e) : le prix d\'une Poussée est celui d\'un cœur posé : un cœur provisoire, plus près, ne paie pas', () => {
   const corps = segment(40, 52, 60, 52), epingles = [{ numero: 3, x: 62, y: 48, t0: 100 }], loin = { x: 40, y: 52, tresor: [100, 0] };
-  const seul = coutDePoussee(monde({ corps, epingles, coeurs: [loin] }), 3); assert.deepEqual(seul, { s: 40, tout: false });
+  const seul = cellulesDePoussee(monde({ corps, epingles, coeurs: [loin] }), 3); assert.equal(seul, 15);   // (refondu à la décision 182 (a) du J3 : l'écran dit les cellules que ce cœur peut payer, 0,75 S chacune, quinze au plus ; forme d'avant : « { s: 40, tout: false } », et « { s: 12, tout: true } » plus bas)
   // délié du premier : c'est le corps de chacun qui se mesure (reliés, ils sont à égale distance et le premier paie)
-  const delie = monde({ corps: [...segment(40, 52, 49, 52), ...segment(51, 52, 60, 52)], epingles, coeurs: [loin, { x: 60, y: 52, tresor: [12, 0] }] });
-  assert.deepEqual(coutDePoussee(delie, 3), { s: 12, tout: true }, 'posé, il est le plus proche et paie');
+  const delie = monde({ corps: [...segment(40, 52, 49, 52), ...segment(51, 52, 60, 52)], epingles, coeurs: [loin, { x: 60, y: 52, tresor: [6, 0] }] });
+  assert.equal(cellulesDePoussee(delie, 3), 8, 'posé, il est le plus proche et paie');
   delie.coeurs[F.CO_LARGEUR + F.CO_REPU] |= F.REPU_PROVISOIRE;
-  assert.deepEqual(coutDePoussee(delie, 3), seul, 'provisoire, il ne paie pas');
+  assert.equal(cellulesDePoussee(delie, 3), seul, 'provisoire, il ne paie pas');
 });
 
 test('164, garde de 163 (b) : le refus nomme la rivale qui couvre le flocon : sa souche, pas toujours Azur', () => {

@@ -98,6 +98,8 @@ const feuille = (v, options = null) => { const f = feuilleDe(v, { genre: 'coeur'
 // (décision 157 e : la faim d'un cœur qui ne bouge pas ne se dit que si ton corps perd. Second joueur neuf de S1-1 : « Le sucre n'arrive pas »
 // 102 relevés sur 119 à l'Éveil, dont 61 pendant que le Trésor montait. Forme d'avant : /sucre n.arrive pas jusqu.à ton cœur.*Appel vers un flocon proche de lui/.)
 const REMEDE = /Ton corps dépense plus qu.il ne gagne : ton cœur ne reçoit rien\. Pose un Appel vers un flocon/;
+// (refait à la décision 199 a, 3 : « ne reçoit rien » du seul Trésor vide ; forme d'avant : REMEDE avec 3 S au Trésor, quand le cœur en prenait encore)
+const PEU = /Ton corps dépense plus qu.il ne gagne : peu de sucre arrive à ton cœur\. Pose un Appel vers un flocon/;
 const PERD = { bilan: { S: { surplus: -3 } } };
 // (décision 163 k) « Cœur affamé » se dit d'un Trésor vide, et non plus de tout corps qui perd ; forme d'avant : /Cœur affamé/ avec les 3 S de COEUR
 const SEC = { tresor: [0, 0, 0] };
@@ -110,8 +112,8 @@ test('155 c, 157 e, sans marche : le corps perd — la feuille du cœur dit la c
     const [vuG, ditG] = feuille(lireVue(3, -1), options);
     assert.doesNotMatch(vuG, /affamé/); assert.match(ditG, /gagne 17 S ce pouls.*pousser.*Trésor/); assert.doesNotMatch(ditG, /n.arrive pas|ne reçoit rien|Surplus du pouls/);
   }
-  // un surplus nul à l'arrondi ne gagne rien
-  assert.match(feuille(lireVue(3, -1, { bilan: { S: { surplus: 0.4 } } }))[1], REMEDE);
+  // un surplus nul à l'arrondi ne gagne rien, et ne dépense pas plus qu'il ne gagne (refait à la décision 199 a, 3 ; forme d'avant : REMEDE entier, « Ton corps dépense plus qu'il ne gagne » à côté d'un ± 0)
+  for (const [coeur, dit] of [[{}, /^Peu de sucre arrive à ton cœur\. Pose un Appel vers un flocon\./], [SEC, /^Ton cœur a faim : il ne reçoit rien\. Pose un Appel vers un flocon\./]]) { const t = feuille(lireVue(3, -1, { bilan: { S: { surplus: 0.4 } }, coeur }))[1]; assert.match(t, dit); assert.doesNotMatch(t, /dépense/); }
   // un cœur nourri, ou repu : la ligne d'avant
   assert.equal(feuille(lireVue(0, 0))[1], 'Surplus du pouls : + 17 S');
   assert.equal(feuille(lireVue(3, -1, { coeur: { repu: 1 } }))[1], 'Surplus du pouls : + 17 S');
@@ -120,7 +122,7 @@ test('155 c, 157 e, sans marche : le corps perd — la feuille du cœur dit la c
   const etat = { feuille: { genre: 'coeur', rang: 0, puces: [] } }; let m;
   const image = v => { m = modeleHud({ vue: v, etat, camera, disposition: disposition(823, 707) }, m); return [m.feuille.vu.join(' '), m.feuille.pourquoi.join(' ')]; };
   assert.equal(image(lireVue(0, 0))[1], 'Surplus du pouls : + 17 S');
-  assert.match(image(lireVue(3, -1, { tic: 360, ...PERD }))[1], REMEDE);
+  assert.match(image(lireVue(3, -1, { tic: 360, ...PERD }))[1], PEU); assert.match(image(lireVue(3, -1, { tic: 370, ...PERD, coeur: SEC }))[1], REMEDE);
   const gagne = image(lireVue(3, -1, { tic: 390 }));
   assert.match(gagne[1], /gagne 17 S/); assert.doesNotMatch(gagne[0], /affamé/);
   assert.equal(image(lireVue(0, 0, { tic: 420 }))[1], 'Surplus du pouls : + 17 S');
@@ -140,7 +142,7 @@ test('155 c, h, 157 e : au cœur, l\'étiquette dit la cause — sans marche, «
   const camera = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(camera, 823, 707); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
   const dire = v => { const r = creerRessenti(); r.trame(v); const f = scene(v, { lentille: 0 }, camera).fleche; return [r.modele.coeurs.map(c => c.texte), f && [f.texte, f.trait]]; };
   const FLOCONS = { gisements: [{ numero: 1, x: 68, y: 52, reste: 200, resteInitial: 299, debit: 10 }] };
-  assert.deepEqual(dire(lireVue(3, -1, { ...FLOCONS, ...PERD })), [[], ['Ton cœur ne reçoit rien', false]]);
+  assert.deepEqual(dire(lireVue(3, -1, { ...FLOCONS, ...PERD, coeur: SEC })), [[], ['Ton cœur ne reçoit rien', false]]); assert.deepEqual(dire(lireVue(3, -1, { ...FLOCONS, ...PERD })), [[], ['Peu de sucre arrive ici', false]]);   // (refait à la décision 199 a, 3 ; forme d'avant : le premier avec 3 S au Trésor)
   assert.deepEqual(dire(lireVue(3, -1, FLOCONS)), [[], null], 'ton corps gagne : rien à dire');
   assert.deepEqual(dire(lireVue(2, -1, { ...FLOCONS, ...PERD })), [[], null], 'deux pouls sans sucre n\'y changent rien : rien à dire');
   // (refondu à la décision 181 (a, b), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : dès la deuxième faim, et « a faim » du Trésor vide seulement ; formes d'avant : « Ton cœur a faim : il part dans 2 pouls » à la première, et « Ton cœur a faim : il part vers ce qui te nourrit » avec 3 S)
@@ -156,7 +158,7 @@ test('155 c, 157 e : l\'annonce au carnet — sans marche, la cause et le remèd
   const suite = (...vues) => { const r = creerRessenti(), l = []; for (const v of vues) { r.trame(v); l.push(...r.annonces().map(a => a.texte)); } return l; };
   const p = (faim, tic) => lireVue(faim, faim > 0 ? -1 : 0, { tic, ...PERD });
   const fixe = suite(p(1, 300), p(2, 360), p(3, 420), p(4, 480), p(0, 540), p(3, 780));
-  assert.equal(fixe.length, 1, JSON.stringify(fixe)); assert.match(fixe[0], REMEDE);
+  assert.equal(fixe.length, 1, JSON.stringify(fixe)); assert.match(fixe[0], PEU);
   assert.equal(suite(p(3, 420), p(0, 480), p(3, 1020)).length, 2, 'une minute plus tard, elle se redit');
   assert.deepEqual(suite(lireVue(3, -1, { tic: 420 }), lireVue(9, -1, { tic: 780 })), [], 'ton corps gagne : aucune alerte');
   const marche = suite(lireVue(1, 419, { tic: 300 }), lireVue(2, 419, { tic: 360 }), lireVue(3, 420, { tic: 420 }));
@@ -194,10 +196,12 @@ test('157 e : une marche ne se date (champ 48, EC_EFFET) que si le cœur va marc
   assert.ok(dates - renourris > 2 * renourris, `${dates} dates, ${renourris} d'un cœur renourri avant l'heure`);
 });
 
-test('155 c : la règle écrite, lue sur la mesure (docs/v2/s1/releves/155-coeur-fixe.jsonl) : le cœur reste en place à l\'Éveil, au Détour et à La lampe ; Premier contact, où le Scripté y perd la graine 3, garde la règle d\'avant', () => {
+test('155 c : la règle écrite, lue sur la mesure (docs/v2/s1/releves/155-coeur-fixe.jsonl) : le cœur reste en place à l\'Éveil, au Détour et à La lampe ; 191 a : à Premier contact et au Dédale aussi, sur la demande du joueur, son ordre du Cœur y étant ouvert', () => {
+  // (refondu, décision 191 a ; forme d'avant : Premier contact, où le Scripté perdait la graine 3, gardait la marche ; rejugé sur 200 graines, à part, sans perte ;
+  // Le dédale, sur docs/v2/s1/releves/191-coeur-acte2.jsonl. Carmin garde la marche : [Cœur] n'y est pas ouvert)
   // (première écriture, avant la reprise de l'épingle sur la part déliée, 155 f : posée aux quatre lieux)
   const releve = readFileSync(new URL('../docs/v2/s1/releves/155-coeur-fixe.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
   const verdicts = Object.fromEntries(releve.filter(l => l.verdict).map(l => [l.lieu, l.adoptee]));
   assert.deepEqual(verdicts, { eveil: true, detour: true, contact: false, lampe: true });
-  for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin']) assert.equal(lire(nom).coeurFixe === 1, verdicts[nom] === true, nom);
+  for (const nom of ['eveil', 'detour', 'contact', 'lampe', 'dedale', 'carmin']) assert.equal(lire(nom).coeurFixe === 1, verdicts[nom] === true || nom === 'contact' || nom === 'dedale', nom);
 });

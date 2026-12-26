@@ -74,24 +74,29 @@ test('captures s2e : un anneau gris montre le reste que le mot nomme, le mot cac
 });
 
 // refondu à la décision 184 (d), cahier du J3, § 0.66 : le nombre est la part de ce qui est nommé. Forme d'avant : toute la hausse de l'Entretien (la.total - p.total)
-test('captures s2e : dans ses deux parties, ce que l\'Économie dit d\'un Entretien qui monte est ce que la trame en montre (champ 29) : les veines ou les cellules, pour la moitié au moins', () => {
-  let dits = 0;
+// refondu à la décision 194 (b), cahier du J3, § 0.76 : les veines, ou les cellules, sont nommées quand elles font les deux tiers de la hausse ; sinon « Ton corps coûte plus », et toute la hausse.
+// Formes d'avant : la moitié, et le silence sinon ; « Ton corps a grandi de 13 cellules : Entretien − 3 S par pouls », « Tes veines ont épaissi : Entretien − 2 S par pouls »
+test('captures s2e : dans ses deux parties, ce que l\'Économie dit d\'un Entretien qui monte est ce que la trame en montre (champ 29) : les veines, les cellules, ou les deux', () => {
+  const dits = {};
   for (const [graine, fin] of [[21, 3600], [22, 3200]]) {
     const pouls = [];
     suivre(graine, 60, fin, 1, (v, m) => {
       if (v.tic % 60 !== 59) return;
       let n = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === F.JOUEUR) n++;
-      pouls.push({ n, total: -v.bilan[F.BI_ENTRETIEN], veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], tissu: v.tableauBord[F.TB_ENTRETIEN_TISSU] });
-      const g = m.gain, t = net(g.texte), ou = `graine ${graine}, tic ${v.tic} : « ${t} »`;
-      if (g.flocon || t === '' || g.t0 !== v.tic) return;
-      const p = pouls.at(-3), la = pouls.at(-1), dv = la.veines - p.veines, dt = la.tissu - p.tissu; dits++;
-      assert.ok(2 * (dv + dt) >= la.total - p.total, `${ou} : ${(dv + dt).toFixed(1)} S sur ${la.total - p.total}`);
-      const q = /^Ton corps a grandi de (\d+) cellules? : Entretien − (\d+) S par pouls$/.exec(t) ?? /^Tes veines ont épaissi(\d*) : Entretien − (\d+) S par pouls$/.exec(t);
-      assert.ok(q, ou); assert.equal(Number(q[2]), Math.round(q[1] !== '' ? dt : dv), ou);
-      if (q[1] !== '') { assert.ok(dt >= dv, ou); assert.equal(Number(q[1]), la.n - p.n, ou); } else assert.ok(dv > dt, ou);
+      const combat = Math.max(0, v.lignes[2] - v.tableauBord[F.TB_ENTRETIEN_VEINES] - v.tableauBord[F.TB_ENTRETIEN_TISSU]);
+      pouls.push({ n, total: v.lignes[2] + v.lignes[3] - combat, veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], tissu: v.tableauBord[F.TB_ENTRETIEN_TISSU] });
+      const t = net(m.gain.texte), ou = `graine ${graine}, tic ${v.tic} : « ${t} »`, q = /^(Ton corps a grandi|Tes veines ont épaissi|Ton corps coûte plus) : − (\d+) S$/.exec(t);
+      if (q === null || m.gain.cause.p !== Math.floor((v.tic + 1) / 60)) return;
+      // (refait à la décision 199 a, 2 : vraie de bout en bout depuis le pouls d'avant, ou depuis celui d'avant encore ; forme d'avant : celui d'avant encore seulement)
+      dits[q[1]] = (dits[q[1]] ?? 0) + 1; const la = pouls.at(-1), vraie = p => {
+        const dv = la.veines - p.veines, dt = la.tissu - p.tissu, tout = la.total - p.total;
+        if (Number(q[2]) !== Math.max(1, Math.round(q[1] === 'Tes veines ont épaissi' ? dv : q[1] === 'Ton corps a grandi' ? dt : tout))) return false;
+        return q[1] === 'Tes veines ont épaissi' ? 3 * dv >= 2 * tout : q[1] === 'Ton corps a grandi' ? 3 * dt >= 2 * tout && la.n > p.n : 3 * dv < 2 * tout && (3 * dt < 2 * tout || la.n <= p.n);
+      };
+      assert.ok(vraie(pouls.at(-2)) || vraie(pouls.at(-3)), ou);
     });
   }
-  assert.ok(dits >= 4, `${dits} fois`);
+  assert.ok(Object.values(dits).reduce((s, x) => s + x, 0) >= 4 && dits['Tes veines ont épaissi'] >= 1, JSON.stringify(dits));
 });
 
 test('captures s2e : une rupture par l\'usure contre un reste gris le dit, sur la carte et au carnet ; contre une cellule vivante, « d\'Azur »', () => {
@@ -195,10 +200,11 @@ test('captures s2e : la cause d\'un Appel arrêté est écrite sur la carte, aux
   }
 });
 
-test('captures s2e : à l\'Économie, un flocon vide est une alerte ; un corps qui a grandi, une nouvelle : il n\'est pas écrit en rouge', () => {
+// refondu à la décision 194 (b) : la rangée dit toute chute, ce qu'un Appel apporte, ou où en est le corps ; sa couleur suit ce qu'elle dit. Formes d'avant : la classe « alerte » d'un flocon
+// vide, sans elle pour « Ton corps a grandi »
+test('captures s2e : à l\'Économie, une chute a sa couleur, une hausse la sienne ; où en est le corps n\'est ni l\'une ni l\'autre', () => {
   const v = F.creerLecteur().lire(trameEveil({ tic: 300, bilan: { S: { revenu: 20, entretien: -16, pertes: -2 } } })), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
   const d = disposition(1400, 966, { j2: true, u1: true }), doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true } }); hud.disposer(1400, 966, { u1: true });
-  const classe = gain => { hud.image(modeleHud({ vue: v, etat: {}, camera, disposition: d, notions: ['morsure'], gain })); return role(hud.racine, 'economie-cause').className; };
-  assert.equal(classe({ texte: 'Ton flocon de départ est vide : − 12 S par pouls', t0: 299, flocon: true }), 'cause alerte');
-  assert.equal(classe({ texte: 'Ton corps a grandi de 13 cellules : Entretien − 3 S par pouls', t0: 299, flocon: false }), 'cause');
+  const ton = (texte, t) => { hud.image(modeleHud({ vue: v, etat: {}, camera, disposition: d, notions: ['morsure'], gain: { texte, ton: t, cause: null, tresor: 0, feuille: null, version: 1 } })); return role(hud.racine, 'economie-cause').getAttribute('data-ton'); };
+  assert.equal(ton('Flocon de départ vide : − 12 S', 'perte'), 'perte'); assert.equal(ton('Flocon riche te nourrit : + 8 S', 'hausse'), 'hausse'); assert.equal(ton('Ton corps grandit : + 4 cellules', 'etat'), 'etat');
 });

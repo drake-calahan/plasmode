@@ -281,8 +281,10 @@ test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytiqu
     'entretien − 0,1 S/pouls · extraction − 0,6 S/pouls',
   ]);
   // les chiffres d'arène (assets/pioche/chiffres.json : allèle moins sauvage, moyenne des graines 1 à 20) de Maillée
+  // (refondu, lot T2b-1a, décision 182 a : la table est remesurée sous la Poussée qui avance. Forme d'avant : cellules − 18, − 62, + 63 ;
+  // S du corps − 77, − 106, − 152 ; S aux flocons + 42, + 76, − 496)
   assert.deepEqual(m.cartes[0].chiffres, { entetes: ['', '5 min', '10 min', '15 min'], lignes: [
-    ['cellules', '− 18', '− 62', '+ 63'], ['S du corps', '− 77', '− 106', '− 152'], ['S aux flocons', '+ 42', '+ 76', '− 496']] });
+    ['cellules', '− 20', '− 37', '+ 79'], ['S du corps', '− 77', '− 65', '− 217'], ['S aux flocons', '+ 41', '+ 49', '− 513']] });
   assert.equal(piocheModele(vue({ pioche: P, apercus }), d, { focus: -1 }).cartes[0].chiffres, null, 'sans table : pas de chiffres');
   // planche B : la carte montre l'allèle
   assert.ok(piocheModele(vue({ pioche: P }), d, { focus: -1, planche: 'B' }, chiffres).cartes.every(c => c.planche.montree === 'B'));

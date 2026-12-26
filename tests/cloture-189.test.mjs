@@ -1,5 +1,5 @@
 // Tâche S1-2d (décision 189 a du cahier du J3, § 0.71) : quatre phrases fausses qui partent avant la mise en ligne de T2a.
-// - l'aide du [Cœur] disait « gratuit s'il a faim » partout ; à La lampe, un cœur ne marche jamais de lui-même et chacun de ses pas se paie ;
+// - l'aide du [Cœur] disait « gratuit s'il a faim » partout ; à La lampe, un cœur ne marche jamais de lui-même et chacun de ses pas se payait (jusqu'à 191 a) ;
 // - hors de portée, une Morsure disait « Trop loin pour mordre » avant que l'aperçu ait calculé, puis « Ton corps y arrive : elle mordra d'ici 15 s » ; et la
 //   question « Remplacer quelle épingle ? », qui vient avant tout aperçu, le disait sans jamais le savoir ;
 // - le cap d'une avancée (textes des structures) se disait « nord-est » ; l'écran dit « vers le haut à droite » depuis la décision 186 e.
@@ -43,28 +43,28 @@ function gratuitAffame(L) {
   H.faim = 9; while (m.tic % (org.P.periodePouls | 0) === (org.P.periodePouls | 0) - 1) m.tic++;
   return pasGratuit(m, org, H);
 }
-/** La ligne d'aide que l'écran écrit, [Cœur] armé, au lieu `L` : comme la page, qui donne à l'écran la donnée `coeurFixe` du lieu. */
-function aideEcrite(L) {
+/** La ligne d'aide que l'écran écrit, [Cœur] armé. (Refondu, 191 a : forme d'avant, `aideEcrite(L)`, l'écran recevant la donnée `coeurFixe` du lieu) */
+function aideEcrite() {
   const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle });
-  const ecran = creerEcranJ2({ document, hud: hud.racine, controle, coeurFixe: L.coeurFixe === 1 }), d = { j2: true, u1: true, barre: casesBarre(TOUT) }, b = banc();
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle }), d = { j2: true, u1: true, barre: casesBarre(TOUT) }, b = banc();
   hud.disposer(1400, 966, d); ecran.disposer(1400, 966, d); assert.ok(b.ordre('coeur'));
   const M = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(1400, 966, d), notions: TOUT });
   hud.image(M); ecran.image(M, b.vue, b.camera, b.etat(), {});
   return net(role(document.body, 'aide-ordre').textContent);
 }
 
-test('189 (a) : l\'aide du [Cœur] ne promet un pas gratuit que là où la règle le donne ; à La lampe, « 2 S par pas » et rien de plus', () => {
+// (refondu, décision 191 a : le pas ordonné d'un cœur affamé est gratuit partout. Formes d'avant : `gratuitAffame` faux à La lampe, où l'aide disait « 2 S par
+// pas » et rien de plus, par la donnée `coeurFixe` que la page donnait à l'écran)
+test('189 (a), 191 (a) : l\'aide du [Cœur] promet le pas gratuit que la règle donne, à La lampe aussi', () => {
   const dits = {};
   for (const nom of ['contact', 'lampe', 'dedale']) {
     const L = lireLieu(nom); assert.ok([...L.notions, ...(L.aides ?? [])].includes('deplacerCoeur'), `${nom} : [Cœur] y est ouvert`);
-    const gratuit = gratuitAffame(L), t = aideEcrite(L); dits[nom] = gratuit;
+    const gratuit = gratuitAffame(L), t = aideEcrite(); dits[nom] = gratuit;
     assert.equal(t, gratuit ? GRATUIT : PAYE, nom); conforme(t);
   }
-  assert.deepEqual(dits, { contact: true, lampe: false, dedale: true }, 'les deux cas existent');
-  assert.equal(net(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }, 1, false, true).texte), PAYE);
-  assert.doesNotMatch(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }, 1, false, true).texte, / ·/, 'le prix ne se sépare pas de son point');
-  // la page donne à l'écran la donnée du lieu qu'elle joue
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /creerEcranJ2\(\{\n\s+document, hud: hud\.racine, controle, coeurFixe: lieu\.coeurFixe === 1,/);
+  assert.deepEqual(dits, { contact: true, lampe: true, dedale: true });
+  assert.equal(net(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }).texte), GRATUIT);
+  assert.doesNotMatch(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }).texte, / ·/, 'le prix ne se sépare pas de son point');
 });
 
 // ---------------------------------------------------------------- une Morsure hors de portée, avant que l'aperçu sache

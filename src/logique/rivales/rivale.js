@@ -66,6 +66,7 @@ import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanc
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
 import { notionOuverte, refuser } from '../commandes.js';
+import { pousseeUtile } from '../poussee.js';
 import { acteOuvert, assiegee, coeurCompte, soucheVisee } from '../traiter.js';
 import { gisementRevele, tache } from '../sol.js';
 import { jetonDans, LIBRE, TYPE_ETENDUE } from '../intention.js';
@@ -79,6 +80,7 @@ import { poserGisement } from '../sol.js';
 import { appelerEpingle, dejaTenue, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
 import { couperDuGue } from '../coupe.js';
+import { suivreDernier } from '../coups.js';
 import { proposerTroc, satisfactionOrganisme } from '../troc.js';
 import { estColonie } from '../retenue.js';
 import { candidatRaid, lancerRaid, avancerRaid, enRaid } from './carmin.js';
@@ -385,10 +387,10 @@ function calculerCandidats(monde, o) {
       cand.x1 = T.pX1[p]; cand.y1 = T.pY1[p];
     }
   }
-  // Poussée : sur chacune de ses épingles d'Appel
+  // Poussée : sur chacune de ses épingles d'Appel où elle ferait son chemin (182 d du J3 : la règle du joueur, refus compris ; pas d'annonce pour rien)
   if (libre && notionOuverte(monde, 'poussee') && !enAttente(org, G.poussee) && !pousseeEnCours(monde, o) && tresorS(org) >= 1) {
     const I = E.intentions;
-    for (let a = 0; a < I.length; a++) ajouter(T, G.poussee, I[a].n, I[a].x, I[a].y, I[a].y * L + I[a].x);
+    for (let a = 0; a < I.length; a++) if (pousseeUtile(monde, org, I[a])) ajouter(T, G.poussee, I[a].n, I[a].x, I[a].y, I[a].y * L + I[a].x);
   }
   // Rétracter : ses structures sans cœur (8 au plus)
   if (notionOuverte(monde, 'rendre') && org.structEtat) {
@@ -601,7 +603,7 @@ export function noterVivres(f, v) {
 export function suivreCoupes(monde) {
   if (!conduite(monde)) return;
   const O = monde.organismes;
-  for (let o = 1; o < O.length; o++) if (estRivale(monde, o)) noterVivres(O[o].etatJ2.faimCoupe, vivres(monde, O[o]));
+  for (let o = 1; o < O.length; o++) if (estRivale(monde, o)) { noterVivres(O[o].etatJ2.faimCoupe, vivres(monde, O[o])); suivreDernier(monde, O[o]); }
 }
 
 // (décision 163 f) l'étiquette du corps qui porte le cœur vivant le moins nourri de org (le premier, à égalité) ; 0, toutes ses

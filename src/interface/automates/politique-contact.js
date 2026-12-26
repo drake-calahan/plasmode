@@ -48,17 +48,19 @@
 //    l'affamer (posée sur son flocon, ou perdue de vue), aller au bord de
 //    son cœur et mordre ses voisines. Avant, il attendait à la brèche : il gagnait parce qu'elle mourait de faim toute seule.
 // 0 bis (décision 158 e du J3, tâche S1-2a2). au même endroit, son propre cœur : affamé depuis FAIM_COEUR pouls (la faim où il marcherait seul),
-//    il l'envoie (deplacerCoeur, aucun jeton) le long de son corps vers le flocon tenu le plus proche par le corps, d'autant de pas que son
-//    trésor en paie (PRIX_PAS S le pas). Depuis la décision 164 (g), affamé, il ne paie plus ces pas : la borne n'est qu'un choix de ce Scripté, gardé
-//    tel quel (lot-s1-2a3.md). Un cœur qui marche déjà seul n'est pas envoyé.
+//    il l'envoie (deplacerCoeur, aucun jeton) le long de son corps vers le flocon tenu le plus proche par le corps, jusqu'au bout : affamé, ses pas sont
+//    gratuits (décision 164 g). (Décision 191 a, lot T2b-1a) Avant, d'autant de pas que son trésor en paie (2 S le pas), un choix gardé tant que le cœur
+//    marchait aussi seul : trésor vide, il ne l'envoyait pas, et ce cœur mourait de faim en place. Un cœur qui marche déjà, seul ou envoyé, n'est pas envoyé ;
+//    à LOIN_DU_FLOCON pas ou moins de son but, il n'est pas renvoyé.
 // Le cœur d'Azur : la trame ne le marque pas avant le champ 51 ; le Scripté le lit dans ses options (`coeurAzur`, le départ de la rivale
 // dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
 import {
   PROPRIO_MUR, SA_ORG, SA_NUMERO, SA_TYPE, SA_X, SA_Y, SA_NX, SA_NY, SA_LARGEUR, SA_LIGNES, ME_ORG, ME_ATTAQUANT, CI_PREMIERE, CI_FIN,
   CI_LIGNES, MC_LARGEUR, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, VIDE, JOUEUR, PROPRIO_LIBRE, TYPES_STRUCTURE, typeDeCode, BP_SEUL, VI_COEUR,
-  CO_X, CO_Y, CO_TRESOR, CO_FAIM, CO_CIBLE_X, TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
+  CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN, coeurAzur } from '../vue-ecran.js';
+import { LOIN_DU_FLOCON } from '../propositions.js';
 import { coupeQuiAffame, coupeQuiPrive } from './coupe-affame.js';
 import {
   decide, jetonsLibres, tacheProche, creerSuivi, suivreAtteintes, finDecision, centreTache, centreGisement, ligneGisement, tenu,
@@ -80,8 +82,8 @@ export const DEBUT_BOUCHE = 2400;
 export const DELAI_REPOS = 180, DELAI_REPOSE = 1200;
 /** Décision 162, étape 0 : les tics avant de redemander un même flocon, ou de s'approcher encore du bras ; le flocon où elle est posée (cellules de son cœur : une odeur se montre à 6 au plus de son flocon). */
 export const DELAI_VIVRES = 180, DELAI_BRAS = 240, CHEZ_ELLE = 6;
-/** Décision 158 (e), étape 0 bis : les pouls de faim avant de déplacer son cœur (coeur.js, migrerCoeurs : la faim où il marche seul) ; le prix d'un pas, en S (coeur.js, PRIX_PAS_COEUR ; l'essai le lit). */
-export const FAIM_COEUR = 3, PRIX_PAS = 2;
+/** Décision 158 (e), étape 0 bis : les pouls de faim avant de déplacer son cœur (coeur.js, pasGratuit : la faim où ses pas ne coûtent rien). */
+export const FAIM_COEUR = 3;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
 export const COEUR_AZUR = Object.freeze({ x: 92, y: 57 }), ANNEAU_MAX = 16;
 /** La brèche de l'objectif (contact.json, objectif.breche ; 2 cellules depuis la décision 79 a) ; décision 75 (a). */
@@ -93,7 +95,7 @@ export const BRECHE = Object.freeze({ x0: 78, y0: 56, x1: 82, y1: 57 });
  */
 export function creerMemoireContact({ sort = 'devorer', coeurAzur = COEUR_AZUR, breche = BRECHE, sansCoupe = false } = {}) {
   if (sort !== 'devorer' && sort !== 'epargner') throw new RangeError(`politiqueContact : sort « ${sort} » (devorer ou epargner)`);
-  return { sort, sansCoupe, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, demandes: {}, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {}, repos: -1, reposes: {} };
+  return { sort, sansCoupe, coeurAzur: { x: coeurAzur.x, y: coeurAzur.y }, breche: { x0: breche.x0, y0: breche.y0, x1: breche.x1, y1: breche.y1 }, demandes: {}, coeurVers: -1, coeurDe: -1, coupeBreche: false, approche: false, bouche: -1, procheCumul: 0, procheVu: -1, debut: false, suivi: creerSuivi(), coupes: [], tombe: false, entree: false, mordues: [], traite: false, attendues: { bouche: null, entree: null }, f2t: -1, f2r: -1, mordF2: {}, repos: -1, reposes: {} };
 }
 
 // une cellule du joueur parmi les 8 voisines de (x, y) ?
@@ -225,11 +227,11 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
   if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser(vue, distances, sortie, memoire, coeur, libres);
 }
-// 0 bis. son cœur affamé va, le long du corps, vers le flocon tenu et non vide le plus proche, d'autant de pas que son trésor en paie
-function deplacerSonCoeur(vue, sortie) {
-  const C = vue.coeurs, W = vue.W, P = vue.proprio, depart = C[CO_Y] * W + C[CO_X], pas = Math.floor(C[CO_TRESOR] / PRIX_PAS);
-  // (sa cible n'est pas vide : il marche déjà, gratuitement, vers l'absorption ; un ordre l'en ramènerait, et le trésor payé ne le nourrirait plus)
-  if (C[CO_X] < 0 || !(C[CO_FAIM] >= FAIM_COEUR) || C[CO_CIBLE_X] >= 0 || pas < 1 || P[depart] !== JOUEUR) return;
+// 0 bis. son cœur affamé va, le long du corps, vers le flocon tenu et non vide le plus proche
+function deplacerSonCoeur(vue, sortie, memoire) {
+  const C = vue.coeurs, W = vue.W, P = vue.proprio, depart = C[CO_Y] * W + C[CO_X];
+  // (sa cible n'est pas vide : il y va déjà seul)
+  if (C[CO_X] < 0 || !(C[CO_FAIM] >= FAIM_COEUR) || C[CO_CIBLE_X] >= 0 || P[depart] !== JOUEUR) return;
   // les milieux des flocons tenus : la cellule de son corps la plus proche de chacun, dans son disque
   const buts = new Set(), G = vue.gisements;
   for (let r = 0; r < GI_LIGNES; r++) {
@@ -256,11 +258,16 @@ function deplacerSonCoeur(vue, sortie) {
       if (buts.has(j)) { but = j; break; }
     }
   }
-  if (but < 0) return;
-  const chemin = [];
-  for (let i = but; i !== depart; i = de.get(i)) chemin.push(i);
-  const i = chemin[Math.max(0, chemin.length - pas)];
-  sortie.push({ type: 'deplacerCoeur', coeur: 0, x: i % W, y: (i - (i % W)) / W });
+  // (envoyé au même endroit et parti : il a fait son pas de ce pouls, l'ordre court encore)
+  const parti = but === memoire.coeurVers && depart !== memoire.coeurDe;
+  memoire.coeurDe = depart;
+  if (but < 0 || parti) return;
+  // (décision 191 a, lot T2b-1a) sur le flocon ou à son bord, aucun pas ne le nourrirait mieux : l'écran ne propose plus de l'en rapprocher (propositions.js), il ne l'envoie plus
+  let pas = 0;
+  for (let i = but; i !== depart; i = de.get(i)) pas++;
+  if (pas <= LOIN_DU_FLOCON) return;
+  memoire.coeurVers = but;
+  sortie.push({ type: 'deplacerCoeur', coeur: 0, x: but % W, y: (but - (but % W)) / W });
 }
 // 7. son cœur à merci : traiter, une fois
 function traiter(vue, sortie, memoire) {
@@ -298,7 +305,7 @@ export function politiqueContact(vue, distances, sortie, memoire) {
     return finDecision(memoire.suivi, sortie);
   }
   // 0 (décision 162). son cœur et ses vivres : tout le plan, avec 7
-  if (nourrie) { suivreSonCoeur(vue, distances, sortie, memoire, libres); deplacerSonCoeur(vue, sortie); traiter(vue, sortie, memoire); return finDecision(memoire.suivi, sortie); }
+  if (nourrie) { suivreSonCoeur(vue, distances, sortie, memoire, libres); deplacerSonCoeur(vue, sortie, memoire); traiter(vue, sortie, memoire); return finDecision(memoire.suivi, sortie); }
   // 2. intentionAtteinte : F2 s'il n'est pas tenu
   for (let k = 0; k < Math.max(atteintes, libres) && libres > 0; k++) {
     const g = ligneGisement(vue, F2);

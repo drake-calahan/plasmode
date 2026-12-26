@@ -26,9 +26,9 @@ const BOUCHEE = 100, MOI = fileURLToPath(new URL('../..', import.meta.url));
 /** Les modules du dépôt `base` que la sonde lit. */
 async function modules(base) {
   const u = p => import(pathToFileURL(join(base, p)).href);
-  const [partie, trame, format, lecteur, ressenti, lentilles, camera, suivi, fin, campagne, monde, rivale] = await Promise.all(['src/jeu/partie.js', 'src/logique/trame.js', 'src/logique/trame-format.js', 'src/interface/lecteur-trame.js',
-    'src/interface/ressenti.js', 'src/interface/lentilles.js', 'src/interface/camera.js', 'src/interface/vue-ecran.js', 'src/interface/ecran-j2.js', 'src/interface/textes/campagne.js', 'src/logique/monde.js', 'src/logique/rivales/rivale.js'].map(u));
-  return { base, partie, trame, format, lecteur, ressenti, lentilles, camera, suivi, fin, campagne, regle: { publier: monde.publier, suivreCoupes: rivale.suivreCoupes } };
+  const [partie, trame, format, lecteur, ressenti, lentilles, camera, suivi, fin, campagne, monde, rivale, poussee] = await Promise.all(['src/jeu/partie.js', 'src/logique/trame.js', 'src/logique/trame-format.js', 'src/interface/lecteur-trame.js',
+    'src/interface/ressenti.js', 'src/interface/lentilles.js', 'src/interface/camera.js', 'src/interface/vue-ecran.js', 'src/interface/ecran-j2.js', 'src/interface/textes/campagne.js', 'src/logique/monde.js', 'src/logique/rivales/rivale.js', 'src/logique/poussee.js'].map(u));
+  return { base, partie, trame, format, lecteur, ressenti, lentilles, camera, suivi, fin, campagne, regle: { publier: monde.publier, suivreCoupes: rivale.suivreCoupes, pousser: poussee.pousser } };
 }
 const mediane = l => { const t = [...l].sort((a, b) => a - b); return t.length ? t[t.length >> 1] : null; };
 const centile = (l, q) => { const t = [...l].sort((a, b) => a - b); return t.length ? t[Math.min(t.length - 1, Math.floor(q * t.length))] : null; };

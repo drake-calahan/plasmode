@@ -25,7 +25,7 @@ const MUTATIONS = [
   ['J7', 'la trame suivante ne remet pas le compte à elle', CT, 'ticVu = v.tic; enVol = 0; rendus = 0;', 'ticVu = v.tic;', ordres],
   ['J8', 'une Poussée est offerte sur un jeton déjà parti', CT, 'raison = auCompte(refusPoussee(vue, feuille.numero, seuilPoussee), c);', 'raison = refusPoussee(vue, feuille.numero, seuilPoussee);', ordres],
   ['J9', 'une Lame chez Azur aussi', CT, 'raison = c === null ? RAISONS.invalide : auCompte(refusCoupe(vue, c), c);', 'raison = c === null ? RAISONS.invalide : refusCoupe(vue, c);', ordres],
-  ['L1', 'l\'aperçu refusé laisse la Lame rangée', CT, 'refuserIci(A[AA_CODE], A[AA_RAISON]); rearmer(A[AA_CODE], A[AA_RAISON]);', 'refuserIci(A[AA_CODE], A[AA_RAISON]);', lame],
+  ['L1', 'l\'aperçu refusé laisse la Lame rangée', CT, '+ PP_DETAIL] : 0); rearmer(A[AA_CODE], A[AA_RAISON]);', '+ PP_DETAIL] : 0);', lame],
   ['L2', 'la règle qui refuse laisse la Lame rangée', CT, '        rearmer(a1, raison);\n', '', lame],
   ['L3', 'tout refus d\'une coupe arme la Lame', CT, 'tracee && malPlacee(raison) && feuille', 'tracee && feuille', lame],
   ['L4', 'un [Trancher] refusé l\'arme aussi', CT, 'tracee = false; lancer(segmentCoupe(px, py, n[0], n[1], 0));', 'tracee = true; lancer(segmentCoupe(px, py, n[0], n[1], 0));', lame],
@@ -45,7 +45,7 @@ const MUTATIONS = [
   ['I4', 'une distance qui n\'existe pas s\'écrit (forme d\'avant)', EV, "if (!Number.isFinite(d)) return", "if (d === null) return", attente],
   ['I5', 'un flocon tenu à deux ne dit qu\'Azur', EV, "${tenu ? 'toi et ' : ''}", '', attente],
   ['V1', 'la carte de victoire ne dit pas pourquoi (forme d\'avant)', FI, '(voieContact(choix, azur) ?? CHOIX_AZUR[choix])', 'CHOIX_AZUR[choix]', victoire],
-  ['V2', 'elle dit l\'autre voie', FI, '${azur.siege ? `Azur est restée', '${!azur.siege ? `Azur est restée', victoire],
+  ['V2', 'elle dit l\'autre voie', FI, '${azur.siege || azur.melee ? `Azur est restée', '${!azur.siege || azur.melee ? `Azur est restée', victoire],
   ['V3', 'elle invente une voie que l\'écran n\'a pas vue', FI, ' && azur.serie >= azur.pas && CHOIX_FAIT', ' && CHOIX_FAIT', victoire],
 ];
 

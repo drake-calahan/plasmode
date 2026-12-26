@@ -26,12 +26,16 @@ import { CORPS, AZUR } from './aides/ordres-s2c1.mjs';
 const lire = chemin => JSON.parse(readFileSync(new URL(chemin, import.meta.url), 'utf8'));
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], net = t => (t ?? '').replaceAll('\u00a0', ' ');
 const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
-const TIENT = 'Elle tient ici : ajoute une Poussée', { disposition, modeleHud, texteFantome, CELLULE_PRISE = NaN } = HUD;
+// (refondu à la décision 182 (a) du J3, lot T2b-1a : la Poussée fait son chemin, elle n'aide plus une Morsure ; forme d'avant : « Elle tient ici : ajoute une Poussée »)
+const TIENT = 'Elle tient ici : mords un bras plus fin', { disposition, modeleHud, texteFantome, CELLULE_PRISE = NaN } = HUD;
 
 // ---------------------------------------------------------------- 168 (c)
 
-/** Premier contact, le journal de l'essai D2 (sous `conduite: 1`), au tic `tic` : ton corps touche Azur. */
-function partieAu(tic) { const P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: 1, journal: lire('./donnees/s1-2c2-merci-g1.json').journal }); avancerPartie(P, tic, { auDela: true }); return P; }
+/**
+ * Premier contact, le journal de l'essai D2 (sous `conduite: 1`), au tic `tic` : ton corps touche Azur. (refondu, lot T2b-1a, décision 191 a : ses ordres sont ceux d'un
+ * cœur qui marchait de lui-même vers le sucre, comme ce jour-là ; `coeurFixe` vaut donc 0 ici, selon 186 i. Forme d'avant : le lieu livré, sans cette donnée)
+ */
+function partieAu(tic) { const P = creerPartie({ ...lire('../src/logique/lieux/contact.json'), coeurFixe: 0 }, { graine: 1, journal: lire('./donnees/s1-2c2-merci-g1.json').journal }); avancerPartie(P, tic, { auDela: true }); return P; }
 const lecteur = creerLecteur();
 function trameDuFantome(P, F0) {
   for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer);
@@ -178,7 +182,8 @@ test('169 (b), 186 (a) : la fiche du cœur dit le prix et la durée du moment : 
     assert.equal(dit(3, 30, 6, taille), `Déplacement du cœur 1 : 3 pas · 6 S, tu en as ${T} · 3 s`);
   }
   assert.equal(dit(30, 1790, 0), 'Déplacement du cœur 1 : 30 pas · gratuit · environ 3 min'); assert.equal(dit(11, 660, 0), 'Déplacement du cœur 1 : 11 pas · gratuit · environ 1 min 10');
-  assert.equal(dit(59, 1800, 0), 'Déplacement du cœur 1 : 59 pas · gratuit tant qu\'il a faim · plus de 3 min'); assert.equal(dit(9, 540, 0), 'Déplacement du cœur 1 : 9 pas · gratuit · 54 s');
+  // (refondu à la décision 197 a : gratuit jusqu'au bout ; forme d'avant : « gratuit tant qu'il a faim · plus de 3 min »)
+  assert.equal(dit(59, 1800, 0), 'Déplacement du cœur 1 : 59 pas · gratuit · plus de 3 min'); assert.equal(dit(9, 540, 0), 'Déplacement du cœur 1 : 9 pas · gratuit · 54 s');
   assert.equal(dit(27, 1620, 0, TAILLES[1], 26), 'Déplacement du cœur 1 : 27 pas · gratuit · environ 2 min 40', 'les pas restants d\'un pouls (J3-88) sont dits par la durée');
   assert.equal(dit(12, 120, 24), `Déplacement du cœur 1 : 12 pas · 24 S, tu en as ${T} · 12 s`); for (const t of [dit(27, 1620, 0), dit(3, 30, 6)]) conforme(t);
 });

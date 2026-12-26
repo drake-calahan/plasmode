@@ -37,7 +37,7 @@ export function attendues(evenements, premier = 0) {
   const poser = (ids, tic) => { for (const id of ids) if (a[id] === undefined) a[id] = tic; };
   if (premier !== null) poser(['dedale.debut'], premier);
   for (const e of evenements) {
-    if (e.type === 'coeurDeplace' && e.cause === 'faim') poser(['dedale.faim'], e.tic);
+    if (e.type === 'coeurAffame' && e.org === 1) poser(['dedale.faim'], e.tic);   // (décision 191 a ; avant : coeurDeplace, cause faim)
     else if (e.type === 'coeurDeplace' && e.cause === 'commande') poser(['dedale.marche'], e.tic);
     else if (e.type === 'gisementAtteint' && e.org === 1 && CULS_DE_SAC_DEDALE.includes(e.numero)) poser(['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil'], e.tic);
     else if (e.type === 'retracte' && e.org === 1) poser(['dedale.rendu.aparte', 'dedale.rendu.conseil'], e.tic);

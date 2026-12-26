@@ -245,7 +245,7 @@ test('J3-89 (Le dédale, décision 118 f) : à chaque ancrage d\'I5-dédale de l
   const { jouerAvecCarnet } = await import('../tools/sondes/carnet-dedale-i5.mjs');
   const { jouerScripte } = await import('../tools/automates/scriptes.mjs');
   const { decide } = await import('../src/interface/automates/scripte.js');
-  const { grandeurs, comparer } = await import('../tools/grandeurs.mjs');
+  const { grandeurs, comparer, tenus } = await import('../tools/grandeurs.mjs');
   const dedale = (await import('../tools/arene-acte2.mjs')).lireLieuActe2('dedale');
   const notions = [...dedale.notions, ...dedale.aides];
   const ancrages = jouerAvecCarnet(1).ancrages;
@@ -261,11 +261,15 @@ test('J3-89 (Le dédale, décision 118 f) : à chaque ancrage d\'I5-dédale de l
     if (!tics.has(lue.tic) || compares.has(lue.tic)) return;
     const monde = PARTIE.mondeDe(P), o = observer(lue, ecranDe({ notions, lentille: LENTILLE_TRACES, feuille: { genre: 'bilan' } }));
     const ecarts = [...comparer(o, grandeurs(monde), monde), ...comparerActe2(o.acte2, grandeursActe2(monde, { nutriment: 0, traces: true }))];
-    compares.set(lue.tic, ecarts);
+    // (refondu, lot T2b-1a, décision 191 a : la partie a changé, et son premier site mûr, tic 2 519, tombe entre la huitième cellule posée sur le flocon 8
+    // et le pouls qui la compte. La règle juge « tenu » une fois par pouls (lieux/regle.js, tic ≡ 0) : c'est à ce compte-là que l'écran se compare)
+    compares.set(lue.tic, ecarts.filter(e => { const n = /^flocons\[(\d+)\]\.tenu$/.exec(e.champ); return n === null || e.ecran !== (auPouls[Number(n[1]) + 1] === 1); }));
   };
+  let auPouls = [];
   const suivre = (p, ev) => {
     P = p;
     const e = PARTIE.etatPartie(p);
+    if (e.tic % 60 === 1) auPouls = Array.from(tenus(PARTIE.mondeDe(p)).tenu);
     if (decide(e.tic) || e.pioche) return;   // la trame de ce tic est celle du Scripté (envelopper)
     const t = PARTIE.prendreTrame(p);
     if (t === null) return;

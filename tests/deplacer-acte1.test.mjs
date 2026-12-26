@@ -90,17 +90,20 @@ test('158 e (5) : à l\'écran, la feuille du cœur porte [Déplacer le cœur] l
   for (const nom of FERMES) { const d = lireLieu(nom); assert.deepEqual(boutons([...d.notions, ...(d.aides ?? [])]), [], nom); }
 });
 
-test('164 g (6) : à Premier contact, un cœur affamé sans trésor va où on lui dit, gratuitement, un pas tous les 60 tics (la marche de faim) ; à La lampe, où le cœur reste en place, le même ordre attend 2 S', () => {
+// (décision 191 a : l'essai disait qu'à La lampe, où le cœur reste en place, le même ordre attendait 2 S ; « pas gratuits s'il a faim » vaut maintenant partout.
+// Ce qui attend 2 S est le cœur qui n'a pas faim, dans les deux lieux)
+test('164 g (6) et 191 (a) : un cœur affamé sans trésor va où on lui dit, gratuitement, un pas tous les 60 tics, à Premier contact comme à La lampe ; sans faim, le même ordre attend 2 S', () => {
   const vus = {};
-  for (const nom of OUVERTS) {
+  for (const nom of OUVERTS) for (const faim of [true, false]) {
     const P = creerPartie(lireLieu(nom), { graine: 1 }), M = mondeDe(P), org = M.organismes[1], H = org.etat.coeurs[0], g = lireLieu(nom).gisements[1];
     soumettreJoueur(P, { type: 'appeler', x: g.x, y: g.y, typeAppel: 'etendue' }); avancerPartie(P, 605);
     let cible = -1; for (let a = 0; a < org.n; a++) if (distanceDansCorps(M, org, H.cellule, org.liste[a]) === 2) cible = org.liste[a];
     assert.ok(cible >= 0, nom); evenements(P);
-    org.P.faimCoeur = 1e9; org.P.prelevement[0] = 0; H.faim = 3; H.tresor[0] = 0;
+    org.P.faimCoeur = faim ? 1e9 : -1e9; org.P.prelevement[0] = 0; H.faim = faim ? 3 : 0; H.tresor[0] = 0;
     soumettreJoueur(P, { type: 'deplacerCoeur', coeur: 0, x: cible % M.L, y: Math.floor(cible / M.L) });
     const pas = []; for (let t = 0; t < 130; t++) { avancerPartie(P, 1); for (const e of evenements(P)) if (e.type === 'coeurDeplace' && e.org === 1) pas.push([e.tic, e.cause]); }
-    vus[nom] = { pas, arrive: H.cellule === cible, tresor: H.tresor[0] };
+    vus[`${nom}, ${faim ? 'affamé' : 'sans faim'}`] = { pas, arrive: H.cellule === cible, tresor: H.tresor[0] };
   }
-  assert.deepEqual(vus, { contact: { pas: [[659, 'commande'], [719, 'commande']], arrive: true, tresor: 0 }, lampe: { pas: [], arrive: false, tresor: 0 } });
+  const va = { pas: [[659, 'commande'], [719, 'commande']], arrive: true, tresor: 0 }, attend = { pas: [], arrive: false, tresor: 0 };
+  assert.deepEqual(vus, { 'contact, affamé': va, 'contact, sans faim': attend, 'lampe, affamé': va, 'lampe, sans faim': attend });
 });

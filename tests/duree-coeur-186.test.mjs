@@ -33,10 +33,11 @@ test('186 (a) : l\'aperçu dit les pas, le prix, ce que tu as et la durée : « 
   assert.equal(dit(8, 6, 0.7, 440), 'Déplacement : 8 pas · 6 S, tu en as 1 · 44 s', 'le Trésor s\'arrondit comme sur la fiche');
   // la durée n'est pas encore sue : ni un nombre faux, ni un prix promis
   assert.equal(dit(31, 62, 15, 0), 'Déplacement : 31 pas · 62 S au plus, tu en as 15 · durée en calcul');
-  assert.equal(dit(27, 0, 0, 0), 'Déplacement : 27 pas · gratuit tant qu\'il a faim · durée en calcul');
+  // (refondu à la décision 197 a : l'ordre donné à un cœur affamé est gratuit jusqu'au bout ; forme d'avant : « gratuit tant qu'il a faim », ici et au-delà de trois minutes)
+  assert.equal(dit(27, 0, 0, 0), 'Déplacement : 27 pas · gratuit · durée en calcul');
   // au-delà de trois minutes, et celui qui n'arrive pas
   assert.equal(dit(31, 62, 0, FANTOME.marche), 'Déplacement : 31 pas · 62 S au plus, tu en as 0 · plus de 3 min');
-  assert.equal(dit(27, 0, 0, FANTOME.marche), 'Déplacement : 27 pas · gratuit tant qu\'il a faim · plus de 3 min');
+  assert.equal(dit(27, 0, 0, FANTOME.marche), 'Déplacement : 27 pas · gratuit · plus de 3 min');
   assert.equal(dit(31, 62, 15, -1), 'Déplacement : 31 pas · il n\'arrivera pas : ce bras se retire avant');
   for (const t of [dit(31, 62, 15, 800), dit(27, 0, 0, 0), dit(31, 62, 0, 1800), dit(31, 62, 15, -1)]) conforme(t);
   // (vu à 390 × 844) la durée ne se coupe pas en deux : « environ 1 » en fin de ligne, « min 30 » dessous
@@ -90,7 +91,7 @@ function annonce(P, c) {
 function vecu(P, c) {
   const m = mondeDe(P), org = m.organismes[1], H = org.etat.coeurs[0], t = c.y * m.L + c.x, e = m.etapes.find(x => x.nom === 'coeurs'), f = e.fonction; let S = 0, n = 0;
   e.fonction = w => { const p = org.etat.cumul.pertes[0], q = H.cellule; f(w); if (H.cellule !== q) S += Math.min(2, org.etat.cumul.pertes[0] - p); };
-  soumettreJoueur(P, c); do { avancerPartie(P, 1); n++; } while (H.cellule !== t && H.deplacement.actif === 1 && n < 3000);
+  soumettreJoueur(P, c); do { avancerPartie(P, 1); n++; } while (H.cellule !== t && H.deplacement.actif !== 0 && n < 3000);
   return [n, S, H.cellule === t];
 }
 
@@ -103,9 +104,18 @@ test('186 (a) : la durée et le prix annoncés sont ceux que la partie donne, le
   assert.ok(vus[1] > vus[0], `à court, il attend son sucre : ${vus}`);
 });
 
-test('186 (a) : à Premier contact, un cœur affamé puis nourri paie une partie de ses pas ; à court, la durée est à 20 % près', () => {
-  // tic 1 200 : il a faim (son pas serait gratuit) et 1,2 S ; tic 1 470 : 10,5 S pour 24
-  for (const [tic, d] of [[1200, 8], [1470, 12]]) {
+// (refondu à la décision 197 a : l'ordre donné à un cœur affamé est gratuit jusqu'au bout. Forme d'avant : « un cœur affamé puis nourri paie une partie de ses pas », aux tics 1 200 et 900,
+// 0 S < prix < 2 S le pas ; c'est maintenant le cas de l'ordre donné sans faim, que la faim rattrape : tics 2 100 et 1 950)
+test('197 (a), 186 (a) : à Premier contact, l\'ordre donné à un cœur affamé puis nourri en route est annoncé gratuit et l\'est jusqu\'à l\'arrivée ; à court, la durée est à 20 % près', () => {
+  for (const [tic, d] of [[1200, 8], [900, 12]]) {
+    const c = ordre(contact(tic)(), d), a = annonce(contact(tic)(), c), [n, S, la] = vecu(contact(tic)(), c);
+    assert.deepEqual([la, S, a[F.AA_COUT]], [true, 0, 0], `tic ${tic}`); assert.ok(Math.abs(a[F.AA_Y] - n) <= 0.2 * n, `tic ${tic} : ${a[F.AA_Y]} tics annoncés, ${n} vécus`);
+    assert.ok(n < 60 * d, `nourri en route, il ne marche plus au pas de la faim : ${n} tics pour ${d} pas`);
+  }
+});
+
+test('186 (a) : à Premier contact, un cœur sans faim que la faim rattrape en route paie une partie de ses pas ; la durée est à 20 % près', () => {
+  for (const [tic, d] of [[2100, 12], [1950, 12]]) {
     const c = ordre(contact(tic)(), d), a = annonce(contact(tic)(), c), [n, S, la] = vecu(contact(tic)(), c);
     assert.equal(la, true); assert.ok(Math.abs(a[F.AA_Y] - n) <= 0.2 * n, `tic ${tic} : ${a[F.AA_Y]} tics annoncés, ${n} vécus`);
     assert.ok(S > 0 && S < 2 * d, `une partie des pas : ${S} S pour ${d} pas`); assert.ok(Math.abs(a[F.AA_COUT] / 1000 - S) <= 4, `tic ${tic} : ${a[F.AA_COUT]} contre ${S} S`);
@@ -114,7 +124,8 @@ test('186 (a) : à Premier contact, un cœur affamé puis nourri paie une partie
 });
 
 test('186 (a) : un déplacement que son bras quitte avant l\'arrivée se dit ; un cœur qui n\'a rien pour payer dure « plus de 3 min », et l\'aperçu s\'arrête là', () => {
-  const c = ordre(contact(900)(), 12), a = annonce(contact(900)(), c), [, , la] = vecu(contact(900)(), c);
+  // (décision 191 a : le cœur ne marche plus de lui-même ; le bras qui se retire est celui du tic 1 470, l'essai le prenait au tic 900)
+  const c = ordre(contact(1470)(), 12), a = annonce(contact(1470)(), c), [, , la] = vecu(contact(1470)(), c);
   assert.deepEqual([la, a[F.AA_Y]], [false, -1]);
   // le même couloir, sans revenu pour ce cœur : son plafond à zéro S par pouls
   const sec = () => { const P = couloir(1)(); mondeDe(P).organismes[1].P.prelevement[0] = 0; mondeDe(P).organismes[1].P.faimCoeur = -1e9; return P; };

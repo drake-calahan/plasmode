@@ -8,9 +8,9 @@ import { GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, PROPRIO_MUR
 import { coeurAzur } from './vue-ecran.js';
 
 // tableaux de travail, refaits quand la maille change de taille
-let nTravail = -1, sol = null, vues = null, file = null;
+let nTravail = -1, sol = null, vues = null, file = null, pere = null, arrive = -1;   // (194 e) d'où l'on est venu à chaque cellule, et la dernière quittée
 function preparer(N) {
-  if (N !== nTravail) { sol = new Uint8Array(N); vues = new Uint8Array(N); file = new Int32Array(N); nTravail = N; }
+  if (N !== nTravail) { sol = new Uint8Array(N); vues = new Uint8Array(N); file = new Int32Array(N); pere = new Int32Array(N); nTravail = N; }
 }
 
 function poserSols(vue) {
@@ -34,6 +34,7 @@ function parcourir(vue, coeur, ote, prudent, premier) {
   file[n++] = coeur; vues[coeur] = 1;
   for (let k = 0; k < n; k++) {
     const i = file[k], x = i % W, y = (i - x) / W;
+    arrive = i;
     if (premier && sol[i] === 1) return -1;
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
       const a = x + u, b = y + v, j = b * W + a;
@@ -42,6 +43,7 @@ function parcourir(vue, coeur, ote, prudent, premier) {
       if (prudent && vue.revele[j] === 0 && P[j] !== PROPRIO_MUR) return -1;
       if (P[j] !== org || ote(j)) continue;
       vues[j] = 1; file[n++] = j;
+      pere[j] = i;
     }
   }
   return n;
@@ -51,6 +53,17 @@ function parcourir(vue, coeur, ote, prudent, premier) {
 export function coeurMange(vue, coeur, ote, prudent) {
   return parcourir(vue, coeur, ote, prudent, true) < 0;
 }
+
+/**
+ * (Décision 194 e) Le plus court chemin, cellule par cellule, de ce qui nourrit ce cœur jusqu'à lui, une voisine dans l'ombre comptant pour un flocon ; vide s'il ne mange
+ * rien. Un trait de la Lame qui l'affame passe forcément par là (fin-azur.js).
+ */
+export function cheminDuRepas(vue, coeur) {
+  const l = []; if (!coeurMange(vue, coeur, RIEN, true)) return l;
+  for (let i = arrive; ; i = pere[i]) { l.push(i); if (i === coeur) return l; }
+}
+/** (Décision 194 e) Une cellule cachée touche-t-elle le corps de ce cœur ? */
+export const corpsDansLOmbre = (vue, coeur) => parcourir(vue, coeur, RIEN, true, false) < 0;
 
 /** Combien de flocons vus et non vides sous son corps, sans les cellules que `ote(i)` retire ? (décision 171, coupe-affame.js) */
 export function floconsMange(vue, coeur, ote) {

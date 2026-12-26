@@ -102,7 +102,7 @@ import {
   JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RELIER, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
   GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
-  OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON,
+  OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON, PP_APERCU, PP_LARGEUR, PP_DETAIL,
 } from './lecteur-trame.js';
 
 /** Le rayon du cadre de la loupe de sélection, en pixels, et son grossissement. */
@@ -121,6 +121,8 @@ export const DOUBLE_TOUCHER = 400, JEU_DOUBLE = 12;
 export const HAUTEUR_FEUILLE = 200;
 /** (J2, § 5.7) En portrait, la loupe grossit × 3 (8 px par cellule au palier × 1) et la feuille du bas tient 344 px. */
 export const LOUPE_FACTEUR_PORTRAIT = 3, HAUTEUR_FEUILLE_PORTRAIT = 344;
+// la bande de l'aperçu au paysage, trois lignes et ses jeux (zoneFantome de hud.js), en px
+const HAUTEUR_BANDE = 80;
 /** Le grossissement de la loupe de sélection pour cette caméra : × 3 au J2 en portrait, × 2 sinon. */
 export const facteurLoupe = (camera, j2) => (j2 && estPortrait(camera) ? LOUPE_FACTEUR_PORTRAIT : LOUPE_FACTEUR);
 /** La vitesse de la vue aux flèches, ZQSD ou WASD, en pixels par seconde. */
@@ -208,6 +210,7 @@ export function creerControle({
   // (contre-s1-2c1.md, D2) la question recouverte par ce qui s'est ouvert sur elle, ou par le glisser en cours : elle revient (rendreQuestion)
   let questionGardee = null;
   let vitesse = 1, memoire = 1, lents = 0, lentille = 0;
+  let arretDeLaPage = false;   // (décision 194 f) la page a arrêté le temps elle-même, à la merci ; le joueur n'y a pas touché depuis
   let nutriment = 0;                         // (J3, § 2.1) le nutriment de l'addition du bandeau à K ≥ 2 : S au départ
   let consomme = false;                      // le glisser en cours ne donnera rien (la pioche est ouverte)
   let pincement = false, pinceX = NaN, pinceY = NaN, cumulMolette = 0;
@@ -373,7 +376,7 @@ export function creerControle({
     if (croix !== null) { croix = { x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }; parCroix = true; }   // (161 e) Tab y mène la croix
   }
   // (décision 155 d) le refus que la commande aurait, dit tout de suite, sans rien soumettre ni lancer
-  function refuserIci(commande, raison) { refus = { commande, raison, tic: vue.tic }; message = null; causeDite = false; version++; return false; }
+  function refuserIci(commande, raison, detail = 0) { refus = { commande, raison, detail, tic: vue.tic }; message = null; causeDite = false; version++; return false; }
   // (163 e ; 160 a, contre-s1-2c1.md m1) les Appels que la trame ne montre pas encore en épingle : avec eux, un Appel posé n'est plus seul
   const autresAppels = () => appelsEnRoute(vue, attendus) + appelsDus.length;
   function mettreDabord(numero) {
@@ -624,7 +627,10 @@ export function creerControle({
   // (J2) le fantôme en attente est annulé : la commande n'est pas soumise ; sa feuille se ferme avec lui
   function annuler() { fantome = null; feuille = null; annulerFantome(); }
   // (J2) le premier toucher d'un acte à fantôme : la pause, la commande en attente de [Confirmer] ; `ici` : l'Appel de son [Appel ici] (172 b, 1)
-  function lancer(commande, ici = null) { oublierRefus(); fantome = commande; appelOffert = ici === null ? null : { acte: commande, cible: ici }; lancerFantome(commande); }
+  function lancer(commande, ici = null) { oublierRefus(); fantome = commande; appelOffert = ici === null ? null : { acte: commande, cible: ici }; lancerFantome(commande);
+    // (182 c) au paysage, la bande de l'aperçu se pose sur la feuille : la vue monte d'autant, sinon elle couvre l'épingle et le bout du chemin
+    if (commande.type === 'pousser' && feuille !== null && !estPortrait(camera)) garderAuDessus(camera, feuille.x + 0.5, feuille.y + 0.5, hFeuille() + HAUTEUR_BANDE);
+  }
   const offertIci = () => (fantome !== null && appelOffert !== null && appelOffert.acte === fantome ? appelOffert.cible : null);
 
   function ouvrirFeuille(c, puces) {
@@ -1214,11 +1220,13 @@ export function creerControle({
   function palier(pas, x, y) { changerPalier(camera, pas, x, y); loupe = null; }
 
   function basculerPause() {
+    arretDeLaPage = false;
     if (vitesse > 0) { memoire = vitesse; vitesse = 0; } else vitesse = memoire;
     regler(vitesse);
   }
-  function choisirVitesse(v) { vitesse = v; memoire = v; regler(v); }
+  function choisirVitesse(v) { arretDeLaPage = false; vitesse = v; memoire = v; regler(v); }
   function vitesseSuivante() {
+    arretDeLaPage = false;
     if (vitesse === 0) vitesse = memoire;
     else vitesse = VITESSES[(VITESSES.indexOf(vitesse) + 1) % VITESSES.length];
     memoire = vitesse;
@@ -1567,7 +1575,7 @@ export function creerControle({
       // (S1, § 2.15 et § 3.2 ; 151 g, 153 d) toute raison d'un refus du joueur est annoncée : celles qui ne portent pas
       // l'organisme, quand elles répondent à une commande que ce contrôle vient de soumettre (FENETRE_REFUS tics)
       if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {
-        refus = { commande: a1, raison, tic: v.tic, ...causeRelier(a1, raison, a3) }; message = null;
+        refus = { commande: a1, raison, detail: raison === RAISONS.plaieFraiche || raison === RAISONS.rivaleDevant ? a3 : 0, tic: v.tic, ...causeRelier(a1, raison, a3) }; message = null;
         if (a1 === COMMANDES.regler) reglages = null;
         rearmer(a1, raison);
         continue;
@@ -1587,7 +1595,8 @@ export function creerControle({
     const A = v.apercuActe;
     if (fantome === null || A === undefined || A[AA_RAISON] === 0 || A[AA_CODE] !== COMMANDES[fantome.type] || !APERCUS_ACTE_I.has(fantome.type) || (fantome.type === 'traiter' && fantome.acte !== 'devorer' && fantome.acte !== 'epargner')) return;
     fantome = null; annulerFantome();
-    refuserIci(A[AA_CODE], A[AA_RAISON]); rearmer(A[AA_CODE], A[AA_RAISON]);
+    // (182 b) une Poussée dont le chemin est bouché : le champ 56 porte le détail de sa raison
+    refuserIci(A[AA_CODE], A[AA_RAISON], A[AA_CODE] === COMMANDES.pousser ? v.cheminsPoussee[PP_APERCU * PP_LARGEUR + PP_DETAIL] : 0); rearmer(A[AA_CODE], A[AA_RAISON]);
   }
   function trameJ2(v) {
     verrousDuTic(v);
@@ -1630,7 +1639,7 @@ export function creerControle({
       // (lot V1, décision 148 b) la feuille ouverte d'elle-même ne recouvre pas le corps de la rivale à merci : la caméra
       // garde sa cellule révélée la plus basse au-dessus de la feuille, comme une feuille ouverte sur une cellule
       garderRivaleAuDessus(v, feuille.org);
-      if (vitesse > 0) basculerPause();
+      if (vitesse > 0) { basculerPause(); arretDeLaPage = true; }
       return;
     }
   }
@@ -1952,6 +1961,9 @@ export function creerControle({
         if (refusPrevuEchange(c)) return false;
         fantome = null; feuille = null;
         soumettre(c); confirmerFantome(c);
+        // (décision 194 f) Dévorer ou Épargner choisi, la page relance le temps qu'elle avait arrêté pour ce choix : rien d'autre n'attend le joueur, et la
+        // plaque lui demandait encore de choisir. Forme d'avant : le temps restait arrêté, jusqu'à ▶
+        if (c.type === 'traiter' && arretDeLaPage && vitesse === 0) basculerPause();
         return true;
       }
       // (lot I4, § 3.1 et § 3.2) la feuille de la rivale à l'acte II : [Troc] ouvre la feuille de Troc à l'étape 1

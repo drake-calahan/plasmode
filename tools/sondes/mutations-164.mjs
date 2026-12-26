@@ -53,7 +53,7 @@ const MUTATIONS = [
   ['C9', 'ses vivres ne se notent pas à chaque tic', RE, '  suivreCoupes(monde);   // (décision 164 c', '  if (monde.tic % 60 === 0) suivreCoupes(monde);   // (décision 164 c', faim],
   ['D1', '« Pourquoi » vide', A1, 'pourquoi: [...paradeAnnonce(genre, libres, faim)],', 'pourquoi: [],', mots],
   ['D2', 'la parade sans regarder les Appels libres', PA, 'p[libres > 0 || p.length === 1 ? 0 : 1]', 'p[0]', mots],
-  ['D3', '« affamé » toujours', A2, "g.faim === 0 ? '' : ' affamé'", "' affamé'", mots],
+  ['D3', '« affamé » toujours', A2, "g.faim === 0 ? 'Peu de sucre arrive à ton cœur' : 'Ton cœur a faim'", "'Ton cœur a faim'", mots],
   ['D4', 'le combat s\'écrit sur l\'annonce', RS, ' || coupeUne(o, ANNONCES)) return false;', ') return false;', mots],
   ['D5', 'l\'annonce cherchée ailleurs qu\'où elle est tracée', 'src/interface/annonces.js', 'o.y = p.y - HAUT_ANNONCE;', 'o.y = p.y + 3 * HAUT_ANNONCE;', mots],
   ['D6', 'elle vient manger, la feuille ne le dit pas', HU, 'faim: vientMangerLa(vue, l, souche)', 'faim: false', mots],

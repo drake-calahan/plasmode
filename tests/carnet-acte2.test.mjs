@@ -146,7 +146,11 @@ test('I5-dédale (4) : les lignes du Dédale — un identifiant et un ancrage pa
   assert.deepEqual(carnet([atteint(1)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil']);
   assert.deepEqual(carnet([atteint(3)]), [], 'G3, sur le chemin, n\'est pas un cul-de-sac');
   assert.deepEqual(carnet([atteint(2), atteint(1)]), ['dedale.culDeSac.aparte', 'dedale.culDeSac.conseil'], 'une fois');
-  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), ['dedale.faim']);
+  // (refondu, lot T2b-1a, décision 191 a : le cœur n'y marche plus seul, la ligne vient à sa troisième faim de suite. Forme d'avant : la ligne à son premier pas
+  // de faim, « assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), ['dedale.faim']); »)
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurAffame, a1: 0, a2: -1, a3: 1 }]), ['dedale.faim']);
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurAffame, a1: 0, a2: 500, a3: 2 }]), [], 'le cœur d\'une rivale');
+  assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.faim }]), []);
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.commande }]), ['dedale.marche']);
   assert.deepEqual(carnet([{ type: EVENEMENTS.coeurDeplace, a1: 0, a2: 500, a3: CAUSES_DEPLACEMENT.morceau }]), []);
   // (reprise D1) le premier site mûr du joueur (siteMur : a1 le site, a2 les cartes, a3 l'organisme), une fois.
@@ -216,22 +220,25 @@ test('I5-dédale (5) : J3-98 — Scripté complet, graines 1 et 2, et autoCoupe,
     assert.ok(r.sorties.includes('dedale.debut') && r.sorties.includes(options.autoCoupe ? 'dedale.perdu' : 'dedale.marche'));
     assert.equal(r.page13, r.ancrages['dedale.culDeSac.aparte'] ?? null, `graine ${graine} : la page du jour 13 et la ligne du cul-de-sac`);
   }
-  const g1 = verifierPartie(1, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.gagne'], avant);
+  // (refondu à la décision 197 a : un relevé de partie, non un seuil. L'ordre donné au cœur affamé est gratuit jusqu'au bout ; le sucre qu'il ne
+  // paie plus en route nourrit le corps, les deux parties complètes changent et gagnent encore. Formes d'avant : graine 1, sans les deux lignes du
+  // cul-de-sac ; graine 2, avec 'dedale.rendu.aparte' et 'dedale.rendu.conseil')
+  const g1 = verifierPartie(1, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.gagne'], avant);
   assert.equal(g1.issue.etat, 'gagne');
-  const g2 = verifierPartie(2, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil',
-    'dedale.rendu.aparte', 'dedale.rendu.conseil', 'dedale.gagne'], avant);
+  const g2 = verifierPartie(2, {}, ['dedale.debut', 'dedale.faim', 'dedale.marche', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.gagne'], avant);
   assert.equal(g2.issue.etat, 'gagne');
   const coupe = verifierPartie(1, { autoCoupe: true }, ['dedale.debut', 'dedale.faim', 'dedale.siteMur', 'dedale.culDeSac.aparte', 'dedale.culDeSac.conseil', 'dedale.perdu'], avant);
   assert.equal(coupe.issue.etat, 'perdu');
   // (reprise D1) le premier siteMur du joueur, aux tics relevés par la contre-épreuve (graine 1 complet 2 459, graine 2
   // complet 3 779) et à 2 579 en autoCoupe
-  assert.deepEqual([g1, g2, coupe].map(r => r.ancrages['dedale.siteMur']), [2459, 3779, 2579]);
+  // (197 a : la graine 2 aussi, avant 3 779)
+  assert.deepEqual([g1, g2, coupe].map(r => r.ancrages['dedale.siteMur']), [2459, 3899, 2579]);
   // (reprise D2) la page du jour 13, ouverte par le carnet (page()) au tic du premier cul-de-sac : graine 2 complet, b2 au
   // tic 4 639 (463,9 s) ; graine 1 complet, jamais ; graine 1 autoCoupe, b1 au tic 4 039
   // (refondu à la tâche S1-2a3, décision 164 g : un relevé de partie, non un seuil. Le cœur affamé suit maintenant l'ordre sans payer, un pas par
   // pouls ; la partie de la graine 2 change et son corps atteint b2 plus tôt. Le tic se lit sur l'événement brut, ligne suivante. Forme d'avant :
-  // « [null, 5159, 4039] »)
-  assert.deepEqual([g1, g2, coupe].map(r => r.page13), [null, 4639, 4039]);
+  // « [null, 5159, 4039] ». Refondu à la décision 197 a, pour la même raison ; forme d'avant : « [null, 4639, 4039] »)
+  assert.deepEqual([g1, g2, coupe].map(r => r.page13), [4009, 5239, 4039]);
   assert.equal(g2.page13, g2.ancrages['dedale.culDeSac.aparte']);
   // (6) la carte de fin de cette partie dit la mort du cœur de départ (108 i)
   assert.equal(coupe.issue.cause, 'plusDeCoeur');

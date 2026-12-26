@@ -169,14 +169,15 @@ test('B2 : la feuille du bas — Vu / Pourquoi / Décision pour l\'épingle, le 
   assert.deepEqual(feuilleDe(v, { genre: 'structure', numero: 7, rang: 0, leve: false, puces: [] }).pourquoi, ['Aucun débit n’entre dans sa puce.']);
   // une structure qui a disparu : pas de feuille
   assert.equal(feuilleDe(v, { genre: 'structure', numero: 99, rang: 0, leve: false, puces: [] }), null);
-  // le bilan : les quatre termes et leurs lignes au dixième de S, l'écart et l'arrondi
+  // le bilan : les quatre termes et leurs lignes au dixième de S
+  // refondu à la décision 198 (b) (cahier du J3, § 0.80 : la ligne d'outil quitte la feuille) ; forme d'avant : « pourquoi: ['écart 0,0 S', 'arrondi 1,0 S'] »
   v = vueDe({ bilan: { S: { ...BILAN.S, arrondi: 1, ecart: 0 } }, lignes: { S: [70.32, 4.08, -57.2, -2.91, -6, -3.5, 0, -2.5] } });
   assert.deepEqual(feuilleDe(v, { genre: 'bilan', leve: false, puces: [] }), {
     genre: 'bilan', decision: null,
     vu: ['Revenu + 74 S', '· extraction des gisements 70,3 S', '· détritus repris 4,1 S', 'Entretien − 60 S', '· entretien du tissu et des veines −57,2 S',
       '· pompe −2,9 S', 'Pertes − 12 S', '· part non recyclée −6,0 S', '· autodigestion et famine −3,5 S', '· trop-plein au-delà du Lobe gras 0,0 S',
       '· vers le sol −2,5 S', 'Échanges ± 0 S', 'Surplus + 2 S'],
-    pourquoi: ['écart 0,0 S', 'arrondi 1,0 S'] });
+    pourquoi: [] });
   assert.equal(feuilleDe(v, null), null);
 });
 

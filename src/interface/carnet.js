@@ -595,7 +595,7 @@ const citerneOfferte = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).i
  * Les ancrages des lignes de l'acte II (LIGNES_ACTE_II d'acte2.js), de la forme d'ANCRAGES_ACTE_I. Le dédale (§ 4.4 :
  * « premier déplacement du cœur » ; les autres sont des **Choix** d'I5-dédale, mesurés sur les parties du Scripté) :
  *   debut         la première trame du lieu
- *   faim          le premier pas de faim d'un cœur (coeurDeplace, cause faim)
+ *   faim          la troisième faim de suite d'un cœur du joueur (coeurAffame ; décision 191 a : avant, son premier pas de faim, coeurDeplace)
  *   marche        le premier déplacement commandé (coeurDeplace, cause commande)
  *   culDeSac      le premier gisement b1 ou b2 atteint par le joueur (115 c)
  *   rendu         la première rétractation du joueur (retracte, a1 l'organisme)
@@ -605,7 +605,7 @@ const citerneOfferte = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).i
  */
 export const ANCRAGES_ACTE_II = Object.freeze({
   'dedale.debut': Object.freeze({ debut: true }),
-  'dedale.faim': evenement(E.coeurDeplace, (a1, a2, a3) => a3 === CAUSES_DEPLACEMENT.faim),
+  'dedale.faim': evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR),
   'dedale.marche': evenement(E.coeurDeplace, (a1, a2, a3) => a3 === CAUSES_DEPLACEMENT.commande),
   'dedale.culDeSac.aparte': evenement(E.gisementAtteint, culDeSac),
   'dedale.culDeSac.conseil': evenement(E.gisementAtteint, culDeSac),
@@ -652,16 +652,18 @@ export function creerCarnetActe2({ lieu, grandeurs = grandeursTrame } = {}) {
  * événement (une rupture, une épingle usée, le relais du cœur) : `annoncer({ cle, texte }, temps)` prend la ligne tout de
  * suite, DUREE_LIGNE secondes, puis l'annonce suivante, puis la ligne d'avant reprend. Le temps que voit le carnet d'en
  * dessous s'arrête pendant une annonce : aucune de ses lignes ne perd ses secondes. (Un aparté : aucun conseil n'en meurt.)
+ * (Décision 199 a, 3) Une annonce qui porte `tient()` ne se montre, et ne reste, que tant qu'il dit vrai : la file la gardait jusqu'à deux pouls, et elle parlait d'un gain d'avant.
  */
 export function avecAnnonces(c) {
   const file = [];
+  const TOUJOURS = () => true;
   let courante = null, avance = 0;   // avance : les secondes prises par les annonces, ôtées au temps du carnet
   // le temps du carnet d'en dessous à l'instant t (figé au début de l'annonce affichée)
   const dessous = t => (courante === null ? t : Math.min(t, courante.debut)) - avance;
   function avancer(t) {
-    while (courante !== null && t >= courante.fin) {
-      const fin = courante.fin;
-      avance += courante.fin - courante.debut; courante = null;
+    while (courante !== null && (t >= courante.fin || !courante.tient())) {
+      const fin = Math.min(t, courante.fin);
+      avance += fin - courante.debut; courante = null;
       if (file.length > 0) montrer(fin);
     }
     c.avancer(dessous(t));
@@ -669,7 +671,7 @@ export function avecAnnonces(c) {
   }
   function montrer(t) {
     const a = file.shift();
-    courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true };
+    courante = { cle: a.cle, id: a.cle, voix: 'aparte', texte: a.texte, debut: t, fin: t + DUREE_LIGNE, annonce: true, tient: a.tient ?? TOUJOURS };
   }
   return Object.assign(Object.create(c), {
     commencer: t => (typeof c.commencer === 'function' ? c.commencer(dessous(t)) : undefined),

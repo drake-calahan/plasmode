@@ -51,19 +51,22 @@ test('164 (d) : sans annonce écrite, les étiquettes du ressenti se posent où 
 });
 
 const E = F.EVENEMENTS;
-/** La ligne du premier pas seul du cœur, dans une trame où son Trésor et le surplus du pouls sont ceux-là. */
+/** La ligne de la première faim du cœur, dans une trame où son Trésor et le surplus du pouls sont ceux-là. */
 function pasSeul({ tresor, surplus }) {
   const c = creerCarnetActe2({ lieu: 'dedale' });
   const v = vueDe(descriptionEveil({ gisements: [], taches: [], epingles: [], coeurs: [{ x: 40, y: 52, tresor: [tresor, 0, 0], faim: 3 }], tic: 300, corps: CORPS, etrangers: [],
-    bilan: { S: { surplus } }, evenements: [{ type: E.coeurDeplace, a1: 0, a2: 500, a3: F.CAUSES_DEPLACEMENT.faim }] }));
+    bilan: { S: { surplus } }, evenements: [{ type: E.coeurAffame, a1: 0, a2: -1, a3: F.JOUEUR }] }));
   c.trame(v, 1, { notions: [] }); for (let t = 2; t < 60; t++) c.avancer(t);
   return c.historique.find(l => l.id === 'dedale.faim')?.texte ?? null;
 }
-test('164 (d) : « Ton cœur affamé avance seul » ne se dit que d\'un cœur qui a faim', () => {
-  const suite = ' avance seul, d\'un pas par pouls : trop lent pour sortir à temps. Mène-le : [Déplacer le cœur].';
-  assert.equal(pasSeul({ tresor: 0, surplus: -4 }), `Ton cœur affamé${suite}`);
-  for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), `Ton cœur${suite}`, JSON.stringify(o));
-  conforme(`Ton cœur${suite}`);
+// (refondu, lot T2b-1a, décision 191 a : au Dédale non plus il n'avance plus seul. Forme d'avant : « Ton cœur affamé avance seul, d'un pas par pouls : trop lent
+// pour sortir à temps. Mène-le : [Déplacer le cœur]. », sans « affamé » quand il n'avait pas faim ; la règle du mot « a faim » est la même ; puis, décision 197 a, l'ordre
+// est gratuit jusqu'au bout : « …, gratuit tant qu'il a faim. » et « …, gratuit tant qu'il en manque. » deviennent « …, c'est gratuit. »)
+test('164 (d) : « Ton cœur a faim », au Dédale, ne se dit que d\'un cœur qui a faim', () => {
+  const suite = ' Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.', peu = `Peu de sucre arrive à ton cœur.${suite}`;
+  assert.equal(pasSeul({ tresor: 0, surplus: -4 }), `Ton cœur a faim.${suite}`);
+  for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), peu, JSON.stringify(o));
+  conforme(peu);
 });
 
 test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « Pourquoi » n\'est plus vide', () => {
@@ -73,7 +76,8 @@ test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « P
     [G.coupeEtrangere, 60, 0, [PREND, 'Aucun Appel libre pour trancher son bras : laisse-la faire, ton corps se referme seul.']],
     [G.morsure, 60, 1, ['Elle ne mord que là où son corps touche le tien.', 'Pour la parer : tranche le bras qui te touche.']],
     [G.morsure, 60, 0, ['Elle ne mord que là où son corps touche le tien.', 'Pour la parer, il te faut un Appel libre : lève une épingle, puis tranche le bras qui te touche.']],
-    [G.poussee, 60, 1, ['Son corps va pousser plus vite vers cette épingle.', 'Là où vous vous touchez, une Poussée ou une Morsure à toi renforce tes cellules.']],
+    // (refondu, lot T2b-1a, décision 182 a : une Poussée fait son chemin et n'engraisse plus le corps. Forme d'avant : « une Poussée ou une Morsure à toi »)
+    [G.poussee, 60, 1, ['Son corps va pousser plus vite vers cette épingle.', 'Là où vous vous touchez, une Morsure à toi renforce tes cellules.']],
     [G.appelEtendue, -400, 1, ['Son corps pousse vers cette épingle.']],
   ];
   for (const [genre, decompte, libres, lignes] of attendus) {
@@ -91,7 +95,7 @@ test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « P
 
 test('164 (d) : le raid de Carmin dit la sienne ; aucune annonce datée ne laisse « Pourquoi » vide', async () => {
   const { feuilleEpingleRivale } = await import('../src/interface/textes/acte1.js');
-  assert.deepEqual(feuilleEpingleRivale({ souche: 3, genre: G.raid, decompte: 100, libres: 2 }).pourquoi, ['Un second chemin te garde la colonie. Sinon, une Poussée vers le pont, puis une Morsure sur elle.']);
+  assert.deepEqual(feuilleEpingleRivale({ souche: 3, genre: G.raid, decompte: 100, libres: 2 }).pourquoi, ['Elle coupera ce pont. Un second chemin te garde la colonie.']);   // (refondu, lot T2b-1a ; avant : « Un second chemin te garde la colonie. Sinon, une Poussée vers le pont, puis une Morsure sur elle. » : la Poussée s'y refuse, bras déjà là)
   for (const [nom, genre] of Object.entries(G)) for (const libres of [0, 1]) for (const decompte of [-1, 60]) {
     const p = feuilleEpingleRivale({ souche: 2, genre, decompte, libres }).pourquoi;
     assert.ok(p.length > 0 && p.every(l => typeof l === 'string' && l.length > 0), `${nom}, ${libres}, ${decompte} : ${JSON.stringify(p)}`); p.forEach(conforme);

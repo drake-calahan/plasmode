@@ -79,7 +79,7 @@ const MUTATIONS = [
   // A : autour des ordres (172 b 3, 173 a)
   ['A1', 'la place de la croix d\'une bulle partie laisse passer le toucher', HU, 'garde.hidden = false;', '', affichage],
   ['A2', 'l\'étiquette d\'Azur garde sa place à toutes les vues', LE, 'a.place = 0; v[0] = camera.cx;', 'v[0] = camera.cx;', affichage],
-  ['A3', '« meurent » se redit sous « Elle tient ici »', HU, 'morts: tient ? [] : morts, total: tient ? 0 : Math.round', 'morts, total: Math.round', affichage],
+  ['A3', '« meurent » se redit sous « Elle tient ici »', HU, 'morts: tient ? [] : morts, sauves, total: tient ? 0 : Math.round', 'morts, sauves, total: Math.round', affichage],
   ['A4', 'la première Morsure n\'a pas sa bulle', RC, 'type === TYPE_MORSURE ? K.morsure : ', '', affichage],
   ['A5', 'l\'automate lâche son Appel sans lire le ruban : il relie ou il tient', EC, 'd.ordre === \'tenir\' ? [] : reprises(C, d)', '[]', automate],
   ['A6', 'une odeur sous son corps : l\'automate y vise encore', EC, '? solPres(C, d.x, d.y) ?? d : d;', '? d : d;', automate],
@@ -109,7 +109,7 @@ const MUTATIONS = [
   ['P22', 'au portrait trapu, elle se pose plus bas que l\'écran', HU, 'couvre = y + h <= H - marge ? couvertureBulle(', 'couvre = true ? couvertureBulle(', propose],
   // (S1-2h, 188 c et e) deux gardes sans essai (contre-s1-2c3, m2 : X20, X9)
   ['P23', '[Mordre] ne se propose que si le corps est près de l\'endroit demandé (X20)', 'src/interface/portee-morsure.js', 'return i >= 0 && defautPortee(', 'return i >= 0 && vue.proprio.some((p, k) => p === JOUEUR && Math.max(Math.abs(k % vue.W - demande.x), Math.abs(Math.floor(k / vue.W) - demande.y)) <= RAYON_DEMANDE + 2) && defautPortee(', gestes2],
-  ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur }),\n", gestes2],
+  ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', cause: causeTenir }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', cause: causeCoeur, revient: REVIENT_COEUR, calme: vue => coeursMobiles(vue).every((c, r) => c < 0 || !affame(vue, r)) }),\n", gestes2],
   // B : un panneau coupé (161, critère 2)
   ['B1', 'au portrait, l\'état Délié est coupé', HU, '(portrait ? DELIE_PORTRAIT : DELIE)(', '(DELIE)(', ecran],
 ];

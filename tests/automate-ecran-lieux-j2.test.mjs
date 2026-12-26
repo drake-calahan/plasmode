@@ -19,6 +19,8 @@ import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
 import { partieEcranJ2, agreger36 } from '../tools/arene-ecran.mjs';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 import { donneesDe } from '../tools/sondes/usure-s1.mjs';
+import { mondeDe } from '../src/jeu/partie.js';
+import { pousseeUtile } from '../src/logique/poussee.js';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 
 test('I7 (90 d) : observer() au J2 nomme les structures à puce du J2 (Boucle, Pont…), pas la Veine en déclin, et rend la carte', () => {
@@ -68,6 +70,22 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
   }
 });
 
+/**
+ * (lot T2b-1a, décision 182 a et b) Une partie à l'écran, et ses Poussées que l'écran refuse. Une Poussée fait son chemin ou se refuse avant tout paiement (« ton corps
+ * est déjà là », ou l'épingle tient le corps) ; le Scripté choisit l'épingle la plus proche de la tache riche sans le savoir, et l'écran grise alors [Poussée].
+ * Un tel ordre n'est pas un geste manqué : il est ôté de `decidees` et de `manques`, à la condition que la règle l'aurait refusé au même tic
+ * (poussee.js, pousseeUtile). Forme d'avant : toute Poussée décidée était jouée, la règle ne refusant pas un bras déjà là.
+ */
+function partieSansPousseesRefusees(nom, options = {}) {
+  const utiles = new Map(), r = partieEcranJ2(nom, 1, { ...options, suivre: P => {
+    const m = mondeDe(P), org = m.organismes[1]; if (m.tic % 60 === 0) for (const e of org.etat.intentions) utiles.set(`${m.tic} ${e.n}`, pousseeUtile(m, org, e));
+  } });
+  const refusees = r.manquees.filter(q => q.type === 'pousser');
+  for (const q of refusees) assert.equal(utiles.get(`${q.tic + 1} ${q.commande.epingle}`), false, `${nom}, tic ${q.tic} : la règle l'acceptait, l'écran devait la jouer`);
+  const decidees = { ...r.decidees }; if (refusees.length > 0 && (decidees.pousser -= refusees.length) === 0) delete decidees.pousser;
+  return { ...r, decidees, manques: r.manques - refusees.length };
+}
+
 // Refonte (sprint S1, lot S1-1a) : forme d'avant, `partieEcranJ2(nom, 1)`, sur les données livrées. Sous les règles de S1 la
 // partie de Premier contact, graine 1, tranche la brèche d'Azur six fois au lieu d'une, et l'un des six glissers bruités
 // manque la cible aux trois essais. Ce manque du geste précède S1 (contre-i7.md : 156 manques sur les graines 1 à 100 ; à la
@@ -76,7 +94,7 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
 test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrôle (gestes bruités, notions du lieu) et la gagne', () => {
   for (const nom of LIEUX_ECRAN_J2) {
     const lieu = lireLieu(nom), ouvertes = new Set([...lieu.notions, ...(lieu.aides || [])]);
-    const r = partieEcranJ2(nom, 1, { source: sansS1(lireLieu(nom)) });
+    const r = partieSansPousseesRefusees(nom, { source: sansS1(lireLieu(nom)) });
     assert.equal(r.critere, 36);
     assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
     assert.equal(r.refus.notion, 0, nom);
@@ -94,17 +112,21 @@ test('I7 (90 d) : l\'arène joue la graine 1 de chaque lieu du J2 par le contrô
 // coupe à la Lame est joué, et chaque coupe manquée a bien été tracée trois fois (le bilan `coupes`).
 test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne la graine 1 de chaque lieu du J2, sans notion refusée, et ne manque que des coupes à la Lame tracées trois fois', () => {
   for (const nom of LIEUX_ECRAN_J2) {
-    const lieu = lireLieu(nom), r = partieEcranJ2(nom, 1);
+    const lieu = lireLieu(nom), r = partieSansPousseesRefusees(nom);
     assert.equal(lieu.service, 'relatif', nom);
     assert.equal(r.gagne, true, `${nom} : ${JSON.stringify(r.issue)}`);
     assert.equal(r.refus.notion, 0, nom);
     const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
-    assert.deepEqual(jouees, decidees, nom);
+    // (refondu, lot T2b-1a, décision 182 a : la partie du Détour change, et au tic 4 559 un Appel visé contre un mur y tombe trois fois, le manque que l'essai des
+    // graines 3 et 7 admet depuis la décision 163 a : un seul, essayé trois fois, l'écran disant « mur » à chacune. Forme d'avant : « assert.deepEqual(jouees, decidees) »)
+    const appels = r.manquees.filter(m => m.type === 'appeler'); assert.ok(appels.length <= (nom === 'detour' ? 1 : 0), `${nom} : ${JSON.stringify(appels)}`);
+    for (const m of appels) assert.deepEqual(m.mots, ['mur', 'mur', 'mur'], `${nom} : ${JSON.stringify(m)}`);
+    assert.deepEqual({ ...jouees, appeler: jouees.appeler + appels.length }, decidees, nom);
     const manquees = (r.coupes ?? []).filter(c => !c.jouee);
-    assert.equal(r.manques, cd - cj, nom);
-    assert.equal(r.manques, manquees.length, nom);
+    assert.equal(r.manques - appels.length, cd - cj, nom);
+    assert.equal(r.manques - appels.length, manquees.length, nom);
     assert.ok(manquees.every(c => c.traces === 3), `${nom} : ${JSON.stringify(manquees)}`);
-    assert.ok(r.manques < Math.max(1, cd), `${nom} : ${r.manques} coupes manquées sur ${cd}`);
+    assert.ok(manquees.length < Math.max(1, cd), `${nom} : ${r.manques} coupes manquées sur ${cd}`);
   }
 });
 

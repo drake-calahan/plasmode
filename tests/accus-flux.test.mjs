@@ -4,7 +4,8 @@
 // repu en S. Les trois se comptent jusqu'à l'issue du lieu, jamais au-delà (J2-23, J2-24).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerMonde } from '../src/logique/monde.js';
+import { avancer, creerMonde } from '../src/logique/monde.js';
+import { pousser } from '../src/logique/poussee.js';
 import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
@@ -42,12 +43,18 @@ test('accusFlux.tempsRepu : les tics où coeurs[0] est repu en S (disqueNourri, 
   assert.equal(A.tempsRepu, vus);
 });
 
-test('accusFlux.depense : la matière que pousser ôte du trésor', () => {
-  const s = scene(50), A = s.a.etatJ2.accusFlux;
+// (Refondu à la décision 182 (a) du J3, § 0.64 : la Poussée paie ses cellules une à une ; un raid de Carmin prend encore min(40 ; trésor S) d'un coup. Forme d'avant : la commande
+// ôtait 40 S, `reste` 40 et `depense` 40)
+test('accusFlux.depense : la matière que pousser ôte du trésor, cellule après cellule ; au raid, d\'un coup', () => {
+  const s = scene(50), A = s.a.etatJ2.accusFlux, H = s.a.etat.coeurs[0];
   s.a.etat.jetons[1].etat = LIBRE;
   s.monde.executeurs.pousser(s.monde, { type: 'pousser', org: 1, epingle: s.n });
-  assert.equal(s.monde.etatJ2.poussees.find(x => x.org === 1).reste, 40);
-  assert.equal(A.depense, 40);
+  const p = s.monde.etatJ2.poussees.find(x => x.org === 1); assert.deepEqual([p.n, A.depense, H.tresor[0]], [8, 0, 50], 'rien à l\'ordre');
+  let cellules = 0;
+  for (let t = 0; t < 59; t++) { const avant = p.paye, depense = A.depense; avancer(s.monde); assert.ok(Math.abs(A.depense - depense - (p.paye - avant)) <= 1e-12, `tic ${t}`); if (p.paye > avant) cellules++; }
+  assert.ok(cellules >= 8 && A.depense > 0.75 * 7 && A.depense <= 0.75 * cellules + 1e-9, `${A.depense} S pour ${cellules} cellules`);
+  const r = scene(50); r.a.etat.jetons[1].etat = LIBRE; pousser(r.monde, { type: 'pousser', org: 1, epingle: r.n }, 40);
+  assert.deepEqual([r.monde.etatJ2.poussees.find(x => x.org === 1).reste, r.a.etatJ2.accusFlux.depense, r.a.etat.coeurs[0].tresor[0]], [40, 40, 10]);
 });
 
 test('accusFlux : rien ne se compte après l\'issue du lieu (scène duelMiroir)', () => {
