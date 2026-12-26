@@ -26,7 +26,7 @@
 import { champ, publier, retirer } from './monde.js';
 import { cicatriser, COUPE } from './coupe.js';
 import { causeMort } from './rupture.js';
-import { CAUSES_RUPTURE } from './trame-format.js';
+import { CAUSES_RUPTURE, CG_LAMPE, CG_SCALPEL } from './trame-format.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { TYPES, T_PONT, T_TRONC } from './structures/types.js';
 import { SEL } from './sel.js';
@@ -465,6 +465,7 @@ function prelever(monde, O, org, tic) {
     for (let k = 0; k < K; k++) {
       const q = P.composition[k] * mi + monde.mtEcart[k][i] + (P.capacite[k] * mi + P.capaciteVeine[k] * vi) * monde.facteurC[i] * monde.phi[k][i] + monde.provision[k][i] + monde.chantier[k][i];
       sorti[k] += q; cu.pertes[k] += q; if (delie) cu.pertesDelie[k] += q; total += q;
+      if (k === 0) org.etatJ2.comptes[CG_SCALPEL] += q;   // (décision 194 b : le champ 55)
     }
     retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
   }
@@ -514,6 +515,7 @@ function brulerDisque(monde, O, org, a) {
     for (let q = 0; q < K; q++) {
       const v = P.composition[q] * mi + monde.mtEcart[q][i] + (P.capacite[q] * mi + P.capaciteVeine[q] * vi) * monde.facteurC[i] * monde.phi[q][i] + monde.provision[q][i] + monde.chantier[q][i];
       sorti[q] += v; cu.pertes[q] += v; if (delie) cu.pertesDelie[q] += v; total += v;
+      if (q === 0) org.etatJ2.comptes[CG_LAMPE] += v;
     }
     retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
     if (cic) cic[i] = f16;

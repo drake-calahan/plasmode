@@ -23,6 +23,7 @@ import { verserBrule } from './corps.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { zoneGel } from './evolution/regles-propres.js';
 import { MC_ORGANE, tauxPerteCiterne } from './organes/organes.js';
+import { CG_DELIE } from './trame-format.js';
 import { COMPOSITIONS, entretienType, TISSUS_PASSIFS } from './parametres.js';
 
 // le jeu de paramètres d'une cellule pendant une onde d'expression (décision 45 ; appels.js, modeJeu), rempli puis lu
@@ -89,7 +90,11 @@ export function poserTypeTissu(monde, i, type) {
  */
 export function ajusterTissu(monde) {
   const orgs = ordre(monde);
-  for (let o = 0; o < orgs.length; o++) tissuOrganisme(monde, orgs[o]);
+  for (let o = 0; o < orgs.length; o++) {
+    // (décision 194 b, le champ 55 : ce que le tissu coupé de tout cœur brûle)
+    const org = orgs[o], perdu = org.etat.cumul.pertesDelie, avant = perdu[0];
+    tissuOrganisme(monde, org); org.etatJ2.comptes[CG_DELIE] += perdu[0] - avant;
+  }
   // (point d'appel fonteRendre du J2 : la fonte des branches rendues, rendre.js ; neutre, rien)
   if (monde.appels !== null) monde.appels.fonteRendre(monde);
   verserBrule(monde);

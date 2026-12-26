@@ -100,8 +100,8 @@ export function dureeDite(s) {
  * 0 ou absent : non nommé) }` ou null ; `etat` : null, 'attente',
  * 'horsCorps'.
  */
-export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche = null, ordre = 0, apercu = null, etat = null }) {
-  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus, marche, ordre });
+export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche = null, ordre = 0, libres = 1, apercu = null, etat = null }) {
+  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus, marche, ordre, libres });
   const pourquoi = [base.pourquoi].flat();
   let trajet = null;
   if (etat === 'attente') pourquoi.push(LIGNES_DEPLACER.attente);

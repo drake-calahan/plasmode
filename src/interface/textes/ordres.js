@@ -51,6 +51,9 @@ export function aideOrdre(etat, libres = 1, eclaire = false) {
   return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0), annuler: nom === 'route' };
 }
 
+/** (Décision 194 f) [D'abord] ôte aux autres bras plus des trois quarts de leurs pointes : la bulle qui le propose le dit, et la feuille de l'épingle aussi. `n` : combien. */
+export const bulleDabord = (verbe, n) => I(`${verbe} d'abord : ${n > 1 ? 'les autres bras ralentiront' : 'l\'autre bras ralentira'}`);
+export const dabordRalentit = n => I(`[D'abord] ralentit ${n > 1 ? 'les autres bras' : 'l\'autre bras'}.`);
 /** (161 j) La bulle de visée : ce que l'ordre ferait à la cible sous la souris, le doigt ou la croix. */
 export const BULLES = Object.freeze({
   prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', feuille: 'Ouvrir sa feuille',
@@ -78,7 +81,7 @@ export function texteJalon(rang, cause) {
 export const TEXTES_PROPOSITIONS = Object.freeze({
   mordre: I('Ton corps la touche : mords maintenant'), relier: I('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit'),   // (décisions 191 a et 197 a ; avant, sans « c'est gratuit »)
  
-  tenir: I('Ce bras s\'amincit : tiens-le'), route: I('La roche allonge le chemin : trace-le toi-même'), dabord: I('Tes bras se partagent : dis lequel passe d\'abord'),
+  tenir: I('Ce bras s\'amincit : tiens-le'), route: I('La Route est un Appel qui passe par où tu veux'), dabord: I('Tes bras se partagent : dis lequel passe d\'abord'),
 });
 /** (Réunion de T2a) La proposition du Cœur quand son Trésor n'est pas vide : ce que dit son étiquette (décision 181 a), et non « a faim ». */
 export const COEUR_PEU_DE_SUCRE = I('Peu de sucre arrive ici : rapproche ton cœur du flocon, c\'est gratuit');
@@ -90,6 +93,15 @@ const CAUSES = CAUSES_RELIER, SANS_PASSAGE = Object.freeze({
 });
 /** (158 d) La cause d'un Relier refusé (CAUSES_RELIER), en bulle et, avec son point, en ligne ; `n` : les cellules d'un passage trop long. */
 export const texteRelierRefuse = (cause, n = 0) => (cause === CAUSES.loin ? I(`Trop loin : ${cellules(n)}, ${PASSAGE_MAX} au plus`) : SANS_PASSAGE[cause] ?? SANS_PASSAGE[CAUSES.mur]);
+/** (T2b-1b, 4) La feuille d'une croix « Rompu ici » : ce que [Relier] y fera, `n` cellules libres, et son prix. */
+export const feuilleCouture = n => ({ vu: [I(`Relier : ${cellules(n)} à pousser, ${PRIX_APPEL}`)], pourquoi: [I('Tes deux bras poussent l\'un vers l\'autre ; sur une plaie fraîche, ils attendent.'), I('Le passage tient tant que cet Appel y reste.')] });
+/** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. */
+export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
+export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps. Laissé, il s\'amincit seul, le plus souvent.')] });
+/** (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend. */
+export const effetRetracter = (n, s) => I(`${cellules(n)} rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 3 pouls`);
+/** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */
+export const texteCoutureRefusee = (cause, n = 0, part = true) => I(cause === null ? `Un seul bras ici : rien à relier.${part ? ' Ton Appel y va.' : ''}` : `${texteRelierRefuse(cause, n)}.${part ? ' Ton Appel y va seul.' : ''}`);
 /** (158 d, 164 f) Ce qu'un Relier posé a fait : `faites` cellules sur `n` ; `ouvert` : le passage s'est ouvert, les cellules libres repoussent. */
 export const etapeRelier = (faites, n, ouvert) => I(!ouvert ? `${cellules(faites)} sur ${n}` : faites >= n ? 'passage ouvert' : `passage ouvert · ${cellules(n - faites)} repousse${n - faites > 1 ? 'nt' : ''}`);
 /** (164 f) Le passage ouvert, dit une fois : il tient avec son Appel. Une phrase, sans son point. */
@@ -111,6 +123,10 @@ export function tousLesTextesDOrdre() {
   for (const o of Object.keys(A_LA_PLACE)) for (let s = 2; s <= 4; s++) t.push(bulleRivale(o, s));
   for (const c of Object.values(CAUSES)) t.push(texteRelierRefuse(c, 27), texteChuteRelier(c));
   t.push(bulleRelier(1), bulleRelier(14), etapeRelier(0, 14, false), etapeRelier(8, 14, false), etapeRelier(14, 14, true), etapeRelier(13, 14, true), etapeRelier(12, 14, true), PASSAGE_OUVERT, PASSAGE_PERDU, TIENDRA);
+  for (const n of [1, 2]) t.push(...['Servir', 'Prendre', 'Explorer'].map(v => bulleDabord(v, n)), dabordRalentit(n));
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
+  for (const n of [1, 5]) { const f = feuilleCouture(n); t.push(...f.vu, ...f.pourquoi); }
+  for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2)); }
+  for (const c of [null, ...Object.values(CAUSES)]) for (const part of [true, false]) t.push(texteCoutureRefusee(c, 27, part));
   return t;
 }

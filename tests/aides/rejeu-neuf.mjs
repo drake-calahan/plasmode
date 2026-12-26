@@ -11,8 +11,10 @@
 // (Décision 182, lot T2b-1a) Ils ont joué avec la Poussée de leur jour : min(40 ; trésor S) versé au cœur en 60 tics, sans chemin, celle que le raid de Carmin
 // garde (poussee.js, `quantiteRaid`). Leurs Poussées et celles d'Azur la suivent donc ici, comme Azur suit ses ordres de ce jour-là. Forme d'avant : la commande
 // `pousser` telle que la règle la joue, qui était encore la leur. (Décision 191 a) Leur cœur affamé marchait de lui-même : jusqu'au même tic, `coeurFixe` vaut 0.
-// (Décision 199 b, lot T2b-1c) Leurs Appels, et ceux d'Azur, n'avaient pas de passage : jusqu'au même tic, le lieu n'a pas `appelDroit` ; il le prend ensuite, comme une vieille
-// sauvegarde. Forme d'avant : ils suivaient la règle du jour, et la partie n'aurait plus été la leur dès le premier Appel.
+// (Décision 199) `joueur: 'g'` : la partie 42 du septième (docs/v2/s1/neuf-s1-1-g.md), jouée sur 86a410d9, jusqu'à 7:00. `regle` dans son fichier : elle porte déjà ces trois règles
+// (161 k, 182, 191 a), rien n'y est remis à l'ancienne ; ses 180 relevés d'écran se rejouent sans un écart de cellule.
+// (Décision 199 b, lot T2b-1c) Les Appels de toutes ces parties, et ceux d'Azur, n'avaient pas de passage : jusqu'au même tic, le lieu n'a pas `appelDroit` ; il le prend ensuite,
+// comme une vieille sauvegarde. Forme d'avant : ils suivaient la règle du jour, et la partie n'aurait plus été la leur dès le premier Appel.
 import { readFileSync } from 'node:fs';
 import { creerPartie, avancerPartie, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { publier } from '../../src/logique/monde.js';
@@ -37,7 +39,7 @@ export function empreinteCellules(m) { let h = 0x811c9dc5; const p = m.proprio; 
 export function rendreAzur(m, azur, jusqua = Infinity, regle = { publier, suivreCoupes, pousser, prendreAppelDroit }) {
   const AZUR = 2, { publier, suivreCoupes, pousser, prendreAppelDroit } = regle, etape = m.etapes.find(e => e.nom === 'rivales'), decide = etape.fonction, pousse = m.executeurs.pousser;
   if (pousser !== undefined) m.executeurs.pousser = (monde, c) => { if (monde.tic > jusqua) pousse(monde, c); else pousser(monde, c, 40); };
-  const lieu = m.etatJ2.lieu, fixe = lieu.coeurFixe, droit = lieu.appelDroit;
+  const lieu = m.etatJ2.lieu, fixe = pousser === undefined ? 0 : lieu.coeurFixe, droit = lieu.appelDroit;   // (sans `pousser` : une partie jouée sur la réunion de T2b, ces règles déjà là)
   delete lieu.appelDroit;
   if (fixe === 1) lieu.coeurFixe = 0;
   let k = 0;
@@ -67,8 +69,8 @@ export const partieNeuve = (graine, joueur = 'd') => JSON.parse(readFileSync(new
  */
 export function rejouerNeuf(graine, { fin = null, garder = () => true, suivre = () => true, avant = () => {}, joueur = 'd', azur = Infinity } = {}) {
   const d = partieNeuve(graine, joueur), ordres = d.ordres.filter(garder), P = creerPartie(lireLieu(d.lieu), { graine: d.graine }), m = mondeDe(P);
-  m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30;
-  rendreAzur(m, d.azur, azur);
+  if (d.regle === undefined) m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30;
+  rendreAzur(m, d.azur, azur, d.regle === undefined ? { publier, suivreCoupes, pousser, prendreAppelDroit } : { publier, suivreCoupes, prendreAppelDroit });
   let k = 0;
   while (m.tic < (fin ?? d.fin)) {
     while (k < ordres.length && ordres[k][0] <= m.tic) { avant(ordres[k][1], m, P); soumettreJoueur(P, ordres[k++][1]); }

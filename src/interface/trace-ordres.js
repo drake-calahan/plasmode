@@ -84,7 +84,7 @@ function poserPassage(t, vue, camera, r, b) {
     poserChemin(t, camera, vue.W, c, ouvert ? 'ouvert' : 'pousse', de, k);
   }
 }
-// (182 c) Le chemin d'une Poussée, une marque par cellule : la ligne r du champ 54, l'aperçu ou la Poussée en cours, dont les cellules nées sont pleines
+// (182 c) Le chemin d'une Poussée, une marque par cellule : la ligne r du champ 56, l'aperçu ou la Poussée en cours, dont les cellules nées sont pleines
 function poserPoussee(t, vue, camera, r) {
   const T = vue.cheminsPoussee, b = r * PP_LARGEUR, n = T[b + PP_N], p = t.p, W = vue.W;
   if (n === 0) return;

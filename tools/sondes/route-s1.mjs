@@ -21,6 +21,8 @@
 // Tant que la Route court, les Appels du Scripté à DOUBLON cellules de son dernier jalon ne se soumettent pas : son jeton y va déjà.
 // Une ligne par partie : score (§ 2.1 du cahier du J2, la métrique du lieu : 1 + part du temps restant à la victoire, sinon
 // l'avancement), biomasse vivante finale, ticGagne, cible (premier tic d'une seconde où F3 ou G3, le gisement du but, est tenu),
+// (T2b-1b) à La lampe, but { touche : le tic où le corps relié à son cœur de départ touche le garde-manger, que la victoire demande ; tenus : les
+// évaluations, après la lampe, où ce corps tient le flocon du but ; coupe : le tic où une part coupée s'est fait un second cœur } ;
 // appels et commandes du joueur, route { pose, jalons, passages, fin, issue (atteinte, usee, null si elle court encore), refus }.
 // jugerFourche (S1-20, « l'ordre contre son absence ») : chaque Route seule contre « sans » (paires) ; l'écart des deux moyennes de score,
 // en part de la plus haute, dépasse 5 %, et aucune des deux n'est la meilleure dans plus de 70 % des graines (à score égal, la
@@ -63,6 +65,22 @@ export const OPTIONS = Object.freeze({
   lampe: { sans: null, est: [[74, 62], null], tour: [[74, 62], [68, 80], [57, 87]] },
   dedale: { sans: null, route: 'politique' },
 });
+/**
+ * (T2b-1b, décision 192 c) La Route de La lampe faisait perdre le Scripté. Les variantes qui cherchent pourquoi, hors du verdict de S1-20 ; à la main :
+ * --options sans,est,libre,attend,ouest. `libre` : la même Route, sans retenir les Appels du Scripté près de son bout ; `attend` : le Scripté garde
+ * l'Appel qui attend devant la lampe, et la Route part quand elle s'éteint, à la place de l'Appel d'alors ; `ouest` : la Route au même endroit et au
+ * même tic que « est », par le garde-manger (F6, le flocon caché que la victoire demande d'avoir touché) au lieu de F2 ; `fil` : la même, droit
+ * devant, par un point du chemin que prend l'Appel.
+ */
+export const VARIANTES = Object.freeze({
+  lampe: {
+    libre: { jalons: [[74, 62], null], libre: true }, attend: { jalons: [[74, 62], null], apres: true },
+    ouest: { jalons: [[46, 64], null] }, ouestLibre: { jalons: [[46, 64], null], libre: true }, fil: { jalons: [[57, 50], null] },
+  },
+});
+const varianteDe = (lieu, option) => { const o = OPTIONS[lieu][option] !== undefined ? OPTIONS[lieu][option] : VARIANTES[lieu]?.[option]; return Array.isArray(o) ? { jalons: o } : o; };
+/** Le tic où la première lampe s'éteint (3 600 + 720 : lampe.json, observateur), d'où part la Route de la variante « attend ». */
+const APRES_LAMPE = 4320;
 /** Le gisement du but de chaque lieu (numéro du lieu). */
 const BUT = 3;
 /** Un Appel du Scripté à ce nombre de cellules du dernier jalon d'une Route qui court ferait double emploi avec elle. */
@@ -80,8 +98,8 @@ export const SCENES = Object.freeze({
 const refusDe = ev => ev.filter(e => e.type === 'refus' && e.org === 1);
 const biomasse = M => { const o = M.organismes[1]; let s = 0; for (let a = 0; a < o.n; a++) s += M.m[o.liste[a]]; return s; };
 
-// le remplaçant d'un Appel du Scripté par la Route `jalons` (creerScripteLieu, option changer) ; `R` : ce qu'il en a fait
-function remplacant(lieu, jalons, R) {
+// le remplaçant d'un Appel du Scripté par la Route `jalons` (creerScripteLieu, option changer) ; `R` : ce qu'il en a fait. `libre`, `apres` : VARIANTES
+function remplacant(lieu, { jalons, libre = false, apres = false }, R) {
   let attente = null;
   const pres = (c, j) => c.type === 'appeler' && Math.max(Math.abs(c.x - j[0]), Math.abs(c.y - j[1])) <= DOUBLON;
   return (commandes, vue, tic) => {
@@ -92,7 +110,7 @@ function remplacant(lieu, jalons, R) {
       // l'Appel à remplacer : au Détour, le second Appel du tic 0 ; à La lampe, celui qui suit la Garde de l'étape 4
       const appels = commandes.filter(c => c.type === 'appeler' || c.type === 'remplacer');
       const garde = commandes.findIndex(c => c.type === 'regler' && c.parametre === 'garde');
-      const c = lieu === 'detour' ? (tic === 0 ? appels[1] : undefined) : garde < 0 ? undefined : commandes.slice(garde).find(k => appels.includes(k));
+      const c = apres ? (tic + 1 >= APRES_LAMPE ? appels.find(k => k.typeAppel === 'etendue') : undefined) : lieu === 'detour' ? (tic === 0 ? appels[1] : undefined) : garde < 0 ? undefined : commandes.slice(garde).find(k => appels.includes(k));
       if (c === undefined) return commandes;
       R.jalons = jalons.map(j => j ?? [c.x, c.y]);
       const ordre = { type: 'appeler', ordre: 'route', x: R.jalons[0][0], y: R.jalons[0][1], jalons: R.jalons };
@@ -100,21 +118,28 @@ function remplacant(lieu, jalons, R) {
       attente = ordre; sortie = commandes.map(k => (k === c ? { type: 'rappeler', epingle: c.epingle } : k));
     } else if (attente !== null && vue.jetons[JE_LIBRES] > 0) { sortie = [attente, ...commandes]; attente = null; R.pose = tic; court = true; }
     const dernier = R.jalons[R.jalons.length - 1];
-    return court || attente !== null ? sortie.filter(c => c.ordre === 'route' || !pres(c, dernier)) : sortie;
+    return !libre && (court || attente !== null) ? sortie.filter(c => c.ordre === 'route' || !pres(c, dernier)) : sortie;
   };
 }
 
 /** Une partie de la fourche (voir l'en-tête). */
 export function jouerFourche({ lieu, graine, option, duree = null }) {
   if (!Object.hasOwn(OPTIONS, lieu)) throw new RangeError(`route-s1 : lieu ${lieu} (${Object.keys(OPTIONS).join(', ')})`);
-  if (!Object.hasOwn(OPTIONS[lieu], option)) throw new RangeError(`route-s1 : option ${option} (${Object.keys(OPTIONS[lieu]).join(', ')})`);
-  const t0 = performance.now(), jalons = OPTIONS[lieu][option], source = lireLieu(lieu);
+  if (varianteDe(lieu, option) === undefined) throw new RangeError(`route-s1 : option ${option} (${Object.keys(OPTIONS[lieu]).join(', ')})`);
+  const t0 = performance.now(), V = varianteDe(lieu, option), jalons = V === null || V === 'politique' ? V : V.jalons, source = lireLieu(lieu);
   const R = { pose: null, jalons: null, passages: [], fin: null, issue: null, refus: 0 }, options = {};
-  if (jalons === 'politique') options.route = true; else if (jalons !== null) options.changer = remplacant(lieu, jalons, R);
+  if (jalons === 'politique') options.route = true; else if (jalons !== null) options.changer = remplacant(lieu, V, R);
   let cible = null, numero = -1, jalon = 0;
+  const { objectif } = source, but = { touche: null, tenus: 0, coupe: null };   // (T2b-1b) ce que l'objectif a compté (regle.js, evaluer) : voir l'en-tête
   const r = jouerScripte(lieu, { graine, options, duree: duree ?? source.fin + 10, suivre(P, ev, t) {
     const M = mondeDe(P), org = M.organismes[1], T = org.etat.intentions.find(e => e.type === TYPES_EPINGLE.route);
     if (cible === null && M.tic % 10 === 0 && org.n > 0 && gisementTenu(M, org, BUT + 1)) cible = M.tic;
+    if (lieu === 'lampe' && t % 10 === 0 && t > 0 && M.travail.lieuCompte) {
+      const { lieuCompte, lieuTenu } = M.travail;
+      if (but.touche === null && lieuCompte[objectif.toucher + 1] > 0) but.touche = t;
+      if (t >= objectif.apres && lieuTenu[objectif.gisement + 1] !== 0) but.tenus++;
+      if (but.coupe === null && org.etat.coeurs.length > 1) but.coupe = t;
+    }
     if (T !== undefined && numero < 0) { numero = T.n; jalon = T.jalon; if (R.jalons === null) { R.pose = 0; R.jalons = Array.from({ length: T.jalons.length / 2 - 1 }, (_, k) => T.jalons.slice(2 * k + 2, 2 * k + 4)); } }
     else if (T !== undefined && T.jalon > jalon) { for (; jalon < T.jalon; jalon++) R.passages.push(t); }
     if (numero >= 0 && R.fin === null) for (const e of ev) if (e.org === 1 && e.epingle === numero && (e.type === 'intentionAtteinte' || e.type === 'epingleUsee')) { R.fin = t; R.issue = e.type === 'epingleUsee' ? 'usee' : 'atteinte'; }
@@ -124,7 +149,7 @@ export function jouerFourche({ lieu, graine, option, duree = null }) {
   return {
     critere: 'S1-20', lieu, graine, option, issue: r.issue.etat, ticGagne: r.ticGagne, score: +scoreLieu({ gagne: r.ticGagne !== null, ticGagne: r.ticGagne, fin: source.fin, avancement }).toFixed(4),
     biomasse: +biomasse(r.monde).toFixed(3), cible, appels: commandes.filter(j => j.commande.type === 'appeler' || j.commande.type === 'remplacer').length, commandes: commandes.length,
-    route: jalons === null ? null : R, secondes: +((performance.now() - t0) / 1000).toFixed(1),
+    ...(lieu === 'lampe' ? { but } : {}), route: jalons === null ? null : R, secondes: +((performance.now() - t0) / 1000).toFixed(1),
   };
 }
 

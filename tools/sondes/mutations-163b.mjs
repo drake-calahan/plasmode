@@ -12,11 +12,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const RI = 'src/logique/rivales/rivale.js', CT = 'src/logique/contact.js', TA = 'src/logique/trame.js';
+const RI = 'src/logique/rivales/rivale.js', CT = 'src/logique/contact.js', CO = 'src/logique/coups.js', CS = 'src/logique/corps.js', TA = 'src/logique/trame.js';
 const VI = 'src/interface/vivres-azur.js', CP = 'src/interface/ce-qui-a-compte.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', RS = 'src/interface/ressenti.js';
 const TR = 'src/interface/textes/ressenti.js', EV = 'src/interface/textes/eveil.js', FI = 'src/interface/textes/fins.js', PR = 'src/jeu/principal.js', PE = 'src/v2/peau.js', VE = 'src/interface/vue-ecran.js';
 const vivres = ['tests/vivres-coeur-163.test.mjs'], usure = ['tests/usure-163.test.mjs'], barre = ['tests/vivres-azur-163.test.mjs'];
-const lambeau = ['tests/lambeau-163.test.mjs'], compter = ['tests/compte-163.test.mjs'], faim = ['tests/coeur-faim-163.test.mjs'];
+const lambeau = ['tests/lambeau-163.test.mjs'], compter = ['tests/compte-163.test.mjs'], mesurer = ['tests/compte-163.test.mjs', 'tests/coups-194.test.mjs'], faim = ['tests/coeur-faim-163.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F1', 'le lambeau tranché compte encore dans ses vivres', RI, 'if (corps !== 0 && etiquettes[i] !== 0 && etiquettes[i] !== corps) continue;', '', vivres],
@@ -45,7 +45,7 @@ const MUTATIONS = [
   ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur };', 'placeLigne: null };', barre],
   ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.flocons & s.deplus) !== 0;', ';', barre],
   ['H11', 'une partie recommencée se souvient des flocons d\'avant', VI, 's.flocons = 0; s.vus = 0; s.deplus = 0;', 's.flocons = 0; s.deplus = 0;', barre],
-  ['I1', 'le lambeau éteint dans tous les lieux', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) return;\n  if (org !== null) eteindre', 'if (az !== null && org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n  if (az === null || monde.etatJ2.lieu.conduite !== 1) return;\n  if (org !== null) eteindre', lambeau],
+  ['I1', 'le lambeau éteint dans tous les lieux', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', 'if (az !== null && org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n  if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', lambeau],
   ['I2', 'une cellule cachée du lambeau marquée', TA, 'tDelie[i] >= 0 && revele[i] === 1', 'tDelie[i] >= 0', lambeau],
   ['I3', 'son corps relié éteint aussi', TA, 'tDelie[i] >= 0 && revele[i] === 1', 'revele[i] === 1', lambeau],
   ['I4', 'les cellules du joueur éteintes à sa place', TA, 'eteindreLambeaux(az.liste, az.n,', 'eteindreLambeaux(org.liste, org.n,', lambeau],
@@ -55,25 +55,31 @@ const MUTATIONS = [
   ['I8', 'le bord d\'un bras vivant d\'Azur s\'éteint avec le lambeau', PE, 'if (!nourrie) tc[4 * j + 2] = 0;', 'tc[4 * j + 2] = 0;', lambeau],
   ['I9', 'le bord du joueur s\'éteint avec le lambeau', PE, 'fo[4 * j] !== o || ', '', lambeau],
   ['I10', 'le joueur nourrit le bord du lambeau', PE, 'if (alive[q * W + p] === o && sat[q * W + p] >= 0)', 'if (alive[q * W + p] && sat[q * W + p] >= 0)', lambeau],
-  ['J1', 'la dernière baisse au lieu de la plus forte', CP, '&& baisse > s.baisse && (coupe', '&& (coupe', compter],
-  ['J2', 'une baisse sans coupe ni Morsure attribuée au joueur', CP, "&& (coupe || (s.mort >= 0 && tic - s.mort <= DELAI_CORPS))) {", ') {', compter],
-  ['J3', 'ce qu\'elle mange attribué à une coupe', CP, 'baisse > mangeAuPlus(s.flocons, tic - s.tic) && ', '', compter],
-  ['J4', 'une Morsure loin de la mort', CP, 'const PORTEE = 6, MAX', 'const PORTEE = 9, MAX', compter],
-  ['J5', 'un flocon tenu qu\'elle ne vise pas', CP, '&& dx * dx + dy * dy <= rayon * rayon) s.vises', ') s.vises', compter],
+  // (décision 194 d : l'écran ne devine plus, dans une fenêtre de dix tics, ce qui est à toi ; la règle le mesure, src/logique/coups.js. Les motifs J1 à J4, J7, J12 à J14 et
+  // J16 à J19 visaient cette fenêtre et ce qu'Azur pouvait manger pendant elle ; chacun vise la garde de la règle qui l'a remplacée)
+  ['J1', 'le dernier coup au lieu du plus fort', CO, 'if (pris > C.fortS)', 'if (pris > 0)', mesurer],
+  ['J2', 'une mort sans Morsure attribuée au joueur', CO, 'vise |= (cou[i] >> q) & 1;', 'vise |= 1;', mesurer],
+  ['J3', 'ce qui lui reste à manger attribué à une coupe', CO, 'p = V[h] - r;', 'p = V[h];', mesurer],
+  ['J4', 'une mort loin de la Morsure est à elle', CO, '(mordues & mordue[j]) === 0', 'mordues === 0', mesurer],
+  ['J5', 'un flocon tenu qu\'elle ne vise pas', CP, '&& dx * dx + dy * dy <= rayon * rayon) s.vus', ') s.vus', compter],
   ['J6', 'la ligne dite d\'un autre lieu', FI, "parLaFaim = lieu === 'contact' && azur !== null", 'parLaFaim = azur !== null', compter],
-  ['J7', 'une coupe d\'avant la première trame a une heure', CP, 'if (s.tic >= 0) s.coupe = vue.tic;', 's.coupe = vue.tic;', compter],
+  ['J7', 'une partie reprise d\'avant ce relevé se dit sans coupe', CO, 'C.coupes = -1; ', '', mesurer],
   ['J8', 'la page ne suit plus ce qui a compté', VE, 'suivreVivres(vue, s.vivres); suivreCompte(vue, s.compte);', 'suivreVivres(vue, s.vivres);', compter],
   ['J9', 'la marque dit « gagné sans couper ton corps » (forme d\'avant)', TR, "'sans coupe dans ton propre corps'", "'gagné sans couper ton corps'", compter],
   ['J10', 'la ligne dite d\'une victoire en pressant son cœur (forme d\'avant)', FI, 'azur.siege && (aMerci(choix, azur) ||', '(aMerci(choix, azur) ||', compter],
   ['J11', 'la ligne dite d\'Azur sans plus une cellule', FI, "azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));", 'azur.siege;', compter],
-  ['J12', 'une baisse de moins de 100 S tue (forme d\'avant)', CP, 'if (baisse > mangeAuPlus(', 'if (baisse >= 100 && baisse > mangeAuPlus(', compter],
-  ['J13', 'un autre cœur, moins nourri, pris pour une baisse (forme d\'avant)', CP, 'M[VI_COEUR] === s.coeur ? s.reste - reste : 0', 's.reste >= 0 ? s.reste - reste : 0', compter],
-  ['J14', 'la baisse lue avant la coupe de la même trame', CP, 'coupe = s.coupe >= 0 && tic - s.coupe', 'coupe = s.coupe >= 0 && tic > s.coupe && tic - s.coupe', compter],
-  ['J15', 'une partie recommencée garde les flocons qu\'elle visait', CP, 's.parMorsure = false; s.vises = 0;', 's.parMorsure = false;', compter],
-  ['J16', 'la cause cherchée 26 tics en arrière', CP, 'const DELAI_CORPS = 10;', 'const DELAI_CORPS = 26;', compter],
-  ['J17', 'la cause cherchée 9 tics en arrière', CP, 'const DELAI_CORPS = 10;', 'const DELAI_CORPS = 9;', compter],
-  ['J18', 'ce qu\'elle mange compté d\'un seul flocon', CP, 'return APPETIT * n * tics;', 'return APPETIT * tics;', compter],
-  ['J19', 'ce qu\'elle mange compté d\'un seul tic', CP, 'return APPETIT * n * tics;', 'return APPETIT * n;', compter],
+  ['J12', 'une coupe qui prend moins de 100 S tue (forme d\'avant)', CO, 'if (pris === 0) return 0;', 'if (pris < 100) return 0;', mesurer],
+  ['J13', 'à deux cœurs, la coupe jugée au mieux nourri', CO, 'pris === 0 || r < reste', 'pris === 0 || r > reste', mesurer],
+  ['J14', 'le coup reste le dernier quand elle a retrouvé de quoi manger', CO, 'if (vus > 0) { C.dernierGenre', 'if (false) { C.dernierGenre', mesurer],
+  ['J15', 'une partie recommencée garde les flocons qu\'elle visait', CP, 's.utiles = 0; s.vus = 0;', 's.utiles = 0;', compter],
+  ['J16', 'à ta merci, ce qu\'elle retrouve efface le coup', CO, 'M[a].attaquant === 1 && M[a].fin >= 0) return;', 'M[a].attaquant === 1 && M[a].fin >= 0) break;', mesurer],
+  ['J17', 'une coupe sans effet comptée utile', CO, 'if (cellules > 0 && noter(monde, cible, GENRES_COUP.coupe) > 0) C.utiles++;', 'if (cellules > 0) { noter(monde, cible, GENRES_COUP.coupe); C.utiles++; }', mesurer],
+  ['J18', 'un cœur provisoire compte', CO, 'h < cs.length && coeurCompte(cs, h) &&', 'h < cs.length &&', mesurer],
+  ['J19', 'une coupe qui lui laisse à manger prend ses derniers S', CO, 'if (reste === 0) { C.dernierGenre', 'if (reste >= 0) { C.dernierGenre', mesurer],
+  ['J20', 'un flocon pris une fois sa faim comptée a compté (forme d\'avant, la partie 286)', CP, 'if (auBout(vue.voies)) s.vises = s.vus; else suivreVises(vue, s);', 'suivreVises(vue, s); s.vises = s.vus;', compter],
+  ['J21', 'pendant ta merci, ce qu\'elle vise compte encore', CP, 's.vises = s.vus; else suivreVises(vue, s);', 's.vises = s.vus; suivreVises(vue, s);', compter],
+  ['J22', 'le compte est au bout un pas trop tôt', CP, 'V[VO_PRESSION] >= V[VO_PAS];', 'V[VO_PRESSION] >= V[VO_PAS] - 1;', compter],
+  ['J23', 'une partie recommencée garde ce qui a compté dans la première', CP, 's.vus = 0; s.vises = 0;', 's.vus = 0;', compter],
   ['K1', '« Cœur affamé » malgré un Trésor', EV, '!(tresor >= 0.5) && !(surplus >= 0.5)', '!(surplus >= 0.5)', faim],
   ['K2', '« Cœur affamé » malgré un corps qui gagne', EV, '!(tresor >= 0.5) && !(surplus >= 0.5)', '!(tresor >= 0.5)', faim],
   ['K3', 'l\'étiquette au cœur ne lit ni l\'un ni l\'autre (forme d\'avant)', LE, ': affame ? TEXTE_FAIM : TEXTE_CHERCHE;', ': TEXTE_FAIM;', faim],

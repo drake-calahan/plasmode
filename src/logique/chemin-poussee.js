@@ -10,6 +10,8 @@
 // - À distance égale, le chemin le plus court ; à longueur égale, la cellule d'indice le plus petit. Il se remonte de son bout, en gardant sa direction tant
 //   qu'il peut : l'aperçu montre une ligne, pas un zigzag.
 // - Le chemin d'un Relier est son passage (relier.js), depuis son bout relié.
+// - Un bras qui se rétracte (`rendue`, rendre.js) s'en va : aucun chemin n'en part, la distance du corps se compte sans lui, et s'il est seul à boucher le chemin, le
+//   refus le dit (la réunion de T2b-1b, § 0.83). Avant, un chemin partait de son bout : payé, puis coupé du corps quand le bras était parti.
 // Sans allocation : des tableaux de travail, remis à −1 après chaque recherche.
 import { PP_CELLULES } from './trame-format.js';
 import { LOIN, PAS, DIAGONALE } from './distances.js';
@@ -18,10 +20,10 @@ import { arcsAzur, touchePlusieursCorps, SOUCHE_AZUR } from './rivales/azur.js';
 
 /** Le plus de cellules d'un chemin (celui du Trésor gonflé, evolution/greffes.js : 60 S au lieu de 40, soit 22 cellules au lieu de 15). */
 export const CHEMIN_MAX = PP_CELLULES;
-/** Ce qui bouche le chemin, dans l'ordre où le refus le dit (182 b) ; 0 : il est ouvert. */
-export const CAUSES_POUSSEE = Object.freeze({ deja: 1, coupe: 2, plaie: 3, rivale: 4, mur: 5 });
+/** Ce qui bouche le chemin, dans l'ordre où le refus le dit (182 b) ; `rentre`, un bras qui se rétracte, quand lui seul bouche, avant la plaie ; 0 : il est ouvert. */
+export const CAUSES_POUSSEE = Object.freeze({ deja: 1, coupe: 2, plaie: 3, rivale: 4, mur: 5, rentre: 6 });
 // ce que la recherche ignore, pour nommer ce qui bouche
-const SANS_PLAIE = 1, SANS_RIVALE = 2;
+const SANS_PLAIE = 1, SANS_RIVALE = 2, SANS_RENTRE = 4;
 
 /** Les tableaux de travail (jamais l'état). `cellules`, `n`, `depart` : le chemin trouvé ; `cause`, `detail` : ce qui le bouche ; `ouvert` : les distances à l'épingle par le passage ouvert,
  * `dOuvert` celle du corps. */
@@ -41,7 +43,7 @@ function autreAuContact(monde, id, j) {
 // le pas de i vers j = i + voisin[d], la k-ième cellule du chemin : est-elle libre pour `org` ?
 function pasLibre(monde, org, i, d, k, sans) {
   const id = org.id, j = i + monde.voisin[d], p = monde.proprio[j];
-  if (monde.mur[j] !== 0 || p === id || (p !== 0 && (sans & SANS_RIVALE) === 0)) return false;
+  if (monde.mur[j] !== 0 || (p === id ? (sans & SANS_RENTRE) === 0 || monde.rendue[j] === 0 : p !== 0 && (sans & SANS_RIVALE) === 0)) return false;
   if (ferme(monde, id, i + monde.pasX[d], sans) || ferme(monde, id, i + monde.pasY[d], sans)) return false;
   if ((sans & SANS_PLAIE) === 0 && enPlaie(monde.cicatrice[j], monde.tic) === 1) return false;
   if ((sans & SANS_RIVALE) === 0 && autreAuContact(monde, id, j) !== 0) return false;
@@ -62,15 +64,15 @@ export function directionLibre(monde, org, i, j) {
 // Cherche le chemin de `org` vers la cellule d'où partent les distances de monde.travail.distances.de : `max` cellules au plus, son bout plus près que le corps
 // (étiquette `lab` ; 0 : toutes les cellules reliées) d'au moins `gain`. Rend son nombre de cellules (0 : aucun), et l'écrit dans le travail.
 function chercher(monde, org, lab, max, gain, sans) {
-  const W = monde.travail.cheminPoussee, couche = W.couche, file = W.file, de = monde.travail.distances.de, voisin = monde.voisin, liste = org.liste, tDelie = monde.tDelie, corps = monde.corps;
+  const W = monde.travail.cheminPoussee, couche = W.couche, file = W.file, de = monde.travail.distances.de, voisin = monde.voisin, liste = org.liste, corps = monde.corps, id = org.id;
   let q = 0, dCorps = LOIN;
   W.n = 0; W.depart = -1;
-  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (tDelie[i] < 0 && (lab === 0 || corps[i] === lab) && de[i] < dCorps) dCorps = de[i]; }
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (reliee(monde, id, i) && (lab === 0 || corps[i] === lab) && de[i] < dCorps) dCorps = de[i]; }
   W.dCorps = dCorps;
   if (dCorps >= LOIN) return 0;
   // (une cellule d'où `max` pas ne suffisent plus à gagner `gain` n'est pas suivie : un pas rapproche de 7 au plus)
   const seuil = dCorps - gain;
-  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (tDelie[i] < 0 && (lab === 0 || corps[i] === lab) && de[i] - 7 * max <= seuil) { couche[i] = 0; file[q++] = i; } }
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (reliee(monde, id, i) && (lab === 0 || corps[i] === lab) && de[i] - 7 * max <= seuil) { couche[i] = 0; file[q++] = i; } }
   let best = -1, dB = seuil + 1;
   for (let t = 0; t < q; t++) {
     const i = file[t], k = couche[i] + 1;
@@ -104,16 +106,16 @@ function remonter(monde, org, W, bout, sans) {
   W.depart = j;
 }
 
-// une cellule de l'organisme `id` qui tient à un cœur
-function reliee(proprio, tDelie, id, i) { return proprio[i] === id && tDelie[i] < 0; }
+// une cellule de l'organisme `id` qui tient à un cœur, et qui ne se rétracte pas : un chemin peut en partir
+function reliee(monde, id, i) { return monde.proprio[i] === id && monde.tDelie[i] < 0 && monde.rendue[i] === 0; }
 // Le passage d'un Relier, depuis celui de ses bouts qui tient au cœur : ses cellules libres à la suite, `max` au plus. Rend leur nombre.
 function suivrePassage(monde, org, t, max, sans) {
-  const W = monde.travail.cheminPoussee, c = t.chemin, n = c.length, proprio = monde.proprio, tDelie = monde.tDelie, id = org.id;
-  const debut = reliee(proprio, tDelie, id, c[0]) ? 0 : n - 1, s = debut === 0 ? 1 : -1;
+  const W = monde.travail.cheminPoussee, c = t.chemin, n = c.length, id = org.id;
+  const debut = reliee(monde, id, c[0]) ? 0 : n - 1, s = debut === 0 ? 1 : -1;
   W.n = 0; W.depart = -1;
-  if (!reliee(proprio, tDelie, id, c[debut])) return 0;
+  if (!reliee(monde, id, c[debut])) return 0;
   let k = 0;
-  while (k + 1 < n && reliee(proprio, tDelie, id, c[debut + s * (k + 1)])) k++;
+  while (k + 1 < n && reliee(monde, id, c[debut + s * (k + 1)])) k++;
   W.depart = c[debut + s * k];
   let i = W.depart;
   for (k++; k < n && W.n < max; k++) {
@@ -121,11 +123,13 @@ function suivrePassage(monde, org, t, max, sans) {
     let d = 0;
     while (d < 8 && i + monde.voisin[d] !== j) d++;
     // (le passage peut longer le corps : la règle d'un seul arc y est celle de l'ordre, pas du chemin)
-    if (d === 8 || proprio[j] === id || !pasLibre(monde, org, i, d, W.n + 1, sans)) break;
+    if (d === 8 || !pasLibre(monde, org, i, d, W.n + 1, sans)) break;
     W.cellules[W.n++] = j; i = j;
   }
   return W.n;
 }
+// la cellule i est-elle d'un bras de `id` qui se rétracte ?
+function rentre(monde, id, i) { return monde.proprio[i] === id && monde.tDelie[i] < 0 && monde.rendue[i] !== 0; }
 // les cellules qui manquent au passage d'un Relier
 function manque(monde, id, t) { let m = 0; for (let k = 0; k < t.chemin.length; k++) m += monde.proprio[t.chemin[k]] === id ? 0 : 1; return m; }
 
@@ -149,7 +153,7 @@ function mesurerPassage(monde, org, e, lab) {
   F[c] = 0; W.but[0] = c;
   D.calculer(F, W.but, 1);
   W.ouvert.set(D.de);
-  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (monde.tDelie[i] < 0 && (lab === 0 || monde.corps[i] === lab) && W.ouvert[i] < d) d = W.ouvert[i]; }
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (reliee(monde, id, i) && (lab === 0 || monde.corps[i] === lab) && W.ouvert[i] < d) d = W.ouvert[i]; }
   W.dOuvert = d;
 }
 // Le bout du chemin trouvé est-il plus près de l'épingle que le corps d'au moins `gain`, par ce passage ? Faux s'il est fermé.
@@ -171,7 +175,7 @@ export function jugerChemin(monde, org, e, lab, max, gain, passage) {
   if (n > 0 && n >= assez && (passage || avance(W, gain))) return n;
   if (passage) {
     if (manquent === 0) W.cause = C.deja;
-    else if (W.depart < 0) W.cause = C.coupe;
+    else if (W.depart < 0) W.cause = rentre(monde, id, e.chemin[0]) || rentre(monde, id, e.chemin[e.chemin.length - 1]) ? C.rentre : C.coupe;
   } else if (W.dCorps < gain) W.cause = C.deja;
   else {
     // (197 b) un reste coupé, plus près par ce passage ; du même côté d'une rivale que le corps, c'est elle qui bouche. Avant : plus près, murs seuls comptés
@@ -179,8 +183,9 @@ export function jugerChemin(monde, org, e, lab, max, gain, passage) {
     for (let a = 0; a < org.n; a++) { const i = liste[a]; if (monde.tDelie[i] >= 0 && W.ouvert[i] < W.dOuvert) W.cause = C.coupe; }
   }
   if (W.cause === 0) {
-    if (essai(SANS_PLAIE)) { W.cause = C.plaie; W.detail = finDesPlaies(monde, W); }
-    else if (essai(SANS_PLAIE | SANS_RIVALE)) { W.cause = C.rivale; W.detail = premiereRivale(monde, id, W); }
+    if (essai(SANS_RENTRE)) W.cause = C.rentre;
+    else if (essai(SANS_RENTRE | SANS_PLAIE)) { W.cause = C.plaie; W.detail = finDesPlaies(monde, W); }
+    else if (essai(SANS_RENTRE | SANS_PLAIE | SANS_RIVALE)) { W.cause = C.rivale; W.detail = premiereRivale(monde, id, W); }
     else W.cause = C.mur;
   }
   W.n = 0;

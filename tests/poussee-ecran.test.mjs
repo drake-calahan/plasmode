@@ -1,4 +1,4 @@
-// Décisions 182 (b), (c), 191 (b) du cahier du J3 (lot T2b-1a), l'écran de la Poussée : la trame porte son chemin (champ 54), l'aperçu montre celui que la règle
+// Décisions 182 (b), (c), 191 (b) du cahier du J3 (lot T2b-1a), l'écran de la Poussée : la trame porte son chemin (champ 56), l'aperçu montre celui que la règle
 // prendra, cellule par cellule, avec son prix ; pendant la Poussée il se remplit ; un refus dit ce qui bloque et quoi faire, avant de payer.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1a.mjs.
 import test from 'node:test';
@@ -24,7 +24,7 @@ const W = 104, R = F.RAISONS, { pousser } = F.COMMANDES, net = t => t.replaceAll
 const APPEL = { numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue }, CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
 const COEUR = { x: 52, y: 52, tresor: [30, 0, 0], plafond: [60, 0, 0] }, ACTES = ['appel', 'poussee', 'priorite', 'tenir', 'coupe', 'morsure'];
 const lire = (o = {}) => F.creerLecteur().lire(trameEveil({ corps: CORPS, coeurs: [COEUR], epingles: [APPEL], jetons: { libres: 1 }, tic: 300, j2: codeAzur(CORPS.length, 0), ...o }));
-/** Écrit dans la trame `v` la ligne `ligne` du champ 54 : le chemin `cellules`, dont `faites` sont nées ; un refus et son détail. */
+/** Écrit dans la trame `v` la ligne `ligne` du champ 56 : le chemin `cellules`, dont `faites` sont nées ; un refus et son détail. */
 function poser(v, ligne, { cellules = [], faites = 0, raison = 0, detail = 0, epingle = 3 } = {}) {
   const P = v.cheminsPoussee, b = ligne * F.PP_LARGEUR;
   P.fill(0, b, b + F.PP_LARGEUR);
@@ -35,7 +35,7 @@ function poser(v, ligne, { cellules = [], faites = 0, raison = 0, detail = 0, ep
 const DROIT = segment(67, 52, 74, 52);   // huit cellules devant la tête du bras
 const camera = () => { const c = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(c, 1400, 966); poserBoite(c, { cx: 52, cy: 52, rayon: 50 }); return c; };
 
-// ---------------------------------------------------------------- la trame : le champ 54
+// ---------------------------------------------------------------- la trame : le champ 56
 
 /** Premier contact, un Appel vers le bas du lieu, un trésor plein, joué `t` tics. */
 function contact(t = 300, tresor = 40) {
@@ -48,12 +48,13 @@ const vueDe = (s, lit) => { const t = prendreTrame(s.P), v = lit(s.lecteur.lire(
 const ligneLue = (v, l) => { const b = l * F.PP_LARGEUR, P = v.cheminsPoussee, n = P[b + F.PP_N]; return { epingle: P[b + F.PP_EPINGLE], n, faites: P[b + F.PP_FAITES], prix: P[b + F.PP_PRIX], paye: P[b + F.PP_PAYE], fin: P[b + F.PP_FIN], raison: P[b + F.PP_RAISON], detail: P[b + F.PP_DETAIL], cellules: Array.from(P.subarray(b + F.PP_PREMIER, b + F.PP_PREMIER + n)) }; };
 const VIDE = { epingle: 0, n: 0, faites: 0, prix: 0, paye: 0, fin: 0, raison: 0, detail: 0, cellules: [] };
 
-test('182 (c) : le champ 54 porte deux chemins, la Poussée en cours et l\'aperçu ; 240 octets de plus', () => {
+test('182 (c) : le champ 56 porte deux chemins, la Poussée en cours et l\'aperçu ; 240 octets de plus', () => {
   const d = F.disposition(104, 104), p = d.parties.cheminsPoussee;
-  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [54, 'Int32', 2, 30, 240]); »
-  assert.deepEqual([d.champs.at(-2).numero, p.type, p.lignes, p.largeur, p.octets], [54, 'Int32', 2, 30, 240]);
-  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18248 + 240); »
-  assert.equal(p.decalage + p.octets, 79 * 104 * 104 + 18248 + 240);
+  // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « […], [54, 'Int32', 2, 30, 240]); » et « 79 * 104 * 104 + 18248 + 240 »
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.deepEqual([d.champs.at(-1).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]); »
+  assert.deepEqual([d.champs.at(-2).numero, p.type, p.lignes, p.largeur, p.octets], [56, 'Int32', 2, 30, 240]);
+  // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(F.tailleTrame(104, 104), 79 * 104 * 104 + 18460 + 240); »
+  assert.equal(p.decalage + p.octets, 79 * 104 * 104 + 18460 + 240);
   assert.equal(F.PP_LARGEUR, F.PP_PREMIER + F.PP_CELLULES);
 });
 
@@ -80,7 +81,7 @@ test('182 (c) : l\'aperçu montre le chemin que la règle prend ; pendant la Pou
   assert.ok(plein, 'le chemin s\'est rempli');
 });
 
-test('182 (b) : un aperçu refusé porte sa raison et ce qu\'il faut savoir d\'elle (le tic où la plaie se referme, la rivale) ; la Poussée d\'une rivale n\'entre pas au champ 54', () => {
+test('182 (b) : un aperçu refusé porte sa raison et ce qu\'il faut savoir d\'elle (le tic où la plaie se referme, la rivale) ; la Poussée d\'une rivale n\'entre pas au champ 56', () => {
   const s = contact(), { m } = s, o = m.organismes[1], e = o.etat.intentions[0];
   // une plaie sur tout ce qui n'est pas au corps : rien ne naît avant qu'elle se ferme
   for (let i = 0; i < m.N; i++) if (m.mur[i] === 0 && m.proprio[i] === 0) m.cicatrice[i] = m.tic + 200;
@@ -173,6 +174,7 @@ test('182 (b) : refusé, l\'aperçu se ferme et la ligne dit ce qui bloque et qu
   net2(R.plaieFraiche, 421, 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:12. Attends, ou appelle d\'un autre côté.', 'Elle n\'y poussera rien : une plaie l\'arrête encore 0:11. Attends, ou appelle d\'un autre côté.');
   net2(R.rivaleDevant, 2, 'Elle n\'y poussera rien : Azur lui barre le passage. Mords-la ou coupe-la.');
   net2(R.murDevant, 0, 'Elle n\'y poussera rien : un mur l\'arrête. Appelle au coin du mur, puis derrière.');
+  net2(R.brasSeRetracte, 0, 'Elle n\'y poussera rien : le bras qui y mène se rétracte. Attends qu\'il soit parti.');   // (réunion de T2b-1b et de T2b-1a, § 0.83 du cahier)
   for (const raison of [R.plaieFraiche, R.rivaleDevant]) { const t = texteRefus(pousser, raison); assert.doesNotMatch(t, /NaN|undefined|0:00/); conforme(t); }   // sans son détail
 });
 

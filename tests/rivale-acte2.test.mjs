@@ -151,7 +151,8 @@ test('J3-88 (épingle avec proposition) : la proposition vue du joueur, son déc
 
 test('J3-88 (rivale, épingle) : les feuilles tiennent dans 200 px en paysage et 344 px en portrait ; leurs textes passent le lexique ; la grille de plus de 3 boutons', () => {
   assert.ok(STYLE.includes('.hud .feuille-j2[data-grille="2"] section.decision > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }'), 'la grille de 2 colonnes');
-  assert.ok(STYLE.includes('.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision > div { grid-template-columns: repeat(3, max-content); }'), 'au portrait, 3 colonnes');
+  // Forme d'avant : `repeat(3, max-content)`, « au portrait, 3 colonnes ». (Décision 197 e, la réunion de T2b) trois à 390 px, comme avant ; plus si la fenêtre est plus large : à 823 × 966, [Poussée] tombait sous le bas de la feuille.
+  assert.ok(STYLE.includes('.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision > div { grid-template-columns: repeat(auto-fill, minmax(96px, max-content)); }'), 'au portrait, autant de colonnes de 96 px que la feuille en tient');
   assert.ok(STYLE.includes('.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.vu { flex: 1 0 100%; }'));
   assert.ok(STYLE.includes('.hud .feuille-j2[data-forme="portrait"][data-grille="2"] section.decision { flex: 1 0 100%; order: 2; }'));
   // les cas les plus longs : à merci (6 boutons), Pacte et Pacte rompu, de grands nombres

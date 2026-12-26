@@ -10,7 +10,7 @@ import { creerEcranJ2 } from '../../src/interface/ecran-j2.js';
 import { creerLentilles } from '../../src/interface/lentilles.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
 import { Peau } from '../../src/v2/peau.js';
-import { GI_LARGEUR, EP_LARGEUR, CO_LARGEUR } from '../../src/logique/trame-format.js';
+import { GI_LARGEUR, EP_LARGEUR, CO_LARGEUR, CE_LARGEUR, CE_SAT, SAT_LAMBEAU, TA_LARGEUR, IA_LARGEUR } from '../../src/logique/trame-format.js';
 import { fabriquerTrame } from './fabrique-trame.mjs';
 import { codeAzur } from './gestes-s1.mjs';
 import { creerDocument, role } from './dom.mjs';
@@ -36,6 +36,20 @@ export function vueDe(description, lignes = {}) {
   const v = creerLecteur().lire(fabriquerTrame(description));
   for (const [nom, l] of [['gisements', GI_LARGEUR], ['epingles', EP_LARGEUR], ['coeurs', CO_LARGEUR]]) (lignes[nom] ?? []).forEach((t, r) => { for (let k = 0; k < l && k < t.length; k++) v[nom][r * l + k] = t[k]; });
   return v;
+}
+/** (T2b-1b) Les cellules `gris` ([x, y] ou indices) de `vue` sont des restes : coupées de tout cœur (champ 2, SAT_LAMBEAU). Rend `vue`. */
+export function griser(vue, gris) {
+  for (const c of gris) vue.cellules[CE_LARGEUR * (Array.isArray(c) ? c[1] * vue.W + c[0] : c) + CE_SAT] = SAT_LAMBEAU;
+  return vue;
+}
+/** (T2b-1b) Les trois gestes du sixième joueur neuf qui voulaient un Appel et ont eu Azur (docs/v2/s1/neuf-s1-1-f.md), relevés sur sa page. */
+export const GESTES_F = JSON.parse(readFileSync(new URL('../donnees/viser-192.json', import.meta.url), 'utf8'));
+/** La vue d'un geste `e` de GESTES_F, restes gris, odeurs et épingles d'Azur compris. */
+export function vueGeste(e) {
+  const vue = griser(vueRatee(e), e.gris);
+  e.taches.forEach((t, r) => t.forEach((q, k) => { vue.taches[r * TA_LARGEUR + k] = q; }));
+  e.annonces.forEach((t, r) => t.forEach((q, k) => { vue.intentionsAutres[r * IA_LARGEUR + k] = q; }));
+  return vue;
 }
 /** La vue d'un ordre raté `e` de RATES. */
 export function vueRatee(e, { libres = 1 } = {}) {
@@ -80,9 +94,10 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
   redimensionner(camera, taille[0], taille[1], taille[0] === L ? DISPO.marges : undefined);
   poserBoite(camera, c.rayon ? c : { cx: c.cx, cy: c.cy, rayon: 50 });
   if (c.echelle) { camera.echelle = c.echelle; camera.palier = c.palier; camera.cx = c.cx; camera.cy = c.cy; }
+  if (c.marges) camera.marges = c.marges;   // (T2b-1b) la caméra relevée sur la page, marges comprises
   if (graine > 0) camera.ondes = ondesDe(graine, vue.W, vue.H);
   const p0 = page === null ? null : pageDe(vue, camera, page);
-  function jouer(points, avant) {
+  function jouer(points, avant, tenu = 0) {
     const soumis = [], lances = [];
     const ctl = creerControle({ camera, notions, priorite: true, soumettre: o => soumis.push(o), lancerFantome: o => lances.push(o) });
     ctl.trame(vue); if (p0 !== null) ctl.etiquettes(p0.azur, p0.scene, p0.mots);
@@ -90,7 +105,7 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
     const p = (phase, [x, y]) => { ctl.gestes.pointeur({ phase, id: 1, x, y, t, genre, bouton: 0 }); t += 40; ctl.image(t, 0); };
     const cam = { cx: camera.cx, cy: camera.cy };
     if (avant) avant(ctl, p);
-    if (points.length === 1) { p('bas', points[0]); p('haut', points[0]); } else {
+    if (points.length === 1) { p('bas', points[0]); for (let k = 0; k < tenu; k += 50) { t += 50; ctl.image(t, 0.05); } p('haut', points[0]); } else {
       const [a, b] = points;
       p('bas', a); for (let k = 1; k <= 4; k++) p('bouge', [a[0] + (b[0] - a[0]) * k / 4, a[1] + (b[1] - a[1]) * k / 4]);
       trace = ctl.etat().ruban; ruban = trace?.genre ?? null; p('haut', b);
@@ -101,6 +116,8 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
   }
   return {
     camera, vue, ecrits: p0?.ecrits ?? [], scene: p0?.scene ?? null, glisser: (de, a) => jouer([de, a]), toucher: (a, avant) => jouer([a], avant),
+    /** (T2b-1b) le doigt posé en `a` et tenu 550 ms : l'appui long. */
+    appuyer: a => jouer([a], null, 550),
     /** Un trait de la Lame armée de `de` à `a` : les aperçus demandés. */
     glisserLame: (de, a) => jouer([de, a], ctl => { if (!ctl.bouton('lame')) throw new Error('la Lame ne s\'arme pas'); }).lances,
     ecran: (x, y) => { const q = versEcran(camera, x + 0.5, y + 0.5); return [q.x, q.y]; },

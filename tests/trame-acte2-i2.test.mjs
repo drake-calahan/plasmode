@@ -35,9 +35,9 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.champs.length, 48, `${nom} : 48 champs`); »
     // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(d.champs.length, 50, `${nom} : 50 champs`); »
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(d.champs.length, 51, `${nom} : 51 champs`); »
-    // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(d.champs.length, 53, `${nom} : 53 champs`); »
-    // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.equal(d.champs.length, 54, `${nom} : 54 champs`); »
-    assert.equal(d.champs.length, 55, `${nom} : 55 champs`);
+    // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(d.champs.length, 53, `${nom} : 53 champs`); »
+    // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.champs.length, 56, `${nom} : 56 champs`); »
+    assert.equal(d.champs.length, 57, `${nom} : 57 champs`);
     const attendu = [
       // refondu au lot U1a du J3 (U1-3, décision 125 b : OB_GISEMENT et OB_ETAPE au champ 14, deux Int32 de plus, les champs 15 à 46 décalés de 8 octets ; la trame fait 78·N + 17 432 octets) ; forme d'avant : « [39, 'relations', 76 * N + 14964, 304, [['relations', 'Int32', 4, 19]]], »
       [39, 'relations', 76 * N + 14972, 304, [['relations', 'Int32', 4, 19]]],
@@ -73,9 +73,9 @@ test('J3-85 (39 à 45) : les champs 39 à 45 aux décalages de la décision 85 (
     // refondu au lot S1-1c (docs/v2/s1/SPEC.md § 2.11, § 2.17 et § 3.1 : les champs 48, « Échéances », Int32 × 6 × 8, et 49, « Budget du pouls », Float32 × 8, suivent le champ 50 ; la trame fait 78·N + 18 080 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 17856, `${nom} : fin de la trame`); »
     // refondu à la décision 162 (e) (cahier du J3, § 0.44 : le champ 51, « Vivres de la rivale », Int32 × 6, suit le champ 49 ; la trame fait 78·N + 18 104 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 18080, `${nom} : fin de la trame`); »
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 18104, `${nom} : fin de la trame`); »
-    // refondu à la décision 182 (c) (cahier du J3, § 0.64 : le champ 54, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 53 ; la trame fait 79·N + 18 488 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18248, `${nom} : fin de la trame`); »
-    // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 54 ; la trame fait 79·N + 18 920 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18488, `${nom} : fin de la trame`); »
-    assert.equal(d.taille, 79 * N + 18920, `${nom} : fin de la trame`);
+    // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18248, `${nom} : fin de la trame`); »
+    // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18700, `${nom} : fin de la trame`); »
+    assert.equal(d.taille, 79 * N + 19132, `${nom} : fin de la trame`);
     assert.equal(F.tailleTrame(W, H), d.taille);
   }
   // colonnes

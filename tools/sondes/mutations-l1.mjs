@@ -70,8 +70,8 @@ const MUTATIONS = [
   ['D83d', 'J3-83 (d) : deux pas par seconde (deux passages au tic ≡ 9)', 'src/logique/coeur.js',
     '  if (neuf) avancerDeplacements(monde);', '  if (neuf) { avancerDeplacements(monde); avancerDeplacements(monde); }', DEP],
   ['D83e', 'J3-83 : prix pris avant de savoir la case suivante libre d\'un autre cœur (contre-épreuve, C4)', 'src/logique/coeur.js',
-    '      if (occupe) continue;\n      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; }\n',
-    '      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; }\n      if (occupe) continue;\n', DEP],
+    '      if (occupe) continue;\n      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; org.etatJ2.comptes[CG_COEUR] += PRIX_PAS_COEUR; }\n',
+    '      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; org.etatJ2.comptes[CG_COEUR] += PRIX_PAS_COEUR; }\n      if (occupe) continue;\n', DEP],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

@@ -31,6 +31,8 @@ export const BOUTONS = gele({
   // (lot I5-carmin-b, décision 145 h, voie P2) [Remplacer] sur la feuille de l'épingle
   // (sprint S1, lot S1-1b, § 3.2) [Tenir] sur la feuille de l'épingle
   tenir: 'Tenir',
+  // (T2b-1b, 4) sur la feuille d'une croix « Rompu ici » : l'ordre de la barre, ses deux bras déjà trouvés
+  recoudre: 'Relier',
   // (lot S1-1d, § 3.2) [D'abord] sur la feuille de l'épingle : elle est servie la première
   dabord: 'D\'abord',
   // (décision 154 f ; 157 i) l'Appel à l'endroit touché, sur la feuille d'une rivale, d'une de ses formes ou de ses épingles
@@ -283,7 +285,8 @@ const nomAction = g => ACTIONS[g | 0] ?? ACTIONS[0];
 const NOMS_DATES = ACTIONS.map(a => a[0].toUpperCase() + a.slice(1));
 // (S1-2c3, décision 173 a, 3) le sort dit les mots de la plaque Menace. Forme d'avant : « Sort d'Azur dans 5 s »
 const GENRE_SORT = 7;
-export const epingleDans = (genre, souche, tics) => ((genre | 0) === GENRE_SORT ? `${nomSouche(souche)} dévore ton cœur ${dansSecondes(tics)}` : `${NOMS_DATES[genre | 0] ?? NOMS_DATES[0]} ${deSouche(nomSouche(souche))} ${dansSecondes(tics)}`);
+// (décision 194 f) `cible` : à qui est le cœur, négative si elle l'épargne (trame.md, champ 24). Forme d'avant : « dévore ton cœur » pour tous les sorts
+export const epingleDans = (genre, souche, tics, cible = 1) => ((genre | 0) === GENRE_SORT && Math.abs(cible) === 1 ? `${nomSouche(souche)} ${cible > 0 ? 'dévore' : 'va épargner'} ton cœur ${dansSecondes(tics)}` : `${NOMS_DATES[genre | 0] ?? NOMS_DATES[0]} ${deSouche(nomSouche(souche))} ${dansSecondes(tics)}`);
 
 // (Lot U1d du J3, U1-13 ; Choix 8 du lot U1c) Sous u1, la ligne de l'Humeur dit sa borne : « Humeur + 2 · au plus + 5 »
 // (la borne de feuilleTraiter, « bornée à + 5 »).

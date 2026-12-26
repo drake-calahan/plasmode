@@ -13,6 +13,7 @@
 //   `detache`, deux parts détachées du cœur : rien n'y pousse ; `mur`, aucun passage ; `pres`, le chemin par le corps ne dépasse pas
 //   DETOUR_MIN fois le passage (164 f : il n'est pas plus long que lui ; 2 fois avant) ; `loin`, plus de RELIER_MAX cellules libres.
 import { PAS, DIAGONALE, LOIN } from './distances.js';
+import { enPlaie } from './coupe.js';
 import { CAUSES_RELIER } from './trame-format.js';
 import { ORGANISMES_MAX } from './monde.js';
 
@@ -147,6 +148,15 @@ export function noterTetes(monde, id, t, tetes) {
   while (b >= 0 && proprio[c[b]] === id) b--;
   tetes[0] = a < n && proprio[c[a]] === 0 ? c[a] : -1;
   tetes[1] = b >= 0 && proprio[c[b]] === 0 ? c[b] : -1;
+}
+/**
+ * (T2b-1b, décision 191 c) Une plaie fraîche (coupe.js) ferme-t-elle les deux têtes de l'épingle t ? Rien ne peut alors y naître : l'usure attend (intention.js,
+ * user). La plaie d'une coupe dure 360 tics et l'usure 300 : posé sur la croix du scalpel, un Relier tombait avant qu'elle se referme (docs/v2/s1/lot-t2b-1b.md).
+ */
+export function plaieDevant(monde, id, t) {
+  const T = monde.travail.tetesRelier, cicatrice = monde.cicatrice;
+  noterTetes(monde, id, t, T);
+  return T[0] >= 0 && T[1] >= 0 && enPlaie(cicatrice[T[0]], monde.tic) === 1 && enPlaie(cicatrice[T[1]], monde.tic) === 1;
 }
 /** Les cellules du passage de l'épingle t (les bouts non compris) qui sont au corps `id`. */
 export function pousseesDe(monde, id, t) {

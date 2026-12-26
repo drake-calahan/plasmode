@@ -7,10 +7,10 @@
 //
 // Elle fait son chemin (182 a ; chemin-poussee.js le cherche) : une cellule tous les `cadence` tics jusqu'à `fin`, `cellules` au plus, au prix d'une cellule neuve
 // (composition × mNeuve, 0,75 S). Avant : min(40 ; trésor S) versé à la cellule du cœur en 60 tics ; ces S nourrissaient tout le corps et se perdaient avant le
-// bout du bras. Le refus, avant de payer, quand le bout du chemin ne serait pas plus près de l'épingle d'au moins `gain` : jugerChemin en dit la cause (36 à 40).
+// bout du bras. Le refus, avant de payer, quand le bout du chemin ne serait pas plus près de l'épingle d'au moins `gain` : jugerChemin en dit la cause (36 à 41).
 // La ligne etatJ2.poussees de l'organisme (corps.js) porte le chemin. Juste avant les naissances du tic, avancerPoussees paie la cellule suivante : le prix passe
 // du trésor au chantier de la cellule d'avant, qui la fait naître aussitôt ; rien n'est pris d'avance, rien n'est à rendre. Un chemin coupé (une rivale, une plaie,
-// une cellule morte), une épingle qui a bougé, ou un bout atteint avant la fin : il se refait du corps d'à présent, avec les cellules qui restent. L'épingle partie,
+// une cellule morte), un bras qui se rétracte, une épingle qui a bougé, ou un bout atteint avant la fin : il se refait du corps d'à présent, avec les cellules qui restent. L'épingle partie,
 // il s'arrête. Le Trésor gonflé (place `poussee`, 60 au lieu de 40) donne 22 cellules et 88 tics.
 //
 // Le raid de Carmin (rivales/carmin.js, `quantiteRaid`) garde la règle d'avant : q0 passe du trésor à `reste`, et à chaque tic jusqu'à fin,
@@ -37,7 +37,7 @@ import { POUSSEE_CADENCE, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PP_EPINGLE, PP
  */
 export const POUSSEE = Object.freeze({ quantite: 40, duree: 60, facteur: 3, tresorMin: 1, cadence: POUSSEE_CADENCE, cellules: POUSSEE_CELLULES, gain: PAS * POUSSEE_CELLULES_MIN, cellulesMin: POUSSEE_CELLULES_MIN });
 /** Les raisons du refus (commandes.js, RAISONS), à l'indice de la cause (CAUSES_POUSSEE). */
-const RAISONS_CHEMIN = ['', 'bras déjà là', 'bras coupé', 'plaie fraîche', 'rivale devant', 'mur devant'];
+const RAISONS_CHEMIN = ['', 'bras déjà là', 'bras coupé', 'plaie fraîche', 'rivale devant', 'mur devant', 'bras qui se rétracte'];
 
 /**
  * Le trésor S qu'il faut au cœur de l'organisme o pour pousser : `tresorMinJoueur` du lieu pour le joueur (organisme 1),
@@ -169,12 +169,12 @@ export function avancerPoussees(monde) {
   }
 }
 function faireCellule(monde, org, p) {
-  const { proprio, tDelie } = monde, id = org.id, H = org.etat.coeurs[p.coeur], r = rangEpingle(org, p.epingle);
+  const { proprio, tDelie, rendue } = monde, id = org.id, H = org.etat.coeurs[p.coeur], r = rangEpingle(org, p.epingle);
   if (H === undefined || H.cellule < 0 || r < 0) return;
   while (p.faites < p.n && proprio[p.chemin[p.faites]] === id && tDelie[p.chemin[p.faites]] < 0) p.faites++;
   const e = org.etat.intentions[r], but = e.y * monde.L + e.x;
   let i = p.faites > p.debut ? p.chemin[p.faites - 1] : p.depart;
-  let d = p.faites < p.n && p.but === but && e.type !== TYPE_RELIER && proprio[i] === id && tDelie[i] < 0 ? directionLibre(monde, org, i, p.chemin[p.faites]) : -1;
+  let d = p.faites < p.n && p.but === but && e.type !== TYPE_RELIER && proprio[i] === id && tDelie[i] < 0 && rendue[i] === 0 ? directionLibre(monde, org, i, p.chemin[p.faites]) : -1;
   if (d < 0) {
     // le chemin se refait, du corps d'à présent : une cellule plus près suffit (l'ordre est donné)
     const reste = (p.fin - monde.tic) / POUSSEE.cadence, place = cellulesAuPlus(monde, org, H) - p.faites, n = tracerPoussee(monde, org, e, monde.corps[H.cellule], reste < place ? reste : place, PAS, e.type === TYPE_RELIER);
@@ -193,7 +193,7 @@ function faireCellule(monde, org, p) {
 }
 
 /**
- * Écrit dans `t`, à partir de `b`, le chemin de la Poussée en cours de l'organisme o (champ 54, PP_* de trame-format.js) ; des 0 sans elle. La trame l'écrit pour le
+ * Écrit dans `t`, à partir de `b`, le chemin de la Poussée en cours de l'organisme o (champ 56, PP_* de trame-format.js) ; des 0 sans elle. La trame l'écrit pour le
  * joueur, l'aperçu pour la jumelle où sa commande vient de jouer : le même calcul que la règle, puisque c'est sa ligne.
  */
 export function ecrireChemin(monde, o, t, b) {

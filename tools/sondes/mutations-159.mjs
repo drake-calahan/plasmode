@@ -34,7 +34,7 @@ const MUTATIONS = [
   ['B2', 'dévoré, la ligne de cause est celle d\'avant', FI, 'return azur.devore ?', 'return false ?', carte],
   ['B3', 'le suivi ne lit pas qui a dévoré le joueur', VE, 'a1 === JOUEUR && V[b + EV_A2] === s.org) s.devore', 'a1 === JOUEUR) s.devore', carte],
   ['B4', 'la carte garde la dernière suite, pas la plus longue', VE, 'if (k > s.serie) {', 'if (k > 0) {', carte],
-  ['B5', 'la pression et le siège ne se distinguent pas', VE, 's.siege = (V[VO_SIEGE] & VO_ASSIEGEE) !== 0;', 's.siege = true;', carte],
+  ['B5', 'la pression et le siège ne se distinguent pas', VE, 's.siege = s.faims === k;', 's.siege = true;', carte],
   ['B6', 'une merci perdue n\'est pas dite', VE, "if (s.pas > 0 && k >= s.pas) s.merci = 'tenue';", '', carte],
   ['B7', 'son cœur mort se dit comme un temps passé', VE, "a1 < 0 ? 'coeurMort' : 'passee'", "'passee'", carte],
   ['B8', 'la merci d\'Azur sur le joueur, levée, compte pour la sienne', VE, 'V[b + EV_A2] === s.org && s.merci !== null', 's.merci !== null || a1 >= 0', carte],

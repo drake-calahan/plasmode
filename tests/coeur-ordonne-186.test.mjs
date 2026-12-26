@@ -122,3 +122,16 @@ test('186 (b) : pendant l\'ordre, « Trésor plein : dépense-le » ne propose p
   assert.equal(plein(false, ['deplacerCoeur']), 'Trésor plein : dépense-le (Déplacer le cœur)'); assert.equal(plein(true, ['deplacerCoeur']), '');
   assert.equal(plein(true, ['deplacerCoeur', 'exprimer']), plein(false, ['exprimer']), 'les autres gestes restent');
 });
+
+// (vu sur la vraie page en recevant T2b-1a, 823 × 707, Premier contact, graine 1 : « Trésor plein : dépense-le (Déplacer le cœur) » à côté de « rapproche ton cœur du flocon, c'est gratuit »)
+test('197 (a), la réunion de T2b : un cœur affamé se déplace sans rien payer, « Trésor plein : dépense-le » ne le propose plus ; un cœur qui mange, oui, même à côté d\'un affamé', () => {
+  const plein = (faims, notions) => {
+    const v = F.creerLecteur().lire(trameEveil({ corps: goutte(52, 52), tic: 300, coeurs: faims.map((faim, k) => ({ x: 52 + 2 * k, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0], faim })) })); v.chemins.fill(0); v.budget[F.BP_PLEIN] = 3;
+    return net(modeleHud({ vue: v, etat: {}, camera: cameraDe(v), disposition: disposition(1400, 966), notions }).bandeau.economie?.plein ?? null);
+  };
+  const DIT = 'Trésor plein : dépense-le (Déplacer le cœur)', N = ['deplacerCoeur'];
+  for (const faim of [0, 1, 2]) assert.equal(plein([faim], N), DIT, `${faim} pouls sans sucre : le pas se paie 2 S`);
+  for (const faim of [3, 9]) assert.equal(plein([faim], N), '', `${faim} pouls : c'est gratuit`);
+  assert.deepEqual([plein([4, 0], N), plein([0, 4], N), plein([4, 4], N)], [DIT, DIT, '']);
+  assert.equal(plein([4], [...N, 'exprimer']), plein([4], ['exprimer']), 'les autres gestes restent');
+});

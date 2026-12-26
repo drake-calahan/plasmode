@@ -19,7 +19,7 @@ import { prixExpression, attenteGratuite } from './evolution/expression.js';
 import { placeJeu } from './evolution/regles-propres.js';
 import { PC } from './evolution/alleles.js';
 import { estCarmin } from './rivales/carmin.js';
-import { GENRES_INTENTION } from './trame-format.js';
+import { GENRES_INTENTION, CG_AUTRE, CG_COEUR } from './trame-format.js';
 
 // ---------------------------------------------------------------- trésor, Lobe gras, repu (cahier du jalon 1, § 7.3)
 
@@ -663,7 +663,7 @@ function fondreCoeur(monde, org, p, r) {
   // Quorum (lot E1b du J3, partie 3 § 2.2) : drapeau `quorum` du jeu de la cellule du cœur qui fond ; son trésor brûle
   // (pertes de l'organisme) au lieu de passer à r
   if (placeJeu(monde, org, Pc.cellule, PC.quorum) === 1) {
-    for (let k = 0; k < monde.K; k++) { const t = Pc.tresor[k]; monde.brule[k] += t; E.cumul.pertes[k] += t; Pc.tresor[k] = 0; }
+    for (let k = 0; k < monde.K; k++) { const t = Pc.tresor[k]; monde.brule[k] += t; E.cumul.pertes[k] += t; Pc.tresor[k] = 0; if (k === 0) org.etatJ2.comptes[CG_AUTRE] += t; }
     oterCoeur(monde, org, p, r);
     return;
   }
@@ -998,7 +998,7 @@ export function brulerTresorsGonfles(monde) {
     for (let h = 0; h < coeurs.length; h++) {
       const H = coeurs[h];
       if (placeJeu(monde, org, H.cellule, PC.greffeTresor) !== 1) continue;
-      for (let k = 0; k < monde.K; k++) { const q = 0.02 * H.tresor[k]; H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q; }
+      for (let k = 0; k < monde.K; k++) { const q = 0.02 * H.tresor[k]; H.tresor[k] -= q; monde.brule[k] += q; org.etat.cumul.pertes[k] += q; if (k === 0) org.etatJ2.comptes[CG_AUTRE] += q; }
     }
   }
 }
@@ -1204,7 +1204,7 @@ export function avancerDeplacements(monde) {
       let occupe = false;
       for (let q = 0; q < cs.length; q++) if (q !== h && cs[q].cellule === j) occupe = true;
       if (occupe) continue;
-      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; }
+      if (!gratuit) { H.tresor[0] -= PRIX_PAS_COEUR; monde.brule[0] += PRIX_PAS_COEUR; org.etat.cumul.pertes[0] += PRIX_PAS_COEUR; org.etatJ2.comptes[CG_COEUR] += PRIX_PAS_COEUR; }
       tissu[c] = 0; tissu[j] = 1; H.cellule = j;
       publier(monde, 'coeurDeplace', { org: id, coeur: h, vers: j, cause: 'commande' });
       if (j === t && !gratuit) D.actif = 0;

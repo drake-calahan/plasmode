@@ -29,7 +29,7 @@ const MUTATIONS = [
   ['P8', 'le trésor payé d\'avance', PO, '(H.tresor[0] < quantiteRaid ? H.tresor[0] : quantiteRaid) : 0, au', '(H.tresor[0] < quantiteRaid ? H.tresor[0] : quantiteRaid) : n * prixCellule(org), au', chemin],
   ['P9', 'bouché, le chemin ne se refait pas', PO, "p.but = but;\n    suivre(p, monde.travail.cheminPoussee);\n    if (n === 0) return;", 'return;', chemin],
   ['P10', 'un bras coupé se dit après la plaie', CP, 'if (monde.tDelie[i] >= 0 && W.ouvert[i] < W.dOuvert) W.cause = C.coupe;', '', chemin],
-  ['P11', 'la plaie se dit après la rivale', CP, "if (essai(SANS_PLAIE)) { W.cause = C.plaie; W.detail = finDesPlaies(monde, W); }\n    else if", 'if', chemin],
+  ['P11', 'la plaie se dit après la rivale', CP, "else if (essai(SANS_RENTRE | SANS_PLAIE)) { W.cause = C.plaie; W.detail = finDesPlaies(monde, W); }\n    else if", 'else if', chemin],   // (motif refait à la réunion de T2b-1b : un bras qui se rétracte se dit avant ; avant, « if (essai(SANS_PLAIE)) … »)
   ['P12', 'le bras déjà là pousse encore', CP, 'else if (W.dCorps < gain) W.cause = C.deja;', 'else if (false) W.cause = C.deja;', chemin],
   ['P13', 'elle paie après les naissances du tic', RG, 'avancerPoussees(monde); bourgeonner(monde);', 'bourgeonner(monde); avancerPoussees(monde);', chemin],
   ['P14', 'Azur annonce une Poussée qui n\'a pas de chemin', RV, 'if (pousseeUtile(monde, org, I[a])) ajouter', 'ajouter', ['tests/front-commun.test.mjs']],
@@ -47,7 +47,7 @@ const MUTATIONS = [
   ['E1', 'l\'aperçu ne porte pas le chemin', FA, 'if (refus === 0) { ecrireChemin(m, 1, t, 0); return; }', 'if (refus === 0) return;', ecran],
   ['E2', 'l\'aperçu refusé ne porte pas sa raison', FA, 't[PP_EPINGLE] = c.epingle | 0; t[PP_RAISON] = refus;', '', ecran],
   ['E3', 'l\'aperçu refusé tait le détail', FA, 't[PP_DETAIL] = e.detail | 0;', ';', ecran],
-  ['E4', 'la Poussée d\'une rivale entre au champ 54', TR, 'ecrireChemin(monde, 1, po, 0)', 'ecrireChemin(monde, poussee(monde, 1) === null ? 2 : 1, po, 0)', ecran],
+  ['E4', 'la Poussée d\'une rivale entre au champ 56', TR, 'ecrireChemin(monde, 1, po, 0)', 'ecrireChemin(monde, poussee(monde, 1) === null ? 2 : 1, po, 0)', ecran],
   ['E5', 'la carte ne dessine pas le chemin', TO, 'for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);', '', ecran],
   ['E6', 'les cellules nées ne se remplissent pas', TO, 'c.faites = T[b + PP_FAITES];', 'c.faites = 0;', ecran],
   ['E7', 'aucun prix au bout du chemin', TO, 'if (v === null && T !== undefined && T[A1 + PP_N] > 0) {', 'if (false) {', ecran],

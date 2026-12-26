@@ -41,11 +41,12 @@ import {
   TB_PHI_COEUR, TB_VERROU, PI_LARGEUR, PI_CARTES, PI_CARTE_LARGEUR, PI_FOCUS, PI_LOCUS_ATTENTE, PI_ALLELE_ATTENTE, CASE_GREFFE, AC_LARGEUR,
   AC_PROGRESSION, AC_PERTE, PA_REPUBLIEE, AF_LARGEUR, SA_LARGEUR, SA_LIGNES, MA_LARGEUR, PF_LARGEUR, CT_LIGNES, CT_LARGEUR, CT_TENUE, CT_PRESSION, EJ_LARGEUR,
   EJ_LIGNES, JJ_PREMIERE, JJ_LIGNES, SO_VIVANT, SO_PACTE, SO_FUSIONNEE, GENRES_INTENTION, TYPE_MORSURE, CP_LARGEUR, TI_ATTENTE, RE_LIGNES, RE_LARGEUR, SH_SEL,
-  GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE,
+  GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE, VO_FAIMS,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
   VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU,
   PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR,
+  CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
 } from './trame-format.js';
 import { MERCI, assiegee, vivresDuCoeur, coeurCompte } from './traiter.js';
 import { vivres, affamee } from './rivales/rivale.js';
@@ -54,6 +55,7 @@ import { nbJalons } from './route.js';
 import { pousseesDe } from './relier.js';
 import { seuilTenue } from './tenue.js';
 import { ecrireRetenueTrame } from './retenue.js';
+import { ecrireComptes } from './comptes.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { cheminDuCoeur, coeurIrait, plafondCoeur } from './coeur.js';
@@ -187,7 +189,7 @@ function ranger(E, type, a1, a2, a3) {
 
 // (décision 106 d du J3, lot I3b) les raisons de refus dont l'événement porte l'organisme en a3 : 29 à 32 ;
 // (sprint S1, lot S1-1b) et 34, l'ordre invalide, plus 16 fois sa cause quand c'est un Relier (158 d, tâche S1-2a2 : 34, CAUSES_RELIER) ;
-// 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20) ; (lot T2b-1a) 36 à 40, ce qui bouche le chemin d'une
+// 33 porte le rang du jalon refusé d'une Route, ou les cellules du passage trop long d'un Relier (plus de 20) ; (lot T2b-1a) 36 à 41, ce qui bouche le chemin d'une
 // Poussée, leur détail (poussee.js)
 const REFUS_ORGANISME_MIN = 29, REFUS_ORGANISME_MAX = 32, REFUS_ORDRE = 34, REFUS_LONGUEUR = 33, REFUS_CHEMIN = 36, PAR_CAUSE = 16;
 const detailRefus = (e, r) => (r >= REFUS_ORGANISME_MIN && r <= REFUS_ORGANISME_MAX ? e.org | 0 : r === REFUS_ORDRE ? (e.org | 0) + PAR_CAUSE * (e.cause | 0)
@@ -565,7 +567,8 @@ function ecrireJ3(v, monde, org) {
   ecrireEcheances(monde, org, v.echeances);
   // 52 et 53 (décision 172 c) : le chemin de chaque cœur qui marche, et où la Lame du joueur porte
   ecrireChemins(monde, org, v.chemins); ecrirePorteeLame(monde, org, v.porteeLame);
-  // 54 (décision 182 c) : la Poussée du joueur en cours ; l'aperçu, 0 hors du fantôme (republierTrame l'écrit après, comme le champ 45)
+  ecrireComptes(org, v.comptes);   // 54 (décision 194 b) : les comptes du gain, tenus par comptes.js
+  // 56 (décision 182 c) : la Poussée du joueur en cours ; l'aperçu, 0 hors du fantôme (republierTrame l'écrit après, comme le champ 45)
   const po = v.cheminsPoussee;
   if (org !== null && monde.etatJ2 !== undefined) ecrireChemin(monde, 1, po, 0); else po.fill(0, 0, PP_LARGEUR);
   po.fill(0, PP_APERCU * PP_LARGEUR);
@@ -682,14 +685,14 @@ function rivaleVisee(monde) {
 // Champ 47 (lot V1 du J3, décision 148 b ; trame-format.js, VO_*) : à l'objectif rivale du lieu, le plus long compte de
 // pas de merci (monde.etatJ2.mercis, traiter.js) d'un cœur du premier organisme de la souche visée envers le joueur, borné
 // à MERCI.pas ; MERCI.pas ; ses cellules vivantes ; la brèche coupée (etatJ2.brecheC) et le siège (assiegee, la règle de
-// traiter.js, sans masque de pénombre : celle qui fait compter les pas). −1 partout ailleurs. Rien de neuf dans l'état.
+// traiter.js, sans masque de pénombre : celle qui fait compter les pas), et les pas de faim de ce compte (coups.js, noterFaims). −1 partout ailleurs.
 function ecrireVoies(monde, az, vo) {
   if (az === null) { vo[VO_PRESSION] = -1; vo[VO_PAS] = -1; vo[VO_RESTE] = -1; vo[VO_SIEGE] = -1; return; }
   const J = monde.etatJ2, M = J.mercis;
-  let p = 0;
-  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) p = l.compte; }
+  const sue = J.lieu.conduite === 1; let p = 0, faims = sue ? 0 : -1;
+  for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === az.id && l.attaquant === 1 && l.compte > p) { p = l.compte; if (sue) faims = az.etatJ2.coups.faims[a]; } }
   vo[VO_PRESSION] = p < MERCI.pas ? p : MERCI.pas; vo[VO_PAS] = MERCI.pas; vo[VO_RESTE] = az.n;
-  vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0);
+  vo[VO_SIEGE] = (J.brecheC === 1 ? VO_BRECHE : 0) | (assiegee(monde, az) ? VO_ASSIEGEE : 0) | (faims < 0 ? 0 : (faims + 1) << VO_FAIMS);
 }
 
 // (décision 163 i) Un lambeau de la rivale visée `az` (un corps sans cœur : tDelie, composerCorps) ne la nourrit plus, et l'écran l'éteint : la
@@ -707,7 +710,8 @@ const VIVRES_COEUR = new Int32Array(2);
 function ecrireVivres(monde, az, org, v) {
   const vi = v.vivres;
   for (let c = 0; c < VI_LARGEUR; c++) vi[c] = -1;
-  if (az === null || monde.etatJ2.lieu.conduite !== 1) return;
+  if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }
+  ecrireCoups(az.etatJ2.coups, v.coups);
   if (org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);
   const cs = az.etat.coeurs, M = monde.etatJ2.mercis;
   let choisi = -1, pression = 0, reste = 0, flocons = 0;
@@ -724,6 +728,13 @@ function ecrireVivres(monde, az, org, v) {
   if (org !== null && org.revele[c] === 1) { vi[VI_X] = c % monde.L; vi[VI_Y] = (c / monde.L) | 0; }
   vi[VI_RESTE] = reste; vi[VI_FLOCONS] = flocons; vi[VI_COEUR] = choisi;
   vi[VI_FAIM] = affamee(az, vivres(monde, az)) ? 1 : 0;
+}
+
+// Champ 54 (décision 194 d ; trame-format.js, CJ_*) : le relevé des coups du joueur sur la rivale visée, tenu par la règle (coups.js), recopié.
+function ecrireCoups(C, t) {
+  t[CJ_COUPES] = C.coupes; t[CJ_TUEES] = C.tuees; t[CJ_UTILES] = C.utiles;
+  t[CJ_DERNIER_GENRE] = C.dernierGenre; t[CJ_DERNIER_TIC] = C.dernierTic; t[CJ_DERNIER_S] = C.dernierS;
+  t[CJ_FORT_GENRE] = C.fortGenre; t[CJ_FORT_TIC] = C.fortTic; t[CJ_FORT_S] = C.fortS;
 }
 
 // Champ 52 (décision 172 c, point 6 ; trame-format.js, CM_*) : le chemin de chaque cœur du joueur qui marche, dans l'ordre du champ 11 ; (décision
@@ -811,7 +822,9 @@ function ecrireJ2(E, v, monde, org, tic, W) {
       // (les bouts d'une coupe du gué du Lichen ne sont pas entiers, lot R3 : la case du bout, arrondie vers le bas)
       if (t.genre === 0 || t.x < 0 || t.y < 0 || t.x >= W || revele[Math.floor(t.y) * W + Math.floor(t.x)] !== 1) continue;
       const b = IA_LARGEUR * ni++;
-      ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = t.x; ia[b + 3] = t.y; ia[b + 4] = t.cible; ia[b + 5] = t.tEffet;
+      ia[b] = o; ia[b + 1] = t.genre; ia[b + 2] = t.x; ia[b + 3] = t.y; ia[b + 5] = t.tEffet;
+      // (décision 194 f) un sort dit s'il épargne : sa cible y est négative ; la page qui reprend une partie n'a pas entendu l'annonce, et une menace ne se dit que si elle dévore
+      ia[b + 4] = t.genre === GENRES_INTENTION.sort && t.acte === ACTES_SORT.epargner ? -t.cible : t.cible;
     }
   }
   // puis (lot R6, partie 2 § 5.4) le Troc proposé ouvert de chaque rivale : genre 11, la cellule de contact du joueur à la

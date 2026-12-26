@@ -21,20 +21,20 @@ const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // O : l'Appel posé sur une odeur suit le flocon (161 k)
   ['O1', 'un lieu sans pousseChoisie suit aussi : ses journaux ne se rejouent plus', OD, 'if (!choisitSaPousse(monde, org)) return;', '', odeur],
-  ['O2', 'un flocon qu\'une autre épingle prend déjà compte', OD, ' || dejaVise(monde, org, g)', '', odeur],
+  ['O2', 'un flocon qu\'une autre épingle prend déjà compte', OD, ' || (pris !== null && pris(monde, org, g))', '', odeur],
   ['O3', 'tout flocon révélé attire l\'Appel, même hors de sa tache', OD, 'if ((x - lue.cx) * (x - lue.cx) + (y - lue.cy) * (y - lue.cy) > lue.rayon * lue.rayon) continue;', '', odeur],
   ['O4', 'une cible qui attend la fin d\'un verrou ne suit pas', OD, 'if (J[a].etat === VERROUILLE && J[a].x >= 0 && J[a].type === TYPE_ETENDUE) {', 'if (false) {', odeur],
   ['O5', 'la dernière cellule lue l\'emporte sur la plus proche', OD, 'if (d < d2) { d2 = d; mieux = i; }', 'd2 = d; mieux = i;', odeur],
   ['O6', 'la liste du tic se garde pour le suivant', OD, '  T.nSuivis[0] = 0;\n', '', odeur],
   ['O7', 'l\'usure de l\'épingle ne repart pas de zéro', IN, 'org.sansProgres[r] = 0; org.meilleureDist[r] = s >= 0', 'org.meilleureDist[r] = s >= 0', odeur],
-  ['O8', 'l\'épingle change de place sans un mot', RE, 'modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: ODEUR_SUIVIE, age: 0, t0: t });', '', ecran],
+  ['O8', 'l\'épingle change de place sans un mot', RE, 'modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte, age: 0, t0: t, flocon: a2 });', '', ecran],
   // (S1-2h, 188 a) pas sous une lampe ; puis trois gardes sans essai (contre-s1-2c3, m2 : X13, X22, X23)
   ['O9', 'l\'Appel suit un flocon sous la lampe', OD, ' || sousLampe(monde, i)', '', odeur2],
   ['O10', 'une lampe annoncée ne compte pas encore', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.etat !== 1 || a.cx < 0', odeur2],
   ['O11', 'une lampe allumée ne compte plus', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.etat !== 0 || a.cx < 0', odeur2],
   ['O12', 'une lampe éteinte compte encore', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.cx < 0', odeur2],
   ['O13', 'l\'épingle est sur le flocon, le corps pousse encore vers l\'ancien point (X13)', IN, 'passer(monde, org, t);\n  recalculerAttrait(monde, org);\n  if (!serviceRelatif(monde)) return;', 'passer(monde, org, t);\n  if (!serviceRelatif(monde)) return;', odeur2],
-  ['O14', 'l\'Appel suit un flocon dont l\'écran n\'a montré aucune odeur (X22)', OD, 'sansTache[g] === 1 || ', '', odeur2],
+  ['O14', 'l\'Appel suit un flocon dont l\'écran n\'a montré aucune odeur (X22)', OD, 'sansTache[g] === 1 || (pris', '(pris', odeur2],
   ['O15', 'deux cibles en attente finissent sur un même flocon (X23)', OD, 'if (J[a].x >= 0 && J[a].type === TYPE_GISEMENT && gisement[J[a].y * L + J[a].x] === g) return true;', '', odeur2],
   // R : la case [Relier] (158 d, 161 a à c, 164 f, 165)
   ['R1', 'le second bras part comme le premier', OR, 'x2: b[0], y2: b[1] })', 'x2: a[0], y2: a[1] })', ordres],
@@ -79,7 +79,7 @@ const MUTATIONS = [
   // A : autour des ordres (172 b 3, 173 a)
   ['A1', 'la place de la croix d\'une bulle partie laisse passer le toucher', HU, 'garde.hidden = false;', '', affichage],
   ['A2', 'l\'étiquette d\'Azur garde sa place à toutes les vues', LE, 'a.place = 0; v[0] = camera.cx;', 'v[0] = camera.cx;', affichage],
-  ['A3', '« meurent » se redit sous « Elle tient ici »', HU, 'morts: tient ? [] : morts, total: tient ? 0 : Math.round', 'morts, total: Math.round', affichage],
+  ['A3', '« meurent » se redit sous « Elle tient ici »', HU, 'morts: tient ? [] : morts, sauves, total: tient ? 0 : Math.round', 'morts, sauves, total: Math.round', affichage],
   ['A4', 'la première Morsure n\'a pas sa bulle', RC, 'type === TYPE_MORSURE ? K.morsure : ', '', affichage],
   ['A5', 'l\'automate lâche son Appel sans lire le ruban : il relie ou il tient', EC, 'd.ordre === \'tenir\' ? [] : reprises(C, d)', '[]', automate],
   ['A6', 'une odeur sous son corps : l\'automate y vise encore', EC, '? solPres(C, d.x, d.y) ?? d : d;', '? d : d;', automate],

@@ -57,6 +57,8 @@ export function installerRetenue(monde) {
   // du monde ; la somme de N d'une colonie, la cellule en cours
   T.facteurRetenue = new Float64Array(GISEMENTS_TRAVAIL).fill(1);
   T.demandeRetenue = new Float64Array(GISEMENTS_TRAVAIL);
+  // (décision 194 b) ce qu'un corps tire de chaque gisement pendant le transport en cours (transport.js, comptes.js)
+  T.extraitPar = new Float64Array(GISEMENTS_TRAVAIL);
   // (décision 145 c du J3) les preneurs de chaque colonie au début du transport du tic : bit `id` posé quand l'organisme
   // `id` a une cellule reliée sur la colonie (debuterRetenue ; ORGANISMES_MAX = 4 tient dans les bits)
   T.preneursRetenue = new Int32Array(GISEMENTS_TRAVAIL);
@@ -69,7 +71,7 @@ export function agrandirTravail(monde, n) {
   const T = monde.travail;
   if (T.facteurRetenue === undefined || T.facteurRetenue.length >= n) return;
   const f = new Float64Array(2 * n).fill(1), d = new Float64Array(2 * n), p = new Int32Array(2 * n);
-  T.facteurRetenue = f; T.demandeRetenue = d; T.preneursRetenue = p;
+  T.facteurRetenue = f; T.demandeRetenue = d; T.preneursRetenue = p; T.extraitPar = new Float64Array(2 * n);
 }
 
 /**

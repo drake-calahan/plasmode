@@ -65,7 +65,7 @@ import { seuilTenue, tenuesDe } from './tenue.js';
 import { creerDistances, PAS, DIAGONALE, LOIN } from './distances.js';
 import { installerRoute, champDeRoute, jugerRoute, nbJalons, JALONS_MAX } from './route.js';
 import { installerCheminPoussee } from './chemin-poussee.js';
-import { installerRelier, jugerRelier, noterTetes, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
+import { installerRelier, jugerRelier, noterTetes, plaieDevant, pousseesDe, etatDuChemin, refaireChemin, OUVERT, JOINT, COUPE } from './relier.js';
 import { PORTEE_MORSURE } from './trame-format.js';
 import { installerPassage, appelDroit, tracerPassage, cellulesDuPassage, etatDuPassage, facteursHorsPassage, DU_CORPS, COORDONNEES, CELLULES_MAX } from './passage.js';
 
@@ -638,6 +638,25 @@ export function poserRoute(monde, org, jalons) {
 }
 /** La Route t vise-t-elle un gisement à prendre ? Son dernier jalon, sur un gisement révélé à `org` (§ 2.8 : « en Prendre »). */
 export function routePrend(monde, org, t) { return t.jalon === nbJalons(t) && typeDeCible(monde, org, t.x, t.y) === TYPE_GISEMENT; }
+/**
+ * (T2b-1b, décision 192 c) La fin de la Route de rang r devient la cellule c d'un flocon révélé (odeur.js) : même numéro, même jeton ; si elle en était
+ * à son dernier jalon, elle va au flocon et ses compteurs repartent. @returns false, sans rien changer, si c est à une portée ou plus du jalon
+ * d'avant, murs contournés (la règle de la pose, jugerRoute) : la Route n'attirerait plus rien.
+ */
+export function finirSurFlocon(monde, org, r, c) {
+  const t = org.etat.intentions[r], J = t.jalons, nb = nbJalons(t), calc = monde.travail.distances, cible = monde.travail.cibles, portee = org.P.porteeIntention;
+  cible[0] = c;
+  calc.calculer(monde.mur, cible, 1, Math.ceil(portee * PAS));
+  const d = calc.de[J[2 * nb - 1] * monde.L + J[2 * nb - 2]];
+  if (!(d < LOIN && portee - d / PAS > 0)) return false;
+  J[2 * nb] = c % monde.L; J[2 * nb + 1] = (c / monde.L) | 0;
+  if (t.jalon < nb) return true;
+  t.x = J[2 * nb]; t.y = J[2 * nb + 1];
+  if (serviceRelatif(monde)) repartir(monde, org, r);
+  recalculerAttrait(monde, org);
+  if (serviceRelatif(monde)) { const w = travailEpingles(monde, org.id), s = caseDe(w, t, monde.L); org.meilleureDist[r] = s >= 0 ? w.dmin[s] : 0; }
+  return true;
+}
 // les compteurs de l'épingle de rang a repartent pour sa cible courante (S1, § 2.4 : « l'usure court sur le jalon courant »)
 function repartir(monde, org, a) {
   const t = org.etat.intentions[a], tenues = routePrend(monde, org, t) ? tenuesDe(monde, org, monde.gisement[t.y * monde.L + t.x]) : 0;
@@ -991,8 +1010,8 @@ function user(monde, org, usure) {
   const liste = org.etat.intentions, E = travailEpingles(monde, org.id);
   for (let r = 0; r < liste.length; r++) {
     const t = liste[r];
-    // (158 d du J3 : le progrès d'un Relier, ses cellules poussées ; 164 f : tenu, il ne s'use plus)
-    if (t.type === TYPE_RELIER) { if (t.tenu === 0) progresserRelier(org, r, pousseesDe(monde, org.id, t), pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10); }
+    // (158 d du J3 : le progrès d'un Relier, ses cellules poussées ; 164 f : tenu, il ne s'use plus ; T2b-1b : une plaie devant ses deux têtes, il attend)
+    if (t.type === TYPE_RELIER) { if (t.tenu === 0) progresserRelier(org, r, pousseesDe(monde, org.id, t), pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) || plaieDevant(monde, org.id, t) ? 0 : 10); }
     else if (t.type !== TYPE_TENIR && attire(monde, t)) progresser(E.dmin, caseDe(E, t, monde.L), org.meilleureDist, org.tenuesEpingles, org.meilleuresTenues, org.sansProgres, r, pousseeVers(monde, org.id, t.n) || suspendue(org, t.n) ? 0 : 10);
   }
   for (let r = 0; r < liste.length;) {

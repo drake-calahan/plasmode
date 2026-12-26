@@ -45,6 +45,7 @@ import { CAUSES_RUPTURE } from './trame-format.js';
 import { evaluerMercis } from './traiter.js';
 import { TYPE_MORSURE, noterMorteVisee } from './intention.js';
 import { sousPacte } from './rivales/lichen.js';
+import { releverMorsures, garderSol, noterFaims } from './coups.js';
 
 /** Les constantes du cahier (§ 3.10.1). */
 export const CONTACT = Object.freeze({ gamma: 0.25, gammaM: 2, phiM: 0.3, r0: 1, kC: 0.1 });
@@ -245,6 +246,7 @@ export function etapeContacts(monde) {
   }
   // la merci (traiter.js), sur l'état figé de la phase 1 : forces F, voisines k et tenue R de ce pas
   evaluerMercis(monde, sansK);
+  noterFaims(monde);   // (décision 194, point 4 : lesquels de ces pas sont de la faim, pour la carte de fin ; coups.js)
   // ---- phase 2 : parts de chaque nutriment, toutes calculées sur l'état figé ----
   for (let c = 0; c < nL; c++) {
     const j = liste[c], dm = cDm[j]; if (!(dm > 0)) continue;
@@ -262,6 +264,7 @@ export function etapeContacts(monde) {
   for (let c = 0; c < nL; c++) {
     const j = liste[c], dm = cDm[j]; if (!(dm > 0)) continue;
     const org = O[proprio[j]], P = org.P, r = dm / m[j], mAvant = m[j], mApres = mAvant - dm, cx = org.etatJ2.contact;
+    if (monde.gisement[j] !== 0) garderSol(monde, j);   // (décision 194 : ce que ta Morsure prend se lit sur le sol d'avant)
     for (let k = 0; k < K; k++) {
       const Cav = P.capacite[k] * mAvant + P.capaciteVeine[k] * vol[j], Cap = P.capacite[k] * mApres + P.capaciteVeine[k] * vol[j];
       const stock = Cav * monde.phi[k][j] * (1 - r) * (1 - PART_MORDUE * ciO[j]);
@@ -309,6 +312,7 @@ export function etapeContacts(monde) {
     const mMort = O[id].P.mMort;
     for (let c = 0; c < nL; c++) { const j = liste[c]; if (proprio[j] === id && cDm[j] > 0 && m[j] <= mMort) { morts[nM++] = j; mourante[j] = 1; } }
   }
+  releverMorsures(monde, morts, nM);   // (décision 194 d : ce que tes Morsures prennent à la rivale visée, au tic même ; coups.js)
   // (sprint S1, § 2.16 : la cause d'une rupture du joueur ; rupture.js ; décision 163 g : la Morsure, ou l'usure)
   for (let a = 0; a < nM; a++) { const j = morts[a], org = O[proprio[j]]; org.etatJ2.contact.mortes++; noterMorteVisee(monde, j); causeMort(monde, causeAuContact(monde, j)); mourir(monde, org, j); }
   causeMort(monde, 0);

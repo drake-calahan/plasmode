@@ -32,12 +32,12 @@ import {
 } from './lecteur-trame.js';
 import { cibleAppel, celluleCorpsAimantee, floconDessine, marquerAtteint } from './selection.js';
 import { gisementDe, passageVersPart, tenirConvient, tenirAttire, RAYON_Z } from './vue-ecran.js';
-import { JAMAIS, epinglePremiere, refusDabord, refusTenir } from './offre.js';
+import { JAMAIS, brasRalentis, epinglePremiere, refusDabord, refusTenir } from './offre.js';
 import { apercuRoute, cheminRouteDans, JALONS_MIN, JALONS_MAX } from './route.js';
 import { apercuRelier, passageLibre, RAYON_BOUT } from './relier.js';
 import { PORTEE_PEAU } from './visee.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
-import { AIDES, BULLES, bulleJalon, bulleJalonRefuse, bulleRelier, bulleRivale, texteRelierRefuse } from './textes/ordres.js';
+import { AIDES, BULLES, bulleDabord, bulleJalon, bulleJalonRefuse, bulleRelier, bulleRivale, texteRelierRefuse } from './textes/ordres.js';
 
 const reponse = (x, y, mot, o = null) => ({ commande: null, enRoute: null, dabord: false, jalon: null, envoi: false, refus: null, dite: false, mot, x, y, disque: 0, chemin: null, ...o });
 const refuse = (x, y, mot, refus, o = null) => reponse(x, y, mot, { refus, ...o });
@@ -109,16 +109,21 @@ function viserTenir({ vue, w, echelle, aimant, candidats, rivale = null, souche 
 function viserDabord({ vue, w, echelle, aimant, candidats, rivale = null, souche = 2, doute = null, premiere = epinglePremiere(vue), autres = 0, enRoute = personne }) {
   const x = Math.floor(w.x), y = Math.floor(w.y), sous = epingleSous(candidats), p = proprioA(vue, x, y);
   // (contre-s1-2c1.md, D1) l'épingle, ou l'Appel parti, qui passe déjà d'abord ne le fera plus (docs/v2/s1/SPEC.md § 2.2) : la bulle le dit
-  const mot = deja => (deja ? BULLES.plusServir : BULLES.servir), parti = a => reponse(a.x, a.y, mot(a.dabord), { enRoute: { x: a.x, y: a.y, dabord: !a.dabord } });
+  // (194 f) l'ordre a un prix : les autres bras qui avancent ralentiront ; `sien`, le numéro de l'épingle servie (0 : pas encore posée)
+  const avertir = (sec, verbe, sien = 0) => { const n = brasRalentis(vue, sien); return n > 0 ? bulleDabord(verbe, n) : sec; };
+  const mot = (deja, sien) => (deja ? BULLES.plusServir : avertir(BULLES.servir, 'Servir', sien)), parti = a => reponse(a.x, a.y, mot(a.dabord, a.remplace), { enRoute: { x: a.x, y: a.y, dabord: !a.dabord } });
   const prioriser = (numero, ex, ey) => {
     const a = enRoute(ex, ey);
     if (a !== null && a.remplace === numero) return parti(a);   // elle devient Tenir : celle qui vient à sa place passera d'abord
     const non = refusDabord(vue, numero, autres);   // (163 e, 164 h) la case dit ce que dit le bouton gris de la feuille : un seul Appel, rien à départager
-    return non === 0 ? reponse(ex, ey, mot(numero === premiere), { commande: { type: 'prioriser', epingle: numero } })
+    return non === 0 ? reponse(ex, ey, mot(numero === premiere, numero), { commande: { type: 'prioriser', epingle: numero } })
       : refuse(ex, ey, non === JAMAIS ? BULLES.dabordRien : non === REFUS_ECRAN.plein ? BULLES.dabordPlein : BULLES.dabordSeul, { commande: COMMANDES.prioriser, raison: non === JAMAIS ? RAISONS.epingleInconnue : non }, { dite: non !== JAMAIS });
   };
   if (sous !== null) return prioriser(sous.numero, sous.x, sous.y);
   if (rivale !== null) return surRivale('dabord', x, y, souche);
+  // (T2b-1b) la goutte d'un ordre encore en attente, sa tête au-dessus d'un mur ou du sol : c'est elle qu'on touche, comme une fois posée. Avant : « Un mur »
+  const goutte = enRoute(x, y);
+  if (goutte !== null) return parti(goutte);
   if (p < 0 || p === PROPRIO_MUR) return refuse(x, y, BULLES.dabordRien, { cle: p < 0 ? 'dehors' : 'mur' });
   // sur son corps, seul un flocon révélé est une cible, comme au repos (toucherSol de controle.js)
   const c = doute !== null ? doute : p !== JOUEUR ? cibleAppel(vue, w.x, w.y, echelle, aimant, w) : gisementDe(vue, y * vue.W + x) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w);
@@ -127,7 +132,7 @@ function viserDabord({ vue, w, echelle, aimant, candidats, rivale = null, souche
   if (r >= 0) return prioriser(vue.epingles[b + EP_NUMERO], vue.epingles[b + EP_X], vue.epingles[b + EP_Y]);
   const a = enRoute(c.x, c.y);
   if (a !== null) return parti(a);
-  return reponse(c.x, c.y, c.typeAppel === 'gisement' ? BULLES.prendreDabord : BULLES.explorerDabord, { commande: appeler(c), dabord: true });
+  return reponse(c.x, c.y, c.typeAppel === 'gisement' ? avertir(BULLES.prendreDabord, 'Prendre') : avertir(BULLES.explorerDabord, 'Explorer'), { commande: appeler(c), dabord: true });
 }
 
 function viserRoute({ vue, w, echelle, aimant, jeu, jalons, apercu = apercuRoute }) {
@@ -158,6 +163,9 @@ function viserRelier({ vue, w, echelle, aimant, jalons, rivale = null, souche = 
   if (a.refus !== null) return refuse(x, y, texteRelierRefuse(a.refus.cause, a.cellules), { cle: 'relier', cause: a.refus.cause, cellules: a.cellules }, { dite: true, chemin: a.chemin });
   return reponse(x, y, bulleRelier(a.cellules), { commande: { type: 'appeler', ordre: 'relier', x: jalons[0][0], y: jalons[0][1], jalons: points }, chemin: a.chemin });
 }
+
+/** (T2b-1b, 4) La réponse d'une croix « Rompu ici » que Relier sait recoudre (couture.js, sans refus) : l'ordre, son passage et ses cellules, comme les deux touchers de [Relier]. */
+export const reponseCouture = k => reponse(k.x, k.y, bulleRelier(k.cellules), { commande: { type: 'appeler', ordre: 'relier', x: k.a[0], y: k.a[1], jalons: [k.a, k.b] }, chemin: k.chemin });
 
 // Le doigt, sur la cellule `i` de ton corps, vise-t-il un flocon ? Oui sur lui ou dans son cercle ; à côté, seulement s'il est libre : l'aimant ne sert
 // qu'à aller en chercher un. Un flocon déjà tenu, au bout d'un bras, n'ôte pas au doigt posé sur ce bras le Relier que la souris y donne.
