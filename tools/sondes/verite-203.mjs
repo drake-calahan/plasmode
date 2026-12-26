@@ -2,7 +2,7 @@
 // (ressenti.js, seconds.js), et chaque marque, chaque compte et chaque fin est relu dans le monde, par un code qui n'est pas celui de l'écran :
 //   le compte   la part existe là, sans cœur, avec son droit et un flocon ; le tic promis est sa coupure plus 180 ; son nombre de cellules, s'il est dit, est le sien ; « tranchée » :
 //               une coupe du joueur chez Azur dans les dix tics d'avant ;
-//   les fins    recousue : le corps qui porte la place a un cœur ; second cœur : un cœur provisoire y bat ; perdue : moins de quinze cellules, ou plus de flocon ;
+//   les fins    recousue : le corps qui porte la place a un cœur, et il n'y est pas né à l'instant ; second cœur : un cœur provisoire y bat ; perdue : moins de quinze cellules, ou plus de flocon ;
 //   l'avance    chaque naissance que la règle fait : depuis combien de tics la marque de cette part (le même tic promis) était là, et depuis combien le joueur voyait la part ;
 //   la butée    le cœur montré par une coupe « arrêtée au cœur » en est un.
 //   node tools/sondes/verite-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
@@ -43,7 +43,9 @@ export function mesurerVerite(plan, graine) {
       } else if (!suivies.get(p)?.fin) {
         const s = suivies.get(p); if (s !== undefined) s.fin = true; const nom = `${p.mien ? 'mien' : p.coupee ? 'tranchee' : 'usee'}/${p.fin}${p.cause ? `/${p.cause}` : ''}`; fins[nom] = (fins[nom] ?? 0) + 1;
         const q = partDe(p.org, i), relie = m.proprio[i] === p.org && o.etat.coeurs.some(c => c.cellule >= 0 && m.corps[c.cellule] === m.corps[i]);
-        if (p.fin === 'recousue' && !relie) dire('recousue ?', p);
+        // (un second cœur qui vient d'y naître, dans l'ombre, n'est pas une couture ; et l'inverse)
+        const ne = naissances.some(n => n.org === p.org && t - n.tic <= 10 && m.corps[n.i] === m.corps[i]);
+        if (p.fin === 'recousue' && (!relie || ne)) dire(ne ? 'recousue : né' : 'recousue ?', p); if (p.fin === 'ne' && !ne) dire('né ?', p);
         if (p.fin === 'perdue' && p.cause === 'petite' && !(m.proprio[i] !== p.org || (q !== undefined && q.cellules.length < DROIT))) dire(`petite ? ${q?.cellules.length}`, p);
         if (p.fin === 'perdue' && p.cause === 'flocon' && !(q !== undefined && q.flocon === 0)) dire('flocon ?', p);
       }

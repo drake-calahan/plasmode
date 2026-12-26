@@ -61,7 +61,8 @@ export function creerSeconds() {
     if (e !== 0) { p.fin = 'perdue'; p.cause = e === ETATS_SECOND.sansFlocon ? 'flocon' : ''; return true; }
     if (p.org !== JOUEUR && vue.revele[i] !== 1) return false;
     const vive = vue.proprio[i] === p.org && (p.org === JOUEUR ? tenueParCoeur(vue, i) : !estReste(vue, i));
-    p.fin = vive ? 'recousue' : 'perdue'; if (!vive) p.cause = 'petite';
+    // au tic promis, la règle fait naître son cœur : ce qui en est vu reprend vie, et le joueur ne le voit pas battre
+    p.cache = vive && p.org !== JOUEUR && vue.tic >= p.tic; p.fin = p.cache ? 'ne' : vive ? 'recousue' : 'perdue'; if (!vive) p.cause = 'petite';
     return true;
   }
 
@@ -98,11 +99,12 @@ export function creerSeconds() {
       if (org === 0 || pris[r] === 1 || T[b + SC_ETAT] !== ETATS_SECOND.attend) continue;
       // la promesse revient (un flocon de nouveau sous elle) : c'est la même part, tranchée ou non comme avant
       const a = suivies.findIndex(p => p.fin === 'perdue' && p.org === org && p.tic === T[b + SC_TIC]), vieille = a >= 0 ? suivies.splice(a, 1)[0] : null;
-      suivies.push({ org, mien: org === JOUEUR, x: T[b + SC_X], y: T[b + SC_Y], tic: T[b + SC_TIC], n: T[b + SC_ENTIERE] === 1 ? T[b + SC_CELLULES] : 0, coupee: vieille !== null ? vieille.coupee : T[b + SC_COUPEE] === 1, fin: '', cause: '', t1: -1, secondes: 0, part: 0 });
+      suivies.push({ org, mien: org === JOUEUR, x: T[b + SC_X], y: T[b + SC_Y], tic: T[b + SC_TIC], n: T[b + SC_ENTIERE] === 1 ? T[b + SC_CELLULES] : 0, coupee: vieille !== null ? vieille.coupee : T[b + SC_COUPEE] === 1, fin: '', cause: '', cache: false, t1: -1, secondes: 0, part: 0 });
     }
     for (const p of suivies) {
       p.secondes = p.fin === '' ? Math.max(0, Math.ceil((p.tic - t) / 10)) : 0; p.part = p.fin === '' ? Math.max(0, Math.min(1, (p.tic - t) / DELAI)) : 0;
-      if (p.fin === '' || (p.fin !== 'ne' && t - p.t1 <= DUREE_FIN)) parts.push(p);   // né, son cœur a sa propre marque
+      if (p.cache && neuf(vue, p) !== null) p.cache = false;
+      if (p.fin === '' || ((p.fin !== 'ne' || p.cache) && t - p.t1 <= DUREE_FIN)) parts.push(p);   // né et vu, son cœur a sa propre marque
     }
   }
 
