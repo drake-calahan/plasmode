@@ -52,6 +52,7 @@ Rien dans `src/logique` : `git diff claude/t2a -- src/logique` est vide, les bor
   et 2 barrés sur 33. L'aperçu dit « rien » pour une plaie, « sans doute rien » pour les autres causes, et « rien d'abord » si la plaie se ferme pendant la Poussée. L'usure (12 sur 61) et le sucre (6 sur 12) n'ont pas de ligne rouge.
 - **(e) Ce que le seuil retire**, compté avant de coder (`rompu-190.mjs`, graines 1 à 10) : 115 ruptures sur 181, dont 82 d'une seule cellule ; vivres 23 sur 40, assaut 65 sur 105, Le détour 27 sur 36.
   Les 66 qui restent séparent cinq cellules ou plus. « Passage fermé ici » (la part séparée) n'a pas de seuil : la décision n'en parle pas.
+  S1-03 (« chaque coup a son lieu et sa cause ») comptait ces petites parts ; il ne compte plus que cinq cellules et plus : 38 coups sur 18 parties, 0 muet, et six parts de trois cellules tues.
 - **(h) La plaie dure 0:36**, et non 0:30 (`COUPE.dureeCicatrice`, 360 tics ; un essai compare). **L'Humeur vraie est celle du bouton** : au tic du choix elle passe de − 10 à + 3 ; l'aperçu écrivait l'écart d'un pouls joué, où Azur, qui touche ton corps, en perd 1.
 
 ## 4. Vu sur la vraie page
@@ -73,13 +74,14 @@ Mêmes gestes, même graine, avant (4ba48a18) et après. Au Détour 31 et à Pre
 
 - `tests/neuf-190.test.mjs`, 36 essais, chacun vu échouer avant son code ; `tests/sondes-s2i.test.mjs`, cinq fumées.
 - `tools/sondes/mutations-s2i.mjs` : **65 mutations, 65 prises** (`releves/s2i-mutations.jsonl`). B2 et C3 survivaient d'abord : deux essais ajoutés (08fa4744). Les motifs de tous les autres outils se lisent une seule fois.
-- **Essais d'avant changés, leur forme d'avant et la décision citées dans chacun.** (a), (b) : `arret-183`, `arret-187`, `mots-186`, `ressenti-s1`, `sondes-s1`. (e) : `ressenti-s1`, `usure-163`, `captures-s2e`, `causes-184`.
+- **Essais d'avant changés, leur forme d'avant et la décision citées dans chacun.** (a), (b) : `arret-183`, `arret-187`, `mots-186`, `ressenti-s1`, `sondes-s1`. (e) : `ressenti-s1`, `usure-163`, `captures-s2e`, `causes-184`, `ecran-s1` (S1-03, vu rouge à la CI de 4476e117).
   (g) : `carnet-acte2`, `boutons-u1d`, `ecran-j2`. (h) : `ressenti-s1`, `puces-j2`, `scripte-ecran-j2`, `propositions-s2c3`. Motifs suivis dans `mutations-157`, `mutations-s2e` et `mutations-s2f`. Aucun essai sauté ni affaibli.
 
 ## 6. Ce qui reste
 
 - **« Empreinte » ouvrait la feuille du Tronc** : je n'ai pas reproduit pourquoi. La puce est retirée, rien ne pouvant l'ouvrir. Boucle, Pont, Charnière, Fourche et Isthme ont la même puce, sans feuille à eux ; à voir en T2b-4.
 - **Trop de mots à la fois sur la carte** : cinq étiquettes sur le front à Premier contact, tic 3 090 (T2b-4).
+- **Une petite part compte encore au panneau** : « 1 corps délié », quelques secondes, sans rien sur la carte. Le panneau dit vrai ; la décision ne parle que de la croix et de la phrase.
 - **(g) reste un mur de texte** : les images sont à T6.
 - **Une bulle de moins** : la bulle « Ton Appel » s'en va sans dire la cause ; elle est à l'étiquette et à la feuille. Une bulle qui la redirait ferait une phrase de plus au même endroit.
 - « À part, en mesure : le cœur » n'est pas de ce lot (décision 191).
