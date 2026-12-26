@@ -21,11 +21,11 @@ const bloc = (x0, y0, l, h) => { const c = []; for (let y = y0; y < y0 + h; y++)
 const COEUR = [72, 52], ELLE = segment(71, 52, 84, 52), PART = bloc(70, 60, 6, 6), BRAS = [...goutte(52, 52), ...segment(55, 52, 70, 52), [70, 51], [70, 53]];
 const part = (o = {}) => [AZUR, o.etat ?? E.attend, o.x ?? 72, o.y ?? 62, o.tic ?? 280, o.n ?? 36, o.entiere ?? 1, o.coupee ?? 0];
 /** `presse` : [cellules à toi, force, tenue] de la cellule (71, 52) d'Azur, ou null ; `loin` : la cellule la plus pressée du front est ailleurs (84, 52). */
-function lire({ tic = 100, compte = 0, presse = [2, 12, 16], reste = 300, faim = 0, voile = false, merci = false, seconds = [], gris = PART, loin = false } = {}) {
+function lire({ tic = 100, compte = 0, presse = [2, 12, 16], reste = 300, faim = 0, voile = false, merci = false, seconds = [], gris = PART, loin = false, gisements = [] } = {}) {
   const passe = presse !== null && presse[1] > presse[2] ? 1 : 0;
   const j2 = { ...codeAzur(BRAS.length, ELLE.length, { merci }), voies: [compte, 6, ELLE.length, reste === 0 ? F.VO_ASSIEGEE : 0] };
   if (loin) { j2.contactIndices = [[52 * W + 84]]; j2.contactForces = [[0.05, 0.30]]; }
-  const l = F.creerLecteur().lire(trameEveil({ corps: BRAS, etrangers: [...ELLE, ...gris].map(([x, y]) => [x, y, AZUR]), coeurs: [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }], gisements: [], taches: [], epingles: [], jetons: { libres: 2 }, tic,
+  const l = F.creerLecteur().lire(trameEveil({ corps: BRAS, etrangers: [...ELLE, ...gris].map(([x, y]) => [x, y, AZUR]), coeurs: [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }], gisements, taches: [], epingles: [], jetons: { libres: 2 }, tic,
     delie: { n: 0, x: 0 }, j2, s1: { vivres: [voile ? -1 : COEUR[0], voile ? -1 : COEUR[1], reste, reste > 0 ? 1 : 0, faim, 0], presse: presse === null || voile ? [-1, -1, -1, -1, -1, -1] : [71, 52, ...presse, passe], seconds } }));
   l.revele.fill(1); for (const [x, y] of gris) l.cellules[F.CE_LARGEUR * (y * W + x) + F.CE_SAT] = F.SAT_LAMBEAU;
   return l;
@@ -64,6 +64,10 @@ test('203-1, la feuille d\'une part grise à qui la règle promet un cœur : son
   for (const c of [[72, 62], [70, 60], [75, 65]]) assert.deepEqual(pourquoi({ seconds: [part()], loin: true }, c), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où le cercle se vide : 36 cellules, il en faut 15.'], c.join());
   assert.deepEqual(pourquoi({ seconds: [part({ entiere: 0 })] }, [72, 62]), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où le cercle se vide.'], 'pas vue entière : pas de compte de cellules');
   assert.deepEqual(pourquoi({ seconds: [part({ etat: E.sansFlocon })] }, [72, 62]), [RESTE, 'Aucun flocon ici : pas de second cœur d\'Azur.']);
+  // une autre part grise touche celle-ci, et elle a un flocon : de laquelle est la cellule touchée ? « ici » ne se dit plus (au banc, 7 cellules sur 36 109) ; un flocon vide, ou qu'aucune grise ne couvre, ne change rien
+  const collee = { gris: [...PART, [76, 62], [77, 62], [78, 62]], seconds: [part({ etat: E.sansFlocon })] }, F1 = { numero: 1, x: 80, y: 62, reste: 300, resteInitial: 700, rayon: 3 }, ICI = 'Aucun flocon ici : pas de second cœur d\'Azur.';
+  assert.ok(!pourquoi({ ...collee, gisements: [F1] }, [73, 62]).includes(ICI));
+  for (const g of [{ ...F1, reste: 0 }, { ...F1, x: 90 }]) assert.ok(pourquoi({ ...collee, gisements: [g] }, [73, 62]).includes(ICI));
   const deux = { gris: [...PART, ...bloc(70, 70, 6, 6)], seconds: [part()] }; assert.ok(!pourquoi(deux, [72, 72]).some(t => /second cœur/.test(t)));
   assert.ok(!pourquoi({ seconds: [part({ x: 71 }), part({ x: 75, tic: 250 })] }, [72, 62]).some(t => /second cœur/.test(t)), 'laquelle ? rien n\'est dit');
 });
