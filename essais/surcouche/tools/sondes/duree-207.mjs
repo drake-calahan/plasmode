@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan, PLANS } from './plans-contact.mjs';
 import { suivreEcran } from './suivre-ecran.mjs';
-import { VI_RESTE, VI_FLOCONS, VI_COEUR, VO_PRESSION, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_RESTE, VIDE } from '../../src/interface/lecteur-trame.js';
+import { VI_RESTE, VI_FLOCONS, VI_COEUR, VO_PRESSION, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, TA_LIGNES, TA_LARGEUR, TA_NUMERO, VIDE } from '../../src/interface/lecteur-trame.js';
 
 const PAS = 5;
 export function relever(plan, graine) {
@@ -17,8 +17,8 @@ export function relever(plan, graine) {
     S.voir(v); const M = v.vivres; if (M[VI_COEUR] < 0) return;
     if (M[VI_RESTE] === 0 && avant !== 0) vide.push(v.tic); if (M[VI_FLOCONS] & ~flocons) neufs.push(v.tic); avant = M[VI_RESTE]; flocons = M[VI_FLOCONS];
     if (v.tic % (10 * PAS) !== 0) return;
-    let g = 0; for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR, n = v.gisements[b + GI_NUMERO]; if (n !== VIDE && (flocons >> n) & 1) g += v.gisements[b + GI_RESTE]; }
-    s.push([v.tic / 10, M[VI_RESTE], flocons, Math.round(g), v.voies[VO_PRESSION]]);
+    const g = []; for (let r = 0; r < GI_LIGNES; r++) { const b = r * GI_LARGEUR, n = v.gisements[b + GI_NUMERO]; if (n !== VIDE) g.push(n, Math.round(v.gisements[b + GI_RESTE]), v.gisements[b + GI_TENU_RAYON] & 1); }
+    s.push([v.tic / 10, M[VI_RESTE], flocons, g, v.voies[VO_PRESSION], [...Array(TA_LIGNES).keys()].map(r => v.taches[r * TA_LARGEUR + TA_NUMERO]).filter(n => n !== VIDE)]);
   } });
   return { plan, graine, etat: p.issue.etat, cause: p.issue.cause, fin: p.issue.tic, vide, neufs, s };
 }
