@@ -17,10 +17,10 @@ l'écran propose **ne change rien de mesurable** à Premier contact (175 victoir
 ## Au directeur
 
 1. **Un fichier de la logique a changé : `src/logique/coupe.js`** (edcbd7f6, puis e590fe62). La portée de la Lame, écrite dans la trame à chaque tic depuis 172 (c), prenait le tiers d'un tic en mêlée.
-   Elle se lit maintenant sur les cases voisines. L'état et la trame sont **identiques à l'octet, tic par tic, sur onze parties** : les bornes de la réunion restent valables. 190 écrit
+   Elle se lit maintenant sur les cases voisines. L'état et la trame sont **identiques à l'octet, tic par tic, sur onze parties**, et vingt journaux de plus, dans les six lieux, se rejouent au bit près avant et après : les bornes de la réunion restent valables. 190 écrit
    « aucun fichier de src/logique ne change » pour S1-2i : c'est vrai de S1-2i, pas de la réunion.
 2. **e590fe62 répare une faute de cette tâche.** La première forme (edcbd7f6, la base de S1-2i) désoptimisait au tic 1 200 : « J2-43 b » était rouge à la CI de 88e83fba. S1-2i doit donc prendre la
-   tête de cette branche, pas edcbd7f6.
+   tête de cette branche, pas edcbd7f6. La CI de 4eb4b001 ne garde que la dette connue : six échecs sur 3 860 essais.
 3. **La phrase de 189 (d), « au bit près, sauf ce que 161 (k) et 188 y changent », est inexacte pour deux lieux** : au Dédale, un cœur affamé qui reçoit un ordre marche gratuitement (164 g, 165 e) ;
    à Premier contact, la conduite d'Azur change dès le tic 3 (171, 175 à 179). § 4.
 4. **« Sept lieux »** : il y en a six (Éveil, Le détour, Premier contact, La lampe, Le dédale, Carmin). La campagne en liste dix, quatre n'existent pas encore.
@@ -52,9 +52,9 @@ réparées (a7c9d374). Reste vrai mais peu clair : au relevé, le laborantin gar
 | 161-4, les propositions | chaque ligne vue, 0 redite | cinq lignes, 22 parties, 0 redite | tenu, cité | `node tools/sondes/propositions-s2c3.mjs --json` |
 | 161-5 et 158 (h), le joueur neuf | trois ordres au moins sans qu'on les nomme | 9 et 11 | tenu, cité | décision 190 |
 | 158 (d), la borne de 20 cellules | ferme au plus un cas sur trois | 23,5 %, 2,0 %, 10,6 %, 21,4 % | tenu, cité | lot-s1-2a2, § 3 |
-| 158 (d), la boucle à 90 s | 8 sur 10 | 52 sur 52 (Détour 42, Premier contact 10) | tenu | `relier-s1.mjs`, relevé `s2d-relier-tenue` |
+| 158 (d), 90 s après la jonction (164 f : le passage ouvert, et non plus la boucle fermée) | 8 sur 10 | passage : 52 sur 52 (Détour 42, Premier contact 10). La boucle, elle, n'est fermée que 24 fois sur 52 : l'ancien bras lâche | tenu | `relier-s1.mjs`, relevé `s2d-relier-tenue` |
 | 158 (d), l'utilité de Relier au Détour | la coupure du flocon riche baisse d'un quart, aucune victoire perdue | 413 → 6 tics (15 baissent, 3 montent, 2 égales) ; 20 et 20 gagnées. Avec la parade : 45 → 0 | tenu | relevés `s2d-relier-sans-parade`, `s2d-relier-parade` |
-| 158 (d), la même : « la dépense de S monte » | monte | 1 709,5 → 1 563 S ; avec la parade 2 107,5 → 1 939,5 | **non tenu** | les mêmes |
+| 158 (d) et 164 (f), la même : « la dépense de S monte » | monte | 1 709,5 → 1 563 S ; avec la parade 2 107,5 → 1 939,5 | **non tenu** | les mêmes |
 | 158 (e), 164 (g), un cœur affamé envoyé fait plus de pas | 5 sur 5 | 9 → 17, 17 → 27, 11 → 27, **33 → 32**, 5 → 16 : 4 sur 5 | **non tenu** | relevé `s2d-coeur-affame` |
 | S1-17, la Route au Dédale | ≤ 5 % plus tard, ≤ 4 Appels | 4 560 contre 4 690 tics (− 2,8 %) ; 2 Appels ; 10 et 10 gagnées | tenu | `node tools/verif-dedale.mjs --route s2d-dedale-route.jsonl s2d-dedale-complet.jsonl` |
 | S1-17, les refus nommés | n sur n | 855 sur 855 | tenu, cité | `node tools/sondes/route-s1.mjs --refus 100` |
@@ -67,8 +67,8 @@ réparées (a7c9d374). Reste vrai mais peu clair : au relevé, le laborantin gar
 | 187-1, un mot qui se trompe de remède | 0 suite de plus de 3 s, ≤ 2 % des tics | 2 suites, 2,04 % | **non tenu** de peu, cité | lot-s1-2g, § 2 |
 | 186-1 à 186-4, 188-1 à 188-5 | | | reçus tels quels (189), cités | lot-s1-2f, § 3 ; lot-s1-2h, § 2 |
 
-**S1-20 pour la Route était déjà non tenu à S1-2a1**, aux mêmes lieux et dans le même sens : rien n'a régressé. À La lampe elle nuit vraiment : le chemin tracé d'avance passe là où la lampe tombera, et le
-joueur scripté ne le corrige pas. Au Détour, elle amène plus vite au but, mais la partie se juge à une date fixe : le score ne le voit pas.
+**S1-20 pour la Route était déjà non tenu à S1-2a1**, aux mêmes lieux et dans le même sens : rien n'a régressé. À La lampe elle nuit : sur deux parties suivies à S1-2a1, le bras arrive au
+flocon avant la lampe, et il brûle. Défaut du joueur scripté devant une Route, ou leçon du lieu : rien ne le tranche encore. Au Détour, elle amène plus vite au but, mais la partie se juge à une date fixe : le score ne le voit pas.
 
 ## 3. Suivre ce que l'écran propose (189 c)
 
@@ -78,7 +78,7 @@ Le plan `ordres` joue comme `vivres`, et donne l'ordre que l'écran propose quan
 |---|---|---|---|
 | Gagnées, en suivant et sans | 36 et 34 | **175 et 173** | 20 et 20 |
 | Gagnées par un seul des deux | 5 et 3 | 19 et 17 | 0 |
-| Tic médian de la victoire | 3 240 et 3 480 | 3 240 et 3 270 | 6 290, la date du lieu |
+| Tic médian de la victoire | 3 270 et 3 420 | 3 240 et 3 300 | 6 290, la date du lieu |
 | Écart apparié, parties gagnées des deux côtés | médiane 0 (15 plus tôt, 12 plus tard, 4 égales) | médiane 0 (68 plus tôt, 72 plus tard, 16 égales) | |
 | Revenu en S, médiane | 1 132 et 1 224,5 | 1 161,5 et 1 207 | 2 107,5 et 2 310,5 |
 | Flocon riche coupé, total médian | | | 250 et 370 tics |
@@ -86,14 +86,15 @@ Le plan `ordres` joue comme `vivres`, et donne l'ordre que l'écran propose quan
 | Ordre, Premier contact (200 graines) | Proposé dans | Suivi | Ces parties : gagnées en suivant, sans |
 |---|---|---|---|
 | D'abord | 200 parties, au tic médian 875 | 199 | 175 et 173 |
-| Tenir | 182, au tic 1 455 | 179 | 160 et 158 |
+| Tenir | 182, au tic 1 455 | 179 ordres | 160 et 158 |
 | Cœur | 4 | 3 | 1 et 3 (trop peu pour conclure) |
 | Route, Relier | **jamais** | | Relier naît d'un scalpel annoncé, Route d'un Appel derrière la roche : ce lieu n'a ni l'un ni l'autre |
 
 Au Détour : D'abord 18 parties (tic 550), Relier 20 (tic 1 800), tous suivis ; Route jamais. Aucun refus nulle part.
 
-**La réponse.** Suivre l'écran ne nuit pas et n'aide pas. Il coûte 4 à 9 % de revenu, et le rend en coupures plus courtes au Détour, en rien de visible à Premier contact. Surtout, **tout est proposé avant 2:30** ;
-ensuite, dans le combat, l'écran ne propose plus rien. Il apprend les boutons, il ne porte pas encore une stratégie : la place d'une proposition utile est au moment où Azur annonce un coup (T2b).
+**La réponse.** Suivre l'écran ne nuit pas et n'aide pas. Il coûte 4 à 9 % de revenu, et le rend en coupures plus courtes au Détour, en rien de visible à Premier contact. Surtout, **il ne parle
+presque qu'au début** : deux propositions par partie, D'abord neuf fois sur dix avant 1:54, Tenir neuf fois sur dix avant 3:41, et 17 sur 392 après 4:00, quand la partie médiane finit à 5:24. Il apprend les
+boutons, il ne porte pas encore une stratégie : la place d'une proposition utile est au moment où Azur annonce un coup (T2b).
 
 `node tools/sondes/plans-contact.mjs --graines 1-40 --plans ordres,vivres` ; `node tools/sondes/suivre-ecran.mjs --graines 1-20 [--sans]`, puis `--comparer <relevés>`. Relevés `s2d-ordres-contact`, `s2d-ordres-detour`.
 
@@ -127,7 +128,8 @@ ensuite, dans le combat, l'écran ne propose plus rien. Il apprend les boutons, 
 Un journal joue les ordres d'hier sans regarder : une partie perdue ainsi ne dit pas que le lieu est plus dur. Les bornes de parties, au banc, le disent.
 
 **La logique depuis 006afbaa** (condition de 187 d) : `git diff --stat 006afbaa -- src/logique` donne six fichiers, 99 lignes ajoutées, 38 ôtées : `coeur.js` et la trame (186 b, état identique prouvé à S1-2f), `observateur.js`
-et `odeur.js` (188 a), `coupe.js` (cette tâche, octets identiques : `node tools/sondes/etat-identique.mjs <copie d'avant> .`, relevé `s2d-identique`).
+et `odeur.js` (188 a), `coupe.js` (cette tâche, octets identiques : `node tools/sondes/etat-identique.mjs <copie d'avant> .`, relevé `s2d-identique` ; `journaux-lieux.mjs <copie de 4ba48a18> . --graines=2`,
+relevé `s2d-journaux-coupe`, 20 sur 20).
 
 ## 5. Le coût (189 e)
 
@@ -136,7 +138,7 @@ Contre 43e914f5, à Premier contact en mêlée, 10 % de plus au plus. La scène 
 | Mesure | En ligne | Ici | Rapport | Dispersion | Verdict |
 |---|---|---|---|---|---|
 | **Tic médian** (logique et trame, le fil de calcul) | 0,622 ms | 0,652 ms | **1,063** | de 1,034 à 1,143 sur 21 essais ; par graine 1,073, 1,069, 1,043 | tenu |
-| **Image médiane** (page 1400 × 966, rendu logiciel) | 135,5 ms | 133,5 ms | **0,985** ; tour par tour 1,001 | de 0,878 à 1,051 sur 8 tours de 120 images | tenu |
+| **Image médiane** (page 1400 × 966, rendu logiciel) | 135,5 ms | 133,5 ms | **0,985** ; tour par tour 1,001 | de 0,878 à 1,051 sur 8 tours de 120 images (à 88e83fba, le même dessin) | tenu |
 | Surcouche et panneaux, moyenne par image | 0,20 ms | 0,31 ms | 1,56 | de 1,05 à 2,03 | hors critère |
 | Ce que la page fait de chaque trame | 0,031 ms | 0,154 ms | 5,0 | de 4,1 à 6,0 | hors critère |
 | Les deux ensemble, tic et trame | 0,662 ms | 0,830 ms | 1,25 | de 1,22 à 1,32 | hors critère |
@@ -144,8 +146,8 @@ Contre 43e914f5, à Premier contact en mêlée, 10 % de plus au plus. La scène 
 `node tools/sondes/cout-melee.mjs <copie de 43e914f5> . --graines=1-3 --essais=7` (relevé `s2d-cout`) ; l'image : `__v2.chronoImage`, deux pages ouvertes sur la même scène, à tour de rôle (relevé `s2d-images`).
 
 - **Avant la correction, le tic était à + 39 à + 41 %.** `porteeLame` lançait une recherche par case autour du corps : 194 µs, puis 39, puis 30. L'essai compte les lectures des tables de la recherche : zéro.
-- **Lu honnêtement**, le critère tient sur le tic et sur l'image, ce qu'il nomme. La page, elle, travaille cinq fois plus par trame : + 0,12 ms toutes les 100 ms, un millième du temps. La moitié est `restes`
-  (`ressenti.js`, le nom des restes gris, 172), le tiers `arret.js`. À surveiller sur téléphone, pas à corriger avant la mise en ligne.
+- **Lu honnêtement**, le critère tient sur le tic et sur l'image, ce qu'il nomme. La page, elle, travaille cinq fois plus par trame : + 0,12 ms toutes les 100 ms, un millième du temps. Près de la moitié est `restes`
+  (`ressenti.js`, le nom des restes gris, 172), presque tout le reste `arret.js`. À surveiller sur téléphone, pas à corriger avant la mise en ligne.
 - Machine partagée, charge de 4 à 8 pour 4 cœurs : les deux versions jouent tic par tic à tour de rôle, dans le même processus. Un premier essai, un processus par version, se dispersait de 40 % et a été jeté.
 
 ## 6. Dix captures (189 f)
@@ -173,6 +175,6 @@ défaut dominant n'est ni la taille ni la pâleur : c'est **le nombre de phrases
 **Avant la mise en ligne** : rien de plus que S1-2i. Si elle a une minute, la ligne d'Entrée au Dédale (§ 4) : « Envoyer : J ».
 
 **Après** : les phrases qui couvrent le front et la zone de la Lame (T2b-4) ; l'intérieur de la zone, trop pâle ; « Au contact » dit d'un corps que l'on ne touche pas ici ; « ta force -4 », avec un trait court et sans que le joueur sache
-ce qu'est une force négative ; la case P à l'acte II ; la Route à La lampe, qui devrait proposer d'éviter le disque ; des propositions pendant le combat.
+ce qu'est une force négative ; la case P à l'acte II ; savoir si la Route perd à La lampe par le lieu ou par le joueur scripté ; des propositions pendant le combat.
 
 **Non fait** : aucun lecteur d'écran écouté ; aucune carte graphique (rendu logiciel) ; Tenir à Carmin non mesuré ; les bornes de parties sont lues par le directeur.
