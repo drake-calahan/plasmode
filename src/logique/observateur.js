@@ -26,7 +26,7 @@
 import { champ, publier, retirer } from './monde.js';
 import { cicatriser, COUPE } from './coupe.js';
 import { causeMort } from './rupture.js';
-import { CAUSES_RUPTURE, CG_SCALPEL } from './trame-format.js';
+import { CAUSES_RUPTURE, CG_LAMPE, CG_SCALPEL } from './trame-format.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { TYPES, T_PONT, T_TRONC } from './structures/types.js';
 import { SEL } from './sel.js';
@@ -515,7 +515,7 @@ function brulerDisque(monde, O, org, a) {
     for (let q = 0; q < K; q++) {
       const v = P.composition[q] * mi + monde.mtEcart[q][i] + (P.capacite[q] * mi + P.capaciteVeine[q] * vi) * monde.facteurC[i] * monde.phi[q][i] + monde.provision[q][i] + monde.chantier[q][i];
       sorti[q] += v; cu.pertes[q] += v; if (delie) cu.pertesDelie[q] += v; total += v;
-      if (q === 0) org.etatJ2.comptes[CG_SCALPEL] += v;
+      if (q === 0) org.etatJ2.comptes[CG_LAMPE] += v;
     }
     retirer(monde, i); monde.mucus[i] = 1; org.etat.mortes++; n++;
     if (cic) cic[i] = f16;

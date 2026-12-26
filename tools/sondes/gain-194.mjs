@@ -5,8 +5,9 @@
 //   veines, tissu, pompe   l'Entretien ; `combat` : le sucre que ses cellules brûlent à se battre (la demande du contact) ;
 //   maigre   la part brûlée des cellules reliées qui maigrissent, jeûnent ou meurent de maigreur ; `delie` : la même, d'un morceau coupé des cœurs ; `rendue` : d'une branche rétractée ;
 //   mordu    ce que les rivales lui prennent au contact ; `pris` : ce qu'il leur prend ;
-//   coupe, coupeElle, scalpel   la matière des cellules ôtées par sa coupe, par celle d'une rivale, par l'observateur ; `abattue` : une cellule usée jusqu'à la mort, sans voisine ; `isolee` : une autre, sans voisine ;
-//   coeur    les pas ordonnés du cœur (2 S) ; `lobe` : le trésor d'un cœur fondu, sans place ;  `autre` : le reste (nul, sinon la sonde a un trou).
+//   coupe, coupeElle, scalpel, lampe   la matière des cellules ôtées par sa coupe, par celle d'une rivale, par l'observateur (son scalpel, sa lampe) ; `abattue` : une cellule usée jusqu'à la mort, sans voisine ; `isolee` : une autre, sans voisine ;
+//   coeur    les pas ordonnés du cœur (2 S) ; `lobe` : le trésor d'un cœur fondu, sans place ; `coeurMort` : le trésor d'un cœur mort, tombé au sol ;
+//   sel, gene   (acte II) les cellules que le sel ronge ; le prix d'une carte exprimée ;  `autre` : le reste (nul, sinon la sonde a un trou, ou une carte brûle du sucre).
 //
 //   nice -n 10 node tools/sondes/gain-194.mjs <plan | detour | lampe | neuf-e | …> <a-b> [--fin=6000] > pouls.jsonl        un pouls par ligne
 import { pathToFileURL } from 'node:url';
@@ -14,6 +15,7 @@ import { journal, mondeDe } from '../../src/jeu/partie.js';
 import { auDeces } from '../../src/logique/monde.js';
 import { matiereOrganisme } from '../../src/logique/bilan.js';
 import { plafondCoeur } from '../../src/logique/coeur.js';
+import { prixExpression } from '../../src/logique/evolution/expression.js';
 import { CAUSES_RUPTURE as C } from '../../src/logique/trame-format.js';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan, PLANS } from './plans-contact.mjs';
@@ -25,28 +27,29 @@ export const ENTREES = Object.freeze(['sol', 'pris', 'apporte']);
 
 /** Le livre de comptes d'une partie : `tic(P)` après chaque tic joué ; `pouls` : une ligne par pouls. `sur` : ({ m, org, la }) à chaque fin de pouls. */
 export function creerLivre({ sur = null } = {}) {
-  let m = null, mAvant = null, pAvant = null, dAvant = null, rAvant = null, cum = null, morts = [], L = {}, lieux = {}, resteAvant = null, deces = {}, tresorAvant = 0, versCoeur = 0, nAvant = 0, evs = [], retenu = 0;
+  let m = null, mAvant = null, pAvant = null, dAvant = null, rAvant = null, cum = null, morts = [], L = {}, lieux = {}, resteAvant = null, deces = {}, tresorAvant = 0, tresors = [], solAvant = null, versCoeur = 0, nAvant = 0, evs = [], retenu = {};
   const pouls = [];
   const ajouter = (k, x, i = -1, poids = Math.abs(x)) => {
     if (!(Math.abs(x) > 0)) return; L[k] = (L[k] ?? 0) + x;
     if (i >= 0) { const l = lieux[k] ??= [0, 0, 0]; l[0] += poids; l[1] += poids * (i % m.L); l[2] += poids * ((i / m.L) | 0); }
   };
-  const cumuls = org => { const c = org.etat.cumul, x = org.etatJ2.contact; return { l0: c.extraitGisement[0], ex: c.extrait[0], ent: c.entretien[0], pompe: c.pompe[0], per: c.pertes[0], faim: c.faim[0] + c.perissable[0], trop: c.tropPlein[0] + c.gaspille[0], det: c.detritus[0], dep: c.depense[0], brule: x.brule[0], recu: x.recu[0], cede: x.cede[0], coeur: c.coeur[0], ap: (org.etatJ2.apporte ?? [0])[0], ech: (org.etatJ2.echange ?? [0])[0] }; };
+  const cumuls = org => { const c = org.etat.cumul, x = org.etatJ2.contact; return { l0: c.extraitGisement[0], ex: c.extrait[0], ent: c.entretien[0], pompe: c.pompe[0], per: c.pertes[0], faim: c.faim[0] + c.perissable[0], trop: c.tropPlein[0] + c.gaspille[0], det: c.detritus[0], dep: c.depense[0], brule: x.brule[0], recu: x.recu[0], cede: x.cede[0], coeur: c.coeur[0], ap: (org.etatJ2.apporte ?? [0])[0], ech: (org.etatJ2.echange ?? [0])[0], sorti: m.etatJ2.sorti[0], sel: org.etatJ2.autodigestion[0] }; };
   function garder(org) {
-    mAvant.set(m.m); pAvant.set(m.proprio); dAvant.set(m.tDelie); rAvant.set(m.rendue); cum = cumuls(org); tresorAvant = org.etat.coeurs[0]?.tresor[0] ?? 0;
+    mAvant.set(m.m); pAvant.set(m.proprio); dAvant.set(m.tDelie); rAvant.set(m.rendue); cum = cumuls(org); tresors = org.etat.coeurs.map(H => H.tresor[0]); tresorAvant = tresors[0] ?? 0; if (m.K > 1) solAvant.set(m.reserve[0]);
   }
   return { pouls, tic(P) {
     const monde = mondeDe(P), org = monde.organismes[J]; if (!org) return;
     if (m !== monde) {
-      m = monde; mAvant = new Float64Array(m.N); pAvant = new Uint8Array(m.N); dAvant = new Int32Array(m.N); rAvant = new Uint8Array(m.N);
+      m = monde; mAvant = new Float64Array(m.N); pAvant = new Uint8Array(m.N); dAvant = new Int32Array(m.N); rAvant = new Uint8Array(m.N); solAvant = new Float64Array(m.N);
       resteAvant = m.etat.gisements.map(g => g?.initial ?? 0);
       auDeces(m, (mm, o, i) => { if (o.id === J) morts.push([i, mm.travail.rupture.etat[1]]); });
       nAvant = org.n; garder(org); if (m.tic === 0) return;
     }
     const t = m.tic - 1, T = m.travail, K = org.P, c = cumuls(org), d = {}; for (const k in c) d[k] = c[k] - cum[k];
-    // --- le revenu, flocon par flocon : le poids de chaque cellule est ce qu'elle a absorbé à ce tic
-    const par = new Map(); let total = 0;
-    for (let i = 0; i < m.N; i++) if (pAvant[i] === J && m.gisement[i] !== 0 && T.absorbe[i] > 0) { const g = m.gisement[i] - 1; par.set(g, (par.get(g) ?? 0) + T.absorbe[i]); total += T.absorbe[i]; }
+    // --- le revenu, flocon par flocon : le poids de chaque cellule est ce qu'elle a absorbé à ce tic (dans un lieu à deux nutriments, où ce poids les compte tous : le sucre que son sol a perdu)
+    // (les cellules que la lampe brûle meurent avant de boire)
+    const lampe = m.evenements.some(e => e.tic === t && e.type === 'intervention' && e.genre === 2), par = new Map(), pris = i => (m.K > 1 ? solAvant[i] - m.reserve[0][i] : T.absorbe[i]); let total = 0;
+    for (let i = 0; i < m.N; i++) if (pAvant[i] === J && m.gisement[i] !== 0 && (!lampe || m.proprio[i] === J) && pris(i) > 0) { const g = m.gisement[i] - 1; par.set(g, (par.get(g) ?? 0) + pris(i)); total += pris(i); }
     for (const [g, x] of par) ajouter(`f${g}`, d.l0 * x / total);
     ajouter('sol', d.ex - d.l0); if (total === 0) ajouter('autre', d.l0); ajouter('apporte', d.ap); ajouter('echange', d.ech); ajouter('depense', -d.dep);
     // --- l'entretien
@@ -54,8 +57,12 @@ export function creerLivre({ sur = null } = {}) {
     // --- les pertes : d'abord ce qui sort d'un coup, puis la part brûlée du tissu qui fond, cellule par cellule
     let per = d.per; const ev = m.evenements.filter(e => e.tic === t);
     // (l'observateur passe après l'écriture du bilan, au dernier tic du pouls : le chiffre du panneau ne le compte qu'au pouls suivant)
-    if (retenu > 0) { ajouter('scalpel', -retenu); retenu = 0; }
-    for (const e of ev) if (e.type === 'intervention') { if (t % POULS === POULS - 1) retenu += e.matiere; else ajouter('scalpel', -e.matiere); per -= e.matiere; }
+    // (un scalpel, ou une carte exprimée ; la lampe, elle, brûle au début du tic)
+    for (const k in retenu) ajouter(k, -retenu[k]); retenu = {};
+    const apresBilan = (k, x) => { per -= x; if (t % POULS === POULS - 1) retenu[k] = x; else ajouter(k, -x); };
+    if (d.sorti > 0) { if (lampe) { ajouter('lampe', -d.sorti); per -= d.sorti; } else apresBilan('scalpel', d.sorti); }
+    if (ev.some(e => e.type === 'expression' && e.org === J)) { const { k, quantite: q } = prixExpression(m.etat.acte ?? 1); if (k === 0 && tresorAvant - org.etat.coeurs[0].tresor[0] > q / 2) apresBilan('gene', q); }
+    if (d.sel > 0) { ajouter('sel', -d.sel); per -= d.sel; }
     if (ev.some(e => e.type === 'coeurDeplace' && e.org === J && e.cause === 'commande') && per >= 2 && tresorAvant - (org.etat.coeurs[0]?.tresor[0] ?? 0) > 1) { ajouter('coeur', -2); per -= 2; }
     const famille = i => (rAvant[i] === 1 ? 'rendue' : dAvant[i] >= 0 ? 'delie' : 'maigre'), kM = m.dt / K.tauTissu, comp = K.composition[0], perdu = 1 - K.recyclage;
     const W = [], F = []; let sW = 0, sF = 0; const mort = new Map(morts);
@@ -69,7 +76,8 @@ export function creerLivre({ sur = null } = {}) {
     }
     if (sW > 0) for (const [i, w] of W) ajouter(famille(i), -per * w / sW, i); else ajouter('autre', -per);
     if (sF > 0) for (const [i, f] of F) ajouter(famille(i), -d.faim * f / sF, i); else ajouter('autre', -d.faim);
-    // --- la matière laissée au sol : la règle qui a tué la cellule la nomme
+    // --- la matière laissée au sol : le trésor d'un cœur mort ; puis la règle qui a tué la cellule la nomme
+    for (const e of ev) if (e.type === 'coeurPerdu' && e.org === J) { const x = Math.min(d.det, tresors[e.coeur] ?? 0); ajouter('coeurMort', -x, e.cellule); d.det -= x; }
     if (d.det > 0) { const q = morts.filter(([, x]) => x === C.coupe || x === C.coupeEtrangere), l = q.length > 0 ? q : morts; if (l.length === 0) ajouter('autre', -d.det); for (const [i, x] of l) ajouter(x === C.coupe ? 'coupe' : x === C.coupeEtrangere ? 'coupeElle' : x === C.usure || x === C.morsure ? 'abattue' : 'isolee', -d.det / l.length, i); }
     ajouter('lobe', -d.trop);
     // --- le contact : ce qu'elles lui prennent, là où il perd ; ce qu'il leur prend

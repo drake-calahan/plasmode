@@ -27,11 +27,12 @@ export const OUVRIR_GAIN = 'Détail ›', OUVRIR_GAIN_DIT = 'Ouvrir le détail d
 
 /** Où est un flocon vu du cœur, dans l'ordre des huit directions de textes/ressenti.js : « flocon de droite », « flocon du haut à gauche ». */
 const DE_LIEU = ['de droite', 'du bas à droite', 'du bas', 'du bas à gauche', 'de gauche', 'du haut à gauche', 'du haut', 'du haut à droite'];
-export const NOMS_FLOCON = Object.freeze({ depart: -1, riche: -2, sous: -3 });
-/** « flocon de départ » ; `nom` : un de NOMS_FLOCON, ou une direction de 0 à 7. */
-export const nomFlocon = nom => `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`;
-const article = nom => `${nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? 'ton' : 'le'} ${nomFlocon(nom)}`;
-const au = nom => (nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
+export const NOMS_FLOCON = Object.freeze({ depart: -1, riche: -2, sous: -3, un: -4, unRiche: -5 });
+const UN = ['un flocon', 'un flocon riche'], UN_DE = ['un de tes flocons', 'un de tes flocons riches'], sansNom = nom => nom <= NOMS_FLOCON.un;
+/** « flocon de départ » ; `nom` : un de NOMS_FLOCON (`un`, `unRiche` : aucun nom ne va qu'à lui), ou une direction de 0 à 7. */
+export const nomFlocon = nom => (sansNom(nom) ? UN[NOMS_FLOCON.un - nom] : `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`);
+const article = nom => (sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? 'ton' : 'le'} ${nomFlocon(nom)}`);
+const au = nom => (sansNom(nom) ? `à ${article(nom)}` : nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
 
 /** Où cela se passe, vu du cœur : « vers le haut à gauche » ; `lieu` : une direction de 0 à 7, −1 : sans lieu (partout, ou l'écran ne le sait pas). */
 const VERS = ['la droite', 'le bas à droite', 'le bas', 'le bas à gauche', 'la gauche', 'le haut à gauche', 'le haut', 'le haut à droite'];
@@ -40,17 +41,18 @@ const surtout = lieu => (lieu >= 0 ? `, surtout ${versOu(lieu)}` : ''), la = lie
 
 // ---------------------------------------------------------------- la cause d'une chute, ou d'une hausse
 
-/** Ce qui a baissé (`famille`), et comment (`etat` : d'un flocon, ou de l'Entretien). */
-export const FAMILLES = Object.freeze({ flocon: 0, sol: 1, pris: 2, combat: 3, coupeElle: 4, coupe: 5, maigre: 6, delie: 7, rendue: 8, scalpel: 9, coeur: 10, isolee: 11, entretien: 12, trop: 13 });
+/** Ce qui a baissé (`famille`), et comment (`etat` : d'un flocon, ou de l'Entretien). `autre` : ce que l'écran ne sait pas nommer, qui n'a pas de phrase. */
+export const FAMILLES = Object.freeze({ flocon: 0, sol: 1, pris: 2, combat: 3, coupeElle: 4, coupe: 5, maigre: 6, delie: 7, rendue: 8, scalpel: 9, coeur: 10, isolee: 11, entretien: 12, trop: 13, lampe: 14, gene: 15, sel: 16, coeurMort: 17, autre: 18 });
 export const ETATS_FLOCON = Object.freeze({ vide: 0, coupe: 1, perdu: 2, epuise: 3, moins: 4, partage: 5, plein: 6 });
 export const ETATS_ENTRETIEN = Object.freeze({ veines: 0, corps: 1, deux: 2 });
-const FL = ['vide', 'coupé de toi', 'perdu', 's\'épuise', 'moins tenu', 'partagé', 'donne moins'];
+const FL = ['vide', 'coupé de toi', 'perdu', 'se vide', 'moins tenu', 'partagé', 'donne moins'];
 const EN = ['Tes veines ont épaissi', 'Ton corps a grandi', 'Ton corps coûte plus'];
 const souche = c => (c.souche > 0 ? nomSouche(c.souche) : 'une rivale'), deElle = c => (c.souche > 0 ? deSouche(nomSouche(c.souche)) : 'd\'une rivale');
 const LIGNES = [
   c => `${majuscule(nomFlocon(c.nom))} ${FL[c.etat]}`, () => 'Moins de restes au sol', c => (c.souche > 0 ? `Moins pris à ${nomSouche(c.souche)}` : 'Moins pris aux rivales'),
   c => (c.souche === 0 ? 'Usé au contact' : `Usé contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`), c => (c.souche > 0 ? `${nomSouche(c.souche)} t'a coupé` : 'Une rivale t\'a coupé'), () => 'Ta coupe',
   () => 'Des cellules maigrissent', () => 'Fragment coupé de toi', () => 'Branche rétractée', () => 'Le scalpel t\'a pris', () => 'Ton cœur s\'est déplacé', () => 'Cellules isolées mortes', c => EN[c.etat], () => 'Second cœur fondu',
+  () => 'La lampe t\'a brûlé', () => 'Carte exprimée', () => 'Le sel brûle tes cellules', () => 'Un de tes cœurs est mort',
 ];
 /**
  * La rangée sous le gain : ce qui pèse le plus dans sa chute, et sa part à lui, en S (« Flocon de départ vide : − 9 S ») ; ou, `c.hausse`, le flocon où un Appel du joueur l'a mené
@@ -63,7 +65,7 @@ const FEUILLE_FLOCON = [
   c => [`${majuscule(article(c.nom))} est vide`, 'Pose un Appel sur un autre flocon.'],
   c => [`${majuscule(article(c.nom))} est coupé de ton cœur`, `Tes cellules y sont, mais rien ne te revient. ${RECOUDRE}`],
   c => [`Tu ne tiens plus ${article(c.nom)}`, 'Un Appel posé dessus y ramène ton corps.'],
-  c => [`${majuscule(article(c.nom))} s'épuise`, 'Une partie de tes cellules n\'y trouve plus de sucre.'],
+  c => [`${majuscule(article(c.nom))} se vide`, 'Une partie de tes cellules n\'y trouve plus de sucre.'],
   c => [`Tu as moins de cellules sur ${article(c.nom)}`, 'Un Appel posé dessus y ramène ton corps.'],
   c => [`Une rivale mange aussi ${au(c.nom)}`, 'Ce qu\'elle y prend, tu ne l\'as pas.'],
   c => [`${majuscule(article(c.nom))} te donne # S de moins`, 'Tes cellules y sont pleines : elles boivent moins. Ce sucre reste au flocon.'],
@@ -74,8 +76,10 @@ const FEUILLE = [
   c => [`Tes cellules s'usent ${c.souche === 0 ? 'au contact d\'une rivale' : `contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`}${la(c.lieu)}`, ''],
   c => [`Une coupe ${deElle(c)} t'a pris des cellules${la(c.lieu)}`, ''], c => [`Ta coupe a laissé des cellules au sol${la(c.lieu)}`, ''],
   c => [`Des cellules maigrissent${surtout(c.lieu)}`, 'Mal nourries, elles brûlent leur matière.'], c => [`Un fragment coupé de ton cœur se vide${la(c.lieu)}`, RECOUDRE],
-  () => ['Ta branche rétractée se vide', 'Elle te rend une part de sa matière et brûle le reste.'], () => ['Le scalpel t\'a pris des cellules', ''], () => ['Ton cœur s\'est déplacé', 'Chaque pas prend 2 S à son Trésor.'],
+  () => ['Ta branche rétractée se vide', 'Elle te rend une part de sa matière et brûle le reste.'], c => [`Le scalpel t'a pris des cellules${la(c.lieu)}`, ''], () => ['Ton cœur s\'est déplacé', 'Chaque pas prend 2 S à son Trésor.'],
   () => ['Des cellules isolées sont mortes', 'Leur matière est tombée au sol.'], c => FEUILLE_ENTRETIEN[c.etat](c), () => ['Ton second cœur a fondu', 'Son Trésor n\'avait plus de place dans le premier : le reste a brûlé.'],
+  c => [`La lampe a brûlé tes cellules${la(c.lieu)}`, 'Tout ce qui pousse sous elle brûle, sauf les cœurs.'], () => ['Ta carte est exprimée', 'Son prix est pris à ton Trésor.'], () => ['Le sel brûle tes cellules', ''],
+  () => ['Un de tes cœurs est mort', 'Son Trésor est tombé au sol.'],
 ];
 /** La même, en tête de la feuille : la phrase entière (`#` : la part, quand elle est dans la phrase), puis ce qu'elle veut dire ou quoi faire ('' : rien à ajouter). */
 export function phraseCause(c) {
@@ -103,7 +107,7 @@ export const NOMS_REVENU = Object.freeze({ sol: 'restes au sol' });
 export const NOMS_ENTRETIEN = Object.freeze({ tissu: 'cellules', veines: 'veines', pompe: 'pompe du cœur', combat: 'combat' });
 export const NOMS_PERTES = Object.freeze({
   maigre: 'cellules qui maigrissent', delie: 'fragment coupé de ton cœur', rendue: 'branche rétractée', coeur: 'pas de ton cœur', scalpel: 'scalpel', coupe: 'ta coupe',
-  isolee: 'cellules isolées mortes', trop: 'second cœur fondu', usure: 'usure au contact',
+  isolee: 'cellules isolées mortes', trop: 'second cœur fondu', usure: 'usure au contact', lampe: 'lampe', gene: 'carte exprimée', coeurMort: 'Trésor d\'un cœur mort', autre: 'autres pertes',
 });
 export const perteCoupe = s => `coupe ${s > 0 ? deSouche(nomSouche(s)) : 'd\'une rivale'}`;
 export const NOMS_ECHANGES = Object.freeze({ pris: 'pris aux rivales', cede: 'pris par elles' });
