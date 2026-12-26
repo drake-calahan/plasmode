@@ -1,0 +1,1 @@
+for a in vivres:238 attendre3:312 trancher:217 attendre3:306; do echo $a; done | xargs -P 4 -I{} bash -c 'a={}; node tools/sondes/gestes-194.mjs --graines ${a#*:} --plans ${a%:*} > out/v-$a.txt'; cat out/v-*.txt > out/c-gestes-$(cat essais/nom).jsonl
