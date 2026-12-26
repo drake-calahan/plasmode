@@ -127,22 +127,25 @@ test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le r
   { const { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, tic: 199, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 200, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 301 }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
 });
 
-test('183 (a) : la cause tient un pouls au moins, puis suit ; une plaie qui se ferme dans moins d\'un pouls ne s\'annonce plus', () => {
+// (Refondu à la décision 187 (a), cahier du J3, § 0.69 : d'un remède à un autre, le mot n'attend plus la fin de son pouls. Forme d'avant : « la cause tient un pouls
+// au moins, puis suit » ; barré au tic 300, libre dès 301, le mot tenait jusqu'à 359 ; barré de nouveau dès 361, il revenait à 420 ; le bras qui avance à 430, il
+// partait à 480. Le pouls reste entre deux causes du même remède : tests/arret-187.test.mjs.)
+test('183 (a), 187 (a) : la cause tient deux secondes au moins, puis suit ; une plaie qui se ferme dans moins d\'un pouls ne s\'annonce plus', () => {
   const r = creerRessenti(), a = (tic, o) => { const v = lire({ tic, ...o }); r.trame(v); return premier(r, v); };
   assert.equal(a(300, { etrangers: BARRE }), 'Azur lui barre le passage');
-  for (const tic of [301, 330, 359]) assert.equal(a(tic, {}), 'Azur lui barre le passage', `tic ${tic} : elle tient`);
-  assert.equal(a(360, {}), 'Il attend du sucre'); assert.equal(a(361, { etrangers: BARRE }), 'Il attend du sucre');
-  assert.equal(a(420, { etrangers: BARRE }), 'Azur lui barre le passage');
-  // le bras avance de nouveau, d'une cellule puis d'une autre : le mot finit son pouls, puis part
+  for (const tic of [301, 310, 319]) assert.equal(a(tic, {}), 'Azur lui barre le passage', `tic ${tic} : elle tient`);
+  assert.equal(a(320, {}), 'Il attend du sucre'); assert.equal(a(330, { etrangers: BARRE }), 'Il attend du sucre'); assert.equal(a(339, { etrangers: BARRE }), 'Il attend du sucre');
+  assert.equal(a(340, { etrangers: BARRE }), 'Azur lui barre le passage');
+  // le bras avance de nouveau, d'une cellule puis d'une autre : le mot part une demi-seconde après
   const plus = n => ({ corps: [...CORPS, ...segment(67, 52, 66 + n, 52)], ordres: [ordre({ sans: 0 })] });
-  assert.equal(a(430, plus(1)), 'Azur lui barre le passage'); assert.equal(a(480, plus(2)), null);
+  assert.equal(a(430, plus(1)), 'Azur lui barre le passage'); assert.equal(a(434, plus(1)), 'Azur lui barre le passage'); assert.equal(a(435, plus(2)), null);
   const bute = (...l) => dit({ plaies: PLAIE(...l), visent: [TETE] });
   assert.deepEqual(bute(...TETE, 359), []); assert.deepEqual(bute(...TETE, 360), [['Une plaie l\'arrête encore 0:06', false]]);
   // (décision 185) le champ 28 est en entiers : un cercle qui passe à moins d'une cellule donne encore le temps ; de deux, le plus proche ; sans cercle, pas de temps
   assert.deepEqual(bute(70, 52, 420), [['Une plaie l\'arrête encore 0:12', false]]); assert.deepEqual(dit({ visent: [TETE] }), [['Une plaie l\'arrête encore', false]]);
   assert.deepEqual(dit({ plaies: [...PLAIE(74, 52, 600), [...TETE, 3, 420]], visent: [TETE] }), [['Une plaie l\'arrête encore 0:12', false]]);
   // l'Appel levé, le mot part avec lui ; un autre au même endroit repart de rien
-  assert.equal(a(490, { etrangers: BARRE }), 'Azur lui barre le passage'); assert.equal(a(491, { epingles: [], ordres: [] }), null); assert.equal(a(492, { epingles: [{ ...APPEL, numero: 4 }] }), 'Il attend du sucre');
+  assert.equal(a(530, { etrangers: BARRE }), 'Azur lui barre le passage'); assert.equal(a(531, { epingles: [], ordres: [] }), null); assert.equal(a(532, { epingles: [{ ...APPEL, numero: 4 }] }), 'Il attend du sucre');
 });
 
 test('183 (a) : une plaie qui se ferme emporte son mot au tic même, jamais « encore 0:00 »', () => {
@@ -166,7 +169,8 @@ test('183 (a) : sous une Poussée, ou quand une autre épingle passe d\'abord, l
   const r = creerRessenti(), a = (tic, o = {}) => { const v = lire({ tic, ordres: [ordre({ sans: 0 })], ...o }); r.trame(v); return premier(r, v); };
   assert.deepEqual([300, 320, 349, 350].map(t => a(t)), [null, null, null, 'Il attend du sucre']);
   // une cellule de plus, sur le chemin ou tenue sur le flocon, est un progrès
-  assert.equal(a(410, { corps: [...CORPS, [67, 52]] }), null); assert.equal(a(459, { corps: [...CORPS, [67, 52]] }), null);
+  // (187 a : le mot s'efface une demi-seconde après, au tic 415 ; forme d'avant : au tic même, son pouls passé)
+  assert.equal(a(410, { corps: [...CORPS, [67, 52]] }), 'Il attend du sucre'); assert.equal(a(415, { corps: [...CORPS, [67, 52]] }), null); assert.equal(a(459, { corps: [...CORPS, [67, 52]] }), null);
   assert.equal(a(460, { corps: [...CORPS, [67, 52]], ordres: [ordre({ sans: 0, tenues: 1 })] }), null); assert.equal(a(509, { ordres: [ordre({ sans: 0, tenues: 1 })] }), null);
   assert.equal(a(510, { ordres: [ordre({ sans: 0, tenues: 1 })] }), 'Il attend du sucre', 'il a reculé : ce n\'est pas un progrès');
 });
@@ -186,7 +190,8 @@ test('183-3 : jamais plus d\'une étiquette par épingle — le rang, « d\'abor
 
 test('183 (a) : le carnet dit la cause une fois par Appel, avec son côté ; un autre Appel a la sienne', () => {
   const r = creerRessenti(), L = [];
-  for (const [tic, o] of [[300, { etrangers: BARRE }], [301, { etrangers: BARRE }], [400, {}], [470, { etrangers: BARRE }], [600, { epingles: [{ numero: 5, x: 52, y: 80, t0: 160, type: 2 }] }]]) { r.trame(lire({ tic, ...o })); for (const a of r.annonces()) if (a.cle === 'arret') L.push([tic, net(a.texte)]); }
+  // (187 a : une seconde cause ne s'écrit qu'au bout d'une demi-seconde, d'où les tics 405 et 475 ; forme d'avant : 400 et 470 seuls)
+  for (const [tic, o] of [[300, { etrangers: BARRE }], [301, { etrangers: BARRE }], [400, {}], [405, {}], [470, { etrangers: BARRE }], [475, { etrangers: BARRE }], [600, { epingles: [{ numero: 5, x: 52, y: 80, t0: 160, type: 2 }] }]]) { r.trame(lire({ tic, ...o })); for (const a of r.annonces()) if (a.cle === 'arret') L.push([tic, net(a.texte)]); }
   assert.deepEqual(L, [[300, 'Ton Appel vers la droite n\'avance plus : Azur lui barre le passage.'], [600, 'Ton Appel vers le bas n\'avance plus : il attend du sucre.']]);
   for (const [, t] of L) conforme(t);
   const route = creerRessenti(); route.trame(lire({ epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.route }], ordres: [ordre({ o: 4 })] })); assert.equal(net(route.annonces().find(a => a.cle === 'arret').texte), 'Ta Route vers la droite n\'avance plus : elle attend du sucre.');
@@ -216,7 +221,8 @@ test('185 (a) : cinquième joueur neuf, graine 21, de 3:46 à 4:11 — sa pointe
   suivre('e', 21, 2200, 2510, (v, m, T) => {
     for (const a of m.arrets) { const t = T.get(a.numero); if (!t || t.cause !== 'plaie' || t.fin < 60) continue; plaie++; if (a.cause === 'sucre') sucre++; if (a.cause === 'plaie') { temps++; if (Math.abs(a.fin - v.tic - t.fin) <= 10) juste++; } }
   });
-  assert.ok(plaie >= 80, `${plaie} tics`); assert.ok(sucre <= plaie / 10, `« sucre » ${sucre} fois sur ${plaie}`); assert.ok(temps >= plaie / 2 && juste >= 0.9 * temps, `${juste} temps justes sur ${temps}`);
+  // (187 a : 72 tics où un mot est écrit devant une plaie ; forme d'avant : 80 au moins, 94 comptés, le mot tenant encore son pouls quand le bras avance d'une cellule)
+  assert.ok(plaie >= 65, `${plaie} tics`); assert.ok(sucre <= plaie / 10, `« sucre » ${sucre} fois sur ${plaie}`); assert.ok(temps >= plaie / 2 && juste >= 0.9 * temps, `${juste} temps justes sur ${temps}`);
 });
 
 test('183-2 : dans deux parties de joueurs neufs, « plaie », « barre », « coupé » et « mur » sont vrais au tic où ils s\'écrivent, par un second calcul sur le monde', () => {

@@ -80,6 +80,21 @@ test('172 (c) 1 : une coupe dans ton corps — morts, chutes, termes et Humeur s
   }
 });
 
+// (Décision 187 b, M13 de la seconde contre-épreuve) ce que le joueur ne voit pas, l'aperçu ne le compte ni ne le montre : il dirait où est le corps d'Azur dans le noir
+test('187 (b), M13 : l\'aperçu ne compte que les cellules d\'Azur que le joueur voit ; les mêmes, dans le noir, ne sont ni dans son compte ni sur la carte', () => {
+  let vues = 0;
+  rejouerNeuf(22, { joueur: 'e', fin: 1762, avant(c, m, P) {
+    if (c.type !== 'couper' || m.tic !== 1761) return;
+    const revele = m.organismes[1].revele, apercu = () => { const F = lancerFantome(P, c, { mode: 'complet' }); finir(F); const R = resultatFantome(F); ecrireFantome(P, F); const t = prendreTrame(P), v = creerLecteur().lire(t.buffer), dit = { ...R, n: v.additionFantome[AF_MEURENT], marques: [...v.fantome].flatMap((b, i) => (b & 1 ? [i] : [])) }; rendreTrame(P, t.buffer); annulerFantome(F); return dit; };
+    const clair = apercu(), siennes = clair.morts.filter(i => m.proprio[i] === 2), noir = siennes.slice(0, siennes.length >> 1); vues = siennes.length;
+    for (const i of noir) revele[i] = 0;
+    const sombre = apercu(), reste = clair.morts.filter(i => !noir.includes(i));
+    assert.deepEqual(sombre.morts, reste); assert.equal(sombre.n, reste.length); assert.deepEqual(sombre.marques, reste);
+    for (const i of noir) revele[i] = 1;
+  } });
+  assert.ok(vues >= 6, `${vues} cellules d'Azur meurent à cette coupe`);
+});
+
 test('172 (c) 1 : une Morsure ajoutée à une autre — le S annoncé à 15 s est ce que celle-ci prend, pas ce que l\'autre aurait pris sans elle', () => {
   let A = null, B = null, vues = 0, parts = 0;
   // comme l'aperçu : les rivales n'y décident rien de neuf
