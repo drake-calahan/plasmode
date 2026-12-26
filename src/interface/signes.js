@@ -98,7 +98,7 @@ export function creerSignes() {
     // les mots que la carte écrit encore
     if (s.objectif && !s.objectif.etiquette.cachee) mot(s.objectif.etiquette);
     if (s.fleche) { if (s.fleche.texte !== '') mot(s.fleche); if (s.fleche.trait) reserves.ajouter(s.fleche.x1, s.fleche.y1, 24 * e, 24 * e); }
-    if (s.ressenti) for (let k = 0; k < s.ressenti.etiquettes.length; k++) mot(s.ressenti.etiquettes[k]);
+    if (s.ressenti) { for (let k = 0; k < s.ressenti.etiquettes.length; k++) mot(s.ressenti.etiquettes[k]); for (let k = 0; k < s.ressenti.restes.length; k++) { const q = s.ressenti.restes[k]; reserves.ajouter(q.x, q.y, 2 * q.r, 2 * q.r); } }
     if (mots) for (let k = 0; k < mots.length; k++) mot(mots[k]);
   }
 

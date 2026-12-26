@@ -34,6 +34,7 @@ const MUTATIONS = [
   ['F25', 'sans place dégagée, la flèche se tait', SI, 'o.clair = nSouhaits; entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy);', 'entourer(o, DEVANT, 0.6, ux, uy); o.clair = nSouhaits;', fleche],
   ['F26', 'un signe de ce qui n\'est qu\'à Azur garde sa place devant une flèche', SI, ' && !(q.cede && o.clair > 0)', '', fleche],
   ['F27', 'un signe d\'Azur reste une seconde sous la flèche', SI, 'else if (!tient && o.cede) ou = chercher(o); ', '', fleche],
+  ['F28', 'l\'anneau d\'un reste est entre la flèche et sa cellule', SI, 'k < s.ressenti.restes.length;', 'k < 0;', fleche],
   ['F18', 'la flèche suit la première cellule de case en case', SI, 'o.tient = true; o.loin = 0; o.azur', 'o.tient = false; o.loin = 0; o.azur', fleche],
   ['F19', 'la flèche compte parmi les trois signes', SI, 'const neuve = !o.posee; placer(o);', 'const neuve = !o.posee; placer(o); retenir(o);', fleche],
   ['F20', 'sans les couleurs, la flèche d\'Azur est la tienne', DE, 'if (azur) ctx.lineTo(', 'if (false) ctx.lineTo(', fleche],
