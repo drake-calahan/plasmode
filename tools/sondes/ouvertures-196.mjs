@@ -23,6 +23,9 @@ export function creerReleve() {
         if (e.type === 'coeurAMerci') r.merci.push([e.org, t]);
         if (e.type === 'coupe') (e.attaquant === 1 ? r.coupesJ : r.coupesA).push(t);
         if (e.type === 'telegraphe' && e.org === 2 && e.genre === 4) r.morsuresA.push(t);
+        if (e.type === 'essaiAnnonce') (r.roue ??= []).push([t, 'annonce', e.conduite]);
+        if (e.type === 'essaiConduite') (r.roue ??= []).push([t, 'tient', e.conduite]);
+        if (e.type === 'telegraphe' && e.org === 2) (r.actes ??= []).push([t, e.genre, nommer(e.x, e.y)]);
         if (e.type === 'essaiDouble') (r.doubles ??= []).push(t);
         if (e.type === 'relie' && e.org === 2) (r.joints ??= []).push(t);
       }

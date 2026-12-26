@@ -30,8 +30,11 @@ const ODEURS = { 1: { x: 34, y: 36 }, 2: { x: 49, y: 57 }, 4: { x: 68, y: 38 }, 
 /** Il se met à l'œuvre après 50 s (ses premiers Appels portent) ; tics avant de redemander la même chose. */
 const OUVERTURE = 500, REPIT = Object.freeze({ traiter: 60, vivres: 180, bras: 240, morsure: 240, riche: 300, bord: 200, poussee: 600 });
 
+/** Les odeurs du lieu joué : celles d'un lieu changé par la sonde (`source`) sont où il met ses flocons. */
+function odeursDe(source) { const o = { ...ODEURS }; for (const f of source?.gisements ?? []) if (o[f.numero] !== undefined) o[f.numero] = { x: f.x, y: f.y }; return o; }
+
 // ce que le joueur a sous les yeux, et ses gestes : `appel` refuse s'il n'a plus de jeton, si un Appel y est déjà, ou trop tôt après
-function table(v, D, m, sortie) {
+function table(v, D, m, sortie, odeurs = ODEURS) {
   let libres = jetonsLibres(v);
   const epingles = [], flocons = {};
   for (let r = 0; r < EP_LIGNES; r++) { const b = r * EP_LARGEUR; if (v.epingles[b + EP_NUMERO] !== VIDE) epingles.push({ n: v.epingles[b + EP_NUMERO], x: v.epingles[b + EP_X], y: v.epingles[b + EP_Y] }); }
@@ -41,13 +44,13 @@ function table(v, D, m, sortie) {
   }
   const jouer = c => { sortie.push(c); libres--; };
   return {
-    v, D, m, epingles, libres: () => libres, jouer,
+    v, D, m, odeurs, epingles, libres: () => libres, jouer,
     appel(p, repit) {
       const k = `${p.x},${p.y}`;
       if (libres <= 0 || epingles.some(e => Math.abs(e.x - p.x) <= 3 && Math.abs(e.y - p.y) <= 3) || v.tic - (m.appels[k] ?? -Infinity) < repit) return;
       m.appels[k] = v.tic; jouer({ type: 'appeler', x: p.x, y: p.y, typeAppel: 'etendue' });
     },
-    aPrendre: n => (flocons[n] === undefined ? ODEURS[n] : flocons[n].tenu || !(flocons[n].reste > 0) ? null : flocons[n]),
+    aPrendre: n => (flocons[n] === undefined ? odeurs[n] : flocons[n].tenu || !(flocons[n].reste > 0) ? null : flocons[n]),
   };
 }
 const riche = t => { const p = t.aPrendre(RICHE); if (t.libres() > 1 && p !== null) t.appel(p, REPIT.riche); };
@@ -103,9 +106,9 @@ function azurPres(v, x, y, r = 4) { for (let b = y - r; b <= y + r; b++) for (le
 // centreDabord : le riche seul, puis un seul des deux flocons d'Azur (celui où on ne la voit pas), puis le sien, puis l'autre
 function centreDabord(t) {
   const { v, m } = t;
-  if (t.aPrendre(RICHE) !== null && v.tic < 900 && m.riche !== true) { t.appel(ODEURS[RICHE], REPIT.vivres); return; }
+  if (t.aPrendre(RICHE) !== null && v.tic < 900 && m.riche !== true) { t.appel(t.odeurs[RICHE], REPIT.vivres); return; }
   m.riche = true;
-  if (m.cible === undefined) m.cible = azurPres(v, ODEURS[5].x, ODEURS[5].y) && !azurPres(v, ODEURS[4].x, ODEURS[4].y) ? 4 : 5;
+  if (m.cible === undefined) m.cible = azurPres(v, t.odeurs[5].x, t.odeurs[5].y) && !azurPres(v, t.odeurs[4].x, t.odeurs[4].y) ? 4 : 5;
   for (const n of [RICHE, m.cible, PROCHE, 9 - m.cible]) { const p = t.aPrendre(n); if (p !== null) t.appel(p, REPIT.vivres); }
 }
 // tenir : le riche et le sien, Tenir sur le bras au plus près d'elle, l'autre Appel reprend ce qu'elle a pris, puis va aux flocons libres
@@ -173,29 +176,39 @@ function traitQuiSepare(v, mini) {
   return mieux;
 }
 // garde : le riche et le sien ; la Lame dès que son bras approche ; et, le bras repoussé (ou à 150 s), un flocon à elle, puis l'autre
-function garde(t) {
+function garde(t, coupe = true) {
   const { v, m } = t;
-  if (t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
+  if (coupe && t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
   for (const n of [RICHE, PROCHE]) { const p = t.aPrendre(n); if (p !== null) t.appel(p, REPIT.vivres); }
   if (m.repousse !== true && v.tic < 1500) return;
-  if (m.cible === undefined) m.cible = azurPres(v, ODEURS[5].x, ODEURS[5].y) && !azurPres(v, ODEURS[4].x, ODEURS[4].y) ? 4 : 5;
+  if (m.cible === undefined) m.cible = azurPres(v, t.odeurs[5].x, t.odeurs[5].y) && !azurPres(v, t.odeurs[4].x, t.odeurs[4].y) ? 4 : 5;
   for (const n of [m.cible, 9 - m.cible]) { const p = t.aPrendre(n); if (p !== null && t.libres() > 1) t.appel(p, REPIT.vivres); }
 }
+
+// (décision 200, ablation) gardeSans : la même garde, sans une seule coupe : ce qui reste est l'ordre de ses Appels
+function gardeSans(t) { garde(t, false); }
+
+// (décision 200, prototype) roue : garde jusqu'à ce qu'Azur annonce une conduite, puis le geste qui y répond (m.annonce, ce que l'écran dirait ; voir REPONSES)
+const REPONSES = [garde, raid, centreDabord, garde];
+function roue(t) { REPONSES[t.m.annonce ?? 0](t); }
+// aveugle : les trois mêmes gestes, un autre toutes les 90 s, sans lire l'annonce
+function aveugle(t) { [garde, raid, centreDabord][Math.floor(t.v.tic / 900) % 3](t); }
 
 /** Les plans : les odeurs appelées à l'ouverture, et ce qu'il fait ensuite. */
 export const PLANS = Object.freeze({
   attendre: { ouverture: [RICHE, PROCHE], suite: null }, attendre3: { ouverture: [RICHE, 5, 4], suite: null },
   vivres: { ouverture: [RICHE, 5, 4], suite: vivres }, trancher: { ouverture: [RICHE, PROCHE], suite: trancher }, assaut: { ouverture: [RICHE, PROCHE], suite: assaut },
   ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
-  lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
+  lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, gardeSans: { ouverture: [RICHE, PROCHE], suite: gardeSans }, roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
 /** Le joueur d'un plan : `(sortie d'observer, commandes)`, la forme `decider` de partieEcranJ2. */
-export function joueurDePlan(plan, { repitLame = 180 } = {}) {
+export function joueurDePlan(plan, { repitLame = 180, odeurs = ODEURS } = {}) {
   if (!Object.hasOwn(PLANS, plan)) throw new RangeError(`plans-contact : plan « ${plan} » (${Object.keys(PLANS).join(', ')})`);
   const vue = creerVueObservee(), m = { repitLame, appels: {}, morsures: {}, poussee: -Infinity, traite: -Infinity, ouvert: false };
   let D = new Int32Array(0);
-  return (o, sortie) => {
+  const entendre = ev => { for (const e of ev) if (e.type === 'essaiAnnonce') m.annonce = e.conduite; else if (e.type === 'essaiConduite') m.annonce = e.conduite; };
+  return Object.assign((o, sortie) => {
     sortie.length = 0;
     if (!decide(o.tic)) return 0;
     const v = vue.lire(o);
@@ -207,21 +220,21 @@ export function joueurDePlan(plan, { repitLame = 180 } = {}) {
       m.traite = v.tic; sortie.push({ type: 'traiter', cible: AZUR, acte: 'epargner' });
       return 1;
     }
-    const t = table(v, D, m, sortie);
-    if (!m.ouvert) { m.ouvert = true; for (const n of PLANS[plan].ouverture) t.appel(ODEURS[n], 0); } else PLANS[plan].suite?.(t);
+    const t = table(v, D, m, sortie, odeurs);
+    if (!m.ouvert) { m.ouvert = true; for (const n of PLANS[plan].ouverture) t.appel(t.odeurs[n], 0); } else PLANS[plan].suite?.(t);
     return sortie.length;
-  };
+  }, { entendre });
 }
 
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null } = {}) {
-  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180 }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true });
+  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true });
   const p = partieEcranJ2('contact', graine, {
     duree: fin, source, decider: (o, sortie) => { const n = joueur(o, sortie); r.ordres += n; return n; },
     voir: S.voir,
     suivre: P => {
       const ev = evenements(P);
-      S.suivre(P, ev);
+      S.suivre(P, ev); joueur.entendre(ev);
       if (relever !== null) relever(P, ev);
       for (const e of ev) {
         if (e.type === 'coupe') { if (e.attaquant === JOUEUR) r.coupes++; else r.siennes++; }

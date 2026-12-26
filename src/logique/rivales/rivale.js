@@ -63,6 +63,7 @@
 import { facteurFront } from './front-commun.js';
 import { DONNEES_RIVALES } from './donnees.js';
 import { doubler } from './second-chemin.js';
+import { memoireNeuve, noterGestes, tourner } from './roue.js';
 import { estimer, estimerCandidat, preparerEstimateurs, nouveauCandidat, distanceRivale, GENRE_CRAN } from './estimateurs.js';
 import { GENRES_INTENTION, ACTES_SORT } from '../trame-format.js';
 import { publier } from '../monde.js';
@@ -119,7 +120,14 @@ export function codeOuverture(nom, graine) {
   const n = nom === 'tirage' ? TIREES[hache(SEL_OUVERTURE, graine) % TIREES.length] : nom, ligne = Object.hasOwn(RETENUES, n) ? RETENUES[n] : n;
   return 1 + LIGNES_OUVERTURE.findIndex(o => o.nom === ligne);
 }
-const ouvertureDe = monde => { const c = monde.etatJ2.lieu.ouverture; return c === undefined ? null : LIGNES_OUVERTURE[c - 1]; };
+// (décision 200, prototype) sous la roue, la ligne est celle de sa conduite (roue200.lignes, leurs noms ; '' : sa conduite d'origine) : 0 d'origine,
+// 1 tu coupes, 2 tu vas à son coeur, 3 tu prends les flocons
+const LIGNES_ROUE = ['', '', 'chezElleB', 'versToiC'];
+const ouvertureDe = (monde, org) => {
+  const c = monde.etatJ2.lieu.ouverture, M = org.etatJ2.roue;
+  if (M !== undefined && M.conduite >= 1) { const nom = (monde.etatJ2.lieu.roue200.lignes ?? LIGNES_ROUE)[M.conduite]; if (nom !== '') for (const l of LIGNES_OUVERTURE) if (l.nom === nom) return l; }
+  return c === undefined ? null : LIGNES_OUVERTURE[c - 1];
+};
 
 /** La phase (tic mod 10) où toutes les rivales décident (décision 44 du directeur, § 0.9). */
 export const PHASE_RIVALES = 2;
@@ -293,8 +301,8 @@ function riposter(monde, org, T) {
 
 // les candidats de o ; laisse ouverte la session de d_r (la décision la ferme)
 function calculerCandidats(monde, o) {
-  const O = ouvertureDe(monde);   // (décision 196, prototype)
-  const T = travail(monde), org = monde.organismes[o], L = monde.L, E = org.etat, w = O === null ? poidsRivale(org) : O.w, g = T.g;
+  const T = travail(monde), org = monde.organismes[o], O = ouvertureDe(monde, org);   // (décision 196, prototype)
+  const L = monde.L, E = org.etat, w = O === null ? poidsRivale(org) : O.w, g = T.g;
   T.n = 0; T.appeles.fill(0); T.manges.fill(0); T.perdus.fill(0);
   preparerEstimateurs(monde, o);
   // (décision 162 a : dans un lieu à `conduite`, le jeton de ce qu'elle a annoncé est réservé)
@@ -999,8 +1007,7 @@ export function deciderRivales(monde, sortie) {
     if (ch.actif === 0 || !estRivale(monde, o)) continue;
     if (appliquer(monde, O[o], ch, sortie, 8 * o, T) !== 0) n++;
   }
-  const O196 = ouvertureDe(monde);   // (décision 196, prototype)
-  if (O196 !== null && O196.demenage) for (let o = 1; o < nO; o++) if (T.choix[o].actif !== 0 && estRivale(monde, o)) demenager(monde, O[o], T);
+  for (let o = 1; o < nO; o++) if (T.choix[o].actif !== 0 && estRivale(monde, o) && ouvertureDe(monde, O[o])?.demenage) demenager(monde, O[o], T);
   const troc = notionOuverte(monde, 'troc');
   for (let o = 1; o < nO; o++) {
     if (T.choix[o].actif === 0 || !estRivale(monde, o)) continue;
@@ -1012,7 +1019,13 @@ export function deciderRivales(monde, sortie) {
 
 /** (Décision 200, prototype) Un pas de la roue de `org`, à chaque décision ; `second` : coupée deux fois, elle double son bras. */
 function tournerRoue(monde, org) {
-  const R = monde.etatJ2.lieu.roue200, E = org.etatJ2, M = E.roue ?? (E.roue = { coupes: [] });
+  const R = monde.etatJ2.lieu.roue200, E = org.etatJ2, M = E.roue ?? (E.roue = memoireNeuve());
+  if (R.roue === 1) {
+    noterGestes(monde, org, M, k => lieuDe(monde, org, travail(monde), k, monde.etat.gisements[k].x, monde.etat.gisements[k].y) !== TIEN, k => vuAuJoueur(monde, org, monde.etat.gisements[k]));
+    tourner(monde, org, M); M.soude = R.soude === 1 && M.conduite === 1 ? 1 : 0;
+    if (R.second === 1 && M.conduite === 1 && doubler(monde, org)) publier(monde, 'essaiDouble', { org: org.id });
+    return;
+  }
   if (R.soude === 1 && M.coupes.length >= (R.seuil ?? 2)) M.soude = 1;
   if (R.second === 1 && M.coupes.length >= (R.seuil ?? 2) && doubler(monde, org)) publier(monde, 'essaiDouble', { org: org.id });
 }

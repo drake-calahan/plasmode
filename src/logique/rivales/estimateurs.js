@@ -218,7 +218,10 @@ function deliees(monde, o, q, x0, y0, x1, y1) {
 }
 
 /** (Décision 196, prototype) L'ouverture de la partie compte-t-elle une coupe depuis l'endroit d'où est parti le joueur ? */
-function enAmont(monde) { const c = monde.etatJ2.lieu.ouverture; return c !== undefined && DONNEES_RIVALES.ouvertures[c - 1].amont; }
+function enAmont(monde) {
+  const c = monde.etatJ2.lieu.ouverture; if (monde.etatJ2.lieu.roue200 !== undefined) for (const r of monde.organismes) if (r && r.etatJ2 && r.etatJ2.roue !== undefined && r.etatJ2.roue.conduite >= 2) return true;
+  return c !== undefined && DONNEES_RIVALES.ouvertures[c - 1].amont;
+}
 function plusProcheDuDepart(monde, Q, revele, ote) {
   const L = monde.L, d = monde.etatJ2.lieu.departJoueur, liste = Q.liste; let m = -1, dm = 0;
   for (let a = 0; a < Q.n; a++) {

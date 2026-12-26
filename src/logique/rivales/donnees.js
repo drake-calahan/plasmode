@@ -47,6 +47,9 @@ export const DONNEES_RIVALES = gel({
       amont: true, lame: 60, traque: true, reste: false, demenage: false, prixMorsure: 1, rancune: 0 }),
     gel({ nom: 'versToiC', voeux: gel([gel({ lieu: 0, n: 2, attendre: false, malgre: false }), gel({ lieu: 1, n: 1, attendre: true, malgre: true })]), sources: 2, poids: gel([1.0, 2.0, 0.4, 0.8, 0.8]),
       amont: true, lame: 60, traque: true, reste: false, demenage: false, prixMorsure: 1, rancune: 0 }),
+    // (décision 200, prototype) la porte : elle n'appelle plus dehors, garde un Appel, coupe le bras qui vient à son coeur et mord ce qui la touche
+    gel({ nom: 'porte', voeux: gel([]), sources: 1, poids: gel([1.0, 0.8, 0.6, 1.4, 0.8]),
+      amont: true, lame: 60, traque: true, reste: true, demenage: false, prixMorsure: 0.4, rancune: 40 }),
     gel({ nom: 'demenage', voeux: gel([gel({ lieu: 0, n: 2, attendre: false, malgre: false }), gel({ lieu: 1, n: 1, attendre: false, malgre: false })]), sources: 2, poids: gel([1.0, 1.2, 0.6, 0.8, 0.8]),
       amont: false, lame: 0, traque: false, reste: false, demenage: true, prixMorsure: 1, rancune: 0 }),
   ]),
