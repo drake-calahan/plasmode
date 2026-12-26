@@ -51,3 +51,11 @@ test('réponse du 26/12 : la phrase vient à la ligne du bas, au survol, au clav
   // un doigt posé n'est pas un survol : il l'arme, ou rien
   lame.declencher('pointerenter', { pointerType: 'touch' }); assert.equal(image(0), null);
 });
+
+test('204 a : ce qui pousse du corps s\'appelle un bras, partout ; « branche » ne se dit plus, sauf de la Fourche', () => {
+  // seules les chaînes montrées comptent : ni les noms de champs (`branches`), ni les commentaires ; lexique.js est la liste des mots permis
+  const vus = [];
+  for (const n of readdirSync(new URL('interface/textes/', SRC)).filter(f => f !== 'lexique.js')) for (const l of code(readFileSync(new URL(`interface/textes/${n}`, SRC), 'utf8')).split('\n'))
+    for (const m of l.matchAll(/(['`])((?:\\.|(?!\1).)*)\1/g)) if (/(^|[^$\w.{])[Bb]ranches?(?!\w|\))/.test(m[2])) vus.push(m[2]);
+  assert.deepEqual(vus, ['trois branches à environ 120°']);
+});
