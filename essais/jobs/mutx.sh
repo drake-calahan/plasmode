@@ -1,0 +1,1 @@
+mkdir /tmp/copie && git ls-files | tar -c -T - | tar -x -C /tmp/copie; { node tools/sondes/mutations-s2e.mjs /tmp/copie --json --seules=F1,F22,F23,K9,K10,K11,K12,K13,K14,K15,K16; node tools/sondes/mutations-s2i.mjs /tmp/copie --json --seules=A1,A2,B1,B2,B3,B4,B5,B6,B7,G3,G6; node tools/sondes/mutations-s2c1.mjs /tmp/copie --json --seules=P2; } > out/c-mut-x.jsonl
