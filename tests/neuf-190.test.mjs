@@ -343,3 +343,29 @@ test('190 (f) : un ordre d\'avant, qui part seul quand son jeton revient, n\'emp
   b.ctl.bouton('lame'); b.glisser([30, 20], [38, 20]); assert.notEqual(b.etat().refus, null);   // (la ligne « Appel noté » passe devant lui)
   b.trame({ ...libres(1), epingles: [{ numero: 9, x: 30, y: 84, t0: 200 }] }); assert.deepEqual(b.soumis.map(o => o.type), ['rappeler', 'appeler'], 'il part'); assert.match(b.ligne(), /^Rien à couper ici/);
 });
+
+// ---------------------------------------------------------------- (g) la page « Les gestes »
+
+test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en haut, avant tout le reste ; elle s\'ouvre en haut, sur les ordres de la barre', async () => {
+  const { creerDocument, chercher, role } = await import('./aides/dom.mjs'), { creerHud, STYLE } = await import('../src/interface/hud.js'), { creerEcranJ2 } = await import('../src/interface/ecran-j2.js');
+  const { creerRaccourcis } = await import('../src/interface/raccourcis.js'), { creerSeance } = await import('../src/jeu/page.js'), { LIEUX_ACTE_I } = await import('../src/jeu/campagne.js');
+  const LIEUX = Object.fromEntries([...LIEUX_ACTE_I, 'dedale'].map(n => [n, lireLieu(n)]));
+  const document = creerDocument(), controle = { bouton: () => true, raccourcis: () => true }, hud = creerHud({ document, racine: document.body, controle });
+  const ecran = creerEcranJ2({ document, hud: hud.racine, controle, actions: { raccourcis: creerRaccourcis({ controle, memoire: { lire: () => null, ecrire: () => {} } }) } });
+  const ouvrir = lieu => { const t = creerSeance({ lieux: LIEUX, lieu, titre: true }).carteTitre(); ecran.titre(t); chercher(role(document.body, 'titre-j2'), e => e.getAttribute && e.getAttribute('data-nom') === 'gestes')[0].declencher('click'); return role(document.body, 'aide-gestes'); };
+  const gestes = c => chercher(c, e => e.getAttribute && e.getAttribute('data-role') === 'geste').map(e => e.getAttribute('data-geste'));
+  // les ordres de la barre d'abord, dans l'ordre de ses cases ; l'Éveil, sans barre, garde le sien
+  assert.deepEqual(gestes(ouvrir('dedale')).slice(0, 6), ['barre', 'appel', 'route', 'relier', 'lame', 'appelFlocon']);
+  assert.deepEqual(gestes(ouvrir('detour')).slice(0, 4), ['barre', 'appel', 'route', 'relier']);
+  assert.deepEqual(gestes(ouvrir('eveil')), ['appel', 'appelFlocon', 'feuille', 'lire', 'croix']);
+  // la tête : le titre et [Fermer], le seul ; elle vient la première, les lignes ensuite, le choix des raccourcis à la fin
+  const carte = ouvrir('dedale'), tete = carte.children[0], fermer = chercher(carte, e => e.getAttribute && e.getAttribute('data-nom') === 'fermer');
+  assert.equal(tete.getAttribute('data-role'), 'aide-tete'); assert.equal(fermer.length, 1); const dans = (e, x) => e === x || chercher(e, y => y === x).length === 1; assert.ok(dans(tete, fermer[0]) && dans(tete, role(carte, 'aide-titre')));
+  const rang = r => carte.children.findIndex(e => dans(e, role(carte, r))); assert.deepEqual([rang('aide-tete'), rang('geste'), rang('raccourcis')], [0, 1, 2]);
+  // la tête ne défile pas avec la page, et le bouton y fait 44 px au moins
+  const regle = sel => { const r = STYLE.split('\n').filter(l => l.startsWith(`${sel} {`)); assert.equal(r.length, 1, sel); return r[0]; };
+  assert.match(regle('.hud .cartePleine .tete'), /position: sticky; top: 0;/); assert.match(regle('.hud .cartePleine .tete'), /background: #/); assert.match(regle('.hud .cartePleine .tete button'), /position: absolute;[^}]*right: \d+px/);
+  assert.ok(Number(/min-height: (\d+)px/.exec(regle('.hud .cartePleine button'))[1]) >= 44); assert.ok(!/min-height/.test(regle('.hud .cartePleine .tete button')));
+  // rouverte après avoir défilé, elle repart du haut
+  carte.scrollTop = 400; fermer[0].declencher('click'); assert.equal(ouvrir('dedale').scrollTop, 0);
+});
