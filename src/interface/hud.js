@@ -2575,7 +2575,7 @@ function travailHud(m) {
       loupe: { x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, rayon: 0.5, facteur: 0.5, plein: true },
       // (lot U1c, U1-9) la bulle de première rencontre rendue (reprise) et le point de son ancre
       bulle: { id: '', titre: '', texte: '', bouton: null, signe: -1, x: 0, y: 0, l: 0, h: 0, largeur: 0, hauteur: 0, vise: null, p: { x: 0, y: 0 } },
-      reserveEmergences: [],
+      reserveEmergences: [], croix: { x: 0.5, y: 0.5, doigt: false },   // (204-4) la croix du clavier, à l'écran
       // les places fixes du HUD que la puce d'une première apparition évite (reprises : aucune liste neuve par image)
       placesHud: [],
       // les feuilles, la question, la rangée et la carte de lecture : refaites seulement quand leur trame ou leur état change
@@ -3001,8 +3001,10 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
-  const dite = signes !== null && e.lecture ? signes.phraseSous(e.lecture.x, e.lecture.y) : null;   // (T2b-4, 206) ce qui est dessiné là se dit ici
-  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons, dite) : carteDe(vue, e.lecture, camera, d, menaces, flocons, dite);
+  let lu = e.lecture ?? null, dite = signes !== null && lu ? signes.phraseSous(lu.x, lu.y) : null;   // (T2b-4, 206) ce qui est dessiné là se dit ici
+  // (204-4) au clavier, la croix lit ce qu'elle touche, là où un signe a un mot ; une feuille ou un aperçu ouvert le dit déjà
+  if (!lu && signes !== null && e.croix && !e.feuille && !e.fantome) { const q = versEcranDans(camera, 2 * e.croix.x + 1, 2 * e.croix.y + 1, t.croix, 0.5); dite = signes.phraseSous(q.x, q.y); if (dite !== null) lu = q; }
+  m.lecture = garder ? lectureGardee(t.lecture, vue, lu, camera, d, menaces, flocons, dite) : carteDe(vue, lu, camera, d, menaces, flocons, dite);
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
   // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est
