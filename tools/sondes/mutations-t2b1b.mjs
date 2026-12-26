@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const VI = 'src/interface/visee.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', CO = 'src/interface/couture.js', OR = 'src/interface/ordres.js', HU = 'src/interface/hud.js', TO = 'src/interface/textes/ordres.js';
-const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', RL = 'src/logique/relier.js', BR = 'src/logique/branche.js', BE = 'src/interface/branche.js', RN = 'src/logique/rendre.js', CR = 'src/logique/croissance.js', CP = 'src/logique/corps.js', FA = 'src/jeu/fantome.js', EC = 'src/interface/automates/ecran.js', EJ = 'src/interface/ecran-j2.js';
+const OD = 'src/logique/odeur.js', IN = 'src/logique/intention.js', RL = 'src/logique/relier.js', BR = 'src/logique/branche.js', BE = 'src/interface/branche.js', RN = 'src/logique/rendre.js', CR = 'src/logique/croissance.js', CP = 'src/logique/corps.js', FA = 'src/jeu/fantome.js', EJ = 'src/interface/ecran-j2.js';
 const viser = ['tests/viser-t2b1b.test.mjs'], route = ['tests/route-odeur-t2b1b.test.mjs'], couture = ['tests/couture-t2b1b.test.mjs'], branche = ['tests/branche-t2b1b.test.mjs'], relier = ['tests/relier-s1.test.mjs'], puces = ['tests/controle-j2.test.mjs', 'tests/selection-j2.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
