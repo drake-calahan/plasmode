@@ -5,8 +5,10 @@
 // - le dernier jalon posé dans la tache d'un flocon caché va, au tic où ce flocon se révèle, à sa cellule la plus proche : la même que l'Appel ;
 //   même numéro, même jeton, un événement odeurSuivie ; la Route finit quand le flocon est tenu ;
 // - que le corps soit déjà en marche vers ce dernier jalon ou encore vers un jalon d'avant ; un jalon de passage ne bouge jamais ;
-// - les gardes de l'Appel valent pour elle : jamais sous une lampe (188 a), un flocon déjà pris par un autre ordre ne compte pas, et seulement là où
-//   le joueur ne pousse que sur ordre ; un flocon à plus de 60 cellules du jalon d'avant non plus : la Route n'attirerait plus rien.
+// - (199 f) deux ordres sur la même odeur vont tous les deux au flocon ; la Route ne laisse un flocon déjà pris que si une autre odeur, encore cachée,
+//   couvre sa fin ;
+// - les gardes de l'Appel valent pour elle : jamais sous une lampe (188 a), et seulement là où le joueur ne pousse que sur ordre ; un flocon à plus de
+//   60 cellules du jalon d'avant n'est pas suivi : la Route n'attirerait plus rien.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1b.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -116,28 +118,55 @@ test('T2b-1b, 3 et 188 (a) : sous une lampe annoncée ou allumée, la fin de la 
   }
 });
 
-test('T2b-1b, 3 : un seul ordre par flocon — l\'Appel posé d\'abord le prend et la Route reste, la Route posée d\'abord le prend et l\'Appel reste ; la règle est celle des lieux où le joueur ne pousse que sur ordre', () => {
-  const a = scene(), ta = tache(a.monde, a.nums[0]);
-  a.appel(ta.cx, ta.cy + 5); a.route([20, 30], [ta.cx, ta.cy - 5]); a.pousser(8);
-  assert.deepEqual(a.epingles().map(e => e.type), [PRENDRE, ROUTE]); assert.deepEqual(a.epingles()[1].fin, [ta.cx, ta.cy - 5]); assert.equal(suivies(a.monde).length, 1);
-  const b = scene();
-  b.route([20, 30], [ta.cx, ta.cy - 5]); b.appel(ta.cx, ta.cy + 5); b.pousser(8);
-  assert.deepEqual(b.epingles().map(e => e.type), [ROUTE, EXPLORER]); assert.deepEqual(b.epingles()[0].fin, procheDe(b.monde, b.nums[0], ta.cx, ta.cy - 5)); assert.equal(suivies(b.monde).length, 1);
-  const c = scene({ choisie: 0 }), but = dansLaTache(c, 0);
+test('T2b-1b, 3 et 199 (f) : deux ordres sur la même odeur — la Route va au flocon même si un Appel ou une autre Route le prend déjà, avant ou après elle ; l\'Appel suit à côté d\'une Route, comme avant', () => {
+  // (le septième joueur neuf, Détour 41 : deux Routes par les deux côtés jusqu'à la même odeur ; la première posée prenait le flocon, la seconde, arrivée
+  // avant elle, s'arrêtait à côté et rendait son jeton sans un mot. Forme d'avant, écrite par ce lot : « un seul ordre par flocon ».)
+  const ta = tache(scene().monde, 1), haut = [ta.cx, ta.cy - 5], bas = [ta.cx, ta.cy + 5];
+  for (const [un, deux] of [['route', 'route'], ['appel', 'route'], ['route', 'appel']]) {
+    const s = scene(), { monde: m } = s, poserUn = (quoi, p, j) => (quoi === 'route' ? s.route(j, p) : s.appel(...p));
+    poserUn(un, haut, [20, 30]); poserUn(deux, bas, [20, 34]); s.pousser(8);
+    const vise = e => (e.type === ROUTE ? e.fin : [e.x, e.y]), E = s.epingles(), C = [haut, bas].map(p => procheDe(m, s.nums[0], ...p));
+    assert.deepEqual([E.map(e => e.type), E.map(vise)], [[un, deux].map(q => (q === 'route' ? ROUTE : PRENDRE)), C], `${un}, ${deux}`);
+    assert.deepEqual(suivies(m), C.map(([x, y], k) => ({ epingle: k + 1, gisement: s.nums[0], x, y })));
+  }
+  const c = scene({ choisie: 0 }), but = dansLaTache(c, 0);   // la règle est celle des lieux où le joueur ne pousse que sur ordre
   c.route([20, 30], but); c.pousser(8);
   assert.equal(gisementRevele(c.monde, c.nums[0], c.org), true); assert.deepEqual([c.epingles()[0].fin, suivies(c.monde)], [but, []]);
 });
 
-test('T2b-1b, 3 : deux ordres sur la même odeur — celui que le joueur a mis « d\'abord » prend le flocon, quel que soit son rang ; l\'autre reste où il est', () => {
-  // (le sixième joueur neuf : deux Routes jusqu'à la même odeur, la seconde « d'abord » ; forme d'avant : la première de la liste)
-  for (const appel of [false, true]) {
-    const s = scene(), { monde: m, org } = s, t = tache(m, s.nums[0]), a = [t.cx, t.cy - 5], b = [t.cx, t.cy + 5];
-    s.route([20, 30], a); if (appel) s.appel(...b); else s.route([20, 34], b);
-    soumettre(m, { type: 'prioriser', org: 1, epingle: 2 }); avancer(m, 1); assert.equal(org.epingleDabord[0], 2);
-    s.pousser(8); const c = procheDe(m, s.nums[0], ...b), e = s.epingles();
-    assert.deepEqual([e.map(k => k.n), e[0].fin, suivies(m).map(k => k.epingle)], [[1, 2], a, [2]]);
-    assert.deepEqual(appel ? [e[1].type, e[1].x, e[1].y] : [e[1].type, ...e[1].fin], [appel ? PRENDRE : ROUTE, ...c]);
+test('T2b-1b, 3 : deux odeurs qui se recouvrent — la Route garde l\'odeur encore cachée quand le flocon révélé est déjà pris ; révélés ensemble, chacune le sien ; seule, elle prend le premier révélé', () => {
+  // (au Dédale, 58 graines sur 60 ont deux taches qui se recouvrent)
+  const G = [{ x: 36, y: 24 }, { x: 45, y: 24 }], essai = (n, ordres) => {
+    const s = scene({ gisements: G }), { monde: m } = s, T = s.nums.map(g => tache(m, g)); let p = null;
+    for (let y = 0; y < m.H && p === null; y++) for (let x = 0; x < m.L && p === null; x++) if (T.every(t => (x - t.cx) ** 2 + (y - t.cy) ** 2 <= t.rayon ** 2) && m.gisement[y * m.L + x] === 0) p = [x, y];
+    assert.ok(p !== null, 'un point dans les deux taches'); ordres(s, p, T); s.pousser(n);
+    return { s, m, p, fins: s.epingles().map(e => (e.type === ROUTE ? e.fin : [e.x, e.y])), revele: s.nums.map(g => gisementRevele(m, g, s.org)) };
+  };
+  const a = essai(8, (s, p) => { s.route([20, 30], p); s.route([20, 34], p); });
+  assert.deepEqual(a.revele, [true, false]); assert.deepEqual(a.fins, [procheDe(a.m, a.s.nums[0], ...a.p), a.p], 'la seconde garde l\'odeur encore cachée');
+  a.s.pousser(9); assert.equal(gisementRevele(a.m, a.s.nums[1], a.s.org), true);
+  assert.deepEqual(a.s.epingles().map(e => e.fin), [procheDe(a.m, a.s.nums[0], ...a.p), procheDe(a.m, a.s.nums[1], ...a.p)]);
+  const b = essai(17, (s, p) => { s.route([20, 30], p); s.route([20, 34], p); }), C = b.s.nums.map(g => procheDe(b.m, g, ...b.p));
+  assert.deepEqual(b.revele, [true, true]); assert.deepEqual([...b.fins].sort(), [...C].sort(), 'révélés au même tic, chacune le sien');
+});
+
+test('T2b-1b, 3 et 199 (f) : au Détour, graine 41, les deux Routes du septième joueur neuf finissent toutes les deux au flocon riche ; celle qui arrive la première le tient', () => {
+  const P = creerPartie(lireLieu('detour'), { graine: 41 }), M = mondeDe(P), org = M.organismes[1], vus = [];
+  // ses ordres, à ses tics : les Appels des deux petits flocons, les deux Routes, l'Appel de gauche, « d'abord » à la Route de droite
+  const O = { 10: { type: 'appeler', x: 36, y: 33, typeAppel: 'etendue' }, 30: { type: 'appeler', x: 77, y: 42, typeAppel: 'etendue' }, 190: { type: 'regler', parametre: 'cran', valeur: 2 },
+    620: { type: 'appeler', ordre: 'route', jalons: [[39, 49], [43, 67], [59, 68]] }, 900: { type: 'appeler', ordre: 'route', jalons: [[76, 51], [74, 66], [59, 68]] },
+    1100: { type: 'appeler', x: 18, y: 62, typeAppel: 'etendue' }, 1830: { type: 'prioriser', epingle: 4 } };
+  for (let k = 0; k < 2700; k++) {
+    if (O[M.tic]) soumettreJoueur(P, O[M.tic]);
+    avancerPartie(P, 1);
+    for (const e of evenements(P)) if (['odeurSuivie', 'intentionAtteinte', 'floconTenu'].includes(e.type) && (e.gisement === 3 || e.epingle === 3 || e.epingle === 4 || e.n === 3 || e.n === 4)) vus.push({ ...e, tic: M.tic });
   }
+  const flocon = M.etat.gisements.findIndex((f, k) => k > 0 && f.x === 57 && f.y === 72), suivi = vus.filter(e => e.type === 'odeurSuivie');
+  assert.equal(M.graine, 41); assert.ok(flocon > 0, 'le flocon riche');
+  assert.deepEqual(suivi.map(e => [e.epingle, M.gisement[e.y * M.L + e.x]]), [[3, flocon], [4, flocon]], 'les deux Routes vont au flocon');
+  const fin = vus.find(e => e.type === 'intentionAtteinte');
+  assert.ok(fin !== undefined, JSON.stringify(vus)); assert.equal(M.gisement[fin.y * M.L + fin.x], flocon, 'la première arrivée finit au flocon, pas à côté');
+  assert.ok(vus.some(e => e.type === 'floconTenu' && e.tic <= fin.tic), `tenu quand la Route finit : ${JSON.stringify(vus)}`);
 });
 
 test('T2b-1b, 3 : un flocon à plus de 60 cellules de marche du jalon d\'avant n\'est pas suivi — la Route n\'attirerait plus rien', () => {
