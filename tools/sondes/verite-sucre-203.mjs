@@ -1,0 +1,42 @@
+// Sonde de la décision 203 (d) du J3 (cahier § 0.85 ; 203-4) : quand le compte du sucre d'Azur remonte, la condition du panneau dit-elle vrai ? Un plan joue Premier contact ; le panneau
+// se calcule à chaque trame (vivres-azur.js), et chaque mot est relu dans le monde : les cellules du corps de son cœur qui ont du sucre sous elles, et les flocons qui le portent.
+//   sucre      « Azur couvre plus de sucre » : plus de cellules nourries qu'à la trame d'avant la hausse, et les mêmes flocons ;
+//   retrouve   « Un flocon retrouvé » : un flocon de plus, et il l'avait déjà nourri ;   deplus   « Un flocon de plus » : il ne l'avait jamais nourri ;
+//   muettes    les hausses de dix S ou plus, d'une trame à l'autre, que le panneau ne dit pas (`compte` : un compte court, qui se dit d'abord).
+//   node tools/sondes/verite-sucre-203.mjs [--graines 1-40] [--plans vivres,trancher,assaut,attendre3,assaut+lame…]
+import { pathToFileURL } from 'node:url';
+import { partieEcranJ2 } from '../arene-ecran.mjs';
+import { mondeDe } from '../../src/jeu/partie.js';
+import { creerSuiviVivres, suivreVivres, vivresAuPanneau } from '../../src/interface/vivres-azur.js';
+import { joueurALame } from './recousues-203.mjs';
+
+const AZUR = 2;
+
+/** Une partie : { plan, graine, dits: { mot: trames }, debuts: { mot: fois }, muettes, compte, faux }. */
+export function mesurerSucre(plan, graine) {
+  const J = joueurALame(plan, graine), s = creerSuiviVivres(), dits = {}, debuts = {}, faux = [], nourris = new Set(); let P0 = null, avant = null, mot0 = '', muettes = 0, compte = 0;
+  const p = partieEcranJ2('contact', graine, { decider: J.decider, suivre: P => { P0 = P; }, voir: v => {
+    const m = mondeDe(P0); J.voir(v, m); const az = m.organismes[AZUR]; if (az === undefined || !(v.vivres[5] >= 0)) return;
+    const q = { condition: '', progres: 0, alerte: false }; suivreVivres(v, s); vivresAuPanneau(v, s, q); const mot = q.condition.replaceAll('\u00a0', ' ').replace(/\d+/g, 'N');
+    const c = az.etat.coeurs[v.vivres[5]].cellule, lab = m.corps[c], fl = new Set(); let n = 0, S = 0;
+    for (let k = 0; k < az.n; k++) { const i = az.liste[k]; if (m.gisement[i] === 0 || (lab !== 0 && m.corps[i] !== 0 && m.corps[i] !== lab)) continue; const r = m.reserve.reduce((a, R) => a + R[i], 0); if (r > 0) { n++; S += r; fl.add(m.gisement[i]); } }
+    const x = { t: v.tic, n, S, fl, c: v.vivres[5] }, hausse = avant !== null && Math.ceil(S) - Math.ceil(avant.S) >= 10, neufs = avant === null ? [] : [...fl].filter(f => !avant.fl.has(f));
+    if (mot !== '') {
+      dits[mot] = (dits[mot] ?? 0) + 1; const dire = z => { if (faux.length < 20) faux.push([v.tic, q.condition, z]); };
+      const neuf = mot !== mot0 || hausse; if (mot !== mot0) debuts[mot] = (debuts[mot] ?? 0) + 1;
+      if (neuf && hausse && /sucre/.test(mot) && !(n > avant.n && neufs.length === 0)) dire([avant.n, n, neufs]);
+      // (une autre hausse pendant les six secondes d'un flocon : son mot reste)
+      if (/flocon/.test(mot) && neuf && (neufs.length > 0 ? /retrouvé/.test(mot) !== neufs.every(f => nourris.has(f)) : mot !== mot0)) dire(neufs);
+      if (Math.abs(+q.condition.match(/(\d+)\u00a0S/)[1] - Math.ceil(S)) > 1) dire(S);
+    }
+    if (hausse && avant.fl.size > 0 && mot === '') { if (v.voies[0] > 0) compte++; else muettes++; }
+    for (const f of fl) nourris.add(f); avant = x; mot0 = mot;
+  } });
+  return { plan, graine, issue: p.issue.etat, dits, debuts, muettes, compte, faux };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
+  const [a, b = a] = lire('graines', '1-40').split('-').map(Number);
+  for (const plan of lire('plans', 'vivres,trancher,assaut,attendre3').split(',')) for (let g = a; g <= b; g++) console.log(JSON.stringify(mesurerSucre(plan, g)));
+}

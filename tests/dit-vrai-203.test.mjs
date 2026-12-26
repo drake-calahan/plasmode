@@ -17,32 +17,36 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 
 const AZUR = 2, W = 104, G = F.GENRES_INTENTION, net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.doesNotMatch(t, /—|–/); };
 const MOI = [...goutte(52, 52), ...segment(55, 52, 64, 52)], SON_CORPS = segment(66, 52, 84, 52);
-function lire({ tic = 300, corps = MOI, elle = SON_CORPS, annonces = [], sienne = [], voile = [], ...o } = {}) {
+function lire({ tic = 300, corps = MOI, elle = SON_CORPS, annonces = [], sienne = [], voile = [], coupes = 0, ...o } = {}) {
   const l = F.creerLecteur().lire(trameEveil({ corps, etrangers: elle.map(([x, y]) => [x, y, AZUR]), gisements: [], taches: [], epingles: [], jetons: { libres: 2 }, tic, delie: { n: 0, x: 0 },
-    j2: { ...codeAzur(corps.length, elle.length), intentionsAutres: annonces.map(([genre, x, y, fin]) => [AZUR, genre, x, y, F.JOUEUR, fin]), territoire: (x, y) => (sienne.some(([a, b]) => a === x && b === y) ? AZUR : 0) }, ...o }));
+    j2: { ...codeAzur(corps.length, elle.length), intentionsAutres: annonces.map(([genre, x, y, fin]) => [AZUR, genre, x, y, F.JOUEUR, fin]), territoire: (x, y) => (sienne.some(([a, b]) => a === x && b === y) ? AZUR : 0) }, s1: { coups: [coupes, 3 * coupes, 0, 0, -1, 0, 0, -1, 0] }, ...o }));
   l.revele.fill(1); for (const [x, y] of voile) { l.revele[y * W + x] = 0; l.proprio[y * W + x] = 0; }
   return l;
 }
-const suite = trames => { const r = creerRessenti(); for (const t of trames) r.trame(lire(t)); return r; }, mots = r => r.modele.parees.map(p => [p.x, p.y, net(p.texte)]);
-const COUPE = { type: 'coupe', a1: AZUR, a2: 3, a3: 0 }, tombee = (genre = G.coupeEtrangere, x = 62, y = 52) => ({ type: 'annonceTombee', a1: AZUR, a2: y * W + x, a3: genre });
-// la visée est en (62, 52) ; ce qu'elle a près d'elle : (64, 53), à deux cellules
-const VISEE = [[G.coupeEtrangere, 62, 52, 360]], PRES = [...SON_CORPS, [63, 53], [64, 53]];
+// (`coupes`, celles du joueur sur elle à cette trame ; le champ 54 en porte le cumul)
+const suite = trames => { const r = creerRessenti(); let n = 0; for (const t of trames) r.trame(lire({ ...t, coupes: n += t.coupes ?? 0 })); return r; }, mots = r => r.modele.parees.map(p => [p.x, p.y, net(p.texte)]);
+const COUPE = { type: 'coupe', a1: F.JOUEUR, a2: 3, a3: 0 }, tombee = (genre = G.coupeEtrangere, x = 62, y = 52) => ({ type: 'annonceTombee', a1: AZUR, a2: y * W + x, a3: genre });
+// la visée est en (62, 52) ; ce qu'elle a près d'elle : (63, 53), à une cellule ; (64, 53) est déjà trop loin pour la règle (deux cellules, en ligne droite)
+const PAS = [[62, 52, 'Pas de coupe : Azur n\'est plus assez près']], VISEE = [[G.coupeEtrangere, 62, 52, 360]], PRES = [...SON_CORPS, [63, 53], [64, 53]];
 
 test('203-4 : « parée » seulement si la Lame du joueur a tué, pendant l\'annonce, les dernières cellules d\'Azur à portée', () => {
-  const parade = [{ tic: 300, elle: PRES, annonces: VISEE }, { tic: 330, evenements: [COUPE], annonces: VISEE }, { tic: 360, evenements: [tombee()] }];
+  const parade = [{ tic: 300, elle: PRES, annonces: VISEE }, { tic: 330, coupes: 1, annonces: VISEE }, { tic: 360, evenements: [tombee()] }];
   assert.deepEqual(mots(suite(parade)), [[62, 52, 'Coupe d\'Azur parée']]);
   // elles sont parties sans la Lame ; la Lame a coupé ailleurs ; elles étaient parties avant la Lame ; elles sont revenues après
-  const PAS = [[62, 52, 'Pas de coupe : Azur n\'est plus assez près']];
   assert.deepEqual(mots(suite([parade[0], { tic: 330, annonces: VISEE }, parade[2]])), PAS);
-  assert.deepEqual(mots(suite([{ tic: 300, annonces: VISEE }, { tic: 330, evenements: [COUPE], annonces: VISEE }, parade[2]])), PAS);
+  assert.deepEqual(mots(suite([{ tic: 300, annonces: VISEE }, { tic: 330, coupes: 1, annonces: VISEE }, parade[2]])), PAS);
   assert.deepEqual(mots(suite([parade[0], { tic: 320, annonces: VISEE }, parade[1], parade[2]])), PAS);
   assert.deepEqual(mots(suite([parade[0], parade[1], { tic: 340, elle: PRES, annonces: VISEE }, { tic: 350, annonces: VISEE }, parade[2]])), PAS);
+  // son sol suit la coupe une trame plus tard : c'est encore la Lame ; trois trames plus tard, non
+  const SOL = { annonces: VISEE, sienne: [[62, 52]] }; assert.deepEqual(mots(suite([{ tic: 300, elle: PRES, ...SOL }, { tic: 330, coupes: 1, ...SOL }, { tic: 331, annonces: VISEE }, parade[2]])), [[62, 52, 'Coupe d\'Azur parée']]);
+  assert.deepEqual(mots(suite([{ tic: 300, elle: PRES, ...SOL }, { tic: 330, coupes: 1, ...SOL }, { tic: 333, annonces: VISEE }, parade[2]])), PAS);
   // une coupe d'Azur sur le joueur n'est pas sa parade
-  assert.deepEqual(mots(suite([parade[0], { tic: 330, evenements: [{ ...COUPE, a1: F.JOUEUR }], annonces: VISEE }, parade[2]])), PAS);
+  assert.deepEqual(mots(suite([parade[0], { tic: 330, evenements: [COUPE], annonces: VISEE }, parade[2]])), PAS);
 });
 
 test('203-4 : sans parade, la vérité à la même place, 3 s : plus assez près, quand la trame le montre ; sinon ce qui n\'a pas eu lieu', () => {
   assert.deepEqual(mots(suite([{ tic: 360, elle: PRES, evenements: [tombee()] }])), [[62, 52, 'Azur n\'a pas coupé']]);
+  assert.deepEqual(mots(suite([{ tic: 360, elle: [...SON_CORPS, [64, 53]], evenements: [tombee()] }])), PAS); assert.deepEqual(mots(suite([{ tic: 360, elle: [...SON_CORPS, [64, 52]], evenements: [tombee()] }])), [[62, 52, 'Azur n\'a pas coupé']]);
   assert.deepEqual(mots(suite([{ tic: 360, sienne: [[62, 52]], evenements: [tombee()] }])), [[62, 52, 'Azur n\'a pas coupé']], 'elle tient encore ce sol');
   assert.deepEqual(mots(suite([{ tic: 360, voile: [[61, 51]], evenements: [tombee()] }])), [[62, 52, 'Azur n\'a pas coupé']], 'une cellule que le joueur ne voit pas');
   assert.deepEqual(mots(suite([{ tic: 360, evenements: [tombee(G.morsure, 60, 40), tombee(G.poussee, 50, 30)] }])), [[60, 40, 'Azur n\'a pas mordu'], [50, 30, 'Azur n\'a pas poussé']]);

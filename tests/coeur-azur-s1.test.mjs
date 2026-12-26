@@ -129,14 +129,16 @@ test('162 (e) : l\'aperçu de la Lame dit « Cette coupe affame Azur » quand so
   conforme(PHRASE);
 });
 
-test('162 (f) : une annonce d\'Azur qui n\'a pas lieu dit « … parée » 3 s à sa place ; dans l\'ombre, rien', () => {
+// (refondu à la décision 203 d, 203-4 : « parée » ne se dit plus que d'une parade du joueur, tests/dit-vrai-203.test.mjs ; ici, personne n'a rien paré. Formes d'avant : « Coupe
+// d'Azur parée », « Morsure d'Azur parée », « Poussée d'Azur parée », fausses 103 fois sur 106 en 200 parties)
+test('162 (f) : une annonce d\'Azur qui n\'a pas lieu le dit 3 s à sa place ; dans l\'ombre, rien', () => {
   const r = creerRessenti(), evenement = (genre, x = 62, y = 52) => ({ type: 'annonceTombee', a1: AZUR, a2: y * 104 + x, a3: genre });
   const v = lire({ tic: 302, evenements: [evenement(G.coupeEtrangere), evenement(G.morsure, 60, 40), evenement(G.poussee, 50, 30)] });
   r.trame(lire({ tic: 300 })); r.trame(v);
-  assert.deepEqual(r.modele.parees.map(p => [p.x, p.y, p.texte]), [[62, 52, 'Coupe d\'Azur parée'], [60, 40, 'Morsure d\'Azur parée'], [50, 30, 'Poussée d\'Azur parée']]);
+  assert.deepEqual(r.modele.parees.map(p => [p.x, p.y, p.texte]), [[62, 52, 'Pas de coupe : Azur n\'est plus assez près'], [60, 40, 'Azur n\'a pas mordu'], [50, 30, 'Azur n\'a pas poussé']]);
   for (const p of r.modele.parees) conforme(p.texte);
   const c = cameraDe(v), q = placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length });
-  assert.deepEqual(q.etiquettes.filter(e => e.genre === 'paree').map(e => e.texte).sort(), ['Coupe d\'Azur parée', 'Morsure d\'Azur parée', 'Poussée d\'Azur parée']);
+  assert.deepEqual(q.etiquettes.filter(e => e.genre === 'paree').map(e => e.texte).sort(), ['Azur n\'a pas mordu', 'Azur n\'a pas poussé', 'Pas de coupe : Azur n\'est plus assez près']);
   r.trame(lire({ tic: 332 })); assert.equal(r.modele.parees.length, 3, '3 s');
   r.trame(lire({ tic: 333 })); assert.equal(r.modele.parees.length, 0, 'plus de 3 s');
   const ombre = lire({ tic: 340, evenements: [evenement(G.coupeEtrangere)] }); ombre.revele[52 * 104 + 62] = 0;

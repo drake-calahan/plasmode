@@ -218,6 +218,9 @@ export const conditionBreve = (compte, pas, sansFlocon, mange, faim) => sansFloc
   : compte > 0 ? `Le cœur d'Azur est pressé : ${compte} s sur ${pas}` : faim ? `Azur a faim : plus que ${mange}\u00a0S` : `Le cœur d'Azur mange : encore ${mange}\u00a0S`;
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
 export const FLOCON_DE_PLUS = mange => `Un flocon de plus : encore ${mange}\u00a0S`;
+/** (Décision 203 d, 203-4) Un flocon qu'elle avait perdu la nourrit de nouveau ; et, sur les mêmes flocons, plus de ses cellules ont du sucre sous elles : le compte est ce qu'elle a sous elle. */
+export const FLOCON_RETROUVE = mange => `Un flocon retrouvé : encore ${mange}\u00a0S`;
+export const SUCRE_DE_PLUS = mange => `Azur couvre plus de sucre : encore ${mange}\u00a0S`;
 export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, faim = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,

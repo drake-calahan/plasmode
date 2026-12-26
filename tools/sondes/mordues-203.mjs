@@ -31,7 +31,7 @@ export function mesurerMordues(plan, graine) {
     }
   }, voir: v => {
     const m = mondeDe(P0); J.voir(v, m); r.trame(v);
-    for (const q of r.modele.parees) if (q.prise !== undefined && q.t0 === v.tic) { const s = finies.find(s => s.x === q.x && s.y === q.y && v.tic - s.finie <= 1 && s.fin === 'cible' && s.mort === 'contacts'); if (s === undefined) faux.push([v.tic, q.x, q.y, q.texte]); else s.dit = q.texte.replaceAll('\u00a0', ' '); }
+    for (const q of r.modele.parees) if (q.prise !== undefined && q.t0 === v.tic) { const s = finies.find(s => s.x === q.x && s.y === q.y && v.tic - s.finie <= 1 && s.fin === 'cible' && (s.mort === 'contacts') === q.prise); if (s === undefined) faux.push([v.tic, q.x, q.y, q.texte]); else s.dit = q.texte.replaceAll('\u00a0', ' '); }
   } });
   for (const s of suivies.values()) finies.push({ ...s, fin: 'jeu' });
   return { plan, graine, issue: p.issue.etat, morsures: finies.map(({ i, ...s }) => s), faux };
