@@ -75,6 +75,15 @@ test('203-1 : trois fins. Recousue : la marque se ferme, sans un mot. Second cœ
   const usée = suite([{ seconds: [part({ coupee: 0 })] }, { tic: 150, gris: reste }]); assert.deepEqual([marque(usée)[0][2], usée.modele.restes.filter(o => /second/.test(o.texte)).length], ['perdue', 0]);
 });
 
+test('203-1 : son vrai cœur mort, chaque cœur né de ses parts compte : il se voit, sans se dire « second » ; celui que montre déjà le champ 51 n\'a pas deux marques', () => {
+  const C = { gris: [], vives: PART, seconds: [[AZUR, E.compte, 72, 62, 0, 0, 0, 0]] }, la = (x, y) => ({ s1: { seconds: C.seconds, vivres: [x, y, 300, 1, 0, 0] } }), lieux = r => r.modele.nes.map(h => [h.x, h.y]);
+  const autre = suite([{ seconds: [part()] }, { tic: 281, ...C, ...la(20, 40) }]); assert.deepEqual([lieux(autre), marque(autre), mot(autre)], [[[72, 62]], [], []]);
+  const lui = suite([{ seconds: [part()] }, { tic: 281, ...C, ...la(72, 62) }]); assert.deepEqual([lieux(lui), marque(lui), mot(lui)], [[], [], []]);
+  // né second, il se dit ; le vrai meurt dans les six secondes : la phrase part, la marque reste
+  const n = [AZUR, E.ne, 72, 62, 0, 0, 0, 0], r = suite([{ seconds: [part()] }, { tic: 281, gris: [], vives: PART, seconds: [n] }]); assert.equal(mot(r).length, 1);
+  r.trame(lire({ tic: 291, ...C, ...la(20, 40) })); assert.deepEqual([lieux(r), mot(r)], [[[72, 62]], []]);
+});
+
 test('203-1 : rien n\'est dit de ce que le joueur ne voit pas : une part qui sort de sa vue s\'en va sans une fin ; un cœur né caché n\'est pas annoncé ; une partie recommencée oublie tout', () => {
   const r = suite([{ seconds: [part()] }, { tic: 150, voile: PART }]); assert.deepEqual([marque(r), mot(r), r.modele.nes], [[], [], []]);
   // un second cœur que l'on découvre plus tard se voit, et n'est pas une naissance

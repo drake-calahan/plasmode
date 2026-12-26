@@ -44,7 +44,7 @@ test('203, trame : le champ 58 suit le champ 56, `seconds` Int32 8 × 8 puis `pr
   }
   assert.deepEqual([SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES], [0, 1, 2, 3, 4, 5, 6, 7, 8, 8]);
   assert.deepEqual([F.PR_X, F.PR_Y, F.PR_CELLULES, F.PR_FORCE, F.PR_TENUE, F.PR_PRESSE, F.PR_LARGEUR], [0, 1, 2, 3, 4, 5, 6]);
-  assert.deepEqual({ ...ETATS_SECOND }, { attend: 1, sansFlocon: 2, plein: 3, ne: 4 });
+  assert.deepEqual({ ...ETATS_SECOND }, { attend: 1, sansFlocon: 2, plein: 3, ne: 4, compte: 5 });
   const v = creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5, s1: { seconds: [[2, 1, 7, 3, 189, 36, 1, 1]], presse: [7, 3, 2, 12, 9, 1] } }));
   assert.ok(v.seconds instanceof Int32Array && v.presse instanceof Int32Array);
   assert.deepEqual([Array.from(v.seconds.subarray(0, 9)), Array.from(v.presse)], [[2, 1, 7, 3, 189, 36, 1, 1, 0], [7, 3, 2, 12, 9, 1]]);
@@ -70,7 +70,12 @@ test('203-1, trame : quand son vrai cœur est mort, un second cœur d\'Azur n\'e
   const s = scene(), { monde, azur, L } = s; s.voir(0, 0, 119, 59); monde.tic = 189; composerCorps(monde); coeursProvisoires(monde); composerCorps(monde);
   assert.deepEqual(lignes(s).map(l => l[SC_ETAT]), [ETATS_SECOND.ne]); const c = azur.etat.coeurs.find(q => q.provisoire === 1).cellule;
   azur.etat.coeurs.find(q => q.provisoire !== 1).cellule = -1;
-  assert.deepEqual(lignes(s), []); assert.deepEqual(Array.from(vue(s).vivres.subarray(0, 2)), [c % L, (c - c % L) / L]);
+  const place = i => [i % L, (i - i % L) / L], ici = () => lignes(s).map(l => l.slice(0, 4)), montre = () => Array.from(vue(s).vivres.subarray(0, 2));
+  assert.deepEqual(ici(), [[azur.id, ETATS_SECOND.compte, ...place(c)]]); assert.deepEqual(montre(), place(c));
+  // (au banc, assaut+lame 30, tic 3 679 : deux cœurs nés de deux parts, le vrai mort ; presser l'un ou l'autre la met à merci, le champ 51 n'en montre qu'un, et l'autre ne se voyait nulle part)
+  const d = s.ix(30, 20); azur.etat.coeurs.push(Object.assign(nouveauCoeur(1, d, 60, 0), { provisoire: 1 }));
+  assert.deepEqual(ici(), [[azur.id, ETATS_SECOND.compte, ...place(c)], [azur.id, ETATS_SECOND.compte, ...place(d)]]);
+  s.joueur.revele[d] = 0; assert.deepEqual(ici(), [[azur.id, ETATS_SECOND.compte, ...place(c)]], 'caché : rien');
 });
 
 test('203-1, trame : une cellule détachée plus tard rejoint la part : le compte part toujours de la première, comme la règle', () => {

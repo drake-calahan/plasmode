@@ -76,6 +76,8 @@ test('203-1, la feuille d\'un second cœur d\'Azur né : ce qu\'il nourrit, et r
   const o = { gris: [], loin: true, seconds: [part({ etat: E.ne, x: 82, y: 52, tic: 0 })] };
   for (const c of [[82, 52], [84, 52]]) assert.deepEqual(pourquoi(o, c), ['Second cœur d\'Azur : il ne nourrit que cette part. Le presser ne met pas Azur à ta merci.']);
   assert.ok(!pourquoi(o, [78, 52]).some(t => /Second cœur/.test(t)));
+  // son vrai cœur mort, il compte : le geste, et plus « le presser ne met pas Azur à ta merci »
+  for (const c of [[82, 52], [84, 52]]) assert.deepEqual(pourquoi({ ...o, seconds: [part({ etat: E.compte, x: 82, y: 52, tic: 0 })] }, c), [GESTE]);
 });
 
 test('203-3, l\'endroit montré : au téléphone, qui n\'a pas d\'anneau à lui, son cœur a son cercle dès qu\'elle a faim', () => {
