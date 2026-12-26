@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { scene, creerLentilles } from '../src/interface/lentilles.js';
-import { feuilleDe, pucesEcran, texteFantome, modeleHud, disposition } from '../src/interface/hud.js';
+import { feuilleDe, pucesEcran, texteFantome, modeleHud, disposition, STYLE } from '../src/interface/hud.js';
 import { COULEURS_LUMIERE } from '../src/interface/lumiere-lame.js';
 import * as CAM from '../src/interface/camera.js';
 import { creerControle } from '../src/interface/controle.js';
@@ -67,6 +67,10 @@ test('192 e, 199 d : la feuille d\'Azur dit « Au contact » de la cellule touch
 test('192 e : une force contraire n\'est jamais un nombre négatif : elle pousse plus fort que toi', () => {
   for (const ici of [true, false]) { const t = net(ligneForce(-0.28, 0.09, ici)); assert.doesNotMatch(t, /[−-]\s?\d/); assert.match(t, /elle pousse plus fort que toi/); assert.match(t, /mords un bras plus fin/i); }
   assert.match(net(ligneForce(0, 0.09)), /ta force 0 contre sa tenue 9/);
+});
+test('192 e, vu à Carmin sur la vraie page : la case P du panneau a la taille des autres lignes, et la largeur de son texte (« P ± 0 » était à 14 px dans un panneau à 19, collé au bord)', () => {
+  const regle = STYLE.split('\n').find(l => l.startsWith('.hud .nutriments[data-panneau="1"] .nutriment {')); assert.ok(regle, 'sa règle');
+  assert.match(regle, /font-size: var\(--t, 14px\)/); assert.match(regle, /width: max-content !important/); assert.match(regle, /white-space: nowrap/); assert.match(regle, /min-height: 48px/);
 });
 test('192 e : l\'intérieur de la zone de la Lame se voit sur le sol : 1,3 pour 1 au moins ; ce que la Lame peut couper reste trois fois plus fort', () => {
   const alpha = c => Number(/([\d.]+)\)$/.exec(c)[1]), canal = c => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
