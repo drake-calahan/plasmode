@@ -65,3 +65,13 @@ test('186-3 : le relevé, aux trois tailles, trois scènes, 200 points de la pea
     assert.equal(appels.length, o.appelsBleu, ou); assert.ok(appels.every(m => m[3] > PORTEE_PEAU), ou); assert.deepEqual([o.morsuresSol, o.feuillesSol], [0, 0], ou);
   }
 });
+
+// (décision 189 d) la clôture de T2a compare les journaux de chaque lieu entre la version en ligne et la tête
+test('fumée : tools/sondes/journaux-lieux.mjs, une copie contre elle-même ne trouve aucun écart ; un tic de moins, un champ changé, il le dit', async () => {
+  const { charger, comparerJournal, journalJoue, ecartMondes } = await import('../tools/sondes/journaux-lieux.mjs'), racine = fileURLToPath(new URL('..', import.meta.url)), A = await charger(racine);
+  const ordres = journalJoue(A, 'eveil', 1, 'scripte', 300); assert.ok(ordres.length >= 1);
+  const r = comparerJournal(A, A, 'eveil', 1, ordres, { fin: 300 }); assert.deepEqual([r.tics, r.ecart, r.neufs, r.avant], [300, null, [], r.apres]);
+  const autre = comparerJournal(A, { ...A, creerPartie: (L, o) => A.creerPartie(L, { ...o, journal: [] }) }, 'eveil', 1, ordres, { fin: 300 }); assert.ok(autre.ecart[0] <= ordres[0].tic + 1, JSON.stringify(autre.ecart));
+  const P = [0, 1].map(() => A.creerPartie(A.lireLieu('eveil'), { graine: 1 })), [m, n] = P.map(A.mondeDe), neufs = new Set(); n.etatJ2.deplus = 1; assert.equal(ecartMondes(m, n, neufs), null); assert.deepEqual([...neufs], ['monde.etatJ2.deplus']);
+  n.phi[0][5] += 1; assert.equal(ecartMondes(m, n), 'monde.phi.0');
+});
