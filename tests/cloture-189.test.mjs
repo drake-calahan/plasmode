@@ -3,12 +3,15 @@
 // - hors de portée, une Morsure disait « Trop loin pour mordre » avant que l'aperçu ait calculé, puis « Ton corps y arrive : elle mordra d'ici 15 s » ; et la
 //   question « Remplacer quelle épingle ? », qui vient avant tout aperçu, le disait sans jamais le savoir ;
 // - le cap d'une avancée (textes des structures) se disait « nord-est » ; l'écran dit « vers le haut à droite » depuis la décision 186 e.
+// Et le coût (189 e) : la portée de la Lame, écrite dans la trame à chaque tic (champ 53, décision 172 c), lançait une recherche par case autour du corps ; elle
+// prenait le tiers d'un tic en mêlée (tools/sondes/cout-melee.mjs). Elle se lit maintenant sur les voisines, avec les mêmes octets.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2f.mjs, série Q.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { creerPartie, mondeDe } from '../src/jeu/partie.js';
+import { avancerPartie, creerPartie, mondeDe } from '../src/jeu/partie.js';
 import { pasGratuit } from '../src/logique/coeur.js';
+import { COUPE, porteeLame } from '../src/logique/coupe.js';
 import { COMMANDES } from '../src/logique/commandes.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { aideOrdre } from '../src/interface/textes/ordres.js';
@@ -23,6 +26,7 @@ import { banc, TOUT } from './aides/ordres-s2c1.mjs';
 import { vueDe, doigt, NOTIONS } from './aides/viser-163.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
+import { porteeLameDe } from './aides/portee-lame.mjs';
 
 const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
 
@@ -109,4 +113,18 @@ test('189 (a), 186 (e) : le cap d\'une avancée se dit « vers le haut à droite
     const code = readFileSync(new URL(f, dossier), 'utf8').replace(/\/\*[^]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/;\s*\/\/.*$/gm, ';');
     assert.doesNotMatch(code, /(?<![\p{L}-])(nord|sud|ouest)(?!\p{L})|(vers|de|à) l\\?['’]est(?!\p{L})/iu, f);
   }
+});
+
+// ---------------------------------------------------------------- le coût d'un tic
+
+test('189 (e) : la portée de la Lame ne lance aucune recherche ; à Premier contact, tous les cent tics d\'une partie, elle écrit les octets du second calcul', () => {
+  const P = creerPartie(lireLieu('contact'), { graine: 3 }), m = mondeDe(P), T = m.travail, dist = T.bDist, Z = new Uint8Array(m.N); let lues = 0, cases = 0;
+  assert.equal(COUPE.acceptation, 10, 'deux cellules : la lecture des voisines vaut pour cette portée, et elle seule');
+  Object.defineProperty(T, 'bDist', { configurable: true, get: () => { lues++; return dist; } });
+  for (let k = 0; k < 12; k++) {
+    avancerPartie(P, 100); lues = 0; porteeLame(m, m.organismes[1], Z);
+    const seconde = porteeLameDe({ W: m.L, H: m.H, proprio: m.proprio.map((p, i) => (m.mur[i] ? 255 : p)), territoire: i => m.territoire[i], seul: m.etatJ2.lieu.pousseChoisie === 1 });
+    assert.equal(lues, 0, `tic ${m.tic} : ${lues} lectures des tables de la recherche`); assert.deepEqual([...Z], [...seconde], `tic ${m.tic}`); cases += Z.reduce((n, b) => n + (b !== 0 ? 1 : 0), 0);
+  }
+  assert.ok(cases > 1000, `${cases} cases à portée`);
 });
