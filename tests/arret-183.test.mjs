@@ -134,6 +134,16 @@ test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le r
   { const { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, tic: 199, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 200, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, tic: 301, ...DIX }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
 });
 
+// (Décision 203 d, 203-1) Sur 6 parties, 498 trames sur 1 215 le disaient sans une cellule grise contre les tiennes : la part avait repris vie, avec son second cœur ou recousue,
+// et le mot gardait ce que les cellules mortes avaient touché dix secondes plus tôt. Azur vive use et mord ; un reste, non : le mot suit ce qui touche maintenant
+test('203 (d) : la part qui usait ce bras reprend vie : il s\'use contre Azur, aussitôt ; encore grise, ou partie, le mot reste', () => {
+  const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], GRIS = [[68, 51], [68, 53]], RESTE = 'Ce bras s\'use contre un reste d\'Azur', avant = [{ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: GRIS, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: GRIS }];
+  const puis = o => { const { r, v } = suite(...avant, { tic: 305, ...o }); return premier(r, v); };
+  assert.equal(puis({ etrangers: ELLE }), 'Ce bras s\'use contre Azur'); assert.equal(puis({ etrangers: ELLE, gris: GRIS }), RESTE); assert.equal(puis({}), RESTE);
+  // une partie d'elle seulement : ce qui est le plus nombreux
+  assert.equal(puis({ etrangers: ELLE, gris: [[68, 51]] }), 'Ce bras s\'use contre Azur');
+});
+
 // (Refondu à la décision 187 (a), cahier du J3, § 0.69 : d'un remède à un autre, le mot n'attend plus la fin de son pouls. Forme d'avant : « la cause tient un pouls
 // au moins, puis suit » ; barré au tic 300, libre dès 301, le mot tenait jusqu'à 359 ; barré de nouveau dès 361, il revenait à 420 ; le bras qui avance à 430, il
 // partait à 480. Le pouls reste entre deux causes du même remède : tests/arret-187.test.mjs.)
