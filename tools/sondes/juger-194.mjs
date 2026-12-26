@@ -9,6 +9,8 @@
 //           d'un pouls ou de deux (forme d'avant : de deux) ;
 //   les mots du gain et du Trésor (194 a) : le corps grandit, garde du sucre, maigrit… et rien n'arrive au Trésor ;
 //   198 (c) : « Ton Trésor a payé ta Poussée. » se dit quand elle a payé dans ce pouls et qu'il a baissé (`poussees`, `pousseesJustes`), et se tait sinon (`pousseesTues` : elle devait le dire) ;
+//   199 (a, 3) : la phrase d'un cœur affamé qui reste en place, au tic où le carnet la reçoit (`faims`, `faimsJustes`) : « dépense plus qu'il ne gagne » d'un gain négatif, « ne reçoit rien » d'un cœur qui n'a
+//           pas pris un demi-S au dernier pouls, « a faim » d'un Trésor vide, « peu de sucre » de trois pouls de faim, « Pose un Appel » s'il en reste un ; lu dans le monde ;
 //   198 (d) : sous une cause, la feuille ne dit l'état du corps que dans son sens (`sousCause` : les pouls qui ont une cause, `sousDites` : ceux où elle le dit, `contraires` : à contresens).
 //
 //   nice -n 10 node tools/sondes/juger-194.mjs <vivres | trancher | assaut | detour | …> <a-b> [--fin=6000] [--pousser] [--dire]        une ligne JSON par partie, puis le total ; --dire : chaque écart
@@ -16,6 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { livreDe } from './gain-194.mjs';
 import { creerRessenti } from '../../src/interface/ressenti.js';
 import { mondeDe, soumettreJoueur } from '../../src/jeu/partie.js';
+import { LIBRE } from '../../src/logique/intention.js';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** La famille du livre que nomme une phrase du panneau : [motif, famille, vérification sur le flocon ou le pouls]. Écrite ici, sans lire textes/gain.js. */
@@ -63,12 +66,12 @@ const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 const pousserAussi = P => { const m = mondeDe(P), org = m.organismes[1], e = org?.etat.intentions.at(-1); if (m.tic % 120 === 40 && e !== undefined && (org.etat.coeurs[0]?.tresor[0] ?? 0) >= 5) soumettreJoueur(P, { type: 'pousser', epingle: e.n }); };
 /** Une partie jugée : { chutes, ecrites, justes, … , ecarts : [phrases] }. */
 export async function juger(quoi, graine, { fin = null, pousser = false } = {}) {
-  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, nommeesUn: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, carnet: 0, phrases: [], ecarts: [] };
-  let lieu = null, vu = null;
+  const r = creerRessenti(), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, nommeesUn: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, faims: 0, faimsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
+  let lieu = null, vu = null, libres = 0; const faims = [];
   const q = await livreDe(quoi, graine, { fin, voir(v) {
-    r.trame(v); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
+    r.trame(v); for (const f of r.annonces()) if (f.cle === 'faim' && f.tient !== undefined) faims.push({ t: v.tic, texte: net(f.texte), libres }); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
     if (v.tic % 60 === 59) lus.set(v.tic, { texte: net(r.modele.gain.texte), tresor: r.modele.gain.tresor, feuille: r.modele.gain.feuille === null ? null : { vu: r.modele.gain.feuille.vu.map(net), pourquoi: r.modele.gain.feuille.pourquoi.map(net) } });
-  }, suivre: pousser ? pousserAussi : null, sur({ m, la }) {
+  }, suivre(P) { libres = mondeDe(P).organismes[1].etat.jetons.filter(j => j.etat === LIBRE).length; if (pousser) pousserAussi(P); }, sur({ m, la }) {
     lieu ??= { depart: -1 }; la.G = m.etat.gisements.slice(1).map((g, k) => ({ x: g.x, y: g.y, initial: g.initial, connu: (m.etat.gisementsReveles[k + 1] & 1) !== 0 }));
     let mob = 0; const o = m.organismes[1]; for (let a = 0; a < o.n; a++) mob += m.m[o.liste[a]]; la.masse = mob;
   } });
@@ -136,6 +139,10 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
       const dit = u.feuille.vu.includes('Ton Trésor a payé ta Poussée.'), d = a.coeur.tresor + a.coeur.autres - b.coeur.tresor - b.coeur.autres;
       if (dit) { J.poussees++; if (a.poussee > 0 && d < 0) J.pousseesJustes++; else dire(a, `Poussée : elle a payé ${a.poussee}, il change de ${d.toFixed(2)}`); } else if (a.poussee >= 1 && d <= -0.5) { J.pousseesTues++; dire(a, `Poussée tue : elle a payé ${a.poussee}, il change de ${d.toFixed(2)}`); }
     }
+  }
+  for (const f of faims) {
+    const a = P.findLast(p => p.t <= f.t), t = f.texte, vrai = a?.coeur && (/dépense plus/.test(t) ? a.s < 0 : a.s <= 0) && (!/ne reçoit rien/.test(t) || a.coeur.pris < 0.5) && (!/a faim/.test(t) || a.coeur.tresor < 0.5) && a.coeur.faim >= 3 && (/Pose un Appel/.test(t) ? f.libres > 0 : f.libres === 0);
+    J.faims++; if (vrai) J.faimsJustes++; else dire({ t: f.t }, `faim : « ${t} », gain ${a?.s}, il a pris ${a?.coeur?.pris}, Trésor ${a?.coeur?.tresor}, ${f.libres} Appels libres`);
   }
   return J;
 }

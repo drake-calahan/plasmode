@@ -8,6 +8,8 @@ import { creerRessenti, direRessenti } from '../src/interface/ressenti.js';
 import { avecAnnonces, creerCarnet, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { phraseFaim } from '../src/interface/textes/eveil.js';
 import { feuilleDe } from '../src/interface/hud.js';
+import { scene } from '../src/interface/lentilles.js';
+import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { juger, tombe } from '../tools/sondes/juger-194.mjs';
 import { corpsSur, GISEMENTS, jouer, net, pouls } from './aides/gain-194.mjs';
 import { trameEveil, goutte } from './aides/eveil-trame.mjs';
@@ -73,10 +75,22 @@ test('199 (a, 3) : « Ton corps dépense plus qu\'il ne gagne » ne se dit que d
   for (const lire of [dit, feuille]) {
     assert.match(lire(vueFaim(-3)), DEPENSE); assert.match(lire(vueFaim(-3)), APPEL); assert.match(lire(vueFaim(-3, { libres: 0 })), DEPENSE); assert.doesNotMatch(lire(vueFaim(-3, { libres: 0 })), APPEL);
     for (const libres of [0, 2]) { const t = lire(vueFaim(0, { libres })); assert.doesNotMatch(t, DEPENSE); assert.match(t, /^Ton cœur a faim : il ne reçoit rien\./); assert.equal(APPEL.test(t), libres > 0); }
+    // un Trésor qui n'est pas vide : le cœur prend encore un peu, même quand le corps perd (forme d'avant : « ton cœur ne reçoit rien », faux au premier pouls une fois sur deux, jusqu'à 4 S pris)
+    assert.match(lire(vueFaim(-3, { tresor: 9 })), /^Ton corps dépense plus qu.il ne gagne : peu de sucre arrive à ton cœur\. Pose un Appel vers un flocon\./); assert.match(lire(vueFaim(-3)), /ne gagne : ton cœur ne reçoit rien\./);
     // (décision 181 a) « a faim » se dit d'un Trésor vide seulement
     assert.match(lire(vueFaim(0.3, { tresor: 9 })), /^Peu de sucre arrive à ton cœur\. Pose un Appel vers un flocon\./);
   }
   for (const gain of [-2, 0]) for (const affame of [true, false]) for (const libres of [0, 1]) { const t = phraseFaim(-1, { gain, affame, libres }), q = relever(net(t)); assert.deepEqual(q, [], decrireManques(t, q)); }
+});
+
+test('199 (a, 3) : au cœur, l\'étiquette dit de même : « Ton cœur ne reçoit rien » d\'un Trésor vide, sinon « Peu de sucre arrive ici »', () => {
+  const camera = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(camera, 823, 707); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+  const mot = v => scene(v, { lentille: 0 }, camera).fleche?.texte;
+  assert.equal(mot(vueFaim(-3)), 'Ton cœur ne reçoit rien'); assert.equal(mot(vueFaim(-3, { tresor: 9 })), 'Peu de sucre arrive ici'); assert.deepEqual(relever('Peu de sucre arrive ici'), []);
+});
+
+test('199 (a, 3) : dans une vraie partie, le livre du monde confirme ce que la phrase dit du cœur (vivres 1, à 7:36 : il prenait 2,8 S, « ton cœur ne reçoit rien »)', async () => {
+  const { ecarts, ...J } = await juger('vivres', 1, { fin: 1500 }); assert.deepEqual(ecarts, []); assert.ok(J.faims >= 1 && J.faimsJustes === J.faims, JSON.stringify(J));
 });
 
 test('199 (a, 3) : au carnet, la phrase attend son tour derrière une autre ; elle ne se montre plus, et s\'efface, dès que ton gain n\'est plus celui qu\'elle dit (forme d\'avant : à + 3 S, deux pouls après)', () => {
