@@ -18,6 +18,7 @@ import { distancesCorps } from '../src/interface/vue-ecran.js';
 import { observer } from '../src/interface/observer.js';
 import { politiqueDetour, creerMemoireDetour } from '../src/interface/automates/politique-detour.js';
 import { politiqueContact, creerMemoireContact } from '../src/interface/automates/politique-contact.js';
+import { LOIN_DU_FLOCON } from '../src/interface/propositions.js';
 import { politiqueLampe, creerMemoireLampe } from '../src/interface/automates/politique-lampe.js';
 import { jouerScripte } from '../tools/automates/scriptes.mjs';
 
@@ -251,6 +252,9 @@ test('décision 158 e, Scripté de Premier contact : son cœur affamé va jusqu\
   for (const t of [0, 1.9, 7, 60]) assert.deepEqual(jouer({ faim: 3, tresor: [t, 0, 0] }), vers(43, 30), `${t} S : le milieu du flocon, pas plus loin`);
   assert.deepEqual(jouer({ faim: 2, tresor: [60, 0, 0] }), [], 'pas encore affamé');
   assert.deepEqual(jouer({ faim: 3, tresor: [60, 0, 0], x: 43 }), [], 'il y est déjà');
+  // (lot T2b-1a, décision 191 a) à LOIN_DU_FLOCON pas ou moins, il est sur le flocon ou à son bord : l'écran ne propose plus de l'en rapprocher, le Scripté ne l'y envoie plus. À la graine 2, son
+  // cœur, arrivé et toujours affamé, était renvoyé d'une cellule à l'autre du même flocon à chaque pouls (14 ordres sur 16)
+  assert.deepEqual([jouer({ faim: 9, x: 43 - LOIN_DU_FLOCON }), jouer({ faim: 9, x: 42 - LOIN_DU_FLOCON })], [[], vers(43, 30)]);
   // (la campagne 4 de tests/contact-campagnes-72.test.mjs perdait Premier contact : la marche de faim, gratuite, menait le cœur vers l'absorption,
   // l'ordre l'en ramenait, et chaque pas payé prenait au trésor ce qui l'aurait nourri)
   assert.deepEqual(jouer({ faim: 9, tresor: [60, 0, 0], cible: [30, 20] }), [], 'il marche déjà seul (sa cible au champ des cœurs) : la marche est gratuite, l\'ordre l\'arrêterait');
