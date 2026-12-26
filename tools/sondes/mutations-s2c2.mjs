@@ -67,7 +67,7 @@ const MUTATIONS = [
   ['T3', 'l\'écran écrit un texte sans passer par là', HU, 'const m = document.createTextNode(insecable(t));', 'const m = document.createTextNode(t);', textes],
   ['T4', 'un mot de la carte non plus', LE, 'ctx.fillText(insecable(t), e.x, e.y);', 'ctx.fillText(t, e.x, e.y);', textes],
   ['T5', '« Passage ouvert » manque au lexique', LX, '\'Rien à tenir ici\', \'Passage ouvert\'],', '\'Rien à tenir ici\'],', textes],
-  ['T6', 'la carte de défaite dit un nombre écrit d\'avance', 'src/interface/textes/fins.js', 'Azur a pressé ton cœur ${secondes(azur.pas)} de suite', 'Azur a pressé ton cœur 10 s de suite', textes],
+  ['T6', 'la carte de défaite dit un nombre écrit d\'avance', 'src/interface/textes/fins.js', 'Azur a pressé ton cœur ${secondes(azur.pas)}, puis', 'Azur a pressé ton cœur 10 s, puis', textes],
   // M : la Morsure qui ne prendra rien, « Azur a faim », le prix et la durée (168 c et d, 169 b)
   ['M1', 'tout acte joue 15 s', FA, 'c !== null && c.type === \'mordre\' && F.refus === 0', 'c !== null && F.refus === 0', aveux],
   ['M2', 'l\'aperçu ne sait jamais ce qu\'elle prendra', FA, 'F.suite = mord || (C.suivi[0] > 0 && F.refus === 0);', 'F.suite = C.suivi[0] > 0 && F.refus === 0;', aveux],
