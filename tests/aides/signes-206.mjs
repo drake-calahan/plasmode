@@ -25,5 +25,5 @@ export function pageDe(v, { chiffres = false, l = 1400, h = 966, signes = creerS
   const r = creerRessenti(), camera = cameraDe(v, l, h), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }); for (const q of avant) r.trame(q); r.trame(v); if (modele !== null) modele(r.modele);
   const s = creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, camera, { largeur: l, hauteur: h, ressenti: r.modele, muets: signes.muets, echelle: d.e });
   const { c, N } = toileQuiNote(); signes.image(c, { vue: v, camera, d, m: { emergences: [] }, s, modele: r.modele, mots: [] });
-  return { s, signes, camera, d, N, modele: r.modele, au: (x, y) => { const p = versEcran(camera, x + 0.5, y + 0.5); return signes.phraseSous(p.x, p.y); } };
+  return { s, signes, camera, d, N, vue: v, modele: r.modele, au: (x, y) => { const p = versEcran(camera, x + 0.5, y + 0.5); return signes.phraseSous(p.x, p.y); } };
 }

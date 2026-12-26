@@ -1167,6 +1167,12 @@ export function ordreDuCoeur(vue, r) {
   const C = vue.chemins, b = r * CM_LARGEUR;
   return C !== undefined && (C[b + CM_PREMIER] & CM_ORDONNE) !== 0 ? C[b + CM_PAS] : 0;
 }
+/** (T2b-4, 206 b) Dans combien de tics part le cœur du rang `r` dont marcheDuCoeur dit le départ (champ 48) ; − 1 sans date. */
+export function departDuCoeur(vue, r) {
+  const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
+  for (let l = 0; T !== undefined && l < EC_LIGNES; l++) { const b = l * EC_LARGEUR; if (T[b + EC_GENRE] === GENRES_ECHEANCE.faim && T[b + EC_X] === C[c + CO_X] && T[b + EC_Y] === C[c + CO_Y]) return T[b + EC_EFFET] < 0 ? -1 : Math.max(0, T[b + EC_EFFET] - vue.tic); }
+  return -1;
+}
 /**
  * (décisions 155 c, 157 e) Ce que la faim du cœur du rang `r` (champ 11) va donner, lu à son échéance (champ 48) : −1, il reste en
  * place et ton corps perd ; sinon les pouls avant son premier pas (0 : il marche, sa cible est au champ 11) ; null, rien à

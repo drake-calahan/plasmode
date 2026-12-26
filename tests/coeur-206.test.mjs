@@ -7,13 +7,14 @@ import { COULEURS_SIGNES, MUETS } from '../src/interface/signes.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
 import { creerLecteur, CM_ORDONNE } from '../src/interface/lecteur-trame.js';
 import { versEcran } from '../src/interface/camera.js';
+import { creerLentilles } from '../src/interface/lentilles.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { pageDe } from './aides/signes-206.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\''), { or: OR, orange: ORANGE } = COULEURS_SIGNES, CORPS = [...goutte(52, 52), ...segment(55, 52, 70, 52)];
 /** Un cœur de faim `faim`, à `tic` ; `effet` : le tic de son départ (champ 48), − 1 s'il n'ira nulle part. */
-const lire = ({ faim = 2, tresor = 10, surplus = -4, tic = 300, effet = 419, cible = null, repu = 0, libres = 1, autres = [], ...o } = {}) => creerLecteur().lire(trameEveil({ corps: CORPS, tic, epingles: [], jetons: { libres }, bilan: { S: { surplus } },
+const lire = ({ faim = 2, tresor = 10, surplus = -4, tic = 300, effet = 419, cible = null, repu = 0, libres = 1, autres = [], gisements, ...o } = {}) => creerLecteur().lire(trameEveil({ corps: CORPS, tic, gisements, epingles: [], jetons: { libres }, bilan: { S: { surplus } },
   coeurs: [{ x: 52, y: 52, tresor: [tresor, 0, 0], plafond: [60, 0, 0], faim, repu, ...(cible === null ? {} : { cible }) }, ...autres], j2: codeAzur(CORPS.length, 0), s1: { ordres: [], ...(faim > 0 ? { echeances: [[4, 240, effet, 52, 52, Math.min(faim, 3)]] } : {}), ...(o.s1 ?? {}) } }));
 const page = (o = {}, plus = {}) => pageDe(lire(o), plus), coeur = q => q.signes.pose.filter(m => m.genre === 'coeur').map(m => [m.nom, m.couleur, m.texte === null ? null : net(m.texte)]);
 const EN_ROUTE = { faim: 4, cible: [70, 52], s1: { chemins: [[6, 0]] } };
@@ -30,7 +31,7 @@ test('204 c : la carte n\'écrit plus rien du cœur ni du flocon vide, aux trois
   for (const g of ['faim', 'fleche', 'vide']) assert.ok(MUETS.has(g), g);
   const gisements = [{ numero: 0, x: 40, y: 30, reste: 0, resteInitial: 180 }];
   for (const [l, h] of [[1400, 966], [823, 707], [390, 844]]) for (const o of [{}, { faim: 5, effet: -1 }, EN_ROUTE]) {
-    const v = lire(o); v.gisements.set(lire({ gisements }).gisements); const q = pageDe(v, { l, h }); assert.deepEqual(q.s.ressenti.etiquettes, []); assert.deepEqual(q.s.vides, []); assert.ok(q.s.flocons.some(f => f.vide) && q.s.flocons.every(f => f.mot === null));
+    const v = lire({ ...o, gisements }), q = pageDe(v, { l, h }); assert.deepEqual(q.s.ressenti.etiquettes, []); assert.deepEqual(q.s.vides, []); assert.ok(q.s.flocons.some(f => f.vide) && q.s.flocons.every(f => f.mot === null));
     if (o === EN_ROUTE) { assert.equal(q.s.fleche.trait, true); assert.equal(q.s.fleche.texte, ''); } else assert.equal(q.s.fleche, null);
   }
 });
@@ -39,12 +40,17 @@ test('204 c : ce que le cœur dit à la souris, sur lui, sur sa goutte et sur sa
   assert.equal(dit(), 'Peu de sucre arrive ici : ton cœur part dans 12 s, vers ce qui te nourrit.');
   assert.equal(dit({ tresor: 0, libres: 0 }), 'Ton cœur a faim : il part dans 12 s, vers ce qui te nourrit.');
   assert.equal(dit({ faim: 5, effet: -1 }), 'Ton corps dépense plus qu\'il ne gagne : peu de sucre arrive à ton cœur. Pose un Appel vers un flocon.');
+  assert.equal(dit({ faim: 5, effet: -1, libres: 0 }), 'Ton corps dépense plus qu\'il ne gagne : peu de sucre arrive à ton cœur.');
   assert.equal(dit(EN_ROUTE), 'Ton cœur marche vers ce qui te nourrit.'); assert.equal(dit(EN_ROUTE, 55, 52), 'Ton cœur marche vers ce qui te nourrit.'); assert.equal(page(EN_ROUTE).signes.phraseSous(5, 5), null);
   const ordre = { faim: 0, s1: { chemins: [[6, CM_ORDONNE]] } }; assert.equal(dit(ordre), 'Ton cœur va où tu l\'envoies : 6 pas.'); assert.equal(dit(ordre, 55, 52), 'Ton cœur va où tu l\'envoies : 6 pas.');
   assert.equal(page({ faim: 0 }).au(52, 52), null, 'rien à en dire : la carte de lecture suffit');
 });
 test('206 b : un second cœur est creux ; son mot est à la souris, et il ne parle jamais de faim', () => {
-  const q = page({ faim: 0, autres: [{ x: 68, y: 52, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true, faim: 4 }] }); assert.deepEqual(q.s.coeurs.map(c => c.second), [false, true]); assert.deepEqual(coeur(q), []);
+  const q = page({ faim: 0, gisements: [], autres: [{ x: 68, y: 52, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true, faim: 4 }] }); assert.deepEqual(q.s.coeurs.map(c => c.second), [false, true]); assert.deepEqual(coeur(q), []);
+  // la toile de la surcouche : le second a un disque sombre dedans
+  const disques = []; let arc = null; const c = new Proxy({}, { get: (o, k) => (k === 'arc' ? (x, y, r) => { arc = { x, y, r }; } : k === 'fill' ? () => { if (arc !== null) disques.push({ ...arc, couleur: o.fillStyle }); } : k === 'beginPath' ? () => { arc = null; } : k in o ? o[k] : () => ({ addColorStop() {} })), set: (o, k, x) => { o[k] = x; return true; } });
+  creerLentilles({ toile: { getContext: () => c, width: 0, height: 0 }, densite: () => 1 }).dessiner(q.vue, { lentille: 0 }, q.camera, { largeur: 1400, hauteur: 966 });
+  assert.deepEqual(q.s.coeurs.map(k => disques.filter(b => b.x === k.x && b.y === k.y && b.r > 0.3 * k.r && b.r < 0.9 * k.r).length), [0, 1]);
   assert.equal(net(q.au(68, 52)), 'Ton second cœur : cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.');
 });
 test('163 c : sous le doigt, la goutte du cœur ouvre la feuille du cœur', () => {

@@ -2,6 +2,7 @@
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
 import { combat, phraseArret, suse } from './ressenti.js';
 import { nomSouche, epingleDans } from './acte1.js';
+import { etiquetteOrdre, phraseFaim } from './eveil.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 
 /** Un combat (ressenti.js, modele.combats) : qui perd, contre quoi, et en combien de temps au plus. */
@@ -39,4 +40,17 @@ export function phraseBras({ numero = 0, arret = null, dans = null, type = 0, fa
   else if (garde !== null) dit = `${garde[0].toUpperCase()}${garde.slice(1)}.`;
   else if (attente) dit = 'En attente : rien n\'y pousse pour l\'instant.';
   return dit === null || numero === 0 ? dit : `Épingle ${numero}. ${dit}`;
+}
+
+// ---------------------------------------------------------------- ton cœur
+/** Un second cœur (décision 157 m) : ce qu'il est, et quoi faire. */
+export const PHRASE_SECOND = 'Ton second cœur : cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.';
+/**
+ * Ton cœur : `ordre`, les pas qui lui restent où tu l'envoies ; `marche`, ce que sa faim va donner (vue-ecran.js, marcheDuCoeur), et `depart`, dans combien de tics il part ; null, rien
+ * à en dire. `gain`, `affame`, `libres` : ce qu'en lit sa feuille.
+ */
+export function phraseCoeur({ ordre = 0, marche = null, depart = -1, gain = 0, affame = false, libres = 0 }) {
+  if (ordre > 0) return `${etiquetteOrdre(ordre)}.`;
+  if (marche === null || marche < -1) return null;
+  return marche > 0 && depart >= 0 ? `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${Math.max(1, Math.ceil(depart / 10))} s, vers ce qui te nourrit.` : phraseFaim(marche, { gain, affame, libres });
 }

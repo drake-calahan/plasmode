@@ -11,8 +11,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const FR = 'src/interface/front.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js';
-const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'];
+const FR = 'src/interface/front.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js';
+const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'], coeur = ['tests/coeur-206.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F1', 'les dents sortent du corps qui perd', FR, 'dents.ux[a] = n > 0.5 ? -sx / n : 0;', 'dents.ux[a] = n > 0.5 ? sx / n : 0;', front],
@@ -71,6 +71,20 @@ const MUTATIONS = [
   ['X7', 'le passage perdu ne dit pas sa cause', RE, 'texte: PASSAGE_PERDU, dit: texteChuteRelier(a2), t0', 'texte: PASSAGE_PERDU, t0', croix],
   ['X8', 'un passage fermé ne dit rien à la souris', RE, 'texte: PASSAGE_FERME, dit: LIGNE_PASSAGE, t0', 'texte: PASSAGE_FERME, t0', croix],
   ['X9', 'le trou garde la phrase de sa naissance seulement', RE, 'dit: ligneTrou(o.n), t0: L[k].t0', 't0: L[k].t0', croix],
+  ['K1', 'un cœur en route porte encore la goutte', SI, 'if (m === null || m === 0 || m < -1) continue;', 'if (m === null || m < -1) continue;', coeur],
+  ['K2', 'un cœur dont le corps gagne porte la goutte', SI, 'if (m === null || m === 0 || m < -1) continue;', 'if (m === null || m === 0) continue;', coeur],
+  ['K3', 'un cœur repu porte la goutte', SI, 'const b = r * CO_LARGEUR, m = T[b + CO_X] < 0 || (T[b + CO_REPU] & 1) === 1 ? null :', 'const b = r * CO_LARGEUR, m = T[b + CO_X] < 0 ? null :', coeur],
+  ['K4', 'un cœur qui ne reçoit rien a la couleur d\'un autre', SI, 'o.couleur = affame(r) ? C.orange : C.or;', 'o.couleur = C.or;', coeur],
+  ['K5', 'le départ se compte en pouls', SI, 'nombres[Math.min(120, Math.max(1, Math.ceil(t / 10)))]', 'nombres[Math.min(120, Math.max(1, Math.ceil(t / 60)))]', coeur],
+  ['K6', 'le mot « vide » revient', LE, "o.vide && !(muets !== null && muets.has('vide'))", 'o.vide', coeur],
+  ['K7', 'les mots de la flèche du cœur reviennent', LE, "if (fleche !== null && muets !== null && muets.has('fleche'))", 'if (false)', coeur],
+  ['K8', 'la flèche part avec ses mots', LE, 'fleche.l = 0; if (!fleche.trait) fleche = null;', 'fleche.l = 0; fleche = null;', coeur],
+  ['K9', 'un second cœur n\'est pas creux', LE, 'o.second = (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0;', 'o.second = false;', coeur],
+  ['K10', 'un second cœur parle de faim', SI, 'const coeur = r => (second(r) ? PHRASE_SECOND : ', 'const coeur = r => (false ? PHRASE_SECOND : ', coeur],
+  ['K11', 'la flèche du cœur ne se lit pas', SI, 'if (mene < 0 || !f || !f.trait) return null;', 'if (true) return null;', coeur],
+  ['K12', 'la phrase compte en pouls', TS, 'part dans ${Math.max(1, Math.ceil(depart / 10))} s,', 'part dans ${Math.max(1, Math.ceil(depart / 60))} pouls,', coeur],
+  ['K13', 'sans Appel libre, la phrase en conseille un', TS, ': phraseFaim(marche, { gain, affame, libres });', ': phraseFaim(marche, { gain, affame, libres: 1 });', coeur],
+  ['K14', 'le second cœur se dessine plein', LE, 'if (c.second) { ctx.fillStyle', 'if (false) { ctx.fillStyle', coeur],
   ['P1', 'un signe se pose sur le contact', SI, 'return auContact(x, y, o.l, o.h, loin) >= loin;', 'return true;', front],
   ['P2', 'un signe change de place à la première meilleure place', SI, 'PATIENCE = 10;', 'PATIENCE = 1;', front],
   ['P3', 'l\'écusson suit la cellule qui tombe', SI, 'o.tient = true;', 'o.tient = false;', front],

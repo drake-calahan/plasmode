@@ -18,7 +18,7 @@ import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonc
 import { FAIM_AFFAME } from './observer.js';
 import {
   VIDE, OB_GISEMENT, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, rayonDe, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR,
-  TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_TRESOR, CM_PAS, CM_PREMIER, CM_LARGEUR, PAS_X, PAS_Y, PAS_PAR_ENTIER,
+  TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_TRESOR, REPU_PROVISOIRE, CM_PAS, CM_PREMIER, CM_LARGEUR, PAS_X, PAS_Y, PAS_PAR_ENTIER,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, BI_SURPLUS, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
@@ -449,7 +449,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
  * listes et leurs objets aussi : la toile garde le sien, et un redessin n'alloue rien). `options.eviter` : les places
  * du bandeau (`{ x, y, l, h }`, coin haut gauche) que l'étiquette de la flèche évite (décision 91 a, c2-8).
  */
-export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE, annonces = AUCUNE_PLACE } = {}) {
+export function scene(vue, etat = {}, camera, { emergences = [], mesurer = largeurTexte, sortie = {}, eviter = AUCUNE_PLACE, eviterBulle = eviter, echelle = 1, u1 = false, azur = null, carnet = null, combats = AUCUNE_PLACE, annonces = AUCUNE_PLACE, muets = null } = {}) {
   const e = etat ?? {}, ech = camera.echelle, t = travail(sortie), R = t.reserve, p = t.p;
   t.nCotes = 0;
   const taches = (sortie.taches ??= []), T = vue.taches;
@@ -471,7 +471,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     centreDans(camera, G[b + GI_X], G[b + GI_Y], p);
     const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++);
     o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
-    o.mot = o.vide && !sousEpingle(vue, G[b + GI_X], G[b + GI_Y]) ? FLOCON_VIDE : null;   // (décision 157 k)
+    o.mot = o.vide && !(muets !== null && muets.has('vide')) && !sousEpingle(vue, G[b + GI_X], G[b + GI_Y]) ? FLOCON_VIDE : null;   // (décision 157 k ; T2b-4, 206 : son cercle en tirets le dit)
     if (o.mot !== null) { o.motL = Math.round(mesurer(o.mot)) | 0; o.motH = (echelle > 1 ? Math.round(HAUTEUR_ETIQUETTE * echelle) : HAUTEUR_ETIQUETTE) | 0; }   // (163 c) sa place : un toucher y lit le flocon
     o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
     // (décision 172 c, vu aux captures) la boîte de son mot « vide » : aucun autre mot ne s'y pose (« Ton cœur a faim » l'avait couvert)
@@ -557,7 +557,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (C[b + CO_X] < 0) continue;
     const rayon = rayonCoeur(vue, r), o = objet(R.coeurs, coeurs, n++);
     centreDans(camera, C[b + CO_X], C[b + CO_Y], p);
-    o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6;
+    o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6; o.second = (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0;
     const k = lobeDe(vue, r, lobe);
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
     if (r === mene) { fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, false, false, false, ordreDuCoeur(vue, r)); fleche.repu = false; }
@@ -571,6 +571,8 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     }
   }
   tronquer(coeurs, n); tronquer(lobes, nl);
+  // (T2b-4, 206 b) sa flèche reste, ses mots sont à la souris ; sans trait, sa goutte le dit (signes.js)
+  if (fleche !== null && muets !== null && muets.has('fleche')) { fleche.texte = ''; fleche.l = 0; if (!fleche.trait) fleche = null; }
   // les contours : la structure de la feuille ouverte, et celles des premières apparitions
   const contours = (sortie.contours ??= []);
   t.nFaits = 0; t.nContours = 0;
@@ -1543,7 +1545,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     if (toile.height !== h) toile.height = h;
     if (toile.style && largeurStyle !== largeur) { toile.style.width = `${largeur}px`; largeurStyle = largeur; }
     if (toile.style && hauteurStyle !== hauteur) { toile.style.height = `${hauteur}px`; hauteurStyle = hauteur; }
-    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE;
+    optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.muets = muets; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE;
     annoncerAvant(vue, camera, ressenti !== null);
     const s = scene(vue, etat, camera, optionsScene);
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices : calculées avant les puces ;
@@ -1609,6 +1611,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.setLineDash(PLEIN);
       ctx.fillStyle = COULEURS.coeur; ctx.strokeStyle = COULEURS.coeurBord; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      if (c.second) { ctx.fillStyle = COULEURS.coeurBord; ctx.beginPath(); ctx.arc(c.x, c.y, 0.55 * c.r, 0, 2 * Math.PI); ctx.fill(); }   // (T2b-4, 206 b) un second cœur est creux
     }
     tracerJalons(ctx, s.ordres, echelleToile, police, policeGrasse);
     if (s.azur) anneauAzur(s.azur);

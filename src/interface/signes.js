@@ -8,13 +8,14 @@
 import { versEcranDans } from './camera.js';
 import { creerFront } from './front.js';
 import { COULEURS_SIGNES, tracerPastille, demiPastille, allonge } from './dessins-signes.js';
-import { epinglesRivales, jetonsVus, poussees } from './vue-ecran.js';
+import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur } from './vue-ecran.js';
 import { largeurTexte } from './lentilles.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
-import { phraseCombat, frontCalme, motCoupe, phraseCoupe, phraseSort, phraseBras, secondesDe } from './textes/signes.js';
+import { phraseCombat, frontCalme, motCoupe, phraseCoupe, phraseSort, phraseBras, secondesDe, phraseCoeur, PHRASE_SECOND } from './textes/signes.js';
+import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
-import { JOUEUR, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES } from './lecteur-trame.js';
+import { JOUEUR, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
 
 export { COULEURS_SIGNES };
 
@@ -25,6 +26,8 @@ export const ECART_CONTACT = 1.4;
 const TAU = 2 * Math.PI, PLEIN = [], SECONDES_FRONT = 18;
 /** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
 const ANNONCE = 60;
+/** Un cœur dit son départ à sa deuxième faim de suite : deux pouls d'avance au plus. */
+const DEPART = 120;
 /** Le signe de chaque cause qui arrête un bras (arret.js, ARRETS) : trois états, et l'attente dit si c'est de sucre qu'il s'agit (206 b, 1). */
 const ETATS = Object.freeze({ sucre: 'goutte', dabord: 'pause', rivale: 'barre', mur: 'barre', plaie: 'barre', usure: 'barre', coupe: 'rompu' });
 const C = COULEURS_SIGNES;
@@ -43,7 +46,7 @@ class Rectangles {
 class Marque {
   constructor() {
     this.cle = -1; this.genre = ''; this.nom = ''; this.wx = 0.5; this.wy = 0.5; this.ax = 0.5; this.ay = 0.5; this.dx = 0.5; this.dy = 0.5; this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5;
-    this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5; this.large = 0.5; this.oy = 0.5; this.vide = 0.5; this.pres = 0.5; this.avant = 0.5;
+    this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.rang = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5; this.large = 0.5; this.oy = 0.5; this.vide = 0.5; this.pres = 0.5; this.avant = 0.5;
     this.ecrite = false; this.courte = false; this.date = -1; this.fidele = false;
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
@@ -61,7 +64,7 @@ export function creerSignes({ chiffres = false } = {}) {
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
   const SX = new Float64Array(64), SY = new Float64Array(64); let nSouhaits = 0;
   const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), largeurs = new Map(); let toile = null;
-  let vue = null, camera = null, e = 1, modele = null, tic = -1, pres = 0, avecChiffres = chiffres === true;
+  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, pres = 0, avecChiffres = chiffres === true;
 
   const ecran = (x, y, q) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, q, 0.5);
   const souhaiter = (dx, dy) => { SX[nSouhaits] = dx; SY[nSouhaits] = dy; nSouhaits++; };
@@ -194,8 +197,32 @@ export function creerSignes({ chiffres = false } = {}) {
     }
   }
 
+  // ---------------------------------------------------------------- ton cœur : le sucre lui manque
+  const affame = r => aFaim(vue.coeurs[r * CO_LARGEUR + CO_TRESOR], vue.bilan[BI_SURPLUS]);
+  function coeurs() {
+    const T = vue.coeurs;
+    for (let r = 0; r < CO_LIGNES; r++) {
+      const b = r * CO_LARGEUR, m = T[b + CO_X] < 0 || (T[b + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r); if (m === null || m === 0 || m < -1) continue;   // en route, sa flèche le dit
+      const o = demander('coeur', 3000 + r, 'goutte', T[b + CO_X], T[b + CO_Y]), t = m > 0 ? departDuCoeur(vue, r) : -1; if (o === null) return;
+      let c = 6 * e; for (let k = 0; k < scene.coeurs.length; k++) { const q = scene.coeurs[k]; if (Math.hypot(q.x - o.ax, q.y - o.ay) < 1) c = q.r; }
+      o.rang = r; o.couleur = affame(r) ? C.orange : C.or; o.r = 8.5 * e; o.part = t < 0 ? -1 : t / DEPART; o.demi = o.large = demiPastille(o.r, false, o.part, e);
+      o.texte = t < 0 ? null : nombres[Math.min(120, Math.max(1, Math.ceil(t / 10)))]; o.l = 2 * o.large + (o.texte === null ? 0 : 34 * e); o.h = 2 * o.demi; o.vide = c + 1;
+      const g = c + 8 + o.l / 2; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(o.l / 2 - o.large, -(c + 8 + o.demi)); souhaiter(o.l / 2 - o.large, c + 8 + o.demi); o.pres = c + 8 + o.large + 5 * e; placer(o);
+    }
+  }
+  const second = r => (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) !== 0;
+  const coeur = r => (second(r) ? PHRASE_SECOND : phraseCoeur({ ordre: ordreDuCoeur(vue, r), marche: (vue.coeurs[r * CO_LARGEUR + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r), depart: departDuCoeur(vue, r), gain: rnd(vue.bilan[BI_SURPLUS]), affame: affame(r), libres: jetonsVus(vue).libres }));
+  // le cœur sous la souris, ou celui dont la flèche passe là ; null, aucun, ou rien à en dire
+  function coeurSous(x, y) {
+    let mene = -1;
+    for (let r = CO_LIGNES - 1; r >= 0; r--) { const b = r * CO_LARGEUR; if (vue.coeurs[b + CO_X] < 0) continue; ecran(vue.coeurs[b + CO_X], vue.coeurs[b + CO_Y], p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) return coeur(r); if (scene.fleche && Math.abs(scene.fleche.x0 - p.x) <= 1 && Math.abs(scene.fleche.y0 - p.y) <= 1) mene = r; }
+    const f = scene.fleche; if (mene < 0 || !f || !f.trait) return null;
+    for (let k = 0; k < f.pas; k++) if (aCote(x, y, f.px[k], f.py[k], f.px[k + 1], f.py[k + 1]) <= 8 * e) return coeur(mene);
+    return null;
+  }
+
   function poser(entree) {
-    vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; tic = vue.tic; pres = 0; ordre.length = 0; pose.length = 0;
+    vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; tic = vue.tic; pres = 0; ordre.length = 0; pose.length = 0;
     for (let k = 0; k < marques.length; k++) marques[k].demandee = false;
     front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null);
     // la dernière image a montré celles-ci : une marque qui naît ne prend pas leur place
@@ -209,7 +236,7 @@ export function creerSignes({ chiffres = false } = {}) {
   }
   // dans l'ordre de leur force (206 b, 3) : la coupe d'Azur, le bras qui se perd, ce que font tes autres bras ; les chiffres du front en dernier, pour que rien ne bouge quand on les ôte
   function demanderTout() {
-    azurAnnonce(); bras(true); bras(false);
+    azurAnnonce(); bras(true); bras(false); coeurs();
     if (avecChiffres) { chute(front.modele.soi, 1, false); chute(front.modele.elle, 2, true); }
   }
 
@@ -275,11 +302,13 @@ export function creerSignes({ chiffres = false } = {}) {
   }
   function phraseDe(o) {
     if (o.genre === 'chute') return combatA(o.ax, o.ay);
+    if (o.genre === 'coeur') return coeur(o.rang);
     if (o.genre === 'bras') { for (let k = 0; k < modele.services.length; k++) if (modele.services[k].numero === o.numero) return epingle(modele.services[k]); return null; }
     return (o.genre === 'coupeAzur' ? phraseCoupe : phraseSort)(soucheDe(vue, o.org), o.date, jetonsVus(vue).libres > 0);
   }
   // ce qui vient d'arriver, sur son dessin (ressenti.js) : la croix d'une rupture, la flèche du cœur qui a sauté, le pointillé d'un trou ; la plus neuve d'abord
-  function jusqua(x, y, x0, y0, x1, y1) { ecran(x0, y0, p); const u = p.x, w = p.y; ecran(x1, y1, p); const l = (p.x - u) ** 2 + (p.y - w) ** 2, k = l === 0 ? 0 : Math.min(1, Math.max(0, ((x - u) * (p.x - u) + (y - w) * (p.y - w)) / l)); return Math.hypot(x - u - k * (p.x - u), y - w - k * (p.y - w)); }
+  const aCote = (x, y, u, w, X, Y) => { const l = (X - u) ** 2 + (Y - w) ** 2, k = l === 0 ? 0 : Math.min(1, Math.max(0, ((x - u) * (X - u) + (y - w) * (Y - w)) / l)); return Math.hypot(x - u - k * (X - u), y - w - k * (Y - w)); };
+  const jusqua = (x, y, x0, y0, x1, y1) => { ecran(x0, y0, p); const u = p.x, w = p.y; ecran(x1, y1, p); return aCote(x, y, u, w, p.x, p.y); };
   function arrive(x, y) {
     for (let k = modele.ruptures.length - 1; k >= 0; k--) { const o = modele.ruptures[k]; if (o.dit && jusqua(x, y, o.x, o.y, o.x, o.y) <= 10 * e) return o.dit; }
     for (let g = 0; g < 2; g++) { const L = g === 0 ? modele.trous : modele.sauts; for (let k = L.length - 1; k >= 0; k--) { const o = L[k]; if (o.dit && jusqua(x, y, o.x0, o.y0, o.x1, o.y1) <= 10 * e) return o.dit; } }
@@ -292,7 +321,7 @@ export function creerSignes({ chiffres = false } = {}) {
     // ce qu'un signe nomme dit la même chose, montré ou non ; de même une épingle, de sa pointe à sa tête
     for (let k = 0; k < ordre.length; k++) { const o = ordre[k]; if (o.demi > 0 && Math.hypot(x - o.ax, y - o.ay) <= 10 * e) return phraseDe(o); }
     for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k]; const haut = q.route ? TETE_JALON * e : TETE_EPINGLE; ecran(q.x1, q.y1, p); if (Math.hypot(x - p.x, y - Math.min(p.y, Math.max(p.y - haut, y))) <= 10 * e) return epingle(q) ?? combatA(x, y); }
-    return combatA(x, y);
+    return coeurSous(x, y) ?? combatA(x, y);
   }
 
   return {
@@ -305,4 +334,4 @@ export function creerSignes({ chiffres = false } = {}) {
   };
 }
 /** Ce que les signes disent à la place d'un mot de la carte, par genre d'étiquette (etiquettes.js, SUJETS). */
-export const MUETS = Object.freeze(new Set(['tombe', 'usure', 'service', 'poussee', 'coupeEtrangere', 'sort', 'rupture', 'saut', 'trou', 'paree']));
+export const MUETS = Object.freeze(new Set(['tombe', 'usure', 'service', 'poussee', 'coupeEtrangere', 'sort', 'rupture', 'saut', 'trou', 'paree', 'faim', 'fleche', 'vide']));
