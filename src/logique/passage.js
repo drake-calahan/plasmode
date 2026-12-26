@@ -24,7 +24,9 @@ export function installerPassage(monde) {
   monde.travail.passage = { ferme: new Uint8Array(N), chemin: new Int32Array(N), sommets: new Int32Array(COORDONNEES), ligne: new Int32Array(2 * N), sur: new Uint8Array(N), facteur: new Float64Array(4 * N) };
 }
 /** Les Appels vont-ils droit dans ce lieu ? */
-export function appelDroit(monde) { return monde.etatJ2.lieu.appelDroit === 1; }
+const ENV = typeof process === 'undefined' ? {} : process.env;
+const SEUL = ENV.DROIT_J === '1', ARR = Number(ENV.DROIT_ARR ?? 0), OUV = ENV.DROIT_OUV === '1', HP = Number(ENV.DROIT_HORS ?? 2);
+export function appelDroit(monde, org) { return ENV.DROIT_NON !== '1' && (!SEUL || org.id === 1) && monde.etatJ2.lieu.appelDroit === 1; }
 
 // la ligne droite de la cellule a à la cellule b, sans a : ses cases dans `sortie` dès `base`, `max` au plus ; rend leur nombre. La q-ième est l'arrondi de a + q·(b − a)/n sur chaque
 // axe, n le plus grand des deux écarts ; tenu par un reste entier
@@ -70,7 +72,7 @@ export function tracerPassage(monde, org, x, y, tous) {
     for (let i = 0; i < N; i++) { const p = proprio[i]; F[i] = mur[i] !== 0 || (corps === 1 && p !== 0 && p !== id && revele[i] === 1) ? 1 : 0; }
     cible[0] = y * L + x; F[cible[0]] = mur[cible[0]];
     D.calculer(F, cible, 1);
-    s = depart(monde, org, tous, x, y);
+    s = depart(monde, org, tous, x, y); W.bouche = OUV && corps === 0 ? 1 : 0;
   }
   if (s < 0) return 0;
   const de = D.de;
@@ -116,12 +118,15 @@ const BLOC = 64;
 export function facteursHorsPassage(monde, cellules, base, n) {
   const { sur, facteur } = monde.travail.passage, N = monde.N;
   for (let k = 0; k < n; k++) sur[cellules[base + k]] = 1;
+  const pose = v => { if (ARR === 0) return; const L = monde.L, c = cellules[base + n - 1], cx = c % L, cy = (c - cx) / L; for (let y = -ARR; y <= ARR; y++) for (let x = -ARR; x <= ARR; x++) { const u = cx + x, w = cy + y; if (u >= 0 && w >= 0 && u < L && w < monde.H && x * x + y * y <= ARR * ARR) sur[w * L + u] = v; } };
+  pose(1);
   // (par blocs courts : le calcul est rare et reste interprété, une fonction appelée des centaines de fois par calcul est optimisée dès le premier ; intention.js, attraitBloc)
   for (let a = 0; a < N; a += BLOC) facteursBloc(facteur, monde.facteurLongueur, sur, monde.voisin, a, a + BLOC < N ? a + BLOC : N);
   for (let k = 0; k < n; k++) sur[cellules[base + k]] = 0;
+  pose(0);
   return facteur;
 }
 // l'arête 4·i + k va de i à i + voisin[2·k] ; elle est sur le passage si ses deux bouts y sont
 function facteursBloc(facteur, grain, sur, voisin, a, b) {
-  for (let i = a; i < b; i++) for (let k = 0; k < 4; k++) { const e = 4 * i + k, f = grain[e]; facteur[e] = (sur[i] & sur[i + voisin[2 * k]]) === 1 ? f : HORS_PASSAGE * f; }
+  for (let i = a; i < b; i++) for (let k = 0; k < 4; k++) { const e = 4 * i + k, f = grain[e]; facteur[e] = (sur[i] & sur[i + voisin[2 * k]]) === 1 ? f : HP * f; }
 }

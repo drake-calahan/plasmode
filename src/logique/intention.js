@@ -153,6 +153,7 @@ function caseDe(E, t, L) {
 // le chemin de l'épingle t, et ce qui en compte : d'une Route, l'origine et ses jalons jusqu'au courant ; d'un Appel, son passage, −1 au-delà de ses sommets
 const cheminDe = t => (t.type === TYPE_ROUTE ? t.jalons : t.passage !== undefined ? t.passage : SANS_PASSAGE), longueurDe = t => (t.type === TYPE_ROUTE ? 2 * (t.jalon + 1) : COORDONNEES);
 function memeChemin(jalons, base, t) {
+  if ((jalons.b?.[base] ?? 0) !== (t.bouche ?? 0)) return false;
   const J = cheminDe(t), n = longueurDe(t);
   for (let a = 0; a < CASE_ROUTE; a++) if (jalons[base + a] !== (a < n ? J[a] : -1)) return false;
   return true;
@@ -175,17 +176,18 @@ function calculerCible(monde, org, E, t) {
   const calc = monde.travail.distances, cibles = monde.travail.cibles, c = t.y * L + t.x;
   if (E.bornes[1] === 0) noterBornes(E, org.P);
   if (t.type === TYPE_ROUTE) {
-    champDeRoute(monde, t, E.bornes, appelDroit(monde) ? facteursHorsPassage : null);
+    champDeRoute(monde, t, E.bornes, appelDroit(monde, org) ? facteursHorsPassage : null);
     E.cible[s] = -2 - c;
   } else {
     // (décision 199 b : un Appel qui va droit se mesure le long de son passage, hors duquel une case coûte plus ; passage.js)
     const base = s * CELLULES_MAX, n = cellulesDuPassage(cheminDe(t), L, E.cellules, base);
-    const facteur = n > 0 ? facteursHorsPassage(monde, E.cellules, base, n) : monde.bruitLongueur > 0 ? monde.facteurLongueur : null;
+    const facteur = n > 0 && !t.bouche ? facteursHorsPassage(monde, E.cellules, base, n) : monde.bruitLongueur > 0 ? monde.facteurLongueur : null;
     E.nCellules[s] = n;
     cibles[0] = c;
     calc.calculer(monde.mur, cibles, 1, E.bornes[1], facteur);
     E.cible[s] = c;
   }
+  (E.jalons.b ??= {})[s * CASE_ROUTE] = t.bouche ?? 0;
   for (let a = 0, J = cheminDe(t), n = longueurDe(t); a < CASE_ROUTE; a++) E.jalons[s * CASE_ROUTE + a] = a < n ? J[a] : -1;
   E.dist.set(calc.dist, s * monde.N);
   return s;
@@ -516,7 +518,7 @@ function poserEpingle(monde, org, j, x, y, type, t0) {
   jeton.etat = PRIS;
   const r = E.intentions.length;
   // (décision 199 b : là où un Appel va droit, il a de plus son passage, −1 partout s'il n'attire pas, et le bout du bras qui le sert)
-  const t = appelDroit(monde) ? { n, x: x | 0, y: y | 0, type, t0, passage: SANS_PASSAGE.slice(), tete: -1 } : { n, x: x | 0, y: y | 0, type, t0 };
+  const t = appelDroit(monde, org) ? { n, x: x | 0, y: y | 0, type, t0, passage: SANS_PASSAGE.slice(), tete: -1 } : { n, x: x | 0, y: y | 0, type, t0 };
   E.intentions.push(t);
   noterBornes(travailEpingles(monde, org.id), org.P);
   passer(monde, org, t);
@@ -535,6 +537,7 @@ function passer(monde, org, t) {
   const S = monde.travail.passage.sommets, passage = t.passage;
   let change = 0;
   for (let k = 0; k < COORDONNEES; k++) { change |= passage[k] !== S[k] ? 1 : 0; passage[k] = S[k]; }
+  if ((t.bouche ?? 0) !== monde.travail.passage.bouche) { change = 1; t.bouche = monde.travail.passage.bouche; }
   return change;
 }
 /** Une fois par seconde, après releverDistances : le passage d'un Appel se refait si une autre s'y montre, ou si plus aucune de ses cellules n'est au corps ; son record repart de lui. */
@@ -967,7 +970,7 @@ export function verifierIntentions(monde) {
       finir(monde, org, a); retirees++;
     }
     if (relatif) {
-      if (releverDistances(monde, org) > 0) { user(monde, org, usure); if (appelDroit(monde)) refairePassages(monde, org); retirees = 1; }
+      if (releverDistances(monde, org) > 0) { user(monde, org, usure); if (appelDroit(monde, org)) refairePassages(monde, org); retirees = 1; }
       if (retirees > 0) { if (org.etat.visee < 0) { poserAttrait(monde, org); poserTetes(monde, org, 0); } else recalculerAttrait(monde, org); }
     } else if (retirees > 0) recalculerAttrait(monde, org);
   }
