@@ -259,3 +259,5 @@
 {"id": "W57", "nom": "sans place plus loin, son anneau change de place", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 1, "prise": true, "invalide": false}
 {"id": "W58", "nom": "un contact naît près de lui : il attend une seconde sans texte", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 1, "prise": true, "invalide": false}
 {"id": "W59", "nom": "sans place plus loin, son texte grandit de l'autre côté", "fichier": "src/interface/signes.js", "essais": ["tests/nombres-208.test.mjs"], "tests": 9, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W60", "nom": "la phrase d'un bras passe sous le titre d'un autre signe", "fichier": "src/interface/signes.js", "essais": ["tests/premiere-206.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W61", "nom": "un bras recousu garde la phrase de sa coupe", "fichier": "src/interface/signes.js", "essais": ["tests/premiere-206.test.mjs"], "tests": 11, "echecs": 1, "prise": true, "invalide": false}

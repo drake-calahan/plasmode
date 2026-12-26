@@ -285,6 +285,8 @@ const MUTATIONS = [
   ['W57', 'sans place plus loin, son anneau change de place', 'src/interface/signes.js', 'o.recule = -1; o.posee = posee; o.avant', 'o.recule = -1; o.avant', ['tests/nombres-208.test.mjs']],
   ['W58', 'un contact naît près de lui : il attend une seconde sans texte', 'src/interface/signes.js', '&& !o.courte && o.recule >= 0) dite', '&& !o.courte && o.recule === 0) dite', ['tests/nombres-208.test.mjs']],
   ['W59', 'sans place plus loin, son texte grandit de l\'autre côté', 'src/interface/signes.js', 'o.posee = posee; o.avant = avant; return false;', 'o.posee = posee; return false;', ['tests/nombres-208.test.mjs']],
+  ['W60', 'la phrase d\'un bras passe sous le titre d\'un autre signe', 'src/interface/signes.js', 'o === coupee ? epingleCoupee() : change(o) ? null : phraseDe(o)', 'o === coupee ? epingleCoupee() : phraseDe(o)', ['tests/premiere-206.test.mjs']],
+  ['W61', 'un bras recousu garde la phrase de sa coupe', 'src/interface/signes.js', 'return (q.coupe ?? null) === null ? null : epingle(q);', 'return epingle(q);', ['tests/premiere-206.test.mjs']],
   ['W33', 'la vue redescend sous une feuille ouverte', CT, 'if (camera.avantFeuille && feuille === null &&', 'if (camera.avantFeuille &&', listes],
   ['W34', '« Tes 1 S gagnés »', TG, 'if (gain === 1) return', 'if (gain === -1) return', listes],
   ['W35', 'le nom d\'une forme prend le doigt du cœur', HU, '(dessus ? SUR_COEUR : 0)', '0', listes],

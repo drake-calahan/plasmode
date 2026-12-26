@@ -338,11 +338,11 @@ export function creerSignes() {
 
   // (206 b, 5) le signe de chaque sorte que cette image montre, le même tant qu'il est là : premieres.js en dit la phrase, la première fois. Un bras coupé n'a pas de marque, son
   // trait est tracé avec le ressenti : `coupee` en tient lieu, à sa croix.
-  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), coupee = { cle: -1, wx: 0.5, wy: 0.5, service: null };
+  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), coupee = { cle: -1, wx: 0.5, wy: 0.5 };
   function lirePremiers() {
-    premiers.fill(null); coupee.service = null;
+    premiers.fill(null);
     for (let i = 0; i < pose.length; i++) { const o = pose[i], k = o.genre === 'combat' ? (o.azur ? RECULE : AVANCE) : o.nom === 'machoires' ? (o.azur ? MORD : FINIT) : RANGS[o.nom]; if (premiers[k] === null || o.cle === cles[k]) premiers[k] = o; }
-    for (let i = 0; i < modele.services.length; i++) { const q = modele.services[i], f = q.coupe ?? null; if (f === null || (coupee.service !== null && q.numero !== cles[COUPE])) continue; coupee.service = q; coupee.cle = q.numero; coupee.wx = f.x; coupee.wy = f.y; premiers[COUPE] = coupee; }
+    for (let i = 0; i < modele.services.length; i++) { const q = modele.services[i], f = q.coupe ?? null; if (f === null || (premiers[COUPE] !== null && q.numero !== cles[COUPE])) continue; coupee.cle = q.numero; coupee.wx = f.x; coupee.wy = f.y; premiers[COUPE] = coupee; }
     for (let k = 0; k < cles.length; k++) cles[k] = premiers[k] === null ? -1 : premiers[k].cle;
   }
   function poser(entree) {
@@ -438,6 +438,9 @@ export function creerSignes() {
     if (o.genre === 'reste') return resteLa(o.wx, o.wy);
     return epingleLa(o.wx, o.wy);
   }
+  // entre l'image et la trame suivante, la cause d'un bras a pu changer : son dessin n'est plus le bon, et son nom non plus
+  function change(o) { for (let k = 0; o.genre === 'bras' && k < modele.services.length; k++) { const q = modele.services[k]; if (q.numero === o.numero) return etatDe(q, arretDe(q)) !== o.nom; } return false; }
+  function epingleCoupee() { for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k]; if (q.numero === coupee.cle) return (q.coupe ?? null) === null ? null : epingle(q); } return null; }
   // son épingle à cette cellule, la plus pressée d'abord ; un raid et un Troc ont leur mot sur la carte
   function epingleLa(x, y) {
     epinglesRivales(vue, annonces); let q = null;
@@ -475,8 +478,8 @@ export function creerSignes() {
 
   return {
     poser, tracer, phraseSous, pose, front: front.modele, premiers,
-    /** Ce que dit un signe de `premiers` : la phrase de la souris. */
-    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingle(o.service) : phraseDe(o)),
+    /** Ce que dit un signe de `premiers` : la phrase de la souris ; null s'il ne montre plus ce que le monde dit maintenant. */
+    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : change(o) ? null : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur). */
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); },
     /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */
