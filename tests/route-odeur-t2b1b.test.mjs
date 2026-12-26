@@ -124,6 +124,18 @@ test('T2b-1b, 3 : un seul ordre par flocon — l\'Appel posé d\'abord le prend 
   assert.equal(gisementRevele(c.monde, c.nums[0], c.org), true); assert.deepEqual([c.epingles()[0].fin, suivies(c.monde)], [but, []]);
 });
 
+test('T2b-1b, 3 : deux ordres sur la même odeur — celui que le joueur a mis « d\'abord » prend le flocon, quel que soit son rang ; l\'autre reste où il est', () => {
+  // (le sixième joueur neuf : deux Routes jusqu'à la même odeur, la seconde « d'abord » ; forme d'avant : la première de la liste)
+  for (const appel of [false, true]) {
+    const s = scene(), { monde: m, org } = s, t = tache(m, s.nums[0]), a = [t.cx, t.cy - 5], b = [t.cx, t.cy + 5];
+    s.route([20, 30], a); if (appel) s.appel(...b); else s.route([20, 34], b);
+    soumettre(m, { type: 'prioriser', org: 1, epingle: 2 }); avancer(m, 1); assert.equal(org.epingleDabord[0], 2);
+    s.pousser(8); const c = procheDe(m, s.nums[0], ...b), e = s.epingles();
+    assert.deepEqual([e.map(k => k.n), e[0].fin, suivies(m).map(k => k.epingle)], [[1, 2], a, [2]]);
+    assert.deepEqual(appel ? [e[1].type, e[1].x, e[1].y] : [e[1].type, ...e[1].fin], [appel ? PRENDRE : ROUTE, ...c]);
+  }
+});
+
 test('T2b-1b, 3 : un flocon à plus de 60 cellules de marche du jalon d\'avant n\'est pas suivi — la Route n\'attirerait plus rien', () => {
   // un mur haut juste à l'est du flocon, son seul passage tout en bas ; le corps voit le flocon par l'ouest, la Route arrive à la tache par l'est
   const murs = []; for (let y = 0; y < 47; y++) murs.push([39, y]);

@@ -27,7 +27,7 @@ const MUTATIONS = [
   ['O5', 'la dernière cellule lue l\'emporte sur la plus proche', OD, 'if (d < d2) { d2 = d; mieux = i; }', 'd2 = d; mieux = i;', odeur],
   ['O6', 'la liste du tic se garde pour le suivant', OD, '  T.nSuivis[0] = 0;\n', '', odeur],
   ['O7', 'l\'usure de l\'épingle ne repart pas de zéro', IN, 'org.sansProgres[r] = 0; org.meilleureDist[r] = s >= 0', 'org.meilleureDist[r] = s >= 0', odeur],
-  ['O8', 'l\'épingle change de place sans un mot', RE, 'modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: ODEUR_SUIVIE, age: 0, t0: t });', '', ecran],
+  ['O8', 'l\'épingle change de place sans un mot', RE, 'modele.parees.push({ x: a3 % W, y: (a3 - a3 % W) / W, texte: route ? ODEUR_SUIVIE_ROUTE : ODEUR_SUIVIE, age: 0, t0: t });', '', ecran],
   // (S1-2h, 188 a) pas sous une lampe ; puis trois gardes sans essai (contre-s1-2c3, m2 : X13, X22, X23)
   ['O9', 'l\'Appel suit un flocon sous la lampe', OD, ' || sousLampe(monde, i)', '', odeur2],
   ['O10', 'une lampe annoncée ne compte pas encore', OB, 'a.genre !== 2 || a.etat === 2 || a.cx < 0', 'a.genre !== 2 || a.etat !== 1 || a.cx < 0', odeur2],
