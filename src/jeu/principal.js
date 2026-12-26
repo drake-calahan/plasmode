@@ -991,7 +991,7 @@ async function demarrer() {
       const s = sceneVue, r = s ? s.ressenti : null;
       return !s ? null : { ruban: s.ruban ? { ...s.ruban } : null, traits: r ? r.traits : [], croix: r ? r.croix : [], ondes: r ? r.ondes : [], glyphes: r ? r.glyphes : [],
         etiquettes: r ? r.etiquettes : [], cachees: r ? r.cachees : 0, azur: s.azur ? { ...s.azur, etiquette: { ...s.azur.etiquette } } : null, menaces: s.menaces ? s.menaces.length : 0,
-        cicatrices: ecranJ2 ? ecranJ2.cicatrices() : 0, attendus: s.attendus.map(a => ({ ...a })), rectangles: rectanglesToile(s, mImage ? mImage.emergences : []),
+        attendus: s.attendus.map(a => ({ ...a })), rectangles: rectanglesToile(s, mImage ? mImage.emergences : []),
         mots: ecranJ2 ? ecranJ2.mots().filter(m => m.l > 0).map(m => ({ ...m })) : [] };
     },
     /** Le point de l'écran (px CSS) où se montre le point (x, y) de la maille (cellules). */

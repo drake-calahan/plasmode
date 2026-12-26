@@ -43,7 +43,7 @@ const RELEVE = `(() => {
   return {
     tic: V.info().tic, texte: hud.innerText.replace(/[ \\t]+/g, ' ').trim(), epingles: V.epingles().map(p => [p.numero, p.x, p.y]),
     vue: [c.cx, c.cy, c.echelle].map(x => Math.round(100 * x)),
-    dessins: d ? { ruban: d.ruban ? d.ruban.texte + ' ' + d.ruban.valide : null, traits: d.traits.map(t => t.etat + (t.dabord ? ' dabord' : '')), croix: d.croix.length, ondes: d.ondes.length, glyphes: d.glyphes.length, cicatrices: d.cicatrices, attendus: d.attendus.map(q => q.genre), etiquettes: d.etiquettes.map(q => q.texte), toile: d.rectangles.map(q => q.priorite + ' ' + q.texte) } : null,
+    dessins: d ? { ruban: d.ruban ? d.ruban.texte + ' ' + d.ruban.valide : null, traits: d.traits.map(t => t.etat + (t.dabord ? ' dabord' : '')), croix: d.croix.length, ondes: d.ondes.length, glyphes: d.glyphes.length, attendus: d.attendus.map(q => q.genre), etiquettes: d.etiquettes.map(q => q.texte), toile: d.rectangles.map(q => q.priorite + ' ' + q.texte) } : null,
     etat: { feuille: e.feuille, fantome: e.fantome, question: !!e.question, lame: !!e.lame, message: e.message, refus: e.refus, lentille: e.lentille, vitesse: e.vitesse, lent: e.lent, reglages: e.reglages, epingle: e.epingle, loupe: !!e.loupe },
     boutons, presses: [...document.querySelectorAll('.hud button[aria-pressed="true"]')].filter(vis).map(b => b.innerText.trim().replace(/\\s+/g, ' ')), bulle: texteDe('bulle'), carnet: texteDe('carnet'),
   };
@@ -254,7 +254,7 @@ export default async function banc(a) {
       await touche('l', 'KeyL', 76);
       await geste('glisser droit à travers Azur, l\'aperçu de la Coupe', async () => { const p = await ecran(q.x, q.y); return glisserPx({ x: p.x + 34, y: p.y - 34 }, { x: p.x + 4, y: p.y + 34 }, 'right'); }, (r, av, pendant) => r.etat.fantome !== null && (dit('Coupe')(r) || dit('Trancher')(r)) && (pendant.dessins.ruban ?? '').includes('Coupe'), { famille: 'coupe' });
       await attendre(800); await capturer('apercu-coupe');
-      await geste('confirmer la Coupe', cliquer(nom('confirmer')), r => r.dessins.cicatrices > 0, { famille: 'coupe', tics: 200 });
+      await geste('confirmer la Coupe', cliquer(nom('confirmer')), (r, av) => av.etat.fantome !== null && r.etat.fantome === null && !r.etat.refus, { famille: 'coupe', tics: 200 });
       await fermer();
       await geste('P, le panneau Pouls', () => touche('p', 'KeyP', 80), r => r.etat.feuille?.genre === 'pouls');
       await fermer();

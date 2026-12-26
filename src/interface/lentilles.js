@@ -11,7 +11,7 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, cicatrices, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur } from './vue-ecran.js';
+import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur } from './vue-ecran.js';
 import { insecable } from './textes/typographie.js';
 import { partFrontCommun } from './textes/acte2.js';
 import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonces.js';
@@ -832,7 +832,7 @@ export function rectanglesToile(s, puces = AUCUNE_BOITE, liste = []) {
   return liste;
 }
 
-// ---------------------------------------------------------------- le J2 : Solidité, épingles des rivales, Poussées, cicatrices
+// ---------------------------------------------------------------- le J2 : Solidité, épingles des rivales, Poussées
 
 /** (J2, § 5.2) Le trait des contours de territoire, en px, de la couleur de chaque souche. */
 export const TRAIT_TERRITOIRE = 2;
@@ -868,11 +868,11 @@ function travailJ2(sortie) {
   let t = TRAVAUX_J2.get(sortie);
   if (t === undefined) {
     t = {
-      reserve: { cotes: [], contours: [], territoires: [], tombe: [], autres: [], menaces: [], cellules: [], rivales: [], poussees: [], cicatrices: [] },
+      reserve: { cotes: [], contours: [], territoires: [], tombe: [], autres: [], menaces: [], cellules: [], rivales: [], poussees: [] },
       nCotes: 0, p: { x: 0, y: 0 }, solidite: { niveau: 'reduite', contours: [], territoires: [], tombe: [], fragilite: null, autres: [] },
       cellules: new Int32Array(0), file: new Int32Array(0), vus: new Int32Array(0), generation: 0,
       candidats: new Int32Array(0), nombres: new Int32Array(0),
-      rivales: { n: 0, lignes: [] }, observateur: {}, poussees: { n: 0, lignes: [] }, mot: { x: 0.5, y: 0.5, texte: '' }, cicatrices: { n: 0, lignes: [] }, autres: { n: 0, lignes: [] },
+      rivales: { n: 0, lignes: [] }, observateur: {}, poussees: { n: 0, lignes: [] }, mot: { x: 0.5, y: 0.5, texte: '' }, autres: { n: 0, lignes: [] },
       fragilite: { valeur: NaN, texte: '' },
     };
     TRAVAUX_J2.set(sortie, t);
@@ -941,7 +941,7 @@ function fronts(t, vue, camera, mesurer, liste, eviter = AUCUNE_PLACE) {
 /**
  * (J2, lot I, § 5.2 et § 5.7) Les couches du jalon 2, en px de l'écran. `etat` : controle.etat() ; `solidite` : 0 fermée,
  * 1 réduite (Le détour), 2 complète (Premier contact) — la notion ouverte. Rend `{ solidite, menaces, epinglesRivales,
- * poussees, cicatrices }` :
+ * poussees }` :
  * - solidite (lentille 2 et notion ouverte, null sinon) : `{ niveau: 'reduite' | 'complete', contours: [{ numero, t, plein,
  *   segments }], territoires: [{ org, trait, segments }], tombe: [{ cx, cy, n, texte, x, y, l, h }], fragilite: texte | null,
  *   autres: [{ org, numero, nom, x, y }] }`. Réduite : les Ponts (contour plein), les Boucles et Anneaux (le contour de
@@ -956,7 +956,6 @@ function fronts(t, vue, camera, mesurer, liste, eviter = AUCUNE_PLACE) {
  * - epinglesRivales (toujours, champ 24) : `{ org, genre: 'appel' | 'morsure' | …, x, y, texte }` (« dans 10 s » quand elle
  *   est télégraphiée, null sinon).
  * - poussees (champs 27 et 54) : `{ org, x, y, texte }` sur leur épingle (« 3 cellules sur 8 » : ce qui est né de leur chemin).
- * - cicatrices (champ 28) : `{ x, y, r }`, un disque pâle de leur rayon.
  * `options.sortie` : l'objet rendu, repris d'un appel à l'autre avec ses listes.
  */
 // (lot I4c, 141 c) la place d'une épingle de rivale (placeEpingleRivale), et celle de chaque ligne du champ 24 gardée
@@ -1049,15 +1048,6 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     o.org = l.org; o.x = t.mot.x; o.y = t.mot.y; o.texte = t.mot.texte;
   }
   tronquer(pous, n);
-  // les cicatrices : un disque pâle
-  const cic = (sortie.cicatrices ??= []), Ci = cicatrices(vue, t.cicatrices);
-  n = 0;
-  for (let k = 0; k < Ci.n; k++) {
-    const l = Ci.lignes[k], o = objet(R.cicatrices, cic, n++);
-    centreDans(camera, l.x, l.y, p);
-    o.x = p.x; o.y = p.y; o.r = l.rayon * ech;
-  }
-  tronquer(cic, n);
   return sortie;
 }
 
@@ -1285,7 +1275,7 @@ const COULEURS = {
   tache: ['rgba(214, 196, 120, 0.22)', 'rgba(214, 196, 120, 0.3)', 'rgba(214, 196, 120, 0.38)'],
   epingle: '#f4ead0', epingleBord: 'rgba(20, 16, 10, 0.85)', coeur: 'rgba(255, 214, 92, 0.92)', coeurBord: 'rgba(80, 50, 10, 0.9)',
   lobe: 'rgba(255, 214, 92, 0.75)', contour: 'rgba(240, 232, 205, 0.85)', choisi: '#ffffff', fleche: '#ffcf5a', flecheLisere: 'rgba(16, 13, 9, 0.75)',
-  cicatrice: 'rgba(240, 232, 205, 0.12)', solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)',
+  solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)',
   // les couleurs des souches, par organisme (1 : toi ; 2 à 4 : les rivales)
   souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
   coupe: '#ff9a86', ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
@@ -1437,10 +1427,6 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // (J2) les couches de couchesJ2, reprises d'une image à l'autre
   const sortieJ2 = {}, optionsJ2 = { solidite: 0, mesurer, sortie: sortieJ2, echelle: 1, eviter: AUCUNE_PLACE }, eviterJ2 = [];
   function dessinerJ2(c) {
-    for (let k = 0; k < c.cicatrices.length; k++) {
-      const o = c.cicatrices[k];
-      ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 2 * Math.PI); ctx.fill();
-    }
     const s = c.solidite;
     if (s) {
       for (let k = 0; k < s.territoires.length; k++) { const o = s.territoires[k]; segments(o.segments, COULEURS.souches[o.org] ?? COULEURS.contour, TRAIT_TERRITOIRE, PLEIN); }
@@ -1550,7 +1536,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     optionsScene.emergences = emergences; optionsScene.eviter = eviter; optionsScene.eviterBulle = eviterRessenti; optionsScene.echelle = echelleToile; optionsScene.u1 = u1 === true; optionsScene.azur = azur; optionsScene.carnet = carnet; optionsScene.muets = muets; optionsScene.combats = ressenti !== null ? ressenti.tombes : AUCUNE_PLACE;
     annoncerAvant(vue, camera, ressenti !== null);
     const s = scene(vue, etat, camera, optionsScene);
-    // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices : calculées avant les puces ;
+    // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées : calculées avant les puces ;
     // (lot V1, joueur neuf, m3) les étiquettes « tombe » se cachent sous les étiquettes de la scène, et la scène les porte
     // (s.tombe) pour que les puces des premières apparitions les évitent (etiquettesScene)
     s.tombe = AUCUNE_PLACE; s.ressenti = null;
@@ -1662,7 +1648,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (let k = 0; k < s.marques.length; k++) { const m = s.marques[k]; texte(m.texte, m); }
     // la lentille Flux
     if (s.etiquettes) for (let k = 0; k < s.etiquettes.posees.length; k++) { const e = s.etiquettes.posees[k]; texte(e.texte, e); }
-    // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées et les cicatrices
+    // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées
     if (couches !== null) dessinerJ2(couches);
     if (s.objectif) anneauObjectif(s.objectif);
     if (s.azur) etiquetteAzur(s.azur);
