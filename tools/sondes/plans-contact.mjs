@@ -128,9 +128,15 @@ function tenir(t) {
 }
 // raid : dès que son bras est dehors (ou à 90 s), droit sur son cœur : un Appel au plus près de lui, la Poussée dessus, et mordre ce qui bouche
 function raid(t) {
-  const { v, m } = t, W = v.W, H = v.H, P = v.proprio, i0 = coeurAzur(v);
+  const { v, m } = t, W = v.W, P = v.proprio;
   if (m.parti !== true && v.tic > 300) { if (v.tic > 900) m.parti = true; else for (let i = 0; i < v.N && m.parti !== true; i++) if (P[i] === AZUR && i % W < 78) m.parti = true; }
-  if (m.parti === true) {
+  if (m.parti === true) auCoeur(t, 0);
+  riche(t);
+}
+// aller au cœur : un Appel au plus près de lui, la Poussée dessus, et mordre ce qui bouche ; `garder` : les jetons qu'il laisse libres pour la Lame
+function auCoeur(t, garder) {
+  const { v, m } = t, W = v.W, H = v.H, P = v.proprio, i0 = coeurAzur(v);
+  {
     const c = i0 >= 0 ? { x: i0 % W, y: (i0 - i0 % W) / W } : GOUTTE_BLEUE;
     let bord = -1, db = Infinity, mord = -1, dm = Infinity;
     for (let i = 0; i < v.N; i++) {
@@ -143,10 +149,9 @@ function raid(t) {
     }
     const e = t.epingles.find(q => (q.x - c.x) * (q.x - c.x) + (q.y - c.y) * (q.y - c.y) <= 400);
     if (e === undefined) { if (bord >= 0) t.appel({ x: bord % W, y: (bord - bord % W) / W }, REPIT.bord); else t.appel({ x: GOUTTE_BLEUE.x - 15, y: GOUTTE_BLEUE.y }, REPIT.bras); }
-    else if (v.tic - m.poussee > 360 && t.libres() > 0) { m.poussee = v.tic; t.jouer({ type: 'pousser', epingle: e.n }); }
-    if (mord >= 0 && t.libres() > 0) { m.morsures[mord] = v.tic; t.jouer({ type: 'mordre', cible: AZUR, x: mord % W, y: (mord - mord % W) / W }); }
+    else if (v.tic - m.poussee > 360 && t.libres() > garder) { m.poussee = v.tic; t.jouer({ type: 'pousser', epingle: e.n }); }
+    if (mord >= 0 && t.libres() > garder) { m.morsures[mord] = v.tic; t.jouer({ type: 'mordre', cible: AZUR, x: mord % W, y: (mord - mord % W) / W }); }
   }
-  riche(t);
 }
 
 // le trait accepté ici qui sépare de son cœur (ou de sa brèche, tant qu'il n'est pas vu) le plus de cellules d'Azur parmi celles qu'on voit, `mini` au moins ; null sinon
@@ -188,6 +193,19 @@ function garde(t, coupe = true) {
 // (décision 200, ablation) gardeSans : la même garde, sans une seule coupe : ce qui reste est l'ordre de ses Appels
 function gardeSans(t) { garde(t, false); }
 
+// (décision 202) complet : le centre et le sien ; la Lame comme garde ; puis, le bras d'Azur coupé (ou à 150 s), un flocon à elle (la seconde prise), son
+// cœur (auCoeur), et l'autre flocon quand il reste des jetons. `sauf` : le geste ôté (lame, coeur, prise).
+function complet(t, sauf = '') {
+  const { v, m } = t;
+  if (sauf !== 'lame' && t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
+  for (const n of [RICHE, PROCHE]) { const p = t.aPrendre(n); if (p !== null) t.appel(p, REPIT.vivres); }
+  if (m.repousse !== true && v.tic < 1500) return;
+  if (m.cible === undefined) m.cible = azurPres(v, t.odeurs[5].x, t.odeurs[5].y) && !azurPres(v, t.odeurs[4].x, t.odeurs[4].y) ? 4 : 5;
+  if (sauf !== 'prise') { const p = t.aPrendre(m.cible); if (p !== null && t.libres() > 1) t.appel(p, REPIT.vivres); }
+  if (sauf !== 'coeur' && t.libres() > 0) auCoeur(t, sauf === 'lame' ? 0 : 1);
+  if (sauf !== 'prise') { const p = t.aPrendre(9 - m.cible); if (p !== null && t.libres() > 1) t.appel(p, REPIT.vivres); }
+}
+
 // (décision 200, prototype) roue : garde jusqu'à ce qu'Azur annonce une conduite, puis le geste qui y répond (m.annonce, ce que l'écran dirait ; voir REPONSES)
 const REPONSES = [garde, raid, centreDabord, garde];
 function roue(t) { REPONSES[t.m.annonce ?? 0](t); }
@@ -199,7 +217,9 @@ export const PLANS = Object.freeze({
   attendre: { ouverture: [RICHE, PROCHE], suite: null }, attendre3: { ouverture: [RICHE, 5, 4], suite: null },
   vivres: { ouverture: [RICHE, 5, 4], suite: vivres }, trancher: { ouverture: [RICHE, PROCHE], suite: trancher }, assaut: { ouverture: [RICHE, PROCHE], suite: assaut },
   ordres: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true },
-  lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, gardeSans: { ouverture: [RICHE, PROCHE], suite: gardeSans }, roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
+  lame: { ouverture: [RICHE, PROCHE], suite: lame }, garde: { ouverture: [RICHE, PROCHE], suite: garde }, centreDabord: { ouverture: [RICHE], suite: centreDabord }, tenir: { ouverture: [RICHE, PROCHE], suite: tenir }, gardeSans: { ouverture: [RICHE, PROCHE], suite: gardeSans }, complet: { ouverture: [RICHE, PROCHE], suite: t => complet(t) },
+  completSansLame: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'lame') }, completSansCoeur: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'coeur') }, completSansPrise: { ouverture: [RICHE, PROCHE], suite: t => complet(t, 'prise') },
+  roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
 /** Le joueur d'un plan : `(sortie d'observer, commandes)`, la forme `decider` de partieEcranJ2. */

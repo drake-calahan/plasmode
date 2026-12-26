@@ -20,7 +20,7 @@ export function creerReleve() {
       const m = mondeDe(P), t = m.tic, az = m.organismes[2], jo = m.organismes[1]; if (!az || !jo) return;
       for (const I of az.etat.intentions) if (!vus.has(I.n)) { vus.add(I.n); if (r.buts.length < 8) r.buts.push([nommer(I.x, I.y), t]); }
       for (const e of ev) {
-        if (e.type === 'coeurAMerci') r.merci.push([e.org, t]);
+        if (e.type === 'coeurAMerci') r.merci.push([e.org, t, Math.round(vivres(m, az))]);
         if (e.type === 'coupe') (e.attaquant === 1 ? r.coupesJ : r.coupesA).push(t);
         if (e.type === 'telegraphe' && e.org === 2 && e.genre === 4) r.morsuresA.push(t);
         if (e.type === 'essaiAnnonce') (r.roue ??= []).push([t, 'annonce', e.conduite]);
