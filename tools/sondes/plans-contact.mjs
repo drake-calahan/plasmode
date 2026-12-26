@@ -124,9 +124,10 @@ export function mesurerPlan(plan, graine, { fin = null } = {}) {
     duree: fin, decider: (o, sortie) => { const n = joueur(o, sortie); r.ordres += n; return n; },
     voir: S.voir,
     suivre: P => {
-      S.suivre(P);
-      for (const e of evenements(P)) {
-        if (e.type === 'coupe') { if (e.org === JOUEUR) r.coupes++; else r.siennes++; }
+      const ev = evenements(P);
+      S.suivre(P, ev);
+      for (const e of ev) {
+        if (e.type === 'coupe') { if (e.attaquant === JOUEUR) r.coupes++; else r.siennes++; }
         if (e.type === 'refus' && e.org === JOUEUR) { const k = `${e.commande} : ${e.raison}`; r.refus[k] = (r.refus[k] ?? 0) + 1; }
       }
     },
