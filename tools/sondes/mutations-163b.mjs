@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['H4', 'un flocon repris écrit la ligne du carnet', VI, 'if ((neufs & ~s.vus) !== 0) s.autre = true;', 's.autre = true;', barre],
   ['H5', 'le flocon d\'un autre cœur dit de plus', VI, '&& M[VI_COEUR] === s.coeur) {', ') {', barre],
   ['H6', 'le flocon de plus dit plus de 6 s', VI, 'export const DUREE_DE_PLUS = 60;', 'export const DUREE_DE_PLUS = 90;', barre],
-  ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0 || !vientDeTrouver', 'if (!vientDeTrouver', barre],
+  ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0) return;', '', barre],   // (motif revu, décision 207-2 ; avant : « if (compte > 0 || !vientDeTrouver »)
   ['H8', 'la couleur d\'alerte tue', HU, "attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');", "attribut(obCondition, 'data-alerte', '0');", barre],
   ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur };', 'placeLigne: null };', barre],
   ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.flocons & s.deplus) !== 0;', ';', barre],

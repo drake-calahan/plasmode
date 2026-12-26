@@ -58,6 +58,7 @@ test('207-2 : au panneau et au portrait, chaque état a sa phrase, et celle qui 
   assert.match(dit([[5600, [45, A, 1]]])[0], /attendre ne suffira pas/);
   // le siège et la pression gardent les leurs
   assert.deepEqual(dit([[600, [0, 0, 1], 3, F.VO_ASSIEGEE]]), ['Son cœur ne mange plus : 6 s de suite (3/6)', 'Le cœur d\'Azur ne mange plus : 3 s sur 6']);
+  assert.equal(dit([[600, [0, 0, 1], 0, F.VO_ASSIEGEE]])[0], 'Son cœur ne mange plus : 6 s de suite (0/6)');
   assert.deepEqual(dit([[600, [300, A], 2]]), ['Son cœur est pressé : 6 s de suite (2/6)', 'Le cœur d\'Azur est pressé : 2 s sur 6']);
 });
 
@@ -81,6 +82,7 @@ test('207-2 : un flocon de plus, un bras tranché, un autre cœur ou une partie 
   assert.equal(apres([[410, [430, A, 0, 1]]]), DEBIT, 'un autre cœur'); assert.equal(apres([[10, [430, A]]]), DEBIT, 'une partie recommencée');
   assert.equal(apres(mange(410, 600, 438, 0)), DEBIT, 'rien de mangé : pas de durée sans fin');
   assert.ok(Math.abs(apres(mange(450, 700, 900, 4, A | B)) - 4) < 0.1, 'puis elle se mesure de nouveau');
+  assert.ok(Math.abs(apres(mange(410, 560, 900, 4, A | B)) - 4) < 0.1, 'dès le troisième relevé, sans ce qu\'il mangeait avant');
 });
 
 test('207-2 : un flocon de plus dit la durée neuve, pas des S', () => {
