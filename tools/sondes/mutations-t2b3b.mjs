@@ -117,9 +117,9 @@ const MUTATIONS = [
   ['H3', 'tout ordre confirmé le relance', CT, "if (c.type === 'traiter' && arretDeLaPage", 'if (arretDeLaPage', restes],
   ['H4', 'l\'arrêt de la page passe pour celui du joueur', CT, 'basculerPause(); arretDeLaPage = true;', 'basculerPause();', restes],
   // I : la Menace à la reprise, et le mot de son sort sur la carte (194 f)
-  ['I1', 'reprise, la partie tait la Menace', RE, 'if (reprise) reprendreSorts(vue);', '', restes],
+  ['I1', 'reprise, la partie tait la Menace', RE, 'if (reprise) { reprendreSorts(vue);', 'if (reprise) {', restes],
   ['I2', 'le cœur qu\'elle va épargner est menacé', RE, 'T[b + IA_CIBLE] > 0 && T[b + IA_T_EFFET] > vue.tic', 'T[b + IA_T_EFFET] > vue.tic', restes],
-  ['I3', 'la menace se relit à chaque trame', RE, 'if (reprise) reprendreSorts(vue);', 'reprendreSorts(vue);', restes],
+  ['I3', 'la menace se relit à chaque trame', RE, 'if (reprise) { reprendreSorts(vue);', 'reprendreSorts(vue); if (reprise) {', restes],
   ['I4', 'la trame ne dit pas si elle épargne', TR, 't.genre === GENRES_INTENTION.sort && t.acte === ACTES_SORT.epargner ? -t.cible : t.cible', 't.cible', restes],
   ['I5', 'sur la carte, elle dévore toujours', A1, "cible > 0 ? 'dévore' : 'va épargner'", "'dévore'", restes],
   ['I6', 'le cœur d\'une autre se dit le tien', A1, '(genre | 0) === GENRE_SORT && Math.abs(cible) === 1', '(genre | 0) === GENRE_SORT', restes],
