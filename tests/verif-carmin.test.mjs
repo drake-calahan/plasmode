@@ -439,12 +439,12 @@ test('verif-carmin (8) : décision 145 (b) — Carmin a 4 jetons au lieu, le rai
 // valait 4 + 0,78 P par pouls ; à 3 jetons, C2 mourait (lot-l3-2.md § 5.2).
 test('verif-carmin (9) : décision 145 (c) — graine 3 : C2 survit à la ronde 4 sous deux preneurs, la somme de leurs permises bornée par r·K/4', { timeout: 600000 }, async () => {
   const { mondeDe } = await import('../src/jeu/partie.js');
-  const { SU_PERMISE_DER, SUIVI_LARGEUR, populationColonie } = await import('../src/logique/retenue.js');
+  const { SU_PERMISE_DER, SUIVI_LARGEUR, populationColonie } = await import('../src/logique/retenue.js'), { pousser } = await import('../src/logique/poussee.js');
   const o = 8 * SUIVI_LARGEUR + SU_PERMISE_DER, releve = [];
   let C2fin = null, sterile = null;
   const politique = opts => {
     const s = VC.scripteCarmin(opts);
-    return { ...s, avant: P => s.avant?.(P), apres(P, ev) {
+    return { ...s, avant(P) { mondeDe(P).executeurs.pousser = (monde, c) => pousser(monde, c, 40); s.avant?.(P); }, apres(P, ev) {
       const m = mondeDe(P);
       if (m.tic % 60 === 0 && m.tic > 5400 && m.tic <= 7200) releve.push({ tic: m.tic, joueur: m.organismes[1].retenueSuivi[o], carmin: m.organismes[2].retenueSuivi[o] });
       if (m.tic === 7200) { C2fin = populationColonie(m, 9); sterile = m.etatJ2.sterile[9]; }
@@ -453,6 +453,8 @@ test('verif-carmin (9) : décision 145 (c) — graine 3 : C2 survit à la ronde 
   };
   // (refondu au lot S1-1f, décision 154 a : les deux preneurs de la graine 3 sont un relevé d'avant la pousse choisie ; la borne se
   // juge sur les données de son temps. Forme d'avant : sans `lieu`)
+  // (refondu, lot T2b-1a, décision 182 a : ses Poussées aussi sont celles de son temps, versées au cœur en 60 tics (poussee.js, `quantiteRaid`). Sous la Poussée qui fait son chemin,
+  // aucune graine de 1 à 26 n'a deux preneurs sur C2 à la ronde 4, et l'essai ne jugerait rien. Forme d'avant : la commande `pousser` telle que la règle la joue)
   const { pousseChoisie, usureMorsure, ...lieu } = VC.lieuCarmin();
   jouerCarmin({ graine: 3, variante: 'complet', politique, lieu });
   assert.equal(sterile, 0, 'C2 n\'est pas un lysat au tic 7 200');
