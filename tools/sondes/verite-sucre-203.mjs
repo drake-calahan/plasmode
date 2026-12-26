@@ -14,19 +14,20 @@ const AZUR = 2;
 
 /** Une partie : { plan, graine, dits: { mot: trames }, debuts: { mot: fois }, muettes, compte, faux }. */
 export function mesurerSucre(plan, graine) {
-  const J = joueurALame(plan, graine), s = creerSuiviVivres(), dits = {}, debuts = {}, faux = [], nourris = new Set(); let P0 = null, avant = null, mot0 = '', muettes = 0, compte = 0;
+  const J = joueurALame(plan, graine), s = creerSuiviVivres(), dits = {}, debuts = {}, faux = [], nourris = new Set(); let P0 = null, avant = null, gain = { t: -Infinity, connus: false }, mot0 = '', muettes = 0, compte = 0;
   const p = partieEcranJ2('contact', graine, { decider: J.decider, suivre: P => { P0 = P; }, voir: v => {
     const m = mondeDe(P0); J.voir(v, m); const az = m.organismes[AZUR]; if (az === undefined || !(v.vivres[5] >= 0)) return;
     const q = { condition: '', progres: 0, alerte: false }; suivreVivres(v, s); vivresAuPanneau(v, s, q); const mot = q.condition.replaceAll('\u00a0', ' ').replace(/\d+/g, 'N');
     const c = az.etat.coeurs[v.vivres[5]].cellule, lab = m.corps[c], fl = new Set(); let n = 0, S = 0;
     for (let k = 0; k < az.n; k++) { const i = az.liste[k]; if (m.gisement[i] === 0 || (lab !== 0 && m.corps[i] !== 0 && m.corps[i] !== lab)) continue; const r = m.reserve.reduce((a, R) => a + R[i], 0); if (r > 0) { n++; S += r; fl.add(m.gisement[i]); } }
     const x = { t: v.tic, n, S, fl, c: v.vivres[5] }, hausse = avant !== null && Math.ceil(S) - Math.ceil(avant.S) >= 10, neufs = avant === null ? [] : [...fl].filter(f => !avant.fl.has(f));
+    if (avant !== null && neufs.length > 0) gain = { t: v.tic, connus: neufs.every(f => nourris.has(f)) };
     if (mot !== '') {
       dits[mot] = (dits[mot] ?? 0) + 1; const dire = z => { if (faux.length < 20) faux.push([v.tic, q.condition, z]); };
       const neuf = mot !== mot0 || hausse; if (mot !== mot0) debuts[mot] = (debuts[mot] ?? 0) + 1;
       if (neuf && hausse && /sucre/.test(mot) && !(n > avant.n && neufs.length === 0)) dire([avant.n, n, neufs]);
-      // (une autre hausse pendant les six secondes d'un flocon : son mot reste)
-      if (/flocon/.test(mot) && neuf && (neufs.length > 0 ? /retrouvé/.test(mot) !== neufs.every(f => nourris.has(f)) : mot !== mot0)) dire(neufs);
+      // (le mot d'un flocon dure six secondes ; un compte qui courait l'a pu cacher au début)
+      if (/flocon/.test(mot) && (v.tic - gain.t >= 60 || /retrouvé/.test(mot) !== gain.connus)) dire([gain.t, gain.connus]);
       if (Math.abs(+q.condition.match(/(\d+)\u00a0S/)[1] - Math.ceil(S)) > 1) dire(S);
     }
     if (hausse && avant.fl.size > 0 && mot === '') { if (v.voies[0] > 0) compte++; else muettes++; }
