@@ -250,9 +250,9 @@ export function creerGain() {
       const f = plusLourde(a, e, -1);
       if (f >= 0 && f < F && ordonnes.has(f)) c = { famille: FA.flocon, etat: 0, flocon: f, nom: nomDe(vue, f), part: Math.round(a.part[f] - e.part[f]), poids: a.part[f] - e.part[f], souche: 0, reste: false, lieu: -1, hausse: true, p: a.p };
     }
-    if (dit !== null && dit.cause.hausse && b.s > a.s) finir();
+    if (dit !== null && dit.cause.hausse && b.s > a.s) finir();   // une chute n'attend donc jamais qu'une hausse soit lue
     const age = dit === null ? Infinity : a.p - dit.cause.p;
-    if (c !== null && (dit === null || meme(c, dit.cause) || age >= TENUE || (!c.hausse && (dit.cause.hausse || c.poids > dit.cause.poids || PREND.has(c.famille))))) { if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); dit = { cause: c, vu: a.p, s: a.s }; }
+    if (c !== null && (dit === null || meme(c, dit.cause) || age >= TENUE || (!c.hausse && (c.poids > dit.cause.poids || PREND.has(c.famille))))) { if (dit !== null && meme(c, dit.cause)) c.p = Math.min(c.p, dit.cause.p); dit = { cause: c, vu: a.p, s: a.s }; }
     else if (c !== null) { if (!c.hausse) { dit.vu = a.p; dit.s = a.s; } }
     else if (dit !== null && a.p - dit.cause.p >= TENUE && (dit.cause.hausse || a.s > dit.s || a.p - dit.vu >= PLAFOND)) finir();
     modele.cause = dit === null ? null : dit.cause;

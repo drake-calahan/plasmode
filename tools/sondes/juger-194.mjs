@@ -58,7 +58,7 @@ function nomme(corps, f, a, b, lieu) {
   const d = DITS.find(([m]) => m.test(corps)); if (d === undefined) return false; if (d[1] !== 'flocon') return d[1] === f;
   const g = /^f(\d+)$/.exec(f); return g !== null && nomJuste(d[0].exec(corps)[1], Number(g[1]), { depart: lieu.depart, G: a.G }, a.coeur ?? b.coeur);
 }
-const NEUTRE = 0.5, GROSSE = 5;
+const NEUTRE = 0.5, GROSSE = 5, EN_PLACE = /dépense plus|ne reçoit rien|Peu de sucre arrive à/;   // la faim d'un cœur qui reste en place, et non son départ
 
 const vide = (p, g) => p !== undefined && p.fl[g][3] + p.fl[g][6] === 0;
 
@@ -69,7 +69,7 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
   const r = creerRessenti(), lus = new Map(), J = { quoi, graine, pertes: 0, nommees: 0, nommeesUn: 0, grosses: 0, grossesNommees: 0, petites: 0, petitesNommees: 0, sansPerte: 0, vertes: 0, coupures: 0, coupuresNommees: 0, dites: 0, justes: 0, parts: 0, existe: 0, nees: 0, hausses: 0, haussesJustes: 0, vagues: 0, etats: 0, etatsJustes: 0, sousCause: 0, sousDites: 0, contraires: 0, tresors: 0, tresorsJustes: 0, lieux: 0, lieuxJustes: 0, poussees: 0, pousseesJustes: 0, pousseesTues: 0, faims: 0, faimsJustes: 0, carnet: 0, phrases: [], ecarts: [] };
   let lieu = null, vu = null, libres = 0; const faims = [];
   const q = await livreDe(quoi, graine, { fin, voir(v) {
-    r.trame(v); for (const f of r.annonces()) if (f.cle === 'faim' && f.tient !== undefined) faims.push({ t: v.tic, texte: net(f.texte), libres }); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
+    r.trame(v); for (const f of r.annonces()) if (f.cle === 'faim' && EN_PLACE.test(net(f.texte))) faims.push({ t: v.tic, texte: net(f.texte), libres }); J.carnet += r.annonces().filter(a => a.cle === 'gain').length; vu = v;
     if (v.tic % 60 === 59) lus.set(v.tic, { texte: net(r.modele.gain.texte), tresor: r.modele.gain.tresor, feuille: r.modele.gain.feuille === null ? null : { vu: r.modele.gain.feuille.vu.map(net), pourquoi: r.modele.gain.feuille.pourquoi.map(net) } });
   }, suivre(P) { libres = mondeDe(P).organismes[1].etat.jetons.filter(j => j.etat === LIBRE).length; if (pousser) pousserAussi(P); }, sur({ m, la }) {
     lieu ??= { depart: -1 }; la.G = m.etat.gisements.slice(1).map((g, k) => ({ x: g.x, y: g.y, initial: g.initial, connu: (m.etat.gisementsReveles[k + 1] & 1) !== 0 }));

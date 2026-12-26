@@ -293,13 +293,14 @@ export function feuilleEpingle({ cible = 'sol', classe = 0, nom = '', age = 0, t
 // sur un corps qui gagne : en place, la phrase ne se dit que d'un corps qui perd.
 // Un cœur qui marche ne manque de rien non plus (mesuré à Premier contact : faim 14 à 24, le corps gagne) : il suit la nourriture.
 // (Décision 199 a, 3 ; défaut 14 du septième joueur neuf) `gain` : le chiffre du panneau ; « dépense plus qu’il ne gagne » ne se dit que d’un gain négatif, et l’Appel ne se conseille que s’il en reste un (`libres`).
-// À ± 0, « a faim » du seul Trésor vide (`affame`, aFaim, 181 a), sinon ce que sa faim lit : peu de sucre lui arrive. Forme d’avant : la première phrase à tout gain nul ou négatif, même sans Appel libre.
-export const phraseFaim = (marche, { gain = -1, affame = true, libres = 1 } = {}) => (marche < 0 ? `${gain < 0 ? 'Ton corps dépense plus qu’il ne gagne : ton cœur ne reçoit rien.' : affame ? 'Ton cœur a faim : il ne reçoit rien.' : 'Peu de sucre arrive à ton cœur.'}${libres > 0 ? ' Pose un Appel vers un flocon.' : ''}`
+// « a faim » et « ne reçoit rien » du seul Trésor vide (`affame`, aFaim, 181 a), sinon ce que sa faim lit : peu de sucre lui arrive (mesuré : il en prend encore, 0 à 4 S par pouls). Forme d’avant : « Ton corps dépense plus
+// qu’il ne gagne : ton cœur ne reçoit rien. Pose un Appel vers un flocon. » à tout gain nul ou négatif, même sans Appel libre.
+export const phraseFaim = (marche, { gain = -1, affame = true, libres = 1 } = {}) => (marche < 0 ? `${gain < 0 ? `Ton corps dépense plus qu’il ne gagne : ${affame ? 'ton cœur ne reçoit rien' : 'peu de sucre arrive à ton cœur'}.` : affame ? 'Ton cœur a faim : il ne reçoit rien.' : 'Peu de sucre arrive à ton cœur.'}${libres > 0 ? ' Pose un Appel vers un flocon.' : ''}`
   : marche > 0 ? `Ton cœur va suivre ce qui te nourrit : il part dans ${entier(marche)} pouls.` : 'Ton cœur marche vers ce qui te nourrit.');
 /** Un corps qui gagne et dont le cœur n'a rien de trop (`marche` : FAIM_MUETTE de vue-ecran.js) : où va ce qu'il gagne. */
 const surplusPousse = s => `Ton corps gagne ${entier(s)} S ce pouls. Il s’en sert d’abord pour pousser ; ton Trésor reçoit le reste.`;
 /** Les étiquettes au cœur : en place, la cause ; avant une marche, la cause et le départ. */
-export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien';
+export const COEUR_SANS_SUCRE = 'Ton cœur ne reçoit rien', COEUR_PEU = 'Peu de sucre arrive ici';   // (199 a, 3) le premier d’un Trésor vide
 // (décision 181 a) « a faim » reste au cœur affamé (aFaim, 163 k) ; un autre part parce qu’il lui arrive peu de sucre (183 d : sa faim lit le sucre de sa cellule, pas le flocon). `court` : à l'étroit
 export const etiquetteDepart = (pouls, affame = true) => `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${entier(pouls)} pouls`;
 export const departCourt = pouls => `Ton cœur part dans ${entier(pouls)} pouls`;
