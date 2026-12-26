@@ -238,6 +238,10 @@ test('205 (c), à la limite de ta portée : entre 61 et 66 cases, la règle acce
   // le doigt immobile, le corps pousse d'assez : la promesse revient ; il recule : elle s'en va
   b.trame({ ...monde, corps: segment(10, 45, 20, 45) }); b.attendre(20); assert.deepEqual([b.etat().visee.limite, peindre(b).ruban.valide], [false, true]); assert.notEqual(b.etat().visee.mot, LIMITE);
   b.trame(monde); b.attendre(20); assert.deepEqual([b.etat().visee.limite, b.etat().visee.mot], [true, LIMITE]);
+  // une cellule du joueur cernée par une autre : plus près par les murs, elle porte l'Appel ; aucun passage n'en part. La promesse vient sans que le trait bouge d'un sommet
+  { const cerne = { ...monde, etrangers: [...segment(22, 43, 26, 43), ...segment(22, 47, 26, 47), ...segment(22, 44, 22, 46), ...segment(26, 44, 26, 46)].map(([x, y]) => [x, y, 2]) }, c = tirer(banc({ appelDroit: true, monde: cerne }), [14, 45], [77, 45]), t = vise(c);
+    assert.deepEqual([c.etat().visee.limite, t.length > 4], [true, true]); c.trame({ ...cerne, corps: [...monde.corps, [24, 45]] }); c.attendre(20);
+    assert.deepEqual([c.etat().visee.limite, c.etat().visee.refus, vise(c)], [false, false, t]); assert.notEqual(c.etat().visee.mot, LIMITE); }
   b.p('haut', b.ecran([77, 45])); b.attendre(20); assert.deepEqual([b.soumis[0].type, b.soumis[0].x, b.soumis[0].y], ['appeler', 77, 45]);
   // [D'abord] armé à la souris : le chemin au sol, gris lui aussi ; sa bulle n'est pas celle d'un refus
   const d = banc({ appelDroit: true, monde }); d.ordre('dabord'); d.survol([77, 45]); assert.deepEqual([d.etat().visee.mot, vise(d)], [LIMITE, [14, 45, 77, 45]]);

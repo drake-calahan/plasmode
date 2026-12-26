@@ -103,8 +103,8 @@ const MUTATIONS = [
   ['A21', 'il se recalcule à chaque image', CO, 'if (i === tCellule && vue.tic === tTic) return trait;', '', vu],
   ['A22', 'le ruban reste droit, de la cellule attrapée', LE, 'if (r.n > 0) {', 'if (r.n > 99) {', vu],
   ['A23', 'trop loin, le ruban se dit valable', LE, ' && !(e.visee && e.visee.refus)', '', vu],
-  ['A24', 'trop loin, la bulle promet', CO, 'v.mot = droit && loin ? BULLES.tropLoin : ', 'v.mot = ', vu],
-  ['A25', 'revenu plus près, il refuse encore', CO, 'refus = vRefus || (droit && loin),', 'refus = v.refus || (droit && loin),', vu],
+  ['A24', 'trop loin, la bulle promet', CO, 'v.mot = loin ? BULLES.tropLoin : ', 'v.mot = ', vu],
+  ['A25', 'revenu plus près, il refuse encore', CO, 'v.refus = loin;', 'v.refus ||= loin;', vu],
   ['A26', 'ses coins s\'arrondissent dans le mur', TO, "if (c.genre === 'appel' || c.genre === 'limite') {", 'if (false) {', vu],
   ['A27', 'la toile ne trace rien à la croix ni à l\'ordre armé', TO, 'if (vers !== null) poserTrait(t, camera, vers, v.limite === true);', '', vu],
   ['A28', 'la page ne donne pas la règle du lieu', JP, 'appelDroit: lieu.appelDroit === 1,', 'appelDroit: false,', vu],
@@ -124,8 +124,8 @@ const MUTATIONS = [
   ['A40', 'à la limite, le ruban quitte le passage', LE, '(ruban.valide || doute) && e.visee', 'ruban.valide && e.visee', vu],
   ['A41', 'à la limite, le trait de l\'ordre armé reste doré', TO, "c.genre = limite ? 'limite' : 'appel';", "c.genre = 'appel';", vu],
   ['A42', 'la toile le peint doré', TO, "g === 'limite' ? COULEURS.limite : COULEURS.ordre", 'COULEURS.ordre', vu],
-  ['A43', 'à la limite, la bulle promet', CO, ' : doute ? BULLES.limite : vMot;', ' : vMot;', vu],
-  ['A44', 'refusé pour autre chose, il dit la limite', CO, 'doute = !refus && droit && limite;', 'doute = droit && limite;', vu],
+  ['A43', 'à la limite, la bulle promet', CO, ' : limite ? BULLES.limite : vMot;', ' : vMot;', vu],
+  ['A44', 'le trait n\'a pas bougé, il garde le mot de la limite', CO, ' && limite === v.limite) return;', ') return;', vu],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

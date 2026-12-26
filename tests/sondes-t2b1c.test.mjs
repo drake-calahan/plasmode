@@ -6,6 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CAS, essayer, resumer } from '../tools/sondes/droit-199.mjs';
 import { comparer, couterImage, resumerPoints, LIEUX } from '../tools/sondes/apercu-205.mjs';
+import { avancerPartie, creerPartie, mondeDe } from '../src/jeu/partie.js';
+import { CAUSES_POUSSEE, jugerChemin } from '../src/logique/chemin-poussee.js';
+import { lireLieu } from '../tools/automates/scriptes.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = a => spawnSync(process.execPath, a, { cwd: racine, encoding: 'utf8' });
 const releve = f => readFileSync(new URL(`../docs/v2/s1/releves/${f}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
@@ -30,7 +33,7 @@ test('fumée : tools/sondes/mutations-t2b1c.mjs porte la règle (R), le passage 
 test('fumée : tools/sondes/apercu-205.mjs (critère 205-1) — dans les quatre lieux, graine 1, trois instants : l\'aperçu est le passage que la pose trace, à tous les points, et le bras qui sert part de là ; l\'image pendant qu\'on vise ; usage refusé', () => {
   const L = LIEUX.flatMap(l => comparer(l, 1, { instants: [63, 304, 707], par: 5 })), R = resumerPoints(L);
   assert.deepEqual(Object.keys(R), [...LIEUX, 'tout']); assert.deepEqual([R.tout.points, R.tout.memes, R.tout.brasLoin], [60, 60, 0], JSON.stringify(L.filter(p => p.refus !== true && (!p.memes || p.bras > 2))));
-  assert.ok(R.tout.sans > 0, 'des cellules du joueur ne servent aucun Appel');
+  assert.ok(R.tout.sans > 0, 'des cellules du joueur ne servent aucun Appel'); assert.deepEqual([R.tout.promis, R.tout.limite + R.tout.limiteRefus > 0, R.tout.refuses > R.tout.limiteRefus], [0, true, true], 'aucun point refusé n\'était promis ; à la limite, l\'aperçu le dit');
   const i = couterImage({ images: 60, tours: 1, tic: 100 }); assert.ok(i.vises > 0 && i.avec > 0 && i.sans > 0, JSON.stringify(i));
   assert.equal(noeud(['tools/sondes/apercu-205.mjs', 'rien']).status, 2); assert.equal(noeud(['tools/sondes/apercu-205.mjs', 'points', '1-1', '--lieux', 'rien']).status, 2);
 });
@@ -54,7 +57,8 @@ test('les relevés t2b1c-* portent les nombres que le rapport cite : 199-2 et 19
 
 test('les relevés de la troisième réunion et de l\'aperçu portent les nombres que le rapport cite : 205-1, l\'image, [D\'abord], la ligne du gain et la carte de fin', () => {
   const A = releve('t2b1c-apercu'), P = A.filter(x => x.sonde === 'points'), S = (g, c) => P.filter(x => x.graines === g).reduce((n, x) => n + x[c], 0), milieu = l => [...l].sort((a, b) => a - b)[l.length >> 1], moyenne = l => l.reduce((n, x) => n + x, 0) / l.length;
-  assert.deepEqual(['points', 'memes', 'tournent', 'brasLoin', 'refuses', 'promis'].map(c => [S('1-5', c), S('6-15', c)]), [[1000, 2000], [1000, 2000], [29, 75], [0, 1], [334, 690], [45, 78]]);
+  // (repris avec « à la limite de ta portée », 205 c : l'aperçu ne promet plus aucun point que la règle refuse. Forme d'avant : « promis », [45, 78], les mêmes points que `limiteRefus`)
+  assert.deepEqual(['points', 'memes', 'tournent', 'brasLoin', 'limite', 'refuses', 'limiteRefus', 'promis'].map(c => [S('1-5', c), S('6-15', c)]), [[1000, 2000], [1000, 2000], [29, 75], [0, 1], [42, 71], [334, 690], [45, 78], [0, 0]]);
   assert.ok(P.every(x => x.points === (x.graines === '1-5' ? 250 : 500) && x.memes === x.points), 'chaque lieu, tous identiques');
   const I = A.filter(x => x.sonde === 'image'), avec = I.filter(x => x.apercu), sans = I.filter(x => !x.apercu); assert.deepEqual([avec.length, sans.length], [9, 9]); assert.ok(avec.every(x => x.traits >= 89) && sans.every(x => x.traits === 0));
   assert.deepEqual([milieu(avec.map((x, k) => x.mediane / sans[k].mediane)), moyenne(avec.map(x => x.moyenne)) / moyenne(sans.map(x => x.moyenne))].map(x => Math.round(1000 * x) / 1000), [1.071, 1.088], 'l\'image pendant qu\'on vise, 1,10 au plus');
@@ -83,4 +87,13 @@ test('les relevés de la troisième réunion portent les bornes de 191 (d) que l
   const tot = r => R(r).filter(x => x.tenir !== null && x.tenir.tic < 1000).map(x => x.tenir);
   assert.deepEqual([tot('v2').length, tot('droit').length, tot('droit').filter(x => x.long <= 16).length, ['v2', 'droit'].map(r => R(r).reduce((n, x) => n + x[600].troncs.filter(q => q[0] <= 16).length, 0))], [1, 16, 13, [7, 17]]);
   const S = r => X.filter(x => x.sonde === 'detour' && x.regle === r).flatMap(x => x.coupure); assert.deepEqual(['v2', 'droit'].map(r => [S(r).length, S(r).filter(x => x > 0).length, Math.round(S(r).reduce((n, x) => n + x, 0) / 40)]), [[40, 21, 143], [40, 17, 127]], 'Le détour : les prélèvements qui privent le corps du flocon riche, et les tics sans lui');
+});
+
+test('le cas nommé du rapport (§ 11) : Premier contact, graine 3, tic 1470 — l\'Appel vers (76, 55) passe au-dessus d\'Azur, la Poussée vers la même épingle bute sur elle, et quinze cellules le long du trait la mèneraient seize cases plus près', () => {
+  const c = JSON.parse(readFileSync(new URL('../docs/v2/s1/releves/t2b1c-poussee-cas.json', import.meta.url), 'utf8')), P = creerPartie(lireLieu(c.lieu), { graine: c.graine, journal: c.journal });
+  assert.deepEqual([c.lieu, c.graine, c.tic, c.journal.map(o => [o.tic, o.commande.x, o.commande.y])], ['contact', 3, 1470, [[1, 49, 55], [1, 34, 35], [540, 76, 55]]]);
+  avancerPartie(P, c.tic, { auDela: true }); const m = mondeDe(P), org = m.organismes[1], e = org.etat.intentions.find(x => x.x === c.epingle[0] && x.y === c.epingle[1]), W = m.travail.cheminPoussee;
+  assert.deepEqual([m.tic, org.etat.intentions.length, [...e.passage].filter(v => v >= 0)], [1470, 1, [49, 55, 49, 52, 73, 53, 75, 55, 76, 55]]);
+  assert.deepEqual([jugerChemin(m, org, e, m.corps[org.etat.coeurs[0].cellule], 15, 15, false), W.cause], [0, CAUSES_POUSSEE.rivale]);
+  assert.deepEqual([W.dOuvert - W.ouvert[53 * m.L + 64], W.dOuvert - W.ouvert[55 * m.L + 49]], [79, 0], 'en cinquièmes de case ; et le tronc est la cellule la plus proche par ce passage');
 });
