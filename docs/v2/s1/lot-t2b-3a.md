@@ -113,4 +113,27 @@ Les captures ne sont pas au dépôt.
 - **Au téléphone, « rien n'y arrive » n'est que sur la feuille** : la place manque à côté des trois pastilles.
 - **Un flocon sans direction à lui est « un flocon »** : deux flocons du même côté ne se distinguent pas par un mot. La feuille non plus ne dit pas lequel.
 - **Lichen et Troc** (acte II, hors des lieux livrés) font entrer ou sortir du sucre que le champ 54 ne compte pas : les comptes ne tombent pas juste, et l'écran se tait.
-- **Le numéro du champ change à la réunion** (décision 195 e, § 0.77) : `coups` (T2b-3b) garde le champ 54, `comptes` prendra le 55. La taille de la trame et les quatorze essais qui la portent sont à reprendre là.
+- **Le numéro du champ a changé à la réunion** (décision 195 e, § 0.77) : `coups` (T2b-3b) garde le champ 54, `comptes` est le 55 (§ 8). Partout au-dessus, « champ 54 » et « 79·N + 18 424 octets » disent la branche d'avant la réunion.
+
+## 8. La réunion avec T2b-3b, et la décision 198 (b, d, e)
+
+**La réunion.** T2b-3b (d7ec1b2e) est reçu dans claude/t2b-3 par une fusion, ffb18bdc. `coups` garde le champ 54, 36 octets ; `comptes` est le champ 55, 176 octets, à 79·N + 18 284. La trame fait **79·N + 18 460 octets** : 872 924 à Éveil, 1 045 144 à 114 × 114.
+Les essais de taille ont été refondus une fois, leur forme d'avant citée. `etat-identique.mjs` n'a plus qu'une option, `--hors=coups,comptes`. Les deux relevés sont hors de l'empreinte (`modele.md` § 3.32 et § 3.33).
+Huit parties rejouées contre aa27cf0a, 1 200 tics chacune : aucun écart d'état.
+Les collisions que Git ne voit pas, trouvées : deux essais qui lisaient « le dernier champ », la liste des parties de `trame-format`, une mutation de T2b-3b (A13) et une de S1-1c (C5) sur l'empreinte. Rien dans `hud.js`, `ressenti.js`, `corps.js` et `fins.js` : les deux lots n'y touchent pas les mêmes règles.
+
+| point | avant | maintenant |
+|---|---|---|
+| (b) la ligne d'outil | « écart 0,0 S · arrondi 0,0 S », en bas de la feuille, et avant le premier pouls | rien ; sans ligne à y dire, « Pourquoi » s'ôte. Les deux mots quittent le lexique. Le compte juste reste dans `bilan`, `matiere-acte1` et `gain-194` |
+| (d) l'état du corps sous une cause | toujours dit | dit s'il va dans le sens de la cause |
+| (e) le seuil de 3 S | `BAISSE` dans `gain.js`, `MORSURE_DITE` dans `fins.js` | `SEUIL_DIT`, dans `textes/gain.js`, lu par les deux |
+
+**Le sens d'une cause (d).** Sous une chute : « maigrit » et « puise dans son sucre ». Sous une hausse : « grandit », « épaissit », « garde du sucre ». Quand c'est ton corps qui coûte plus, il a grandi, ou ses veines ont épaissi : « grandit » et « épaissit », jamais « maigrit ».
+« Tient » ne se dit que sans cause. Le panneau ne change pas : il disait déjà l'un ou l'autre.
+
+**La capture n'était pas un cas rare.** Sept plans et lieux, graines 231 à 233, 21 parties : une cause est écrite à 630 pouls ; la feuille disait l'état à contresens à **328** d'entre eux, plus d'un sur deux. **0 maintenant**, 302 états dits, tous justes.
+Sur la tête réunie, les mêmes 21 parties : 185 chutes sur 185 ont leur cause, 294 sur 294 la plus lourde, hausses 32 sur 32. C'est un réglage, pas un jugement.
+
+- Essais : `tests/gain-198.test.mjs`, cinq, vus échouer (f7d3e246). Changés, forme d'avant et décision citées : `gain-194` (la feuille, la suite d'une cause sans conseil), `hud` (B2), `lexique`, `coups-194` et `comptes-194` (les numéros).
+- `juger-194.mjs` compte maintenant `sousCause`, `sousDites` et `contraires`, et juge l'état que dit la feuille, pas seulement celui du panneau.
+- Mutations : quatorze de plus (R), H10 refaite, toutes prises : **290 sur 290**. R12 survivait d'abord, l'essai (e) a été complété. Rejouées pour la réunion : A13, C5, L1 et L2 de `mutations-t2b3b`, G2 de `mutations-s2e`, prises.
