@@ -95,6 +95,7 @@ import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps, reponseCouture } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
 import { apercuAppel, traitDePassage } from './passage-appel.js';
+import { BULLES } from './textes/ordres.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
 import { brancheMorte } from './branche.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
@@ -1130,7 +1131,7 @@ export function creerControle({
     return passage;
   }
   // (205 c) Le trait de l'Appel visé à la cellule `c`, par son passage (passage-appel.js), ou null : refait à un nouveau tic ou à une autre cellule, et la même liste tant qu'il ne change pas
-  let trait = null, tCellule = -1, tTic = -1;
+  let trait = null, loin = false, vMot = null, vRefus = false, tCellule = -1, tTic = -1;   // `loin` : la pose serait refusée, trop loin
   const passageVu = new Int32Array(2 * PS_SOMMETS), passageDit = new Int32Array(2 * PS_SOMMETS);
   function traitVers(c) {
     if (c === null || !droit) return null;
@@ -1139,9 +1140,15 @@ export function creerControle({
     const n = apercuAppel(vue, c.x, c.y, passageVu);
     let change = i !== tCellule;
     for (let k = 0; k < passageVu.length; k++) if (passageVu[k] !== passageDit[k]) { change = true; passageDit[k] = passageVu[k]; }
-    if (change) { const l = traitDePassage(passageVu, n); trait = l.length > 0 ? l : null; }
+    if (change) { const l = traitDePassage(passageVu, n); trait = l.length > 0 ? l : null; loin = n === 0; }
     tCellule = i; tTic = vue.tic;
     return trait;
+  }
+  // ce trait dans la visée `v`, ou « Trop loin » à la place de sa promesse
+  function direTrait(v) {
+    const t = traitVers(v.appel), refus = vRefus || (droit && loin);
+    if (t === v.trait && refus === v.refus) return;
+    v.trait = t; v.refus = refus; v.mot = droit && loin ? BULLES.tropLoin : vMot; version++;
   }
   // la cellule où l'Appel de la réponse `r` se poserait au point (sx, sy), ou null : au glisser, celle du relâcher (`relacher`) ; à la croix, pas sur un flocon déjà appelé (sa feuille s'ouvre)
   function appelVise(nom, r, sx, sy) {
@@ -1149,7 +1156,7 @@ export function creerControle({
     if (nom === 'appel' && parCroix) return r.appel === 'gisement' && (epingleDuFlocon(vue, r.x, r.y) >= 0 || appelEnRoute(r.x, r.y) !== null) ? null : { x: r.x, y: r.y };
     if (nom !== 'appel') return { x: r.x, y: r.y };
     const d = doute(pointVise(camera, sx, sy));
-    return d !== null ? appelProche(sx, sy, d) : versPart({ x: r.x, y: r.y, typeAppel: r.appel });
+    return d !== null ? appelProche(sx, sy, d) : { x: r.x, y: r.y };
   }
   function ordreVise() {
     if (vue === null || pioche !== null || fantome !== null || question !== null || loupe !== null || lame) return null;
@@ -1169,7 +1176,7 @@ export function creerControle({
     const x = parCroix ? croix.x : pointe.x, y = parCroix ? croix.y : pointe.y, tic = Math.floor(vue.tic / 10), g = parCroix ? 'croix' : genre, premiere = premiereAnnoncee();
     if (nom === vOrdre && x === vx && y === vy && camera.cx === vcx && camera.cy === vcy && camera.echelle === vEchelle && jalons === vJalons && tic === vTic && g === vGenre && versCorps === vCorps
       && premiere === vPremiere && attendus === vAttendus && appelsDus === vNotes && tenirsDus === vTenirs && dabordDu === vDabord) {
-      if (visee !== null && visee.appel !== null) { const t = traitVers(visee.appel); if (t !== visee.trait) { visee.trait = t; version++; } }   // le corps pousse : le passage se relit à chaque tic
+      if (visee !== null && visee.appel !== null && tTic !== vue.tic) direTrait(visee);   // le corps pousse : le passage se relit à chaque tic
       return;
     }
     vCorps = versCorps; vPremiere = premiere; vAttendus = attendus; vNotes = appelsDus; vTenirs = tenirsDus; vDabord = dabordDu;
@@ -1178,11 +1185,13 @@ export function creerControle({
       if (versCorps !== null) return versCorps.r;
       if (nom !== 'appel' || parCroix) return viserOrdre(nom, sx, sy, apercuMemo);
       const w = pointVise(camera, sx, sy);   // un glisser pose un Appel, sur une épingle aussi : ce qu'il y a sous lui ne compte pas
-      return caseDe(nom).viser({ vue, w, echelle: camera.echelle, aimant: aimant(), jeu: 0, candidats: SANS_JALON, jalons });
+      const v = caseDe(nom).viser({ vue, w, echelle: camera.echelle, aimant: aimant(), jeu: 0, candidats: SANS_JALON, jalons }), q = v.mot === null && v.refus === null ? passageVersPart(vue, v.y * vue.W + v.x) : null;
+      return q === null ? v : { ...v, x: q.x, y: q.y, mot: BULLES.explorer, appel: 'etendue' };   // (205 c, 157 m) sur la part d'un second cœur, il ira où il la recoud (versPart)
     };
     const r = parCroix ? aLaCroix(lire) : lire(x, y);
     const cible = r.mot === null || !droit ? null : appelVise(nom, r, x, y);
-    const neuve = r.mot === null ? null : { nom, mot: r.mot, x: r.x, y: r.y, refus: r.refus !== null, disque: r.disque, chemin: r.chemin, envoi: r.envoi, depart: versCorps === null ? null : versCorps.depart, appel: cible, trait: traitVers(cible) };
+    const neuve = r.mot === null ? null : { nom, mot: r.mot, x: r.x, y: r.y, refus: r.refus !== null, disque: r.disque, chemin: r.chemin, envoi: r.envoi, depart: versCorps === null ? null : versCorps.depart, appel: cible, trait: null };
+    if (neuve !== null && cible !== null) { vMot = r.mot; vRefus = neuve.refus; direTrait(neuve); }
     if (neuve !== null || visee !== null) { visee = neuve; version++; }
   }
 

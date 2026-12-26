@@ -51,6 +51,11 @@ export function traitDePassage(S, n) {
   return m === null ? [S[0], S[1], S[n - 2], S[n - 1]] : [S[0], S[1], ...m, S[n - 2], S[n - 1]];
 }
 
+/**
+ * La règle refuse un Appel à 60 cases ou plus, comptées avec le grain du sol (src/logique/intention.js, aPortee), que la trame ne porte pas. En cases nominales, sur 14 400 points : aucun
+ * accepté au-delà de 65,4, aucun refusé en deçà de 61,6. À HORS_PORTEE, le refus est sûr ; entre les deux, l'aperçu montre le passage et la règle tranche.
+ */
+const HORS_PORTEE = 66;
 // L'ordre des huit pas compte : à égalité, la règle prend le premier (src/logique/monde.js, voisin)
 const PAS = 5, DIAGONALE = 7, LOIN = 0x3fffffff, VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 // Les tampons, repris d'un aperçu à l'autre : viser n'alloue rien. Une cellule entre trois fois au plus dans les seaux (route.js)
@@ -58,15 +63,16 @@ let tampons = null;
 const tamponsDe = N => (tampons !== null && tampons.dist.length === N ? tampons : (tampons = { dist: new Int32Array(N), ferme: new Uint8Array(N), seaux: new Int32Array(8), cellule: new Int32Array(3 * N + 1), suite: new Int32Array(3 * N + 1), chemin: new Int32Array(N) }));
 // ce qui ferme le passage : les murs, et, avec `corps`, les cellules d'une autre que la trame montre
 function fermer(vue, F, corps) {
-  const { W, H, N, proprio } = vue, autre = corps ? JOUEUR : PROPRIO_MUR - 1;
+  const { W, H, N, proprio } = vue, autre = corps === 1 ? JOUEUR : PROPRIO_MUR - 1;
   for (let i = 0; i < N; i++) F[i] = proprio[i] > autre ? 1 : 0;
   for (let x = 0; x < W; x++) F[x] = F[N - W + x] = 1;
   for (let y = 0; y < H; y++) F[y * W] = F[y * W + W - 1] = 1;   // (la maille est bordée de murs)
 }
 // De la cible c, de proche en proche (Dial), jusqu'à la première distance où une cellule du corps peut servir : la plus proche à vol d'oiseau, puis d'indice le plus petit ; −1 : aucune.
-// S'arrêter là ne change rien : toute cellule du chemin est plus près de la cible
-function chercherDepart(vue, t, c) {
+// S'arrêter là ne change rien : toute cellule du chemin est plus près de la cible. `corps` : voir fermer ; `toutes` : une cellule d'où ne part aucun Appel compte aussi
+function chercherDepart(vue, t, c, corps, toutes) {
   const { W, proprio, porteeLame } = vue, { dist, ferme, seaux, cellule, suite } = t, cx = c % W, cy = (c - cx) / W;
+  fermer(vue, ferme, corps); ferme[c] = 0;
   dist.fill(LOIN); seaux.fill(-1);
   dist[c] = 0; cellule[0] = c; suite[0] = -1; seaux[0] = 0;
   let s = -1, vol = 0;
@@ -75,7 +81,7 @@ function chercherDepart(vue, t, c) {
     while (e >= 0) {
       const i = cellule[e]; e = suite[e]; attente--;
       if (dist[i] !== d) continue;   // entrée périmée : la cellule a été atteinte par plus court
-      if (proprio[i] === JOUEUR && (porteeLame[i] & PL_SANS_APPEL) === 0) {
+      if (proprio[i] === JOUEUR && (toutes === 1 || (porteeLame[i] & PL_SANS_APPEL) === 0)) {
         const x = i % W, dx = x - cx, dy = (i - x) / W - cy, q = dx * dx + dy * dy;
         if (s < 0 || q < vol || (q === vol && i < s)) { s = i; vol = q; }
       }
@@ -104,15 +110,22 @@ function droite(F, W, a, b) {
 }
 /**
  * (Décision 205 c) Le passage que tracerait un Appel posé maintenant à la cellule (x, y), de la règle de la logique (src/logique/passage.js, tracerPassage), refaite sur la trame seule : ses
- * sommets à plat dans `S` (2 × PS_SOMMETS entiers, −1 au-delà). Rend le nombre de ses coordonnées, 0 sans chemin. N'alloue rien.
+ * sommets à plat dans `S` (2 × PS_SOMMETS entiers, −1 au-delà). Rend le nombre de ses coordonnées ; 0, la pose serait refusée, trop loin ou sans chemin. N'alloue rien.
  */
 export function apercuAppel(vue, x, y, S) {
   const { W, H, N, proprio } = vue, c = y * W + x, t = tamponsDe(N), F = t.ferme, C = t.chemin, de = t.dist;
-  let s = -1, n = 0, m = 0;
+  let s, n = 0, m = 0;
   S.fill(-1);
   if (!(x > 0 && y > 0 && x < W - 1 && y < H - 1) || proprio[c] === PROPRIO_MUR) return 0;
-  for (let corps = 1; corps >= 0 && s < 0; corps--) { fermer(vue, F, corps === 1); F[c] = 0; s = chercherDepart(vue, t, c); }
+  let corps = 1;
+  s = chercherDepart(vue, t, c, 1, 0);
+  if (s < 0) { corps = 0; s = chercherDepart(vue, t, c, 0, 0); }
   if (s < 0) return 0;
+  if (de[s] >= HORS_PORTEE * PAS) {
+    // la portée ne se juge que par les murs : le détour autour d'une autre n'y compte pas
+    if (de[chercherDepart(vue, t, c, 0, 1)] >= HORS_PORTEE * PAS) return 0;
+    s = chercherDepart(vue, t, c, corps, 0);
+  }
   C[n++] = s;
   for (let i = s; de[i] > 0; C[n++] = i) {
     let v = 0;
