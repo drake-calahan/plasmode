@@ -70,6 +70,7 @@ const MUTATIONS = [
   ['R3', 'montrée, elle change sous les yeux', PR, 'if (tient[k] === 0) lieux[k].texte =', 'lieux[k].texte =', reunion],
   ['R4', 'deux mots de la mêlée se posent l\'un sur l\'autre', RE, ' POSEES.ajouter(o.x, o.y, o.l, h);', '', mots],
   ['R5', 'l\'automate ne lit pas la loupe de la rivale', AU, 'fermer(); toucher(b); dansLaLoupe(d.x, d.y);', 'fermer(); toucher(b);', rejeu],
+  ['R6', 'une fiche ouverte, les mots évitent la place d\'en bas de la ligne du carnet', PA, '? placeCarnet(d, etat, placeLigneMontee) : null', '? d.places.carnet : null', reunion],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

@@ -52,7 +52,7 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { casesBarre, ordreEnCours } from '../interface/ordres.js';
-import { creerHud, modeleHud, creerEmergences, placeLigneLibre, placesOuvertes } from '../interface/hud.js';
+import { creerHud, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesOuvertes } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, rectanglesToile } from '../interface/lentilles.js';
 import { creerRaccourcis } from '../interface/raccourcis.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
@@ -637,7 +637,7 @@ async function demarrer() {
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles, des croix et de la bulle ; sous une feuille ou une question, sa place
     entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, mImage !== null && bulleVue !== null ? mImage.bulle : null, ligne, placeLigneVue) : null;
-    entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? d.places.carnet : null);   // l'étiquette de l'objectif la cède aussi
+    entreeLentilles.carnet = entreeHud.placeLigne ?? (ligne && d.places.carnet ? placeCarnet(d, etat, placeLigneMontee) : null);   // l'étiquette de l'objectif la cède aussi ; montée au-dessus d'une fiche (réunion de T2a)
     if (vise && d.places.aide) entreeLentilles.carnet = d.places.aide;
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
@@ -683,7 +683,7 @@ async function demarrer() {
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
   const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, placeLigne: null, suiviAzur };
-  const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null };
+  const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, placeLigneMontee = { x: 0, y: 0, l: 0, h: 0 };
 
   // la boucle
   peau.tic(adaptateur.remplir(vue), true); net = false;
