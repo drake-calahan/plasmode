@@ -369,3 +369,51 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
   // rouverte après avoir défilé, elle repart du haut
   carte.scrollTop = 400; fermer[0].declencher('click'); assert.equal(ouvrir('dedale').scrollTop, 0);
 });
+
+// ---------------------------------------------------------------- (h) quatre lignes
+
+test('190 (h) : toucher son cœur là où il est fixe répond « Ton cœur est fixe dans ce lieu. », par sa feuille, par la loupe et par l\'appui long', async () => {
+  const { banc, resume, TOUT } = await import('./aides/ordres-s2c1.mjs'), FIXE = 'Ton cœur est fixe dans ce lieu.', FERME = TOUT.filter(n => n !== 'deplacerCoeur'), COEUR = [52.1, 52.1];
+  const ligne = b => { const l = b.ligne(); return l === null ? null : net(l); }, toucher = o => { const b = banc(o); b.clic(COEUR); return b; };
+  const d = toucher({ notions: FERME, coeurFixe: true }); assert.equal(ligne(d), FIXE); assert.notEqual(resume(d), 'repos', 'la feuille ou la loupe s\'ouvre comme avant'); conforme(FIXE);
+  // dans la loupe, le cœur choisi ; et l'appui long, qui l'ouvre aussi
+  const g = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); g.clic(COEUR); assert.equal(resume(g), 'loupe'); assert.equal(ligne(g), FIXE); g.clic(COEUR); assert.equal(resume(g), 'feuille coeur'); assert.equal(ligne(g), FIXE);
+  const l = banc({ notions: FERME, coeurFixe: true, genre: 'doigt' }); l.p('bas', l.ecran(COEUR)); for (let k = 0; k < 8; k++) l.attendre(100); assert.notEqual(resume(l), 'repos'); assert.equal(ligne(l), FIXE); l.p('haut', l.ecran(COEUR));
+  // à côté du cœur, là où il se déplace (La lampe, même fixe), et là où il marche de lui-même (Premier contact) : pas un mot de plus
+  const autre = banc({ notions: FERME, coeurFixe: true }); autre.clic([62, 52]); assert.notEqual(ligne(autre), FIXE);
+  assert.equal(ligne(toucher({ notions: TOUT, coeurFixe: true })), null); assert.equal(ligne(toucher({ notions: FERME, coeurFixe: false })), null);
+  // la page donne la donnée du lieu au contrôle comme à la barre
+  const { readFileSync } = await import('node:fs'); assert.equal((readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8').match(/coeurFixe: lieu\.coeurFixe === 1/g) ?? []).length, 2);
+  assert.deepEqual(['eveil', 'detour', 'contact', 'lampe'].map(n => { const u = lireLieu(n); return u.coeurFixe === 1 && !u.notions.includes('deplacerCoeur'); }), [true, true, false, false]);
+});
+
+test('190 (h) : l\'aperçu d\'une coupe qui tue dit que rien ne pousse sur la plaie 0:36, tes bras non plus ; le temps est celui de la règle', async () => {
+  const { texteFantome } = await import('../src/interface/hud.js'), { COUPE } = await import('../src/logique/coupe.js'), { duree } = await import('../src/interface/textes/eveil.js');
+  const PLAIE = `Rien ne pousse sur la plaie ${duree(COUPE.dureeCicatrice)}, tes bras non plus`; assert.match(PLAIE, /0:36/);
+  const dit = (c, morts, pret = 2) => { const v = lire(300, { etrangers: BARRE }); v.pause[1] = pret; v.additionFantome.fill(0); v.additionFantome[F.AF_MEURENT] = morts.length; for (const [x, y] of morts) v.fantome[y * W + x] = 1; return net(texteFantome(v, c)); };
+  const couper = { type: 'couper', x0: 67, y0: 47, x1: 67, y1: 57 };
+  // chez une rivale comme chez soi, à la dernière ligne
+  assert.equal(dit({ ...couper, cible: AZUR }, [[67, 50], [67, 51]]).split('\n').at(-1), PLAIE); assert.equal(dit(couper, [[60, 52]]).split('\n').at(-1), PLAIE); conforme(PLAIE);
+  // une entaille ne tue rien et n'ouvre pas de plaie ; une Morsure et une Poussée non plus ; tant que l'aperçu se calcule, rien n'est promis
+  for (const t of [dit(couper, []), dit({ type: 'mordre', cible: AZUR, x: 67, y: 50 }, [[67, 50]]), dit({ type: 'pousser', epingle: 3 }, [[60, 52]]), dit(couper, [[60, 52]], 1)]) assert.doesNotMatch(t, /plaie/);
+});
+
+test('190 (h) : l\'aperçu d\'[Épargner] dit l\'Humeur que son bouton annonce, « de − 10 à + 3 », et non l\'écart d\'un pouls', async () => {
+  const { texteFantome } = await import('../src/interface/hud.js'), { feuilleTraiterCartes } = await import('../src/interface/textes/acte1.js');
+  const dit = (humeur, ecart, c = { type: 'traiter', acte: 'epargner', cible: AZUR }) => {
+    const v = F.creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: BARRE, tic: 300, j2: { ...codeAzur(CORPS.length, BARRE.length, { merci: true }), souches: [[1, 1, 60, 0, 0, 0, 1, CORPS.length, 0, 0], [2, 2, 54, 0, 0, humeur, 9, BARRE.length, 5000, 2000]] } }));
+    v.pause[1] = 2; v.additionFantome.fill(0); v.additionFantome[F.AF_HUMEUR] = ecart; return net(texteFantome(v, c));
+  };
+  // le joueur neuf, tic 3892 : « de − 10 à + 3 » au bouton, « Humeur + 12 » à l'aperçu, + 3 dans la partie (+ 2 à la fin : elle chevauche ton corps)
+  for (const [h, ecart, texte] of [[-10, 12, 'de − 10 à + 3'], [-1, 4, 'de − 1 à + 3'], [2, 3, 'de + 2 à + 5'], [3, 0, 'de + 3 à + 6']]) {
+    assert.match(dit(h, ecart), new RegExp(`Humeur ${texte.replaceAll('+', '\\+')}(?= ·|$)`)); assert.ok(net(feuilleTraiterCartes({ souche: AZUR, humeur: h }).effets.epargner).includes(`passe ${texte}`));
+  }
+  assert.match(dit(-1, -3, { type: 'couper', x0: 67, y0: 47, x1: 67, y1: 57, cible: AZUR }), /Humeur − 3/, 'les autres actes disent leur écart'); conforme(dit(-10, 12));
+});
+
+test('190 (h) : la puce « Empreinte », que rien n\'ouvre, ne s\'affiche plus ; un robot qui lit l\'écran ne la voit pas non plus', async () => {
+  const { creerEmergences } = await import('../src/interface/hud.js'), { observer } = await import('../src/interface/observer.js');
+  const v = F.creerLecteur().lire(trameEveil({ corps: [...CORPS, ...segment(68, 44, 72, 44), ...segment(56, 60, 60, 60)], tic: 300, structures: [{ numero: 9, t: 'empreinte', cellules: segment(68, 44, 72, 44) }, { numero: 4, t: 'pont', cellules: segment(56, 60, 60, 60) }] }));
+  const E = creerEmergences({ j2: true }); E.trame(v, 30); assert.deepEqual(E.actives(v, 30, null).map(p => p.nom), ['Pont']); assert.deepEqual(E.planche().map(p => p.nom), ['Pont']);
+  assert.deepEqual(observer(v, { j2: true }).structures.map(s => s.nom), ['Pont']);
+});

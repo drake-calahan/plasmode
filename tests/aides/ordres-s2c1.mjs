@@ -31,11 +31,11 @@ export const SECONDE = [30, 84];
  * (refondu à la fusion de la décision 163 dans la barre de 161 : « d'abord » sur un Appel seul se refuse, 163 e, et les essais de la case
  * [D'abord] y donnent un ordre servi. Forme d'avant : la seule épingle 3)
  */
-export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 823, hauteur = 707 } = {}) {
+export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 823, hauteur = 707, coeurFixe = false } = {}) {
   const camera = creerCamera({ largeur: 104, hauteur: 104, j2: notions !== null });
   redimensionner(camera, largeur, hauteur); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
   const soumis = [], lances = [], annules = [];
-  const ctl = creerControle({ camera, notions, priorite: true, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c), annulerFantome: () => annules.push(1) });
+  const ctl = creerControle({ camera, notions, priorite: true, coeurFixe, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c), annulerFantome: () => annules.push(1) });
   const lecteur = creerLecteur();
   let t = 1000, tic = 300, maj = false, forme = genre;
   const b = {
