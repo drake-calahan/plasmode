@@ -64,6 +64,18 @@ test('203-4 : une Morsure qui a pris le dit, là où était son épingle, quand 
   assert.deepEqual(mots(suite([...prise.slice(0, 2), { tic: 359, corps: [...CONTRE, [68, 52]], elle: SANS }])), [[68, 52, 'Ta Morsure a pris : ton Appel est rendu']]);
 });
 
+test('203-4 : deux Morsures sur la même cible, ou à trois cellules au plus, finissent ensemble : une seule étiquette, avec leur nombre ; plus loin, chacune la sienne', () => {
+  // (six fins sur vingt et une, au banc : la même phrase deux ou trois fois au même endroit)
+  const fin = (epingles, contre = CONTRE) => { const elle = SON_CORPS.filter(([x, y]) => !epingles.some(e => e.x === x && e.y === y)); return mots(suite([{ tic: 340, corps: contre, epingles }, { tic: 341, corps: contre, elle, epingles }, { tic: 359, corps: contre, elle }])); };
+  const E = (numero, x) => ({ ...EPINGLE, numero, x });
+  assert.deepEqual(fin([E(3, 68), E(4, 68)]), [[68, 52, 'Tes 2 Morsures ont pris : 2 Appels rendus']]);
+  assert.deepEqual(fin([E(3, 68), E(4, 68), E(5, 66)]), [[68, 52, 'Tes 3 Morsures ont pris : 3 Appels rendus']]);
+  const LOIN = [...CONTRE, [72, 51]], une = x => [x, 52, 'Ta Morsure a pris : ton Appel est rendu']; assert.deepEqual(fin([E(3, 68), E(4, 72)], LOIN), [une(68), une(72)]);
+  assert.deepEqual(fin([E(3, 68), E(4, 68)], MOI), [[68, 52, 'Plus de cible ici : 2 Appels rendus']]);
+  // une a pris, l'autre non : deux choses différentes, deux phrases
+  assert.deepEqual(fin([E(3, 68), E(4, 71)]), [une(68), [71, 52, 'Plus de cible ici : ton Appel est rendu']]);
+});
+
 test('203-4 : sa cible a disparu autrement : l\'écran ne dit pas que la Morsure a pris ; usée, levée, ou cible cachée : rien de plus', () => {
   const PARTIE = [[68, 52, 'Plus de cible ici : ton Appel est rendu']];
   // aucune des tiennes contre elle ; ou hors d'un pas de contact
@@ -95,5 +107,5 @@ test('203-4 : le sucre du cœur d\'Azur remonte : six secondes, la condition dit
 });
 
 test('203-4 : les mots sont ceux de l\'écran', () => {
-  for (const t of [T.annonceTombee(G.coupeEtrangere, 2, 'paree'), T.annonceTombee(G.coupeEtrangere, 2, 'loin'), ...[G.coupeEtrangere, G.morsure, G.poussee].map(g => T.annonceTombee(g, 2, '')), T.MORSURE_PRISE, T.MORSURE_SANS_CIBLE, T1.SUCRE_DE_PLUS(672), T1.FLOCON_RETROUVE(316)]) { conforme(net(t)); assert.ok(net(t).length <= 42, `${t.length} : ${t}`); }
+  for (const t of [T.annonceTombee(G.coupeEtrangere, 2, 'paree'), T.annonceTombee(G.coupeEtrangere, 2, 'loin'), ...[G.coupeEtrangere, G.morsure, G.poussee].map(g => T.annonceTombee(g, 2, '')), T.morsurePrise(1), T.morsurePrise(3), T.morsureSansCible(1), T.morsureSansCible(3), T1.SUCRE_DE_PLUS(672), T1.FLOCON_RETROUVE(316)]) { conforme(net(t)); assert.ok(net(t).length <= 42, `${t.length} : ${t}`); }
 });
