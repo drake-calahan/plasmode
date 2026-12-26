@@ -114,6 +114,7 @@ test('211-6 : la première trame d\'une partie, une partie reprise ou un retour 
   assert.deepEqual(jouer([[300, CORPS], [120, casse]]).dit, RIEN, 'un retour en arrière');
   assert.equal(jouer([[300, CORPS], [120, casse], [121, CORPS], [122, casse]]).dit[0].length, 1, 'et la suite se lit de nouveau');
   assert.deepEqual(jouer([[300, CORPS], [300, casse]]).dit, RIEN, 'la même trame relue');
+  const q = creerBoucles(); q.suivre(lire(300, CORPS)); assert.equal(q.suivre(lire(300, casse)), null, 'lue seule aussi'); assert.equal(q.suivre(lire(301, casse)), null);
 });
 
 test('211-6 : un organe qui se détache se dit, même dans un morceau de moins de cinq cellules ; un germe, non', () => {

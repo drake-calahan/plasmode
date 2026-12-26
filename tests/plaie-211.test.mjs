@@ -67,9 +67,9 @@ test('211-5 : PL_SOL_EN_PLAIE est sur chaque cellule où une plaie refuse la nai
     for (let i = 0; i < m.N; i++) { const bit = (v.porteeLame[i] & F.PL_SOL_EN_PLAIE) !== 0, vrai = enPlaie(m, i); if (bit !== vrai) faux.push([m.tic, i % m.L, (i / m.L) | 0, bit, vrai]); if (bit) posees++; else if (m.cicatrice[i] !== 0) fermees++; }
   } });
   assert.deepEqual(faux.slice(0, 5), []); assert.ok(posees > 500 && fermees > 0, `${posees} posées, ${fermees} plaies finies et pas encore effacées`);
-  // un bit à lui, et l'écran seul le lit, pour dire ce qui arrête un Appel : aucune conduite
+  // un bit à lui, et l'écran seul le lit, pour dire ce qui arrête un Appel et ce qu'un Appel ne recoudrait pas : aucune conduite
   assert.equal(F.PL_SOL_EN_PLAIE & (F.PL_TRAIT | F.PL_BOUT | F.PL_BRAS | F.PL_PLAIE | F.PL_SANS_APPEL), 0); assert.ok(F.PL_SOL_EN_PLAIE > 0 && F.PL_SOL_EN_PLAIE < 256);
   const L = []; const parcourir = d => { for (const e of readdirSync(new URL(d, racine), { withFileTypes: true })) if (e.isDirectory()) parcourir(`${d}${e.name}/`); else if (/\.m?js$/.test(e.name) && readFileSync(new URL(d + e.name, racine), 'utf8').includes('PL_SOL_EN_PLAIE')) L.push(d + e.name); };
   for (const d of ['src/', 'tools/automates/']) parcourir(d);
-  assert.deepEqual(L.sort(), ['src/interface/arret.js', 'src/logique/coupe.js', 'src/logique/trame-format.js']);
+  assert.deepEqual(L.sort(), ['src/interface/arret.js', 'src/interface/ressenti.js', 'src/logique/coupe.js', 'src/logique/trame-format.js']);   // (ressenti.js, 211-6 : une boucle coupée là ne se recoud pas encore)
 });

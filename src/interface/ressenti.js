@@ -11,7 +11,7 @@ import {
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE,
-  BI_SURPLUS, JE_LIBRES, PL_BRAS,
+  BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
@@ -121,7 +121,7 @@ export function creerRessenti() {
     modele.ruptures.push({ x, y: (o.c - x) / W, texte: BOUCLE_PERDUE, t0: t, soi: true, a: o.a, b: o.b });
     if (t - (silences.get('boucle') ?? -Infinity) < SILENCE_RUPTURE) return;
     const q = tues.find(r => r.t === t && boucles.la(r.c)), souche = q?.cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, q.c) : 0;
-    silences.set('boucle', t); annonces.push({ cle: 'rupture.boucle', texte: ligneBoucle(q?.cause ?? 0, souche, souche > 0 && resteAutour(vue, q.c)) });
+    silences.set('boucle', t); annonces.push({ cle: 'rupture.boucle', texte: ligneBoucle(q?.cause ?? 0, souche, souche > 0 && resteAutour(vue, q.c), (vue.porteeLame[o.c] & PL_SOL_EN_PLAIE) !== 0) });
   }
   // les croix des boucles refaites partent, une fois par seconde
   function bouclesRefaites(vue) {

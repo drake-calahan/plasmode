@@ -55,7 +55,6 @@ export function creerBoucles(seuil = DETOUR_BOUCLE) {
   return {
     suivre(vue) {
       const P = vue.proprio, suite = !preparer(vue.N) && vue.tic > dernier; let n = 0, tenu = null;
-      if (vue.tic === dernier) return null;
       dernier = vue.tic; B.detour = 0; breche.fill(0);
       if (suite) for (let i = 0; i < N; i++) if (avant[i] === JOUEUR && P[i] !== JOUEUR && breche[i] === 0) { tenu ??= corpsMarque(vue); lire(vue, i, ++n, tenu); }
       avant.set(P);
