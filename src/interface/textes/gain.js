@@ -58,7 +58,7 @@ const LIGNES = [
  * La rangée sous le gain : ce qui pèse le plus dans sa chute, et sa part à lui, en S (« Flocon de départ vide : − 9 S ») ; ou, `c.hausse`, le flocon où un Appel du joueur l'a mené
  * (« Flocon riche te nourrit : + 8 S »).
  */
-export const ligneCause = c => I(c.hausse ? `${majuscule(nomFlocon(c.nom))} te nourrit : + ${c.part} S` : `${LIGNES[c.famille](c)} : ${N} ${c.part} S`);
+export const ligneCause = c => I(c.hausse ? `${majuscule(nomFlocon(c.nom))} te nourrit : +\u00a0${c.part}\u00a0S` : `${LIGNES[c.famille](c)} : ${N}\u00a0${c.part}\u00a0S`);   // (insécables : au téléphone, « − » finissait une ligne et « 72 S » commençait l'autre)
 
 const RECOUDRE = 'Pose un Appel dessus : ton corps le recoud.';
 const FEUILLE_FLOCON = [
