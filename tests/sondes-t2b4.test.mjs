@@ -48,5 +48,5 @@ test('204 (d), relu dans les relevés : les nombres du rapport, avant et mainten
   assert.deepEqual(de(C.avant, t => [t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[62.8, 33.6, 7, 42], [62.8, 33.1, 0, 56.3], [79, 60.6, 0, 80.6]]);
   assert.deepEqual(de(C.maintenant, t => [t.parties, t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[160, 100, 100, 0, 99.6], [160, 100, 100, 0, 99.7], [160, 100, 100, 0, 99.8]]);
   const S = lire('signes'); assert.deepEqual(Object.values(S.tailles).map(t => [t.sauts.mediane, t.pres]), [[2, 0], [2, 0], [2, 0]]); assert.deepEqual([S.bras.part, S.bras.cas, S.cas.length], [0.6, 63, 63]); assert.deepEqual(S.passages, { tous: 76, dits: 76 });
-  const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 246 && M.every(m => m.prise && !m.invalide));
+  const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 249 && M.every(m => m.prise && !m.invalide));
 });

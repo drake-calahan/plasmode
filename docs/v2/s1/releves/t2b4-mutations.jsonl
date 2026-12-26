@@ -244,3 +244,6 @@
 {"id": "W42", "nom": "le sol nu se lit derrière le mot d'un signe", "fichier": "src/interface/hud.js", "essais": ["tests/front-206.test.mjs"], "tests": 4, "echecs": 1, "prise": true, "invalide": false}
 {"id": "W43", "nom": "ton corps ne se lit plus sous un signe", "fichier": "src/interface/hud.js", "essais": ["tests/front-206.test.mjs"], "tests": 4, "echecs": 1, "prise": true, "invalide": false}
 {"id": "W44", "nom": "la carte gardée traîne encore le sol nu", "fichier": "src/interface/hud.js", "essais": ["tests/front-206.test.mjs"], "tests": 4, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W45", "nom": "une souris qui dort garde la lecture", "fichier": "src/interface/controle.js", "essais": ["tests/signes-clavier-204.test.mjs"], "tests": 5, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W46", "nom": "la croix prend la lecture à un doigt posé", "fichier": "src/interface/controle.js", "essais": ["tests/signes-clavier-204.test.mjs"], "tests": 5, "echecs": 1, "prise": true, "invalide": false}
+{"id": "W47", "nom": "Tab mène la croix, et la souris garde la lecture", "fichier": "src/interface/controle.js", "essais": ["tests/signes-clavier-204.test.mjs"], "tests": 5, "echecs": 1, "prise": true, "invalide": false}

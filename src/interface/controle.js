@@ -380,7 +380,7 @@ export function creerControle({
     epingleChoisie = n; survole = null;
     const b = rangEpinglePosee(n) * EP_LARGEUR;
     viser(camera, { cx: vue.epingles[b + EP_X] + 0.5, cy: vue.epingles[b + EP_Y] + 0.5 });
-    if (croix !== null) { croix = { x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }; parCroix = true; }   // (161 e) Tab y mène la croix
+    if (croix !== null) { croix = { x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }; croixLit(); }   // (161 e) Tab y mène la croix
   }
   // (décision 155 d) le refus que la commande aurait, dit tout de suite, sans rien soumettre ni lancer
   function refuserIci(commande, raison, detail = 0) { refus = { commande, raison, detail, tic: vue.tic }; message = null; causeDite = false; version++; return false; }
@@ -1074,8 +1074,10 @@ export function creerControle({
     croix = { x: Math.min(vue.W - 1, Math.max(0, croix.x + dx * pas)), y: Math.min(vue.H - 1, Math.max(0, croix.y + dy * pas)) };
     message = null; montrerCroix();
   }
+  // (T2b-4, 204-4) la croix a bougé la dernière : une souris qui dort sur la carte ne lit plus à sa place
+  function croixLit() { parCroix = true; if (lecture !== null && !lecture.doigt) lecture = null; }
   function montrerCroix() {
-    parCroix = true; version++;
+    croixLit(); version++;
     // vue de là où la caméra va, pas d'où elle est : une suite de flèches ne la fait pas osciller
     const c = camera.cible ?? camera, p = versEcran(camera, croix.x + 0.5, croix.y + 0.5), k = c.echelle / camera.echelle, o = versEcran(camera, camera.cx, camera.cy);
     const sx = o.x + (p.x - o.x) * k + (camera.cx - c.cx) * c.echelle, sy = o.y + (p.y - o.y) * k + (camera.cy - c.cy) * c.echelle, M = camera.marges;

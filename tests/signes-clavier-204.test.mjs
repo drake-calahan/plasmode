@@ -33,6 +33,9 @@ test('204-4, vu sur la vraie page : une souris qui dort sur la carte ne garde pa
   const b = banc(), lit = () => b.etat().lecture; b.survol(NU); b.attendre(600); assert.equal(lit()?.doigt, false, 'la souris posée lit');
   b.touche('KeyC'); assert.ok(b.etat().croix !== null); assert.equal(lit(), null, 'C : la croix lit'); b.attendre(1000); assert.equal(lit(), null, 'la souris dort toujours');
   b.survol(EPINGLE); b.attendre(600); assert.equal(lit()?.doigt, false, 'elle bouge : elle lit'); b.touche('ArrowRight'); assert.equal(lit(), null, 'une flèche : la croix lit'); b.attendre(1000); assert.equal(lit(), null);
+  b.survol(NU); b.attendre(600); assert.equal(lit()?.doigt, false); b.touche('Tab'); assert.deepEqual([b.etat().croix.x, b.etat().croix.y], [EPINGLE.x ?? EPINGLE[0], EPINGLE.y ?? EPINGLE[1]]); assert.equal(lit(), null, 'Tab : la croix lit l\'épingle');
+  // un doigt qui lit, lui, garde sa lecture
+  const d = banc({ genre: 'doigt' }); d.p('bas', d.ecran(NU)); d.attendre(500); assert.equal(d.etat().lecture?.doigt, true); d.touche('KeyC'); assert.equal(d.etat().lecture?.doigt, true);
 });
 
 // ---------------------------------------------------------------- ce qui se voit

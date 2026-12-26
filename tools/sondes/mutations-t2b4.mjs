@@ -268,6 +268,10 @@ const MUTATIONS = [
   ['W42', 'le sol nu se lit derrière le mot d\'un signe', HU, 'vue.proprio[i] === 0 && l.flocon === null && l.tache === null', 'false', ['tests/front-206.test.mjs']],
   ['W43', 'ton corps ne se lit plus sous un signe', HU, 'vue.proprio[i] === 0 && l.flocon === null && l.tache === null', 'l.flocon === null && l.tache === null', ['tests/front-206.test.mjs']],
   ['W44', 'la carte gardée traîne encore le sol nu', HU, 'if (dite !== null && solNu(vue, i, l)) { /* son mot seul */ }', 'if (false) { /* son mot seul */ }', ['tests/front-206.test.mjs']],
+  // 204-4, vu sur la vraie page : la croix prend la lecture à une souris qui dort
+  ['W45', 'une souris qui dort garde la lecture', CT, 'function croixLit() { parCroix = true; if (lecture !== null && !lecture.doigt) lecture = null; }', 'function croixLit() { parCroix = true; }', ['tests/signes-clavier-204.test.mjs']],
+  ['W46', 'la croix prend la lecture à un doigt posé', CT, 'if (lecture !== null && !lecture.doigt) lecture = null; }\n  function montrerCroix()', 'lecture = null; }\n  function montrerCroix()', ['tests/signes-clavier-204.test.mjs']],
+  ['W47', 'Tab mène la croix, et la souris garde la lecture', CT, 'y: vue.epingles[b + EP_Y] }; croixLit(); }', 'y: vue.epingles[b + EP_Y] }; parCroix = true; }', ['tests/signes-clavier-204.test.mjs']],
   ['W33', 'la vue redescend sous une feuille ouverte', CT, 'if (camera.avantFeuille && feuille === null &&', 'if (camera.avantFeuille &&', listes],
   ['W34', '« Tes 1 S gagnés »', TG, 'if (gain === 1) return', 'if (gain === -1) return', listes],
   ['W35', 'le nom d\'une forme prend le doigt du cœur', HU, '(dessus ? SUR_COEUR : 0)', '0', listes],
