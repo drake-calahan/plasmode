@@ -73,7 +73,7 @@ test('contre-s1-2c3, m2 (X20) : [Mordre] se propose quand la Morsure demandée m
 });
 
 test('188 (e), contre-s1-2c3, m2 (X9) : de deux causes vraies ensemble, celle qui coupe ou affame parle d\'abord : relier, cœur, tenir, route, d\'abord', () => {
-  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord']);
+  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord', 'lever']);
   // un cœur affamé loin de son flocon, un Tronc en sursis entre eux, et deux Appels dont un seul est servi
   const flocon = { numero: 4, x: 76, y: 52, reste: 200, resteInitial: 481 }, tronc = { numero: 7, t: 'tronc', cellules: segment(60, 52, 68, 52), sursis: true };
   const b = banc({ monde: { corps: BRAS, etrangers: [], structures: [tronc], gisements: [flocon], coeurs: [{ ...COEUR, faim: 4 }], epingles: [appelEn(3, 60, 40), appelEn(9, 30, 60)], s1: s1(12, 0) } });

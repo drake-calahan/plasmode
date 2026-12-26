@@ -51,18 +51,20 @@ const SANS = Object.freeze({ etrangers: [] }), AVEC = Object.freeze({ etrangers:
 const DEMANDE = Object.freeze({ cible: 2, x: 72, y: 57 });
 const propose = (b, etat = {}) => { const p = proposer(b.vue, etat, { notions: TOUT }); return p === null ? null : p.id; };
 
-test('161 h, 168 e : la table porte six lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
+test('161 h, 168 e, 209-3 : la table porte sept lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
   const textes = Object.fromEntries(PROPOSITIONS.map(p => [p.id, p.texte && nue(p.texte)]));
   assert.deepEqual(textes, {
-    mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre', coeur: 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit',   // (décision 191 a ; formes d'avant : sans « c'est gratuit », puis « gratuit tant qu'il a faim », jusqu'à 197 a)
+    mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre · 1 Appel', coeur: 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit',   // (décision 191 a ; formes d'avant : sans « c'est gratuit », puis « gratuit tant qu'il a faim », jusqu'à 197 a)
    
     tenir: null,   // (décision 209, lot T2b-6 : la ligne garde sa place dans le masque, et se tait. Forme d'avant : 'Ce bras s\'amincit : tiens-le')
     route: 'La Route est un Appel qui passe par où tu veux',
+    lever: 'Ce bras tient : lève l\'épingle',   // (décision 209-3)
     dabord: null });   // (décision 209, lot T2b-6, comme [Tenir]. Forme d'avant : 'Tes bras se partagent : dis lequel passe d\'abord')
   // (décision 192 c, T2b-1b : une Route tenue ne change l'issue d'aucun des trois lieux, docs/v2/s1/releves/t2b1b-fourche-*.jsonl ; l'écran n'en fait plus une
   // stratégie. Forme d'avant : route: 'La roche allonge le chemin : trace-le toi-même')
   for (const p of PROPOSITIONS) {
     if (p.id === 'mordre') { assert.equal(p.ordre, null); assert.equal(p.bouton, 'mordre'); assert.equal(p.notion, 'morsure'); continue; }
+    if (p.id === 'lever') { assert.deepEqual([p.ordre, p.bouton, p.notion], [null, 'lever', 'tenir']); continue; }
     const c = CASES.find(x => x.nom === p.ordre); assert.ok(c, `${p.id} : sa case`); assert.equal(p.notion, c.notion, `${p.id} : la notion de sa case`);
   }
   // un lieu qui n'ouvre pas l'ordre ne le propose pas

@@ -9,10 +9,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { banc, TOUT } from './aides/ordres-s2c1.mjs';
 import { goutte, segment } from './aides/eveil-trame.mjs';
+import { creerDocument, role, visible } from './aides/dom.mjs';
+import { creerHud, modeleHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
 import { PROPOSITIONS, proposer, creerPropositions } from '../src/interface/propositions.js';
-import { TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
+import { AIDES, PRIX_APPEL, TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
 import { BULLES_TEXTES } from '../src/interface/textes/acte1.js';
 import { propositionsDe } from '../tools/sondes/propositions-s2c3.mjs';
 
@@ -49,7 +53,7 @@ test('209-1, vraie partie : au Détour, graine 1, où [D\'abord] sortait à 46 s
 });
 
 test('209 : les lignes de [Tenir] et de [D\'abord] gardent leur place : le masque gardé avec une sauvegarde d\'avant dit toujours la même chose des autres', () => {
-  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord']);
+  assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord', 'lever']);
   // une sauvegarde d'avant, où [Tenir] (bit 3) a été dit : la Route (bit 4) parle encore ; où la Route a été dite : elle se tait
   assert.equal(lire(creerPropositions({ notions: TOUT, vues: 1 << 3 }), roche(), 2)[1], 'route');
   assert.ok(lire(creerPropositions({ notions: TOUT, vues: 1 << 4 }), roche(), 20).every(x => x === null));
@@ -71,4 +75,53 @@ test('209 : le geste de [D\'abord] reste : sa case est dans la barre, elle s\'ar
   assert.ok(casesBarre(TOUT).some(c => (c.nom ?? c) === 'dabord'));
   const b = partage(); b.ctl.bouton('ordre', 'dabord'); assert.equal(b.etat().arme, 'dabord'); b.clic([30, 60]);
   assert.deepEqual(b.soumis.map(c => [c.type, c.epingle]), [['prioriser', 9]]);
+});
+
+// ---------------------------------------------------------------- 209-3 : un Appel pris se dit, et se rend
+const nue = t => t.replaceAll('\u00a0', ' ').replaceAll('\u2019', '\'');
+/** Un [Tenir] posé au milieu du bras il y a `age` tics (la trame est au tic 301 ; `t0` peut être négatif). */
+const tenue = (age = 600, o = {}, e = {}) => banc({ monde: { corps: BRAS, etrangers: [], gisements: [], structures: [], epingles: [{ numero: 7, x: 64, y: 52, t0: 301 - age, type: TYPES_EPINGLE.tenir, ...e }], ...o } });
+
+test('209-3 : une proposition dont l\'ordre prend un Appel le dit : « 1 Appel » pour Relier, la Route est un Appel', () => {
+  assert.equal(nue(TEXTES_PROPOSITIONS.relier), 'Le scalpel va couper ce bras : relie-le à l\'autre · 1 Appel');
+  let prennent = 0;
+  for (const p of PROPOSITIONS) if (p.ordre !== null && p.texte !== null && AIDES[p.ordre](0).includes(PRIX_APPEL)) { prennent++; assert.match(nue(p.texte), /\bAppel\b/, p.id); }
+  assert.equal(prennent, 2, 'Relier et la Route');
+});
+
+test('209-3 : un [Tenir] posé depuis une minute sur un bras qui tient encore au cœur : l\'écran dit de lever l\'épingle, avec son bouton', () => {
+  const p = proposer(tenue().vue, {}, { notions: TOUT }); assert.deepEqual([p?.id, p?.ordre, p?.bouton, p?.x, p?.y, p?.numero], ['lever', null, 'lever', 64, 52, 7]);
+  assert.equal(nue(p.texte), 'Ce bras tient : lève l\'épingle');
+  const dit = b => proposer(b.vue, {}, { notions: TOUT })?.id ?? null;
+  assert.equal(dit(tenue(599)), null, 'posé depuis moins d\'une minute');
+  assert.equal(dit(tenue(600, { corps: [...goutte(52, 52), ...segment(56, 52, 60, 52)] })), null, 'le bras n\'est plus là');
+  assert.equal(dit(tenue(600, { corps: [...goutte(52, 52), ...segment(62, 52, 76, 52)] })), null, 'le bras ne tient plus au cœur');
+  assert.equal(dit(tenue(600, { gisements: [{ numero: 4, x: 64, y: 52, reste: 200, resteInitial: 481 }] })), null, 'sur un flocon, il attire : ce n\'est pas un bras tenu');
+  assert.equal(dit(tenue(600, {}, { type: TYPES_EPINGLE.etendue })), null, 'un Appel ordinaire');
+  assert.equal(proposer(tenue().vue, {}, { notions: TOUT.filter(n => n !== 'tenir') }), null, 'un lieu sans [Tenir]');
+});
+
+test('209-3 : le bouton de la bulle lève cette épingle-là, sans feuille ; la bulle part avec elle, et une autre épingle la fait revenir', () => {
+  const b = tenue(600, { epingles: [{ numero: 3, x: 30, y: 60, t0: 100, type: TYPES_EPINGLE.etendue }, { numero: 7, x: 64, y: 52, t0: -299, type: TYPES_EPINGLE.tenir }] });
+  const P = creerPropositions({ notions: TOUT }); assert.deepEqual(lire(P, b, 3).slice(1), ['lever', 'lever']);
+  const q = P.proposition(); assert.deepEqual([q.bouton, q.numero, q.ordre], ['lever', 7, null]);
+  assert.ok(b.ctl.bouton(q.bouton, q.numero)); assert.deepEqual(b.soumis, [{ type: 'rappeler', epingle: 7 }]);
+  assert.equal(b.ctl.bouton('lever', 7), false, 'déjà levée'); assert.equal(b.ctl.bouton('lever', 99), false, 'aucune épingle 99'); assert.equal(b.soumis.length, 1);
+  // l'épingle partie, la bulle s'en va à la lecture suivante ; soixante secondes après, un autre [Tenir] d'une minute la redit
+  const suite = (epingles, n) => { const vus = []; for (let k = 0; k < n; k++) { b.trame({ corps: BRAS, etrangers: [], gisements: [], structures: [], epingles }, null, 5); P.avancer(b.vue.tic / 10, { etat: REPOS }); P.trame(b.vue, b.vue.tic / 10, { etat: REPOS }); vus.push(P.proposition()?.id ?? null); } return vus; };
+  assert.ok(suite([], 8).every(x => x === null), 'partie avec l\'épingle');
+  const autre = suite([{ numero: 9, x: 60, y: 52, t0: -5000, type: TYPES_EPINGLE.tenir }], 130); assert.ok(autre.slice(0, 100).every(x => x === null)); assert.ok(autre.includes('lever'));
+});
+
+test('209-3 : à l\'écran, aux deux formats, la bulle porte sa phrase et le bouton [Lever], qui donne le numéro de l\'épingle ; aucune case ne bat', () => {
+  const b = tenue(), notions = TOUT, barre = casesBarre(notions), p = proposer(b.vue, {}, { notions });
+  for (const [L, H] of [[823, 707], [390, 844]]) {
+    const faits = [], document = creerDocument(), controle = { bouton: (...a) => { faits.push(a); return true; }, etat: () => b.etat() }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+    hud.disposer(L, H, { u1: true, barre });
+    const d = ecran.disposer(L, H, { u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+    const m = modeleHud({ vue: b.vue, etat: b.etat(), camera, disposition: d, notions, bulle: { ...p, titre: '', partante: false, ancre: { genre: 'monde', x: p.x, y: p.y, place: null } } }); hud.image(m); ecran.image(m, b.vue, camera, b.etat(), {});
+    assert.ok(visible(role(document.body, 'bulle')), `${L}`); assert.equal(nue(role(document.body, 'bulle-texte').textContent), 'Ce bras tient : lève l\'épingle');
+    const a = role(document.body, 'bulle-action'); assert.ok(visible(a)); assert.equal(a.textContent, 'Lever'); a.declencher('click'); assert.deepEqual(faits, [['lever', 7]]);
+    for (const c of barre) assert.notEqual(role(document.body, `ordre-${c.nom ?? c}`)?.getAttribute('data-propose'), '1');
+  }
 });
