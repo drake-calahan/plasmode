@@ -1238,8 +1238,9 @@ test('fumée : tools/sondes/dedale-l2.mjs (lot L2) joue le Scripté du Dédale s
 // --variante (complet, sansDeplacer, autoCoupe), --copie et --prix (le prix d'un pas réécrit dans une copie jetable, comme
 // tools/sondes/prix-pas-l2.mjs ; le dépôt refusé). Mutations qui doivent faire échouer l'essai : le rayon lu au carré ;
 // --scripte sans effet ; le prix non écrit dans la copie ; le refus du dépôt ôté ; un morceau inconnu accepté.
+// (refondu, lot T2b-1a, décision 191 a : au Dédale le cœur ne marche plus que sur ordre, et le Scripté l'envoie entre les tics 1 900 et 2 600. Forme d'avant : '--duree', '1900')
 test('fumée : tools/sondes/dedale-l2.mjs (lot L2R) joue les morceaux de la marche économe, les variantes et un prix réécrit dans une copie jetable, et lit le rayon du cœur à la racine', { timeout: 180000 }, () => {
-  const r = noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'relais', '--graines', '1-1', '--duree', '1900', '--scripte', 'aucun;garde']);
+  const r = noeud(['tools/sondes/dedale-l2.mjs', '--donnees', 'relais', '--graines', '1-1', '--duree', '2600', '--scripte', 'aucun;garde']);
   assert.equal(r.status, 0, r.stderr);
   const l = lignesJson(r);
   assert.deepEqual(l.map(x => [x.scripte, x.variante, x.resume ?? false]), [['aucun', 'complet', false], ['aucun', 'complet', true], ['garde', 'complet', false], ['garde', 'complet', true]]);
@@ -1499,17 +1500,18 @@ test('fumée : tools/sondes/divergence-l25.mjs (lot L2-5, 118 b) relève la prem
 
 // Décisions 78 (f) et 86 (j) du J3, lot L2-5 (décision 119 g) : la sonde des aides de vouer et du soin au Dédale
 // (tools/sondes/aides-dedale-l25.mjs), dont lot-l2-5.md cite les chiffres. Fumée sur la graine 1, 2 600 tics (le premier
-// siteMur du joueur vient au tic 2 459, carnet-acte2 (5)) : une ligne par graine, le premier site mûr et ses cartes, le
+// siteMur du joueur vient au tic 2 519, carnet-acte2 (5)) : une ligne par graine, le premier site mûr et ses cartes, le
 // conseil qui sortirait (une carte ouverte), les gestes vouer et soin comptés dans le journal ; des arguments mal formés
 // rendent 2. Mutations qui doivent faire échouer l'essai : les cartes non décodées ; le site mûr d'un autre organisme
 // compté ; le conseil sans carte ouverte.
+// (refondu, lot T2b-1a, décision 191 a : le cœur du Dédale ne marche plus que sur ordre, son corps mûrit un pouls plus tard : 2 519. Forme d'avant : 2 459)
 test('fumée : tools/sondes/aides-dedale-l25.mjs (lot L2-5, 119 g) relève les sites mûrs, leurs cartes ouvertes et les gestes vouer et soin du Scripté', { timeout: 300000 }, () => {
   const r = noeud(['tools/sondes/aides-dedale-l25.mjs', '--graines', '1-1', '--duree', '2600'], { timeout: 290000 });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const [a, { resume }] = lignesJson(r);
   assert.equal(a.graine, 1);
-  assert.equal(a.premierMur, 2459, JSON.stringify(a));
-  assert.ok(a.sitesMurs >= 1 && a.murs.length === a.sitesMurs && a.murs[0].tic === 2459, JSON.stringify(a));
+  assert.equal(a.premierMur, 2519, JSON.stringify(a));
+  assert.ok(a.sitesMurs >= 1 && a.murs.length === a.sitesMurs && a.murs[0].tic === 2519, JSON.stringify(a));
   const vocations = ['citerne', 'sphincter', 'relais', 'bouche', 'jardin', 'enclos'];
   for (const m of a.murs) {
     assert.ok(m.cartes.length >= 1 && m.cartes.every(n => vocations.includes(n)), JSON.stringify(m));

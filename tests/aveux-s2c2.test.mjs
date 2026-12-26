@@ -31,8 +31,11 @@ const TIENT = 'Elle tient ici : mords un bras plus fin', { disposition, modeleHu
 
 // ---------------------------------------------------------------- 168 (c)
 
-/** Premier contact, le journal de l'essai D2 (sous `conduite: 1`), au tic `tic` : ton corps touche Azur. */
-function partieAu(tic) { const P = creerPartie(lire('../src/logique/lieux/contact.json'), { graine: 1, journal: lire('./donnees/s1-2c2-merci-g1.json').journal }); avancerPartie(P, tic, { auDela: true }); return P; }
+/**
+ * Premier contact, le journal de l'essai D2 (sous `conduite: 1`), au tic `tic` : ton corps touche Azur. (refondu, lot T2b-1a, décision 191 a : ses ordres sont ceux d'un
+ * cœur qui marchait de lui-même vers le sucre, comme ce jour-là ; `coeurFixe` vaut donc 0 ici, selon 186 i. Forme d'avant : le lieu livré, sans cette donnée)
+ */
+function partieAu(tic) { const P = creerPartie({ ...lire('../src/logique/lieux/contact.json'), coeurFixe: 0 }, { graine: 1, journal: lire('./donnees/s1-2c2-merci-g1.json').journal }); avancerPartie(P, tic, { auDela: true }); return P; }
 const lecteur = creerLecteur();
 function trameDuFantome(P, F0) {
   for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer);

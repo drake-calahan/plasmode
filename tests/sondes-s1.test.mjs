@@ -151,7 +151,8 @@ test('S1-11 : merci-contact-v1.mjs joue aussi un joueur inerte (aucune commande)
   assert.deepEqual([s.joueur, s.parties, s.mercis, s.gagnees], ['inerte', 1, 0, 0]);
   // (refondu à la décision 162 : le naïf ne met plus Azur à merci à la graine 1 ; puis à la décision 177, ni à la 2 ; il le fait à la
   // graine 10. Formes d'avant : « '1-1' », « '2-2' »)
-  const e = lancer('merci-contact-v1.mjs', '--graines', '10-10', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
+  // (refondu, lot T2b-1a, décisions 182 a et 191 a : il le fait de nouveau à la graine 1, plus à la 10. Forme d'avant : « '10-10' »)
+  const e = lancer('merci-contact-v1.mjs', '--graines', '1-1', '--joueurs', 'naif', '--json'); assert.equal(e.code, 0, e.erreur);
   const n = e.lignes[0];
   assert.deepEqual([n.merci, n.voie, n.siege], [true, 'siege', 'sansBreche'], JSON.stringify(n));
 });
@@ -187,11 +188,13 @@ test('S1-1f : merci-contact-v1.mjs --usureMorsure surcharge la donnée de Premie
 });
 
 // Lot S1-1c : les ruptures d'une partie et leur `delie` (§ 2.16), et les Poussées sous `tresorMinJoueur` (§ 2.15, § 6.2).
-test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 3, 2 400 tics, chaque `delie` a sa rupture, dans les dix tics d\'avant, et sa cause ; lieu ou graines invalides refusés', () => {
+test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 2, 6 000 tics, chaque `delie` a sa rupture, dans les dix tics d\'avant, et sa cause ; lieu ou graines invalides refusés', () => {
   // (refondu à la tâche S1-2c3 : la graine 2 avant ; depuis la décision 161 k son corps ne se rompt plus dans ces 2 400 tics)
-  const r = lancer('ruptures-s1c.mjs', '--lieux', 'detour', '--graines', '3-3', '--duree', '2400'); assert.equal(r.code, 0, r.erreur);
+  // (refondu, lot T2b-1a, décision 182 a : les Poussées du Scripté font leur chemin, et aucune graine de 1 à 9 n'a plus de part déliée en 2 400 tics ; sur 6 000, la graine 2 a trois ruptures
+  // et trois parts déliées. Forme d'avant : graine 3, 2 400 tics)
+  const r = lancer('ruptures-s1c.mjs', '--lieux', 'detour', '--graines', '2-2', '--duree', '6000'); assert.equal(r.code, 0, r.erreur);
   const [p, s] = r.lignes;
-  assert.deepEqual([p.lieu, p.graine, s.resume, s.parties], ['detour', 3, true, 1]);
+  assert.deepEqual([p.lieu, p.graine, s.resume, s.parties], ['detour', 2, true, 1]);
   assert.ok(p.ruptures >= 1 && p.delies >= 1, JSON.stringify(p));
   assert.deepEqual([p.apparies, p.sansRupture], [p.delies, 0], JSON.stringify(p));
   assert.equal(Object.values(p.causes).reduce((a, b) => a + b, 0), p.ruptures);
@@ -204,10 +207,12 @@ test('S1-03 : fumée de ruptures-s1c.mjs — au Détour, graine 3, 2 400 tics, c
   assert.ok(f.lignes[0].fermetures.length >= 1 && f.lignes[0].fermetures.every(l => l.length === 3 && l[1] > 0), JSON.stringify(f.lignes[0]));
 });
 
-test('§ 2.15 : fumée de poussees-s1c.mjs — le journal gelé du Détour, graine 1, a deux Poussées du joueur, aucune sous 5 S, toutes deux sous un seuil de 1 000 ; en Scripté, une ligne par partie ; sans mode, refusé', () => {
-  const j = lancer('poussees-s1c.mjs', '--journaux', '--fichier', 'j2-detour-g1.json'); assert.equal(j.code, 0, j.erreur);
-  assert.deepEqual(j.lignes, [{ fichier: 'j2-detour-g1.json', lieu: 'detour', graine: 1, poussees: 2, sousSeuil: [] }]);
-  const h = lancer('poussees-s1c.mjs', '--journaux', '--fichier', 'j2-detour-g1.json', '--seuil', '1000'); assert.equal(h.lignes[0].sousSeuil.length, 2);
+test('§ 2.15 : fumée de poussees-s1c.mjs — le journal gelé du Détour, graine 3, a une Poussée du joueur, partie d\'un trésor de 15 S, sous un seuil de 1 000 et non de 5 ; en Scripté, une ligne par partie ; sans mode, refusé', () => {
+  // (refondu, lot T2b-1a, décision 182 a et b : les journaux du J2 sont refaits, et celui de la graine 1 n'a plus de Poussée, son bras étant déjà à l'épingle ; la sonde lit le trésor au
+  // départ, l'événement portant maintenant le prix du chemin. Forme d'avant : j2-detour-g1.json, deux Poussées, aucune sous 5 S, toutes deux sous 1 000)
+  const j = lancer('poussees-s1c.mjs', '--journaux', '--fichier', 'j2-detour-g3.json'); assert.equal(j.code, 0, j.erreur);
+  assert.deepEqual(j.lignes, [{ fichier: 'j2-detour-g3.json', lieu: 'detour', graine: 3, poussees: 1, sousSeuil: [] }]);
+  const h = lancer('poussees-s1c.mjs', '--journaux', '--fichier', 'j2-detour-g3.json', '--seuil', '1000'); assert.deepEqual(h.lignes[0].sousSeuil.map(x => x[1]), [15]);
   const s = lancer('poussees-s1c.mjs', '--scriptes', '--lieux', 'detour', '--graines', '1-1'); assert.equal(s.code, 0, s.erreur);
   assert.deepEqual([s.lignes.length, s.lignes[0].lieu, s.lignes[0].refusees], [1, 'detour', 0], JSON.stringify(s.lignes));
   assert.equal(lancer('poussees-s1c.mjs').code, 2);

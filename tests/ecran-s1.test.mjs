@@ -31,16 +31,18 @@ test('S1-06 : Carmin, graine 6, les petites pertes aussi (46 pouls sur 120 sous 
   assert.equal(S.egaux, S.pouls); assert.equal(S.pertesDites, S.pertes);
 });
 
-test('S1-03 : chaque coup subi des parties jouées a son lieu et sa cause dans les 10 tics, une séparation sans mort (Premier contact, graines 2 et 5) comprise', () => {
+test('S1-03 : chaque coup subi des parties jouées a son lieu et sa cause dans les 10 tics, une séparation sans mort (Premier contact, graines 2 et 7) comprise', () => {
   let coups = 0; const genres = new Set(), petits = [];
-  for (const [lieu, g] of [['detour', 1], ['contact', 2], ['contact', 5], ['carmin', 1], ['dedale', 1]]) {
+  for (const [lieu, g] of [['detour', 1], ['contact', 2], ['contact', 7], ['carmin', 1], ['dedale', 1]]) {
     const r = de(lieu, g);
     coups += r.coups.length; for (const c of r.coups) genres.add(c.genre);
     assert.deepEqual(coupsMuets(r), [], `${lieu} ${g}`); for (const p of r.petits) petits.push([lieu, g, p.tic, p.cellules]);
   }
   // forme d'avant : toute part déliée était un coup. La décision 190 (e) tait celles de moins de cinq cellules ; deux dans ces cinq parties, de trois cellules, parties
   // en moins de cinq secondes ; elles restent comptées
-  assert.deepEqual(petits, [['contact', 2, 2509, 3], ['contact', 5, 1119, 3]]);
+  // (refondu, lot T2b-1a, décisions 182 a et 191 a : la Poussée et le cœur changent les parties ; la graine 5 n'a plus de séparation sans mort, la 7 en a une. Forme d'avant : graines 2 et 5,
+  // [['contact', 2, 2509, 3], ['contact', 5, 1119, 3]])
+  assert.deepEqual(petits, [['contact', 2, 2539, 3], ['contact', 7, 2699, 3]]);
   assert.ok(coups >= 12, String(coups));
   for (const g of ['delie', 'scalpel', 'fin']) assert.ok(genres.has(g), g);
 });

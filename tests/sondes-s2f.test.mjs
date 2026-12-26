@@ -12,7 +12,8 @@ const lire = f => readFileSync(new URL(f, import.meta.url), 'utf8').trim().split
 
 test('fumée : tools/sondes/duree-coeur-186.mjs (critère 186-1) — à La lampe, graine 1, l\'aperçu annonce le temps que son cœur met ; le résumé ne compte juste qu\'une durée annoncée et tenue à 20 % près', () => {
   const o = DUREE.mesurerDeplacement('lampe', 1);
-  assert.deepEqual([o.lieu, o.graine, o.pas, o.annonce, o.vecu, o.fin, o.juste], ['lampe', 1, 12, 629, 629, 'arrivé', true]);
+  // (refondu, lot T2b-1a, décision 191 a : à trois pouls de faim, les pas ordonnés sont gratuits aussi là où le cœur est fixe ; il arrive plus tôt. Forme d'avant : 629 annoncés et vécus)
+  assert.deepEqual([o.lieu, o.graine, o.pas, o.annonce, o.vecu, o.fin, o.juste], ['lampe', 1, 12, 499, 499, 'arrivé', true]);
   const l = [o, { ...o, vecu: 900, juste: false }, { ...o, annonce: -1, juste: false, fin: 'arrêté' }];
   assert.deepEqual(DUREE.resumer(l, 'lampe'), { resume: true, lieu: 'lampe', dates: 2, justes: 1, sansDuree: 1, sansDureeArrives: 0 });
 });
