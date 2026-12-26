@@ -13,7 +13,7 @@ import { creerRessenti } from '../../src/interface/ressenti.js';
 const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** La famille du livre que nomme une phrase du panneau : [motif, famille, vérification sur le flocon ou le pouls]. Écrite ici, sans lire textes/gain.js. */
 const DITS = [
-  [/^(?:Flocon|(?=Un flocon)) ?(.+?) (vide|coupé de toi|perdu|s'épuise|moins tenu|partagé|donne moins)$/, 'flocon'], [/^Moins de restes au sol$/, 'sol'], [/^Moins pris (à|aux) .+$/, 'pris'], [/^Usé (au contact|contre .+)$/, 'combat'],
+  [/^(?:Flocon|(?=Un flocon)) ?(.+?) (vide|coupé de toi|perdu|se vide|moins tenu|partagé|donne moins)$/, 'flocon'], [/^Moins de restes au sol$/, 'sol'], [/^Moins pris (à|aux) .+$/, 'pris'], [/^Usé (au contact|contre .+)$/, 'combat'],
   [/^(Azur|Une rivale) t'a coupé$/, 'coupeElle'], [/^Ta coupe$/, 'coupe'], [/^Des cellules maigrissent$/, 'maigre'], [/^Fragment coupé de toi$/, 'delie'], [/^Branche rétractée$/, 'rendue'], [/^Le scalpel t'a pris$/, 'scalpel'],
   [/^Ton cœur s'est déplacé$/, 'coeur'], [/^Cellules isolées mortes$/, 'isolee'], [/^(Tes veines ont épaissi|Ton corps a grandi|Ton corps coûte plus)$/, 'entretien'], [/^Second cœur fondu$/, 'lobe'],
   [/^La lampe t'a brûlé$/, 'lampe'], [/^Carte exprimée$/, 'gene'], [/^Le sel brûle tes cellules$/, 'sel'], [/^Un de tes cœurs est mort$/, 'coeurMort'],
@@ -34,7 +34,7 @@ export function nomJuste(nom, g, { depart, G }, coeur) {
   return angle(G[g]) >= Math.cos(Math.PI / 3) && G.every((f, k) => k === g || k === depart || !f.connu || angle(f) < angle(G[g]));
 }
 const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reliées, rivales, mes cellules avec du sucre dessous, mes cellules coupées]
-  vide: q1[2] <= 0.5, 'coupé de toi': q1[3] === 0 && q1[6] > 0, perdu: q1[3] === 0 && q1[6] === 0, 's\'épuise': q1[5] < q0[5] && q1[3] >= q0[3] && q1[2] >= 0.45, 'moins tenu': q1[3] < q0[3], partagé: q1[4] > q0[4],
+  vide: q1[2] <= 0.5, 'coupé de toi': q1[3] === 0 && q1[6] > 0, perdu: q1[3] === 0 && q1[6] === 0, 'se vide': q1[5] < q0[5] && q1[3] >= q0[3] && q1[2] >= 0.45, 'moins tenu': q1[3] < q0[3], partagé: q1[4] > q0[4],
   'donne moins': q1[2] >= 0.45 && q1[3] >= q0[3] && q1[5] >= q0[5] && q1[4] <= q0[4],
 })[mot] === true;
 

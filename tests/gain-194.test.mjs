@@ -94,7 +94,7 @@ test('194 (b) : un flocon qui donne moins se dit par ce qui lui arrive : vide, c
     [chute(pouls(), pouls({ flocons: { 0: 2 }, gisements: G(0, { reste: 0.3 }) })), 'Flocon de départ vide : − 12 S', 'Ton flocon de départ est vide : 12 S de moins', 'Pose un Appel sur un autre flocon.'],
     [dit({ flocons: { 0: 14 }, corps: trou }), 'Flocon riche coupé de toi : − 9 S', 'Le flocon riche est coupé de ton cœur : 9 S de moins', 'Tes cellules y sont, mais rien ne te revient. Pose un Appel dessus : ton corps le recoud.'],
     [dit({ flocons: { 0: 14 }, corps: corpsSur([]) }), 'Flocon riche perdu : − 9 S', 'Tu ne tiens plus le flocon riche : 9 S de moins', 'Un Appel posé dessus y ramène ton corps.'],
-    [dit({ flocons: { 0: 14, 1: 5 }, sucre: x => (x < 80 ? 1 : 0) }), 'Flocon riche s\'épuise : − 4 S', 'Le flocon riche s\'épuise : 4 S de moins', 'Une partie de tes cellules n\'y trouve plus de sucre.'],
+    [dit({ flocons: { 0: 14, 1: 5 }, sucre: x => (x < 80 ? 1 : 0) }), 'Flocon riche se vide : − 4 S', 'Le flocon riche se vide : 4 S de moins', 'Une partie de tes cellules n\'y trouve plus de sucre.'],
     [dit({ flocons: { 0: 14, 1: 5 }, corps: corpsSur([1]).filter(([x]) => x < 81) }), 'Flocon riche moins tenu : − 4 S', 'Tu as moins de cellules sur le flocon riche : 4 S de moins', 'Un Appel posé dessus y ramène ton corps.'],
     [dit({ flocons: { 0: 14, 1: 5 }, etrangers: [[82, 52, AZUR], [82, 51, AZUR]] }), 'Flocon riche partagé : − 4 S', 'Une rivale mange aussi au flocon riche : 4 S de moins', 'Ce qu\'elle y prend, tu ne l\'as pas.'],
     [dit({ flocons: { 0: 14, 1: 5 } }), 'Flocon riche donne moins : − 4 S', 'Le flocon riche te donne 4 S de moins', 'Tes cellules y sont pleines : elles boivent moins. Ce sucre reste au flocon.'],

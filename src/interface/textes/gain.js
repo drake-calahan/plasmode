@@ -45,7 +45,7 @@ const surtout = lieu => (lieu >= 0 ? `, surtout ${versOu(lieu)}` : ''), la = lie
 export const FAMILLES = Object.freeze({ flocon: 0, sol: 1, pris: 2, combat: 3, coupeElle: 4, coupe: 5, maigre: 6, delie: 7, rendue: 8, scalpel: 9, coeur: 10, isolee: 11, entretien: 12, trop: 13, lampe: 14, gene: 15, sel: 16, coeurMort: 17, autre: 18 });
 export const ETATS_FLOCON = Object.freeze({ vide: 0, coupe: 1, perdu: 2, epuise: 3, moins: 4, partage: 5, plein: 6 });
 export const ETATS_ENTRETIEN = Object.freeze({ veines: 0, corps: 1, deux: 2 });
-const FL = ['vide', 'coupé de toi', 'perdu', 's\'épuise', 'moins tenu', 'partagé', 'donne moins'];
+const FL = ['vide', 'coupé de toi', 'perdu', 'se vide', 'moins tenu', 'partagé', 'donne moins'];
 const EN = ['Tes veines ont épaissi', 'Ton corps a grandi', 'Ton corps coûte plus'];
 const souche = c => (c.souche > 0 ? nomSouche(c.souche) : 'une rivale'), deElle = c => (c.souche > 0 ? deSouche(nomSouche(c.souche)) : 'd\'une rivale');
 const LIGNES = [
@@ -65,7 +65,7 @@ const FEUILLE_FLOCON = [
   c => [`${majuscule(article(c.nom))} est vide`, 'Pose un Appel sur un autre flocon.'],
   c => [`${majuscule(article(c.nom))} est coupé de ton cœur`, `Tes cellules y sont, mais rien ne te revient. ${RECOUDRE}`],
   c => [`Tu ne tiens plus ${article(c.nom)}`, 'Un Appel posé dessus y ramène ton corps.'],
-  c => [`${majuscule(article(c.nom))} s'épuise`, 'Une partie de tes cellules n\'y trouve plus de sucre.'],
+  c => [`${majuscule(article(c.nom))} se vide`, 'Une partie de tes cellules n\'y trouve plus de sucre.'],
   c => [`Tu as moins de cellules sur ${article(c.nom)}`, 'Un Appel posé dessus y ramène ton corps.'],
   c => [`Une rivale mange aussi ${au(c.nom)}`, 'Ce qu\'elle y prend, tu ne l\'as pas.'],
   c => [`${majuscule(article(c.nom))} te donne # S de moins`, 'Tes cellules y sont pleines : elles boivent moins. Ce sucre reste au flocon.'],
