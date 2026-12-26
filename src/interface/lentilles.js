@@ -1619,7 +1619,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       ctx.lineWidth = p.attente ? 2 : 2.5; ctx.strokeStyle = p.attente ? COULEURS.epingle : COULEURS.epingleBord;
       ctx.beginPath(); if (p.chiffre !== '' && p.type === 'tenir') carreEpingle(x, y); else goutteEpingle(x, y); ctx.stroke();   // (199 d) numérotée, Tenir garde sa forme : la tête est carrée
       if (!p.attente) { ctx.fillStyle = COULEURS.epingle; ctx.fill(); }
-      if (p.chiffre !== '') { ctx.fillStyle = COULEURS.epingleBord; ctx.font = POLICE_NUMERO; ctx.fillText(p.chiffre, x, y - TETE_EPINGLE); ctx.font = police; continue; }
+      if (p.chiffre !== '') { ctx.fillStyle = COULEURS.epingleBord; ctx.font = POLICE_NUMERO; ctx.fillText(insecable(p.chiffre), x, y - TETE_EPINGLE); ctx.font = police; continue; }
       // (S1-1b) Tenir : un carré plein au centre, une forme de plus que la couleur (§ 3.5)
       if (!p.attente && p.type === 'tenir') { ctx.fillStyle = COULEURS.epingleBord; ctx.fillRect(x - 3, y - TETE_EPINGLE - 3, 6, 6); }
       else if (!p.attente && p.type !== 'gisement') { ctx.fillStyle = COULEURS.epingleBord; ctx.beginPath(); ctx.arc(x, y - TETE_EPINGLE, 3, 0, 2 * Math.PI); ctx.fill(); }

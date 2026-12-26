@@ -159,6 +159,9 @@ test('199 d, vu par l\'essai de 157 : la vue qui redescend s\'arrête sous le do
   k.bouton('fermer'); passer(2); const la = camera.cy; assert.ok(la < haut && la > y0 + 0.1, `en route : ${haut}, ${la}, ${y0}`);
   doigt('bas', 300, 200); passer(5); assert.equal(camera.cy, la, 'le doigt posé, la carte ne glisse plus'); doigt('annule', 300, 200);
   passer(60); assert.ok(Math.abs(camera.cy - y0) < 1e-6, `${camera.cy} contre ${y0}`);
+  // une autre visée (le zoom, une proposition) n'attend personne, même celle qui a repris la vue d'une feuille
+  doigt('bas', 300, 200); viser(camera, { cx: 40, cy: 60, echelle: camera.echelle }); passer(60); assert.ok(Math.abs(camera.cx - 40) < 1e-6, `${camera.cx}`); doigt('annule', 300, 200);
+  camera.avantFeuille = { cx: 52, cy: 52, echelle: camera.echelle, palier: camera.palier, ax: 1, ay: 1, ae: 1 }; viser(camera, { cx: 60, cy: 50, echelle: camera.echelle }); passer(1); doigt('bas', 300, 200); passer(60); assert.ok(Math.abs(camera.cx - 60) < 1e-6, `${camera.cx}`);
 });
 
 // ---------------------------------------------------------------- 203 (b)

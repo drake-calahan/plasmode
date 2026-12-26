@@ -210,6 +210,7 @@ export function creerControle({
   let vue = null, ticVu = -1;
   let genre = 'doigt';                       // le genre du dernier contact posé : son aimant sert au toucher
   let feuille = null, question = null, loupe = null, ruban = null, lecture = null;
+  let descente = null;   // (T2b-4, 199 d) la visée de la vue qui redescend, une feuille refermée
   // (contre-s1-2c1.md, D2) la question recouverte par ce qui s'est ouvert sur elle, ou par le glisser en cours : elle revient (rendreQuestion)
   let questionGardee = null;
   let vitesse = 1, memoire = 1, lents = 0, lentille = 0;
@@ -1752,9 +1753,11 @@ export function creerControle({
     }
     const d = machine.deplacement(), s = Number.isFinite(secondes) && secondes > 0 ? Math.min(secondes, 0.1) : 0;
     if (s > 0 && (d.x !== 0 || d.y !== 0)) deplacerCamera(camera, d.x * VITESSE_CLAVIER * s, d.y * VITESSE_CLAVIER * s);
-    // (T2b-4, 199 d) plus rien en bas : la vue reprend sa place ; jamais sous un geste en cours, dont elle ôterait le départ et la cible
-    if (camera.avantFeuille && feuille === null && question === null && questionGardee === null && fantome === null && machine.etat() === 'repos') redescendre(camera);
-    const bouge = animer(camera, s);
+    // (T2b-4, 199 d) plus rien en bas : la vue reprend sa place ; jamais sous un geste en cours ni sous la loupe, dont elle ôterait le départ et la cible : en route, elle les attend
+    const calme = machine.etat() === 'repos' && loupe === null;
+    if (camera.avantFeuille && feuille === null && question === null && questionGardee === null && fantome === null && calme) { const c = camera.cible; redescendre(camera); descente = camera.cible === c ? null : camera.cible; }
+    if (camera.cible === null) descente = null;
+    const bouge = (calme || descente === null || camera.cible !== descente) && animer(camera, s);
     rendreQuestion(); majVisee();
     return bouge;
   }

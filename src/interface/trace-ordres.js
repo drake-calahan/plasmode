@@ -373,7 +373,7 @@ function tracerJalon(ctx, j, M, police, grasse) {
   ctx.fillStyle = plein ? COULEURS.ordre : COULEURS.fond; ctx.fill();
   ctx.setLineDash(refuse || j.genre === 'vise' || j.genre === 'attendu' || j.genre === 'demande' ? TIRETS_JALON : PLEIN); ctx.strokeStyle = couleur; ctx.lineWidth = L[E2]; ctx.stroke();
   ctx.setLineDash(PLEIN);
-  ctx.font = grasse; ctx.fillStyle = plein ? COULEURS.encre : couleur; if (j.chiffre !== '') ctx.fillText(j.chiffre, j.x, j.y - M.tete); ctx.font = police;
+  ctx.font = grasse; ctx.fillStyle = plein ? COULEURS.encre : couleur; if (j.chiffre !== '') ctx.fillText(insecable(j.chiffre), j.x, j.y - M.tete); ctx.font = police;
 }
 
 /** Trace en dernier la cause d'un jalon refusé, la bulle de visée et la croix : elles répondent au geste en cours. */
