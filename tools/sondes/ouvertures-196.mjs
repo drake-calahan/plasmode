@@ -1,5 +1,5 @@
 // Sonde de la décision 196 du J3 (cahier, § 0.78) : chaque ouverture d'Azur à Premier contact, jouée contre chaque plan de joueur (plans-contact.mjs, à l'écran).
-//   node tools/sondes/ouvertures-196.mjs --ouverture centre|chezElle|versToi|tirage|sans --graines 401-420 --plans vivres,trancher,assaut [--fin tic]
+//   node tools/sondes/ouvertures-196.mjs --ouverture centre|chezElle|versToi|tirage|sans --graines 401-420 --plans vivres,trancher,assaut [--fin tic] [--lieu 3.parCellule=100 --nom +riche]
 // Une ligne JSON par partie : l'issue, puis ce que fait Azur : ses premiers buts, quand chacun touche puis tient chaque flocon, l'état tous les 600 tics.
 import { pathToFileURL } from 'node:url';
 import { mesurerPlan } from './plans-contact.mjs';
@@ -45,10 +45,16 @@ export function jouer(ouverture, plan, graine, { fin = null, lieu = {} } = {}) {
   delete p.propositions; delete p.refusSuivis;
   return { ouverture, ...p, ...R.r };
 }
+/** Le lieu changé par `texte`, « numero.champ=valeur » séparés par des virgules (les flocons), pour une place ou une richesse à l'essai. */
+export function lieuChange(texte) {
+  const l = lireLieu('contact'); if (!texte) return {};
+  for (const t of texte.split(',')) { const [ou, v] = t.split('='), [n, champ] = ou.split('.'); l.gisements.find(f => f.numero === Number(n))[champ] = Number(v); }
+  return { gisements: l.gisements };
+}
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
-  const [a, b = a] = lire('graines', '401-420').split('-').map(Number), fin = lire('fin', null);
+  const [a, b = a] = lire('graines', '401-420').split('-').map(Number), fin = lire('fin', null), lieu = lieuChange(lire('lieu', '')), nom = lire('nom', '');
   for (const o of lire('ouverture', 'centre,chezElle,versToi').split(',')) for (const plan of lire('plans', 'vivres,trancher,assaut').split(','))
-    for (let g = a; g <= b; g++) console.log(JSON.stringify(jouer(o, plan, g, { fin: fin === null ? null : Number(fin) })));
+    for (let g = a; g <= b; g++) { const r = jouer(o, plan, g, { lieu, fin: fin === null ? null : Number(fin) }); r.ouverture += nom; console.log(JSON.stringify(r)); }
 }

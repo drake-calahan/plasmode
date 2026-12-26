@@ -110,9 +110,13 @@ const POIDS = new Map();
 // (décision 196, prototype) les ouvertures : les noms qu'un lieu peut donner, « tirage » compris, et la ligne de données d'un code
 const SEL_OUVERTURE = 0x196A2, CENTRE = 1, TIEN = 2;
 const LIGNES_OUVERTURE = DONNEES_RIVALES.ouvertures.map(o => ({ ...o, w: Float64Array.from(o.poids) }));
-export const OUVERTURES = Object.freeze([...LIGNES_OUVERTURE.map(o => o.nom), 'tirage']);
-/** Le code (1 à 3) de l'ouverture `nom` à la graine `graine` ; « tirage » : selon la graine, sans prendre un nombre à la suite du monde. */
-export function codeOuverture(nom, graine) { return nom === 'tirage' ? 1 + hache(SEL_OUVERTURE, graine) % LIGNES_OUVERTURE.length : 1 + OUVERTURES.indexOf(nom); }
+const RETENUES = DONNEES_RIVALES.retenues, TIREES = Object.keys(RETENUES);
+export const OUVERTURES = Object.freeze([...TIREES, 'tirage', ...LIGNES_OUVERTURE.map(o => o.nom)]);
+/** Le rang (à partir de 1) de l'ouverture `nom` à la graine `graine` ; « tirage » : selon la graine, sans prendre un nombre à la suite du monde. */
+export function codeOuverture(nom, graine) {
+  const n = nom === 'tirage' ? TIREES[hache(SEL_OUVERTURE, graine) % TIREES.length] : nom, ligne = Object.hasOwn(RETENUES, n) ? RETENUES[n] : n;
+  return 1 + LIGNES_OUVERTURE.findIndex(o => o.nom === ligne);
+}
 const ouvertureDe = monde => { const c = monde.etatJ2.lieu.ouverture; return c === undefined ? null : LIGNES_OUVERTURE[c - 1]; };
 
 /** La phase (tic mod 10) où toutes les rivales décident (décision 44 du directeur, § 0.9). */
@@ -189,6 +193,7 @@ function travail(monde) {
     pMi: new Int32Array(N), pX0: new Int32Array(N), pY0: new Int32Array(N), pX1: new Int32Array(N), pY1: new Int32Array(N),
     // commandes jouées par la décision (une de chaque type, remplie à chaque fois : aucun objet créé au tic)
     cAppeler: { type: 'appeler', org: 0, x: 0, y: 0, typeAppel: 'gisement' },
+    cDeplacer: { type: 'deplacerCoeur', org: 0, coeur: 0, x: 0, y: 0 },
     cRendre: { type: 'rendre', org: 0, structure: null },
     cRegler: { type: 'regler', org: 0, parametre: 'cran', valeur: 0 },
     cMordre: { type: 'mordre', org: 0, cible: 0, x: 0, y: 0 },
@@ -424,6 +429,7 @@ function calculerCandidats(monde, o) {
   }
   for (let a = 0; a < T.n; a++) {
     const c = T.candidats[a]; estimerCandidat(monde, o, c, g);
+    if (O !== null && c.genre === G.morsure) { c.prix *= O.prixMorsure; if (g[3] < O.rancune) g[3] = O.rancune; }
     utiliteDans(c, g, w); if (O !== null) valoirBras(c, g, O);
     // (décision 196, prototype) l'approche d'un bras à couper : ce que vaudrait la coupe, moins le chemin
     if (c.genre === G.appelEtendue && c.valeur > 0) c.U = c.valeur - c.prix;
@@ -618,6 +624,24 @@ function ouvrir(monde, org, T, O) {
       } else if (c.genre === G.appelEtendue && c.valeur === 0) c.U = 0;
     }
     return;
+  }
+  if (O.reste) for (let a = 0; a < T.n; a++) {
+    const c = T.candidats[a]; if ((vaManger(c) && lieuDe(monde, org, T, c.cible, c.x, c.y) !== 0) || (c.genre === G.appelEtendue && c.valeur === 0)) c.U = 0;
+  }
+}
+// (décision 196, prototype) son cœur part vers le flocon de son côté qu'elle mange hors de celui où il est né, à la cellule d'elle la plus proche de son
+// centre ; une fois, tant qu'il ne marche pas et qu'il n'est pas déjà sur un autre flocon
+function demenager(monde, org, T) {
+  const cs = org.etat.coeurs, Gs = monde.etat.gisements, L = monde.L; if (cs.length !== 1 || cs[0].deplacement.actif === 1) return;
+  const ici = monde.gisement[cs[0].cellule], corps = monde.corps[cs[0].cellule], natal = org.etatJ2.lieuNatal ?? (org.etatJ2.lieuNatal = ici); if (ici !== 0 && ici !== natal) return;
+  for (let k = 1; k < Gs.length; k++) {
+    const f = Gs[k]; if (k === natal || !deSonCote(monde, org, f.x, f.y) || !(sousElle(monde, f, org.id, corps) > CONDUITE.bouchee)) continue;
+    let m = -1, dm = Infinity;
+    for (let dy = -f.rayon; dy <= f.rayon; dy++) for (let dx = -f.rayon; dx <= f.rayon; dx++) {
+      const i = (f.y + dy) * L + f.x + dx, d = dx * dx + dy * dy; if (monde.gisement[i] === f.numero && monde.proprio[i] === org.id && monde.corps[i] === corps && d < dm) { dm = d; m = i; }
+    }
+    if (m < 0) continue;
+    const c = T.cDeplacer; c.org = org.id; c.coeur = 0; c.x = m % L; c.y = (m - m % L) / L; executer(monde, c); return;
   }
 }
 // (décision 171 a) (x, y) est-il de son côté : plus près d'un de ses cœurs que de l'endroit d'où est parti le joueur, connu de tous ? Jamais où est
@@ -971,6 +995,8 @@ export function deciderRivales(monde, sortie) {
     if (ch.actif === 0 || !estRivale(monde, o)) continue;
     if (appliquer(monde, O[o], ch, sortie, 8 * o, T) !== 0) n++;
   }
+  const O196 = ouvertureDe(monde);   // (décision 196, prototype)
+  if (O196 !== null && O196.demenage) for (let o = 1; o < nO; o++) if (T.choix[o].actif !== 0 && estRivale(monde, o)) demenager(monde, O[o], T);
   const troc = notionOuverte(monde, 'troc');
   for (let o = 1; o < nO; o++) {
     if (T.choix[o].actif === 0 || !estRivale(monde, o)) continue;
