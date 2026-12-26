@@ -73,7 +73,8 @@ test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « P
     [G.coupeEtrangere, 60, 0, [PREND, 'Aucun Appel libre pour trancher son bras : laisse-la faire, ton corps se referme seul.']],
     [G.morsure, 60, 1, ['Elle ne mord que là où son corps touche le tien.', 'Pour la parer : tranche le bras qui te touche.']],
     [G.morsure, 60, 0, ['Elle ne mord que là où son corps touche le tien.', 'Pour la parer, il te faut un Appel libre : lève une épingle, puis tranche le bras qui te touche.']],
-    [G.poussee, 60, 1, ['Son corps va pousser plus vite vers cette épingle.', 'Là où vous vous touchez, une Poussée ou une Morsure à toi renforce tes cellules.']],
+    // (refondu, lot T2b-1a, décision 182 a : une Poussée fait son chemin et n'engraisse plus le corps. Forme d'avant : « une Poussée ou une Morsure à toi »)
+    [G.poussee, 60, 1, ['Son corps va pousser plus vite vers cette épingle.', 'Là où vous vous touchez, une Morsure à toi renforce tes cellules.']],
     [G.appelEtendue, -400, 1, ['Son corps pousse vers cette épingle.']],
   ];
   for (const [genre, decompte, libres, lignes] of attendus) {
@@ -91,7 +92,7 @@ test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « P
 
 test('164 (d) : le raid de Carmin dit la sienne ; aucune annonce datée ne laisse « Pourquoi » vide', async () => {
   const { feuilleEpingleRivale } = await import('../src/interface/textes/acte1.js');
-  assert.deepEqual(feuilleEpingleRivale({ souche: 3, genre: G.raid, decompte: 100, libres: 2 }).pourquoi, ['Un second chemin te garde la colonie. Sinon, une Poussée vers le pont, puis une Morsure sur elle.']);
+  assert.deepEqual(feuilleEpingleRivale({ souche: 3, genre: G.raid, decompte: 100, libres: 2 }).pourquoi, ['Elle coupera ce pont. Un second chemin te garde la colonie.']);   // (refondu, lot T2b-1a ; avant : « Un second chemin te garde la colonie. Sinon, une Poussée vers le pont, puis une Morsure sur elle. » : la Poussée s'y refuse, bras déjà là)
   for (const [nom, genre] of Object.entries(G)) for (const libres of [0, 1]) for (const decompte of [-1, 60]) {
     const p = feuilleEpingleRivale({ souche: 2, genre, decompte, libres }).pourquoi;
     assert.ok(p.length > 0 && p.every(l => typeof l === 'string' && l.length > 0), `${nom}, ${libres}, ${decompte} : ${JSON.stringify(p)}`); p.forEach(conforme);

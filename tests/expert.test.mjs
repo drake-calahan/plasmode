@@ -570,19 +570,21 @@ test('décision 91 (b) et 64 (c) : l\'expert rend une Veine en déclin inutile (
   }
 });
 
-test('décision 91 (b) : l\'expert ne rend pas une branche qui porte le front d\'un Appel (Le détour, graine 4 au tic 1 680 : B1, ΔR < 0, le gain de l\'Appel perdu) ni une branche qui porte le gisement de l\'objectif (graine 1 au tic 3 720 : VD1, branche de 190 cellules, ΔR = 0, ΔA < 0) ; V < 0', () => {
+test('décision 91 (b) : l\'expert ne rend pas une branche qui porte le front d\'un Appel (Le détour, graine 4 au tic 1 680 : B1, ΔR < 0, le gain de l\'Appel perdu) ni une branche qui porte le gisement de l\'objectif (graine 3 au tic 2 880 : VD1, branche de 121 cellules, ΔR = 0, ΔA < 0) ; V < 0', () => {
+  // (refondu, décision 182 a, lot T2b-1a : la Poussée de l'automate change la partie ; à la graine 1, tic 3 720, VD1 n'est plus candidat. Forme d'avant : cette
+  // graine et ce tic, une branche de 190 cellules)
   const a = rendreAuxTics('detour', 4, [1680]).get(1680), c = candidatRendre(a, 'B1');
   assert.ok(c, 'graine 4 : B1 n\'est pas candidat');
   assert.equal(c.est.n, a.apercu.B1[0], 'graine 4 : branche aval');
   assert.ok(c.dR < 0, `graine 4, B1 : ΔR = ${c.dR}`);
   assert.ok(c.V < 0, `graine 4, B1 : V = ${c.V}`);
-  const b = rendreAuxTics('detour', 1, [3720]).get(3720), d = candidatRendre(b, 'VD1');
-  assert.ok(d, 'graine 1 : VD1 n\'est pas candidat');
-  assert.equal(d.est.n, b.apercu.VD1[0], 'graine 1 : branche aval');
-  assert.ok(d.est.n >= 100, `graine 1 : branche de ${d.est.n} cellules`);
-  assert.equal(d.dR, 0, 'graine 1, VD1 : ΔR (le revenu de la branche passe son entretien)');
-  assert.ok(d.dA < 0, `graine 1, VD1 : ΔA = ${d.dA}`);
-  assert.ok(d.V < 0, `graine 1, VD1 : V = ${d.V}`);
+  const b = rendreAuxTics('detour', 3, [2880]).get(2880), d = candidatRendre(b, 'VD1');
+  assert.ok(d, 'graine 3 : VD1 n\'est pas candidat');
+  assert.equal(d.est.n, b.apercu.VD1[0], 'graine 3 : branche aval');
+  assert.ok(d.est.n >= 100, `graine 3 : branche de ${d.est.n} cellules`);
+  assert.equal(d.dR, 0, 'graine 3, VD1 : ΔR (le revenu de la branche passe son entretien)');
+  assert.ok(d.dA < 0, `graine 3, VD1 : ΔA = ${d.dA}`);
+  assert.ok(d.V < 0, `graine 3, VD1 : V = ${d.V}`);
   assert.equal(b.decision, null);
 });
 

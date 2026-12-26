@@ -99,7 +99,8 @@ test('I5-carmin (2) : les lignes de Carmin — un identifiant et un ancrage par 
   assert.match(texte('carmin.siteMur'), /Citerne/);
   assert.match(texte('carmin.siteMur'), /\[Confirmer\]/);
   assert.match(texte('carmin.raid.conseil'), /pont/);
-  assert.match(texte('carmin.raid.conseil'), /Poussée|Morsure/);
+  // (refondu, lot T2b-1a, décision 182 b : une Poussée vers un pont que tu tiens se refuse, bras déjà là ; forme d'avant : /Poussée|Morsure/)
+  assert.match(texte('carmin.raid.conseil'), /second chemin/);
 
   const lecteur = creerLecteur();
   const nourri = (evs, notions = NOTIONS) => {
@@ -271,7 +272,7 @@ test('I5-carmin (6) : 144 (c) — le panneau Menace du raid daté : dès 0:00, p
   assert.equal(m2.genre, 'raid');
   assert.ok(!m2.prevue);
   assert.match(m2.titre, /^Raid · 0:18$/);
-  assert.match(m2.ligne, /Poussée/);
+  assert.match(m2.ligne, /second chemin/);   // (refondu, lot T2b-1a ; forme d'avant : /Poussée/)
   conforme(m2.ligne);
   // par le modèle du HUD : le panneau Menace de Carmin dès 0:00
   assert.equal(modele(vue(0)).menace.titre, 'Carmin : raids dans 6:00');
