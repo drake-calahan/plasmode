@@ -300,7 +300,7 @@ function tissuOrganisme(monde, org) {
   const kM = dt / P.tauTissu, use0 = P.usage0, useH = P.usageDemi, kGa = P.kGaine, qGa = P.qGaine;
   const pV = P.pVeine, Dprot = P.Dprotege, DprotH = P.DprotegeDemi, pI = P.pEmpreinte, mAlim = P.mNourrie;
   // (essai « la même faim », B et C) la fonte du corps du joueur dont le cœur ne mange pas ; son cœur ne fond pas
-  const FJ = org.id === 1 ? T.fonteJoueur : undefined, fj = FJ !== undefined ? FJ[2] * dt : 0, cj = FJ !== undefined ? FJ[1] : -1, corpsJ = monde.corps, labJ = cj >= 0 ? corpsJ[cj] : -1;
+  const FJ = T.fontes !== undefined ? T.fontes[org.id] : undefined, fj = FJ !== undefined ? FJ[2] * dt : 0, cj = FJ !== undefined ? FJ[1] : -1, corpsJ = monde.corps, labJ = cj >= 0 ? corpsJ[cj] : -1;
   const recy = P.recyclage, sLow = P.sFaim, kFaim = P.kFaim * dt;
   // les cellules des cœurs repus de l'organisme (vivants, sur une cellule de l'organisme), marquées pour ce tic
   const repuIci = T.coeurRepuIci, coeurs = org.etat.coeurs, proprio = monde.proprio;
@@ -343,6 +343,7 @@ function tissuOrganisme(monde, org) {
     // après cette boucle) remplace la résorption
     const ri = rendue[i], xg = i % LG, yg = (i / LG) | 0;
     t *= 1 - 0.5 * ((xg >= gx0) & (xg <= gx1) & (yg >= gy0) & (yg <= gy1));
+    if (fj > 0 && i === cj && t < mi) t = mi;   // (essai) B et C : le cœur ne fond pas, ni par la faim ni par la résorption
     cible[i] = ri === 0 ? t : 0;
     if ((t < mi) & (ri === 0)) {
       // (point d'appel facteurEntretien du J2 : attrition du territoire, lampe ; appelé seulement s'il n'est pas neutre)

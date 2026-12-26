@@ -140,15 +140,17 @@ export function loinDuFlocon(monde, org, coeur) {
   }
   return true;
 }
-// (essai) B et C : le compte des pas où le cœur du joueur ne mange pas ; au bout de DELAI, son corps fond (tissu.js), son cœur non
-function compterFaim(monde) {
-  const T = monde.travail, org = monde.organismes[1], cs = org.etat.coeurs; T.fonteJoueur ??= new Float64Array(4);
+// (essai) B et C : le compte des pas où un cœur ne mange pas ; au bout de DELAI, son corps fond (tissu.js), son cœur non. DEUX=1 : Azur aussi. T.fontes[org] : [pas, cellule du cœur, part fondue par seconde, pas de fonte]
+export const DEUX = env('DEUX', '') === '1';
+function compterFaim(monde, o) {
+  const T = monde.travail, org = monde.organismes[o]; T.fontes ??= []; if (org === undefined) return;
+  const F = T.fontes[o] ??= new Float64Array(4), cs = org.etat.coeurs;
   let c = -1; for (let h = 0; h < cs.length && c < 0; h++) if (coeurCompte(cs, h)) c = cs[h].cellule;
   const faim = c >= 0 && (FAIM === 'B' ? assiegee(monde, org, null, c) : loinDuFlocon(monde, org, c));
-  T.fonteJoueur[0] = faim ? T.fonteJoueur[0] + 1 : 0; T.fonteJoueur[1] = c; T.fonteJoueur[2] = T.fonteJoueur[0] >= DELAI ? FONTE : 0; if (T.fonteJoueur[2] > 0) T.fonteJoueur[3]++;
+  F[0] = faim ? F[0] + 1 : 0; F[1] = c; F[2] = F[0] >= DELAI ? FONTE : 0; if (F[2] > 0) F[3]++;
 }
 export function evaluerMercis(monde, sansK) {
-  if (FAIM === 'B' || FAIM === 'C') compterFaim(monde);
+  if (FAIM === 'B' || FAIM === 'C') { compterFaim(monde, 1); if (DEUX) compterFaim(monde, 2); }
   const T = monde.travail, O = monde.organismes, nO = O.length, M = monde.etatJ2.mercis, tic = monde.tic;
   const { proprio, voisin, mur, pasX, pasY } = monde, cF = T.cF, cK = T.cK, soucheDe = T.soucheDe, R = T.contactTenue;
   for (let q = 1; q < nO; q++) {

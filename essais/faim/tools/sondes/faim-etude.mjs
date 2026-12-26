@@ -7,7 +7,7 @@ import { assiegee, coeurCompte, loinDuFlocon, vivresDuCoeur, FAIM } from '../../
 import * as F from '../../src/logique/trame-format.js';
 const lire = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; }, [a, b = a] = lire('graines', '501').split('-').map(Number), coeur = process.argv.includes('--coeur');
 for (const plan of lire('plans', 'vivres').split(',')) for (let g = a; g <= b; g++) {
-  const S = suivreEcran('contact', { suit: PLANS[plan].suit === true, coeur }), s = [], ev1 = [], sieges = [], loins = [], w = [0, 0]; let M = null, siege = null, loin = null, avant = 0;
+  const S = suivreEcran('contact', { suit: PLANS[plan].suit === true || coeur, coeur }), loinsAzur = [], s = [], ev1 = [], sieges = [], loins = [], w = [0, 0]; let M = null, siege = null, loin = null, avant = 0, loinA = null;
   // la plus courte distance (à vol d'oiseau) du corps au flocon non vide le plus proche, et son numéro
   const pres = () => { const L = M.L, gis = M.gisement, org = M.organismes[1]; let d = 1e9, n = 0; for (let i = 0; i < gis.length; i++) { if (gis[i] === 0) continue; let r = 0; for (const q of M.reserve) r += q[i]; if (!(r > 0)) continue; const x = i % L, y = (i - x) / L; for (let k = 0; k < org.n; k++) { const j = org.liste[k], u = j % L - x, v = (j - j % L) / L - y, e = u * u + v * v; if (e < d) { d = e; n = gis[i] - 1; } } } return [Math.round(Math.sqrt(d)), n]; };
   const p = partieEcranJ2('contact', g, { decider: joueurDePlan(plan),
@@ -22,6 +22,7 @@ for (const plan of lire('plans', 'vivres').split(',')) for (let g = a; g <= b; g
         else if (e.type === 'rupture') ev1.push([t, 'rupture', e.cause ?? null]);
       }
       if (t % 10 !== 1) return;
+      { const o = M.organismes[2], q = o?.etat.coeurs ?? []; let k = -1; for (let h = 0; h < q.length && k < 0; h++) if (coeurCompte(q, h)) k = q[h].cellule; if (k >= 0 && loinDuFlocon(M, o, k)) { if (loinA === null) loinsAzur.push(loinA = [t, t]); loinA[1] = t; } else loinA = null; }
       let c = -1; const cs = org.etat.coeurs; for (let h = 0; h < cs.length && c < 0; h++) if (coeurCompte(cs, h)) c = cs[h].cellule;
       if (c < 0) return;
       const x = assiegee(M, org, null, c), y = loinDuFlocon(M, org, c);
@@ -33,5 +34,5 @@ for (const plan of lire('plans', 'vivres').split(',')) for (let g = a; g <= b; g
       const tenus = []; for (let r = 0; r < F.GI_LIGNES; r++) { const k = r * F.GI_LARGEUR; if (v.gisements[k + F.GI_NUMERO] >= 0 && (v.gisements[k + F.GI_TENU_RAYON] & 1)) tenus.push(v.gisements[k + F.GI_NUMERO]); }
       s.push([v.tic / 10, C[F.CO_X], C[F.CO_Y], Math.round(C[F.CO_TRESOR]), C[F.CO_FAIM], n, tenus.join('')]);
     } });
-  console.log(JSON.stringify({ faim: FAIM || 'base', plan: plan + (coeur ? '+coeur' : ''), graine: g, ...p.issue, fonte: M.travail.fonteJoueur?.[3] ?? 0, sieges, loins, ev: ev1, propositions: S.propositions, s }));
+  console.log(JSON.stringify({ faim: process.env.NOM ?? (FAIM || 'base'), plan: plan + (coeur ? '+coeur' : ''), graine: g, ...p.issue, fonte: M.travail.fontes?.[1]?.[3] ?? 0, fonteAzur: M.travail.fontes?.[2]?.[3] ?? 0, sieges, loins, loinsAzur, ev: ev1, propositions: S.propositions, s }));
 }
