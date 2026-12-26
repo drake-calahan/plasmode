@@ -186,7 +186,7 @@ test('B2 : « Remplacer quelle épingle ? » — l\'annonce du verrou et les ép
   const v = vueDe({ tic: 300, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 68, y: 52, t0: 50 }], jetons: { libres: 0 } });
   assert.deepEqual(questionDe(v, { x: 80, y: 40, typeAppel: 'etendue' }), {
     // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
-    texte: 'Remplacer quelle épingle ?', annonce: 'Un Appel se libère dans 6 s',
+    texte: 'Remplacer quelle épingle ?', annonce: 'Un Appel se libère en 6 s',
     epingles: [{ numero: 5, rang: 1, texte: 'Cible 1 : flocon de classe moyenne · âge 0:25' }, { numero: 3, rang: 2, texte: 'Cible 2 : sol · âge 0:20' }] });
   // chaque choix porte le rang que la surcouche écrit près de son épingle sur la carte (banc, ctr-d-07-question)
   assert.equal(questionDe(v, null), null);
@@ -364,7 +364,7 @@ test('B2 : le DOM — les boutons rendent leur nom au contrôle, les cartes leur
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : une espace ordinaire)
   assert.equal(role(q, 'texte').textContent, 'Remplacer quelle épingle\u00a0?');
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' »)
-  assert.equal(role(q, 'annonce').textContent, 'Un Appel se libère dans 6 s');
+  assert.equal(role(q, 'annonce').textContent, 'Un Appel se libère en 6 s');
   const choix = chercher(q, e => e.getAttribute('data-epingle') !== null);
   assert.deepEqual(choix.map(e => e.getAttribute('data-epingle')), ['3', '5']);
   choix[1].declencher('click');

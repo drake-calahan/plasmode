@@ -33,11 +33,11 @@ test('164 (h) : l\'écran ne dit jamais « jeton » au joueur : c\'est un Appel'
   assert.deepEqual(ecrites, []);
 });
 
-test('164 (h) : pendant « Remplacer quelle épingle ? », l\'écran dit « Un Appel se libère dans 6 s », et le bandeau compte les Appels', () => {
+test('164 (h) : pendant « Remplacer quelle épingle ? », l\'écran dit « Un Appel se libère en 6 s », et le bandeau compte les Appels', () => {
   const b = banc(); b.trame({ jetons: { libres: 0 } }); b.clic([40, 30]);
   const m = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707, { j2: true, u1: true }), notions: TOUT });
   assert.ok(m.question, 'la question est ouverte'); assert.equal(m.question.texte, 'Remplacer quelle épingle ?');
-  assert.equal(m.question.annonce, 'Un Appel se libère dans 6 s'); conforme(m.question.annonce);
+  assert.equal(m.question.annonce, 'Un Appel se libère en 6 s'); conforme(m.question.annonce);
   b.trame({ jetons: { libres: 1, verrous: [{ fin: 340 }] } });
   const n = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: disposition(823, 707, { j2: true, u1: true }), notions: TOUT });
   assert.match(n.bandeau.decompte, /^Appel libre dans /);

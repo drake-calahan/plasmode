@@ -97,9 +97,9 @@ test('189 (a) : hors de portée, tant que l\'aperçu calcule, il ne dit pas « T
 
 test('189 (a) : la question « Remplacer quelle épingle ? » vient avant tout aperçu : elle dit que ton corps ne la touche pas ici, jamais « Trop loin »', () => {
   const dite = (lignes, x) => net(questionDe(vue(lignes, champ({ code: 0 }), 0), mordre(x), undefined).annonce);
-  assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère dans 6 s'); conforme('Ton corps ne la touche pas ici');
-  assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère dans 6 s');
-  assert.equal(dite(DELIE, 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère dans 6 s');
+  assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère en 6 s'); conforme('Ton corps ne la touche pas ici');
+  assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère en 6 s');
+  assert.equal(dite(DELIE, 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère en 6 s');
 });
 
 // ---------------------------------------------------------------- les directions, comme partout ailleurs

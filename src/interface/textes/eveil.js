@@ -54,7 +54,7 @@ export const CONSEILS = gele({
 export const ETIQUETTES = gele({
   coeurRepu: 'Cœur repu', coeurAffame: 'Cœur affamé', lever: 'Lever', temps: 'Temps', lentille: 'Lentille', flux: 'Flux',
   commencer: 'Commencer', continuer: 'Continuer', rejouer: 'Rejouer', fermer: 'Fermer', question: 'Remplacer quelle épingle ?',
-  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceQuestion: 'Un Appel se libère dans 6 s', repu: 'repu', pause: 'pause',
+  vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceQuestion: 'Un Appel se libère en 6 s', repu: 'repu', pause: 'pause',
   plus: '+', moins: '−', aucuneLentille: 'aucune',
   // la carte de titre, les puces, la planche, le ruban et les jetons du bandeau (noms lus par un lecteur d'écran)
   jeu: 'PLASMODE', epingle: 'Épingle', coeur: 'Cœur', planche: 'Planche datée', appel: 'Appel',

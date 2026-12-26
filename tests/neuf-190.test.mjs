@@ -384,7 +384,8 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
   // la tête : le titre et [Fermer], le seul ; elle vient la première, les lignes ensuite, le choix des raccourcis à la fin
   const carte = ouvrir('dedale'), tete = carte.children[0], fermer = chercher(carte, e => e.getAttribute && e.getAttribute('data-nom') === 'fermer');
   assert.equal(tete.getAttribute('data-role'), 'aide-tete'); assert.equal(fermer.length, 1); const dans = (e, x) => e === x || chercher(e, y => y === x).length === 1; assert.ok(dans(tete, fermer[0]) && dans(tete, role(carte, 'aide-titre')));
-  const rang = r => carte.children.findIndex(e => dans(e, role(carte, r))); assert.deepEqual([rang('aide-tete'), rang('geste'), rang('raccourcis')], [0, 1, 2]);
+  // (T2b-4, décision 206 b, 5 : « Les signes », leur titre et leurs lignes, viennent sous les gestes ; forme d'avant : les raccourcis au rang 2)
+  const rang = r => carte.children.findIndex(e => dans(e, role(carte, r))); assert.deepEqual([rang('aide-tete'), rang('geste'), rang('signes-titre'), rang('signe'), rang('raccourcis')], [0, 1, 2, 3, 4]);
   // la tête ne défile pas avec la page, et le bouton y fait 44 px au moins
   const regle = sel => { const r = STYLE.split('\n').filter(l => l.startsWith(`${sel} {`)); assert.equal(r.length, 1, sel); return r[0]; };
   assert.match(regle('.hud .cartePleine .tete'), /position: sticky; top: 0;/); assert.match(regle('.hud .cartePleine[data-role="aide-gestes"]'), /padding-top: 0;/, 'le navigateur compte la marge de la carte : la tête s\'arrêtait 48 px plus bas'); assert.match(regle('.hud .cartePleine .tete'), /background: #/); assert.match(regle('.hud .cartePleine .tete button'), /position: absolute;[^}]*right: \d+px/);

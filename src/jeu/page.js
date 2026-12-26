@@ -474,7 +474,7 @@ export function creerSeance({
       if (resultat.de !== H) { resultat.de = H; resultat.r = resultatFantomeCarte(H); resultat.texte = null; }
       return resultat.r;
     },
-    /** La ligne du résultat sous la carte (« 10 pouls : + 1,2 S/pouls · + 3 cellules »), faite une fois, sinon null. */
+    /** La ligne du résultat sous la carte (« 60 s : + 1,2 S/pouls · + 3 cellules »), faite une fois, sinon null. */
     texteResultatCarte() {
       const r = S.resultatCarte();
       if (r === null) return null;
