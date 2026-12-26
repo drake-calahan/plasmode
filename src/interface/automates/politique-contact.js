@@ -50,7 +50,8 @@
 // 0 bis (décision 158 e du J3, tâche S1-2a2). au même endroit, son propre cœur : affamé depuis FAIM_COEUR pouls (la faim où il marcherait seul),
 //    il l'envoie (deplacerCoeur, aucun jeton) le long de son corps vers le flocon tenu le plus proche par le corps, jusqu'au bout : affamé, ses pas sont
 //    gratuits (décision 164 g). (Décision 191 a, lot T2b-1a) Avant, d'autant de pas que son trésor en paie (2 S le pas), un choix gardé tant que le cœur
-//    marchait aussi seul : trésor vide, il ne l'envoyait pas, et ce cœur mourait de faim en place. Un cœur qui marche déjà, seul ou envoyé, n'est pas envoyé.
+//    marchait aussi seul : trésor vide, il ne l'envoyait pas, et ce cœur mourait de faim en place. Un cœur qui marche déjà, seul ou envoyé, n'est pas envoyé ;
+//    à LOIN_DU_FLOCON pas ou moins de son but, il n'est pas renvoyé.
 // Le cœur d'Azur : la trame ne le marque pas avant le champ 51 ; le Scripté le lit dans ses options (`coeurAzur`, le départ de la rivale
 // dans les données du lieu, (92, 57) par défaut : la goutte bleue que l'écran montre au départ).
 import {
@@ -59,6 +60,7 @@ import {
   CO_X, CO_Y, CO_FAIM, CO_CIBLE_X, TA_CX, TA_CY, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe,
 } from '../lecteur-trame.js';
 import { LOIN, coeurAzur } from '../vue-ecran.js';
+import { LOIN_DU_FLOCON } from '../propositions.js';
 import { coupeQuiAffame, coupeQuiPrive } from './coupe-affame.js';
 import {
   decide, jetonsLibres, tacheProche, creerSuivi, suivreAtteintes, finDecision, centreTache, centreGisement, ligneGisement, tenu,
@@ -260,6 +262,10 @@ function deplacerSonCoeur(vue, sortie, memoire) {
   const parti = but === memoire.coeurVers && depart !== memoire.coeurDe;
   memoire.coeurDe = depart;
   if (but < 0 || parti) return;
+  // (décision 191 a, lot T2b-1a) sur le flocon ou à son bord, aucun pas ne le nourrirait mieux : l'écran ne propose plus de l'en rapprocher (propositions.js), il ne l'envoie plus
+  let pas = 0;
+  for (let i = but; i !== depart; i = de.get(i)) pas++;
+  if (pas <= LOIN_DU_FLOCON) return;
   memoire.coeurVers = but;
   sortie.push({ type: 'deplacerCoeur', coeur: 0, x: but % W, y: (but - (but % W)) / W });
 }
