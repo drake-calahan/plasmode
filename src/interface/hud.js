@@ -1830,19 +1830,27 @@ export function questionDe(vue, question, attendus) {
  * × 2 en cadre pointillé (`{ cx, cy, rayon, facteur, x, y, pointille: true }`) s'ouvre au-dessus du doigt (au-dessous
  * près du haut de l'écran) et la carte se pose à côté d'elle ; à la souris, la carte suit le pointeur, 16 px en bas à
  * droite (de l'autre côté près d'un bord). La hauteur de la carte compte ses lignes coupées à 27 signes.
+ * (T2b-4, décision 206) `dite` : le mot du signe ou du front qui est là (signes.js, phraseSous), en tête de la carte ; seul, là où la maille n'a rien à lire.
  */
-export function carteDe(vue, lecture, camera, d, menaces = AUCUNE, flocons = AUCUNE) {
+export function carteDe(vue, lecture, camera, d, menaces = AUCUNE, flocons = AUCUNE, dite = null) {
   if (!lecture) return null;
   const w = versMonde(camera, lecture.x, lecture.y), l = lectureDe(vue, Math.floor(w.x), Math.floor(w.y));
-  if (!l) return null;
+  if (!l && dite === null) return null;
   // (lot U1d, U1-13 ; audit M2) sous u1, la ligne en mots d'abord (16 px), puis les chiffres (carteLectureU1)
-  const u1 = d.u1 === true, mots = u1 ? 1 : 0;
+  const u1 = d.u1 === true, mots = u1 || dite !== null ? 1 : 0;
+  if (!l) return poserCarte([dite], 1, lecture, d, menaces, flocons);
   if (l.flocon) l.flocon.autre = l.flocon.org > 0 ? nomSouche(soucheDe(vue, l.flocon.org)) : null;
   const lignes = u1 ? carteLectureU1(l) : carteLecture(l);
   // (sprint S1, lot S1-1d, § 3.4 ; S1-07) la cellule d'une autre souche porte son nom (« Capillaire d'Azur »)
   if (u1 && !l.flocon && !l.tache) lignes[0] = motsDeCellule(vue, Math.floor(w.x), Math.floor(w.y), l);
   if (!u1 && l.flocon) { const f = feuilleFlocon(l.flocon); lignes.push(f.vu, f.pourquoi); }
   else if (!u1 && l.tache) { const f = feuilleTache(l.tache); lignes.push(f.vu, f.pourquoi); }
+  if (dite !== null) lignes.unshift(dite);
+  return poserCarte(lignes, mots, lecture, d, menaces, flocons);
+}
+// la place de la carte de `lignes`, les `mots` premières en grand
+function poserCarte(lignes, mots, lecture, d, menaces, flocons) {
+  const u1 = d.u1 === true;
   // (lot U1e, 138 d) la hauteur à l'échelle e : 27 / e signes par ligne, 18 × e px par ligne (22 × e en mots), comme le
   // style de la carte (police var(--t), interligne 18 px × e, largeur fixe). Forme d'avant : 2 × 12 + 18 × (lignes à 27
   // signes) + mots × 4, quelle que soit l'échelle.
@@ -2155,14 +2163,15 @@ const travailLecture = () => ({
   lignes: [], sortie: { lignes: null, mots: 0, x: 0.5, y: 0.5, l: 0, h: 0, loupe: null },
   loupe: { cx: 0.5, cy: 0.5, rayon: 0, facteur: 0, x: 0.5, y: 0.5, pointille: true },
 });
-function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUNE) {
+function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUNE, dite = null) {
   // (la cellule lue, sans objet neuf : celle de carteDe, Math.floor du point du monde ; hors de la maille, aucune carte)
   const i = cellule(camera, lecture.x, lecture.y);
-  if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d, menaces, flocons);
+  if (i < 0 || camera.largeur !== vue.W) return carteDe(vue, lecture, camera, d, menaces, flocons, dite);
   const x0 = i % vue.W, l = lectureDans(vue, x0, (i - x0) / vue.W, c.s, c.f, c.t);
-  if (!l) return null;
+  if (!l) return dite === null ? null : carteDe(vue, lecture, camera, d, menaces, flocons, dite);
   const L = c.lignes, u1 = d.u1 === true, f = l.flocon, t = l.tache;
   let n = 0;
+  if (dite !== null) L[n++] = dite;
   if (u1) {
     // (lot U1d, U1-13) les lignes de carteLectureU1, gardées par la valeur qu'elles affichent
     if (f !== null) { L[n++] = L_MOTS_FLOCON(classeDe(f.resteInitial), f.tenu ? 1 : 0, Math.round(f.reste) | 0, f.org > 0 ? soucheDe(vue, f.org) | 0 : 0); L[n++] = L_DEBIT_FLOCON(Math.round(f.debit)); L[n++] = L_FLOCON_POURQUOI(f.distance); }
@@ -2182,7 +2191,7 @@ function carteDans(vue, lecture, camera, d, c, menaces = AUCUNE, flocons = AUCUN
   }
   tronquer(L, n);
   // (lot U1e, 138 d) la hauteur à l'échelle e, comme carteDe
-  const mots = u1 ? 1 : 0, e = echelleCarte(d), signes = e > 1 ? Math.floor(SIGNES_PAR_LIGNE / e) : SIGNES_PAR_LIGNE;
+  const mots = u1 || dite !== null ? 1 : 0, e = echelleCarte(d), signes = e > 1 ? Math.floor(SIGNES_PAR_LIGNE / e) : SIGNES_PAR_LIGNE;
   let k = 0, k0 = 0;
   for (let a = 0; a < n; a++) { const m = Math.max(1, Math.ceil(L[a].length / signes)); if (a === 0 && mots) k0 = m; else k += m; }
   const h = hauteurCarte(k, k0, e), LL = d.largeur, H = d.hauteur, px = lecture.x, py = lecture.y, o = c.sortie;
@@ -2570,7 +2579,7 @@ function travailHud(m) {
         coeur: { genre: 'coeur', vu: [''], pourquoi: [''], decision: null } },
       question: { vue: null, tic: -1, q: null, valeur: null, travail: travailQuestion() },
       puces: { vue: null, tic: -1, f: null, liste: null, n: -1, valeur: null, sig: new Float64Array(2 * PUCES), ns: 0, tampon: new Float64Array(2 * PUCES) },
-      lecture: { vue: null, tic: -1, x: NaN, y: NaN, doigt: false, cx: NaN, cy: NaN, echelle: NaN, L: NaN, H: NaN, valeur: null, travail: travailLecture() },
+      lecture: { vue: null, tic: -1, x: NaN, y: NaN, doigt: false, cx: NaN, cy: NaN, echelle: NaN, L: NaN, H: NaN, dite: null, valeur: null, travail: travailLecture() },
     };
     TRAVAUX_HUD.set(m, t);
   }
@@ -2655,12 +2664,13 @@ function signaturePuces(vue, l, sig) {
   }
   return 2 * n;
 }
-function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE) {
+function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE, dite = null) {
   if (!l) return null;
   if (c.vue === vue && c.tic === vue.tic && c.x === l.x && c.y === l.y && c.doigt === !!l.doigt && c.cx === camera.cx && c.cy === camera.cy
-    && c.echelle === camera.echelle && c.L === d.largeur && c.H === d.hauteur) return c.valeur;
+    && c.echelle === camera.echelle && c.L === d.largeur && c.H === d.hauteur && c.dite === dite) return c.valeur;
+  c.dite = dite;
   c.vue = vue; c.tic = vue.tic; c.x = l.x; c.y = l.y; c.doigt = !!l.doigt; c.cx = camera.cx; c.cy = camera.cy; c.echelle = camera.echelle; c.L = d.largeur; c.H = d.hauteur;
-  return (c.valeur = carteDans(vue, l, camera, d, c.travail, menaces, flocons));
+  return (c.valeur = carteDans(vue, l, camera, d, c.travail, menaces, flocons, dite));
 }
 /**
  * (Sprint S1, lot S1-1d, § 3.2 et § 3.5) Où s'écrit un refus ou ce que dit un geste raté : entre les panneaux du paysage ; au
@@ -3000,7 +3010,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, datees = AUCUNE }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, datees = AUCUNE, signes = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
@@ -3083,7 +3093,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
-  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons) : carteDe(vue, e.lecture, camera, d, menaces, flocons);
+  const dite = signes !== null && e.lecture ? signes.phraseSous(e.lecture.x, e.lecture.y) : null;   // (T2b-4, 206) ce qui est dessiné là se dit ici
+  m.lecture = garder ? lectureGardee(t.lecture, vue, e.lecture, camera, d, menaces, flocons, dite) : carteDe(vue, e.lecture, camera, d, menaces, flocons, dite);
   const l = e.loupe;
   if (l) { const o = t.loupe; o.x = l.x; o.y = l.y; o.cx = l.cx; o.cy = l.cy; o.rayon = l.rayon; o.facteur = l.facteur; m.loupe = o; } else m.loupe = null;
   // la puce évite aussi les places fixes du HUD : le bandeau, la carte d'objectif, la ligne du carnet (là où elle est

@@ -60,6 +60,7 @@ test('206 b : aucune perte ne se tait : chaque cellule vue qui perd au contact a
   const v = lire([[66, 49, 3], [66, 50, 3], [66, 51, 3], [66, 52, 3], [66, 53, 3], [66, 54, 3], [67, 48, 9], [67, 57, 9]]), { f, dents } = dessiner(v);
   assert.equal(f.nSoi, 6); assert.equal(f.nElle, 2); assert.equal(f.dents.n, 8, '67, 48 et 67, 57 ne touchent ton corps que par un coin');
   const bleues = dents.filter(t => t.couleur === BLEU); assert.ok(bleues.every(t => Math.abs(t.pointe[1] - t.base[1]) < 0.01 && t.pointe[0] < t.base[0]), 'une scie, et non un buisson');
+  const [bas] = dents.filter(t => t.couleur === OR).sort((p, q) => q.base[1] - p.base[1]); assert.ok(bas.pointe[0] > bas.base[0] && bas.pointe[1] > bas.base[1], 'pressée par le coin en haut à gauche, sa dent entre vers le bas à droite');
 });
 test('206 b, 4 : le mot d\'un combat est à la souris, en secondes, et la carte ne l\'écrit plus', () => {
   const v = lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]]), q = pageDe(v);

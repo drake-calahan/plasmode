@@ -1461,7 +1461,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (let k = 0; k < c.poussees.length; k++) { const o = c.poussees[k]; texte(o.texte, placer(o.x, o.y, mesurer(o.texte))); }
   }
   let camera0 = null, cameraRess = null;
-  const eviterRess = [], optionsRess = { mesurer, echelle: 1, fortes: eviterRess, nFortes: 0, bandeau: AUCUNE_PLACE, sansTombe: false, anneau: null, evites: [], nTrajet: 0, annonces: [] };
+  const eviterRess = [], optionsRess = { mesurer, echelle: 1, fortes: eviterRess, nFortes: 0, bandeau: AUCUNE_PLACE, sansTombe: false, anneau: null, evites: [], nTrajet: 0, annonces: [], muets: null };
   const versEcranRess = (x, y, q) => centreDans(cameraRess, x, y, q);   // (184 g) écrit dans le point que placerRessenti donne
 
   // (S1-1d) ces trois-là hors de dessiner : V8 a un budget d'intégration par fonction, et dessiner, plus longue d'eux, le dépassait
@@ -1535,7 +1535,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
 
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
   // (modeleHud, m.emergences), auxquelles les chiffres de la lentille cèdent (cederAuxPuces)
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null, ressenti = null, eviterRessenti = eviter, carnet = null, sansTombe = false } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, avantTrace = null, ressenti = null, eviterRessenti = eviter, carnet = null, sansTombe = false, muets = null } = {}) {
     d = densite() || 1;
     echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
@@ -1558,6 +1558,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // (S1-1d, § 3.3) le ressenti (ressenti.js) : posé après la scène, devant ses étiquettes fortes, celles de la Solidité et
     // le bandeau ; les chiffres de la lentille lui cèdent, et les puces l'évitent (etiquettesScene)
+    optionsRess.muets = muets;   // (T2b-4, 206) ce que les signes disent, la toile ne l'écrit plus
     if (ressenti !== null) poserLeRessenti(s, vue, ressenti, sansTombe, camera, eviterRessenti);
     if (typeof avantTrace === 'function') cederAuxPuces(s, avantTrace(s));
     if (!ctx) return s;

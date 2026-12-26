@@ -77,7 +77,7 @@ function estRoute(vue, numero) {
 export function creerRessenti() {
   const arrets = creerArrets();   // (décision 183) ce qui arrête chaque Appel
   const gain = creerGain();     // (décision 194) où va le gain, et pourquoi il baisse : au panneau Économie, jamais sur la carte
-  const modele = { gain: gain.modele, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
+  const modele = { gain: gain.modele, services: [], arrets: arrets.dits, ruptures: [], tombes: [], combats: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], enPlace = null;   // enPlace : la phrase vraie d'un cœur affamé qui reste en place, à cette trame
@@ -364,10 +364,8 @@ export function creerRessenti() {
   }
   function tombes(vue) {
     const K = vue.contact, P = vue.proprio, W = vue.W, L = modele.tombes;
-    L.length = 0; mordues.length = 0;
-    let proche = false;
-    for (let i = 0; i < vue.N; i++) if (K[i] > 0 && K[i] !== CONTACT_SANS_PERTE) { mordues.push(i); proche = proche || K[i] <= TOMBE_MAX; }
-    if (!proche) return;
+    L.length = 0; mordues.length = 0; modele.combats.length = 0;
+    for (let i = 0; i < vue.N; i++) if (K[i] > 0 && K[i] !== CONTACT_SANS_PERTE) mordues.push(i);
     // `mordues` se vide combat par combat : [0, fait[ est à un combat déjà dit, [fait, haut[ au combat en cours
     for (let fait = 0, haut = 0; fait < mordues.length; fait = haut) {
       let mieux = mordues[fait], miennes = 0, parElle = false, parToi = false, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
@@ -383,9 +381,10 @@ export function creerRessenti() {
           if (Math.abs(u - x) <= DISTANCE_COMBAT && Math.abs((j - u) / W - y) <= DISTANCE_COMBAT) { mordues[q] = mordues[haut]; mordues[haut++] = j; }
         }
       }
-      if (K[mieux] > TOMBE_MAX) continue;
       const x = mieux % W, soi = P[mieux] === JOUEUR, reste = face.gris > 0 && miennes === haut - fait;
-      const dit = { n: K[mieux], soi, miennes, leurs: haut - fait - miennes, souche: face.org > 0 ? soucheDe(vue, face.org) : face.org, reste, contreMoi: face.moi, parElle, parToi };
+      // (T2b-4, 206) tous les combats, pour la souris ; la carte n'écrivait que ceux où une cellule tombe bientôt
+      const dit = { x0, y0, x1, y1, n: K[mieux], soi, miennes, leurs: haut - fait - miennes, souche: face.org > 0 ? soucheDe(vue, face.org) : face.org, reste, contreMoi: face.moi, parElle, parToi };
+      modele.combats.push(dit); if (K[mieux] > TOMBE_MAX) continue;
       L.push({ x, y: (mieux - x) / W, texte: combat(dit), court: combat(dit, true), soi, n: K[mieux], x0, y0, x1, y1, reste });
     }
     if (L.length > 1) L.sort((a, b) => a.n - b.n || a.y - b.y || a.x - b.x);
@@ -515,14 +514,15 @@ const RAYON_COUTURE = 9;
  * (S1-2c2, lot-s1-2c1b § 5) Le mot d'une épingle prend d'abord, lui aussi, une place hors des autres épingles et des flocons (celui qu'elle
  * désigne ne compte pas) ; la faim d'un cœur ne se colle pas à une rupture : à ECART_ALERTES px au moins, à côté, ou elle attend.
  * (T2b-1b) `coutures: [{ x, y, px, py, r }]` : les croix d'une rupture de ton corps et les trous devant un bras, leur cellule, leur centre et leur rayon à l'écran (couture.js).
+ * (T2b-4, 206) `muets` : les genres de mots que les signes disent (signes.js, MUETS) ; ils ne se posent pas.
  * (Décision 172 c) Les `nTrajet` premières des `evites` sont les segments de la flèche du cœur en marche : sans place libre, un mot couvre un flocon ou
  * une épingle avant de la couvrir.
  */
-export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = RIEN, nFortes = fortes.length, bandeau = RIEN, sansTombe = false, anneau = null, evites = RIEN, nTrajet = 0, annonces = RIEN, question = false } = {}) {
+export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, fortes = RIEN, nFortes = fortes.length, bandeau = RIEN, sansTombe = false, anneau = null, evites = RIEN, nTrajet = 0, annonces = RIEN, question = false, muets = null } = {}) {
   const e = echelle > 1 ? echelle : 1, ech = camera.echelle, S = m.services;
   const s = { traits: [], croix: [], ondes: [], usees: [], trous: [], sauts: [], glyphes: [], restes: [], etiquettes: [], coutures: [], cachees: 0 };
   K.s = s; K.services = S; K.versEcran = versEcran; K.mesurer = mesurer; K.e = e; K.h = Math.round(18 * e); K.L = camera.largeurEcran; K.H = camera.hauteurEcran;
-  K.bandeau = bandeau; K.anneau = anneau; K.nTrajet = nTrajet;
+  K.bandeau = bandeau; K.anneau = anneau; K.nTrajet = nTrajet; K.muets = muets;
   FORTES.n = ANNONCES.n = EVITES.n = POSEES.n = 0;
   for (let k = 0; k < nFortes; k++) { const q = fortes[k]; FORTES.ajouter(q.x, q.y, q.l, q.h); }
   for (let k = 0; k < annonces.length; k++) { const q = annonces[k]; ANNONCES.ajouter(q.x, q.y, q.l, q.h); }
@@ -579,7 +579,7 @@ class Boite { constructor() { this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h =
 class Coins { constructor() { this.x0 = 0.5; this.y0 = 0.5; this.x1 = 0.5; this.y1 = 0.5; } }
 const RIEN = Object.freeze([]), PLACES = 12, LIEUX = new Float64Array(2 * PLACES), LARGEURS = new Float64Array(3);
 const PA = new Lieu(), PB = new Lieu(), PC = new Lieu(), PD = new Lieu(), PE = new Lieu(), COMBAT = new Coins(), BROUILLON = new Boite();
-const K = { s: null, services: RIEN, versEcran: null, mesurer: null, e: 1, h: 18, L: 0, H: 0, bandeau: RIEN, anneau: null, nTrajet: 0 };
+const K = { muets: null, s: null, services: RIEN, versEcran: null, mesurer: null, e: 1, h: 18, L: 0, H: 0, bandeau: RIEN, anneau: null, nTrajet: 0 };
 // (Réunion de T2a, décision 186 i) Les rectangles centrés de l'image, à plat (x, y, l, h) : les mots des autres toiles, ce qu'un mot évite, les mots posés. Lus
 // en objets, leurs formes diffèrent, et V8 mettait en boîte chacun de leurs nombres à chaque place essayée : 26 370 octets par redessin dans la vraie partie de
 // la graine 13, à 2:30 (tests/aides/allocations-melee.mjs)
@@ -633,7 +633,7 @@ const lieuDe = (k, dx, dy) => { LIEUX[2 * k] = dx; LIEUX[2 * k + 1] = dy; };
  */
 function etiquette(genre, texte, p, r, alerte = false, tour = false, boite = null, court = null, lieu = p) {
   const s = K.s, L = K.L, H = K.H, h = K.h, o = BROUILLON;
-  if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H) return;
+  if (!texte || p.x < 0 || p.y < 0 || p.x > L || p.y > H || (K.muets !== null && K.muets.has(genre))) return;
   const propre = genre === 'service' || genre === 'usure', haut = (boite ? p.y - boite.y0 : r) + h / 2 + ECART_TEXTE, bas = (boite ? boite.y1 - p.y : r) + h / 2 + ECART_TEXTE;
   const liste = Array.isArray(court), textes = court === null ? 1 : liste ? Math.min(court.length, LARGEURS.length) : 2;
   for (let c = 0; c < textes; c++) LARGEURS[c] = K.mesurer(c === 0 ? texte : liste ? court[c] : court);

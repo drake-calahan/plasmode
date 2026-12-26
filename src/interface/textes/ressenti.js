@@ -330,16 +330,16 @@ export function suse(tics, type = TYPES_EPINGLE.etendue, cause = null) {
  * `parElle`, `parToi` : une Morsure posée là les mord (162 g : « mordues » ne se dit que d'elle). Formes d'avant : « 5 cellules usées au contact, dont 2 à
  * toi, la première tombe dans 1 pouls », « 5 usées, la première dans 1 pouls », « tombe dans 1 pouls ».
  */
-export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, contreMoi = true, parElle = false, parToi = false }, court = false) {
+export function combat({ n, soi, miennes, leurs, souche = 0, reste = false, contreMoi = true, parElle = false, parToi = false }, court = false, secondes = false) {
   const nom = souche > 0 ? nomSouche(souche) : 'tes rivales', de = deSouche(nom);
   const contre = souche === 0 ? '' : reste ? ` contre un reste${court && miennes === 1 ? '' : ` ${de}`}` : ` contre ${nom}`, mordue = parElle && souche !== 0 && !reste;
-  const fin = court ? ` : ${n} pouls` : `, la première tombe dans ${n} pouls`;
+  const temps = secondes ? `en moins de ${6 * n} s` : `dans ${n} pouls`, fin = court ? ` : ${n} pouls` : `, la première tombe ${temps}`;   // (206 b, 4) le champ 21 arrondit au-dessus : au plus
   if (leurs === 0) {
-    if (miennes === 1) return court ? `Ta cellule${mordue ? ` mordue par ${nom}` : contre}${fin}` : mordue ? `Ta cellule mordue par ${nom} tombe dans ${n} pouls` : `Ta cellule tombe dans ${n} pouls${contre}`;
+    if (miennes === 1) return court ? `Ta cellule${mordue ? ` mordue par ${nom}` : contre}${fin}` : mordue ? `Ta cellule mordue par ${nom} tombe ${temps}` : `Ta cellule tombe ${temps}${contre}`;
     return `${miennes}${court ? '' : ' cellules'} à toi${mordue ? ` mordues par ${nom}` : court && (reste || souche < 0) ? contre : ` s'usent${contre}`}${fin}`;
   }
-  if (miennes > 0) return `${miennes}${court ? '' : miennes > 1 ? ' cellules' : ' cellule'} à toi${court ? ',' : ' et'} ${leurs} ${de} s'usent${court ? fin : `, une ${soi ? 'à toi' : de} tombe dans ${n} pouls`}`;
-  if (leurs === 1) return court ? `Une ${de}${parToi ? ' mordue' : ''}${fin}` : parToi ? `Une cellule ${de} mordue par toi tombe dans ${n} pouls` : `Une cellule ${de} tombe dans ${n} pouls${contreMoi ? ' contre toi' : ''}`;
+  if (miennes > 0) return `${miennes}${court ? '' : miennes > 1 ? ' cellules' : ' cellule'} à toi${court ? ',' : ' et'} ${leurs} ${de} s'usent${court ? fin : `, une ${soi ? 'à toi' : de} tombe ${temps}`}`;
+  if (leurs === 1) return court ? `Une ${de}${parToi ? ' mordue' : ''}${fin}` : parToi ? `Une cellule ${de} mordue par toi tombe ${temps}` : `Une cellule ${de} tombe ${temps}${contreMoi ? ' contre toi' : ''}`;
   return `${leurs}${court ? '' : ' cellules'} ${de} ${parToi ? 'mordues par toi' : `s'usent${contreMoi ? ' contre toi' : ''}`}${fin}`;
 }
 /**

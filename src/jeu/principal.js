@@ -57,6 +57,7 @@ import { creerLentilles, etiquettesScene, zonesMenace, placesDatees, rectanglesT
 import { creerRaccourcis } from '../interface/raccourcis.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
+import { creerSignes } from '../interface/signes.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
@@ -385,8 +386,9 @@ async function demarrer() {
       raccourcis: creerRaccourcis({ controle }),   // (S1-2c2, 164 h) les raccourcis d'une lettre, coupés ou non, à la page des gestes
     },
   }) : null;
-  // (T2b-4, décision 204 e) les maquettes de la carte, au banc seulement : `&maquette=A`, B ou C (vide : l'écran d'aujourd'hui) ; le jeu publié ne charge pas ce fichier
-  const maquette = BANC && J2 && q.has('maquette') ? (await import('../interface/maquettes-204.js')).creerMaquette({ document, apres: document.querySelector('.couchesJ2'), genre: q.get('maquette') }) : null;
+  // (T2b-4, décision 206) les signes de la carte ; au banc, `&signes=0` rend les mots d'avant, `&chiffres=1` écrit le temps de la première cellule qui tombe
+  const signes = J2 ? creerSignes({ chiffres: BANC && q.get('chiffres') === '1' }) : null;
+  let signesMontres = signes !== null && !(BANC && q.get('signes') === '0');
   const progressionVue = () => { const H = crochets ? crochets.pioche() : null; return H ? H.progression : 0; };
   const lentilles = creerLentilles({ toile: toile2d });
   let d = null;
@@ -645,7 +647,7 @@ async function demarrer() {
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
-    entreeHud.bulle = bulleVue;
+    entreeHud.bulle = bulleVue; entreeHud.signes = signesMontres ? signes : null; entreeLentilles.muets = signesMontres ? signes.muets : null;
     // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
     // fortes de la toile, et les chiffres de la lentille cèdent aux puces avant d'être tracés
     sceneVue = lentilles.dessiner(vue, etat, camera, entreeLentilles);
@@ -654,9 +656,8 @@ async function demarrer() {
     hud.image(m);
     if (ecranJ2) {
       optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
-      optionsEcranJ2.muet = maquette !== null && maquette.actif();
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
-      if (maquette !== null) maquette.tracer({ vue, camera, d, m, s: sceneVue, modele: ressenti.modele, densite: devicePixelRatio || 1 });
+      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; signes.image(ecranJ2.contexte(), entreeSignes); }
       // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve » ; (m3 de contre-l2-5.md) sans
       // allocation : l'entrée est reprise d'une image à l'autre, et pageVue() rend la page sans copie
       entreeCarnet.rang = rangJ2; entreeCarnet.page = carnet.pageVue();
@@ -670,7 +671,6 @@ async function demarrer() {
   const datees = [], AUCUNE_DATEE = Object.freeze([]);
   let mImage = null, sceneVue = null;   // sceneVue : la scène du dernier tracé, lue par le banc (__v2.dessins)
   function avantTrace(s) {
-    if (maquette !== null) maquette.depouiller(s, entreeHud);
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
     // (décision 190 c) là où l'autre toile écrit le temps d'un geste d'Azur ou d'un scalpel : la bulle n'y va pas
@@ -680,10 +680,10 @@ async function demarrer() {
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
     controle.etiquettes(s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null);   // (S1-1d, 153 e) le mot « Azur » et son anneau : une cible du toucher ; (163 c) les autres mots aussi
     mImage = modeleHud(entreeHud, sortieHud);
-    if (maquette !== null) maquette.habiller(mImage);
     return mImage.emergences;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false }, sortieHud = {};
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
+  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
@@ -692,7 +692,7 @@ async function demarrer() {
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
-  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, placeLigne: null, suiviAzur };
+  const entreeHud = { vue: null, etat: null, ligne: null, temps: 0, vitesse: vitesseEcran, camera, disposition: null, emergences: null, etiquettes: [], menaces: [], datees: [], flocons: [], notions, actes: notions ? actes : undefined, chiffresPioche, lieuEcran, seuilPoussee: seuilPoussee(lieu), sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, placeLigne: null, suiviAzur, signes: null };
   const placeLigneVue = { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, placeLigneMontee = { x: 0, y: 0, l: 0, h: 0 };
 
   // la boucle
@@ -1026,10 +1026,9 @@ async function demarrer() {
       return l;
     },
   };
-  if (maquette !== null) Object.assign(window.__v2, {
-    atelier: maquette,
-    /** (T2b-4) Change de maquette et redessine la même image : '' (aujourd'hui), 'A', 'B' ou 'C'. */
-    maquette(g) { maquette.choisir(g); ecran(true, maintenant()); return g; },
+  if (BANC && J2) Object.assign(window.__v2, {
+    /** (T2b-4) Les signes de la carte : 0, les mots d'avant ; 1, les signes ; 2, avec les secondes du front ; la même image se redessine. */
+    signes(g) { signesMontres = g > 0; signes.chiffres(g === 2); ecran(true, maintenant()); return signes.pose; },
     /** (T2b-4) Joue la partie jusqu'au tic `jusque`, chaque ordre `[tic, commande]` donné à son tic ; avec `&temps=tics`, le carnet et les bulles vivent au rythme du joueur. */
     rejouer(ordres, jusque) {
       for (let k = 0; vue.tic < jusque && enJeu;) { const t = etatPartie(P).tic + 1; while (k < ordres.length && ordres[k][0] < t) k++; for (; k < ordres.length && ordres[k][0] === t; k++) seance.soumettre(ordres[k][1]); if (jouerTic() < 0) break; fin(); carnet.avancer(temps); propositions.avancer(temps, contexteEcran()); if (rencontres) rencontres.avancer(temps, propositions.proposition() !== null); }
