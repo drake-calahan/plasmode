@@ -10,7 +10,7 @@ import { creerEcranJ2 } from '../../src/interface/ecran-j2.js';
 import { creerLentilles } from '../../src/interface/lentilles.js';
 import { creerRessenti } from '../../src/interface/ressenti.js';
 import { Peau } from '../../src/v2/peau.js';
-import { GI_LARGEUR, EP_LARGEUR, CO_LARGEUR } from '../../src/logique/trame-format.js';
+import { GI_LARGEUR, EP_LARGEUR, CO_LARGEUR, CE_LARGEUR, CE_SAT, SAT_LAMBEAU, TA_LARGEUR, IA_LARGEUR } from '../../src/logique/trame-format.js';
 import { fabriquerTrame } from './fabrique-trame.mjs';
 import { codeAzur } from './gestes-s1.mjs';
 import { creerDocument, role } from './dom.mjs';
@@ -36,6 +36,20 @@ export function vueDe(description, lignes = {}) {
   const v = creerLecteur().lire(fabriquerTrame(description));
   for (const [nom, l] of [['gisements', GI_LARGEUR], ['epingles', EP_LARGEUR], ['coeurs', CO_LARGEUR]]) (lignes[nom] ?? []).forEach((t, r) => { for (let k = 0; k < l && k < t.length; k++) v[nom][r * l + k] = t[k]; });
   return v;
+}
+/** (T2b-1b) Les cellules `gris` ([x, y] ou indices) de `vue` sont des restes : coupées de tout cœur (champ 2, SAT_LAMBEAU). Rend `vue`. */
+export function griser(vue, gris) {
+  for (const c of gris) vue.cellules[CE_LARGEUR * (Array.isArray(c) ? c[1] * vue.W + c[0] : c) + CE_SAT] = SAT_LAMBEAU;
+  return vue;
+}
+/** (T2b-1b) Les trois gestes du sixième joueur neuf qui voulaient un Appel et ont eu Azur (docs/v2/s1/neuf-s1-1-f.md), relevés sur sa page. */
+export const GESTES_F = JSON.parse(readFileSync(new URL('../donnees/viser-192.json', import.meta.url), 'utf8'));
+/** La vue d'un geste `e` de GESTES_F, restes gris, odeurs et épingles d'Azur compris. */
+export function vueGeste(e) {
+  const vue = griser(vueRatee(e), e.gris);
+  e.taches.forEach((t, r) => t.forEach((q, k) => { vue.taches[r * TA_LARGEUR + k] = q; }));
+  e.annonces.forEach((t, r) => t.forEach((q, k) => { vue.intentionsAutres[r * IA_LARGEUR + k] = q; }));
+  return vue;
 }
 /** La vue d'un ordre raté `e` de RATES. */
 export function vueRatee(e, { libres = 1 } = {}) {
@@ -80,6 +94,7 @@ export function doigt(vue, { graine = 0, camera: c = { cx: 60, cy: 52, rayon: 50
   redimensionner(camera, taille[0], taille[1], taille[0] === L ? DISPO.marges : undefined);
   poserBoite(camera, c.rayon ? c : { cx: c.cx, cy: c.cy, rayon: 50 });
   if (c.echelle) { camera.echelle = c.echelle; camera.palier = c.palier; camera.cx = c.cx; camera.cy = c.cy; }
+  if (c.marges) camera.marges = c.marges;   // (T2b-1b) la caméra relevée sur la page, marges comprises
   if (graine > 0) camera.ondes = ondesDe(graine, vue.W, vue.H);
   const p0 = page === null ? null : pageDe(vue, camera, page);
   function jouer(points, avant) {
