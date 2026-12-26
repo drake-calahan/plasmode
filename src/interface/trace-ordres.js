@@ -6,7 +6,7 @@
 // changent, ou toutes les dix tics (le corps pousse). (contre-épreuve de S1-2c1, D3 ; J1-21) Une Route n'alloue rien par image : ni
 // fonction créée dans une autre, ni liste écrite dans une boucle, ni texte refait, et ses chemins s'écrivent dans des listes gardées.
 import { versEcranDans } from './camera.js';
-import { caseDe, pointsDe } from './ordres.js';
+import { caseDe, MOBILES, pointsDe } from './ordres.js';
 import { cheminRelier } from './relier.js';
 import { insecable } from './textes/typographie.js';
 import { bulleJalonRefuse, BULLES } from './textes/ordres.js';
@@ -100,7 +100,7 @@ function eclairer(t, vue, camera, nom, seul) {
   const E = t.eclairees, dizaine = Math.floor(vue.tic / 10), { W, H, N } = vue, p = t.p;
   if (E.nom !== nom || E.seul !== seul || E.dizaine !== dizaine || E.marques.length !== N) {
     if (E.marques.length !== N) { E.marques = new Uint8Array(N); E.bandes = new Int16Array(3 * N); E.bords = new Int16Array(16 * N); }   // la place du pire : rien ne s'alloue ensuite
-    E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul); E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul) : null;
+    E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul); E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul, undefined, MOBILES) : null;
     const M = E.marques, B = E.bandes, S = E.bords;
     let b = 0, s = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y)) { const de = x; while (marquee(M, W, H, x, y)) x++; B[b++] = y; B[b++] = de; B[b++] = x; }

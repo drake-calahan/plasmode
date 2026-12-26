@@ -118,14 +118,15 @@ function rivalePres(vue, i) {
   }
   return false;
 }
-const affame = (vue, r) => vue.coeurs[r * CO_LARGEUR + CO_FAIM] >= FAIM_AFFAME;
+const affame = (vue, r) => vue.coeurs[r * CO_LARGEUR + CO_FAIM] >= FAIM_AFFAME, envoye = (r, vue) => ordreDuCoeur(vue, r) > 0;
 /**
  * (Décision 191 a) Où envoyer un cœur affamé qui ne marche pas (`marche(r, vue)` : il va déjà quelque part) : `{ coeur, x, y }`, la cellule de ton corps la
  * plus proche de lui, par ton corps, sur un flocon tenu qu'aucune rivale n'approche ; null s'il n'a pas faim, ou si elle est à LOIN_DU_FLOCON pas ou moins.
- * `seul` : ce cœur seulement. Lue par la proposition et par la toile, [Cœur] armé (trace-ordres.js).
+ * `seul` : ce cœur seulement ; `M` : les cellules de tes cœurs qui se déplacent, déjà lues par la toile (J1-21 : relues toutes les dix tics, elles mettraient
+ * des nombres au tas). Lue par la proposition et par la toile, [Cœur] armé (trace-ordres.js).
  */
-export function conseilCoeur(vue, seul = -1, marche = (r, v) => ordreDuCoeur(v, r) > 0) {
-  const C = vue.coeurs, M = coeursMobiles(vue);
+export function conseilCoeur(vue, seul = -1, marche = envoye, M = coeursMobiles(vue)) {
+  const C = vue.coeurs;
   let pas = null, de = null;
   for (let r = 0; r < M.length; r++) {
     if (M[r] < 0 || (seul >= 0 && r !== seul) || !affame(vue, r) || C[r * CO_LARGEUR + CO_CIBLE_X] >= 0 || marche(r, vue)) continue;
