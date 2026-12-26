@@ -299,7 +299,7 @@ const CHEMIN_BOUCHE = Object.freeze({
 });
 function texteChemin(raison, quoi) {
   const { mot, cause, remede } = CHEMIN_BOUCHE[raison];
-  return `Elle n'y poussera rien : ${mot ? mot(quoi?.souche ?? 0) : motArret({ cause, fin: quoi?.detail ?? 0 }, quoi?.tic ?? 0, quoi?.souche ?? 0)}. ${remede}`;
+  return `Elle n'y poussera rien : ${mot ? mot(quoi?.souche ?? 0) : motArret({ cause, fin: quoi?.detail ?? 0 }, quoi?.tic ?? 0)}. ${remede}`;
 }
 /** Au carnet, une fois par Appel : lequel, par son côté, et ce qui l'arrête. */
 export function ligneArret(arret, tic, dx, dy, souche) { const d = direction(dx, dy); return `${arret.route ? 'Ta Route' : 'Ton Appel'}${d ? ` vers ${d}` : ''} n'avance plus : ${motArret(arret, tic, souche)}.`; }
