@@ -123,6 +123,17 @@ export function morceauRompu(vue, c) {
   }
   return mieux;
 }
+/** (Décisions 190 e et 199 b) Combien de cellules a le plus gros morceau du joueur que rien ne relie à un de ses cœurs, où qu'il soit ; 0 sans morceau. */
+export function plusGrandMorceau(vue) {
+  const t = tamponsDe(vue.N);
+  let n = corpsRelieDans(vue, t), mieux = 0;
+  for (let j = 0; j < vue.N; j++) {
+    if (vue.proprio[j] !== JOUEUR || t.vu[j] !== 0) continue;
+    const debut = n; t.vu[j] = 1; t.corps[n++] = j;
+    n = repandre(vue, t, debut, n); mieux = Math.max(mieux, n - debut);
+  }
+  return mieux;
+}
 /** Dans `dist` (Int32Array de N cases) : les distances à la cellule c (distancesA), INATTEIGNABLE sans chemin. */
 export function distancesVers(vue, c, dist) { const t = tamponsDe(vue.N); distancesA(vue, c, t); dist.set(t.dist); }
 export const INATTEIGNABLE = LOIN;

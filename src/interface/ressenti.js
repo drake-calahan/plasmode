@@ -17,7 +17,7 @@ import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selecti
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
-import { morceauRompu } from './route.js';
+import { morceauRompu, plusGrandMorceau } from './route.js';
 import { teteAppel, detourAppel, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim } from './textes/eveil.js';
@@ -78,6 +78,7 @@ export function creerRessenti() {
   const modele = { gain: { texte: '', t0: 0, flocon: false }, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
+  const tues = [];   // les ruptures tues (190 e) des dix derniers tics : { c : la cellule morte, cause, t }
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [];
 
   // les cœurs du joueur de la trame, dans l'ordre du champ 11
@@ -98,17 +99,36 @@ export function creerRessenti() {
     return cx < 0 ? null : { x: cx, y: cy };
   }
 
+  // la croix d'une rupture, à la cellule morte `c`, et sa ligne de carnet
+  function rompu(vue, c, cause) {
+    const W = vue.W, t = vue.tic, souche = cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, c) : 0, reste = souche > 0 && resteAutour(vue, c);   // (décisions 163 g et 172 c)
+    ticRupture = t;
+    modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), t0: t });
+    if (!(t - (silences.get(cause) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(cause, t); annonces.push({ cle: `rupture.${cause}`, texte: ligneRupture(cause, souche, reste) }); }
+  }
+  // une part séparée sans rupture dite. Après une rupture tue (190 e), elle ne se dit que de cinq cellules au moins : la rupture elle-même si c'est la part qu'elle tenait, le passage
+  // fermé sinon (199 b ; avant, une cellule tombée au tic 2731 cachait les 46 séparées au tic 2739, Premier contact, graine 14)
+  function separe(vue) {
+    const W = vue.W, t = vue.tic;
+    if (tues.length > 0) {
+      const o = tues.find(q => morceauRompu(vue, q.c) >= ROMPU_MIN);
+      if (o !== undefined) { rompu(vue, o.c, o.cause); return; }
+      if (plusGrandMorceau(vue) < ROMPU_MIN) return;
+    }
+    const i = lieuSeparation(vue);
+    if (i < 0) return;
+    modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: PASSAGE_FERME, t0: t });
+    if (!(t - (silences.get('passage') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('passage', t); annonces.push({ cle: 'rupture.passage', texte: LIGNE_PASSAGE }); }
+  }
+
   function evenements(vue) {
     const E = vue.evenements, W = vue.W, t = vue.tic;
     let delie = false;
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
       if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
-        ticRupture = t;
-        if (morceauRompu(vue, a2) < ROMPU_MIN) continue;   // (décision 190 e) une cellule du bord qui tombe ne coupe rien : ni croix, ni phrase, ni silence
-        const souche = a3 === CAUSES_RUPTURE.usure ? soucheAutour(vue, a2) : 0, reste = souche > 0 && resteAutour(vue, a2);   // (décisions 163 g et 172 c)
-        modele.ruptures.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte: etiquetteRupture(a3, souche, reste), t0: t });
-        if (!(t - (silences.get(a3) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(a3, t); annonces.push({ cle: `rupture.${a3}`, texte: ligneRupture(a3, souche, reste) }); }
+        // (décision 190 e) une cellule du bord qui tombe ne coupe rien : ni croix, ni phrase, ni silence ; elle se retient dix tics, la part qu'elle tient peut grandir
+        if (morceauRompu(vue, a2) < ROMPU_MIN) tues.push({ c: a2, cause: a3, t }); else rompu(vue, a2, a3);
       } else if ((type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0) {
         const x = a3 % W, y = (a3 - x) / W;
         let c = null;
@@ -147,13 +167,8 @@ export function creerRessenti() {
       else if (type === EVENEMENTS.merciLeve && a2 === JOUEUR) leverSorts(vue);
       else if (type === EVENEMENTS.organismeMort && a1 !== JOUEUR) sansSorts(o => o.org !== a1);
     }
-    if (delie && t - ticRupture > APPARIEMENT) {
-      const i = lieuSeparation(vue);
-      if (i >= 0) {
-        modele.ruptures.push({ x: i % W, y: (i - i % W) / W, texte: PASSAGE_FERME, t0: t });
-        if (!(t - (silences.get('passage') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('passage', t); annonces.push({ cle: 'rupture.passage', texte: LIGNE_PASSAGE }); }
-      }
-    }
+    while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();
+    if (delie && t - ticRupture > APPARIEMENT) separe(vue);
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
   }
   // (décision 155 f) un bras est arrivé sur son épingle, qui s'efface : le trou qui reste devant l'autre bras, et quoi faire
@@ -501,7 +516,7 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { suiviBras.oublier(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; modele.gain.texte = ''; passe = []; vides = []; premier = -1; depart = -1; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
+      if (vue.tic < dernierTic) { suiviBras.oublier(); tues.length = 0; ticRupture = -Infinity; modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; modele.gain.texte = ''; passe = []; vides = []; premier = -1; depart = -1; silences.clear(); rivales.clear(); ticRupture = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic;
       if (neuve) evenements(vue);
       finsRivales(vue, neuve);
