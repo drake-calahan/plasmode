@@ -146,7 +146,8 @@ test('J3-24 (2) : actif, une Poussée dont l\'intention porte le numéro 1 ou 2 
   for (const c of carmin.etat.coeurs) c.tresor[0] = 50;
   // (refondu à la décision 182 (d) du J3, § 0.64 : une rivale ne propose plus une Poussée sans chemin ; ses deux Appels sont devant ses deux bouts, qui dépassent. Forme d'avant : les
   // trois colonnes de 5 à 30, et les Appels en (12, 8) et (12, 25), sur son corps)
-  carmin.etat.intentions.push({ n: 1, x: 12, y: 1 }, { n: 2, x: 12, y: 34 });
+  // (182 d) le troisième est sur son corps : aucune Poussée ne s'y annonce
+  carmin.etat.intentions.push({ n: 1, x: 12, y: 1 }, { n: 2, x: 12, y: 34 }, { n: 3, x: 12, y: 12 });
   const n0 = candidatsRivale(monde, carmin.id), avant = copie(listeCandidats(monde), n0);
   monde.etatJ2.frontCommun.actif = 1;
   const n1 = candidatsRivale(monde, carmin.id), apres = copie(listeCandidats(monde), n1);

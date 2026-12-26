@@ -17,7 +17,9 @@ import { aideOrdre, COEUR_PEU_DE_SUCRE, TEXTES_PROPOSITIONS } from '../src/inter
 import { ANCRAGES_ACTE_II } from '../src/interface/carnet.js';
 import { texteLigne } from '../src/interface/textes/acte1.js';
 import { LIGNES_ACTE_II } from '../src/interface/textes/acte2.js';
-import { EVENEMENTS, JOUEUR } from '../src/logique/trame-format.js';
+import { CO_CIBLE_X, CO_CIBLE_Y, EVENEMENTS, JOUEUR } from '../src/logique/trame-format.js';
+import { observer } from '../src/interface/observer.js';
+import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { creerScripteLieu } from '../tools/automates/scriptes.mjs';
 import { lireLieu } from './aides/s1.mjs';
 import { banc, COEUR, TOUT } from './aides/ordres-s2c1.mjs';
@@ -28,6 +30,12 @@ const net = t => t.replaceAll('\u00a0', ' ').replaceAll('\u2019', '\''), conform
 const { creerPropositions, proposer } = PROPOSITIONS, conseil = (vue, seul) => (PROPOSITIONS.conseilCoeur ?? (() => assert.fail('propositions.js, conseilCoeur : pas encore')))(vue, seul);
 
 // ---------------------------------------------------------------- la règle
+
+// (défaut latent depuis S1-2a2) l'automate de l'écran lisait 0 à la place de « aucune cible » : pour lui le cœur marchait toujours, et il ne l'a jamais envoyé une fois
+test('191 (a) : l\'automate de l\'écran voit si son cœur marche : aucune cible sans marche, la sienne en marche', () => {
+  const cible = c => { const v = creerVueObservee().lire(observer(affame({}, c).vue, { j2: true })).coeurs; return [v[CO_CIBLE_X], v[CO_CIBLE_Y]]; };
+  assert.deepEqual([cible({}), cible({ cible: [60, 52] })], [[-1, -1], [60, 52]]);
+});
 
 /** Joue Premier contact avec son Scripté : les pas de faim de chaque organisme, et ce que l'écran dirait du départ de son cœur, toutes les dix tics. */
 function jouer(source, graine, duree) {

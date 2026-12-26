@@ -104,6 +104,19 @@ test('182 (a) : le chemin contourne un mur et une plaie, et part de la cellule d
   assert.equal(jouer(q).nees.length, d.length);
 });
 
+test('182 (c) : le chemin est une ligne à lire, pas un zigzag : en terrain libre il ne tourne qu\'une fois, et il garde la direction de son bout', () => {
+  const trace = o => { const s = scene(o); pousser(s); const c = [s.monde.travail.cheminPoussee.depart, ...chemin(ligne(s.monde))]; return { c, pas: c.slice(1).map((i, k) => i - c[k]) }; };
+  for (const [x, y] of [[27, 26], [27, 14], [24, 29]]) {
+    const { c, pas } = trace({ x, y });
+    assert.equal(c[c.length - 1], ix(x, y), 'il arrive à l\'épingle');
+    assert.ok(pas.filter((d, k) => k > 0 && d !== pas[k - 1]).length <= 1, `vers ${x},${y} : ${c.map(i => [i % W, (i / W) | 0].join(','))}`);
+  }
+  // un mur à gauche de l'épingle l'oblige à y arriver en diagonale : il ne redevient droit que là où la diagonale ne mène plus au corps
+  const { c, pas } = trace({ x: 27, y: 26, murs: [[25, 26]] });
+  assert.equal(c[c.length - 1], ix(27, 26));
+  assert.ok(pas.slice(-8).every(d => d === W + 1), `sa fin tourne : ${c.map(i => [i % W, (i / W) | 0].join(','))}`);
+});
+
 test('191 (b) : le chemin ne passe par aucune cellule qui touche une rivale', () => {
   const rival = []; for (let y = 10; y <= 19; y++) for (let x = 18; x <= 20; x++) rival.push([x, y]);
   const s = scene({ rival });
