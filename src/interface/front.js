@@ -6,11 +6,11 @@
 // Un modèle par trame, dans des tableaux gardés ; un redessin n'alloue rien.
 import { JOUEUR, SO_LIGNES, CONTACT_SANS_PERTE, CE_M, CE_LARGEUR } from './lecteur-trame.js';
 
-/** (Pouls) Un combat se montre quand une cellule tombe aussi tôt ; (cases) les cellules d'un même combat, de proche en proche, comme sa phrase (ressenti.js, DISTANCE_COMBAT). */
-export const BIENTOT = 1, PRES_COMBAT = 8;
+/** (Pouls) Un combat se montre quand une cellule tombe aussi tôt, et reste montré tant qu'une autre du même camp tombe à ENCORE ; (cases) les cellules d'un même combat, de proche en proche, comme sa phrase (ressenti.js, DISTANCE_COMBAT). */
+export const BIENTOT = 1, ENCORE = 2, PRES_COMBAT = 8;
 /** La force d'un combat : ce que le perdant perd autour de sa première cellule (à PRES_FRONT cases), en cellules par pouls ; à partir de FORCE_DURE, la grande flèche. */
 export const PRES_FRONT = 4, FORCE_DURE = 2;
-/** (206 f) Tics avant qu'une flèche se retourne, change de taille ou de sens, ou s'en aille : ce qui ne dure pas une seconde ne se voit pas. */
+/** (206 f) Tics : une flèche née, ou retournée, reste au moins cela ; et elle ne change de taille ou de sens qu'après cela. Ce qui ne dure pas une seconde ne se voit pas. */
 export const PATIENCE_FRONT = 10;
 /** Les huit voisines, les quatre côtés d'abord. */
 const DX = Int8Array.of(1, -1, 0, 0, 1, -1, 1, -1), DY = Int8Array.of(0, 0, 1, -1, 1, -1, -1, 1);
@@ -27,10 +27,10 @@ class Liste {
 }
 /**
  * La flèche d'un combat, gardée d'une trame à l'autre : `x`, `y`, la première cellule à tomber ; `toi`, tu avances (sinon, c'est elle) ; `sens`, de 0 à 15, où va sa pointe ;
- * `forte`, la grande. `cle` change quand elle naît, et quand elle se retourne : c'en est une autre, à une autre place. `lue` : le dernier tic où une cellule tombait bientôt ; `autre`, `tourne`, `grandit` : depuis quand elle devrait changer.
+ * `forte`, la grande. `cle` change quand elle naît, au tic `nee`, et quand elle se retourne : c'en est une autre, à une autre place. `lue` : le dernier tic où elle disait vrai ; `tourne`, `grandit` : depuis quand elle devrait changer.
  */
 class Fleche {
-  constructor() { this.vive = false; this.cle = 0; this.x = 0; this.y = 0; this.toi = false; this.sens = 0; this.forte = false; this.lue = -1; this.autre = -1; this.tourne = -1; this.grandit = -1; }
+  constructor() { this.vive = false; this.cle = 0; this.x = 0; this.y = 0; this.toi = false; this.sens = 0; this.forte = false; this.nee = 0; this.lue = -1; this.tourne = -1; this.grandit = -1; }
 }
 
 /**
@@ -63,13 +63,13 @@ export function creerFront() {
   }
   // depuis quand elle devrait changer : `quand`, ou maintenant ; − 1 quand rien ne change
   const depuis = (change, quand) => (!change ? -1 : quand < 0 ? tic : quand);
-  function regler(f, moi, sens, forte) { f.cle = naissances++; f.toi = !moi; f.sens = sens; f.forte = forte; f.autre = f.tourne = f.grandit = -1; }
+  function regler(f, moi, sens, forte) { f.cle = naissances++; f.toi = !moi; f.sens = sens; f.forte = forte; f.nee = tic; f.tourne = f.grandit = -1; }
   function combat(vue, a, b) {
     const W = vue.W, P = vue.proprio; let soi = -1, elle = -1;
     for (let c = a; c < b; c++) { const i = perdues.t[c]; if (P[i] === JOUEUR) soi = plusTot(vue, i, soi); else elle = plusTot(vue, i, elle); }
     const i = soi < 0 ? elle : elle < 0 ? soi : plusTot(vue, soi, elle); let f = delle(vue, a, b);
-    if (vue.contact[i] > BIENTOT) return;
-    const moi = P[i] === JOUEUR; let nx = 0, ny = 0, force = 0;
+    const moi = P[i] === JOUEUR; if (vue.contact[i] > (f !== null && f.toi !== moi ? ENCORE : BIENTOT)) return;
+    let nx = 0, ny = 0, force = 0;
     for (let c = a; c < b; c++) {
       const j = perdues.t[c]; if ((P[j] === JOUEUR) !== moi || pasDe(vue, i, j) > PRES_FRONT) continue;
       // d'où elle est pressée : ses côtés d'abord, un coin ne comptant que seul
@@ -84,9 +84,8 @@ export function creerFront() {
       if (f === null) return;
       f.vive = true; regler(f, moi, sens, forte);
     }
-    f.lue = tic; f.autre = depuis(f.toi === moi, f.autre);
-    if (f.autre >= 0) { if (tic - f.autre < PATIENCE_FRONT) return; regler(f, moi, sens, forte); }
-    f.x = i % W; f.y = (i - f.x) / W;
+    if (f.toi === moi) { if (tic - f.nee < PATIENCE_FRONT) return; regler(f, moi, sens, forte); }
+    f.lue = tic; f.x = i % W; f.y = (i - f.x) / W;
     f.tourne = depuis(f.sens !== sens, f.tourne); if (f.tourne >= 0 && tic - f.tourne >= PATIENCE_FRONT) { f.sens = sens; f.tourne = -1; }
     f.grandit = depuis(f.forte !== forte, f.grandit); if (f.grandit >= 0 && tic - f.grandit >= PATIENCE_FRONT) { f.forte = forte; f.grandit = -1; }
   }
@@ -99,14 +98,14 @@ export function creerFront() {
       let touche = false; for (let v = 0; v < 8 && !touche; v++) touche = adverse(vue, i, v, moi);
       if (touche) { contacts.poser(i); if (perd(vue, i)) perdues.poser(i); }
     }
-    for (let k = 0; k < fleches.length; k++) if (tic < fleches[k].lue) fleches[k].vive = false;   // une autre partie
+    for (let k = 0; k < fleches.length; k++) if (tic < fleches[k].nee) fleches[k].vive = false;   // une autre partie
     // combat par combat, de proche en proche : [0, fait[ est lu, [fait, haut[ est le combat en cours
     const T = perdues.t;
     for (let fait = 0, haut = 0; fait < perdues.n; fait = haut) {
       haut = fait + 1; for (let k = fait; k < haut; k++) for (let q = haut; q < perdues.n; q++) if (pasDe(vue, T[k], T[q]) <= PRES_COMBAT) { const j = T[q]; T[q] = T[haut]; T[haut++] = j; }
       combat(vue, fait, haut);
     }
-    for (let k = 0; k < fleches.length; k++) if (tic - fleches[k].lue >= PATIENCE_FRONT) fleches[k].vive = false;
+    for (let k = 0; k < fleches.length; k++) { const f = fleches[k]; if (f.lue !== tic && tic - f.nee >= PATIENCE_FRONT) f.vive = false; }
     return modele;
   }
   return { lire, modele };

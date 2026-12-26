@@ -49,11 +49,12 @@ test('208 b, 2 et 204 c : la flèche est à côté du contact, jamais dessus, à
 test('204-4 : sans les couleurs, la flèche d\'Azur se distingue encore : une queue fendue ; la tienne est droite', () => {
   const [sienne] = tracees(pageDe(lire([[66, 52, 1]]))), [tienne] = tracees(pageDe(lire([[67, 52, 1]]))); assert.equal(tienne.n, 7); assert.equal(sienne.n, 8);
 });
-test('206 f et 208 : la flèche ne se retourne et ne s\'en va qu\'une seconde après ; elle ne suit pas la première cellule de case en case', () => {
+test('206 f et 208 : une flèche née, ou retournée, reste une seconde au moins, puis suit ce qu\'elle dit ; elle ne suit pas la première cellule de case en case', () => {
   const signes = creerSignes(), image = (t, contacts) => { const q = pageDe(lire(contacts, { tic: t }), { signes }); return fleches(q).map(o => [o.couleur, Math.round(o.x), Math.round(o.y)]); };
   const [P] = image(300, [[66, 50, 1], [66, 53, 2]]); assert.equal(P[0], BLEU); for (let t = 301; t < 330; t++) assert.deepEqual(image(t, t % 2 ? [[66, 50, 2], [66, 53, 1]] : [[66, 50, 1], [66, 53, 2]]), [P], `tic ${t}`);
-  for (let t = 330; t < 340; t++) assert.deepEqual(image(t, [[67, 51, 1], [66, 50, 2]]), [P], `tic ${t} : elle ne se retourne pas encore`); assert.deepEqual(image(340, [[67, 51, 1], [66, 50, 2]]).map(o => o[0]), [OR]);
-  const Q = image(341, [[67, 51, 1]]); for (let t = 342; t < 351; t++) assert.deepEqual(image(t, []), Q, `tic ${t} : elle reste une seconde`); assert.deepEqual(image(353, []), []);
+  const [Q] = image(330, [[67, 51, 1], [66, 50, 2]]); assert.equal(Q[0], OR, 'elle a trois secondes : elle se retourne'); for (let t = 331; t < 340; t++) assert.deepEqual(image(t, [[66, 50, 1]]), [Q], `tic ${t} : retournée depuis moins d'une seconde`); assert.equal(image(340, [[66, 50, 1]])[0][0], BLEU);
+  for (const t of [341, 360, 380]) assert.equal(image(t, [[66, 50, 2]]).length, 1, 'la cellule suivante du même camp tombe presque aussi tôt : elle reste'); assert.deepEqual(image(381, [[66, 50, 3]]), [], 'plus rien ne tombe bientôt : elle s\'en va');
+  assert.equal(image(390, [[66, 50, 2]]).length, 0, 'à douze secondes, elle ne naît pas'); assert.equal(image(400, [[66, 50, 1]]).length, 1); assert.equal(image(405, []).length, 1); assert.equal(image(410, []).length, 0);
 });
 test('204 c et 163 c : la flèche dit le combat à la souris et au doigt, en secondes, et ouvre la feuille d\'Azur', () => {
   const q = pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]])), [o] = fleches(q); assert.equal(net(q.signes.phraseSous(o.x, o.y)), '2 cellules à toi et 1 d\'Azur s\'usent, une à toi tombe en moins de 6 s.');
