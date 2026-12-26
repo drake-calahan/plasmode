@@ -6,19 +6,25 @@
 //   Rien ne couvre le contact, ni la tête d'une épingle, ni un flocon, ni un cœur (204 c).
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans } from './camera.js';
-import { creerFront, COULEURS_FRONT } from './front.js';
+import { creerFront } from './front.js';
+import { COULEURS_SIGNES, tracerPastille, demiPastille } from './dessins-signes.js';
+import { epinglesRivales, jetonsVus } from './vue-ecran.js';
+import { largeurTexte } from './lentilles.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
-import { phraseCombat, frontCalme } from './textes/signes.js';
+import { phraseCombat, frontCalme, motCoupe, phraseCoupe, phraseSort } from './textes/signes.js';
 import { soucheDe } from './visee.js';
-import { JOUEUR, SO_LIGNES } from './lecteur-trame.js';
+import { JOUEUR, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G } from './lecteur-trame.js';
+
+export { COULEURS_SIGNES };
 
 /** (Décision 206 b, 3) Au plus trois signes à moins de six cases d'un contact, le front et ses dents à part ; (206 f) tics de meilleure place avant qu'un signe bouge. */
 export const SIGNES_MAX = 3, PRES_SIGNE = 6, PATIENCE = 10;
 /** Un signe se tient à 1,4 case au moins d'une cellule du contact. */
 export const ECART_CONTACT = 1.4;
-const TAU = 2 * Math.PI, PLEIN = [], POULS = 60, SECONDES_FRONT = 18;
-export const COULEURS_SIGNES = Object.freeze({ or: COULEURS_FRONT.toi, bleu: COULEURS_FRONT.elle, orange: '#ff9d3c', rouge: '#ff5a3c', gris: '#d3cfe6', blanc: '#fdfaf0', noir: COULEURS_FRONT.fond });
+const TAU = 2 * Math.PI, PLEIN = [], SECONDES_FRONT = 18;
+/** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
+const ANNONCE = 60;
 const C = COULEURS_SIGNES;
 const nombres = Array.from({ length: 121 }, (_, n) => insecable(`${n} s`)), bornes = Array.from({ length: 31 }, (_, n) => insecable(`< ${6 * n} s`));
 
@@ -27,11 +33,15 @@ class Rectangles {
   constructor() { this.t = new Float64Array(4 * 128); this.n = 0; }
   ajouter(x, y, l, h) { const b = 4 * this.n++; if (b >= this.t.length) { const t = new Float64Array(2 * this.t.length); t.set(this.t); this.t = t; } this.t[b] = x; this.t[b + 1] = y; this.t[b + 2] = l; this.t[b + 3] = h; }
 }
-/** Une marque posée : sa clé, ce qu'elle nomme (cellule wx, wy ; à l'écran ax, ay), son écart (dx, dy) et sa boîte (l × h, px) centrée en (x, y). */
+/**
+ * Une marque posée : sa clé, ce qu'elle nomme (cellule wx, wy ; à l'écran ax, ay), son écart (dx, dy) et sa boîte (l × h, px) centrée en (x, y). La boîte tient la pastille
+ * (`demi`, de son centre à son bord) du côté de ce qu'elle nomme, puis son texte.
+ */
 class Marque {
   constructor() {
     this.cle = -1; this.genre = ''; this.nom = ''; this.wx = 0.5; this.wy = 0.5; this.ax = 0.5; this.ay = 0.5; this.dx = 0.5; this.dy = 0.5; this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5;
-    this.r = 0.5; this.couleur = ''; this.azur = false; this.chiffre = null; this.org = 0; this.numero = 0;
+    this.r = 0.5; this.couleur = ''; this.azur = false; this.texte = null; this.org = 0; this.numero = 0; this.demi = 0.5; this.part = 0.5;
+    this.ecrite = false; this.courte = false; this.date = -1; this.dite = -1; this.fidele = false;
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
   }
@@ -39,13 +49,15 @@ class Marque {
 
 /**
  * Les signes d'une partie. `chiffres` : le temps qu'il reste à la première cellule qui tombe, de chaque côté du front (décision 206 b, 2 : en doute, derrière un réglage).
- * `poser({ vue, camera, d, m, s, modele, mots })` : la scène `s` (lentilles.js), le modèle du HUD `m`, celui du ressenti ; `tracer(ctx)` ; `phraseSous(x, y)` : le mot de ce qui
+ * `poser({ vue, camera, d, m, s, modele, mots, noter })` : la scène `s` (lentilles.js), le modèle du HUD `m`, celui du ressenti, les mots que l'écran du J2 vient d'écrire, et
+ * où noter les signes pour le toucher (creerMots, etiquettes.js) ; `tracer(ctx)` ; `phraseSous(x, y)` : le mot de ce qui
  * est sous le point de l'écran, ou null ; `pose` : les marques montrées à la dernière image.
  */
 export function creerSignes({ chiffres = false } = {}) {
-  const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), p = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
+  const front = creerFront(), marques = Array.from({ length: 40 }, () => new Marque()), ordre = [], pose = [], reserves = new Rectangles(), p = { x: 0.5, y: 0.5 }, ancre = { x: 0.5, y: 0.5 }, essai = { x: 0.5, y: 0.5 };
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
-  const SX = new Float64Array(32), SY = new Float64Array(32); let nSouhaits = 0;
+  const SX = new Float64Array(64), SY = new Float64Array(64); let nSouhaits = 0;
+  const annonces = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), largeurs = new Map(); let toile = null;
   let vue = null, camera = null, e = 1, modele = null, tic = -1, pres = 0, avecChiffres = chiffres === true;
 
   const ecran = (x, y, q) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, q, 0.5);
@@ -102,10 +114,10 @@ export function creerSignes({ chiffres = false } = {}) {
   function demander(genre, cle, nom, wx, wy) {
     let o = null, vide = null;
     for (let k = 0; k < marques.length && o === null; k++) { const q = marques[k]; if (q.cle === cle) o = q; else if (vide === null && q.cle === -1) vide = q; }
-    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; }
+    if (o === null) { if (vide === null) return null; o = vide; o.cle = cle; o.posee = false; o.montree = false; o.depuis = -1; o.wx = wx; o.wy = wy; o.tient = false; o.fidele = false; o.courte = false; o.dite = -1; o.l = 0; }
     ecran(o.wx, o.wy, p); const x0 = p.x, y0 = p.y; ecran(wx, wy, p);
     if (o.tient && o.posee) { o.dx += x0 - p.x; o.dy += y0 - p.y; }
-    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.ax = p.x; o.ay = p.y; o.demandee = true; o.chiffre = null; o.azur = false; o.org = 0; o.numero = 0; nSouhaits = 0;
+    o.genre = genre; o.nom = nom; o.wx = wx; o.wy = wy; o.ax = p.x; o.ay = p.y; o.demandee = true; o.texte = null; o.azur = false; o.org = 0; o.numero = 0; o.demi = 0; o.part = -1; o.ecrite = false; o.date = -1; nSouhaits = 0;
     ordre.push(o); return o;
   }
   // la pose : elle garde sa place tant qu'elle vaut, attend une seconde avant d'en changer, et se tait quand trois autres sont déjà près du contact
@@ -114,7 +126,7 @@ export function creerSignes({ chiffres = false } = {}) {
     if (neuve) ou = chercher(o);
     else {
       const tient = libre(o, o.ax + o.dx, o.ay + o.dy); let mieux = !tient;
-      for (let k = 0; tient && !mieux && k < nSouhaits && k < o.souhait; k++) mieux = libre(o, o.ax + SX[k], o.ay + SY[k]);
+      for (let k = 0; tient && !mieux && !o.fidele && k < nSouhaits && k < o.souhait; k++) mieux = libre(o, o.ax + SX[k], o.ay + SY[k]);
       if (!mieux) o.depuis = -1; else if (o.depuis < 0 || o.depuis > tic) o.depuis = tic; else if (tic - o.depuis >= PATIENCE) ou = chercher(o);
     }
     if (ou >= 0) { o.dx = essai.x; o.dy = essai.y; o.souhait = ou; o.posee = true; o.depuis = -1; o.echelle = camera.echelle; }
@@ -131,7 +143,36 @@ export function creerSignes({ chiffres = false } = {}) {
     if (n === 0 || 6 * n > SECONDES_FRONT) return;
     const x = i % vue.W, o = demander('chute', cle, 'chute', x, (i - x) / vue.W);
     if (o === null) return;
-    o.tient = true; o.azur = azur; o.couleur = azur ? C.bleu : C.or; o.chiffre = bornes[n]; o.l = 52 * e; o.h = 20 * e; o.r = 10 * e; placer(o, false);
+    o.tient = true; o.azur = azur; o.couleur = azur ? C.bleu : C.or; o.texte = bornes[n]; o.l = 52 * e; o.h = 20 * e; o.r = 10 * e; placer(o, false);
+  }
+
+  // ---------------------------------------------------------------- Azur : ce qu'elle annonce, là où ça tombera
+  // la largeur d'un texte à `taille` px, mesurée une fois sur la toile (à 15 px) ; sans toile, celle des autres mots de la carte
+  function largeur(texte, taille) {
+    let l = largeurs.get(texte);
+    if (l === undefined) { if (toile !== null) { toile.font = '700 15px system-ui, sans-serif'; police = 0; } l = toile?.measureText?.(insecable(texte))?.width ?? largeurTexte(texte) - 8; largeurs.set(texte, l); }
+    return l * taille / 15 * e;
+  }
+  // le signe à l'aplomb de l'endroit visé, son texte à droite ou à gauche ; de plus en plus loin au-dessus, puis au-dessous
+  function aplomb(o) { nSouhaits = 0; const t = o.l / 2 - o.demi; for (let k = 1; k < 16; k++) for (let c = 0; c < 4; c++) souhaiter(c % 2 === 0 ? t : -t, (c < 2 ? -1 : 1) * (o.demi + 6 * k * e)); }
+  const date = l => l.decompte >= 0 && (l.genre === G.coupeEtrangere || (l.genre === G.sort && l.cible === JOUEUR));
+  function annoncer(l, r, ecrite) {
+    const coupe = l.genre === G.coupeEtrangere, o = demander(coupe ? 'coupeAzur' : 'sortAzur', 100 + r * 10 + (coupe ? 0 : 1), coupe ? 'ciseaux' : 'machoires', l.x, l.y);
+    if (o === null) return;
+    const s = Math.ceil(l.decompte / 10); o.azur = true; o.fidele = true; o.couleur = C.rouge; o.org = l.org; o.date = l.decompte; o.r = 11 * e; o.part = l.decompte / ANNONCE; o.demi = demiPastille(o.r, true, o.part, e); o.h = 2 * o.demi;
+    // la phrase quand elle a une place, sinon les secondes seules ; l'une ou l'autre, jusqu'à la fin du compte
+    for (let essais = 0; essais < 2; essais++) {
+      o.ecrite = ecrite && !o.courte; o.texte = o.ecrite ? motCoupe(soucheDe(vue, l.org), s) : nombres[Math.min(120, s)];
+      o.l = 2 * o.demi + (o.ecrite ? largeur(o.texte, 15) + 14 * e : 34 * e); aplomb(o); placer(o);
+      if (o.montree || !o.ecrite) return;
+      o.courte = true;
+    }
+  }
+  function azurAnnonce() {
+    epinglesRivales(vue, annonces); let n = 0;
+    for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; if (!date(l)) continue; let k = n++; while (k > 0 && annonces.lignes[rangs[k - 1]].decompte > l.decompte) { rangs[k] = rangs[k - 1]; k--; } rangs[k] = r; }
+    let dite = false;
+    for (let k = 0; k < n; k++) { const l = annonces.lignes[rangs[k]], coupe = l.genre === G.coupeEtrangere; annoncer(l, rangs[k], coupe && !dite); dite = dite || coupe; }
   }
 
   function poser(entree) {
@@ -140,40 +181,57 @@ export function creerSignes({ chiffres = false } = {}) {
     front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null);
     // la dernière image a montré celles-ci : une marque qui naît ne prend pas leur place
     for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (!o.montree) continue; ecran(o.wx, o.wy, p); o.x = p.x + o.dx; o.y = p.y + o.dy; o.demandee = true; }
-    demanderTout(entree);
+    demanderTout();
     for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (o.cle >= 0 && !ordre.includes(o)) { o.cle = -1; o.demandee = false; o.montree = false; o.posee = false; } }
     for (let k = 0; k < ordre.length; k++) if (ordre[k].montree) pose.push(ordre[k]);
+    // (163 c) ce que le toucher en lit : un signe ouvre la feuille de ce qu'il nomme (etiquettes.js, SUJETS)
+    if (entree.noter) for (let k = 0; k < pose.length; k++) { const o = pose[k]; ancre.x = o.ax; ancre.y = o.ay; entree.noter(o.genre, o.texte ?? o.nom, o.x, o.y, o.l, o.h, ancre); }
     return pose;
   }
+  // dans l'ordre de leur force : la coupe d'Azur ; les chiffres du front en dernier, pour que rien ne bouge quand on les ôte
   function demanderTout() {
+    azurAnnonce();
     if (avecChiffres) { chute(front.modele.soi, 1, false); chute(front.modele.elle, 2, true); }
   }
 
   // ---------------------------------------------------------------- le tracé
+  // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre
+  const milieu = o => (o.demi === 0 ? o.x : o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.demi));
   // le fil d'une marque à ce qu'elle nomme, quand elle a dû s'en écarter
   function fil(ctx, o) {
-    const x0 = o.ax, y0 = o.ay, d = Math.hypot(o.x - x0, o.y - y0); if (d < o.r + 5 * e) return;
-    const x = o.x + (x0 - o.x) * o.r / d, y = o.y + (y0 - o.y) * o.r / d;
-    for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? C.noir : o.couleur; ctx.lineWidth = (k === 0 ? 4 : 1.5) * e; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke(); }
+    const x0 = o.ax, y0 = o.ay, x1 = milieu(o), d = Math.hypot(x1 - x0, o.y - y0); if (d < o.r + 5 * e) return;
+    const x = x1 + (x0 - x1) * o.r / d, y = o.y + (y0 - o.y) * o.r / d, epais = o.ecrite ? 2.5 : 1.5;
+    for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? C.noir : o.couleur; ctx.lineWidth = (k === 0 ? epais + 2.5 : epais) * e; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke(); }
     for (let k = 0; k < 2; k++) { ctx.fillStyle = k === 0 ? C.noir : o.couleur; ctx.beginPath(); ctx.arc(x0, y0, (k === 0 ? 3.7 : 2.2) * e, 0, TAU); ctx.fill(); }
   }
   // un écusson aux bouts ronds : la cellule qui tombe est à toi ; aux bouts pointus, à Azur
   function ecusson(ctx, o) {
     const { x, y } = o, h = 9 * e, l = o.l / 2 - h; ctx.beginPath();
     if (o.azur) { ctx.moveTo(x - l, y - h); ctx.lineTo(x + l, y - h); ctx.lineTo(x + l + h, y); ctx.lineTo(x + l, y + h); ctx.lineTo(x - l, y + h); ctx.lineTo(x - l - h, y); } else { ctx.arc(x + l, y, h, -Math.PI / 2, Math.PI / 2); ctx.arc(x - l, y, h, Math.PI / 2, 1.5 * Math.PI); }
-    ctx.closePath(); ctx.fillStyle = C.noir; ctx.fill(); ctx.strokeStyle = o.couleur; ctx.lineWidth = 1.5 * e; ctx.stroke(); ecrire(ctx, o.chiffre, x, y + 0.5 * e, o.couleur, 13);
+    ctx.closePath(); ctx.fillStyle = C.noir; ctx.fill(); ctx.strokeStyle = o.couleur; ctx.lineWidth = 1.5 * e; ctx.stroke(); ecrire(ctx, o.texte, x, y + 0.5 * e, o.couleur, 13);
+  }
+  // une pastille, et son texte : une phrase sur sa plaque claire, ou des secondes
+  function pastille(ctx, o) {
+    const x = milieu(o), cote = o.dx >= 0 ? 1 : -1, l = o.l - 2 * o.demi, t = x + cote * (o.demi + l / 2);
+    if (o.ecrite) {
+      const h = 22 * e, bord = x + cote * o.demi * 0.55, bout = x + cote * (o.demi + l), g = Math.min(bord, bout), L = Math.abs(bout - bord);
+      ctx.setLineDash(PLEIN); ctx.fillStyle = C.plaque; ctx.fillRect(g, o.y - h / 2, L, h); ctx.strokeStyle = o.couleur; ctx.lineWidth = 2 * e; ctx.strokeRect(g, o.y - h / 2, L, h); ecrire(ctx, o.texte, t, o.y + 0.5 * e, C.encre, 15);
+    } else if (o.texte !== null) { ecrire(ctx, o.texte, t, o.y + 0.5 * e, C.blanc, 15, true); }
+    tracerPastille(ctx, o.nom, x, o.y, o.r, o.couleur, o.azur, o.part, e);
   }
   let police = 0, POLICE = ''; const polices = new Map();
-  function ecrire(ctx, texte, x, y, couleur, taille) {
+  function ecrire(ctx, texte, x, y, couleur, taille, lisere = false) {
     const n = Math.round(taille * e); if (n !== police) { police = n; if (!polices.has(n)) polices.set(n, `700 ${n}px system-ui, sans-serif`); POLICE = polices.get(n); }
-    ctx.font = POLICE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = couleur; ctx.fillText(insecable(texte), x, y);
+    ctx.font = POLICE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (lisere) { ctx.setLineDash(PLEIN); ctx.strokeStyle = C.noir; ctx.lineWidth = 4.5 * e; ctx.strokeText(insecable(texte), x, y); }
+    ctx.fillStyle = couleur; ctx.fillText(insecable(texte), x, y);
   }
   function tracer(ctx) {
     if (vue === null) return;
     ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     front.tracer(ctx, vue, camera, e);
     for (let k = 0; k < pose.length; k++) fil(ctx, pose[k]);
-    for (let k = 0; k < pose.length; k++) ecusson(ctx, pose[k]);
+    for (let k = 0; k < pose.length; k++) if (pose[k].genre === 'chute') ecusson(ctx, pose[k]); else pastille(ctx, pose[k]);
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   }
 
@@ -191,20 +249,26 @@ export function creerSignes({ chiffres = false } = {}) {
     for (let v = 0; org === JOUEUR && v < 9; v++) { const j = i + (Math.floor(v / 3) - 1) * vue.W + v % 3 - 1; if (vue.proprio[j] > JOUEUR && vue.proprio[j] <= SO_LIGNES) org = vue.proprio[j]; }
     return frontCalme(soucheDe(vue, org));
   }
+  function phraseDe(o) {
+    if (o.genre === 'chute') return combatA(o.ax, o.ay);
+    return (o.genre === 'coupeAzur' ? phraseCoupe : phraseSort)(soucheDe(vue, o.org), o.date, jetonsVus(vue).libres > 0);
+  }
   function phraseSous(x, y) {
     if (vue === null) return null;
-    for (let k = pose.length - 1; k >= 0; k--) if (dans(pose[k], x, y) && pose[k].genre === 'chute') return combatA(pose[k].ax, pose[k].ay);
+    for (let k = pose.length - 1; k >= 0; k--) if (dans(pose[k], x, y)) return phraseDe(pose[k]);
+    // ce qu'un signe nomme dit la même chose, montré ou non
+    for (let k = 0; k < ordre.length; k++) { const o = ordre[k]; if (o.demi > 0 && Math.hypot(x - o.ax, y - o.ay) <= 10 * e) return phraseDe(o); }
     return combatA(x, y);
   }
 
   return {
     poser, tracer, phraseSous, pose, front: front.modele,
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur). */
-    image(ctx, entree) { poser(entree); if (ctx) tracer(ctx); },
-    /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti). */
+    image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx); },
+    /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */
     muets: MUETS,
     chiffres(oui) { if (oui !== undefined) avecChiffres = oui === true; return avecChiffres; },
   };
 }
 /** Ce que les signes disent à la place d'un mot de la carte, par genre d'étiquette (etiquettes.js, SUJETS). */
-export const MUETS = Object.freeze(new Set(['tombe']));
+export const MUETS = Object.freeze(new Set(['tombe', 'coupeEtrangere', 'sort']));

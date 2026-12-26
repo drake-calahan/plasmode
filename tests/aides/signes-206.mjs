@@ -17,7 +17,7 @@ export function toileQuiNote() {
   const N = { triangles: [], traits: [], mots: [] }; let chemins = [], tirets = [];
   const c = { fillStyle: '', strokeStyle: '', lineWidth: 1, setLineDash(t) { tirets = [...t]; }, beginPath() { chemins = []; }, moveTo(x, y) { chemins.push([[x, y]]); }, lineTo(x, y) { chemins.at(-1).push([x, y]); }, closePath() {}, arc() {}, save() {}, restore() {}, translate() {}, scale() {}, bezierCurveTo() {},
     fill() { for (const [a, b, p] of chemins.filter(q => q.length === 3)) N.triangles.push({ couleur: c.fillStyle, base: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], pointe: p, large: Math.hypot(a[0] - b[0], a[1] - b[1]), haut: Math.hypot(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2) }); },
-    stroke() { N.traits.push({ couleur: c.strokeStyle, epais: c.lineWidth, n: chemins.length, chemins, tirets }); }, fillText(t) { N.mots.push(t); }, strokeText(t) { N.mots.push(t); } };
+    stroke() { N.traits.push({ couleur: c.strokeStyle, epais: c.lineWidth, n: chemins.length, chemins, tirets }); }, fillText(t) { N.mots.push(t); }, strokeText() {}, fillRect() {}, strokeRect() {} };
   return { c, N };
 }
 /** La page, sans navigateur : la scène, le ressenti et les signes d'une trame. */

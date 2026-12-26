@@ -11,8 +11,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const FR = 'src/interface/front.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js';
-const front = ['tests/front-206.test.mjs'];
+const FR = 'src/interface/front.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js';
+const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   ['F1', 'les dents sortent du corps qui perd', FR, 'dents.ux[a] = n > 0.5 ? -sx / n : 0;', 'dents.ux[a] = n > 0.5 ? sx / n : 0;', front],
@@ -31,6 +31,20 @@ const MUTATIONS = [
   ['F14', 'la carte de lecture ne porte pas le mot du front', HU, 'if (dite !== null) lignes.unshift(dite);', '', front],
   ['F15', 'les secondes du front s\'écrivent sans le réglage', SI, 'avecChiffres = chiffres === true;', 'avecChiffres = true;', front],
   ['F16', 'au-delà de 18 s, le temps s\'écrit encore', SI, 'SECONDES_FRONT = 18;', 'SECONDES_FRONT = 90;', front],
+  ['C1', 'l\'anneau reste plein', DE, 'RESTE[0] = long * Math.min(1, part);', 'RESTE[0] = long;', coupe],
+  ['C2', 'la coupe la plus lointaine a la phrase', SI, 'annonces.lignes[rangs[k - 1]].decompte > l.decompte', 'annonces.lignes[rangs[k - 1]].decompte < l.decompte', coupe],
+  ['C3', 'chaque coupe a sa phrase', SI, 'dite = dite || coupe;', '', coupe],
+  ['C4', 'le sort prend la phrase de la coupe', SI, 'annoncer(l, rangs[k], coupe && !dite); dite = dite || coupe;', 'annoncer(l, rangs[k], coupe && !dite); dite = true;', coupe],
+  ['C5', 'un cœur épargné a des mâchoires', SI, 'l.genre === G.sort && l.cible === JOUEUR', 'l.genre === G.sort', coupe],
+  ['C6', 'la coupe s\'écrit deux fois', E2, "genre === 'intention' && muets.has(o.genre)", "genre === 'coupe' && muets.has(o.genre)", coupe],
+  ['C7', 'aucun trait ne mène à l\'endroit visé', SI, 'for (let k = 0; k < pose.length; k++) fil(ctx, pose[k]);', '', coupe],
+  ['C8', 'la parade ne dépend pas des Appels libres', SI, 'o.date, jetonsVus(vue).libres > 0)', 'o.date, true)', coupe],
+  ['C9', 'l\'endroit visé ne dit rien à la souris', SI, '<= 10 * e) return phraseDe(o);', '<= 0) return phraseDe(o);', coupe],
+  ['C10', 'toucher la coupe n\'ouvre rien', ET, "coupeAzur: 'epingleRivale'", 'coupeAzur: null', coupe],
+  ['C11', 'le toucher ne connaît pas les signes', SI, 'if (entree.noter) for', 'if (entree.rien) for', coupe],
+  ['C12', 'la coupe se pose sur le cœur', SI, 'for (let k = 0; k < s.coeurs.length; k++) {', 'for (let k = 0; k < 0; k++) {', coupe],
+  ['C13', 'les secondes d\'un signe s\'arrêtent en dessous', SI, 'const s = Math.ceil(l.decompte / 10);', 'const s = Math.floor(l.decompte / 10);', coupe],
+  ['C14', 'la coupe cherche mieux pendant son compte', SI, 'o.fidele = true; o.couleur = C.rouge;', 'o.couleur = C.rouge;', coupe],
   ['P1', 'un signe se pose sur le contact', SI, 'return auContact(x, y, o.l, o.h, loin) >= loin;', 'return true;', front],
   ['P2', 'un signe change de place à la première meilleure place', SI, 'PATIENCE = 10;', 'PATIENCE = 1;', front],
   ['P3', 'l\'écusson suit la cellule qui tombe', SI, 'o.tient = true;', 'o.tient = false;', front],

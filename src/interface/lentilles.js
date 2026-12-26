@@ -1029,7 +1029,7 @@ export function couchesJ2(vue, etat = {}, camera, { solidite = 0, mesurer = larg
     }
     // en 1/4096 de cellule, entiers, qu'un appel ne met pas en boîte (versEcranDans) : un redessin n'alloue rien
     versEcranDans(camera, (M[b + 6] * 4096) | 0, (M[b + 7] * 4096) | 0, p, 1 / 4096);
-    o.org = l.org; o.genre = NOMS_INTENTION[l.genre] ?? 'appel'; o.x = p.x; o.y = p.y;
+    o.org = l.org; o.genre = NOMS_INTENTION[l.genre] ?? 'appel'; o.cible = l.cible; o.x = p.x; o.y = p.y;
     o.pastille = o.genre === 'trocPropose';
     o.texte = motEpingleRivale(vue, l, soucheDe(vue, l.org));   // (annonces.js, 164 d : le même mot pour les deux toiles)
   }

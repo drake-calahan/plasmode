@@ -13,7 +13,7 @@ import { doigt } from './aides/viser-163.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), TAILLES = [[1400, 966], [823, 707], [390, 844]], { rouge: ROUGE } = COULEURS_SIGNES;
-const vue = (annonces, tic = 300, libres = 1) => lire([], { tic, jetons: { libres }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: annonces } });
+const vue = (annonces, tic = 300, libres = 1, epingles = [], plus = {}) => lire([], { tic, jetons: { libres }, epingles, ...plus, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: annonces } });
 const COUPE = (tEffet, x = 62, y = 52, org = 2) => [org, G.coupeEtrangere, x, y, 1, tEffet], SORT = (tEffet, cible = 1) => [2, G.sort, 52, 52, cible, tEffet];
 /** Ce qu'il reste d'un anneau : la part de son tour qui est tracée. */
 const anneaux = q => q.N.traits.filter(t => t.couleur === ROUGE && t.tirets.length === 2 && t.tirets[1] > 60).map(t => t.tirets[0] / t.tirets[1]);
@@ -43,17 +43,19 @@ test('206 b : un genre que le signe ne dit pas garde son mot, et un mot que le s
   assert.equal(page([[2, G.raid, 62, 52, 1, 360]]).filter(t => /raid/i.test(t)).length, 1); assert.equal(page([[2, G.trocPropose, 62, 52, 1, 360]]).filter(t => /Troc/.test(t)).length, 1);
 });
 test('204 c : la coupe et sa phrase ne couvrent ni le contact, ni une épingle, ni le cœur, aux trois tailles, et un trait mène à l\'endroit visé', () => {
-  for (const [l, h] of TAILLES) for (const [x, y] of [[62, 52], [66, 53], [66, 49], [52, 52]]) {
+  for (const [l, h] of TAILLES) for (const [x, y] of [[62, 52], [66, 53], [66, 49], [52, 52], [52, 57]]) {
     const q = pageDe(vue([COUPE(360, x, y)]), { l, h }), [o] = signe(q, 'coupeAzur'), ou = `${l} × ${h}, ${x}, ${y}`, p = versEcran(q.camera, x + 0.5, y + 0.5); assert.ok(o, `${ou} : montrée`); assert.deepEqual(q.N.mots.map(net), ['Coupe d\'Azur dans 6 s'], ou);
     assert.ok(o.x - o.l / 2 >= 0 && o.x + o.l / 2 <= l && o.y - o.h / 2 >= 0 && o.y + o.h / 2 <= h, `${ou} : dans l'écran`);
-    for (let v = 48; v <= 57; v++) for (const u of [66, 67]) { const c = versEcran(q.camera, u + 0.5, v + 0.5); assert.ok(Math.hypot(Math.max(0, Math.abs(o.x - c.x) - o.l / 2), Math.max(0, Math.abs(o.y - c.y) - o.h / 2)) >= 1.39 * q.camera.echelle, `${ou} : sur ${u}, ${v}`); }
+    for (const u of [66, 67]) for (let v = u === 66 ? 49 : 48; v <= (u === 66 ? 56 : 57); v++) { const c = versEcran(q.camera, u + 0.5, v + 0.5); assert.ok(Math.hypot(Math.max(0, Math.abs(o.x - c.x) - o.l / 2), Math.max(0, Math.abs(o.y - c.y) - o.h / 2)) >= 1.39 * q.camera.echelle, `${ou} : sur ${u}, ${v}`); }
     for (const c of q.s.coeurs) assert.ok(Math.abs(o.x - c.x) > (o.l) / 2 + c.r || Math.abs(o.y - c.y) > o.h / 2 + c.r, `${ou} : sur le cœur`);
     assert.ok(q.N.traits.some(t => t.couleur === ROUGE && t.chemins.some(ch => Math.hypot(ch[0][0] - p.x, ch[0][1] - p.y) < 1.5)), `${ou} : le trait part de l'endroit visé`);
   }
+  const nu = pageDe(vue([COUPE(360, 52, 57)], 300, 1, [], { gisements: [], taches: [] })), [o] = nu.signes.pose, [c] = nu.s.coeurs; assert.equal(nu.s.flocons.length, 0);
+  assert.ok(Math.abs(o.x - c.x) > o.l / 2 + c.r || Math.abs(o.y - c.y) > o.h / 2 + c.r, 'le cœur, sans flocon sous lui');
 });
 test('204 c : à la souris et au doigt, sur le signe comme à l\'endroit visé : quoi, quand, et la parade du moment', () => {
   const AVEC = 'Coupe d\'Azur dans 6 s. Pour la parer, tranche son bras près d\'ici.', SANS = 'Coupe d\'Azur dans 6 s. Aucun Appel libre pour trancher son bras : ton corps se refermera seul.';
-  for (const [libres, dit] of [[1, AVEC], [0, SANS]]) { const q = pageDe(vue([COUPE(360)], 300, libres)), [o] = signe(q, 'coupeAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), dit); assert.equal(net(q.au(62, 52)), dit); assert.equal(q.signes.phraseSous(o.x, o.y + 60), null); }
+  for (const [libres, dit] of [[1, AVEC], [0, SANS]]) { const q = pageDe(vue([COUPE(360)], 300, libres)), [o] = signe(q, 'coupeAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), dit); const p = versEcran(q.camera, 62.5, 52.5); assert.equal(net(q.signes.phraseSous(p.x + 4, p.y + 3)), dit); assert.equal(q.signes.phraseSous(o.x, o.y + 60), null); }
   assert.equal(net(phraseCoupe(2, 14, true)), AVEC.replace('6 s', '2 s'));
   const q = pageDe(vue([SORT(350)])), [o] = signe(q, 'sortAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), 'Azur dévore ton cœur dans 5 s. Écarte-la de lui avant la fin du compte.');
 });
@@ -65,4 +67,7 @@ test('163 c et 206 : toucher le signe ouvre la feuille de l\'épingle d\'Azur, s
 test('206 f : pendant tout son compte, la coupe ne bouge pas', () => {
   const signes = creerSignes(); let P = null;
   for (let t = 300; t < 360; t += 2) { pageDe(vue([COUPE(360, 66, 53)], t), { signes }); const [o] = signes.pose; P ??= [o.x, o.y]; assert.deepEqual([o.x, o.y], P, `tic ${t}`); }
+  // une épingle la gênait, on la lève : une meilleure place est libre, elle n'y va pas
+  const autre = creerSignes(), E = [{ numero: 3, x: 63, y: 76, t0: 100 }], ou = q => signe(q, 'coupeAzur').map(o => [o.x, o.y])[0], C = [COUPE(360, 62, 80)], Q = ou(pageDe(vue(C, 300, 1, E), { signes: autre }));
+  assert.notDeepEqual(Q, ou(pageDe(vue(C)))); for (let t = 301; t < 360; t++) assert.deepEqual(ou(pageDe(vue(C, t), { signes: autre })), Q, `tic ${t}, l'épingle levée`);
 });

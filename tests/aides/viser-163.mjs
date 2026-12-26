@@ -80,7 +80,7 @@ export function pageDe(vue, camera, { etat = {}, emergences = [], solidite = 0, 
   noter(ctx);
   const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0;
   ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, vue, camera, e, { solidite, besoins, muets: signes?.muets ?? null });
-  if (signes !== null) signes.image(ecran.contexte(), { vue, camera, d: D, m: { emergences }, s: scene, modele: ressenti.modele, mots: ecran.mots() });
+  if (signes !== null) signes.image(ecran.contexte(), { vue, camera, d: D, m: { emergences }, s: scene, modele: ressenti.modele, mots: ecran.mots(), noter: ecran.noter });
   noter(J2);
   return { scene, azur: scene.azur ?? null, mots: typeof ecran.mots === 'function' ? ecran.mots() : null, ecrits };
 }

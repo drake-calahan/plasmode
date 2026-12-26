@@ -655,7 +655,7 @@ async function demarrer() {
     const m = mImage;
     hud.image(m);
     if (ecranJ2) {
-      optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
+      optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.muets = entreeLentilles.muets; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
       if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; signes.image(ecranJ2.contexte(), entreeSignes); }
       // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve » ; (m3 de contre-l2-5.md) sans
@@ -683,12 +683,12 @@ async function demarrer() {
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
-  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null };   // reprise d'une image à l'autre
+  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
   let dEvitee = null;
-  const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
+  const optionsEcranJ2 = { solidite: 0, besoins: false, traces: false, carteResultat: null, muets: null };   // repris d'un redessin à l'autre (contre-épreuve du lot C2)
   const entreeCarnet = { rang: -1, page: null };   // reprise d'une image à l'autre (m3 de contre-l2-5.md)
   // (lot U1e, décision 138 a) ce que l'écran sait des données du lieu dès le tic 0 (les menaces datées), à l'acte I seulement
   const lieuEcran = regles.lieuEcran ? ecranDuLieu(lieu) : null;
