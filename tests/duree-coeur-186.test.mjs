@@ -39,6 +39,9 @@ test('186 (a) : l\'aperçu dit les pas, le prix, ce que tu as et la durée : « 
   assert.equal(dit(27, 0, 0, FANTOME.marche), 'Déplacement : 27 pas · gratuit tant qu\'il a faim · plus de 3 min');
   assert.equal(dit(31, 62, 15, -1), 'Déplacement : 31 pas · il n\'arrivera pas : ce bras se retire avant');
   for (const t of [dit(31, 62, 15, 800), dit(27, 0, 0, 0), dit(31, 62, 0, 1800), dit(31, 62, 15, -1)]) conforme(t);
+  // (vu à 390 × 844) la durée ne se coupe pas en deux : « environ 1 » en fin de ligne, « min 30 » dessous
+  const brut = feuilleCoeurActe2({ tresor: 15, plafond: 15, apercu: { pas: 31, restants: 4, duree: 900, cout: 62000, refus: false, coeur: 0 } }).pourquoi.at(-1);
+  assert.ok(brut.endsWith('environ\u00a01\u00a0min\u00a030'), brut);
 });
 
 // (vu sur la vraie page, 390 × 844 : la bande de l'aperçu prend la moitié de la fiche, et « 29 pas · 42 S, tu en as 15 · environ 1 min 30 », sous « Pourquoi »,
