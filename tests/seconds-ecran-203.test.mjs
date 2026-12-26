@@ -39,7 +39,7 @@ test('203-1 : la part qu\'une coupe du joueur a détachée porte un compte à re
   // il descend avec le tic, et sa part du cercle aussi
   for (const [tic, s] of [[101, 18], [110, 17], [189, 10], [190, 9], [271, 1], [280, 0]]) { r.trame(lire({ tic, seconds: [part()] })); assert.equal(r.modele.parts[0].secondes, s, `tic ${tic}`); assert.ok(Math.abs(r.modele.parts[0].part - (280 - tic) / 180) < 1e-9); }
   // vue en partie : la trame ne compte que ce qu'il voit, l'écran ne donne pas ce nombre pour le sien
-  assert.deepEqual(mot(suite([{ seconds: [part({ n: 9, entiere: 0 })] }])), ['Un second cœur d\'Azur naît ici dans 18 s']);
+  assert.deepEqual(mot(suite([{ seconds: [part({ n: 9, entiere: 0 })] }])), ['Un second cœur d\'Azur naît ici dans 18 s']); assert.deepEqual(mot(suite([{ seconds: [part()] }, { tic: 110, seconds: [part({ n: 9, entiere: 0 })] }])), ['Un second cœur d\'Azur naît ici dans 17 s'], 'une moitié sort de sa vue');
   // sans promesse, le reste garde son mot et son anneau
   const nu = suite([{}]); assert.deepEqual([marque(nu), mot(nu)], [[], ['Reste d\'Azur : coupé de son cœur']]); assert.equal(pose(nu).restes.length, 1);
 });
@@ -120,6 +120,9 @@ test('203-1 : posée aux trois tailles, la marque reste entière dans l\'écran,
     assert.ok(m.r >= 12 && m.x - m.r >= 0 && m.x + m.r <= L, `${L} : ${JSON.stringify(m)}`); assert.equal(s.etiquettes.length, 1, `${L} : son mot a une place`);
     assert.ok(Math.abs(q.x - m.x) >= q.l / 2 + m.r || Math.abs(q.y - m.y) >= q.h / 2 + m.r, `${L} : le mot ne couvre pas la marque`); assert.ok(q.x - q.l / 2 >= 0 && q.x + q.l / 2 <= L);
   }
+  // une autre marque là où le mot se poserait : il va ailleurs
+  const deux = [part(), [AZUR, E.attend, 72, 59, 240, 36, 1, 0]], s = pose(suite([{ seconds: deux }])), [q] = s.etiquettes; assert.equal(s.parts.length, 2);
+  for (const m of s.parts) assert.ok(Math.abs(q.x - m.x) >= q.l / 2 + m.r - 1 || Math.abs(q.y - m.y) >= q.h / 2 + m.r - 1, `le mot, ${JSON.stringify(q)}, couvre la marque, ${JSON.stringify(m)}`);
   // ce qui se dessine : le cercle qui se vide, les secondes au milieu ; fermé, plein ; perdu, barré ; né, un disque dans son cercle
   const tracer = r => { const j = []; const ctx = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : (...a) => { j.push([k, ...a]); }), set: () => true }); tracerRessenti(ctx, pose(r)); return j; };
   const compte = tracer(suite([{ tic: 190, seconds: [part({ coupee: 0 })] }])); assert.deepEqual(compte.filter(c => c[0] === 'fillText').map(c => c[1]), ['9']);

@@ -29,7 +29,6 @@ export function creerPression() {
   }
   // pourquoi le compte vient de retomber : la cause qui se voit, dans l'ordre de la règle ; '' quand rien ne la montre
   function pourquoi(vue, h) {
-    if (h < 0) return '';
     if (siege) return vue.vivres[VI_RESTE] > 0 ? compteRetombe('mange', SOUCHE_AZUR) : '';
     if (h !== coeur) return compteRetombe('bouge', SOUCHE_AZUR);
     let mortes = 0, coupees = 0;

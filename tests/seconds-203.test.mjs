@@ -16,7 +16,7 @@ import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 
-const { SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND } = F;
+const { EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND } = F;
 /** Azur, son cœur en (30, 20) ; sa part, `l` × 6 cellules à partir de (50, 17), sans cœur ; un flocon sous elle ; le joueur, cœur en (6, 20), et sa part à lui, 36 cellules en (6, 40). */
 function scene({ l = 6, flocon = 8, coupe = null, mienne = false } = {}) {
   const monde = creerMonde({ largeur: 120, hauteur: 60, graine: 1, notions: ['appel', 'coupe', 'morsure'] });
@@ -63,6 +63,20 @@ test('203-1, trame : la part d\'Azur coupée de son cœur dit où et quand un se
   // né, il se montre : sa place, tant qu'il est vu
   composerCorps(monde); assert.deepEqual(lignes(s).map(q => q.slice(0, 4)), [[azur.id, ETATS_SECOND.ne, l[SC_X], l[SC_Y]]]);
   s.joueur.revele[s.ix(l[SC_X], l[SC_Y])] = 0; assert.deepEqual(lignes(s), [], 'caché : rien');
+});
+
+test('203-1, trame : une cellule détachée plus tard rejoint la part : le compte part toujours de la première, comme la règle', () => {
+  const s = scene(), { monde, azur } = s; s.voir(0, 0, 119, 59); const place = lignes(s)[0];
+  monde.tic = 59; naitre(monde, azur, s.ix(56, 20), 1); composerCorps(monde); assert.deepEqual([monde.tDelie[s.ix(50, 20)], monde.tDelie[s.ix(56, 20)]], [9, 59]);
+  const [l] = lignes(s); assert.deepEqual([l[SC_TIC], l[SC_CELLULES]], [189, 37]);
+  monde.tic = 179; composerCorps(monde); coeursProvisoires(monde); assert.equal(azur.etat.coeurs.length, 1); monde.tic = 189; composerCorps(monde); coeursProvisoires(monde); assert.equal(azur.etat.coeurs.length, 2);
+  assert.equal(place[SC_TIC], 189);
+});
+
+test('203-1, trame : une coupe arrêtée par un cœur dit lequel : le premier que le trait rencontre', () => {
+  const s = scene(), { monde, joueur, ix } = s; joueur.etat.coeurs.push(nouveauCoeur(1, ix(8, 20), 60, 0));
+  const arret = (x0, x1) => { monde.evenements.length = 0; monde.executeurs.couper(monde, { type: 'couper', org: joueur.id, x0, y0: 20, x1, y1: 20 }); const E = vue(s).evenements; for (let b = 0; b < E.length; b += EV_LARGEUR) if (E[b + EV_TYPE] === F.EVENEMENTS.refus) return [E[b + EV_A1], E[b + EV_A2], E[b + EV_A3]]; return null; };
+  assert.deepEqual(arret(12, 2), [F.COMMANDES.couper, F.RAISONS.coeur, ix(8, 20)]); assert.deepEqual(arret(1, 12), [F.COMMANDES.couper, F.RAISONS.coeur, ix(6, 20)]);
 });
 
 test('203-1, trame : rien n\'est dit de ce que le joueur ne voit pas ; une part vue en partie se montre à sa cellule vue la plus proche, et ne dit pas son nombre pour entier', () => {

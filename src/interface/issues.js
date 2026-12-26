@@ -55,7 +55,7 @@ export function creerIssues() {
     }
     for (const a of annonces) {
       const p = portee(vue, a.org, a.i);
-      if (a.pres === 1 && coupee) a.coupe = vue.tic;
+      if (coupee) a.coupe = vue.tic;
       if (p !== 0) a.paree = false; else if (a.pres === 1 && vue.tic - a.coupe < SUITE_COUPE) a.paree = true;
       a.pres = p;
     }

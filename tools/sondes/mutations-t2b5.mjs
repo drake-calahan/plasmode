@@ -49,7 +49,7 @@ const MUTATIONS = [
   ['C1', 'le compte se dit sans être pressé', PR, 'if (n > 0 && n !== compte) { tPas = t; coeur = h; siege = M[VI_RESTE] === 0; }', 'if (n > 0 && n !== compte) { tPas = t; coeur = h; siege = false; }', pression],
   ['C2', 'la chute se tait', PR, 'if (n < compte && compte < pas) { chute = pourquoi(vue, h); tChute = t; }', '', pression],
   ['C3', 'Azur dévorée passe pour une chute', PR, 'if (n < compte && compte < pas) {', 'if (n < compte) {', pression],
-  ['C4', 'la chute se dit d\'un cœur caché', PR, '    if (h < 0) return \'\';\n    if (siege)', '    if (siege)', pression],
+  ['C4', 'la chute se dit d\'un cœur caché', PR, 'if (h < 0) { chute = \'\'; return; }', 'if (h < 0) return;', pression],
   ['C5', 'le cœur a bougé, l\'écran accuse ta force', PR, '    if (h !== coeur) return compteRetombe(\'bouge\', SOUCHE_AZUR);\n', '', pression],
   ['C6', 'ton bras coupé, l\'écran compte des cellules tombées', PR, '    if (mortes + coupees > 0 && tCoupe >= tPas) return compteRetombe(\'coupe\', SOUCHE_AZUR);\n', '', pression],
   ['C7', 'la cellule pressée est tombée, l\'écran accuse ta force', PR, '    if (sienne >= 0 && vue.proprio[sienne] <= JOUEUR) return compteRetombe(\'cedee\', SOUCHE_AZUR);\n', '', pression],
@@ -71,7 +71,7 @@ const MUTATIONS = [
   ['D10', 'à merci, la feuille dit encore de presser', HU, 'const ici = aMerci || r.aMerci ? null : pourquoiIci', 'const ici = pourquoiIci', comment],
   ['D11', 'sa faim se tait sur la feuille de son cœur', HU, '...(!ici.reste && aFaimAzur(vue, r.souche) ? [ligneFaimRivale(nomSouche(r.souche))] : []), ...ici.lignes', '...ici.lignes', comment],
   ['D12', 'au téléphone, sa faim ne montre pas son cœur', RE, '(m.nes.length > 0 || p.faim)', '(m.nes.length > 0)', comment],
-  ['E1', 'toute coupe du joueur pare', IS, 'if (a.pres === 1 && coupee) a.coupe', 'if (coupee) a.coupe', vrai],
+  ['E1', 'elle s\'en va, la Lame est créditée sans avoir coupé', IS, 'if (coupee) a.coupe', 'a.coupe', vrai],
   ['E2', 'elle s\'en va seule, c\'est une parade', IS, 'else if (a.pres === 1 && vue.tic - a.coupe < SUITE_COUPE) a.paree = true;', 'else a.paree = true;', vrai],
   ['E3', 'elle est revenue, la parade reste', IS, 'if (p !== 0) a.paree = false; else', '', vrai],
   ['E4', 'plus rien d\'elle à trois cellules', IS, '    if ((u - x) * (u - x) + (v - y) * (v - y) > PORTEE * PORTEE) continue;\n', '', vrai],
@@ -92,7 +92,7 @@ const MUTATIONS = [
   ['F3', 'un flocon retrouvé se dit de plus', VI, '(s.retrouve ? FLOCON_RETROUVE : FLOCON_DE_PLUS)', 'FLOCON_DE_PLUS', vrai],
   ['F4', 'au téléphone, la hausse se tait', VI, 'o.alerte || p.hausse === true ? p.condition', 'o.alerte ? p.condition', vrai],
   ['F5', 'la hausse dite sans fin', VI, 's.hausse >= 0 && vue.tic - s.hausse < DUREE_DE_PLUS &&', 's.hausse >= 0 &&', vrai],
-  ['F6', 'une partie recommencée se souvient de ce qu\'il lui restait', VI, 's.retrouve = false; s.reste = -1; s.hausse = -1; s.base = 0; }', 's.retrouve = false; s.hausse = -1; s.base = 0; }', vrai],
+  ['F6', 'les vivres d\'un autre cœur passent pour une hausse', VI, 'M[VI_COEUR] === s.coeur && reste - s.reste >= HAUSSE', 'reste - s.reste >= HAUSSE', vrai],
   ['F7', 'la hausse passe devant le compte', VI, '  p.hausse = false;\n  if (compte > 0) return;\n  if (vient', '  p.hausse = false;\n  if (vient', vrai],
 ];
 

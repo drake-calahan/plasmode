@@ -66,7 +66,10 @@ test('203-3 : le compte retombe : la cause se dit trois secondes, puis l\'étiqu
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 103, presse: null, reste: 40, compte: 4 }])), 'Cœur d\'Azur : 4/6');
   // il sort de ta vue : l'écran ne sait pas, il ne dit rien ; Azur épargnée ou dévorée après la merci : ce n'est pas une chute
   assert.equal(mot(apres({ voile: true })), ''); assert.equal(mot(suite([{ ...PRESSE, compte: 6, merci: true }, { tic: 110 }])), 'Cœur d\'Azur : ta force 12, sa tenue 16');
+  // il revient à ta vue une seconde plus tard, ailleurs : la chute d'un cœur caché n'a pas de cause à l'écran
+  assert.equal(mot(suite([{ ...avant, tic: 100 }, { tic: 110, voile: true }, { tic: 120, coeur: [73, 52], contre: [72, 52] }])), 'Cœur d\'Azur : ta force 12, sa tenue 16'); assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 110, voile: true, reste: 40 }, { tic: 120, presse: null, reste: 40 }])), '');
   // trois secondes, même si le compte repart ; l'anneau, lui, suit le compte
+  assert.equal(DUREE_CHUTE, 30);
   const r = apres({}); r.trame(lire({ tic: 120, ...PRESSE, compte: 1 })); assert.deepEqual([mot(r), r.modele.pression.compte], ['Retour à 0 : ta force 12, sa tenue 16', 1]);
   r.trame(lire({ tic: 110 + DUREE_CHUTE, ...PRESSE, compte: 3 })); assert.match(mot(r), /^Retour/); r.trame(lire({ tic: 111 + DUREE_CHUTE, ...PRESSE, compte: 3 })); assert.equal(mot(r), 'Cœur d\'Azur pressé : 3/6');
   // une partie recommencée n'est pas une chute

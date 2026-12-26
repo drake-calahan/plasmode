@@ -34,7 +34,7 @@ export function suivreVivres(vue, s) {
   if (neufs !== 0 && s.vus !== 0 && M[VI_COEUR] === s.coeur) {
     s.deplus = neufs; s.depuis = vue.tic; s.retrouve = (neufs & ~s.vus) === 0;
     if (!s.retrouve) s.autre = true;
-  } else if (s.vus !== 0 && M[VI_COEUR] === s.coeur && s.reste >= 0 && reste - s.reste >= HAUSSE) { s.hausse = vue.tic; s.base = s.reste; }
+  } else if (s.vus !== 0 && M[VI_COEUR] === s.coeur && reste - s.reste >= HAUSSE) { s.hausse = vue.tic; s.base = s.reste; }
   if (reste > s.haut) s.haut = reste;
   s.reste = reste; s.coeur = M[VI_COEUR] | 0; s.flocons = f; s.vus |= f;
 }
