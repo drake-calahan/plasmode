@@ -1,13 +1,14 @@
 // PLASMODE v2 — les données des cartes de la pioche (cahier du jalon 2, décision 92 d, § 0.27 ; § 3.10.14 « Chiffres et
 // planches », § 5.6, J2-27 c). Deux modes :
 //
-//   node tools/pioche-cartes.mjs table [--releves docs/v2/j2/batteries/d92-J2-27-run48710017245.jsonl]
+//   node tools/pioche-cartes.mjs table [--releves docs/v2/j2/batteries/t2b1a-J2-27-run51910856121.jsonl]
 //       Les chiffres d'arène des cartes : assets/pioche/chiffres.json, { locus : { allele : { t300, t600, t900 : {
 //       cellules, matiere, nourriture } } } } (forme du § 3.10.14), allèle moins sauvage, moyenne des graines appariées,
 //       arrondie au millième ; la table porte aussi ses graines, sa commande, ses relevés et ses planches. Les relevés sont
 //       ceux de l'arène de J2-27 sur la place de référence (objectif ouvrage, l'expert, 9 000 tics : tools/arene.mjs
 //       --critere J2-27 --lieu reference --variante <v> --graines 1-20, joué sur GitHub Actions par la branche
-//       essais/batteries-j2, run 48710017245, 0,76 heure-cœur ; plus de 0,5 heure-cœur au conteneur).
+//       essais/t2b1a-pioche, run 51910856121, 0,88 heure-cœur). Refaits au lot T2b-1a (décision 182 a du J3 :
+//       l'expert pousse, et la Poussée fait son chemin) ; ceux d'avant, d92-J2-27-run48710017245.jsonl, restent au dépôt.
 //   node tools/pioche-cartes.mjs planches [--graine 1] [--tic 3000]
 //       Les planches A/B : assets/pioche/<locus>-<allele>-A.png (le sauvage) et -B.png (l'allèle), tirées de la même arène
 //       (l'expert sur la place de référence, objectif ouvrage) au même instant (tic 3 000 de la graine 1, 300 s), même cadre
@@ -23,8 +24,8 @@ import { LOT_PREMIERE_PIOCHE } from '../src/logique/evolution/alleles.js';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Les relevés de l'arène que la table rassemble (chemin depuis la racine du dépôt). */
-export const RELEVES_TABLE = 'docs/v2/j2/batteries/d92-J2-27-run48710017245.jsonl';
-const COMMANDE_ARENE = 'tools/arene.mjs --critere J2-27 --lieu reference --variante <v> --graines 1-20 (v : sauvage et les 11 allèles du lot ; GitHub Actions, branche essais/batteries-j2, run 48710017245)';
+export const RELEVES_TABLE = 'docs/v2/j2/batteries/t2b1a-J2-27-run51910856121.jsonl';
+const COMMANDE_ARENE = 'tools/arene.mjs --critere J2-27 --lieu reference --variante <v> --graines 1-20 (v : sauvage et les 11 allèles du lot ; GitHub Actions, branche essais/t2b1a-pioche, run 51910856121)';
 const COMMANDE_TABLE = `node tools/pioche-cartes.mjs table --releves ${RELEVES_TABLE}`;
 const PLANCHES = Object.freeze({ graine: 1, tic: 3000, commande: 'node tools/pioche-cartes.mjs planches --graine 1 --tic 3000' });
 const CLES = ['cellules', 'matiere', 'nourriture'], TEMPS = ['t300', 't600', 't900'];

@@ -140,3 +140,5 @@ l'expert (place de référence, objectif ouvrage, 9 000 tics, graines 1 à 20 ; 
 docs/v2/j2/batteries/d92-J2-27-run48710017245.jsonl, 0,76 heure-cœur) : les tables (c) et les planches ci-dessus, tirées
 du joueur scripté, sont remplacées, et la clé `critere900` (décision 47, joueur scripté) n'est plus dans la table : son
 jugement reste écrit plus haut, dans ce document. Rapport : docs/v2/j2/lot-d92.md.
+(Refaits le 26 décembre, lot T2b-1a : la Poussée de l'expert fait son chemin, décision 182 a du J3 ; run 51910856121,
+docs/v2/j2/batteries/t2b1a-J2-27-run51910856121.jsonl, mêmes parties ; les cartes lisent ceux-là.)
