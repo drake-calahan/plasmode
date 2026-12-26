@@ -1,0 +1,86 @@
+// Décision 194 (e) du J3 (cahier, § 0.76) : une partie de Premier contact perdue au temps dit ce qui a manqué et un geste, vrai pour cette partie-là. Avant, 66 des 106
+// parties perdues au temps lisaient « Azur a mangé jusqu'au bout, sur un seul flocon. », et toutes le même « Pour gagner ». Une phrase par façon de perdre, comptée et
+// rejouée avec son geste par tools/sondes/gestes-194.mjs (docs/v2/s1/lot-t2b-3b.md). Ici, des trames fabriquées, lues comme la page les lit ; la vérité des phrases en
+// vraie partie, jugée par un code qui n'est pas celui de l'écran : tests/verite-194.test.mjs. Mutations : tools/sondes/mutations-t2b3b.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { carte, FAIM, PRESSION } from './aides/carte-194.mjs';
+import { segment } from './aides/eveil-trame.mjs';
+
+// le cœur d'Azur, case (74, 60) ; ses flocons : 3 au bout de son bras, 4 au-dessus, 5 sous le cœur même
+const SOLS = [{ numero: 3, x: 90, y: 60 }, { numero: 4, x: 74, y: 40 }], SOUS = { numero: 5, x: 74, y: 60 }, [F3, F4, F5] = [8, 16, 32];
+const BRAS = segment(74, 60, 90, 60), EPAIS = Array.from({ length: 13 }, (_, k) => segment(72, 54 + k, 92, 54 + k)).flat();
+const gisements = (tenu = null, plus = []) => [...SOLS, ...plus].map(f => ({ reste: 300, resteInitial: 300, rayon: 3, tenu: f.numero === tenu ? 1 : 0, ...f }));
+/** La ligne de cause d'une partie perdue au temps ; `t` : [tic, flocons qui nourrissent son cœur (bits), autres réglages de la trame]. Par défaut son corps est épais, et tout est révélé. */
+function temps(l, commun = {}) {
+  const lignes = carte(l.map(([tic, flocons, o = {}]) => ({ tic, flocons, reste: flocons === 0 ? 0 : 300, azur: EPAIS, revele: true, gisements: gisements(o.tenu), ...commun, ...o })), { cause: 'finDatee' });
+  assert.equal(lignes.length, 2); assert.match(lignes[1], /^Pour gagner : trois façons\./); return lignes[0];
+}
+const FIN = 5999, TARD = [[1, F4], [2000, F3 | F4], [2100, F3], [FIN, F3]];
+
+test('194 (e) : un seul trait l\'aurait affamée — la carte dit de trancher, avant toute autre chose', () => {
+  assert.equal(temps([[1, F3], [FIN, F3]], { azur: BRAS }), 'Azur mangeait encore sur un flocon, depuis le début. Tranche à la Lame le bras qui la nourrit.');
+  assert.equal(temps(TARD, { azur: BRAS }), 'Azur mangeait encore sur un flocon, depuis 3:20. Tranche à la Lame le bras qui la nourrit.');
+  // une cellule cachée à côté de son corps peut la nourrir : l'écran ne promet rien
+  const cache = [...BRAS, ...segment(74, 61, 74, 70)], revele = i => Math.floor(i / 104) < 69;
+  assert.doesNotMatch(temps([[1, F3], [FIN, F3]], { azur: cache, revele }), /Lame/);
+});
+test('194 (e) : son dernier flocon gagné à 3:00 ou plus tard, que tu n\'as jamais tenu — le prendre avant elle', () => {
+  assert.equal(temps(TARD), 'Azur mangeait encore sur un flocon, depuis 3:20. Prends-le avant elle.');
+  assert.equal(temps([[1, F4], [2000, F3 | F4], [FIN, F3 | F4]]), 'Azur mangeait encore sur 2 flocons, depuis le début et depuis 3:20. Prends le dernier avant elle.');
+  assert.equal(temps([[1, 0, { reste: 300 }], [900, F4], [2000, F3 | F4], [FIN, F3 | F4]]), 'Azur mangeait encore sur 2 flocons, depuis 1:30 et 3:20. Prends le dernier avant elle.');
+  assert.doesNotMatch(temps([[1, F4], [1700, F3 | F4], [1800, F3], [FIN, F3]]), /avant elle/, 'gagné à 2:50 : trop tôt pour que ton corps y soit');
+});
+test('194 (e) : tu tenais ce dernier flocon avant elle — jusqu\'à quand, et y reposer un Appel ; six secondes au moins, et plus à la fin', () => {
+  const tenu = (de, a, fin = FIN) => [[1, F4], [de, F4, { tenu: 3 }], [a, F4, { tenu: 3 }], [a + 10, F4], [2000, F3 | F4], [2100, F3], [fin, F3]];
+  assert.equal(temps(tenu(1000, 1900)), 'Azur mangeait encore sur un flocon, depuis 3:20. Tu le tenais jusqu\'à 3:10 : repose un Appel dessus.');
+  assert.equal(temps(tenu(1000, 1900).map(([t, b, o]) => [t, b | F4, o])), 'Azur mangeait encore sur 2 flocons, depuis le début et depuis 3:20. Tu tenais le dernier jusqu\'à 3:10 : repose un Appel dessus.');
+  assert.equal(temps(tenu(1000, 1040)), 'Azur mangeait encore sur un flocon, depuis 3:20. Prends-le avant elle.', 'touché en passant');
+  const deux = temps([[1, F4], [2000, F3 | F4, { tenu: 3 }], [2100, F3, { tenu: 3 }], [FIN, F3, { tenu: 3 }]]); assert.doesNotMatch(deux, /tenais|avant elle/, `tu le tiens encore : ${deux}`);
+});
+test('194 (e) : son cœur posé sur son flocon — le presser', () => {
+  const sur = (bits, plus) => temps([[1, bits], [FIN, bits]], { gisements: gisements(null, [SOUS]), ...plus });
+  assert.equal(sur(F5), 'Azur mangeait encore sur un flocon, depuis le début. Son cœur est posé dessus : presse-le.');
+  assert.equal(sur(F5 | F3), 'Azur mangeait encore sur 2 flocons, depuis le début. Son cœur est posé sur l\'un d\'eux : presse-le.');
+});
+test('194 (e) : son cœur vu, aucun trait à l\'écran — un Appel vers elle s\'il reste de l\'ombre autour d\'elle, sinon presser son cœur ; jamais « un seul trait ne suffit pas »', () => {
+  assert.equal(temps([[1, F3], [FIN, F3]], { revele: i => i % 104 < 80 }), 'Azur mangeait encore sur un flocon, depuis le début. Pose un Appel vers elle, pour voir quoi trancher.');
+  assert.equal(temps([[1, F3], [FIN, F3]]), 'Azur mangeait encore sur un flocon, depuis le début. Presse son cœur.');
+});
+test('194 (e) : son cœur jamais vu — un Appel vers elle, pour voir quoi trancher', () => {
+  assert.equal(temps([[1, F3], [FIN, F3]], { x: -1 }), 'Azur mangeait encore sur un flocon, depuis le début. Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.');
+});
+test('194 (e) : le compte courait encore au temps écoulé — depuis combien, et le même geste plus tôt, quand il suffisait', () => {
+  const f = (k, voie, o = {}) => temps([[1, F3], [5900, F3], [FIN, voie === FAIM ? 0 : F3, { merci: [k, voie[1]], ...o }]]);
+  assert.equal(f(5, FAIM), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 5 s : il en faut 6. Fais la même chose plus tôt.');
+  assert.equal(f(3, FAIM), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 3 s : il en faut 6. Fais la même chose plus tôt.');
+  assert.equal(f(2, FAIM), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 2 s : il en faut 6. Presse son cœur.');
+  assert.equal(f(2, FAIM, { x: -1 }), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 2 s : il en faut 6. Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.');
+  assert.equal(f(4, PRESSION), 'Au temps écoulé, tu pressais le cœur d\'Azur depuis 4 s : il en faut 6. Presse-le plus tôt.');
+});
+test('194 (e) : affamée ou pressée trop peu de temps — le plus long compte, puis où elle mangeait à la fin, et depuis quand', () => {
+  const coup = (k, voie) => [[1, F3], [2200, voie === FAIM ? 0 : F3, { merci: [k, voie[1]] }], [2250, F3], [FIN, F3]];
+  assert.equal(temps(coup(4, FAIM)), 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite. À la fin, elle mangeait sur un flocon, depuis 3:45. Prends-le avant elle.');
+  assert.equal(temps(coup(2, PRESSION)), 'Tu as pressé le cœur d\'Azur 2 s : il en faut 6 de suite. À la fin, elle mangeait sur un flocon, depuis le début. Presse son cœur.');
+  // le plus long compte l'emporte sur celui qui court encore
+  assert.equal(temps([...coup(5, FAIM).slice(0, 3), [FIN, 0, { merci: [1, FAIM[1]] }]]), 'Azur n\'a été privée de flocons que 5 s : il en faut 6 de suite. Presse son cœur.');
+});
+test('194 (e) : à ta merci sans choix — le geste est de choisir, le temps arrêté', () => {
+  const passe = coeur => temps([[1, F3], [2200, 0, { merci: FAIM, evenements: [['coeurAMerci', 0, 2, 1]] }], [2400, F3, { evenements: [['merciLeve', coeur, 2]] }], [FIN, F3]]);
+  assert.equal(passe(0), 'Azur a été à ta merci, mais tu n\'as pas choisi à temps. Choisis Dévorer ou Épargner tant que le temps est arrêté.');
+  assert.equal(passe(-1), 'Azur a été à ta merci, mais son cœur est mort avant ton choix. Choisis Dévorer ou Épargner tant que le temps est arrêté.');
+});
+test('194 (e) : « depuis » suit la règle — un trou de 6 s ne compte pas, un plus long repart, une faim comptée repart ; une partie reprise, ou un autre cœur, ne dit pas ce qu\'elle n\'a pas vu', () => {
+  const trou = d => temps([[1, F3 | F4], [2000, F4], [2000 + d, F3 | F4], [2200, F3], [FIN, F3]]);
+  assert.match(trou(60), /un flocon, depuis le début\./); assert.match(trou(90), /un flocon, depuis 3:29\./);
+  assert.equal(temps([[4000, F3], [FIN, F3]]), 'Azur mangeait encore sur un flocon. Presse son cœur.', 'reprise à 6:40');
+  assert.equal(temps([[4000, F3], [4500, F3 | F4], [FIN, F4]]), 'Azur mangeait encore sur un flocon, depuis 7:30. Prends-le avant elle.', 'gagné sous tes yeux, après la reprise');
+  assert.equal(temps([[1, F3, { coeur: 0 }], [3000, F4, { coeur: 1 }], [FIN, F4, { coeur: 1 }]]), 'Azur mangeait encore sur un flocon. Presse son cœur.', 'un second cœur y mangeait peut-être déjà');
+  // une partie recommencée dans la même page repart de zéro
+  assert.match(temps([[1, F3], [3000, F4], [5000, F4], [1, F3], [FIN, F3]]), /un flocon, depuis le début\./);
+});
+test('194 (e) : sans la donnée du champ 51, les lignes d\'avant ; une défaite par le corps, un autre lieu et une victoire n\'en disent rien', () => {
+  assert.equal(temps([[1, F3], [FIN, F3, { coeur: -1 }]]), 'Azur a mangé jusqu\'au bout, sur un seul flocon.');
+  const autre = o => carte([{ tic: 1, flocons: F3 }, { tic: FIN, flocons: F3 }], o).join(' ');
+  assert.doesNotMatch(autre({ cause: 'plusDeCellule' }), /mangeait/); assert.doesNotMatch(autre({ cause: 'objectif' }), /mangeait/); assert.doesNotMatch(autre({ cause: 'finDatee', lieu: 'detour' }), /mangeait/);
+});
