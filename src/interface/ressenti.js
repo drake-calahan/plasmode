@@ -297,13 +297,13 @@ export function creerRessenti() {
       // (190 b) tant qu'une autre épingle passe d'abord, le temps de celle-ci ne court pas (intention.js, suspendue ; 154 g) : rien ne dit qu'elle s'éteint
       const x = E[e + EP_X], y = E[e + EP_Y], court = premiere < 0 || premiere === r, dans = court && O[b + OR_SANS_PROGRES] >= SANS_PROGRES && O[b + OR_RESTE] >= 0 ? O[b + OR_RESTE] : null;
       // (décision 154 e) une Morsure n'attire rien : sans trait ni mot de service, elle ne dit que le temps avant de s'user
-      if (o === ORDRE_MORSURE) { if (dans !== null) L.push({ numero, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, use: suse(dans, type), dans, type, garde: null, mot: null, mots: null, motsNus: null }); continue; }
+      if (o === ORDRE_MORSURE) { if (dans !== null) L.push({ numero, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, use: suse(dans, type), dans, type, garde: null, mot: null, mots: null, motsNus: null, reste: false }); continue; }
       // (158 d, 164 f) un Relier dit ce qu'il a poussé de son passage, puis qu'il est ouvert ; son tracé est sur la carte (trace-ordres.js) :
       // ni trait de service, ni « en attente » une fois ouvert, où il ne pousse plus que ce qui meurt. (183) S'il s'use, une seule étiquette dit les deux
       if (o === TYPES_EPINGLE.relier) {
         const p = passageDe(vue, r), mot = p.n === 0 && !p.ouvert ? null : etapeRelier(p.faites, p.n, p.ouvert);   // (S1-2f) sans passage encore lu, aucun « 0 cellule sur 0 »
         const dit = !p.ouvert && O[b + OR_DABORD] === 1 ? (mot === null ? SERVICE_DABORD : `${SERVICE_DABORD} · ${mot}`) : mot;
-        L.push({ numero, rang: r + 1, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: dit, nu: dit, use: dans === null ? null : suse(dans, type), dans, type, garde: dit, mot: null, mots: null, motsNus: null }); continue;
+        L.push({ numero, rang: r + 1, x0: x, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: dit, nu: dit, use: dans === null ? null : suse(dans, type), dans, type, garde: dit, mot: null, mots: null, motsNus: null, reste: false }); continue;
       }
       if (O[b + OR_SERVIE] < 0) continue;
       if (type === TYPES_EPINGLE.tenir && !tenirAttire(vue, x, y)) continue;
@@ -313,7 +313,7 @@ export function creerRessenti() {
       const prend = o === ORDRE_PRENDRE && O[b + OR_TENUES] > 0 && O[b + OR_SEUIL] > 0 ? serviceTenues(Math.min(O[b + OR_TENUES], O[b + OR_SEUIL]), O[b + OR_SEUIL]) : '';
       // (décision 157 l) mise d'abord, une épingle ne se dit plus « en attente », servie ou non
       const garde = dabord ? (prend ? `${SERVICE_DABORD} · ${prend}` : SERVICE_DABORD) : prend || null, texte = garde ?? (servie ? null : SERVICE_ATTENTE);
-      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, route: o === TYPES_EPINGLE.route });
+      L.push({ numero, rang: r + 1, x0: p.x, y0: p.y, x1: x, y1: y, etat: servie ? 'plein' : 'attente', dabord, texte, nu: texte, use: dans === null ? null : suse(dans, type, mot), dans, type, garde, mot, mots: null, motsNus: null, reste: arret !== null && arret.cause === 'usure' && arret.reste, route: o === TYPES_EPINGLE.route });
       if (arret !== null && arret.neuf) direArret(vue, arret, x, y);
     }
     // (157 l) dès qu'une épingle attend à côté d'une autre, chacune porte le numéro que disent les feuilles ; `nu`, son mot sans lui, pendant
@@ -581,7 +581,11 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     ditReste = ditReste || (o.reste === true && s.etiquettes.length > n);
   }
   // (décision 183) ce qui arrête une épingle, et le temps avant qu'elle s'use : une seule étiquette, à la place de son mot de service
-  for (let k = 0; k < S.length; k++) { const o = S[k], T = (question ? o.motsNus : o.mots) ?? null; if (T !== null) epingle('usure', T[0], o, o.use !== null, T); }
+  for (let k = 0; k < S.length; k++) {
+    const o = S[k], T = (question ? o.motsNus : o.mots) ?? null, n = s.etiquettes.length; if (T === null) continue;
+    epingle('usure', T[0], o, o.use !== null, T);
+    ditReste = ditReste || (o.reste && s.etiquettes.length > n);   // (203 d) lui aussi nomme le reste
+  }
   if (m.restes) {   // (vu aux captures) son anneau gris montre lequel, même quand le mot n'a pas de place ou que le combat le dit
     for (let k = 0; k < m.restes.length; k++) { const o = m.restes[k], p = versEcran(o.x, o.y, PA); if (o.compte !== true) s.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) }); }
     for (let k = 0; k < m.restes.length; k++) { const o = m.restes[k]; if (!ditReste || o.compte === true) etiquette('reste', o.texte, versEcran(o.x, o.y, PA), o.compte === true ? rayonMarque(13, e, ech) : large, false, false, null, o.court); }

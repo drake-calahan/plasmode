@@ -101,6 +101,8 @@ const MUTATIONS = [
   ['F7', 'la hausse passe devant le compte', VI, '  p.hausse = false;\n  if (compte > 0) return;\n  if (vient', '  p.hausse = false;\n  if (vient', vrai],
   ['G1', 'le reste a repris vie, le bras s\'use encore contre un reste', AR, 'S.reste = (vues > 0 ? ici : n) > 0;', 'S.reste = n > 0;', arret],
   ['G2', 'il ne le dit qu\'un pouls plus tard', AR, "    if (d.cause === 'usure' && S.cause === 'usure' && S.org === d.org) d.reste = S.reste;", '', arret],
+  ['G4', 'l\'Appel et le reste disent deux fois la même chose', RE, "ditReste = ditReste || (o.reste && s.etiquettes.length > n);", '', arret],
+  ['G5', 'l\'Appel s\'use contre Azur, le reste perd son mot', RE, '(o.reste && s.etiquettes.length > n)', '(s.etiquettes.length > n)', arret],
   ['G3', 'le reste est mort, il perd son nom', AR, 'S.reste = (vues > 0 ? ici : n) > 0;', 'S.reste = ici > 0;', arret],
 ];
 
