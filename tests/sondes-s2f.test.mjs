@@ -35,11 +35,12 @@ test('fumée : tools/sondes/mutations-s2f.mjs porte la durée (A), la marche ord
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s2f.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  const ids = [...suite('A', 9), ...suite('B', 9), ...suite('C', 4), ...suite('D', 4), ...suite('E', 4), ...suite('F', 9), ...suite('R', 6), ...suite('Q', 13)];
+  // (lot T2b-4, décisions 206 et 208) F6 est sortie avec son code ; le relevé, d'avant, la garde ; forme d'avant : suite('F', 9) entière, et le relevé égal à la liste
+  const sorties = ['F6'], ids = [...suite('A', 9), ...suite('B', 9), ...suite('C', 4), ...suite('D', 4), ...suite('E', 4), ...suite('F', 9), ...suite('R', 6), ...suite('Q', 13)].filter(i => !sorties.includes(i));
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2f.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const releve = lire('../docs/v2/s1/releves/s2f-mutations.jsonl');
-  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set(ids));
+  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set([...ids, ...sorties]));
 });
 test('fumée : tools/sondes/cout-melee.mjs (décision 189 e) reprend une scène de Premier contact dans deux copies et y mesure chaque tic à tour de rôle, puis la page ; le bilan donne la médiane des rapports et ses bornes', async () => {
   const { bilan, mesurer } = await import('../tools/sondes/cout-melee.mjs'), J = await import('../src/jeu/partie.js'), { lireLieu } = await import('../tools/automates/scriptes.mjs'), ici = fileURLToPath(new URL('..', import.meta.url));

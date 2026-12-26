@@ -21,8 +21,10 @@ test('fumée : tools/sondes/sucre-190.mjs (critère 190-1) — Premier contact, 
   const L = [...M.get('faux'), ...M.get('écran'), { n: 2, t: 100, suite: 'avance', dt: 20 }, { n: 2, t: 200, suite: 'arrive', dt: 21 }, { n: 2, t: 300, suite: 'fin', dt: 5 }];
   assert.deepEqual(SUCRE.compter(L), { mots: 5, en1s: 1, en2s: 2, en10s: 3, eteints: 1, avant10s: 1 });
 });
-test('fumée : tools/sondes/bulles-190.mjs (critère 190-3) — le Détour, graine 2, à 823 × 707, jusqu\'au premier scalpel : un écran qui ne donne pas au HUD les places datées, comme avant la décision, en couvre une ; celui d\'aujourd\'hui, aucune', async () => {
-  const M = await BULLES.chargerEcran(), de = m => BULLES.bullesDe(m, 'detour', 2, { tailles: [[823, 707]], duree: 1810 })[0], avant = de({ ...M, placesDatees: undefined }), apres = de(M);
+// (lot T2b-4, décision 206 d : la bulle se lit en bas, où aucune étiquette datée ne vient) forme d'avant : le témoin était l'écran sans les places datées, `placesDatees: undefined` ; il n'en
+// couvre plus une seule. Le témoin est un écran dont la bulle est remise au milieu de la carte
+test('fumée : tools/sondes/bulles-190.mjs (critère 190-3) — le Détour, graine 2, à 823 × 707, jusqu\'au premier scalpel : un écran dont la bulle est au milieu de la carte en couvre une ; celui d\'aujourd\'hui, aucune', async () => {
+  const M = await BULLES.chargerEcran(), auMilieu = (...a) => { const m = M.modeleHud(...a); return m.bulle === null ? m : { ...m, bulle: { ...m.bulle, x: 200, y: 100, l: 420, h: 420 } }; }, de = m => BULLES.bullesDe(m, 'detour', 2, { tailles: [[823, 707]], duree: 1810 })[0], avant = de({ ...M, modeleHud: auMilieu }), apres = de(M);
   assert.equal(typeof M.placesDatees, 'function'); assert.ok(avant.datees >= 5, JSON.stringify(avant)); assert.ok(avant.couvertes >= 5, JSON.stringify(avant)); assert.match(avant.cas[0][2], /^✂ Scalpel \d:\d\d$/);
   assert.deepEqual([apres.couvertes, apres.pire, apres.cas], [0, 0, []]);
   assert.equal(BULLES.couvert({ x: 0, y: 0, l: 10, h: 10 }, { x: 10, y: 10, l: 4, h: 4 }), 4); assert.equal(BULLES.couvert({ x: 0, y: 0, l: 10, h: 10 }, { x: 20, y: 5, l: 4, h: 4 }), 0);
@@ -41,9 +43,10 @@ test('fumée : tools/sondes/mutations-s2i.mjs porte le sucre (A), l\'épingle d\
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s2i.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
-  const ids = [...suite('A', 8), ...suite('B', 8), ...suite('C', 5), ...suite('D', 9), ...suite('E', 5), ...suite('F', 5), ...suite('G', 6), ...suite('H', 12), ...suite('I', 7)];
+  // (lot T2b-4, décision 206 d : la bulle est en bas) I6 est sortie avec son code ; le relevé, d'avant, la garde ; forme d'avant : suite('I', 7) entière, et le relevé égal à la liste
+  const sorties = ['I6'], ids = [...suite('A', 8), ...suite('B', 8), ...suite('C', 5), ...suite('D', 9), ...suite('E', 5), ...suite('F', 5), ...suite('G', 6), ...suite('H', 12), ...suite('I', 7)].filter(i => !sorties.includes(i));
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2i.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const releve = readFileSync(new URL('../docs/v2/s1/releves/s2i-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(x => JSON.parse(x));
-  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set(ids));
+  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set([...ids, ...sorties]));
 });
