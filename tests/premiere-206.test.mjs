@@ -1,0 +1,94 @@
+// Décision 206 (b, 5) du J3 (cahier, § 0.88), lot T2b-4 : la première fois qu'un signe se montre, sa phrase s'écrit à la ligne du bas, ses quatre coins crème autour de lui, une
+// seule fois dans la campagne ; et la page des gestes gagne « Les signes », avec les mêmes dessins.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { creerPremieres, DUREE_PREMIERE, LUE, VU, SIGNES_DITS } from '../src/interface/premieres.js';
+import { LEGENDE_SIGNES, SIGNES_TITRE, legendeSignes } from '../src/interface/textes/signes.js';
+import { COULEURS_SIGNES, DESSINS } from '../src/interface/dessins-signes.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerEnregistrement } from '../src/jeu/enregistrement.js';
+import { GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
+import { creerDocument, role, chercher as tous, visible } from './aides/dom.mjs';
+import { creerHud } from '../src/interface/hud.js';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
+
+const net = t => (t ?? '').replaceAll('\u00a0', ' '), CREME = '#f1ead6', rang = cle => SIGNES_DITS.indexOf(cle);
+/** Des signes montrés : `m` : { clé: { texte, wx, wy } } ; premieres.js n'en lit que cela. */
+const signes = m => ({ premiers: SIGNES_DITS.map(cle => m[cle] ?? null), phraseDuSigne: o => o.texte });
+const GOUTTE = { texte: 'Il attend du sucre.', wx: 60, wy: 40 }, BARRE = { texte: 'Un mur l\'arrête.', wx: 40, wy: 30 };
+/** Joue de `t0` à `t1` (s) : une trame par dixième de seconde ; `f(t)` : ce que l'écran montre, { signes, ligne, cachee }. Rend [t, titre] à chaque changement. */
+function jouer(P, t0, t1, f) {
+  const L = []; let avant;
+  for (let k = Math.round(10 * t0); k <= Math.round(10 * t1); k++) {
+    const t = k / 10, o = f(t); P.trame(k, t, o.signes ?? signes({}), o.ligne === true); P.avancer(t, o.cachee === true);
+    const b = P.bulle(), dit = b === null ? null : b.titre; if (dit !== avant) L.push([t, dit]); avant = dit;
+  }
+  return L;
+}
+
+test('206 b, 5 : un signe montré depuis une seconde a sa phrase, avec son nom, et la garde dix secondes ; une seule fois dans la campagne', () => {
+  const P = creerPremieres(), vu = signes({ attend: GOUTTE }); assert.equal(P.bulle(), null);
+  assert.deepEqual(jouer(P, 0, 30, () => ({ signes: vu })), [[0, null], [VU / 10, 'Goutte'], [VU / 10 + DUREE_PREMIERE, null]]); assert.equal(P.vus(), 1 << rang('attend'));
+  const Q = creerPremieres({ vus: P.vus() }); assert.deepEqual(jouer(Q, 0, 30, () => ({ signes: vu })), [[0, null]], 'relu de la campagne');
+  const R = creerPremieres(); jouer(R, 0, 2, () => ({ signes: vu })); const b = R.bulle(); assert.deepEqual([b.id, b.titre, b.texte, b.signe], ['signe-attend', 'Goutte', 'Il attend du sucre.', rang('attend')]); assert.deepEqual([b.ancre.genre, b.ancre.x, b.ancre.y], ['monde', 60, 40]);
+});
+test('206 b, 5 : un signe qui passe sans rester n\'a pas de phrase ; une phrase partie avant qu\'on l\'ait lue revient à la prochaine fois', () => {
+  const P = creerPremieres(); assert.deepEqual(jouer(P, 0, 8, t => ({ signes: signes(t * 10 % 10 < 8 ? { attend: GOUTTE } : {}) })), [[0, null]], 'il n\'est jamais resté une seconde');
+  const Q = creerPremieres(), L = jouer(Q, 0, 40, t => ({ signes: signes(t < 3 || t >= 20 ? { attend: GOUTTE } : {}) }));
+  assert.deepEqual(L.map(q => q[1]), [null, 'Goutte', null, 'Goutte', null]); assert.ok(L[2][0] >= 3 && L[2][0] <= 4.2, `partie avec son signe : ${L[2][0]}`); assert.ok(L[4][0] - L[3][0] >= DUREE_PREMIERE - 0.01, 'entière cette fois');
+  const R = creerPremieres(); jouer(R, 0, 20, t => ({ signes: signes(t < VU / 10 + LUE + 0.5 ? { attend: GOUTTE } : {}) })); assert.equal(R.vus(), 1 << rang('attend'), 'lue : elle ne revient pas');
+});
+test('206 b, 5 et 206 d : une phrase à la fois ; elle attend la ligne du carnet, et tout ce qui passe devant elle arrête son temps', () => {
+  const P = creerPremieres(), deux = signes({ attend: GOUTTE, bloque: BARRE }), L = jouer(P, 0, 40, () => ({ signes: deux })); assert.deepEqual(L.map(q => q[1]).filter(q => q !== null), ['Goutte', 'Flèche contre une barre']);
+  const Q = creerPremieres(); assert.deepEqual(jouer(Q, 0, 9, t => ({ signes: deux, ligne: t < 6 }))[1], [6, 'Goutte'], 'la ligne du carnet finit d\'abord');
+  const R = creerPremieres(); assert.deepEqual(jouer(R, 0, 40, t => ({ signes: signes({ attend: GOUTTE }), cachee: t >= 3 && t < 9 })).slice(1), [[1, 'Goutte'], [17, null]], 'six secondes cachée, six de plus');
+  const S = creerPremieres(); jouer(S, 0, 2, () => ({ signes: deux })); S.fermer(); assert.equal(S.bulle(), null); assert.equal(S.vus(), 1 << rang('attend'), 'la croix : elle est dite');
+});
+test('206 b, 5 : sa phrase est celle que dit la souris, et elle suit son temps ; ses coins sont autour du signe, non de ce qu\'il nomme', () => {
+  const j2 = { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 60]] }, q = pageDe(lire([], { tic: 300, j2 }), {}), k = rang('ciseaux'), o = q.signes.premiers[k];
+  assert.ok(o !== null && o.nom === 'ciseaux'); assert.equal(q.signes.phraseDuSigne(o), q.signes.phraseSous(o.x, o.y)); assert.equal(q.signes.premiers.filter(p => p !== null).length, 1);
+  const bulle = { id: 'signe-ciseaux', titre: 'Ciseaux', texte: 'x', partante: false, signe: k, ancre: { genre: 'monde', x: 66, y: 53, place: null } }, b = pageDe(lire([], { tic: 300, j2 }), { bulle });
+  const T = b.N.traits.filter(t => t.couleur === CREME && t.n === 4); assert.equal(T.length, 1); const P = T[0].chemins.flat(), s = b.signes.premiers[k], x = P.map(p => p[0]), y = P.map(p => p[1]);
+  assert.ok(Math.min(...x) < s.x - s.l / 2 && Math.max(...x) > s.x + s.l / 2 && Math.min(...y) < s.y - s.h / 2 && Math.max(...y) > s.y + s.h / 2, 'autour du signe'); assert.ok(Math.max(...y) - Math.min(...y) < s.h + 30 * b.d.e, 'au plus près');
+});
+test('206 b, 5 : chaque signe de la carte a sa première fois : la flèche de qui avance, tes bras, ta coupe, ce qu\'une rivale annonce', () => {
+  assert.deepEqual([...SIGNES_DITS], ['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'reste']);
+  assert.deepEqual(LEGENDE_SIGNES.map(s => s.cle).filter(c => c !== 'forme' && c !== 'anneau'), [...SIGNES_DITS]);
+  const service = o => ({ numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null, ...o });
+  const quoi = f => { const q = pageDe(lire([], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: f }); return SIGNES_DITS.filter((_, k) => q.signes.premiers[k] !== null); };
+  const arret = cause => m => { m.services.push(service()); m.arrets.push({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); };
+  assert.deepEqual(['sucre', 'dabord', 'mur', 'rivale'].map(c => quoi(arret(c)).join()), ['attend', 'passe', 'bloque', 'bloque']);
+  assert.deepEqual(quoi(m => { m.services.push(service({ coupe: { ax: 58, ay: 42, x: 56, y: 44 } })); m.arrets.push({ numero: 1, cause: 'coupe', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); }), ['coupe']);
+});
+test('206 b, 5 : ce que la campagne a vu se garde à côté de sa sauvegarde, et s\'efface avec elle', () => {
+  const M = new Map(), memoire = { getItem: k => M.get(k) ?? null, setItem: (k, v) => M.set(k, v), removeItem: k => M.delete(k) };
+  const E = creerEnregistrement({ nom: 'essai', memoire }); assert.equal(E.signes(), 0); E.noterSignes(37); assert.equal(E.signes(), 37); assert.equal(E.rencontres(), 0, 'à part des bulles'); E.effacer(); assert.equal(E.signes(), 0);
+  M.set([...M.keys()][0] ?? 'x', 'abc'); assert.equal(E.signes(), 0);
+});
+test('206 b, 5 : la page suit les signes, et ses autres bulles passent devant', () => {
+  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  assert.match(src, /propositions\.proposition\(\) \?\? rencontres\.bulle\(\) \?\? premieres\.bulle\(\)/); assert.match(src, /creerPremieres\(\{ vus: enreg\.signes\(\) \}\)/); assert.match(src, /enreg\.noterSignes\(/);
+});
+
+// ---------------------------------------------------------------- la page des gestes
+
+/** La page des gestes d'un lieu : [clé, texte, toile] par signe. */
+function pageGestes(notions) {
+  const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle });
+  creerEcranJ2({ document, hud: hud.racine, controle, actions: {} }).aide(undefined, notions); const aide = role(document.body, 'aide'); assert.ok(visible(aide));
+  return { aide, titre: role(aide, 'signes-titre'), lignes: tous(aide, e => e.getAttribute('data-role') === 'signe').map(e => ({ cle: e.getAttribute('data-signe'), texte: net(e.textContent), toiles: tous(e, q => q.tagName === 'CANVAS') })) };
+}
+test('206 b, 5 : la page des gestes a « Les signes » : chacun son dessin, celui de la carte, son nom et ce qu\'il dit', () => {
+  const N = ['appel', 'priorite', 'cran', 'poussee', 'route', 'coupe', 'morsure', 'traiter'], p = pageGestes(N); assert.equal(p.titre.textContent, SIGNES_TITRE); assert.equal(SIGNES_TITRE, 'Les signes');
+  assert.deepEqual(p.lignes.map(l => l.cle), LEGENDE_SIGNES.map(s => s.cle)); for (const l of p.lignes) { const s = LEGENDE_SIGNES.find(q => q.cle === l.cle); assert.equal(l.texte, `${s.nom} : ${s.dit}`); assert.ok(l.texte.length <= 90, l.texte); }
+  for (const l of p.lignes) for (const t of l.toiles) assert.ok(t.contexte !== null && t.contexte.appels.some(a => a[0] === 'stroke'), `${l.cle} : dessiné`);
+  const couleurs = cle => p.lignes.find(l => l.cle === cle).toiles[0].contexte.appels.filter(a => a[0] === '=fillStyle' || a[0] === '=strokeStyle').map(a => a[1]);
+  assert.ok(couleurs('avance').includes(COULEURS_SIGNES.or)); assert.ok(couleurs('recule').includes(COULEURS_SIGNES.bleu)); assert.ok(couleurs('ciseaux').includes(COULEURS_SIGNES.rouge)); assert.ok(couleurs('coupe').includes(COULEURS_SIGNES.orange)); assert.ok(Object.keys(DESSINS).length >= 8);
+  const L = tous(p.aide, e => e.getAttribute('data-role') !== null).map(e => e.getAttribute('data-role')); assert.ok(L.lastIndexOf('geste') < L.indexOf('signes-titre'), 'les gestes d\'abord');
+});
+test('206 b, 5 et 91 a : un lieu sans rivale ne parle pas d\'elle ; sans Morsure, pas de Morsure', () => {
+  const eveil = pageGestes(['appel', 'priorite']); assert.deepEqual(eveil.lignes.map(l => l.cle), ['anneau', 'attend', 'passe', 'bloque', 'coupe']); assert.doesNotMatch(eveil.aide.textContent, /rivale va|losange/);
+  assert.ok(!legendeSignes(['appel', 'poussee']).some(s => s.cle === 'finit')); assert.ok(legendeSignes(['appel', 'poussee']).some(s => s.cle === 'ciseaux'));
+});
