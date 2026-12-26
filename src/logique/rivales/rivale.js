@@ -449,6 +449,7 @@ function calculerCandidats(monde, o) {
   if (reglee && (faim || presse)) affamer(monde, T);
   // (décision 196, prototype) ses premiers buts, tant qu'elle n'a pas faim et qu'on ne la presse pas chez elle
   if (O !== null && !faim && !presse) { ouvrir(monde, org, T, O); chezElle = CONDUITE.sources; }
+  if (O !== null && O.reprend === true) reprendre(monde, org, T);
   // (décision 177) d'abord chez elle
   if (reglee && chezElle < CONDUITE.sources) dAbordChezElle(monde, org, T);
   // le raid de Carmin (lot R9, partie 2 § 2.8 ; carmin.js) : un candidat de genre 10, sa valeur la somme des estimateurs de
@@ -637,6 +638,35 @@ function ouvrir(monde, org, T, O) {
   }
   if (O.reste) for (let a = 0; a < T.n; a++) {
     const c = T.candidats[a]; if ((vaManger(c) && lieuDe(monde, org, T, c.cible, c.x, c.y) !== 0) || (c.genre === G.appelEtendue && c.valeur === 0)) c.U = 0;
+  }
+}
+/** (Décision 200, prototype) Le flocon qu'elle veut reprendre : du centre ou de son côté, où elle voit le joueur, le plus proche de son cœur ; -1 sans aucun. */
+function floconPris(monde, org, T) {
+  const Gs = monde.etat.gisements; let m = -1, d = LOIN;
+  for (let k = 1; k < Gs.length; k++) {
+    const f = Gs[k]; if (!(f.reste > 0) || !gisementRevele(monde, k, org) || lieuDe(monde, org, T, k, f.x, f.y) === TIEN || !vuAuJoueur(monde, org, f)) continue;
+    const e = loinDuCoeur(monde, org, f.x, f.y); if (e < d) { d = e; m = k; }
+  }
+  return m;
+}
+function reprendre(monde, org, T) {
+  const k = floconPris(monde, org, T); if (k < 0) return;
+  const f = monde.etat.gisements[k];
+  for (let a = 0; a < T.n; a++) {
+    const c = T.candidats[a]; if (!(c.prix < Infinity)) continue;
+    if (c.genre === G.appelGisement) c.U = c.cible === k ? f.reste + 1000 - c.prix : 0;
+    else if (c.genre === G.poussee && Math.abs(c.x - f.x) <= 4 && Math.abs(c.y - f.y) <= 4) c.U = 500 - c.prix;
+  }
+}
+/** (Décision 200, prototype) Assise : elle pose Tenir sur le flocon le plus riche hors de celui de son cœur dès qu'elle y a une cellule. */
+function tenirLeRiche(monde, org, T) {
+  const I = org.etat.intentions, Gs = monde.etat.gisements, L = monde.L; for (let a = 0; a < I.length; a++) if (I[a].type === 6) return;
+  if (jetonDans(org, LIBRE) < 0) return;
+  for (let k = 1; k < Gs.length; k++) {
+    const f = Gs[k]; if (!(f.reste > 0) || lieuDe(monde, org, T, k, f.x, f.y) !== CENTRE) continue;
+    let m = -1, dm = LOIN;
+    for (let dy = -f.rayon; dy <= f.rayon; dy++) for (let dx = -f.rayon; dx <= f.rayon; dx++) { const i = (f.y + dy) * L + f.x + dx, d = dx * dx + dy * dy; if (monde.gisement[i] === f.numero && monde.proprio[i] === org.id && d < dm) { dm = d; m = i; } }
+    if (m >= 0) { executer(monde, { type: 'appeler', org: org.id, x: m % L, y: (m - m % L) / L, ordre: 'tenir' }); return; }
   }
 }
 // (décision 196, prototype) son cœur part vers le flocon de son côté qu'elle mange hors de celui où il est né, à la cellule d'elle la plus proche de son
@@ -1008,6 +1038,7 @@ export function deciderRivales(monde, sortie) {
     if (appliquer(monde, O[o], ch, sortie, 8 * o, T) !== 0) n++;
   }
   for (let o = 1; o < nO; o++) if (T.choix[o].actif !== 0 && estRivale(monde, o) && ouvertureDe(monde, O[o])?.demenage) demenager(monde, O[o], T);
+  for (let o = 1; o < nO; o++) if (T.choix[o].actif !== 0 && estRivale(monde, o) && ouvertureDe(monde, O[o])?.tient === true) tenirLeRiche(monde, O[o], T);
   const troc = notionOuverte(monde, 'troc');
   for (let o = 1; o < nO; o++) {
     if (T.choix[o].actif === 0 || !estRivale(monde, o)) continue;

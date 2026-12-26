@@ -47,6 +47,13 @@ export const DONNEES_RIVALES = gel({
       amont: true, lame: 60, traque: true, reste: false, demenage: false, prixMorsure: 1, rancune: 0 }),
     gel({ nom: 'versToiC', voeux: gel([gel({ lieu: 0, n: 2, attendre: false, malgre: false }), gel({ lieu: 1, n: 1, attendre: true, malgre: true })]), sources: 2, poids: gel([1.0, 2.0, 0.4, 0.8, 0.8]),
       amont: true, lame: 60, traque: true, reste: false, demenage: false, prixMorsure: 1, rancune: 0 }),
+    // (décision 200, prototype) ce qui touche l'économie. reprise : le flocon du centre ou de son côté où elle voit le joueur, le plus proche de son coeur,
+    // passe avant tout (`reprend`) : l'Appel, puis sa Poussée ; elle coupe le bras qui le nourrit et mord ce qui la touche
+    gel({ nom: 'reprise', voeux: gel([gel({ lieu: 0, n: 2, attendre: false, malgre: false })]), sources: 3, poids: gel([1.4, 1.4, 0.4, 1.4, 0.8]),
+      amont: true, lame: 60, traque: true, reste: false, demenage: false, prixMorsure: 0.4, rancune: 40, reprend: true }),
+    // assise : un flocon à elle, puis le plus riche, même au joueur, et elle l'y tient (`tient` : l'épingle Tenir dès qu'elle y a une cellule)
+    gel({ nom: 'assise', voeux: gel([gel({ lieu: 0, n: 2, attendre: false, malgre: false }), gel({ lieu: 1, n: 1, attendre: true, malgre: true })]), sources: 3, poids: gel([1.0, 2.0, 0.4, 0.8, 0.8]),
+      amont: true, lame: 60, traque: false, reste: false, demenage: false, prixMorsure: 0.4, rancune: 40, tient: true }),
     // (décision 200, prototype) la porte : elle n'appelle plus dehors, garde un Appel, coupe le bras qui vient à son coeur et mord ce qui la touche
     gel({ nom: 'porte', voeux: gel([]), sources: 1, poids: gel([1.0, 0.8, 0.6, 1.4, 0.8]),
       amont: true, lame: 60, traque: true, reste: true, demenage: false, prixMorsure: 0.4, rancune: 40 }),
