@@ -183,9 +183,8 @@ export function creerSignes() {
       entourer(o, DERRIERE, 1.6, ux, uy); entourer(o, DEVANT, 0.6, ux, uy);
       if (o.posee && Math.hypot(o.dx, o.dy) > 8 * camera.echelle + o.r) o.souhait = nSouhaits;   // le combat s'est déplacé sans elle : elle le rejoint, après une seconde
       const neuve = !o.posee; placer(o);
-      // sa pointe vise la cellule qui tombe, d'où qu'elle soit ; de devant, elle montrerait celui qui avance : elle dit où il va. Elle ne tourne que si elle vise à 20° près
-      const x = o.ax - o.x, y = o.ay - o.y, n = Math.hypot(x, y);
-      if (x * ux + y * uy <= 0) o.sens = f.sens; else if (neuve || x * SENS_X[o.sens] + y * SENS_Y[o.sens] < 0.94 * n) o.sens = Math.round(Math.atan2(y, x) * SENS_X.length / TAU) & (SENS_X.length - 1);
+      // sa pointe vise la cellule qui tombe, d'où qu'elle soit ; elle ne tourne que si elle vise à plus de 20° de là
+      const x = o.ax - o.x, y = o.ay - o.y; if (neuve || x * SENS_X[o.sens] + y * SENS_Y[o.sens] < 0.94 * Math.hypot(x, y)) o.sens = Math.round(Math.atan2(y, x) * SENS_X.length / TAU) & (SENS_X.length - 1);
     }
   }
 
