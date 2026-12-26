@@ -6,7 +6,7 @@
 import { gisementDe, tacheDe, estReste } from './vue-ecran.js';
 import { floconDessine, cibleAppel } from './selection.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
-import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, IA_GENRE, IA_LARGEUR, GENRES_INTENTION } from './lecteur-trame.js';
+import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, IA_GENRE, IA_LARGEUR, GENRES_INTENTION, ME_ORG, ME_FIN, ME_ATTAQUANT, ME_LIGNES, MC_LARGEUR } from './lecteur-trame.js';
 
 /**
  * La demi-largeur d'un fil d'une rivale telle que la peau la dessine, en cellules : jusqu'à cette distance d'une de ses cellules
@@ -26,7 +26,7 @@ const PASSENT = Object.freeze(['epingle', 'epingleRivale', 'coeur', 'site', 'org
  * de son bord si c'est plus ; `anneau` : le doigt est dans l'anneau de son cœur, elle y est visée à toute distance. Passent avant
  * elle : un des `candidats` de PASSENT, le disque d'un flocon révélé dont la cellule sous le doigt est libre (et dessinée plus près du
  * doigt qu'une des siennes), une cellule à toi plus proche qu'elle. Une de ses cellules sous le doigt même ne cède qu'aux premiers.
- * (T2b-1b, décision 192) Sur un flocon, une odeur ou une tache (butSous), ses restes gris ne comptent pas : seule une cellule vive la vise.
+ * (T2b-1b, décision 192) Sur un flocon, une odeur ou une tache (butSous), ses restes gris ne comptent pas : seule une cellule vive la vise, sauf à ta merci (cede).
  */
 export function rivaleVisee(vue, w, echelle, aimant, candidats, anneau = false) {
   const v = viser(vue, w, echelle, aimant, candidats, anneau);
@@ -53,7 +53,7 @@ export function rivaleDouteuse(vue, w, echelle, aimant, candidats, anneau = fals
 function viser(vue, w, echelle, aimant, candidats, anneau) {
   for (const c of candidats) if (PASSENT.includes(c.genre)) return null;
   const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), dedans = x0 >= 0 && y0 >= 0 && x0 < W && y0 < vue.H, i = dedans ? y0 * W + x0 : -1;
-  const but = butSous(vue, w, echelle, aimant), grise = k => but && estReste(vue, k);
+  const but = butSous(vue, w, echelle, aimant), grise = k => but && cede(vue, k);
   if (dedans && etrangere(vue.proprio[i]) && !grise(i)) return { rivale: { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0 }, flocon: -1, nue: null };
   const portee = anneau ? Infinity : Math.max(PORTEE_PEAU, echelle > 0 && aimant > 0 ? aimant / echelle + 0.5 : 0);
   // la peau courbée écarte une cellule de sa place d'un rien : la fenêtre lue est plus large que la portée
@@ -94,7 +94,7 @@ export function glisserDouteux(vue, w, echelle, aimant) {
   let elle = -1, dElle = Infinity, dToi = Infinity;
   for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
     const p = vue.proprio[y * W + x];
-    if ((p !== JOUEUR && !etrangere(p)) || (but && estReste(vue, y * W + x))) continue;
+    if ((p !== JOUEUR && !etrangere(p)) || (but && cede(vue, y * W + x))) continue;
     const d = ecart(w, x + 0.5, y + 0.5);
     if (p === JOUEUR) { if (d < dToi) dToi = d; } else if (d < dElle) { dElle = d; elle = y * W + x; }
   }
@@ -114,7 +114,15 @@ export function butSous(vue, w, echelle, aimant) {
 /** (T2b-1b) Le doigt est-il sur un reste gris posé là où l'on mange (butSous) ? Rien d'elle n'y vit : ni sa feuille, ni une Morsure. */
 export function resteSousBut(vue, w, echelle, aimant) {
   const x = Math.floor(w.x), y = Math.floor(w.y);
-  return x >= 0 && y >= 0 && x < vue.W && y < vue.H && estReste(vue, y * vue.W + x) && butSous(vue, w, echelle, aimant);
+  return x >= 0 && y >= 0 && x < vue.W && y < vue.H && cede(vue, y * vue.W + x) && butSous(vue, w, echelle, aimant);
+}
+// le reste gris i cède-t-il le doigt à ce qui se mange dessous ? Pas pendant que sa rivale est à ta merci (champ 28) : l'écran demande alors de choisir Dévorer ou Épargner, et
+// l'œil va à sa masse la plus épaisse, souvent grise (sonde J2-36 à l'écran : quatre parties de plus perdues sur quatre-vingts sans cette ligne)
+const cede = (vue, i) => estReste(vue, i) && !aTaMerci(vue, vue.proprio[i]);
+function aTaMerci(vue, org) {
+  const M = vue.mercisCicatrices;
+  if (M) for (let b = 0; b < ME_LIGNES * MC_LARGEUR; b += MC_LARGEUR) if (M[b + ME_ORG] === org && M[b + ME_ATTAQUANT] === JOUEUR && M[b + ME_FIN] > vue.tic) return true;
+  return false;
 }
 const APPELS_RIVALE = Object.freeze([GENRES_INTENTION.appelGisement, GENRES_INTENTION.appelEtendue, GENRES_INTENTION.appelFlair]);
 /**
@@ -122,8 +130,8 @@ const APPELS_RIVALE = Object.freeze([GENRES_INTENTION.appelGisement, GENRES_INTE
  * annonce datée (Morsure, coupe, Poussée) garde le doigt : sa feuille dit comment la parer. Forme d'avant : toute épingle d'une rivale passait devant.
  */
 export function sansAppelRival(vue, sel, w, echelle, aimant) {
-  const cede = c => c.genre === 'epingleRivale' && APPELS_RIVALE.includes(genreAnnonce(vue, c.rang));
-  return sel.proprio === JOUEUR || !sel.candidats.some(cede) || !butSous(vue, w, echelle, aimant) ? sel : { ...sel, candidats: sel.candidats.filter(c => !cede(c)) };
+  const appel = c => c.genre === 'epingleRivale' && APPELS_RIVALE.includes(genreAnnonce(vue, c.rang));
+  return sel.proprio === JOUEUR || !sel.candidats.some(appel) || !butSous(vue, w, echelle, aimant) ? sel : { ...sel, candidats: sel.candidats.filter(c => !appel(c)) };
 }
 // le genre (champ 24) de l'épingle de rivale de rang `rang` parmi celles que la trame montre (epinglesRivales, vue-ecran.js)
 function genreAnnonce(vue, rang) {
