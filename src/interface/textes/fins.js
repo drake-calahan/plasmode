@@ -78,19 +78,57 @@ const secondes = n => `${n} s`;   // (un pas de merci par seconde : contact.js, 
 /**
  * (Décision 159 b) La vraie cause d'une défaite à Premier contact, d'après le suivi d'Azur, ou null (sans suivi, ou rien à en dire :
  * la ligne de RAISONS_FIN). Avant, « Ton organisme n'a plus de cellule. » disait qu'on avait perdu, pas qu'Azur avait dévoré le cœur,
- * et « Azur n'a été ni épargnée ni dévorée. » ne disait pas jusqu'où on était allé.
+ * et « Azur n'a été ni épargnée ni dévorée. » ne disait pas jusqu'où on était allé. (Décision 194 e) `fin` : où en était Azur au temps écoulé (fin-azur.js) ; la carte
+ * dit alors ce qui a manqué et un geste (manqueContact). Forme d'avant, gardée sans lui : « Azur a mangé jusqu'au bout, sur un seul flocon. », la même pour 66 parties sur 106.
  */
-export function causeContact(cause, azur) {
+export function causeContact(cause, azur, fin = null) {
   if (azur === null || !(azur.pas > 0)) return null;
   if (cause === 'plusDeCellule' || cause === 'plusDeCoeur') {
     return azur.devore ? `Azur a pressé ton cœur ${secondes(azur.pas)} de suite, puis l'a dévoré, et ton corps avec. À la Lame, tranche ce qui le presse.` : null;
   }
   if (cause !== 'finDatee') return null;
-  if (azur.merci === 'coeurMort') return 'Azur a été à ta merci, mais son cœur est mort avant ton choix.';
-  if (azur.merci !== null) return 'Azur a été à ta merci, mais tu n\'as pas choisi à temps.';
+  if (azur.merci === 'coeurMort') return `Azur a été à ta merci, mais son cœur est mort avant ton choix. ${CHOISIS}`;
+  if (azur.merci !== null) return `Azur a été à ta merci, mais tu n'as pas choisi à temps. ${CHOISIS}`;
+  if (fin !== null) return manqueContact(azur, fin);
   if (azur.serie === 0) return repas(azur.flocons ?? 0);
-  const fin = `${secondes(azur.serie)} : il en faut ${azur.pas} de suite.`;
-  return azur.siege ? `Azur n'a été privée de flocons que ${fin}` : `Tu as pressé le cœur d'Azur ${fin}`;
+  return tropPeu(azur);
+}
+const tropPeu = azur => `${azur.siege ? 'Azur n\'a été privée de flocons que' : 'Tu as pressé le cœur d\'Azur'} ${secondes(azur.serie)} : il en faut ${azur.pas} de suite.`;
+const CHOISIS = 'Choisis Dévorer ou Épargner tant que le temps est arrêté.';
+
+/** (Décision 194 e) À partir de quel tic « Prends-le avant elle » est un geste possible (3:00) : ton corps a eu le temps d'y aller ; et combien de pas de sa merci font un geste à refaire plus tôt. */
+const A_PORTEE = 1800, ASSEZ = 3;
+/** « , depuis 1:22 et 9:06 » : depuis quand ils la nourrissent ; '' sans dates sûres, une seule quand elles sont pareilles. */
+function depuisQuand(dates) {
+  if (dates === null) return '';
+  const l = [...new Set(dates.map(t => (t === 0 ? 'le début' : duree(t + 1))))], tete = l[0] === 'le début' ? l.map((t, k) => (k === 0 ? t : `depuis ${t}`)) : l;
+  return `, depuis ${tete.length === 1 ? tete[0] : `${tete.slice(0, -1).join(', ')} et ${tete.at(-1)}`}`;
+}
+/**
+ * (Décision 194 e) Le geste qui changeait cette partie-là, par façon de la perdre, mesuré dans le jeu même (tools/sondes/gestes-194.mjs ; docs/v2/s1/lot-t2b-3b.md) : un trait qui
+ * l'affame, s'il y en a un ; sinon son dernier flocon, gagné à 3:00 ou plus tard ; sinon son cœur, s'il est posé dessus ; sinon la voir. Jamais « un seul trait ne suffit pas » :
+ * l'écran ne le voit pas toujours, et trois fois sur trois il y en avait un.
+ */
+function gesteContact(f) {
+  const seul = f.n === 1;
+  if (f.trait) return 'Tranche à la Lame le bras qui la nourrit.';
+  if (f.dernier >= A_PORTEE && !f.encore) {
+    if (f.tenu >= 0) return `${seul ? 'Tu le tenais' : 'Tu tenais le dernier'} jusqu'à ${duree(f.tenu + 1)} : repose un Appel dessus.`;
+    return seul ? 'Prends-le avant elle.' : 'Prends le dernier avant elle.';
+  }
+  if (f.dessus) return `Son cœur est posé ${seul ? 'dessus' : 'sur l\'un d\'eux'} : presse-le.`;
+  if (!f.vu) return 'Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.';
+  return f.ombre && f.n > 0 ? 'Pose un Appel vers elle, pour voir quoi trancher.' : 'Presse son cœur.';
+}
+// (décision 194 e) ce qui a manqué, puis le geste : le compte qui courait encore ; sinon le plus long, et où elle mangeait à la fin ; sinon où elle mangeait
+function manqueContact(azur, f) {
+  const geste = gesteContact(f), repas = `mangeait ${azur.serie > 0 ? '' : 'encore '}sur ${flocons(f.n)}${depuisQuand(f.depuis)}.`;
+  if (f.compte > 0 && f.compte === azur.serie) {
+    const reste = `depuis ${secondes(f.compte)} : il en faut ${azur.pas}.`;
+    return f.siege ? `Au temps écoulé, Azur n'avait plus de flocon ${reste} ${f.compte >= ASSEZ ? 'Fais la même chose plus tôt.' : geste}` : `Au temps écoulé, tu pressais le cœur d'Azur ${reste} Presse-le plus tôt.`;
+  }
+  if (azur.serie > 0) return `${tropPeu(azur)}${f.n > 0 ? ` À la fin, elle ${repas}` : ''} ${geste}`;
+  return f.n > 0 ? `Azur ${repas} ${geste}` : `Au temps écoulé, Azur venait de perdre son dernier flocon : elle doit en manquer ${secondes(azur.pas)} de suite. ${geste}`;
 }
 
 const CHOIX_FAIT = gele({ epargnee: 'tu l\'as épargnée.', devoree: 'tu l\'as dévorée.' });
@@ -148,15 +186,16 @@ export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'cont
 /**
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
  * défaite, sa cause puis « Pour gagner : … ». Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
- * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact, ligneCompte).
+ * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact, ligneCompte) ; `fin` : où elle en était au temps
+ * écoulé (releverFin, fin-azur.js).
  */
-export function lignesFin(lieu, cause, choix = null, azur = null) {
+export function lignesFin(lieu, cause, choix = null, azur = null, fin = null) {
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
   if (cause === 'objectif') {
     const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
     return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null].filter(l => l);
   }
-  const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
+  const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur, fin) : null) ?? raisonFin(lieu, cause), g = pourGagner(lieu);
   if (r !== null) lignes.push(r);
   const c = lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte) : null;
   if (c !== null) lignes.push(c);

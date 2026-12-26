@@ -56,6 +56,7 @@ test('194 (e) : le compte courait encore au temps écoulé — depuis combien, e
   assert.equal(f(3, FAIM), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 3 s : il en faut 6. Fais la même chose plus tôt.');
   assert.equal(f(2, FAIM), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 2 s : il en faut 6. Presse son cœur.');
   assert.equal(f(2, FAIM, { x: -1 }), 'Au temps écoulé, Azur n\'avait plus de flocon depuis 2 s : il en faut 6. Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.');
+  assert.equal(f(0, FAIM), 'Au temps écoulé, Azur venait de perdre son dernier flocon : elle doit en manquer 6 s de suite. Presse son cœur.');
   assert.equal(f(4, PRESSION), 'Au temps écoulé, tu pressais le cœur d\'Azur depuis 4 s : il en faut 6. Presse-le plus tôt.');
 });
 test('194 (e) : affamée ou pressée trop peu de temps — le plus long compte, puis où elle mangeait à la fin, et depuis quand', () => {
