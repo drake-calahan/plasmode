@@ -60,6 +60,17 @@ test('198 (d) : sous une hausse, elle dit qu\'il grandit, épaissit ou garde du 
   }
 });
 
+test('198 (c), avec la Poussée à chemin (182 a) : ton Trésor baisse parce que ta Poussée se paie, la feuille le dit ; sans Poussée payée dans ce pouls, ou s\'il ne baisse pas, rien', () => {
+  const DIT = 'Ton Trésor a payé ta Poussée.', P = pouls(), dits = (l, o) => jouer(l, o).map(d => d.vu.filter(t => t === DIT).length);
+  // elle paie 9 S, puis 2 de plus, et finit ; son prix n'est pas une perte : le gain ne bouge pas, et aucune cause ne s'écrit
+  const J = [{ ...P, tresor: 15 }, { ...P, tresor: 6, paye: 9 }, { ...P, tresor: 4, paye: 11.25 }, { ...P, tresor: 2 }]; assert.deepEqual(dits(J), [0, 1, 1, 0]); assert.ok(jouer(J).every(d => d.ton === 'etat'));
+  // finie avant la fin du pouls : vue en route, elle compte encore
+  assert.deepEqual(dits([{ ...P, tresor: 15 }, { ...P, tresor: 9 }], { entre: k => (k === 1 ? [{ decalage: 20, paye: 3 }, { decalage: 30, paye: 6 }] : []) }), [0, 1]);
+  for (const [l, quoi] of [[[{ tresor: 15 }, { tresor: 6 }], 'il baisse sans elle'], [[{ tresor: 9 }, { tresor: 9, paye: 6 }], 'il ne baisse pas'], [[{ tresor: 9 }, { tresor: 12, paye: 6 }], 'il monte'], [[{ tresor: 15, paye: 6 }, { tresor: 12, paye: 6 }], 'elle n\'a plus rien payé'], [[{ tresor: 15 }, { tresor: 12, paye: 0 }], 'rien n\'est né']]) assert.equal(dits(l.map(o => ({ ...P, ...o }))).at(-1), 0, quoi);
+  // une seconde Poussée repart de zéro
+  assert.deepEqual(dits([{ ...P, tresor: 15 }, { ...P, tresor: 6, paye: 9 }, { ...P, tresor: 4.5, paye: 1.5 }]), [0, 1, 1]);
+});
+
 test('198 (e) : le seuil de 3 S s\'écrit une seule fois, dans textes/gain.js : une chute a sa cause, et une Morsure sa ligne, à partir de lui, pas en dessous', async () => {
   const { SEUIL_DIT } = await import('../src/interface/textes/gain.js'); assert.equal(SEUIL_DIT, 3);
   const cause = s => suite(pouls(), pouls({ maigre: 1 + s })).ton; assert.equal(cause(SEUIL_DIT), 'perte'); assert.equal(cause(SEUIL_DIT - 1), 'etat');

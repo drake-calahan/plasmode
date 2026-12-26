@@ -31,14 +31,14 @@ export function livre(l) {
 }
 /** Un pouls ordinaire : + 10 S, un corps de 40 cellules sur le flocon du départ. `o` change ce qu'il dit ; hors du livre : `corps`, `m` (tissu d'une cellule, ou une fonction de sa place), `tresor`, `plafond`, `phi`, et toute option de trameEveil. */
 export const pouls = (o = {}) => ({ flocons: { 0: 14 }, veines: 2, tissu: 1, pompe: 0, maigre: 1, ...o });
-const DU_LIVRE = ['flocons', 'sol', 'pris', 'veines', 'tissu', 'pompe', 'combat', 'maigre', 'delie', 'rendue', 'scalpel', 'coeur', 'coupe', 'coupeElle', 'isolee', 'cede', 'trop', 'lampe', 'gene', 'autre', 'sel', 'coeurMort', 'm', 'tresor', 'plafond', 'phi', 'sucre'];
-/** La vue du pouls `p` au tic `tic` ; `sucre(x, y)` : le sucre du sol sous une cellule (1 partout sans lui). */
+const DU_LIVRE = ['flocons', 'sol', 'pris', 'veines', 'tissu', 'pompe', 'combat', 'maigre', 'delie', 'rendue', 'scalpel', 'coeur', 'coupe', 'coupeElle', 'isolee', 'cede', 'trop', 'lampe', 'gene', 'autre', 'sel', 'coeurMort', 'm', 'tresor', 'plafond', 'phi', 'sucre', 'paye'];
+/** La vue du pouls `p` au tic `tic` ; `sucre(x, y)` : le sucre du sol sous une cellule (1 partout sans lui) ; `paye` : ce que la Poussée en cours a payé, en S (champ 56 ; 0 sans elle). */
 export function vueDe(lecteur, p, tic) {
   const reste = Object.fromEntries(Object.entries(p).filter(([k]) => !DU_LIVRE.includes(k))), tresor = p.tresor ?? 15, plafond = p.plafond ?? 15;
   const v = lecteur.lire(trameEveil({ gisements: GISEMENTS.map(g => ({ ...g })), corps: corpsSur(), coeurs: [{ x: 52, y: 52, tresor: [tresor, 0, 0], plafond: [plafond, 0, 0] }], resteSol: p.sucre ?? 1, ...reste, ...livre(p), tic }));
   v.tableauBord[F.TB_ENTRETIEN_VEINES] = p.veines ?? 0; v.tableauBord[F.TB_ENTRETIEN_TISSU] = p.tissu ?? 0;
   for (let i = 0; i < v.N; i++) if (v.proprio[i] === F.JOUEUR) v.cellules[i * F.CE_LARGEUR + F.CE_M] = typeof p.m === 'function' ? p.m(i % v.W, (i / v.W) | 0) : p.m ?? 1;
-  v.phi[52 * v.W + 52] = p.phi ?? 1;
+  v.phi[52 * v.W + 52] = p.phi ?? 1; v.cheminsPoussee[F.PP_PAYE] = Math.round(1000 * (p.paye ?? 0)); v.cheminsPoussee[F.PP_N] = p.paye === undefined ? 0 : 15;
   return v;
 }
 /** La partie des pouls `P`, vue depuis son premier tic (`debut` 0) ou reprise en route ; `entre(k)` : des trames de plus avant la fin du pouls k ([{ decalage, ...pouls }]). Rend ce que dit le modèle à chaque pouls. */
