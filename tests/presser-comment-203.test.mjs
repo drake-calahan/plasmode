@@ -31,11 +31,13 @@ function lire({ tic = 100, compte = 0, presse = [2, 12, 16], reste = 300, faim =
   return l;
 }
 const pourquoi = (o, [x, y]) => feuilleDe(lire(o), { genre: 'rivale', org: AZUR, x, y }, { notions: ['morsure'], u1: true }).pourquoi.map(net);
-const GESTE = 'Presse-le 6 s de suite : un Appel contre lui et une Morsure, ensemble. D\'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.';
+// (refondu, lot T2b-7, décisions 210-1 et 212 a : le compte redescend, et un ordre posé sur son cœur le suit. Formes d'avant : « Presse-le 6 s de suite : un Appel contre lui et une Morsure,
+// ensemble. », et à la carte « un Appel contre lui »)
+const GESTE = 'Presse-le 6 s : un Appel et une Morsure posés sur lui le suivent tant que tu le vois. Une seconde sans pression en retire une. D\'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.';
 
 test('203-3, la carte du carnet : « presse son cœur » dit combien de temps et avec quoi', () => {
   const l = LIGNES_ACTE_I.find(q => q.id === 'contact.faim'), t = texteLigne(l, {});
-  assert.equal(net(t), 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel contre lui, 2 ou 3 cellules, une Morsure.');
+  assert.equal(net(t), 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
   assert.deepEqual(relever(t), [], decrireManques(t, relever(t)));
 });
 

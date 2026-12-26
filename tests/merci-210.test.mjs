@@ -75,6 +75,10 @@ test('210-1 : les pas de faim (194, point 4 : la carte de fin) suivent le compte
   const faim = oui => { for (let i = 0; i < s.monde.N; i++) if (s.monde.gisement[i] === g) s.monde.reserve[0][i] = oui ? 0 : 1; };
   faim(false); suite(s, [FORT, FORT]); assert.equal(F(), 0); faim(true); suite(s, [FORT, 0, 0]); assert.equal(F(), 3, 'cinq pas, trois de faim');
   faim(false); assert.equal(pas(s, 0), 2); assert.equal(F(), 0, 'deux du siège et un pressé s\'en vont : restent deux pas pressés, sans faim');
+  // il n'a plus rien à manger, mais le siège ne compte pas (la brèche n'est pas coupée) : le compte redescend, et le pas perdu n'est pas un pas de faim
+  const u = scene(); poserGisement(u.monde, { x: 14, y: 7, rayon: 1, k: 0, quantite: 10 }); u.monde.etatJ2.brecheC = 1; u.monde.etatJ2.lieu.conduite = 1; u.monde.etat.lieu = { objectif: { type: 'rivale', souche: 2 }, issue: { etat: 'enCours' } };
+  const G = () => u.b.etatJ2.coups.faims[u.monde.etatJ2.mercis.findIndex(l => l.org === 2)]; suite(u, [FORT, FORT, FORT]); assert.equal(G(), 0);
+  for (let i = 0; i < u.monde.N; i++) if (u.monde.gisement[i] !== 0) u.monde.reserve[0][i] = 0; u.monde.etatJ2.brecheC = 0; assert.equal(pas(u, 0), 2); assert.equal(G(), 0);
 });
 
 test('210-2 : une cellule à toi qui touche son cœur le presse, si ta force passe sa tenue à lui ; dans les deux camps ; sous elle, rien', () => {

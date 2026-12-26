@@ -14,7 +14,7 @@ import { installerRegles } from '../src/logique/regles.js';
 import { creerCorps, naitre } from '../src/logique/corps.js';
 import { placerCoeur } from '../src/logique/coeur.js';
 import { installerLieu } from '../src/logique/lieux/regle.js';
-import { installerService, appelerEpingle, poserMorsure } from '../src/logique/intention.js';
+import { installerService, appelerEpingle } from '../src/logique/intention.js';
 import { noterVisee } from '../src/logique/viser-coeur.js';
 import { creerEcrivain, ecrireTrame } from '../src/logique/trame.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
@@ -34,7 +34,7 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 const AZUR = 2, W = 104, net = t => (t === null || t === undefined ? t : t.replaceAll('\u00a0', ' '));
 const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); assert.doesNotMatch(t, /—|–/); };
 /** Écrits ici, l'essai ne les lit pas dans le code. */
-const REDESCEND = 32, SUIT = 13;
+const REDESCEND = 256, SUIT = 13;
 
 // ---------------------------------------------------------------- la trame
 
@@ -52,9 +52,10 @@ function monde1() {
 }
 const vueDe = s => { const tampon = new ArrayBuffer(F.tailleTrame(s.monde.L, s.monde.H)), E = creerEcrivain(s.monde, [tampon]); ecrireTrame(E, 0); return creerLecteur().lire(tampon); };
 
-test('210-1, trame : le champ 47 dit que le compte redescend (VO_REDESCEND, 32), sans toucher aux pas de faim ; docs/v2/trame.md le dit', () => {
+test('210-1, trame : le champ 47 dit que le compte redescend (VO_REDESCEND, 256), sans toucher aux pas de faim ; docs/v2/trame.md le dit', () => {
   assert.equal(F.VO_REDESCEND, REDESCEND);
-  for (let f = -1; f <= 6; f++) for (const autres of [0, F.VO_BRECHE, F.VO_ASSIEGEE, F.VO_BRECHE | F.VO_ASSIEGEE]) for (const r of [0, REDESCEND]) assert.equal(F.faimsDe(((f + 1) << F.VO_FAIMS) | autres | r), f, `${f} pas de faim, ${autres}, ${r}`);
+  assert.equal(F.faimsDe(-1), -1, 'hors de l\'objectif rivale');
+  for (let f = -1; f <= 9; f++) for (const autres of [0, F.VO_BRECHE, F.VO_ASSIEGEE, F.VO_BRECHE | F.VO_ASSIEGEE]) for (const r of [0, REDESCEND]) assert.equal(F.faimsDe(((f + 1) << F.VO_FAIMS) | autres | r), f, `${f} pas de faim, ${autres}, ${r}`);
   const s = monde1(), l = s.monde.etatJ2.mercis[0], siege = () => vueDe(s).voies[F.VO_SIEGE] & REDESCEND;
   assert.equal(siege(), 0, 'aucun compte'); Object.assign(l, { org: 2, coeur: 0, attaquant: 1, fin: -1, compte: 3, siege: 0, redescend: 0 }); assert.equal(siege(), 0, 'il monte');
   l.redescend = 1; assert.deepEqual([siege(), vueDe(s).voies[F.VO_PRESSION]], [REDESCEND, 3]);
@@ -76,21 +77,21 @@ test('210-2, trame : `presse` lit aussi le cœur lui-même : tes cellules qui le
 
 test('212 (a), trame : la colonne OR_SUIT du champ 50 : 1, l\'épingle suit son cœur ; 0, il est sorti de vue ; −1, elle ne suit rien', () => {
   assert.equal(F.OR_SUIT, SUIT);
-  const s = monde1(), { monde, joueur, ix } = s, suit = () => { const O = vueDe(s).ordres; return [0, 1, 2].map(r => O[r * F.OR_LARGEUR + SUIT]); };
+  const s = monde1(), { monde, joueur } = s, suit = () => { const O = vueDe(s).ordres; return [0, 1, 2].map(r => O[r * F.OR_LARGEUR + SUIT]); };
   assert.deepEqual(suit(), [-1, -1, -1]);
-  const a = appelerEpingle(monde, joueur, ix(30, 20), { typeAppel: 'etendue' }), b = appelerEpingle(monde, joueur, ix(20, 20), { typeAppel: 'etendue' });
-  assert.ok(a !== undefined && b !== undefined); const n = joueur.etat.intentions.map(t => t.n); assert.deepEqual(suit(), [-1, -1, -1], 'posées, elles ne suivent rien');
+  const a = appelerEpingle(monde, joueur, 30, 20, 2), b = appelerEpingle(monde, joueur, 20, 20, 2);
+  assert.ok(a > 0 && b > a); const n = joueur.etat.intentions.map(t => t.n); assert.deepEqual(suit(), [-1, -1, -1], 'posées, elles ne suivent rien');
   noterVisee(joueur, n[0], -1, 2, 0); assert.deepEqual(suit(), [1, -1, -1]); joueur.etatJ2.visees.find(v => v.org === 2).perdu = 1; assert.deepEqual(suit(), [0, -1, -1]);
 });
 
 // ---------------------------------------------------------------- l'étiquette, le panneau, la feuille
 
 const COEUR = [72, 52], ELLE = segment(71, 52, 84, 52), BRAS = [...goutte(52, 52), ...segment(55, 52, 70, 52), [70, 51], [70, 53]];
-/** `presse` : [cellules, force, tenue] ; `compte`, `baisse` : le compte et s'il redescend. */
-function lire({ tic = 100, compte = 0, baisse = false, presse = [3, 12, 16], coeur = COEUR, reste = 300, corps = BRAS, elle = ELLE, contre = [71, 52], voile = false, seconds = [], epingles = [], ordres, faim = 0, ...o } = {}) {
+/** `presse` : [cellules, force, tenue] ; `compte`, `baisse` : le compte et s'il redescend ; `faims` : ses pas de faim, comptés par la règle (−1 : inconnus). */
+function lire({ tic = 100, compte = 0, baisse = false, presse = [3, 12, 16], coeur = COEUR, reste = 300, corps = BRAS, elle = ELLE, contre = [71, 52], voile = false, seconds = [], epingles = [], ordres, faim = 0, faims = -1, ...o } = {}) {
   const passe = presse !== null && presse[1] > presse[2] ? 1 : 0;
   const l = creerLecteur().lire(trameEveil({ corps, etrangers: elle.map(([x, y]) => [x, y, AZUR]), coeurs: [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }], gisements: [], taches: [], epingles, jetons: { libres: 2 }, tic, delie: { n: 0, x: 0 },
-    j2: { ...codeAzur(corps.length, elle.length), voies: [compte, 6, elle.length, (reste === 0 ? F.VO_ASSIEGEE : 0) | (baisse ? REDESCEND : 0)] },
+    j2: { ...codeAzur(corps.length, elle.length), voies: [compte, 6, elle.length, (reste === 0 ? F.VO_ASSIEGEE : 0) | (baisse ? REDESCEND : 0) | ((faims + 1) << F.VO_FAIMS)] },
     s1: { vivres: [voile ? -1 : coeur[0], voile ? -1 : coeur[1], reste, reste > 0 ? 1 : 0, faim, 0], presse: presse === null || voile ? [-1, -1, -1, -1, -1, -1] : [...contre, ...presse, passe], seconds, ...(ordres === undefined ? {} : { ordres }) }, ...o }));
   l.revele.fill(1); return l;
 }
@@ -116,13 +117,16 @@ test('210-1 : il remonte : plus un mot de la chute, au pas même ; et un compte 
   // la page s'ouvre pendant qu'il descend ; ou la chute a commencé pendant qu'il était caché
   assert.equal(mot(suite([{ presse: null, compte: 3, baisse: true }])), 'Cœur d\'Azur : 3/6');
   assert.equal(mot(suite([{ presse: FORT, compte: 4 }, { tic: 110, voile: true, compte: 3, baisse: true }, { tic: 120, coeur: [73, 52], presse: null, compte: 2, baisse: true }])), 'Cœur d\'Azur : 2/6');
+  // un pas de faim, et il mange de nouveau au même tic (vivres, graine 19, tic 5 801) : le compte, sans rien de « pressé » ; pressé et sans rien à manger, « sans flocon » ; sans la donnée de la règle, ce qui lui reste décide
+  assert.equal(mot(suite([{ presse: null, reste: 0, faims: 0 }, { tic: 101, presse: null, reste: 1, compte: 1, faims: 1 }])), 'Cœur d\'Azur : 1/6'); assert.equal(mot(suite([{ presse: FORT, reste: 0, compte: 2, faims: 2 }])), 'Cœur d\'Azur sans flocon : 2/6');
+  assert.equal(mot(suite([{ presse: FORT, compte: 3, faims: 2 }, { tic: 110, presse: FORT, compte: 4, faims: 2 }])), 'Cœur d\'Azur pressé : 4/6'); assert.equal(mot(suite([{ presse: null, reste: 1, compte: 1 }])), 'Cœur d\'Azur pressé : 1/6');
   // de deux pas d'un coup (le siège levé, la pression reste) : il redescend, il n'est pas à zéro
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 5 }, { tic: 110, presse: null, reste: 40, compte: 2, baisse: true }])), 'Il redescend : son cœur mange de nouveau');
   for (const c of ['bouge', 'coupe', 'cedee', 'mange', 'encore', 'tombe', 'force']) for (const n of [0, 3]) { const t = T.compteRetombe(c, 2, 3, 16, n); conforme(t); assert.match(t, n > 0 ? /^Il redescend : / : /^Retour à 0 : /); assert.ok(t.length <= 44, `${t.length} : ${t}`); }
 });
 
-const panneau = (o, [L, H] = [1400, 966]) => { const vue = lire(o), c = creerCamera({ largeur: W, hauteur: W, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });
-  return modeleHud({ vue, etat: {}, camera: c, disposition: d, notions: ['coupe', 'morsure'], objectif: { type: 'rivale', souche: 2 }, lieu: 'contact' }); };
+const panneau = o => { const [L, H] = [1400, 966], vue = lire({ objectif: { id: F.OBJECTIFS.rivale, fin: 6000 }, ...o }), c = creerCamera({ largeur: W, hauteur: W, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });
+  return modeleHud({ vue, etat: {}, camera: c, disposition: d, }, {}).bandeau.panneau; };
 test('210-1 : le panneau et la barre du téléphone disent où en est le compte, et qu\'il redescend ; le siège garde « de suite »', () => {
   const v = (...a) => A.voiesRivale(...a).condition, b = (...a) => net(A.conditionBreve(...a));
   // (compte, pas, reste, visibles, sansFlocon, mange, faim, redescend)
@@ -132,8 +136,9 @@ test('210-1 : le panneau et la barre du téléphone disent où en est le compte,
   for (const t of [v(3, 6, 47, 47, false, 165, false, false), v(3, 6, 47, 47, false, 165, false, true)]) conforme(t);
   // de la trame à l'écran
   const vif = o => net(vifAuPortrait(lire(o), { progres: 0, alerte: false, condition: '' }, {}, null).texte); assert.equal(vif({ presse: FORT, compte: 2 }), 'Le cœur d\'Azur est pressé : 2 s sur 6'); assert.equal(vif({ compte: 2, baisse: true }), 'Le compte redescend : 2 s sur 6');
-  const o = panneau({ compte: 2, baisse: true }).objectif; if (o !== null && o !== undefined) assert.equal(net(o.condition), 'Le compte redescend : 2 s sur 6');
-  assert.ok(o !== null && o !== undefined, 'le panneau de l\'objectif est là');
+  // tous ses pas sont de la faim, et il vient de retrouver à manger : le compte attend le pas suivant ; rien ne le presse, l'écran ne dit que le nombre
+  assert.equal(net(panneau({ presse: null, reste: 40, compte: 5, faims: 5 }).condition), 'Son cœur : 5 s sur 6'); assert.equal(vif({ presse: null, reste: 40, compte: 5, faims: 5 }), 'Le cœur d\'Azur : 5 s sur 6'); assert.equal(vif({ presse: FORT, compte: 5, faims: 4 }), 'Le cœur d\'Azur est pressé : 5 s sur 6');
+  assert.equal(net(panneau({ compte: 2, baisse: true }).condition), 'Le compte redescend : 2 s sur 6'); assert.equal(net(panneau({ presse: FORT, compte: 2 }).condition), 'Son cœur est pressé : 2 s sur 6');
 });
 
 const pourquoi = (o, [x, y] = COEUR) => feuilleDe(lire(o), { genre: 'rivale', org: AZUR, x, y }, { notions: ['morsure'], u1: true }).pourquoi.map(net);
@@ -151,7 +156,7 @@ test('210 et 212, la feuille de son cœur : le compte qui redescend, et le geste
 test('210-1, la carte de fin : « de suite » ne se dit que du siège ; un compte pressé dit jusqu\'où il est monté', () => {
   const az = o => ({ pas: 6, merci: null, devore: false, serie: 4, siege: false, melee: false, flocons: 1, ...o }), dit = (o, fin = null) => net(causeContact('finDatee', az(o), fin));
   assert.equal(dit({}), 'Tu as pressé le cœur d\'Azur jusqu\'à 4 s : il en faut 6.'); assert.equal(dit({ siege: true }), 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.');
-  assert.equal(dit({ melee: true }), 'Azur, sans flocon ou le cœur pressé, n\'est montée qu\'à 4 s : il en faut 6.');
+  assert.equal(dit({ melee: true }), 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à 4 s : il en faut 6.');
   const fin = o => ({ n: 1, depuis: null, dernier: -1, tenu: -1, encore: false, compte: 4, siege: false, melee: false, vu: true, dessus: false, trait: false, ombre: false, ...o });
   assert.match(dit({}, fin()), /^Au temps écoulé, le compte de son cœur était à 4 s : il en faut 6\. Presse-le plus tôt\.$/);
   assert.match(dit({ siege: true }, fin({ siege: true })), /^Au temps écoulé, Azur n'avait plus de flocon depuis 4 s : il en faut 6\./); assert.match(dit({ melee: true }, fin({ melee: true })), /^Au temps écoulé, le compte de son cœur était à 4 s : il en faut 6\./);
@@ -168,29 +173,29 @@ function toile(v, [L, H] = [1400, 966]) {
   const j = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? t => ({ width: 7 * t.length }) : k === 'fillStyle' ? j.remplir : (...a) => { j.push([k, ...a]); }), set: (_, k, x) => { if (k === 'fillStyle') j.remplir = x; return true; } });
   const r = creerRessenti(); r.trame(v);
   const s = creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, c, { largeur: L, hauteur: H, u1: L > 500, azur: { x: 85, y: 52 }, ressenti: r.modele, eviter: [], eviterRessenti: [] });
-  return { epingles: s.epingles.map(e => [e.type, e.suit]), appels: j, tete: versEcran(c, 72.5, 52.5) };
+  return { epingles: s.epingles.map(e => e.suit), appels: j, tete: versEcran(c, 72.5, 52.5) };
 }
 test('212 (a), le signe : l\'épingle qui suit son cœur porte un petit cœur à la place de son point ; perdue de vue, ou posée ailleurs, le point', () => {
-  for (const taille of [[1400, 966], [390, 844]]) for (const [type, code] of [['etendue', 2], ['morsure', 5]]) {
-    const v = suit => lire({ epingles: [{ ...EPINGLE, type }], ordres: [ligne(code, suit)] }), [oui, perdu, non] = [1, 0, -1].map(k => toile(v(k), taille));
-    assert.deepEqual([oui.epingles, perdu.epingles, non.epingles], [[[type, true]], [[type, false]], [[type, false]]]);
+  for (const taille of [[1400, 966], [390, 844]]) for (const code of [2, 5]) {
+    const v = suit => lire({ epingles: [{ ...EPINGLE, type: code }], ordres: [ligne(code, suit)] }), [oui, perdu, non] = [1, 0, -1].map(k => toile(v(k), taille));
+    assert.deepEqual([oui.epingles, perdu.epingles, non.epingles], [[true], [false], [false]]);
     // le point : un arc de 3 px au centre de la tête, 13 px au-dessus ; le cœur : deux arcs de 2 px et une pointe, dedans
-    const autour = a => a.appels.filter(q => q[0] === 'arc' && Math.abs(q[1] - oui.tete.x) < 4 && Math.abs(q[2] - (oui.tete.y - 13)) < 4).map(q => q[3]);
+    const autour = a => a.appels.filter(q => q[0] === 'arc' && q[3] < 7 && Math.abs(q[1] - oui.tete.x) < 4 && Math.abs(q[2] - (oui.tete.y - 13)) < 4).map(q => q[3]);
     assert.deepEqual(autour(perdu), [3]); assert.deepEqual(autour(non), [3]); assert.deepEqual(autour(oui), [2, 2]);
   }
   // la colonne d'une Route ou d'un Relier est un jalon : jamais un signe
-  for (const code of [4, 7]) assert.deepEqual(toile(lire({ epingles: [{ ...EPINGLE, type: code === 4 ? 'route' : 'relier' }], ordres: [ligne(code, 1)] })).epingles.filter(e => e[1]), []);
+  for (const code of [4, 7]) assert.deepEqual(toile(lire({ epingles: [{ ...EPINGLE, type: code === 4 ? 'route' : 'relier' }], ordres: [ligne(code, 1)] })).epingles.filter(e => e), []);
 });
 test('212 (a), sa feuille : elle suit le cœur d\'Azur tant que tu le vois ; perdu, elle reste là où tu l\'as vu ; sinon rien de plus', () => {
   const f = suit => feuilleDe(lire({ epingles: [EPINGLE], ordres: [ligne(2, suit)] }), { genre: 'epingle', numero: 7 }, { notions: ['appel'], u1: true }).pourquoi, dit = suit => [f(suit)].flat().map(net);
-  assert.equal(dit(1)[0], 'Elle suit le cœur d\'Azur tant que tu le vois.'); assert.equal(dit(0)[0], 'Le cœur d\'Azur est sorti de ta vue : elle reste où tu l\'as vu.'); assert.ok(!dit(-1).some(t => /cœur d'Azur/.test(t)));
+  assert.equal(dit(1)[0], 'Elle suit le cœur d\'Azur tant que tu le vois.'); assert.equal(dit(0)[0], 'Son cœur est sorti de ta vue : elle reste là où tu l\'as vu.'); assert.ok(!dit(-1).some(t => /cœur/.test(t)));
   conforme(dit(1)[0]); conforme(dit(0)[0]);
 });
 
 test('212 (a), hors de vue : « Son cœur est sorti de ta vue », à la dernière case vue, trois secondes ; une fois au carnet ; deux ordres, un seul mot ; la même épingle, plus jamais', () => {
   const r = creerRessenti(), c = creerCamera({ largeur: W, hauteur: W, j2: true }); redimensionner(c, 823, 707); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
   const mots = () => placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 8 * t.length }).etiquettes.map(e => net(e.texte)).filter(t => /vue/.test(t));
-  const perdu = (...n) => n.map(a1 => ({ type: 'coeurHorsDeVue', a1, a2: 1, a3: 52 * W + 72 })), t = (tic, evenements = []) => { r.trame(lire({ tic, presse: null, voile: true, evenements })); return r.annonces().map(a => net(a.texte)); };
+  const perdu = (...n) => n.map(a1 => ({ type: 'coeurHorsDeVue', a1, a2: 0, a3: 52 * W + 72 })), t = (tic, evenements = []) => { r.trame(lire({ tic, presse: null, voile: true, evenements })); return r.annonces().map(a => net(a.texte)); };
   t(100); const l = t(101, perdu(7, 8)); assert.deepEqual(mots(), ['Son cœur est sorti de ta vue']); assert.deepEqual(l, ['Son cœur est sorti de ta vue : ton ordre reste là où tu l\'as vu.']); for (const x of [...mots(), ...l]) conforme(x);
   const p = r.modele.parees.find(q => /vue/.test(net(q.texte))); assert.deepEqual([p.x, p.y], [72, 52]);
   assert.deepEqual(t(102), []); t(132); assert.deepEqual(mots(), []);
@@ -209,7 +214,7 @@ function part({ tic = 100, promis = 278, corps = CONTRE, coupee = 1, org = AZUR,
     coeurs: [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }], gisements: [], taches: [], epingles: [], jetons: { libres: 2 }, tic, delie: { n: 0, x: 0 }, s1: { seconds: [[org, etat, x, y, promis, 36, 1, coupee]] } }));
   l.revele.fill(1); for (const [u, v] of gris) l.cellules[F.CE_LARGEUR * (v * W + u) + F.CE_SAT] = F.SAT_LAMBEAU; return l;
 }
-const restes = trames => { const r = creerRessenti(); for (const t of trames) r.trame(part(t)); return r.modele.restes.map(p => net(p.texte)); };
+const restes = trames => { const r = creerRessenti(); for (const t of trames) r.trame(part(t)); return [...r.modele.restes, ...r.modele.coeurs.filter(c => c.second === true)].map(p => net(p.texte)); };
 test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur » ; tu la lâches, le compte à rebours reprend ; la tienne, Azur la touche', () => {
   const TOUCHE = 'Garde le contact : pas de second cœur';
   assert.deepEqual(restes([{}]), [TOUCHE]); assert.deepEqual(restes([{}, { tic: 111, promis: 289 }, { tic: 121, promis: 299 }]), [TOUCHE], 'à chaque pas de contact, l\'attente recommence');
@@ -218,7 +223,7 @@ test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur
   assert.deepEqual(restes([{}, { tic: 121, promis: 278 }]), ['Un second cœur d\'Azur naît ici dans 16 s : 36 cellules, il en faut 15']);
   // une part que le contact a usée n'a toujours pas de mot
   assert.deepEqual(restes([{ coupee: 0 }]), []);
-  assert.deepEqual(restes([{ org: 1 }]).filter(t => /cœur/.test(t)), ['Azur touche ta part : son second cœur attend']); assert.deepEqual(restes([{ org: 1, corps: MOI }]).filter(t => /cœur/.test(t)), ['Un second cœur naît ici dans 18 s']);
+  assert.deepEqual(restes([{ org: 1 }]), ['Azur touche ta part : son second cœur attend']); assert.deepEqual(restes([{ org: 1, corps: MOI }]), ['Un second cœur naît ici dans 18 s']);
   for (const t of [TOUCHE, 'Azur touche ta part : son second cœur attend']) conforme(t);
 });
 test('210-3 : la feuille de cette part le dit aussi ; et une part tranchée, perdue puis promise de nouveau pendant que tu la touches, garde son mot', () => {
