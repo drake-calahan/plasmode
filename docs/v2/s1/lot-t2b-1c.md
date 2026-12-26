@@ -7,7 +7,8 @@ Un Appel garde maintenant son passage, tendu à la pose, et son bras le suit.
 - Une cellule sur quatre naissait à plus de quatre cases du passage (23,9 %). Il en reste **une sur deux cents** (0,4 % et 0,5 %).
 - Un Appel seul, à Premier contact, touche son flocon à **46,6 s** au lieu de 68,6.
 - À surveiller : le plan « vivres », 151 parties gagnées sur 200 au lieu de 167 (p = 0,076). Contre la base d'avant T2b-1a (173), les deux lots ensemble coûtent + 21 − 43, p = 0,008.
-- **La réunion avec T2b-1b et T2b-3 (§ 9)** : bornes toutes tenues contre `v2`, « vivres » 152, tic en mêlée 1,017. **L'aperçu (§ 10)** : le trait montré avant de cliquer est celui que la pose trace, 3 000 points sur 3 000.
+- **La réunion avec T2b-1b et T2b-3 (§ 9)** : bornes toutes tenues contre `v2`, « vivres » 152, tic en mêlée 1,017. **L'aperçu (§ 10)** : le trait montré avant de cliquer est celui que la pose trace, 3 000 points sur 3 000 ; il ne promet plus rien que la règle refuse.
+- **La réunion avec T2b-6 (§ 12)** : [Tenir] et [D'abord] ne se proposent plus.
 
 ## 1. Pourquoi le bras partait à 45°
 
@@ -120,7 +121,7 @@ Premier contact, graine 41, l'ouverture du joueur neuf, aux tics 250, 410 et 860
 
 - Neufs : `droit-199` (19 essais) et `sondes-t2b1c`, vus échouer avant leur code ; un essai de plus dans `neuf-190` pour la rupture tue.
 - La troisième réunion et l'aperçu : `reunion-t2b1c` et `apercu-205`, un essai de plus dans `sondes-t2b1c`.
-- `tools/sondes/mutations-t2b1c.mjs` : **88 mutations, 88 prises** (`releves/t2b1c-mutations.jsonl`). Onze survivaient d'abord, R8, R12, G6, S6, puis A6, A11, A18, A21, A22, A25 et A33 : dix essais ajoutés ou allongés. A15 et A35 faisaient tourner les essais sans fin : réécrites. D7 et D8 de `mutations-s2i` et E14 de `mutations-t2b1a` suivent la phrase de la Poussée, qui a bougé : rejouées, prises. Dix d'avant, dont le code a bougé, rejouées et prises : 163b G7, s1d X1, s2e R9, s2i E1, s1a D2, s2a1 R10, R11, R13 et L2, s2c3 O13.
+- `tools/sondes/mutations-t2b1c.mjs` : **97 mutations, 97 prises** (`releves/t2b1c-mutations.jsonl`). Onze survivaient d'abord, R8, R12, G6, S6, puis A6, A11, A18, A21, A22, A25 et A33 : dix essais ajoutés ou allongés. Une douzième, A44, montrait une condition qui ne pouvait pas arriver : ôtée du code, et A44 garde une règle qui arrive. A15 et A35 faisaient tourner les essais sans fin : réécrites. D7 et D8 de `mutations-s2i` et E14 de `mutations-t2b1a` suivent la phrase de la Poussée, qui a bougé : rejouées, prises. Dix d'avant, dont le code a bougé, rejouées et prises : 163b G7, s1d X1, s2e R9, s2i E1, s1a D2, s2a1 R10, R11, R13 et L2, s2c3 O13.
 - **Essais d'avant changés : chacun cite sa forme d'avant et la décision.** Aucun n'est sauté ni affaibli. Trois raisons : la trame a un champ de plus ; la même graine donne une autre partie ; un essai qui rejoue une partie d'avant la règle la rejoue sans elle.
 - Les quatre lieux de l'acte I sont relivrés (`docs/v2/j3/livraisons-acte1.json`, `recalages.md`).
 
@@ -138,7 +139,7 @@ Premier contact, graine 41, l'ouverture du joueur neuf, aux tics 250, 410 et 860
 | la Poussée devant Azur | « Azur lui barre le passage », sous un trait qui en fait le tour | « Elle n'y poussera rien : son chemin bute sur Azur. Mords-la ou coupe-la. » |
 | le livre du gain | ne comptait pas les cellules coupées du cœur qui s'usent | il les compte |
 
-**La Poussée ne suit pas le trait de l'Appel.** Elle vise au plus court et se refuse quand ce chemin bute sur Azur : c'est 197 (b), et je n'y ai pas touché. Mesuré sur 32 parties de Premier contact (quatre plans, graines 1 à 8), une fois par pouls : 612 refus devant Azur, dont 88 (14 %) où un autre chemin de quinze cellules gagnerait trois cellules ou plus par le passage ouvert ; 71 sur 238 (30 %) pour « vivres » et « trancher ». La suivre serait une règle neuve, à décider.
+**La Poussée ne suit pas le trait de l'Appel.** Elle vise au plus court et se refuse quand ce chemin bute sur Azur : c'est 197 (b), et je n'y ai pas touché. **Le cas à ouvrir est au § 11.** Mesuré sur 32 parties de Premier contact (quatre plans, graines 1 à 8), une fois par pouls : 612 refus devant Azur, dont 88 (14 %) où un autre chemin de quinze cellules gagnerait trois cellules ou plus par le passage ouvert ; 71 sur 238 (30 %) pour « vivres » et « trancher ». La suivre serait une règle neuve, à décider.
 
 **Les bornes, 200 graines par plan, contre 7e789164.**
 
@@ -178,7 +179,15 @@ Toutes tenues ; aucun plan actif ne perd par paires. « Vivres » reste le plus 
 **Ce qu'il coûte** : sur la vraie page, à 1400 × 966, dans le pire cas (une cellule neuve à chaque image), neuf tours de 90 images avec et sans : **+ 7 % en médiane, + 8,8 % en moyenne**, borne 10. Une image passe de 1,4 à 1,5 ms. Le premier code coûtait 10 à 14 % : la recherche va maintenant vers le corps, au lieu de s'ouvrir en rond, et rend le même passage au bit près.
 
 **« Trop loin » se dit avant le clic.** La règle refuse un Appel à plus de 60 cases de chemin ; l'écran le promettait, puis le refusait. Le trait devient gris, en tirets, avec « Trop loin ».
-**Ce qui n'est pas tenu là** : la portée de la règle compte le grain du sol, que la trame ne porte pas. Entre 61,6 et 66 cases, l'écran ne sait pas et promet encore : 123 points sur les 1 024 que la règle refuse. Relâché, il répond « Trop loin : pose d'abord un Appel plus près. »
+**« À la limite de ta portée ».** La portée de la règle compte le grain du sol, que la trame ne porte pas. Entre 61 et 66 cases, l'écran ne peut donc pas savoir : le trait garde le passage, mais devient gris et pointillé, et ne promet rien. Relâché, l'Appel part et la règle tranche.
+
+| les mêmes points, par ce que dit l'aperçu | promis | « À la limite de ta portée » | « Trop loin » |
+|---|---|---|---|
+| les 1 024 que la règle refuse | **0** (123 avant) | 123 | 901 |
+| les 3 000 qu'elle accepte | 2 887 | 113 | **0** |
+
+La zone commence à 61 cases, un peu sous le plus court refus mesuré (61,6). Si un morceau coupé ou un bras qui se rétracte est près de la cible, le mot se dit aussi sous un trait plus long que 66 cases : la règle compte ce bras dans la portée, pas ce morceau, et la trame ne dit pas lequel des deux c'est. L'image ne coûte pas plus qu'avant (`apercu-205.mjs image`, trois tours : × 1,37 sans ce mot, × 1,40 avec ; dispersion 1,32 à 1,48).
+**Vu sur la vraie page** (Le détour, graine 1) : (57, 80) et (74, 82) à la limite, (70, 76) promis, (57, 95) trop loin. **Un défaut vu là** : l'étiquette « Objectif · flocon riche » passe devant le mot du trait quand on vise juste sous elle, et le couvre tout entier ou à moitié. Le trait gris, lui, se voit. Pas touché. Les autres mots du trait se dessinent au même endroit ; je n'ai pas regardé s'ils y passent aussi.
 
 **Le Relier dont l'aperçu ignore une Azur cachée** : laissé. Sur 10 080 paires de cellules (Premier contact et La lampe, six graines), 2 718 Reliers acceptés, l'aperçu et la règle donnent le même passage à chaque fois. Les 3 cas sur 800 du premier relevé sont des refus dont la longueur annoncée diffère. Le même principe ne le corrige pas sans rien coûter : sa règle, elle, lit le vrai monde.
 
@@ -187,11 +196,22 @@ Toutes tenues ; aucun plan actif ne perd par paires. « Vivres » reste le plus 
 ## 11. Ce qui reste
 
 - **Le Relier lit encore le vrai monde** (§ 10) : seule la longueur dite d'un Relier refusé peut différer. Pas touché.
-- **La Poussée ne contourne pas Azur** (§ 9), l'Appel si : à décider.
-- **« Ce bras s'amincit : tiens-le » sort trop tôt** (décision 209, corrigé par T2b-6, rien de touché ici). Avec trois Appels posés d'entrée, il sort avant 100 s dans 140 parties sur 200 pour « vivres » et 129 pour « attendre3 », contre 10 et 10 avant ; avec deux Appels, dans une partie sur 200. **Les bras ne sont pas plus minces** : à 60, 90 et 120 s, vingt graines, ils font 1,2 cellule de large, comme avant (1,2 à 1,3), et une seule cellule les coupe, comme avant. Ce qui change : trois bras droits font plus tôt de petits troncs près du cœur, de 16 cellules au plus (17 à 60 s, contre 7), que la mesure perd ensuite de vue. 13 des 16 alertes d'avant 100 s portent sur l'un d'eux. **Ils ne se coupent pas plus** : 3,65 coupes d'Azur par partie contre 3,58 pour « vivres », 1,12 contre 1,97 pour « attendre3 » ; « assaut » monte de 4,50 à 5,04. Au Détour, vingt graines, le scalpel prive le corps du flocon riche 17 fois sur 40, contre 21.
+- **La Poussée ne contourne pas Azur** (§ 9), l'Appel si : à décider. **14 % des refus devant Azur** (88 sur 612), **30 % pour « vivres » et « trancher »** (71 sur 238), recomptés à cette tête.
+  **Un cas : Premier contact, graine 3, tic 1470** (2:27, le panneau dit « Temps restant 7:33 »). Trois Appels : (49, 55) et (34, 35) d'entrée, (76, 55) à 0:54. Azur a coupé le bras ; l'Appel vers (76, 55) repart du tronc, passe au-dessus d'elle et redescend : (49, 55), (49, 52), (73, 53), (75, 55), (76, 55). La Poussée vers la même épingle partirait de la même cellule ; elle se refuse, son chemin bute sur Azur. Quinze cellules le long du trait la mèneraient en (64, 53), seize cases plus près. `tests/sondes-t2b1c.test.mjs` rejoue ce cas.
+  Pour l'ouvrir : `index.html?banc&lieu=contact&graine=3&vitesse=0&journal=docs/v2/s1/releves/t2b1c-poussee-cas.json`, puis `__v2.avancer(147)` dans la console. Les trois ordres y sont rejoués ; cette page-là ne prend pas de geste.
+- **« Ce bras s'amincit : tiens-le » sortait trop tôt** (décision 209 ; T2b-6 l'a fait taire, § 12). La mesure d'avant : avec trois Appels posés d'entrée, il sort avant 100 s dans 140 parties sur 200 pour « vivres » et 129 pour « attendre3 », contre 10 et 10 avant ; avec deux Appels, dans une partie sur 200. **Les bras ne sont pas plus minces** : à 60, 90 et 120 s, vingt graines, ils font 1,2 cellule de large, comme avant (1,2 à 1,3), et une seule cellule les coupe, comme avant. Ce qui change : trois bras droits font plus tôt de petits troncs près du cœur, de 16 cellules au plus (17 à 60 s, contre 7), que la mesure perd ensuite de vue. 13 des 16 alertes d'avant 100 s portent sur l'un d'eux. **Ils ne se coupent pas plus** : 3,65 coupes d'Azur par partie contre 3,58 pour « vivres », 1,12 contre 1,97 pour « attendre3 » ; « assaut » monte de 4,50 à 5,04. Au Détour, vingt graines, le scalpel prive le corps du flocon riche 17 fois sur 40, contre 21.
 - « Ce bras s'use contre Azur » s'écrit deux fois et demie plus souvent qu'avant l'Appel droit (925 dizaines de tics contre 367, 18 parties des trois plans actifs). La cause n'est pas mesurée. À T2b-4.
+- L'étiquette « Objectif » couvre le mot du trait (§ 10).
 - « Passage fermé ici » peut encore se dire quand une part déjà séparée grandit d'une cellule. Vu, pas touché.
 - Un passage garde huit points au plus ; au-delà, son dernier tronçon va tout droit. Du corps de départ, un point sur sept visé dans les quatre lieux : cinq au plus.
 - Le dédale et Carmin : l'ancienne règle, donc l'ancien défaut.
 
-Relevés : `releves/t2b1c-droit.jsonl`, `t2b1c-plans.jsonl`, `t2b1c-ecran.jsonl`, `t2b1c-j2-38.jsonl`, `t2b1c-j2-38-joueur.jsonl`, `t2b1c-propositions.jsonl`, `t2b1c-melee.jsonl`, `t2b1c-mutations.jsonl` ; `t2b1c-reunion-bornes.jsonl`, `t2b1c-reunion-melee.jsonl`, `t2b1c-reunion-juger.jsonl`, `t2b1c-dabord.jsonl`, `t2b1c-apercu.jsonl` et `t2b1c-troncs.jsonl`. `tests/sondes-t2b1c.test.mjs` les relit et compare ces nombres.
+## 12. La réunion avec T2b-6 (décision 209)
+
+`claude/t2b-1c` reçoit `claude/t2b-6` en deux fois : c04dd21c ([Tenir] ne se propose plus), puis 07589716 ([D'abord] non plus ; un Appel pris se dit, et se rend, 209-3). Bases communes vérifiées avant : 7e789164, puis c04dd21c. Aucun marqueur après.
+- **Un conflit**, dans `tests/sondes-s2c3.test.mjs` : le bloc de T2b-6 (la fumée lit Le dédale, la Route au tic 65), le reste d'ici.
+- **Un essai d'avant changé** : 190-3 (`neuf-190`) comptait 327 images de bulle, dont trente de la bulle [D'abord], du tic 465 au tic 494. Il en reste 297 pour plus de 300 : la partie dure quatre secondes de plus, les bornes ne bougent pas.
+- **Les bornes du § 9 ne changent pas** : rien de `src/logique` n'a bougé. Quinze parties rejouées ici et à c6ae8d1a (l'automate à l'écran dans trois lieux, quatre plans) finissent au même tic, avec les mêmes ordres et le même corps, au bit près.
+- `t2b1c-propositions.jsonl` reste comme trace : 209 a changé l'essai qui le relisait.
+
+Relevés : `releves/t2b1c-droit.jsonl`, `t2b1c-plans.jsonl`, `t2b1c-ecran.jsonl`, `t2b1c-j2-38.jsonl`, `t2b1c-j2-38-joueur.jsonl`, `t2b1c-propositions.jsonl`, `t2b1c-melee.jsonl`, `t2b1c-mutations.jsonl` ; `t2b1c-reunion-bornes.jsonl`, `t2b1c-reunion-melee.jsonl`, `t2b1c-reunion-juger.jsonl`, `t2b1c-dabord.jsonl`, `t2b1c-apercu.jsonl`, `t2b1c-troncs.jsonl` et `t2b1c-poussee-cas.json`. `tests/sondes-t2b1c.test.mjs` les relit et compare ces nombres, sauf `t2b1c-propositions.jsonl`.
