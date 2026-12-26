@@ -881,7 +881,7 @@ export function creerControle({
     const k = croixRompue(sx, sy);
     if (k === null) return null;
     const c = coutureMemo(k);
-    if (c === null || c.refus !== null) { const e = lireSol(w, camera.echelle); return effet(() => { e.faire(); direCouture(c); }, e.appel); }
+    if (c === null || c.refus !== null) { const e = lireSol(w, camera.echelle); return effet(() => { e.faire(); if (c !== null || !k.boucle) direCouture(c); }, e.appel); }   // (211-6) les deux bouts d'une petite boucle se rejoignent tout près : couture n'y voit qu'un bras
     return effet(() => ouvrirCroix(k, c, w), null, c);
   }
   function ouvrirCroix(k, c, w) {
