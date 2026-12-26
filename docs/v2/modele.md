@@ -1020,7 +1020,9 @@ cellule du flocon la plus proche d'elle (la plus petite distance à vol d'oiseau
 « d'abord » lui reste ; ses compteurs (cellules tenues, meilleure distance, usure) repartent comme à la pose ; `odeurSuivie` le dit. Dans un lieu qui donne `pousseChoisie` seulement (un journal d'avant se rejoue au bit près). Une cible en
 attente de la fin d'un verrou suit de même (`epingle` = 0). Plusieurs flocons au même tic : le plus proche ; un flocon qu'une autre épingle du joueur
 prend déjà ne compte pas. Rien ne change pour une épingle posée après la révélation, hors d'une tache, pour une Route, Tenir ou une rivale, ni pour
-un gisement `sansTache`. Aucun état de plus : `travail.suivis` est vide entre deux tics.
+un gisement `sansTache`. Aucun état de plus : `travail.suivis` est vide entre deux tics. **Jamais sous une lampe qui brûle** (décision 188 a, tâche
+S1-2h ; `sousLampe`, `observateur.js`) : une cellule du flocon dans le disque d'une lampe annoncée ou allumée ne se vise pas ; sans autre cellule,
+l'épingle reste Explorer là où le joueur l'a posée, et `odeurSuivie` ne se publie pas.
 
 La donnée `jetonsJoueur` (2 à 6) remplace le nombre de jetons de départ de l'acte pour le joueur, sous l'un ou l'autre
 service : 2 à Éveil, 3 au Détour, à Premier contact et à La lampe.

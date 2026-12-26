@@ -5,6 +5,8 @@
 // - Au tic de la révélation, après les naissances : une épingle posée après coup à côté d'un flocon connu reste un Appel vers le sol.
 // - Plusieurs flocons révélés au même tic : le plus proche de l'épingle. Un flocon qu'une autre épingle du joueur prend déjà ne compte pas (deux
 //   taches se recouvrent : la seconde épingle garde l'autre) : Choix de S1-2c3, porté au directeur.
+// - Jamais sous une lampe qui brûle, annoncée ou allumée à ce tic (décision 188 a) : une épingle ne va pas d'elle-même dans un danger. Elle reste où le
+//   joueur l'a posée, et rien n'est dit. Avant : à La lampe, elle emmenait le corps sous la lampe (docs/v2/s1/contre-s1-2c3.md, § 6, 1).
 // - Le joueur seulement, dans un lieu qui donne `pousseChoisie` (comme l'Appel « déjà là », décision 154 f) ; ni Route (son dernier jalon prend le flocon où il est posé, tenue.js), ni Tenir, ni Morsure.
 // Aucun état de plus : la liste des flocons révélés du tic est du travail (sol.js, annoncerGisement), vide entre deux tics. Une partie où aucune
 // tache n'est touchée se rejoue au bit près (tests/odeur-s2c3.test.mjs).
@@ -12,6 +14,7 @@
 import { publier } from './monde.js';
 import { tache } from './sol.js';
 import { choisitSaPousse } from './pointes.js';
+import { sousLampe } from './observateur.js';
 import { viserFlocon, TYPE_GISEMENT, TYPE_ETENDUE, VERROUILLE } from './intention.js';
 
 const lue = { cx: 0, cy: 0, rayon: 0, classe: 0 };
@@ -35,7 +38,7 @@ export function suivreOdeurs(monde) {
 
 function annoncer(monde, epingle, c) { publier(monde, 'odeurSuivie', { org: 1, epingle, gisement: monde.gisement[c], x: c % monde.L, y: (c / monde.L) | 0 }); }
 
-/** La cellule à viser depuis (x, y) parmi les `n` flocons révélés du tic dont la tache couvre (x, y) ; −1 : aucun. */
+/** La cellule à viser depuis (x, y), hors d'une lampe, parmi les `n` flocons révélés du tic dont la tache couvre (x, y) ; −1 : aucune. */
 function floconSuivi(monde, org, x, y, n) {
   const { L, N, gisement } = monde, S = monde.travail.suivis, sansTache = monde.etatJ2.sansTache;
   let mieux = -1, d2 = Infinity;
@@ -46,7 +49,7 @@ function floconSuivi(monde, org, x, y, n) {
     if ((x - lue.cx) * (x - lue.cx) + (y - lue.cy) * (y - lue.cy) > lue.rayon * lue.rayon) continue;
     const f = monde.etat.gisements[g], y0 = Math.max(0, f.y - f.rayon), y1 = Math.min(monde.H - 1, f.y + f.rayon);
     for (let i = y0 * L; i < N && i < (y1 + 1) * L; i++) {
-      if (gisement[i] !== g) continue;
+      if (gisement[i] !== g || sousLampe(monde, i)) continue;
       const dx = i % L - x, dy = ((i / L) | 0) - y, d = dx * dx + dy * dy;
       if (d < d2) { d2 = d; mieux = i; }
     }

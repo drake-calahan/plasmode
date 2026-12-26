@@ -52,7 +52,7 @@ Les critères 1 à 4 de 161 sont tenus aux trois tailles (§ 4) ; le cinquième 
 
 ## 3. Essais, mutations, refontes
 
-- **Neufs** : 91 essais dans sept fichiers `tests/*-s2c3.test.mjs`, et un dans `automate-ecran-j2`. Chacun a d'abord échoué, dans un commit à lui (le message dit la sortie), sauf les gardes de ce qui existait déjà, prises par une mutation.
+- **Neufs** : 91 essais dans sept fichiers `tests/*-s2c3.test.mjs`, et un dans `automate-ecran-j2`. Chacun a d'abord échoué, dans un commit à lui (le message dit la sortie), sauf les gardes de ce qui existait déjà, prises par une mutation, et trois exceptions (corrigé à S1-2h : contre-s1-2c3, m3) : 6499ad54 porte du code et trois essais, dont un neuf ; 844e8185, du code et ses assertions ; la règle du couloir de [Mordre] (a1c21d43) n'avait pas d'essai, elle a le sien dans `gestes-s2h`.
 - **Mutations** : `node tools/sondes/mutations-s2c3.mjs <copie>`, 71 sur 71 prises (`releves/s2c3-mutations.jsonl`). Treize autres outils ont suivi leur ligne ; `--verifier` des 58 outils : chaque motif une fois.
 - **Refondus, forme d'avant citée sur place** : `ordre`, `trame-format` (l'étape et l'événement neufs) ; `automates`, `automate-ecran-lieux-j2`, `arrivee-155`, `fin-detour-155`, `obeit-s1f`, `aveux-s2c2`, `captures-s2c2`, `ordres-s2c2`,
   `sondes-163b`, `sondes-164`, `sondes-s1`, `trame-j2` (161 k change le cours des parties de S1) ; `etiquettes-163`, `gardes-164`, `glisser-165`, `viser-163`, `rencontres-u1` (161 d, 172 b, 173 a) ; `corrections-s2c1`, `ecran-j2`,
