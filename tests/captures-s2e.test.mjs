@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
-import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerRessenti, placerRessenti } from '../src/interface/ressenti.js';
 import { creerLentilles, etiquettesScene } from '../src/interface/lentilles.js';
 import { motArret } from '../src/interface/textes/ressenti.js';
 import { SOUCHE_AZUR } from '../src/logique/rivales/azur.js';
@@ -154,6 +154,23 @@ test('captures s2e : un mot de la carte laisse libre la flèche du cœur en marc
     });
   }
   for (const [k, c] of compte.entries()) assert.ok(c.mots >= 60 && c.dessus === 0, `${TAILLES[k].join(' × ')} : ${c.dessus} mots sur la flèche, de ${c.mots}`);
+});
+
+// (Décision 189 a) L'essai ci-dessus ne gardait plus rien de cela depuis la réunion de T2a : dans ces parties-là, un mot d'épingle trouve toujours une autre place,
+// et la mutation F21 (« la cause se pose sur la flèche du cœur en marche ») y passait. Ici, la flèche prend toute la place autour de l'épingle.
+test('captures s2e : sans autre place que la flèche du cœur en marche, le mot d\'une épingle et celui d\'un reste gris se cachent ; une rupture et un combat s\'y écrivent', () => {
+  const [L, H] = TAILLES[1], camera = { largeurEcran: L, hauteurEcran: H, echelle: 3 }, x = L / 2, y = 400, fleche = [{ x, y, l: L, h: 260 }], P = (a, b) => ({ x: a, y: b });
+  const vide = { services: [], ruptures: [], ondes: [], usees: [], sites: [], coeurs: [], tombes: [], sauts: [], trous: [], parees: [], restes: [] };
+  const service = { numero: 1, rang: 0, x0: x - 60, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, use: null, route: false, texte: '5 cellules sur 8' };
+  const mots = { service: { services: [service] }, usure: { services: [{ ...service, use: 4, mots: ['Ton Appel s\'use : 4 pouls', '4 pouls'] }] }, reste: { restes: [{ x, y, texte: 'Reste d\'Azur', court: null }] },
+    rupture: { ruptures: [{ x, y, texte: 'Rompu ici', t0: 0 }] }, tombe: { tombes: [{ x, y, texte: 'Contact', soi: false }] } };
+  const poser = (m, o) => placerRessenti({ ...vide, ...m }, camera, P, { mesurer: t => 7 * t.length, ...o });
+  for (const [genre, m] of Object.entries(mots)) {
+    // rien autour d'elle, puis des flocons partout : son mot se pose toujours ; la flèche partout : il se cache, sauf une alerte
+    for (const o of [{}, { evites: fleche, nTrajet: 0 }]) assert.deepEqual(poser(m, o).etiquettes.map(e => e.genre), [genre], `${genre} ${JSON.stringify(o)}`);
+    const s = poser(m, { evites: fleche, nTrajet: 1 }), dit = genre === 'rupture' || genre === 'tombe';
+    assert.deepEqual([s.etiquettes.map(e => e.genre), s.cachees], dit ? [[genre], 0] : [[], 1], genre);
+  }
 });
 
 // (Décision 183, critère 183-1 : « portent à l'écran la cause ») Vu sur la vraie page à 390 × 844, partie 13 du quatrième joueur neuf : la plaie de 3 min 12

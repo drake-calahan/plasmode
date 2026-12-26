@@ -763,7 +763,7 @@ du code. Réécritures retenues (audit.md § 6, ressenti.md § 3) :
 | refus de Déplacer le cœur (`LIGNES_DEPLACER.horsCorps`, textes/acte2.js) | Hors du corps : le cœur ne va que dans ton corps. | Trop loin : ton cœur n'atteint que les cellules éclairées. Touche l'une d'elles. |
 | titre de fin du Dédale (`LIGNES_ISSUE.dedale.plusDeCoeur`, acte2.js) | Plus de cœur · Ton cœur de départ est mort. | Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait. |
 | objectif de La lampe (`OBJECTIFS_PANNEAU.tenir`, acte1.js) | Touche le flocon caché, puis tiens le riche après la lampe | 1. Trouve le flocon caché (la Curiosité aide). 2. Après la lampe, tiens le flocon riche 0:30. Étapes cochées. |
-| Vigilance (`menaceVigilance`, acte1.js) | Vigilance 8/6 | Le laborantin t'observe : 8 (au-delà de 6, il agit). |
+| Vigilance (`menaceVigilance`, acte1.js) | Vigilance 8/6 | Le laborantin t'observe : 8 (dès 6, il agit). (S1-2d, décision 189 : ses points d'aujourd'hui, et son vrai seuil ; écrit d'abord « au-delà de 6 ») |
 | Citerne, bulle et carte | « pourrit deux fois moins vite » et « stock × 4 » | une seule valeur, la même dans la bulle et la carte |
 | feuille d'Azur (lexique.js, « Pulsions des rivales ») | Voracité 0,0 · Expansion 0,0 · Prudence 12,0 … U −15,4 · prix 15,6 | « Azur se défend (prudente). Humeur − 3 envers toi. » ; les chiffres bruts à la lentille Besoins seulement |
 | glisser raté | (rien) | Pars de ton corps pour appeler. / Un mur : aucun chemin par là. |

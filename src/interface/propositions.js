@@ -85,8 +85,9 @@ const coeursDe = vue => { const l = []; for (let r = 0; r < CO_LIGNES; r++) { co
 /** [Mordre] : la rivale que visait le dernier [Appel jusqu'ici] se mord maintenant, près de l'endroit demandé. */
 const causeMordre = (vue, etat) => (etat.jusquici ? contactPres(vue, etat.jusquici) : null);
 
-/** Relier : un scalpel annoncé sur un pont unique (sans ses trois cellules, une part du corps perd ton cœur), et un passage possible d'une part à l'autre. */
-function causeRelier(vue) {
+/** Relier : un scalpel annoncé sur un pont unique (sans ses trois cellules, une part du corps perd ton cœur), et un passage possible d'une part à l'autre : les
+ * deux bras du plus court (`a`, `b`, [x, y]) et `coupe`, ce que la bulle désigne ; null sinon. (Exportée pour tools/sondes/suivre-ecran.mjs, décision 189 c.) */
+export function brasARelier(vue) {
   const A = vue.annonces, E = vue.epingles;
   let r = -1;
   if (A) for (let k = 0; k < AN_LIGNES && r < 0; k++) if (A[k * AN_LARGEUR + AN_GENRE] === GENRES_ANNONCE.prelevement && A[k * AN_LARGEUR + AN_ETAT] === 0 && A[k * AN_LARGEUR + AN_C0] >= 0) r = k * AN_LARGEUR;
@@ -103,8 +104,9 @@ function causeRelier(vue) {
   for (let i = 0; i < vue.N; i++) if (libre[i] > 0 && tenu[i] >= 0 && (b < 0 || libre[i] < libre[b])) b = i;
   if (b < 0) return null;
   const p = lieuDe(vue, de[b]), q = lieuDe(vue, b);
-  return apercuRelier(vue, [p.x, p.y], [q.x, q.y]).refus === null ? lieuDe(vue, coupe[coupe.length >> 1]) : null;
+  return apercuRelier(vue, [p.x, p.y], [q.x, q.y]).refus === null ? { a: [p.x, p.y], b: [q.x, q.y], coupe: lieuDe(vue, coupe[coupe.length >> 1]) } : null;
 }
+const causeRelier = vue => brasARelier(vue)?.coupe ?? null;
 
 /** Cœur : un cœur affamé qui peut marcher et ne marche pas, et un flocon tenu, relié à lui, à plus de LOIN_DU_FLOCON cellules par ton corps. */
 function causeCoeur(vue, etat, marche) {

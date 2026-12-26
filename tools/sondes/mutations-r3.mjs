@@ -52,7 +52,7 @@ const MUTATIONS = [
   ['L13', 'la garde à chaque décision, et non une fois par pouls', RIVALE,
     'monde.tic % per !== PHASE_RIVALES) return false;', 'monde.tic % 10 !== PHASE_RIVALES) return false;', R3],
   ['L14', 'la coupe du gué soumise à l\'acceptation', 'src/logique/coupe.js',
-    'if (!regleDuLieu && !acceptee(monde, T, org, c))', 'if (!acceptee(monde, T, org, c))', R3],
+    'if (!regleDuLieu && !acceptee(monde, org, c))', 'if (!acceptee(monde, org, c))', R3],
   ['L15', 'le Lichen bat toutes les 60 tics', 'src/logique/rivales/carmin.js', 'const per = DONNEES_RIVALES.lichen.periode;', 'const per = 60;', R3],
   ['L16', 'le chargeur ne pose pas la lumière', CHARGER, '  if (d.lumiere !== undefined) poserLumiereLieu(monde, d.lumiere);\n', '', R3],
   ['L17', 'le chargeur ne pose pas le gué', CHARGER, '  if (d.gue !== undefined) L.gue = { x: d.gue.x, y: d.gue.y };\n', '', R3],

@@ -13,6 +13,9 @@ import { coeurAzur, distancesCorps } from '../src/interface/vue-ecran.js';
 import { coeurMange } from '../src/interface/nourrice.js';
 import { coupeQuiAffame } from '../src/interface/automates/coupe-affame.js';
 import { mesurerPlan, PLANS } from '../tools/sondes/plans-contact.mjs';
+import { comparer, REACTION, routeVers } from '../tools/sondes/suivre-ecran.mjs';
+import { apercuRoute } from '../src/interface/route.js';
+import { vueDe } from './aides/viser-163.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 
@@ -74,9 +77,34 @@ test('162 (automates) : rien à trancher si le cœur est posé sur son flocon, n
 });
 
 test('fumée : tools/sondes/plans-contact.mjs, un joueur, un seul plan, par l\'écran ; ses coupes, ses refus et l\'issue', () => {
-  assert.deepEqual(Object.keys(PLANS), ['attendre', 'attendre3', 'vivres', 'trancher', 'assaut']);
+  // (refondu, décision 189 c : le plan `ordres` suit ce que l'écran propose ; forme d'avant : les cinq premiers)
+  assert.deepEqual(Object.keys(PLANS), ['attendre', 'attendre3', 'vivres', 'trancher', 'assaut', 'ordres']);
   const r = mesurerPlan('trancher', 1, { fin: 1200 });
   assert.equal(r.plan, 'trancher'); assert.equal(r.graine, 1);
   assert.ok(r.ordres >= 2, `ordres ${r.ordres}`); assert.ok(Number.isInteger(r.coupes)); assert.equal(typeof r.refus, 'object');
   assert.throws(() => mesurerPlan('triche', 1), /plan/);
+});
+
+// ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran
+
+test('189 (c) : à la même graine, `ordres` joue comme `vivres` jusqu\'à la première proposition, puis donne son ordre deux secondes après, et la règle l\'accepte', () => {
+  const a = mesurerPlan('vivres', 1, { fin: 1000 }), b = mesurerPlan('ordres', 1, { fin: 1000 });
+  assert.deepEqual(a.propositions.map(p => [p.id, p.tic]), b.propositions.map(p => [p.id, p.tic]), 'la même proposition, au même tic');
+  assert.ok(b.propositions.length >= 1); assert.ok(a.propositions.every(p => p.suivi === null), 'le témoin ne suit rien');
+  assert.deepEqual(b.propositions.map(p => [p.id, p.suivi - p.tic, p.fait]), [['dabord', REACTION, 'fait']]); assert.deepEqual(b.refusSuivis, {});
+});
+
+test('189 (c) : la Route de qui suit l\'écran contourne la roche par deux jalons au moins, que l\'aperçu accepte ; sans chemin, il n\'en trace pas', () => {
+  const BORD = '#'.repeat(24), vue = lignes => vueDe({ carte: [BORD, ...Array.from({ length: 12 }, (_, k) => `#${(lignes[k] ?? '').padEnd(22, '.')}#`), BORD], revele: true, tic: 600, jetons: { libres: 2 }, coeurs: [{ x: 1, y: 2, tresor: [30, 0, 0] }], j2: codeAzur(4, 0) });
+  const mur = vue(['', '1111', '', '##########', '', '']), jalons = routeVers(mur, 3, 6), a = apercuRoute(mur, jalons);
+  assert.ok(jalons.length >= 2 && a.complete, JSON.stringify(jalons)); assert.deepEqual(jalons.at(-1), [3, 6]);
+  assert.ok(jalons.slice(0, -1).some(([x]) => x >= 10), `un jalon passe par le bout du mur : ${JSON.stringify(jalons)}`);
+  assert.equal(routeVers(vue(['', '1111', '', '#'.repeat(22), '', '']), 3, 6), null, 'aucun chemin');
+});
+
+test('189 (c) : la comparaison ne compte que les graines jouées des deux façons, et dit le sort des parties où chaque ordre a été proposé', () => {
+  const p = (plan, graine, etat, tic, ids = []) => ({ plan, graine, etat, tic, revenu: tic / 10, propositions: ids.map(id => ({ id, tic: 100, suivi: plan === 'ordres' ? 120 : null, fait: plan === 'ordres' ? 'fait' : null })) });
+  const r = comparer([p('ordres', 1, 'gagne', 3000, ['dabord']), p('vivres', 1, 'gagne', 3600, ['dabord']), p('ordres', 2, 'gagne', 4000, ['dabord', 'tenir']), p('vivres', 2, 'perdu', 5999, []), p('ordres', 3, 'perdu', 5999, ['tenir']), p('vivres', 3, 'gagne', 3000), p('ordres', 4, 'gagne', 3000)]);
+  assert.deepEqual([r.graines, r.gagnees, r.seulement], [3, { suit: 2, sans: 2 }, { suit: [2], sans: [3] }]); assert.deepEqual(r.tic, { suit: 3000, sans: 3600, ecart: -600, plusTot: 1, plusTard: 0 });
+  assert.deepEqual(r.ordres, { dabord: { parties: 2, suivies: 2, gagnees: 2, memesGrainesSans: 1, tic: 100 }, tenir: { parties: 2, suivies: 2, gagnees: 1, memesGrainesSans: 1, tic: 100 } });
 });

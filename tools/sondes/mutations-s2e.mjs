@@ -37,7 +37,7 @@ const MUTATIONS = [
   ['L3', 'la zone s\'éclaire sans Appel libre', LU, 'if (vue.porteeLame === undefined || vue.jetons[JE_LIBRES] <= 0) return;', 'if (vue.porteeLame === undefined) return;', lame],
   ['L4', 'l\'écran arme la Lame et n\'éclaire rien', J2, 'if (etat !== null && etat !== undefined && etat.lame === true) tracerLumiereLame(ctx, vue, camera, d.e);', '', lame],
   ['L5', 'la zone oublie le bras d\'une Morsure', CP, 'couloir[i] !== 0 ? chez | PL_BRAS : ', '', lame],
-  ['L6', 'un trait qui passe sur un mur est promis', CP, 'sortie[i] = mur[i] ? PL_BOUT : chez;', 'sortie[i] = chez;', lame],
+  ['L6', 'un trait qui passe sur un mur est promis', CP, '(mur[i] ? PL_BOUT : chez) : ECARTEE;', 'chez : ECARTEE;', lame],
   ['L7', 'la zone s\'arrête à une cellule de ton corps', CP, 'AUTOUR = (COUPE.acceptation / 5) | 0;', 'AUTOUR = 1;', lame],
   ['L8', 'l\'écran juge le milieu d\'un trait comme un de ses bouts', OF, '(bout ? PL_BOUT : PL_TRAIT)', 'PL_BOUT', lame],
   ['L9', 'le long d\'une Morsure trop jeune, « Trop loin » sans plus', OF, 'return pasEncorePrise(vue, c) || RAISONS.horsTerritoire;', 'return RAISONS.horsTerritoire;', lame],

@@ -1,0 +1,122 @@
+// PLASMODE v2 — décision 189 (c) du cahier du J3 (§ 0.71) : suivre ce que l'écran propose aide-t-il, nuit-il, ou ne change-t-il rien ? Un joueur qui joue déjà
+// (le plan `vivres` de plans-contact.mjs à Premier contact, l'automate à l'écran au Détour) donne en plus l'ordre de chaque proposition montrée
+// (src/interface/propositions.js, lue vue par vue comme la page la lit), REACTION tics après qu'elle paraît, si elle est encore là. Ce qu'il fait :
+//   route   : la Route jusqu'au même endroit, un jalon là où le chemin s'écarte le plus de la ligne droite ; l'Appel d'origine se lève (sans Appel libre, il se lève
+//             d'abord, et la Route part quand son jeton revient, comme la question « Remplacer quelle épingle ? ») ;
+//   relier  : les deux bras du plus court passage (le meilleur choix possible) ;   tenir : Tenir là où la bulle le montre ;
+//   coeur   : la cellule de ton corps sur un flocon tenu la plus proche du cœur ;   dabord : « d'abord » à l'épingle montrée.
+// Sans Appel libre, Relier et Tenir lèvent la plus vieille épingle sans « d'abord », et attendent son jeton ATTENTE tics au plus. [Mordre] ne paraît jamais : elle
+// répond à [Appel jusqu'ici], que ces joueurs ne pressent pas. L'ordre part par soumettreJoueur, comme le contrôle l'enverrait ; le joueur est supposé au
+// repos, sans bulle de première rencontre : c'est la borne haute de ce que l'écran propose.
+//
+//   node tools/sondes/suivre-ecran.mjs [--lieu detour] [--graines 1-20] [--sans]     --sans : le même joueur, qui ne suit rien (le témoin)
+//   node tools/sondes/suivre-ecran.mjs --comparer f.jsonl [g.jsonl …]     les mêmes graines, qui suit contre qui ne suit pas (ces lignes, ou celles de plans-contact.mjs,
+//                                                                         plans ordres et vivres) : issues, tics, revenu, coupure, et le sort des parties par ordre proposé
+//
+// Une ligne JSON par partie : l'issue, le tic de victoire, `propositions` [{ id, tic, suivi, fait }], les refus de ses ordres, `revenu` (le S de tous les pouls) et, au
+// Détour, `coupure` : par prélèvement, les tics sans le flocon riche sur les 900 (90 s) où il doit être relié de nouveau ; puis un résumé.
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { partieEcranJ2 } from '../arene-ecran.mjs';
+import { lireLieu } from '../automates/scriptes.mjs';
+import { evenements, soumettreJoueur } from '../../src/jeu/partie.js';
+import { creerPropositions, brasARelier } from '../../src/interface/propositions.js';
+import { apercuRoute } from '../../src/interface/route.js';
+import { distancesCorps, gisementDe } from '../../src/interface/vue-ecran.js';
+import { coeursMobiles } from '../../src/interface/ordres.js';
+import { jetonsLibres } from '../../src/interface/automates/scripte.js';
+import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, BI_REVENU, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_TENU_RAYON, JOUEUR, VIDE } from '../../src/interface/lecteur-trame.js';
+
+/** Le temps de lire la bulle, et celui d'attendre un jeton levé (tics). */
+export const REACTION = 20, ATTENTE = 120;
+const epingles = v => { const l = []; for (let r = 0; r < EP_LIGNES; r++) { const b = r * EP_LARGEUR; if (v.epingles[b + EP_NUMERO] !== VIDE) l.push({ n: v.epingles[b + EP_NUMERO], x: v.epingles[b + EP_X], y: v.epingles[b + EP_Y], t0: v.epingles[b + EP_T0], dabord: v.ordres?.[r * OR_LARGEUR + OR_DABORD] === 1 }); } return l; };
+const tenu = (v, n) => { for (let r = 0; r < GI_LIGNES; r++) if (v.gisements[r * GI_LARGEUR + GI_NUMERO] === n) return (v.gisements[r * GI_LARGEUR + GI_TENU_RAYON] & 1) === 1; return false; };
+/** La Route jusqu'à (x, y) : un jalon où le chemin s'écarte le plus de la ligne droite, au besoin un ou deux de plus ; null sans chemin. */
+export function routeVers(vue, x, y) {
+  const e = apercuRoute(vue, [[x, y]]).etapes[0]; if (e === undefined || e.cellules.length < 3) return null;
+  const C = e.cellules.map(i => [i % vue.W, Math.floor(i / vue.W)]), [ax, ay] = C[0], [bx, by] = C.at(-1);
+  let k = C.length >> 1, d = 0; C.forEach(([px, py], q) => { const ecart = Math.abs((bx - ax) * (py - ay) - (by - ay) * (px - ax)); if (ecart > d && q > 0 && q < C.length - 1) { d = ecart; k = q; } });
+  for (const rangs of [[k], [k >> 1, k], [k, (k + C.length - 1) >> 1], [k >> 1, k, (k + C.length - 1) >> 1]]) { const jalons = [...rangs.map(q => C[q]), [bx, by]]; if (apercuRoute(vue, jalons).complete) return jalons; }
+  return null;
+}
+/** La cellule de ton corps, sur un flocon non vide, la plus proche du cœur `r` par ton corps ; −1 : aucune. */
+function versFlocon(vue, i0) {
+  const vus = new Uint8Array(vue.N), file = [i0]; vus[i0] = 1;
+  for (let q = 0; q < file.length; q++) {
+    const i = file[q], g = gisementDe(vue, i), x = i % vue.W; if (i !== i0 && g >= 0) return i;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * vue.W + dx; if (x + dx < 0 || x + dx >= vue.W || j < 0 || j >= vue.N || vus[j] === 1 || vue.proprio[j] !== JOUEUR) continue; vus[j] = 1; file.push(j); }
+  }
+  return -1;
+}
+/** Le joueur qui suit l'écran : à donner à partieEcranJ2 (`suivre`, `voir`) ; `suit` : false, il lit et ne fait rien. */
+export function suivreEcran(lieu, { suit = true } = {}) {
+  const L = lireLieu(lieu), Q = creerPropositions({ notions: [...L.notions, ...(L.aides ?? [])] }), propositions = [], refus = {}, envois = [], ob = L.objectif?.type === 'relie' ? L.objectif : null, mesures = { revenu: 0, ...(ob ? { coupure: ob.prelevements.map(() => 0) } : {}) };
+  let P = null, courante = null, attente = null;
+  const ctx = arme => ({ etat: { jusquici: null, ...(arme ? { arme } : {}) }, rencontre: false, carte: false });
+  const donner = c => { envois.push(c.type); soumettreJoueur(P, c); };
+  // l'ordre `c` avec un Appel libre, ou celui que lève l'épingle `leve` (la plus vieille sans « d'abord », sinon)
+  function poser(vue, o, faire, leve = null) {
+    if (jetonsLibres(vue) > 0) { const c = faire(vue); o.fait = c === null ? 'impossible' : 'fait'; if (c !== null) { donner(c); if (leve !== null) donner({ type: 'rappeler', epingle: leve }); } return; }
+    const e = leve ?? epingles(vue).filter(q => !q.dabord).sort((a, b) => a.t0 - b.t0)[0]?.n; if (e === undefined) { o.fait = 'aucun jeton'; return; }
+    donner({ type: 'rappeler', epingle: e }); attente = { o, faire, fin: vue.tic + ATTENTE }; o.fait = 'attend un jeton';
+  }
+  function executer(vue, p, o) {
+    const { x, y } = p.ancre;
+    if (p.id === 'dabord') { const e = epingles(vue).find(q => q.x === x && q.y === y); o.fait = e ? 'fait' : 'impossible'; if (e) donner({ type: 'prioriser', epingle: e.n }); return; }
+    if (p.id === 'coeur') { const r = coeursMobiles(vue).indexOf(y * vue.W + x), i = r < 0 ? -1 : versFlocon(vue, y * vue.W + x); o.fait = i < 0 ? 'impossible' : 'fait'; if (i >= 0) donner({ type: 'deplacerCoeur', coeur: r, x: i % vue.W, y: Math.floor(i / vue.W) }); return; }
+    if (p.id === 'relier') { poser(vue, o, v => { const b = brasARelier(v); return b === null ? null : { type: 'appeler', ordre: 'relier', x: b.a[0], y: b.a[1], x2: b.b[0], y2: b.b[1] }; }); return; }
+    if (p.id === 'tenir') { poser(vue, o, v => (v.proprio[y * v.W + x] === JOUEUR ? { type: 'appeler', x, y, ordre: 'tenir' } : null)); return; }
+    if (p.id === 'route') { const e = epingles(vue).find(q => q.x === x && q.y === y); poser(vue, o, v => { const jalons = routeVers(v, x, y); return jalons === null ? null : { type: 'appeler', ordre: 'route', jalons }; }, e?.n ?? null); }
+  }
+  return {
+    propositions, refus, mesures,
+    suivre(p) { P = p; for (const e of evenements(p)) if (e.type === 'refus' && e.org === JOUEUR && envois.includes(e.commande)) { const k = `${e.commande} : ${e.raison}`; refus[k] = (refus[k] ?? 0) + 1; } envois.length = 0; },
+    voir(vue) {
+      if (vue.tic % 60 === 59) mesures.revenu = Math.round(mesures.revenu + vue.bilan[BI_REVENU]);
+      if (ob !== null) for (let k = 0; k < ob.prelevements.length; k++) if (vue.tic > ob.prelevements[k] && vue.tic <= ob.prelevements[k] + ob.duree && !tenu(vue, ob.gisement)) mesures.coupure[k]++;
+      const t = vue.tic / 10; Q.avancer(t, ctx()); Q.trame(vue, t, ctx());
+      if (attente !== null) {
+        if (jetonsLibres(vue) > 0) { const c = attente.faire(vue); attente.o.fait = c === null ? 'impossible' : 'fait'; if (c !== null) donner(c); attente = null; } else if (vue.tic > attente.fin) { attente.o.fait = 'jeton jamais revenu'; attente = null; }
+      }
+      const p = Q.proposition();
+      if (p === null) { courante = null; return; }
+      if (courante === null || courante.id !== p.id) propositions.push(courante = { id: p.id, tic: vue.tic, suivi: null, fait: null });
+      if (suit && courante.suivi === null && vue.tic - courante.tic >= REACTION) { courante.suivi = vue.tic; executer(vue, p, courante); Q.avancer(t, ctx(p.ordre)); Q.avancer(t, ctx()); }
+    },
+  };
+}
+/** Une partie de `lieu`, jouée par l'automate à l'écran qui suit l'écran, ou non. */
+export function partieSuivie(lieu, graine, { suit = true, duree = null } = {}) {
+  const S = suivreEcran(lieu, { suit }), p = partieEcranJ2(lieu, graine, { duree, suivre: S.suivre, voir: S.voir });
+  return { lieu, graine, suit, ...p.issue, ticGagne: p.ticGagne, avancement: +p.avancement.toFixed(3), ...S.mesures, propositions: S.propositions, refus: S.refus };
+}
+/** Par ordre proposé : dans combien de parties, combien de fois suivi, fait, et ce que ces parties deviennent. */
+export function resumer(l) {
+  const r = { resume: true, parties: l.length, gagnees: l.filter(p => p.etat === 'gagne').length, ordres: {} }, tics = l.filter(p => p.etat === 'gagne').map(p => p.tic).sort((a, b) => a - b); r.medianeGagne = tics.length ? tics[tics.length >> 1] : null;
+  for (const p of l) for (const id of new Set(p.propositions.map(q => q.id))) {
+    const o = r.ordres[id] ??= { parties: 0, proposees: 0, suivies: 0, faites: 0, gagnees: 0 }, q = p.propositions.filter(x => x.id === id);
+    o.parties++; o.proposees += q.length; o.suivies += q.filter(x => x.suivi !== null).length; o.faites += q.filter(x => x.fait === 'fait').length; if (p.etat === 'gagne') o.gagnees++;
+  }
+  return r;
+}
+
+const mediane = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n === 0 ? null : n % 2 === 1 ? b[n >> 1] : (b[(n >> 1) - 1] + b[n >> 1]) / 2; };
+/** Les parties qui suivent l'écran contre les mêmes graines sans : ce qui change, graine par graine. */
+export function comparer(l) {
+  const de = suit => new Map(l.filter(p => !p.resume && (p.suit ?? p.plan === 'ordres') === suit).map(p => [p.graine, p])), A = de(true), B = de(false), G = [...A.keys()].filter(g => B.has(g)).sort((x, y) => x - y);
+  const gagne = (m, g) => m.get(g).etat === 'gagne', deux = G.filter(g => gagne(A, g) && gagne(B, g)), ecarts = deux.map(g => A.get(g).tic - B.get(g).tic), coupe = m => G.map(g => m.get(g).coupure?.reduce((x, y) => x + y, 0)).filter(x => x !== undefined), ordres = {};
+  for (const g of G) for (const id of new Set(A.get(g).propositions.map(q => q.id))) { const o = ordres[id] ??= { parties: 0, suivies: 0, gagnees: 0, memesGrainesSans: 0, tic: [] }, q = A.get(g).propositions.filter(x => x.id === id); o.parties++; o.suivies += q.some(x => x.fait === 'fait') ? 1 : 0; o.gagnees += gagne(A, g) ? 1 : 0; o.memesGrainesSans += gagne(B, g) ? 1 : 0; o.tic.push(q[0].tic); }
+  for (const o of Object.values(ordres)) o.tic = mediane(o.tic);
+  return { graines: G.length, gagnees: { suit: G.filter(g => gagne(A, g)).length, sans: G.filter(g => gagne(B, g)).length }, seulement: { suit: G.filter(g => gagne(A, g) && !gagne(B, g)), sans: G.filter(g => !gagne(A, g) && gagne(B, g)) },
+    tic: { suit: mediane(deux.map(g => A.get(g).tic)), sans: mediane(deux.map(g => B.get(g).tic)), ecart: mediane(ecarts), plusTot: ecarts.filter(e => e < 0).length, plusTard: ecarts.filter(e => e > 0).length },
+    revenu: { suit: mediane(G.map(g => A.get(g).revenu)), sans: mediane(G.map(g => B.get(g).revenu)) }, coupure: { suit: mediane(coupe(A)), sans: mediane(coupe(B)) }, ordres };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv.includes('--comparer')) {
+  console.log(JSON.stringify(comparer(process.argv.slice(process.argv.indexOf('--comparer') + 1).flatMap(f => readFileSync(f, 'utf8').trim().split('\n').map(x => JSON.parse(x))))));
+} else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
+  const [a, b = a] = lire('graines', '1-20').split('-').map(Number), l = [];
+  for (let g = a; g <= b; g++) { l.push(partieSuivie(lire('lieu', 'detour'), g, { suit: !process.argv.includes('--sans') })); console.log(JSON.stringify(l.at(-1))); }
+  console.log(JSON.stringify(resumer(l)));
+}

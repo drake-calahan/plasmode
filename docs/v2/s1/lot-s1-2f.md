@@ -20,7 +20,7 @@ que les deux branches disaient chacune de leur côté et qui se contredit une fo
 | 186-2, « elle mordra d'ici 15 s » | 9 sur 10, sur 40 au moins | **91 sur 99** (92 %) | tenu |
 | 186-3, un glisser sur la peau d'Azur | 98 sur 100, trois tailles, 200 points par scène | 197 à 200 sur 200 par scène, **1 790 sur 1 800** ; 10 Appels | tenu à 98 sur 100 ; « jamais un Appel », lu à la lettre, **non** (§ 7, 2) |
 | 186-4, aucun « s'use » d'une épingle | 0 | 0 | tenu |
-| 186-5, la CI de la tête finale | la dette nommée seule | eddf8ee8 : la dette nommée, et deux essais refondus depuis | tête finale : à lire |
+| 186-5, la CI de la tête finale | la dette nommée seule | 94cc9e0b, tête finale de cette tâche : la dette nommée seule, six échecs sur 3 820 | tenu (lu à S1-2d) |
 
 ## 1. Les commits
 
@@ -100,7 +100,9 @@ ordres. `viser-163.mjs`, `VISER=points POINTS=200`, aux trois tailles ; relevé 
 **186-4.** `tests/mots-186.test.mjs` lit plus de 500 phrases que le jeu écrit et tous les textes de `src/interface` : aucune ne dit « s'use » ni « s'est épuisé » d'un Appel, d'une Route ou d'une Morsure.
 
 **186-5.** La CI de 006afbaa avait 41 échecs. Celle de eddf8ee8 en avait huit sur 3 808 : la dette nommée, au complet (coupe de tronc contournée, vraie boucle, exploration clairsemée, deux famines du tiers lointain, trésor à
-deux nutriments), et deux essais à refondre, `affichage-s2c2` et `textes-j2`, refondus depuis (a084a517, 59af5389). La tête finale reste à lire. La CI de eddf8ee8 a duré 55 min 49 s, sur une limite de 60 : la machine y était
+deux nutriments), et deux essais à refondre, `affichage-s2c2` et `textes-j2`, refondus depuis (a084a517, 59af5389). **La tête finale, 94cc9e0b, n'a
+que la dette : six échecs sur 3 820** (lue à S1-2d). Après elle, 4ba48a18, réunie avec S1-2g et S1-2h, avait la dette et deux fumées cassées par S1-2g (`mutations-s2e`, `arret-183`), réparées par a7c9d374 ; 88e83fba, la dette et « J2-43 b », cassé par S1-2d et réparé par e590fe62 ;
+4eb4b001, la dette seule, six échecs sur 3 860. La CI de eddf8ee8 a duré 55 min 49 s, sur une limite de 60 : la machine y était
 36 % plus lente qu'à 006afbaa, essai par essai ; les essais neufs y ajoutent deux minutes de calcul, soit une demi-minute à peu près.
 
 **Mutations.** `tools/sondes/mutations-s2f.mjs` : 45 sur 45 prises (`releves/s2f-mutations.jsonl`). Deux survivaient d'abord, B6 et R4 ; un essai de plus les prend chacune (73e3b079). Aucune ne touche `arret.js`,

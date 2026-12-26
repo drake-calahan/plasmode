@@ -62,10 +62,12 @@ test('I3 : le marqueur de menace — Scalpel pendant une annonce, Vigilance en p
   const scalpel = marqueurMenace(vue({ annonces: [[GENRES_ANNONCE.prelevement, 600, 1000, 1100, 0, 70, 60, 3, 0, 0, 0, 0]] }));
   assert.deepEqual([scalpel.genre, scalpel.texte], ['scalpel', 'Scalpel · 0:40']);
   // (refondu au lot S1-1d, SPEC S1 § 3.4 : une phrase. Forme d'avant : « 'Vigilance 6/6' »)
-  assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6] })).texte, 'Le laborantin t\'observe : 6 (au-delà de 6, il agit).');
+  // (refondu à la tâche S1-2d, décision 189 : les points d'aujourd'hui, champ 26, et non ceux du départ ; il agit à 6. Forme d'avant : « 'Le laborantin
+  // t'observe : 6 (au-delà de 6, il agit).' »)
+  assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6] })).texte, 'Le laborantin t\'observe : 8 (dès 6, il agit).');
   assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6], annonces: [[GENRES_ANNONCE.lampe, 600, 1900, 2400, 0, 70, 60, 0, 0, 0, 0, 0]] })).texte, 'Lampe · 2:10');
   assert.equal(marqueurMenace(vue({ observateur: [8, 2, 6, 2400, 300, 12, 40, 6], annonces: [[GENRES_ANNONCE.lampe, 0, 400, 1100, 0, 70, 60, 0, 0, 0, 0, 1]] })).texte, 'Lampe · 0:50');
-  garder(scalpel.texte, 'Le laborantin t\'observe : 6 (au-delà de 6, il agit).', 'Lampe · 2:10');
+  garder(scalpel.texte, 'Le laborantin t\'observe : 8 (dès 6, il agit).', 'Lampe · 2:10');
   // sa place : étage 2 à gauche, 90 × 40 ; « Cœur repu » et Délié à sa droite, 90 × 40
   for (const [L, H] of [[823, 707], [369, 905]]) {
     const p = disposition(L, H, { j2: true }).places;
