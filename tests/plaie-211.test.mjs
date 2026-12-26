@@ -34,7 +34,7 @@ test('211-5 : aucune pointe ne vise la plaie, mais elle ferme toutes les cellule
   assert.equal(dit(), `${PLAIE} 0:40`);
   // la plaie ferme une cellule, Azur ou un mur les autres : quand elle se ferme, le bras passe
   assert.equal(dit({ ferme: [[67, 52]], etrangers: [[67, 51, AZUR], [67, 53, AZUR]] }), `${PLAIE} 0:40`);
-  assert.equal(dit({ ferme: [[67, 51]], murs: [[67, 52], [67, 53]] }), `${PLAIE} 0:40`);
+  assert.equal(dit({ ferme: [[67, 51], [67, 52]], murs: [[67, 53]] }), `${PLAIE} 0:40`);
 });
 
 test('211-5 : une seule cellule libre et ouverte devant lui, et ce n\'est pas la plaie qui l\'arrête ; ni une plaie derrière lui, ni un cercle seul', () => {
@@ -46,7 +46,7 @@ test('211-5 : une seule cellule libre et ouverte devant lui, et ce n\'est pas la
 
 test('211-5 : le temps est celui de la première cellule qui s\'ouvre ; de deux plaies sur la même cellule, la dernière à se fermer', () => {
   const deux = [[67, 46, 5, 500], [67, 58, 5, 640]];   // l'une ferme la cellule du haut, l'autre celle du bas
-  assert.equal(dit({ ferme: [[67, 51], [67, 53]], murs: [[67, 52]], plaies: deux }), `${PLAIE} 0:20`);
+  assert.equal(dit({ plaies: deux }), `${PLAIE} 0:20`);
   assert.equal(dit({ ferme: [[67, 52]], murs: [[67, 51], [67, 53]], plaies: [[67, 52, 3, 500], [67, 52, 3, 640]] }), `${PLAIE} 0:34`);
 });
 

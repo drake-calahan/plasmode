@@ -13,7 +13,7 @@ import { refuser } from './commandes.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { rompreSiPacte } from './troc.js';
 import { causeMort } from './rupture.js';
-import { CAUSES_RUPTURE, PL_TRAIT, PL_BOUT, PL_BRAS, PL_PLAIE } from './trame-format.js';
+import { CAUSES_RUPTURE, PL_TRAIT, PL_BOUT, PL_BRAS, PL_PLAIE, PL_SOL_EN_PLAIE } from './trame-format.js';
 import { installerCoups, avantCoupe, apresCoupe } from './coups.js';
 
 /**
@@ -259,6 +259,16 @@ export function plaiesVisees(monde, org, sortie) {
     const i = liste[a], d = bdir[i], vise = (front[i] === 1 ? 1 : 0) & (d < 8 ? 1 : 0);
     sortie[i] |= PL_PLAIE * (vise & enPlaie(cicatrice[i + voisin[d & 7]], tic));
   }
+}
+
+/**
+ * (Décision 211-5) Ajoute PL_SOL_EN_PLAIE dans `sortie` (champ 53) à chaque cellule où une plaie refuse une naissance, qu'une pointe la vise ou non : un bras qui ne pousse plus n'a pas de
+ * pointe. Rien à lire tant qu'aucune plaie n'est ouverte (etatJ2.cicatrices garde les seize dernières). N'écrit pas l'état.
+ */
+export function solEnPlaie(monde, sortie) {
+  const lignes = monde.etatJ2 ? monde.etatJ2.cicatrices : null, { cicatrice, tic, N } = monde; if (!lignes) return;
+  let vive = false; for (let a = 0; a < lignes.length; a++) vive = vive || lignes[a].fin > tic;
+  if (vive) for (let i = 0; i < N; i++) sortie[i] |= PL_SOL_EN_PLAIE * enPlaie(cicatrice[i], tic);
 }
 
 /**
