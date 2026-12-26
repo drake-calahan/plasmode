@@ -1333,7 +1333,8 @@ export function etiquettesScene(s, liste, trajet = false) {
   // (lot U1c, U1-10) l'étiquette d'Azur (audit § 3.6 : Azur avant les puces)
   if (s.azur && !s.azur.etiquette.cachee) liste[n++] = s.azur.etiquette;
   // (S1-2c1) la bulle de visée et la cause d'un jalon refusé
-  if (s.ordres) { if (s.ordres.bulle !== null) liste[n++] = s.ordres.bulle; for (const j of s.ordres.jalons) if (j.texte !== null) liste[n++] = j.bulle; }
+  // (décision 211 a) au survol, elle ne pousse aucun mot : un mot poussé sous la souris changerait ce que fait le clic, donc la bulle, donc le mot, à chaque image
+  if (s.ordres && !s.ordres.survol) { if (s.ordres.bulle !== null) liste[n++] = s.ordres.bulle; for (const j of s.ordres.jalons) if (j.texte !== null) liste[n++] = j.bulle; }
   // (S1-1d) les étiquettes du ressenti posées pour cette scène (dessiner) : la croix et sa cause, la faim, le combat
   if (s.ressenti) for (let k = 0; k < s.ressenti.etiquettes.length; k++) liste[n++] = s.ressenti.etiquettes[k];
   // (décision 172 c, vu aux captures) le mot « vide » des flocons ; et hors de u1, là où la page écrit le ressenti (le portrait de l'acte I), ses mots comptent
@@ -1481,7 +1482,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     optionsRess.nTrajet = n;
     for (const p of s.epingles) boite(p.x, p.y - SOMMET_EPINGLE / 2, 2 * RAYON_TETE + 4, SOMMET_EPINGLE + 4);
     for (const p of s.attendus) boite(p.x, p.y - SOMMET_EPINGLE / 2, 2 * RAYON_TETE + 4, SOMMET_EPINGLE + 4);
-    for (const j of s.ordres.jalons) if (j.genre !== 'passe') boite(j.x, j.y - SOMMET_JALON * s.ordres.echelle / 2, 2 * RAYON_JALON * s.ordres.echelle + 4, SOMMET_JALON * s.ordres.echelle + 4);
+    for (const j of s.ordres.jalons) if (j.genre !== 'passe' && !(s.ordres.survol && (j.genre === 'pose' || j.genre === 'vise'))) boite(j.x, j.y - SOMMET_JALON * s.ordres.echelle / 2, 2 * RAYON_JALON * s.ordres.echelle + 4, SOMMET_JALON * s.ordres.echelle + 4);
     for (const f of s.flocons) boite(f.x, f.y, 2 * f.r, 2 * f.r);
     tronquer(liste, n);
   }

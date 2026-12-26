@@ -149,7 +149,7 @@ test('211-3 : le mot de l\'aperçu — une petite toile à lui, à sa place au-d
   assert.equal(mot.style.display, ''); assert.ok(mot.width >= o.bulle.l && mot.width < 400 && mot.height < 60, `${mot.width} × ${mot.height}`); assert.equal(dits(), 1); const p = b.ecran(NU), place = mot.style.transform; assert.ok(Math.abs(o.bulle.x - p.x) < 2 && o.bulle.y < p.y - 30);
   b.survol([44, 24]); q.image(); assert.notEqual(mot.style.transform, place); assert.equal(dits(), 1);
   // l'étiquette de l'objectif à sa place : il passe de l'autre côté du point visé
-  b.survol(NU); const E = { x: o.bulle.x, y: Math.round(p.y - 52), l: 120, h: 22, cachee: false }, d = q.image(true, { objectif: { etiquette: E }, menaces: [] }); assert.ok(d.bulle.y > p.y, `${d.bulle.y} sous ${p.y}`);
+  b.survol(NU); const E = { x: o.bulle.x, y: Math.round(p.y - 52), l: 120, h: 22, cachee: false }, d = q.image(true, { objectif: { etiquette: E }, menaces: [], epingles: [], attendus: [], coeurs: [] }); assert.ok(d.bulle.y > p.y, `${d.bulle.y} sous ${p.y}`);
   b.trame({ jetons: { libres: 1 } }); b.attendre(20); q.image(); assert.equal(mot.style.display, 'none', 'un Appel libre : le trait, sans mot'); b.trame({ jetons: { libres: 0 } }); b.attendre(20); q.image(); assert.equal(mot.style.display, ''); b.p('annule', p, -1); b.attendre(20); q.image(); assert.equal(mot.style.display, 'none');
 });
 
@@ -171,9 +171,9 @@ test('211-3, vu aux images à 390 px : « Remplacer quelle épingle ? » couvrai
   const coupe = (B, g, d, haut, bas) => B.x - B.l / 2 < d && B.x + B.l / 2 > g && B.y - B.h / 2 < bas && B.y + B.h / 2 > haut;
   for (const nom of ['epingles', 'attendus']) { const B = en({ [nom]: [{ x, y: y + 13 }] }); assert.ok(!coupe(B, x - 7, x + 7, y - 7, y + 13), `${nom} : ${B.x}, ${B.y}`); assert.ok(B.x - B.l / 2 <= p.x && B.x + B.l / 2 >= p.x, 'le point reste à son droit'); }
   const c = en({ coeurs: [{ x, y, r: 9 }] }); assert.ok(!coupe(c, x - 9, x + 9, y - 9, y + 9), `cœur : ${c.x}, ${c.y}`);
-  // rien autour : elle ne bouge pas ; un panneau de l'autre côté et de quoi la gêner ici : elle reste, lisible, sur l'épingle
+  // rien autour : il ne bouge pas ; un panneau en prend deux px de l'autre côté, cinq épingles davantage ici : il reste ici, lisible
   const loin = en({ epingles: [{ x: x + 200, y }] }); assert.deepEqual([loin.x, loin.y], [x, y]);
-  const E = { x: 0, y: cote - 40, l: 4000, h: 80 }, reste = en({ epingles: [{ x, y: y + 13 }, { x: x - l / 2, y: y + 13 }, { x: x + l / 2, y: y + 13 }, { x: x - l, y: y + 13 }, { x: x + l, y: y + 13 }] }, [E]); assert.ok(reste.y + h / 2 <= E.y, `${reste.y} sous le panneau ${E.y}`);
+  const E = { x: 0, y: cote + h / 2 - 2, l: 4000, h: 80 }, reste = en({ epingles: [{ x, y: y + 13 }, { x: x - l / 2, y: y + 13 }, { x: x + l / 2, y: y + 13 }, { x: x - l, y: y + 13 }, { x: x + l, y: y + 13 }] }, [E]); assert.deepEqual([reste.x, reste.y], [x, y]);
 });
 
 test('211 (a) : au survol, aucun mot de la carte ne bouge — un mot poussé sous la souris changerait ce que fait le clic, donc l\'aperçu, donc le mot, à chaque image', () => {

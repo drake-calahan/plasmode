@@ -51,6 +51,8 @@ export function traitDePassage(S, nombre) {
   const m = detour(S, 0, n / 2, S[0], S[1]);
   return m === null ? [S[0], S[1], S[n - 2], S[n - 1]] : [S[0], S[1], ...m, S[n - 2], S[n - 1]];
 }
+/** (Décision 211 a) L'aperçu du clic d'un Appel, à la souris, dans la visée `v` du contrôle, ou null. Il a ses toiles à lui (survol.js) : la carte et les panneaux ne le lisent pas. */
+export const apercuDuClic = v => (v !== null && v !== undefined && v.survol === true && v.nom === 'appel' ? v : null);
 
 /**
  * La règle refuse un Appel à 60 cases ou plus, comptées avec le grain du sol (src/logique/intention.js, aPortee), que la trame ne porte pas. En cases nominales, sur 14 400 points : aucun
