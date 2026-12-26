@@ -1,9 +1,9 @@
-// PLASMODE v2 — décision 207-2 (cahier du J3, § 0.89 ; docs/v2/s1/lot-t2b-2.md) : « Son cœur a encore à manger pour 6 min », « attendre ne suffira pas », « Trop tard pour l'affamer » :
+// PLASMODE v2 — décision 207-2 (cahier du J3, § 0.89 ; docs/v2/s1/lot-t2b-2.md) : « Son cœur a encore à manger pour 6 min », « attendre ne suffira pas » :
 // ce que l'écran en dit est-il vrai ? Des joueurs qui n'ont qu'un plan (plans-contact.mjs) jouent Premier contact ; la sonde lit la phrase du panneau, seconde après seconde, et ce qui arrive.
-// Une ligne JSON par partie : `s`, toutes les PAS secondes où la phrase se dit, [secondes, son état (0, 1 ou 2), la durée dite en secondes] ; `vide`, les secondes où son cœur n'a plus rien
+// Une ligne JSON par partie : `s`, toutes les PAS secondes où la phrase se dit, [secondes, son état (0 ou 1 ; 2 dans les relevés d'avant : « Trop tard pour l'affamer », ôté), la durée dite en secondes] ; `vide`, les secondes où son cœur n'a plus rien
 // sous lui ; `sauts`, celles où ce qu'il a saute (un flocon de plus ou de moins, un bras tranché, on le presse : plus de 5 S d'un tic à l'autre) ; l'issue et sa seconde.
 //   node tools/sondes/duree-207.mjs [--plans vivres,attendre] [--graines 1701-1710]
-//   node tools/sondes/duree-207.mjs --resumer f.jsonl [g.jsonl …]     les deux bornes, tous plans et plan par plan
+//   node tools/sondes/duree-207.mjs --resumer f.jsonl [g.jsonl …]     les deux bornes : tous, ceux qui agissent, ceux qui attendent, puis plan par plan
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
@@ -16,7 +16,7 @@ const PAS = 5, FIN = 600;
 /** La phrase telle qu'elle s'écrit : [état, secondes], ou null quand elle dit autre chose (le siège, la pression, un flocon de plus). */
 export function lirePhrase(t) {
   const d = /pour (\d+)\u00a0(s|min)|plus que (\d+)\u00a0(s|min) à manger/.exec(t); if (d === null) return null;
-  return [t.startsWith('Trop tard') ? 2 : t.endsWith('attendre ne suffira pas.') ? 1 : 0, Number(d[1] ?? d[3]) * ((d[2] ?? d[4]) === 'min' ? 60 : 1)];
+  return [t.endsWith('attendre ne suffira pas.') ? 1 : 0, Number(d[1] ?? d[3]) * ((d[2] ?? d[4]) === 'min' ? 60 : 1)];
 }
 export function relever(plan, graine, { duree = null } = {}) {
   const s = [], vide = [], sauts = [], S = suivreEcran('contact', { suit: PLANS[plan].suit === true }), V = creerSuiviVivres(), p = { condition: '', progres: 0, alerte: false };
@@ -52,11 +52,16 @@ export function resumer(parties) {
   const pct = x => (x === null ? null : Math.round(1000 * x) / 10);
   return { parties: r.parties, tard: r.tard, instants: r.instants, restait: mediane(r.restait), attendre: r.attendre, erreur: pct(mediane(r.erreurs)), instantsDuree: r.erreurs.length, erreurParPartie: pct(mediane(r.parPartie)), partiesDuree: r.parPartie.length, changements: mediane(r.changements) };
 }
+/** Qui agit et qui attend se jugent à part (la règle de 207-2) : ceux qui attendent ne démentent presque jamais une phrase qui décourage, et cachaient les autres. */
+export function groupes(l) {
+  const attend = p => p.plan.startsWith('attendre'), plans = [...new Set(l.map(p => p.plan))];
+  return [['tous', l], ['agissent', l.filter(p => !attend(p))], ['attendent', l.filter(attend)], ...plans.map(plan => [plan, l.filter(p => p.plan === plan)])];
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; }, k = process.argv.indexOf('--resumer');
   if (k >= 0) {
     const l = process.argv.slice(k + 1).flatMap(f => readFileSync(f, 'utf8').trim().split('\n').map(x => JSON.parse(x))).filter(x => x.plan);
-    console.log(JSON.stringify({ plan: 'tous', ...resumer(l) })); for (const plan of new Set(l.map(x => x.plan))) console.log(JSON.stringify({ plan, ...resumer(l.filter(x => x.plan === plan)) }));
+    for (const [plan, q] of groupes(l)) if (q.length > 0) console.log(JSON.stringify({ plan, ...resumer(q) }));
   } else {
     const [a, b = a] = lire('graines', '1701-1702').split('-').map(Number);
     for (const plan of lire('plans', 'vivres').split(',')) for (let g = a; g <= b; g++) console.log(JSON.stringify(relever(plan, g)));

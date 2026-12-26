@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-2, la durée du cœur d'Azur (décision 207-2 du cahier du J3, § 0.89 ; docs/v2/s1/lot-t2b-2.md), sur le modèle de mutations-t2b6.mjs.
-// E : l'estimation (le débit mesuré, le reliquat) ; S : les trois états ; P : les phrases, au panneau et au portrait. Relevé : docs/v2/s1/releves/t2b2-mutations.jsonl.
+// E : l'estimation (le débit mesuré, le reliquat) ; S : les deux états et l'arrondi ; P : les phrases, au panneau et au portrait. Relevé : docs/v2/s1/releves/t2b2-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b2.mjs <copie> [--json] [--seules=E1,S1…]
 //         node tools/sondes/mutations-t2b2.mjs <dépôt> --verifier [--json]
@@ -29,18 +29,19 @@ const MUTATIONS = [
   ['E11', 'un flocon de plus ne se voit qu\'au relevé d\'après', VA, ' || reste - m.vu > MONTE || reste - m.vu < -CHUTE) m.n', ') m.n', duree],
   ['E12', 'avant la mesure, le même débit pour tous', VA, '1.3 + reste / 600', '1.5', duree],
   // S : les états
-  ['S1', '« trop tard » dès que la durée passe le temps restant', VA, 'TROP_TARD = 2.25;', 'TROP_TARD = 1;', duree],
-  ['S2', 'jamais « trop tard »', VA, 'duree <= TROP_TARD * restant ? 1 : 2', 'duree <= TROP_TARD * restant ? 1 : 1', duree],
+  ['S1', 'jamais « attendre ne suffira pas »', VA, 'duree <= restant ? 0 : 1', 'duree <= restant ? 0 : 0', duree],
+  ['S2', '« 110 s », plus précis que l\'écran ne sait', VA, 'duree >= 55 ? 30 * Math.round(duree / 30) : ', '', duree],
   ['S3', 'un lieu sans fin datée se dit trop tard', VA, 'restant < 0 || duree <= restant', 'duree <= restant', duree],
   ['S4', 'le temps restant lu en tics', VA, 'vue.objectif[OB_FIN] - vue.tic) / 10', 'vue.objectif[OB_FIN] - vue.tic)', duree],
   ['S5', 'la seconde au lieu de la dizaine', VA, '10 * Math.round(duree / 10)', 'Math.round(duree)', duree],
   ['S6', '« 0 s à manger » à un cœur qui mange encore', VA, 'Math.max(10, 10 *', 'Math.max(0, 10 *', duree],
   ['S7', 'la minute dite va et vient', VA, 'RETENUE = 0.8;', 'RETENUE = 0;', duree],
+  ['S8', 'une minute dite ne redescend qu\'à 36 s', VA, 'dite < 60 || (dite === 60 && duree < 60) ?', 'dite < 60 ?', duree],
+  ['S9', 'deux minutes dites ne redescendent qu\'à 72 s', VA, 'dite < 120 || (dite === 120 && duree < 120) ?', 'dite < 120 ?', duree],
   // P : les phrases
   ['P1', 'la durée sans sa condition', A1, "}, si elle ne prend rien d'autre.`", '}.`', duree],
-  ['P2', '« trop tard » ne nomme pas l\'autre voie', A1, "Trop tard pour l'affamer : presse son cœur, ${pas} s de suite.", "Trop tard pour l'affamer.", duree],
+  ['P2', '« attendre ne suffira pas » ne nomme pas l\'autre voie', A1, 'Prive-la de flocons ou presse son cœur, ${pas}', 'Prive-la de flocons, ${pas}', duree],
   ['P3', '« attendre ne suffira pas » oublié', A1, ' : attendre ne suffira pas.`', '.`', duree],
-  ['P4', 'le portrait dit la durée quand il est trop tard', A1, "etat === 2 ? 'Trop tard : presse le cœur d\\'Azur' : ", '', duree],
   ['P5', 'le portrait ne prévient pas', A1, "etat === 1 ? `Azur a ${dureeEnMots(sec)} de sucre : n'attends pas`", "etat === 9 ? `Azur a ${dureeEnMots(sec)} de sucre : n'attends pas`", duree],
   ['P6', 'le flocon de plus dit des S', A1, '`Un flocon de plus : ${dureeEnMots(sec)} à manger`', '`Un flocon de plus : encore ${sec}\\u00a0S`', duree],
   ['P7', 'une trame sans suivi ne dit plus la durée', HU, 'mange ? arrondirDuree(duree) : -1', '-1', duree],

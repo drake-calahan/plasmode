@@ -8,7 +8,7 @@ import * as D from '../tools/sondes/duree-207.mjs';
 import { aManger } from '../src/interface/textes/acte1.js';
 
 const { lirePhrase, relever, resumer, groupes = () => assert.fail('duree-207.mjs, groupes : pas encore') } = D;
-const COMPTES = { E: 12, S: 7, P: 10 };
+const COMPTES = { E: 12, S: 9, P: 9 };
 test('fumée : tools/sondes/mutations-t2b2.mjs porte l\'estimation (E), les états (S) et les phrases (P) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-t2b2.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);

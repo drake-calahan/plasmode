@@ -21,18 +21,18 @@ export const debitSuppose = reste => 1.3 + reste / 600;
 export const RELIQUAT = 20;
 /** Un relevé toutes les PAS_RELEVE tics, FENETRE pas au plus, deux au moins ; d'un relevé à l'autre, une hausse de plus de MONTE S ou une chute de plus de CHUTE S est un saut, pas un repas. */
 const PAS_RELEVE = 50, FENETRE = 4, MONTE = 5, CHUTE = 20, DEBIT_MIN = 0.2;
-/** « Trop tard pour l'affamer » : la durée passe TROP_TARD fois le temps restant. Dès une fois, c'est faux une fois sur trois : on lui prend un flocon, on tranche ; à 2,25, 13 fois sur 286. */
-export const TROP_TARD = 2.25;
 export const dureeVivres = (reste, debit = 0) => RELIQUAT + reste / (debit > 0 ? debit : debitSuppose(reste));
-/** 0 : attendre peut suffire ; 1 : elle passe le temps restant (en secondes ; −1 : pas de fin datée) ; 2 : trop tard. */
-export const etatVivres = (duree, restant) => (restant < 0 || duree <= restant ? 0 : duree <= TROP_TARD * restant ? 1 : 2);
-/** Telle qu'elle se dit : à dix secondes près sous deux minutes, à la minute au-delà. `dite`, celle que l'écran dit déjà : elle reste tant que l'estimation en est à moins de RETENUE de son cran
- * (vu sur la vraie page : 8 min, 9 min, 8 min, 9 min, toutes les deux secondes). */
+/** 0 : attendre peut suffire ; 1 : elle passe le temps restant (en secondes ; −1 : pas de fin datée). Forme d'avant, un troisième état, « trop tard pour l'affamer », au-delà de 2,25 fois le temps
+ * restant : chez un joueur qui tranche ou prend un flocon, démenti une fois sur dix (8 sur 79, graines 1701 à 1760). */
+export const etatVivres = (duree, restant) => (restant < 0 || duree <= restant ? 0 : 1);
+/** Telle qu'elle se dit : 10 à 50 s de dix en dix, puis 60 s, 90 s, et à la minute : elle se trompe de 15 à 20 % au médian, « 110 s » en promettait plus. `dite`, celle que l'écran dit déjà : elle
+ * reste tant que l'estimation en est à moins de RETENUE du cran voisin (vu sur la vraie page : 8 min, 9 min, 8 min, 9 min, toutes les deux secondes). */
 export const RETENUE = 0.8;
 export function arrondirDuree(duree, dite = -1) {
-  const longue = duree >= 115;
-  if (dite > 0 && longue === dite >= 120 && Math.abs(duree - dite) < RETENUE * (longue ? 60 : 10)) return dite;
-  return (longue ? 60 * Math.max(2, Math.round(duree / 60)) : Math.max(10, 10 * Math.round(duree / 10))) | 0;
+  // (le cran d'à côté, du côté où l'estimation s'en va)
+  const cran = dite < 60 || (dite === 60 && duree < 60) ? 10 : dite < 120 || (dite === 120 && duree < 120) ? 30 : 60;
+  if (dite > 0 && Math.abs(duree - dite) < RETENUE * cran) return dite;
+  return (duree >= 105 ? 60 * Math.max(2, Math.round(duree / 60)) : duree >= 55 ? 30 * Math.round(duree / 30) : Math.max(10, 10 * Math.round(duree / 10))) | 0;
 }
 /** Les secondes qui restent au lieu, −1 sans fin datée. */
 export const tempsRestantDe = vue => (vue.objectif[OB_FIN] >= 0 ? Math.max(0, vue.objectif[OB_FIN] - vue.tic) / 10 : -1);
