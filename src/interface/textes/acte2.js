@@ -85,10 +85,10 @@ function trajetDit({ pas, duree = 0, cout, tresor }) {
   const su = duree > 0 && duree < MARCHE_LONGUE, prix = cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : su ? 'gratuit' : 'gratuit tant qu\'il a faim';
   return `${entier(pas)} pas · ${prix} · ${su ? dureeDite(Math.max(1, Math.round(duree / 10))) : duree > 0 ? `plus de ${MARCHE_LONGUE / 600} min` : 'durée en calcul'}`;
 }
-/** Une durée en mots : à la seconde sous une minute, à dix secondes près au-delà (« 54 s », « environ 2 min 40 », « environ 3 min »). */
+/** Une durée en mots : à la seconde sous une minute, à dix secondes près au-delà (« 54 s », « environ 2 min 40 », « environ 3 min »), d'un seul tenant sur la ligne. */
 export function dureeDite(s) {
   if (s < 60) return `${s} s`;
-  const d = Math.round(s / 10) * 10, m = Math.floor(d / 60), r = d % 60; return `environ ${m} min${r > 0 ? ` ${r}` : ''}`;
+  const d = Math.round(s / 10) * 10, m = Math.floor(d / 60), r = d % 60; return `environ\u00a0${m}\u00a0min${r > 0 ? `\u00a0${r}` : ''}`;
 }
 
 /**
