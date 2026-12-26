@@ -77,6 +77,8 @@ const MUTATIONS = [
   ['P5', 'un passage qui ne tient plus qu\'à lui se garde', PS, '(tous | (tDelie[c] < 0)) & (rendue[c] === 0)) << 1', '(tous | (tDelie[c] < 0))) << 1', reunion],
   ['P6', 'un Appel qui prend peu « ralentit » les autres', OF, '&& vue.ordres[l / EP_LARGEUR * OR_LARGEUR + OR_SERVIE] < BRAS_AVANCE) return 0;', '&& false) return 0;', restes],
   ['P7', 'posé à l\'instant, aucun pouls ne l\'a servi, il ne prévient plus', OF, 'vue.tic - vue.epingles[l + EP_T0] >= POULS && ', '', restes],
+  ['P8', 'la Poussée refusée devant Azur dit encore que le passage est fermé', TE, 'mot: souche => `son chemin bute sur ${', 'mot: souche => `le passage est barré par ${', reunion],
+  ['P9', 'Azur n\'y a plus son nom', TE, '${mot ? mot(quoi?.souche ?? 0) :', '${mot ? mot(0) :', reunion],
   // A : l'aperçu
   ['A1', 'l\'aperçu passe à travers une autre qu\'on voit', AP, 'let autre = JOUEUR;', 'let autre = PROPRIO_MUR - 1;', vu],
   ['A2', 'tout fermé, il ne montre rien', AP, 'if (s < 0) { autre = PROPRIO_MUR - 1; s = chercherDepart(vue, t, boite, c, autre, 0); }', '', vu],
