@@ -131,6 +131,7 @@ const MUTATIONS = [
   ['A6', 'sa Morsure annoncée n\'a pas de signe', SI, 'l.genre === G.morsure && l.cible === JOUEUR ? 1 : -1', '-1', azur],
   ['A7', 'sa Morsure pour une autre a un signe', SI, 'l.genre === G.morsure && l.cible === JOUEUR ? 1', 'l.genre === G.morsure ? 1', azur],
   ['A8', 'un reste use encore, même mort de faim', SI, 'resteUse(vue, i)) : null', 'true) : null', azur],
+  ['A12', 'd\'un reste à un autre, le même signe saute', SI, 'reste.n = (reste.n + 1) % 900;', ';', azur],
   ['A9', 'ce qui est à elle passe avant tes bras', SI, 'azurAnnonce(0); combats(); bras(true); bras(false); azurAnnonce(1); coeurs(); azur();', 'azurAnnonce(0); combats(); azur(); azurAnnonce(1); bras(true); bras(false); coeurs();', azur],
   ['A10', 'toucher son cœur n\'ouvre rien', ET, 'coeurAzur: \'rivale\'', 'coeurAzur: null', azur],
   ['A11', 'la carte écrit encore son nom', SI, '\'vide\', \'azur\', \'reste\',', '\'vide\', \'reste\',', azur],

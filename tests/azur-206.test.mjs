@@ -56,6 +56,10 @@ test('206 b : un reste d\'Azur porte un cœur brisé, gris, en losange ; « il u
   const PRES = AZUR.filter(([x]) => x === 67).map(([x, y]) => [x, y]), use = pageDe(vue({ gris: PRES, contacts: [[66, 52, 1]] })), r = use.modele.restes[0], [m] = signe(use, 'reste');
   assert.ok(r); assert.equal(net(use.signes.phraseSous(m.x, m.y)), 'Reste d\'Azur : coupé de son cœur, il use encore ce qui le touche.');
 });
+test('206 f : d\'un reste à un autre, c\'est un autre signe, qui se pose et ne saute pas ; le même corps, quand sa cellule nommée tombe, garde le sien', () => {
+  const signes = creerSignes(), la = (restes, t) => { const q = pageDe(vue({ gris: RESTE }), { signes, modele: m => { m.restes.length = 0; m.restes.push(...restes); } }); return signe(q, 'reste')[0]; };
+  const a = la([{ x: 70, y: 60 }]).cle, b = la([{ x: 71, y: 60 }]).cle, c = la([{ x: 84, y: 60 }]).cle; assert.equal(b, a); assert.notEqual(c, a); assert.ok([a, c].every(k => k > 4000 && k < 5000));
+});
 test('204 c : plus un de ces mots sur les deux toiles, aux trois tailles ; un raid et un Troc gardent le leur', () => {
   for (const g of ['azur', 'reste', 'appel', 'morsure', 'poussee']) assert.ok(MUETS.has(g), g);
   const page = v => doigt(v, { page: { signes: creerSignes() } }).ecrits.map(o => net(o.texte)), L = [[2, G.appelGisement, 60, 40, 0, -1], [2, G.morsure, 66, 52, 1, 340], [2, G.poussee, 58, 44, 1, 350]];

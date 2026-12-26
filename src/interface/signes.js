@@ -269,13 +269,15 @@ export function creerSignes() {
     o.azur = o.cede = true; o.couleur = couleur; o.r = 8.5 * e; o.demi = o.large = demiPastille(o.r, true, -1, e); o.l = o.h = 2 * o.demi; o.vide = ecart;
     const g = ecart + 3 + o.demi; souhaiter(0, -g); souhaiter(g, 0); souhaiter(-g, 0); souhaiter(0, g); o.pres = g + 5 * e; placer(o); retenir(o);
   }
+  // (206 f) d'un reste à un autre, c'est un autre signe : il se pose, il ne saute pas ; le même, quand sa cellule nommée tombe et qu'une voisine prend le mot
+  const PRES_RESTE = 6, reste = { x: 0, y: 0, n: 0 }, cleReste = q => { if (Math.hypot(q.x - reste.x, q.y - reste.y) > PRES_RESTE) reste.n = (reste.n + 1) % 900; reste.x = q.x; reste.y = q.y; return 4001 + reste.n; };
   // son cœur, contre son anneau ; là où elle vient manger ; ce qui n'est plus relié à lui
   function azur() {
     const i = coeurAzur(vue), W = vue.W;
     if (i >= 0) { const o = demander('coeurAzur', 4000, 'coeur', i % W, (i - i % W) / W); if (o !== null) marquer(o, C.bleu, scene.azur ? 0.7 * scene.azur.r : 6 * e); }
     epinglesRivales(vue, annonces);
     for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; if (!vientMangerLa(vue, l, soucheDe(vue, l.org))) continue; const o = demander('mange', cleDe(l), 'mange', l.x, l.y); if (o !== null) marquer(o, C.bleu, 6 * e); }
-    for (let k = 0; k < modele.restes.length; k++) { const q = modele.restes[k], o = demander('reste', 4001 + k, 'brise', q.x, q.y); if (o !== null) marquer(o, C.gris, Math.max(9 * e, 1.6 * camera.echelle)); }
+    for (let k = 0; k < modele.restes.length; k++) { const q = modele.restes[k], o = demander('reste', cleReste(q), 'brise', q.x, q.y); if (o !== null) marquer(o, C.gris, Math.max(9 * e, 1.6 * camera.echelle)); }
   }
 
   // ---------------------------------------------------------------- tes bras : ce qui les arrête, à côté de la tête de leur épingle
