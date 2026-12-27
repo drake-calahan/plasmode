@@ -116,10 +116,11 @@ test('J3-110, décision 62 (d) : un lieu de l\'acte I changé depuis b63cc08 pas
 
 // Contre-épreuve de T2 (contre-t2.md, m3) : J3-110 croyait le compte `j238` du registre sans relire le relevé. Il le
 // recompte désormais sur les lignes des relevés de la relivraison : critère J2-38, le lieu, graines 1 à 10 une fois
-// chacune, gagnées au tic 6 290 au Détour (décision 87 c du J2), avant 6 000 à Premier contact et à La lampe (la règle de
+// chacune, gagnées du tic 5 600 au tic 6 290 au Détour (décision 226 a), avant 6 000 à Premier contact et à La lampe (la règle de
 // tools/arene-j2.mjs pour J2-38), gagnées à Éveil (seuil « gagnée » du registre) ; les autres lignes sont ignorées.
 // Mutations : croire le registre (les relevés à 9 sur 10 passent) ; accepter une graine en double ou absente ; accepter
-// 6 000 tout juste ; accepter au Détour un autre tic que 6 290.
+// 6 000 tout juste ; accepter au Détour un tic hors de 5 600 à 6 290
+// (refondu au lot T2b-12, décision 226 a ; forme d'avant : « un autre tic que 6 290 », et 6 280 refusé).
 test('J3-110, décision 62 (d) : le compte de J2-38 de la relivraison est recompté sur les lignes de ses relevés, non cru du registre', () => {
   const plan = lirePlan(JSON.stringify({ lot: 'k1', cases: ['eveil', 'detour', 'lampe'].map(lieu => ({ critere: 'J2-38', lieu, variante: 'scripte', graines: [1, 2] })) }));
   const ligne = (lieu, graine, tic) => ({ critere: 'J2-38', lieu, variante: 'scripte', graine, gagne: tic !== null, ticGagne: tic });
@@ -136,7 +137,8 @@ test('J3-110, décision 62 (d) : le compte de J2-38 de la relivraison est recomp
   const refus = (f, lieu) => { const r = verifierPlan(plan, deps({ ...bons, ...f })); assert.equal(r.ok, false); const x = r.refus.find(y => y.lieu === lieu); assert.ok(x, JSON.stringify(r.refus)); return x.raisons.join(' ; '); };
   assert.match(refus({ 'r-lampe.jsonl': dix('lampe', 4550, { 7: 6000 }) }, 'lampe'), /J2-38 recompté sur les relevés : 9 sur 10/);
   assert.match(refus({ 'r-lampe.jsonl': dix('lampe', 4550, { 7: null }) }, 'lampe'), /9 sur 10/);
-  assert.match(refus({ 'r-detour.jsonl': dix('detour', 6290, { 3: 6280 }) }, 'detour'), /9 sur 10/);
+  for (const tic of [5590, 6300]) assert.match(refus({ 'r-detour.jsonl': dix('detour', 6290, { 3: tic }) }, 'detour'), /9 sur 10/);
+  assert.equal(verifierPlan(plan, deps({ ...bons, 'r-detour.jsonl': dix('detour', 6290, { 3: 5600, 4: 6280 }) })).ok, true);
   assert.match(refus({ 'r-eveil.jsonl': dix('eveil', 1450, { 2: null }) }, 'eveil'), /9 sur 10/);
   assert.match(refus({ 'r-lampe.jsonl': dix('lampe', 4550).slice(0, 9) }, 'lampe'), /graines 1 à 10 une fois chacune/);
   assert.match(refus({ 'r-lampe.jsonl': [...dix('lampe', 4550), ligne('lampe', 5, 4550)] }, 'lampe'), /graines 1 à 10 une fois chacune/);

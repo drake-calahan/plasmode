@@ -29,7 +29,7 @@ import {
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, ligneFaimRivale, puceDeSouche,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, deSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
-  OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
+  OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, SUITE_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
@@ -1067,19 +1067,13 @@ function panneauDans(vue, id, p) {
     // (lot U1e, 138 c) ce qu'est un prélèvement, et ce qui fait monter son compte
     p.issue = OBJECTIFS_PANNEAU.relie.issue;
     p.pastilles.faites = k; p.pastilles.total = PRELEVEMENTS_DETOUR;
-    // (décision 155 g, D9 du joueur neuf) les prélèvements passés, il reste à tenir le flocon riche jusqu'à la fin du lieu : le
-    // décompte, à la place des deux lignes qui parlent d'une coupe à venir, et une barre qui avance avec lui (OB_PROGRES y reste
-    // à 750 millièmes tenu, 500 perdu : le flocon perdu, elle retombe). La durée de l'attente : du dernier coup, au champ 26, à OB_FIN
+    // (décision 155 g, D9 du joueur neuf ; décision 226 a) les prélèvements passés, il reste à tenir le flocon riche vingt secondes de suite, ou jusqu'à la fin du lieu (OB_FIN dit laquelle) : le
+    // décompte, à la place des deux lignes qui parlent d'une coupe à venir, et une barre qui avance avec lui (OB_PROGRES y reste à 750 millièmes tenu, 500 perdu : le flocon perdu, elle retombe). Avant,
+    // la barre partait du dernier coup, lu au champ 26, pour quatre-vingt-dix secondes
     if (k === PRELEVEMENTS_DETOUR && reste >= 0) {
       const tenu = O[OB_PROGRES] >= TENU_RELIE, sec = Math.min(1199, Math.floor(reste / 10)) | 0;
       p.condition = ''; p.issue = ''; p.temps = tenu ? RESTE_RELIE(sec) : RELIE_LE(sec);
-      if (tenu && p.progres < 1000) {
-        const o = observateurDe(vue, travailObjectif);
-        let coup = -1;
-        for (let j = 0; j < o.n; j++) { const a = o.annonces[j]; if (a.genre === GENRES_ANNONCE.prelevement && a.tEffet > coup) coup = a.tEffet; }
-        const attente = coup >= 0 ? O[OB_FIN] - coup : 0;
-        if (attente > 0) p.progres = TENU_RELIE + Math.round((1000 - TENU_RELIE) * Math.max(0, Math.min(1, 1 - reste / attente))) | 0;
-      }
+      if (tenu && p.progres < 1000) p.progres = TENU_RELIE + Math.round((1000 - TENU_RELIE) * Math.max(0, 1 - reste / SUITE_DETOUR)) | 0;
     }
   } else {
     const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;

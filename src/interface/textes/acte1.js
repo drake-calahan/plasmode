@@ -248,13 +248,15 @@ export const vientManger = souche => `${nomSouche(souche)} vient manger ici`;
 export const coupeAffame = souche => `Cette coupe affame ${nomSouche(souche)}`;
 /** Le nombre de prélèvements du Détour, celui de la condition (detour.json, objectif.prelevements). */
 export const PRELEVEMENTS_DETOUR = 2;
+/** (Décision 226 a) Les tics que le flocon riche doit tenir de suite après la dernière coupe (detour.json, objectif.suite). */
+export const SUITE_DETOUR = 200;
 /** « Prélèvements : 1 sur 2 » : les prélèvements passés (annonces finies du champ 26) sur ceux du lieu. */
 export const etapePrelevements = (k, n) => `Prélèvements : ${k} sur ${n}`;
 /** « Temps restant 8:34 » : jusqu'à la fin datée du lieu (champ 14, OB_FIN). */
 export const tempsRestant = tics => `Temps restant ${duree(tics)}`;
 /**
- * (décision 155 g, D9 du joueur neuf) Au Détour, le dernier prélèvement passé : ce qu'il reste à tenir, jusqu'à la fin du lieu.
- * « Reste relié : 1:30 » ; le flocon riche perdu, « Relie-le : 1:12 ». Avant, rien ne le disait.
+ * (décision 155 g, D9 du joueur neuf) Au Détour, le dernier prélèvement passé : ce qu'il reste à tenir, « Reste relié : 0:20 » (décision 226 a : vingt secondes de suite ; avant, jusqu'à la fin du lieu,
+ * « Reste relié : 1:30 ») ; le flocon riche perdu, ce qu'il reste pour le relier, « Relie-le : 1:12 ».
  */
 export const resteRelie = tics => `Reste relié : ${duree(tics)}`;
 export const relieLe = tics => `Relie-le : ${duree(tics)}`;

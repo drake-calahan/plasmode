@@ -13,7 +13,7 @@
   "notions": ["appel", "priorite", "cran", "poussee", "route"], "aides": ["rendre", "relier"], "ordres": ["prendre", "explorer", "route", "relier"], "actes": [],
   "lentilles": ["flux", "soliditeReduite"], "rivales": [],
   "fin": 6300,
-  "objectif": { "type": "relie", "gisement": 3, "prelevements": [3599, 5399], "duree": 900, "une": true },
+  "objectif": { "type": "relie", "gisement": 3, "prelevements": [3599, 5399], "duree": 900, "une": true, "suite": 200 },
   "observateur": { "type": "scalpel", "annonces": [1799, 3599], "prelevements": [3599, 5399], "cellules": 3,
                    "cicatrice": { "rayon": 3, "duree": 360 } },
   "vigilanceDepart": 0, "curiositeDepart": 1, "zonesCachees": [], "longueurCible10": 35,

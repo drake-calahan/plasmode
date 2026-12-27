@@ -85,7 +85,8 @@ test('226 (a) : la partie du huitième joueur neuf — « Reste relié : 0:20 »
   const T = new Map(); let fin = -1; rejouer(6290, v => { fin = v.tic; if (v.tic === 5390 || v.tic >= 5400) T.set(v.tic, v.tic % 10 === 0 ? { ...panneau(v), portrait: panneau(v, [390, 844]).abrege } : null); });
   assert.equal(fin, 5600); assert.equal(T.get(5390).temps, ''); assert.equal(T.get(5390).condition, 'Coupé ? Relie-le en 1:30.');
   assert.deepEqual([5400, 5410, 5500, 5590].map(t => T.get(t).temps), ['Reste relié : 0:20', 'Reste relié : 0:19', 'Reste relié : 0:10', 'Reste relié : 0:01']); assert.deepEqual([T.get(5400).abrege[1], T.get(5400).portrait[1]], ['0:20', '0:20']);
-  const B = [5390, 5400, 5410, 5500, 5590].map(t => T.get(t).progres); for (let k = 2; k < B.length; k++) assert.ok(B[k] > B[k - 1], `${B}`); assert.ok(B[1] >= 750 && B[1] <= 760 && B[4] >= 980 && B[4] < 1000, `${B}`);
+  const B = [5390, 5400, 5410, 5500, 5590].map(t => T.get(t).progres); for (let k = 2; k < B.length; k++) assert.ok(B[k] > B[k - 1], `${B}`); assert.ok(B[1] === 750 && B[4] >= 980 && B[4] < 1000, `${B}`);
+  assert.deepEqual([T.get(5600).temps, T.get(5600).progres], ['Reste relié : 0:00', 1000], 'à la victoire');
 });
 
 test('226 (a) : relié de nouveau, la barre repart de zéro pour vingt secondes, pas du coup ; dans les dernières secondes du lieu, elle dit le même temps que le compte', () => {
