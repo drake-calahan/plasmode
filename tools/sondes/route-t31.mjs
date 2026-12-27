@@ -7,7 +7,7 @@
 // attente, les secondes où un ordre court sans que le cœur ait un pas à faire dans son corps ; arret, les secondes sans ordre avant d'être sorti.
 import { pathToFileURL } from 'node:url';
 import { mondeDe } from '../../src/jeu/partie.js';
-import { coeurDeDepart } from '../../src/logique/coeur.js';
+import * as COEUR from '../../src/logique/coeur.js';
 import { creerLaRoute } from '../automates/la-route.mjs';
 import { lieuDedale } from '../verif-dedale.mjs';
 import { partieEcranActe2 } from '../verifier-ecran.mjs';
@@ -18,7 +18,7 @@ export function compterOrdres(P) {
   let ordre = null;
   return {
     voir(ev) {
-      const org = m.organismes[1], H = org ? coeurDeDepart(org) : null, D = H?.deplacement; if (!H) return;
+      const org = m.organismes[1], H = org ? COEUR.coeurDeDepart(org) : null, D = H?.deplacement; if (!H) return;
       let dit = false;
       for (const e of ev) {
         if (e.org !== 1 || (e.coeur ?? 0) !== 0) continue;
@@ -31,7 +31,7 @@ export function compterOrdres(P) {
         if (la !== null) r.donnes++;
         ordre = la;
       }
-      if (m.tic % 10 === 9) { if (la === null) r.arret += 1; else if (H.cellule !== la && m.travail.deplacer && !(H.cellule >= 0 && D.attend !== 1)) r.attente += 1; }
+      if (m.tic % 10 === 9) { if (la === null) r.arret += 1; else if (COEUR.coeurAttend?.(m, org, H)) r.attente += 1; }   // (l'ancien jeu n'attend pas : l'ordre y tombe)
     },
     rendre() { return { ...r, cours: ordre === null ? 0 : 1 }; },
   };

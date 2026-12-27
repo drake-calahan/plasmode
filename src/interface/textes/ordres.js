@@ -33,7 +33,8 @@ export const AIDES = Object.freeze({
   relier: jalons => prix(jalons === 0 ? 'Relier : touche un premier bras' : 'Premier bras marqué : touche le second'),
   // (décision 191 a) dans tous les lieux (coeur.js, pasGratuit). Forme d'avant (189 a) : là où un cœur affamé ne marche jamais de lui-même, « 2 S par pas » seul
   // (décision 230 a) forme d'avant : « Cœur : touche une cellule éclairée de ton corps »
-  coeur: () => prix('Cœur : touche où l\'envoyer, même plus loin que ton corps', `${PRIX_PAS}\u00a0S par pas, gratuit s\'il a faim`),
+  // (décision 230 c) `court` : là où il paie et court tant que son Trésor a de quoi (coeur.js, coeurCourt), faim ou non
+  coeur: (_, court) => prix('Cœur : touche où l\'envoyer, même plus loin que ton corps', `${PRIX_PAS}\u00a0S par pas, ${court ? 'gratuit et lent sans Trésor' : 'gratuit s\'il a faim'}`),
   lame: () => prix('Lame : trace un trait en travers d\'une veine', PRIX_LAME),
 });
 /** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : la ligne du bas le dit avant le trait, au survol, au clavier et quand on l'arme ; `nom` : celui de la
@@ -49,7 +50,7 @@ export function aideOrdre(etat, libres = 1, eclaire = false) {
   if (nom === null || AIDES[nom] === undefined) return null;
   if (nom === 'lame' && !(libres > 0)) return { texte: LAME_SANS_APPEL.aide, annuler: false };
   if (nom === 'lame' && eclaire) return { texte: LAME_ECLAIREE, annuler: false };
-  return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0), annuler: nom === 'route' };
+  return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0, etat.coeurCourt === true), annuler: nom === 'route' };
 }
 
 /** (Décision 194 f) [D'abord] ôte aux autres bras plus des trois quarts de leurs pointes : la bulle qui le propose le dit, et la feuille de l'épingle aussi. `n` : combien. */

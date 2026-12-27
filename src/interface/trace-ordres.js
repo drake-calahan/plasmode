@@ -320,7 +320,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (Q !== null) {
     centreDans(camera, Q.x, Q.y, p);
     o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
-    if (v === null) { poserBulle(t.bulle, t, BULLES.coeurConseil, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y; }
+    if (v === null) { poserBulle(t.bulle, t, etat.coeurCourt === true ? BULLES.coeurIci : BULLES.coeurConseil, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y; }
   }
   // (182 c) le prix du chemin de l'aperçu, au bout du chemin
   const A1 = PP_APERCU * PP_LARGEUR, T = vue.cheminsPoussee;
