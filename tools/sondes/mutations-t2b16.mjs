@@ -45,6 +45,8 @@ const MUTATIONS = [
   ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue, il\' : \'Son cœur\'} mange', '`Son cœur mange', par],   // (motif refondu, décision 246)
   ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur hors de vue, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
   ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
+  ['V10', 'l\'écran sans page ne sait pas où il a été vu', 'tools/sondes/carte-204.mjs', ' coeurPerdu: azur.perdu.ou,', '', ['tests/carte-204.test.mjs']],
+  ['V11', 'ni quand : son âge y est toujours d\'une seconde', 'tools/sondes/carte-204.mjs', ', vuAu: azur.perdu.au', '', ['tests/carte-204.test.mjs']],
   // O : l'épingle bleue
   ['O1', 'là où elle vient manger, rien', SI, 'if (faim === (quoi === 0) && (faim || (force(l) < 0 && muet(l)))) epingler(l);', 'if (!faim && quoi === 1 && force(l) < 0 && muet(l)) epingler(l);', par],
   ['O2', 'elle se pose sur la tienne', SI, 'if (la === null) mis = planterLa(o, 0);', 'mis = planterLa(o, 0);', par],
