@@ -285,9 +285,11 @@ test('décision 92 (d), § 5.6 : chaque carte — nom, revers, aperçu analytiqu
   ]);
   // les chiffres d'arène (assets/pioche/chiffres.json : allèle moins sauvage, moyenne des graines 1 à 20) de Maillée
   // (refondu, lot T2b-1a, décision 182 a : la table est remesurée sous la Poussée qui avance. Forme d'avant : cellules − 18, − 62, + 63 ;
-  // S du corps − 77, − 106, − 152 ; S aux flocons + 42, + 76, − 496)
+  // S du corps − 77, − 106, − 152 ; S aux flocons + 42, + 76, − 496 ;
+  // refondu, lot T3-2, décision 242 b : la table est remesurée sous le bras rendu par le bout, l'expert de l'arène en rend : 240 parties, run 52122184346, docs/v2/j2/batteries/t32-J2-27-run52122184346.jsonl.
+  // Forme d'avant : cellules − 20, − 37, + 79 ; S du corps − 77, − 65, − 217 ; S aux flocons + 41, + 49, − 513)
   assert.deepEqual(m.cartes[0].chiffres, { entetes: ['', '5 min', '10 min', '15 min'], lignes: [
-    ['cellules', '− 20', '− 37', '+ 79'], ['S du corps', '− 77', '− 65', '− 217'], ['S aux flocons', '+ 41', '+ 49', '− 513']] });
+    ['cellules', '− 20', '− 26', '+ 102'], ['S du corps', '− 78', '− 77', '− 157'], ['S aux flocons', '+ 42', '+ 23', '− 637']] });
   assert.equal(piocheModele(vue({ pioche: P, apercus }), d, { focus: -1 }).cartes[0].chiffres, null, 'sans table : pas de chiffres');
   // planche B : la carte montre l'allèle
   assert.ok(piocheModele(vue({ pioche: P }), d, { focus: -1, planche: 'B' }, chiffres).cartes.every(c => c.planche.montree === 'B'));

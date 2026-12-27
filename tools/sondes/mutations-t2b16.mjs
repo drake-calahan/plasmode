@@ -34,7 +34,7 @@ const MUTATIONS = [
   ['C14', 'une seconde de trop', TS, 'versMerci(p.pas - p.compte)', 'versMerci(p.pas - p.compte + 1)', par],
   ['C15', 'les parts vides autour du losange', RE, 'for (let k = 0; k < compte; k++) for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? COULEURS.noir', 'for (let k = 0; k < pas; k++) for (let q = 0; q < 2; q++) { ctx.strokeStyle = q === 0 ? COULEURS.noir', par],
   ['C16', 'la première fois d\'un cœur pressé ne trouve plus son signe', SI, 'if (o.compte > 0) premiers[PRESSE] = o;', '', sec],
-  ['C17', 'ses coins sont autour de sa cellule, et non du signe', SI, 'tracerCoins(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e, e); }', 'tracerCoins(ctx, o.ax, o.ay, 30 * e, 30 * e, e); }', ['tests/premiere-206.test.mjs']],
+  ['C17', 'ses coins sont autour de sa cellule, et non du signe', SI, 'encadrer(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e); }', 'encadrer(ctx, o.ax, o.ay, 30 * e, 30 * e); }', ['tests/premiere-206.test.mjs']],   // (motif refondu, T3-2)
   // V : son cœur vu plus tôt
   ['V1', 'le losange évidé passe sous une épingle (la forme d\'avant)', SI, 'if (!perdu()) return;', 'return;', azu],
   ['V2', 'son âge ne se dit jamais', SI, 'losange(o, motAge(s), longueur(', 'losange(o, null, longueur(', par],   // (motif refondu, décision 249 a, 4)

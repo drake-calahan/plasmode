@@ -10,6 +10,8 @@ import { teteAppel } from './passage-appel.js';
 
 /** La plus petite branche qui se rentre, en cellules (src/logique/branche.js). */
 export const BRANCHE_MIN = 5;
+/** (T3-2) Au-delà de tant de pas de ton cœur, une cellule de ton corps est d'un côté de lui (src/logique/branche.js). */
+export const RAYON_COEUR = 2;
 
 let tampons = null;
 function tamponsDe(N) {
@@ -62,12 +64,36 @@ function noterUtiles(vue, t) {
 // la cellule i touche-t-elle encore une cellule reliée hors de la coupe ? (non : elle part avec l'aval)
 function tient(vue, vu, i) { for (let d = 0; d < 8; d++) { const j = voisine(vue, i, d); if (j >= 0 && vu[j] === 1) return true; } return false; }
 
+// les cellules de tes cœurs qui sont à toi
+function coeursDe(vue) {
+  const l = [];
+  for (let r = 0; r < CO_LIGNES; r++) { const b = r * CO_LARGEUR, i = vue.coeurs[b + CO_Y] * vue.W + vue.coeurs[b + CO_X]; if (vue.coeurs[b + CO_X] >= 0 && vue.proprio[i] === JOUEUR) l.push(i); }
+  return l;
+}
+/** (T3-2) Les pas de chaque cellule de ton corps à ton cœur le plus proche (−1 : pas reliée), dans le tableau de travail. */
+function pasDuCoeur(vue) { const t = tamponsDe(vue.N); t.pas.fill(-1); t.boule.fill(0); parcourir(vue, coeursDe(vue), t, t.pas); return t.pas; }
+/** (T3-2) La cellule (x, y) de ton corps est-elle assez loin de ton cœur pour n'être que d'un côté de lui ? */
+export const loinDuCoeur = (vue, x, y) => pasDuCoeur(vue)[y * vue.W + x] > RAYON_COEUR;
+/**
+ * (T3-2) La cellule de la forme de rang `r` (champ 4) la plus proche du point (wx, wy) du monde : `{ x, y, loin, ailleurs }`, ou null sans elle. [Rétracter] part avec elle, et ne rend que son côté de ton
+ * cœur (rendre.js) : `loin`, elle en a un ; `ailleurs`, une autre cellule de cette forme en a un.
+ */
+export function partTouchee(vue, r, wx, wy) {
+  const { W, N, structure, proprio } = vue, pas = pasDuCoeur(vue);
+  let m = -1, dm = Infinity, ailleurs = false;
+  for (let i = 0; i < N; i++) {
+    if (structure[i] !== r + 1 || proprio[i] !== JOUEUR) continue;
+    const x = i % W, dx = x + 0.5 - wx, dy = (i - x) / W + 0.5 - wy, d = dx * dx + dy * dy;
+    if (d < dm) { dm = d; m = i; } if (pas[i] > RAYON_COEUR) ailleurs = true;
+  }
+  return m < 0 ? null : { x: m % W, y: (m - m % W) / W, loin: pas[m] > RAYON_COEUR, ailleurs };
+}
+
 /** Les cellules (leurs indices, dans l'ordre) de la branche morte qui porte la cellule (x, y) de ton corps ; null si elle sert, si elle n'est pas à toi ou reliée à un de tes cœurs. */
 export function brancheMorte(vue, x, y) {
   const { W, H, N, proprio } = vue, c = y * W + x;
   if (!(x >= 0 && y >= 0 && x < W && y < H) || proprio[c] !== JOUEUR) return null;
-  const t = tamponsDe(N), { pas, utile, boule, vu } = t, coeurs = [];
-  for (let r = 0; r < CO_LIGNES; r++) { const b = r * CO_LARGEUR, i = vue.coeurs[b + CO_Y] * W + vue.coeurs[b + CO_X]; if (vue.coeurs[b + CO_X] >= 0 && proprio[i] === JOUEUR) coeurs.push(i); }
+  const t = tamponsDe(N), { pas, utile, boule, vu } = t, coeurs = coeursDe(vue);
   pas.fill(-1); boule.fill(0);
   parcourir(vue, coeurs, t, pas);
   if (pas[c] <= 0) return null;

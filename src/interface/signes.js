@@ -762,6 +762,7 @@ export function creerSignes() {
       if (o.nom === 'mot') { if (attache(o)) long(liste, lien.x0, lien.y0, lien.x1, lien.y1, 8 * e); } else if (file(o)) long(liste, o.ax, o.ay, milieu(o), o.y, 8 * e);
       if (o.genre === 'coupeAzur' && barree(o)) long(liste, barre.x0, barre.y0, barre.x1, barre.y1, 10 * e);
     }
+    if (cadre.l > 0) tenue(liste, cadre.x, cadre.y, cadre.l, cadre.h);   // (T2b-17) et les quatre coins de ce que la phrase du bas désigne
     // (228 a) et la croix de chaque bras coupé, que son mot nomme
     if (scene.ressenti) for (let k = 0; k < scene.ressenti.traits.length; k++) { const q = scene.ressenti.traits[k]; if (q.coupe) tenue(liste, q.xc, q.yc, 2 * DEMI_CROIX * e, 2 * DEMI_CROIX * e); }
     if (scene.ressenti) for (let k = 0; k < scene.ressenti.croix.length; k++) { const q = scene.ressenti.croix[k]; tenue(liste, q.x, q.y, 2 * DEMI_CROIX * e, 2 * DEMI_CROIX * e); }   // (237 b) et celle d'une rupture
@@ -797,7 +798,7 @@ export function creerSignes() {
   }
   function tracer(ctx, bulle) {
     if (vue === null) return;
-    if (bulle && !bulle.partante) { if (bulle.signe >= 0) coinsDuSigne(ctx, premiers[bulle.signe]); else if (bulle.vise !== null) coins(ctx, bulle.vise); }
+    cadre.l = 0; if (bulle && !bulle.partante) { if (bulle.signe >= 0) coinsDuSigne(ctx, premiers[bulle.signe]); else if (bulle.vise !== null) coins(ctx, bulle.vise); }
     ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'ordreAzur') { if (Math.abs(o.dx) > 1) relierA(ctx, o.ax, o.ay, o.x, o.ay, 1.5, o.couleur, false); } else if (o.nom === 'mot') tenir(ctx, o); else if (o.genre !== 'combat') fil(ctx, o); else if (o.relie && !o.va) relierA(ctx, o.ax, o.ay, o.tx + o.r * Math.cos(o.angle), o.ty + o.r * Math.sin(o.angle), 2.5, o.couleur, true); }
     for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'combat') tracerFleche(ctx, o.tx, o.ty, Math.cos(o.angle), Math.sin(o.angle), 2 * o.r, o.couleur, o.azur, e); else if (o.nom === 'mot') ecrire(ctx, o.texte, o.x, o.y + 0.5 * e, o.couleur, 15, true); else if (o.genre === 'ordreAzur') tracerEpingle(ctx, o.x, o.ay, o.h, o.couleur, e); else pastille(ctx, o); }
@@ -805,9 +806,12 @@ export function creerSignes() {
   }
 
   // ---------------------------------------------------------------- ce que dit la ligne du bas (206 b, 5 ; 208 b, 4)
+  // les quatre coins de la dernière image, l à 0 sans eux : prises
+  const cadre = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }; cadre.l = 0;
+  function encadrer(ctx, x, y, l, h) { cadre.x = x; cadre.y = y; cadre.l = l; cadre.h = h; tracerCoins(ctx, x, y, l, h, e); }
   // la première fois d'un signe : ses coins sont autour de lui, et non de ce qu'il nomme
   function coinsDuSigne(ctx, o) { if (o === null || o === repasVu) return;   // (218 b) le filet se montre lui-même : des coins à son cœur diraient d'y couper
-    if (o === coupee) { ecran(o.wx, o.wy, p); tracerCoins(ctx, p.x, p.y, 30 * e, 30 * e, e); } else tracerCoins(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e, e); }
+    if (o === coupee) { ecran(o.wx, o.wy, p); encadrer(ctx, p.x, p.y, 30 * e, 30 * e); } else encadrer(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e); }
   // ses quatre coins : autour de l'épingle, de sa pointe à sa tête, du cœur, du flocon, de l'anneau d'Azur, sinon de la cellule
   function coins(ctx, v) {
     const J = scene.ordres ? scene.ordres.jalons : scene.epingles, ici = (q, r) => (q.x - v.x) ** 2 + (q.y - v.y) ** 2 < r * r; let x = v.x, y = v.y, l = 30 * e, h = 30 * e;
@@ -816,7 +820,7 @@ export function creerSignes() {
     if (scene.azur && ici(scene.azur, scene.azur.r)) { x = scene.azur.x; y = scene.azur.y; l = h = 2 * scene.azur.r + 12 * e; }
     for (let k = 0; k < scene.epingles.length; k++) { const q = scene.epingles[k]; if (ici(q, 2)) { x = q.x; y = q.y - SOMMET_EPINGLE / 2; l = 2 * RAYON_TETE + 14 * e; h = SOMMET_EPINGLE + 14 * e; } }
     for (let k = 0; J !== scene.epingles && k < J.length; k++) { const q = J[k]; if (ici(q, 2)) { x = q.x; y = q.y - SOMMET_JALON * e / 2; l = (2 * RAYON_JALON + 14) * e; h = (SOMMET_JALON + 14) * e; } }
-    tracerCoins(ctx, x, y, l, h, e);
+    encadrer(ctx, x, y, l, h);
   }
 
   // ---------------------------------------------------------------- les mots, là où est le joueur

@@ -57,6 +57,8 @@ function banc({ monde = {}, j2o = {}, notions = TOUTES, solidite = 2 } = {}) {
   return b.trame();
 }
 
+// (refondu au lot T3-2, décision 242 b : [Rétracter] part avec la cellule touchée, pour ne rendre que son côté du cœur. Forme d'avant : { type: 'rendre', structure: 7 })
+const RENDRE = { type: 'rendre', structure: 7, x: 58, y: 52 };
 // Les états de départ de la table, chacun ouvert par ses propres gestes.
 const ouvrir = {
   rien: b => b,
@@ -64,7 +66,7 @@ const ouvrir = {
   lame: b => { assert.ok(b.ctl.bouton('lame')); assert.equal(b.etat().lame, true); return b; },
   fantome: b => {
     b.toucher(b.ecran(58, 52)); assert.equal(b.etat().feuille?.genre, 'structure');
-    assert.ok(b.ctl.bouton('retracter')); assert.deepEqual(b.etat().fantome, { type: 'rendre', structure: 7 });
+    assert.ok(b.ctl.bouton('retracter')); assert.deepEqual(b.etat().fantome, RENDRE);
     b.lances.length = 0; return b;
   },
   pioche: b => { b.trame({}, { pioche: true }); assert.ok(b.etat().pioche); return b; },
@@ -205,9 +207,9 @@ test('J2-56 : boutons de la feuille — chaque acte à fantôme met en pause ; [
   // [Rétracter] sur ta structure
   let b = banc();
   b.toucher(b.ecran(58, 52)); assert.ok(b.ctl.bouton('retracter'));
-  assert.deepEqual(b.lances, [{ type: 'rendre', structure: 7 }]);
+  assert.deepEqual(b.lances, [RENDRE]);
   assert.ok(b.ctl.bouton('confirmer'));
-  assert.deepEqual(b.soumis, [{ type: 'rendre', structure: 7 }]); assert.deepEqual(b.confirmes, [{ type: 'rendre', structure: 7 }]);
+  assert.deepEqual(b.soumis, [RENDRE]); assert.deepEqual(b.confirmes, [RENDRE]);
   assert.equal(b.etat().fantome, null); assert.equal(b.etat().feuille, null, 'reprend l\'état d\'avant la pause');
   // [Trancher] sur ta structure : le segment perpendiculaire au squelette à la puce, de puce − 2·n à puce + 2·n
   b = banc(); b.toucher(b.ecran(58, 52)); assert.ok(b.ctl.bouton('trancher'));
