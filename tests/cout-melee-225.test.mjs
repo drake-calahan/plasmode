@@ -47,3 +47,12 @@ test('225, cout-melee : la commande joue ses essais à ces places, par quatre po
   const r = spawnSync(process.execPath, [fileURLToPath(new URL('../tools/sondes/cout-melee.mjs', import.meta.url)), A, B, '--essais=7'], { encoding: 'utf8' });
   assert.equal(r.status, 2, r.stderr); assert.match(r.stderr, /un multiple de quatre/);
 });
+
+// Le même code contre lui-même, quatre essais de Premier contact, graine 1 : la moyenne du tic donnait 1,222, 0,862, 0,880 et 1,204. Celle qui est chargée la seconde paie un cinquième de
+// plus ; la médiane des quatre tomberait n'importe où entre les deux groupes. Deux essais de places contraires font une paire, et le rapport de la paire est leur moyenne géométrique
+test('225, cout-melee : le bilan juge par paire, un essai à chaque place, sur la médiane du tic et sur sa moyenne', () => {
+  const essai = (rang, q) => { const m = a => ({ tic: { mediane: a, moyenne: 2 * a }, lecture: { mediane: 1, moyenne: 1 }, somme: { mediane: a + 1, moyenne: 2 * a + 1 } }); return { place: M.placeDe(rang), avant: m(1), apres: m(q), rapport: { tic: q, lecture: 1, somme: 1 } }; };
+  const b = M.bilan([1.25, 0.8, 0.88, 1.21].map((q, k) => essai(k + 1, q)));
+  assert.deepEqual(b.tic.paires, [1, 1.0319]); assert.equal(b.tic.rapport, 1.0159); assert.deepEqual(b.tic.de, [1, 1.0319]); assert.equal(b.tic.moyen, 1.0159);
+  assert.throws(() => M.bilan([1, 1].map((q, k) => essai(k + 2, q))), /places contraires/, 'deux essais de la même place ne font pas une paire');
+});
