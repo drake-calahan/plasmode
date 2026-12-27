@@ -19,7 +19,9 @@ import { doigt, ondesDe, vueDe } from './aides/viser-163.mjs';
 import { cameraDe, pageDe, toileQuiNote } from './aides/signes-206.mjs';
 import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
-import { creerLentilles } from '../src/interface/lentilles.js';
+import * as LE from '../src/interface/lentilles.js';
+const { creerLentilles } = LE;
+import { relever, decrireManques } from './aides/lexique.mjs';
 
 const AZUR = 2, COEUR = [76, 60], W = 104, net = t => (t ?? '').replaceAll('\u00a0', ' '), { rien, plus, encore, pasVu, dejaPlus } = F.PHRASES_LAME, { couper } = F.COMMANDES;
 const CORPS = [...goutte(40, 52), ...segment(43, 52, 60, 52)], ELLE = [...goutte(76, 60, 20), ...segment(76, 60, 88, 60), ...segment(76, 60, 76, 74)].map(([x, y]) => [x, y, AZUR]);
@@ -29,9 +31,9 @@ const pas = ([x, y], [u, w]) => { for (let q = 0; q < 8; q++) if (x + F.PAS_X[q]
 function champ(chemins, decale = 0, repas = {}) { for (const c of chemins) c.forEach((q, k) => { const i = q[1] * W + q[0]; repas[i] = (repas[i] ?? 0) & ~(15 << decale) | (k === c.length - 1 ? F.RP_COEUR : pas(q, c[k + 1])) << decale; }); return repas; }
 const DROITE = segment(86, 60, 76, 60), BAS = segment(76, 72, 76, 60), un = ([x, y]) => y * W + x;
 /** Une page où son cœur mange par DROITE et BAS ; `reste` : l'aperçu d'une coupe, le chemin qui reste à chaque flocon, ou null ; `phrase` : ce qu'il annonce. */
-function vue({ chemins = [DROITE, BAS], reste = null, phrase = rien, voile = false, jamais = [], repas = null, epingles = [] } = {}) {
+function vue({ chemins = [DROITE, BAS], reste = null, phrase = rien, voile = false, jamais = [], repas = null, epingles = [], taches = [], gisements = [] } = {}) {
   const c = champ(chemins); if (reste !== null) champ(reste.filter(l => l !== null), F.RP_RESTE, c);
-  const v = vueDe(descriptionEveil({ corps: CORPS, etrangers: ELLE, gisements: [], taches: [], epingles, coeurs: [{ x: 40, y: 52 }], jetons: { libres: 1 }, tic: 300,
+  const v = vueDe(descriptionEveil({ corps: CORPS, etrangers: ELLE, gisements, taches, epingles, coeurs: [{ x: 40, y: 52 }], jetons: { libres: 1 }, tic: 300,
     j2: codeAzur(CORPS.length, ELLE.length), s1: { vivres: voile ? [-1, -1, 200, 1, 0, 0] : [...COEUR, 200, 1, 0, 0], repas: repas ?? c, repasPhrase: phrase, repasFlocons: chemins.map((l, r) => [4 + r, un(l[0]), reste?.[r] ? un(reste[r][0]) : -1]) } }));
   v.revele.fill(1); for (const q of jamais) v.revele[un(q)] = 0; return v;
 }
@@ -162,4 +164,23 @@ test('227 : ni la lumière de la Lame, ni les cellules que l\'aperçu éteint ne
   const trou = a => a[0] === 'clearRect' && a[1] === mot.x - mot.l / 2 && a[2] === mot.y - mot.h / 2 && a[3] === mot.l && a[4] === mot.h, A = image({ mot }), k = A.findIndex(trou); assert.ok(k > 0, 'sa place est rendue');
   assert.ok(A.slice(0, k).some(a => a[0] === 'fillRect'), 'la lumière et les cellules d\'abord'); assert.equal(A.slice(k + 1).some(a => a[0] === 'fillRect'), false, 'rien ne revient dessus'); assert.equal(image({}).some(trou), false);
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /optionsEcranJ2\.mot = sceneVue\.motRuban;/);
+});
+
+// ---------------------------------------------------------------- décision 246 (lot T2b-16) : le point bleu a son mot, et le flocon dessous un cercle
+test('246 : la légende dit ce qu\'est le point bleu au bout du filet : « là où il mange »', () => {
+  const dit = net(LEGENDE_SIGNES.find(s => s.cle === 'repas').dit); assert.equal(dit, 'par où mange le cœur d\'une rivale, quand tu le vois. Point bleu au bout : là où il mange. La Lame y coupe.'); const m = relever(dit); assert.deepEqual(m, [], decrireManques(dit, m));
+});
+test('246 : un flocon senti de loin, qui n\'est qu\'une tache, a un cercle pâle tant qu\'il nourrit un cœur que tu vois ; ni un autre, ni quand ce cœur sort de ta vue ; il contient le point qui mange', () => {
+  // le flocon 3 (4 dans la trame du filet, qui compte depuis un) nourrit son cœur par DROITE ; le 6, non ; un flocon que tu vois garde son cercle net, sans l'autre
+  const taches = [{ numero: 3, cx: 87, cy: 57, rayon: 8, classe: 1 }, { numero: 6, cx: 30, cy: 30, rayon: 8, classe: 2 }], gisements = [{ numero: 4, x: 76, y: 75, reste: 90, resteInitial: 100 }];
+  /** Les cercles de cette couleur que la carte trace, sans les signes. */
+  const cercles = v => {
+    const o = { strokeStyle: '' }, arcs = []; let a = [], tirets = []; const rien = { addColorStop() {} };
+    const c = new Proxy(o, { get: (q, k) => (k === 'beginPath' ? () => { a = []; } : k === 'arc' ? (x, y, r) => a.push([x, y, r]) : k === 'setLineDash' ? t => { tirets = t; } : k === 'stroke' ? () => { for (const [x, y, r] of a) arcs.push({ couleur: o.strokeStyle, plein: tirets.length === 0, x, y, r }); } : k === 'measureText' ? t => ({ width: 7 * String(t).length }) : /^create/.test(k) ? () => rien : k === 'getImageData' ? (x, y, l, h) => ({ data: new Uint8ClampedArray(4 * l * h) }) : k in o ? o[k] : () => {}), set: (q, k, w) => { o[k] = w; return true; } });
+    const camera = cameraDe(v), scene = creerLentilles({ toile: { getContext: () => c, width: 1400, height: 966, style: {} }, densite: () => 1 }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, echelle: 1 });
+    return { arcs: arcs.filter(q => q.plein && q.couleur === LE.CERCLE_PALE), scene, camera };
+  };
+  const { arcs, scene, camera } = cercles(vue({ taches, gisements })), t = scene.taches[0]; assert.equal(arcs.length, 1, 'un seul'); assert.deepEqual([arcs[0].x, arcs[0].y, arcs[0].r], [t.x, t.y, t.r], 'sur la tache elle-même : sa place exacte ne se dit pas (217-2)');
+  const p = versEcran(camera, DROITE[0][0] + 0.5, DROITE[0][1] + 0.5); assert.ok(Math.hypot(p.x - arcs[0].x, p.y - arcs[0].y) < arcs[0].r, 'le point du filet est dedans');
+  assert.equal(cercles(vue({ taches, gisements, voile: true, chemins: [], repas: {} })).arcs.length, 0, 'son cœur hors de vue'); assert.equal(cercles(vue({ taches: taches.slice(1), gisements })).arcs.length, 0, 'une autre tache');
 });
