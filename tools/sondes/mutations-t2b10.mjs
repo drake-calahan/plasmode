@@ -17,8 +17,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const RE = 'src/logique/repas.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js', FI = 'src/interface/filet-coeur.js', CO = 'src/logique/coupe.js', TF = 'src/logique/trame-format.js', OF = 'src/interface/offre.js',
   CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', HU = 'src/interface/hud.js', PP = 'src/jeu/principal.js',
-  FE = 'src/interface/feuille-azur.js', TX = 'src/interface/textes/ordres.js', LU = 'src/interface/lumiere-lame.js', AC = 'src/interface/textes/acte1.js', PX = 'src/interface/textes/parades.js';
-const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], bras = ['tests/bras-coupe-228.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'], geste = ['tests/geste-lame-236.test.mjs'], page = ['tests/doigt-236.test.mjs'], mange = ['tests/coeur-mange-244.test.mjs'], causes = ['tests/causes-184.test.mjs'];
+  FE = 'src/interface/feuille-azur.js', TX = 'src/interface/textes/ordres.js', LU = 'src/interface/lumiere-lame.js', AC = 'src/interface/textes/acte1.js', PX = 'src/interface/textes/parades.js', OB = 'src/interface/observer.js', VO = 'src/interface/automates/vue-observee.js';
+const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], bras = ['tests/bras-coupe-228.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'], geste = ['tests/geste-lame-236.test.mjs'], page = ['tests/doigt-236.test.mjs'], mange = ['tests/coeur-mange-244.test.mjs'], causes = ['tests/causes-184.test.mjs'], observe = ['tests/observer-j2.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // N : ce qui nourrit son cœur (218 a et c, 217-2)
@@ -107,8 +107,8 @@ const MUTATIONS = [
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
   // (C2, forme d'avant : la parade avait sa propre lecture du cœur ; elle est à l'offre, avec le tracé, depuis I7)
   ['C2', 'un cœur dans l\'ombre arrête la parade', OF, 'const arret = arretDuCoeur(vue, court);\n  if (arret <= 1 && (x >= 0 ? !(projection(court, x, y) < arret)', 'const arret = arretDuCoeur(vue, c);\n  if (arret <= 1 && (x >= 0 ? !(projection(c, x, y) < arret)', parer],
-  ['C3', '« trop loin » perd sa phrase', PA, 'raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte)) raison = r;', 'raison === RAISONS.horsTerritoire)) raison = r;', parer],
-  ['C4', 'une parade que son cœur arrête ne dit pas « son cœur »', PA, 'r === RAISONS.coeur || (raison', '(raison', parer],
+  ['C3', '« trop loin » perd sa phrase', PA, 'raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte) raison = r;', 'raison === RAISONS.horsTerritoire) raison = r;', parer],
+  // (C4, « son cœur » passe devant une Morsure qui n'a pas pris, ôtée : aucun essai ne tenait cet ordre, et la première raison lue suffit, T2b-10, après I7)
   // I : son cœur arrête la Lame avant toute cellule (essai I7)
   ['I1', 'le trait que son cœur arrête part quand même', OF, 'if (arret <= 1 && (x >= 0', 'if (false && (x >= 0', portee],
   ['I2', 'un trait qui prend une cellule avant son cœur se refuse', OF, '!prend(vue, court, arret))) return', 'true)) return', portee],
@@ -116,6 +116,11 @@ const MUTATIONS = [
   ['I4', 'un cœur qui n\'est pas né arrête la Lame', OF, 'S[b + SC_ETAT] >= ETATS_SECOND.ne', 'S[b + SC_ETAT] >= 0', portee],
   ['I5', 'la Lame se range', CT, 'lame = (malPlacee(raison) || raison === RAISONS.coeur) && arme === null;', 'lame = malPlacee(raison) && arme === null;', portee],
   ['I6', 'la phrase n\'est pas mesurée avec les autres', RT, 'texteCoupeRefusee(R.coeur, true), ', '', portee],
+  // (J2-52) observer() dit les seconds cœurs que la carte dessine, et l'automate à l'écran les lit là
+  ['I7', 'observer() tait les seconds cœurs', OB, 'if (Se !== undefined) for (', 'if (false) for (', observe],
+  ['I8', 'observer() dit né un cœur qui ne l\'est pas', OB, 'Se[b + SC_ETAT] >= ETATS_SECOND.ne)', 'Se[b + SC_ETAT] >= ETATS_SECOND.attend)', observe],
+  ['I9', 'la vue observée ne les refait pas', VO, '(o.coeursSeconds ?? [])', '([])', observe],
+  ['I10', 'un cœur parti reste dans la vue observée', VO, 'const Se = remplir(v.seconds, 0);', 'const Se = v.seconds;', observe],
   // U : l'automate de Premier contact s'approche du bras, puis de son cœur (224 a)
   ['U1', 'il redemande l\'endroit où l\'Appel s\'est usé', PO, '    if (a.finie >= 0) L.push(a.i);\n', '', automate],
   ['U2', 'une approche usée, il ne va pas à son cœur', PO, 'if (bras.etat === \'nourri\' && bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres = presser(', 'if (false) libres = presser(', automate],

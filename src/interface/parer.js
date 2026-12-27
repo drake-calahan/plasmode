@@ -46,7 +46,7 @@ export function parade(vue, org, x, y) {
     for (const q of [c, retourne(c)]) {
       const r = refusCoupe(vue, q, x, y);
       if (r === 0 || r === RAISONS.aucunJeton) return { commande: q, raison: libre };
-      if (r === RAISONS.coeur || (raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte)) raison = r;
+      if (raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte) raison = r;   // la première qui dit plus que « trop loin »
     }
     return null;
   };

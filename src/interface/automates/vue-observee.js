@@ -33,6 +33,8 @@
 // Décision 162 : la pénombre (champ 6, `revele`, de `carte.revele` ; tout est vu dans une sortie d'avant) et le champ 51 (le cœur d'Azur, ce
 // qu'il lui reste à manger, sa faim), refait de `coeurAzur` d'observer ; −1 partout sans lui.
 // Décision 172 (c) : où la Lame porte (champ 53, `porteeLame`, de `carte.porteeLame` ; 0 partout dans une sortie d'avant), que refusCoupe lit.
+// Lot T2b-10, I7 : les seconds cœurs des rivales (champ 58, SC_*), qui arrêtent la Lame, refaits de `coeursSeconds` d'observer ; refusCoupe les lit. Les parts
+// qui attendent le leur n'y sont pas ; 0 partout dans une sortie d'avant.
 // Forme d'avant : ni retenue, ni sitesOrgane, ni intentionsAutres (le Scripté de Carmin ne pouvait pas lire la vue).
 import {
   VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_DEBIT, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_CX, TA_CY,
@@ -44,7 +46,7 @@ import {
   PI_NOMBRE, PI_LARGEUR, RE_CRAN, RE_LARGEUR, RE_LIGNES, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT,
   SG_CARTES, SG_SCORES, SG_VERROU, SG_DRAPEAUX, SG_FERME, SG_SOIN, SG_TROISIEME, SG_LARGEUR, SG_LIGNES, IA_ORG, IA_GENRE, IA_X, IA_Y,
   IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, CO_TRESOR, CO_PLAFOND, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_LARGEUR, BP_SEUL, BP_LARGEUR, VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_RESTE, OR_LARGEUR, OR_LIGNES, TYPES_STRUCTURE, TYPES_EPINGLE, TYPE_MORSURE, GENRES_ANNONCE, CLASSES_STRUCTURE, CLASSES_TACHE, coderTenu,
-  coderStructure, coderEtat,
+  coderStructure, coderEtat, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
 } from '../lecteur-trame.js';
 import { SANS_PROGRES } from '../ressenti.js';
 
@@ -75,7 +77,7 @@ export function creerVueObservee() {
       structuresAutres: new Int32Array(SA_LIGNES * SA_LARGEUR), mercisCicatrices: new Int32Array((ME_LIGNES + CI_LIGNES) * MC_LARGEUR),
       annonces: new Int32Array(AN_LIGNES * AN_LARGEUR), pioche: new Int32Array(PI_LARGEUR), tableauBord: new Float64Array(TB_LARGEUR),
       retenue: new Float64Array(RE_LIGNES * RE_LARGEUR), sitesOrgane: new Int32Array(SG_LIGNES * SG_LARGEUR),
-      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR), budget: new Float32Array(BP_LARGEUR), revele: new Uint8Array(N), porteeLame: new Uint8Array(N), vivres: new Int32Array(VI_LARGEUR), ordres: new Int32Array(OR_LIGNES * OR_LARGEUR),
+      intentionsAutres: new Int32Array(IA_LIGNES * IA_LARGEUR), budget: new Float32Array(BP_LARGEUR), revele: new Uint8Array(N), porteeLame: new Uint8Array(N), vivres: new Int32Array(VI_LARGEUR), seconds: new Int32Array(SC_LIGNES * SC_LARGEUR), ordres: new Int32Array(OR_LIGNES * OR_LARGEUR),
     };
   }
   function lire(o) {
@@ -87,6 +89,9 @@ export function creerVueObservee() {
     // champ 51 : le cœur d'Azur (décision 162 e)
     const V = remplir(v.vivres, -1), h = o.coeurAzur ?? null;
     if (h !== null) { V[VI_X] = h.x; V[VI_Y] = h.y; V[VI_RESTE] = h.reste; V[VI_FLOCONS] = h.flocons; V[VI_FAIM] = h.faim ? 1 : 0; V[VI_COEUR] = h.coeur; }
+    // champ 58 : les seconds cœurs nés des rivales (T2b-10, I7)
+    const Se = remplir(v.seconds, 0);
+    (o.coeursSeconds ?? []).slice(0, SC_LIGNES).forEach((q, r) => { const b = r * SC_LARGEUR; Se[b + SC_ORG] = q.org; Se[b + SC_ETAT] = q.compte ? ETATS_SECOND.compte : ETATS_SECOND.ne; Se[b + SC_X] = q.x; Se[b + SC_Y] = q.y; });
     // champ 7 : les flocons révélés
     const G = remplir(v.gisements, 0);
     for (let r = 0; r < GI_LIGNES; r++) G[r * GI_LARGEUR + GI_NUMERO] = VIDE;

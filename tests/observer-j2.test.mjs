@@ -6,6 +6,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { observer } from '../src/interface/observer.js';
 import * as F from '../src/interface/lecteur-trame.js';
+import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
+import { creerSeconds } from '../src/interface/seconds.js';
+import { coupeDuTrait, refusCoupe } from '../src/interface/offre.js';
+import { banc } from './aides/ordres-s2c1.mjs';
 import { trameEveil, segment } from './aides/eveil-trame.mjs';
 
 const W = 104, f32 = x => Math.fround(x);
@@ -55,8 +59,24 @@ test('I6 : sans j2, observer garde les champs du J1 ; avec, il ajoute rivales, c
   // S1-1f (décision 154 a et c) y ajoute 'pousse', où le corps va sans Appel
   // La décision 162 (e) y ajoute 'coeurAzur', ce que l'écran dit du cœur d'Azur (champ 51 ; null hors de son objectif) ; forme d'avant :
   // la liste sans lui
-  assert.equal(observer(v, { j2: true }).coeurAzur, null);
-  assert.deepEqual(Object.keys(observer(v, { j2: true })).sort(), [...J1, 'acte2', 'apercus', 'carte', 'coeurAzur', 'contact', 'fantome', 'observateur', 'pioche', 'pousse', 'rivales', 'territoires'].sort());
+  // Le lot T2b-10 (I7) y ajoute 'coeursSeconds', les cœurs nés des parts des rivales que la carte dessine (champ 58) ; forme d'avant : la liste sans eux
+  assert.equal(observer(v, { j2: true }).coeurAzur, null); assert.deepEqual(observer(v, { j2: true }).coeursSeconds, []);
+  assert.deepEqual(Object.keys(observer(v, { j2: true })).sort(), [...J1, 'acte2', 'apercus', 'carte', 'coeurAzur', 'coeursSeconds', 'contact', 'fantome', 'observateur', 'pioche', 'pousse', 'rivales', 'territoires'].sort());
+});
+
+// (J2-52, vu par la CI : l'offre lit les seconds cœurs, qui arrêtent la Lame ; la carte les dessinait, observer() les taisait, et l'automate à l'écran jouait sans eux)
+test('T2b-10, I7 : observer() dit les seconds cœurs des rivales que la carte dessine, et eux seuls ; la vue observée les refait, et la Lame s\'y refuse comme sur la trame', () => {
+  const colonne = [[69, 51], ...segment(68, 50, 68, 60)].map(([x, y]) => [x, y, 2]), S = F.ETATS_SECOND, ligne = (etat, org = 2, x = 68, y = 52) => [org, etat, x, y, 0, 0, 0, 0], trait = { x0: 68, y0: 40, x1: 68, y1: 64 };
+  const lire = seconds => { const b = banc(); b.trame({ etrangers: colonne, s1: { budget: [0, 0, 0, 0, 0, 0, 0, 3], vivres: [68, 60, 200, 3, 0, 0], seconds } }); for (let y = 40; y < 52; y++) b.vue.porteeLame[y * b.vue.W + 68] = 0; return b.vue; };
+  const dit = v => observer(v, { j2: true }).coeursSeconds, carte = v => { const s = creerSeconds(); s.trame(v); return s.nes.map(q => ({ org: q.org, x: q.x, y: q.y, compte: q.compte })); };
+  for (const seconds of [[ligne(S.ne)], [ligne(S.compte)], [ligne(S.ne), ligne(S.ne, 3, 20, 20)], [ligne(S.attend)], [ligne(S.sansFlocon)], [ligne(S.plein)], []]) {
+    const v = lire(seconds), w = creerVueObservee().lire(observer(v, { j2: true })), c = coupeDuTrait(v, trait); assert.equal(c.cible, 2);
+    assert.deepEqual(dit(v), carte(v), JSON.stringify(seconds));
+    assert.deepEqual([refusCoupe(v, c), refusCoupe(w, c)], seconds[0]?.[1] >= S.ne ? [F.RAISONS.coeur, F.RAISONS.coeur] : [0, 0], JSON.stringify(seconds));
+  }
+  // la même vue, relue : un cœur parti n'y reste pas
+  const vo = creerVueObservee(), avec = lire([ligne(S.ne)]), c = coupeDuTrait(avec, trait); assert.equal(refusCoupe(vo.lire(observer(avec, { j2: true })), c), F.RAISONS.coeur); assert.equal(refusCoupe(vo.lire(observer(lire([]), { j2: true })), c), 0);
+  assert.equal(refusCoupe(vo.lire({ ...observer(avec, { j2: true }), coeursSeconds: undefined }), c), 0, 'une sortie d\'avant');
 });
 
 test('I6 : rivales — feuille (champs 23 et 25), épingles et décomptes (champ 24), structures (champ 32), distance de ton corps', () => {
