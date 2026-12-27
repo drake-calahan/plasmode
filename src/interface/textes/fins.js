@@ -252,21 +252,21 @@ export function lignesDedale(cause, suivi) {
   if (gagne) {
     const d = deuxAllures(suivi), tete = `Ton cœur est sorti avec ${reste(c.tic, c.fin)} d'avance.`; if (d === null || !datee(c.fin)) return [datee(c.fin) ? tete : ligneIssue('dedale', 'objectif')];
     if (d.a < 0) return [tete, `Ce qui a compté : l'allure de ton cœur, ${allureDite(d.avant)} du départ à la sortie.`];
-    const puis = d.par === 'garde' ? ` : tu as choisi [Garde Forte] ${il(d.quand)}` : d.par === 'bras' ? ` : ton bras est arrivé ${il(d.quand)}` : `, ${il(d.quand)}`;
-    return [tete, "Ce qui a compté : l'allure de ton cœur.", `D'abord ${allureDite(d.avant)}${RALENTI[d.cause] ? ` : ${RALENTI[d.cause]}` : ''}.`, `Puis ${allureDite(d.apres)}${puis}.`];
+    const puis = d.par === 'garde' ? `Puis ${allureDite(d.apres)} : tu as choisi [Garde Forte] ${il(d.quand)}.` : d.par === 'bras' ? `Puis ${allureDite(d.apres)} : ton bras est arrivé ${il(d.quand)}.` : `Puis, ${il(d.quand)}, ${allureDite(d.apres)}.`;
+    return [tete, "Ce qui a compté : l'allure de ton cœur.", `D'abord ${d.avant < ARRET ? 'presque à l\'arrêt' : allureDite(d.avant)}${RALENTI[d.cause] ? ` : ${RALENTI[d.cause]}` : ''}.`, puis];
   }
   if (cause === 'finDatee' || cause === 'objectifManque') {
     const m = cequiManque(c), pas = c.reste > 0 ? ` : il lui restait ${c.reste} pas` : '', lent = q => ["Ce qui a manqué : l'allure de ton cœur.", `${c.pasLents > 0 ? allureDite(POULS * c.pasLents / c.lent) : 'Presque aucun pas'} pendant ${duree(c.lent)} : ${RALENTI[q]}.`];
-    const quoi = { jamais: 'un ordre. Tu ne l\'as pas envoyé, et il ne part jamais seul.', tard: `du temps. Tu l'as envoyé ${il(c.ordre)}.`, sans: `des ordres. Ton cœur est resté ${duree(c.sans)} sans but.`, attend: `ton bras. Ton cœur l'a attendu ${duree(c.attend)} en chemin.`, coupe: `ton corps. Ton cœur en est resté coupé ${duree(c.coupe)}.` }[m];
+    const quoi = { jamais: 'un ordre. Tu ne l\'as pas envoyé, et il ne part jamais seul.', tard: `du temps. Tu l'as envoyé ${il(c.ordre)}.`, sans: `des ordres. Ton cœur est resté ${duree(c.sans)} sans but.`, attend: `ton bras. Ton cœur l'a attendu ${duree(c.attend)}.`, coupe: `ton corps. Ton cœur en est resté coupé ${duree(c.coupe)}.` }[m];
     return [`Ton cœur n'est pas sorti à temps${pas}.`, ...(m === 'bras' || m === 'vide' ? lent(ALLURES[m]) : [`Ce qui a manqué : ${quoi}`]), `Pour gagner : ${GESTES_DEDALE[m]}`];
   }
   return [PREMIER_MORT, ...(c.coupeDe >= 0 ? [`Il était coupé de ton corps depuis ${duree(c.tic - c.coupeDe)}.`] : []), `Pour gagner : ${GESTES_DEDALE[c.coupeDe >= 0 ? 'coupe' : 'mort']}`];
 }
-const POULS = 60, PREMIER_MORT = 'Ton premier cœur est mort.';
+const POULS = 60, ARRET = 0.5, PREMIER_MORT = 'Ton premier cœur est mort.', LENT = 'choisis [Garde Forte] quand ton cœur est lent.';   // ARRET : sous un pas toutes les douze secondes, il n'a pas d'allure
 /** Le geste qui rendait ce temps, par ce qui a manqué (cequiManque) ; mesuré : tools/sondes/fin-t33.mjs. */
 export const GESTES_DEDALE = gele({
   jamais: 'touche ton cœur, puis [Déplacer le cœur], et montre-lui la sortie.', tard: 'envoie ton cœur vers la sortie dès le début. Il attend ton bras tout seul.', sans: 'envoie ton cœur jusqu\'à la sortie, d\'un seul ordre.',
-  attend: 'mène une Route jusqu\'à la sortie. Ton cœur la suit.', coupe: 'touche l\'autre part de ton corps pour la recoudre. Ton cœur repart tout seul.', bras: 'choisis [Garde Forte] quand ton cœur est lent.', vide: 'mange plus de flocons, et choisis [Garde Forte].',
+  attend: 'mène une Route jusqu\'à la sortie dès le début. Ton cœur la suit.', coupe: 'touche l\'autre part de ton corps pour la recoudre. Ton cœur repart tout seul.', bras: LENT, vide: LENT,
   mort: 'garde un flocon relié à ton cœur, et mène-le hors du dernier cercle.',
 });
 

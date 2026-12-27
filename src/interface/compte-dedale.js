@@ -3,9 +3,10 @@
 import { CO_X, CO_Y, OA_FIN, TJ_ETAT } from './lecteur-trame.js';
 import { ALLURES as A } from './allure.js';
 
-const POULS = 60, POULS_MAX = 512, SAUT = 12;   // une partie du Dédale tient en 120 pouls ; plus loin que douze cases d'un coup, c'est un autre cœur
-/** Une allure se compare à une autre sur une minute au moins de chaque côté ; elle a changé quand elle est au moins 1,7 fois l'autre ; ce qui l'a changée tombe à trois pouls près. */
-const COTE = 10, FOIS = 1.7, PRES = 3 * POULS;
+const POULS = 60, POULS_MAX = 512;   // une partie du Dédale tient en 120 pouls
+/** Une allure se compare à une autre sur une minute au moins de chaque côté ; elle a changé quand elle est au moins 1,7 fois l'autre ; ce qui l'a changée tombe à trois pouls près,
+ * et ton bras, jusqu'à dix avant : arrivé, il mange encore un moment (allure.js, REVIENT ; mesuré, deux à six). */
+const COTE = 10, FOIS = 1.7, PRES = 3 * POULS, REVIENT = 10 * POULS;
 /** Ce que ton cœur aurait fait en courant : un pas toutes les deux secondes. */
 const COURT = 1 / 20;
 const LENTES = [A.bras, A.vide, A.revient], COUPE = [A.coupe, A.loin];
@@ -13,7 +14,7 @@ const LENTES = [A.bras, A.vide, A.revient], COUPE = [A.coupe, A.loin];
 /**
  * Le suivi d'une partie : `trame(vue, sortie, forte)` à chaque image, dans l'ordre ; `sortie`, celle de creerSortie (ou null) ; `forte`, la Garde de ton cœur est Forte. `compte` :
  * `ordre`, le tic de ton premier ordre (− 1 : jamais) ; `sans`, `attend`, `coupe` et `lent`, les tics passés sans ordre, à attendre ton corps, coupé de lui, et à marcher lentement ; `pasLents`, les pas de ce
- * temps-là ; `cause`, ce qui le ralentissait le plus (ALLURES : bras ou vide) ; `reste`, les pas jusqu'à la sortie ; `fin`, la fin datée ; `tic`, le dernier lu ; `coupeDe`, depuis quand il est coupé (− 1).
+ * temps-là ; `parBras`, `parVide`, ce qui le ralentissait ; `brasDe`, le tic où ton bras a tenu tout son chemin jusqu'à la sortie, la première fois, et `forteDe`, depuis quand sa Garde est Forte (− 1) ; `reste`, les pas jusqu'à la sortie ; `fin`, la fin datée ; `tic`, le dernier lu ; `coupeDe`, depuis quand il est coupé (− 1).
  */
 export function creerCompteDedale() {
   const pas = new Int32Array(POULS_MAX), etat = new Uint8Array(POULS_MAX), part = new Int32Array(A.loin + 1), c = {};
@@ -24,18 +25,18 @@ export function creerCompteDedale() {
     compte: c, pas, etat,
     trame(vue, sortie, forte) {
       const tic = vue.tic; if (tic < dernier) vider();
-      const C = vue.coeurs, cx = C[CO_X], cy = C[CO_Y], d = dernier < 0 || cx < 0 || x < 0 ? 0 : Math.max(Math.abs(cx - x), Math.abs(cy - y)), dt = dernier < 0 ? 0 : tic - dernier;
+      const C = vue.coeurs, cx = C[CO_X], cy = C[CO_Y], d = dernier < 0 || cx < 0 || x < 0 ? 0 : Math.max(Math.abs(cx - x), Math.abs(cy - y)), dt = dernier < 0 ? 0 : tic - dernier, marche = d <= 1 + Math.ceil(dt / 10);   // un pas par seconde au plus ; plus loin, il a changé de morceau, ou c'est un autre cœur
       const ordre = vue.trajets !== undefined && vue.trajets[TJ_ETAT] !== 0, a = ordre && sortie !== null ? sortie.allure : A.rien, p = Math.min(POULS_MAX - 1, Math.floor(Math.max(0, tic - 1) / POULS));
       dernier = tic; x = cx; y = cy; c.tic = tic; c.fin = vue.objectifActe[OA_FIN]; if (sortie !== null) c.reste = sortie.pas;
       if (p !== pouls) { part.fill(0); pouls = p; }
-      if (d > 0 && d <= SAUT) { pas[p] += d; c.total += d; }
+      if (d > 0 && marche) { pas[p] += d; c.total += d; }
       if (dt > 0) { part[a] += dt; for (let k = 0; k < part.length; k++) if (part[k] > part[etat[p]]) etat[p] = k; }
       if (ordre && c.ordre < 0) c.ordre = tic;
       if (!forte) c.forteDe = -1; else if (c.forteDe < 0) c.forteDe = tic;
-      const tenu = ordre && sortie !== null && sortie.tenu === true; if (!tenu) c.brasDe = -1; else if (c.brasDe < 0) c.brasDe = tic;
+      if (c.brasDe < 0 && ordre && sortie !== null && sortie.tenu === true) c.brasDe = tic;
       if (!COUPE.includes(a)) c.coupeDe = -1; else if (c.coupeDe < 0) c.coupeDe = tic;
       if (sortie !== null && sortie.pas === 0) return;   // sorti
-      if (!ordre) c.sans += dt; else if (a === A.attend) c.attend += dt; else if (COUPE.includes(a)) c.coupe += dt; else if (LENTES.includes(a)) { c.lent += dt; if (d <= SAUT) c.pasLents += d; if (a === A.vide) c.parVide += dt; else c.parBras += dt; }
+      if (!ordre) c.sans += dt; else if (a === A.attend) c.attend += dt; else if (COUPE.includes(a)) c.coupe += dt; else if (LENTES.includes(a)) { c.lent += dt; if (marche) c.pasLents += d; if (a === A.vide) c.parVide += dt; else c.parBras += dt; }
     },
   };
 }
@@ -52,7 +53,7 @@ export function deuxAllures({ compte: c, pas, etat }) {
   if (j < COTE || n - j < COTE) return seule;
   g = 0; const vus = new Int32Array(A.loin + 1); for (let k = 0; k < j; k++) { g += pas[de + k]; vus[etat[de + k]]++; }
   let cause = A.rien, plus = 0; for (const k of [A.bras, A.vide, A.attend, A.coupe, A.loin]) if (vus[k] > plus) { plus = vus[k]; cause = k; }
-  const a = (de + j) * POULS, garde = c.forteDe >= 0 ? Math.abs(c.forteDe - a) : Infinity, bras = c.brasDe >= 0 ? Math.abs(c.brasDe - a) : Infinity, par = garde <= PRES && garde <= bras ? 'garde' : bras <= PRES ? 'bras' : '';
+  const a = (de + j) * POULS, garde = c.forteDe >= 0 ? Math.abs(c.forteDe - a) : Infinity, bras = c.brasDe >= 0 && a - c.brasDe <= REVIENT ? Math.max(0, c.brasDe - a) : Infinity, par = garde <= PRES && garde <= bras ? 'garde' : bras <= PRES ? 'bras' : '';
   return { avant: g / j, apres: (S - g) / (n - j), a, par, quand: par === 'garde' ? c.forteDe : par === 'bras' ? c.brasDe : a, cause };
 }
 

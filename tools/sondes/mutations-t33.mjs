@@ -30,7 +30,7 @@ const MUTATIONS = [
   ['S11', '« ce bras mangeait », de tous', TX, '${mange ? \', ce bras mangeait\' : \'\'}.`);', ', ce bras mangeait.`);', suite],
   // C : ce que la carte de fin retient
   ['C1', 'une partie rejouée garde le compte d\'avant', CD, 'if (tic < dernier) vider();', '', fin],
-  ['C2', 'un autre cœur compte pour des pas', CD, 'if (d > 0 && d <= SAUT) { pas[p] += d;', 'if (d > 0) { pas[p] += d;', fin],
+  ['C2', 'un autre cœur compte pour des pas', CD, 'if (d > 0 && marche) { pas[p] += d;', 'if (d > 0) { pas[p] += d;', fin],
   ['C3', 'le premier ordre est le dernier', CD, 'if (ordre && c.ordre < 0) c.ordre = tic;', 'if (ordre) c.ordre = tic;', fin],
   ['C4', 'la Garde Forte quittée compte encore', CD, 'if (!forte) c.forteDe = -1; else if', 'if (forte) if', fin],
   ['C5', 'un petit écart fait deux allures', CD, 'FOIS = 1.7', 'FOIS = 1.2', fin],
@@ -43,14 +43,18 @@ const MUTATIONS = [
   ['C12', 'arrêté en route, lu comme parti trop tard', CD, '(2 * c.ordre >= c.sans ? \'tard\' : \'sans\')', '\'tard\'', fin],
   ['C13', 'le Trésor vide passe pour le bras', CD, 'if (a === A.vide) c.parVide += dt; else c.parBras += dt;', 'c.parBras += dt;', fin],
   ['C14', 'ce qui le ralentissait : le premier, pas le plus fréquent', CD, 'if (vus[k] > plus) {', 'if (vus[k] > 0) {', fin],
+  ['C15', 'ton bras n\'est cru que s\'il arrive au moment même', CD, 'REVIENT = 10 * POULS;', 'REVIENT = 0;', fin],
+  ['C16', 'ton bras arrivé il y a longtemps est donné pour la cause', CD, 'REVIENT = 10 * POULS;', 'REVIENT = 60 * POULS;', fin],
+  ['C17', 'son bras qui recule un instant recommence son heure', CD, 'if (c.brasDe < 0 && ordre && sortie !== null && sortie.tenu === true) c.brasDe = tic;', 'if (!(ordre && sortie !== null && sortie.tenu === true)) c.brasDe = -1; else if (c.brasDe < 0) c.brasDe = tic;', fin],
   // L : les lignes
   ['L1', 'le suivi n\'arrive pas à la carte', FI, 'if (lieu === \'dedale\' && dedale !== null && dedale.compte.tic >= 0) return lignesDedale(cause, dedale);', '', fin],
   ['L2', 'l\'avance comptée depuis le début', FI, '`Ton cœur est sorti avec ${reste(c.tic, c.fin)} d\'avance.`', '`Ton cœur est sorti avec ${duree(c.tic)} d\'avance.`', fin],
   ['L3', 'sans ordre, une allure quand même', FI, 'if (d === null || !datee(c.fin)) return', 'if (!datee(c.fin)) return', fin],
-  ['L4', 'ton bras arrivé, sans le dire', FI, ' : d.par === \'bras\' ? ` : ton bras est arrivé ${il(d.quand)}` : `, ${il(d.quand)}`;', ' : `, ${il(d.quand)}`;', fin],
+  ['L4', 'ton bras arrivé, sans le dire', FI, ' : d.par === \'bras\' ? `', ' : d.par === \'aucun\' ? `', fin],
   ['L5', 'coupé de son corps à sa mort, sans le dire', FI, '...(c.coupeDe >= 0 ? [`Il était coupé de ton corps depuis ${duree(c.tic - c.coupeDe)}.`] : []), ', '', fin],
   ['L6', 'le geste d\'un cœur coupé, pour tous', FI, 'GESTES_DEDALE[c.coupeDe >= 0 ? \'coupe\' : \'mort\']', 'GESTES_DEDALE.coupe', fin],
   ['L7', 'les pas qui restaient, sans les dire', FI, 'pas = c.reste > 0 ? ` : il lui restait ${c.reste} pas` : \'\'', 'pas = \'\'', fin],
+  ['L8', 'à l\'arrêt, une allure quand même', FI, 'd.avant < ARRET ?', 'd.avant < 0 ?', fin],
   // G : [Garde Forte] dans l'Objectif déplié
   ['G1', 'le remède, même quand la Garde est Forte', HU, 'return gardeForte(vue) ? PANNEAU_SORTIE.allures[a] : a === ALLURES.bras', 'return a === ALLURES.bras', objectif],
   ['G2', 'le remède sans prix dit avant que ton bras soit au bout', HU, ' : sortie.tenu ? REMEDES[a] : PANNEAU_SORTIE.allures[a];', ' : REMEDES[a];', objectif],
