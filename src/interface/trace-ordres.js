@@ -13,9 +13,10 @@ import { bulleJalonRefuse, BULLES } from './textes/ordres.js';
 import { bullePoussee } from './textes/ressenti.js';
 import { conseilCoeur } from './propositions.js';
 import { tronquer } from './garde.js';
+import { apercuDuClic } from './passage-appel.js';
 import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
-import { TETE_JALON, RAYON_JALON } from './selection.js';
+import { TETE_JALON, RAYON_JALON, RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
 
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
 const ECART_BULLE = 52, BORD_BULLE = 6, HAUTEUR_BULLE = 24;
@@ -31,7 +32,7 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
       trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
       eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
@@ -206,8 +207,9 @@ function sousPanneau(B, Q) {
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
-  const p = t.p, v = etat.visee ?? null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null, W = vue.W;
+  const p = t.p, v = apercuDuClic(etat.visee) === null ? etat.visee ?? null : null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null, W = vue.W;
   t.nJalons = 0; t.nChemins = 0; t.nPoussees = 0;
+  o.survol = v !== null && v.survol === true;   // (211 a) le passage d'une rupture, sous la souris : aucun mot de la carte ne lui cède (lentilles.js)
   // les Routes posées : le chemin du corps au dernier jalon par ceux qui restent
   const E = vue.epingles, R = vue.ordres;
   if (R !== undefined) for (let r = 0; r < EP_LIGNES; r++) {
@@ -295,6 +297,34 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   }
   return o;
 }
+/** (Décision 211 a) L'aperçu `v` d'un clic (apercuDuClic) : `{ chemins, bulle }`, les formes d'ordresDans, son trait et son mot, null sans l'un ou l'autre. `scene` : la dernière de lentilles.js, ou null. */
+export function apercuDans(sortie, v, scene, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
+  const t = travail(sortie), o = t.o, p = t.p, l = v.trait; o.echelle = echelle; t.eviter = eviter; t.nChemins = 0; o.bulle = null;
+  if (l !== null) poserTrait(t, camera, l, v.limite === true);
+  tronquer(o.chemins, t.nChemins);
+  if (v.mot === null) return o;
+  let depuis = Infinity;
+  if (l !== null) { centreDans(camera, l[l.length - 4], l[l.length - 3], p); depuis = p.y; }
+  centreDans(camera, v.x, v.y, p); t.eviter = autour(t, scene, eviter); poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer, depuis); o.bulle = t.bulle; o.yVise = p.y;
+  if (t.eviter !== eviter && sousPanneau(t.bulle, eviter)) { t.eviter = eviter; poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer, depuis); }   // un panneau la cacherait : il passe avant
+  const E = scene?.objectif ? scene.objectif.etiquette : null;
+  if (E !== null) cederBulle(o, E, camera, eviter);
+  if (scene?.menaces) cederMenaces(o, scene.menaces, E, camera, eviter);
+  return o;
+}
+
+// (211-3) Ce que le mot de l'aperçu ne couvre pas : les panneaux, puis, s'il a une autre place, les épingles posées ou qui partent et les cœurs de la scène
+function autour(t, scene, eviter) {
+  if (scene === null) return eviter;
+  const Q = t.autour ??= [], e = scene.epingles, a = scene.attendus, c = scene.coeurs; let n = 0;
+  for (let k = 0; k < eviter.length; k++) { const q = eviter[k]; n = boite(Q, n, q.x, q.y, q.l, q.h); }
+  for (let k = 0; k < e.length; k++) n = boite(Q, n, e[k].x - RAYON_TETE, e[k].y - SOMMET_EPINGLE, 2 * RAYON_TETE, SOMMET_EPINGLE);
+  for (let k = 0; k < a.length; k++) n = boite(Q, n, a[k].x - RAYON_TETE, a[k].y - SOMMET_EPINGLE, 2 * RAYON_TETE, SOMMET_EPINGLE);
+  for (let k = 0; k < c.length; k++) n = boite(Q, n, c[k].x - c[k].r, c[k].y - c[k].r, 2 * c[k].r, 2 * c[k].r);
+  tronquer(Q, n);
+  return Q;
+}
+function boite(Q, n, x, y, l, h) { const q = Q[n] ?? (Q[n] = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }); q.x = x; q.y = y; q.l = l; q.h = h; return n + 1; }
 
 const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', limite: 'rgba(240, 232, 205, 0.6)', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)' });
 const PLEIN = [], ESQUISSE = [2, 7], ATTENDUE = [9, 6], TIRETS_JALON = [4, 3], TIRETS_PLAQUE = [5, 3];
@@ -327,15 +357,21 @@ function mesuresDe(e) {
 // la goutte d'un jalon, la pointe sur sa cellule
 const DEMI_GOUTTE = Math.acos(RAYON_JALON / TETE_JALON), GOUTTE_DE = Math.PI / 2 + DEMI_GOUTTE, GOUTTE_A = 2.5 * Math.PI - DEMI_GOUTTE, TOUR = 2 * Math.PI;
 function goutte(ctx, x, y, M) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y - M.tete, M.rayon, GOUTTE_DE, GOUTTE_A); ctx.closePath(); }
-/** Trace l'éclairage, les chemins, le disque et le trait de `o` (ordresDans) sur `ctx`. */
-export function tracerOrdres(ctx, o, e) {
-  const M = mesuresDe(e), L = M.epais;
-  if (o.eclairees !== null) tracerEclairees(ctx, o.eclairees, L);
+function tracerChemins(ctx, o, L) {
   for (let k = 0; k < o.chemins.length; k++) {
     const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' || g === 'appel' || g === 'limite' ? ESQUISSE : ATTENDUE;
     ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E6]; suivre(ctx, c);
     ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : g === 'limite' ? COULEURS.limite : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
   }
+}
+/** (211 a) Le trait de l'aperçu d'un clic (apercuDans), et la plaque d'un mot, à l'échelle `e`, sur leurs toiles (survol.js). */
+export const tracerApercu = (ctx, o, e) => tracerChemins(ctx, o, mesuresDe(e).epais);
+export const tracerPlaque = (ctx, B, e) => plaque(ctx, B, mesuresDe(e).epais);
+/** Trace l'éclairage, les chemins, le disque et le trait de `o` (ordresDans) sur `ctx`. */
+export function tracerOrdres(ctx, o, e) {
+  const M = mesuresDe(e), L = M.epais;
+  if (o.eclairees !== null) tracerEclairees(ctx, o.eclairees, L);
+  tracerChemins(ctx, o, L);
   ctx.setLineDash(PLEIN);
   for (let k = 0; k < o.poussees.length; k++) tracerPoussee(ctx, o.poussees[k], L);
   if (o.disque !== null) {

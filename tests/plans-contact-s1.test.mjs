@@ -13,7 +13,7 @@ import { coeurAzur, distancesCorps } from '../src/interface/vue-ecran.js';
 import { coeurMange } from '../src/interface/nourrice.js';
 import { coupeQuiAffame } from '../src/interface/automates/coupe-affame.js';
 import { mesurerPlan, PLANS } from '../tools/sondes/plans-contact.mjs';
-import { comparer, REACTION, routeVers } from '../tools/sondes/suivre-ecran.mjs';
+import { comparer, partieSuivie, REACTION, routeVers } from '../tools/sondes/suivre-ecran.mjs';
 import { apercuRoute } from '../src/interface/route.js';
 import { vueDe } from './aides/viser-163.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
@@ -95,12 +95,12 @@ test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le j
 
 // ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran
 
-test('189 (c) : à la même graine, `ordres` joue comme `vivres` jusqu\'à la première proposition, puis donne son ordre deux secondes après, et la règle l\'accepte', () => {
-  // (décision 209, lot T2b-6 : [D'abord] ne sort plus, la première proposition est le Cœur, à la graine 1 vers le tic 1 400. Forme d'avant : `fin: 1000`, et 'dabord')
-  const a = mesurerPlan('vivres', 1, { fin: 1500 }), b = mesurerPlan('ordres', 1, { fin: 1500 });
-  assert.deepEqual(a.propositions.map(p => [p.id, p.tic]), b.propositions.map(p => [p.id, p.tic]), 'la même proposition, au même tic');
-  assert.ok(b.propositions.length >= 1); assert.ok(a.propositions.every(p => p.suivi === null), 'le témoin ne suit rien');
-  assert.deepEqual(b.propositions.map(p => [p.id, p.suivi - p.tic, p.fait]), [['coeur', REACTION, 'fait']]); assert.deepEqual(b.refusSuivis, {});
+test('189 (c), 209 : à Premier contact, l\'écran ne propose plus rien : `ordres` joue comme `vivres` ; au Détour, qui suit donne son ordre deux secondes après, et la règle l\'accepte', () => {
+  // (décision 209, lot T2b-6 : [D'abord], puis [Cœur] ne sortent plus. Formes d'avant : la première proposition de Premier contact, 'dabord', puis 'coeur' vers le tic 1 400)
+  const a = mesurerPlan('vivres', 1, { fin: 1500 }), b = mesurerPlan('ordres', 1, { fin: 1500 }); assert.deepEqual(b.propositions, []); assert.deepEqual({ ...b, plan: 'vivres' }, a);
+  const sans = partieSuivie('detour', 1, { duree: 2300, suit: false }), suit = partieSuivie('detour', 1, { duree: 2300 });
+  assert.deepEqual(sans.propositions.map(p => [p.id, p.tic]), suit.propositions.map(p => [p.id, p.tic]), 'la même proposition, au même tic'); assert.ok(sans.propositions.every(p => p.suivi === null), 'le témoin ne suit rien');
+  assert.deepEqual(suit.propositions.map(p => [p.id, p.suivi - p.tic, p.fait]), [['relier', REACTION, 'fait']]); assert.deepEqual(suit.refus, {});
 });
 
 test('189 (c) : la Route de qui suit l\'écran contourne la roche par deux jalons au moins, que l\'aperçu accepte ; sans chemin, il n\'en trace pas', () => {
