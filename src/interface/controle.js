@@ -109,7 +109,7 @@ import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, me
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JE_FIN, JE_X, JE_LARGEUR, JE_LIGNES, JE_PREMIER,
-  JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, TYPE_MORSURE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
+  JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, TYPE_MORSURE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, TJ_ETAT, TJ_LARGEUR, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RELIER, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
   GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
   OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON, PP_APERCU, PP_LARGEUR, PP_DETAIL, PS_SOMMETS,
@@ -267,7 +267,12 @@ export function creerControle({
     if (c.type === 'remplacer') o.remplace = c.epingle;
     attendus = [...attendus, o];
   }
+  // (décision 230, au téléphone) l'Objectif est ouvert jusqu'au premier ordre du joueur, puis plié ; son toucher bascule (`pli`, null : ni l'un ni l'autre), l'ordre d'après le replie
+  const REGLAGES = new Set(['regler', 'retenue', 'pioche']);
+  let ordonne = false, pli = null;
+  const dejaOrdonne = v => { for (let r = 0; r < EP_LIGNES; r++) if (v.epingles[r * EP_LARGEUR + EP_NUMERO] > 0) return true; if (v.trajets) for (let h = 0; h < CO_LIGNES; h++) if (v.trajets[h * TJ_LARGEUR + TJ_ETAT] > 0) return true; return false; };
   const soumettre = (c, points = null) => {
+    if (!REGLAGES.has(c.type)) { ordonne = true; pli = null; }
     soumisesAu.set(COMMANDES[c.type] ?? COMMANDES.autre, Math.max(0, ticVu)); attendre(c, points);
     if (prendJeton(c)) { enVol++; if (c.type === 'pousser') rendus++; }
     if (c.type === 'mordre') jusquici = null;
@@ -1765,6 +1770,7 @@ export function creerControle({
   function trame(v) { parTrame = true; suivreTrame(v); parTrame = false; }
   function suivreTrame(v) {
     vue = v; boiteLue = false; version++;
+    if (!ordonne) ordonne = dejaOrdonne(v);   // une partie reprise
     if (lecture !== null && !lecture.doigt && solNu(lecture.x, lecture.y)) lecture = null;   // (211 a) ce qu'on lisait n'y est plus
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; rendus = 0; attendus = AUCUN_ATTENDU; porteuseDue = -1; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
     oublierMorts(v);
@@ -2224,6 +2230,8 @@ export function creerControle({
         feuille = feuille && feuille.genre === 'objectif' ? null : { genre: 'objectif', puces: [] };
         return true;
       }
+      // (décision 230) au téléphone, l'Objectif du dédale : plié ou rouvert
+      case 'plierObjectif': pli = !(pli ?? ordonne); return true;
       // (décision 164 b) l'aperçu d'une Morsure hors de portée : l'Appel jusqu'à elle, à la place de la Morsure
       case 'appelJusquici': {
         if (!fantome || !vue || !tropLoin(vue, fantome)) return false;
@@ -2519,7 +2527,7 @@ export function creerControle({
 
   /** L'état de l'écran que lisent le bandeau, les feuilles, les lentilles et observer() : un objet neuf à chaque appel. */
   function etat() {
-    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte,
+    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte, objectifPlie: pli ?? ordonne,
       // une Morsure due dit ce qu'elle attend tant qu'elle attend, sous un message plus frais
       message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
