@@ -1,7 +1,7 @@
 // Une coupe annoncée a toujours une fin dite (décision 215 d, complétée sur le constat de la réunion de T2b-9 et de T2b-4) : parée ; tombée d'elle-même (« Pas de coupe », « n'a pas coupé ») ; elle te sépare
 // d'un morceau (« Rompu ici : coupe d'une rivale ») ; ou elle t'a pris des cellules sans rien séparer de gros (« Azur a coupé : tu perds N cellules. »). Avant : la dernière ne disait rien, 7 fins sur 28 dans
 // cinq parties ; la perte ne se lisait qu'au panneau Économie. La vérité se lit ici dans le monde, l'annonce et la coupe, par un code qui n'est pas celui de l'écran.
-// Mutations : tools/sondes/mutations-t2b9.mjs, W1 à W7.
+// Mutations : tools/sondes/mutations-t2b9.mjs, W1 à W11.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { partieEcranJ2 } from '../tools/arene-ecran.mjs';
@@ -55,6 +55,11 @@ test('215 (d) : « Azur a coupé : tu perds N cellules. », le nombre de la règ
   assert.deepEqual(dire([coupe(4, AZUR, 1)]).map(a => net(a.texte)), ['Azur a coupé : tu perds 4 cellules.'], 'arrêtée par ton cœur, elle a coupé quand même');
   assert.deepEqual(dire([coupe(3), rupture]).map(a => net(a.texte).slice(0, 34)), ['Rompu ici : coupe d\'une rivale. Ce']);
   assert.deepEqual(dire([coupe(5, 1)]), [], 'ta Lame sur ton corps');
+  // elle n'a trouvé aucune cellule à toi : la phrase d'avant, une fois, que la règle ait refusé la coupe ou non
+  const RIEN = ['Azur n\'a pas coupé : elle n\'a rien tranché.'], tombee = { type: 'annonceTombee', a1: AZUR, a2: 52 * 104 + 67, a3: GENRES_INTENTION.coupeEtrangere };
+  assert.deepEqual(dire([coupe(0)]).map(a => net(a.texte)), RIEN); assert.deepEqual(dire([coupe(0, AZUR, 1), tombee]).map(a => net(a.texte)), RIEN);
+  // la part que tenait une cellule tombe après le coup : pas de seconde fin ; une partie recommencée redit la sienne
+  const r = creerRessenti(), l = []; for (const [tic, e] of [[359, []], [360, [coupe(3)]], [365, [rupture]], [359, []], [360, [coupe(3)]]]) { r.trame(lire([], { corps, tic, evenements: e })); l.push(...r.annonces().filter(a => finDe(net(a.texte)).length > 0).map(a => finDe(net(a.texte))[0])); } assert.deepEqual(l, ['prise', 'prise']);
   // la page : sa ligne prend la place tout de suite
   const c = avecAnnonces(creerCarnet()); c.commencer?.(0); c.annoncer({ cle: 'usure', texte: 'Une épingle est usée.' }, 1); for (const a of dire([coupe(2)])) c.annoncer(a, 2); c.avancer(2); assert.equal(net(c.ligne().texte), 'Azur a coupé : tu perds 2 cellules.');
 });

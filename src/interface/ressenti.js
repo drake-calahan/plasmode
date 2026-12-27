@@ -10,7 +10,7 @@ import {
   OR_SEUIL, OR_RESTE, OR_LARGEUR, EC_GENRE, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, TYPES_EPINGLE,
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
-  IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE,
+  IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, coupeurDe,
   BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
@@ -28,7 +28,7 @@ import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './
 import {
   etiquetteRupture, ligneRupture, BOUCLE_PERDUE, ligneBoucle, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, passageFerme, lignePassage, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, lignePart, ligneMorsureFinie, ligneChute, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ligneParee, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ligneParee, ligneCoupee, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS,
 } from './textes/ressenti.js';
 import { creerGain } from './gain.js';
 import { creerSeconds, DUREE_NOMME } from './seconds.js';
@@ -100,6 +100,7 @@ export function creerRessenti() {
   const boucles = creerBoucles();   // (décision 211-6) deux chemins de ton corps qui n'en font plus qu'un
   const perdus = new Set();   // (212 a) les ordres dont l'écran a déjà dit que leur cœur est sorti de vue
   const tues = [];   // les ruptures tues (190 e) des dix derniers tics : { c : la cellule morte, cause, t }
+  let finCoupe = -Infinity;   // (215 d) le tic où la fin d'une coupe annoncée s'est dite : une seule par coupe
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], enPlace = null, ticSecond = -Infinity;   // ticSecond : la dernière naissance d'un second cœur du joueur ; enPlace : la phrase vraie d'un cœur affamé qui reste en place, à cette trame
 
   // les cœurs du joueur de la trame, dans l'ordre du champ 11
@@ -120,14 +121,15 @@ export function creerRessenti() {
     return cx < 0 ? null : { x: cx, y: cy };
   }
 
-  // (215 d) la coupe d'une rivale s'annonce : sa fin se dit chaque fois, une phrase par coup
-  const silenceDe = cause => (cause === CAUSES_RUPTURE.coupeEtrangere ? 1 : SILENCE_RUPTURE);
+  // (215 d) la coupe d'une rivale s'annonce : sa fin se dit chaque fois, une phrase par coup, la part qui tombe juste après comprise ; une autre cause, une fois en trente secondes
+  function finDite(t) { if (t - finCoupe <= APPARIEMENT) return false; finCoupe = t; return true; }
+  function seDit(t, cle, cause) { if (cause === CAUSES_RUPTURE.coupeEtrangere) return finDite(t); if (t - (silences.get(cle) ?? -Infinity) < SILENCE_RUPTURE) return false; silences.set(cle, t); return true; }
   // la croix d'une rupture, à la cellule morte `c`, et sa ligne de carnet ; (215 d) celle d'une coupe annoncée ne fait pas la queue
   function rompu(vue, c, cause) {
     const W = vue.W, t = vue.tic, souche = cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, c) : 0, reste = souche > 0 && resteAutour(vue, c);   // (décisions 163 g et 172 c)
     ticRupture = t;
     modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), dit: ligneRupture(cause, souche, reste), t0: t, soi: true });
-    if (!(t - (silences.get(cause) ?? -Infinity) < silenceDe(cause))) { silences.set(cause, t); annonces.push({ cle: `rupture.${cause}`, texte: conseilDe(vue, ligneRupture(cause, souche, reste)), presse: cause === CAUSES_RUPTURE.coupeEtrangere }); }
+    if (seDit(t, cause, cause)) annonces.push({ cle: `rupture.${cause}`, texte: conseilDe(vue, ligneRupture(cause, souche, reste)), presse: cause === CAUSES_RUPTURE.coupeEtrangere });
   }
   // (décision 211-6) une boucle perdue : sa croix, qui se touche comme celle d'une rupture, et sa ligne, avec la cause que la règle donne si une cellule s'est détachée là au même tic. La rupture
   // qui se dit déjà dans cette brèche garde sa croix, seule
@@ -137,8 +139,7 @@ export function creerRessenti() {
     const q = tues.find(r => r.t === t && boucles.la(r.c)), souche = q?.cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, q.c) : 0;
     const dit = ligneBoucle(q?.cause ?? 0, souche, souche > 0 && resteAutour(vue, q.c), (vue.porteeLame[o.c] & PL_SOL_EN_PLAIE) !== 0);
     modele.ruptures.push({ x, y: (o.c - x) / W, texte: BOUCLE_PERDUE, dit, t0: t, soi: true, a: o.a, b: o.b });
-    if (t - (silences.get('boucle') ?? -Infinity) < silenceDe(q?.cause)) return;
-    silences.set('boucle', t); annonces.push({ cle: 'rupture.boucle', texte: dit, presse: q?.cause === CAUSES_RUPTURE.coupeEtrangere });
+    if (seDit(t, 'boucle', q?.cause)) annonces.push({ cle: 'rupture.boucle', texte: dit, presse: q?.cause === CAUSES_RUPTURE.coupeEtrangere });
   }
   // les croix des boucles refaites partent, une fois par seconde
   function bouclesRefaites(vue) {
@@ -163,10 +164,11 @@ export function creerRessenti() {
 
   function evenements(vue) {
     const E = vue.evenements, W = vue.W, t = vue.tic;
-    let delie = -1;   // les cellules de la plus grande part séparée dite à ce pas ; −1 sans annonce
+    let delie = -1, coupeur = 0, pris = 0;   // les cellules de la plus grande part séparée dite à ce pas ; −1 sans annonce ; (215 d) la rivale qui t'a coupé à ce tic, et ce qu'elle t'a pris
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
-      if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
+      if (type === EVENEMENTS.coupe && a1 === JOUEUR && coupeurDe(a3) > JOUEUR) { coupeur = coupeurDe(a3); pris += a2; }
+      else if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
         // (décision 190 e) une cellule du bord qui tombe ne coupe rien : ni croix, ni phrase, ni silence ; elle se retient dix tics, la part qu'elle tient peut grandir
         // (décision 211-6) sauf si ce morceau porte un organe
         if (morceauRompu(vue, a2) < ROMPU_MIN && !organePerdu(vue, a2)) tues.push({ c: a2, cause: a3, t }); else rompu(vue, a2, a3);
@@ -184,7 +186,7 @@ export function creerRessenti() {
         const issue = issues.tombee(vue, a1, a3, a2), texte = annonceTombee(a3, rivales.get(a1)?.souche ?? soucheDe(vue, a1), issue);
         if (issue === 'paree') parades.paree();
         // (206) la carte ne l'écrit plus : le carnet le dit ; (215 d) la fin d'une coupe annoncée, tout de suite : elle répond au geste, ou à l'annonce qui vient de se dire
-        if (texte !== null) { modele.parees.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte, age: 0, t0: t }); annonces.push({ cle: 'paree', texte: ligneParee(a3, texte, issue), presse: a3 === GENRES_INTENTION.coupeEtrangere }); }
+        if (texte !== null) { modele.parees.push({ x: a2 % W, y: (a2 - a2 % W) / W, texte, age: 0, t0: t }); annonces.push({ cle: 'paree', texte: ligneParee(a3, texte, issue), presse: a3 === GENRES_INTENTION.coupeEtrangere }); if (a3 === GENRES_INTENTION.coupeEtrangere) finCoupe = t; }
       } else if (type === EVENEMENTS.odeurSuivie && a3 >= 0) {
         // (161 k) l'épingle a changé de place toute seule : l'écran dit pourquoi, au flocon où elle est, comme une annonce parée
         // (T2b-1b, 199 f) deux ordres vont au même flocon au même tic : une étiquette, une ligne
@@ -228,6 +230,8 @@ export function creerRessenti() {
     while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();
     if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) separe(vue, delie);   // (190 e, 205 e) une part de moins de cinq cellules ne coupe rien. Forme d'avant : une croix pour une cellule
     const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue);
+    // (215 d) une coupe annoncée a toujours une fin dite : ce qu'elle t'a pris, si rien d'autre ne l'a dite
+    if (coupeur > 0 && finDite(t)) { const souche = rivales.get(coupeur)?.souche ?? soucheDe(vue, coupeur), G = GENRES_INTENTION.coupeEtrangere; annonces.push({ cle: 'coupee', texte: pris > 0 ? ligneCoupee(souche, pris) : ligneParee(G, annonceTombee(G, souche, '')), presse: true }); }
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
   }
   // (décision 155 f) un bras est arrivé sur son épingle, qui s'efface : le trou qui reste devant l'autre bras, et quoi faire
@@ -551,7 +555,7 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { suiviBras.oublier(); tues.length = 0; perdus.clear(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); parades.oublier(); ticRupture = ticSecond = -Infinity; coeursAvant = []; }
+      if (vue.tic < dernierTic) { suiviBras.oublier(); tues.length = 0; perdus.clear(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); parades.oublier(); ticRupture = ticSecond = finCoupe = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic, reprise = dernierTic < 0 || vue.tic < dernierTic;
       if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: (o.prise ? morsurePrise : morsureSansCible)(o.n), age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); for (const o of issues.finies) annonces.push({ cle: 'morsureFinie', texte: ligneMorsureFinie(o.prise, o.n) }); parades.trame(vue, soucheDe); annonces.push(...parades.lignes); }
       if (reprise) { reprendreSorts(vue); if (ticSecond < 0) ticSecond = vue.tic; }   // (203 d) une partie reprise nomme d'abord ses seconds cœurs

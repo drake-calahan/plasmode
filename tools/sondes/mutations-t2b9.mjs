@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche T2b-9, « une coupe annoncée se pare » (décisions 215 d et 219 f du cahier du J3 ; docs/v2/s1/lot-t2b-9.md), sur le modèle de mutations-t2b7.mjs.
-// A : la règle, la cellule qui porte la coupe, ce qu'elle coûte, le passage fermé ; B : le geste, toucher les ciseaux, et son trait ; C : ce que l'écran dit dès l'annonce ; D : ce qu'elle est devenue ; U : la même chose sur la carte dessinée (T2b-4) ; V : la ligne du bas, devant les bulles.
+// A : la règle, la cellule qui porte la coupe, ce qu'elle coûte, le passage fermé ; B : le geste, toucher les ciseaux, et son trait ; C : ce que l'écran dit dès l'annonce ; D : ce qu'elle est devenue ; U : la même chose sur la carte dessinée (T2b-4) ; V : la ligne du bas, devant les bulles ; W : une fin dite, une seule.
 // Relevé : docs/v2/s1/releves/t2b9-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b9.mjs <copie> [--json] [--seules=A1,C2,…]
@@ -14,8 +14,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const RI = 'src/logique/rivales/rivale.js', PO = 'src/logique/rivales/porteuse.js', CO2 = 'src/logique/coupe.js', TR = 'src/logique/trame.js', PA = 'src/interface/parer.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js';
 const ET = 'src/interface/etiquettes.js', RE = 'src/interface/ressenti.js', CA = 'src/interface/carnet.js', IS = 'src/interface/issues.js', TP = 'src/interface/textes/parades.js', TE = 'src/interface/textes/ressenti.js';
-const SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js';
-const signes = ['tests/parer-signes-215.test.mjs'], ligne = ['tests/ligne-presse-215.test.mjs'], regle = ['tests/coupe-paree-215.test.mjs'], ecran = ['tests/parer-ecran-215.test.mjs'], coupe = ['tests/coupe-paree-215.test.mjs', 'tests/coupe-etrangere.test.mjs'];
+const SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', FO = 'src/logique/trame-format.js';
+const signes = ['tests/parer-signes-215.test.mjs'], ligne = ['tests/ligne-presse-215.test.mjs'], fin = ['tests/fin-coupe-215.test.mjs'], regle = ['tests/coupe-paree-215.test.mjs'], ecran = ['tests/parer-ecran-215.test.mjs'], coupe = ['tests/coupe-paree-215.test.mjs', 'tests/coupe-etrangere.test.mjs'];
 const MUTATIONS = [
   ['A1', 'sa mort ne la fait pas tomber', RI, 'if (i < 0 || (monde.proprio[i] === o && (C.reliee === 0 || monde.tDelie[i] < 0))) continue;', 'if (i < 0 || C.reliee === 0 || monde.tDelie[i] < 0) continue;', regle],
   ['A2', 'coupée de son cœur, elle la porte encore', RI, '(C.reliee === 0 || monde.tDelie[i] < 0))) continue;', 'true)) continue;', regle],
@@ -96,13 +96,24 @@ const MUTATIONS = [
   ['V4', 'la ligne ne sait plus qu\'elle presse', CA, 'annonce: true, presse: a.presse === true, tient', 'annonce: true, tient', ligne],
   ['V5', 'la coupe tombée attend son tour', RE, 'presse: cause === CAUSES_RUPTURE.coupeEtrangere });', 'presse: false });', ligne],
   ['V6', 'toute rupture passe devant', RE, 'presse: cause === CAUSES_RUPTURE.coupeEtrangere });', 'presse: true });', ligne],
-  ['V7', 'une seconde coupe en trente secondes tombe sans un mot', RE, '(cause === CAUSES_RUPTURE.coupeEtrangere ? 1 : SILENCE_RUPTURE)', 'SILENCE_RUPTURE', ligne],
-  ['V8', 'une phrase par cellule du même coup', RE, '(cause === CAUSES_RUPTURE.coupeEtrangere ? 1 : SILENCE_RUPTURE)', '(cause === CAUSES_RUPTURE.coupeEtrangere ? 0 : SILENCE_RUPTURE)', ligne],
+  ['V7', 'une seconde coupe en trente secondes tombe sans un mot', RE, 'if (cause === CAUSES_RUPTURE.coupeEtrangere) return finDite(t);', 'if (cause === CAUSES_RUPTURE.coupeEtrangere && !finDite(t)) return false;', ligne],
+  ['V8', 'une phrase par cellule du même coup', RE, 'function finDite(t) { if (t - finCoupe <= APPARIEMENT) return false;', 'function finDite(t) {', ligne],
   ['V9', 'la page montre la bulle quand même', PR, 'bulleQuiReste(carnet, rencontres.bulle() ?? premieres.bulle())', 'rencontres.bulle() ?? premieres.bulle()', ligne],
   ['V10', 'la première rencontre vieillit cachée', PR, ' || cede(rencontres.bulle())', '', ligne],
   ['V11', 'la première fois d\'un signe vieillit cachée', PR, ' || cede(premieres.bulle())', '', ligne],
   ['V12', 'la boucle que coupe une rivale attend son tour', RE, 'presse: q?.cause === CAUSES_RUPTURE.coupeEtrangere });', 'presse: false });', ['tests/boucle-211.test.mjs']],
-  ['V13', 'elle se tait trente secondes', RE, '< silenceDe(q?.cause)) return;', '< SILENCE_RUPTURE) return;', ['tests/boucle-211.test.mjs']],
+  ['V13', 'elle se tait trente secondes', RE, 'if (seDit(t, \'boucle\', q?.cause)) annonces', 'if (seDit(t, \'boucle\', 0)) annonces', ['tests/boucle-211.test.mjs']],
+  ['W1', 'une coupe qui ne sépare rien de gros tombe sans un mot', RE, 'if (coupeur > 0 && finDite(t)) {', 'if (false) {', fin],
+  ['W2', 'elle se dit aussi sous « Rompu ici »', RE, 'if (coupeur > 0 && finDite(t)) {', 'if (coupeur > 0) {', fin],
+  ['W3', 'la part qui tombe juste après fait une seconde fin', RE, 'if (t - finCoupe <= APPARIEMENT) return false; finCoupe = t;', 'if (t - finCoupe <= 0) return false; finCoupe = t;', fin],
+  ['W4', 'ta Lame sur ton corps passe pour la sienne', RE, 'coupeurDe(a3) > JOUEUR) { coupeur = coupeurDe(a3);', 'true) { coupeur = 2;', fin],
+  ['W5', 'la trame ne dit plus qui t\'a coupé', TR, ' + (e.attaquant > 1 ? 2 * e.attaquant : 0)', '', fin],
+  ['W6', 'le bit de la coupe partielle passe pour elle', FO, 'coupeurDe = a3 => a3 >> 1', 'coupeurDe = a3 => a3', fin],
+  ['W7', '« tu perds 1 cellules »', TE, '${n > 1 ? \'s\' : \'\'}.`;\nconst RIEN_FAIT', 's.`;\nconst RIEN_FAIT', fin],
+  ['W8', 'elle attend son tour derrière les autres', RE, 'ligneParee(G, annonceTombee(G, souche, \'\')), presse: true });', 'ligneParee(G, annonceTombee(G, souche, \'\')), presse: false });', fin],
+  ['W9', 'elle ne t\'a rien pris, et se tait', RE, 'if (coupeur > 0 && finDite(t)) {', 'if (pris > 0 && finDite(t)) {', fin],
+  ['W10', 'refusée par la règle, elle se dit deux fois', RE, ' if (a3 === GENRES_INTENTION.coupeEtrangere) finCoupe = t; }', ' }', fin],
+  ['W11', 'une partie recommencée tait sa première fin', RE, 'ticRupture = ticSecond = finCoupe = -Infinity;', 'ticRupture = ticSecond = -Infinity;', fin],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

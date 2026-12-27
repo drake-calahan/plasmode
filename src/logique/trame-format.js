@@ -652,6 +652,8 @@ export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
  * 5 si une de ses Morsures est posée tout près (contact.js, MORSURE_PRES), sinon 7, l'usure ; forme d'avant : 5 dans tous les cas.
  */
 export const GENRES_ECHEANCE = Object.freeze({ objectif: 1, ronde: 2, raid: 3, faim: 4, usure: 5, scelle: 6, verrou: 7, cran: 8, fin: 9, eclosion: 10 });
+/** (Décision 215 d) Qui a coupé, d'après a3 de l'événement `coupe` : une rivale, ou 0, le joueur lui-même. Le bit 0 dit la coupe partielle. */
+export const coupeurDe = a3 => a3 >> 1;
 export const CAUSES_RUPTURE = Object.freeze({ atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6, usure: 7 });
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
 /** humeur : la cause (a3). */
