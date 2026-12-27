@@ -58,6 +58,25 @@ test('230 (e) : la sortie est à la brèche du dernier cercle, sa flèche tourn�
   for (const [x, y] of [[74, 62], [62, 82], [35, 62], [45, 32], [62, 28], [80, 33], [96, 60]]) { v.coeurs[F.CO_X] = x; v.coeurs[F.CO_Y] = y; const q = S.lire(v); assert.deepEqual([q.x, q.y], [a.x, a.y], `depuis (${x}, ${y})`); assert.ok(q.pas >= 0); }
 });
 
+/** Une petite carte dessinée, « # » un mur ; `coeur(x, y)` y pose ton cœur. */
+function carte(lignes) {
+  const W = lignes[0].length, H = lignes.length, v = { W, H, N: W * H, proprio: Uint8Array.from(lignes.join(''), c => (c === '#' ? F.PROPRIO_MUR : 0)), coeurs: new Float32Array(F.CO_LARGEUR * F.CO_LIGNES).fill(-1) };
+  return { v, coeur: (x, y) => { v.coeurs[F.CO_X] = x; v.coeurs[F.CO_Y] = y; return v; } };
+}
+test('230 (e) : le compte des pas ne passe ni un mur, ni entre deux murs qui se touchent par un coin ; sans chemin, il ne dit rien', () => {
+  const S = plan => R.creerSortie({ cx: 1, cy: 1, rayon: 2 }).lire(carte(plan).coeur(1, 1))?.pas ?? null;
+  // (3, 3) est dehors ; le mur seul au milieu, en biais, a ses deux coins ouverts
+  assert.equal(S(['#####', '#..##', '#.#.#', '##..#', '#####']), null, 'à travers le mur'); assert.equal(S(['#####', '#..##', '##..#', '##..#', '#####']), 3, 'par le couloir');
+  assert.equal(S(['#####', '#.###', '##..#', '##..#', '#####']), null, 'entre deux coins');
+});
+
+test('230 (e) : la brèche ne saute pas d\'une cellule à chaque pas de ton cœur ; elle change quand la plus proche est loin de là', () => {
+  const c = carte(Array.from({ length: 41 }, (_, y) => (y >= 16 && y <= 24 ? '.' : '#').repeat(41))), S = R.creerSortie({ cx: 20, cy: 20, rayon: 10 }), a = { ...S.lire(c.coeur(26, 20)) };
+  assert.ok(a.x >= 30 && a.x <= 32 && Math.abs(a.y - 20) <= 4, `(${a.x}, ${a.y})`);
+  for (const [x, y] of [[26, 21], [26, 22], [25, 23], [26, 18], [25, 17]]) { const q = S.lire(c.coeur(x, y)); assert.deepEqual([q.x, q.y], [a.x, a.y], `depuis (${x}, ${y})`); }
+  const b = S.lire(c.coeur(14, 20)); assert.ok(b.x >= 8 && b.x <= 10 && b.ux < -0.9, `(${b.x}, ${b.y})`);
+});
+
 test('230 (e) : la flèche se voit toujours : à la sortie quand sa place est libre, sinon au bord de la vue ou du panneau, tournée vers elle ; jamais sous un panneau ni hors de l\'écran', () => {
   const d = dedale(), S = R.creerSortie(ZONE); avancerPartie(d.P, 1); const q = S.lire(d.vue());
   for (const [L, H] of TAILLES) {
@@ -77,6 +96,8 @@ test('230 (e) : la flèche se voit toujours : à la sortie quand sa place est li
     const c2 = neuve(); zoomer(c2, 4, L / 2, H / 2); const p2 = versEcran(c2, q.x, q.y); assert.ok(p2.x > L || p2.y > H || p2.x < 0 || p2.y < 0, 'hors de la vue'); assert.equal(voir(c2, panneaux, 'grossie').o.ici, false);
     // un panneau posé sur elle : elle passe à son bord
     bloc.x = p0.x - 60 * e; bloc.y = p0.y - 60 * e; bloc.l = 160 * e; bloc.h = 120 * e; assert.equal(voir(c0, [...panneaux, bloc], 'sous un panneau').o.ici, false);
+    // un petit panneau sur la brèche seule : la flèche a sa place à côté, mais elle montre la brèche, pas dehors
+    bloc.x = p0.x - 8; bloc.y = p0.y - 8; bloc.l = 16; bloc.h = 16; assert.equal(voir(c0, [...panneaux, bloc], 'la brèche couverte').o.ici, false);
     // la feuille ouverte
     voir(c0, [...panneaux, D.places.feuille], 'sous la feuille');
   }
@@ -95,6 +116,9 @@ test('230 (e) : ton cœur porte son signe, celui de la case [Cœur], tracé en d
   const d = dedale(); avancerPartie(d.P, 1); const v = d.vue(), rep = R.creerReperes(), durs = []; v.coeurs[F.CO_LARGEUR + F.CO_X] = 70; v.coeurs[F.CO_LARGEUR + F.CO_Y] = 70; v.coeurs[F.CO_LARGEUR + F.CO_REPU] = F.REPU_PROVISOIRE;
   rep.poser({ vue: v, camera: c, sortie: null, e: 1, largeur: 390, hauteur: 844, durs, jalons: null }); const p = versEcran(c, 62.5, 62.5), b = rep.coeurs;
   assert.equal(b.length, 1, 'le premier cœur seul'); assert.ok(Math.abs(b[0].x + b[0].l / 2 - p.x) <= 1 && Math.abs(b[0].y + b[0].h / 2 - p.y) <= 1 && b[0].l >= 20, JSON.stringify(b[0]));
+  // un second cœur entier ne le prend pas ; un cœur qui naît ne le porte pas, même au premier rang
+  const boites = repus => { repus.forEach((r, k) => { v.coeurs[k * F.CO_LARGEUR + F.CO_REPU] = r; }); const q = R.creerReperes(); q.poser({ vue: v, camera: c, sortie: null, e: 1, largeur: 390, hauteur: 844, durs, jalons: null }); return q.coeurs.map(z => Math.round((z.x + z.l / 2 - p.x) / c.echelle)); };
+  assert.deepEqual(boites([0, 0]), [0]); assert.deepEqual(boites([F.REPU_PROVISOIRE, 0]), [8]); boites([0, F.REPU_PROVISOIRE]);
   rep.tracer(ctx); assert.ok(appels.some(a => a[0] === 'bezierCurveTo'), 'un cœur se trace'); assert.ok(appels.some(a => a[0] === 'translate' && Math.abs(a[1] - p.x) <= 1 && Math.abs(a[2] - p.y) <= 1), 'sur lui');
   // la page : ses places aux mots avant la scène, son tracé après les signes
   const page = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), ici = t => { const k = page.indexOf(t); assert.ok(k > 0, t); return k; };

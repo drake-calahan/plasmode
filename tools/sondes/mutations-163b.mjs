@@ -18,6 +18,7 @@ const TR = 'src/interface/textes/ressenti.js', EV = 'src/interface/textes/eveil.
 const vivres = ['tests/vivres-coeur-163.test.mjs'], usure = ['tests/usure-163.test.mjs'], barre = ['tests/vivres-azur-163.test.mjs'];
 const lambeau = ['tests/lambeau-163.test.mjs'], compter = ['tests/compte-163.test.mjs'], mesurer = ['tests/compte-163.test.mjs', 'tests/coups-194.test.mjs'], faim = ['tests/coeur-faim-163.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; H9 : le panneau reçoit aussi versSortie)
   // [id, nom, fichier, motif, remplacement, essais]
   ['F1', 'le lambeau tranché compte encore dans ses vivres', RI, 'if (corps !== 0 && etiquettes[i] !== 0 && etiquettes[i] !== corps) continue;', '', vivres],
   ['F2', 'le mieux nourri de ses cœurs compte', RI, 'if (!vu || v < moins)', 'if (!vu || v > moins)', vivres],
@@ -43,7 +44,7 @@ const MUTATIONS = [
   ['H7', 'le flocon de plus dit d\'un cœur pressé', VI, 'if (compte > 0) return;\n  if (vientDeTrouver', 'if (vientDeTrouver', barre],
   ['H8', 'la couleur d\'alerte tue', HU, "attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');", "attribut(obCondition, 'data-alerte', '0');", barre],
   // (motif refondu, T2b-4 : l'entrée du panneau porte aussi les signes ; forme d'avant : « placeLigne: null, suiviAzur }; »)
-  ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur, signes: null };', 'placeLigne: null, signes: null };', barre],
+  ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur, signes: null, versSortie', 'placeLigne: null, signes: null, versSortie', barre],
   ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.flocons & s.deplus) !== 0;', ';', barre],
   ['H11', 'une partie recommencée se souvient des flocons d\'avant', VI, 's.flocons = 0; s.vus = 0; s.deplus = 0;', 's.flocons = 0; s.deplus = 0;', barre],
   ['I1', 'le lambeau éteint dans tous les lieux', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', 'if (az !== null && org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n  if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', lambeau],

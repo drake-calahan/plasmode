@@ -28,6 +28,7 @@ const RACCORD = essais('tests/politique-dedale.test.mjs', 'politique-dedale \\((
 const TABLE = essais('tests/verif-j3.test.mjs', 'J3-111, décision (74 \\(a\\)|123 \\(c\\))');
 const SONDES = essais('tests/juger-mutation.test.mjs', '123 \\(d\\)');
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; M10 : cibleCoeur passe par celluleDuCoeur, qui prend celluleCorpsAimantee d'abord)
   // [id, nom, fichier, motif, remplacement, essais]
   ['M1', 'masqueMurs : le bord de la boîte compté comme mur intérieur', 'src/peau/murs.js',
     'for (let i = 0; i < N; i++) if (sortie[i] === 1) sortie[i] = 0;', 'for (let i = 0; i < N; i++) if (sortie[i] === 1) sortie[i] = MUR_INTERIEUR;', MURS('1|2')],
@@ -51,7 +52,7 @@ const MUTATIONS = [
     "if (conseil !== null && seance.pause() === 'pioche') { decider(); prendre(); }", "if (conseil !== null && seance.pause() === 'pioche') { decider(); }", FIN],
   // (lot S1-2c3, 163 a : cibleCoeur lit l'aimant de ton corps, `aimantCorps` ; motif d'avant : « camera.echelle, aimant() »)
   ['M10', 'cibleCoeur sans la cellule du cœur (toute cellule du joueur)', 'src/interface/controle.js',
-    'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()))', CIBLE],
+    'celluleDuCoeur(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis)', 'celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()))', CIBLE],
   ['M11', 'les cellules atteintes passent les coins de mur en diagonale', 'src/interface/selection.js',
     'if (dx !== 0 && dy !== 0 && (pr[iy * W + nx] > JOUEUR || pr[ny * W + ix] > JOUEUR)) continue;', 'if (false) continue;', CIBLE],
   ['M12', 'la cellule du joueur sous le doigt gardée même hors d\'atteinte', 'src/interface/selection.js',
