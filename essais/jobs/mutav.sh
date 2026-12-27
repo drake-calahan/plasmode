@@ -1,0 +1,1 @@
+mkdir -p out /tmp/copie; git archive HEAD | tar -x -C /tmp/copie; node tools/sondes/mutations-t2b1b.mjs /tmp/copie --json --seules=E18,E20 > out/c-mutav.jsonl; node tools/sondes/mutations-t2b4.mjs /tmp/copie --json --seules=M12 >> out/c-mutav.jsonl
