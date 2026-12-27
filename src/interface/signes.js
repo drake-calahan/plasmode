@@ -348,6 +348,7 @@ export function creerSignes() {
     if (textes < TEXTES_MAX) {
       if (m.recule < 1) la = poserCompte(m, texte, long, places, ECART_CONTACT);
       if (!la) la = m.recule === 1 ? poserCompte(m, texte, long, places, PRES_SIGNE) : m.recule === 0 && reculer(m, texte, long, places);
+      if (!la && m.recule === 1 && m.posee) { m.posee = false; la = poserCompte(m, texte, long, places, PRES_SIGNE); }   // déjà loin, et un contact naît là : il en repart à la même image
     }
     m.montree = la; if (la) { textes++; if (m.proche) textesPres++; } else m.posee = false; m.cede = true;
   }

@@ -14,11 +14,12 @@ import { creerDocument, role, chercher as tous, visible } from './aides/dom.mjs'
 import { creerHud } from '../src/interface/hud.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
+import { retenu } from './aides/mots-bras.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), CREME = '#f1ead6', rang = cle => SIGNES_DITS.indexOf(cle);
-/** Des signes montrés : `m` : { clé: { texte, wx, wy } } ; premieres.js n'en lit que cela. */
-const signes = m => ({ premiers: SIGNES_DITS.map(cle => m[cle] ?? null), phraseDuSigne: o => o.texte });
-const GOUTTE = { texte: 'Il attend du sucre.', wx: 60, wy: 40 }, BARRE = { texte: 'Un mur l\'arrête.', wx: 40, wy: 30 };
+/** Des signes montrés : `m` : { clé: { texte, wx, wy } } ; premieres.js n'en lit que cela, et, d'un bras, son mot (241 a) : `phrase` est alors ce qu'en dit la souris. */
+const signes = m => ({ premiers: SIGNES_DITS.map(cle => m[cle] ?? null), phraseDuSigne: o => o.phrase ?? o.texte });
+const GOUTTE = { texte: 'Il attend du sucre.', wx: 60, wy: 40 }, BARRE = { genre: 'bras', nom: 'mot', texte: 'Bras bloqué', phrase: 'Un mur l\'arrête.', wx: 40, wy: 30 };
 /** Joue de `t0` à `t1` (s) : une trame par dixième de seconde ; `f(t)` : ce que l'écran montre, { signes, cachee }. Rend [t, titre] à chaque changement. */
 function jouer(P, t0, t1, f) {
   const L = []; let avant;
@@ -55,8 +56,8 @@ test('219 c : la phrase et son signe meurent ensemble : ni une seconde de plus, 
   const S = creerPremieres(), la = signes({ recule: GOUTTE }); jouer(S, 0, VU / 10 + DUREE_PREMIERE, () => ({ signes: la })); assert.equal(S.bulle().partante, true); S.avancer(VU / 10 + DUREE_PREMIERE + 0.1, false, signes({})); assert.equal(S.bulle(), null);
 });
 test('206 b, 5 et 206 d : une phrase à la fois, ce qui menace ton corps d\'abord ; ce qui passe devant elle arrête son temps', () => {
-  const P = creerPremieres(), deux = signes({ attend: GOUTTE, bloque: BARRE }), L = jouer(P, 0, 40, () => ({ signes: deux })); assert.deepEqual(L.map(q => q[1]).filter(q => q !== null), ['Flèche contre une barre', 'Goutte']);
-  const Q = creerPremieres(), tous = signes(Object.fromEntries(SIGNES_DITS.map(cle => [cle, { texte: cle, wx: 1, wy: 1 }]))), ordre = jouer(Q, 0, 11 * SIGNES_DITS.length + 5, () => ({ signes: tous })).map(q => q[1]).filter(q => q !== null); assert.equal(ordre.length, SIGNES_DITS.length); assert.equal(new Set(ordre).size, SIGNES_DITS.length - 1, '(232 d) un second cœur d\'Azur a le nom du premier ; forme d\'avant : un nom à lui'); assert.deepEqual(ordre.slice(0, 4), ['Ciseaux', 'Gueule dans un losange', 'Croix orange', 'Flèche bleue, queue fendue'], '(232 d) forme d\'avant : « Croix au bout d\'un trait »');
+  const P = creerPremieres(), deux = signes({ attend: GOUTTE, bloque: BARRE }), L = jouer(P, 0, 40, () => ({ signes: deux })); assert.deepEqual(L.map(q => q[1]).filter(q => q !== null), ['Bras bloqué', 'Goutte'], '(241 a) le mot de la carte est le titre ; forme d\'avant : « Flèche contre une barre »');
+  const Q = creerPremieres(), tous = signes(Object.fromEntries(SIGNES_DITS.map(cle => [cle, { texte: cle, wx: 1, wy: 1, ...(cle === 'passe' || cle === 'bloque' ? { genre: 'bras', nom: 'mot' } : {}) }]))), ordre = jouer(Q, 0, 11 * SIGNES_DITS.length + 5, () => ({ signes: tous })).map(q => q[1]).filter(q => q !== null); assert.equal(ordre.length, SIGNES_DITS.length); assert.equal(new Set(ordre).size, SIGNES_DITS.length - 1, '(232 d) un second cœur d\'Azur a le nom du premier ; forme d\'avant : un nom à lui'); assert.deepEqual(ordre.slice(0, 4), ['Ciseaux', 'Gueule dans un losange', 'Croix orange', 'Flèche bleue, queue fendue'], '(232 d) forme d\'avant : « Croix au bout d\'un trait »');
   const R = creerPremieres(); assert.deepEqual(jouer(R, 0, 40, t => ({ signes: signes({ attend: GOUTTE }), cachee: t >= 3 && t < 9 })).slice(1), [[1, 'Goutte'], [17, null]], 'six secondes cachée, six de plus');
   const S = creerPremieres(); jouer(S, 0, 2, () => ({ signes: deux })); S.fermer(); assert.equal(S.bulle(), null); assert.equal(S.vus(), 1 << rang('bloque'), 'la croix : elle est dite');
 });
@@ -70,16 +71,16 @@ test('206 b, 5 : sa phrase est celle que dit la souris, et elle suit son temps ;
 test('206 b, 5 : le temps de la phrase est celui du signe, seconde après seconde ; et le signe qu\'elle désigne reste le même quand un autre pareil se montre', () => {
   const P = creerPremieres(), o = { texte: 'dans 9 s', wx: 60, wy: 40 }; jouer(P, 0, 2, () => ({ signes: signes({ ciseaux: o }) })); const v = P.version(); assert.equal(P.bulle().texte, 'dans 9 s');
   jouer(P, 2.1, 3, () => ({ signes: signes({ ciseaux: { texte: 'dans 8 s', wx: 61, wy: 41 } }) })); assert.deepEqual([P.bulle().texte, P.bulle().ancre.x, P.bulle().ancre.y], ['dans 8 s', 61, 41]); assert.ok(P.version() > v, 'l\'image se refait');
-  const S = creerSignes(), page = L => pageDe(lire([], { epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { signes: S, modele: m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } } });
+  const S = creerSignes(), page = L => pageDe(lire([], { epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { signes: S, modele: m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); m.causes.push(retenu(numero, 'mur')); } } });
   page([[2, 40, 30]]); assert.equal(S.premiers[rang('bloque')].numero, 2); page([[1, 60, 40], [2, 40, 30]]); assert.equal(S.premiers[rang('bloque')].numero, 2, 'pas l\'autre'); page([[1, 60, 40]]); assert.equal(S.premiers[rang('bloque')].numero, 1);
 });
 test('206 b, 5, vu sur la vraie page : une phrase ne passe pas sous le titre d\'un autre signe : ce que le signe montrait a changé depuis l\'image, elle se tait, et la sienne reste jusqu\'à ce qu\'il parte', () => {
   // forme d'avant : « Goutte : L'épingle 3 passe d'abord », une seconde et demie ; la trame suivante avait déjà changé la cause, et l'image non
   const bras = { numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null }, arret = cause => ({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 3, reste: false, route: false, neuf: false });
-  const page = cause => pageDe(lire([], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: m => { m.services.push({ ...bras, coupe: cause === 'coupe' ? { x: 50, y: 40, ax: 55, ay: 40 } : null }); if (cause !== null) m.arrets.push(arret(cause)); } });
+  const page = cause => pageDe(lire([], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: m => { m.services.push({ ...bras, coupe: cause === 'coupe' ? { x: 50, y: 40, ax: 55, ay: 40 } : null }); if (cause !== null) { m.arrets.push(arret(cause)); m.causes.push(retenu(1, cause, { rang: 3 })); } } });
   for (const [cle, cause, apres] of [['attend', 'sucre', 'dabord'], ['passe', 'dabord', 'sucre'], ['bloque', 'mur', 'sucre'], ['coupe', 'coupe', 'dabord']]) {
     const q = page(cause), o = q.signes.premiers[rang(cle)]; assert.ok(o !== null, cle); assert.notEqual(q.signes.phraseDuSigne(o), null, `${cle} : à l'image`);
-    q.modele.arrets[0] = arret(apres); q.modele.services[0] = { ...bras }; assert.equal(q.signes.phraseDuSigne(o), null, `${cle} : la cause est « ${apres} »`);
+    q.modele.arrets[0] = arret(apres); q.modele.causes[0] = retenu(1, apres, { rang: 3 }); q.modele.services[0] = { ...bras }; assert.equal(q.signes.phraseDuSigne(o), null, `${cle} : la cause est « ${apres} »`);
     q.modele.services.length = 0; assert.equal(q.signes.phraseDuSigne(o), null, `${cle} : son épingle est partie`);
   }
   // elle garde sa phrase vraie d'avant, puis s'en va avec son signe
@@ -88,11 +89,11 @@ test('206 b, 5, vu sur la vraie page : une phrase ne passe pas sous le titre d\'
 });
 test('206 b, 5 : chaque signe de la carte a sa première fois : la flèche de qui avance, tes bras, ta coupe, ce qu\'une rivale annonce', () => {
   assert.deepEqual([...SIGNES_DITS], ['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu'], '(228 d : le cercle en tirets ; réunion avec T2b-5, 219 d ; forme d\'avant : douze, le dernier « reste », un cœur brisé)');
-  assert.deepEqual(LEGENDE_SIGNES.map(s => s.cle).filter(c => c !== 'forme' && c !== 'anneau'), SIGNES_DITS.filter(c => c !== 'secondAzur'), '(232 d) un cœur d\'Azur, premier ou second, n\'a qu\'une ligne ; forme d\'avant : une ligne par signe');
+  assert.deepEqual(LEGENDE_SIGNES.map(s => s.cle).filter(c => c !== 'forme' && c !== 'anneau'), SIGNES_DITS.filter(c => c !== 'secondAzur' && c !== 'passe' && c !== 'bloque'), '(232 d) un cœur d\'Azur, premier ou second, n\'a qu\'une ligne ; (241 a) « L\'Appel 2 d\'abord » et « Bras bloqué » se lisent seuls ; forme d\'avant : une ligne par signe');
   const service = o => ({ numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null, ...o });
   const quoi = f => { const q = pageDe(lire([], { taches: [], epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: f }); return SIGNES_DITS.filter((_, k) => q.signes.premiers[k] !== null); };
-  const arret = cause => m => { m.services.push(service()); m.arrets.push({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); };
-  assert.deepEqual(['sucre', 'dabord', 'mur', 'rivale'].map(c => quoi(arret(c)).join()), ['attend', 'passe', 'bloque', 'bloque']);
+  const arret = cause => m => { m.services.push(service()); m.arrets.push({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); m.causes.push(retenu(1, cause)); };
+  assert.deepEqual(['sucre', 'dabord', 'mur', 'rivale', 'usure'].map(c => quoi(arret(c)).join()), ['attend', 'passe', 'bloque', 'bloque', 'bloque']);
   assert.deepEqual(quoi(m => { m.services.push(service({ coupe: { ax: 58, ay: 42, x: 56, y: 44 } })); m.arrets.push({ numero: 1, cause: 'coupe', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); }), ['coupe']);
 });
 test('206 b, 5 : ce que la campagne a vu se garde à côté de sa sauvegarde, et s\'efface avec elle', () => {
@@ -124,6 +125,6 @@ test('206 b, 5 : la page des gestes a « Les signes » : chacun son dessin, celu
   const L = tous(p.aide, e => e.getAttribute('data-role') !== null).map(e => e.getAttribute('data-role')); assert.ok(L.lastIndexOf('geste') < L.indexOf('signes-titre'), 'les gestes d\'abord');
 });
 test('206 b, 5 et 91 a : un lieu sans rivale ne parle pas d\'elle ; sans Morsure, pas de Morsure', () => {
-  const eveil = pageGestes(['appel', 'priorite']); assert.deepEqual(eveil.lignes.map(l => l.cle), ['anneau', 'attend', 'passe', 'bloque', 'coupe', 'odeur']); assert.doesNotMatch(eveil.aide.textContent, /rivale va|losange/);
+  const eveil = pageGestes(['appel', 'priorite']); assert.deepEqual(eveil.lignes.map(l => l.cle), ['anneau', 'attend', 'coupe', 'odeur'], '(241 a) les mots des bras n\'ont plus de ligne ; forme d\'avant : `passe` et `bloque` aussi'); assert.doesNotMatch(eveil.aide.textContent, /rivale va|losange/);
   assert.ok(!legendeSignes(['appel', 'poussee']).some(s => s.cle === 'finit')); assert.ok(legendeSignes(['appel', 'poussee']).some(s => s.cle === 'ciseaux'));
 });

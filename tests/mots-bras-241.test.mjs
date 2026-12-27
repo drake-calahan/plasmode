@@ -139,4 +139,7 @@ test('241 a : la première fois d\'un mot a ce mot pour titre, et pour phrase ce
     const q = page(pas, 400), rang = SIGNES_DITS.indexOf(cle), o = q.signes.premiers[rang]; assert.ok(o !== null, mot); const P = creerPremieres({ vus: (1 << SIGNES_DITS.length) - 1 & ~(1 << rang) }); for (let t = 0; t <= 20; t++) P.trame(400 + t, 40 + t / 10, q.signes);
     assert.equal(net(P.bulle()?.titre), mot); assert.equal(net(P.bulle()?.texte), net(q.signes.phraseSous(o.x, o.y)));
   }
+  // « Bras bloqué » et « S'use contre Azur » ont la même première fois : le mot change sous la phrase, et son titre avec lui
+  const P = creerPremieres(), la = (texte, dit) => ({ premiers: SIGNES_DITS.map(c => (c === 'bloque' ? { genre: 'bras', nom: 'mot', texte, wx: 60, wy: 40 } : null)), phraseDuSigne: () => dit }); for (let t = 0; t <= 20; t++) P.trame(t, t / 10, la('Bras bloqué', 'Un mur l\'arrête.'));
+  assert.equal(P.bulle().titre, 'Bras bloqué'); P.trame(21, 2.1, la('S\'use contre Azur', 'Il s\'use contre Azur.')); assert.deepEqual([P.bulle().titre, P.bulle().texte], ['S\'use contre Azur', 'Il s\'use contre Azur.']);
 });

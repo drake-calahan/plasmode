@@ -33,9 +33,11 @@ export function creerPremieres({ vus = 0 } = {}) {
   // son signe n'est plus là : elle non plus
   function orpheline(signes) { if (courante < 0 || signes.premiers[courante] !== null) return false; noter(); finir(); return true; }
   function finir() { courante = -1; efface = -1; version++; }
+  const titreDe = (k, o) => (o.genre === 'bras' && o.nom === 'mot' ? o.texte : NOMS[k]);
   function suivre(o, signes) {
-    const dit = signes.phraseDuSigne(o); if (dit === null) return;
-    if (dit !== sortie.texte) version++;
+    const dit = signes.phraseDuSigne(o), titre = titreDe(courante, o); if (dit === null) return;
+    if (dit !== sortie.texte || titre !== sortie.titre) version++;
+    sortie.titre = titre;
     sortie.texte = dit; sortie.ancre.x = o.wx; sortie.ancre.y = o.wy;
   }
   return {
@@ -46,7 +48,7 @@ export function creerPremieres({ vus = 0 } = {}) {
       for (let r = 0; r < URGENCE.length; r++) {
         const k = URGENCE[r];
         if ((vu & (1 << k)) !== 0 || depuis[k] < 0 || tic - depuis[k] < VU || (k === ODEUR && !calme) || signes.phraseDuSigne(L[k]) === null) continue;
-        courante = k; age = 0; efface = -1; maintenant = temps; sortie.id = `signe-${SIGNES_DITS[k]}`; sortie.titre = L[k].genre === 'bras' && L[k].nom === 'mot' ? L[k].texte : NOMS[k]; sortie.signe = k; version++; suivre(L[k], signes); return;
+        courante = k; age = 0; efface = -1; maintenant = temps; sortie.id = `signe-${SIGNES_DITS[k]}`; sortie.signe = k; version++; suivre(L[k], signes); return;
       }
     },
     avancer(temps, cachee = false, signes = null) {
