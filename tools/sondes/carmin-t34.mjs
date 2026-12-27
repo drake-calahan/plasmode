@@ -144,6 +144,8 @@ export const REGLES = Object.freeze({
   toutes: d => { usure(d); usureMorsure(d); appelDroit(d); priorite(d); tenir(d); coeur(d); coeurFixe(d); coeurCourt(d); route(d); relier(d); curiosite(d); tresor(d); },
   sansDroit: d => { REGLES.toutes(d); delete d.appelDroit; },   // (décision 239 : l'Appel droit fait perdre au dédale)
   calme: d => { REGLES.coeurCourt(d); curiosite(d); },   // rien ne part sans ordre, et le partage du sucre reste celui du lieu
+  calmeTenir: d => { REGLES.calme(d); tenir(d); },   // et [Tenir]
+  sansCarmin: d => { d.rivales = []; d.ambitions = d.ambitions.filter(a => ![3, 4].includes(a)); }, riche: d => { for (const g of d.gisements.slice(0, 3)) g.richesse10 = 22; },   // qui prive le joueur de sa seconde colonie : elle, ou le débit de ses trois flocons (15, et 22 ici) ?
   depart: d => { d.gisements[0].parCellule = d.gisements[1].parCellule; }, calmeDepart: d => { REGLES.calme(d); REGLES.depart(d); },   // aucune règle : son flocon de départ, 299 S, en a 715 comme les deux d'à côté
 });
 /** Les joueurs : le Scripté du lieu, l'Expert, la politique à l'écran, par gestes, et celui qui ne fait rien. */
