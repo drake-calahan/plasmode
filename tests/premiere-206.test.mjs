@@ -102,7 +102,8 @@ test('206 b, 5 : ce que la campagne a vu se garde à côté de sa sauvegarde, et
 });
 test('206 b, 5 : la page suit les signes, et ses autres bulles passent devant', () => {
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
-  assert.match(src, /propositions\.proposition\(\) \?\? rencontres\.bulle\(\) \?\? premieres\.bulle\(\)/); assert.match(src, /creerPremieres\(\{ vus: enreg\.signes\(\) \}\)/); assert.match(src, /enreg\.noterSignes\(/);
+  // (215 d, T2b-9) toutes deux cèdent à la ligne d'une coupe annoncée ; forme d'avant : « propositions.proposition() ?? rencontres.bulle() ?? premieres.bulle() »
+  assert.match(src, /propositions\.proposition\(\) \?\? bulleQuiReste\(carnet, rencontres\.bulle\(\) \?\? premieres\.bulle\(\)\)/); assert.match(src, /creerPremieres\(\{ vus: enreg\.signes\(\) \}\)/); assert.match(src, /enreg\.noterSignes\(/);
   assert.match(src, /premieres\.avancer\(temps, [^;]*, signesMontres \? signes : null\)/, '(219 c) à chaque image, en pause aussi, elle sait si son signe est là');
 });
 

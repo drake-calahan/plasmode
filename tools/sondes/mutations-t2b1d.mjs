@@ -124,7 +124,7 @@ const MUTATIONS = [
   ['B11', 'une rupture ailleurs la tait', RE, 'r.t0 === t && r.soi && boucles.la(r.y * W + r.x)', 'r.t0 === t && r.soi', bou],
   ['B12', 'refaite, sa croix reste', RE, 'boucles.refaite(vue, L[k].a, L[k].b)) L.splice(k, 1);', 'false) L.splice(k, 1);', bou],
   ['B13', 'refaite, elle emporte la croix d\'une rupture', RE, 'if (L[k].a !== undefined && boucles.refaite(', 'if (L[k].a === undefined || boucles.refaite(', bou],
-  ['B14', 'sa phrase se répète à chaque perte', RE, "if (t - (silences.get('boucle') ?? -Infinity) < SILENCE_RUPTURE) return;", '', bou],
+  ['B14', 'sa phrase se répète à chaque perte', RE, "if (t - (silences.get('boucle') ?? -Infinity) < silenceDe(q?.cause)) return;", '', bou],
   ['B15', 'elle prend la cause d\'une rupture qui est ailleurs', RE, 'tues.find(r => r.t === t && boucles.la(r.c))', 'tues.find(r => r.t === t)', bou],
   ['B16', 'sa cause se tait', RE, 'ligneBoucle(q?.cause ?? 0,', 'ligneBoucle(0,', bou],
   ['B17', 'l\'usure ne nomme pas la rivale', RE, 'q?.cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, q.c) : 0;', '0;', bou],

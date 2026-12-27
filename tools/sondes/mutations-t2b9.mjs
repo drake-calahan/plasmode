@@ -101,6 +101,8 @@ const MUTATIONS = [
   ['V9', 'la page montre la bulle quand même', PR, 'bulleQuiReste(carnet, rencontres.bulle() ?? premieres.bulle())', 'rencontres.bulle() ?? premieres.bulle()', ligne],
   ['V10', 'la première rencontre vieillit cachée', PR, ' || cede(rencontres.bulle())', '', ligne],
   ['V11', 'la première fois d\'un signe vieillit cachée', PR, ' || cede(premieres.bulle())', '', ligne],
+  ['V12', 'la boucle que coupe une rivale attend son tour', RE, 'presse: q?.cause === CAUSES_RUPTURE.coupeEtrangere });', 'presse: false });', ['tests/boucle-211.test.mjs']],
+  ['V13', 'elle se tait trente secondes', RE, '< silenceDe(q?.cause)) return;', '< SILENCE_RUPTURE) return;', ['tests/boucle-211.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
