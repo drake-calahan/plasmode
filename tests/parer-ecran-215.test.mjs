@@ -112,7 +112,7 @@ test('215 (d) : le même toucher quel que soit l\'état ouvert ; une épingle à
 test('215 (d) : l\'appui long ouvre la feuille de l\'annonce : sa parade du moment, et [Trancher], qui fait le même geste', () => {
   const lue = (o, en = P) => { const d = doigt(lire(o), { ...VUE, genre: 'doigt' }), r = d.appuyer(d.ecran(...en)); assert.equal(r.etat.feuille?.genre, 'epingleRivale'); return r; };
   const f = r => r.hud().feuille, dits = r => f(r).pourquoi.map(net), b = r => f(r).decisions.find(q => q.nom === 'trancher');
-  const r = lue({}); assert.ok(dits(r).includes('Pour la parer : touche les ciseaux, ta Lame tranche la cellule qui la porte. Elle ne recommence pas ici avant 3 pouls.'), dits(r).join(' | '));
+  const r = lue({}); assert.ok(dits(r).includes('Pour la parer : touche les ciseaux, ta Lame tranche la cellule qui la porte. Elle ne recommence pas ici avant 18 s.'), dits(r).join(' | '));
   dits(r).forEach(conforme); assert.equal(b(r).inactif ?? false, false); assert.notEqual(r.ctl.bouton('trancher'), false); assert.deepEqual(r.soumis.map(c => [c.type, c.cible]), [['couper', AZUR]]);
   const sans = lue({ libres: 0 }); assert.ok(dits(sans).includes('Aucun Appel libre pour parer : laisse-la faire, ton corps se referme seul.')); assert.equal(b(sans).inactif, true); sans.ctl.bouton('trancher'); assert.deepEqual(sans.soumis, []);
   const loin = lue({ en: [76, 52] }, [76, 52]); assert.ok(dits(loin).includes('Trop loin pour ta Lame : laisse-la faire, ton corps se referme seul.')); assert.equal(b(loin).inactif, true);
