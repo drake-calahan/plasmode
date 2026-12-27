@@ -1,26 +1,18 @@
 // Lot T2b-11 (docs/v2/s1/lot-t2b-11.md), le huitième joueur neuf, nº 6 : « Une Route disparaît sans un mot. Mes deux Routes visaient le même flocon. La droite arrive, les deux épingles s'effacent. La gauche reste
-// 4 cellules trop courte, et rien ne le dit. Depuis 1:50 environ, son second trait partait déjà du bras droit, sans explication. » Le cas est rejoué ici : Le détour, graine 45, ses ordres à leurs tics (son corps rejoué est celui de son relevé, case pour case, de 0:01 à la fin).
+// 4 cellules trop courte, et rien ne le dit. Depuis 1:50 environ, son second trait partait déjà du bras droit, sans explication. » Le cas est rejoué ici : Le détour, graine 45, ses ordres à leurs tics (aides/detour-45.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { avancerPartie, creerPartie, mondeDe, prendreTrame, rendreTrame, soumettreJoueur } from '../src/jeu/partie.js';
-import { lireLieu } from '../tools/automates/scriptes.mjs';
 import { creerCamera, redimensionner, poserBoite, versMonde } from '../src/interface/camera.js';
 import { ordresDans } from '../src/interface/trace-ordres.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { cheminRouteDans } from '../src/interface/route.js';
+import { rejouer } from './aides/detour-45.mjs';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
 
 const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); };
-const ORDRES = [[1, { type: 'appeler', x: 37, y: 36, typeAppel: 'etendue' }], [41, { type: 'appeler', x: 84, y: 37, typeAppel: 'etendue' }], [331, { type: 'appeler', ordre: 'route', jalons: [[35, 55], [57, 73]] }],
-  [771, { type: 'appeler', ordre: 'route', jalons: [[78, 56], [59, 76]] }], [1291, { type: 'appeler', x: 93, y: 62, typeAppel: 'etendue' }], [1491, { type: 'regler', parametre: 'cran', valeur: 2 }]];
-/** Sa partie, jusqu'au tic `fin` : `lire(vue, monde)` à chaque tic. */
-function rejouer(fin, lire) {
-  const P = creerPartie(lireLieu('detour'), { graine: 45 }), L = F.creerLecteur(), m = mondeDe(P), O = [...ORDRES];
-  while (m.tic < fin) { while (O.length > 0 && O[0][0] <= m.tic) soumettreJoueur(P, O.shift()[1]); avancerPartie(P, 1); const t = prendreTrame(P); lire(L.lire(t.buffer), m); rendreTrame(P, t.buffer); m.evenements.length = 0; }
-}
 /** Le premier point du trait de chaque Route posée, en cases, comme la toile le dessine. */
 function departs(vue) {
   const camera = creerCamera({ largeur: 112, hauteur: 112, j2: true }); redimensionner(camera, 1400, 966); poserBoite(camera, { cx: 56, cy: 56, rayon: 50 });
