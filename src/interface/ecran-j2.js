@@ -142,12 +142,12 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const px = n => `${Math.round(n)}px`;
   // (lot S1-1d) la réponse d'un geste raté ; la page l'appelle aussi à l'Éveil, dont les places sont celles du J1
   // (contre-s1-1d.md, D1) `economie` et `monte` : la largeur vraie de l'Économie, le panneau Pouls monté (placeRefus de hud.js)
-  function placerRefus(disposee, largeur, economie = 0, monte = false, haut = undefined) {
-    const r = placeRefus(disposee, largeur, economie, monte, haut); placer(refusLigne, r); ligneDite.x = r.x; ligneDite.y = r.y; ligneDite.l = r.l; ligneDite.h = r.h; refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
-    refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusAlerte = disposee.alerte ?? null; refusPortrait = disposee.portrait === true;
+  function placerRefus(disposee, largeur, economie = 0, monte = false, haut = undefined, pris = 0) {
+    const r = placeRefus(disposee, largeur, economie, monte, haut, pris); placer(refusLigne, r); ligneDite.x = r.x; ligneDite.y = r.y; ligneDite.l = r.l; ligneDite.h = r.h; refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
+    refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusAlerte = disposee.alerte ?? null; refusPortrait = disposee.portrait === true; refusPris = pris;
   }
   const ligneDite = { x: 0, y: 0, l: 0, h: 0 };   // sa place, donnée à la page tant qu'elle se voit (d.ligneDite)
-  let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined, refusAlerte = null;
+  let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined, refusAlerte = null, refusPris = 0;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
     e.gaucheHud = Math.round(r.x) | 0; e.hautHud = Math.round(r.y) | 0; e.largeurHud = Math.round(r.l) | 0; e.hauteurHud = Math.round(r.h) | 0;
@@ -670,7 +670,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     // (lot I3, J3-95) l'annonce d'un refus
     // (décision 154 c) au portrait, qui n'a pas le panneau Économie, cette place dit aussi ce que fait le corps sans Appel
-    const dit = m.refus ?? (refusPortrait ? m.etatCorps ?? null : null);
+    // (T2b-17, 245 c) l'état du corps se tait tant qu'une feuille, le carnet, une bulle ou une consigne se lit au bas du téléphone ; un refus s'écrit à côté (placeRefus)
+    const pris = d.portrait && d.panneaux ? m.basPris ?? 0 : 0, dit = m.refus ?? (refusPortrait && pris === 0 ? m.etatCorps ?? null : null);
     // (S1-1e, vu aux captures de T1) ni l'un ni l'autre sous une carte pleine : un refus vit 90 tics, et la partie finie les arrête
     montrer(refusLigne, dit !== null && montree === null);
     // (164 h) la bulle dit déjà la cause sous le doigt : la ligne se tait à l'œil et reste dans la page, qu'un lecteur d'écran la lise (WCAG 4.1.3)
@@ -682,7 +683,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {
       const eco = d.u1 && duHud.economie && !duHud.economie.hidden && duHud.economie.offsetWidth > 0 ? duHud.economie.offsetWidth : 0, monte = surDisque(d, m.pouls ?? null);
-      if (eco !== refusEconomie || monte !== refusMonte || m.hautRefus !== refusHaut || refusAlerte !== (d.alerte ?? null)) placerRefus(d, d.largeur, eco, monte, m.hautRefus);   // (154 q.5) hors des menaces
+      if (eco !== refusEconomie || monte !== refusMonte || m.hautRefus !== refusHaut || refusAlerte !== (d.alerte ?? null) || refusPris !== pris) placerRefus(d, d.largeur, eco, monte, m.hautRefus, pris);   // (154 q.5) hors des menaces
       texte(refusTexte, dit.texte);
     }
     // la pioche ; (lot P1, décision 122 c) jamais sous une carte pleine (fin, acte, titre, aide, page) : la pioche vient

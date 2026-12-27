@@ -318,7 +318,7 @@ export function placeCarnet(d, e, q) {
     const b = d.places.pouls;   // (S1-2c1) au portrait, la rangée des boutons est juste au-dessus de la question : la ligne passe au-dessus d'elle
     if (coupePlace(q.x, q.y, q.l, q.h, b) !== 0) q.y = b.y - ECART - p.h;
   }
-  else if (e.feuille && d.places.puces.y < p.y + p.h) q.y = d.places.puces.y - ECART - p.h;
+  else if (e.feuille && !(e.feuille.genre === 'bilan' && revenuMonte(d)) && d.places.puces.y < p.y + p.h) q.y = d.places.puces.y - ECART - p.h;
   return q;
 }
 
@@ -2771,13 +2771,30 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE,
  * (Contre-s1-1d.md, D1) `economie` : la largeur vraie de l'Économie, qui grandit vers la gauche avec ses lignes ; `monte` : le
  * panneau Pouls est sur le disque du portrait (surDisque) : le refus passe alors dans la feuille du bas, vide.
  * (Finitions de T1, décision 154 q.5) `haut` : sa hauteur entre les panneaux du paysage, hors des menaces (hautRefus).
+ * (Lot T2b-17, 245 c) `pris` : ce qui se lit déjà au bas du portrait des panneaux (basPris), hautAuPortrait.
  */
-export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS) {
+export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS, pris = 0) {
   const P = d.places, h = Math.round(44 * d.e);
   if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8, E = P.economie; return { x, y: haut, l: E.x + E.l - Math.max(E.l, economie) - 8 - x, h }; }
-  return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? P.carnet.y - h - 4 : d.alerte ? d.alerte.y + d.alerte.h + ECART : 100, l: largeur - 16, h };
+  return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? hautAuPortrait(P, h, pris) : d.alerte ? d.alerte.y + d.alerte.h + ECART : 100, l: largeur - 16, h };
 }
 const HAUT_REFUS = 96;
+/**
+ * (Lot T2b-17, 245 c, vu à 390 × 844) Au téléphone, sa hauteur : juste au-dessus de la ligne du carnet si rien n'est dessous ; jamais sur la rangée des boutons, ni sur ce qui se lit déjà en bas. `pris` : 0, rien ; 1, la
+ * ligne du carnet, une bulle ou la consigne d'un ordre ; 2, une feuille, une question ou un aperçu, sa rangée de puces comprise. Forme d'avant : au-dessus de la ligne du carnet, toujours ; « Aucun Appel » était écrit
+ * sur [Pouls] et sur le haut de la feuille.
+ */
+function hautAuPortrait(P, h, pris) {
+  const y = P.carnet.y - h - 4, b = P.pouls ?? P.lentille, bas = b.y + b.h;
+  if (pris === 2) return Math.min(b.y, P.puces.y) - h - 4;
+  if (y >= bas || y + h <= b.y) return y;
+  return pris === 0 && P.barre !== undefined && bas + 2 + h <= P.barre.y ? bas + 2 : b.y - h - 4;
+}
+/**
+ * (Lot T2b-17, 245 c) Au téléphone du dédale, la feuille n'a que cent pixels entre les boutons et la barre d'ordres, et la ligne du carnet s'y écrit : le panneau du revenu, qui ne montre rien sur la carte, prend le bas du disque comme le
+ * panneau Pouls, à la hauteur de ce qu'il dit (creerHauteurFeuille), et la ligne se lit dessous. Forme d'avant : cinq lignes, et la phrase se taisait derrière lui.
+ */
+export const revenuMonte = d => d.portrait && d.panneaux && d.places.barre !== undefined;
 /**
  * (S1-2c2, vu aux captures) La plaque de la Menace au portrait de l'acte I quand une rivale va dévorer ton cœur (`d.alerte`, posée et mesurée par
  * ecran-j2.js le temps de l'annonce) : toute la largeur, sous les deux étages, avec les mots du paysage. Avant : 90 × 40 px, « Azur va dévorer »,
@@ -2978,11 +2995,11 @@ export function placeBulle(d, camera, bulle, o = { id: '', vise: null, p: { x: 0
 // (S1-2c2, 164 h) la rangée des puces d'une feuille ouverte, tant qu'elle en a ; (décision 190 c) les comptes à rebours de l'adversaire (`datees`, placesDatees de
 // lentilles.js), au poids d'un panneau : une bulle déjà posée s'en va quand l'un d'eux arrive dessous
 const ZONES_FIXES = 11;
-function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees, legende) {
+function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees, legende, pris) {
   const z = t.zonesBulle ??= { d: null, liste: Array(ZONES_FIXES).fill(null), fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; z.refus = placeRefus(d, d.largeur); }
   if (fantome) zoneFantome(d, z.fantome);   // (S1-2c2) sa hauteur suit son texte
-  if (d.panneaux && !d.portrait) z.refus.y = haut;
+  if (d.panneaux) z.refus.y = d.portrait ? hautAuPortrait(d.places, z.refus.h, pris) : haut;
   z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null; z.liste[2] = ouvert;
   // (corrections de S1-1f, m6) l'Objectif, la Menace et l'Économie tels qu'ils sont à l'écran (d.vraies, mesurés par ecran-j2.js)
   const v = d.vraies ?? null; z.liste[3] = v && v.objectif; z.liste[4] = v && v.menace; z.liste[5] = v && v.economie; z.liste[6] = puces ? d.places.puces : null;
@@ -3040,7 +3057,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.temps.vitesse = d.u1 ? VITESSE_U1(vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0)
     : VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
   // (décision 230) au téléphone, l'Objectif du dédale se plie : sa ligne (null : il ne se plie pas), et s'il l'est
-  m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true || e.feuille?.genre === 'pouls';   // (245 a) le panneau Pouls prend le disque jusque sous lui
+  m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true || e.feuille?.genre === 'pouls' || (e.feuille?.genre === 'bilan' && revenuMonte(d));   // (245 a) le panneau Pouls prend le disque jusque sous lui
   m.lentille.active = (e.lentille | 0) > 0;
   m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille, gain) : feuilleDe(vue, e.feuille, { gain });
   m.question = garder ? questionGardee(t.question, vue, e.question, e.attendus) : questionDe(vue, e.question, e.attendus);
@@ -3058,7 +3075,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   // (S1-2c1, 161 i) un ordre armé a sa propre consigne, au bas de l'écran : celle-ci se tait
-  const corps = ligneRefus === null && !ordreEnCours(e) ? etatCorps(vue, e.attendus) : 0;
+  // (T2b-17, 245 c) ni quand son cœur est en route et que ton corps tient tout son chemin jusqu'à la sortie : il n'y a plus rien à envoyer
+  const corps = ligneRefus === null && !ordreEnCours(e) && versSortie?.tenu !== true ? etatCorps(vue, e.attendus) : 0;
   if (corps > 0) { t.etatCorps ??= { texte: '' }; t.etatCorps.texte = ETATS_CORPS[corps]; if (mordSeulement(vue)) t.etatCorps.texte = ETAT_MORSURES; m.etatCorps = t.etatCorps; if (m.bandeau.economie !== null) m.bandeau.economie.corps = t.etatCorps.texte; }
   m.carnet = null;
   // (lot U1b, U1-6 ; audit D9, § 3.6) sous u1, la ligne ne passe ni sous une feuille ouverte ni sur la toile au-dessus
@@ -3088,10 +3106,11 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain, versSortie);
   m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
+  m.basPris = e.question || e.fantome || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
-  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0, datees, m.legende)) : null;
+  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0, datees, m.legende, m.basPris)) : null;
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
