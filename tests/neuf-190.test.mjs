@@ -439,12 +439,12 @@ test('190 (g) : la page « Les gestes » a [Fermer] dans une tête qui reste en 
 
 // ---------------------------------------------------------------- (h) quatre lignes
 
-test('190 (h) : toucher son cœur là où il est fixe répond « Ton cœur est fixe dans ce lieu. », par sa feuille, par la loupe et par l\'appui long', async () => {
+test('190 (h) : toucher son cœur là où il est fixe répond « Ton cœur est fixe dans ce lieu. », par sa feuille et par l\'appui long', async () => {
   const { banc, resume, TOUT } = await import('./aides/ordres-s2c1.mjs'), FIXE = 'Ton cœur est fixe dans ce lieu.', FERME = TOUT.filter(n => n !== 'deplacerCoeur'), COEUR = [52.1, 52.1];
   const ligne = b => { const l = b.ligne(); return l === null ? null : net(l); }, toucher = o => { const b = banc(o); b.clic(COEUR); return b; };
   const d = toucher({ notions: FERME, coeurFixe: true }); assert.equal(ligne(d), FIXE); assert.notEqual(resume(d), 'repos', 'la feuille ou la loupe s\'ouvre comme avant'); conforme(FIXE);
-  // dans la loupe, le cœur choisi ; et l'appui long, qui l'ouvre aussi
-  const g = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); g.clic(COEUR); assert.equal(resume(g), 'loupe'); assert.equal(ligne(g), FIXE); g.clic(COEUR); assert.equal(resume(g), 'feuille coeur'); assert.equal(ligne(g), FIXE);
+  // au doigt, sa feuille aussi, du premier coup (refondu, lot T2b-17, décision 245 c ; forme d'avant : une loupe d'abord, et le cœur choisi dedans) ; et l'appui long
+  const g = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); g.clic(COEUR); assert.equal(resume(g), 'feuille coeur'); assert.equal(ligne(g), FIXE);
   const l = banc({ notions: FERME, coeurFixe: true, largeur: 390, hauteur: 844, genre: 'doigt' }); l.p('bas', l.ecran(COEUR)); for (let k = 0; k < 8; k++) l.attendre(100); assert.notEqual(resume(l), 'repos'); assert.equal(ligne(l), FIXE); l.p('haut', l.ecran(COEUR));
   // à côté du cœur, là où il se déplace (La lampe, Premier contact, même fixe), et là où il marche de lui-même (Carmin) : pas un mot de plus
   const autre = banc({ notions: FERME, coeurFixe: true }); autre.clic([62, 52]); assert.notEqual(ligne(autre), FIXE);

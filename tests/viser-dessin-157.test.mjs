@@ -128,9 +128,10 @@ test('157 a : dans la loupe, qui grossit la carte, la tête de l\'épingle se to
   for (const graine of [1, 4, 7]) {
     const b = banc(graine, [823, 707, 'souris']), rates = []; let n = 0;
     for (const [x, y] of SOLS) {
-      // une épingle sur un bras du corps : deux candidats serrés, la loupe s'ouvre
+      // deux épingles à deux cases qui se touchent, l'une au-dessus de l'autre : la loupe s'ouvre (refondu, lot T2b-17, décision 240 c : une épingle et le bras sous elle ne l'ouvrent plus. Forme d'avant :
+      // « une épingle sur un bras du corps : deux candidats serrés, la loupe s'ouvre »)
       const bras = segment(x - 4, y, x + 4, y);
-      b.trame({ corps: bras, coeurs: [{ x: x - 4, y }], epingles: [{ numero: 3, x, y, t0: 100 }], gisements: [], taches: [], structures: [{ numero: 9, t: 0, c: 0, cellules: bras }] });
+      b.trame({ corps: bras, coeurs: [{ x: x - 4, y }], epingles: [{ numero: 3, x, y, t0: 100 }, { numero: 4, x, y: y + 1, t0: 100 }], gisements: [], taches: [], structures: [{ numero: 9, t: 0, c: 0, cellules: bras }] });
       const p = versEcran(b.camera, x + 0.5, y + 0.5), l = b.toucher(p.x, p.y).loupe;
       if (l) {
         n++;

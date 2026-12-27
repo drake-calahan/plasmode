@@ -56,7 +56,7 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { casesBarre, ordreEnCours } from '../interface/ordres.js';
-import { creerHud, gardeForte, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesOuvertes } from '../interface/hud.js';
+import { creerHud, gardeForte, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesActe2, placesBandeau, placesOuvertes, revenuMonte } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, placesDatees, rectanglesToile } from '../interface/lentilles.js';
 import { creerSurvol } from '../interface/survol.js';
 import { creerRaccourcis } from '../interface/raccourcis.js';
@@ -68,7 +68,7 @@ import { creerReperes, creerSortie } from '../interface/reperes.js';
 import { creerCompteDedale } from '../interface/compte-dedale.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
-import { annonce, couvrants, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
+import { annonce, coeurCouvert, couvrants, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
@@ -644,7 +644,7 @@ async function demarrer() {
     // (S1-2c1, 161 i) un ordre armé fait taire la ligne du carnet, dont l'aide prend la place, et la bulle de première rencontre
     // (206 d, 208 b 4) sinon la bulle passe devant la ligne, qui attend ; (215 d) pas devant celle d'une coupe annoncée. Forme d'avant : la ligne ne se taisait que sous une proposition, ou si la bulle la disait déjà
     const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? premieres.bulle()) ?? calme.bulle() : null;
-    const dite = ligneDuBas(carnet, bulleVue, temps, acteII && (!!etat.feuille || !!etat.question), arrete(etat)), ligne = vise ? null : dite;   // (230 h) à l'acte II, elle ne monte plus sur la carte au-dessus d'une feuille : elle attend
+    const dite = ligneDuBas(carnet, bulleVue, temps, acteII && ((!!etat.feuille && !(etat.feuille.genre === 'bilan' && revenuMonte(d))) || !!etat.question), arrete(etat)), ligne = vise ? null : dite;   // (230 h) à l'acte II, elle ne monte plus sur la carte au-dessus d'une feuille : elle attend
     const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
@@ -674,7 +674,7 @@ async function demarrer() {
     }
     // (lot S1-1d) les étiquettes du ressenti évitent aussi les boutons de coin et la ligne du carnet montrée
     entreeLentilles.eviterRessenti.length = 0;
-    for (const p of entreeLentilles.eviter) entreeLentilles.eviterRessenti.push(p);
+    placesBandeau(entreeLentilles.eviter, d, mImage?.objectifPlie, entreeLentilles.eviterRessenti);
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles et des croix ; sous une feuille ou une question, sa place
     entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, null, ligne, placeLigneVue) : null;
@@ -683,7 +683,7 @@ async function demarrer() {
     if (bulleVue !== null) entreeLentilles.carnet = (mImage !== null ? mImage.bulle : null) ?? d.places.carnet ?? null;   // (208 b 4) la bulle, là où elle était à l'image d'avant : les étiquettes la lui cèdent
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     if (d.ligneDite) entreeLentilles.eviterRessenti.push(d.ligneDite);   // (211) ce que dit l'écran, écrit sur la table : un refus, ou « Aucun Appel : … » au portrait (ecran-j2.js)
-    placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
+    placesOuvertes(d, etat, entreeLentilles.eviterRessenti); if (mImage !== null) placesActe2(mImage.bandeau, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question ; (T2b-17) les puces et le stock de l'acte II
     // (230 e) les repères prennent leur place les premiers, hors de tout panneau ; les mots de la carte la leur laissent
     entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; if (compteDedale !== null) compteDedale.trame(vue, entreeHud.versSortie, gardeForte(vue)); entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
     if (signesMontres) {
@@ -721,7 +721,7 @@ async function demarrer() {
       ecranJ2.carnet(entreeCarnet);
     }
     // (226 b) la feuille écrite prend sa hauteur ; ce que l'écran annonce, à la vue de cette image
-    if (GLISSE) { feuilleNeuve = hauteurFeuille.image(d, m, etat, instantImage); vueFeuille.voir(annonce({ etat, vue, scene: sceneVue, services: ressenti.modele.services, camera, d, m })); }
+    if (GLISSE) { feuilleNeuve = hauteurFeuille.image(d, m, etat, instantImage); vueFeuille.voir(annonce({ etat, vue, scene: sceneVue, services: ressenti.modele.services, camera, d, m }), coeurCouvert(d, vue, camera, etat)); }
     return tl;
   }
   // (lot U1d, U1-12) entre la scène et son tracé : les étiquettes de la toile que les puces évitent (les fortes en tête :

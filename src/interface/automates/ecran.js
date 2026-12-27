@@ -430,7 +430,7 @@ export function creerAutomateEcran({ controle, camera, graine = 1, bruit = BRUIT
           const corps = d.ordre !== 'tenir' && k === 0 && aMoi(C, d.x, d.y), a = corps ? null : point(de.x, de.y), b = point(d.x, d.y);
           if (corps) toucher(b); else glisser(a, b, d.ordre === 'tenir', d.ordre === 'tenir' ? [] : reprises(C, d));
           if (controle.etat().appels > avant) return true;
-          mots.push(controle.etat().message?.cle ?? null);
+          { const q = controle.etat(); mots.push(q.message?.cle ?? q.feuille?.genre ?? q.fantome?.type ?? null); }   // (lot T2b-17) ce que l'écran a répondu : un mot, une feuille ou un aperçu
           // (décision 163 a) le glisser a visé la rivale voisine (une Morsure) : l'Appel passe par sa feuille (154 f), ouverte là même où le
           // doigt s'est relevé ; (réunion de T2a) la loupe, si elle s'ouvre là (un flocon contre la rivale), se lit comme pour tout autre toucher
           if (controle.etat().fantome?.type !== 'mordre' && controle.etat().question?.type !== 'mordre') continue;

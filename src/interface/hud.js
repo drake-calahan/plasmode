@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
-import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, apresRendu, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
+import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleReprise, appelsMordent, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, apresRendu, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -70,6 +70,7 @@ import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES, secondPromis } from './textes/ressenti.js';
 import { ligneDuBras, phraseFeuille } from './textes/mots-bras.js';
 import { SANS_PROGRES } from './ressenti.js';
+import { presser } from './appui-bouton.js';
 import { deliesDits } from './delies.js';
 import { phraseForme } from './textes/formes.js';
 import { ligneForme } from './formes.js';
@@ -317,7 +318,7 @@ export function placeCarnet(d, e, q) {
     const b = d.places.pouls;   // (S1-2c1) au portrait, la rangée des boutons est juste au-dessus de la question : la ligne passe au-dessus d'elle
     if (coupePlace(q.x, q.y, q.l, q.h, b) !== 0) q.y = b.y - ECART - p.h;
   }
-  else if (e.feuille && d.places.puces.y < p.y + p.h) q.y = d.places.puces.y - ECART - p.h;
+  else if (e.feuille && !(e.feuille.genre === 'bilan' && revenuMonte(d)) && d.places.puces.y < p.y + p.h) q.y = d.places.puces.y - ECART - p.h;
   return q;
 }
 
@@ -817,14 +818,14 @@ export function boutonsCoin(notions) {
  * réglage prend la dernière. `fait` d'un cran : ce qu'il fait, sous le verrou aussi ('' : rien à en dire), pour le portrait (245 a). `verrous` : la fin du verrou de chaque réglage, que le contrôle suit (controle.etat().verrous) ; sans
  * lui, la fin la plus lointaine des trois, la seule que la trame porte (contre-s1-1d.md, m2).
  */
-export function panneauPouls(vue, notions, reglages = null, verrous = null) {
+export function panneauPouls(vue, notions, reglages = null, verrous = null, tenus = null) {
   const T = vue.tableauBord, n = Array.isArray(notions) ? notions : [], rangees = [];
   const verrouDe = p => { const fin = verrous ? verrous[p] : T[TB_VERROU]; return fin > vue.tic ? verrouille(Math.max(1, Math.ceil((fin - vue.tic) / 10))) : null; };
   const proche = (valeurs, v) => { let k = 0; for (let i = 1; i < valeurs.length; i++) if (Math.abs(valeurs[i] - v) < Math.abs(valeurs[k] - v)) k = i; return k; };
   // le cran tenu : le choix en attente, sinon celui de la trame ; et ce que dit sa troisième ligne
   const tenu = (p, v) => { const x = reglages ? reglages[p] : undefined, k = x === undefined ? -1 : RANGEES[p].indexOf(x); return k >= 0 ? k : proche(RANGEES[p], v); };
   const enAttente = p => !!reglages && reglages[p] !== undefined;
-  const mot = p => (enAttente(p) ? REGLAGE_ATTENDU : verrouDe(p));
+  const mot = p => (tenus?.[p] !== undefined ? REGLAGE_TENU : enAttente(p) ? REGLAGE_ATTENDU : verrouDe(p));
   const effetDe = (p, k, c, defaut) => (k !== c ? defaut : mot(p) ?? defaut);
   if (n.includes('cran')) {
     const c = tenu('cran', T[TB_CRAN]), courant = T[TB_APERCU_CRAN + c];
@@ -1663,7 +1664,9 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
     // (T2b-1b, 4) la croix d'une rupture : ce que [Relier] y fera, son prix ; l'Appel ordinaire reste à côté
     case 'rupture': {
       const a = ouverte('appel') ? appelDuSol(vue, feuille.sol ?? null) : null;
-      return avec(feuilleCouture(feuille.couture.cellules), [decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]);
+      // (249 b) sans Appel libre : l'Appel qu'il reprend, ou les Morsures qui les tiennent tous ; à la question, rien ne change
+      const n = feuille.couture.cellules, q = feuille.prise ?? null, mordent = q !== null && q.mordent > 0; if (mordent) causes.push(`${appelsMordent(q.mordent)}.`);
+      return avec(q !== null && !mordent ? feuilleReprise(n, q.rang) : feuilleCouture(n), [mordent ? { ...decision('recoudre'), inactif: true } : decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]);
     }
     // (T2b-1b, 5) un bras de ton corps qui ne mène à rien, sans forme sous le doigt
     case 'branche': return avec(feuilleBranche(feuille.n), ouverte('rendre') ? [decision('retracter')] : []);
@@ -2795,13 +2798,30 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE,
  * (Contre-s1-1d.md, D1) `economie` : la largeur vraie de l'Économie, qui grandit vers la gauche avec ses lignes ; `monte` : le
  * panneau Pouls est sur le disque du portrait (surDisque) : le refus passe alors dans la feuille du bas, vide.
  * (Finitions de T1, décision 154 q.5) `haut` : sa hauteur entre les panneaux du paysage, hors des menaces (hautRefus).
+ * (Lot T2b-17, 245 c) `pris` : ce qui se lit déjà au bas du portrait des panneaux (basPris), hautAuPortrait.
  */
-export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS) {
+export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS, pris = 0) {
   const P = d.places, h = Math.round(44 * d.e);
   if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8, E = P.economie; return { x, y: haut, l: E.x + E.l - Math.max(E.l, economie) - 8 - x, h }; }
-  return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? P.carnet.y - h - 4 : d.alerte ? d.alerte.y + d.alerte.h + ECART : 100, l: largeur - 16, h };
+  return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? hautAuPortrait(P, h, pris) : d.alerte ? d.alerte.y + d.alerte.h + ECART : 100, l: largeur - 16, h };
 }
 const HAUT_REFUS = 96;
+/**
+ * (Lot T2b-17, 245 c, vu à 390 × 844) Au téléphone, sa hauteur : juste au-dessus de la ligne du carnet si rien n'est dessous ; jamais sur la rangée des boutons, ni sur ce qui se lit déjà en bas. `pris` : 0, rien ; 1, la
+ * ligne du carnet, une bulle ou la consigne d'un ordre ; 2, une feuille, une question ou un aperçu, sa rangée de puces comprise. Forme d'avant : au-dessus de la ligne du carnet, toujours ; « Aucun Appel » était écrit
+ * sur [Pouls] et sur le haut de la feuille.
+ */
+function hautAuPortrait(P, h, pris) {
+  const y = P.carnet.y - h - 4, b = P.pouls ?? P.lentille, bas = b.y + b.h;
+  if (pris === 2) return Math.min(b.y, P.puces.y) - h - 4;
+  if (y >= bas || y + h <= b.y) return y;
+  return pris === 0 && P.barre !== undefined && bas + 2 + h <= P.barre.y ? bas + 2 : b.y - h - 4;
+}
+/**
+ * (Lot T2b-17, 245 c) Au téléphone du dédale, la feuille n'a que cent pixels entre les boutons et la barre d'ordres, et la ligne du carnet s'y écrit : le panneau du revenu, qui ne montre rien sur la carte, prend le bas du disque comme le
+ * panneau Pouls, à la hauteur de ce qu'il dit (creerHauteurFeuille), et la ligne se lit dessous. Forme d'avant : cinq lignes, et la phrase se taisait derrière lui.
+ */
+export const revenuMonte = d => d.portrait && d.panneaux && d.places.barre !== undefined;
 /**
  * (S1-2c2, vu aux captures) La plaque de la Menace au portrait de l'acte I quand une rivale va dévorer ton cœur (`d.alerte`, posée et mesurée par
  * ecran-j2.js le temps de l'annonce) : toute la largeur, sous les deux étages, avec les mots du paysage. Avant : 90 × 40 px, « Azur va dévorer »,
@@ -2857,6 +2877,23 @@ export function placesOuvertes(d, etat, liste) {
   if (etat.fantome) liste.push(bandeDe(d));
   if (etat.feuille || etat.question) liste.push(d.places.feuille);
   if (etat.feuille && Array.isArray(etat.feuille.puces) && etat.feuille.puces.length > 0) liste.push(d.places.puces);
+  return liste;
+}
+
+/**
+ * (Lot T2b-17) Les places du bandeau `eviter`, ajoutées à `liste` ; au téléphone, l'Objectif plié (`plie`), ses 136 px gardés et ceux de la Menace ne tiennent plus rien : leur taille mesurée suffit (placesOuvertes), et la
+ * flèche de la sortie garde une place au-dessus du panneau du revenu.
+ */
+export function placesBandeau(eviter, d, plie, liste) {
+  const V = d.vraies ?? null, P = d.places, mesure = plie === true && d.portrait && V !== null && V.objectif.h > 0;
+  for (let k = 0; k < eviter.length; k++) if (!mesure || (eviter[k] !== P.objectif && eviter[k] !== P.menace)) liste.push(eviter[k]);
+  return liste;
+}
+/** (227, lot T2b-17) Ce que le bandeau `b` de l'acte II écrit sous les étages : les puces, les icônes et, au portrait, le P stocké ; leurs places, ajoutées à `liste` comme placesOuvertes. */
+export function placesActe2(b, liste) {
+  const a = b.acte2 ?? null; if (a === null) return liste;
+  for (let k = 0; k < a.puces.length; k++) liste.push(a.puces[k].place);
+  liste.push(a.icones.place); if (a.stock !== null) liste.push(a.stock.place);
   return liste;
 }
 
@@ -3002,11 +3039,11 @@ export function placeBulle(d, camera, bulle, o = { id: '', vise: null, p: { x: 0
 // (S1-2c2, 164 h) la rangée des puces d'une feuille ouverte, tant qu'elle en a ; (décision 190 c) les comptes à rebours de l'adversaire (`datees`, placesDatees de
 // lentilles.js), au poids d'un panneau : une bulle déjà posée s'en va quand l'un d'eux arrive dessous
 const ZONES_FIXES = 11;
-function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees, legende) {
+function zonesBulle(d, fantome, refus, ouvert, t, haut, puces, datees, legende, pris) {
   const z = t.zonesBulle ??= { d: null, liste: Array(ZONES_FIXES).fill(null), fantome: { x: 0, y: 0, l: 0, h: 0 }, refus: null };
   if (z.d !== d) { z.d = d; z.refus = placeRefus(d, d.largeur); }
   if (fantome) zoneFantome(d, z.fantome);   // (S1-2c2) sa hauteur suit son texte
-  if (d.panneaux && !d.portrait) z.refus.y = haut;
+  if (d.panneaux) z.refus.y = d.portrait ? hautAuPortrait(d.places, z.refus.h, pris) : haut;
   z.liste[0] = fantome ? z.fantome : null; z.liste[1] = refus !== null ? z.refus : null; z.liste[2] = ouvert;
   // (corrections de S1-1f, m6) l'Objectif, la Menace et l'Économie tels qu'ils sont à l'écran (d.vraies, mesurés par ecran-j2.js)
   const v = d.vraies ?? null; z.liste[3] = v && v.objectif; z.liste[4] = v && v.menace; z.liste[5] = v && v.economie; z.liste[6] = puces ? d.places.puces : null;
@@ -3063,7 +3100,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.temps.vitesse = d.u1 ? VITESSE_U1(vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0)
     : VITESSE(pause ? 0 : vitesse?.choisie ?? 1, effective === null ? -1 : Math.round(effective * 10) | 0);
   // (décision 230) au téléphone, l'Objectif du dédale se plie : sa ligne (null : il ne se plie pas), et s'il l'est
-  m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true || e.feuille?.genre === 'pouls';   // (245 a) le panneau Pouls prend le disque jusque sous lui
+  m.objectifCourt = d.portrait && d.panneaux && (vue.objectifActe?.[OA_TYPE] | 0) === 11 && m.bandeau.panneau !== null ? courtSortie(vue, m.bandeau.panneau, versSortie) : null; m.objectifPlie = e.objectifPlie === true || e.feuille?.genre === 'pouls' || (e.feuille?.genre === 'bilan' && revenuMonte(d));   // (245 a) le panneau Pouls prend le disque jusque sous lui
   m.lentille.active = (e.lentille | 0) > 0;
   m.feuille = garder ? feuilleGardee(t.feuille, vue, e.feuille, gain) : feuilleDe(vue, e.feuille, { gain });
   m.question = garder ? questionGardee(t.question, vue, e.question, e.attendus) : questionDe(vue, e.question, e.attendus);
@@ -3081,7 +3118,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   // (S1-2c1, 161 i) un ordre armé a sa propre consigne, au bas de l'écran : celle-ci se tait
-  const corps = ligneRefus === null && !ordreEnCours(e) ? etatCorps(vue, e.attendus) : 0;
+  // (T2b-17, 245 c) ni quand son cœur est en route et que ton corps tient tout son chemin jusqu'à la sortie : il n'y a plus rien à envoyer
+  const corps = ligneRefus === null && !ordreEnCours(e) && versSortie?.tenu !== true ? etatCorps(vue, e.attendus) : 0;
   if (corps > 0) { t.etatCorps ??= { texte: '' }; t.etatCorps.texte = ETATS_CORPS[corps]; if (mordSeulement(vue)) t.etatCorps.texte = ETAT_MORSURES; m.etatCorps = t.etatCorps; if (m.bandeau.economie !== null) m.bandeau.economie.corps = t.etatCorps.texte; }
   m.carnet = null;
   // (lot U1b, U1-6 ; audit D9, § 3.6) sous u1, la ligne ne passe ni sous une feuille ouverte ni sur la toile au-dessus
@@ -3111,10 +3149,11 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain, versSortie);
   m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
+  m.basPris = e.question || e.fantome || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
-  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0, datees, m.legende)) : null;
+  m.bulle = bulle && (d.u1 === true || d.portrait || proposition) ? placeBulle(d, camera, bulle, t.bulle, vue, m.bandeau.economie, zonesBulle(d, e.fantome, m.refusMuet ? null : m.refus, ouvert, t, m.hautRefus, m.puces.length > 0, datees, m.legende, m.basPris)) : null;
   m.propose = m.bulle !== null ? bulle.ordre ?? null : null;   // (S1-2c3, 161 h) la case de la proposition que dit la bulle
   // (lot U1d, U1-12) la carte de lecture du côté opposé aux menaces (zonesMenace de lentilles.js)
   // (corrections d'U1e, M1 de contre-u1e) et près du flocon lu, sans couvrir les autres (`flocons` : ceux de la scène)
@@ -3233,7 +3272,7 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   options.versSortie = versSortie;   // (décision 243) l'allure de ton cœur, celle de l'Objectif
   options.coeurCourt = e.coeurCourt === true;   // (décision 230 c) la règle du lieu, de l'état du contrôle
   m.feuille = e.feuille && e.feuille.genre !== 'pouls' ? feuilleDe(vue, e.feuille, options) : null;
-  m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null) : null;
+  m.pouls = e.feuille && e.feuille.genre === 'pouls' ? panneauPouls(vue, notions, e.reglages ?? null, e.verrous ?? null, e.reglagesTenus ?? null) : null;
   // (lot U1d, U1-12) sa place : la feuille, ou en haut si une menace est sous la feuille (placePouls)
   if (m.pouls !== null) m.pouls.place = placePouls(d, m.pouls.rangees.map(r => r.parametre), menaces, t !== null ? (t.placePouls ??= { x: 0, y: 0, l: 0, h: 0 }) : { x: 0, y: 0, l: 0, h: 0 });
   m.pioche = e.pioche ? piocheModele(vue, d, e.pioche, chiffres) : null;
@@ -3542,7 +3581,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     const b = creer('button', classe, role, parent);
     b.setAttribute('type', 'button'); b.tabIndex = -1;
     if (texte !== undefined) b.textContent = insecable(texte);
-    b.addEventListener('click', ev => { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); if (typeof b.blur === 'function') b.blur(); action(); });
+    presser(b, controle, action);
     return b;
   };
   // Poser le modèle n'alloue rien quand rien ne change (arbitrage du 08/12, J1-21) : un texte, un attribut, une place ou
