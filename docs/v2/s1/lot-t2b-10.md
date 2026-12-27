@@ -1,4 +1,4 @@
-# Lot T2b-10 : la carte dit d'où mange son cœur, et par où le couper (décisions 217 b, 218, 221 b, 223, 224 et 227, cahier du J3)
+# Lot T2b-10 : la carte dit d'où mange son cœur, et par où le couper (décisions 217 b, 218, 221 b, 223, 224, 227, 234, 235 et 236, cahier du J3)
 
 *Le § 4 a été écrit et poussé avant l'ouverture des graines 2401 à 2600 ; le § 5 donne ce qu'elles ont dit.*
 
@@ -16,6 +16,11 @@ L'objectif demande d'affamer Azur. L'écran ne disait ni ce qu'elle mange, ni si
 | « Coupe d'Azur dans 5 s », sans dire où | ses ciseaux, et la ligne qu'elle va couper, deux rails bleus sur ton corps, là où tu vois | 224 d, 227 |
 | toucher les ciseaux pour parer lançait un trait que la règle pouvait raccourcir à côté | la parade choisit l'inclinaison dont la partie à ta portée passe par les ciseaux | 224 c |
 | le mot « Coupe » du trait tracé passait sous les ciseaux, leur tige, le filet ou le bord de la lumière | il se met à côté, et rien ne se dessine sur lui | 227 |
+| un trait coupait le premier corps croisé : parti d'une cellule à toi, il te coupait, toi, sans le dire | un trait qui croise une rivale dans la lumière la coupe, d'où qu'il parte | 236 a |
+| l'aperçu disait « Trancher », pour ton bras comme pour celui d'Azur | il dit d'abord « Tu coupes Azur » ou « Tu te coupes » ; quand le trait croise les deux, un bouton change de corps : « Plutôt ton bras », « Plutôt Azur » | 236 b |
+| un trait proposé pouvait tenir dans une case, quatre pixels à 390 | il fait 24 pixels au moins, prolongé dans son axe si la coupe reste la même ; sinon, rien n'est proposé | 236 c |
+| ses mots étaient loin de lui, jusqu'à 400 pixels à 390 | « Coupe ici » est écrit contre le trait, « Coupe » contre celui du doigt | 235, 236 c |
+| tracé à 8 pixels près, le trait proposé rendait une autre coupe | un tracé dont les deux bouts tombent à 14 pixels de ceux du trait proposé est ce trait, dans un sens ou dans l'autre | 236 d |
 
 - La règle de la Lame vaut pour le joueur, aux lieux où la Poussée choisit (`pousseChoisie`). La coupe d'Azur ne change pas.
 - Une seule fonction raccourcit un trait : `traitALaPortee` (`src/interface/offre.js`), sur `morceauAPortee` (`src/logique/trame-format.js`). La règle, la visée, la parade et la proposition s'en servent.

@@ -1296,6 +1296,8 @@ function glyphesSites(vue, camera, sortie) {
 const TEXTE_COUPE = 'Coupe';
 /** (Décision 236 c) Le mot du trait que l'écran propose, contre lui ; le même que celui de sa bulle. */
 const TEXTE_ICI = 'Coupe ici';
+/** (235) La Lame armée, sa bulle s'est fermée : le mot du trait dit aussi ce qui s'ensuit pour Azur, s'il y a la place. */
+const TEXTE_ICI_SUITE = `${TEXTE_ICI}\u00a0: son cœur ne mangera plus`;
 const TEXTE_TENIR = 'Tenir';
 /** (décision 163 a) Le mot écrit au bout du ruban, par le genre de l'ordre ; tout autre : « Appel ». Avant, une Morsure s'y lisait « Appel ». */
 const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure', relier: 'Relier' });
@@ -1573,10 +1575,15 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
 
   // (décision 236 c) « Coupe ici », contre le trait que l'écran propose (propositions.js, trait ; ecran-j2.js le dessine) ; hors du filet s'il reste une place ; faux, sans place
   const TRAIT_PX = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, coin = { x: 0.5, y: 0.5 }; let rangMot = -1;
-  function motDuTrait(c, camera, largeur, hauteur, eviter, filet) {
+  function motDuTrait(c, camera, largeur, hauteur, eviter, filet, suite) {
     versEcranDans(camera, c.x0 + 0.5, c.y0 + 0.5, coin); TRAIT_PX.x0 = coin.x; TRAIT_PX.y0 = coin.y; versEcranDans(camera, c.x1 + 0.5, c.y1 + 0.5, coin); TRAIT_PX.x1 = coin.x; TRAIT_PX.y1 = coin.y;
-    MOT_RUBAN.l = mesurer(TEXTE_ICI); MOT_RUBAN.h = hauteurEtiquette; const r = filet.length > 0 ? poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, filet, rangMot) : -1;
-    rangMot = r >= 0 ? r : poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, eviter, rangMot); if (rangMot >= 0) texte(TEXTE_ICI, MOT_RUBAN); return rangMot >= 0;
+    MOT_RUBAN.h = hauteurEtiquette; const garde = rangMot;
+    for (let k = suite ? 0 : 1; k < 2; k++) {
+      const mot = k === 0 ? TEXTE_ICI_SUITE : TEXTE_ICI; MOT_RUBAN.l = mesurer(mot);
+      rangMot = filet.length > 0 ? poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, filet, garde) : -1; if (rangMot < 0) rangMot = poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, eviter, garde);
+      if (rangMot >= 0) { texte(mot, MOT_RUBAN); return true; }
+    }
+    return false;
   }
 
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
@@ -1700,7 +1707,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // le ruban « Appel »
     if (s.ruban) { tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRuban, eviterFilet); s.motRuban = MOT_RUBAN; }   // (227) sa place : la toile de l'écran, au-dessus, la lui laisse
-    else if (trait === null) rangMot = -1; else if (motDuTrait(trait, camera, largeur, hauteur, eviterRuban, eviterFilet)) s.motRuban = MOT_RUBAN;
+    else if (trait === null) rangMot = -1; else if (motDuTrait(trait, camera, largeur, hauteur, eviterRuban, eviterFilet, etat.lame === true)) s.motRuban = MOT_RUBAN;
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
     // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
     // mettrait chacun en boîte à l'appel de la toile)

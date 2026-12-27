@@ -96,14 +96,16 @@ test('236 (c) : le mot est posé contre son trait, à moins de 20 px, sans le ba
   }
   assert.equal(n, 48); for (const [x, y] of [[20, 20], [810, 690], [12, 340]]) { const m = mot(), t = T(0.4, 40, x, y); if (poserMotTrait(m, t, 823, 707, []) >= 0) assert.ok(m.x - m.l / 2 >= 0 && m.x + m.l / 2 <= 823 && m.y - m.h / 2 >= 0 && m.y + m.h / 2 <= 707); }
 });
-test('236 (c) : la carte écrit « Coupe ici » contre le trait proposé, avec sa bulle comme la Lame armée ; sous le doigt, c\'est « Coupe » ; sans trait, ou sans place, rien', () => {
+test('236 (c) : la carte écrit « Coupe ici » contre le trait proposé, avec sa bulle, et ce qui s\'ensuit pour Azur quand la Lame est armée ; sous le doigt, c\'est « Coupe » ; sans trait, ou sans place, rien', () => {
   const b = banc(); trame(b); const ecrit = (etat, trait, eviterRuban = []) => {
     const mots = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? q => ({ width: 7 * q.length }) : (...q) => { if (k === 'fillText') mots.push(q); return { addColorStop() {} }; }), set: () => true });
     const s = creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(b.vue, { lentille: 0, ...etat }, b.camera, { largeur: 823, hauteur: 707, u1: true, eviter: [], eviterRessenti: [], eviterRuban, trait });
     return [mots.filter(q => /^Coupe/.test(net(q[0]))).map(q => net(q[0])), s.motRuban];
   };
   const p = b.ecran([PROPOSE.x0, PROPOSE.y0]), q = b.ecran([PROPOSE.x1, PROPOSE.y1]), t = { x0: p.x, y0: p.y, x1: q.x, y1: q.y };
-  for (const etat of [{}, { lame: true }]) { const [l, m] = ecrit(etat, PROPOSE); assert.deepEqual(l, ['Coupe ici']); assert.ok(ecart(m, t) < 20); }
+  // Lame en main, sa bulle s'est fermée : la phrase entière est contre le trait, ou, sans la place, « Coupe ici »
+  for (const [etat, mot] of [[{}, 'Coupe ici'], [{ lame: true }, 'Coupe ici : son cœur ne mangera plus']]) { const [l, m] = ecrit(etat, PROPOSE); assert.deepEqual(l, [mot]); assert.ok(ecart(m, t) < 20); }
+  const murs = [{ x: 0, y: 0, l: t.x0 - 100, h: 707 }, { x: t.x0 + 100, y: 0, l: 823, h: 707 }]; assert.deepEqual(ecrit({ lame: true }, PROPOSE, murs)[0], ['Coupe ici']);
   assert.deepEqual(ecrit({ lame: true, ruban: { x0: t.x0, y0: t.y0, x: t.x1, y: t.y1, genre: 'lame', valide: true, de: 0, a: 1 } }, PROPOSE)[0], ['Coupe']);
   assert.deepEqual(ecrit({}, null), [[], null]); assert.deepEqual(ecrit({}, PROPOSE, [{ x: 0, y: 0, l: 823, h: 707 }]), [[], null]);
   // la page lui donne le trait de cette image, et les places à éviter, comme au mot du doigt (227)
@@ -141,4 +143,13 @@ test('236 (d) : le ruban sous le doigt dit la même coupe que l\'aperçu : ses p
   const parts = (p, q) => { const d = b.ecran(p), f = b.ecran(q); b.p('bas', { x: d.x, y: d.y + 10 }); b.attendre(20); b.p('bouge', { x: (d.x + f.x) / 2, y: d.y }); b.p('bouge', { x: f.x, y: f.y + 10 }); const r = b.etat().ruban; b.p('bouge', d); b.p('haut', d); b.touche('Escape'); if (!b.etat().lame) b.ordre('lame'); return r; };
   const r = parts([68, 52], [80, 52]), e = parts([80, 52], [68, 52]), court = traitALaPortee(b.vue, long);
   assert.equal(r.valide, true); assert.equal(e.valide, true); assert.ok(court.a < 1, 'le témoin : la Lame s\'arrête avant le bout'); assert.deepEqual([r.de, r.a], [court.de, court.a]); assert.deepEqual([e.de, e.a], [1 - court.a, 1 - court.de]);
+});
+test('236 (d) : un tracé si court que l\'écran le lit comme un toucher suit encore le trait proposé : toucher ce trait, Lame en main, le propose à confirmer ; toucher ailleurs range la Lame', () => {
+  // (relevé : assaut, graine 573, tic 2875, à 390 px : 27 px de trait, les deux bouts à 12 px l'un vers l'autre, plus rien ne bougeait assez pour un tracé, et la Lame se rangeait sans un mot)
+  const b = banc({ genre: 'doigt' }), touche = ([x, y], [dx, dy]) => { b.lances.length = 0; if (!b.etat().lame) b.ordre('lame'); const q = b.ecran([x, y]); b.p('bas', { x: q.x + dx, y: q.y + dy }); b.p('haut', { x: q.x + dx, y: q.y + dy }); return b.lances.at(-1) ?? null; };
+  trame(b); b.ctl.proposer(PROPOSE);
+  for (const e of [[0, 0], [12, 0], [-8, 8], [0, -12]]) { assert.deepEqual(touche([68, 47], e), PROPOSE, String(e)); assert.deepEqual(b.etat().fantome, PROPOSE); b.touche('Escape'); }
+  assert.deepEqual(touche([68, 52], [10, 0]), PROPOSE, 'au milieu'); b.touche('Escape');
+  assert.equal(touche([68, 52], [24, 0]), null, 'à 24 px'); assert.equal(b.etat().lame, false); assert.equal(b.etat().fantome, null);
+  b.ctl.proposer(null); assert.equal(touche([68, 52], [0, 0]), null, 'aucun trait proposé'); assert.equal(b.etat().lame, false);
 });

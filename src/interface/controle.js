@@ -1408,12 +1408,13 @@ export function creerControle({
     return false;
   }
 
-  // (décision 215 d) Les ciseaux d'une coupe annoncée, ou leur mot, sous le point de l'écran : le candidat qui les nomme, ou null. Une épingle à toi dessinée plus près passe avant.
+  // (décision 215 d) Les ciseaux d'une coupe annoncée, ou leur mot, sous le point de l'écran : le candidat qui les nomme, ou null. Plus loin d'eux que cette précision, une épingle à toi dessinée plus près passe avant.
   const tranchable = c => { if (c === undefined || c === null || c.genre !== 'epingleRivale') return false; epinglesRivales(vue, rivalesVues); const l = c.rang < rivalesVues.n ? rivalesVues.lignes[c.rang] : null; return l !== null && l.org === c.org && seTranche(l.genre, l.cible); };
   function ciseauxSous(sx, sy) {
     if (!j2 || vue === null || !ouverte('coupe') || coupeAnnoncee(vue) === null) return null;
     const w = pointVise(camera, sx, sy), m = nommee(sx, sy, w); if (m !== null) return tranchable(m.c) ? m.c : null;
     const C = choisir(vue, w, camera.echelle, aimant()).candidats, c = C.find(tranchable); if (c === undefined) return null;
+    if (c.distance <= aimant()) return c;   // (236 d) à la précision de ce qui vise, l'annonce gagne : elle ne dure que six secondes. Forme d'avant : l'épingle, au doigt aussi
     return C.some(q => q.genre === 'epingle' && q.bord < Math.max(0, c.distance - RAYON_EPINGLE)) ? null : c;
   }
   // La Lame sur la cellule qui porte la coupe : l'ordre part tout de suite, ou la ligne dit pourquoi il ne part pas. En pause, le second toucher du même instant n'en prend pas un second.
@@ -1582,6 +1583,13 @@ export function creerControle({
     if (ruban !== null && ruban.genre === 'lame') ruban = rubanLame(ruban);
     if (boutTrait !== null && croix !== null && vue) boutTrait = { x: boutTrait.x, y: boutTrait.y, ...partsDuTrait(coupeEntre(boutTrait.x, boutTrait.y, croix.x, croix.y)) };
   }
+  // (236 d) Le trait proposé sous le point de l'écran, touché sans être tracé : le même. Un trait de 24 px que le doigt prend à 12 px près d'un bout et de l'autre ne bouge parfois pas assez pour un tracé.
+  function traitTouche(x, y) {
+    if (proposee === null) return false;
+    const a = versEcran(camera, proposee.x0 + 0.5, proposee.y0 + 0.5), b = versEcran(camera, proposee.x1 + 0.5, proposee.y1 + 0.5), u = b.x - a.x, v = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * u + (y - a.y) * v) / (u * u + v * v)));
+    if (Math.hypot(a.x + t * u - x, a.y + t * v - y) > aimant()) return false;
+    coupeTracee(a.x, a.y, b.x, b.y); return true;
+  }
   function coupeTracee(sx0, sy0, sx1, sy1) {
     const c = coupeSous(sx0, sy0, sx1, sy1), raison = c === null ? RAISONS.invalide : auCompte(refusCoupe(vue, c), c);
     // (décision 157 k, N9) un trait mal placé se retrace : la Lame reste armée, et le refus le dit. Avant, elle se rangeait sans un mot,
@@ -1607,6 +1615,7 @@ export function creerControle({
         if (pioche) { if (vue && viseeSous(g.x, g.y) !== null) dire('piocheDabord'); return true; }
         if ((fantome || lame) && ciseauxSous(g.x, g.y) !== null) { if (fantome) annuler(); parerSous(g.x, g.y); return true; }   // (215 d) l'annonce ne dure que six secondes : son geste ne demande pas deux touchers
         if (fantome) { annuler(); if (vue && viseeSous(g.x, g.y) !== null) dire('apercuFerme'); return true; }
+        if (lame && traitTouche(g.x, g.y)) return true;
         if (lame) { lame = false; if (vue && viseeSous(g.x, g.y) !== null) dire('lameRangee'); return true; }
         // (161 c) Maj + clic : un jalon, sans la barre ; (161 b) un ordre armé part vers le point touché
         if (question === null && loupe === null && majClic && caseMaj !== null && (arme === null || arme === caseMaj)) { if (arme === null) ordonner(caseMaj); majRoute = true; }
