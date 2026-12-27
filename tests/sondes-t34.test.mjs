@@ -93,3 +93,7 @@ test('fumée : `relais`, il garde deux flocons de sucre qui ne sont pas près de
   assert.ok(avec.prises[2][0] > 0 && avec.prises[2][0] < 45 && avec.deux[0] > sans.deux[0] + 5, JSON.stringify([avec.prises, avec.deux]));
   const [a, b] = ['phrase', 'phrase-s80'].map(jeu => T34.jouer('scripte', 'base', 3832, { jeu })); assert.ok(b.dit[1] >= 82 && b.dit[1] < 102 && b.dit[0] !== a.dit[0], JSON.stringify([a.dit, b.dit]));
 });
+test('fumée : `q20.30.40`, les trois paiements ont ces montants-là', () => {
+  assert.deepEqual(T34.jeuDe('phrase-paie-q40.60.80').paiements, [[3600, 40], [5400, 60], [7200, 80]]); assert.equal(T34.jeuDe('phrase-paie').paiements, undefined); assert.equal(T34.jeuDe('q40.60'), null);
+  const w = T34.jouer('attend', 'base', 3832, { jeu: 'paie-q0.500.500', duree: 5500 }); assert.deepEqual(w.paies.map(q => q[2]), [1, 0]); assert.equal(w.cause, 'paiement 2');
+});
