@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh deuxbras-5 3801 3808 node tools/sondes/carmin-t34.mjs G-G --joueurs scripte --regles base,calme --jeux x28713b2-phrase,x28731b2-phrase,x37128b2-phrase,x37182b2-phrase,x37218b2-phrase,x37281b2-phrase,x37812b2-phrase,x37821b2-phrase,x38127b2-phrase,x38172b2-phrase
