@@ -120,6 +120,8 @@ export function phraseBras({ numero = 0, arret = null, fond = null, dans = null,
 // ---------------------------------------------------------------- ton cœur
 /** Un second cœur (décision 157 m) : ce qu'il est, et quoi faire. */
 export const PHRASE_SECOND = 'Ton second cœur : cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.';
+/** (relecture du 27/12, 249 c) La même, sous son titre, « Ton second cœur » : la bulle ne le redit pas. */
+export const BULLE_SECOND = 'Cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.';
 /**
  * Ton cœur : `ordre`, les pas qui lui restent où tu l'envoies, et `attend`, s'il est au bout de ton corps (décision 230 a), `coupe`, s'il en est coupé (phraseCoupure) ; `marche`, ce que sa faim va donner (vue-ecran.js, marcheDuCoeur), et `depart`, dans combien de tics il part ; null, rien
  * à en dire. `gain`, `affame`, `libres` : ce qu'en lit sa feuille.

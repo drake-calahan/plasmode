@@ -294,8 +294,8 @@ const CHUTES = Object.freeze({
 });
 /** `n` : ce qu'il reste du compte (décision 210-1). Forme d'avant : « Retour à 0 » à tout pas sans pression. (251 c, 3) Sa cellule est tombée et son cœur a passé à une autre : à qui elle était, et le geste ; forme d'avant : « la cellule pressée est tombée ». `court` : la barre du téléphone, deux lignes.
  * (relecture du 27/12, 249 c) De qui est la cellule, et où avancer : la suivante qui compte touche son cœur, ou c'est lui (traiter.js, evaluerMercis). Son début se raccourcit à la barre, où la phrase prenait trois lignes ; forme d'avant : « sa cellule que tu pressais est morte, avance ». */
-const DEBUTS = Object.freeze({ entier: ['Retour à 0', 'Il redescend'], bref: ['À 0', 'Il baisse'] });
-export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0, court = false) => `${DEBUTS[court && cause === 'cedee' ? 'bref' : 'entier'][n > 0 ? 1 : 0]} : ${CHUTES[cause](souche, a, b, court)}`;
+export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0, court = false) => (court && cause === 'cedee' ? `${n > 0 ? 'Il baisse' : 'À 0'} : ${CHUTES.cedee(souche, a, b, true)}`
+  : `${n > 0 ? 'Il redescend' : 'Retour à 0'} : ${CHUTES[cause](souche, a, b, court)}`);
 /** (T2b-4, réunion) La même cause, au carnet : sans le nombre, qui bouge à chaque seconde. `p` : l'état de pression.js pendant une chute. */
 export const ligneChute = (souche, p) => `Le compte ${leCoeur(souche).replace('C', 'du c')} ${p.compte > 0 ? 'redescend' : 'est retombé à 0'} : ${p.texte.slice(p.texte.indexOf(' : ') + 3)}.`;
 /** (T2b-4, réunion) Son cœur pressé, à la souris et la première fois : où en est le compte, et ce qu'il faut. `p` : l'état de pression.js. */

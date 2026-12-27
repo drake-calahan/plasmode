@@ -49,6 +49,14 @@ test('relecture du 27/12 (249 c), 2 : la bulle d\'un second cœur qui naît a po
   assert.deepEqual([0, 2, 3, 4].map(s => net(TS.titreSecond(s))), ['Ton second cœur', 'Second cœur d\'Azur', ...[3, 4].map(s => `Second cœur ${net(deSouche(nomSouche(s)))}`)]);
   assert.equal(TS.LEGENDE_SIGNES.find(s => s.cle === 'nait').nom, 'Cœur creux dans un anneau');
 });
+test('relecture du 27/12 (249 c), 2 : né, le tien a pour titre « Ton second cœur », et sa bulle ne le redit pas ; la souris, qui n\'a pas de titre, le dit', () => {
+  // un joueur neuf l'a vu au dédale : que désigne « rond » ?
+  const signes = creerSignes(), P = creerPremieres({ vus: ~(1 << SIGNES_DITS.indexOf('second')) & ((1 << SIGNES_DITS.length) - 1) }), corps = [...CORPS, ...MIENNE], coeurs = [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }, { x: 38, y: 30, tresor: [5, 0, 0], plafond: [15, 0, 0], provisoire: 1 }]; let q;
+  for (let tic = 300; tic <= 300 + VU + 1; tic++) { const v = lire([], { tic, corps, etrangers: AZUR, gisements: [], taches: [], coeurs, j2: codeAzur(corps.length, AZUR.length) }); v.revele.fill(1); q = pageDe(v, { signes }); P.trame(tic, tic / 10, q.signes); }
+  const b = P.bulle(); assert.ok(b !== null); dit(b.titre, 'Ton second cœur', 'forme d\'avant : « Cœur creux dans un rond »'); dit(b.texte, 'Cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.', 'forme d\'avant : « Ton second cœur : cette part… », sous un autre titre');
+  assert.equal(net(q.au(38, 30)), 'Ton second cœur : cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.');
+  assert.equal(TS.LEGENDE_SIGNES.find(s => s.cle === 'second').nom, 'Cœur creux dans un rond');
+});
 
 // ---------------------------------------------------------------- 3. le geste, par le nom du bouton
 const RAISONS = F.RAISONS, C = F.COMMANDES;
