@@ -88,6 +88,24 @@ Sept endroits sur 1446f7b1, tous dans l'écran d'Azur (`vivres-azur.js`, `textes
 
 ## 8. Ce qui reste
 
-- Le lieu (202, 207) : voir le lot du lieu, jugé sur la tête qui reçoit T2b-7.
+- Le lieu (202, 207) attend T2b-9 et T2b-10 (décision 221, § 9).
 - **Les relevés du § 3 lisent l'écran d'avant** (62f05c46) : l'arrondi neuf y est refait par calcul, pas rejoué. `ordres` y a l'ancienne sonde de [Cœur], sans effet sur ce qui est jugé.
 - L'erreur tomberait vers 10 % si la trame disait combien de cellules sont à table. C'est une colonne de plus : pas faite.
+
+## 9. Le lieu au tri : il attend la Lame (décision 221)
+
+Le lieu nommé d'avance (centre en 49,57 ; 40 S par cellule au centre, 66 sous Azur) sur les règles de T2b-7, graines 501 à 600. Bornes de 202 et 207, écrites avant et pas touchées. Rien n'a été jugé : 901 à 1100 restent fermées.
+
+| joueur | lieu nommé | lieu d'aujourd'hui | borne | |
+|---|---|---|---|---|
+| `complet` | 84 | 100 | 70 à 90 | tenue |
+| … sans la Lame | 82 (+14 -12, p 0,85) | 99 | 10 de moins | **manquée** |
+| … sans aller au cœur | 18 | 100 | 10 de moins | tenue |
+| … sans la seconde prise | 69 (+24 -9, p 0,014) | 94 | 10 de moins | tenue |
+| `raid`, `centreDabord`, `vivres`, `assaut`, `trancher` | 50, 40, 32, 29, 14 | `vivres` 82 | 60 au plus | tenue |
+| `attendre`, `attendre3`, sur 50 | 3 et 1 | | 5 et 15 au plus | tenues |
+| `ordres` | 32 | 82 | la moitié | **manquée** |
+
+- Avant T2b-7, au même lieu et aux mêmes graines, `complet` sans la Lame gagnait 73 parties (+10 -1 depuis, p 0,012). Le cœur pressé suffit plus souvent.
+- `ordres` n'a reçu aucune proposition en cent parties : il joue comme `vivres`. L'écran ne propose pas encore la coupe quand elle est vraie : c'est T2b-10.
+- Au lieu d'aujourd'hui, aucun geste ne compte : le garder ne répond pas à la question.
