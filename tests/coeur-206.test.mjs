@@ -53,6 +53,8 @@ test('206 b : un second cœur est creux ; son mot est à la souris, et il ne par
   creerLentilles({ toile: { getContext: () => c, width: 0, height: 0 }, densite: () => 1 }).dessiner(q.vue, { lentille: 0 }, q.camera, { largeur: 1400, hauteur: 966 });
   assert.deepEqual(q.s.coeurs.map(k => disques.filter(b => b.x === k.x && b.y === k.y && b.r > 0.3 * k.r && b.r < 0.9 * k.r).length), [0, 1]);
   assert.equal(net(q.au(68, 52)), 'Ton second cœur : cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.');
+  // (réunion) de même sur son trait, loin de son signe, si la trame le montre en route : jamais la faim de ton cœur
+  const r = page({ faim: 0, gisements: [], s1: { chemins: [[0, 0], [10, 0]] }, autres: [{ x: 68, y: 52, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true, faim: 4, cible: [58, 52] }] }), f = r.s.fleche, k = Math.floor(f.pas / 2); assert.ok(f.trait); assert.match(net(r.signes.phraseSous(f.px[k], f.py[k])), /^Ton second cœur/);
 });
 test('163 c : sous le doigt, la goutte du cœur ouvre la feuille du cœur', () => {
   assert.equal(SUJETS.coeur, 'coeur'); const L = [], v = lire(), q = pageDe(v); q.signes.image(null, { vue: v, camera: q.camera, d: q.d, m: { emergences: [] }, s: q.s, modele: q.modele, mots: [], noter: (...a) => L.push(a) }); assert.ok(L.some(a => a[0] === 'coeur'));
