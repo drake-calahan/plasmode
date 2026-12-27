@@ -75,6 +75,7 @@ test('242 (c) : chaque condition va à une ligne qui existe, et c\'est un consei
 // ---------------------------------------------------------------- « Pose un Appel ici »
 test('242 (c) et 219 (d) : une tache où ton Appel est déjà dit ce qu\'elle est, et ne demande plus d\'y en poser un ; levé, elle le redemande', () => {
   const T = { numero: 2, cx: 72, cy: 30, classe: 1, rayon: 8 }, dit = (...ou) => { const q = pageDe(lireSignes([], { tic: 300, taches: [T], gisements: [], jetons: { libres: 1 }, epingles: ou.map(([x, y], k) => ({ numero: 3 + k, x, y, t0: 100 })) })), o = q.signes.premiers[SIGNES_DITS.indexOf('odeur')]; assert.ok(o); return net(q.signes.phraseDuSigne(o)); };
-  const nue = 'Tache moyenne : l\'odeur d\'un flocon que tu ne vois pas encore.', demande = `${nue} Pose un Appel ici pour le voir.`;
+  // (réuni avec T2b-19, décision 251 c, 5 ; forme d'avant : « Tache moyenne : l'odeur d'un flocon que tu ne vois pas encore. »)
+  const nue = 'Un flocon caché.', demande = `${nue} Pose un Appel ici pour le voir.`;
   assert.equal(dit(), demande); assert.equal(dit([72, 30]), nue, 'au milieu'); assert.equal(dit([77, 34]), nue, 'dans son bord'); assert.equal(dit([72, 41]), demande, 'à côté'); assert.equal(dit([60, 44], [72, 30]), nue, 'un de tes Appels suffit'); assert.deepEqual(relever(nue), []);
 });

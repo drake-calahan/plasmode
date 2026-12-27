@@ -29,23 +29,25 @@ function suivre(graine, fin, voir, joueur = 'e') {
     if (m.tic === 0) return;
     const t = prendreTrame(P), v = lecteur.lire(t.buffer);
     if (v.tic % 60 === 59) { let n = 0; for (let i = 0; i < v.N; i++) if (v.proprio[i] === F.JOUEUR) n++; pouls.push({ tic: v.tic, revenu: v.bilan[F.BI_REVENU], entretien: v.bilan[F.BI_ENTRETIEN], veines: v.tableauBord[F.TB_ENTRETIEN_VEINES], n }); }
-    r.trame(v); voir(v, net(r.modele.gain.texte), r.annonces().map(a => net(a.texte)), pouls); rendreTrame(P, t.buffer);
+    r.trame(v); voir(v, net(r.modele.gain.texte), r.annonces().map(a => net(a.texte)), pouls, net(r.modele.gain.feuille?.vu[0] ?? '')); rendreTrame(P, t.buffer);
   } });
 }
-const DEPART = /^Flocon de départ vide : − (\d+) S$/;
+// (refondu, décision 249 c, T2b-19 : « lequel, et que faire ? » ; forme d'avant : « Flocon de départ vide : − 9 S » ; sa part est au Détail)
+// (réuni avec T3-3, décision 245 b : son nom est sa place dans la boîte, le même toute la partie ; forme d'avant : « Flocon sous ton cœur », puis « de gauche » quand son cœur est parti, à la graine 21)
+const DEPART = /^Flocon tout à gauche vide : vises-en un autre$/, PART = /^Le flocon tout à gauche est vide : (\d+) S de moins$/, SOUS = /^Flocon sous ton cœur vide : vises-en un autre$/;   // (SOUS : une scène sans lieu, où l'écran ne sait que ce que la trame montre)
 
 // refondu à la décision 194 (b) ; formes d'avant : n borné par le revenu des dix pouls d'avant (13 S à la graine 21), une ligne de carnet au même tic, et, graine 21, la phrase encore écrite
 // au tic 1760, où l'écran dit désormais ce que son Appel vient de lui apporter
-test('172 (c) 4 : ses deux parties — au pouls où son gain baisse, l\'Économie dit que son flocon de départ est vide, et combien il lui donne de moins ; le carnet n\'en dit rien', () => {
+test('172 (c) 4 : ses deux parties — au pouls où son gain baisse, l\'Économie dit que son premier flocon est vide et où il est, et le Détail combien il lui donne de moins ; le carnet n\'en dit rien', () => {
   for (const [graine, coup, encore, fin] of [[21, 1620, 1700, 1800], [22, 1679, 1790, 1860]]) {
     let quand = -1, dit = null, carnet = [], baisse = 0, apres = '';
-    suivre(graine, fin, (v, gain, annonces, pouls) => {
-      if (DEPART.test(gain) && quand < 0) { quand = v.tic; dit = gain; baisse = pouls.at(-3).revenu - pouls.at(-1).revenu; }
+    suivre(graine, fin, (v, gain, annonces, pouls, detail) => {
+      if (DEPART.test(gain) && quand < 0) { quand = v.tic; dit = detail; conforme(gain); baisse = pouls.at(-3).revenu - pouls.at(-1).revenu; }
       carnet.push(...annonces.filter(a => /flocon/i.test(a)).map(a => [v.tic, a]));
       if (v.tic === coup || v.tic === encore) assert.match(gain, DEPART, `graine ${graine}, tic ${v.tic} : ce que l'Économie dit quand il a lu son gain`);
       if (v.tic === 1760) apres = gain;
     });
-    const n = Number(DEPART.exec(dit)[1]);
+    const n = Number(PART.exec(dit)[1]);
     assert.ok(quand % 60 === 59 && quand <= coup, `graine ${graine} : dit au tic ${quand}`);
     assert.ok(n >= 5 && n <= baisse + 2, `graine ${graine} : ${n} S, quand son revenu a baissé de ${baisse} en deux pouls`);
     if (graine === 21) assert.equal(apres, 'Flocon du bas te nourrit : + 5 S', 'son Appel, sept secondes après');   // (T3-3, décision 245 b : son nom de toute la partie, vu du milieu de la boîte ; forme d'avant : « du bas à droite », vu du cœur)
@@ -74,15 +76,15 @@ const vide = (n, o = {}) => ({ gisements: GISEMENTS.map(g => ({ ...g, ...(g.nume
 // phrase restait 30 s (DUREE_GAIN), même remontée ; ce flocon vide sans baisse du revenu, ou que ton corps ne tenait pas, se taisait déjà
 test('172 (c) 4 : un autre flocon se dit par sa direction ; rien sans baisse du gain, ni pour un flocon qui ne te nourrissait pas ; la phrase s\'en va cinq pouls après la chute', () => {
   const D = pouls({ flocons: { 0: 12, 2: 9 }, corps: corpsSur([2]) });
-  assert.deepEqual(dits([D, D, { ...D, ...vide(2), flocons: { 0: 12 } }]), ['', '', 'Flocon de gauche vide : − 9 S']);
+  assert.deepEqual(dits([D, D, { ...D, ...vide(2), flocons: { 0: 12 } }]), ['', '', 'Flocon de gauche vide : vises-en un autre']);
   assert.deepEqual(dits([D, D, { ...D, ...vide(2), flocons: { 0: 21 } }]), ['', '', ''], 'le gain n\'a pas baissé');
   const sien = pouls({ flocons: { 0: 12 } }); assert.deepEqual(dits([sien, sien, { ...sien, ...vide(2), maigre: 5 }]), ['', '', 'Des cellules maigrissent : − 4 S'], 'il nourrissait Azur, pas toi : ce n\'est pas lui');
   const bas = { ...pouls({ flocons: {} }), ...vide(0) };
   assert.deepEqual(dits([sien, sien, ...Array(8).fill(bas)]).map(t => t !== ''), [false, false, true, true, true, true, true, true, false, false]);
-  assert.equal(dits([sien, sien, bas])[2], 'Flocon de départ vide : − 12 S');
-  // une partie reprise en route : l'écran ne sait pas lequel était celui du départ, il dit où il est
-  assert.equal(dits([sien, sien, bas], { debut: 50 })[2], 'Flocon sous ton cœur vide : − 12 S');
-  for (const t of ['Flocon de gauche vide : − 9 S', 'Flocon sous ton cœur vide : − 12 S']) conforme(t);
+  assert.match(dits([sien, sien, bas])[2], SOUS);
+  // une partie reprise en route : la même phrase (forme d'avant : « Flocon sous ton cœur vide : − 12 S », quand l'écran ne savait pas lequel était celui du départ)
+  assert.match(dits([sien, sien, bas], { debut: 50 })[2], SOUS);
+  for (const t of ['Flocon de gauche vide : vises-en un autre', 'Flocon sous ton cœur vide : vises-en un autre']) conforme(t);
 });
 
 // refondu avec lui (champ 29) : avant, « grandi » se disait dès que le nombre de cellules montait (2 cellules pour 2 S, graine 21, 5:53)
@@ -95,14 +97,14 @@ test('172 (c) 4 : ce qui a grandi, veines ou cellules, ne se dit que s\'il expli
   assert.equal(dit(8, 6, 52), 'Ton corps coûte plus : − 4 S', 'à parts égales : ni l\'un ni l\'autre'); assert.equal(dit(6.5, 7.5, 40), 'Ton corps coûte plus : − 4 S', 'le corps n\'a pas grandi');
   // (refait à la décision 199 a : deux S de moins sur treize ; forme d'avant : sur trois, où c'est maintenant une chute, les deux tiers du gain)
   const riche = { flocons: { 0: 24 } }, B = la(6, 4, 40, riche); assert.equal(dits([B, B, la(6, 6, 52, riche)])[2], '', 'deux S de moins : trop peu pour le dire'); assert.equal(dit(6, 6, 52), 'Ton corps a grandi : − 2 S');
-  assert.equal(dit(6.2, 4.8, 52, { flocons: { 0: 8 } }), 'Flocon de départ donne moins : − 6 S', 'le revenu a baissé bien plus que l\'Entretien n\'a monté');
+  assert.equal(dit(6.2, 4.8, 52, { flocons: { 0: 8 } }), 'Flocon sous ton cœur donne moins : − 6 S', '(refondu, décision 249 c : forme d\'avant, « Flocon de départ ») le revenu a baissé bien plus que l\'Entretien n\'a monté');
   for (const t of [dit(6.8, 7.2, 52), dit(9, 4.8, 52), dit(8, 6, 52)]) conforme(t);
 });
 
 // refondu à la décision 194 (b) : les phrases, et des pouls dont les comptes tombent juste
 test('172 (c) 4 : une partie neuve n\'hérite pas de la cause de l\'ancienne', () => {
   const r = creerRessenti(), lecteur = F.creerLecteur(), sien = pouls({ flocons: { 0: 12 } }), bas = { ...pouls({ flocons: {} }), ...vide(0) };
-  assert.match(dits([sien, sien, bas], { r, lecteur })[2], DEPART);
+  assert.match(dits([sien, sien, bas], { r, lecteur })[2], SOUS);
   // ni de ses comptes : les deux premiers pouls de la nouvelle partie ne se comparent pas à l'ancienne
   assert.deepEqual(dits([bas, bas], { r, lecteur }), ['', '']);
 });

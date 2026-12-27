@@ -210,27 +210,29 @@ export const OBJECTIFS_PANNEAU = gele({
  * moyen reste dit, et l'état de son cœur le suit. Avant : « Prive-la de flocons : 6 s de suite (0/6) » jusqu'au premier pas, et
  * « Elle est sans flocon : … » : rien ne disait si on s'en approchait. (S1-2c2) Un nombre ne quitte pas son « S » à la ligne (U+00A0) : à
  * 390 px, « encore 57 » puis « S » seul. (Décision 210-1) `sens` (vivres-azur.js, sensDuCompte) : pressé, il redescend, ou de la faim seule. « de suite » ne se dit plus que du siège ; avant : « Son cœur est pressé : 6 s de suite (3/6) ».
- * (Décision 246) Tant qu'un flocon la nourrit, « Son cœur mange : encore 196 S », même affamée, même quand il reste peu : la même phrase au panneau, à la barre et dans sa feuille. Avant, « Azur a faim :
+ * (Décision 246) Tant qu'un flocon la nourrit, « Son cœur mange : 196 de sucre », même affamée, même quand il reste peu : la même phrase au panneau et à la barre ; sa feuille garde « encore 196 S » jusqu'à T6. Avant, « Azur a faim :
  * plus que 196 S » : cinq fois, un lecteur a trouvé qu'elle disait le contraire de sa feuille. Plus rien ne la nourrit : « Son cœur ne mange plus ».
  */
+/** (Décision 251 c, 1) Le sucre de l'Objectif, en toutes lettres : à côté de « 6 s de suite », « 216 S » se lisait en secondes (trois lecteurs sur quatre au moins). « encore » part : avec lui, le panneau prenait une ligne de plus à 823, ou à 1400 sans son cœur en vue, et la barre du téléphone une troisième (quarante-quatre signes y tiennent sur deux lignes, quarante-six non). */
+const deSucre = n => `${n}\u00a0de\u00a0sucre`;
 const COMPTE = ['Son cœur est pressé', 'Le compte redescend', 'Son cœur'], COMPTE_BREF = ['Le cœur d\'Azur est pressé', COMPTE[1], 'Le cœur d\'Azur'];
 /** (Décision 232 d) Ce que disent d'un cœur que tu ne vois pas le panneau, la feuille d'Azur et son corps ; la carte n'en montre pas d'endroit. */
 export const COEUR_PAS_EN_VUE = 'Son cœur n\'est pas en vue.';
 // (Décision 238 a) qu'il mange ou qu'il n'ait plus rien, le panneau et la barre disent qu'il n'est plus en vue. (Décision 246) tant qu'un flocon le nourrit, il mange, même quand il reste peu
 const etatDuCoeur = (compte, pas, sansFlocon, mange, sens, cache) => sansFlocon ? `${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} ne mange plus : ${pas} s de suite (${compte}/${pas})`
   : compte > 0 ? `${COMPTE[+sens]} : ${compte} s sur ${pas}`
-    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange : encore ${mange}\u00a0S.`;
+    : `${OBJECTIFS_PANNEAU.rivale.condition}. ${cache ? `${COEUR_PAS_EN_VUE} Il` : 'Son cœur'} mange : ${deSucre(mange)}.`;
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
  * les vivres de son cœur, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres.
  */
 export const conditionBreve = (compte, pas, sansFlocon, mange, sens = 0, cache = false) => sansFlocon ? `${cache ? 'Cœur hors de vue, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
-  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}` : `${cache ? 'Cœur hors de vue, il' : 'Son cœur'} mange : encore ${mange}\u00a0S`;
+  : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}` : `${cache ? 'Cœur hors de vue, il' : 'Son cœur'} mange : ${deSucre(mange)}`;
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
-export const FLOCON_DE_PLUS = mange => `Son cœur a un flocon de plus : encore ${mange}\u00a0S`;
+export const FLOCON_DE_PLUS = mange => `Son cœur a un flocon de plus : ${deSucre(mange)}`;
 /** (Décision 244) Il ne mangeait plus rien, et un flocon le nourrit : le même, ou un autre. Forme d'avant : « Un flocon retrouvé » (203-4), qui ne disait pas par qui. (203-4) Et, sur les mêmes flocons, plus de ses cellules ont du sucre sous elles : le compte est ce qu'elle a sous elle. */
-export const MANGE_DE_NOUVEAU = mange => `Son cœur mange de nouveau : encore ${mange}\u00a0S`;
-export const SUCRE_DE_PLUS = mange => `Azur couvre plus de sucre : encore ${mange}\u00a0S`;
+export const MANGE_DE_NOUVEAU = mange => `Son cœur mange de nouveau : ${deSucre(mange)}`;
+export const SUCRE_DE_PLUS = mange => `Azur s'étend où elle mange : ${deSucre(mange)}`;
 export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, mange = -1, sens = 0, cache = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,
@@ -446,9 +448,10 @@ export const BULLES_TEXTES = gele({
   // négative : le coût, la part montrée), elle dit comment la recoudre. Avant :
   //   repu: () => 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle pour une Poussée.'
   //   delie: cout => `Délié : une part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(cout)} S par pouls.`
+  // (décision 249 c, 5) « Cœur repu » n'est plus un mot de l'écran ; forme d'avant : « Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle… »
   // (décision 157 j) elle ne vient que sur une épingle dont la feuille offre vraiment [Poussée] ; avant, sans épingle :
   //   'Touche une épingle, la marque d\'un Appel : sa feuille offre [Poussée].'
-  repu: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${bouton('poussee')}].` }),
+  repu: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => `Ton Trésor est plein, ton cœur n'en prend plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${bouton('poussee')}].` }),
   delie: gele({ titre: TITRE_PREMIERE_FOIS, texte: c => `Bras coupé : ${c < 0 ? 'cette' : 'une'} part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(Math.abs(c))} S par pouls. ${c < 0 ? 'Pour la recoudre, touche-la.' : 'Pour la recoudre, pose un Appel sur elle.'}` }),
   pont: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.' }),
   azur: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Azur, la rivale. Ses fils ne se rejoignent jamais.' }),
@@ -625,7 +628,8 @@ export const LIGNES_ACTE_I = gele([
   // repu : il ne tire plus. Touche une épingle, puis [Poussée] : 40 S partent vers elle. »)
   // (lot U1e, décision 138 c : l'épingle dite. Avant, « Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et
   // [Poussée] y envoie 40 S. » ; puis (lot T2b-1a, décision 182 a) « … offre [Poussée] : elle y envoie 40 S. »)
-  ligne('detour.repu', 'conseil', `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${bouton('poussee')}] : elle y pousse jusqu'à 15 cellules en 6 s.`),
+  // (décision 249 c, 5) avant : « Ton cœur est repu : ton Trésor est plein. »
+  ligne('detour.repu', 'conseil', `Ton Trésor est plein : ton cœur n'en prend plus. Avec un Appel libre, la feuille d'une épingle offre [${bouton('poussee')}] : elle y pousse jusqu'à 15 cellules en 6 s.`),
   ligne('detour.anneau.aparte', 'aparte', 'Elle a fait le tour de la pierre.'),
   ligne('detour.boucle.conseil', 'conseil', g => `Au Franc, tes deux chemins tiennent : + ${virgule(g.e2)} S d'Entretien par pouls. Au Calme, le plus court gagne. Bouton Pouls.`, { grandeurs: ['e2'] }),
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),

@@ -40,8 +40,8 @@ test('203-1 : la part qu\'une coupe du joueur a détachée porte un compte à re
   for (const [tic, s] of [[101, 18], [110, 17], [189, 10], [190, 9], [271, 1], [280, 0]]) { r.trame(lire({ tic, seconds: [part()] })); assert.equal(r.modele.parts[0].secondes, s, `tic ${tic}`); assert.ok(Math.abs(r.modele.parts[0].part - (280 - tic) / 180) < 1e-9); }
   // vue en partie : la trame ne compte que ce qu'il voit, l'écran ne donne pas ce nombre pour le sien
   assert.deepEqual(mot(suite([{ seconds: [part({ n: 9, entiere: 0 })] }])), ['Un second cœur d\'Azur naît ici dans 18 s']); assert.deepEqual(mot(suite([{ seconds: [part()] }, { tic: 110, seconds: [part({ n: 9, entiere: 0 })] }])), ['Un second cœur d\'Azur naît ici dans 17 s'], 'une moitié sort de sa vue');
-  // sans promesse, le reste garde son mot et son anneau
-  const nu = suite([{}]); assert.deepEqual([marque(nu), mot(nu)], [[], ['Reste d\'Azur : coupé de son cœur']]); assert.equal(pose(nu).restes.length, 1);
+  // sans promesse, le reste garde son mot et son anneau (refondu, décision 251 c, 4 ; forme d'avant, ici et plus bas : « Reste d'Azur : coupé de son cœur »)
+  const nu = suite([{}]); assert.deepEqual([marque(nu), mot(nu)], [[], ['Bras coupé d\'Azur']]); assert.equal(pose(nu).restes.length, 1);
 });
 
 test('203-1 : une part que le contact a usée n\'a que la marque ; ni mot, ni anneau gris', () => {
@@ -51,7 +51,7 @@ test('203-1 : une part que le contact a usée n\'a que la marque ; ni mot, ni an
   r.trame(lire({ tic: 130, seconds: [part({ coupee: 1 })] })); assert.deepEqual(mot(r), []);
   const c = suite([{ seconds: [part({ coupee: 1 })] }, { tic: 130, seconds: [part({ coupee: 0 })] }]); assert.equal(mot(c).length, 1);
   // un autre reste, qui touche ton corps, garde son nom : la part usée ne le tait pas
-  const petit = segment(65, 53, 68, 53), d = suite([{ gris: [...PART, ...petit], seconds: [part({ coupee: 0 })] }]); assert.deepEqual(mot(d), ['Reste d\'Azur : coupé de son cœur']); assert.equal(d.modele.restes[0].y, 53);
+  const petit = segment(65, 53, 68, 53), d = suite([{ gris: [...PART, ...petit], seconds: [part({ coupee: 0 })] }]); assert.deepEqual(mot(d), ['Bras coupé d\'Azur']); assert.equal(d.modele.restes[0].y, 53);
 });
 
 test('203-1 : trois fins. Recousue : la marque se ferme, sans un mot. Second cœur : il reste marqué tant qu\'il est vu, et se dit six secondes pour la part tranchée. Perdue : la marque se barre, et la cause se dit', () => {
@@ -69,7 +69,7 @@ test('203-1 : trois fins. Recousue : la marque se ferme, sans un mot. Second cœ
   const reste = PART.slice(0, 12), petite = suite([{ seconds: [part()] }, { tic: 150, gris: reste }]); assert.deepEqual([marque(petite)[0][2], mot(petite)], ['perdue', ['Moins de 15 cellules ici : pas de second cœur d\'Azur']]);
   const morte = suite([{ seconds: [part()] }, { tic: 150, gris: [] }]); assert.deepEqual([marque(morte)[0][2], mot(morte)], ['perdue', ['Moins de 15 cellules ici : pas de second cœur d\'Azur']]);
   const sans = suite([{ seconds: [part()] }, { tic: 150, seconds: [part({ etat: E.sansFlocon })] }]); assert.deepEqual([marque(sans)[0][2], mot(sans)], ['perdue', ['Aucun flocon ici : pas de second cœur d\'Azur']]);
-  sans.trame(lire({ tic: 151 + DUREE_DITE, seconds: [part({ etat: E.sansFlocon })] })); assert.deepEqual([marque(sans), mot(sans)], [[], ['Reste d\'Azur : coupé de son cœur']], 'puis elle est un reste comme un autre');
+  sans.trame(lire({ tic: 151 + DUREE_DITE, seconds: [part({ etat: E.sansFlocon })] })); assert.deepEqual([marque(sans), mot(sans)], [[], ['Bras coupé d\'Azur']], 'puis elle est un reste comme un autre');
   // le flocon revient : le compte reprend
   sans.trame(lire({ tic: 240, seconds: [part()] })); assert.deepEqual([marque(sans), mot(sans).length], [[[72, 62, '', 4]], 1]);
   const usée = suite([{ seconds: [part({ coupee: 0 })] }, { tic: 150, gris: reste }]); assert.deepEqual([marque(usée)[0][2], usée.modele.restes.filter(o => /second/.test(o.texte)).length], ['perdue', 0]);

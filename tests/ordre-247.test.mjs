@@ -30,7 +30,8 @@ function image({ signes = creerSignes(), tic = 300, combat = true, second = fals
 const dits = q => q.signes.pose.filter(o => o.texte !== null).map(o => net(o.texte).replace(/\d+/, 'N')), signe = (q, genre) => q.signes.pose.find(o => o.genre === genre), fleches = q => q.signes.pose.filter(o => o.genre === 'combat').length;
 /** Ce qui se lit quand `n` places sont libres, à l'image où tout est là depuis deux : l'ordre où les mots sont servis. */
 const servis = o => [1, 2, 3].map(libres => { const signes = creerSignes(); let q = null; for (const t of [290, 295, 300]) q = image({ signes, tic: t, libres, ...o }); assert.ok(dits(q).length <= libres, dits(q).join(' | ')); return dits(q).sort(); });
-const BLOQUE = bras(3, 60, 20, 'rivale'), AUTRE = bras(4, 45, 85, 'sucre'), PERD = 'Tu perds ici : N s', BRAS = 'Bras bloqué', SUCRE = 'Peu de sucre', AFFAME = 'Bras affamé' /* (249 a, 1) le mot du bras ; ton cœur garde le sien ; forme d'avant : le même mot aux deux */, COUPEE = 'Bras coupé';
+// (refondu, décision 251 c, 2 : une phrase, comme les autres comptes à rebours ; forme d'avant, gardée à l'étroit : « Tu perds ici : N s »)
+const BLOQUE = bras(3, 60, 20, 'rivale'), AUTRE = bras(4, 45, 85, 'sucre'), PERD = 'Tu perds ici dans N s', BRAS = 'Bras bloqué', SUCRE = 'Peu de sucre', AFFAME = 'Bras affamé' /* (249 a, 1) le mot du bras ; ton cœur garde le sien ; forme d'avant : le même mot aux deux */, COUPEE = 'Bras coupé';
 
 // ---------------------------------------------------------------- l'ordre
 test('247 : ce qui coûte et presse, puis « Bras coupé », puis le mot d\'un bras arrêté, puis le compte d\'un combat ; aux deux tailles de bureau', () => {

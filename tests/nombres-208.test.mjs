@@ -95,9 +95,10 @@ test('204-1 et 208 b, 1 : près d\'un contact qui a déjà son texte, ce qui s\'
   assert.ok(mots(pageDe(neuf.vue, { signes: mord, modele: service1(55) })).includes('Morsure s\'éteint : 5 s'), 'ta Morsure de même : sans son texte, elle n\'a plus de signe');
   assert.ok(mots(neuf).includes('Appel s\'éteint : 5 s')); assert.notDeepEqual([n.x, n.y], T[3]); assert.equal(n.proche, false); assert.ok(Math.hypot(Math.max(0, Math.abs(n.x - p.x) - n.l / 2), Math.max(0, Math.abs(n.y - p.y) - n.h / 2)) >= PRES_SIGNE * neuf.camera.echelle);
 });
+// (refondu, décision 251 c, 2 : une phrase, comme les autres comptes à rebours ; forme d'avant, gardée à l'étroit : « Tu perds ici : 5 s »)
 test('208 a : les chiffres du front sont sortis, réglage compris', () => {
   assert.equal(creerSignes().chiffres, undefined); assert.doesNotMatch(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /chiffres=1|signes\.chiffres/);
-  assert.deepEqual(mots(pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]]), { chiffres: true })), ['Tu perds ici : 5 s'], '(225 a ; forme d\'avant : rien) un seul nombre, avec son mot');
+  assert.deepEqual(mots(pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]]), { chiffres: true })), ['Tu perds ici dans 5 s'], '(225 a ; forme d\'avant : rien) un seul nombre, avec son mot');
 });
 test('206 f et 208 : un bras garde son signe en place quand ses dix dernières secondes commencent : son mot change, et non sa place', () => {
   // (241 a) « Bras bloqué », puis « Appel s'éteint : 10 s » ; forme d'avant : `barre`, puis son compte et son anneau

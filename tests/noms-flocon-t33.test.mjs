@@ -29,12 +29,13 @@ function vueDe(lieu, [x, y], vus) {
 
 test('245 (b) : chaque flocon a un nom à lui dans son lieu, celui de sa place dans la boîte ; deux flocons du même côté se disent « de gauche » et « tout à gauche »', () => {
   const noms = Object.fromEntries(LIEUX.map(nom => { const L = lireLieu(nom), g = creerGain(ecranDuLieu(L)), v = vueDe(L, [L.depart.x, L.depart.y], []); return [nom, L.gisements.map(q => nomFlocon(g.nom(v, q.numero)).replace('flocon ', ''))]; }));
+  // (réuni avec T2b-19, décision 249 c, 8) celui du départ se nomme par son côté, comme les autres ; au milieu de la boîte, à L'éveil et au Dédale, aucun côté ne le montre. Forme d'avant : « de départ » partout
   assert.deepEqual(noms, {
     eveil: ['de départ', 'de droite', 'du haut', 'riche', 'du bas à gauche'],
-    detour: ['de départ', 'du haut à gauche', 'du haut à droite', 'riche', 'de gauche', 'de droite'],
-    contact: ['de départ', 'du haut à gauche', 'riche', 'de droite', 'du haut', 'du bas'],
-    lampe: ['de départ', 'du haut à gauche', 'de droite', 'du bas', 'de gauche', 'du haut à droite', 'du bas à gauche'],
-    carmin: ['de départ', 'du haut à gauche', 'du bas à gauche', 'riche', 'de droite', 'du haut à droite', 'du bas à droite', 'tout en haut à gauche', 'du bas'],
+    detour: ['du haut', 'du haut à gauche', 'du haut à droite', 'riche', 'de gauche', 'de droite'],
+    contact: ['tout à gauche', 'du haut à gauche', 'riche', 'de droite', 'du haut', 'du bas'],
+    lampe: ['du haut', 'du haut à gauche', 'de droite', 'du bas', 'de gauche', 'du haut à droite', 'du bas à gauche'],
+    carmin: ['de gauche', 'du haut à gauche', 'du bas à gauche', 'riche', 'de droite', 'du haut à droite', 'du bas à droite', 'tout en haut à gauche', 'du bas'],
     dedale: ['de départ', 'de droite', 'de gauche', 'riche', 'tout en haut', 'du bas', 'tout à gauche', 'du bas à gauche', 'du haut à gauche', 'du haut'],
   });
   for (const nom of LIEUX) assert.equal(new Set(noms[nom]).size, noms[nom].length, `${nom} : deux flocons, deux noms`);
@@ -61,7 +62,7 @@ test('245 (b) : la page passe au gain les flocons de son lieu, avec leur richess
 });
 
 test('245 (b) : les mots neufs se lisent dans le panneau et dans sa feuille', () => {
-  const c = { famille: FAMILLES.flocon, etat: 0, nom: 12, part: 9, souche: 0, lieu: -1, hausse: false }; assert.equal(net(ligneCause(c)), 'Flocon tout à gauche vide : − 9 S'); assert.equal(net(phraseCause(c)[0]), 'Le flocon tout à gauche est vide : 9 S de moins');
+  const c = { famille: FAMILLES.flocon, etat: 0, nom: 12, part: 9, souche: 0, lieu: -1, hausse: false }; assert.equal(net(ligneCause(c)), 'Flocon tout à gauche vide : vises-en un autre'); assert.equal(net(phraseCause(c)[0]), 'Le flocon tout à gauche est vide : 9 S de moins');
   for (let n = 8; n < 16; n++) assert.deepEqual(relever(net(ligneCause({ ...c, nom: n }))), [], String(n));
 });
 

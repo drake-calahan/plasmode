@@ -3,7 +3,7 @@
 // n'est écrit sur la carte (194-3).
 import { insecable as I } from './typographie.js';
 import { deSouche, nomSouche } from './acte1.js';
-import { conseilLibre } from './ressenti.js';
+import { BRAS_COUPE, conseilLibre } from './ressenti.js';
 
 const N = '−', signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `${N} ${-n}` : '± 0'), pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const majuscule = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -27,8 +27,9 @@ export const ouVaLeGain = sens => OU_VA[sens] ?? null;
 const SENS = [t => `Trésor ${t}`, t => `Trésor monte à ${t}`, t => `Trésor baisse à ${t}`, t => `Trésor reste à ${t}`, t => `Trésor ${t} : ${OU_VA[4]}`, t => `Trésor ${t} : ${OU_VA[5]}`];
 /** (228 e) Ces mots-là prennent la place de la jauge. */
 export const senSansJauge = sens => sens >= SENS_TRESOR.corps;
-/** La ligne du Trésor : `nombre`, « 7 / 15 S » ; au portrait (`etroit`), sans le mot Trésor, que sa place n'a jamais porté, ni où va le gain, qui a sa ligne dessous (ouVaLeGain). */
-export const ligneTresor = (nombre, sens = 0, etroit = false) => { const t = SENS[etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens](nombre); return I(etroit ? t.slice(7) : t); };
+/** La ligne du Trésor : `nombre`, « 7 / 15 S » ; au portrait (`etroit`), sans où va le gain, qui a sa ligne dessous (ouVaLeGain). (249 c, 2) Le mot Trésor y est
+ * aussi, sur deux lignes : trois lecteurs sur quatre ne savaient pas ce qui « monte à 0 / 15 S » ; et ce qui monte sans que son nombre le montre encore ne se dit pas. */
+export const ligneTresor = (nombre, sens = 0, etroit = false) => I(SENS[(etroit && senSansJauge(sens)) || (sens === SENS_TRESOR.monte && nombre.startsWith('0 ')) ? 0 : sens](nombre));
 
 /** (194 c) Le signe d'ouverture du panneau, et ce qu'en dit un lecteur d'écran. */
 export const OUVRIR_GAIN = 'Détail ›', OUVRIR_GAIN_DIT = 'Ouvrir le détail de ton gain';
@@ -42,8 +43,8 @@ export const NOMS_FLOCON = Object.freeze({ depart: -1, riche: -2, sous: -3, un: 
 const UN = ['un flocon', 'un flocon riche'], UN_DE = ['un de tes flocons', 'un de tes flocons riches'], sansNom = nom => nom <= NOMS_FLOCON.un;
 /** « flocon de départ » ; `nom` : un de NOMS_FLOCON (`un`, `unRiche` : aucun nom ne va qu'à lui), ou une direction de 0 à 15. */
 export const nomFlocon = nom => (sansNom(nom) ? UN[NOMS_FLOCON.un - nom] : `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`);
-const article = nom => (sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? 'ton' : 'le'} ${nomFlocon(nom)}`);
-const au = nom => (sansNom(nom) ? `à ${article(nom)}` : nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
+const article = nom => (sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart ? 'ton' : 'le'} ${nomFlocon(nom)}`);
+const au = nom => (sansNom(nom) ? `à ${article(nom)}` : nom === NOMS_FLOCON.depart ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
 
 /** Où cela se passe, vu du cœur : « vers le haut à gauche » ; `lieu` : une direction de 0 à 7, −1 : sans lieu (partout, ou l'écran ne le sait pas). */
 const VERS = ['la droite', 'le bas à droite', 'le bas', 'le bas à gauche', 'la gauche', 'le haut à gauche', 'le haut', 'le haut à droite'];
@@ -61,15 +62,23 @@ const EN = ['Tes veines ont épaissi', 'Ton corps a grandi', 'Ton corps coûte p
 const souche = c => (c.souche > 0 ? nomSouche(c.souche) : 'une rivale'), deElle = c => (c.souche > 0 ? deSouche(nomSouche(c.souche)) : 'd\'une rivale');
 const LIGNES = [
   c => `${majuscule(nomFlocon(c.nom))} ${FL[c.etat]}`, () => 'Moins de restes au sol', c => (c.souche > 0 ? `Moins pris à ${nomSouche(c.souche)}` : 'Moins pris aux rivales'),
-  c => (c.souche === 0 ? 'Usé au contact' : `Usé contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`), c => (c.souche > 0 ? `${nomSouche(c.souche)} t'a coupé` : 'Une rivale t\'a coupé'), () => 'Ta coupe',
+  c => (c.souche === 0 ? 'Usé au contact' : `Usé contre ${c.reste ? `${BRAS_COUPE} ${deElle(c)}` : souche(c)}`), c => (c.souche > 0 ? `${nomSouche(c.souche)} t'a coupé` : 'Une rivale t\'a coupé'), () => 'Ta coupe',
   () => 'Des cellules maigrissent', () => 'Fragment coupé de toi', () => 'Bras rétracté', () => 'Le scalpel t\'a pris', () => 'Ton cœur s\'est déplacé', () => 'Cellules isolées mortes', c => EN[c.etat], () => 'Second cœur fondu',
   () => 'Brûlé par la lampe', () => 'Carte exprimée', () => 'Le sel brûle tes cellules', () => 'Un de tes cœurs est mort',
 ];
 /**
  * La rangée sous le gain : ce qui pèse le plus dans sa chute, et sa part à lui, en S (« Flocon de départ vide : − 9 S ») ; ou, `c.hausse`, le flocon où un Appel du joueur l'a mené
- * (« Flocon riche te nourrit : + 8 S »).
+ * (« Flocon riche te nourrit : + 8 S »). (249 c, 8) Un flocon vide dit quoi faire à la place de sa part, qui est au détail ; forme d'avant : « Flocon de départ vide : − 3 S ».
  */
-export const ligneCause = c => I(c.hausse ? `${majuscule(nomFlocon(c.nom))} te nourrit : +\u00a0${c.part}\u00a0S` : `${LIGNES[c.famille](c)} : ${N}\u00a0${c.part}\u00a0S`);   // (insécables : au téléphone, « − » finissait une ligne et « 72 S » commençait l'autre)
+export const ligneCause = c => I(c.famille === FAMILLES.flocon && c.etat === ETATS_FLOCON.vide && !c.hausse ? `${majuscule(nomFlocon(c.nom))} vide : vises-en un autre` : c.hausse ? `${majuscule(nomFlocon(c.nom))} te nourrit : +\u00a0${c.part}\u00a0S` : `${LIGNES[c.famille](c)} : ${N}\u00a0${c.part}\u00a0S`);   // (insécables : au téléphone, « − » finissait une ligne et « 72 S » commençait l'autre)
+
+/** (251 c, 4) Ce que lit un lecteur d'écran sur cette rangée quand elle se touche (hud.js, controle.js) : elle mène à l'endroit. */
+export const montrerOu = ligne => `${ligne}. Montrer où`;
+/** (249 c, 8) La même rangée au téléphone, deux lignes : mesuré à 390, « Flocon de gauche vide : vises-en un autre » (quarante et un signes) en prend trois. Le geste reste, et le détail que la rangée ouvre dit lequel. */
+export const causeAuTelephone = (ligne, c) => (c !== null && c.famille === FAMILLES.flocon && c.etat === ETATS_FLOCON.vide && !c.hausse && ligne.length > 40 ? FLOCON_VIDE : ligne);
+const FLOCON_VIDE = I('Flocon vide : vises-en un autre');
+/** La rangée se touche-t-elle ? Une usure a un endroit, et de quoi l'expliquer : ce qui use est là. */
+export const seMontre = c => c !== null && c.famille === FAMILLES.combat;
 
 const RECOUDRE = 'Pose un Appel dessus : ton corps le recoud.';
 const FEUILLE_FLOCON = [
@@ -84,7 +93,7 @@ const FEUILLE_FLOCON = [
 const FEUILLE_ENTRETIEN = [() => ['Tes veines ont épaissi', 'Une veine épaisse coûte plus à ton corps.'], () => ['Ton corps a grandi', 'Chaque cellule de plus coûte un peu de sucre.'], () => ['Ton corps coûte plus, cellules et veines', '']];
 const FEUILLE = [
   c => FEUILLE_FLOCON[c.etat](c), () => ['Les restes au sol te donnent # S de moins', ''], c => [`Tu prends # S de moins ${c.souche > 0 ? `à ${nomSouche(c.souche)}` : 'aux rivales'}`, ''],
-  c => [`Tes cellules s'usent ${c.souche === 0 ? 'au contact d\'une rivale' : `contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`}${la(c.lieu)}`, ''],
+  c => [`Tes cellules s'usent ${c.souche === 0 ? 'au contact d\'une rivale' : `contre ${c.reste ? `${BRAS_COUPE} ${deElle(c)}` : souche(c)}`}${la(c.lieu)}`, ''],
   c => [`Une coupe ${deElle(c)} t'a pris des cellules${la(c.lieu)}`, ''], c => [`Ta coupe a laissé des cellules au sol${la(c.lieu)}`, ''],
   c => [`Des cellules maigrissent${surtout(c.lieu)}`, 'Mal nourries, elles brûlent leur matière.'], c => [`Un fragment coupé de ton cœur se vide${la(c.lieu)}`, RECOUDRE],
   () => ['Ton bras rétracté se vide', 'Il te rend une part de sa matière et brûle le reste.'], c => [`Le scalpel t'a pris des cellules${la(c.lieu)}`, ''], () => ['Ton cœur s\'est déplacé', 'Chaque pas prend 2 S à son Trésor.'],
@@ -126,4 +135,6 @@ export const NOMS_PERTES = Object.freeze({
 /** (Décision 244) Forme d'avant : « coupe d'Azur », qui se lisait dans les deux sens ; à côté, « pris par Azur ». */
 export const perteCoupe = s => `coupé par ${s > 0 ? nomSouche(s) : 'une rivale'}`;
 export const NOMS_ECHANGES = Object.freeze({ pris: 'pris aux rivales', cede: 'pris par elles' });
+/** (Décision 249 c, 4) Le quatrième terme du panneau, à l'acte I : ce que la rivale t'a pris, ou ce que tu lui as pris, en tout ; '' : rien. `souche` : la seule du lieu, 0 sinon. Forme d'avant : « Échanges − 2 ». */
+export const termeEchanges = (x, souche) => (x === 0 ? '' : I(`${majuscule(x > 0 ? echangesAvec(souche).pris : echangesAvec(souche).cede)} ${signe(x)}`));
 export const echangesAvec = s => (s > 0 ? { pris: `pris à ${nomSouche(s)}`, cede: `pris par ${nomSouche(s)}` } : NOMS_ECHANGES);

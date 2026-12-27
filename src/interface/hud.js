@@ -65,7 +65,7 @@ import { VI_RESTE, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGE
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
+import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge, termeEchanges, montrerOu, seMontre, causeAuTelephone } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES, secondPromis } from './textes/ressenti.js';
 import { ligneDuBras, phraseFeuille } from './textes/mots-bras.js';
@@ -75,7 +75,7 @@ import { phraseForme } from './textes/formes.js';
 import { ligneForme } from './formes.js';
 import { conseilDe } from './conseil.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
-import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurCoupe, auDelaApercu, coeurRepu, coeurCache, estReste, resteUse, lireTresor } from './vue-ecran.js';
+import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurCoupe, auDelaApercu, coeurRepu, coeurCache, estReste, resteUse, lireTresor, seuleRivale } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur, PORTEE_COEUR } from './visee.js';
 import { boutsDuFilet } from './filet-coeur.js';
@@ -95,8 +95,6 @@ export const PUCE_TOUCHER = 48;
 export const DUREE_PUCE = 6;
 /** (J2, décision 91 a, J2-58) Le temps (s) qu'une puce garde au moins, sur sa dernière cellule si sa structure est partie. */
 export const PUCE_MINIMUM = 3;
-/** « Cœur repu » et la ligne Délié alternent toutes les 3 s quand ils existent tous deux. */
-export const ALTERNANCE = 3;
 /** La largeur de la carte de lecture (px). */
 export const CARTE_LARGEUR = 240;
 
@@ -509,7 +507,7 @@ export function disposition(largeur, hauteur, { j2 = false, u1 = false, portrait
 const ADDITION = memoire((r, e, p, x) => addition({ revenu: r, entretien: e, pertes: p, echanges: x }));
 const ATTENTE = tableEntiers(k => attentePouls(59 - 10 * k), 6);
 const DELIE = memoire((n, x) => delie(n, x)), DELIE_PORTRAIT = memoire((n, x) => deliePortrait(n, x));
-// (décision 194 a) `sens` : ce que fait le Trésor (SENS_TRESOR de textes/gain.js), 0 : ne rien en dire ; au portrait, sans le mot, comme avant
+// (décision 194 a) `sens` : ce que fait le Trésor (SENS_TRESOR de textes/gain.js), 0 : ne rien en dire (249 c, 2 : au portrait aussi, avec son nom)
 const TRESOR = memoire((t, plafond, sens) => ligneTresor(tresor(t, plafond), sens, true));
 const DECOMPTE = tableEntiers(k => decompteVerrou(10 * k), 6), ANNONCE = decompteVerrou(60);
 // (décision 160 f) le même quand ce jeton porte déjà un Appel ([Remplacer]) : il ne se libère pas, il se pose
@@ -529,6 +527,8 @@ const ETAPE_FLOCONS = memoire((p, n) => etapeFlocons(p, n));
 const SURPLUS = memoire((n, k) => surplusPouls(n, NUTRIMENTS[k]));
 // (lot U1e, décision 138 c) l'addition du panneau Économie, ses quatre termes nommés sur deux lignes
 const ADDITION_NOMMEE = memoire((r, e, p, x) => additionNommee({ revenu: r, entretien: e, pertes: p, echanges: x }));
+// (249 c, 4) à l'acte I, le quatrième terme en mots ; `souche` : la seule rivale du lieu, 0 sinon
+const ADDITION_DITE = memoire((r, e, p, q) => { const souche = q & 7; return additionNommee({ revenu: r, entretien: e, pertes: p, mot: termeEchanges((q - souche) / 8, souche) }); });   // q : huit fois le terme, plus la souche
 // (sprint S1, lot S1-1d, § 3.3 point 4) un trésor au-dessus du plafond de base : le Lobe gras porte le reste
 const TRESOR_NOMME = memoire((t, plafond, sens) => (sens === 0 ? tresorNomme(t, plafond) : ligneTresor(tresor(t, plafond), sens)) + (t > plafond ? LOBE_EN_PLUS : ''));
 const STOCK_P = tableEntiers(n => stockP(n), 2000), POURRIS_P = tableEntiers(n => pourrisP(n), 500), ADDITION_PORTRAIT = memoire((r, d) => additionPortrait(r, d));
@@ -544,7 +544,7 @@ function travailBandeau(b) {
   if (t === undefined) {
     t = { jetons: { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] }, paire: ['', ''],
       panneau: { titre: MOT_OBJECTIF, but: '', condition: '', etape: '', temps: '', issue: '', pastilles: { faites: 0, total: 0 }, progres: 0 },
-      economie: { surplus: '', ton: 'attente', addition: '', tresor: null, jauge: 0, appels: '', puces: { repu: false, delie: null }, stockP: null, pourri: null, plein: null, nutriments: false } };
+      economie: { surplus: '', ton: 'attente', addition: '', tresor: null, jauge: 0, appels: '', puces: { delie: null }, stockP: null, pourri: null, plein: null, nutriments: false } };
     TRAVAUX_BANDEAU.set(b, t);
   }
   return t;
@@ -552,14 +552,14 @@ function travailBandeau(b) {
 
 /**
  * Le bandeau d'une trame à l'instant `temps` (secondes d'affichage) : `{ addition, alterne, tresor, jetons, decompte,
- * objectif }`. addition : celle du dernier pouls (raccourcie en portrait) ; alterne : « Cœur repu » et la ligne Délié, en
- * alternance toutes les 3 s quand ils existent (null sans eux) ; tresor : « 60 / 60 S » (le premier cœur ; null sans
+ * objectif }`. addition : celle du dernier pouls (raccourcie en portrait) ; alterne : la ligne d'un bras coupé
+ * (null sans lui ; 249 c, 5 : « Cœur repu » n'y alterne plus) ; tresor : « 60 / 60 S » (le premier cœur ; null sans
  * cœur) ; jetons : 'libre', 'pris' puis 'verrou' pour chaque jeton (épingles pleines, creuses, barrées) ; decompte : celui
  * du verrou le plus proche (null sans verrou) ; objectif : ses deux lignes (null sans objectif). `sortie` : le bandeau
  * écrit, repris d'un appel à l'autre (ses listes aussi ; un objet neuf par défaut).
  */
-export function bandeau(vue, temps, { portrait = false, j2 = false, nutriment = 0, disposition: d = null } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null }) {
-  bandeauDans(vue, phaseDe(temps), portrait, sortie);
+export function bandeau(vue, temps, { portrait = false, j2 = false, nutriment = 0, disposition: d = null } = {}, sortie = { addition: '', alterne: null, tresor: null, jetons: [], decompte: null, attente: -1, objectif: null, panneau: null, economie: null }) {
+  bandeauDans(vue, portrait, sortie);
   const places = d !== null ? d.places : disposition(portrait ? 369 : 823, portrait ? 905 : 707, { j2 }).places;
   acte2Dans(vue, nutriment | 0, portrait, places, sortie);
   if (j2) immobilisesDans(vue, sortie);
@@ -952,29 +952,25 @@ export function carteFinActeModele({ sort = 'sans', profil = [0, 0, 0, 0, 0, 0],
   }
   return { titre: FIN_ACTE.titre, lignes, bouton: { nom: 'rejouerActe', texte: texteBouton('rejouerActe') } };
 }
-// la phase de l'alternance à l'instant temps : un entier (un nombre à virgule passé à une fonction serait mis en boîte)
-const phaseDe = temps => Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0;
 // (S1-2c2, vu aux captures) `enVol` : les jetons des ordres partis que la trame ne montre pas encore (etat().enVol) ; « Appels libres : 1 »
 // restait écrit quand cet Appel venait de partir, jusqu'à la trame suivante, et tout le temps d'une pause
 // (décision 194 a) `sens` : ce que fait le Trésor depuis un pouls (gain.js, modele.tresor)
-function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
+function bandeauDans(vue, portrait, b, enVol = 0, sens = 0) {
   const B = vue.bilan, C = vue.coeurs, O = vue.objectif;
   // (les clés des textes gardés passent en entiers 32 bits : un −0, que rnd rend pour un terme entre −0,5 et 0, serait
   // mis en boîte à chaque appel)
   const r = rnd(B[BI_REVENU]) | 0, e = rnd(B[BI_ENTRETIEN]) | 0, p = rnd(B[BI_PERTES]) | 0, x = rnd(B[BI_ECHANGES]) | 0;
-  let repu = false, premier = -1;
+  let premier = -1;
   for (let k = 0; k < CO_LIGNES; k++) {
     if (C[k * CO_LARGEUR + CO_X] < 0) continue;
     if (premier < 0) premier = k;
-    // (décision 157 m : jamais le second cœur, dont la jauge n'est pas celle du panneau) (T2b-12, 4) ni sous neuf dixièmes, où la règle ne l'est plus : à la trame où une Poussée se paie, elle l'écrit encore
-    if (coeurRepu(vue, k) && C[k * CO_LARGEUR + CO_TRESOR] >= 0.9 * C[k * CO_LARGEUR + CO_PLAFOND]) repu = true;
   }
   // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   b.addition = vue.tic < 59 && B[BI_REVENU] === 0 && B[BI_ENTRETIEN] === 0 && B[BI_PERTES] === 0 && B[BI_ECHANGES] === 0
     ? ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0) : portrait ? ADDITION_PORTRAIT(r, (e + p + x) | 0) : ADDITION(r, e, p, x);   // (S1-07 : en mots ; avant, « + 28 − 24 = + 4 »)
-  const delies = deliesDits(vue), nAlternes = (repu ? 1 : 0) + (delies >= 1 ? 1 : 0);   // (T2b-4, 193 c) dès cinq cellules, comme « Rompu ici » ; forme d'avant : dès trois, le compte de la trame
-  b.alterne = nAlternes === 0 ? null : repu && (nAlternes === 1 || phase % 2 === 0) ? ETIQUETTES.coeurRepu
-    : (portrait ? DELIE_PORTRAIT : DELIE)(delies, Math.round(Math.abs(vue.delieX)) | 0);   // (S1-2c3) au portrait, sa place n'a que deux lignes
+  const delies = deliesDits(vue);   // (T2b-4, 193 c) dès cinq cellules, comme « Rompu ici » ; forme d'avant : dès trois, le compte de la trame
+  // (249 c, 5) « Cœur repu » n'est plus un mot de l'écran : ni un bouton ni un bonus, et « Trésor 15 / 15 S » le dit déjà. Forme d'avant : il alternait ici avec un bras coupé, toutes les trois secondes
+  b.alterne = delies < 1 ? null : (portrait ? DELIE_PORTRAIT : DELIE)(delies, Math.round(Math.abs(vue.delieX)) | 0);   // (S1-2c3) au portrait, sa place n'a que deux lignes
   const lu = premier < 0 ? null : lireTresor(vue, premier);   // (228 e) une seule lecture pour la ligne, la jauge et « Trésor plein »
   b.tresor = lu === null ? null : TRESOR(lu.t, lu.plafond, sens);
   b.sens = premier < 0 ? 0 : sens; b.ouVa = premier < 0 ? null : ouVaLeGain(sens);
@@ -992,6 +988,7 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
   tronquer(jetons, n);
   const reste = j.prochainLibre - vue.tic;
   const pose = j.prochainLibre >= 0 && jetonPose(vue, j.prochainLibre), s = Math.max(0, Math.ceil(reste / 10)) | 0;
+  b.attente = attenteAppel(vue);
   b.decompte = j.prochainLibre < 0 ? null : reste >= 60 ? (pose ? ANNONCE_POSE : ANNONCE) : pose ? DECOMPTE_POSE(s) : DECOMPTE(s);
   // (lot U1b, U1-5 ; audit D6, D7) le panneau Économie de l'acte I : le surplus par pouls en tête (l'attente du premier
   // pouls avant lui), l'addition sans son total, le trésor nommé et sa jauge en millièmes, les Appels libres, et les deux
@@ -1001,7 +998,7 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
     ec.surplus = ATTENTE(Math.ceil(Math.max(0, 59 - vue.tic) / 10) | 0); ec.ton = 'attente'; ec.addition = '';
   } else {
     const somme = (r + e + p + x) | 0;
-    ec.surplus = SURPLUS(somme, 0); ec.ton = somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre'; ec.addition = ADDITION_NOMMEE(r, e, p, x);
+    ec.surplus = SURPLUS(somme, 0); ec.ton = somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre'; ec.addition = nutrimentsEnJeu(vue) >= 2 ? ADDITION_NOMMEE(r, e, p, x) : ADDITION_DITE(r, e, p, (8 * x + seuleRivale(vue)) | 0);
   }
   if (lu === null) { ec.tresor = null; ec.sens = 0; ec.jauge = 0; } else { ec.tresor = TRESOR_NOMME(lu.t, lu.plafond, sens); ec.sens = sens; ec.jauge = lu.jauge; }
   ec.appels = APPELS(libres);
@@ -1012,7 +1009,6 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
   ec.stockP = aP ? STOCK_P(Math.floor(Math.max(0, G[BP_STOCK_P])) | 0) : null;
   ec.pourri = aP && Math.abs(G[BP_POURRI_P]) > 0 ? POURRIS_P(Math.round(Math.abs(G[BP_POURRI_P])) | 0) : null;
   ec.plein = null; ec.corps = null; ec.cause = null;
-  ec.puces.repu = repu;
   ec.puces.delie = delies >= 1 ? DELIE_ETAT(delies, Math.round(Math.abs(vue.delieX)) | 0) : null;
   b.economie = ec;
   const id = O[OB_ID] | 0, OA = vue.objectifActe, typeActe = OA !== undefined ? OA[OA_TYPE] | 0 : 0;
@@ -2910,7 +2906,7 @@ function largeurEconomie(ec, e, l) {
   const s = 7.4 * e;
   let w = longueur(ec.surplus) * s * 18 / 14 + LARGEUR_DETAIL * e;
   w = Math.max(w, longueurLigne(ec.addition) * s, longueur(ec.appels) * s + 40 * e);
-  if (ec.cause) w = Math.max(w, longueur(ec.cause) * 7 * e);
+  if (ec.cause) w = Math.max(w, (longueur(ec.cause) + (ec.causeOu ? 2 : 0)) * 7 * e);
   if (ec.tresor) w = Math.max(w, longueur(ec.tresor) * s + (senSansJauge(ec.sens) ? 0 : 6 + JAUGE_TRESOR * e));
   if (ec.stockP) w = Math.max(w, (longueur(ec.stockP) + (ec.pourri ? longueur(ec.pourri) : 0)) * s + 8);
   if (ec.puces && ec.puces.delie) w = Math.max(w, (4 + longueur(ec.puces.delie)) * s + 22);   // ses deux signes, « ◌ » et « › »
@@ -2927,7 +2923,7 @@ function hauteurEconomie(ec, e) {
   if (ec.cause) n++;   // (décision 194) une rangée, jamais deux ; forme d'avant : à la ligne dans LIGNE_ETAT
   if (ec.plein) n += Math.ceil(longueur(ec.plein) * 7.4 / LIGNE_ETAT);
   if (ec.corps) n += Math.ceil(longueur(ec.corps) * 7.4 / LIGNE_ETAT);
-  return (24 + 19 * n + (ec.puces.repu ? 28 : 0) + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
+  return (24 + 19 * n + (ec.puces.delie ? 28 : 0) + (ec.nutriments ? 54 : 0)) * e;
 }
 // (corrections d'u1d, M1 de contre-u1d.md ; décision 127 a) le poids d'un px² de panneau fixe : plus que tout le reste
 // qu'une bulle peut couvrir (le point ×100 sur 24 × 24 px × e², les épingles), pour qu'une place qui coupe un panneau ne
@@ -3039,8 +3035,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
 export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, causes = AUCUNE, datees = AUCUNE, signes = null, pression = null, versSortie = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
-  // (la phase calculée ici : temps, nombre à virgule, passé à une fonction que le compilateur n'insère pas, serait mis en boîte)
-  bandeauDans(vue, Math.floor((Number.isFinite(temps) && temps > 0 ? temps : 0) / ALTERNANCE) | 0, d.portrait, m.bandeau, e.enVol | 0, gain !== null ? gain.tresor : 0);
+  bandeauDans(vue, d.portrait, m.bandeau, e.enVol | 0, gain !== null ? gain.tresor : 0);
   acte2Dans(vue, e.nutriment | 0, d.portrait, d.places, m.bandeau);   // (J3, § 2.1) le bandeau à K ≥ 2
   // (sprint S1, lot S1-1d, § 3.3 point 4) le trésor plein depuis au moins 2 pouls : par quels gestes ouverts le dépenser
   // (décision 155 d : la Poussée n'y est nommée que si une épingle posée peut la recevoir ; forme d'avant : la notion ouverte)
@@ -3082,7 +3077,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
   // (décisions 172 c, 194 a et b) sous le gain, une rangée : ce qui le fait baisser, ou ce qu'un Appel lui apporte, sinon où en est le corps (gain.js).
   // Au panneau seulement : la carte et le carnet n'en disent rien (194-3). Forme d'avant : « Ton flocon est vide : 9 S de moins », et au portrait le carnet
-  if (m.bandeau.economie !== null) { m.bandeau.economie.cause = gain !== null && gain.texte !== '' ? gain.texte : null; m.bandeau.economie.causeTon = gain !== null ? gain.ton : 'etat'; }
+  if (m.bandeau.economie !== null) { m.bandeau.economie.cause = gain !== null && gain.texte !== '' ? gain.texte : null; m.bandeau.economie.causeTon = gain !== null ? gain.ton : 'etat'; m.bandeau.economie.causeOu = gain !== null && seMontre(gain.cause ?? null); }
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   // (S1-2c1, 161 i) un ordre armé a sa propre consigne, au bas de l'écran : celle-ci se tait
@@ -3114,7 +3109,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   }
   // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
   if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain, versSortie);
-  m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', dansAddition: false, place: null }) : null;
+  m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
@@ -3162,7 +3157,7 @@ function gainPortrait(d, gain, m, o) {
   if (gain === null || gain.texte === '') return null;
   const b = m.bandeau, libre = (m.menace ?? null) === null && (b.acte2 ?? null) === null, A = d.places.addition;
   if (gain.ton === 'etat' && (!libre || b.alterne !== null)) return null;
-  o.texte = gain.texte; o.ton = gain.ton; o.dansAddition = !libre;
+  o.texte = causeAuTelephone(gain.texte, gain.cause ?? null); o.ton = gain.ton; o.ou = seMontre(gain.cause ?? null); o.dansAddition = !libre;
   if (libre) { const p = d.places; p.gain ??= { x: A.x, y: A.y + A.h, l: A.l, h: A.h }; o.place = p.gain; b.alterne = null; } else o.place = A;
   return o;
 }
@@ -3189,6 +3184,18 @@ function etatCorps(vue, attendus) {
 function jetonPose(vue, fin) {
   for (let j = 0; j < JE_LIGNES; j++) { const b = JE_PREMIER + j * JE_LARGEUR; if (vue.jetons[b + JE_FIN] === fin && vue.jetons[b + JE_X] >= 0) return true; }
   return false;
+}
+/**
+ * (Décision 249 c, 3) Dans combien de secondes un Appel se libère : le plus proche des verrous que n'attend aucun Appel et des Appels qu'une coupe a pris (champ 35, dix-huit secondes) ; − 1 : aucun compte ne court.
+ * C'est ce que porte la case de la Lame sans Appel libre (barre.js).
+ */
+function attenteAppel(vue) {
+  const T = vue.epinglesJetons; let fin = -1;
+  for (let j = 0; j < JE_LIGNES; j++) {
+    const b = JE_PREMIER + j * JE_LARGEUR, o = (JJ_PREMIERE + j) * EJ_LARGEUR, f = T !== undefined && T[o] === 2 ? T[o + 1] : vue.jetons[b + JE_FIN];
+    if (f >= 0 && vue.jetons[b + JE_X] < 0 && (fin < 0 || f < fin)) fin = f;
+  }
+  return fin < 0 ? -1 : Math.max(0, Math.ceil((fin - vue.tic) / 10)) | 0;
 }
 const ORDRE_MORSURE = 5;
 // (S1-1e, décision 154 o.2) Une épingle est-elle posée ? Lue seulement quand etatCorps() a dit qu'aucune n'est un Appel : c'est une Morsure.
@@ -3348,6 +3355,9 @@ export const STYLE = `
 .hud .economie .ouvrir { position: relative; padding: 0 calc(7px * var(--e, 1)); line-height: calc(20px * var(--e, 1)); font-weight: 600; color: #ffd27a; border-color: rgba(255, 210, 122, 0.6); }
 .hud .economie .ouvrir::after { content: ""; position: absolute; left: calc(-8px * var(--e, 1)); right: calc(-8px * var(--e, 1)); top: 50%; height: calc(44px * var(--e, 1)); transform: translateY(-50%); }
 .hud .economie .cause { margin-top: 2px; font-weight: 600; }
+/* (251 c, 4) une usure se touche, et cela se voit : « › », et une cible plus haute que la rangée, sans la grandir */
+.hud .economie .cause[data-touche="1"] { cursor: pointer; touch-action: manipulation; border-top: calc(9px * var(--e, 1)) solid transparent; border-bottom: calc(9px * var(--e, 1)) solid transparent; margin-top: calc(2px - 9px * var(--e, 1)); margin-bottom: calc(-9px * var(--e, 1)); position: relative; }
+.hud .economie .cause[data-touche="1"]::after { content: "›"; margin-left: 6px; color: #ffd27a; font-weight: 700; }
 .hud .economie .cause[data-ton="perte"], .hud .gain[data-ton="perte"] { color: #ffb3a2; } .hud .economie .cause[data-ton="hausse"], .hud .gain[data-ton="hausse"] { color: #9be8b0; }
 /* (décision 194) au portrait, la même rangée sous l'addition, deux lignes ou trois ; les deux ouvrent la feuille du gain, et le montrent */
 .hud .gain { height: auto !important; min-height: calc(40px * var(--e, 1)); padding: 2px 22px 2px 10px; text-align: left; line-height: calc(17px * var(--e, 1)); font-weight: 600; border-radius: 0 0 8px 0; }
@@ -3366,8 +3376,6 @@ export const STYLE = `
 .hud .nutriments[data-panneau="1"] .nutriment { position: static; min-height: 48px; width: max-content !important; padding: 0 calc(10px * var(--e, 1)); font-size: var(--t, 14px); white-space: nowrap; }
 .hud .economie .pucesEtat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 6px; }
 .hud .economie .puceEtat { display: inline-block; padding: 3px 10px; border-radius: 14px; font-size: var(--t, 14px); font-weight: 600; white-space: nowrap; }
-.hud .economie .puceEtat[data-etat="repu"] { background: rgba(255, 207, 90, 0.18); border: 1px solid #ffcf5a; color: #ffcf5a; }
-.hud .economie .puceEtat[data-etat="repu"]::before { content: "♥ "; }
 .hud .economie .puceEtat[data-etat="delie"] { background: rgba(255, 154, 134, 0.15); color: #ff9a86; }
 .hud .economie .puceEtat[data-etat="delie"]::before { content: "◌ "; }
 /* (T2b-15) elle se touche, et cela se voit (194 c) : « › », et une cible de 44 px sans grandir la rangée */
@@ -3612,7 +3620,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const additionB = bouton('place addition', 'addition', hud, '', () => controle.bouton('bilan'));
   const alterne = creer('div', 'place etage2', 'alterne', hud);
   alterne.addEventListener('click', () => { if (alterne.getAttribute('data-touche') === '1') controle.bouton('delie'); });   // (T2b-15) au portrait, la ligne « Délié » ; « Cœur repu », à la même place, ne se touche pas
-  const gainB = bouton('place gain', 'gain', hud, '', () => controle.bouton('bilan')); gainB.hidden = true;   // (décision 194) au portrait
+  const gainB = bouton('place gain', 'gain', hud, '', () => controle.bouton(gainB.getAttribute('data-touche') === '1' ? 'usure' : 'bilan')); gainB.hidden = true;   // (décision 194) au portrait ; (251 c, 4) une usure mène à l'endroit
   const tresorP = creer('div', 'place tresor', 'tresor', hud);
   const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP), tresorGain = creer('span', 'decompte', 'tresor-gain', tresorP);   // (228 e) tresorGain : où va le gain, au téléphone
   // (J3, § 2.1) le bandeau à K ≥ 2 : les puces des autres nutriments, les jauges du trésor, les icônes chiffrées
@@ -3664,6 +3672,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const ecTete = creer('div', 'tete', null, economie), ecOuvrir = bouton('ouvrir', 'economie-ouvrir', ecTete, OUVRIR_GAIN, () => {});
   ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);
   const ecSurplus = creer('div', 'surplus', 'economie-surplus', ecTete), ecCause = creer('div', 'cause', 'economie-cause', economie), ecAddition = creer('div', 'doux', 'economie-addition', economie);
+  // (251 c, 4) la rangée d'une usure se touche : elle mène à l'endroit, et n'ouvre pas le détail du gain ; une autre laisse le clic monter au panneau
+  ecCause.addEventListener('click', ev => { if (ecCause.getAttribute('data-touche') !== '1') return; if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); controle.bouton('usure'); });
+  let causeLue = null, causeDite = ''; const direOu = t => { if (t !== causeLue) { causeLue = t; causeDite = montrerOu(t); } return causeDite; }, menerOu = (el, ou, t) => { attribut(el, 'data-touche', ou ? '1' : '0'); attribut(el, 'aria-label', ou ? direOu(t) : ''); };
   const ecTresor = creer('div', 'ligne', 'economie-tresor', economie), ecTresorTexte = creer('span', null, 'economie-tresor-texte', ecTresor);
   const ecJauge = creer('span', 'jaugeTresor', 'economie-jauge', ecTresor), ecJaugePleine = creer('span', null, null, ecJauge);
   const ecAppels = creer('div', 'ligne', 'economie-appels', economie), ecAppelsTexte = creer('span', null, 'economie-appels-texte', ecAppels);
@@ -3673,8 +3684,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const ecPlein = creer('div', 'plein', 'economie-plein', economie);
   const ecEtat = creer('div', 'corps', 'economie-etat', economie); ecEtat.hidden = true;   // (décision 154 c) le corps sans Appel
   const ecPuces = creer('div', 'pucesEtat', 'economie-puces', economie);
-  const puceRepu = creer('span', 'puceEtat', 'puce-repu', ecPuces), puceDelie = creer('span', 'puceEtat', 'puce-delie', ecPuces);
-  puceRepu.setAttribute('data-etat', 'repu'); puceDelie.setAttribute('data-etat', 'delie');
+  const puceDelie = creer('span', 'puceEtat', 'puce-delie', ecPuces);
+  puceDelie.setAttribute('data-etat', 'delie');
   // (T2b-15) toucher « 1 bras coupé » montre où il est, et n'ouvre pas le détail du gain
   puceDelie.setAttribute('role', 'button'); puceDelie.setAttribute('data-touche', '1'); puceDelie.setAttribute('aria-label', MONTRER_DELIE);
   puceDelie.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); controle.bouton('delie'); });
@@ -3902,8 +3913,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     // (décision 194) au portrait, ce que dit le panneau Économie du paysage
     const gp = m.gain ?? null, sous = gp !== null && !gp.dansAddition;
     poser(additionB, gp !== null && gp.dansAddition ? gp.texte : b.addition);
-    montrer(gainB, sous); if (sous) { poser(gainB, gp.texte); placer(gainB, gp.place); attribut(gainB, 'data-ton', gp.ton); }
-    poser(alterne, b.alterne); montrer(alterne, b.alterne !== null); const ligneDelie = b.alterne !== null && b.alterne !== ETIQUETTES.coeurRepu; attribut(alterne, 'data-touche', ligneDelie ? '1' : '0'); attribut(alterne, 'aria-label', ligneDelie ? MONTRER_DELIE : '');
+    montrer(gainB, sous); if (sous) { poser(gainB, gp.texte); placer(gainB, gp.place); attribut(gainB, 'data-ton', gp.ton); menerOu(gainB, gp.ou, gp.texte); }
+    poser(alterne, b.alterne); montrer(alterne, b.alterne !== null); const ligneDelie = b.alterne !== null; attribut(alterne, 'data-touche', ligneDelie ? '1' : '0'); attribut(alterne, 'aria-label', ligneDelie ? MONTRER_DELIE : '');
     poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0); attribut(tresorP, 'data-sens', b.sens > 0 ? '1' : '0');
     // (lot U1b, U1-5) sous u1, l'Économie remplace l'addition, le trésor et l'alternance d'avant
     const ec = d.u1 ? b.economie : null;   // (lot S1-1d, § 3.5) à K ≥ 2 aussi ; avant, l'acte II gardait l'addition sans mots
@@ -3911,7 +3922,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (ec != null) {
       montrer(additionB, false); montrer(alterne, false); montrer(tresorP, false);
       poser(ecSurplus, ec.surplus); attribut(ecSurplus, 'data-ton', ec.ton);
-      poser(ecCause, ec.cause ?? null); montrer(ecCause, (ec.cause ?? null) !== null); attribut(ecCause, 'data-ton', ec.causeTon ?? 'etat');
+      poser(ecCause, ec.cause ?? null); montrer(ecCause, (ec.cause ?? null) !== null); attribut(ecCause, 'data-ton', ec.causeTon ?? 'etat'); { const ou = ec.causeOu === true && (ec.cause ?? null) !== null; menerOu(ecCause, ou, ec.cause); attribut(ecCause, 'role', ou ? 'button' : ''); }
       poser(ecAddition, ec.addition); montrer(ecAddition, ec.addition !== '');
       poser(ecTresorTexte, ec.tresor); montrer(ecTresor, ec.tresor !== null);
       const cent = Math.max(0, Math.min(100, Math.round(ec.jauge / 10))) | 0;
@@ -3920,9 +3931,8 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       poser(ecAppelsTexte, ec.appels);
       liste(ecJetons, b.jetons, memesTextes, copieTextes, fabriquerJetons);
       poser(ecDecompte, b.decompte); montrer(ecDecompte, b.decompte !== null);
-      montrer(puceRepu, ec.puces.repu); poser(puceRepu, ETIQUETTES.coeurRepu);
       montrer(puceDelie, ec.puces.delie !== null); poser(puceDelie, ec.puces.delie);
-      montrer(ecPuces, ec.puces.repu || ec.puces.delie !== null);
+      montrer(ecPuces, ec.puces.delie !== null);
       poser(ecStockP, ec.stockP); poser(ecPourri, ec.pourri);
       montrer(ecStock, ec.stockP !== null); montrer(ecPourri, ec.pourri !== null);
       poser(ecPlein, ec.plein); montrer(ecPlein, ec.plein !== null);

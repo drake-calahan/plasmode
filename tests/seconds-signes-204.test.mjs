@@ -108,15 +108,16 @@ test('206 f, réunion : la part garde son signe quand la place où le cœur naî
   const autre = bloc(20, 78, 6, 6), D = { tic: 320, gris: [...PART, ...autre], seconds: [elle(), elle({ x: 22, y: 80, tic: 500 })] }, deux = cle([A, D]); assert.equal(deux.length, 2); assert.equal(deux[0], a); assert.notEqual(deux[1], a);
   assert.deepEqual(cle([A, { tic: 330, seconds: [elle({ etat: E.sansFlocon })] }, { tic: 340, seconds: [elle()] }]), [a]);
 });
-test('219 d : un reste d\'Azur sans promesse n\'a plus de marque : son gris se voit, son mot est à la souris', () => {
-  for (const [l, h] of TAILLES) { const q = pageDe(vue({}), { l, h }); assert.deepEqual([signe(q, 'reste'), q.s.ressenti.restes, q.signes.pose.length], [[], [], 0], `${l}`); assert.equal(net(q.au(82, 32)), 'Reste d\'Azur : coupé de son cœur.'); }
+// (refondu, décision 251 c, 4 ; forme d'avant : « Reste d'Azur : coupé de son cœur. »)
+test('219 d : un bras coupé d\'Azur sans promesse n\'a plus de marque : son gris se voit, son mot est à la souris', () => {
+  for (const [l, h] of TAILLES) { const q = pageDe(vue({}), { l, h }); assert.deepEqual([signe(q, 'reste'), q.s.ressenti.restes, q.signes.pose.length], [[], [], 0], `${l}`); assert.equal(net(q.au(82, 32)), 'Bras coupé d\'Azur : plus rien ne le relie à son cœur.'); }
   assert.equal(DESSINS.brise, undefined, 'plus de cœur brisé'); assert.ok(!SIGNES_DITS.includes('reste'));
 });
 test('203-1 et 204-4, réunion : une cellule grise dit aussi la promesse que la règle lui fait, celle de sa feuille ; sans promesse, sa phrase seule', () => {
   for (const [l, h] of TAILLES) {
     const q = pageDe(vue({ tic: 360, seconds: [elle()] }), { l, h }), [o] = signe(q, 'part'), loin = PART.filter(([x, y]) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return Math.abs(p.x - o.x) > o.l / 2 || Math.abs(p.y - o.y) > o.h / 2; }); if (l === 390) { assert.equal(loin.length, 0, 'au portrait, son signe couvre toute la part'); continue; } assert.ok(loin.length > 0, `${l}`);
-    for (const c of loin) assert.equal(net(q.au(...c)), 'Reste d\'Azur : coupé de son cœur. Un second cœur d\'Azur naît dans 12 s là où l\'anneau se vide : 36 cellules, il en faut 15.', `${l}, ${c}`);
-    const [c] = loin; assert.equal(net(pageDe(vue({ tic: 360 }), { l, h }).au(...c)), 'Reste d\'Azur : coupé de son cœur.');
+    for (const c of loin) assert.equal(net(q.au(...c)), 'Bras coupé d\'Azur : plus rien ne le relie à son cœur. Un second cœur d\'Azur naît dans 12 s là où l\'anneau se vide : 36 cellules, il en faut 15.', `${l}, ${c}`);
+    const [c] = loin; assert.equal(net(pageDe(vue({ tic: 360 }), { l, h }).au(...c)), 'Bras coupé d\'Azur : plus rien ne le relie à son cœur.');
   }
 });
 test('204-4, réunion, et 241 c : son cœur pressé dit où il en est à la souris ; ses parts sont autour de son losange, sur son cœur, avec son mot', () => {

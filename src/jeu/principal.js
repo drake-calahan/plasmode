@@ -63,6 +63,7 @@ import { creerRaccourcis } from '../interface/raccourcis.js';
 import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireLocale } from '../interface/carnet.js';
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerSignes } from '../interface/signes.js';
+import { lieuUsure } from '../interface/lieu-usure.js';
 import { creerReperes, creerSortie } from '../interface/reperes.js';
 import { creerCompteDedale } from '../interface/compte-dedale.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
@@ -322,6 +323,7 @@ async function demarrer() {
     coeurCourt: lieu.coeurCourt === 1,   // (230 c) là où ses pas se paient même s'il a faim, l'écran ne dit pas « gratuit »
     motSous: (x, y) => (signesMontres ? signes.phraseSous(x, y) : null),   // (204-4, 211 a) la souris lit un signe posé sur le sol nu, non le sol nu
     montrerPart: v => ressenti.montrerPart(v, signes?.croixDite() ?? null),   // (T2b-15) toucher « 1 bras coupé » : la croix de la part revient
+    montrerUsure: v => lieuUsure(v, ressenti.modele.gain.cause),   // (251 c, 4) toucher « Usé contre un bras coupé d'Azur » y mène
     couverte: (x, y) => mImage !== null && entreeHud.disposition !== null && couvrants(entreeHud.disposition, { ...mImage, feuille: null, question: null, fantome: null, puces: [] }).some(r => x > r.x - 12 && x < r.x + r.l + 12 && y > r.y - 12 && y < r.y + r.h + 12),   // sans la feuille : le toucher la ferme
     appelDroit: lieu.appelDroit === 1,   // (205 c) l'aperçu d'un Appel montre le passage que la pose tracera
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande

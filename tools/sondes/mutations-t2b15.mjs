@@ -120,8 +120,8 @@ const MUTATIONS = [
   ['D9', 'une miette se montre', MP, 'if (part.length >= min) L.push', 'L.push', part],
   ['D10', 'la part d\'un Appel coupé a deux croix', MP, 'fixe: true, croix: null, numero: s.numero }; }\n    for', 'fixe: false, croix: null }; }\n    for', part],
   ['D11', 'la vue n\'y va pas', CT, 'feuille = null; versPoint(q.x, q.y, couverte); return true;', 'feuille = null; return true;', part],
-  ['D12', 'sous un panneau, elle n\'y va pas', CT, 'versPoint(q.x, q.y, couverte)', 'versPoint(q.x, q.y)', part],
-  ['D13', 'la feuille reste ouverte', CT, 'garderQuestion(); feuille = null; versPoint(', 'garderQuestion(); versPoint(', part],
+  ['D12', 'sous un panneau, elle n\'y va pas', CT, 'versPoint(q.x, q.y, couverte); return true;', 'versPoint(q.x, q.y); return true;', part],   // (motif refondu, décision 251 c, 4)
+  ['D13', 'la feuille reste ouverte', CT, 'garderQuestion(); feuille = null; versPoint(q.x, q.y, couverte); return true;', 'garderQuestion(); versPoint(q.x, q.y, couverte); return true;', part],   // (motif refondu, décision 251 c, 4)
   ['D14', 'la ligne ouvre aussi le détail du gain', HU, 'ev.stopPropagation(); controle.bouton(\'delie\'); });', 'ev; controle.bouton(\'delie\'); });', part],
   ['D15', 'au téléphone, « Cœur repu » se touche aussi', HU, 'if (alterne.getAttribute(\'data-touche\') === \'1\') controle', 'controle', part],
   ['D16', 'la croix est sur la part, non entre elle et ton corps', FC, 'x: u + k * dx, y: w + k * dy };', 'x: u, y: w };', part],

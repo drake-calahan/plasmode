@@ -40,12 +40,13 @@ const AU_BORD = { 'tout à droite': 'de droite', 'tout en bas à droite': 'du ba
 /**
  * Le nom d'un flocon va-t-il au flocon g, et à lui seul dans son lieu ? `lieu` : { depart, W, H, G : [{ x, y, initial }] }. (Décision 245 b, lot T3-3) Vu du milieu de la boîte, parmi tous les flocons du lieu : une
  * direction va au plus proche du milieu de ceux qu'elle montre, « tout à gauche » au plus loin de deux. Forme d'avant : vu du cœur, parmi les flocons révélés ; le nom changeait quand le cœur marchait.
+ * (249 c, 8) Celui du départ se nomme comme les autres, et compte parmi eux ; forme d'avant : il était à part.
  */
 export function nomJuste(nom, g, { depart, W, H, G }) {
   if (nom === 'de départ') return g === depart; if (nom === 'Un flocon') return g !== depart; if (nom === 'Un flocon riche') return g !== depart && G[g].initial >= 1000;   // (sans nom à lui : on ne le confond pas, on ne le trouve pas non plus)
-  if (nom === 'riche') return G[g].initial >= 1000 && G.every((f, k) => k === g || k === depart || f.initial < 1000);
-  const bord = AU_BORD[nom] !== undefined, c = COTES[AU_BORD[nom] ?? nom]; if (c === undefined || g === depart) return false;
-  const loin = f => Math.hypot(f.x - W / 2, f.y - H / 2), angle = f => ((f.x - W / 2) * c[0] + (f.y - H / 2) * c[1]) / (loin(f) * Math.hypot(...c) || 1), moi = G[g], autres = G.filter((f, k) => k !== g && k !== depart && loin(f) >= 5);
+  if (nom === 'riche') return G[g].initial >= 1000 && G.every((f, k) => k === g || f.initial < 1000);
+  const bord = AU_BORD[nom] !== undefined, c = COTES[AU_BORD[nom] ?? nom]; if (c === undefined) return false;
+  const loin = f => Math.hypot(f.x - W / 2, f.y - H / 2), angle = f => ((f.x - W / 2) * c[0] + (f.y - H / 2) * c[1]) / (loin(f) * Math.hypot(...c) || 1), moi = G[g], autres = G.filter((f, k) => k !== g && loin(f) >= 5);
   if (angle(moi) < Math.cos(Math.PI / 3)) return false;
   return bord ? autres.some(f => angle(f) >= Math.cos(Math.PI / 8) && loin(moi) - loin(f) >= 8) : autres.every(f => angle(f) < angle(moi) || loin(f) - loin(moi) >= 8);
 }
@@ -56,6 +57,11 @@ const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reli�
   vide: q1[2] <= 0.5, 'coupé de toi': q1[3] === 0 && q1[6] > 0, perdu: q1[3] === 0 && q1[6] === 0, 'se vide': q1[5] < q0[5] && q1[3] >= q0[3] && q1[2] >= 0.45, 'moins tenu': q1[3] < q0[3], partagé: q1[4] > q0[4],
   'donne moins': q1[2] >= 0.45 && q1[3] >= q0[3] && q1[5] >= q0[5] && q1[4] <= q0[4],
 })[mot] === true;
+
+/** La part écrite : au bout de la phrase ; d'un flocon vide, dont la phrase dit quoi faire (249 c, 8), à la première ligne de sa feuille. `index` : où finit ce que la phrase nomme. */
+function ditDe(u) {
+  const d = / : − (\d+) S$/.exec(u.texte); if (d !== null) return d; const v = /^(.+ vide) : vises-en un autre$/.exec(u.texte), p = v === null ? null : / : (\d+) S de moins$/.exec(u.feuille?.vu[0] ?? ''); if (p === null) return null; p.index = v[1].length; return p;
+}
 
 /** (199-1) Le chiffre affiché perd-il un tiers, 4 S ou son signe, d'un pouls à l'autre ? */
 export const tombe = (avant, apres) => { const d = avant - apres; return d >= 4 || (d > 0 && (avant > 0 ? 3 * d >= avant : avant === 0)); };
@@ -90,7 +96,7 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
   let avant = '';
   for (let k = 1; k < P.length; k++) {
     const a = P[k], u = lus.get(a.t); if (!u) continue;
-    const dit = / : − (\d+) S$/.exec(u.texte), hausse = /^(?:Flocon|(?=Un flocon)) ?(.+?) te nourrit : \+ (\d+) S$/.exec(u.texte), neuf = u.texte !== avant; avant = u.texte;
+    const dit = ditDe(u), hausse = /^(?:Flocon|(?=Un flocon)) ?(.+?) te nourrit : \+ (\d+) S$/.exec(u.texte), neuf = u.texte !== avant; avant = u.texte;
     { const b = P[k - 1], c = P[k - 2], d = b.s - a.s; if (d > 0 && hausse) { J.vertes++; dire(a, `en vert à une baisse : ${b.s} → ${a.s}, « ${u.texte} »`); }
       if (tombe(b.s, a.s)) {
         const C = chutes(a, b), deux = c !== undefined && c.s - a.s > d ? chutes(a, c) : null, corps = dit ? u.texte.slice(0, dit.index) : '', un = dit !== null && nomme(corps, C[0][0], a, b, lieu), oui = un || (dit !== null && deux !== null && nomme(corps, deux[0][0], a, b, lieu));

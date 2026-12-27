@@ -1,13 +1,14 @@
 // PLASMODE v2 — « Les signes » à la page des gestes (décision 206 b, 5 du cahier du J3 ; lot T2b-4) : une ligne par signe, son dessin, son nom et ce qu'il dit. Les dessins sont ceux de
 // la carte, tracés par les mêmes fonctions (dessins-signes.js, ressenti.js) : une image refaite à part finirait par mentir.
 import { COULEURS_SIGNES as C, tracerPastille, tracerFleche, tracerEpingle } from './dessins-signes.js';
-import { tracerCoupe, tracerParts } from './ressenti.js';
+import { tracerCoupe, tracerParts, tracerReste } from './ressenti.js';
 import { tracerTache } from './lentilles.js';
 import { tracerVignette } from './filet-coeur.js';
 import { SIGNES_TITRE, legendeSignes } from './textes/signes.js';
 import { insecable } from './textes/typographie.js';
 
 const L = 48, H = 40, FIN = 2, rond = (nom, couleur, part = -1) => c => tracerPastille(c, nom, L / 2, H / 2, 8.5, couleur, false, part, 1), losange = (nom, couleur, r = 8.5, part = -1) => c => tracerPastille(c, nom, L / 2, H / 2, r, couleur, true, part, 1);
+function tache(c, couleur, points, bord) { c.beginPath(); c.moveTo(points[0][0], points[0][1]); for (let k = 1; k < points.length; k++) c.lineTo(points[k][0], points[k][1]); c.closePath(); c.fillStyle = couleur; c.fill(); c.strokeStyle = bord; c.lineWidth = 1.5; c.lineJoin = 'round'; c.stroke(); }
 const VIGNETTES = Object.freeze({
   anneau: rond('creux', C.or, 0.6), avance: c => tracerFleche(c, L / 2, H / 2, 1, 0, 30, C.or, false, 1), recule: c => tracerFleche(c, L / 2, H / 2, 1, 0, 30, C.bleu, true, 1),
   finit: rond('machoires', C.orange), coupe: c => tracerCoupe(c, { x1: 4, y1: 8, x0: 18, y0: 14, xc: L - 14, yc: H - 14 }, 1),
@@ -15,6 +16,9 @@ const VIGNETTES = Object.freeze({
   nait: losange('creux', C.bleu, 8.5, 0.6), second: rond('creux', C.or), presse: c => { tracerPastille(c, 'coeur', L / 2, H / 2, 5, C.bleu, true, -1, 1); tracerParts(c, L / 2, H / 2, 15, 4, 6, 1); }, ordreAzur: c => tracerEpingle(c, L / 2, H / 2 + 14, 28, C.bleu, 1.2), odeur: c => tracerTache(c, L / 2, H / 2, 18, 2),
   coeurPerdu: losange('creux', C.bleu),
   repas: c => tracerVignette(c, L, H),
+  // (249 c, 6) la pierre et la chair sont de la peau (le processeur graphique) : une forme à leur couleur, et pour le reste l'anneau que la carte lui met
+  mur: c => { tache(c, '#39424f', [[5, 30], [9, 12], [22, 6], [37, 10], [43, 25], [34, 35], [15, 36]], '#93a5bb'); c.beginPath(); c.moveTo(22, 6); c.lineTo(19, 21); c.lineTo(5, 30); c.moveTo(19, 21); c.lineTo(34, 35); c.stroke(); },
+  grise: c => { tache(c, '#1d3140', [[7, 24], [14, 11], [27, 8], [40, 15], [38, 29], [22, 34]], '#2f4c60'); tracerReste(c, L / 2, H / 2, 12, 1); },
 });
 
 /** Le titre et les lignes d'un lieu, à mettre dans la page. `creer(tag, classe, role, parent)` : celui de l'écran (ecran-j2.js). */

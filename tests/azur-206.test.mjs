@@ -52,12 +52,13 @@ test('206 b : sa Morsure annoncée est une gueule rouge en losange et son anneau
   const pose = pageDe(vue({ annonces: [[2, G.morsure, 66, 52, 1, -1]] })); assert.deepEqual(signe(pose, 'morsureAzur'), [], 'posée, elle n\'a plus de date'); assert.match(net(pose.au(66, 52)), /^Morsure d'Azur\. Elle ne mord que/);
   const pousse = pageDe(vue({ annonces: [[2, G.poussee, 60, 40, 1, 340]] })); assert.deepEqual(tous(pousse), ['coeurAzur', 'ordreAzur'], '(219 d) son ordre a son épingle, sans date ; forme d\'avant : le point bleu de l\'écran, que huit lecteurs sur huit n\'ont pas compris'); assert.match(net(pousse.au(60, 40)), /^Poussée d'Azur dans 4 s\. Son corps va pousser plus vite vers cette épingle\./);
 });
-test('204, réunion avec T2b-5 : un reste d\'Azur n\'a plus de signe, il est gris ; à la souris, sa phrase ; « il use encore » seulement s\'il use', () => {
+// (refondu, décision 251 c, 4 ; formes d'avant : « Reste d'Azur : coupé de son cœur. », « Reste d'Azur : coupé de son cœur, il use encore ce qui le touche. »)
+test('204, réunion avec T2b-5 : un bras coupé d\'Azur n\'a plus de signe, il est gris ; à la souris, sa phrase ; « il use encore » seulement s\'il use', () => {
   // forme d'avant (206 b) : un cœur brisé, gris, en losange, à côté de lui ; ce signe est parti avec l'anneau gris, et le cœur creux d'une part promise dit le reste (seconds-signes-204)
   const q = pageDe(vue({ gris: RESTE })); assert.deepEqual(tous(q), ['coeurAzur']); assert.deepEqual(q.s.ressenti.etiquettes, []); assert.deepEqual(q.s.ressenti.restes, []); assert.equal(q.modele.restes.length, 1);
-  for (const [x, y] of RESTE.slice(0, 2)) assert.equal(net(q.au(x, y)), 'Reste d\'Azur : coupé de son cœur.', `${x}, ${y}`);
+  for (const [x, y] of RESTE.slice(0, 2)) assert.equal(net(q.au(x, y)), 'Bras coupé d\'Azur : plus rien ne le relie à son cœur.', `${x}, ${y}`);
   const PRES = AZUR.filter(([x]) => x === 67).map(([x, y]) => [x, y]), use = pageDe(vue({ gris: PRES, contacts: [[66, 52, 1]] })); assert.equal(use.modele.restes.length, 1);
-  for (const [x, y] of PRES) assert.match(net(use.au(x, y)), /^Reste d'Azur : coupé de son cœur, il use encore ce qui le touche\./, `${x}, ${y}`);
+  for (const [x, y] of PRES) assert.match(net(use.au(x, y)), /^Bras coupé d'Azur : il use encore ce qui le touche\./, `${x}, ${y}`);
 });
 test('206 f : d\'une part à une autre, c\'est un autre signe, qui se pose et ne saute pas ; la même part, quand son cœur promis change de cellule, garde le sien', () => {
   // forme d'avant : le cœur brisé de deux restes, reconnus à leurs cellules ; une part a son numéro (seconds.js)

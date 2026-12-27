@@ -1,7 +1,7 @@
 // Décision 249 (a) du J3 (cahier, § 0.131), lot T2b-18 : trois mots que quatre lecteurs neufs ne lisaient pas, et l'âge de son cœur.
 //   1. Un bras à qui le sucre manque dit « Bras affamé », sur le modèle de « Bras coupé » (« Peu de sucre » : 2 sur 4) ; ton cœur garde « Peu de sucre ».
 //   2. La part d'Azur que tu touches dit « Tu bloques son second cœur » (« Garde le contact » : 2,5 sur 4) ; sans la place du mot, pas de signe.
-//   3. Le flocon dont Azur mange dit « Azur mange ici » : vu, à côté de lui ; senti, dans son cercle pâle (le cercle seul : 3 sur 12), qui ne se montre qu'une fois ce mot dit. Un état durable (247).
+//   3. Le flocon dont Azur mange dit « Azur mange ici » : vu, à côté de lui ; senti, dans son cercle, qui ne se montre qu'avec lui (décision 251 b ; forme d'avant : qu'une fois ce mot dit). Un état durable (247).
 //   4. Son cœur vu plus tôt dit « Vu il y a 24 s » dès qu'il y a la place, et plus seulement près d'un ordre.
 // Un mot de bras arrêté passe toujours devant ces deux-là. Mutations : tools/sondes/mutations-t2b18.mjs, F1 à F29.
 import { test } from 'node:test';
@@ -18,7 +18,8 @@ import { relever, decrireManques } from './aides/lexique.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
 import { retenu } from './aides/mots-bras.mjs';
 
-const net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\''), E = F.ETATS_SECOND, POULS = 60, DIX = 100, TAILLES = [[1400, 966], [823, 707], [390, 844]], MANGE = 'Azur mange ici', PERD = 'Tu perds ici : N s', AGE = 'Vu il y a N s', COEUR = [80, 40];
+// (refondu, décision 251 c, 2 : une phrase, comme les autres comptes à rebours ; forme d'avant, gardée à l'étroit : « Tu perds ici : N s »)
+const net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\''), E = F.ETATS_SECOND, POULS = 60, DIX = 100, TAILLES = [[1400, 966], [823, 707], [390, 844]], MANGE = 'Azur mange ici', PERD = 'Tu perds ici dans N s', AGE = 'Vu il y a N s', COEUR = [80, 40];
 const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
 /** Un flocon senti, dont seule la tache est là, et un flocon vu : leur numéro, leur milieu. */
 const SENTI = { numero: 3, cx: 74, cy: 78, rayon: 7, classe: 1 }, VU = { numero: 5, x: 88, y: 40, reste: 90, resteInitial: 100 }, LOIN = { numero: 6, x: 40, y: 82, reste: 90, resteInitial: 100 };
@@ -34,8 +35,8 @@ function image({ signes = creerSignes(), tic = 300, mange = [], taches = [SENTI]
 }
 const signe = (q, genre) => q.signes.pose.filter(o => o.genre === genre), dits = q => q.signes.pose.filter(o => o.texte !== null).map(o => net(o.texte).replace(/\d+/, 'N')).sort(), la = (q, x, y) => versEcran(q.camera, x + 0.5, y + 0.5);
 const joue = (signes, de, a, o) => { const L = []; for (let tic = de; tic <= a; tic += 5) L.push(image({ signes, tic, ...o })); return L; };
-/** Le cercle pâle est-il sur la carte, à cette image ? */
-const cercle = q => q.s.taches.some(t => t.nourrit);
+/** Le cercle est-il sur la carte, à cette image ? (refondu, décision 251 b : les signes le tracent avec le mot, tests/mots-251.test.mjs ; forme d'avant : `q.s.taches.some(t => t.nourrit)`, la carte des flocons le traçait) */
+const cercle = q => q.s.taches.some(t => q.N.ronds.some(o => o.plein && Math.hypot(o.x - t.x, o.y - t.y) < 0.5 && Math.abs(o.r - t.r) < 0.5));
 const TROIS = [bras(1, 30, 30, 'rivale'), bras(2, 30, 70, 'rivale'), bras(3, 45, 85, 'rivale')];
 
 // ---------------------------------------------------------------- 1. « Bras affamé »
@@ -85,13 +86,14 @@ test('249 a, 3 : ni un autre flocon, ni quand son cœur sort de ta vue, ni d\'un
   for (const o of [{ mange: [] }, { mange: [3], perdu: true }, { mange: [9] }]) assert.deepEqual(signe(image(o), 'mange'), [], JSON.stringify(o));
   const deux = image({ mange: [3], gisements: [VU, LOIN] }); assert.deepEqual(signe(deux, 'mange').map(o => o.numero), [3]);
 });
-test('249 a, 3 : le cercle seul ne se montre qu\'une fois son mot dit dans la partie ; dit, il reste sans lui', () => {
+// (refondu, décision 251 b : même après son mot, le cercle seul ne se lisait pas, 1,5 lecteur sur 4 ; forme d'avant : « le cercle seul ne se montre qu'une fois son mot dit dans la partie ; dit, il reste sans lui »)
+test('249 a, 3 et 251 b : le cercle ne se montre qu\'avec son mot, avant qu\'il ait été dit dans la partie comme après', () => {
   const signes = creerSignes(); for (const q of joue(signes, 300, 360, { mange: [3], libres: 0 })) { assert.equal(cercle(q), false, `${q.vue.tic} ; forme d'avant : le cercle, dès que son cœur mange là`); assert.deepEqual(signe(q, 'mange'), []); }
   assert.equal(signe(image({ signes, tic: 365, mange: [3] }), 'mange').length, 1); assert.equal(cercle(image({ signes, tic: 370, mange: [3] })), true, 'avec son mot');
-  for (const q of joue(signes, 375, 420, { mange: [3], libres: 0 })) { assert.equal(cercle(q), true, `${q.vue.tic} : sans son mot`); assert.deepEqual(signe(q, 'mange'), []); }
+  for (const q of joue(signes, 375, 420, { mange: [3], libres: 0 })) { assert.equal(cercle(q), false, `${q.vue.tic} : sans son mot ; forme d'avant : il restait`); assert.deepEqual(signe(q, 'mange'), []); }
   assert.equal(cercle(image({ signes, tic: 425, mange: [] })), false, 'il n\'y mange plus');
-  // le mot dit d'un flocon que tu vois le dit aussi des cercles ; une partie reprise plus tôt ne l'a pas dit
-  const autre = creerSignes(); joue(autre, 300, 305, { mange: [5] }); assert.equal(cercle(image({ signes: autre, tic: 310, mange: [3], libres: 0 })), true); image({ signes: autre, tic: 200, mange: [3], libres: 0 }); assert.equal(cercle(image({ signes: autre, tic: 205, mange: [3], libres: 0 })), false);
+  // le mot dit d'un flocon que tu vois ne le montre pas non plus ailleurs (forme d'avant : il le montrait) ; ni une partie reprise plus tôt
+  const autre = creerSignes(); joue(autre, 300, 305, { mange: [5] }); assert.equal(cercle(image({ signes: autre, tic: 310, mange: [3], libres: 0 })), false); image({ signes: autre, tic: 200, mange: [3], libres: 0 }); assert.equal(cercle(image({ signes: autre, tic: 205, mange: [3], libres: 0 })), false);
 });
 test('249 a, 3 : deux flocons, une place : le mot est au plus proche de son cœur ; deux places, aux deux', () => {
   for (const mange of [[3, 5], [5, 3]]) { assert.deepEqual(signe(image({ mange, libres: 1 }), 'mange').map(o => o.numero), [5], `${mange}`); assert.deepEqual(signe(image({ mange, libres: 2 }), 'mange').map(o => o.numero).sort(), [3, 5]); }

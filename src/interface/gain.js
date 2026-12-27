@@ -87,22 +87,23 @@ export function creerGain({ flocons: lieu = null } = {}) {
     for (let q = 0; q < GI_LIGNES * GI_LARGEUR; q += GI_LARGEUR) if (G[q + GI_NUMERO] !== VIDE) L.push({ numero: G[q + GI_NUMERO], x: G[q + GI_X], y: G[q + GI_Y], riche: classeDe(G[q + GI_RESTE_INITIAL]) === 2 });
     return L;
   }
-  // un nom qui ne va qu'à lui : celui du départ, le seul riche, sinon où il est dans la boîte, au plus court qui le distingue des autres flocons du lieu. (Décision 245 b, lot T3-3) Vu du milieu de la boîte :
+  // un nom qui ne va qu'à lui : le seul riche, sinon où il est dans la boîte, au plus court qui le distingue des autres flocons du lieu. (Décision 245 b, lot T3-3) Vu du milieu de la boîte :
   // le même nom toute la partie. Forme d'avant : vu du cœur, qui marche, et parmi les flocons révélés ; un joueur neuf a lu le même « de droite », « du haut », « du haut à droite »
   function nomDe(vue, numero) {
-    if (numero === depart) return NOMS_FLOCON.depart;
     const L = lesFlocons(vue), b = L.find(f => f.numero === numero), h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
-    if (lieu === null && h >= 0 && floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]) === numero) return NOMS_FLOCON.sous;
+    // (249 c, 8) « lequel ? » : le flocon du départ se nomme d'où il est, comme les autres ; « de départ » ne lui reste que si aucun côté ne le montre. Forme d'avant : « Flocon de départ » toujours
+    const dessous = lieu === null && h >= 0 ? floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]) : VIDE; if (dessous === numero) return NOMS_FLOCON.sous;
+    const sans = numero === depart ? NOMS_FLOCON.depart : b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
     const cx = vue.W / 2, cy = vue.H / 2, dx = q => q.x - cx, dy = q => q.y - cy, loin = q => Math.hypot(dx(q), dy(q)), cote = x => (Math.abs(x) >= MEME_COTE ? Math.sign(x) : 0);
-    if (b.riche && !L.some(q => q !== b && q.riche)) return NOMS_FLOCON.riche;
-    const autres = L.filter(q => q !== b && loin(q) >= MEME_COTE), seul = f => !autres.some(q => f(q) === f(b));   // (au milieu, un flocon n'est d'aucun côté)
-    if (loin(b) < MEME_COTE) return b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
+    if (b.riche && !L.some(q => q !== b && q.numero !== dessous && q.riche)) return NOMS_FLOCON.riche;
+    const autres = L.filter(q => q !== b && q.numero !== dessous && loin(q) >= MEME_COTE), seul = f => !autres.some(q => f(q) === f(b));   // (au milieu, un flocon n'est d'aucun côté)
+    if (loin(b) < MEME_COTE) return sans;
     // la direction k montre ce flocon-ci mieux que tout autre ; sinon le joueur y lirait un autre flocon
     const vers = (q, k) => (dx(q) * Math.cos(k * Math.PI / 4) + dy(q) * Math.sin(k * Math.PI / 4)) / loin(q), montre = k => !autres.some(q => vers(q, k) >= vers(b, k));
     const croix = q => (Math.abs(dx(q)) >= Math.abs(dy(q)) ? (dx(q) > 0 ? 0 : 4) : dy(q) > 0 ? 2 : 6), huit = q => octant(dx(q), dy(q));
     // deux du même côté, l'un bien plus loin que l'autre : « de gauche », et « tout à gauche »
     const pareils = autres.filter(q => huit(q) === huit(b)), ecart = pareils.length === 1 ? loin(b) - loin(pareils[0]) : 0, k = octant(cote(dx(b)), cote(dy(b)));
-    return seul(croix) ? croix(b) : seul(huit) ? huit(b) : ecart >= PLUS_LOIN ? TOUT_AU_BORD + huit(b) : ecart <= -PLUS_LOIN ? huit(b) : montre(k) ? k : b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
+    return seul(croix) ? croix(b) : seul(huit) ? huit(b) : ecart >= PLUS_LOIN ? TOUT_AU_BORD + huit(b) : ecart <= -PLUS_LOIN ? huit(b) : montre(k) ? k : sans;
   }
   // où est le gros d'une perte de `s` S, case par case (`X`), vu du cœur là où il est maintenant : la direction qui en porte, avec ses deux voisines, les trois quarts au moins ; − 1 quand elle
   // est partout, ou trop petite pour un côté
@@ -113,6 +114,8 @@ export function creerGain({ flocons: lieu = null } = {}) {
     for (let k = 0; k < 8; k++) if (S[k] > S[mieux]) mieux = k;
     return total > 0 && 4 * (S[mieux] + S[(mieux + 1) % 8] + S[(mieux + 7) % 8]) >= 3 * total ? mieux : -1;
   }
+  // (251 c, 4) la cellule qui s'est usée le plus de fois à ce pouls, et de celles-là, celle qui tombe le plus tôt : la ligne du gain y mène (lieu-usure.js) ; − 1, aucune
+  function plusUsee(vue) { const K = vue.contact, tot = i => K[i] || CONTACT_SANS_PERTE; let i = -1; for (let k = 0; k < usees.length; k++) if (usees[k] > 0 && (i < 0 || usees[k] > usees[i] || (usees[k] === usees[i] && tot(k) < tot(i)))) i = k; return i; }
   // où des cellules maigrissent ; sans lieu tant qu'une branche se rétracte : elle fond aussi, et la trame ne dit pas quelles cellules sont les siennes (la réunion de T2b-1b, § 0.83)
   const lieuFonte = (vue, a, s) => (a.part[F + FA.rendue] < 0 ? -1 : lieuDe(vue, fonte, s));
   // où l'observateur a frappé : le centre de sa dernière annonce de ce genre dont l'heure est venue
@@ -229,7 +232,7 @@ export function creerGain({ flocons: lieu = null } = {}) {
     const famille = f < F ? FA.flocon : f - F; if (famille === FA.autre) return null;
     const c = { famille, etat: 0, flocon: VIDE, nom: 0, part: Math.max(1, Math.round(b.part[f] - a.part[f])), poids: b.part[f] - a.part[f], souche: 0, reste: false, lieu: -1, hausse: false, p: a.p };
     if (famille === FA.flocon) { c.flocon = f; c.nom = nomDe(vue, f); c.etat = etatFlocon(a, b, f); }
-    else if (famille === FA.combat) { c.souche = rivaleSeule(vue, orgs); c.reste = griffes > 0; c.lieu = lieuDe(vue, usees, b.part[f] - a.part[f]); }
+    else if (famille === FA.combat) { c.souche = rivaleSeule(vue, orgs); c.reste = griffes > 0; c.lieu = lieuDe(vue, usees, b.part[f] - a.part[f]); c.ou = plusUsee(vue); }
     else if (famille === FA.pris) c.souche = rivaleSeule(vue, orgs) || rivaleSeule(vue, presentes(vue));
     else if (famille === FA.coupeElle) { c.souche = rivaleSeule(vue, coupeur) || rivaleSeule(vue, presentes(vue)); c.lieu = lieuPoint(vue, coupeElle); }
     else if (famille === FA.coupe) c.lieu = lieuPoint(vue, coupe);
