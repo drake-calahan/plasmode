@@ -107,7 +107,7 @@ Trois tailles : 1400 × 966, 823 × 707 et 390 × 844. Aucune erreur à la conso
 - Quatre fichiers neufs, vus échouer avant leur code : `tests/attendue-t2b11.test.mjs` (11 essais), `gestes-t2b11` (3), `route-t2b11` (3), `fin-detour-t2b11` (4). `tests/sondes-t2b11.test.mjs` relit les sondes et les relevés. La partie du joueur neuf se rejoue dans `tests/aides/detour-45.mjs`.
 - **Essais changés, forme d'avant citée** : `controle`, `controle-j2`, `lentille-traces`, `lentilles-acte2` (chaque appui sur Lentille passait à la suivante) ; `survol-211` (le message « Un Appel part déjà vers ce flocon. » est devenu la feuille) ; `viser-dessin-157` (deux touchers d'affilée au même point : le second ouvre la feuille de l'épingle qui part, l'essai recadre entre les deux) ; `lexique`, par les textes neufs.
 - `tools/sondes/mutations-t2b11.mjs` : **58 sur 58 prises**. Cinq ont d'abord survécu (A5, A7, D8, D10, D17) : des essais neufs les prennent.
-- Mutations d'avant refondues, prises : 155 D5b, 157 H4, 164 F3, t2b1d S15. S15 a survécu une fois à sa refonte, sur la réunion : un essai de garde la prend.
+- Mutations d'avant refondues, prises : 155 D5b, 157 H4, 164 F3, s2a1 A2, t2b1d S15. S15 a survécu une fois à sa refonte, sur la réunion : un essai de garde la prend.
 - Relevés : [phrases](releves/t2b11-phrases.jsonl), [attentes](releves/t2b11-attentes.jsonl), [mutations](releves/t2b11-mutations.jsonl).
 
 Lignes touchées dans les fichiers où travaille T2b-4 :
