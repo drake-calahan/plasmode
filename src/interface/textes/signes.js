@@ -42,8 +42,8 @@ export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0,
   const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
   return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
 }
-/** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une. */
-export const phraseAzur = (souche, humeur, coeur) => `${coeur ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
+/** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu en dernier (216 b). */
+export const phraseAzur = (souche, humeur, coeur, perdu = false) => `${coeur || perdu ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu ? ' Vu ici pour la dernière fois.' : ''}${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
 
 // ---------------------------------------------------------------- tes bras
 /** Un temps de la carte, en secondes : le chiffre de la feuille (« 0:14 ») est le même. */

@@ -30,6 +30,7 @@ import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee } from './trace-ordres.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
+import { creerCoeurPerdu, rangCoeurAzur } from './coeur-perdu.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
 export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
@@ -397,6 +398,8 @@ export const rayonAnneauAzur = e => Math.round(15 * (Number.isFinite(e) && e > 1
 // départ (`depart`, une donnée du lieu que la page passe : ecranDuLieu) ; hors de l'écran, au bord (à MARGE_REPERE px × e),
 // sur la droite qui va du centre de l'écran à son départ (`bord: true`, `angle` : sa direction, en radians), l'étiquette
 // du côté du centre. La direction suffit (décision 138 b).
+// (T2b-4, décision 216 b) `tirets` : tu ne vois pas son cœur, l'anneau est en pointillé ; plein, tu le vois. `perdu` : tu l'as vu, il est sorti de ta vue ; l'anneau est à la dernière
+// cellule où tu l'as vu (`dernier`, coeur-perdu.js). Forme d'avant : plein, au milieu de ce qu'on voit d'elle.
 const MARGE_REPERE = 34;
 // (S1-1d, § 3.3 point 5) l'Humeur d'Azur envers le joueur (champ 23), sur son étiquette quand elle n'est pas nulle
 const TEXTE_AZUR_HUMEUR = memoire(h => etiquetteAzur(h)), TEXTE_COEUR_AZUR = memoire(h => etiquetteCoeurAzur(h));
@@ -406,8 +409,8 @@ export function humeurAzur(vue) {
   return 0;
 }
 const SOUCHE_AZUR_TOILE = 2;
-function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
-  const i = celluleAzur(vue);
+function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier = -1) {
+  const i = dernier >= 0 ? dernier : celluleAzur(vue);
   let repere = false;
   if (i < 0) {
     if (depart === null) return null;
@@ -415,12 +418,12 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null) {
     if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
     repere = true;
   }
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, muette: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, tirets: false, perdu: false, muette: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
   if (repere) centreDans(camera, depart.x, depart.y, p);
   else { const x = i % vue.W; centreDans(camera, x, (i - x) / vue.W, p); }
   const e = echelle > 1 ? echelle : 1;
   a.x = p.x; a.y = p.y; a.r = repere ? Math.round(rayonAnneauAzur(echelle) * 1.6) : rayonAnneauAzur(echelle);
-  a.repere = repere; a.bord = false; a.angle = 0;
+  a.repere = repere; a.tirets = repere || (rangCoeurAzur(vue) >= 0 && coeurAzur(vue) < 0); a.perdu = dernier >= 0; a.bord = false; a.angle = 0;
   const E = a.etiquette;
   // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
   a.texte = repere ? ETIQUETTE_AZUR : coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
@@ -483,7 +486,10 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   sortie.objectif = anneauObjectifDans(vue, camera, echelle, t, mesurer);
   // (lot U1c, U1-10) Azur nommée, sous la grammaire u1 (l'acte I) seulement
   // (lot U1e, 138 b) `azur` : son départ (ecranDuLieu), pour le repère tant qu'elle n'est pas révélée
-  sortie.azur = u1 === true ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur) : null;
+  // (216 b) au portrait, un cœur que tu vois n'a que son signe (signes.js) ; sorti de ta vue, il a son anneau, sans nom
+  const perdu = (t.perdu ??= creerCoeurPerdu()).lire(vue);
+  sortie.azur = u1 === true || (muets !== null && perdu >= 0) ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur, perdu) : null;
+  if (u1 !== true && sortie.azur !== null) sortie.azur.etiquette.cachee = true;
   // (T2b-4, 206 c) son nom et son Humeur sont à la souris, dans sa feuille, et ici quand une lentille est ouverte ; son repère, tant qu'on ne l'a pas vue, garde son nom
   if (sortie.azur !== null) sortie.azur.muette = muets !== null && muets.has('azur') && !(e.lentille > 0) && !sortie.azur.repere;
   const epingles = (sortie.epingles ??= []), P = vue.epingles;
@@ -1681,8 +1687,8 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir ; (S1-2c2, vu aux captures) tracé sous les mots de la carte,
   // avec le trait qui le relie à son étiquette quand elle est loin (décision 155 e) : ils barraient « la première tombe »
   function anneauAzur(a) {
-    // (lot U1e, 138 b) le repère d'Azur non révélée : l'anneau en pointillé ; au bord de l'écran, une pointe vers elle
-    ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);
+    // (lot U1e, 138 b ; 216 b) le repère d'Azur non révélée, ou son cœur hors de ta vue : l'anneau en pointillé ; au bord de l'écran, une pointe vers elle
+    ctx.setLineDash(a.tirets ? POINTILLE_REPERE : PLEIN);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
     ctx.strokeStyle = COULEUR_AZUR; ctx.lineWidth = 3;

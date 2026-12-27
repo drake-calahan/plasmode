@@ -462,13 +462,15 @@ export function creerSignes() {
     if (q === null) return null;
     const souche = soucheDe(vue, q.org); return phraseEpingle({ genre: q.genre, souche, tics: q.decompte, cible: q.cible, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, q, souche) });
   }
-  const azurIci = () => phraseAzur(SOUCHE_AZUR, humeurAzur(vue), coeurAzur(vue) >= 0);
+  const perdu = () => scene.azur !== null && scene.azur.perdu;   // son cœur est sorti de ta vue : son anneau est là où tu l'as vu en dernier (216 b)
+  const azurIci = () => phraseAzur(SOUCHE_AZUR, humeurAzur(vue), coeurAzur(vue) >= 0, perdu());
   function resteLa(x, y) { const i = y * vue.W + x; return x >= 0 && y >= 0 && x < vue.W && i < vue.N && estReste(vue, i) ? phraseReste(soucheDe(vue, vue.proprio[i]), resteUse(vue, i)) : null; }
   // ce qui est à elle sous la souris : son épingle, son cœur, ou son reste
   function delle(x, y) {
     epinglesRivales(vue, annonces);
     for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; ecran(l.x, l.y, p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) { const dit = epingleLa(l.x, l.y); if (dit !== null) return dit; epinglesRivales(vue, annonces); } }
-    const i = celluleAzur(vue); if (i >= 0) { ecran(i % vue.W, (i - i % vue.W) / vue.W, p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) return azurIci(); }
+    const i = celluleAzur(vue);
+    if (perdu()) { if (Math.hypot(x - scene.azur.x, y - scene.azur.y) <= scene.azur.r + 2 * e) return azurIci(); } else if (i >= 0) { ecran(i % vue.W, (i - i % vue.W) / vue.W, p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) return azurIci(); }
     const w = versMonde(camera, x, y); return resteLa(Math.floor(w.x), Math.floor(w.y));
   }
   // ce qui vient d'arriver, sur son dessin (ressenti.js) : la croix d'une rupture, la flèche du cœur qui a sauté, le pointillé d'un trou ; la plus neuve d'abord
