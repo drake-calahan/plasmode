@@ -503,20 +503,21 @@ export function creerSignes() {
     if (!o.montree) return; if (o.proche && !gardee) pres++; if (dite) { textes++; if (o.proche) textesPres++; }
   }
   let lui = false;     // (247) son repère est déjà posé, à cette image
-  const ageDit = () => coeurAzur(vue) < 0 && perdu() && premiere(CLE_PERDU);
+  function viseeLa(x, y) { const P = vue.epingles; for (let b = 0; b < EP_LIGNES * EP_LARGEUR; b += EP_LARGEUR) if (P[b + EP_NUMERO] !== VIDE && (P[b + EP_X] - x) ** 2 + (P[b + EP_Y] - y) ** 2 < PRES_SIGNE * PRES_SIGNE) return true; return false; }
+  const ageDit = () => coeurAzur(vue) < 0 && perdu() && viseeLa(scene.azur.wx, scene.azur.wy) && premiere(CLE_PERDU);
   const age = () => Math.max(1, Math.floor((vue.tic - vuAu) / 10));
   const pressee = () => coeurAzur(vue) >= 0 && modele.pression.compte > 0 && modele.pression.pas > 0;
   function sonCoeur() {
     const i = coeurAzur(vue), W = vue.W;
     if (i >= 0) { const o = demander('coeurAzur', 4000, 'coeur', i % W, (i - i % W) / W), q = modele.pression, mot = pressee() ? motMerci(q) : null; if (o !== null) losange(o, mot, mot === null ? 0 : longueur(mot), q.compte, q.pas); return; }
     if (!perdu()) return;   // (238 a) il est sorti de ta vue : la même marque, évidée, là où tu l'as vu en dernier, et son âge dès qu'il y a la place (249 a, 4 ; forme d'avant : dès qu'un ordre à toi était à moins de six cases)
-    if (lui) return; lui = true; const o = demander('coeurPerdu', CLE_PERDU, 'creux', scene.azur.wx, scene.azur.wy), s = age(); if (o !== null) losange(o, motAge(s), longueur(motAge(s < 10 ? 8 : s < 100 ? 88 : 888)), 0, 0);
+    if (lui) return; lui = true; const o = demander('coeurPerdu', CLE_PERDU, 'creux', scene.azur.wx, scene.azur.wy), s = age(); if (o !== null) losange(o, viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null, longueur(motAge(s < 10 ? 8 : s < 100 ? 88 : 888)), 0, 0);
   }
   // ---------------------------------------------------------------- d'où il mange (249 a, 3) : « Azur mange ici », au flocon que tu vois ou dans le cercle pâle de celui que tu sens, le plus proche de son cœur d'abord
   const tables = Array.from({ length: RF_LIGNES }, () => ({ numero: 0, x: 0.5, y: 0.5, r: 0.5, d: 0.5, vu: false })); let nTables = 0, mangeDit = -1;     // mangeDit : le tic où ce mot a été écrit pour la première fois ; -1, jamais
   const soucheMange = () => soucheDe(vue, vue.proprio[coeurAzur(vue)]);
   function lireTables() {
-    nTables = 0; if (tic < mangeDit) mangeDit = -1; if (mangeDit < 0) muets.add('cercle'); const R = vue.repasFlocons, i = coeurAzur(vue); if (R === undefined || i < 0) return;
+    nTables = 0; if (tic < mangeDit) mangeDit = -1; if (mangeDit < 0) muets.add('cercle'); const R = vue.repasFlocons, i = coeurAzur(vue); if (R !== null) return;   // variante de mesure : sans « Azur mange ici »
     for (let b = 0; b < RF_LIGNES * RF_LARGEUR; b += RF_LARGEUR) {
       const q = tables[nTables]; q.numero = R[b + RF_NUMERO] - 1; if (q.numero < 0 || !placeDe(q)) continue; q.d = Math.hypot(q.x - i % vue.W, q.y - (i - i % vue.W) / vue.W);
       let k = nTables++; while (k > 0 && tables[k - 1].d > q.d) { tables[k] = tables[k - 1]; k--; } tables[k] = q;
