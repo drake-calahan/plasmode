@@ -12,7 +12,7 @@ import { duCoteGagnant, couvertes, parOu, ECARTS_X, ECARTS_Y, TOUCHE, TOUCHER, T
 import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerEpingle, tracerCoins, demiPastille, FLECHES } from './dessins-signes.js';
 import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurAzur, celluleAzur, estReste, resteUse, suitCoeur } from './vue-ecran.js';
 import { pourquoiIci } from './feuille-azur.js';
-import { largeurTexte, humeurAzur } from './lentilles.js';
+import { largeurTexte, humeurAzur, humeurSouche } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
 import { parade, seTranche } from './parer.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
@@ -427,10 +427,10 @@ export function creerSignes() {
       dater(o, compte ? motNait(q.secondes) : null, compte ? largeur(motNait(10), 15) + 8 * e : 0, surPlace);
     }
   }
-  function secondIci(genre, cle, x, y, azur, couleur, nom) { const o = demander(genre, cle, nom, x, y); if (o === null) return; pastilleDe(o, azur, couleur, -1); planter(o, 0); retenir(o); }
+  function secondIci(genre, cle, x, y, azur, couleur, nom, org = 0) { const o = demander(genre, cle, nom, x, y); if (o === null) return; o.org = org; pastilleDe(o, azur, couleur, -1); planter(o, 0); retenir(o); }
   function secondsAzur() {
-    for (let k = 0; k < modele.nes.length; k++) { const q = modele.nes[k]; secondIci('secondAzur', CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, true, C.bleu, q.compte ? 'coeur' : 'creux'); }
-    for (let k = 0; k < modele.parts.length; k++) { const q = modele.parts[k]; if (q.fin === 'ne') secondIci('secondAzur', CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, true, C.bleu, 'creux'); }
+    for (let k = 0; k < modele.nes.length; k++) { const q = modele.nes[k]; secondIci('secondAzur', CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, true, C.bleu, q.compte ? 'coeur' : 'creux', q.org); }
+    for (let k = 0; k < modele.parts.length; k++) { const q = modele.parts[k]; if (q.fin === 'ne') secondIci('secondAzur', CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, true, C.bleu, 'creux', q.org); }
   }
   function secondsCoeurs() { const T = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) { const b = r * CO_LARGEUR; if (T[b + CO_X] >= 0 && second(r)) secondIci('secondCoeur', 2900 + r, T[b + CO_X], T[b + CO_Y], false, C.or, 'creux'); } }
 
@@ -611,7 +611,8 @@ export function creerSignes() {
     if (o.genre === 'coeurAzur') return azurIci();
     if (o.genre === 'part') { const q = partDe(o); return q === null ? null : phrasePart(q.mien ? 0 : soucheDe(vue, q.org), q); }
     if (o.genre === 'secondCoeur') return PHRASE_SECOND;
-    if (o.genre === 'secondAzur') return o.nom === 'coeur' ? phraseAzur(SOUCHE_AZUR, humeurAzur(vue), true) : SECOND_FEUILLE(SOUCHE_AZUR);
+    // (décision 230 g) celui de Carmin porte son nom et son humeur ; avant : « Second cœur d'Azur » dans tous les lieux
+    if (o.genre === 'secondAzur') { const s = soucheDe(vue, o.org) || SOUCHE_AZUR; return o.nom === 'coeur' ? phraseAzur(s, humeurSouche(vue, s), true) : SECOND_FEUILLE(s); }
     return epingleLa(o.wx, o.wy);
   }
   // entre l'image et la trame suivante, la cause d'un bras a pu changer : son dessin n'est plus le bon, et son nom non plus

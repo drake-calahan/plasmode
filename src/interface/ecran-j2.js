@@ -752,7 +752,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const planche = creer('div', null, 'planche-grande');
     planche.style.cssText = 'display:flex;gap:8px;justify-content:center;cursor:pointer';
     planche.addEventListener('click', () => controle.bouton('planche'));
-    for (const [j, src] of [[0, C.planche.a], [1, C.planche.b]]) {
+    if (C.planche !== null) for (const [j, src] of [[0, C.planche.a], [1, C.planche.b]]) {   // (décision 230 g) sans planche livrée, ni image ni légende
       const f = creer('div', null, null, planche), i = creer('img', null, null, f), montree = (j === 1) === (P.planche === 'B');
       i.setAttribute('src', src); i.setAttribute('alt', C.planche.legendes[j]); i.setAttribute('aria-pressed', String(montree));
       i.style.cssText = `display:block;border-radius:6px;image-rendering:pixelated;box-sizing:border-box;border:2px solid ${montree ? '#ece5d0' : 'transparent'};opacity:${montree ? 1 : 0.55}`;
@@ -761,7 +761,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     }
     const f = bouton('action', 'fermer', null, P.fermer, () => controle.bouton('fermer'));
     f.setAttribute('data-role', 'fermer-grande'); f.style.cssText = 'display:block;margin:8px auto 0;min-width:120px;min-height:48px';
-    grande.replaceChildren(n, r, a, t, planche, f);
+    grande.replaceChildren(n, r, a, t, ...(C.planche !== null ? [planche] : []), f);
   }
 
   // ---------------------------------------------------------------- les cartes pleines

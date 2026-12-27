@@ -407,9 +407,11 @@ export const rayonAnneauAzur = e => Math.round(15 * (Number.isFinite(e) && e > 1
 const MARGE_REPERE = 34;
 // (S1-1d, § 3.3 point 5) l'Humeur d'Azur envers le joueur (champ 23), sur son étiquette quand elle n'est pas nulle
 const TEXTE_AZUR_HUMEUR = memoire(h => etiquetteAzur(h)), TEXTE_COEUR_AZUR = memoire(h => etiquetteCoeurAzur(h));
-export function humeurAzur(vue) {
+export function humeurAzur(vue) { return humeurSouche(vue, SOUCHE_AZUR_TOILE); }
+/** (Décision 230 g) Celle d'une rivale par sa souche : Carmin a la sienne. 0 si l'écran ne la connaît pas. */
+export function humeurSouche(vue, souche) {
   const S = vue.souches;
-  for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_SOUCHE] === SOUCHE_AZUR_TOILE) return S[r * SO_LARGEUR + SO_HUMEUR] | 0;
+  for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_SOUCHE] === souche) return S[r * SO_LARGEUR + SO_HUMEUR] | 0;
   return 0;
 }
 const SOUCHE_AZUR_TOILE = 2;
@@ -1099,6 +1101,8 @@ function menacesDans(vue, camera, echelle, R, menaces, O, p) {
     let deja = false;
     for (let j = 0; j < k && !deja; j++) { const b = O.annonces[j]; if (b.etat !== 2 && b.cellules[0] === a.cellules[0]) deja = true; }
     if (deja) continue;
+    // (décision 230 g) la lampe à deux octants ne vise aucune cellule : pas de cercle ; avant, le sien et sa plaque se traçaient au coin de l'écran
+    if (!(a.cellules[0] >= 0) && !(a.cellules[1] >= 0) && !(a.cellules[2] >= 0)) continue;
     const m = objet(R.menaces, menaces, n++), cellules = (m.cellules ??= []);
     let q = 0;
     for (let j = 0; j < 3; j++) {

@@ -26,7 +26,7 @@ import {
 } from './vue-ecran.js';
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
-  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, ligneFaimRivale, puceDeSouche,
+  titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, LIGNE_LAMPE_OCTANTS, LIGNE_LAMPE_OCTANTS_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, ligneFaimRivale, puceDeSouche,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, deSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
@@ -719,9 +719,10 @@ export function marqueurMenace(vue, datees = AUCUNE) {
       // (lot I5-carmin-b, décision 145 h, D6 d'I5-carmin) la Lampe ne prend jamais le panneau tant qu'un raid est annoncé ou
       // en cours (l'épingle de genre 10 d'une rivale, plus bas)
       if (raidAnnonce(vue)) continue;
-      const allumee = a.etat === 1;
+      // (décision 230 g) sans cellule visée, c'est la lampe à deux octants (observateur.js, laborantin) : elle ne brûle rien
+      const allumee = a.etat === 1, octants = a.cellules[0] < 0 && a.cx >= 0;
       return { genre: 'lampe', texte: menaceLampe(reste), mot: MOT_MENACE, titre: allumee ? titreLampeAllumee(reste) : titreLampe(reste),
-        ligne: allumee ? LIGNE_LAMPE_ALLUMEE : LIGNE_LAMPE, reste };
+        ligne: octants ? (allumee ? LIGNE_LAMPE_OCTANTS_ALLUMEE : LIGNE_LAMPE_OCTANTS) : allumee ? LIGNE_LAMPE_ALLUMEE : LIGNE_LAMPE, reste };
     }
   }
   // (lot U1e, décision 138 a) une menace datée du lieu (ecranDuLieu de src/jeu/page.js : les scalpels du Détour), avant le
@@ -839,6 +840,10 @@ export function panneauPouls(vue, notions, reglages = null, verrous = null) {
 
 /** (décision 92 d) Le dossier des planches A/B des cartes, relatif à la page (assets/pioche/<locus>-<allèle>-A.png et -B.png). */
 export const PLANCHES = 'assets/pioche/';
+/** (Décision 230 g, lot T3-1) Les cartes dont les planches sont livrées, « locus-allèle » : les autres (les allèles de l'acte II, les greffes : banc B1) s'affichent sans image. Avant, une image cassée. */
+const PLANCHES_LIVREES = new Set(['0-1', '0-2', '0-3', '1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '4-1', '4-2']);
+const plancheDe = (locus, allele, planche) => (PLANCHES_LIVREES.has(`${locus}-${allele}`)
+  ? { a: `${PLANCHES}${locus}-${allele}-A.png`, b: `${PLANCHES}${locus}-${allele}-B.png`, montree: planche === 'B' ? 'B' : 'A', legendes: [...legendesPlanche(locus, allele)] } : null);
 // (décision 92 d) Les mesures d'une carte, en px : la marge (.cartePioche : padding 12px), le nom (16 px, sa ligne de 18 et
 // sa marge de 8), la ligne de texte (line-height 18px), l'écart entre deux blocs, [Fantôme 10 pouls] (48 px et sa marge de 8)
 const CARTE_MARGE = 12, CARTE_NOM = 26, CARTE_LIGNE = 18, CARTE_ECART = 6, CARTE_FANTOME = 8 + 48;
@@ -861,13 +866,13 @@ function exclusionGreffe(n, alleles) {
   return null;
 }
 // (lot I3, décision 97 e) le contenu d'une carte de greffe (locus −1, allèle −1, greffe n) : son nom, le revers « Exclue
-// avec … » quand un allèle visible l'exclut, ni aperçu ni chiffres d'arène ni fantôme ; ses planches attendues sous
-// assets/pioche/greffe-<n>-A.png et -B.png (non livrées : banc B1)
-function contenuGreffe(n, planche, alleles) {
+// avec … » quand un allèle visible l'exclut, ni aperçu ni chiffres d'arène ni fantôme ; ni planche, tant que le banc B1
+// n'en livre pas (décision 230 g ; avant : assets/pioche/greffe-<n>-A.png, une image cassée)
+function contenuGreffe(n, alleles) {
   const x = exclusionGreffe(n, alleles), nom = NOMS_GREFFES_ECRAN[n] ?? `Greffe ${n}`;
   return {
     nom, greffe: n, exclue: x !== null, revers: x !== null ? exclueAvec(nomCarte(x[0], x[1])) : '', apercu: '', chiffres: null, fantome: false,
-    planche: { a: `${PLANCHES}greffe-${n}-A.png`, b: `${PLANCHES}greffe-${n}-B.png`, montree: planche === 'B' ? 'B' : 'A', legendes: [nom, nom] },
+    planche: null,
   };
 }
 // le contenu d'une carte (sans sa place) : nom, revers, aperçu, chiffres, planche, fantôme ; (lot I3) greffe et exclue
@@ -875,11 +880,11 @@ function contenuCarte(p, k, planche, chiffres, alleles = 0) {
   const { locus, allele, greffe } = p.cartes[k];
   // (trame-format.js, PI_PASSABLE) une carte de greffe s'écrit locus −1, allèle −1, greffe n ; une carte d'allèle garde son
   // locus, quelle que soit sa troisième colonne
-  if (locus < 0 && greffe > 0) return contenuGreffe(greffe, planche, alleles);
+  if (locus < 0 && greffe > 0) return contenuGreffe(greffe, alleles);
   return {
     greffe: 0, exclue: false, nom: nomCarte(locus, allele), revers: reversCarte(locus, allele) ?? '', apercu: apercuCarte(locus, p.apercus[2 * k], p.apercus[2 * k + 1]),
     chiffres: chiffresCarte(chiffres, locus, allele), fantome: LOCUS_FANTOME.includes(locus),
-    planche: { a: `${PLANCHES}${locus}-${allele}-A.png`, b: `${PLANCHES}${locus}-${allele}-B.png`, montree: planche === 'B' ? 'B' : 'A', legendes: [...legendesPlanche(locus, allele)] },
+    planche: plancheDe(locus, allele, planche),
   };
 }
 /**
@@ -905,7 +910,7 @@ export function piocheModele(vue, d, { focus = -1, defilement = 0, planche = 'A'
     const k = contenuCarte(p, c.k, 'B', chiffres, alleles), t = c.l - 2 * CARTE_MARGE;
     // la vignette de la planche : ce qui reste de la carte sous ses textes, carrée, au plus la largeur du texte
     const reste = c.h - 2 * CARTE_MARGE - CARTE_NOM - CARTE_LIGNE * (lignesTexte(k.revers, t) + lignesTexte(k.apercu, t)) - 2 * CARTE_ECART - (k.fantome ? CARTE_FANTOME : 0);
-    return { ...c, ...k, vignette: Math.max(0, Math.floor(Math.min(t, reste))) };
+    return { ...c, ...k, vignette: k.planche === null ? 0 : Math.max(0, Math.floor(Math.min(t, reste))) };
   });
   let g = null;
   if (grande && focus >= 0 && focus < p.nombre) {
