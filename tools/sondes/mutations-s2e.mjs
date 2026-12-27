@@ -200,7 +200,7 @@ const MUTATIONS = [
   ['K13', 'coupé, le bras garde le temps d\'avant de sa plaie', AR, 'if (coupe && l.dit.cause !== \'plaie\')', 'if (coupe)', cede],
   ['K14', 'de deux plaies l\'une sur l\'autre, le premier cercle donne le temps', AR, 'd < pres || (d === pres && T[b + 3] > fin)', 'd < pres', cede],
   ['K15', 'un mot attend une seconde entière, comme la décision l\'écrivait', AR, 'ARRET_SURE = 5,', 'ARRET_SURE = 10,', cede],
-  ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && remede(cause, S.place)', 'if (cause !== null && d.cause !== null && remede(cause, S.place)', cede],
+  ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && (remede(cause, S.place)', 'if (cause !== null && d.cause !== null && (remede(cause, S.place)', cede],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
