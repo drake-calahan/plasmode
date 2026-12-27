@@ -1,1 +1,0 @@
-bash essais/outils/image.sh 6e5d8ee2b53bdeeb0b62ea344514f1abc6c09d15 acd114e6033166971811772b253fb796a30f9154 390 844 390-lame --main 2 --paires 24 --images 10
