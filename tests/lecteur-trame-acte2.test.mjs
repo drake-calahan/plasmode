@@ -88,8 +88,8 @@ test('J3-85 (36 à 38) : la taille de la trame égale la formule de la dispositi
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * n + 18700 »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.taille, 79 * n + 18700, `${w} × ${h} : taille`); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    // à la décision 218 (lot T2b-10), le champ 57 suit le champ 59 : 59 champs, 80·N + 19 512 octets
-    assert.equal(d.taille, 80 * n + 19512, `${w} × ${h} : taille`);
+    // aux décisions 218 et 224 d (lot T2b-10), les champs 57 et 60 suivent le champ 59 : 60 champs, 80·N + 19 608 octets
+    assert.equal(d.taille, 80 * n + 19608, `${w} × ${h} : taille`);
     assert.equal(F.tailleTrame(w, h), d.taille);
     for (const nom of ['cellulesP', 'tissus', 'retenue']) assert.equal(d.parties[nom].decalage % 4, 0, `${w} × ${h} : ${nom} aligné sur 4`);
     const v = creerLecteur().lire(fabriquerTrame({ W: w, H: h }));

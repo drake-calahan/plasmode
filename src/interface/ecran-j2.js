@@ -18,7 +18,7 @@ export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, soucheDe, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
 import { filetUtile, tracerFilet } from './filet-coeur.js';
-import { tracerTraitPropose } from './trace-lame.js';
+import { tracerTraitPropose, tracerTraitsAnnonces } from './trace-lame.js';
 import { JE_LIBRES, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
 import { eclaireRivale, tracerLumiereLame } from './lumiere-lame.js';
@@ -346,6 +346,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (etat !== null && etat !== undefined && etat.lame === true) tracerLumiereLame(ctx, vue, camera, d.e);
     // (décision 218 b) d'où mange son cœur, tant que tu le vois : la Lame armée, sur lui et sur l'Objectif, et la première fois
     if (filetUtile(vue, etat, premiere)) tracerFilet(ctx, vue, camera, d.e);
+    tracerTraitsAnnonces(ctx, camera, vue, d.e);   // (224 d) où une rivale va couper ton corps
     if (trait !== null) tracerTraitPropose(ctx, camera, trait, d.e);   // (221 b) la coupe après laquelle il ne mangera plus : par où tracer
     // le fantôme (champ 22, bits 0 à 2) et l'aperçu d'une carte (bits 3 à 10 : 2 bits par arête, 1 hausse, 2 baisse)
     // (T2b-1b, 5) le bras que [Rétracter] rentre s'éteint : l'ocre des cellules qui tombent se perdait sur l'or du corps

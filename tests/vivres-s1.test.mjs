@@ -51,8 +51,8 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 54, 55, 56] », « slice(-7), [49 »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.deepEqual(d.champs.map(k => k.numero).slice(-7), [49, 51, 52, 53, 54, 55, 56]); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    // à la décision 218 (lot T2b-10), le champ 57 suit le champ 59 : 59 champs, 80·N + 19 512 octets
-    assert.deepEqual(d.champs.map(k => k.numero).slice(-10), [49, 51, 52, 53, 54, 55, 56, 58, 59, 57]);
+    // aux décisions 218 et 224 d (lot T2b-10), les champs 57 et 60 suivent le champ 59 : 60 champs, 80·N + 19 608 octets
+    assert.deepEqual(d.champs.map(k => k.numero).slice(-11), [49, 51, 52, 53, 54, 55, 56, 58, 59, 57, 60]);
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [51, 'vivres', 'Vivres de la rivale', 78 * N + 18080, 24]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['vivres', 'Int32', 1, 6]]);
     // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « assert.equal(d.taille, 78 * N + 18104); »
@@ -60,8 +60,8 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * N + 18700 »
     // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18700); »
     // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    // à la décision 218 (lot T2b-10), le champ 57 suit le champ 59 : 59 champs, 80·N + 19 512 octets
-    assert.equal(d.taille, 80 * N + 19512);
+    // aux décisions 218 et 224 d (lot T2b-10), les champs 57 et 60 suivent le champ 59 : 60 champs, 80·N + 19 608 octets
+    assert.equal(d.taille, 80 * N + 19608);
   }
   assert.deepEqual([F.VI_X, F.VI_Y, F.VI_RESTE, F.VI_FLOCONS, F.VI_FAIM, F.VI_COEUR, F.VI_LARGEUR], [0, 1, 2, 3, 4, 5, 6]);
   assert.equal(F.EVENEMENTS.annonceTombee, 63);
@@ -72,8 +72,8 @@ test('162 (e), trame : le champ 51 suit le champ 49, Int32 × 6, 78·N + 18 104 
   // refondu à la décision 172 (c) (cahier du J3, § 0.54 : les champs 52, « Chemins des cœurs », Int32 × 9 × 4, et 53, « Portée de la Lame », Uint8 × N, suivent le champ 51 ; la trame fait 79·N + 18 248 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 104 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
   // refondu à la décision 194 (b et d) (cahier du J3, § 0.76 : le champ 54, « Coups du joueur sur la rivale », Int32 × 9, suit le champ 53 ; le champ 55, « Comptes du gain », Float32 × 44, le suit ; puis à la décision 182 (c), § 0.64 : le champ 56, « Chemins de la Poussée », Int32 × 30 × 2, suit le champ 55 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '18 248 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`); »
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « '18 700 octets']) assert »
-  // à la décision 218 (lot T2b-10), le champ 57 suit le champ 59 : 59 champs, 80·N + 19 512 octets
-  for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '19 512 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  // aux décisions 218 et 224 d (lot T2b-10), les champs 57 et 60 suivent le champ 59 : 60 champs, 80·N + 19 608 octets
+  for (const mot of ['`vivres`', '18 080 + 78N', '| annonceTombee | 63 |', '19 608 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('162 (e), trame : le reste sous le corps du cœur, les flocons qui le nourrissent, et sa place seulement une fois vue', () => {

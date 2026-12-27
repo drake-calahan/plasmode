@@ -44,13 +44,14 @@
 // la trame fait 79·N + 19 412 octets.
 // Décision 218 (cahier du J3, § 0.100 ; lot T2b-10) : le champ 57 (Ce qui nourrit son cœur, Uint8 × N, Int32 8 × 3, Int32 × 1) suit le champ 59, à 79·N + 19 412 ; la trame fait
 // 80·N + 19 512 octets.
+// Décision 224 (d) (cahier du J3, § 0.106 ; lot T2b-10) : le champ 60 (Traits des coupes annoncées, Float32 4 × 6) suit le champ 57, à 80·N + 19 512 ; la trame fait 80·N + 19 608 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 59 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49, 51 à 56, 58, 59 et 57 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 60 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49, 51 à 56, 58, 59, 57 et 60 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -131,6 +132,8 @@ const CHAMPS = [
   [59, 'passages', 'Passages des Appels', [['passages', 'Int32', 6, 18]]],
   // champ 57 (décision 218) : tant que le cœur de la rivale visée est en vue, les flocons qui le nourrissent et le chemin du sucre jusqu'à lui ; et ce qu'en laisserait la coupe de l'aperçu
   [57, 'repas', 'Ce qui nourrit son cœur', [['repas', 'Uint8', 0, 1], ['repasFlocons', 'Int32', 8, 3], ['repasPhrase', 'Int32', 1, 1]]],
+  // champ 60 (décision 224 d) : le trait de chaque coupe annoncée contre le joueur, là où il le voit
+  [60, 'traitsAnnonces', 'Traits des coupes annoncées', [['traitsAnnonces', 'Float32', 4, 6]]],
 ];
 
 function verifierMaille(W, H) {
@@ -138,7 +141,8 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 80·N + 19 512 (décision 218, champ 57 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 80·N + 19 608 (décision 224 d, champ 60 ; avant :
+ * 80·N + 19 512, décision 218, champ 57 ; avant :
  * 79·N + 19 412, décisions 203 d et 199 b, champs 58 et 59 ; avant : 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
  * 79·N + 18 248, décision 172 c, champs 52 et 53 ; avant :
  * 78·N + 18 104, décision 162 e, champ 51 ; avant :
@@ -151,16 +155,16 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 80 * W * H + 19512;
+  return 80 * W * H + 19608;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 59 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 60 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49, 51 à 56, 58, 59 et 57), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49, 51 à 56, 58, 59, 57 et 60), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -490,6 +494,10 @@ export const PP_EPINGLE = 0, PP_N = 1, PP_FAITES = 2, PP_PRIX = 3, PP_PAYE = 4, 
 export const RP_COEUR = 9, RP_MASQUE = 15, RP_RESTE = 4;
 export const RF_NUMERO = 0, RF_CELLULE = 1, RF_APRES = 2, RF_LARGEUR = 3, RF_LIGNES = 8;
 export const PHRASES_LAME = Object.freeze({ rien: 0, plus: 1, encore: 2, pasVu: 3, dejaPlus: 4 });
+/** Champ 60, traits des coupes annoncées (décision 224 d) : une ligne par rivale (organismes 2 à 5, dans cet ordre), pour la coupe qu'elle annonce au joueur (champ 24, genre 6), tant que l'annonce
+ * se montre : TC_ORG, elle ; TC_EFFET, le tic où elle coupe ; TC_X0 à TC_Y1, son trait, en cases, d'un bout à l'autre, raccourci à son premier morceau que le joueur voit, par la lecture même qui
+ * raccourcit le sien (morceauAPortee). −1 partout sans annonce, sans une case vue, pour une coupe qui vise un autre corps, et pour la coupe du gué, une règle du lieu qui a son propre dessin. */
+export const TC_ORG = 0, TC_EFFET = 1, TC_X0 = 2, TC_Y0 = 3, TC_X1 = 4, TC_Y1 = 5, TC_LARGEUR = 6, TC_LIGNES = 4;
 /**
  * Champ 58, `seconds` (décision 203 d du J3), 8 lignes : les parts d'un corps coupées de leur cœur à qui la règle promet un second cœur (coeur.js, `partsPromises`), puis les cœurs
  * nés des parts des rivales (ceux du joueur sont au champ 11). Organisme (SC_ORG, 0 : ligne vide), état (SC_ETAT, ETATS_SECOND), place (SC_X, SC_Y : où il naîtra, ou bat), tic où il naîtra

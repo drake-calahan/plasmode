@@ -45,7 +45,7 @@ import {
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE, VO_FAIMS, VO_REDESCEND,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_SUIT, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
-  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU, RF_NUMERO, RF_CELLULE, RF_LARGEUR,
+  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU, RF_NUMERO, RF_CELLULE, RF_LARGEUR, TC_ORG, TC_EFFET, TC_X0, TC_LARGEUR, TC_LIGNES, morceauAPortee,
   SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, PR_LARGEUR,
   PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR,
   CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
@@ -570,6 +570,7 @@ function ecrireJ3(v, monde, org) {
   // 51 (décision 162 e) : où en est son cœur ; et ses lambeaux, éteints au champ 2 (décision 163 i)
   ecrireVivres(monde, visee, org, v);
   ecrireRepas(monde, visee, v);   // 57 (décision 218) : ce qui nourrit ce cœur, tant qu'il est en vue
+  ecrireTraitsAnnonces(monde, org, v.traitsAnnonces);   // 60 (décision 224 d) : où va couper une rivale
   // 50 (sprint S1, § 3.1) : les ordres et les routes des épingles du joueur
   ecrireOrdres(monde, org, v.ordres, monde.tic);
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
@@ -755,6 +756,23 @@ function ecrireRepas(monde, az, v) {
   if (az === null || vi[VI_X] < 0) return;
   const n = cheminsDuRepas(monde, az.id, vi[VI_Y] * monde.L + vi[VI_X], null, null, t, 0), W = monde.travail.repas;
   for (let r = 0; r < n; r++) { s[RF_LARGEUR * r + RF_NUMERO] = W.numeros[r]; s[RF_LARGEUR * r + RF_CELLULE] = W.cellules[r]; }
+}
+
+// Champ 60 (décision 224 d ; trame-format.js, TC_*) : le trait de la coupe qu'une rivale annonce au joueur, là où il le voit ; rien si le champ 24 ne montre pas l'annonce.
+const TRAIT = new Float64Array(6); let REVELE = null;
+const vueDuJoueur = i => REVELE[i] === 1;
+function ecrireTraitsAnnonces(monde, org, t) {
+  t.fill(-1); if (org === null) return;
+  const O = monde.organismes, L = monde.L; REVELE = org.revele;
+  for (let r = 0; r < TC_LIGNES && r + 2 < O.length; r++) {
+    const o = O[r + 2], T = o.etatJ2 !== undefined ? o.etatJ2.telegraphes : undefined; if (T === undefined) continue;
+    for (let a = 0; a < T.length; a++) {
+      const l = T[a]; if (l.genre !== GENRES_INTENTION.coupeEtrangere || l.cible !== 1 || l.acte !== 0) continue;
+      if (REVELE[caseAnnonce(monde, o, l)] !== 1 || !morceauAPortee(l.x, l.y, l.x1, l.y1, L, vueDuJoueur, TRAIT)) continue;
+      const b = TC_LARGEUR * r; t[b + TC_ORG] = r + 2; t[b + TC_EFFET] = l.tEffet; for (let k = 0; k < 4; k++) t[b + TC_X0 + k] = TRAIT[k];
+      break;
+    }
+  }
 }
 
 // Champ 58, `presse` (décision 203 d ; trame-format.js, PR_*) : des cellules d'Azur qui touchent son cœur `c`, et de la sienne (décision 210-2) (celles que lit la merci, traiter.js,

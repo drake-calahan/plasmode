@@ -41,8 +41,8 @@ test('203, trame : le champ 58 suit le champ 56, `seconds` Int32 8 × 8 puis `pr
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [58, 'seconds', 'Seconds cœurs et cœur pressé', 79 * N + 18700, 280]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['seconds', 'Int32', 8, 8], ['presse', 'Int32', 1, 6]]);
     // refondu à la quatrième réunion (T2b-1c, `passages`, champ 59) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18980); »
-    // à la décision 218 (lot T2b-10), le champ 57 suit le champ 59 : 59 champs, 80·N + 19 512 octets
-    assert.equal(d.champs.find(k => k.numero === 59).decalage, 79 * N + 18980); assert.equal(d.taille, 80 * N + 19512); assert.equal(F.tailleTrame(W, H), d.taille);
+    // aux décisions 218 et 224 d (lot T2b-10), les champs 57 et 60 suivent le champ 59 : 60 champs, 80·N + 19 608 octets
+    assert.equal(d.champs.find(k => k.numero === 59).decalage, 79 * N + 18980); assert.equal(d.taille, 80 * N + 19608); assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.deepEqual([SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES], [0, 1, 2, 3, 4, 5, 6, 7, 8, 8]);
   assert.deepEqual([F.PR_X, F.PR_Y, F.PR_CELLULES, F.PR_FORCE, F.PR_TENUE, F.PR_PRESSE, F.PR_LARGEUR], [0, 1, 2, 3, 4, 5, 6]);
@@ -52,8 +52,8 @@ test('203, trame : le champ 58 suit le champ 56, `seconds` Int32 8 × 8 puis `pr
   assert.deepEqual([Array.from(v.seconds.subarray(0, 9)), Array.from(v.presse)], [[2, 1, 7, 3, 189, 36, 1, 1, 0], [7, 3, 2, 12, 9, 1]]);
   const nue = creerLecteur().lire(fabriquerTrame({ W: 10, H: 6, tic: 5 })); assert.deepEqual([Array.from(nue.seconds).every(x => x === 0), Array.from(nue.presse)], [true, [-1, -1, -1, -1, -1, -1]]);
   const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8');
-  // à la décision 218 (lot T2b-10), le champ 57 suit le champ 59 : 59 champs, 80·N + 19 512 octets
-  for (const mot of ['| 58 | Seconds cœurs et cœur pressé | `seconds`', '`presse`', '18 700 + 79N', '80·N + 19 512 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  // aux décisions 218 et 224 d (lot T2b-10), les champs 57 et 60 suivent le champ 59 : 60 champs, 80·N + 19 608 octets
+  for (const mot of ['| 58 | Seconds cœurs et cœur pressé | `seconds`', '`presse`', '18 700 + 79N', '80·N + 19 608 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('203-1, trame : la part d\'Azur coupée de son cœur dit où et quand un second cœur y naîtra ; la règle le fait naître à ce tic, à cette place', () => {
