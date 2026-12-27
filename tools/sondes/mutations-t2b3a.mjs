@@ -69,11 +69,11 @@ const MUTATIONS = [
   // C : la ligne du Trésor (194 a)
   ['C1', 'il faut 2 S pour qu\'il monte', GA, 'TRESOR_BOUGE = 0.25', 'TRESOR_BOUGE = 2', dits],
   ['C2', 'il baisse quand il monte', GA, 'd >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse', 'd >= TRESOR_BOUGE ? SENS_TRESOR.baisse : d <= -TRESOR_BOUGE ? SENS_TRESOR.monte', dits],
-  ['C3', '« rien n\'y arrive » quand le gain est négatif', GA, 'a.bon && a.s >= 1 && a.net > NEUTRE && a.phi <=', 'a.phi <=', dits],
+  ['C3', 'le gain négatif passe pour un gain', GA, 'gagne = a => a.bon && a.s >= 1 && a.net > NEUTRE;', 'gagne = a => a.bon;', dits],   // (refait à T2b-12, 228 e : la même condition, écrite une fois)
   ['C4', '« rien n\'y arrive » quand le cœur a de quoi', GA, ' && a.phi <= CONCENTRATION_PUITS', '', dits],
   ['C5', 'la concentration du cœur lue à la fin du pouls seulement', GA, 'phi = Math.max(phi, vue.phi', 'phi = Math.max(0, vue.phi', dits],
-  ['C6', 'plein, il reste', GA, ' || rnd(vue.coeurs[h + CO_TRESOR]) >= rnd(vue.coeurs[h + CO_PLAFOND])', '', dits],
-  ['C7', 'entre deux pouls, la ligne ne suit pas le Trésor', GA, '    modele.tresor = tresor(vue);\n  } };', '  } };', dits],
+  ['C6', 'plein, il reste', GA, 'if (lu.plein || lu.plafond <= 0) return 0;', '', dits],   // (refait à T2b-12, 228 e)
+  ['C7', 'entre deux pouls, la ligne ne suit pas le Trésor', GA, '    modele.tresor = tresor(vue);\n    if (dit !== null && dementie', '    if (dit !== null && dementie', dits],   // (refait à T2b-12)
   ['C8', 'le panneau n\'en dit rien', HU, 'e.enVol | 0, gain !== null ? gain.tresor : 0);', 'e.enVol | 0, 0);', dits],
   // D : la cause la plus lourde (194 b)
   ['D1', 'la chute se compte sur un pouls', GA, 'd2 = e.p === a.p - 2 && a.bon && e.bon ? e.s - a.s : 0', 'd2 = 0', dits],
@@ -147,7 +147,7 @@ const MUTATIONS = [
   ['H1', 'elle ne s\'ouvre pas sur la cause', GA, "    if (modele.cause !== null) vu.push(...phraseCause(modele.cause, vue.jetons[JE_LIBRES], nombreEpingles(vue)).filter(t => t !== ''));\n", '', dits],
   ['H2', 'elle tait où en est le corps', GA, "    if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);\n", '', reunion],
   ['H3', 'un Trésor qui baisse : « tes S restent dans ton corps »', GA, ' && dT > -TRESOR_BOUGE) vu', ') vu', dits],
-  ['H4', 'elle tait pourquoi le Trésor ne se remplit pas', GA, '    if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);\n', '', dits],
+  ['H4', 'elle tait pourquoi le Trésor ne se remplit pas', GA, '    if (modele.tresor >= SENS_TRESOR.reste && gagne(a) && a.phi <= CONCENTRATION_PUITS) vu.push(TRESOR_SEC);\n', '', dits],   // (refait à T2b-12, 228 e)
   ['H5', 'les Pertes sans ordre', GA, '.sort((p, q) => q[1] - p[1])', '', dits],
   ['H6', 'des lignes à 0 S', GA, 'l.filter(q => q[1] >= 1)', 'l.slice()', dits],
   ['H7', 'une coupe sans son côté', GA, '-x[F + FA.coupeElle], lieuPoint(vue, coupeElle)]', '-x[F + FA.coupeElle], -1]', dits],
@@ -215,7 +215,7 @@ const MUTATIONS = [
   ['T31', 'l\'étiquette « ne reçoit rien » d\'un Trésor qui n\'est pas vide', LE, 'enPlace ? (affame ? COEUR_SANS_SUCRE : COEUR_PEU)', 'enPlace ? COEUR_SANS_SUCRE', ligne199],
   ['T32', 'l\'étiquette change de mots', EV, "COEUR_PEU = 'Peu de sucre arrive ici'", "COEUR_PEU = 'Peu de sucre ici'", ligne199],
   // I : le panneau et le portrait (194 a, b, c)
-  ['I1', 'la jauge reste sous « rien n\'y arrive »', HU, 'montrer(ecJauge, ec.sens !== SENS_TRESOR.sec);', '', dits],
+  ['I1', 'la jauge reste sous « le gain va au corps »', HU, 'montrer(ecJauge, !senSansJauge(ec.sens));', '', dits],   // (refait à T2b-12, 228 e ; avant : « rien n\'y arrive »)
   ['I2', 'le signe n\'a pas de nom pour un lecteur d\'écran', HU, "  ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);\n", '', dits],
   ['I3', 'le signe ne se touche que sur sa rangée', HU, 'height: calc(44px * var(--e, 1)); transform: translateY(-50%); }\n.hud .economie .cause', 'height: calc(20px * var(--e, 1)); transform: translateY(-50%); }\n.hud .economie .cause', dits],
   ['I4', 'une hausse de la couleur d\'une chute', HU, '.hud .gain[data-ton="hausse"] { color: #9be8b0; }', '.hud .gain[data-ton="hausse"] { color: #ffb3a2; }', dits],
@@ -244,8 +244,8 @@ const MUTATIONS = [
   ['P9', 'écrit « Trésor plein à t »', TG, '`Trésor monte à ${t}`', '`Trésor plein à ${t}`', dits],
   ['P10', 'écrit « Trésor vide à t »', TG, '`Trésor baisse à ${t}`', '`Trésor vide à ${t}`', dits],
   ['P11', 'écrit « Trésor tient t »', TG, '`Trésor reste à ${t}`', '`Trésor tient ${t}`', dits],
-  ['P12', 'écrit « Trésor t : il ne prend rien »', TG, '`Trésor ${t} : rien n\'y arrive`', '`Trésor ${t} : il ne prend rien`', dits],
-  ['P13', 'écrit « sens === SENS_TRESOR.sec ? rien : nombre »', TG, 'sens === SENS_TRESOR.sec ? `reste à ${nombre}`', 'sens === SENS_TRESOR.sec ? `rien : ${nombre}`', dits],
+  ['P12', 'écrit « Trésor t : il ne prend rien »', TG, '\'le gain va au corps\', \'le corps garde', '\'il ne prend rien\', \'le corps garde', dits],   // (refait à T2b-12, 228 e)
+  ['P13', 'écrit au téléphone la phrase entière', TG, 'etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens', 'sens', dits],   // (refait à T2b-12, 228 e)
   ['P14', 'écrit « Détail »', TG, '\'Détail ›\'', '\'Détail\'', dits],
   ['P15', 'écrit « Ouvrir »', TG, '\'Ouvrir le détail de ton gain\'', '\'Ouvrir\'', dits],
   ['P16', 'écrit « de gauche , du bas à droite »', TG, '\'de droite\', \'du bas à droite\'', '\'de gauche\', \'du bas à droite\'', dits],

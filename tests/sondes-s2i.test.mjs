@@ -17,14 +17,19 @@ test('fumée : tools/sondes/sucre-190.mjs (critère 190-1) — Premier contact, 
   const faux = () => { const dits = []; return { dits, suivre(v) { dits.length = 0; if (v.tic >= 49) dits.push({ numero: 1, cause: 'sucre', neuf: v.tic === 49 }); } }; };
   const M = new Map(SUCRE.motsSucre(1, [vers(47, 55), vers(34, 36)], [['faux', faux], ['écran', creerArrets]], { fin: 620 }));
   assert.deepEqual(M.get('faux'), [{ n: 1, t: 49, vrai: 'sucre', suite: 'avance', dt: 2 }]);
+  // (225 f, lot T2b-4) depuis 208, le même manque se dit aussi « l'épingle N passe d'abord », quand une autre, mieux placée, mange tout : il se compte avec l'autre ; derrière un « d'abord » que le
+  // joueur a donné, non : ce n'est pas du sucre qui manque
+  const deux = place => () => { const dits = []; return { dits, suivre(v) { dits.length = 0; if (v.tic >= 49) dits.push({ numero: 1, cause: 'dabord', place, neuf: v.tic === 49 }); } }; };
+  const D = new Map(SUCRE.motsSucre(1, [vers(47, 55), vers(34, 36)], [['place', deux(true)], ['donne', deux(false)]], { fin: 60 })); assert.deepEqual([D.get('place').length, D.get('donne').length], [1, 0]);
   // (refondu, décision 199 b : l'Appel va droit ; son bras attend du sucre au tic 447, et repart quatorze secondes après. Forme d'avant : au tic 604, l'épingle partie 17 tics après)
   // (lot T2b-4, décision 208, qui étend 190 b) ici l'épingle 2, mieux placée, reçoit tout : l'écran dit « l'épingle 2 passe d'abord », et « sucre » ne s'y écrit plus. Forme d'avant :
   // [{ n: 1, t: 447, vrai: 'sucre', suite: 'avance', dt: 143 }].
   // (refondu à la réunion avec T2b-7 : l'épingle 1 attend vraiment du sucre au tic 578, et repart 12 tics après. Forme d'avant : [], et le mot lu au plan « vivres », graine 12)
-  assert.deepEqual(M.get('écran'), [{ n: 1, t: 578, vrai: 'sucre', suite: 'avance', dt: 12 }]);
+  // (225 f : la sonde compte le manque sous ses deux noms, et retrouve le mot du tic 447, qui nomme l'épingle 2. Forme d'avant : [{ n: 1, t: 578, vrai: 'sucre', suite: 'avance', dt: 12 }])
+  assert.deepEqual(M.get('écran'), [{ n: 1, t: 447, vrai: 'dabord', suite: 'avance', dt: 143 }]);
   const mots = M.get('écran');
   const L = [...M.get('faux'), ...mots, { n: 2, t: 100, suite: 'avance', dt: 20 }, { n: 2, t: 200, suite: 'arrive', dt: 21 }, { n: 2, t: 300, suite: 'fin', dt: 5 }];
-  assert.deepEqual(SUCRE.compter(L), { mots: 5, en1s: 1, en2s: 3, en10s: 4, eteints: 1, avant10s: 1 });
+  assert.deepEqual(SUCRE.compter(L), { mots: 5, en1s: 1, en2s: 2, en10s: 3, eteints: 1, avant10s: 1 });
 });
 // (lot T2b-4, décision 206 d : la bulle se lit en bas, où aucune étiquette datée ne vient) forme d'avant : le témoin était l'écran sans les places datées, `placesDatees: undefined` ; il n'en
 // couvre plus une seule. Le témoin est un écran dont la bulle est remise au milieu de la carte

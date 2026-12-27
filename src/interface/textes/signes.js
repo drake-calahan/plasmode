@@ -27,6 +27,8 @@ export function motCoupe(souche, secondes) {
 const comptes = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
 export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint'), motDepart = comptes('part'), motCoupeCourt = comptes('coupe'), motNait = comptes('naît');
 const PERTES = new Map();
+/** (228 a) Le mot d'un bras coupé de ton cœur, à sa croix : c'est la quatrième fois qu'un signe qui presse, sans mot, est mal lu. */
+export const MOT_BRAS_COUPE = insecable('Bras coupé');
 /** (225 a) Le mot d'un combat, au bout de sa flèche : `soi`, c'est toi qui y perds une cellule ; sinon la rivale de cette souche. Dans `secondes`, dès l'annonce : dix-huit au plus. */
 export function motCombat(soi, souche, secondes) { const cle = soi ? 0 : souche; let t = PERTES.get(cle); if (t === undefined) PERTES.set(cle, t = comptes(soi ? 'Tu perds ici' : `${nomSouche(souche)} perd ici`)); return t(secondes); }
 /**
@@ -47,8 +49,8 @@ export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0,
   const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
   return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
 }
-/** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu en dernier (216 b). */
-export const phraseAzur = (souche, humeur, coeur, perdu = false) => `${coeur || perdu ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu ? ' Vu ici pour la dernière fois.' : ''}${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
+/** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu en dernier (216 b) ; `cache` : le cercle en tirets est à elle, et tu n'as pas vu son cœur (228 d). */
+export const phraseAzur = (souche, humeur, coeur, perdu = false, cache = false) => `${coeur || perdu ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu ? ' Vu ici pour la dernière fois.' : cache ? ' Son cœur n\'est pas en vue.' : ''}${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
 
 // ---------------------------------------------------------------- une part coupée de son cœur, et le second cœur qui y naît
 /**
@@ -125,6 +127,7 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'presse', nom: 'Anneau en parts', dit: 'le cœur que tu presses. Plein, il est à ta merci.', notion: 'traiter' },
   { cle: 'ordreAzur', nom: 'Épingle à tête en losange', dit: 'une rivale envoie son corps ici.', notion: 'poussee' },
   { cle: 'odeur', nom: 'Tache jaune floue', dit: 'l\'odeur d\'un flocon que tu ne vois pas encore.' },
+  { cle: 'coeurPerdu', nom: 'Cercle bleu en tirets', dit: 'le cœur d\'une rivale, vu là plus tôt, et plus en vue.', notion: 'poussee' },
 ].map(Object.freeze));
 /** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
 export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));

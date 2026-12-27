@@ -122,14 +122,14 @@ export function lireReleve(f) {
 
 /**
  * J2-38 recompté sur les lignes des relevés d'une relivraison (contre-t2.md, m3) : lignes du critère J2-38 et du lieu,
- * graines 1 à 10 une fois chacune (les autres graines sont ignorées) ; une partie tient si elle est gagnée, au tic 6 290
- * au Détour (décision 87 c du J2), avant 6 000 à Premier contact et à La lampe (la règle de J2-38 de tools/arene-j2.mjs),
+ * graines 1 à 10 une fois chacune (les autres graines sont ignorées) ; une partie tient si elle est gagnée, du tic 5 600
+ * au tic 6 290 au Détour (décision 226 a ; 6 290 à la décision 87 c du J2), avant 6 000 à Premier contact et à La lampe (la règle de J2-38 de tools/arene-j2.mjs),
  * gagnée à Éveil (seuil « gagnée » du registre). Rend { graines (vrai si 1 à 10 y sont une fois chacune), tenues }.
  */
 export function recompterJ238(lieu, lignes) {
   const L = lignes.filter(l => l.critere === 'J2-38' && l.lieu === lieu && Number.isInteger(l.graine) && l.graine >= 1 && l.graine <= 10);
   const vues = new Set(L.map(l => l.graine));
-  const ok = l => l.gagne === true && (lieu === 'detour' ? l.ticGagne === 6290 : lieu === 'eveil' ? true : l.ticGagne < 6000);
+  const ok = l => l.gagne === true && (lieu === 'detour' ? l.ticGagne >= 5600 && l.ticGagne <= 6290 : lieu === 'eveil' ? true : l.ticGagne < 6000);
   return { graines: L.length === 10 && vues.size === 10, tenues: L.filter(ok).length };
 }
 

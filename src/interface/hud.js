@@ -29,7 +29,7 @@ import {
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, LIGNE_LAMPE_OCTANTS, LIGNE_LAMPE_OCTANTS_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, ligneFaimRivale, puceDeSouche,
   feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, deSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
-  OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
+  OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, SUITE_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
 import { nomLieu } from './textes/campagne.js';
 import {
@@ -65,7 +65,7 @@ import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, SENS_TRESOR } from './textes/gain.js';
+import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { SANS_PROGRES } from './ressenti.js';
@@ -74,7 +74,7 @@ import { phraseForme } from './textes/formes.js';
 import { ligneForme } from './formes.js';
 import { conseilDe } from './conseil.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
-import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurRepu, estReste, resteUse } from './vue-ecran.js';
+import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurRepu, estReste, resteUse, lireTresor } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur } from './visee.js';
 import { parade, seTranche } from './parer.js';
@@ -963,7 +963,8 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
   for (let k = 0; k < CO_LIGNES; k++) {
     if (C[k * CO_LARGEUR + CO_X] < 0) continue;
     if (premier < 0) premier = k;
-    if (coeurRepu(vue, k)) repu = true;   // (décision 157 m : jamais le second cœur, dont la jauge n'est pas celle du panneau)
+    // (décision 157 m : jamais le second cœur, dont la jauge n'est pas celle du panneau) (T2b-12, 4) ni sous neuf dixièmes, où la règle ne l'est plus : à la trame où une Poussée se paie, elle l'écrit encore
+    if (coeurRepu(vue, k) && C[k * CO_LARGEUR + CO_TRESOR] >= 0.9 * C[k * CO_LARGEUR + CO_PLAFOND]) repu = true;
   }
   // avant le premier pouls, la trame porte un bilan tout nul : l'attente du premier pouls, pas « ± 0 ± 0 ± 0 ± 0 = ± 0 »
   b.addition = vue.tic < 59 && B[BI_REVENU] === 0 && B[BI_ENTRETIEN] === 0 && B[BI_PERTES] === 0 && B[BI_ECHANGES] === 0
@@ -971,8 +972,9 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
   const delies = deliesDits(vue), nAlternes = (repu ? 1 : 0) + (delies >= 1 ? 1 : 0);   // (T2b-4, 193 c) dès cinq cellules, comme « Rompu ici » ; forme d'avant : dès trois, le compte de la trame
   b.alterne = nAlternes === 0 ? null : repu && (nAlternes === 1 || phase % 2 === 0) ? ETIQUETTES.coeurRepu
     : (portrait ? DELIE_PORTRAIT : DELIE)(delies, Math.round(Math.abs(vue.delieX)) | 0);   // (S1-2c3) au portrait, sa place n'a que deux lignes
-  b.tresor = premier < 0 ? null : TRESOR(Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0, sens);
-  b.sens = premier < 0 ? 0 : sens;
+  const lu = premier < 0 ? null : lireTresor(vue, premier);   // (228 e) une seule lecture pour la ligne, la jauge et « Trésor plein »
+  b.tresor = lu === null ? null : TRESOR(lu.t, lu.plafond, sens);
+  b.sens = premier < 0 ? 0 : sens; b.ouVa = premier < 0 ? null : ouVaLeGain(sens);
   const t = travailBandeau(b), j = jetonsVus(vue, t.jetons), jetons = b.jetons;
   let n = 0;
   const vol = Math.min(j.libres, enVol) | 0, libres = (j.libres - vol) | 0;
@@ -998,10 +1000,7 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
     const somme = (r + e + p + x) | 0;
     ec.surplus = SURPLUS(somme, 0); ec.ton = somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre'; ec.addition = ADDITION_NOMMEE(r, e, p, x);
   }
-  if (premier < 0) { ec.tresor = null; ec.sens = 0; ec.jauge = 0; } else {
-    const tr = Math.round(C[premier * CO_LARGEUR + CO_TRESOR]) | 0, pl = Math.round(C[premier * CO_LARGEUR + CO_PLAFOND]) | 0;
-    ec.tresor = TRESOR_NOMME(tr, pl, sens); ec.sens = sens; ec.jauge = pl > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * tr / pl))) | 0 : 0;
-  }
+  if (lu === null) { ec.tresor = null; ec.sens = 0; ec.jauge = 0; } else { ec.tresor = TRESOR_NOMME(lu.t, lu.plafond, sens); ec.sens = sens; ec.jauge = lu.jauge; }
   ec.appels = APPELS(libres);
   // (sprint S1, lot S1-1d, § 3.3 point 4 ; S1-06) le champ 49, écrit par la logique au dernier pouls : le P du corps, celui
   // que le pouls a fait pourrir, et depuis combien de pouls le trésor est plein (la ligne se pose dans modeleHud, qui
@@ -1024,17 +1023,17 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
     // (J2, § 5.1) l'objectif abrégé du lieu : au Détour, le décompte du prochain prélèvement, une fois annoncé (rien avant
     // l'annonce : l'écran ne le connaît pas) ; à Premier contact et à La lampe, le temps restant jusqu'à la fin datée
     const paire = t.paire;
-    let reste = -1;
+    let reste = -1, dernier = false;   // dernier : après la dernière coupe, le compte se nomme comme au panneau (226 a)
     if (id === OBJECTIFS.relie) {
       const o = observateurDe(vue, travailObjectif);
       for (let k = 0; k < o.n; k++) {
         const a = o.annonces[k];
         if (a.genre === GENRES_ANNONCE.prelevement && a.etat === 0 && (reste < 0 || a.decompte < reste)) reste = a.decompte;
       }
-      if (O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0) reste = Math.max(0, O[OB_FIN] - vue.tic);   // (décision 155 g) ce qu'il reste à tenir
+      dernier = O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0; if (dernier) reste = Math.max(0, O[OB_FIN] - vue.tic);   // (décision 155 g) ce qu'il reste à tenir
     } else if (O[OB_FIN] >= 0) reste = Math.max(0, O[OB_FIN] - vue.tic);
     paire[0] = id === OBJECTIFS.relie ? OBJECTIFS_ABREGES.relie : id === OBJECTIFS.rivale ? OBJECTIFS_ABREGES.rivale : OBJECTIFS_ABREGES.tenir;
-    paire[1] = reste < 0 ? '' : DECOMPTE_OBJECTIF(Math.floor(reste / 10) | 0);
+    paire[1] = reste < 0 ? '' : (dernier ? (O[OB_PROGRES] >= TENU_RELIE ? RESTE_RELIE : RELIE_LE) : DECOMPTE_OBJECTIF)(Math.floor(reste / 10) | 0);
     b.objectif = paire;
   } else if (O[OB_CIBLE] > 0 || O[OB_FIN] >= 0) {
     const paire = t.paire;
@@ -1078,19 +1077,13 @@ function panneauDans(vue, id, p) {
     // (lot U1e, 138 c) ce qu'est un prélèvement, et ce qui fait monter son compte
     p.issue = OBJECTIFS_PANNEAU.relie.issue;
     p.pastilles.faites = k; p.pastilles.total = PRELEVEMENTS_DETOUR;
-    // (décision 155 g, D9 du joueur neuf) les prélèvements passés, il reste à tenir le flocon riche jusqu'à la fin du lieu : le
-    // décompte, à la place des deux lignes qui parlent d'une coupe à venir, et une barre qui avance avec lui (OB_PROGRES y reste
-    // à 750 millièmes tenu, 500 perdu : le flocon perdu, elle retombe). La durée de l'attente : du dernier coup, au champ 26, à OB_FIN
+    // (décision 155 g, D9 du joueur neuf ; décision 226 a) les prélèvements passés, il reste à tenir le flocon riche vingt secondes de suite, ou jusqu'à la fin du lieu (OB_FIN dit laquelle) : le
+    // décompte, à la place des deux lignes qui parlent d'une coupe à venir, et une barre qui avance avec lui (OB_PROGRES y reste à 750 millièmes tenu, 500 perdu : le flocon perdu, elle retombe). Avant,
+    // la barre partait du dernier coup, lu au champ 26, pour quatre-vingt-dix secondes
     if (k === PRELEVEMENTS_DETOUR && reste >= 0) {
       const tenu = O[OB_PROGRES] >= TENU_RELIE, sec = Math.min(1199, Math.floor(reste / 10)) | 0;
       p.condition = ''; p.issue = ''; p.temps = tenu ? RESTE_RELIE(sec) : RELIE_LE(sec);
-      if (tenu && p.progres < 1000) {
-        const o = observateurDe(vue, travailObjectif);
-        let coup = -1;
-        for (let j = 0; j < o.n; j++) { const a = o.annonces[j]; if (a.genre === GENRES_ANNONCE.prelevement && a.tEffet > coup) coup = a.tEffet; }
-        const attente = coup >= 0 ? O[OB_FIN] - coup : 0;
-        if (attente > 0) p.progres = TENU_RELIE + Math.round((1000 - TENU_RELIE) * Math.max(0, Math.min(1, 1 - reste / attente))) | 0;
-      }
+      if (tenu && p.progres < 1000) p.progres = TENU_RELIE + Math.round((1000 - TENU_RELIE) * Math.max(0, 1 - reste / SUITE_DETOUR)) | 0;
     }
   } else {
     const T = id === OBJECTIFS.rivale ? OBJECTIFS_PANNEAU.rivale : OBJECTIFS_PANNEAU.tenir;
@@ -2528,17 +2521,18 @@ function surTonCoeur(b, vue, camera) {
   }
   return false;
 }
-function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places) {
+// (T2b-4, décision 228 c) `garde` : les signes de la carte (noms-carte.js), qu'un nom ne couvre pas ; sans place, il n'est pas dessiné ; null, la carte d'avant
+function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places, garde = null) {
   const L = camera.largeurEcran, H = camera.hauteurEcran, fortes = etiquettes.fortes | 0;
   let n = 0;
   for (let k = 0; k < actives.length; k++) {
     const a = actives[k];
     let o = reserve[k];
-    if (o === undefined) { o = { numero: 0, t: 0, rang: 0, nom: '', x: 0.5, y: 0.5, place: 'dessus', dessus: false, boite: { l: 0.5, h: 0.5, x: 0.5, y: 0.5 } }; reserve[k] = o; }
+    if (o === undefined) { o = { numero: 0, t: 0, rang: 0, nom: '', x: 0.5, y: 0.5, cx: 0.5, cy: 0.5, place: 'dessus', dessus: false, boite: { l: 0.5, h: 0.5, x: 0.5, y: 0.5 } }; reserve[k] = o; }
     // (la pointe dans un point de travail de la forme { x, y }, comme ceux de lentilles.js : versEcranDans, partagé, reste
     // monomorphe, et ses écritures de nombres à virgule ne sont pas mises en boîte)
     const p = versEcranDans(camera, 2 * a.x + 1, 2 * a.y + 1, POINTE, 0.5);
-    o.x = p.x; o.y = p.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
+    o.x = p.x; o.y = p.y; o.cx = a.x; o.cy = a.y; o.numero = a.numero; o.t = a.t; o.rang = a.rang; o.nom = a.nom;
     const l = largeurPuce(a.nom);
     let choisie = -1, moindre = Infinity, sous = false;
     for (let c = 0; c < TOUTES_PLACES.length; c++) {
@@ -2549,13 +2543,14 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
       // (lot U1d, U1-12) jamais sur une étiquette plus forte (menace, objectif, cœur, Azur : les `fortes` premières)
       if (fortes > 0 && coupeFortes(b, etiquettes, fortes)) continue;
       if (coupePanneaux(b, places) || coupePosees(b, liste, n)) { sous = true; continue; }   // (S1-2c2) ni sous un panneau, ni sur un autre nom
+      if (garde !== null && !garde.libre(b, a.x, a.y)) { sous = true; continue; }
       const dessus = surTonCoeur(b, vue, camera);   // (203 b) sur ton cœur, en dernier recours
       const r = recouvrement(b, etiquettes, places, liste, n) + (couvrePointe(b, actives, k, camera) ? 1 : 0) + (dessus ? SUR_COEUR : 0);
       if (r < moindre) { moindre = r; choisie = c; }
       if (r === 0) break;
     }
     // (lot U1d, U1-12) sous u1, une puce sans place hors des étiquettes plus fortes se cache (audit § 3.6)
-    if (choisie < 0 && (fortes > 0 || sous)) continue;
+    if (choisie < 0 && (fortes > 0 || sous || garde !== null)) continue;
     // aucune place dans l'écran : la règle d'avant (dessus, ou dessous près du haut)
     if (choisie < 0) choisie = p.y >= PUCE_TOUCHER + ECART ? 0 : 1;
     o.place = TOUTES_PLACES[choisie]; o.dessus = choisie === 0;
@@ -2640,7 +2635,7 @@ function travailHud(m) {
   return t;
 }
 const nouveauModele = () => ({
-  bandeau: { addition: '', alterne: null, tresor: null, sens: 0, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
+  bandeau: { addition: '', alterne: null, tresor: null, sens: 0, ouVa: null, jetons: [], decompte: null, objectif: null, panneau: null, economie: null },
   temps: { pause: false, vitesse: '' }, lentille: { active: false, texte: ETIQUETTES.lentille },
   feuille: null, question: null, puces: [], carnet: null, lecture: null, loupe: null, emergences: [], legende: null, bulle: null, propose: null, objectifVif: null, gain: null,
 });
@@ -2844,7 +2839,7 @@ function largeurEconomie(ec, e, l) {
   let w = longueur(ec.surplus) * s * 18 / 14 + LARGEUR_DETAIL * e;
   w = Math.max(w, longueurLigne(ec.addition) * s, longueur(ec.appels) * s + 40 * e);
   if (ec.cause) w = Math.max(w, longueur(ec.cause) * 7 * e);
-  if (ec.tresor) w = Math.max(w, longueur(ec.tresor) * s + (ec.sens === SENS_TRESOR.sec ? 0 : 6 + JAUGE_TRESOR * e));
+  if (ec.tresor) w = Math.max(w, longueur(ec.tresor) * s + (senSansJauge(ec.sens) ? 0 : 6 + JAUGE_TRESOR * e));
   if (ec.stockP) w = Math.max(w, (longueur(ec.stockP) + (ec.pourri ? longueur(ec.pourri) : 0)) * s + 8);
   if (ec.puces && ec.puces.delie) w = Math.max(w, (2 + longueur(ec.puces.delie)) * s + 22);
   return Math.max(l, LARGEUR_ECONOMIE * e, w + 24 * e + 2);
@@ -2979,7 +2974,9 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   // (décision 155 d : la Poussée n'y est nommée que si une épingle posée peut la recevoir ; forme d'avant : la notion ouverte)
   // (décision 186 b : ni le déplacement du cœur quand le joueur l'a déjà envoyé quelque part)
   // (décision 197 a, la réunion de T2b : ni quand il a faim, ses pas sont gratuits ; l'écran le disait à côté de « rapproche ton cœur du flocon, c'est gratuit »)
-  if (vue.budget !== undefined && m.bandeau.economie !== null && vue.budget[BP_PLEIN] >= 2 && Array.isArray(notions)) {
+  // (T2b-12, 4) et à côté d'un Trésor écrit plein, à la trame même : la jauge de la ligne du Trésor. Forme d'avant : le compte du dernier pouls seul, à neuf dixièmes du plafond ; il restait jusqu'au pouls
+  // suivant après une Poussée, à côté de « Trésor baisse à 9 / 15 S »
+  if (vue.budget !== undefined && m.bandeau.economie !== null && m.bandeau.economie.jauge >= 1000 && vue.budget[BP_PLEIN] >= 2 && Array.isArray(notions)) {
     m.bandeau.economie.plein = PLEIN((notions.includes('poussee') && pousseePossible(vue, seuilPoussee) ? 1 : 0) | (notions.includes('exprimer') ? 2 : 0) | (notions.includes('deplacerCoeur') && ordreDuCoeur(vue, 0) === 0 && ordreDuCoeur(vue, 1) === 0 && deplacerCoute(vue.coeurs) ? 4 : 0));
   }
   // (décision 163 h) Premier contact : la barre et le flocon de plus, de ce que la page a vu des vivres d'Azur (vivres-azur.js)
@@ -3072,7 +3069,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   const V = d.vraies ?? null;
   F[11] = V !== null && V.objectif.h > 0 ? V.objectif : P.addition; F[12] = V !== null && V.menace.h > 0 ? V.menace : P.addition; F[13] = V !== null && V.economie.h > 0 ? V.economie : P.addition;
   F[14] = ouvert ?? (m.question ? P.question ?? P.feuille : P.addition); F[15] = e.fantome ? bandeDe(d) : P.addition; F[16] = m.puces.length > 0 ? P.puces : P.addition;
-  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F);
+  m.emergences = pucesEcranDans(vue, emergences, camera, m.emergences, t.reserveEmergences, etiquettes, F, signes?.noms?.(vue, camera, etiquettes) ?? null);
   // (contre-s1-1d.md, D1) sous le panneau Pouls monté sur le disque du portrait, la ligne du carnet passe dans la feuille, vide
   if (m.carnet !== null && surDisque(d, m.pouls ?? null)) m.carnet.place.y = d.places.feuille.y + 64;
   // (lot V1, joueur neuf, m3) la légende ne passe pas sous la feuille du bas ni sous le panneau Pouls ouverts : elle monte
@@ -3337,6 +3334,8 @@ export const STYLE = `
 .hud .feuille .action { min-width: 96px; min-height: 48px; padding: 0 14px; }
 .hud .feuille-j2 section.pourquoi { flex: 2 1 0; }
 .hud .feuille-j2 section.decision > div { display: flex; flex-direction: column; gap: 6px; }
+/* (226 b) la feuille a la hauteur de son contenu, et son bas ne bouge pas : ses boutons tiennent à ce bas, une ligne de plus ne les déplace pas sous le doigt */
+.hud .feuille-j2[data-forme="paysage"] section.decision { align-self: flex-end; }
 .hud .feuille .action .apercu { display: block; font-size: var(--t, 14px); font-weight: 400; opacity: 0.8; }
 .hud .action[data-inactif="1"] { color: rgba(236, 229, 208, 0.5); border-style: dashed; border-color: rgba(236, 229, 208, 0.3); background: transparent; }
 .hud .feuille .action[data-tenu="1"] { box-shadow: inset 0 0 0 2px rgba(244, 234, 208, 0.9); }
@@ -3508,7 +3507,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const alterne = creer('div', 'place etage2', 'alterne', hud);
   const gainB = bouton('place gain', 'gain', hud, '', () => controle.bouton('bilan')); gainB.hidden = true;   // (décision 194) au portrait
   const tresorP = creer('div', 'place tresor', 'tresor', hud);
-  const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP);
+  const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP), tresorGain = creer('span', 'decompte', 'tresor-gain', tresorP);   // (228 e) tresorGain : où va le gain, au téléphone
   // (J3, § 2.1) le bandeau à K ≥ 2 : les puces des autres nutriments, les jauges du trésor, les icônes chiffrées
   const nutrimentsP = creer('div', 'nutriments', 'nutriments', hud);
   // (lot S1-1d) dans le panneau Économie, une puce ne l'ouvre pas en plus (le toucher du panneau ouvre le bilan)
@@ -3799,7 +3798,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       poser(ecTresorTexte, ec.tresor); montrer(ecTresor, ec.tresor !== null);
       const cent = Math.max(0, Math.min(100, Math.round(ec.jauge / 10))) | 0;
       if (cent !== jaugeEco) { jaugeEco = cent; ecJaugePleine.style.width = LARGEURS_BARRE[cent]; }
-      montrer(ecJauge, ec.sens !== SENS_TRESOR.sec);   // ses mots prennent sa place
+      montrer(ecJauge, !senSansJauge(ec.sens));   // ses mots prennent sa place
       poser(ecAppelsTexte, ec.appels);
       liste(ecJetons, b.jetons, memesTextes, copieTextes, fabriquerJetons);
       poser(ecDecompte, b.decompte); montrer(ecDecompte, b.decompte !== null);
@@ -3816,6 +3815,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     poser(decompte, b.decompte); montrer(decompte, b.decompte !== null);
     // (J3, § 2.1) le bandeau à K ≥ 2
     const a2 = b.acte2 ?? null;
+    const ou = b.decompte === null && a2 === null && ec == null ? b.ouVa ?? null : null; poser(tresorGain, ou); montrer(tresorGain, ou !== null);   // (228 e) sa ligne, quand aucun Appel n'y compte son temps
     // (lot S1-1d, § 3.5) sous le panneau Économie, les puces des nutriments en sont la dernière rangée, et ses puces d'état disent
     // les cœurs repus et les corps déliés que les icônes comptent ; ses lignes disent le trésor et le P : ni jauges ni icônes
     const dansEco = a2 !== null && ec != null, parent = dansEco ? economie : hud;

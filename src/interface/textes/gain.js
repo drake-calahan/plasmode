@@ -18,11 +18,17 @@ export const ETATS_GAIN = Object.freeze({ grandit: 1, garde: 2, epaissit: 3, tie
 const ETATS = ['', 'Ton corps grandit', 'Ton corps garde du sucre', 'Ton corps épaissit', 'Ton corps tient', 'Ton corps maigrit', 'Ton corps puise dans son sucre', 'Ton bras se rétracte'];
 export const etatGain = (etat, cellules = 0) => (etat > 0 ? I(`${ETATS[etat]}${cellules !== 0 ? ` : ${signe(cellules).replace(/\d+/, d => pluriel(Number(d), 'cellule'))}` : ''}`) : '');
 
-/** (194 a) Ce que fait le Trésor : il monte, il baisse, il reste ; ou rien n'y arrive (il reste, et le gain est positif). 0 : ne rien en dire. */
-export const SENS_TRESOR = Object.freeze({ monte: 1, baisse: 2, reste: 3, sec: 4 });
-const SENS = [t => `Trésor ${t}`, t => `Trésor monte à ${t}`, t => `Trésor baisse à ${t}`, t => `Trésor reste à ${t}`, t => `Trésor ${t} : rien n'y arrive`];
-/** La ligne du Trésor : `nombre`, « 7 / 15 S » ; au portrait (`etroit`), sans le mot Trésor, que sa place n'a jamais porté. */
-export const ligneTresor = (nombre, sens = 0, etroit = false) => { const t = SENS[sens](nombre); return I(etroit ? (sens === SENS_TRESOR.sec ? `reste à ${nombre}` : t.slice(7)) : t); };
+/** (194 a) Ce que fait le Trésor : il monte, il baisse, il reste. (228 e) Il reste, et le gain est positif : le gain va au `corps`, qui grandit ou épaissit, ou le corps en garde le `sucre` ; l'écran écrit « + 3 S par
+ * pouls » juste au-dessus. Forme d'avant : « rien n'y arrive », que treize lecteurs neufs disent incompréhensible. 0 : ne rien en dire. */
+export const SENS_TRESOR = Object.freeze({ monte: 1, baisse: 2, reste: 3, corps: 4, sucre: 5 });
+const OU_VA = [null, null, null, null, 'le gain va au corps', 'le corps garde le sucre'].map(t => (t === null ? null : I(t)));
+/** (228 e) Où va le gain, seul : la ligne du téléphone, sous le Trésor ; null quand rien n'est à expliquer. */
+export const ouVaLeGain = sens => OU_VA[sens] ?? null;
+const SENS = [t => `Trésor ${t}`, t => `Trésor monte à ${t}`, t => `Trésor baisse à ${t}`, t => `Trésor reste à ${t}`, t => `Trésor ${t} : ${OU_VA[4]}`, t => `Trésor ${t} : ${OU_VA[5]}`];
+/** (228 e) Ces mots-là prennent la place de la jauge. */
+export const senSansJauge = sens => sens >= SENS_TRESOR.corps;
+/** La ligne du Trésor : `nombre`, « 7 / 15 S » ; au portrait (`etroit`), sans le mot Trésor, que sa place n'a jamais porté, ni où va le gain, qui a sa ligne dessous (ouVaLeGain). */
+export const ligneTresor = (nombre, sens = 0, etroit = false) => { const t = SENS[etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens](nombre); return I(etroit ? t.slice(7) : t); };
 
 /** (194 c) Le signe d'ouverture du panneau, et ce qu'en dit un lecteur d'écran. */
 export const OUVRIR_GAIN = 'Détail ›', OUVRIR_GAIN_DIT = 'Ouvrir le détail de ton gain';

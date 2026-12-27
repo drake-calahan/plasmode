@@ -86,7 +86,8 @@ test('155 (d) : [Tenir] est grisé, avec sa cause, là où l\'ordre serait refus
 });
 
 test('155 (d) : « Trésor plein : dépense-le (Poussée) » ne se montre que si une épingle posée peut la recevoir', () => {
-  const plein = v => { v.budget[F.BP_PLEIN] = 3; };
+  // (T2b-12, 4 : l'alerte lit aussi la ligne du Trésor ; forme d'avant : le compte des pouls seul, « v.budget[F.BP_PLEIN] = 3 », à côté d'un Trésor à 30 sur 60)
+  const plein = v => { v.budget[F.BP_PLEIN] = 3; v.coeurs[F.CO_TRESOR] = v.coeurs[F.CO_PLAFOND]; };
   const dit = (monde, retouche = plein) => banc({ monde, retouche }).hud().bandeau.economie?.plein ?? null;
   assert.match(dit({}) ?? '', /Poussée/, 'un Appel posé, un jeton libre, le trésor : la Poussée est possible');
   assert.equal(dit({ epingles: [MORSURE] }), null, 'une Morsure seule');

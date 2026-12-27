@@ -636,7 +636,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       feuilleBasse = !!m.fantome;
       placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
     }
-    mesurerPanneaux(m.bulle != null || m.emergences?.length > 0 || m.motsCarte === true || m.menace != null || muets !== null);   // (S1-2c2) les mots de la carte les évitent aussi ; (T2b-4) ses signes de même
+    mesurerPanneaux(m.bulle != null || m.emergences?.length > 0 || m.motsCarte === true || m.menace != null || muets !== null || m.feuille != null);   // (S1-2c2) les mots de la carte les évitent aussi ; (T2b-4) ses signes de même ; (226 b) une feuille aussi, dont la carte montre le trait
     if (m.fantome) {
       // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif de hud.js)
       attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');

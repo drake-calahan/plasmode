@@ -11,7 +11,10 @@
 // - 2 relie (Le détour) : fenêtres [t_p + 1, t_p + duree] pour chaque t_p de `prelevements` ; à chaque évaluation d'une
 //   fenêtre, le gisement `gisement` doit être tenu (définition du J1), sinon défaite cause 4 (objectifManque) ; victoire à
 //   la dernière évaluation de la dernière fenêtre (5 510 au Détour). Avancement 0,25·[tenu] avant que la première
-//   fenêtre soit passée, 0,5 + 0,25·[tenu] ensuite, 1 à la victoire.
+//   fenêtre soit passée, 0,5 + 0,25·[tenu] ensuite, 1 à la victoire. Avec `une` (décision 87 b), une évaluation tenue suffit
+//   à chaque fenêtre, dont la victoire et la défaite se disent à la dernière évaluation (6 290 au Détour). Avec `suite`
+//   (décision 226 a : 200 tics au Détour), la victoire se dit dès que le gisement a été tenu autant de tics de suite dans la
+//   dernière fenêtre ; l'avancement estimé à H pouls ne la voit pas venir (0,75 jusqu'à elle).
 // - 3 rivale (Premier contact ; décisions 19 et 20) : max(1 − c_A/c_A0 ; 0,1·E + 0,1·C + 0,6·min(1 ; m/6) ; h), borné à 1,
 //   c_A les cellules d'Azur (le premier organisme de la souche `souche`), c_A0 leur pic dans le lieu (relevé à chaque tic
 //   par l'étape des objectifs, état déclaré etatObjectif.pic), m le plus grand compte de merci d'un cœur d'Azur envers le
@@ -123,7 +126,7 @@ export function declarerObjectif(o) {
   if (estActeII(o.type)) return declarerActeII(o);
   const r = { type: o.type, exclus: (o.exclus ?? []).slice() };
   if (o.n !== undefined) r.n = o.n;
-  if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; if (o.une === true) r.une = true; }
+  if (o.type === 'relie') { r.gisement = o.gisement; r.prelevements = o.prelevements.slice(); r.duree = o.duree; if (o.une === true) r.une = true; if (o.suite !== undefined) r.suite = o.suite; }
   else if (o.type === 'rivale') { r.souche = o.souche ?? 2; r.breche = o.breche ? { x0: o.breche.x0, y0: o.breche.y0, x1: o.breche.x1, y1: o.breche.y1 } : null; if (o.siege !== undefined) r.siege = o.siege; }
   else if (o.type === 'tenir') { r.gisement = o.gisement; if (o.apres !== undefined) r.apres = o.apres; if (o.toucher !== undefined) r.toucher = o.toucher; }
   return r;
@@ -178,6 +181,8 @@ export function evaluerObjectif(monde, L, org) {
       // décision 87 (b) : une évaluation tenue suffit à la fenêtre ; à sa dernière évaluation, défaite si aucune
       if (f >= 0 && tenu !== 0) E.vu = f;
       if (f >= 0 && tic === derniereEvaluation(o, f)) issue = E.vu !== f ? 2 : tic === derniere ? 1 : 0;
+      // décision 226 (a) : tenu `suite` tics de suite dans la dernière fenêtre, gagné tout de suite (depuisSuite lit E avant qu'il change)
+      if (issue === 0 && tenu !== 0) { const t0 = depuisSuite(o, E, tic, millièmesRelie(o, tic, tenu)); if (t0 >= 0 && tic - t0 >= o.suite) issue = 1; }
     } else if (f >= 0 && tenu === 0) issue = 2;
     else if (tic === derniereEvaluation(o, f) && f === o.prelevements.length - 1 && tic === derniere) issue = 1;
     progres = issue === 1 ? 1000 : millièmesRelie(o, tic, tenu);
@@ -236,6 +241,20 @@ function fenetre(o, t) {
 }
 // fenêtres passées au tic t (leur dernière évaluation faite)
 function passees(o, t) { let n = 0; for (let k = 0; k < o.prelevements.length; k++) if (derniereEvaluation(o, k) <= t) n++; return n; }
+/**
+ * (Décision 226 a) Le tic depuis lequel le gisement est tenu de suite dans la dernière fenêtre, au tic `t` d'une évaluation tenue de progrès `p` ; −1 hors de cette fenêtre, ou sans `suite`. L'état ne porte
+ * rien de plus : le progrès vaut 750 tenu et 500 perdu, `depuis` est le tic où il a pris sa valeur, et ce qui était tenu avant la coupe ne compte pas.
+ */
+function depuisSuite(o, E, t, p) {
+  const k = o.prelevements.length - 1; if (o.suite === undefined || fenetre(o, t) !== k) return -1;
+  const debut = premiereEvaluation(o, k); return E.progres !== p || E.depuis < 0 ? t : E.depuis > debut ? E.depuis : debut;
+}
+/** (Décision 226 a) La fin que l'écran compte au tic `t` : celle du lieu, ou, tenu dans la dernière fenêtre, le tic où sa suite gagnerait, si c'est plus tôt ; gagné, celui de la victoire. */
+export function finObjectif(L, t) {
+  const o = L.objectif, E = L.etatObjectif; if (o === null || o.type !== 'relie' || o.suite === undefined || E.progres < 750) return L.fin;
+  if (E.progres === 1000) return E.depuis;
+  const t0 = depuisSuite(o, E, t - (t % 10), 750), fin = t0 + o.suite; return t0 >= 0 && fin < L.fin ? fin : L.fin;
+}
 function millièmesRelie(o, t, tenu) { return passees(o, t) >= 1 ? 500 + 250 * tenu : 250 * tenu; }
 
 // ---------------------------------------------------------------------------------------------------- rivale
