@@ -2,12 +2,13 @@
 // pouls (champ 49), la ligne du Trésor la trame. Deux lignes du même panneau ne se contredisent jamais : l'alerte lit ce que la ligne écrit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modeleHud, disposition } from '../src/interface/hud.js';
+import { creerHud, modeleHud, disposition, STYLE } from '../src/interface/hud.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { BP_PLEIN } from '../src/logique/trame-format.js';
 import { descriptionEveil } from './aides/eveil-trame.mjs';
 import { vueDe } from './aides/viser-163.mjs';
 import { CORPS } from './aides/ordres-s2c1.mjs';
+import { creerDocument, role } from './aides/dom.mjs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { corpsSur, GISEMENTS, jouer, net, pouls, vueDe as vueDuPouls } from './aides/gain-194.mjs';
@@ -86,6 +87,19 @@ test('228 (e) : les mots : « Trésor 12 / 15 S : le gain va au corps », « le 
   assert.equal(t(S.corps), 'Trésor 12 / 15 S : le gain va au corps'); assert.equal(t(S.sucre), 'Trésor 12 / 15 S : le corps garde le sucre'); for (const k of [S.corps, S.sucre]) { assert.equal(t(k, true), 'reste à 12 / 15 S'); const m = relever(t(k)); assert.deepEqual(m, [], decrireManques(t(k), m)); }
   for (const k of Object.values(S)) assert.doesNotMatch(t(k), /rien n'y arrive/);
   for (const sens of [S.corps, S.sucre]) assert.equal(economie(9, 0, sens).sens, sens);
+});
+
+// (la vraie page, 390 × 844, le Détour) à côté des trois pastilles, la place du Trésor tient 105 px de mots ; dessous, une ligne libre de 196 px, où s'écrit quand un Appel se libère
+test('228 (e) : au téléphone, où va le gain s\'écrit sur sa ligne, sous « reste à 12 / 15 S » et ses pastilles ; le temps avant un Appel libre passe devant ; en paysage, le panneau le dit déjà', () => {
+  const S = SENS_TRESOR, gain = sens => ({ texte: '', ton: 'etat', cause: null, tresor: sens, feuille: null, version: 1 });
+  const ecran = ([l, h], jetons = { libres: 1 }) => {
+    const doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true, etat: () => ({}) } }), d = disposition(l, h, { j2: true, u1: true }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); hud.disposer(l, h, { u1: true, j2: true });
+    const vue = vueDe(descriptionEveil({ corps: CORPS, epingles: [], jetons, coeurs: [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }], gisements: [], taches: [], tic: 300 }));
+    return sens => { hud.image(modeleHud({ vue, etat: { jalons: [] }, camera, disposition: d, notions: ['appel'], gain: gain(sens) })); const e = role(hud.racine, 'tresor-gain'); return [net(role(hud.racine, 'tresor-texte').textContent), e === null || e.hidden || role(hud.racine, 'tresor').hidden ? null : net(e.textContent)]; };
+  };
+  const tel = ecran([390, 844]); assert.deepEqual(tel(S.corps), ['reste à 12 / 15 S', 'le gain va au corps']); assert.deepEqual(tel(S.sucre), ['reste à 12 / 15 S', 'le corps garde le sucre']); for (const s of [0, S.monte, S.baisse, S.reste]) assert.equal(tel(s)[1], null, `sens ${s}`);
+  assert.match(STYLE, /\.hud \.tresor\[data-sens="1"\] \{[^}]*white-space: nowrap/, 'jamais à la ligne');
+  assert.equal(ecran([390, 844], { libres: 0, verrous: [{ fin: 340 }] })(S.corps)[1], null, 'sa ligne dit quand un Appel se libère'); assert.equal(ecran([823, 707])(S.corps)[1], null);
 });
 
 test('228 (e) : une seule lecture du Trésor : ce que la ligne écrit, sa jauge, « Trésor plein : dépense-le » et le sens que dit le gain disent « plein » à la même trame', () => {
