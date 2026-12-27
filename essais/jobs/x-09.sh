@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh f-livre-30.50.80-sansTenir 3801 3840 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs ecran --regles course --jeux sud-paie-phrase-relais-pare-coud-fuit-juste-q30.50.80
