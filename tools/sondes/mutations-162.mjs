@@ -15,6 +15,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const RI = 'src/logique/rivales/rivale.js', TR = 'src/logique/traiter.js', TA = 'src/logique/trame.js';
 const HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', RS = 'src/interface/ressenti.js', VE = 'src/interface/vue-ecran.js', NO = 'src/interface/nourrice.js', FI = 'src/interface/textes/fins.js', A1 = 'src/interface/textes/acte1.js', CA = 'src/interface/carnet.js';
 const CO = 'src/interface/automates/coupe-affame.js', PO = 'src/interface/automates/politique-contact.js', VO = 'src/interface/automates/vue-observee.js';
+const FA = 'src/jeu/fantome.js', repas = ['tests/repas-218.test.mjs'];
 const conduite = ['tests/conduite-s1.test.mjs'], trame = ['tests/vivres-s1.test.mjs'], ecran = ['tests/coeur-azur-s1.test.mjs'], joueurs = ['tests/plans-contact-s1.test.mjs'], scripte = ['tests/scriptes.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -30,15 +31,16 @@ const MUTATIONS = [
   ['S2', 'le siège au cœur dans tous les lieux', TR, 'auCoeur = monde.etatJ2.lieu.conduite === 1', 'auCoeur = true', conduite],
   ['T1', 'le reste compte le lambeau', TA, 'vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR);', 'vivresDuCoeur(monde, az, cs[h].cellule, VIVRES_COEUR); VIVRES_COEUR[0] = Math.ceil(vivres(monde, az));', trame],
   ['T2', 'sa place est écrite avant d\'être vue', TA, 'if (org !== null && org.revele[c] === 1)', 'if (org !== null)', trame],
-  ['T3', 'le cœur pressé n\'est pas celui montré', TA, 'if (choisi >= 0 && (p < pression ||', 'if (choisi >= 0 && (false ||', trame],
+  ['T3', 'le cœur pressé n\'est pas celui montré', TA, 'if (s[0] >= 0 && (p < s[1] ||', 'if (s[0] >= 0 && (false ||', trame],   // (motif refondu, décision 218 : coeurVise)
   ['T4', 'le champ 51 écrit hors de sa donnée', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) {', 'if (az === null) {', trame],
   ['E1', 'l\'anneau reste au milieu de son corps', VE, 'return i >= 0 ? i : celluleSouche(vue, SOUCHE_AZUR);', 'return celluleSouche(vue, SOUCHE_AZUR);', ecran],
   ['E2', 'l\'anneau est sur son cœur et ne le dit pas', LE, 'coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue))', 'TEXTE_AZUR_HUMEUR(humeurAzur(vue))', ecran],
   ['E3', 'l\'Objectif tait ce qui lui reste à manger', HU, 'M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1', 'M[VI_COEUR] >= 0 ? -1 : -1', ecran],
   ['E4', 'l\'Objectif perd le moyen', A1, ': `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim', ': `${faim', ecran],
   ['E5', '« vient manger ici » sans faim', 'src/interface/annonces.js', 'vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && souche', 'souche', ecran],   // (annonces.js, décision 164 d ; avant, lentilles.js)
-  ['E6', '« affame » malgré une voisine cachée', NO, '!coeurMange(vue, coeur, meurt, true)', '!coeurMange(vue, coeur, meurt, false)', ecran],
-  ['E7', '« affame » d\'un cœur qui ne mangeait déjà plus', NO, 'return !meurt(coeur) && coeurMange(vue, coeur, RIEN, false) &&', 'return !meurt(coeur) &&', ecran],
+  // (E6 et E7 refondues, décision 218 c : l'annonce de la Lame est écrite par la logique, fantome.js, et ne doute plus d'une voisine cachée)
+  ['E6', '« ne mangera plus » d\'un cœur que tu ne vois pas', FA, 'if (revele[coeur] !== 1) { t.phrase = PHRASES_LAME.pasVu; return; }', '', repas],
+  ['E7', '« ne mangera plus » d\'un cœur qui ne mangeait déjà plus', FA, '{ t.phrase = PHRASES_LAME.dejaPlus; return; }', '{ t.phrase = PHRASES_LAME.plus; return; }', repas],
   ['E8', 'une diagonale fermée laisse passer', NO, 'if (u !== 0 && v !== 0 && (ferme(y * W + a) || ferme(b * W + x))) continue;', '', ecran],
   ['E9', 'une annonce parée dans l\'ombre', RS, 'type === EVENEMENTS.annonceTombee && a2 >= 0 && vue.revele[a2] === 1', 'type === EVENEMENTS.annonceTombee && a2 >= 0', ecran],
   ['E10', '« mordues » sans Morsure', RS, 'parElle = parElle || face.mord;', 'parElle = true;', ecran],   // (motif revu, S1-2e : « mordues » ne se dit que du côté que la Morsure mord ; ici le tien, l'autre est U10 de mutations-s2e)
