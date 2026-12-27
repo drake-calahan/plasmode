@@ -181,7 +181,7 @@ Une seule donnée manque à la trame, pour les deux phrases : ce que le corps de
 ## 9. Ce que ces nombres ne disent pas
 
 - **Personne n'a joué.** Le joueur simulé à l'écran décide une fois par pouls et connaît la bonne ouverture. Il lit la demande des colonies dans le monde, pas à l'écran. Un joueur neuf fera moins bien ; seul le jugement du lot suivant le dira.
-- [Relier] et la Lame de la parade partent comme un ordre, tels que l'écran les donne : le banc d'écran n'a pas de geste pour l'un, et déviait l'autre vers un pont voisin. Mes essais d'avant ce constat (places `sud-…`, `d…`, `e…` du relevé) ont la Lame déviée.
+- [Relier] et la Lame de la parade partent comme un ordre, tels que l'écran les donne : le banc d'écran n'a pas de geste pour l'un, et déviait l'autre vers un pont voisin. Mes essais d'avant ce constat (places `lame-…` et `sud-…` du relevé) ont la Lame déviée.
 - La phrase « Piller maintenant » se trompe ici de 1 P en médiane, et de 11 P au plus neuf fois sur dix : les grands écarts sont les parties coupées dans les dernières secondes.
 - Le jugement se joue sur les graines 4401 à 4440 : je ne les ai pas ouvertes, ni 3841 à 3880.
 - La place a été choisie sur les graines 3801 à 3840 : 30 ou 31 sur 40 est donc un peu flatteur.
