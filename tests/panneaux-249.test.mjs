@@ -152,6 +152,16 @@ test('249 c, 8 : un flocon vide dit où il est, vu de ton cœur, et quoi faire ;
   dits(jouer([pouls({ flocons: { 0: 7, 3: 7 }, corps: corpsSur([3]) }), pouls({ flocons: { 0: 7, 3: 7 }, corps: corpsSur([3]) }), pouls({ flocons: { 0: 7 } })]).at(-1).texte, 'Flocon du bas perdu : − 7 S');
 });
 
+test('249 c, 8 : au téléphone, la cause garde ses deux lignes : un nom trop long avec son conseil va au détail, que la rangée ouvre', () => {
+  const VIDE = { famille: GAINS.FAMILLES.flocon, etat: GAINS.ETATS_FLOCON.vide, hausse: false, nom: 0, part: 7 }, dite = (texte, cause, taille) => { const q = page(taille, {}, { gain: GAIN({ texte, ton: 'perte', cause }) }); return taille === TAILLES[2] ? net(q.m.gain.texte) : q.texte('economie-cause'); };
+  // mesuré dans la vraie page à 390 : trois lignes pour les trois premières, deux pour les trois autres
+  for (const [t, bref] of [['Flocon sous ton cœur vide : vises-en un autre', true], ['Flocon de gauche vide : vises-en un autre', true], ['Flocon du haut à gauche vide : vises-en un autre', true], ['Flocon du haut vide : vises-en un autre', false], ['Flocon du bas vide : vises-en un autre', false], ['Flocon riche vide : vises-en un autre', false]]) {
+    assert.equal(dite(t, VIDE, TAILLES[2]), bref ? 'Flocon vide : vises-en un autre' : t); for (const taille of TAILLES.slice(0, 2)) assert.equal(dite(t, VIDE, taille), t, 'le panneau a la place'); }
+  conforme('Flocon vide : vises-en un autre');
+  // seulement un flocon vide : les autres causes gardent leur phrase
+  const autre = 'Usé contre un bras coupé d\'Azur : − 12 S'; assert.equal(dite(autre, { ...VIDE, famille: GAINS.FAMILLES.combat }, TAILLES[2]), autre); const moins = 'Flocon du haut à gauche moins tenu : − 4 S'; assert.equal(dite(moins, { ...VIDE, etat: GAINS.ETATS_FLOCON.moins }, TAILLES[2]), moins); assert.equal(dite('Ton corps garde du sucre, et grandit encore', null, TAILLES[2]), 'Ton corps garde du sucre, et grandit encore');
+});
+
 // ---------------------------------------------------------------- 9. les deux traits bleus, la vitesse nulle
 test('249 c, 9 : les deux traits bleus d\'une coupe annoncée répondent, et la phrase des ciseaux les nomme ; sans eux, elle n\'en dit rien', () => {
   const j2 = { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] }, S1 = { traitsAnnonces: [[2, 360, 60, 48, 60, 56]] };
