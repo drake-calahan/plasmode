@@ -42,3 +42,7 @@ test('fumée : la Moisson pille ses colonies aux derniers pouls, et la garde les
   const l = ['complet', 'p5', 'g5'].map(jeu => T34.jouer('scripte', 'base', 3832, { jeu }));
   assert.ok(l[1].stock > l[0].stock + 5, JSON.stringify(l.map(x => [x.stock, x.n]))); assert.ok(Math.min(...l[2].n) >= 60, JSON.stringify(l[2].n));
 });
+test('fumée : une variante se lit dans son nom, et un nom inconnu se refuse', () => {
+  assert.deepEqual(T34.jeuDe('x13728b1-g4-c2-po'), { plan: { ordre: [1, 3, 7, 2, 8], bras: 1 }, moisson: 4, garde: 68, secondeCiterne: true, pousse: true });
+  assert.equal(T34.jeuDe('g5'), T34.JEUX.g5); for (const n of ['rien', 'x9b1', 'x12b1-zz']) assert.equal(T34.jeuDe(n), null, n);
+});

@@ -25,10 +25,10 @@ import { FACTEUR_C_CITERNE } from '../../src/logique/organes/organes.js';
 import { prendrePiochePassable } from '../automates/pioche-passable.mjs';
 import { lieuCarmin } from '../verif-carmin.mjs';
 import { partieEcranActe2 } from '../verifier-ecran.mjs';
-import { creerMemoireCarmin, politiqueCarmin } from '../../src/interface/automates/politique-carmin.js';
-import { decide, ligneGisement, tenu } from '../../src/interface/automates/scripte.js';
+import { cibleGisement, creerMemoireCarmin, politiqueCarmin } from '../../src/interface/automates/politique-carmin.js';
+import { decide, jetonsLibres, ligneGisement, tenu } from '../../src/interface/automates/scripte.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
-import { creerLecteur, CO_CIBLE_X, CO_FAIM, CO_X, CO_Y, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
+import { creerLecteur, CO_CIBLE_X, CO_FAIM, CO_TRESOR, CO_X, CO_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
 import { distancesCorps } from '../../src/interface/vue-ecran.js';
 import { compter } from './regles-t30.mjs';
 
@@ -114,6 +114,16 @@ export const JEUX = Object.freeze({
   ...Object.fromEntries([1, 3, 4, 5, 6, 8, 10, 15].map(k => [`p${k}`, M(k)])),
   ...Object.fromEntries([2, 3, 4, 5, 6, 8, 10, 15, 20, 30].map(k => [`g${k}`, M(k, { garde: 68 })])),
 });
+/**
+ * Une variante par son nom : celles de JEUX, ou un plan, `x<ordre>b<bras>` et ses suites : `x12783b1-g5-c2-po` prend les gisements 1, 2, 7, 8 puis 3, un Appel à la fois, pille les cinq derniers pouls
+ * sans passer sous la garde (`p5` : sans garde), voue une seconde Citerne (`sc` : aucune), et dépense son Trésor en Poussées.
+ */
+export function jeuDe(nom) {
+  if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...suites] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete); if (t === null) return null;
+  const J = { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid') J[f] = true; else return null; }
+  return J;
+}
 const FIN = 7200, FAIM = 3, CARMIN_COLONIES = [C1, C2];
 // (là où le lieu ouvre [Cœur], le joueur s'en sert : affamé, il l'envoie le long de son corps au flocon de sucre tenu le plus proche, comme le Scripté de Premier contact ; politique-contact.js, 0 bis)
 function envoyerCoeur(vue, sortie, m) {
@@ -132,10 +142,31 @@ function envoyerCoeur(vue, sortie, m) {
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const j = i + v * W + u; if (P[j] === 1 && !de.has(j)) { de.set(j, de.get(i) + 1); file.push(j); } }
   }
 }
+// (un plan : au plus `bras` gisements à la fois, dans l'ordre ; ce qu'il touche déjà pousse seul et ne compte pas ; une épingle qui ne sert plus se lève)
+function suivrePlan(vue, sortie, m) {
+  const { ordre, bras } = m.jeu.plan, E = vue.epingles, W = vue.W, garde = new Set(), veut = []; let libres = jetonsLibres(vue);
+  for (const n of ordre) {
+    if (veut.length >= bras) break; const c = cibleGisement(vue, n); if (c === null) continue;
+    if (c.ligne >= 0) {
+      const b = c.ligne * GI_LARGEUR, R = rayonDe(vue.gisements[b + GI_TENU_RAYON]); if (tenu(vue, c.ligne) || !(vue.gisements[b + GI_RESTE] > 0)) continue;
+      let touche = false; for (let y = c.y - R; y <= c.y + R && !touche; y++) for (let x = c.x - R; x <= c.x + R; x++) if ((x - c.x) ** 2 + (y - c.y) ** 2 <= R * R && vue.proprio[y * W + x] === 1) { touche = true; break; }
+      if (touche) continue;
+    }
+    veut.push(c);
+  }
+  for (const c of veut) {
+    let p = -1; for (let q = 0; q < EP_LIGNES && p < 0; q++) { const b = q * EP_LARGEUR; if (E[b + EP_NUMERO] !== VIDE && !garde.has(q) && (E[b + EP_X] - c.x) ** 2 + (E[b + EP_Y] - c.y) ** 2 <= (c.type === 'gisement' ? 64 : 9)) p = q; }
+    if (p >= 0) { garde.add(p); const b = p * EP_LARGEUR; if (c.type === 'gisement' && E[b + EP_TYPE] !== TYPES_EPINGLE.gisement) sortie.push({ type: 'remplacer', epingle: E[b + EP_NUMERO], x: c.x, y: c.y }); } else if (libres > 0) { sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: c.type }); libres--; }
+  }
+  // (une Poussée à la fois, sur sa première épingle, dès que le Trésor a de quoi)
+  if (m.jeu.pousse && libres > 0 && garde.size > 0 && vue.coeurs[CO_TRESOR] >= 15) sortie.push({ type: 'pousser', epingle: E[[...garde][0] * EP_LARGEUR + EP_NUMERO] });
+  for (let q = 0; q < EP_LIGNES; q++) if (E[q * EP_LARGEUR + EP_NUMERO] !== VIDE && !garde.has(q)) sortie.push({ type: 'rappeler', epingle: E[q * EP_LARGEUR + EP_NUMERO] });
+}
 /** La politique du Scripté de Carmin, et ce que la variante `jeu` y change. */
 function politique(vue, distances, sortie, m) {
   const n = politiqueCarmin(vue, distances, sortie, m), J = m.jeu;
   if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
+  if (J.plan !== undefined) { for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') sortie.splice(k, 1); suivrePlan(vue, sortie, m); }
   if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
     for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
     for (const c of CARMIN_COLONIES) {
@@ -147,7 +178,7 @@ function politique(vue, distances, sortie, m) {
   if (m.coeur) envoyerCoeur(vue, sortie, m);
   return sortie.length;
 }
-const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), vers: -1 });
+const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), vers: -1 });
 // (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
 function scripteDe(jeu, lieu) {
   const lecteur = creerLecteur(), sortie = [], m = memoireDe(jeu, lieu); let distances = new Int32Array(0);
@@ -169,12 +200,12 @@ function ecranDe(jeu, lieu) {
 }
 
 /** Une partie de Carmin : sa ligne. */
-export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet' } = {}) {
-  const lieu = lieuDe(regle), J = JEUX[jeu], t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [];
+export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
+  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [];
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
   if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; }
   const suivre = (P, ev) => {
-    partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); livre.voir(); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]);
+    partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P)); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]);
     const m = mondeDe(P); if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
   };
   if (joueur === 'ecran') {
@@ -200,6 +231,6 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const A = process.argv.slice(2), opt = n => { const k = A.indexOf(n); return k < 0 ? null : A[k + 1]; }, g = /^(\d+)-(\d+)$/.exec(A[0] ?? ''), duree = opt('--duree');
   const regles = opt('--regles')?.split(',') ?? Object.keys(REGLES), joueurs = opt('--joueurs')?.split(',') ?? JOUEURS, jeux = opt('--jeux')?.split(',') ?? ['complet'];
-  if (g === null || regles.some(r => !Object.hasOwn(REGLES, r)) || joueurs.some(j => !JOUEURS.includes(j)) || jeux.some(j => !Object.hasOwn(JEUX, j))) { console.error(`usage : node tools/sondes/carmin-t34.mjs <a-b> [--regles ${Object.keys(REGLES).join(',')}] [--joueurs ${JOUEURS.join(',')}] [--jeux ${Object.keys(JEUX).join(',')}] [--duree n] [--pouls]`); process.exit(2); }
+  if (g === null || regles.some(r => !Object.hasOwn(REGLES, r)) || joueurs.some(j => !JOUEURS.includes(j)) || jeux.some(j => jeuDe(j) === null)) { console.error(`usage : node tools/sondes/carmin-t34.mjs <a-b> [--regles ${Object.keys(REGLES).join(',')}] [--joueurs ${JOUEURS.join(',')}] [--jeux ${Object.keys(JEUX).join(',')}] [--duree n] [--pouls]`); process.exit(2); }
   for (let k = Number(g[1]); k <= Number(g[2]); k++) for (const j of joueurs) for (const r of regles) for (const v of jeux) console.log(JSON.stringify(jouer(j, r, k, { duree: duree === null ? null : Number(duree), pouls: A.includes('--pouls'), jeu: v })));
 }
