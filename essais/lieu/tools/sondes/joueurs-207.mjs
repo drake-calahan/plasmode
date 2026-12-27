@@ -376,6 +376,9 @@ export const PLANS = Object.freeze({
   trancherSuit: { ouverture: [RICHE, PROCHE], suite: trancher, tout: true, pare: true }, assautSuit: { ouverture: [RICHE, PROCHE], suite: assaut, tout: true, pare: true }, attendreSuit: { ouverture: [RICHE, PROCHE], suite: null, tout: true, pare: true }, attendre3Suit: { ouverture: [RICHE, 5, 4], suite: null, tout: true, pare: true },
   trancherSuitGeste: { ouverture: [RICHE, PROCHE], suite: phrase(trancher), tout: true, pare: true }, assautSuitGeste: { ouverture: [RICHE, PROCHE], suite: phrase(assaut), tout: true, pare: true }, attendreSuitGeste: { ouverture: [RICHE, PROCHE], suite: phrase(null), tout: true, pare: true }, attendre3SuitGeste: { ouverture: [RICHE, 5, 4], suite: phrase(null), tout: true, pare: true },
   ordresEtat: { ouverture: [RICHE, 5, 4], suite: etat(vivres), tout: true, pare: true },
+  // (la phrase « Elle a de quoi manger jusqu'à 0:00 ») les mêmes, qui s'arrêtent net dès qu'elle paraît : ce qu'elle vaut si le joueur ne change plus rien
+  ordresFige: { ouverture: [RICHE, 5, 4], suite: etat(vivres), tout: true, pare: true, fige: true }, assautFige: { ouverture: [RICHE, PROCHE], suite: assaut, tout: true, pare: true, fige: true }, trancherFige: { ouverture: [RICHE, PROCHE], suite: trancher, tout: true, pare: true, fige: true },
+  complet5Fige: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: true, fige: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
@@ -415,13 +418,31 @@ function parer(oui) {
   } };
 }
 
+/**
+ * (après 252) « Elle a de quoi manger jusqu'à 0:00 » : tous les 100 tics, ce qui reste à manger à son cœur (champ 51, le nombre du panneau) au débit de la dernière minute (la médiane des baisses :
+ * une perte ou un gain d'un coup n'y compte pas) la nourrit encore à 0:00, deux lectures de suite. `dits` : les tics où la phrase paraît (positif) et se tait (négatif).
+ */
+export function creerManger() {
+  const s = [], dits = []; let vrais = 0, dite = false;
+  const oui = () => {
+    const i = s.length - 1, d = []; for (let k = Math.max(1, i - 5); k <= i; k++) if (s[k - 1] > s[k]) d.push(s[k - 1] - s[k]);
+    if (d.length === 0) return false; d.sort((a, b) => a - b); const h = d.length >> 1, D = d.length % 2 === 1 ? d[h] : (d[h - 1] + d[h]) / 2;
+    return s[i] * 100 >= D * (6000 - i * 100);
+  };
+  return { dits, get dite() { return dite; }, voir(v) {
+    if (v.vivres === undefined || v.tic < s.length * 100) return;
+    s.push(v.vivres[VI_RESTE]); vrais = oui() ? vrais + 1 : 0;
+    const n = v.tic >= 1200 && vrais >= 2; if (n !== dite) { dite = n; dits.push(n ? v.tic : -v.tic); }
+  } };
+}
+
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null, recoud = false } = {}) {
-  const R249 = recoud ? creerRecoudre() : null;
+  const R249 = recoud ? creerRecoudre() : null, MG = creerManger(); let fige = null;   // `fige` : le tic où un plan qui s'arrête (Fige) a lu la phrase ; il ne fait plus rien ensuite
   const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, Z = PLANS[plan], neuf = Z.trait === true || Z.tout === true, S = neuf ? suivre224('contact', { suit: true, sauf: Z.tout === true ? [] : PROPOSITIONS.map(p => p.id).filter(id => id !== 'lame') }) : suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null, leve: PLANS[plan].leve ?? 'vieille' }), D4 = parer(Z.pare === true), C = proposerCoupe(PLANS[plan].coupe === true);
   const p = partieEcranJ2('contact', graine, {
-    duree: fin, source, decider: (o, sortie) => { if (C.dites.length > 0 && C.dites[0].suivi !== null) joueur.memoire.coupee = true; let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
-    voir: v => { S.voir(v); D4.voir(v); R249?.voir(v); if (Z.suit === true) C.voir(v); },
+    duree: fin, source, decider: (o, sortie) => { if (fige !== null) { sortie.length = 0; return 0; } if (C.dites.length > 0 && C.dites[0].suivi !== null) joueur.memoire.coupee = true; let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
+    voir: v => { MG.voir(v); if (Z.fige === true && fige === null && MG.dite) fige = v.tic; if (fige !== null) return; S.voir(v); D4.voir(v); R249?.voir(v); if (Z.suit === true) C.voir(v); },
     suivre: P => {
       const ev = evenements(P);
       S.suivre(P, ev); C.partie(P); D4.partie(P); R249?.partie(P); R249?.entendre(ev); joueur.entendre(ev);
@@ -433,7 +454,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
     },
   });
   if (joueur.memoire.versCoeur !== undefined) { r.versCoeur = joueur.memoire.versCoeur; r.chezElle = joueur.memoire.chezElle; r.montre = joueur.memoire.montre; r.sansJeton = joueur.memoire.sansJeton ?? 0; }
-  return { ...r, ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare === true ? { parees: D4.parees.map(q => [q.tic, q.suivi]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
+  return { ...r, manger: MG.dits, ...(fige === null ? {} : { fige }), ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare === true ? { parees: D4.parees.map(q => [q.tic, q.suivi]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
