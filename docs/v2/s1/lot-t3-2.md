@@ -84,7 +84,8 @@ Les rivales, l'expert et les automates ne disent pas quelle cellule ils touchent
 ## 6. Les essais, les sondes et les relevés
 
 - Essais neufs, vus échouer avant leur code : `rendre-bout-t32` (9), `rendre-ecran-t32` (5). `sondes-t32` relit les relevés.
-- Essais d'avant changés, leur forme d'avant citée dans le fichier : `rendre` (J2-06 : des rangs au lieu de 1 partout), `branche-t2b1b`, `controle-j2` et `offres-155` (la cellule touchée part avec la forme) ; `branche-t2b1b` et `mots-208` (la phrase de l'aperçu). Aucun sauté.
+- Essais d'avant changés, leur forme d'avant citée dans le fichier : `rendre` (J2-06 : des rangs au lieu de 1 partout), `branche-t2b1b`, `controle-j2` et `offres-155` (la cellule touchée part avec la forme) ; `branche-t2b1b` et `mots-208` (la phrase de l'aperçu). Aucun sauté. Puis `hud-j2` (décision 92 d) : il porte en dur les chiffres d'une carte de la pioche, Maillée ; sa table refaite les change, la CI l'a vu, pas moi. Recalculés depuis le relevé des 240 parties ; aucune autre valeur d'arène n'est écrite en dur dans `tests/`.
+- « Coupe ici » était barré par les quatre coins de ce que la phrase du bas désigne : le commit 9db3afab de T2b-17 est pris ici, avec son essai.
 - `tools/sondes/mutations-t32.mjs` : **40 sur 40 prises**. Deux avaient d'abord survécu (P9 et F2) ; leurs essais sont resserrés.
 - Mutations d'avant dont le motif a changé, refaites et prises : E18 et E20 de `mutations-t2b1b`, M12 de `mutations-t2b4`, et F5 de `mutations-t2b1b` pour la phrase neuve ; K3 de `mutations-157`, et B4, B18, B19 de `mutations-t2b9`, dont T2b-10 a déplacé le code (relevé [t32-mutations-refaites](releves/t32-mutations-refaites.jsonl)).
 - Sonde : `tools/sondes/rendre-t32.mjs`, relevé [t32-rendre](releves/t32-rendre.jsonl).
