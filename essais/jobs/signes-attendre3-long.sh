@@ -1,0 +1,3 @@
+mkdir -p out; sed -i 's/vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic);/for (let k = modele.ruptures.length - 1; k >= 0; k--) { const o = modele.ruptures[k]; o.age = vue.tic - o.t0; if (o.age > DUREE_RUPTURE \&\& o.coupe !== true) modele.ruptures.splice(k, 1); }/' src/interface/ressenti.js; git diff --quiet src && exit 3
+seq 1 10 | xargs -P 4 -I{} bash -c "node tools/sondes/signes-204.mjs --plans attendre3 --graines {}-{} --json > out/i-long-{}.txt"; cat out/i-long-*.txt | grep '^{"plan"' > out/c-signes-long-attendre3.jsonl
+seq 1 10 | xargs -P 4 -I{} bash -c "node tools/sondes/croix-237.mjs --plans attendre3 --graines {}-{} --json > out/x-long-{}.txt"; cat out/x-long-*.txt | grep '^{"plan"' > out/c-croix-long-attendre3.jsonl
