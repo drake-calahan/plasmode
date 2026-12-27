@@ -31,7 +31,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { creerRencontres } from '../src/interface/rencontres.js';
-import { creerLecteur, EVENEMENTS, GENRES_INTENTION, GENRES_ANNONCE } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, ETATS_SITE, EVENEMENTS, GENRES_INTENTION, GENRES_ANNONCE } from '../src/interface/lecteur-trame.js';
 import { disposition, modeleHud, marqueurMenace, feuilleDe, creerHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
@@ -59,7 +59,8 @@ const CARTE = ['############', '#1111......#', '#1111......#', '#11........#', '
 const coupe = (a, b) => Math.max(0, Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 test('I5-carmin-b (1), m1 : la bulle de la Citerne ne s\'ouvre pas sur un site mûr d\'une rivale (a3 = 2), elle s\'ouvre sur celui du joueur', () => {
-  const vue = org => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 2400, evenements: [{ type: EVENEMENTS.siteMur, a1: 0, a2: 1, a3: org }] }));
+  // (refondu, lot T2b-14 : la bulle se tait quand le site n'attend plus sa carte ; il est donc dans la trame, mûr. Forme d'avant : la trame sans `j3`, l'événement seul)
+  const vue = org => creerLecteur().lire(fabriquerTrame({ carte: CARTE, tic: 2400, evenements: [{ type: EVENEMENTS.siteMur, a1: 0, a2: 1, a3: org }], j3: { sitesOrgane: [[0, 0, 2, 3, 10, 0, ETATS_SITE.mur]] } }));
   const rivale = creerRencontres({ vues: 0, lieu: 'carmin', notions: NOTIONS });
   rivale.trame(vue(2), 1, {});
   assert.notEqual(rivale.bulle()?.id, 'citerne', 'le site mûr de Carmin n\'ouvre pas la bulle de la Citerne');

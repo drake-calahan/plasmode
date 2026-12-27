@@ -147,13 +147,14 @@ const MUTATIONS = [
   ['F2', 'une cause part avant son pouls', AR, '(d.cause !== null && tic - d.t0 < ARRET_TENUE) || ', '', cede],
   ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, '    if (cause === \'plaie\' && d.cause !== \'plaie\' && S.fin > 0 && S.fin - tic < ARRET_TENUE) cause = null;\n', '', arret],
   ['F4', 'une plaie ne se dit que si toutes les cellules devant sont fermées', AR, 'if (S.bute) {', 'if (S.bute && libres === 0) {', arret],
-  ['F5', 'une rivale barre dès qu\'elle touche la tête', AR, 'if (libres === 0 && barrees > 0)', 'if (barrees > 0)', arret],
+  // (lot T2b-13, décision 233 a : F5 et F11 suivent le code ; formes d'avant : « if (libres === 0 && barrees > 0) » et « tic - mort[i] < ARRET_USURE && »)
+  ['F5', 'une rivale barre dès qu\'elle touche la tête', AR, 'const ferme = libres === 0 && barrees > 0;', 'const ferme = barrees > 0;', arret],
   ['F6', 'un coin tenu par Azur laisse passer en diagonale', AR, 'coin = v < 4 ? 0 : rivale(a) ? a : rivale(b) ? b : 0;', 'coin = 0;', arret],
   ['F7', 'un bras coupé cherche une autre raison', AR, 'const coupe = detache < tete;', 'const coupe = false;', arret],
   ['F8', 'la rivale passe avant la plaie', AR, 'if (S.bute) {', 'if (S.bute && barrees === 0) {', arret],
   ['F9', 'un Appel dans un enclos attend du sucre', AR, '    if (!coupe && tete >= INATTEIGNABLE) { S.cause = \'mur\'; return; }\n', '', arret],
   ['F10', 'une cellule morte loin de toute rivale s\'est usée contre elle', AR, 'let org = 0, n = 0;', 'let org = 2, n = 0;', arret],
-  ['F11', 'une usure d\'il y a plus de dix secondes compte encore', AR, 'tic - mort[i] < ARRET_USURE && ', '', arret],
+  ['F11', 'une usure d\'il y a plus de dix secondes compte encore', AR, 'tic - mort[i] < (ferme ? ARRET_PAS : ARRET_USURE) && ', '', arret],
   ['F12', 'une seule cellule grise, et le bras s\'use contre un reste', AR, 'n += estReste(vue, j) ? 1 : -1;', 'n += estReste(vue, j) ? 1 : 0;', arret],
   ['F13', 'arrivé, l\'Appel dit encore ce qui l\'arrête', AR, 'if (tete === 0 || tete === Infinity) return;', 'if (tete === Infinity) return;', arret],
   ['F14', 'une cellule morte au contact de l\'autre côté du corps use ce bras', AR, ' && D[i] <= tete + PRES_TETE', '', arret],
@@ -199,7 +200,7 @@ const MUTATIONS = [
   ['K13', 'coupé, le bras garde le temps d\'avant de sa plaie', AR, 'if (coupe && l.dit.cause !== \'plaie\')', 'if (coupe)', cede],
   ['K14', 'de deux plaies l\'une sur l\'autre, le premier cercle donne le temps', AR, 'd < pres || (d === pres && T[b + 3] > fin)', 'd < pres', cede],
   ['K15', 'un mot attend une seconde entière, comme la décision l\'écrivait', AR, 'ARRET_SURE = 5,', 'ARRET_SURE = 10,', cede],
-  ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && remede(cause, S.place)', 'if (cause !== null && d.cause !== null && remede(cause, S.place)', cede],
+  ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && (remede(cause, S.place)', 'if (cause !== null && d.cause !== null && (remede(cause, S.place)', cede],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

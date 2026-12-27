@@ -12,7 +12,7 @@
 //   le flocon visé connu (OB_GISEMENT) ; ancrée sur lui ;
 // - epingle : la première épingle du joueur (champ 9) ; ancrée sur elle ; (S1-2c3, décision 173 a, 4) d'un Appel ou d'une Route ;
 // - morsure, tenir, relier (173 a, 4) : la première épingle de cet ordre ; ancrée sur elle ; (décision 186 f) celle d'un Relier s'en va quand son passage
-//   s'ouvre (événement relie), et ne vient pas pour un passage déjà ouvert : elle dit que ton corps le pousse ; (190 h) de même celle d'un Appel, qui
+//   s'ouvre (champ 50), et ne vient pas pour un passage déjà ouvert : elle dit que ton corps le pousse ; (190 h) de même celle d'un Appel, qui
 //   dit que ton corps pousse vers lui, quand le bras est arrivé, quand l'épingle n'est plus là, ou quand quelque chose l'arrête (son étiquette dit quoi) ;
 // - menace : la première annonce d'un scalpel (champ 26, genre prélèvement, annoncée) ; ancrée sur sa cible ; le temps
 //   qui reste lu par resteMenace, comme le panneau Menace ;
@@ -22,6 +22,9 @@
 // - pont : la première puce Pont (champ 15) ; ancrée sur elle ;
 // - azur : la première trame où une cellule d'Azur est révélée (champ 3, l'organisme de souche Azur au champ 23) ; ancrée
 //   sur la cellule que désigne son anneau (celluleAzur de vue-ecran.js).
+// (Lot T2b-14) Une bulle se ferme quand ce qu'elle décrit n'est plus vrai : `lire` relit à chaque trame ce que dit chacune (le masque `vrai`), montrée ou en attente. Une bulle neuve y met son
+// bit, sinon elle ne se montre pas. Partie avant qu'on ait pu la lire (LUE, toutes ses venues ajoutées), elle n'est pas comptée vue, et revient à la prochaine fois, deux fois au plus (la règle des phrases de signe, 219 c). Avant, seules
+// « Ton Appel », celle d'un Relier et « Cœur repu » se fermaient : « Délié : cette part n'est plus reliée au cœur » restait jusqu'à sept secondes après la couture, à × 2.
 // Rien n'est alloué à une trame : la bulle rendue est un objet repris.
 import {
   EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, CO_X, CO_REPU, CO_LARGEUR, CO_LIGNES, OB_GISEMENT,
@@ -30,14 +33,14 @@ import {
   AN_GENRE, AN_T_EFFET, AN_C0, AN_ETAT, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, TYPES_STRUCTURE, typeDeCode, VIDE,
 } from './lecteur-trame.js';
 import {
-  RE_COLONIE, RE_LARGEUR, RE_LIGNES, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, SG_X, SG_Y, SG_LARGEUR,
-  SG_LIGNES, JOUEUR, VOCATIONS_SITE, EP_TYPE, TYPES_EPINGLE, TYPE_MORSURE,
+  RE_COLONIE, RE_LARGEUR, RE_LIGNES, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, SG_X, SG_Y, SG_ETAT, SG_LARGEUR,
+  SG_LIGNES, ETATS_SITE, JOUEUR, VOCATIONS_SITE, EP_TYPE, TYPES_EPINGLE, TYPE_MORSURE,
 } from './lecteur-trame.js';
 import { BULLES_TEXTES as BULLES_ACTE_I, BULLES_OBJECTIF } from './textes/acte1.js';
 import { BULLES_ACTE_II } from './textes/acte2.js';
 import { refusPoussee } from './offre.js';
 import { POUSSEE_VAINE } from './arret.js';
-import { celluleAzur, celluleDeliee, celluleSouche, coeurRepu, passageDe } from './vue-ecran.js';
+import { celluleAzur, celluleSouche, coeurRepu, encoreDeliee, passageDe, RELIEES } from './vue-ecran.js';
 import { nomLieu, rangLieu } from './textes/campagne.js';
 
 /** Les bulles, dans l'ordre où elles passent quand plusieurs tombent au même tic ; le bit k du masque des vues est BULLES[k]. */
@@ -59,6 +62,10 @@ export const redite = (bulle, ligne) => !!bulle && !!ligne && REDITES[bulle.id] 
 const offreCiterne = a2 => [a2 & 7, (a2 >> 3) & 7, (a2 >> 6) & 7].includes(VOCATIONS_SITE.citerne);
 /** Secondes d'affichage au bout desquelles une bulle s'en va d'elle-même (audit § 3.5). */
 export const DUREE_BULLE = 10;
+/** (219 c, T2b-14) Secondes au bout desquelles une bulle ou une phrase de signe a été lue. */
+export const LUE = 4;
+/** (T2b-14) Les venues d'une bulle, au plus : ce qu'elle décrit va et vient plus vite qu'on ne lit, elle se tait. */
+const VENUES = 3;
 /** (décision 157 j) Secondes pendant lesquelles une bulle qui s'en va d'elle-même s'efface, encore à sa place. */
 export const DUREE_EFFACEMENT = 0.6;
 /** Les titres et textes (textes/acte1.js, BULLES_TEXTES) : `{ titre, texte(valeur) }` par bulle. */
@@ -79,6 +86,8 @@ function premiereEpingle(vue) {
 /** (S1-2c3, décision 173 a, 4) La bulle de l'ordre que porte une épingle de ce type : la sienne, ou « Ton Appel » (« Ta Route »). */
 const bulleDuType = type => (type === TYPE_MORSURE ? K.morsure : type === TYPES_EPINGLE.tenir ? K.tenir : type === TYPES_EPINGLE.relier ? K.relier : K.epingle);
 const BULLES_EPINGLE = Object.freeze([K.epingle, K.morsure, K.tenir, K.relier]);
+/** (T2b-14) Celles qui disent une chose qui ne change pas : le flocon à relier (jusqu'au premier Appel), Azur, Carmin. */
+const TOUJOURS = (1 << K.objectif) | (1 << K.azur) | (1 << K.carmin);
 const AUCUN = Object.freeze([]);
 /** (Décision 190 d) L'épingle `numero` est-elle arrêtée par ce qu'une Poussée n'ouvre pas ? (arret.js, POUSSEE_VAINE) */
 function fermee(arrets, numero) {
@@ -122,16 +131,19 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
   const sortie = { id: '', titre: '', texte: '', partante: false, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let texteVu = '', lu = false;   // lu : une trame a déjà été lue (l'objectif ne se déclenche qu'à la première)
 
-  // (décision 186 f) la bulle du Relier : montrée, elle se ferme ; en attente, elle n'aura pas été dite, et le prochain Relier l'aura
-  let ouvert = false;
-  function passageOuvert() { ouvert = true; attente &= ~(1 << K.relier); }
-  // (190 h) de même celle d'un Appel ou d'une Route : `pousse`, l'épingle qu'elle désigne est là, et ton corps y pousse encore
-  let pousse = false;
+  // (T2b-14) les bulles dont ce qu'elles décrivent est vrai à cette trame. Forme d'avant (186 f et 190 h) : `ouvert` pour un Relier, `pousse` pour un Appel, et rien pour les autres
+  let vrai = 0;
+  const tient = k => { vrai |= 1 << k; };
+  // les secondes où chacune a été montrée sans être encore lue, ses venues ajoutées, et combien de fois : ce qu'elle décrit va et vient, elle ne revient pas sans fin (« Délié », à × 4 : dix-sept fois en une partie)
+  const montrees = new Float64Array(BULLES.length), venues = new Uint8Array(BULLES.length);
   const libre = k => ((vu | attente) & (1 << k)) === 0 && courante !== k;
+  // pas encore vue, ou montrée : sa place et sa valeur se lisent à chaque trame, même quand elle attend son tour (forme d'avant pour le scalpel, Azur et Carmin : celles du tic où elle s'est mise à attendre)
+  const suivie = k => (vu & (1 << k)) === 0 || courante === k;
   function declencher(k) { attente |= 1 << k; }
 
   // les déclencheurs lus dans la trame, et la place de chaque chose (gardée tant qu'elle se lit)
   function lire(vue, arrets) {
+    vrai = TOUJOURS;
     // l'objectif : au premier tic lu, le flocon visé connu
     const g = vue.objectif ? vue.objectif[OB_GISEMENT] | 0 : -1;
     if (objectifIci && g >= 0 && (libre(K.objectif) || courante === K.objectif)) {
@@ -144,24 +156,24 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     }
     // l'épingle du joueur, une bulle par ordre
     const P = vue.epingles;
-    pousse = false;
     for (let r = 0; r < EP_LIGNES; r++) {
       const c = r * EP_LARGEUR, n = P[c + EP_NUMERO];
       if (n === VIDE) continue;
       const k = bulleDuType(P[c + EP_TYPE]);
-      if (k === K.epingle && (libre(k) || ancres[k].numero === n)) { if (neVaPlus(vue, r, arrets)) continue; pousse = true; }
-      // (décision 186 f) le passage de celle qu'elle désigne est ouvert (le champ 50 le garde, l'événement ne passe qu'une fois) : elle s'en va, ou n'est pas dite
-      if (k === K.relier && passageDe(vue, r).ouvert) { if (ancres[k].numero === n) passageOuvert(); continue; }
+      if (k === K.epingle && (libre(k) || ancres[k].numero === n) && neVaPlus(vue, r, arrets)) continue;   // (190 h) ton corps ne pousse plus vers elle
+      // (décision 186 f) le passage de celle qu'elle désigne est ouvert (le champ 50 le garde) : elle s'en va, ou n'est pas dite
+      if (k === K.relier && passageDe(vue, r).ouvert) continue;
       if (libre(k)) { ancres[k].numero = n; declencher(k); }
+      if (ancres[k].numero === n) tient(k);
       for (let q = 0; q < BULLES_EPINGLE.length; q++) { const a = ancres[BULLES_EPINGLE[q]]; if (a.numero === n) { a.x = P[c + EP_X]; a.y = P[c + EP_Y]; a.valeur = P[c + EP_TYPE] === TYPES_EPINGLE.route ? 1 : 0; } }
     }
-    if (!pousse) attente &= ~(1 << K.epingle);
     // le scalpel annoncé
     const ra = annonceScalpel(vue);
     if (ra >= 0) {
       const a = ancres[K.menace], A = vue.annonces, b = ra * AN_LARGEUR, i = A[b + AN_C0] | 0;
-      if (libre(K.menace) || courante === K.menace) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; a.valeur = Math.max(0, A[b + AN_T_EFFET] - vue.tic); }
+      if (suivie(K.menace)) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; a.valeur = Math.max(0, A[b + AN_T_EFFET] - vue.tic); }
       if (libre(K.menace)) declencher(K.menace);
+      tient(K.menace);
     }
     // le cœur repu (S), la Poussée ouverte
     const C = vue.coeurs;
@@ -175,7 +187,7 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         // (S1-2c1, décision 158 c) elle suit son épingle, montrée ou en attente : une Route change de place à chaque jalon, et la
         // bulle dit « cette épingle » (forme d'avant : l'ancre se fixait à la naissance, sur un jalon passé)
         // (décision 190 d) jamais une épingle que quelque chose arrête : la Poussée n'y ferait rien
-        if (poussee && ((vu & (1 << K.repu)) === 0 || courante === K.repu)) {
+        if (poussee && suivie(K.repu)) {
           const E = vue.epingles;
           let p = -1;
           for (let r = 0; r < EP_LIGNES; r++) {
@@ -184,39 +196,37 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
             p = b;
             if (n === a.numero) break;
           }
-          a.valeur = p < 0 ? 0 : 1;
-          if (p >= 0) { a.numero = E[p + EP_NUMERO]; a.x = E[p + EP_X]; a.y = E[p + EP_Y]; if (libre(K.repu)) declencher(K.repu); }
+          if (p >= 0) { tient(K.repu); a.numero = E[p + EP_NUMERO]; a.x = E[p + EP_X]; a.y = E[p + EP_Y]; if (libre(K.repu)) declencher(K.repu); }
         }
         break;
       }
     }
     // le Délié qui coûte
     const cout = Math.round(Math.abs(vue.delieX || 0));
-    if (vue.delieN >= 1 && cout > 0 && (libre(K.delie) || courante === K.delie)) {
-      // (lot U1e, décision 138 c) la part séparée, cherchée une fois au déclenchement : la bulle s'y pose (valeur
-      // négative : le coût, la part trouvée) ; sinon, sous l'Économie comme avant
-      const a = ancres[K.delie];
-      if (libre(K.delie)) {
-        const i = celluleDeliee(vue);
-        a.numero = i;
+    if (vue.delieN >= 1 && cout > 0 && suivie(K.delie)) {
+      // (lot U1e, décision 138 c) la part séparée : la bulle s'y pose (valeur négative : le coût, la part trouvée) ; sans veines, sous l'Économie
+      // (T2b-14) recousue ou morte, la bulle va sur une autre ; toutes recousues, elle n'est plus vraie, même si le compte du pouls dit encore Délié
+      const a = ancres[K.delie], neuve = libre(K.delie), i = encoreDeliee(vue, neuve ? -1 : a.numero);
+      if (i !== RELIEES) {
+        a.numero = i; a.valeur = i >= 0 ? -cout : cout; tient(K.delie);
         if (i >= 0) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; }
-        declencher(K.delie);
+        if (neuve) declencher(K.delie);
       }
-      a.valeur = a.numero >= 0 ? -cout : cout;
     }
     // la puce Pont
     const S = vue.structures;
     if (S) {
       const a = ancres[K.pont];
+      let p = -1;   // (T2b-14) le sien, sinon le premier : disparu, un autre pont reste vrai
       for (let r = 0; r < ST_LIGNES; r++) {
         const b = r * ST_LARGEUR;
-        if (S[b + ST_NUMERO] === VIDE) continue;
-        if (libre(K.pont) && typeDeCode(S[b + ST_TYPE]) === TYPES_STRUCTURE.pont) { a.numero = S[b + ST_NUMERO]; declencher(K.pont); }
-        if (S[b + ST_NUMERO] === a.numero) { a.x = S[b + ST_X]; a.y = S[b + ST_Y]; }
+        if (S[b + ST_NUMERO] === VIDE || typeDeCode(S[b + ST_TYPE]) !== TYPES_STRUCTURE.pont) continue;
+        if (p < 0 || S[b + ST_NUMERO] === a.numero) p = b;
       }
+      if (p >= 0) { if (libre(K.pont)) declencher(K.pont); a.numero = S[p + ST_NUMERO]; a.x = S[p + ST_X]; a.y = S[p + ST_Y]; tient(K.pont); }
     }
     // Azur : sa première cellule révélée ; la bulle désigne la même cellule que son anneau (celluleAzur, U1-10)
-    if (libre(K.azur) || courante === K.azur) {
+    if (suivie(K.azur)) {
       const a = ancres[K.azur], i = celluleAzur(vue);
       if (i >= 0) {
         a.numero = i; a.x = i % vue.W; a.y = (i - a.x) / vue.W;
@@ -226,15 +236,17 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     // (lot I5-carmin, 144 c) la première colonie vue (une ligne du champ 38 qui en porte une, alignée sur le champ 7) : sur
     // son gisement
     const Re = vue.retenue, G = vue.gisements;
-    if (Re && libre(K.colonie)) {
+    if (Re) {
+      const a = ancres[K.colonie];
       for (let r = 0; r < RE_LIGNES && r < GI_LIGNES; r++) {
-        if (!(Re[r * RE_LARGEUR + RE_COLONIE] >= 0) || G[r * GI_LARGEUR + GI_NUMERO] === VIDE) continue;
-        const a = ancres[K.colonie]; a.x = G[r * GI_LARGEUR + GI_X]; a.y = G[r * GI_LARGEUR + GI_Y]; declencher(K.colonie);
-        break;
+        const n = G[r * GI_LARGEUR + GI_NUMERO];
+        if (!(Re[r * RE_LARGEUR + RE_COLONIE] >= 0) || n === VIDE) continue;
+        if (libre(K.colonie)) { a.numero = n; a.x = G[r * GI_LARGEUR + GI_X]; a.y = G[r * GI_LARGEUR + GI_Y]; declencher(K.colonie); }
+        if (n === a.numero) { tient(K.colonie); break; }
       }
     }
     // Carmin vue (une cellule de sa souche) : sur elle
-    if (libre(K.carmin) || courante === K.carmin) {
+    if (suivie(K.carmin)) {
       const a = ancres[K.carmin], i = celluleSouche(vue, SOUCHE_CARMIN);
       if (i >= 0) { a.x = i % vue.W; a.y = (i - a.x) / vue.W; if (libre(K.carmin)) declencher(K.carmin); }
     }
@@ -248,11 +260,14 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
         a.x = i % vue.W; a.y = (i - a.x) / vue.W; a.numero = V[b + EV_A3] | 0; declencher(K.raid);
       } else if (ty === EVENEMENTS.siteMur && citerne && libre(K.citerne) && V[b + EV_A3] === JOUEUR && offreCiterne(V[b + EV_A2] | 0)) {
         const a = ancres[K.citerne], S2 = vue.sitesOrgane, s = V[b + EV_A1] | 0;
-        if (S2 && s >= 0 && s < SG_LIGNES) { a.x = S2[s * SG_LARGEUR + SG_X]; a.y = S2[s * SG_LARGEUR + SG_Y]; }
+        if (S2 && s >= 0 && s < SG_LIGNES) { a.numero = s; a.x = S2[s * SG_LARGEUR + SG_X]; a.y = S2[s * SG_LARGEUR + SG_Y]; }
         declencher(K.citerne);
-      } else if (ty === EVENEMENTS.relie && V[b + EV_A1] === ancres[K.relier].numero) passageOuvert();
+      }
     }
-    if (courante === K.raid || libre(K.raid) === false) { const a = ancres[K.raid]; a.valeur = Math.max(0, a.numero - vue.tic); }
+    // (T2b-14) le raid est encore à venir ; le site attend encore sa carte
+    { const a = ancres[K.raid]; a.valeur = Math.max(0, a.numero - vue.tic); if (a.valeur > 0) tient(K.raid); }
+    { const a = ancres[K.citerne]; if (a.numero >= 0 && vue.sitesOrgane[a.numero * SG_LARGEUR + SG_ETAT] === ETATS_SITE.mur) tient(K.citerne); }
+    attente &= vrai;
     lu = true;
   }
 
@@ -281,15 +296,14 @@ export function creerRencontres({ vues = 0, lieu = null, notions = null, seuilPo
     trame(vue, temps, etat, arrets = AUCUN) {
       if (!vue) return;
       maintenant = Number.isFinite(temps) ? temps : maintenant;
-      const avant = courante; ouvert = false;
+      const avant = courante;
       lire(vue, arrets);
       if (courante >= 0) {
         const id = BULLES[courante], f = etat && etat.feuille ? etat.feuille.genre : null;
         let fin = echue(maintenant) || (f !== null && FEUILLE_QUI_FERME[id] === f);
         if (id === 'objectif' && premiereEpingle(vue) >= 0) fin = true;   // le premier Appel
-        if (id === 'repu' && ancres[K.repu].valeur === 0) fin = true;     // (157 j) la Poussée n'est plus permise
-        if (id === 'relier' && ouvert) fin = true;
-        if (id === 'epingle' && !pousse) fin = true;
+        // (T2b-14) ce qu'elle décrit n'est plus vrai ; pas encore lue, elle reviendra
+        if (!fin && (vrai & (1 << courante)) === 0) { if (efface < 0 && (montrees[courante] += maintenant - depuis) < LUE && ++venues[courante] < VENUES) vu &= ~(1 << courante); fin = true; }
         if (fin) suivante();
       }
       if (courante < 0 && attente !== 0) suivante();

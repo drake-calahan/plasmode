@@ -76,11 +76,11 @@ const MUTATIONS = [
   ['D3', 'un reste passe pour une cellule reliée', IS, 'if (morte || (estReste(vue, i) && !a.grise)) return', 'if (morte) return', ecran],
   ['D4', 'un cœur à toi tout près fait taire l\'écran', IS, 'if (a !== undefined && a.tranche) {', 'if (a !== undefined && a.tranche && false) {', ecran],
   ['D6', 'un reste gris dès l\'annonce passe pour perdu', IS, '(estReste(vue, i) && !a.grise)', 'estReste(vue, i)', ecran],
-  ['D5', 'sans toi, « n\'a pas coupé »', TE, 'issue === \'perdue\' ?', 'issue === \'jamais\' ?', ecran],
+  ['D5', 'sans toi, « n\'a pas coupé »', TE, 'issue === \'perdue\' ? `Pas de coupe', 'issue === \'jamais\' ? `Pas de coupe', ecran],   // (refait à T2b-14)
   ['U1', 'à la souris, les ciseaux disent la parade d\'avant', SI, 'raison: seTranche(q.genre, q.cible) ? parade(vue, q.org, q.x, q.y).raison : null', 'raison: null', signes],
   ['U2', 'la carte écrit aussi le geste', SI, ', \'second\', \'parade\']', ', \'second\']', signes],
-  ['U3', 'la fin d\'une coupe attend son tour à la ligne du bas', RE, 'presse: a3 === GENRES_INTENTION.coupeEtrangere', 'presse: false', signes],
-  ['U4', 'la fin d\'une Morsure passe devant les autres lignes', RE, 'presse: a3 === GENRES_INTENTION.coupeEtrangere', 'presse: true', signes],
+  ['U3', 'la fin d\'une coupe attend son tour à la ligne du bas', RE, 'ligneParee(a3, texte, issue), presse: coupe });', 'ligneParee(a3, texte, issue), presse: false });', signes],   // (refait à T2b-14)
+  ['U4', 'la fin d\'une Morsure passe devant les autres lignes', RE, 'ligneParee(a3, texte, issue), presse: coupe });', 'ligneParee(a3, texte, issue), presse: true });', signes],   // (refait à T2b-14)
   ['U5', '« Azur a perdu ce bout de bras : elle n\'a rien tranché »', TE, '(issue === \'perdue\' || issue === \'loin\' ?', '(issue === \'loin\' ?', signes],
   ['U6', '« parée » se perd si une autre coupe s\'annonce', CA, ' || courante.source.tient === undefined) file.unshift', ') file.unshift', signes],
   ['U7', 'une alerte remplacée revient', CA, 'if (courante.source.presse !== true || courante.source.tient === undefined) file.unshift(courante.source);', 'file.unshift(courante.source);', signes],
@@ -110,10 +110,10 @@ const MUTATIONS = [
   ['W5', 'la trame ne dit plus qui t\'a coupé', TR, ' + (e.attaquant > 1 ? 2 * e.attaquant : 0)', '', fin],
   ['W6', 'le bit de la coupe partielle passe pour elle', FO, 'coupeurDe = a3 => a3 >> 1', 'coupeurDe = a3 => a3', fin],
   ['W7', '« tu perds 1 cellules »', TE, '${n > 1 ? \'s\' : \'\'}.`;\nconst RIEN_FAIT', 's.`;\nconst RIEN_FAIT', fin],
-  ['W8', 'elle attend son tour derrière les autres', RE, 'ligneParee(G, annonceTombee(G, souche, \'\')), presse: true });', 'ligneParee(G, annonceTombee(G, souche, \'\')), presse: false });', fin],
+  ['W8', 'elle attend son tour derrière les autres', RE, 'souche, \'\'), \'\'), presse: true });', 'souche, \'\'), \'\'), presse: false });', fin],   // (refait à T2b-14)
   ['W9', 'elle ne t\'a rien pris, et se tait', RE, 'if (coupeur > 0 && finDite(t)) {', 'if (pris > 0 && finDite(t)) {', fin],
-  ['W10', 'refusée par la règle, elle se dit deux fois', RE, ' if (a3 === GENRES_INTENTION.coupeEtrangere) finCoupe = t; }', ' }', fin],
-  ['W11', 'une partie recommencée tait sa première fin', RE, 'ticRupture = ticSecond = finCoupe = -Infinity;', 'ticRupture = ticSecond = -Infinity;', fin],
+  ['W10', 'refusée par la règle, elle se dit deux fois', RE, ' if (coupe) finCoupe = t; }', ' }', fin],   // (refait à T2b-14)
+  ['W11', 'une partie recommencée tait sa première fin', RE, 'ticRupture = ticSecond = finCoupe = coupeA = -Infinity;', 'ticRupture = ticSecond = coupeA = -Infinity;', fin],   // (refait à T2b-14)
   // le refus au toucher des ciseaux ne se dit que tant qu'il est vrai
   ['E1', 'la coupe tombée, le refus reste', CT, 'if (c === null || refusParade(', 'if (c !== null && refusParade(', ecran],
   ['E2', 'un Appel revenu, le refus reste', CT, 'if (c === null || refusParade(empeche(parade(v, c.org, c.x, c.y))) !== refus.raison) refus = null;', 'if (c === null) refus = null;', ecran],

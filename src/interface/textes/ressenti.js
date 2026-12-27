@@ -454,6 +454,11 @@ export const annonceTombee = (genre, souche, issue) => !ANNONCES[genre] ? null :
   : issue === 'perdue' ? `Pas de coupe : ${nomSouche(souche)} a perdu ce bout de bras` : issue === 'loin' && genre === GENRES_INTENTION.coupeEtrangere ? `Pas de coupe : ${nomSouche(souche)} n'est plus assez près` : `${nomSouche(souche)} n'a pas ${ANNONCES[genre][1]}`;
 /** (T2b-4, 206) La même au carnet, seul endroit où elle se dit : ce qui n'a pas eu lieu. (T2b-9) « Pas de coupe : … » le dit déjà. */
 export const ligneParee = (genre, texte, issue = '') => (issue === 'perdue' || issue === 'loin' ? `${texte}.` : `${texte} : elle n'a ${RIEN_FAIT[genre]}.`);
+/**
+ * (T2b-14) La même, moins de dix secondes après une vraie coupe d'elle : « Pas de coupe » s'y lisait le contraire de ce qui venait d'arriver. « Autre » dit de laquelle elle parle ; et pourquoi,
+ * quand la trame le montre. Ce n'est pas un choix : elle n'y « renonce » pas.
+ */
+export const ligneSansSuite = (souche, issue) => `Pas d'autre coupe${issue === 'perdue' ? ` : ${nomSouche(souche)} a perdu ce bout de bras` : issue === 'loin' ? ` : ${nomSouche(souche)} n'est plus assez près` : ''}.`;
 /** (Décision 215 d) La coupe d'une rivale est tombée, elle t'a pris `n` cellules, et rien de gros ne s'est détaché : « Rompu ici » le dirait. */
 export const ligneCoupee = (souche, n) => `${nomSouche(souche)} a coupé : tu perds ${n} cellule${n > 1 ? 's' : ''}.`;
 const RIEN_FAIT = Object.freeze({ [GENRES_INTENTION.morsure]: 'rien mordu', [GENRES_INTENTION.poussee]: 'pas poussé', [GENRES_INTENTION.coupeEtrangere]: 'rien tranché' });
