@@ -70,6 +70,11 @@ test('215 (d) : un reste gris ne porte l\'annonce que si rien de relié n\'est �
   assert.ok(q.monde.tDelie[ix(23, 25)] >= 0, 'le plus proche du trait est gris'); assert.deepEqual([q.azur.etatJ2.coupe.porteuse, q.azur.etatJ2.coupe.reliee], [ix(22, 23), 1]);
 });
 
+test('215 (d) : son cœur, qu\'une Lame n\'entame pas, ne porte jamais l\'annonce', () => {
+  const s = annoncee({ coeur: [22, 25] }), i = s.azur.etatJ2.coupe.porteuse; assert.equal(s.monde.tissu[PORTEUSE], 1, 'son cœur est à la pointe de son bras');
+  assert.notEqual(i, PORTEUSE); assert.notEqual(s.monde.tissu[i], 1); assert.equal(s.monde.proprio[i], s.azur.id);
+});
+
 test('215 (d) : le même passage de ton corps ne se réannonce pas pendant 180 tics, même avec un autre jeton libre ; après, si', () => {
   const s = jusque(annoncee(), 40); mourir(s.monde, s.azur, PORTEUSE); pas(s); naitre(s.monde, s.azur, PORTEUSE, 1);   // elle repousse aussitôt
   assert.ok(s.azur.etat.jetons.some(j => j.etat === LIBRE), 'un autre jeton est libre');
@@ -88,6 +93,10 @@ test('215 (d) : tout ce passage, pas seulement l\'endroit du trait ; un autre br
   const q = scene({ deux: true }); pas(q); const premier = { ...annonce(q) }, p = q.azur.etatJ2.coupe.porteuse;
   jusque(q, 40); mourir(q.monde, q.azur, p); jusque(q, 43);
   const [, second] = dits(q, 'telegraphe'); assert.equal(second?.tic, 42, 'elle a un autre jeton, et l\'autre bras'); assert.ok(Math.abs(second.x - premier.x) > 10, `${second.x} contre ${premier.x}`);
+  // une plaie, une repousse de travers : le même passage à deux cases près, pas à trois
+  const r = jusque(annoncee(), 40); mourir(r.monde, r.azur, PORTEUSE); pas(r); naitre(r.monde, r.azur, PORTEUSE, 1); assert.equal(r.azur.etatJ2.coupe.paree, ix(25, 24));
+  const candidate = x => { r.azur.etatJ2.coupe.paree = ix(x, 24); const n = candidatsRivale(r.monde, r.azur.id); return listeCandidats(r.monde).slice(0, n).some(c => c.genre === G.coupeEtrangere); };
+  assert.deepEqual([25, 27, 28].map(candidate), [false, false, true]);
 });
 
 test('215 (d) : dans un lieu sans `conduite`, rien ne change : aucune cellule ne porte l\'annonce, et sa mort ne la fait pas tomber', () => {

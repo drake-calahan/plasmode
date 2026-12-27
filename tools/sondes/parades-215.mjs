@@ -32,10 +32,11 @@ function tranchees(m, c) {
   for (let a = 0; a < O.n; a++) { const [t, pres] = p(O.liste[a]); if (pres && t < arret) S.add(O.liste[a]); }
   return S;
 }
-/** La cellule i est-elle encore reliée à un cœur d'Azur, les cellules de `sans` ôtées ? */
+/** La cellule i est-elle encore reliée à un cœur d'Azur, les cellules de `sans` ôtées ? Une diagonale est fermée si l'un de ses deux coins est de la pierre ou la cellule d'une autre. */
+const ferme = (m, k) => m.mur[k] !== 0 || (m.proprio[k] !== 0 && m.proprio[k] !== AZUR);
 function reliee(m, i, sans) {
   const vu = new Set([i]), file = [i], coeurs = new Set(m.organismes[AZUR].etat.coeurs.map(h => h.cellule));
-  for (const j of file) { if (coeurs.has(j)) return true; for (let d = 0; d < 8; d++) { const k = j + m.voisin[d]; if (vu.has(k) || sans.has(k) || m.proprio[k] !== AZUR || (d >= 4 && m.mur[j + m.pasX[d]] && m.mur[j + m.pasY[d]])) continue; vu.add(k); file.push(k); } }
+  for (const j of file) { if (coeurs.has(j)) return true; for (let d = 0; d < 8; d++) { const k = j + m.voisin[d]; if (vu.has(k) || sans.has(k) || m.proprio[k] !== AZUR || (d >= 4 && (ferme(m, j + m.pasX[d]) || ferme(m, j + m.pasY[d])))) continue; vu.add(k); file.push(k); } }
   return false;
 }
 /** La Lame du témoin : sur la cellule d'Azur du même contact la plus proche de la porteuse `i`, qu'elle laisse vivante, et reliée si elle l'était. */

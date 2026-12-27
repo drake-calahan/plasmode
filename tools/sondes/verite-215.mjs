@@ -5,7 +5,7 @@
 //   l'empêchement  « Aucun Appel libre » : le monde n'a pas de jeton libre ; « Trop loin », « Son cœur » : aucun des huit traits de quatre cellules à travers elle, joués sur une copie, ne la tranche ;
 //   l'issue      « parée » : à cet instant, ta coupe a tué la cellule qui la portait, ou l'a coupée de son cœur (au pas de corps d'après) ; « perdue » : morte ou coupée sans elle ; « n'a pas coupé » :
 //                vivante et reliée à l'échéance, la règle l'a refusée ; et jamais une coupe d'Azur au tic où l'une d'elles se dit ;
-//   la suite     « Elle ne recommence pas ici avant 3 pouls » : après une annonce tombée, aucune autre dont le milieu soit à deux cases du même endroit pendant 180 tics.
+//   la suite     « Elle ne recommence pas ici avant 3 pouls » : après une annonce tombée avec sa cellule (à l'échéance, une coupe que la règle refuse n'est pas parée), aucune autre dont le milieu soit à deux cases du même endroit pendant 180 tics.
 //   node tools/sondes/verite-215.mjs [--graines 1-10] [--plans trancher,assaut+pare,vivres…]   (+pare : le même joueur, qui touche les ciseaux deux secondes après chaque annonce)
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';
@@ -17,11 +17,12 @@ import { joueurDePlan } from './plans-contact.mjs';
 
 const JOUEUR = 1, AZUR = 2, COUPE = GENRES_INTENTION.coupeEtrangere, REACTION = 20, PRIS = 180, net = t => t.replaceAll('\u00a0', ' ');
 const lieu = lireLieu('contact');
-/** Relue ici : la cellule i d'Azur est-elle reliée à un de ses cœurs ? */
+/** Relue ici : la cellule i d'Azur est-elle reliée à un de ses cœurs ? De case en case ; une diagonale est fermée si l'un de ses deux coins est de la pierre ou la cellule d'une autre. */
+const ferme = (m, k) => m.mur[k] !== 0 || (m.proprio[k] !== 0 && m.proprio[k] !== AZUR);
 function reliee(m, i) {
   if (m.proprio[i] !== AZUR) return false;
   const vu = new Set([i]), file = [i], coeurs = new Set(m.organismes[AZUR].etat.coeurs.map(h => h.cellule));
-  for (const j of file) { if (coeurs.has(j)) return true; for (let d = 0; d < 8; d++) { const k = j + m.voisin[d]; if (vu.has(k) || m.proprio[k] !== AZUR || (d >= 4 && m.mur[j + m.pasX[d]] && m.mur[j + m.pasY[d]])) continue; vu.add(k); file.push(k); } }
+  for (const j of file) { if (coeurs.has(j)) return true; for (let d = 0; d < 8; d++) { const k = j + m.voisin[d]; if (vu.has(k) || m.proprio[k] !== AZUR || (d >= 4 && (ferme(m, j + m.pasX[d]) || ferme(m, j + m.pasY[d])))) continue; vu.add(k); file.push(k); } }
   return false;
 }
 const lire = m => m.organismes[AZUR]?.etatJ2.telegraphes.find(l => l.genre === COUPE && l.cible === JOUEUR) ?? null;
@@ -48,7 +49,7 @@ export function mesurer(plan, graine) {
         if (fermes.some(f => t < f.fin && Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) <= 2)) { reprises++; dire(t, 'elle recommence au même endroit'); }
         a = { i: m.organismes[AZUR].etatJ2.coupe.porteuse, fin: l.tEffet, x, y, vivait: true, lue: -1, quand: t + REACTION, faite: false };
       }
-      if (e.type === 'annonceTombee' && e.org === AZUR && e.genre === COUPE && a !== null) fermes.push({ x: a.x, y: a.y, fin: t + PRIS });
+      if (e.type === 'annonceTombee' && e.org === AZUR && e.genre === COUPE && a !== null && (m.proprio[a.i] !== AZUR || !reliee(m, a.i))) fermes.push({ x: a.x, y: a.y, fin: t + PRIS });
     }
     if (a !== null) a.vivait = m.proprio[a.i] === AZUR;
   }, voir: vue => {

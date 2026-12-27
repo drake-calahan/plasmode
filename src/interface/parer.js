@@ -17,7 +17,7 @@ const INCLINAISONS = Object.freeze([0, 1, -1, 2, -2, 3, -3, 4]);
 /** La coupe annoncée contre toi qui se tranche : { org, x, y, tEffet }, ou null. */
 export function coupeAnnoncee(vue) {
   const T = vue.intentionsAutres;
-  if (T !== undefined) for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (seTranche(T[b + IA_GENRE], T[b + IA_CIBLE]) && T[b + IA_T_EFFET] >= vue.tic) return { org: T[b + IA_ORG], x: T[b + IA_X], y: T[b + IA_Y], tEffet: T[b + IA_T_EFFET] };
+  if (T !== undefined) for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) if (seTranche(T[b + IA_GENRE], T[b + IA_CIBLE])) return { org: T[b + IA_ORG], x: T[b + IA_X], y: T[b + IA_Y], tEffet: T[b + IA_T_EFFET] };
   return null;
 }
 /** Une annonce de ce `genre` et de cette `cible` (champ 24) est-elle une coupe contre toi, portée par la cellule où elle se montre ? */
