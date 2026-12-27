@@ -88,6 +88,8 @@ test('211 (d) : un chemin accepté reste celui d\'avant, à la cellule près', (
     const la = chemin(pousser(scene(o))), avant = chemin(pousser(scene({ ...o, droit: 0 })));
     assert.ok(avant !== null && avant.length >= 3, `cas ${k} : ${avant}`); assert.deepEqual(la, avant, `cas ${k}`);
   }
+  // (écrit cellule par cellule : le tour du mur, comme à 182 c)
+  assert.deepEqual(chemin(pousser(scene(cas.at(-1)))).map(xy), [[13, 23], [14, 24], [15, 25], [16, 25], [17, 24], [18, 23], [19, 22], [20, 22], [21, 22], [22, 22], [23, 22], [24, 22], [25, 22], [26, 22]]);
 });
 
 test('211 (d) : ce qu\'aucun tour n\'ouvre se refuse comme avant, sans payer, et la nomme ; trois cellules gagnées par le passage ouvert, pas deux ; une plaie se dit toujours d\'abord', () => {
