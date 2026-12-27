@@ -1,6 +1,6 @@
 // Les attentes du Détour (lot T2b-11, le huitième joueur neuf, nº 9 : « 200 s sur 629 »). À chaque seconde d'une partie, ce qu'un geste pourrait encore changer.
 //   nice -n 19 node tools/sondes/attentes-t2b11.mjs <joueur>[,…] <a-b> [--sans]
-//   <joueur> : detour, l'automate à l'écran ; detour-relie, le même, qui relie ses bras dès qu'il le peut ; detour-regarde, qui ne donne plus d'ordre après le début ; neuf, la partie du huitième joueur
+//   <joueur> : detour, l'automate à l'écran ; detour-relie, le même, qui relie ses bras dès qu'il le peut ; neuf, la partie du huitième joueur
 //   neuf (graine 45, tests/aides/detour-45.mjs).
 // Rien n'est changé au jeu : la sonde lit le monde après chaque tic ≡ 0 (mod 10), l'évaluation de l'objectif faite (le monde est alors au tic d'après). L'état d'une seconde, le premier qui convient :
 //   gagne   la dernière fenêtre a déjà vu le flocon riche tenu (décision 87 b : une évaluation suffit) : plus aucun geste ne change l'issue ;
@@ -13,11 +13,11 @@ import { pathToFileURL } from 'node:url';
 import { avancerPartie, creerPartie, etatPartie, mondeDe } from '../../src/jeu/partie.js';
 import { lireLieu } from '../automates/scriptes.mjs';
 import { journalDe } from './plaie-211.mjs';
-import { joueurQuiRelie, joueurQuiRegarde } from './boucles-211.mjs';
+import { joueurQuiRelie } from './boucles-211.mjs';
 import { ORDRES } from '../../tests/aides/detour-45.mjs';
 
 export const DIX_S = 100, ATTENTE = 20, TENUES = Object.freeze([1, 5, 10, 15, 20, 30]), ETATS = Object.freeze(['avance', 'faire', 'rien', 'gagne']);
-const JOUEURS = { 'detour-relie': joueurQuiRelie, 'detour-regarde': joueurQuiRegarde }, RELIER = 7, MORSURE = 5, TENIR = 6;
+const JOUEURS = { 'detour-relie': joueurQuiRelie }, RELIER = 7, MORSURE = 5, TENIR = 6;
 const DX = [1, -1, 0, 0, 1, -1, 1, -1], DY = [0, 0, 1, -1, 1, 1, -1, -1];
 /** Le plus court chemin dans ton corps, sans les cellules `non`, de tes cœurs non provisoires au gisement `g` (rang du monde), du flocon au cœur ; null sans chemin. */
 export function chemin(m, g, non) {
