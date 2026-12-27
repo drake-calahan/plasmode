@@ -474,12 +474,12 @@ export function creerSeance({
       if (resultat.de !== H) { resultat.de = H; resultat.r = resultatFantomeCarte(H); resultat.texte = null; }
       return resultat.r;
     },
-    /** La ligne du résultat sous la carte (« 10 pouls : + 1,2 S/pouls · + 3 cellules »), faite une fois, sinon null. */
+    /** La ligne du résultat sous la carte (« 60 s : + 1,2 S/pouls · + 3 cellules »), faite une fois, sinon null. */
     texteResultatCarte() {
       const r = S.resultatCarte();
       if (r === null) return null;
       if (resultat.texte === null) {
-        resultat.texte = `${r.pouls} pouls : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`;
+        resultat.texte = `${6 * r.pouls} s : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`;
       }
       return resultat.texte;
     },

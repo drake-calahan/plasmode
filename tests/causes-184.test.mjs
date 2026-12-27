@@ -3,6 +3,7 @@
 // Azur » accusait Azur quand un reste gris usait le plus ; « Tes veines ont épaissi » portait toute la hausse de l'Entretien. Chaque essai compare ce que
 // l'écran dit à ce que la règle fait au même tic, dans les parties des joueurs neufs. Et un essai pour chaque sabotage de la contre-épreuve qui passait
 // inaperçu et rendait une phrase fausse. Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs (E).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -80,9 +81,9 @@ test('184 (a) : trois parties de joueurs neufs — « mordue par toi » se dit s
 const MIENNE = { epingles: [{ numero: 3, x: 66, y: 52, t0: 100, type: F.TYPE_MORSURE }] }, BRAS = (x, y) => (Math.abs(y - 52) <= 3 && x >= 60 && x <= 70 ? F.PL_TRAIT | F.PL_BOUT | F.PL_BRAS : 0);
 test('184 (a) : une Morsure posée qui n\'a pas pris n\'est pas une morsure, ni un bras ouvert plus loin', () => {
   const dit = s1 => modeleDe(lire({ contact: SIENNES, ...MIENNE, s1 })).tombes.map(t => net(t.texte));
-  assert.deepEqual(dit({ porteeLame: () => 0 }), ['3 cellules d\'Azur s\'usent contre toi, la première tombe dans 2 pouls']);
-  assert.deepEqual(dit({ porteeLame: BRAS }), ['3 cellules d\'Azur mordues par toi, la première tombe dans 2 pouls']);
-  assert.deepEqual(dit({ porteeLame: (x, y) => (y >= 60 && x >= 60 ? F.PL_TRAIT | F.PL_BRAS : 0) }), ['3 cellules d\'Azur s\'usent contre toi, la première tombe dans 2 pouls'], 'le bras d\'une autre Morsure, plus loin');
+  assert.deepEqual(dit({ porteeLame: () => 0 }), ['3 cellules d\'Azur s\'usent contre toi, la première tombe en moins de 12 s']);
+  assert.deepEqual(dit({ porteeLame: BRAS }), ['3 cellules d\'Azur mordues par toi, la première tombe en moins de 12 s']);
+  assert.deepEqual(dit({ porteeLame: (x, y) => (y >= 60 && x >= 60 ? F.PL_TRAIT | F.PL_BRAS : 0) }), ['3 cellules d\'Azur s\'usent contre toi, la première tombe en moins de 12 s'], 'le bras d\'une autre Morsure, plus loin');
 });
 
 test('184 (a) : une Morsure d\'Azur, dans une vraie partie — « mordue par Azur » se dit quand son bras, celui de la règle, tient la cellule qui te touche ; jamais avant qu\'elle ait pris', () => {
@@ -106,14 +107,14 @@ test('184 (a) : une Morsure d\'Azur, dans une vraie partie — « mordue par Azu
 
 test('184 (a) : une Morsure qu\'Azur annonce seulement ne mord pas encore, un pouls passé', () => {
   const de = tEffet => { const j2 = { intentionsAutres: [[AZUR, G.morsure, 66, 52, 1, tEffet]] }; return modeleDe(...[235, 239, 299, 300].map(tic => lire({ contact: PRES, j2, tic }))).tombes.map(t => net(t.texte)); };
-  assert.deepEqual(de(420), ['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls']);
-  assert.deepEqual(de(-1), ['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls']);
+  assert.deepEqual(de(420), ['2 cellules à toi s\'usent contre Azur, la première tombe en moins de 6 s']);
+  assert.deepEqual(de(-1), ['2 cellules à toi mordues par Azur, la première tombe en moins de 6 s']);
 });
 
 test('184 (a) : le bras d\'une Morsure d\'Azur part de son corps à elle, pas de celui du joueur : elle vise loin dans ton corps, et mord où elle te touche', () => {
   // elle vise (52, 52), quinze cellules derrière la tête du bras : tracé depuis ton corps, son bras n'irait nulle part, et rien ne serait dit mordu
   const de = (x, y) => { const j2 = { intentionsAutres: [[AZUR, G.morsure, x, y, 1, -1]] }; return modeleDe(...[235, 239, 299, 300].map(tic => lire({ contact: PRES, j2, tic }))).tombes.map(t => net(t.texte)); };
-  assert.deepEqual(de(52, 52), ['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls']);
+  assert.deepEqual(de(52, 52), ['2 cellules à toi mordues par Azur, la première tombe en moins de 6 s']);
 });
 
 // ---------------------------------------------------------------- (b) le prix d'une Poussée
@@ -130,9 +131,9 @@ test('184 (b) : l\'aperçu d\'une Poussée dit ce qu\'elle prend au Trésor, et 
   const P = { type: 'pousser', epingle: 3 };
   // (refondu à la décision 182 (a) et (c) du J3, § 0.64 : elle paie ses cellules, 0,75 S chacune, quinze au plus ; formes d'avant : « Poussée · Trésor : 15 S de
   // moins », tout le Trésor, « 40 S de moins », son plafond, et « 15 S de moins · Revenu + 3 · Entretien : 1 S de plus »)
-  assert.equal(apercu(P, 15, [], 8), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins\nAppel bloqué 1 pouls');
-  assert.equal(apercu(P, 60, [], 15), 'Poussée · 15 cellules en 6 s · Trésor : 11 S de moins\nAppel bloqué 1 pouls', 'quinze cellules au plus');
-  assert.equal(apercu(P, 15, [3, -1], 8), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins · Revenu + 3 · Entretien : 1 S de plus\nAppel bloqué 1 pouls');
+  assert.equal(apercu(P, 15, [], 8), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins\nAppel bloqué 6 s');
+  assert.equal(apercu(P, 60, [], 15), 'Poussée · 15 cellules en 6 s · Trésor : 11 S de moins\nAppel bloqué 6 s', 'quinze cellules au plus');
+  assert.equal(apercu(P, 15, [3, -1], 8), 'Poussée · 8 cellules en 4 s · Trésor : 6 S de moins · Revenu + 3 · Entretien : 1 S de plus\nAppel bloqué 6 s');
   assert.equal(apercu({ type: 'mordre', cible: AZUR, x: 67, y: 52 }, 15).split('\n')[0], 'Morsure · effet : ton sucre ne change pas', 'un autre acte garde sa phrase');
   for (const t of [apercu(P, 15, [], 8), apercu(P, 15, [3, -1], 8)]) conforme(t);
 });
@@ -141,8 +142,8 @@ test('184 (b) : l\'aperçu d\'une Poussée dit ce qu\'elle prend au Trésor, et 
 
 test('184 (c) : plus de cellules grises que de vives autour de celles qui s\'usent, « un reste d\'Azur » ; autant ou moins, « Azur »', () => {
   const dit = gris => { const [t] = modeleDe(lire({ contact: PRES, gris })).tombes; return [net(t.texte), t.reste]; };
-  assert.deepEqual(dit([[67, 51], [67, 52]]), ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', true]);
-  assert.deepEqual(dit([[67, 51]]), ['2 cellules à toi s\'usent contre Azur, la première tombe dans 1 pouls', false]);
+  assert.deepEqual(dit([[67, 51], [67, 52]]), ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe en moins de 6 s', true]);
+  assert.deepEqual(dit([[67, 51]]), ['2 cellules à toi s\'usent contre Azur, la première tombe en moins de 6 s', false]);
   // autant des deux : ELLE sans la cellule (67, 53), une vive et une grise
   const v = lire({ contact: PRES, gris: [[67, 51]], etrangers: ELLE.filter(([x, y]) => !(x === 67 && y === 53)) }); assert.match(net(modeleDe(v).tombes[0].texte), /contre Azur/);
 });
@@ -150,8 +151,8 @@ test('184 (c) : plus de cellules grises que de vives autour de celles qui s\'use
 // (Décision 187 b, M7 de la seconde contre-épreuve) une Morsure d'Azur qui a pris tient aussi les cellules grises de sa souche : elles ne mordent pas, elles usent
 test('187 (b), M7 : dans le bras d\'une Morsure d\'Azur, une cellule usée surtout par un reste gris n\'est pas « mordue par Azur » : elle s\'use contre un reste', () => {
   const j2 = { intentionsAutres: [[AZUR, G.morsure, 66, 52, 1, -1]] }, dit = gris => { const m = modeleDe(...[235, 239, 299, 300].map(tic => lire({ contact: PRES, gris, j2, tic }))); return [net(m.tombes[0].texte), net(m.tombes[0].court)]; };
-  assert.deepEqual(dit([]), ['2 cellules à toi mordues par Azur, la première tombe dans 1 pouls', '2 à toi mordues par Azur : 1 pouls']);
-  assert.deepEqual(dit([[67, 51], [67, 52]]), ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', '2 à toi contre un reste d\'Azur : 1 pouls']);
+  assert.deepEqual(dit([]), ['2 cellules à toi mordues par Azur, la première tombe en moins de 6 s', '2 à toi mordues par Azur : 6 s']);
+  assert.deepEqual(dit([[67, 51], [67, 52]]), ['2 cellules à toi s\'usent contre un reste d\'Azur, la première tombe en moins de 6 s', '2 à toi contre un reste d\'Azur : 6 s']);
 });
 
 // (Refondu à la décision 186 (i) : rejouée contre l'Azur de son jour, la partie de la graine 14 n'a plus ce combat-là. Forme d'avant : graine 14, tic 2 571, en
@@ -164,7 +165,7 @@ test('184 (c) : partie du cinquième joueur neuf, graine 21, 6:32 — le reste g
     for (const i of perdent(v, t, F.JOUEUR)) for (const j of huit(v.W, i)) if (monde.proprio[j] === AZUR && T.cF[j] > 0) f[monde.tDelie[j] >= 0 ? 'gris' : 'vif'] += T.cF[j] / T.cK[j];
     vu = [net(t.texte), f.gris > 2 * f.vif, f.vif > 0];
   });
-  assert.deepEqual(vu, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe dans 1 pouls', true, true]);
+  assert.deepEqual(vu, ['3 cellules à toi s\'usent contre un reste d\'Azur, la première tombe en moins de 6 s', true, true]);
 });
 
 test('184 (c) : une rupture par l\'usure nomme elle aussi ce qui l\'a le plus usée', () => {
@@ -220,7 +221,7 @@ test('184 (e) : la Lame armée, une cellule d\'Azur éclairée, la ligne d\'aide
     assert.equal(dite, 'Passe par la lumière : tout ton trait coupe · gratuit chez toi, 1 Appel chez une rivale'); conforme(dite);
     const zone = Uint8Array.from(v.porteeLame); for (let i = 0; i < v.N; i++) if (v.proprio[i] === AZUR) v.porteeLame[i] = 0;
     v.tic++; assert.match(aide(), /^Lame : trace un trait en travers d'une veine · gratuit chez toi/, 'rien d\'elle n\'est à portée');
-    v.porteeLame.set(zone); v.jetons[F.JE_LIBRES] = 0; v.tic++; assert.match(aide(), /^Aucun Appel libre : la Lame ne coupe que chez toi/);
+    v.porteeLame.set(zone); v.jetons[F.JE_LIBRES] = 0; v.tic++; assert.match(aide(), /^Sans Appel libre, la Lame ne coupe que ton corps\.$/);
     rendreTrame(P, t.buffer); vus++;
   } });
   assert.equal(vus, 1);
@@ -256,7 +257,7 @@ test('184 (f) : la feuille d\'une cellule grise ne dit « il use encore » que s
   assert.ok(feuille({}).includes('Reste d\'Azur : coupé de son cœur.'), feuille({}).join(' | '));
   assert.ok(feuille({ contact: PRES }).includes('Reste d\'Azur : coupé de son cœur, il use encore ce qui le touche.'), feuille({ contact: PRES }).join(' | '));
   const tombe = GRIS.map(([x, y]) => [x, y, 6]), dit = contact => net(modeleDe(lire({ gris: GRIS, contact })).restes[0].texte);
-  assert.equal(dit(tombe), 'Reste d\'Azur : coupé de son cœur, il tombe dans 6 pouls'); assert.equal(dit([...tombe, [66, 52, 5]]), 'Reste d\'Azur : il use encore ce qui le touche, et tombe dans 6 pouls');
+  assert.equal(dit(tombe), 'Reste d\'Azur : coupé de son cœur, il tombe en moins de 36 s'); assert.equal(dit([...tombe, [66, 52, 5]]), 'Reste d\'Azur : il use encore ce qui le touche, et tombe en moins de 36 s');
   for (const t of [dit([]), dit(tombe), ...feuille({}).filter(l => /^Reste/.test(l))]) conforme(t);
 });
 

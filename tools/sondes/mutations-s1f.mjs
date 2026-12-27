@@ -32,7 +32,7 @@ const MUTATIONS = [
   ['A6', 'l\'aperçu compte chaque cran avec la portée du cran en cours', AP, 'blocsCran(monde, org, 12, 2)', 'blocsCran(monde, org, 12, org.etat.curiosite)', attend],
   ['A7', 'une pointe sans direction garde l\'ancienne (K6b)', PO, "if ((best < -1e8) | (egal === 1)) { front[i] = 0; bdir[i] = choisie === 1 ? 8 : bdir[i]; continue; }", "if ((best < -1e8) | (egal === 1)) { front[i] = 0; continue; }", pousse],
   ['B1', 'la bulle ne compte pas ce qui est ouvert en bas', HU, 'z.liste[2] = ouvert;', '', ecran],
-  ['B2', 'aucune place cherchée quand toutes celles autour du point coupent un panneau', HU, '  if (pire >= POIDS_LOIN) {', '  if (false) {', ecran],
+  // (T2b-4, décision 208 b 4) B2, « aucune place cherchée quand toutes celles au-dessus de la ligne du bas coupent un panneau », est T3 de mutations-s1e.mjs
   ['B3', 'au banc de la fenêtre, le temps des images compte encore', PG, 'if (!enTics) temps += rdt;', 'temps += rdt;', ['tests/fenetre-s1.test.mjs']],
   ['B4', 'la bulle ignore la hauteur vraie de l\'Économie', HU, 'z.liste[5] = v && v.economie;', '', fenetre],
   ['B5', 'la bulle ignore la hauteur vraie de la Menace', HU, 'z.liste[4] = v && v.menace;', '', fenetre],
@@ -47,7 +47,7 @@ const MUTATIONS = [
   ['C6', 'l\'état dans la couleur d\'un refus', EJ, "COULEUR_ETAT = '#f1ead6'", "COULEUR_ETAT = '#f0c0a8'", ecran],
   ['C7', 'l\'Éveil en portrait sans ligne d\'état', EJ, 'refusPortrait = disposee.portrait === true;', '', ecran],
   ['C8', 'la ligne d\'état élargit le panneau Économie sous la bulle', HU, '.hud .economie .corps { margin-top: 4px; max-width: calc(186px', '.hud .economie .corps { margin-top: 4px; max-width: calc(260px', ecran],
-  ['D1', 'l\'Appel redessiné en disque sur sa cible', LE, 'ctx.beginPath(); goutteEpingle(x, y); ctx.stroke();', 'ctx.beginPath(); ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();', ecran],
+  ['D1', 'l\'Appel redessiné en disque sur sa cible', LE, 'else goutteEpingle(x, y); ctx.stroke();', 'else ctx.arc(x, y, 8, 0, 2 * Math.PI); ctx.stroke();', ecran],
   ['D2', 'l\'Appel en attente en disque sur sa cible', LE, "else if (a.genre === 'appel') goutteEpingle(x, bas);", "else if (a.genre === 'appel') ctx.arc(x, bas, 9, 0, 2 * Math.PI);", ecran],
   ['D3', 'la tête d\'une épingle ne se touche pas', SE, 'tete = Math.min(tete, Math.max(0,', 'tete = Math.min(Infinity, Infinity + Math.max(0,', ecran],   // (S1-2c1 : la plus proche des jalons d'une Route)
   ['E1', 'une Morsure sans effet ne s\'use pas', IN, 'return monde.tic - t.vu >= usure && !suspendue(org, t.n);', 'return false;', obeit],

@@ -15,6 +15,7 @@
 //   (Décision 187 a : un mot d'un autre remède que la cause vraie n'attend plus son pouls ; son plancher est de deux secondes, que lit arret-187.mjs.)
 // (Décision 190 a et b, § 0.72) « Il attend du sucre » se dit après dix secondes, et non cinq : une tranche dont la cause est « sucre » se compte sur vingt secondes, les
 //   autres sur dix comme avant. Septième cause, entre l'usure et le sucre : `dabord`, une autre épingle passe d'abord et celle-ci en reçoit moins qu'elle.
+// (Décision 208, lot T2b-4) De même sans [D'abord], quand une autre reçoit dix fois plus de pointes ; cette cause attend dix secondes, comme le sucre : sa tranche en compte vingt.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { avancerPartie, creerPartie, journal, mondeDe, prendreTrame, rendreTrame } from '../../src/jeu/partie.js';
@@ -31,8 +32,9 @@ const plusFrequent = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] 
 export const trancheFermee = (n, cause) => n >= 200 || (n >= 100 && cause !== 'sucre');
 /** (Décision 190 b) L'épingle de rang `r` de `org` passe-t-elle derrière celle qui porte « d'abord » ? Lu dans la règle : les pointes que chacune a servies depuis un pouls. */
 export function passeApres(org, r) {
-  const d = org.epingleDabord?.[0] ?? 0, I = org.etat.intentions; if (d === 0 || I[r].n === d) return false;
-  const p = I.findIndex(e => e.n === d), servie = k => { let s = 0; for (let c = 0; c < 6; c++) s += org.serviesEpingles[7 * c + k + 1]; return s; };
+  const d = org.epingleDabord?.[0] ?? 0, I = org.etat.intentions, servie = k => { let s = 0; for (let c = 0; c < 6; c++) s += org.serviesEpingles[7 * c + k + 1]; return s; };
+  if (d === 0) return I.some((e, k) => k !== r && 10 * servie(r) < servie(k));   // (208)
+  if (I[r].n === d) return false; const p = I.findIndex(e => e.n === d);
   return p >= 0 && (servie(r) === 0 || servie(r) < servie(p));
 }
 
@@ -69,7 +71,7 @@ export function creerJuge(m) {
       let r = A.get(e.n); if (!r || r.x !== e.x || r.y !== e.y) { calcul.calculer(m.mur, [e.y * L + e.x], 1); r = { x: e.x, y: e.y, G: Float64Array.from(calcul.dist), regle: 1e9, droite: 1e9, t: m.tic }; A.set(e.n, r); }
       const G = i => r.G[i], O = i => { const x = Math.abs(i % L - e.x), y = Math.abs(((i / L) | 0) - e.y); return 5 * Math.max(x, y) + 2 * Math.min(x, y); };
       const g = etat(org, G, morts), o = etat(org, O, morts); if (g.tete < 0 || g.d === 0) continue;
-      const s = { type: e.type, sans: org.sansProgres[rang], avance: g.d < r.regle, avanceDroite: o.d < r.droite, atteinte: o.d === 0 }; if (s.avance) r.t = m.tic; r.regle = Math.min(r.regle, g.d); r.droite = Math.min(r.droite, o.d); S.set(e.n, s);
+      const s = { type: e.type, place: (org.epingleDabord?.[0] ?? 0) === 0, sans: org.sansProgres[rang], avance: g.d < r.regle, avanceDroite: o.d < r.droite, atteinte: o.d === 0 }; if (s.avance) r.t = m.tic; r.regle = Math.min(r.regle, g.d); r.droite = Math.min(r.droite, o.d); S.set(e.n, s);
       // par la règle : toutes les têtes à égale distance, les pas fermés par un coin compris
       let libres = 0, plaies = 0, barrees = 0, vise = false; s.fin = 0;
       for (let k = 0; k < org.n; k++) {
@@ -80,7 +82,8 @@ export function creerJuge(m) {
       const ferme = vise || (plaies > 0 && libres === 0), barre = libres === 0 && barrees > 0, mure = g.d >= LOIN, apres = passeApres(org, rang);
       s.cause = mure ? 'mur' : g.dd < g.d ? 'coupe' : ferme ? 'plaie' : barre ? 'rivale' : g.morts > 0 ? 'usure' : apres ? 'dabord' : 'sucre';
       // dès trois secondes sans avancer (l'écran compte aussi quand la règle attend). « Coupé » : à cet instant, une part détachée est plus près que tout le corps relié
-      if (s.sans >= DEBUT || m.tic - r.t >= DEBUT - 20) { reliees ??= relies(org); let pres = 1e9, detache = 1e9; for (let i = 0; i < N; i++) if (m.proprio[i] === 1) { if (reliees.has(i)) pres = Math.min(pres, r.G[i]); else detache = Math.min(detache, r.G[i]); } s.vrai = { coupe: detache < pres, plaie: ferme, rivale: barre, mur: mure, usure: g.morts > 0, dabord: apres, sucre: !ferme && !barre && !mure && !apres }; }
+      // (T2b-4, 208 b 3 : un bras coupé le dit après deux secondes, qu'il avance ou non ; forme d'avant : `vrai` seulement près de cinq secondes sans progrès)
+      { reliees ??= relies(org); let pres = 1e9, detache = 1e9; for (let i = 0; i < N; i++) if (m.proprio[i] === 1) { if (reliees.has(i)) pres = Math.min(pres, r.G[i]); else detache = Math.min(detache, r.G[i]); } s.vrai = { coupe: detache < pres, plaie: ferme, rivale: barre, mur: mure, usure: g.morts > 0, dabord: apres, sucre: !ferme && !barre && !mure && !apres }; }
       // par la distance droite : la cascade du directeur
       { const t = o.tete, dt = o.d; let c = 0, mur = 0, pl = 0, lib = 0; for (let v = 0; v < 8; v++) { const q = t + V[v]; if (O(q) >= dt) continue; if (m.mur[q]) mur++; else if (m.proprio[q] !== 0 && m.proprio[q] !== 1) c++; else if (plaie(q)) pl++; else if (m.proprio[q] === 0) lib++; }
         s.droite = o.dd < dt ? 'coupe' : m.front[t] === 1 && plaie(t + V[m.bdir[t] & 7]) ? 'plaie' : lib === 0 && pl > 0 ? 'plaie' : lib === 0 && c > 0 ? 'rivale' : lib === 0 && mur > 0 ? 'mur' : o.morts > 0 ? 'usure' : apres ? 'dabord' : 'sucre'; }
@@ -104,7 +107,7 @@ export function jugerPartie(graine, ordres, fin = Infinity, azur = null) {
         const q = a[d]; if (s.type === ROUTE) continue; if (d === 'droite' && s.atteinte) continue;
         if (d === 'regle' ? s.avance : s.avanceDroite) { q.n = 0; q.J = {}; q.E = {}; continue; }
         const c = d === 'regle' ? s.cause : s.droite; q.J[c] = (q.J[c] ?? 0) + 1; if (dit !== null) q.E[dit.cause] = (q.E[dit.cause] ?? 0) + 1;
-        q.n++; if (q.n >= 100 && trancheFermee(q.n, plusFrequent(q.J))) { R.tranches.push({ n, t: v.tic, d, juge: plusFrequent(q.J), ecran: plusFrequent(q.E) }); q.n = 0; q.J = {}; q.E = {}; }
+        q.n++; const c1 = plusFrequent(q.J); if (q.n >= 100 && trancheFermee(q.n, c1 === 'dabord' && s.place ? 'sucre' : c1)) { R.tranches.push({ n, t: v.tic, d, juge: plusFrequent(q.J), ecran: plusFrequent(q.E) }); q.n = 0; q.J = {}; q.E = {}; }
       }
       if (dit !== null && s.vrai) { vu(R.tics, dit.cause, s.vrai[dit.cause]); if (dit.t0 === v.tic) vu(R.neufs, dit.cause, s.vrai[dit.cause]); }
     }

@@ -17,6 +17,7 @@ import { politiqueLampe, creerMemoireLampe } from '../src/interface/automates/po
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
+import { placeExiste } from './aides/bulles-208.mjs';
 
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)];
 const NOTIONS = ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'priorite', 'tenir', 'troc'];
@@ -45,12 +46,14 @@ test('n2 (contre-s1-1e.md) : la bulle du Délié et celle du scalpel ne couvrent
   }
 });
 
+// (refondu, décisions 206 d et 208 b 4 : elle est écartée de la ligne du bas, et n'y redescend pas sous les yeux ; forme d'avant : « l'épingle est partie, elle revient sous l'Économie »)
 test('n3, Z15 (contre-s1-1e.md) : la bulle du Délié écartée d\'une épingle garde sa place d\'une image à l\'autre tant que cette place reste libre, au lieu de suivre le moindre mouvement de la carte', () => {
   for (const [l, h] of TAILLES) {
-    const d = disposition(l, h, { j2: true, u1: true }), camera = cam(l, h, d.marges), sortie = {}, image = (x, y) => { const b = modeleHud({ vue: lire({ epingles: [{ numero: 1, x, y, t0: 100 }] }), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }, sortie).bulle; return [b.x, b.y]; };
+    const d = disposition(l, h, { j2: true, u1: true }), camera = cam(l, h, d.marges), image = (x, y) => { const b = modeleHud({ vue: lire({ epingles: [{ numero: 1, x, y, t0: 100 }] }), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }, sortie).bulle; return [b.x, b.y]; };
+    let sortie = {};
     // deux épingles sous la place d'origine de la bulle, dont l'une l'enverrait seule ailleurs que l'autre
     const libre = modeleHud({ vue: lire({}), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }).bulle, sous = [], seule = new Map();
-    for (let y = 4; y < 100; y++) for (let x = 4; x < 100; x++) {
+    for (let y = 64; y < 100; y++) for (let x = 4; x < 100; x++) {
       const b = modeleHud({ vue: lire({ epingles: [{ numero: 1, x, y, t0: 100 }] }), etat: {}, camera, disposition: d, notions: NOTIONS, bulle: DELIE }).bulle;
       if (b.x !== libre.x || b.y !== libre.y) { sous.push([x, y]); seule.set(`${x},${y}`, { x: b.x, y: b.y, l: b.l, h: b.h }); }
     }
@@ -59,9 +62,9 @@ test('n3, Z15 (contre-s1-1e.md) : la bulle du Délié écartée d\'une épingle 
     let paires = 0;
     for (const A of sous.filter((_, k) => k % 5 === 0)) for (const B of sous.filter((_, k) => k % 7 === 0)) {
       const a = seule.get(String(A)), b = seule.get(String(B)); if ((a.x === b.x && a.y === b.y) || coupent(a, tete(B))) continue;
-      const une = image(...A); if (une[0] !== a.x || une[1] !== a.y) { image(52, 52); continue; }
+      sortie = {}; const une = image(...A); assert.deepEqual(une, [a.x, a.y]);
       paires++; assert.deepEqual(image(...B), une, `${l} × ${h} : ${A} puis ${B}`);
-      assert.deepEqual(image(52, 52), [libre.x, libre.y], `${l} × ${h} : l'épingle est partie, elle revient sous l'Économie`);
+      assert.deepEqual(image(52, 52), une, `${l} × ${h} : l'épingle est partie, elle reste où on la lit`);
       if (paires >= 40) break;
     }
     assert.ok(paires > 0, `${l} × ${h} : ${paires} paires`);
@@ -74,18 +77,22 @@ test('154 (q.5), vu au Détour : la ligne d\'un refus ne couvre ni la plaque ni 
   for (const [l, h] of TAILLES) {
     const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
     hud.disposer(l, h, { u1: true, j2: true }); const d = ecran.disposer(l, h, { u1: true, j2: true }), camera = cam(l, h, d.marges), sortie = {}, vue = lire({});
-    const image = (menaces, bulle = null) => {
-      const m = modeleHud({ vue, etat: { refus: { commande: 'appeler', raison: 3, tic: 290 } }, camera, disposition: d, notions: NOTIONS, menaces, bulle }, sortie); ecran.image(m, null, null, {}, {});
+    const image = (menaces, bulle = null, datees = []) => {
+      const m = modeleHud({ vue, etat: { refus: { commande: 'appeler', raison: 3, tic: 290 } }, camera, disposition: d, notions: NOTIONS, menaces, bulle, datees }, sortie); ecran.image(m, null, null, {}, {});
       const s = role(document.body, 'refus').style; return { b: m.bulle, x: parseFloat(s.left), y: parseFloat(s.top), l: parseFloat(s.width), h: parseFloat(s.height) };
     };
-    const seul = image([]); let bouge = 0; const fautes = [];
+    const seul = image([]); let bouge = 0, serrees = 0; const fautes = [];
     for (let my = 40; my < h - 40; my += 12) for (const mx of [l / 2, l / 2 - 120, l / 2 + 120]) {
       const Z = { x: mx, y: my, l: 196, h: 140 }, r = image([Z], { id: `b-${my}-${mx}`, titre: 'Première fois', texte: 'Le scalpel coupera ici.', ancre: { genre: 'monde', x: 52, y: 20 } });
       if (coupent(r, { x: Z.x - Z.l / 2, y: Z.y - Z.h / 2, l: Z.l, h: Z.h }) || r.y < 4 || r.y + r.h > h) fautes.push([mx, my, r.y]);
       if (coupent(r.b, r)) fautes.push(['bulle', mx, my]);
+      // (décision 208 b, 4 : la bulle est en bas, loin de lui) tout le bas pris, elle monte jusqu'au refus, là où il est vraiment
+      const bas = { x: 0, y: r.y + r.h + 8 * d.e, l, h: h }, prises = [bas, r, ...['objectif', 'menace', 'economie', 'temps', 'plus', 'moins', 'pouls', 'lame', 'lentille', 'addition', 'tresor', 'alterne'].map(k => d.places[k]).filter(Boolean)];
+      if (r.y === seul.y || !placeExiste(d, prises, 270 * d.e, 110 * d.e)) continue;
+      const s = image([Z], { id: `s-${my}-${mx}`, titre: 'Première fois', texte: 'Le scalpel coupera ici.', ancre: { genre: 'place', place: 'economie', x: 0, y: 0 } }, [bas]); serrees++; if (coupent(s.b, s)) fautes.push(['bulle, le bas pris', mx, my]);
       if (r.y !== seul.y) bouge++; else assert.ok(!coupent(seul, { x: Z.x - Z.l / 2, y: Z.y - Z.h / 2, l: Z.l, h: Z.h }));
     }
-    assert.ok(bouge > 0, `${l} × ${h}`); assert.deepEqual(fautes, [], `${l} × ${h}`);
+    assert.ok(bouge > 0, `${l} × ${h}`); if (l > h) assert.ok(serrees > 3, `${l} × ${h} : ${serrees}`); assert.deepEqual(fautes, [], `${l} × ${h}`);
     assert.equal(image([]).y, seul.y, 'elle revient');
   }
 });

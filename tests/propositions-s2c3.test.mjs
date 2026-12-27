@@ -200,9 +200,12 @@ test('161 h, 162 : au plus un message à la fois : [Mordre], puis la bulle déj�
   assert.equal(jouer(Q, m, 1, { h, etat: { ...REPOS, jusquici: DEMANDE }, ctx: { rencontre: R }, monde: coupe })[0], 'mordre');
   // la page (que la suite n'ouvre pas) : la proposition, sinon la bulle de rencontre, dont le temps attend ; la ligne du carnet se tait
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
-  assert.match(src, /bulleVue = rencontres && !vise \? propositions\.proposition\(\) \?\? rencontres\.bulle\(\) : null/); assert.match(src, /ligne = propose \|\| redite\(bulleVue, dite\) \? null : dite/);
-  // (T2b-12, décision 226 b) et la fermeture d'une feuille dont elle couvrirait le trait ; avant : « propositions.proposition() !== null) », la parenthèse fermée là
-  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null \|\| bulleCede\.cede\(\)\)/);
+  // (T2b-4, décision 206 b, 5) la première fois d'un signe vient après elles ; forme d'avant : « … ?? rencontres.bulle() : null » ; (215 d, T2b-9) l'une et l'autre cèdent à la ligne d'une coupe annoncée (ligne-bas.js), forme d'avant : « … ?? rencontres.bulle() ?? premieres.bulle() : null »
+  assert.match(src, /bulleVue = rencontres && !vise \? propositions\.proposition\(\) \?\? bulleQuiReste\(carnet, rencontres\.bulle\(\) \?\? premieres\.bulle\(\)\) : null/);
+  // (refondu, décisions 206 d et 208 b 4 ; forme d'avant : « ligne = propose || redite(bulleVue, dite) ? null : dite ») : sous toute bulle, et elle attend (ligne-bas.js)
+  assert.match(src, /dite = ligneDuBas\(carnet, bulleVue, temps\), ligne = vise \? null : dite/);
+  // (215 d, T2b-9) elle attend aussi sous la ligne d'une coupe annoncée ; forme d'avant : « … || propositions.proposition() !== null) » ; (T2b-12, décision 226 b) et la fermeture d'une feuille dont elle couvrirait le trait ; forme d'avant : « … || cede(rencontres.bulle())) »
+  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null \|\| cede\(rencontres\.bulle\(\)\) \|\| bulleCede\.cede\(\)\)/);
 });
 
 // ---------------------------------------------------------------- à l'écran : la case, la bulle, son bouton
@@ -241,9 +244,8 @@ test('161 h, 168 e : au portrait aussi, la bulle est là, hors des panneaux et d
     for (const q of ['addition', 'tresor', 'alterne', 'objectif', 'menace', 'lentille', 'pouls', 'moins', 'plus', 'pause', 'vitesse', 'temps', 'barre', 'carnetPage']) if (d.places[q]) assert.ok(!coupe(m.bulle, d.places[q]), `${L}, ${nom} : la bulle coupe ${q}`);
     // (vraie page, Le détour : au disque, elle cachait « Objectif · flocon riche », que la toile ne dit pas au portrait) sa place : sous les boutons, au-dessus de la barre
     assert.ok(m.bulle.y >= d.places.moins.y + d.places.moins.h && m.bulle.y + m.bulle.h <= d.places.barre.y, `${L}, ${nom} : sous les boutons, au-dessus de la barre : ${m.bulle.y}`);
-    // (refondu, décision 190 h ; forme d'avant : toujours de son haut, et le trait traversait [Pause]) son trait, de son haut à la chose, ou du haut du bouton qu'il traversait
-    const T = m.bulle.trait, sous = ['lentille', 'pouls', 'moins', 'plus', 'temps'].map(q => d.places[q]).find(q => q && T.x0 > q.x && T.x0 < q.x + q.l && q.y < m.bulle.y);
-    assert.deepEqual([T.y0, Math.round(T.x1)], [sous ? sous.y : m.bulle.y, Math.round(versEcran(camera, p.x + 0.5, p.y + 0.5).x)], `${L}, ${nom} : son trait, vers la chose`);
+    // (refondu, décisions 206 d et 208 b 4 ; formes d'avant : son trait, de son haut à la chose, puis du haut du bouton qu'il traversait, 190 h) elle sait où est la chose, que quatre coins entourent
+    { const q = versEcran(camera, p.x + 0.5, p.y + 0.5); assert.deepEqual([Math.round(m.bulle.vise.x), Math.round(m.bulle.vise.y)], [Math.round(q.x), Math.round(q.y)], `${L}, ${nom} : la chose désignée`); }
     if (ordreDit) assert.equal(role(document.body, `ordre-${ordreDit}`).getAttribute('data-propose'), '1', `${L}, ${nom} : la case bat`);
     else { const a = role(document.body, 'bulle-action'); assert.ok(visible(a)); a.declencher('click'); assert.deepEqual(faits.at(-1), ['mordre']); }
     // (refondu, décision 186 f ; forme d'avant : « .bulle, null, première rencontre, comme avant ») elle s'y montre : le détail à tests/petites-186.test.mjs
@@ -260,7 +262,7 @@ test('161 h : la fenêtre change de taille, téléphone tourné : la bulle repre
     const d = disposition(L, H, { j2: true, u1: true, barre }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
     const b = modeleHud({ vue: t.vue, etat: t.etat(), camera, disposition: d, notions, bulle }, sortie).bulle; assert.ok(b !== null, `${L} × ${H}`); return { x: b.x, y: b.y, l: b.l, h: b.h };
   };
-  const TAILLES = [[1400, 966], [823, 707], [707, 823], [369, 905], [905, 369], [390, 844], [844, 390]]; let changees = 0;
+  const TAILLES = [[1400, 966], [1400, 880], [823, 707], [707, 823], [369, 905], [905, 369], [390, 844], [390, 700], [844, 390]]; let changees = 0;
   for (const [La, Ha] of TAILLES) for (const [L, H] of TAILLES) {
     const page = {}, neuve = poser(L, H), avant = poser(La, Ha, page), b = poser(L, H, page); if (avant.x !== b.x || avant.y !== b.y) changees++;
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.l <= L && b.y + b.h <= H, `${La} × ${Ha} puis ${L} × ${H} : ${JSON.stringify(b)}`);

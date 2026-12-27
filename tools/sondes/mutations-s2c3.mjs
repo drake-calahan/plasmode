@@ -104,10 +104,10 @@ const MUTATIONS = [
   ['P15', '[Relier] se propose alors qu\'un passage est déjà posé', PR, 'E[k * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return null;', 'false) return null;', propose],
   // (P16 et P17 ôtées, lot T2b-6 : [Cœur] se tait, l'écran ne suit plus les pas d'un cœur pour le proposer. Formes d'avant : il se proposait à un cœur qui marche, à celui dont l'ordre part)
   ['P18', 'au portrait, la proposition ne se voit pas', HU, 'm.bulle = bulle && (d.u1 === true || d.portrait || proposition) ?', 'm.bulle = bulle && d.u1 === true ?', propose],
-  ['P19', 'au portrait, sa bulle couvre le disque', HU, 'if (d.portrait && pire > 0) {', 'if (false) {', propose],
+  // (T2b-4, décision 208 b 4) P19, « au portrait, sa bulle couvre le disque », est retirée : la ligne du bas y est sous le disque
   ['P20', 'au portrait, elle n\'attend pas la première rencontre qui s\'y montre', 'src/jeu/principal.js', 'contexte.rencontre = rencontres !== null && rencontres.montree();', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', propose],
-  ['P21', 'la fenêtre change de taille : la bulle garde sa place d\'avant', HU, ' && o.largeur === L && o.hauteur === H, x0 = o.x', ', x0 = o.x', propose],
-  ['P22', 'au portrait trapu, elle se pose plus bas que l\'écran', HU, 'couvre = y + h <= H - marge ? couvertureBulle(', 'couvre = true ? couvertureBulle(', propose],
+  ['P21', 'la fenêtre change de taille : la bulle garde sa place d\'avant', HU, ' && o.largeur === L && o.hauteur === H;   // (S1-2c3)', ';   // (S1-2c3)', propose],
+  // (T2b-4, décision 208 b 4) P22, « au portrait trapu, elle se pose plus bas que l'écran », est retirée : elle est à la ligne du bas, ou plus haut
   // (S1-2h, 188 c et e ; le motif de P24 suit la ligne muette de T2b-6) deux gardes sans essai (contre-s1-2c3, m2 : X20, X9)
   ['P23', '[Mordre] ne se propose que si le corps est près de l\'endroit demandé (X20)', 'src/interface/portee-morsure.js', 'return i >= 0 && defautPortee(', 'return i >= 0 && vue.proprio.some((p, k) => p === JOUEUR && Math.max(Math.abs(k % vue.W - demande.x), Math.abs(Math.floor(k / vue.W) - demande.y)) <= RAYON_DEMANDE + 2) && defautPortee(', gestes2],
   ['P24', '[Tenir] passe avant [Cœur] (X9)', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', texte: null, cause: null }),\n  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n", "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', texte: null, cause: null }),\n", gestes2],

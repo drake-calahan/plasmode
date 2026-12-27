@@ -96,7 +96,7 @@ const MUTATIONS = [
   ['B1', 'elle se pose sur le trait', VF, 'else if (!cede && bulle !== null) eviterTrait(A.trait, datees);', '', feu],
   ['B2', 'faute de place, elle reste dessus', VF, '{ m.bulle = null; cede = true; }', '{}', feu],
   ['B3', 'elle ne revient pas', VF, 'if (A === null) cede = false; else if (!cede', 'if (!cede && A !== null', feu],
-  ['B4', 'son temps passe pendant qu\'elle attend', JP, ' || bulleCede.cede()', '', feu],
+  ['B4', 'son temps passe pendant qu\'elle attend', JP, 'cede(rencontres.bulle()) || bulleCede.cede()', 'cede(rencontres.bulle())', feu],
   // P : 226 (b) : la page
   ['P1', 'le contrôle garde le point touché au-dessus de la feuille, comme avant', JP, 'hauteurFeuille: () => NaN', 'hauteurFeuille: () => 0', feu],
   ['P2', 'le glissement ne connaît pas les doigts', JP, 'vueFeuille.suivre(controle.gestes);', ';', feu],

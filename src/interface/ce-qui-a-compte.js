@@ -7,22 +7,22 @@
 // pu manger, était à la coupe, et 10 coupes sans effet sur 93 étaient créditées (docs/v2/s1/contre-163b-b.md, m1).
 // Et (décision 165 b, cahier § 0.47) ce que la carte dit quand rien de cela n'a compté : les flocons que chacun tenait à la fin de sa faim.
 import { VI_COEUR, IA_GENRE, IA_X, IA_Y, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, GI_NUMERO, GI_X, GI_Y, GI_TENU_RAYON, GI_LARGEUR,
-  GI_LIGNES, GI_RESTE, TENU_MIN, CE_LARGEUR, CE_SAT, SAT_LAMBEAU, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, JOUEUR, PROPRIO_MUR, VIDE, tenuDe, rayonDe,
+  GI_LIGNES, GI_RESTE, OB_FIN, TENU_MIN, CE_LARGEUR, CE_SAT, SAT_LAMBEAU, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, JOUEUR, PROPRIO_MUR, VIDE, tenuDe, rayonDe,
   CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S, GENRES_COUP } from './lecteur-trame.js';
 
 /**
  * Un suivi neuf. Ce qui se lit à la fin : le coup qui a pris ses derniers S, `baisse` (S, 0 : aucun), `quand` (son tic) et `parMorsure` (sinon une coupe) ; le plus
  * fort de la partie, de même, `forte`, `forteQuand` et `forteMorsure` ; `coupes` (−1 : nombre inconnu), `tuees` et `utiles`, tes coupes chez elle, les cellules qu'elles ont tuées, celles
  * qui lui ont pris du S ; `vus`, un bit par flocon tenu qu'Azur a visé jusqu'ici, `vises`, les mêmes quand le compte de sa merci est allé au bout ; `tiens` et `siens`, les flocons que tu tenais et ceux qu'elle tenait à la dernière
- * trame où la faim la laissait à ta merci (165 b). `tic` : celui de la dernière trame lue.
+ * trame où la faim la laissait à ta merci (165 b). `tic` : celui de la dernière trame lue ; `fin` (T2b-4, 199 d) : la fin datée du lieu (champ 14), −1 sans elle.
  */
-export const creerSuiviCompte = () => ({ tic: -1, baisse: 0, quand: -1, parMorsure: false, forte: 0, forteQuand: -1, forteMorsure: false, coupes: 0, tuees: 0, utiles: 0, vus: 0, vises: 0, tiens: 0, siens: 0 });
+export const creerSuiviCompte = () => ({ tic: -1, fin: -1, baisse: 0, quand: -1, parMorsure: false, forte: 0, forteQuand: -1, forteMorsure: false, coupes: 0, tuees: 0, utiles: 0, vus: 0, vises: 0, tiens: 0, siens: 0 });
 
 /** Lit une trame dans le suivi `s`. Une partie recommencée repart de zéro. Hors de la donnée `conduite` (VI_COEUR à −1), rien : la fin d'Azur ne montre plus son cœur, et la carte garde le dernier relevé. Sans allocation. */
 export function suivreCompte(vue, s) {
   const M = vue.vivres, tic = vue.tic;
   if (tic < s.tic) { s.baisse = 0; s.quand = -1; s.parMorsure = false; s.forte = 0; s.forteQuand = -1; s.forteMorsure = false; s.coupes = 0; s.tuees = 0; s.utiles = 0; s.vus = 0; s.vises = 0; s.tiens = 0; s.siens = 0; }
-  s.tic = tic;
+  s.tic = tic; s.fin = vue.objectif !== undefined ? vue.objectif[OB_FIN] : -1;
   if (vue.coups !== undefined) suivreCoups(vue.coups, s);
   if (M === undefined || M[VI_COEUR] < 0) return;
   // (la réunion de T2b) sa faim comptée jusqu'au bout, un flocon que tu prends n'y est plus pour rien, même à la dernière trame, ton choix fait et le compte retombé. Forme d'avant : « tu

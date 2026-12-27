@@ -22,6 +22,8 @@ export function goutte(x, y, n = 40) {
   return cellules.slice(0, n).map(([i, j]) => [i, j]);
 }
 
+/** (T2b-4, décision 193 c) `n` parts de cinq cellules, loin du corps : l'écran compte un corps délié dès cinq cellules (delies.js), et le champ 13 seul (`delie`) ne lui suffit plus. */
+export const partsDeliees = n => Array.from({ length: n }, (_, k) => segment(40, 6 + 4 * k, 44, 6 + 4 * k)).flat();
 /** Les cellules d'un segment de (x0, y0) à (x1, y1), pas à pas (une ligne d'une cellule de large, comme un squelette). */
 export function segment(x0, y0, x1, y1) {
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), cellules = [];

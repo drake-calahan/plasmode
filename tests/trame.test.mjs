@@ -47,7 +47,7 @@ function coder(e, L) {
     case 'gisementAtteint': return [T, e.numero - 1, e.org, 0];
     case 'gisementEpuise': return [T, e.numero - 1, 0, 0];
     case 'intentionAtteinte': return [T, e.epingle, e.org, e.y * L + e.x];
-    case 'coupe': return [T, e.org, e.cellules, e.partiel ? 1 : 0];
+    case 'coupe': return [T, e.org, e.cellules, (e.partiel ? 1 : 0) + (e.attaquant > 1 ? 2 * e.attaquant : 0)];   // (215 d, T2b-9) et la rivale qui a coupé ; forme d'avant : le bit de la coupe partielle seul
     case 'delie': return [T, e.org, e.corps, e.cellules];
     case 'coeurAffame': return [T, e.coeur, e.cible, e.org];
     case 'coeurDeplace': return [T, e.coeur, e.vers, CAUSES_DEPLACEMENT[e.cause]];

@@ -69,6 +69,18 @@ test('161 (i) : les mots d\'une Route et la bulle de première rencontre laissen
   }
 });
 
+test('161 (i), 208 b, 4 : à la ligne du bas, la bulle monte au-dessus de la goutte d\'un jalon, même si elle laisse sa cellule libre', () => {
+  // (décision 208 b, 4 : la bulle est en bas ; l'essai qui suit, d'avant, la cherchait près de son ancre, et n'y trouve plus de jalon)
+  const [l, h] = TAILLES[0], d = disposition(l, h, { j2: true, u1: true, barre: casesBarre(TOUT) }), C = d.places.carnet; let gouttes = 0;
+  for (let y = 76; y <= 100; y++) for (const x of [40, 52, 60]) {
+    const b = banc({ largeur: l, hauteur: h }); b.trame({ epingles: [{ numero: 5, x, y, t0: 100, type: 4 }], s1: { ordres: [[4, 0, 2, 0, 0, 3, 3, 60, 14, 60, 30, x, y, -1, -1, 1, 600]] } });
+    const p = surRang(b, [x, y], 1), pied = b.ecran([x, y]), B = placeBulle(d, b.camera, { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps.', ancre: { genre: 'monde', x: 20, y: 40 } }, undefined, b.vue);
+    assert.ok(p.x + RAYON <= B.x || p.x - RAYON >= B.x + B.l || p.y + RAYON <= B.y || p.y - RAYON >= B.y + B.h, `jalon ${[x, y]} : ${JSON.stringify([B.x, B.y, B.l, B.h, p])}`);
+    if (p.x > C.x && p.x < C.x + C.l && pied.y > C.y + C.h && p.y + RAYON > C.y + C.h - B.h && p.y - RAYON < C.y + C.h) gouttes++;
+  }
+  assert.ok(gouttes > 0, 'une goutte seule, sa cellule sous la ligne');
+});
+
 test('161 (i) : la bulle de première rencontre ne couvre pas la goutte du jalon qui reste, même si elle laisse sa cellule libre', () => {
   // (relevé : sans la hauteur de la goutte, 711 places sur les 5 000 essayées couvraient un rang, à 823 × 707 surtout)
   const [l, h] = TAILLES[0], d = disposition(l, h, { j2: true, u1: true, barre: casesBarre(TOUT) });

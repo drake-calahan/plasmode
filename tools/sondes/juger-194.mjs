@@ -24,7 +24,7 @@ const net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** La famille du livre que nomme une phrase du panneau : [motif, famille, vérification sur le flocon ou le pouls]. Écrite ici, sans lire textes/gain.js. */
 const DITS = [
   [/^(?:Flocon|(?=Un flocon)) ?(.+?) (vide|coupé de toi|perdu|se vide|moins tenu|partagé|donne moins)$/, 'flocon'], [/^Moins de restes au sol$/, 'sol'], [/^Moins pris (à|aux) .+$/, 'pris'], [/^Usé (au contact|contre .+)$/, 'combat'],
-  [/^\p{Lu}[\p{L} ]+ t'a coupé$/u, 'coupeElle'], [/^Ta coupe$/, 'coupe'], [/^Des cellules maigrissent$/, 'maigre'], [/^Fragment coupé de toi$/, 'delie'], [/^Branche rétractée$/, 'rendue'], [/^Le scalpel t'a pris$/, 'scalpel'],
+  [/^\p{Lu}[\p{L} ]+ t'a coupé$/u, 'coupeElle'], [/^Ta coupe$/, 'coupe'], [/^Des cellules maigrissent$/, 'maigre'], [/^Fragment coupé de toi$/, 'delie'], [/^Bras rétracté$/, 'rendue'], [/^Le scalpel t'a pris$/, 'scalpel'],
   [/^Ton cœur s'est déplacé$/, 'coeur'], [/^Cellules isolées mortes$/, 'isolee'], [/^(Tes veines ont épaissi|Ton corps a grandi|Ton corps coûte plus)$/, 'entretien'], [/^Second cœur fondu$/, 'lobe'],
   [/^Brûlé par la lampe$/, 'lampe'], [/^Carte exprimée$/, 'gene'], [/^Le sel brûle tes cellules$/, 'sel'], [/^Un de tes cœurs est mort$/, 'coeurMort'],
 ];

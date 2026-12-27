@@ -53,6 +53,10 @@
 // tout cela ne joue. Décision 163 (f) : ses vivres se comptent à son cœur, comme l'objectif (traiter.js, vivresDuCoeur) ; ce que
 // mange un lambeau tranché ne lui sert plus (forme d'avant : la réserve sous toutes ses cellules).
 //
+// Décision 215 (d) (lot T2b-9), sous la même donnée : une coupe annoncée se pare. L'annonce porte une de ses cellules (porteuse.js) ; si elle meurt, ou perd le chemin de son cœur, avant
+// l'échéance, la coupe tombe (suivreAnnonces, à chaque tic) et coûte ce que coûte une coupe qui part : le jeton 180 tics, la coupe du pouls ; pendant ce temps, le même passage du corps visé
+// n'est pas candidat (pontsVus), un autre bras si. Forme d'avant : à l'échéance, toute cellule d'elle à portée du trait, ou son territoire, prenait la suite ; tombée, elle réannonçait aussitôt.
+//
 // Décision 171 (sprint S1, cahier du J3 § 0.53), sous la même donnée : trois Appels puis attendre ne gagnent plus. (a) La hâte : un autre
 // organisme appelle sur un flocon de son côté (plus près d'un cœur d'elle que de l'endroit d'où il est parti) et elle en a moins de CONDUITE.sources sous
 // le corps de son cœur : un flocon vaut pour elle ce qu'il contient, comme affamée. (c) L'Appel gardé : servie par CONDUITE.sources flocons ou
@@ -79,7 +83,8 @@ import { creerCorps, naitre, nouveauCoeur } from '../corps.js';
 import { poserGisement } from '../sol.js';
 import { appelerEpingle, dejaTenue, TYPE_GISEMENT } from '../intention.js';
 import { estLichen, sousPacte, veineDuGue, areteDuSegment, reserveDuGue, ACTES_GUE, SEUIL_COUPE_GUE } from './lichen.js';
-import { couperDuGue } from '../coupe.js';
+import { couperDuGue, payerCoupe } from '../coupe.js';
+import { choisirPorteuse, caseAnnonce } from './porteuse.js';
 import { suivreDernier } from '../coups.js';
 import { proposerTroc, satisfactionOrganisme } from '../troc.js';
 import { estColonie } from '../retenue.js';
@@ -101,6 +106,8 @@ export const CONDUITE = Object.freeze({ faim: 200, bouchee: 100, ecart: 6, perte
 const conduite = monde => monde.etatJ2.lieu.conduite === 1;
 const CANDIDATS_MAX = 128 + 40 * (ADVERSAIRES_MAX - 1), MORSURES_MAX = 8, MORSURES_COEUR = 4, ETENDUES_MAX = 8, RETRACTER_MAX = 8, GISEMENTS_MAX = 32, TACHES_MAX = 32;
 const COUPES_MAX = 32;
+/** (Décision 215 d) Un Pont vu qui a une cellule à deux cases ou moins du milieu d'une coupe parée est le même passage : la plaie d'une coupe, la repousse d'un bras tranché. */
+const AUTOUR_PAREE = 2;
 // la coupe du gué du Lichen (lot R3 du J3, partie 2 § 2.3) : la marque de sa ligne de télégraphe (acte, sans emploi pour
 // une coupe ordinaire, qui garde 0) ; coupe ou entaille (décision 104 a, lot R34b ; avant, ACTE_GUE = 1 seul)
 const ACTE_GUE = ACTES_GUE.coupe, ACTE_GUE_ENTAILLE = ACTES_GUE.entaille;
@@ -442,6 +449,8 @@ function pontsVus(monde, org, q, T) {
   const { L, proprio, voisin, gisement } = monde, revele = org.revele, Q = monde.organismes[q], ql = Q.liste, qn = Q.n;
   const disc = T.disc, bas = T.bas, pere = T.pere, dir = T.dir, pile = T.pile, vus = T.vus, coupe = T.coupe;
   const gis = monde.etat.gisements;
+  // (décision 215 d) le passage dont la coupe vient d'être parée : le milieu de ce trait
+  const C = org.etatJ2.coupe, paree = C.paree >= 0 && monde.tic < C.fin ? C.paree : -1, px = paree % L, py = (paree - px) / L;
   // 1. Tarjan itératif (points d'articulation) ; vus[] : les cellules vues, dans l'ordre de leur découverte
   let nv = 0, temps = 0;
   for (let a = 0; a < qn; a++) { const i = ql[a]; if (revele[i] !== 0) disc[i] = 0; }
@@ -475,7 +484,7 @@ function pontsVus(monde, org, q, T) {
   for (let b = 0; b < nv; b++) {
     const s0 = vus[b]; if (coupe[s0] !== 1) continue;
     coupe[s0] = 2;
-    let sp = 0, mi = -1, md = Infinity, lo = s0, hi = s0;
+    let sp = 0, mi = -1, md = Infinity, lo = s0, hi = s0, ferme = false;
     pile[sp++] = s0;
     while (sp > 0) {
       const v = pile[--sp];
@@ -483,6 +492,7 @@ function pontsVus(monde, org, q, T) {
       let dv = Infinity;
       for (let e = 0; e < 8; e++) { const x = distanceRivale(monde, v + voisin[e]); if (x < dv) dv = x; }
       if (mi < 0 || dv < md || (dv === md && v < mi)) { mi = v; md = dv; }
+      if (paree >= 0 && Math.abs(v % L - px) <= AUTOUR_PAREE && Math.abs(((v / L) | 0) - py) <= AUTOUR_PAREE) ferme = true;
       for (let d = 0; d < 8; d++) {
         const w = v + voisin[d]; if (proprio[w] !== q || revele[w] === 0 || !ouvert(monde, v, d)) continue;
         if (w < lo) lo = w; if (w > hi) hi = w;
@@ -490,6 +500,7 @@ function pontsVus(monde, org, q, T) {
       }
       if (v < lo) lo = v; if (v > hi) hi = v;
     }
+    if (ferme) continue;
     // la corde : de la plus petite à la plus grande cellule (par indice) du morceau et de ses voisines vues
     const dx = (hi % L) - (lo % L), dy = ((hi - (hi % L)) / L) - ((lo - (lo % L)) / L), nn = Math.sqrt(dx * dx + dy * dy);
     if (!(nn > 0)) continue;
@@ -737,12 +748,41 @@ function telegraphier(monde, org, genre, x, y, cible, x1, y1, acte) {
     if (t[a].genre !== 0) continue;
     const l = t[a];
     l.genre = genre; l.x = x; l.y = y; l.cible = cible; l.tEffet = monde.tic + DELAI; l.x1 = x1; l.y1 = y1; l.acte = acte;
+    if (genre === G.coupeEtrangere && acte === 0 && conduite(monde)) porter(monde, org, l);
     publier(monde, 'telegraphe', { org: org.id, genre, x, y, cible, tEffet: l.tEffet });
     return l;
   }
   return null;
 }
 const vider = l => { l.genre = 0; l.x = -1; l.y = -1; l.cible = -1; l.tEffet = -1; l.x1 = -1; l.y1 = -1; l.acte = 0; };
+// (décision 215 d) la cellule d'elle qui porte l'annonce `l` ; un reste gris n'a pas de chemin à perdre
+function porter(monde, org, l) {
+  const C = org.etatJ2.coupe, i = choisirPorteuse(monde, org, l);
+  C.porteuse = i; C.reliee = i >= 0 && monde.tDelie[i] < 0 ? 1 : 0;
+}
+const lacher = C => { C.porteuse = -1; C.reliee = 0; };
+/**
+ * (Décision 215 d) À chaque tic, sous `conduite: 1` : l'annonce de coupe dont la porteuse est morte, ou coupée de son cœur, tombe, et se paie comme une coupe partie ; le passage visé
+ * reste fermé le temps que le jeton revienne. Quoi qui l'ait tuée : ta Lame, ta Morsure, la faim.
+ */
+export function suivreAnnonces(monde) {
+  if (!conduite(monde)) return;
+  const O = monde.organismes;
+  for (let o = 1; o < O.length; o++) {
+    if (!estRivale(monde, o)) continue;
+    const org = O[o], C = org.etatJ2.coupe, t = org.etatJ2.telegraphes, i = C.porteuse;
+    if (i < 0 || (monde.proprio[i] === o && (C.reliee === 0 || monde.tDelie[i] < 0))) continue;
+    for (let a = 0; a < t.length; a++) {
+      const l = t[a]; if (l.genre !== G.coupeEtrangere) continue;
+      const c = caseAnnonce(monde, org, l), x = c % monde.L;
+      C.paree = Math.round((l.y + l.y1) / 2) * monde.L + Math.round((l.x + l.x1) / 2); C.fin = payerCoupe(monde, org);
+      vider(l);
+      publier(monde, 'annonceTombee', { org: o, x, y: (c - x) / monde.L, genre: G.coupeEtrangere });
+      break;
+    }
+    lacher(C);
+  }
+}
 const executer = (monde, c) => { const f = monde.executeurs[c.type]; if (f) f(monde, c); };
 
 // revalide et joue les télégraphes venus à échéance (commandes prises des réserves de travail : aucun objet créé)
@@ -751,18 +791,19 @@ function echeances(monde, org, T) {
   for (let a = 0; a < t.length; a++) {
     const l = t[a];
     if (l.genre === 0 || l.tEffet > monde.tic) continue;
-    const genre = l.genre, x = l.x, y = l.y, cible = l.cible, x1 = l.x1, y1 = l.y1, acte = l.acte, deja = monde.evenements.length;
-    vider(l);
+    const genre = l.genre, x = l.x, y = l.y, cible = l.cible, x1 = l.x1, y1 = l.y1, acte = l.acte, deja = monde.evenements.length, vue = caseAnnonce(monde, org, l), xv = vue % monde.L;
+    vider(l); if (genre === G.coupeEtrangere) lacher(org.etatJ2.coupe);
     jouer(monde, org, T, genre, x, y, cible, x1, y1, acte);
     // (décision 162 f) ce qui est annoncé finit par une issue dite : refusée à son échéance, l'annonce est tombée
-    if (conduite(monde) && genre !== G.sort && refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee', { org: org.id, x, y, genre });
+    if (conduite(monde) && genre !== G.sort && refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee', { org: org.id, x: xv, y: (vue - xv) / monde.L, genre });   // (215 d) où elle se montrait
   }
 }
-// un refus de o publié depuis le rang `deja` de la file du tic ?
+// un refus de o publié depuis le rang `deja` de la file du tic ? Une coupe qu'un cœur arrête se dit refusée après coup (coupe.js, `partiel`) : si elle a pris une cellule avant lui, elle a
+// eu lieu, et l'annonce n'est pas tombée (lot T2b-9 ; forme d'avant : « n'a pas coupé », à côté de la plaie)
 function refuseDepuis(monde, deja, o) {
-  const E = monde.evenements;
-  for (let a = deja; a < E.length; a++) if (E[a].type === 'refus' && E[a].org === o) return true;
-  return false;
+  const E = monde.evenements; let refus = false;
+  for (let a = deja; a < E.length; a++) { const e = E[a]; if (e.type === 'coupe' && e.attaquant === o && e.cellules > 0) return false; if (e.type === 'refus' && e.org === o) refus = true; }
+  return refus;
 }
 // joue un télégraphe venu à échéance, revalidé
 function jouer(monde, org, T, genre, x, y, cible, x1, y1, acte) {

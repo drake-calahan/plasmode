@@ -11,9 +11,10 @@ import { propositionsDe, resumer } from '../tools/sondes/propositions-s2c3.mjs';
 // Refait à la décision 191 (a) : le cœur de Premier contact ne marche que sur ordre, le plan « vivres » n'y arrive plus de 1 à 14 ; avant, s1-2f-coeur-merci-g10.json, tic 3 893.
 // Refait aux décisions 197 (a) et (b), même plan : un ordre gratuit le reste jusqu'au bout ; avant, t2b1a-coeur-merci-g12.json, tic 3 623.
 // Refait à la décision 199 (b), même plan : l'Appel va droit ; avant, t2b1a-coeur-merci-g13.json, tic 4 233.
-// Refait au lot T2b-7, décision 210, même graine et même plan : un compte pressé redescend, il ne repart plus de zéro, et la merci tombe deux secondes plus tôt ; avant, t2b1c-coeur-merci-g6.json, tic 2 123)
-test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/t2b7-coeur-merci-g6.json ; arrêtée avant, elle dit « jamais »', () => {
-  const garde = JSON.parse(readFileSync(new URL('./donnees/t2b7-coeur-merci-g6.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine, { plan: 'assaut' });
+// Refait au lot T2b-7, décision 210, même graine et même plan : un compte pressé redescend, il ne repart plus de zéro, et la merci tombe deux secondes plus tôt ; avant, t2b1c-coeur-merci-g6.json, tic 2 123.
+// Refait au lot T2b-9, décision 215 (d), même graine et même plan : une coupe d'Azur tombe avec la cellule qui la portait ; avant, t2b7-coeur-merci-g6.json, tic 2 103)
+test('fumée : tools/sondes/coeur-merci-s2c3.mjs refait le journal du cœur à la merci d\'Azur, celui de tests/donnees/t2b9-coeur-merci-g6.json ; arrêtée avant, elle dit « jamais »', () => {
+  const garde = JSON.parse(readFileSync(new URL('./donnees/t2b9-coeur-merci-g6.json', import.meta.url), 'utf8')), r = mesurerCoeurMerci(garde.graine, { plan: 'assaut' });
   assert.deepEqual([r.graine, r.ticMerci, r.journal], [garde.graine, garde.ticMerci, garde.journal]);
   assert.deepEqual(mesurerCoeurMerci(5, { fin: 60 }), { graine: 5, ticMerci: null, journal: [] });
 });
@@ -59,14 +60,15 @@ test('165-1 et 172 (b), fumée de viser-163.mjs, VISER=glissers : la feuille qu\
   const src = readFileSync(new URL('../tools/sondes/viser-163.mjs', import.meta.url), 'utf8');
   assert.match(src, /deux: !!\(e\.feuille && e\.feuille\.sol && e\.feuille\.sol\.proche && e\.feuille\.sol\.cible\)/); assert.match(src, /morsures: bilan\.bleu\.glisser\.morsure \?\? 0, doutes, /);
 });
+// (lot T2b-4, décision 206 d : la bulle est en bas) P19 et P22 sont sorties avec leur code ; les relevés, d'avant, les gardent ; forme d'avant : suite('P', 24) entière, et les relevés égaux à la liste
 // refondu à la tâche S1-2h (décision 188 a à c : O9 à O15, G14 à G16, P23 et P24 s'ajoutent) ; forme d'avant : suite('O', 8), suite('G', 13), suite('P', 22), et le seul relevé s2c3-mutations.jsonl
 test('fumée : tools/sondes/mutations-s2c3.mjs porte l\'odeur suivie (O), Relier (R), le Cœur (C), les gestes directs (G), ce qui entoure les ordres (A) et les propositions (P) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
   const r = noeud(['tools/sondes/mutations-s2c3.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
-  const lire = t => t.trim().split('\n').map(x => JSON.parse(x)), l = lire(r.stdout), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`), ids = [...suite('O', 15), ...suite('R', 14), ...suite('C', 6), ...suite('G', 16), ...suite('A', 7), ...suite('P', 24).filter(p => p !== 'P16' && p !== 'P17'), ...suite('B', 1)];
+  const lire = t => t.trim().split('\n').map(x => JSON.parse(x)), l = lire(r.stdout), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`), sorties = ['P19', 'P22'], ids = [...suite('O', 15), ...suite('R', 14), ...suite('C', 6), ...suite('G', 16), ...suite('A', 7), ...suite('P', 24).filter(p => p !== 'P16' && p !== 'P17'), ...suite('B', 1)].filter(i => !sorties.includes(i));
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2c3.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   // (P16 et P17 ôtées, lot T2b-6 : [Cœur] se tait)
   const releve = ['s2c3', 's2h'].flatMap(q => lire(readFileSync(new URL(`../docs/v2/s1/releves/${q}-mutations.jsonl`, import.meta.url), 'utf8')));
-  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set(ids));
+  assert.deepEqual(releve.filter(m => m.prise !== true).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(new Set(releve.map(m => m.id)), new Set([...ids, ...sorties]));
 });

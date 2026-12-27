@@ -3,6 +3,7 @@
 // écrit sur le mot « vide » de son flocon (graine 21, 2:38 ; graine 22, 2:54) ; « Reste d'Azur » sans rien qui montre le reste ; « Ton corps a grandi de
 // 2 cellules : Entretien − 2 S », quand ses veines épaissies coûtaient ; « Rompu ici : usé au contact d'Azur » contre un reste gris ; au téléphone, « Tronc » et « Artère » par-dessus la cause.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -168,7 +169,7 @@ test('captures s2e : sans autre place que la flèche du cœur en marche, le mot 
   const [L, H] = TAILLES[1], camera = { largeurEcran: L, hauteurEcran: H, echelle: 3 }, x = L / 2, y = 400, fleche = [{ x, y, l: L, h: 260 }], P = (a, b) => ({ x: a, y: b });
   const vide = { services: [], ruptures: [], ondes: [], usees: [], sites: [], coeurs: [], tombes: [], sauts: [], trous: [], parees: [], restes: [] };
   const service = { numero: 1, rang: 0, x0: x - 60, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, use: null, route: false, texte: '5 cellules sur 8' };
-  const mots = { service: { services: [service] }, usure: { services: [{ ...service, use: 4, mots: ['Ton Appel s\'use : 4 pouls', '4 pouls'] }] }, reste: { restes: [{ x, y, texte: 'Reste d\'Azur', court: null }] },
+  const mots = { service: { services: [service] }, usure: { services: [{ ...service, use: 4, mots: ['Ton Appel s\'use : 24 s', '4 pouls'] }] }, reste: { restes: [{ x, y, texte: 'Reste d\'Azur', court: null }] },
     rupture: { ruptures: [{ x, y, texte: 'Rompu ici', t0: 0 }] }, tombe: { tombes: [{ x, y, texte: 'Contact', soi: false }] } };
   const poser = (m, o) => placerRessenti({ ...vide, ...m }, camera, P, { mesurer: t => 7 * t.length, ...o });
   for (const [genre, m] of Object.entries(mots)) {

@@ -4,6 +4,7 @@
 // été jouée. La mesure qui l'adopte lieu par lieu : tools/sondes/coeur-fixe-s1.mjs, relevés de docs/v2/s1/releves/.
 // Mutations qui doivent faire échouer un essai : la règle lue sans la donnée ; lue aussi pour une rivale ; sansS1 garde la donnée ;
 // la donnée fixe aussi le relais d'un cœur mort.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -130,9 +131,9 @@ test('155 c, 157 e, sans marche : le corps perd — la feuille du cœur dit la c
 
 test('155 c, avec marche : la feuille dit la cause, le délai en pouls et la destination avant le premier pas, puis qu\'il y va', () => {
   // (refondu à la décision 181 (b), cahier du J3, § 0.63 : la première faim n'annonce aucun départ ; forme d'avant : « il part dans 2 pouls » dès la première)
-  assert.match(feuille(lireVue(2, TIC + 119))[1], /Ton cœur va suivre ce qui te nourrit : il part dans 2 pouls\./); assert.doesNotMatch(feuille(lireVue(1, TIC + 119))[1], /part/);
-  assert.match(feuille(lireVue(2, TIC + 59))[1], /il part dans 1 pouls\./);
-  assert.match(feuille(lireVue(4, TIC + 29))[1], /il part dans 1 pouls\./, 'affamé depuis longtemps, il part dès que sa cible bouge');
+  assert.match(feuille(lireVue(2, TIC + 119))[1], /Ton cœur va suivre ce qui te nourrit : il part dans 12 s\./); assert.doesNotMatch(feuille(lireVue(1, TIC + 119))[1], /part/);
+  assert.match(feuille(lireVue(2, TIC + 59))[1], /il part dans 6 s\./);
+  assert.match(feuille(lireVue(4, TIC + 29))[1], /il part dans 3 s\./, 'affamé depuis longtemps, il part dès que sa cible bouge');
   const [vu, dit] = feuille(lireVue(4, TIC, { coeur: { cible: [68, 52] } }));
   assert.match(dit, /Ton cœur marche vers ce qui te nourrit/); assert.doesNotMatch(vu, /affamé/, 'le corps gagne : il suit la nourriture, il ne manque de rien');
   assert.match(feuille(lireVue(4, TIC, { coeur: { cible: [68, 52], ...SEC }, ...PERD }))[0], /Cœur affamé/);
@@ -147,8 +148,8 @@ test('155 c, h, 157 e : au cœur, l\'étiquette dit la cause — sans marche, «
   assert.deepEqual(dire(lireVue(2, -1, { ...FLOCONS, ...PERD })), [[], null], 'deux pouls sans sucre n\'y changent rien : rien à dire');
   // (refondu à la décision 181 (a, b), cahier du J3, § 0.63, puis à 183 (d), § 0.65, qui remplace « Plus rien à manger ici », faux un pouls sur trois : dès la deuxième faim, et « a faim » du Trésor vide seulement ; formes d'avant : « Ton cœur a faim : il part dans 2 pouls » à la première, et « Ton cœur a faim : il part vers ce qui te nourrit » avec 3 S)
   assert.deepEqual(dire(lireVue(1, TIC + 119, FLOCONS)), [[], null], 'à la première faim, rien');
-  assert.deepEqual(dire(lireVue(2, TIC + 119, { ...FLOCONS, ...PERD, coeur: SEC })), [['Ton cœur a faim : il part dans 2 pouls'], null]);
-  assert.deepEqual(dire(lireVue(2, TIC + 119, FLOCONS)), [['Peu de sucre arrive ici : ton cœur part dans 2 pouls'], null]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
+  assert.deepEqual(dire(lireVue(2, TIC + 119, { ...FLOCONS, ...PERD, coeur: SEC })), [['Ton cœur a faim : il part dans 12 s'], null]);
+  assert.deepEqual(dire(lireVue(2, TIC + 119, FLOCONS)), [['Peu de sucre arrive ici : ton cœur part dans 12 s'], null]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; formes d'avant : « 'Ton cœur → flocon' » et « 'Ton cœur → ce qui te nourrit' »
   assert.deepEqual(dire(lireVue(3, TIC, { ...FLOCONS, coeur: { cible: [68, 52] } })), [[], ['Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', true]]);
   assert.deepEqual(dire(lireVue(3, TIC, { ...FLOCONS, coeur: { cible: [60, 52] } })), [[], ['Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', true]]);
@@ -162,7 +163,7 @@ test('155 c, 157 e : l\'annonce au carnet — sans marche, la cause et le remèd
   assert.equal(suite(p(3, 420), p(0, 480), p(3, 1020)).length, 2, 'une minute plus tard, elle se redit');
   assert.deepEqual(suite(lireVue(3, -1, { tic: 420 }), lireVue(9, -1, { tic: 780 })), [], 'ton corps gagne : aucune alerte');
   const marche = suite(lireVue(1, 419, { tic: 300 }), lireVue(2, 419, { tic: 360 }), lireVue(3, 420, { tic: 420 }));
-  assert.equal(marche.length, 1, JSON.stringify(marche)); assert.match(marche[0], /Ton cœur va suivre ce qui te nourrit : il part dans 1 pouls/);
+  assert.equal(marche.length, 1, JSON.stringify(marche)); assert.match(marche[0], /Ton cœur va suivre ce qui te nourrit : il part dans 6 s/);
   assert.deepEqual(suite(lireVue(3, -1, { coeur: { repu: 1 }, ...PERD })), []);
   // Éveil : « Le centre se met en marche » ne se dit que s'il marche
   const e = creerCarnet(); e.commencer(0);

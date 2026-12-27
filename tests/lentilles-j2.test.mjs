@@ -3,6 +3,7 @@
 // en plus Charnières et Isthmes, Fragilité en haut, « tombe dans N pouls » sur les fronts, contours de territoire de 2 px
 // par souche, structures des autres souches) ; et ce qui se voit sans lentille : les épingles des rivales et leur
 // décompte, les épingles de Poussée et leur reste, les cicatrices. En portrait, les étiquettes ne s'écrivent qu'au palier × 3.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { couchesJ2, scene, TRAIT_TERRITOIRE } from '../src/interface/lentilles.js';
@@ -68,7 +69,7 @@ test('I4 : Solidité complète — Charnières, Fragilité, « tombe dans N poul
   assert.deepEqual(numeros(s.solidite), [4, 5, 6]);
   assert.equal(s.solidite.fragilite, 'Fragilité 0,42');
   // un front, une étiquette : sur la cellule de plus petit N ; le contact sans perte (255) n'écrit rien
-  assert.deepEqual(s.solidite.tombe.map(e => [e.cx, e.cy, e.texte]), [[66, 52, 'Ta cellule tombe dans 3 pouls']]);   // (refondu à la décision 172 (c), point 3 : à qui elle est ; avant : « tombe dans 3 pouls »)
+  assert.deepEqual(s.solidite.tombe.map(e => [e.cx, e.cy, e.texte]), [[66, 52, 'Ta cellule tombe en moins de 18 s']]);   // (refondu à la décision 172 (c), point 3 : à qui elle est ; avant : « tombe dans 3 pouls »)
   // territoires : un contour par souche, trait de 2 px de sa couleur ; personne, rien
   assert.equal(TRAIT_TERRITOIRE, 2);
   assert.deepEqual(s.solidite.territoires.map(t => t.org).sort(), [1, 2]);
@@ -93,14 +94,14 @@ test('I4 : « tombe dans N pouls » — une étiquette cachée si elle chevauche
   assert.notEqual(scene(deux, { lentille: 1 }, camera()).etiquettes, null);
 });
 
-test('I4 : sans lentille — les épingles des rivales (décompte « dans 10 s » quand elles sont télégraphiées), les épingles de Poussée et leur reste, les cicatrices', () => {
+test('I4 : sans lentille — les épingles des rivales (décompte « dans 10 s » quand elles sont télégraphiées), les épingles de Poussée et leur reste ; une plaie n\'a plus de disque', () => {
   const c = camera(), s = couchesJ2(vue(), { lentille: 0 }, c, { solidite: 2 });
   assert.deepEqual(s.epinglesRivales.map(e => [e.org, e.genre, e.texte]), [[2, 'morsure', 'Morsure d\'Azur dans 10 s'], [2, 'appel', null]]);   // (157 k) avant : « dans 10 s »
   // (refondu à la décision 182 (c) du J3 : ce que la Poussée a fait de son chemin, champ 56 ; forme d'avant : « ['30 S'] », le reste à verser)
   assert.deepEqual(s.poussees.map(e => e.texte.replaceAll('\u00a0', ' ')), ['2 cellules sur 5']);
   assert.deepEqual(couchesJ2(vue({ chemin: [] }), { lentille: 0 }, c, { solidite: 2 }).poussees, [], 'sans chemin, aucun mot');
-  assert.equal(s.cicatrices.length, 1);
-  assert.ok(Math.abs(s.cicatrices[0].r - 3 * c.echelle) < 1e-9, 'disque pâle de son rayon');
+  // (refondu, décision 208, retouche 3 du 26/12 : une plaie a sa croix, ou rien ; forme d'avant : un disque pâle de son rayon)
+  assert.equal(s.cicatrices, undefined);
   const textes = [s.solidite?.fragilite, ...s.epinglesRivales.map(e => e.texte), ...s.poussees.map(e => e.texte),
     ...couchesJ2(vue(), { lentille: 2 }, c, { solidite: 2 }).solidite.tombe.map(e => e.texte), 'Fragilité 0,42'];
   for (const t of textes.filter(Boolean)) { const m = relever(t); assert.equal(m.length, 0, decrireManques(t, m)); }

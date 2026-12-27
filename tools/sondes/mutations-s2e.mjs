@@ -53,7 +53,7 @@ const MUTATIONS = [
   ['U2', 'un reste gris passe pour Azur', RE, 'face.gris += estReste(vue, j) ? 1 : -1;', 'face.gris -= 1;', usures],
   ['U3', 'ta Morsure mord tes cellules', RE, 'if ((bras[j] & (1 << o)) !== 0) face.mord = true;', 'if (((bras[j] & (1 << o)) | (vue.porteeLame[j] & PL_BRAS)) !== 0) face.mord = true;', usures],
   ['U4', 'ce qui use Azur ne se dit pas « contre toi »', RE, 'contreMoi: face.moi', 'contreMoi: false', usures],
-  ['U5', 'une épingle « s\'use dans 0:00 »', TR, '${tics >= 10 ? ` dans ${duree(tics)}` : \'\'}', ' dans ${duree(tics)}', usures],
+  ['U5', 'une épingle « s\'use dans 0:00 »', TR, '${tics >= 10 ? ` dans ${temps(tics)}` : \'\'}', ' dans ${temps(tics)}', usures],   // (motifs de U5, F24 et F32 refondus, décision 206 b, 4 : `temps` dit la durée ; forme d'avant : « duree »)
   ['U6', 'une Route qui s\'use se dit « Ton Appel »', RE, 'use: dans === null ? null : suse(dans, type, mot)', 'use: dans === null ? null : suse(dans, undefined, mot)', usures],
   ['U7', 'à l\'étroit, le combat n\'a pas de mot plus court', RE, 'court: combat(dit, true), soi', 'court: combat(dit), soi', usures],
   ['U8', 'sous la lentille Solidité, une cellule d\'Azur est à toi', LE, 'tombeDans(nb[k], vue.proprio[i] === JOUEUR)', 'tombeDans(nb[k])', usures],
@@ -106,14 +106,14 @@ const MUTATIONS = [
   ['V7', 'sans place libre, un mot couvre la flèche plutôt qu\'un flocon', RE, '(rang === 1 && coupeUne(o, EVITES, K.nTrajet)) || ', '', captures],
   // D : les trois mots de la décision 181 (a, b, c)
   ['D1', '« a faim » se dit de tout cœur en route', LE, '(affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS)', 'TEXTE_FAIM_VERS', mots],
-  ['D2', 'avant son premier pas aussi', RE, 'etiquetteDepart(m, affame)', 'etiquetteDepart(m)', mots],
+  ['D2', 'avant son premier pas aussi', RE, 'etiquetteDepart(s, affame)', 'etiquetteDepart(s)', mots],
   ['D3', 'au téléphone aussi', LE, 'affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;', 'COEUR_FAIM_COURT;', mots],
   ['D4', 'la première faim annonce un départ qui n\'a pas lieu', VE, '    if (C[c + CO_FAIM] < 2) return null;\n', '', mots],
   ['D5', 'la deuxième se tait aussi', VE, 'if (C[c + CO_FAIM] < 2) return null;', 'if (C[c + CO_FAIM] < 3) return null;', mots],
   ['D6', 'une dépense garde son signe dans l\'aperçu', EV, 'depense: k === 1 || k === 2', 'depense: false', mots],
   ['D7', 'une dépense qui baisse se dit « de plus »', EV, 't.x > 0 ? \'moins\' : \'plus\'', 't.x > 0 ? \'plus\' : \'moins\'', mots],
   ['D8', 'les Pertes gardent leur signe', EV, 'depense: k === 1 || k === 2', 'depense: k === 1', mots],
-  ['D9', 'à l\'étroit, le départ n\'a pas de mot plus court', RE, 'court: affame ? null : departCourt(m)', 'court: null', mots],
+  ['D9', 'à l\'étroit, le départ n\'a pas de mot plus court', RE, 'court: affame ? null : departCourt(s)', 'court: null', mots],
   ['D10', '« effet : Entretien : »', EV, 'l.length > 0 && l[0].depense ? \'\' : \'effet : \'', '\'effet : \'', mots],
   // E : la décision 184, ce que la contre-épreuve a trouvé (docs/v2/s1/contre-s1-2e.md) ; E18 à E23 : ses sabotages X1, X12, X13, X15, X17 et X19, qui survivaient
   ['E1', 'une Morsure posée mord toute cellule qui te touche, son bras ou non', RE, 'if ((vue.porteeLame[j] & PL_BRAS) !== 0) face.mord = true;', 'face.mord = true;', causes],
@@ -142,7 +142,7 @@ const MUTATIONS = [
   ['E23', 'la lumière de la Lame garde le tic d\'avant (X19)', LU, 'M.tic !== vue.tic || ', '', causes],
   // F : ce qui arrête un Appel (décision 183)
   // (190-1 : le motif de F1 suit le code ; forme d'avant : « ? tic - l.t0 >= ARRET_SUCRE : »)
-  ['F1', 'la cause se dit dès que le bras marque le pas', AR, 'const arrete = S.cause === \'sucre\' ? tic - l.t0 >= (servie > 0 && d.cause !== \'sucre\' ? ARRET_SERVIE : ARRET_SUCRE) : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;', 'const arrete = true;', arret],
+  ['F1', 'la cause se dit dès que le bras marque le pas', AR, 'const arrete = S.cause === \'sucre\' || (S.cause === \'dabord\' && S.place) ? tic - l.t0 >= (servie > 0 && d.cause !== \'sucre\' ? ARRET_SERVIE : ARRET_SUCRE) : sans >= ARRET_DEBUT || tic - l.t0 >= ARRET_DEBUT;', 'const arrete = true;', arret],
   // (décision 187 a : le pouls ne tient plus qu'entre deux causes du même remède, d'où d'autres motifs pour F2, F4, F7, F8, F9, F27 et H5)
   ['F2', 'une cause part avant son pouls', AR, '(d.cause !== null && tic - d.t0 < ARRET_TENUE) || ', '', cede],
   ['F3', 'une plaie qui se ferme dans la seconde s\'annonce', AR, '    if (cause === \'plaie\' && d.cause !== \'plaie\' && S.fin > 0 && S.fin - tic < ARRET_TENUE) cause = null;\n', '', arret],
@@ -164,17 +164,17 @@ const MUTATIONS = [
   ['F19', 'le carnet répète chaque cause du même Appel', RE, '    if (ditsArret.has(arret.numero)) return;\n', '', arret],
   ['F20', 'pendant une question, la cause répète le numéro', RE, '(question ? o.motsNus : o.mots)', '(o.mots)', arret],
   ['F21', 'la cause se pose sur la flèche du cœur en marche', RE, 'genre === \'reste\' || propre ? 1 : 2', 'genre === \'reste\' ? 1 : 2', captures],
-  ['F22', 'la feuille ne dit pas quoi faire', HU, 'if (arret !== undefined) base.pourquoi', 'if (false) base.pourquoi', arret],
+  ['F22', 'la feuille ne dit pas quoi faire', HU, 'if (cause !== undefined) base.pourquoi', 'if (false) base.pourquoi', arret],
   ['F23', 'la page ne donne pas la cause à la feuille', PR, 'arrets: ressenti.modele.arrets, ', '', arret],
-  ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, '` ${duree(fin - tic)}`', '` ${duree(fin)}`', arret],
+  ['F24', 'le temps d\'une plaie compte depuis le début de la partie', TR, '` ${temps(fin - tic)}`', '` ${temps(fin)}`', arret],
   ['F25', '« Mords-la » d\'un reste, qui est « le »', TR, 'arret.cause === \'usure\' && arret.reste ? ', 'false ? ', arret],
   ['F26', 'une Route attend « il »', TR, '${route ? \'elle\' : \'il\'} attend du sucre', 'il attend du sucre', arret],
-  ['F27', 'le mot suit le dernier tic, pas la cause la plus fréquente', AR, '(cause !== null && !frequente(l, tic, cause))', 'false', [...arret, ...cede]],
+  ['F27', 'le mot suit le dernier tic, pas la cause la plus fréquente', AR, "(cause !== null && cause !== 'coupe' && !frequente(l, tic, cause, d.cause === null))", 'false', [...arret, ...cede]],
   ['F28', 'le bras n\'est arrêté que si le compteur de la règle court', AR, ' || tic - l.t0 >= ARRET_DEBUT', '', arret],
   ['F29', 'une cellule tenue de plus n\'est pas un progrès', AR, 'if (S.tete < l.record || tenues > l.tenues)', 'if (S.tete < l.record)', arret],
   ['F30', 'les causes d\'il y a plus de huit secondes comptent encore', AR, 'if (l.quand[k] > tic - ARRET_COMPTE) ', '', arret],
   ['F31', 'une plaie fermée garde son mot tant qu\'elle est la plus fréquente', AR, ' && !(d.cause === \'plaie\' && d.fin <= tic)', '', arret],
-  ['F32', 'une plaie « l\'arrête encore 0:00 »', TR, '${fin - tic >= 10 ? ` ${duree(fin - tic)}` : \'\'}', ' ${duree(fin - tic)}', arret],
+  ['F32', 'une plaie « l\'arrête encore 0:00 »', TR, '${fin - tic >= 10 ? ` ${temps(fin - tic)}` : \'\'}', ' ${temps(fin - tic)}', arret],
   ['F33', 'en lieu encombré, la cause se cache au lieu de chercher une rangée de plus', RE, '(genre === \'usure\' ? PLACES : PLACES - 2)', 'PLACES - 2', ['tests/captures-s2e.test.mjs']],
   // H : la règle dit elle-même qu'une plaie arrête une pointe (décision 185)
   ['H1', 'écrire la trame efface une plaie finie', CP, 'enPlaie(cicatrice[i + voisin[d & 7]], tic));', '(naissanceCicatrice(monde, 1, i + voisin[d & 7]) ? 0 : 1));', plaie],
@@ -199,7 +199,7 @@ const MUTATIONS = [
   ['K13', 'coupé, le bras garde le temps d\'avant de sa plaie', AR, 'if (coupe && l.dit.cause !== \'plaie\')', 'if (coupe)', cede],
   ['K14', 'de deux plaies l\'une sur l\'autre, le premier cercle donne le temps', AR, 'd < pres || (d === pres && T[b + 3] > fin)', 'd < pres', cede],
   ['K15', 'un mot attend une seconde entière, comme la décision l\'écrivait', AR, 'ARRET_SURE = 5,', 'ARRET_SURE = 10,', cede],
-  ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && remede(cause)', 'if (cause !== null && d.cause !== null && remede(cause)', cede],
+  ['K16', 'le bras avance, son mot finit son pouls', AR, 'if (d.cause !== null && remede(cause, S.place)', 'if (cause !== null && d.cause !== null && remede(cause, S.place)', cede],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

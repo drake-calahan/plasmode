@@ -11,7 +11,7 @@ import { creerControle } from '../src/interface/controle.js';
 import { creerCamera, poserBoite, redimensionner, versEcran, versMonde } from '../src/interface/camera.js';
 import { cibleAppel, RAYON_TETE, SOMMET_EPINGLE } from '../src/interface/selection.js';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerHud, disposition, hauteurBulle, marqueurMenace, modeleHud } from '../src/interface/hud.js';
+import { creerHud, disposition, marqueurMenace, modeleHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { BULLES_ACTE_II } from '../src/interface/textes/acte2.js';
 import { TEXTES_BULLES } from '../src/interface/rencontres.js';
@@ -21,6 +21,7 @@ import { relever } from './aides/lexique.mjs';
 import { creerDocument, role, visible } from './aides/dom.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
+import { blocages, placeExiste } from './aides/bulles-208.mjs';
 import { lireLieu } from './aides/s1.mjs';
 
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52)], AZUR = [...segment(72, 60, 84, 60)].map(([x, y]) => [x, y, 2]);
@@ -51,14 +52,15 @@ test('154 (o.2) : quand seules des Morsures sont posées, la ligne d\'état s\'a
 // ---------------------------------------------------------------- 154 (p.7), n3 : la bulle du Délié
 
 const DELIE = { id: 'delie', titre: TEXTES_BULLES.delie?.titre ?? 'Première fois', texte: typeof TEXTES_BULLES.delie?.texte === 'function' ? TEXTES_BULLES.delie.texte(3) : TEXTES_BULLES.delie?.texte ?? BULLES_ACTE_II.delie.texte, ancre: { genre: 'place', place: 'economie' } };
-test('n3 (contre-s1-1f-b.md) : la bulle du Délié, sous l\'Économie, ne coupe ni le panneau Pouls ouvert, à sa place ou remonté, ni la feuille du bas, ni un panneau fixe ; sans rien d\'ouvert elle reste sous l\'Économie, bord droit aligné, sans trait', () => {
+// (refondu, décisions 206 d et 208 b 4 : elle aussi se lit à la ligne du bas ; forme d'avant : « sans rien d'ouvert elle reste sous l'Économie, bord droit aligné, sans trait »)
+test('n3 (contre-s1-1f-b.md) : la bulle du Délié ne coupe ni le panneau Pouls ouvert, à sa place ou remonté, ni la feuille du bas, ni un panneau fixe ; sans rien d\'ouvert elle est à la ligne du bas et ne désigne rien', () => {
   const vue = lire({}), fautes = [];
   let remontes = 0;
   for (const [l, h] of [[1400, 966], [823, 707]]) {
-    const d = disposition(l, h, { j2: true, u1: true }), camera = cam(l, h, 50, d.marges), f = d.places.feuille, E = d.places.economie;
+    const d = disposition(l, h, { j2: true, u1: true }), camera = cam(l, h, 50, d.marges), f = d.places.feuille, C = d.places.carnet;
     const m = (feuille, menaces = []) => modeleHud({ vue, etat: feuille ? { feuille } : {}, camera, disposition: d, notions: NOTIONS, menaces, bulle: DELIE });
     const seule = m(null).bulle;
-    assert.equal(seule.trait, null); assert.ok(Math.abs(seule.x + seule.l - E.x - E.l) < 1, 'bord droit aligné'); assert.ok(seule.y >= E.y + E.h && seule.y < E.y + E.h + 160 * d.e, String(seule.y));
+    assert.equal(seule.vise, null); assert.deepEqual([seule.x, Math.round(seule.y + seule.h)], [C.x, Math.round(C.y + C.h)]);
     for (let haut = 0; haut <= 400; haut += 20) {
       const menace = [{ x: f.x + f.l / 2, y: f.y + f.h - 20 - haut, l: 60, h: 30 }];
       const r = m({ genre: 'pouls' }, haut === 0 ? [] : menace), p = r.pouls.place;
@@ -75,7 +77,9 @@ test('n3 (contre-s1-1f-b.md) : la bulle du Délié, sous l\'Économie, ne coupe 
 // ---------------------------------------------------------------- L13 à L15 : la place vraie des panneaux
 
 const DESCENTE = 60, TEXTE = 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.';
-test('n2, L13 à L15 : la bulle évite l\'Économie à sa largeur vraie, la Menace là où elle descend et l\'Objectif à sa hauteur vraie, chacun seul à grandir ; la bulle du Délié, l\'Économie à sa hauteur vraie', () => {
+test('n2, L13 à L15 : la bulle évite l\'Économie à sa largeur vraie, la Menace là où elle descend et l\'Objectif à sa hauteur vraie, chacun seul à grandir', () => {
+  // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici le bas de l'écran, et un côté, sont pris, elle monte jusqu'aux panneaux. Forme d'avant : 529 ancres, la bulle près de
+  // chacune, et celle du Délié sous l'Économie)
   for (const [l, h] of [[1400, 966], [823, 707]]) for (const quoi of ['economie large', 'menace descendue', 'objectif haut', 'economie haute']) {
     const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
     hud.disposer(l, h, { u1: true, j2: true }); const d = ecran.disposer(l, h, { u1: true, j2: true }), P = d.places, e = d.e, c = cam(l, h, 50, d.marges);
@@ -86,25 +90,24 @@ test('n2, L13 à L15 : la bulle évite l\'Économie à sa largeur vraie, la Mena
     pose('menace', quoi === 'objectif haut' ? 0 : P.menace.h, P.menace.l);
     pose('economie', P.economie.h + (quoi === 'economie haute' ? 120 * e : 0), P.economie.l + (quoi === 'economie large' ? 170 * e : 0));
     const vue = lire({ objectif: { id: 1, progres: 1, cible: 3, fin: 4800 }, j2: { annonces: [[F.GENRES_ANNONCE.prelevement, 200, 1000, 1100, 0, 70, 60, 3, 0, 0, 0, 0]] } }), sortie = {};
-    const image = bulle => { const r = modeleHud({ vue, etat: {}, camera: c, disposition: d, bulle, notions: NOTIONS }, sortie); hud.image(r); ecran.image(r, vue, c, {}, {}); return r.bulle; };
+    const image = (bulle, datees = []) => { const r = modeleHud({ vue, etat: {}, camera: c, disposition: d, bulle, datees, notions: NOTIONS }, sortie); hud.image(r); ecran.image(r, vue, c, {}, {}); return r.bulle; };
     const vrai = () => {
       const n = quoi.split(' ')[0], q = P[n], L = el(n).offsetWidth, x = n === 'economie' ? q.x + q.l - L : q.x;
       return { x, y: n === 'menace' ? parseFloat(el('menace').style.top) : q.y, l: L, h: el(n).offsetHeight };
     };
-    let fautes = 0, temoins = 0;
+    let fautes = 0, temoins = 0, essais = 0, n = 0;
     image({ id: 'premiere', titre: '', texte: TEXTE, ancre: { genre: 'monde', x: 52, y: 52 } }); assert.ok(!el(quoi.split(' ')[0]).hidden, `${quoi} : montré`);
     // (un nom par ancre : une bulle du même nom garde sa place d'une image à l'autre)
-    for (let y = 6; y < 98; y += 4) for (let x = 6; x < 98; x += 4) {
-      const bulle = { id: `pont-${x}-${y}`, titre: 'Première fois', texte: TEXTE, ancre: { genre: 'monde', x, y } };
-      d.vraies = null; const avant = { ...image(bulle) }; if (coupent(avant, vrai())) temoins++;
-      if (coupent(image(bulle), vrai())) fautes++;
+    for (const datees of blocages(d)) {
+      const bulle = { id: `pont-${n++}`, titre: 'Première fois', texte: TEXTE, ancre: { genre: 'monde', x: 52, y: 52 } };
+      d.vraies = null; const avant = { ...image(bulle, datees) }; if (coupent(avant, vrai())) temoins++;
+      if (!placeExiste(d, [vrai(), ...datees, ...['objectif', 'menace', 'economie', 'temps', 'plus', 'moins', 'pouls', 'lame', 'lentille'].map(k => P[k]).filter(Boolean)], 270 * e, 130 * e)) continue;
+      essais++; if (coupent(image(bulle, datees), vrai())) fautes++;
     }
-    if (quoi === 'economie haute') { d.vraies = null; image(DELIE); const r = image(DELIE), E = vrai(); assert.ok(!coupent(r, E), `${l} × ${h} : la bulle du Délié sur l'Économie grandie`); assert.ok(Math.abs(r.y - E.y - E.h - 8 * e) < 1 && Math.abs(r.x + r.l - E.x - E.l) < 1, `${l} × ${h} : pas sous son bas vrai (${r.x}, ${r.y})`); }
     if (quoi === 'menace descendue') assert.ok(vrai().y > P.menace.y + 20, 'la Menace est descendue');
     assert.equal(fautes, 0, `${l} × ${h}, ${quoi}`);
-    // (823 × 707 : 93 px entre les places de la Menace et de la légende, moins que la bulle, 96 px : rien ne s'y pose, mesure ou non)
-    const place = quoi.startsWith('economie') || P.legende.y - P.menace.y - P.menace.h > hauteurBulle(TEXTE, 270 * e, e);
-    assert.equal(temoins > 0, place, `${l} × ${h}, ${quoi} : sans la mesure, une bulle le coupait (témoin) : ${temoins}`);
+    assert.ok(essais > 10, `${l} × ${h}, ${quoi} : ${essais} essais`);
+    assert.ok(temoins > 0, `${l} × ${h}, ${quoi} : sans la mesure, une bulle le coupait (témoin) : ${temoins}`);
   }
 });
 

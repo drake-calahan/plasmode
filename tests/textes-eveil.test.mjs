@@ -3,6 +3,7 @@
 // { carnet: true } pour la voix du carnet) ; chaque aparté et chaque conseil sort une fois, à son événement ; chaque ligne
 // reste affichée 6 s, et deux lignes qui tombent ensemble passent l'une après l'autre (la file du carnet, rejouée sur des
 // trames fabriquées, puis sur les événements de la graine 1 de J1-01 dès que le lot A les aura enregistrés).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -121,8 +122,8 @@ test('J1-16 : les modèles de phrase (addition, trésor, Délié, objectif, verr
   for (const l of [T.objectifAbrege({ progres: 3, cible: 3, resteTics: 59 })]) assert.ok(l.join('\n').length <= 40);
   assert.deepEqual([T.duree(0), T.duree(599), T.duree(600), T.duree(4799)], ['0:00', '0:59', '1:00', '7:59']);
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton libre dans … »)
-  assert.equal(T.decompteVerrou(60), 'Appel libre dans 1 pouls');
-  assert.equal(T.decompteVerrou(7), 'Appel libre dans 0:01');
+  assert.equal(T.decompteVerrou(60), 'Appel libre dans 6 s');
+  assert.equal(T.decompteVerrou(7), 'Appel libre dans 1 s');
   assert.equal(T.phraseCause({ source: 'flocon', pas: 4, calibre: 1 }), 'Le débit vient d’un flocon ; il freine le plus à 4 cellules en amont, dans une veine.');
   assert.equal(T.phraseCause({ source: 'corps', pas: 1, calibre: 0 }), 'Le débit vient de ton corps ; il freine le plus à 1 cellule en amont, dans un capillaire.');
   assert.equal(T.vitesse(4, null), '× 4');

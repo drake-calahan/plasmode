@@ -256,7 +256,8 @@ export const SO_GREFFES = 12;
 /** Champ 23, état : bit 0 vivant, 1 épargnée dans ce lieu, 2 dévorée, 3 un cœur à merci ; bit 4 fusionnée dans le joueur
  * (lot R8 du J3, partie 2 § 5.4) ; bit 5 sous Pacte avec le joueur (lot R7). */
 export const SO_VIVANT = 1, SO_EPARGNEE = 2, SO_DEVOREE = 4, SO_A_MERCI = 8, SO_FUSIONNEE = 16, SO_PACTE = 32;
-/** Champ 24, 24 lignes : org, genre (GENRES_INTENTION), x, y, cible, tEffet (−1 pour une épingle d'Appel posée). */
+/** Champ 24, 24 lignes : org, genre (GENRES_INTENTION), x, y, cible, tEffet (−1 pour une épingle d'Appel posée). La cible est négative pour un sort qui épargne (décision 194 f), et pour une
+ * coupe que porte la cellule (x, y) de la rivale : tranchée, la coupe tombe (décision 215 d). */
 export const IA_ORG = 0, IA_GENRE = 1, IA_X = 2, IA_Y = 3, IA_CIBLE = 4, IA_T_EFFET = 5, IA_LARGEUR = 6, IA_LIGNES = 24;
 /** Champ 25, 3 lignes (organismes 2 à 4) : les cinq g_p (S sur 10 pouls), genre de l'action préparée, x, y, U, prix. */
 export const FE_VORACITE = 0, FE_EXPANSION = 1, FE_PRUDENCE = 2, FE_RANCUNE = 3, FE_FLAIR = 4, FE_GENRE = 5, FE_X = 6, FE_Y = 7, FE_U = 8,
@@ -426,11 +427,12 @@ export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4, CM_ORDON
 /** Champ 53, portée de la Lame (décision 172 c ; écrit par la règle même, coupe.js, porteeLame), en bits, par cellule : PL_TRAIT, un trait du joueur
  * qui passe ici est accepté chez une rivale ; PL_BOUT, un trait qui commence ou finit ici l'est ; PL_BRAS, la cellule est dans le couloir d'une de ses
  * Morsures qui a pris. Ces trois-là, 0 partout tant que la coupe n'est pas ouverte. PL_PLAIE (décision 185 ; coupe.js, plaiesVisees) : cette pointe du joueur vise
- * une cellule où une plaie refuse une naissance ; seulement sur ses cellules, et pour dire ce qui arrête un Appel : aucune conduite ne le lit. PL_SANS_APPEL (décision
+ * une cellule où une plaie refuse une naissance ; seulement sur ses cellules, et pour dire ce qui arrête un Appel : aucune conduite ne le lit. PL_RENDUE (décision
+ * 204 a ; rendre.js, cellulesRendues) : cette cellule du joueur est d'un bras qui se rétracte ; aucune Poussée n'en part, et ce bras-là n'est pas « déjà là ». PL_SANS_APPEL (décision
  * 205 c ; intention.js, cellulesSansAppel) : aucun nouvel Appel du joueur ne part de cette cellule à lui, déliée ou d'un bras qui se rétracte ; seulement dans un lieu où
  * l'Appel va droit, et pour que l'aperçu montre le bras qui servira : aucune conduite ne le lit. PL_SOL_EN_PLAIE (décision 211-5 ; coupe.js, solEnPlaie) : une plaie refuse ici toute
  * naissance ; sur les cellules libres, visées ou non, et pour dire ce qui arrête un Appel, ou qu'un Appel ne recoud pas encore : aucune conduite ne le lit. */
-export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8, PL_SANS_APPEL = 16, PL_SOL_EN_PLAIE = 32;
+export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8, PL_SANS_APPEL = 16, PL_SOL_EN_PLAIE = 32, PL_RENDUE = 64;   // (221 e : PL_RENDUE valait 16 dans T2b-4 seul)
 /** Champ 54, coups du joueur sur la rivale visée (décision 194 d ; mesuré par coups.js, écrit par trame.js), depuis le début de la partie : CJ_COUPES ses
  * coupes acceptées chez elle, −1 si leur nombre est inconnu (une partie reprise d'une sauvegarde d'avant ce champ) ; CJ_TUEES les cellules qu'elles ont tuées ;
  * CJ_UTILES celles qui ont pris du S à l'un de ses cœurs. Puis deux coups, chacun son genre (GENRES_COUP ; 0 aucun), son tic (−1) et le S qu'il a pris, en
@@ -650,6 +652,8 @@ export const ACTES_SORT = Object.freeze({ devorer: 1, epargner: 2 });
  * 5 si une de ses Morsures est posée tout près (contact.js, MORSURE_PRES), sinon 7, l'usure ; forme d'avant : 5 dans tous les cas.
  */
 export const GENRES_ECHEANCE = Object.freeze({ objectif: 1, ronde: 2, raid: 3, faim: 4, usure: 5, scelle: 6, verrou: 7, cran: 8, fin: 9, eclosion: 10 });
+/** (Décision 215 d) Qui a coupé, d'après a3 de l'événement `coupe` : une rivale, ou 0, le joueur lui-même. Le bit 0 dit la coupe partielle. */
+export const coupeurDe = a3 => a3 >> 1;
 export const CAUSES_RUPTURE = Object.freeze({ atrophie: 1, coupe: 2, coupeEtrangere: 3, prelevement: 4, morsure: 5, coeur: 6, usure: 7 });
 export const GENRES_ANNONCE = Object.freeze({ prelevement: 1, lampe: 2, sel: 3, antibiotique: 4 });
 /** humeur : la cause (a3). */

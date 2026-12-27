@@ -5,6 +5,7 @@
 // - la feuille : « cellules qui maigrissent : 3 S, vers le bas à gauche », quand c'était le bras qui fondait là ;
 // - l'aperçu : une cellule du bras qui attend son tour ne meurt plus à ce pouls ; elle n'est pas « sauvée » pour autant.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1b.mjs.
+// (décision 204 a, 26/12 : l'écran dit « bras » ; forme d'avant : « Ta branche se rétracte », « Branche rétractée »)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -39,17 +40,17 @@ test('réunion : un bras rétracté n\'a qu\'une cause — le livre la compte un
   assert.ok(Math.abs(brule - 0.2 * tissu) < 1e-3, `${brule} S comptés, ${0.2 * tissu} brûlés`);   // (la trame arrondit à 1e-7 près ; le rang du bout est 24)
   const pendant = dits.filter(d => d.rendue > 0); assert.ok(pendant.length >= 3, JSON.stringify(dits));
   for (const d of pendant) { texte = `${d.p} : ${d.texte} | ${d.feuille.join(' ; ')}`; assert.doesNotMatch(d.texte, /maigri/, texte); assert.ok(!d.feuille.some(t => /maigrissent.*vers/.test(t)), texte); }
-  assert.ok(pendant.some(d => d.texte === 'Ta branche se rétracte'), JSON.stringify(pendant)); assert.ok(pendant.some(d => d.feuille.some(t => /branche rétractée : \d+ S/.test(t))));
+  assert.ok(pendant.some(d => d.texte === 'Ton bras se rétracte'), JSON.stringify(pendant)); assert.ok(pendant.some(d => d.feuille.some(t => /bras rétracté : \d+ S/.test(t))));
 });
 
 test('réunion : la rangée du gain dit la branche qui se rétracte, sans nombre, tant que sa fonte se compte ; sans elle, le corps maigrit comme avant ; un corps qui grandit ou puise le dit encore', () => {
   const n = k => corpsSur([], k), faim = { flocons: { 0: 0 } }, dit = (o, q = {}) => jouer([pouls(q), pouls(o)]).at(-1);
-  assert.equal(dit({ ...faim, corps: n(20), rendue: 2 }, faim).texte, 'Ta branche se rétracte'); conforme('Ta branche se rétracte');
-  assert.equal(dit({ ...faim, corps: n(20) }, faim).texte, 'Ton corps maigrit : − 20 cellules'); assert.equal(dit({ ...faim, m: 0.9, rendue: 1 }, faim).texte, 'Ta branche se rétracte');
+  assert.equal(dit({ ...faim, corps: n(20), rendue: 2 }, faim).texte, 'Ton bras se rétracte'); conforme('Ton bras se rétracte');
+  assert.equal(dit({ ...faim, corps: n(20) }, faim).texte, 'Ton corps maigrit : − 20 cellules'); assert.equal(dit({ ...faim, m: 0.9, rendue: 1 }, faim).texte, 'Ton bras se rétracte');
   assert.equal(dit({ corps: n(44), rendue: 1 }).texte, 'Ton corps grandit : + 4 cellules'); assert.equal(dit({ ...faim, rendue: 1 }, { ...faim, rendue: 1 }).texte, 'Ton corps puise dans son sucre');
   // sous une chute, la feuille le dit aussi : c'est dans son sens
   const d = jouer([pouls(), pouls(), pouls({ rendue: 12, corps: n(20) })]).at(-1);
-  assert.equal(d.texte, 'Branche rétractée : − 12 S'); assert.ok(d.vu.includes('Ta branche se rétracte.'), JSON.stringify(d.vu)); assert.ok(!d.vu.some(t => /maigri/.test(t)));
+  assert.equal(d.texte, 'Bras rétracté : − 12 S'); assert.ok(d.vu.includes('Ton bras se rétracte.'), JSON.stringify(d.vu)); assert.ok(!d.vu.some(t => /maigri/.test(t)));
 });
 
 test('réunion : pendant qu\'une branche se rétracte, l\'écran ne dit pas où des cellules maigrissent : il ne sait pas lesquelles fondent par ton ordre ; sans elle, il le dit', () => {
@@ -71,20 +72,22 @@ test('réunion : à l\'aperçu de [Rétracter], aucune cellule du bras n\'est «
 });
 
 test('réunion : le second cœur fond dans un cœur plein, son sucre brûle : le gain le compte, et aucune phrase ne dit qu\'il l\'a rendu ; à sa naissance, la phrase ne le promet pas non plus', () => {
-  // Premier contact, graine 42 (le septième joueur) : Azur coupe au tic 2012 ; le joueur touche la croix et relie au tic 2105. Vu sur la vraie page : « Second cœur fondu : − 15 S » et, dessous,
-  // « ton second cœur a rendu son sucre au premier »
-  const D = JSON.parse(readFileSync(new URL('./donnees/neuf-g-contact-42.json', import.meta.url), 'utf8')), relier = { type: 'appeler', ordre: 'relier', x: 62, y: 58, x2: 58, y2: 58, org: 1 };
-  const P = creerPartie(leurLieu('contact'), { graine: 42, journal: [...D.ordres.filter(o => o[0] < 2100).map(([tic, commande]) => ({ tic, commande: { ...commande, org: 1 } })), { tic: 2105, commande: relier }] });
+  // Premier contact, graine 42 (le septième joueur) : Azur détache une part, un second cœur y naît au tic 1819 ; le joueur touche la croix et relie au tic 2670, son premier cœur plein. Vu sur la
+  // vraie page : « Second cœur fondu : − 15 S » et, dessous, « ton second cœur a rendu son sucre au premier »
+  // (refondu, lot T2b-9, décision 215 d : une coupe d'Azur a une porteuse et se paie, la partie change dès sa première coupe. Forme d'avant : coupe au tic 2012, relier (62, 58) à (58, 58) au
+  // tic 2105, plus de 14 S dans le second cœur)
+  const D = JSON.parse(readFileSync(new URL('./donnees/neuf-g-contact-42.json', import.meta.url), 'utf8')), relier = { type: 'appeler', ordre: 'relier', x: 65, y: 57, x2: 70, y2: 62, org: 1 };
+  const P = creerPartie(leurLieu('contact'), { graine: 42, journal: [...D.ordres.filter(o => o[0] < 2100).map(([tic, commande]) => ({ tic, commande: { ...commande, org: 1 } })), { tic: 2670, commande: relier }] });
   const M = mondeDe(P), L = creerLecteur(), r = creerRessenti(), dits = [], C = () => M.organismes[1].etat.coeurs; let avant = null, fonte = null, rangee = null;
-  while (M.tic < 2460) {
-    if (M.tic >= 2000) avant = C().map(c => c.tresor[0]);
-    avancerPartie(P, 1); const E = evenements(P); if (M.tic < 2000) continue;
+  while (M.tic < 3080) {
+    if (M.tic >= 1800) avant = C().map(c => c.tresor[0]);
+    avancerPartie(P, 1); const E = evenements(P); if (M.tic < 1800) continue;
     const t = prendreTrame(P), v = L.lire(t.buffer); r.trame(v); for (const a of r.annonces()) if (/second cœur/i.test(a.texte)) dits.push(a.texte);
     if (E.some(e => e.type === 'coeurFondu' && e.org === 1)) fonte = { avant, apres: C()[0].tresor[0] };
     if (fonte !== null && rangee === null && v.tic % 60 === 59) rangee = net(r.modele.gain.texte);
     rendreTrame(P, t.buffer);
   }
-  assert.ok(fonte !== null && fonte.avant.length === 2 && fonte.avant[1] > 14 && fonte.apres - fonte.avant[0] < 0.5, `rien n'est passé au premier : ${JSON.stringify(fonte)}`);
+  assert.ok(fonte !== null && fonte.avant.length === 2 && fonte.avant[1] > 11 && fonte.apres - fonte.avant[0] < 0.5, `rien n'est passé au premier : ${JSON.stringify(fonte)}`);
   assert.match(rangee, /^Second cœur fondu : − \d+ S$/);
   assert.equal(dits.length, 2, JSON.stringify(dits)); for (const t of dits) { assert.doesNotMatch(t, /rend(u|ra) son sucre/, t); conforme(t); assert.ok(t.length <= 131, `${t.length} signes`); }
   assert.match(dits[0], /ce que ton Trésor peut tenir/); assert.match(dits[1], /^Ton corps est recousu/);

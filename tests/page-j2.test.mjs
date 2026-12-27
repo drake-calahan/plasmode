@@ -215,11 +215,12 @@ test('page : pause de la pioche — aucun tic, le fantôme de carte reçoit le b
   assert.equal(H.pioche().budget, 8);
   assert.ok(H.pioche().fantome && Number.isFinite(H.pioche().fantome.surplus) && H.pioche().fantome.pouls === 10);
   // (contre-épreuve du lot C2 : principal.js refaisait le résultat et sa ligne à chaque redessin) le résultat du fantôme de
-  // carte fini est fait une fois : le même objet d'un appel à l'autre, et sa ligne aussi (« 10 pouls : + 1,2 S/pouls · + 3 cellules »)
+  // carte fini est fait une fois : le même objet d'un appel à l'autre, et sa ligne aussi (« 60 s : + 1,2 S/pouls · + 3 cellules »)
   const r = S.resultatCarte();
   assert.equal(S.resultatCarte(), r, 'le même résultat, pas un objet neuf par appel');
   const ligne = S.texteResultatCarte();
-  assert.equal(ligne, `${r.pouls} pouls : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`);
+  // (208 b, 5 : une durée se dit en secondes ; forme d'avant : « 10 pouls : »)
+  assert.equal(ligne, `${6 * r.pouls} s : ${r.surplus >= 0 ? '+' : '−'} ${Math.abs(r.surplus).toFixed(1).replace('.', ',')} S/pouls · ${r.cellules >= 0 ? '+' : '−'} ${Math.abs(r.cellules)} cellules`);
   assert.equal(S.texteResultatCarte(), ligne);
   assert.equal(etatPartie(P).tic, tic, 'aucun tic pendant la pioche'); assert.equal(empreintePartie(P), e0);
   S.soumettre({ type: 'pioche', carte: k });

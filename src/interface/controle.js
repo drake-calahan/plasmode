@@ -22,6 +22,9 @@
 //   toucher ton corps         une structure : sa  feuille, loupe : la ferme ; question :      Tenir : là ; Relier : le premier bras, puis le second
 //                             feuille ; nu : dit  l'annule ; aperçu : le ferme, et le dit     et il part ; le Cœur : l'aperçu de son déplacement
 //                             d'où glisser
+//   toucher les ciseaux       la Lame tranche la  de même ; feuille, aperçu : les ferme ;     l'ordre armé va là ; la Lame : la même parade
+//   d'une coupe annoncée      cellule qui la      question : elle attend une autre réponse
+//   (T2b-9, décision 215 d)   porte, ou la cause
 //   glisser gauche de souris  dit d'où partir     ferme l'état le plus haut, et le dit        l'ordre va au point où l'on relâche
 //   hors du corps
 //   [Appel]                   rien                ferme tout ; question : le dit              désarme ; une Route commencée : le dit
@@ -85,10 +88,11 @@ import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import { estCaractere } from './raccourcis.js';
 import {
   versMonde, versEcran, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
-  garderAuDessus, animer, estPortrait,
+  garderAuDessus, redescendre, animer, estPortrait,
 } from './camera.js';
-import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, presDeGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
-import { DUREE_MESSAGE, DEFAUTS_QUESTION, morsurePasPrise } from './textes/ressenti.js';
+import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, presDeGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE, RAYON_EPINGLE } from './selection.js';
+import { DUREE_MESSAGE, DEFAUTS_QUESTION, morsurePasPrise, refusParade } from './textes/ressenti.js';
+import { ligneForme } from './formes.js';
 import { tropLoin, defautPortee, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
 import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous, coeurTouche } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
@@ -99,6 +103,7 @@ import { BULLES } from './textes/ordres.js';
 import { ETIQUETTES } from './textes/eveil.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
 import { brancheMorte } from './branche.js';
+import { coupeAnnoncee, parade, seTranche } from './parer.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
 import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
@@ -174,7 +179,7 @@ const puceDe = c => c.genre === 'coeur' ? { genre: c.genre, rang: c.rang } : c.g
     : c.genre === 'structureAutre' ? { genre: c.genre, org: c.org, numero: c.numero, t: c.t, rang: c.rang }
       : c.genre === 'site' || c.genre === 'organe' ? { genre: c.genre, numero: c.numero, rang: c.rang, piste: c.piste } : { genre: c.genre, numero: c.numero, rang: c.rang };
 // Les champs d'identité d'une cible ouverte (une structure se nomme par son numéro et son type t, § 3.5).
-const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' ? { numero: c.numero, t: c.t }
+const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' || c.genre === 'forme' ? { numero: c.numero, t: c.t }
   : c.genre === 'site' || c.genre === 'organe' ? { numero: c.numero, piste: c.piste }
   : c.genre === 'rivale' || c.genre === 'epingleRivale' ? { org: c.org }
     : c.genre === 'structureAutre' ? { org: c.org, numero: c.numero, t: c.t, nx: c.nx, ny: c.ny } : { numero: c.numero };
@@ -192,7 +197,7 @@ export const DELAI_ORDRE = 1500;
 export function creerControle({
   camera, soumettre: sortir = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, appelDroit = false,
+  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, appelDroit = false, motSous = () => null,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -218,6 +223,7 @@ export function creerControle({
   let vue = null, ticVu = -1;
   let genre = 'doigt';                       // le genre du dernier contact posé : son aimant sert au toucher
   let feuille = null, question = null, loupe = null, ruban = null, lecture = null;
+  let descente = null;   // (T2b-4, 199 d) la visée de la vue qui redescend, une feuille refermée
   // (contre-s1-2c1.md, D2) la question recouverte par ce qui s'est ouvert sur elle, ou par le glisser en cours : elle revient (rendreQuestion)
   let questionGardee = null;
   let vitesse = 1, memoire = 1, lents = 0, lentille = 0;
@@ -389,7 +395,7 @@ export function creerControle({
     epingleChoisie = n; survole = null;
     const b = rangEpinglePosee(n) * EP_LARGEUR;
     viser(camera, { cx: vue.epingles[b + EP_X] + 0.5, cy: vue.epingles[b + EP_Y] + 0.5 });
-    if (croix !== null) { croix = { x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }; parCroix = true; }   // (161 e) Tab y mène la croix
+    if (croix !== null) { croix = { x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }; croixLit(); }   // (161 e) Tab y mène la croix
   }
   // (décision 155 d) le refus que la commande aurait, dit tout de suite, sans rien soumettre ni lancer
   function refuserIci(commande, raison, detail = 0) { refus = { commande, raison, detail, tic: vue.tic }; message = null; causeDite = false; version++; return false; }
@@ -1159,8 +1165,10 @@ export function creerControle({
     croix = { x: Math.min(vue.W - 1, Math.max(0, croix.x + dx * pas)), y: Math.min(vue.H - 1, Math.max(0, croix.y + dy * pas)) };
     message = null; montrerCroix();
   }
+  // (T2b-4, 204-4) la croix a bougé la dernière : une souris qui dort sur la carte ne lit plus à sa place
+  function croixLit() { parCroix = true; if (lecture !== null && !lecture.doigt) lecture = null; }
   function montrerCroix() {
-    parCroix = true; version++;
+    croixLit(); version++;
     // vue de là où la caméra va, pas d'où elle est : une suite de flèches ne la fait pas osciller
     const c = camera.cible ?? camera, p = versEcran(camera, croix.x + 0.5, croix.y + 0.5), k = c.echelle / camera.echelle, o = versEcran(camera, camera.cx, camera.cy);
     const sx = o.x + (p.x - o.x) * k + (camera.cx - c.cx) * c.echelle, sy = o.y + (p.y - o.y) * k + (camera.cy - c.cy) * c.echelle, M = camera.marges;
@@ -1399,18 +1407,39 @@ export function creerControle({
     return false;
   }
 
+  // (décision 215 d) Les ciseaux d'une coupe annoncée, ou leur mot, sous le point de l'écran : le candidat qui les nomme, ou null. Une épingle à toi dessinée plus près passe avant.
+  const tranchable = c => { if (c === undefined || c === null || c.genre !== 'epingleRivale') return false; epinglesRivales(vue, rivalesVues); const l = c.rang < rivalesVues.n ? rivalesVues.lignes[c.rang] : null; return l !== null && l.org === c.org && seTranche(l.genre, l.cible); };
+  function ciseauxSous(sx, sy) {
+    if (!j2 || vue === null || !ouverte('coupe') || coupeAnnoncee(vue) === null) return null;
+    const w = pointVise(camera, sx, sy), m = nommee(sx, sy, w); if (m !== null) return tranchable(m.c) ? m.c : null;
+    const C = choisir(vue, w, camera.echelle, aimant()).candidats, c = C.find(tranchable); if (c === undefined) return null;
+    return C.some(q => q.genre === 'epingle' && q.bord < Math.max(0, c.distance - RAYON_EPINGLE)) ? null : c;
+  }
+  // La Lame sur la cellule qui porte la coupe : l'ordre part tout de suite, ou la ligne dit pourquoi il ne part pas. En pause, le second toucher du même instant n'en prend pas un second.
+  let pareeAu = null;
+  const empeche = p => (p.raison !== 0 ? p.raison : libres() <= 0 ? RAISONS.aucunJeton : 0);
+  function parer(c) {
+    const p = parade(vue, c.org, c.x, c.y), raison = empeche(p);
+    if (pareeAu !== null && pareeAu.tic === vue.tic && pareeAu.x === c.x && pareeAu.y === c.y) return true;
+    if (raison !== 0) { refuserIci(COMMANDES.couper, refusParade(raison)); refus.paree = true; return false; }
+    pareeAu = { tic: vue.tic, x: c.x, y: c.y }; feuille = null; tracee = false; soumettre(p.commande); return true;
+  }
+  function parerSous(sx, sy) { const c = ciseauxSous(sx, sy); if (c === null) return false; feuille = null; lame = false; boutTrait = null; dernierToucher = null; parer(c); return true; }
+
   function toucher(x, y) {
     if (!vue) { dire('ouverture'); return; }
+    if (loupe === null && parerSous(x, y)) return;
     if (loupe) {
       const l = loupe;
       loupe = null;
-      if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) { appelerEnFermant(x, y, 'feuilleFermee'); return; }   // dehors : la loupe se ferme
+      if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) { if (!parerSous(x, y)) appelerEnFermant(x, y, 'feuilleFermee'); return; }   // dehors : la loupe se ferme ; (215 d) sur les ciseaux, la Lame part du même toucher
       // dedans : le point du monde sous le doigt, vu à l'échelle de la loupe
       const w = pointVise(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
       // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte
       const { choisi, selection } = sousLeDoigt(vue, w.x, w.y, echelle, aimant(), { j2, echelleCarte: camera.echelle, vise: w });
       const k = coeurDessous(x, y, w, echelle, selection.candidats);   // (220 d)
       const r = j2 && (!choisi || choisi.genre === 'rivale') ? rivaleVisee(vue, w, echelle, aimant(), selection.candidats) : null;   // (163 a) comme hors d'elle
+      if (tranchable(choisi) && ouverte('coupe')) { parer(choisi); return; }   // (215 d)
       if (k !== null) { k.faire(); dernierToucher = null; } else if (r !== null) ouvrirRivale(r, w, echelle, selection.candidats);
       else if ((!choisi || choisi.genre === 'rivale') && toucherDouteux(w, echelle, selection.candidats, false)) return;   // (164 a)
       else if (choisi) { ouvrirFeuille(choisi, [choisi, ...selection.candidats.filter(c => c !== choisi)].slice(0, PUCES)); garderSol(w, echelle); direCoeurTenu(choisi); }
@@ -1445,10 +1474,11 @@ export function creerControle({
   const remplacement = (numero, q) => (q.ordre === 'tenir' ? { type: 'remplacer', epingle: numero, x: q.x, y: q.y, ordre: 'tenir' } : { type: 'remplacer', epingle: numero, x: q.x, y: q.y });
   const monde = (x, y) => { const w = versMonde(camera, x, y); return [w.x, w.y]; };
   // (décision 211 a) le sol nu, sous la souris : ni un corps, ni un flocon, ni une tache. Sa carte ne disait que « Hors de ton corps », là où l'on veut voir l'Appel qu'on va poser
+  // (204-4 et 206, à la réunion) un signe de la carte posé là n'est pas du sol nu : `motSous` (signes.js, phraseSous), ce qu'il dit au point (sx, sy), ou null
   function solNu(sx, sy) {
     if (vue === null) return false;
     const [x, y] = mondeEntier(sx, sy), i = y * vue.W + x;
-    return proprioSous(x, y) === PROPRIO_LIBRE && gisementDe(vue, i) < 0 && tacheDe(vue, i) < 0;
+    return proprioSous(x, y) === PROPRIO_LIBRE && gisementDe(vue, i) < 0 && tacheDe(vue, i) < 0 && motSous(sx, sy) === null;
   }
 
   // ---------------------------------------------------------------- la vue et le temps
@@ -1592,6 +1622,7 @@ export function creerControle({
     switch (g.type) {
       case 'toucher':
         if (pioche) { if (vue && viseeSous(g.x, g.y) !== null) dire('piocheDabord'); return true; }
+        if ((fantome || lame) && ciseauxSous(g.x, g.y) !== null) { if (fantome) annuler(); parerSous(g.x, g.y); return true; }   // (215 d) l'annonce ne dure que six secondes : son geste ne demande pas deux touchers
         if (fantome) { annuler(); if (vue && viseeSous(g.x, g.y) !== null) dire('apercuFerme'); return true; }
         if (lame) { lame = false; if (vue && viseeSous(g.x, g.y) !== null) dire('lameRangee'); return true; }
         // (161 c) Maj + clic : un jalon, sans la barre ; (161 b) un ordre armé part vers le point touché
@@ -1752,6 +1783,7 @@ export function creerControle({
       if (feuille.genre === 'epingle' && !cherche(v.epingles, EP_LIGNES, EP_LARGEUR, EP_NUMERO, feuille.numero)) feuille = null;
       else if (feuille.genre === 'attendue') suivreAttendue(v);
       else if (feuille.genre === 'structure' && ligneStructure(v, feuille.numero, feuille.t) < 0) feuille = null;
+      else if (feuille.genre === 'forme' && ligneForme(v, feuille.numero, feuille.t) < 0) feuille = null;
       else if (feuille.genre === 'coeur' && v.coeurs[feuille.rang * CO_LARGEUR + CO_X] < 0) feuille = null;
       else if (feuille.genre === 'gisement' && colonieDe(v, feuille.numero) < 0) feuille = null;   // (J3) la colonie disparue
       // (T2b-1b, 4) les deux bras se sont joints, ou plus rien ne les joindrait : la feuille de la croix se ferme
@@ -1840,6 +1872,8 @@ export function creerControle({
       }
     }
     if (refus && (v.tic - refus.tic >= DUREE_REFUS || v.tic < refus.tic)) refus = null;
+    // (215 d, 219 c) ce qui empêche ta Lame de parer ne se dit que tant que c'est vrai : ni après la coupe, ni quand un Appel est revenu. Forme d'avant : neuf secondes, comme tout refus
+    if (refus?.paree === true) { const c = coupeAnnoncee(v); if (c === null || refusParade(empeche(parade(v, c.org, c.x, c.y))) !== refus.raison) refus = null; }
   }
   // (décision 155 d, D3 et D6) l'aperçu dont la commande serait refusée (champ 45 : son code et sa raison, fantome.js) se ferme à la
   // trame qui le dit, et la ligne donne la cause : ni chiffre, ni [Confirmer]. Sa feuille reste. Les actes de l'acte II, dont la
@@ -1922,7 +1956,11 @@ export function creerControle({
     }
     const d = machine.deplacement(), s = Number.isFinite(secondes) && secondes > 0 ? Math.min(secondes, 0.1) : 0;
     if (s > 0 && (d.x !== 0 || d.y !== 0)) deplacerCamera(camera, d.x * VITESSE_CLAVIER * s, d.y * VITESSE_CLAVIER * s);
-    const bouge = animer(camera, s);
+    // (T2b-4, 199 d) plus rien en bas : la vue reprend sa place ; jamais sous un geste en cours ni sous la loupe, dont elle ôterait le départ et la cible : en route, elle les attend
+    const calme = machine.etat() === 'repos' && loupe === null;
+    if (camera.avantFeuille && feuille === null && question === null && questionGardee === null && fantome === null && calme) { const c = camera.cible; redescendre(camera); descente = camera.cible === c ? null : camera.cible; }
+    if (camera.cible === null) descente = null;
+    const bouge = (calme || descente === null || camera.cible !== descente) && animer(camera, s);
     rendreQuestion(); majVisee();
     return bouge;
   }
@@ -1986,10 +2024,10 @@ export function creerControle({
         return true;
       }
       case 'structure': {
-        const c = vue ? trouver({ genre: 'structure', numero: k, t }) : null;
+        const c = vue ? trouver({ genre: 'structure', numero: k, t }) ?? trouver({ genre: 'forme', numero: k, t }) : null;
         if (!c) return false;
         if (ouvert()) fermerHaut();
-        else ouvrirFeuille(c, [c]);
+        else ouvrirFeuille(c, c.genre === 'forme' ? [] : [c]);
         return true;
       }
       case 'fermer': return fermerHaut();
@@ -2048,6 +2086,7 @@ export function creerControle({
           tracee = false; lancer(segmentCoupe(px, py, n[0], n[1], 0));
           return true;
         }
+        if (feuille.genre === 'epingleRivale') return tranchable(feuille) ? parer(feuille) : false;   // (215 d)
         if (feuille.genre === 'structureAutre') {
           const c = segmentCoupe(feuille.x, feuille.y, feuille.nx, feuille.ny, feuille.org), raison = auCompte(refusCoupe(vue, c), c);
           if (raison !== 0) return refuserIci(COMMANDES.couper, raison);
@@ -2453,6 +2492,10 @@ export function creerControle({
     if (p.genre === 'site' || p.genre === 'organe') {   // (lot I3) relu au champ 41 ; voué entre-temps, il est un organe
       const l = siteDe(vue, p.numero, ligneSite);
       return l === null || l.piste !== p.piste ? null : { genre: l.etat <= ETATS_SITE.mur ? 'site' : 'organe', numero: p.numero, rang: p.numero, piste: l.piste, x: l.x, y: l.y };
+    }
+    if (p.genre === 'forme') {   // (T2b-4, 193 c) une forme nommée qui n'est pas une cible de la carte
+      const r = ligneForme(vue, p.numero, p.t);
+      return r < 0 ? null : { genre: 'forme', numero: p.numero, t: p.t, rang: r, x: vue.structures[r * ST_LARGEUR + 2], y: vue.structures[r * ST_LARGEUR + 3] };
     }
     if (p.genre === 'gisement') {
       const r = colonieDe(vue, p.numero);
