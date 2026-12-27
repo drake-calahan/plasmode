@@ -29,6 +29,7 @@ test('fumée : la sonde ne change pas le lieu, et refuse un nom inconnu', () => 
   for (const r of Object.keys(T34.REGLES)) assert.doesNotThrow(() => creerPartie(T34.lieuDe(r), { graine: 3801 }), r);
   const t = T34.lieuDe('toutes'); assert.deepEqual([t.service, t.usure, t.usureMorsure, t.appelDroit, t.coeurFixe, t.coeurCourt, t.curiositeDepart, t.tresorMinJoueur, t.ordres.length, t.notions.includes('deplacerCoeur')], ['relatif', 300, 300, 1, 1, 1, 0, 5, 5, true]);
   const c = T34.lieuDe('calme'); assert.deepEqual([c.service, c.appelDroit, c.coeurFixe, c.coeurCourt, c.curiositeDepart, c.notions.includes('deplacerCoeur')], [undefined, undefined, 1, 1, 0, true], 'rien ne part sans ordre, et rien d\'autre');
+  assert.deepEqual([T34.lieuDe('sansCarmin').rivales.length, T34.lieuDe('riche').gisements.slice(0, 5).map(g => g.richesse10), T34.lieuDe('calmeTenir').aides.includes('tenir')], [0, [22, 22, 22, 20, 15], true]);
   assert.deepEqual(['base', 'depart', 'calmeDepart'].map(r => T34.lieuDe(r).gisements[0].parCellule), [23, 55, 55]); assert.equal(T34.lieuDe('calmeDepart').curiositeDepart, 0);
   assert.equal(lire(), avant);
   assert.equal(spawnSync(process.execPath, ['tools/sondes/carmin-t34.mjs', '3801-3801', '--regles', 'rien'], { cwd: racine }).status, 2);
