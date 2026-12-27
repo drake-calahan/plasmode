@@ -11,7 +11,7 @@ const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
 const entier = x => String(Math.round(x));
 
 /** Les noms lus par un lecteur d'écran des icônes chiffrées du bandeau à K ≥ 2 (§ 2.1). */
-export const ICONES = gele({ repus: 'Cœurs repus', delies: 'Délié' });
+export const ICONES = gele({ repus: 'Cœurs repus', delies: 'Bras coupés' });
 
 /** La puce d'un nutriment : sa lettre et le surplus du dernier pouls arrondi à l'unité, « P + 3 », « P − 2 », « P ± 0 ». */
 export const puceNutriment = (lettre, surplus) => `${lettre} ${signe(rnd(surplus))}`;

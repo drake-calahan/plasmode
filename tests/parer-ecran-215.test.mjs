@@ -112,7 +112,8 @@ test('215 (d) : l\'appui long ouvre la feuille de l\'annonce : sa parade du mome
 // ---------------------------------------------------------------- dès l'annonce (décision 219 f : devant elle, dix-huit réponses de lecteurs sur trente-deux envoyaient un Appel, aucune la Lame)
 
 const GESTE = 'Touche les ciseaux : ta Lame la pare', SANS = 'Aucun Appel libre pour parer', LOIN = 'Trop loin pour ta Lame';
-const SE_PARE = `${GESTE}.`, SE_TAIT = 'Aucun Appel libre pour parer.', DE_LOIN = 'Coupe d\'Azur : trop loin pour ta Lame.', tombee = (en = P, genre = G.coupeEtrangere) => ({ type: 'annonceTombee', a1: AZUR, a2: en[1] * W + en[0], a3: genre });
+// (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s », « Coupe d'Azur parée »
+const SE_PARE = `${GESTE}.`, SE_TAIT = 'Aucun Appel libre pour parer.', DE_LOIN = 'Azur te coupe : trop loin pour ta Lame.', tombee = (en = P, genre = G.coupeEtrangere) => ({ type: 'annonceTombee', a1: AZUR, a2: en[1] * W + en[0], a3: genre });
 /** Ce que disent la ligne du bas (à chaque trame où elle naît) et la carte (à la dernière). */
 const dire = trames => { const r = creerRessenti(), l = []; let carte = []; for (const t of trames) { r.trame(lire(t)); l.push(...r.annonces().filter(a => a.cle === 'coupe').map(a => [t.tic, net(a.texte)])); carte = r.modele.parades.map(p => [p.x, p.y, net(p.texte)]); } return { lignes: l, carte }; }, lignes = t => dire(t).lignes, carte = t => dire(t).carte;
 const PAREE_A_330 = [{ tic: 300 }, { tic: 330, elle: BRAS.slice(3), annonce: false, coupes: 1, evenements: [tombee()] }], AUTRE = { tic: 500, fin: 560, coupes: 1 };
@@ -152,7 +153,7 @@ test('215 (d) : au carnet, elle passe devant ce qui s\'y dit, et s\'efface dès 
 // ---------------------------------------------------------------- ce qu'elle est devenue
 
 const mots = trames => { const r = creerRessenti(); for (const t of trames) r.trame(lire(t)); return r.modele.parees.map(p => [p.x, p.y, net(p.texte)]); };
-const PAREE = [[...P, 'Coupe d\'Azur parée']], PERDUE = [[...P, 'Pas de coupe : Azur a perdu ce bout de bras']], RIEN = [[...P, 'Azur n\'a pas coupé']], COURT = BRAS.slice(3);
+const PAREE = [[...P, 'Tu as paré Azur']], PERDUE = [[...P, 'Pas de coupe : Azur a perdu ce bout de bras']], RIEN = [[...P, 'Azur n\'a pas coupé']], COURT = BRAS.slice(3);
 test('215 (d) : « parée » quand ta Lame a tué la cellule qui la portait, ou l\'a coupée de son cœur ; sans toi, Azur a perdu ce bout de bras', () => {
   const fin = { tic: 330, elle: COURT, annonce: false, evenements: [tombee()] };
   assert.deepEqual(mots([{ tic: 329 }, { ...fin, coupes: 1 }]), PAREE);

@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
 import { combat, phraseArret, phraseAttente, suse, secondDans, SECOND_TOUCHE } from './ressenti.js';
-import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS, COEUR_PAS_EN_VUE, MOT_MERCI } from './acte1.js';
+import { nomSouche, deSouche, epingleDans, vientManger, ACTIONS, COEUR_PAS_EN_VUE, MOT_MERCI } from './acte1.js';
 import { motParade, paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseTache, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
@@ -14,7 +14,7 @@ export const frontCalme = souche => `Tu touches ${nomSouche(souche)} ici : perso
 
 // ---------------------------------------------------------------- ce qu'Azur annonce
 const COUPES = new Map();
-/** La seule alerte écrite sur la carte : « Coupe d'Azur dans 6 s ». Une chaîne par seconde, gardée : un redessin n'en refait pas. */
+/** La seule alerte écrite sur la carte : « Azur te coupe dans 6 s » (244 ; forme d'avant : « Coupe d'Azur dans 6 s »). Une chaîne par seconde, gardée : un redessin n'en refait pas. */
 export function motCoupe(souche, secondes) {
   const cle = 1000 * souche + secondes; let t = COUPES.get(cle);
   if (t === undefined) COUPES.set(cle, t = epingleDans(G.coupeEtrangere, souche, 10 * secondes));
@@ -25,10 +25,10 @@ export function motCoupe(souche, secondes) {
  * la carte ne les écrit que dans les dix dernières secondes.
  */
 const comptes = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
-export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint'), motCoupeCourt = comptes('coupe');
+export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint');
 /** (Décision 241) Un compte à rebours dit ce qui vient, et dans combien : un seul tour de phrase. Formes d'avant : « naît : 8 s », « part : 5 s », et rien pour sa merci. */
 const rebours = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} dans ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
-export const motDepart = rebours('Ton cœur part'), MOT_SUCRE = insecable('Peu de sucre'), MOT_SECOND = insecable('Ton second cœur'), motMonSecond = rebours('Ton second cœur'), motSecondCourt = rebours('Second cœur');
+export const motDepart = rebours('Ton cœur part'), MOT_SUCRE = insecable('Peu de sucre'), MOT_SECOND = insecable('Ton second cœur'), motMonSecond = rebours('Ton second cœur'), motSecondCourt = rebours('Second cœur'), motCoupeCourt = rebours('Te coupe');
 const SECONDS = new Map();
 /** (238 b) La part d'une rivale qui attend un second cœur, dans `secondes` ; tenue au contact, son attente recommence (210-3), et aucun compte ne court. */
 export function motSecond(souche, secondes) { let t = SECONDS.get(souche); if (t === undefined) SECONDS.set(souche, t = rebours(`Second cœur ${deSouche(nomSouche(souche))}`)); return t(secondes); }
@@ -62,8 +62,8 @@ export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0,
   const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
   return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
 }
-/** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu il y a tant de secondes (216 b, 232 d ; 0, non) ; `cache` : tu ne vois pas son cœur (228 d). */
-export const phraseAzur = (souche, humeur, coeur, perdu = 0, cache = false) => `${coeur || perdu > 0 ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu > 0 ? ` Vu ici il y a ${perdu} s.` : cache ? ` ${COEUR_PAS_EN_VUE}` : ''}${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
+/** Son cœur, ou elle seule tant que tu ne l'as pas vu (244 : son Humeur ne se dit plus que dans sa feuille ; forme d'avant : « Humeur − 3 envers toi. ») ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu il y a tant de secondes (216 b, 232 d ; 0, non) ; `cache` : tu ne vois pas son cœur (228 d). */
+export const phraseAzur = (souche, coeur, perdu = 0, cache = false) => `${coeur || perdu > 0 ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu > 0 ? ` Vu ici il y a ${perdu} s.` : cache ? ` ${COEUR_PAS_EN_VUE}` : ''}`;
 
 // ---------------------------------------------------------------- une part coupée de son cœur, et le second cœur qui y naît
 /**

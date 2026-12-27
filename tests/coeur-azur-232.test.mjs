@@ -66,7 +66,7 @@ test('232 d : au toucher, depuis combien de secondes ; à la souris, au doigt et
       const m = modeleHud({ vue: q.vue, etat: { croix: { x: 80, y: 60 } }, camera: q.camera, disposition: q.d, signes: q.signes }, {}); assert.equal(net(m.lecture?.lignes[0]), dit, `${T[0]} : la croix du clavier`);
     }
   }
-  const voir = partie(); voir(300, [80, 60]); assert.equal(net(voir(540, [-1, -1], { humeur: -10 }).au(80, 60)), 'Cœur d\'Azur. Vu ici il y a 24 s. Humeur − 10 envers toi.');
+  const voir = partie(); voir(300, [80, 60]); assert.equal(net(voir(540, [-1, -1], { humeur: -10 }).au(80, 60)), 'Cœur d\'Azur. Vu ici il y a 24 s.', '(T2b-16, décision 244) forme d\'avant : « … Humeur − 10 envers toi. »');
   // c'est le dernier instant où tu l'as vu qui compte, et celui de ce cœur-là
   const deux = partie(); deux(300, [80, 60]); deux(400, [82, 60]); deux(600, [70, 60], { rang: 1 }); assert.equal(net(deux(640, [-1, -1]).au(82, 60)), 'Cœur d\'Azur. Vu ici il y a 24 s.'); assert.equal(net(deux(640, [-1, -1], { rang: 1 }).au(70, 60)), 'Cœur d\'Azur. Vu ici il y a 4 s.');
 });

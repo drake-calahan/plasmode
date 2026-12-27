@@ -15,8 +15,11 @@ import { perteCoupe } from '../src/interface/textes/gain.js';
 import { creerSuiviVivres, suivreVivres, vivresAuPanneau } from '../src/interface/vivres-azur.js';
 import * as F from '../src/interface/lecteur-trame.js';
 import { relever, decrireManques } from './aides/lexique.mjs';
-import { lire, pageDe } from './aides/signes-206.mjs';
+import { lire, pageDe, CORPS, AZUR } from './aides/signes-206.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
 import { versEcran } from '../src/interface/camera.js';
+import { feuilleDe } from '../src/interface/hud.js';
+import { vueRivale, TOUTES } from './aides/rivale-acte2.mjs';
 
 const G = F.GENRES_INTENTION, net = t => (typeof t === 'string' ? t.replaceAll('\u00a0', ' ').replaceAll('’', '\'') : t);
 const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
@@ -50,6 +53,11 @@ test('244 : les phrases sœurs, en bas, au carnet, à la feuille et au gain, dis
   const f = A1.feuilleEpingleRivale({ souche: 2, genre: G.coupeEtrangere, x: 62, y: 52, decompte: 28, cible: -1 }); assert.deepEqual(f.vu.map(net), ['Azur te coupe · cible (62, 52)', 'effet dans 3 s']);
   assert.equal(net(A1.feuilleEpingleRivale({ souche: 2, genre: G.morsure, x: 6, y: 5, decompte: 28, cible: 1 }).vu[0]), 'Azur te mord · cible (6, 5)');
   assert.equal(net(A1.feuilleEpingleRivale({ souche: 2, genre: 2, x: 6, y: 5 }).vu[0]), 'Appel d\'Azur · cible (6, 5)', 'un Appel ne vise personne');
+  assert.equal(net(A1.feuilleEpingleRivale({ souche: 2, genre: G.morsure, x: 6, y: 5 }).vu[0]), 'Morsure d\'Azur · cible (6, 5)', 'posée, elle ne mord pas encore : aucune date, et la trame ne dit pas qui');
+  // la vraie feuille lit qui est visé dans la trame
+  for (const [cible, dit] of [[1, 'Azur te coupe · cible (40, 80)'], [3, 'Azur coupe une autre rivale · cible (40, 80)']]) {
+    const v = lire([], { tic: 300, taches: [], gisements: [], j2: { ...codeAzur(CORPS.length, AZUR.length), intentionsAutres: [[2, G.coupeEtrangere, 40, 80, cible, 330]] } }); assert.equal(net(feuilleDe(v, { genre: 'epingleRivale', org: 2, rang: 0, x: 40, y: 80 }, { notions: TOUTES }).vu[0]), dit);
+  }
   for (const t of [R.ligneParade(LOIN, 2), R.annonceTombee(G.coupeEtrangere, 2, 'paree'), R.ligneRupture(3), perteCoupe(2), f.vu[0]]) conforme(t);
 });
 
@@ -69,12 +77,12 @@ test('244 : « bras coupé », le mot de la croix, à la puce, à la plaque, à 
   // formes d'avant : « 1 corps délié · −9 S par pouls », « Délié : 2 corps déliés, −9 S », « Délié, −9 S », « 2 déliés, −9 S »
   assert.deepEqual([EV.delieEtat(1, -9), EV.delieEtat(2, -9)].map(net), ['1 bras coupé · −9 S par pouls', '2 bras coupés · −9 S par pouls']);
   assert.deepEqual([EV.delie(1, -9), EV.delie(2, -9), EV.delie(1, -0.2)].map(net), ['1 bras coupé, −9 S', '2 bras coupés, −9 S', '1 bras coupé, ± 0 S']);
-  assert.deepEqual([EV.deliePortrait(1, -9), EV.deliePortrait(3, -9)].map(net), ['1 bras coupé, −9 S', '3 bras coupés, −9 S']);
+  assert.deepEqual([EV.deliePortrait(1, -9), EV.deliePortrait(3, -9)].map(net), ['1 coupé, −9 S', '3 coupés, −9 S'], 'deux lignes de neuf signes : « Bras coupé » n\'y tient pas');
   assert.match(net(A1.BULLES_TEXTES.delie.texte(-9)), /^Bras coupé : cette part de ton corps n'est plus reliée au cœur\. /);
   assert.equal(net(A1.BULLES_TEXTES.pont.texte()), 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.');
   assert.equal(net(R.MORSURE_DELIEE), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord.'); assert.equal(net(A1.EFFETS_CRANS[0]), 'un seul chemin, fragile'); assert.equal(ICONES.delies, 'Bras coupés');
   // aucun texte de l'écran ne le garde : les chaînes de ces fichiers, sans leurs commentaires
-  for (const nom of ['acte1', 'acte2', 'eveil', 'ressenti', 'gain', 'parades', 'signes', 'fins', 'structures', 'propositions']) {
+  for (const nom of ['acte1', 'acte2', 'eveil', 'ressenti', 'gain', 'parades', 'signes', 'fins', 'structures', 'ordres', 'campagne']) {
     const texte = readFileSync(new URL(`../src/interface/textes/${nom}.js`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/\s\/\/ .*$|^\/\/.*$/, '')).join('\n');
     assert.deepEqual(texte.match(/[^\n]{0,30}[Dd]élié[^\n]{0,20}/g), null, nom);
   }
@@ -113,6 +121,8 @@ test('244 : [Épargner] ne promet « Elle ne t\'en veut plus » que si elle t\'e
 test('244 : l\'aperçu d\'un acte dit ce que l\'Humeur change, quand elle passe le seuil ; à l\'acte II, son chiffre reste, le Troc et le Pacte le demandent', () => {
   assert.equal(net(A1.rancuneApres(2, -3, -3)), 'Azur t\'en voudra'); assert.equal(A1.rancuneApres(2, 0, -3), ''); assert.equal(A1.rancuneApres(2, -6, -3), '', 'elle t\'en veut déjà');
   assert.equal(net(A1.rancuneApres(2, -10, 13)), 'Azur ne t\'en veut plus'); assert.equal(A1.rancuneApres(2, -4, 7), '');
-  assert.equal(net(R.consequencesFantome({ rancune: 'Azur t\'en voudra' })), 'Azur t\'en voudra'); assert.equal(net(R.consequencesFantome({ humeur: -3 })), 'Humeur −3');
+  assert.equal(net(R.consequencesFantome({ rancune: 'Azur t\'en voudra' })), 'Azur t\'en voudra'); assert.equal(net(R.consequencesFantome({ humeur: -3 })), 'Humeur − 3');
+  // la vraie feuille Traiter, à l'acte II : son chiffre d'avant et d'après
+  const t = feuilleDe(vueRivale(), { genre: 'traiter', org: 2 }, { notions: TOUTES, actes: ['devorer', 'epargner'], u1: true }); assert.match(net(t.vu[0]), / · Humeur \+ 3$/); assert.match(net(t.decisions.find(d => d.nom === 'epargner').apercu), /^Son Humeur passe de \+ 3 à \+ 6 : /);
   const f = feuilleRivaleActe2({ souche: 3, cellules: 32, humeur: -3 }, { pacteFin: -1, pacteRompuFin: -1, frontCommun: { actif: false, seuil: 0, part: 0 }, besoins: [], propose: null }); assert.match(net(f.vu.join(' ')), /Humeur − 3/);
 });

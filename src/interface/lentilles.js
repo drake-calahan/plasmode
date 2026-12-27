@@ -21,10 +21,10 @@ import {
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_TRESOR, REPU_PROVISOIRE, CM_PAS, CM_PREMIER, CM_LARGEUR, PAS_X, PAS_Y, PAS_PAR_ENTIER,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, BI_SURPLUS, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
-  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
+  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, COEUR_AZUR, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban } from './trace-ordres.js';
@@ -405,15 +405,7 @@ export const rayonAnneauAzur = e => Math.round(15 * (Number.isFinite(e) && e > 1
 const MARGE_REPERE = 34;
 /** (232 d) Le demi-dessin du losange d'un cœur vu plus tôt, en px à l'échelle 1 : celui d'un cœur que tu vois (signes.js, marquer). */
 const RAYON_COEUR_VU = 8.5;
-// (S1-1d, § 3.3 point 5) l'Humeur d'Azur envers le joueur (champ 23), sur son étiquette quand elle n'est pas nulle
-const TEXTE_AZUR_HUMEUR = memoire(h => etiquetteAzur(h)), TEXTE_COEUR_AZUR = memoire(h => etiquetteCoeurAzur(h));
-export function humeurAzur(vue) {
-  const S = vue.souches;
-  for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_SOUCHE] === SOUCHE_AZUR_TOILE) return S[r * SO_LARGEUR + SO_HUMEUR] | 0;
-  return 0;
-}
-const SOUCHE_AZUR_TOILE = 2;
-// (décision 203 d) `pression` : l'état de pression.js ; son texte prend la place de l'Humeur ; son compte se dessine autour de l'anneau (ressenti.js, tracerRessenti)
+// (décision 203 d) `pression` : l'état de pression.js ; son texte prend la place du nom ; son compte se dessine autour de l'anneau (ressenti.js, tracerRessenti)
 // (décision 241 c) `signes` : ils dessinent son cœur, vu ou vu plus tôt (signes.js) ; ici, sa place et son nom, à une lentille. Forme d'avant : un grand anneau bleu en plus
 function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier = -1, pression = null, signes = false) {
   const i = dernier >= 0 ? dernier : celluleAzur(vue);
@@ -433,7 +425,7 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier
   const E = a.etiquette;
   // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
   const montre = !repere && pression !== null && pression.texte !== '' && coeurAzur(vue) >= 0;
-  a.texte = repere ? ETIQUETTE_AZUR : montre ? pression.texte : coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
+  a.texte = repere ? ETIQUETTE_AZUR : montre ? pression.texte : coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR; E.texte = a.texte;
   // (`mesurer` rend déjà la largeur à la police de l'écran, comme pour l'objectif ; 1,08 : le gras)
   E.l = Math.round(mesurer(a.texte) * 1.08 + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
   const L = camera.largeurEcran, H = camera.hauteurEcran, m = MARGE_REPERE * e;

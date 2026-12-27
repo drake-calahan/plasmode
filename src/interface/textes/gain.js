@@ -122,6 +122,7 @@ export const NOMS_PERTES = Object.freeze({
   maigre: 'cellules qui maigrissent', delie: 'fragment coupé de ton cœur', rendue: 'bras rétracté', coeur: 'pas de ton cœur', scalpel: 'scalpel', coupe: 'ta coupe',
   isolee: 'cellules isolées mortes', trop: 'second cœur fondu', usure: 'usure au contact', lampe: 'lampe', gene: 'carte exprimée', coeurMort: 'Trésor d\'un cœur mort', autre: 'autres pertes',
 });
-export const perteCoupe = s => `coupe ${s > 0 ? deSouche(nomSouche(s)) : 'd\'une rivale'}`;
+/** (Décision 244) Forme d'avant : « coupe d'Azur », qui se lisait dans les deux sens ; à côté, « pris par Azur ». */
+export const perteCoupe = s => `coupé par ${s > 0 ? nomSouche(s) : 'une rivale'}`;
 export const NOMS_ECHANGES = Object.freeze({ pris: 'pris aux rivales', cede: 'pris par elles' });
 export const echangesAvec = s => (s > 0 ? { pris: `pris à ${nomSouche(s)}`, cede: `pris par ${nomSouche(s)}` } : NOMS_ECHANGES);

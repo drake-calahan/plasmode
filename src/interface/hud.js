@@ -27,7 +27,7 @@ import {
 import {
   bouton as texteBouton, menaceScalpel, menaceLampe, menaceVigilance, MOT_MENACE, SIGNE_SCALPEL, titreScalpel, titreLampe,
   titreLampeAllumee, LIGNE_SCALPEL, LIGNE_SCALPEL_PREVU, LIGNE_LAMPE, LIGNE_LAMPE_ALLUMEE, decompteImmobilise, CAUSES, feuilleRivale as texteRivale, ligneFaimRivale, puceDeSouche,
-  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
+  feuilleStructureAutre, feuilleEpingleRivale, feuilleTraiter, feuilleTraiterCartes, humeurEpargnee, apresEpargner, rancuneApres, ARRET_CHOISIS, feuilleObservateur, apercuCran, apercuCuriosite, apercuGarde, SIGNES_BOUTONS, nomCran, detailCran, EFFETS_CRANS, EFFETS_CURIOSITE, CRAN_EN_COURS, nomCuriosite, detailTissu, detailCuriosite, nomGarde, nomGardeBref, detailGarde,
   titreScalpelPossible, scalpelCourt, vigilanceCourte, ETAPE_CACHE_TROUVE, nomSouche, deSouche, PIOCHE, ligneProfil, nomCarte, LOCUS_FANTOME, attenteCarte, FIN_ACTE, ligneAttenteFin, VEINE_EN_DECLIN,
   OBJECTIFS_ABREGES, MOT_OBJECTIF, OBJECTIFS_PANNEAU, PRELEVEMENTS_DETOUR, SUITE_DETOUR, etapePrelevements, tempsRestant, resteRelie, relieLe, reversCarte, apercuCarte, CHIFFRES_CARTE, legendesPlanche, signeEntier,
 } from './textes/acte1.js';
@@ -1451,7 +1451,7 @@ export function texteFantome(vue, c) {
   const morts = parSouche(1), sauves = tient ? [] : parSouche(FANTOME_SAUVEE);   // (194 f) une Morsure qui ne prend rien n'en compte aucune, comme ses morts (173 a)
   // (décision 162 e) la coupe qui laisse le cœur d'Azur sans rien à manger le dit, avant le compte des morts
   const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
-  const autres = consequencesFantome({ morts: tient ? [] : morts, sauves, total: tient ? 0 : Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), humeurVa: humeurDEpargner(vue, c), jeton: jetonDeLActe(c) });
+  const autres = consequencesFantome({ morts: tient ? [] : morts, sauves, total: tient ? 0 : Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), ...humeurDeLActe(vue, c, Math.round(F[AF_HUMEUR])), jeton: jetonDeLActe(c) });
   const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
   // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord ; (182 c) celui du chemin qu'elle fera (champ 56)
   const P = PP_APERCU * PP_LARGEUR, n = c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;
@@ -1467,9 +1467,11 @@ export function texteFantome(vue, c) {
 const detailRefus = (vue, r) => ({ detail: r.detail ?? 0, tic: vue.tic, souche: r.raison === RAISONS.rivaleDevant && r.detail > 0 ? soucheDe(vue, r.detail) : 0 });
 // (Décision 190 h) [Épargner] pose l'Humeur (traiter.js) : l'aperçu dit d'où à où, comme son bouton. Avant, l'écart d'un pouls joué, « Humeur + 12 » quand
 // elle passait de − 10 à + 3 : à la fin de ce pouls, la rivale qui chevauche ton corps en perd 1.
-function humeurDEpargner(vue, c) {
-  const r = c.type === 'traiter' && c.acte === 'epargner' ? feuilleRivale(vue, c.cible) : null;
-  return r ? humeurEpargnee(r.humeur) : '';
+// (Décision 244) À l'acte I, sans chiffre : le seuil passé, où elle se met à viser ton cœur, ou cesse. Formes d'avant : « Humeur − 3 », « Humeur de − 10 à + 3 », qui restent à l'acte II.
+function humeurDeLActe(vue, c, ecart) {
+  const r = c.cible > JOUEUR ? feuilleRivale(vue, c.cible) : null, epargne = r !== null && c.type === 'traiter' && c.acte === 'epargner';
+  if (r !== null && relationsDe(vue, c.cible) === null) return { rancune: rancuneApres(r.souche, r.humeur, epargne ? apresEpargner(r.humeur) - r.humeur : ecart) };
+  return { humeur: ecart, humeurVa: epargne ? humeurEpargnee(r.humeur) : '' };
 }
 /** (Décision 168 c) Le S d'une petite cellule prise à Azur au contact : la moitié de ce qu'elle porte va à qui la mord (contact.js), 0,38 au médian de cent
  * cellules touchées. Un peu dessous : 2 avertissements faux sur ces cent Morsures, 6 à 0,385 (docs/v2/s1/releves/s2c2-morsures.jsonl). */
@@ -1703,7 +1705,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;   // (164 d) la parade du moment, selon tes Appels libres
       const coupe = ouverte('coupe') && seTranche(l.genre, l.cible) ? parade(vue, l.org, l.x, l.y).raison : null, decisions = [];   // (215 d) [Trancher] : le geste même des ciseaux
       if (coupe !== null) offrir(decisions, 'trancher', COMMANDES.couper, refusParade(coupe));
-      return avec(feuilleEpingleRivale({ souche, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, l, souche), coupe }), [...decisions, ...ici]);
+      return avec(feuilleEpingleRivale({ souche, genre: l.genre, x: l.x, y: l.y, decompte: l.decompte, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, l, souche), coupe, cible: l.cible }), [...decisions, ...ici]);
     }
     case 'traiter': {
       const r = feuilleRivale(vue, feuille.org), m = merciDeToi(vue, feuille.org);
@@ -1711,7 +1713,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const ouverts = ouverte('traiter') ? ['devorer', 'epargner'].filter(a => actes.includes(a)) : [];
       if (u1) {
         // (lot U1c, U1-11 ; maquette contact-2-merci-823) deux cartes côte à côte, chacune avec son effet (son aperçu)
-        const t = feuilleTraiterCartes({ souche: r.souche, reste: m ? m.decompte : 0, cellules: r.cellules, tresor: r.tresor, humeur: r.humeur });
+        const t = feuilleTraiterCartes({ souche: r.souche, reste: m ? m.decompte : 0, cellules: r.cellules, tresor: r.tresor, humeur: r.humeur, acte2: relationsDe(vue, feuille.org) !== null });
         const cartes = ouverts.map(nom => ({ nom, texte: texteBouton(nom), apercu: t.effets[nom] }));
         return { ...avec(t, cartes), cartes: true, titre: t.titre, arret: pause ? ARRET_CHOISIS : null };
       }

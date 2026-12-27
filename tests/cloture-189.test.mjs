@@ -89,7 +89,8 @@ test('189 (a) : hors de portée, tant que l\'aperçu calcule, il ne dit pas « T
   }
   assert.equal(net(lire(vue(LOIN, champ({ raison: 5 })), 7).texte), TROP, 'refusée : rien ne se calcule');
   // ce qu'on voit sans rien calculer reste dit : une cellule manque, le bout est délié
-  assert.equal(net(lire(vue(PRESQUE, champ()), 6).texte), 'Presque : il manque une cellule pour la mordre'); assert.equal(net(lire(vue(DELIE, champ()), 10).texte), 'Ce bout est délié. Recouds-le d\'abord.');
+  // (T2b-16, décision 244) Formes d'avant : « Ce bout est délié. »
+  assert.equal(net(lire(vue(PRESQUE, champ()), 6).texte), 'Presque : il manque une cellule pour la mordre'); assert.equal(net(lire(vue(DELIE, champ()), 10).texte), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord.');
   // les boutons ne changent pas
   const sans = o => Object.entries(o).filter(([k]) => k !== 'texte'); assert.deepEqual(sans(lire(vue(LOIN, champ()), 7)), sans(lire(vue(LOIN, champ({ tics: Y })), 7)));
   conforme(CALCUL);
@@ -99,7 +100,7 @@ test('189 (a) : la question « Remplacer quelle épingle ? » vient avant tout a
   const dite = (lignes, x) => net(questionDe(vue(lignes, champ({ code: 0 }), 0), mordre(x), undefined).annonce);
   assert.equal(dite(LOIN, 7), 'Ton corps ne la touche pas ici · Un Appel se libère en 6 s'); conforme('Ton corps ne la touche pas ici');
   assert.equal(dite(PRESQUE, 6), 'Presque : il manque une cellule pour la mordre · Un Appel se libère en 6 s');
-  assert.equal(dite(DELIE, 10), 'Ce bout est délié. Recouds-le d\'abord. · Un Appel se libère en 6 s');
+  assert.equal(dite(DELIE, 10), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord. · Un Appel se libère en 6 s');
 });
 
 // ---------------------------------------------------------------- les directions, comme partout ailleurs

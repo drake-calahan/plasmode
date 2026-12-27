@@ -15,7 +15,7 @@ import { duCoteGagnant, couvertes, parOu, ECARTS_X, ECARTS_Y, TOUCHE, TOUCHER, T
 import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerEpingle, tracerCoins, demiPastille, FLECHES } from './dessins-signes.js';
 import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAzur, coeurCache, estReste, resteUse, suitCoeur } from './vue-ecran.js';
 import { pourquoiIci } from './feuille-azur.js';
-import { largeurTexte, humeurAzur } from './lentilles.js';
+import { largeurTexte } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
 import { parade, seTranche } from './parer.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
@@ -399,7 +399,7 @@ export function creerSignes() {
   // le signe à l'aplomb de l'endroit visé, son texte à droite ou à gauche ; de plus en plus loin au-dessus, puis au-dessous
   function aplomb(o) { nSouhaits = 0; const t = o.l / 2 - o.large; for (let k = 1; k < 16; k++) for (let c = 0; c < 4; c++) souhaiter(c % 2 === 0 ? t : -t, (c < 2 ? -1 : 1) * (o.demi + 6 * k * e)); }
   // ce qui t'attend, et dans combien : d'abord sa coupe et le sort de ton cœur, puis sa Morsure, qu'on pare aussi ; − 1, pas de signe
-  const force = l => (l.decompte < 0 ? -1 : l.genre === G.coupeEtrangere || (l.genre === G.sort && l.cible === JOUEUR) ? 0 : l.genre === G.morsure && l.cible === JOUEUR ? 1 : -1);
+  const force = l => (l.decompte < 0 ? -1 : (l.genre === G.coupeEtrangere && Math.abs(l.cible) <= JOUEUR) || (l.genre === G.sort && l.cible === JOUEUR) ? 0 : l.genre === G.morsure && l.cible === JOUEUR ? 1 : -1);
   const SIGNES_DATES = new Map([[G.coupeEtrangere, 'coupeAzur'], [G.sort, 'sortAzur'], [G.morsure, 'morsureAzur']]);
   // une épingle d'elle se reconnaît à son geste et à sa cellule : son rang au champ 24 change quand une autre s'en va
   const cleDe = l => 100000 * l.genre + l.y * vue.W + l.x;
@@ -690,7 +690,7 @@ export function creerSignes() {
     if (o.genre === 'coeurAzur' || o.genre === 'coeurPerdu') return azurIci();
     if (o.genre === 'part') { const q = partDe(o); return q === null ? null : phrasePart(q.mien ? 0 : soucheDe(vue, q.org), q); }
     if (o.genre === 'secondCoeur') return PHRASE_SECOND;
-    if (o.genre === 'secondAzur') return o.rang === 1 ? phraseAzur(SOUCHE_AZUR, humeurAzur(vue), true) : SECOND_FEUILLE(SOUCHE_AZUR);
+    if (o.genre === 'secondAzur') return o.rang === 1 ? phraseAzur(SOUCHE_AZUR, true) : SECOND_FEUILLE(SOUCHE_AZUR);
     return epingleLa(o.wx, o.wy);
   }
   // entre l'image et la trame suivante, la cause d'un bras a pu changer : son dessin n'est plus le bon, et son nom non plus
@@ -704,7 +704,7 @@ export function creerSignes() {
     const souche = soucheDe(vue, q.org); return phraseEpingle({ genre: q.genre, souche, tics: q.decompte, cible: q.cible, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, q, souche), raison: seTranche(q.genre, q.cible) ? parade(vue, q.org, q.x, q.y).raison : null });
   }
   const perdu = () => scene.azur !== null && scene.azur.perdu;   // son cœur est sorti de ta vue : son losange, évidé, est là où tu l'as vu en dernier (216 b, 232 d)
-  const azurIci = () => (modele.pression.texte !== '' && !perdu() ? phrasePression(SOUCHE_AZUR, modele.pression) : phraseAzur(SOUCHE_AZUR, humeurAzur(vue), coeurAzur(vue) >= 0, perdu() ? age() : 0, coeurCache(vue)));
+  const azurIci = () => (modele.pression.texte !== '' && !perdu() ? phrasePression(SOUCHE_AZUR, modele.pression) : phraseAzur(SOUCHE_AZUR, coeurAzur(vue) >= 0, perdu() ? age() : 0, coeurCache(vue)));
   // une cellule grise : un reste, et ce que la règle lui promet (feuille-azur.js : ce qu'en dit sa feuille)
   function resteLa(x, y) {
     const i = y * vue.W + x; if (!(x >= 0 && y >= 0 && x < vue.W && i < vue.N && estReste(vue, i))) return null;
@@ -722,7 +722,7 @@ export function creerSignes() {
   // (232 d) son corps, quand son cœur n'est pas en vue : aucun endroit de la carte ne le montre plus. Une part grise a déjà dit ce qu'elle est (resteLa, avant)
   function corpsAzur(x, y) {
     if (!coeurCache(vue)) return null; const w = versMonde(camera, x, y), u = Math.floor(w.x), v = Math.floor(w.y), i = v * vue.W + u;
-    return u >= 0 && v >= 0 && u < vue.W && i < vue.N && vue.proprio[i] > JOUEUR && soucheDe(vue, vue.proprio[i]) === SOUCHE_AZUR ? phraseAzur(SOUCHE_AZUR, humeurAzur(vue), false, 0, true) : null;
+    return u >= 0 && v >= 0 && u < vue.W && i < vue.N && vue.proprio[i] > JOUEUR && soucheDe(vue, vue.proprio[i]) === SOUCHE_AZUR ? phraseAzur(SOUCHE_AZUR, false, 0, true) : null;
   }
   // ce qui vient d'arriver, sur son dessin (ressenti.js) : la croix d'une rupture, la flèche du cœur qui a sauté, le pointillé d'un trou ; la plus neuve d'abord
   const aCote = (x, y, u, w, X, Y) => { const l = (X - u) ** 2 + (Y - w) ** 2, k = l === 0 ? 0 : Math.min(1, Math.max(0, ((x - u) * (X - u) + (y - w) * (Y - w)) / l)); return Math.hypot(x - u - k * (X - u), y - w - k * (Y - w)); };

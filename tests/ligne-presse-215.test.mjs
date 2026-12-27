@@ -32,18 +32,19 @@ test('215 (d) : la coupe tombée se dit tout de suite, elle aussi, comme la par�
   const rompt = cause => { const r = creerRessenti(), dit = (tic, evenements = []) => { r.trame(lire([], { corps, tic, evenements })); return r.annonces().filter(a => a.cle.startsWith('rupture')); }; dit(359); return [dit(360, [casse(cause), casse(cause)]), dit(600, [casse(cause)])]; };
   const [c, d] = rompt(CAUSES_RUPTURE.coupeEtrangere), [u, w] = rompt(CAUSES_RUPTURE.usure);
   assert.deepEqual([c.length, d.length, u.length, w.length], [1, 1, 1, 0], 'deux cellules du même coup : une phrase');
-  for (const l of [...c, ...d]) { assert.match(l.texte, /^Rompu ici : coupe d'une rivale/); assert.equal(l.presse, true); } assert.match(u[0].texte, /^Rompu ici/); assert.notEqual(u[0].presse, true);
+  // (T2b-16, décision 244) Formes d'avant : « Rompu ici : coupe d'une rivale »
+  for (const l of [...c, ...d]) { assert.match(l.texte, /^Rompu ici : une rivale t'a coupé/); assert.equal(l.presse, true); } assert.match(u[0].texte, /^Rompu ici/); assert.notEqual(u[0].presse, true);
 });
 
 test('215 (d) : la vraie partie d\'un joueur neuf, image par image : tant que sa première parade n\'est pas faite, chaque coupe annoncée a sa phrase en bas ; sa fin s\'y lit dans la seconde', async () => {
-  const M = await chargerEcran204(), FIN = /parée|Pas de coupe|n'a pas coupé|Pas d'autre coupe|coupe d'une rivale/; let annonces = 0, fins = 0;
+  const M = await chargerEcran204(), FIN = /Tu as paré|Pas de coupe|n'a pas coupé|Pas d'autre coupe|une rivale t'a coupé/; let annonces = 0, fins = 0;
   for (const g of [2, 3]) {
     let la = false, sue = false, finie = -1;
     mesurerCarte(M, 'trancher', g, { tailles: [[1400, 966]], fin: 1750, signes: true, suivre({ vue, signes, ligne, bulle }) {
       const dit = net(bulle?.texte ?? ligne?.texte), ici = signes.pose.some(o => o.genre === 'coupeAzur');
       if (ici && !sue) { if (!la) annonces++; assert.match(dit, /Touche les ciseaux : ta Lame la pare\.$/, `graine ${g}, tic ${vue.tic}`); }
       if (la && !ici) finie = vue.tic; la = ici;
-      if (finie >= 0 && !ici && vue.tic - finie === 5) { fins++; assert.match(dit, FIN, `graine ${g}, tic ${vue.tic}`); if (/parée/.test(dit)) sue = true; }
+      if (finie >= 0 && !ici && vue.tic - finie === 5) { fins++; assert.match(dit, FIN, `graine ${g}, tic ${vue.tic}`); if (/Tu as paré/.test(dit)) sue = true; }
     } });
   }
   assert.ok(annonces >= 3 && fins >= 3, `${annonces} annonces, ${fins} fins`);

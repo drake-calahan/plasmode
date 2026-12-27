@@ -441,9 +441,10 @@ test('U1-5 : les textes de l\'Économie — surplus par pouls en tête, l\'addit
   assert.equal(TE.additionTermes({ revenu: 12.4, entretien: -12.2, pertes: -0.6, echanges: 0.3 }), '+ 12 − 12 − 1 ± 0', 'chaque terme arrondi par rnd');
   assert.equal(TE.tresorNomme(15, 15), 'Trésor 15 / 15 S');
   assert.equal(TE.appelsLibres(2), 'Appels libres : 2');
-  assert.equal(TE.delieEtat(1, 9), '1 corps délié · −9 S par pouls');
-  assert.equal(TE.delieEtat(2, -14.4), '2 corps déliés · −14 S par pouls');
-  assert.equal(TE.delieEtat(1, 0.3), '1 corps délié · ± 0 S par pouls');
+  // (T2b-16, décision 244) Formes d'avant : « 1 corps délié »
+  assert.equal(TE.delieEtat(1, 9), '1 bras coupé · −9 S par pouls');
+  assert.equal(TE.delieEtat(2, -14.4), '2 bras coupés · −14 S par pouls');
+  assert.equal(TE.delieEtat(1, 0.3), '1 bras coupé · ± 0 S par pouls');
   for (const t of [TE.surplusPouls(9), TE.surplusPouls(-1), TE.additionTermes({ revenu: 28, entretien: -16, pertes: -3 }), TE.tresorNomme(15, 15),
     TE.appelsLibres(2), TE.delieEtat(1, 9), TE.delieEtat(2, 14)]) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
 });

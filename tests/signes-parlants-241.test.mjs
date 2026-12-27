@@ -80,6 +80,18 @@ test('241 c : sur un flocon plus grand que lui, il est encore à sa place : l\'a
   const q = pageDe(vue({ flocons: [{ numero: 0, x: 80, y: 40, reste: 1100, resteInitial: 1196 }] })), [o] = signe(q, 'coeurAzur'), f = q.s.flocons[0]; assert.ok(f.r > o.demi, `${f.r} et ${o.demi}`); assert.ok(loin(o, la(q, 80, 40)) < 0.6);
   const r = pageDe(vue({ flocons: [{ numero: 0, x: 80, y: 40, reste: 20, resteInitial: 299 }] }), { l: 390, h: 844 }), [s] = signe(r, 'coeurAzur'), g = r.s.flocons[0]; assert.ok(g.r < s.demi, `${g.r} et ${s.demi}`); assert.ok(!couvre(s, boite(g.x, g.y, 2 * g.r, 2 * g.r)));
 });
+test('241 c : la place de son cœur lui est gardée : une coupe annoncée sur sa cellule se met au-dessus, et le losange reste sur elle', () => {
+  for (const [l, h] of TAILLES) {
+    const q = pageDe(vue({ ordres: [[2, G.coupeEtrangere, 80, 40, 1, 330]] }), { l, h }), [o] = signe(q, 'coeurAzur'), [c] = signe(q, 'coupeAzur'), p = la(q, 80, 40);
+    assert.ok(o && c, `${l}`); assert.ok(loin(milieu(o), p) < 1, `${l} : ${loin(milieu(o), p)}`); assert.ok(!couvre(c, boite(p.x, p.y, 2 * o.demi, 2 * o.demi)), `${l}`);
+  }
+});
+test('241 c : son cœur se touche là où il est dessiné, pas plus loin, vu ou vu plus tôt', () => {
+  for (const [l, h] of TAILLES) {
+    const q = pageDe(vue(), { l, h }), [o] = signe(q, 'coeurAzur'); if (l > h) assert.ok(Math.abs(q.s.azur.r - o.demi) < 1, `${l} : ${q.s.azur.r} et ${o.demi}`); else assert.equal(q.s.azur, null, 'au portrait, son signe seul');
+    const r = perdu(540, { l, h }), [m] = signe(r, 'coeurPerdu'), dit = k => /Vu ici/.test(r.signes.phraseSous(m.x + k * m.demi, m.y) ?? ''); assert.deepEqual([dit(0), dit(0.8), dit(2)], [true, true, false], `${l}`);
+  }
+});
 test('241 c : il est la seule image de son cœur : trois autres signes au contact ne le font pas taire, et ils ne sont pas quatre', () => {
   const contacts = [[66, 52, 1], [67, 52, 2]], seconds = [[2, E.attend, 71, 51, 480, 16, 1, 1]], q = pageDe(vue({ coeur: [69, 54], gris: bloc(70, 50, 4, 4), contacts, seconds, ordres: [[2, G.coupeEtrangere, 64, 52, 1, 350], [2, G.morsure, 66, 54, 1, 330], [2, G.appelEtendue, 69, 50, 0, -1], [2, G.appelEtendue, 64, 56, 0, -1]] }));
   assert.equal(signe(q, 'coeurAzur').length, 1); const T = q.signes.pose.filter(o => o.genre !== 'combat' && o.proche); assert.ok(T.length <= SIGNES_MAX, T.map(o => o.genre).join());

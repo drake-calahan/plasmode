@@ -50,7 +50,7 @@ test('216 b, 232 d : « Vu ici il y a 1 s », à la souris, sur tout le losange,
     const m = modeleHud({ vue: q.vue, etat: { croix: { x: 80, y: 60 } }, camera: q.camera, disposition: q.d, signes: q.signes }, {}); assert.equal(net(m.lecture?.lignes[0]), PERDU, `${T[0]} : la croix`);
     assert.notEqual(net(q.signes.phraseSous(a.x + 3 * a.r, a.y - 3 * a.r)), PERDU);
   }
-  const voir = partie(); voir(300, [80, 60]); assert.equal(net(voir(311, [-1, -1], { humeur: -10 }).au(80, 60)), `${PERDU} Humeur − 10 envers toi.`); assert.equal(net(voir(312, [80, 60]).au(80, 60)), 'Cœur d\'Azur.');
+  const voir = partie(); voir(300, [80, 60]); assert.equal(net(voir(311, [-1, -1], { humeur: -10 }).au(80, 60)), PERDU, '(T2b-16, décision 244) forme d\'avant : la même phrase, puis « Humeur − 10 envers toi. »'); assert.equal(net(voir(312, [80, 60]).au(80, 60)), 'Cœur d\'Azur.');
 });
 test('216 b : au doigt posé, la même phrase ; un toucher bref ouvre sa feuille', () => {
   const voir = partie(); voir(300, [80, 60]); const q = voir(311, [-1, -1]), a = q.s.azur, m = modeleHud({ vue: q.vue, etat: { lecture: { x: a.x, y: a.y, doigt: true } }, camera: q.camera, disposition: q.d, signes: q.signes }, {});

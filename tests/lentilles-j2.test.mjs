@@ -96,7 +96,8 @@ test('I4 : « tombe dans N pouls » — une étiquette cachée si elle chevauche
 
 test('I4 : sans lentille — les épingles des rivales (décompte « dans 10 s » quand elles sont télégraphiées), les épingles de Poussée et leur reste ; une plaie n\'a plus de disque', () => {
   const c = camera(), s = couchesJ2(vue(), { lentille: 0 }, c, { solidite: 2 });
-  assert.deepEqual(s.epinglesRivales.map(e => [e.org, e.genre, e.texte]), [[2, 'morsure', 'Morsure d\'Azur dans 10 s'], [2, 'appel', null]]);   // (157 k) avant : « dans 10 s »
+  // (T2b-16, décision 244) Formes d'avant : « Morsure d'Azur dans 3 s »
+  assert.deepEqual(s.epinglesRivales.map(e => [e.org, e.genre, e.texte]), [[2, 'morsure', 'Azur te mord dans 10 s'], [2, 'appel', null]]);   // (157 k) avant : « dans 10 s »
   // (refondu à la décision 182 (c) du J3 : ce que la Poussée a fait de son chemin, champ 56 ; forme d'avant : « ['30 S'] », le reste à verser)
   assert.deepEqual(s.poussees.map(e => e.texte.replaceAll('\u00a0', ' ')), ['2 cellules sur 5']);
   assert.deepEqual(couchesJ2(vue({ chemin: [] }), { lentille: 0 }, c, { solidite: 2 }).poussees, [], 'sans chemin, aucun mot');

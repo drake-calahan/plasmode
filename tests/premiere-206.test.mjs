@@ -61,7 +61,8 @@ test('206 b, 5 et 206 d : une phrase à la fois, ce qui menace ton corps d\'abor
   const S = creerPremieres(); jouer(S, 0, 2, () => ({ signes: deux })); S.fermer(); assert.equal(S.bulle(), null); assert.equal(S.vus(), 1 << rang('bloque'), 'la croix : elle est dite');
 });
 test('206 b, 5 : sa phrase est celle que dit la souris, et elle suit son temps ; ses coins sont autour du signe, non de ce qu\'il nomme', () => {
-  const j2 = { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 60]] }, q = pageDe(lire([], { tic: 300, taches: [], j2 }), {}), k = rang('ciseaux'), o = q.signes.premiers[k];
+  // (décision 244 ; forme d'avant : [2, coupe, 66, 53, 60], sans cible ni date ; une coupe pour une autre n'a plus de signe : celle-ci te vise, dans 6 s)
+  const j2 = { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] }, q = pageDe(lire([], { tic: 300, taches: [], j2 }), {}), k = rang('ciseaux'), o = q.signes.premiers[k];
   assert.ok(o !== null && o.nom === 'ciseaux'); assert.equal(q.signes.phraseDuSigne(o), q.signes.phraseSous(o.x, o.y)); assert.equal(q.signes.premiers.filter(p => p !== null).length, 1);
   const bulle = { id: 'signe-ciseaux', titre: 'Ciseaux', texte: 'x', partante: false, signe: k, ancre: { genre: 'monde', x: 66, y: 53, place: null } }, b = pageDe(lire([], { tic: 300, j2 }), { bulle });
   const T = b.N.traits.filter(t => t.couleur === CREME && t.n === 4); assert.equal(T.length, 1); const P = T[0].chemins.flat(), s = b.signes.premiers[k], x = P.map(p => p[0]), y = P.map(p => p[1]);
@@ -88,7 +89,7 @@ test('206 b, 5, vu sur la vraie page : une phrase ne passe pas sous le titre d\'
 });
 test('206 b, 5 : chaque signe de la carte a sa première fois : la flèche de qui avance, tes bras, ta coupe, ce qu\'une rivale annonce', () => {
   assert.deepEqual([...SIGNES_DITS], ['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu'], '(228 d : le cercle en tirets ; réunion avec T2b-5, 219 d ; forme d\'avant : douze, le dernier « reste », un cœur brisé)');
-  assert.deepEqual(LEGENDE_SIGNES.map(s => s.cle).filter(c => c !== 'forme' && c !== 'anneau'), SIGNES_DITS.filter(c => c !== 'secondAzur'), '(232 d) un cœur d\'Azur, premier ou second, n\'a qu\'une ligne ; forme d\'avant : une ligne par signe');
+  assert.deepEqual(LEGENDE_SIGNES.map(s => s.cle).filter(c => c !== 'forme' && c !== 'anneau'), SIGNES_DITS.filter(c => c !== 'secondAzur' && c !== 'mange'), '(T2b-16, décision 241 c) la goutte pleine d\'Azur affamée est partie, sa place reste dans la sauvegarde ; (232 d) un cœur d\'Azur, premier ou second, n\'a qu\'une ligne ; forme d\'avant : une ligne par signe');
   const service = o => ({ numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null, ...o });
   const quoi = f => { const q = pageDe(lire([], { taches: [], epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), { modele: f }); return SIGNES_DITS.filter((_, k) => q.signes.premiers[k] !== null); };
   const arret = cause => m => { m.services.push(service()); m.arrets.push({ numero: 1, cause, t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); };

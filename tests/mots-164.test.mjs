@@ -33,7 +33,8 @@ test('164 (d) : l\'annonce d\'Azur passe, l\'étiquette d\'un combat ne s\'écri
   for (const taille of [[1400, 966], [823, 707], [390, 844]]) for (const [dx, dy] of [[0, 0], [0, 1], [0, 2], [1, 1], [-2, 1], [2, -1], [0, 3], [3, 0]]) {
     const vue = monde({ annonce: [G.coupeEtrangere, 66, 50, 60] }), b = doigt(vue, { camera: { cx: 66, cy: 50, echelle: 11, palier: 1 }, taille });
     const seule = pageDe(vue, b.camera, { modele: combat(66 + dx, 50 + dy) }), sans = pageDe(monde(), b.camera, { modele: combat(66 + dx, 50 + dy) });
-    const annonce = seule.mots.find(m => m.texte === 'Coupe d\'Azur dans 6 s'), ou = `${taille.join(' × ')}, combat à (${dx}, ${dy}) de l'annonce`;
+    // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
+    const annonce = seule.mots.find(m => m.texte === 'Azur te coupe dans 6 s'), ou = `${taille.join(' × ')}, combat à (${dx}, ${dy}) de l'annonce`;
     assert.ok(annonce, `${ou} : l'annonce est écrite`);
     assert.ok(seule.ecrits.some(e => e.texte === annonce.texte && e.x === annonce.x && e.y === annonce.y), `${ou} : tracée où le contrôle la lit`);
     const usee = s => s.scene.ressenti.etiquettes.filter(e => e.genre === 'tombe');

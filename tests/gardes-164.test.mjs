@@ -42,7 +42,8 @@ test('164, garde de 163 (c) : les mots de l\'écran du J2 sont ceux de la derni�
   hud.disposer(1400, 966, { u1: true, j2: true }); ecran.disposer(1400, 966, { u1: true, j2: true }); role(hud.racine, 'couches-j2').getContext('2d');
   const image = vue => { ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, vue, camera, { lentille: 0 }, { solidite: 0, besoins: false }); return ecran.mots().map(m => m.texte); };
   const annoncee = monde({ j2: { intentionsAutres: [[2, G.coupeEtrangere, 58, 50, 0, 360]] } });
-  const avec = image(annoncee); assert.ok(avec.some(t => /^Coupe d'Azur/.test(t)), avec.join(' | '));
+  // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
+  const avec = image(annoncee); assert.ok(avec.some(t => /^Azur te coupe/.test(t)), avec.join(' | '));
   assert.deepEqual(image(monde({ tic: 361 })), [], 'plus d\'annonce, plus de mot');
   assert.deepEqual(image(annoncee), avec, 'le même mot, une seule fois');
 });
@@ -70,7 +71,7 @@ test('164, garde de 163 (a) : sous la loupe aussi, la peau d\'Azur est à elle, 
 
 test('164, garde de 163 (c) : pendant la question « Remplacer quelle épingle ? », le mot d\'autre chose répond aussi : sa feuille, jamais un Appel dessous', () => {
   const vue = monde({ jetons: { libres: 0 }, epingles: [{ numero: 3, x: 50, y: 42, t0: 100 }], gisements: [{ numero: 0, x: 58, y: 50, reste: 90, resteInitial: 200, rayon: 5 }], j2: { intentionsAutres: [[2, G.coupeEtrangere, 58, 50, 0, 360]] } });
-  const b = sur(vue), m = mot(b, /^Coupe d'Azur/);
+  const b = sur(vue), m = mot(b, /^Azur te coupe/);
   const r = b.toucher([m.x, m.y], (ctl, p) => { p('bas', b.ecran(56, 68)); p('haut', b.ecran(56, 68)); assert.ok(ctl.etat().question, 'la question est ouverte'); });
   assert.deepEqual([r.soumis, r.etat.question, r.etat.feuille?.genre], [[], null, 'epingleRivale']);
 });

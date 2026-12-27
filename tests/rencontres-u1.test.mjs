@@ -62,8 +62,9 @@ test('U1-9 : les textes des bulles (audit § 3.5, décision 125 c) passent le re
     // L'épingle (3, 3) est dans cette vue : la bulle repu s'y ancre (« cette épingle ») ; vueVide n'a pas de veines,
     // la part déliée n'est pas trouvée et la bulle Délié reste sous l'Économie (« une part »).
     ['repu', 'Première fois', 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [Poussée].'],
-    ['delie', 'Première fois', 'Délié : une part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, pose un Appel sur elle.'],
-    ['pont', 'Première fois', 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.'],
+    // (T2b-16, décision 244) Formes d'avant : « Délié : une part de ton corps… », « Coupé, ce qui est derrière se délie. », « 1 corps délié »
+    ['delie', 'Première fois', 'Bras coupé : une part de ton corps n\'est plus reliée au cœur. Elle coûte 9 S par pouls. Pour la recoudre, pose un Appel sur elle.'],
+    ['pont', 'Première fois', 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.'],
     ['azur', 'Première rencontre', 'Azur, la rivale. Ses fils ne se rejoignent jamais.'],
   ]);
   assert.equal(vus[2][2].includes('2:59'), true, 'le temps du scalpel, lu dans la trame (tEffet − tic)');
@@ -347,7 +348,7 @@ test('U1-9 : la bulle évite le panneau Économie élargi par sa puce Délié (a
     // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici tout ce qui est sous l'Économie est pris, elle monte à côté d'elle. Forme d'avant : la bulle près de cette ancre)
     const m = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, datees: [{ x: 0, y: E.y + E.h + 150 * e, l: L, h: H }] });
     const puce = m.bandeau.economie.puces.delie;
-    assert.equal(puce, '1 corps délié · ± 0 S par pouls');
+    assert.equal(puce, '1 bras coupé · ± 0 S par pouls');
     // la largeur que la puce demande (7,4 px par signe à 14 px, « ◌ » compris ; padding 10 + 10, bord 1 + 1), plus le
     // padding du panneau (12 + 12 px × e) et son bord : le panneau, ancré à droite, s'étend jusque-là vers la gauche
     const w = Math.max(E.l, 7.4 * e * [...`◌ ${puce}`].length + 22 + 24 * e + 2);
