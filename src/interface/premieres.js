@@ -2,14 +2,15 @@
 // bas, ses quatre coins crème autour de lui (signes.js) ; une seule fois dans la campagne. C'est la phrase que dit la souris au repos : la même chose ne se dit pas de deux façons.
 //   Le signe est là depuis une seconde. Sa phrase prend la place de la ligne du carnet, qui attend (206 d) ; les bulles de première rencontre et les propositions passent devant elle, et
 //   son temps s'arrête alors. Plusieurs signes neufs ensemble : ce qui menace ton corps se dit d'abord (URGENCE).
-//   Son signe parti, la phrase s'en va : elle ne dirait plus vrai. Partie avant qu'on ait pu la lire, elle revient à la fois suivante.
+//   Son signe parti, la phrase s'en va avec lui, d'un coup : elle parlerait d'un signe absent (219 c ; à L13 du test de lecture, elle lui survivait une seconde, et quatre lecteurs sur
+//   quatre ont cherché la flèche). Partie avant qu'on ait pu la lire, elle revient à la fois suivante.
 // Rien n'est alloué à une trame : la bulle rendue est un objet repris.
 import { DUREE_BULLE, DUREE_EFFACEMENT } from './rencontres.js';
 import { LEGENDE_SIGNES } from './textes/signes.js';
 
 /** Les signes qui ont une première fois ; le bit k du masque des vus est SIGNES_DITS[k] : un signe neuf va à la fin. */
 export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'reste']);
-/** Secondes d'une phrase, comme une bulle ; secondes au bout desquelles elle a été lue ; tics qu'un signe a passés à l'écran avant la sienne, et tics sans lui avant qu'elle parte. */
+/** Secondes d'une phrase, comme une bulle ; secondes au bout desquelles elle a été lue ; tics qu'un signe a passés à l'écran avant la sienne : un signe qui ne fait que passer n'en a pas. */
 export const DUREE_PREMIERE = DUREE_BULLE, LUE = 4, VU = 10;
 /** L'ordre où ils se disent quand plusieurs attendent. */
 const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'mange', 'coeurAzur', 'reste'].map(cle => SIGNES_DITS.indexOf(cle));
@@ -18,15 +19,18 @@ const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGEND
 /**
  * Les premières fois d'une campagne ; `vus` : le masque des signes déjà dits (enregistrement.js, signes()).
  * `trame(tic, temps, signes)` : une trame lue ; `signes` : ce que la carte montre (signes.js, premiers et phraseDuSigne).
- * `avancer(temps, cachee)` à chaque image : cachée (un autre message, un ordre en cours, la pause), elle ne vieillit pas. `bulle()` : comme celle de rencontres.js, et `signe`, son rang.
+ * `avancer(temps, cachee, signes)` à chaque image : cachée (un autre message, un ordre en cours, la pause), elle ne vieillit pas ; `signes`, ce que montre la dernière image, ou null. `bulle()` : comme celle de rencontres.js, et `signe`, son rang.
  */
 export function creerPremieres({ vus = 0 } = {}) {
   const depuis = new Int32Array(SIGNES_DITS.length).fill(-1), sortie = { id: '', titre: '', texte: '', partante: false, signe: -1, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
-  let vu = (Number.isInteger(vus) ? vus : 0) & TOUS, courante = -1, age = 0, maintenant = 0, dernier = -1, version = 0, efface = -1;
-  function partir() { if (age >= LUE) vu |= 1 << courante; if (efface < 0) { efface = 0; version++; } }
+  let vu = (Number.isInteger(vus) ? vus : 0) & TOUS, courante = -1, age = 0, maintenant = 0, version = 0, efface = -1;
+  const noter = () => { if (age >= LUE) vu |= 1 << courante; };
+  function partir() { noter(); if (efface < 0) { efface = 0; version++; } }
+  // son signe n'est plus là : elle non plus
+  function orpheline(signes) { if (courante < 0 || signes.premiers[courante] !== null) return false; noter(); finir(); return true; }
   function finir() { courante = -1; efface = -1; version++; }
-  function suivre(o, signes, tic) {
-    dernier = tic; const dit = signes.phraseDuSigne(o); if (dit === null) return;
+  function suivre(o, signes) {
+    const dit = signes.phraseDuSigne(o); if (dit === null) return;
     if (dit !== sortie.texte) version++;
     sortie.texte = dit; sortie.ancre.x = o.wx; sortie.ancre.y = o.wy;
   }
@@ -34,16 +38,15 @@ export function creerPremieres({ vus = 0 } = {}) {
     trame(tic, temps, signes) {
       const L = signes.premiers;
       for (let k = 0; k < L.length; k++) { if (L[k] === null) depuis[k] = -1; else if (depuis[k] < 0 || depuis[k] > tic) depuis[k] = tic; }
-      if (courante >= 0 && efface < 0) { if (L[courante] !== null) suivre(L[courante], signes, tic); else if (tic - dernier >= VU || tic < dernier) partir(); }
-      if (courante >= 0) return;
+      if (orpheline(signes)) return; if (courante >= 0) { if (efface < 0) suivre(L[courante], signes); return; }
       for (let r = 0; r < URGENCE.length; r++) {
         const k = URGENCE[r];
         if ((vu & (1 << k)) !== 0 || depuis[k] < 0 || tic - depuis[k] < VU || signes.phraseDuSigne(L[k]) === null) continue;
-        courante = k; age = 0; efface = -1; maintenant = temps; sortie.id = `signe-${SIGNES_DITS[k]}`; sortie.titre = NOMS[k]; sortie.signe = k; version++; suivre(L[k], signes, tic); return;
+        courante = k; age = 0; efface = -1; maintenant = temps; sortie.id = `signe-${SIGNES_DITS[k]}`; sortie.titre = NOMS[k]; sortie.signe = k; version++; suivre(L[k], signes); return;
       }
     },
-    avancer(temps, cachee = false) {
-      const passe = Math.max(0, temps - maintenant); maintenant = temps; if (courante < 0) return;
+    avancer(temps, cachee = false, signes = null) {
+      const passe = Math.max(0, temps - maintenant); maintenant = temps; if (courante < 0 || (signes !== null && orpheline(signes))) return;
       if (efface >= 0) { efface += passe; if (cachee || efface >= DUREE_EFFACEMENT) finir(); return; }
       if (!cachee) age += passe;
       if (age >= DUREE_PREMIERE) partir();
