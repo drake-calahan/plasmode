@@ -55,9 +55,10 @@ test('208 b, 2 et 219 b : la place la plus proche est derrière un cœur ou un m
     const [seule] = fleches(pageDe(v, { l, h, tenu: 10, boites: [G] })), [o] = fleches(pageDe(v, { l, h, tenu: 10, boites: [G, C] })); assert.ok(seule && o, `${l}`); assert.ok(passe(seule) < 1, `${l} : sans lui, elle serait derrière, ${passe(seule).toFixed(2)}`); assert.ok(passe(o) >= 1, `${l} : elle montre ce qui est entre elles`);
   }
 });
+// (refondu au lot T3-1, décision 230 e : ton cœur porte son signe, et la flèche s'en écarte d'une case ; il est ici loin du contact. Forme d'avant : dessous, en (52, 52), sans signe)
 test('219 b : la cellule qui tombe change, de cinq à huit cases, le long du même contact : la flèche ne bouge pas, et n\'a pas de trait', () => {
   for (const [l, h] of TAILLES) for (const n of [5, 6, 7, 8]) {
-    const signes = creerSignes(), S = [pave(40, 51, 66, 62), pave(44, 34, 66, 50)], voir = (t, x) => pageDe(scene(S, [[x, 51, 1]], { tic: t }), { l, h, signes }); let q; for (let t = 300; t <= 320; t++) q = voir(t, 52);
+    const signes = creerSignes(), S = [pave(40, 51, 66, 62), pave(44, 34, 66, 50)], voir = (t, x) => pageDe(scene(S, [[x, 51, 1]], { tic: t, coeurs: [{ x: 43, y: 60, tresor: [30, 0, 0], plafond: [60, 0, 0] }] }), { l, h, signes }); let q; for (let t = 300; t <= 320; t++) q = voir(t, 52);
     const P = pointeDe(q, fleches(q)[0]); for (let t = 321; t <= 345; t++) { q = voir(t, 52 + n); const [o] = fleches(q), X = pointeDe(q, o), ou = `${l}, à ${n} cases, tic ${t}`; assert.ok(Math.hypot(X[0] - P[0], X[1] - P[1]) < 1e-6, `${ou} : elle bouge`); assert.equal(traitDe(q, o), null, `${ou} : un trait vers une cellule de plus`); }
   }
 });

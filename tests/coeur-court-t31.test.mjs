@@ -19,7 +19,7 @@ import { aideOrdre } from '../src/interface/textes/ordres.js';
 import { texteLigne } from '../src/interface/textes/acte1.js';
 import { LIGNES_ACTE_II, feuilleCoeurActe2 } from '../src/interface/textes/acte2.js';
 import { readFileSync } from 'node:fs';
-import { feuilleDe } from '../src/interface/hud.js';
+import { feuilleDe, texteFantome } from '../src/interface/hud.js';
 import { FANTOME } from '../src/jeu/fantome.js';
 import { banc, COEUR as COEUR_ECRAN } from './aides/ordres-s2c1.mjs';
 import { goutte, segment } from './aides/eveil-trame.mjs';
@@ -133,4 +133,22 @@ test('230 (c) : au-delà de trois minutes, ce qu\'il paiera n\'est pas su : l\'a
   b.vue.apercuActe[0] = COMMANDES.deplacerCoeur;
   assert.match(net(feuilleDe(b.vue, f, { notions: ['deplacerCoeur'], coeurCourt: true }).trajet), /tant que ton Trésor en a/, 'la fiche sait la règle du lieu');
   assert.match(readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8'), /coeurCourt = e\.coeurCourt === true/);
+});
+
+test('jugement 3 (230 c) : tant que la jumelle calcule, le prix n\'est pas su : là où il court, l\'aperçu dit la règle, pas « gratuit » ; et son gain ne change pas, non son sucre', () => {
+  // (un joueur neuf, 11:26 au Dédale) l'aperçu disait « 14 pas · gratuit · durée en calcul », et « effet : ton sucre ne change pas » ; il a payé 78 pas, 2 S chacun.
+  const net = t => t.replaceAll('\u00a0', ' '), REGLE = '2 S par pas tant que ton Trésor en a, puis gratuit et lent';
+  const dit = o => net(feuilleCoeurActe2({ tresor: 0, plafond: 60, repu: false, faim: 4, surplus: 0, apercu: { restants: -1, refus: false, coeur: 0, auDela: 145, payes: 0, pas: 14, cout: 0, duree: 0, court: true, ...o } }).pourquoi.at(-1)).replace('Déplacement : ', '');
+  assert.equal(dit({}), `14 pas · ${REGLE} · durée en calcul, puis il attend que ton corps avance : encore 145 pas`);
+  assert.equal(dit({ cout: 28000, auDela: 0 }), `14 pas · ${REGLE} · durée en calcul`, 'ni un prix qu\'il ne paiera peut-être pas');
+  // su : il ne paie rien, et c'est vrai ; ailleurs, l'ordre d'un cœur affamé est gratuit jusqu'au bout (197 a)
+  assert.equal(dit({ duree: 840, auDela: 0 }), '14 pas · gratuit · environ 1 min 20');
+  assert.equal(dit({ court: false, auDela: 0 }), '14 pas · gratuit · durée en calcul');
+  assert.deepEqual(relever(dit({})), []);
+  // les termes du pouls qui s'arrondissent à zéro ne se disent pas : la phrase est celle du cœur, son trajet se paie au Trésor
+  const c = { type: 'deplacerCoeur', coeur: 0, x: 60, y: 52 }, b = banc({ monde: { coeurs: [{ ...COEUR_ECRAN, faim: 4 }], j2: { pause: [1, 2, 1000, COMMANDES.deplacerCoeur] } } });
+  for (const [f, attendu] of [[[0, 0, 0, 0], 'effet : ton gain ne change pas'], [[0.3, 0, 0, 0], 'effet : ton gain ne change pas'], [[0, -0.4, 0.2, 0], 'effet : ton gain ne change pas'], [[2, 0, 0, 0], 'effet : Revenu + 2']]) {
+    b.vue.additionFantome.fill(0); b.vue.additionFantome.set(f); assert.ok(net(texteFantome(b.vue, c)).split('\n')[0].endsWith(attendu), `${f} : ${net(texteFantome(b.vue, c))}`);
+  }
+  b.vue.additionFantome.set([0.3, 0, 0, 0]); assert.match(net(texteFantome(b.vue, { type: 'couper', x0: 1, y0: 1, x1: 2, y1: 2 })), /ton sucre ne change pas/, 'un autre acte garde la sienne');
 });

@@ -29,6 +29,7 @@ import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerCoeurPerdu } from './coeur-perdu.js';
 import { creerSuiviRepas, suivreRepas } from './repas-azur.js';
 import { creerSuiviCompte, suivreCompte } from './ce-qui-a-compte.js';
+import { RELIER_MAX } from './relier.js';
 
 /** La distance d'une cellule que rien n'atteint (la même que LOIN de src/logique/distances.js). */
 export const LOIN = 0x3fffffff;
@@ -44,7 +45,7 @@ const COTE = 7, CENTRE = 24;   // fenêtre du Lobe : 7 × 7 cellules autour du c
 
 // Tableaux de travail, refaits quand la maille change de taille.
 let nTravail = -1, seaux = null, marques = null, file = null;
-const tailles = new Int32Array(8), generation = new Int32Array(1);
+const tailles = new Int32Array(8), generation = new Int32Array(2);   // la dernière marque posée ; combien de cellules marquerCorps vient de marquer
 const fenetre = new Int32Array(COTE * COTE), fenetreAvant = new Int32Array(COTE * COTE), exclue = new Uint8Array(COTE * COTE);
 
 function preparer(N) {
@@ -215,8 +216,8 @@ function celluleCoeur(vue, c) {
 function marquerCorps(vue, h) {
   if (generation[0] >= 0x3fffffff) { marques.fill(0); generation[0] = 0; }
   const g = ++generation[0], W = vue.W, H = vue.H, P = vue.proprio, V = vue.veines;
-  marques[h] = g; file[0] = h;
-  for (let debut = 0, fin = 1; debut < fin;) {
+  marques[h] = g; file[0] = h; let fin = 1;
+  for (let debut = 0; debut < fin;) {
     const i = file[debut++], y = (i / W) | 0, x = i - y * W;
     for (let k = 0; k < 4; k++) {
       // l'arête « avant » k de i, puis celle de la voisine d'en face qui arrive sur i
@@ -232,7 +233,7 @@ function marquerCorps(vue, h) {
       }
     }
   }
-  return g;
+  generation[1] = fin; return g;
 }
 
 // Les distances au plus PORTEE_LOBE depuis la cellule h, sur la fenêtre 7 × 7 centrée sur h (F[(dy + 3)·7 + dx + 3],
@@ -1222,6 +1223,35 @@ export function ordreDuCoeur(vue, r) {
 }
 /** (Décision 230 a) Le cœur du rang `r` est-il au bout de ton corps, son ordre plus loin ? Il attend que ton corps avance. */
 export const coeurAttendCorps = (vue, r) => vue.trajets !== undefined && vue.trajets[r * TJ_LARGEUR + TJ_ETAT] === ETATS_TRAJET.attend;
+const coupure = { vue: null, tic: -1, r: -1, dit: 0 };   // (la dernière lue : l'étiquette, la feuille et la phrase d'une image la partagent)
+/**
+ * (T3-1, jugement 3 de 230) Le cœur du rang `r` attend-il au bout d'un morceau coupé de ton corps ? 0 non ; 1 oui, et [Relier] peut joindre les deux (relier.js, RELIER_MAX cellules libres au plus) ; 2 oui,
+ * et il ne le peut pas. Coupé : une autre part de ton corps, de cinq cellules au moins (190 e), est plus grosse que la sienne ; sinon c'est elle qui est coupée de lui, et « Bras coupé » le dit.
+ */
+export function coeurCoupe(vue, r) {
+  if (!coeurAttendCorps(vue, r)) return 0;
+  if (coupure.vue !== vue || coupure.tic !== vue.tic || coupure.r !== r) { coupure.vue = vue; coupure.tic = vue.tic; coupure.r = r; coupure.dit = lireCoupure(vue, celluleCoeur(vue, r)); }
+  return coupure.dit;
+}
+const PART_MIN = 5;
+function lireCoupure(vue, h) {
+  if (h < 0 || !vue.veines) return 0;
+  preparer(vue.N); if (generation[0] >= 0x3fffffff - vue.N) { marques.fill(0); generation[0] = 0; }
+  const { W, H, N, proprio: P } = vue, sien = marquerCorps(vue, h); let gros = Math.max(PART_MIN - 1, generation[1]), autre = 0;
+  for (let i = 0; i < N; i++) if (P[i] === JOUEUR && marques[i] < sien) { const g = marquerCorps(vue, i); if (generation[1] > gros) { gros = generation[1]; autre = g; } }
+  if (autre === 0) return 0;
+  // le plus court trou entre les deux, par les cellules libres ; un coin de mur ou d'une rivale ferme une diagonale. Collées, elles se referment seules
+  const vues = ++generation[0]; let fin = 0, debut = 0; for (let i = 0; i < N; i++) if (marques[i] === sien) file[fin++] = i;
+  for (let n = 0; debut < fin; n++) for (const bord = fin; debut < bord; debut++) {
+    const c = file[debut], x = c % W, y = (c - x) / W;
+    for (let d = 0; d < 8; d++) {
+      const u = x + VX[d], v = y + VY[d], j = v * W + u; if (u < 0 || v < 0 || u >= W || v >= H || (d >= 4 && (P[y * W + u] > JOUEUR || P[v * W + x] > JOUEUR))) continue;
+      if (P[j] === JOUEUR && marques[j] === autre) return n === 0 ? 0 : n <= RELIER_MAX ? 1 : 2;
+      if (P[j] === 0 && marques[j] !== vues) { marques[j] = vues; file[fin++] = j; }
+    }
+  }
+  return 2;
+}
 /** (T2b-4, 206 b) Dans combien de tics part le cœur du rang `r` dont marcheDuCoeur dit le départ (champ 48) ; − 1 sans date. */
 export function departDuCoeur(vue, r) {
   const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;
