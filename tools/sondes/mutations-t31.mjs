@@ -148,7 +148,7 @@ const MUTATIONS = [
   ['S8', 'la borne d\'une trame d\'avant sert encore', VE, 'borne.vue === vue && borne.tic === vue.tic && borne.coeur > 0', 'borne.coeur > 0', allure],
   ['S9', 'la brèche saute avec le compte de sa cible', RP, 'if (x >= 0) { o.x = x; o.y = y; o.ux = ux; o.uy = uy; } return n;', 'return n;', allure],
   // A : l'allure et sa cause à l'Objectif, le choix à la feuille, les Gardes au Pouls (243, 1 et 3)
-  ['A1', 'l\'Objectif garde sa condition', HU, 'sortie.allure > 0 ? PANNEAU_SORTIE.allures[sortie.allure] : PANNEAU_SORTIE.condition);', 'PANNEAU_SORTIE.condition);', allure],
+  ['A1', 'l\'Objectif garde sa condition', HU, 'sortie.allure > 0 ? allureDite(sortie.allure, sortie.leve === true) : PANNEAU_SORTIE.condition);', 'PANNEAU_SORTIE.condition);', allure],
   ['A2', 'plié, l\'allure ne se dit pas', HU, '(a > 0 ? `\\n${PANNEAU_SORTIE.alluresCourtes[a]}` : \'\')', '\'\'', allure],
   ['A3', 'lent, il court déjà', AL, 'n > (court ? LENT : COURT - 1)', 'n > LENT', allure],
   ['A4', 'trois pas en six secondes : lent, au premier ralenti', AL, 'n > (court ? LENT : COURT - 1)', 'n > COURT - 1', allure],
@@ -163,7 +163,7 @@ const MUTATIONS = [
   ['A13', 'une partie reprise en route : lent d\'abord', AL, 'neuf = tic > premier;', 'neuf = true;', allure],
   ['A14', 'il attend, et l\'écran dit qu\'il est lent', AL, 'if (coeurAttendCorps(vue, 0)) {', 'if (false) {', allure],
   ['A15', 'coupé, il attend', AL, 'c === 0 ? ALLURES.attend : c === 1 ? ALLURES.coupe : ALLURES.loin', 'ALLURES.attend', allure],
-  ['A16', 'sans ordre, une allure se dit', AL, 'ordre = -1; bras = -1; o.allure = ALLURES.rien; o.garde = 0; return o; }', 'ordre = -1; bras = -1; o.garde = 0; return o; }', allure],
+  ['A16', 'sans ordre, une allure se dit', AL, 'ordre = -1; bras = -1; o.allure = ALLURES.rien; o.garde = 0; return; }', 'ordre = -1; bras = -1; o.garde = 0; return; }', allure],
   ['A17', 'la feuille ne dit pas l\'allure', A2, 'if (ordre > 0 && allure > 0 && (allure < 6 || allure > 8))', 'if (false)', allure],
   // (refondues, décision 254 c, 2, lot T3-5 : le choix a son chiffre et son bouton) Formes d'avant : « le choix se propose à Garde Forte » (devenue G1 de mutations-t33.mjs) et « le choix se propose encore quand il court », sur CHOIX_GARDE
   ['A18', 'sa feuille offre [Garde Forte] sans conseil', HU, 'if (conseil !== \'\') { const fin', 'if (ouverte(\'garde\')) { const fin', verite],

@@ -21,13 +21,13 @@ const LONG = 34, MOT = 15, LARGE = 50, HAUT = 58, ECART = 6, PAS = 6, MARGE = 4;
 const REMONTE = 2, DE_PLUS = 180, JEU = 4, PRES = 6;   // la brèche : les cellules de dehors à JEU pas de plus que la première ; elle ne bouge pas tant qu'il en reste une à PRES cellules
 
 /**
- * La sortie du disque `zone` ({ cx, cy, rayon }) : `lire(vue)` rend `{ pas, plus, x, y, ux, uy, allure, garde, va }`, les pas de ton premier cœur à la première cellule de dehors (0 : il y est ; − 1 : aucun chemin, ou
- * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue ; `allure`, `garde` et `va` : allure.js ; `tenu` : ton corps tient déjà tout le chemin de ton cœur jusqu'à elle. Les murs seuls ferment, coins compris.
+ * La sortie du disque `zone` ({ cx, cy, rayon }) : `lire(vue)` rend `{ pas, plus, x, y, ux, uy, allure, leve, garde, va }`, les pas de ton premier cœur à la première cellule de dehors (0 : il y est ; − 1 : aucun chemin, ou
+ * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue ; `allure`, `leve`, `garde` et `va` : allure.js ; `tenu` : ton corps tient déjà tout le chemin de ton cœur jusqu'à elle. Les murs seuls ferment, coins compris.
  * (Décision 242 a 4) Un seul compte : envoyé, les pas du chemin qu'il suit (champ 60), et tout compte de ce chemin s'arrête là (bornerTrajets) ; sa cible dedans, de là au plus court ; sans ordre, à pied au
  * plus court. Son chemin se refait quand ton corps change : un pas ou deux de plus ne se disent pas (REMONTE). (Décision 254 c, 5) Tout autre compte qui remonte dit de combien, `plus`, pendant trois pouls (DE_PLUS). Forme d'avant : au plus court, ordre ou pas ; un joueur neuf lisait 140 pour 152 à marcher.
  */
 export function creerSortie(zone) {
-  const o = { pas: -1, plus: 0, x: -1, y: -1, ux: 1, uy: 0, allure: 0, garde: 0, va: 0, tenu: false }, allure = creerAllure(), r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
+  const o = { pas: -1, plus: 0, x: -1, y: -1, ux: 1, uy: 0, allure: 0, leve: false, garde: 0, va: 0, tenu: false }, allure = creerAllure(), r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
   let dist = new Int32Array(0), file = new Int32Array(0), de = -1, W = 0, court = -1, cible = -1, reste = -1, bout = -1, dit = -1, vers = -1, lu = -1, monte = 0, bas = 0;
   function parcourir(vue, c) {
     const N = vue.N, H = vue.H, mur = vue.proprio; W = vue.W;
@@ -67,14 +67,14 @@ export function creerSortie(zone) {
   }
   return {
     lire(vue) {
-      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; o.plus = 0; o.allure = 0; o.garde = 0; o.tenu = false; dit = -1; return o.x < 0 ? null : o; }
+      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; o.plus = 0; o.allure = 0; o.leve = false; o.garde = 0; o.tenu = false; dit = -1; return o.x < 0 ? null : o; }
       if (c !== de || dist.length !== vue.N) { de = c; cible = -1; parcourir(vue, c); court = o.pas; }
       const T = vue.trajets, envoye = T !== undefined && T[TJ_ETAT] !== 0, n = envoye ? suivre(vue, 0, c) : -1; let tenu = false; o.pas = court;
       if (n >= 0) { o.pas = n; tenu = n <= T[TJ_PAS]; }
       else if (envoye) { if (bout !== cible) { cible = bout; reste = compter(vue, bout); } if (reste >= 0) o.pas = Math.min(TJ_CHEMIN, T[TJ_PAS] + T[TJ_AU_DELA]) + reste; }
       const ou = envoye ? T[TJ_Y] * W + T[TJ_X] : -1; compte(vue.tic, ou >= 0 && ou === vers); vers = ou;
       bornerTrajets(vue, n >= 0 ? o.pas : n, T !== undefined && T[TJ_APERCU * TJ_LARGEUR + TJ_ETAT] !== 0 ? suivre(vue, TJ_APERCU, c) : -1);
-      const a = allure.lire(vue); o.allure = o.pas === 0 ? 0 : a.allure; o.garde = o.pas === 0 ? 0 : a.garde; o.va = a.va; o.tenu = tenu;   // sorti, il n'est plus ni lent ni pressé
+      const a = allure.lire(vue, o.pas); o.allure = o.pas === 0 ? 0 : a.allure; o.leve = a.leve; o.garde = o.pas === 0 ? 0 : a.garde; o.va = a.va; o.tenu = tenu;   // sorti, il n'est plus ni lent ni pressé
       return o.x < 0 ? null : o;
     },
   };

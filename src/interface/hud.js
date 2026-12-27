@@ -56,7 +56,7 @@ import { nutrimentsEnJeu, passageDe, suitCoeur, tenirAttire, retenueDe, equilibr
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, LIGNES_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
-  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE, conseilGarde } from './textes/acte2.js';
+  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE, allureDite, conseilGarde } from './textes/acte2.js';
 import { ALLURES, tenirsPoses } from './allure.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
@@ -1153,7 +1153,7 @@ function panneauStock(vue, ob, p) {
 const ETAPE_SORTIE = memoire(PANNEAU_SORTIE.etape), COURT_SORTIE = memoire((n, sec, a, plus) => PANNEAU_SORTIE.court(n, 10 * sec, plus) + (a > 0 ? `\n${PANNEAU_SORTIE.alluresCourtes[a]}` : '')), CONSEIL_SORTIE = memoire((s, va, auBout) => conseilGarde(s, va, auBout === 1));
 /** La Garde de ton cœur est-elle Forte (champ 29) ? */
 export const gardeForte = vue => Math.abs(vue.tableauBord[TB_PHI_COEUR] - RANGEES.garde[0]) < 1e-3;
-const conditionSortie = sortie => (!sortie ? PANNEAU_SORTIE.condition : sortie.pas === 0 ? '' : sortie.allure > 0 ? PANNEAU_SORTIE.allures[sortie.allure] : PANNEAU_SORTIE.condition);
+const conditionSortie = sortie => (!sortie ? PANNEAU_SORTIE.condition : sortie.pas === 0 ? '' : sortie.allure > 0 ? allureDite(sortie.allure, sortie.leve === true) : PANNEAU_SORTIE.condition);
 /**
  * (Décision 245 b, lot T3-3 ; 254 c, 2, lot T3-5) Le conseil d'un cœur lent, sous sa cause, à l'Objectif et à sa feuille ; '' : aucun. Il se donne quand ton bras prend le sucre, ou quand tout son chemin est tenu et
  * qu'il ne va pas à un pas par seconde ; et seulement si [Garde Forte] lui promet plus vite (`garde`, allure.js), n'est ni tenue ni déjà choisie (`reglages`). Forme d'avant : sous la même cause, dans la même phrase,
@@ -1792,7 +1792,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const apercu = A !== undefined && A[AA_CODE] === COMMANDES.deplacerCoeur
         ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], duree: A[AA_Y], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
       const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
-      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), ordre: ordreDuCoeur(vue, rang), attend: coeurAttendCorps(vue, rang), coupe: coeurCoupe(vue, rang), libres: vue.jetons[JE_LIBRES], etat, allure: rang === 0 && versSortie !== null ? versSortie.allure : 0, conseil,
+      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), ordre: ordreDuCoeur(vue, rang), attend: coeurAttendCorps(vue, rang), coupe: coeurCoupe(vue, rang), libres: vue.jetons[JE_LIBRES], etat, allure: rang === 0 && versSortie !== null ? versSortie.allure : 0, leve: versSortie?.leve === true, conseil,
         apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, duree: apercu.duree, cout: apercu.cout, auDela: auDelaApercu(vue, apercu.pas), payes: vue.trajets === undefined ? 0 : vue.trajets[TJ_APERCU * TJ_LARGEUR + TJ_COURUS], court: coeurCourt, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
       return { ...avec(texte, decisions), coeur, apercu, trajet: texte.trajet };
     }

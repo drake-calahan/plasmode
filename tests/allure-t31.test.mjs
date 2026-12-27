@@ -117,7 +117,7 @@ test('243 : ce que dit l\'Objectif, ouvert et plié ; ses mots', () => {
   const PHRASES = { rien: 'Mène-le hors du dernier cercle de murs.', bras: 'Cœur lent : ton bras prend le sucre. Il courra quand ton bras sera arrivé.', vide: 'Cœur lent : ton Trésor est presque vide, et chaque pas coûte 2 S.',
     revient: 'Ton bras est arrivé : ton cœur va courir.', court: 'Ton cœur court : 1 pas toutes les 2 secondes.', vite: 'Ton cœur court : 1 pas par seconde.', attend: 'Ton cœur attend que ton corps avance.',
     coupe: 'Ton cœur est coupé de ton corps. [Relier] : touche les deux bords du trou.', loin: 'Ton cœur est coupé de ton corps. Touche l\'autre part pour la recoudre.',
-    tenir: 'Cœur lent : ton Tenir prend le sucre. Lève-le, ton cœur ira plus vite.', tenirs: 'Cœur lent : tes Tenir prennent le sucre. Lève-les, ton cœur ira plus vite.' };   // (les deux dernières : T3-5, décision 254 c, 1)
+    tenir: 'Cœur lent : ton Tenir prend le sucre.', tenirs: 'Cœur lent : tes Tenir prennent le sucre.' };   // (les deux dernières : T3-5, décision 254 c, 1)
   const COURTS = { rien: '', bras: 'Cœur lent : ton bras prend le sucre', vide: 'Cœur lent : ton Trésor est presque vide', revient: 'Ton bras est arrivé : ton cœur va courir', court: 'Ton cœur court : 1 pas toutes les 2 s',
     vite: 'Ton cœur court : 1 pas par seconde', attend: 'Ton cœur attend que ton corps avance', coupe: 'Ton cœur est coupé de ton corps', loin: 'Ton cœur est coupé de ton corps', tenir: 'Cœur lent : ton Tenir prend le sucre', tenirs: 'Cœur lent : tes Tenir prennent le sucre' };
   assert.deepEqual(Object.keys(L), Object.keys(PHRASES));
@@ -131,6 +131,10 @@ test('243 : ce que dit l\'Objectif, ouvert et plié ; ses mots', () => {
     for (const tenu of [true, false]) assert.deepEqual(condition(L[k], tenu, forte), [t], `${k}, déjà Forte`);
   }
   conforme(CHOIX); conforme(BOUT); assert.equal(ecran(v, { pas: 0, x: 81, y: 52, ux: 1, uy: 0, allure: L.bras, garde: 3, va: 6, tenu: true }).bandeau.panneau.condition, '', 'sorti, plus rien à faire');
+  // (refondu, lot T3-5, décision 259 b : le geste ne se dit que quand il a tenu à la mesure, avec son chiffre. Forme d'avant, à toute heure : « Lève-le, ton cœur ira plus vite. », « Lève-les, ton cœur ira plus vite. »)
+  for (const [k, geste] of [['tenir', 'Lève-le : au moins 2 pas de plus en 30 s.'], ['tenirs', 'Lève-les : au moins 2 pas de plus en 30 s.'], ['court', '']]) {
+    const t = net(ecran(v, { pas: 31, x: 81, y: 52, ux: 1, uy: 0, allure: L[k], leve: true }).bandeau.panneau.condition); assert.equal(t, geste === '' ? PHRASES[k] : `${PHRASES[k]} ${geste}`); conforme(t);
+  }
   for (const [k, t] of Object.entries(PHRASES)) { conforme(t);
     const court = net(dire(L[k], { taille: [390, 844], plie: true }).objectifCourt); assert.equal(court, `Encore 31 pas · 11:00${COURTS[k] ? `\n${COURTS[k]}` : ''}`); for (const x of court.split('\n')) conforme(x); }
 });

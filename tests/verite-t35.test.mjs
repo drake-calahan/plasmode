@@ -53,7 +53,7 @@ function ecran(v, sortie, { etat = {}, taille = [1400, 966] } = {}) {
   const m = modeleHud({ vue: v, etat, camera, disposition: d, notions: NOTIONS, lieuEcran: { objectif: true, sortie: ZONE }, versSortie: sortie }); hud.image(m);
   return { m, p: m.bandeau.panneau, r: n => role(document.body, n), boutons };
 }
-const sortie = o => ({ pas: 31, plus: 0, x: 81, y: 52, ux: 1, uy: 0, allure: 0, garde: 0, va: 0, tenu: false, ...o });
+const sortie = o => ({ pas: 31, plus: 0, x: 81, y: 52, ux: 1, uy: 0, allure: 0, leve: false, garde: 0, va: 0, tenu: false, ...o });
 const feuille = (v, q, o = {}) => feuilleDe(v, { genre: 'coeur', rang: 0 }, { notions: NOTIONS, versSortie: q, ...o });
 
 test('254 (c) 1 : un Tenir qui pousse et prend le sucre de ton cœur se nomme, seul ou à plusieurs ; un Appel ou une Route passe avant lui ; un Tenir que rien ne sert ne prend rien', () => {
@@ -67,13 +67,23 @@ test('254 (c) 1 : un Tenir qui pousse et prend le sucre de ton cœur se nomme, s
 });
 
 test('254 (c) 1 : ses mots, à l\'Objectif ouvert et plié et à la feuille du cœur, avec le geste qui le rend ; la carte de fin le compte et le dit', () => {
-  const v = vue(); for (const [a, long, court] of [[L.tenir, 'Cœur lent : ton Tenir prend le sucre. Lève-le, ton cœur ira plus vite.', 'Cœur lent : ton Tenir prend le sucre'], [L.tenirs, 'Cœur lent : tes Tenir prennent le sucre. Lève-les, ton cœur ira plus vite.', 'Cœur lent : tes Tenir prennent le sucre']]) {
-    const q = sortie({ allure: a }); assert.equal(net(ecran(v, q).p.condition), long); assert.equal(net(ecran(v, q, { taille: [390, 844], etat: { objectifPlie: true } }).m.objectifCourt).split('\n')[1], court); assert.equal(net(feuille(v, q).pourquoi.flat()[1]), long); conforme(long); conforme(court);
+  const v = vue(); for (const [a, court, geste] of [[L.tenir, 'Cœur lent : ton Tenir prend le sucre', ' Lève-le : au moins 2 pas de plus en 30 s.'], [L.tenirs, 'Cœur lent : tes Tenir prennent le sucre', ' Lève-les : au moins 2 pas de plus en 30 s.']]) for (const leve of [false, true]) {
+    const q = sortie({ allure: a, leve }), long = `${court}.${leve ? geste : ''}`; assert.equal(net(ecran(v, q).p.condition), long); assert.equal(net(ecran(v, q, { taille: [390, 844], etat: { objectifPlie: true } }).m.objectifCourt).split('\n')[1], court); assert.equal(net(feuille(v, q).pourquoi.flat()[1]), long); conforme(long); conforme(court);
   }
   const c = creerCompteDedale(), S = sortie({ allure: L.tenirs }); let k = 0; for (let tic = 0; tic <= 1200; tic += 10) c.trame(vue({ tic, x: 50 + Math.floor(tic / 60) }), S, false), k++;
   assert.ok(k > 100 && c.compte.parTenir >= 1000 && c.compte.lent >= 1000, JSON.stringify(c.compte)); assert.equal(c.compte.parBras, 0);
   assert.equal(cequiManque(c.compte), 'tenir');
   const fin = carteFinLieuModele({ rang: rangLieu('dedale'), cause: 'finDatee', tic: 7200, pic: 300, coeurs: 0, dedale: c }).lignes.map(net); assert.ok(fin.some(l => /: Tenir prenait le sucre\.$/.test(l)), fin.join(' | ')); assert.ok(fin.includes('Pour gagner : touche une épingle Tenir, puis [Lever], quand ton cœur est lent.')); for (const l of fin) conforme(l);
+});
+
+// (décision 259 b) La règle change ce que le geste donne : relevé docs/v2/s1/releves/t35-lever.jsonl
+test('259 (b) : « Lève-le » ne se dit que quand il gagne deux pas : un Tenir qui pousse à plein, et plus de 25 pas à faire ; dit, il reste tant que ce Tenir se nomme ; sous [Garde Forte], qui partage, aucun Tenir ne se nomme', () => {
+  const S = creerSortie(ZONE), lit = (de, a, pointes) => { const q = marche(S, de, a, t => LENT(de - 600 + t), { ordres: [[TENIR, pointes]], bout: 90 }); return [q.allure, q.leve]; };
+  assert.deepEqual([lit(600, 780, 299), lit(790, 810, 300), lit(820, 900, 12)], [[L.tenir, false], [L.tenir, true], [L.tenir, true]]);
+  assert.deepEqual(lit(910, 1000, 0), [L.vide, false], 'il ne pousse plus'); assert.deepEqual(lit(1010, 1100, 299), [L.tenir, false], 'nommé de nouveau, il recommence');
+  assert.deepEqual([marche(creerSortie(ZONE), 600, 780, LENT, { ordres: [[TENIR, 200], [TENIR, 150]], bout: 90 })].map(q => [q.allure, q.leve]), [[L.tenirs, true]], 'à deux, leurs pointes s\'ajoutent');
+  const pres = x0 => { const q = marche(creerSortie(ZONE), 600, 780, () => 0, { ordres: [[TENIR, 600]], bout: 90, x0 }); return [q.pas, q.leve]; }; assert.deepEqual([pres(55), pres(56)], [[26, true], [25, false]]);
+  assert.deepEqual([FORTE, MOYENNE, FAIBLE].map(garde => { const q = marche(creerSortie(ZONE), 600, 780, LENT, { ordres: [[TENIR, 600]], bout: 90, garde }); return [q.allure, q.leve]; }), [[L.vide, false], [L.tenir, true], [L.tenir, true]]);
 });
 
 // (refondu, décision 259 b : la règle a changé, et les mots la suivent) Forme d'avant, dans ce même lot : « Tenir passe avant », tant qu'un Tenir poussait
