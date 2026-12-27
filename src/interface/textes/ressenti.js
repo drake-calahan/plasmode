@@ -173,7 +173,7 @@ export const bullePoussee = (n, s) => I(`${n} cellules, ${Math.round(s)} S`);
 export function tousLesTextesDeGeste() {
   const t = [...Object.values(MESSAGES_GESTE), coutPoussee(6), coutPoussee(15), bullePoussee(8, 6)];
   for (const g of Object.values(REMEDES)) t.push(...Object.values(g));
-  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), TROP_LOIN_DU_CORPS);
+  t.push(texteCoupeRefusee(R.invalide, true), texteCoupeRefusee(R.horsTerritoire, true), texteCoupeRefusee(R.horsTerritoire, true, false), texteCoupeRefusee(REFUS_ECRAN.pasPrise + 5, true), texteCoupeRefusee(R.coeur, true), TROP_LOIN_DU_CORPS);
   for (const r of Object.keys(TEXTES_REFUS)) if (Number(r) >= 21) t.push(annonceRefus(Number(r)));
   return [...new Set(t)];
 }

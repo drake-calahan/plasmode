@@ -1603,7 +1603,8 @@ export function creerControle({
     const c = coupeSous(sx0, sy0, sx1, sy1), raison = c === null ? RAISONS.invalide : auCompte(refusCoupe(vue, c), c);
     // (décision 157 k, N9) un trait mal placé se retrace : la Lame reste armée, et le refus le dit. Avant, elle se rangeait sans un mot,
     // et le trait suivant posait un Appel
-    lame = malPlacee(raison) && arme === null;   // (161) un ordre armé et la Lame ne le sont jamais ensemble
+    // (essai I7) son cœur qui l'arrête avant toute cellule, vu avant de rien lancer, aussi : la ligne dit de tracer plus loin de lui
+    lame = (malPlacee(raison) || raison === RAISONS.coeur) && arme === null;   // (161) un ordre armé et la Lame ne le sont jamais ensemble
     // (décision 236 b) sans Appel libre, un trait qui croise les deux corps garde la rivale, et son aperçu le dit : le bouton d'à côté change de corps, l'écran jamais tout seul
     const autre = c === null ? null : autreCorps(vue, c);
     if (raison !== 0 && !(raison === RAISONS.aucunJeton && autre !== null)) { if (vue) refuserIci(COMMANDES.couper, raison); return; }
