@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations du lot T2b-4 (décisions 204 et 206 du cahier du J3, § 0.86 et 0.88 ; docs/v2/s1/lot-t2b-4.md), sur le modèle de mutations-s2i.mjs.
 // F : la flèche d'un combat (208 b, 2, et ses retouches du 26/12 ; d'abord des dents ; F31 à F33, F48 à F56 : 216 a ; F57 à F70 : 219 b) ; C : la coupe d'Azur ; B : les bras ; X : les croix ; K : ton cœur ; P : la place des signes ; T : les textes ; A : ce
 // qui est à Azur (A13 à A23 : son cœur sorti de ta vue, 216 b) ; N : les nombres (208 b, 1) ; D : le trait d'un bras coupé (208 b, 3) ; L : la ligne du bas (208 b, 4) ; M : les mots (208 b, 5) ; G : la première fois d'un signe et sa page (206 b, 5 ; G30, G31 : 219 c) ; R : ce qui retient un bras (208). Relevé : docs/v2/s1/releves/t2b4-mutations.jsonl.
-// S : une part coupée et son second cœur ; O : l'ordre et l'odeur (219 d) ; Q : ce que la réunion dit une seule fois.
+// E : le mot d'un combat, et ce que 225 change à sa flèche (F3, F7, F9, F10, F15, F19, F21, F22, F29 à F33 et F46 à F48 y sont, refaites) ; S : une part coupée et son second cœur ; O : l'ordre et l'odeur (219 d) ; Q : ce que la réunion dit une seule fois.
 //
 // Usage : node tools/sondes/mutations-t2b4.mjs <copie> [--json] [--seules=F1,P2,…]
 //         node tools/sondes/mutations-t2b4.mjs <dépôt> --verifier [--json]
@@ -16,29 +16,76 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const FR = 'src/interface/front.js', CG = 'src/interface/cote-gagnant.js', FI = 'src/interface/fil-coupe.js', LB = 'src/interface/ligne-bas.js', VU = 'src/interface/vue-ecran.js', SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js', RE = 'src/interface/ressenti.js', TR = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', LE = 'src/interface/lentilles.js', DE = 'src/interface/dessins-signes.js', E2 = 'src/interface/ecran-j2.js', ET = 'src/interface/etiquettes.js', BA = 'src/interface/barre.js', AR = 'src/interface/arret.js', RO = 'src/interface/route.js';
 const front = ['tests/front-206.test.mjs'], coupe = ['tests/coupe-206.test.mjs'], bras = ['tests/bras-206.test.mjs'], croix = ['tests/croix-206.test.mjs'], coeur = ['tests/coeur-206.test.mjs'];
 const CP = 'src/interface/coeur-perdu.js', retour = ['tests/fleche-216.test.mjs'], touche = ['tests/fleche-219.test.mjs', 'tests/fleche-208.test.mjs'], perdu = ['tests/coeur-perdu-216.test.mjs'];
-const fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js', causes = ['tests/causes-208.test.mjs'], rentre = ['tests/poussee-rentre-204.test.mjs'], croixClavier = ['tests/signes-clavier-204.test.mjs'];
+const MEL = 'tools/sondes/cout-melee.mjs', cout = ['tests/cout-melee-225.test.mjs'], sucre = ['tests/neuf-190.test.mjs'], fleche = ['tests/fleche-208.test.mjs'], cote = ['tests/fleche-cote-208.test.mjs'], azur = ['tests/azur-206.test.mjs'], nombres = ['tests/nombres-208.test.mjs'], trait = ['tests/fil-208.test.mjs'], bulles = ['tests/bulles-208.test.mjs'], mots = ['tests/mots-208.test.mjs'], depart = ['tests/coeur-172.test.mjs'], fois = ['tests/premiere-206.test.mjs'], PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', EN = 'src/jeu/enregistrement.js', PJ = 'src/jeu/principal.js', causes = ['tests/causes-208.test.mjs'], rentre = ['tests/poussee-rentre-204.test.mjs'], croixClavier = ['tests/signes-clavier-204.test.mjs'];
 const NU = 'src/interface/numeros.js', DL = 'src/interface/delies.js', FO = 'src/interface/formes.js', TF = 'src/interface/textes/formes.js', CJ = 'src/interface/conseil.js', TO = 'src/interface/trace-ordres.js', LL = 'src/interface/lumiere-lame.js', CM = 'src/interface/camera.js', CT = 'src/interface/controle.js';
 const TA = 'src/interface/textes/acte1.js', TG = 'src/interface/textes/gain.js', TN = 'src/interface/textes/fins.js', CC = 'src/interface/ce-qui-a-compte.js', FA = 'src/interface/fin-azur.js', GA = 'src/interface/gain.js', listes = ['tests/listes-204.test.mjs'];
 const places = ['tests/fleche-places-219.test.mjs'], parts = ['tests/seconds-signes-204.test.mjs'], marques = ['tests/marques-219.test.mjs'], reunion = ['tests/reunion-204.test.mjs'], vrai = ['tests/dit-vrai-203.test.mjs'];
 const SE = 'src/interface/seconds.js', EJ = 'src/interface/ecran-j2.js', TV = 'src/interface/textes/eveil.js';
+const le = ['tests/mot-225.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
+  ['E1', 'le mot naît deux pouls avant', FR, 'BIENTOT = 3,', 'BIENTOT = 2,', le],
+  ['E2', 'la flèche et son mot restent une seconde sur un combat fini', FR, 'if (fleches[k].suivi !== lecture)', 'if (lecture - fleches[k].suivi > 10)', le],
+  ['E3', 'un combat que rien n\'annonce a sa flèche', FR, 'if (vue.contact[i] > BIENTOT) return;', 'if (i < 0) return;', fleche],
+  ['E4', 'celui qui perd le dernier donne le sens et le mot', FR, 'const toi = sien < moi,', 'const toi = sien > moi,', le],
+  ['E5', 'la flèche et son mot ne changent jamais de camp', FR, 'if (f.toi !== toi) { f.toi = toi; f.fin = fin; f.grandit = -1; }', 'if (f.toi !== toi) f.grandit = -1;', le],
+  ['E6', 'retournée, c\'est une autre flèche', FR, 'if (f.toi !== toi) { f.toi = toi;', 'if (f.toi !== toi) { f.toi = toi; f.cle = naissances++;', retour],
+  ['E7', 'l\'autre camp reprend le compte du premier', FR, 'f.toi = toi; f.fin = fin; f.grandit = -1; } else', 'f.toi = toi; f.grandit = -1; } else', le],
+  ['E8', 'une flèche change de taille dans la seconde', FR, 'tic - f.grandit >= AVANCE', 'tic - f.grandit >= 0', fleche],
+  ['E9', 'chaque combat a son mot', FR, 'const f = fleches[k]; f.mot = false;', 'const f = fleches[k]; f.mot = f.vive;', le],
+  ['E10', 'le mot va au combat qui tombe le dernier', FR, 'if (m === null || f.fin < m.fin) m = f;', 'if (m === null || f.fin > m.fin) m = f;', le],
+  ['E11', 'le mot change de combat sans une seconde d\'avance', FR, 'if (tient !== null && m.fin > tient.fin - AVANCE) m = tient;', '', le],
+  ['E12', 'le mot ne quitte pas son combat', FR, 'if (tient !== null && m.fin > tient.fin - AVANCE) m = tient;', 'if (tient !== null) m = tient;', le],
+  ['E13', 'le compte ignore les forces du contact', FR, 'return ici.ligne < 0 ||', 'return ici.ligne < 99 ||', le],
+  ['E14', 'le compte dépasse ce que promet le champ 21', FR, 'n : Math.min(n, Math.max(n - PAR_POULS + 0.1, m / (PERTE * exces)));', 'n : Math.max(n - PAR_POULS + 0.1, m / (PERTE * exces));', le],
+  ['E15', 'le compte est plus court que le pouls du champ 21', FR, 'Math.max(n - PAR_POULS + 0.1, m / (PERTE * exces))', 'm / (PERTE * exces)', le],
+  ['E16', 'la part perdue n\'est pas celle de la règle', FR, 'export const PERTE = 0.667;', 'export const PERTE = 0.5;', le],
+  ['E17', 'la cellule tombera plus tôt, et le compte ne le dit pas', FR, 'else if (fin < f.fin || fin > f.fin + AVANCE) f.fin = fin;', 'else if (fin > f.fin + AVANCE) f.fin = fin;', le],
+  ['E18', 'le compte remonte pour moins d\'une seconde', FR, 'else if (fin < f.fin || fin > f.fin + AVANCE) f.fin = fin;', 'else f.fin = fin;', le],
+  ['E19', 'le compte ne remonte jamais', FR, 'else if (fin < f.fin || fin > f.fin + AVANCE) f.fin = fin;', 'else if (fin < f.fin) f.fin = fin;', le],
+  ['E20', 'le mot écrit « 0 s »', FR, 'f.secondes = Math.max(1,', 'f.secondes = Math.max(0,', le],
+  ['E21', 'le compte part de l\'image, et non du contact', FR, 'fin = tic - (tic + SECONDE - 1) % SECONDE + SECONDE', 'fin = tic + SECONDE', le],
+  ['E22', 'en pause, une trame refaite du même tic est un autre combat', FR, 'lecture++;', 'lecture = tic;', le],
+  ['E23', 'le combat d\'une partie finie garde son mot', FR, 'if (vue.tic < tic) for', 'if (vue.tic < 0) for', le],
+  ['E24', 'le mot se tait', SI, 'if (f !== null) motDe(f, fleche);', '', le],
+  ['E25', 'le mot est du côté de la pointe', SI, 'const u = -SENS_X[fleche.vise], w = -SENS_Y[fleche.vise],', 'const u = SENS_X[fleche.vise], w = SENS_Y[fleche.vise],', le],
+  ['E26', 'le mot a l\'encre de sa flèche', SI, 'm.couleur = C.orange;', 'm.couleur = o.couleur;', le],
+  ['E27', 'le mot n\'a pas de cerne', SI, 'ecrire(ctx, o.texte, o.x, o.y + 0.5 * e, o.couleur, 15, true); else if (o.genre === \'ordreAzur\')', 'ecrire(ctx, o.texte, o.x, o.y + 0.5 * e, o.couleur, 15); else if (o.genre === \'ordreAzur\')', le],
+  ['E28', 'loin de sa flèche, rien n\'y tient le mot', SI, 'if (o.genre === \'perte\') tenir(ctx, o); else if', 'if (o.genre === \'perte\') continue; else if', le],
+  ['E29', 'le mot garde sa place sous une flèche qui vient', SI, 'm.posee = false; }\n    if (textes', '; }\n    if (textes', le],
+  ['E30', 'une flèche ne prend pas la place d\'un mot', SI, 'else m.posee = false; m.cede = true;', 'else m.posee = false;', le],
+  ['E31', 'le mot se pose avant les autres flèches', SI, 'if (q.mot) { f = q; fleche = o; }', 'if (q.mot) { fleche = o; motDe(q, o); }', le],
+  ['E32', 'trop près d\'un autre texte, le mot ne va pas plus loin', SI, 'm.recule === 0 && reculer(m, texte, long, auBout);', 'false;', le],
+  ['E33', 'le mot est un quatrième texte', SI, '    if (textes < TEXTES_MAX) {\n      if (m.recule', '    if (textes < 99) {\n      if (m.recule', le],
+  ['E34', 'le mot ne compte pas parmi les textes', SI, 'if (la) { textes++; if (m.proche) textesPres++; } else m.posee = false;', 'if (!la) m.posee = false;', le],
+  ['E35', 'le mot bouge avec la largeur de son compte', SI, 'long = largeur(motCombat(!f.toi, souche, 10), 15) + 8 * e;', 'long = largeur(texte, 15) + 8 * e;', le],
+  ['E36', 'la souris dit l\'autre camp que la flèche', SI, 'return phraseCombat(f === undefined || f.toi !== q.soi ? q : { ...q, soi: !f.toi });', 'return phraseCombat(q);', le],
+  ['E37', 'la flèche et son mot ne disent rien à la souris', SI, 'return combatA(p.x, p.y, PRES_COMBAT); }', 'return null; }', le],
+  ['E38', 'la flèche compte parmi les trois signes', SI, 'cheminer(o); if (q.mot)', 'cheminer(o); retenir(o); if (q.mot)', fleche],
+  ['E39', 'toucher le mot n\'ouvre rien', ET, 'perte: \'rivale\',', 'perte: null,', le],
+  ['E40', 'toucher la flèche n\'ouvre rien', ET, 'combat: \'rivale\', perte:', 'combat: null, perte:', fleche],
+  ['E41', 'le mot est un signe de plus de la première fois', SI, 'o.genre === \'perte\' ? -1 :', 'o.genre === \'perte\' ? RECULE :', le],
+  ['E42', 'le mot nomme la mauvaise rivale', TS, '`${nomSouche(souche)} perd ici`', '`${nomSouche(2)} perd ici`', le],
+  // (225 f) le premier mot du sucre
+  ['E43', 'le sucre et le tour d\'une autre se comptent chacun seul', AR, 'if (neuf && duSucre(cause)) {', 'if (false) {', sucre],
+  ['E44', 'un mot déjà écrit suit chaque bouchée d\'une autre', AR, 'frequente(l, tic, cause, d.cause === null)', 'frequente(l, tic, cause, true)', sucre],
+  ['E45', 'une cause d\'un autre remède se compte avec le sucre', AR, 'if (neuf && duSucre(cause)) {', 'if (neuf) {', sucre],
+  ['E46', 'seul le tour d\'une autre reçoit le compte des deux', AR, 'compte[a] = compte[b] = compte[a] + compte[b];', 'compte[b] = compte[a] + compte[b];', sucre],
+  // (225) la sonde du coût en mêlée
+  ['E47', 'la même copie passe la première à tous les tics lourds', MEL, '(t + Math.floor(t / 10) + Math.floor(t / 60)) % 2', 't % 2', cout],
+  ['E48', 'la dizaine alterne, le pouls non', MEL, '(t + Math.floor(t / 10) + Math.floor(t / 60)) % 2', '(t + Math.floor(t / 10)) % 2', cout],
+  ['E49', 'la copie d\'avant est toujours chargée la première', MEL, '(k - 1) % 4 === 0 || (k - 1) % 4 === 3 ? [0, 1] : [1, 0]', 'k > 0 ? [0, 1] : [1, 0]', cout],
+  ['E50', 'A B A B au lieu de A B B A', MEL, '(k - 1) % 4 === 0 || (k - 1) % 4 === 3 ? [0, 1] : [1, 0]', 'k % 2 === 1 ? [0, 1] : [1, 0]', cout],
+  ['E51', 'à la place contraire, les deux copies échangent leur nom', MEL, 'place.map(q => C[q])', 'C', cout],
+  ['E52', 'des essais impairs se jouent', MEL, 'Number(val(\'essais\', 8)) % 4 !== 0', 'false', cout],
+  ['E53', 'le bilan ne fait pas de paires', MEL, 'l.length > 0 && l.every(x => x.place !== undefined)', 'false', cout],
+  ['E54', 'deux essais de la même place font une paire', MEL, 'l[k + 1] === undefined || l[k].place[0] === l[k + 1].place[0]', 'l[k + 1] === undefined', cout],
   ['F4', 'un contact sans perte a sa flèche', FR, 'vue.contact[i] > 0 && vue.contact[i] !== CONTACT_SANS_PERTE', 'vue.contact[i] > 0', fleche],
-  ['F1', 'la flèche a la couleur de celui qui perd', SI, 'o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu;', 'o.azur = f.toi; o.couleur = f.toi ? C.bleu : C.or;', fleche],
+  ['F1', 'la flèche a la couleur de celui qui perd', SI, 'o.azur = !q.toi; o.couleur = q.toi ? C.or : C.bleu;', 'o.azur = q.toi; o.couleur = q.toi ? C.bleu : C.or;', fleche],
   ['F2', 'la flèche se pose du côté de celui qui perd', SI, 'duCoteGagnant(vue, a, b, f.toi, u, w,', 'duCoteGagnant(vue, a, b, !f.toi, u, w,', cote],
-  ['F3', 'celui qui perd le dernier donne le sens', FR, '(j < 0 || vue.contact[i] < vue.contact[j] ||', '(j < 0 || vue.contact[i] > vue.contact[j] ||', fleche],
   ['F5', 'une seule taille de flèche', FR, 'return n >= FORCE_DURE; }', 'return false; }', fleche],
   ['F6', 'la taille compte tout le combat, et non ce qui tombe ici', FR, 'pasDe(vue, i, j) <= PRES_FRONT) n +=', 'pasDe(vue, i, j) <= 99) n +=', fleche],
-  ['F7', 'un combat où rien ne tombe bientôt a sa flèche', FR, 'BIENTOT = 2,', 'BIENTOT = 3,', fleche],
   ['F8', 'deux combats loin l\'un de l\'autre n\'ont qu\'une flèche', FR, 'PRES_COMBAT = 8;', 'PRES_COMBAT = 80;', fleche],
-  ['F9', 'une flèche s\'en va deux secondes après sa cause, même toute neuve', FR, 'tic - f.lue > SURSIS && tic - f.nee >= VIE', 'tic - f.lue > SURSIS', cote],
-  ['F10', 'une flèche s\'en va avec sa cause', FR, 'tic - f.lue > SURSIS && tic - f.nee >= VIE', 'tic - f.lue > 0 && tic - f.nee >= VIE', cote],
-  ['F29', 'une flèche paraît sans attendre une seconde de cause', FR, 'if (f.compte >= CAUSE) paraitre(', 'if (f.compte >= 1) paraitre(', cote],
-  ['F30', 'deux demi-secondes de cause font une seconde', FR, 'f.compte += cause && f.toi === toi ? pas : -pas;', 'f.compte += cause && f.toi === toi ? pas : 0;', cote],
-  ['F31', '(216 a ; forme d\'avant) une flèche attend d\'avoir vécu trois secondes pour se retourner', FR, 'if (cause && f.toi !== toi) { f.toi = toi; f.grandit = -1; }', 'if (cause && f.toi !== toi && tic - f.nee >= VIE) { f.toi = toi; f.grandit = -1; }', retour],
-  ['F32', 'une flèche se retourne pour une cellule qui ne tombe pas bientôt', FR, 'if (cause && f.toi !== toi) { f.toi = toi; f.grandit = -1; }', 'if (f.toi !== toi) { f.toi = toi; f.grandit = -1; }', retour],
-  ['F33', 'une flèche ne se retourne jamais', FR, 'if (cause && f.toi !== toi) { f.toi = toi; f.grandit = -1; }', '', retour],
-  ['F15', 'une flèche change de taille dans la seconde', FR, 'tic - f.grandit >= CAUSE', 'tic - f.grandit >= 0', fleche],
   ['F16', 'un corps loin d\'elle suffit à la flèche', CG, 'if (!vu && s > demi + jusqu.corps) return false; ', '', places],
   ['F34', 'la flèche passe par le corps de celui qui perd', CG, 'else if (!vu || d - s > jusqu.bout) return false;', '', places],
   ['F35', 'sans aucun corps, la flèche montre le vide', CG, 'return vu;\n}', 'return true;\n}', places],
@@ -58,12 +105,7 @@ const MUTATIONS = [
   ['F27', 'un signe d\'Azur reste une seconde sous la flèche', SI, '(o.cede || touche(', '(touche(', fleche],
   ['F28', 'l\'anneau de son cœur pressé est entre la flèche et sa cellule', SI, 'if (s.ressenti && s.ressenti.pression) {', 'if (false) {', fleche],
   ['F18', 'la flèche suit la première cellule de case en case', SI, 'if (!duCombat(f, j, a, b, PRES_COMBAT)) continue;', 'if (!duCombat(f, j, a, b, 0)) continue;', places],
-  ['F19', 'la flèche compte parmi les trois signes', SI, '      cheminer(o);\n    }', '      cheminer(o); retenir(o);\n    }', fleche],
-  ['F46', 'un combat fini laisse une flèche sans mot', SI, ' ?? COMBAT_FINI', '', cote],
-  ['F47', 'la flèche ne trouve son mot que sur le contact', SI, 'combatA(o.ax, o.ay, PRES_COMBAT)', 'combatA(o.ax, o.ay)', cote],
   ['F20', 'sans les couleurs, la flèche d\'Azur est la tienne', DE, 'if (azur) ctx.lineTo(', 'if (false) ctx.lineTo(', fleche],
-  ['F21', 'la flèche ne dit rien à la souris', SI, 'return combatA(o.ax, o.ay, PRES_COMBAT) ?? COMBAT_FINI;', 'return null;', fleche],
-  ['F22', 'toucher la flèche n\'ouvre rien', ET, 'combat: \'rivale\', bras:', 'combat: null, bras:', fleche],
   ['F23', 'un signe ou une flèche se pose sur ce que l\'écran tient déjà', SI, 'if (dehors(x, y, o.l, o.h) || touche(o, x, y, reserves.n)) return false;', 'if (dehors(x, y, o.l, o.h)) return false;', bras],
   ['F11', 'la carte écrit encore le combat', LE, 'optionsRess.muets = muets;', 'optionsRess.muets = null;', front],
   ['F12', 'le combat se dit en pouls', TR, 'const enMoins = n => `en moins de ${6 * n} s`;', 'const enMoins = n => `dans ${n} pouls`;', front],
@@ -105,7 +147,7 @@ const MUTATIONS = [
   ['X3', 'une croix se lit de trop loin', SI, 'jusqua(x, y, o.x, o.y, o.x, o.y) <= 10 * e', 'jusqua(x, y, o.x, o.y, o.x, o.y) <= 30 * e', croix],
   ['X4', 'la flèche du cœur ne se lit qu\'à son bout', SI, 'jusqua(x, y, o.x0, o.y0, o.x1, o.y1) <= 10 * e', 'jusqua(x, y, o.x1, o.y1, o.x1, o.y1) <= 10 * e', croix],
   ['X5', 'un passage fermé pour une cellule', RE, 'delie >= ROMPU_MIN && t', 'delie > 0 && t', croix],
-  ['X6', 'une annonce parée se tait', RE, "annonces.push({ cle: 'paree', texte: ligneParee(a3, texte, issue), presse: a3 === GENRES_INTENTION.coupeEtrangere }); }", '}', croix],
+  ['X6', 'une annonce parée se tait', RE, "annonces.push({ cle: 'paree', texte: ligneParee(a3, texte, issue), presse: a3 === GENRES_INTENTION.coupeEtrangere });", '', croix],
   ['X7', 'le passage perdu ne dit pas sa cause', RE, 'texte: PASSAGE_PERDU, dit: texteChuteRelier(a2), t0', 'texte: PASSAGE_PERDU, t0', croix],
   ['X8', 'un passage fermé ne dit rien à la souris', RE, 'texte: passageFerme(souche), dit, t0', 'texte: passageFerme(souche), t0', croix],
   ['X9', 'le trou garde la phrase de sa naissance seulement', RE, 'dit: ligneTrou(o.n), t0: L[k].t0', 't0: L[k].t0', croix],
@@ -291,8 +333,7 @@ const MUTATIONS = [
   ['W59', 'sans place plus loin, son texte grandit de l\'autre côté', 'src/interface/signes.js', 'o.posee = posee; o.avant = avant; return false;', 'o.posee = posee; return false;', ['tests/nombres-208.test.mjs']],
   ['W60', 'la phrase d\'un bras passe sous le titre d\'un autre signe', 'src/interface/signes.js', ': change(o) ? null : phraseDe(o))', ': phraseDe(o))', ['tests/premiere-206.test.mjs']],
   ['W61', 'un bras recousu garde la phrase de sa coupe', 'src/interface/signes.js', 'return (q.coupe ?? null) === null ? null : epingle(q);', 'return epingle(q);', ['tests/premiere-206.test.mjs']],
-  ['F48', 'retournée, c\'est une autre flèche', FR, 'if (cause && f.toi !== toi) { f.toi = toi; f.grandit = -1; }', 'if (cause && f.toi !== toi) { f.toi = toi; f.cle = naissances++; f.grandit = -1; }', retour],
-  ['F49', 'retournée, elle ne change pas de côté', SI, 'placerFleche(o, f, o.posee && o.chez !== f.toi);', 'placerFleche(o, f, false);', retour],
+  ['F49', 'retournée, elle ne change pas de côté', SI, 'placerFleche(o, q, o.posee && o.chez !== q.toi);', 'placerFleche(o, q, false);', retour],
   ['F50', 'elle change de côté sans tourner sa pointe', SI, 'o.vise = trouvee.sens; ', '', retour],
   ['F51', 'elle se retourne d\'un coup', SI, 'const PIVOT = 0.25;', 'const PIVOT = 0.001;', retour],
   ['F52', 'elle met une seconde à se retourner', SI, 'const PIVOT = 0.25;', 'const PIVOT = 1;', retour],

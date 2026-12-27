@@ -222,7 +222,7 @@ function coder(E, e, L) {
     case 'gisementAtteint': ranger(E, T, e.numero - 1, org | 0, 0); break;
     case 'gisementEpuise': ranger(E, T, e.numero - 1, 0, 0); break;
     case 'intentionAtteinte': ranger(E, T, e.epingle | 0, org | 0, (e.y | 0) * L + (e.x | 0)); break;   // a3 : la cible (indice de cellule)
-    case 'coupe': ranger(E, T, org | 0, e.cellules | 0, e.partiel ? 1 : 0); break;
+    case 'coupe': ranger(E, T, org | 0, e.cellules | 0, (e.partiel ? 1 : 0) + (e.attaquant > 1 ? 2 * e.attaquant : 0)); break;   // (215 d) qui t'a coupé, quand ce n'est pas toi
     case 'delie': ranger(E, T, org | 0, e.corps | 0, e.cellules | 0); break;
     case 'coeurAffame': ranger(E, T, e.coeur | 0, e.cible | 0, org | 0); break;
     case 'coeurDeplace': ranger(E, T, e.coeur | 0, e.vers | 0, aCle(CAUSES_DEPLACEMENT, e.cause) ? CAUSES_DEPLACEMENT[e.cause] : 0); break;

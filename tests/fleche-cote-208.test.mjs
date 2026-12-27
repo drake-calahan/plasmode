@@ -1,6 +1,7 @@
 // Décision 208 (b 2) du J3 (cahier, § 0.90), lot T2b-4, retouches du 26/12 après les cinq images : la flèche part du côté de celui qui avance. À L05, la grande flèche bleue venait de
 // la droite, où il n'y a personne : le corps d'Azur était au-dessus, à gauche ; à L06, d'en bas, Azur à droite. Elle est sur le corps du gagnant, ou entre lui et le contact ; plus
-// petite si la place manque ; jamais du côté vide. Et elle ne clignote plus : une seconde de cause avant de paraître, trois secondes au moins, la même place tant que dure le combat.
+// petite si la place manque ; jamais du côté vide. Elle garde la même place tant que dure l'annonce du combat (225 b ; forme d'avant : une seconde
+// de cause avant de paraître, trois secondes au moins).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerSignes, COULEURS_SIGNES } from '../src/interface/signes.js';
@@ -29,16 +30,11 @@ test('208 b, 2, retouche 1 : la place manque de ce côté : plus petite, ou aucu
   // tout son côté est pris, l'autre est libre : aucune
   const v = lire([[66, 52, 1]], { gisements: [], taches: [] }), vide = pageDe(v); assert.equal(fleches(pageDe(v, { tenu: 10, boites: [boite(vide, 67, 2, 101, 101)] })).length, 0);
 });
-test('208 b, 2, retouche 2 : une seconde de cause avant de paraître ; la cause passe avant : rien', () => {
-  const signes = creerSignes(), image = (t, K) => fleches(pageDe(lire(K, { tic: t }), { signes })).length;
-  for (let t = 300; t < 309; t++) assert.equal(image(t, [[66, 52, 1]]), 0, `tic ${t}`); assert.equal(image(309, [[66, 52, 1]]), 1, 'dix tics de cause');
-  const autre = creerSignes(), voir = (t, K) => fleches(pageDe(lire(K, { tic: t }), { signes: autre })).length;
-  for (let t = 300; t < 400; t++) assert.equal(voir(t, t % 10 < 5 ? [[66, 52, 1]] : t % 20 < 10 ? [[66, 52, 9]] : []), 0, `tic ${t} : une demi-seconde sur deux, ce n'est pas une seconde`);
-});
-test('208 b, 2, retouche 2 : elle reste trois secondes au moins, et deux secondes après sa dernière cause ; dans un combat qui dure, elle reste', () => {
-  const vie = (cause, signes = creerSignes()) => { let n = 0; for (let t = 300; t < 500; t++) n += fleches(pageDe(lire(cause(t) ? [[66, 52, 1]] : [], { tic: t }), { signes })).length; return n; };
-  assert.equal(vie(t => t < 310), 30, 'une cause d\'une seconde : trois secondes'); assert.equal(vie(t => t <= 350), 62, 'cause jusqu\'au tic 350 : du tic 309 au tic 370');
-  assert.equal(vie(t => t < 330 || (t >= 345 && t < 360) || t >= 375), 191, 'des trous de moins de deux secondes ne la font pas clignoter');
+test('225 b : elle paraît avec l\'annonce, sans attendre, et s\'en va avec elle ; un combat qui n\'annonce rien n\'en a pas', () => {
+  // (forme d'avant, 208 b, 2, retouche 2 : une seconde de cause avant de paraître, trois secondes de vie au moins, et deux secondes après sa dernière cause ; le troisième test l'a vue en retard)
+  const signes = creerSignes(), image = (t, K) => fleches(pageDe(lire(K, { tic: t }), { signes })).length; assert.equal(image(299, [[66, 52, 9]]), 0); assert.equal(image(300, [[66, 52, 3]]), 1, 'la première image');
+  const vie = cause => { const signes = creerSignes(); let n = 0; for (let t = 300; t < 500; t++) { const la = fleches(pageDe(lire(cause(t) ? [[66, 52, 1]] : [[66, 52, 9]], { tic: t }), { signes })).length; assert.equal(la, cause(t) ? 1 : 0, `tic ${t}`); n += la; } return n; };
+  assert.equal(vie(t => t < 310), 10, 'une seconde d\'annonce : une seconde'); assert.equal(vie(t => t < 330 || (t >= 345 && t < 360) || t >= 375), 170);
 });
 test('208 b, 2 et 216 a : l\'autre camp perd le premier : elle se retourne aussitôt', () => {
   // (forme d'avant, retouche 2 du 26/12 : « après une seconde, et pas avant ses trois secondes » ; elle montrait l'ancien gagnant, tests/fleche-216.test.mjs)
@@ -46,7 +42,7 @@ test('208 b, 2 et 216 a : l\'autre camp perd le premier : elle se retourne aussi
   for (let t = 300; t <= 312; t++) couleur(t, A); for (let t = 313; t < 380; t++) assert.equal(couleur(t, B), OR, `tic ${t}`); for (let t = 380; t < 391; t++) assert.equal(couleur(t, A), BLEU, `tic ${t}`);
 });
 test('208 b, 2, retouche 2 : elle ne change pas de place tant que le combat est le même, quelle que soit la cellule qui tombe', () => {
-  for (const [l, h] of TAILLES) { const signes = creerSignes(), S = SCENES[1], P = []; for (let t = 300; t < 420; t++) { const x = 55 + Math.floor((t % 40) / 8), q = pageDe(scene(S, [[x, 51, 1], [x === 55 ? 60 : 55, 51, 2]], { tic: t }), { l, h, signes }), [o] = fleches(q); if (o) { P.push([Math.round(o.x), Math.round(o.y)]); duCote(q, o, [x, 51], 'elle', `${l}, tic ${t}`); } } assert.equal(P.length, 111); assert.equal(new Set(P.map(String)).size, 1, `${l} : ${[...new Set(P.map(String))].join(' puis ')}`); }
+  for (const [l, h] of TAILLES) { const signes = creerSignes(), S = SCENES[1], P = []; for (let t = 300; t < 420; t++) { const x = 55 + Math.floor((t % 40) / 8), q = pageDe(scene(S, [[x, 51, 1], [x === 55 ? 60 : 55, 51, 2]], { tic: t }), { l, h, signes }), [o] = fleches(q); if (o) { P.push([Math.round(o.x), Math.round(o.y)]); duCote(q, o, [x, 51], 'elle', `${l}, tic ${t}`); } } assert.equal(P.length, 120, '(225 b ; forme d\'avant : 111, une seconde de cause)'); assert.equal(new Set(P.map(String)).size, 1, `${l} : ${[...new Set(P.map(String))].join(' puis ')}`); }
 });
 test('208 b, 2, retouche 2 : le corps du gagnant s\'en va d\'elle, ou le contact vient sous elle : une seconde, puis une autre place, du bon côté encore', () => {
   const signes = creerSignes(), S = SCENES[1], court = [S[0], pave(55, 40, 60, 50), S[2]], K = [[57, 51, 1]]; let q; for (let t = 300; t <= 330; t++) q = pageDe(scene(S, K, { tic: t }), { signes }); const [o] = fleches(q), P = [o.x, o.y], c = q.camera.echelle, O = versEcran(q.camera, 0, 0), u = Math.floor((o.x - O.x) / c), w = Math.floor((o.y - O.y) / c);
@@ -84,9 +80,7 @@ test('208 b, 2, retouche 1 : un panneau s\'ouvre sur elle : elle est ailleurs au
   const { voir, o, S } = posee(), { f } = voir(321, { boites: [{ x: o.x - 40, y: o.y - 40, l: 80, h: 80 }] }); if (f) { assert.ok(Math.abs(f.x - o.x) >= 40 + f.l / 2 || Math.abs(f.y - o.y) >= 40 + f.h / 2); const r = voir(325, { boites: [{ x: o.x - 40, y: o.y - 40, l: 80, h: 80 }] }); duCote(r.q, r.f, S[2], 'elle', 'à côté du panneau'); }
   const signes = creerSignes(), a = posee(TAILLES[0], signes), en = (q, f) => { const p = versEcran(q.camera, 57.5, 51.5), X = pointeDe(q, f); return [(X[0] - p.x) / q.camera.echelle, (X[1] - p.y) / q.camera.echelle]; }, u = en(a.q, a.o), b = pageDe(scene(S, a.K, { tic: 321 }), { l: 1100, h: 760, signes }), [g] = fleches(b), v = en(b, g); assert.ok(b.camera.echelle < 0.9 * a.c); assert.deepEqual(v.map(x => +x.toFixed(6)), u.map(x => +x.toFixed(6)));
 });
-test('204-4 : la flèche a son mot sous la souris, même quand la cellule est tombée et que plus rien ne s\'use', () => {
-  const signes = creerSignes(); for (let t = 300; t <= 320; t++) pageDe(lire([[66, 52, 1]], { tic: t }), { signes }); const net = t => (t ?? '').replaceAll('\u00a0', ' '), mot = (etrangers, tic) => { const q = pageDe(lire([], { tic, etrangers, j2: codeAzur(CORPS.length, etrangers.length) }), { signes }), [o] = fleches(q); assert.ok(o); return net(q.signes.phraseSous(o.x, o.y)); };
-  assert.equal(mot(AZUR, 325), 'Tu touches Azur ici : personne n\'y perd.');
-  // la cellule qui tombait n'est plus au contact, le combat continue à quatre cases de là ; puis plus rien ne se touche
-  assert.equal(mot(AZUR.filter(([x, y]) => y < 49 || x > 67), 326), 'Tu touches Azur ici : personne n\'y perd.'); assert.equal(mot(AZUR.filter(([x]) => x > 75), 327), 'Le combat vient de finir ici.');
+test('204-4 et 225 b : la cellule est tombée, plus rien ne s\'use : la flèche est partie, et la souris dit encore ce qui se touche', () => {
+  // (forme d'avant : la flèche restait deux secondes, avec « Le combat vient de finir ici. »)
+  const signes = creerSignes(); for (let t = 300; t <= 320; t++) pageDe(lire([[66, 52, 1]], { tic: t }), { signes }); const q = pageDe(lire([], { tic: 325, etrangers: AZUR, j2: codeAzur(CORPS.length, AZUR.length) }), { signes }); assert.equal(fleches(q).length, 0); assert.equal((q.au(66, 52) ?? '').replaceAll('\u00a0', ' '), 'Tu touches Azur ici : personne n\'y perd.');
 });

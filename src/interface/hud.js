@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
-import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleBranche, ligneBrasMort, effetRetracter } from './textes/ordres.js';
+import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -1364,6 +1364,8 @@ export function feuilleDe(vue, feuille, options = null) {
       const E = vue.epingles, b = r * EP_LARGEUR;
       return forme(feuilleEpingle({ ...cibleEpingle(vue, E[b + EP_X], E[b + EP_Y], r), age: vue.tic - E[b + EP_T0] }));
     }
+    // (T2b-11) une épingle en route, encore en pointillés : ce qu'elle attend, et [Lever]
+    case 'attendue': return forme({ ...feuilleAttendue(feuille), decision: feuille.levee ? null : texteBouton('lever') });
     case 'coeur': {
       const C = vue.coeurs, b = (feuille.rang | 0) * CO_LARGEUR;
       if (!(feuille.rang >= 0 && feuille.rang < CO_LIGNES) || C[b + CO_X] < 0) return null;

@@ -53,7 +53,12 @@ export function ecouter(element, gestes, { fenetre }) {
     // seules les touches que la machine connaît sont retirées au navigateur ; un relâchement passe toujours, pour qu'une
     // touche tenue puisse se relâcher
     // (S1-1d, WCAG 2.1.1) une carte pleine montrée (titre, fin) garde Tab et Entrée pour ses boutons
+    // (T2b-11) Échap presse le [Fermer] de la carte pleine montrée (« Gestes », la page du carnet), et le jeu derrière ne la reçoit pas ; sans ce bouton, elle vient au jeu
     [fenetre, 'keydown', e => {
+      if (e.code === 'Escape' && typeof page.querySelector === 'function') {
+        const f = page.querySelector('.cartePleine:not([hidden]) [data-nom="fermer"]');
+        if (f) { e.preventDefault(); if (e.repeat !== true) f.click(); return; }
+      }
       if ((e.code === 'Tab' || e.code === 'Enter') && typeof page.querySelector === 'function' && page.querySelector('.cartePleine:not([hidden])')) return;
       if (!ailleurs(e) && gestes.touche({ phase: 'bas', code: e.code, t: e.timeStamp, repete: e.repeat === true, ...(e.shiftKey === true ? { maj: true } : null) })) e.preventDefault();
     }],

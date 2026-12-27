@@ -120,7 +120,8 @@ test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le j
   assert.deepEqual([r.coupes, r.siennes], [0, 2], 'attendre3 ne coupe jamais ; Azur le coupe deux fois avant le tic 1 700');
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : les parties changent, celle de la graine 4 n'a plus de Lame avant le tic 2 300. Forme d'avant : graine 4, [1, 2])
   // (refondu, lot T2b-9, décision 215 d : une coupe d'Azur a une porteuse et se paie, la partie change. Forme d'avant : la même graine, [1, 3])
-  assert.deepEqual([q.coupes, q.siennes], [2, 1], 'trancher : deux Lames, et une coupe d\'Azur');
+  // (refondu, lot T2b-10, décision 224 a : la Lame s'arrête où s'arrête la portée, et l'automate s'approche, la partie change. Forme d'avant : [2, 1])
+  assert.deepEqual([q.coupes, q.siennes], [1, 1], 'trancher : une Lame, et une coupe d\'Azur');
 });
 
 // ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran

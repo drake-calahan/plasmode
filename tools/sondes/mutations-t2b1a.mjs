@@ -34,12 +34,13 @@ const MUTATIONS = [
   ['P13', 'elle paie après les naissances du tic', RG, 'avancerPoussees(monde); bourgeonner(monde);', 'bourgeonner(monde); avancerPoussees(monde);', chemin],
   ['P14', 'Azur annonce une Poussée qui n\'a pas de chemin', RV, 'if (pousseeUtile(monde, org, I[a])) ajouter', 'ajouter', ['tests/front-commun.test.mjs']],
   ['P15', 'la règle d\'un seul arc borne Azur à une cellule', CP, 'return k === 1 ? arcs === 1 && !touchePlusieursCorps(monde, id, j) : arcs === 0;', 'return arcs === 1 && !touchePlusieursCorps(monde, id, j);', chemin],
-  ['P16', 'le chemin zigzague', CP, 'if (v < 0 || d === dir || (v !== dir && d < 4 && v >= 4)) v = d;', 'if (v < 0) v = d;', chemin],
+  // (P16 et P20 refondues à la décision 211 (d) : `remonter` et `chercher` reçoivent leurs distances ; les mêmes fautes, forme d'avant sans `plus` ni `distances.de`)
+  ['P16', 'le chemin zigzague', CP, 'if (v < 0 || plus < 0 || (plus === 0 && (d === dir || (v !== dir && d < 4 && v >= 4)))) v = d;', 'if (v < 0) v = d;', chemin],
   // (197 b) elle se juge par le passage ouvert, avant d'être payée
   ['P17', 'elle part sans rien gagner par le passage ouvert', CP, 'if (n > 0 && n >= assez && (passage || avance(W, gain))) return n;', 'if (n > 0 && n >= assez) return n;', chemin],
   ['P18', 'un passage fermé part quand même', CP, 'return W.dOuvert < LOIN && W.dOuvert -', 'return W.dOuvert >= LOIN || W.dOuvert -', chemin],
   ['P19', 'le corps d\'une rivale ne ferme pas le passage', CP, 'F[i] = mur[i] !== 0 || (p !== 0 && p !== id) ? 1 : 0;', 'F[i] = mur[i] !== 0 ? 1 : 0;', chemin],
-  ['P20', 'la plaie se dit devant le flanc qui bouche', CP, 'chercher(monde, org, lab, max, gain, sans) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));', 'chercher(monde, org, lab, max, gain, sans) > 0);', chemin],
+  ['P20', 'la plaie se dit devant le flanc qui bouche', CP, 'chercher(monde, org, lab, max, gain, sans, monde.travail.distances.de) > 0 && ((sans & SANS_RIVALE) !== 0 || avance(W, gain)));', 'chercher(monde, org, lab, max, gain, sans, monde.travail.distances.de) > 0);', chemin],
   ['P21', 'elle gagne deux cellules par ce passage, et part', CP, 'W.ouvert[W.cellules[W.n - 1]] >= gain; }', 'W.ouvert[W.cellules[W.n - 1]] >= gain - PAS; }', chemin],
   ['P22', 'la rivale au-delà du bout du chemin n\'est pas nommée', CP, 'for (let i = W.cellules[W.n - 1]; de[i] > 0;) {', 'for (let i = W.cellules[W.n - 1]; de[i] < 0;) {', chemin],
   ['P23', 'un reste coupé du même côté de la rivale que le corps passe avant elle', CP, 'W.ouvert[i] < W.dOuvert) W.cause', 'monde.travail.distances.de[i] < W.dCorps) W.cause', chemin],

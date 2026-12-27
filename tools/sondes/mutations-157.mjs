@@ -24,7 +24,7 @@ const MUTATIONS = [
   ['V3', 'le cercle dessiné d\'un flocon n\'attire que par l\'aimant', SE, 'if (dessine !== null) return dessine;', '', viser],
   ['V4', 'le toucher simple ne passe pas le point affiché', CT, 'const w = pointVise(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', 'const w = versMonde(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());\n    // (153 e)', viser],
   ['T1', 'toucher un flocon déjà appelé pose un second Appel', CT, "if (!c || c.typeAppel !== 'gisement') return effet(() => appel(c), c);", 'return effet(() => appel(c), c);', viser],   // (motif refondu, décision 211 a : lireRien)
-  ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, "return effet(() => dire('dejaAppele'));", '{ }', viser],   // (motif refondu, décision 211 a : lireRien)
+  ['T2', 'un Appel qui part déjà est doublé sans un mot', CT, 'if (a !== null) return effet(() => ouvrirAttendue(a));', '{ }', viser],   // (motif refondu, décision 211 a : lireRien)
   ['T3', 'une Morsure plantée sur le flocon compte pour un Appel', CT, '!APPELS_FLOCON.includes(E[b + EP_TYPE]) || ', '', viser],
   ['T4', 'une feuille ouverte, toucher une autre épingle ne fait que fermer', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'return;', ordres],
   ['T5', 'toucher l\'épingle de la feuille ouverte la rouvre', CT, 'if (c.numero !== numero) ouvrirFeuille(c, [c]); return;', 'ouvrirFeuille(c, [c]); return;', ordres],
@@ -48,7 +48,7 @@ const MUTATIONS = [
   ['H1', 'la question propose l\'épingle déjà levée', HU, 'if (numero === VIDE || levee(attendus, E[b + EP_X], E[b + EP_Y])) continue;', 'if (numero === VIDE) continue;', noter],
   ['H2', 'toucher l\'épingle levée répond à la question et perd l\'Appel', CT, 'if (c && c.genre === \'epingle\' && enLevee(c.numero)) { question = q; return; }', '', noter],
   ['H3', 'l\'Appel noté ne part jamais', CT, 'if (libres() > 0) poster(c);\n      else if', 'if', noter],
-  ['H4', 'le même jeton est promis à deux Appels', CT, 'let n = rendus - appelsDus.length - (morsureDue !== null ? 1 : 0);', 'let n = rendus;', noter],
+  ['H4', 'le même jeton est promis à deux Appels', CT, 'let n = rendus + leveesDues.length - appelsDus.length - (morsureDue !== null ? 1 : 0);', 'let n = rendus + leveesDues.length;', noter],   // (motif refondu, T2b-11 : une épingle levée avant d'être posée rend aussi son jeton)
   ['H5', 'l\'épingle levée ne compte pas pour un jeton qui revient', CT, 'for (const a of attendus) if (a.genre === \'lever\') n++;', '', noter],
   ['H6', 'l\'Appel noté s\'abandonne sans un mot', CT, 'dire(\'appelAbandonne\');', ';', noter],
   ['H7', 'la feuille d\'une épingle levée ne se ferme plus (décision 160 c)', CT, 'pour se fermer\n        feuille = null;', 'pour se fermer', noter],

@@ -96,6 +96,11 @@ export const feuilleCouture = n => ({ vu: [I(`Relier : ${cellules(n)} à pousser
 /** (T2b-1b, 5) La feuille d'un bras qui ne mène à rien (branche.js), `n` cellules ; sa ligne vient aussi en tête de la feuille d'une forme qu'il porte. */
 export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
 export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps. Laissé, il s\'amincit seul, le plus souvent.')] });
+/** (T2b-11) La feuille d'une épingle en route, que la carte montre en pointillés : ce qu'elle attend ; `flocon` : elle va à un flocon ; `levee` : tu l'as levée, elle doit encore se poser. */
+export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
+  vu: [I(flocon ? 'Un Appel part déjà vers ce flocon.' : 'Cette épingle n\'est pas encore posée.')],
+  pourquoi: [I(levee ? 'Tu l\'as levée : elle s\'en va dès qu\'elle se pose.' : etat === 'part' ? 'Elle se pose dès que le temps avance.' : 'Elle attend qu\'un Appel se libère.')],
+});
 /** (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend. */
 export const effetRetracter = (n, s) => I(`${cellules(n)} rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s`);
 /** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */
@@ -125,6 +130,7 @@ export function tousLesTextesDOrdre() {
   t.push(bulleJalon(1, 1), bulleJalon(2, 31.4), etapeRoute(1, 2));
   for (const n of [1, 5]) { const f = feuilleCouture(n); t.push(...f.vu, ...f.pourquoi); }
   for (const n of [5, 29]) { const f = feuilleBranche(n); t.push(...f.vu, ...f.pourquoi, effetRetracter(n, n / 2)); }
+  for (const etat of ['part', 'attend']) for (const levee of [true, false]) { const f = feuilleAttendue({ etat, levee, flocon: levee }); t.push(...f.vu, ...f.pourquoi); }
   for (const c of [null, ...Object.values(CAUSES)]) for (const part of [true, false]) t.push(texteCoutureRefusee(c, 27, part));
   return t;
 }

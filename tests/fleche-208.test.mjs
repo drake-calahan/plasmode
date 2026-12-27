@@ -14,7 +14,7 @@ import { CORPS, AZUR, lire, pageDe as pageAlors } from './aides/signes-206.mjs';
 import { duCote, montree, sousElle } from './aides/fleche-208.mjs';
 
 // (retouches du 26/12, tests/fleche-cote-208.test.mjs) une flèche paraît après une seconde de cause : les essais d'une seule image jouent la seconde d'avant ; forme d'avant : à la
-// première image. Elle naît d'une cellule à deux pouls ou moins (forme d'avant : un pouls) ; et elle n'est plus jamais devant celui qui avance : elle se tait plutôt.
+// première image. (Décision 225 b) Elle naît maintenant avec l'annonce, à la première image, d'une cellule à trois pouls ou moins (formes d'avant : une seconde de cause, deux pouls) ; et elle n'est plus jamais devant celui qui avance : elle se tait plutôt.
 const pageDe = (v, o = {}) => pageAlors(v, { tenu: o.signes ? 0 : 10, ...o });
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), { or: OR, bleu: BLEU } = COULEURS_SIGNES, TAILLES = [[1400, 966], [823, 707], [390, 844]];
@@ -28,8 +28,9 @@ test('208 b, 2 : une flèche par combat, de la couleur de celui qui avance, tour
   q = pageDe(lire([[67, 52, 1], [67, 53, 1], [67, 54, 1], [66, 54, 2]], NU)); [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens[0], plus.length], [OR, 1, 0], 'des deux camps, la sienne tombe la première : une seule flèche, dorée, vers elle');
 });
 test('208 b, 2 : personne ne perd de cellule bientôt : rien, ni flèche, ni ligne, ni dent ; le combat se dit à la souris', () => {
-  for (const contacts of [[], [[66, 50, 255], [67, 50, 255]], [[66, 52, 3], [67, 52, 3]], [[67, 50, 9]]]) { const q = pageDe(lire(contacts)); assert.deepEqual(fleches(q), [], JSON.stringify(contacts)); assert.deepEqual(q.N, { triangles: [], traits: [], mots: [], formes: [], poses: [] }, JSON.stringify(contacts)); }
-  assert.equal(fleches(pageDe(lire([[66, 52, 2]]))).length, 1, 'en douze secondes au plus : elle est là'); assert.equal(net(pageDe(lire([[66, 52, 3]])).au(66, 52)), 'Ta cellule tombe en moins de 18 s contre Azur.');
+  for (const contacts of [[], [[66, 50, 255], [67, 50, 255]], [[66, 52, 4], [67, 52, 4]], [[67, 50, 9]]]) { const q = pageDe(lire(contacts)); assert.deepEqual(fleches(q), [], JSON.stringify(contacts)); assert.deepEqual(q.N, { triangles: [], traits: [], mots: [], formes: [], poses: [] }, JSON.stringify(contacts)); }
+  // (225 b ; forme d'avant : en douze secondes au plus)
+  assert.equal(fleches(pageDe(lire([[66, 52, 3]]))).length, 1, 'en dix-huit secondes au plus : elle est là'); assert.equal(net(pageDe(lire([[66, 52, 4]])).au(66, 52)), 'Ta cellule tombe en moins de 24 s contre Azur.');
 });
 test('208 b, 2 : deux combats loin l\'un de l\'autre ont chacun la leur ; un combat de dix cellules n\'en a qu\'une', () => {
   assert.equal(fleches(pageDe(lire([...segment(67, 48, 67, 57).map(([x, y]) => [x, y, 1])]))).length, 1);
@@ -102,7 +103,7 @@ test('206 f et 208 : une flèche ne suit pas la première cellule de case en cas
   const signes = creerSignes(), image = (t, contacts) => { const q = pageDe(lire(contacts, { tic: t }), { signes }); return fleches(q).map(o => [o.couleur, Math.round(o.x), Math.round(o.y)]); };
   for (let t = 300; t < 310; t++) image(t, [[66, 50, 1], [66, 53, 2]]); const [P] = image(310, [[66, 50, 1], [66, 53, 2]]); assert.equal(P[0], BLEU);
   for (let t = 311; t < 330; t++) assert.deepEqual(image(t, t % 2 ? [[66, 50, 2], [66, 53, 1]] : [[66, 50, 1], [66, 53, 2]]), [P], `tic ${t}`);
-  for (const t of [341, 360, 380]) assert.deepEqual(image(t, [[66, 50, 2]]), [P], 'la cellule suivante du même camp tombe presque aussi tôt : elle reste'); assert.deepEqual(image(401, [[66, 50, 3]]), [], 'plus rien ne tombe bientôt : elle s\'en va');
+  for (const t of [341, 360, 380]) assert.deepEqual(image(t, [[66, 50, 2]]), [P], 'la cellule suivante du même camp tombe presque aussi tôt : elle reste'); assert.deepEqual(image(381, [[66, 50, 4]]), [], 'plus rien ne tombe bientôt : elle s\'en va (225 b : à la même image ; forme d\'avant : deux secondes après)');
   const grande = creerSignes(), taille = (t, contacts) => Math.round(2 * fleches(pageDe(lire(contacts, { tic: t, gisements: [], taches: [] }), { signes: grande })).map(o => o.r)[0]); for (let t = 300; t < 310; t++) taille(t, [[66, 50, 1]]); const petit = taille(310, [[66, 50, 1]]);
   for (let t = 311; t < 330; t++) assert.equal(taille(t, t % 4 ? [[66, 50, 1], [66, 51, 1]] : [[66, 50, 1]]), petit, `tic ${t}`); for (let t = 330; t < 341; t++) taille(t, [[66, 50, 1], [66, 51, 1]]); assert.ok(taille(341, [[66, 50, 1], [66, 51, 1]]) > petit);
 });
@@ -111,9 +112,9 @@ test('204 c et 163 c : la flèche dit le combat à la souris et au doigt, en sec
   assert.equal(SUJETS.combat, 'rivale'); const signes = creerSignes(); pageDe(lire([[66, 52, 1]], { tic: 295 }), { signes, tenu: 5 }); const b = doigt(lire([[66, 52, 1]]), { genre: 'doigt', page: { signes } }), [f] = signes.pose.filter(m => m.genre === 'combat'), r = b.toucher([f.x, f.y]); assert.equal(r.etat.feuille?.genre, 'rivale'); assert.deepEqual(r.soumis, []);
 });
 test('206 b, 3 : la flèche ne compte pas parmi les trois signes, et la coupe garde sa phrase à côté d\'elle', () => {
-  const v = lire([[66, 52, 1]], { gisements: [], taches: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } }), q = pageDe(v); assert.equal(fleches(q).length, 1); assert.deepEqual(q.N.mots.map(net), ['Coupe d\'Azur dans 6 s']);
+  const v = lire([[66, 52, 1]], { gisements: [], taches: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } }), q = pageDe(v); assert.equal(fleches(q).length, 1); assert.deepEqual(q.N.mots.map(net).filter(t => !/ici : /.test(t)), ['Coupe d\'Azur dans 6 s'], 'son mot à elle est au bout de la flèche (225)');
   // deux bras arrêtés près du contact, une coupe et une flèche : les quatre sont là
   const L = [[1, 63, 47], [2, 63, 58]], w = lire([[66, 52, 1]], { gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })), j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } });
   const modele = m => { for (const [numero, x, y] of L) { m.services.push({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: 0, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.arrets.push({ numero, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); } };
-  const p = pageDe(w, { modele }).signes.pose; assert.deepEqual(p.map(o => o.genre).sort(), ['bras', 'bras', 'combat', 'coupeAzur']); assert.equal(p.filter(o => o.proche).length, 4, 'tous près du contact');
+  const p = pageDe(w, { modele }).signes.pose; const signes = p.filter(o => o.genre !== 'perte'); assert.deepEqual(signes.map(o => o.genre).sort(), ['bras', 'bras', 'combat', 'coupeAzur'], '(225 : le mot de la flèche ne compte pas non plus)'); assert.equal(signes.filter(o => o.proche).length, 4, 'tous près du contact');
 });

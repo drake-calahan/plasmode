@@ -3,7 +3,7 @@
 // tracé, sur la toile de l'écran du J2, après tout le reste ; le front et la flèche de chaque combat sont lus dans front.js, les phrases dans textes/signes.js.
 //   Un signe tient en place (206 f) : il garde son écart à ce qu'il nomme, et n'en change qu'après une seconde entière de meilleure place.
 //   Trois signes au plus à moins de six cases d'un contact (206 b), dans l'ordre de leur force : celui qui n'a pas de place attend, et son mot reste sous la souris.
-//   Un nombre porte son mot (208 b, 1), et ne s'écrit que dans les dix dernières secondes : « s'éteint : 8 s ». Trois textes au plus, un seul près d'un contact (204-1).
+//   Un nombre porte son mot (208 b, 1), et ne s'écrit que dans les dix dernières secondes : « s'éteint : 8 s » ; celui d'un combat dès son annonce : « Tu perds ici : 5 s » (225). Trois textes au plus, un seul près d'un contact (204-1).
 //   Rien ne couvre le contact, ni la tête d'une épingle, ni un flocon, ni un cœur (204 c).
 // Une marque ronde parle de toi, une marque en losange parle d'Azur. Rien n'est lu que la trame, la scène et le ressenti ; un redessin n'alloue rien.
 import { versEcranDans, versMonde } from './camera.js';
@@ -17,7 +17,7 @@ import { vientMangerLa } from './annonces.js';
 import { parade, seTranche } from './parer.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
-import { phraseCombat, frontCalme, COMBAT_FINI, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, motNait, phraseEpingle, phraseAzur, phraseBras, phrasePart, phraseOdeur, secondesDe, phraseCoeur, PHRASE_SECOND, PHRASE_REPAS } from './textes/signes.js';
+import { phraseCombat, frontCalme, motCombat, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, motNait, phraseEpingle, phraseAzur, phraseBras, phrasePart, phraseOdeur, secondesDe, phraseCoeur, PHRASE_SECOND, PHRASE_REPAS } from './textes/signes.js';
 import { phraseReste, phrasePression, suitSonCoeur, texteRefus, SECOND_FEUILLE } from './textes/ressenti.js';
 import { DERNIERES } from './ressenti.js';
 import { conseilDe } from './conseil.js';
@@ -52,8 +52,8 @@ const NAIT = rangDe('nait'), SECOND = rangDe('second'), SECOND_AZUR = rangDe('se
 const RANGS = Object.freeze({ goutte: rangDe('attend'), pause: rangDe('passe'), barre: rangDe('bloque'), ciseaux: rangDe('ciseaux'), coeur: rangDe('coeurAzur'), mange: rangDe('mange') });
 /** (219 d) L'épingle d'une rivale : sa hauteur, et la largeur de sa tête, en px à l'échelle 1. */
 const HAUT_ORDRE = 22, LARGE_ORDRE = 13;
-/** Un second cœur, en clé : une part porte 2000 et son numéro, le tien 2900 et son rang, le sien cette clé et sa cellule ; ses ordres, une autre. */
-const CLE_SECOND = 5e7, CLE_ORDRE = 2e7;
+/** Un second cœur, en clé : une part porte 2000 et son numéro, le tien 2900 et son rang, le sien cette clé et sa cellule ; ses ordres, une autre ; le mot d'un combat, une autre encore. */
+const CLE_SECOND = 5e7, CLE_ORDRE = 2e7, CLE_MOT = 3e7;
 
 // des classes, et non des objets écrits : leurs nombres restent des nombres (ressenti.js, 184 g)
 class Rectangles {
@@ -298,16 +298,35 @@ export function creerSignes() {
     o.echelle = camera.echelle; o.x = X - pointe(o, o.vise, o.l, 0); o.y = Y - pointe(o, o.vise, o.l, 1); o.dx = o.x - o.ax; o.dy = o.y - o.ay; o.montree = o.posee; o.r = o.l / 2; if (o.montree) o.proche = proche(o.x, o.y, o.l, o.h);
     return bouge;
   }
+  let fleche = null;     // celle qui a le mot (225 c)
   function combats() {
-    const F = front.modele.fleches;
+    const F = front.modele.fleches; let f = null; fleche = null;
     for (let k = 0; k < F.length; k++) {
-      const f = F[k]; if (!f.vive) continue;
-      const o = demander('combat', 5000 + f.cle, 'fleche', f.x, f.y); if (o === null) return;
-      o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu;
-      const bouge = placerFleche(o, f, o.posee && o.chez !== f.toi); if (!o.posee) continue;
+      const q = F[k]; if (!q.vive) continue;
+      const o = demander('combat', 5000 + q.cle, 'fleche', q.x, q.y); if (o === null) return;
+      o.azur = !q.toi; o.couleur = q.toi ? C.or : C.bleu;
+      const bouge = placerFleche(o, q, o.posee && o.chez !== q.toi); if (!o.posee) continue;
       if (bouge) partir(o);
-      cheminer(o);
+      cheminer(o); if (q.mot) { f = q; fleche = o; }
     }
+    if (f !== null) motDe(f, fleche);   // après toutes les flèches : il leur laisse la place
+  }
+  // (225 a) le mot du combat : à la queue de sa flèche, du côté où elle vient, puis au-dessus ou au-dessous d'elle, puis de l'autre côté ; pas devant sa pointe
+  function auBout(o) {
+    const u = -SENS_X[fleche.vise], w = -SENS_Y[fleche.vise], r = fleche.l / 2, g = r + 3 * e, a = o.l / 2, b = o.h / 2, plat = Math.abs(u) >= Math.abs(w), h = u < 0 ? -1 : 1, v = w < 0 ? -1 : 1;
+    for (let k = 0; k < 3; k++) if (plat === (k === 0)) souhaiter((k === 2 ? -h : h) * (g + a) - u * r, 0); else for (let c = 0; c < 3; c++) souhaiter((c === 0 ? 0 : c === 1 ? h : -h) * 0.8 * a, (k === 2 ? -v : v) * (g + b) - w * r);
+  }
+  // il attend sa seconde comme un autre signe, mais laisse aussitôt sa place à une flèche. Un seul texte près d'un contact, trois en tout (204-1) : sinon il va plus loin, et un trait l'y tient ; sans place, la flèche reste seule
+  function motDe(f, o) {
+    const souche = f.toi ? soucheDe(vue, vue.proprio[f.y * vue.W + f.x]) : 0, m = demander('perte', CLE_MOT + f.cle, 'mot', f.x, f.y); if (m === null) return;
+    m.azur = f.toi; m.cede = false; m.fidele = true; m.couleur = C.orange; m.h = 18 * e; m.ax = o.x - pointe(o, o.vise, o.l, 0); m.ay = o.y - pointe(o, o.vise, o.l, 1);
+    const texte = motCombat(!f.toi, souche, f.secondes), long = largeur(motCombat(!f.toi, souche, 10), 15) + 8 * e; let la = false;
+    for (let k = 0; k < marques.length; k++) { const q = marques[k]; if (q.genre === 'combat' && q.demandee && q.montree && Math.abs(q.x - m.ax - m.dx) < (q.l + m.avant) / 2 && Math.abs(q.y - m.ay - m.dy) < (q.h + m.h) / 2) m.posee = false; }
+    if (textes < TEXTES_MAX) {
+      if (m.recule < 1) la = poserCompte(m, texte, long, auBout, ECART_CONTACT);
+      if (!la) la = m.recule === 1 ? poserCompte(m, texte, long, auBout, PRES_SIGNE) : m.recule === 0 && reculer(m, texte, long, auBout);
+    }
+    m.montree = la; if (la) { textes++; if (m.proche) textesPres++; } else m.posee = false; m.cede = true;
   }
   // ce qui est fait, de 0 à 1, d'un tour commencé à l'heure `t` : il dure PIVOT secondes de l'écran
   const fait = t => { const u = (heure - t) / PIVOT; return u >= 0 && u < 1 ? u * u * (3 - 2 * u) : 1; };
@@ -466,7 +485,7 @@ export function creerSignes() {
   // (206 b, 5) le signe de chaque sorte que cette image montre, le même tant qu'il est là : premieres.js en dit la phrase, la première fois. Un bras coupé n'a pas de marque, son
   // trait est tracé avec le ressenti : `coupee` en tient lieu, à sa croix. De même l'anneau d'un cœur que tu presses, et une odeur : la tache la plus proche de ton cœur. (218 b) Et le
   // filet de ce qui nourrit son cœur : `repasVu`, à son cœur, tant qu'on le voit manger.
-  const rangSigne = o => (o.genre === 'combat' ? (o.azur ? RECULE : AVANCE) : o.genre === 'part' ? (partDe(o)?.fin === '' ? NAIT : -1) : o.genre === 'secondCoeur' ? SECOND : o.genre === 'ordreAzur' ? ORDRE : o.nom === 'creux' ? SECOND_AZUR : o.nom === 'machoires' ? (o.azur ? MORD : FINIT) : RANGS[o.nom]);
+  const rangSigne = o => (o.genre === 'perte' ? -1 : o.genre === 'combat' ? (o.azur ? RECULE : AVANCE) : o.genre === 'part' ? (partDe(o)?.fin === '' ? NAIT : -1) : o.genre === 'secondCoeur' ? SECOND : o.genre === 'ordreAzur' ? ORDRE : o.nom === 'creux' ? SECOND_AZUR : o.nom === 'machoires' ? (o.azur ? MORD : FINIT) : RANGS[o.nom]);
   function laTache() {
     const T = vue.taches, x = vue.coeurs[CO_X], y = vue.coeurs[CO_Y]; let mieux = Infinity, la = -1; odeur.l = odeur.h = 0;
     for (let b = 0; b < TA_LIGNES * TA_LARGEUR; b += TA_LARGEUR) {
@@ -513,6 +532,8 @@ export function creerSignes() {
     const x0 = o.ax + (x1 - o.ax) * o.vide / d, y0 = o.ay + (o.y - o.ay) * o.vide / d, x = x1 + (x0 - x1) * o.r / d, y = o.y + (y0 - o.y) * o.r / d, epais = o.ecrite ? 2.5 : 1.5;
     relierA(ctx, x0, y0, x, y, epais, o.couleur, o.vide === 0);
   }
+  // celui du mot d'un combat, de la queue de sa flèche au bord du mot
+  function tenir(ctx, o) { const x = Math.max(o.x - o.l / 2, Math.min(o.x + o.l / 2, o.ax)), y = Math.max(o.y - o.h / 2, Math.min(o.y + o.h / 2, o.ay)); if (Math.hypot(x - o.ax, y - o.ay) > 14 * e) relierA(ctx, o.ax, o.ay, x, y, 1.5, o.couleur, false); }
   function relierA(ctx, x0, y0, x, y, epais, couleur, point) {
     for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? C.noir : couleur; ctx.lineWidth = (k === 0 ? epais + 2.5 : epais) * e; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke(); }
     if (point) for (let k = 0; k < 2; k++) { ctx.fillStyle = k === 0 ? C.noir : couleur; ctx.beginPath(); ctx.arc(x0, y0, (k === 0 ? 3.7 : 2.2) * e, 0, TAU); ctx.fill(); }
@@ -537,8 +558,8 @@ export function creerSignes() {
     if (vue === null) return;
     if (bulle && !bulle.partante) { if (bulle.signe >= 0) coinsDuSigne(ctx, premiers[bulle.signe]); else if (bulle.vise !== null) coins(ctx, bulle.vise); }
     ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'ordreAzur') continue; if (o.genre !== 'combat') fil(ctx, o); else if (o.relie && !o.va) relierA(ctx, o.ax, o.ay, o.tx + o.r * Math.cos(o.angle), o.ty + o.r * Math.sin(o.angle), 2.5, o.couleur, true); }
-    for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'combat') tracerFleche(ctx, o.tx, o.ty, Math.cos(o.angle), Math.sin(o.angle), 2 * o.r, o.couleur, o.azur, e); else if (o.genre === 'ordreAzur') tracerEpingle(ctx, o.ax, o.ay, o.h, o.dy < 0 ? 1 : -1, o.couleur, e); else pastille(ctx, o); }
+    for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'ordreAzur') continue; if (o.genre === 'perte') tenir(ctx, o); else if (o.genre !== 'combat') fil(ctx, o); else if (o.relie && !o.va) relierA(ctx, o.ax, o.ay, o.tx + o.r * Math.cos(o.angle), o.ty + o.r * Math.sin(o.angle), 2.5, o.couleur, true); }
+    for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'combat') tracerFleche(ctx, o.tx, o.ty, Math.cos(o.angle), Math.sin(o.angle), 2 * o.r, o.couleur, o.azur, e); else if (o.genre === 'perte') ecrire(ctx, o.texte, o.x, o.y + 0.5 * e, o.couleur, 15, true); else if (o.genre === 'ordreAzur') tracerEpingle(ctx, o.ax, o.ay, o.h, o.dy < 0 ? 1 : -1, o.couleur, e); else pastille(ctx, o); }
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   }
 
@@ -566,7 +587,8 @@ export function creerSignes() {
     if (i < 0) return null;
     const u = i % vue.W, w = (i - u) / vue.W; let q = null, loin = Infinity;
     for (const o of modele.combats) { const d = Math.max(0, o.x0 - u, u - o.x1, o.y0 - w, w - o.y1); if (d < loin) { loin = d; q = o; } }
-    if (q !== null && loin <= 2) return phraseCombat(q);
+    // la flèche départage deux cellules du même pouls (225) : la souris dit le même camp qu'elle
+    if (q !== null && loin <= 2) { const f = front.modele.fleches.find(o => o.vive && o.x >= q.x0 && o.x <= q.x1 && o.y >= q.y0 && o.y <= q.y1); return phraseCombat(f === undefined || f.toi !== q.soi ? q : { ...q, soi: !f.toi }); }
     let org = vue.proprio[i];
     for (let v = 0; org === JOUEUR && v < 9; v++) { const j = i + (Math.floor(v / 3) - 1) * vue.W + v % 3 - 1; if (vue.proprio[j] > JOUEUR && vue.proprio[j] <= SO_LIGNES) org = vue.proprio[j]; }
     return frontCalme(soucheDe(vue, org));
@@ -587,7 +609,7 @@ export function creerSignes() {
     return dit;
   }
   function phraseDe(o) {
-    if (o.genre === 'combat') return combatA(o.ax, o.ay, PRES_COMBAT) ?? COMBAT_FINI;
+    if (o.genre === 'combat' || o.genre === 'perte') { ecran(o.wx, o.wy, p); return combatA(p.x, p.y, PRES_COMBAT); }
     if (o.genre === 'coeur') return coeur(o.rang);
     if (o.genre === 'bras') { for (let k = 0; k < modele.services.length; k++) if (modele.services[k].numero === o.numero) return epingle(modele.services[k]); return null; }
     if (o.genre === 'coeurAzur') return azurIci();

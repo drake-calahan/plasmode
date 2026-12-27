@@ -187,7 +187,8 @@ test('161 (i) : la ligne du carnet et la bulle de première rencontre se taisent
   // (refondu, décisions 206 d et 208 b 4 : la ligne passe par ligneDuBas ; forme d'avant : « dite = vise ? null : carnet.ligne() »)
   assert.match(src, /vise = ordreEnCours\(etat\), bulleVue = rencontres && !vise \?/); assert.match(src, /ligne = vise \? null : dite/);
   // (refondu, S1-2c3, 161 h : le temps de la bulle attend aussi la fin d'une proposition. Forme d'avant : rencontres.avancer(temps, e.pause || ordreEnCours(e)))
-  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null\)/);
+  // (215 d, T2b-9) elle attend aussi sous la ligne d'une coupe annoncée ; forme d'avant : « … || propositions.proposition() !== null) »
+  assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null \|\| cede\(rencontres\.bulle\(\)\)\)/);
 });
 
 // ---------------------------------------------------------------- l'accessibilité (WCAG 1.4.1, 1.4.3, 1.4.11)

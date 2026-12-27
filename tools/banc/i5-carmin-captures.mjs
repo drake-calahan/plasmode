@@ -94,7 +94,7 @@ export default async (a) => {
     while (ARRETS.length && e.tic >= ARRETS[0]) { const t = ARRETS.shift(); await prendre(`arrêt au tic ${e.tic} (ARRETS ${t})`, `tic-${t}`); }
     if (BESOINS >= 0 && e.tic >= BESOINS) {
       BESOINS = -1;
-      for (let k = 0; k < 4 && (await etat()).lentille !== 3; k++) { if (!(await cliquer('[data-role=lentille]'))) break; await attendre(300); }
+      for (let k = 0; k < 8 && (await etat()).lentille !== 3; k++) { if (!(await cliquer('[data-role=lentille]'))) break; await attendre(300); }
       if ((await etat()).lentille === 3) await prendre(`lentille Besoins au tic ${e.tic} (bouton Lentille)`, 'lentille-besoins');
       for (let k = 0; k < 4 && (await etat()).lentille; k++) { if (!(await cliquer('[data-role=lentille]'))) break; await attendre(300); }
     }

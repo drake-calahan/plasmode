@@ -38,7 +38,7 @@ const MUTATIONS = [
   ['D4d', 'le bandeau d\'Azur sur le combat', LE, 'if (azurCoupe(E, x0, y0, p.x + d, p.y + d)) return true;', '', etiquettes],
   ['D4e', 'les mots du ressenti sur un flocon', RE, 'for (let k = 0; k < EVITES.n; k++) if (coupe(o, t, k) && !(propre', 'for (let k = 0; k < 0; k++) if (coupe(o, t, k) && !(propre', etiquettes],
   ['D5a', 'une part déliée vaut le corps du joueur', IN, 'return org.id === 1 && monde.etatJ2.lieu.pousseChoisie === 1 ? 0 : 1;', 'return 1;', arrivee],
-  ['D5b', 'une épingle atteinte ne dit pas le trou qui reste', RE, 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) trou(vue, a3);', 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) ;', arrivee],
+  ['D5b', 'une épingle atteinte ne dit pas le trou qui reste', RE, 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) { if (!routeFinie(vue, a1)) trou(vue, a3); }', 'type === EVENEMENTS.intentionAtteinte && a2 === JOUEUR) routeFinie(vue, a1);', arrivee],   // (motif refondu, T2b-11 : une Route finie par un autre bras se dit ici, et n'a pas de trou à dire)
   ['D5c', 'un trou comblé reste dit', RE, 'if (o === null) L.splice(k, 1); else', 'if (o !== null)', arrivee],
   ['D6a', 'la coupe hors du territoire n\'est pas refusée au tracé', OF, 'return pasEncorePrise(vue, c) || RAISONS.horsTerritoire;', 'return 0;', lame],   // (motif revu, S1-2e : la portée de la Lame se lit au champ 53)
   ['D6b', 'le trait refusé reste plein', CT, 'valide: c === null || auCompte(refusCoupe(vue, c), c) === 0,', 'valide: true,', lame],
