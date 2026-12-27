@@ -54,7 +54,8 @@ test('215 (d), 219 (c) : ce refus ne reste que tant qu\'il est vrai : la coupe t
   const V = { libres: 0 }, a = tic => ({ ...V, tic });
   assert.deepEqual(suite(lire(V), [lire(a(301)), lire(a(340)), lire({ ...a(341), annonce: false })]), [SANS_APPEL, SANS_APPEL, SANS_APPEL, ''], 'la coupe est tombée');
   assert.deepEqual(suite(lire(V), [lire({ tic: 310, libres: 1 })]), [SANS_APPEL, ''], 'un Appel est revenu : la ligne du bas dit le geste');
-  assert.deepEqual(suite(lire({ en: [76, 52] }), [lire({ en: [76, 52], tic: 310 }), lire({ en: [76, 52], tic: 311, libres: 0 }), lire({ tic: 320 })], [76, 52]), [TROP_LOIN, TROP_LOIN, '', ''], 'l\'empêchement change : la ligne du bas dit le neuf');
+  assert.deepEqual(suite(lire({ en: [76, 52] }), [lire({ en: [76, 52], tic: 310 }), lire({ tic: 320 })], [76, 52]), [TROP_LOIN, TROP_LOIN, ''], 'à portée maintenant');
+  assert.deepEqual(suite(lire(V), [lire({ ...a(310), en: [76, 52] })]), [SANS_APPEL, ''], 'l\'empêchement change : la ligne du bas dit le neuf');
   // la Lame partie, la règle la refuse : cette ligne répond à un ordre donné, elle reste
   const d = doigt(lire(), VUE), r = d.toucher(d.ecran(...P)); assert.equal(r.soumis.length, 1); r.ctl.trame(lire({ tic: 301, evenements: [{ type: 'refus', a1: F.COMMANDES.couper, a2: F.RAISONS.aucunJeton, a3: 0 }] })); const dite = refus(r); assert.notEqual(dite, '');
   r.ctl.trame(lire({ tic: 345, annonce: false })); assert.equal(refus(r), dite); r.ctl.trame(lire({ tic: 391, annonce: false })); assert.equal(refus(r), '');

@@ -1417,10 +1417,11 @@ export function creerControle({
   }
   // La Lame sur la cellule qui porte la coupe : l'ordre part tout de suite, ou la ligne dit pourquoi il ne part pas. En pause, le second toucher du même instant n'en prend pas un second.
   let pareeAu = null;
+  const empeche = p => (p.raison !== 0 ? p.raison : libres() <= 0 ? RAISONS.aucunJeton : 0);
   function parer(c) {
-    const p = parade(vue, c.org, c.x, c.y), raison = p.raison !== 0 ? p.raison : libres() <= 0 ? RAISONS.aucunJeton : 0;
+    const p = parade(vue, c.org, c.x, c.y), raison = empeche(p);
     if (pareeAu !== null && pareeAu.tic === vue.tic && pareeAu.x === c.x && pareeAu.y === c.y) return true;
-    if (raison !== 0) return refuserIci(COMMANDES.couper, refusParade(raison));
+    if (raison !== 0) { refuserIci(COMMANDES.couper, refusParade(raison)); refus.paree = true; return false; }
     pareeAu = { tic: vue.tic, x: c.x, y: c.y }; feuille = null; tracee = false; soumettre(p.commande); return true;
   }
   function parerSous(sx, sy) { const c = ciseauxSous(sx, sy); if (c === null) return false; feuille = null; lame = false; boutTrait = null; dernierToucher = null; parer(c); return true; }
@@ -1871,6 +1872,8 @@ export function creerControle({
       }
     }
     if (refus && (v.tic - refus.tic >= DUREE_REFUS || v.tic < refus.tic)) refus = null;
+    // (215 d, 219 c) ce qui empêche ta Lame de parer ne se dit que tant que c'est vrai : ni après la coupe, ni quand un Appel est revenu. Forme d'avant : neuf secondes, comme tout refus
+    if (refus?.paree === true) { const c = coupeAnnoncee(v); if (c === null || refusParade(empeche(parade(v, c.org, c.x, c.y))) !== refus.raison) refus = null; }
   }
   // (décision 155 d, D3 et D6) l'aperçu dont la commande serait refusée (champ 45 : son code et sa raison, fantome.js) se ferme à la
   // trame qui le dit, et la ligne donne la cause : ni chiffre, ni [Confirmer]. Sa feuille reste. Les actes de l'acte II, dont la

@@ -51,7 +51,7 @@ const MUTATIONS = [
   ['B10', 'l\'aperçu reste ouvert', CT, '{ if (fantome) annuler(); parerSous(', '{ parerSous(', ecran],
   ['B11', 'une épingle à toi plus près ne passe plus avant', CT, 'return C.some(q => q.genre === \'epingle\' && q.bord < Math.max(0, c.distance - RAYON_EPINGLE)) ? null : c;', 'return c;', ecran],
   ['B12', 'deux touchers du même instant, deux Lames', CT, '    if (pareeAu !== null && pareeAu.tic === vue.tic && pareeAu.x === c.x && pareeAu.y === c.y) return true;\n', '', ecran],
-  ['B13', 'le refus ne dit pas pourquoi', CT, 'return refuserIci(COMMANDES.couper, refusParade(raison));', 'return true;', ecran],
+  ['B13', 'le refus ne dit pas pourquoi', CT, 'refuserIci(COMMANDES.couper, refusParade(raison)); refus.paree = true; return false;', 'return true;', ecran],
   ['B14', '[Trancher] ne fait rien', CT, 'return tranchable(feuille) ? parer(feuille) : false;', 'return false;', ecran],
   ['B15', '[Trancher] offert quand la Lame ne peut pas', HU, 'COMMANDES.couper, refusParade(coupe));', 'COMMANDES.couper, 0);', ecran],
   ['B16', '[Trancher] sur une coupe que rien ne porte', HU, 'ouverte(\'coupe\') && seTranche(l.genre, l.cible) ?', 'ouverte(\'coupe\') ?', ecran],
@@ -114,6 +114,11 @@ const MUTATIONS = [
   ['W9', 'elle ne t\'a rien pris, et se tait', RE, 'if (coupeur > 0 && finDite(t)) {', 'if (pris > 0 && finDite(t)) {', fin],
   ['W10', 'refusée par la règle, elle se dit deux fois', RE, ' if (a3 === GENRES_INTENTION.coupeEtrangere) finCoupe = t; }', ' }', fin],
   ['W11', 'une partie recommencée tait sa première fin', RE, 'ticRupture = ticSecond = finCoupe = -Infinity;', 'ticRupture = ticSecond = -Infinity;', fin],
+  // le refus au toucher des ciseaux ne se dit que tant qu'il est vrai
+  ['E1', 'la coupe tombée, le refus reste', CT, 'if (c === null || refusParade(', 'if (c !== null && refusParade(', ecran],
+  ['E2', 'un Appel revenu, le refus reste', CT, 'if (c === null || refusParade(empeche(parade(v, c.org, c.x, c.y))) !== refus.raison) refus = null;', 'if (c === null) refus = null;', ecran],
+  ['E3', 'tout refus s\'en va avec la coupe', CT, 'if (refus?.paree === true) {', 'if (refus !== null) {', ecran],
+  ['E4', 'rien ne dit que ce refus est celui de la parade', CT, ' refus.paree = true;', '', ecran],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
