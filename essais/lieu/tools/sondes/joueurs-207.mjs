@@ -330,6 +330,8 @@ export const PLANS = Object.freeze({
   complet5: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: true }, complet5SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'garde+coeur', true), trait: true, pare: true }, complet5SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'garde+prise', true), trait: true, pare: true },
   // (le tri sur v2 = 343e8efc) prendreUn : complet5 sans la Lame ni le cœur, le centre puis un flocon à la fois : le plan à un geste du joueur ; completLame0 : ni trait ni ciseaux, c'est complet4SansLame
   prendreUn: { ouverture: [RICHE], suite: t => complet2(t, 'lame+coeur', true) },
+  // (le même tri) les plans à un geste qui lisent la coupe : le trait proposé et les ciseaux annoncés, en plus
+  assautLit: { ouverture: [RICHE, PROCHE], suite: assaut, trait: true, pare: true }, vivresLit: { ouverture: [RICHE, 5, 4], suite: vivres, trait: true, pare: true }, trancherLit: { ouverture: [RICHE, PROCHE], suite: trancher, trait: true, pare: true },
   ordres4: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true }, ordres4Pare: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true, pare: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
