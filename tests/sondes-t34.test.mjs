@@ -150,3 +150,21 @@ test('fumée : `juste`, avec les paiements : il reste à [Récolter] tant que la
 test('fumée : les trois paiements se datent sur l\'examen du lieu : à 9:00, 4:30, 6:45 et 9:00', () => {
   assert.deepEqual(T34.jouer('attend', 'course', 3832, { jeu: 'paie-q0.0.500', duree: 4100 }).paies.map(q => q[0]), [2700, 4050]);
 });
+const releve = n => readFileSync(new URL(`../docs/v2/s1/releves/${n}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+test('le tableau du haut de docs/v2/s1/lot-t3-4.md se relit dans les relevés : A et B, leurs retraits, et attendre, sur les graines 3801 à 3840', () => {
+  const P = new Map(releve('t34-places').map(l => [`${l.place} ${l.joueur}`, l])), L = new Map(releve('t34-livrer').map(l => [`${l.place} ${l.joueur}`, l]));
+  const a = (p, j = 'ecran') => { const l = P.get(`${p} ${j}`); assert.equal(l.graines, '3801-3840'); return l.gagnees[90]; }, b = (p, j = 'ecran') => { const l = L.get(`${p} ${j}`); assert.equal(l.graines, '3801-3840'); return l.etat.filter(e => e.startsWith('gagne')).length; };
+  const plein = P.get('g-plein ecran'), A = [a('g-plein'), plein.etat.filter(e => e.startsWith('gagne')).length, a('c-attend', 'attend'), a('c-deuxAppels'), a('c-sansCourse'), a('c-sansTenir'), a('c-sansPiller'), a('c-sansParade'), a('c-sansRecoudre')];
+  const B = [b('j-plein'), b('j-attend', 'attend'), b('j-deuxAppels'), b('j-sansCourse'), b('j-sansTenir'), b('j-sansPiller'), b('j-sansParade'), b('j-sansRecoudre')];
+  assert.deepEqual([A, B], [[31, 30, 0, 0, 16, 15, 0, 29, 26], [33, 0, 0, 16, 18, 0, 28, 33]]);
+  const T = readFileSync(new URL('../docs/v2/s1/lot-t3-4.md', import.meta.url), 'utf8'), ligne = d => T.split('\n').find(l => l.startsWith(`| ${d}`)).split('|').slice(2, 4).map(c => (c.match(/\d+(?!:|\d)/g) ?? []).map(Number));
+  assert.deepEqual(ligne('qui fait tout'), [[A[0], A[1]], [B[0]]]); assert.deepEqual(ligne('sans le sud'), [A.slice(4, 7), B.slice(3, 6)]); assert.deepEqual(ligne('sans la Lame'), [A.slice(7), B.slice(6)]);
+  // (la barre du directeur : 14 parties sur 20, et attendre aucune)
+  assert.ok(A[1] >= 28 && B[0] >= 28);
+});
+test('fumée : tools/sondes/mutations-t34.mjs — la place (L), les gestes (G), le raid (R), les paiements (P) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
+  const noeud = a => spawnSync(process.execPath, a, { cwd: racine, encoding: 'utf8', timeout: 120000 }), r = noeud(['tools/sondes/mutations-t34.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (p, n) => Array.from({ length: n }, (_, k) => `${p}${k + 1}`);
+  assert.deepEqual(l.map(m => m.id), [...suite('L', 4), ...suite('G', 6), ...suite('R', 3), ...suite('P', 3)]); assert.equal(noeud(['tools/sondes/mutations-t34.mjs', racine]).status, 2);
+  const R = releve('t34-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
+});
