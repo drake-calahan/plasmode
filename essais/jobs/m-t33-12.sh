@@ -1,0 +1,1 @@
+cp -r . ../copie && rm -rf ../copie/essais && node tools/sondes/mutations-t33.mjs ../copie --json --seules=N10,N11,N12,N13,N14,N15,N16,N17,N18 > out/c-mu-t33-12.jsonl
