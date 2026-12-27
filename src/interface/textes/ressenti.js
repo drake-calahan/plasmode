@@ -101,7 +101,7 @@ const PASSAGE_PLEIN = I('Ce passage est déjà ouvert et plein, rien n\'y pousse
 /** (Décision 215 d) Le refus que l'écran donne pour la réponse `raison` de la parade (parer.js) ; celui d'une Morsure qui n'a pas encore pris reste le sien. */
 export const refusParade = raison => (raison === R.aucunJeton ? REFUS_ECRAN.pareeJeton : raison === R.coeur ? REFUS_ECRAN.pareeCoeur : raison === R.horsTerritoire ? REFUS_ECRAN.pareeLoin : raison);
 /** (Décisions 215 d et 219 f) La ligne du bas à l'annonce d'une coupe : le geste (`raison` 0), ou ce qui l'empêche. */
-export const ligneParade = (raison, souche) => { const t = motParade(raison).texte; return `Coupe ${deSouche(nomSouche(souche))}${raison === 0 ? `. ${t}` : ` : ${t[0].toLowerCase()}${t.slice(1)}`}.`; };
+export const ligneParade = (raison, souche) => { const t = motParade(raison).texte; return raison === 0 || raison === R.aucunJeton ? `${t}.` : `Coupe ${deSouche(nomSouche(souche))} : ${t[0].toLowerCase()}${t.slice(1)}.`; };
 // par commande, puis par raison ; `*` : la raison pour toute commande
 const REMEDES = {
   '*': {

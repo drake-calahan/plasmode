@@ -6,11 +6,13 @@
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b9.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
+import { avancer, instantane, restaurer, empreinteMonde } from '../src/logique/monde.js';
 import { naitre, mourir } from '../src/logique/corps.js';
 import { composerCorps } from '../src/logique/coeur.js';
 import { couperEtranger } from '../src/logique/coupe.js';
 import { candidatsRivale, listeCandidats } from '../src/logique/rivales/rivale.js';
+import { sceneLichen } from '../src/logique/scenes.js';
+import { seTranche } from '../src/logique/rivales/porteuse.js';
 import { scene, pas, jusque, lire, ix, T0 } from './aides/coupe-215.mjs';
 import * as F from '../src/logique/trame-format.js';
 
@@ -95,9 +97,12 @@ test('215 (d) : dans un lieu sans `conduite`, rien ne change : aucune cellule ne
   }
 });
 
-test('215 (d) : la coupe du gué du Lichen est une règle du lieu : aucune cellule ne la porte', () => {
-  const s = annoncee(); annonce(s).acte = 1; s.azur.etatJ2.coupe.porteuse = -1; mourir(s.monde, s.azur, PORTEUSE); jusque(s, 41);
-  assert.ok(annonce(s) !== undefined); assert.deepEqual(dits(s, 'annonceTombee'), []);
+test('215 (d) : la coupe du gué du Lichen est une règle du lieu : aucune cellule ne la porte, et la trame ne dit pas qu\'elle se tranche', () => {
+  // (la scène de J3-21 : un gué au milieu du corps du joueur, une veine épaisse dessous ; la conduite de Premier contact, pour que rien d'autre que la règle du gué ne l'explique)
+  const { monde, lichen } = sceneLichen({ graine: 1, gue: { x: 40, y: 15 }, veine: 2880, notions: ['coupe'] }); monde.etatJ2.lieu.conduite = 1;
+  for (let t = 0; t < 3; t++) avancer(monde);
+  const l = lichen.etatJ2.telegraphes.find(q => q.genre === G.coupeEtrangere); assert.ok(l, 'le Lichen annonce la coupe du gué');
+  assert.deepEqual(lichen.etatJ2.coupe, { porteuse: -1, reliee: 0, paree: -1, fin: -1 }); assert.equal(seTranche(monde, lichen, l), false);
 });
 
 test('215 (d) : une partie gardée pendant l\'annonce, ou après la parade, reprend au même point', () => {

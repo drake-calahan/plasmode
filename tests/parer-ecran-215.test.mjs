@@ -79,7 +79,7 @@ test('215 (d) : l\'appui long ouvre la feuille de l\'annonce : sa parade du mome
 // ---------------------------------------------------------------- dès l'annonce (décision 219 f : devant elle, dix-huit réponses de lecteurs sur trente-deux envoyaient un Appel, aucune la Lame)
 
 const GESTE = 'Touche les ciseaux : ta Lame la pare', SANS = 'Aucun Appel libre pour la parer', LOIN = 'Trop loin pour ta Lame';
-const SE_PARE = `Coupe d'Azur. ${GESTE}.`, SE_TAIT = 'Coupe d\'Azur : aucun Appel libre pour la parer.', DE_LOIN = 'Coupe d\'Azur : trop loin pour ta Lame.', tombee = (en = P, genre = G.coupeEtrangere) => ({ type: 'annonceTombee', a1: AZUR, a2: en[1] * W + en[0], a3: genre });
+const SE_PARE = `${GESTE}.`, SE_TAIT = 'Aucun Appel libre pour la parer.', DE_LOIN = 'Coupe d\'Azur : trop loin pour ta Lame.', tombee = (en = P, genre = G.coupeEtrangere) => ({ type: 'annonceTombee', a1: AZUR, a2: en[1] * W + en[0], a3: genre });
 /** Ce que disent la ligne du bas (à chaque trame où elle naît) et la carte (à la dernière). */
 const dire = trames => { const r = creerRessenti(), l = []; let carte = []; for (const t of trames) { r.trame(lire(t)); l.push(...r.annonces().filter(a => a.cle === 'coupe').map(a => [t.tic, net(a.texte)])); carte = r.modele.parades.map(p => [p.x, p.y, net(p.texte)]); } return { lignes: l, carte }; }, lignes = t => dire(t).lignes, carte = t => dire(t).carte;
 const PAREE_A_330 = [{ tic: 300 }, { tic: 330, elle: BRAS.slice(3), annonce: false, coupes: 1, evenements: [tombee()] }], AUTRE = { tic: 500, fin: 560, coupes: 1 };

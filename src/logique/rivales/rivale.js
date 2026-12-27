@@ -771,7 +771,6 @@ export function suivreAnnonces(monde) {
   for (let o = 1; o < O.length; o++) {
     if (!estRivale(monde, o)) continue;
     const org = O[o], C = org.etatJ2.coupe, t = org.etatJ2.telegraphes, i = C.porteuse;
-    if (C.fin >= 0 && monde.tic >= C.fin) { C.paree = -1; C.fin = -1; }
     if (i < 0 || (monde.proprio[i] === o && (C.reliee === 0 || monde.tDelie[i] < 0))) continue;
     for (let a = 0; a < t.length; a++) {
       const l = t[a]; if (l.genre !== G.coupeEtrangere) continue;
