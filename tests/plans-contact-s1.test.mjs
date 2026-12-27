@@ -69,17 +69,32 @@ test('162 (automates) : le trait qui affame coupe le seul bras du cœur, à port
   assert.ok(x <= 78 && D[q.lieu] < D[60 * l.W + 95], `du côté du joueur : ${x}, ${y}, à ${D[q.lieu]} cellules`);
 });
 
+/** La case libre au bord de son cœur la plus proche du corps : où il l'appelle pour le presser. */
+const bordDe = l => { const W = l.W, c = coeurAzur(l), E = new Int32Array(l.N); distancesCorps(l, E); return [-1, 0, 1].flatMap(y => [-1, 0, 1].map(x => c + y * W + x)).filter(i => l.proprio[i] === F.PROPRIO_LIBRE).sort((x, y) => E[x] - E[y] || x - y)[0]; };
 test('224 (a, automates) : la Lame s\'arrête à sa portée, il faut s\'approcher ; un endroit du bras où un Appel va déjà, ou s\'est usé, ne se redemande pas : il vise le bras plus loin', () => {
-  const l = lire(LOIN_D_ELLE), D = new Int32Array(l.N); distancesCorps(l, D); const W = l.W, loin = (i, j) => Math.max(Math.abs(i % W - j % W), Math.abs(Math.floor(i / W) - Math.floor(j / W)));
+  const l = lire(LOIN_D_ELLE), bord = bordDe(l), D = new Int32Array(l.N); distancesCorps(l, D); const W = l.W, loin = (i, j) => Math.max(Math.abs(i % W - j % W), Math.abs(Math.floor(i / W) - Math.floor(j / W)));
   const m = creerMemoireContact(); m.debut = true; const lieux = (tic, epingles) => {
     const v = lire(LOIN_D_ELLE); v.tic = tic; v.epingles.fill(0); for (let r = 0; r < F.EP_LIGNES; r++) v.epingles[r * F.EP_LARGEUR + F.EP_NUMERO] = F.VIDE;
     epingles.forEach((i, r) => { const b = r * F.EP_LARGEUR; v.epingles[b + F.EP_NUMERO] = r + 1; v.epingles[b + F.EP_X] = i % W; v.epingles[b + F.EP_Y] = Math.floor(i / W); v.epingles[b + F.EP_TYPE] = 2; });
-    const s = []; politiqueContact(v, D, s, m); return s.filter(c => c.type === 'appeler' && c.typeAppel === 'etendue').map(c => c.y * W + c.x);
+    const s = []; politiqueContact(v, D, s, m); return s.filter(c => c.type === 'appeler' && c.typeAppel === 'etendue').map(c => c.y * W + c.x).filter(i => i !== bord);   // (le bord de son cœur, une approche usée : l'essai d'après)
   };
   const [a] = lieux(359, []); assert.equal(a, chercher(l).lieu);
   const [b] = lieux(659, [a]); assert.ok(loin(a, b) > 3, 'une épingle y va déjà');
   const [c] = lieux(959, [b]); assert.ok(loin(a, c) > 3 && loin(b, c) > 3, 'la première est partie sans l\'atteindre');
   assert.ok(lieux(959 + 60 * (Math.ceil(DELAI_VAINE / 60) - 1), [b, c]).every(i => loin(a, i) > 3), 'usé depuis moins de DELAI_VAINE'); assert.equal(lieux(959 + 60 * Math.ceil(DELAI_VAINE / 60), [b, c])[0], a, 'puis l\'endroit se redemande');
+});
+
+test('224 (a, automates) : une approche usée, il va aussi à son cœur, avant de viser le bras plus loin ; tant qu\'aucune ne l\'est, l\'approche seule', () => {
+  // (J2-38, graine 3 : quatre Appels usés de suite sur le même bras, et le cœur d'Azur, à portée, jamais pressé)
+  const l = lire(LOIN_D_ELLE), W = l.W, coeur = coeurAzur(l), m = creerMemoireContact(); m.debut = true;
+  const bord = bordDe(l);
+  const lieux = (tic, epingles) => {
+    const v = lire(LOIN_D_ELLE), D = new Int32Array(v.N); distancesCorps(v, D); v.tic = tic; v.jetons[F.JE_LIBRES] = 2; v.epingles.fill(0); for (let r = 0; r < F.EP_LIGNES; r++) v.epingles[r * F.EP_LARGEUR + F.EP_NUMERO] = F.VIDE;
+    epingles.forEach((i, r) => { const b = r * F.EP_LARGEUR; v.epingles[b + F.EP_NUMERO] = r + 1; v.epingles[b + F.EP_X] = i % W; v.epingles[b + F.EP_Y] = Math.floor(i / W); v.epingles[b + F.EP_TYPE] = 2; });
+    const s = []; politiqueContact(v, D, s, m); return s.filter(c => c.type === 'appeler' && c.typeAppel === 'etendue').map(c => c.y * W + c.x);
+  };
+  const un = lieux(359, []), deux = lieux(659, un); assert.deepEqual([un.length, deux.length], [1, 1], 'le bras seul, même avec un Appel de plus'); assert.ok(![...un, ...deux].includes(bord));
+  const trois = lieux(959, deux); assert.equal(trois.length, 2); assert.equal(trois[0], bord, 'le bord de son cœur'); assert.ok(Math.abs(trois[1] % W - coeur % W) > 3, 'puis le bras, plus loin, avec l\'Appel qui reste');
 });
 
 test('162 (automates) : rien à trancher si le cœur est posé sur son flocon, ne mange plus, ou n\'est pas vu', () => {

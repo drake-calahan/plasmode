@@ -204,7 +204,7 @@ function demander(vue, sortie, memoire, v, delai) {
   return true;
 }
 const etendue = (i, W) => ({ x: i % W, y: (i - (i % W)) / W, typeAppel: 'etendue' });
-// mordre les voisines du cœur `coeur` au contact du corps, puis un Appel à son bord
+// mordre les voisines du cœur `coeur` au contact du corps, puis un Appel à son bord ; rend les jetons qui restent
 function presser(vue, distances, sortie, memoire, coeur, libres) {
   const W = vue.W, H = vue.H, P = vue.proprio;
   for (let y = coeur.y - 1; y <= coeur.y + 1; y++) for (let x = coeur.x - 1; x <= coeur.x + 1; x++) {
@@ -213,7 +213,8 @@ function presser(vue, distances, sortie, memoire, coeur, libres) {
     memoire.mordF2[i] = vue.tic; sortie.push({ type: 'mordre', cible: AZUR, x, y }); libres--;
   }
   const i = libres > 0 ? bordDuCoeur(vue, distances, coeur) : -1;
-  if (i >= 0) demander(vue, sortie, memoire, etendue(i, W), DELAI_BRAS);
+  if (i >= 0 && demander(vue, sortie, memoire, etendue(i, W), DELAI_BRAS)) libres--;
+  return libres;
 }
 // (décision 224 a) s'approcher d'un bras prend plusieurs Appels : un endroit qu'une épingle vise déjà, ou d'où l'épingle est partie usée depuis moins de DELAI_VAINE tics, ne se demande pas ;
 // il vise le même bras un peu plus loin
@@ -241,6 +242,8 @@ function suivreSonCoeur(vue, distances, sortie, memoire, libres) {
   if (bras.etat === 'nourri' && bras.coupe === null) bras = { ...bras, ...propose(vue) };
   if (bras.etat === 'nourri' && bras.coupe === null && bras.lieu < 0 && libres > 0) bras = { etat: 'nourri', ...coupeQuiPrive(vue, vu, distances, vaine) };
   if (bras.coupe !== null && !memoire.sansCoupe) { sortie.push(bras.coupe); libres--; }
+  // (décision 224 a) une approche s'est usée : il va aussi à son cœur, d'abord ; viser le même bras plus loin, encore et encore, laissait passer le temps (J2-38, graine 3)
+  if (bras.etat === 'nourri' && bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres = presser(vue, distances, sortie, memoire, coeur, libres);
   if (bras.lieu >= 0 && libres > 0 && !memoire.sansCoupe && demander(vue, sortie, memoire, etendue(bras.lieu, W), DELAI_BRAS)) { libres--; memoire.approches.push({ i: bras.lieu, vue: false, finie: -1 }); }
   for (const v of vivresAPrendre(vue, coeur)) if (libres > 0 && demander(vue, sortie, memoire, v, DELAI_VIVRES)) libres--;
   if (bras.lieu < 0 && bras.coupe === null && bras.etat !== 'affame') presser(vue, distances, sortie, memoire, coeur, libres);
