@@ -30,6 +30,8 @@ import { prendrePiochePassable } from '../automates/pioche-passable.mjs';
 import { lieuCarmin } from '../verif-carmin.mjs';
 import { partieEcranActe2 } from '../verifier-ecran.mjs';
 import { cibleGisement, creerMemoireCarmin, politiqueCarmin } from '../../src/interface/automates/politique-carmin.js';
+import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
+import { apercuRelier } from '../../src/interface/relier.js';
 import { decide, jetonsLibres, ligneGisement, tenu } from '../../src/interface/automates/scripte.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
 import { creerLecteur, CO_CIBLE_X, CO_FAIM, CO_TRESOR, CO_X, CO_Y, EP_LARGEUR, EP_LIGNES, EP_NUMERO, EP_TYPE, EP_X, EP_Y, GI_LARGEUR, GI_LIGNES, GI_NUMERO, GI_RESTE, GI_TENU_RAYON, GI_X, GI_Y, RE_CRAN, RE_LARGEUR, TYPES_EPINGLE, VIDE, rayonDe } from '../../src/interface/lecteur-trame.js';
@@ -150,6 +152,7 @@ export const REGLES = Object.freeze({
   toutes: d => { usure(d); usureMorsure(d); appelDroit(d); priorite(d); tenir(d); coeur(d); coeurFixe(d); coeurCourt(d); route(d); relier(d); curiosite(d); tresor(d); },
   sansDroit: d => { REGLES.toutes(d); delete d.appelDroit; },   // (décision 239 : l'Appel droit fait perdre au dédale)
   calme: d => { REGLES.coeurCourt(d); curiosite(d); },   // rien ne part sans ordre, et le partage du sucre reste celui du lieu
+  course: d => { REGLES.calmeTenir(d); const p = JSON.parse(process.env.PLACES ?? '{}'); for (const k in p) if (k === 'elle') Object.assign(d.rivales[0].depart, p[k]); else if (k === 'goutte') d.rivales[0].goutte = p[k]; else if (k === 'eveil') d.rivales[0].curiositeDepart = p[k]; else if (k === 'annonce') d.coupeAnnoncee = p[k]; else if (k === 'relier') relier(d); else if (k === 'jetons') d.rivales[0].jetons = p[k]; else if (k === 'miens') d.jetonsJoueur = p[k]; else Object.assign(d.gisements[k], p[k]); },
   calmeTenir: d => { REGLES.calme(d); tenir(d); },   // et [Tenir]
   sansCarmin: d => { d.rivales = []; d.ambitions = d.ambitions.filter(a => ![3, 4].includes(a)); }, riche: d => { for (const g of d.gisements.slice(0, 3)) g.richesse10 = 22; },   // qui prive le joueur de sa seconde colonie : elle, ou le débit de ses trois flocons (15, et 22 ici) ?
   depart: d => { d.gisements[0].parCellule = d.gisements[1].parCellule; }, calmeDepart: d => { REGLES.calme(d); REGLES.depart(d); },   // aucune règle : son flocon de départ, 299 S, en a 715 comme les deux d'à côté
@@ -178,7 +181,7 @@ export const JEUX = Object.freeze({
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais') J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais' || f === 'pare' || f === 'coud' || f === 'sud') J[f] = true; else if (f === 'centre' || f === 'centre1') J.centre = f === 'centre' ? [1] : [1, C1]; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else if (/^l\d+$/.test(f)) J.plancher = Number(f.slice(1)); else return null; }
   return J;
 }
 const FIN = 7200, FAIM = 3, AVANT = 30, CARMIN_COLONIES = [C1, C2];
@@ -221,16 +224,18 @@ function suivrePlan(vue, sortie, m) {
   }
   // (une Poussée à la fois, sur sa première épingle, dès que le Trésor a de quoi)
   if (m.jeu.pousse && libres > 0 && garde.size > 0 && vue.coeurs[CO_TRESOR] >= 15) sortie.push({ type: 'pousser', epingle: E[[...garde][0] * EP_LARGEUR + EP_NUMERO] });
-  for (let q = 0; q < EP_LIGNES; q++) if (E[q * EP_LARGEUR + EP_NUMERO] !== VIDE && !garde.has(q)) sortie.push({ type: 'rappeler', epingle: E[q * EP_LARGEUR + EP_NUMERO] });
+  // (avec `relais` ou `coud`, une épingle posée ailleurs qu'à un gisement du plan reste : elle nourrit, ou elle recoud)
+  const autre = q => (m.jeu.relais || m.jeu.coud) && (E[q * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier || !ordre.some(n => { const c = cibleGisement(vue, n); return c !== null && (E[q * EP_LARGEUR + EP_X] - c.x) ** 2 + (E[q * EP_LARGEUR + EP_Y] - c.y) ** 2 <= 64; }));
+  for (let q = 0; q < EP_LIGNES; q++) if (E[q * EP_LARGEUR + EP_NUMERO] !== VIDE && !garde.has(q) && !autre(q)) sortie.push({ type: 'rappeler', epingle: E[q * EP_LARGEUR + EP_NUMERO] });
 }
 // (deux flocons de sucre qui ont encore RELAIS S, tenus ou épinglés ; sinon un Appel au plus proche de son corps, que ni lui ni Carmin n'occupent : son départ est vide à 2:24, celui d'à côté vers 9:00)
 const RELAIS = 200, SUCRES = [0, 1, 2, 3];
-function relayer(vue, distances, sortie) {
+function relayer(vue, distances, sortie, garde = 0, permis = SUCRES) {
   const G = vue.gisements, E = vue.epingles, W = vue.W; let nourris = 0, choix = null, dc = Infinity;
   // (un Appel sur un gisement que son corps touche est refusé, « déjà là », et ne prend pas de jeton : le Scripté du lieu en envoie un par pouls, défaut D7)
   const la = o => { for (let g = 0; g < GI_LIGNES; g++) { const b = g * GI_LARGEUR; if (G[b + GI_NUMERO] !== VIDE && G[b + GI_X] === o.x && G[b + GI_Y] === o.y) return touche(vue, { x: o.x, y: o.y, ligne: g }); } return false; };
-  if (jetonsLibres(vue) - sortie.filter(o => o.type === 'pousser' || (o.type === 'appeler' && !la(o))).length <= 0) return;
-  for (const n of SUCRES) {
+  if (jetonsLibres(vue) - sortie.filter(o => o.type === 'pousser' || (o.type === 'appeler' && !la(o))).length <= garde) return;
+  for (const n of permis) {
     const c = cibleGisement(vue, n); if (c === null) continue; const b = c.ligne * GI_LARGEUR, reste = c.ligne < 0 ? Infinity : G[b + GI_RESTE], pres = (x, y) => (x - c.x) ** 2 + (y - c.y) ** 2 <= 64;
     if (!(reste > RELAIS)) continue; let va = c.ligne >= 0 && touche(vue, c); for (let q = 0; q < EP_LIGNES && !va; q++) va = E[q * EP_LARGEUR + EP_NUMERO] !== VIDE && pres(E[q * EP_LARGEUR + EP_X], E[q * EP_LARGEUR + EP_Y]);
     let elle = false; for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * W + x] === 2) elle = true;
@@ -239,6 +244,55 @@ function relayer(vue, distances, sortie) {
     const d = distances[c.y * W + c.x]; if (d < dc) { dc = d; choix = c; }
   }
   if (nourris < 2 && choix !== null) sortie.push({ type: 'appeler', x: choix.x, y: choix.y, typeAppel: choix.type });
+}
+// (la course au sud court-elle encore ? ni lui ni elle n'y est)
+function course(vue) {
+  const c = cibleGisement(vue, 2); if (c === null || (c.ligne >= 0 && touche(vue, c))) return false;
+  for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * vue.W + x] === 2) return false;
+  return true;
+}
+// (la course au sud : C1 et le nord d'abord ; le nord touché, un seul Appel, au sud ; ni centre ni C2 avant d'y être, ou qu'elle y soit ; `po` : une Poussée sur cet Appel dès que le Trésor a 15 S)
+function allerAuSud(vue, sortie, pousse) {
+  const c = cibleGisement(vue, 2), n = cibleGisement(vue, 1); if (c === null || (c.ligne >= 0 && touche(vue, c))) return;
+  for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * vue.W + x] === 2) return;
+  const E = vue.epingles, pres = (x, y, o) => (x - o.x) ** 2 + (y - o.y) ** 2 <= 64, loin = [3, C2].map(k => cibleGisement(vue, k)).filter(o => o !== null), nord = n === null || (n.ligne >= 0 && touche(vue, n));
+  for (let k = sortie.length - 1; k >= 0; k--) if ((sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') && (loin.some(o => pres(sortie[k].x, sortie[k].y, o)) || pres(sortie[k].x, sortie[k].y, c))) sortie.splice(k, 1);
+  let la = -1; for (let q = 0; q < EP_LIGNES; q++) { const b = q * EP_LARGEUR; if (E[b + EP_NUMERO] === VIDE) continue; if (loin.some(o => pres(E[b + EP_X], E[b + EP_Y], o))) sortie.push({ type: 'rappeler', epingle: E[b + EP_NUMERO] }); else if (pres(E[b + EP_X], E[b + EP_Y], c)) la = b; }
+  if (!nord) return; const libres = jetonsLibres(vue) - sortie.filter(o => o.type === 'appeler').length;
+  if (la < 0) { if (libres > 0) sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: c.type }); return; }
+  if (c.type === 'gisement' && E[la + EP_TYPE] !== TYPES_EPINGLE.gisement) sortie.push({ type: 'remplacer', epingle: E[la + EP_NUMERO], x: c.x, y: c.y });
+  else if (pousse && libres > 0 && vue.coeurs[CO_TRESOR] >= 15) sortie.push({ type: 'pousser', epingle: E[la + EP_NUMERO] });
+}
+// (la course au centre : dès 0:00, un Appel au centre à la place de celui du nord, jusqu'à ce que l'un des deux y soit)
+function courir(vue, sortie, apres) {
+  const c = cibleGisement(vue, 3); if (c === null || (c.ligne >= 0 && (touche(vue, c) || !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0)))) return false;
+  for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * vue.W + x] === 2) return false;
+  const pres = (o, n, d) => (o.x - n.x) ** 2 + (o.y - n.y) ** 2 <= d * d, autres = apres.map(n => cibleGisement(vue, n)).filter(n => n !== null);
+  for (let k = sortie.length - 1; k >= 0; k--) if ((sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') && autres.some(n => pres(sortie[k], n, 8))) sortie.splice(k, 1);
+  for (let q = 0; q < EP_LIGNES; q++) { const b = q * EP_LARGEUR; if (vue.epingles[b + EP_NUMERO] === VIDE || !pres({ x: vue.epingles[b + EP_X], y: vue.epingles[b + EP_Y] }, c, 8)) continue;
+    if (c.type === 'gisement' && vue.epingles[b + EP_TYPE] !== TYPES_EPINGLE.gisement && !sortie.some(o => o.type === 'remplacer' && pres(o, c, 8))) sortie.push({ type: 'remplacer', epingle: vue.epingles[b + EP_NUMERO], x: c.x, y: c.y }); return true; }
+  if (!sortie.some(o => o.type === 'appeler' && pres(o, c, 8)) && jetonsLibres(vue) - sortie.filter(o => o.type === 'appeler').length > 0) sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: c.type });
+  return true;
+}
+// (la parade de l'écran : le trait que donne un toucher sur les ciseaux, dès la décision qui suit l'annonce ; depuis la première, il garde un Appel libre)
+function parer(vue, sortie, m) {
+  const c = coupeAnnoncee(vue); if (c === null) return; m.menace = true; const r = parade(vue, c.org, c.x, c.y); YEUX.pares.push([vue.tic, r.commande === null ? -1 : r.raison]);
+  if (r.commande !== null && r.raison === 0) sortie.unshift(r.commande);
+}
+// (son corps est en deux, et seul compte à l'objectif le côté de son cœur : [Relier], de sa cellule la plus proche de l'autre morceau à celle d'en face ; sans Appel libre, il lève une épingle, [Tenir] en dernier)
+const MORCEAU = 10;
+function recoudre(vue, sortie) {
+  const { proprio, W, N } = vue, vu = new Uint8Array(N), E = vue.epingles, P = []; let coeur = -1;
+  for (let i = 0; i < N; i++) { if (proprio[i] !== 1 || vu[i] === 1) continue; const f = [i]; vu[i] = 1; for (const j of f) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const k = j + v * W + u; if (proprio[k] === 1 && vu[k] === 0) { vu[k] = 1; f.push(k); } } P.push(f); }
+  const h = vue.coeurs[CO_Y] * W + vue.coeurs[CO_X]; P.forEach((f, k) => { if (f.includes(h)) coeur = k; });
+  for (let q = 0; q < EP_LIGNES; q++) if (E[q * EP_LARGEUR + EP_NUMERO] !== VIDE && E[q * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.relier) return;
+  let a = -1, b = -1, d = Infinity;
+  P.forEach((f, k) => { if (k === coeur || coeur < 0 || f.length < MORCEAU) return; for (const i of f) for (const j of P[coeur]) { const e = (i % W - j % W) ** 2 + (((i / W) | 0) - ((j / W) | 0)) ** 2; if (e < d) { d = e; a = j; b = i; } } });
+  if (a < 0) return;
+  const xy = i => [i % W, (i / W) | 0], r = apercuRelier(vue, xy(a), xy(b)); YEUX.couds.push([vue.tic, Math.round(Math.sqrt(d)), r.refus === null ? 0 : r.refus.cause]); if (r.refus !== null) return;
+  if (jetonsLibres(vue) <= 0) { let p = -1; for (let q = 0; q < EP_LIGNES; q++) { const c = q * EP_LARGEUR; if (E[c + EP_NUMERO] !== VIDE && (p < 0 || E[c + EP_TYPE] !== TYPES_EPINGLE.tenir)) p = q; } if (p >= 0) sortie.push({ type: 'rappeler', epingle: E[p * EP_LARGEUR + EP_NUMERO] }); return; }
+  for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler') sortie.splice(k, 1);
+  YEUX.directs.push({ type: 'appeler', ordre: 'relier', x: a % W, y: (a / W) | 0, x2: b % W, y2: (b / W) | 0 });
 }
 // ([Tenir] sur un gisement que son corps touche : une épingle, un jeton, tant qu'elle est là)
 function tenirSesColonies(vue, sortie, m) {
@@ -255,7 +309,10 @@ function politique(vue, distances, sortie, m) {
   const n = politiqueCarmin(vue, distances, sortie, m), J = m.jeu;
   if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
   if (J.plan !== undefined) { for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') sortie.splice(k, 1); suivrePlan(vue, sortie, m); }
-  if (J.relais === true) relayer(vue, distances, sortie);
+  if (J.sud === true) allerAuSud(vue, sortie, J.pousse === true);
+  if (!(J.centre !== undefined && courir(vue, sortie, J.centre)) && J.relais === true) relayer(vue, distances, sortie, J.pare === true && m.menace ? 1 : 0, J.sud === true && course(vue) ? [0, 1, 2] : SUCRES);
+  if (J.pare === true) parer(vue, sortie, m);
+  if (J.coud === true) recoudre(vue, sortie);
   if (J.tient !== undefined && m.tenir && vue.tic >= FIN - 60 * (J.des ?? 120) - 1) tenirSesColonies(vue, sortie, m);
   if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
     for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
@@ -269,7 +326,7 @@ function politique(vue, distances, sortie, m) {
   if (L !== null) {
     if (Y.but !== but[0]) { Y.but = but[0]; Y.dit = null; m.pille.clear(); }
     const pouls = (but[0] - vue.tic) / 60, tiens = CARMIN_COLONIES.map(c => { const g = ligneGisement(vue, c); return g >= 0 && tenu(vue, g) && !m.antibiotique.has(c); }), vise = but[1] + 2;
-    const plancher = J.paie !== true ? PLANCHER : but[0] === FIN ? 0 : PLANCHER_PAIE, repos = J.repos ?? (J.paie === true ? REPOS_PAIE : 0);
+    const plancher = J.paie !== true ? J.plancher ?? PLANCHER : but[0] === FIN ? 0 : PLANCHER_PAIE, repos = J.repos ?? (J.paie === true ? REPOS_PAIE : 0);
     const dire = cran => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? cran : x)), garde: plancher }).stock, dit = dire(2);
     if (Y.dit === null && (dit >= vise || pouls <= DERNIER)) { Y.dit = [arrondi(pouls), arrondi(dit)]; Y.dits.push(Y.dit); }
     const assez = J.paie === true && but[0] !== FIN && Y.dit !== null && dire(0) >= vise;
@@ -284,7 +341,7 @@ function politique(vue, distances, sortie, m) {
   return sortie.length;
 }
 // (le monde de la partie en cours, pour ce que la phrase lit et que la trame ne porte pas encore : la demande)
-const YEUX = { monde: null, dit: null, dits: [], but: 0 };
+const YEUX = { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [] };
 const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), tenir: lieu.aides.includes('tenir'), vers: -1, yeux: YEUX, pille: new Set() });
 // (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
 function scripteDe(jeu, lieu) {
@@ -308,11 +365,12 @@ function ecranDe(jeu, lieu) {
 
 /** Une partie de Carmin : sa ligne. */
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
-  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0 });
+  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], lames = { annoncees: 0, tombees: 0, tics: [] }, avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [] });
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
-  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; }
+  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.annonce = lieu.coupeAnnoncee === 1; }
   const suivre = (P, ev) => {
-    partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = (J.paiements ?? PAIEMENTS).find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]);
+    partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = (J.paiements ?? PAIEMENTS).find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]); else if (e.type === 'telegraphe' && e.genre === 6 && e.cible === 1) lames.annoncees++; else if (e.type === 'annonceTombee' && e.genre === 6) lames.tombees++; else if (e.type === 'coupe' && e.org === 1 && e.attaquant === 2) lames.tics.push(e.tic);
+    for (const c of YEUX.directs.splice(0)) soumettreJoueur(P, c);   // (le banc d'écran n'a pas de geste pour [Relier] : l'ordre part tel quel, au tic d'après)
     const m = mondeDe(P); YEUX.monde = m; noterPrises(m, prises); if (m.tic >= FIN - 60 * AVANT && m.tic < FIN && m.tic % 60 === 0) avant.push([(FIN - m.tic) / 60, ...(lirePhrase(m) ?? []).map(arrondi)]); if (m.tic % 600 === 0 && m.tic < FIN) { const l = lirePhrase(m); if (l !== null) rythme.push([m.tic / 60, arrondi(l[0]), arrondi(prevoirExamen({ stock: l[0], n: [l[1], l[2]], d: [l[3], l[4]], tenus: [l[5], l[6]], crans: [l[5], l[6]], pouls: (FIN - m.tic) / 60 }).stock)]); } if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
   };
   if (joueur === 'ecran') {
@@ -329,7 +387,7 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
     etat = etatPartie(P).etat; cause = etatPartie(P).cause ?? null; tic = mondeDe(P).etat.lieu.issue.tic ?? null;
   }
   if (J.paie) { const k = paies.findIndex(q => q[2] === 0); if (k >= 0) { etat = 'perdu'; cause = `paiement ${k + 1}`; tic = paies[k][0]; } else if (paies.length === PAIEMENTS.length) { etat = 'gagne'; cause = 'paiements'; } }
-  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, rythme, prises, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
+  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, rythme, prises, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, lames: [lames.annoncees, lames.tombees, lames.tics.length, lames.tics], pares: YEUX.pares, couds: YEUX.couds, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
   // (les pouls où deux colonies ont donné ; le premier)
   const deux = livre.pouls.map((q, k) => q.c1 > 0.5 && q.c2 > 0.5 ? k + 1 : 0).filter(k => k > 0); r.deux = [deux.length, deux[0] ?? 0]; r.corps = livre.pouls.filter((q, k) => k % 10 === 9).map(q => [q.cellules, q.flocons]); if (deux.length > 0) { const q = livre.pouls[deux[0] - 1]; r.deux.push(q.cellules, q.flocons); } r.une = livre.pouls.findIndex(q => q.c1 + q.c2 > 0.5) + 1;
   if (pouls) r.pouls = livre.pouls.map(q => COLONNES.map(c => arrondi(q[c])));
