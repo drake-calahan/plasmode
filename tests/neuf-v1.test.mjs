@@ -13,6 +13,7 @@
 // le test de la merci ; le nom de l'acte ôté du fantôme ; cibleEpingle qui ignore le type 5 ; l'épingle de Morsure
 // comptée « pris » ; la légende laissée à sa place sous une feuille ouverte ; `eviter` ignoré par fronts() ;
 // etiquettesScene sans les étiquettes « tombe » ; __v2.avancer sans l'arrêt à la pause qui commence.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

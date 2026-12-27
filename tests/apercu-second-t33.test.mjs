@@ -1,6 +1,7 @@
 // Lot T3-3, 6 (décision 242 b) : l'aperçu de la Lame annonce le second cœur qui va naître. Le joueur coupait un bras, chez Azur ou chez lui, et n'apprenait qu'après qu'un second cœur y naîtrait. L'aperçu joue
 // déjà la coupe pendant un pouls ; quand la règle promet un cœur à la part détachée, il continue derrière sa première ligne jusqu'à la naissance, et ne l'annonce que s'il l'a vue (docs/v2/s1/lot-t3-3.md, § 6).
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t33.mjs.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avancerPartie, evenements, instantanePartie, mondeDe, prendreTrame, rendreTrame, restaurerPartie, soumettreJoueur } from '../src/jeu/partie.js';

@@ -186,14 +186,15 @@ function portrait(trames, [L, H] = [390, 844]) {
 }
 test('164 (h) : au portrait, la barre porte la condition vivante de l\'objectif et sa jauge, à la place du texte fixe', () => {
   // (refondu, décision 246 : tant qu'un flocon la nourrit, une seule phrase, la même qu'au panneau. Formes d'avant : « Le cœur d'Azur mange : encore 390 S » ; « Azur a faim : plus que 39 S »)
-  // (refondu, décision 251 c, 1 : « 390 de sucre » en toutes lettres, à côté de « 6 s de suite ». Formes d'avant : « Son cœur mange : encore 390 S », « Son cœur a un flocon de plus : encore 835 S »)
+  // (refondu, décision 253 d : l'état d'Azur, plus son sucre ; la barre montre les secondes tenues sur 6. Formes d'avant : « Son cœur mange : encore 390 S », 20 % ; « … : encore 39 S », 74 % ; « Son cœur a un flocon de plus : encore 835 S » ;
+  // et 87 % à deux secondes, 90 % à trois)
   const cas = [
-    [[[300, [520, A]], [310, [390, A]]], 'Son cœur mange : 390 de sucre', '20%', '0'],
+    [[[300, [520, A]], [310, [390, A]]], 'Le cœur d\'Azur mange sur un seul flocon', '0%', '0'],
     // (T2b-16, décision 244 : pour qui ? Forme d'avant : « Un flocon de plus : encore 835 S »)
-    [[[300, [330, A]], [310, [835, A | B]]], 'Son cœur a un flocon de plus : 835 de sucre', '0%', '1'],
-    [[[300, [520, A]], [310, [39, A, 1]]], 'Son cœur mange : 39 de sucre', '74%', '0'],
-    [[[300, [520, A]], [310, [0, 0, 1], 2, F.VO_ASSIEGEE]], 'Le cœur d\'Azur ne mange plus : 2 s sur 6', '87%', '0'],
-    [[[300, [520, A]], [310, [400, A], 3]], 'Le cœur d\'Azur est pressé : 3 s sur 6', '90%', '0'],
+    [[[300, [330, A]], [310, [835, A | B]]], 'Azur a un flocon de plus : 2 en tout', '0%', '1'],
+    [[[300, [520, A]], [310, [39, A, 1]]], 'Le cœur d\'Azur mange sur un seul flocon', '0%', '0'],
+    [[[300, [520, A]], [310, [0, 0, 1], 2, F.VO_ASSIEGEE]], 'Le cœur d\'Azur ne mange plus : 2 s sur 6', '33%', '0'],
+    [[[300, [520, A]], [310, [400, A], 3]], 'Le cœur d\'Azur est pressé : 3 s sur 6', '50%', '0'],
   ];
   for (const taille of [[390, 844], [369, 905]]) for (const [trames, texte, barre, alerte] of cas) {
     const p = portrait(trames, taille);

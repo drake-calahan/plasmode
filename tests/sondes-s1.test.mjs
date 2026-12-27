@@ -1,5 +1,6 @@
 // Sprint S1, lot S1-1a : les fumées des deux sondes du lot (docs/v2/s1/SPEC.md § 0.4 et § 4.9, S1-08 et S1-10), celles dont
 // le rapport cite les chiffres. Une partie courte de chaque mode, en ligne de commande et par l'API.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

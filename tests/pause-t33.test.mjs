@@ -23,9 +23,9 @@ test('250 (d) : celle d\'une coupe annoncée, qui presse, s\'arrête aussi : la 
 test('250 (d) : une annonce du ressenti attend de même', () => {
   const c = avecAttente(avecAnnonces(creerCarnetActe1({ lieu: 'detour' }))), voir = suite(c); voir(0); c.annoncer({ cle: 'a', texte: 'A' }, 1); assert.equal(voir(2), 'A'); voir(2, { arret: true }); assert.equal(voir(100, { arret: true }), 'A'); assert.equal(voir(100), 'A');
 });
-// (la réunion de T2b-17, 245 c : la ligne se lit sous le panneau du revenu monté ; forme d'avant : « acteII && (!!etat.feuille || !!etat.question), arrete(etat) »)
 test('250 (d et e) : la page dit l\'arrêt à la ligne du bas : la pause, un aperçu, la pioche ; au banc au rythme des tics, le temps s\'arrête déjà avec le jeu, et ni la ligne ni les bulles n\'attendent une reprise qui ne vient pas', () => {
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
+  // (réuni avec T2b-17, qui laisse la ligne passer sous la feuille du bilan ; forme d'avant : « acteII && (!!etat.feuille || !!etat.question), arrete(etat) »)
   assert.match(src, /ligneDuBas\(carnet, bulleVue, temps, acteII && \(\(!!etat\.feuille && !\(etat\.feuille\.genre === 'bilan' && revenuMonte\(d\)\)\) \|\| !!etat\.question\), arrete\(etat\)\)/); assert.match(src, /const arrete = e => auTemps\(e\)\.pause === true \|\| !!e\.fantome \|\| !!e\.pioche;/);
   assert.match(src, /const EN_TICS = BANC && q\.get\('temps'\) === 'tics', auTemps = e => \(EN_TICS && e\.pause === true \? \{ \.\.\.e, pause: false \} : e\);/); assert.match(src, /contexte\.etat = auTemps\(controle\.etat\(\)\)/); assert.match(src, /if \(rencontres\) \{ const e = auTemps\(controle\.etat\(\)\); propositions\.avancer/); assert.match(src, /creerTempsAffiche\(EN_TICS\)/);
 });

@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations de la tâche T2b-5, « Azur se lit » (décision 203 d du cahier du J3, § 0.85 ; docs/v2/s1/lot-t2b-5.md), sur le modèle de mutations-s2i.mjs.
 // A : la trame (champ 58) ; B : la part détachée, son compte à rebours, ses trois fins ; C : le cœur d'Azur pressé, son compte et sa chute ; D : la carte et la feuille disent comment ;
-// E : une annonce tombée, une Morsure qui a pris ; F : le sucre qui remonte ; G : un reste qui reprend vie. Relevé : docs/v2/s1/releves/t2b5-mutations.jsonl.
+// E : une annonce tombée, une Morsure qui a pris ; F : son cœur mange de nouveau ; G : un reste qui reprend vie. Relevé : docs/v2/s1/releves/t2b5-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b5.mjs <copie> [--json] [--seules=A1,H2,…]
 //         node tools/sondes/mutations-t2b5.mjs <dépôt> --verifier [--json]
@@ -113,13 +113,8 @@ const MUTATIONS = [
   ['E23', 'un cœur trop loin l\'aurait arrêtée', IS, 'BUTOIR = 7;', 'BUTOIR = 9;', vrai],
   ['E24', 'son sol, au bout qu\'on ne voit pas, ne compte pas', IS, ' || d <= BOUT * BOUT && territoire !== undefined && territoire[j] === org) return true;', ') return true;', vrai],
   ['E25', 'une cellule cachée, à l\'autre bout, passe pour vide', IS, '(proprio[j] === org || (revele[j] !== 1 && proprio[j] !== PROPRIO_MUR))', '(proprio[j] === org)', vrai],
-  ['F1', 'un arrondi est une hausse', VI, 'export const HAUSSE = 10;', 'export const HAUSSE = 1;', vrai],
-  ['F2', 'la hausse reste dite au-dessous de là où elle était', VI, ' && M[VI_RESTE] > s.base)', ')', vrai],
-  ['F3', 'il mange de nouveau, et la barre dit un flocon de plus', VI, '(s.retrouve ? MANGE_DE_NOUVEAU : FLOCON_DE_PLUS)', 'FLOCON_DE_PLUS', vrai],   // (décision 244 ; avant : « un flocon retrouvé »)
-  ['F4', 'au téléphone, la hausse se tait', VI, 'o.alerte || p.hausse === true ? p.condition', 'o.alerte ? p.condition', vrai],
-  ['F5', 'la hausse dite sans fin', VI, 's.hausse >= 0 && vue.tic - s.hausse < DUREE_DE_PLUS &&', 's.hausse >= 0 &&', vrai],
-  ['F6', 'les vivres d\'un autre cœur passent pour une hausse', VI, 'M[VI_COEUR] === s.coeur && reste - s.reste >= HAUSSE', 'reste - s.reste >= HAUSSE', vrai],
-  ['F7', 'la hausse passe devant le compte', VI, '  p.hausse = false;\n  if (compte > 0) return;\n  if (vient', '  p.hausse = false;\n  if (vient', vrai],
+  // (décision 253 d : F1, F2 et F4 à F7 ôtées, l'écran ne dit plus « Azur couvre plus de sucre » : le sucre a quitté l'Objectif, le compte des flocons a pris sa place, S et P de mutations-t2b2.mjs)
+  ['F3', 'il mange de nouveau, et la barre dit un flocon de plus', VI, 's.retrouve ? MANGE_DE_NOUVEAU : DE_PLUS(p.flocons)', 'DE_PLUS(p.flocons)', vrai],   // (décision 244 ; avant : « un flocon retrouvé »)
   ['G1', 'le reste a repris vie, le bras s\'use encore contre un reste', AR, 'const surtout = (vues > 0 ? ici : n) > 0;', 'const surtout = n > 0;', arret],
   ['G2', 'il ne le dit qu\'un pouls plus tard', AR, "    if (d.cause === 'usure' && S.cause === 'usure' && S.org === d.org) d.reste = S.reste;", '', arret],
   ['G4', 'l\'Appel et le reste disent deux fois la même chose', RE, "ditReste = ditReste || (o.reste && s.etiquettes.length > n);", '', arret],

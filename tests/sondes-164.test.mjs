@@ -1,5 +1,6 @@
 // Décision 164 du J3 (cahier, § 0.46 ; docs/v2/s1/lot-164.md) : les fumées des outils du lot, la sonde ordre-164.mjs (critère 164-2), la sonde
 // parades-164.mjs (point d) et les mutations-164.mjs. Le critère 164-1 se mesure sur la vraie page : tools/sondes/viser-163.mjs, VISER=douteux.
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

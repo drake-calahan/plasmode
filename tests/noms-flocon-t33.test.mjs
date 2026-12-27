@@ -29,16 +29,31 @@ function vueDe(lieu, [x, y], vus) {
 
 test('245 (b) : chaque flocon a un nom à lui dans son lieu, celui de sa place dans la boîte ; deux flocons du même côté se disent « de gauche » et « tout à gauche »', () => {
   const noms = Object.fromEntries(LIEUX.map(nom => { const L = lireLieu(nom), g = creerGain(ecranDuLieu(L)), v = vueDe(L, [L.depart.x, L.depart.y], []); return [nom, L.gisements.map(q => nomFlocon(g.nom(v, q.numero)).replace('flocon ', ''))]; }));
-  // (réuni avec T2b-19, décision 249 c, 8) celui du départ se nomme par son côté, comme les autres ; au milieu de la boîte, à L'éveil et au Dédale, aucun côté ne le montre. Forme d'avant : « de départ » partout
+  // (réuni avec T2b-19, décision 249 c, 8) celui du départ se nomme par sa place, comme les autres. Forme d'avant : « de départ » partout
+  // (T2b-2, au directeur) à dix cases au plus du centre de la boîte, en largeur et en hauteur : « du milieu ». Formes d'avant : « de départ » à L'éveil et au Dédale, où aucun côté ne le montrait
   assert.deepEqual(noms, {
-    eveil: ['de départ', 'de droite', 'du haut', 'riche', 'du bas à gauche'],
+    eveil: ['du milieu', 'de droite', 'du haut', 'riche', 'du bas à gauche'],
     detour: ['du haut', 'du haut à gauche', 'du haut à droite', 'riche', 'de gauche', 'de droite'],
-    contact: ['tout à gauche', 'du haut à gauche', 'riche', 'de droite', 'du haut', 'du bas'],
+    // (réuni avec T2b-2, décision 253 a) celui du centre n'a plus que 312 S : il n'est plus riche. Formes d'avant : « riche », puis « de gauche », que le joueur confondait avec « tout à gauche », celui du départ
+    contact: ['de gauche', 'du haut à gauche', 'du milieu', 'de droite', 'du haut', 'du bas'],
     lampe: ['du haut', 'du haut à gauche', 'de droite', 'du bas', 'de gauche', 'du haut à droite', 'du bas à gauche'],
     carmin: ['de gauche', 'du haut à gauche', 'du bas à gauche', 'riche', 'de droite', 'du haut à droite', 'du bas à droite', 'tout en haut à gauche', 'du bas'],
-    dedale: ['de départ', 'de droite', 'de gauche', 'riche', 'tout en haut', 'du bas', 'tout à gauche', 'du bas à gauche', 'du haut à gauche', 'du haut'],
+    dedale: ['du milieu', 'de droite', 'de gauche', 'riche', 'tout en haut', 'du bas', 'tout à gauche', 'du bas à gauche', 'du haut à gauche', 'du haut'],
   });
   for (const nom of LIEUX) assert.equal(new Set(noms[nom]).size, noms[nom].length, `${nom} : deux flocons, deux noms`);
+});
+
+test('245 (b) : « du milieu », à dix cases au plus du centre en largeur et en hauteur, un seul par lieu ; il ne compte plus pour le côté des autres', () => {
+  const nom = (flocons, n = 0) => nomFlocon(creerGain({ flocons: flocons.map(([dx, dy, riche = false], numero) => ({ numero, x: 57 + dx, y: 57 + dy, riche, depart: false })) }).nom(vueDe({ largeur: 114, hauteur: 114, gisements: [] }, [5, 5], []), n)), LOIN = [30, 30];
+  for (const d of [[0, 0], [-10, 0], [10, 10], [-10, 10], [3, -10]]) assert.equal(nom([d, LOIN]), 'flocon du milieu', `${d}`);
+  assert.equal(nom([[-11, 0], LOIN]), 'flocon de gauche'); assert.equal(nom([[0, 11], [30, -30]]), 'flocon du bas'); assert.equal(nom([[-10, 11], [30, -30]]), 'flocon du bas');
+  // deux au milieu : aucun des deux n'est « du milieu », leur côté les montre
+  assert.deepEqual([nom([[-8, 0], [8, 0]]), nom([[-8, 0], [8, 0]], 1)], ['flocon de gauche', 'flocon de droite']);
+  // au centre même, avec un autre au milieu, rien ne le montre : celui du départ est « de départ »
+  assert.equal(nomFlocon(creerGain({ flocons: [{ numero: 0, x: 57, y: 57, riche: false, depart: true }, { numero: 1, x: 62, y: 62, riche: false, depart: false }] }).nom(vueDe({ largeur: 114, hauteur: 114, gisements: [] }, [5, 5], []), 0)), 'flocon de départ');
+  // le seul riche garde son nom ; et celui du milieu n'est à gauche de personne : l'autre est « de gauche », pas « tout à gauche »
+  assert.equal(nom([[2, 0, true], LOIN]), 'flocon riche'); assert.equal(nom([[-35, 0], [-8, 0]]), 'flocon de gauche'); assert.equal(nom([[-35, 0], [-12, 0]]), 'flocon tout à gauche');
+  assert.deepEqual(relever('Flocon du milieu vide : vises-en un autre'), []);
 });
 
 test('245 (b) : son nom ne change ni quand ton cœur marche, ni quand un autre flocon se révèle, ni à la reprise d\'une partie', () => {

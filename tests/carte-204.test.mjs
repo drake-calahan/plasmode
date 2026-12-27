@@ -1,5 +1,6 @@
 // Décision 204 du J3 : la sonde de la carte (tools/sondes/carte-204.mjs) compte bien ce qu'elle dit : la zone de contact, ce qu'un texte en couvre, ce qui passe près d'elle, le genre d'une phrase.
 // (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
+import './aides/contact-avant-253.mjs';   // (décision 253 a) ses parties se rejouent sur le lieu où elles ont été vues ; à importer en premier
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cellulesDeContact, zoneDeContact, partCouverte, presDuContact, genreDe, sujetsDe, resumer, chargerEcran204, ecranSansPage } from '../tools/sondes/carte-204.mjs';

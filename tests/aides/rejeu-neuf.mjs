@@ -16,6 +16,7 @@
 // (Décision 199 b, lot T2b-1c) Les Appels de toutes ces parties, et ceux d'Azur, n'avaient pas de passage : jusqu'au même tic, le lieu n'a pas `appelDroit` ; il le prend ensuite,
 // comme une vieille sauvegarde. Forme d'avant : ils suivaient la règle du jour, et la partie n'aurait plus été la leur dès le premier Appel.
 // (Décision 224 a, lot T2b-10) Leur Lame n'avait pas de bout : jusqu'au même tic, leurs traits chez une rivale coupent sur toute leur longueur ; l'écran et l'aperçu suivent la règle du jour.
+// (Décision 253 a, lot T2b-2) Le lieu qu'ils ont joué : le flocon du centre à 108 S par cellule, celui d'Azur à 40 (avant253).
 import { readFileSync } from 'node:fs';
 import { creerPartie, avancerPartie, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { publier } from '../../src/logique/monde.js';
@@ -26,6 +27,7 @@ import { suivreCoupes } from '../../src/logique/rivales/rivale.js';
 import { creerEcrivain, ecrireTrame } from '../../src/logique/trame.js';
 import { tailleTrame } from '../../src/logique/trame-format.js';
 import { creerLecteur } from '../../src/interface/lecteur-trame.js';
+import { avant253 } from '../../tools/moteurs/lieux-s1.js';
 import { lireLieu } from './s1.mjs';
 
 /** Les tics entre deux empreintes, et l'empreinte de toutes les cellules (à qui est chacune : FNV-1a, en base 36). */
@@ -71,7 +73,7 @@ export const partieNeuve = (graine, joueur = 'd') => JSON.parse(readFileSync(new
  * voyait en le donnant ; `azur` : le dernier tic où Azur suit les ordres relevés, sa conduite reprenant après (Infinity : toute la partie). Rend la partie.
  */
 export function rejouerNeuf(graine, { fin = null, garder = () => true, suivre = () => true, avant = () => {}, joueur = 'd', azur = Infinity } = {}) {
-  const d = partieNeuve(graine, joueur), ordres = d.ordres.filter(garder), P = creerPartie(lireLieu(d.lieu), { graine: d.graine }), m = mondeDe(P);
+  const d = partieNeuve(graine, joueur), ordres = d.ordres.filter(garder), P = creerPartie(avant253(lireLieu(d.lieu)), { graine: d.graine }), m = mondeDe(P);
   if (d.regle === undefined) m.etapes.find(e => e.nom === 'odeurs').periode = 1 << 30;
   rendreAzur(m, d.azur, azur, d.regle === undefined ? { publier, suivreCoupes, pousser, prendreAppelDroit, couperSansPortee } : { publier, suivreCoupes, prendreAppelDroit, couperSansPortee });
   let k = 0;
