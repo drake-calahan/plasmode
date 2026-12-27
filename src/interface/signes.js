@@ -719,19 +719,22 @@ export function creerSignes() {
   // l'enceinte : les murs que la peau dessine en rocher (peau/murs.js) ; la cellule la plus proche de ton cœur, la même tant qu'elle est à l'écran. Un lieu n'en change pas en cours de partie
   // Elle est au milieu d'un pan : « aucun bras n'y passe » ne se dit pas au bord d'une brèche. Suivi de proche en proche, le mur s'y continue des deux côtés, à PAN cellules au moins ; sans pan assez long, toutes comptent
   let enceinte = null, depuisTic = -1;
+  let passes = new Int32Array(0), passe8 = 0, suite = new Int32Array(0);   // (204 d) sans rien allouer : `passes`, le dernier passage qui a vu la cellule ; `suite`, celles à suivre
   function auMilieu(dedans, i, W) {
-    const x0 = i % W, y0 = (i - x0) / W, vus = new Set([i]), L = [i], bouts = [];
-    for (let k = 0; k < L.length; k++) {
-      const x = L[k] % W, y = (L[k] - x) / W, u = x - x0, v = y - y0; if (Math.max(Math.abs(u), Math.abs(v)) === PAN) { bouts.push([u, v]); continue; }
-      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const j = L[k] + b * W + a; if (x + a >= 0 && x + a < W && dedans[j] === MUR_INTERIEUR && !vus.has(j)) { vus.add(j); L.push(j); } }
+    if (passes.length !== dedans.length) { passes = new Int32Array(dedans.length); suite = new Int32Array(dedans.length); passe8 = 0; }
+    const x0 = i % W, y0 = (i - x0) / W; let n = 0, bouts = 0; passe8++; passes[i] = passe8; suite[n++] = i;
+    for (let k = 0; k < n; k++) {
+      const x = suite[k] % W, y = (suite[k] - x) / W, u = x - x0, v = y - y0; if (Math.max(Math.abs(u), Math.abs(v)) === PAN) { bouts |= 1 << ((Math.round(Math.atan2(v, u) / (Math.PI / 4)) + 8) % 8); continue; }
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const q = suite[k] + b * W + a; if (x + a >= 0 && x + a < W && dedans[q] === MUR_INTERIEUR && passes[q] !== passe8) { passes[q] = passe8; suite[n++] = q; } }
     }
-    return bouts.some(([u, v]) => bouts.some(([s, t]) => u * s + v * t < 0));
+    for (let k = 0; k < 8; k++) if ((bouts & (1 << k)) !== 0 && (bouts & ((1 << ((k + 3) % 8)) | (1 << ((k + 4) % 8)) | (1 << ((k + 5) % 8)))) !== 0) return true;   // deux bouts à plus de cent degrés l'un de l'autre, au huitième de tour près
+    return false;
   }
   function lEnceinte() {
     const W = vue.W, P = vue.proprio;
     if (enceinte === null || vue.tic < depuisTic || (enceinte.length > 0 && P[enceinte[0]] !== PROPRIO_MUR)) {
-      const dedans = masqueMurs(vue); enceinte = []; murVu.cle = -1; for (let i = 0; i < dedans.length; i++) if (dedans[i] === MUR_INTERIEUR) enceinte.push(i);
-      const pans = enceinte.filter(i => auMilieu(dedans, i, W)); if (pans.length > 0) enceinte = pans;
+      const dedans = masqueMurs(vue); enceinte ??= []; enceinte.length = 0; murVu.cle = -1; for (let i = 0; i < dedans.length; i++) if (dedans[i] === MUR_INTERIEUR) enceinte.push(i);
+      let m = 0; for (let k = 0; k < enceinte.length; k++) if (auMilieu(dedans, enceinte[k], W)) { const i = enceinte[k]; enceinte[k] = enceinte[m]; enceinte[m++] = i; } if (m > 0) enceinte.length = m;
     }
     depuisTic = vue.tic; if (murVu.cle >= 0 && ici(murVu, murVu.wx, murVu.wy) !== null) return murVu;
     const cx = vue.coeurs[CO_X], cy = vue.coeurs[CO_Y]; let mieux = Infinity, la = -1; murVu.cle = -1;
