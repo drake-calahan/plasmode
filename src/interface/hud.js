@@ -67,7 +67,7 @@ import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
+  consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES, secondPromis } from './textes/ressenti.js';
 import { SANS_PROGRES } from './ressenti.js';
 import { deliesDits } from './delies.js';
 import { phraseForme } from './textes/formes.js';
@@ -1487,7 +1487,9 @@ export function texteFantome(vue, c) {
   // (T2b-1b, 5) [Rétracter] : les cellules qui partent, et ce que leur fonte rend au corps (champ 45). (T3-2) Les quatre termes ne s'y ajoutent plus : ce sont ceux du premier pouls de la fonte, et leurs
   // Pertes, la chair qui brûle, sont déjà ôtées de ce qui est rendu. Forme d'avant : « Rétracter · Pertes : 3 S de plus », sur la ligne du dessus
   const R = vue.apercuActe, rentre = c.type === 'rendre' && R !== undefined && R[AA_CODE] === COMMANDES.rendre && R[AA_X] > 0 ? `${effetRetracter(R[AA_X], R[AA_K1] / 1000, R[AA_K2] === 1)}${suiteRendu(R)}` : '';
-  return `${tient ? `${MORSURE_TIENT}\n` : ''}${rentre || `${tete}${termes}`}${suite ? `\n${suite}` : ''}${plaie}`;
+  // (T3-3, décision 242 b) une coupe qui fait naître un second cœur le dit avant : champ 45, le pouls joué
+  const promis = c.type === 'couper' && R !== undefined && R[AA_CODE] === COMMANDES.couper && R[AA_K1] > 0 ? `\n${secondPromis(soucheCoupee(vue, c), Math.round(R[AA_K1] / 10), R[AA_X] === 1)}` : '';
+  return `${tient ? `${MORSURE_TIENT}\n` : ''}${rentre || `${tete}${termes}`}${suite ? `\n${suite}` : ''}${promis}${plaie}`;
 }
 // (T3-3) ce que ce bras rendu change ensuite : prévu sans nombre tant que l'aperçu ne le sait pas, puis en nombre ; rien quand le gain n'y perd pas un S
 function suiteRendu(R) {

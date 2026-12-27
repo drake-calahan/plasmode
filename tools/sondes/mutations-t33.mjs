@@ -1,7 +1,8 @@
 // PLASMODE v2 — les mutations du lot T3-3 (docs/v2/s1/lot-t3-3.md), sur le modèle de mutations-t32.mjs.
 // S : la suite d'un bras rendu, son nombre et sa ligne ; C : ce que la carte de fin du Dédale retient de la partie ; L : ses lignes ; G : [Garde Forte] dans l'Objectif déplié ;
 // E : l'ordre de lecture de la carte de fin, à tous les lieux (décision 250 b et c) ; A : la ligne du carnet s'arrête avec le jeu (250 d et e) ;
-// V : rien de neuf depuis deux pouls, [× 4], et la vitesse d'avant au premier événement (242 c).
+// V : rien de neuf depuis deux pouls, [× 4], et la vitesse d'avant au premier événement (242 c) ; N : un flocon garde son nom, un conseil suivi se tait, la flèche Sortie, la page neuve ;
+// K : l'aperçu de la Lame annonce le second cœur (242 b).
 // Relevé : docs/v2/s1/releves/t33-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t33.mjs <copie> [--json] [--seules=S1,C2,…]
@@ -17,7 +18,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const FA = 'src/jeu/fantome.js', HU = 'src/interface/hud.js', TX = 'src/interface/textes/ordres.js', CD = 'src/interface/compte-dedale.js', FI = 'src/interface/textes/fins.js', EC = 'src/interface/ecran-j2.js',
   suite = ['tests/suite-rendre-t33.test.mjs'], fin = ['tests/fin-dedale-t33.test.mjs'], objectif = ['tests/allure-t31.test.mjs'],
   LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', carte = ['tests/carte-fin-t33.test.mjs'], pause = ['tests/pause-t33.test.mjs'], CA = 'src/interface/calme.js', CT = 'src/interface/controle.js', calme = ['tests/calme-t33.test.mjs'],
-  CN = 'src/interface/carnet.js', SI = 'src/interface/signes.js', GA = 'src/interface/gain.js', RE = 'src/interface/reperes.js', PG = 'src/jeu/page.js', suivi = ['tests/conseil-suivi-t33.test.mjs'], noms = ['tests/noms-flocon-t33.test.mjs'];
+  CN = 'src/interface/carnet.js', SI = 'src/interface/signes.js', GA = 'src/interface/gain.js', RE = 'src/interface/reperes.js', PG = 'src/jeu/page.js', suivi = ['tests/conseil-suivi-t33.test.mjs'], noms = ['tests/noms-flocon-t33.test.mjs'], TR = 'src/interface/textes/ressenti.js', second = ['tests/apercu-second-t33.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // S : la suite d'un bras rendu
@@ -146,6 +147,24 @@ const MUTATIONS = [
   ['N26', 'la page montrée par la carte de titre est neuve', EC, "montree = 'titre'; pageDonnee(t.rang);", "montree = 'titre';", ['tests/carnet-acte2.test.mjs']],
   ['N27', 'après [Rejouer], elle est neuve', PR, 'ecranJ2.pageDonnee(rangJ2); commencer();', 'commencer();', ['tests/carnet-acte2.test.mjs']],
   ['N28', 'toute page est lue', EC, 'etatCarnet.lue || etatCarnet.donnee === rang', 'true', ['tests/carnet-acte2.test.mjs']],
+  // K : l'aperçu de la Lame annonce le second cœur
+  ['K1', 'annoncé dès le pouls, sans l\'avoir vu naître', FA, '{ F.promis = dans; F.suite = true; F.mode', '{ F.second = F.promis = dans; return; F.mode', second],
+  ['K2', 'aucune suite', FA, '{ F.promis = dans; F.suite = true; F.mode', '{ F.promis = dans; return; F.mode', second],
+  ['K17', 'la suite garde φ figé hors de la région', FA, 'F.mode = \'complet\'; m.travail.bordFige = m.appels.bordFige; ', '', second],
+  ['K3', 'l\'heure comptée depuis la fin du pouls', FA, 'DELAI_SECOND - (m.tic - F.joues)', 'DELAI_SECOND - m.tic', second],
+  ['K4', 'ce que le joueur ne voit pas se dit', FA, '&& (id === 1 || P.vue[p] >= 0) ', '', second],
+  ['K5', 'le contact du joueur se tait', FA, 'if (mien !== 0) { F.second = dans; F.secondTouche = true; }', '', second],
+  ['K6', 'le contact d\'une autre rivale est le tien', FA, 'if (mien !== 0) { F.second = dans;', '{ F.second = dans;', second],
+  ['K7', 'une part touchée attend comme une autre', FA, 'm.tic - P.depuis[mieux] > 12', 'm.tic - P.depuis[mieux] > -1', second],
+  ['K8', 'la naissance n\'est pas regardée', FA, 'if (h1 > h0 && detachee(C, org, m.corps[H[H.length - 1].cellule])) F.second', 'F.second', second],
+  ['K9', 'le champ 45 ne la porte pas', FA, 'a[2] = F.second; a[3]', 'a[3]', second],
+  ['K10', 'ni le contact', FA, 'a[3] = F.secondTouche ? 1 : 0;', '', second],
+  ['K11', 'l\'annonce d\'un aperçu reste sur le suivant', FA, 'F.second = 0; F.secondTouche = false; F.promis = 0;', 'F.promis = 0;', second],
+  ['K12', 'l\'écran ne la dit pas', HU, "${suite ? `\\n${suite}` : ''}${promis}${plaie}", "${suite ? `\\n${suite}` : ''}${plaie}", second],
+  ['K13', 'l\'écran la lit dans l\'acte d\'un autre', HU, "R[AA_CODE] === COMMANDES.couper && R[AA_K1] > 0", 'R[AA_K1] > 0', second],
+  ['K14', 'en tics, non en secondes', HU, 'Math.round(R[AA_K1] / 10), R[AA_X] === 1', 'Math.round(R[AA_K1]), R[AA_X] === 1', second],
+  ['K15', 'le contact ne se lit pas à l\'écran', HU, ', R[AA_X] === 1)}`', ')}`', second],
+  ['K16', 'le tien se dit comme celui d\'une rivale', TR, "souche > 0 ? 'un' : 'ton'", "'un'", second],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
