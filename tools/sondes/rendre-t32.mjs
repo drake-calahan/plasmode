@@ -1,6 +1,6 @@
 // PLASMODE v2 — lot T3-2 (décision 242 b) : [Rétracter] rompt-il le bras qu'il rend, et rend-il le sucre que l'aperçu promet ? (docs/v2/s1/lot-t3-2.md)
 //
-//   nice -n 19 node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes] [--dit]
+//   nice -n 19 node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes | --dit]
 //   node tools/sondes/rendre-t32.mjs --resume <relevé.jsonl>
 //
 // Le Scripté du lieu joue jusqu'à un tic tiré par la graine. Un doigt tiré par la graine touche alors une cellule du corps, et [Rétracter] part comme l'écran le donne (controle.js) : le bras mort de cette cellule,
@@ -10,7 +10,7 @@
 //   ruptures : [tic après l'ordre, cellules du bras coupées, cause] où une de ses mortes a coupé le corps (cause 0 : la fonte de l'ordre ; 7, l'usure d'une rivale : CAUSES_RUPTURE) ; sol : ce que ses mortes ont laissé au sol ; fini : au bout de combien de tics il n'en reste rien (null) ;
 //   deliees : les cellules du bras déjà coupées du cœur à l'ordre ; coeur : son cœur vit-il encore, et vivait-il sans l'ordre.
 //   --termes : mange et mangeTout, ce que le bras et le corps entier mangent à ce tic (S par seconde) ; à la fin de chaque pouls, `seul`, les termes cumulés sans l'ordre (Revenu, Entretien, Pertes, Échanges, recyclé, brûlé), et `cumuls`, ce que l'ordre y change.
-//   --dit (T3-3 ; avec --termes) : `dit`, ce que l'aperçu de l'écran a mis au champ 45, sa suite finie : [y, les bits RENDRE_*, coût en S], `suite`, ses tics joués derrière la première ligne, et `ms`, leur temps.
+//   --dit (T3-3) : --termes, en court : `dit`, ce que l'aperçu de l'écran a mis au champ 45, sa suite finie : [y, les bits RENDRE_*, coût en S], `suite`, ses tics joués derrière la première ligne, `ms`, leur temps, et `gains`, ce que l'ordre change au gain (la somme des quatre termes) de chaque pouls.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -90,6 +90,23 @@ export function resumerTermes(L) {
   return r;
 }
 
+const MANGE = 1, SU = 2;
+/** (T3-3) Une ligne de --termes en court : ce que l'aperçu a dit, et `gains`, le gain que l'ordre change, pouls par pouls. */
+export function enCourt(l) {
+  const { lieu, graine, tic, genre, type, n, mange, fini, dit, suite, ms } = l, g = l.cumuls?.map(c => c[0] + c[1] + c[2] + c[3]);
+  return { lieu, graine, tic, genre, type, n, mange, fini, dit, suite, ms, gains: g?.map((v, k) => arrondi(v - (k > 0 ? g[k - 1] : 0))) };
+}
+/** La seconde ligne de l'aperçu contre le jeu, sur le pouls qui suit la fonte ; par classe (`mange` ou `autre`, puis `dit` ou `tu` : la ligne se tait sous 1 S) : le compte, ceux à 2 S près, ceux du bon signe, et les écarts plus grands ; `sansFin`, un bras pas fondu, ou la partie finie avant. */
+export function resumerDit(L) {
+  const r = { parties: L.length, sansFin: 0, ms: null, suite: 0 }, ms = [];
+  for (const l of L) {
+    if (!l.dit) continue; ms.push(l.ms); r.suite = Math.max(r.suite, l.suite); const vrai = l.fini && (l.dit[0] & SU) ? l.gains[Math.ceil(l.fini / 60)] : undefined; if (vrai === undefined) { r.sansFin++; continue; }
+    const n = Math.round(-l.dit[1]), c = (r[`${l.dit[0] & MANGE ? 'mange' : 'autre'} ${n >= 1 ? 'dit' : 'tu'}`] ??= { n: 0, justes: 0, signe: 0, ecarts: [] }); c.n++; c.signe += vrai < 0;
+    if (Math.abs(-n - vrai) <= 2) c.justes++; else c.ecarts.push([l.lieu, l.graine, -n, vrai]);
+  }
+  r.ms = [mediane(ms), ms.sort((a, b) => a - b)[Math.floor(0.95 * ms.length)] ?? null]; return r;
+}
+
 const mediane = l => { const t = [...l].sort((a, b) => a - b); return t.length === 0 ? null : t[Math.floor((t.length - 1) / 2)]; }, arrondi = x => (x === null ? null : Math.round(x * 100) / 100);
 const parOrdre = r => r[2] === 0;
 /** Par lieu et par genre, puis en tout : parties, rompues par la fonte de l'ordre, rompues par autre chose (`autres`), à 10 % près de l'aperçu, le sol, et le reste du corps par S promis. */
@@ -102,10 +119,10 @@ export function resumer(L) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2), usage = () => { console.error('usage : node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes] [--dit] | --resume <relevé.jsonl>'); process.exit(2); };
+  const args = process.argv.slice(2), usage = () => { console.error('usage : node tools/sondes/rendre-t32.mjs <lieu> <a-b> [--racine copie] [--duree tics] [--termes | --dit] | --resume <relevé.jsonl>'); process.exit(2); };
   const opt = (nom, d) => { const k = args.indexOf(nom); if (k < 0) return d; const v = args[k + 1]; args.splice(k, 2); return v; };
-  if (args[0] === '--resume') { if (args.length !== 2) usage(); console.log(JSON.stringify(resumer(readFileSync(args[1], 'utf8').trim().split('\n').map(x => JSON.parse(x))), null, 1)); process.exit(0); }
+  if (args[0] === '--resume') { if (args.length !== 2) usage(); const L = readFileSync(args[1], 'utf8').trim().split('\n').map(x => JSON.parse(x)); console.log(JSON.stringify(L.some(l => l.gains) ? resumerDit(L) : resumer(L), null, 1)); process.exit(0); }
   const dit = args.includes('--dit') && args.splice(args.indexOf('--dit'), 1).length === 1, termes = args.includes('--termes') && args.splice(args.indexOf('--termes'), 1).length === 1, racine = opt('--racine', ICI), duree = Number(opt('--duree', 600)), [lieu, plage] = args, g = /^(\d+)-(\d+)$/.exec(plage ?? '');
   if (args.length !== 2 || FENETRES[lieu] === undefined || g === null || !(duree >= 180)) usage();
-  for (let k = Number(g[1]); k <= Number(g[2]); k++) console.log(JSON.stringify(await jouer(lieu, k, { racine, duree, termes, dit })));
+  for (let k = Number(g[1]); k <= Number(g[2]); k++) { const l = await jouer(lieu, k, { racine, duree, termes: termes || dit, dit }); console.log(JSON.stringify(dit ? enCourt(l) : l)); }
 }
