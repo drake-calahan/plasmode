@@ -1,1 +1,0 @@
-bash essais/outils/l7.sh 39b4973d750be64a4c1d2ea38b65abc44337cca4 c18x64 ordres4Pare 501 600 "2.parCellule=18,3.parCellule=64"
