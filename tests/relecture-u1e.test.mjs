@@ -59,7 +59,8 @@ test('U1e (c) partout : les deux boutons du temps diffèrent par le signe et par
       [{}, { choisie: 1, effective: null }, ['❚❚', 'Pause'], ['◷', '× 1']],
       // (vu au banc final-2 : « Reprendre » débordait du bouton de 56 px ; forme d'avant : ['▶', 'Reprendre'])
       [{ pause: true }, { choisie: 1, effective: null }, ['▶', 'Jouer'], ['◷', '× 1']],
-      [{}, { choisie: 0, effective: null }, ['❚❚', 'Pause'], ['◷', '× 0']],
+      // (refondu, décision 249 c, 9, T2b-19 : « × 0 » ? ; forme d'avant : « × 0 »)
+      [{}, { choisie: 0, effective: null }, ['❚❚', 'Pause'], ['◷', 'arrêt']],
       [{}, { choisie: 4, effective: null }, ['❚❚', 'Pause'], ['◷', '× 4']],
     ];
     for (const [etat, vitesse, pause, temps] of cas) {
@@ -111,7 +112,8 @@ test('U1e (c) Le détour : la bulle Cœur repu se pose sur ton épingle, dit ce 
   const b = R.bulle();
   assert.equal(b.id, 'repu');
   assert.deepEqual([b.ancre.genre, b.ancre.x, b.ancre.y], ['monde', 12, 9], 'sur l\'épingle, pas sur le cœur');
-  assert.equal(b.texte, `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${A1.bouton('poussee')}].`);
+  // (refondu, décision 249 c, 5, T2b-19 ; formes d'avant : « Cœur repu : ton Trésor est plein, ton cœur ne tire plus. », « Ton cœur est repu : ton Trésor est plein. »)
+  assert.equal(b.texte, `Ton Trésor est plein, ton cœur n'en prend plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${A1.bouton('poussee')}].`);
   // (refondu, décision 157 j ; forme d'avant : sans épingle, elle se posait sur le cœur et disait « Touche une épingle, la marque
   // d'un Appel : sa feuille offre [Poussée] ») sans épingle, elle attend
   const Q = creerRencontres({ lieu: 'detour', notions: ['poussee'], vues: 0b111 }), w = vide();
@@ -119,16 +121,17 @@ test('U1e (c) Le détour : la bulle Cœur repu se pose sur ton épingle, dit ce 
   Q.trame(w, 0, {});
   assert.equal(Q.bulle(), null);
   const l = A1.LIGNES_ACTE_I.find(x => x.id === 'detour.repu');
-  assert.equal(A1.texteLigne(l, {}), `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${A1.bouton('poussee')}] : elle y pousse jusqu'à 15 cellules en 6 s.`);   // (refondu à la décision 182 (a) du J3 ; forme d'avant : « elle y envoie 40 S. »)
+  assert.equal(A1.texteLigne(l, {}), `Ton Trésor est plein : ton cœur n'en prend plus. Avec un Appel libre, la feuille d'une épingle offre [${A1.bouton('poussee')}] : elle y pousse jusqu'à 15 cellules en 6 s.`);   // (refondu à la décision 182 (a) du J3 ; forme d'avant : « elle y envoie 40 S. »)
   for (const t of [b.texte, A1.texteLigne(l, {})]) conforme(t, 'repu');
 });
 
 test('U1e (c) Le détour : l\'Économie nomme ses quatre termes, sur deux lignes', () => {
+  // (refondu, décision 249 c, 4, T2b-19 : le quatrième terme dit qui a pris quoi, et se tait à zéro ; il a remplacé « Échanges ± N » à l'acte I. L'acte II garde le mot)
   assert.equal(TE.additionNommee({ revenu: 28, entretien: -16, pertes: -3, echanges: 0 }), 'Revenu + 28 · Entretien − 16\nPertes − 3 · Échanges ± 0');
   assert.equal(TE.additionNommee({ revenu: 12.4, entretien: -12.2, pertes: -0.6, echanges: 0.3 }), 'Revenu + 12 · Entretien − 12\nPertes − 1 · Échanges ± 0');
   const v = vueDe('detour', 900), B = v.bilan;
   const e = bandeau(v, 0, { j2: true }).economie;
-  assert.equal(e.addition, TE.additionNommee({ revenu: B[0], entretien: B[1], pertes: B[2], echanges: B[3] }));
+  assert.equal(e.addition, TE.additionNommee({ revenu: B[0], entretien: B[1], pertes: B[2], mot: '' }));
   for (const ligne of e.addition.split('\n')) conforme(ligne, 'addition nommée');
   // le DOM garde le saut de ligne
   assert.match(STYLE, /\.hud \.economie\.u1 \[data-role="economie-addition"\] \{ white-space: pre-line; \}/);

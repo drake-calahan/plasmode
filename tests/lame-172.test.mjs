@@ -148,7 +148,7 @@ test('172 (c) 2 : sans Appel libre, le bouton de la Lame et sa ligne d\'aide le 
   b.image(arme, false, 1); assert.equal(mot(), 'Lame'); assert.match(aide(), /Le tien : gratuit\. Une rivale : 1 Appel\.$/);   // (refondu, décision 244)
   assert.equal(aideOrdre({ arme: null, lame: false, jalons: [] }, 0), null);
   // la case d'un lecteur d'écran garde le nom de l'ordre et la cause
-  b.image(repos, false, 0); assert.match(net(role(parent, 'ordre-lame').getAttribute('aria-label') ?? ''), /^Lame, sans Appel libre$/);
+  b.image(repos, false, 0); assert.match(net(role(parent, 'ordre-lame').getAttribute('aria-label') ?? ''), /^Lame, 0 Appel libre$/);   // (refondu, décision 249 c, 3, T2b-19) forme d'avant : « Lame, sans Appel libre »
 });
 
 // une toile qui note les rectangles pleins, et les cellules qu'ils couvrent

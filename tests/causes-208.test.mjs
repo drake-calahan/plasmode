@@ -35,7 +35,8 @@ test('208 : un bras que rien ne sert dit pourquoi dès la première seconde, à 
   assert.equal(dire({ epingles: [APPEL, AUTRE], ordres: [ordre(), ordre()] }).souris, `Épingle 1. ${RIEN}`);
 });
 test('208 : ce qui l\'arrête n\'est pas toujours le sucre : un mur, Azur, une autre épingle d\'abord ; il le dit sans attendre', () => {
-  assert.equal(dire({ murs: ENCLOS }).souris, 'Un mur l\'arrête. Appelle au coin du mur, puis derrière.'); assert.equal(dire({ etrangers: BARRE }).souris, 'Azur lui barre le passage. Mords-la ou coupe-la ici.');
+  // (refondu, relecture du 27/12 (249 c) : forme d'avant : « Mords-la ou coupe-la ici. »)
+  assert.equal(dire({ murs: ENCLOS }).souris, 'Un mur l\'arrête. Appelle au coin du mur, puis derrière.'); assert.equal(dire({ etrangers: BARRE }).souris, 'Azur lui barre le passage. Touche-la ici, puis [Morsure], ou coupe-la avec [Lame].');
   const deux = dire({ epingles: [APPEL, AUTRE], ordres: [ordre(), ordre({ dabord: 1, servie: 40 })] }); assert.equal(deux.souris, 'Épingle 1. L\'épingle 2 passe d\'abord. Retire-lui [D\'abord], ou attends qu\'elle arrive.');
   assert.equal(deux.feuille.filter(t => /passe d'abord/.test(t)).length, 1, deux.feuille.join(' | '));
   for (const o of [{ murs: ENCLOS }, { etrangers: BARRE }]) assert.deepEqual(dire(o).signes, [], 'cinq secondes avant un signe (183)');

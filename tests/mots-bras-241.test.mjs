@@ -203,7 +203,8 @@ test('241 a : la souris, la ligne du bas et la feuille disent la phrase longue d
   const sucre = page(RIEN, 360), LENT = 'Ce bras a faim : il pousse lentement.'; assert.equal(net(sucre.au(80, 52)), LENT); assert.equal(feuille(sucre)[0], `${LENT} Prends d'abord un flocon plus près.`);
   const deux = page(DEUX, 360), APRES = 'L\'épingle 2 passe d\'abord : ce bras pousse lentement.'; assert.equal(net(deux.au(80, 52)), `Épingle 1. ${APRES}`); assert.equal(feuille(deux)[0], `${APRES} Lève l'autre, ou donne [D'abord] à celle-ci.`); assert.equal(feuille(deux, NOTIONS.filter(n => n !== 'priorite'))[0], `${APRES} Lève-la, ou attends qu'elle arrive.`);
   assert.equal(feuille(deux).filter(t => /passe d'abord/.test(t)).length, 1);
-  assert.match(net(page(FERME, 360).au(80, 52)), /^Azur lui barre le passage\. Mords-la/); assert.match(net(page(MUR, 360).au(80, 52)), /^Un mur l'arrête\./); assert.match(net(page(USE, 400).au(80, 52)), /^Ce bras s'use contre Azur\. Mords-la/); assert.match(feuille(page(USE, 400))[0], /^Ce bras s'use contre Azur\. Mords-la/);
+  // (refondu, relecture du 27/12 (249 c) : formes d'avant : « Mords-la ou coupe-la ici. » et « Mords-la, ou rappelle ton bras. »)
+  assert.match(net(page(FERME, 360).au(80, 52)), /^Azur lui barre le passage\. Touche-la ici, puis \[Morsure\]/); assert.match(net(page(MUR, 360).au(80, 52)), /^Un mur l'arrête\./); assert.match(net(page(USE, 400).au(80, 52)), /^Ce bras s'use contre Azur\. Touche-la, puis \[Morsure\]/); assert.match(feuille(page(USE, 400))[0], /^Ce bras s'use contre Azur\. Touche-la, puis \[Morsure\]/);
   // deux épingles au même sucre : aucune ne passe d'abord
   const egales = feuille(page(() => ({ epingles: [APPEL, AUTRE], ordres: [ordre(), ordre()] }), 360))[0]; assert.equal(egales, `${LENT} Garde moins d'Appels à la fois.`);
   for (const t of [LENT, APRES, egales, feuille(sucre)[0], feuille(deux)[0], feuille(deux, NOTIONS.filter(n => n !== 'priorite'))[0]]) conforme(t);

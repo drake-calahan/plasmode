@@ -80,6 +80,6 @@ export function vifAuPortrait(vue, p, o, pression = null) {
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return null;
   o.alerte = p.alerte === true; o.progres = p.progres;
   o.texte = o.alerte || p.hausse === true ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (sensDuCompte(V) << 2) | (coeurCache(vue) ? 16 : 0), M[VI_RESTE] | 0);
-  if (pression !== null && pression.texte !== '' && (pression.chute || pression.compte === 0)) { o.texte = pression.texte; o.alerte = pression.chute; }
+  if (pression !== null && pression.texte !== '' && (pression.chute || pression.compte === 0)) { o.texte = pression.court; o.alerte = pression.chute; }
   return o;
 }

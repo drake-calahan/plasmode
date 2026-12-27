@@ -54,7 +54,7 @@ export function genreDe(genre, texte) {
 export function sujetsDe(texte) {
   const t = texte.toLowerCase(), S = [];
   if (/attend du sucre|en attente|n'avance plus|manque de sucre/.test(t)) S.push('attente'); if (/abord/.test(t)) S.push('dabord');
-  if (/coupe d'azur|azur coupe|te couper|va couper/.test(t)) S.push('coupe'); if (/tombe/.test(t)) S.push('tombe'); if (/reste d'azur|un reste|coupé de son cœur|coupé du cœur/.test(t)) S.push('reste');
+  if (/coupe d'azur|azur coupe|te couper|va couper/.test(t)) S.push('coupe'); if (/tombe/.test(t)) S.push('tombe'); if (/reste d'azur|un reste|bras coupé d['’](?:azur|une rivale)|coupé de son cœur|coupé du cœur/.test(t)) S.push('reste');
   if (/manger ici|vient manger/.test(t)) S.push('mange'); if (/humeur/.test(t)) S.push('humeur'); if (/faim|affam/.test(t)) S.push('faim'); if (/s'use|usé/.test(t)) S.push('use'); if (/vide/.test(t)) S.push('vide');
   if (/cœur va|ton cœur (part|marche|avance)/.test(t)) S.push('marche'); if (/sur \d+/.test(t)) S.push('avance'); if (/mord/.test(t)) S.push('mord');
   return S;

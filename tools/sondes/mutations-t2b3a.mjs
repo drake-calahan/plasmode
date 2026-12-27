@@ -105,13 +105,13 @@ const MUTATIONS = [
   ['E5', 'moins tenu, il se vide', GA, 'a.nourries[g] < b.nourries[g] && a.miennes[g] >= b.miennes[g]', 'a.nourries[g] < b.nourries[g]', dits],
   ['E6', 'moins de cellules dessus ne se dit pas', GA, 'return a.miennes[g] < b.miennes[g] ? ETATS_FLOCON.moins : ', 'return ', dits],
   ['E7', 'une rivale déjà là compte comme si elle arrivait', GA, 'a.rivales[g] > b.rivales[g]', 'a.rivales[g] > 0', dits],
-  ['E8', 'deux flocons riches sont chacun « le flocon riche »', GA, 'if (riche(b) && seul(riche))', 'if (riche(b))', dits],
-  ['E9', 'le flocon du cœur se nomme par un côté', GA, '    if (floconSous(G, cx, cy) === numero) return NOMS_FLOCON.sous;\n', '', dits],
+  ['E8', 'deux flocons riches sont chacun « le flocon riche »', GA, 'if (b.riche && !L.some(q => q !== b && q.numero !== dessous && q.riche))', 'if (b.riche)', dits],
+  ['E9', 'le flocon du cœur se nomme par un côté', GA, ' if (dessous === numero) return NOMS_FLOCON.sous;', '', dits],
   ['E10', 'deux flocons du même côté ont le même nom', GA, 'return seul(croix) ? croix(b) :', 'return true ? croix(b) :', dits],
-  ['E11', 'repris en route, un flocon est « de départ »', GA, 'if (vus++ === 0 && t < POULS)', 'if (vus++ === 0)', dits],
+  ['E11', 'repris en route, un flocon est « de départ »', GA, 'if (lieu === null && vus++ === 0 && t < POULS)', 'if (lieu === null && vus++ === 0)', dits],
   ['E12', 'un flocon prend la direction d\'un autre', GA, ': montre(k) ? k :', ': true ? k :', dits],
-  ['E13', 'un flocon riche sans direction à lui n\'est plus riche', GA, 'riche(b) ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;', 'NOMS_FLOCON.un;', dits],
-  ['E14', 'sans cœur, tout flocon est « sous ton cœur »', GA, 'if (b < 0 || h < 0) return NOMS_FLOCON.un;', 'if (b < 0 || h < 0) return NOMS_FLOCON.sous;', dits],
+  ['E13', 'un flocon riche sans direction à lui n\'est plus riche', GA, ': b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;', ': NOMS_FLOCON.un;', dits],
+  ['E14', 'un flocon que l\'écran ne connaît pas est « sous ton cœur »', GA, 'if (b === undefined) return NOMS_FLOCON.un;', 'if (b === undefined) return NOMS_FLOCON.sous;', dits],
   // F : qui, et où (194 b)
   ['F1', 'parmi deux rivales, la dernière est accusée', GA, 'return n === 1 ? soucheDe(vue, qui) : 0;', 'return n > 0 ? soucheDe(vue, qui) : 0;', dits],
   ['F2', 'tout ce qui use est un reste', GA, 'c.reste = griffes > 0;', 'c.reste = true;', dits],
@@ -221,13 +221,13 @@ const MUTATIONS = [
   ['I2', 'le signe n\'a pas de nom pour un lecteur d\'écran', HU, "  ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);\n", '', dits],
   ['I3', 'le signe ne se touche que sur sa rangée', HU, 'height: calc(44px * var(--e, 1)); transform: translateY(-50%); }\n.hud .economie .cause', 'height: calc(20px * var(--e, 1)); transform: translateY(-50%); }\n.hud .economie .cause', dits],
   ['I4', 'une hausse de la couleur d\'une chute', HU, '.hud .gain[data-ton="hausse"] { color: #9be8b0; }', '.hud .gain[data-ton="hausse"] { color: #ffb3a2; }', dits],
-  ['I5', 'au portrait, la rangée ne s\'ouvre pas', HU, "bouton('place gain', 'gain', hud, '', () => controle.bouton('bilan'))", "bouton('place gain', 'gain', hud, '', () => {})", dits],
+  ['I5', 'au portrait, la rangée ne s\'ouvre pas', HU, "() => controle.bouton(gainB.getAttribute('data-touche') === '1' ? 'usure' : 'bilan'))", "() => {})", dits],   // (motif refondu, décision 251 c, 4)
   ['I6', 'l\'état du corps prend la place de « Cœur repu »', HU, "if (gain.ton === 'etat' && (!libre || b.alterne !== null)) return null;", "if (gain.ton === 'etat' && !libre) return null;", dits],
   ['I7', 'sous une menace, l\'état du corps cache l\'addition', HU, "if (gain.ton === 'etat' && (!libre || b.alterne !== null)) return null;", "if (gain.ton === 'etat' && b.alterne !== null) return null;", dits],
   ['I8', 'une cause s\'écrit sur « Cœur repu »', HU, 'o.place = p.gain; b.alterne = null; }', 'o.place = p.gain; }', dits],
   ['I9', 'sous une menace, la cause ne se dit pas', HU, 'gp !== null && gp.dansAddition ? gp.texte : b.addition', 'b.addition', dits],
   ['I10', 'au portrait, rien ne montre qu\'elle s\'ouvre', HU, '.hud .addition::after, .hud .gain::after { content: "›";', '.hud .addition::after, .hud .gain::after { content: "";', dits],
-  ['I11', 'le panneau ne s\'élargit pas pour une cause longue', HU, '  if (ec.cause) w = Math.max(w, longueur(ec.cause) * 7 * e);\n', '', dits],
+  ['I11', 'le panneau ne s\'élargit pas pour une cause longue', HU, '  if (ec.cause) w = Math.max(w, (longueur(ec.cause) + (ec.causeOu ? 2 : 0)) * 7 * e);\n', '', dits],   // (motif refondu, décision 251 c, 4)
   ['I12', 'au portrait, une puce d\'apparition peut la couvrir', HU, 'F[1] = m.gain !== null ? m.gain.place : P.alterne;', 'F[1] = P.alterne;', dits],
   ['I13', 'le Trésor garde ses mots d\'avant sans sa jauge', HU, 'ec.sens = sens; ec.jauge', 'ec.sens = 0; ec.jauge', dits],
   ['I14', 'au portrait large, [Poussée] reste sur une seconde rangée, sous le bas de la feuille', HU, 'repeat(auto-fill, minmax(96px, max-content))', 'repeat(3, max-content)', ['tests/fenetre-197.test.mjs']],
@@ -247,7 +247,7 @@ const MUTATIONS = [
   ['P10', 'écrit « Trésor vide à t »', TG, '`Trésor baisse à ${t}`', '`Trésor vide à ${t}`', dits],
   ['P11', 'écrit « Trésor tient t »', TG, '`Trésor reste à ${t}`', '`Trésor tient ${t}`', dits],
   ['P12', 'écrit « Trésor t : il ne prend rien »', TG, '\'le gain va au corps\', \'le corps garde', '\'il ne prend rien\', \'le corps garde', dits],   // (refait à T2b-12, 228 e)
-  ['P13', 'écrit au téléphone la phrase entière', TG, 'etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens', 'sens', dits],   // (refait à T2b-12, 228 e)
+  ['P13', 'écrit au téléphone la phrase entière', TG, '(etroit && senSansJauge(sens)) || ', '', dits],   // (refait à T2b-12, 228 e)
   ['P14', 'écrit « Détail »', TG, '\'Détail ›\'', '\'Détail\'', dits],
   ['P15', 'écrit « Ouvrir »', TG, '\'Ouvrir le détail de ton gain\'', '\'Ouvrir\'', dits],
   ['P16', 'écrit « de gauche , du bas à droite »', TG, '\'de droite\', \'du bas à droite\'', '\'de gauche\', \'du bas à droite\'', dits],
@@ -255,7 +255,7 @@ const MUTATIONS = [
   ['P18', 'écrit « du début : nom »', TG, '\'de départ\' : nom', '\'du début\' : nom', dits],
   ['P19', 'écrit « le plus gros : nom === NOMS_FLOCON.sous »', TG, '\'riche\' : nom === NOMS_FLOCON.sous', '\'le plus gros\' : nom === NOMS_FLOCON.sous', dits],
   ['P20', 'écrit « du cœur : DE_LIEU »', TG, '\'sous ton cœur\' : DE_LIEU', '\'du cœur\' : DE_LIEU', dits],
-  ['P21', 'écrit « nom === NOMS_FLOCON.depart ? le : ton »', TG, '`${nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? \'ton\' : \'le\'}', '`${nom === NOMS_FLOCON.depart ? \'le\' : \'ton\'}', dits],
+  ['P21', 'écrit « nom === NOMS_FLOCON.depart ? le : ton »', TG, '`${nom === NOMS_FLOCON.depart ? \'ton\' : \'le\'}', '`${nom === NOMS_FLOCON.depart ? \'le\' : \'ton\'}', dits],
   ['P22', 'écrit « à ton nomFlocon(nom) : à ton nomFlocon(nom) »', TG, '`à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`', '`à ton ${nomFlocon(nom)}` : `à ton ${nomFlocon(nom)}`', dits],
   ['P23', 'écrit « [ la gauche , le bas à droite , le bas , le bas à gauche , la droite »', TG, '[\'la droite\', \'le bas à droite\', \'le bas\', \'le bas à gauche\', \'la gauche\'', '[\'la gauche\', \'le bas à droite\', \'le bas\', \'le bas à gauche\', \'la droite\'', dits],
   ['P24', 'écrit « , versOu(lieu) »', TG, '`, surtout ${versOu(lieu)}`', '`, ${versOu(lieu)}`', dits],
@@ -273,7 +273,7 @@ const MUTATIONS = [
   ['P36', 'écrit « Moins volé à nomSouche(c.souche) »', TG, '`Moins pris à ${nomSouche(c.souche)}`', '`Moins volé à ${nomSouche(c.souche)}`', dits],
   ['P37', 'écrit « Moins de rivales »', TG, '\'Moins pris aux rivales\'', '\'Moins de rivales\'', dits],
   ['P38', 'écrit « c.souche === 0 ? Usé »', TG, 'c.souche === 0 ? \'Usé au contact\'', 'c.souche === 0 ? \'Usé\'', dits],
-  ['P39', 'écrit « un bout deElle(c) : souche(c) ), c »', TG, '`un reste ${deElle(c)}` : souche(c)}`), c', '`un bout ${deElle(c)}` : souche(c)}`), c', dits],
+  ['P39', 'écrit « un bout deElle(c) : souche(c) ), c »', TG, '`${BRAS_COUPE} ${deElle(c)}` : souche(c)}`), c', '`un bout ${deElle(c)}` : souche(c)}`), c', dits],   // (motif refondu, décision 251 c, 4)
   ['P40', 'écrit « nomSouche(c.souche) t a mordu »', TG, '`${nomSouche(c.souche)} t\'a coupé`', '`${nomSouche(c.souche)} t\'a mordu`', dits],
   ['P41', 'écrit « On t a coupé »', TG, '\'Une rivale t\\\'a coupé\'', '\'On t\\\'a coupé\'', dits],
   ['P42', 'écrit « Une coupe »', TG, '() => \'Ta coupe\'', '() => \'Une coupe\'', dits],

@@ -1,0 +1,94 @@
+// Un flocon garde son nom (décision 245 b du J3 ; lot T3-3, point 4). Un joueur neuf a lu le même flocon « de droite », « du haut », puis « du haut à droite » : sa direction se prenait depuis ton cœur, qui
+// marche, et parmi les seuls flocons révélés, qui se révèlent. Elle se prend depuis le milieu de la boîte, parmi tous les flocons du lieu. Et la flèche « Sortie » ne bouge pas pendant un aperçu (242 c).
+// Mutations qui doivent faire échouer ces essais : tools/sondes/mutations-t33.mjs, série N.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { creerGain } from '../src/interface/gain.js';
+import { nomFlocon, ligneCause, phraseCause, FAMILLES } from '../src/interface/textes/gain.js';
+import { classeDe } from '../src/interface/textes/eveil.js';
+import { ecranDuLieu } from '../src/jeu/page.js';
+import { avancerPartie, creerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
+import { creerReperes } from '../src/interface/reperes.js';
+import { creerCamera, redimensionner, poserBoite, deplacer, versEcran } from '../src/interface/camera.js';
+import { disposition, zoneFantome } from '../src/interface/hud.js';
+import * as F from '../src/interface/lecteur-trame.js';
+import { relever } from './aides/lexique.mjs';
+
+const net = t => t.replaceAll('\u00a0', ' ').replaceAll('’', '\'');
+/** La dernière trame d'une partie, copiée. */
+function derniereTrame(P) { let v = null; for (let q = prendreTrame(P); q; q = prendreTrame(P)) { v = F.creerLecteur().lire(q.buffer.slice(0)); rendreTrame(P, q.buffer); } return v; }
+const lireLieu = nom => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${nom}.json`, import.meta.url), 'utf8'));
+const LIEUX = ['eveil', 'detour', 'contact', 'lampe', 'carmin', 'dedale'];
+/** Une vue où ton cœur est en (x, y) et où les flocons `vus` (numéros) sont révélés. */
+function vueDe(lieu, [x, y], vus) {
+  const G = new Float32Array(F.GI_LIGNES * F.GI_LARGEUR).fill(F.VIDE), C = new Float32Array(F.CO_LIGNES * F.CO_LARGEUR).fill(-1); C[F.CO_X] = x; C[F.CO_Y] = y;
+  vus.forEach((n, r) => { const g = lieu.gisements.find(q => q.numero === n); G.set([n, g.x, g.y, 100, 13 * (g.parCellule ?? 0), 0, 2], r * F.GI_LARGEUR); });
+  return { W: lieu.largeur, H: lieu.hauteur, gisements: G, coeurs: C };
+}
+
+test('245 (b) : chaque flocon a un nom à lui dans son lieu, celui de sa place dans la boîte ; deux flocons du même côté se disent « de gauche » et « tout à gauche »', () => {
+  const noms = Object.fromEntries(LIEUX.map(nom => { const L = lireLieu(nom), g = creerGain(ecranDuLieu(L)), v = vueDe(L, [L.depart.x, L.depart.y], []); return [nom, L.gisements.map(q => nomFlocon(g.nom(v, q.numero)).replace('flocon ', ''))]; }));
+  // (réuni avec T2b-19, décision 249 c, 8) celui du départ se nomme par son côté, comme les autres ; au milieu de la boîte, à L'éveil et au Dédale, aucun côté ne le montre. Forme d'avant : « de départ » partout
+  assert.deepEqual(noms, {
+    eveil: ['de départ', 'de droite', 'du haut', 'riche', 'du bas à gauche'],
+    detour: ['du haut', 'du haut à gauche', 'du haut à droite', 'riche', 'de gauche', 'de droite'],
+    contact: ['tout à gauche', 'du haut à gauche', 'riche', 'de droite', 'du haut', 'du bas'],
+    lampe: ['du haut', 'du haut à gauche', 'de droite', 'du bas', 'de gauche', 'du haut à droite', 'du bas à gauche'],
+    carmin: ['de gauche', 'du haut à gauche', 'du bas à gauche', 'riche', 'de droite', 'du haut à droite', 'du bas à droite', 'tout en haut à gauche', 'du bas'],
+    dedale: ['de départ', 'de droite', 'de gauche', 'riche', 'tout en haut', 'du bas', 'tout à gauche', 'du bas à gauche', 'du haut à gauche', 'du haut'],
+  });
+  for (const nom of LIEUX) assert.equal(new Set(noms[nom]).size, noms[nom].length, `${nom} : deux flocons, deux noms`);
+});
+
+test('245 (b) : son nom ne change ni quand ton cœur marche, ni quand un autre flocon se révèle, ni à la reprise d\'une partie', () => {
+  for (const nom of LIEUX) {
+    const L = lireLieu(nom), tous = L.gisements.map(g => g.numero), g = creerGain(ecranDuLieu(L)), dits = tous.map(n => nomFlocon(g.nom(vueDe(L, [L.depart.x, L.depart.y], tous), n)));
+    for (const coeur of [[5, 5], [L.largeur - 6, 40], ...L.gisements.map(q => [q.x, q.y]), [-1, -1]]) for (const vus of [tous, []]) for (const n of tous) assert.equal(nomFlocon(g.nom(vueDe(L, coeur, vus.length === 0 ? [n] : vus), n)), dits[n], `${nom}, le flocon ${n}, ton cœur en ${coeur}`);
+  }
+});
+
+test('245 (b) : la page passe au gain les flocons de son lieu, avec leur richesse, celle que la trame donne ; sans lieu, il nomme ceux que la trame montre', () => {
+  for (const nom of LIEUX) {
+    const L = lireLieu(nom), e = ecranDuLieu(L), P = creerPartie(L, { graine: 3847 }); avancerPartie(P, 2); const v = derniereTrame(P);
+    assert.equal(e.flocons.length, L.gisements.length, nom); assert.deepEqual(e.flocons.filter(f => f.depart).map(f => f.numero), [0], `${nom} : celui du départ`);
+    for (let r = 0, vus = 0; r < F.GI_LIGNES; r++) {
+      const b = r * F.GI_LARGEUR, n = v.gisements[b + F.GI_NUMERO]; if (n === F.VIDE) { assert.ok(vus > 0, nom); continue; } vus++;
+      const f = e.flocons.find(q => q.numero === n); assert.deepEqual([f.x, f.y, f.riche], [v.gisements[b + F.GI_X], v.gisements[b + F.GI_Y], classeDe(v.gisements[b + F.GI_RESTE_INITIAL]) === 2], `${nom}, le flocon ${n}`);
+    }
+  }
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /const ressenti = creerRessenti\(lieuEcran\)/);
+  const L = lireLieu('dedale'), nu = creerGain(); assert.equal(nomFlocon(nu.nom(vueDe(L, [30, 60], [6]), 6)), 'flocon de gauche'); assert.equal(nomFlocon(nu.nom(vueDe(L, [30, 60], [2, 6]), 6)), 'flocon tout à gauche');
+});
+
+test('245 (b) : les mots neufs se lisent dans le panneau et dans sa feuille', () => {
+  const c = { famille: FAMILLES.flocon, etat: 0, nom: 12, part: 9, souche: 0, lieu: -1, hausse: false }; assert.equal(net(ligneCause(c)), 'Flocon tout à gauche vide : vises-en un autre'); assert.equal(net(phraseCause(c)[0]), 'Le flocon tout à gauche est vide : 9 S de moins');
+  for (let n = 8; n < 16; n++) assert.deepEqual(relever(net(ligneCause({ ...c, nom: n }))), [], String(n));
+});
+
+// ---------------------------------------------------------------- la flèche de la sortie
+const Q = { pas: 60, x: 104, y: 72, ux: 0.97, uy: 0.23 };
+/** Les repères d'une page du dédale à L × H, posés sous des panneaux : `poser({ durs, bande, jalons, bouge })` rend la place de la flèche. */
+function repere(L, H) {
+  const D = disposition(L, H, { j2: true, u1: L > H, portraitU1: L <= H }), P = creerPartie(lireLieu('dedale'), { graine: 3847 }); avancerPartie(P, 1); const vue = derniereTrame(P), c = creerCamera({ largeur: 124, hauteur: 124, j2: true }), r = creerReperes(); redimensionner(c, L, H, D.marges); poserBoite(c, { cx: 62, cy: 62, rayon: 60 });
+  const poser = ({ durs = [], bande = null, jalons = null, sortie = Q } = {}) => { r.poser({ vue, camera: c, sortie, e: Math.max(1, D.e), largeur: L, hauteur: H, durs: bande === null ? durs : [...durs, bande], bande, jalons }); const s = r.sortie; return s.vue ? [s.ici, Math.round(s.x), Math.round(s.y), s.ux.toFixed(2), s.uy.toFixed(2)] : null; };
+  return { D, c, poser };
+}
+test('242 (c) : la flèche « Sortie » ne bouge pas pendant un aperçu, même sous sa bande ou contre les jalons qu\'il pose ; l\'aperçu fermé, elle se range comme avant', () => {
+  for (const [L, H] of [[1400, 966], [823, 707], [390, 844]]) {
+    const { D, c, poser } = repere(L, H), p = versEcran(c, Q.x, Q.y), bande = { x: p.x - 70, y: p.y - 60, l: 140, h: 120 }, avant = poser(); assert.ok(avant !== null, `${L}`);
+    assert.deepEqual(poser({ bande, jalons: [{ x: Q.x + 1, y: Q.y }] }), avant, `${L} : sous la bande`); assert.deepEqual(poser({ bande }), avant);
+    // une feuille n'est pas un aperçu : la flèche en sort, comme avant ; et l'aperçu ouvert sur cette feuille la laisse là où elle s'est rangée
+    const range = poser({ durs: [bande] }); assert.notDeepEqual(range, avant, `${L} : sous une feuille`); assert.deepEqual(poser({ durs: [], bande: { x: 0, y: 0, l: 10, h: 10 } }), range); assert.deepEqual(poser(), avant, 'l\'aperçu fermé');
+    assert.ok(zoneFantome(D, {}).h > 0);
+  }
+});
+test('242 (c) : pendant un aperçu, elle suit pourtant la carte que tu déplaces, et la bande ne la chasse toujours pas ; une autre partie ne garde rien', () => {
+  const { c, poser } = repere(1400, 966), avant = poser(), p = versEcran(c, Q.x, Q.y), bande = { x: p.x - 200, y: p.y - 60, l: 400, h: 120 };
+  deplacer(c, -40, 0); const apres = poser({ bande }), ici = versEcran(c, Q.x, Q.y); assert.ok(Math.abs((apres[1] - avant[1]) - (ici.x - p.x)) <= 1 && apres[2] === avant[2], `${avant} ${apres}`); assert.notEqual(apres[1], avant[1]);
+  // ouvert dès la première image : à sa place, sans la bande
+  const neuf = repere(1400, 966); assert.deepEqual(neuf.poser({ bande }), avant); assert.equal(neuf.poser({ bande, sortie: null }), null, 'sorti, plus de flèche');
+});
+test('242 (c) : la page dit aux repères quelle place est celle de l\'aperçu', () => {
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeReperes\.bande = etat\.fantome \? d\.bande : null;[^\n]*\n\s*reperes\.poser\(entreeReperes\)/);
+});

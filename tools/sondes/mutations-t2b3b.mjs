@@ -16,7 +16,9 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const CP = 'src/logique/coups.js', CO = 'src/logique/contact.js', MO = 'src/logique/monde.js', CR = 'src/logique/corps.js', TR = 'src/logique/trame.js', QC = 'src/interface/ce-qui-a-compte.js', FI = 'src/interface/textes/fins.js', FA = 'src/interface/fin-azur.js', RA = 'src/interface/repas-azur.js';
 const NO = 'src/interface/nourrice.js', EC = 'src/interface/ecran-j2.js', VI = 'src/interface/visee.js', CA = 'src/interface/carnet.js', VE = 'src/interface/vue-ecran.js', PM = 'src/interface/portee-morsure.js', CT = 'src/interface/controle.js', RE = 'src/interface/ressenti.js', A1 = 'src/interface/textes/acte1.js';
 const AN = 'src/interface/annonces.js', FT = 'src/jeu/fantome.js', PA = 'src/jeu/partie.js', HU = 'src/interface/hud.js', TE = 'src/interface/textes/ressenti.js', OF = 'src/interface/offre.js', OR = 'src/interface/ordres.js', TO = 'src/interface/textes/ordres.js';
-const coups = ['tests/coups-194.test.mjs'], lignes = ['tests/coupes-carte-194.test.mjs'], compter = ['tests/compte-163.test.mjs'], temps = ['tests/temps-194.test.mjs'], gardes = ['tests/gardes-194.test.mjs'], carte195 = ['tests/carte-195.test.mjs'], restes = ['tests/restes-194.test.mjs'];
+const coups = ['tests/coups-194.test.mjs'], lignes = ['tests/coupes-carte-194.test.mjs'], compter = ['tests/compte-163.test.mjs'], temps = ['tests/temps-194.test.mjs'], gardes = ['tests/gardes-194.test.mjs'], carte195 = ['tests/carte-195.test.mjs'], restes = ['tests/restes-194.test.mjs'], carteFin = ['tests/carte-fin-t33.test.mjs'];
+// (T3-3, retouche de la décision 250 : la carte perdue de Premier contact dit ce qui s'est passé, une cause, un geste ; D2, D6 à D9, D19, F1, F7 et L6 à L13 suivent sa forme. Avant : le geste sur la première ligne, « À la
+// fin, elle mangeait sur … », et le but dessous)
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // A : ce que tes coups prennent se mesure au tic même (194 d, 167 entière ; T5, T13, T17)
@@ -57,14 +59,14 @@ const MUTATIONS = [
   ['C9', 'une coupe qui n\'a tué personne en tue zéro', FI, "tuees === 0 ? 'aucune cellule' : tuees === 1", 'tuees === 1', lignes],
   // D : perdue au temps, ce qui a manqué (194 e)
   ['D1', 'la carte garde la phrase générale', EC, "lieu === 'contact' ? releverFin(derniere, azur)", "lieu === 'contact' ? null", temps],
-  ['D2', 'le compte qui courait encore se tait', FI, 'if (f.compte > 0 && f.compte === azur.serie) {', 'if (false) {', temps],
+  ['D2', 'le compte qui courait encore se tait', FI, 'if (courait(azur, f)) return `Au temps', 'if (false) return `Au temps', temps],
   ['D3', 'un compte plus court que le plus long passe pour lui', FI, 'f.compte > 0 && f.compte === azur.serie', 'f.compte > 0', temps],
   ['D4', 'la faim se dit pression', FI, 'Au temps écoulé, ${f.siege ? ', 'Au temps écoulé, ${!f.siege ? ', temps],
   ['D5', 'deux secondes de faim suffisent pour « la même chose plus tôt »', FI, 'ASSEZ = 3', 'ASSEZ = 1', temps],
-  ['D6', 'affamée trop peu, la carte ne dit pas où elle mangeait à la fin', FI, "${f.n > 0 ? ` À la fin, elle ${repas}` : ''} ${geste}", ' ${geste}', temps],
-  ['D7', 'sans plus un flocon, elle « mangeait »', FI, 'return f.n > 0 ? `Azur ${repas} ${geste}`', 'return f.n >= 0 ? `Azur ${repas} ${geste}`', temps],
-  ['D8', 'à ta merci sans choix, la carte ne dit pas quoi faire', FI, "const CHOISIS = 'Choisis Dévorer ou Épargner tant que le temps est arrêté.';", "const CHOISIS = '';", temps],
-  ['D9', 'son cœur mort avant ton choix se dit comme un choix trop lent', FI, "if (azur.merci === 'coeurMort') return", 'if (false) return', temps],
+  ['D6', 'affamée trop peu, la carte ne dit plus combien', FI, 'if (azur.serie > 0) return tropPeu(azur);', '', temps],
+  ['D7', 'sans plus un flocon, elle « mangeait »', FI, 'return f.n > 0 ? `Azur mangeait', 'return f.n >= 0 ? `Azur mangeait', temps],
+  ['D8', 'à ta merci sans choix, la carte ne dit pas quoi faire', FI, 'choisis Dévorer ou Épargner tant que le temps est arrêté.`]', 'choisis.`]', temps],
+  ['D9', 'son cœur mort avant ton choix se dit comme un choix trop lent', FI, "azur.merci === 'coeurMort' ? 'son cœur est mort avant ton choix' : ", '', temps],
   ['D10', 'La lampe : l\'inverse de ce qui a manqué', FI, "export const finLampe = tenu => (tenu ?", 'export const finLampe = tenu => (!tenu ?', temps],
   ['D11', 'La lampe : tenu sans avoir touché le caché passe pour non tenu', EC, 'derniere.objectif[OB_PROGRES] >= 999', 'derniere.objectif[OB_PROGRES] >= 1000', temps],
   ['D12', 'La lampe garde la phrase générale', EC, "lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ?", "lieu === 'lampe' && false ?", temps],
@@ -75,7 +77,7 @@ const MUTATIONS = [
   ['D16', 'gagnée ainsi, la carte ne dit que la faim', FI, "${azur.melee ? ' ou le cœur pressé' : ''}", '', lignes],
   ['D17', 'elle nomme ce qui a compté', FI, 'azur !== null && azur.siege && (aMerci', 'azur !== null && (azur.siege || azur.melee) && (aMerci', lignes],
   ['D18', 'perdue, trop peu de temps, elle ne dit que la pression', FI, "azur.melee ? 'Sans flocon ou le cœur pressé, le compte d\\'Azur n\\'est monté qu\\'à' : ", '', temps],
-  ['D19', 'le compte qui court encore ne dit que la pression', FI, "${!f.siege && !f.melee ? 'Presse-le plus tôt.' : ", "${!f.siege ? 'Presse-le plus tôt.' : ", temps],
+  ['D19', 'le compte qui court encore ne dit que la pression', FI, 'if (!f.siege && !f.melee) return [plus', 'if (!f.siege) return [plus', temps],
   ['D20', 'à ta merci, ses pas de faim montent encore', CP, ' || (l.fin >= 0 && l.fin !== monde.tic + MERCI.duree)', '', coups],
   ['D21', 'un compte repris d\'une sauvegarde d\'avant se dit connu', CP, 'C.faims.fill(-1 - MERCI.pas);', '', coups],
   ['D22', 'un compte inconnu se dit toujours de pression', VE, '(V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? k : 0;', '0;', lignes],
@@ -92,13 +94,13 @@ const MUTATIONS = [
   ['E9', 'la même date se dit deux fois', FI, '[...new Set(dates.map(t => (t === 0 ? \'le début\' : datee(fin) ? reste(t, fin) : duree(t + 1))))]', 'dates.map(t => (t === 0 ? \'le début\' : datee(fin) ? reste(t, fin) : duree(t + 1)))', temps],
   ['E10', 'son dernier flocon est le premier', FA, 'l.sort((a, b) => s.debut[a] - s.debut[b] || a - b);', 'l.sort((a, b) => s.debut[b] - s.debut[a] || a - b);', temps],
   // F : le geste, un par façon de perdre (194 e)
-  ['F1', 'un trait qui l\'affame ne se conseille pas', FI, "if (f.trait) return 'Tranche", "if (false) return 'Tranche", temps],
+  ['F1', 'un trait qui l\'affame ne se conseille pas', FI, 'if (f.trait) return', 'if (false) return', temps],
   ['F2', 'un trait se conseille sans être sûr', FA, 'trait: vu && l.length > 0 && unTraitAffame(vue, coeur)', 'trait: vu && l.length > 0', temps],
   ['F3', 'une voisine dans l\'ombre ne compte pas pour un flocon', FA, '!coeurMange(vue, coeur, ote, true)) return true;', '!coeurMange(vue, coeur, ote, false)) return true;', temps],
   ['F4', 'un trait posé sur son cœur passe', FA, 'if (!ote(coeur) && !coeurMange', 'if (!coeurMange', temps],
   ['F5', 'un flocon gagné tôt se conseille', FI, 'f.dernier >= A_PORTEE && !f.encore', 'f.dernier >= 0 && !f.encore', temps],
   ['F6', 'un flocon que tu tiens toujours se conseille', FI, 'f.dernier >= A_PORTEE && !f.encore', 'f.dernier >= A_PORTEE', temps],
-  ['F7', 'un flocon que tu tenais se dit jamais tenu', FI, 'if (f.tenu >= 0) return', 'if (false) return', temps],
+  ['F7', 'un flocon que tu tenais se dit jamais tenu', FI, 'if (f.tenu < 0) return', 'if (true) return', temps],
   ['F8', 'son cœur posé sur son flocon ne se dit pas', FI, 'if (f.dessus) return', 'if (false) return', temps],
   ['F9', 'son cœur caché, la carte dit de le presser', FI, 'if (!f.vu) return', 'if (false) return', temps],
   ['F10', 'l\'ombre autour d\'elle ne se dit pas', FI, 'return f.ombre && f.n > 0 ?', 'return false ?', temps],
@@ -146,14 +148,14 @@ const MUTATIONS = [
   ['L3', 'la petite Morsure qui a pris ses derniers S se tait', FI, 'else if (!nommee && compte.baisse > 0 && compte.parMorsure) l.push', 'else if (false) l.push', carte195],
   ['L4', '« ce qui a compté » et la ligne d\'après nomment la même petite Morsure', FI, 'else if (!nommee && compte.baisse > 0', 'else if (compte.baisse > 0', carte195],
   ['L5', 'une coupe qui a pris ses derniers S passe pour une Morsure', FI, 'compte.baisse > 0 && compte.parMorsure) l.push', 'compte.baisse > 0) l.push', carte195],
-  ['L6', 'sous un geste, les trois façons se redisent (forme d\'avant)', FI, "(lieu === 'contact' ? butContact(cause, azur, fin) : null) ?? pourGagner(lieu)", 'pourGagner(lieu)', carte195],
-  ['L7', 'sous un geste, la carte perd le but', FI, "return azur.serie > 0 || fin.n === 0 ? '' : but;", "return '';", carte195],
-  ['L8', 'la cause dit déjà les 6 s, et le but les redit', FI, "return azur.serie > 0 || fin.n === 0 ? '' : but;", "return fin.n === 0 ? '' : but;", carte195],
-  ['L9', 'son dernier flocon perdu, le but se redit', FI, "return azur.serie > 0 || fin.n === 0 ? '' : but;", "return azur.serie > 0 ? '' : but;", carte195],
-  ['L10', 'à ta merci sans choix, le but se redit', FI, "if (azur.merci !== null) return '';", 'if (azur.merci !== null) return but;', carte195],
-  ['L11', 'dévoré par Azur, les trois façons reviennent', FI, 'return azur.devore === true ? but : null;', 'return null;', carte195],
-  ['L12', 'ton cœur mort sans elle, la carte ne dit plus que le but', FI, 'return azur.devore === true ? but : null;', 'return but;', carte195],
-  ['L13', 'sans rien savoir d\'Azur, la carte ne dit plus que le but', FI, 'if (fin === null) return null;', 'if (fin === null) return but;', carte195],
+  ['L6', 'sous un geste, celui du lieu se redit (forme d\'avant)', FI, 'if (!lignes.some(l => l?.startsWith(GAGNER))) lignes.push', 'lignes.push', carte195],
+  ['L7', 'le geste de cette partie se perd, celui du lieu revient', FI, ', `${GAGNER}${geste}`]; }', ']; }', carte195],
+  ['L8', 'la carte ne dit plus ce qui a manqué', FI, ', `${MANQUE}${manque}`', '', carte195],
+  ['L9', 'tes coupes se lisent comme une cause', FI, 'lignes.push(FAIT + c);', 'lignes.push(c);', carteFin],
+  ['L10', 'à ta merci sans choix, une cause redit la première ligne', FI, "'tu n\\'as pas choisi à temps'}.`, ", "'tu n\\'as pas choisi à temps'}.`, `${MANQUE}un choix.`, ", carte195],
+  ['L11', 'dévoré par Azur, le geste du lieu revient', FI, ', `${GAGNER}tranche à la Lame ce qui presse ton cœur, sans attendre.`]', ']', carte195],
+  ['L12', 'ton cœur mort sans elle, la carte l\'accuse', FI, 'return azur.devore ? [', 'return true ? [', carte195],
+  ['L13', 'les secondes qui manquaient sont celles de la règle', FI, 'secondes(azur.pas - azur.serie)', 'secondes(azur.pas)', temps],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

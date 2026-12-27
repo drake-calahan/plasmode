@@ -114,12 +114,13 @@ test('186 (b) : pendant l\'ordre, ni l\'étiquette de la faim, ni sa phrase au c
 
 // (vu sur la vraie page, partie du joueur neuf, graine 13 à 4:00 : « Trésor plein : dépense-le (Déplacer le cœur) » pendant trois secondes sous « Trésor 12 / 15 S »,
 // le cœur déjà en route vers la cellule où le joueur l'envoyait)
-test('186 (b) : pendant l\'ordre, « Trésor plein : dépense-le » ne propose plus de déplacer le cœur ; sans ordre, comme avant', () => {
+// (refondus, décision 249 c, T2b-19 : la phrase dit le geste, qu'aucun bouton ne nommait ; forme d'avant : « Trésor plein : dépense-le (Déplacer le cœur) »)
+test('186 (b) : pendant l\'ordre, « Trésor plein » ne propose plus de déplacer le cœur ; sans ordre, comme avant', () => {
   const plein = (ordre, notions) => {
     const v = vueOrdonnee({ tresor: [60, 0, 0] }); if (!ordre) v.chemins.fill(0); v.budget[F.BP_PLEIN] = 3;
     return net(modeleHud({ vue: v, etat: {}, camera: cameraDe(v), disposition: disposition(1400, 966), notions }).bandeau.economie?.plein ?? null);
   };
-  assert.equal(plein(false, ['deplacerCoeur']), 'Trésor plein : dépense-le (Déplacer le cœur)'); assert.equal(plein(true, ['deplacerCoeur']), '');
+  assert.equal(plein(false, ['deplacerCoeur']), 'Trésor plein : déplace ton cœur, 2 S par pas'); assert.equal(plein(true, ['deplacerCoeur']), '');
   assert.equal(plein(true, ['deplacerCoeur', 'exprimer']), plein(false, ['exprimer']), 'les autres gestes restent');
 });
 
@@ -129,7 +130,7 @@ test('197 (a), la réunion de T2b : un cœur affamé se déplace sans rien payer
     const v = F.creerLecteur().lire(trameEveil({ corps: goutte(52, 52), tic: 300, coeurs: faims.map((faim, k) => ({ x: 52 + 2 * k, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0], faim })) })); v.chemins.fill(0); v.budget[F.BP_PLEIN] = 3;
     return net(modeleHud({ vue: v, etat: {}, camera: cameraDe(v), disposition: disposition(1400, 966), notions }).bandeau.economie?.plein ?? null);
   };
-  const DIT = 'Trésor plein : dépense-le (Déplacer le cœur)', N = ['deplacerCoeur'];
+  const DIT = 'Trésor plein : déplace ton cœur, 2 S par pas', N = ['deplacerCoeur'];
   for (const faim of [0, 1, 2]) assert.equal(plein([faim], N), DIT, `${faim} pouls sans sucre : le pas se paie 2 S`);
   for (const faim of [3, 9]) assert.equal(plein([faim], N), '', `${faim} pouls : c'est gratuit`);
   assert.deepEqual([plein([4, 0], N), plein([0, 4], N), plein([4, 4], N)], [DIT, DIT, '']);

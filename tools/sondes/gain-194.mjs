@@ -118,6 +118,8 @@ export function creerLivre({ sur = null } = {}) {
   } };
 }
 
+/** (T3-3) Le lieu où se joue `quoi`. */
+export const nomDuLieu = quoi => (quoi.startsWith('neuf-') || Object.hasOwn(PLANS, quoi) ? 'contact' : quoi);
 /** Une partie de `quoi` (un plan de Premier contact, un lieu, ou « neuf-<lettre> », le journal d'un joueur neuf) : { pouls, issue, journal }. */
 export async function livreDe(quoi, graine, { fin = null, voir = null, suivre = null, sur = null } = {}) {
   const l = creerLivre({ sur }); let P0 = null;

@@ -21,7 +21,9 @@ const COUPE = 'Une rivale t\'a coupé : − 10 S';
 test('199 (a) : la partie 42 du septième joueur neuf — « Azur t\'a coupé » à 8:06 et à 7:00, le flocon vide à 7:30, et chaque chute nomme la perte la plus lourde du livre', async () => {
   const { ecarts, phrases, ...J } = await juger('neuf-g', 42); assert.deepEqual(ecarts, []);
   assert.ok(J.pertes >= 6 && J.nommeesUn === J.pertes, JSON.stringify(J)); assert.ok(J.grosses >= 3 && J.grossesNommees === J.grosses, JSON.stringify(J)); assert.deepEqual([J.coupures, J.coupuresNommees, J.vertes], [2, 2, 0]);
-  assert.equal(phrases.filter(t => /^Azur t'a coupé : − 10 S$/.test(t)).length, 1, phrases.join(' | ')); assert.ok(phrases.some(t => /^Flocon de départ .+ : − [79] S$/.test(t)), phrases.join(' | '));
+  // (refondu, décision 249 c, T2b-19 ; forme d'avant : « Flocon de départ … : − 9 S »)
+  // (réuni avec T3-3, décision 245 b : son nom est sa place dans la boîte ; forme d'avant : « Flocon sous ton cœur vide »)
+  assert.equal(phrases.filter(t => /^Azur t'a coupé : − 10 S$/.test(t)).length, 1, phrases.join(' | ')); assert.ok(phrases.some(t => /^Flocon tout à gauche vide : vises-en un autre$/.test(t)), phrases.join(' | '));
 });
 
 test('199 (a, 1) : une cause nouvelle prend la place de celle qui est écrite dès qu\'elle pèse plus qu\'elle ; plus légère, elle attend deux pouls', () => {
@@ -48,7 +50,7 @@ test('199 (a, 2) : la baisse se juge sur le pouls d\'avant et sur celui d\'avant
   // deux pertes différentes : la plus lourde depuis le pouls où la chute est la plus forte
   assert.equal(dits([m(1), m(1), m(3), pouls({ maigre: 3, coupe: 5 })]).at(-1), 'Ta coupe : − 5 S'); assert.equal(dits([m(1), m(7), m(1), pouls({ maigre: 1, coupe: 7 })]).at(-1), 'Ta coupe : − 7 S');
   // + 15, + 18, + 12 : la chute est plus forte depuis le pouls d'avant, où c'est le flocon ; depuis celui d'avant encore, ce serait le sol
-  const sol = pouls({ sol: 5 }); assert.equal(dits([sol, sol, pouls({ flocons: { 0: 22 } }), pouls({ flocons: { 0: 16 } })]).at(-1), 'Flocon de départ donne moins : − 6 S');
+  const sol = pouls({ sol: 5 }); assert.equal(dits([sol, sol, pouls({ flocons: { 0: 22 } }), pouls({ flocons: { 0: 16 } })]).at(-1), 'Flocon sous ton cœur donne moins : − 6 S', '(249 c) forme d\'avant : « Flocon de départ »');
 });
 
 test('199 (a, 4) : un tiers du gain, ou son signe, a sa cause même sous 3 S ; ni un S de moins sur dix, ni un arrondi', () => {
@@ -64,7 +66,7 @@ test('199 (a, 2) : jamais de ligne verte à un pouls où le chiffre baisse, si p
   assert.deepEqual(tons([avant, avant, sur(8), sur(8)]), ['etat', 'etat', 'hausse', 'hausse'], 'le témoin');
   assert.deepEqual(tons([avant, avant, sur(8), sur(7)]), ['etat', 'etat', 'hausse', 'etat'], '+ 18 → + 17'); assert.deepEqual(tons([avant, avant, sur(8), sur(7), sur(12)]).at(-1), 'etat', 'ce flocon a dit son arrivée');
   // la partie 42 : + 6, + 12, + 6 ; le flocon de départ se vide au pouls où l'autre arrive
-  const vide = jouer([avant, avant, sur(8), sur(8, { flocons: { 0: 5, 1: 8 }, gisements: G(0, { reste: 0 }) })]); assert.equal(vide.at(-1).ton, 'perte'); assert.equal(vide.at(-1).texte, 'Flocon de départ vide : − 9 S');
+  const vide = jouer([avant, avant, sur(8), sur(8, { flocons: { 0: 5, 1: 8 }, gisements: G(0, { reste: 0 }) })]); assert.equal(vide.at(-1).ton, 'perte'); assert.equal(vide.at(-1).texte, 'Flocon sous ton cœur vide : vises-en un autre', '(249 c) forme d\'avant : « Flocon de départ vide : − 9 S »');
   // elle ne naît pas non plus sur une baisse : + 10, + 21, + 17, soit + 7 en deux pouls
   assert.equal(tons([avant, sur(0), sur(11, { flocons: { 0: 14, 1: 5 }, sol: 6 }), sur(9, { flocons: { 0: 14, 1: 9 } })]).at(-1) === 'hausse', false);
 });

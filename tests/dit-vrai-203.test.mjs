@@ -109,18 +109,19 @@ test('203-4 : sa cible a disparu autrement : l\'écran ne dit pas que la Morsure
   assert.deepEqual(mots(suite([{ tic: 340, epingles: [EPINGLE] }, { tic: 5, elle: SANS }])), []);
 });
 
-const A = 0b0010, B = 0b0100, MANGE = n => `Son cœur mange : encore ${n} S`;   // (refondu, décision 246 ; forme d'avant : « Le cœur d'Azur mange »)
+const A = 0b0010, B = 0b0100, MANGE = n => `Son cœur mange : ${n} de sucre`;   // (refondu, décision 246 ; forme d'avant : « Le cœur d'Azur mange ») (refondu, décision 251 c, 1 ; forme d'avant : « encore N S »)
 // le panneau et la barre du téléphone après des trames [tic, reste, flocons, compte]
 const vivres = trames => { const s = creerSuiviVivres(); return trames.map(([tic, reste, flocons, compte = 0, coeur = 0]) => { const v = { tic, vivres: Int32Array.of(74, 60, reste, flocons, 0, coeur), voies: Int32Array.of(compte, 6, 80, 0) }, p = { condition: '', progres: 0, alerte: false }; suivreVivres(v, s); vivresAuPanneau(v, s, p); const o = vifAuPortrait(v, p, {}); return [net(p.condition), p.alerte, net(o.texte), o.alerte]; }); };
 test('203-4 : le sucre du cœur d\'Azur remonte : six secondes, la condition dit pourquoi, à la même place, au panneau et au téléphone', () => {
-  const PLUS = n => `Azur couvre plus de sucre : encore ${n} S`, ENCORE = n => `Son cœur a un flocon de plus : encore ${n} S`, NOUVEAU = n => `Son cœur mange de nouveau : encore ${n} S`;
+  // (refondu, décision 251 c, 1 : « de sucre » en toutes lettres ; « encore » n'y tient plus à la barre du téléphone. Formes d'avant : « Azur couvre plus de sucre : encore N S », « Son cœur a un flocon de plus : encore N S », « Son cœur mange de nouveau : encore N S »)
+  const PLUS = n => `Azur s'étend où elle mange : ${n} de sucre`, ENCORE = n => `Son cœur a un flocon de plus : ${n} de sucre`, NOUVEAU = n => `Son cœur mange de nouveau : ${n} de sucre`;
   assert.deepEqual(vivres([[300, 620, A], [310, 672, A], [369, 668, A], [370, 667, A]]), [['', false, MANGE(620), false], [PLUS(672), false, PLUS(672), false], [PLUS(668), false, PLUS(668), false], ['', false, MANGE(667), false]]);
   // un arrondi n'est pas une hausse ; elle recommence à chaque hausse
   assert.deepEqual(vivres([[300, 620, A], [310, 629, A]])[1], ['', false, MANGE(629), false]); assert.equal(vivres([[300, 620, A], [310, 672, A], [350, 724, A], [400, 700, A]])[3][0], PLUS(700));
   // un flocon qu'elle avait perdu, quand un autre la nourrit encore ; et quand plus rien ne la nourrissait. (T2b-16, décision 244) Forme d'avant : « Un flocon retrouvé : encore 316 S » dans les deux cas
   assert.deepEqual(vivres([[300, 330, A | B], [310, 100, B], [320, 316, A | B]])[2], [ENCORE(316), true, ENCORE(316), true]);
   assert.deepEqual(vivres([[300, 330, A | B], [310, 0, 0], [320, 316, A]])[2], [NOUVEAU(316), true, NOUVEAU(316), true]);
-  assert.deepEqual(vivres([[300, 330, A], [310, 835, A | B]])[1], ['Son cœur a un flocon de plus : encore 835 S', true, 'Son cœur a un flocon de plus : encore 835 S', true]);
+  assert.deepEqual(vivres([[300, 330, A], [310, 835, A | B]])[1], ['Son cœur a un flocon de plus : 835 de sucre', true, 'Son cœur a un flocon de plus : 835 de sucre', true]);
   // le compte qui court se dit d'abord ; un autre cœur, une partie recommencée, le premier repas : pas une hausse
   assert.equal(vivres([[300, 620, A], [310, 672, A, 2]])[1][0], ''); assert.equal(vivres([[300, 620, A], [310, 672, A, 0, 1]])[1][0], ''); assert.equal(vivres([[300, 620, A], [5, 672, A]])[1][0], ''); assert.equal(vivres([[300, 0, 0], [310, 672, A]])[1][0], '');
   // la hausse retombe au-dessous de là où elle était : elle n'est plus vraie

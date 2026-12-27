@@ -45,7 +45,7 @@ const MUTATIONS = [
   ['L10', 'ses secondes montent au lieu de descendre', OF, '(POULS - vue.tic % POULS - 1 || POULS) / 10', '(vue.tic % POULS + 1) / 10', lame],
   ['L11', '« ou le long du bras d\'une Morsure » se dit toujours', TR, 'raison === R.horsTerritoire && !bras ? TROP_LOIN_DU_CORPS', 'raison === R.horsTerritoire && false ? TROP_LOIN_DU_CORPS', lame],
   ['L12', 'la ligne de refus ne regarde pas s\'il y a un bras', HU, 'e.refus.raison !== RAISONS.horsTerritoire || brasDeMorsure(vue)', 'true', lame],
-  ['L13', 'le bouton tait qu\'il n\'y a plus d\'Appel libre', BA, 'const prive = n === \'lame\' && !(libres > 0);', 'const prive = false;', lame],
+  ['L13', 'le bouton tait qu\'il n\'y a plus d\'Appel libre', BA, 'const prive = n === \'lame\' && !(libres > 0) ? lameSansAppel(attente) : null;', 'const prive = null;', lame],
   ['L14', 'la ligne d\'aide promet « 1 Appel chez une rivale »', OR, 'if (nom === \'lame\' && !(libres > 0)) return', 'if (false) return', lame],
   ['L15', 'la barre ne reçoit pas le compte des Appels libres', J2, 'vue ? vue.jetons[JE_LIBRES] : 1, vue', '1, vue', lame],
   ['L16', 'une Morsure trop jeune range la Lame', CT, ' || morsurePasPrise(raison)', '', lame],
@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['G1', 'le nombre est ce que le flocon donnait, pas ce qu\'il donne de moins', GA, 'part: Math.max(1, Math.round(b.part[f] - a.part[f]))', 'part: Math.max(1, Math.round(b.part[f]))', gain],
   ['G2', 'deux S de moins se disent déjà', 'src/interface/textes/gain.js', 'SEUIL_DIT = 3', 'SEUIL_DIT = 2', gain],   // (décision 198 e : le seuil y est écrit une seule fois ; forme d'avant : BAISSE, gain.js)
   ['G3', 'la phrase s\'efface au bout de deux pouls', GA, 'PLAFOND = 5', 'PLAFOND = 1', gain],
-  ['G4', 'tout flocon est « de départ »', GA, 'if (numero === depart) return NOMS_FLOCON.depart;', 'return NOMS_FLOCON.depart;', gain],
+  ['G4', 'tout flocon est « de départ »', GA, 'if (dessous === numero) return NOMS_FLOCON.sous;', 'return NOMS_FLOCON.depart;', gain],
   ['G5', 'le carnet le dit aussi', RE, 'gain.trame(vue, neuve);', "gain.trame(vue, neuve); if (modele.gain.cause !== null) annonces.push({ cle: 'gain', texte: modele.gain.texte });", gain],
   ['G6', 'une cause plus légère prend la place de la plus lourde', GA, 'if (d > x) { x = d; k = f; }', 'if (d > x) k = f;', gain],
   ['G7', 'des veines qui épaississent passent pour des cellules', GA, '3 * v >= 2 * tout ? ETATS_ENTRETIEN.veines : ', '', gain],

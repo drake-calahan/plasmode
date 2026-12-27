@@ -71,8 +71,8 @@ const MUTATIONS = [
   ['T6', 'la carte de défaite dit un nombre écrit d\'avance', 'src/interface/textes/fins.js', 'Azur a pressé ton cœur ${secondes(azur.pas)}, puis', 'Azur a pressé ton cœur 10 s, puis', textes],
   // M : la Morsure qui ne prendra rien, « Azur a faim », le prix et la durée (168 c et d, 169 b)
   ['M1', 'tout acte joue 15 s', FA, 'c !== null && c.type === \'mordre\' && F.refus === 0', 'c !== null && F.refus === 0', aveux],
-  ['M2', 'l\'aperçu ne sait jamais ce qu\'elle prendra', FA, 'F.suite = mord || (C.suivi[0] > 0 && F.refus === 0);', 'F.suite = C.suivi[0] > 0 && F.refus === 0;', aveux],
-  ['M3', 'il le dit au bout d\'un pouls', FA, 'if (F.joues >= FANTOME.prise) {', 'if (F.joues >= FANTOME.tics) {', aveux],
+  ['M2', 'l\'aperçu ne sait jamais ce qu\'elle prendra', FA, 'F.suite = mord || (C.suivi[0] > 0', 'F.suite = (C.suivi[0] > 0', aveux],
+  ['M3', 'il le dit au bout d\'un pouls', FA, 'if (!rend && !coupe && F.joues >= FANTOME.prise) {', 'if (!rend && !coupe && F.joues >= FANTOME.tics) {', aveux],
   ['M4', 'le S pris avant l\'ordre compte', FA, 'evolution.morsure - F.pris0 - C.temoin.pris);', 'evolution.morsure);', aveux],
   ['M5', 'l\'écran le garde pour lui', HU, '${tient ? `${MORSURE_TIENT}\\n` : \'\'}', '', aveux],
   ['M6', 'il le dit avant de le savoir', HU, 'A[AA_RAISON] === 0 && A[AA_Y] > 0 && A[AA_K1] <', 'A[AA_RAISON] === 0 && A[AA_K1] <', aveux],
@@ -97,7 +97,7 @@ const MUTATIONS = [
   ['V8', 'les mots de la carte passent sous la feuille ouverte', HU, 'if (etat.feuille || etat.question) liste.push(d.places.feuille);', '', captures],
   ['V9', 'et sous la bande de l\'aperçu', HU, 'if (etat.fantome) liste.push(bandeDe(d));', '', captures],
   ['V10', 'un Appel parti reste compté libre', HU, 'm.bandeau, e.enVol | 0, ', 'm.bandeau, 0, ', captures],
-  ['V11', 'un nombre quitte son « S »', A1, '\'Son cœur\'} mange : encore ${mange}\\u00a0S`;', '\'Son cœur\'} mange : encore ${mange} S`;', captures],
+  ['V11', 'un nombre quitte son « S »', A1, '`${n}\\u00a0de\\u00a0sucre`', '`${n} de\\u00a0sucre`', captures],   // (motif refondu, décision 251 c, 1)
   ['V12', 'un nom coupé à demi par un panneau s\'écrit quand même', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePosees(b, liste, n))', captures],
   ['V13', '« Pont » s\'écrit sur « Tronc »', HU, 'if (coupePanneaux(b, places) || coupePosees(b, liste, n))', 'if (coupePanneaux(b, places))', captures],
   ['V14', 'un nom couvre la pointe de son voisin, qui n\'a plus de place', HU, '(couvrePointe(b, actives, k, camera) ? 1 : 0)', '0', captures],

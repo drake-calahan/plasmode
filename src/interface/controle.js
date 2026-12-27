@@ -84,6 +84,7 @@
 // (Décision 90 a) Au J2, toucher une cellule de son corps qui porte un gisement révélé donne l'Appel « gisement » quand
 // aucun autre candidat n'est sous le doigt (appelSurCorps) ; (décision 90 b) Lame armée, le jeu du doigt est de 4 px.
 import { echelleEcran } from './echelle.js';
+import { RANGEES } from './rangees.js';
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import { estCaractere } from './raccourcis.js';
 import {
@@ -149,10 +150,7 @@ export const LENTILLES = 2;
 export const LENTILLE_BESOINS = 3;
 /** (J3, § 2.2 ; lot I2) L'index de la lentille Traces (lentilles.js, LENTILLE_TRACES) : après Besoins. */
 export const LENTILLE_TRACES = 4;
-/** (J2) Les rangées du panneau Pouls et leurs crans (§ 5.3) : la notion qui ouvre la rangée et ses valeurs. */
-export const RANGEES = Object.freeze({
-  cran: Object.freeze([1, 2, 4]), curiosite: Object.freeze([0, 1, 2]), garde: Object.freeze([0.45, 0.6, 0.8]),
-});
+export { RANGEES } from './rangees.js';
 export { DEMI_COUPE } from './offre.js';
 /** (décision 155 d) les actes dont l'aperçu refusé se ferme et dit la cause (apercuRefuse). */
 const APERCUS_ACTE_I = new Set(['mordre', 'pousser', 'rendre', 'couper', 'traiter']);
@@ -184,7 +182,7 @@ const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' || c.ge
 
 /**
  * Crée le contrôle. `camera` : la caméra de l'écran (poserBoite faite) ; `soumettre(commande)`, `regler(vitesse)`,
- * `ralentir(oui)` : les sorties ; `hauteurFeuille` : la place de la feuille du bas (200 px). (T2b-15) `montrerPart(vue)` : la croix d'une part détachée revient, rend sa cellule ou null (montrer-part.js) ;
+ * `ralentir(oui)` : les sorties ; `hauteurFeuille` : la place de la feuille du bas (200 px). (T2b-15) `montrerPart(vue)` : la croix d'une part détachée revient, rend sa cellule ou null (montrer-part.js) ; (251 c, 4) `montrerUsure(vue)` : ce qui use tes cellules, { org, x, y } ou null (lieu-usure.js) ;
  * `couverte(x, y)` : un panneau cache-t-il ce point de l'écran ?
  * @returns {{ gestes: object, trame: Function, image: Function, bouton: Function, etat: Function }}
  */
@@ -196,7 +194,7 @@ export const DELAI_ORDRE = 1500;
 export function creerControle({
   camera, soumettre: sortir = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = () => null, montrerPart = () => null, couverte = () => false,
+  confirmerFantome = () => {}, choisirCarte = () => {}, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = () => null, montrerPart = () => null, montrerUsure = () => null, couverte = () => false,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -1511,13 +1509,24 @@ export function creerControle({
     if (vitesse > 0) { memoire = vitesse; vitesse = 0; } else vitesse = memoire;
     regler(vitesse);
   }
-  function choisirVitesse(v) { arretDeLaPage = false; vitesse = v; memoire = v; regler(v); }
+  function choisirVitesse(v) { arretDeLaPage = false; retour = 0; vitesse = v; memoire = v; regler(v); }
   function vitesseSuivante() {
     arretDeLaPage = false;
+    if (passable()) { retour = vitesse; vitesse = VITESSES.at(-1); memoire = vitesse; regler(vitesse); return; }
+    retour = 0;
     if (vitesse === 0) vitesse = memoire;
     else vitesse = VITESSES[(VITESSES.indexOf(vitesse) + 1) % VITESSES.length];
     memoire = vitesse;
     regler(vitesse);
+  }
+  // (T3-3, décision 242 c) rien de neuf depuis deux pouls (calme.js) : le bouton du temps donne × 4 d'un coup ; au premier événement, le jeu reprend la vitesse d'avant (`retour`, 0 sans elle). Une vitesse que le
+  // joueur choisit lui-même reste la sienne
+  let rienDeNeuf = false, retour = 0;
+  const passable = () => rienDeNeuf && vitesse > 0 && vitesse < VITESSES.at(-1);
+  function calme(oui) {
+    if (oui === rienDeNeuf) return;
+    rienDeNeuf = oui; version++;
+    if (!oui && retour > 0) { memoire = retour; if (vitesse > 0) { vitesse = retour; regler(vitesse); } retour = 0; }
   }
   // La rotation du bouton Lentille : aucune (0), Flux (1), puis (J2) Solidité (2) et (J3, § 2.2) Besoins (3), chacune
   // seulement si le lieu l'ouvre ; une lentille fermée est sautée.
@@ -1999,7 +2008,7 @@ export function creerControle({
 
   /**
    * Les boutons de l'interface : 'plus', 'moins' (paliers), 'pause' et 'vitesse' (les deux moitiés du bouton Temps),
-   * 'lentille', 'lever' (le bouton de la feuille d'une épingle ; k : celui d'une bulle, pour l'épingle k), 'bilan' (toucher l'addition), 'delie' (toucher « 1 bras coupé »), 'puce' (k : la puce k de la
+   * 'lentille', 'lever' (le bouton de la feuille d'une épingle ; k : celui d'une bulle, pour l'épingle k), 'bilan' (toucher l'addition), 'delie' (toucher « 1 bras coupé »), 'usure' (toucher ce qui use tes cellules, sous le gain), 'puce' (k : la puce k de la
    * rangée ; la puce ouverte, ou k omis : la suivante), 'remplacer' (k : le numéro d'une épingle posée, dans la question :
    * remplacer cette épingle par la cible du glisser), 'structure' (k : le numéro d'une structure, t : son type, la puce qui la nomme à
    * sa première apparition : elle vaut un toucher sur la structure, hors loupe — sa feuille si rien n'est ouvert, sinon
@@ -2033,6 +2042,10 @@ export function creerControle({
       case 'delie': {   // (T2b-15) toucher « 1 bras coupé » : la croix de la part revient, et la vue s'y place si elle est hors de l'écran
         const q = vue === null ? null : montrerPart(vue); if (q === null) return false;
         loupe = null; garderQuestion(); feuille = null; versPoint(q.x, q.y, couverte); return true;
+      }
+      case 'usure': {   // (251 c, 4) toucher « Usé contre un bras coupé d'Azur » : la vue y va, et la feuille de ce qui t'use s'ouvre là ; il n'y est plus : la vue seule
+        const q = vue === null ? null : montrerUsure(vue); if (q === null) return false;
+        loupe = null; garderQuestion(); feuille = null; versPoint(q.x, q.y, couverte); if (q.org > 0) { const r = { genre: 'rivale', org: q.org, x: q.x, y: q.y }; ouvrirFeuille(r, [r]); } return true;
       }
       // (J3, partie 5 § 2.1, J3-86) toucher la puce d'un nutriment en jeu passe l'addition du bandeau à lui, sans commande
       case 'nutriment':
@@ -2563,7 +2576,7 @@ export function creerControle({
 
   /** L'état de l'écran que lisent le bandeau, les feuilles, les lentilles et observer() : un objet neuf à chaque appel. */
   function etat() {
-    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte, objectifPlie: pli ?? ordonne,
+    return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, passer: passable(), passe: retour > 0, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte, objectifPlie: pli ?? ordonne,
       // une Morsure due dit ce qu'elle attend tant qu'elle attend, sous un message plus frais
       message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
@@ -2588,5 +2601,5 @@ export function creerControle({
   /** (S1-2c2, 164 h ; WCAG 2.1.4) Les raccourcis d'une lettre servent-ils ? Avec un argument, le choix du joueur (raccourcis.js). */
   function raccourcis(oui) { if (oui !== undefined && oui !== lettres) { lettres = oui; clavier = false; version++; } return lettres; }
 
-  return { gestes, trame, image, bouton, etat, etiquettes, proposer, raccourcis, surObjectif: viserObjectif, version: versionEtat, loupeOuverte: loupeOuverteEcran };
+  return { gestes, trame, image, bouton, etat, etiquettes, proposer, calme, raccourcis, surObjectif: viserObjectif, version: versionEtat, loupeOuverte: loupeOuverteEcran };
 }

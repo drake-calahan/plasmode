@@ -39,8 +39,8 @@ const MUTATIONS = [
   ['B7', 'son cœur mort se dit comme un temps passé', VE, "a1 < 0 ? 'coeurMort' : 'passee'", "'passee'", carte],
   ['B8', 'la merci d\'Azur sur le joueur, levée, compte pour la sienne', VE, 'V[b + EV_A2] === s.org && s.merci !== null', 's.merci !== null || a1 >= 0', carte],
   ['B9', 'le nombre de secondes est écrit en dur', FI, 'il en faut ${azur.pas}${azur.siege', 'il en faut 6${azur.siege', carte],
-  ['B10', 'jamais privée, la carte garde la ligne d\'avant', FI, 'if (azur.serie === 0) return repas(azur.flocons ?? 0);', 'if (azur.serie === 0) return null;', carte],
-  ['B11', '« Pour gagner » se lit avant la cause', EJ, 'for (let k = ENTETE_FIN; k < mo.lignes.length; k++) {', 'for (let k = mo.lignes.length - 1; k >= ENTETE_FIN; k--) {', carte],
+  ['B10', 'jamais privée, la carte garde la ligne d\'avant', FI, 'return [azur.serie === 0 ? repas(azur.flocons ?? 0) : tropPeu(azur)];', 'return azur.serie === 0 ? null : [tropPeu(azur)];', carte],
+  ['B11', '« Pour gagner » se lit avant la cause', EJ, 'for (const b of mo.blocs) ligne(b.genre, b.texte);', 'for (const b of [...mo.blocs].reverse()) ligne(b.genre, b.texte);', carte],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

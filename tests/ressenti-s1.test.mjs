@@ -347,7 +347,7 @@ test('S1-06 : une seule grandeur de P, celle du champ 49, au bandeau et au panne
 
 test('S1 § 3.3 point 4 : trésor plein depuis 2 pouls, une ligne dit de le dépenser, par les gestes ouverts seulement ; un trésor au-dessus du plafond dit le Lobe', () => {
   assert.equal(enCarmin({ plein: 1 }).bandeau.economie.plein, null);
-  assert.equal(enCarmin({ plein: 2 }).bandeau.economie.plein, 'Trésor plein : dépense-le (Poussée, Déplacer le cœur)');
+  assert.equal(enCarmin({ plein: 2 }).bandeau.economie.plein.replace(/\u00a0/g, ' '), 'Trésor plein : touche une épingle, puis [Poussée]');   // (refondu, décision 249 c, 7, T2b-19 : la phrase dit le geste, un seul ; forme d'avant : « Trésor plein : dépense-le (Poussée, Déplacer le cœur) »)
   assert.equal(enCarmin({ plein: 2, notions: ['appel'] }).bandeau.economie.plein, null);
   assert.equal(enCarmin({ s: 40 }).bandeau.economie.tresor, 'Trésor 40 / 15 S (+ Lobe)');
   assert.equal(enCarmin({ s: 12 }).bandeau.economie.tresor, 'Trésor 12 / 15 S');
@@ -443,10 +443,11 @@ test('S1 § 3.5 : la grammaire U1 dans tous les lieux, Le dédale compris', () =
 test('S1-02, § 3.4 : la carte de fin dit les marques gagnées dans le lieu et le profil', () => {
   const r = suite({ tic: 300, evenements: [{ type: 'marque', a1: 1, a2: 6, a3: 1 }] }, { tic: 301, evenements: [{ type: 'marque', a1: 0, a2: 14, a3: 1 }, { type: 'marque', a1: 6, a2: 18, a3: 2 }] });
   assert.deepEqual(r.modele.marques, [{ categorie: 1, fait: 6 }, { categorie: 0, fait: 14 }], 'celles d\'un autre organisme ne comptent pas');
-  const l = carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400, marques: r.modele.marques, profil: [0.4, 0.6, 0, 0, 0, 0] }).lignes;
+  // (refondu à T3-3, décision 250 c : pliés sous « Ton profil », ils ont leur champ. Forme d'avant : dans `lignes`, avec le reste)
+  const l = carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400, marques: r.modele.marques, profil: [0.4, 0.6, 0, 0, 0, 0] }).profil;
   assert.ok(l.includes('Prédation + 1 : Morsure tenue'), l.join(' | ')); assert.ok(l.includes('Réseau + 1 : Filet tenu'), l.join(' | '));
   assert.ok(l.some(x => /^Profil : Réseau\u00a040\u00a0% · Prédation\u00a060\u00a0% · /.test(x)), l.join(' | '));
-  assert.ok(!carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400 }).lignes.some(x => /Profil|\+ 1/.test(x)), 'sans marque, rien');
+  assert.deepEqual(carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400 }).profil, [], 'sans marque, rien');
 });
 
 test('S1 § 3.4 : au Dédale, la carte de fin ne dit « Plus de cœur » que si aucun autre ne bat', () => {

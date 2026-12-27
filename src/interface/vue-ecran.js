@@ -552,6 +552,8 @@ export function celluleSouche(vue, souche) {
   return i >= 0 ? i : milieuDe(vue, org, false);
 }
 /** (Décision 172 c, point 5) La cellule i, montrée, est-elle un reste d'une rivale : grise, coupée de tout cœur (champ 2, SAT_LAMBEAU, décision 163 i) ? */
+/** La souche de la seule rivale du lieu, 0 s'il n'y en a pas, ou plusieurs. */
+export function seuleRivale(vue) { const S = vue.souches; let qui = 0; for (let r = 0; r < SO_LIGNES; r++) { const o = S[r * SO_LARGEUR + SO_NUMERO]; if (o <= JOUEUR || o > SO_LIGNES) continue; if (qui !== 0) return 0; qui = S[r * SO_LARGEUR + SO_SOUCHE]; } return qui; }
 export const estReste = (vue, i) => vue.proprio[i] > JOUEUR && vue.proprio[i] !== PROPRIO_MUR && vue.cellules !== undefined && vue.cellules[CE_LARGEUR * i + CE_SAT] === SAT_LAMBEAU;
 /** (Décision 184 f) Le reste dont la cellule i, grise, fait partie use-t-il ce qui le touche : une cellule du joueur voisine de l'une des siennes perd (champ 21) ? */
 export function resteUse(vue, i) {

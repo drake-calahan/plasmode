@@ -76,11 +76,11 @@ test('J3-86 : à K = 3, deux puces ; une jauge par nutriment égale à trésor s
   assert.equal(v2.acte2.jauges.length, 2); assert.deepEqual(v2.acte2.icones, { repus: 2, delies: 2 });
 });
 
-test('J3-86 : à K = 1 (acte I), le bandeau du J2 est inchangé (pas de puces, le trésor en texte, l\'alternance)', () => {
+test('J3-86 : à K = 1 (acte I), le bandeau du J2 est inchangé (pas de puces, le trésor en texte)', () => {
   const v = vueDe({ coeurs: [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0], repu: [true] }], bilan: { S: BILAN2.S } });
   const b = bandeau(v, 0);
   assert.equal(b.acte2, null);
-  assert.equal(b.addition, addition(BILAN2.S)); assert.equal(b.tresor, '15 / 15 S'); assert.equal(b.alterne, 'Cœur repu');
+  assert.equal(b.addition, addition(BILAN2.S)); assert.equal(b.tresor, 'Trésor 15 / 15 S', '(refondu, décision 249 c, T2b-19) formes d\'avant : « 15 / 15 S », et « Cœur repu » dessous'); assert.equal(b.alterne, '2 bras coupés, −14 S');
 });
 
 test('J3-86 : les puces mesurent au moins 48 × 40 px, en paysage à l\'étage 1 après l\'addition, en portrait à l\'étage 2 de gauche avant les icônes ; aucun texte sous 14 px', () => {

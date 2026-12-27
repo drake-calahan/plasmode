@@ -91,10 +91,14 @@ function debuts(F, b, trou) {
   }
   return r;
 }
-/** Un geste choisi pour cette partie (195 c) : la carte n'en donne alors pas d'autre. */
+/** (T3-3, retouche de la décision 250) Une carte perdue : ce qui s'est passé, une cause (« Ce qui a manqué : … »), un geste (« Pour gagner : … »). Formes d'avant : un geste sur la première ligne, puis le but, « Pour gagner : mets Azur
+ *  à ta merci, 6 s de suite sans flocon, ou le cœur pressé 6 s. », ou les trois façons ; et « À la fin, elle mangeait sur … ». Le geste et sa cause vont ensemble : [geste, cause]. */
+const MANQUE = 'Ce qui a manqué : ', GAGNER = 'Pour gagner : ';
+const PAIRES = [['tranche à la Lame le bras qui la nourrit.', /^une coupe\. /], ['pose un Appel sur les flocons avant qu\'elle les prenne.', /^lui prendre (?:son dernier flocon|ses \d+ flocons)\.$/], ['dès que tu perds un flocon, repose un Appel dessus.', /^lui prendre (?:son dernier flocon|ses \d+ flocons)\. Tu /],
+  ['pose un Appel sur son cœur, et presse-le jusqu\'à ce qu\'elle soit à ta merci.', /^presser son cœur assez longtemps\.|^\d s de plus\.$/], ['pose un Appel vers elle, puis coupe ce qui la nourrit.', /^tu ne voyais pas /], ['presse son cœur plus tôt.', /^\d s de plus\.$/], ['fais la même chose plus tôt.', /^\d s de plus\.$/],
+  ['tranche à la Lame ce qui presse ton cœur, sans attendre.', null], ['choisis Dévorer ou Épargner tant que le temps est arrêté.', null], ['coupe ce qui nourrit Azur, ou presse son cœur, jusqu\'à ce qu\'elle soit à ta merci.', null]];
 // (T2b-4, décision 199 d) une date est le temps qui restait, celui du compteur de l'écran ; forme d'avant : le temps écoulé, « de 3:24 »
 const QUAND = ', quand il restait (\\d+:\\d\\d)';
-const GESTE = /Tranche à la Lame le bras|repose un Appel|avant elle\.$|presse-le\.$|pose un Appel vers elle|Pose un Appel vers elle|Presse son cœur\.$|plus tôt\.$|Choisis Dévorer ou Épargner|tranche ce qui le presse/;
 const TEMPS = '\\d+:\\d\\d', QUOI = '(un flocon|\\d+ flocons)', combien = t => (t === 'un flocon' ? 1 : parseInt(t, 10));
 
 /** Juge une carte : la liste des phrases fausses, [phrase, raison]. */
@@ -111,7 +115,7 @@ export function juger({ carte, faits: F }) {
     const meme = (t, x) => (t === null ? x <= 1 : ecoule(t, x)), k = vrais.findIndex(v => { const l = Object.values(v); return dit.every(t => l.some(x => meme(t, x))) && l.every(x => dit.some(t => meme(t, x))); });
     dire(phrase, k >= 0, `depuis ${Object.values(vrais[0])} s, lu dans le monde`); if (k >= 0) D = () => vrais[k];
   };
-  const dernier = () => { const d = D(parle?.mange ?? 0), l = Object.entries(d).sort((a, b) => b[1] - a[1]); return l.length === 0 ? null : { g: Number(l[0][0]), depuis: l[0][1], pareils: l.filter(x => pres(x[1], l[0][1])).map(x => Number(x[0])) }; };
+  const dernier = () => { parle ??= H.find(h => h.mange !== 0) ?? null; const d = D(parle?.mange ?? 0), l = Object.entries(d).sort((a, b) => b[1] - a[1]); return l.length === 0 ? null : { g: Number(l[0][0]), depuis: l[0][1], pareils: l.filter(x => pres(x[1], l[0][1])).map(x => Number(x[0])) }; };
   // tes tenues d'un flocon : [première, dernière seconde], de six secondes ou plus. Lue une fois par seconde, une tenue de `min` secondes en dure de `min` à `min` + 2 : `min` à 5 ou
   // à 6 rend l'une ou l'autre date, les deux sont vraies, comme pour un trou (`debuts`). (Forme d'avant : 5 seulement ; une tenue de 50 à 60 tics passait pour une de six secondes, vivres 298)
   const tenues = (g, min = 5) => { const l = []; F.toi.forEach((b, k) => { if (!((b >> g) & 1)) return; const t = seconde(F.pas[k]), d = l.at(-1); if (d !== undefined && t - d[1] <= 7) d[1] = t; else l.push([t, t]); }); return l.filter(([a, b]) => b - a >= min); };
@@ -126,10 +130,6 @@ export function juger({ carte, faits: F }) {
   const comptes = tenus.filter(l => l.length > 0).map(l => [l.length, faims(l)]);
   const long = Math.max(0, ...F.suite), encore = [F.suite.at(-1), faims(tenus.at(-1))], hauts = JSON.stringify(comptes.filter(c => c[0] === long));
   const REGLES = [
-    [/^Pour gagner : trois façons\. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur\. Après 6 s, elle est à ta merci : choisis\.$/, p => { dire(p, perdue, 'gagnée'); dire(p, !carte.some(l => GESTE.test(l)), 'un geste choisi est déjà dit (195 c)'); }],
-    // (195 c) le but, sous un geste : la règle compte un pas quand elle est sans flocon ou le cœur pressé, et la met à ta merci au sixième (MERCI.pas) ;
-    // un pas sans pression en retire un, un pas nourri les pas de faim (210-1) : « de suite » ne vaut que sans flocon (forme d'avant : « 6 s de suite sans flocon ou le cœur pressé »)
-    [/^Pour gagner : mets Azur à ta merci, 6 s de suite sans flocon, ou le cœur pressé 6 s\.$/, p => { dire(p, perdue && MERCI.pas === 6, 'gagnée, ou un autre nombre de pas'); dire(p, carte.some(l => GESTE.test(l)), 'aucun geste au-dessus'); dire(p, long === 0 || F.cellules[0] === 0, `la cause devait dire ses ${long} pas`); }],
     [/^Azur est restée 6 s sans flocon : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.every(x => x === 1)) && F.mercis.some(([t]) => { const k = F.pas.indexOf(t); return k >= 5 && F.faim.slice(k - 5, k + 1).every(x => x === 1); }), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
     [/^Azur est restée 6 s sans flocon ou le cœur pressé : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.includes(1) && l.includes(0)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
     [/^Tu as pressé le cœur d'Azur 6 s : à ta merci, tu l'as (épargnée|dévorée)\.$/, (p, c) => { dire(p, sixPas.some(l => l.every(x => x === 0)), `les six pas de sa merci, 1 sans flocon : ${JSON.stringify(sixPas)}`); dire(p, (c === 'épargnée') === F.epargnee, 'l\'autre choix'); }],
@@ -149,9 +149,7 @@ export function juger({ carte, faits: F }) {
     [/^Ta Morsure, quand il restait (\d+:\d\d), (?:aussi|lui a ôté de quoi manger) \(− (\d+) S\)\.$/, (p, T, S) => { const c = morsureA(T, S); dire(p, c !== undefined, 'aucune Morsure pareille'); if (c !== undefined) dire(p, Number(S) >= 3 || (c.reste === 0 && F.pas.every((t, k) => t <= c.tic + 10 || (M !== undefined && t > M[0]) || F.faim[k] === 1)), 'moins de 3 S, et pas ses derniers (195 b)'); }],
     // perdue
     [/^Azur a pressé ton cœur 6 s, puis l'a dévoré, et ton corps avec\.$/, p => { dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`); dire(p, F.subi >= 6, `son compte sur ton cœur : ${F.subi}`); }],
-    [/^À la Lame, tranche ce qui le presse\.$/, () => {}],
     [new RegExp(`^Azur mangeait encore sur ${QUOI}(?:, depuis (.+))?\\.$`), (p, q, d) => { mangeait(p, q, d ?? null); dire(p, long === 0, `${long} pas de sa merci comptés : la carte devait le dire`); }],
-    [new RegExp(`^À la fin, elle mangeait sur ${QUOI}(?:, depuis (.+))?\\.$`), (p, q, d) => mangeait(p, q, d ?? null)],
     [/^Azur n'a été privée de flocons que (\d+) s : il en faut 6 de suite\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] === long), `ses comptes les plus hauts [pas, sans flocon] : ${hauts}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
     [/^Sans flocon ou le cœur pressé, le compte d'Azur n'est monté qu'à (\d+) s : il en faut 6\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] > 0 && c[1] < long), `ses comptes les plus hauts [pas, sans flocon] : ${hauts}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
     [/^Tu as pressé le cœur d'Azur jusqu'à (\d+) s : il en faut 6\.$/, (p, k) => { dire(p, Number(k) === long && comptes.some(c => c[0] === long && c[1] === 0), `ses comptes les plus hauts [pas, sans flocon] : ${hauts}`); dire(p, F.mercis.length === 0, 'elle a été à ta merci'); }],
@@ -162,28 +160,30 @@ export function juger({ carte, faits: F }) {
     [/^Azur a été à ta merci, mais son cœur est mort avant ton choix\.$/, p => dire(p, F.mercis.length > 0 && F.leves > 0, 'jamais à ta merci')],
     [/^Ton dernier cœur est mort\.$/, p => dire(p, F.coeursToi === 0, `${F.coeursToi} cœurs à toi`)],
     [/^Ton organisme n'a plus de cellule\.$/, p => dire(p, F.cellules[0] === 0, `${F.cellules[0]} cellules à toi`)],
-    // les gestes : ce qu'ils supposent
-    [/^Tranche à la Lame le bras qui la nourrit\.$/, p => dire(p, H.some(h => h.trait > 0), `aucun trait n'affame son cœur (${H.map(h => h.trait)})`)],
-    [new RegExp(`^(Tu le tenais|Tu tenais le dernier) encore quand il restait (${TEMPS}) : repose un Appel dessus\\.$`), (p, _, T) => { const d = dernier(); dire(p, d !== null && d.pareils.some(g => [5, 6].some(min => { const l = tenues(g, min); return l.length > 0 && ecoule(sec(T), l.at(-1)[1]); }) && !((F.toiFin >> g) & 1)), `tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
-    [/^Prends(-le| le dernier) avant elle\.$/, p => { const d = dernier(); dire(p, d !== null && d.depuis >= 179 && d.pareils.some(g => tenues(g).length === 0 && !((F.toiFin >> g) & 1)), `gagné à ${d?.depuis} s, tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
-    [/^Son cœur est posé (dessus|sur l'un d'eux) : presse-le\.$/, p => dire(p, H.some(h => h.dessus && h.vu), 'son cœur n\'est sur aucun flocon')],
-    [/^Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher\.$/, p => dire(p, H.some(h => !h.vu), 'son cœur est montré')],
-    [/^Pose un Appel vers elle, pour voir quoi trancher\.$/, p => dire(p, H.some(h => h.vu && h.ombre), 'tout est montré autour d\'elle')],
-    [/^Presse son cœur\.$/, p => dire(p, H.some(h => h.vu), 'son cœur est caché')],
-    [/^Presse-le plus tôt\.$/, p => dire(p, encore[0] > 0 && encore[1] === 0, 'tu ne le pressais pas')],
-    [/^Fais la même chose plus tôt\.$/, p => dire(p, encore[0] >= 3, `la suite qui court : ${encore}`)],
-    [/^Choisis Dévorer ou Épargner tant que le temps est arrêté\.$/, p => dire(p, F.mercis.length > 0, 'jamais à ta merci')],
+    // ce qui a manqué
+    [/^Ce qui a manqué : une coupe\.$/, p => dire(p, H.some(h => h.trait > 0), `aucun trait n'affame son cœur (${H.map(h => h.trait)})`)], [/^Un seul trait l'affamait à la fin\.$/, p => dire(p, H.some(h => h.trait > 0), `ses traits : ${H.map(h => h.trait)}`)],
+    [/^Ce qui a manqué : lui prendre (son dernier flocon|ses \d+ flocons)\.$/, (p, q) => { const d = dernier(), tenu = carte.some(l => /Tu (le tenais encore|tenais encore le dernier)/.test(l)), n = q === 'son dernier flocon' ? 1 : parseInt(q.slice(4), 10); dire(p, H.some(h => compte(h.mange) === n), `elle mange sur ${H.map(h => compte(h.mange))} flocons`); dire(p, d !== null && d.depuis >= 179 && d.pareils.some(g => (tenu || tenues(g).length === 0) && !((F.toiFin >> g) & 1)), `gagné à ${d?.depuis} s, tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
+    [new RegExp(`^Tu (?:le tenais encore|tenais encore le dernier) quand il restait (${TEMPS})\\.$`), (p, T) => { const d = dernier(); dire(p, d !== null && d.pareils.some(g => [5, 6].some(min => { const l = tenues(g, min); return l.length > 0 && ecoule(sec(T), l.at(-1)[1]); }) && !((F.toiFin >> g) & 1)), `tes tenues : ${JSON.stringify(d && tenues(d.g))}`); }],
+    [/^Ce qui a manqué : presser son cœur assez longtemps\.$/, p => dire(p, H.some(h => h.vu) && (long === 0 || carte.some(l => /Il était posé sur un flocon\.$/.test(l))), `son cœur est caché, ou la carte devait dire ses ${long} pas`)], [/^Il était posé sur un flocon\.$/, p => dire(p, H.some(h => h.dessus && h.vu), 'son cœur n\'est sur aucun flocon')],
+    [/^Ce qui a manqué : tu ne voyais pas son cœur\.$/, p => dire(p, H.some(h => !h.vu), 'son cœur est montré')], [/^Ce qui a manqué : tu ne voyais pas tout autour d'elle\.$/, p => dire(p, H.some(h => h.vu && h.ombre), 'tout est montré autour d\'elle')],
+    [/^Ce qui a manqué : (\d+) s de plus\.$/, (p, k) => dire(p, Number(k) === MERCI.pas - long && long > 0, `son plus long compte : ${long} pas sur ${MERCI.pas}`)],
   ];
-  for (const ligne of carte) for (const p of ligne.replaceAll('\u00a0', ' ').split(/(?<=\.) (?=[A-ZÀ]|\d+ lui )/)) {
-    const r = ligne.startsWith('Pour gagner') ? REGLES.slice(0, 2).find(([re]) => re.test(ligne.replaceAll('\u00a0', ' '))) : REGLES.find(([re]) => re.test(p));
-    if (r === undefined) { faux.push([p, 'phrase inconnue du juge']); continue; }
-    const m = r[0].exec(ligne.startsWith('Pour gagner') ? ligne : p); if (m === null) faux.push([ligne, 'phrase inconnue du juge']); else if (ligne.startsWith('Pour gagner')) { r[1](ligne); break; } else r[1](p, ...m.slice(1));
+  const nette = l => l.replaceAll('\u00a0', ' '), manques = carte.filter(l => l.startsWith(MANQUE)).map(nette), gestes = carte.filter(l => l.startsWith(GAGNER)).map(nette);
+  for (const ligne of carte.map(nette).filter(l => !l.startsWith(GAGNER))) for (const p of ligne.split(/(?<=\.) (?=[A-ZÀ]|\d+ lui )/)) {
+    const r = REGLES.find(([re]) => re.test(p)); if (r === undefined) faux.push([p, 'phrase inconnue du juge']); else r[1](p, ...r[0].exec(p).slice(1));
+  }
+  // le geste : un seul, connu, celui de la cause écrite au-dessus, sans nombre ni nom de flocon
+  for (const g of gestes) {
+    const x = PAIRES.find(([t]) => g === GAGNER + t); dire(g, perdue, 'gagnée'); if (x === undefined) { faux.push([g, 'phrase inconnue du juge']); continue; }
+    dire(g, x[1] === null ? manques.length === 0 : manques.length === 1 && x[1].test(manques[0].slice(MANQUE.length)), `sa cause : ${manques}`); dire(g, !/\d|riche/.test(g), 'un nombre, ou un nom de flocon');
+    if (/fais la même chose/.test(g)) dire(g, encore[0] >= 3, `la suite qui court : ${encore}`); if (/presse son cœur plus tôt/.test(g)) dire(g, encore[0] > 0 && encore[1] === 0, 'tu ne le pressais pas');
+    if (/choisis Dévorer/.test(g)) dire(g, F.mercis.length > 0, 'jamais à ta merci'); if (/presse ton cœur/.test(g)) dire(g, F.subi >= 6, `son compte sur ton cœur : ${F.subi}`);
   }
   // la carte dit la bonne sorte de fin
   // (privée de flocons à la fin aussi, mais moins longtemps qu'avant, la carte dit sa plus longue faim, vivres 241 ; forme d'avant : refusée)
-  if (cause === 'finDatee' && !carte.some(l => /mangeait|Au temps écoulé|à ta merci|n'a été privée de flocons que/.test(l))) faux.push([carte[0], 'perdue au temps, sans ce qui a manqué']);
-  // et le but, une fois : les 6 s, ou sa merci (195 c)
-  if (perdue && !carte.some(l => /il en faut 6|manquer 6 s|à ta merci/.test(l))) faux.push([carte.at(-1), 'perdue, sans le but']);
+  if (cause === 'finDatee' && !/mangeait|^Au temps écoulé|^Azur a été à ta merci|il en faut 6/.test(nette(carte[0]))) faux.push([carte[0], 'perdue au temps, sans ce qui a manqué']);
+  // et un seul geste ; une seule cause au plus, et une au moins quand elle est perdue au temps sans avoir été à ta merci (T3-3 ; formes d'avant : le but une fois, les 6 s ou sa merci, 195 c)
+  if (perdue && gestes.length !== 1) faux.push([carte.at(-1), `perdue, ${gestes.length} gestes`]); if (manques.length > 1 || (cause === 'finDatee' && F.mercis.length === 0 && manques.length === 0)) faux.push([carte[0], `${manques.length} causes`]);
   return faux;
 }
 

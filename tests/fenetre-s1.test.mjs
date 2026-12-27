@@ -342,7 +342,8 @@ test('S1-05 : le banc de la fenêtre compte en tics — sa requête demande « t
   const s = creerTempsAffiche(); s.tic(0); s.tic(500); assert.equal(s.image(0.25), 0.25); assert.equal(s.image(0.5), 0.75);
   // la page branche ce temps, au banc seulement
   const page = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
-  assert.match(page, /creerTempsAffiche\(BANC && q\.get\('temps'\) === 'tics'\)/); assert.doesNotMatch(page, /temps \+= rdt/);
+  // (refondu à T3-3, décision 250 d et e : la page a besoin deux fois de cette réponse. Forme d'avant : « creerTempsAffiche(BANC && q.get('temps') === 'tics') »)
+  assert.match(page, /const EN_TICS = BANC && q\.get\('temps'\) === 'tics',/); assert.match(page, /creerTempsAffiche\(EN_TICS\)/); assert.doesNotMatch(page, /temps \+= rdt/);
 });
 
 // (corrections après la contre-épreuve de S1-1f, m6 ; relevés du banc en tics, une bulle sur le panneau Pouls ouvert : Le détour, 1400 × 966,
