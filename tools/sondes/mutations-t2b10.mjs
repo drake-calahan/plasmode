@@ -95,6 +95,11 @@ const MUTATIONS = [
   // réunion avec T2b-4 (228 a) : « Bras coupé », son fil et la croix de son bras
   ['A23', 'le mot du trait tracé ne voit pas le fil de « Bras coupé »', SI, 'if (attache(o)) long(liste, lien.x0, lien.y0, lien.x1, lien.y1, 8 * e); }', '}', bras],
   ['A24', 'il ne voit pas la croix d\'un bras coupé', SI, 'if (q.coupe) tenue(liste, q.xc, q.yc, 2 * DEMI_CROIX * e, 2 * DEMI_CROIX * e);', '', bras],
+  // (235) « Coupe » reste contre son trait
+  ['A25', 'barré au-dessus du doigt, le mot du trait s\'en va à côté du doigt', TO, "if (r.genre === 'lame' && contreLeTrait(B, r, largeur, hauteur, eviter)) return B;", '', azur],
+  ['A26', 'contre son trait, il se met sous le doigt', TO, '- B.h / 2)) >= RAYON_DOIGT && !sousPanneau(B, eviter)) return true;', '- B.h / 2)) >= 0 && !sousPanneau(B, eviter)) return true;', azur],
+  ['A27', 'il ne voit pas la flèche d\'un combat', SI, 'long(liste, o.tx - c, o.ty - s, o.tx + c, o.ty + s, 1.5 * o.r);', '', bras],
+  ['A28', 'il ne voit pas l\'épingle d\'Azur', SI, "tenue(liste, o.x, o.y, o.l, o.h); if (o.genre === 'ordreAzur') continue;", "if (o.genre === 'ordreAzur') continue; tenue(liste, o.x, o.y, o.l, o.h);", bras],
   // C : la parade se cale sur la portée (224 c)
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
   ['C2', 'un cœur dans l\'ombre arrête la parade', PA, 'arretee(vue, traitALaPortee(vue, q), org, x, y)', 'arretee(vue, q, org, x, y)', parer],

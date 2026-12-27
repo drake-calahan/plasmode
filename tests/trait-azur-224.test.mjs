@@ -138,3 +138,21 @@ test('227 : la tige des ciseaux ne barre pas un mot de la carte, quand une autre
   }
   assert.equal(changes, 9);
 });
+
+// (décision 235, vu sur la vraie page à 1 400 px : « Coupe » s'écrivait à trente pixels de son trait, entre un flocon et des ciseaux) barré là où il va d'abord, au-dessus du doigt, le mot de la Lame
+// se met contre son trait ; celui des autres gestes garde les places de 211
+test('235 : le mot du trait que tu traces reste contre son trait, à moins de 20 px, hors du doigt et hors des signes, aux trois tailles', () => {
+  const loin = (m, { x0, y0, x1, y1 }) => { let d = Infinity; for (let k = 0; k <= 200; k++) { const x = x0 + (x1 - x0) * k / 200, y = y0 + (y1 - y0) * k / 200; d = Math.min(d, Math.hypot(Math.max(0, Math.abs(x - m.x) - m.l / 2), Math.max(0, Math.abs(y - m.y) - m.h / 2))); } return d; };
+  const cache = (m, x, y) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.l / 2), Math.max(0, Math.abs(y - m.y) - m.h / 2)) < 22; let bouges = 0, plusPres = 0, loins = 0, n = 0;
+  for (const [l, h] of [[1400, 966], [823, 707], [390, 844]]) {
+    const o = pose([2, 360, 66, 52, 63, 55], l, h), prises = o.q.signes.prises([]), milieu = versEcran(o.q.camera, 65, 54);
+    for (let a = 0; a < 16; a++) for (const long of [46, 90, 140]) {
+      const u = Math.cos(a * Math.PI / 8), w = Math.sin(a * Math.PI / 8), ruban = { genre: 'lame', x0: milieu.x - u * long / 2, y0: milieu.y - w * long / 2, x1: milieu.x + u * long / 2, y1: milieu.y + w * long / 2 }, mot = () => ({ x: 0, y: 0, l: 48, h: 20 });
+      const m = poserRuban(mot(), ruban, 28, l, h, prises), libre = poserRuban(mot(), ruban, 28, l, h, []), avant = poserRuban(mot(), { ...ruban, genre: 'appel' }, 28, l, h, prises), ou = `${l} px, ${long} px, ${a}`; n++;
+      assert.deepEqual([libre.x, libre.y], [ruban.x1, ruban.y1 - 28], `${ou} : rien ne le barre, il est au-dessus du doigt`); assert.ok(!barre(o, m), ou); const bouge = m.x !== libre.x || m.y !== libre.y; if (bouge) assert.ok(!cache(m, ruban.x1, ruban.y1), `${ou} : sous le doigt`);
+      if (l > 390) assert.ok(loin(m, ruban) < 20, `${ou} : à ${loin(m, ruban).toFixed(0)} px de son trait`); else if (loin(m, ruban) >= 20) loins++;
+      if (bouge) { bouges++; if (loin(m, ruban) < loin(avant, ruban) - 1) plusPres++; }
+    }
+  }
+  assert.ok(bouges > n / 10 && plusPres > bouges / 2, `${n} traits, ${bouges} mots déplacés, ${plusPres} plus près qu'avant`); assert.ok(loins <= 5, `${loins} sur 48 restent loin au portrait, faute de place`);
+});

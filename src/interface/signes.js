@@ -599,7 +599,10 @@ export function creerSignes() {
   function prises(liste) {
     nTenues = 0; if (vue === null) return liste;
     for (let k = 0; k < pose.length; k++) {
-      const o = pose[k]; if (o.genre === 'combat' || o.genre === 'ordreAzur') continue; tenue(liste, o.x, o.y, o.l, o.h);
+      const o = pose[k];
+      // (décision 235) la flèche d'un combat, là où elle est tracée, et le fil à sa cellule ; l'épingle d'Azur, de sa pointe à sa tête
+      if (o.genre === 'combat') { const c = o.r * Math.cos(o.angle), s = o.r * Math.sin(o.angle); long(liste, o.tx - c, o.ty - s, o.tx + c, o.ty + s, 1.5 * o.r); if (o.relie && !o.va) long(liste, o.ax, o.ay, o.tx + c, o.ty + s, 8 * e); continue; }
+      tenue(liste, o.x, o.y, o.l, o.h); if (o.genre === 'ordreAzur') continue;
       if (o.nom === 'mot') { if (attache(o)) long(liste, lien.x0, lien.y0, lien.x1, lien.y1, 8 * e); } else if (file(o)) long(liste, o.ax, o.ay, milieu(o), o.y, 8 * e);
       if (o.genre === 'coupeAzur' && barree(o)) long(liste, barre.x0, barre.y0, barre.x1, barre.y1, 10 * e);
     }

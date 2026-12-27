@@ -199,13 +199,29 @@ export function sousPanneau(B, Q) {
 
 /** (Décision 211) Le bout du doigt, son rayon (px) : le mot du ruban se met à côté, jamais dessous. */
 const RAYON_DOIGT = 22;
+// (décision 235) le mot de la Lame, barré au-dessus du doigt : contre son trait, à ECART_TRAIT px, au-dessus puis au-dessous, de son milieu vers le bout d'où il part ; puis au-delà de ce bout. Hors du
+// doigt, de l'écran et de ce que tient `eviter` ; faux, sans place, et `B` ne vaut rien
+const ECART_TRAIT = 8;
+function contreLeTrait(B, { x0, y0, x1, y1 }, largeur, hauteur, eviter) {
+  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); if (!(l > 0)) return false; const u = dx / l, w = dy / l, cote = u < 0 ? 1 : -1, m = 4;
+  for (let k = 0; k < 7; k++) {
+    // de côté, le mot s'écarte du trait de ce qu'il tient en travers ; au bout, de ce qu'il tient en long
+    const n = k < 6, ex = n ? (k % 2 === 0 ? cote : -cote) * -w : -u, ey = n ? (k % 2 === 0 ? cote : -cote) * u : -w, d = ECART_TRAIT + Math.abs(ex) * B.l / 2 + Math.abs(ey) * B.h / 2, part = n ? 0.5 - 0.25 * (k >> 1) : 0;
+    B.x = x0 + dx * part + ex * d; B.y = y0 + dy * part + ey * d;
+    if (B.x - B.l / 2 < m || B.x + B.l / 2 > largeur - m || B.y - B.h / 2 < m || B.y + B.h / 2 > hauteur - m) continue;
+    if (Math.hypot(Math.max(0, Math.abs(x1 - B.x) - B.l / 2), Math.max(0, Math.abs(y1 - B.y) - B.h / 2)) >= RAYON_DOIGT && !sousPanneau(B, eviter)) return true;
+  }
+  return false;
+}
 /**
  * (Décision 211, au doigt) La place du mot d'un ruban, son centre, dans `B` ({ x, y, l, h }, l et h donnés) : `haut` px au-dessus du doigt (x1, y1) ; si un panneau ou une ligne de l'écran (`eviter`)
  * l'y couvre, à côté du doigt, du côté où il va (il vient de x0), puis de l'autre, puis dessous ; nulle part de libre, au-dessus. Forme d'avant : toujours au-dessus, sous la ligne « Aucun Appel : … ».
  */
-export function poserRuban(B, { x0, x1, y1 }, haut, largeur, hauteur, eviter = JALONS_VIDES) {
+export function poserRuban(B, r, haut, largeur, hauteur, eviter = JALONS_VIDES) {
+  const { x0, x1, y1 } = r;
   const m = 4, borner = x => Math.min(Math.max(x, B.l / 2 + m), largeur - B.l / 2 - m), sens = x1 < x0 ? -1 : 1, cote = RAYON_DOIGT + m + B.l / 2, y = Math.max(y1 - haut, B.h / 2 + m);
   B.x = borner(x1); B.y = y; if (!sousPanneau(B, eviter)) return B;
+  if (r.genre === 'lame' && contreLeTrait(B, r, largeur, hauteur, eviter)) return B;
   B.y = Math.min(Math.max(y1, B.h / 2 + m), hauteur - B.h / 2 - m);
   for (let k = 0; k < 2; k++) { B.x = x1 + (k === 0 ? sens : -sens) * cote; if (B.x === borner(B.x) && !sousPanneau(B, eviter)) return B; }
   B.x = borner(x1); B.y = y1 + RAYON_DOIGT + m + B.h / 2; if (B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B;

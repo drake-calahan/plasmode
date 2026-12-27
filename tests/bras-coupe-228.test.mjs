@@ -163,3 +163,17 @@ test('227 et 228 a : le mot du trait que tu traces se met hors de « Bras coupé
   }
   assert.equal(fils, 3); assert.ok(changes > 20, `${changes}`);
 });
+// (décision 235, vu sur la vraie page à 823 px : la flèche d'un combat était posée sur « Coupe ») la flèche, là où elle est tracée, et l'épingle d'Azur, de sa pointe à sa tête
+test('235 : le mot du trait que tu traces se met hors des flèches d\'un combat et de l\'épingle d\'Azur, aux trois tailles', () => {
+  const touche = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2, dans = (p, r) => p.x >= r.x - 0.1 && p.x <= r.x + r.l + 0.1 && p.y >= r.y - 0.1 && p.y <= r.y + r.h + 0.1;
+  const jeu = (o, l, h) => pageDe(lireSignes([[66, 52, 1]], { taches: [], gisements: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (a, b) => (a === 66 && b === 52 ? 1 : 0), ...o } }), { l, h }); let fleches = 0, epingles = 0;
+  for (const [l, h] of TAILLES) for (const [genre, o] of [['combat', {}], ['ordreAzur', { intentionsAutres: [[2, G.appelEtendue, 60, 40, 0, -1]] }]]) {
+    const q = jeu(o, l, h), prises = q.signes.prises([]), S = q.signes.pose.filter(s => s.genre === genre); assert.ok(S.length > 0, `${genre}, ${l}`);
+    for (const s of S) {
+      const e = Math.max(1, q.d.e), c = genre === 'combat' ? Array.from({ length: 11 }, (_, k) => ({ x: s.tx + (k / 5 - 1) * s.r * Math.cos(s.angle), y: s.ty + (k / 5 - 1) * s.r * Math.sin(s.angle) })) : Array.from({ length: 11 }, (_, k) => ({ x: s.ax, y: s.ay + Math.sign(s.dy) * s.h * k / 10 }));
+      for (const p of c) assert.ok(prises.some(r => dans(p, r)), `${genre}, ${l} : ${JSON.stringify(p)}`); if (genre === 'combat') fleches++; else epingles++;
+      const corps = { x: c[5].x, y: c[5].y, l: 8 * e, h: 8 * e }, mot = eviter => poserRuban({ x: 0, y: 0, l: 48, h: 20 }, { genre: 'lame', x0: c[5].x - 60, y0: c[5].y + 28, x1: c[5].x, y1: c[5].y + 28 }, 28, l, h, eviter); assert.ok(touche(mot([]), corps)); assert.ok(!touche(mot(prises), corps), `${genre}, ${l}`);
+    }
+  }
+  assert.ok(fleches >= 3 && epingles === 3, `${fleches}, ${epingles}`);
+});
