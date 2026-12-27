@@ -1,15 +1,26 @@
-// PLASMODE v2 — lot T3-4 (docs/v2/s1/lot-t3-4.md) : deux règles de Carmin qui ne sont pas dans le jeu, essayées en mémoire. Aucun fichier du jeu ne change :
-// le texte de deux modules est changé au chargement, et chaque motif doit y être une fois, sinon tout s'arrête. À charger avant la sonde :
+// PLASMODE v2 — lot T3-4 (docs/v2/s1/lot-t3-4.md) : ce qui n'est pas dans le jeu à Carmin, essayé en mémoire. Aucun fichier du jeu ne change :
+// le texte de quelques modules est changé au chargement, et chaque motif doit y être une fois, sinon tout s'arrête. À charger avant la sonde :
 //
 //   node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs …
 //
 //   scelle   le P d'une Citerne du joueur ne pourrit plus (le « sceller0 » du prototype B, travail/sprint-s1/proto-b : sans prix, dès le tic 0) ;
 //   raid     quand Carmin peut lancer un raid, elle le lance, avant toute autre action (docs/v2/s1/SPEC.md § 2.12).
-// Les deux se lisent à chaque partie dans globalThis.T34 ({ scelle, raid }) ; éteintes, le jeu est au bit près celui du dépôt.
+//   annonce  ses coupes annoncées se parent : une de ses cellules les porte, et la Lame du joueur sur les ciseaux les fait tomber (décision 215 d, sans le reste de la conduite d'Azur) ;
+//   raidParable  la coupe de son raid s'annonce de même, six secondes avant (t_A + 180), et il n'y en a plus qu'une ; parée, elle tombe.
+// Les quatre se lisent à chaque partie dans globalThis.T34 ; éteintes, le jeu est au bit près celui du dépôt. Et un champ du lieu, lu sans drapeau : `rivales[].curiositeDepart`, la Curiosité de départ
+// de cette rivale ; absent, c'est celle du lieu, comme aujourd'hui.
 import { registerHooks } from 'node:module';
 
-globalThis.T34 = { scelle: false, raid: false };
+globalThis.T34 = { scelle: false, raid: false, annonce: false, raidParable: false };
 export const MOTIFS = Object.freeze([
+  ['/src/logique/lieux/charger.js', 'poserRivale(monde, d, r, curiosite, ouvertes);', 'poserRivale(monde, d, r, r.curiositeDepart ?? curiosite, ouvertes);'],
+  ['/src/logique/rivales/rivale.js', ': reglee ? jetonsDisponibles(org) > 0 :', ': (reglee || globalThis.T34.annonce) ? jetonsDisponibles(org) > 0 :'],
+  ['/src/logique/rivales/rivale.js', 'acte === 0 && conduite(monde)) porter(', 'acte === 0 && (conduite(monde) || globalThis.T34.annonce)) porter('],
+  ['/src/logique/rivales/rivale.js', '  if (!conduite(monde)) return;\n  const O = monde.organismes;\n  for (let o = 1; o < O.length; o++) {', '  if (!conduite(monde) && !globalThis.T34.annonce) return;\n  const O = monde.organismes;\n  for (let o = 1; o < O.length; o++) {'],
+  ['/src/logique/rivales/rivale.js', 'if (conduite(monde) && genre !== G.sort && refuseDepuis', 'if ((conduite(monde) || globalThis.T34.annonce) && genre !== G.sort && refuseDepuis'],
+  ['/src/logique/rivales/rivale.js', 'const lacher = C => {', 'globalThis.T34.telegraphier = telegraphier;\nconst lacher = C => {'],
+  ['/src/logique/rivales/carmin.js', 'R.phase = 2;', 'R.phase = 2; if (globalThis.T34.raidParable) globalThis.T34.telegraphier(monde, org, G.coupeEtrangere, R.x0, R.y0, 1, R.x1, R.y1, 0);'],
+  ['/src/logique/rivales/carmin.js', 'function couperRaid(monde, r, R, T, pacte) {', 'function couperRaid(monde, r, R, T, pacte) {\n  if (globalThis.T34.raidParable) return;'],
   ['/src/logique/organes/organes.js', 'monde.travail.organes.citerne[i] === 1 ? PERTE_CITERNE : taux;', 'monde.travail.organes.citerne[i] === 1 ? (globalThis.T34.scelle && monde.proprio[i] === 1 ? 0 : PERTE_CITERNE) : taux;'],
   ['/src/logique/rivales/rivale.js', 'const c = T.candidats[T.n++]; utiliteDans(c, g, w); }\n  // le Front commun', 'const c = T.candidats[T.n++]; utiliteDans(c, g, w); if (globalThis.T34.raid) c.U = 1e9; }\n  // le Front commun'],
 ]);
