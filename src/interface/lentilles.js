@@ -27,7 +27,7 @@ import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteF
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
-import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee } from './trace-ordres.js';
+import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban } from './trace-ordres.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
@@ -1524,7 +1524,8 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.setLineDash(PLEIN);
   }
   // `haut` : de combien l'étiquette se tient au-dessus du doigt ; plus haut quand un jalon s'y trace (161 d : la goutte « 2 » du second bras)
-  function tracerRuban(r, largeur, haut) {
+  const MOT_RUBAN = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 };
+  function tracerRuban(r, largeur, hauteur, haut, eviter) {
     // (S1-1d, § 3.3 point 5) un trait de coupe : fin, sur un liseré noir, de la couleur des ruptures ; avant, le ruban « Appel »
     const coupe = r.texte === TEXTE_COUPE;
     if (coupe) {
@@ -1537,8 +1538,8 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     ctx.stroke();
     ctx.setLineDash(PLEIN);
     // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
-    const l = mesurer(r.texte), m = 4;
-    texte(r.texte, placer(Math.min(Math.max(r.x1, l / 2 + m), largeur - l / 2 - m), Math.max(r.y1 - haut, HAUTEUR_ETIQUETTE / 2 + m), l));
+    MOT_RUBAN.l = mesurer(r.texte); MOT_RUBAN.h = hauteurEtiquette;
+    texte(r.texte, poserRuban(MOT_RUBAN, r, haut, largeur, hauteur, eviter));   // (décision 211) hors des panneaux et de la ligne écrite sur la carte
   }
 
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
@@ -1657,7 +1658,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       if (f.texte !== '') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d, U1-12) cachée par une plus forte
     }
     // le ruban « Appel »
-    if (s.ruban) tracerRuban(s.ruban, largeur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28);
+    if (s.ruban) tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRessenti);
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
     // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
     // mettrait chacun en boîte à l'appel de la toile)

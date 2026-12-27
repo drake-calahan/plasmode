@@ -11,19 +11,20 @@ import {
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE,
-  BI_SURPLUS, JE_LIBRES, PL_BRAS,
+  BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { passageDe, tenirAttire, siteDe, lieuSeparation, marcheDuCoeur, trouPres, suivreTrou, estReste } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { morceauRompu } from './route.js';
+import { creerBoucles, organePerdu } from './boucle.js';
 import { teteAppel, detourAppel, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
-  etiquetteRupture, ligneRupture, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
+  etiquetteRupture, ligneRupture, BOUCLE_PERDUE, ligneBoucle, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, PASSAGE_FERME, LIGNE_PASSAGE, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
   COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceParee, ODEUR_SUIVIE, LIGNE_ODEUR, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS,
 } from './textes/ressenti.js';
@@ -49,6 +50,8 @@ export const RUPTURES_MAX = 4, TROUS_MAX = 2, SILENCE_RUPTURE = 300, SILENCE_FAI
  * à 10 ; tools/sondes/rompu-190.mjs), 115 des 181 ruptures en séparaient moins, 82 une seule : le corps passait de 55 à 54 cellules, et l'écran lui disait coupé ce qui n'existait pas.
  */
 export const ROMPU_MIN = 5;
+/** (Décision 211-6) Une boucle refaite se lit une fois par seconde (tics). */
+export const PAS_BOUCLE = 10;
 /** « tombe dans N » : N au plus. */
 export const TOMBE_MAX = 3;
 /**
@@ -81,6 +84,7 @@ export function creerRessenti() {
   const modele = { gain: gain.modele, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
+  const boucles = creerBoucles();   // (décision 211-6) deux chemins de ton corps qui n'en font plus qu'un
   const tues = [];   // les ruptures tues (190 e) des dix derniers tics : { c : la cellule morte, cause, t }
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], enPlace = null;   // enPlace : la phrase vraie d'un cœur affamé qui reste en place, à cette trame
 
@@ -109,6 +113,21 @@ export function creerRessenti() {
     modele.ruptures.push({ x: c % W, y: (c - c % W) / W, texte: etiquetteRupture(cause, souche, reste), t0: t, soi: true });
     if (!(t - (silences.get(cause) ?? -Infinity) < SILENCE_RUPTURE)) { silences.set(cause, t); annonces.push({ cle: `rupture.${cause}`, texte: ligneRupture(cause, souche, reste) }); }
   }
+  // (décision 211-6) une boucle perdue : sa croix, qui se touche comme celle d'une rupture, et sa ligne, avec la cause que la règle donne si une cellule s'est détachée là au même tic. La rupture
+  // qui se dit déjà dans cette brèche garde sa croix, seule
+  function boucle(vue, o) {
+    const W = vue.W, t = vue.tic, x = o.c % W;
+    if (modele.ruptures.some(r => r.t0 === t && r.soi && boucles.la(r.y * W + r.x))) return;
+    modele.ruptures.push({ x, y: (o.c - x) / W, texte: BOUCLE_PERDUE, t0: t, soi: true, a: o.a, b: o.b });
+    if (t - (silences.get('boucle') ?? -Infinity) < SILENCE_RUPTURE) return;
+    const q = tues.find(r => r.t === t && boucles.la(r.c)), souche = q?.cause === CAUSES_RUPTURE.usure ? soucheAutour(vue, q.c) : 0;
+    silences.set('boucle', t); annonces.push({ cle: 'rupture.boucle', texte: ligneBoucle(q?.cause ?? 0, souche, souche > 0 && resteAutour(vue, q.c), (vue.porteeLame[o.c] & PL_SOL_EN_PLAIE) !== 0) });
+  }
+  // les croix des boucles refaites partent, une fois par seconde
+  function bouclesRefaites(vue) {
+    const L = modele.ruptures; if (vue.tic % PAS_BOUCLE !== 0) return;
+    for (let k = L.length - 1; k >= 0; k--) if (L[k].a !== undefined && boucles.refaite(vue, L[k].a, L[k].b)) L.splice(k, 1);
+  }
   // une part de `n` cellules séparée sans rupture dite. Après une rupture tue (190 e), elle ne se dit que de cinq cellules au moins : la rupture elle-même si c'est la part qu'elle tenait, le
   // passage fermé sinon (199 b ; avant, une cellule tombée au tic 2731 cachait les 46 séparées au tic 2739, Premier contact, graine 14)
   function separe(vue, n) {
@@ -131,7 +150,8 @@ export function creerRessenti() {
       const b = r * EV_LARGEUR, type = E[b + EV_TYPE], a1 = E[b + EV_A1], a2 = E[b + EV_A2], a3 = E[b + EV_A3];
       if (type === EVENEMENTS.rupture && a1 === JOUEUR) {
         // (décision 190 e) une cellule du bord qui tombe ne coupe rien : ni croix, ni phrase, ni silence ; elle se retient dix tics, la part qu'elle tient peut grandir
-        if (morceauRompu(vue, a2) < ROMPU_MIN) tues.push({ c: a2, cause: a3, t }); else rompu(vue, a2, a3);
+        // (décision 211-6) sauf si ce morceau porte un organe
+        if (morceauRompu(vue, a2) < ROMPU_MIN && !organePerdu(vue, a2)) tues.push({ c: a2, cause: a3, t }); else rompu(vue, a2, a3);
       } else if ((type === EVENEMENTS.epingleUsee || type === EVENEMENTS.morsureUsee) && a2 === JOUEUR && a3 >= 0) {
         const x = a3 % W, y = (a3 - x) / W;
         let c = null;
@@ -176,6 +196,7 @@ export function creerRessenti() {
     }
     while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();
     if (delie >= 0 && t - ticRupture > APPARIEMENT) separe(vue, delie);
+    const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue);
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
   }
   // (décision 155 f) un bras est arrivé sur son épingle, qui s'efface : le trou qui reste devant l'autre bras, et quoi faire
@@ -494,7 +515,7 @@ export function creerRessenti() {
       while (modele.sorts.length > 0 && modele.sorts[0].tEffet <= vue.tic) modele.sorts.shift();
       dernierTic = vue.tic;
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
-      trous(vue); brasDesRivales(vue, neuve);
+      trous(vue); bouclesRefaites(vue); brasDesRivales(vue, neuve);
       services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); sites(vue);
       coeursAvant = coeursDe(vue);
     },
@@ -562,7 +583,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   for (let k = 0; k < m.sites.length; k++) { const o = m.sites[k], p = versEcran(o.x, o.y, PA); s.glyphes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech), mur: o.mur }); }
   // l'ordre de pose est l'ordre de force : la rupture, le saut du cœur, la faim, le trou, l'annonce parée, le combat, l'usure, le reste gris, le site, le service
   const large = Math.max(8, ech);
-  for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = versEcran(o.x, o.y, PA); s.croix.push({ x: p.x, y: p.y }); if (o.soi === true) s.coutures.push({ x: o.x, y: o.y, px: p.x, py: p.y, r: RAYON_COUTURE * e }); etiquette('rupture', o.texte, p, 8 * e, true); }
+  for (let k = m.ruptures.length - 1; k >= 0; k--) { const o = m.ruptures[k], p = versEcran(o.x, o.y, PA); s.croix.push({ x: p.x, y: p.y }); if (o.soi === true) s.coutures.push({ x: o.x, y: o.y, px: p.x, py: p.y, r: RAYON_COUTURE * e, boucle: o.a !== undefined }); etiquette('rupture', o.texte, p, 8 * e, true); }
   if (m.sauts) for (let k = 0; k < m.sauts.length; k++) {
     const o = m.sauts[k], a = versEcran(o.x0, o.y0, PA), b = versEcran(o.x1, o.y1, PB);
     s.sauts.push({ x0: a.x, y0: a.y, x1: b.x, y1: b.y }); etiquette('saut', o.texte, b, large, true);

@@ -195,6 +195,21 @@ function sousPanneau(B, Q) {
   return false;
 }
 
+/** (Décision 211) Le bout du doigt, son rayon (px) : le mot du ruban se met à côté, jamais dessous. */
+const RAYON_DOIGT = 22;
+/**
+ * (Décision 211, au doigt) La place du mot d'un ruban, son centre, dans `B` ({ x, y, l, h }, l et h donnés) : `haut` px au-dessus du doigt (x1, y1) ; si un panneau ou une ligne de l'écran (`eviter`)
+ * l'y couvre, à côté du doigt, du côté où il va (il vient de x0), puis de l'autre, puis dessous ; nulle part de libre, au-dessus. Forme d'avant : toujours au-dessus, sous la ligne « Aucun Appel : … ».
+ */
+export function poserRuban(B, { x0, x1, y1 }, haut, largeur, hauteur, eviter = JALONS_VIDES) {
+  const m = 4, borner = x => Math.min(Math.max(x, B.l / 2 + m), largeur - B.l / 2 - m), sens = x1 < x0 ? -1 : 1, cote = RAYON_DOIGT + m + B.l / 2, y = Math.max(y1 - haut, B.h / 2 + m);
+  B.x = borner(x1); B.y = y; if (!sousPanneau(B, eviter)) return B;
+  B.y = Math.min(Math.max(y1, B.h / 2 + m), hauteur - B.h / 2 - m);
+  for (let k = 0; k < 2; k++) { B.x = x1 + (k === 0 ? sens : -sens) * cote; if (B.x === borner(B.x) && !sousPanneau(B, eviter)) return B; }
+  B.x = borner(x1); B.y = y1 + RAYON_DOIGT + m + B.h / 2; if (B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B;
+  B.y = y; return B;
+}
+
 /**
  * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, genre, x, y, texte }], chemins: [{ n,
  * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus } }` (null : rien à

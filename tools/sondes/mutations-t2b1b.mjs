@@ -68,8 +68,8 @@ const MUTATIONS = [
   ['C4', 'là où Relier est fermé, la croix répond', CT, 'j2 && ouverte(ORDRE_COUTURE) ?', 'j2 ?', couture],
   ['C5', 'refermée, la croix répond encore', CT, ' && vue.proprio[k.y * vue.W + k.x] !== JOUEUR) { dMin = d; mieux = k; }', ') { dMin = d; mieux = k; }', couture],
   ['C6', 'un glisser refusé ne dit pas pourquoi', CT, 'const k = croixRompue(sx, sy); if (k !== null) direCouture(coutureMemo(k));', '', couture],
-  ['C7', 'un toucher refusé ne dit pas pourquoi', CT, 'effet(() => { e.faire(); direCouture(c); }, e.appel)', 'effet(() => { e.faire(); }, e.appel)', couture],   // (motif refondu, décision 211 a : lireRien)
-  ['C8', 'un toucher refusé ne pose pas l\'Appel', CT, 'effet(() => { e.faire(); direCouture(c); }, e.appel)', 'effet(() => { direCouture(c); }, e.appel)', couture],   // (motif refondu, décision 211 a : lireRien)
+  ['C7', 'un toucher refusé ne dit pas pourquoi', CT, 'effet(() => { e.faire(); if (c !== null || !k.boucle) direCouture(c); }, e.appel)', 'effet(() => { e.faire(); }, e.appel)', couture],   // (motif refondu, décisions 211 a : lireRien, et 211-6)
+  ['C8', 'un toucher refusé ne pose pas l\'Appel', CT, 'effet(() => { e.faire(); if (c !== null || !k.boucle) direCouture(c); }, e.appel)', 'effet(() => { if (c !== null || !k.boucle) direCouture(c); }, e.appel)', couture],   // (motif refondu, décisions 211 a : lireRien, et 211-6)
   ['C9', 'la feuille n\'offre pas l\'Appel ordinaire', HU, "[decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]", "[decision('recoudre')]", couture],
   ['C10', 'la feuille de la croix ne trace pas le passage', CT, "if (feuille?.genre === 'rupture' && fantome === null) {", 'if (false) {', couture],
   ['C11', 'la feuille reste quand les bras se sont joints', CT, 'if (c === null || c.refus !== null) feuille = null; else if (c !== feuille.couture)', 'if (c === null || c.refus !== null) { /* rien */ } else if (c !== feuille.couture)', couture],

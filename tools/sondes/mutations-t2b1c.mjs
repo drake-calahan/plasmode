@@ -65,7 +65,7 @@ const MUTATIONS = [
   ['E9', 'une pousse de deux cases se dit un autre bras', AP, 'SAUT_BRAS = 8,', 'SAUT_BRAS = 2,', droit],
   ['E10', 'la phrase dit le contraire', TE, 'il est plus près', 'il est plus loin', droit],
   // U : une grande part séparée après une petite rupture tue
-  ['U1', 'une rupture tue cache la part séparée', RE, 'if (morceauRompu(vue, a2) < ROMPU_MIN) tues.push({ c: a2, cause: a3, t });', 'if (morceauRompu(vue, a2) < ROMPU_MIN) ticRupture = t;', neuf],
+  ['U1', 'une rupture tue cache la part séparée', RE, 'if (morceauRompu(vue, a2) < ROMPU_MIN && !organePerdu(vue, a2)) tues.push({ c: a2, cause: a3, t });', 'if (morceauRompu(vue, a2) < ROMPU_MIN) ticRupture = t;', neuf],   // (motif refondu, décision 211-6)
   ['U2', 'une petite part séparée se dit après une rupture tue', RE, 'if (n < ROMPU_MIN) return;', '', neuf],
   ['U3', 'elle ne dit pas la rupture qui la tenait', RE, 'if (o !== undefined) { rompu(vue, o.c, o.cause); return; }', '', neuf],
   ['U4', 'une rupture tue compte sans fin', RE, 'while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();', '', neuf],

@@ -1,15 +1,15 @@
 // PLASMODE v2 — ce qui arrête un Appel (décision 183 du J3, cahier § 0.65) : un bras qui n'avance plus dit pourquoi. Lu dans la seule trame, sans rien demander à
 // la logique : les épingles (champ 9), leur compteur sans progrès et leurs cellules tenues (champ 50), les cœurs (champ 11) qui disent quel corps est relié, les
-// pointes qui butent sur une plaie (champ 53, PL_PLAIE) et quand elle se ferme (champ 28), et à qui est chaque cellule (champ 20). La distance est celle de la règle (les murs se contournent : route.js), qui compte le progrès du bras.
+// pointes qui butent sur une plaie et le sol qu'elle ferme (champ 53, PL_PLAIE et, décision 211-5, PL_SOL_EN_PLAIE) et quand elle se ferme (champ 28), et à qui est chaque cellule (champ 20). La distance est celle de la règle (les murs se contournent : route.js), qui compte le progrès du bras.
 // Une cause à la fois, la première vraie dans l'ordre d'ARRETS : bras coupé, plaie, rivale, mur, usure, une autre épingle d'abord, sucre. Au contact, deux causes se relaient d'un tic à
 // l'autre (la tête meurt, repousse, est barrée) : le premier mot ne s'écrit que s'il est vrai à ce tic et le plus fréquent des huit dernières secondes, et de même
 // entre deux causes qui ont le même remède. (Décision 187 a, § 0.69) Dès que la cause vraie demande autre chose au joueur, elle n'attend plus qu'une demi-seconde.
 // (Décision 190 a et b, § 0.72) Un bras qui pousse lentement n'est pas arrêté : le sucre, dit quand rien d'autre n'arrête le bras, attend dix secondes, et non cinq ;
 // si une de ses pointes est servie (OR_SERVIE), une cellule vient, et il en attend dix-huit. Une épingle que rien ne sert, ou qui l'est moins que celle qui porte
 // « d'abord », ne manque pas de sucre : elle passe après, et le dit.
-// Mesure contre le monde : tools/sondes/arret-183.mjs, arret-187.mjs et sucre-190.mjs.
+// Mesure contre le monde : tools/sondes/arret-183.mjs, arret-187.mjs et sucre-190.mjs ; la plaie, plaie-211.mjs.
 import {
-  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
+  EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, PL_SOL_EN_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
 } from './lecteur-trame.js';
 import { corpsMarque, distancesVers, INATTEIGNABLE } from './route.js';
 import { estReste } from './vue-ecran.js';
@@ -78,8 +78,8 @@ export function creerArrets() {
     }
     return fin;
   }
-  // dans S : ce qui arrête à cet instant le bras de la ligne l ; null s'il est arrivé, ou sans corps relié. `bute`, `fin` : une pointe de sa tête bute sur une plaie, et
-  // le tic où la plus longue se ferme ; `apres` : le numéro de l'épingle qui passe d'abord, devant celle-ci, 0 sinon
+  // dans S : ce qui arrête à cet instant le bras de la ligne l ; null s'il est arrivé, ou sans corps relié. `bute`, `fin` : une plaie ferme sa tête, et le tic où elle s'ouvre : celle qu'une de ses
+  // pointes vise (la plus longue) ; ou, sans pointe (décision 211-5), celle qui ferme toutes les cellules libres où il pousserait (la première à se fermer) ; `apres` : le numéro de l'épingle qui passe d'abord, devant celle-ci, 0 sinon
   function juger(vue, l, relie, apres) {
     const { N, W, proprio: P, tic } = vue, D = l.dist;
     S.cause = null; S.bute = false; S.fin = 0; S.org = 0; S.rang = apres; S.reste = false;
@@ -92,7 +92,7 @@ export function creerArrets() {
     if (!coupe && tete >= INATTEIGNABLE) { S.cause = 'mur'; return; }
     // une pointe de sa tête bute sur une plaie : rien n'y pousse, même quand une cellule voisine est libre. Sinon, les cellules plus proches de l'Appel que sa tête :
     // à une rivale, ou libres ; en diagonale, un coin tenu ferme le pas (croissance.js, demander)
-    let libres = 0, barrees = 0;
+    let libres = 0, barrees = 0, plaies = 0, ouvre = 0;
     voisines.fill(0);
     for (let i = 0; i < N; i++) {
       if (P[i] !== JOUEUR || D[i] !== tete || relie[i] === 0) continue;
@@ -103,9 +103,11 @@ export function creerArrets() {
         if (!(D[j] < tete)) continue;
         const a = P[y * W + x + VX[v]], b = P[(y + VY[v]) * W + x], coin = v < 4 ? 0 : rivale(a) ? a : rivale(b) ? b : 0;
         if (rivale(P[j]) || coin !== 0) { barrees++; voisines[rivale(P[j]) ? P[j] : coin]++; } else if (P[j] !== 0 || (v >= 4 && (a === PROPRIO_MUR || b === PROPRIO_MUR))) continue;
+        else if ((vue.porteeLame[j] & PL_SOL_EN_PLAIE) !== 0) { const f = finPlaie(vue, x + VX[v], y + VY[v]); plaies++; if (f > 0 && (ouvre === 0 || f < ouvre)) ouvre = f; }
         else libres++;
       }
     }
+    if (!S.bute && plaies > 0 && libres === 0) { S.bute = true; S.fin = ouvre; }
     if (coupe) { S.cause = 'coupe'; return; }
     if (S.bute) { S.cause = 'plaie'; return; }
     if (libres === 0 && barrees > 0) { S.cause = 'rivale'; for (let o = 1; o < voisines.length; o++) if (voisines[o] > voisines[S.org]) S.org = o; return; }

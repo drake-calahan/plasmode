@@ -43,6 +43,12 @@ export const MESSAGES_GESTE = gele({
   morsureQuittee: 'Morsure annulée : autre chose s\'est ouvert. Touche la rivale pour recommencer.',
   // la cible de cette Morsure n'est plus là quand le jeton se libère
   cibleMorsure: 'Morsure annulée : la cible n\'est plus là. Choisis-en une autre.',
+  // (décision 211-4) [Remplacer] garde l'ordre de l'épingle : la Morsure qui change de place, la place qui ne la porte pas, l'ordre à plusieurs points qui se rearme
+  morsureDeplacee: 'Ta Morsure change de place : elle repart là dans 1 pouls, dès que son Appel se libère.',
+  mordreRien: 'Rien à mordre ici : touche une rivale. Ta Morsure reste où elle est.',
+  dejaMordue: 'Ta Morsure est déjà ici : touche un autre endroit de la rivale.',
+  routeRemplacee: I(`Touche les jalons de ta Route, puis ${ENVOYER} : l'ancienne reste jusque-là.`),
+  relierRemplace: I('Touche tes deux bras : l\'ancien passage reste jusque-là.'),
   // le mot « Azur » touché avant qu'elle soit vue
   azurCachee: 'Azur est par là, pas encore vue : pousse vers elle pour la voir.',
   // (décision 161 g) la question se referme seule : un jeton s'est libéré avant la réponse
@@ -74,6 +80,7 @@ export const NOUVELLES = Object.freeze(['ordreServi', 'morsureServie', 'dabordOt
 /** Le texte d'un message `{ cle }` du contrôle (un jalon refusé : `{ cle: 'jalon', rang, cause }` ; 166 b, un ordre armé donné
  * sur une rivale : `{ cle: 'rivale', ordre, souche }` ; 158 d, un Relier : `{ cle: 'relier', cause, cellules }`) ; null sans message. */
 export const texteGeste = message => (!message ? null : message.cle === 'jalon' ? texteJalon(message.rang, message.cause) : message.cle === 'rivale' ? `${bulleRivale(message.ordre, message.souche)}.`
+  : message.cle === 'morsureRestee' ? `${DEFAUTS_QUESTION[message.defaut].replace(/\.?$/, '.')} Ta Morsure reste où elle est.`
   : message.cle === 'relier' ? `${texteRelierRefuse(message.cause, message.cellules)}.`
     : message.cle === 'couture' ? texteCoutureRefusee(message.cause, message.cellules, message.part) : MESSAGES_GESTE[message.cle] ?? null);
 
@@ -179,6 +186,9 @@ export const etiquetteRupture = (cause, souche = 0, reste = false) => (cause ===
  * part déliée quand une épingle y est posée (décision 155 f, intention.js). Forme d'avant : la phrase sans la suite.
  */
 export const ligneRupture = (cause, souche = 0, reste = false) => `${etiquetteRupture(cause, souche, reste)}. Ce qui est au-delà n'est plus relié à ton cœur.${cause === 1 ? ' Pose un Appel dessus : ton corps le recoud.' : ''}`;
+/** (Décision 211-6) Une cellule meurt, et de deux chemins de ton corps il n'en reste qu'un : l'étiquette, et la ligne, avec la cause si la règle la donne (une cellule détachée au même tic) ; `plaie` : la croix est sur une plaie fraîche, rien n'y naît ; un Appel ne recoud plus à coup sûr, seulement s'il passe à côté. */
+export const BOUCLE_PERDUE = 'Rompu ici : un chemin de moins';
+export const ligneBoucle = (cause = 0, souche = 0, reste = false, plaie = false) => `${BOUCLE_PERDUE}${MOTS_RUPTURE[cause] ? ` (${etiquetteRupture(cause, souche, reste).slice('Rompu ici : '.length)})` : ''}. Ton corps se tient encore, mais par un chemin plus long. ${plaie ? 'Une plaie fraîche est là : rien n\'y repousse encore.' : 'Pose un Appel dessus : ton corps le recoud.'}`;
 
 // les huit directions, de la droite dans le sens des aiguilles d'une montre (y vers le bas) : « vers … ». (Décision 186 e) Comme on les voit : « vers la droite » ;
 // forme d'avant : « vers l'est », « vers le nord-ouest »
