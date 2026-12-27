@@ -168,7 +168,8 @@ test('227 : ni la lumière de la Lame, ni les cellules que l\'aperçu éteint ne
 
 // ---------------------------------------------------------------- décision 246 (lot T2b-16) : le point bleu a son mot, et le flocon dessous un cercle
 test('246 : la légende dit ce qu\'est le point bleu au bout du filet : « là où il mange »', () => {
-  const dit = net(LEGENDE_SIGNES.find(s => s.cle === 'repas').dit); assert.equal(dit, 'par où mange le cœur d\'une rivale, quand tu le vois. Point bleu au bout : là où il mange. La Lame y coupe.'); const m = relever(dit); assert.deepEqual(m, [], decrireManques(dit, m));
+  // (90 signes au plus, 206 b : « quand tu le vois » s'en va, la première fois le dit déjà)
+  const dit = net(LEGENDE_SIGNES.find(s => s.cle === 'repas').dit); assert.equal(dit, 'par où mange le cœur d\'une rivale. La Lame y coupe. Le point, là où il mange.'); const m = relever(dit); assert.deepEqual(m, [], decrireManques(dit, m));
 });
 test('246 : un flocon senti de loin, qui n\'est qu\'une tache, a un cercle pâle tant qu\'il nourrit un cœur que tu vois ; ni un autre, ni quand ce cœur sort de ta vue ; il contient le point qui mange', () => {
   // le flocon 3 (4 dans la trame du filet, qui compte depuis un) nourrit son cœur par DROITE ; le 6, non ; un flocon que tu vois garde son cercle net, sans l'autre
