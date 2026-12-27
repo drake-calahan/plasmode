@@ -37,7 +37,7 @@ const net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const m = releve
 
 // ---------------------------------------------------------------- le prix d'un pas, lieu par lieu
 
-const PAYE = 'Cœur : touche une cellule éclairée de ton corps · 2 S par pas', GRATUIT = `${PAYE}, gratuit s'il a faim`;
+const PAYE = 'Cœur : touche où l\'envoyer, même plus loin que ton corps · 2 S par pas', GRATUIT = `${PAYE}, gratuit s'il a faim`;   // (décision 230 a, lot T3-1) forme d'avant : « touche une cellule éclairée de ton corps »
 /** La règle : au lieu `L`, le pas ordonné d'un cœur qui a faim est-il gratuit ? */
 function gratuitAffame(L) {
   const m = mondeDe(creerPartie(L, { graine: 1 })), org = m.organismes[1], H = org.etat.coeurs[0];

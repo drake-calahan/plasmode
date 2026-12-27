@@ -1,5 +1,5 @@
 {
-"note": "decision 204 (d), quatre plans, 40 graines, une image par seconde ; avant : a7c5b743, maintenant : b9ee2e57 (reunie avec claude/t2b-sortie-21, 36ece343 ; le mot d'un combat, 225)",
+"note": "decision 204 (d), quatre plans, 40 graines, une image par seconde ; avant : a7c5b743, maintenant : fb5e28c2 (reunie avec claude/t2b-sortie-23, 3565495a ; « Bras coupe » et « vide », 228)",
 "avant": [
 {
 "taille": "1400x966",
@@ -574,93 +574,143 @@
 {
 "taille": "1400x966",
 "parties": 160,
-"images": 73466,
-"contact": 28109,
-"carnet": 57,
+"images": 73890,
+"contact": 28588,
+"carnet": 60.6,
 "204-1": {
-"tenu": 100,
+"tenu": 96.7,
+"sansVide": 99.9,
+"presSansVide": 100,
 "mediane": 1,
-"p95": 2,
-"pire": 3,
-"presTenu": 100,
+"p95": 3,
+"pire": 5,
+"presTenu": 99.2,
 "presMediane": 1,
 "presP95": 1,
-"presPire": 1,
+"presPire": 2,
 "signesMediane": 4,
-"signesP95": 39
+"signesP95": 42
 },
 "204-2": {
 "mediane": 0,
-"sous5": 99.5,
+"sous5": 99,
 "p95": 0,
-"pire": 100
+"pire": 96
 },
 "genres": [
 {
 "genre": "signe.perte",
-"images": 29.4,
+"images": 29.9,
 "duree": 3,
-"dureeP95": 28,
+"dureeP95": 32,
 "signes": 19,
-"pres": 63.7,
-"couvre": 74.5,
-"pire": 57,
+"pres": 51.9,
+"couvre": 39,
+"pire": 67,
 "redit": 0,
 "ou": "",
 "mots": [
-"Tu perds ici : N s (11352)",
-"Azur perd ici : N s (10212)"
+"Tu perds ici : N s (11185)",
+"Azur perd ici : N s (10945)"
+]
+},
+{
+"genre": "vide",
+"images": 61.7,
+"duree": 266,
+"dureeP95": 461,
+"signes": 4,
+"pres": 0.6,
+"couvre": 28.5,
+"pire": 80,
+"redit": 20.9,
+"ou": "vide 17, panneau 4",
+"mots": [
+"vide (49940)"
+]
+},
+{
+"genre": "signe.brasCoupe",
+"images": 13,
+"duree": 16,
+"dureeP95": 42,
+"signes": 10,
+"pres": 35.2,
+"couvre": 19.1,
+"pire": 79,
+"redit": 0,
+"ou": "",
+"mots": [
+"Bras coupé (9614)"
 ]
 },
 {
 "genre": "signe.bras",
-"images": 9.2,
+"images": 8.6,
 "duree": 10,
-"dureeP95": 16,
+"dureeP95": 15,
 "signes": 20,
-"pres": 5.3,
-"couvre": 16.8,
-"pire": 100,
+"pres": 4.1,
+"couvre": 9,
+"pire": 96,
 "redit": 0,
 "ou": "",
 "mots": [
-"Appel s'éteint : N s (6946)",
-"Morsure s'éteint : N s (426)"
+"Appel s'éteint : N s (6327)",
+"Morsure s'éteint : N s (535)"
 ]
 },
 {
 "genre": "signe.coupeAzur",
-"images": 4.7,
+"images": 4.5,
 "duree": 6,
-"dureeP95": 12,
+"dureeP95": 11,
 "signes": 21,
-"pres": 61.9,
-"couvre": 7.4,
-"pire": 54,
-"redit": 20.8,
-"ou": "bulle 21",
+"pres": 60,
+"couvre": 3.2,
+"pire": 31,
+"redit": 20.1,
+"ou": "bulle 20",
 "mots": [
-"Coupe d'Azur dans N s (3424)"
+"Coupe d'Azur dans N s (3319)"
 ]
 },
 {
 "genre": "signe.part",
-"images": 0.6,
+"images": 0.5,
 "duree": 10,
 "dureeP95": 10,
 "signes": 10,
-"pres": 3.4,
-"couvre": 1.3,
-"pire": 47,
+"pres": 2,
+"couvre": 1.2,
+"pire": 85,
 "redit": 0,
 "ou": "",
 "mots": [
-"naît : N s (442)"
+"naît : N s (399)"
+]
+},
+{
+"genre": "puce",
+"images": 4.9,
+"duree": 6,
+"dureeP95": 11,
+"signes": 7,
+"pres": 0.4,
+"couvre": 0.1,
+"pire": 2,
+"redit": 0,
+"ou": "",
+"mots": [
+"Artère (987)",
+"Tronc (911)",
+"Pont (909)",
+"Veine en déclin (856)"
 ]
 },
 {
 "genre": "azur",
-"images": 18.6,
+"images": 18.5,
 "duree": 82,
 "dureeP95": 111,
 "signes": 4,
@@ -678,93 +728,143 @@
 {
 "taille": "823x707",
 "parties": 160,
-"images": 73466,
-"contact": 28109,
-"carnet": 57,
+"images": 73890,
+"contact": 28588,
+"carnet": 60.6,
 "204-1": {
-"tenu": 100,
+"tenu": 96.7,
+"sansVide": 99.9,
+"presSansVide": 100,
 "mediane": 1,
-"p95": 2,
-"pire": 3,
-"presTenu": 100,
+"p95": 3,
+"pire": 5,
+"presTenu": 99.1,
 "presMediane": 1,
 "presP95": 1,
-"presPire": 1,
+"presPire": 2,
 "signesMediane": 4,
-"signesP95": 39
+"signesP95": 42
 },
 "204-2": {
 "mediane": 0,
-"sous5": 99.5,
+"sous5": 99,
 "p95": 0,
 "pire": 100
 },
 "genres": [
 {
+"genre": "vide",
+"images": 61.7,
+"duree": 266,
+"dureeP95": 461,
+"signes": 4,
+"pres": 0.8,
+"couvre": 38.8,
+"pire": 80,
+"redit": 20.9,
+"ou": "vide 17, panneau 4",
+"mots": [
+"vide (49940)"
+]
+},
+{
 "genre": "signe.perte",
-"images": 29.3,
+"images": 29.9,
 "duree": 3,
-"dureeP95": 29,
+"dureeP95": 33,
 "signes": 19,
-"pres": 63,
-"couvre": 77.5,
-"pire": 75,
+"pres": 51.1,
+"couvre": 33.3,
+"pire": 76,
 "redit": 0,
 "ou": "",
 "mots": [
-"Tu perds ici : N s (11347)",
-"Azur perd ici : N s (10210)"
+"Tu perds ici : N s (11180)",
+"Azur perd ici : N s (10924)"
+]
+},
+{
+"genre": "signe.brasCoupe",
+"images": 13,
+"duree": 15,
+"dureeP95": 42,
+"signes": 10,
+"pres": 36.6,
+"couvre": 17.9,
+"pire": 79,
+"redit": 0,
+"ou": "",
+"mots": [
+"Bras coupé (9615)"
 ]
 },
 {
 "genre": "signe.bras",
-"images": 9.2,
+"images": 8.7,
 "duree": 10,
-"dureeP95": 16,
+"dureeP95": 15,
 "signes": 20,
-"pres": 4.9,
-"couvre": 14.2,
+"pres": 3.8,
+"couvre": 6.9,
 "pire": 100,
 "redit": 0,
 "ou": "",
 "mots": [
-"Appel s'éteint : N s (6946)",
-"Morsure s'éteint : N s (426)"
+"Appel s'éteint : N s (6332)",
+"Morsure s'éteint : N s (535)"
 ]
 },
 {
 "genre": "signe.coupeAzur",
-"images": 4.7,
+"images": 4.5,
 "duree": 6,
-"dureeP95": 12,
+"dureeP95": 11,
 "signes": 21,
-"pres": 58.2,
-"couvre": 6.8,
-"pire": 46,
-"redit": 20.8,
-"ou": "bulle 21",
+"pres": 55.6,
+"couvre": 2,
+"pire": 28,
+"redit": 20.1,
+"ou": "bulle 20",
 "mots": [
-"Coupe d'Azur dans N s (3424)"
+"Coupe d'Azur dans N s (3319)"
 ]
 },
 {
 "genre": "signe.part",
-"images": 0.6,
+"images": 0.5,
 "duree": 10,
 "dureeP95": 10,
 "signes": 10,
-"pres": 3.4,
-"couvre": 1.5,
-"pire": 56,
+"pres": 3.5,
+"couvre": 1.1,
+"pire": 85,
 "redit": 0,
 "ou": "",
 "mots": [
-"naît : N s (442)"
+"naît : N s (399)"
+]
+},
+{
+"genre": "puce",
+"images": 4.9,
+"duree": 6,
+"dureeP95": 11,
+"signes": 7,
+"pres": 0.3,
+"couvre": 0,
+"pire": 1,
+"redit": 0,
+"ou": "",
+"mots": [
+"Artère (987)",
+"Tronc (911)",
+"Pont (910)",
+"Veine en déclin (836)"
 ]
 },
 {
 "genre": "azur",
-"images": 18.6,
+"images": 18.5,
 "duree": 82,
 "dureeP95": 111,
 "signes": 4,
@@ -782,88 +882,139 @@
 {
 "taille": "390x844",
 "parties": 160,
-"images": 73466,
-"contact": 28109,
-"carnet": 57,
+"images": 73890,
+"contact": 28588,
+"carnet": 60.6,
 "204-1": {
-"tenu": 100,
-"mediane": 0,
-"p95": 2,
-"pire": 3,
-"presTenu": 100,
+"tenu": 96.8,
+"sansVide": 100,
+"presSansVide": 100,
+"mediane": 1,
+"p95": 3,
+"pire": 5,
+"presTenu": 99.3,
 "presMediane": 0,
 "presP95": 1,
-"presPire": 1,
-"signesMediane": 0,
-"signesP95": 39
+"presPire": 2,
+"signesMediane": 4,
+"signesP95": 42
 },
 "204-2": {
 "mediane": 0,
-"sous5": 99.7,
+"sous5": 99,
 "p95": 0,
 "pire": 100
 },
 "genres": [
 {
+"genre": "vide",
+"images": 61.7,
+"duree": 266,
+"dureeP95": 461,
+"signes": 4,
+"pres": 1.1,
+"couvre": 70.8,
+"pire": 100,
+"redit": 20.9,
+"ou": "vide 17, panneau 4",
+"mots": [
+"vide (49940)"
+]
+},
+{
 "genre": "signe.perte",
-"images": 29,
+"images": 29.7,
 "duree": 3,
-"dureeP95": 29,
+"dureeP95": 33,
 "signes": 19,
-"pres": 25.8,
-"couvre": 77.5,
-"pire": 83,
-"redit": 0,
-"ou": "",
-"mots": [
-"Tu perds ici : N s (11125)",
-"Azur perd ici : N s (10186)"
-]
-},
-{
-"genre": "signe.bras",
-"images": 9.2,
-"duree": 10,
-"dureeP95": 16,
-"signes": 20,
-"pres": 10.3,
-"couvre": 17.7,
-"pire": 86,
-"redit": 0,
-"ou": "",
-"mots": [
-"Appel s'éteint : N s (6946)",
-"Morsure s'éteint : N s (426)"
-]
-},
-{
-"genre": "signe.part",
-"images": 0.6,
-"duree": 10,
-"dureeP95": 10,
-"signes": 10,
-"pres": 7.7,
-"couvre": 4,
+"pres": 23,
+"couvre": 18.7,
 "pire": 100,
 "redit": 0,
 "ou": "",
 "mots": [
-"naît : N s (442)"
+"Tu perds ici : N s (10976)",
+"Azur perd ici : N s (10952)"
+]
+},
+{
+"genre": "signe.brasCoupe",
+"images": 13,
+"duree": 16,
+"dureeP95": 42,
+"signes": 10,
+"pres": 34.6,
+"couvre": 5.8,
+"pire": 81,
+"redit": 0,
+"ou": "",
+"mots": [
+"Bras coupé (9624)"
+]
+},
+{
+"genre": "signe.bras",
+"images": 8.7,
+"duree": 10,
+"dureeP95": 16,
+"signes": 20,
+"pres": 7.4,
+"couvre": 4.1,
+"pire": 77,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (6335)",
+"Morsure s'éteint : N s (535)"
 ]
 },
 {
 "genre": "signe.coupeAzur",
-"images": 4.7,
+"images": 4.5,
 "duree": 6,
-"dureeP95": 12,
+"dureeP95": 11,
 "signes": 21,
-"pres": 26.3,
-"couvre": 0.8,
-"pire": 13,
-"redit": 20.8,
-"ou": "bulle 21",
+"pres": 25.6,
+"couvre": 0.5,
+"pire": 16,
+"redit": 20.1,
+"ou": "bulle 20",
 "mots": [
-"Coupe d'Azur dans N s (3424)"
+"Coupe d'Azur dans N s (3313)",
+"coupe : N s (6)"
+]
+},
+{
+"genre": "puce",
+"images": 4.5,
+"duree": 6,
+"dureeP95": 11,
+"signes": 7,
+"pres": 0.1,
+"couvre": 0,
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"Artère (911)",
+"Pont (885)",
+"Tronc (859)",
+"Veine en déclin (533)"
+]
+},
+{
+"genre": "signe.part",
+"images": 0.5,
+"duree": 10,
+"dureeP95": 10,
+"signes": 10,
+"pres": 4.8,
+"couvre": 0,
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"naît : N s (399)"
 ]
 }
 ]

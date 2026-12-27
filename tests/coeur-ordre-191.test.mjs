@@ -66,20 +66,22 @@ test('191 (a) : au Dédale, le cœur du joueur ne fait aucun pas de lui-même no
   const C = lireLieu('carmin'); assert.deepEqual([C.coeurFixe, [...C.notions, ...(C.aides ?? [])].includes('deplacerCoeur')], [undefined, false], 'à Carmin, rien ne l\'enverrait');
 });
 
-// (refondu à la décision 197 a ; formes d'avant : « gratuit tant qu'il a faim », « gratuit tant qu'il en manque »)
-test('191 (a), 197 (a) : Le dédale dit une fois que ton cœur a faim et que toi seul le mènes, gratuitement', () => {
+// (refondu à la décision 197 a ; formes d'avant : « gratuit tant qu'il a faim », « gratuit tant qu'il en manque » ; puis à la 230 a et c, lot T3-1 : « […], c'est gratuit. », faux d'un cœur qui a de quoi payer)
+test('191 (a), 230 (c) : Le dédale dit une fois que ton cœur a faim et que toi seul le mènes', () => {
   const dit = faim => net(texteLigne(LIGNES_ACTE_II.find(l => l.id === 'dedale.faim'), { faim }));
-  assert.equal(dit(1), 'Ton cœur a faim. Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.');
-  assert.equal(dit(0), 'Peu de sucre arrive à ton cœur. Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.');
+  assert.equal(dit(1), 'Ton cœur a faim. Il ne bouge que si tu le mènes : [Déplacer le cœur], même plus loin que ton corps.');
+  assert.equal(dit(0), 'Peu de sucre arrive à ton cœur. Il ne bouge que si tu le mènes : [Déplacer le cœur], même plus loin que ton corps.');
   for (const f of [0, 1]) conforme(dit(f));
   const ancre = ANCRAGES_ACTE_II['dedale.faim']; assert.deepEqual([ancre.evenement, ancre.si(0, -1, JOUEUR), ancre.si(0, -1, 2)], [EVENEMENTS.coeurAffame, true, false], 'à la troisième faim, celle du joueur');
 });
 
-test('191 (a) : dans tous les lieux où [Cœur] est ouvert, les pas ordonnés d\'un cœur affamé sont gratuits, ceux d\'un cœur nourri se paient ; ceux d\'Azur aussi', () => {
+test('191 (a) : dans tous les lieux où [Cœur] est ouvert, les pas ordonnés d\'un cœur affamé sont gratuits (au Dédale, si son Trésor est vide), ceux d\'un cœur nourri se paient ; ceux d\'Azur aussi', () => {
   // (à Carmin, [Cœur] n'est pas ouvert : sa marche de faim y reste ; mesuré, docs/v2/s1/lot-t2b-1a.md)
   for (const nom of ['contact', 'lampe', 'dedale']) {
     const L = lireLieu(nom); assert.ok([...L.notions, ...(L.aides ?? [])].includes('deplacerCoeur'), `${nom} : [Cœur] y est ouvert`);
     const m = mondeDe(creerPartie(L, { graine: 1 })), org = m.organismes[1], H = org.etat.coeurs[0];
+    // (décision 230 c, lot T3-1) au Dédale, le prix ne suit plus la faim mais le Trésor : 2 S le pas tant qu'il les a. Forme d'avant : la même liste dans les trois lieux
+    if (nom === 'dedale') { assert.deepEqual([[40, 9], [2, 0], [1, 9], [0, 0]].map(([t, f]) => { H.tresor[0] = t; H.faim = f; return pasGratuit(m, org, H); }), [false, false, true, true], nom); continue; }
     while (m.tic % (org.P.periodePouls | 0) === (org.P.periodePouls | 0) - 1) m.tic++;
     assert.deepEqual([0, 2, 3, 9].map(f => { H.faim = f; return pasGratuit(m, org, H); }), [false, false, true, true], nom);
     const autre = m.organismes[2]; if (autre) { const A = autre.etat.coeurs[0]; A.faim = 9; assert.equal(pasGratuit(m, autre, A), false, `${nom} : une rivale`); }
@@ -97,7 +99,7 @@ const affame = (o, c) => banc({ monde: scenes(o, c) });
 // nourri par les veines de son bras dès le troisième pas, il payait les autres, 186 a. L'écran l'a dit : « gratuit tant qu'il a faim », « Ton cœur ici · gratuit au départ ». La décision 197 (a) a
 // changé la règle à la place : l'ordre donné à un cœur affamé est gratuit jusqu'au bout, et l'écran dit de nouveau « c'est gratuit », ce qui est vrai)
 test('191 (a), 197 (a) : l\'aide de l\'ordre [Cœur] dit que c\'est gratuit s\'il a faim, dans tous les lieux', () => {
-  assert.equal(net(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }).texte), 'Cœur : touche une cellule éclairée de ton corps · 2 S par pas, gratuit s\'il a faim');
+  assert.equal(net(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }).texte), 'Cœur : touche où l\'envoyer, même plus loin que ton corps · 2 S par pas, gratuit s\'il a faim');   // (décision 230 a, lot T3-1) forme d'avant : « touche une cellule éclairée de ton corps »
 });
 
 test('191 (a) : l\'endroit où l\'envoyer : la cellule de ton corps la plus proche de lui sur un flocon tenu ; aucun s\'il n\'a pas faim, s\'il y est, s\'il y va, ou si Azur touche ce flocon', () => {

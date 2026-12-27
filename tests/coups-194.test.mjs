@@ -63,15 +63,15 @@ test('194 (d), trame : le champ 54 suit le champ 53, Int32 × 9 ; colonnes nomm�
     // (puis `cheminsPoussee`, 56, par la même décision ; forme d'avant : « c = d.champs[d.champs.length - 2] »)
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », suit le champ 56) ; forme d'avant : « c = d.champs[d.champs.length - 3] »
     // (puis `passages`, 59, décision 199 (b), cahier du J3, § 0.81 ; la trame fait 79·N + 19 132 octets ; forme d'avant : « c = d.champs[d.champs.length - 3] » et « 79 * N + 18700 »)
-    // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 5];
+    // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets ; (décision 230 a, lot T3-1) le champ 60, 79·N + 20 012 octets
+    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 6];   // (décision 230 a, lot T3-1 : le champ 60 suit ; forme d'avant : « length - 5 »)
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [54, 'coups', 'Coups du joueur sur la rivale', 79 * N + 18248, 36]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['coups', 'Int32', 1, 9]]);
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : le champ 55, `comptes`, suit le champ 54 ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18284); »
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(d.champs.at(-1).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 18460); »
     // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * N + 18700 »
-    // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-    assert.equal(d.champs.find(x => x.numero === 55).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 19412); assert.equal(F.tailleTrame(W, H), d.taille);
+    // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets ; (décision 230 a, lot T3-1) le champ 60, 79·N + 20 012 octets
+    assert.equal(d.champs.find(x => x.numero === 55).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 20012); assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.deepEqual([F.CJ_COUPES, F.CJ_TUEES, F.CJ_UTILES, F.CJ_DERNIER_GENRE, F.CJ_DERNIER_TIC, F.CJ_DERNIER_S, F.CJ_FORT_GENRE, F.CJ_FORT_TIC, F.CJ_FORT_S, F.CJ_LARGEUR], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.deepEqual({ ...F.GENRES_COUP }, { coupe: COUPE, morsure: MORSURE });
@@ -81,8 +81,8 @@ test('194 (d), trame : le champ 54 suit le champ 53, Int32 × 9 ; colonnes nomm�
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : le champ 55, `comptes`, suit le champ 54 ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « '79·N + 18 284 octets' »
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « '79·N + 18 460 octets' »
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « '79·N + 18 700 octets']) assert »
-  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  for (const mot of ['| 54 | Coups du joueur sur la rivale | `coups`', '18 248 + 79N', '79·N + 19 412 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets ; (décision 230 a, lot T3-1) le champ 60, 79·N + 20 012 octets
+  for (const mot of ['| 54 | Coups du joueur sur la rivale | `coups`', '18 248 + 79N', '79·N + 20 012 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('194 (d) : une coupe prend ce que son cœur n\'atteint plus, au tic même ; ce qu\'il garde n\'est pas pris', () => {

@@ -37,7 +37,7 @@ test('158 e (1) : Déplacer le cœur est ouvert à Premier contact et à La lamp
   for (const n of [...autres, 'vouer']) assert.equal(notionOuverte(M, n), false, `${n} à l'acte I`);
 });
 
-test('158 e (2) : à Premier contact, le cœur ordonné fait un pas par seconde, 2 S par pas pris à son trésor, par le plus court chemin de son corps ; une cible hors du corps est refusée ; à l\'Éveil, « notion fermée »', () => {
+test('158 e (2) : à Premier contact, le cœur ordonné fait un pas par seconde, 2 S par pas pris à son trésor, par le plus court chemin de son corps ; une cible sans passage est refusée ; à l\'Éveil, « notion fermée »', () => {
   const P = creerPartie(lireLieu('contact'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1], H = org.etat.coeurs[0];
   // (sans ordre, son corps reste une tache de 2 pas de rayon : un Appel l'étire d'abord)
   soumettreJoueur(P, { type: 'appeler', x: 43, y: 56, typeAppel: 'etendue' });
@@ -61,8 +61,12 @@ test('158 e (2) : à Premier contact, le cœur ordonné fait un pas par seconde,
   assert.equal(marche.length, pas); assert.ok(marche.every(e => e.cause === 'commande' && e.tic % 10 === 9), JSON.stringify(marche.slice(0, 3)));
   assert.equal(H.cellule, cible); assert.equal(H.deplacement.actif, 0);
   assert.ok(H.tresor[0] <= avant - pas * PRIX_PAS_COEUR + 1e-9, `trésor ${avant} → ${H.tresor[0]} pour ${pas} pas`);
-  // hors de son corps : le milieu du flocon d'Azur
+  // (décisions 230 a et 231 1, lot T3-1) refondu une fois ; forme d'avant : « hors de son corps : le milieu du flocon d'Azur », (92, 57), refusé « cible invalide ». Tout sol qu'un passage relie au
+  // corps se vise désormais, et Azur, que le joueur n'a pas vue, ne se trahit pas : l'ordre est pris, et le cœur attend au bout de son corps ; un mur reste refusé
   soumettreJoueur(P, { type: 'deplacerCoeur', coeur: 0, x: 92, y: 57 }); avancerPartie(P, 1);
+  assert.deepEqual([refus(evenements(P)).map(e => e.raison), H.deplacement.actif, H.deplacement.x, H.deplacement.y], [[], 1, 92, 57]);
+  const mur = M.mur.indexOf(1); assert.ok(mur >= 0);
+  soumettreJoueur(P, { type: 'deplacerCoeur', coeur: 0, x: mur % M.L, y: (mur - mur % M.L) / M.L }); avancerPartie(P, 1);
   assert.deepEqual(refus(evenements(P)).map(e => e.raison), ['cible invalide']);
   const E = creerPartie(lireLieu('eveil'), { graine: 1 }), c = mondeDe(E).organismes[1].etat.coeurs[0].cellule, L = mondeDe(E).L;
   soumettreJoueur(E, { type: 'deplacerCoeur', coeur: 0, x: c % L, y: Math.floor(c / L) }); avancerPartie(E, 1);

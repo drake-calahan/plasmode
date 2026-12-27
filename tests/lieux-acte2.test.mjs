@@ -276,13 +276,14 @@ test('J3-60 (4) et (7), Le dédale : aucune métrique ne nomme une notion ; ambi
   assert.ok(d.ambitions.every(a => AMBITIONS_RESERVE.includes(a)) && !d.ambitions.includes(3) && !d.ambitions.includes(4));
   // refondu à la tâche S1-2a1 (docs/v2/s1/SPEC.md § 2.8, décision 158 c : Le dédale ouvre la Route, à la fin de la liste : une seule
   // clé de plus au registre des recalages, J3-84) ; forme d'avant : la même liste sans 'route'
-  assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur', 'route']);
+  assert.deepEqual(d.notions, ['appel', 'cran', 'poussee', 'coupe', 'morsure', 'traiter', 'curiosite', 'retenue', 'citerne', 'troc', 'pacte', 'sphincter', 'relais', 'soin', 'deplacerCoeur', 'route', 'priorite']);
+  // (et refondu au lot T3-1, décision 230 f : [D'abord], [Tenir], et la Curiosité du départ à 0 ; formes d'avant : sans 'priorite', sans 'tenir', et 1)
   // refondu à la tâche S1-2a2 (décision 158 b : Le dédale ouvre Relier, une aide) ; forme d'avant : la même liste sans 'relier'
-  assert.deepEqual(d.aides, ['rendre', 'garde', 'exprimer', 'ambition', 'tribut', 'fusionner', 'relier']);
+  assert.deepEqual(d.aides, ['rendre', 'garde', 'exprimer', 'ambition', 'tribut', 'fusionner', 'relier', 'tenir']);
   assert.deepEqual(d.actes, ['devorer', 'epargner', 'troc', 'pacte', 'tribut', 'fusionner']);
   assert.deepEqual(d.lentilles, ['flux', 'solidite', 'besoins', 'traces', 'tracesComplete']);
   assert.deepEqual(d.marquesOffertes, [1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 18]);
-  assert.deepEqual([d.pioche, d.curiositeDepart, d.vigilanceDepart, d.longueurCible10, d.goutte], [true, 1, 0, 35, 40]);
+  assert.deepEqual([d.pioche, d.curiositeDepart, d.vigilanceDepart, d.longueurCible10, d.goutte], [true, 0, 0, 35, 40]);
   assert.deepEqual(d.zonesCachees, []);
   assert.equal(d.plafond, undefined, 'plafond du trésor : le défaut de l\'acte II, 120 S (§ 3.5)');
 });

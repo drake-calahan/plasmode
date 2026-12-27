@@ -45,7 +45,7 @@ import {
   GI_LARGEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_BRECHE, VO_ASSIEGEE, VO_FAIMS, VO_REDESCEND,
   OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_X1, OR_SUIT, OR_TENU, OR_SEUIL, OR_RESTE, OR_LARGEUR, OR_LIGNES, PAS_X, PAS_Y, PAS_PAR_ENTIER, CAUSES_RELIER,
   EC_GENRE, EC_DEBUT, EC_EFFET, EC_X, EC_Y, EC_ETAT, EC_LARGEUR, EC_LIGNES, GENRES_ECHEANCE, BP_LARGEUR, BP_SEUL,
-  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU,
+  VI_X, VI_Y, VI_RESTE, VI_FLOCONS, VI_FAIM, VI_COEUR, VI_LARGEUR, CM_PAS, CM_PREMIER, CM_LARGEUR, CM_LIGNES, CM_ORDONNE, TJ_ETAT, TJ_X, TJ_Y, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, ETATS_TRAJET, CE_SAT, CE_LARGEUR, SAT_LAMBEAU, PP_LARGEUR, PP_APERCU,
   SC_ORG, SC_ETAT, SC_X, SC_Y, SC_TIC, SC_CELLULES, SC_ENTIERE, SC_COUPEE, SC_LARGEUR, SC_LIGNES, ETATS_SECOND, PR_X, PR_Y, PR_CELLULES, PR_FORCE, PR_TENUE, PR_PRESSE, PR_LARGEUR,
   PS_TETE_X, PS_TETE_Y, PS_PREMIER, PS_LARGEUR,
   CJ_COUPES, CJ_TUEES, CJ_UTILES, CJ_DERNIER_GENRE, CJ_DERNIER_TIC, CJ_DERNIER_S, CJ_FORT_GENRE, CJ_FORT_TIC, CJ_FORT_S,
@@ -61,7 +61,7 @@ import { ecrireComptes } from './comptes.js';
 import { ecrireRelations } from './troc.js';
 import { finObjectif } from './lieux/objectifs.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
-import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELAI_SECOND } from './coeur.js';
+import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELAI_SECOND, tracerTrajet } from './coeur.js';
 import { plaiesVisees, solEnPlaie, porteeLame } from './coupe.js';
 import { cellulesRendues } from './rendre.js';
 import { ecrireChemin, prixCellule } from './poussee.js';
@@ -283,6 +283,7 @@ function coderJ2(E, e, T, L) {
     // décision 161 (k), tâche S1-2c3 : l'Appel posé sur une odeur suit le flocon (odeur.js ne publie que pour l'organisme 1)
     case 'odeurSuivie': ranger(E, T, e.epingle | 0, e.gisement - 1, (e.y | 0) * L + (e.x | 0)); break;
     // décision 212 (a), lot T2b-7 (viser-coeur.js ne publie que pour l'organisme 1)
+    case 'coeurArrive': case 'coeurArrete': if ((e.org | 0) === 1) ranger(E, T, e.coeur | 0, 0, e.cellule | 0); break;
     case 'coeurHorsDeVue': ranger(E, T, e.epingle | 0, 0, (e.y | 0) * L + (e.x | 0)); break;
     // décision 68 (a) du J3 : a1 le cœur (rang dans coeurs[]), a2 la cellule ; a3 l'organisme, comme coeurProvisoire
     case 'coeurSuccede': ranger(E, T, e.coeur | 0, e.cellule | 0, e.org | 0); break;
@@ -574,7 +575,7 @@ function ecrireJ3(v, monde, org) {
   // 48 (sprint S1, § 2.11 et § 2.16) : les échéances ; 49 (§ 2.17) : le budget du pouls, tenu par budget.js
   ecrireEcheances(monde, org, v.echeances);
   // 52 et 53 (décision 172 c) : le chemin de chaque cœur qui marche, et où la Lame du joueur porte
-  ecrireChemins(monde, org, v.chemins); ecrirePorteeLame(monde, org, v.porteeLame);
+  ecrireChemins(monde, org, v.chemins, v.trajets); ecrirePorteeLame(monde, org, v.porteeLame);
   ecrireComptes(org, v.comptes);   // 54 (décision 194 b) : les comptes du gain, tenus par comptes.js
   // 56 (décision 182 c) : la Poussée du joueur en cours ; l'aperçu, 0 hors du fantôme (republierTrame l'écrit après, comme le champ 45)
   const po = v.cheminsPoussee;
@@ -798,17 +799,27 @@ function ecrireCoups(C, t) {
 
 // Champ 52 (décision 172 c, point 6 ; trame-format.js, CM_*) : le chemin de chaque cœur du joueur qui marche, dans l'ordre du champ 11 ; (décision
 // 186 b) celui d'un déplacement ordonné, marqué CM_ORDONNE.
-const PAS_DU_COEUR = new Uint8Array((CM_LARGEUR - CM_PREMIER) * PAS_PAR_ENTIER);
-function ecrireChemins(monde, org, t) {
-  t.fill(0);
+// Champ 60 (décision 230 a, lot T3-1 ; TJ_*) : le trajet entier d'un cœur envoyé, dans son corps puis au-delà ; le champ 52 en garde les pas dans son corps.
+const PAS_DU_COEUR = new Uint8Array(TJ_CHEMIN), PAS_DANS_CORPS = (CM_LARGEUR - CM_PREMIER) * PAS_PAR_ENTIER;
+function ecrireChemins(monde, org, t, tj) {
+  t.fill(0); tj.fill(0);
   const cs = org !== null ? org.etat.coeurs : null, nb = cs === null ? 0 : cs.length < CM_LIGNES ? cs.length : CM_LIGNES;
   for (let h = 0; h < nb; h++) {
-    const b = h * CM_LARGEUR, n = cheminDuCoeur(monde, org, cs[h], PAS_DU_COEUR);
+    const b = h * CM_LARGEUR, D = cs[h].deplacement, envoye = D.actif !== 0, long = envoye ? ecrireTrajet(monde, org, cs[h].cellule, D.x, D.y, tj, h * TJ_LARGEUR) : cheminDuCoeur(monde, org, cs[h], PAS_DU_COEUR);
+    const n = long < PAS_DANS_CORPS ? long : PAS_DANS_CORPS;
     t[b + CM_PAS] = n;
     // (J2-43 b) la même boucle, qu'il marche ou non : le premier cœur affamé ne prend pas la fonction optimisée au dépourvu
-    for (let k = 0; k < PAS_DU_COEUR.length; k++) { const d = PAS_DU_COEUR[k]; t[b + CM_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] |= (k < n ? d : 0) << (3 * (k % PAS_PAR_ENTIER)); }
-    t[b + CM_PREMIER] |= n > 0 && cs[h].deplacement.actif !== 0 ? CM_ORDONNE : 0;
+    for (let k = 0; k < PAS_DANS_CORPS; k++) { const d = PAS_DU_COEUR[k]; t[b + CM_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] |= (k < n ? d : 0) << (3 * (k % PAS_PAR_ENTIER)); }
+    t[b + CM_PREMIER] |= n > 0 && envoye ? CM_ORDONNE : 0;
   }
+}
+/** Le trajet du cœur de la cellule `c` d'`org` envoyé en (x, y), à la ligne `b` du champ 60 (`t`), aussi celle de l'aperçu (fantome.js) ; rend les pas qu'il a à faire dans son corps. Sans passage : la ligne reste vide. */
+export function ecrireTrajet(monde, org, c, x, y, t, b) {
+  const R = tracerTrajet(monde, org, c, y * monde.L + x, PAS_DU_COEUR);
+  if (R.pas + R.auDela === 0) return 0;
+  t[b + TJ_ETAT] = R.pas > 0 ? ETATS_TRAJET.va : ETATS_TRAJET.attend; t[b + TJ_X] = x; t[b + TJ_Y] = y; t[b + TJ_PAS] = R.pas; t[b + TJ_AU_DELA] = R.auDela;
+  for (let k = 0; k < R.n; k++) t[b + TJ_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] |= PAS_DU_COEUR[k] << (3 * (k % PAS_PAR_ENTIER));
+  return R.pas;
 }
 
 // Champ 53 (décision 172 c, point 2 ; PL_*) : où la Lame du joueur porte chez une rivale, écrit par la règle même (coupe.js, porteeLame) ; puis ses pointes qu'une

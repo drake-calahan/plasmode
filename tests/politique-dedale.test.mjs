@@ -252,16 +252,17 @@ test('politique-dedale (7 bis), décision 140 (c) : la pioche passable (état 3)
 });
 
 test('politique-dedale (7 ter), décision 140 (c) : graine 1, état porté marquesDepuisPioche 5 — la pioche passable s\'ouvre au milieu du Dédale, le Scripté y prend la carte 0, la partie reprend', () => {
-  const r = jouerScripte('dedale', { graine: 1, duree: 2600, porte: { marquesDepuisPioche: 5 } });
+  // (T3-1, décision 230 f : rien n'y part seul, la première marque vient au tic 4 619, plus aux environs de 2 000 ; forme d'avant : 2 600 tics)
+  const r = jouerScripte('dedale', { graine: 1, duree: 4700, porte: { marquesDepuisPioche: 5 } });
   const ev = evenements(r.P);
   void ev;
   const o = r.scripte.decisions.filter(d => d.commandes.some(c => c.type === 'pioche'));
   assert.equal(o.length, 1, JSON.stringify(o));
   assert.deepEqual(o[0].commandes, [{ type: 'pioche', carte: 0 }]);
-  assert.ok(o[0].tic >= 1800 && o[0].tic < 2599, `la pioche au tic ${o[0].tic}`);
+  assert.ok(o[0].tic >= 1800 && o[0].tic < 4699, `la pioche au tic ${o[0].tic}`);
   assert.equal(r.monde.etatJ2.pioches.ouvertes, 1);
   assert.equal(r.monde.etatJ2.pioches.marquesDepuisPioche, 0);
-  assert.equal(r.monde.tic, 2600, 'la partie a repris après la pause');
+  assert.equal(r.monde.tic, 4700, 'la partie a repris après la pause');
   assert.notEqual(r.monde.organismes[1].etatJ2.expressionEnAttente ?? r.monde.organismes[1].etatJ2.onde.depart, null);
   assert.equal(r.journal.filter(e => e.commande.type === 'pioche').length, 1);
 });

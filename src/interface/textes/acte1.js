@@ -151,6 +151,9 @@ export const vigilanceCourte = (v, seuil = 6) => `Vu : ${Math.round(v)}, agit d�
 export const LIGNE_SCALPEL_PREVU = 'S\'il trouve un pont ou un tronc. Un second chemin te garde relié.';
 export const LIGNE_LAMPE = 'Elle brûlera le flocon marqué.';
 export const LIGNE_LAMPE_ALLUMEE = 'Elle brûle le flocon marqué.';
+/** (Décision 230 g, lot T3-1) La lampe à deux octants (Le dédale, Carmin) : elle ne vise aucun flocon et ne brûle rien ; les cellules qu'elle éclaire n'absorbent plus et leur entretien est quadruplé (observateur.js). Avant, elle promettait de brûler un flocon marqué que rien ne marquait. */
+export const LIGNE_LAMPE_OCTANTS = 'Elle ne brûle rien, mais une part de ton corps ne prendra plus de sucre et en dépensera plus.';
+export const LIGNE_LAMPE_OCTANTS_ALLUMEE = 'Elle ne brûle rien, mais une part de ton corps ne prend plus de sucre et en dépense plus.';
 export const plaqueScalpel = tics => `${SIGNE_SCALPEL} Scalpel ${duree(tics)}`;
 export const plaqueLampe = tics => `Lampe ${duree(tics)}`;
 // (S1-1d, § 3.4 ; avant, « Vigilance 8/6 », qui ne dit ni qui ni quoi ; S1-2d, 189 : « (au-delà de 6, il agit) », alors qu'il agit à 6)
@@ -463,6 +466,8 @@ export const EFFETS_CRANS = gele(['un seul chemin, fragile', 'deux chemins tienn
 export const CRAN_EN_COURS = 'en cours';
 /** (décision 154 c) Ce que fait le corps sans Appel à chaque cran de Curiosité, là où la règle du lieu le veut ; 25 signes au plus. */
 export const EFFETS_CURIOSITE = gele(['ne pousse jamais seul', 'suit l\'odeur des flocons', 'explore partout']);
+/** (Décision 243) Ce que fait chaque Garde, dans l'ordre de REGLAGES.garde (Forte, Moyenne, Faible) : les cartes n'en donnaient que le chiffre, et deux joueurs neufs sur trois l'ont trouvée par accident. */
+export const EFFETS_GARDE = gele(['ton cœur d\'abord', 'partage', 'ton corps d\'abord']);
 export const nomCuriosite = k => `Curiosité ${k}`;
 export const detailTissu = tissu => `tissu ${virgule(tissu)} S par pouls`;
 export const detailCuriosite = (tissu, exploratrices) => `${detailTissu(tissu)} · ${Math.round(exploratrices)} cellules en quête`;
@@ -470,6 +475,9 @@ export const nomGarde = k => NOMS_CRANS.garde[k];
 /** Au portrait, sous une ligne qui dit déjà « Garde Moyenne en cours » : le seul mot du cran (112 px de large). */
 export const nomGardeBref = k => NOMS_CRANS.garde[k].replace(/^Garde /, '');
 export const detailGarde = coeur => `cœur ${virgule(coeur)} S par pouls`;
+/** (Décision 245 a) Au téléphone, le prix d'un cran sur une ligne, « veines + 3,0 S » : la ligne au-dessus de la rangée dit PAR_POULS, et la place rendue dit ce que fait le cran. */
+export const PAR_POULS = 'par pouls';
+export const prixBref = detail => detail.replace(` ${PAR_POULS}`, '');
 export const verrouReglage = tics => `réglage libre dans ${duree(tics)}`;
 
 // ---------------------------------------------------------------- la pioche (§ 5.6) et la fin de l'acte (§ 4.6)

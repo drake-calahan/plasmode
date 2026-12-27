@@ -360,7 +360,8 @@ test('décision 93 (c) du J2 : chaque petite carte de la pioche montre en vignet
   const { creerHud } = await import('../src/interface/hud.js');
   const { creerEcranJ2 } = await import('../src/interface/ecran-j2.js');
   const { creerDocument, chercher } = await import('./aides/dom.mjs');
-  const P = [1, 4, 0, 1, 1, 2, 1, 2, 3, 2, 4, 1, 0, 0, 0, 0, -1, -1, -1, -1];
+  // (refondu, décision 230 g, lot T3-1 : quatre cartes dont les planches sont livrées, à trois colonnes par carte ; forme d'avant : [1, 4, 0, 1, 1, 2, 1, 2, 3, 2, 4, 1, 0, …], qui nommait (3, 2) et (1, 0), sans image au dossier)
+  const P = [1, 4, 0, 1, 0, 1, 2, 0, 2, 3, 0, 4, 1, 0, 0, 0, 0, -1, -1, -1];
   const d = disposition(823, 707, { j2: true });
   for (const planche of ['A', 'B']) {
     const m = piocheModele(vue({ pioche: P }), d, { focus: -1, planche });

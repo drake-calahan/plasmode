@@ -373,7 +373,7 @@ export function fabriquerTrame(d, tampon) {
     });
   }
   // 50. Ordres et routes (sprint S1, lot S1-1a).
-  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
+  for (const cle of Object.keys(d.s1 ?? {})) if (!['ordres', 'echeances', 'budget', 'vivres', 'chemins', 'porteeLame', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets'].includes(cle)) throw new RangeError(`fabrique : champ du sprint S1 inconnu : ${cle}`);
   if (P.ordres !== undefined) {
     const lignes = liste(d.s1?.ordres, P.ordres.lignes, 'lignes des ordres');
     for (let r = 0; r < P.ordres.lignes; r++) {
@@ -392,7 +392,7 @@ export function fabriquerTrame(d, tampon) {
   // 59. Passages des Appels (décision 199 b) : −1 partout sans description (aucun Appel ne va droit).
   if (P.passages !== undefined) for (let c = 0; c < P.passages.lignes * P.passages.largeur; c++) ecrire('passages', c, -1);
   // 55. Comptes du gain (décision 194 b) : 0 partout sans description.
-  for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages']) {
+  for (const nom of ['echeances', 'budget', 'vivres', 'chemins', 'coups', 'comptes', 'cheminsPoussee', 'seconds', 'presse', 'passages', 'trajets']) {
     if (d.s1?.[nom] === undefined) continue;
     if (P[nom] === undefined) throw new RangeError(`fabrique : ${nom} n'est pas dans la disposition de la trame`);
     const lignes = liste(nom === 'budget' || nom === 'vivres' || nom === 'coups' || nom === 'comptes' || nom === 'presse' ? [d.s1[nom]] : d.s1[nom], P[nom].lignes, `lignes de ${nom}`);

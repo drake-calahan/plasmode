@@ -22,7 +22,7 @@ import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
 import {
   tailleTrame, PA_REPUBLIEE, FANTOME_SAUVEE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
-  PP_LARGEUR, PP_APERCU,
+  PP_LARGEUR, PP_APERCU, TJ_LARGEUR, TJ_APERCU,
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
 import { exprimerGenome } from '../logique/evolution/alleles.js';
@@ -394,6 +394,9 @@ export function republierTrame(P, { fantome = null, carte = null } = {}) {
     // champ 56 (décision 182 c), la ligne de l'aperçu : le chemin de la Poussée qu'il joue, ou ce qui le bouche
     const cp = v.cheminsPoussee, ch = fantome.chemin;
     if (ch !== undefined) for (let c = 0; c < PP_LARGEUR; c++) cp[PP_APERCU * PP_LARGEUR + c] = ch[c];
+    // champ 60 (décision 230 a), la ligne de l'aperçu : le trajet du cœur qu'on va envoyer
+    const tj = v.trajets, tr = fantome.trajet;
+    if (tr !== undefined) for (let c = 0; c < TJ_LARGEUR; c++) tj[TJ_APERCU * TJ_LARGEUR + c] = tr[c];
   }
 }
 

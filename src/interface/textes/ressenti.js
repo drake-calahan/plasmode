@@ -71,7 +71,8 @@ export const MESSAGES_GESTE = gele({
   relierRange: I('Relier annulé : rien n\'est parti.'),
   relierGarde: I('Aucune épingle remplacée : ton premier bras reste marqué, touche le second.'),
   relierPerdu: I('Ton premier bras n\'est plus là : touches-en un autre.'),
-  coeurCorps: I('Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.'),
+  // (décision 230 a : tout sol qu'un passage relie au corps se vise. Forme d'avant : « Trop loin : ton cœur n'atteint que les cellules éclairées. Touche l'une d'elles. »)
+  coeurCorps: I('Ton cœur ne peut pas aller là : aucun passage n\'y mène.'),
   // (décision 161 e) Entrée sans rien de visé
   croixDabord: I('Rien n\'est visé. C pose la croix, les flèches la mènent.'),
 });
@@ -294,6 +295,8 @@ export const phrasePression = (souche, p) => (p.chute ? `${coeurCompte(souche, p
 export const COEUR_HORS_DE_VUE = 'Son cœur est sorti de ta vue', LIGNE_HORS_DE_VUE = `${COEUR_HORS_DE_VUE} : ton ordre reste là où tu l'as vu.`;
 /** `souche` : 0, l'écran ne sait pas de qui (la case n'est plus à elle). */
 export const suitSonCoeur = (vu, souche = 0) => (vu ? `Elle suit ${souche > 0 ? `le cœur ${deSouche(nomSouche(souche))}` : 'son cœur'} tant que tu le vois.` : `${COEUR_HORS_DE_VUE} : elle reste là où tu l'as vu.`);
+/** (Décision 230 b, lot T3-1) Les deux fins d'un ordre de ton cœur : aucune ne se tait. */
+export const COEUR_ARRIVE = 'Ton cœur est arrivé.', COEUR_ARRETE = 'Ton cœur s\'arrête : plus de chemin.';
 /** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
 export const SORT_LEVE = 'Ton cœur est dégagé.';
 

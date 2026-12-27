@@ -24,6 +24,7 @@ const SE = 'src/interface/seconds.js', EJ = 'src/interface/ecran-j2.js', TV = 's
 const le = ['tests/mot-225.test.mjs'];
 const croix225 = ['tests/croix-225.test.mjs'], NO = 'src/interface/noms-carte.js', coupes = ['tests/bras-coupe-228.test.mjs'], noms = ['tests/noms-228.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; L1, L4 : la ligne du bas attend aussi sous une feuille)
   // [id, nom, fichier, motif, remplacement, essais]
   ['E1', 'le mot naît deux pouls avant', FR, 'BIENTOT = 3,', 'BIENTOT = 2,', le],
   ['E2', 'la flèche et son mot restent une seconde sur un combat fini', FR, 'if (fleches[k].suivi !== lecture)', 'if (lecture - fleches[k].suivi > 10)', le],
@@ -204,10 +205,10 @@ const MUTATIONS = [
   ['D8', 'le trait dépasse la croix, et y revient', FI, '{ f.ax = f.x; f.ay = f.y; }', '{}', trait],
   ['D7', 'le liseré orange d\'un bras qui s\'use vient au milieu de son compte', RE, '(muets === null || o.dans <= DERNIERES)', 'true', trait],
   // L : la ligne du bas (206 d, 208 b, 4)
-  ['L1', 'la bulle et la ligne du carnet se couvrent', LB, 'return bulle !== null ? null : dite;', 'return dite;', bulles],
+  ['L1', 'la bulle et la ligne du carnet se couvrent', LB, 'return bulle !== null || feuille ? null : dite;', 'return dite;', bulles],
   ['L2', 'la ligne remplacée n\'attend pas', LB, 'if (oui) depuis = t; else', 'if (oui) return; else', bulles],
   ['L3', 'la ligne perd le temps passé sous la bulle', LB, 'perdu += Math.max(0, t - depuis);', '', bulles],
-  ['L4', 'une ligne qui répète la bulle revient après elle', LB, 'bulle !== null && !redite(bulle, dite)', 'bulle !== null', bulles],
+  ['L4', 'une ligne qui répète la bulle revient après elle', LB, 'bulle !== null ? !redite(bulle, dite)', 'bulle !== null ? true', bulles],
   ['L5', 'la bulle pend sous le bas de la ligne', HU, 'bas = C.y + C.h - h;', 'bas = C.y;', bulles],
   ['L6', 'la bulle couvre ce qu\'elle désigne', HU, 'let couvre = u > 0 && v > 0 ? u * v * 100 : 0;', 'let couvre = 0;', bulles],
   ['L7', 'elle couvre la légende d\'une lentille', HU, 'z.liste[10] = legende !== null ? legende.place : null;', 'z.liste[10] = null;', bulles],
@@ -291,7 +292,8 @@ const MUTATIONS = [
   ['W14', 'la feuille d\'une forme lui survit', CT, 'feuille.genre === \'forme\' && ligneForme(v, feuille.numero, feuille.t) < 0', 'false', listes],
   ['W15', 'un Isthme n\'a pas sa phrase', TF, '  [T.isthme]: \'Le passage étroit entre deux grandes parts de ton corps.\',\n', '', listes],
   ['W16', 'une miette se compte comme un corps délié', DL, 'if (fin >= ROMPU_MIN) n++;', 'n++;', listes],
-  ['W17', 'le trajet du cœur, payé au Trésor, dit « ton sucre »', HU, 'c.type === \'deplacerCoeur\' && F[0] === 0', 'c.type === \'jamais\' && F[0] === 0', listes],
+  // (réunion de T3-1, décision 230 : motif refait, la mutation reste la même ; forme d'avant : « F[0] === 0 », au code de T2b-4)
+  ['W17', 'le trajet du cœur, payé au Trésor, dit « ton sucre »', HU, 'c.type === \'deplacerCoeur\' && Math.max(', 'c.type === \'jamais\' && Math.max(', listes],
   ['W18', 'sans Appel libre, « Pose un Appel » reste', CJ, 'texte === null || vue.jetons[JE_LIBRES] > 0', 'true', listes],
   ['W19', 'une épingle à lever, et l\'écran dit d\'attendre', TR, 'poses > 0 ? \'Lève une épingle, puis pose son Appel \' : \'Ton Appel revient, pose-le \'', '\'Ton Appel revient, pose-le \'', listes],
   ['W20', 'la feuille d\'une épingle garde le conseil impossible', HU, 'base.pourquoi = [conseilDe(vue, (', 'base.pourquoi = [((_, t) => t)(vue, (', listes],

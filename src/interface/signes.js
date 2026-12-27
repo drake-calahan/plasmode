@@ -14,9 +14,10 @@ import { versEcranDans, versMonde } from './camera.js';
 import { creerFront, PRES_COMBAT, PRES_FRONT, SENS_X, SENS_Y } from './front.js';
 import { duCoteGagnant, couvertes, parOu, ECARTS_X, ECARTS_Y, TOUCHE, TOUCHER, TENIR, PRENDRE, GARDER } from './cote-gagnant.js';
 import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerEpingle, tracerCoins, demiPastille, FLECHES } from './dessins-signes.js';
-import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAzur, coeurCache, estReste, resteUse, suitCoeur } from './vue-ecran.js';
+import { demiCoeur } from './reperes.js';
+import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, coeurAzur, coeurCache, estReste, resteUse, suitCoeur } from './vue-ecran.js';
 import { pourquoiIci } from './feuille-azur.js';
-import { largeurTexte } from './lentilles.js';
+import { largeurTexte, humeurSouche } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
 import { parade, seTranche } from './parer.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
@@ -128,7 +129,8 @@ export function creerSignes() {
     for (let k = 0; k < s.epingles.length; k++) { const q = s.epingles[k]; reserves.ajouter(q.x, q.y - TETE_EPINGLE / 2, 2 * RAYON_TETE + 4 * e, SOMMET_EPINGLE + 4 * e); }
     if (s.ordres) for (let k = 0; k < s.ordres.jalons.length; k++) { const q = s.ordres.jalons[k]; reserves.ajouter(q.x, q.y - SOMMET_JALON * e / 2, 40 * e, SOMMET_JALON * e + 16 * e); }
     rond0 = reserves.n; for (let k = 0; k < s.flocons.length; k++) { const f = s.flocons[k]; reserves.ajouter(f.x, f.y, 2 * f.r, 2 * f.r); }
-    rondC = reserves.n; for (let k = 0; k < s.coeurs.length; k++) { const c = s.coeurs[k]; reserves.ajouter(c.x, c.y, 2 * c.r + 10, 2 * c.r + 10); }
+    rondC = reserves.n;
+    for (let k = 0; k < s.coeurs.length; k++) { const c = s.coeurs[k], l = Math.max(2 * c.r + 10, 2 * demiCoeur(e) - 4); reserves.ajouter(c.x, c.y, l, l); }   // (230 e) ton cœur porte son signe : sa boîte, sans plus (`touche` ajoute 2 px de chaque côté) ; forme d'avant : 2 e de plus, et les ciseaux d'Azur quittaient leur place (219 d)
     // (241 c) la place de son cœur, à toute taille, gardée pour son losange ; son repère, tant que tu ne l'as pas vue
     const i = coeurAzur(vue), la = 2 * demiPastille(8.5 * e, true, -1, e); if (i >= 0) { ecran(i % vue.W, (i - i % vue.W) / vue.W, p); reserves.ajouter(p.x, p.y, la, la); } else if (perdu()) reserves.ajouter(s.azur.x, s.azur.y, la, la); else if (s.azur) reserves.ajouter(s.azur.x, s.azur.y, 1.4 * s.azur.r, 1.4 * s.azur.r);
     rond1 = reserves.n;
@@ -495,11 +497,11 @@ export function creerSignes() {
       retenir(o);
     }
   }
-  function secondIci(cle, x, y, rang) { const o = demander('secondAzur', cle, 'coeur', x, y); if (o === null) return; o.rang = rang; pastilleDe(o, true, C.bleu, -1); planter(o, 0); retenir(o); }
+  function secondIci(cle, x, y, rang, org) { const o = demander('secondAzur', cle, 'coeur', x, y); if (o === null) return; o.rang = rang; o.org = org; pastilleDe(o, true, C.bleu, -1); planter(o, 0); retenir(o); }
   // (232 d) le signe d'un cœur d'elle, plein, sur sa place : au toucher, lequel c'est ; `rang` 1 : son vrai cœur mort, celui-ci compte. Forme d'avant : un cœur creux, que porte maintenant son cœur vu plus tôt
   function secondsAzur() {
-    for (let k = 0; k < modele.nes.length; k++) { const q = modele.nes[k]; secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, q.compte ? 1 : 0); }
-    for (let k = 0; k < modele.parts.length; k++) { const q = modele.parts[k]; if (q.fin === 'ne') secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, 0); }
+    for (let k = 0; k < modele.nes.length; k++) { const q = modele.nes[k]; secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, q.compte ? 1 : 0, q.org); }
+    for (let k = 0; k < modele.parts.length; k++) { const q = modele.parts[k]; if (q.fin === 'ne') secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, 0, q.org); }
   }
   // (241 b) le tien, avec son nom ; forme d'avant : le cœur creux, muet
   function secondsCoeurs() {
@@ -558,12 +560,12 @@ export function creerSignes() {
       const b = r * CO_LARGEUR, m = T[b + CO_X] < 0 || (T[b + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r); if (m === null || m === 0 || m < -1) { manques[r] = -1; continue; }   // en route, sa flèche le dit
       if (manques[r] < 0 || manques[r] > tic) manques[r] = tic; const depart = m > 0 ? departDuCoeur(vue, r) : -1, part = depart >= 0 && depart <= DERNIERES; if (!part && tic - manques[r] < POULS) continue;
       const o = demander('coeur', 3000 + r, 'mot', T[b + CO_X], T[b + CO_Y]); if (o === null) return;
-      let c = 6 * e; for (let k = 0; k < scene.coeurs.length; k++) { const q = scene.coeurs[k]; if (Math.hypot(q.x - o.ax, q.y - o.ay) < 1) c = q.r; }
+      let c = 6 * e; for (let k = 0; k < scene.coeurs.length; k++) { const q = scene.coeurs[k]; if (Math.hypot(q.x - o.ax, q.y - o.ay) < 1) c = q.r; } c = Math.max(c, demiCoeur(e));
       o.rang = r; o.couleur = affame(r) ? C.orange : C.or; o.h = 18 * e; o.vide = c + 1; bord = c + 8; ecrireLa(o, part ? motDepart(Math.max(1, Math.ceil(depart / 10))) : MOT_SUCRE, longueur(part ? motDepart(10) : MOT_SUCRE), autour);
     }
   }
   const second = r => (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) !== 0;
-  const coeur = r => (second(r) ? PHRASE_SECOND : phraseCoeur({ ordre: ordreDuCoeur(vue, r), marche: (vue.coeurs[r * CO_LARGEUR + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r), depart: departDuCoeur(vue, r), gain: rnd(vue.bilan[BI_SURPLUS]), affame: affame(r), libres: jetonsVus(vue).libres }));
+  const coeur = r => (second(r) ? PHRASE_SECOND : phraseCoeur({ ordre: ordreDuCoeur(vue, r), attend: coeurAttendCorps(vue, r), coupe: coeurCoupe(vue, r), marche: (vue.coeurs[r * CO_LARGEUR + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r), depart: departDuCoeur(vue, r), gain: rnd(vue.bilan[BI_SURPLUS]), affame: affame(r), libres: jetonsVus(vue).libres }));
   // le cœur sous la souris, ou celui dont la flèche passe là ; null, aucun, ou rien à en dire
   function coeurSous(x, y) {
     let mene = -1;
@@ -713,7 +715,8 @@ export function creerSignes() {
     if (o.genre === 'coeurAzur' || o.genre === 'coeurPerdu') return azurIci();
     if (o.genre === 'part') { const q = partDe(o); return q === null ? null : phrasePart(q.mien ? 0 : soucheDe(vue, q.org), q); }
     if (o.genre === 'secondCoeur') return PHRASE_SECOND;
-    if (o.genre === 'secondAzur') return o.rang === 1 ? phraseAzur(SOUCHE_AZUR, true) : SECOND_FEUILLE(SOUCHE_AZUR);
+    // (décision 230 g) celui de Carmin porte son nom et son humeur ; avant : « Second cœur d'Azur » dans tous les lieux. (244) Azur, à l'acte I, ne dit plus la sienne
+    if (o.genre === 'secondAzur') { const s = soucheDe(vue, o.org) || SOUCHE_AZUR; return o.rang === 1 ? phraseAzur(s, true, 0, false, s === SOUCHE_AZUR ? 0 : humeurSouche(vue, s)) : SECOND_FEUILLE(s); }
     return epingleLa(o.wx, o.wy);
   }
   // entre l'image et la trame suivante, la cause d'un bras a pu changer : son dessin n'est plus le bon, et son nom non plus

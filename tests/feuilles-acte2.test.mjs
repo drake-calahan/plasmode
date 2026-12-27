@@ -437,16 +437,17 @@ test('J3-88 (cœur) : le fantôme du déplacement écrit pas, pas restants, coû
   // refus prévu (raison 18, cible hors du corps) : le refus écrit, sans coût
   const refus = feuilleDe(vueCoeur({ apercuActe: [AA[0], AA[1], 0, 0, 0, 0, 0, F.RAISONS.cibleInvalide] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR });
   // (refondu au lot S1-1d, S1-04 : le texte est celui de la règle ; forme d'avant, ici et plus bas : « includes('Hors du corps') »)
-  assert.ok(refus.pourquoi.join('\n').includes('Trop loin : ton cœur n\'atteint que les cellules éclairées.'), `le refus prévu écrit (${refus.pourquoi})`);
+  assert.ok(refus.pourquoi.join('\n').includes('Ton cœur ne peut pas aller là : aucun passage n\'y mène.'), `le refus prévu écrit (${refus.pourquoi})`);
   // (S1-2c2 : le prix ne s'écrit plus « coût » ; forme d'avant : « !includes('coût') » seul)
   assert.ok(!/coût|gratuit|\d S,|tu en as/.test(refus.pourquoi.join('\n')), 'pas de prix pour un refus');
   // un autre acte au champ 45 : pas d'aperçu dans la feuille du cœur
   assert.equal(feuilleDe(vueCoeur({ apercuActe: [99, 0, 1, 1, 0, 0, 0, 0] }), { genre: 'coeur', rang: 0 }, { notions: NOTIONS_COEUR }).apercu, null);
   // la feuille attend sa cible ; un toucher hors du corps l'annule avec le refus écrit
   const attente = feuilleDe(v, { genre: 'coeur', rang: 0, cible: 'attente' }, { notions: NOTIONS_COEUR });
-  assert.ok(attente.pourquoi.join('\n').includes('Touche la cellule de ton corps'), `la cible attendue (${attente.pourquoi})`);
+  // (décision 230 a, lot T3-1) formes d'avant : « Touche la cellule de ton corps », et au refus « Trop loin : ton cœur n'atteint que les cellules éclairées. »
+  assert.ok(attente.pourquoi.join('\n').includes('Touche où mener le cœur, même plus loin que ton corps.'), `la cible attendue (${attente.pourquoi})`);
   const hors = feuilleDe(v, { genre: 'coeur', rang: 0, refus: 'horsCorps' }, { notions: NOTIONS_COEUR });
-  assert.ok(hors.pourquoi.join('\n').includes('Trop loin : ton cœur n\'atteint que les cellules éclairées.'), `le refus « hors du corps » (${hors.pourquoi})`);
+  assert.ok(hors.pourquoi.join('\n').includes('Ton cœur ne peut pas aller là : aucun passage n\'y mène.'), `le refus « hors du corps » (${hors.pourquoi})`);
 });
 
 test('J3-88 (cœur) : la feuille du cœur tient dans 200 px en paysage et 344 px en portrait, ses textes passent le lexique', () => {
