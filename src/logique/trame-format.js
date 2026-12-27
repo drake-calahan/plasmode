@@ -437,6 +437,21 @@ export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4, CM_ORDON
  * l'Appel va droit, et pour que l'aperçu montre le bras qui servira : aucune conduite ne le lit. PL_SOL_EN_PLAIE (décision 211-5 ; coupe.js, solEnPlaie) : une plaie refuse ici toute
  * naissance ; sur les cellules libres, visées ou non, et pour dire ce qui arrête un Appel, ou qu'un Appel ne recoud pas encore : aucune conduite ne le lit. */
 export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8, PL_SANS_APPEL = 16, PL_SOL_EN_PLAIE = 32, PL_RENDUE = 64;   // (221 e : PL_RENDUE valait 16 dans T2b-4 seul)
+/**
+ * (Décision 224 a) Le morceau d'un trait de la Lame qui coupe : de sa première case à portée jusqu'à la dernière de suite, lues par demi-pas depuis son départ ; `porte(i)` : la case i l'est-elle ?
+ * La règle (coupe.js) et l'écran (offre.js, sur le champ 53) n'ont que cette lecture. Écrit dans `s` [x0, y0, x1, y1, de, a] : ses deux bouts, et leurs parts du trait (0 à 1) ; faux sans aucune
+ * case à portée.
+ */
+export function morceauAPortee(x0, y0, x1, y1, W, porte, s) {
+  const n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); let dedans = false;
+  for (let k = 0; k <= n; k++) {
+    const x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n);
+    if (!porte(y * W + x)) { if (dedans) break; continue; }
+    if (!dedans) { dedans = true; s[0] = x; s[1] = y; s[4] = k / n; }
+    s[2] = x; s[3] = y; s[5] = k / n;
+  }
+  return dedans;
+}
 /** Champ 54, coups du joueur sur la rivale visée (décision 194 d ; mesuré par coups.js, écrit par trame.js), depuis le début de la partie : CJ_COUPES ses
  * coupes acceptées chez elle, −1 si leur nombre est inconnu (une partie reprise d'une sauvegarde d'avant ce champ) ; CJ_TUEES les cellules qu'elles ont tuées ;
  * CJ_UTILES celles qui ont pris du S à l'un de ses cœurs. Puis deux coups, chacun son genre (GENRES_COUP ; 0 aucun), son tic (−1) et le S qu'il a pris, en

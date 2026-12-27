@@ -13,7 +13,7 @@ import { refuser } from './commandes.js';
 import { chocSubi, CHOCS } from './evolution/regles-propres.js';
 import { rompreSiPacte } from './troc.js';
 import { causeMort } from './rupture.js';
-import { CAUSES_RUPTURE, PL_TRAIT, PL_BOUT, PL_BRAS, PL_PLAIE, PL_SOL_EN_PLAIE } from './trame-format.js';
+import { CAUSES_RUPTURE, PL_TRAIT, PL_BOUT, PL_BRAS, PL_PLAIE, PL_SOL_EN_PLAIE, morceauAPortee } from './trame-format.js';
 import { installerCoups, avantCoupe, apresCoupe } from './coups.js';
 
 /**
@@ -167,6 +167,7 @@ const toutLeTrait = (monde, o) => o === 1 && monde.etatJ2.lieu.pousseChoisie ===
  * absente, et pour les rivales, la règle d'avant : ses deux bouts seulement, et les journaux gelés se rejouent au bit près. Un
  * segment parti de o coupait déjà n'importe où : la portée ne grandit pas. Elle ne rétrécit pas non plus : un mur entre les deux
  * bouts n'est pas lu, un bout sur un mur l'est comme avant, sinon le trait posé d'un mur à l'autre d'une brèche se perd.)
+ * (Décision 224 a du J3) Accepté, le trait de ce joueur-là ne coupe que là où il porte : coupeEtrangere le raccourcit (MORCEAU).
  */
 function acceptee(monde, org, c) {
   const L = monde.L, o = org.id, n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(c.x1 - c.x0), Math.abs(c.y1 - c.y0))));
@@ -295,6 +296,8 @@ export function naissanceCicatrice(monde, o, i) {
  * le jeton immobilisé 180 tics (cause 2).
  */
 export function couperEtranger(monde, c) { coupeEtrangere(monde, c, false); }
+/** (Décision 224 a) La même sans que la portée arrête le trait du joueur : la règle d'avant, pour rejouer une partie jouée sous elle (tests/aides/rejeu-neuf.mjs). Aucune commande n'y mène. */
+export function couperSansPortee(monde, c) { coupeEtrangere(monde, c, false, -1, false); }
 
 /**
  * La coupe du gué du Lichen (partie 2 § 2.3, lot R3) : « une règle du lieu, pas une commande ». La coupe étrangère de
@@ -307,18 +310,23 @@ export function couperEtranger(monde, c) { coupeEtrangere(monde, c, false); }
  */
 export function couperDuGue(monde, c, e = -1) { coupeEtrangere(monde, c, true, e); }
 
+const MORCEAU = new Float64Array(6);
 // la coupe étrangère ; `regleDuLieu` (vrai pour la seule coupe du gué) la dispense de l'acceptation et de l'entaille du
-// J2 ; `eGue` : l'arête qu'entaille la coupe du gué (−1 : aucune, la coupe)
-function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
+// J2 ; `eGue` : l'arête qu'entaille la coupe du gué (−1 : aucune, la coupe) ; `bornee` : le trait du joueur s'arrête à sa portée (224 a)
+function coupeEtrangere(monde, c, regleDuLieu, eGue = -1, bornee = !regleDuLieu) {
   const O = monde.organismes, org = O[c.org], o = org.id, q = c.cible, T = monde.travail;
   if (!(Number.isInteger(q) && q >= 1 && q < O.length && q !== o && O[q].n > 0)) { refuser(monde, c, o, 'cible invalide'); return; }
-  const { x0, y0, x1, y1 } = c, L = monde.L;
+  const L = monde.L; let { x0, y0, x1, y1 } = c;
   if (!(pointDe(monde, x0, y0) && pointDe(monde, x1, y1))) { refuser(monde, c, o, 'coordonnées invalides'); return; }
   if (!regleDuLieu && !acceptee(monde, org, c)) { refuser(monde, c, o, 'hors territoire'); return; }
   const j = jetonDans(org, LIBRE);
   if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
   const pouls = Math.floor(monde.tic / COUPE.pouls), E2 = org.etatJ2;
   if (!org.joueur && E2.derniereCoupe === pouls) { refuser(monde, c, o, 'verrou'); return; }
+  // (décision 224 a) la Lame du joueur s'arrête où s'arrête sa portée : la part du trait qui suit ne coupe pas, et le trait n'est pas refusé pour autant ; entier, il garde ses points
+  if (bornee && toutLeTrait(monde, o) && morceauAPortee(x0, y0, x1, y1, L, i => caseAcceptee(monde, org, i, true), MORCEAU) && (MORCEAU[4] > 0 || MORCEAU[5] < 1)) {
+    x0 = MORCEAU[0]; y0 = MORCEAU[1]; x1 = MORCEAU[2]; y1 = MORCEAU[3];
+  }
   const cib = O[q], tStar = projectionCoeur(monde, cib, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0, arretant = COEUR_ARRETANT[0];
   const breche = org.joueur && cib.etatJ2.souche === 2 && monde.etatJ2.lieu.breche ? monde.etatJ2.lieu.breche : null;
   // point 5 : les arêtes de q de D ≥ 0,5·Dmax que le segment croise avant t*
