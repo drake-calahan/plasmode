@@ -88,8 +88,9 @@ const MARCHE_LONGUE = 1800;
 // lents. Un bras qui se retire ne perd plus l'ordre : forme d'avant, « il n'arrivera pas : ce bras se retire avant ».
 // (Décision 230 c) `court` : là où il paie tant que son Trésor a de quoi, et va gratuit et lent en dessous ; au-delà de trois minutes, et tant que la jumelle calcule, ce qu'il paiera n'est pas su : la
 // règle se dit à sa place. Forme d'avant, en calcul : « gratuit », et un joueur neuf a payé 78 pas.
-function trajetDit({ pas, auDela = 0, payes = 0, duree = 0, cout, tresor, court = false }) {
-  if (pas === 0) return auDela > 0 ? `il attend ici que ton corps avance : encore ${entier(auDela)} pas` : 'il y est déjà';
+// (Décision 261 f) `enRoute` : un ordre court, et la case demandée est la sienne : [Confirmer] l'efface (commandes.js, deplacerCoeur). Forme d'avant, là aussi : « il y est déjà », et il s'arrêtait sans un mot.
+function trajetDit({ pas, auDela = 0, payes = 0, duree = 0, cout, tresor, court = false, enRoute = false }) {
+  if (pas === 0) return auDela > 0 ? `il attend ici que ton corps avance : encore ${entier(auDela)} pas` : enRoute ? 'il s\'arrête ici, son ordre s\'efface' : 'il y est déjà';
   if (duree < 0) return `${entier(pas)} pas · ce bras se retire avant : il attendra au bout`;
   const su = duree > 0 && duree < MARCHE_LONGUE, moitie = su && payes > 0 && payes < pas, reste = pas - payes;
   const prix = court && !su ? '2\u00a0S par pas tant que ton Trésor en a, puis gratuit et lent' : moitie ? `${entier(cout / 1000)} S pour ${entier(payes)}, ${reste === 1 ? 'l\'autre gratuit et lent' : `les ${entier(reste)} autres gratuits et lents`}` : cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : 'gratuit';
@@ -121,7 +122,7 @@ export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche
   else if (apercu !== null) {
     if (apercu.refus) pourquoi.push(apercu.horsCorps ? LIGNES_DEPLACER.horsCorps : LIGNES_DEPLACER.refus);
     // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
-    else { trajet = trajetDit({ ...apercu, tresor }); pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${trajet}`); }
+    else { trajet = trajetDit({ ...apercu, tresor, enRoute: ordre > 0 }); pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${trajet}`); }
   }
   return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${dureeDite(6 * Math.round(faim))}`], pourquoi, trajet };
 }

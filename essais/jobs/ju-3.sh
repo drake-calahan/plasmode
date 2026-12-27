@@ -1,0 +1,1 @@
+mkdir -p out t; cp essais/coeur-avant.js src/logique/coeur.js; cp essais/transport-avant.js src/logique/transport.js; seq 4785 4792 | xargs -P 4 -I{} bash -c "node tools/sondes/tenir-t35.mjs {}-{} --joueurs puisTenir2,tardTenir2,forteTenir2 > t/{}.jsonl"; cat t/*.jsonl | sed 's/^{/{"regle":"aujourdhui",/' > out/c-ju-3.jsonl
