@@ -118,11 +118,20 @@ test('241 a : « L\'Appel 2 d\'abord » nomme l\'épingle, et non son rang : une
 const service = (numero, x, y, o = {}) => ({ numero, rang: numero, x0: x - 3, y0: y, x1: x, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: F.TYPES_EPINGLE.etendue, garde: null, mot: null, mots: null, motsNus: null, route: false, coupe: null, rompu: false, ...o });
 const cause = (numero, mot, o = {}) => ({ numero, cause: { usure: 'usure', bloque: 'rivale', dabord: 'dabord', sucre: 'sucre' }[mot], fin: 0, org: 2, rang: 2, reste: false, place: true, route: false, lent: mot === 'sucre' || mot === 'dabord', mot, motif: { cause: { usure: 'usure', bloque: 'rivale', dabord: 'dabord', sucre: 'sucre' }[mot], fin: 0, org: 2, rang: 2, reste: false, place: true, route: false, appel: true }, ...o });
 /** La page où chaque épingle `[numero, x, y, état, service]` a cet état, et n'avance plus depuis `service.arret` tics (70) ; `K` : les contacts. */
-const poser = (L, o = {}, K = []) => pageDe(lireContacts(K, { gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { ...o, modele: m => { for (const [n, x, y, mot, s] of L) { m.services.push(service(n, x, y, s)); if (mot) m.causes.push(cause(n, mot, { depuis: 300 - (s?.arret ?? 70) })); } } });
+const poser = (L, o = {}, K = [], tic = 300) => pageDe(lireContacts(K, { tic, gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { ...o, modele: m => { for (const [n, x, y, mot, s] of L) { m.services.push(service(n, x, y, s)); if (mot) m.causes.push(cause(n, mot, { depuis: 300 - (s?.arret ?? 70) })); } } });
 test('241 a : sans place pour le mot, pas de signe : trois textes au plus sur la carte, dans l\'ordre de la table ; ta Morsure aussi se tait plutôt que de n\'être qu\'une image', () => {
   const L = [[1, 30, 30, 'sucre'], [2, 30, 70, 'dabord'], [3, 60, 20, 'bloque'], [4, 45, 85, 'usure'], [5, 85, 85, null, { dans: 60 }]], q = poser(L); assert.deepEqual(marques(q).map(s => s.numero).sort(), [3, 4, 5]); assert.ok(marques(q).every(s => s.texte !== null));
   const ecrit = (x, y) => ({ genre: 'gain', texte: 'un mot', x, y, l: 80, h: 20 }), plein = { mots: [ecrit(900, 700), ecrit(950, 800), ecrit(300, 700)] }; assert.deepEqual(marques(poser(L, plein)), []); assert.match(net(poser(L, plein).au(30, 30)), /Peu de sucre/, 'il reste à la souris');
   assert.deepEqual(marques(poser([[1, 60, 40, null, { type: F.TYPE_MORSURE, rang: undefined, dans: 80 }]], plein)), []); assert.equal(marques(poser([[1, 60, 40, null, { type: F.TYPE_MORSURE, rang: undefined, dans: 80 }]])).length, 1);
+});
+test('241 a : trois places, plus de bras : un mot lu un pouls laisse la sienne à celui qui n\'a pas encore parlé, et rien ne tourne ensuite ; un état neuf se lit à son tour', () => {
+  const signes = creerSignes(), E = [[1, 30, 30], [2, 30, 70], [3, 60, 20], [4, 45, 85]], vus = [], joue = (de, a, etat = () => 'sucre') => { for (let tic = de; tic <= a; tic += 5) vus.push([tic, marques(poser(E.map(([n, x, y]) => [n, x, y, etat(n)]), { signes }, [], tic)).map(s => s.numero).sort().join('')]); return vus.at(-1)[1]; };
+  assert.equal(joue(300, 300 + POULS - 5), '123'); assert.equal(joue(300 + POULS, 300 + POULS + 5), '124', 'le quatrième a sa place'); assert.equal(joue(370, 520), '124', 'tous lus : plus rien ne bouge');
+  assert.deepEqual([...new Set(vus.map(v => v[1]))], ['123', '124']);
+  // le troisième change d'état : un mot neuf, à lire
+  assert.match(joue(525, 530, n => (n === 3 ? 'bloque' : 'sucre')), /3/); assert.equal(marques(poser(E.map(([n, x, y]) => [n, x, y, n === 3 ? 'bloque' : 'sucre']), { signes }, [], 535)).find(s => s.numero === 3).etat, 'bloque');
+  // à états neufs, l'ordre de la table ; un bras reparti puis arrêté de nouveau recommence
+  assert.equal(marques(poser(E.map(([n, x, y]) => [n, x, y, n === 4 ? 'usure' : 'sucre']))).some(s => s.numero === 4), true);
 });
 test('241 a : « S\'use contre Azur » se tait quand le mot d\'un combat est à moins de six cases de son épingle ou de son bout ; plus loin, il se dit', () => {
   const K = [[66, 52, 1]], pres = poser([[1, 63, 50, 'usure']], {}, K), loin = poser([[1, 30, 30, 'usure']], {}, K), bout = poser([[1, 30, 30, 'usure', { x0: 65, y0: 52 }]], {}, K);
