@@ -1,0 +1,35 @@
+diff --git a/src/logique/transport.js b/src/logique/transport.js
+index b4361a78..505afcf3 100644
+--- a/src/logique/transport.js
++++ b/src/logique/transport.js
+@@ -59,6 +59,8 @@ import { preparerPhage, cumulerFlux, propagerPhage } from './rivales/phage.js';
+ 
+ // les types de tissu (J3-02 ; parametres.js) : l'entretien propre de chaque type, ET[type][k], et son surcoût de
+ // composition sur l'ordinaire, SC[type][k] = COMPOSITIONS[type][k] − COMPOSITIONS[0][k] (tissu.js, compType)
++const VAR = globalThis.process?.env?.TV ?? '', VPHI = VAR === 'repu' || VAR === 'seul' || VAR === 'paie' ? 9 : Number(VAR || 0.25);
++const ATTEND = org => { const h = org.etat.coeurs[0]; if (VAR === 'paie') return h !== undefined && h.deplacement.actif === 1 && h.tresor[0] < 2; if (h?.repu[0] === 1) return false; if (VAR === 'seul') for (const t of org.etat.intentions) if (t !== null && t !== undefined && (t.type === 1 || t.type === 2 || t.type === 4)) return false; return true; };
+ const ET = ENTRETIEN_TYPE;
+ const SC = Object.freeze(COMPOSITIONS.map(c => Object.freeze(c.map((v, k) => v - COMPOSITIONS[0][k]))));
+ // le grenier (J3-04, partie 1 § 2.4) double la capacité de réserve Rc de sa cellule (et le Lobe gras la double aussi :
+@@ -314,6 +316,7 @@ function figerBord(region, liste, n, phi, dg, b, x) {
+ }
+ 
+ function transporterOrganisme(monde, org) {
++  const attendT = VAR === 'repu' || VAR === 'seul' || VAR === 'paie' ? ATTEND(org) : false;
+   const n = org.n; if (n === 0) return;
+   const T = monde.travail, P = org.P, E = org.etat, K = monde.K, dt = monde.dt, iDt = 1 / dt, tick = monde.tic, id = org.id;
+   const liste = org.liste, pos = monde.pos, proprio = monde.proprio, voisin = monde.voisin, mur = monde.mur, pasX = monde.pasX, pasY = monde.pasY;
+@@ -425,9 +428,11 @@ function transporterOrganisme(monde, org) {
+       // des minutes sans intention puis un premier appel ne fassent pas passer la fonction optimisée par un calcul
+       // jamais vu (consigne 10 c)
+       const sc = score[i], d = dirige[i] !== 0, x = !d & (ph > phiX);
+-      const servie = d & (sc >= seuil) & (ph > phiG), exploratrice = x & (elu[i] !== 0);
++      const epv = epingleDe[i + voisin[bdir[i]]], freine = VAR !== '' && epv !== 0 && org.id === 1 && P.phiCoeur[0] < 0.46 && org.etat.intentions[epv - 1]?.type === 6 && (VPHI !== 9 || VAR === '9' || attendT);
++      const phiS = freine ? VPHI : phiG;
++      const servie = d & (sc >= seuil) & (ph > phiS), exploratrice = x & (elu[i] !== 0);
+       smax = d & (sc > smax) ? sc : smax;
+-      aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiG : exploratrice ? phiX : 0;
++      aG = servie ? gG : exploratrice ? gX : 0; pr = servie ? phiS : exploratrice ? phiX : 0;
+       pointes += servie ? 1 : 0; exploratrices += exploratrice ? 1 : 0;
+       const epingle = epingleDe[i + voisin[bdir[i]]];
+       servies[caseS + epingle] += servie & (epingle !== 0);

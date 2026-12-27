@@ -1,17 +1,19 @@
 // PLASMODE v2 — l'allure de ton premier cœur en route vers la sortie, et sa cause (décisions 242 et 243, lot T3-1). Trois joueurs neufs ont gagné le dédale sans que l'écran leur ait dit que leur cœur était
 // trop lent, ni pourquoi : tant que ton bras pousse, il boit le sucre ; quand il est arrivé, ton cœur court. L'Objectif et la feuille du cœur le disent, d'après ce que l'écran montre : les pas de ton cœur,
-// ton Trésor, tes Appels et tes Routes. L'heure de sortie se dit de même au rythme de ses derniers pas, une fois son chemin tenu jusqu'au bout. Rien n'est alloué par image.
-import { CO_X, CO_Y, CO_TRESOR, TJ_ETAT, TJ_AU_DELA, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_T0, OR_ORDRE, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE, VIDE } from './lecteur-trame.js';
+// ton Trésor, tes Appels, tes Routes et tes Tenir, et ce que [Garde Forte] lui donnerait. Rien n'est alloué par image.
+// (Décision 254 c, lot T3-5) L'heure de sortie ne s'écrit plus : au rythme de ses derniers pas, elle était juste à 30 % près 41 à 56 fois sur cent, et la meilleure formule des automates (90 sur cent) se trompait 13 fois sur
+// 19 dans la partie d'un joueur neuf (docs/v2/s1/lot-t3-5.md, § 3). Forme d'avant : « Sorti dans 6 min 10 », pour 68 secondes ; il a cru perdre.
+import { CO_X, CO_Y, CO_TRESOR, TJ_ETAT, TJ_AU_DELA, TB_APERCU_GARDE, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_T0, OR_ORDRE, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE, VIDE } from './lecteur-trame.js';
 import { coeurAttendCorps, coeurCoupe } from './vue-ecran.js';
 
 /** Ce que dit l'Objectif, dans l'ordre de ALLURES_DITES (textes/acte2.js) : rien (sans ordre, ou pas encore su) ; lent, ton bras prend le sucre ; lent, ton Trésor est vide ; ton bras vient d'arriver ; il court
- * (un pas toutes les deux secondes, un par seconde) ; il attend ton corps ; il en est coupé, et [Relier] peut, ou non (coeurCoupe). */
-export const ALLURES = Object.freeze({ rien: 0, bras: 1, vide: 2, revient: 3, court: 4, vite: 5, attend: 6, coupe: 7, loin: 8 });
+ * (un pas toutes les deux secondes, un par seconde) ; il attend ton corps ; il en est coupé, et [Relier] peut, ou non (coeurCoupe) ; (254 c, 1) lent, un de tes Tenir prend le sucre, ou plusieurs. */
+export const ALLURES = Object.freeze({ rien: 0, bras: 1, vide: 2, revient: 3, court: 4, vite: 5, attend: 6, coupe: 7, loin: 8, tenir: 9, tenirs: 10 });
 const POULS = 60, VITE = 5, COURT = 4, LENT = 2, PRIX = 2;   // en pas par pouls : il court à partir de quatre, et jusqu'à trois ; à cinq, un pas par seconde ; un pas payé prend 2 S (coeurCourt)
 const RELU = 30, SAUT = 2 * POULS, ARRIVE = 6, REVIENT = 10 * POULS;   // l'allure se relit toutes les trois secondes ; ton corps est à la cible à six pas près ; son bras arrivé, il a dix pouls pour courir, une fois
-// (243, 2) l'heure : son chemin tenu depuis cinq pouls, au rythme des trois derniers. Elle attend qu'il coure depuis un pouls (ou que l'écran ait dit qu'il ne courra pas) : juste avant, à Garde Faible, elle disait
-// 6 min 18 pour 1 min 36
-const TENU = 5 * POULS, RYTHME = 3 * POULS;
+// (254 c, 2) ce que [Garde Forte] lui promet, au moins : d'après les S par pouls que le panneau Pouls lui annonce (champ 29), le plus bas des trois derniers pouls, un pas toutes les 2, 3 ou 4 secondes. Sous 3 S, elle ne
+// change presque rien, et ne se conseille pas (docs/v2/s1/lot-t3-5.md, § 2)
+const RYTHME = 3 * POULS, PROMESSES = Object.freeze([[8, 2], [5, 3], [3, 4]]);
 
 /** Un de tes bras pousse-t-il ? Un Appel ou une Route qui a poussé des pointes au dernier pouls (champ 50), ou qui n'a pas encore un pouls. */
 function brasPousse(vue) {
@@ -22,32 +24,49 @@ function brasPousse(vue) {
   return false;
 }
 
-/** `lire(vue, pas, tenu)`, une fois par image : `pas`, ceux qui lui restent jusqu'à la sortie ; `tenu`, ton corps tient déjà tout ce chemin. Rend `{ allure, dans }` : ALLURES, et les secondes d'ici à sa sortie (− 1 : pas su). */
+/** (254 c, 1) Combien de tes Tenir ont poussé des pointes au dernier pouls (champ 50) : le sucre leur va avant ton cœur, à toute Garde (une pointe se sert dès 0,25, ton cœur au-dessus de 0,45). */
+export function tenirsServis(vue) {
+  let n = 0; for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.ordres[r * OR_LARGEUR + OR_ORDRE] === TYPES_EPINGLE.tenir && vue.ordres[r * OR_LARGEUR + OR_SERVIE] > 0) n++;
+  return n;
+}
+
+/** `lire(vue)`, une fois par image. Rend `{ allure, garde, va }` : ALLURES ; `garde`, un pas toutes les `garde` secondes au moins sous [Garde Forte] (0 : rien à promettre, ou pas su) ; `va`, au lieu de `va` secondes aujourd'hui. */
 export function creerAllure() {
-  const o = { allure: ALLURES.rien, dans: -1 }, tics = new Int32Array(64);   // les tics de ses derniers pas, en rond
-  let faits = 0, dernier = -1, premier = 0, x = -1, y = -1, ordre = -1, neuf = false, bras = -1, tenuDe = -1, relu = -1, pouls = -1, courtDe = -1, couru = -1;
+  const o = { allure: ALLURES.rien, garde: 0, va: 0 }, tics = new Int32Array(64), promis = new Float64Array(3);   // les tics de ses derniers pas, en rond ; ce que la Garde lui promettait aux trois derniers pouls
+  let faits = 0, dernier = -1, premier = 0, x = -1, y = -1, ordre = -1, neuf = false, bras = -1, relu = -1, pouls = -1, couru = -1;
   const depuis = (tic, d) => { let n = 0; for (let k = faits - 1; k >= 0 && k > faits - 64 && tics[k & 63] > tic - d; k--) n++; return n; };
-  function oublier() { faits = 0; ordre = -1; neuf = false; bras = -1; tenuDe = -1; courtDe = -1; couru = -1; o.allure = ALLURES.rien; o.dans = -1; }
+  function oublier() { faits = 0; ordre = -1; neuf = false; bras = -1; couru = -1; o.allure = ALLURES.rien; o.garde = 0; promis.fill(0); }
+  // lent : un Appel ou une Route pousse, sinon un Tenir, sinon son bras vient d'arriver, sinon son Trésor est vide
+  function cause(vue, tic) {
+    if (bras === tic) return ALLURES.bras;
+    const n = tenirsServis(vue); if (n > 0) return n > 1 ? ALLURES.tenirs : ALLURES.tenir;
+    return bras > couru && tic - bras <= REVIENT && vue.trajets[TJ_AU_DELA] <= ARRIVE ? ALLURES.revient : ALLURES.vide;
+  }
+  // une fois par pouls ; il faut trois pouls en route pour savoir son allure
+  function promettre(vue, tic) {
+    const p = Math.floor(tic / POULS); if (p === pouls) return; pouls = p; promis[p % 3] = vue.tableauBord[TB_APERCU_GARDE]; o.garde = 0;
+    const n = depuis(tic, RYTHME), bas = Math.min(promis[0], promis[1], promis[2]); if (tic - ordre < RYTHME || tic - premier < RYTHME || n === 0) return;
+    o.va = Math.round(RYTHME / (10 * n)); for (let k = 0; k < PROMESSES.length && o.garde === 0; k++) if (bas >= PROMESSES[k][0]) o.garde = PROMESSES[k][1]; if (o.garde >= o.va) o.garde = 0;
+  }
   return {
-    lire(vue, pas, tenu) {
+    lire(vue) {
       const tic = vue.tic, C = vue.coeurs, T = vue.trajets, cx = C[CO_X], cy = C[CO_Y], d = dernier < 0 ? 0 : Math.max(Math.abs(cx - x), Math.abs(cy - y));
       const suivi = dernier >= 0 && tic >= dernier && tic - dernier <= SAUT && d <= 12;   // une partie reprise ou rejouée, un autre cœur : on repart de là
       if (!suivi) { oublier(); premier = tic; } else for (let k = 0; k < d; k++) tics[faits++ & 63] = tic;
       dernier = tic; x = cx; y = cy;
-      if (T === undefined || T[TJ_ETAT] === 0) { ordre = -1; bras = -1; tenuDe = -1; o.allure = ALLURES.rien; o.dans = -1; return o; }
+      if (T === undefined || T[TJ_ETAT] === 0) { ordre = -1; bras = -1; o.allure = ALLURES.rien; o.garde = 0; return o; }
       if (ordre < 0) { ordre = tic; neuf = tic > premier; relu = -1; }
       if (brasPousse(vue)) bras = tic;
-      if (!tenu) { tenuDe = -1; o.dans = -1; } else if (tenuDe < 0) tenuDe = tic;
+      promettre(vue, tic);
       if (coeurAttendCorps(vue, 0)) { const c = coeurCoupe(vue, 0); o.allure = c === 0 ? ALLURES.attend : c === 1 ? ALLURES.coupe : ALLURES.loin; relu = -1; return o; }
       const demi = Math.floor(tic / RELU);
-      if (demi !== relu || o.allure >= ALLURES.attend) {
+      if (demi !== relu || (o.allure >= ALLURES.attend && o.allure <= ALLURES.loin)) {
         relu = demi;
         // moins de six secondes après l'ordre, ce que son Trésor peut payer ; une partie reprise en route attend de l'avoir vu
         const n = tic - ordre >= POULS ? depuis(tic, POULS) : neuf ? Math.min(VITE + 1, Math.floor(C[CO_TRESOR] / PRIX)) : -1, court = o.allure === ALLURES.court || o.allure === ALLURES.vite;
-        o.allure = n < 0 ? ALLURES.rien : n > (court ? LENT : COURT - 1) ? (n >= VITE ? ALLURES.vite : ALLURES.court) : bras === tic ? ALLURES.bras : bras > couru && tic - bras <= REVIENT && T[TJ_AU_DELA] <= ARRIVE ? ALLURES.revient : ALLURES.vide;
+        o.allure = n < 0 ? ALLURES.rien : n > (court ? LENT : COURT - 1) ? (n >= VITE ? ALLURES.vite : ALLURES.court) : cause(vue, tic);
       }
-      if (o.allure !== ALLURES.court && o.allure !== ALLURES.vite) courtDe = -1; else { couru = tic; if (courtDe < 0) courtDe = tic; }
-      if (Math.floor(tic / POULS) !== pouls) { pouls = Math.floor(tic / POULS); const n = tenu && tic - tenuDe >= TENU && (courtDe >= 0 ? tic - courtDe >= POULS : o.allure === ALLURES.vide) ? depuis(tic, RYTHME) : 0; o.dans = n > 0 && pas > 0 ? Math.round(pas * RYTHME / (10 * n)) : -1; }
+      if (o.allure === ALLURES.court || o.allure === ALLURES.vite) couru = tic;
       return o;
     },
   };

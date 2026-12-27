@@ -1,0 +1,1 @@
+git apply essais/variante3.patch; mkdir -p out t; export TV=seul; seq 4601 4610 | xargs -P 4 -I{} bash -c "node tools/sondes/tenir-t35.mjs {}-{} --joueurs puisTenir2,tardTenir2,forteTenir2 > t/{}.jsonl"; cat t/*.jsonl | sed 's/^{/{"tv":"seul",/' > out/c-va-20.jsonl
