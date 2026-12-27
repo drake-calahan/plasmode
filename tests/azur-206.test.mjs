@@ -34,7 +34,7 @@ test('206 c : l\'Humeur est à la souris, sur l\'anneau et sur son signe ; nulle
   const dit = (o, x = 84, y = 60) => net(pageDe(vue(o)).au(x, y));
   assert.equal(dit({ humeur: -10 }), 'Cœur d\'Azur. Humeur − 10 envers toi.'); assert.equal(dit({ humeur: 3 }), 'Cœur d\'Azur. Humeur + 3 envers toi.'); assert.equal(dit({ humeur: 0 }), 'Cœur d\'Azur.');
   const q = pageDe(vue({ humeur: -10 })), [o] = signe(q, 'coeurAzur'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), 'Cœur d\'Azur. Humeur − 10 envers toi.');
-  const cache = pageDe(vue({ coeur: [-1, -1], humeur: -10 })); assert.equal(net(cache.signes.phraseSous(cache.s.azur.x, cache.s.azur.y)), 'Azur. Son cœur n\'est pas en vue. Humeur − 10 envers toi.', '(228 d) son cercle est en tirets, et il se dit ; forme d\'avant : « Azur. Humeur − 10 envers toi. »');
+  const cache = pageDe(vue({ coeur: [-1, -1], humeur: -10 })); assert.equal(cache.s.azur, null, '(232 d) plus aucun cercle au milieu d\'elle'); assert.equal(net(cache.au(84, 60)), 'Azur. Son cœur n\'est pas en vue. Humeur − 10 envers toi.', '(232 d) dit sur son corps ; formes d\'avant : la même phrase sur un cercle en tirets (228 d), « Azur. Humeur − 10 envers toi. » avant elle');
 });
 test('204 c : « Azur vient manger ici » est une goutte pleine en losange bleu, là où elle va ; à la souris, la phrase et quoi faire', () => {
   const ICI = [2, G.appelGisement, 60, 40, 0, -1], q = pageDe(vue({ faim: 1, annonces: [ICI] })), [o] = signe(q, 'mange'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte, o.wx, o.wy], ['mange', BLEU, true, null, 60, 40]);

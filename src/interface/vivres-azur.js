@@ -5,6 +5,7 @@
 // rien ne disait qu'attendre venait d'échouer. La page retient, d'une trame à l'autre, le plus haut des vivres de son cœur et ses
 // flocons ; le panneau se calcule de ce suivi et de la trame, à chaque image, et ne retient rien lui-même.
 import { VI_RESTE, VI_FLOCONS, VI_COEUR, VI_FAIM, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, VO_REDESCEND, faimsDe } from './lecteur-trame.js';
+import { coeurCache } from './vue-ecran.js';
 import { FLOCON_DE_PLUS, FLOCON_RETROUVE, SUCRE_DE_PLUS, conditionBreve } from './textes/acte1.js';
 import { memoire } from './garde.js';
 
@@ -67,7 +68,7 @@ export function vivresAuPanneau(vue, s, p) {
 
 /** Où en est un compte (décision 210-1) : 0, son cœur est pressé ; 1, le compte redescend ; 2, tous ses pas sont de la faim (s'il mange de nouveau, le compte attend le pas suivant : rien ne le presse). */
 export const sensDuCompte = V => ((V[VO_SIEGE] & VO_REDESCEND) !== 0 ? 1 : V[VO_PRESSION] > 0 && faimsDe(V[VO_SIEGE]) >= V[VO_PRESSION] ? 2 : 0);
-const BREVE = memoire((compte, pas, etat, mange) => conditionBreve(compte, pas, (etat & 1) !== 0, mange, (etat & 2) !== 0, etat >> 2));
+const BREVE = memoire((compte, pas, etat, mange) => conditionBreve(compte, pas, (etat & 1) !== 0, mange, (etat & 2) !== 0, (etat >> 2) & 3, (etat & 16) !== 0));
 /**
  * (S1-2c2, décision 164 h) La barre du portrait n'a pas la place du panneau : elle en porte la condition vivante, en bref, et la jauge.
  * `p` : le panneau après vivresAuPanneau ; écrit et rend `o` ({ texte, progres, alerte }), ou null sans les vivres (le texte fixe reste).
@@ -78,7 +79,7 @@ export function vifAuPortrait(vue, p, o, pression = null) {
   const M = vue.vivres, V = vue.voies;
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return null;
   o.alerte = p.alerte === true; o.progres = p.progres;
-  o.texte = o.alerte || p.hausse === true ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (M[VI_FAIM] === 1 ? 2 : 0) | (sensDuCompte(V) << 2), M[VI_RESTE] | 0);
+  o.texte = o.alerte || p.hausse === true ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (M[VI_FAIM] === 1 ? 2 : 0) | (sensDuCompte(V) << 2) | (coeurCache(vue) ? 16 : 0), M[VI_RESTE] | 0);
   if (pression !== null && pression.texte !== '' && (pression.chute || pression.compte === 0)) { o.texte = pression.texte; o.alerte = pression.chute; }
   return o;
 }

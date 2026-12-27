@@ -17,7 +17,8 @@ const monde = ({ j2 = {}, ...o } = {}) => { const corps = o.corps ?? CORPS, etra
   return vueDe(descriptionEveil({ gisements: [], taches: [], epingles: [], coeurs: [{ x: 40, y: 52 }], jetons: { libres: 1 }, tic: 300, ...o, corps, etrangers, j2: { ...codeAzur(corps.length, etrangers.filter(c => c[2] === 2).length), ...j2 } })); };
 
 test('garde 1 (163 a, 170 a) : au glisser, l\'anneau du cœur d\'Azur la vise, plus loin d\'elle que sa peau ; hors de l\'anneau, le même geste est un Appel', () => {
-  const b = doigt(monde(), { camera: { cx: 74, cy: 42, echelle: 3.6, palier: 0 }, page: {} }), A = b.scene.azur, de = b.ecran(55, 52), vus = { dedans: 0, dehors: 0 };
+  // (décision 232 d, lot T2b-13) l'anneau n'est plus que sur un cœur que tu vois : la trame le montre, au milieu d'elle. Forme d'avant : le même anneau sans l'avoir vu
+  const b = doigt(monde({ s1: { vivres: [79, 40, 60, 32, 0, 0] } }), { camera: { cx: 74, cy: 42, echelle: 3.6, palier: 0 }, page: {} }), A = b.scene.azur, de = b.ecran(55, 52), vus = { dedans: 0, dehors: 0 };
   assert.equal(A.repere, false, 'l\'anneau est sur elle');
   for (let y = 30.5; y < 52; y += 0.75) for (let x = 66; x < 92; x += 0.75) {
     const p = b.ecran(x, y); if (b.proche(p, 2).d <= PORTEE_PEAU + 0.3 || b.proche(p, 1).d < b.proche(p, 2).d) continue;

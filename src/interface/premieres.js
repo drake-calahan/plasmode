@@ -16,7 +16,7 @@ export const DUREE_PREMIERE = DUREE_BULLE, LUE = 4, VU = 10;
 const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'coeurAzur', 'secondAzur', 'coeurPerdu', 'ordreAzur', 'odeur'].map(cle => SIGNES_DITS.indexOf(cle));
 /** (219 d) Une odeur ne presse pas : elle attend que le carnet se taise. Les premières lignes de L'éveil montrent le premier geste, et une tache est là dès la première image. */
 const ODEUR = SIGNES_DITS.indexOf('odeur');
-const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGENDE_SIGNES.find(s => s.cle === cle)?.nom ?? '');
+const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGENDE_SIGNES.find(s => s.cle === (cle === 'secondAzur' ? 'coeurAzur' : cle))?.nom ?? '');   // (232 d) un second cœur d'une rivale a le signe d'un cœur ; sa première fois dit que c'en est un second
 
 /**
  * Les premières fois d'une campagne ; `vus` : le masque des signes déjà dits (enregistrement.js, signes()).
