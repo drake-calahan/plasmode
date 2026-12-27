@@ -4,6 +4,7 @@
 // `ecrits` : les images à 0, 1, 2, 3, 4 et 5 mots ou plus ; `melee` : de même, celles où une flèche de combat est là ; `genres` : celles où chaque sorte de signe écrit le sien.
 // (Réunion avec T2b-15) `mots` compte aussi ceux de tes bras, par état (`bras.finit`, `bras.usure`, `bras.bloque`, `bras.dabord`, `bras.sucre`), « Bras coupé » (`coupe`) et le mot du combat (`combat`) ; `parle` :
 // « S'use contre Azur » se tait exprès, le mot du combat le dit à côté, et le bras n'est pas arrêté depuis dix secondes. Un bras n'est dû que si son épingle est à l'écran, hors des panneaux.
+// `cede` : le mot d'un bras, déjà lu, a laissé sa place à un bras qui n'avait pas parlé ; il ne revient pas pour la même cause.
 // `coeur` : les images où son cœur est en vue, celles où son losange est montré, et sur sa cellule. `epingle` : les images d'une épingle bleue, sur sa case ou à côté de la tienne.
 // À la première taille seulement, car la règle ne dépend pas de la taille : `naissances`, chaque « dans N s » d'une part, jugé au tic où son cœur naît (écart au plus d'une seconde), et comment les parts
 // finissent ; `mercis`, de même pour « À ta merci dans N s » ; `departs`, pour « Ton cœur part dans N s » ; `force`, à chaque trame où tes cellules touchent son cœur : la règle le compte pressé, et l'écran dit
@@ -29,7 +30,7 @@ export async function mesurerMots(joueur, graine, { tailles = TAILLES, duree = n
   const parts = new Map(), places = new Map(); let merci = [], depart = [], derniere = null, compteAvant = 0, dernierTic = -1;
   const suivre = ({ k, vue, signes, scene, ressenti, camera }) => {
     const c = R[k], pose = signes.pose, tic = vue.tic; c.images++; derniere = vue; const n = signes.ecrits(); c.ecrits[Math.min(n, 5)]++; if (signes.front.fleches.some(q => q.vive)) c.melee[Math.min(n, 5)]++; for (const o of pose) if (o.texte !== null) c.genres[o.genre] = (c.genres[o.genre] ?? 0) + 1;
-    const noter = (sorte, du, dit, parle = false) => { if (!du) return; const s = c.mots[sorte] ??= { du: 0, dit: 0, trois: 0, place: 0, parle: 0 }; s.du++; if (dit) s.dit++; else if (parle) s.parle++; else if (n >= TEXTES_MAX) s.trois++; else s.place++; };
+    const noter = (sorte, du, dit, parle = false, cede = false) => { if (!du) return; const s = c.mots[sorte] ??= { du: 0, dit: 0, trois: 0, place: 0, parle: 0, cede: 0 }; s.du++; if (dit) s.dit++; else if (parle) s.parle++; else if (cede) s.cede++; else if (n >= TEXTES_MAX) s.trois++; else s.place++; };
     const la = (genre, plus = () => true) => pose.some(o => o.genre === genre && o.texte !== null && plus(o));
     for (const q of ressenti.parts) if (q.fin === '') noter(q.mien ? 'part.toi' : 'part.azur', true, la('part', o => o.numero === q.numero));
     for (let r = 0; r < F.CO_LIGNES; r++) {
@@ -40,7 +41,7 @@ export async function mesurerMots(joueur, graine, { tailles = TAILLES, duree = n
     const vu = (x, y) => { const q = versEcran(camera, x + 0.5, y + 0.5); return q.x > 0 && q.y > 0 && q.x < camera.largeurEcran && q.y < camera.hauteurEcran; }, combat = pose.some(o => o.genre === 'perte');
     for (const q of ressenti.services) {
       if ((q.coupe ?? null) !== null && q.rompu === true) continue; const f = ressenti.causes.find(o => o.numero === q.numero) ?? null, etat = q.dans !== null && q.dans <= 100 ? 'finit' : q.type === F.TYPE_MORSURE ? null : f?.mot ?? null;
-      noter(`bras.${etat}`, etat !== null && vu(q.x1, q.y1), la('bras', o => o.numero === q.numero), etat === 'usure' && combat && tic - f.depuis < COMBAT_PARLE);
+      noter(`bras.${etat}`, etat !== null && vu(q.x1, q.y1), la('bras', o => o.numero === q.numero), etat === 'usure' && combat && tic - f.depuis < COMBAT_PARLE, signes.aCede(q.numero));
     }
     const croix = [...ressenti.services.filter(q => (q.coupe ?? null) !== null && q.rompu === true).map(q => q.coupe), ...ressenti.ruptures.filter(q => q.coupe === true)]; noter('coupe', croix.some(q => vu(q.x, q.y)), la('brasCoupe'));
     noter('combat', signes.front.fleches.some(q => q.vive && q.mot), combat);
