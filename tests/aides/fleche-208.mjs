@@ -8,9 +8,9 @@ import { codeAzur } from './gestes-s1.mjs';
 export const pave = (x0, y0, x1, y1) => { const L = []; for (let y = y0; y <= y1; y++) L.push(...segment(x0, y, x1, y)); return L; };
 // ton bras couché, Azur dessus : à gauche (L05), au milieu, ou au bout ; et l'inverse, elle couchée et toi dessus
 export const SCENES = [[pave(40, 51, 66, 53), pave(48, 40, 53, 50), [50, 51]], [pave(40, 51, 66, 53), pave(55, 40, 60, 50), [57, 51]], [pave(40, 51, 66, 53), pave(63, 44, 66, 50), [66, 51]], [pave(40, 51, 52, 53), pave(53, 46, 76, 49).concat(pave(53, 50, 56, 53)), [52, 52]]];
-export function scene([bas, haut], K, { toi = false, tic = 300 } = {}) {
+export function scene([bas, haut], K, { toi = false, tic = 300, coeurs = undefined } = {}) {
   const moi = toi ? haut : bas, elle = (toi ? bas : haut).map(([x, y]) => [x, y, 2]);
-  return creerLecteur().lire(trameEveil({ corps: moi, etrangers: elle, epingles: [], jetons: { libres: 1 }, tic, gisements: [], taches: [], j2: { ...codeAzur(moi.length, elle.length), contact: (x, y) => K.find(c => c[0] === x && c[1] === y)?.[2] ?? 0 } }));
+  return creerLecteur().lire(trameEveil({ corps: moi, etrangers: elle, epingles: [], jetons: { libres: 1 }, tic, gisements: [], taches: [], ...(coeurs ? { coeurs } : null), j2: { ...codeAzur(moi.length, elle.length), contact: (x, y) => K.find(c => c[0] === x && c[1] === y)?.[2] ?? 0 } }));
 }
 /** De la flèche à la cellule qui tombe, dixième de case par dixième : à qui est chaque corps rencontré, et à combien de cases d'elle est le premier. Sans rien prendre à l'écran. */
 function chemin(q, o, [x, y]) {

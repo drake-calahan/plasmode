@@ -47,7 +47,9 @@ test('S1-03 : chaque coup subi des parties jouées a son lieu et sa cause dans l
   // petite rupture tue : l'écran n'en disait rien, il la dit. Forme d'avant : graines 2 et 7, [['contact', 2, 2539, 3], ['contact', 7, 2369, 4]])
   // (refondu, lot T2b-9, décision 215 d : une coupe d'Azur se paie, les parties changent. La grande part cachée par une petite rupture tue est aux graines 14 et 45, trouvées en remettant la forme
   // d'avant dans l'écran sur les graines 1 à 60. Forme d'avant : graines 12, 14, 15 et 17, [['contact', 12, 1399, 4], ['contact', 17, 4899, 3]])
-  assert.deepEqual(petits, [['contact', 15, 1939, 4], ['contact', 15, 5059, 4], ['contact', 45, 2299, 4], ['contact', 45, 2699, 3]]);
+  // (refondu, lot T2b-10, décision 224 a : la Lame s'arrête à sa portée, la graine 15 change après 1939. Forme d'avant : ['contact', 15, 5059, 4])
+  // (refondu, lot T3-1, décision 230 b : un ordre du cœur ne tombe plus quand sa cible sort du corps, la partie de la graine 15 change après lui. Forme d'avant : ['contact', 15, 5969, 4])
+  assert.deepEqual(petits, [['contact', 15, 1939, 4], ['contact', 15, 2869, 3], ['contact', 45, 2299, 4], ['contact', 45, 2699, 3]]);
   assert.ok(coups >= 12, String(coups));
   for (const g of ['delie', 'scalpel', 'fin']) assert.ok(genres.has(g), g);
 });

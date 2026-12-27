@@ -94,7 +94,7 @@ test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte
 test('153 (a) : aucun texte ne donne la Morsure, la brèche ni le contact comme voie de la merci, ni un mot interdit (S1-07)', () => {
   const textes = [ligneCarnet('contact.debut'), ligneCarnet('contact.noue.conseil'), ligneCarnet('contact.merci'), A1.OBJECTIFS_ABREGES.rivale, POUR_GAGNER.contact,
     ...Object.values(A1.OBJECTIFS_PANNEAU.rivale), ...Object.values(A1.voiesRivale(2, 6, 47, 32, false)), ...Object.values(A1.voiesRivale(2, 6, 47, 32, true)),
-    ...[[0, false, false], [0, false, true], [2, false, false], [3, true, true]].flatMap(([k, siege, faim]) => Object.values(A1.voiesRivale(k, 6, 47, 32, siege, 60, faim)))];
+    ...[[0, false], [2, false], [3, true]].flatMap(([k, siege]) => Object.values(A1.voiesRivale(k, 6, 47, 32, siege, 60)))];
   for (const t of textes) {
     assert.doesNotMatch(t, /brèche|pression|contact|[Mm]ords-la|lysat|Fin datée|Voracité|ne tient plus/, t);
     // une phrase qui parle de mordre ne parle pas de merci

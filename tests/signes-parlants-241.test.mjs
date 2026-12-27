@@ -66,8 +66,9 @@ test('241 c : son cœur vu : son losange, sur sa cellule même, et plus de grand
     const q = dessinee(vue({ faim }), { l, h }), [o] = signe(q, 'coeurAzur'); assert.ok(o, `${l}`); assert.deepEqual([o.nom, o.couleur, o.texte], ['coeur', BLEU, null]); assert.ok(loin(o, la(q, 80, 40)) < 0.6, `${l} : forme d'avant, au-dessus de son anneau`);
     assert.deepEqual(anneaux(q), [], `${l}, faim ${faim} ; forme d'avant : un cercle plein de 15 px autour de lui, et au portrait quand il a faim`); assert.equal(q.s.ressenti.pression, null);
   }
-  // sans les signes de la carte (le banc), l'anneau reste : rien d'autre ne montrerait son cœur
-  const v = vue(), q = pageDe(v), { c, T } = toile(); creerLentilles({ toile: { getContext: () => c, width: 1400, height: 966, style: {} }, densite: () => 1 }).dessiner(v, { lentille: 0 }, q.camera, { largeur: 1400, hauteur: 966, u1: true, echelle: 1 }); assert.ok(anneaux({ carte: T }).length > 0);
+  // (241 c : le grand anneau bleu disparaît partout) même sans les signes de la carte ; forme d'avant : il restait au banc. Le cercle en tirets d'où elle part, tant qu'on ne l'a pas vue, se trace encore (232 d) : ce compte sait donc le voir
+  const traces = (v, azur) => { const q = pageDe(vue()), { c, T } = toile(); creerLentilles({ toile: { getContext: () => c, width: 1400, height: 966, style: {} }, densite: () => 1 }).dessiner(v, { lentille: 0 }, q.camera, { largeur: 1400, hauteur: 966, u1: true, echelle: 1, azur }); return anneaux({ carte: T }).length; };
+  assert.deepEqual([traces(vue(), null), traces(lire([], { tic: 300, corps: CORPS, etrangers: [], taches: [], gisements: [] }), { x: 80, y: 40 })], [0, 1]);
 });
 test('241 c : ton cœur-à-cœur : une épingle à toi sur son cœur : le losange se met à côté, sans la couvrir, et un fil le tient à sa cellule', () => {
   for (const [l, h] of TAILLES) {
@@ -217,10 +218,11 @@ test('238 a : son âge se dit dès qu\'un ordre à toi est à moins de six cases
   for (const [x, y] of [[80, 40], [80 - PRES_SIGNE + 1, 40], [80, 40 - PRES_SIGNE + 1], [76, 43]]) assert.equal(age(x, y), 'Vu il y a 24 s', `${x}, ${y}`); for (const [x, y] of [[80 - PRES_SIGNE, 40], [66, 40], [76, 35]]) assert.equal(age(x, y), null, `${x}, ${y}`);
   assert.equal(age(78, 40, { mots: PLEINE }), null); assert.equal(net(signe(perdu(305, { epingles: [{ numero: 1, x: 78, y: 40, t0: 100 }] }), 'coeurPerdu')[0].texte), 'Vu il y a 1 s');
 });
-test('238 a : l\'objectif dit que son cœur n\'est plus en vue, qu\'il mange, qu\'il ait faim ou plus rien, au panneau comme au portrait ; en vue, il ne le dit pas', () => {
-  const breve = (faim, cache, sans = false) => net(conditionBreve(0, 6, sans, 12, faim, 0, cache)), panneau = (faim, cache, sans = false) => net(voiesRivale(0, 6, 47, 12, sans, 12, faim, 0, cache).condition);
-  assert.deepEqual([breve(true, true), breve(false, true), breve(false, true, true)], ['Cœur hors de vue, il a faim : encore 12 S', 'Cœur hors de vue, il mange : encore 12 S', 'Cœur hors de vue, sans flocon : 0 s sur 6'], 'forme d\'avant, affamée : « Azur a faim : plus que 12 S »');
-  for (const [f, s] of [[true, false], [false, false], [false, true]]) { assert.match(panneau(f, true, s), /Son cœur n'est pas en vue\./, `${f}, ${s}`); assert.doesNotMatch(panneau(f, false, s), /en vue/); assert.doesNotMatch(breve(f, false, s), /hors de vue/); conforme(panneau(f, true, s)); conforme(breve(f, true, s)); }
+test('238 a : l\'objectif dit que son cœur n\'est plus en vue, qu\'il mange ou qu\'il n\'ait plus rien, au panneau comme au portrait ; en vue, il ne le dit pas', () => {
+  const breve = (cache, sans = false) => net(conditionBreve(0, 6, sans, 12, 0, cache)), panneau = (cache, sans = false) => net(voiesRivale(0, 6, 47, 12, sans, 12, 0, cache).condition);
+  // (réunion avec T2b-10, décision 246 : tant qu'un flocon le nourrit, il mange ; forme d'avant : affamée, « Cœur hors de vue, il a faim : encore 12 S », et avant encore « Azur a faim : plus que 12 S »)
+  assert.deepEqual([breve(true), breve(true, true), breve(false)], ['Cœur hors de vue, il mange : encore 12 S', 'Cœur hors de vue, sans flocon : 0 s sur 6', 'Son cœur mange : encore 12 S']);
+  for (const s of [false, true]) { assert.match(panneau(true, s), /Son cœur n'est pas en vue\./, `${s}`); assert.doesNotMatch(panneau(false, s), /en vue/); assert.doesNotMatch(breve(false, s), /hors de vue/); conforme(panneau(true, s)); conforme(breve(true, s)); }
 });
 
 // ---------------------------------------------------------------- 241 (d) : l'enceinte

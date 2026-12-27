@@ -24,7 +24,7 @@ test('fumée : tools/sondes/mutations-t2b6.mjs porte [Tenir], [D\'abord] et [Cœ
 });
 
 test('fumée : tools/sondes/conseils-209.mjs (209-1) relève chaque proposition montrée à qui ne la suit pas, et ce que la minute d\'après en fait', () => {
-  assert.deepEqual(conseilsDe('contact', 1, { duree: 1500 }).avis, [], 'à Premier contact, l\'écran ne propose plus rien (décision 209)');
+  assert.deepEqual(conseilsDe('contact', 1, { duree: 1500 }).avis, [], 'à Premier contact, l\'écran ne propose rien avant une coupe qui affame Azur (décisions 209 et 221 b)');
   const { avis, fin } = conseilsDe('detour', 1, { duree: 2500 }); assert.ok(avis.length >= 1 && avis[0].id === 'relier', JSON.stringify(avis.map(a => a.id)));
   const a = avis[0]; assert.ok(fin - a.tic >= 600 && a.mien.length >= 60 && a.epingles.length > 0); assert.equal(vrai(a, fin), null, 'le scalpel n\'est pas encore passé');
   // ce que « vrai » veut dire, sur des avis fabriqués : une minute, seconde par seconde

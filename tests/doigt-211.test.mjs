@@ -41,7 +41,7 @@ test('211, au doigt : près du bord, il passe de l\'autre côté du doigt ; sans
   const LIGNE = { x: 0, y: 255, l: 823, h: 44 }, D = [700, 318], o = glisser(D, [LIGNE]);
   assert.ok(o.x < 700 && !coupe(o, LIGNE) && !cache(o, D), JSON.stringify(o));
   const bandes = [LIGNE, { x: 0, y: 299, l: 520, h: 40 }, { x: 600, y: 299, l: 223, h: 40 }], C = [560, 318], u = glisser(C, bandes);
-  assert.ok(u.y > 318 && !cache(u, C) && bandes.every(q => !coupe(u, q)), JSON.stringify(u));
+  assert.ok(u.x === C[0] && u.y > 318 && !cache(u, C) && bandes.every(q => !coupe(u, q)), JSON.stringify(u));   // (à l'aplomb du doigt : la décision 227 ajoute des places de côté, après celle-là)
   const q0 = glisser(C, [{ x: 0, y: 0, l: 823, h: 707 }]); assert.deepEqual([q0.x, q0.y], [560, 290]);
   for (const x of [130, 690]) { const q = glisser([x, 318], [LIGNE]); assert.ok(q.x - q.l / 2 >= 0 && q.x + q.l / 2 <= 823, JSON.stringify(q)); }
 });

@@ -10,12 +10,15 @@ import { DUREE_BULLE, DUREE_EFFACEMENT, LUE } from './rencontres.js';
 import { LEGENDE_SIGNES } from './textes/signes.js';
 
 /** Les signes qui ont une première fois ; le bit k du masque des vus est SIGNES_DITS[k] : un signe neuf va à la fin. */
-export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu']);
+export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur', 'coeurPerdu', 'repas']);
 /** Secondes d'une phrase, comme une bulle ; secondes au bout desquelles elle a été lue (rencontres.js) ; tics qu'un signe a passés à l'écran avant la sienne : un signe qui ne fait que passer n'en a pas. */
 export const DUREE_PREMIERE = DUREE_BULLE, VU = 10;
 export { LUE };
+/** (Décision 218 b) « Voilà d'où son cœur mange : coupe là » : le filet qu'elle montre (filet-coeur.js) paraît seul, avec elle, trois secondes ; `SIGNE_REPAS`, son rang. */
+export const SIGNE_REPAS = SIGNES_DITS.indexOf('repas'), DUREE_REPAS = 3;
+const dureeDe = k => (k === SIGNE_REPAS ? DUREE_REPAS : DUREE_PREMIERE), lueDe = k => (k === SIGNE_REPAS ? DUREE_REPAS : LUE);
 /** L'ordre où ils se disent quand plusieurs attendent. */
-const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'coeurAzur', 'secondAzur', 'coeurPerdu', 'ordreAzur', 'odeur'].map(cle => SIGNES_DITS.indexOf(cle));
+const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'repas', 'coeurAzur', 'secondAzur', 'coeurPerdu', 'ordreAzur', 'odeur'].map(cle => SIGNES_DITS.indexOf(cle));
 /** (219 d) Une odeur ne presse pas : elle attend que le carnet se taise. Les premières lignes de L'éveil montrent le premier geste, et une tache est là dès la première image. */
 const ODEUR = SIGNES_DITS.indexOf('odeur');
 const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGENDE_SIGNES.find(s => s.cle === (cle === 'secondAzur' ? 'coeurAzur' : cle))?.nom ?? '');   // (232 d) un second cœur d'une rivale a le signe d'un cœur ; sa première fois dit que c'en est un second
@@ -28,7 +31,7 @@ const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGEND
 export function creerPremieres({ vus = 0 } = {}) {
   const depuis = new Int32Array(SIGNES_DITS.length).fill(-1), sortie = { id: '', titre: '', texte: '', partante: false, signe: -1, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let vu = (Number.isInteger(vus) ? vus : 0) & TOUS, courante = -1, age = 0, maintenant = 0, version = 0, efface = -1, retard = false;   // `retard` : la phrase s'est tue à la dernière trame, l'image n'y était pas encore
-  const noter = () => { if (age >= LUE) vu |= 1 << courante; };
+  const noter = () => { if (age >= lueDe(courante)) vu |= 1 << courante; };
   function partir() { noter(); if (efface < 0) { efface = 0; version++; } }
   // son signe n'est plus là : elle non plus
   function orpheline(signes) { if (courante < 0 || signes.premiers[courante] !== null) return false; noter(); finir(); return true; }
@@ -56,7 +59,7 @@ export function creerPremieres({ vus = 0 } = {}) {
       if (retard && signes !== null && efface < 0) suivre(signes.premiers[courante], signes);   // (245 d) le numéro qu'elle dit est celui de l'image
       if (efface >= 0) { efface += passe; if (cachee || efface >= DUREE_EFFACEMENT) finir(); return; }
       if (!cachee) age += passe;
-      if (age >= DUREE_PREMIERE) partir();
+      if (age >= dureeDe(courante)) partir();
     },
     /** La phrase montrée (un objet repris), ou null. */
     bulle() { if (courante < 0) return null; sortie.partante = efface >= 0; return sortie; },

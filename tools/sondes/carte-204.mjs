@@ -63,35 +63,38 @@ const chaines = (o, L = [], fond = 0) => { if (typeof o === 'string') { if (/[a-
 
 /** L'écran de Premier contact, refait une trame après l'autre : `voir(vue)` à chaque trame ; à celles que `pas` retient, `rendre({ k, vue, textes, panneaux, zone, contacts, camera, d, m })` pour chaque taille. */
 // (T2b-4) `signes` : la carte en signes ; elle est refaite tous les `serre` tics, une place se garde et s'attend d'une image à l'autre, et `suivre({ k, vue, signes, ressenti, premieres, ligne, bulle, scene })` est appelé à chacune
-export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10, rendre, signes = false, serre = 5, suivre = null }) {
+// (244) `etat` : ce que tient le joueur (« la Lame en main »), au repos sans lui ; le filet de son cœur s'y montre alors comme sur la page, le bout de chaque filet gardé (`garde`), et le trait proposé a son mot ; `ctx` : le contexte où la toile trace
+export function ecranSansPage(M, { lieu = 'contact', tailles = TAILLES, pas = 10, rendre, signes = false, serre = 5, suivre = null, etat: tenu = null, garde = true, ctx: pinceau = null }) {
   const L = lireLieu(lieu), notions = [...L.notions, ...(L.aides ?? [])], ressenti = M.creerRessenti(), rencontres = M.creerRencontres({ lieu, notions }), propositions = M.creerPropositions({ notions }), lieuEcran = M.ecranDuLieu(L), b = L.murs.boiteRonde;
   const cl = creerCarnetActe1({ lieu }), cx = { notions }, carnet = avecAttente(avecAnnonces({ commencer: t => cl.avancer(t), trame: (v, t) => cl.trame(v, t, cx), avancer: t => cl.avancer(t), ligne: () => cl.ligne(), fin() {} })), azur = M.creerSuiviAzur(), emergences = M.creerEmergences({ j2: true, capturer: () => null });
-  const ctx = { etat: REPOS, rencontre: false, carte: false }; let commence = false;
+  const ETAT = tenu ?? REPOS, ctx = { etat: ETAT, rencontre: false, carte: false }; let commence = false;
   const E = tailles.map(([l, h]) => {
     const barre = M.casesBarre(notions), d = M.disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h, barre }), camera = M.creerCamera({ largeur: L.largeur, hauteur: L.hauteur, j2: true });
     M.redimensionner(camera, l, h, d.marges); M.poserBoite(camera, { cx: b.cx + 0.5, cy: b.cy + 0.5, rayon: b.rayon + 0.5 });
     const eviter = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'].map(k => d.places[k]).filter(Boolean), coins = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'].map(k => d.places[k]).filter(Boolean);
-    return { d, camera, eviter, coins, toile: M.creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }), sortie: {}, etiquettes: [], menaces: [], datees: [], flocons: [], placeLigne: { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, m: null, signes: signes ? M.creerSignes() : null };
+    return { d, camera, eviter, coins, toile: M.creerLentilles({ toile: { getContext: () => pinceau, width: 0, height: 0 }, densite: () => 1 }), bouts: [], sortie: {}, etiquettes: [], menaces: [], datees: [], flocons: [], placeLigne: { x: 0, y: 0, l: 0, h: 0, ligne: null, d: null }, m: null, signes: signes ? M.creerSignes() : null };
   });
   const premieres = signes ? M.creerPremieres() : null, cede = b => b !== null && bulleQuiReste(carnet, b) === null;   // (215 d) comme la page
   return vue => {
     const t = vue.tic / 10; if (!commence) { commence = true; carnet.commencer?.(t); }
-    M.suivreAzur(vue, azur); carnet.trame(vue, t, REPOS); emergences.trame(vue, t); ressenti.trame(vue); for (const a of ressenti.annonces()) carnet.annoncer(a, t); carnet.avancer(t);
-    rencontres.trame(vue, t, REPOS, ressenti.modele.arrets); ctx.rencontre = rencontres.montree(); propositions.trame(vue, t, ctx); propositions.avancer(t, ctx); rencontres.avancer(t, propositions.proposition() !== null || cede(rencontres.bulle()));
+    M.suivreAzur(vue, azur); carnet.trame(vue, t, ETAT); emergences.trame(vue, t); ressenti.trame(vue); for (const a of ressenti.annonces()) carnet.annoncer(a, t); carnet.avancer(t);
+    rencontres.trame(vue, t, ETAT, ressenti.modele.arrets); ctx.rencontre = rencontres.montree(); propositions.trame(vue, t, ctx); propositions.avancer(t, ctx); rencontres.avancer(t, propositions.proposition() !== null || cede(rencontres.bulle()));
     if (premieres !== null) { if (E[0].m !== null) premieres.trame(vue.tic, t, E[0].signes); premieres.avancer(t, rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle())); }
     const bulle = propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? (premieres === null ? null : premieres.bulle())), ligne = ligneDuBas(carnet, bulle, t), actives = emergences.actives(vue, t, ligne, false);
     const image = vue.tic % pas === 0; if (!image && !(signes && vue.tic % serre === 0)) return;
     const contacts = cellulesDeContact(vue), zone = zoneDeContact(vue, contacts);
     E.forEach((e, k) => {
       const place = ligne && e.d.places.carnet ? M.placeLigneLibre(e.d, vue, e.camera, ressenti.modele.ruptures, null, ligne, e.placeLigne) : bulle !== null ? e.m?.bulle ?? e.d.places.carnet : null, eviterRessenti = [...e.eviter, ...e.coins, ...(place ? [place] : [])];
+      const montre = tenu !== null && M.filetUtile(vue, tenu, M.filetAvecBulle(bulle)); e.bouts.length = 0; if (montre) { M.boutsDuFilet(e.bouts, vue, e.camera, e.d.e); if (garde) eviterRessenti.push(...e.bouts); }
+      const trait = tenu === null ? null : propositions.trait(vue, tenu, e.camera.echelle), eviterRuban = trait === null ? [] : [...eviterRessenti, ...(signes ? e.signes.prises([]) : [])], eviterFilet = trait === null || !montre ? [] : M.prisesDuFilet([...eviterRuban], e.d.e);
       const avantTrace = s => {
         e.etiquettes = M.etiquettesScene(s, e.etiquettes, true); e.menaces = M.zonesMenace(s, e.menaces); e.flocons = s.flocons ?? e.flocons;
-        e.m = M.modeleHud({ vue, etat: REPOS, ligne, temps: t, camera: e.camera, disposition: e.d, emergences: actives, etiquettes: e.etiquettes, menaces: e.menaces, notions, actes: L.actes, lieuEcran, bulle, sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, suiviAzur: azur, flocons: e.flocons, placeLigne: place, seuilPoussee: M.seuilPoussee(L), datees: bulle === null ? [] : M.placesDatees(vue, e.camera, e.d.e, e.datees), signes: e.signes }, e.sortie);
+        e.m = M.modeleHud({ vue, etat: ETAT, ligne, temps: t, camera: e.camera, disposition: e.d, emergences: actives, etiquettes: e.etiquettes, menaces: e.menaces, notions, actes: L.actes, lieuEcran, bulle, sorts: ressenti.modele.sorts, gain: ressenti.modele.gain, arrets: ressenti.modele.arrets, suiviAzur: azur, flocons: e.flocons, placeLigne: place, seuilPoussee: M.seuilPoussee(L), datees: bulle === null ? [] : M.placesDatees(vue, e.camera, e.d.e, e.datees), signes: e.signes }, e.sortie);
         return e.m.emergences;
       };
-      const s = e.toile.dessiner(vue, REPOS, e.camera, { largeur: e.camera.largeurEcran, hauteur: e.camera.hauteurEcran, emergences: actives, echelle: e.d.e, u1: e.d.u1 === true, azur: lieuEcran !== null ? M.repereAzur(vue, azur, lieuEcran.azur) : null, ressenti: ressenti.modele, eviter: e.eviter, eviterRessenti, carnet: place, avantTrace, muets: signes ? e.signes.muets : null });
-      if (signes) { e.signes.image(null, { vue, camera: e.camera, d: e.d, m: e.m, s, modele: ressenti.modele, mots: motsJ2(M, vue, e) }); suivre?.({ k, vue, signes: e.signes, ressenti: ressenti.modele, premieres, camera: e.camera, d: e.d, ligne, bulle, noms: e.m.emergences, actives, contacts, scene: s }); if (!image) return; }
-      rendre({ k, vue, pose: e.signes === null ? null : e.signes.pose, textes: textesDeCarte(M, vue, s, e), panneaux: chaines([e.m.bandeau, e.m.menace, e.m.etatCorps, e.m.refus]), zone, contacts, camera: e.camera, d: e.d, m: e.m, s, ressenti: ressenti.modele });
+      const s = e.toile.dessiner(vue, ETAT, e.camera, { trait, eviterRuban, eviterFilet, largeur: e.camera.largeurEcran, hauteur: e.camera.hauteurEcran, emergences: actives, echelle: e.d.e, u1: e.d.u1 === true, azur: lieuEcran !== null ? M.repereAzur(vue, azur, lieuEcran.azur) : null, ressenti: ressenti.modele, eviter: e.eviter, eviterRessenti, carnet: place, avantTrace, muets: signes ? e.signes.muets : null });
+      if (signes) { e.signes.image(null, { vue, camera: e.camera, d: e.d, m: e.m, s, modele: ressenti.modele, mots: motsJ2(M, vue, e), bouts: garde ? e.bouts : [] }); suivre?.({ k, vue, signes: e.signes, ressenti: ressenti.modele, premieres, camera: e.camera, d: e.d, ligne, bulle, noms: e.m.emergences, actives, contacts, scene: s, bouts: e.bouts, trait }); if (!image) return; }
+      rendre({ k, vue, pose: e.signes === null ? null : e.signes.pose, textes: textesDeCarte(M, vue, s, e), panneaux: chaines([e.m.bandeau, e.m.menace, e.m.etatCorps, e.m.refus]), zone, contacts, camera: e.camera, d: e.d, m: e.m, s, ressenti: ressenti.modele, bouts: e.bouts, trait });
     });
   };
 }
@@ -200,7 +203,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!json) console.log(JSON.stringify(resumer(L), null, 1));
 }
 /** Les modules de l'écran (bulles-190.mjs), la caméra et la page. */
-export async function chargerEcran204() { return Object.assign(await chargerEcran(), await import('../../src/interface/lentilles.js'), await import('../../src/interface/signes.js'), await import('../../src/interface/premieres.js')); }
+export async function chargerEcran204() { return Object.assign(await chargerEcran(), await import('../../src/interface/lentilles.js'), await import('../../src/interface/signes.js'), await import('../../src/interface/premieres.js'), await import('../../src/interface/filet-coeur.js')); }
 /** D'une partie, les images qui comptent pour les maquettes : les plus écrites près d'un contact, les plus longs fronts, une coupe pendant une Morsure, un bras qui attend loin de tout. */
 export function choisirInstants(I, n = 3) {
   const tete = (f, v) => { const L = []; for (const i of I.filter(f).sort((a, b) => v(b) - v(a))) { if (L.length >= n) break; if (L.every(o => Math.abs(o.tic - i.tic) > 300)) L.push(i); } return L; }, porte = i => i.boite !== null && i.boite[2] >= 74 && i.boite[0] <= 88;

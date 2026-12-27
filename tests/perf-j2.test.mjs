@@ -63,7 +63,8 @@ test('perf --trame : une trame du J2 remplie (63·N + 13 812 octets), moyenne, p
   // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * t.N + 18700 », « les champs 36 à 56' »
   // refondu à la décision 199 (b) (cahier du J3, § 0.81 : le champ 59, « Passages des Appels », Int32 × 18 × 6, suit le champ 56 ; la trame fait 79·N + 19 132 octets) ; forme d'avant : « assert.equal(t.octets, 79 * t.N + 18700, 'la trame du J2 (63·N + 13 820 octets) et les champs 36 à 56'); »
   // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
-  assert.equal(t.octets, 79 * t.N + 19412, 'la trame du J2 (63·N + 13 820 octets) et les champs 36 à 56 et 59');
+  // à la réunion de T3-1 (décision 230 a : le champ 60, trajets) et de T2b-10 (décisions 218 et 224 d), les champs 57 et 61 suivent le champ 60 : 61 champs, 80·N + 20 208 octets
+  assert.equal(t.octets, 80 * t.N + 20208, 'la trame du J2 (63·N + 13 820 octets) et les champs 36 à 61');
   assert.equal(t.appels, 20); assert.equal(t.executions, 1);
   assert.ok(Array.isArray(t.charge) && t.charge.length === 2 && t.charge.every(fini), 'charge avant et après');
 });
@@ -194,8 +195,11 @@ test('J2-43 b : le tic seul tient son budget d\'allocation sur les scènes conta
 // cœur a faim (champ 48), lisait un champ à virgule : tant que le moteur ne l'a ni incorporée ni optimisée, chaque lecture
 // met un nombre en boîte (16 octets), et le moment des compilations décide si elle l'est. L'essai la prend au pire : jamais
 // optimisée. Le témoin, la même lecture dans une fonction à lui, prouve que la mesure la verrait.
-test('J2-43 b : coeurIrait n\'alloue rien, même jamais optimisée ; le témoin, une lecture de champ à virgule, est vu à 16 octets par appel', () => {
+// (T2b-10) La même mesure, les lentilles chargées d'abord, comme dans la page : l'écran y écrit des points { x, y } à virgule, V8 donne leur forme au `depart` du lieu, et la cellule du cœur se
+// rangeait en nombre à virgule. placerCoeur (coeur.js) la rend entière.
+for (const [ou, page] of [['', ''], [', les lentilles de la page chargées d\'abord', "import './src/interface/lentilles.js';"]]) test('J2-43 b : coeurIrait n\'alloue rien, même jamais optimisée ; le témoin, une lecture de champ à virgule, est vu à 16 octets par appel' + ou, () => {
   const code = `
+    ${page}
     import { compterRamassages } from './tools/alloc.mjs';
     import { creerPartie, avancerPartie, mondeDe } from './src/jeu/partie.js';
     import { coeurIrait } from './src/logique/coeur.js';

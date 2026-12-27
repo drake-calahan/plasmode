@@ -158,7 +158,7 @@ test('J3-83 (4, 5) : un pas bloqué par un autre cœur sur la case suivante atte
   assert.equal(H.tresor[0], 3, '2 S pour ce pas');
 });
 
-test('J3-83 (7) : un cœur ne change jamais de corps : une cible dans un autre corps est refusée ; un chemin coupé arrête le déplacement', () => {
+test('J3-83 (7) : un cœur ne change jamais de corps : un chemin coupé, il va au plus près et attend ; une cible sans passage est refusée', () => {
   const { monde, org, H } = scene();
   const L = monde.L;
   // le pont coupé en (15, 8) : (19, 8) est dans un autre corps
@@ -169,11 +169,12 @@ test('J3-83 (7) : un cœur ne change jamais de corps : une cible dans un autre c
   retirer(monde, 8 * L + 15);
   H.tresor[0] = 100;
   for (let t = 0; t < 120; t++) avancer(monde);
-  assert.equal(H.deplacement.actif, 0, 'le chemin coupé : le déplacement s\'arrête');
+  // (décision 230 b, lot T3-1) refondu une fois ; forme d'avant : « assert.equal(H.deplacement.actif, 0, 'le chemin coupé : le déplacement s\'arrête'); » : l'ordre reste, le cœur attend au bout
+  assert.notEqual(H.deplacement.actif, 0, 'le chemin coupé : l\'ordre reste'); assert.equal(H.cellule, 8 * L + 14, 'au plus près de la cible');
   assert.ok(H.cellule % L < 15, 'le cœur reste de son côté');
   const b = scene();
-  retirer(b.monde, 8 * L + 15);
-  assert.equal(refus(jouer(b.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 })).length, 1, 'une cible dans un autre corps');
+  retirer(b.monde, 8 * L + 15); b.monde.mur[8 * L + 15] = 1;   // (forme d'avant : la case retirée seule ; libre, elle est un passage, 230 a)
+  assert.equal(refus(jouer(b.monde, { type: 'deplacerCoeur', org: 1, coeur: 0, x: 19, y: 8 })).length, 1, 'une cible dans un autre corps, sans passage');
   void org;
 });
 

@@ -18,7 +18,7 @@ const SI = 'src/interface/signes.js', LE = 'src/interface/lentilles.js', RE = 's
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // C : son cœur, un losange sur sa cellule
-  ['C1', 'le grand anneau bleu reste, sous le losange (la forme d\'avant)', LE, 'if (!a.signe) { if (a.perdu)', '{ if (a.perdu)', azu],
+  ['C1', 'le grand anneau bleu reste, sous le losange (la forme d\'avant)', LE, 'if (a.repere) cercleAzur(a);', 'if (a.repere || a.signe) cercleAzur(a);', [...azu, 'tests/azur-u1.test.mjs']],
   ['C2', 'l\'anneau de la pression et ses parts vides restent', RE, 'if (p && muets === null && p.x >= 0', 'if (p && p.x >= 0', pre],
   ['C3', 'trois signes au contact le font taire', SI, 'if (o.proche && !gardee) pres++;', 'if (o.proche && pres >= SIGNES_MAX) { o.montree = false; return; } if (o.proche) pres++;', par],
   ['C4', 'sa place n\'est pas gardée : ils sont quatre au contact', SI, 'if (gardee) pres = 1;', '', par],
@@ -41,8 +41,8 @@ const MUTATIONS = [
   ['V3', 'son âge se dit toujours', SI, 'viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null', 'motAge(s)', par],
   ['V4', 'six cases comprises', SI, '(P[b + EP_Y] - y) ** 2 < PRES_SIGNE * PRES_SIGNE', '(P[b + EP_Y] - y) ** 2 <= PRES_SIGNE * PRES_SIGNE', par],
   ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', 4000,', 'demander(\'coeurPerdu\', 4001,', azu],
-  ['V6', 'son cœur hors de vue, le panneau ne le dit pas quand Azur a faim', TA, 'faim ? `${cache ? `${COEUR_PAS_EN_VUE} ` : \'\'}Azur a faim', 'faim ? `Azur a faim', par],
-  ['V7', 'ni la barre du portrait', TA, 'faim ? (cache ? `Cœur hors de vue, il a faim : encore ${mange}\\u00a0S` : `Azur a faim : plus que ${mange}\\u00a0S`)', 'faim ? `Azur a faim : plus que ${mange}\\u00a0S`', par],
+  ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', TA, '`${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} ne mange plus', '`Son cœur ne mange plus', par],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
+  ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue, il\' : \'Son cœur\'} mange', '`Son cœur mange', par],   // (motif refondu, décision 246)
   ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur hors de vue, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
   ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
   // O : l'épingle bleue
@@ -104,6 +104,7 @@ const MUTATIONS = [
   ['L25', 'son nom à la lentille porte encore son Humeur', LE, 'coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR;', 'coeurAzur(vue) >= 0 ? `${COEUR_AZUR} · Humeur` : ETIQUETTE_AZUR;', ['tests/azur-206.test.mjs']],
   ['L26', 'un mot attend sa seconde sur la croix qui naît sous lui', SI, ' || surCroix(o.ax + o.dx, o.ay + o.dy, o.l, o.h)', '', ['tests/signes-parlants-241.test.mjs']],
   ['L27', 'au téléphone, « ± » finit une ligne, et « 0 S » commence l\'autre', EV, '\'±\\u00a00\' : `−${entier(Math.abs(x))}`}\\u00a0S`;', '\'± 0\' : `−${entier(Math.abs(x))}`} S`;', mot],
+  ['L28', 'l\'Humeur d\'Azur revient sous son second cœur', SI, 's === SOUCHE_AZUR ? 0 : humeurSouche(vue, s))', 'humeurSouche(vue, s))', ['tests/phrases-t31.test.mjs', 'tests/coeur-azur-232.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

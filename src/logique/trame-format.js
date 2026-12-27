@@ -42,13 +42,17 @@
 // Décision 203 (d) (cahier du J3, § 0.85 ; lot T2b-5) : le champ 58 (Seconds cœurs et cœur pressé, Int32 8 × 8 puis Int32 × 6) suit le champ 56, à 79·N + 18 700.
 // Décision 199 (b) (cahier du J3, § 0.81 ; lot T2b-1c) : le champ 59 (Passages des Appels, Int32 6 × 18 ; 57, à un autre lot) suit le champ 58, à 79·N + 18 980 ;
 // la trame fait 79·N + 19 412 octets.
+// Décision 230 (a) (cahier du J3, § 0.112 ; lot T3-1) : le champ 60 (Trajets des cœurs envoyés, Int32 5 × 30) suit le champ 59, à 79·N + 19 412 ; la trame fait 79·N + 20 012 octets.
+// Décision 218 (cahier du J3, § 0.100 ; lot T2b-10) : le champ 57 (Ce qui nourrit son cœur, Uint8 × N, Int32 8 × 3, Int32 × 1) suit le champ 60, à 79·N + 20 012 ; la trame fait
+// 80·N + 20 112 octets.
+// Décision 224 (d) (cahier du J3, § 0.106 ; lot T2b-10) : le champ 61 (Traits des coupes annoncées, Float32 4 × 6) suit le champ 57, à 80·N + 20 112 ; la trame fait 80·N + 20 208 octets.
 
 /** La plus grande largeur ou hauteur : les coordonnées des taches (champ 8) sont des Int16, donc x et y ≤ 32 767. */
 export const MAILLE_MAX = 32768;
 
 const OCTETS = { Uint8: 1, Uint16: 2, Int16: 2, Int32: 4, Uint32: 4, Float32: 4 };
 
-// Les 58 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49, 51 à 56, 58 et 59 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
+// Les 61 champs (35 du § 3.5 du J2, 36 à 47 du jalon 3, 50, 48, 49, 51 à 56, 58 à 60, 57 et 61 du sprint S1), dans leur ordre : numéro, nom, titre (celui du tableau du cahier), parties. Une partie : nom,
 // type, nombre de lignes (0 : une ligne par cellule, N), largeur d'une ligne (valeurs par ligne).
 const CHAMPS = [
   [1, 'entete', 'En-tête', [['entete', 'Uint32', 1, 5]]],
@@ -127,6 +131,12 @@ const CHAMPS = [
   [58, 'seconds', 'Seconds cœurs et cœur pressé', [['seconds', 'Int32', 8, 8], ['presse', 'Int32', 1, 6]]],
   // champ 59 (décision 199 b) : par épingle du joueur, dans l'ordre du champ 9, le bout du bras qui la sert et le passage qu'il suit
   [59, 'passages', 'Passages des Appels', [['passages', 'Int32', 6, 18]]],
+  // champ 60 (décision 230 a) : par cœur du joueur, dans l'ordre du champ 11, où il est envoyé et son trajet entier ; puis celui de l'aperçu
+  [60, 'trajets', 'Trajets des cœurs envoyés', [['trajets', 'Int32', 5, 30]]],
+  // champ 57 (décision 218) : tant que le cœur de la rivale visée est en vue, les flocons qui le nourrissent et le chemin du sucre jusqu'à lui ; et ce qu'en laisserait la coupe de l'aperçu
+  [57, 'repas', 'Ce qui nourrit son cœur', [['repas', 'Uint8', 0, 1], ['repasFlocons', 'Int32', 8, 3], ['repasPhrase', 'Int32', 1, 1]]],
+  // champ 61 (décision 224 d) : le trait de chaque coupe annoncée contre le joueur, là où il le voit
+  [61, 'traitsAnnonces', 'Traits des coupes annoncées', [['traitsAnnonces', 'Float32', 4, 6]]],
 ];
 
 function verifierMaille(W, H) {
@@ -134,7 +144,10 @@ function verifierMaille(W, H) {
     throw new RangeError(`trame : maille ${W} × ${H} refusée (largeur et hauteur entières, paires, de 2 à ${MAILLE_MAX})`);
 }
 
-/** La taille d'une trame de la maille W × H, en octets : 79·N + 19 412 (décisions 203 d et 199 b, champs 58 et 59 ; avant : 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
+/** La taille d'une trame de la maille W × H, en octets : 80·N + 20 208 (décision 224 d, champ 61 ; avant :
+ * 80·N + 20 112, décision 218, champ 57 ; avant :
+ * 79·N + 20 012, décision 230 a, champ 60 ; avant :
+ * 79·N + 19 412, décisions 203 d et 199 b, champs 58 et 59 ; avant : 79·N + 18 700, décisions 194 b et d, 182 c, champs 54, 55 et 56 ; avant :
  * 79·N + 18 248, décision 172 c, champs 52 et 53 ; avant :
  * 78·N + 18 104, décision 162 e, champ 51 ; avant :
  * 78·N + 18 080, sprint S1, champs 48 et 49 ;
@@ -146,16 +159,16 @@ function verifierMaille(W, H) {
  * 76·N + 14 964, et 76·N + 14 580 au lot C2 du J3 ; au J2 : 63·N + 13 812 ; au J1 : 59·N + 9 788). */
 export function tailleTrame(W, H) {
   verifierMaille(W, H);
-  return 79 * W * H + 19412;
+  return 80 * W * H + 20208;
 }
 
 /**
  * La disposition de la trame d'une maille W × H (W et H pairs, de 2 à MAILLE_MAX ; sinon RangeError) :
  * `{ W, H, N, taille, champs, parties, codes }`, gelé.
- * - `champs` : les 57 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
+ * - `champs` : les 61 champs dans l'ordre, chacun `{ numero, nom, titre, decalage, longueur, parties }` (octets) ;
  * - `parties` : les blocs typés de la trame, par nom (ceux des champs, dans l'ordre : entete, cellules, proprio,
  *   structure, veines, revele, resteSol, gisements, taches, epingles, jetons, coeurs, bilan, delieN, delieX, objectif,
- *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49, 51 à 54 et 59), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
+ *   structures, troncons, evenements, lignes, phi, puis celles des champs 20 à 35, 36 à 47, 50, 48, 49, 51 à 56, 58 à 60, 57 et 61), chacun `{ nom, type, decalage, nombre, octets, lignes, largeur }` :
  *   type ∈ Uint8, Uint16, Int16, Int32, Uint32, Float32 ; nombre = lignes × largeur valeurs ; octets = nombre × taille du type ;
  * - `codes` : les tables de codes du § 3.6 (les mêmes objets que les exports de ce module).
  */
@@ -433,6 +446,21 @@ export const CM_PAS = 0, CM_PREMIER = 1, CM_LARGEUR = 9, CM_LIGNES = 4, CM_ORDON
  * l'Appel va droit, et pour que l'aperçu montre le bras qui servira : aucune conduite ne le lit. PL_SOL_EN_PLAIE (décision 211-5 ; coupe.js, solEnPlaie) : une plaie refuse ici toute
  * naissance ; sur les cellules libres, visées ou non, et pour dire ce qui arrête un Appel, ou qu'un Appel ne recoud pas encore : aucune conduite ne le lit. */
 export const PL_TRAIT = 1, PL_BOUT = 2, PL_BRAS = 4, PL_PLAIE = 8, PL_SANS_APPEL = 16, PL_SOL_EN_PLAIE = 32, PL_RENDUE = 64;   // (221 e : PL_RENDUE valait 16 dans T2b-4 seul)
+/**
+ * (Décision 224 a) Le morceau d'un trait de la Lame qui coupe : de sa première case à portée jusqu'à la dernière de suite, lues par demi-pas depuis son départ ; `porte(i)` : la case i l'est-elle ?
+ * La règle (coupe.js) et l'écran (offre.js, sur le champ 53) n'ont que cette lecture. Écrit dans `s` [x0, y0, x1, y1, de, a] : ses deux bouts, et leurs parts du trait (0 à 1) ; faux sans aucune
+ * case à portée.
+ */
+export function morceauAPortee(x0, y0, x1, y1, W, porte, s) {
+  const n = Math.max(1, Math.ceil(2 * Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); let dedans = false;
+  for (let k = 0; k <= n; k++) {
+    const x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n);
+    if (!porte(y * W + x)) { if (dedans) break; continue; }
+    if (!dedans) { dedans = true; s[0] = x; s[1] = y; s[4] = k / n; }
+    s[2] = x; s[3] = y; s[5] = k / n;
+  }
+  return dedans;
+}
 /** Champ 54, coups du joueur sur la rivale visée (décision 194 d ; mesuré par coups.js, écrit par trame.js), depuis le début de la partie : CJ_COUPES ses
  * coupes acceptées chez elle, −1 si leur nombre est inconnu (une partie reprise d'une sauvegarde d'avant ce champ) ; CJ_TUEES les cellules qu'elles ont tuées ;
  * CJ_UTILES celles qui ont pris du S à l'un de ses cœurs. Puis deux coups, chacun son genre (GENRES_COUP ; 0 aucun), son tic (−1) et le S qu'il a pris, en
@@ -460,6 +488,20 @@ export const POUSSEE_CADENCE = 4, POUSSEE_CELLULES = 15, POUSSEE_CELLULES_MIN = 
  * chemin, la raison (RAISONS, 36 à 41 ; 0 sinon), et PP_DETAIL, le tic où la plaie se referme (38) ou la rivale (39) ; PP_PREMIER et la suite, les cellules du chemin
  * (y·W + x), PP_CELLULES au plus. Tout à 0 sans Poussée. Celle d'une rivale n'y est pas : le joueur ne voit pas ce qu'elle vise. */
 export const PP_EPINGLE = 0, PP_N = 1, PP_FAITES = 2, PP_PRIX = 3, PP_PAYE = 4, PP_FIN = 5, PP_RAISON = 6, PP_DETAIL = 7, PP_PREMIER = 8, PP_CELLULES = 22, PP_LARGEUR = 30, PP_LIGNES = 2, PP_APERCU = 1;
+/** Champ 57, ce qui nourrit le cœur de la rivale visée (décision 218 ; écrit par trame.js et par l'aperçu, avec repas.js), à l'objectif rivale sous la donnée `conduite: 1`, tant que la
+ * cellule de ce cœur (celui du champ 51) est révélée ; 0 et −1 sinon. `repas`, par cellule, sur le plus court chemin de chaque flocon qui le nourrit jusqu'à lui, dans son corps, même
+ * jamais vu : le pas vers le cœur, plus un (1 à 8 : PAS_X[p − 1], PAS_Y[p − 1]), RP_COEUR sur le cœur, 0 ailleurs. Quatre bits (RP_MASQUE) pour ce qui est, et, RP_RESTE bits plus
+ * haut, quatre pour ce qui resterait après la coupe de l'aperçu (0 hors de lui). `repasFlocons`, RF_LIGNES flocons au plus, du plus proche au plus loin : RF_NUMERO, RF_CELLULE la
+ * cellule où son chemin commence, RF_APRES celle où commencerait le chemin qui reste ; −1 sans. `repasPhrase` (PHRASES_LAME), ce que l'aperçu d'une coupe chez elle annonce : `plus`,
+ * son cœur ne mangera plus ; `encore`, il mangera encore, par les chemins qui restent ; `pasVu`, tu ne vois pas son cœur ; `dejaPlus`, il ne mange déjà plus ; 0, rien. L'annonce ne
+ * compte que les cellules révélées et celles des chemins montrés : rien d'autre de caché ne s'y lit (critère 217-2). */
+export const RP_COEUR = 9, RP_MASQUE = 15, RP_RESTE = 4;
+export const RF_NUMERO = 0, RF_CELLULE = 1, RF_APRES = 2, RF_LARGEUR = 3, RF_LIGNES = 8;
+export const PHRASES_LAME = Object.freeze({ rien: 0, plus: 1, encore: 2, pasVu: 3, dejaPlus: 4 });
+/** Champ 60, traits des coupes annoncées (décision 224 d) : une ligne par rivale (organismes 2 à 5, dans cet ordre), pour la coupe qu'elle annonce au joueur (champ 24, genre 6), tant que l'annonce
+ * se montre : TC_ORG, elle ; TC_EFFET, le tic où elle coupe ; TC_X0 à TC_Y1, son trait, en cases, d'un bout à l'autre, raccourci à son premier morceau que le joueur voit, par la lecture même qui
+ * raccourcit le sien (morceauAPortee). −1 partout sans annonce, sans une case vue, pour une coupe qui vise un autre corps, et pour la coupe du gué, une règle du lieu qui a son propre dessin. */
+export const TC_ORG = 0, TC_EFFET = 1, TC_X0 = 2, TC_Y0 = 3, TC_X1 = 4, TC_Y1 = 5, TC_LARGEUR = 6, TC_LIGNES = 4;
 /**
  * Champ 58, `seconds` (décision 203 d du J3), 8 lignes : les parts d'un corps coupées de leur cœur à qui la règle promet un second cœur (coeur.js, `partsPromises`), puis les cœurs
  * nés des parts des rivales (ceux du joueur sont au champ 11). Organisme (SC_ORG, 0 : ligne vide), état (SC_ETAT, ETATS_SECOND), place (SC_X, SC_Y : où il naîtra, ou bat), tic où il naîtra
@@ -482,6 +524,13 @@ export const PR_X = 0, PR_Y = 1, PR_CELLULES = 2, PR_FORCE = 3, PR_TENUE = 4, PR
  * brisée, droite entre deux sommets. −1 au-delà, et partout pour une épingle sans passage : une Route, un Relier (le champ 50 les porte), une Morsure, un lieu où un Appel ne va pas
  * droit (`appelDroit`). Ceux des rivales n'y sont pas : le joueur ne voit pas où elles vont. */
 export const PS_TETE_X = 0, PS_TETE_Y = 1, PS_PREMIER = 2, PS_SOMMETS = 8, PS_LARGEUR = 18, PS_LIGNES = 6;
+/** Champ 60, trajets des cœurs envoyés (décision 230 a, lot T3-1 ; coeur.js, tracerTrajet) : une ligne par cœur du joueur, dans l'ordre du champ 11, puis (TJ_APERCU) celui de l'aperçu, écrit par
+ * republierTrame. TJ_ETAT, ETATS_TRAJET, 0 sans ordre ; TJ_X, TJ_Y, la cellule où le joueur l'envoie ; TJ_PAS, les pas qu'il a à faire dans son corps, sans borne ; TJ_AU_DELA, ceux qui restent de
+ * là à la cible, par le sol, où son corps n'est pas encore ; TJ_COURUS, à l'aperçu fini, les pas payés de TJ_PAS ; TJ_PREMIER et la suite, les pas de tout le trajet, TJ_CHEMIN au plus,
+ * PAS_PAR_ENTIER par entier, codés comme au champ 50 (PAS_X). */
+export const TJ_ETAT = 0, TJ_X = 1, TJ_Y = 2, TJ_PAS = 3, TJ_AU_DELA = 4, TJ_COURUS = 5, TJ_PREMIER = 6, TJ_LARGEUR = 30, TJ_LIGNES = 5, TJ_APERCU = 4, TJ_CHEMIN = 240;
+/** va : il a des pas à faire dans son corps ; attend : il est au plus près, et son corps doit avancer. */
+export const ETATS_TRAJET = Object.freeze({ va: 1, attend: 2 });
 /** Le type d'épingle d'une Morsure (champ 35 ; 1 à 4 comme au champ 9). */
 export const TYPE_MORSURE = 5;
 /** Champ 15 : la Veine en déclin, t = 12 (rang 12 de TYPES, ajouté par le lot 0b). */
@@ -563,6 +612,9 @@ export const EVENEMENTS = Object.freeze({
   // décision 212 (a) du J3 (lot T2b-7) : le cœur d'une rivale que visait un ordre du joueur sort de sa vue ; a1 l'épingle (0 : une cible qui attend la fin de son verrou), a3 la
   // case où elle reste, la dernière où il l'a vu (y·L + x)
   coeurHorsDeVue: 67,
+  // décision 230 (b) du J3 (lot T3-1) : la fin d'un ordre du cœur du joueur ; coeurArrive, il est où on l'a envoyé ; coeurArrete, plus aucun passage n'y mène. a1 le cœur, a3 la cellule visée
+  // (y·L + x). Un ordre remplacé, ou arrêté par le joueur, n'en publie pas
+  coeurArrive: 68, coeurArrete: 69,
 });
 /** Refus : la commande refusée (a1). */
 export const COMMANDES = Object.freeze({

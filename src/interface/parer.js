@@ -2,10 +2,10 @@
 // négative (champ 24) : tranchée, la coupe tombe (rivales/rivale.js, suivreAnnonces). Ici, le trait de Lame que donne un toucher sur les ciseaux, ou ce qui l'empêche (parade) : le contrôle le
 // joue, la feuille, la carte et la ligne du bas en lisent la même réponse ; et ce que l'écran en dit dès l'annonce (creerParades). Des lectures de la trame seule.
 import { JOUEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, JE_LIBRES, RAISONS, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND } from './lecteur-trame.js';
-import { segmentCoupe, refusCoupe } from './offre.js';
+import { segmentCoupe, refusCoupe, traitALaPortee } from './offre.js';
 import { coeurAzur } from './vue-ecran.js';
 import { motParade } from './textes/parades.js';
-import { ligneParade } from './textes/ressenti.js';
+import { REFUS_ECRAN, ligneParade } from './textes/ressenti.js';
 
 /** Le rayon de la Lame (parametres.js, rayonCoupe), et jusqu'où l'on cherche ton corps autour de la cellule à trancher. */
 const RAYON = 1.5, AUTOUR = 8;
@@ -51,9 +51,14 @@ export function parade(vue, org, x, y) {
   let raison = RAISONS.horsTerritoire;
   const essayer = c => {
     if (!dedans(vue, c.x0, c.y0) || !dedans(vue, c.x1, c.y1)) return null;
-    const r = refusCoupe(vue, c); if (r !== 0 && r !== RAISONS.aucunJeton) { if (raison === RAISONS.horsTerritoire) raison = r; return null; }
-    for (const q of [c, retourne(c)]) if (!arretee(vue, q, org, x, y)) return { commande: q, raison: libre };
-    raison = RAISONS.coeur; return null;
+    // (décision 224 a, c) la Lame s'arrête où s'arrête sa portée : la part qui coupe doit prendre la cellule des ciseaux, et c'est elle qu'un cœur arrête
+    for (const q of [c, retourne(c)]) {
+      const r = refusCoupe(vue, q, x, y);
+      if (r !== 0 && r !== RAISONS.aucunJeton) { if (raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte) raison = r; continue; }
+      if (!arretee(vue, traitALaPortee(vue, q), org, x, y)) return { commande: q, raison: libre };
+      raison = RAISONS.coeur;
+    }
+    return null;
   };
   for (const k of INCLINAISONS) { const t = a + Math.PI / 2 + k * Math.PI / 8, r = essayer(segmentCoupe(x, y, Math.cos(t), Math.sin(t), org)); if (r !== null) return r; }
   if (m !== null) {

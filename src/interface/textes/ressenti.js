@@ -71,7 +71,8 @@ export const MESSAGES_GESTE = gele({
   relierRange: I('Relier annulé : rien n\'est parti.'),
   relierGarde: I('Aucune épingle remplacée : ton premier bras reste marqué, touche le second.'),
   relierPerdu: I('Ton premier bras n\'est plus là : touches-en un autre.'),
-  coeurCorps: I('Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.'),
+  // (décision 230 a : tout sol qu'un passage relie au corps se vise. Forme d'avant : « Trop loin : ton cœur n'atteint que les cellules éclairées. Touche l'une d'elles. »)
+  coeurCorps: I('Ton cœur ne peut pas aller là : aucun passage n\'y mène.'),
   // (décision 161 e) Entrée sans rien de visé
   croixDabord: I('Rien n\'est visé. C pose la croix, les flèches la mènent.'),
 });
@@ -91,9 +92,10 @@ const C = COMMANDES, R = RAISONS;
  * (Décision 163 b, e) Les refus que l'écran dit sans que la logique les connaisse : un ordre qui ne changerait rien. `seul` : [D'abord]
  * sur le seul Appel posé ; `couvert` + la souche de la rivale (2 à 4) : [Appel au flocon] sans une cellule libre. (Décision 172 c) `pasPrise` + les
  * secondes (1 à 6) : une coupe le long du bras qu'une Morsure posée n'a pas encore tracé (offre.js, pasEncorePrise).
+ * (224 a) `courte` : la part du trait qui est à portée ne touche rien de la rivale ; la règle la prend et ne coupe rien.
  * (165) `plein` : la Poussée vers un passage ouvert dont aucune cellule ne repousse ; la règle la prend et ne pousse rien.
  */
-export const REFUS_ECRAN = gele({ seul: 100, couvert: 110, plein: 130, pasPrise: 120, pareeJeton: 140, pareeLoin: 141, pareeCoeur: 142 });
+export const REFUS_ECRAN = gele({ seul: 100, couvert: 110, plein: 130, pasPrise: 120, pareeJeton: 140, pareeLoin: 141, pareeCoeur: 142, courte: 150 });
 /** Le refus `raison` est-il celui d'une Morsure qui n'a pas encore pris ? */
 export const morsurePasPrise = raison => raison > REFUS_ECRAN.pasPrise && raison <= REFUS_ECRAN.pasPrise + 6;
 // (Décision 172 c) le bras d'une Morsure n'est un conseil que si l'une d'elles a pris
@@ -126,6 +128,7 @@ const REMEDES = {
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
   [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.`,
+    [REFUS_ECRAN.courte]: 'Ta Lame s\'arrête au bord de la lumière, avant elle : approche ton corps.',
     // (215 d) toucher les ciseaux d'une coupe annoncée, quand ta Lame ne peut pas
     [REFUS_ECRAN.pareeJeton]: `${motParade(R.aucunJeton).texte}.`, [REFUS_ECRAN.pareeLoin]: `${motParade(R.horsTerritoire).texte} : elle ne va pas jusqu'à ces ciseaux.`, [REFUS_ECRAN.pareeCoeur]: `${motParade(R.coeur).texte} ici.` },
   [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Rien à rétracter ici : ce bras te sert, ou il se rétracte déjà.' },
@@ -294,6 +297,8 @@ export const phrasePression = (souche, p) => (p.chute ? `${coeurCompte(souche, p
 export const COEUR_HORS_DE_VUE = 'Son cœur est sorti de ta vue', LIGNE_HORS_DE_VUE = `${COEUR_HORS_DE_VUE} : ton ordre reste là où tu l'as vu.`;
 /** `souche` : 0, l'écran ne sait pas de qui (la case n'est plus à elle). */
 export const suitSonCoeur = (vu, souche = 0) => (vu ? `Elle suit ${souche > 0 ? `le cœur ${deSouche(nomSouche(souche))}` : 'son cœur'} tant que tu le vois.` : `${COEUR_HORS_DE_VUE} : elle reste là où tu l'as vu.`);
+/** (Décision 230 b, lot T3-1) Les deux fins d'un ordre de ton cœur : aucune ne se tait. */
+export const COEUR_ARRIVE = 'Ton cœur est arrivé.', COEUR_ARRETE = 'Ton cœur s\'arrête : plus de chemin.';
 /** (Décision 159 c) Une rivale allait dévorer ton cœur, et ne le presse plus. */
 export const SORT_LEVE = 'Ton cœur est dégagé.';
 

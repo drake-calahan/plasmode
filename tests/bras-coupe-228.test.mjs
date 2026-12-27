@@ -11,6 +11,7 @@ import { creerFils } from '../src/interface/fil-coupe.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 import { versEcran, versMonde } from '../src/interface/camera.js';
+import { poserRuban } from '../src/interface/trace-ordres.js';
 import { creerLecteur, OR_LARGEUR, TYPES_EPINGLE, GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -139,11 +140,41 @@ test('228 d : l\'épingle bleue avait déjà sa première fois et sa phrase au t
 });
 // (décision 232 d, lot T2b-13) forme d'avant : « Cercle bleu en tirets », le même que celui de son départ ; « Cœur d'Azur. Vu ici pour la dernière fois. » ; ses coins autour de l'anneau. C'est son losange au cœur, évidé, et la phrase dit depuis combien de secondes
 test('228 d, 232 d : son cœur vu plus tôt a sa première fois ; la même phrase au toucher, à toute heure', () => {
-  assert.equal(SIGNES_DITS.at(-1), 'coeurPerdu', 'un signe neuf va à la fin'); assert.equal(SIGNES_DITS.length, 18); const L = LEGENDE_SIGNES.find(s => s.cle === 'coeurPerdu'); assert.equal(L.nom, 'Cœur creux dans un losange'); assert.match(L.dit, /plus en vue/); assert.equal(L.notion, 'poussee');
+  assert.equal(rang('coeurPerdu'), 17, '(refondu, réunion avec T2b-10 : le filet de 218 b vient après lui ; forme d\'avant : le dernier de dix-huit) un signe neuf va à la fin'); assert.deepEqual(SIGNES_DITS.slice(18), ['repas']); const L = LEGENDE_SIGNES.find(s => s.cle === 'coeurPerdu'); assert.equal(L.nom, 'Cœur creux dans un losange'); assert.match(L.dit, /plus en vue/); assert.equal(L.notion, 'poussee');
   for (const [l, h] of TAILLES) {
     const v = lireSignes([], { taches: [] }), ou = 60 * v.W + 84, q = pageDe(v, { l, h, coeurPerdu: ou, vuAu: v.tic - 240 }), o = q.signes.premiers[rang('coeurPerdu')]; assert.equal(q.s.azur.perdu, true); assert.ok(o, `${l}`); assert.deepEqual([o.wx, o.wy], [84, 60]);
     const dit = net(q.signes.phraseDuSigne(o)); assert.match(dit, /^Cœur d'Azur\. Vu ici il y a 24 s\./); assert.equal(net(q.au(84, 60)), dit, `${l} : au toucher`); assert.ok(!premiersDe(pageDe(v, { l, h })).includes('coeurPerdu'), `${l} : jamais vu, pas de phrase`);
     const b = pageDe(v, { l, h, coeurPerdu: ou, vuAu: v.tic - 240, bulle: { id: 'signe-coeurPerdu', titre: L.nom, texte: dit, partante: false, signe: rang('coeurPerdu'), ancre: { genre: 'monde', x: 84, y: 60, place: null } } }), T = b.N.traits.filter(t => t.couleur === COULEURS_SIGNES.creme && t.n === 4); assert.equal(T.length, 1, `${l} : ses coins autour de lui`);
     const X = T[0].chemins.flat().map(p => p[0]); const [k] = b.signes.pose.filter(m => m.genre === 'coeurPerdu'); assert.ok(Math.min(...X) < k.x - k.demi && Math.max(...X) > k.x + k.demi, `${l} : (décision 238 a) il est un signe ; forme d'avant : tracé avec la carte, là même sous un bouton`);
   }
+});
+// (réunion avec T2b-10, décision 227 : un mot ne se fait jamais barrer par un signe) « Coupe », le mot du trait que tu traces, est écrit sous les signes : il se met hors du fil qui tient « Bras coupé », et de la croix
+test('227 et 228 a : le mot du trait que tu traces se met hors de « Bras coupé », du fil qui l\'y tient et de la croix du bras, aux trois tailles, le doigt n\'importe où autour', () => {
+  const touche = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2; let fils = 0, changes = 0;
+  for (const [l, h] of TAILLES) for (const serre of [false, true]) {
+    const t = croixDe(pageDe(lire(), { l, h })), g = 16, B = (x, y, a, b) => ({ x, y, l: a, h: b }), autour = [B(t.xc - 70, t.yc - 30, 70 - g, 60), B(t.xc + g, t.yc - 30, 70 - g, 60), B(t.xc - g, t.yc - 30, 2 * g, 30 - g), B(t.xc - g, t.yc + g, 2 * g, 30 - g)];
+    const q = pageDe(lire(), { l, h, boites: serre ? autour : [] }), [m] = mots(q); assert.ok(m, `${l}`); const e = Math.max(1, q.d.e), croix = { x: t.xc, y: t.yc, l: 2 * CROIX * e, h: 2 * CROIX * e };
+    // le fil, comme la toile l'a tracé : le segment qui part de la croix et finit au bord du mot
+    const lien = q.N.traits.filter(k => k.couleur === ORANGE).flatMap(k => k.chemins ?? []).find(c => c.length === 2 && Math.abs(Math.hypot(c[0][0] - m.ax, c[0][1] - m.ay) - CROIX * e) < 0.5); assert.equal(lien !== undefined, serre, `${l}, ${serre}`); if (serre) fils++;
+    const surLeFil = r => { if (lien === undefined) return false; for (let k = 0; k <= 60; k++) if (touche({ x: lien[0][0] + (lien[1][0] - lien[0][0]) * k / 60, y: lien[0][1] + (lien[1][1] - lien[0][1]) * k / 60, l: 2, h: 2 }, r)) return true; return false; };
+    const barre = r => touche(m, r) || touche(croix, r) || surLeFil(r), prises = q.signes.prises([]);
+    for (let a = 0; a < 16; a++) for (const r of [10, 30, 60]) {
+      const x1 = m.ax + r * Math.cos(a * Math.PI / 8), y1 = m.ay + r * Math.sin(a * Math.PI / 8), pose = eviter => poserRuban({ x: 0, y: 0, l: 48, h: 20 }, { x0: x1 - 40, y0: y1, x1, y1 }, 28, l, h, eviter), r1 = pose(prises); assert.ok(!barre(r1), `${l}, ${serre}, ${a}, ${r}`); if (barre(pose([]))) changes++;
+    }
+  }
+  assert.equal(fils, 3); assert.ok(changes > 20, `${changes}`);
+});
+// (décision 235, vu sur la vraie page à 823 px : la flèche d'un combat était posée sur « Coupe ») la flèche, là où elle est tracée, et l'épingle d'Azur, de sa pointe à sa tête
+test('235 : le mot du trait que tu traces se met hors des flèches d\'un combat et de l\'épingle d\'Azur, aux trois tailles', () => {
+  const touche = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2, dans = (p, r) => p.x >= r.x - 0.1 && p.x <= r.x + r.l + 0.1 && p.y >= r.y - 0.1 && p.y <= r.y + r.h + 0.1;
+  const jeu = (o, l, h) => pageDe(lireSignes([[66, 52, 1]], { taches: [], gisements: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (a, b) => (a === 66 && b === 52 ? 1 : 0), ...o } }), { l, h }); let fleches = 0, epingles = 0;
+  for (const [l, h] of TAILLES) for (const [genre, o] of [['combat', {}], ['ordreAzur', { intentionsAutres: [[2, G.appelEtendue, 60, 40, 0, -1]] }]]) {
+    const q = jeu(o, l, h), prises = q.signes.prises([]), S = q.signes.pose.filter(s => s.genre === genre); assert.ok(S.length > 0, `${genre}, ${l}`);
+    for (const s of S) {
+      const e = Math.max(1, q.d.e), c = genre === 'combat' ? Array.from({ length: 11 }, (_, k) => ({ x: s.tx + (k / 5 - 1) * s.r * Math.cos(s.angle), y: s.ty + (k / 5 - 1) * s.r * Math.sin(s.angle) })) : Array.from({ length: 11 }, (_, k) => ({ x: s.ax, y: s.ay + Math.sign(s.dy) * s.h * k / 10 }));
+      for (const p of c) assert.ok(prises.some(r => dans(p, r)), `${genre}, ${l} : ${JSON.stringify(p)}`); if (genre === 'combat') fleches++; else epingles++;
+      const corps = { x: c[5].x, y: c[5].y, l: 8 * e, h: 8 * e }, mot = eviter => poserRuban({ x: 0, y: 0, l: 48, h: 20 }, { genre: 'lame', x0: c[5].x - 60, y0: c[5].y + 28, x1: c[5].x, y1: c[5].y + 28 }, 28, l, h, eviter); assert.ok(touche(mot([]), corps)); assert.ok(!touche(mot(prises), corps), `${genre}, ${l}`);
+    }
+  }
+  assert.ok(fleches >= 3 && epingles === 3, `${fleches}, ${epingles}`);
 });

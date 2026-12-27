@@ -31,11 +31,11 @@ export const SECONDE = [30, 84];
  * (refondu à la fusion de la décision 163 dans la barre de 161 : « d'abord » sur un Appel seul se refuse, 163 e, et les essais de la case
  * [D'abord] y donnent un ordre servi. Forme d'avant : la seule épingle 3)
  */
-export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 823, hauteur = 707, coeurFixe = false, appelDroit = false, motSous = undefined, solidite = 0 } = {}) {
+export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 823, hauteur = 707, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = undefined, solidite = 0 } = {}) {
   const camera = creerCamera({ largeur: 104, hauteur: 104, j2: notions !== null });
   redimensionner(camera, largeur, hauteur); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
   const soumis = [], lances = [], annules = [];
-  const ctl = creerControle({ camera, notions, priorite: true, coeurFixe, appelDroit, motSous, solidite, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c), annulerFantome: () => annules.push(1) });
+  const ctl = creerControle({ camera, notions, priorite: true, coeurFixe, coeurCourt, appelDroit, motSous, solidite, soumettre: c => soumis.push(c), lancerFantome: c => lances.push(c), annulerFantome: () => annules.push(1) });
   const lecteur = creerLecteur();
   let t = 1000, tic = 300, maj = false, forme = genre;
   const b = {
@@ -52,8 +52,8 @@ export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 8
     clicEn(q) { b.p('bas', q); b.attendre(40); b.p('haut', q); return b.attendre(40); },
     clic: c => b.clicEn(b.ecran(c)),
     survol(c) { b.p('bouge', b.ecran(c), -1); return b.attendre(20); },
-    glisser(de, a, bouton = 0) {
-      const d = b.ecran(de), f = b.ecran(a);
+    glisser: (de, a, bouton = 0) => b.glisserEn(b.ecran(de), b.ecran(a), bouton),
+    glisserEn(d, f, bouton = 0) {
       b.p('bas', d, bouton);
       for (let k = 1; k <= 5; k++) { b.attendre(20); b.p('bouge', { x: d.x + (f.x - d.x) * k / 5, y: d.y + (f.y - d.y) * k / 5 }, bouton); }
       b.p('haut', f, bouton); return b.attendre(10);

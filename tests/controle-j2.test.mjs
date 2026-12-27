@@ -106,7 +106,7 @@ test('J2-56 : glisser depuis le corps — Appel ou Morsure ; ferme la feuille ; 
   const APPEL_SOL = [{ type: 'appeler', x: 80, y: 40, typeAppel: 'etendue' }];
   b = ouvrir.feuille(banc());
   b.glisser(b.ecran(...CORPS_DEPART), b.ecran(...SOL)); sans(b, 'feuille'); assert.deepEqual(b.soumis, APPEL_SOL);
-  // Lame armée : la coupe, segment du glisser, par son fantôme ; la première cellule croisée est la tienne : ta coupe
+  // Lame armée : la coupe, segment du glisser, par son fantôme ; le trait ne croise que toi : ta coupe (décision 236 a ; forme d'avant : « la première cellule croisée est la tienne »)
   b = ouvrir.lame(banc());
   b.glisser(b.ecran(58, 51), b.ecran(58, 56));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 58, y0: 51, x1: 58, y1: 56 }]); sans(b, 'lame'); assert.deepEqual(b.soumis, []);
@@ -124,7 +124,7 @@ test('J2-56 : glisser depuis le vide — vue ; ferme la feuille ; Lame : coupe s
   assert.ok(b.camera.cx > cx + 5, 'la vue a glissé'); assert.deepEqual(b.soumis, []);
   b = ouvrir.feuille(banc()); const cx2 = b.camera.cx;
   b.glisser(b.ecran(85, 70), b.ecran(70, 70)); sans(b, 'feuille'); assert.equal(b.camera.cx, cx2, 'le glisser ne fait que fermer');
-  // Lame armée, en travers d'Azur depuis le vide : coupe étrangère sur Azur (la première cellule vivante croisée est à elle)
+  // Lame armée, en travers d'Azur depuis le vide : coupe étrangère sur Azur (décision 236 a : le trait la croise ; forme d'avant : « la première cellule vivante croisée est à elle »)
   b = ouvrir.lame(banc(PRES));
   b.glisser(b.ecran(76, 57), b.ecran(76, 64));
   assert.deepEqual(b.lances, [{ type: 'couper', x0: 76, y0: 57, x1: 76, y1: 64, cible: 2 }]); sans(b, 'lame');

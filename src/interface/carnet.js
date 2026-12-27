@@ -50,7 +50,7 @@ import {
   GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, TA_NUMERO, TA_LARGEUR, TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES,
   JE_PREMIER, JE_X, JE_Y, JE_LARGEUR, JE_LIGNES, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, tenuDe,
 } from './lecteur-trame.js';
-import { jetonsVus, gisementDe, tacheDe } from './vue-ecran.js';
+import { jetonsVus, gisementDe, tacheDe, ordreDuCoeur } from './vue-ecran.js';
 import { APARTES, CONSEILS, LIGNES_PAGE, aFaim } from './textes/eveil.js';
 import {
   IA_GENRE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES,
@@ -333,7 +333,8 @@ export function creerCarnet({ memoire = memoireLocale() } = {}) {
 // ---------------------------------------------------------------- le carnet de l'acte I (cahier du jalon 2, § 4.7)
 
 const E = EVENEMENTS;
-const evenement = (type, si = () => true) => Object.freeze({ evenement: type, si });
+// `sauf(vue)` : l'événement ne la déclenche pas quand la trame dit cela
+const evenement = (type, si = () => true, sauf = () => false) => Object.freeze({ evenement: type, si, sauf });
 const etatVu = si => Object.freeze({ etat: si });
 /**
  * Les ancrages des lignes de l'acte I (LIGNES_ACTE_I d'acte1.js), par identifiant : `{ evenement, si(a1, a2, a3, ctx) }`
@@ -526,7 +527,7 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
       else if (a.etat) vu = a.etat(vue, ctx);
       else for (let r = 0; r < EV_LIGNES && !vu; r++) {
         const b = r * EV_LARGEUR;
-        vu = V[b + EV_TYPE] === a.evenement && !duSecondCoeur(vue, V[b + EV_TYPE], V[b + EV_A1]) && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx);
+        vu = V[b + EV_TYPE] === a.evenement && !duSecondCoeur(vue, V[b + EV_TYPE], V[b + EV_A1]) && a.si(V[b + EV_A1], V[b + EV_A2], V[b + EV_A3], ctx) && a.sauf?.(vue) !== true;
       }
       if (vu) { declenchees.add(l.id); attente.push(l); }
     }
@@ -610,7 +611,8 @@ const citerneOfferte = (a1, a2, a3, ctx) => a3 === JOUEUR && cartesSiteMur(a2).i
  */
 export const ANCRAGES_ACTE_II = Object.freeze({
   'dedale.debut': Object.freeze({ debut: true }),
-  'dedale.faim': evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR),
+  // (lot T3-1, vu à 390) pas quand il a un ordre : « Il ne bouge que si tu le mènes » se lisait pendant qu'il marchait
+  'dedale.faim': evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR, vue => ordreDuCoeur(vue, 0) > 0),
   'dedale.marche': evenement(E.coeurDeplace, (a1, a2, a3) => a3 === CAUSES_DEPLACEMENT.commande),
   'dedale.culDeSac.aparte': evenement(E.gisementAtteint, culDeSac),
   'dedale.culDeSac.conseil': evenement(E.gisementAtteint, culDeSac),

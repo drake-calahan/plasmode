@@ -1,9 +1,9 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
 import { combat, phraseArret, phraseAttente, suse, secondDans, SECOND_TOUCHE } from './ressenti.js';
-import { nomSouche, deSouche, epingleDans, vientManger, ACTIONS, COEUR_PAS_EN_VUE, MOT_MERCI } from './acte1.js';
+import { nomSouche, deSouche, epingleDans, vientManger, ACTIONS, COEUR_PAS_EN_VUE, MOT_MERCI, signeEntier } from './acte1.js';
 import { motParade, paradeAnnonce } from './parades.js';
-import { etiquetteOrdre, phraseTache, phraseFaim } from './eveil.js';
+import { etiquetteOrdre, phraseCoupure, phraseTache, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
 import { ligneDuBras, estDouce, phraseDouce } from './mots-bras.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
@@ -63,8 +63,10 @@ export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0,
   const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
   return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
 }
-/** Son cœur, ou elle seule tant que tu ne l'as pas vu (244 : son Humeur ne se dit plus que dans sa feuille ; forme d'avant : « Humeur − 3 envers toi. ») ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu il y a tant de secondes (216 b, 232 d ; 0, non) ; `cache` : tu ne vois pas son cœur (228 d). */
-export const phraseAzur = (souche, coeur, perdu = 0, cache = false) => `${coeur || perdu > 0 ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu > 0 ? ` Vu ici il y a ${perdu} s.` : cache ? ` ${COEUR_PAS_EN_VUE}` : ''}`;
+/** (Décision 218 b) La première fois que son cœur est vu : le filet bleu paraît (filet-coeur.js), et la ligne dit ce qu'il montre. */
+export const PHRASE_REPAS = 'Voilà d\'où son cœur mange : coupe là.';
+/** Son cœur, ou elle seule tant que tu ne l'as pas vu (244 : son Humeur ne se dit plus que dans sa feuille ; forme d'avant : « Humeur − 3 envers toi. ») ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu il y a tant de secondes (216 b, 232 d ; 0, non) ; `cache` : tu ne vois pas son cœur (228 d) ; `humeur` : celle de Carmin (230 g), que l'acte II montre encore. */
+export const phraseAzur = (souche, coeur, perdu = 0, cache = false, humeur = 0) => `${coeur || perdu > 0 ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu > 0 ? ` Vu ici il y a ${perdu} s.` : cache ? ` ${COEUR_PAS_EN_VUE}` : ''}${humeur === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
 
 // ---------------------------------------------------------------- une part coupée de son cœur, et le second cœur qui y naît
 /**
@@ -108,11 +110,11 @@ export function phraseBras({ numero = 0, arret = null, fond = null, dans = null,
 /** Un second cœur (décision 157 m) : ce qu'il est, et quoi faire. */
 export const PHRASE_SECOND = 'Ton second cœur : cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.';
 /**
- * Ton cœur : `ordre`, les pas qui lui restent où tu l'envoies ; `marche`, ce que sa faim va donner (vue-ecran.js, marcheDuCoeur), et `depart`, dans combien de tics il part ; null, rien
+ * Ton cœur : `ordre`, les pas qui lui restent où tu l'envoies, et `attend`, s'il est au bout de ton corps (décision 230 a), `coupe`, s'il en est coupé (phraseCoupure) ; `marche`, ce que sa faim va donner (vue-ecran.js, marcheDuCoeur), et `depart`, dans combien de tics il part ; null, rien
  * à en dire. `gain`, `affame`, `libres` : ce qu'en lit sa feuille.
  */
-export function phraseCoeur({ ordre = 0, marche = null, depart = -1, gain = 0, affame = false, libres = 0 }) {
-  if (ordre > 0) return `${etiquetteOrdre(ordre)}.`;
+export function phraseCoeur({ ordre = 0, attend = false, coupe = 0, marche = null, depart = -1, gain = 0, affame = false, libres = 0 }) {
+  if (ordre > 0) return coupe > 0 ? phraseCoupure(coupe) : `${etiquetteOrdre(ordre, attend)}.`;
   if (marche === null || marche < -1) return null;
   return marche > 0 && depart >= 0 ? `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${Math.max(1, Math.ceil(depart / 10))} s, vers ce qui te nourrit.` : phraseFaim(marche, { gain, affame, libres });
 }
@@ -136,6 +138,7 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'ordreAzur', nom: 'Épingle bleue', dit: 'une rivale envoie son corps ici.', notion: 'poussee' },
   { cle: 'odeur', nom: 'Tache jaune floue', dit: 'l\'odeur d\'un flocon que tu ne vois pas encore.' },
   { cle: 'coeurPerdu', nom: 'Cœur creux dans un losange', dit: 'le cœur d\'une rivale, vu là plus tôt, et plus en vue.', notion: 'poussee' },
+  { cle: 'repas', nom: 'Filet bleu', dit: 'par où mange le cœur d\'une rivale, quand tu le vois. La Lame y coupe.', notion: 'coupe' },
 ].map(Object.freeze));
 /** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
 export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));

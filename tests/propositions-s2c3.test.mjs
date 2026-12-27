@@ -51,19 +51,21 @@ const SANS = Object.freeze({ etrangers: [] }), AVEC = Object.freeze({ etrangers:
 const DEMANDE = Object.freeze({ cible: 2, x: 72, y: 57 });
 const propose = (b, etat = {}) => { const p = proposer(b.vue, etat, { notions: TOUT }); return p === null ? null : p.id; };
 
-test('161 h, 168 e, 209-3 : la table porte sept lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
+test('161 h, 168 e, 209-3 : la table porte huit lignes, chacune sa case (ou son bouton) et son texte, mot pour mot', () => {
   const textes = Object.fromEntries(PROPOSITIONS.map(p => [p.id, p.texte && nue(p.texte)]));
   assert.deepEqual(textes, {
     mordre: 'Ton corps la touche : mords maintenant', relier: 'Le scalpel va couper ce bras : relie-le à l\'autre · 1 Appel', coeur: null,   // (décision 209, lot T2b-6, comme [Tenir]. Forme d'avant : 'Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit')
     tenir: null,   // (décision 209, lot T2b-6 : la ligne garde sa place dans le masque, et se tait. Forme d'avant : 'Ce bras s\'amincit : tiens-le')
     route: 'La Route est un Appel qui passe par où tu veux',
     lever: 'Ce bras tient : lève l\'épingle',   // (décision 209-3)
+    lame: 'Coupe ici : son cœur ne mangera plus · 1 Appel',   // (décision 221 b, lot T2b-10)
     dabord: null });   // (décision 209, lot T2b-6, comme [Tenir]. Forme d'avant : 'Tes bras se partagent : dis lequel passe d\'abord')
   // (décision 192 c, T2b-1b : une Route tenue ne change l'issue d'aucun des trois lieux, docs/v2/s1/releves/t2b1b-fourche-*.jsonl ; l'écran n'en fait plus une
   // stratégie. Forme d'avant : route: 'La roche allonge le chemin : trace-le toi-même')
   for (const p of PROPOSITIONS) {
     if (p.id === 'mordre') { assert.equal(p.ordre, null); assert.equal(p.bouton, 'mordre'); assert.equal(p.notion, 'morsure'); continue; }
     if (p.id === 'lever') { assert.deepEqual([p.ordre, p.bouton, p.notion], [null, 'lever', 'tenir']); continue; }
+    if (p.id === 'lame') { assert.deepEqual([p.ordre, p.bouton, p.notion], ['lame', null, 'coupe']); assert.ok(casesBarre(['appel', 'coupe']).some(c => (c.nom ?? c) === 'lame'), 'sa case est dans la barre'); continue; }
     const c = CASES.find(x => x.nom === p.ordre); assert.ok(c, `${p.id} : sa case`); assert.equal(p.notion, c.notion, `${p.id} : la notion de sa case`);
   }
   // un lieu qui n'ouvre pas l'ordre ne le propose pas
@@ -203,7 +205,8 @@ test('161 h, 162 : au plus un message à la fois : [Mordre], puis la bulle déj�
   // (T2b-4, décision 206 b, 5) la première fois d'un signe vient après elles ; forme d'avant : « … ?? rencontres.bulle() : null » ; (215 d, T2b-9) l'une et l'autre cèdent à la ligne d'une coupe annoncée (ligne-bas.js), forme d'avant : « … ?? rencontres.bulle() ?? premieres.bulle() : null »
   assert.match(src, /bulleVue = rencontres && !vise \? propositions\.proposition\(\) \?\? bulleQuiReste\(carnet, rencontres\.bulle\(\) \?\? premieres\.bulle\(\)\) : null/);
   // (refondu, décisions 206 d et 208 b 4 ; forme d'avant : « ligne = propose || redite(bulleVue, dite) ? null : dite ») : sous toute bulle, et elle attend (ligne-bas.js)
-  assert.match(src, /dite = ligneDuBas\(carnet, bulleVue, temps\), ligne = vise \? null : dite/);
+  // (T3-1, décision 230 h) à l'acte II elle attend aussi sous une feuille ; forme d'avant : « ligneDuBas(carnet, bulleVue, temps), ligne = … »
+  assert.match(src, /dite = ligneDuBas\(carnet, bulleVue, temps, acteII && [^\n]*\), ligne = vise \? null : dite/);
   // (215 d, T2b-9) elle attend aussi sous la ligne d'une coupe annoncée ; forme d'avant : « … || propositions.proposition() !== null) » ; (T2b-12, décision 226 b) et la fermeture d'une feuille dont elle couvrirait le trait ; forme d'avant : « … || cede(rencontres.bulle())) »
   assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null \|\| cede\(rencontres\.bulle\(\)\) \|\| bulleCede\.cede\(\)\)/);
 });
