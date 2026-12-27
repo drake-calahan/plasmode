@@ -67,7 +67,7 @@ export function mesurerLignes(joueur, graine, { duree = null } = {}) {
   let coupe = -Infinity;
   const p = partieEcranJ2(nom, graine, { duree, ...(plan === null ? {} : { decider: joueurDePlan(plan) }), suivre: P => { for (const e of evenements(P)) if (e.type === 'coupe' && e.org === JOUEUR && e.attaquant > JOUEUR) { r.coupes++; if (e.cellules > 0) { r.prises++; coupe = mondeDe(P).tic - 1; } } }, voir: vue => {
     const tic = vue.tic; ressenti.trame(vue);
-    for (const a of ressenti.annonces()) { const d = net(a.texte); if (!/^Pas de coupe|n'a pas coupé|^Sa coupe suivante/.test(d)) continue; r.tombees[d] = (r.tombees[d] ?? 0) + 1; if (tic - coupe < PRES) { r.pres[d] = (r.pres[d] ?? 0) + 1; if (r.cas.length < 6) r.cas.push([tic, tic - coupe]); } }
+    for (const a of ressenti.annonces()) { const d = net(a.texte); if (!/^Pas de coupe|n'a pas coupé|n'aura pas sa coupe suivante/.test(d)) continue; r.tombees[d] = (r.tombees[d] ?? 0) + 1; if (tic - coupe < PRES) { r.pres[d] = (r.pres[d] ?? 0) + 1; if (r.cas.length < 6) r.cas.push([tic, tic - coupe]); } }
     for (const o of V) {
       const t = tic / 10 / o.v; o.R.trame(vue, t, null, ressenti.modele.arrets); o.R.avancer(t, false); const b = o.R.bulle(); if ((b === null ? null : b.id) !== o.id) { fini(o, t); if (b !== null) { o.id = b.id; o.de = t; (o.B[b.id] ??= { venues: 0, images: 0, fausses: 0, courtes: 0 }).venues++; } }
       if (b !== null && !b.partante) { o.B[b.id].images++; if (vraie(b, vue) === false) o.B[b.id].fausses++; }
