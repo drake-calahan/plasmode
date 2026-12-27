@@ -55,7 +55,7 @@ import { creerCamera, redimensionner, poserBoite, ajusterPalier, versEcran } fro
 import { creerControle } from '../interface/controle.js';
 import { ecouter } from '../interface/ecoute.js';
 import { casesBarre, ordreEnCours } from '../interface/ordres.js';
-import { creerHud, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesOuvertes, revenuMonte } from '../interface/hud.js';
+import { creerHud, modeleHud, creerEmergences, placeCarnet, placeLigneLibre, placesActe2, placesBandeau, placesOuvertes, revenuMonte } from '../interface/hud.js';
 import { creerLentilles, etiquettesScene, zonesMenace, placesDatees, rectanglesToile } from '../interface/lentilles.js';
 import { creerSurvol } from '../interface/survol.js';
 import { creerRaccourcis } from '../interface/raccourcis.js';
@@ -659,7 +659,7 @@ async function demarrer() {
     }
     // (lot S1-1d) les étiquettes du ressenti évitent aussi les boutons de coin et la ligne du carnet montrée
     entreeLentilles.eviterRessenti.length = 0;
-    for (const p of entreeLentilles.eviter) entreeLentilles.eviterRessenti.push(p);
+    placesBandeau(entreeLentilles.eviter, d, mImage?.objectifPlie, entreeLentilles.eviterRessenti);
     for (const k of COINS) if (d.places[k]) entreeLentilles.eviterRessenti.push(d.places[k]);
     // (lot S1-1d, § 3.5) la ligne du carnet hors des épingles et des croix ; sous une feuille ou une question, sa place
     entreeHud.placeLigne = ligne && d.places.carnet && !etat.feuille && !etat.question ? placeLigneLibre(d, vue, camera, ressenti.modele.ruptures, null, ligne, placeLigneVue) : null;
@@ -668,7 +668,7 @@ async function demarrer() {
     if (bulleVue !== null) entreeLentilles.carnet = (mImage !== null ? mImage.bulle : null) ?? d.places.carnet ?? null;   // (208 b 4) la bulle, là où elle était à l'image d'avant : les étiquettes la lui cèdent
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     if (d.ligneDite) entreeLentilles.eviterRessenti.push(d.ligneDite);   // (211) ce que dit l'écran, écrit sur la table : un refus, ou « Aucun Appel : … » au portrait (ecran-j2.js)
-    placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
+    placesOuvertes(d, etat, entreeLentilles.eviterRessenti); if (mImage !== null) placesActe2(mImage.bandeau, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question ; (T2b-17) les puces et le stock de l'acte II
     // (230 e) les repères prennent leur place les premiers, hors de tout panneau ; les mots de la carte la leur laissent
     entreeHud.versSortie = sortieDuLieu !== null ? sortieDuLieu.lire(vue) : null; entreeLentilles.organe = (ligne !== null && ORGANE_CONSEILLE.has(ligne.id)) || (bulleVue !== null && bulleVue.id === 'citerne');
     if (signesMontres) {

@@ -2853,6 +2853,23 @@ export function placesOuvertes(d, etat, liste) {
   return liste;
 }
 
+/**
+ * (Lot T2b-17) Les places du bandeau `eviter`, ajoutées à `liste` ; au téléphone, l'Objectif plié (`plie`), ses 136 px gardés et ceux de la Menace ne tiennent plus rien : leur taille mesurée suffit (placesOuvertes), et la
+ * flèche de la sortie garde une place au-dessus du panneau du revenu.
+ */
+export function placesBandeau(eviter, d, plie, liste) {
+  const V = d.vraies ?? null, P = d.places, mesure = plie === true && d.portrait && V !== null && V.objectif.h > 0;
+  for (let k = 0; k < eviter.length; k++) if (!mesure || (eviter[k] !== P.objectif && eviter[k] !== P.menace)) liste.push(eviter[k]);
+  return liste;
+}
+/** (227, lot T2b-17) Ce que le bandeau `b` de l'acte II écrit sous les étages : les puces, les icônes et, au portrait, le P stocké ; leurs places, ajoutées à `liste` comme placesOuvertes. */
+export function placesActe2(b, liste) {
+  const a = b.acte2 ?? null; if (a === null) return liste;
+  for (let k = 0; k < a.puces.length; k++) liste.push(a.puces[k].place);
+  liste.push(a.icones.place); if (a.stock !== null) liste.push(a.stock.place);
+  return liste;
+}
+
 // (Lot U1c, U1-9 ; audit § 3.5 ; refondu aux décisions 206 d et 208 b 4, lot T2b-4) La place d'une bulle de première rencontre, ou d'une proposition : la ligne du bas, celle du
 // carnet, à sa largeur, son bas sur le bas de la ligne (ligne-bas.js : la ligne remplacée attend). Hauteur estimée : le titre et les lignes du texte à 14 px × e (7,4 px × e par
 // signe, interligne 1,35), le jeu de 8 px × e en haut et en bas. Elle monte, de PAS_LIGNE en PAS_LIGNE, au-dessus de ce qu'elle ne doit pas couvrir : un panneau, une feuille, une

@@ -12,8 +12,9 @@ import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { avancerPartie, creerPartie, mondeDe, prendreTrame, rendreTrame, soumettreJoueur } from '../src/jeu/partie.js';
 import { ecranDuLieu } from '../src/jeu/page.js';
-import { creerCamera, deplacer, poserBoite, redimensionner, versEcran, zoomer } from '../src/interface/camera.js';
-import { disposition, modeleHud } from '../src/interface/hud.js';
+import { allerAuPalier, animer, creerCamera, deplacer, poserBoite, redimensionner, versEcran, zoomer } from '../src/interface/camera.js';
+import * as HUD from '../src/interface/hud.js';
+import { casesBarre } from '../src/interface/ordres.js';
 import { placerRessenti } from '../src/interface/ressenti.js';
 import { avecAttente, ligneDuBas } from '../src/interface/ligne-bas.js';
 import { glissePour, traitAnnonce } from '../src/interface/vue-feuille.js';
@@ -21,8 +22,9 @@ import { lireLieu } from './aides/s1.mjs';
 import { decrireManques, relever } from './aides/lexique.mjs';
 import { AZUR, CORPS, lire, pageDe } from './aides/signes-206.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
+import { TOUT } from './aides/ordres-s2c1.mjs';
 
-const net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\''), conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
+const { disposition, modeleHud, placeRefus, placesActe2, placesBandeau, placesOuvertes } = HUD, net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\''), conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
 const TAILLES = [[1400, 966], [823, 707], [390, 844]], ZONE = { cx: 62, cy: 62, rayon: 42 };
 const R = await import('../src/interface/reperes.js').catch(() => ({}));
 /** Une partie du dédale et sa vue au tic présent ; `vue()` copie la trame. */
@@ -136,6 +138,27 @@ test('230 (e) : aucun signe ne se pose sur celui de ton cœur, aux trois tailles
     for (let y = 46; y <= 59; y++) for (let x = 46; x <= 59; x++) { const q = pageDe(vue(x, y), { l, h }), c = versEcran(q.camera, 52.5, 52.5), d = R.demiCoeur(Math.max(1, q.d.e));
       for (const o of q.signes.pose) { if (o.genre === 'coeur') continue; vus++; assert.ok(Math.abs(o.x - c.x) >= o.l / 2 + d - 0.01 || Math.abs(o.y - c.y) >= o.h / 2 + d - 0.01, `${l} × ${h}, ${o.genre} de ${x}, ${y} : ${o.x}, ${o.y}, le cœur à ${c.x}, ${c.y}`); } }
     assert.ok(vus > 100, `${l} : ${vus}`); }
+});
+
+// (lot T2b-17, vu sur la vraie page à 390 × 844, le panneau du revenu monté sur le disque : « Sortie » et sa flèche s'écrivaient sur « − 1 P pourri »)
+test('227 et 230 (e) : au téléphone, les puces, les icônes et le stock de l\'acte II gardent leur place : la flèche de la sortie se met ailleurs, le panneau du revenu ouvert ou non', () => {
+  const d = dedale(), S = R.creerSortie(ZONE); avancerPartie(d.P, 1); const vue = d.vue(), q = S.lire(vue); let couverts = 0;
+  for (const [L, H] of [[375, 812], [390, 844], [430, 932]]) for (const feuille of [null, { genre: 'bilan', puces: [] }]) {
+    const D = disposition(L, H, { j2: true, u1: true, portraitU1: true, barre: casesBarre(TOUT), carnetPage: true }), c = creerCamera({ largeur: 124, hauteur: 124, j2: true }); redimensionner(c, L, H, D.marges); poserBoite(c, { cx: 62, cy: 62, rayon: 60 });
+    allerAuPalier(c, 3); for (let k = 0; k < 90; k++) animer(c, 0.016); deplacer(c, -110, 300);
+    const m = modeleHud({ vue, etat: { jalons: [], feuille }, camera: c, disposition: D, notions: TOUT }), a = m.bandeau.acte2, dits = placesActe2(m.bandeau, []); assert.ok(a.stock !== null, 'le stock s\'y lit');
+    assert.deepEqual(dits, [...a.puces.map(p => p.place), a.icones.place, a.stock.place]);
+    // l'Objectif plié sous le panneau, il ne tient que ses 56 px ; avant sa mesure, sa place entière
+    const P = D.places, bandeau = ['addition', 'alterne', 'tresor', 'objectif', 'menace'].map(n => P[n]), boutons = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'barre'].map(n => P[n]), panneau = feuille ? [{ x: 0, y: P.pouls.y - 236, l: L, h: 232 }] : [];
+    assert.equal(m.objectifPlie, feuille !== null); assert.deepEqual(placesBandeau(bandeau, D, m.objectifPlie, []), bandeau); D.vraies = { objectif: { ...P.objectif, h: feuille ? 56 : 194 }, menace: { x: 0, y: 0, l: 0, h: 0 }, economie: { x: 0, y: 0, l: 0, h: 0 } };
+    const tenus = placesBandeau(bandeau, D, m.objectifPlie, []); assert.deepEqual(tenus, feuille ? bandeau.slice(0, 3) : bandeau); const durs = [...placesOuvertes(D, {}, tenus), ...boutons, ...panneau, placeRefus(D, L)];   // « Aucun Appel » sous les boutons
+    const o = R.placerSortie(q, c, L, H, 1, [...durs, ...dits], [], {}); assert.equal(o.vue, true, `${L} × ${H}, ${feuille?.genre}`); for (const r of dits) assert.ok(!coupent(o.boite, r), `${L} × ${H} : ${JSON.stringify([o.boite, r])}`);
+    const avant = R.placerSortie(q, c, L, H, 1, [...bandeau, ...durs], [], {}); if (dits.some(r => coupent(avant.boite, r))) couverts++;
+  }
+  assert.ok(couverts > 0, 'sans elles, la flèche les couvrait');
+  assert.deepEqual(placesActe2({ acte2: null }, []), []);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /placesBandeau\(entreeLentilles\.eviter, d, mImage\?\.objectifPlie, entreeLentilles\.eviterRessenti\);/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /placesOuvertes\(d, etat, entreeLentilles\.eviterRessenti\); if \(mImage !== null\) placesActe2\(mImage\.bandeau, entreeLentilles\.eviterRessenti\);/);
 });
 
 test('230 (h) : au dédale, une phrase ne s\'écrit jamais sur la carte : sous une feuille ouverte la ligne attend, entière ; celle d\'une coupe annoncée ne vieillit pas moins', () => {

@@ -103,7 +103,7 @@ const MUTATIONS = [
   ['L1', 'sous une feuille, la ligne monte sur la carte, comme avant', LB, 'return bulle !== null || feuille ? null : dite;', 'return bulle !== null ? null : dite;', rep],
   ['L2', 'sous une feuille, elle se perd au lieu d\'attendre', LB, ': feuille && dite?.presse !== true;', ': false;', rep],
   ['L3', 'la ligne d\'une coupe attend et se dit après coup', LB, ': feuille && dite?.presse !== true;', ': feuille;', rep],
-  ['L4', 'la page ne dit pas à la ligne qu\'une feuille est ouverte', JP, 'ligneDuBas(carnet, bulleVue, temps, acteII && (!!etat.feuille || !!etat.question))', 'ligneDuBas(carnet, bulleVue, temps)', rep],
+  ['L4', 'la page ne dit pas à la ligne qu\'une feuille est ouverte', JP, 'ligneDuBas(carnet, bulleVue, temps, acteII && ((!!etat.feuille && !(etat.feuille.genre === \'bilan\' && revenuMonte(d))) || !!etat.question))', 'ligneDuBas(carnet, bulleVue, temps)', rep],
   ['L5', 'la feuille du [Cœur] ne garde visible que la ligne droite', VF, 'if (c.genre === g) { chemin(c); vus++; }', '{}', rep],
   ['L6', 'elle ne garde que ce qui est dans ton corps', VF, 'for (const g of [\'coeur\', \'coeurLoin\'])', 'for (const g of [\'coeur\'])', rep],
   // P : l'Objectif se plie, au téléphone
@@ -188,7 +188,7 @@ const MUTATIONS = [
   ['T6', 'les bords d\'avant, le texte sort du cran', EC, 'b.style.padding = \'3px 4px\';', '', panneau],
   ['T7', 'plié, il reprend la largeur de son texte, sous la carte rouge', HU, '.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: pre-line; }', '.hud .objectif.u1[data-plie="1"] { width: auto !important; }\n.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: pre-line; }', pli],
   ['T8', 'plié, ses lignes ne se coupent plus', HU, '.court { margin-top: 2px; white-space: pre-line; }', '.court { margin-top: 2px; white-space: pre; }', pli],
-  ['T9', 'le panneau Pouls couvre l\'Objectif ouvert', HU, ' || e.feuille?.genre === \'pouls\'; ', '; ', pli],
+  ['T9', 'le panneau Pouls couvre l\'Objectif ouvert', HU, ' || e.feuille?.genre === \'pouls\' || (', ' || (', pli],
   ['T10', 'les ciseaux d\'Azur se posent sur ton cœur', SI, 'Math.max(2 * c.r + 10, 2 * demiCoeur(e) - 4)', '2 * c.r + 10', rep],
   ['T11', 'ton cœur prend plus que sa place, et l\'épingle d\'Azur reste sous ses ciseaux', SI, '2 * demiCoeur(e) - 4)', '2 * demiCoeur(e) + 4 * e)', marques],
 ];

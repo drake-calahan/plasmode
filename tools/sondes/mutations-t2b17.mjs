@@ -16,7 +16,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', PA = 'src/interface/parer.js', TO = 'src/interface/trace-ordres.js', AB = 'src/interface/appui-bouton.js', BA = 'src/interface/barre.js', EC = 'src/interface/ecran-j2.js',
   HU = 'src/interface/hud.js', VF = 'src/interface/vue-feuille.js', RE = 'src/interface/reperes.js', PR = 'src/jeu/principal.js', RT = 'src/interface/textes/ressenti.js', SI = 'src/interface/signes.js';
-const coinsVus = ['tests/trait-azur-224.test.mjs'], doigt = ['tests/doigt-240.test.mjs'], boutons = ['tests/boutons-245.test.mjs'];
+const reperes = ['tests/reperes-t31.test.mjs'], coinsVus = ['tests/trait-azur-224.test.mjs'], doigt = ['tests/doigt-240.test.mjs'], boutons = ['tests/boutons-245.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // D : la loupe (240 c)
@@ -87,6 +87,10 @@ const MUTATIONS = [
   // et le mot sur la carte cède aux quatre coins de ce que la phrase désigne (227)
   ['U3', 'les quatre coins ne tiennent pas leur place', SI, '    if (cadre.l > 0) tenue(liste, cadre.x, cadre.y, cadre.l, cadre.h);', '', coinsVus],
   ['U4', 'la phrase partie, ils la tiennent encore', SI, '    cadre.l = 0; if (bulle', '    if (bulle', coinsVus],
+  // et ce que le bandeau de l'acte II écrit sous les étages : la flèche de la sortie s'y posait, le panneau du revenu monté
+  ['U5', 'le P stocké ne tient pas sa place', HU, 'liste.push(a.icones.place); if (a.stock !== null) liste.push(a.stock.place);', 'liste.push(a.icones.place);', reperes],
+  ['U6', 'la page ne les dit pas à la carte', PR, ' if (mImage !== null) placesActe2(mImage.bandeau, entreeLentilles.eviterRessenti);', '', reperes],
+  ['U7', 'l\'Objectif plié garde ses 136 px', HU, 'mesure = plie === true && d.portrait && V !== null && V.objectif.h > 0;', 'mesure = false;', reperes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
