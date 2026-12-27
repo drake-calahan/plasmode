@@ -21,6 +21,7 @@ import { creerRecoudre } from './recoudre-249.mjs';
 import { refusCoupe, traitALaPortee } from '../../src/interface/offre.js';
 import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
 import { PROPOSITIONS } from '../../src/interface/propositions.js';
+import { creerSuiviVivres, suivreVivres, vivresAuPanneau } from '../../src/interface/vivres-azur.js';
 import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
@@ -306,10 +307,19 @@ function phrase(suite, quel = 'tout', simple = false) {
     suite?.(t);
   };
 }
+// (décision 253 d, le jugement) Ce que le panneau Objectif de la tête écrit, relu à chaque trame par son propre code : `reste`, « Il ne lui reste qu'un flocon. » ; `dits`, les tics où « Elle a de quoi manger jusqu'à 0:00. »
+// paraît (positifs) et disparaît (négatifs).
+function lirePanneau() {
+  const s = creerSuiviVivres(), p = { condition: '', progres: 0, alerte: false }, dits = []; let dite = false;
+  return { dits, reste: false, voir(v) {
+    p.condition = ''; p.etape = ''; suivreVivres(v, s); vivresAuPanneau(v, s, p); this.reste = /Il ne lui reste qu'un flocon/.test(p.condition);
+    if (p.table !== dite) { dite = p.table; dits.push(dite ? v.tic : -v.tic); }
+  } };
+}
 // (décision 252 b) L'état et sa cause, « Il ne lui reste qu'un flocon », sans le geste : qui prend les flocons prend aussi celui-là, REACTION tics après l'avoir lu ; un Appel, comme aux autres
 function etat(suite) {
   return t => {
-    const { v, m } = t, oui = v.tic > 1200 && v.vivres !== undefined && unSeul(v.vivres[VI_FLOCONS]);
+    const { v, m } = t, oui = m.panneau.reste && unSeul(v.vivres[VI_FLOCONS]);
     if (!oui) m.dite = undefined; else { m.dite ??= v.tic; if (v.tic - m.dite >= REACTION) { m.versCoeur ??= v.tic; const n = 31 - Math.clz32(v.vivres[VI_FLOCONS]), p = t.aPrendre(n) ?? (n === 3 ? GOUTTE_BLEUE : undefined); if (p) t.appel(p, REPIT.vivres); } }
     suite?.(t);
   };
@@ -438,11 +448,12 @@ export function creerManger() {
 
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null, recoud = false } = {}) {
-  const R249 = recoud ? creerRecoudre() : null, MG = creerManger(); let fige = null;   // `fige` : le tic où un plan qui s'arrête (Fige) a lu la phrase ; il ne fait plus rien ensuite
+  const R249 = recoud ? creerRecoudre() : null, MG = creerManger(), PA = lirePanneau(); let fige = null;   // `fige` : le tic où un plan qui s'arrête (Fige) a lu la phrase ; il ne fait plus rien ensuite
   const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, Z = PLANS[plan], neuf = Z.trait === true || Z.tout === true, S = neuf ? suivre224('contact', { suit: true, sauf: Z.tout === true ? [] : PROPOSITIONS.map(p => p.id).filter(id => id !== 'lame') }) : suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null, leve: PLANS[plan].leve ?? 'vieille' }), D4 = parer(Z.pare === true), C = proposerCoupe(PLANS[plan].coupe === true);
+  joueur.memoire.panneau = PA;
   const p = partieEcranJ2('contact', graine, {
     duree: fin, source, decider: (o, sortie) => { if (fige !== null) { sortie.length = 0; return 0; } if (C.dites.length > 0 && C.dites[0].suivi !== null) joueur.memoire.coupee = true; let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
-    voir: v => { MG.voir(v); if (Z.fige === true && fige === null && MG.dite) fige = v.tic; if (fige !== null) return; S.voir(v); D4.voir(v); R249?.voir(v); if (Z.suit === true) C.voir(v); },
+    voir: v => { MG.voir(v); PA.voir(v); if (Z.fige === true && fige === null && MG.dite) fige = v.tic; if (fige !== null) return; S.voir(v); D4.voir(v); R249?.voir(v); if (Z.suit === true) C.voir(v); },
     suivre: P => {
       const ev = evenements(P);
       S.suivre(P, ev); C.partie(P); D4.partie(P); R249?.partie(P); R249?.entendre(ev); joueur.entendre(ev);
@@ -454,7 +465,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
     },
   });
   if (joueur.memoire.versCoeur !== undefined) { r.versCoeur = joueur.memoire.versCoeur; r.chezElle = joueur.memoire.chezElle; r.montre = joueur.memoire.montre; r.sansJeton = joueur.memoire.sansJeton ?? 0; }
-  return { ...r, manger: MG.dits, ...(fige === null ? {} : { fige }), ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare === true ? { parees: D4.parees.map(q => [q.tic, q.suivi]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
+  return { ...r, manger: MG.dits, ecranTable: PA.dits, ...(fige === null ? {} : { fige }), ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare === true ? { parees: D4.parees.map(q => [q.tic, q.suivi]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
