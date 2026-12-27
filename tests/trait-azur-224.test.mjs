@@ -1,6 +1,6 @@
 // Décision 224 (d) du J3 (cahier, § 0.106), lot T2b-10 : la coupe d'Azur ne change pas, mais son trait se dessine. L'annonce montre sur ton corps la ligne qu'elle va couper, pleine
 // comme la tienne et à sa couleur, là où tu vois. Champ 60 de la trame, `traitsAnnonces` : écrit par la règle, raccourci à ce que tu vois par la même lecture que ta Lame (morceauAPortee).
-// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs, A1 à A11.
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs, A1 à A13.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,9 @@ import { COULEURS_LAME, tracerTraitLame, tracerTraitsAnnonces } from '../src/int
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { versEcran } from '../src/interface/camera.js';
 import { scene, pas, jusque, lire, ix, T0 } from './aides/coupe-215.mjs';
-import { cameraDe, toileQuiNote, lire as lireVue } from './aides/signes-206.mjs';
+import { AZUR, CORPS, cameraDe, pageDe, toileQuiNote, lire as lireVue } from './aides/signes-206.mjs';
+import { segment } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
 import { creerHud } from '../src/interface/hud.js';
 
@@ -70,4 +72,32 @@ test('224 (d) : l\'écran le dessine à chaque annonce, la Lame armée ou non, e
   };
   for (const lame of [false, true]) assert.deepEqual([vif([], lame), vif([[2, 360, 60, 50, 56, 50]], lame)], [0, 1]);
   const md = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`traitsAnnonces`', '| 60 |', '80·N + 19 608 octets']) assert.ok(md.includes(mot), mot);
+});
+
+// (vu sur la vraie page à 823 et à 390 px : la tige des ciseaux passait sur le trait, et le cachait à moitié)
+test('224 (d) : la tige des ciseaux et leur losange laissent voir le trait : une autre place, quand il y en a une ; sans trait, la place d\'avant', () => {
+  const PORTEE = [67, 52], ELLE = [...AZUR, ...segment(68, 52, 80, 52).map(([x, y]) => [x, y, 2])], pose = (trait, l, h, cadre = null, boites = []) => {
+    const v = lireVue([], { etrangers: ELLE, s1: trait === null ? {} : { traitsAnnonces: [trait] }, j2: { ...codeAzur(CORPS.length, ELLE.length), contact: () => 0, intentionsAutres: [[2, F.GENRES_INTENTION.coupeEtrangere, ...PORTEE, -F.JOUEUR, 360]] } });
+    const q = pageDe(v, { l, h, cadre, boites }), s = q.signes.pose.find(o => o.genre === 'coupeAzur'); assert.ok(s, 'les ciseaux sont là'); return { q, s, e: q.d.e > 1 ? q.d.e : 1 };
+  };
+  const loin = (px, py, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - a.x - t * dx, py - a.y - t * dy); };
+  // du plus près de la cellule au plus loin : ce qui touche encore les ciseaux ne compte pas
+  const cache = ({ q, s, e }, [, , x0, y0, x1, y1], pres = 7.5) => {
+    const a = versEcran(q.camera, x0 + 0.5, y0 + 0.5), b = versEcran(q.camera, x1 + 0.5, y1 + 0.5), pied = { x: s.ax, y: s.ay }, tete = { x: s.x + (s.dx >= 0 ? -1 : 1) * (s.l / 2 - s.large), y: s.y }; let n = 0;
+    for (let k = 0; k <= 20; k++) { const x = a.x + (b.x - a.x) * k / 20, y = a.y + (b.y - a.y) * k / 20; if (Math.hypot(x - pied.x, y - pied.y) > 11 * e && (loin(x, y, pied, tete) < pres * e || (Math.abs(x - s.x) < s.l / 2 && Math.abs(y - s.y) < s.h / 2))) n++; }
+    return n;
+  };
+  let changees = 0;
+  // aux trois tailles, puis la vue de près : le trait est plus long que la tige
+  for (const [l, h, cadre] of [[1400, 966], [823, 707], [390, 844], [823, 707, { cx: 66, cy: 52, rayon: 16 }]]) {
+    const avant = pose(null, l, h, cadre).s;
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [-1, -1], [-1, 1], [-1, 2], [-1, -2], [3, -1], [3, -2], [3, 1]]) {
+      const n = Math.hypot(dx, dy), trait = [2, 360, 66 + dx / n, 52 + dy / n, 66 + 5 * dx / n, 52 + 5 * dy / n], o = pose(trait, l, h, cadre);
+      assert.equal(cache(o, trait), 0, `${l} px, trait vers ${dx}, ${dy}`); const la = { ...o, s: { ...avant } }; if (cache(la, trait) > 0) changees++; else if (cache(la, trait, 12) === 0) assert.deepEqual([o.s.dx, o.s.dy], [avant.dx, avant.dy], 'elle ne le cachait pas : elle reste');
+    }
+  }
+  assert.ok(changees >= 3, `${changees} places changées`);
+  // une seule place, à son aplomb, sur le trait : ils s'y montrent quand même ; l'alerte passe avant le trait
+  const l = 1400, h = 966, { s } = pose(null, l, h), x = s.ax, y = s.ay, B = (a, b, c, d) => ({ x: a, y: b, l: c - a, h: d - b }), bas = [2, 360, 67, 53, 67, 57];
+  const serre = pose(bas, l, h, null, [B(0, 0, l, y + 6), B(0, 0, x - s.large - 6, h), B(x - s.large + s.l + 8, 0, l, h)]); assert.ok(cache(serre, bas) > 0); assert.ok(serre.s.y > y);
 });

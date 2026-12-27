@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RE = 'src/logique/repas.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js', FI = 'src/interface/filet-coeur.js', CO = 'src/logique/coupe.js', TF = 'src/logique/trame-format.js', OF = 'src/interface/offre.js',
-  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js';
+  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js';
 const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -79,6 +79,8 @@ const MUTATIONS = [
   ['A9', 'sa ligne vide se dessine', TL, 'if (!(T[b + TC_ORG] > 0)) continue;', '', azur],
   ['A10', 'il a la couleur du tien', TL, 'ctx.strokeStyle = COULEURS_LAME.sienne;', 'ctx.strokeStyle = COULEURS_LAME.trait;', azur],
   ['A11', 'ses deux rails n\'en font qu\'un', TL, 'const RAIL = 2.6,', 'const RAIL = 1.2,', azur],
+  ['A12', 'la tige des ciseaux passe sur le trait', SI, 'if (aCote(x, y, o.ax, o.ay, u, w) < PRES_TRAIT * e) return false;', '', azur],
+  ['A13', 'sans place qui le laisse voir, les ciseaux ne se montrent plus', SI, 'return la === -2 ? trouver(o, false) : la; }', 'return barree(o) ? la : trouver(o, false); }', azur],
   // C : la parade se cale sur la portée (224 c)
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
   ['C2', 'un cœur dans l\'ombre arrête la parade', PA, 'arretee(vue, traitALaPortee(vue, q), org, x, y)', 'arretee(vue, q, org, x, y)', parer],

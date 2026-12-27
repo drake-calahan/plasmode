@@ -25,7 +25,7 @@ import { SIGNES_DITS, SIGNE_REPAS } from './premieres.js';
 import { filetDit } from './filet-coeur.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
-import { JOUEUR, VIDE, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
+import { JOUEUR, VIDE, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS, TC_ORG, TC_X0, TC_Y0, TC_X1, TC_Y1, TC_LARGEUR, TC_LIGNES } from './lecteur-trame.js';
 
 export { COULEURS_SIGNES };
 
@@ -155,12 +155,29 @@ export function creerSignes() {
     return true;
   }
   const vaut = (o, k) => libre(o, o.ax + SX[k], o.ay + SY[k]);
+  // (224 d) le trait de la coupe que cette marque annonce (champ 60), à l'écran, dans `barre` : vrai s'il est là. Sa tige passe à côté ; ce qui touche presque la cellule qu'elle nomme ne
+  // compte pas
+  const barre = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, PRES_TRAIT = 9, PIED_TRAIT = 10;
+  function barree(o) {
+    const T = vue.traitsAnnonces; if (o.genre !== 'coupeAzur' || T === undefined) return false;
+    for (let b = 0; b < TC_LIGNES * TC_LARGEUR; b += TC_LARGEUR) if (T[b + TC_ORG] === o.org) { ecran(T[b + TC_X0], T[b + TC_Y0], p); barre.x0 = p.x; barre.y0 = p.y; ecran(T[b + TC_X1], T[b + TC_Y1], p); barre.x1 = p.x; barre.y1 = p.y; return true; }
+    return false;
+  }
+  function franche(o, dx, dy) {
+    const u = o.ax + dx + (dx >= 0 ? -1 : 1) * (o.l / 2 - o.large), w = o.ay + dy;
+    for (let k = 0; k <= 8; k++) {
+      const x = barre.x0 + (barre.x1 - barre.x0) * k / 8, y = barre.y0 + (barre.y1 - barre.y0) * k / 8; if (Math.hypot(x - o.ax, y - o.ay) < PIED_TRAIT * e) continue;
+      if (aCote(x, y, o.ax, o.ay, u, w) < PRES_TRAIT * e) return false;
+    }
+    return true;
+  }
   // la première place libre, d'abord celles qu'il préfère, puis de plus en plus loin ; dans `essai`, et son rang (− 2 : aucune)
-  function chercher(o) {
-    for (let k = 0; k < nSouhaits; k++) if (vaut(o, k)) { essai.x = SX[k]; essai.y = SY[k]; return k; }
+  function chercher(o) { const la = barree(o) ? trouver(o, true) : -2; return la === -2 ? trouver(o, false) : la; }
+  function trouver(o, libreDuTrait) {
+    for (let k = 0; k < nSouhaits; k++) if (vaut(o, k) && (!libreDuTrait || franche(o, SX[k], SY[k]))) { essai.x = SX[k]; essai.y = SY[k]; return k; }
     for (let d = 5 * e; d < 200 * e; d += 6 * e) for (let k = 0; k < 16; k++) {
       const a = -Math.PI / 4 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * TAU / 16, x = Math.cos(a) * (d + o.l / 2), y = Math.sin(a) * (d + o.h / 2);
-      if (libre(o, o.ax + x, o.ay + y)) { essai.x = x; essai.y = y; return 90; }
+      if (libre(o, o.ax + x, o.ay + y) && (!libreDuTrait || franche(o, x, y))) { essai.x = x; essai.y = y; return 90; }
     }
     return -2;
   }
