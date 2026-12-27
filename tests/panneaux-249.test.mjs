@@ -22,7 +22,7 @@ import { GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
 import { creerSignes } from '../src/interface/signes.js';
 import { creerDocument, role } from './aides/dom.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
-import { GISEMENTS, jouer, pouls, vueDe } from './aides/gain-194.mjs';
+import { corpsSur, GISEMENTS, jouer, pouls, vueDe } from './aides/gain-194.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { griser } from './aides/viser-163.mjs';
 import { AZUR, CORPS, lire, pageDe } from './aides/signes-206.mjs';
@@ -145,6 +145,11 @@ test('249 c, 8 : un flocon vide dit où il est, vu de ton cœur, et quoi faire ;
   dits(jouer(P).at(-1).texte, 'Flocon de gauche vide : vises-en un autre');
   // un autre à gauche aussi, derrière lui : aucun côté ne le montre, et son nom d'avant lui reste
   const deuxGauche = vide(0).map(g => (g.numero === 2 ? { ...g, x: 40, y: 52 } : g)), Q = P.map((p, k) => (k === 3 ? { ...p, gisements: deuxGauche } : p)); dits(jouer(Q).at(-1).texte, 'Flocon de départ vide : vises-en un autre');
+  // celui qui est sous ton cœur a déjà son nom : il ne dispute pas la droite à un autre, même quand ton cœur est une cellule à sa gauche
+  const droite = GISEMENTS.map(g => (g.numero === 3 ? { ...g, x: 81, y: 42 } : { ...g })), D = o => pouls({ coeurs: [{ x: 51, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0] }], gisements: droite.filter(g => g.numero !== 1), ...o });
+  dits(jouer([D({ flocons: { 0: 7, 3: 7 } }), D({ flocons: { 0: 7, 3: 7 } }), D({ flocons: { 0: 7 }, gisements: droite.filter(g => g.numero !== 1).map(g => (g.numero === 3 ? { ...g, reste: 0 } : g)) })]).at(-1).texte, 'Flocon de droite vide : vises-en un autre');
+  // il ne le dit que d'un flocon vide : perdu, il garde sa part, et se reprend
+  dits(jouer([pouls({ flocons: { 0: 7, 3: 7 }, corps: corpsSur([3]) }), pouls({ flocons: { 0: 7, 3: 7 }, corps: corpsSur([3]) }), pouls({ flocons: { 0: 7 } })]).at(-1).texte, 'Flocon du bas perdu : − 7 S');
 });
 
 // ---------------------------------------------------------------- 9. les deux traits bleus, la vitesse nulle
