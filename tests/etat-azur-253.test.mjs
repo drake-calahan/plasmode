@@ -130,11 +130,14 @@ test('253 (d) : la barre montre la victoire elle-même : vide tant que son cœur
 
 test('253 (d) : au téléphone, une seule phrase tient dans la barre : l\'état, ou l\'état et 0:00 ensemble ; deux lignes au plus', () => {
   const T = TAILLES[2], bref = l => suite(l, T).at(-1).bref;
-  assert.equal(bref([[1300, [800, A | B]]]), 'Son cœur mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A]]]), 'Il ne lui reste qu\'un flocon'); assert.equal(bref([[10, [800, C]]]), 'Son cœur mange sur un seul flocon');
-  assert.equal(bref([[1300, [800, A | B, 0, 0]]]), 'Cœur hors de vue, il mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A, 0, 0]]]), 'Cœur hors de vue, un seul flocon');
-  assert.equal(bref(long(600, 1500, t => 800 - t / 100, A | C)), 'Ses 2 flocons lui suffisent jusqu\'à 0:00'); assert.equal(bref(long(600, 1500, t => 800 - t / 100, C)), 'Un flocon lui suffit jusqu\'à 0:00');
+  // (253 d, après les images : à cette taille le panneau n'a pas de titre, chaque phrase nomme Azur. Formes d'avant : « Son cœur mange… », « Il ne lui reste qu'un flocon », « Cœur hors de vue… », « Ses 2 flocons lui suffisent jusqu'à 0:00 »)
+  assert.equal(bref([[1300, [800, A | B]]]), 'Le cœur d\'Azur mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A]]]), 'Azur n\'a plus qu\'un flocon'); assert.equal(bref([[10, [800, C]]]), 'Le cœur d\'Azur mange sur un seul flocon');
+  assert.equal(bref([[1300, [800, A | B, 0, 0]]]), 'Cœur d\'Azur caché, il mange sur 2 flocons'); assert.equal(bref([[1300, [800, A | B]], [1400, [300, A, 0, 0]]]), 'Cœur d\'Azur caché, plus qu\'un flocon'); assert.equal(bref([[10, [800, C, 0, 0]]]), 'Cœur d\'Azur caché, un seul flocon');
+  assert.equal(bref(long(600, 1500, t => 800 - t / 100, A | C)), 'Azur a 2 flocons, assez jusqu\'à 0:00'); assert.equal(bref(long(600, 1500, t => 800 - t / 100, C)), 'Azur a un flocon, assez jusqu\'à 0:00');
+  assert.equal(bref([[1300, [800, A]], [1310, [900, A | B]]]), 'Azur a un flocon de plus : 2 en tout'); assert.equal(bref([[1300, [800, A]], [1310, [0, 0]], [1320, [500, A]]]), 'Le cœur d\'Azur mange de nouveau');
   assert.equal(bref([[1300, [800, A | B]], [1310, [0, 0], 1]]), 'Le cœur d\'Azur ne mange plus : 1 s sur 6');
   const toutes = [0, 1, 2, 3, 4, 5].flatMap(n => [false, true].flatMap(cache => [false, true].flatMap(avant => [false, true].map(table => A1.conditionBreve(0, 6, n === 0, n, 0, cache, avant, table)))));
-  for (const t of [...toutes, A1.FLOCON_DE_PLUS(5), A1.MANGE_DE_NOUVEAU]) { conforme(t); assert.ok(t.length <= 44, `${t} : ${t.length} signes`); }
+  for (const t of [...toutes, A1.FLOCON_DE_PLUS_BREF(5), A1.MANGE_DE_NOUVEAU_BREF]) { conforme(t); assert.match(t, /Azur/, 'chaque phrase nomme Azur'); assert.ok(t.length <= 44, `${t} : ${t.length} signes`); }
+  for (const t of [A1.FLOCON_DE_PLUS(5), A1.MANGE_DE_NOUVEAU]) conforme(t);
   conforme(TABLE); for (const n of [1, 2, 5]) for (const cache of [false, true]) for (const avant of [false, true]) conforme(A1.etatFlocons(n, cache, avant));
 });
