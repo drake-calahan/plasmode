@@ -96,5 +96,5 @@ test('228 (e) : une seule lecture du Trésor : ce que la ligne écrit, sa jauge,
 });
 
 test('228 (e) : dans deux parties, l\'une d\'un joueur qui attend, l\'autre d\'un joueur qui agit, ce que la ligne dit du gain est vrai au livre du monde', async () => {
-  for (const [quoi, o] of [['attendre', {}], ['assaut', { pousser: true }]]) { const J = await juger(quoi, 1, { fin: 2400, ...o }); assert.ok(J.corps >= 2 && J.sucre >= 1, `témoin : ${quoi}, ${J.corps} et ${J.sucre}`); assert.equal(J.tresorsJustes, J.tresors, J.ecarts.filter(t => /Trésor/.test(t)).join(' | ')); }
+  for (const [quoi, o] of [['attendre', {}], ['assaut', { pousser: true }]]) { const J = await juger(quoi, 1, { fin: 2400, ...o }); assert.ok(J.corps >= 5, `témoin : ${quoi}, ${J.corps} et ${J.sucre}`); assert.equal(J.tresorsJustes, J.tresors, J.ecarts.filter(t => /Trésor/.test(t)).join(' | ')); }
 });

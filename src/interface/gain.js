@@ -6,7 +6,7 @@
 // famille qui a le plus baissé est la cause, et sa baisse à elle est sa part. Un pouls dont la somme ne retombe pas sur le chiffre (la reprise d'une vieille sauvegarde, un
 // Troc de l'acte II) ne nomme rien : pas de phrase vaut mieux qu'une phrase fausse. La vérité est relue dans le monde par tools/sondes/gain-194.mjs et tools/sondes/juger-194.mjs.
 import {
-  JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_PLAFOND, CO_LARGEUR, CO_LIGNES,
+  JOUEUR, VIDE, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_RESTE_INITIAL, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, rayonDe, CE_M, CE_LARGEUR, CO_X, CO_Y, CO_TRESOR, CO_LARGEUR, CO_LIGNES,
   BI_REVENU, BI_ENTRETIEN, BI_PERTES, BI_ECHANGES, TB_ENTRETIEN_VEINES, TB_ENTRETIEN_TISSU, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RUPTURE, EP_NUMERO, EP_X, EP_Y,
   EP_TYPE, EP_LARGEUR, EP_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, CONTACT_SANS_PERTE, CG_FLOCONS, CG_NB_FLOCONS, CG_CEDE, CG_PRIS, CG_COUPE, CG_COUPE_ELLE, CG_ISOLEE, CG_SCALPEL, CG_COEUR,
   CG_DELIE, CG_RENDUE, CG_LAMPE, CG_GENE, CG_AUTRE, AN_GENRE, AN_T_EFFET, AN_CX, AN_CY, AN_LARGEUR, AN_LIGNES, GENRES_ANNONCE, PP_PAYE, JE_LIBRES,
@@ -15,7 +15,7 @@ import { classeDe, rnd } from './textes/eveil.js';
 import { ligneAutodigestion } from './textes/acte2.js';
 import { corpsMarque } from './route.js';
 import { nombreEpingles } from './numeros.js';
-import { estReste } from './vue-ecran.js';
+import { estReste, lireTresor } from './vue-ecran.js';
 import {
   ETATS_GAIN, ETATS_FLOCON, ETATS_ENTRETIEN, FAMILLES as FA, NOMS_FLOCON, SENS_TRESOR, SEUIL_DIT, etatGain as motsEtat, ligneCause, phraseCause, partageGain, TRESOR_SEC, TRESOR_POUSSEE, ligneTerme, lignePerte, nomFlocon, NOMS_REVENU,
   NOMS_ENTRETIEN, NOMS_PERTES, perteCoupe, echangesAvec,
@@ -28,6 +28,8 @@ export const TENUE = 2, PLAFOND = 5, POULS = 60;
 export const TRESOR_BOUGE = 0.25;
 /** Le puits du cœur ne prend rien d'un cœur dont la concentration ne dépasse pas ce seuil (coeur.js, crediterTresor) : ce que lit « rien n'arrive à ton Trésor » de la feuille. */
 export const CONCENTRATION_PUITS = 0.6;
+/** (T2b-12, 5) Ce que vaut une unité de biomasse, en S (parametres.js, composition) : le tissu que la trame porte se lit en biomasse. */
+export const TISSU_S = 1.5;
 /** Un flocon est vide quand la carte y écrit « 0 S ». */
 const VIDE_ECRIT = 0.5, ECART_BILAN = 3.2, ECART_FLOCONS = 0.5, RELEVE = 20, NEUTRE = 0.5, MEME_COTE = 5;
 /** Le tissu d'une cellule disparue sous lequel c'est la faim qui l'a prise ; au-dessus, c'est une coupe, l'observateur, l'usure : elles ont leur ligne. */
@@ -267,21 +269,30 @@ export function creerGain() {
   // lesquelles, et le compte ne se dit pas. Forme d'avant : « Ton corps maigrit : − 20 cellules », trois pouls après un [Rétracter] de vingt-six
   function etatDe() { const e = etatDuCorps(); return e.e === ETATS_GAIN.maigrit && R[0].part[F + FA.rendue] < 0 ? etatGain(ETATS_GAIN.retracte) : e; }
   // où en est le corps à ce pouls : ses cellules et son tissu si c'est eux que le gain change, sinon le sucre qu'il garde ; quand les Trésors prennent plus que le gain, il maigrit d'autant
+  // (T2b-12, 5) tout en S, comme le bilan ; forme d'avant : le tissu en biomasse, un tiers de moins, et « Ton corps garde du sucre » quand son tissu en prenait deux fois plus
   function etatDuCorps() {
     const a = R[0], b = R[1];
     if (b.p !== a.p - 1 || !a.bon) return AUCUN;
-    const n = a.n - b.n, m = a.m - b.m, sucre = a.net - m - (a.tresors - b.tresors), E = ETATS_GAIN;
+    const n = a.n - b.n, m = TISSU_S * (a.m - b.m), sucre = a.net - m - (a.tresors - b.tresors), E = ETATS_GAIN;
     // (l'observateur et une carte prennent leur part juste après le bilan : ce pouls-ci ne la compte pas, le suivant la compte ; ces deux-là, on ne dit que ce que les cellules ont fait)
     if (a.frappe || b.frappe) return n < 0 ? etatGain(E.maigrit, n) : m > NEUTRE ? (n > 0 ? etatGain(E.grandit, n) : etatGain(E.epaissit)) : etatGain(m < -NEUTRE ? E.maigrit : E.tient);
     if (a.s >= 1 && a.net > NEUTRE) return n > 0 ? etatGain(E.grandit, n) : sucre > NEUTRE && sucre > m ? etatGain(E.garde) : m > 0 ? etatGain(E.epaissit) : m < -NEUTRE || (n < 0 && m < 0) ? etatGain(E.maigrit, Math.min(0, n)) : etatGain(E.tient);
     if (a.s <= -1 && a.net < -NEUTRE) return n < 0 ? etatGain(E.maigrit, n) : sucre < -NEUTRE && sucre < m ? etatGain(E.puise) : etatGain(m < 0 ? E.maigrit : E.tient);
     return n > 0 && m > 0 ? etatGain(E.grandit, n) : n < 0 && m < 0 ? etatGain(E.maigrit, n) : etatGain(E.tient);
   }
+  const gagne = a => a.bon && a.s >= 1 && a.net > NEUTRE;
+  // (décision 228 e) Où va un gain que le Trésor ne prend pas : au corps, s'il grandit ou épaissit ; en sucre, s'il le garde : ce que dit la rangée du corps (etatDe). Quand un second cœur en prend la moitié, ou
+  // que l'observateur vient de frapper, le bilan ne tranche pas : « reste à ».
+  function ouVa() {
+    const a = R[0], b = R[1], E = ETATS_GAIN;
+    if (!gagne(a) || a.frappe || b.frappe || 2 * (a.tresors - b.tresors) >= a.net) return SENS_TRESOR.reste;
+    return etat.e === E.grandit || etat.e === E.epaissit ? SENS_TRESOR.corps : etat.e === E.garde ? SENS_TRESOR.sucre : SENS_TRESOR.reste;
+  }
   function tresor(vue) {
     const h = coeurDe(vue), a = R[0], b = R[1];
-    if (h < 0 || a.p < 0 || b.p !== a.p - 1 || rnd(vue.coeurs[h + CO_TRESOR]) >= rnd(vue.coeurs[h + CO_PLAFOND])) return 0;
+    if (h < 0 || a.p < 0 || b.p !== a.p - 1) return 0; const lu = lireTresor(vue, h / CO_LARGEUR); if (lu.plein || lu.plafond <= 0) return 0;
     const depuis = vue.coeurs[h + CO_TRESOR] - a.tresor, d = Math.abs(depuis) >= TRESOR_BOUGE ? depuis : a.tresor - b.tresor;
-    return d >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse : a.bon && a.s >= 1 && a.net > NEUTRE && a.phi <= CONCENTRATION_PUITS ? SENS_TRESOR.sec : SENS_TRESOR.reste;
+    return d >= TRESOR_BOUGE ? SENS_TRESOR.monte : d <= -TRESOR_BOUGE ? SENS_TRESOR.baisse : ouVa();
   }
 
   // (T2b-12, 4) La cause se choisit une fois par pouls, et se tient deux pouls au moins : « Flocon riche coupé de toi » restait jusqu'à onze secondes après que le bras y était revenu. Ce qu'elle dit d'un
@@ -311,7 +322,7 @@ export function creerGain() {
     if (etat !== AUCUN && dansLeSens(modele.cause, etat.e)) vu.push(`${etat.texte}.`);
     const suite = b.p === a.p - 1 && a.bon, dT = a.tresors - b.tresors;
     if (suite && !a.frappe && a.s >= 1 && a.net > NEUTRE && dT > -TRESOR_BOUGE) vu.push(partageGain(a.s, Math.min(a.s, rnd(dT)), a.tresors > a.tresor));
-    if (modele.tresor === SENS_TRESOR.sec) vu.push(TRESOR_SEC);
+    if (modele.tresor >= SENS_TRESOR.reste && gagne(a) && a.phi <= CONCENTRATION_PUITS) vu.push(TRESOR_SEC);
     if (suite && pousse && dT <= -TRESOR_BOUGE) vu.push(TRESOR_POUSSEE);
     const flocons = []; for (let g = 0; g < CG_NB_FLOCONS; g++) flocons.push([nomFlocon(nomDe(vue, g)), rnd(x[g])]);
     const qui = rivaleSeule(vue, presentes(vue)), avec = echangesAvec(qui), T = ['Revenu', 'Entretien', 'Pertes', 'Échanges'];
