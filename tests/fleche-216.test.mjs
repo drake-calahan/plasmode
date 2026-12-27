@@ -74,12 +74,9 @@ test('216 a : la carte glisse ou change de taille pendant son demi-tour : elle r
   const { voir } = posee(); voir(320, A, { temps: 50 }); const L = []; for (let k = 0; k <= 15; k++) L.push(k); let q0 = null;
   for (const k of L) { const [l, h] = k < 8 ? [1400, 966] : [1100, 760], q = voir(321, B, { temps: 50 + k / 60, l, h }), d = dessin(q), c = q.camera.echelle; if (q0 !== null) assert.ok(entre(d.autour, q0.autour) < 0.08 && Math.abs(d.loin / c - q0.loin) < 1.2, `image ${k}`); q0 = { autour: d.autour, loin: d.loin / c }; }
 });
-test('216 a : la cellule qui tombe change, dans le même camp : elle tourne de ce peu, par le plus court, puis revient', () => {
-  const HAUT = [[66, 49, 1]], BAS = [[66, 56, 1]], { voir } = posee(TAILLES[0], HAUT); let tic = 320, t = 50; voir(tic, HAUT, { temps: t });
-  for (const K of [BAS, HAUT]) {
-    const debut = dessin(voir(tic, K === BAS ? HAUT : BAS, { temps: t + 0.4 })).pointe, L = []; tic++; t += 0.5; for (let k = 0; k <= 20; k++) L.push(dessin(voir(tic, K, { temps: t + k / 60 })).pointe);
-    const fin = entre(L.at(-1), debut); assert.ok(fin > 1 / 20 && fin < 0.4, `elle tourne de ${fin} tour`); for (const [k, a] of L.entries()) assert.ok(entre(a, debut) <= fin + 1e-9, `image ${k} : par le plus long`);
-  }
+test('216 a et 219 b : la cellule qui tombe change, dans le même camp et le même combat, et sa pointe touche encore ce contact : elle ne bouge ni ne tourne', () => {
+  // (forme d'avant : « elle tourne de ce peu, par le plus court, puis revient » ; elle visait alors de loin la cellule qui tombe, et non le contact)
+  for (const T of TAILLES) { const { voir, q } = posee(T, [[66, 49, 1]]), a = dessin(q); for (let t = 321; t < 360; t++) { const b = dessin(voir(t, [[66, t % 20 < 10 ? 56 : 49, 1]])); assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 1e-6 && entre(a.pointe, b.pointe) < 1e-6, `${T[0]}, tic ${t}`); } }
 });
 test('216 a : sans l\'heure de l\'écran, le demi-tour suit la partie : trois dixièmes de seconde plus tard, elle est à sa place', () => {
   const { voir, q } = posee(), debut = dessin(q); voir(321, B); const fin = dessin(voir(324, B)), apres = dessin(voir(330, B)); assert.ok(entre(fin.autour, debut.autour) > 0.35); assert.ok(Math.hypot(fin.x - apres.x, fin.y - apres.y) < 1e-6);
