@@ -184,7 +184,8 @@ test('161 (i) : la ligne du carnet et la bulle de première rencontre se taisent
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   assert.match(src, /ordreEnCours\(/); assert.match(src, /casesBarre\(/); assert.match(src, /barre/);
   // (la suite n'ouvre pas principal.js : ses deux règles s'y lisent) la ligne se tait, et le temps de la bulle attend la fin de l'ordre
-  assert.match(src, /vise = ordreEnCours\(etat\), dite = vise \? null : carnet\.ligne\(\), bulleVue = rencontres && !vise \?/);
+  // (refondu, décisions 206 d et 208 b 4 : la ligne passe par ligneDuBas ; forme d'avant : « dite = vise ? null : carnet.ligne() »)
+  assert.match(src, /vise = ordreEnCours\(etat\), bulleVue = rencontres && !vise \?/); assert.match(src, /ligne = vise \? null : dite/);
   // (refondu, S1-2c3, 161 h : le temps de la bulle attend aussi la fin d'une proposition. Forme d'avant : rencontres.avancer(temps, e.pause || ordreEnCours(e)))
   assert.match(src, /rencontres\.avancer\(temps, e\.pause \|\| ordreEnCours\(e\) \|\| propositions\.proposition\(\) !== null\)/);
 });

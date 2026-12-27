@@ -115,8 +115,9 @@ test('172 (c) 4 : l\'Économie écrit la cause sous le gain, à ses deux tailles
     const doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true } }); hud.disposer(l, h, { u1: true });
     hud.image(m); const e = role(hud.racine, 'economie-cause'); assert.equal(net(e.textContent), dit); assert.equal(e.hidden, false);
     hud.image(de({ texte: '', ton: 'etat', tresor: 0, feuille: null, version: 2 })); assert.equal(role(hud.racine, 'economie-cause').hidden, true);
-    // une bulle ancrée à l'Économie se pose sous son bas : la ligne de la cause l'a descendu, quand le panneau est plein
-    const bulle = ec => placeBulle(d, camera, { id: 'x', titre: 'Titre', texte: 'Une bulle.', ancre: { genre: 'place', place: 'economie' } }, undefined, null, [], ec).y;
+    // une bulle sait la hauteur du panneau : la ligne de la cause l'a descendu, quand il est plein
+    // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas, la hauteur se lit dans ce qu'elle évite ; forme d'avant : le haut d'une bulle posée sous l'Économie)
+    const bulle = ec => placeBulle(d, camera, { id: 'x', titre: 'Titre', texte: 'Une bulle.', ancre: { genre: 'place', place: 'economie' } }, undefined, null, ec).economie.h;
     const ec = { ...m.bandeau.economie, plein: 'Ton trésor est plein, le surplus se perd. '.repeat(3), corps: 'Ton corps est trop mince pour porter son sucre. '.repeat(3) }, y1 = bulle(ec), y0 = bulle({ ...ec, cause: null }); assert.ok(y1 >= y0 + 19 * d.e - 1e-6, `${l} × ${h} : ${y0} puis ${y1}`);
   }
 });

@@ -5,6 +5,7 @@
 // pouls » se dit à partir de la deuxième faim de suite : à la première, l'annonce se démentait au pouls suivant. (c) Dans un aperçu, l'Entretien et les
 // Pertes se disent en mots, « 1 S de moins », « 1 S de plus » ; le Revenu et les Échanges gardent leur signe.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-s2e.mjs (D).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -18,8 +19,8 @@ import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { lecteurDuMonde, rejouerNeuf } from './aides/rejeu-neuf.mjs';
 
 const net = t => t.replaceAll('\u00a0', ' ');
-const RIEN = 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', RIEN_COURT = 'Ton cœur part manger', RIEN_DEPART = 'Peu de sucre arrive ici : ton cœur part dans 1 pouls';
-const FAIM = 'Ton cœur a faim : il part vers ce qui te nourrit', FAIM_COURT = 'Ton cœur a faim : il part manger', FAIM_DEPART = 'Ton cœur a faim : il part dans 1 pouls';
+const RIEN = 'Peu de sucre arrive ici : ton cœur part vers ce qui te nourrit', RIEN_COURT = 'Ton cœur part manger', RIEN_DEPART = 'Peu de sucre arrive ici : ton cœur part dans 6 s';
+const FAIM = 'Ton cœur a faim : il part vers ce qui te nourrit', FAIM_COURT = 'Ton cœur a faim : il part manger', FAIM_DEPART = 'Ton cœur a faim : il part dans 6 s';
 const cameraDe = (v, L = 1400, H = 966) => { const c = creerCamera({ largeur: v.W, hauteur: v.H }); redimensionner(c, L, H); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 }); return c; };
 const CORPS = [...goutte(52, 52), ...segment(55, 52, 66, 52), ...segment(66, 52, 66, 40)];
 /** Un cœur en marche (`faim` ≥ 3, sa cible) ou à la veille de marcher (`faim` 1 ou 2, l'échéance du champ 48). */
@@ -38,10 +39,10 @@ test('181 (a) : un cœur en marche ne dit « a faim » que le Trésor vide et le
   for (const t of [RIEN, RIEN_COURT, RIEN_DEPART]) assert.deepEqual(relever(t), [], decrireManques(t, relever(t)));
 });
 
-test('181 (a) : avant le départ, sans place pour le mot long, le court le dit : « Ton cœur part dans 1 pouls »', () => {
+test('181 (a) : avant le départ, sans place pour le mot long, le court le dit : « Ton cœur part dans 6 s »', () => {
   const v = lire({ faim: 2 }), r = creerRessenti(); r.trame(v);
   const poser = L => { const c = cameraDe(v, L, 844); return placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 8 * t.length }).etiquettes.filter(e => e.genre === 'faim').map(e => net(e.texte)); };
-  assert.deepEqual(poser(1400), [RIEN_DEPART]); assert.deepEqual(poser(390), ['Ton cœur part dans 1 pouls']);
+  assert.deepEqual(poser(1400), [RIEN_DEPART]); assert.deepEqual(poser(360), ['Ton cœur part dans 6 s']);   // (« 6 s » tient à 390 ; avant, « 1 pouls » n'y tenait pas)
 });
 
 /** Ses deux parties, rejouées une fois : à chaque tic, ce que la carte dit du cœur, et ce que la trame en porte. */

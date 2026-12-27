@@ -51,7 +51,7 @@ export function feuilleGisement({ reste, colonie, cran, prevu, equilibre, epuise
     pourquoi: [
       `Retenue ${nom} : prévu ${virgule(prevu)} P par pouls.`,
       equilibre < 0 ? 'Au rythme prévu, aucun équilibre : la colonie se vide.' : `Au rythme prévu, la colonie tient à ${entier(equilibre)} P.`,
-      epuisement < 0 ? 'À ce rythme, elle ne s\'épuise pas.' : `Vide dans ${entier(epuisement)} pouls.`,
+      epuisement < 0 ? 'À ce rythme, elle ne s\'épuise pas.' : `Vide dans ${dureeDite(6 * Math.round(epuisement))}.`,
     ],
   };
 }
@@ -66,6 +66,8 @@ export const ligneAutodigestion = a => `· autodigestion du sel ${dixieme(a)} S`
 export const BOUTON_DEPLACER = 'Déplacer le cœur';
 // (Lot I5-carmin-b, décision 145 h, voie P2) la feuille de l'épingle qui attend la nouvelle cible de [Remplacer]
 export const LIGNE_REMPLACER = 'Touche la nouvelle cible de l\'épingle.';
+/** (Décision 211-4) La même ligne pour l'épingle qui garde un ordre à elle, par son type (TYPES_EPINGLE) : une Morsure (5) vise la rivale, un Tenir (6) ton corps. */
+export const LIGNES_REMPLACER = gele({ 5: 'Touche la rivale là où ta Morsure doit mordre.', 6: 'Touche ton corps, ou un flocon que tu tiens : ton Tenir y va.' });
 /** (Lot I2b) Les lignes de l'état transitoire de [Déplacer le cœur] (§ 3.3, Choix) : la cible attendue, et le refus écrit
  * d'un toucher hors du corps (« hors du corps »), qui annule. */
 export const LIGNES_DEPLACER = gele({
@@ -111,7 +113,7 @@ export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche
     // (décision 96 d, lot I3) le cœur déplacé nommé (apercu.coeur : rang + 1 ; 0 non nommé)
     else { trajet = trajetDit({ ...apercu, tresor }); pourquoi.push(`Déplacement${apercu.coeur > 0 ? ` du cœur ${entier(apercu.coeur)}` : ''} : ${trajet}`); }
   }
-  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${entier(faim)} pouls`], pourquoi, trajet };
+  return { vu: marche !== null && marche < -1 ? [base.vu] : [base.vu, `Faim : ${dureeDite(6 * Math.round(faim))}`], pourquoi, trajet };
 }
 
 /**
@@ -288,9 +290,9 @@ export const LIGNES_ACTE_II = gele([
   ligne('dedale.faim', 'conseil', g => `${g.faim === 0 ? 'Peu de sucre arrive à ton cœur' : 'Ton cœur a faim'}. Il ne bouge que si tu le mènes : [Déplacer le cœur], c'est gratuit.`),
   ligne('dedale.marche', 'aparte', 'Son cœur se met en route. Il suit ses propres fils.'),
   ligne('dedale.culDeSac.aparte', 'aparte', "Le couloir s'arrête sur le grain. Il ne mène nulle part."),
-  ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde la branche, ou rends-la : [Rétracter].'),
-  ligne('dedale.rendu.aparte', 'aparte', 'Elle a retiré une branche. Là où elle est passée, elle ne repousse pas.'),
-  ligne('dedale.rendu.conseil', 'conseil', 'Une branche rendue laisse sa trace : tes pointes n\'y repoussent pas de sitôt. La lentille Traces la montre.'),
+  ligne('dedale.culDeSac.conseil', 'conseil', 'Ce couloir ne mène nulle part : son flocon te nourrit, la sortie est ailleurs. Garde ce bras, ou rends-le : [Rétracter].'),
+  ligne('dedale.rendu.aparte', 'aparte', 'Elle a retiré un bras. Là où elle est passée, elle ne repousse pas.'),
+  ligne('dedale.rendu.conseil', 'conseil', 'Un bras rendu laisse sa trace : tes pointes n\'y repoussent pas de sitôt. La lentille Traces la montre.'),
   ligne('dedale.siteMur', 'conseil', 'Un site de ton corps est mûr. Touche-le : sa feuille montre ce qu\'il peut devenir. Touche une carte, puis [Confirmer].'),
   ligne('dedale.gagne', 'aparte', 'Son premier cœur a passé le dernier cercle.'),
   ligne('dedale.perdu', 'aparte', "Son premier cœur n'a pas passé le dernier cercle."),
@@ -515,7 +517,7 @@ export const SIGNES_ECHANGE = gele({
  */
 export function feuilleProposition({ souche = 2, pulsions = [], genre = 0 } = {}, propose) {
   const nom = nomSouche(souche);
-  const pourquoi = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S sur 10 pouls', `Elle prépare : ${nomAction(genre)}`];
+  const pourquoi = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S en 60 s', `Elle prépare : ${nomAction(genre)}`];
   if (propose === null) return { vu: [`${nom} ne propose plus de Troc`], pourquoi };
   return {
     vu: [`${nom} te propose un Troc · encore ${secondes(propose.reste)} s`, `Tu reçois ${propose.x} ${lettre(propose.k1)}, tu donnes ${propose.y} ${lettre(propose.k2)}`],

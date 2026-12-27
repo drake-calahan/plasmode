@@ -17,13 +17,15 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const REMEDE = Object.freeze({ coupe: 'recoudre', plaie: 'attendre', rivale: 'mordre', usure: 'mordre', mur: 'contourner', dabord: 'servir', sucre: 'nourrir' });
+/** Le remède d'une cause ; (208) derrière une épingle qui ne porte pas « d'abord » (`place`), garder moins d'Appels à la fois, comme pour le sucre. */
+export const remedeDe = o => (o.cause === 'dabord' && o.place ? REMEDE.sucre : REMEDE[o.cause]);
 const LOIN = 1e9, rivale = o => o > 1 && o < 5;
 const haut = (o, sinon) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] ?? sinon;
 
 /**
  * La vérité du monde `m` : `suivre()`, après chaque tic, rend une Map numéro → null (l'épingle vit, mais n'est pas un Appel) ou { cause (la première vraie dans l'ordre
  * mur, coupe, plaie, rivale, usure, dabord, sucre), vrai (chacune à part), fin (les tics avant que se ferme la plaie que vise sa pointe), arrive, avance (un record à ce
- * tic), marche (un record il y a moins de cinq secondes) }.
+ * tic), marche (un record il y a moins de cinq secondes), ouvre (décision 211-5 : les tics avant que s'ouvre la première des cellules en plaie devant sa tête, 0 sans elle) }.
  */
 export function creerVerite(m) {
   const { L, N } = m, V = [...m.voisin], X = i => i % L, Y = i => (i / L) | 0, avant = new Uint8Array(N), morts = [], B = new Map();
@@ -49,14 +51,15 @@ export function creerVerite(m) {
     }
     return vu;
   }
-  // (190 b) une autre épingle passe d'abord, et celle de rang r en a reçu moins depuis un pouls (les six cases de dix tics de la règle)
+  // (190 b) une autre épingle passe d'abord, et celle de rang r en a reçu moins depuis un pouls (les six cases de dix tics de la règle) ; (208) sans [D'abord], une autre a reçu dix fois plus
   function derriere(o, r) {
-    const d = o.epingleDabord?.[0] ?? 0, I = o.etat.intentions; if (d === 0 || I[r].n === d) return false;
+    const d = o.epingleDabord?.[0] ?? 0, I = o.etat.intentions; if (I[r].n === d) return false;
     const s = I.map(() => 0); for (let c = 0; c < 42; c += 7) for (let k = 0; k < s.length; k++) s[k] += o.serviesEpingles[c + k + 1];
+    if (d === 0) return s.some(n => 10 * s[r] < n);
     const p = I.findIndex(e => e.n === d); return p >= 0 && (s[r] === 0 || s[r] < s[p]);
   }
   function etat(D, vu, apres) {
-    const o = m.organismes[1]; let d = LOIN, detache = LOIN, libres = 0, prises = 0, plaies = 0, vise = false, fin = 0;
+    const o = m.organismes[1]; let d = LOIN, detache = LOIN, libres = 0, prises = 0, plaies = 0, vise = false, fin = 0, ouvre = 0;
     for (let k = 0; k < o.n; k++) { const i = o.liste[k]; if (vu[i]) d = Math.min(d, D[i]); else detache = Math.min(detache, D[i]); }
     for (let k = 0; k < o.n; k++) {
       const i = o.liste[k]; if (!vu[i] || D[i] !== d) continue;
@@ -65,12 +68,12 @@ export function creerVerite(m) {
         const j = i + q; if (!(D[j] < d)) continue;
         const a = Y(i) * L + X(j), b = Y(j) * L + X(i), diag = a !== i && a !== j;
         if (rivale(m.proprio[j]) || (diag && (rivale(m.proprio[a]) || rivale(m.proprio[b])))) prises++;
-        else if (m.mur[j] || (diag && (m.mur[a] || m.mur[b])) || m.proprio[j] === 1) continue; else if (plaie(j)) plaies++; else libres++;
+        else if (m.mur[j] || (diag && (m.mur[a] || m.mur[b])) || m.proprio[j] === 1) continue; else if (plaie(j)) { plaies++; ouvre = ouvre === 0 ? plaie(j) : Math.min(ouvre, plaie(j)); } else libres++;
       }
     }
     const mortes = morts.some(x => x[1] > m.tic - 100 && D[x[0]] <= d + 10), vrai = { mur: d >= LOIN, coupe: detache < d, plaie: vise || (plaies > 0 && libres === 0), rivale: libres === 0 && plaies === 0 && prises > 0, usure: mortes, dabord: apres };
     vrai.sucre = !vrai.coupe && !vise && libres > 0 && !mortes && !apres;
-    return { d, vrai, fin, cause: Object.keys(vrai).find(c => vrai[c]) ?? 'sucre' };
+    return { d, vrai, fin, ouvre, cause: Object.keys(vrai).find(c => vrai[c]) ?? 'sucre' };
   }
   return { suivre() {
     const S = new Map(), org = m.organismes[1]; if (!org) return S;
@@ -81,7 +84,7 @@ export function creerVerite(m) {
       S.set(e.n, null); if (e.type !== 1 && e.type !== 2) return;
       let q = B.get(e.n); if (q === undefined || q.x !== e.x || q.y !== e.y) B.set(e.n, q = { x: e.x, y: e.y, D: distances(e.y * L + e.x), record: LOIN, t: m.tic });
       const s = etat(q.D, vu ??= relies(), derriere(org, rang)), avance = s.d < q.record; if (avance) { q.record = s.d; q.t = m.tic; }
-      S.set(e.n, { cause: s.cause, vrai: s.vrai, fin: s.fin, arrive: s.d === 0, avance, marche: s.d > 0 && m.tic - q.t < 50 && !(org.sansProgres[rang] >= 50) });
+      S.set(e.n, { cause: s.cause, vrai: s.vrai, fin: s.fin, place: (org.epingleDabord?.[0] ?? 0) === 0, ouvre: s.ouvre, arrive: s.d === 0, avance, marche: s.d > 0 && m.tic - q.t < 50 && !(org.sansProgres[rang] >= 50) });
     });
     return S;
   } };
@@ -102,14 +105,14 @@ export function creerCompte() {
       if (w.arrive || w.avance) { q.k = 0; q.muet = 0; q.neuf = 50; q.J = {}; q.K = {}; }
       else {
         q.J[w.cause] = (q.J[w.cause] ?? 0) + 1; if (a === null) q.muet++; else q.K[a.cause] = (q.K[a.cause] ?? 0) + 1;
-        // le bras vient d'avancer : cinq secondes de silence sont dues, dix avant « il attend du sucre »
-        const cause = ++q.k < 100 ? null : haut(q.J), du = cause === 'sucre' ? 2 * q.neuf : q.neuf;
-        if (q.k === 200 || (cause !== null && cause !== 'sucre')) { R.tranches.push([tic, n, cause, haut(q.K, 'rien'), haut({ ...q.K, rien: Math.max(0, q.muet - du) }, 'rien')]); q.k = 0; q.muet = 0; q.neuf = 0; q.J = {}; q.K = {}; }
+        // le bras vient d'avancer : cinq secondes de silence sont dues, dix avant « il attend du sucre », ou avant une épingle mieux placée (208)
+        const cause = ++q.k < 100 ? null : haut(q.J), lente = cause === 'sucre' || (cause === 'dabord' && w.place), du = lente ? 2 * q.neuf : q.neuf;
+        if (q.k === 200 || (cause !== null && !lente)) { R.tranches.push([tic, n, cause, haut(q.K, 'rien'), haut({ ...q.K, rien: Math.max(0, q.muet - du) }, 'rien')]); q.k = 0; q.muet = 0; q.neuf = 0; q.J = {}; q.K = {}; }
       }
       if (a === null) { clore(q); continue; }
       R.affiches++; if (w.arrive || w.marche) R.reprise++;
       if (a.cause === 'plaie' && w.fin > 0) { R.temps[0]++; if (Math.abs(a.fin - tic - w.fin) > 10) R.temps[1]++; }
-      if (w.arrive || REMEDE[a.cause] === REMEDE[w.cause]) { clore(q); continue; }
+      if (w.arrive || remedeDe(a) === remedeDe(w)) { clore(q); continue; }
       R.autres++; const paire = `${a.cause} → ${w.cause}`, cle = `${paire} ${t0}`; R.paires[paire] = (R.paires[paire] ?? 0) + 1;
       if (cle !== q.cle) clore(q); q.cle = cle; q.suite = [tic, n, a.cause, w.cause, ++q.n];
     }

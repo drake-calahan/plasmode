@@ -57,8 +57,10 @@ test('172 (b) 3 : la croix seule est gardée, à sa taille, et elle prend le doi
   const bloc = STYLE.split('\n').find(l => l.startsWith('.hud .bulle-garde')); assert.ok(bloc, 'sa règle'); assert.match(bloc, /pointer-events: auto/); assert.match(bloc, /touch-action: none/);
   for (const c of ['width', 'height']) assert.match(bloc, new RegExp(`(?:[{;]\\s*)${c}: calc\\(44px \\* var\\(--e, 1\\)\\)`), `${c} : celle de la croix`);
   assert.doesNotMatch(bloc, /background|border(?!-box)/, 'rien ne s\'y voit');
-  const p = page(); p.montrer(bulle('pont', 60, 40)); const B = p.montrer(bulle('azur', 30, 80)); assert.ok(p.garde() !== null, 'la suivante ailleurs : la croix de la première');
-  assert.ok(Math.abs(p.garde().x - (B.x + B.l - 44 * p.d.e)) > 60 || Math.abs(p.garde().y - B.y) > 60, 'à la place d\'avant, pas à celle de la nouvelle');
+  // (refondu, décisions 206 d et 208 b 4 : toutes les bulles sont à la ligne du bas, la première est ici montée au-dessus de ce qu'elle désigne ; forme d'avant : deux places près de deux points, à plus de 60 px)
+  const p = page(), bas = p.montrer(bulle('azur', 30, 40)).y; let A = null; for (let y = 95; y > 60; y--) { A = { ...p.montrer(bulle('pont', 52, y)) }; if (A.y < bas - 20) break; }
+  t.mock.timers.tick(1000); const B = p.montrer(bulle('azur', 30, 40)); assert.ok(A.y < B.y - 20, 'la première est plus haut'); assert.ok(p.garde() !== null, 'la suivante ailleurs : la croix de la première');
+  assert.ok(Math.abs(p.garde().y - A.y) <= 1, 'à la place d\'avant, pas à celle de la nouvelle');
   t.mock.timers.tick(1000); assert.equal(p.garde(), null);
   // elle s'efface d'abord, encore là : sa croix répond ; elle suit sa chose : ce n'est pas un départ
   p.montrer(bulle('azur', 30, 80, { partante: true })); assert.equal(p.garde(), null); p.montrer(bulle('azur', 34, 80)); assert.equal(p.garde(), null);

@@ -10,7 +10,7 @@
 //   - les cartes de titre de chaque lieu (textes/campagne.js), de fin de lieu ([Continuer], [Rejouer]) et « Fin de l'acte I »
 //     ([Rejouer l'acte]) ;
 //   - sur une toile propre, sous les boutons : la Solidité, les menaces en tirets, les épingles des rivales, les Poussées,
-//     les cicatrices (couchesJ2), et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
+//     et les cellules du fantôme (champ 22 : bit 0 meurt, bit 1 tombe, bit 2 région).
 // Il ne lit que la trame (vue), la caméra, les états du contrôle et les modèles de hud.js ; ses boutons passent par
 // controle.bouton(nom, k, t) ou par les `actions` de la page (cartes, fantôme de carte).
 import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGEE, placeRefus, surDisque, zoneFantome, placeAlerte } from './hud.js';
@@ -30,6 +30,7 @@ import { releverFin } from './fin-azur.js';
 import { lignesFin, ligneStockFin, COEUR_DEVORE } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
+import { pageDesSignes } from './legende-signes.js';
 
 /** (Lot V1) L'écart entre le bas du panneau Objectif et la Menace, à l'échelle 1 (ECART_U1 de hud.js). */
 const ECART_MENACE = 8;
@@ -94,7 +95,7 @@ const COULEURS = {
   // (lot I3b) le voile du Phage (§ 2.4) ; le glyphe des sites (trait et remplissage d'un organe)
   voilePhage: 'rgb(150, 80, 210)', site: 'rgba(255, 236, 170, 0.95)', organe: 'rgba(255, 236, 170, 0.35)',
   meurt: 'rgba(255, 92, 70, 0.55)', tombe: 'rgba(255, 190, 70, 0.45)', rentre: 'rgba(10, 16, 22, 0.72)', region: 'rgba(240, 232, 205, 0.10)',
-  solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)', cicatrice: 'rgba(240, 232, 205, 0.12)', cicatriceBord: 'rgba(255, 154, 134, 0.9)',
+  solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)',
   stock: 'rgba(250, 244, 226, 0.7)',
   souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
   fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0', hausse: 'rgba(120, 235, 160, 0.55)', baisse: 'rgba(255, 110, 90, 0.55)',
@@ -139,9 +140,10 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (lot S1-1d) la réponse d'un geste raté ; la page l'appelle aussi à l'Éveil, dont les places sont celles du J1
   // (contre-s1-1d.md, D1) `economie` et `monte` : la largeur vraie de l'Économie, le panneau Pouls monté (placeRefus de hud.js)
   function placerRefus(disposee, largeur, economie = 0, monte = false, haut = undefined) {
-    placer(refusLigne, placeRefus(disposee, largeur, economie, monte, haut)); refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
+    const r = placeRefus(disposee, largeur, economie, monte, haut); placer(refusLigne, r); ligneDite.x = r.x; ligneDite.y = r.y; ligneDite.l = r.l; ligneDite.h = r.h; refusLigne.style.fontSize = px(Math.round(16 * disposee.e));
     refusEconomie = economie; refusMonte = monte; refusHaut = haut; refusAlerte = disposee.alerte ?? null; refusPortrait = disposee.portrait === true;
   }
+  const ligneDite = { x: 0, y: 0, l: 0, h: 0 };   // sa place, donnée à la page tant qu'elle se voit (d.ligneDite)
   let refusEconomie = 0, refusMonte = false, refusPortrait = false, refusHaut = undefined, refusAlerte = null;
   const placer = (e, r) => {
     e.style.left = px(r.x); e.style.top = px(r.y); e.style.width = px(r.l); e.style.height = px(r.h);
@@ -316,10 +318,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (lot U1a, U1-1) la police et la hauteur des étiquettes à l'échelle de l'écran (refaites quand la disposition change)
   // (lot I4) `ton` : la couleur du texte (le ton d'alerte du Front commun), COULEURS.texte sinon
   const annonces = [];
+  let muets = null;   // (T2b-4, 206) les genres de mots que les signes disent
   const mots = creerMots();   // (163 c) les mots de la dernière image, que le contrôle lit
   let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
   // (décision 163 c) `genre`, `o` : ce que nomme le mot, pour le toucher (etiquettes.js)
+  const muette = (genre, o) => muets !== null && (muets.has(genre) || (genre === 'intention' && muets.has(o.genre) && ((o.genre !== 'sort' && o.genre !== 'morsure') || o.cible === 1)));   // un sort ou une Morsure qui n'est pas pour toi garde son mot
   function etiquette(t, x, y, ton, genre, o) {
+    if (muette(genre, o)) return;
     if (d.e !== echelleEtiquette) { echelleEtiquette = d.e; policeEtiquette = `${Math.round(14 * d.e)}px system-ui, sans-serif`; hauteurEtiquette = Math.round(18 * d.e); }
     const l = Math.round(largeurTexte(t) * d.e);
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);
@@ -402,8 +407,6 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (S2.frontCommun) etiquette(S2.frontCommun.texte, S2.frontCommun.x, S2.frontCommun.y, S2.frontCommun.alerte ? COULEURS.menace : COULEURS.texte, 'frontCommun', null);
     optionsCouches.solidite = solidite; optionsCouches.echelle = d.e;
     const C = couchesJ2(vue, etat, camera, optionsCouches);
-    for (const c of C.cicatrices) { ctx.fillStyle = COULEURS.cicatrice; ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.fill(); cicatrice(c); }
-    nCicatrices = C.cicatrices.length;
     if (C.solidite) {
       for (const t of C.solidite.territoires) traits(t.segments, COULEURS.souches[t.org] ?? COULEURS.solidite, t.trait, PLEIN);
       for (const c of C.solidite.contours) traits(c.segments, COULEURS.solidite, 2, c.plein ? PLEIN : TIRETS);
@@ -416,7 +419,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     boitesAnnonces(vue, camera, d.e, largeurTexte, soucheDe, annonces);   // (réunion de T2a) où chaque mot se pose, l'un au-dessus de l'autre au besoin
     let a = 0;
     for (const e of C.epinglesRivales) {
-      ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
+      if (!muette('intention', e)) { ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill(); }   // (T2b-4, 219 d) sans mot, ce point ne disait rien à personne : son signe, ou son épingle, le remplace (signes.js)
       // (lot I4, § 2.3) la pastille du Troc proposé : un anneau de la souche autour de l'épingle
       if (e.pastille) { ctx.strokeStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
       if (e.texte) { const b = annonces[a++]; etiquette(e.texte, b.x, b.y, COULEURS.texte, 'intention', e); }
@@ -453,12 +456,6 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // des tableaux gardés d'un redessin à l'autre et comparés valeur à valeur : un redessin qui ne change rien n'alloue rien
   const AUCUNE = Object.freeze([]);
   const cleDecisions = [], cleCrans = [], cleCartes = [], cleProfil = [], cleGrande = [];
-  // (S1-1d, § 3.3 point 5) le bord en tirets d'une cicatrice : le disque seul (12 %) ne se voyait pas sur la peau
-  let nCicatrices = 0;
-  function cicatrice(c) {
-    ctx.setLineDash(TIRETS); ctx.strokeStyle = COULEURS.cicatriceBord; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(2, c.r), 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash(PLEIN);
-  }
   const presentes = [], BOUTONS_AUCUN = Object.freeze({ pouls: false, lame: false, lameArmee: false });
   // une clé s'ouvre, reçoit ses valeurs une à une (poser : réécrite où elle diffère) et se ferme : vrai si elle a changé
   let nCle = 0;
@@ -537,7 +534,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (o.x !== x || o.y !== y || o.l !== l || o.h !== h) { o.x = x; o.y = y; o.l = l; o.h = h; V.change = true; }
   }
   const sous = (e, haut) => { const h = e.hidden ? 0 : e.offsetHeight; return Number.isFinite(h) && h > 0 ? haut + h + ECART_MENACE : 0; };
-  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null } = {}) {
+  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null, muets: tus = null } = {}) {
+    muets = tus;
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
     // le marqueur de menace
@@ -638,7 +636,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       feuilleBasse = !!m.fantome;
       placer(duHud.feuille, feuilleBasse ? feuilleSousFantome : d.places.feuille);
     }
-    mesurerPanneaux(m.bulle != null || m.emergences?.length > 0 || m.motsCarte === true || m.menace != null);   // (S1-2c2) les mots de la carte les évitent aussi
+    mesurerPanneaux(m.bulle != null || m.emergences?.length > 0 || m.motsCarte === true || m.menace != null || muets !== null);   // (S1-2c2) les mots de la carte les évitent aussi ; (T2b-4) ses signes de même
     if (m.fantome) {
       // (lot I4) [Confirmer] grisé quand le contrôle le refuserait (confirmerInactif de hud.js)
       attribut(confirmer, 'aria-disabled', m.fantome.inactif ? 'true' : 'false'); attribut(confirmer, 'data-inactif', m.fantome.inactif ? '1' : '0');
@@ -663,6 +661,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     // (164 h) la bulle dit déjà la cause sous le doigt : la ligne se tait à l'œil et reste dans la page, qu'un lecteur d'écran la lise (WCAG 4.1.3)
     const muet = m.refusMuet === true;
     if (muet !== refusMuet) { refusMuet = muet; refusLigne.style.clipPath = muet ? 'inset(50%)' : ''; refusTexte.style.pointerEvents = muet ? 'none' : ''; }
+    // (décision 211, vu aux images à 390 px) sa place tant qu'elle se voit : elle s'écrit sur la table, et les mots de la carte et de l'aperçu ne vont pas dessous (principal.js)
+    d.ligneDite = dit !== null && montree === null && !muet ? ligneDite : null;
     const ton = m.refus == null || m.nouvelle === true ? COULEUR_ETAT : COULEUR_REFUS;   // (décision 154 c) un état n'est pas un refus ; (161 g) un ordre servi non plus
     if (ton !== refusTon) { refusTon = ton; refusLigne.style.color = ton; }
     if (dit !== null) {
@@ -874,8 +874,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       choix.style.cssText = 'max-width:32em;margin:16px auto 0;text-align:left'; b.style.cssText = 'min-height:44px;padding:8px 14px';
       ecrireChoix(); pied.push(choix);
     }
-    remplir(aide, [tete, lignes, ...pied]);
+    remplir(aide, [tete, lignes, ...pageDesSignes(creer, notions), ...pied]);   // (T2b-4, 206 b 5) « Les signes », sous les gestes
     cacher(); montrer(aide, true); montree = 'aide'; aide.scrollTop = 0;
   }
-  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, cicatrices: () => nCicatrices, mots: () => mots.liste, carteMontree: () => montree, disposition: () => d };
+  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, mots: () => mots.liste, noter: mots.noter, contexte: () => ctx, carteMontree: () => montree, disposition: () => d };
 }

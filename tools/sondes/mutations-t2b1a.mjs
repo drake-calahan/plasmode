@@ -15,7 +15,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const CP = 'src/logique/chemin-poussee.js', PO = 'src/logique/poussee.js', RG = 'src/logique/regles.js', RV = 'src/logique/rivales/rivale.js', CO = 'src/logique/coeur.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js';
 const OF = 'src/interface/offre.js', TO = 'src/interface/trace-ordres.js', TE = 'src/interface/textes/ressenti.js', HU = 'src/interface/hud.js', CT = 'src/interface/controle.js', PR = 'src/interface/propositions.js', CA = 'src/interface/carnet.js', EJ = 'src/interface/ecran-j2.js';
 const VO = 'src/interface/automates/vue-observee.js', PC = 'src/interface/automates/politique-contact.js', LC = 'src/logique/lieux/contact.json', LD = 'src/logique/lieux/dedale.json', AR = 'src/interface/arret.js', TM = 'src/interface/textes/ordres.js', A2 = 'src/interface/textes/acte2.js', CM = 'src/logique/commandes.js';
-const chemin = ['tests/poussee-chemin.test.mjs'], ecran = ['tests/poussee-ecran.test.mjs'], coeur = ['tests/coeur-ordre-191.test.mjs'], scriptes = ['tests/scriptes.test.mjs'], deplacer = ['tests/deplacer-coeur.test.mjs'], duree = ['tests/duree-coeur-186.test.mjs'], fenetre = ['tests/fenetre-197.test.mjs'], verifie = ['tests/verifier-197.test.mjs'];
+const chemin = ['tests/poussee-chemin.test.mjs'], ecran = ['tests/poussee-ecran.test.mjs'], coeur = ['tests/coeur-ordre-191.test.mjs'], scriptes = ['tests/scriptes.test.mjs'], deplacer = ['tests/deplacer-coeur.test.mjs'], duree = ['tests/duree-coeur-186.test.mjs'], fenetre = ['tests/fenetre-197.test.mjs'], verifie = ['tests/verifier-197.test.mjs'], conseils = ['tests/conseils-209.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // P : la Poussée fait son chemin (182 a, b, d ; 191 b)
@@ -70,13 +70,14 @@ const MUTATIONS = [
   ['C7', 'sur son flocon, l\'écran l\'y envoie encore', PR, 'if (pas[M[r]] > LOIN_DU_FLOCON) return { coeur', 'if (pas[M[r]] >= 0) return { coeur', coeur],
   ['C8', 'nourri, un endroit se marque', PR, '|| !affame(vue, r) || C[r * CO_LARGEUR + CO_CIBLE_X] >= 0', '|| C[r * CO_LARGEUR + CO_CIBLE_X] >= 0', coeur],
   ['C9', '[Cœur] armé, aucun endroit marqué', TO, "E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul, undefined, MOBILES) : null;", 'E.conseil = null;', coeur],
-  ['C10', 'la proposition ne revient pas', PR, 'if (ouverte[k] && p.revient > 0 && finie(k)) {', 'if (false) {', coeur],
-  ['C11', 'elle revient pour la même faim', PR, 'if (calme[k] === 1 && temps', 'if (temps', coeur],
-  ['C12', 'elle revient aussitôt', PR, 'REVIENT_COEUR = 60', 'REVIENT_COEUR = 1', coeur],
+  // (C10 à C12, lot T2b-6 : [Cœur] se tait, la ligne qui revient est [Lever] ; tests/conseils-209.test.mjs, avant tests/coeur-ordre-191.test.mjs)
+  ['C10', 'la proposition ne revient pas', PR, 'if (ouverte[k] && p.revient > 0 && finie(k)) {', 'if (false) {', conseils],
+  ['C11', 'elle revient pour la même faim', PR, 'if (calme[k] === 1 && temps', 'if (temps', conseils],
+  ['C12', 'elle revient aussitôt', PR, 'REVIENT_LEVER = 60', 'REVIENT_LEVER = 1', conseils],
   ['C13', 'la leçon du Dédale attend un pas qui ne vient plus', CA, "evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR)", "evenement(E.coeurDeplace, (a1, a2, a3) => a3 === JOUEUR)", coeur],
   ['C14', 'l\'automate de l\'écran croit son cœur toujours en route', VO, 'o.coeur.cible?.x ?? -1', 'o.coeur.cible?.x ?? 0', coeur],
   ['C15', 'le Scripté renvoie un cœur déjà sur son flocon', PC, 'if (pas <= LOIN_DU_FLOCON) return;', '', scriptes],
-  ['C16', 'la proposition tait que c\'est gratuit', TM, "rapproche-le du flocon, c\\'est gratuit'", "rapproche-le du flocon'", coeur],
+  // (C16 ôtée, lot T2b-6 : la proposition du [Cœur], qui disait que c'est gratuit, se tait)
   // (197 a) l'ordre donné à un cœur affamé est gratuit jusqu'au bout
   ['C17', 'rassasié en route, il paie', CO, 'return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H); }', 'return coeurAffame(monde, org, H); }', deplacer],
   ['C18', 'rassasié en route, il garde le pas de la faim', CO, 'coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse', deplacer],

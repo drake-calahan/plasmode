@@ -37,7 +37,7 @@ const MUTATIONS = [
   ['B5', 'au téléphone aussi', LE, 'f.court = ordre > 0 ? motOrdreCourt(ordre) : affame', 'f.court = affame', ordonne],
   ['B6', 'pendant l\'ordre, la faim annonce encore un départ', VE, ' || ordreDuCoeur(vue, r) > 0) return null;', ') return null;', ordonne],
   ['B7', 'la fiche ne dit pas l\'ordre', EV, 'pourquoi: ordre > 0 ? [', 'pourquoi: false ? [', ordonne],
-  ['B8', 'pendant l\'ordre, l\'écran propose de rapprocher le cœur', PR, 'ordreDuCoeur(vue, r) > 0 || tic - Math.max', 'tic - Math.max', ordonne],
+  ['B8', 'pendant l\'ordre, [Cœur] armé marque encore où l\'envoyer', PR, 'envoye = (r, vue) => ordreDuCoeur(vue, r) > 0;', 'envoye = () => false;', ordonne],
   ['B9', 'le cœur en route, « Trésor plein » dit encore de le déplacer', HU, " && ordreDuCoeur(vue, 0) === 0 && ordreDuCoeur(vue, 1) === 0 && deplacerCoute", ' && deplacerCoute', ordonne],
   // C : une Morsure hors de portée qui mordra (186 c)
   ['C1', '« Trop loin » reste, même quand l\'aperçu la voit mordre', HU, '(yArrive(vue, c, defaut) ? MORSURE_ARRIVE : defaut', '(false ? MORSURE_ARRIVE : defaut', arrive],
@@ -60,14 +60,13 @@ const MUTATIONS = [
   ['F3', 'le passage ouvert, la bulle du Relier reste', RC, 'if (id === \'relier\' && ouvert) fin = true;', '', petites],
   ['F4', 'un passage déjà ouvert la fait venir', RC, 'if (k === K.relier && passageDe(vue, r).ouvert) {', 'if (false) {', petites],
   ['F5', 'au portrait, la première rencontre se compte vue sans se voir', HU, '(d.u1 === true || d.portrait || proposition) ?', '(d.u1 === true || proposition) ?', petites],
-  ['F6', 'haute, elle couvre la ligne du carnet', HU, 'Math.min(P.feuille.y + marge, P.carnet.y - h)', 'P.feuille.y + marge', petites],
+  // (T2b-4, décision 208 b 4) F6, « haute, elle couvre la ligne du carnet », est retirée : elle a sa place, et la ligne attend (mutations-t2b4.mjs, L)
   ['F7', 'une proposition se pose par-dessus', PA, 'contexte.rencontre = rencontres !== null && rencontres.montree();', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', petites],
   ['F8', 'la case bat six secondes', BA, 'ordre-propose 0.625s ease-in-out 8 alternate', 'ordre-propose 0.75s ease-in-out 8 alternate', petites],
   ['F9', 'son battement fini, plus rien ne la marque', BA, 'box-shadow: 0 0 0 2px ${K.bordArmee}; animation:', 'animation:', petites],
   // R : ce que la réunion faisait se couvrir ou se contredire
   ['R1', 'deux annonces d\'Azur s\'écrivent l\'une sur l\'autre', AN, 'o.y = q.y - (o.h + q.h) / 2 - 2; k = -1;', '', reunion],
-  ['R2', 'la bulle dit « a faim » d\'un cœur qui a du sucre', PR, '? null : COEUR_PEU_DE_SUCRE', '? null : null', reunion],
-  ['R3', 'montrée, elle change sous les yeux', PR, 'if (tient[k] === 0) lieux[k].texte =', 'lieux[k].texte =', reunion],
+  // (R2 et R3 ôtées, lot T2b-6 : la proposition du [Cœur] se tait, et avec elle ses deux textes. Formes d'avant : « a faim » d'un cœur qui a du sucre ; montrée, elle change)
   ['R4', 'deux mots de la mêlée se posent l\'un sur l\'autre', RE, ' POSEES.ajouter(o.x, o.y, o.l, h);', '', mots],
   ['R5', 'l\'automate ne lit pas la loupe de la rivale', AU, 'fermer(); toucher(b); dansLaLoupe(d.x, d.y);', 'fermer(); toucher(b);', rejeu],
   ['R6', 'une fiche ouverte, les mots évitent la place d\'en bas de la ligne du carnet', PA, '? placeCarnet(d, etat, placeLigneMontee) : null', '? d.places.carnet : null', reunion],

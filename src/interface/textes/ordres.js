@@ -35,10 +35,10 @@ export const AIDES = Object.freeze({
   coeur: () => prix('Cœur : touche une cellule éclairée de ton corps', `${PRIX_PAS}\u00a0S par pas, gratuit s\'il a faim`),
   lame: () => prix('Lame : trace un trait en travers d\'une veine', PRIX_LAME),
 });
-/** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : sa case le dit avant qu'on l'arme, la ligne d'aide avant le trait, avec
- * le remède ; `nom` : celui de la case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf). */
-export const LAME_SANS_APPEL = Object.freeze({ mot: 'Lame\nchez toi', nom: 'Lame, chez toi seulement. Aucun Appel libre pour couper une rivale.',
-  aide: I('Aucun Appel libre : la Lame ne coupe que chez toi. Lève une épingle pour couper une rivale.') });
+/** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : la ligne du bas le dit avant le trait, au survol, au clavier et quand on l'arme ; `nom` : celui de la
+ * case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf) ; puis la case changeait de mot (« Lame chez toi ») :
+ * un bouton qui change de nom fait douter du nom (208 b, 5, réponse du 26/12). Il garde ses tirets. */
+export const LAME_SANS_APPEL = Object.freeze({ nom: 'Lame, sans Appel libre', aide: I('Sans Appel libre, la Lame ne coupe que ton corps.') });
 /**
  * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, les Appels `libres` et si la Lame `eclaire` une cellule d'une rivale : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
  * plusieurs touchers à perdre ; les autres ordres se désarment par leur case) ; null au repos.
@@ -58,6 +58,7 @@ export const dabordRalentit = n => I(`[D'abord] ralentit ${n > 1 ? 'les autres b
 export const BULLES = Object.freeze({
   prendre: 'Prendre ce flocon', explorer: 'Explorer jusqu\'ici', tropLoin: 'Trop loin', limite: 'À la limite de ta portée', feuille: 'Ouvrir sa feuille',
   tenirBras: 'Tenir ce bras', tenirFlocon: 'Tenir ce flocon', tenirRien: 'Rien à tenir ici',
+  mordreIci: 'Mordre ici', mordreRien: 'Rien à mordre ici', dejaMordue: 'Ta Morsure est déjà ici',   // (décision 211-4) la nouvelle place d'une Morsure que [Remplacer] déplace
   servir: 'Servir d\'abord', plusServir: I('Déjà servie d\'abord : ne plus l\'être'), prendreDabord: 'Prendre ce flocon d\'abord', explorerDabord: 'Explorer ici d\'abord', dabordRien: 'Rien à servir ici', dabordSeul: I('Un seul Appel : tout y va déjà'), dabordPlein: I('Passage ouvert et plein : rien n\'y pousse'),   // (186 f) un Relier
  
   envoyer: 'Envoyer la Route', complete: 'Route complète', courte: I('Encore un jalon : vise plus loin'),
@@ -79,12 +80,9 @@ export function texteJalon(rang, cause) {
 }
 /** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
 export const TEXTES_PROPOSITIONS = Object.freeze({
-  mordre: I('Ton corps la touche : mords maintenant'), relier: prix('Le scalpel va couper ce bras : relie-le à l\'autre'), coeur: I('Ton cœur a faim ici : rapproche-le du flocon, c\'est gratuit'),   // (décisions 191 a et 197 a ; avant, sans « c'est gratuit »)
- 
+  mordre: I('Ton corps la touche : mords maintenant'), relier: prix('Le scalpel va couper ce bras : relie-le à l\'autre'),
   route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
 });
-/** (Réunion de T2a) La proposition du Cœur quand son Trésor n'est pas vide : ce que dit son étiquette (décision 181 a), et non « a faim ». */
-export const COEUR_PEU_DE_SUCRE = I('Peu de sucre arrive ici : rapproche ton cœur du flocon, c\'est gratuit');
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */
 export const bulleRelier = n => I(`Relier · ${cellules(n)}`);
@@ -99,7 +97,7 @@ export const feuilleCouture = n => ({ vu: [I(`Relier : ${cellules(n)} à pousser
 export const ligneBrasMort = n => I(`Ce bras ne mène à rien : ${cellules(n)}`);
 export const feuilleBranche = n => ({ vu: [ligneBrasMort(n)], pourquoi: [I('Au bout, ni flocon à manger, ni Appel, ni cœur. Rétracté, il rend une part de sa matière à ton corps. Laissé, il s\'amincit seul, le plus souvent.')] });
 /** (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend. */
-export const effetRetracter = (n, s) => I(`${cellules(n)} rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 3 pouls`);
+export const effetRetracter = (n, s) => I(`${cellules(n)} rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s`);
 /** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */
 export const texteCoutureRefusee = (cause, n = 0, part = true) => I(cause === null ? `Un seul bras ici : rien à relier.${part ? ' Ton Appel y va.' : ''}` : `${texteRelierRefuse(cause, n)}.${part ? ' Ton Appel y va seul.' : ''}`);
 /** (158 d, 164 f) Ce qu'un Relier posé a fait : `faites` cellules sur `n` ; `ouvert` : le passage s'est ouvert, les cellules libres repoussent. */

@@ -47,7 +47,8 @@ test('194 (a, b) : dans trois parties, chaque chute a sa cause écrite, c\'est l
 test('194 (b, à La lampe) : elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
   const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.pertes >= 3 && T.nommees === T.pertes && T.vertes === 0 && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
   // (refait à la réunion de T2b, décisions 191 a et 195 e : son corps est ailleurs, la lampe en brûle plus ; forme d'avant : − 3\d S ; puis à la troisième, décision 199 (b) ; forme d'avant : − 5\d S)
-  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 6\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
+  // (à la réunion de T2b-4 : la vue redescend quand une feuille se ferme, 199 d, et les touchers de l'automate tombent à d'autres pixels ; la graine 3 passe encore sous la lampe. Formes d'avant : − 6\d S en ligne, la graine 8 et − 4\d S dans T2b-4)
+  assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 4\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
 });
 
 test('194 (a) : sous le gain, une rangée dit ce que le corps en fait : il grandit, garde du sucre, épaissit, tient, maigrit, ou puise dans son sucre', () => {
@@ -151,7 +152,8 @@ test('194 (b) : chaque autre cause a sa phrase, et la feuille dit où', () => {
     [{ coupeElle: 20 }, {}, 'Une rivale t\'a coupé : − 20 S', /^Une coupe d'une rivale t'a pris des cellules : 20 S de moins$/, null],
     [{ coupe: 6, evenements: [{ type: 'rupture', a1: F.JOUEUR, a2: i, a3: F.CAUSES_RUPTURE.coupe }] }, {}, 'Ta coupe : − 6 S', /^Ta coupe a laissé des cellules au sol, vers la gauche : 6 S de moins$/, null],
     [{ delie: 7 }, {}, 'Fragment coupé de toi : − 7 S', /^Un fragment coupé de ton cœur se vide : 7 S de moins$/, 'Pose un Appel dessus : ton corps le recoud.'],
-    [{ rendue: 7 }, {}, 'Branche rétractée : − 7 S', /^Ta branche rétractée se vide : 7 S de moins$/, 'Elle te rend une part de sa matière et brûle le reste.'],
+    // (décision 204 a : « bras » partout ; forme d'avant : « Branche rétractée », « Ta branche rétractée se vide », « Elle te rend »)
+    [{ rendue: 7 }, {}, 'Bras rétracté : − 7 S', /^Ton bras rétracté se vide : 7 S de moins$/, 'Il te rend une part de sa matière et brûle le reste.'],
     [{ scalpel: 7 }, {}, 'Le scalpel t\'a pris : − 7 S', /^Le scalpel t'a pris des cellules : 7 S de moins$/, null],
     [{ coeur: 7 }, {}, 'Ton cœur s\'est déplacé : − 7 S', /^Ton cœur s'est déplacé : 7 S de moins$/, 'Chaque pas prend 2 S à son Trésor.'],
     [{ isolee: 7 }, {}, 'Cellules isolées mortes : − 7 S', /^Des cellules isolées sont mortes : 7 S de moins$/, 'Leur matière est tombée au sol.'],
@@ -322,7 +324,7 @@ test('194 (c) : la feuille s\'ouvre sur ce que le panneau dit, puis d\'où vient
     '· fragment coupé de ton cœur : 3 S', '· usure au contact : 2 S', 'Échanges + 1 S : pris à Azur 3, pris par Azur 2',
   ]);
   for (const o of [{ rendue: 4 }, { scalpel: 4 }, { coeur: 4 }, { coupe: 4 }, { isolee: 4 }, { trop: 4 }]) {
-    const nom = { rendue: 'branche rétractée', scalpel: 'scalpel', coeur: 'pas de ton cœur', coupe: 'ta coupe', isolee: 'cellules isolées mortes', trop: 'second cœur fondu' }[Object.keys(o)[0]];
+    const nom = { rendue: 'bras rétracté', scalpel: 'scalpel', coeur: 'pas de ton cœur', coupe: 'ta coupe', isolee: 'cellules isolées mortes', trop: 'second cœur fondu' }[Object.keys(o)[0]];
     assert.ok(jouer([pouls(o), pouls(o)]).at(-1).pourquoi.includes(`· ${nom} : 4 S`), nom); conforme(nom);
   }
   // deux rivales : les Échanges ne nomment personne

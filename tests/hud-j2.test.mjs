@@ -4,6 +4,7 @@
 // d'une rivale, une épingle d'une rivale, Traiter, le marqueur), le bouton Pouls et les aperçus des crans (champ 29),
 // l'écran de la pioche, la carte « Fin de l'acte I », aucun texte sous 14 px, aucun bouton d'une notion fermée. Tous les
 // textes passent le relevé du lexique (les noms provisoires sont relevés par textes-j2.test.mjs, I5).
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -181,7 +182,7 @@ test('I3 : le bouton Pouls et ses aperçus — une rangée par réglage ouvert, 
   // le verrou de réglage (champ 29) se montre en décompte sur la rangée
   TB[23] = 900; const v = panneauPouls(vue(), TOUTES); TB[23] = -1;
   // (refondu au lot S1-1d, SPEC S1 § 3.3 point 10 ; forme d'avant : « 'réglage libre dans 0:30' »)
-  assert.equal(v.rangees[0].verrou, 'verrouillé · 5 pouls');
+  assert.equal(v.rangees[0].verrou, 'verrouillé · 30 s');
   for (const r of p.rangees) garder(r.crans.map(c => c.texte));
   garder(v.rangees[0].verrou);
 });

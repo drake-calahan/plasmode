@@ -3,6 +3,7 @@
 // --fenetre`, tools/banc/fenetre-s1.mjs) ; ces essais tiennent, sans navigateur, les fautes qu'elle a trouvées au premier
 // relevé : [Carnet] sur l'Économie (112 × 48 px à Carmin et au Dédale) et sur l'Objectif du portrait (112 × 30 px), la Menace du
 // portrait descendue sur le disque, des textes coupés, l'étiquette de l'objectif sous la ligne du carnet.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creerDocument, role, visible } from './aides/dom.mjs';
@@ -17,9 +18,11 @@ import { trameEveil, goutte } from './aides/eveil-trame.mjs';
 import { ecranDuLieu } from '../src/jeu/page.js';
 import { BULLES_ACTE_II } from '../src/interface/textes/acte2.js';
 import { redite } from '../src/interface/rencontres.js';
+import { ligneDuBas } from '../src/interface/ligne-bas.js';
+import { blocages, placeExiste } from './aides/bulles-208.mjs';
 import { readFileSync } from 'node:fs';
 
-const TAILLES = [[1400, 966], [823, 707], [369, 905]], DEDALE = 8;
+const TAILLES = [[1400, 966], [823, 707], [369, 905]], DEDALE = 8, PANNEAUX = ['objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'carnetPage'];
 const lieu = n => JSON.parse(readFileSync(new URL(`../src/logique/lieux/${n}.json`, import.meta.url), 'utf8'));
 const boite = e => ({ x: parseFloat(e.style.left), y: parseFloat(e.style.top), l: parseFloat(e.style.width), h: parseFloat(e.style.height) });
 const coupent = (a, b) => Math.min(a.x + a.l, b.x + b.l) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
@@ -119,15 +122,16 @@ test('S1 § 3.3 point 5, § 3.5 : la bulle de première rencontre ne couvre ni l
     redimensionner(c, l, h, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 48 });
     const refus = placeRefus(d, l), apercu = boite(role(document.body, 'fantome'));
     for (const [nom, zone, etat] of [['aperçu', apercu, { fantome: { type: 'mordre', cible: 2 } }], ['réponse', refus, { message: { cle: 'depart' } }]]) {
-      let couvraient = 0, n = 0;
-      for (let y = 6; y < 100; y += 4) for (let x = 6; x < 100; x += 4) {
+      let couvraient = 0, n = 0, essais = 0;
+      // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici le bas de l'écran, et un côté, sont pris, elle monte. Forme d'avant : 576 ancres, la bulle près de chacune)
+      const x = 52, y = 40; for (const datees of blocages(d)) {
         const bulle = { id: 'azur', titre: 'Première rencontre', texte: TEXTE, ancre: { genre: 'monde', x, y } }, sortie = {};
-        const m = e => modeleHud({ vue: v, etat: e, camera: c, disposition: d, bulle, notions: ['appel', 'morsure', 'poussee'] }, sortie);
+        const m = e => modeleHud({ vue: v, etat: e, camera: c, disposition: d, bulle, notions: ['appel', 'morsure', 'poussee'], datees }, sortie);
         n++; if (coupent(m({}).bulle, zone)) couvraient++;
-        const b = m(etat).bulle;
-        assert.ok(!coupent(b, zone), `${l} × ${h}, ${nom}, ancre (${x}, ${y}) : bulle ${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.l)} × ${Math.round(b.h)}`);
+        const b = m(etat).bulle; if (!placeExiste(d, [zone, ...datees, ...PANNEAUX.map(k => d.places[k]).filter(Boolean)], 270 * d.e, 100 * d.e)) continue; essais++;
+        assert.ok(!coupent(b, zone), `${l} × ${h}, ${nom}, ${JSON.stringify(datees)} : bulle ${Math.round(b.x)}, ${Math.round(b.y)}, ${Math.round(b.l)} × ${Math.round(b.h)}`);
       }
-      assert.ok(couvraient > 0, `${l} × ${h}, ${nom} : ${couvraient} ancres sur ${n} le couvraient sans lui (témoin)`);
+      assert.ok(couvraient > 0, `${l} × ${h}, ${nom} : ${couvraient} bulles sur ${n} le couvraient sans lui (témoin)`); assert.ok(essais > 20, `${essais}`);
     }
   }
 });
@@ -137,8 +141,9 @@ test('S1 § 3.5 : la bulle et le carnet ne disent pas la même phrase au même m
     assert.equal(redite({ id: bulle }, { id: ligne }), true, `${bulle} et ${ligne}`);
   }
   assert.equal(redite({ id: 'citerne' }, { id: 'carmin.citerne' }), false); assert.equal(redite(null, { id: 'dedale.siteMur' }), false); assert.equal(redite({ id: 'citerne' }, null), false);
-  // la page s'en sert (principal.js), à l'écran seulement : la ligne reste au carnet
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /redite\(bulleVue, dite\) \? null : dite/);
+  // la page s'en sert (ligneDuBas de ligne-bas.js), à l'écran seulement : la ligne reste au carnet
+  // (refondu, décisions 206 d et 208 b 4 : la ligne se tait sous toute bulle ; celle qui la répète n'attend pas. Forme d'avant : « redite(bulleVue, dite) ? null : dite » dans principal.js)
+  const attentes = [], c = { ligne: () => ({ id: 'detour.repu' }), attendre: oui => { attentes.push(oui); } }; assert.equal(ligneDuBas(c, { id: 'repu' }, 1), null); assert.equal(ligneDuBas(c, { id: 'pont' }, 2), null); assert.deepEqual(attentes, [false, true]);
 });
 
 test('S1 § 3.2, § 3.5 : ce que dit un geste raté se lit : une plaque sombre, à l\'échelle de l\'écran, hors des panneaux et de la ligne du carnet, aux trois tailles, panneaux du portrait compris', () => {
@@ -273,7 +278,7 @@ test('§ 3.5 (vu au banc étendu, Le détour, 1400 : 65 × 59 px) : la réponse 
   }
 });
 
-test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le panneau Pouls dit le cran « en cours », « au prochain pouls » à l\'image du clic, puis « verrouillé · 4 pouls »', () => {
+test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le panneau Pouls dit le cran « en cours », « au prochain pouls » à l\'image du clic, puis « verrouillé · 24 s »', () => {
   for (const [l, h] of TAILLES) for (const portraitU1 of [false, true]) {
     const p = panneauOuvert(l, h, portraitU1), ou = `${l} × ${h}, acte ${portraitU1 ? 'II' : 'I'}`;
     assert.equal(p.texte().split('en cours').length - 1, 3, `${ou} : un cran en cours par réglage : ${p.texte()}`);
@@ -281,9 +286,9 @@ test('contre-s1-1d D2, § 3.3 point 10 : aux trois tailles, actes I et II, le pa
     p.controle.bouton('cran', 'cran', 2); p.image();
     assert.match(p.texte(), /au prochain pouls/, ou); assert.doesNotMatch(p.texte(), /verrouillé/, ou);
     p.tic = 369; p.image({ cran: 2, verrou: 610 });
-    assert.match(p.texte(), /verrouillé · 4 pouls/, ou); assert.doesNotMatch(p.texte(), /au prochain pouls/, ou);
+    assert.match(p.texte(), /verrouillé · 24 s/, ou); assert.doesNotMatch(p.texte(), /au prochain pouls/, ou);
     // au portrait, la ligne au-dessus de la rangée nomme le cran tenu
-    if (l < h) assert.match(p.texte(), /Franc en cours · verrouillé · 4 pouls/, ou);
+    if (l < h) assert.match(p.texte(), /Franc en cours · verrouillé · 24 s/, ou);
   }
 });
 
@@ -325,24 +330,26 @@ test('S1-05 : le banc de la fenêtre compte en tics — sa requête demande « t
 // « Pont » sur la Menace, 153 × 31 px ; La lampe, 823 × 707, « Cœur repu » sur l'Économie, 166 × 8 px) la bulle se plaçait sur la place des
 // panneaux ou sur leur hauteur estimée ; ils sont plus hauts, et la Menace descend sous l'Objectif
 test('S1-05 : la bulle évite l\'Objectif, la Menace et l\'Économie à leur place et à leur hauteur vraies (offsetHeight), dès l\'image qui suit', () => {
-  let temoins = 0;
+  let temoins = 0, essais = 0;
   for (const [l, h] of TAILLES.slice(0, 2)) {
     const { document, hud, ecran, d } = page(l, h), e = d.e, P = d.places, c = creerCamera({ largeur: 104, hauteur: 104, j2: true });
     redimensionner(c, l, h, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
     const hauts = { objectif: Math.round(P.objectif.h + 20 * e), menace: Math.round(P.menace.h + 40 * e), economie: Math.round(P.economie.h + 110 * e) };
     for (const n of ['objectif', 'menace', 'economie']) Object.defineProperty(role(document.body, n), 'offsetHeight', { value: hauts[n], configurable: true });
     const v = monde({ tic: 10 });
-    for (let y = 10; y < 96; y += 6) for (let x = 10; x < 96; x += 6) {
+    // (refondu, décisions 206 d et 208 b 4 : la bulle est à la ligne du bas ; ici le bas de l'écran, et un côté, sont pris, elle monte jusqu'aux panneaux. Forme d'avant : 225 ancres, la bulle près de chacune)
+    const x = 52, y = 52; for (const datees of blocages(d)) {
       const bulle = { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x, y } }, sortie = {};
-      const m = () => { const r = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, notions: ['appel', 'coupe'], lieuEcran: ecranDuLieu(lieu('detour')) }, sortie); hud.image(r); ecran.image(r, v, c, {}, {}); return r.bulle; };
+      const m = () => { const r = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, datees, notions: ['appel', 'coupe'], lieuEcran: ecranDuLieu(lieu('detour')) }, sortie); hud.image(r); ecran.image(r, v, c, {}, {}); return r.bulle; };
       const vrais = () => ['objectif', 'menace', 'economie'].map(n => ({ n, x: P[n].x, y: parseFloat(role(document.body, n).style.top), l: P[n].l, h: hauts[n] }));
       d.vraies = null;
       const premiere = { ...m() }; if (vrais().some(q => coupent(premiere, q))) temoins++;
       const b = m();
-      for (const q of vrais()) assert.ok(!coupent(b, q), `${l} × ${h}, ancre (${x}, ${y}) : bulle ${Math.round(b.x)}, ${Math.round(b.y)} sur ${q.n}`);
+      if (!placeExiste(d, [...vrais(), b.economie, ...datees, ...PANNEAUX.map(k => d.places[k]).filter(Boolean)], 270 * e, 130 * e)) continue; essais++;
+      for (const q of vrais()) assert.ok(!coupent(b, q), `${l} × ${h}, ${JSON.stringify(datees)} : bulle ${Math.round(b.x)}, ${Math.round(b.y)} sur ${q.n}`);
     }
   }
-  assert.ok(temoins > 0, 'des places prises sur la hauteur estimée coupent un panneau (témoin)');
+  assert.ok(temoins > 0, 'des places prises sur la hauteur estimée coupent un panneau (témoin)'); assert.ok(essais > 40, `${essais}`);
 });
 
 // (corrections de S1-1f, m6 ; banc : La lampe, 823 × 707, « Cœur repu » sur l'Économie après un changement de taille, le jeu arrêté) la page ne
@@ -351,11 +358,13 @@ test('S1-05 : une taille de panneau qui change sous une bulle demande un redessi
   const [l, h] = TAILLES[1], { document, hud, ecran, d } = page(l, h), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }), v = monde({ tic: 10 }), sortie = {};
   redimensionner(c, l, h, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
   const eco = role(document.body, 'economie'), taille = q => Object.defineProperty(eco, 'offsetHeight', { value: q, configurable: true });
-  const image = bulle => { const r = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, notions: ['appel'], lieuEcran: ecranDuLieu(lieu('lampe')) }, sortie); hud.image(r); ecran.image(r, v, c, {}, {}); return d.vraies?.change ?? false; };
+  const image = bulle => { const r = modeleHud({ vue: v, etat: {}, camera: c, disposition: d, bulle, notions: ['appel'], lieuEcran: ecranDuLieu(lieu('lampe')) }, sortie); hud.image(r); ecran.image(r, v, c, {}, { muets }); return d.vraies?.change ?? false; }; let muets = null;
   const bulle = { id: 'repu', titre: 'Première fois', texte: 'Cœur repu.', ancre: { genre: 'monde', x: 50, y: 50 } };
   taille(200); assert.equal(image(null), false, 'sans bulle, rien n\'est mesuré');
   assert.equal(image(bulle), true); assert.equal(image(bulle), false);
   taille(260); assert.equal(image(bulle), true); assert.equal(image(bulle), false);
   taille(300); image(bulle); assert.equal(image(null), false, 'la bulle partie, plus de redessin demandé');
+  // (décision 204 c, lot T2b-4) les signes de la carte évitent aussi les panneaux : montrés, la mesure se fait, bulle ou non
+  muets = new Set(['usure']); taille(330); assert.equal(image(null), true, 'les signes sont là'); assert.equal(d.vraies.economie.h, 330); assert.equal(image(null), false); muets = null;
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /pareil = !forcer && [^;]*d\.vraies\?\.change !== true;/);
 });

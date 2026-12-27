@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations de la tâche T2b-7, « presser son cœur » (décisions 210 et 212 du cahier du J3 ; docs/v2/s1/lot-t2b-7.md), sur le modèle de mutations-t2b5.mjs.
 // A : 210-1, le compte redescend ; B : 210-2, son cœur touché se presse ; C : 210-3, la part d'Azur que tu touches recommence son attente (215 b : la tienne, non) ; D : 212 (a), un ordre posé sur son cœur le suit, et ne trahit
 // pas un cœur caché ; E : la trame ; F : l'étiquette, le panneau, la feuille, la carte de fin ; G : l'épingle qui suit, et le cœur sorti de vue ; H : la part touchée, à l'écran ;
-// I : le geste, viser son cœur du doigt. Relevé : docs/v2/s1/releves/t2b7-mutations.jsonl.
+// I : le geste, viser son cœur du doigt ; J : 220, le toucher sur son cœur quand tes ordres sont dessus. Relevé : docs/v2/s1/releves/t2b7-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b7.mjs <copie> [--json] [--seules=A1,H2,…]
 //         node tools/sondes/mutations-t2b7.mjs <dépôt> --verifier [--json]
@@ -16,7 +16,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 const TA = 'src/logique/traiter.js', CS = 'src/logique/coups.js', KO = 'src/logique/coeur.js', CT = 'src/logique/contact.js', VC = 'src/logique/viser-coeur.js', IN = 'src/logique/intention.js', CD = 'src/logique/commandes.js', OD = 'src/logique/odeur.js';
 const TR = 'src/logique/trame.js', TF = 'src/logique/trame-format.js', PR = 'src/interface/pression.js', FE = 'src/interface/feuille-azur.js', SE = 'src/interface/seconds.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js', HU = 'src/interface/hud.js';
 const VE = 'src/interface/vue-ecran.js', VS = 'src/interface/visee.js', CO = 'src/interface/controle.js', VI = 'src/interface/vivres-azur.js', TE = 'src/interface/textes/ressenti.js', FI = 'src/interface/textes/fins.js';
-const merci = ['tests/merci-210.test.mjs'], suivre = ['tests/viser-coeur-212.test.mjs'], second = ['tests/second-210.test.mjs'], ecran = ['tests/ecran-t2b7.test.mjs'], geste = ['tests/viser-ecran-212.test.mjs'];
+const merci = ['tests/merci-210.test.mjs'], suivre = ['tests/viser-coeur-212.test.mjs'], second = ['tests/second-210.test.mjs'], ecran = ['tests/ecran-t2b7.test.mjs'], geste = ['tests/viser-ecran-212.test.mjs'], toucher = ['tests/toucher-coeur-220.test.mjs'], SL = 'src/interface/selection.js';
 const MUTATIONS = [
   ['A1', 'un pas sans pression efface le compte, comme avant', TA, 'if (!compte || l.compte <= n) { liberer(l); return; }', '{ liberer(l); return; }', merci],
   ['A2', 'il en retire deux', TA, 'n = l.siege + 1;', 'n = l.siege + 2;', merci],
@@ -95,8 +95,17 @@ const MUTATIONS = [
   ['I11', 'trop loin, l\'Appel va à côté', CO, 'const coeur = surSonCoeur(vue, fantome.cible, fantome.x, fantome.y), c = coeur', 'const coeur = false, c = coeur', geste],
   ['I12', 'la Morsure voulue reste où il était', CO, '    if (jusquici?.coeur === true) Object.assign(jusquici, coeurVu(v, jusquici.cible));\n', '', geste],
   ['I13', 'trop loin, le bouton dit « jusqu\'ici »', HU, 'texteBouton(surSonCoeur(vue, e.fantome.cible, e.fantome.x, e.fantome.y) ? \'appelCoeur\' : \'appelJusquici\')', 'texteBouton(\'appelJusquici\')', geste],
-  ['I14', 'ton Appel déjà sur lui, un second part', CO, 'else if (nom === \'appelCoeur\') appelUnique(s.cible, (x, y) => x === s.cible.x && y === s.cible.y); else', 'else', geste],
+  ['I14', 'ton Appel déjà sur lui, un second part', CO, 'else if (nom === \'appelCoeur\') lireUnique(s.cible, (x, y) => x === s.cible.x && y === s.cible.y).faire(); else', 'else', geste],
   ['I15', 'la réponse à la question part où il était', CO, 'remplacement(numero, auCoeur(q))', 'remplacement(numero, q)', geste],
+  ['J1', 'ton épingle cache son cœur au toucher, comme avant', CO, 'if (k !== null) return k;   // (220)', '', toucher],
+  ['J2', 'la tête de ton épingle ouvre son cœur', VS, 'if (tete !== null && (dedans ? tete.tete < d : tete.tete === 0)) return tete;', '', toucher],
+  ['J3', 'ton épingle gagne dans tout l\'anneau', VS, '(dedans ? tete.tete < d : tete.tete === 0)', '(dedans || tete.tete === 0)', toucher],
+  ['J4', 'à ta merci, l\'épingle le cache de nouveau', VS, 'const i = aimant > 0 ? coeurAzur(vue) : -1;', 'const i = aimant > 0 && !aTaMerci(vue, 2) ? coeurAzur(vue) : -1;', toucher],
+  ['J5', 'dans la loupe, la règle d\'avant', CO, 'if (k !== null) { k.faire(); dernierToucher = null; } else if (r !== null)', 'if (r !== null)', toucher],
+  ['J6', 'dans la loupe, la charnière d\'Azur prend le doigt à ton épingle', SL, 'choisi !== null && choisi.genre === \'structureAutre\' && glyphe !== null && dGlyphe <= choisi.distance * echelle', 'false', toucher],
+  ['J7', 'tes épingles sur son cœur n\'ont plus de puce', CO, 'ouvrirRivale(c, w, echelle, [...dessus, ', 'ouvrirRivale(c, w, echelle, [', toucher],
+  ['J8', 'la tête de ton épingle attend la loupe', CO, 'candidats.filter(q => q !== c)] }, undefined, true)', 'candidats.filter(q => q !== c)] })', toucher],
+  ['J9', 'une autre épingle, plus près du doigt, ne passe plus devant', VS, '(c.bord ?? Math.max(0, c.distance - RAYON_EPINGLE)) < d) return null;', 'false) return null;', toucher],
   ['I16', 'la croix du clavier saute sur son cœur', VS, 'const h = aimant > 0 ? coeurVu(vue, org) : null,', 'const h = coeurVu(vue, org),', geste],
 ];
 

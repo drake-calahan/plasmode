@@ -1,10 +1,12 @@
 // Un conseil de l'écran ne fait jamais perdre (décision 209, lot T2b-6 ; docs/v2/s1/lot-t2b-6.md). La règle : ce qu'une proposition annonce arrive dans la minute à
-// qui ne la suit pas, deux fois sur trois au moins ; sinon elle se tait. Deux se taisent : [Tenir], puis [D'abord].
+// qui ne la suit pas, deux fois sur trois au moins, et la suivre aide ; sinon elle se tait. Trois se taisent : [Tenir], [D'abord], puis [Cœur].
 //
 // « Ce bras s'amincit : tiens-le » se montrait sur un Tronc en sursis : une structure que la détection n'a pas revue depuis quelques passes. Le bras, lui, était
 // toujours là 30, 60 et 120 secondes après, dans vingt parties sur vingt. Aucune mesure de la masse du bras ne dit mieux : le relevé est au rapport du lot.
 // « Tes bras se partagent : dis lequel passe d'abord » se montrait dès trois secondes sans service : deux fois sur trois le bras y allait quand même. La condition
 // serrée (quinze secondes sans un pas, un autre bras qui avance, le flocon le plus riche) dit vrai une fois toutes les six parties, et suivie, elle n'y mène pas le bras.
+// « Ton cœur a faim ici : rapproche-le du flocon » disait vrai, et la suivre n'aidait à rien : un cœur du joueur qui a faim ne perd rien (seul celui d'Azur paie la sienne). Arrivé au
+// flocon, il gagne autant de parties que resté chez lui ; arrêté en chemin, moins. La goutte, la case, et la marque « Ton cœur ici » de [Cœur] armé restent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { banc, TOUT } from './aides/ordres-s2c1.mjs';
@@ -14,11 +16,15 @@ import { creerHud, modeleHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { creerCamera, redimensionner, poserBoite } from '../src/interface/camera.js';
 import { casesBarre } from '../src/interface/ordres.js';
-import { TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
-import { PROPOSITIONS, proposer, creerPropositions } from '../src/interface/propositions.js';
+import { CO_FAIM, TYPES_EPINGLE } from '../src/interface/lecteur-trame.js';
+import { PROPOSITIONS, proposer, creerPropositions, conseilCoeur } from '../src/interface/propositions.js';
+import { FAIM_AFFAME } from '../src/interface/observer.js';
 import { AIDES, PRIX_APPEL, TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
 import { BULLES_TEXTES } from '../src/interface/textes/acte1.js';
 import { propositionsDe } from '../tools/sondes/propositions-s2c3.mjs';
+import { partieEcranJ2 } from '../tools/arene-ecran.mjs';
+import { joueurDePlan } from '../tools/sondes/plans-contact.mjs';
+import { suivreEcran } from '../tools/sondes/suivre-ecran.mjs';
 
 const REPOS = Object.freeze({ arme: null, lame: false, ruban: null, question: null, fantome: null, feuille: null, loupe: null, lecture: null, pioche: null, pause: false });
 const BRAS = [...goutte(52, 52), ...segment(56, 52, 76, 52), ...segment(56, 53, 76, 53)];
@@ -52,7 +58,29 @@ test('209-1, vraie partie : au Détour, graine 1, où [D\'abord] sortait à 46 s
   assert.ok(lectures > 130, 'la partie est jouée'); assert.deepEqual(dites, []);
 });
 
-test('209 : les lignes de [Tenir] et de [D\'abord] gardent leur place : le masque gardé avec une sauvegarde d\'avant dit toujours la même chose des autres', () => {
+/** Un cœur affamé depuis quatre pouls, au bout d'un bras de 24 cellules qui tient un flocon : la scène où l'écran disait « Ton cœur a faim ici ». */
+const affame = tresor => banc({ monde: { corps: BRAS, etrangers: [], epingles: [], structures: [], gisements: [{ numero: 4, x: 76, y: 52, reste: 200, resteInitial: 481 }], coeurs: [{ x: 52, y: 52, faim: 4, tresor: [tresor, 0, 0], plafond: [60, 0, 0] }] } });
+test('209-2 : [Cœur] se tait : un cœur affamé loin de son flocon ne fait plus dire « rapproche-le », ni « Peu de sucre arrive ici », ni à une trame, ni au fil d\'une partie', () => {
+  for (const tresor of [0, 30]) {
+    const b = affame(tresor); assert.equal(proposer(b.vue, {}, { notions: TOUT }), null); assert.equal(proposer(b.vue, {}, { notions: ['deplacerCoeur'] }), null);
+    const P = creerPropositions({ notions: TOUT }); assert.ok(lire(P, b, 60).every(x => x === null), 'trente secondes'); assert.equal(P.vues(), 0, 'rien n\'a été dit');
+  }
+  assert.deepEqual(Object.keys(TEXTES_PROPOSITIONS).filter(k => /rapproche/.test(TEXTES_PROPOSITIONS[k])), [], 'aucun texte de l\'écran ne le conseille');
+});
+
+test('209-2 : le geste reste : la case [Cœur] est dans la barre, elle s\'arme et envoie le cœur ; l\'endroit où il mangerait reste marqué pour qui l\'arme', () => {
+  assert.ok(casesBarre(TOUT).some(c => (c.nom ?? c) === 'coeur'));
+  const b = affame(0), c = conseilCoeur(b.vue); assert.ok(c !== null && c.x >= 73 && c.x <= 76, JSON.stringify(c));
+  assert.ok(b.ordre('coeur')); assert.equal(b.etat().arme, 'coeur');
+});
+
+test('209-2, vraie partie : Premier contact, graine 1302, où [Cœur] sortait à 2:20, l\'écran ne propose rien, et le joueur « ordres » joue la partie de « vivres »', () => {
+  const vues = [], jouer = suit => { const S = suivreEcran('contact', { suit }); let n = 0, somme = 0;
+    partieEcranJ2('contact', 1302, { duree: 1800, decider: joueurDePlan('vivres'), suivre: S.suivre, voir: v => { if (suit && v.tic % 50 === 0) vues.push(v.coeurs[CO_FAIM]); if (v.tic % 100 === 0) for (let i = 0; i < v.N; i++) { n += v.proprio[i] === 1 ? 1 : 0; somme = (somme * 31 + v.proprio[i]) % 1000003; } S.voir(v); } }); return { dites: S.propositions, n, somme }; };
+  const a = jouer(true), b = jouer(false); assert.ok(vues.filter(f => f >= FAIM_AFFAME).length >= 5, 'son cœur a faim'); assert.deepEqual([a.dites, b.dites], [[], []]); assert.deepEqual(a, b);
+});
+
+test('209 : les lignes de [Tenir] et de [D\'abord] gardent leur place : le masque gardé avec une sauvegarde d\'avant dit toujours la même chose des autres ; celle de [Cœur] aussi', () => {
   assert.deepEqual(PROPOSITIONS.map(p => p.id), ['mordre', 'relier', 'coeur', 'tenir', 'route', 'dabord', 'lever']);
   // une sauvegarde d'avant, où [Tenir] (bit 3) a été dit : la Route (bit 4) parle encore ; où la Route a été dite : elle se tait
   assert.equal(lire(creerPropositions({ notions: TOUT, vues: 1 << 3 }), roche(), 2)[1], 'route');
@@ -60,6 +88,8 @@ test('209 : les lignes de [Tenir] et de [D\'abord] gardent leur place : le masqu
   const P = creerPropositions({ notions: TOUT }); lire(P, roche(), 3); assert.equal(P.vues(), 1 << 4);
   // (et le bit 5, [D'abord] dit avant) la Route parle encore, et le bit reste
   const Q = creerPropositions({ notions: TOUT, vues: 1 << 5 }); assert.equal(lire(Q, roche(), 2)[1], 'route'); assert.equal(Q.vues(), (1 << 4) | (1 << 5));
+  // (et le bit 2, [Cœur] dit avant)
+  const C = creerPropositions({ notions: TOUT, vues: 1 << 2 }); assert.equal(lire(C, roche(), 2)[1], 'route'); assert.equal(C.vues(), (1 << 2) | (1 << 4));
 });
 
 test('209 : le geste reste : la case [Tenir] est dans la barre, elle s\'arme et pose son Appel ; aucun texte de l\'écran ne le conseille', () => {

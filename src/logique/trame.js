@@ -61,7 +61,8 @@ import { ecrireComptes } from './comptes.js';
 import { ecrireRelations } from './troc.js';
 import { colonnesObjectifActe } from './lieux/objectifs-acte2.js';
 import { cheminDuCoeur, coeurIrait, plafondCoeur, partsPromises, PROMESSES, DELAI_SECOND } from './coeur.js';
-import { plaiesVisees, porteeLame } from './coupe.js';
+import { plaiesVisees, solEnPlaie, porteeLame } from './coupe.js';
+import { cellulesRendues } from './rendre.js';
 import { ecrireChemin, prixCellule } from './poussee.js';
 import { suiviDe } from './viser-coeur.js';
 import { notionOuverte } from './commandes.js';
@@ -810,11 +811,12 @@ function ecrireChemins(monde, org, t) {
 }
 
 // Champ 53 (décision 172 c, point 2 ; PL_*) : où la Lame du joueur porte chez une rivale, écrit par la règle même (coupe.js, porteeLame) ; puis ses pointes qu'une
-// plaie arrête (décision 185 ; coupe.js, plaiesVisees), que la coupe soit ouverte ou non ; puis ses cellules d'où ne part aucun Appel (décision 205 c ; intention.js).
+// plaie arrête (décision 185 ; coupe.js, plaiesVisees) et ses bras qui se rétractent (204 a ; rendre.js, cellulesRendues) et le sol que des plaies ferment (décision 211-5 ; solEnPlaie), que la coupe soit ouverte ou non ; puis ses cellules d'où ne part aucun Appel (décision 205 c ; intention.js).
 function ecrirePorteeLame(monde, org, t) {
   if (org === null || monde.etatJ2 === undefined || monde.travail.bDist === undefined || !notionOuverte(monde, 'coupe')) t.fill(0);
   else porteeLame(monde, org, t);
-  if (org !== null && monde.cicatrice !== undefined) plaiesVisees(monde, org, t);
+  if (org !== null && monde.cicatrice !== undefined) { plaiesVisees(monde, org, t); solEnPlaie(monde, t); }
+  if (org !== null && monde.rendue !== undefined) cellulesRendues(monde, org, t);
   if (org !== null && monde.etatJ2 !== undefined) cellulesSansAppel(monde, org, t);
 }
 

@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-6 (décision 209 du cahier du J3, § 0.91 ; docs/v2/s1/lot-t2b-6.md), sur le modèle de mutations-t2b3b.mjs.
-// T : [Tenir] se tait, et sa ligne garde sa place ; D : [D'abord] aussi ; R : un Appel pris se dit, et se rend (209-3). Relevé : docs/v2/s1/releves/t2b6-mutations.jsonl.
+// T : [Tenir] se tait, et sa ligne garde sa place ; D : [D'abord] aussi ; C : [Cœur] aussi (209-2) ; R : un Appel pris se dit, et se rend (209-3). Relevé : docs/v2/s1/releves/t2b6-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b6.mjs <copie> [--json] [--seules=T1,D1…]
 //         node tools/sondes/mutations-t2b6.mjs <dépôt> --verifier [--json]
@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const PR = 'src/interface/propositions.js', TO = 'src/interface/textes/ordres.js', A1 = 'src/interface/textes/acte1.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js';
+const PR = 'src/interface/propositions.js', TO = 'src/interface/textes/ordres.js', A1 = 'src/interface/textes/acte1.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js', SU = 'tools/sondes/suivre-ecran.mjs';
 const conseils = ['tests/conseils-209.test.mjs'];
 const LIGNE = "  ligne({ id: 'tenir', ordre: 'tenir', notion: 'tenir', texte: null, cause: null }),\n", DABORD = LIGNE.replaceAll('tenir', 'dabord').replace("notion: 'dabord'", "notion: 'priorite'");
 const MUTATIONS = [
@@ -27,6 +27,12 @@ const MUTATIONS = [
   ['D1', '[D\'abord] se propose encore', PR, "notion: 'priorite', texte: null, cause: null }),", "notion: 'priorite', texte: 'Tes bras', cause: () => ({ x: 30, y: 60 }) }),", conseils],
   ['D2', 'sa ligne ôtée, un masque gardé perd son bit', PR, DABORD, '', conseils],
   ['D3', 'son texte revient', TO, "  route: I('La Route est", "  dabord: I('Tes bras se partagent : dis lequel passe d\\'abord'), route: I('La Route est", conseils],
+  // C : [Cœur] se tait (209-2), sa ligne garde sa place, et [Cœur] armé marque toujours où manger
+  ['C1', '[Cœur] se propose encore', PR, "notion: 'deplacerCoeur', texte: null, cause: null }),", "notion: 'deplacerCoeur', texte: 'Ton cœur', cause: vue => conseilCoeur(vue) }),", conseils],
+  ['C2', 'sa ligne ôtée, un masque gardé perd son bit', PR, "  ligne({ id: 'coeur', ordre: 'coeur', notion: 'deplacerCoeur', texte: null, cause: null }),\n", '', conseils],
+  ['C3', 'son texte revient', TO, "  route: I('La Route est", "  coeur: I('Ton cœur a faim ici : rapproche-le du flocon'), route: I('La Route est", conseils],
+  ['C4', '[Cœur] armé ne montre plus où l\'envoyer', PR, 'if (pas[M[r]] > LOIN_DU_FLOCON) return { coeur', 'if (false) return { coeur', conseils],
+  ['C5', 'la sonde mène le cœur de qui ne suit rien', SU, 'if (coeur && suit && vue.tic', 'if (coeur && vue.tic', ['tests/sondes-t2b6.test.mjs']],
   // R : un Appel pris se dit, et se rend (209-3)
   ['R1', 'Relier ne dit plus qu\'il prend un Appel', TO, "relier: prix('Le scalpel", "relier: I('Le scalpel", conseils],
   ['R2', 'la bulle vient dès l\'épingle posée', PR, 'TENU_ASSEZ = 600;', 'TENU_ASSEZ = 60;', conseils],

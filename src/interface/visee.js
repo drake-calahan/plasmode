@@ -4,7 +4,7 @@
 // décide, lue par le glisser (Morsure), par le ruban qui l'annonce et par le toucher (sa feuille) : l'écran ne peut pas annoncer
 // une chose et en faire une autre. Fonctions pures, sans état ni navigateur.
 import { gisementDe, tacheDe, estReste, coeurAzur } from './vue-ecran.js';
-import { floconDessine, cibleAppel } from './selection.js';
+import { floconDessine, cibleAppel, RAYON_EPINGLE } from './selection.js';
 import { REFUS_ECRAN } from './textes/ressenti.js';
 import { JOUEUR, PROPRIO_LIBRE, GI_NUMERO, GI_X, GI_Y, GI_LARGEUR, GI_LIGNES, SO_NUMERO, SO_SOUCHE, SO_LARGEUR, SO_LIGNES, IA_GENRE, IA_LARGEUR, GENRES_INTENTION, ME_ORG, ME_FIN, ME_ATTAQUANT, ME_LIGNES, MC_LARGEUR } from './lecteur-trame.js';
 
@@ -34,6 +34,23 @@ const etrangere = p => p >= 2 && p <= 4;
 // ce qui passe avant elle parmi les candidats du toucher : une épingle (la tienne ou la sienne), un
 // cœur, un site, un organe, une colonie. Au glisser, ton épingle seule (rivaleGlissee)
 const PASSENT = Object.freeze(['epingle', 'epingleRivale', 'coeur', 'site', 'organe', 'gisement']);
+
+/**
+ * (Décision 220) Ce que touche un doigt sur son cœur quand tes ordres le suivent (212) : `{ genre: 'rivale', … }` à la cellule de ce cœur, le candidat 'epingle' dont la tête
+ * est dessous, ou null, et le toucher suit sa règle d'avant. L'anneau et la tête d'une épingle posée sur lui sont dessinés à 13 px l'un de l'autre : le plus près du doigt gagne.
+ * Une autre épingle ou un autre glyphe plus près que son cœur garde sa place ; tes cellules qui le pressent, dans son anneau, non. À ta merci, il répond de même : sa feuille porte le choix.
+ */
+export function coeurTouche(vue, w, echelle, aimant, candidats) {
+  const i = aimant > 0 ? coeurAzur(vue) : -1;
+  if (i < 0 || !etrangere(vue.proprio[i])) return null;
+  const x = i % vue.W, y = (i - x) / vue.W, d = ecart(w, x + 0.5, y + 0.5) * echelle, dedans = d <= PORTEE_COEUR * (w.echelle > 0 ? echelle / w.echelle : 1);   // la loupe grossit l'anneau aussi
+  let tete = null;
+  for (const c of candidats) {
+    if (c.genre === 'epingle' && c.x === x && c.y === y) { if (tete === null || c.tete < tete.tete) tete = c; } else if (PASSENT.includes(c.genre) && !(c.x === x && c.y === y) && (c.bord ?? Math.max(0, c.distance - RAYON_EPINGLE)) < d) return null;
+  }
+  if (tete !== null && (dedans ? tete.tete < d : tete.tete === 0)) return tete;
+  return dedans ? { genre: 'rivale', org: vue.proprio[i], x, y, distance: 0 } : null;
+}
 
 /**
  * La rivale que vise le point `w` (pointVise) : `{ genre: 'rivale', org, x, y, distance }`, sa cellule montrée la plus proche du doigt
@@ -69,11 +86,13 @@ export function rivaleDouteuse(vue, w, echelle, aimant, candidats, anneau = fals
 function viser(vue, w, echelle, aimant, candidats, anneau) {
   for (const c of candidats) if (PASSENT.includes(c.genre)) return null;
   const W = vue.W, x0 = Math.floor(w.x), y0 = Math.floor(w.y), dedans = x0 >= 0 && y0 >= 0 && x0 < W && y0 < vue.H, i = dedans ? y0 * W + x0 : -1;
-  const but = butSous(vue, w, echelle, aimant), grise = k => but && cede(vue, k);
+  let but = null;   // (211-2) lu seulement si un reste gris est là : c'est la part chère, et la souris qui court la relirait à chaque image
+  const grise = k => cede(vue, k) && (but ?? (but = butSous(vue, w, echelle, aimant)));
   if (dedans && etrangere(vue.proprio[i]) && !grise(i)) return { rivale: { genre: 'rivale', org: vue.proprio[i], x: x0, y: y0, distance: 0, ...coeurSous(vue, w, echelle, aimant, vue.proprio[i]) }, flocon: -1, nue: null };
   const portee = anneau ? Infinity : Math.max(PORTEE_PEAU, echelle > 0 && aimant > 0 ? aimant / echelle + 0.5 : 0);
   // la peau courbée écarte une cellule de sa place d'un rien : la fenêtre lue est plus large que la portée
   const R = anneau ? Math.max(W, vue.H) : Math.ceil(1.6 * portee) + 1;
+  if (!uneAutre(vue, x0, y0, R, grise)) return null;   // (211-2) sans elle, rien à mesurer : l'écart d'une cellule, là où la peau la dessine, est la part chère
   let elle = -1, dElle = Infinity, dToi = Infinity, nue = -1, dNue = Infinity;
   for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(W - 1, x0 + R); x++) {
     const p = vue.proprio[y * W + x], voisine = p === PROPRIO_LIBRE && Math.abs(x - x0) <= 2 && Math.abs(y - y0) <= 2;
@@ -86,6 +105,11 @@ function viser(vue, w, echelle, aimant, candidats, anneau) {
   let flocon = -1, sienne = false;
   if (dedans && vue.proprio[i] === PROPRIO_LIBRE && dNue <= dElle) { flocon = gisementDe(vue, nue); sienne = flocon >= 0; if (!sienne) flocon = floconSous(vue, w); }
   return { rivale: { genre: 'rivale', org: vue.proprio[elle], x: elle % W, y: (elle - (elle % W)) / W, distance: dElle, ...(flocon < 0 ? coeurSous(vue, w, echelle, aimant, vue.proprio[elle]) : null) }, flocon, nue: sienne ? { x: nue % W, y: (nue - (nue % W)) / W } : null };
+}
+// une cellule d'une rivale, hors de ses restes gris qui cèdent, à R cellules au plus de (x0, y0) ?
+function uneAutre(vue, x0, y0, R, grise) {
+  for (let y = Math.max(0, y0 - R); y <= Math.min(vue.H - 1, y0 + R); y++) for (let x = Math.max(0, x0 - R); x <= Math.min(vue.W - 1, x0 + R); x++) if (etrangere(vue.proprio[y * vue.W + x]) && !grise(y * vue.W + x)) return true;
+  return false;
 }
 /** La sélection `sel` sans ses candidats 'rivale', quand rien de PASSENT n'y est : une rivale que rivaleVisee ne vise pas cède à ce qui est dessous. */
 export function sansRivale(sel) {

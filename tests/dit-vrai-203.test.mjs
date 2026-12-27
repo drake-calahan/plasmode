@@ -75,6 +75,14 @@ test('203-4 : une Morsure qui a pris le dit, là où était son épingle, quand 
   assert.deepEqual(mots(suite([...prise.slice(0, 2), { tic: 359, corps: [...CONTRE, [68, 52]], elle: SANS }])), [[68, 52, 'Ta Morsure a pris : ton Appel est rendu']]);
 });
 
+test('204, réunion de T2b-4 : la carte n\'écrit plus la fin d\'une Morsure ; le carnet la dit, avec son nombre', () => {
+  // (relu à la réunion : ni la carte ni le carnet ne le disaient plus ; dans le carnet, « ici » ne montre rien)
+  const fin = (epingles, contre) => { const elle = SON_CORPS.filter(([x, y]) => !epingles.some(e => e.x === x && e.y === y)), r = suite([{ tic: 340, corps: contre, epingles }, { tic: 341, corps: contre, elle, epingles }, { tic: 359, corps: contre, elle }]); const dit = r.annonces().map(a => net(a.texte)); r.trame(lire({ tic: 360, corps: contre, elle })); assert.deepEqual(r.annonces(), [], 'une fois'); return dit; };
+  const E = (numero, x) => ({ ...EPINGLE, numero, x });
+  assert.deepEqual(fin([E(3, 68)], CONTRE), ['Ta Morsure a pris : ton Appel est rendu.']); assert.deepEqual(fin([E(3, 68), E(4, 68)], CONTRE), ['Tes 2 Morsures ont pris : 2 Appels rendus.']);
+  assert.deepEqual(fin([E(3, 68)], MOI), ['Ta Morsure n\'a plus de cible : ton Appel est rendu.']); assert.deepEqual(fin([E(3, 68), E(4, 68)], MOI), ['Tes 2 Morsures n\'ont plus de cible : 2 Appels rendus.']);
+});
+
 test('203-4 : deux Morsures sur la même cible, ou à trois cellules au plus, finissent ensemble : une seule étiquette, avec leur nombre ; plus loin, chacune la sienne', () => {
   // (six fins sur vingt et une, au banc : la même phrase deux ou trois fois au même endroit)
   const fin = (epingles, contre = CONTRE) => { const elle = SON_CORPS.filter(([x, y]) => !epingles.some(e => e.x === x && e.y === y)); return mots(suite([{ tic: 340, corps: contre, epingles }, { tic: 341, corps: contre, elle, epingles }, { tic: 359, corps: contre, elle }])); };

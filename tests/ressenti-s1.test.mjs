@@ -2,6 +2,7 @@
 // § 4.3 ; décisions 151, 152, 153 (d) et (e) ; S1-02, S1-03, S1-06, S1-07, S1-09) : le trait de service, les ruptures et
 // leur ligne de carnet, « tombe dans N », la faim du cœur, l'épingle usée, le relais du cœur, le bandeau économique, le
 // scalpel possible puis daté, le cran choisi, les textes. Trames fabriquées, et le Scripté du Détour pour le scalpel.
+// (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -187,7 +188,7 @@ test('S1-03 : des ruptures de même cause à moins de 30 s donnent chacune leur 
 // se lisait sur un corps qui gagne)
 test('S1 § 3.3 point 6 : la cause et le départ en pouls sur le cœur avant sa marche (champ 48), et rien d\'autre', () => {
   const coeurs = [{ x: 52, y: 52, faim: 2 }], r = suite({ coeurs, s1: { echeances: [[4, 240, 420, 52, 52, 2]] } });
-  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'Ton cœur a faim : il part dans 2 pouls']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
+  assert.deepEqual(r.modele.coeurs.map(c => [c.x, c.y, c.texte]), [[52, 52, 'Ton cœur a faim : il part dans 12 s']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
   assert.equal(suite({}).modele.coeurs.length, 0);
   // en marche (sa cible au champ 11), la flèche (lentilles.js) le dit déjà : pas deux étiquettes pour le même fait
   assert.equal(suite({ coeurs: [{ x: 52, y: 52, faim: 3, cible: [68, 52] }], s1: { echeances: [[4, 240, 420, 52, 52, 3]] } }).modele.coeurs.length, 0);
@@ -230,7 +231,7 @@ const contactAu = cellules => ({ contact: (x, y) => cellules.find(c => c[0] === 
 test('S1-02 : « tombe dans N » au-dessus des cellules de contact dont N ≤ 3, à elle et à toi ; une étiquette par grappe', () => {
   const etr = [...AZUR, [67, 52, 2], [67, 53, 2], [67, 54, 2]];
   const r = suite({ etrangers: etr, j2: { ...codeAzur(CORPS.length, etr.length), ...contactAu([[67, 52, 2], [67, 53, 3], [66, 52, 1], [80, 60, 4], [74, 60, 255]]) } });
-  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, '1 cellule à toi et 2 d\'Azur s\'usent, une à toi tombe dans 1 pouls', true]]);
+  assert.deepEqual(r.modele.tombes.map(t => [t.x, t.y, t.texte, t.soi]), [[66, 52, '1 cellule à toi et 2 d\'Azur s\'usent, une à toi tombe en moins de 6 s', true]]);
 });
 
 test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, sans pulsion ni chiffre du code', () => {
@@ -272,18 +273,13 @@ test('S1-02, § 3.3 point 5 : pendant le geste, le trait de coupe se dessine et 
 // (refondu : le banc des gestes, contact, graine 3, ne voyait aucun bord. La page trace les couches du J2 sur la toile « couches-j2 »
 // (ecran-j2.js) et n'appelle jamais dessiner de lentilles.js avec `j2` ; la première forme de cet essai jugeait ce chemin-là :
 //   creerLentilles({ toile: … }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, j2: { solidite: 0 } }))
-test('S1-02, § 3.3 point 5 : la cicatrice d\'une coupe a un bord en tirets sur la toile de la page (couches-j2), et l\'écran dit combien il en trace', () => {
+// (refondu, décision 208, retouche 3 du 26/12 : le cercle en tirets doublait la croix à L05, L10 et L12, et ne disait rien, seul, à L04 ; forme d'avant : « un bord en tirets autour de
+// (60, 52) », et `ecran.cicatrices()` à 1)
+test('208, retouche 3 : une plaie fraîche a sa croix, ou rien : ni bord en tirets, ni disque sur la toile de la page (couches-j2)', () => {
   const v = lire({ j2: { mercisCicatrices: [[F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [F.VIDE, 0, 0, 0], [60, 52, 5, 660]] } });
   const { ecran, camera, appels } = pageJ2(v), p = versEcran(camera, 60.5, 52.5);
   ecran.image(SANS_FEUILLE, v, camera, { lentille: 0 }, {});
-  let tirets = 0, arc = null; const bords = [];
-  for (const a of appels) {
-    if (a[0] === 'setLineDash') tirets = a[1].length; else if (a[0] === 'beginPath') arc = null; else if (a[0] === 'arc') arc = a;
-    else if (a[0] === 'stroke' && arc && tirets > 0 && Math.hypot(arc[1] - p.x, arc[2] - p.y) < camera.echelle && arc[3] > 5) bords.push(arc);
-  }
-  assert.equal(bords.length, 1, 'un bord en tirets autour de (60, 52)');
-  assert.equal(ecran.cicatrices(), 1);
-  ecran.image(SANS_FEUILLE, lire({}), camera, { lentille: 0 }, {}); assert.equal(ecran.cicatrices(), 0);
+  assert.deepEqual(appels.filter(a => a[0] === 'arc' && Math.hypot(a[1] - p.x, a[2] - p.y) < 2 * camera.echelle), []);
 });
 
 test('S1 § 3.3 point 5 : sous la lentille Solidité complète, « tombe dans N » s\'écrit une fois : la couche du J2 le dit, le ressenti se tait', () => {
@@ -291,9 +287,9 @@ test('S1 § 3.3 point 5 : sous la lentille Solidité complète, « tombe dans N 
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeLentilles\.sansTombe = solidite === 2 && etat\.lentille === 2/);
   const v = lire({}), camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true });
   redimensionner(camera, 1400, 966); poserBoite(camera, { cx: v.W / 2, cy: v.H / 2, rayon: v.W / 2 - 2 });
-  const ressenti = { services: [], ruptures: [], coeurs: [], ondes: [], usees: [], sites: [], marques: [], tombes: [{ x: 60, y: 52, texte: 'tombe dans 2 pouls', soi: false, n: 2 }] };
+  const ressenti = { services: [], ruptures: [], coeurs: [], ondes: [], usees: [], sites: [], marques: [], tombes: [{ x: 60, y: 52, texte: 'tombe en moins de 12 s', soi: false, n: 2 }] };
   const dites = sansTombe => creerLentilles({ toile: { getContext: () => null, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, ressenti, sansTombe }).ressenti.etiquettes.map(e => e.texte);
-  assert.deepEqual(dites(false), ['tombe dans 2 pouls']); assert.deepEqual(dites(true), []);
+  assert.deepEqual(dites(false), ['tombe en moins de 12 s']); assert.deepEqual(dites(true), []);
 });
 
 test('S1-01 : les ordres soumis que la trame ne montre pas encore sont dans la scène, à leur cellule ; sans ordre, une liste vide', () => {
@@ -317,7 +313,7 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
   // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
   // (refondu à la tâche S1-2i, décision 190 h : une coupe qui tue dit sa plaie à la dernière ligne ; forme d'avant : « / · Appel bloqué 3 pouls$/ » pour elle aussi)
-  assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 3 pouls\nRien ne pousse sur la plaie 0:36, tes bras non plus$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 1 pouls$/);
+  assert.match(m({ type: 'couper', x0: 0, cible: 2 }).texte, / · Appel bloqué 18 s\nRien ne pousse sur la plaie 0:36, tes bras non plus$/); assert.match(m({ type: 'pousser', epingle: 3 }).texte, / · Appel bloqué 6 s$/);
   assert.equal(m({ type: 'pousser', epingle: 3 }).texte.split(' · ')[0], 'Poussée');
   assert.equal(m({ type: 'rendre', structure: 1 }).texte.split(' · ')[0], 'Rétracter');
   assert.equal(m({ type: 'couper', x0: 0 }).texte.split(' · ')[0], 'Trancher');
@@ -355,7 +351,7 @@ test('S1 § 3.3 point 4 : trésor plein depuis 2 pouls, une ligne dit de le dép
 
 // ---------------------------------------------------------------- § 3.3 point 10
 
-test('S1-01, § 3.3 point 10 : au clic, « en cours » passe au cran choisi à l\'image qui suit avec « au prochain pouls » ; puis « verrouillé · 4 pouls » ; un refus ramène le cran', () => {
+test('S1-01, § 3.3 point 10 : au clic, « en cours » passe au cran choisi à l\'image qui suit avec « au prochain pouls » ; puis « verrouillé · 23 s » ; un refus ramène le cran', () => {
   const notions = ['cran', 'curiosite', 'garde'], soumis = [];
   const tb = (cran, verrou) => { const t = new Array(F.TB_LARGEUR).fill(0); t[F.TB_CRAN] = cran; t[F.TB_VERROU] = verrou; return { tableauBord: [t] }; };
   const ctl = creerControle({ camera: creerCamera({ largeur: 104, hauteur: 104 }), notions, soumettre: c => soumis.push(c) });
@@ -365,14 +361,14 @@ test('S1-01, § 3.3 point 10 : au clic, « en cours » passe au cran choisi à l
   const rangee = vue => panneauPouls(vue, notions, ctl.etat().reglages, ctl.etat().verrous).rangees[0], courant = vue => rangee(vue).crans.find(c => c.courant);
   assert.deepEqual([courant(v).valeur, courant(v).etat, courant(v).effet], [2, 'en cours', 'au prochain pouls']);
   const w = lire({ tic: 370, j2: tb(2, 600) }); ctl.trame(w);
-  assert.deepEqual([courant(w).valeur, courant(w).effet], [2, 'verrouillé · 4 pouls']);
+  assert.deepEqual([courant(w).valeur, courant(w).effet], [2, 'verrouillé · 23 s']);
   // refondu (contre-s1-1d.md, m2 et m3) : le verrou est à la trame, le refus vient au clic. Forme d'avant : « ctl.bouton('cran',
   // 'cran', 0) », un cran qui n'existe pas (1, 2 ou 4) — rien n'était soumis, l'essai ne prouvait rien —, puis la trame du tic 371
   // et son événement refus. Le refus de la règle, quand l'écran ne sait pas le verrou, est à gestes-s1.test.mjs (Y8).
   assert.equal(ctl.bouton('cran', 'cran', 0), false, 'un cran qui n\'existe pas');
   ctl.bouton('cran', 'cran', 4); assert.equal(soumis.length, 1);
   assert.deepEqual([ctl.etat().refus?.commande, ctl.etat().refus?.raison], [F.COMMANDES.regler, F.RAISONS.verrou]);
-  assert.deepEqual([courant(w).valeur, courant(w).effet], [2, 'verrouillé · 4 pouls'], 'le refus garde le cran tenu');
+  assert.deepEqual([courant(w).valeur, courant(w).effet], [2, 'verrouillé · 23 s'], 'le refus garde le cran tenu');
   const x = lire({ tic: 371, j2: tb(2, 600) }); ctl.trame(x);
   assert.equal(courant(x).valeur, 2);
 });
@@ -474,7 +470,7 @@ test('S1 § 3.3 point 6 : un cœur repu ne se dit pas affamé, comme sa flèche 
   assert.deepEqual(r.modele.coeurs, []);
   const deux = suite({ coeurs: [{ x: 52, y: 52, repu: true, faim: 2 }, { x: 60, y: 52, faim: 2 }], s1: { echeances: [[4, 240, 420, 52, 52, 2], [4, 240, 420, 60, 52, 2]] } });   // (refondu à la décision 181 (b) : le départ se dit à la deuxième faim ; forme d'avant : `faim: 1`)
   // (texte refondu, décision 155 h ; forme d'avant : « affamé 1/3 »)
-  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'Ton cœur a faim : il part dans 2 pouls']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
+  assert.deepEqual(deux.modele.coeurs.map(c => [c.x, c.texte]), [[60, 'Ton cœur a faim : il part dans 12 s']]);   // refondu à la décision 172 (c), point 6 (cahier du J3, § 0.54 : la flèche suit le chemin du cœur et dit pourquoi il part) ; forme d'avant : « 'Ton cœur part dans 2 pouls' »
 });
 
 // ---------------------------------------------------------------- S1-03, les trois causes encore tues (11 sur 11) ; S1-06, la carte de fin
@@ -557,14 +553,14 @@ test('S1-06 : la carte de fin de Carmin dit le P stocké, la valeur du champ 49 
 
 // (vu à la sonde ecran-s1, Premier contact, graines 2, 4 et 5 ; constat 1 de lot-s1-1c.md) un corps se sépare sans qu'une cellule
 // meure : une cellule d'une rivale ferme un pas en diagonale. `delie` part sans `rupture`
-test('S1-03 : une part déliée sans rupture sous 10 tics dit « Passage fermé ici », au bord de la part séparée ; après une rupture, sa croix suffit', () => {
+test('S1-03 : une part déliée sans rupture sous 10 tics dit « Passage fermé », et par quoi (208 b, 5 ; forme d\'avant : « ici »), au bord de la part séparée ; après une rupture, sa croix suffit', () => {
   const loin = [...segment(68, 53, 74, 53)], corps = [...CORPS, [67, 52], ...loin], delie = [{ type: 'delie', a1: 1, a2: 0, a3: loin.length }];
   // (68, 53) touche (67, 52) par un coin ; la cellule d'Azur en (68, 52) ferme ce pas (la fabrique : une diagonale au coin étranger)
   const o = { corps, etrangers: [[68, 52, 2]] };
   const r = suite({ tic: 300, ...o }, { tic: 301, ...o, evenements: delie });
-  assert.deepEqual(r.modele.ruptures.map(c => c.texte), ['Passage fermé ici']);
+  assert.deepEqual(r.modele.ruptures.map(c => c.texte), ['Passage fermé par Azur']);
   assert.ok(Math.abs(r.modele.ruptures[0].x - 68) <= 1 && Math.abs(r.modele.ruptures[0].y - 53) <= 1, JSON.stringify(r.modele.ruptures));
-  assert.deepEqual(r.annonces().map(a => a.texte), ['Passage fermé ici : une part de ton corps n\'est plus reliée à ton cœur.']);
+  assert.deepEqual(r.annonces().map(a => a.texte), ['Passage fermé par Azur : une part de ton corps n\'est plus reliée à ton cœur.']);
   const s = suite({ tic: 300, ...o, evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 67, a3: 4 }] }, { tic: 310, ...o, evenements: delie });
   assert.deepEqual(s.modele.ruptures.map(c => c.texte), ['Rompu ici : scalpel']);
 });

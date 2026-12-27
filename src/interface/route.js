@@ -12,7 +12,7 @@
 // en une fois ; la commande s'arrête au premier refusé, `refus` ici. Et la logique met à jour les morceaux déliés une fois par
 // seconde : dans la seconde qui suit une rupture, l'aperçu les voit avant elle.
 import { tronquer } from './garde.js';
-import { JOUEUR, PROPRIO_MUR, RAISONS, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES } from './lecteur-trame.js';
+import { JOUEUR, PROPRIO_MUR, RAISONS, CO_X, CO_Y, CO_REPU, REPU_PROVISOIRE, CO_LARGEUR, CO_LIGNES } from './lecteur-trame.js';
 
 /** Le nombre de jalons d'une Route, et la portée d'un Appel en cellules (parametres.js, porteeIntention). */
 export const JALONS_MIN = 2, JALONS_MAX = 4, PORTEE_JALON = 60;
@@ -31,7 +31,8 @@ const VX = [1, -1, 0, 0, 1, -1, -1, 1], VY = [0, 0, 1, -1, 1, -1, 1, -1];
 let tampons = null;
 function tamponsDe(N) {
   if (tampons === null || tampons.dist.length !== N) {
-    tampons = { dist: new Int32Array(N), seaux: new Int32Array(8), cellule: new Int32Array(3 * N + 1), suite: new Int32Array(3 * N + 1), vu: new Uint8Array(N), corps: new Int32Array(N), depart: -1 };
+    tampons = { dist: new Int32Array(N), seaux: new Int32Array(8), cellule: new Int32Array(3 * N + 1), suite: new Int32Array(3 * N + 1), vu: new Uint8Array(N), corps: new Int32Array(N), depart: -1, tient: null };
+    tampons.tient = { vu: new Uint8Array(N), corps: tampons.corps };   // (208) les mêmes, sans les parts qui vivent d'un second cœur
   }
   return tampons;
 }
@@ -76,14 +77,14 @@ function cheminDans(vue, dist, a, sortie, n) {
   }
   return n;
 }
-/** Dans `t.corps` : les cellules du joueur reliées à l'un de ses cœurs (coeur.js, composerCorps : un coin tenu par un autre ou un mur est fermé) ; rend leur nombre. */
-function corpsRelieDans(vue, t) {
+/** Dans `t.corps` : les cellules du joueur reliées à l'un de ses cœurs (coeur.js, composerCorps : un coin tenu par un autre ou un mur est fermé) ; rend leur nombre. `seconds` : ses cœurs provisoires en sont. */
+function corpsRelieDans(vue, t, seconds = true) {
   const { W, proprio, coeurs } = vue, { vu, corps } = t;
   let n = 0;
   vu.fill(0);
   for (let r = 0; r < CO_LIGNES; r++) {
     const x = coeurs[r * CO_LARGEUR + CO_X], c = coeurs[r * CO_LARGEUR + CO_Y] * W + x;
-    if (x >= 0 && proprio[c] === JOUEUR && vu[c] === 0) { vu[c] = 1; corps[n++] = c; }
+    if (x >= 0 && proprio[c] === JOUEUR && vu[c] === 0 && (seconds || (coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) === 0)) { vu[c] = 1; corps[n++] = c; }
   }
   return repandre(vue, t, 0, n);
 }
@@ -108,6 +109,8 @@ export function corpsRelie(vue) {
 }
 /** Les mêmes, marquées : un octet par cellule, 1 si elle est au joueur et reliée ; le tableau est repris, le lire tout de suite (arret.js, décision 183). */
 export function corpsMarque(vue) { const t = tamponsDe(vue.N); corpsRelieDans(vue, t); return t.vu; }
+/** (Décision 208, lot T2b-4) De même, celles qui tiennent un flocon (tenue.js) : reliées à un cœur qui n'est pas provisoire. Un autre tableau que corpsMarque. */
+export function corpsQuiTient(vue) { const t = tamponsDe(vue.N).tient; corpsRelieDans(vue, t, false); return t.vu; }
 /**
  * (Décision 190 e) Où ton corps vient de se rompre : combien de cellules a le plus gros morceau, encore vivant et relié à aucun de tes cœurs, qui touche la cellule
  * morte `c` (un des huit pas) ; 0 sans morceau.

@@ -1,0 +1,63 @@
+// Lot T2b-4 du J3 (décisions 204, 206 et 208 ; docs/v2/s1/lot-t2b-4.md) : les fumées de ses sondes. causes-208, signes-204 et carte-204 ont les leurs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { noter, resume, mesurer } from '../tools/sondes/fleche-208.mjs';
+import { verites, reponses } from '../tools/sondes/verites-204.mjs';
+
+const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
+
+test('fumée : tools/sondes/mutations-t2b4.mjs trouve chaque motif une fois (--verifier), sans deux mutations du même nom, et refuse le dépôt lui-même', () => {
+  const r = noeud(['tools/sondes/mutations-t2b4.mjs', racine, '--verifier', '--json']), L = r.stdout.trim().split('\n').map(l => JSON.parse(l));
+  assert.deepEqual(L.filter(m => m.motifs !== 1 || !m.compile).map(m => m.id), []); assert.equal(r.status, 0, r.stderr); assert.ok(L.length >= 240, `${L.length}`); assert.equal(new Set(L.map(m => m.id)).size, L.length);
+  assert.equal(noeud(['tools/sondes/mutations-t2b4.mjs', racine]).status, 2);
+});
+
+test('fleche-208 : la flèche est juste si celui qu\'elle montre perd le premier, ou les deux à moins d\'une seconde ; elle montre le mauvais camp ; elle est pour rien ; elle manque', () => {
+  // (toi, elle : dans combien de tics chacun perd sa première cellule ; ce que dit la flèche : qui perd)
+  assert.deepEqual([[20, null, 'toi'], [20, 40, 'toi'], [40, 20, 'elle'], [22, 20, 'toi'], [20, 29, 'elle']].map(q => noter(...q)), Array(5).fill('juste'));
+  assert.deepEqual([[20, null, 'elle'], [20, 30, 'elle'], [40, 20, 'toi']].map(q => noter(...q)), Array(3).fill('faux'));
+  assert.deepEqual([noter(null, null, 'toi'), noter(20, null, null), noter(20, 25, null), noter(null, null, null)], ['rien', 'muet', 'muet', 'calme']);
+  const p = { ici: { juste: 6, faux: 1, rien: 1, muet: 3, calme: 9 }, usees: { juste: 4, faux: 1, rien: 3, muet: 5, calme: 7 }, combat: 2, nees: 5, durees: [3, 9, 5, 0.9], vies: [12, 9, 4], retours: 3 }, R = resume([p]);
+  assert.deepEqual(R, { combats: 20, fleches: 8, nees: 2.5, duree: 5, vie: 9, retours: 1.5, brefs: 25, ici: { juste: 75, faux: 12.5, rien: 12.5, muet: 30 }, usees: { juste: 50, faux: 12.5, rien: 37.5, muet: 50 } });
+});
+test('fleche-208 joue une partie : des combats, des flèches, et chaque combat a sa note dans les deux vérités', () => {
+  const r = mesurer('assaut', 1), somme = o => Object.values(o).reduce((a, b) => a + b, 0); assert.ok(r.nees > 0 && r.durees.length > 0 && r.combat > 0, JSON.stringify(r)); assert.ok(r.retours > 0 && r.durees.length > r.vies.length, 'une flèche retournée finit un sens, pas une vie'); assert.equal(somme(r.ici), somme(r.usees)); assert.ok(r.ici.juste > r.ici.faux, JSON.stringify(r.ici));
+});
+
+test('204-3, verites-204 : le monde d\'un instant, et les questions qu\'il tranche ; la même partie rend les mêmes réponses', () => {
+  const v = verites('assaut', 51, 2160, 160), Q = reponses(v), q = n => Q.find(o => o.q === n); assert.deepEqual(reponses(verites('assaut', 51, 2160, 160)), Q);
+  assert.equal(v.tic, 2160); assert.ok(v.contact[0] > 0 && v.combats.length === 1); assert.deepEqual(q(1).dit, 'Azur'); assert.equal(q(1).dans, v.premiere.azur);
+  // ce que chaque bras a gagné dans les cinq secondes d'avant : sa distance d'alors moins celle d'à présent, lue dans une partie arrêtée cinq secondes plus tôt
+  const plusTot = verites('assaut', 51, 2110, 20); for (const b of v.bras) { const a = plusTot.bras.find(k => k.n === b.n); if (b.tete !== null && a !== undefined && a.tete !== null) assert.equal(b.avant, a.loin - b.loin, `épingle ${b.n}`); } const dix = verites('assaut', 51, 2060, 20); for (const b of v.bras) { const a = dix.bras.find(k => k.n === b.n); if (b.tete !== null && a !== undefined && a.tete !== null) assert.equal(b.repos, a.loin - b.loin, `épingle ${b.n}, dix secondes`); } assert.ok(v.bras.some(b => Number.isInteger(b.avant)));
+  // la coupe annoncée : la même au 2 et au 3, à une seconde près de son arrivée
+  assert.ok(v.coupe !== null && q(2).coupe === Math.ceil(v.coupe.dans / 10)); assert.deepEqual([q(3).dit, q(3).ou], ['oui', [v.coupe.x, v.coupe.y]]);
+  assert.ok(Q.every((o, k) => k === 0 || o.q > Q[k - 1].q)); assert.deepEqual([q(8).ou, q(8).dit, q(8).reperes], [v.azur[0], 'cette place', undefined], 'le cœur d\'Azur se montre du doigt, sans lettre'); assert.equal(q(9).dit, null);
+});
+test('204-3, verites-204 : la partie finit avant l\'instant demandé : la sonde le dit, et son dernier tic', () => {
+  assert.throws(() => verites('assaut', 15, 2790, 60), /assaut, graine 15 : la partie finit au tic 26\d\d, avant le tic 2790/);
+});
+test('204-3 : deux camps qui perdent à moins d\'une seconde l\'un de l\'autre, ou un bras à un second cœur, ne sont pas une question', () => {
+  const V = { graine: 2, combats: [{ ou: [50, 50], n: 4, toi: 20, azur: 25 }], bras: [{ n: 1, type: 1, x: 60, y: 60, tete: [55, 55], cause: 'coupé', depuis: 60, second: true, touche: false, gagne: 0, reste: null }], coupe: null, morceaux: [{ n: 9, relie: true, centre: [40, 40] }], restes: [], flocons: [{ x: 1, y: 1, reste: 200, vide: false }], coeurs: [], azur: [] };
+  assert.deepEqual(reponses(V).map(o => o.q), [2, 3, 5, 6, 9]);
+  assert.deepEqual(reponses({ ...V, morceaux: [{ n: 20, relie: false, second: true, centre: [30, 30] }, ...V.morceaux] }).find(o => o.q === 5), { q: 5, repere: 'C', ou: [40, 40], dit: 'oui' });
+  // (second passage, 208 d) la question 5 porte sur une part coupée s'il y en a une de cinq cellules ; la 7, sur un cœur à sec ou plein, jamais entre les deux
+  const cinq = n => reponses({ ...V, morceaux: [...V.morceaux, { n, relie: false, second: false, centre: [70, 70] }] }).find(o => o.q === 5); assert.deepEqual([cinq(5).ou, cinq(5).dit, cinq(4).ou, cinq(4).dit], [[70, 70], 'non', [40, 40], 'oui']);
+  const sucre = (tresor, repu) => reponses({ ...V, coeurs: [{ ou: [22, 57], faim: 9, repu, tresor, provisoire: 0 }] }).find(o => o.q === 7)?.dit; assert.deepEqual([sucre(0.4, 0), sucre(15, 1), sucre(9.6, 0)], ['oui', 'non', undefined]);
+  const bras = o => reponses({ ...V, combats: [{ ...V.combats[0], azur: 40 }], bras: [{ ...V.bras[0], second: false, ...o }] }).find(o => o.q === 4)?.dit;
+  assert.equal(reponses({ ...V, combats: [{ ...V.combats[0], azur: 40 }] })[0].dit, 'toi');
+  // (219 e) la question 4 dit si elle se compte : le monde regarde les dix secondes qui suivent (`gagne`), l'écran les cinq qui précèdent (`avant`, 190 a), puis il attend que l'arrêt dure : un bras arrêté se compte s'il n'a rien gagné depuis dix (`repos`) ; un bras coupé l'est dans les deux
+  const compte = o => reponses({ ...V, bras: [{ ...V.bras[0], second: false, ...o }] }).find(o => o.q === 4).compte;
+  assert.deepEqual([compte({ avant: 3, repos: 3 }), compte({ cause: 'barré', avant: 0, repos: 0 }), compte({ cause: 'barré', avant: 0, repos: 1 }), compte({ cause: 'libre', avant: 0, repos: -1 }), compte({ cause: 'libre', avant: 0, repos: 2 }), compte({ cause: 'libre', avant: 0, repos: null }), compte({ cause: 'libre', gagne: 2, avant: 1, repos: 1 }), compte({ cause: 'libre', gagne: 2, avant: 0, repos: 3 })], [true, true, false, true, false, false, true, false]);
+  assert.deepEqual([bras({}), bras({ cause: 'barré' }), bras({ cause: 'libre', touche: true }), bras({ cause: 'libre' }), bras({ cause: 'libre', gagne: 2 }), bras({ cause: 'arrivé' }), bras({ depuis: 59 })], ['a', 'b', 'b', 'c', 'd', undefined, undefined]);
+});
+
+test('204 (d), relu dans les relevés : les nombres du rapport, avant et maintenant, aux trois tailles ; les sauts de 206 (f) et les bras sans cause de 208', () => {
+  const lire = n => JSON.parse(readFileSync(new URL(`../docs/v2/s1/releves/t2b4-${n}.json`, import.meta.url), 'utf8')), C = lire('carte'), de = (L, f) => L.map(f);
+  assert.deepEqual(de(C.avant, t => [t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[62.8, 33.6, 7, 42], [62.8, 33.1, 0, 56.3], [79, 60.6, 0, 80.6]]);
+  assert.deepEqual(de(C.maintenant, t => [t.parties, t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[160, 100, 100, 0, 99.8], [160, 100, 100, 0, 99.9], [160, 100, 100, 0, 100]]);
+  const S = lire('signes'); assert.deepEqual(Object.values(S.tailles).map(t => [t.sauts.mediane, t.pres, t.muets]), [[2, 0, 0], [1, 0, 0], [2, 0, 0]]); assert.deepEqual([S.bras.part, S.bras.cas, S.cas.length], [0.5, 39, 39]); assert.deepEqual(S.passages, { tous: 155, dits: 155 });
+  const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 348 && M.every(m => m.prise && !m.invalide));
+});
