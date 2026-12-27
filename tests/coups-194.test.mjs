@@ -269,7 +269,9 @@ test('194 (d) : une vraie partie — chaque coupe et chaque mort sous ta Morsure
   // tools/sondes/coups-194.mjs : ses vivres relus case par case avant et après chaque étape du tic, sans src/logique/coups.js
   // (refait à la réunion de T2b, décision 195 e : la Poussée d'Azur, 182 d, et le cœur qui reste, 191 a, changent les parties ; forme d'avant : graine 4, qui n'y coupe plus avant 2 300)
   // (refait à la troisième réunion, décision 199 (b) : l'Appel va droit ; forme d'avant : graine 7, où le joueur ne coupe plus avant 2 300 ; la 5 est la seule de 1 à 12 où il coupe)
-  const r = mesurerCoups('trancher', 5, { fin: 2300 });
+  // (refait, lot T2b-10, décision 224 a : ta Lame ne coupe qu'à la portée de tes jetons ; à la graine 5, sa coupe ne prend plus rien, et la 5 est la seule de 1 à 16 où il coupe avant 2 300. Forme d'avant :
+  // graine 5, jusqu'au tic 2 300. La 212, prise parmi 201 à 320, se gagne d'une coupe au tic 1 560)
+  const r = mesurerCoups('trancher', 212, { fin: 1700 });
   assert.ok(r.coupes.length >= 1, 'le joueur a coupé'); assert.ok(r.coupes.some(c => c.pris > 0), 'une coupe a compté');
   assert.deepEqual(r.ecarts, []);
 });
