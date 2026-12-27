@@ -70,6 +70,17 @@ test('226 b : [Pousser] pressé, la feuille se resserre et la bande de l\'aperç
   }
 });
 
+test('226 b : au paysage, les boutons d\'une feuille tiennent à son bas, qui ne bouge pas : une ligne de plus ou de moins ne les déplace pas', () => {
+  assert.match(readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8'), /\.hud \.feuille-j2\[data-forme="paysage"\] section\.decision \{ align-self: flex-end; \}/);
+});
+
+test('226 b : sous une feuille ouverte, les panneaux se mesurent, qu\'une bulle soit montrée ou non : le trait s\'écarte de leur taille vraie', () => {
+  for (const taille of TAILLES.slice(0, 2)) {
+    const p = page(taille); Object.defineProperty(p.un('economie'), 'offsetHeight', { get: () => 61, configurable: true }); Object.defineProperty(p.un('economie'), 'offsetWidth', { get: () => p.d.places.economie.l, configurable: true });
+    p.image(EPINGLE, 90); assert.equal(p.d.vraies?.economie.h, 61, taille.join(' × '));
+  }
+});
+
 // ---------------------------------------------------------------- le plus court glissement
 const ZONE = { x0: 0, y0: 0, x1: 1000, y1: 640 }, FEUILLE = { x: 60, y: 440, l: 820, h: 200 };
 const droite = (x0, y0, x1, y1) => [[[x0, y0], [x1, y1]]];
@@ -91,6 +102,10 @@ test('226 b : la carte glisse au plus court vers la place libre : ni sous la feu
 test('226 b : un trait plus grand que la place libre montre d\'abord l\'épingle et la fin du trait', () => {
   const T = droite(500, -300, 500, 620), q = glisse(T, [[500, 620], [500, 600]], [{ ...FEUILLE, x: 0, l: 1000 }]);
   assert.ok(620 + q.dy < 440 && 620 + q.dy > 380, `l'épingle au-dessus de la feuille, le plus de trait possible derrière elle : ${JSON.stringify(q)}`);
+});
+
+test('226 b : à longueur égale, un trait plus grand que la place libre perd son début plutôt que sa fin', () => {
+  const q = glisse(droite(500, 100, 500, 800), [], []); assert.ok(800 + q.dy <= 640 && 800 + q.dy > 610, `sa fin est à ${800 + q.dy}`);
 });
 
 test('226 b : la carte ne traverse pas l\'écran pour montrer quelques pixels de plus d\'un trait qui ne tient pas', () => {
@@ -168,6 +183,11 @@ test('226 b : la carte ne revient pas si le joueur l\'a bougée ou agrandie pend
     s.jouer(40, false); assert.deepEqual(s.pose(), la, `${nom} : fermée, elle y reste`);
     s.camera.cx = 52; s.camera.cy = 52; s.jouer(3, false); s.cle = 'B'; const q = s.pose(); s.jouer(30); assert.notDeepEqual(s.pose(), q, `${nom} : la feuille suivante glisse`); s.jouer(30, false); assert.deepEqual(s.pose(), q, `${nom} : et revient`);
   }
+});
+
+test('226 b : un trait qui s\'allonge à peine sous sa feuille (le corps pousse, le cœur marche) ne fait pas trembler la carte ; s\'il s\'allonge vraiment, elle le suit', () => {
+  const s = scene({ de: [50, 0], a: [55, 110] }).jouer(30), la = s.pose(); for (let k = 0; k < 10; k++) { s.a = [55, 110 + 0.1 * (k + 1)]; s.image(); } s.jouer(20); assert.deepEqual(s.pose(), la);
+  const t = scene().jouer(30), q = t.pose(); t.a = [55, 101]; t.jouer(30); assert.notDeepEqual(t.pose(), q); assert.ok(t.au()[1] < FEUILLE.y);
 });
 
 test('226 b : d\'une feuille à l\'autre, la carte ne fait pas l\'aller et retour : elle reste où le trait se voit, et revient à la fin où elle était avant la première', () => {
