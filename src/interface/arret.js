@@ -146,10 +146,12 @@ export function creerArrets() {
     const p = l.fond; if (S.cause !== p.cause && S.cause !== null && p.cause !== null && S.tete !== 0 && !(duSucre(S.cause) && duSucre(p.cause)) && !frequente(l, tic, S.cause)) return;
     p.cause = S.cause; p.fin = S.fin; p.org = S.org; p.rang = S.rang; p.reste = S.reste; p.place = S.place;
   }
-  // aucune cause de la ligne l n'est plus fréquente que celle-ci
-  function frequente(l, tic, cause) {
+  // aucune cause de la ligne l n'est plus fréquente que celle-ci. (225 f) Pour un premier mot, le sucre et le tour d'une autre se comptent ensemble : le même manque, et celle qui mange
+  // change d'un tic à l'autre ; comptées à part, elles repoussaient le mot jusqu'à quatre secondes de plus
+  function frequente(l, tic, cause, neuf = false) {
     compte.fill(0);
     for (let k = Math.min(l.n, ARRET_COMPTE) - 1; k >= 0; k--) if (l.quand[k] > tic - ARRET_COMPTE) compte[l.quoi[k]]++;
+    if (neuf && duSucre(cause)) { const a = ARRETS.indexOf('sucre') + 1, b = ARRETS.indexOf('dabord') + 1; compte[a] = compte[b] = compte[a] + compte[b]; }
     const n = compte[ARRETS.indexOf(cause) + 1];
     for (let c = 1; c < compte.length; c++) if (compte[c] > n) return false;
     return true;
@@ -167,7 +169,7 @@ export function creerArrets() {
     if (d.cause === 'usure' && S.cause === 'usure' && S.org === d.org) d.reste = S.reste;   // (203 d) de même : le reste a repris vie, ou l'inverse
     if (d.cause !== null && remede(cause, S.place) !== remede(d.cause, d.place)) {
       if (tic - d.t0 < ARRET_LU || (tic - l.depuis < ARRET_SURE && !(d.cause === 'plaie' && d.fin <= tic))) return;   // une plaie fermée ne se dit plus
-    } else if ((d.cause !== null && tic - d.t0 < ARRET_TENUE) || (cause !== null && cause !== 'coupe' && !frequente(l, tic, cause))) return;
+    } else if ((d.cause !== null && tic - d.t0 < ARRET_TENUE) || (cause !== null && cause !== 'coupe' && !frequente(l, tic, cause, d.cause === null))) return;
     if (cause === 'plaie' && d.cause !== 'plaie' && S.fin > 0 && S.fin - tic < ARRET_TENUE) cause = null;
     if (cause === d.cause && S.org === d.org && S.reste === d.reste) return;
     d.cause = cause; d.fin = S.fin; d.org = S.org; d.rang = S.rang; d.reste = S.reste; d.place = S.place; d.t0 = tic; d.neuf = cause !== null;

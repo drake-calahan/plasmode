@@ -85,8 +85,8 @@ test('225 (f) : le manque de sucre se compte d\'une seule pièce ; quand une aut
   const autre = n => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ servie: 0 }), ordre({ servie: n })] });
   assert.deepEqual(mots([[300, autre(0)], [395, autre(40)]], 445), [[300, null], [400, 'l\'épingle 2 passe d\'abord']], 'l\'autre mange depuis une demi-seconde');
   assert.deepEqual(mots([[300, autre(40)], [395, autre(0)]], 445), [[300, null], [400, SUCRE_DIT]], 'l\'autre ne mange plus');
-  // une cause d'un autre remède, elle, se compte toujours à part : barré depuis une seconde et demie, le bras le dit quand Azur est la cause la plus fréquente
-  assert.deepEqual(mots([[300, {}], [385, { etrangers: BARRE }]], 425), [[300, null], [424, BARRE_DIT]]);
+  // une cause d'un autre remède, elle, se mesure toujours à chacune des deux : barré, le bras le dit dès qu'Azur l'a arrêté plus souvent que le sucre, et plus souvent que l'autre
+  assert.deepEqual(mots([[300, autre(0)], [365, autre(40)], [385, { ...autre(40), etrangers: BARRE }]], 425), [[300, null], [414, BARRE_DIT]]);
   // et un mot déjà écrit tient son pouls, puis cède à la plus fréquente des deux, comme avant : il ne change pas à chaque bouchée de l'autre
   assert.deepEqual(mots([[300, autre(0)], [450, autre(40)]], 500), [[300, null], [400, SUCRE_DIT], [489, 'l\'épingle 2 passe d\'abord']]);
 });
