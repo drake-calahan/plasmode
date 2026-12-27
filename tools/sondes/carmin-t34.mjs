@@ -148,12 +148,12 @@ const coeur = d => { notion('deplacerCoeur')(d); }, coeurFixe = d => { d.coeurFi
 /**
  * La place de la proposition A, en nombres (la variable PLACES en donne une autre) : un numéro de gisement (de 0 à 8) et ce qui change de lui ; `but`, le P qu'il demande ; `examen`, le tic où il se juge ; `miens` et `jetons`, les Appels
  * du joueur et ceux de Carmin ; `goutte`, ses cellules de départ ; `eveil`, sa Curiosité de départ à elle, quand celle du joueur est à 0 ; `relier` ouvre [Relier]. Deux ne sont pas des nombres du lieu et ne valent
- * qu'avec rustines-t34.mjs, comme `eveil` : `annonce`, ses coupes annoncées tombent si la Lame tranche les ciseaux (décision 215 d, sans le reste de la conduite d'Azur) ; `raidParable`, celle de son raid aussi.
+ * qu'avec rustines-t34.mjs, comme `eveil` : `annonce`, ses coupes annoncées tombent si la Lame tranche les ciseaux (décision 215 d, sans le reste de la conduite d'Azur) ; `raidParable`, celle de son raid aussi ; `parfaite`, toutes tombent seules. `seul` : le lieu sans Carmin.
  */
 export const PLACE = Object.freeze({ 0: { parCellule: 85 }, 1: { parCellule: 85 }, 2: { parCellule: 85 }, but: 90, examen: 5400, miens: 4, jetons: 3, eveil: 1, relier: 1, annonce: 1, raidParable: 1 });
 function placer(d, p) {
   const [r] = d.rivales, faire = { goutte: v => { r.goutte = v; }, eveil: v => { r.curiositeDepart = v; }, jetons: v => { r.jetons = v; }, miens: v => { d.jetonsJoueur = v; }, but: v => { d.objectif.quantite = v; }, examen: v => { d.objectif.a = v; d.fin = v + 10; },
-    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, raidParable: v => { d.raidParable = v; } };
+    relier: () => relier(d), annonce: v => { d.coupeAnnoncee = v; }, raidParable: v => { d.raidParable = v; }, parfaite: v => { d.parfaite = v; }, seul: () => { REGLES.sansCarmin(d); } };
   for (const k in p) if (faire[k] !== undefined) faire[k](p[k]); else Object.assign(d.gisements[k], p[k]);
 }
 /**
@@ -399,7 +399,7 @@ function ecranDe(jeu, lieu) {
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
   const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); FIN = lieu.objectif.a; let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], lames = { annoncees: 0, tombees: 0, tics: [] }, avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0, pares: [], couds: [], directs: [] });
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
-  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.annonce = lieu.coupeAnnoncee === 1; globalThis.T34.raidParable = lieu.raidParable === 1; }
+  if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; globalThis.T34.annonce = lieu.coupeAnnoncee === 1; globalThis.T34.raidParable = lieu.raidParable === 1; globalThis.T34.parfaite = lieu.parfaite === 1; }
   const suivre = (P, ev) => {
     partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = paiementsDe(J).find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]); else if (e.type === 'telegraphe' && e.genre === 6 && e.cible === 1) lames.annoncees++; else if (e.type === 'annonceTombee' && e.genre === 6) lames.tombees++; else if (e.type === 'coupe' && e.org === 1 && e.attaquant === 2) lames.tics.push(e.tic);
     for (const c of YEUX.directs.splice(0)) soumettreJoueur(P, c);   // (le banc d'écran n'a pas de geste pour [Relier] : l'ordre part tel quel, au tic d'après)
