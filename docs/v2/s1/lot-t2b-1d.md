@@ -308,6 +308,7 @@ La mêlée donnait une moyenne plus haute de 7 à 10 % avec la règle neuve, qua
 ### Les essais et les mutations
 
 - `tests/poussee-211.test.mjs`, 12 essais : huit vus échouer avant leur code, quatre de garde (ce qui ne doit pas changer).
+- Essai changé, forme d'avant citée : `tests/reunion-t2b1c.test.mjs`, « l'Appel contourne Azur, sa Poussée bute sur elle ». C'est le défaut que 211 (d) corrige : elle en fait le tour. Le refus et sa phrase restent jugés là où l'Appel ne va pas droit. Trouvé par la suite complète, à la CI de la réunion ; il manquait à ma liste d'essais liés.
 - `tools/sondes/poussee-211.mjs` : les copies et les parties, avec leurs deux témoins.
 - `mutations-t2b1d.mjs`, groupe K : 22 sur 22 prises, rejouées sur la réunion de la sortie 22 avec les 118 d'avant. K9 et K12 ont d'abord survécu : deux essais de garde les prennent. P16 et P20 de T2b-1a ont perdu leur motif ; refondues, prises.
 - Relevés : [parties](releves/t2b1d-poussee.jsonl), [copies](releves/t2b1d-poussee-copies.jsonl), [tic](releves/t2b1d-tic.jsonl).
