@@ -51,7 +51,7 @@ export function estQuoi(vue, i, pas) {
 }
 // une suite au hasard, toujours la même
 const melange = g => { let a = g >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-const POURQUOI = /\[?Rétracter\]?|Rétracté|rendre/;
+const POURQUOI = /rétract|rendre/i;
 
 // où va l'ordre parti, ou celui que l'écran demande : un flocon où il reste à manger, un flocon vide, une tache, ton corps, ou le sol nu
 function vers(vue, c) {

@@ -74,6 +74,15 @@ ${['.feuille-j2', '.question', '.fantome-j2'].map(TROU).join(', ')} { content: "
 .hud[data-devis="1"] > .feuille-j2[data-forme="portrait"] { display: none; }
 ${HAUTE} > .feuille, ${HAUTE} > .question, ${HAUTE} > .fantome-j2 { z-index: 1; }
 ${HAUTE} > .temps { z-index: 2; }
+/* la fiche du premier lieu (l'Éveil, sans l'écran des ordres) : ses parties se suivent au lieu de s'étirer côte à côte, ce qui la montait sur la rangée et mettait [Lever] sous la pause ; son trou est à sa droite */
+@media (orientation: portrait) {
+.hud .feuille:not([data-forme]) { flex-direction: column; gap: 8px; }
+.hud .feuille:not([data-forme]) section { flex: 0 0 auto; }
+.hud .feuille:not([data-forme]) h3 { display: none; }
+.hud .feuille:not([data-forme]) section.decision { order: 1; }
+.hud .feuille:not([data-forme]) section.pourquoi { order: 2; }
+.hud .feuille:not([data-forme])[data-trou="1"] { padding-right: calc(14px + var(--trou-l)); }
+}
 /* la garde d'un second toucher (vue-feuille.js) ne prend pas la pause */
 .hud[data-garde="1"] > .temps { z-index: 6; }
 `;
