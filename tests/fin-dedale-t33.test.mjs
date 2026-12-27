@@ -3,7 +3,7 @@
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t33.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CO_LARGEUR, CO_X, CO_Y, OA_FIN, OA_LARGEUR, TJ_ETAT, TJ_LARGEUR } from '../src/interface/lecteur-trame.js';
+import { CO_LARGEUR, CO_X, CO_Y, GI_LARGEUR, GI_LIGNES, GI_RESTE, GI_TENU_RAYON, OA_FIN, OA_LARGEUR, TJ_ETAT, TJ_LARGEUR } from '../src/interface/lecteur-trame.js';
 import { ALLURES as A } from '../src/interface/allure.js';
 import { cequiManque, creerCompteDedale, deuxAllures } from '../src/interface/compte-dedale.js';
 import { allureDite, GESTES_DEDALE, lignesFin } from '../src/interface/textes/fins.js';
@@ -13,15 +13,17 @@ import { decrireManques, relever } from './aides/lexique.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
 /**
- * Une partie racontée : `temps`, des morceaux { s : secondes, un : un pas toutes les tant de secondes (0 : aucun), a : l'allure dite, ordre, forte, tenu } ; il part de `pas` pas de la sortie. Une image tous les `dt` tics ; la fin datée tombe un tic plus tard, pour des secondes rondes.
+ * Une partie racontée : `temps`, des morceaux { s : secondes, un : un pas toutes les tant de secondes (0 : aucun), a : l'allure dite, ordre, forte, tenu, flocon : il en tient un ; vide : sans plus rien dedans } ; il part de `pas` pas de la sortie. Une image tous les `dt` tics ; la fin datée tombe un tic plus tard, pour des secondes rondes.
  */
 function partie(temps, { pas = 151, dt = 1, fin = 7201 } = {}) {
-  const S = creerCompteDedale(), v = { tic: 0, coeurs: new Float32Array(CO_LARGEUR), trajets: new Int32Array(TJ_LARGEUR), objectifActe: new Int32Array(OA_LARGEUR) }; v.objectifActe[OA_FIN] = fin; v.coeurs[CO_X] = 200; v.coeurs[CO_Y] = 50;
+  const S = creerCompteDedale(), v = { tic: 0, coeurs: new Float32Array(CO_LARGEUR), trajets: new Int32Array(TJ_LARGEUR), objectifActe: new Int32Array(OA_LARGEUR), gisements: new Float32Array(GI_LARGEUR * GI_LIGNES) }; v.objectifActe[OA_FIN] = fin; v.coeurs[CO_X] = 200; v.coeurs[CO_Y] = 50;
   let reste = pas, t = 0, du = 0;
-  for (const { s, un = 0, a = A.rien, ordre = true, forte = false, tenu = false } of temps) for (let k = 0; k < 10 * s; k++) {
+  for (const { s, un = 0, a = A.rien, ordre = true, forte = false, tenu = false, flocon = true, vide = false, mort = false } of temps) for (let k = 0; k < 10 * s; k++) {
     t++; if (un > 0 && ++du >= 10 * un && reste > 0) { du = 0; reste--; v.coeurs[CO_X]--; }
     if (t % dt !== 0 && !(k === 10 * s - 1)) continue;
-    v.tic = t; v.trajets[TJ_ETAT] = ordre ? 1 : 0; S.trame(v, { pas: reste, allure: reste === 0 ? A.rien : a, tenu }, forte);
+    v.gisements[GI_LARGEUR + GI_RESTE] = vide ? 0 : 40; v.gisements[GI_LARGEUR + GI_TENU_RAYON] = 8 + (flocon ? 1 : 0);   // le deuxième du lieu, de rayon 4
+    v.tic = t; if (mort) { v.coeurs[CO_X] = -1; v.trajets[TJ_ETAT] = 0; S.trame(v, { pas: -1, allure: A.rien, tenu: false }, false); continue; }   // son cœur mort, la trame n'en dit plus rien
+    v.trajets[TJ_ETAT] = ordre ? 1 : 0; S.trame(v, { pas: reste, allure: reste === 0 ? A.rien : a, tenu }, forte);
   }
   return S;
 }
@@ -68,11 +70,20 @@ test('T3-3, 2 : perdue au temps, les pas qui manquaient, ce qui lui a coûté le
   assert.equal(cequiManque(partie([{ s: 300, un: 3, a: A.bras }, { s: 150, a: A.attend }]).compte), 'attend'); assert.equal(cequiManque(partie([{ s: 300, a: A.bras }, { s: 150, a: A.attend }]).compte), 'bras');
   assert.match(perd([{ s: 1, ordre: false }, { s: 700, a: A.bras }])[2], /^Presque aucun pas pendant 11:40 : ton bras prenait le sucre\.$/); assert.equal(perd([{ s: 1, ordre: false }, { s: 300, a: A.loin }])[1], 'Ce qui a manqué : ton corps. Ton cœur en est resté coupé 5:00.');
 });
-test('T3-3, 2 : ton premier cœur mort, coupé de ton corps ou non ; sans suivi, la carte d\'avant ; une partie rejouée repart de rien ; un autre cœur n\'est pas un pas', () => {
-  const S = partie([{ ...VITE, s: 100 }, { s: 71, a: A.coupe }]); assert.deepEqual(carte(S, 'plusDeCoeur'), ['Ton premier cœur est mort.', 'Il était coupé de ton corps depuis 1:10.', `Pour gagner : ${net(GESTES_DEDALE.coupe)}`]);
-  assert.deepEqual(carte(partie([{ ...LENT, s: 100 }]), 'plusDeCoeur'), ['Ton premier cœur est mort.', `Pour gagner : ${net(GESTES_DEDALE.mort)}`]);
+// Vingt-deux morts sur 460 parties : ton corps ne tenait plus aucun flocon depuis 24 s au moins, 2 min 50 d'ordinaire ; et la dernière image, son cœur déjà parti, effaçait tout. Forme d'avant, jamais en ligne : « garde un flocon relié à ton cœur, et mène-le hors du dernier cercle. »
+test('T3-3, 2 : ton premier cœur mort, sans flocon, ou coupé de ton corps, ou ni l\'un ni l\'autre ; la dernière image, sans cœur, n\'efface rien ; sans suivi, la carte d\'avant ; une partie rejouée repart de rien ; un autre cœur n\'est pas un pas', () => {
+  const mort = { s: 0.3, mort: true, flocon: false }, meurt = l => carte(partie([{ ...VITE, s: 100 }, ...l, mort]), 'plusDeCoeur'), dit = 'Ton premier cœur est mort.', pour = k => `Pour gagner : ${net(GESTES_DEDALE[k])}`;
+  assert.deepEqual(meurt([{ ...LENT, s: 170.1, flocon: false }]), [dit, 'Ce qui a manqué : du sucre. Aucun flocon ne nourrissait ton corps depuis 2:50.', pour('mort')]);
+  assert.deepEqual(meurt([{ ...LENT, s: 170.1, vide: true }]), meurt([{ ...LENT, s: 170.1, flocon: false }]), 'tenu, mais vide');
+  assert.deepEqual(meurt([{ ...LENT, s: 100, flocon: false }, { s: 70.1, a: A.coupe, flocon: false }]), [dit, 'Ce qui a manqué : du sucre. Aucun flocon ne nourrissait ton corps depuis 2:50.', pour('mort')], 'affamé, puis coupé : la faim d\'abord');
+  assert.deepEqual(meurt([{ s: 70.1, a: A.coupe, flocon: false }]), [dit, 'Ce qui a manqué : ton corps. Ton cœur en était coupé depuis 1:10.', pour('coupe')], 'coupé : ses flocons avec');
+  assert.deepEqual(meurt([{ s: 70.1, a: A.coupe }]), [dit, 'Ce qui a manqué : ton corps. Ton cœur en était coupé depuis 1:10.', pour('coupe')]);
+  assert.deepEqual(meurt([{ ...LENT, s: 9, flocon: false }]), [dit, pour('mort')], 'moins de dix secondes : la carte n\'en dit rien'); assert.deepEqual(meurt([{ s: 9, a: A.loin }]), [dit, pour('mort')]); assert.deepEqual(meurt([]), [dit, pour('mort')]);
+  assert.deepEqual(meurt([{ ...LENT, s: 100, flocon: false }, { ...LENT, s: 5 }]), [dit, pour('mort')], 'un flocon de nouveau : le compte repart');
+  for (const l of [[{ ...LENT, s: 170, flocon: false }], [{ s: 71, a: A.coupe }]]) for (const t of meurt(l)) conforme(t);
+  const S = partie([{ ...VITE, s: 100 }]);
   assert.deepEqual(lignesFin('dedale', 'objectif').map(net), ['Ton cœur de départ est sorti.']);
-  const v = { tic: 5, coeurs: new Float32Array(CO_LARGEUR), trajets: new Int32Array(TJ_LARGEUR), objectifActe: new Int32Array(OA_LARGEUR) }; v.objectifActe[OA_FIN] = 7200; S.trame(v, { pas: 151, allure: 0, tenu: false }, false); assert.deepEqual([S.compte.ordre, S.compte.total, S.compte.coupe, S.compte.lent, S.compte.reste], [-1, 0, 0, 0, 151]); assert.equal(deuxAllures(S), null);
+  const v = { tic: 5, coeurs: new Float32Array(CO_LARGEUR), trajets: new Int32Array(TJ_LARGEUR), objectifActe: new Int32Array(OA_LARGEUR), gisements: new Float32Array(GI_LARGEUR * GI_LIGNES) }; v.objectifActe[OA_FIN] = 7200; S.trame(v, { pas: 151, allure: 0, tenu: false }, false); assert.deepEqual([S.compte.ordre, S.compte.total, S.compte.coupe, S.compte.lent, S.compte.reste], [-1, 0, 0, 0, 151]); assert.equal(deuxAllures(S), null);
   v.tic = 8; v.coeurs[CO_X] = 40; S.trame(v, { pas: 151, allure: 0, tenu: false }, false); assert.equal(S.compte.total, 0); v.tic = 11; v.coeurs[CO_X] = 41; v.coeurs[CO_Y] = 1; S.trame(v, { pas: 150, allure: 0, tenu: false }, false); assert.equal(S.compte.total, 1, 'en biais : un pas'); v.tic = 14; v.coeurs[CO_X] = 45; S.trame(v, { pas: 146, allure: 0, tenu: false }, false); assert.equal(S.compte.total, 1, 'quatre cellules d\'un coup : il a changé de morceau');
   v.tic = 17; S.trame(v, null, false); assert.equal(S.compte.reste, 146);
 });

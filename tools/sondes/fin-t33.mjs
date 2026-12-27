@@ -5,16 +5,17 @@
 //
 // « La route » (tools/automates/la-route.mjs), et la même qui se trompe d'une façon, jouent le lieu livré ; l'écran est relu à chaque trame, et la carte de fin écrite comme la page l'écrit. Une ligne par partie :
 // joueur, garde, graine, etat, cause, tic ; `lignes`, ce que dit la carte ; `manque` (cequiManque) et `allures` (deuxAllures) ; et `vrai`, lu dans la partie : ordre (le tic du premier ordre reçu, − 1), sans, attend
-// (secondes sans ordre, et à attendre son corps), pas (tous ceux du premier cœur), avant et apres (de part et d'autre du tic où la carte voit l'allure changer, par pouls), reste (à la fin, à pied), garde (le tic où elle est devenue Forte).
+// (secondes sans ordre, et à attendre son corps), pas (tous ceux du premier cœur ; changer de morceau n'en est pas un), avant et apres (de part et d'autre du tic où la carte voit l'allure changer, par pouls), reste (à la fin, à pied), garde (le tic où elle est devenue Forte), faim (les secondes à la fin sans aucun flocon tenu, d'après la règle ; `tue`, ce que la carte en dit : cequiTue).
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { mondeDe } from '../../src/jeu/partie.js';
 import { coeurAttend, coeurDeDepart } from '../../src/logique/coeur.js';
 import { REGLAGES } from '../../src/logique/parametres.js';
+import { floconsTenus } from './relier-s1.mjs';
 import { longueursSortie } from '../../src/logique/lieux/objectifs-acte2.js';
 import { creerSortie } from '../../src/interface/reperes.js';
 import { gardeForte } from '../../src/interface/hud.js';
-import { cequiManque, creerCompteDedale, deuxAllures } from '../../src/interface/compte-dedale.js';
+import { cequiManque, cequiTue, creerCompteDedale, deuxAllures } from '../../src/interface/compte-dedale.js';
 import { carteFinLieuModele } from '../../src/interface/ecran-j2.js';
 import { rangLieu } from '../../src/interface/textes/campagne.js';
 import { creerLaRoute } from '../automates/la-route.mjs';
@@ -32,20 +33,21 @@ export const JOUEURS = Object.freeze({
 /** Une partie du joueur `joueur` : sa ligne. */
 export function jouer(graine, joueur, { garde = null, duree = null } = {}) {
   const lieu = lieuDedale(), S = creerSortie(lieu.objectif.zone), C = creerCompteDedale(), J = JOUEURS[joueur], route = creerLaRoute({ regard: J.regard ?? 60, ...(garde === null ? {} : GARDES[garde]) }), tics = [];
-  const vrai = { ordre: -1, sans: 0, attend: 0, pas: 0, avant: null, apres: null, reste: null, garde: -1 }; let P = null, pic = 0, coeurs = 0;
+  const vrai = { ordre: -1, sans: 0, attend: 0, pas: 0, avant: null, apres: null, reste: null, garde: -1, faim: 0 }; let P = null, pic = 0, coeurs = 0, mange = 0;
   const p = partieEcranActe2({ source: lieu, graine, duree, decider: (o, sortie) => route(J.voit ? J.voit(o) : o, sortie),
     suivre(Q, ev) {
-      P = Q; const m = mondeDe(Q), o = m.organismes[1], H = o ? coeurDeDepart(o) : null; for (const e of ev) if (e.type === 'coeurDeplace' && e.org === 1 && (e.coeur ?? 0) === 0) tics.push(m.tic);
+      P = Q; const m = mondeDe(Q), o = m.organismes[1], H = o ? coeurDeDepart(o) : null; for (const e of ev) if (e.type === 'coeurDeplace' && e.org === 1 && (e.coeur ?? 0) === 0 && e.cause !== 'morceau') tics.push(m.tic);
       if (o) { pic = Math.max(pic, o.n); coeurs = o.etat.coeurs.length; if (vrai.garde < 0 && Math.abs(o.P.phiCoeur[0] - REGLAGES.garde[0]) < 1e-9) vrai.garde = m.tic; }
+      if (H && m.tic % 10 === 0 && floconsTenus(m, o).length > 0) mange = m.tic;
       if (H) { if (H.deplacement.actif === 0) vrai.sans += 0.1; else { if (vrai.ordre < 0) vrai.ordre = m.tic; if (coeurAttend(m, o, H)) vrai.attend += 0.1; } }
     },
     suivreTrame(vue) { C.trame(vue, S.lire(vue), gardeForte(vue)); } });
   const m = mondeDe(P), o = m.organismes[1], H = o ? coeurDeDepart(o) : null, etat = p.gagne ? 'gagne' : p.issue.etat, cause = p.gagne ? 'objectif' : p.issue.cause, tic = p.ticGagne ?? p.issue.tic, d = deuxAllures(C);
   vrai.pas = tics.length; if (H) { const q = longueursSortie(m, lieu.objectif.zone)[H.cellule]; vrai.reste = Number.isFinite(q) ? q : -1; }
   if (d !== null && d.a >= 0) { const n = tics.filter(t => t <= d.a).length; vrai.avant = arrondi(60 * n / (d.a - C.compte.ordre)); vrai.apres = arrondi(60 * (tics.length - n) / (tic - d.a)); }
-  vrai.sans = arrondi(vrai.sans); vrai.attend = arrondi(vrai.attend);
+  vrai.faim = arrondi((tic - mange) / 10); vrai.sans = arrondi(vrai.sans); vrai.attend = arrondi(vrai.attend);
   const { lignes } = carteFinLieuModele({ rang: rangLieu('dedale'), cause, tic, pic, coeurs, dedale: C });
-  return { joueur, garde, graine, etat, cause, tic, lignes: lignes.slice(3).map(l => l.replaceAll('\u00a0', ' ')), manque: etat === 'gagne' ? null : cequiManque(C.compte), allures: d, compte: { ...C.compte }, vrai };
+  return { joueur, garde, graine, etat, cause, tic, lignes: lignes.slice(3).map(l => l.replaceAll('\u00a0', ' ')), manque: etat === 'gagne' ? null : cequiManque(C.compte), tue: cause === 'plusDeCoeur' ? cequiTue(C.compte) : null, allures: d, compte: { ...C.compte }, vrai };
 }
 const arrondi = x => Math.round(x * 100) / 100;
 
@@ -53,9 +55,10 @@ const arrondi = x => Math.round(x * 100) / 100;
 export function resumer(L) {
   const R = {}, pres = (a, b, e) => Math.abs(a - b) <= e;
   for (const l of L) {
-    const r = (R[`${l.joueur}${l.garde ? ` ${l.garde}` : ''}`] ??= { parties: 0, gagnees: 0, manques: {}, dits: 0, faux: [] }); r.parties++; r.gagnees += l.etat === 'gagne'; if (l.manque !== null) r.manques[l.manque] = (r.manques[l.manque] ?? 0) + 1;
+    const r = (R[`${l.joueur}${l.garde ? ` ${l.garde}` : ''}`] ??= { parties: 0, gagnees: 0, manques: {}, tues: {}, dits: 0, faux: [] }); r.parties++; r.gagnees += l.etat === 'gagne'; if (l.manque !== null) r.manques[l.manque] = (r.manques[l.manque] ?? 0) + 1; if (l.tue !== null) r.tues[l.tue || 'pas su'] = (r.tues[l.tue || 'pas su'] ?? 0) + 1;
     const c = l.compte, v = l.vrai, d = l.allures, F = []; r.dits++;
     if (!pres(c.tic, l.tic, 2)) F.push('tic'); if (!pres(c.ordre, v.ordre, 3)) F.push('ordre'); if (!pres(c.sans / 10, v.sans, 3)) F.push('sans'); if (!pres(c.attend / 10 + c.coupe / 10, v.attend, 10)) F.push('attend'); if (!pres(c.total, v.pas, 2)) F.push('pas');
+    if (l.tue === 'faim' && !pres((c.tic - c.faimDe) / 10, v.faim, 12)) F.push('faim');
     if (d !== null && d.a >= 0) { if (!pres(d.avant, v.avant, 0.1 + 0.1 * v.avant)) F.push('avant'); if (!pres(d.apres, v.apres, 0.1 + 0.1 * v.apres)) F.push('apres'); if (d.par === 'garde' && !pres(d.quand, v.garde, 60)) F.push('garde'); }
     if (F.length > 0) r.faux.push([l.graine, ...F]);
   }

@@ -1,6 +1,6 @@
 // PLASMODE v2 — ce que la carte de fin du Dédale dit de ta partie (décision 245 b, lot T3-3). Quatre joueurs neufs sur quatre ont répondu « non » à « la carte de fin t'a-t-elle dit ce qui a compté ? » : elle
 // disait que c'était gagné, et rien de l'allure de leur cœur, ni du temps qui restait. Lu dans la seule trame et dans ce que l'Objectif en dit déjà (reperes.js, allure.js) ; textes/fins.js l'écrit.
-import { CO_X, CO_Y, OA_FIN, TJ_ETAT } from './lecteur-trame.js';
+import { CO_X, CO_Y, GI_LARGEUR, GI_LIGNES, GI_RESTE, GI_TENU_RAYON, OA_FIN, TJ_ETAT, tenuDe } from './lecteur-trame.js';
 import { ALLURES as A } from './allure.js';
 
 const POULS = 60, POULS_MAX = 512;   // une partie du Dédale tient en 120 pouls
@@ -11,21 +11,26 @@ const COTE = 10, FOIS = 1.7, PRES = 3 * POULS, REVIENT = 10 * POULS;
 const COURT = 1 / 20;
 const LENTES = [A.bras, A.vide, A.revient], COUPE = [A.coupe, A.loin];
 
+/** Un flocon au moins nourrit ton corps : tenu, et pas encore vide (champ 7). */
+function nourri(G) { for (let g = 0; g < GI_LIGNES; g++) if (G[g * GI_LARGEUR + GI_RESTE] > 0 && tenuDe(G[g * GI_LARGEUR + GI_TENU_RAYON]) === 1) return true; return false; }
+
 /**
  * Le suivi d'une partie : `trame(vue, sortie, forte)` à chaque image, dans l'ordre ; `sortie`, celle de creerSortie (ou null) ; `forte`, la Garde de ton cœur est Forte. `compte` :
  * `ordre`, le tic de ton premier ordre (− 1 : jamais) ; `sans`, `attend`, `coupe` et `lent`, les tics passés sans ordre, à attendre ton corps, coupé de lui, et à marcher lentement ; `pasLents`, les pas de ce
- * temps-là ; `parBras`, `parVide`, ce qui le ralentissait ; `brasDe`, le tic où ton bras a tenu tout son chemin jusqu'à la sortie, la première fois, et `forteDe`, depuis quand sa Garde est Forte (− 1) ; `reste`, les pas jusqu'à la sortie ; `fin`, la fin datée ; `tic`, le dernier lu ; `coupeDe`, depuis quand il est coupé (− 1).
+ * temps-là ; `parBras`, `parVide`, ce qui le ralentissait ; `brasDe`, le tic où ton bras a tenu tout son chemin jusqu'à la sortie, la première fois, et `forteDe`, depuis quand sa Garde est Forte (− 1) ; `reste`, les pas jusqu'à la sortie ; `fin`, la fin datée ; `tic`, le dernier lu ; `coupeDe`, depuis quand il est coupé (− 1) ;
+ * `faimDe`, depuis quand ton corps ne tient plus aucun flocon plein (− 1). Son cœur mort, la trame n'en dit plus rien : le compte garde ce qu'il savait juste avant.
  */
 export function creerCompteDedale() {
   const pas = new Int32Array(POULS_MAX), etat = new Uint8Array(POULS_MAX), part = new Int32Array(A.loin + 1), c = {};
   let dernier = -1, x = -1, y = -1, pouls = -1;
-  function vider() { Object.assign(c, { ordre: -1, sans: 0, attend: 0, coupe: 0, lent: 0, pasLents: 0, parBras: 0, parVide: 0, reste: -1, fin: -1, tic: -1, coupeDe: -1, forteDe: -1, brasDe: -1, total: 0 }); pas.fill(0); etat.fill(0); part.fill(0); dernier = -1; pouls = -1; }
+  function vider() { Object.assign(c, { ordre: -1, sans: 0, attend: 0, coupe: 0, lent: 0, pasLents: 0, parBras: 0, parVide: 0, reste: -1, fin: -1, tic: -1, coupeDe: -1, forteDe: -1, brasDe: -1, faimDe: -1, total: 0 }); pas.fill(0); etat.fill(0); part.fill(0); dernier = -1; pouls = -1; }
   vider();
   return {
     compte: c, pas, etat,
     trame(vue, sortie, forte) {
       const tic = vue.tic; if (tic < dernier) vider();
-      const C = vue.coeurs, cx = C[CO_X], cy = C[CO_Y], d = dernier < 0 || cx < 0 || x < 0 ? 0 : Math.max(Math.abs(cx - x), Math.abs(cy - y)), dt = dernier < 0 ? 0 : tic - dernier, marche = d <= 1 + Math.ceil(dt / 10);   // un pas par seconde au plus ; plus loin, il a changé de morceau, ou c'est un autre cœur
+      const C = vue.coeurs; if (C[CO_X] < 0) { c.tic = tic; dernier = tic; return; }
+      const cx = C[CO_X], cy = C[CO_Y], d = dernier < 0 || x < 0 ? 0 : Math.max(Math.abs(cx - x), Math.abs(cy - y)), dt = dernier < 0 ? 0 : tic - dernier, marche = d <= 1 + Math.ceil(dt / 10);   // un pas par seconde au plus ; plus loin, il a changé de morceau, ou c'est un autre cœur
       const ordre = vue.trajets !== undefined && vue.trajets[TJ_ETAT] !== 0, a = ordre && sortie !== null ? sortie.allure : A.rien, p = Math.min(POULS_MAX - 1, Math.floor(Math.max(0, tic - 1) / POULS));
       dernier = tic; x = cx; y = cy; c.tic = tic; c.fin = vue.objectifActe[OA_FIN]; if (sortie !== null) c.reste = sortie.pas;
       if (p !== pouls) { part.fill(0); pouls = p; }
@@ -35,6 +40,7 @@ export function creerCompteDedale() {
       if (!forte) c.forteDe = -1; else if (c.forteDe < 0) c.forteDe = tic;
       if (c.brasDe < 0 && ordre && sortie !== null && sortie.tenu === true) c.brasDe = tic;
       if (!COUPE.includes(a)) c.coupeDe = -1; else if (c.coupeDe < 0) c.coupeDe = tic;
+      if (nourri(vue.gisements)) c.faimDe = -1; else if (c.faimDe < 0) c.faimDe = tic;
       if (sortie !== null && sortie.pas === 0) return;   // sorti
       if (!ordre) c.sans += dt; else if (a === A.attend) c.attend += dt; else if (COUPE.includes(a)) c.coupe += dt; else if (LENTES.includes(a)) { c.lent += dt; if (marche) c.pasLents += d; if (a === A.vide) c.parVide += dt; else c.parBras += dt; }
     },
@@ -63,3 +69,10 @@ export function cequiManque(c) {
   const perdus = [[c.sans, c.sans * COURT], [c.attend, c.attend * COURT], [c.coupe, c.coupe * COURT], [c.lent, c.lent * COURT - c.pasLents]].map(q => q[1]), k = perdus.indexOf(Math.max(...perdus));
   return k === 0 ? (2 * c.ordre >= c.sans ? 'tard' : 'sans') : k === 1 ? 'attend' : k === 2 ? 'coupe' : c.parVide > c.parBras ? 'vide' : 'bras';
 }
+
+/** Ce qui a tué ton premier cœur : 'coupe' (coupé de ton corps, et de ses flocons avec), 'faim' (ton corps ne tenait plus aucun flocon), depuis dix secondes au moins ; ou '' : pas su. Mesuré : 22 morts sur 22 sans flocon, depuis 2 min 50 d'ordinaire. */
+export function cequiTue(c) {
+  const dure = de => (de < 0 ? 0 : c.tic - de), coupe = dure(c.coupeDe), faim = dure(c.faimDe);
+  return Math.max(coupe, faim) < DIT ? '' : coupe >= faim ? 'coupe' : 'faim';
+}
+const DIT = 100;

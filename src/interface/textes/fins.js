@@ -12,7 +12,7 @@ import { CHOIX_AZUR, PRELEVEMENTS_DETOUR } from './acte1.js';
 import { ligneIssue } from './acte2.js';
 import { nomLieu, rangLieu } from './campagne.js';
 import { SEUIL_DIT } from './gain.js';
-import { deuxAllures, cequiManque } from '../compte-dedale.js';
+import { deuxAllures, cequiManque, cequiTue } from '../compte-dedale.js';
 import { ALLURES } from '../allure.js';
 
 const gele = o => Object.freeze(o);
@@ -260,14 +260,15 @@ export function lignesDedale(cause, suivi) {
     const quoi = { jamais: 'un ordre. Tu ne l\'as pas envoyé, et il ne part jamais seul.', tard: `du temps. Tu l'as envoyé ${il(c.ordre)}.`, sans: `des ordres. Ton cœur est resté ${duree(c.sans)} sans but.`, attend: `ton bras. Ton cœur l'a attendu ${duree(c.attend)}.`, coupe: `ton corps. Ton cœur en est resté coupé ${duree(c.coupe)}.` }[m];
     return [`Ton cœur n'est pas sorti à temps${pas}.`, ...(m === 'bras' || m === 'vide' ? lent(ALLURES[m]) : [`Ce qui a manqué : ${quoi}`]), `Pour gagner : ${GESTES_DEDALE[m]}`];
   }
-  return [PREMIER_MORT, ...(c.coupeDe >= 0 ? [`Il était coupé de ton corps depuis ${duree(c.tic - c.coupeDe)}.`] : []), `Pour gagner : ${GESTES_DEDALE[c.coupeDe >= 0 ? 'coupe' : 'mort']}`];
+  const q = cequiTue(c), tue = { faim: () => `du sucre. Aucun flocon ne nourrissait ton corps depuis ${duree(c.tic - c.faimDe)}.`, coupe: () => `ton corps. Ton cœur en était coupé depuis ${duree(c.tic - c.coupeDe)}.` }[q];
+  return [PREMIER_MORT, ...(tue === undefined ? [] : [`Ce qui a manqué : ${tue()}`]), `Pour gagner : ${GESTES_DEDALE[q === 'coupe' ? 'coupe' : 'mort']}`];
 }
 const POULS = 60, ARRET = 0.5, PREMIER_MORT = 'Ton premier cœur est mort.', LENT = 'choisis [Garde Forte] quand ton cœur est lent.';   // ARRET : sous un pas toutes les douze secondes, il n'a pas d'allure
 /** Le geste qui rendait ce temps, par ce qui a manqué (cequiManque) ; mesuré : tools/sondes/fin-t33.mjs. */
 export const GESTES_DEDALE = gele({
   jamais: 'touche ton cœur, puis [Déplacer le cœur], et montre-lui la sortie.', tard: 'envoie ton cœur vers la sortie dès le début. Il attend ton bras tout seul.', sans: 'envoie ton cœur jusqu\'à la sortie, d\'un seul ordre.',
   attend: 'mène une Route jusqu\'à la sortie dès le début. Ton cœur la suit.', coupe: 'touche l\'autre part de ton corps pour la recoudre. Ton cœur repart tout seul.', bras: LENT, vide: LENT,
-  mort: 'garde un flocon relié à ton cœur, et mène-le hors du dernier cercle.',
+  mort: 'mène une Route jusqu\'à la sortie dès le début. Elle trouve d\'autres flocons en chemin.',
 });
 
 /** Ce qui a donné la victoire, ou null. */
