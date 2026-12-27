@@ -1,0 +1,1 @@
+git apply essais/variante3.patch; mkdir -p out t; for TV in '' 0.45; do export TV; seq 4601 4620 | xargs -P 4 -I{} bash -c "node essais/carmin.mjs un {}-{} > t/{}-$TV.jsonl"; done; cat t/*.jsonl > out/c-cf-15.jsonl

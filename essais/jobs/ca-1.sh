@@ -1,0 +1,1 @@
+git apply essais/variante3.patch; python3 essais/ouvrir.py; mkdir -p out t; for TV in '' 0.45; do export TV; seq 4621 4640 | xargs -P 4 -I{} bash -c "node essais/carmin.mjs deux {}-{} > t/{}-$TV.jsonl"; done; cat t/*.jsonl > out/c-ca-1.jsonl

@@ -16,12 +16,13 @@ import { creerLaRoute } from '../automates/la-route.mjs';
 import { lieuDedale } from '../verif-dedale.mjs';
 import { partieEcranActe2 } from '../verifier-ecran.mjs';
 import { GARDES } from './garde-t31.mjs';
+import { creerHeure } from './tenir-t35.mjs';
 
 const POULS = 60, POUSSENT = new Set(['route', 'etendue', 'gisement']);
 
 /** Une partie de « la route » sous la garde `garde` : sa ligne. */
 export function jouer(graine, garde, { regard = 60, duree = null, sans = null } = {}) {
-  const lieu = lieuDedale(), S = creerSortie(lieu.objectif.zone), o = { garde, graine, sans, etat: null, tic: null, dits: [], pas: [], heure: [], comptes: [], monte: [0, 0] }, route = creerLaRoute({ regard, ...GARDES[garde] }); let P = null, de = null, avant = null;
+  const lieu = lieuDedale(), S = creerSortie(lieu.objectif.zone), heure = creerHeure(), o = { garde, graine, sans, etat: null, tic: null, dits: [], pas: [], heure: [], comptes: [], monte: [0, 0] }, route = creerLaRoute({ regard, ...GARDES[garde] }); let P = null, de = null, avant = null;
   const decider = (e, sortie) => {
     if (sans === null || e.tic < sans) return route(e, sortie);
     sortie.length = 0; if (e.pioche.etat === 1 || e.pioche.etat === 2) sortie.push({ type: 'pioche', carte: 0 }); else for (const p of e.epingles) if (POUSSENT.has(p.type)) sortie.push({ type: 'rappeler', epingle: p.numero });
@@ -30,11 +31,11 @@ export function jouer(graine, garde, { regard = 60, duree = null, sans = null } 
   const p = partieEcranActe2({ source: lieu, graine, decider, duree,
     suivre(Q, ev) { P = Q; for (const e of ev) if (e.type === 'coeurDeplace' && e.org === 1 && (e.coeur ?? 0) === 0) o.pas.push(mondeDe(Q).tic); },
     suivreTrame(vue) {
-      const q = S.lire(vue), m = mondeDe(P), h = m.organismes[1]?.etat.coeurs[0]; if (q === null || !h) return;
+      const q = S.lire(vue), m = mondeDe(P), h = m.organismes[1]?.etat.coeurs[0]; if (q === null || !h) return; const dans = heure(vue.tic, q, o.pas);   // (T3-5) l'écran ne la dit plus : la sonde la refait, pour que son relevé se rejoue
       if (o.dits.length === 0 || o.dits.at(-1)[1] !== q.allure) o.dits.push([vue.tic, q.allure]);
       if (avant !== null && q.pas > avant) { o.monte[0]++; o.monte[1] = Math.max(o.monte[1], q.pas - avant); } avant = q.pas;
       if (vue.tic % POULS !== 0) return; de ??= longueursSortie(m, lieu.objectif.zone);
-      o.comptes.push([q.pas, de[h.cellule], Math.round(10 * h.tresor[0])]); if (q.dans >= 0) o.heure.push([vue.tic, q.dans]);
+      o.comptes.push([q.pas, de[h.cellule], Math.round(10 * h.tresor[0])]); if (dans >= 0) o.heure.push([vue.tic, dans]);
     } });
   o.etat = p.gagne ? 'gagne' : p.issue.etat; o.tic = p.ticGagne ?? p.issue.tic; return o;
 }

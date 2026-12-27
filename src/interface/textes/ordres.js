@@ -111,8 +111,9 @@ export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
 /**
  * (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend ; (T3-2) `cote` : la forme touchée va des deux côtés de ton cœur, un seul se rend.
  * Forme d'avant : « Rétracter · Pertes : 3 S de plus », puis « 22 cellules rendent 18 S en 18 s » ; ces 3 S sont la chair qui brûle au premier pouls de la fonte, déjà ôtée des 18.
+ * (Décision 254 c, 4, lot T3-5) Où va ce S : dans ton corps, qui le boit ; ton Trésor n'en voit presque rien en 18 s (docs/v2/s1/lot-t3-5.md, § 4). Forme d'avant : « 26 cellules te rendent 11 S en 18 s ».
  */
-export const effetRetracter = (n, s, cote = false) => I(`Rétracter : ${cellules(n)} te rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s${cote ? ', de ce côté de ton cœur' : ''}`);
+export const effetRetracter = (n, s, cote = false) => I(`Rétracter : ${cellules(n)}${cote ? ' de ce côté de ton cœur' : ''}, ${Math.round(s)} S revien${Math.round(s) > 1 ? 'nent' : 't'} dans ton corps en 18 s`);
 /** (T3-2) Sous elle, quand le bras rendu mange : ce qui change ensuite. Le Revenu, pas le gain : un pouls après la fonte, l'un baisse 123 fois sur 125, l'autre 115 (docs/v2/s1/lot-t3-2.md). */
 export const BRAS_NOURRIT = I('Ce bras te nourrit : ton Revenu baissera.');
 /** (T3-3) À sa place dès que l'aperçu le sait (fantome.js, suivreRendu) : ce que le gain d'un pouls perd après la fonte, et pourquoi si ce bras mangeait. */
