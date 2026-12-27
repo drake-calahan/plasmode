@@ -4,8 +4,8 @@
 //   node tools/sondes/bras-233.mjs --reunir f.jsonl [g.jsonl …]     les parties de --json, réunies en un résumé
 //
 // `barre` (233 a), une fois par seconde et par Appel : « Azur lui barre le passage » (`dits`) ; un pas était libre à cet instant dans le monde (`libres`), et le bras n'a rien gagné dans les dix secondes d'après (`faux`).
-// `silences` (233 c), par taille : un bras qui n'avance pas depuis un pouls (ni plus près de son épingle, ni une cellule de plus sur son flocon), dont l'écran sait la cause (`causes` du ressenti, ce que dit
-// la souris), et sans un signe sur son épingle. Un silence court du dernier progrès, ou du dernier signe, au signe suivant (`fin` : 'dit'), à la reprise du bras ('avance') ou au départ de l'épingle ('parti').
+// `silences` (233 c), par taille : un bras qui n'avance pas depuis un pouls (ni plus près de son épingle, au chemin de la règle, cinq pour un pas droit et sept pour une diagonale, ni une cellule de plus sur son flocon), dont l'écran sait la cause (`causes` du ressenti, ce que dit
+// la souris), et sans un signe sur son épingle ; un bras coupé a le sien, le trait qui va de l'épingle à sa croix. Un silence court du dernier progrès, ou du dernier signe, au signe suivant (`fin` : 'dit'), à la reprise du bras ('avance') ou au départ de l'épingle ('parti').
 // `raison`, la plus fréquente de ses images passé le pouls : 'place' (l'écran a sa cause, son signe n'a pas trouvé de place), 'change' (sa cause a changé il y a moins de huit secondes), 'servie' et 'sucre'
 // (il lui manque du sucre ou son tour, et le mot attend dix-huit secondes, une pointe servie, ou dix), 'autre'.
 import { readFileSync } from 'node:fs';
@@ -13,10 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { mesurerCarte, chargerEcran204, PLANS_204 } from './carte-204.mjs';
 import { TAILLES } from './bulles-190.mjs';
 import { morceaux, brasVers } from './verites-204.mjs';
+import { distancesVers } from '../../src/interface/route.js';
 import { EP_LARGEUR, EP_LIGNES, EP_NUMERO, OR_LARGEUR, OR_SERVIE, OR_TENUES, TYPE_MORSURE, JOUEUR } from '../../src/interface/lecteur-trame.js';
 
 /** Tics : un pouls ; la suite que le monde donne à un bras ; une cause est neuve pendant huit secondes (arret.js, ARRET_COMPTE). */
 const POULS = 60, SUITE = 100, NEUVE = 80;
+const chemins = (vue, c) => { const D = new Int32Array(vue.N); distancesVers(vue, c, D); return D; };
 const min = (P, D) => { let l = Infinity; for (let i = 0; i < P.length; i++) if (P[i] === JOUEUR && D[i] >= 0 && D[i] < l) l = D[i]; return l; };
 /** Une partie : `{ plan, graine, barre: { dits, libres, faux, cas }, tailles: [{ taille, silences }] }`. */
 export function mesurerBras(M, plan, graine, { tailles = TAILLES, fin = null } = {}) {
@@ -28,9 +30,9 @@ export function mesurerBras(M, plan, graine, { tailles = TAILLES, fin = null } =
     for (let r = 0; r < EP_LIGNES; r++) {
       const numero = vue.epingles[r * EP_LARGEUR + EP_NUMERO], e = w.organismes[JOUEUR].etat.intentions.find(q => q.n === numero); if (e === undefined || e.type > 2) continue;
       const b = brasVers(w, miens, e), tenues = vue.ordres[r * OR_LARGEUR + OR_TENUES]; let q = B.get(numero);
-      if (q === undefined || q.x !== e.x || q.y !== e.y) B.set(numero, q = { numero, x: e.x, y: e.y, record: Infinity, tenues: -1, depuis: vue.tic, cause: null, neuve: vue.tic, servie: 0, arrive: false, la: true, libre: 0, loin: Infinity, D: null });
+      if (q === undefined || q.x !== e.x || q.y !== e.y) B.set(numero, q = { numero, x: e.x, y: e.y, record: Infinity, tenues: -1, depuis: vue.tic, cause: null, neuve: vue.tic, servie: 0, arrive: false, la: true, libre: 0, loin: Infinity, D: null, R: chemins(vue, e.y * vue.W + e.x) });
       q.la = true; q.servie = vue.ordres[r * OR_LARGEUR + OR_SERVIE]; q.loin = b.tete === null ? Infinity : b.loin; q.D = b.D ?? null; q.arrive = b.tete === null || b.loin === 0; q.libre = b.tete === null || b.cause === 'coupé' ? 0 : b.devant.libre;
-      if (q.loin < q.record || tenues > q.tenues) { q.record = Math.min(q.record, q.loin); q.tenues = Math.max(q.tenues, tenues); q.depuis = vue.tic; }
+      const pas = min(vue.proprio, q.R); if (pas < q.record || tenues > q.tenues) { q.record = Math.min(q.record, pas); q.tenues = Math.max(q.tenues, tenues); q.depuis = vue.tic; }
     }
     for (const [n, q] of B) if (!q.la) B.delete(n);
   };
@@ -44,13 +46,13 @@ export function mesurerBras(M, plan, graine, { tailles = TAILLES, fin = null } =
     for (const s of [...t.courants.values()]) { const q = B.get(s.numero); if (q === undefined || q.x !== s.x || q.y !== s.y) fermer(s, 'parti'); else if (q.depuis > s.depuis || q.arrive) fermer(s, 'avance'); }
     for (const q of B.values()) {
       if (q.arrive) continue; const service = ressenti.services.find(o => o.numero === q.numero); if (service === undefined || service.type === TYPE_MORSURE) continue;
-      const dit = signes.pose.some(o => (o.genre === 'bras' || o.genre === 'brasCoupe') && o.numero === q.numero); let s = t.courants.get(q.numero);
+      const dit = service.coupe != null || signes.pose.some(o => (o.genre === 'bras' || o.genre === 'brasCoupe') && o.numero === q.numero); let s = t.courants.get(q.numero);
       if (dit) { if (s !== undefined) fermer(s, 'dit'); continue; }
       if (s === undefined) t.courants.set(q.numero, s = { numero: q.numero, x: q.x, y: q.y, de: Math.max(q.depuis, t.dernier?.get(q.numero) ?? 0), depuis: q.depuis, par: {}, plein: 0, cause: null });
       if (tic - s.de < POULS || q.cause === null) continue;
       const a = ressenti.arrets.find(o => o.numero === q.numero) ?? null, raison = a !== null || service.dans !== null ? 'place' : tic - q.neuve < NEUVE && q.neuve > s.de ? 'change' : q.cause === 'sucre' || q.cause === 'dabord' ? (q.servie > 0 ? 'servie' : 'sucre') : 'autre'; s.par[raison] = (s.par[raison] ?? 0) + 1; s.plein++; s.cause = q.cause;
     }
-    t.dernier ??= new Map(); for (const o of signes.pose) if (o.genre === 'bras' || o.genre === 'brasCoupe') t.dernier.set(o.numero, tic);
+    t.dernier ??= new Map(); for (const o of signes.pose) if (o.genre === 'bras' || o.genre === 'brasCoupe') t.dernier.set(o.numero, tic); for (const o of ressenti.services) if (o.coupe != null) t.dernier.set(o.numero, tic);
   };
   const r = mesurerCarte(M, plan, graine, { tailles, fin, signes: true, suivre });
   for (const t of T) for (const s of [...t.courants.values()]) if (s.plein > 0) t.silences.push({ t: s.de, numero: s.numero, duree: (tic - s.de) / 10, fin: 'parti', cause: s.cause, raison: Object.entries(s.par).sort((a, b) => b[1] - a[1])[0][0] });

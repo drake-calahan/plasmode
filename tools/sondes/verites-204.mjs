@@ -38,7 +38,9 @@ export function brasVers(m, miens, e) {
   for (let k = 0; k < F.length; k++) for (const [dx, dy] of PAS) { const i = F[k], j = i + dx + dy * L; if (j < 0 || j >= N || mur[j] !== 0 || D[j] >= 0 || (dx !== 0 && dy !== 0 && (mur[i + dx] !== 0 || mur[i + dy * L] !== 0))) continue; D[j] = D[i] + 1; F.push(j); }
   let tete = -1, mor = null; for (const p of miens) for (const i of p.cases) if (D[i] >= 0 && (tete < 0 || D[i] < D[tete])) { tete = i; mor = p; }
   if (tete < 0) return { n: e.n, type: e.type, x: e.x, y: e.y, tete: null };
-  const devant = { libre: 0, azur: 0, plaie: 0 }; if (D[tete] > 0) for (const [dx, dy] of PAS) { const j = tete + dx + dy * L; if (D[j] === D[tete] - 1) devant[proprio[j] === AZUR ? 'azur' : enPlaie(cicatrice[j], tic) === 1 ? 'plaie' : 'libre']++; }
+  // toutes ses pointes les plus proches, et non la première ; un pas en diagonale dont Azur tient un coin est fermé (croissance.js) : il compte pour elle. Forme d'avant : une pointe, et la diagonale libre
+  const devant = { libre: 0, azur: 0, plaie: 0 }, sien = (i, dx, dy) => proprio[i + dx] === AZUR || proprio[i + dy * L] === AZUR;
+  if (D[tete] > 0) for (const i of mor.cases) if (D[i] === D[tete]) for (const [dx, dy] of PAS) { const j = i + dx + dy * L; if (D[j] === D[i] - 1 && proprio[j] !== JOUEUR) devant[proprio[j] === AZUR || sien(i, dx, dy) ? 'azur' : enPlaie(cicatrice[j], tic) === 1 ? 'plaie' : 'libre']++; }
   // une seule cause, dans l'ordre où le joueur peut y répondre ; `suivre` y ajoute s'il avance dans les dix secondes qui suivent
   const cause = D[tete] === 0 ? 'arrivé' : !mor.coeur ? 'coupé' : devant.libre > 0 ? 'libre' : devant.azur > 0 ? 'barré' : 'plaie';
   const touche = PAS.some(([dx, dy]) => proprio[tete + dx + dy * L] === AZUR);

@@ -54,8 +54,8 @@ test('233 (a) : voie fermée, une mort ne compte qu\'un pouls ; et une voie qui 
 });
 test('233 (a) : écrit, « lui barre le passage » cède à « s\'use » dès qu\'un pas s\'ouvre et qu\'une cellule y est morte, le temps d\'être lu (187 a) ; forme d\'avant : le même remède, un pouls entier', () => {
   // une cellule tombe au tic 245, puis Azur ferme sa voie jusqu'au tic 330 ; elle s'ouvre, une cellule y naît et y meurt, comme avant
-  const R = jouer(200, 420, t => (t < 245 ? { nee: true, azur: [...PLUS_LOIN] } : t < 330 ? { azur: [...PLUS_LOIN, ...BARRE] } : { nee: t >= 335 && (t - 335) % 20 < 15 })), ecrit = R.find(r => r.dit === 'rivale').t, cede = R.find(r => r.t > ecrit && r.dit !== 'rivale'), ouvert = Math.max(330, ecrit + ARRET_LU);
-  assert.equal(cede.dit, 'usure'); assert.ok(cede.t >= ouvert && cede.t <= ouvert + ARRET_SURE + 1, `écrit à ${ecrit}, cédé à ${cede.t}`); assert.ok(changes(R.filter(r => r.t >= ecrit)) <= 1);
+  const R = jouer(200, 420, t => (t < 245 ? { nee: true, azur: [...PLUS_LOIN] } : t < 330 ? { azur: [...PLUS_LOIN, ...BARRE] } : { nee: t >= 335 && (t - 335) % 20 < 15 })), ecrit = R.find(r => r.dit === 'rivale').t, cede = R.find(r => r.t > ecrit && r.dit !== 'rivale'), morte = 350; assert.ok(ecrit + ARRET_LU <= morte);
+  assert.equal(cede.dit, 'usure'); assert.ok(cede.t >= morte && cede.t <= morte + ARRET_SURE + 1, `écrit à ${ecrit}, cédé à ${cede.t}`); assert.ok(changes(R.filter(r => r.t >= ecrit)) <= 1);
 });
 test('233 (a) : dix secondes au plus se comptent d\'une suite de fermetures : une voie restée ouverte un pouls entier en commence une autre', () => {
   // fermée une demi-seconde au tic 205, puis ouverte plus de dix secondes sans un progrès ; elle se ferme au tic 330 : la carte attend un pouls, comme la première fois

@@ -72,8 +72,11 @@ test('187 (a) : quand le bras avance de nouveau, ou qu\'il est arrivé, le mot s
 test('187 (a) : entre deux causes du même remède, rien ne change — un pouls au moins, et la plus fréquente', () => {
   // ses cellules neuves meurent au contact : « ce bras s'use contre Azur », même remède que « lui barre le passage », mordre
   const use = { etrangers: [[68, 53, AZUR]] }, meurt = { corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]] };
-  assert.deepEqual(mots([[300, RIVALE], [310, meurt], [311, use]], 365), [[300, BARRE_DIT], [360, USE_DIT]], 'un pouls');
-  assert.deepEqual(mots([[300, RIVALE], [345, meurt], [346, use]], 400), [[300, BARRE_DIT], [385, USE_DIT]], 'la plus fréquente des huit dernières secondes');
+  // (décision 233 a, lot T2b-13) un pas s'ouvre, et une cellule y meurt : « lui barre le passage » est faux, et lui cède comme à un autre remède. Formes d'avant : au tic 360, un pouls ; au tic 385, la plus fréquente
+  assert.deepEqual(mots([[300, RIVALE], [310, meurt], [311, use]], 365), [[300, BARRE_DIT], [320, USE_DIT]], 'le temps d\'être lu');
+  assert.deepEqual(mots([[300, RIVALE], [345, meurt], [346, use]], 400), [[300, BARRE_DIT], [351, USE_DIT]], 'une demi-seconde');
+  // dans l'autre sens, rien ne change trop tôt : sa voie se ferme au tic 340, il s'use un pouls encore (233 a), puis « lui barre le passage » attend d'être le plus fréquent des huit dernières secondes
+  assert.deepEqual(mots([[299, meurt], [300, use], [340, RIVALE]], 480).slice(1), [[319, USE_DIT], [399, BARRE_DIT]]);
 });
 
 test('187 (a) : le temps d\'une plaie se relit à chaque tic, dans le premier pouls aussi, même quand le bras vient d\'être coupé devant une plaie neuve', () => {

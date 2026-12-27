@@ -144,6 +144,8 @@ test('203 (d) : la part qui usait ce bras reprend vie : il s\'use contre Azur, a
   assert.equal(puis({ etrangers: ELLE }), 'Ce bras s\'use contre Azur'); assert.equal(puis({ etrangers: ELLE, gris: GRIS }), RESTE); assert.equal(puis({}), RESTE);
   // une partie d'elle seulement : ce qui est le plus nombreux
   assert.equal(puis({ etrangers: ELLE, gris: [[68, 51]] }), 'Ce bras s\'use contre Azur');
+  // (T2b-13) une seule cellule grise sur trois au moment de la mort, puis tout s'en va : c'est Azur vivante qui l'usait
+  { const UNE = [[68, 51]], { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: UNE, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: UNE }, { tic: 305 }); assert.equal(premier(r, v), 'Ce bras s\'use contre Azur'); }
 });
 
 // (vu aux captures du lot, assaut, graine 11, 6:42, au téléphone : quatre mots sur trois cellules, dont deux pour le même reste)
@@ -194,6 +196,9 @@ test('183-1 : deux causes se relaient au contact — la plus fréquente des huit
   // (décision 233 a) un pas libre dans le dernier pouls : la carte attend dix secondes, le plus long, puis dit la plus fréquente. Forme d'avant : au tic 289
   for (let tic = 240; tic <= 353; tic++) { s.trame(lire({ tic, ...(barre(tic) ? { etrangers: BARRE } : {}), ordres: [ordre({ sans: tic - 238 })] })); for (const q of s.modele.arrets) if (q.neuf) premiers.push([tic, q.cause]); }
   assert.deepEqual(premiers, [[341, 'rivale']]);
+  // (T2b-13) à la vitesse la plus grande, l'écran ne lit qu'une trame sur cinq : ce qui l'arrêtait il y a plus de huit secondes ne compte plus. Sa voie libre jusqu'au tic 260, sa pointe servie ; Azur la barre ensuite
+  const z = creerRessenti(), lents = []; for (let tic = 100; tic <= 420; tic += 5) { z.trame(lire({ tic, ...(tic > 260 ? { etrangers: BARRE } : {}), ordres: [ordre({ sans: tic - 98 })] })); for (const q of z.modele.arrets) if (q.neuf) lents.push([tic, q.cause]); }
+  assert.deepEqual(lents, [[320, 'rivale']]);
 });
 
 test('183 (a) : sous une Poussée, ou quand une autre épingle passe d\'abord, le compteur de la règle attend (OR_SANS_PROGRES) ; le bras n\'avance pas pour autant, et sa cause se dit', () => {
