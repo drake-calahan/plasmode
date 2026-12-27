@@ -47,7 +47,11 @@ test('242 (c) : une coupe datée contre toi : jamais le calme tant qu\'elle cour
   const p = partie({ etrangers: AZUR }), datee = { j2: { ...codeAzur(CORPS.length, AZUR.length), intentionsAutres: [[2, F.GENRES_INTENTION.coupeEtrangere, 66, 52, 0, 100000]] } };
   assert.equal(p.passer(CALME + 1), true, 'Azur là, sans rien d\'annoncé'); for (let k = 0; k < 2 * CALME; k++) assert.equal(p.pas(datee), false); assert.equal(p.passer(CALME), true);
 });
-test('242 (c) : une partie reprise ou rejouée repart de là', () => { const p = partie(), C = p.calme; assert.equal(p.passer(CALME + 1), true); const q = partie({}, C); assert.equal(q.pas(), false); });
+test('242 (c) : une partie reprise ou rejouée repart de là', () => {
+  const p = partie(), C = p.calme; assert.equal(p.passer(CALME + 1), true); assert.equal(p.pas({}, { ev: ['rupture', [1, 40, 1]] }), false); assert.equal(p.passer(CALME), true);
+  // du premier tic de la nouvelle partie, non du dernier événement de l'ancienne : deux pouls, ni plus ni moins
+  const q = partie({}, C); assert.equal(q.passer(CALME), false); assert.equal(q.passer(1), true);
+});
 
 // ---------------------------------------------------------------- la vitesse
 
