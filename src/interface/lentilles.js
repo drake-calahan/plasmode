@@ -90,10 +90,15 @@ function travail(sortie) {
   }
   return t;
 }
+// Un objet que la scène réutilise naît avec sa forme à lui, ses coordonnées en nombres à virgule. Né de `{}`, son champ `x` aurait celle de tous les objets vides du programme : un seul qui y range autre chose
+// qu'un nombre, et chaque `o.x = p.x` alloue 16 octets (244 : 155 octets de plus par redessin, pour un module de plus ailleurs). Leur prototype reste celui d'un objet simple.
+function Disque() { this.x = 0.5; this.y = 0.5; this.r = 0.5; }
+function Boite() { this.x = 0.5; this.y = 0.5; this.l = 0.5; this.h = 0.5; }
+Disque.prototype = Boite.prototype = Object.prototype;
 // l'objet de rang n de la liste l, pris dans sa réserve
-function objet(reserve, l, n) {
+function objet(reserve, l, n, Forme = Object) {
   let o = reserve[n];
-  if (o === undefined) { o = {}; reserve[n] = o; }
+  if (o === undefined) { o = new Forme(); reserve[n] = o; }
   l[n] = o;
   return o;
 }
@@ -477,7 +482,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const b = r * TA_LARGEUR;
     if (T[b + TA_NUMERO] < 0) continue;
     centreDans(camera, T[b + TA_CX], T[b + TA_CY], p);
-    const o = objet(R.taches, taches, n++);
+    const o = objet(R.taches, taches, n++, Disque);
     o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE];
   }
   tronquer(taches, n);
@@ -487,14 +492,14 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   for (let r = 0; r < GI_LIGNES; r++) {
     const b = r * GI_LARGEUR;
     if (G[b + GI_NUMERO] < 0) continue;
-    centreDans(camera, G[b + GI_X], G[b + GI_Y], p);
-    const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++);
+    centreDans(camera, G[b + GI_X] | 0, G[b + GI_Y] | 0, p);   // (`| 0` : des entiers lus d'un tableau à virgule ; un appel non déplié les mettrait en boîte)
+    const reste = G[b + GI_RESTE], initial = G[b + GI_RESTE_INITIAL], o = objet(R.flocons, flocons, n++, Disque);
     o.numero = G[b + GI_NUMERO]; o.x = p.x; o.y = p.y; o.r = (rayonDe(G[b + GI_TENU_RAYON]) + 0.5) * ech; o.vide = !(reste > 0);
     o.mot = o.vide && !(muets !== null && muets.has('vide')) && !sousEpingle(vue, G[b + GI_X], G[b + GI_Y]) ? FLOCON_VIDE : null;   // (décision 157 k ; T2b-4, 206 : son cercle en tirets le dit)
     if (o.mot !== null) { o.motL = Math.round(mesurer(o.mot)) | 0; o.motH = (echelle > 1 ? Math.round(HAUTEUR_ETIQUETTE * echelle) : HAUTEUR_ETIQUETTE) | 0; }   // (163 c) sa place : un toucher y lit le flocon
     o.part = initial > 0 ? Math.max(0, Math.min(1, reste / initial)) : 0;
     // (décision 172 c, vu aux captures) la boîte de son mot « vide » : aucun autre mot ne s'y pose (« Ton cœur a faim » l'avait couvert)
-    if (o.mot !== null) { const w = objet(R.vides, vides, nVides++); w.texte = o.mot; w.x = o.x; w.y = o.y; w.l = o.motL; w.h = o.motH; }
+    if (o.mot !== null) { const w = objet(R.vides, vides, nVides++, Boite); w.texte = o.mot; w.x = o.x; w.y = o.y; w.l = o.motL; w.h = o.motH; }
   }
   tronquer(flocons, n); tronquer(vides, nVides);
   sortie.objectif = anneauObjectifDans(vue, camera, echelle, t, mesurer);
@@ -515,24 +520,24 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     const b = r * EP_LARGEUR;
     if (P[b + EP_NUMERO] === VIDE || tetesDe(vue, r, TETES).route) continue;   // (S1-2c1) une Route a ses jalons (trace-ordres.js)
     centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
-    const o = objet(R.epingles, epingles, n++);
+    const o = objet(R.epingles, epingles, n++, Disque);
     o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[P[b + EP_TYPE]] ?? 'etendue'; o.attente = false; o.chiffre = numerotees ? CHIFFRES[r + 1] : ''; o.suit = suitCoeur(vue, r) === 1;
     if (P[b + EP_TYPE] === TYPES_EPINGLE.tenir && !tenirAttire(vue, P[b + EP_X], P[b + EP_Y])) {
-      const z = objet(R.zones, zones, nz++); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
+      const z = objet(R.zones, zones, nz++, Disque); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
     }
   }
   tronquer(zones, nz);
   // (S1-1b) pendant un glisser qui porte Tenir, le disque de la cellule du corps visée
   if (e.ruban && e.ruban.genre === 'tenir' && e.ruban.valide && !tenirAttire(vue, e.ruban.cx, e.ruban.cy)) {
     centreDans(camera, e.ruban.cx, e.ruban.cy, p);
-    const z = objet(R.zones, zones, nz++); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
+    const z = objet(R.zones, zones, nz++, Disque); z.x = p.x; z.y = p.y; z.r = (RAYON_Z + 0.5) * ech;
     tronquer(zones, nz);
   }
   const j = jetonsVus(vue, sortie.jetons ??= { libres: 0, pris: 0, verrouilles: 0, prochainLibre: -1, attentes: [] });
   for (let a = 0; a < j.attentes.length; a++) {
     const w = j.attentes[a];
     centreDans(camera, w.x, w.y, p);
-    const o = objet(R.epingles, epingles, n++);
+    const o = objet(R.epingles, epingles, n++, Disque);
     o.x = p.x; o.y = p.y; o.r = RAYON_EPINGLE; o.type = NOMS_TYPES_EPINGLE[w.type] ?? 'etendue'; o.attente = true; o.chiffre = ''; o.suit = false;
   }
   tronquer(epingles, n);
@@ -563,7 +568,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
       // (S1-2c2, 164 h) une Poussée en cours écrit son reste sur la tête : le numéro monte d'une étiquette
       const b = choix[k] * EP_LARGEUR, sommet = (tetesDe(vue, choix[k], TETES).route ? SOMMET_JALON * echelle : SOMMET_EPINGLE) + (aPoussee(vue, P[b + EP_NUMERO]) ? HAUTEUR_ETIQUETTE * echelle + 2 : 0);
       centreDans(camera, P[b + EP_X], P[b + EP_Y], p);
-      const o = objet(R.marques, marques, n++);
+      const o = objet(R.marques, marques, n++, Boite);
       // (le rang posé au pixel entier : des nombres à virgule passés à la toile y seraient mis en boîte à chaque image ;
       // troisième contrôle du lot C, arbitrage 2, la question ouverte)
       o.texte = RANGS[k]; o.ax = p.x; o.ay = p.y; o.x = Math.round(p.x) | 0; o.y = Math.round(p.y - sommet - HAUTEUR_ETIQUETTE / 2 - 2) | 0;
@@ -579,16 +584,16 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   for (let r = 0; r < CO_LIGNES; r++) {
     const b = r * CO_LARGEUR;
     if (C[b + CO_X] < 0) continue;
-    const rayon = rayonCoeur(vue, r), o = objet(R.coeurs, coeurs, n++);
-    centreDans(camera, C[b + CO_X], C[b + CO_Y], p);
+    const rayon = rayonCoeur(vue, r), o = objet(R.coeurs, coeurs, n++, Disque);
+    centreDans(camera, C[b + CO_X] | 0, C[b + CO_Y] | 0, p);
     o.x = p.x; o.y = p.y; o.r = rayon * ech; o.gonfle = rayon > 0.6; o.second = (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0;
     const k = lobeDe(vue, r, lobe);
     if (k > 0) nl = contourDans(t, vue, camera, lobe, k, lobes, nl);
-    if (r === mene) { fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, false, false, false, ordreDuCoeur(vue, r)); fleche.repu = false; }
+    if (r === mene) { fleche = flecheFaim(vue, camera, r, C[b + CO_X] | 0, C[b + CO_Y] | 0, o, t, mesurer, eviterBulle, false, false, false, ordreDuCoeur(vue, r)); fleche.repu = false; }
     const marche = mene < 0 && fleche === null && C[b + CO_FAIM] >= FAIM_AFFAME ? marcheDuCoeur(vue, r) : FAIM_MUETTE;
     if (marche === null || marche === 0 || marche === -1) {   // (décision 157 e) avant son premier pas, l'étiquette datée de ressenti.js suffit
       const repu = (C[b + CO_REPU] & 1) === 1;
-      fleche = flecheFaim(vue, camera, r, C[b + CO_X], C[b + CO_Y], o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), repu, 0);
+      fleche = flecheFaim(vue, camera, r, C[b + CO_X] | 0, C[b + CO_Y] | 0, o, t, mesurer, eviterBulle, marche === -1, aFaim(C[b + CO_TRESOR], vue.bilan[BI_SURPLUS]), repu, 0);
       // (lot U1b, U1-7 ; audit D7) un cœur repu (bit du nutriment S) et affamé à la fois : « Cœur repu » le dit au panneau
       // Économie ; « Cœur affamé » se tait, la flèche reste, à 50 % au dessin (repu) ; sans trait, rien
       fleche.repu = repu; if (repu && !fleche.trait) fleche = null;
