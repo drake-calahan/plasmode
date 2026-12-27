@@ -31,13 +31,13 @@ test('212 (a) et 204 c : une épingle qui suit son cœur le dit à la souris, de
   // elle est sur lui, puisqu'elle le suit : sa tête parle d'elle, l'anneau parle de lui, comme au doigt (220) ; forme d'avant : la tête aussi disait « Cœur d'Azur »
   for (const [l, h] of TAILLES) { const q = pageDe(suivre(1, { epingle: [84, 60] }), { l, h }), p = versEcran(q.camera, 84.5, 60.5); assert.match(net(q.signes.phraseSous(p.x, p.y - 13)), /Elle suit le cœur d'Azur tant que tu le vois\.$/, `${l}`); assert.match(net(q.signes.phraseSous(p.x, p.y)), /^Cœur d'Azur\./, `${l}`); }
 });
-test('204 c, réunion : son cœur sort de ta vue : un seul texte l\'écrit, la ligne du carnet ; l\'anneau en tirets et l\'épingle le disent à la souris', () => {
+test('204 c, réunion : son cœur sort de ta vue : un seul texte l\'écrit, la ligne du carnet ; son losange évidé et l\'épingle le disent à la souris', () => {
   // forme d'avant : « Son cœur est sorti de ta vue » sur la carte trois secondes, en plus de la ligne
   assert.ok(MUETS.has('paree'));
   for (const [l, h] of TAILLES) {
-    const avant = [suivre(1, { tic: 299 })], v = suivre(0, { coeur: [-1, -1], evenements: [{ type: 'coeurHorsDeVue', a1: 7, a2: 0, a3: 60 * W + 84 }] }), q = pageDe(v, { l, h, avant, coeurPerdu: 60 * W + 84 });
+    const avant = [suivre(1, { tic: 299 })], v = suivre(0, { coeur: [-1, -1], evenements: [{ type: 'coeurHorsDeVue', a1: 7, a2: 0, a3: 60 * W + 84 }] }), q = pageDe(v, { l, h, avant, coeurPerdu: 60 * W + 84, vuAu: v.tic - 30 });
     assert.deepEqual(q.annonces.map(a => net(a.texte)).filter(t => /vue/.test(t)), ['Son cœur est sorti de ta vue : ton ordre reste là où tu l\'as vu.'], `${l}`); assert.deepEqual(ecrits(q).filter(t => /vue|cœur/i.test(t)), [], `${l} : rien sur la carte`);
-    assert.equal(q.s.azur.perdu, true); assert.match(net(q.au(84, 60)), /^Cœur d'Azur\. Vu ici pour la dernière fois\./, `${l} : l'anneau`); assert.match(net(q.au(72, 40)), /Son cœur est sorti de ta vue/, `${l} : l'épingle`);
+    assert.equal(q.s.azur.perdu, true); assert.match(net(q.au(84, 60)), /^Cœur d'Azur\. Vu ici il y a 3 s\./, `${l} : son losange (232 d ; forme d'avant : un anneau en tirets, « Vu ici pour la dernière fois »)`); assert.match(net(q.au(72, 40)), /Son cœur est sorti de ta vue/, `${l} : l'épingle`);
   }
 });
 

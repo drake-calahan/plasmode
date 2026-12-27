@@ -1,9 +1,14 @@
 // PLASMODE v2 — le dessin des signes de la carte (lot T2b-4, décisions 204 et 206 du cahier du J3) : chaque dessin dans un carré de − 1 à 1, sa pastille (ronde, elle parle de
 // toi ; en losange, d'Azur) et l'anneau qui se vide quand un temps court. La carte (signes.js) et la page des gestes (« Les signes ») tracent les mêmes. Sans allocation.
+import { RAYON_TETE, SOMMET_EPINGLE, TETE_EPINGLE } from './selection.js';
+
 export const COULEURS_SIGNES = Object.freeze({ or: '#ffd84a', bleu: '#5fc8ff', orange: '#ff9d3c', rouge: '#ff5a3c', gris: '#d3cfe6', blanc: '#fdfaf0', creme: '#f1ead6', noir: 'rgba(6, 8, 4, 0.92)', plaque: '#ffe9e2', encre: '#3a0b00' });
 const TAU = 2 * Math.PI, HAUT = -Math.PI / 2, PLEIN = [], RESTE = [0.5, 0.5], NOIR = COULEURS_SIGNES.noir;
 /** Le demi-losange, pour un disque de rayon 1 : les deux pastilles pèsent autant à l'œil. */
 export const LOSANGE = 1.28;
+
+// ton épingle, dans un carré de − 1 à 1 : le milieu de sa tête, son rayon, et l'angle où ses flancs la touchent (selection.js)
+const DEMI_EPINGLE = SOMMET_EPINGLE / 2, TETE = 1 - TETE_EPINGLE / DEMI_EPINGLE, RAYON = RAYON_TETE / DEMI_EPINGLE, FLANC = Math.PI / 2 + Math.acos(RAYON_TETE / TETE_EPINGLE), OEIL = 0.36;
 
 const trait = (c, x0, y0, x1, y1) => { c.moveTo(x0, y0); c.lineTo(x1, y1); };
 /** Chaque signe, à tracer d'un trait. */
@@ -21,8 +26,10 @@ export const DESSINS = Object.freeze({
   // un second cœur, qui naît ou qui bat dans une part coupée : le même, creux ; et la part qui n'en aura pas : barré (T2b-5, 203 d ; forme d'avant, un cœur brisé pour tout reste)
   creux(c) { DESSINS.coeur(c); },
   creuxBarre(c) { DESSINS.coeur(c); trait(c, -0.95, 0.85, 0.95, -0.85); },
-  // un ordre d'elle : une épingle, la pointe en bas, sa tête en losange (219 d)
-  epingle(c) { c.moveTo(0, -1); c.lineTo(0.42, -0.58); c.lineTo(0, -0.16); c.lineTo(-0.42, -0.58); c.closePath(); trait(c, 0, -0.16, 0, 1); },
+  // un ordre d'elle : ton épingle (lentilles.js, goutteEpingle), la pointe en bas (232 d ; forme d'avant, un losange sur sa tige, que presque aucun lecteur n'a compris)
+  epingle(c) { c.moveTo(0, 1); c.arc(0, TETE, RAYON, FLANC, 3 * Math.PI - FLANC); c.closePath(); },
+  // au milieu de sa tête, le losange d'une rivale : sans les couleurs, elle n'est pas à toi (204-4)
+  oeil(c) { c.moveTo(0, TETE - OEIL); c.lineTo(OEIL, TETE); c.lineTo(0, TETE + OEIL); c.lineTo(-OEIL, TETE); c.closePath(); },
   // elle vient manger ici : une goutte pleine
   mange(c) { DESSINS.goutte(c); },
   // sa coupe : une paire de ciseaux ouverte
@@ -71,13 +78,15 @@ export function tracerPastille(ctx, nom, x, y, r, couleur, azur, part, e) {
   tracerDessin(ctx, nom, x, y, (azur ? 0.72 : 0.64) * r, couleur, e);
 }
 
-/** (219 d) Une épingle d'une rivale, de `haut` px, sa pointe en (x, y) ; `sens` : 1, sa tête au-dessus, − 1, au-dessous. Bordée de noir : elle se voit sur un corps comme sur un flocon. */
+const forme = (ctx, nom, x, y, haut, sens) => { ctx.save(); ctx.translate(x, y - sens * haut / 2); ctx.scale(haut / 2, sens * haut / 2); ctx.beginPath(); DESSINS[nom](ctx); ctx.restore(); };
+/**
+ * (219 d, 232 d) Une épingle d'une rivale, de `haut` px, sa pointe en (x, y) ; `sens` : 1, sa tête au-dessus, − 1, au-dessous. La même que la tienne, en bleu ; cerclée de sombre, elle se
+ * voit sur un corps bleu comme sur un flocon.
+ */
 export function tracerEpingle(ctx, x, y, haut, sens, couleur, e) {
   ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (let k = 0; k < 2; k++) {
-    ctx.save(); ctx.translate(x, y - sens * haut / 2); ctx.scale(haut / 2, sens * haut / 2); ctx.beginPath(); DESSINS.epingle(ctx); ctx.restore();
-    ctx.strokeStyle = k === 0 ? NOIR : couleur; ctx.lineWidth = (k === 0 ? 5 : 2) * e; ctx.stroke(); if (k === 1) { ctx.fillStyle = couleur; ctx.fill(); }
-  }
+  forme(ctx, 'epingle', x, y, haut, sens); ctx.strokeStyle = NOIR; ctx.lineWidth = 5 * e; ctx.stroke(); ctx.fillStyle = couleur; ctx.fill();
+  forme(ctx, 'oeil', x, y, haut, sens); ctx.fillStyle = NOIR; ctx.fill();
 }
 
 /** Quatre coins crème, bordés de noir, autour du rectangle de centre (x, y), large de l et haut de h : ce qu'une phrase du bas de l'écran désigne (décision 206 b, 5). */

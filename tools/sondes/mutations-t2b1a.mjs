@@ -76,7 +76,7 @@ const MUTATIONS = [
   ['C10', 'la proposition ne revient pas', PR, 'if (ouverte[k] && p.revient > 0 && finie(k)) {', 'if (false) {', conseils],
   ['C11', 'elle revient pour la même faim', PR, 'if (calme[k] === 1 && temps', 'if (temps', conseils],
   ['C12', 'elle revient aussitôt', PR, 'REVIENT_LEVER = 60', 'REVIENT_LEVER = 1', conseils],
-  ['C13', 'la leçon du Dédale attend un pas qui ne vient plus', CA, "evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR)", "evenement(E.coeurDeplace, (a1, a2, a3) => a3 === JOUEUR)", coeur],
+  ['C13', 'la leçon du Dédale attend un pas qui ne vient plus', CA, "evenement(E.coeurAffame, (a1, a2, a3) => a3 === JOUEUR, vue =>", "evenement(E.coeurDeplace, (a1, a2, a3) => a3 === JOUEUR, vue =>", coeur],
   ['C14', 'l\'automate de l\'écran croit son cœur toujours en route', VO, 'o.coeur.cible?.x ?? -1', 'o.coeur.cible?.x ?? 0', coeur],
   ['C15', 'le Scripté renvoie un cœur déjà sur son flocon', PC, 'if (pas <= LOIN_DU_FLOCON) return;', '', scriptes],
   // (C16 ôtée, lot T2b-6 : la proposition du [Cœur], qui disait que c'est gratuit, se tait)

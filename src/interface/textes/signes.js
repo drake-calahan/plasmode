@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
 import { combat, phraseArret, phraseAttente, suse, secondDans, secondSansFlocon, secondTropPetit, SECOND_FEUILLE, SECOND_RECOUSU } from './ressenti.js';
-import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS } from './acte1.js';
+import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS, COEUR_PAS_EN_VUE } from './acte1.js';
 import { motParade, paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseCoupure, phraseTache, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
@@ -49,8 +49,8 @@ export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0,
   const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
   return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
 }
-/** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu en dernier (216 b) ; `cache` : le cercle en tirets est à elle, et tu n'as pas vu son cœur (228 d). */
-export const phraseAzur = (souche, humeur, coeur, perdu = false, cache = false) => `${coeur || perdu ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu ? ' Vu ici pour la dernière fois.' : cache ? ' Son cœur n\'est pas en vue.' : ''}${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
+/** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu il y a tant de secondes (216 b, 232 d ; 0, non) ; `cache` : tu ne vois pas son cœur (228 d). */
+export const phraseAzur = (souche, humeur, coeur, perdu = 0, cache = false) => `${coeur || perdu > 0 ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu > 0 ? ` Vu ici il y a ${perdu} s.` : cache ? ` ${COEUR_PAS_EN_VUE}` : ''}${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
 
 // ---------------------------------------------------------------- une part coupée de son cœur, et le second cœur qui y naît
 /**
@@ -115,19 +115,18 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'attend', nom: 'Goutte', dit: 'le sucre manque au bras, ou au cœur, qui la porte.' },
   { cle: 'passe', nom: 'Pause', dit: 'ce bras attend, un autre passe d\'abord.' },
   { cle: 'bloque', nom: 'Flèche contre une barre', dit: 'ce bras est bloqué. Touche-le : il dit par quoi.' },
-  { cle: 'coupe', nom: 'Croix au bout d\'un trait', dit: 'ce bras est coupé de ton cœur, là.' },
+  { cle: 'coupe', nom: 'Croix orange', dit: 'ton corps est coupé là. Le trait mène au bras qui ne pousse plus.' },
   { cle: 'ciseaux', nom: 'Ciseaux', dit: 'une rivale va couper ton corps près d\'ici.', notion: 'poussee' },
   { cle: 'mord', nom: 'Gueule dans un losange', dit: 'une rivale va mordre ici.', notion: 'poussee' },
   { cle: 'finit', nom: 'Gueule dans un rond', dit: 'ta Morsure ne prend rien, et va s\'éteindre.', notion: 'morsure' },
-  { cle: 'coeurAzur', nom: 'Cœur dans un losange', dit: 'le cœur d\'une rivale.', notion: 'poussee' },
+  { cle: 'coeurAzur', nom: 'Cœur dans un losange', dit: 'un cœur d\'une rivale. Touche-le, il dit lequel.', notion: 'poussee' },
   { cle: 'mange', nom: 'Goutte pleine', dit: 'une rivale vient manger ici.', notion: 'poussee' },
   { cle: 'nait', nom: 'Cœur creux dans un anneau', dit: 'un second cœur naît là quand l\'anneau est vide.', notion: 'poussee' },
   { cle: 'second', nom: 'Cœur creux dans un rond', dit: 'ton second cœur. Il ne nourrit que sa part.', notion: 'poussee' },
-  { cle: 'secondAzur', nom: 'Cœur creux dans un losange', dit: 'un second cœur d\'une rivale.', notion: 'poussee' },
   { cle: 'presse', nom: 'Anneau en parts', dit: 'le cœur que tu presses. Plein, il est à ta merci.', notion: 'traiter' },
-  { cle: 'ordreAzur', nom: 'Épingle à tête en losange', dit: 'une rivale envoie son corps ici.', notion: 'poussee' },
+  { cle: 'ordreAzur', nom: 'Épingle bleue', dit: 'une rivale envoie son corps ici.', notion: 'poussee' },
   { cle: 'odeur', nom: 'Tache jaune floue', dit: 'l\'odeur d\'un flocon que tu ne vois pas encore.' },
-  { cle: 'coeurPerdu', nom: 'Cercle bleu en tirets', dit: 'le cœur d\'une rivale, vu là plus tôt, et plus en vue.', notion: 'poussee' },
+  { cle: 'coeurPerdu', nom: 'Cœur creux dans un losange', dit: 'le cœur d\'une rivale, vu là plus tôt, et plus en vue.', notion: 'poussee' },
 ].map(Object.freeze));
 /** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
 export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));

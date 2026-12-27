@@ -90,6 +90,6 @@ test('219 d : l\'odeur parle la dernière, et jamais à la place d\'une ligne du
 });
 test('219 d et 206 b, 5 : la légende de ces marques, à la page des gestes', () => {
   const l = cle => { const s = LEGENDE_SIGNES.find(q => q.cle === cle); return s === undefined ? null : `${s.nom} : ${s.dit}`; };
-  assert.equal(l('odeur'), 'Tache jaune floue : l\'odeur d\'un flocon que tu ne vois pas encore.'); assert.equal(l('ordreAzur'), 'Épingle à tête en losange : une rivale envoie son corps ici.');
+  assert.equal(l('odeur'), 'Tache jaune floue : l\'odeur d\'un flocon que tu ne vois pas encore.'); assert.equal(l('ordreAzur'), 'Épingle bleue : une rivale envoie son corps ici.', '(décision 232 d) forme d\'avant : « Épingle à tête en losange »');
   assert.ok(legendeSignes(['appel']).some(s => s.cle === 'odeur'), 'dès L\'éveil'); assert.ok(!legendeSignes(['appel']).some(s => s.cle === 'ordreAzur'), 'sans rivale, rien d\'elle');
 });

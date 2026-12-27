@@ -67,7 +67,7 @@ export function creerSortie(zone) {
       else if (envoye) { if (bout !== cible) { cible = bout; reste = compter(vue, bout); } if (reste >= 0) o.pas = Math.min(TJ_CHEMIN, T[TJ_PAS] + T[TJ_AU_DELA]) + reste; }
       const ou = envoye ? T[TJ_Y] * W + T[TJ_X] : -1; if (ou >= 0 && ou === vers && o.pas > dit && o.pas <= dit + REMONTE) o.pas = dit; dit = o.pas; vers = ou;
       bornerTrajets(vue, n >= 0 ? o.pas : n, T !== undefined && T[TJ_APERCU * TJ_LARGEUR + TJ_ETAT] !== 0 ? suivre(vue, TJ_APERCU, c) : -1);
-      const a = allure.lire(vue, o.pas, tenu); o.allure = a.allure; o.dans = a.dans;
+      const a = allure.lire(vue, o.pas, tenu); o.allure = o.pas === 0 ? 0 : a.allure; o.dans = o.pas === 0 ? -1 : a.dans;   // sorti, il n'est plus ni lent ni pressé
       return o.x < 0 ? null : o;
     },
   };

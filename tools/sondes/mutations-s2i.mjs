@@ -88,9 +88,9 @@ const MUTATIONS = [
   // I : les captures de la clôture (190 h)
   ['I1', 'arrivé, la bulle dit encore que ton corps pousse', RC, 'P[b + EP_TYPE] !== TYPES_EPINGLE.route && vue.proprio[P[b + EP_Y] * vue.W + P[b + EP_X]] === JOUEUR', 'false', neuf],
   ['I2', 'arrêté par Azur, elle le dit aussi', RC, 'for (let k = 0; k < arrets.length; k++) if (arrets[k].numero === P[b + EP_NUMERO]) return true;', '', neuf],
-  ['I3', 'son épingle levée, elle reste', RC, "if (id === 'epingle' && !pousse) fin = true;", '', neuf],
+  ['I3', 'son épingle levée, elle reste', RC, 'vrai = TOUJOURS;', 'vrai = TOUJOURS | (1 << K.epingle);', neuf],   // (refait à T2b-14 : une seule règle pour toutes les bulles)
   ['I4', 'à son jalon, la bulle d\'une Route s\'en va', RC, 'P[b + EP_TYPE] !== TYPES_EPINGLE.route && vue.proprio', 'vue.proprio', neuf],
-  ['I5', 'en attente, elle vient encore après l\'arrivée', RC, 'if (!pousse) attente &= ~(1 << K.epingle);', '', neuf],
+  ['I5', 'en attente, elle vient encore après l\'arrivée', RC, 'attente &= vrai;', 'attente &= vrai | (1 << K.epingle);', neuf],   // (refait à T2b-14 : une seule règle pour toutes les bulles)
   // (T2b-4, décision 208 b 4) I6, « au téléphone, son trait traverse [Pause] », est retirée : une bulle n'a plus de trait
   ['I7', 'Entrée répond « Rien n\'est visé » à une Route posée', CT, 'if (r < 0 && jalons.length > 0 && pointsDe(arme)?.envoi) { envoyer(); return; }', '', neuf],
 ];

@@ -41,10 +41,10 @@ function vue({ x = 50, bout = 60, tic = 600, route = 30, tresor = 0, etat = null
   v.tableauBord[F.TB_PHI_COEUR] = garde; v.objectifActe[F.OA_TYPE] = 11; v.objectifActe[F.OA_FIN] = 7200;
   return v;
 }
-/** Une marche : `pas(t)` combien de pas il a faits au tic t depuis le premier ; rend [tic, allure, dans] à chaque changement. */
+/** Une marche : `pas(t)` combien de pas il a faits au tic t depuis le premier, `x0` d'où il est parti ; rend [tic, allure, dans] à chaque changement. */
 function marche(S, de, a, pas, o = {}) {
   const dits = []; let q;
-  for (let tic = de; tic <= a; tic++) { q = S.lire(vue({ tic, x: 50 + pas(tic - de), ...o }, false)); if (dits.length === 0 || dits.at(-1)[1] !== q.allure) dits.push([tic, q.allure]); }
+  for (let tic = de; tic <= a; tic++) { q = S.lire(vue({ tic, x: (o.x0 ?? 50) + pas(tic - de), ...o }, false)); if (dits.length === 0 || dits.at(-1)[1] !== q.allure) dits.push([tic, q.allure]); }
   return { dits, q };
 }
 const ecran = (v, sortie, { feuille = null, taille = [1400, 966], plie = false } = {}) => { const camera = creerCamera({ largeur: v.W, hauteur: v.H }); redimensionner(camera, ...taille); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
@@ -77,14 +77,14 @@ test('242 (a) 4 : l\'aperçu compte de même : ses pas s\'arrêtent à la sortie
 });
 
 test('243 (1) : dès l\'ordre, l\'Objectif dit « Cœur lent » et sa cause ; il court quand il a fait quatre pas en six secondes, et le redit lent à deux', () => {
-  const S = creerSortie(ZONE), sans = vue({ tic: 599 }); sans.trajets.fill(0); S.lire(sans); let r = marche(S, 600, 900, t => Math.floor(t / 60));
+  const S = creerSortie(ZONE), sans = vue({ tic: 599, x: 36 }); sans.trajets.fill(0); S.lire(sans); let r = marche(S, 600, 900, t => Math.floor(t / 60), { x0: 36 });
   assert.deepEqual(r.dits, [[600, L.bras]], 'un pas toutes les six secondes, ton bras pousse');
-  r = marche(S, 901, 1080, t => 6 + Math.floor(t / 10), { bout: 80 }); assert.deepEqual(r.dits.map(d => d[1]), [L.bras, L.court, L.vite]); assert.ok(r.dits[1][0] <= 901 + 60, `il court : dit en six secondes (${r.dits[1][0]})`);
+  r = marche(S, 901, 1080, t => 6 + Math.floor(t / 10), { bout: 80, x0: 36 }); assert.deepEqual(r.dits.map(d => d[1]), [L.bras, L.court, L.vite]); assert.ok(r.dits[1][0] <= 901 + 60, `il court : dit en six secondes (${r.dits[1][0]})`);
   // trois pas en six secondes : il court encore, « 1 pas toutes les 2 secondes » ; à deux, il est lent
-  r = marche(S, 1081, 1320, t => 24 + Math.floor(t / 20), { bout: 96, cible: 96 }); assert.deepEqual(r.dits.map(d => d[1]), [L.vite, L.court]);
-  r = marche(S, 1321, 1500, t => 37 + Math.floor(t / 30), { bout: 96, cible: 96 }); assert.deepEqual(r.dits.map(d => d[1]), [L.court, L.bras]);
+  r = marche(S, 1081, 1320, t => 24 + Math.floor(t / 20), { bout: 96, cible: 96, x0: 36 }); assert.deepEqual(r.dits.map(d => d[1]), [L.vite, L.court]);
+  r = marche(S, 1321, 1500, t => 37 + Math.floor(t / 30), { bout: 96, cible: 96, x0: 36 }); assert.deepEqual(r.dits.map(d => d[1]), [L.court, L.bras]);
   // de lent à court, il en faut quatre : trois, et il reste lent
-  const T = creerSortie(ZONE); T.lire(sans); assert.deepEqual(marche(T, 600, 900, t => Math.floor(t / 20), { bout: 80 }).dits, [[600, L.bras]]);
+  const T = creerSortie(ZONE); T.lire(sans); assert.deepEqual(marche(T, 600, 900, t => Math.floor(t / 20), { bout: 80, x0: 36 }).dits, [[600, L.bras]]);
 });
 
 test('243 (1) : ton bras arrivé, ton cœur va courir ; sans bras qui pousse, c\'est son Trésor ; un ordre donné avec un Trésor plein dit aussitôt qu\'il court', () => {
@@ -103,6 +103,8 @@ test('243 (1) : une partie reprise en route attend six secondes de le savoir ; i
   assert.equal(S.lire(vue({ x: 60, bout: 60, tic: 701 })).allure, L.attend); assert.equal(S.lire(vue({ x: 60, bout: 60, tic: 702, trou: true })).allure, L.coupe);
   // son ordre fini, plus d'allure à dire
   const E = creerSortie(ZONE); assert.equal(marche(E, 600, 700, t => Math.floor(t / 10), { bout: 80 }).q.allure, L.vite); const fini = vue({ x: 60, tic: 701 }); fini.trajets.fill(0); assert.equal(E.lire(fini).allure, L.rien);
+  // (vu à 823 × 707, derrière la carte de fin) sorti, il n'est plus ni lent ni pressé, et n'a plus à sortir
+  const D = creerSortie(ZONE); const q = marche(D, 600, 1100, t => 24 + Math.floor(t / 60), { bout: 90 }).q, v = vue({ x: 82, tic: 1101, bout: 90 }); assert.deepEqual([q.pas, q.allure, q.dans], [0, L.rien, -1]); assert.equal(ecran(v, q).bandeau.panneau.condition, '');
   // un tic d'avant (une partie rejouée) : on ne garde rien
   assert.equal(S.lire(vue({ tic: 300 })).allure, L.rien);
 });

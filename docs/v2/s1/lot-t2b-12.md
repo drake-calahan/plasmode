@@ -151,3 +151,20 @@ Lignes touchées dans les fichiers où travaille T2b-4 :
 | textes/fins.js | `DETOUR_RELIE`, `DETOUR_PERDU`, `victoireDetour` | § 2 |
 
 `lentilles.js`, `ressenti.js` et `controle.js` ne sont pas touchés. La feuille et le glissement sont dans un fichier neuf, `vue-feuille.js` ; `principal.js` l'appelle.
+
+## 8. Sur la réunion de la sortie 23
+
+Rejoué au banc sur la réunion avec T2b-4 et T2b-9 (6e5d8ee2), ceux qui agissent et celui qui attend à part.
+
+| relu dans le monde | ceux qui agissent | celui qui attend |
+|---|---|---|
+| une coupe annoncée et sa fin (215) | 40 parties, 674 relectures, 0 fausse | 10 parties, 69, 0 |
+| « Bras coupé » | 30 parties, dit 15 600 fois sur 15 603 | 10 parties, 138 sur 138 |
+| la fin du Détour (211) | 60 parties, 85 coupes, 0 fausse | 40 parties, 42 coupes, 0 |
+| le panneau d'une trame à l'autre | 32 parties, 52 028 états, 0 contradiction | 8 parties, 19 744, 0 |
+| causes, états et lignes du Trésor | 48 parties, 971, 2 809 et 2 223 ; places, 2 174 | 10 parties, 131, 844 et 143 ; places, 91 |
+
+- **Deux petits écarts, chez ceux qui agissent** : un perdant presque à égalité avec un autre est dit le premier (1,529 S contre 1,541, La lampe, graine 4, tic 4 559) ; la place d'une usure, dite en bas à droite quand le haut à droite avait pris 2,26 S contre 1,7 (Premier contact, graine 5, tic 3 119). Rien n'y est touché.
+- Le mot d'un combat se trompe de côté dans 5,5 % des cas à l'assaut, 4,7 à trancher, 3,8 à vivres, 0,5 chez celui qui attend (10 parties chacun).
+- J2-38 : 10 sur 10.
+- 688 mutations rejouées (T2b-4, 423 ; T2b-9, 101 ; T2b-11, 58 ; T2b-12, 106) : 688 prises.

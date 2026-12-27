@@ -34,7 +34,7 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      cellulesTrajet: new Int32Array(TJ_CHEMIN + 1), o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, rang: -1, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      cellulesTrajet: new Int32Array(TJ_CHEMIN + 1), o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, apercu: false, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, rang: -1, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
       trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
       eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, nCorps: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
@@ -228,13 +228,13 @@ export function poserRuban(B, { x0, x1, y1 }, haut, largeur, hauteur, eviter = J
 
 /**
  * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, chiffre, genre, x, y, texte }], chemins: [{ n,
- * genre, rang (la ligne de son épingle, −1 sans elle), xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
+ * genre, rang (la ligne de son épingle, −1 sans elle), xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus }, apercu }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
  * chemin : 'coeur' et 'coeurLoin' (décision 230 a : le trajet du cœur qu'on va envoyer, dans ton corps et au-delà), 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
  * encore) ; (182 c) `poussees: [{ n, faites, genre, cote, xs, ys }]`, le chemin d'une Poussée par ses cellules, 'apercu' ou 'cours' ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
- * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). Repris de `sortie`.
+ * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). (T2b-14) `apercu` : la bulle est celle d'un aperçu ouvert, le prix d'une Poussée ou la place du cœur ; les signes la lui laissent (signes.js). Repris de `sortie`.
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
@@ -305,7 +305,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (c !== null) { centreDans(camera, c.x, c.y, p); o.croix = t.croix; o.croix.x = Math.round(p.x) | 0; o.croix.y = Math.round(p.y) | 0; }
   if (c !== null && bout !== null) { o.trait = t.trait; o.trait.x1 = p.x; o.trait.y1 = p.y; centreDans(camera, bout.x, bout.y, p); o.trait.x0 = p.x; o.trait.y0 = p.y; }
   // la bulle, au-dessus du point visé ; un glisser la porte déjà au bout de son ruban ; un jalon refusé porte déjà sa cause
-  o.bulle = null;
+  o.bulle = null; o.apercu = false;
   if (v !== null && !etat.ruban && !(refus !== null && v.refus && v.x === refus.x && v.y === refus.y)) {
     let depuis = Infinity;
     if (vise !== null && k.corps && js.length > 0) { const d = js[js.length - 1]; centreDans(camera, d[0], d[1], p); depuis = p.y; }
@@ -318,7 +318,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (duCoeur && v === null && P !== undefined && P[AA_CODE] === COMMANDES.deplacerCoeur && P[AA_RAISON] === 0 && P[AA_CIBLE] >= 0) {
     const i = P[AA_CIBLE], x = i % W; centreDans(camera, x, (i - x) / W, p);
     o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0;
-    poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
+    poserBulle(t.bulle, t, BULLES.coeurIci, false, camera, mesurer); o.bulle = t.bulle; o.apercu = true; o.yVise = p.y;
   }
   // (décision 191 a) le Cœur armé, ou sa feuille qui attend la destination : l'endroit où l'envoyer s'il a faim ; la bulle d'une visée passe devant la sienne
   const Q = o.eclairees === null ? null : o.eclairees.conseil;
@@ -332,7 +332,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (v === null && T !== undefined && T[A1 + PP_N] > 0) {
     const n = T[A1 + PP_N], q1 = t.prix, i = T[A1 + PP_PREMIER + n - 1], x = i % W; centreDans(camera, x, (i - x) / W, p);
     if (q1.n !== n || q1.prix !== T[A1 + PP_PRIX]) { q1.n = n; q1.prix = T[A1 + PP_PRIX]; q1.texte = bullePoussee(n, n * q1.prix / 1000); }
-    poserBulle(t.bulle, t, q1.texte, false, camera, mesurer); o.bulle = t.bulle; o.yVise = p.y;
+    poserBulle(t.bulle, t, q1.texte, false, camera, mesurer); o.bulle = t.bulle; o.apercu = true; o.yVise = p.y;
   }
   return o;
 }

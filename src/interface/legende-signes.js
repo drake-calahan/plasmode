@@ -2,7 +2,7 @@
 // la carte, tracés par les mêmes fonctions (dessins-signes.js, ressenti.js) : une image refaite à part finirait par mentir.
 import { COULEURS_SIGNES as C, tracerPastille, tracerFleche, tracerEpingle } from './dessins-signes.js';
 import { tracerCoupe, tracerParts } from './ressenti.js';
-import { tracerTache, POINTILLE_REPERE, COULEUR_AZUR } from './lentilles.js';
+import { tracerTache } from './lentilles.js';
 import { SIGNES_TITRE, legendeSignes } from './textes/signes.js';
 import { insecable } from './textes/typographie.js';
 
@@ -11,8 +11,8 @@ const VIGNETTES = Object.freeze({
   anneau: rond('barre', C.orange, 0.6), avance: c => tracerFleche(c, L / 2, H / 2, 1, 0, 30, C.or, false, 1), recule: c => tracerFleche(c, L / 2, H / 2, 1, 0, 30, C.bleu, true, 1),
   attend: rond('goutte', C.or), passe: rond('pause', C.or), bloque: rond('barre', C.or), finit: rond('machoires', C.orange), coupe: c => tracerCoupe(c, { x1: 4, y1: 8, x0: 18, y0: 14, xc: L - 14, yc: H - 14 }, 1),
   ciseaux: losange('ciseaux', C.rouge, 10), mord: losange('machoires', C.rouge, 10), coeurAzur: losange('coeur', C.bleu), mange: losange('mange', C.bleu),
-  nait: losange('creux', C.gris, 8.5, 0.6), second: rond('creux', C.or), secondAzur: losange('creux', C.bleu), presse: c => { tracerPastille(c, 'coeur', L / 2, H / 2, 5, C.bleu, true, -1, 1); tracerParts(c, L / 2, H / 2, 15, 4, 6, 1); }, ordreAzur: c => tracerEpingle(c, L / 2, H / 2 + 14, 28, 1, C.bleu, 1), odeur: c => tracerTache(c, L / 2, H / 2, 18, 2),
-  coeurPerdu: c => { for (const [epais, couleur] of [[7, C.noir], [3, COULEUR_AZUR]]) { c.setLineDash(POINTILLE_REPERE); c.strokeStyle = couleur; c.lineWidth = epais; c.beginPath(); c.arc(L / 2, H / 2, 13, 0, 2 * Math.PI); c.stroke(); } c.setLineDash([]); },
+  nait: losange('creux', C.gris, 8.5, 0.6), second: rond('creux', C.or), presse: c => { tracerPastille(c, 'coeur', L / 2, H / 2, 5, C.bleu, true, -1, 1); tracerParts(c, L / 2, H / 2, 15, 4, 6, 1); }, ordreAzur: c => tracerEpingle(c, L / 2, H / 2 + 14, 28, 1, C.bleu, 1.2), odeur: c => tracerTache(c, L / 2, H / 2, 18, 2),
+  coeurPerdu: losange('creux', C.bleu),
 });
 
 /** Le titre et les lignes d'un lieu, à mettre dans la page. `creer(tag, classe, role, parent)` : celui de l'écran (ecran-j2.js). */

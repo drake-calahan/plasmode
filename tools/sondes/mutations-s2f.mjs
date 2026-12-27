@@ -58,8 +58,8 @@ const MUTATIONS = [
   // F : les cinq points de la contre-épreuve de S1-2c3 (186 f)
   ['F1', '[D\'abord] s\'offre à un Relier plein', OF, '  if (relierPlein(vue, b)) return REFUS_ECRAN.plein;\n  let n', '  let n', petites],
   ['F2', 'la bulle dit qu\'il est seul', OR, 'non === REFUS_ECRAN.plein ? BULLES.dabordPlein : BULLES.dabordSeul', 'BULLES.dabordSeul', petites],
-  ['F3', 'le passage ouvert, la bulle du Relier reste', RC, 'if (id === \'relier\' && ouvert) fin = true;', '', petites],
-  ['F4', 'un passage déjà ouvert la fait venir', RC, 'if (k === K.relier && passageDe(vue, r).ouvert) {', 'if (false) {', petites],
+  ['F3', 'le passage ouvert, la bulle du Relier reste', RC, 'if (k === K.relier && passageDe(vue, r).ouvert) continue;', 'if (k === K.relier && passageDe(vue, r).ouvert) { if (ancres[k].numero === n) tient(k); continue; }', petites],   // (refait à T2b-14 : une seule règle pour toutes les bulles)
+  ['F4', 'un passage déjà ouvert la fait venir', RC, 'if (k === K.relier && passageDe(vue, r).ouvert) continue;', '', petites],   // (refait à T2b-14 : une seule règle pour toutes les bulles)
   ['F5', 'au portrait, la première rencontre se compte vue sans se voir', HU, '(d.u1 === true || d.portrait || proposition) ?', '(d.u1 === true || proposition) ?', petites],
   // (T2b-4, décision 208 b 4) F6, « haute, elle couvre la ligne du carnet », est retirée : elle a sa place, et la ligne attend (mutations-t2b4.mjs, L)
   ['F7', 'une proposition se pose par-dessus', PA, 'contexte.rencontre = rencontres !== null && rencontres.montree();', 'contexte.rencontre = d?.u1 === true && rencontres.montree();', petites],
