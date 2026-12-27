@@ -110,18 +110,29 @@ test('236 (c) : ses places prises, le mot se cale encore par un bord, au-dessus,
   assert.ok(r >= 12, `place ${r}`); assert.ok(!sousPanneau(m, murs)); const d = ecart(m, t); assert.ok(d > 4 && d < 20, String(d));
   const b = { x: 0, y: 0, l: 250, h: 20 }; assert.equal(poserMotTrait(b, t, 823, 707, [], r), r, 'il ne saute pas'); assert.deepEqual(b, m);
 });
+test('236 (c) : au milieu des signes d\'un combat, sans une place contre lui, le mot s\'écarte de 72 px au plus, et un fil le tient à son trait', () => {
+  // (relevé sur la page, 235, graine 549 à 390 px, Lame en main : quarante-sept boîtes autour du trait, plus un mot à l'écran ne disait ce qu'il était)
+  const t = { x0: 392, y0: 330, x1: 420, y1: 350 }, murs = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].map(([u, v]) => ({ x: 406 + 26 * u - 5, y: 340 + 22 * v - 5, l: 10, h: 10 }));
+  for (const l of [66, 250]) {
+    const m = { x: 0, y: 0, l, h: 20 }; assert.equal(poserMotTrait(m, t, 823, 707, murs), -1, 'aucune place contre lui'); const r = poserMotTrait(m, t, 823, 707, murs, -1, true); assert.ok(r >= 0); assert.ok(!sousPanneau(m, murs));
+    const d = ecart(m, t); assert.ok(d > 10 && d <= 72, String(d)); const b = { x: 0, y: 0, l, h: 20 }; assert.equal(poserMotTrait(b, t, 823, 707, [], r, true), r, 'il ne saute pas'); assert.deepEqual(b, m);
+  }
+});
 test('236 (c) : la carte écrit « Coupe ici » contre le trait proposé, avec sa bulle, et ce qui s\'ensuit pour Azur quand la Lame est armée ; sous le doigt, c\'est « Coupe » ; sans trait, ou sans place, rien', () => {
   const b = banc(); trame(b); const ecrit = (etat, trait, eviterRuban = []) => {
-    const mots = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? q => ({ width: 7 * q.length }) : (...q) => { if (k === 'fillText') mots.push(q); return { addColorStop() {} }; }), set: () => true });
+    const mots = [], bouts = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? q => ({ width: 7 * q.length }) : (...q) => { if (k === 'fillText') mots.push(q); if (k === 'lineTo') bouts.push(q); return { addColorStop() {} }; }), set: () => true });
     const s = creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(b.vue, { lentille: 0, ...etat }, b.camera, { largeur: 823, hauteur: 707, u1: true, eviter: [], eviterRessenti: [], eviterRuban, trait });
-    return [mots.filter(q => /^Coupe/.test(net(q[0]))).map(q => net(q[0])), s.motRuban];
+    return [mots.filter(q => /^Coupe/.test(net(q[0]))).map(q => net(q[0])), s.motRuban, trait !== null && bouts.some(([x, y]) => Math.hypot(x - t.x0, y - t.y0) < 1.5 || Math.hypot(x - t.x1, y - t.y1) < 1.5)];
   };
   const p = b.ecran([PROPOSE.x0, PROPOSE.y0]), q = b.ecran([PROPOSE.x1, PROPOSE.y1]), t = { x0: p.x, y0: p.y, x1: q.x, y1: q.y };
   // Lame en main, sa bulle s'est fermée : la phrase entière est contre le trait, ou, sans la place, « Coupe ici »
   for (const [etat, mot] of [[{}, 'Coupe ici'], [{ lame: true }, 'Coupe ici : son cœur ne mangera plus']]) { const [l, m] = ecrit(etat, PROPOSE); assert.deepEqual(l, [mot]); assert.ok(ecart(m, t) < 20); }
   const murs = [{ x: 0, y: 0, l: t.x0 - 100, h: 707 }, { x: t.x0 + 100, y: 0, l: 823, h: 707 }]; assert.deepEqual(ecrit({ lame: true }, PROPOSE, murs)[0], ['Coupe ici']);
   assert.deepEqual(ecrit({ lame: true, ruban: { x0: t.x0, y0: t.y0, x: t.x1, y: t.y1, genre: 'lame', valide: true, de: 0, a: 1 } }, PROPOSE)[0], ['Coupe']);
-  assert.deepEqual(ecrit({}, null), [[], null]); assert.deepEqual(ecrit({}, PROPOSE, [{ x: 0, y: 0, l: 823, h: 707 }]), [[], null]);
+  // entouré : le mot s'écarte, et un fil va de lui au trait
+  const M = [(t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2], ronde = [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]].map(([u, v]) => ({ x: M[0] + 26 * u - 6, y: M[1] + (t.y1 - t.y0) / 2 * v - 30, l: 12, h: 60 })).concat([-1, 1].map(v => ({ x: M[0] - 30, y: M[1] + ((t.y1 - t.y0) / 2 + 20) * v - 6, l: 60, h: 12 })));
+  const pres = ecrit({ lame: true }, PROPOSE), loin = ecrit({ lame: true }, PROPOSE, ronde); assert.equal(pres[2], false); assert.deepEqual([loin[0], loin[2]], [['Coupe ici : son cœur ne mangera plus'], true]); assert.ok(ecart(loin[1], t) > 20 && ecart(loin[1], t) <= 72);
+  assert.deepEqual(ecrit({}, null), [[], null, false]); assert.deepEqual(ecrit({}, PROPOSE, [{ x: 0, y: 0, l: 823, h: 707 }]), [[], null, false]);
   // la page lui donne le trait de cette image, et les places à éviter, comme au mot du doigt (227)
   const page = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(page, /entreeLentilles\.trait = [^\n]*propositions\.trait\(vue, etat, camera\.echelle\)/); assert.match(page, /const ecrit = etat\.ruban \|\| entreeLentilles\.trait !== null;/);
 });

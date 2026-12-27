@@ -138,10 +138,12 @@ const MUTATIONS = [
   ['G26', 'la page ne dit pas au mot où sont les signes', PP, 'const ecrit = etat.ruban || entreeLentilles.trait !== null;', 'const ecrit = etat.ruban;', geste],
   ['G27', 'au portrait, la bande de l\'aperçu s\'écrit sur la ligne du carnet', HU, 'const B = d.portrait && e.fantome ? bandeDe(d) : null;', 'const B = null;', geste],
   ['G28', 'une épingle à toi près des ciseaux prend le doigt', CT, '    if (c.distance <= aimant()) return c;', '', parer],
-  ['G30', 'Lame en main, le trait ne dit pas la suite', LE, 'for (let k = suite ? 0 : 1; k < 2; k++) {', 'for (let k = 1; k < 2; k++) {', geste],
-  ['G31', 'sans la place de la phrase, plus aucun mot', LE, 'for (let k = suite ? 0 : 1; k < 2; k++) {', 'for (let k = suite ? 0 : 1; k < (suite ? 1 : 2); k++) {', geste],
+  ['G30', 'Lame en main, le trait ne dit pas la suite', LE, 'if (k % 2 === 0 && !suite) continue;', 'if (k % 2 === 0) continue;', geste],
+  ['G31', 'sans la place de la phrase, plus aucun mot', LE, 'if (k % 2 === 0 && !suite) continue;', 'if ((k % 2 === 0) !== suite) continue;', geste],
   ['G32', 'une phrase large reste loin de son trait', TO, 'for (let k = 0; k < 8; k++) { const q = (de + a) / 2;', 'for (let k = 0; k < 0; k++) { const q = (de + a) / 2;', geste],
-  ['G33', 'ses douze places prises, le mot se tait', TO, 'const AUTOUR = 12;', 'const AUTOUR = 0;', geste],
+  ['G33', 'ses douze places prises, le mot se tait', TO, 'k < PLACES_MOT.length + AUTOUR; k++) {\n    const q', 'k < PLACES_MOT.length; k++) {\n    const q', geste],
+  ['G34', 'en plein combat, le mot se tait', TO, '  if (loin) {\n', '  if (loin) return -1;\n  if (loin) {\n', geste],
+  ['G35', 'le mot écarté, sans fil', LE, '{ rangLoin = rang; filDuMot(); }', '{ rangLoin = rang; }', geste],
   ['G29', 'le trait proposé, touché, range la Lame', CT, '        if (lame && traitTouche(g.x, g.y)) return true;\n', '', geste],
 ];
 

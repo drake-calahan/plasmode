@@ -9,7 +9,7 @@
 // pouls sous le cœur (suivi de « repu » tant qu'il l'est) ; les restes et le Revenu se posent d'abord, puis les tronçons
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
-import { tracerTraitLame } from './trace-lame.js';
+import { COULEURS_LAME, tracerTraitLame } from './trace-lame.js';
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, suitCoeur } from './vue-ecran.js';
@@ -1574,14 +1574,26 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   }
 
   // (décision 236 c) « Coupe ici », contre le trait que l'écran propose (propositions.js, trait ; ecran-j2.js le dessine) ; hors du filet s'il reste une place ; faux, sans place
-  const TRAIT_PX = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, coin = { x: 0.5, y: 0.5 }; let rangMot = -1;
+  const TRAIT_PX = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, coin = { x: 0.5, y: 0.5 }; let rangMot = -1, rangLoin = -1;
+  const vers = (v, c, l) => Math.min(Math.max(v, c - l / 2), c + l / 2);
+  // du bout du trait le plus proche au bord du mot
+  function filDuMot() {
+    const B = MOT_RUBAN, T = TRAIT_PX;
+    const ax = vers(T.x0, B.x, B.l), ay = vers(T.y0, B.y, B.h), bx = vers(T.x1, B.x, B.l), by = vers(T.y1, B.y, B.h), un = Math.hypot(ax - T.x0, ay - T.y0) <= Math.hypot(bx - T.x1, by - T.y1);
+    ctx.setLineDash(PLEIN);
+    for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS_LAME.noir : COULEURS_LAME.trait; ctx.lineWidth = k === 0 ? 4 : 1.5; ctx.beginPath(); ctx.moveTo(un ? ax : bx, un ? ay : by); ctx.lineTo(un ? T.x0 : T.x1, un ? T.y0 : T.y1); ctx.stroke(); }
+  }
   function motDuTrait(c, camera, largeur, hauteur, eviter, filet, suite) {
     versEcranDans(camera, c.x0 + 0.5, c.y0 + 0.5, coin); TRAIT_PX.x0 = coin.x; TRAIT_PX.y0 = coin.y; versEcranDans(camera, c.x1 + 0.5, c.y1 + 0.5, coin); TRAIT_PX.x1 = coin.x; TRAIT_PX.y1 = coin.y;
-    MOT_RUBAN.h = hauteurEtiquette; const garde = rangMot;
-    for (let k = suite ? 0 : 1; k < 2; k++) {
-      const mot = k === 0 ? TEXTE_ICI_SUITE : TEXTE_ICI; MOT_RUBAN.l = mesurer(mot);
-      rangMot = filet.length > 0 ? poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, filet, garde) : -1; if (rangMot < 0) rangMot = poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, eviter, garde);
-      if (rangMot >= 0) { texte(mot, MOT_RUBAN); return true; }
+    MOT_RUBAN.h = hauteurEtiquette; const garde = rangMot, gardeLoin = rangLoin; rangMot = rangLoin = -1;
+    // contre lui d'abord ; au milieu d'un combat, plus une place : plus loin, un fil l'y tient
+    for (let k = 0; k < 4; k++) {
+      if (k % 2 === 0 && !suite) continue;
+      const mot = k % 2 === 0 ? TEXTE_ICI_SUITE : TEXTE_ICI, avant = k < 2 ? garde : gardeLoin; MOT_RUBAN.l = mesurer(mot);
+      let rang = filet.length > 0 ? poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, filet, avant, k > 1) : -1; if (rang < 0) rang = poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, eviter, avant, k > 1);
+      if (rang < 0) continue;
+      if (k > 1) { rangLoin = rang; filDuMot(); } else rangMot = rang;
+      texte(mot, MOT_RUBAN); return true;
     }
     return false;
   }
@@ -1707,7 +1719,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // le ruban « Appel »
     if (s.ruban) { tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRuban, eviterFilet); s.motRuban = MOT_RUBAN; }   // (227) sa place : la toile de l'écran, au-dessus, la lui laisse
-    else if (trait === null) rangMot = -1; else if (motDuTrait(trait, camera, largeur, hauteur, eviterRuban, eviterFilet, etat.lame === true)) s.motRuban = MOT_RUBAN;
+    else if (trait === null) rangMot = rangLoin = -1; else if (motDuTrait(trait, camera, largeur, hauteur, eviterRuban, eviterFilet, etat.lame === true)) s.motRuban = MOT_RUBAN;
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
     // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
     // mettrait chacun en boîte à l'appel de la toile)
