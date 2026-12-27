@@ -11,7 +11,7 @@
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
-import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, coeurAttendCorps, suitCoeur } from './vue-ecran.js';
+import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurCoupe, suitCoeur } from './vue-ecran.js';
 import { insecable } from './textes/typographie.js';
 import { partFrontCommun } from './textes/acte2.js';
 import { motEpingleRivale, motPoussee, aPoussee, boitesAnnonces } from './annonces.js';
@@ -23,7 +23,7 @@ import {
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
   CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
-import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, COEUR_ATTEND, COEUR_ATTEND_COURT, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
+import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, COEUR_ATTEND, COEUR_ATTEND_COURT, COEUR_COUPE, COEUR_COUPE_COURT, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
@@ -244,19 +244,19 @@ export const FLECHE_MIN = 3;
  * (Décision 186 b) Un cœur que le joueur envoie quelque part (`ordre`, ses pas au champ 52) a la même flèche, le long du chemin de son ordre, et dit
  * « Ton cœur va où tu l'envoies : 12 pas » ; à l'étroit, « Ton cœur y va : 12 pas ».
  * (Décision 230 a, lot T3-1) Le trajet d'un ordre se lit entier au champ 60 : `plein`, ses pas dans ton corps, en trait plein ; les autres en tirets, là où il n'est pas encore. Au bout
- * (`attend`), « Ton cœur attend que ton corps avance ».
+ * (`attend`), « Ton cœur attend que ton corps avance » ; coupé de ce corps, « Ton cœur est coupé de ton corps » (vue-ecran.js, coeurCoupe).
  * Un trait de moins de FLECHE_MIN pas est allongé dans la direction de son dernier pas. Écrit la flèche de t (p : le centre du cœur à
  * l'écran), la rend.
  */
 // une largeur paire : la moitié d'une largeur impaire est un nombre à virgule, que la toile met en boîte
 const pair = l => (Math.ceil(l) + 1) & -2;
 function flecheFaim(vue, camera, r, hx, hy, p, t, mesurer, eviter, enPlace, affame, repu, ordre) {
-  const f = t.fleche, tete = t.q, X = f.px, Y = f.py, T = vue.trajets, c = r * TJ_LARGEUR, entier = ordre > 0 && T !== undefined && T[c + TJ_ETAT] !== 0, attend = entier && coeurAttendCorps(vue, r);
+  const f = t.fleche, tete = t.q, X = f.px, Y = f.py, T = vue.trajets, c = r * TJ_LARGEUR, entier = ordre > 0 && T !== undefined && T[c + TJ_ETAT] !== 0, attend = entier && coeurAttendCorps(vue, r), coupe = attend && coeurCoupe(vue, r) > 0;
   const C = entier ? T : vue.chemins, premier = entier ? c + TJ_PREMIER : r * CM_LARGEUR + CM_PREMIER, n = enPlace || C === undefined ? 0 : entier ? Math.min(PAS_FLECHE, T[c + TJ_PAS] + T[c + TJ_AU_DELA]) : C[r * CM_LARGEUR + CM_PAS];
   const px = Math.round(p.x) | 0, py = Math.round(p.y) | 0;   // aux pixels entiers : un nombre à virgule passé à la toile alloue (ecran-allocations)
   f.x0 = px; f.y0 = py; f.x1 = px; f.y1 = py; f.trait = n > 0; f.pas = n; f.plein = entier ? Math.min(n, T[c + TJ_PAS]) : n; X[0] = px; Y[0] = py;
-  f.texte = attend ? COEUR_ATTEND : ordre > 0 ? motOrdre(ordre) : enPlace ? (affame ? COEUR_SANS_SUCRE : COEUR_PEU) : n > 0 ? (affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS) : affame ? TEXTE_FAIM : TEXTE_CHERCHE;   // (décision 181 a)
-  f.court = attend ? COEUR_ATTEND_COURT : ordre > 0 ? motOrdreCourt(ordre) : affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;
+  f.texte = coupe ? COEUR_COUPE : attend ? COEUR_ATTEND : ordre > 0 ? motOrdre(ordre) : enPlace ? (affame ? COEUR_SANS_SUCRE : COEUR_PEU) : n > 0 ? (affame ? TEXTE_FAIM_VERS : TEXTE_PART_VERS) : affame ? TEXTE_FAIM : TEXTE_CHERCHE;   // (décision 181 a)
+  f.court = coupe ? COEUR_COUPE_COURT : attend ? COEUR_ATTEND_COURT : ordre > 0 ? motOrdreCourt(ordre) : affame ? COEUR_FAIM_COURT : COEUR_PART_COURT;
   f.l = pair(mesurer(f.texte)); f.h = HAUTEUR_ETIQUETTE;
   // plus court au portrait d'un téléphone, et là où le long ne trouve pas de place (poserFleche)
   f.lCourt = n > 0 ? pair(mesurer(f.court)) : 0;

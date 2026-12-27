@@ -10,6 +10,11 @@ import { centile, erreur, resumerDurees } from '../tools/sondes/duree-t31.mjs';
 import { compterOrdres, jouer } from '../tools/sondes/route-t31.mjs';
 import * as REGLES from '../tools/sondes/regles-t31.mjs';
 import { pSigne } from '../tools/sondes/regles-t30.mjs';
+import * as BRAS from '../tools/sondes/bras-t31.mjs';
+import * as LOIN from '../tools/sondes/coeur-loin-t31.mjs';
+import * as GARDE from '../tools/sondes/garde-t31.mjs';
+import * as ALLURE from '../tools/sondes/allure-t31.mjs';
+import { ALLURES } from '../src/interface/allure.js';
 import { lireLieu } from './aides/s1.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
@@ -69,9 +74,32 @@ test('fumée : tools/sondes/regles-t31.mjs — chaque règle se charge, le fichi
   const l1 = (regle, graine, etat) => ({ joueur: 'laroute', regle, graine, etat, tic: 100, avancement: 1, nees: 10, seules: 4, odeur: 2, pas: { commande: 3, faim: 1, refuge: 0, morceau: 0 }, faim: 5, faimPayable: 1, pouls: 10, ordres: { arrives: 1, perdus: 0 }, appels: 1, immobiles: 0 });
   const R = REGLES.resumer([l1('base', 1, 'gagne'), l1('base', 2, 'perdu'), l1('droit', 1, 'perdu'), l1('droit', 2, 'perdu')]).find(o => o.regle === 'droit'); assert.deepEqual([R.parties, R.gagnees, R.plus, R.moins], [2, 0, 0, 1]);
 });
-test('fumée : tools/sondes/mutations-t31.mjs porte l\'ordre dans les règles (O), l\'affamé qui court (C), l\'écran (E), ce que l\'aperçu dit (D), les repères (R), la ligne et la feuille (L), rien ne part seul (F) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
+test('question ouverte de 239 (b), close par 243 : une Route ne rompt pas son bras (1 partie gagnée sur 117, graines 3421 à 3540) ; l\'Appel droit, si (46 sur 76), et 43 des 44 perdues ; tout s\'est dit à l\'écran ; fumée', () => {
+  const R = releve('t31-bras'), de = r => BRAS.resumer(R.filter(l => l.regle === r)), s = de('sansDroit'), d = de('toutes'), n = o => [o.parties, o.avec, o.tues]; assert.equal(R.length, 240);
+  assert.deepEqual([n(s.gagnees), n(s.perdues), n(d.gagnees), n(d.perdues)], [[117, 1, 0], [3, 0, 0], [76, 46, 0], [44, 43, 0]]); for (const o of [s, d]) for (const k of ['gagnees', 'perdues']) assert.equal(o[k].parts, o[k].partsDites);
+  const l = BRAS.jouer(3421, { duree: 300 }); assert.deepEqual([l.graine, l.ruptures], [3421, []]); assert.equal(noeud(['tools/sondes/bras-t31.mjs']).status, 2);
+});
+test('jugement 4, Premier contact : 3 gagnées de plus et 7 de moins sur 240 paires, sans cause commune : aucun cœur pris par une rivale, avant comme après ; fumée', async () => {
+  const R = releve('t31-loin'), de = joueur => LOIN.resumer(...['avant', 'apres'].map(jeu => R.filter(l => l.jeu === jeu && l.joueur === joueur))), s = ['scripte', 'ecran'].map(de);
+  assert.deepEqual(s.map(o => [o.paires, o.plus, o.moins, o.avant.pris, o.apres.pris]), [[120, 3, 5, 0, 0], [120, 0, 2, 0, 0]]);
+  const l = await LOIN.jouer(racine, 'ecran', 3541, { duree: 120 }); assert.deepEqual([l.joueur, l.graine, l.perdu], ['ecran', 3541, null]); assert.equal(noeud(['tools/sondes/coeur-loin-t31.mjs']).status, 2);
+});
+test('243 : la Garde est un échange tant que le bras pousse ; une fois le bras à la sortie, Forte va plus vite 39 fois sur 39 et ne coûte rien ; l\'heure au rythme des derniers pouls est fausse avant ; fumée', () => {
+  const s = GARDE.resumer(releve('t31-garde')), g = s.gardes; assert.deepEqual(['moyenne', 'forte', 'faible', 'puis'].map(k => [g[k].parties, g[k].gagnees]), [[40, 39], [40, 40], [40, 40], [40, 40]]);
+  assert.deepEqual([s.contre.puis.plusVite, s.contre.puis.communes, s.contre.puis.tic, s.contre.puis.cellules8[0], s.contre.puis.sucre8[0]], [39, 39, -150, 0, 0]);
+  assert.ok(s.contre.forte.cellules8[0] < 0 && s.contre.forte.sucre8[0] < 0, 'Forte dès l\'ordre coûte au corps'); assert.ok(s.contre.forte.plusVite < 39 && s.contre.faible.plusVite === 0);
+  assert.deepEqual([s.heure.moyenne[2].a30, s.heure.moyenne[4].a30, s.heure.moyenne[6].a30], [0, 0, 0]);
+  const l = GARDE.jouer(3661, 'forte', { duree: 300 }); assert.deepEqual([l.garde, l.graine], ['forte', 3661]); assert.equal(noeud(['tools/sondes/garde-t31.mjs']).status, 2);
+});
+test('243 : ce que l\'Objectif dit de l\'allure est vrai 95 fois sur 100, sous les quatre Gardes ; sa cause aussi : sans la Route, le cœur va plus vite à 2, 4 et 6 minutes, 40 fois sur 40 ; l\'heure, à trente secondes près ; fumée', () => {
+  const s = ALLURE.resumer(releve('t31-allure')); for (const g of ['moyenne', 'forte', 'faible', 'puis']) for (const k of ['vite', 'court', 'lent', 'vide', 'promis']) assert.ok(s[g][k][0] >= 0.95 * s[g][k][1], `${g}, ${k} : ${s[g][k]}`);
+  for (const t of [1200, 2400, 3600]) { const c = s.cause[t]; assert.deepEqual([c.parties, c.plusVite, c.moinsVite], [40, 40, 0]); assert.ok(c.pasSans >= 1.9 * c.pasAvec); }
+  assert.ok(s.moyenne.heure.a30 >= 0.95 * s.moyenne.heure.lues && s.puis.heure.a30 >= 0.95 * s.puis.heure.lues, JSON.stringify([s.moyenne.heure, s.puis.heure]));
+  const l = ALLURE.jouer(3661, 'moyenne', { duree: 300 }); assert.deepEqual(l.dits, [[0, ALLURES.rien], [1, ALLURES.bras]]); assert.equal(noeud(['tools/sondes/allure-t31.mjs']).status, 2);
+});
+test('fumée : tools/sondes/mutations-t31.mjs porte l\'ordre dans les règles (O), l\'affamé qui court (C), l\'écran (E), ce que l\'aperçu dit (D), les repères (R), la ligne et la feuille (L), l\'Objectif plié (P), rien ne part seul (F), le cœur coupé (K), le compte (S), l\'allure (A), l\'heure (H) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t31.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (s, n) => Array.from({ length: n }, (_, k) => `${s}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...suite('O', 13), ...suite('C', 10), ...suite('E', 18), ...suite('D', 12), ...suite('R', 18), ...suite('L', 6), ...suite('F', 5)]); assert.equal(noeud(['tools/sondes/mutations-t31.mjs', racine]).status, 2);
+  assert.deepEqual(l.map(m => m.id), [...suite('O', 13), ...suite('C', 10), ...suite('E', 18), ...suite('D', 3), 'D13', 'D14', ...suite('D', 12).slice(3), ...suite('R', 18), ...suite('L', 6), ...suite('P', 11), ...suite('F', 5), ...suite('K', 12), ...suite('S', 9), ...suite('A', 22), ...suite('H', 6)]); assert.equal(noeud(['tools/sondes/mutations-t31.mjs', racine]).status, 2);
   const R = releve('t31-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
 });

@@ -2,9 +2,15 @@
 // la couvrait. Ton premier cœur porte son signe sur lui, celui de la case [Cœur], tracé après tout mot. La sortie d'un lieu qui en a une (lieuEcran.sortie : le dernier cercle)
 // porte une flèche et son nom, à sa brèche ; hors de la vue, ou sous un panneau, ils se posent au plus près et la montrent encore. Le compte des pas qui restent est celui de la
 // règle (objectifs-acte2.js, longueurSortie) : à pied, entre les murs. Rien n'est alloué par image ; le parcours se refait quand ton cœur change de cellule.
-import { CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, REPU_PROVISOIRE, PROPRIO_MUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, VIDE } from './lecteur-trame.js';
+import {
+  CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, CO_REPU, REPU_PROVISOIRE, PROPRIO_MUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, VIDE, TJ_ETAT, TJ_X, TJ_Y, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, TJ_APERCU,
+  PAS_X, PAS_Y, PAS_PAR_ENTIER,
+} from './lecteur-trame.js';
+import { creerAllure } from './allure.js';
+import { bornerTrajets } from './vue-ecran.js';
 import { COULEURS_SIGNES as C, tracerPastille, tracerFleche, demiPastille } from './dessins-signes.js';
 import { SORTIE } from './textes/acte2.js';
+import { insecable } from './textes/typographie.js';
 import { versEcranDans } from './camera.js';
 
 /** Le rayon du signe de ton cœur, à l'échelle 1 (px) : celui des pastilles de tes bras. */
@@ -12,15 +18,17 @@ const RAYON = 8.5;
 /** Du centre du signe de ton cœur à son bord (px) : ce qui s'en approche s'arrête là (signes.js). */
 export const demiCoeur = e => demiPastille(RAYON * e, false, -1, e);
 const LONG = 34, MOT = 15, LARGE = 50, HAUT = 58, ECART = 6, PAS = 6, MARGE = 4;   // la flèche, son nom, leur boîte ; de la brèche à la boîte ; d'une place à la suivante ; au bord de l'écran
-const JEU = 4, PRES = 6;   // la brèche : les cellules de dehors à JEU pas de plus que la première ; elle ne bouge pas tant qu'il en reste une à PRES cellules
+const REMONTE = 2, JEU = 4, PRES = 6;   // la brèche : les cellules de dehors à JEU pas de plus que la première ; elle ne bouge pas tant qu'il en reste une à PRES cellules
 
 /**
- * La sortie du disque `zone` ({ cx, cy, rayon }) : `lire(vue)` rend `{ pas, x, y, ux, uy }`, les pas à pied de ton premier cœur à la première cellule de dehors (0 : il y est ; − 1 : aucun chemin, ou
- * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue. Les murs seuls ferment, coins compris.
+ * La sortie du disque `zone` ({ cx, cy, rayon }) : `lire(vue)` rend `{ pas, x, y, ux, uy, allure, dans }`, les pas de ton premier cœur à la première cellule de dehors (0 : il y est ; − 1 : aucun chemin, ou
+ * aucun cœur), la brèche (x, y, en cellules) et la direction de dehors, ou null tant qu'aucune n'est connue ; `allure` et `dans` : allure.js. Les murs seuls ferment, coins compris.
+ * (Décision 242 a 4) Un seul compte : envoyé, les pas du chemin qu'il suit (champ 60), et tout compte de ce chemin s'arrête là (bornerTrajets) ; sa cible dedans, de là au plus court ; sans ordre, à pied au
+ * plus court. Son chemin se refait quand ton corps change : un pas ou deux de plus ne se disent pas (REMONTE). Forme d'avant : au plus court, ordre ou pas ; un joueur neuf lisait 140 pour 152 à marcher.
  */
 export function creerSortie(zone) {
-  const o = { pas: -1, x: -1, y: -1, ux: 1, uy: 0 }, r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
-  let dist = new Int32Array(0), file = new Int32Array(0), de = -1, W = 0;
+  const o = { pas: -1, x: -1, y: -1, ux: 1, uy: 0, allure: 0, dans: -1 }, allure = creerAllure(), r2 = zone.rayon * zone.rayon, dehors = (x, y) => (x - zone.cx) ** 2 + (y - zone.cy) ** 2 > r2;
+  let dist = new Int32Array(0), file = new Int32Array(0), de = -1, W = 0, court = -1, cible = -1, reste = -1, bout = -1, dit = -1, vers = -1;
   function parcourir(vue, c) {
     const N = vue.N, H = vue.H, mur = vue.proprio; W = vue.W;
     if (dist.length !== N) { dist = new Int32Array(N); file = new Int32Array(N); }
@@ -39,10 +47,27 @@ export function creerSortie(zone) {
     o.pas = premier < 0 ? -1 : dist[premier]; if (premier < 0 || tient) return;
     o.x = Math.round(sx / n); o.y = Math.round(sy / n); const l = Math.hypot(o.x - zone.cx, o.y - zone.cy) || 1; o.ux = (o.x - zone.cx) / l; o.uy = (o.y - zone.cy) / l;
   }
+  // les pas de la cellule `c` à la première de dehors, au plus court ; − 1 sans chemin
+  function compter(vue, c) { const x = o.x, y = o.y, ux = o.ux, uy = o.uy; parcourir(vue, c); const n = o.pas; if (x >= 0) { o.x = x; o.y = y; o.ux = ux; o.uy = uy; } return n; }
+  // les pas du trajet de la ligne `l` du champ 60, depuis `c`, jusqu'à la première cellule de dehors ; − 1 : il n'en sort pas, et finit en `bout`
+  function suivre(vue, l, c) {
+    const T = vue.trajets, b = l * TJ_LARGEUR, n = Math.min(TJ_CHEMIN, T[b + TJ_PAS] + T[b + TJ_AU_DELA]); let x = c % W, y = (c - x) / W;
+    for (let k = 0; k <= n; k++) {
+      if (dehors(x, y)) return k; if (k === n) break;
+      const d = (T[b + TJ_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] >> (3 * (k % PAS_PAR_ENTIER))) & 7; x += PAS_X[d]; y += PAS_Y[d];
+    }
+    bout = y * W + x; return -1;
+  }
   return {
     lire(vue) {
-      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; return o.x < 0 ? null : o; }
-      if (c !== de || dist.length !== vue.N) { de = c; parcourir(vue, c); }
+      const hx = vue.coeurs[CO_X], c = hx < 0 ? -1 : vue.coeurs[CO_Y] * vue.W + hx; if (c < 0) { de = -1; o.pas = -1; o.allure = 0; o.dans = -1; return o.x < 0 ? null : o; }
+      if (c !== de || dist.length !== vue.N) { de = c; cible = -1; parcourir(vue, c); court = o.pas; }
+      const T = vue.trajets, envoye = T !== undefined && T[TJ_ETAT] !== 0, n = envoye ? suivre(vue, 0, c) : -1; let tenu = false; o.pas = court;
+      if (n >= 0) { o.pas = n; tenu = n <= T[TJ_PAS]; }
+      else if (envoye) { if (bout !== cible) { cible = bout; reste = compter(vue, bout); } if (reste >= 0) o.pas = Math.min(TJ_CHEMIN, T[TJ_PAS] + T[TJ_AU_DELA]) + reste; }
+      const ou = envoye ? T[TJ_Y] * W + T[TJ_X] : -1; if (ou >= 0 && ou === vers && o.pas > dit && o.pas <= dit + REMONTE) o.pas = dit; dit = o.pas; vers = ou;
+      bornerTrajets(vue, n >= 0 ? o.pas : n, T !== undefined && T[TJ_APERCU * TJ_LARGEUR + TJ_ETAT] !== 0 ? suivre(vue, TJ_APERCU, c) : -1);
+      const a = allure.lire(vue, o.pas, tenu); o.allure = a.allure; o.dans = a.dans;
       return o.x < 0 ? null : o;
     },
   };
@@ -102,7 +127,7 @@ export function creerReperes() {
       if (fleche.vue) {
         tracerFleche(ctx, fleche.x, fleche.y, fleche.ux, fleche.uy, LONG * e, C.or, false, e);
         ctx.font = `700 ${Math.round(MOT * e)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const y = fleche.y + (LONG / 2 + MOT / 2) * e;
-        ctx.strokeStyle = C.noir; ctx.lineWidth = 4.5 * e; ctx.strokeText(SORTIE, fleche.x, y); ctx.fillStyle = C.or; ctx.fillText(SORTIE, fleche.x, y);
+        ctx.strokeStyle = C.noir; ctx.lineWidth = 4.5 * e; ctx.strokeText(insecable(SORTIE), fleche.x, y); ctx.fillStyle = C.or; ctx.fillText(insecable(SORTIE), fleche.x, y);
       }
       if (coeurs.length > 0) tracerPastille(ctx, 'coeur', boite.x + boite.l / 2, boite.y + boite.h / 2, RAYON * e, C.or, false, -1, e);
       ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';

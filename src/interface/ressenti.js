@@ -14,9 +14,9 @@ import {
   BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE, TJ_ETAT, TJ_X, TJ_Y, TJ_LARGEUR, ETATS_TRAJET,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
-import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste } from './vue-ecran.js';
+import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste, coeurCoupe } from './vue-ecran.js';
 import { ajouterBras } from './portee-morsure.js';
-import { creerArrets } from './arret.js';
+import { creerArrets, ARRET_COUPE } from './arret.js';
 import { creerFils } from './fil-coupe.js';
 import { morceauRompu, manqueDeRoute } from './route.js';
 import { conseilDe } from './conseil.js';
@@ -24,7 +24,7 @@ import { creerBoucles, organePerdu } from './boucle.js';
 import { creerCompteDetour } from './compte-detour.js';
 import { teteAppel, detourAppel, traitPousse, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
-import { aFaim, COEUR_ATTEND, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
+import { aFaim, COEUR_ATTEND, departCourt, etiquetteDepart, phraseCoupure, phraseFaim, rnd } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
   etiquetteRupture, ligneRupture, BOUCLE_PERDUE, ligneBoucle, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
@@ -102,6 +102,7 @@ export function creerRessenti() {
   const detour = creerCompteDetour(boucles); modele.detour = detour.compte;   // (T2b-11, nº 9) ce que la carte de fin du Détour dira
   const perdus = new Set();   // (212 a) les ordres dont l'écran a déjà dit que leur cœur est sorti de vue
   const attentes = new Int32Array(CO_LIGNES).fill(-1);   // (230 a) la cible de l'ordre dont l'écran a déjà dit que le cœur attend, par rang ; −1, aucune
+  const coupures = new Int32Array(CO_LIGNES).fill(-1), coupes = new Int32Array(CO_LIGNES).fill(-1);   // de même, celle dont il a dit que le cœur est coupé de ton corps ; et depuis quel tic il l'est, −1 sinon
   const tues = [];   // les ruptures tues (190 e) des dix derniers tics : { c : la cellule morte, cause, t }
   let finCoupe = -Infinity;   // (215 d) le tic où la fin d'une coupe annoncée s'est dite : une seule par coupe
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], enPlace = null, ticSecond = -Infinity;   // ticSecond : la dernière naissance d'un second cœur du joueur ; enPlace : la phrase vraie d'un cœur affamé qui reste en place, à cette trame
@@ -112,12 +113,15 @@ export function creerRessenti() {
     for (let r = 0; r < CO_LIGNES; r++) { const b = r * CO_LARGEUR; if (C[b + CO_X] >= 0) l.push({ x: C[b + CO_X], y: C[b + CO_Y], second: (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0 }); }
     return l;
   }
-  // (décision 230 a) un cœur envoyé plus loin que ton corps attend à son bout : dit une fois par ordre ; après, sa flèche le dit
+  // (décision 230 a) un cœur envoyé plus loin que ton corps attend à son bout : dit une fois par ordre ; après, sa flèche le dit. (jugement 3) Coupé de ce corps depuis deux secondes, comme un bras
+  // (arret.js, ARRET_COUPE), il le dit à la place, une fois par ordre aussi, même si l'attente s'est dite
   function attendre(vue) {
     const T = vue.trajets;
     for (let r = 0; T !== undefined && r < CO_LIGNES; r++) {
       const b = r * TJ_LARGEUR, cible = T[b + TJ_Y] * vue.W + T[b + TJ_X];
-      if (T[b + TJ_ETAT] === 0) attentes[r] = -1;
+      const coupe = coeurCoupe(vue, r); if (coupe === 0) coupes[r] = -1; else if (coupes[r] < 0) coupes[r] = vue.tic;
+      if (T[b + TJ_ETAT] === 0) attentes[r] = coupures[r] = -1;
+      else if (coupe > 0) { if (coupures[r] !== cible && vue.tic - coupes[r] >= ARRET_COUPE) { attentes[r] = coupures[r] = cible; annonces.push({ cle: 'coeur.coupe', texte: phraseCoupure(coupe) }); } }
       else if (T[b + TJ_ETAT] === ETATS_TRAJET.attend && attentes[r] !== cible) { attentes[r] = cible; annonces.push({ cle: 'coeur.attend', texte: `${COEUR_ATTEND}.` }); }
     }
   }

@@ -3,7 +3,7 @@
 // boutons de la Retenue. Données et fonctions pures, sans DOM ni monde ; hud.js les met en page. Chaque texte passe le
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
-import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
+import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil, COEUR_ATTEND, COEUR_COUPE, phraseCoupure } from './eveil.js';
 import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, TITRE_PREMIERE_FOIS, TITRE_PREMIERE_RENCONTRE, cellulesVues, ligneFaimRivale } from './acte1.js';
 
 const gele = o => Object.freeze(o);
@@ -86,12 +86,13 @@ export const LIGNES_DEPLACER = gele({
 const MARCHE_LONGUE = 1800;
 // (Décision 230 a à c, lot T3-1) `auDela` : les pas qui restent là où ton corps n'est pas encore, dits à part ; `payes` : ceux qu'il a payés dans la jumelle (0 : pas encore su) ; les autres sont gratuits et
 // lents. Un bras qui se retire ne perd plus l'ordre : forme d'avant, « il n'arrivera pas : ce bras se retire avant ».
-// (Décision 230 c) `court` : là où il paie tant que son Trésor a de quoi, et va gratuit et lent en dessous ; au-delà de trois minutes, ce qu'il paiera n'est pas su, la règle se dit à sa place.
+// (Décision 230 c) `court` : là où il paie tant que son Trésor a de quoi, et va gratuit et lent en dessous ; au-delà de trois minutes, et tant que la jumelle calcule, ce qu'il paiera n'est pas su : la
+// règle se dit à sa place. Forme d'avant, en calcul : « gratuit », et un joueur neuf a payé 78 pas.
 function trajetDit({ pas, auDela = 0, payes = 0, duree = 0, cout, tresor, court = false }) {
   if (pas === 0) return auDela > 0 ? `il attend ici que ton corps avance : encore ${entier(auDela)} pas` : 'il y est déjà';
   if (duree < 0) return `${entier(pas)} pas · ce bras se retire avant : il attendra au bout`;
   const su = duree > 0 && duree < MARCHE_LONGUE, moitie = su && payes > 0 && payes < pas, reste = pas - payes;
-  const prix = court && duree >= MARCHE_LONGUE ? '2\u00a0S par pas tant que ton Trésor en a, puis gratuit et lent' : moitie ? `${entier(cout / 1000)} S pour ${entier(payes)}, ${reste === 1 ? 'l\'autre gratuit et lent' : `les ${entier(reste)} autres gratuits et lents`}` : cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : 'gratuit';
+  const prix = court && !su ? '2\u00a0S par pas tant que ton Trésor en a, puis gratuit et lent' : moitie ? `${entier(cout / 1000)} S pour ${entier(payes)}, ${reste === 1 ? 'l\'autre gratuit et lent' : `les ${entier(reste)} autres gratuits et lents`}` : cout > 0 ? `${entier(cout / 1000)} S${su ? '' : ' au plus'}, tu en as ${entier(tresor)}` : 'gratuit';
   return `${entier(pas)} pas · ${prix} · ${dureeTrajet(duree, su)}${auDela > 0 ? `, puis il attend que ton corps avance : encore ${entier(auDela)} pas` : ''}`;
 }
 const dureeTrajet = (duree, su) => `${su ? dureeDite(Math.max(1, Math.round(duree / 10))) : duree > 0 ? `plus de ${MARCHE_LONGUE / 600} min` : 'durée en calcul'}`;
@@ -107,12 +108,13 @@ export function dureeDite(s) {
  * l'aperçu du déplacement s'il y a un fantôme (champ 45 : pas, coût en S, durée, ou le refus
  * prévu), ou la cible attendue, ou le refus « hors du corps ». `apercu` : `{ pas, restants (−1 en calcul ; plus écrits), duree (tics jusqu'à l'arrivée ; 0 en calcul, −1 il n'arrive pas), cout (S × 1 000),
  * auDela, payes et court (trajetDit), refus (true : refus prévu), horsCorps (refus prévu de raison « cible invalide »), coeur (le cœur déplacé, rang + 1 ;
- * 0 ou absent : non nommé) }` ou null ; `etat` : null, 'attente',
+ * 0 ou absent : non nommé) }` ou null ; `allure` (ALLURES, allure.js ; 0 : rien) et `forte` (sa Garde l'est déjà) : décision 243 ; `etat` : null, 'attente',
  * 'horsCorps'.
  */
-export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche = null, ordre = 0, attend = false, libres = 1, apercu = null, etat = null }) {
-  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus, marche, ordre, attend, libres });
+export function feuilleCoeurActe2({ tresor, plafond, repu, faim, surplus, marche = null, ordre = 0, attend = false, coupe = 0, libres = 1, apercu = null, etat = null, allure = 0, forte = false }) {
+  const base = feuilleCoeurEveil({ tresor, plafond, repu, faim, surplus, marche, ordre, attend, coupe, libres });
   const pourquoi = [base.pourquoi].flat();
+  if (ordre > 0 && allure > 0 && allure < 6) pourquoi.splice(1, 0, PANNEAU_SORTIE.allures[allure], ...(allure === 1 && !forte ? [CHOIX_GARDE] : []));   // (243) il attend, ou il est coupé : sa première ligne le dit
   let trajet = null;
   if (etat === 'attente') pourquoi.push(LIGNES_DEPLACER.attente);
   else if (etat === 'horsCorps') pourquoi.push(LIGNES_DEPLACER.horsCorps);
@@ -451,7 +453,17 @@ export const LIGNE_RAID = 'Elle coupera ce pont. Un second chemin te garde la co
 // (sprint S1, lot S1-1d, § 3.5) Le panneau Objectif du Dédale (type 11, « sortie ») à la grammaire d'U1 : le but, où aller, ce qui
 // est fait (OA_PROGRES), le temps restant. Avant, à la disposition du J2 : « Sortir le cœur · 40 % ». (Décision 230 e, lot T3-1) L'étape dit les pas qui restent,
 // comptés à chaque pas du cœur (reperes.js, creerSortie). Forme d'avant : « Fait à 42 % », qui reculait sans raison dite.
-export const PANNEAU_SORTIE = gele({ but: 'Sors ton premier cœur', condition: 'Mène-le hors du dernier cercle de murs.', etape: n => `Encore ${entier(n)} pas jusqu'à la sortie` });
+export const PANNEAU_SORTIE = gele({ but: 'Sors ton premier cœur', condition: 'Mène-le hors du dernier cercle de murs.', etape: n => `Encore ${entier(n)} pas jusqu'à la sortie`,
+  // (décision 243) dès l'ordre du cœur, son allure et sa cause, à la place de la condition (ALLURES, allure.js, dans l'ordre) ; et l'heure de sortie, à dix secondes près
+  allures: gele(['', 'Cœur lent : ton bras prend le sucre. Il courra quand ton bras sera arrivé.', 'Cœur lent : ton Trésor est presque vide, et chaque pas coûte 2\u00a0S.', 'Ton bras est arrivé : ton cœur va courir.',
+    'Ton cœur court : 1 pas toutes les 2 secondes.', 'Ton cœur court : 1 pas par seconde.', `${COEUR_ATTEND}.`, phraseCoupure(1), phraseCoupure(2)]),
+  sorti: d => { const s = 10 * d; return `Sorti dans ${s < 60 ? `${s}\u00a0s` : `${(s - s % 60) / 60}\u00a0min${s % 60 ? `\u00a0${s % 60}` : ''}`}`; },
+  // au téléphone, plié (dès le premier ordre) : ses deux lignes, ce qui reste, et l'allure avec sa cause, sans ce qui la suit ; il tient au-dessus du disque
+  court: (n, tics) => `Encore ${entier(n)} pas · ${duree(tics)}`,
+  alluresCourtes: gele(['', 'Cœur lent : ton bras prend le sucre', 'Cœur lent : ton Trésor est presque vide', 'Ton bras est arrivé : ton cœur va courir', 'Ton cœur court : 1 pas toutes les 2\u00a0s',
+    'Ton cœur court : 1 pas par seconde', COEUR_ATTEND, COEUR_COUPE, COEUR_COUPE]) });
+/** (Décision 243) À la feuille d'un cœur que ton bras ralentit : le choix, et son prix. */
+export const CHOIX_GARDE = '[Garde Forte] : il va plus vite tout de suite, ton bras pousse moins.';
 /** (Décision 230 e) Le nom de la sortie, sous sa flèche, sur la carte. */
 export const SORTIE = 'Sortie';
 export const PANNEAU_STOCK = gele({
