@@ -97,13 +97,18 @@ test('241 c : pressé : une part dorée par seconde autour du losange, et « À 
 });
 test('241 c : le compte redescend : aucun compte à rebours qui serait faux ; atteint, « À ta merci »', () => {
   const avant = [vue({ tic: 290, compte: 3 }), vue({ tic: 300, compte: 4 })], q = pageDe(vue({ tic: 310, compte: 3, baisse: true, force: 12 }), { avant }), [o] = signe(q, 'coeurAzur'); assert.equal(net(o.texte), 'Le compte redescend'); conforme(o.texte);
+  // il mange de nouveau, le compte est encore là et attend un pas qui ne montera pas : le losange seul, sans un mot faux ; tant qu'il ne mange rien, le compte à rebours
+  const faim = [vue({ tic: 290, compte: 2, reste: 0 }), vue({ tic: 300, compte: 3, reste: 0 })], dit = reste => { const z = pageDe(vue({ tic: 303, compte: 3, reste }), { avant: faim }), [s] = signe(z, 'coeurAzur'); return [net(s.texte), s.compte]; }; assert.deepEqual(dit(0), ['À ta merci dans 3 s', 3]); assert.deepEqual(dit(40), [null, 0]);
   const r = dessinee(vue({ compte: 6 })), [p] = signe(r, 'coeurAzur'); assert.equal(net(p.texte), 'À ta merci'); assert.equal(partsDe(r.dessus).length, 6);
 });
 test('241 : sans place pour son mot, pas de parts : le losange de son cœur reste seul', () => {
   for (const [l, h] of TAILLES) { const q = dessinee(vue({ compte: 4 }), { l, h, mots: PLEINE }), [o] = signe(q, 'coeurAzur'); assert.ok(o, `${l}`); assert.equal(o.texte, null); assert.equal(partsDe(q.dessus).length, 0); assert.ok(loin(o, la(q, 80, 40)) < 0.6); assert.equal(q.signes.premiers[SIGNES_DITS.indexOf('presse')], null, 'et pas de première fois'); }
 });
 test('241 c : son mot passe devant celui d\'un combat, près du contact comme parmi les trois ; la première fois, ses coins sont autour de lui', () => {
-  const contacts = [[66, 52, 1], [67, 52, 2]], q = pageDe(vue({ coeur: [68, 53], vives: [[68, 53]], compte: 3, contacts }), { modele: m => m.combats.push({ x0: 66, y0: 52, x1: 67, y1: 52, soi: false, souche: 2, secondes: 3 }) }), [o] = signe(q, 'coeurAzur'); assert.equal(net(o.texte), 'À ta merci dans 3 s');
+  const contacts = [[66, 52, 1], [67, 52, 2]], page = (compte, plus = {}) => pageDe(vue({ coeur: [68, 53], vives: [[68, 53]], compte, contacts }), { modele: m => m.combats.push({ x0: 66, y0: 52, x1: 67, y1: 52, soi: false, souche: 2, secondes: 3 }), ...plus });
+  const q = page(3), [o] = signe(q, 'coeurAzur'); assert.equal(net(o.texte), 'À ta merci dans 3 s'); assert.equal(o.proche, true); for (const m of signe(q, 'perte')) assert.equal(m.proche, false, 'un seul mot près du contact : le sien');
+  // il ne reste qu'une place parmi les trois : elle est à lui ; sans pression, au combat
+  const deux = { mots: PLEINE.slice(0, 2) }; assert.deepEqual(ecrits(page(0, deux)), ['Tu perds ici : 5 s']); assert.deepEqual(ecrits(page(3, deux)), ['À ta merci dans 3 s']);
   const s = q.signes.premiers[SIGNES_DITS.indexOf('presse')]; assert.ok(s); assert.deepEqual([s.x, s.y], [o.x, o.y]); assert.equal(net(q.signes.phraseDuSigne(s)), 'Cœur d\'Azur pressé : 3/6. À 6, il est à ta merci.');
 });
 
@@ -152,6 +157,8 @@ test('241 b : ta part coupée dit « Ton second cœur dans 17 s », puis « Ton 
   for (const [l, h] of TAILLES) {
     const q = pageDe(vue({ tic: 310, corps, coeurs: [COEUR], seconds: [moi] }), { l, h }), [o] = signe(q, 'part'); assert.deepEqual([o.nom, o.couleur, o.azur, net(o.texte)], ['creux', OR, false, 'Ton second cœur dans 17 s'], `${l}`); conforme(o.texte);
     const r = pageDe(vue({ corps, coeurs: [COEUR, second] }), { l, h }), [s] = signe(r, 'secondCoeur'); assert.deepEqual([s.nom, s.couleur, s.azur, net(s.texte)], ['creux', OR, false, 'Ton second cœur'], `${l} ; forme d'avant : un cœur creux, sans mot`); assert.ok(loin(milieu(s), la(r, 38, 30)) < 0.6, 'sur sa place'); conforme(s.texte);
+    // ton vrai cœur est tout près, à droite, où le mot irait d'abord : ni la pastille ni son mot ne le couvrent
+    const z = pageDe(vue({ corps: [...CORPS, ...segment(40, 72, 54, 72)], coeurs: [{ ...COEUR, x: 52, y: 72 }], seconds: [[1, E.attend, 42, 72, 480, 18, 1, 1]] }), { l, h }), [w] = signe(z, 'part'), k = z.s.coeurs[0]; assert.ok(w, `${l}`); assert.ok(Math.hypot(Math.max(0, Math.abs(w.x - k.x) - w.l / 2), Math.max(0, Math.abs(w.y - k.y) - w.h / 2)) > k.r, `${l} : ton cœur se voit`);
     assert.deepEqual(signe(pageDe(vue({ corps, coeurs: [COEUR, second] }), { l, h, mots: PLEINE }), 'secondCoeur'), []); assert.match(net(r.au(38, 30)), /^Ton second cœur : /);
   }
 });
