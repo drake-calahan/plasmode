@@ -12,6 +12,8 @@ test('fumée : tools/sondes/carmin-t36.mjs — chaque coupe annoncée et son iss
   assert.deepEqual([r.gagne, C.length, par('lame').length, par('seule').length, par('coupe').length], [0, 10, 6, 1, 3]);
   // (celles qui partent : l'Appel est pris au même moment, il n'y en a plus, ou rien ne prend la cellule)
   assert.deepEqual(par('coupe').map(c => [c.libres, c.touches.at(-1)[1], c.refus]), [[1, 0, 1], [0, 2, 0], [2, -1, 0]]); assert.ok(par('coupe')[0].perdues > 100, 'la première le coupe en deux');
+  // (et sans qu'aucune coupe ne tombe, ses colonies sortent du corps que l'Objectif compte : C1 trois fois, C2 pour de bon ; puis un second cœur naît dans la part coupée)
+  assert.deepEqual([r.enDeux.map(q => q[0]), r.enDeux.map(q => q[2] > 0), r.enDeux.at(-1)[3], r.seconds.length], [[7, 7, 7, 8], [true, true, true, false], 'mort', 1]);
   assert.ok(C.every(c => c.issue >= c.t && c.issue <= c.t + 61)); assert.ok(r.fil.length === 18 && r.fil.every(f => f.length === 6 && f[0] <= f[1]));
 });
 test('fumée : la même partie, `+parfaite` ne laisse partir aucune coupe et se gagne ; `+seul` n\'a pas de Carmin ; une place inconnue se refuse', () => {
