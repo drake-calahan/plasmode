@@ -82,6 +82,8 @@ test('T3-2, 2 : sur de vraies parties, où qu\'on touche une structure, ce qui r
       for (const c of [E[0], E[E.length >> 1], E[E.length - 1]]) { const B = [], k = brancheRendre(m, 1, { structure: S[s].id, x: c % W, y: (c - c % W) / W }, B); if (k < 0) { assert.ok(refus && pas[c] <= RAYON_COEUR, `${lieu}, ${S[s].id}`); continue; }
         const b = new Set(B.slice(0, k)); if (!refus && k === sans.length) { assert.deepEqual([...b], sans); entier++; continue; }
         if (refus) avecCoeur++; scinde++; assert.ok(b.has(c)); if (!refus) assert.ok(k < sans.length);
+        // elle ne se partage que si elle a vraiment un autre côté : sa racine contre le cœur n'en est pas un
+        if (!refus) assert.ok(E.some(i => !b.has(i) && pas[i] > RAYON_COEUR), `${lieu} ${m.tic} ${S[s].id} : ${k} cellules sur ${sans.length}, sans autre côté`);
         // tout ce qui reste garde un chemin au cœur
         const R = relies(m, org, b); for (let q = 0; q < org.n; q++) { const i = org.liste[q]; if (!b.has(i) && pas[i] >= 0) assert.ok(R.has(i), `${lieu} ${m.tic} ${S[s].id} : ${i}`); }
       } }

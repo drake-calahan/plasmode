@@ -1226,8 +1226,8 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
   structure visible de org (le numéro est propre à chaque type) ; sinon refus 16 (« structure inconnue »). Une cellule de
   cœur dans son empreinte : refus 3. Une branche déjà rendue tout entière : refus 16. Un refus laisse l'état intact.
 - **L'arrière seul** (lot T3-2, décision 242 b) : `{ type: 'rendre', org, structure, x, y }` dit aussi la cellule touchée. À plus de `RAYON_COEUR` = 2 pas d'un
-  cœur, elle a un côté : les cellules qui la rejoignent sans repasser si près de lui (`coteDuCoeur`, branche.js). Si la structure en déborde, ou porte le cœur, seule sa
-  part de ce côté fait l'empreinte. Sans `x, y`, ou avec une cellule qui n'est pas de la structure : la structure entière, comme avant. Les rivales, l'expert et les automates n'envoient pas `x, y`.
+  cœur, elle a un côté : les cellules qui la rejoignent sans repasser si près de lui (`coteDuCoeur`, branche.js). Si la structure passe aussi de l'autre côté, ou porte le cœur, seule sa
+  part de ce côté fait l'empreinte ; une racine à 2 pas ou moins du cœur n'est pas un autre côté, et part avec le bras. Sans `x, y`, ou avec une cellule qui n'est pas de la structure : la structure entière, comme avant. Les rivales, l'expert et les automates n'envoient pas `x, y`.
 - **Branche aval** : l'empreinte de la structure, plus les cellules de org reliées à un cœur avec l'empreinte et qui ne
   le sont plus sans elle (parcours depuis les cœurs sur les arêtes de `composerCorps` ; tableaux de travail
   `monde.travail.rendre`, transitoires, refaits à chaque commande).

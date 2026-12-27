@@ -27,7 +27,7 @@ import { lireStructures } from './structures/api.js';
 import { RENDRE } from './parametres.js';
 import { modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
-import { brancheMorte, coteDuCoeur, installerBranche, pasDuCoeur } from './branche.js';
+import { brancheMorte, coteDuCoeur, installerBranche, pasDuCoeur, RAYON_COEUR } from './branche.js';
 import { CG_RENDUE, PL_RENDUE } from './trame-format.js';
 
 export { RENDRE };
@@ -100,13 +100,14 @@ function parcourir(monde, org, bit, sansEmpreinte) {
   }
 }
 
-// (T3-2) le côté du cœur où la structure s est touchée en (x, y) : coteDuCoeur, si (x, y) est une de ses cellules et qu'elle en a aussi ailleurs ; null sinon : elle se rend entière
+// (T3-2) le côté du cœur où la structure s est touchée en (x, y) : coteDuCoeur, si (x, y) est une de ses cellules, et si elle porte un cœur ou passe de l'autre côté ; null sinon : elle se rend entière (sa
+// racine, si près du cœur qu'elle n'a pas de côté, part avec elle)
 function coteTouche(monde, org, s, x, y) {
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= monde.L || y >= monde.H) return null;
   const c = s.cellules, n = s.nCellules, i = y * monde.L + x; let sienne = false;
   for (let a = 0; a < n; a++) if (c[a] === i) sienne = monde.proprio[i] === org.id;
-  const cote = sienne ? coteDuCoeur(monde, org, i) : null;
-  if (cote !== null) for (let a = 0; a < n; a++) if (monde.proprio[c[a]] === org.id && cote[c[a]] === 0) return cote;
+  const cote = sienne ? coteDuCoeur(monde, org, i) : null, pas = monde.travail.branche.pas;
+  if (cote !== null) for (let a = 0; a < n; a++) { const j = c[a]; if (monde.proprio[j] === org.id && cote[j] === 0 && (pas[j] === 0 || pas[j] > RAYON_COEUR)) return cote; }
   return null;
 }
 // marque la branche aval de la structure s de org (marque : bits VU_*), ou de sa part du côté `cote` ; rend son nombre de cellules. Les cellules de la
