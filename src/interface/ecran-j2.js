@@ -22,6 +22,7 @@ import { filetUtile, tracerFilet } from './filet-coeur.js';
 import { tracerTraitPropose, tracerTraitsAnnonces } from './trace-lame.js';
 import { JE_LIBRES, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
+import { ANNULER } from './textes/ordres.js';
 import { ranger } from './feuille-doigt.js';
 import { rivaleEclairee, tracerLumiereLame } from './lumiere-lame.js';
 import { creerMots } from './etiquettes.js';
@@ -202,6 +203,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (décision 164 b) [Appel jusqu'ici] passe d'abord quand la Morsure ne toucherait pas la rivale ; caché sinon
   const jusquici = bouton('action', 'appelJusquici', fantome, texteBouton('appelJusquici'), () => controle.bouton('appelJusquici'));
   jusquici.hidden = true;
+  // (décision 254 b 5) un devis se refuse : [Annuler], à côté de [Confirmer], qui garde le bord. Forme d'avant : Échap, ou un toucher ailleurs, que rien n'annonçait
+  bouton('action', 'annulerDevis', fantome, ANNULER, () => controle.bouton('annulerDevis'));
   const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
   // (S1-2c3, décision 172 b, 1) l'Appel que le glisser d'une Morsure pouvait vouloir dire, après [Mordre], l'ordre que le ruban disait ; caché sinon
   const ici = bouton('action', 'appelIci', fantome, texteBouton('appel'), () => controle.bouton('appelIci'));

@@ -43,8 +43,8 @@ test('254 b 2 : la question d\'un Appel de trop : une tache touchée la ferme, u
 const TAILLES = [[1400, 966], [823, 707], [412, 915], [390, 844], [360, 740]];
 /** Un devis de chaque genre, ouvert par les gestes du joueur ; puis la feuille dont il vient, qui revient. */
 const DEVIS = {
-  'une Poussée': [b => { b.clic(EPINGLE); b.ctl.bouton('poussee'); }, 'feuille epingle'], 'un bras rétracté': [b => { b.clic([60, 52]); b.ctl.bouton('retracter'); }, 'feuille structure'],
-  'la Lame par la feuille': [b => { b.clic([60, 52]); b.ctl.bouton('trancher'); }, 'feuille structure'], 'le trait de la Lame': [b => { b.ctl.bouton('lame'); b.glisser([60, 48], [60, 56]); }, 'repos'],
+  'une Poussée': [b => { b.clic(EPINGLE); b.ctl.bouton('poussee'); }, 'feuille epingle'], 'un bras rétracté': [b => { b.clic([57, 52]); b.ctl.bouton('retracter'); }, 'feuille structure'],
+  'la Lame par la feuille': [b => { b.clic([57, 52]); b.ctl.bouton('trancher'); }, 'feuille structure'], 'le trait de la Lame': [b => { b.ctl.bouton('lame'); b.glisser([60, 48], [60, 56]); }, 'repos'],
   'une Morsure': [b => b.glisser(DEPART, [78, 70]), 'repos'], 'le cœur, à la barre': [b => { b.ordre('coeur'); b.clic([60, 52]); }, 'feuille coeur'],
 };
 
@@ -62,7 +62,7 @@ test('254 b 5 : [Annuler] se voit sur tout devis, à toute taille, juste avant [
     hud.disposer(L, H, o); const d = ecran.disposer(L, H, o), b = banc({ largeur: L, hauteur: H }); b.clic(EPINGLE); b.ctl.bouton('poussee'); const m = modeleHud({ vue: b.vue, etat: b.etat(), camera: b.camera, disposition: d, notions: ['poussee', 'coupe'] }); assert.ok(m.fantome !== null);
     hud.image(m); ecran.image(m, b.vue, b.camera, b.etat(), {}); const f = role(document.body, 'fantome'), vus = f.children.filter(x => x.tagName === 'BUTTON' && !x.hidden), a = vus.find(x => x.textContent === ANNULER);
     assert.ok(a !== undefined, `${L} : ${vus.map(x => x.textContent)}`); assert.deepEqual(vus.slice(-2).map(x => x.textContent), [ANNULER, m.fantome.confirmer], `${L} : l'un à côté de l'autre, [Confirmer] au bord`);
-    a.click(); assert.deepEqual(presses, ['annulerDevis'], `${L}`);
+    a.declencher('click'); assert.deepEqual(presses, ['annulerDevis'], `${L}`);
   }
 });
 

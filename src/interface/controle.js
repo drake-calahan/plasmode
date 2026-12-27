@@ -2374,6 +2374,12 @@ export function creerControle({
         const o = offreCoupe(); if (o === null) return false;
         annulerFantome(); lancer(o.autre, null, o.acte); return true;
       }
+      // (décision 254 b 5) [Annuler] : le devis est refusé, rien ne part ; la feuille dont il vient reste, un Troc revient à son étape d'avant. Échap et un toucher ailleurs ferment tout, comme avant
+      case 'annulerDevis': {
+        if (!fantome) return false;
+        if (feuille !== null && feuille.genre === 'troc' && feuille.etape === 4) return boutonJ2('retour');
+        fantome = null; annulerFantome(); return true;
+      }
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;
