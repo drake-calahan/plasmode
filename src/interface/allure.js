@@ -3,7 +3,7 @@
 // ton Trésor, tes Appels, tes Routes et tes Tenir, et ce que [Garde Forte] lui donnerait. Rien n'est alloué par image.
 // (Décision 254 c, lot T3-5) L'heure de sortie ne s'écrit plus : au rythme de ses derniers pas, elle était juste à 30 % près 41 à 56 fois sur cent, et la meilleure formule des automates (90 sur cent) se trompait 13 fois sur
 // 19 dans la partie d'un joueur neuf (docs/v2/s1/lot-t3-5.md, § 3). Forme d'avant : « Sorti dans 6 min 10 », pour 68 secondes ; il a cru perdre.
-import { CO_X, CO_Y, CO_TRESOR, TJ_ETAT, TJ_AU_DELA, TB_APERCU_GARDE, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_T0, OR_ORDRE, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE, VIDE } from './lecteur-trame.js';
+import { CO_X, CO_Y, CO_TRESOR, TJ_ETAT, TJ_AU_DELA, TB_APERCU_GARDE, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_TYPE, EP_T0, OR_ORDRE, OR_SERVIE, OR_LARGEUR, TYPES_EPINGLE, VIDE } from './lecteur-trame.js';
 import { coeurAttendCorps, coeurCoupe } from './vue-ecran.js';
 
 /** Ce que dit l'Objectif, dans l'ordre de ALLURES_DITES (textes/acte2.js) : rien (sans ordre, ou pas encore su) ; lent, ton bras prend le sucre ; lent, ton Trésor est vide ; ton bras vient d'arriver ; il court
@@ -24,7 +24,12 @@ function brasPousse(vue) {
   return false;
 }
 
-/** (254 c, 1) Combien de tes Tenir ont poussé des pointes au dernier pouls (champ 50) : le sucre leur va avant ton cœur, à toute Garde (une pointe se sert dès 0,25, ton cœur au-dessus de 0,45). */
+/** (Décision 259) Combien de tes épingles sont des Tenir, qu'ils poussent ou non. */
+export function tenirsPoses(vue) {
+  let n = 0; for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.epingles[r * EP_LARGEUR + EP_TYPE] === TYPES_EPINGLE.tenir) n++;
+  return n;
+}
+/** (254 c, 1) Combien de tes Tenir ont poussé des pointes au dernier pouls (champ 50) : ils prennent du sucre à ton cœur, avant lui (une pointe se sert dès 0,25, ton cœur au-dessus de 0,6 ou de 0,8), ou avec lui sous [Garde Forte] (259 : tous au-dessus de 0,45). */
 export function tenirsServis(vue) {
   let n = 0; for (let r = 0; r < EP_LIGNES; r++) if (vue.epingles[r * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.ordres[r * OR_LARGEUR + OR_ORDRE] === TYPES_EPINGLE.tenir && vue.ordres[r * OR_LARGEUR + OR_SERVIE] > 0) n++;
   return n;

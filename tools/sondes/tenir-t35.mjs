@@ -1,12 +1,13 @@
 // PLASMODE v2 — lot T3-5, décision 254 (c) : au Dédale, un Tenir prend-il le sucre du cœur sous [Garde Forte], et combien ? L'heure « Sorti dans » est-elle juste ? (docs/v2/s1/lot-t3-5.md)
 //
-//   nice -n 19 node tools/sondes/tenir-t35.mjs <a-b> [--joueurs route,tenir2,…] [--jumeaux [--nomme] | --conseil]
+//   nice -n 19 node tools/sondes/tenir-t35.mjs <a-b> [--joueurs route,tenir2,…] [--jumeaux [--nomme] | --conseil | --lever]
 //   node tools/sondes/tenir-t35.mjs --resume <relevé.jsonl>
 //
 // « La route » (tools/automates/la-route.mjs) joue le lieu livré ; un joueur neuf de T3-3 y ajoutait deux Tenir sur les flocons de sa route, et les laissait. JOUEURS : combien de Tenir, la Garde, et quand il la
 // choisit. Une ligne par partie : etat, tic, `pas` (les tics des pas du premier cœur), `serie`, une ligne par pouls (SERIE), et `heure` ([tic, secondes dites]) à chaque pouls où elle se dit. `--jumeaux` : au premier
 // pouls où sa Garde est Forte, ses Routes et ses Appels finis, et un Tenir servi, la même partie est rejouée sans ses Tenir à partir de là (`jumeau` : ses pas, son tic, ses cellules dix pouls plus tard) ; `--nomme` : au premier pouls où le cœur est lent et un Tenir seul servi, à toute Garde.
 // `--conseil` : là où l'écran conseille [Garde Forte], quatre pouls au plus par partie, la même partie est rejouée avec elle : ses pas des dix pouls suivants, avec et sans.
+// `--lever` (décision 259 b) : là où l'écran nomme un Tenir, quatre pouls au plus par partie, la même partie est rejouée ses Tenir levés : ce que le geste donne, à toute Garde.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { mondeDe } from '../../src/jeu/partie.js';
@@ -86,11 +87,16 @@ export function conseils(o, n = 4) {
   const S = o.serie.filter(s => s[SERIE.forte] === 0 && s[SERIE.pas] > 6 && (s[SERIE.allure] === 1 || (s[SERIE.tenu] === 1 && [2, 3, 4, 9, 10].includes(s[SERIE.allure]))));
   return S.length <= n ? S : Array.from({ length: n }, (_, k) => S[Math.floor((k + 0.5) * S.length / n)]);
 }
-/** Ce que [Garde Forte] change au conseil `s` : les pas de chacun des dix pouls suivants, sans elle (`sans`) et avec (`avec`). */
-function essayer(graine, joueur, o, s) {
-  const de = s[SERIE.tic], t = jouer(graine, joueur, { forteA: de, duree: de + 660 }), pouls = T => Array.from({ length: 10 }, (_, k) => entre(T, de + 60 * k, de + 60 * (k + 1)));
+/** Les pouls où l'écran nomme un Tenir (allures 9 et 10), quatre au plus, étalés. */
+export function nommes(o, n = 4) {
+  const S = o.serie.filter(s => s[SERIE.pas] > 6 && (s[SERIE.allure] === ALLURES.tenir || s[SERIE.allure] === ALLURES.tenirs));
+  return S.length <= n ? S : Array.from({ length: n }, (_, k) => S[Math.floor((k + 0.5) * S.length / n)]);
+}
+/** Ce que [Garde Forte] (`lever` : ses Tenir levés) change au conseil `s` : les pas de chacun des dix pouls suivants, sans elle (`sans`) et avec (`avec`). */
+function essayer(graine, joueur, o, s, lever = false) {
+  const de = s[SERIE.tic], t = jouer(graine, joueur, { ...(lever ? { sans: de } : { forteA: de }), duree: de + 660 }), pouls = T => Array.from({ length: 10 }, (_, k) => entre(T, de + 60 * k, de + 60 * (k + 1)));
   const k = o.serie.indexOf(s);
-  return { joueur, graine, de, ligne: s, promesses: o.serie.slice(Math.max(0, k - 2), k + 1).map(q => q[SERIE.apForte]), avant: entre(o.pas, de - 60, de), avant3: entre(o.pas, de - 180, de), sans: pouls(o.pas), avec: pouls(t.pas), fin: [o.tic, t.etat === 'gagne' ? t.tic : null], ligneApres: t.serie.find(q => q[0] === de + 180) ?? null };
+  return { joueur, graine, de, ligne: s, ...(lever ? { avantLignes: o.serie.slice(Math.max(0, k - 2), k + 1) } : {}), promesses: o.serie.slice(Math.max(0, k - 2), k + 1).map(q => q[SERIE.apForte]), avant: entre(o.pas, de - 60, de), avant3: entre(o.pas, de - 180, de), sans: pouls(o.pas), avec: pouls(t.pas), fin: [o.tic, t.etat === 'gagne' ? t.tic : null], ligneApres: t.serie.find(q => q[0] === de + 180) ?? null };
 }
 
 /** Le résumé, par joueur : parties, gagnées, tic médian. `jumeaux` : ses pas en cinq et dix pouls, avec et sans ses Tenir. `heure` : combien de lectures, la part juste à 30 % près, et par secondes qui restaient. */
@@ -108,9 +114,10 @@ export function resumer(T) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === '--resume') { console.log(JSON.stringify(resumer(readFileSync(process.argv[3], 'utf8').trim().split('\n').map(l => JSON.parse(l))), null, 1)); process.exit(0); }
   const Q = process.argv.slice(2), g = /^(\d+)-(\d+)$/.exec(Q[0] ?? ''), k = Q.indexOf('--joueurs'), joueurs = (k < 0 ? 'route' : Q[k + 1]).split(',');
-  if (g === null || joueurs.some(j => !Object.hasOwn(JOUEURS, j))) { console.error('usage : node tools/sondes/tenir-t35.mjs <a-b> [--joueurs route,tenir2] [--jumeaux [--nomme] | --conseil]'); process.exit(2); }
+  if (g === null || joueurs.some(j => !Object.hasOwn(JOUEURS, j))) { console.error('usage : node tools/sondes/tenir-t35.mjs <a-b> [--joueurs route,tenir2] [--jumeaux [--nomme] | --conseil | --lever]'); process.exit(2); }
   for (let n = Number(g[1]); n <= Number(g[2]); n++) for (const j of joueurs) {
     const o = jouer(n, j); if (Q.includes('--conseil')) { for (const s of conseils(o)) console.log(JSON.stringify(essayer(n, j, o, s))); continue; }
+    if (Q.includes('--lever')) { for (const s of nommes(o)) console.log(JSON.stringify(essayer(n, j, o, s, true))); continue; }
     if (Q.includes('--jumeaux')) { const de = Q.includes('--nomme') ? nomme(o) : croisee(o); if (de !== null) { const t = jouer(n, j, { sans: de }); o.jumeau = { de, etat: t.etat, tic: t.tic, pas: t.pas.filter(q => q > de), cellules: t.serie.find(s => s[0] === de + 600)?.[3] ?? null }; } }
     console.log(JSON.stringify(o));
   }
