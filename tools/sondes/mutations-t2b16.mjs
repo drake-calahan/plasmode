@@ -28,7 +28,7 @@ const MUTATIONS = [
   ['C8', 'pressé, aucun mot : ses parts seules', SI, 'mot = pressee() ? motMerci(q) : null;', 'mot = pressee() ? \'\' : null;', par],
   ['C9', 'pressé, sans place pour le mot, les parts restent', SI, 'if (dite) { o.compte = compte; o.pas = pas; } else {', 'o.compte = compte; o.pas = pas; if (!dite) {', par],
   ['C10', 'sans place pour le mot, son cœur n\'a plus de marque', SI, 'o.h = 2 * o.demi; poserCompte(o, null, 0, surElle, ECART_CONTACT); }', 'o.h = 2 * o.demi; o.montree = false; }', par],
-  ['C11', 'son mot passe après celui d\'un combat', SI, 'combats(); if (pressee()) sonCoeur(); motsCourts();', 'combats(); motsCourts(); if (pressee()) sonCoeur();', par],
+  ['C11', 'son mot passe après celui d\'un combat', SI, 'azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azurAnnonce(0); combats(); azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts(); if (pressee()) sonCoeur();', par],   // (motif refondu, décision 247)
   ['C12', 'le compte redescend, et « dans 3 s » reste', TS, 'p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.pas - p.compte) : null', 'versMerci(p.pas - p.compte)', par],
   ['C13', 'il mange de nouveau, et le compte à rebours court encore', PR, 'siege && M[VI_RESTE] > 0 ? 0 : 1; }', '1; }', par],
   ['C14', 'une seconde de trop', TS, 'versMerci(p.pas - p.compte)', 'versMerci(p.pas - p.compte + 1)', par],
@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['V2', 'son âge ne se dit jamais', SI, 'viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null', 'null', par],
   ['V3', 'son âge se dit toujours', SI, 'viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null', 'motAge(s)', par],
   ['V4', 'six cases comprises', SI, '(P[b + EP_Y] - y) ** 2 < PRES_SIGNE * PRES_SIGNE', '(P[b + EP_Y] - y) ** 2 <= PRES_SIGNE * PRES_SIGNE', par],
-  ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', 4000,', 'demander(\'coeurPerdu\', 4001,', azu],
+  ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', CLE_PERDU,', 'demander(\'coeurPerdu\', CLE_PERDU + 1,', azu],   // (motif refondu, décision 247)
   ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', TA, '`${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} ne mange plus', '`Son cœur ne mange plus', par],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
   ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue, il\' : \'Son cœur\'} mange', '`Son cœur mange', par],   // (motif refondu, décision 246)
   ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur hors de vue, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
@@ -54,20 +54,20 @@ const MUTATIONS = [
   ['O6', 'à côté de la tienne, elle en couvre une autre', SI, 'mis = mienne(x, o.ay) === null && planter', 'mis = planter', par],
   // S : une part coupée, un second cœur
   ['S1', 'la sienne est grise (la forme d\'avant)', SI, 'pastilleDe(o, !q.mien, q.mien ? C.or : C.bleu, q.part);', 'pastilleDe(o, !q.mien, q.mien ? C.or : C.gris, q.part);', sec],
-  ['S2', 'le mot attend ses dix dernières secondes', SI, 'if (L[r].fin !== \'\') continue;', 'if (L[r].fin !== \'\' || L[r].secondes > 10) continue;', sec],
-  ['S3', 'finie, elle garde son signe trois secondes', SI, 'if (L[r].fin !== \'\') continue;', '', sec],
+  ['S2', 'le mot attend ses dix dernières secondes', SI, 'if (L[r].fin !== \'\' || L[r].mien !== mienne) continue;', 'if (L[r].fin !== \'\' || L[r].mien !== mienne || L[r].secondes > 10) continue;', sec],   // (motif refondu, décision 247)
+  ['S3', 'finie, elle garde son signe trois secondes', SI, 'if (L[r].fin !== \'\' || L[r].mien !== mienne) continue;', 'if (L[r].mien !== mienne) continue;', sec],   // (motif refondu, décision 247)
   ['S4', 'sans place pour le long mot, elle se tait tout de suite', SI, 'o.courte = dire(o, q.touche ? MOT_CONTACT_COURT : motSecondCourt(s), longueur(q.touche ? MOT_CONTACT_COURT : motSecondCourt(18)), surPlace);', 'continue;', par],
   ['S5', 'touchée, son compte court encore', SI, 'q.touche ? MOT_CONTACT : motSecond(souche, s), longueur', 'motSecond(souche, s), longueur', par],
   ['S6', 'sans place pour le mot, l\'image reste seule', SI, 'if (!la) { o.recule = 0; o.posee = false; o.montree = false; o.texte = null; } return la;', 'if (!la) { o.recule = 0; o.posee = false; poserCompte(o, null, 0, places, ECART_CONTACT); } return la;', sec],
   ['S7', 'ta part se tait', SI, 'if (q.mien) { if (!dire(o, motMonSecond(s), longueur(motMonSecond(18)), surPlace)) continue; }', 'if (q.mien) continue;', sec],
-  ['S8', 'ton second cœur reste muet', SI, 'if (dire(o, MOT_SECOND, longueur(MOT_SECOND), surPlace)) retenir(o);', 'planter(o, 0); retenir(o);', sec],
+  ['S8', 'ton second cœur reste muet', SI, 'if (!dire(o, MOT_SECOND, longueur(MOT_SECOND), surPlace)) {', '{', sec],   // (motif refondu, décision 247)
   ['S9', 'à la naissance, le second cœur saute à côté de l\'attente', SI, ' || (o.genre === \'part\' && partDe(o)?.fin !== \'\')', '', par],
   // F : le sucre lui manque
-  ['F1', '« Peu de sucre » aussitôt', SI, 'if (!part && tic - manques[r] < POULS) continue;', '', par],
+  ['F1', '« Peu de sucre » aussitôt', SI, 'tic - manques[r] < POULS ? 0 : 1', '1', par],   // (motif refondu, décision 247)
   ['F2', 'il attend deux pouls', SI, 'tic - manques[r] < POULS', 'tic - manques[r] < 2 * POULS', par],
-  ['F3', 'le départ attend aussi un pouls', SI, 'if (!part && tic - manques[r] < POULS)', 'if (tic - manques[r] < POULS)', par],
-  ['F4', 'un manque fini compte pour le suivant', SI, '{ manques[r] = -1; continue; }', 'continue;', par],
-  ['F5', 'le départ se dit avant ses dix dernières secondes', SI, 'part = depart >= 0 && depart <= DERNIERES;', 'part = depart >= 0;', par],
+  ['F3', 'le départ attend aussi un pouls', SI, 'depart >= 0 && depart <= DERNIERES ? 2 : tic - manques[r] < POULS ? 0 : 1', 'tic - manques[r] < POULS ? 0 : depart >= 0 && depart <= DERNIERES ? 2 : 1', par],   // (motif refondu, décision 247)
+  ['F4', 'un manque fini compte pour le suivant', SI, '{ manques[r] = -1; return 0; }', 'return 0;', par],   // (motif refondu, décision 247)
+  ['F5', 'le départ se dit avant ses dix dernières secondes', SI, 'depart >= 0 && depart <= DERNIERES ? 2', 'depart >= 0 ? 2', par],   // (motif refondu, décision 247)
   ['F6', 'le mot couvre le cœur', SI, 'o.vide = c + 1; bord = c + 8;', 'o.vide = c + 1; o.chezElle = true; bord = 0;', par],
   // M : l'enceinte
   ['M1', 'l\'enceinte se tait', SI, ' ?? mur(x, y);', ';', par],

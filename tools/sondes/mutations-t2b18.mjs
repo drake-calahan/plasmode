@@ -1,4 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-18 (les quatre suites du lot T2b-15 ; décision 241 a du cahier du J3, § 0.123 ; docs/v2/s1/lot-t2b-18.md), sur le modèle de mutations-t2b15.mjs.
+// (décision 247, § 0.129) E : trois mots sur la carte, et l'ordre où ils sont servis.
 // A : « S'use contre Azur », un pouls après le mot d'un combat ; B : « Peu de sucre » après « L'Appel 2 d'abord » ; C : toucher « 2 bras coupés » ; D : « vide » cède le premier. Une mutation par règle.
 // Relevé : docs/v2/s1/releves/t2b18-mutations.jsonl.
 //
@@ -12,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const SI = 'src/interface/signes.js', EB = 'src/interface/etat-bras.js', MP = 'src/interface/montrer-part.js', PP = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', suite = ['tests/suite-t2b18.test.mjs'];
+const SI = 'src/interface/signes.js', EB = 'src/interface/etat-bras.js', MP = 'src/interface/montrer-part.js', PP = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', suite = ['tests/suite-t2b18.test.mjs'], ordre = ['tests/ordre-247.test.mjs'];
 
 const MUTATIONS = [
   ['A1', 'le mot revient dès que celui du combat s\'est tu', SI, 'return tic >= t && tic - t < POULS;', 'return false;', suite],
@@ -22,14 +23,12 @@ const MUTATIONS = [
   ['A5', 'une date à venir fait attendre', SI, 'return tic >= t && tic - t < POULS;', 'return tic - t < POULS;', suite],
   ['A6', 'l\'attente vaut aussi pour un bras arrêté depuis dix secondes', SI, 'if (etat !== \'usure\' || tic - causeDe(o).depuis >= COMBAT_PARLE) return false;', 'if (etat !== \'usure\') return false; if (tic - causeDe(o).depuis >= COMBAT_PARLE) { const z = combatDit.get(o.numero) ?? -POULS; return tic >= z && tic - z < POULS; }', suite],
   ['A7', 'à côté du combat, le mot parle : seule sa fin fait attendre', SI, '{ combatDit.set(o.numero, tic); return true; }', '{ combatDit.set(o.numero, tic); return false; }', suite],
-  ['B1', '« Peu de sucre » s\'écrit aussitôt après « L\'Appel 2 d\'abord »', EB, '  if (m.etat === RIEN && m.suite && vrai === SUCRE && tic - m.vus[DABORD] < POULS) return null;\n', '', suite],
+  ['B1', '« Peu de sucre » s\'écrit aussitôt après « L\'Appel 2 d\'abord »', EB, '  if (m.etat === RIEN && vrai === SUCRE && tic >= m.vus[DABORD] && tic - m.vus[DABORD] < POULS) return null;\n', '', suite],
   ['B2', 'il attend deux pouls', EB, 'tic - m.vus[DABORD] < POULS', 'tic - m.vus[DABORD] < 2 * POULS', suite],
-  ['B3', 'il attend même si « L\'Appel 2 d\'abord » n\'a pas été écrit', EB, 'm.suite = vrai === DABORD; if', 'm.suite = true; if', suite],
-  ['B4', 'l\'attente fait taire aussi les autres états', EB, 'm.suite && vrai === SUCRE && tic', 'm.suite && vrai !== DABORD && tic', suite],
+  ['B3', 'une date à venir fait attendre', EB, 'tic >= m.vus[DABORD] && ', '', suite],
+  ['B4', 'l\'attente fait taire aussi les autres états', EB, 'm.etat === RIEN && vrai === SUCRE && tic', 'm.etat === RIEN && vrai !== DABORD && tic', suite],
   ['B5', 'pendant l\'attente, l\'état d\'avant reste écrit', EB, 'tic - m.vus[DABORD] < POULS) return null;', 'tic - m.vus[DABORD] < POULS) return ETATS_BRAS[DABORD];', suite],
-  ['B6', 'un bras qui repart garde l\'attente de son arrêt d\'avant', EB, 'm.etat = RIEN; m.suite = false; return null; }', 'm.etat = RIEN; return null; }', suite],
-  ['B7', 'une épingle oubliée garde la sienne', EB, 'm.apres = -1; m.suite = false; }', 'm.apres = -1; }', suite],
-  ['B8', 'le mot de l\'autre épingle, qui tient encore, s\'efface un tic sur deux', EB, 'if (m.etat === RIEN && m.suite', 'if (m.suite', ['tests/mots-bras-241.test.mjs', 'tests/dabord-245.test.mjs']],
+  ['B6', 'le mot de l\'autre épingle, qui tient encore, s\'efface un tic sur deux', EB, 'if (m.etat === RIEN && vrai === SUCRE && tic', 'if (vrai === SUCRE && tic', ['tests/mots-bras-241.test.mjs', 'tests/dabord-245.test.mjs']],
   ['C1', 'le premier toucher montre la croix que le joueur voit déjà', PP, 'signes?.croixDite() ?? null', 'null', suite],
   ['C2', 'la croix déjà dite ne passe pas après les autres', MP, 'const autre = p => dite === null || p.x !== dite.x || p.y !== dite.y;', 'const autre = () => true;', suite],
   ['C3', 'la colonne seule reconnaît la croix déjà dite', MP, 'p.x !== dite.x || p.y !== dite.y', 'p.x !== dite.x', suite],
@@ -44,7 +43,7 @@ const MUTATIONS = [
   ['C12', 'la rupture demandée d\'avant garde le mot quand un Appel est demandé', MP, 'for (const o of modele.ruptures) o.montree = false;', '', suite],
   ['C13', 'la croix demandée prend le mot même hors de l\'écran', SI, 'ecran(o.x, o.y, p); if (!dehors(p.x, p.y, 0, 0) && !sousPanneau(p.x, p.y)) c = o; }', 'c = o; }', suite],
   ['C14', 'la page ne sait pas quelle croix porte le mot', SI, 'if (pose[k].genre === \'brasCoupe\') return', 'if (false) return', suite],
-  ['C15', 'toute épingle dite passe pour la croix qui porte le mot', SI, 'if (pose[k].genre === \'brasCoupe\') return', 'return', suite],
+  ['C15', 'toute épingle dite passe pour la croix qui porte le mot', SI, 'if (pose[k].genre === \'brasCoupe\') return', 'return', ordre],
   ['D1', '« vide » ne cède pas', SI, 'plein = tic; muets.add(\'vide\');', 'plein = tic;', suite],
   ['D2', 'il cède à deux mots', SI, 'if (n >= TEXTES_MAX) { plein', 'if (n >= TEXTES_MAX - 1) { plein', suite],
   ['D3', 'il ne cède qu\'à quatre', SI, 'if (n >= TEXTES_MAX) { plein', 'if (n > TEXTES_MAX) { plein', suite],
@@ -55,6 +54,42 @@ const MUTATIONS = [
   ['D8', 'une place libre un instant : l\'attente ne recommence pas', SI, 'plein = tic; muets.add(\'vide\');', 'if (!muets.has(\'vide\')) plein = tic; muets.add(\'vide\');', suite],
   ['D9', 'une autre partie garde les mots tus par la première', SI, 'const muets = new Set(MUETS); let plein', 'const muets = MUETS; let plein', suite],
   ['D10', '« vide » s\'en va, et son cercle en tirets avec', LE, 'o.vide = !(reste > 0);', 'o.vide = !(reste > 0) && !(muets !== null && muets.has(\'vide\'));', suite],
+  ['E1', 'le compte du combat passe toujours devant les bras', SI, 'textes + attendus() >= TEXTES_MAX', 'false', ordre],
+  ['E2', 'il passe toujours après eux, et son mot se déplace', SI, 'textes + attendus() >= TEXTES_MAX', 'true', ordre],
+  ['E3', 'les mots déjà là ne comptent pas', SI, 'textes + attendus() >= TEXTES_MAX', 'attendus() >= TEXTES_MAX', ordre],
+  ['E4', 'les bras arrêtés ne prennent pas sa place', SI, ' if (etat !== null && !(etat === \'usure\' && parPlus(q))) n++;', '', ordre],
+  ['E5', 'celui qui s\'use à côté de lui la prend', SI, 'if (etat !== null && !(etat === \'usure\' && parPlus(q))) n++;', 'if (etat !== null) n++;', ordre],
+  ['E6', 'ton cœur qui a faim ne la prend pas', SI, 'if (faimDe(r) === 1 && premiere(CLE_FAIM + r)) n++;', '', ordre],
+  ['E7', 'ton second cœur ne la prend pas', SI, 'if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0 && second(r) && premiere(CLE_MIEN + r)) n++;', '', ordre],
+  ['E8', 'ta part qui attend ne la prend pas', SI, 'if (modele.parts[k].fin === \'\' && modele.parts[k].mien) n++;', ';', ordre],
+  ['E9', 'la part d\'Azur compte deux fois', SI, 'if (modele.parts[k].fin === \'\' && modele.parts[k].mien) n++;', 'if (modele.parts[k].fin === \'\') n++;', ordre],
+  ['E10', 'l\'âge de son cœur ne la prend pas', SI, 'return ageDit() ? n + 1 : n;', 'return n;', ordre],
+  ['E11', 'arrêté depuis dix secondes, il laisse encore le combat parler pour lui', SI, 'vue.tic - causeDe(q).depuis < COMBAT_PARLE && (presDe(', '(presDe(', ordre],
+  ['E12', 'seule son épingle dit s\'il est à côté du combat', SI, '(presDe(q.x1, q.y1, parlee) || presDe(q.x0, q.y0, parlee))', 'presDe(q.x1, q.y1, parlee)', ordre],
+  ['E13', 'la première fois dure vingt secondes', SI, 'const DURABLE = 100;', 'const DURABLE = 200;', ordre],
+  ['E14', 'ses dix secondes se comptent sans son mot', SI, 'const d = o.texte === null ? undefined : durables.get(o.cle);', 'const d = durables.get(o.cle);', ordre],
+  ['E15', 'disparu, il n\'est plus jamais neuf', SI, 'd === undefined || tic < d.au || tic - d.au >= DURABLE', 'd === undefined || tic < d.au', ordre],
+  ['E16', 'une partie reprise plus tôt garde ce qui a été dit', SI, 'd === undefined || tic < d.au || tic - d.au >= DURABLE', 'd === undefined || tic - d.au >= DURABLE', ordre],
+  ['E17', 'ses dix secondes d\'absence partent de sa première image', SI, ' d.au = tic; const f = ouverte;', ' const f = ouverte;', ordre],
+  ['E18', 'toucher son signe ne ramène pas son mot', SI, 'ouverte = entree.feuille ?? null;', 'ouverte = null;', ordre],
+  ['E19', 'la feuille d\'un autre cœur le ramène', SI, 'f.genre === \'coeur\' && f.rang === cle % 100', 'f.genre === \'coeur\'', ordre],
+  ['E20', 'celle de la rivale ne ramène pas l\'âge de son cœur', SI, 'cle === CLE_PERDU ? f.genre === \'rivale\'', 'cle === CLE_PERDU ? false', ordre],
+  ['E21', 'servi après les bras, il se pose sur eux', SI, '(o.genre === \'perte\' && !apres)', 'o.genre === \'perte\'', ordre],
+  ['E22', 'servi après eux, il les fait reculer', SI, 'm.cede = apres;', 'm.cede = false;', ordre],
+  ['E23', 'sa place d\'avant reste prise', SI, '    if (apres) for (let k = 0; k < marques.length; k++) if (marques[k].genre === \'perte\') marques[k].demandee = false;', '    ', ordre],
+  ['E24', 'un combat fini fait encore taire les bras', SI, ' if (parlee === null || leDit === null || leDit.cle !== CLE_MOT + parlee.cle) leDit = null;', '', ordre],
+  ['E25', 'ton cœur qui part passe après « Bras coupé »', SI, 'azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azurAnnonce(1); parts(false);\n    motsCourts(); coeurs(2);', ordre],
+  ['E26', 'la part d\'Azur passe après « Bras coupé »', SI, 'azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azurAnnonce(1); coeurs(2);\n    motsCourts(); parts(false);', ordre],
+  ['E27', 'ta part qui attend passe devant les bras', SI, 'azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azurAnnonce(1); coeurs(2); parts(false); parts(true);\n    motsCourts();', ordre],
+  ['E28', '« Peu de sucre » de ton cœur passe devant les bras', SI, 'azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azurAnnonce(1); coeurs(2); parts(false); coeurs(1, true);\n    motsCourts();', ordre],
+  ['E29', 'ton second cœur passe devant les bras', SI, 'azurAnnonce(1); coeurs(2); parts(false);\n    motsCourts();', 'azurAnnonce(1); coeurs(2); parts(false); secondsCoeurs(true);\n    motsCourts();', ordre],
+  ['E30', 'sans place pour son mot, ton second cœur n\'a plus de signe', SI, ' poserCompte(o, null, 0, surPlace, ECART_CONTACT); } retenir(o);', ' continue; } retenir(o);', ordre],
+  ['E31', 'sans son mot, son signe change de place', SI, '{ Object.assign(o, { posee, dx, dy, avant, recule }); poserCompte(', '{ poserCompte(', ordre],
+  ['E32', 'le repère de son cœur se pose deux fois', SI, 'if (lui) return; lui = true; ', '', ordre],
+  ['E33', 'servi après les bras, il ne l\'est jamais', SI, '    if (apres) motDe(parlee, fleche);\n', '', ordre],
+  ['E34', 'dits une fois, les états durables passent encore devant lui', SI, 'if (apres) motDe(parlee, fleche);\n    coeurs(1, false); secondsCoeurs(false);', 'coeurs(1, false); secondsCoeurs(false); if (apres) motDe(parlee, fleche);\n   ', ordre],
+  ['E35', 'l\'âge de son cœur passe toujours devant lui', SI, ' && premiere(CLE_PERDU);', ';', ordre],
+  ['E36', 'la page ne dit pas quelle feuille est ouverte', PP, 'entreeSignes.feuille = etat.feuille;', '', ordre],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

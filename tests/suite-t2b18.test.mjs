@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerRessenti, DUREE_RUPTURE } from '../src/interface/ressenti.js';
+import { etatNeuf, suivreEtat, ETATS_BRAS, RIEN } from '../src/interface/etat-bras.js';
 import { creerSignes } from '../src/interface/signes.js';
 import { versEcran } from '../src/interface/camera.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
@@ -34,6 +35,10 @@ test('T2b-18, 1 : un combat qui se rouvre avant le pouls recommence l\'attente ;
   const loin = creerSignes(); assert.equal(usure(loin, COMBAT, 300, 70, [1, 30, 30]).length, 1); assert.equal(usure(loin, [], 305, 70, [1, 30, 30]).length, 1);
   const reprise = creerSignes(); usure(reprise, COMBAT, 900); assert.equal(usure(reprise, [], 300).length, 1);
 });
+test('T2b-18, 1 : le combat ne fait attendre que les bras qui sont à côté de lui : loin de là, un autre qui s\'use parle tout de suite', () => {
+  const signes = creerSignes(), L = [USE, [2, 30, 30]], ici = (K, tic) => marques(pageDe(lireContacts(K, { tic, gisements: [], taches: [], epingles: L.map(([numero, x, y]) => ({ numero, x, y, t0: 100 })) }), { signes, modele: m => { for (const [n, x, y] of L) { m.services.push({ numero: n, x0: x - 8, y0: y - 8, x1: x, y1: y, route: false, type: F.TYPES_EPINGLE.etendue, dans: null, coupe: null }); if (n === 1 || tic > 300) m.causes.push(retenu(n, 'usure', { depuis: tic - 70 })); } } })).map(s => s.cle % 1000);
+  assert.deepEqual(ici(COMBAT, 300), []); assert.deepEqual(ici([], 305), [2]);
+});
 
 // ---------------------------------------------------------------- (2) « Peu de sucre » après « L'Appel 2 d'abord »
 /** L'état dit du bras 3 à chaque tic, de 300 à `fin`. `sert(t)` : l'autre épingle prend le sucre. */
@@ -47,6 +52,11 @@ test('T2b-18, 2 : l\'autre épingle ne prend plus le sucre : « L\'Appel 2 d\'ab
 test('T2b-18, 2 : elle le reprend avant le pouls : c\'est encore elle, et « Peu de sucre » ne s\'est pas écrit ; sans « L\'Appel 2 d\'abord » avant lui, il n\'attend rien', () => {
   const L = etats(520, t => t < 400 || t >= 445); assert.ok(!L.includes('sucre')); assert.equal(L[446], 'dabord');
   assert.equal(etats(400, () => false).indexOf('sucre'), 300 + POULS, 'un pouls sans avancer, comme avant');
+});
+test('T2b-18, 2 : seul « Peu de sucre » attend : l\'autre épingle levée, un bras bloqué ou qui s\'use se dit aussitôt ; et une partie reprise plus tôt n\'attend pas une date à venir', () => {
+  const rang = nom => ETATS_BRAS.indexOf(nom), dit = (m, tic, nom, la) => suivreEtat(m, tic, rang(nom), true, nom === 'dabord' ? 5 : -1, () => la), apres = nom => { const m = etatNeuf(); for (let t = 300; t < 350; t++) assert.equal(dit(m, t, 'dabord', true), 'dabord'); return { m, dit: dit(m, 350, nom, false) }; };
+  assert.deepEqual([apres('usure').dit, apres('bloque').dit, apres('sucre').dit], ['usure', 'bloque', null]); const { m } = apres('sucre'); assert.equal(dit(m, 349 + POULS - 1, 'sucre', false), null); assert.equal(dit(m, 349 + POULS, 'sucre', false), 'sucre');
+  const plusTot = apres('sucre').m; suivreEtat(plusTot, 200, RIEN, false, -1, () => false); assert.equal(dit(plusTot, 260, 'sucre', false), 'sucre');
 });
 
 // ---------------------------------------------------------------- (3) toucher « 2 bras coupés »
@@ -69,6 +79,11 @@ test('T2b-18, 3 : un Appel coupé et une part que rien n\'appelle : le toucher y
 test('T2b-18, 3 : un seul bras coupé : le toucher y mène, comme avant ; et la page dit au ressenti quelle croix porte le mot', () => {
   const r = creerRessenti(), corps = [...TRONC, ...BOUT], v = lire({ corps, tic: 301, epingles: [DROITE] }); r.trame(lire({ corps: [...corps, LIEN], epingles: [DROITE] })); r.trame(v); const c = r.montrerPart(v); assert.ok(c); for (const dite of [null, c]) assert.deepEqual(r.montrerPart(v, dite), c);
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(src, /montrerPart: v => ressenti\.montrerPart\(v, signes\?\.croixDite\(\) \?\? null\)/); assert.equal(creerSignes().croixDite(), null);
+});
+test('T2b-18, 3 : une croix se reconnaît à sa colonne et à sa ligne ; la rupture demandée après un Appel prend son tour ; hors de l\'écran, le mot va à la croix que le joueur voit', () => {
+  const neuve = () => touches([DROITE, BASSE], 0).r, v = lire({ corps: COUPE, tic: 482, epingles: [DROITE, BASSE], ordres: [ordre(), ordre()] }), c = neuve().montrerPart(v); for (const dite of [{ x: c.x, y: c.y + 7 }, { x: c.x + 7, y: c.y }]) assert.deepEqual(neuve().montrerPart(v, dite), c, 'une autre croix porte le mot : la plus grosse part d\'abord');
+  assert.equal(touches([DROITE], 2).r.modele.montree.numero, DROITE.numero); assert.equal(touches([DROITE], 3).r.modele.montree.numero, -1);
+  const o = {}, q = touches([DROITE], 1, 482, o); assert.equal(q.voir(), 'bas'); o.cadre = { cx: 72, cy: 40, rayon: 15 }; assert.equal(q.voir(), 'droite');
 });
 
 // ---------------------------------------------------------------- (4) « vide » cède le premier

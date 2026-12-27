@@ -2,7 +2,7 @@
 // tenaient deux des trois places tant qu'ils duraient, devant les mots des bras (80 parties : 21 silences, puis 58).
 //   1. ce qui a un compte à rebours et peut coûter ; 2. « Bras coupé » ; 3. le mot d'un bras arrêté ; 4. le compte d'un combat ; 5. les états durables ; 6. « vide » (suite-t2b18.test.mjs).
 //   Un état durable se dit une première fois dix secondes au rang 3, derrière les bras, puis descend au rang 5 : son signe reste, son mot revient quand une place est libre, ou quand on touche le signe.
-// Mutations : tools/sondes/mutations-t2b18.mjs, E1 à E30.
+// Mutations : tools/sondes/mutations-t2b18.mjs, E1 à E36.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -56,6 +56,10 @@ test('247 : un bras qui a cédé sa place ne la reprend pas au compte du combat 
   const q = image({ L: [bras(3, 500, 500, 'rivale')], libres: 1 }); assert.deepEqual(dits(q), [PERD]);
   // (241 a) trois bras, une place : le premier lu cède au suivant ; tous lus, le dernier garde la sienne, et le compte n'a rien
   const signes = creerSignes(), L = [BLOQUE, AUTRE]; let vus = []; for (let tic = 300; tic <= 300 + 4 * POULS; tic += 5) vus.push(dits(image({ signes, tic, libres: 1, L })).join('+')); vus = vus.filter((t, k) => t !== vus[k - 1]); assert.deepEqual(vus, [BRAS, SUCRE]);
+});
+
+test('T2b-18 : la croix qui porte « Bras coupé » se dit à la page, même quand d\'autres signes sont posés avant elle', () => {
+  const q = image({ annonce: true, L: [COUPE, BLOQUE] }); assert.ok(q.signes.pose.findIndex(o => o.genre === 'brasCoupe') > 0); assert.deepEqual(q.signes.croixDite(), { x: 76, y: 30 }); assert.equal(image({ annonce: true, L: [BLOQUE] }).signes.croixDite(), null);
 });
 
 // ---------------------------------------------------------------- « S'use contre Azur », à côté de ce combat (241 a)
