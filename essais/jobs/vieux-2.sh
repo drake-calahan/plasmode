@@ -1,0 +1,1 @@
+mkdir /tmp/copie && git ls-files | tar -c -T - | tar -x -C /tmp/copie && node tools/sondes/mutations-s2i.mjs /tmp/copie --json --seules=A1,A2,A3,A4,A5,A6,A7,A8,B1,B2,B3,B4,B5,D2,D3 > out/c-vieux-2.jsonl
