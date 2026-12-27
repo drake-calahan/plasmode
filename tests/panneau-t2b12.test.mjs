@@ -13,9 +13,9 @@ import { creerRessenti } from '../src/interface/ressenti.js';
 import { corpsSur, GISEMENTS, jouer, net, pouls, vueDe as vueDuPouls } from './aides/gain-194.mjs';
 
 const E = await import('../tools/sondes/panneau-t2b12.mjs');
-function economie(tresor, pouls, sens = 0) {
+function economie(tresor, pouls, sens = 0, repu = 0) {
   const d = disposition(823, 707, { j2: true, u1: true }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, 823, 707, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
-  const vue = vueDe(descriptionEveil({ corps: CORPS, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52, tresor: [tresor, 0, 0], plafond: [15, 0, 0] }], gisements: [], taches: [], tic: 300 })); vue.budget[BP_PLEIN] = pouls;
+  const vue = vueDe(descriptionEveil({ corps: CORPS, epingles: [{ numero: 3, x: 60, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52, tresor: [tresor, 0, 0], plafond: [15, 0, 0], repu: repu }], gisements: [], taches: [], tic: 300 })); vue.budget[BP_PLEIN] = pouls;
   return modeleHud({ vue, etat: { jalons: [] }, camera, disposition: d, notions: ['poussee', 'deplacerCoeur'], gain: { tresor: sens, texte: '', ton: 'etat' } }).bandeau.economie;
 }
 
@@ -24,6 +24,11 @@ test('T2b-12, 4 : « Trésor plein : dépense-le » ne se dit qu\'à côté d\'u
   for (const [tresor, pouls, sens, dit, ligne] of [[15, 3, 0, true, 'Trésor 15 / 15 S'], [14.6, 2, 0, true, 'Trésor 15 / 15 S'], [15, 1, 0, false, 'Trésor 15 / 15 S'], [14.4, 3, 2, false, 'Trésor baisse à 14 / 15 S'], [9, 5, 2, false, 'Trésor baisse à 9 / 15 S'], [4, 5, 0, false, 'Trésor 4 / 15 S']]) {
     const e = economie(tresor, pouls, sens); assert.equal(nu(e.tresor), ligne); assert.equal(e.plein !== null, dit, `${ligne}, plein depuis ${pouls} pouls : ${e.plein}`);
   }
+});
+
+// une trame seulement, celle où la Poussée se paie : la règle lit le Trésor avant le paiement. Mais une pause posée là la gardait
+test('T2b-12, 4 : « Cœur repu » ne se dit pas à côté d\'un Trésor sous neuf dixièmes, même quand la trame le porte encore ; à quatorze sur quinze, il l\'est', () => {
+  for (const [tresor, dit] of [[15, true], [14, true], [13.4, false], [4, false]]) assert.equal(economie(tresor, 0, 0, 1).puces.repu, dit, `Trésor à ${tresor} sur 15`);
 });
 
 test('T2b-12, 4 : une partie du Détour, un joueur qui suit l\'alerte et donne sa Poussée : à aucune trame elle ne contredit la ligne du Trésor', () => {
