@@ -67,7 +67,7 @@ const MUTATIONS = [
   ['P7', 'sa feuille ne le dit pas', A1, '...(cache ? [COEUR_PAS_EN_VUE] : []), ', '', coeur],
   ['P8', 'sa feuille le dit quand elle est à merci', HU, 'cache: r.souche === SOUCHE_AZUR && !aMerci && !r.aMerci && coeurCache(vue)', 'cache: r.souche === SOUCHE_AZUR && coeurCache(vue)', coeur],
   ['P9', 'au téléphone, la ligne courte ne le dit pas', VA, ' | (coeurCache(vue) ? 16 : 0)', '', coeur],
-  ['P10', 'la ligne courte garde « Son cœur »', A1, 'cache ? \'Cœur hors de vue\' : \'Son cœur mange\'', '\'Son cœur mange\'', coeur],   // (motif refondu, décision 251 c, 1)
+  ['P10', 'la ligne courte garde « Son cœur »', A1, 'cache ? \'Cœur hors de vue, il\' : \'Son cœur\'', '\'Son cœur\'', coeur],
   ['L1', '« Les signes » décrivent encore un losange', TS, 'nom: \'Épingle bleue\'', 'nom: \'Épingle à tête en losange\'', signes],
   ['L2', 'ils ne montrent pas l\'épingle qu\'on voit', LS, 'tracerEpingle(c, L / 2, H / 2 + 14, 28, C.bleu, 1.2)', 'tracerEpingle(c, L / 2, H / 2 + 14, 28, C.or, 1.2)', [...signes, ...coeur]],
   ['L3', 'un cœur vu plus tôt y est plein', LS, 'coeurPerdu: losange(\'creux\', C.bleu)', 'coeurPerdu: losange(\'coeur\', C.bleu)', signes],

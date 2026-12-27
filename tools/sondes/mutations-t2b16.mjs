@@ -43,7 +43,7 @@ const MUTATIONS = [
   ['V4', 'il quitte sa cellule pour dire son âge', SI, ' && !(seul && !colle(o))', '', ['tests/coeur-azur-232.test.mjs', 'tests/mots-249.test.mjs']],
   ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', CLE_PERDU,', 'demander(\'coeurPerdu\', CLE_PERDU + 1,', azu],   // (motif refondu, décision 247)
   ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', TA, '`${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} ne mange plus', '`Son cœur ne mange plus', par],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
-  ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue\' : \'Son cœur mange\'}', '`Son cœur mange', par],   // (motif refondu, décision 251 c, 1)
+  ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue, il\' : \'Son cœur\'} mange', '`Son cœur mange', par],   // (motif refondu, décision 246)
   ['V8', 'ni quand il ne mange plus', TA, 'cache ? \'Cœur hors de vue, sans flocon\' : \'Le cœur d\\\'Azur ne mange plus\'', '\'Le cœur d\\\'Azur ne mange plus\'', par],
   ['V9', 'le toucher n\'ouvre pas sa feuille', ET, 'coeurPerdu: \'rivale\', ', '', par],
   ['V10', 'l\'écran sans page ne sait pas où il a été vu', 'tools/sondes/carte-204.mjs', ' coeurPerdu: azur.perdu.ou,', '', ['tests/carte-204.test.mjs']],
