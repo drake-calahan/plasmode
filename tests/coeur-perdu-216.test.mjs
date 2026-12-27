@@ -63,7 +63,7 @@ test('216 b, 232 d : son cœur jamais vu : rien au milieu de ce que tu vois d\'e
 });
 test('216 b : ni une autre partie, ni un cœur mort ne gardent ce losange ; là où la trame ne parle pas de son cœur, rien n\'est au milieu d\'elle', () => {
   const voir = partie(); voir(500, [84, 60]); let q = voir(20, [-1, -1]); assert.equal(q.creux, null); assert.doesNotMatch(net(q.au(84, 60)), /Vu ici/, 'une autre partie');
-  voir(30, [84, 60]); q = voir(40, null); assert.deepEqual(q.anneaux, [], '(232 d) forme d\'avant : un anneau plein au milieu de ce que tu vois d\'elle'); assert.equal(q.creux, null); assert.doesNotMatch(net(q.au(84, 60)), /Vu ici/);
+  voir(30, [84, 60]); q = voir(40, null); assert.deepEqual(q.anneaux, [], '(232 d) forme d\'avant : un anneau plein au milieu de ce que tu vois d\'elle'); assert.equal(q.creux, null); assert.equal(q.s.azur, null, '(T2b-16) l\'anneau n\'existe plus : ni place prise, ni rond à toucher au milieu d\'elle'); assert.doesNotMatch(net(q.au(84, 60)), /Vu ici/);
   q = voir(50, null, { etrangers: [] }); assert.deepEqual(q.anneaux, [], 'plus rien d\'elle');
 });
 test('216 b : au portrait, sans les signes de la carte, rien : ce losange en est un', () => {
