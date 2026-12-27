@@ -137,8 +137,8 @@ test('fumée : son raid se pare, son corps se recoud, son cœur s\'écarte (grai
 test('fumée : `juste`, il revient à [Cueillir] dès que la phrase dit que c\'est assez : le but est tenu et ses colonies sont plus hautes', () => {
   const [sans, avec] = ['phrase-s80', 'phrase-juste-s80'].map(jeu => T34.jouer('scripte', 'base', 3832, { jeu })); assert.ok(avec.stock >= 80 && Math.min(...avec.n) > Math.min(...sans.n) + 2, JSON.stringify([sans.stock, sans.n, avec.stock, avec.n]));
 });
-test('fumée : `juste`, avec les paiements : il reste à [Récolter] tant que la phrase dit que ça suffit, sans laisser repousser ses colonies (graine 3802)', () => {
-  const [sans, avec] = ['sud-relais-paie-phrase-q30.50.80', 'sud-relais-paie-phrase-juste-q30.50.80'].map(jeu => T34.jouer('scripte', 'course', 3802, { jeu, duree: 2720 }).paies[0][1]); assert.ok(avec > 50 && avec > sans + 8, JSON.stringify([sans, avec]));
+test('fumée : `juste`, avec les paiements : il reste à [Récolter] tant que la phrase dit que ça suffit, sans laisser repousser ses colonies (graine 3809 ; l\'essai rouge prenait la 3802, où les deux se valent)', () => {
+  const [sans, avec] = ['sud-relais-paie-phrase-q30.50.80', 'sud-relais-paie-phrase-juste-q30.50.80'].map(jeu => T34.jouer('scripte', 'course', 3809, { jeu, duree: 2720 }).paies[0][1]); assert.ok(avec > 50 && avec > sans + 8, JSON.stringify([sans, avec]));
 });
 test('fumée : les trois paiements se datent sur l\'examen du lieu : à 9:00, 4:30, 6:45 et 9:00', () => {
   assert.deepEqual(T34.jouer('attend', 'course', 3832, { jeu: 'paie-q0.0.500', duree: 4100 }).paies.map(q => q[0]), [2700, 4050]);

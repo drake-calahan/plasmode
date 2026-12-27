@@ -191,7 +191,8 @@ export const JEUX = Object.freeze({
  * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen ; `paie` : trois paiements au lieu de l'examen ; `t8` : là où le lieu ouvre [Tenir], il le pose sur le gisement 8 dès qu'il le touche, ou seulement
  * depuis le 30e pouls avant l'examen (`d30`) ; `relais` : il garde deux flocons de sucre qui ont encore RELAIS S (relayer) ; `s80` : l'examen demande 80 P, et la phrase avec lui (`etat` compte encore 100 : lire `stock` et `n`) ; `q40.60.80` : les montants des trois paiements ;
  * `sud` : le flocon du sud après C1 et le nord, avant le centre et C2 (allerAuSud) ; `pare` : il garde un Appel libre et touche les ciseaux (parer) ; `coud` : il recoud son corps rompu (recoudre) ; `fuit` : il écarte son cœur
- * de Carmin (fuir) ; `l70` : il revient à [Cueillir] sur une colonie descendue à 70 P ; `juste` : et dès que la phrase dit que c'est assez.
+ * de Carmin (fuir) ; `l70` : il revient à [Cueillir] sur une colonie descendue à 70 P ; `juste` : et dès que la phrase dit que c'est assez ;
+ * avec les paiements, il reste à [Récolter] tant que ça suffit.
  */
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
@@ -358,12 +359,12 @@ function politique(vue, distances, sortie, m) {
     if (Y.but !== but[0]) { Y.but = but[0]; Y.dit = null; m.pille.clear(); }
     const pouls = (but[0] - vue.tic) / 60, tiens = CARMIN_COLONIES.map(c => { const g = ligneGisement(vue, c); return g >= 0 && tenu(vue, g) && !m.antibiotique.has(c); }), vise = but[1] + 2;
     const plancher = J.paie !== true ? J.plancher ?? PLANCHER : but[0] === FIN ? 0 : PLANCHER_PAIE, repos = J.repos ?? (J.paie === true ? REPOS_PAIE : 0);
-    const dire = cran => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? cran : x)), garde: plancher }).stock, dit = dire(2);
-    if (Y.dit === null && (dit >= vise || pouls <= DERNIER)) { Y.dit = [arrondi(pouls), arrondi(dit)]; Y.dits.push(Y.dit); }
+    const dire = cran => prevoirExamen({ stock: L[0], n: [L[1], L[2]], d: [L[3], L[4]], tenus: [L[5], L[6]], pouls, crans: [L[5], L[6]].map((x, k) => (tiens[k] ? cran : x)), garde: plancher }).stock, dit = dire(2), tranquille = J.paie === true && J.juste === true && Y.dit === null && (dire(1) >= vise || pouls < 0.5);   // (au tic du paiement, le monde a déjà payé)
+    if (Y.dit === null && !tranquille && (dit >= vise || pouls <= DERNIER)) { Y.dit = [arrondi(pouls), arrondi(dit)]; Y.dits.push(Y.dit); }
     const assez = (J.juste === true || (J.paie === true && but[0] !== FIN)) && Y.dit !== null && dire(0) >= vise;
     CARMIN_COLONIES.forEach((c, k) => {
       if (Y.dit !== null && (assez || L[1 + k] <= plancher)) m.pille.add(c);
-      const voulu = !tiens[k] ? null : m.pille.has(c) ? 0 : Y.dit !== null ? 2 : pouls <= repos ? 0 : null; if (voulu === null) return;
+      const voulu = !tiens[k] ? null : m.pille.has(c) ? 0 : Y.dit !== null ? 2 : J.paie === true && J.juste === true ? 1 : pouls <= repos ? 0 : null; if (voulu === null) return;
       for (let q = sortie.length - 1; q >= 0; q--) if (sortie[q].type === 'retenue' && sortie[q].gisement === c) sortie.splice(q, 1);
       if (vue.retenue[ligneGisement(vue, c) * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     });
