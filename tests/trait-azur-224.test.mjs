@@ -1,6 +1,6 @@
-// Décision 224 (d) du J3 (cahier, § 0.106), lot T2b-10 : la coupe d'Azur ne change pas, mais son trait se dessine. L'annonce montre sur ton corps la ligne qu'elle va couper, dans la même
-// écriture que la tienne, là où tu vois. Champ 60 de la trame, `traitsAnnonces` : écrit par la règle, raccourci à ce que tu vois par la même lecture que ta Lame (morceauAPortee).
-// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs, A1 à A9.
+// Décision 224 (d) du J3 (cahier, § 0.106), lot T2b-10 : la coupe d'Azur ne change pas, mais son trait se dessine. L'annonce montre sur ton corps la ligne qu'elle va couper, pleine
+// comme la tienne et à sa couleur, là où tu vois. Champ 60 de la trame, `traitsAnnonces` : écrit par la règle, raccourci à ce que tu vois par la même lecture que ta Lame (morceauAPortee).
+// Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs, A1 à A11.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -44,13 +44,20 @@ test('224 (d) : la Morsure annoncée, ou la coupe d\'une autre, n\'ont pas de tr
   t.genre = F.GENRES_INTENTION.morsure; assert.deepEqual(lignes(lire(s.monde))[0], VIDE);
 });
 
-test('224 (d) : dessiné dans l\'écriture du tien, plein, à la même couleur, sur la case de chaque bout, sans barre où l\'ombre le coupe ; sans annonce, rien ne se trace', () => {
-  const camera = cameraDe({ W: 90, H: 50 }, 823, 707), tracer = L => { const { c, N } = toileQuiNote(); tracerTraitsAnnonces(c, camera, { traitsAnnonces: Float32Array.from([...L, ...Array(4 - L.length).fill(VIDE)].flat()) }, 1); return N; };
+// (refondu le jour même, vu sur la vraie page à 823 px : ton trait tenu sous le doigt et le sien, sur le même bras, étaient deux traits pareils, saumon et pleins ; en croix, rien ne disait lequel était
+// le tien. Forme d'avant : « dessiné dans l'écriture du tien, plein, à la même couleur »)
+test('224 (d) : plein, comme tout ce qui coupera, mais à elle : deux rails de sa couleur sur un fond noir, sur la case de chaque bout ; le tien est un seul trait, d\'une autre couleur ; sans annonce, rien ne se trace', () => {
+  const camera = cameraDe({ W: 90, H: 50 }, 823, 707), tracer = (L, e = 1) => { const { c, N } = toileQuiNote(); tracerTraitsAnnonces(c, camera, { traitsAnnonces: Float32Array.from([...L, ...Array(4 - L.length).fill(VIDE)].flat()) }, e); return N; };
   assert.equal(tracer([]).traits?.length ?? 0, 0);
-  const a = versEcran(camera, 27.5, 24.5), b = versEcran(camera, 23.5, 24.5), { c, N } = toileQuiNote();
-  tracerTraitLame(c, { x0: a.x, y0: a.y, x1: b.x, y1: b.y, de: 0, a: 1, valide: true }, 1);
-  assert.deepEqual(tracer([[2, 72, 27, 24, 23, 24]]), N);
-  const vifs = N.traits.filter(t => t.couleur === COULEURS_LAME.trait); assert.equal(vifs.length, 1); assert.deepEqual(vifs[0].tirets, []);
+  for (const [x0, y0, x1, y1] of [[27, 24, 23, 24], [27, 24, 25, 28], [27, 24, 27, 28]]) for (const e of [1, 1.6]) {
+    const a = versEcran(camera, x0 + 0.5, y0 + 0.5), b = versEcran(camera, x1 + 0.5, y1 + 0.5), N = tracer([[2, 72, x0, y0, x1, y1]], e), un = c => N.traits.filter(t => t.couleur === c).flatMap(t => t.chemins.map(points => ({ points, largeur: t.epais }))), rails = un(COULEURS_LAME.sienne), fond = un(COULEURS_LAME.noir);
+    assert.equal(rails.length, 2, 'deux rails'); assert.equal(fond.length, 1); assert.ok(N.traits.every(t => t.tirets.length === 0 && t.couleur !== COULEURS_LAME.trait && t.couleur !== COULEURS_LAME.pale)); assert.equal(N.traits[0].couleur, COULEURS_LAME.noir, 'le fond dessous');
+    const bouts = t => [t.points[0], t.points.at(-1)], l = Math.hypot(b.x - a.x, b.y - a.y), ecart = p => ((p[0] - a.x) * (b.y - a.y) - (p[1] - a.y) * (b.x - a.x)) / l;
+    assert.ok(Math.hypot(bouts(fond[0])[0][0] - a.x, bouts(fond[0])[0][1] - a.y) < 1e-3 && Math.hypot(bouts(fond[0])[1][0] - b.x, bouts(fond[0])[1][1] - b.y) < 1e-3, 'de la case d\'un bout à celle de l\'autre');
+    const c = rails.map(t => bouts(t).map(ecart)); for (const [u, v] of c) assert.ok(Math.abs(u - v) < 1e-3, 'droits, dans le sens du trait'); assert.ok(Math.abs(c[0][0] + c[1][0]) < 1e-3 && Math.abs(c[0][0]) > rails[0].largeur / 2 + 0.7 * e, `du noir entre les deux : ${JSON.stringify(c)}`);
+    assert.ok(fond[0].largeur > 2 * Math.abs(c[0][0]) + rails[0].largeur, 'du noir autour');
+  }
+  const { c, N } = toileQuiNote(); tracerTraitLame(c, { x0: 10, y0: 10, x1: 60, y1: 10, de: 0, a: 1, valide: true }, 1); assert.equal(N.traits.filter(t => t.couleur === COULEURS_LAME.trait).length, 1); assert.ok(N.traits.every(t => t.couleur !== COULEURS_LAME.sienne));
 });
 
 test('224 (d) : l\'écran le dessine à chaque annonce, la Lame armée ou non, et trame.md dit le champ', () => {
@@ -59,7 +66,7 @@ test('224 (d) : l\'écran le dessine à chaque annonce, la Lame armée ou non, e
   const vif = (traits, lame) => {
     const v = lireVue([], { s1: { traitsAnnonces: traits } }), J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0;
     ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, v, cameraDe(v), { lentille: 0, lame, fantome: null }, {});
-    return J2.appels.filter(a => a[0] === '=strokeStyle' && a[1] === COULEURS_LAME.trait).length;
+    return J2.appels.filter(a => a[0] === '=strokeStyle' && a[1] === COULEURS_LAME.sienne).length;
   };
   for (const lame of [false, true]) assert.deepEqual([vif([], lame), vif([[2, 360, 60, 50, 56, 50]], lame)], [0, 1]);
   const md = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8'); for (const mot of ['`traitsAnnonces`', '| 60 |', '80·N + 19 608 octets']) assert.ok(md.includes(mot), mot);

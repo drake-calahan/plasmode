@@ -1,13 +1,16 @@
-// PLASMODE v2 — le trait de la Lame, dessiné (décision 224 a du cahier du J3, § 0.106 ; lot T2b-10). Sous le doigt, à la croix du clavier et pour la coupe qu'une rivale annonce, la même
-// écriture : plein là où la Lame coupera, fermé d'une barre en travers là où la portée l'arrête, en tirets pâles là où elle ne coupera pas. Une forme, jamais la couleur seule.
+// PLASMODE v2 — le trait de la Lame, dessiné (décision 224 a du cahier du J3, § 0.106 ; lot T2b-10). Sous le doigt et à la croix du clavier, le tien : plein là où la Lame coupera, fermé d'une
+// barre en travers là où la portée l'arrête, en tirets pâles là où elle ne coupera pas. Celui de la coupe qu'une rivale annonce est plein aussi, mais fait de deux rails, à sa couleur : les deux se
+// tracent sur le même bras, au même instant, et ne se confondent pas. Une forme, jamais la couleur seule.
 // Où il s'arrête, offre.js le dit (traitALaPortee : `de` et `a`, les parts du trait) ; ici, rien ne se juge. Rien d'alloué d'une image à l'autre.
 import { versEcranDans } from './camera.js';
 import { TC_ORG, TC_X0, TC_Y0, TC_X1, TC_Y1, TC_LARGEUR, TC_LIGNES } from './lecteur-trame.js';
 
-export const COULEURS_LAME = Object.freeze({ trait: '#ff9a86', pale: 'rgba(255, 190, 176, 0.6)', noir: 'rgba(10, 9, 7, 0.8)' });
+export const COULEURS_LAME = Object.freeze({ trait: '#ff9a86', sienne: '#7cc4ff', pale: 'rgba(255, 190, 176, 0.6)', noir: 'rgba(10, 9, 7, 0.8)' });
 const PLEIN = Object.freeze([]), TIRETS = Object.freeze([8, 6]);
 /** La demi-barre qui ferme un trait arrêté (px). */
 export const BARRE = 8;
+/** Les deux rails du trait d'une rivale : de combien chacun s'écarte de son milieu, leur largeur, et celle du fond noir (px). */
+const RAIL = 2.6, LARGE_RAIL = 2.2, FOND_RAILS = 10;
 
 function ligne(ctx, x0, y0, x1, y1, couleur, tirets, e) {
   ctx.setLineDash(tirets);
@@ -28,14 +31,17 @@ export function tracerTraitLame(ctx, r, e = 1) {
   ctx.setLineDash(PLEIN);
 }
 
-const p = { x: 0.5, y: 0.5 }, R = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, A = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5, de: 0, a: 1, valide: true };
-/** (Décision 224 d) Les coupes qu'une rivale t'annonce (champ 60) : leur trait sur ton corps, dans l'écriture du tien, là où tu le vois. Tout ce qui se dessine coupera : plein, sans barre. */
+const p = { x: 0.5, y: 0.5 }, R = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, A = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 };
+/** (Décision 224 d) Les coupes qu'une rivale t'annonce (champ 60) : leur trait sur ton corps, là où tu le vois : deux rails à sa couleur. Tout ce qui se dessine coupera : plein, sans barre. */
 export function tracerTraitsAnnonces(ctx, camera, vue, e = 1) {
   const T = vue.traitsAnnonces; if (T === undefined) return;
   for (let b = 0; b < TC_LIGNES * TC_LARGEUR; b += TC_LARGEUR) {
     if (!(T[b + TC_ORG] > 0)) continue;
     versEcranDans(camera, 2 * T[b + TC_X0] + 1, 2 * T[b + TC_Y0] + 1, p, 0.5); A.x0 = p.x; A.y0 = p.y; versEcranDans(camera, 2 * T[b + TC_X1] + 1, 2 * T[b + TC_Y1] + 1, p, 0.5); A.x1 = p.x; A.y1 = p.y;
-    tracerTraitLame(ctx, A, e);
+    const dx = A.x1 - A.x0, dy = A.y1 - A.y0, l = Math.hypot(dx, dy); if (!(l > 0)) continue;
+    const nx = -RAIL * e * dy / l, ny = RAIL * e * dx / l;
+    ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS_LAME.noir; ctx.lineWidth = FOND_RAILS * e; ctx.beginPath(); ctx.moveTo(A.x0, A.y0); ctx.lineTo(A.x1, A.y1); ctx.stroke();
+    ctx.strokeStyle = COULEURS_LAME.sienne; ctx.lineWidth = LARGE_RAIL * e; ctx.beginPath(); ctx.moveTo(A.x0 - nx, A.y0 - ny); ctx.lineTo(A.x1 - nx, A.y1 - ny); ctx.moveTo(A.x0 + nx, A.y0 + ny); ctx.lineTo(A.x1 + nx, A.y1 + ny); ctx.stroke();
   }
 }
 /** (Décision 221 b) Le trait que l'écran propose, `c` en cellules : des tirets vifs entre deux barres en travers. Celui que tu traces est plein : l'un montre par où, l'autre ce qui coupera. */

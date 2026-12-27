@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RE = 'src/logique/repas.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js', FI = 'src/interface/filet-coeur.js', CO = 'src/logique/coupe.js', TF = 'src/logique/trame-format.js', OF = 'src/interface/offre.js',
-  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js';
-const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'];
+  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js';
+const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // N : ce qui nourrit son cœur (218 a et c, 217-2)
@@ -66,7 +66,7 @@ const MUTATIONS = [
   ['P15', 'il couvre l\'aperçu d\'une coupe', PR, ' || etat.fantome) { guide', ') { guide', propose],
   ['P16', 'l\'écran ne le dessine pas', EC, '    if (trait !== null) tracerTraitPropose(ctx, camera, trait, d.e);', '', propose],
   ['P17', 'il se dessine plein, comme celui qu\'on trace', TL, 'ligne(ctx, R.x0, R.y0, R.x1, R.y1, COULEURS_LAME.trait, TIRETS, e);', 'ligne(ctx, R.x0, R.y0, R.x1, R.y1, COULEURS_LAME.trait, PLEIN, e);', propose],
-  ['P18', 'qui suit l\'écran ne la joue pas', SU, 'if (t !== null) donner(t.coupe); return; }', 'return; }', propose],
+  ['P18', 'qui suit l\'écran ne la joue pas', SU, 'else donner(c); return; }', 'return; }', propose],
   // A : le trait de la coupe d'Azur se dessine (224 d)
   ['A1', 'le trait dit aussi ce qui est caché', TR, '!morceauAPortee(l.x, l.y, l.x1, l.y1, L, vueDuJoueur, TRAIT)', '!morceauAPortee(l.x, l.y, l.x1, l.y1, L, () => true, TRAIT)', azur],
   ['A2', 'l\'annonce cachée montre son trait', TR, 'if (REVELE[caseAnnonce(monde, o, l)] !== 1 || !morceauAPortee', 'if (!morceauAPortee', azur],
@@ -74,13 +74,19 @@ const MUTATIONS = [
   ['A4', 'la coupe d\'une autre se dessine sur toi', TR, 'l.cible !== 1 || l.acte !== 0) continue;', 'l.acte !== 0) continue;', azur],
   ['A5', 'le trait reste après la coupe', TR, 't.fill(-1); if (org === null) return;', 'if (org === null) return;', azur],
   ['A6', 'la page ne le dessine pas', EC, '    tracerTraitsAnnonces(ctx, camera, vue, d.e);', '    void tracerTraitsAnnonces;', azur],
-  ['A7', 'il se dessine en tirets, comme refusé', TL, 'de: 0, a: 1, valide: true };', 'de: 0, a: 1, valide: false };', azur],
+  ['A7', 'il se dessine en tirets, comme refusé', TL, 'ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS_LAME.noir; ctx.lineWidth = FOND_RAILS * e;', 'ctx.setLineDash(TIRETS); ctx.strokeStyle = COULEURS_LAME.noir; ctx.lineWidth = FOND_RAILS * e;', azur],
   ['A8', 'il est à une demi-case', TL, 'versEcranDans(camera, 2 * T[b + TC_X0] + 1, 2 * T[b + TC_Y0] + 1, p, 0.5)', 'versEcranDans(camera, 2 * T[b + TC_X0], 2 * T[b + TC_Y0], p, 0.5)', azur],
   ['A9', 'sa ligne vide se dessine', TL, 'if (!(T[b + TC_ORG] > 0)) continue;', '', azur],
+  ['A10', 'il a la couleur du tien', TL, 'ctx.strokeStyle = COULEURS_LAME.sienne;', 'ctx.strokeStyle = COULEURS_LAME.trait;', azur],
+  ['A11', 'ses deux rails n\'en font qu\'un', TL, 'const RAIL = 2.6,', 'const RAIL = 1.2,', azur],
   // C : la parade se cale sur la portée (224 c)
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
   ['C2', 'un cœur dans l\'ombre arrête la parade', PA, 'arretee(vue, traitALaPortee(vue, q), org, x, y)', 'arretee(vue, q, org, x, y)', parer],
   ['C3', '« trop loin » perd sa phrase', PA, 'raison === RAISONS.horsTerritoire && r !== REFUS_ECRAN.courte) raison = r;', 'raison === RAISONS.horsTerritoire) raison = r;', parer],
+  // U : l'automate de Premier contact s'approche du bras, puis de son cœur (224 a)
+  ['U1', 'il redemande l\'endroit où l\'Appel s\'est usé', PO, '    if (a.finie >= 0) L.push(a.i);\n', '', automate],
+  ['U2', 'une approche usée, il ne va pas à son cœur', PO, 'if (bras.etat === \'nourri\' && bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres = presser(', 'if (false) libres = presser(', automate],
+  ['U3', 'il va à son cœur sans attendre qu\'une approche s\'use', PO, 'bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres', 'bras.coupe === null) libres', automate],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
