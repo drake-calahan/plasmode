@@ -401,14 +401,19 @@ export const PLANS = Object.freeze({
   complet5Fige: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: true, fige: true },
   // (T2b-21, couper compte) reserve : complet5 sans une coupe, mais qui garde un Appel comme lui ; pareFlocon, pareGros : il ne pare que la coupe qui lui ôte un flocon (ou quinze cellules) ; approche : son cœur vu
   // et nourri, sans trait à portée, un Appel là d'où un trait l'affamera ; prive : le trait qui lui ôte un flocon quand elle en a deux
-  reserve: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true) }, pareFlocon: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: 'flocon' }, pareGros: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: 'gros' },
+  reserve: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true) }, pareFlocon: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: { f: true, n: Infinity } }, pareGros: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: { f: true, n: 15 } },
   approche: { ouverture: [RICHE], suite: t => { approcher(t); complet2(t, 'garde', true); }, trait: true, pare: true }, prive: { ouverture: [RICHE], suite: t => { priver(t); complet2(t, 'garde', true); }, trait: true, pare: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
+/** (T2b-21) Un plan par son nom ; `X_g15` : X, qui ne pare que la coupe qui lui ôte un flocon ou quinze cellules ; `X_n15` : quinze cellules, le flocon ne compte pas ; `X_f` : un flocon seulement. */
+export function planDe(nom) {
+  const q = /^(.+)_(?:([gn])(\d+)|f)$/.exec(nom); if (q === null || !Object.hasOwn(PLANS, q[1])) return Object.hasOwn(PLANS, nom) ? PLANS[nom] : null;
+  return { ...PLANS[q[1]], pare: { f: q[2] !== 'n', n: q[3] === undefined ? Infinity : +q[3] } };
+}
 /** Le joueur d'un plan : `(sortie d'observer, commandes)`, la forme `decider` de partieEcranJ2. */
 export function joueurDePlan(plan, { repitLame = 180, odeurs = ODEURS } = {}) {
-  if (!Object.hasOwn(PLANS, plan)) throw new RangeError(`plans-contact : plan « ${plan} » (${Object.keys(PLANS).join(', ')})`);
+  if (planDe(plan) === null) throw new RangeError(`plans-contact : plan « ${plan} » (${Object.keys(PLANS).join(', ')})`);
   const vue = creerVueObservee(), m = { repitLame, appels: {}, morsures: {}, poussee: -Infinity, traite: -Infinity, ouvert: false };
   let D = new Int32Array(0);
   const entendre = ev => { for (const e of ev) if (e.type === 'essaiAnnonce') m.annonce = e.conduite; else if (e.type === 'essaiConduite') m.annonce = e.conduite; };
@@ -425,7 +430,7 @@ export function joueurDePlan(plan, { repitLame = 180, odeurs = ODEURS } = {}) {
       return 1;
     }
     const t = table(v, D, m, sortie, odeurs);
-    if (!m.ouvert) { m.ouvert = true; for (const n of PLANS[plan].ouverture) t.appel(t.odeurs[n], 0); } else PLANS[plan].suite?.(t);
+    if (!m.ouvert) { m.ouvert = true; for (const n of planDe(plan).ouverture) t.appel(t.odeurs[n], 0); } else planDe(plan).suite?.(t);
     return sortie.length;
   }, { entendre, memoire: m });
 }
@@ -454,8 +459,7 @@ function parer(oui) {
     const c = coupeAnnoncee(v); if (c === null) { ici = null; return; }
     const cle = `${c.org} ${c.tEffet}`; if (ici?.cle !== cle) parees.push(ici = { cle, tic: v.tic, suivi: null, prix: prixCoupe(P, c.org) });
     if (ici.suivi !== null || v.tic - ici.tic < REACTION) return;
-    if (oui === 'flocon' && ici.prix.f === 0) return;
-    if (oui === 'gros' && ici.prix.f === 0 && ici.prix.n < 15) return;
+    if (typeof oui === 'object' && !(oui.f && ici.prix.f > 0) && ici.prix.n < oui.n) return;
     const r = parade(v, c.org, c.x, c.y); if (r.commande !== null && r.raison === 0) { ici.suivi = v.tic; soumettreJoueur(P, r.commande); }
   } };
 }
@@ -481,7 +485,7 @@ export function creerManger() {
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null, recoud = false } = {}) {
   const R249 = recoud ? creerRecoudre() : null, MG = creerManger(), PA = lirePanneau(); let fige = null;   // `fige` : le tic où un plan qui s'arrête (Fige) a lu la phrase ; il ne fait plus rien ensuite
-  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, Z = PLANS[plan], neuf = Z.trait === true || Z.tout === true, S = neuf ? suivre224('contact', { suit: true, sauf: Z.tout === true ? [] : PROPOSITIONS.map(p => p.id).filter(id => id !== 'lame') }) : suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null, leve: PLANS[plan].leve ?? 'vieille' }), D4 = parer(Z.pare ?? false), C = proposerCoupe(PLANS[plan].coupe === true);
+  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, Z = planDe(plan), neuf = Z.trait === true || Z.tout === true, S = neuf ? suivre224('contact', { suit: true, sauf: Z.tout === true ? [] : PROPOSITIONS.map(p => p.id).filter(id => id !== 'lame') }) : suivreEcran('contact', { suit: planDe(plan).suit === true, sauf: planDe(plan).sauf ?? [], moitie: planDe(plan).moitie === true ? graine : null, leve: planDe(plan).leve ?? 'vieille' }), D4 = parer(Z.pare ?? false), C = proposerCoupe(planDe(plan).coupe === true);
   joueur.memoire.panneau = PA;
   const p = partieEcranJ2('contact', graine, {
     duree: fin, source, decider: (o, sortie) => { if (fige !== null) { sortie.length = 0; return 0; } if (C.dites.length > 0 && C.dites[0].suivi !== null) joueur.memoire.coupee = true; let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
@@ -497,7 +501,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
     },
   });
   if (joueur.memoire.versCoeur !== undefined) { r.versCoeur = joueur.memoire.versCoeur; r.chezElle = joueur.memoire.chezElle; r.montre = joueur.memoire.montre; r.sansJeton = joueur.memoire.sansJeton ?? 0; }
-  return { ...r, manger: MG.dits, ecranTable: PA.dits, ...(fige === null ? {} : { fige }), ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare ? { parees: D4.parees.map(q => [q.tic, q.suivi, q.prix.n, q.prix.f]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
+  return { ...r, manger: MG.dits, ecranTable: PA.dits, ...(fige === null ? {} : { fige }), ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare ? { parees: D4.parees.map(q => [q.tic, q.suivi, q.prix.n, q.prix.f]) } : {}), ...(planDe(plan).suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
