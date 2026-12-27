@@ -120,8 +120,10 @@ test('S1 § 2, I7 : sous les règles de S1, l\'arène à l\'écran gagne la grai
     const { couper: cd = 0, ...decidees } = r.decidees, { couper: cj = 0, ...jouees } = r.jouees;
     // (refondu, lot T2b-1a, décision 182 a : la partie du Détour change, et au tic 4 559 un Appel visé contre un mur y tombe trois fois, le manque que l'essai des
     // graines 3 et 7 admet depuis la décision 163 a : un seul, essayé trois fois, l'écran disant « mur » à chacune. Forme d'avant : « assert.deepEqual(jouees, decidees) »)
-    const appels = r.manquees.filter(m => m.type === 'appeler'); assert.ok(appels.length <= (nom === 'detour' ? 1 : 0), `${nom} : ${JSON.stringify(appels)}`);
-    for (const m of appels) assert.deepEqual(m.mots, ['mur', 'mur', 'mur'], `${nom} : ${JSON.stringify(m)}`);
+    // (refondu, lot T2b-17, décision 240 c : la loupe s'ouvre moins, la main de l'automate tire d'autres nombres, et la partie de Premier contact change : au tic 2 879 elle appelle un flocon contre une cellule
+    // d'Azur. Le glisser y ouvre la feuille d'Azur, où [Appel] attend, ou l'aperçu d'une Morsure ; l'automate ne lit pas cette feuille-là. Un seul, essayé trois fois. Forme d'avant : aucun hors du Détour)
+    const appels = r.manquees.filter(m => m.type === 'appeler'), dits = nom === 'detour' ? ['mur'] : nom === 'contact' ? ['rivale', 'mordre'] : []; assert.ok(appels.length <= (dits.length > 0 ? 1 : 0), `${nom} : ${JSON.stringify(appels)}`);
+    for (const m of appels) assert.ok(m.mots.length === 3 && m.mots.every(q => dits.includes(q)), `${nom} : ${JSON.stringify(m)}`);
     assert.deepEqual({ ...jouees, appeler: jouees.appeler + appels.length }, decidees, nom);
     const manquees = (r.coupes ?? []).filter(c => !c.jouee);
     assert.equal(r.manques - appels.length, cd - cj, nom);

@@ -47,8 +47,9 @@ test('220 (c) : à ta merci, le toucher sur son cœur rouvre le choix, ton épin
 
 test('220 (d) : dans la loupe, la même règle ; et la charnière d\'une autre souche ne prend pas le doigt à ton épingle', () => {
   for (const genre of GENRES) {
-    // la loupe ouverte à côté de son cœur, sur ton épingle et une charnière d'elle, puis le doigt sur son cœur
-    const loin = [80, 60], b = banc({ epingles: [ep(3, 2), ep(5, 2, loin)], structures: [charniere(...loin), charniere(...COEUR, 10)] }, { genre }), p = b.ecran(...loin), t = b.toucher(p), l = t.etat.loupe;
+    // la loupe ouverte à côté de son cœur, sur deux de tes épingles et une charnière d'elle, puis le doigt sur son cœur. (refondu, lot T2b-17, décision 240 c : une charnière d'elle sous ton épingle n'ouvre plus la
+    // loupe, une autre épingle à toi l'ouvre. Forme d'avant : « sur ton épingle et une charnière d'elle », sans l'épingle 6)
+    const loin = [80, 60], b = banc({ epingles: [ep(3, 2), ep(5, 2, loin), ep(6, 2, [80, 59])], structures: [charniere(...loin), charniere(...COEUR, 10)] }, { genre }), p = b.ecran(...loin), t = b.toucher(p), l = t.etat.loupe;
     assert.notEqual(l, null, genre);
     const dedans = ([x, y]) => [l.cx + (x - l.x) * l.facteur, l.cy + (y - l.y) * l.facteur], tape = q => { for (const phase of ['bas', 'haut']) t.ctl.gestes.pointeur({ phase, id: 2, x: q[0], y: q[1], t: 5000, genre, bouton: 0 }); t.ctl.image(5100, 0); return t.ctl.etat().feuille; };
     const f = tape(dedans(b.c)); assert.deepEqual([f?.genre, f && ici(f)], ['rivale', COEUR], `${genre}, son cœur dans la loupe`);

@@ -16,7 +16,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', PA = 'src/interface/parer.js', TO = 'src/interface/trace-ordres.js', AB = 'src/interface/appui-bouton.js', BA = 'src/interface/barre.js', EC = 'src/interface/ecran-j2.js',
   HU = 'src/interface/hud.js', VF = 'src/interface/vue-feuille.js', RE = 'src/interface/reperes.js', PR = 'src/jeu/principal.js', RT = 'src/interface/textes/ressenti.js', SI = 'src/interface/signes.js';
-const reperes = ['tests/reperes-t31.test.mjs'], coinsVus = ['tests/trait-azur-224.test.mjs'], doigt = ['tests/doigt-240.test.mjs'], boutons = ['tests/boutons-245.test.mjs'];
+const reperes = ['tests/reperes-t31.test.mjs'], coinsVus = ['tests/trait-azur-224.test.mjs'], doigt = ['tests/doigt-240.test.mjs'], boutons = ['tests/boutons-245.test.mjs'], cibles = ['tests/scripte-ecran-j2.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // D : la loupe (240 c)
@@ -31,6 +31,7 @@ const MUTATIONS = [
   ['D9', 'sur la goutte, le corps fait hésiter', SE, 'return autre && c.bord > DESSUS;', 'return autre;', doigt],
   ['D10', 'l\'épingle d\'une rivale ne fait pas hésiter', SE, "(q.genre === 'epingleRivale' && q.distance - RAYON_EPINGLE < c.bord + HESITE) || ", '', doigt],
   ['D11', 'son cœur contre l\'épingle ne fait pas hésiter', SE, " || (q.genre === 'coeur' && q.distance - RAYON_COEUR_GONFLE * echelle < c.bord + HESITE)", '', doigt],
+  ['D12', 'plus de quatre choses sous le doigt : la dernière se perd, l\'épingle d\'Azur comprise', CT, 'C.length > PUCES; k--) if (C[k].genre', 'false; k--) if (C[k].genre', cibles],
   // F : les feuilles et la vue (245 c)
   ['F1', 'la case du revenu ne referme pas', CT, "feuille = feuille?.genre === 'bilan' ? null : { genre: 'bilan', puces: [] };", "feuille = { genre: 'bilan', puces: [] };", doigt],
   ['F2', 'glisser la vue ferme la feuille sans la bouger', CT, '        feuille = null;   // (245 c) elle se ferme', '        if (feuille) { feuille = null; consommeVue = true; return true; }   // (245 c) elle se ferme', doigt],

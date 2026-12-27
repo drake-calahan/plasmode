@@ -1408,6 +1408,12 @@ export function creerControle({
     if (feuille.genre === 'rivale' && feuille.sol?.dabord !== true && surSonCoeur(vue, feuille.org, feuille.x, feuille.y)) feuille.sol = { ...feuille.sol, coeur: feuille.org };   // (212 a)
   }
   const direCoeurTenu = c => { if (coeurTenu && c.genre === 'coeur') dire('coeurFixe'); };   // (décision 190 h)
+  // (Lot T2b-17, J2-55) Sans loupe, la feuille ouverte du premier coup nomme en puces ce qui est là. Plus de PUCES : une forme de ton corps, que l'appui long ouvre aussi, laisse sa place, la plus loin d'abord ;
+  // l'épingle d'Azur, cinquième, n'en avait pas
+  function tenirEnPuces(C) {
+    for (let k = C.length - 1; k > 0 && C.length > PUCES; k--) if (C[k].genre === 'structure') C.splice(k, 1);
+    return C.slice(0, PUCES);
+  }
   // La loupe ou la feuille du premier candidat de la sélection `sel` au point (sx, sy) ; faux s'il n'y a aucun candidat. (163 a) `tout` : la
   // sélection avant sansRivale, dont la rivale à l'aimant garde sa puce sur la feuille de ton corps, plus près du doigt.
   function ouvrirSous(sx, sy, w, sel, tout = sel, sansLoupe = false) {
@@ -1420,7 +1426,7 @@ export function creerControle({
     }
     if (sel.candidats.length > 0) {
       const c = sel.candidats[0];
-      ouvrirFeuille(c, [...sel.candidats, ...tout.candidats.filter(q => !sel.candidats.includes(q)), ...cedees(w, camera.echelle, tout.candidats)].slice(0, PUCES)); garderSol(w, camera.echelle);
+      ouvrirFeuille(c, tenirEnPuces([...sel.candidats, ...tout.candidats.filter(q => !sel.candidats.includes(q)), ...cedees(w, camera.echelle, tout.candidats)])); garderSol(w, camera.echelle);
       dernierToucher = c.genre === 'epingle' ? { numero: c.numero, x: sx, y: sy, t: instant } : null;   // (S1-1d) deux touchers : d'abord
       direCoeurTenu(c); return true;
     }
