@@ -25,7 +25,7 @@ import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
   ME_LIGNES, ME_ORG, ME_ATTAQUANT, MC_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y,
-  GI_RESTE, GI_TENU_RAYON, VI_RESTE, VI_FLOCONS, JOUEUR, PROPRIO_LIBRE, RAISONS, VIDE,
+  GI_RESTE, GI_TENU_RAYON, VI_RESTE, VI_FLOCONS, VI_X, VI_Y, JOUEUR, PROPRIO_LIBRE, RAISONS, VIDE,
 } from '../../src/interface/lecteur-trame.js';
 
 const AZUR = 2, RICHE = 2, PROCHE = 1;
@@ -291,6 +291,21 @@ function ordresCoeur(t, quand) {
   if (m.versCoeur !== undefined) { if (t.libres() > 0) auCoeur(t, 0); else m.sansJeton = (m.sansJeton ?? 0) + 1; }
   vivres(t);
 }
+// La phrase « Il ne lui reste qu'un flocon : va presser son cœur », à son cœur s'il le voit, sinon là où elle est partie, suivie REACTION tics après avoir paru, en plus de ce que le joueur fait déjà (`suite`).
+// `quel` : tout, ou seulement quand ce flocon est celui de départ de son cœur (presse), ou un autre (suis : son cœur l'a quitté) ; `simple` : un seul Appel à l'endroit montré, ni Poussée ni Morsure
+const PRES = 9, chezElle = v => v.vivres[VI_X] < 0 || Math.hypot(v.vivres[VI_X] - GOUTTE_BLEUE.x, v.vivres[VI_Y] - GOUTTE_BLEUE.y) <= PRES;
+function phrase(suite, quel = 'tout', simple = false) {
+  return t => {
+    const { v, m } = t, oui = v.tic > 1200 && v.vivres !== undefined && unSeul(v.vivres[VI_FLOCONS]) && (quel === 'tout' || chezElle(v) === (quel === 'presse'));
+    if (m.versCoeur === undefined) { if (!oui) m.dite = undefined; else { m.dite ??= v.tic; if (v.tic - m.dite >= REACTION) { m.versCoeur = v.tic; m.chezElle = chezElle(v); m.montre = v.vivres[VI_X] >= 0; } } }
+    if (m.versCoeur !== undefined) {
+      if (t.libres() <= 0) m.sansJeton = (m.sansJeton ?? 0) + 1;
+      else if (!simple) auCoeur(t, 0);
+      else { const i0 = coeurAzur(v), c = i0 >= 0 ? { x: i0 % v.W, y: (i0 - i0 % v.W) / v.W } : GOUTTE_BLEUE; if (!t.epingles.some(q => Math.hypot(q.x - c.x, q.y - c.y) <= 4)) t.appel(c, REPIT.bord); }
+    }
+    suite?.(t);
+  };
+}
 // (décision 202) ordresLame : `ordres`, et la Lame quand elle peut trancher dix cellules : ce que vaudrait l'écran s'il proposait la coupe
 function ordresLame(t) {
   const { v, m } = t;
@@ -343,6 +358,11 @@ export const PLANS = Object.freeze({
   // (207-3 au lieu c24x65) ordres qui suit tout et pare, et la phrase que l'écran ne dit pas : « va à son cœur ». Seule : dès qu'un seul flocon la nourrit (le filet, champ 51) ; Reste : dès que
   // ce qui lui reste à manger, à 1 S par seconde (le plus lent mesuré), la mène au-delà de 0:00 ; 240 : à quatre minutes, sans rien lire (le témoin)
   ordresSeule: { ouverture: [RICHE, 5, 4], suite: t => ordresCoeur(t, elleEstSeule), tout: true, pare: true }, ordresReste: { ouverture: [RICHE, 5, 4], suite: t => ordresCoeur(t, elleTiendra), tout: true, pare: true }, ordres240: { ouverture: [RICHE, 5, 4], suite: t => ordresCoeur(t, u => u.v.tic > 2400), tout: true, pare: true },
+  // la phrase, en plus de ce que chacun fait : qui suit tout l'écran (ordresPhrase, et une seule des deux moitiés), un seul Appel (ordresAppel), et ceux qui ne suivent qu'elle
+  ordresPhrase: { ouverture: [RICHE, 5, 4], suite: phrase(vivres), tout: true, pare: true }, ordresPresse: { ouverture: [RICHE, 5, 4], suite: phrase(vivres, 'presse'), tout: true, pare: true }, ordresSuis: { ouverture: [RICHE, 5, 4], suite: phrase(vivres, 'suis'), tout: true, pare: true },
+  ordresAppel: { ouverture: [RICHE, 5, 4], suite: phrase(vivres, 'tout', true), tout: true, pare: true },
+  vivresPhrase: { ouverture: [RICHE, 5, 4], suite: phrase(vivres) }, trancherPhrase: { ouverture: [RICHE, PROCHE], suite: phrase(trancher) }, assautPhrase: { ouverture: [RICHE, PROCHE], suite: phrase(assaut) }, attendre3Phrase: { ouverture: [RICHE, 5, 4], suite: phrase(null) },
+  vivresAppel: { ouverture: [RICHE, 5, 4], suite: phrase(vivres, 'tout', true) }, attendre3Appel: { ouverture: [RICHE, 5, 4], suite: phrase(null, 'tout', true) },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
@@ -399,7 +419,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
       }
     },
   });
-  if (joueur.memoire.versCoeur !== undefined) { r.versCoeur = joueur.memoire.versCoeur; r.sansJeton = joueur.memoire.sansJeton ?? 0; }
+  if (joueur.memoire.versCoeur !== undefined) { r.versCoeur = joueur.memoire.versCoeur; r.chezElle = joueur.memoire.chezElle; r.montre = joueur.memoire.montre; r.sansJeton = joueur.memoire.sansJeton ?? 0; }
   return { ...r, ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare === true ? { parees: D4.parees.map(q => [q.tic, q.suivi]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
 }
 
