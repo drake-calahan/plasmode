@@ -21,6 +21,11 @@ import { fabriquerTrame } from './aides/fabrique-trame.mjs';
 import { finir } from './aides/duel.mjs';
 import { segment } from './aides/eveil-trame.mjs';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
+import { creerHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { COULEURS_FILET } from '../src/interface/filet-coeur.js';
+import { creerDocument, role } from './aides/dom.mjs';
+import { cameraDe } from './aides/signes-206.mjs';
 
 const OBJECTIF = { type: 'rivale', souche: 2, siege: 'sansBreche', breche: { x0: 28, y0: 1, x1: 28, y1: 2 } }, AZUR = 2;
 const RIEN = [[-1, -1, -1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1], [-1, -1, -1]];
@@ -101,6 +106,20 @@ test('217-2 : deux mondes qui ne diffèrent que par des cellules cachées hors d
     const b = vue(scene({ corps: [...CORPS, ...plus], flocons: DEUX, vues: ici }));
     assert.deepEqual(Buffer.from(b.repas), Buffer.from(a.repas), String(plus[0])); assert.deepEqual(flocons(b), flocons(a));
   }
+});
+
+test('217-2, à l\'image : les deux mêmes mondes, la même image de la carte, la Lame armée, sur l\'Objectif et la première fois ; son cœur caché, la même qu\'il mange ou non', () => {
+  const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, d = { j2: true, u1: true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  hud.disposer(1400, 966, d); ecran.disposer(1400, 966, d);
+  const image = (v, etat, premiere = false) => {
+    const J2 = role(hud.racine, 'couches-j2').getContext('2d'), camera = cameraDe(v); camera.cx = 36; camera.cy = 24; J2.appels.length = 0;
+    ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, v, camera, { lentille: 0, lame: false, fantome: null, ...etat }, { premiere });
+    return JSON.stringify(J2.appels);
+  };
+  const toutes = v => [image(v, { lame: true }), image(v, { surObjectif: true }), image(v, {}, true), image(v, {})];
+  const a = toutes(vue(scene({ corps: CORPS, flocons: DEUX, vues: [[30, 20]] }))); assert.ok(a[0].includes(COULEURS_FILET.pale), 'le filet est bien là'); assert.equal(a[3].includes(COULEURS_FILET.pale), false);
+  for (const plus of [segment(29, 20, 12, 20), segment(31, 19, 40, 10), segment(31, 21, 43, 21), [...segment(31, 19, 42, 19), ...segment(31, 21, 42, 21)]]) assert.deepEqual(toutes(vue(scene({ corps: [...CORPS, ...plus], flocons: DEUX, vues: [[30, 20]] }))), a, String(plus[0]));
+  const cache = f => toutes(vue(scene({ corps: CORPS, flocons: f, vues: [[30, 24]] }))), sans = cache([]); assert.deepEqual(cache(DEUX), sans, 'son cœur caché'); assert.equal(sans.some(i => i.includes(COULEURS_FILET.pale) || i.includes(COULEURS_FILET.trait)), false);
 });
 
 test('218 : le chemin est celui du corps, un pas à la fois : une diagonale fermée par un mur ou par un autre ne passe pas', () => {
