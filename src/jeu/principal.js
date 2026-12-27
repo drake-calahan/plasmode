@@ -734,8 +734,8 @@ async function demarrer() {
   function avantTrace(s) {
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
-    // (décision 190 c) là où l'autre toile écrit le temps d'un geste d'Azur ou d'un scalpel : la bulle n'y va pas
-    entreeHud.datees = entreeHud.bulle === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees);
+    // (décision 190 c) là où l'autre toile écrit le temps d'un geste d'Azur ou d'un scalpel : la bulle n'y va pas ; (260 a, 2) un refus non plus
+    entreeHud.datees = entreeHud.bulle === null && entreeHud.etat.refus === null && entreeHud.etat.message === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees);
     // (226 b) ni le trait qu'une feuille ouverte annonce ; faute de place, elle attend que la feuille se ferme
     const A = GLISSE && entreeHud.bulle !== null ? traitAnnonce({ etat: entreeHud.etat, vue, scene: s, services: ressenti.modele.services, camera }) : null;
     entreeHud.bulle = bulleCede.avant(A, entreeHud.bulle, datees);

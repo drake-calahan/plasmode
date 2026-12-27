@@ -108,7 +108,7 @@ import { brancheMorte, partTouchee } from './branche.js';
 import { coupeAnnoncee, parade, paradeTracee, seTranche } from './parer.js';
 import { nomDuBouton } from './appui-bouton.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
-import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
+import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, menaceArrivee, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JE_FIN, JE_X, JE_LARGEUR, JE_LIGNES, JE_PREMIER,
@@ -1856,6 +1856,8 @@ export function creerControle({
     if (lecture !== null && !lecture.doigt && solNu(lecture.x, lecture.y)) lecture = null;   // (211 a) ce qu'on lisait n'y est plus
     if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; rendus = 0; attendus = AUCUN_ATTENDU; partis = AUCUN_ATTENDU; porteuseDue = -1; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
     oublierMorts(v);
+    // (260 a, 2) une menace datée qui arrive prend la place de ce que l'écran répondait à un geste : un refus restait neuf secondes sur « Azur te coupe dans 2 s ». Celui d'un geste fait depuis reste (hud.js, à côté d'elle)
+    if (menaceArrivee(v, menacesVues) && (refus !== null || message !== null)) { oublierRefus(); message = null; }
     // (172 b, 1) la feuille du doute : la cellule du doigt vient d'être prise, son Appel va à la plus proche encore libre
     if (feuille !== null && feuille.sol?.proche === true && feuille.sol.cible !== null) { const c = encoreLibre(feuille.sol.cible); if (c !== feuille.sol.cible) feuille = { ...feuille, sol: { ...feuille.sol, cible: c } }; }
     // (212 a) la feuille ouverte sur son cœur, et la Morsure qui l'attend, marchent avec lui tant qu'il est vu
@@ -1895,6 +1897,7 @@ export function creerControle({
   let ticMerci = -1, piochePassable = false;
   // (lot I3, J3-95) le dernier refus annoncé (raisons RAISONS_ANNONCEES) : { commande, raison, tic }, gardé DUREE_REFUS tics
   let refus = null;
+  const menacesVues = { n: 0, dates: undefined };
   // (sprint S1, lot S1-1d, § 3.3 point 10) les réglages choisis que la trame n'a pas encore pris : { paramètre: valeur } ; un choix
   // s'efface quand le tableau de bord (champ 29) le suit, quand la logique le refuse, ou après deux pouls
   let reglages = null, reglagesTic = -1;

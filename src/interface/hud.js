@@ -2799,10 +2799,11 @@ function lectureGardee(c, vue, l, camera, d, menaces = AUCUNE, flocons = AUCUNE,
  * (Contre-s1-1d.md, D1) `economie` : la largeur vraie de l'Économie, qui grandit vers la gauche avec ses lignes ; `monte` : le
  * panneau Pouls est sur le disque du portrait (surDisque) : le refus passe alors dans la feuille du bas, vide.
  * (Finitions de T1, décision 154 q.5) `haut` : sa hauteur entre les panneaux du paysage, hors des menaces (hautRefus).
- * (Lot T2b-17, 245 c) `pris` : ce qui se lit déjà au bas du portrait des panneaux (basPris), hautAuPortrait.
+ * (Lot T2b-17, 245 c) `pris` : ce qui se lit déjà au bas du portrait des panneaux (basPris), hautAuPortrait. (260 a, 2) `ecarte` : sa hauteur hors des menaces datées (refusEcarte), ou null.
  */
-export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS, pris = 0) {
+export function placeRefus(d, largeur, economie = 0, monte = false, haut = HAUT_REFUS, pris = 0, ecarte = null) {
   const P = d.places, h = Math.round(44 * d.e);
+  if (ecarte !== null) { const r = placeRefus(d, largeur, economie, monte, haut, pris); r.y = ecarte; return r; }
   if (d.panneaux && !d.portrait) { const x = P.objectif.x + P.objectif.l + 8, E = P.economie; return { x, y: haut, l: E.x + E.l - Math.max(E.l, economie) - 8 - x, h }; }
   return { x: 8, y: monte ? P.feuille.y + 8 : d.panneaux ? hautAuPortrait(P, h, pris) : d.alerte ? d.alerte.y + d.alerte.h + ECART : 100, l: largeur - 16, h };
 }
@@ -2849,6 +2850,22 @@ function refusLibre(y, h, g, D, menaces) {
   for (let k = 0; k < menaces.length; k++) { const Z = menaces[k]; if (Z.x + Z.l / 2 > g && Z.x - Z.l / 2 < D && Z.y + Z.h / 2 > y && Z.y - Z.h / 2 < y + h) return false; }
   return true;
 }
+/**
+ * (Décision 260 a, 2) La hauteur où un refus de `texte` ne couvre aucune menace datée (`datees`, placesDatees de lentilles.js : le mot ; MARGE_CISEAUX sous lui, les ciseaux qu'on touche), ou null : la sienne
+ * (placeRefus) n'en couvre pas. Sinon, au téléphone, la place vide de la feuille, sous les boutons, quand rien ne s'y lit ; puis juste au-dessus ou au-dessous d'une menace, au plus près de la sienne. Forme
+ * d'avant : seules les plaques des scalpels et des lampes, au paysage (hautRefus) ; à 390 px, « Azur te coupe dans 2 s » se lisait sous un refus.
+ */
+export function refusEcarte(d, texte, haut, pris, datees) {
+  if (datees.length === 0) return null;
+  const r = placeRefus(d, d.largeur, 0, false, haut, pris), h = Math.max(r.h, Math.round((20 * lignesTexte(texte, r.l - 20) + 4) * d.e)), bas = d.portrait ? d.places.lentille.y - 4 : d.hauteur - 8, sommet = d.portrait ? d.places.objectif.y + d.places.objectif.h + 4 : 8;
+  const libre = y => { for (const q of datees) if (q.x < r.x + r.l && q.x + q.l > r.x && q.y - 4 < y + h && q.y + q.h + MARGE_CISEAUX > y) return false; return true; };
+  if (libre(r.y)) return null;
+  if (d.portrait && pris === 0) return d.places.feuille.y + 8;
+  let mieux = null;
+  for (const q of datees) for (const y of [Math.floor(q.y) - h - 4, Math.ceil(q.y + q.h + MARGE_CISEAUX)]) if (y >= sommet && y + h <= bas && libre(y) && (mieux === null || Math.abs(y - r.y) < Math.abs(mieux - r.y))) mieux = y;
+  return mieux;
+}
+const MARGE_CISEAUX = 34;
 /** Le panneau Pouls `pouls` (modeleHud().pouls, ou null) est-il monté sur le disque du portrait ? */
 export const surDisque = (d, pouls) => d.portrait && pouls !== null && pouls.place !== d.places.feuille;
 
@@ -3151,6 +3168,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   m.basPris = e.question || e.fantome || (m.feuille && !(m.feuille.genre === 'bilan' && revenuMonte(d))) ? 2 : m.carnet !== null || bulle || ordreEnCours(e) ? 1 : 0;   // (T2b-17, 245 c) placeRefus
+  m.refusEcarte = ligneRefus === null || m.refusMuet ? null : refusEcarte(d, ligneRefus, m.hautRefus, m.basPris, datees);
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
   const proposition = bulle ? (bulle.ordre ?? bulle.bouton ?? null) !== null : false;
@@ -3385,8 +3403,8 @@ export const STYLE = `
 .hud .legende .ech { flex: none; padding: 0 4px; border: 1px solid rgba(241, 234, 214, 0.5); border-radius: 3px; background: rgba(10, 9, 7, 0.9); font-weight: 700; white-space: nowrap; }
 .hud .economie.u1 { box-sizing: border-box; width: max-content !important; height: auto !important; padding: calc(8px * var(--e, 1)) calc(12px * var(--e, 1)); background: rgba(12, 12, 10, 0.86); border: 1px solid rgba(241, 234, 214, 0.22); border-radius: 10px; color: #f1ead6; line-height: 1.3; text-align: right; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .hud .economie.u1 [data-role="economie-addition"] { white-space: pre-line; }
-/* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
-.hud .objectif.u1, .hud .menace.u1, .hud .carnet.u1 > span, .hud .refus > span { pointer-events: auto; touch-action: none; }
+/* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (260 a, 2) sauf un refus, qui ne prend jamais le doigt : il le cachait à ce qui pressait dessous ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
+.hud .objectif.u1, .hud .menace.u1, .hud .carnet.u1 > span { pointer-events: auto; touch-action: none; }
 .hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit, .etage2) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
