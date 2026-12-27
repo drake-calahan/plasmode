@@ -141,7 +141,7 @@ const REMEDES = {
   [C.deplacerCoeur]: { [R.cibleInvalide]: MESSAGES_GESTE.coeurCorps },
   [C.retenue]: { [R.invalide]: 'Rien à régler ici : cette colonie n\'est plus là.' },
 };
-for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : mords-la d'abord.`;
+for (let s = 2; s <= 4; s++) REMEDES[C.appeler][REFUS_ECRAN.couvert + s] = `Flocon couvert par ${nomSouche(s)} : [Morsure] d'abord.`;   // (relecture du 27/12, 249 c) sa feuille est ouverte, le bouton y est ; forme d'avant : « mords-la d'abord »
 for (let s = 1; s <= 6; s++) REMEDES[C.couper][REFUS_ECRAN.pasPrise + s] = I(`Ta Morsure n'a pas encore pris : ${s} s`);
 gele(REMEDES);
 /**
@@ -289,11 +289,13 @@ export const coeurIciAffame = (k, n) => `Son cœur n'a plus de flocon : ${k} s s
 /** (Décisions 210-1 et 212 a) Forme d'avant : « Presse-le 6 s de suite : un Appel contre lui et une Morsure, ensemble. » ; le compte repartait de zéro, et l'ordre restait à la case touchée. */
 export const gestePresser = n => `Presse-le ${n} s : un Appel et une Morsure posés sur lui le suivent tant que tu le vois. Une seconde sans pression en retire une. D'ordinaire, il faut 2 ou 3 cellules à toi contre la même des siennes.`;
 const CHUTES = Object.freeze({
-  bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', encore: () => 'son cœur a encore mangé', cedee: (souche, a, b, court) => (court ? 'sa cellule est morte, avance' : 'sa cellule que tu pressais est morte, avance'), coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
+  bouge: () => 'son cœur a bougé', mange: () => 'son cœur mange de nouveau', encore: () => 'son cœur a encore mangé', cedee: (souche, a, b, court) => { const c = `cellule ${deSouche(nomSouche(souche))}`; return court ? `${c} morte, vise son cœur` : `la ${c} que tu pressais est morte, avance vers son cœur`; }, coupe: souche => `${nomSouche(souche)} a coupé ton bras`,
   tombe: (souche, n) => (n > 1 ? `${n} cellules à toi sont tombées` : 'une cellule à toi est tombée'), force: (souche, f, t) => ilEnFaut(f, t),
 });
-/** `n` : ce qu'il reste du compte (décision 210-1). Forme d'avant : « Retour à 0 » à tout pas sans pression. (251 c, 3) Sa cellule est tombée et son cœur a passé à une autre : à qui elle était, et le geste ; forme d'avant : « la cellule pressée est tombée ». `court` : la barre du téléphone, deux lignes. */
-export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0, court = false) => `${n > 0 ? 'Il redescend' : 'Retour à 0'} : ${CHUTES[cause](souche, a, b, court)}`;
+/** `n` : ce qu'il reste du compte (décision 210-1). Forme d'avant : « Retour à 0 » à tout pas sans pression. (251 c, 3) Sa cellule est tombée et son cœur a passé à une autre : à qui elle était, et le geste ; forme d'avant : « la cellule pressée est tombée ». `court` : la barre du téléphone, deux lignes.
+ * (relecture du 27/12, 249 c) De qui est la cellule, et où avancer : la suivante qui compte touche son cœur, ou c'est lui (traiter.js, evaluerMercis). Son début se raccourcit à la barre, où la phrase prenait trois lignes ; forme d'avant : « sa cellule que tu pressais est morte, avance ». */
+const DEBUTS = Object.freeze({ entier: ['Retour à 0', 'Il redescend'], bref: ['À 0', 'Il baisse'] });
+export const compteRetombe = (cause, souche, a = 0, b = 0, n = 0, court = false) => `${DEBUTS[court && cause === 'cedee' ? 'bref' : 'entier'][n > 0 ? 1 : 0]} : ${CHUTES[cause](souche, a, b, court)}`;
 /** (T2b-4, réunion) La même cause, au carnet : sans le nombre, qui bouge à chaque seconde. `p` : l'état de pression.js pendant une chute. */
 export const ligneChute = (souche, p) => `Le compte ${leCoeur(souche).replace('C', 'du c')} ${p.compte > 0 ? 'redescend' : 'est retombé à 0'} : ${p.texte.slice(p.texte.indexOf(' : ') + 3)}.`;
 /** (T2b-4, réunion) Son cœur pressé, à la souris et la première fois : où en est le compte, et ce qu'il faut. `p` : l'état de pression.js. */
@@ -369,20 +371,21 @@ const POSE = 'Pose un Appel ';
  * d'abord d'où il viendra. (conseil.js la passe à qui l'écrit.)
  */
 export const conseilLibre = (texte, libres, poses) => (libres > 0 || !texte.includes(POSE) ? texte : texte.replace(POSE, poses > 0 ? 'Lève une épingle, puis pose son Appel ' : 'Ton Appel revient, pose-le '));
-/** Ce que la feuille de l'épingle dit d'y faire. */
+/** Ce que la feuille de l'épingle dit d'y faire. (relecture du 27/12, 249 c) Mordre a le nom de son bouton, sur la feuille que le toucher ouvre ; forme d'avant : « Mords-la », et trois lecteurs sur quatre cherchaient un bouton Mordre. */
+const MORDS = 'puis [Morsure]', COUPE = 'ou coupe-la avec [Lame].';
 const REMEDES_ARRET = Object.freeze({
   coupe: 'Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.',
   plaie: 'Rien ne pousse sur une plaie fraîche. Attends, ou appelle d\'un autre côté.',
-  rivale: 'Mords-la ou coupe-la ici.',
+  rivale: `Touche-la ici, ${MORDS}, ${COUPE}`,
   mur: 'Appelle au coin du mur, puis derrière.',
-  usure: 'Mords-la, ou rappelle ton bras.',
+  usure: `Touche-la, ${MORDS}, ou rappelle ton bras.`,
   dabord: 'Retire-lui [D\'abord], ou attends qu\'elle arrive.',
   seule: 'Touche-la pour la recoudre.',
   place: 'Attends qu\'elle arrive, ou garde moins d\'Appels à la fois.',   // (208) elle passe d'abord sans porter « d'abord »
   sucre: 'Ce bras a faim : garde moins d\'Appels à la fois, ou prends un flocon plus près.',   // (249 a, 1) forme d'avant : « Peu de sucre arrive au bout de ce bras. Garde… »
 });
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
-export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(motArret(arret, tic, souche, temps))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause === 'dabord' && arret.place ? 'place' : arret.cause]}`;
+export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(motArret(arret, tic, souche, temps))}. ${arret.cause === 'usure' && arret.reste ? `Touche-le, ${MORDS}, ou rappelle ton bras.` : REMEDES_ARRET[arret.cause === 'dabord' && arret.place ? 'place' : arret.cause]}`;
 /**
  * (Décision 208, lot T2b-4) Ce qui retient un bras que rien ne sert (OR_SERVIE à 0), à la souris et dans sa feuille, sans attendre les délais de la carte (`cause` : une ligne de
  * `causes`, arret.js) ; « en attente », la forme d'avant, ne disait pas de quoi.
@@ -399,7 +402,7 @@ const CHEMIN_BOUCHE = Object.freeze({
   [R.brasCoupe]: { cause: 'coupe', remede: 'Relie-le d\'abord.' },
   [R.plaieFraiche]: { cause: 'plaie', remede: 'Attends, ou appelle d\'un autre côté.' },
   // (la troisième réunion de T2b, 205) l'Appel, lui, contourne la rivale ; la Poussée vise au plus court, et se refuse (197 b). Forme d'avant : « Azur lui barre le passage »
-  [R.rivaleDevant]: { mot: souche => `son chemin bute sur ${souche > 0 ? nomSouche(souche) : 'une rivale'}`, remede: 'Mords-la ou coupe-la.' },
+  [R.rivaleDevant]: { mot: souche => `son chemin bute sur ${souche > 0 ? nomSouche(souche) : 'une rivale'}`, remede: `Touche-la, ${MORDS}, ${COUPE}` },
   [R.murDevant]: { cause: 'mur', remede: REMEDES_ARRET.mur },
   [R.brasSeRetracte]: { mot: () => 'le bras qui y mène se rétracte', remede: 'Attends qu\'il soit parti.' },
 });

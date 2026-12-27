@@ -33,6 +33,8 @@ export const motDepart = rebours('Ton cœur part'), MOT_SUCRE = insecable('Peu d
 const SECONDS = new Map();
 /** (238 b) La part d'une rivale qui attend un second cœur, dans `secondes` ; tenue au contact, son attente recommence (210-3), et aucun compte ne court. */
 export function motSecond(souche, secondes) { let t = SECONDS.get(souche); if (t === undefined) SECONDS.set(souche, t = rebours(`Second cœur ${deSouche(nomSouche(souche))}`)); return t(secondes); }
+/** (relecture du 27/12, 249 c) Le titre de sa bulle, la première fois ; `souche` : 0, la tienne. Forme d'avant : « Cœur creux dans un anneau », le nom du dessin, que garde la légende : trois lecteurs sur quatre cherchaient l'anneau, et trouvaient l'enceinte. */
+export const titreSecond = souche => (souche > 0 ? `Second cœur ${deSouche(nomSouche(souche))}` : 'Ton second cœur');
 /** (249 a, 2) Tu touches cette part : son second cœur n'y naît pas. Sans la place du mot, pas de signe ; forme d'avant : un mot plus court, « Garde le contact ». */
 export const MOT_CONTACT = insecable(SECOND_TOUCHE);
 const MANGES = new Map();

@@ -56,10 +56,11 @@ test('203-3 : le compte retombe : la cause se dit trois secondes, puis l\'étiqu
   assert.equal(mot(apres({ corps: BRAS.filter(([x, y]) => x !== 70 || y === 52), presse: [1, 6, 16] })), 'Retour à 0 : 2 cellules à toi sont tombées');
   assert.equal(mot(apres({ corps: BRAS.filter(([x, y]) => x !== 70 || y !== 53), presse: [2, 6, 16] })), 'Retour à 0 : une cellule à toi est tombée');
   // la cellule d'Azur que tu pressais est tombée : plus rien à presser à cet endroit (refondu, décision 251 c, 3 ; forme d'avant : « la cellule pressée est tombée » : ni à qui, ni quoi faire)
-  assert.equal(mot(apres({ elle: ELLE.slice(1), presse: null })), 'Retour à 0 : sa cellule que tu pressais est morte, avance');
+  // (refondu, relecture du 27/12 (249 c) : formes d'avant : « sa cellule que tu pressais est morte, avance », et à la barre « Retour à 0 : sa cellule est morte, avance »)
+  assert.equal(mot(apres({ elle: ELLE.slice(1), presse: null })), 'Retour à 0 : la cellule d\'Azur que tu pressais est morte, avance vers son cœur');
   // elle tombe au pas même qui compte : la trame de ce pas ne la montre déjà plus, et le compte retombe au suivant
-  assert.equal(mot(suite([{ ...PRESSE, compte: 2 }, { tic: 110, elle: ELLE.slice(1), presse: null, compte: 3 }, { tic: 120, elle: ELLE.slice(1), presse: null }])), 'Retour à 0 : sa cellule que tu pressais est morte, avance');
-  assert.equal(mot(suite([{ presse: [3, 12, 16] }, { tic: 110, elle: ELLE.slice(1), presse: null, compte: 1 }, { tic: 120, elle: ELLE.slice(1), presse: null }])), 'Retour à 0 : sa cellule que tu pressais est morte, avance');
+  assert.equal(mot(suite([{ ...PRESSE, compte: 2 }, { tic: 110, elle: ELLE.slice(1), presse: null, compte: 3 }, { tic: 120, elle: ELLE.slice(1), presse: null }])), 'Retour à 0 : la cellule d\'Azur que tu pressais est morte, avance vers son cœur');
+  assert.equal(mot(suite([{ presse: [3, 12, 16] }, { tic: 110, elle: ELLE.slice(1), presse: null, compte: 1 }, { tic: 120, elle: ELLE.slice(1), presse: null }])), 'Retour à 0 : la cellule d\'Azur que tu pressais est morte, avance vers son cœur');
   assert.equal(mot(apres({})), 'Retour à 0 : ta force 12, il en faut 17');
   // le siège levé
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 4 }, { tic: 110, presse: null, reste: 40 }])), 'Retour à 0 : son cœur mange de nouveau');
@@ -108,7 +109,7 @@ test('203-3 : au téléphone, qui n\'a ni l\'anneau ni l\'étiquette, le compte 
   assert.deepEqual(vif([{}]), ['Entoure son cœur : ta force 12, il en faut 17', false]); assert.deepEqual(vif([{ ...PRESSE, compte: 4 }]), ['Le cœur d\'Azur est pressé : 4 s sur 6', false]); assert.deepEqual(vif([nu]), ['Son cœur mange : 300 de sucre', false]);   // (refondu, décision 246 : la même phrase partout. Forme d'avant : « Le cœur d'Azur mange : encore 300 S » ; décision 251 c, 1 : « encore 300 S »)
   assert.deepEqual(vif([{ ...PRESSE, compte: 4 }, { tic: 110 }]), ['Retour à 0 : ta force 12, il en faut 17', true]);
   // (251 c, 3) sa cellule est morte : la barre a la forme courte, l'étiquette la phrase entière
-  assert.deepEqual(vif([{ ...PRESSE, compte: 2 }, { tic: 110, elle: ELLE.slice(1), presse: null }]), ['Retour à 0 : sa cellule est morte, avance', true]);
+  assert.deepEqual(vif([{ ...PRESSE, compte: 2 }, { tic: 110, elle: ELLE.slice(1), presse: null }]), ['À 0 : cellule d\'Azur morte, vise son cœur', true]);
 });
 
 test('203-3 : les mots sont ceux de l\'écran, et tiennent au téléphone', () => {
