@@ -41,7 +41,8 @@ test('206 b, 3 et 4 : un bras qui se perd est orange, et ses secondes s\'écrive
   const anneaux = q => q.N.traits.filter(t => t.tirets.length === 2 && t.tirets[1] > 40).length, lire = dans => { const q = page([[1, 60, 40, 'rivale', { dans }]]), [o] = bras(q); assert.equal(o.couleur, ORANGE); assert.equal(anneaux(q), 0); return q.N.mots.map(net); };
   assert.deepEqual([100, 52, 14, 4].map(lire), [['Appel s\'éteint : 10 s'], ['Appel s\'éteint : 5 s'], ['Appel s\'éteint : 1 s'], ['Appel s\'éteint : 1 s']]);
   const calme = page([[1, 60, 40, 'rivale']]); assert.deepEqual(calme.N.mots.map(net), ['Bras bloqué'], '(241 a) forme d\'avant : aucun'); assert.equal(anneaux(calme), 0);
-  const q = page([[1, 60, 50, null, MORSURE]]), [m] = bras(q); assert.equal(m.nom, 'machoires', 'ta Morsure qui s\'éteint garde sa gueule et son anneau'); assert.equal(net(m.texte), 'Morsure s\'éteint : 9 s'); assert.ok(anneaux(q) > 0);
+  const q = page([[1, 60, 50, null, MORSURE]]), [m] = bras(q); assert.equal(m.nom, 'machoires', 'ta Morsure qui s\'éteint garde sa gueule et son anneau'); assert.equal(net(m.texte), 'Morsure s\'éteint : 9 s'); assert.equal(m.couleur, ORANGE); assert.ok(anneaux(q) > 0);
+  assert.deepEqual([95, 40].map(dans => page([[1, 60, 50, null, { ...MORSURE, dans }]]).N.traits.filter(t => t.couleur === ORANGE && t.tirets.length === 2 && t.tirets[1] > 40).map(t => Math.round(100 * t.tirets[0] / t.tirets[1]))), [[95], [40]], 'plein à dix secondes, puis il se vide');
 });
 test('206 b, 3 et 208 b, 1 : le compte s\'écrit dix secondes avant la fin ; avant, son état (la trame)', () => {
   const ordre = (sans, reste) => { const t = new Array(OR_LARGEUR).fill(0); t[OR_ORDRE] = 1; t[OR_SERVIE] = 1; t[OR_SANS_PROGRES] = sans; t[OR_RESTE] = reste; return t; };
@@ -56,6 +57,11 @@ test('206 b, 3 et 204-1 : trois signes et un texte au plus à moins de six cases
   const q = page(L, {}, { j2 }), T = q.signes.pose.filter(o => o.texte !== null); assert.equal(q.signes.pose[0].nom, 'ciseaux'); assert.equal(q.signes.pose[1].numero, 3, 'puis celui qui s\'éteint'); assert.equal(net(q.signes.pose[1].texte), 'Appel s\'éteint : 9 s');
   assert.equal(T.length, 3); assert.ok(T.filter(o => o.proche).length <= 1); assert.ok(q.signes.pose.filter(o => o.proche).length <= SIGNES_MAX); assert.ok(bras(q).every(o => o.texte !== null), 'jamais une image seule'); assert.equal(bras(q).length, 2);
   const cache = L.filter(([n]) => !bras(q).some(o => o.numero === n)); assert.equal(cache.length, 3); for (const [n, x, y] of cache) assert.match(q.au(x, y), n === 2 ? /^Épingle 2\. Il attend du sucre/ : /^Épingle \d\. Un mur/);
+});
+test('206 b, 3 : trois signes au plus à moins de six cases d\'un contact, et loin de lui sans compte : quatre parts coupées loin, les quatre ; au contact, trois', () => {
+  // (décision 241 a) les bras n'ont plus de pastille ; une part coupée garde la sienne, et compte encore
+  const part = (numero, x, y) => ({ numero, x, y, mien: true, org: 1, fin: '', secondes: 30, part: 0.5, cause: '', n: 9, touche: false }), parts = (P, contact) => pageDe(lire([], { epingles: [], gisements: [], taches: [], j2: { ...codeAzur(CORPS.length, AZUR.length), contact } }), { modele: m => { m.parts.push(...P.map(([x, y], k) => part(k + 1, x, y))); } }).signes.pose.filter(o => o.genre === 'part');
+  assert.equal(parts([[20, 20], [30, 80], [90, 20], [90, 85]], () => 0).length, 4); const pres = parts([[60, 48], [60, 58], [74, 46], [74, 58]], (x, y) => (x === 66 && y === 52 ? 255 : 0)); assert.equal(pres.length, 3); assert.ok(pres.every(o => o.proche));
 });
 test('204 c : ce que dit chaque état à la souris, au doigt et sur la tête de son épingle : la cause, quoi faire, et ses temps en secondes', () => {
   const dit = (cause, s, a, L = []) => { const q = page([[1, 60, 40, cause, s, a], ...L]), [o] = bras(q), p = versEcran(q.camera, 60.5, 40.5), tete = net(q.signes.phraseSous(p.x, p.y - TETE_EPINGLE)); if (o?.numero === 1) assert.equal(net(q.signes.phraseSous(o.x, o.y)), tete); return tete; };

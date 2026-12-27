@@ -66,6 +66,14 @@ test('204-1 et 208 b, 1 : trois textes au plus sur la carte ; un seul à moins d
   // et sans place, il n'a plus de signe (241 a : jamais une image seule) ; la place revenue, il s'écrit où il était. Forme d'avant : son anneau restait, sans bouger, quand son texte se taisait
   const signes = creerSignes(), S = [[], [ecrit(900, 700), ecrit(950, 800), ecrit(200, 800)], [ecrit(p0.x + 8 * c0, p0.y)], []].map((mots, k) => { const [o] = bras(pageDe(vue([[1, 64, 45]], [], contact, 300 + 5 * k), { signes, boites: couloir(27, 11.5), mots, modele: m => m.services.push(service([1, 64, 45, 90 - 5 * k])) })); return o === undefined ? null : [Math.round(o.x), Math.round(o.y), net(o.texte)]; });
   assert.deepEqual(S.map(q => q?.[2]), ['Appel s\'éteint : 9 s', undefined, undefined, 'Appel s\'éteint : 7 s']); assert.deepEqual(S[3].slice(0, 2), S[0].slice(0, 2));
+  // ton cœur, lui, garde sa goutte dans son anneau : sans place pour « part : 9 s », ni ici ni plus loin, l'anneau ne bouge pas
+  const COEUR = { x: 64, y: 45, tresor: [10, 0, 0], plafond: [60, 0, 0], faim: 2, repu: 0 }, coeurAu = tic => lire([], { tic, epingles: [], gisements: [], taches: [], bilan: { S: { surplus: -4 } }, coeurs: [COEUR], s1: { ordres: [], echeances: [[4, 240, 390, 64, 45, 2]] }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact } });
+  for (const [g, d] of [[20, 11.5], [12, 20]]) {
+    const autre = creerSignes(), C = [[], [ecrit(p0.x + 8 * c0, p0.y)], [ecrit(p0.x + 8 * c0, p0.y)]].map((mots, k) => { const u = pageDe(coeurAu(300 + 5 * k), { signes: autre, boites: couloir(g, d), mots }).signes.pose.find(m => m.genre === 'coeur'); return [Math.round(u.x + (u.dx >= 0 ? -1 : 1) * (u.l / 2 - u.large)), Math.round(u.y), net(u.texte)]; });
+    // son compte commence quand un autre texte est déjà près du contact : il n'a pas de place, et la goutte sans compte ne bouge pas non plus
+    const tard = creerSignes(), D = [280, 285, 290, 295].map(tic => { const u = pageDe(coeurAu(tic), { signes: tard, boites: couloir(g, d), mots: [ecrit(p0.x + 8 * c0, p0.y)] }).signes.pose.find(m => m.genre === 'coeur'); return [Math.round(u.x), Math.round(u.y), net(u.texte)]; }); for (const u of D) { assert.equal(u[2], ''); assert.ok(Math.abs(u[0] - D[0][0]) <= 8 && u[1] === D[0][1], `${g}, ${d} : ${u} pour ${D[0]}, son anneau en plus`); }
+    assert.deepEqual(C.map(u => u[2]), ['part : 9 s', '', ''], `${g}, ${d}`); for (const u of C) assert.deepEqual(u.slice(0, 2), C[0].slice(0, 2), `${g}, ${d}`);
+  }
   // une coupe y est déjà : elle garde la place près du contact
   const q = page([[1, 63, 47, 30]], {}, [[2, G.coupeEtrangere, 66, 53, 1, 360]], contact); assert.deepEqual(q.signes.pose.filter(m => m.texte !== null && m.proche).map(m => net(m.texte)), ['Coupe d\'Azur dans 6 s']); assert.equal(bras(q).length, 1);
   const c = q.camera.echelle, o = q.signes.pose.find(m => m.texte !== null), loins = Array.from({ length: 10 }, (_, k) => versEcran(q.camera, 67.5, 48.5 + k)).map(p => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2))); assert.ok(Math.min(...loins) < PRES_SIGNE * c, 'le texte de la coupe est bien près du contact');
@@ -85,6 +93,8 @@ test('204-1 et 208 b, 1 : près d\'un contact qui a déjà son texte, ce qui s\'
   assert.notDeepEqual(T[0], T[1]); assert.deepEqual(T[1], T[2]); assert.deepEqual(T[1], T[3]);
   // un contact naît près de lui : il s'écarte encore, sans se taire
   const neuf = pageDe(lire([], { tic: 325, epingles: [{ numero: 1, x: 63, y: 47, t0: 100 }], etrangers: [...AZUR, [57, 51, 2]], j2: { ...codeAzur(CORPS.length, AZUR.length + 1), contact, intentionsAutres: COUPE(360) } }), { signes, modele: m => m.services.push(service([1, 63, 47, 55])) }), [n] = bras(neuf), p = versEcran(neuf.camera, 57.5, 51.5);
+  const mord = creerSignes(), service1 = dans => m => m.services.push(service([1, 63, 47, dans, M])); for (const [k, dans] of [90, 80, 75, 60].entries()) pageDe(vue([[1, 63, 47]], k === 0 ? [] : COUPE(360), contact, 300 + 5 * k), { signes: mord, modele: service1(dans) });
+  assert.ok(mots(pageDe(neuf.vue, { signes: mord, modele: service1(55) })).includes('Morsure s\'éteint : 5 s'), 'ta Morsure de même : sans son texte, elle n\'a plus de signe');
   assert.ok(mots(neuf).includes('Appel s\'éteint : 5 s')); assert.notDeepEqual([n.x, n.y], T[3]); assert.equal(n.proche, false); assert.ok(Math.hypot(Math.max(0, Math.abs(n.x - p.x) - n.l / 2), Math.max(0, Math.abs(n.y - p.y) - n.h / 2)) >= PRES_SIGNE * neuf.camera.echelle);
 });
 test('208 a : les chiffres du front sont sortis, réglage compris', () => {

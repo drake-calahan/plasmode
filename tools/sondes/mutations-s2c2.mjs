@@ -26,7 +26,7 @@ const MUTATIONS = [
   ['A6', 'Entrée va à l\'aperçu, un ordre armé', CT, 'if (croix !== null && (arme !== null || lame) && pioche === null) {', 'if (croix !== null && fantome === null && (arme !== null || lame) && pioche === null) {', ordres],
   ['A7', 'l\'aide d\'un ordre armé laisse passer le toucher', BA, '.hud .aideOrdre .dit { pointer-events: auto; ', '.hud .aideOrdre .dit { ', ordres],
   ['A8', 'l\'aimant qui survole reste celui du dernier clic', CT, 'if (entree && entree.phase === \'bouge\' && contacts.size === 0 && typeof entree.genre === \'string\') { genre = entree.genre; majTenue = entree.maj === true; }', 'if (entree && entree.phase === \'bouge\') majTenue = entree.maj === true;', ordres],   // (motif refondu, décision 211 a : Maj tenue)
-  ['A9', 'l\'aide de la Lame arrête son trait', HU, '.refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }', '.refus > span, .carte) { pointer-events: none; }', lame],
+  ['A9', 'l\'aide de la Lame arrête son trait', HU, '.refus > span, .carte, .aideOrdre .dit, .etage2) { pointer-events: none; }', '.refus > span, .carte, .etage2) { pointer-events: none; }', lame],
   ['A10', 'la bulle le dit, et la ligne du haut le redit à l\'œil', J2, 'refusLigne.style.clipPath = muet ? \'inset(50%)\' : \'\'', 'refusLigne.style.clipPath = \'\'', ordres],
   // H : ce qu'un ordre remplace (164 h)
   ['H1', 'Tenir posé sur l\'épingle « d\'abord » le lui ôte sans rien dire', CT, 'if (garde) { if (tenirAttire(vue, x, y)) devoirDabord(x, y); else dire(\'dabordOte\'); }', '', ordres],
