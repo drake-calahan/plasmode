@@ -61,9 +61,8 @@ import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
 import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
-import { apercuAffame } from './nourrice.js';
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
-import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
+import { voiesRivale, DIRES_LAME, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, SENS_TRESOR } from './textes/gain.js';
 import { DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
@@ -1453,10 +1452,10 @@ export function texteFantome(vue, c) {
     return [...l].sort((a, b) => a[0] - b[0]).map(([org, n]) => ({ n, nom: org === JOUEUR ? null : nomSouche(soucheDe(vue, org)) }));
   };
   const morts = parSouche(1), sauves = tient ? [] : parSouche(FANTOME_SAUVEE);   // (194 f) une Morsure qui ne prend rien n'en compte aucune, comme ses morts (173 a)
-  // (décision 162 e) la coupe qui laisse le cœur d'Azur sans rien à manger le dit, avant le compte des morts
-  const affame = c.type === 'couper' && c.cible > 0 && soucheDe(vue, c.cible) === SOUCHE_AZUR && apercuAffame(vue) ? coupeAffame(SOUCHE_AZUR) : '';
+  // (décision 218 c) ce que cette coupe fait de son cœur, avant le compte des morts : la trame le porte, l'écran le dit
+  const dire = c.type === 'couper' && vue.repasPhrase !== undefined ? DIRES_LAME[vue.repasPhrase[0]] ?? '' : '';
   const autres = consequencesFantome({ morts: tient ? [] : morts, sauves, total: tient ? 0 : Math.round(F[AF_MEURENT]), tombent: Math.round(F[AF_TOMBENT]), humeur: Math.round(F[AF_HUMEUR]), humeurVa: humeurDEpargner(vue, c), jeton: jetonDeLActe(c) });
-  const suite = affame && autres ? `${affame} · ${autres}` : affame || autres;
+  const suite = dire && autres ? `${dire} · ${autres}` : dire || autres;
   // (décision 184 b) une Poussée se paie au Trésor, hors des quatre termes du pouls : son prix d'abord ; (182 c) celui du chemin qu'elle fera (champ 56)
   const P = PP_APERCU * PP_LARGEUR, n = c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;
   // (T2b-4, 197 f) le trajet du cœur se paie au Trésor, hors des termes du pouls : « ton sucre ne change pas » se lisait à côté de « 38 S »
@@ -3563,6 +3562,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const objectif = creer('div', 'place etage2', 'objectif', hud);
   // (J3, lot I2b, § 2.3) toucher l'objectif abrégé ouvre la fiche de l'objectif (le contrôle la refuse hors de l'acte II)
   objectif.addEventListener('click', () => controle.bouton('objectif'));
+  // (218 b) sous la souris, le doigt posé ou le clavier, la carte montre d'où mange son cœur, tant que tu le vois (filet-coeur.js)
+  objectif.setAttribute('tabindex', '0');
+  for (const [type, oui] of [['pointerenter', true], ['pointerleave', false], ['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['focus', true], ['blur', false]]) objectif.addEventListener(type, () => controle.surObjectif?.(oui));
   const objectif1 = creer('span', 'ligne', null, objectif), objectif2 = creer('span', 'ligne', null, objectif);
   // (lot U1a, U1-2) le panneau Objectif de l'acte I en paysage (disposition u1) : le mot « Objectif », le but en gros, la
   // condition, les pastilles et l'étape, le temps restant, la barre du progrès ; caché hors de u1 (les deux lignes d'avant)

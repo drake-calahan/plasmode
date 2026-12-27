@@ -5,7 +5,6 @@
 // champ 51. Il ne promet rien de ce qu'il ne voit pas : une voisine dans l'ombre peut nourrir ce cœur, il mange donc encore. Un flocon
 // entamé compte en entier, même là où il est déjà vide : l'écran peut taire une coupe qui affame, jamais en annoncer une fausse.
 import { GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, GI_LARGEUR, GI_LIGNES, PROPRIO_MUR, rayonDe } from './lecteur-trame.js';
-import { coeurAzur } from './vue-ecran.js';
 
 // tableaux de travail, refaits quand la maille change de taille
 let nTravail = -1, sol = null, vues = null, file = null, pere = null, arrive = -1;   // (194 e) d'où l'on est venu à chaque cellule, et la dernière quittée
@@ -54,6 +53,7 @@ export function coeurMange(vue, coeur, ote, prudent) {
   return parcourir(vue, coeur, ote, prudent, true) < 0;
 }
 
+const RIEN = () => false;
 /**
  * (Décision 194 e) Le plus court chemin, cellule par cellule, de ce qui nourrit ce cœur jusqu'à lui, une voisine dans l'ombre comptant pour un flocon ; vide s'il ne mange
  * rien. Un trait de la Lame qui l'affame passe forcément par là (fin-azur.js).
@@ -76,16 +76,4 @@ export function floconsMange(vue, coeur, ote) {
     for (let k = 0; k < n; k++) { const x = file[k] % W, y = (file[k] - x) / W; if ((x - gx) ** 2 + (y - gy) ** 2 <= R * R) { total++; break; } }
   }
   return total;
-}
-
-const RIEN = () => false;
-/**
- * L'aperçu calculé (champ 22, bit 1 : la cellule meurt) laisse-t-il le cœur d'Azur sans rien à manger ? Faux si ce cœur n'est pas vu,
- * ou s'il ne mangeait déjà plus.
- */
-export function apercuAffame(vue) {
-  const coeur = coeurAzur(vue);
-  if (coeur < 0) return false;
-  const meurt = i => (vue.fantome[i] & 1) === 1;
-  return !meurt(coeur) && coeurMange(vue, coeur, RIEN, false) && !coeurMange(vue, coeur, meurt, true);
 }

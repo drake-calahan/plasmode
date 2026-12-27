@@ -17,6 +17,7 @@ import { disposition, cransPouls, carteFinActeModele, PUCE_TOUCHER, ENTETE_RANGE
 export { placeRefus };
 import { couchesJ2, couchesActe2, largeurTexte, soucheDe, tracerMenace } from './lentilles.js';
 import { versEcranDans } from './camera.js';
+import { filetUtile, tracerFilet } from './filet-coeur.js';
 import { JE_LIBRES, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
 import { eclaireRivale, tracerLumiereLame } from './lumiere-lame.js';
@@ -330,7 +331,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     mots.noter(genre, t, x, y, l, hauteurEtiquette, o);
     ctx.fillStyle = ton; ctx.font = policeEtiquette; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(insecable(t), x, y);
   }
-  function dessiner(vue, camera, etat, solidite, besoins, traces) {
+  function dessiner(vue, camera, etat, solidite, besoins, traces, premiere) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
     const w = Math.max(1, Math.round(L * dpr)), h = Math.max(1, Math.round(H * dpr));
     if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
@@ -341,6 +342,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     const ech = camera.echelle;
     // (décision 172 c) la Lame armée éclaire où elle coupe (champ 53)
     if (etat !== null && etat !== undefined && etat.lame === true) tracerLumiereLame(ctx, vue, camera, d.e);
+    // (décision 218 b) d'où mange son cœur, tant que tu le vois : la Lame armée, sur lui et sur l'Objectif, et la première fois
+    if (filetUtile(vue, etat, premiere)) tracerFilet(ctx, vue, camera, d.e);
     // le fantôme (champ 22, bits 0 à 2) et l'aperçu d'une carte (bits 3 à 10 : 2 bits par arête, 1 hausse, 2 baisse)
     // (T2b-1b, 5) le bras que [Rétracter] rentre s'éteint : l'ocre des cellules qui tombent se perdait sur l'or du corps
     const F = vue.fantome, tombe = etat !== null && etat !== undefined && etat.fantome?.type === 'rendre' ? COULEURS.rentre : COULEURS.tombe;
@@ -533,7 +536,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (o.x !== x || o.y !== y || o.l !== l || o.h !== h) { o.x = x; o.y = y; o.l = l; o.h = h; V.change = true; }
   }
   const sous = (e, haut) => { const h = e.hidden ? 0 : e.offsetHeight; return Number.isFinite(h) && h > 0 ? haut + h + ECART_MENACE : 0; };
-  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null, muets: tus = null } = {}) {
+  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null, muets: tus = null, premiere = false } = {}) {
     muets = tus;
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
@@ -731,7 +734,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       montrer(passer, !!P.passer);
       montrer(piocheAttente, !!P.attente); texte(piocheAttente, P.attente);
     }
-    if (vue && camera) dessiner(vue, camera, etat, solidite, besoins, traces);
+    if (vue && camera) dessiner(vue, camera, etat, solidite, besoins, traces, premiere);
   }
 
   // (décision 92 d) Remplit la carte en grand `G` (piocheModele : place, cote, carte) : nom, revers, aperçu, la table des

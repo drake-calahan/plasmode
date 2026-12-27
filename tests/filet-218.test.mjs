@@ -79,16 +79,16 @@ test('218 (b) : sur son cœur, à la souris, au doigt et au clavier, l\'écran l
   for (const genre of ['souris', 'doigt']) {
     const v = vue({ epingles: [{ numero: 3, x: 76, y: 60, t0: 100, type: 2 }] }), d = doigt(v, { genre, camera: { cx: 68, cy: 56, echelle: 6.5, palier: 1 }, page: {} }), c = d.ecran(...COEUR);
     const t = d.toucher(c); assert.equal(t.etat.feuille?.genre, 'rivale'); assert.equal(t.ctl.etat().surCoeurAzur, true, `${genre} : sa feuille, ouverte à son cœur`);
-    assert.equal(d.toucher(d.ecran(88, 60)).ctl.etat().surCoeurAzur, false, `${genre} : sa peau, loin de son cœur`);
+    assert.equal(d.toucher(d.ecran(76, 74)).ctl.etat().surCoeurAzur, false, `${genre} : sa peau, loin de son cœur`);
   }
   const v = vue(), d = doigt(v, { camera: { cx: 68, cy: 56, echelle: 6.5, palier: 1 }, page: {} }), c = d.ecran(...COEUR), { ctl } = d.toucher(d.ecran(40, 30)); let t = 9000;
-  ctl.bouton('fermer'); const survol = ([x, y]) => { ctl.gestes.pointeur({ phase: 'bouge', id: 1, x, y, t: t += 40, genre: 'souris', bouton: 0 }); ctl.image(t, 0); return [ctl.etat().surCoeurAzur, ctl.version()]; };
+  ctl.bouton('fermer'); const survol = ([x, y]) => { ctl.gestes.pointeur({ phase: 'bouge', id: 1, x, y, t: t += 40, genre: 'souris', bouton: -1 }); ctl.image(t, 0); return [ctl.etat().surCoeurAzur, ctl.version()]; };
   const loin = survol(d.ecran(50, 30)), dessus = survol([c[0] + 5, c[1] - 4]), encoreDessus = survol([c[0] + 4, c[1] - 4]), parti = survol(d.ecran(50, 30));
   assert.deepEqual([loin[0], dessus[0], encoreDessus[0], parti[0]], [false, true, true, false]); assert.ok(dessus[1] > loin[1], 'la carte se refait en entrant'); assert.equal(encoreDessus[1], dessus[1], 'pas à chaque pas de la souris'); assert.ok(parti[1] > encoreDessus[1], 'et en sortant');
   // la croix du clavier, sur la cellule de son cœur et nulle part ailleurs
-  const k = doigt(v, { camera: { cx: 68, cy: 56, echelle: 6.5, palier: 1 }, page: {} }).toucher(d.ecran(40, 30)).ctl; k.bouton('fermer'); k.bouton('croix'); const o = k.etat().croix; assert.notEqual(o, null);
-  const touche = (code, maj = false) => { k.gestes.touche({ code, enfonce: true, maj, t: t += 40 }); k.gestes.touche({ code, enfonce: false, maj, t: t += 40 }); k.image(t, 0); };
-  let { x, y } = o; while (x < COEUR[0]) { touche('ArrowRight'); x++; } assert.equal(k.etat().surCoeurAzur, y === COEUR[1]); while (y < COEUR[1]) { touche('ArrowDown'); y++; } while (y > COEUR[1]) { touche('ArrowUp'); y--; }
+  const k = doigt(v, { camera: { cx: 68, cy: 56, echelle: 6.5, palier: 1 }, page: {} }).toucher(d.ecran(40, 30)).ctl; k.bouton('fermer');
+  const touche = (code, maj = false) => { k.gestes.touche({ phase: 'bas', code, maj, t: t += 40, repete: false }); k.gestes.touche({ phase: 'haut', code, maj, t: t += 40, repete: false }); k.image(t, 0); };
+  touche('KeyC'); let { x, y } = k.etat().croix; while (x < COEUR[0]) { touche('ArrowRight'); x++; } assert.equal(k.etat().surCoeurAzur, y === COEUR[1]); while (y < COEUR[1]) { touche('ArrowDown'); y++; } while (y > COEUR[1]) { touche('ArrowUp'); y--; }
   assert.deepEqual([k.etat().croix.x, k.etat().croix.y, k.etat().surCoeurAzur], [...COEUR, true]); touche('ArrowRight'); assert.equal(k.etat().surCoeurAzur, false);
 });
 test('218 (b) : l\'Objectif, sous la souris, le doigt posé ou le clavier, le montre ; sorti, il se tait', () => {

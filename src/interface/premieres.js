@@ -8,11 +8,14 @@ import { DUREE_BULLE, DUREE_EFFACEMENT } from './rencontres.js';
 import { LEGENDE_SIGNES } from './textes/signes.js';
 
 /** Les signes qui ont une première fois ; le bit k du masque des vus est SIGNES_DITS[k] : un signe neuf va à la fin. */
-export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'reste']);
+export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'reste', 'repas']);
 /** Secondes d'une phrase, comme une bulle ; secondes au bout desquelles elle a été lue ; tics qu'un signe a passés à l'écran avant la sienne, et tics sans lui avant qu'elle parte. */
 export const DUREE_PREMIERE = DUREE_BULLE, LUE = 4, VU = 10;
+/** (Décision 218 b) « Voilà d'où son cœur mange : coupe là » : le filet qu'elle montre (filet-coeur.js) paraît seul, avec elle, trois secondes ; `SIGNE_REPAS`, son rang. */
+export const SIGNE_REPAS = SIGNES_DITS.indexOf('repas'), DUREE_REPAS = 3;
+const dureeDe = k => (k === SIGNE_REPAS ? DUREE_REPAS : DUREE_PREMIERE), lueDe = k => (k === SIGNE_REPAS ? DUREE_REPAS : LUE);
 /** L'ordre où ils se disent quand plusieurs attendent. */
-const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'mange', 'coeurAzur', 'reste'].map(cle => SIGNES_DITS.indexOf(cle));
+const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'mange', 'repas', 'coeurAzur', 'reste'].map(cle => SIGNES_DITS.indexOf(cle));
 const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGENDE_SIGNES.find(s => s.cle === cle)?.nom ?? '');
 
 /**
@@ -23,7 +26,7 @@ const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGEND
 export function creerPremieres({ vus = 0 } = {}) {
   const depuis = new Int32Array(SIGNES_DITS.length).fill(-1), sortie = { id: '', titre: '', texte: '', partante: false, signe: -1, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
   let vu = (Number.isInteger(vus) ? vus : 0) & TOUS, courante = -1, age = 0, maintenant = 0, dernier = -1, version = 0, efface = -1;
-  function partir() { if (age >= LUE) vu |= 1 << courante; if (efface < 0) { efface = 0; version++; } }
+  function partir() { if (age >= lueDe(courante)) vu |= 1 << courante; if (efface < 0) { efface = 0; version++; } }
   function finir() { courante = -1; efface = -1; version++; }
   function suivre(o, signes, tic) {
     dernier = tic; const dit = signes.phraseDuSigne(o); if (dit === null) return;
@@ -46,7 +49,7 @@ export function creerPremieres({ vus = 0 } = {}) {
       const passe = Math.max(0, temps - maintenant); maintenant = temps; if (courante < 0) return;
       if (efface >= 0) { efface += passe; if (cachee || efface >= DUREE_EFFACEMENT) finir(); return; }
       if (!cachee) age += passe;
-      if (age >= DUREE_PREMIERE) partir();
+      if (age >= dureeDe(courante)) partir();
     },
     /** La phrase montrée (un objet repris), ou null. */
     bulle() { if (courante < 0) return null; sortie.partante = efface >= 0; return sortie; },

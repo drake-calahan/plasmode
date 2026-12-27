@@ -244,8 +244,12 @@ export const COEUR_AZUR = 'Cœur d\'Azur';
 export const etiquetteCoeurAzur = humeur => avecHumeur(COEUR_AZUR, humeur);
 /** (Décision 162 e) L'Appel d'une rivale affamée sur un flocon : un rendez-vous. */
 export const vientManger = souche => `${nomSouche(souche)} vient manger ici`;
-/** (Décision 162 e) Ce que l'aperçu d'une coupe ajoute quand elle laisse un cœur sans rien à manger. */
-export const coupeAffame = souche => `Cette coupe affame ${nomSouche(souche)}`;
+/**
+ * (Décision 218 c) Ce que l'aperçu d'une coupe chez une rivale dit de son cœur, par ce que la trame annonce (champ 57, PHRASES_LAME) : une seule à la fois. « Par là » : le filet qui reste
+ * est tracé sur la carte. La quatrième est hors de la décision : il ne mangeait déjà plus, et « ne mangera plus » donnerait à cette coupe ce qu'une autre a fait. Forme d'avant (162 e) :
+ * « Cette coupe affame Azur », devinée de ce que la carte montrait.
+ */
+export const DIRES_LAME = Object.freeze([null, 'Son cœur ne mangera plus', 'Son cœur mangera encore, par là', 'Tu ne vois pas son cœur', 'Son cœur ne mange déjà plus']);
 /** Le nombre de prélèvements du Détour, celui de la condition (detour.json, objectif.prelevements). */
 export const PRELEVEMENTS_DETOUR = 2;
 /** « Prélèvements : 1 sur 2 » : les prélèvements passés (annonces finies du champ 26) sur ceux du lieu. */

@@ -84,14 +84,14 @@ import { echelleEcran } from './echelle.js';
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import { estCaractere } from './raccourcis.js';
 import {
-  versMonde, versEcran, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
+  versMonde, versEcran, versEcranDans, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, redescendre, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
 import { DUREE_MESSAGE, DEFAUTS_QUESTION, morsurePasPrise } from './textes/ressenti.js';
 import { ligneForme } from './formes.js';
 import { tropLoin, defautPortee, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
-import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous, coeurTouche } from './visee.js';
+import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous, coeurTouche, PORTEE_COEUR } from './visee.js';
 import { etiquetteSous, sujetDe, carteDessous } from './etiquettes.js';
 import { APPELS_FLOCON, aimantCorps, casesBarre, caseDe, cibleTenir, epingleDuFlocon, pointsDe, prendJeton, viserCorps, reponseCouture } from './ordres.js';
 import { RELIER_MAX, apercuRelier } from './relier.js';
@@ -1870,8 +1870,24 @@ export function creerControle({
     if (camera.cible === null) descente = null;
     const bouge = (calme || descente === null || camera.cible !== descente) && animer(camera, s);
     rendreQuestion(); majVisee();
+    const sur = sousSonCoeur(); if (sur !== surCoeurAzur) { surCoeurAzur = sur; version++; }
     return bouge;
   }
+
+  // (218 b) Son cœur est-il là où tu regardes ? Sa feuille ouverte sur lui, sinon le point de la souris ou du doigt dans son anneau, sinon la croix du clavier sur sa cellule : le dernier des deux
+  // qui a bougé. La carte montre alors d'où il mange (filet-coeur.js), comme sous l'Objectif. Rien d'alloué : lu à chaque image
+  let surCoeurAzur = false, surObjectif = false;
+  const ici218 = { x: 0.5, y: 0.5 };
+  function sousSonCoeur() {
+    const i = vue === null || !j2 ? -1 : coeurAzur(vue); if (i < 0) return false;
+    const x = i % vue.W, y = (i - x) / vue.W;
+    if (feuille !== null && feuille.genre === 'rivale' && feuille.x === x && feuille.y === y) return true;
+    if (parCroix) return croix !== null && croix.x === x && croix.y === y;
+    if (pointe === null) return false;
+    versEcranDans(camera, x + 0.5, y + 0.5, ici218); return Math.hypot(pointe.x - ici218.x, pointe.y - ici218.y) <= PORTEE_COEUR;
+  }
+  /** (218 b) Le panneau Objectif est sous la souris, le doigt posé ou le clavier, ou ne l'est plus. */
+  function viserObjectif(oui) { if (oui === surObjectif) return; surObjectif = oui; version++; }
 
   /**
    * Les boutons de l'interface : 'plus', 'moins' (paliers), 'pause' et 'vitesse' (les deux moitiés du bouton Temps),
@@ -2428,7 +2444,7 @@ export function creerControle({
       message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous, enVol };
+      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous, enVol, surCoeurAzur, surObjectif };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche
@@ -2445,5 +2461,5 @@ export function creerControle({
   /** (S1-2c2, 164 h ; WCAG 2.1.4) Les raccourcis d'une lettre servent-ils ? Avec un argument, le choix du joueur (raccourcis.js). */
   function raccourcis(oui) { if (oui !== undefined && oui !== lettres) { lettres = oui; clavier = false; version++; } return lettres; }
 
-  return { gestes, trame, image, bouton, etat, etiquettes, raccourcis, version: versionEtat, loupeOuverte: loupeOuverteEcran };
+  return { gestes, trame, image, bouton, etat, etiquettes, raccourcis, surObjectif: viserObjectif, version: versionEtat, loupeOuverte: loupeOuverteEcran };
 }

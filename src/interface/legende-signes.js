@@ -2,6 +2,7 @@
 // la carte, tracés par les mêmes fonctions (dessins-signes.js, ressenti.js) : une image refaite à part finirait par mentir.
 import { COULEURS_SIGNES as C, tracerPastille, tracerFleche } from './dessins-signes.js';
 import { tracerCoupe } from './ressenti.js';
+import { tracerVignette } from './filet-coeur.js';
 import { SIGNES_TITRE, legendeSignes } from './textes/signes.js';
 import { insecable } from './textes/typographie.js';
 
@@ -10,6 +11,7 @@ const VIGNETTES = Object.freeze({
   anneau: rond('barre', C.orange, 0.6), avance: c => tracerFleche(c, L / 2, H / 2, 1, 0, 30, C.or, false, 1), recule: c => tracerFleche(c, L / 2, H / 2, 1, 0, 30, C.bleu, true, 1),
   attend: rond('goutte', C.or), passe: rond('pause', C.or), bloque: rond('barre', C.or), finit: rond('machoires', C.orange), coupe: c => tracerCoupe(c, { x1: 4, y1: 8, x0: 18, y0: 14, xc: L - 14, yc: H - 14 }, 1),
   ciseaux: losange('ciseaux', C.rouge, 10), mord: losange('machoires', C.rouge, 10), coeurAzur: losange('coeur', C.bleu), mange: losange('mange', C.bleu), reste: losange('brise', C.gris),
+  repas: c => tracerVignette(c, L, H),
 });
 
 /** Le titre et les lignes d'un lieu, à mettre dans la page. `creer(tag, classe, role, parent)` : celui de l'écran (ecran-j2.js). */
