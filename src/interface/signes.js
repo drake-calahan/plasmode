@@ -61,7 +61,7 @@ const ETATS = Object.freeze(['finit', ...ETATS_BRAS]);
 const C = COULEURS_SIGNES;
 /** (206 b, 5) Le signe d'une marque, dans l'ordre de SIGNES_DITS : son dessin, sinon à qui est la flèche ou la gueule. */
 const rangDe = cle => SIGNES_DITS.indexOf(cle), AVANCE = rangDe('avance'), RECULE = rangDe('recule'), MORD = rangDe('mord'), FINIT = rangDe('finit'), COUPE = rangDe('coupe');
-const NAIT = rangDe('nait'), SECOND = rangDe('second'), SECOND_AZUR = rangDe('secondAzur'), PRESSE = rangDe('presse'), ATTEND = rangDe('attend'), ORDRE = rangDe('ordreAzur'), ODEUR = rangDe('odeur'), MUR = rangDe('mur'), GRISE = rangDe('grise'), PERDU = rangDe('coeurPerdu');
+const NAIT = rangDe('nait'), SECOND = rangDe('second'), SECOND_AZUR = rangDe('secondAzur'), PRESSE = rangDe('presse'), ATTEND = rangDe('attend'), ORDRE = rangDe('ordreAzur'), ODEUR = rangDe('odeur'), MUR = rangDe('mur'), GRISE = rangDe('grise'), PERDU = rangDe('coeurPerdu'), CHAIR_VUE = 6;
 const RANGS = Object.freeze({ ciseaux: rangDe('ciseaux'), coeur: rangDe('coeurAzur') }), RANGS_BRAS = Object.freeze({ finit: -1, usure: rangDe('bloque'), bloque: rangDe('bloque'), dabord: rangDe('passe'), sucre: rangDe('attend') });
 /** (219 d, 232 d) L'épingle d'une rivale : sa hauteur, et la largeur de sa tête, en px, celles de la tienne à toute échelle (forme d'avant : 22 et 13, à l'échelle de l'écran). */
 const HAUT_ORDRE = SOMMET_EPINGLE, LARGE_ORDRE = 2 * RAYON_TETE;
@@ -728,8 +728,8 @@ export function creerSignes() {
     for (let k = 0; k < enceinte.length; k++) { const i = enceinte[k], x = i % W, y = (i - x) / W, d = (x - cx) ** 2 + (y - cy) ** 2; if (d < mieux && ici(murVu, x, y) !== null) { mieux = d; la = i; } }
     return la < 0 ? null : ici(murVu, la % W, (la - la % W) / W);
   }
-  // la chair sombre d'une rivale, coupée de son cœur : celle que l'écran nomme (ressenti.js, restes) ; une part à qui un second cœur est promis a son signe et sa phrase
-  function laGrise() { const o = modele.restes.length > 0 ? modele.restes[0] : null; return o === null || o.compte === true ? null : ici(griseVue, o.x, o.y); }
+  // la chair sombre d'une rivale, coupée de son cœur : celle que l'écran nomme (ressenti.js, restes), quand elle se voit, six cellules d'un seul tenant : une miette usait la phrase pour rien ; une part à qui un second cœur est promis a son signe et sa phrase
+  function laGrise() { const o = modele.restes.length > 0 ? modele.restes[0] : null; return o === null || o.compte === true || o.taille < CHAIR_VUE ? null : ici(griseVue, o.x, o.y); }
   let gardee = false;
   const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), lieu = () => ({ cle: -1, wx: 0.5, wy: 0.5, x: 0.5, y: 0.5, l: 0.5, h: 0.5, classe: 0 }), coupee = lieu(), odeur = lieu(), repasVu = lieu(), murVu = lieu(), griseVue = lieu();
   function lirePremiers() {

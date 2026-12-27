@@ -89,7 +89,7 @@ function estRoute(vue, numero) {
  * `annonces()` les lignes de carnet que la dernière trame a fait naître (`[{ cle, texte }]`), `modele` ce qui est montré :
  * `services` ({ numero, x0, y0, x1, y1, etat: 'plein' | 'attente', dabord, texte, use, mots : son étiquette du plus long au plus court quand quelque chose l'arrête ou qu'elle s'use, décision 183, route : une Route, (x1, y1) son jalon courant, S1-2c1, detour : les cellules où son trait tourne, à plat, ou null, décision 199 b }), `arrets` (arret.js), `ruptures` ({ x, y, texte, dit : la phrase de la souris, T2b-4, coupe : elle dit une coupe et part avec sa part, croix-coupe.js }),
  * `tombes` ({ x, y, texte, court, soi, n, x0, y0, x1, y1 } : un combat, sa cellule la plus pressée et sa boîte, décision 155 e), `coeurs` ({ x, y, texte }), `ondes` ({ x0, y0, x1, y1, age }), `usees` ({ x, y, age }),
- * `gain` (où va le gain et pourquoi il baisse : le modèle de gain.js, décision 194), `restes` ({ x, y, texte, court } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c),
+ * `gain` (où va le gain et pourquoi il baisse : le modèle de gain.js, décision 194), `restes` ({ x, y, texte, court, taille } : un reste d'une rivale, coupé de son cœur, un seul à la fois, décision 172 c ; `taille`, ses cellules),
  * `trous` ({ x0, y0, x1, y1, x, y, n, texte } : le trou devant un bras arrivé, décision 155 f), `sauts` ({ x0, y0, x1, y1, texte } : le cœur passé sur le plus gros morceau après une rupture, décision 156 a), `sites` ({ x, y, mur, texte }), `sorts` ({ org, souche, x, y, tEffet }, les sorts Dévorer annoncés sur un cœur du joueur), `marques` ({ categorie, fait }, celles que le joueur a gagnées dans le lieu, pour la carte de fin).
  */
 export function creerRessenti() {
@@ -526,7 +526,7 @@ export function creerRessenti() {
     const N = vue.N, W = vue.W, P = vue.proprio, K = vue.contact, t = vue.tic, L = modele.restes, dit = seconds.dit(org => soucheDe(vue, org));
     if (gris.length !== N) { gris = new Int32Array(N).fill(-1); vu = new Int32Array(N); file = new Int32Array(N); tour = 0; }
     L.length = 0; tour++;
-    let mieux = -1, force = 0, terme = 0, use = false;
+    let mieux = -1, force = 0, terme = 0, use = false, taille = 0;
     for (let i = 0; i < N; i++) if (estReste(vue, i)) { if (gris[i] < 0 || gris[i] > t) gris[i] = t; } else gris[i] = -1;
     for (let i = 0; i < N; i++) {
       if (gris[i] < 0 || vu[i] === tour) continue;
@@ -545,13 +545,13 @@ export function creerRessenti() {
       }
       // un corps qui touche passe avant un corps neuf ; celui qui porte déjà le mot, avant les autres qui touchent
       const f = promise ? 0 : touche > 0 ? N + touche + (garde ? N : 0) : t - ne <= DUREE_RESTE ? n : 0;
-      if (f > force) { force = f; mieux = garde ? nomme : ou; terme = Math.max(0, long); use = perd; }
+      if (f > force) { force = f; mieux = garde ? nomme : ou; terme = Math.max(0, long); use = perd; taille = n; }
     }
     nomme = mieux;
     if (dit !== null) { L.push({ ...dit, compte: true }); return; }
     if (mieux < 0) return;
     const s = soucheDe(vue, P[mieux]), x = mieux % W;
-    L.push({ x, y: (mieux - x) / W, texte: resteDe(s, terme, use), court: resteCourt(s, use) });
+    L.push({ x, y: (mieux - x) / W, texte: resteDe(s, terme, use), court: resteCourt(s, use), taille });
   }
   function faim(vue) {
     const T = vue.echeances, L = modele.coeurs;
