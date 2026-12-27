@@ -82,7 +82,7 @@ const MUTATIONS = [
   ['H7', 'le devis d\'une coupe tait sa plaie', HU, '${suite ? `\\n${suite}` : \'\'}${plaie}`;', '${suite ? `\\n${suite}` : \'\'}`;', neuf],
   ['H8', 'une entaille annonce une plaie', HU, "c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ?", "c.type === 'couper' ?", neuf],
   ['H9', 'la plaie dure trente secondes', TE, 'DUREE_PLAIE = 360', 'DUREE_PLAIE = 300', neuf],
-  ['H10', '[Épargner] dit l\'écart d\'un pouls', HU, 'humeurVa: humeurDEpargner(vue, c), ', '', neuf],
+  ['H10', '[Épargner] dit l\'écart d\'un pouls', HU, 'humeurVa: epargne ? humeurEpargnee(r.humeur) : \'\'', 'humeurVa: \'\'', neuf],   // (décision 244 : à l'acte II ; avant, humeurDEpargner)
   ['H11', 'l\'Humeur d\'après n\'est pas celle de la règle', A1, 'Math.max(Math.round(h) + 3, 3)', 'Math.round(h) + 3', neuf],
   ['H12', 'la puce « Empreinte » revient', SE, '2, 3, 4, 8, 11]', '2, 3, 4, 8, 10, 11]', neuf],
   // I : les captures de la clôture (190 h)

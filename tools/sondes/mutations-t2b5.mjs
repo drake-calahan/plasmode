@@ -70,7 +70,7 @@ const MUTATIONS = [
   ['C10', 'l\'anneau compte une part de trop', RE, 'q < (k < o.compte ? 2 : 1)', 'q < (k <= o.compte ? 2 : 1)', pression],
   ['C11', 'le téléphone n\'a pas de cercle à son cœur', RE, 'seul: azur === null, compte', 'seul: false, compte', pression],
   ['C12', 'au téléphone, la condition ne cède pas sa place', VI, 'if (pression !== null && pression.texte !== \'\'', 'if (false && pression.texte !== \'\'', pression],
-  ['C13', 'la force et la tenue échangées', TE, '`${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`', '`${leCoeur(souche)} : ta force ${tenue}, sa tenue ${force}`', pression],
+  ['C13', 'la force et la tenue échangées', TE, '`ta force ${force}, il en faut ${tenue + 1}`', '`ta force ${tenue}, il en faut ${force + 1}`', pression],
   ['C15', 'il a mangé entre deux pas, la chute se tait', PR, "tMange > tPas ? noter('encore') : noter('')", "noter('')", pression],
   ['C16', 'ce qu\'il mangeait avant le pas compté passe pour la cause', PR, 'tMange > tPas ?', 'tMange >= 0 ?', pression],
   ['D1', 'la carte ne dit pas comment presser', A1, 'ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.', 'ou presse son cœur.', comment],
@@ -115,7 +115,7 @@ const MUTATIONS = [
   ['E25', 'une cellule cachée, à l\'autre bout, passe pour vide', IS, '(proprio[j] === org || (revele[j] !== 1 && proprio[j] !== PROPRIO_MUR))', '(proprio[j] === org)', vrai],
   ['F1', 'un arrondi est une hausse', VI, 'export const HAUSSE = 10;', 'export const HAUSSE = 1;', vrai],
   ['F2', 'la hausse reste dite au-dessous de là où elle était', VI, ' && M[VI_RESTE] > s.base)', ')', vrai],
-  ['F3', 'un flocon retrouvé se dit de plus', VI, '(s.retrouve ? FLOCON_RETROUVE : FLOCON_DE_PLUS)', 'FLOCON_DE_PLUS', vrai],
+  ['F3', 'il mange de nouveau, et la barre dit un flocon de plus', VI, '(s.retrouve ? MANGE_DE_NOUVEAU : FLOCON_DE_PLUS)', 'FLOCON_DE_PLUS', vrai],   // (décision 244 ; avant : « un flocon retrouvé »)
   ['F4', 'au téléphone, la hausse se tait', VI, 'o.alerte || p.hausse === true ? p.condition', 'o.alerte ? p.condition', vrai],
   ['F5', 'la hausse dite sans fin', VI, 's.hausse >= 0 && vue.tic - s.hausse < DUREE_DE_PLUS &&', 's.hausse >= 0 &&', vrai],
   ['F6', 'les vivres d\'un autre cœur passent pour une hausse', VI, 'M[VI_COEUR] === s.coeur && reste - s.reste >= HAUSSE', 'reste - s.reste >= HAUSSE', vrai],

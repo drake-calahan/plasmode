@@ -1,6 +1,6 @@
 // PLASMODE v2 — les mutations du lot T2b-16 (docs/v2/s1/lot-t2b-16.md), sur le modèle de mutations-t2b14.mjs.
 // C : le cœur d'Azur est son losange, avec ses parts et « À ta merci dans 3 s » ; V : son cœur vu plus tôt ; O : l'épingle bleue ; S : une part, et un second cœur ; F : « Peu de sucre » ;
-// M : l'enceinte ; J : l'objectif. Relevé : docs/v2/s1/releves/t2b16-mutations.jsonl.
+// M : l'enceinte ; J : l'objectif ; L : les mots de la décision 244. Relevé : docs/v2/s1/releves/t2b16-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b16.mjs <copie> [--json] [--seules=C1,V2,…]
 //         node tools/sondes/mutations-t2b16.mjs <dépôt> --verifier [--json]
@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const SI = 'src/interface/signes.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', PR = 'src/interface/pression.js', TS = 'src/interface/textes/signes.js', TR = 'src/interface/textes/ressenti.js', TA = 'src/interface/textes/acte1.js', ET = 'src/interface/etiquettes.js',
-  par = ['tests/signes-parlants-241.test.mjs'], azu = [...par, 'tests/coeur-azur-232.test.mjs'], sec = [...par, 'tests/seconds-signes-204.test.mjs'], pre = [...par, 'tests/pression-203.test.mjs'];
+  par = ['tests/signes-parlants-241.test.mjs'], azu = [...par, 'tests/coeur-azur-232.test.mjs'], sec = [...par, 'tests/seconds-signes-204.test.mjs'], pre = [...par, 'tests/pression-203.test.mjs'],
+  HU = 'src/interface/hud.js', VA = 'src/interface/vivres-azur.js', EV = 'src/interface/textes/eveil.js', mot = ['tests/mots-244.test.mjs'], neuf = ['tests/neuf-190.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // C : son cœur, un losange sur sa cellule
@@ -75,6 +76,32 @@ const MUTATIONS = [
   // J : l'objectif
   ['J1', 'il en faut autant que sa tenue', TR, 'il en faut ${tenue + 1}`', 'il en faut ${tenue}`', pre],
   ['J2', 'la forme d\'avant : « sa tenue »', TR, '`Entoure son cœur : ${ilEnFaut(force, tenue)}`', '`${leCoeur(souche)} : ta force ${force}, sa tenue ${tenue}`', pre],
+  // L : les mots de la décision 244
+  ['L1', 'une coupe portée par sa cellule contre une autre rivale dit « te coupe »', TA, 'Math.abs(cible) > 1 ?', 'cible > 1 ?', mot],
+  ['L2', 'la forme d\'avant : « Coupe d\'Azur dans 3 s »', TA, '${gesteDe(genre, souche, cible) ?? `${NOMS_DATES', '${null ?? `${NOMS_DATES', mot],
+  ['L3', 'à l\'étroit, « coupe : 3 s »', TS, 'motCoupeCourt = rebours(\'Te coupe\');', 'motCoupeCourt = comptes(\'coupe\');', mot],
+  ['L4', 'la coupe d\'une rivale contre une autre porte les ciseaux', SI, '(l.genre === G.coupeEtrangere && Math.abs(l.cible) <= JOUEUR)', 'l.genre === G.coupeEtrangere', mot],
+  ['L5', 'la ligne du bas garde « Coupe d\'Azur : trop loin… »', TR, '`${gesteDe(GENRES_INTENTION.coupeEtrangere, souche)} : ${t[0]', '`Coupe ${deSouche(nomSouche(souche))} : ${t[0]', mot],
+  ['L6', 'parée, on ne sait pas par qui', TR, 'issue === \'paree\' ? `Tu as paré ${nomSouche(souche)}`', 'issue === \'paree\' ? `Coupe ${deSouche(nomSouche(souche))} parée`', mot],
+  ['L7', 'le gain garde « coupe d\'Azur »', 'src/interface/textes/gain.js', '`coupé par ${s > 0 ? nomSouche(s) : \'une rivale\'}`', '`coupe ${s > 0 ? deSouche(nomSouche(s)) : \'d\\\'une rivale\'}`', mot],
+  ['L8', 'une Morsure posée, sans date, dit « Azur te mord »', TA, '(decompte >= 0 ? gesteDe(genre, souche, cible) : null) ??', 'gesteDe(genre, souche, cible) ??', mot],
+  ['L9', 'la feuille ne lit pas qui est visé', HU, 'coupe, cible: l.cible }), [...decisions', 'coupe }), [...decisions', mot],
+  ['L10', '« mange de nouveau » pour un flocon déjà connu, quand il mangeait', VA, 's.retrouve = s.flocons === 0;', 's.retrouve = (neufs & ~s.vus) === 0;', mot],
+  ['L11', 'le carnet compte un flocon repris pour un autre', VA, 'if ((neufs & ~s.vus) !== 0) s.autre = true;', 's.autre = true;', ['tests/vivres-azur-163.test.mjs']],
+  ['L12', 'elle t\'en veut dès − 4', TA, 'export const RANCUNE = -5;', 'export const RANCUNE = -4;', mot],
+  ['L13', 'elle t\'en veut à toute Humeur', TA, '...(enVeut(humeur) ? [ligneRancune(nom)] : [])', '...[ligneRancune(nom)]', mot],
+  ['L14', 'sa rancune se dit deux fois', TA, 'p < 0 || (p === 3 && enVeut(humeur)) ?', 'p < 0 ?', mot],
+  ['L15', 'elle vise ton cœur même sans le voir', TA, ' t\'en veut : quand elle voit ton cœur, elle mord et coupe au plus près de lui.`', ' t\'en veut : elle mord et coupe au plus près de ton cœur.`', mot],
+  ['L16', '[Épargner] promet « Elle ne t\'en veut plus » à qui ne t\'en voulait pas', TA, 'enVeut(humeur) && !enVeut(apresEpargner(humeur)) ?', '!enVeut(apresEpargner(humeur)) ?', mot],
+  ['L17', 'épargnée, elle ne remonte que de trois', TA, 'Math.min(10, Math.max(Math.round(h) + 3, 3))', 'Math.min(10, Math.round(h) + 3)', mot],
+  ['L18', 'l\'aperçu garde le chiffre à l\'acte I', HU, 'if (r !== null && relationsDe(vue, c.cible) === null) return', 'if (false) return', neuf],
+  ['L19', 'l\'aperçu d\'[Épargner] dit l\'écart d\'un pouls', HU, 'epargne ? apresEpargner(r.humeur) - r.humeur : ecart', 'ecart', neuf],
+  ['L20', 'à l\'acte II, la carte perd son chiffre', HU, 'humeur: r.humeur, acte2: relationsDe(vue, feuille.org) !== null });', 'humeur: r.humeur });', mot],
+  ['L21', 'l\'aperçu dit « t\'en voudra » à chaque baisse', TA, 'enVeut(avant) === enVeut(avant + ecart) ? \'\'', 'ecart === 0 ? \'\'', mot],
+  ['L22', 'la puce garde « corps délié »', EV, 'delieEtat = (n, x) => `${entier(n)} bras coupé${', 'delieEtat = (n, x) => `${entier(n)} corps délié${', mot],
+  ['L23', 'le téléphone écrit la phrase entière, sur trois lignes', EV, 'deliePortrait = (n, x) => `${entier(n)} coupé${', 'deliePortrait = (n, x) => `${entier(n)} bras coupé${', ['tests/ecran-s2c3.test.mjs']],
+  ['L24', 'la bulle garde « Délié »', TA, 'texte: c => `Bras coupé : ${c < 0', 'texte: c => `Délié : ${c < 0', mot],
+  ['L25', 'son nom à la lentille porte encore son Humeur', LE, 'coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR;', 'coeurAzur(vue) >= 0 ? `${COEUR_AZUR} · Humeur` : ETIQUETTE_AZUR;', ['tests/azur-206.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
