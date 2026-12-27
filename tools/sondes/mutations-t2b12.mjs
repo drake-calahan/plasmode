@@ -29,6 +29,7 @@ const MUTATIONS = [
   ['W9', 'gagné, la fin annoncée avance encore', OB, 'if (E.progres === 1000) return E.depuis;', '', att],
   ['W10', 'tenu trop tard, elle dépasse celle du lieu', OB, 'return t0 >= 0 && fin < L.fin ? fin : L.fin;', 'return t0 >= 0 ? fin : L.fin;', att],
   ['W11', 'la barre se remplit en quatre-vingt-dix secondes', HU, '1 - reste / SUITE_DETOUR)', '1 - reste / 900)', att],
+  ['W12', 'au téléphone, le compte ne dit pas jusqu\'à quoi', HU, 'dernier = O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0; if (dernier) reste', 'if (O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0) reste', att],
   // C : 226 (c) : le flocon riche au carnet et à la carte de fin
   ['C1', 'le carnet dit « resté relié » dans tous les cas, comme avant', CA, 'ctx) => !ctx.flocon.lache)', 'ctx) => true)', car],
   ['C2', '« relié à temps » même s\'il s\'est détaché à la fin', CA, 'ctx) => ctx.flocon.lache && !ctx.flocon.perdu)', 'ctx) => ctx.flocon.lache)', car],

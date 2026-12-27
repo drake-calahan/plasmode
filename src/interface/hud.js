@@ -1018,17 +1018,17 @@ function bandeauDans(vue, phase, portrait, b, enVol = 0, sens = 0) {
     // (J2, § 5.1) l'objectif abrégé du lieu : au Détour, le décompte du prochain prélèvement, une fois annoncé (rien avant
     // l'annonce : l'écran ne le connaît pas) ; à Premier contact et à La lampe, le temps restant jusqu'à la fin datée
     const paire = t.paire;
-    let reste = -1;
+    let reste = -1, dernier = false;   // dernier : après la dernière coupe, le compte se nomme comme au panneau (226 a)
     if (id === OBJECTIFS.relie) {
       const o = observateurDe(vue, travailObjectif);
       for (let k = 0; k < o.n; k++) {
         const a = o.annonces[k];
         if (a.genre === GENRES_ANNONCE.prelevement && a.etat === 0 && (reste < 0 || a.decompte < reste)) reste = a.decompte;
       }
-      if (O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0) reste = Math.max(0, O[OB_FIN] - vue.tic);   // (décision 155 g) ce qu'il reste à tenir
+      dernier = O[OB_ETAPE] >= PRELEVEMENTS_DETOUR && O[OB_FIN] >= 0; if (dernier) reste = Math.max(0, O[OB_FIN] - vue.tic);   // (décision 155 g) ce qu'il reste à tenir
     } else if (O[OB_FIN] >= 0) reste = Math.max(0, O[OB_FIN] - vue.tic);
     paire[0] = id === OBJECTIFS.relie ? OBJECTIFS_ABREGES.relie : id === OBJECTIFS.rivale ? OBJECTIFS_ABREGES.rivale : OBJECTIFS_ABREGES.tenir;
-    paire[1] = reste < 0 ? '' : DECOMPTE_OBJECTIF(Math.floor(reste / 10) | 0);
+    paire[1] = reste < 0 ? '' : (dernier ? (O[OB_PROGRES] >= TENU_RELIE ? RESTE_RELIE : RELIE_LE) : DECOMPTE_OBJECTIF)(Math.floor(reste / 10) | 0);
     b.objectif = paire;
   } else if (O[OB_CIBLE] > 0 || O[OB_FIN] >= 0) {
     const paire = t.paire;
