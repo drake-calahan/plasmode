@@ -2,6 +2,7 @@
 // écrivait se dessine : un état est une marque, et ses mots viennent là où est le joueur (la souris au repos, le doigt posé, la feuille). Ici, la place des marques et leur
 // tracé, sur la toile de l'écran du J2, après tout le reste ; le front et la flèche de chaque combat sont lus dans front.js, les phrases dans textes/signes.js.
 //   Un signe tient en place (206 f) : il garde son écart à ce qu'il nomme, et n'en change qu'après une seconde entière de meilleure place.
+//   Dans un aperçu, l'étiquette du prix passe devant eux (T2b-14) : ils se posent ailleurs dès la première image, ou se taisent tant qu'il dure.
 //   Trois signes au plus à moins de six cases d'un contact (206 b), dans l'ordre de leur force : celui qui n'a pas de place attend, et son mot reste sous la souris.
 //   Un nombre porte son mot (208 b, 1), et ne s'écrit que dans les dix dernières secondes : « s'éteint : 8 s » ; celui d'un combat dès son annonce : « Tu perds ici : 5 s » (225). Trois textes au plus, un seul près d'un contact (204-1).
 //   Rien ne couvre le contact, ni la tête d'une épingle, ni un flocon, ni un cœur (204 c), ni la croix d'un bras coupé, qui dit « Bras coupé » (228 a). Le nom d'une structure passe après
@@ -113,6 +114,7 @@ export function creerSignes() {
     if (d.vraies) for (let k = 0; k < VRAIES.length; k++) coin(d.vraies[VRAIES[k]]);
     if (m.carnet) coin(m.carnet.place);
     coin(m.bulle);   // (228 c) forme d'avant : les noms des structures aussi ; ils passent maintenant les derniers
+    if (s.ordres && s.ordres.apercu) centre(s.ordres.bulle);   // (T2b-14) l'étiquette d'un aperçu passe d'abord, comme un panneau : la partie est en pause, un signe dessous ne s'en irait jamais
     panneaux = reserves.n;
     for (let k = 0; k < s.epingles.length; k++) { const q = s.epingles[k]; reserves.ajouter(q.x, q.y - TETE_EPINGLE / 2, 2 * RAYON_TETE + 4 * e, SOMMET_EPINGLE + 4 * e); }
     if (s.ordres) for (let k = 0; k < s.ordres.jalons.length; k++) { const q = s.ordres.jalons[k]; reserves.ajouter(q.x, q.y - SOMMET_JALON * e / 2, 40 * e, SOMMET_JALON * e + 16 * e); }

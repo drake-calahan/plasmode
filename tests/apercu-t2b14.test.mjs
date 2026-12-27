@@ -40,8 +40,8 @@ test('T2b-14 (1) : l\'étiquette du prix d\'un aperçu passe d\'abord : dès sa 
       const q = pageDe(apercu(faire(301 + k), i), { l, h, signes }), B = q.s.ordres.bulle; assert.equal(net(B.texte), '9 cellules, 7 S'); assert.deepEqual(dessous(q), [], `${l}, ${texte}, image ${k}`);
       assert.ok(partCouverte(B, place) > 1 / 3, 'l\'étiquette, elle, ne bouge pas'); if (motDe(q, texte) !== null) ailleurs++;
     }
-    // l'aperçu fermé, le mot revient à sa place, sans attendre plus que sa seconde
-    let q = null; for (let k = 31; k <= 32 + 2 * PATIENCE; k++) q = pageDe(faire(301 + k), { l, h, signes }); const m = motDe(q, texte); assert.ok(m, `${l}, ${texte} : il revient`); assert.ok(partCouverte(place, m) > 0.5, `${l}, ${texte} : à sa place`);
+    // l'aperçu fermé, un mot tu revient dans la seconde ; écrit ailleurs, il n'a pas à sauter une seconde fois (206 f)
+    let q = null; for (let k = 31; k <= 31 + PATIENCE; k++) q = pageDe(faire(301 + k), { l, h, signes }); assert.ok(motDe(q, texte), `${l}, ${texte} : il revient`);
   }
   assert.ok(ailleurs >= 30 * 6, `le plus souvent, le mot se dit ailleurs : ${ailleurs} images sur 270`);
 });
