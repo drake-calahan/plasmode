@@ -9,6 +9,10 @@ import { refusCoupe, surLaLame, traitALaPortee } from './offre.js';
 
 /** Les cases du trait de chaque côté de son départ, au plus ; ses inclinaisons ; à combien de cases du chemin il part. */
 export const BRAS_TRAIT = 12, INCLINAISONS_TRAIT = 8, DEPART = 2;
+/** (Décision 236 c) Un trait proposé se voit : ses px au moins ; et ses cases au moins quand la page ne donne pas son échelle, celles de la plus petite carte (390 px, 3,6 px la case). */
+export const TRAIT_MIN = 24, CASES_TRAIT = TRAIT_MIN / 3.6;
+/** Comment un trait trop court se prolonge : la part de ce qui manque mise avant son départ ; le reste après sa fin. */
+const PARTS = Object.freeze([0.5, 0, 1, 0.25, 0.75]);
 /** À combien de cases d'un flocon ce qui reste de son corps y mangera bientôt. */
 const TOUT_PRES = 1;
 
@@ -58,11 +62,29 @@ function etendre(vue, u, w, nx, ny) {
   }
 }
 
+// (236 c) La coupe de `c` : elle passe par son chemin (x, y), pas par son cœur, et il ne mange plus
+function tient(vue, coeur, c, x, y) {
+  if (refusCoupe(vue, c, x, y) !== 0) return false;
+  const court = traitALaPortee(vue, c); return !surLaLame(court, coeur % vue.W, (coeur - coeur % vue.W) / vue.W) && !mangeEncore(vue, coeur, court);
+}
+/** (Décision 236 c) `c`, prolongé dans son axe (nx, ny s'il n'a qu'une case) jusqu'à `cases` cases, si la Lame y coupe pareil ; `c` même s'il est assez long ; null sinon. */
+function assezLong(vue, coeur, c, x, y, nx, ny, cases) {
+  const dx = c.x1 - c.x0, dy = c.y1 - c.y0, l = Math.hypot(dx, dy); if (l >= cases) return c;
+  const ux = l > 0 ? dx / l : nx, uy = l > 0 ? dy / l : ny, manque = cases - l + 1;   // (une case de plus : les bouts s'arrondissent)
+  for (const part of PARTS) {
+    const m = { ...c, x0: Math.round(c.x0 - ux * manque * part), y0: Math.round(c.y0 - uy * manque * part), x1: Math.round(c.x1 + ux * manque * (1 - part)), y1: Math.round(c.y1 + uy * manque * (1 - part)) };
+    if (Math.min(m.x0, m.y0, m.x1, m.y1) < 0 || Math.max(m.x0, m.x1) >= vue.W || Math.max(m.y0, m.y1) >= vue.H || Math.hypot(m.x1 - m.x0, m.y1 - m.y0) < cases) continue;
+    if (tient(vue, coeur, m, x, y)) return m;
+  }
+  return null;
+}
+
 /**
  * (Décision 221 b) Le trait après lequel son cœur ne mangera plus, ou null : `{ coupe, x, y }`, la commande de la Lame et la case du chemin par où elle passe. Null sans Appel libre, son cœur caché
- * ou déjà affamé, sans trait à portée, ou si ce qu'on voit d'elle le nourrirait encore.
+ * ou déjà affamé, sans trait à portée, ou si ce qu'on voit d'elle le nourrirait encore. (236 c) `echelle` : les px d'une case à l'écran ; un trait qui n'y ferait pas TRAIT_MIN px ne se propose pas.
  */
-export function traitQuiAffame(vue) {
+export function traitQuiAffame(vue, _etat = null, echelle = 0) {
+  const cases = echelle > 0 ? TRAIT_MIN / echelle : CASES_TRAIT;
   if (!filetDit(vue) || !(vue.jetons[JE_LIBRES] > 0)) return null;
   const coeur = coeurAzur(vue); if (coeur < 0) return null;
   const { W, H, porteeLame: Z, repas } = vue, chemin = [], faits = new Set(), cible = vue.proprio[coeur];
@@ -74,12 +96,12 @@ export function traitQuiAffame(vue) {
       const u = x + a, w = y + b;
       if (u < 0 || w < 0 || u >= W || w >= H || a * a + b * b > DEPART * DEPART || (Z[w * W + u] & (PL_TRAIT | PL_BOUT)) === 0) continue;
       for (let q = 0; q < INCLINAISONS_TRAIT; q++) {
-        etendre(vue, u, w, Math.cos(q * Math.PI / INCLINAISONS_TRAIT), Math.sin(q * Math.PI / INCLINAISONS_TRAIT));
+        const nx = Math.cos(q * Math.PI / INCLINAISONS_TRAIT), ny = Math.sin(q * Math.PI / INCLINAISONS_TRAIT); etendre(vue, u, w, nx, ny);
         const cle = (BOUTS[1] * W + BOUTS[0]) * vue.N + BOUTS[3] * W + BOUTS[2]; if (faits.has(cle)) continue; faits.add(cle);
         const c = { type: 'couper', x0: BOUTS[0], y0: BOUTS[1], x1: BOUTS[2], y1: BOUTS[3], cible };
         // (la Lame s'arrête à la première case sans portée, lue par demi-pas : le trait proposé coupe d'un bout à l'autre, ou ne se propose pas)
         if (traitALaPortee(vue, c) !== c || surLaLame(c, coeur % W, (coeur - coeur % W) / W) || refusCoupe(vue, c, x, y) !== 0 || mangeEncore(vue, coeur, c)) continue;
-        return { coupe: c, x, y };
+        const m = assezLong(vue, coeur, c, x, y, nx, ny, cases); if (m !== null) return { coupe: m, x, y };
       }
     }
   }

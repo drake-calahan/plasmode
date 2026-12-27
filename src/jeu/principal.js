@@ -356,8 +356,8 @@ async function demarrer() {
   // (T2b-4, 206 b 5) et la phrase de chaque signe de la carte, la première fois qu'il se montre
   const premieres = creerPremieres({ vus: enreg.signes() });
   const lieuJoue = LIEUX_CAMPAGNE[rangJ2], propositions = creerPropositions({ notions: rencontres ? notions : null, vues: rencontres ? enreg.propositions(lieuJoue) : 0 });
-  const contexte = { etat: null, rencontre: false, carte: false };
-  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; return contexte; };
+  const contexte = { etat: null, rencontre: false, carte: false, echelle: 0 };
+  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; contexte.echelle = camera.echelle; return contexte; };
   const cede = b => b !== null && bulleQuiReste(carnet, b) === null;   // (215 d) la bulle cachée par la ligne d'une coupe annoncée ne vieillit pas
   let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues(), signesNotes = premieres.vus();
   function lireRencontres() {
@@ -668,9 +668,11 @@ async function demarrer() {
     if (d.ligneDite) entreeLentilles.eviterRessenti.push(d.ligneDite);   // (211) ce que dit l'écran, écrit sur la table : un refus, ou « Aucun Appel : … » au portrait (ecran-j2.js)
     placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
     // (décision 227) le mot sous le doigt évite aussi les signes de l'image d'avant et leurs tiges, tracés par-dessus
-    entreeLentilles.eviterRuban.length = 0; if (etat.ruban) { for (const p of entreeLentilles.eviterRessenti) entreeLentilles.eviterRuban.push(p); if (signesMontres) signes.prises(entreeLentilles.eviterRuban); }
+    // (décision 236 c) et « Coupe ici », contre le trait que l'écran propose
+    entreeLentilles.trait = rencontres ? propositions.trait(vue, etat, camera.echelle) : null; const ecrit = etat.ruban || entreeLentilles.trait !== null;   // (221 b)
+    entreeLentilles.eviterRuban.length = 0; if (ecrit) { for (const p of entreeLentilles.eviterRessenti) entreeLentilles.eviterRuban.push(p); if (signesMontres) signes.prises(entreeLentilles.eviterRuban); }
     // et, s'il reste une place, le filet de ce qui nourrit son cœur, tracé par-dessus aussi
-    entreeLentilles.eviterFilet.length = 0; if (etat.ruban && filetUtile(vue, etat)) { for (const p of entreeLentilles.eviterRuban) entreeLentilles.eviterFilet.push(p); prisesDuFilet(entreeLentilles.eviterFilet, d.e); }
+    entreeLentilles.eviterFilet.length = 0; if (ecrit && filetUtile(vue, etat, filetAvecBulle(bulleVue))) { for (const p of entreeLentilles.eviterRuban) entreeLentilles.eviterFilet.push(p); prisesDuFilet(entreeLentilles.eviterFilet, d.e); }
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = bulleVue; entreeHud.signes = signesMontres ? signes : null; entreeLentilles.muets = signesMontres ? signes.muets : null;
     // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
@@ -682,7 +684,8 @@ async function demarrer() {
     hud.image(m);
     if (ecranJ2) {
       optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.muets = entreeLentilles.muets; optionsEcranJ2.premiere = filetAvecBulle(bulleVue);   // (218 b, 221 b) le filet se montre avec sa ligne
-      optionsEcranJ2.trait = rencontres ? propositions.trait(vue, etat) : null;   // (221 b) la coupe que l'écran propose, dessinée
+      optionsEcranJ2.trait = entreeLentilles.trait;   // (221 b) la coupe que l'écran propose, dessinée
+      controle.proposer(optionsEcranJ2.trait);   // (236 d) et que le tracé du doigt suit
       optionsEcranJ2.mot = sceneVue.motRuban;   // (227) le mot sous le doigt, que cette toile couvrirait
       optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
@@ -716,7 +719,7 @@ async function demarrer() {
     mImage = modeleHud(entreeHud, sortieHud); bulleCede.apres(A, mImage);
     return mImage.emergences;
   }
-  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
+  const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], trait: null, carnet: null, sansTombe: false, muets: null }, sortieHud = {};
   const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi

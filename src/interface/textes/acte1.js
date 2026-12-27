@@ -250,6 +250,12 @@ export const vientManger = souche => `${nomSouche(souche)} vient manger ici`;
  * « Cette coupe affame Azur », devinée de ce que la carte montrait.
  */
 export const DIRES_LAME = Object.freeze([null, 'Son cœur ne mangera plus', 'Son cœur mangera encore, par là', 'Tu ne vois pas son cœur', 'Son cœur ne mange déjà plus']);
+/** (Décision 236 b) Qui cette coupe coupe, le premier mot de son aperçu ; `souche` : 0, le joueur. */
+export const quiEstCoupe = souche => (souche > 0 ? `Tu coupes ${nomSouche(souche)}` : 'Tu te coupes');
+/** (236 b) Sans Appel libre, l'aperçu garde la rivale et le dit. */
+export const sansAppelPourCouper = souche => `Aucun Appel libre pour couper ${nomSouche(souche)}`;
+/** (236 b) Le bouton d'à côté de [Confirmer], quand le trait croise les deux corps : l'autre. */
+export const plutot = souche => (souche > 0 ? `Plutôt ${nomSouche(souche)}` : 'Plutôt ton bras');
 /** Le nombre de prélèvements du Détour, celui de la condition (detour.json, objectif.prelevements). */
 export const PRELEVEMENTS_DETOUR = 2;
 /** (Décision 226 a) Les tics que le flocon riche doit tenir de suite après la dernière coupe (detour.json, objectif.suite). */

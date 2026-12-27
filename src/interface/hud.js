@@ -62,7 +62,7 @@ import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE
 import { VI_RESTE, VI_FAIM, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
   SO_LIGNES as SO_LIGNES_V1, SO_LARGEUR as SO_LARGEUR_V1, SOUCHE_AZUR, SO_NUMERO as SO_NUMERO_V1, SO_SOUCHE as SO_SOUCHE_V1 } from './lecteur-trame.js';
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
-import { voiesRivale, DIRES_LAME, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
+import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
@@ -1439,7 +1439,9 @@ function appelIci(vue, feuille, notions, causes) {
  * prend, deux lignes sous « Elle tient ici » ; ce qui tombe, l'Humeur et le jeton restent.
  */
 export function texteFantome(vue, c) {
-  const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tient = neprendPas(vue, c), tete = nom ? `${nom} · ` : '';
+  const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tient = neprendPas(vue, c);
+  // (décision 236 b) une coupe dit d'abord qui est coupé ; forme d'avant : « Trancher », pour ton bras comme pour celui d'Azur
+  const tete = c.type === 'couper' ? `${quiEstCoupe(soucheCoupee(vue, c))} · ` : nom ? `${nom} · ` : '';
   if (!(A && A[1] === 2)) return `${tete}${fantomeEnCalcul(Math.round((A ? A[2] : 0) / 10))}`;
   const Q = vue.proprio;
   const parSouche = bit => {
@@ -1491,6 +1493,8 @@ const neprendPas = (vue, c) => {
 };
 // ce que l'acte prend à un jeton : la Morsure le tient tant qu'elle mord (intention.js, poserMorsure : sans fin), une Poussée
 // 1 pouls (poussee.js, 60 tics), une coupe chez une autre souche 3 pouls (coupe.js, COUPE.immobilisation 180 tics)
+// (236 b) la souche que coupe cette Lame ; 0, le joueur
+const soucheCoupee = (vue, c) => (c.cible > 0 && c.cible !== JOUEUR ? soucheDe(vue, c.cible) : 0);
 const jetonDeLActe = c => c.type === 'mordre' ? 'morsure' : c.type === 'pousser' ? 1 : c.type === 'couper' && c.cible > 0 && c.cible !== JOUEUR ? 3 : 0;
 export function confirmerInactif(vue, c) {
   if (!c || vue.apercuActe === undefined) return false;
@@ -3018,7 +3022,8 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
     // (lot S1-1d, § 3.5) hors des épingles et des croix, la place que la toile évite aussi (placeLigneLibre)
     if (placeLigne !== null) { c.place.x = placeLigne.x; c.place.y = placeLigne.y; }
     c.voix = ligne.carnet === true ? 'carnet' : ligne.voix; c.texte = ligne.texte;   // les deux gestes : voix du carnet
-    m.carnet = c;
+    // (lot T2b-10, vu à 390 px, 236 b) la bande d'un aperçu, à deux boutons et six lignes, passait sur elle : elle se tait dessous
+    const B = d.portrait && e.fantome ? bandeDe(d) : null; if (coupePlace(c.place.x, c.place.y, c.place.l, c.place.h, B) === 0) m.carnet = c;
   }
   // (lot U1b, U1-8 ; audit D4) la légende de la lentille allumée (acte I en paysage, u1) : dépliée DUREE_LEGENDE secondes
   // après chaque allumage ou toucher, puis repliée en une ligne
@@ -3156,6 +3161,11 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   // (décision 186 a) au portrait, la bande couvre la fiche du cœur jusqu'à « Pourquoi » : elle dit elle-même les pas, le prix et la durée
   if (d.portrait && m.fantome !== null && e.fantome.type === 'deplacerCoeur' && m.feuille?.trajet) m.fantome.texte = `${m.feuille.trajet}\n${m.fantome.texte}`;
   if (e.appelIci && defaut === null && m.fantome !== null) m.fantome.appelIci = texteBouton(e.appelIci);
+  // (décision 236 b) le trait croise les deux corps : le même bouton, d'un corps à l'autre ; sans Appel libre, la rivale reste, et rien ne se confirme
+  if (e.autreCorps && m.fantome !== null) {
+    m.fantome.autreCorps = plutot(soucheCoupee(vue, e.autreCorps));
+    if (e.sansAppel === true) { m.fantome.texte = sansAppelPourCouper(soucheCoupee(vue, e.fantome)); m.fantome.inactif = true; }
+  }
 }
 
 /** La carte de titre (§ 1, 1) : PLASMODE, « Éveil », la page Jour 1, [Continuer] s'il y a une sauvegarde, [Commencer]. */

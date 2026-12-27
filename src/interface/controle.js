@@ -77,7 +77,7 @@
 // plus, Lame armée, fantôme en attente (la commande d'un acte à fantôme, soumise à [Confirmer], rendue à
 // `lancerFantome`, `annulerFantome`, `confirmerFantome`), pioche ouverte (lue au champ 29). Rang : pioche, loupe,
 // question, fantôme, Lame, feuille. Le glisser droit (souris, notion coupe ouverte) et le glisser Lame armée tracent une
-// coupe, dont la cible est la propriétaire de la première cellule vivante croisée ; le glisser droit ne bouge jamais la
+// coupe, dont la cible est la rivale que le trait croise dans la lumière, sinon le joueur (236 a ; forme d'avant : la première cellule vivante croisée) ; le glisser droit ne bouge jamais la
 // vue (le bouton du milieu la bouge). Un glisser depuis le corps relâché sur une cellule étrangère est une Morsure (161 d et 172 b : plus haut).
 // (Décision 155 b) Un glisser donné pendant un aperçu, ou pendant qu'une feuille attend une cible, l'annule et pose son ordre ;
 // un toucher de cible y annule, et le dit, comme Lame armée ; (211-4) celui que [Remplacer] refuse dit pourquoi, et la feuille attend encore. La pioche garde la main : elle dit de choisir une carte d'abord.
@@ -104,7 +104,7 @@ import { ETIQUETTES } from './textes/eveil.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
 import { brancheMorte } from './branche.js';
 import { coupeAnnoncee, parade, seTranche } from './parer.js';
-import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe, traitALaPortee } from './offre.js';
+import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
 import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
@@ -156,9 +156,7 @@ export const RANGEES = Object.freeze({
 export { DEMI_COUPE } from './offre.js';
 /** (décision 155 d) les actes dont l'aperçu refusé se ferme et dit la cause (apercuRefuse). */
 const APERCUS_ACTE_I = new Set(['mordre', 'pousser', 'rendre', 'couper', 'traiter']);
-/** (J2, décision 91 a, J2-60) Le rayon de coupe du joueur (P.rayonCoupe de parametres.js, en cellules) : un tracé de la Lame
- * qui ne croise aucune veine coupe encore une veine à moins de ce rayon, comme la règle (coupe.js, couperSegment). */
-export const RAYON_COUPE = 1.5;
+export { RAYON_COUPE } from './offre.js';
 /** (J2, décision 91 a, J2-60) L'appui long (ms) qui ouvre la feuille du corps, même sur un gisement ; son jeu (px). */
 export const APPUI_LONG = 500, JEU_APPUI_LONG = 10;
 
@@ -197,7 +195,7 @@ export const DELAI_ORDRE = 1500;
 export function creerControle({
   camera, soumettre: sortir = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, rayonCoupe = RAYON_COUPE, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, appelDroit = false, motSous = () => null,
+  confirmerFantome = () => {}, choisirCarte = () => {}, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, appelDroit = false, motSous = () => null,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -245,6 +243,8 @@ export function creerControle({
   // qui attend le jeton d'une épingle levée ({ cible, x, y, tic }), l'anneau et le mot « Azur » de la toile, et le tic de la
   // dernière commande soumise de chaque type (un refus sans organisme n'est annoncé que s'il répond à elle)
   let message = null, epingleChoisie = 0, survole = null, dernierToucher = null, solTouche = null, morsureDue = null, azurToile = null;
+  let coupeOfferte = null;                   // (236 b) la même coupe sur l'autre corps que croise le trait, que l'aperçu en attente offre à côté de [Confirmer] ({ acte, autre, sansAppel }), ou null
+  let proposee = null, suivie = null;        // (236 d) le trait de la Lame que l'écran propose (principal.js), et celui qu'il proposait quand le tracé en cours a commencé
   let appelOffert = null;                    // (S1-2c3, 172 b, 1) l'Appel que l'aperçu en attente offre à côté de son acte ({ acte, cible }), ou null
   let jusquici = null;                       // (S1-2c3, 168 e) la Morsure que visait le dernier [Appel jusqu'ici] ({ cible, x, y }), jusqu'à ce qu'une Morsure parte
   let sceneToile = null, motsToile = null, dessins = 0;   // (décision 163 c) les étiquettes de la carte à la dernière image ; (211 a) `dessins` : combien de fois la toile les a reposées
@@ -663,10 +663,11 @@ export function creerControle({
   // (J2) le fantôme en attente est annulé : la commande n'est pas soumise ; sa feuille se ferme avec lui
   function annuler() { fantome = null; feuille = null; annulerFantome(); }
   // (J2) le premier toucher d'un acte à fantôme : la pause, la commande en attente de [Confirmer] ; `ici` : l'Appel de son [Appel ici] (172 b, 1)
-  function lancer(commande, ici = null) { oublierRefus(); fantome = commande; appelOffert = ici === null ? null : { acte: commande, cible: ici }; lancerFantome(commande);
+  function lancer(commande, ici = null, autre = null) { oublierRefus(); fantome = commande; appelOffert = ici === null ? null : { acte: commande, cible: ici }; coupeOfferte = autre === null ? null : { acte: commande, autre, sansAppel: prendJeton(commande) && libres() <= 0 }; lancerFantome(commande);
     // (182 c) au paysage, la bande de l'aperçu se pose sur la feuille : la vue monte d'autant, sinon elle couvre l'épingle et le bout du chemin
     if (commande.type === 'pousser' && feuille !== null && !estPortrait(camera)) garderAuDessus(camera, feuille.x + 0.5, feuille.y + 0.5, hFeuille() + HAUTEUR_BANDE);
   }
+  const offreCoupe = () => (fantome !== null && coupeOfferte !== null && coupeOfferte.acte === fantome ? coupeOfferte : null);
   const offertIci = () => (fantome !== null && appelOffert !== null && appelOffert.acte === fantome ? appelOffert.cible : null);
 
   function ouvrirFeuille(c, puces) {
@@ -1186,7 +1187,7 @@ export function creerControle({
     loupe = null;
     if (lame) {
       const b = boutTrait;
-      if (b === null) { boutTrait = { ...croix, valide: true, de: 0, a: 1 }; return; }
+      if (b === null) { boutTrait = { ...croix, valide: true, de: 0, a: 1 }; suivie = proposee; return; }
       const p = versEcran(camera, b.x + 0.5, b.y + 0.5); boutTrait = null;
       aLaCroix((sx, sy) => coupeTracee(p.x, p.y, sx, sy)); return;
     }
@@ -1548,63 +1549,35 @@ export function creerControle({
   const proprioSous = (cx, cy) => (vue && cx >= 0 && cy >= 0 && cx < vue.W && cy < vue.H ? vue.proprio[cy * vue.W + cx] : -1);
   const etrangere = p => p >= 2 && p <= 4;
 
-  // Le propriétaire de la première cellule vivante croisée le long du segment, depuis son départ (§ 6.1, la Lame) ; 0 si
-  // le segment ne croise aucune cellule vivante. Pas d'un quart de cellule ; quand deux pas voisins changent de cellule en
-  // diagonale, les deux cellules du coin passé comptent aussi (une veine en diagonale se traverse par son coin).
-  const vivante = p => (p >= 1 && p <= 4 ? p : 0);
-  function premiereVivante(x0, y0, x1, y1) {
-    const n = Math.max(1, Math.ceil(4 * Math.hypot(x1 - x0, y1 - y0)));
-    let px = -1, py = -1;
-    for (let k = 0; k <= n; k++) {
-      const qx = Math.floor(x0 + 0.5 + (x1 - x0) * k / n), qy = Math.floor(y0 + 0.5 + (y1 - y0) * k / n);
-      if (k > 0 && qx !== px && qy !== py) {
-        const a = vivante(proprioSous(qx, py)), b = vivante(proprioSous(px, qy));
-        if (a || b) return a || b;
-      }
-      const p = vivante(proprioSous(qx, qy));
-      if (p) return p;
-      px = qx; py = qy;
-    }
-    return 0;
-  }
-
-  // (décision 91 a, J2-60 ii) Le propriétaire de la cellule vivante la plus proche du départ, parmi celles à `r` au plus du
-  // segment (distance des cellules au segment, comme couperSegment de la logique : coordonnées entières, projection bornée
-  // au segment) ; à projection égale, la plus proche du segment, puis le plus petit indice ; 0 s'il n'y en a pas.
-  function procheVivante(x0, y0, x1, y1, r) {
-    const R = Math.ceil(r), dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy, r2 = r * r;
-    let meilleur = 0, tm = Infinity, dm = Infinity;
-    for (let y = Math.max(0, Math.min(y0, y1) - R); y <= Math.min(vue.H - 1, Math.max(y0, y1) + R); y++) {
-      for (let x = Math.max(0, Math.min(x0, x1) - R); x <= Math.min(vue.W - 1, Math.max(x0, x1) + R); x++) {
-        const p = vivante(vue.proprio[y * vue.W + x]);
-        if (!p) continue;
-        let t = L2 > 0 ? ((x - x0) * dx + (y - y0) * dy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-        const ex = x - x0 - t * dx, ey = y - y0 - t * dy, d2 = ex * ex + ey * ey;
-        if (d2 > r2 || t > tm || (t === tm && d2 >= dm)) continue;
-        meilleur = p; tm = t; dm = d2;
-      }
-    }
-    return meilleur;
-  }
-
-  // Une coupe tracée de (sx0, sy0) à (sx1, sy1) à l'écran : son fantôme, ou rien si elle ne croise aucune veine ni ne passe à
-  // moins de rayonCoupe d'une veine (décision 91 a, J2-60 ii : l'écran suit la règle, qui coupe dans P.rayonCoupe).
+  // Une coupe tracée de (sx0, sy0) à (sx1, sy1) à l'écran : son fantôme, ou rien si elle ne passe à moins de RAYON_COUPE d'aucune
+  // cellule (décision 91 a, J2-60 ii : l'écran suit la règle, qui coupe dans P.rayonCoupe). (Décision 236 a) Quel corps elle coupe : offre.js, coupeDuTrait.
   // (décision 155 g, D6) Le tracé lit le même refus que la commande (offre.js, refusCoupe) : refusé, il ne lance rien et la ligne dit
   // où couper ; dans le vide, elle le dit aussi. Formes d'avant : un aperçu, [Confirmer], puis « Refus : hors du territoire » ;
   // et rien, sans un mot.
   function coupeSous(sx0, sy0, sx1, sy1) {
+    const s = traitSuivi(sx0, sy0, sx1, sy1); if (s !== null) return s.coupe;
     const [x0, y0] = mondeEntier(sx0, sy0), [x1, y1] = mondeEntier(sx1, sy1); return coupeEntre(x0, y0, x1, y1);
   }
-  function coupeEntre(x0, y0, x1, y1) {
-    let cible = (x0 !== x1 || y0 !== y1) ? premiereVivante(x0, y0, x1, y1) : 0;
-    if (cible === 0 && (x0 !== x1 || y0 !== y1) && vue) cible = procheVivante(x0, y0, x1, y1, rayonCoupe);
-    if (cible === 0) return null;
-    return cible === JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible };
+  // (Décision 236 d : ce que l'écran propose, un doigt l'obtient) Un tracé dont les deux bouts tombent à AIMANT_DOIGT px de ceux du trait proposé est ce trait, à la case près,
+  // dans un sens ou dans l'autre (`envers`). Null ailleurs. Forme d'avant : les cases du doigt ; à 8 px près, son cœur mangeait encore vingt-six fois sur vingt-huit. La croix du clavier vise sa case, sans aimant.
+  function traitSuivi(sx0, sy0, sx1, sy1) {
+    const r = genre === 'croix' ? 1 : AIMANT_DOIGT;
+    for (const c of [proposee, suivie]) {
+      if (c === null || (c !== proposee && vue && refusCoupe(vue, c) !== 0)) continue;
+      const a = versEcran(camera, c.x0 + 0.5, c.y0 + 0.5), b = versEcran(camera, c.x1 + 0.5, c.y1 + 0.5), pres = (p, x, y) => Math.hypot(p.x - x, p.y - y) <= r;
+      if (pres(a, sx0, sy0) && pres(b, sx1, sy1)) return { coupe: c, envers: false };
+      if (pres(b, sx0, sy0) && pres(a, sx1, sy1)) return { coupe: c, envers: true };
+    }
+    return null;
   }
+  const coupeEntre = (x0, y0, x1, y1) => (vue && (x0 !== x1 || y0 !== y1) ? coupeDuTrait(vue, { x0, y0, x1, y1 }) : null);
   // le trait de la Lame est plein, ou en tirets là où la coupe serait refusée ; dans le vide, il reste plein : il n'a pas fini
   // (décision 224 a) et il s'arrête où la Lame s'arrêtera : `de` et `a`, ses parts qui coupent (trace-lame.js) ; relu à chaque trame, ta portée bouge avec ton corps
   function partsDuTrait(c) { const court = c === null ? null : traitALaPortee(vue, c); return { valide: c === null || auCompte(refusCoupe(vue, c), c) === 0, de: court?.de ?? 0, a: court?.a ?? 1 }; }
-  const rubanLame = g => ({ x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', ...partsDuTrait(vue ? coupeSous(g.x0, g.y0, g.x, g.y) : null) });
+  function rubanLame(g) {
+    const p = partsDuTrait(vue ? coupeSous(g.x0, g.y0, g.x, g.y) : null), envers = vue !== null && traitSuivi(g.x0, g.y0, g.x, g.y)?.envers === true;
+    return { x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', valide: p.valide, de: envers ? 1 - p.a : p.de, a: envers ? 1 - p.de : p.a };
+  }
   function relireTrait() {
     if (ruban !== null && ruban.genre === 'lame') ruban = rubanLame(ruban);
     if (boutTrait !== null && croix !== null && vue) boutTrait = { x: boutTrait.x, y: boutTrait.y, ...partsDuTrait(coupeEntre(boutTrait.x, boutTrait.y, croix.x, croix.y)) };
@@ -1614,9 +1587,11 @@ export function creerControle({
     // (décision 157 k, N9) un trait mal placé se retrace : la Lame reste armée, et le refus le dit. Avant, elle se rangeait sans un mot,
     // et le trait suivant posait un Appel
     lame = malPlacee(raison) && arme === null;   // (161) un ordre armé et la Lame ne le sont jamais ensemble
-    if (raison !== 0) { if (vue) refuserIci(COMMANDES.couper, raison); return; }
+    // (décision 236 b) sans Appel libre, un trait qui croise les deux corps garde la rivale, et son aperçu le dit : le bouton d'à côté change de corps, l'écran jamais tout seul
+    const autre = c === null ? null : autreCorps(vue, c);
+    if (raison !== 0 && !(raison === RAISONS.aucunJeton && autre !== null)) { if (vue) refuserIci(COMMANDES.couper, raison); return; }
     feuille = null; tracee = true;
-    lancer(c);
+    lancer(c, null, autre);
   }
   // un trait refusé pour sa place se retrace, ou le même dans quelques secondes (décision 172 c, une Morsure qui n'a pas pris) ; un refus de jeton ou de cœur, non
   const malPlacee = raison => raison === RAISONS.invalide || raison === RAISONS.horsTerritoire || raison === REFUS_ECRAN.courte || morsurePasPrise(raison);
@@ -1675,7 +1650,7 @@ export function creerControle({
         if (pioche) { consommeCoupe = true; return true; }
         if (fantome) annuler();   // (décision 155 b) la coupe tracée remplace l'aperçu
         if (feuille) feuille = null;
-        ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, genre: 'lame', valide: false, de: 0, a: 1 };
+        ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, genre: 'lame', valide: false, de: 0, a: 1 }; suivie = proposee;
         return true;
       case 'coupe:bouge':
         if (!consommeCoupe) ruban = rubanLame(g);
@@ -1889,6 +1864,7 @@ export function creerControle({
   function apercuRefuse(v) {
     const A = v.apercuActe;
     if (fantome === null || A === undefined || A[AA_RAISON] === 0 || A[AA_CODE] !== COMMANDES[fantome.type] || !APERCUS_ACTE_I.has(fantome.type) || (fantome.type === 'traiter' && fantome.acte !== 'devorer' && fantome.acte !== 'epargner')) return;
+    if (A[AA_RAISON] === RAISONS.aucunJeton && offreCoupe() !== null) return;   // (236 b) il reste, avec son bouton
     fantome = null; annulerFantome();
     // (182 b) une Poussée dont le chemin est bouché : le champ 56 porte le détail de sa raison
     refuserIci(A[AA_CODE], A[AA_RAISON], A[AA_CODE] === COMMANDES.pousser ? v.cheminsPoussee[PP_APERCU * PP_LARGEUR + PP_DETAIL] : 0); rearmer(A[AA_CODE], A[AA_RAISON]);
@@ -1896,6 +1872,7 @@ export function creerControle({
   function trameJ2(v) {
     verrousDuTic(v);
     refusDuTic(v);
+    if (offreCoupe()?.sansAppel === true && libres() > 0) { const o = coupeOfferte; annulerFantome(); lancer(o.acte, null, o.autre); }   // (236 b) un Appel est revenu
     apercuRefuse(v);
     reglagesDuTic(v);
     rendreTenir(v);
@@ -2275,9 +2252,15 @@ export function creerControle({
         if (c.typeAppel === 'gisement') appelTouche(c); else appel(c);
         return true;
       }
+      // (décision 236 b) la même coupe, sur l'autre corps que croise le trait
+      case 'autreCorps': {
+        const o = offreCoupe(); if (o === null) return false;
+        annulerFantome(); lancer(o.autre, null, o.acte); return true;
+      }
       case 'confirmer': {
         if (!fantome) return false;
         const c = fantome;
+        if (offreCoupe()?.sansAppel === true) return refuserIci(COMMANDES.couper, RAISONS.aucunJeton);   // (236 b) grisé
         // (lot I4, § 3.2) le Troc : la commande porte le y de l'aperçu de ce Troc au champ 45 ; sans lui, ou avec un refus
         // prévu, [Confirmer] est grisé ; envoyé, la feuille passe à l'étape 5
         if (c.type === 'traiter' && c.acte === 'troc') {
@@ -2546,7 +2529,7 @@ export function creerControle({
       message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous, enVol, surCoeurAzur, surObjectif };
+      arme, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), autreCorps: offreCoupe()?.autre ?? null, sansAppel: offreCoupe()?.sansAppel === true, jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, verrous, enVol, surCoeurAzur, surObjectif };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche
@@ -2560,8 +2543,11 @@ export function creerControle({
    * scene entière et les mots de l'écran du J2 (ecran-j2.js, mots) : un toucher dessus est un toucher sur ce qu'ils nomment. */
   function etiquettes(azur, scene = null, mots = null) { azurToile = azur ?? null; sceneToile = scene; motsToile = mots; dessins++; }
 
+  /** (236 d) Le trait de la Lame que l'écran dessine à cette image (propositions.js, trait), ou null : le tracé s'y aimante. */
+  function proposer(coupe) { proposee = coupe ?? null; }
+
   /** (S1-2c2, 164 h ; WCAG 2.1.4) Les raccourcis d'une lettre servent-ils ? Avec un argument, le choix du joueur (raccourcis.js). */
   function raccourcis(oui) { if (oui !== undefined && oui !== lettres) { lettres = oui; clavier = false; version++; } return lettres; }
 
-  return { gestes, trame, image, bouton, etat, etiquettes, raccourcis, surObjectif: viserObjectif, version: versionEtat, loupeOuverte: loupeOuverteEcran };
+  return { gestes, trame, image, bouton, etat, etiquettes, proposer, raccourcis, surObjectif: viserObjectif, version: versionEtat, loupeOuverte: loupeOuverteEcran };
 }

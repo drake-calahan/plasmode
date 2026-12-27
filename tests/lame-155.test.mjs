@@ -61,6 +61,8 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
       } else if (attendu === R.aucunJeton) {
         // (décision 162 : le Scripté tient plus d'Appels, et n'a plus de jeton libre au tic 1 199 ; le tracé et la commande le disent pareil,
         // sans aperçu. Forme d'avant : pas de branche, le cas ne se présentait pas)
+        // (décision 236 b : le trait qui croise aussi ton corps garde Azur à l'aperçu, qui le dit, avec le bouton de l'autre corps ; rien ne s'y confirme. Forme d'avant : la ligne, comme les autres)
+        if (e.lances.length === 1) { assert.equal(e.ctl.etat().sansAppel, true); assert.deepEqual(e.ctl.etat().autreCorps, { type: 'couper', x0: a[0], y0: a[1], x1: b[0], y1: b[1] }); assert.equal(e.ctl.bouton('confirmer'), false); assert.deepEqual(e.soumis, []); autres++; continue; }
         assert.deepEqual(e.lances, [], `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.deepEqual([refus.commande, refus.raison], [couper, attendu]); autres++;
       } else {
         assert.equal(e.lances.length, 1, `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.equal(ruban.valide, true);

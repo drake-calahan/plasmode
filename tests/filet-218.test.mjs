@@ -145,7 +145,7 @@ test('227 : le mot du trait que tu traces se met hors du filet, quand il reste u
   assert.ok(changes >= 5, `${changes} sur ${n}`);
   // aucune place hors du filet : il se met où les signes ne passent pas
   const partout = [{ x: 0, y: 0, l: 823, h: 707 }], signe = [{ x: 390, y: 200, l: 20, h: 125 }]; assert.deepEqual(ecrit(400, 340, signe, [...signe, ...partout]), ecrit(400, 340, signe, [])); assert.notDeepEqual(ecrit(400, 340, signe, []), ecrit(400, 340, [], []));
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(etat\.ruban && filetUtile\(vue, etat\)\) \{ for \(const p of entreeLentilles\.eviterRuban\) entreeLentilles\.eviterFilet\.push\(p\); prisesDuFilet\(entreeLentilles\.eviterFilet, d\.e\); \}/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(ecrit && filetUtile\(vue, etat, filetAvecBulle\(bulleVue\)\)\) \{ for \(const p of entreeLentilles\.eviterRuban\) entreeLentilles\.eviterFilet\.push\(p\); prisesDuFilet\(entreeLentilles\.eviterFilet, d\.e\); \}/);
 });
 
 // (décision 227, vu sur la vraie page à 1 400 px : le bord de la lumière de la Lame posait un accent sur « Coupe ») la toile de l'écran, au-dessus de celle du mot, lui laisse sa place

@@ -1,6 +1,7 @@
 // PLASMODE v2 — les mutations du lot T2b-10 (décisions 217 b, 218, 221 b et 224 du cahier du J3 ; docs/v2/s1/lot-t2b-10.md), sur le modèle de mutations-t2b6.mjs.
 // N : ce qui nourrit son cœur, dans la trame et à l'aperçu (218 a et c) ; F : le filet (218 b) ; L : la Lame s'arrête où s'arrête la portée (224 a) ; P : la coupe que l'écran propose (221 b) ;
-// A : le trait de la coupe d'Azur (224 d) ; C : la parade se cale sur la portée (224 c).
+// A : le trait de la coupe d'Azur (224 d) ; C : la parade se cale sur la portée (224 c) ;
+// G : le geste de la Lame (236) : qui elle coupe, l'aperçu qui le dit, un trait qui se voit, et que le doigt obtient.
 // Relevé : docs/v2/s1/releves/t2b10-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b10.mjs <copie> [--json] [--seules=N1,L1…]
@@ -14,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RE = 'src/logique/repas.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js', FI = 'src/interface/filet-coeur.js', CO = 'src/logique/coupe.js', TF = 'src/logique/trame-format.js', OF = 'src/interface/offre.js',
-  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js';
-const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], bras = ['tests/bras-coupe-228.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'];
+  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', HU = 'src/interface/hud.js', PP = 'src/jeu/principal.js';
+const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], bras = ['tests/bras-coupe-228.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'], geste = ['tests/geste-lame-236.test.mjs'], page = ['tests/doigt-236.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // N : ce qui nourrit son cœur (218 a et c, 217-2)
@@ -62,7 +63,7 @@ const MUTATIONS = [
   ['P10', 'sa ligne n\'est pas la dernière', PR, 'const MORDRE = 0, LAME = PROPOSITIONS.length - 1', 'const MORDRE = 0, LAME = PROPOSITIONS.length - 2', propose],
   ['P11', 'la Lame armée, la bulle reste', PR, "arme = etat.lame === true ? 'lame' : etat.arme;", 'arme = etat.arme;', propose],
   ['P12', 'elle ne revient jamais', PR, 'cause: traitQuiAffame, revient: REVIENT_LAME,', 'cause: traitQuiAffame, revient: 0,', propose],
-  ['P13', 'elle se redit au même trait', PR, 'calme: vue => traitQuiAffame(vue) === null }', 'calme: () => true }', propose],
+  ['P13', 'elle se redit au même trait', PR, 'calme: (vue, etat, echelle) => traitQuiAffame(vue, etat, echelle) === null }', 'calme: () => true }', propose],
   ['P14', 'la Lame armée, le trait s\'efface', PR, "if (!vue || !ouverte[LAME] || etat?.lame !== true || etat.fantome)", 'if (true)', propose],
   ['P15', 'il couvre l\'aperçu d\'une coupe', PR, ' || etat.fantome) { guide', ') { guide', propose],
   ['P16', 'l\'écran ne le dessine pas', EC, '    if (trait !== null) tracerTraitPropose(ctx, camera, trait, d.e);', '', propose],
@@ -108,6 +109,34 @@ const MUTATIONS = [
   ['U1', 'il redemande l\'endroit où l\'Appel s\'est usé', PO, '    if (a.finie >= 0) L.push(a.i);\n', '', automate],
   ['U2', 'une approche usée, il ne va pas à son cœur', PO, 'if (bras.etat === \'nourri\' && bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres = presser(', 'if (false) libres = presser(', automate],
   ['U3', 'il va à son cœur sans attendre qu\'une approche s\'use', PO, 'bras.coupe === null && memoire.approches.some(a => a.finie >= 0)) libres', 'bras.coupe === null) libres', automate],
+  // G : le geste de la Lame (236)
+  ['G1', 'le trait qui croise les deux corps coupe le joueur', OF, 'cible = q.rivale > 0 ? q.rivale : q.moi ? JOUEUR : q.loin;', 'cible = q.moi ? JOUEUR : q.rivale > 0 ? q.rivale : q.loin;', geste],
+  ['G2', 'la Lame arrêtée avant elle, le trait retombe sur le joueur', OF, ' if (rivale === 0) { compter(vue, c, true); rivale = plusGros(); }', '', geste],
+  ['G3', 'de deux rivales, la première venue', OF, ' || COMPTE[p] > COMPTE[q])) q = p;', ')) q = p;', geste],
+  ['G4', 'l\'aperçu dit « Trancher », sans dire qui', HU, "c.type === 'couper' ? `${quiEstCoupe(soucheCoupee(vue, c))} · ` : nom", 'nom', geste],
+  ['G5', 'rien n\'offre l\'autre corps', HU, 'if (e.autreCorps && m.fantome !== null) {', 'if (false) {', geste],
+  ['G6', 'le bouton ne change pas de corps', CT, 'annulerFantome(); lancer(o.autre, null, o.acte); return true;', 'return true;', geste],
+  ['G7', 'sans Appel libre, la coupe passe au joueur sans le dire', CT, '    lancer(c, null, autre);', '    if (raison !== 0) lancer(autre); else lancer(c, null, autre);', geste],
+  ['G8', 'sans Appel libre, elle se confirme', CT, 'if (offreCoupe()?.sansAppel === true) return refuserIci(COMMANDES.couper, RAISONS.aucunJeton);', '', geste],
+  ['G9', 'sans Appel libre, la jumelle ferme l\'aperçu', CT, 'if (A[AA_RAISON] === RAISONS.aucunJeton && offreCoupe() !== null) return;', '', geste],
+  ['G10', 'un Appel revenu, l\'aperçu reste grisé', CT, 'if (offreCoupe()?.sansAppel === true && libres() > 0) {', 'if (false) {', geste],
+  ['G11', 'l\'écran n\'a pas le bouton', EC, ' montrer(autre, corps);', '', geste],
+  ['G12', 'un trait d\'une case se propose', CP, 'if (l >= cases) return c;', 'return c;', propose],
+  ['G13', 'la Lame armée, le trait oublie l\'échelle de la carte', PR, 'traitQuiAffame(vue, etat, echelle)?.coupe', 'traitQuiAffame(vue)?.coupe', propose],
+  ['G14', 'le tracé garde les cases du doigt', CT, 'if (s !== null) return s.coupe;', '', page],
+  ['G15', 'il ne suit que dans un sens', CT, 'if (pres(b, sx0, sy0) && pres(a, sx1, sy1)) return { coupe: c, envers: true };', '', page],
+  ['G16', 'un seul bout suffit', CT, 'if (pres(a, sx0, sy0) && pres(b, sx1, sy1)) return', 'if (pres(a, sx0, sy0)) return', geste],
+  ['G17', 'à l\'envers, le ruban dit les parts de l\'endroit', CT, 'de: envers ? 1 - p.a : p.de, a: envers ? 1 - p.de : p.a };', 'de: p.de, a: p.a };', geste],
+  ['G18', 'la proposition change sous le doigt', CT, 'for (const c of [proposee, suivie]) {', 'for (const c of [proposee]) {', geste],
+  ['G19', 'la page ne la donne pas au contrôle', PP, '      controle.proposer(optionsEcranJ2.trait);', '      void controle.proposer;', page],
+  ['G20', 'la croix du clavier s\'aimante', CT, "const r = genre === 'croix' ? 1 : AIMANT_DOIGT;", 'const r = AIMANT_DOIGT;', geste],
+  // (G21, « prolongé, il coupe autre chose d'un bout », ôtée : le tracé s'aimante au trait, son sens ne compte plus)
+  ['G22', 'une rivale croisée dans l\'ombre se coupe', OF, 'compter(vue, c, true)', 'compter(vue, c)', geste],
+  ['G23', 'le trait proposé n\'a pas de mot sur la carte', LE, 'else if (motDuTrait(trait, camera, largeur, hauteur, eviterRuban, eviterFilet)) s.motRuban = MOT_RUBAN;', '', geste],
+  ['G24', 'son mot saute d\'une place à l\'autre', TO, 'for (let k = rang >= 0 ? -1 : 0; k < PLACES_MOT.length; k++)', 'for (let k = 0; k < PLACES_MOT.length; k++)', geste],
+  ['G25', 'un signe barre son mot', TO, 'if (contre(B, r, part, cote, largeur, hauteur) && !sousPanneau(B, eviter)) return q;', 'if (contre(B, r, part, cote, largeur, hauteur)) return q;', geste],
+  ['G26', 'la page ne dit pas au mot où sont les signes', PP, 'const ecrit = etat.ruban || entreeLentilles.trait !== null;', 'const ecrit = etat.ruban;', geste],
+  ['G27', 'au portrait, la bande de l\'aperçu s\'écrit sur la ligne du carnet', HU, 'const B = d.portrait && e.fantome ? bandeDe(d) : null;', 'const B = null;', geste],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

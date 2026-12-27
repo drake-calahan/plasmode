@@ -122,7 +122,7 @@ test('227 : le mot du trait que tu traces se met où ni les ciseaux, ni leur tig
   }
   assert.ok(changes > n / 10, `${changes} sur ${n}`);
   // la page donne ces places au mot, à chaque image d'un trait tenu ; la toile s'en sert (`eviterRuban`), et le reste de la carte n'en bouge pas
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(etat\.ruban\) \{ for \(const p of entreeLentilles\.eviterRessenti\) entreeLentilles\.eviterRuban\.push\(p\); if \(signesMontres\) signes\.prises\(entreeLentilles\.eviterRuban\); \}/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(ecrit\) \{ for \(const p of entreeLentilles\.eviterRessenti\) entreeLentilles\.eviterRuban\.push\(p\); if \(signesMontres\) signes\.prises\(entreeLentilles\.eviterRuban\); \}/);
   const ecrit = (eviterRuban) => {
     const v = lireVue([], {}), camera = cameraDe(v, 823, 707), mots = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? q => ({ width: 7 * q.length }) : (...q) => { if (k === 'fillText') mots.push(q); return { addColorStop() {} }; }), set: () => true });
     creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, { lentille: 0, ruban: { x0: 300, y0: 340, x: 400, y: 340, genre: 'lame', valide: true, de: 0, a: 1 } }, camera, { largeur: 823, hauteur: 707, u1: true, eviter: [], eviterRessenti: [], eviterRuban });

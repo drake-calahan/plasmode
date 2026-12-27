@@ -200,6 +200,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   // (S1-2c3, décision 172 b, 1) l'Appel que le glisser d'une Morsure pouvait vouloir dire, après [Mordre], l'ordre que le ruban disait ; caché sinon
   const ici = bouton('action', 'appelIci', fantome, texteBouton('appel'), () => controle.bouton('appelIci'));
   ici.hidden = true;
+  // (décision 236 b) la même coupe, sur l'autre corps que croise le trait ; caché sinon
+  const autre = bouton('action', 'autreCorps', fantome, '', () => controle.bouton('autreCorps'));
+  autre.hidden = true;
   // la pioche
   const pioche = creer('div', 'pioche', 'pioche', hud);
   const piocheTitre = creer('h2', null, null, pioche), piocheProfil = creer('div', null, 'profil', pioche);
@@ -652,8 +655,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       // Avant, écrit ici : « Morsure · + 23 − 8 … · 8 meurent · 3 tombent », « Épargner · Fantôme 40 % » (lot V1, M2)
       texte(fantomeTexte, m.fantome.texte);
       // (164 b) au portrait, les deux boutons l'un sous l'autre (48 px chacun), le texte à leur gauche sur les deux rangs
-      const loin = m.fantome.appelJusquici !== undefined, aussi = m.fantome.appelIci !== undefined, deux = loin || aussi, forme = deux && d.portrait ? 'grid' : 'flex';
-      montrer(jusquici, loin); if (loin) texte(jusquici, m.fantome.appelJusquici); texte(confirmer, m.fantome.confirmer); montrer(ici, aussi); if (aussi) texte(ici, m.fantome.appelIci);
+      const loin = m.fantome.appelJusquici !== undefined, aussi = m.fantome.appelIci !== undefined, corps = m.fantome.autreCorps !== undefined, deux = loin || aussi || corps, forme = deux && d.portrait ? 'grid' : 'flex';
+      montrer(jusquici, loin); if (loin) texte(jusquici, m.fantome.appelJusquici); texte(confirmer, m.fantome.confirmer); montrer(ici, aussi); if (aussi) texte(ici, m.fantome.appelIci); montrer(autre, corps); if (corps) texte(autre, m.fantome.autreCorps);
       if (fantome.style.display !== forme) {
         fantome.style.display = forme;
         fantome.style.gridTemplate = forme === 'grid' ? '48px 48px / minmax(0, 1fr) auto' : ''; fantome.style.gridAutoFlow = forme === 'grid' ? 'column' : ''; fantomeTexte.style.gridRow = forme === 'grid' ? '1 / 3' : '';

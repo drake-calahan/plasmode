@@ -188,7 +188,7 @@ export const PROPOSITIONS = Object.freeze([
   ligne({ id: 'dabord', ordre: 'dabord', notion: 'priorite', texte: null, cause: null }),
   ligne({ id: 'lever', bouton: 'lever', notion: 'tenir', lache: 1, cause: causeLever, revient: REVIENT_LEVER, calme: vue => causeLever(vue) === null }),
   // (décision 221 b) la coupe après laquelle son cœur ne mange plus ; une recherche sur les traits à portée : une lecture sur deux
-  ligne({ id: 'lame', ordre: 'lame', notion: 'coupe', tousLes: 2, cause: traitQuiAffame, revient: REVIENT_LAME, calme: vue => traitQuiAffame(vue) === null }),
+  ligne({ id: 'lame', ordre: 'lame', notion: 'coupe', tousLes: 2, cause: traitQuiAffame, revient: REVIENT_LAME, calme: (vue, etat, echelle) => traitQuiAffame(vue, etat, echelle) === null }),
 ]);
 const MORDRE = 0, LAME = PROPOSITIONS.length - 1, TOUTES = (1 << PROPOSITIONS.length) - 1;
 const dite = (p, c) => ({ id: p.id, ordre: p.ordre, bouton: p.bouton, numero: c.numero ?? 0, texte: p.texte, x: c.x, y: c.y });
@@ -215,7 +215,7 @@ export function dangerDate(vue) {
 /**
  * Les propositions d'une partie d'un lieu. `notions` : celles du lieu ; `vues` : le masque des lignes déjà dites ici. Rend `{ trame(vue, temps,
  * ctx), avancer(temps, ctx), proposition(), fermer(), vues(), version() }` ; ctx : `{ etat (du contrôle), rencontre (vrai : une bulle de première
- * rencontre est montrée), carte (vrai : une carte pleine) }`. proposition() rend la même forme que la bulle de rencontres.js, plus
+ * rencontre est montrée), carte (vrai : une carte pleine), echelle (236 c : les px d'une case à l'écran) }`. proposition() rend la même forme que la bulle de rencontres.js, plus
  * `ordre` (la case qui bat) et `bouton`, un objet repris, ou null ; version() change dès que ce qu'elle rend change.
  */
 export function creerPropositions({ notions = null, vues = 0 } = {}) {
@@ -255,11 +255,11 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
         for (let k = 0; k < n; k++) {
           const p = PROPOSITIONS[k];
           if (ouverte[k] && p.revient > 0 && finie(k)) {
-            if (p.calme(vue)) calme[k] = 1;
+            if (p.calme(vue, etat, ctx.echelle)) calme[k] = 1;
             if (calme[k] === 1 && temps - dite[k] >= p.revient) { reste[k] = DUREE_PROPOSITION; vu &= ~(1 << k); manque[k] = 0; }
           }
           if (!ouverte[k] || finie(k) || lecture % p.tousLes !== 0) continue;
-          const c = p.cause(vue, etat); lieux[k].coupe = c?.coupe ?? null;
+          const c = p.cause(vue, etat, ctx.echelle); lieux[k].coupe = c?.coupe ?? null;
           if (c !== null) { lieux[k].numero = c.numero ?? 0; manque[k] = 0; tient[k]++; if (lieux[k].x !== c.x || lieux[k].y !== c.y) { lieux[k].x = c.x; lieux[k].y = c.y; if (k === montree) version++; } }
           else if (tient[k] < p.tient) tient[k] = 0;
           else if (++manque[k] >= p.lache && !(p.bouton === null && k === montree && DUREE_PROPOSITION - reste[k] < LECTURE_MIN)) { manque[k] = 0; if (k === montree || (vu & (1 << k)) !== 0) finir(k); else tient[k] = 0; }   // montrée, elle est dite
@@ -285,12 +285,12 @@ export function creerPropositions({ notions = null, vues = 0 } = {}) {
     },
     /**
      * (Décision 221 b) Le trait à suivre, { x0, y0, x1, y1 } en cellules, ou null : avec sa bulle, puis tant que la Lame est armée, même sans la bulle, s'il y en a un ; pas pendant l'aperçu d'une
-     * coupe, qui montre la sienne. Relu tous les PAS_PROPOSITION tics.
+     * coupe, qui montre la sienne. Relu tous les PAS_PROPOSITION tics. (236 c) `echelle` : les px d'une case, il en fait 24 au moins.
      */
-    trait(vue, etat) {
+    trait(vue, etat, echelle) {
       if (montree === LAME) return lieux[LAME].coupe;
       if (!vue || !ouverte[LAME] || etat?.lame !== true || etat.fantome) { guide.tic = -Infinity; return null; }
-      if (Math.abs(vue.tic - guide.tic) >= PAS_PROPOSITION) { guide.tic = vue.tic; guide.coupe = traitQuiAffame(vue)?.coupe ?? null; }
+      if (Math.abs(vue.tic - guide.tic) >= PAS_PROPOSITION) { guide.tic = vue.tic; guide.coupe = traitQuiAffame(vue, etat, echelle)?.coupe ?? null; }
       return guide.coupe;
     },
     /** La croix : elle s'en va, et reste dite. */

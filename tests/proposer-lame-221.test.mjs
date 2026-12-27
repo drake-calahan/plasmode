@@ -5,9 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
-import { traitQuiAffame } from '../src/interface/coupe-proposee.js';
+import { traitQuiAffame, TRAIT_MIN, CASES_TRAIT } from '../src/interface/coupe-proposee.js';
 import { PROPOSITIONS, PAS_PROPOSITION, DUREE_PROPOSITION, REVIENT_LAME, creerPropositions, proposer } from '../src/interface/propositions.js';
-import { refusCoupe, traitALaPortee } from '../src/interface/offre.js';
+import { coupeDuTrait, refusCoupe, surLaLame, traitALaPortee } from '../src/interface/offre.js';
 import { TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
 import { filetAvecBulle } from '../src/interface/filet-coeur.js';
 import { SIGNE_REPAS } from '../src/interface/premieres.js';
@@ -69,6 +69,35 @@ test('221 (b) : rien si un autre flocon le nourrit encore, si la Lame n\'y porte
   assert.equal(trait(scene({ vides: [] })), null, 'il a deux flocons'); assert.equal(trait(scene({ k: null })), null, 'trop loin');
   assert.equal(trait(scene({ libres: 0 })), null, 'sans Appel'); assert.equal(trait(scene({ voit: (i, c) => i !== c })), null, 'caché'); assert.equal(trait(scene({ vides: [3, 4] })), null, 'affamé');
 });
+/** La case du trait la plus proche de celle du chemin : la lumière se réduit autour d'elle. */
+const milieuDe = ({ coupe: c, x, y }) => { let r = null, d = Infinity; for (let k = 0; k <= 40; k++) { const a = Math.round(c.x0 + (c.x1 - c.x0) * k / 40), b = Math.round(c.y0 + (c.y1 - c.y0) * k / 40), e = Math.hypot(a - x, b - y); if (e < d) { d = e; r = { x: a, y: b }; } } return r; };
+// (décision 236 c, vu sur quarante et une propositions : treize traits de moins de quatre cases, deux de zéro ; la bulle disait « Coupe ici » et rien n'était dessiné)
+test('236 (c) : un trait proposé fait 24 px au moins, prolongé dans son axe tant que la coupe reste la même, dans les deux sens ; s\'il ne peut pas l\'être, rien n\'est proposé', () => {
+  assert.equal(TRAIT_MIN, 24); assert.ok(CASES_TRAIT * 3.6 >= TRAIT_MIN - 1e-9, 'à 390 px, toute la carte à l\'écran : 3,6 px la case'); let courts = 0, vus = 0; const long = c => Math.hypot(c.x1 - c.x0, c.y1 - c.y0);
+  for (const k of [6, 14, 22, 30]) {
+    const s = scene({ k }), sombre = (v, t, garde) => { for (let i = 0; i < v.N; i++) if (Math.hypot(i % v.W - t.x, Math.floor(i / v.W) - t.y) > garde) v.porteeLame[i] = 0; };   // (la lumière réduite autour de la case du chemin : ce que le bord d'un corps donne)
+    s.lire(v => {
+      const p = traitQuiAffame(v), t = p === null ? null : milieuDe(p); if (t === null) return; vus++;
+      for (const garde of [0, 1, 1.5, 2, 3]) for (const echelle of [3.6, 5.73, 8.9]) {
+        const Z = v.porteeLame.slice(); sombre(v, t, garde); const q = traitQuiAffame(v, null, echelle);
+        if (q !== null) {
+          const c = q.coupe, l = long(c); assert.ok(l * echelle >= TRAIT_MIN - 1e-9, `${k}, ${garde}, ${echelle} : ${(l * echelle).toFixed(1)} px`); if (garde <= 1) courts++;
+          for (const d of [c, { ...c, x0: c.x1, y0: c.y1, x1: c.x0, y1: c.y0 }]) { const m = traitALaPortee(v, d); assert.ok(surLaLame(m, q.x, q.y), 'la part qui coupe prend le chemin'); assert.equal(refusCoupe(v, d, q.x, q.y), 0); assert.equal(coupeDuTrait(v, d).cible, AZUR); }
+        }
+        v.porteeLame.set(Z);
+      }
+      // une autre lumière sur son axe, des deux côtés : prolongé, il couperait là-bas : rien, ou un trait qui n'y va pas
+      const Z = v.porteeLame.slice(); sombre(v, t, 0); for (let i = 0; i < v.N; i++) { const d = Math.max(Math.abs(i % v.W - t.x), Math.abs(Math.floor(i / v.W) - t.y)); if (d === 2 || d === 3) v.porteeLame[i] = Z[i] | F.PL_TRAIT; }
+      const q = traitQuiAffame(v, null, 3.6); if (q !== null) for (const d of [q.coupe, { ...q.coupe, x0: q.coupe.x1, y0: q.coupe.y1, x1: q.coupe.x0, y1: q.coupe.y0 }]) assert.ok(surLaLame(traitALaPortee(v, d), q.x, q.y)); v.porteeLame.set(Z);
+    });
+  }
+  assert.ok(vus >= 3 && courts >= 6, `${vus} scènes, ${courts} traits courts prolongés`);
+});
+test('236 (c) : la page donne son échelle : le trait se prolonge quand la carte est petite ; il n\'y a pas de « Coupe ici » sans trait', () => {
+  const s = scene(), Q = creerPropositions({ notions: NOTIONS }), t = milieuDe(trait(s)), voir = (tic, etat, echelle) => s.lire(v => { for (let i = 0; i < v.N; i++) if (Math.hypot(i % v.W - t.x, Math.floor(i / v.W) - t.y) > 1) v.porteeLame[i] = 0; v.tic = tic; const ctx = { etat, echelle }; Q.avancer(tic / 10, ctx); Q.trame(v, tic / 10, ctx); return Q.trait(v, etat, echelle); });
+  for (const k of [5, 10, 15, 20]) voir(k, {}, 3.6); assert.equal(Q.proposition()?.id, 'lame'); const l = c => Math.hypot(c.x1 - c.x0, c.y1 - c.y0), c = voir(25, {}, 3.6); assert.ok(l(c) * 3.6 >= TRAIT_MIN); const d = voir(40, { lame: true }, 9); assert.ok(l(d) * 9 >= TRAIT_MIN && l(d) < l(c), `${l(c)} puis ${l(d)}`);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /contexte\.echelle = camera\.echelle/);
+});
 test('221 (b), 217-2 : le trait ne sort que de ce que l\'écran montre : un détour caché autour de lui n\'y change rien ; vu, il se tait ou en trouve un autre', () => {
   const pont = s => {
     const { m, L, bras } = s, a = bras[7], b = bras[21], az = m.organismes[AZUR], y0 = Math.min((a / L) | 0, (b / L) | 0) - 5, l = [];   // un pont par-dessus la coupe : cinq cases plus haut, d'une case du bras à une autre
@@ -114,7 +143,7 @@ test('221 (b) : à l\'écran, le trait proposé est en tirets vifs entre deux ba
   const px = (x, y) => { const q = { x: 0, y: 0 }; versEcranDans(camera, x + 0.5, y + 0.5, q); return [q.x, q.y]; }, pres = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
   assert.equal(traits.length, 3); assert.deepEqual(traits.map(q => q.tirets), [true, false, false]); assert.ok(pres(traits[0].de, px(t.x0, t.y0)) && pres(traits[0].a, px(t.x1, t.y1)));
   for (const [k, bout] of [[1, traits[0].de], [2, traits[0].a]]) assert.ok(pres([(traits[k].de[0] + traits[k].a[0]) / 2, (traits[k].de[1] + traits[k].a[1]) / 2], bout), 'une barre à chaque bout');
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /optionsEcranJ2\.trait = rencontres \? propositions\.trait\(vue, etat\) : null/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeLentilles\.trait = rencontres \? propositions\.trait\(vue, etat, camera\.echelle\) : null[\s\S]+optionsEcranJ2\.trait = entreeLentilles\.trait;/);
 });
 test('221 (b) et 218 (b) : le filet se montre avec elle, comme avec sa première fois ; une autre bulle, ou une bulle qui part, ne l\'appelle pas', () => {
   assert.equal(filetAvecBulle({ id: 'lame', partante: false }), true); assert.equal(filetAvecBulle({ id: 'signe-repas', signe: SIGNE_REPAS, partante: false }), true);
@@ -169,10 +198,15 @@ test('221 (b), 217-1 : un flocon à une case de ce qui reste, un bout d\'elle à
   // un bras part du cœur en diagonale : la règle le dit coupé de lui tant que ses deux coins sont pris ; tes cellules peuvent mourir, un mur non
   const biais = [...segment(75, 59, 75, 50), ...segment(75, 50, 90, 50), ...segment(90, 50, 90, 60)]; assert.deepEqual([dit({ plus: biais, moi: [[76, 59], [75, 60]] }), dit({ plus: biais, murs: [[76, 59], [75, 60]] })], [false, true], 'une diagonale');
 });
-test('221 (b) : le trait proposé coupe d\'un bout à l\'autre : ses cases, lues par demi-pas comme la règle les lit, sont toutes à portée', () => {
-  for (const k of [6, 10, 14, 18, 22, 26, 30]) { const s = scene({ k }), t = trait(s); if (t !== null) assert.equal(s.lire(v => traitALaPortee(v, t.coupe) === t.coupe), true, `case ${k}`); }
+// (refondu, décision 236 c : un trait trop court se prolonge dans l'ombre pour se voir. Forme d'avant : toutes ses cases à portée, toujours)
+test('221 (b), 236 (c) : le trait proposé coupe d\'un bout à l\'autre : ses cases, lues par demi-pas comme la règle les lit, sont toutes à portée ; ou, prolongé, une seule part éclairée, la même dans les deux sens, prend son chemin', () => {
+  const entier = (v, t) => {
+    const c = t.coupe, court = traitALaPortee(v, c); if (court === c) return true; const e = traitALaPortee(v, { ...c, x0: c.x1, y0: c.y1, x1: c.x0, y1: c.y0 }), long = q => Math.hypot(q.x1 - q.x0, q.y1 - q.y0);
+    return surLaLame(court, t.x, t.y) && surLaLame(e, t.x, t.y) && Math.hypot(e.x0 - court.x1, e.y0 - court.y1) < 1.5 && Math.hypot(e.x1 - court.x0, e.y1 - court.y0) < 1.5 && long(court) < CASES_TRAIT && long(c) < CASES_TRAIT + 2.5;
+  };
+  for (const k of [6, 10, 14, 18, 22, 26, 30]) { const s = scene({ k }), t = trait(s); if (t !== null) assert.equal(s.lire(v => entier(v, t)), true, `case ${k}`); }
   // un escalier de lumière : ses cases se touchent par les coins, le demi-pas entre deux tombe dans l'ombre
-  const v = fabrique(); v.porteeLame.fill(0); for (const q of [[83, 61], [84, 60], [85, 59]]) v.porteeLame[un(q)] = F.PL_TRAIT; const t = traitQuiAffame(v); if (t !== null) assert.equal(traitALaPortee(v, t.coupe), t.coupe);
+  const v = fabrique(); v.porteeLame.fill(0); for (const q of [[83, 61], [84, 60], [85, 59]]) v.porteeLame[un(q)] = F.PL_TRAIT; const t = traitQuiAffame(v); if (t !== null) assert.ok(entier(v, t));
   // quatre cases éclairées en travers de son bras : le trait de la première à la dernière sort de la lumière en route, celui de deux d'entre elles, non
-  const w = fabrique(); w.porteeLame.fill(0); for (const q of [[80, 60], [80, 61], [80, 62], [81, 63]]) w.porteeLame[un(q)] = F.PL_TRAIT; const q = traitQuiAffame(w); assert.notEqual(q, null); assert.equal(traitALaPortee(w, q.coupe), q.coupe);
+  const w = fabrique(); w.porteeLame.fill(0); for (const q of [[80, 60], [80, 61], [80, 62], [81, 63]]) w.porteeLame[un(q)] = F.PL_TRAIT; const q = traitQuiAffame(w); assert.notEqual(q, null); assert.ok(entier(w, q));
 });

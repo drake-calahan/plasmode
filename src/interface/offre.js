@@ -207,7 +207,9 @@ export function refusCoupe(vue, c, x = -1, y = -1) {
   if (x >= 0 ? !surLaLame(court, x, y) : court !== c && !prend(vue, court)) return REFUS_ECRAN.courte;
   return vue.jetons[JE_LIBRES] <= 0 ? RAISONS.aucunJeton : 0;
 }
-const MORCEAU = new Float64Array(6), RAYON2 = 2.25;   // (P.rayonCoupe, une cellule et demie, au carré)
+/** (J2, décision 91 a, J2-60) Le rayon de coupe du joueur (P.rayonCoupe de parametres.js, en cellules). */
+export const RAYON_COUPE = 1.5;
+const MORCEAU = new Float64Array(6), RAYON2 = RAYON_COUPE * RAYON_COUPE;
 /**
  * (Décision 224 a) Ce que coupera ce trait chez une rivale : `{ …c, x0, y0, x1, y1, de, a }`, arrêté où s'arrête la portée, `de` et `a` ses parts du trait (0 à 1) ; `c` même s'il coupe en entier, ou
  * dans un lieu où la portée ne l'arrête pas (PL_TRAIT nulle part) ; null s'il n'a aucune case à portée. Qui trace, montre ou propose un trait le lit ici, et nulle part ailleurs.
@@ -224,6 +226,35 @@ export function traitALaPortee(vue, c) {
 export function surLaLame(c, x, y) {
   const u = c.x1 - c.x0, v = c.y1 - c.y0, d = u * u + v * v, t = d > 0 ? Math.max(0, Math.min(1, ((x - c.x0) * u + (y - c.y0) * v) / d)) : 0;
   return (x - c.x0 - t * u) ** 2 + (y - c.y0 - t * v) ** 2 <= RAYON2;
+}
+const COMPTE = new Int32Array(5), CORPS = { rivale: 0, moi: false, loin: 0 };
+// les cellules de chaque corps vivant sous la Lame de `c`, dans COMPTE ; `vives` : celles qui sont dans la lumière, sans regarder où elle s'arrête
+function compter(vue, c, vives = false) {
+  COMPTE.fill(0);
+  for (let y = Math.max(0, Math.min(c.y0, c.y1) - 2); y <= Math.min(vue.H - 1, Math.max(c.y0, c.y1) + 2); y++) for (let x = Math.max(0, Math.min(c.x0, c.x1) - 2); x <= Math.min(vue.W - 1, Math.max(c.x0, c.x1) + 2); x++) {
+    const p = vue.proprio[y * vue.W + x]; if (p >= 1 && p <= 4 && surLaLame(c, x, y) && (!vives || (vue.porteeLame[y * vue.W + x] & (PL_TRAIT | PL_BOUT)) !== 0)) COMPTE[p]++;
+  }
+}
+const plusGros = () => { let q = 0; for (let p = 2; p < COMPTE.length; p++) if (COMPTE[p] > 0 && (q === 0 || COMPTE[p] > COMPTE[q])) q = p; return q; };
+/**
+ * (Décision 236 a) Les corps que croise un trait de la Lame, d'où qu'il parte : `rivale`, celle dont il croise une cellule dans la lumière (celle que la Lame prend, la plus prise s'il y en a deux ; sinon, celle devant qui elle s'arrête, et l'écran le dit), 0 sans ; `moi`, il prend
+ * une cellule du joueur ; `loin`, une rivale croisée hors de la lumière seulement. L'objet rendu est repris. Forme d'avant : le propriétaire de la première cellule croisée ; là où deux corps se
+ * touchent, le trait proposé contre Azur coupait le joueur vingt fois sur quarante et une d'un bout, dix de l'autre.
+ */
+export function corpsDuTrait(vue, { x0, y0, x1, y1 }) {
+  const c = { type: 'couper', x0, y0, x1, y1, cible: 0 }; compter(vue, c); const moi = COMPTE[JOUEUR] > 0; let loin = plusGros(), rivale = 0;
+  if (loin > 0) { const court = traitALaPortee(vue, { ...c, cible: loin }); if (court !== null) { compter(vue, court); rivale = plusGros(); } if (rivale === 0) { compter(vue, c, true); rivale = plusGros(); } }
+  CORPS.rivale = rivale; CORPS.moi = moi; CORPS.loin = rivale > 0 ? 0 : loin; return CORPS;
+}
+/** (Décision 236 a) La commande de la Lame pour ce trait : la rivale qu'il croise dans la lumière, sinon le joueur, sinon la rivale qu'il croise plus loin (l'écran dit pourquoi elle ne se coupe pas) ; null dans le vide. */
+export function coupeDuTrait(vue, t) {
+  const { x0, y0, x1, y1 } = t, q = corpsDuTrait(vue, t), cible = q.rivale > 0 ? q.rivale : q.moi ? JOUEUR : q.loin;
+  return cible === 0 ? null : cible === JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible };
+}
+/** (Décision 236 b) La même coupe sur l'autre corps que ce trait croise dans la lumière, ou null s'il n'en croise qu'un. */
+export function autreCorps(vue, c) {
+  const q = corpsDuTrait(vue, c), { x0, y0, x1, y1 } = c; if (q.rivale === 0 || !q.moi) return null;
+  return c.cible > 0 && c.cible !== JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible: q.rivale };
 }
 // une cellule vue de la cible est-elle sous la Lame ?
 function prend(vue, c) {

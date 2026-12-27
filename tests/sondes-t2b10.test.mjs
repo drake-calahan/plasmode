@@ -8,10 +8,10 @@ import { mesurerPlan } from '../tools/sondes/plans-contact.mjs';
 import { REACTION } from '../tools/sondes/suivre-ecran.mjs';
 import { mesurer, resumer } from '../tools/sondes/verite-218.mjs';
 
-const COMPTES = { N: 9, F: 6, L: 12, P: 17, C: 3, U: 3, A: 27 };
+const COMPTES = { N: 9, F: 6, L: 12, P: 17, C: 3, U: 3, A: 27, G: 26 };
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
 
-test('fumée : tools/sondes/mutations-t2b10.mjs porte le repas (N), le filet (F), la Lame (L), la proposition (P), la parade (C), l\'automate de Premier contact (U) et le trait d\'Azur (A) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
+test('fumée : tools/sondes/mutations-t2b10.mjs porte le repas (N), le filet (F), la Lame (L), la proposition (P), la parade (C), l\'automate de Premier contact (U) le trait d\'Azur (A) et le geste de la Lame (G) ; chaque motif une fois, chaque texte muté se lit ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t2b10.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = l.map(m => m.id), par = {}; for (const id of ids) par[id[0]] = (par[id[0]] ?? 0) + 1;
   assert.deepEqual(par, COMPTES); assert.equal(new Set(ids).size, ids.length); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));

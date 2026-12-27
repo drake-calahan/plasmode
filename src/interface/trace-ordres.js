@@ -202,16 +202,27 @@ const RAYON_DOIGT = 22;
 // (décision 235) le mot de la Lame, barré au-dessus du doigt : contre son trait, à ECART_TRAIT px, au-dessus puis au-dessous, de son milieu vers le bout d'où il part ; puis au-delà de ce bout. Hors du
 // doigt, de l'écran et de ce que tient `eviter` ; faux, sans place, et `B` ne vaut rien
 const ECART_TRAIT = 8;
-function contreLeTrait(B, { x0, y0, x1, y1 }, largeur, hauteur, eviter) {
-  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); if (!(l > 0)) return false; const u = dx / l, w = dy / l, cote = u < 0 ? 1 : -1, m = 4;
-  for (let k = 0; k < 7; k++) {
-    // de côté, le mot s'écarte du trait de ce qu'il tient en travers ; au bout, de ce qu'il tient en long
-    const n = k < 6, ex = n ? (k % 2 === 0 ? cote : -cote) * -w : -u, ey = n ? (k % 2 === 0 ? cote : -cote) * u : -w, d = ECART_TRAIT + Math.abs(ex) * B.l / 2 + Math.abs(ey) * B.h / 2, part = n ? 0.5 - 0.25 * (k >> 1) : 0;
-    B.x = x0 + dx * part + ex * d; B.y = y0 + dy * part + ey * d;
-    if (B.x - B.l / 2 < m || B.x + B.l / 2 > largeur - m || B.y - B.h / 2 < m || B.y + B.h / 2 > hauteur - m) continue;
-    if (Math.hypot(Math.max(0, Math.abs(x1 - B.x) - B.l / 2), Math.max(0, Math.abs(y1 - B.y) - B.h / 2)) >= RAYON_DOIGT && !sousPanneau(B, eviter)) return true;
-  }
+function contreLeTrait(B, r, largeur, hauteur, eviter) {
+  for (let k = 0; k < 7; k++) if (contre(B, r, k < 6 ? 0.5 - 0.25 * (k >> 1) : 0, k < 6 ? 1 - 2 * (k % 2) : 0, largeur, hauteur) && Math.hypot(Math.max(0, Math.abs(r.x1 - B.x) - B.l / 2), Math.max(0, Math.abs(r.y1 - B.y) - B.h / 2)) >= RAYON_DOIGT && !sousPanneau(B, eviter)) return true;
   return false;
+}
+// `B` contre ce trait, à la hauteur de sa `part` : au-dessus (`cote` 1), au-dessous (-1), ou au-delà de ce bout-là (0) ; faux hors de l'écran. De côté, le mot s'écarte du trait de ce qu'il tient en
+// travers ; au bout, de ce qu'il tient en long
+function contre(B, { x0, y0, x1, y1 }, part, cote, largeur, hauteur) {
+  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); if (!(l > 0)) return false; const u = dx / l, w = dy / l, c = u < 0 ? cote : -cote, bout = part > 0.5 ? 1 : -1, m = 4;
+  const ex = cote !== 0 ? c * -w : bout * u, ey = cote !== 0 ? c * u : bout * w, d = ECART_TRAIT + Math.abs(ex) * B.l / 2 + Math.abs(ey) * B.h / 2;
+  B.x = x0 + dx * part + ex * d; B.y = y0 + dy * part + ey * d;
+  return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
+}
+// (part, côté) : du milieu vers les bouts, au-dessus puis au-dessous ; au-delà d'un bout, puis de l'autre
+const PLACES_MOT = Object.freeze([[0.5, 1], [0.5, -1], [0.25, 1], [0.25, -1], [0.75, 1], [0.75, -1], [0, 1], [0, -1], [1, 1], [1, -1], [0, 0], [1, 0]]);
+/**
+ * (Décision 236 c) La place de « Coupe ici » contre le trait `r` que l'écran propose ({ x0, y0, x1, y1 }, px), son centre, dans `B` (l et h donnés) : à ECART_TRAIT px de lui, hors de l'écran jamais, hors de
+ * ce que tient `eviter`. Rend son rang, ou -1 : aucune place, rien ne s'écrit (227 : un mot ne se fait jamais barrer). `rang` : celui de l'image d'avant, gardé tant qu'il est libre.
+ */
+export function poserMotTrait(B, r, largeur, hauteur, eviter = JALONS_VIDES, rang = -1) {
+  for (let k = rang >= 0 ? -1 : 0; k < PLACES_MOT.length; k++) { const q = k < 0 ? rang : k, [part, cote] = PLACES_MOT[q]; if (contre(B, r, part, cote, largeur, hauteur) && !sousPanneau(B, eviter)) return q; }
+  return -1;
 }
 /**
  * (Décision 211, au doigt) La place du mot d'un ruban, son centre, dans `B` ({ x, y, l, h }, l et h donnés) : `haut` px au-dessus du doigt (x1, y1) ; si un panneau ou une ligne de l'écran (`eviter`)

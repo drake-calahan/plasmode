@@ -28,7 +28,7 @@ import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteF
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
-import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban, sousPanneau } from './trace-ordres.js';
+import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban, poserMotTrait, sousPanneau } from './trace-ordres.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
 import { rangCoeurAzur } from './coeur-perdu.js';
@@ -1294,6 +1294,8 @@ function glyphesSites(vue, camera, sortie) {
 // (sprint S1, lot S1-1b) le mot du ruban d'un glisser qui porte l'ordre Tenir
 /** (S1-1d) Le mot du trait de coupe. */
 const TEXTE_COUPE = 'Coupe';
+/** (Décision 236 c) Le mot du trait que l'écran propose, contre lui ; le même que celui de sa bulle. */
+const TEXTE_ICI = 'Coupe ici';
 const TEXTE_TENIR = 'Tenir';
 /** (décision 163 a) Le mot écrit au bout du ruban, par le genre de l'ordre ; tout autre : « Appel ». Avant, une Morsure s'y lisait « Appel ». */
 const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure', relier: 'Relier' });
@@ -1569,9 +1571,17 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     texte(r.texte, poserRuban(MOT_RUBAN, r, haut, largeur, hauteur, eviter));   // (décision 211) hors des panneaux et de la ligne écrite sur la carte
   }
 
+  // (décision 236 c) « Coupe ici », contre le trait que l'écran propose (propositions.js, trait ; ecran-j2.js le dessine) ; hors du filet s'il reste une place ; faux, sans place
+  const TRAIT_PX = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, coin = { x: 0.5, y: 0.5 }; let rangMot = -1;
+  function motDuTrait(c, camera, largeur, hauteur, eviter, filet) {
+    versEcranDans(camera, c.x0 + 0.5, c.y0 + 0.5, coin); TRAIT_PX.x0 = coin.x; TRAIT_PX.y0 = coin.y; versEcranDans(camera, c.x1 + 0.5, c.y1 + 0.5, coin); TRAIT_PX.x1 = coin.x; TRAIT_PX.y1 = coin.y;
+    MOT_RUBAN.l = mesurer(TEXTE_ICI); MOT_RUBAN.h = hauteurEtiquette; const r = filet.length > 0 ? poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, filet, rangMot) : -1;
+    rangMot = r >= 0 ? r : poserMotTrait(MOT_RUBAN, TRAIT_PX, largeur, hauteur, eviter, rangMot); if (rangMot >= 0) texte(TEXTE_ICI, MOT_RUBAN); return rangMot >= 0;
+  }
+
   // (lot U1d, U1-12) `avantTrace(s)` : appelée entre la scène et son tracé ; elle rend les puces des premières apparitions
   // (modeleHud, m.emergences), auxquelles les chiffres de la lentille cèdent (cederAuxPuces)
-  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, coeurPerdu = -1, avantTrace = null, ressenti = null, eviterRessenti = eviter, eviterRuban = eviterRessenti, eviterFilet = AUCUNE_PLACE, carnet = null, sansTombe = false, muets = null } = {}) {
+  function dessiner(vue, etat, camera, { largeur = camera.largeurEcran, hauteur = camera.hauteurEcran, emergences = [], j2 = null, eviter = AUCUNE_PLACE, echelle = 1, u1 = false, azur = null, coeurPerdu = -1, avantTrace = null, ressenti = null, eviterRessenti = eviter, eviterRuban = eviterRessenti, eviterFilet = AUCUNE_PLACE, trait = null, carnet = null, sansTombe = false, muets = null } = {}) {
     d = densite() || 1;
     echelleA(echelle);
     const l = Math.max(1, Math.round(largeur * d)), h = Math.max(1, Math.round(hauteur * d));
@@ -1690,6 +1700,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     }
     // le ruban « Appel »
     if (s.ruban) { tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRuban, eviterFilet); s.motRuban = MOT_RUBAN; }   // (227) sa place : la toile de l'écran, au-dessus, la lui laisse
+    else if (trait === null) rangMot = -1; else if (motDuTrait(trait, camera, largeur, hauteur, eviterRuban, eviterFilet)) s.motRuban = MOT_RUBAN;
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
     // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
     // mettrait chacun en boîte à l'appel de la toile)
