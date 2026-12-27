@@ -81,7 +81,7 @@ test('244 : « bras coupé », le mot de la croix, à la puce, à la plaque, à 
   assert.deepEqual([EV.deliePortrait(1, 0), EV.deliePortrait(2, -14)], ['1 coupé, ±\u00a00\u00a0S', '2 coupés, −14\u00a0S'], 'vu à 390 : « 1 coupé, ± », puis « 0 S » à la ligne ; sa perte ne se coupe pas en deux');
   assert.match(net(A1.BULLES_TEXTES.delie.texte(-9)), /^Bras coupé : cette part de ton corps n'est plus reliée au cœur\. /);
   assert.equal(net(A1.BULLES_TEXTES.pont.texte()), 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.');
-  assert.equal(net(R.MORSURE_DELIEE), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord.'); assert.equal(net(A1.EFFETS_CRANS[0]), 'un seul chemin, fragile'); assert.equal(ICONES.delies, 'Bras coupés');
+  assert.equal(net(R.MORSURE_DELIEE), 'Ce bout est coupé de ton cœur. Recouds-le d\'abord.'); assert.equal(net(A1.EFFETS_CRANS[0]), 'un chemin seul, fragile'); assert.equal(ICONES.delies, 'Bras coupés');
   // aucun texte de l'écran ne le garde : les chaînes de ces fichiers, sans leurs commentaires
   for (const nom of ['acte1', 'acte2', 'eveil', 'ressenti', 'gain', 'parades', 'signes', 'fins', 'structures', 'ordres', 'campagne']) {
     const texte = readFileSync(new URL(`../src/interface/textes/${nom}.js`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/\s\/\/ .*$|^\/\/.*$/, '')).join('\n');
