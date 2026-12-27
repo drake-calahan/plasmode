@@ -834,13 +834,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (boutons) boutons.replaceChildren(l);
   }
   /** (T3-3) Une ligne d'une carte de fin ne commence ni par une ponctuation, ni par un point médian : « · Alliance 55 % ». */
-  const surUneCarte = t => insecable(t).replaceAll(' ·', '\u00a0·');
+  const pointColle = t => t.replaceAll(' ·', '\u00a0·');
   /** La carte de fin d'un lieu (`carte` : seance.issue()). */
   function montrerFin(carte) {
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes'), mo = carteFinLieuModele(carte);
     // (décision 159 b) la cause juste sous le titre, sur des lignes courtes. (Décision 250 b) chacune à son rang : la première ligne, la plus grande ; les causes, blanches ; le geste, jaune ; le lieu, la durée et le
     // pic sur une seule ligne grise (hud.js, STYLE). Forme d'avant : toutes pareilles, et l'en-tête sur trois lignes
-    const ligne = (genre, dit, dans = lignes) => { const l = creer('div', null, null, dans); l.textContent = surUneCarte(dit); if (genre) l.setAttribute('data-genre', genre); return l; };
+    const ligne = (genre, dit, dans = lignes) => { const l = creer('div', null, null, dans); l.textContent = insecable(pointColle(dit)); if (genre) l.setAttribute('data-genre', genre); return l; };
     for (const b of mo.blocs) ligne(b.genre, b.texte);
     ligne('entete', mo.lignes.slice(0, ENTETE_FIN).join(' · '));
     // (250 c) les axes et le Profil d'une victoire, pliés sous un mot à toucher
@@ -864,7 +864,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   function montrerFinActe(carte) {
     const mo = carteFinActeModele({ sort: carte.sort, profil: carte.profil, locus: carte.locus, allele: carte.allele });
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
-    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = surUneCarte(l);
+    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = insecable(pointColle(l));
     if (Array.isArray(carte.boutons) && carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, mo.bouton.nom, boutons, mo.bouton.texte, () => A.rejouerActe());
     remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);
