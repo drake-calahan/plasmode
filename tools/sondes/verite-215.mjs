@@ -7,7 +7,7 @@
 //                l'annonce ; « n'a pas coupé » : la règle l'a refusée à son échéance, la cellule vivante, et reliée ou grise dès l'annonce ; et jamais une cellule prise par une coupe d'Azur au tic où l'une d'elles se dit ;
 //   la fin       toute coupe annoncée en a une à l'écran, une seule, dans la seconde qui suit son échéance ou sa chute : parée, tombée, « Rompu ici : coupe d'une rivale », ou « Azur a coupé : tu perds N cellules. » ;
 //                N est ce que la règle dit avoir ôté ; les deux dernières veulent une cellule prise, les deux premières aucune ; et aucune fin ne se dit sans coupe annoncée ;
-//   la suite     « Elle ne recommence pas ici avant 3 pouls » : après une annonce tombée avec sa cellule (une coupe que la règle refuse à son échéance n'est pas parée), aucune autre dont le milieu soit à deux cases du même endroit pendant 180 tics.
+//   la suite     « Elle ne recommence pas ici avant 18 s » : après une annonce tombée avec sa cellule (une coupe que la règle refuse à son échéance n'est pas parée), aucune autre dont le milieu soit à deux cases du même endroit pendant 180 tics.
 //   node tools/sondes/verite-215.mjs [--graines 1-10] [--plans trancher,assaut+pare,vivres…]   (+pare : le même joueur, qui touche les ciseaux deux secondes après chaque annonce)
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';

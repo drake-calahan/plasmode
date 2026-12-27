@@ -27,7 +27,7 @@ const FAIM = Object.freeze(['Elle a faim et vient manger ici.', 'Prends-lui la p
 const GESTE = Object.freeze({ texte: 'Touche les ciseaux : ta Lame la pare', court: 'Ta Lame la pare' }), SANS_APPEL = Object.freeze({ texte: 'Aucun Appel libre pour parer', court: 'Aucun Appel libre' });
 const LOIN = Object.freeze({ texte: 'Trop loin pour ta Lame', court: 'Trop loin' }), COEUR = Object.freeze({ texte: 'Son cœur arrête ta Lame', court: 'Trop près de son cœur' });
 export const motParade = raison => (raison === 0 ? GESTE : raison === RAISONS.aucunJeton ? SANS_APPEL : raison === RAISONS.coeur ? COEUR : LOIN);
-const feuilleParade = raison => (raison === 0 ? 'Pour la parer : touche les ciseaux, ta Lame tranche la cellule qui la porte. Elle ne recommence pas ici avant 3 pouls.' : `${motParade(raison).texte} : laisse-la faire, ton corps se referme seul.`);
+const feuilleParade = raison => (raison === 0 ? 'Pour la parer : touche les ciseaux, ta Lame tranche la cellule qui la porte. Elle ne recommence pas ici avant 18 s.' : `${motParade(raison).texte} : laisse-la faire, ton corps se referme seul.`);
 
 /** Les lignes « Pourquoi » de l'épingle d'une rivale : son `genre` (GENRES_INTENTION), tes Appels `libres`, `faim` (elle vient manger là), `coupe` (la réponse de la parade à une coupe qui se tranche, sinon null). */
 export function paradeAnnonce(genre, libres = 0, faim = false, coupe = null) {
