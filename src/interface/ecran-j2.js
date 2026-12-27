@@ -26,10 +26,10 @@ import { creerMots } from './etiquettes.js';
 import { boitesAnnonces } from './annonces.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIGNES_BOUTONS, PAR_POULS, prixBref } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
-import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
+import { nomLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
 import { releverFin } from './fin-azur.js';
-import { lignesFin, ligneStockFin, COEUR_DEVORE } from './textes/fins.js';
+import { blocsFin, cellulesAuPlus, sansMarque, phrasesFin, ligneStockFin, COEUR_DEVORE, TON_PROFIL } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
 import { pageDesSignes } from './legende-signes.js';
@@ -42,12 +42,13 @@ const CRAN_ETROIT = 220;
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 
-/** Les lignes d'en-tête de carteFinLieuModele : le lieu, la durée, le pic de cellules. */
+/** Les premières lignes de carteFinLieuModele : le lieu, la durée, le plus grand nombre de cellules ; l'écran les met sur une ligne grise (250 b). */
 const ENTETE_FIN = 3;
 /**
  * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic ; lot L3, tâche
- * 4 : aSuivre) : `{ titre, lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
- * le titre du lieu, la durée, le pic, puis les lignes de fin du lieu (lot V1, décision 148 c : textes/fins.js, lignesFin).
+ * 4 : aSuivre) : `{ titre, lignes, blocs, profil }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
+ * le nom du lieu, la durée, le pic, puis les lignes de fin du lieu (lot V1, décision 148 c : textes/fins.js, phrasesFin). (T3-3, décision 250) `blocs` : ces dernières dans l'ordre où elles se lisent,
+ * [{ genre : 'premiere' | 'cause' | 'geste' | 'suite', texte }] ; `profil` : les axes et le Profil d'une victoire, que l'écran plie ; [] pour une défaite.
  */
 export function carteFinLieuModele(carte) {
   // (sprint S1, lot S1-1d, § 3.4) au Dédale, seul le premier cœur compte : « Plus de cœur » n'est vrai que si aucun autre ne bat
@@ -56,7 +57,7 @@ export function carteFinLieuModele(carte) {
   // (décision 159 b) à Premier contact, `carte.azur` (le suivi d'Azur) : dévoré par elle, le titre le dit
   const azur = carte.azur ?? null, devore = azur !== null && azur.devore === true && carte.cause !== 'objectif' && CAMPAGNE[carte.rang]?.lieu === 'contact';
   const titre = devore ? COEUR_DEVORE : dedale && carte.coeurs > 0 ? ISSUES_ACTE_II.coeurDepartMort : ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
-  const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
+  const phrases = [], profil = [], suite = [];
   // (lot V1 du J3, décision 148 c) les lignes de fin du lieu (textes/fins.js) : une défaite dit sa cause en clair puis
   // ce qui aurait gagné, une victoire ce qui l'a donnée ; à Premier contact, le choix fait sur Azur (carte.choix,
   // choixAzur de vue-ecran.js, suivi de trame en trame ; lot U1e, décision 138 c) ; au Dédale et à Carmin, leurs lignes de
@@ -65,17 +66,18 @@ export function carteFinLieuModele(carte) {
   // (décision 194 e) une partie perdue au temps dit ce qui a manqué et un geste : la dernière trame dit où en était Azur (fin-azur.js)
   const derniere = carte.cause === 'finDatee' ? azur?.vue ?? null : null, lieu = CAMPAGNE[carte.rang]?.lieu;
   const fin = derniere === null ? null : lieu === 'contact' ? releverFin(derniere, azur) : lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ? { tenu: derniere.objectif[OB_PROGRES] >= 999 } : null;
-  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur, fin, carte.detour ?? null)) lignes.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
+  for (const l of phrasesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur, fin, carte.detour ?? null, carte.dedale ?? null)) phrases.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
   // (lot S1-1d, S1-06) à Carmin, le P stocké du dernier pouls (champ 49), la valeur du bandeau
-  if (Number.isFinite(carte.stockP)) lignes.push(ligneStockFin(carte.stockP));
-  // (lot S1-1d, § 3.3 point 7) les marques gagnées dans le lieu, chacune avec ce qui l'a donnée, puis le profil
-  if (Array.isArray(carte.marques) && carte.marques.length > 0) {
-    for (const m of carte.marques) lignes.push(ligneMarque(m.categorie, m.fait));
-    if (Array.isArray(carte.profil)) lignes.push(ligneProfilFin(carte.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v)))));
+  if (Number.isFinite(carte.stockP)) phrases.push(ligneStockFin(carte.stockP));
+  // (lot S1-1d, § 3.3 point 7) les marques gagnées dans le lieu, chacune avec ce qui l'a donnée, puis le profil. (Décision 250 c) à part, et d'une victoire seulement : « Réseau + 1 » sur une défaite disait le
+  // contraire du titre, et quatre joueurs neufs sur quatre ne l'ont pas compris ; ce qui est compté ne change pas
+  if (carte.cause === 'objectif' && Array.isArray(carte.marques) && carte.marques.length > 0) {
+    for (const m of carte.marques) profil.push(ligneMarque(m.categorie, m.fait));
+    if (Array.isArray(carte.profil)) profil.push(ligneProfilFin(carte.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v)))));
   }
   // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : le lieu suivant n'est pas encore livré à l'écran
-  if (carte.aSuivre === true) lignes.push(A_SUIVRE);
-  return { titre, lignes };
+  if (carte.aSuivre === true) suite.push(A_SUIVRE);
+  return { titre, lignes: [nomLieu(carte.rang), duree(carte.tic + 1), cellulesAuPlus(carte.pic), ...phrases.map(sansMarque), ...suite], blocs: [...blocsFin(phrases), ...suite.map(texte => ({ genre: 'suite', texte }))], profil };
 }
 /**
  * (Lot L2-5, décision 119 c) Le modèle du bouton du carnet : `{ montre, marque }`. Montré dans un lieu de l'acte II qui a
@@ -248,7 +250,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   carnetPage.setAttribute('data-role', 'carnet-page');
   carnetPage.style.cssText = 'position:absolute;pointer-events:auto;min-height:48px;font-size:var(--t, 14px);line-height:calc(16px * var(--e, 1));white-space:pre-line;padding:2px';
   const pageCarnet = creer('div', 'cartePleine', 'page-carnet', hud);
-  const etatCarnet = { rang: -1, page: null, lue: false, cle: '' };
+  const etatCarnet = { rang: -1, page: null, lue: false, donnee: -1, cle: '' };   // (245 b) donnee : le rang du lieu dont la carte de titre a montré la page
   for (const e of [menace, pouls, lame, decisions, panneau, fantome, pioche, titre, fin, acte, aide, carnetPage, pageCarnet]) e.hidden = true;
 
   let d = disposition(0, 0, { j2: true }), montree = null;
@@ -569,7 +571,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     attribut(hud, 'data-lame', B.lameArmee ? '1' : '0');   // (163 d) la Lame armée, les panneaux de texte laissent passer le trait (hud.js, STYLE_HUD)
     attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); 
     if (!enBarre) { attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false'); }
-    barreOrdres.image(etat ?? {}, !!m.pioche, vue ? vue.jetons[JE_LIBRES] : 1, vue !== null && vue !== undefined && etat?.lame === true ? soucheEclairee(vue) : 0, m.propose ?? null);   // (S1-2c1) la barre et l'aide de l'ordre armé ; cachées sous la pioche
+    barreOrdres.image(etat ?? {}, !!m.pioche, vue ? vue.jetons[JE_LIBRES] : 1, vue !== null && vue !== undefined && etat?.lame === true ? soucheEclairee(vue) : 0, m.propose ?? null, m.bandeau?.attente ?? -1);   // (S1-2c1) la barre et l'aide de l'ordre armé ; cachées sous la pioche
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
     ouvrir(cleDecisions);
@@ -788,12 +790,13 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
    * (Lot L2-5, décision 119 c) À chaque image (principal.js) : le rang du lieu et la page du carnet (carnet.page()). Le
    * bouton se montre au lieu qui a sa page ; « page neuve » tant que la page ouverte n'est pas lue. Aucune carte, aucun
    * bouton du contrôle : le jeu continue. Une page qui redevient null (une autre partie) efface la lecture.
+   * (Décision 245 b, lot T3-3) La page que la carte de titre a montrée n'est pas neuve, à aucune partie du lieu : forme d'avant, elle se marquait au premier cul-de-sac, et on rouvrait le même texte.
    */
   function carnetImage({ rang, page = null }) {
     if (page === null || rang !== etatCarnet.rang) etatCarnet.lue = false;
     etatCarnet.rang = rang; etatCarnet.page = page;
     // (sans allocation : la règle des redessins, J1-21) la logique de boutonCarnetModele, sans son objet
-    const montre = carnetMontre(rang), marque = marqueCarnet(montre, page, etatCarnet.lue);
+    const montre = carnetMontre(rang), marque = marqueCarnet(montre, page, etatCarnet.lue || etatCarnet.donnee === rang);
     // (vu au conteneur) une carte pleine montrée (titre, aide, fin, page) cache le bouton
     montrer(carnetPage, montre && montree === null);
     const cle = marque ?? '';
@@ -820,31 +823,37 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     bouton(null, 'gestes', boutons, texteBouton('gestes'), () => montrerAide(() => { cacher(); montrer(titre, true); montree = 'titre'; }, t.notions, t.pioche === true));
     const q = titreDe('p', t.question); q.style.fontStyle = 'normal';
     remplir(titre, [titreDe('h1', ETIQUETTES.jeu), titreDe('h2', t.titre), q, titreDe('h3', t.page.titre), titreDe('p', t.page.texte), boutons]);
-    cacher(); montrer(titre, true); montree = 'titre';
+    cacher(); montrer(titre, true); montree = 'titre'; pageDonnee(t.rang);
   }
+  /** (245 b) La carte de titre du lieu `rang` a donné sa page à lire ; [Rejouer] et une reprise la passent : elle l'avait donnée avant. */
+  function pageDonnee(rang) { etatCarnet.donnee = rang; }
   /** (Décision 159 a) La carte de titre pendant que la nouvelle version du site se charge : une ligne à la place des boutons. */
   function montrerMiseAJour() {
     const boutons = titre.querySelector('.boutons'), l = titreDe('p', ETIQUETTES.nouvelleVersion);
     l.setAttribute('data-role', 'nouvelle-version');
     if (boutons) boutons.replaceChildren(l);
   }
+  /** (T3-3) Une ligne d'une carte de fin ne commence ni par une ponctuation, ni par un point médian : « · Alliance 55 % ». */
+  const pointColle = t => t.replaceAll(' ·', '\u00a0·');
   /** La carte de fin d'un lieu (`carte` : seance.issue()). */
   function montrerFin(carte) {
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes'), mo = carteFinLieuModele(carte);
-    // (décision 159 b) la cause juste sous le titre, sur des lignes courtes ; le lieu, la durée et le pic (ENTETE_FIN) après, en retrait
-    for (let k = ENTETE_FIN; k < mo.lignes.length; k++) {
-      const l = creer('div', null, null, lignes); l.textContent = insecable(mo.lignes[k]);
-      l.style.cssText = 'max-width:38em;margin:0 auto 6px;text-wrap:balance';
-    }
-    for (let k = 0; k < ENTETE_FIN; k++) {
-      const l = creer('div', null, null, lignes); l.textContent = insecable(mo.lignes[k]); l.setAttribute('data-genre', 'entete');
-      l.style.cssText = k === 0 ? 'opacity:.7;margin-top:14px' : 'opacity:.7';
+    // (décision 159 b) la cause juste sous le titre, sur des lignes courtes. (Décision 250 b) chacune à son rang : la première ligne, la plus grande ; les causes, blanches ; le geste, jaune ; le lieu, la durée et le
+    // pic sur une seule ligne grise (hud.js, STYLE). Forme d'avant : toutes pareilles, et l'en-tête sur trois lignes
+    const ligne = (genre, dit, dans = lignes) => { const l = creer('div', null, null, dans); l.textContent = insecable(pointColle(dit)); if (genre) l.setAttribute('data-genre', genre); return l; };
+    for (const b of mo.blocs) ligne(b.genre, b.texte);
+    ligne('entete', mo.lignes.slice(0, ENTETE_FIN).join(' · '));
+    // (250 c) les axes et le Profil d'une victoire, pliés sous un mot à toucher
+    if (mo.profil.length > 0) {
+      const plie = creer('div', null, 'profil-lignes'), mot = bouton(null, 'profil', lignes, TON_PROFIL, () => { plie.hidden = !plie.hidden; mot.setAttribute('aria-expanded', String(!plie.hidden)); });
+      mot.setAttribute('aria-expanded', 'false'); plie.hidden = true; lignes.appendChild(plie); for (const l of mo.profil) ligne(null, l, plie);
     }
     if (carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, 'rejouer', boutons, ETIQUETTES.rejouer, () => A.rejouer());
     // (lot L2-5, 119 c) la page du carnet reste lisible après la fin : [Carnet], quand elle s'est ouverte ; [Fermer] rend
     // cette carte de fin
-    if (etatCarnet.page !== null && etatCarnet.rang === carte.rang) bouton(null, 'carnet', boutons, CARNET_ACTE_II.bouton, () => ouvrirPage(() => { cacher(); montrer(fin, true); montree = 'fin'; }));
+    // (T3-3) et sur toute carte de fin du lieu qui a sa page : gagné sans cul-de-sac, le dédale ne la montrait pas, alors que sa carte de titre la donne à lire
+    if (carnetMontre(carte.rang)) bouton(null, 'carnet', boutons, CARNET_ACTE_II.bouton, () => ouvrirPage(() => { cacher(); montrer(fin, true); montree = 'fin'; }));
     remplir(fin, [titreDe('h2', mo.titre), lignes, boutons]);
     cacher(); montrer(fin, true); montree = 'fin';
   }
@@ -855,7 +864,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   function montrerFinActe(carte) {
     const mo = carteFinActeModele({ sort: carte.sort, profil: carte.profil, locus: carte.locus, allele: carte.allele });
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes');
-    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = insecable(l);
+    for (const l of mo.lignes) creer('div', null, null, lignes).textContent = insecable(pointColle(l));
     if (Array.isArray(carte.boutons) && carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, mo.bouton.nom, boutons, mo.bouton.texte, () => A.rejouerActe());
     remplir(acte, [titreDe('h2', mo.titre), lignes, boutons]);
@@ -891,5 +900,5 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     remplir(aide, [tete, lignes, ...pageDesSignes(creer, notions), ...pied]);   // (T2b-4, 206 b 5) « Les signes », sous les gestes
     cacher(); montrer(aide, true); montree = 'aide'; aide.scrollTop = 0;
   }
-  return { disposer, placerRefus, image, carnet: carnetImage, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, mots: () => mots.liste, noter: mots.noter, contexte: () => ctx, carteMontree: () => montree, disposition: () => d };
+  return { disposer, placerRefus, image, carnet: carnetImage, pageDonnee, titre: montrerTitre, miseAJour: montrerMiseAJour, fin: montrerFin, finActe: montrerFinActe, aide: montrerAide, cacher, mots: () => mots.liste, noter: mots.noter, contexte: () => ctx, carteMontree: () => montree, disposition: () => d };
 }

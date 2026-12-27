@@ -259,7 +259,8 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
     // (refondu au lot V1 du J3, décision 148 c : la carte d'une défaite dit aussi ce qui aurait gagné, « Pour gagner : … »,
     // textes/fins.js) ; forme d'avant :
     //   assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', 'Ton cœur de départ est mort.']);
-    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', MORT_DU_DEPART, 'Pour gagner : mène ton cœur de départ hors du dernier cercle de murs.']);
+    // (refondu à T3-3, décision 250 b, 4 : le lieu, la durée et le pic tiennent sur une ligne grise ; forme d'avant : « 'Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251' »)
+    assert.deepEqual(c.lignes, ['Le dédale', '7:51', '251 cellules au plus', MORT_DU_DEPART, 'Pour gagner : mène ton cœur de départ hors du dernier cercle de murs.']);
   }
   assert.equal(carteFinLieuModele({ rang: R, cause: 'plusDeCoeur', tic: 1, pic: 1 }).titre, 'Plus de cœur');
   assert.equal(carteFinLieuModele({ rang: R, cause: 'coeurDepartMort', tic: 1, pic: 1 }).titre, ISSUES_ACTE_II.coeurDepartMort);
@@ -273,7 +274,8 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
   // aurait gagné, textes/fins.js ; ligneIssue reste celle de l'acte II) ; forme d'avant :
   //   // un lieu de l'acte I garde sa carte : aucune ligne de plus
   //   assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120']);
-  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120',
+  // (refondu à T3-3, décision 250 b, 4 ; forme d'avant : « ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120', »)
+  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Le détour', '9:00', '120 cellules au plus',
     'Le flocon riche n\'était plus relié à la fin.', 'Pour gagner : garde le flocon riche relié ; s\'il est coupé, relie-le en 1:30.']);
   assert.equal(ligneIssue('detour', 'finDatee'), null);
   for (const cause of ['objectif', 'plusDeCoeur', 'coeurDepartMort', 'finDatee', 'objectifManque']) {
@@ -385,13 +387,14 @@ test('I5-dédale (9), décision 119 c : au premier cul-de-sac, le bouton du carn
   nommes(role(document.body, 'aide-gestes'), 'fermer')[0].declencher('click');
   ecran.carnet({ rang: R, page: PAGE });
   assert.ok(visible(b), 'rendu quand la carte se ferme');
-  // une partie sans cul-de-sac : ni marque ni [Carnet] à la fin
+  // une partie sans cul-de-sac : pas de marque, et [Carnet] à la fin comme avec (refondu à T3-3, décision 250, la question sur [Carnet] : gagné sans cul-de-sac, le dédale ne donnait pas
+  // sa page à relire, alors que sa carte de titre l'a montrée ; forme d'avant : « ni marque ni [Carnet] à la fin », longueur 0)
   const d2 = creerDocument(), h2 = creerHud({ document: d2, racine: d2.body, controle }), e2 = E.creerEcranJ2({ document: d2, hud: h2.racine, controle });
   h2.disposer(823, 707); e2.disposer(823, 707);
   e2.carnet({ rang: R, page: null });
   assert.equal(role(d2.body, 'carnet-page').getAttribute('data-marque'), null);
   e2.fin({ rang: R, cause: 'objectif', tic: 5760, pic: 285, boutons: ['rejouer'] });
-  assert.equal(nommes(role(d2.body, 'fin-j2'), 'carnet').length, 0);
+  assert.equal(nommes(role(d2.body, 'fin-j2'), 'carnet').length, 1);
   // un lieu de l'acte I : pas de bouton
   e2.carnet({ rang: 1, page: null });
   assert.ok(!visible(role(d2.body, 'carnet-page')));
@@ -450,6 +453,21 @@ test('I5-dédale (10), décision 119 c (m1 de contre-l2-5.md) : page lue, puis p
   ecran.carnet({ rang: R + 1, page: PAGE });
   ecran.carnet({ rang: R, page: PAGE });
   assert.equal(b.getAttribute('data-marque'), 'page neuve', 'le rang a changé : la lecture s\'efface');
+});
+
+// (Décision 245 b, lot T3-3) « Carnet, page neuve » s'écrivait au premier cul-de-sac sur la page que la carte de titre du lieu venait de donner à lire, mot pour mot ; deux joueurs neufs l'ont rouverte pour
+// rien. Une page que la carte de titre a montrée est lue ; de même quand la page du site s'ouvre sur la partie même ([Rejouer], [Continuer] : la carte de titre a passé avant). Les essais (9), (10) et (11) la
+// disent « neuve » sans carte de titre : au banc sans cartes, c'est vrai, et leur forme ne change pas.
+// Mutations qui doivent faire échouer l'essai : tools/sondes/mutations-t33.mjs, série N.
+test('245 (b) : « page neuve » ne s\'écrit pas sur la page que la carte de titre du lieu a donnée à lire ; ni après [Rejouer] ou une reprise, qui la passent', async () => {
+  const E = await import('../src/interface/ecran-j2.js'), { creerDocument, role } = await import('./aides/dom.mjs'), { creerHud } = await import('../src/interface/hud.js');
+  const PAGE = { jour: 13, temps: 515.9 }, neuf = () => { const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = E.creerEcranJ2({ document, hud: hud.racine, controle }); hud.disposer(823, 707); ecran.disposer(823, 707); return { ecran, marque: () => role(document.body, 'carnet-page').getAttribute('data-marque') }; };
+  const T = { rang: R, lieu: 'dedale', titre: titreLieu(R), question: CAMPAGNE[R].question, page: pageDuLieu(R), boutons: ['commencer'], notions: [], pioche: false };
+  { const { ecran, marque } = neuf(); ecran.titre(T); ecran.cacher(); for (const page of [null, PAGE, null, PAGE]) { ecran.carnet({ rang: R, page }); assert.equal(marque(), null, 'la carte de titre l\'a montrée, et la partie suivante aussi'); }
+    ecran.carnet({ rang: 4, page: PAGE }); assert.equal(marque(), CAMPAGNE[4].page ? 'page neuve' : null, 'la page d\'un autre lieu, elle, est neuve'); }
+  { const { ecran, marque } = neuf(); ecran.pageDonnee(R); ecran.carnet({ rang: R, page: PAGE }); assert.equal(marque(), null, 'sans carte de titre, la page le lui dit'); }
+  { const { ecran, marque } = neuf(); ecran.carnet({ rang: R, page: PAGE }); assert.equal(marque(), 'page neuve', 'jamais montrée'); }
+  const principal = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(principal, /else if \(CARTES\) \{ ecranJ2\.pageDonnee\(rangJ2\); commencer\(\); \}/);
 });
 
 // Lot L2-5, après contre-épreuve (m3 de contre-l2-5.md) : principal.js appelait ecranJ2.carnet({ rang, page: carnet.page() })

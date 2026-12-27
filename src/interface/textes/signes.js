@@ -3,7 +3,7 @@
 import { combat, phraseArret, phraseAttente, suse, secondDans, SECOND_TOUCHE } from './ressenti.js';
 import { nomSouche, deSouche, epingleDans, vientManger, ACTIONS, COEUR_PAS_EN_VUE, MOT_MERCI, signeEntier } from './acte1.js';
 import { motParade, paradeAnnonce } from './parades.js';
-import { etiquetteOrdre, phraseCoupure, phraseTache, phraseFaim } from './eveil.js';
+import { etiquetteOrdre, phraseCoupure, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
 import { ligneDuBras, estDouce, phraseDouce } from './mots-bras.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
@@ -33,6 +33,8 @@ export const motDepart = rebours('Ton cœur part'), MOT_SUCRE = insecable('Peu d
 const SECONDS = new Map();
 /** (238 b) La part d'une rivale qui attend un second cœur, dans `secondes` ; tenue au contact, son attente recommence (210-3), et aucun compte ne court. */
 export function motSecond(souche, secondes) { let t = SECONDS.get(souche); if (t === undefined) SECONDS.set(souche, t = rebours(`Second cœur ${deSouche(nomSouche(souche))}`)); return t(secondes); }
+/** (relecture du 27/12, 249 c) Le titre de sa bulle, la première fois ; `souche` : 0, la tienne. Forme d'avant : « Cœur creux dans un anneau », le nom du dessin, que garde la légende : trois lecteurs sur quatre cherchaient l'anneau, et trouvaient l'enceinte. */
+export const titreSecond = souche => (souche > 0 ? `Second cœur ${deSouche(nomSouche(souche))}` : 'Ton second cœur');
 /** (249 a, 2) Tu touches cette part : son second cœur n'y naît pas. Sans la place du mot, pas de signe ; forme d'avant : un mot plus court, « Garde le contact ». */
 export const MOT_CONTACT = insecable(SECOND_TOUCHE);
 const MANGES = new Map();
@@ -48,13 +50,15 @@ export function motAge(secondes) { let t = AGES.get(secondes); if (t === undefin
 const PERTES = new Map();
 /** (228 a) Le mot d'un bras coupé de ton cœur, à sa croix : c'est la quatrième fois qu'un signe qui presse, sans mot, est mal lu. */
 export const MOT_BRAS_COUPE = insecable('Bras coupé');
-/** (225 a) Le mot d'un combat, au bout de sa flèche : `soi`, c'est toi qui y perds une cellule ; sinon la rivale de cette souche. Dans `secondes`, dès l'annonce : dix-huit au plus. */
-export function motCombat(soi, souche, secondes) { const cle = soi ? 0 : souche; let t = PERTES.get(cle); if (t === undefined) PERTES.set(cle, t = comptes(soi ? 'Tu perds ici' : `${nomSouche(souche)} perd ici`)); return t(secondes); }
+/** (225 a) Le mot d'un combat, au bout de sa flèche : `soi`, c'est toi qui y perds une cellule ; sinon la rivale de cette souche. Dans `secondes`, dès l'annonce : dix-huit au plus. (251 c, 2) Une phrase, comme les autres comptes à rebours ; forme d'avant, qui reste celle d'une place étroite, motCombatCourt : « Azur perd ici : 1 s ». */
+export const motCombat = (soi, souche, secondes) => perteDe(soi ? 0 : souche).long(secondes), motCombatCourt = (soi, souche, secondes) => perteDe(soi ? 0 : souche).court(secondes);
+function perteDe(cle) { let t = PERTES.get(cle); if (t === undefined) { const qui = cle === 0 ? 'Tu perds ici' : `${nomSouche(cle)} perd ici`; PERTES.set(cle, t = { long: rebours(qui), court: comptes(qui) }); } return t; }
 /**
  * Sa coupe, dans `tics`, et la parade du moment (textes/parades.js en dit plus, dans la feuille) ; `libre` : un Appel libre pour trancher. (Décision 215 d) `raison` : la réponse de la parade
- * (parer.js) quand une de ses cellules la porte et que tu la vois, ce que dit aussi la ligne du bas ; null sinon, et la parade d'avant.
+ * (parer.js) quand une de ses cellules la porte et que tu la vois, ce que dit aussi la ligne du bas ; null sinon, et la parade d'avant. (249 c, 9) `trait` : la carte montre où elle coupera (trace-lame.js) ; deux
+ * lecteurs sur quatre ne savaient pas ce que montrent ces deux traits bleus.
  */
-export const phraseCoupe = (souche, tics, libre, raison = null) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${raison === 0 ? `${motParade(0).texte}.` : raison !== null ? `${motParade(raison).texte} : ton corps se refermera seul.`
+export const phraseCoupe = (souche, tics, libre, raison = null, trait = false) => `${epingleDans(G.coupeEtrangere, souche, tics)}${trait ? ', le long des deux traits bleus' : ''}. ${raison === 0 ? `${motParade(0).texte}.` : raison !== null ? `${motParade(raison).texte} : ton corps se refermera seul.`
   : libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
 /** Le sort de ton cœur, dans `tics`. */
 export const phraseSort = (souche, tics) => `${epingleDans(G.sort, souche, tics)}. Écarte-la de lui avant la fin du compte.`;
@@ -62,8 +66,8 @@ export const phraseSort = (souche, tics) => `${epingleDans(G.sort, souche, tics)
 /**
  * Son épingle (une ligne d'epinglesRivales) : son geste, dans `tics` (− 1 : posé), ce qu'il fait et la parade du moment, les phrases de sa feuille ; `faim` : elle vient manger là ; `raison` : celle de phraseCoupe.
  */
-export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0, faim = false, raison = null }) {
-  if (genre === G.coupeEtrangere) return phraseCoupe(souche, tics, libres > 0, raison);
+export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0, faim = false, raison = null, trait = false }) {
+  if (genre === G.coupeEtrangere) return phraseCoupe(souche, tics, libres > 0, raison, trait);
   if (genre === G.sort) return cible === 1 ? phraseSort(souche, tics) : `${epingleDans(genre, souche, tics, cible)}.`;
   const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
   return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
@@ -86,8 +90,10 @@ export function phrasePart(souche, p) {
 }
 
 // ---------------------------------------------------------------- une odeur
-/** (219 d) Une tache, la première fois : ce que la souris en dit, et quoi faire. */
-export const phraseOdeur = classe => `${phraseTache(classe)}. Pose un Appel ici pour le voir.`;
+/** (219 d) Une tache, la première fois : ce que c'est, et quoi faire. (251 c, 5) Un mot ; forme d'avant : « Tache moyenne : l'odeur d'un flocon que tu ne vois pas encore. » ; sa taille reste à la carte de lecture. */
+export const PHRASE_ODEUR = 'Un flocon caché. Pose un Appel ici pour le voir.';
+/** (242 c, T3-3) `prise` : ton Appel y est déjà, le conseil est suivi. */
+export const phraseOdeur = (prise = false) => (prise ? 'Un flocon caché.' : PHRASE_ODEUR);
 
 // ---------------------------------------------------------------- tes bras
 /** Un temps de la carte, en secondes : le chiffre de la feuille (« 0:14 ») est le même. */
@@ -114,6 +120,8 @@ export function phraseBras({ numero = 0, arret = null, fond = null, dans = null,
 // ---------------------------------------------------------------- ton cœur
 /** Un second cœur (décision 157 m) : ce qu'il est, et quoi faire. */
 export const PHRASE_SECOND = 'Ton second cœur : cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.';
+/** (relecture du 27/12, 249 c) La même, sous son titre, « Ton second cœur » : la bulle ne le redit pas. */
+export const BULLE_SECOND = 'Cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.';
 /**
  * Ton cœur : `ordre`, les pas qui lui restent où tu l'envoies, et `attend`, s'il est au bout de ton corps (décision 230 a), `coupe`, s'il en est coupé (phraseCoupure) ; `marche`, ce que sa faim va donner (vue-ecran.js, marcheDuCoeur), et `depart`, dans combien de tics il part ; null, rien
  * à en dire. `gain`, `affame`, `libres` : ce qu'en lit sa feuille.
@@ -144,6 +152,8 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'odeur', nom: 'Tache jaune floue', dit: 'l\'odeur d\'un flocon que tu ne vois pas encore.' },
   { cle: 'coeurPerdu', nom: 'Cœur creux dans un losange', dit: 'le cœur d\'une rivale, vu là plus tôt, et plus en vue.', notion: 'poussee' },
   { cle: 'repas', nom: 'Filet bleu', dit: 'par où mange le cœur d\'une rivale. La Lame y coupe. Le point, là où il mange.', notion: 'coupe' },
+  { cle: 'mur', nom: 'Pierre grise', dit: 'un mur : aucun bras n\'y passe.' },
+  { cle: 'grise', nom: 'Chair sombre', dit: 'un bras d\'une rivale, coupé de son cœur.', notion: 'poussee' },
 ].map(Object.freeze));
 /** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
 export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));

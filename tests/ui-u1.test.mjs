@@ -151,7 +151,7 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // (refondu à la décision 162 e : l'état de son cœur suit le moyen, lu au champ 51 ; forme d'avant : « assert.equal(c.condition,
   // 'Prive-la de flocons : 6 s de suite (0/6)'); »)
   assert.ok(vc.vivres[F.VI_RESTE] > 0, `à manger ${vc.vivres[F.VI_RESTE]}`);
-  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, `Prive-la de flocons, 6 s de suite. Son cœur n'est pas en vue. Il mange : encore ${vc.vivres[F.VI_RESTE]}\u00a0S.`, '(décision 232 d) forme d\'avant : « Son cœur mange : encore … »');   // (S1-2c2) forme d'avant : « 387 S » avec une espace ordinaire, qui se coupait à la ligne
+  assert.equal(c.but, 'Mets Azur à ta merci, puis choisis'); assert.equal(c.condition, `Prive-la de flocons, 6 s de suite. Son cœur n'est pas en vue. Il mange : ${vc.vivres[F.VI_RESTE]}\u00a0de\u00a0sucre.`, '(décision 232 d) forme d\'avant : « Son cœur mange : encore … » ; (décision 251 c, 1) « encore … S »');   // (S1-2c2) forme d'avant : « 387 S » avec une espace ordinaire, qui se coupait à la ligne
   assert.equal(c.etape, `ou tue toutes ses cellules (reste ${vc.voies[2]}, dont 0 visible)`);
   assert.equal(c.temps, 'Temps restant 9:00', 'fin datée à 6 000'); assert.deepEqual(c.pastilles, { faites: 0, total: 0 });
   const l = pan('lampe', 600);
@@ -451,7 +451,7 @@ test('U1-5 : les textes de l\'Économie — surplus par pouls en tête, l\'addit
     TE.appelsLibres(2), TE.delieEtat(1, 9), TE.delieEtat(2, 14)]) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
 });
 
-test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa jauge, Appels libres, « Cœur repu » et Délié ensemble (plus d\'alternance)', () => {
+test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa jauge, Appels libres, et Délié', () => {
   // le Détour, partie du Scripté, tic 3 899 : le cœur repu et un corps délié (sonde du lot, sonde-etats.mjs)
   const v = vueDuLieu('detour', 3900, true), B = v.bilan, r = TE.rnd;
   const termes = [B[0], B[1], B[2], B[3]].map(r), somme = termes.reduce((s, x) => s + x, 0);
@@ -463,21 +463,22 @@ test('U1-5 : bandeau().economie — surplus et son ton, addition, trésor et sa 
   assert.equal(e.ton, somme > 0 ? 'gain' : somme < 0 ? 'perte' : 'neutre');
   // (refondu par le lot U1e, décision 138 c : les quatre termes nommés, sur deux lignes. Forme d'avant :
   //   assert.equal(e.addition, TE.additionTermes({ revenu: B[0], entretien: B[1], pertes: B[2], echanges: B[3] }));)
-  assert.equal(e.addition, TE.additionNommee({ revenu: B[0], entretien: B[1], pertes: B[2], echanges: B[3] }));
-  assert.doesNotMatch(e.addition, /=/, 'le surplus ne finit plus l\'addition : il est en tête');
+  // (refondu, décision 249 c, 4, T2b-19 : ici rien n'est pris, et rien ne s'écrit ; forme d'avant : « · Échanges ± 0 » au bout)
+  assert.equal(Math.round(B[3]), 0); assert.equal(e.addition, TE.additionNommee({ revenu: B[0], entretien: B[1], pertes: B[2], mot: '' }));
+  assert.doesNotMatch(e.addition, /=|Échanges/, 'le surplus ne finit plus l\'addition : il est en tête');
   assert.match(e.tresor, /^Trésor \d+ \/ \d+ S$/);
   assert.ok(e.jauge >= 0 && e.jauge <= 1000);
   assert.match(e.appels, /^Appels libres : \d$/);
-  assert.equal(e.puces.repu, true, '« Cœur repu »');
+  assert.equal(e.puces.repu, undefined, '(refondu, décision 249 c, 5, T2b-19) forme d\'avant : vrai, la puce « Cœur repu » au-dessus de l\'autre');
   assert.equal(e.puces.delie, TE.delieEtat(Math.round(v.delieN), Math.abs(v.delieX)));
-  for (const autre of vues.slice(1)) assert.deepEqual(autre.puces, e.puces, 'les deux puces s\'empilent à tout instant (plus d\'alternance toutes les 3 s)');
+  for (const autre of vues.slice(1)) assert.deepEqual(autre.puces, e.puces, 'la même puce à tout instant (plus d\'alternance toutes les 3 s)');
   // avant le premier pouls : l'attente en tête, pas d'addition
   const d = bandeau(vueDuLieu('detour', 1), 0, { j2: true }).economie;
   assert.equal(d.surplus, 'Premier pouls dans 6 s'); assert.equal(d.ton, 'attente'); assert.equal(d.addition, '');
   // (refondu par S1-1a, décision 151 : le Détour ouvre à 3 jetons, donnée jetonsJoueur. Forme d'avant :
   //   assert.equal(d.appels, 'Appels libres : 2');)
   assert.equal(d.tresor, 'Trésor 0 / 15 S'); assert.equal(d.appels, 'Appels libres : 3');
-  assert.deepEqual({ ...d.puces }, { repu: false, delie: null });
+  assert.deepEqual({ ...d.puces }, { delie: null });   // (refondu, décision 249 c, 5, T2b-19) forme d'avant : `repu: false` aussi
 });
 
 test('U1-5 : la place de l\'Économie en haut à droite (212 px à e = 1, 288 px à e = 1,35), sans toucher l\'Objectif ni la Menace', () => {
@@ -511,10 +512,11 @@ test('U1-5 : le DOM — le panneau Économie ancré à droite, largeur au moins 
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran écrit une espace insécable avant « : », « ? » et « ! » ; forme d'avant : `textContent` tel quel)
   assert.equal(role(E, 'economie-appels-texte').textContent.replaceAll('\u00a0', ' '), b.appels);
   assert.ok(chercher(role(E, 'economie-jetons'), x => x.getAttribute('data-etat') !== null).length >= 1, 'les jetons');
-  assert.ok(visible(role(E, 'puce-repu')) && role(E, 'puce-repu').textContent === 'Cœur repu');
+  assert.equal(role(E, 'puce-repu') ?? null, null);   // (249 c, 5) forme d'avant : « Cœur repu », visible
   assert.ok(visible(role(E, 'puce-delie')) && role(E, 'puce-delie').textContent === b.puces.delie);
   for (const r of ['addition', 'alterne', 'tresor']) assert.ok(!visible(role(document.body, r)), `${r} d'avant caché sous u1`);
-  for (const sel of ['.hud .economie.u1', 'width: max-content', 'white-space: nowrap', '#9be8b0', '#ff9a86', '#ffcf5a', 'rgba(255, 207, 90, 0.18)', 'rgba(255, 154, 134, 0.15)']) assert.ok(STYLE.includes(sel), sel);
+  // (refondu, décision 249 c, 5, T2b-19) sans la puce « Cœur repu », ni son fond, rgba(255, 207, 90, 0.18)
+  for (const sel of ['.hud .economie.u1', 'width: max-content', 'white-space: nowrap', '#9be8b0', '#ff9a86', '#ffcf5a', 'rgba(255, 154, 134, 0.15)']) assert.ok(STYLE.includes(sel), sel);
   assert.ok(!/\.hud \.economie[^{]*\{[^}]*overflow: hidden/.test(STYLE), 'rien de caché dans l\'Économie');
   // sans u1 : l'Économie cachée, l'addition d'avant montrée
   const d2 = hud.disposer(823, 707);
@@ -609,8 +611,8 @@ test('U1-6 : le carnet du Détour sort sa ligne au tic 0 ; les conseils réécri
   assert.ok(annonce.grandeurs.includes('scalpel'), 'le conseil de l\'annonce attend le temps qui reste au scalpel');
   assert.equal(texteLigne(annonce, { scalpel: 1799 }), 'Dans 2:59, le scalpel coupera ce pont. Un second chemin autour de la pierre te garde relié.');
   // (refondu par le lot U1e, décision 138 c : l'épingle dite. Forme d'avant : « Ton cœur est repu. Touche une épingle : sa
-  // feuille s'ouvre, et [Poussée] y envoie 40 S. »)
-  assert.equal(texteLigne(l('detour.repu')), "Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [Poussée] : elle y pousse jusqu'à 15 cellules en 6 s.");   // (182 a, lot T2b-1a) avant : « elle y envoie 40 S. »   // (157 j) avant : « Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S. »
+  // feuille s'ouvre, et [Poussée] y envoie 40 S. » ; décision 249 c, 5, T2b-19 : « repu » n'est plus un mot de l'écran ; forme d'avant : « Ton cœur est repu : ton Trésor est plein. »)
+  assert.equal(texteLigne(l('detour.repu')), "Ton Trésor est plein : ton cœur n'en prend plus. Avec un Appel libre, la feuille d'une épingle offre [Poussée] : elle y pousse jusqu'à 15 cellules en 6 s.");   // (182 a, lot T2b-1a) avant : « elle y envoie 40 S. »   // (157 j) avant : « Touche une épingle, la marque d'un Appel : sa feuille s'ouvre, et [Poussée] y envoie 40 S. »
   // (refondu au lot S1-1b, décision 153 a : le moyen de la merci, puis le geste. Forme d'avant : « Glisse depuis ton corps
   // jusqu'à Azur : une Morsure. Elle tient un jeton tant que tu la gardes ; Humeur d'Azur − 2 par pouls. »)
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « elle tient un jeton. »)

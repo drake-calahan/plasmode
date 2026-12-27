@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   disposition, bandeau, debitStructure, causeDe, lectureDe, feuilleDe, questionDe, carteDe, pucesRangee, modeleHud, creerHud,
-  carteTitreModele, carteFinModele, ETAGE, BOUTON, TEXTE_MIN, PUCE_TOUCHER, ALTERNANCE, STYLE, boitePuce, pucesEcran,
+  carteTitreModele, carteFinModele, ETAGE, BOUTON, TEXTE_MIN, PUCE_TOUCHER, STYLE, boitePuce, pucesEcran,
 } from '../src/interface/hud.js';
 import { scene, etiquettesScene } from '../src/interface/lentilles.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
@@ -75,12 +75,12 @@ test('B2 : mise en page en portrait (369 × 905) — bandeau au-dessus du disque
   assert.ok(Math.abs(centre.x - 184.5) < 1e-9 && Math.abs(centre.y - 264.5) < 1e-9);
 });
 
-test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, objectif abrégé, Cœur repu et Délié en alternance', () => {
+test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, objectif abrégé, les bras coupés', () => {
   const base = { tic: 50, bilan: BILAN, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0] }], objectif: { id: 1, progres: 1, cible: 3, fin: 4800 },
     epingles: [{ numero: 3, x: 60, y: 40, t0: 10 }], jetons: { libres: 1 } };
   let b = bandeau(vueDe(base), 0);
   assert.equal(b.addition, '+ 74 − 60 − 12 ± 0 = + 2');
-  assert.equal(b.tresor, '60 / 60 S');
+  assert.equal(b.tresor, 'Trésor 60 / 60 S');   // (refondu, décision 249 c, T2b-19 ; forme d'avant : « 60 / 60 S »)
   assert.deepEqual(b.jetons, ['libre', 'pris']);
   assert.equal(b.decompte, null);
   assert.deepEqual(b.objectif, ['Flocons tenus 1/3', 'hors le premier · 7:55']);
@@ -101,13 +101,12 @@ test('B2 : le bandeau — addition, trésor et jetons, décompte du verrou, obje
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « 'jeton libre dans 1 pouls' », ici et plus bas)
   assert.equal(b.decompte, 'Appel libre dans 6 s');
   assert.equal(bandeau(vueDe({ ...verrou, tic: 335 }), 0).decompte, 'Appel libre dans 3 s');
-  // Cœur repu et la ligne Délié : en alternance toutes les 3 s quand ils existent tous deux
+  // la ligne Délié, seule (refondu, décision 249 c, 5, T2b-19 : « Cœur repu » n'est plus au bandeau ; forme d'avant : les deux en alternance, toutes les 3 s, ALTERNANCE)
   const deux = { ...base, coeurs: [{ x: 52, y: 52, tresor: [60, 0, 0], plafond: [60, 0, 0], repu: 1 }], delie: { n: 2, x: 14 }, corps: [...goutte(52, 52), ...partsDeliees(2)] };   // (T2b-4, décision 193 c) les parts que compte `delie` sont au corps, de cinq cellules chacune ; forme d'avant : le compte de la trame seul
-  assert.equal(ALTERNANCE, 3);
   assert.deepEqual([0, 2.9, 3.1, 5.9, 6.2].map(t => bandeau(vueDe(deux), t).alterne),
     // (T2b-16, décision 244) Formes d'avant : « Délié : 2 corps déliés »
-    ['Cœur repu', 'Cœur repu', '2 bras coupés, −14 S', '2 bras coupés, −14 S', 'Cœur repu']);
-  assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...deux, delie: { n: 0, x: 0 } }), t).alterne), ['Cœur repu', 'Cœur repu']);
+    Array(5).fill('2 bras coupés, −14 S'));
+  assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...deux, delie: { n: 0, x: 0 } }), t).alterne), [null, null]);
   assert.deepEqual([0, 3.1].map(t => bandeau(vueDe({ ...base, delie: { n: 1, x: 3.2 }, corps: [...goutte(52, 52), ...partsDeliees(1)] }), t).alterne), ['1 bras coupé, −3 S', '1 bras coupé, −3 S']);
   // sans cœur : pas de trésor
   assert.equal(bandeau(vueDe({ ...base, coeurs: [] }), 0).tresor, null);
@@ -149,7 +148,7 @@ test('B2 : la feuille du bas — Vu / Pourquoi / Décision pour l\'épingle, le 
   assert.equal(feuilleDe(vueDe({ ...monde, epingles: [] }), epingle(3, 0)), null);
   assert.deepEqual(feuilleDe(v, { ...epingle(3, 0), leve: true }), feuilleDe(v, epingle(3, 0)));
   // le cœur : trésor sur plafond, repu ; Pourquoi : le surplus du pouls ; aucun bouton
-  assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }), { genre: 'coeur', vu: ['Trésor 60 / 60 S · Cœur repu'], pourquoi: ['Surplus du pouls : + 2 S'], decision: null });
+  assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }), { genre: 'coeur', vu: ['Trésor 60 / 60 S · ton cœur n’en prend plus'], pourquoi: ['Surplus du pouls : + 2 S'], decision: null });
   v = vueDe({ ...monde, coeurs: [{ x: 52, y: 52, tresor: [3, 0, 0], plafond: [60, 0, 0], faim: 3 }] });
   // (décision 157 e) « Cœur affamé » ne se dit que d'un corps qui ne gagne rien
   assert.deepEqual(feuilleDe(v, { genre: 'coeur', rang: 0, leve: false, puces: [] }).vu, ['Trésor 3 / 60 S']);
@@ -321,8 +320,8 @@ test('B2 : le DOM — chaque place reçoit son texte, un texte inchangé n\'est 
   const { hud, racine } = hudFactice(), { modele } = MODELE();
   hud.image(modele);
   assert.equal(role(racine, 'addition').textContent, '+ 74 − 60 − 12 ± 0 = + 2');
-  assert.equal(role(racine, 'alterne').textContent, 'Cœur repu');
-  assert.match(role(racine, 'tresor').textContent, /^60 \/ 60 S/);
+  assert.equal(role(racine, 'alterne').textContent, '');   // (249 c, 5) forme d'avant : « Cœur repu »
+  assert.match(role(racine, 'tresor').textContent, /^Trésor 60 \/ 60 S/);
   assert.deepEqual(chercher(role(racine, 'jetons'), e => e.getAttribute('data-etat') !== null).map(e => e.getAttribute('data-etat')), ['pris', 'pris']);
   assert.equal(role(racine, 'objectif').textContent, 'Flocons tenus 1/3hors le premier · 7:18');
   assert.equal(role(racine, 'vitesse').textContent, '× 2');

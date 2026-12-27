@@ -62,7 +62,10 @@ import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { suivreFlocon } from './compte-detour.js';
 import { LIGNES_ACTE_II } from './textes/acte2.js';
 import { CAMPAGNE } from './textes/campagne.js';
-import { CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM, CO_X, CO_TRESOR, BI_SURPLUS } from './lecteur-trame.js';
+import {
+  CAUSES_DEPLACEMENT, OB_ETAPE, VOCATIONS_SITE, VI_FAIM, CO_X, CO_TRESOR, BI_SURPLUS, SG_ETAT, SG_CARTES, SG_LARGEUR, SG_LIGNES, ETATS_SITE, GI_X, GI_Y, rayonDe, TB_CURIOSITE, TB_PHI_COEUR,
+} from './lecteur-trame.js';
+import { RANGEES } from './rangees.js';
 
 /** La durée d'une ligne à l'écran, en secondes : celle d'un aparté, et le temps minimal d'un conseil avant qu'il cède. */
 export const DUREE_LIGNE = 6;
@@ -470,7 +473,7 @@ const secondeVivante = def => VIVANTES[def.grandeurs.find(n => VIVANTES[n] !== u
 // (Lot I5-dédale) Le corps du carnet d'un lieu, commun aux deux actes : les lignes du lieu, leurs ancrages, la lecture des
 // grandeurs ; `pages` (facultatif) : les ancrages des pages du carnet par jour (ANCRAGES_PAGES_ACTE_II), dont le premier
 // événement ouvre la page (`page()`).
-function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
+function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}, tantQue = TANT_QUE) {
   const declenchees = new Set(), attente = [], file = [], historique = [];
   let pageOuverte = null;
   const puces = new Set(), ctx = { notions: [], autres: { n: 0, lignes: [] }, observateur: {}, vivres: creerSuiviVivres(), flocon: { lache: false, perdu: false } };
@@ -505,10 +508,19 @@ function carnetDeLignes(lignes, ancrages, grandeurs, pages = {}) {
     montrer(temps);
     return courante;
   }
+  // (décision 242 c) ce que la trame ne dit plus vrai se tait (TANT_QUE) : la ligne montrée s'en va, celle qui attend ne sort pas, et son prochain événement pourra la redire
+  const muette = (l, vue) => tantQue[l.id] !== undefined && !tantQue[l.id](vue, ctx);
+  function taire(vue, temps) {
+    if (courante !== null && muette(couranteDef, vue)) courante = null;
+    for (let k = attente.length - 1; k >= 0; k--) if (muette(attente[k], vue)) { declenchees.delete(attente[k].id); attente.splice(k, 1); }
+    for (let k = file.length - 1; k >= 0; k--) if (muette(file[k].def, vue)) { declenchees.delete(file[k].id); file.splice(k, 1); }
+    montrer(temps);
+  }
   function trame(vue, temps, ecran = {}) {
     derniereVue = vue;
     avancer(temps);
     ctx.notions = Array.isArray(ecran?.notions) ? ecran.notions : [];
+    taire(vue, temps);
     suivreFlocon(vue, premiere, ctx.flocon);
     const V = vue.evenements;
     // les puces : les premières apparitions du joueur (événement structure), les structures des rivales (champ 32)
@@ -636,6 +648,40 @@ export const ANCRAGES_ACTE_II = Object.freeze({
   'carmin.lysat': evenement(E.lysat),
   'carmin.gagne': evenement(E.lieuGagne),
   'carmin.perdu': evenement(E.lieuPerdu),
+});
+// un de tes sites est encore mûr, et une de ses cartes est ouverte (`carte` : celle-là, sinon n'importe laquelle)
+function siteAVouer(vue, ctx, carte) {
+  const G = vue.sitesOrgane; if (G === undefined) return false;
+  for (let b = 0; b < SG_LIGNES * SG_LARGEUR; b += SG_LARGEUR) {
+    if (G[b + SG_ETAT] !== ETATS_SITE.mur) continue;
+    for (let k = 0; k < 3; k++) { const n = NOMS_VOCATIONS[G[b + SG_CARTES + k]]; if (n !== undefined && (carte === null || n === carte) && ctx.notions.includes(n)) return true; }
+  }
+  return false;
+}
+// ton corps est encore sur un des culs-de-sac
+function brasAuCulDeSac(vue) {
+  const G = vue.gisements;
+  for (let q = 0; q < GI_LIGNES * GI_LARGEUR; q += GI_LARGEUR) {
+    if (!CULS_DE_SAC_DEDALE.includes(G[q + GI_NUMERO])) continue;
+    const r = Math.ceil(rayonDe(G[q + GI_TENU_RAYON]));
+    for (let y = G[q + GI_Y] - r; y <= G[q + GI_Y] + r; y++) for (let x = G[q + GI_X] - r; x <= G[q + GI_X] + r; x++) if (x >= 0 && y >= 0 && x < vue.W && y < vue.H && vue.proprio[y * vue.W + x] === JOUEUR) return true;
+  }
+  return false;
+}
+const coeurSansOrdre = vue => !(ordreDuCoeur(vue, 0) > 0);
+/**
+ * (Décision 242 c, lot T3-3) Un conseil déjà suivi se tait, et celui que le monde a démenti : `(vue, ctx)` dit si la ligne est encore vraie ; relu à chaque trame après son événement, qu'elle soit à l'écran ou
+ * dans la file. Une ligne absente d'ici reste jusqu'au bout. Vu par un joueur neuf au dédale : « [Déplacer le cœur] » pendant que son cœur marchait, et « Un site de ton corps est mûr » après la mort du site.
+ */
+export const TANT_QUE = Object.freeze({
+  'dedale.debut': coeurSansOrdre,
+  'dedale.faim': coeurSansOrdre,
+  'dedale.culDeSac.conseil': brasAuCulDeSac,
+  'dedale.siteMur': (vue, ctx) => siteAVouer(vue, ctx, null),
+  'carmin.siteMur': (vue, ctx) => siteAVouer(vue, ctx, 'citerne'),
+  // La lampe : « Curiosité 1 : ton corps suit l'odeur. À 2, il explore partout. », tant qu'elle est à 1 ; « Garde Faible : … », tant que tu ne l'as pas choisie
+  'lampe.debut': vue => Math.round(vue.tableauBord[TB_CURIOSITE]) === 1,
+  'lampe.finLampe': vue => Math.abs(vue.tableauBord[TB_PHI_COEUR] - RANGEES.garde[2]) > 1e-3,
 });
 /** Les ancrages des pages du carnet de l'acte II, par jour (Choix d'I5-dédale) : jour 13, un cul-de-sac atteint. */
 export const ANCRAGES_PAGES_ACTE_II = Object.freeze({

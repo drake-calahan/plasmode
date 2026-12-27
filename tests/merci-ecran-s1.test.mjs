@@ -59,8 +59,8 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     assert.equal(p.but, 'Mets Azur à ta merci, puis choisis');
     // (refondu à la décision 162 e : le moyen reste dit, l'état de son cœur le suit, lu au champ 51 ; formes d'avant : « Prive-la de flocons : 6 s de suite
     // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
-    // (décision 232 d, lot T2b-13) son cœur n'est pas en vue, et le panneau le dit ; formes d'avant : « Son cœur mange : encore … », et (S1-2c2) une espace ordinaire avant « S »
-    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur n'est pas en vue. Il mange : encore ${v.vivres[F.VI_RESTE]}\u00a0S.`);
+    // (décision 232 d, lot T2b-13) son cœur n'est pas en vue, et le panneau le dit ; formes d'avant : « Son cœur mange : encore … », et (S1-2c2) une espace ordinaire avant « S » ; (décision 251 c, 1) « encore 165 S »
+    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur n'est pas en vue. Il mange : ${v.vivres[F.VI_RESTE]}\u00a0de\u00a0sucre.`);
     assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
@@ -73,22 +73,24 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     const x = copier(v); x.voies.fill(-1); const q = panneau(x, L, H);
     assert.deepEqual([q.but, q.condition, q.etape], ['Mets Azur à ta merci, puis choisis', 'Prive-la de flocons, 6 s de suite', 'ou tue toutes ses cellules']);
   }
-  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
+  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur mange : 165 de sucre.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
 });
 
 test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte de défaite disent la même condition', () => {
   const textes = { debut: ligneCarnet('contact.debut'), conseil: ligneCarnet('contact.noue.conseil'), defaite: lignesFin('contact', 'finDatee').join(' '), abrege: A1.OBJECTIFS_ABREGES.rivale };
+  // (refondu à T3-3, retouche de la décision 250 : la carte de défaite dit un geste, sans nombre ; les 6 s sont dans l'Objectif et au carnet. Forme d'avant : elle aussi, « flocon » et le délai de la règle)
   for (const [ou, t] of Object.entries(textes)) {
+    conforme(t, ou); if (ou === 'defaite') { assert.match(t, /nourrit/); assert.doesNotMatch(t, /\d/); continue; }
     assert.match(t, /flocon/, `${ou} : les flocons`);
     assert.deepEqual([...t.matchAll(/(\d+) s/g)].map(m => +m[1]), [MERCI.pas], `${ou} : le délai de la règle, « ${t} »`);
-    conforme(t, ou);
   }
   for (const ou of ['debut', 'conseil', 'defaite']) assert.match(textes[ou], /à ta merci/, ou);
   assert.match(textes.debut, /choisis Dévorer ou Épargner/);
   // (refondu à la décision 162 g : les trois façons de faire ; forme d'avant : « prive Azur de flocons, 6 s de suite ; à ta merci, choisis. Ou tue toutes
   // ses cellules. »)
   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Après 6 s de suite, elle est à ta merci »)
-  assert.equal(POUR_GAGNER.contact, 'trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis.');
+  // (refondu à T3-3, retouche de la décision 250 : un seul geste, sans nombre. Forme d'avant : « trois façons. Prends ses flocons avant elle, tranche à la Lame le bras qui la nourrit, ou presse son cœur. Après 6 s, elle est à ta merci : choisis. »)
+  assert.equal(POUR_GAGNER.contact, 'coupe ce qui nourrit Azur, ou presse son cœur, jusqu\'à ce qu\'elle soit à ta merci.');
 });
 
 test('153 (a) : aucun texte ne donne la Morsure, la brèche ni le contact comme voie de la merci, ni un mot interdit (S1-07)', () => {

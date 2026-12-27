@@ -46,7 +46,7 @@ test('163 (k) : un cœur qui sait où il va garde sa flèche et son nom (157 e),
 test('163 (k) : la feuille du cœur ne le dit affamé que de même', () => {
   assert.equal(vu({ tresor: 3, surplus: -3 }), 'Trésor 3 / 60 S'); assert.equal(vu({ tresor: 0, surplus: 20 }), 'Trésor 0 / 60 S');
   assert.equal(vu({ tresor: 0, surplus: -3 }), 'Trésor 0 / 60 S · Cœur affamé'); assert.equal(vu({ tresor: 0, surplus: -3, faim: 2 }), 'Trésor 0 / 60 S');
-  assert.equal(feuilleCoeur({ tresor: 0, plafond: 60, repu: true, faim: 5, surplus: -3 }).vu, 'Trésor 0 / 60 S · Cœur repu');
+  assert.equal(feuilleCoeur({ tresor: 0, plafond: 60, repu: true, faim: 5, surplus: -3 }).vu, 'Trésor 0 / 60 S · ton cœur n’en prend plus', '(refondu, décision 249 c, T2b-19) forme d\'avant : « Cœur repu »');
 });
 
 // (refondu à la décision 172 (c), point 6, cahier du J3, § 0.54 : la trame porte le chemin du cœur, donc l'écran sait toujours où il va ; forme

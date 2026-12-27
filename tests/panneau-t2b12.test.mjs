@@ -31,8 +31,9 @@ test('T2b-12, 4 : « Trésor plein : dépense-le » ne se dit qu\'à côté d\'u
 });
 
 // une trame seulement, celle où la Poussée se paie : la règle lit le Trésor avant le paiement. Mais une pause posée là la gardait
-test('T2b-12, 4 : « Cœur repu » ne se dit pas à côté d\'un Trésor sous neuf dixièmes, même quand la trame le porte encore ; à quatorze sur quinze, il l\'est', () => {
-  for (const [tresor, dit] of [[15, true], [14, true], [13.4, false], [4, false]]) assert.equal(economie(tresor, 0, 0, 1).puces.repu, dit, `Trésor à ${tresor} sur 15`);
+// (refondu, décision 249 c, 5, T2b-19 ; forme d'avant : il se disait dès neuf dixièmes du plafond, et ne se disait pas dessous)
+test('T2b-12, 4, et 249 c, 5 : « Cœur repu » n\'est à côté d\'aucun Trésor, plein ou non', () => {
+  for (const tresor of [15, 14, 13.4, 4]) assert.equal(economie(tresor, 0, 0, 1).puces.repu, undefined, `Trésor à ${tresor} sur 15`);
 });
 
 test('T2b-12, 4 : une partie du Détour, un joueur qui suit l\'alerte et donne sa Poussée : à aucune trame elle ne contredit la ligne du Trésor', () => {
@@ -47,7 +48,7 @@ test('T2b-12, 4 : « coupé de toi », « perdu », « vide » et « Fragment co
     [{ flocons: { 0: 14 }, corps: trou }, 'Flocon riche coupé de toi : − 9 S', { corps: corpsSur([1]) }],
     [{ flocons: { 0: 14 }, corps: corpsSur([]) }, 'Flocon riche perdu : − 9 S', { corps: corpsSur([1]) }],
     [{ flocons: { 0: 14 }, corps: corpsSur([]) }, 'Flocon riche perdu : − 9 S', { corps: trou }],   // le bras y est revenu, sans être relié : coupé, plus perdu
-    [{ flocons: { 0: 14 }, gisements: sec }, 'Flocon riche vide : − 9 S', { gisements: GISEMENTS.map(g => ({ ...g })) }],
+    [{ flocons: { 0: 14 }, gisements: sec }, 'Flocon riche vide : vises-en un autre', { gisements: GISEMENTS.map(g => ({ ...g })) }],
     [{ delie: 7, corps: trou }, 'Fragment coupé de toi : − 7 S', { corps: corpsSur([1]) }],
   ]) {
     const r = creerRessenti(), lecteur = F.creerLecteur(), p = { ...D, ...apres }, g = r.modele.gain; jouer([D, D, p], { r, lecteur }); assert.equal(net(g.texte), dit); const tete = g.feuille.vu.slice(0, 2), version = g.version;
@@ -85,22 +86,22 @@ test('228 (e) : le tissu et le sucre se comparent en S : quarante cellules qui p
   const d = m => jouer([pouls({ tresor: 6 }), pouls({ tresor: 6, m })]).at(-1); assert.equal(d(1.09).texte, 'Ton corps épaissit'); assert.equal(d(1.09).tresor, SENS_TRESOR.corps); assert.equal(d(1.07).texte, 'Ton corps garde du sucre'); assert.equal(d(1.07).tresor, SENS_TRESOR.sucre);
 });
 
-test('228 (e) : les mots : « Trésor 12 / 15 S : le gain va au corps », « le corps garde le sucre » ; au téléphone, à côté des trois pastilles, « reste à 12 / 15 S », et la rangée du corps dessous', () => {
+test('228 (e) : les mots : « Trésor 12 / 15 S : le gain va au corps », « le corps garde le sucre » ; au téléphone, à côté des trois pastilles, « Trésor 12 / 15 S », et la rangée du corps dessous', () => {
   const S = SENS_TRESOR, t = (sens, etroit) => net(ligneTresor('12 / 15 S', sens, etroit));
-  assert.equal(t(S.corps), 'Trésor 12 / 15 S : le gain va au corps'); assert.equal(t(S.sucre), 'Trésor 12 / 15 S : le corps garde le sucre'); for (const k of [S.corps, S.sucre]) { assert.equal(t(k, true), 'reste à 12 / 15 S'); const m = relever(t(k)); assert.deepEqual(m, [], decrireManques(t(k), m)); }
+  assert.equal(t(S.corps), 'Trésor 12 / 15 S : le gain va au corps'); assert.equal(t(S.sucre), 'Trésor 12 / 15 S : le corps garde le sucre'); for (const k of [S.corps, S.sucre]) { assert.equal(t(k, true), 'Trésor 12 / 15 S', '(refondu, décision 249 c, 2, T2b-19) forme d\'avant : « reste à 12 / 15 S »'); const m = relever(t(k)); assert.deepEqual(m, [], decrireManques(t(k), m)); }
   for (const k of Object.values(S)) assert.doesNotMatch(t(k), /rien n'y arrive/);
   for (const sens of [S.corps, S.sucre]) assert.equal(economie(9, 0, sens).sens, sens);
 });
 
 // (la vraie page, 390 × 844, le Détour) à côté des trois pastilles, la place du Trésor tient 105 px de mots ; dessous, une ligne libre de 196 px, où s'écrit quand un Appel se libère
-test('228 (e) : au téléphone, où va le gain s\'écrit sur sa ligne, sous « reste à 12 / 15 S » et ses pastilles ; le temps avant un Appel libre passe devant ; en paysage, le panneau le dit déjà', () => {
+test('228 (e) : au téléphone, où va le gain s\'écrit sur sa ligne, sous « Trésor 12 / 15 S » et ses pastilles ; le temps avant un Appel libre passe devant ; en paysage, le panneau le dit déjà', () => {
   const S = SENS_TRESOR, gain = sens => ({ texte: '', ton: 'etat', cause: null, tresor: sens, feuille: null, version: 1 });
   const ecran = ([l, h], jetons = { libres: 1 }) => {
     const doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: () => true, etat: () => ({}) } }), d = disposition(l, h, { j2: true, u1: true }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); hud.disposer(l, h, { u1: true, j2: true });
     const vue = vueDe(descriptionEveil({ corps: CORPS, epingles: [], jetons, coeurs: [{ x: 52, y: 52, tresor: [12, 0, 0], plafond: [15, 0, 0] }], gisements: [], taches: [], tic: 300 }));
     return sens => { hud.image(modeleHud({ vue, etat: { jalons: [] }, camera, disposition: d, notions: ['appel'], gain: gain(sens) })); const e = role(hud.racine, 'tresor-gain'); return [net(role(hud.racine, 'tresor-texte').textContent), e === null || e.hidden || role(hud.racine, 'tresor').hidden ? null : net(e.textContent)]; };
   };
-  const tel = ecran([390, 844]); assert.deepEqual(tel(S.corps), ['reste à 12 / 15 S', 'le gain va au corps']); assert.deepEqual(tel(S.sucre), ['reste à 12 / 15 S', 'le corps garde le sucre']); for (const s of [0, S.monte, S.baisse, S.reste]) assert.equal(tel(s)[1], null, `sens ${s}`);
+  const tel = ecran([390, 844]); assert.deepEqual(tel(S.corps), ['Trésor 12 / 15 S', 'le gain va au corps']); assert.deepEqual(tel(S.sucre), ['Trésor 12 / 15 S', 'le corps garde le sucre']); for (const s of [0, S.monte, S.baisse, S.reste]) assert.equal(tel(s)[1], null, `sens ${s}`);
   assert.match(STYLE, /\.hud \.tresor\[data-sens="1"\] \{[^}]*white-space: nowrap/, 'jamais à la ligne');
   assert.equal(ecran([390, 844], { libres: 0, verrous: [{ fin: 340 }] })(S.corps)[1], null, 'sa ligne dit quand un Appel se libère'); assert.equal(ecran([823, 707])(S.corps)[1], null);
 });

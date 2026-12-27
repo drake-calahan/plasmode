@@ -199,8 +199,9 @@ test('163 (b) : sur un flocon couvert par Azur, sa feuille offre [Appel au floco
   assert.deepEqual(t.soumis, [{ type: 'appeler', x: 82, y: 67, typeAppel: 'gisement' }]); assert.equal(t.ctl.etat().feuille, null);
 });
 
-test('163 (b) : plus une cellule libre : le bouton est gris, la feuille dit « Flocon couvert par Azur : mords-la d\'abord », et presser le bouton le redit sans rien soumettre', () => {
-  const b = doigt(monde({ etrangers: [...fil, ...goutte(84, 66, 60).map(([x, y]) => [x, y, 2])].filter(([x, y], k, l) => l.findIndex(c => c[0] === x && c[1] === y) === k), gisements: [FLOCON] })), t = b.toucher(b.ecran(83, 66)), MOT = 'Flocon couvert par Azur : mords-la d\'abord.';
+// (refondu, relecture du 27/12 (249 c) : forme d'avant : « mords-la d'abord »)
+test('163 (b) : plus une cellule libre : le bouton est gris, la feuille dit « Flocon couvert par Azur : [Morsure] d\'abord », et presser le bouton le redit sans rien soumettre', () => {
+  const b = doigt(monde({ etrangers: [...fil, ...goutte(84, 66, 60).map(([x, y]) => [x, y, 2])].filter(([x, y], k, l) => l.findIndex(c => c[0] === x && c[1] === y) === k), gisements: [FLOCON] })), t = b.toucher(b.ecran(83, 66)), MOT = 'Flocon couvert par Azur : [Morsure] d\'abord.';
   const d = bouton(t, 'appelFlocon'); assert.ok(d); assert.equal(d.inactif, true);
   assert.ok(t.hud().feuille.pourquoi.includes(MOT), t.hud().feuille.pourquoi.join(' | ')); assert.deepEqual(relever(MOT), []);
   assert.equal(t.ctl.bouton('appelFlocon'), false); assert.deepEqual(t.soumis, []);

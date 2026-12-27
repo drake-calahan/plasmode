@@ -67,7 +67,8 @@ test('204 c : ce que dit chaque état à la souris, au doigt et sur la tête de 
   const dit = (cause, s, a, L = []) => { const q = page([[1, 60, 40, cause, s, a], ...L]), [o] = bras(q), p = versEcran(q.camera, 60.5, 40.5), tete = net(q.signes.phraseSous(p.x, p.y - TETE_EPINGLE)); if (o?.numero === 1) assert.equal(net(q.signes.phraseSous(o.x, o.y)), tete); return tete; };
   assert.equal(dit('mur'), 'Un mur l\'arrête. Appelle au coin du mur, puis derrière.');
   assert.equal(dit('plaie', {}, { fin: 425 }), 'Une plaie l\'arrête encore 12 s. Rien ne pousse sur une plaie fraîche. Attends, ou appelle d\'un autre côté.');
-  assert.equal(dit('rivale', { dans: 145 }), 'Azur lui barre le passage. Mords-la ou coupe-la ici. Ton Appel s\'éteint dans 14 s.');
+  // (refondu, relecture du 27/12 (249 c) : forme d'avant : « Mords-la ou coupe-la ici. »)
+  assert.equal(dit('rivale', { dans: 145 }), 'Azur lui barre le passage. Touche-la ici, puis [Morsure], ou coupe-la avec [Lame]. Ton Appel s\'éteint dans 14 s.');
   assert.equal(dit(null, { dans: 145, route: true, type: TYPES_EPINGLE.route }), 'Ta Route s\'éteint dans 14 s : elle n\'avance plus.');
   assert.equal(dit('coupe', {}, {}, [[2, 40, 60, 'sucre']]), 'Épingle 1. Ce bras est coupé de ton cœur. Seul, il ne pousse plus. Pose un Appel dessus : ton corps le recoud.');
   assert.equal(dit(null, { garde: '5 cellules sur 8' }), '5 cellules sur 8.'); assert.equal(dit(null, { etat: 'attente' }), 'En attente : rien n\'y pousse pour l\'instant.'); assert.equal(dit(null), '');

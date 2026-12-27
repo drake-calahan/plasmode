@@ -203,7 +203,8 @@ test('161 h, 162 : au plus un message à la fois : [Mordre], puis la bulle déj�
   // la page (que la suite n'ouvre pas) : la proposition, sinon la bulle de rencontre, dont le temps attend ; la ligne du carnet se tait
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   // (T2b-4, décision 206 b, 5) la première fois d'un signe vient après elles ; forme d'avant : « … ?? rencontres.bulle() : null » ; (215 d, T2b-9) l'une et l'autre cèdent à la ligne d'une coupe annoncée (ligne-bas.js), forme d'avant : « … ?? rencontres.bulle() ?? premieres.bulle() : null »
-  assert.match(src, /bulleVue = rencontres && !vise \? propositions\.proposition\(\) \?\? bulleQuiReste\(carnet, rencontres\.bulle\(\) \?\? premieres\.bulle\(\)\) : null/);
+  // (refondu à T3-3, décision 242 c : la phrase du calme passe après toutes ; forme d'avant : sans « ?? calme.bulle() »)
+  assert.match(src, /bulleVue = rencontres && !vise \? propositions\.proposition\(\) \?\? bulleQuiReste\(carnet, rencontres\.bulle\(\) \?\? premieres\.bulle\(\)\) \?\? calme\.bulle\(\) : null/);
   // (refondu, décisions 206 d et 208 b 4 ; forme d'avant : « ligne = propose || redite(bulleVue, dite) ? null : dite ») : sous toute bulle, et elle attend (ligne-bas.js)
   // (T3-1, décision 230 h) à l'acte II elle attend aussi sous une feuille ; forme d'avant : « ligneDuBas(carnet, bulleVue, temps), ligne = … »
   assert.match(src, /dite = ligneDuBas\(carnet, bulleVue, temps, acteII && [^\n]*\), ligne = vise \? null : dite/);

@@ -71,7 +71,7 @@ test('219 d : une tache dit ce qu\'elle est, à la souris et au doigt : l\'odeur
 });
 test('219 d : la première fois, sa phrase, et ses quatre coins autour de la tache ; la plus proche de ton cœur, et la même tant qu\'elle est là', () => {
   for (const [l, h] of TAILLES) {
-    const q = pageDe(vue([], { taches: [LOIN, TACHE] }), { l, h }), o = q.signes.premiers[rang('odeur')]; assert.ok(o, `${l}`); assert.deepEqual([o.wx, o.wy], [72, 30]); const dit = net(q.signes.phraseDuSigne(o)); assert.equal(dit, 'Tache riche : l\'odeur d\'un flocon que tu ne vois pas encore. Pose un Appel ici pour le voir.'); conforme(dit);
+    const q = pageDe(vue([], { taches: [LOIN, TACHE] }), { l, h }), o = q.signes.premiers[rang('odeur')]; assert.ok(o, `${l}`); assert.deepEqual([o.wx, o.wy], [72, 30]); const dit = net(q.signes.phraseDuSigne(o)); assert.equal(dit, 'Un flocon caché. Pose un Appel ici pour le voir.', '(refondu, décision 251 c, 5) forme d\'avant : « Tache riche : l\'odeur d\'un flocon que tu ne vois pas encore. Pose un Appel ici pour le voir. » ; sa taille reste à sa carte de lecture'); conforme(dit);
     const bulle = { id: 'signe-odeur', titre: 'Tache jaune floue', texte: dit, partante: false, signe: rang('odeur'), ancre: { genre: 'monde', x: 72, y: 30, place: null } }, b = pageDe(vue([], { taches: [LOIN, TACHE] }), { l, h, bulle }), T = b.N.traits.filter(t => t.couleur === CREME && t.n === 4); assert.equal(T.length, 1);
     const P = T[0].chemins.flat(), p = versEcran(b.camera, 72.5, 30.5), r = 8 * b.camera.echelle, x = P.map(a => a[0]), y = P.map(a => a[1]); assert.ok(Math.min(...x) <= p.x - r && Math.max(...x) >= p.x + r && Math.min(...y) <= p.y - r && Math.max(...y) >= p.y + r, `${l} : autour d'elle`);
   }

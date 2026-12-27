@@ -46,11 +46,11 @@ test('157 (m), N8 : le second cœur s\'annonce à sa naissance, porte son nom, e
   for (const t of [T.SECOND_COEUR, T.SECOND_NE, T.SECOND_FONDU, T.SECOND_PERDU]) { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.ok(t.length <= 131, `${t.length} signes`); }
 });
 
-test('157 (m), N8 : un seul cœur parle au panneau ; le second, repu ou affamé, ne dit rien à la place du premier', () => {
+test('157 (m), N8 : un seul cœur parle ; le second, repu ou affamé, ne dit rien à la place du premier', () => {
   const panneau = coeurs => modeleHud({ vue: lire({ coeurs }), etat: {}, camera: creerCamera({ largeur: L, hauteur: L }), disposition: disposition(1400, 966, { j2: true, u1: true }), notions: ['appel', 'poussee'] }).bandeau.economie.puces.repu;
-  // (T2b-12, 4 : « Cœur repu » ne se dit plus sous neuf dixièmes du plafond ; forme d'avant : le premier repu à 12 sur 15, que la règle n'écrit qu'à la trame où une Poussée se paie)
+  // (refondu, décision 249 c, 5, T2b-19 : « Cœur repu » n'est plus au panneau, ni pour l'un ni pour l'autre ; formes d'avant : faux pour le second, vrai pour le premier ; T2b-12, 4 : à neuf dixièmes du plafond)
   const repu = { ...second, repu: 1 }, plein = { ...premier, tresor: [14, 0, 0], repu: 1 };
-  assert.deepEqual([panneau([premier, repu]), panneau([plein, second])], [false, true]);
+  assert.deepEqual([panneau([premier, repu]), panneau([plein, second])], [undefined, undefined]);
   assert.deepEqual([coeurRepu(lire({ coeurs: [plein, repu] }), 0), coeurRepu(lire({ coeurs: [plein, repu] }), 1)], [true, false]);
   // la bulle « Cœur repu » non plus
   const o = { lieu: 'detour', notions: ['poussee'], vues: 0b111 }, epingles = [{ numero: 4, x: 60, y: 40, t0: 100 }];

@@ -69,7 +69,7 @@ export function mesurerVeritePresser(plan, graine) {
       const q = mot.replace(/^.*? : /, ''), a = [...chute.avant.C.values()].find(h => h.compte > 0), b = [...chute.apres.C.values()], meme = b.find(h => h.c === a.c), P = v.proprio;
       const colles = a.A.filter(z => z.presse).flatMap(z => z.mes), mortes = new Set(colles.filter(i => P[i] !== JOUEUR)), deliees = colles.filter(i => P[i] === JOUEUR && chute.apres.D[i] >= 0);
       const vrai = /bougé/.test(q) ? meme === undefined : /coupé/.test(q) ? coupe >= chute.avant.t && mortes.size + deliees.length > 0 : /mange de nouveau/.test(q) ? mange >= v.tic - 1 : /encore mangé/.test(q) ? mange >= chute.avant.t
-        : /à toi/.test(q) ? mortes.size >= (+(q.match(/^\d+/)?.[0] ?? 1)) : /la cellule pressée/.test(q) ? a.A.some(z => z.presse && P[z.j] !== AZUR) : meme !== undefined && meme.A.length > 0 && !meme.A.some(z => z.presse);
+        : /à toi/.test(q) ? mortes.size >= (+(q.match(/^\d+/)?.[0] ?? 1)) : /sa cellule que tu pressais/.test(q) ? a.A.some(z => z.presse && P[z.j] !== AZUR) : meme !== undefined && meme.A.length > 0 && !meme.A.some(z => z.presse);
       const nom = q.replace(/\d+/g, 'N'); chutes[nom] = (chutes[nom] ?? 0) + 1; if (!vrai) dire(JSON.stringify({ avant: chute.avant.max, a, b: b.map(h => h.c), coupe, t: chute.apres.t, mortes: mortes.size, deliees: deliees.length }));
       chute = null;
     } else if (chute !== null) { if (x >= 0 && descend === null) { muettes++; dire(`chute muette de ${chute.avant.max}`); } chute = null; }

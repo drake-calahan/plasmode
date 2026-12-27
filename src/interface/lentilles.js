@@ -22,7 +22,7 @@ import {
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_TRESOR, REPU_PROVISOIRE, CM_PAS, CM_PREMIER, CM_LARGEUR, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, PAS_X, PAS_Y, PAS_PAR_ENTIER,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, BI_SURPLUS, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
-  CP_SAT, CP_STOCK, CP_LARGEUR, RF_NUMERO, RF_LARGEUR, RF_LIGNES, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
+  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, COEUR_ATTEND, COEUR_ATTEND_COURT, COEUR_COUPE, COEUR_COUPE_COURT, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
 import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, COEUR_AZUR, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
@@ -465,12 +465,6 @@ export function tracerTache(ctx, x, y, r, classe) {
   ctx.fillStyle = g ?? COULEURS.tache[classe]; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
 }
 
-// (décision 246) ce flocon, dont tu n'as que l'odeur, nourrit-il un cœur que tu vois ? La trame ne porte ses flocons (champ 57) que tant que ce cœur est en vue ; elle les compte depuis un
-function nourritSonCoeur(vue, numero) {
-  const F = vue.repasFlocons; if (F === undefined) return false;
-  for (let b = 0; b < RF_LIGNES * RF_LARGEUR; b += RF_LARGEUR) if (F[b + RF_NUMERO] === numero + 1) return true;
-  return false;
-}
 /**
  * Ce que la toile dessine, en px de l'écran. `etat` : controle.etat() (feuille, lentille, ruban) ; `options.emergences` :
  * les puces des premières apparitions (actives() du suivi de hud.js), dont la structure reçoit son contour. Rend
@@ -492,7 +486,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (T[b + TA_NUMERO] < 0) continue;
     centreDans(camera, T[b + TA_CX], T[b + TA_CY], p);
     const o = objet(R.taches, taches, n++, Disque);
-    o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE]; o.nourrit = !(muets !== null && muets.has('cercle')) && nourritSonCoeur(vue, T[b + TA_NUMERO]);   // (249 a, 3) le cercle pâle attend que « Azur mange ici » ait été dit (signes.js)
+    o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE];   // (251 b) d'où mange le cœur d'une rivale : le cercle et son mot sont à signes.js
   }
   tronquer(taches, n);
   // les flocons révélés (champ 7) : nets, comme les cibles de la v1 (§ 1.2) ; un cercle au bord du disque (rayon + ½)
@@ -1323,8 +1317,6 @@ const TEXTE_TENIR = 'Tenir';
 const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure', relier: 'Relier' });
 // (décision 154 d) les deux angles où les flancs de la goutte touchent sa tête
 const GOUTTE_DEMI = Math.acos(RAYON_TETE / TETE_EPINGLE), GOUTTE_DEBUT = Math.PI / 2 + GOUTTE_DEMI, GOUTTE_FIN = 2.5 * Math.PI - GOUTTE_DEMI;
-/** (Décision 246) Le cercle d'un flocon dont tu n'as que l'odeur, quand il nourrit un cœur que tu vois : celui d'un flocon (COULEURS.flocon), plus pâle. */
-export const CERCLE_PALE = 'rgba(205, 255, 220, 0.5)';
 const COULEURS = {
   zone: 'rgba(244, 234, 208, 0.08)', zoneBord: 'rgba(244, 234, 208, 0.85)',
   flocon: 'rgba(205, 255, 220, 0.8)', floconVide: 'rgba(205, 255, 220, 0.35)',
@@ -1659,7 +1651,6 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (let k = 0; k < s.taches.length; k++) {
       const t = s.taches[k];
       disqueDegrade(t, 1, degradeTache(t.classe), COULEURS.tache[t.classe] ?? COULEURS.tache[0]);
-      if (t.nourrit) { ctx.setLineDash(PLEIN); ctx.strokeStyle = CERCLE_PALE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 2 * Math.PI); ctx.stroke(); }
     }
     // les flocons révélés : un halo vert et un cœur lumineux (plus vif quand il reste plus), puis un cercle net ; un
     // flocon vide n'a que son cercle, en pointillé

@@ -100,6 +100,7 @@ test('captures s2e : dans ses deux parties, ce que l\'Économie dit d\'un Entret
   assert.ok(Object.values(dits).reduce((s, x) => s + x, 0) >= 4 && dits['Tes veines ont épaissi'] >= 1, JSON.stringify(dits));
 });
 
+// (refondu, décision 251 c, 4 : ce que l'écran nommait « un reste » est « un bras coupé d'Azur » ; formes d'avant : « Rompu ici : usé par un reste d'Azur »)
 test('captures s2e : une rupture par l\'usure contre un reste gris le dit, sur la carte et au carnet ; contre une cellule vivante, « d\'Azur »', () => {
   // (refondu, décision 190 e : la rupture sépare cinq cellules, sans quoi l'écran se tait ; forme d'avant : `corps` = CORPS.slice(0, -1), rien derrière la cellule morte)
   const lecteur = F.creerLecteur(), W = 104, corps = [...segment(48, 52, 65, 52), ...segment(67, 51, 71, 51)], i = 52 * W + 66;
@@ -110,7 +111,7 @@ test('captures s2e : une rupture par l\'usure contre un reste gris le dit, sur l
     r.trame(v); return [net(r.modele.ruptures[0].texte), net(r.annonces().find(a => /^rupture/.test(a.cle)).texte)];
   };
   assert.deepEqual(dit(false), ['Rompu ici : usé au contact d\'Azur', 'Rompu ici : usé au contact d\'Azur. Ce qui est au-delà n\'est plus relié à ton cœur.']);
-  assert.deepEqual(dit(true), ['Rompu ici : usé par un reste d\'Azur', 'Rompu ici : usé par un reste d\'Azur. Ce qui est au-delà n\'est plus relié à ton cœur.']);
+  assert.deepEqual(dit(true), ['Rompu ici : usé par un bras coupé d\'Azur', 'Rompu ici : usé par un bras coupé d\'Azur. Ce qui est au-delà n\'est plus relié à ton cœur.']);
   for (const t of dit(true)) conforme(t);
 });
 

@@ -42,7 +42,7 @@ const MUTATIONS = [
   ['N5', 'la marque qui ouvre la page sur une carte', 'src/interface/ecran-j2.js',
     "if (marque) carnetPage.setAttribute('data-marque', marque);", "if (marque) { carnetPage.setAttribute('data-marque', marque); ouvrirPage(fermerPage); }", CARNET('9')],
   ['N6', '[Carnet] absent de la carte de fin', 'src/interface/ecran-j2.js',
-    'if (etatCarnet.page !== null && etatCarnet.rang === carte.rang) bouton(', 'if (false) bouton(', CARNET('9')],
+    'if (carnetMontre(carte.rang)) bouton(', 'if (false) bouton(', CARNET('9')],
   ['N7', 'refusSauver sans le refus de l\'acte II', 'src/jeu/page.js',
     'if (j2 && !sauvegardeLieu(rang)) return', 'if (false) return', PAGE('5 b')],
   ['N8', 'sauver() de principal.js qui ne lit pas le refus', 'src/jeu/principal.js',
