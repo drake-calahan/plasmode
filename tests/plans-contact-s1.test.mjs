@@ -95,7 +95,7 @@ test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le j
 
 // ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran
 
-test('189 (c), 209 : à Premier contact, l\'écran ne propose plus rien : `ordres` joue comme `vivres` ; au Détour, qui suit donne son ordre deux secondes après, et la règle l\'accepte', () => {
+test('189 (c), 209 : à Premier contact, tant qu\'une coupe à portée n\'affame pas Azur (221 b), l\'écran ne propose rien : `ordres` joue comme `vivres` ; au Détour, qui suit donne son ordre deux secondes après, et la règle l\'accepte', () => {
   // (décision 209, lot T2b-6 : [D'abord], puis [Cœur] ne sortent plus. Formes d'avant : la première proposition de Premier contact, 'dabord', puis 'coeur' vers le tic 1 400)
   const a = mesurerPlan('vivres', 1, { fin: 1500 }), b = mesurerPlan('ordres', 1, { fin: 1500 }); assert.deepEqual(b.propositions, []); assert.deepEqual({ ...b, plan: 'vivres' }, a);
   const sans = partieSuivie('detour', 1, { duree: 2300, suit: false }), suit = partieSuivie('detour', 1, { duree: 2300 });

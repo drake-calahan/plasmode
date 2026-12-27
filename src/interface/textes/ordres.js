@@ -81,7 +81,7 @@ export function texteJalon(rang, cause) {
 /** (161 h, 168 e) Les propositions de l'écran : le problème, puis l'ordre, par ligne de la table de propositions.js. Mot pour mot ceux des décisions. */
 export const TEXTES_PROPOSITIONS = Object.freeze({
   mordre: I('Ton corps la touche : mords maintenant'), relier: prix('Le scalpel va couper ce bras : relie-le à l\'autre'),
-  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
+  route: I('La Route est un Appel qui passe par où tu veux'), lever: I('Ce bras tient : lève l\'épingle'), lame: prix('Coupe ici : son cœur ne mangera plus'),   // (décision 209-3 : ce qui prend un Appel le dit, ici et à Relier ; et quand le rendre)
 });
 const cellules = n => `${n}\u00a0cellule${n > 1 ? 's' : ''}`;
 /** (158 d, 161 b) La bulle d'un Relier accepté : les cellules libres que ton corps poussera. */

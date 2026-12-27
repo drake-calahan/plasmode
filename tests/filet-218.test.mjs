@@ -121,5 +121,5 @@ test('218 (b) : la première fois que son cœur est vu, sa ligne : « Voilà d\'
   const debut = L.indexOf(true), dure = L.filter(Boolean).length; assert.ok(debut >= 9 && debut <= 12, `${debut}`); assert.ok(dure >= 29 && dure <= 31, `trois secondes : ${dure / 10} s`); assert.equal(L.lastIndexOf(true) - debut + 1, dure, 'd\'un trait'); assert.equal((P.vus() >> k) & 1, 1, 'dite'); assert.ok(DUREE_PREMIERE > 3, 'les autres gardent leur temps');
   // cachée, elle attend : le filet et elle reviennent ensemble
   const R = creerPremieres({ vus: (1 << k) - 1 }); let vues = 0; for (let t = 0; t <= 200; t++) { const cachee = t > 15 && t < 60; R.trame(t, t / 10, q.signes); R.avancer(t / 10, cachee); const b = R.bulle(); if (!cachee && b !== null && !b.partante) vues++; } assert.ok(vues >= 29 && vues <= 32, `${vues}`);
-  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(src, /optionsEcranJ2\.premiere = bulleVue !== null && bulleVue\.signe === SIGNE_REPAS/);
+  const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(src, /optionsEcranJ2\.premiere = filetAvecBulle\(bulleVue\)/);
 });

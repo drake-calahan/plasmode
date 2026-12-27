@@ -4,7 +4,7 @@
 //   route   : la Route jusqu'au même endroit, un jalon là où le chemin s'écarte le plus de la ligne droite ; l'Appel d'origine se lève (sans Appel libre, il se lève
 //             d'abord, et la Route part quand son jeton revient, comme la question « Remplacer quelle épingle ? ») ;
 //   relier  : les deux bras du plus court passage (le meilleur choix possible) ;   tenir : Tenir là où la bulle le montre ;
-//   dabord : « d'abord » à l'épingle montrée ;   lever : l'épingle montrée, levée.
+//   dabord : « d'abord » à l'épingle montrée ;   lever : l'épingle montrée, levée ;   lame : le trait montré, tracé d'un bout à l'autre (décision 221 b).
 // [Cœur] ne se propose plus (décision 209). `coeur: true` : il envoie quand même son cœur affamé là où [Cœur] armé le marque (conseilCoeur), REACTION tics après, une fois par minute au plus.
 // (avant le 26 décembre, la sonde l'envoyait à la cellule d'à côté, sur le flocon vide de sa naissance : les relevés d'avant ne disent rien de [Cœur])
 // Sans Appel libre, Relier et Tenir lèvent l'épingle qu'un joueur lèverait (quiLever ; décision 209, lot T2b-6), et attendent son jeton ATTENTE tics au plus. Forme
@@ -26,6 +26,7 @@ import { lireLieu } from '../automates/scriptes.mjs';
 import { evenements, soumettreJoueur } from '../../src/jeu/partie.js';
 import { creerPropositions, brasARelier, conseilCoeur, PAS_PROPOSITION } from '../../src/interface/propositions.js';
 import { apercuRoute } from '../../src/interface/route.js';
+import { traitQuiAffame } from '../../src/interface/coupe-proposee.js';
 import { coeursMobiles } from '../../src/interface/ordres.js';
 import { jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, BI_REVENU, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_TENU_RAYON, JOUEUR, VIDE } from '../../src/interface/lecteur-trame.js';
@@ -78,6 +79,7 @@ export function suivreEcran(lieu, { suit = true, sauf = [], leve = 'joueur', coe
     const { x, y } = p.ancre;
     if (p.id === 'dabord') { const e = epingles(vue).find(q => q.x === x && q.y === y); o.fait = e ? 'fait' : 'impossible'; if (e) donner({ type: 'prioriser', epingle: e.n }); return; }
     if (p.id === 'lever') { o.fait = epingles(vue).some(q => q.n === p.numero) ? 'fait' : 'impossible'; if (o.fait === 'fait') donner({ type: 'rappeler', epingle: p.numero }); return; }
+    if (p.id === 'lame') { const t = traitQuiAffame(vue); o.fait = t === null ? 'impossible' : 'fait'; if (t !== null) donner(t.coupe); return; }
     if (p.id === 'relier') { poser(vue, o, v => { const b = brasARelier(v); return b === null ? null : { type: 'appeler', ordre: 'relier', x: b.a[0], y: b.a[1], x2: b.b[0], y2: b.b[1] }; }); return; }
     if (p.id === 'tenir') { poser(vue, o, v => (v.proprio[y * v.W + x] === JOUEUR ? { type: 'appeler', x, y, ordre: 'tenir' } : null)); return; }
     if (p.id === 'route') { const e = epingles(vue).find(q => q.x === x && q.y === y); poser(vue, o, v => { const jalons = routeVers(v, x, y); return jalons === null ? null : { type: 'appeler', ordre: 'route', jalons }; }, e?.n ?? null); }

@@ -3,6 +3,7 @@
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { traitQuiAffame } from '../src/interface/coupe-proposee.js';
 import { PROPOSITIONS, PAS_PROPOSITION, DUREE_PROPOSITION, REVIENT_LAME, creerPropositions, proposer } from '../src/interface/propositions.js';
@@ -10,10 +11,15 @@ import { refusCoupe } from '../src/interface/offre.js';
 import { TEXTES_PROPOSITIONS } from '../src/interface/textes/ordres.js';
 import { filetAvecBulle } from '../src/interface/filet-coeur.js';
 import { SIGNE_REPAS } from '../src/interface/premieres.js';
+import { creerHud } from '../src/interface/hud.js';
+import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
+import { creerCamera, redimensionner, versEcranDans } from '../src/interface/camera.js';
+import { COULEURS_LAME } from '../src/interface/trace-lame.js';
 import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, republierTrame } from '../src/jeu/partie.js';
 import { lancerFantome, ecrireFantome, annulerFantome } from '../src/jeu/fantome.js';
 import { naitre } from '../src/logique/corps.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
+import { creerDocument, role } from './aides/dom.mjs';
 import { suivreEcran, REACTION } from '../tools/sondes/suivre-ecran.mjs';
 
 const AZUR = 2, NOTIONS = ['appel', 'coupe', 'morsure'], net = t => (t ?? '').replaceAll('\u00a0', ' ');
@@ -24,9 +30,9 @@ function scene({ vides = [4], voit = () => true, k = 14, libres = null, pont = n
   const L = m.L, coeur = m.organismes[AZUR].etat.coeurs[0].cellule, moi = m.organismes[1], r = moi.revele, lecteur = F.creerLecteur();
   for (let i = 0; i < m.N; i++) if (vides.includes(m.gisement[i])) m.reserve[0][i] = 0;
   const reveler = () => { for (let i = 0; i < m.N; i++) r[i] = voit(i, coeur) ? 1 : 0; };
-  const s = { P, m, L, coeur, lire: f => { const t = prendreTrame(P), v = f(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer); return v; } };
+  const s = { P, m, L, coeur, lire: f => { let t = prendreTrame(P); if (t === null) { republierTrame(P); t = prendreTrame(P); } const v = f(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer); return v; } };
   reveler(); republierTrame(P); s.bras = s.lire(brasDe);
-  if (k !== null) {
+  if (k !== null && s.bras !== undefined) {
     const x = s.bras[k] % L, y = (s.bras[k] / L) | 0; let pose = -1;
     for (let d = 1; d <= 3 && pose < 0; d++) for (let v = -d; v <= d && pose < 0; v++) for (let u = -d; u <= d && pose < 0; u++) { const j = (y + v) * L + x + u; if (m.proprio[j] === 0 && m.mur[j] === 0) pose = j; }
     assert.ok(pose >= 0); naitre(m, moi, pose, 1); s.pose = pose;
@@ -61,13 +67,14 @@ test('221 (b) : rien si un autre flocon le nourrit encore, si la Lame n\'y porte
   assert.equal(trait(scene({ libres: 0 })), null, 'sans Appel'); assert.equal(trait(scene({ voit: (i, c) => i !== c })), null, 'caché'); assert.equal(trait(scene({ vides: [3, 4] })), null, 'affamé');
 });
 test('221 (b), 217-2 : le trait ne sort que de ce que l\'écran montre : un détour caché autour de lui n\'y change rien ; vu, il se tait ou en trouve un autre', () => {
-  const pont = vu => s => {
-    const { m, L, bras } = s, k = 14, a = bras[k - 7], b = bras[k + 7], az = m.organismes[AZUR], haut = 5 * L, l = []; for (let c = 1; c <= 5; c++) l.push(a - c * L, b - c * L); for (let c = Math.min(a, b) - haut; c <= Math.max(a, b) - haut; c++) l.push(c);
-    s.detour = new Set(l); for (const c of l) if (m.proprio[c] === 0 && m.mur[c] === 0) naitre(m, az, c, 1); s.vu = vu;
+  const pont = s => {
+    const { m, L, bras } = s, a = bras[7], b = bras[21], az = m.organismes[AZUR], y0 = Math.min((a / L) | 0, (b / L) | 0) - 5, l = [];   // un pont par-dessus la coupe : cinq cases plus haut, d'une case du bras à une autre
+    for (const c of [a, b]) for (let y = y0; y < ((c / L) | 0); y++) l.push(y * L + c % L); for (let x = Math.min(a % L, b % L); x <= Math.max(a % L, b % L); x++) l.push(y0 * L + x);
+    for (const c of l) if (m.proprio[c] === 0 && m.mur[c] === 0) naitre(m, az, c, 1);
   };
-  const sans = scene({ voit: (i, c) => i === c }), cache = trait(scene({ voit: (i, c) => i === c, pont: pont(false) }));
+  const sans = scene({ voit: (i, c) => i === c }), cache = trait(scene({ voit: (i, c) => i === c, pont }));
   assert.notEqual(cache, null); assert.deepEqual(cache, trait(sans));
-  const s = scene({ pont: pont(true) }), t = trait(s); if (t !== null) assert.deepEqual(phrase(s, t.coupe), [0, F.PHRASES_LAME.plus]);
+  const s = scene({ pont }), t = trait(s); if (t !== null) assert.deepEqual(phrase(s, t.coupe), [0, F.PHRASES_LAME.plus]);
   assert.notDeepEqual(t, trait(scene()), 'le détour vu compte');
 });
 test('221 (b) : un flocon que tu n\'as pas vu, mais dont la carte montre le chemin, compte : une coupe qui le laisse ne se propose pas', () => {
@@ -85,6 +92,24 @@ test('221 (b) : elle paraît à la seconde lecture, s\'en va quand la Lame est a
   const un = suite(s, 8); assert.ok(un.indexOf('lame') >= 1 && un.indexOf('lame') <= 3, un.join()); assert.equal(lire(s, t += 5, { lame: true }), null, 'la Lame armée, elle a servi'); assert.ok(suite(s, 6).every(x => x === null), 'désarmée, elle ne se redit pas aussitôt');
   suite(u, 4); assert.ok(suite(s, 2 * (REVIENT_LAME - 10)).every(x => x === null), 'avant l\'heure'); assert.ok(suite(s, 40).includes('lame'), 'elle revient');
   assert.ok(REVIENT_LAME >= DUREE_PROPOSITION);
+});
+test('221 (b), 224 (e) : le trait proposé se dessine avec sa bulle, puis reste tant que la Lame est armée ; ni sans l\'une ou l\'autre, ni pendant l\'aperçu d\'une coupe, ni sans trait à trouver', () => {
+  const s = scene(), t = trait(s).coupe, u = scene({ k: null }), Q = creerPropositions({ notions: NOTIONS }), voir = (sc, tic, etat) => sc.lire(v => { v.tic = tic; Q.avancer(tic / 10, { etat }); Q.trame(v, tic / 10, { etat }); const c = Q.trait(v, etat); return c === null ? null : [c.x0, c.y0, c.x1, c.y1]; }), T = [t.x0, t.y0, t.x1, t.y1];
+  assert.equal(voir(s, 5, {}), null); for (const k of [10, 15, 20]) voir(s, k, {}); assert.equal(Q.proposition()?.id, 'lame'); assert.deepEqual(voir(s, 25, {}), T, 'avec sa bulle');
+  assert.deepEqual(voir(s, 30, { lame: true }), T, 'la Lame armée'); assert.equal(Q.proposition(), null); assert.deepEqual(voir(s, 600, { lame: true, ruban: { genre: 'lame' } }), T, 'tant qu\'elle l\'est, sous le doigt aussi');
+  assert.equal(voir(s, 605, { lame: true, fantome: { type: 'couper' } }), null, 'l\'aperçu montre la sienne'); assert.equal(voir(s, 610, {}), null, 'désarmée'); assert.equal(voir(u, 620, { lame: true }), null, 'rien à couper');
+  const sans = creerPropositions({ notions: ['appel'] }); assert.equal(s.lire(v => sans.trait(v, { lame: true })), null, 'un lieu sans Lame');
+});
+test('221 (b) : à l\'écran, le trait proposé est en tirets vifs entre deux barres, du milieu d\'une case au milieu d\'une autre ; la page le lui donne', () => {
+  const s = scene(), t = trait(s).coupe, document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, d = { j2: true, u1: true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
+  const camera = creerCamera({ largeur: s.L, hauteur: s.m.H }); redimensionner(camera, 1400, 966, { haut: 0, bas: 0, gauche: 0, droite: 0 }); hud.disposer(1400, 966, d); ecran.disposer(1400, 966, d);
+  const image = trait => s.lire(v => { const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0; ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, v, camera, { lentille: 0, lame: false, fantome: null }, { trait }); return J2.appels.map(a => [...a]); });
+  assert.equal(image(null).some(a => a[1] === COULEURS_LAME.trait), false); const l = image(t); let tirets = null, vif = false, p = null; const traits = [];
+  for (const a of l) { if (a[0] === 'setLineDash') tirets = a[1]; else if (a[0] === '=strokeStyle') vif = a[1] === COULEURS_LAME.trait; else if (a[0] === 'moveTo') p = [a[1], a[2]]; else if (a[0] === 'lineTo' && vif) traits.push({ de: p, a: [a[1], a[2]], tirets: tirets.length > 0 }); }
+  const px = (x, y) => { const q = { x: 0, y: 0 }; versEcranDans(camera, x + 0.5, y + 0.5, q); return [q.x, q.y]; }, pres = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
+  assert.equal(traits.length, 3); assert.deepEqual(traits.map(q => q.tirets), [true, false, false]); assert.ok(pres(traits[0].de, px(t.x0, t.y0)) && pres(traits[0].a, px(t.x1, t.y1)));
+  for (const [k, bout] of [[1, traits[0].de], [2, traits[0].a]]) assert.ok(pres([(traits[k].de[0] + traits[k].a[0]) / 2, (traits[k].de[1] + traits[k].a[1]) / 2], bout), 'une barre à chaque bout');
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /optionsEcranJ2\.trait = rencontres \? propositions\.trait\(vue, etat\) : null/);
 });
 test('221 (b) et 218 (b) : le filet se montre avec elle, comme avec sa première fois ; une autre bulle, ou une bulle qui part, ne l\'appelle pas', () => {
   assert.equal(filetAvecBulle({ id: 'lame', partante: false }), true); assert.equal(filetAvecBulle({ id: 'signe-repas', signe: SIGNE_REPAS, partante: false }), true);

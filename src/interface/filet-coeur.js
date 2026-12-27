@@ -6,6 +6,7 @@
 // que tu vois son cœur, avec sa ligne (premieres.js). Les places se refont quand la trame ou la vue change, dans des tableaux gardés, en pixels entiers : rien d'alloué d'une image à l'autre.
 import { PAS_X, PAS_Y, PHRASES_LAME, RF_APRES, RF_CELLULE, RF_LARGEUR, RF_LIGNES, RF_NUMERO, RP_COEUR, RP_MASQUE, RP_RESTE } from './lecteur-trame.js';
 import { versEcranDans } from './camera.js';
+import { SIGNE_REPAS } from './premieres.js';
 
 export const COULEURS_FILET = Object.freeze({ trait: '#6cb2ff', pale: 'rgba(108, 178, 255, 0.5)', lisere: 'rgba(0, 0, 0, 0.75)', liserePale: 'rgba(0, 0, 0, 0.35)' });
 const TIRETS = [5, 4], PLEIN = [], p = { x: 0.5, y: 0.5 };
@@ -17,6 +18,9 @@ const M = { tic: -2, champ: null, phrase: -1, W: 0, cx: 0.5, cy: 0.5, echelle: 0
 export const filetDit = vue => vue.repasFlocons !== undefined && vue.repasFlocons[RF_NUMERO] >= 0;
 /** L'aperçu d'une coupe parle-t-il de ce qui resterait ? */
 const apercuDit = vue => vue.repasPhrase[0] === PHRASES_LAME.plus || vue.repasPhrase[0] === PHRASES_LAME.encore;
+
+/** Se montre-t-il avec cette bulle ? Avec celle de sa première fois (218 b), et avec la coupe que l'écran propose (221 b : le trait se lit sur le filet qu'il coupe) ; pas quand elle part. */
+export const filetAvecBulle = bulle => bulle !== null && !bulle.partante && (bulle.signe === SIGNE_REPAS || bulle.id === 'lame');
 
 /**
  * Faut-il le montrer ? `etat` : celui du contrôle ; `premiere` : il se montre seul, avec sa ligne (premieres.js). Un autre ordre que la Lame n'en a pas besoin : il se tait.
