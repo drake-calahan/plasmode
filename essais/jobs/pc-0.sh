@@ -1,0 +1,1 @@
+mkdir -p out t; seq 4601 4620 | xargs -P 4 -I{} bash -c "node tools/sondes/tenir-t35.mjs {}-{} --joueurs puisTenir2,tardTenir2,forteTenir2 > t/{}.jsonl"; cat t/*.jsonl | sed 's/^{/{"regle":"pasC",/' > out/c-pc-0.jsonl
