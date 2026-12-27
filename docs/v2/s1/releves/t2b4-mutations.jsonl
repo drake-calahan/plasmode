@@ -44,6 +44,8 @@
 {"id": "E44", "nom": "un mot déjà écrit suit chaque bouchée d'une autre", "fichier": "src/interface/arret.js", "essais": ["tests/neuf-190.test.mjs"], "tests": 37, "echecs": 1, "prise": true, "invalide": false}
 {"id": "E45", "nom": "une cause d'un autre remède se compte avec le sucre", "fichier": "src/interface/arret.js", "essais": ["tests/neuf-190.test.mjs"], "tests": 37, "echecs": 1, "prise": true, "invalide": false}
 {"id": "E46", "nom": "seul le tour d'une autre reçoit le compte des deux", "fichier": "src/interface/arret.js", "essais": ["tests/neuf-190.test.mjs"], "tests": 37, "echecs": 1, "prise": true, "invalide": false}
+{"id": "E55", "nom": "la sonde du sucre oublie les épingles mieux placées", "fichier": "tools/sondes/sucre-190.mjs", "essais": ["tests/sondes-s2i.test.mjs"], "tests": 5, "echecs": 1, "prise": true, "invalide": false}
+{"id": "E56", "nom": "la sonde du sucre compte aussi un « d'abord » donné", "fichier": "tools/sondes/sucre-190.mjs", "essais": ["tests/sondes-s2i.test.mjs"], "tests": 5, "echecs": 1, "prise": true, "invalide": false}
 {"id": "E47", "nom": "la même copie passe la première à tous les tics lourds", "fichier": "tools/sondes/cout-melee.mjs", "essais": ["tests/cout-melee-225.test.mjs"], "tests": 4, "echecs": 1, "prise": true, "invalide": false}
 {"id": "E48", "nom": "la dizaine alterne, le pouls non", "fichier": "tools/sondes/cout-melee.mjs", "essais": ["tests/cout-melee-225.test.mjs"], "tests": 4, "echecs": 1, "prise": true, "invalide": false}
 {"id": "E49", "nom": "la copie d'avant est toujours chargée la première", "fichier": "tools/sondes/cout-melee.mjs", "essais": ["tests/cout-melee-225.test.mjs"], "tests": 4, "echecs": 2, "prise": true, "invalide": false}

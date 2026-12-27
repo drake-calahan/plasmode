@@ -71,6 +71,8 @@ const MUTATIONS = [
   ['E44', 'un mot déjà écrit suit chaque bouchée d\'une autre', AR, 'frequente(l, tic, cause, d.cause === null)', 'frequente(l, tic, cause, true)', sucre],
   ['E45', 'une cause d\'un autre remède se compte avec le sucre', AR, 'if (neuf && duSucre(cause)) {', 'if (neuf) {', sucre],
   ['E46', 'seul le tour d\'une autre reçoit le compte des deux', AR, 'compte[a] = compte[b] = compte[a] + compte[b];', 'compte[b] = compte[a] + compte[b];', sucre],
+  ['E55', 'la sonde du sucre oublie les épingles mieux placées', 'tools/sondes/sucre-190.mjs', "d.cause === 'sucre' || (d.cause === 'dabord' && d.place === true)", "d.cause === 'sucre'", ['tests/sondes-s2i.test.mjs']],
+  ['E56', 'la sonde du sucre compte aussi un « d\'abord » donné', 'tools/sondes/sucre-190.mjs', "(d.cause === 'dabord' && d.place === true)", "d.cause === 'dabord'", ['tests/sondes-s2i.test.mjs']],
   // (225) la sonde du coût en mêlée
   ['E47', 'la même copie passe la première à tous les tics lourds', MEL, '(t + Math.floor(t / 10) + Math.floor(t / 60)) % 2', 't % 2', cout],
   ['E48', 'la dizaine alterne, le pouls non', MEL, '(t + Math.floor(t / 10) + Math.floor(t / 60)) % 2', '(t + Math.floor(t / 10)) % 2', cout],

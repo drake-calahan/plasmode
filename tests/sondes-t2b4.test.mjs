@@ -70,7 +70,7 @@ test('204 (d), relu dans les relevés : les nombres du rapport, avant et mainten
   assert.deepEqual(de(C.maintenant, t => [t.parties, t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[160, 100, 100, 0, 99.5], [160, 100, 100, 0, 99.5], [160, 100, 100, 0, 99.7]]);   // (225 ; forme d'avant : 99,8, 99,9 et 100, sans le mot d'un combat)
   const S = lire('signes'); assert.deepEqual(Object.values(S.tailles).map(t => [t.sauts.mediane, t.pres, t.muets]), [[2, 0, 0.4], [2, 0, 0.4], [2, 0, 0.4]]);   // (225 ; forme d'avant : [2, 0, 0], [1, 0, 0], [2, 0, 0] ; un compte de bras cède parfois au mot d'un combat)
   assert.deepEqual([S.bras.part, S.bras.cas, S.cas.length], [0.5, 39, 39]); assert.deepEqual(S.passages, { tous: 155, dits: 155 });
-  const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 386 && M.every(m => m.prise && !m.invalide));
+  const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 388 && M.every(m => m.prise && !m.invalide));
 });
 test('225 (d), relu dans son relevé : le mot, et sa flèche, contre la phrase d\'avant, graines 501 à 540, quatre plans : mauvais camp, pour rien, combat sans signe, vie, secondes', () => {
   const L = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mot.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)), T = L.find(r => r.plan === 'tous'); assert.deepEqual([L.length, T.parties, T.combats], [5, 160, 41255]);
