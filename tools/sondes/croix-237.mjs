@@ -35,8 +35,8 @@ export async function mesurerCroix(plan, graine, fin = Infinity) {
       const { part } = detachees(m), la = new Set();
       for (const o of R.modele.ruptures) {
         const cle = `${o.x},${o.y},${o.t0}`; la.add(cle); if (vues.has(cle)) continue;
-        // la part qu'elle a séparée : celles à deux cases d'elle
-        const pres = new Set(); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (o.y + dy) * m.L + o.x + dx; if (o.x + dx >= 0 && o.x + dx < m.L && i >= 0 && i < m.N && part[i] >= 0) pres.add(part[i]); }
+        // la part qu'elle a séparée : celles qui touchent sa cellule
+        const pres = new Set(); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (o.y + dy) * m.L + o.x + dx; if (o.x + dx >= 0 && o.x + dx < m.L && i >= 0 && i < m.N && part[i] >= 0) pres.add(part[i]); }
         const cellules = new Set(); for (let i = 0; i < m.N; i++) if (pres.has(part[i])) cellules.add(i);
         const q = { genre: GENRES.find(([, r]) => r.test(o.texte))[0], x: o.x, y: o.y, t0: o.t0, dure: 0, perimee: 0, des: -1, n: cellules.size, vie: null, cellules, cle }; vues.set(cle, q); croix.push(q);
       }
