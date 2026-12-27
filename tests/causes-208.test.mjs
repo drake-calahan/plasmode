@@ -90,6 +90,7 @@ test('208, contre 190 (b) : une épingle que rien ne sert pendant qu\'une autre 
   assert.equal(deux(0).souris, `Épingle 1. ${APRES}`); assert.equal(deux(0).feuille[0], APRES); conforme(APRES); assert.equal(deux(0).feuille.filter(t => /passe d'abord|Rien ne pousse/.test(t)).length, 1);
   // (décision 241 a ; formes d'avant : une pause à 100, dix secondes comme le sucre ; puis, 237 a, une goutte de 60 à 99) un seul mot, dès le pouls : laquelle passe d'abord
   assert.deepEqual([0, 59, 60, 99, 100].map(sans => deux(sans).signes), [[], [], ...Array(3).fill(['L\'Appel 2 d\'abord'])]);
+  assert.deepEqual([60, 99, 100].map(sans => deux(sans).q.modele.arrets.map(l => l.cause)), [[], [], ['dabord']], 'le journal, lui, ne le dit arrêté qu\'à dix secondes, comme pour le sucre : c\'est le même manque');
   assert.equal(deux(150).souris, `Épingle 1. ${APRES} Ton Appel s'éteint dans 15 s.`);
   assert.match(deux(0, { servie: 1 }).souris, /^$/, 'une pointe servie : elle pousse'); assert.match(dire({ epingles: [APPEL, AUTRE], ordres: [ordre(), ordre()] }).souris, /attend du sucre/, 'rien n\'est servi : personne ne passe avant elle');
 });
