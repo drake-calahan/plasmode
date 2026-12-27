@@ -2,7 +2,9 @@
 // (208 b, 5, 26/12) une durée se dit en secondes, « en moins de 6 s », « dans 6 s » ; forme d'avant : « dans 1 pouls », « dans 0:05 »
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellulesDeContact, zoneDeContact, partCouverte, presDuContact, genreDe, sujetsDe, resumer } from '../tools/sondes/carte-204.mjs';
+import { cellulesDeContact, zoneDeContact, partCouverte, presDuContact, genreDe, sujetsDe, resumer, chargerEcran204, ecranSansPage } from '../tools/sondes/carte-204.mjs';
+import { partieEcranJ2 } from '../tools/arene-ecran.mjs';
+import { joueurDePlan } from '../tools/sondes/plans-contact.mjs';
 import { versEcranDans } from '../src/interface/camera.js';
 
 // une maille de 10 × 6 : ton corps en colonne 3, Azur en colonne 4 sur trois rangs, une cellule d'Azur cachée à la quatrième
@@ -31,4 +33,13 @@ test('le genre et le sujet d\'une phrase d\'aujourd\'hui', () => {
 test('le résumé réunit les parties et tient les deux critères', () => {
   const b = (n, couvert) => ({ plan: 'vivres', graine: 1, taille: '1400x966', images: 10, contact: 10, carnet: 0, n, pres: { 0: 10 }, signes: { 0: 10 }, couvert, genres: {} }), [r] = resumer([b({ 2: 10 }, { 0: 10 }), b({ 3: 5, 4: 5 }, { 0: 5, 9: 5 })]);
   assert.equal(r['204-1'].tenu, 75); assert.equal(r['204-1'].pire, 4); assert.equal(r['204-2'].mediane, 0); assert.equal(r['204-2'].sous5, 75);
+});
+// (T2b-16) l'écran sans page ne disait pas à la carte où son cœur avait été vu : ni son losange évidé, ni son âge n'ont jamais été comptés par les sondes des mots
+test('238 (a) : l\'écran sans page montre son cœur vu plus tôt, et son âge quand une épingle à toi est là, aux trois tailles, comme la page', async () => {
+  const M = await chargerEcran204(), vus = new Set(), ages = [];
+  const suivre = ({ k, vue, signes, scene }) => { const o = signes.pose.find(q => q.genre === 'coeurPerdu'); if (o === undefined) return; assert.equal(scene.azur.perdu, true); vus.add(k); if (o.texte !== null) ages.push([vue.tic, Number(/\d+/.exec(o.texte)[0])]); };
+  const ecran = ecranSansPage(M, { signes: true, suivre, rendre() {} });
+  partieEcranJ2('contact', 4, { duree: 3050, decider: joueurDePlan('assaut'), voir: v => { if (v.tic >= 2900) ecran(v); } });
+  assert.deepEqual([...vus].sort(), [0, 1, 2]); assert.ok(ages.length > 0);
+  const [t0] = ages[0], [t1, s1] = ages.at(-1); assert.ok(t1 - t0 >= 20 && Math.abs(s1 - (t1 - t0) / 10) <= 1, `perdu au tic ${t0}, il dit ${s1} s au tic ${t1}`);
 });
