@@ -178,7 +178,9 @@ test('V1 (b) : le panneau Objectif de Premier contact montre les deux voies et l
   for (const [L, H] of [[1400, 966], [823, 707]]) {
     const d = dispositionHud(L, H, { j2: true, u1: true });
     const p = v => modeleHud({ vue: v, etat: {}, camera: cameraDe(v, L, H), disposition: d }, {}).bandeau.panneau;
-    const v = CONTACT.avant, n = v.voies[F.VO_PRESSION], N = v.voies[F.VO_RESTE];
+    // (décision 258 a : la trame dit le cœur d'Azur dans tout lieu, celui d'archive compris, et le panneau en parle ; cet essai garde ce que le champ 47 donne seul. Forme d'avant : v = CONTACT.avant)
+    assert.match(p(CONTACT.avant).condition, /Son cœur n'est pas en vue/);
+    const v = cloner(CONTACT.avant); v.vivres.fill(-1); const n = v.voies[F.VO_PRESSION], N = v.voies[F.VO_RESTE];
     assert.ok(N > 0 && n >= 0 && n < 6, `pression ${n}, reste ${N}`);
     const q = p(v);
     // (refondu au lot S1-1b, décision 153 a et c : le moyen de la merci et son état, l'autre voie avec les cellules vues.

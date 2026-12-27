@@ -114,12 +114,13 @@ test('162 (e), trame : le cœur montré est celui que le joueur presse le plus ;
   assert.deepEqual(champ(s), [30, 20, 50, 1, 1, 0], 'le premier, pressé 2 s');
 });
 
-test('162 (e), trame : la faim est celle de la règle, à 200 S ou moins ; −1 partout sans la donnée `conduite` (second amendement) et hors de l\'objectif rivale', () => {
+// (décision 258 a : ce que l'écran dit d'Azur, il le dit de toute rivale. Formes d'avant : « −1 partout sans la donnée `conduite` (second amendement) et hors de l'objectif rivale », les trois champs entiers à −1)
+test('162 (e), trame : la faim est celle de la règle, à 200 S ou moins ; la même dans tout lieu, avec ou sans la donnée `conduite`, et hors de l\'objectif rivale', () => {
   const faim = (quantite, conduite) => champ(scene({ flocons: [[29, 20, 1, quantite]], conduite }))[F.VI_FAIM];
   assert.deepEqual([faim(41, 1), faim(40, 1)], [0, 1], '205 S : non ; 200 S : oui');
-  for (const conduite of [null, 0]) assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 40]], conduite })), [-1, -1, -1, -1, -1, -1], `conduite ${conduite} : l'écran d'avant`);
-  assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 10]], objectif: null })), [-1, -1, -1, -1, -1, -1]);
-  assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 10]], objectif: { type: 'flocons', n: 2, exclus: [] } })), [-1, -1, -1, -1, -1, -1]);
+  for (const conduite of [null, 0]) assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 40]], conduite })), champ(scene({ flocons: [[29, 20, 1, 40]] })), `conduite ${conduite}`);
+  const ici = champ(scene({ flocons: [[29, 20, 1, 10]] })); assert.ok(ici[F.VI_COEUR] === 0 && ici[F.VI_RESTE] > 0);
+  for (const objectif of [null, { type: 'flocons', n: 2, exclus: [] }]) assert.deepEqual(champ(scene({ flocons: [[29, 20, 1, 10]], objectif })), ici);
   // sans Azur vivante : rien à dire non plus
   const s = scene({ flocons: [[29, 20, 1, 10]] }); s.azur.etat.coeurs.length = 0;
   assert.equal(champ(s)[F.VI_COEUR], -1);

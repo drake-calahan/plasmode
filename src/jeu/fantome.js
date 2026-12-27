@@ -31,7 +31,7 @@ import { RENDRE_MANGE, RENDRE_SU } from '../logique/trame-format.js';
 import { ecrireChemin } from '../logique/poussee.js';
 import { PP_LARGEUR, PP_EPINGLE, PP_RAISON, PP_DETAIL, TJ_LARGEUR, TJ_AU_DELA, TJ_COURUS, RP_RESTE, RF_LIGNES, PHRASES_LAME, ETATS_SECOND } from '../logique/trame-format.js';
 import { cheminsDuRepas } from '../logique/repas.js';
-import { coeurVise, rivaleVisee } from '../logique/trame.js';
+import { coeurVise, rivaleMontree } from '../logique/trame.js';
 import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_FERME } from '../logique/organes/sites-organe.js';
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31 ; `prise` (décision 168 c) : les tics d'une Morsure, 15 s, au bout
@@ -358,8 +358,8 @@ const VISE = new Int32Array(4);
 function annoncerRepas(src, m, c, refus, t) {
   t.phrase = PHRASES_LAME.rien; t.n = 0; t.pas.fill(0);
   if (c === null || c.type !== 'couper' || (refus !== 0 && refus !== RAISONS['cœur'])) return;   // (un trait arrêté au cœur a bien lieu : coupe.js)
-  const az = rivaleVisee(src);
-  if (az === null || c.cible !== az.id || src.etatJ2.lieu.conduite !== 1) return;
+  const az = rivaleMontree(src);   // (décision 258 a : toute rivale)
+  if (az === null || c.cible !== az.id) return;
   coeurVise(src, az, VISE); if (VISE[0] < 0) return;
   const coeur = az.etat.coeurs[VISE[0]].cellule, revele = src.organismes[1].revele, W = m.travail.repas;
   if (revele[coeur] !== 1) { t.phrase = PHRASES_LAME.pasVu; return; }

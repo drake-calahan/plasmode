@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_LARGEUR, TJ_APERCU, ETATS_TRAJET, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_LARGEUR, TJ_APERCU, ETATS_TRAJET, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, OBJECTIFS, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerCoeurPerdu } from './coeur-perdu.js';
@@ -535,6 +535,11 @@ export function celluleAzur(vue) { const i = coeurAzur(vue); return i >= 0 ? i :
  * et plus au milieu de son corps, qui ne disait ni où trancher ni quoi presser.
  */
 export function coeurAzur(vue) { const V = vue.vivres; return V !== undefined && V[VI_X] >= 0 && V[VI_Y] >= 0 ? V[VI_Y] * vue.W + V[VI_X] : -1; }
+/**
+ * (Décision 258 a) Les joueurs simulés lisent-ils ce cœur ? La trame dit celui de toute rivale ; mais des parties d'archive rejouent Premier contact avec ses données d'avant le sprint S1 (tools/moteurs/lieux-s1.js),
+ * où rien ne le disait et où la règle ne compte pas la faim de ce cœur (champ 47, VO_FAIMS) : leurs joueurs gardent leur plan. Le jeu livré n'a pas ce lieu, et l'écran ne lit pas ceci.
+ */
+export const coeurPourAutomate = vue => vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && !(vue.objectif?.[0] === OBJECTIFS.rivale && vue.voies?.[VO_PAS] > 0 && faimsDe(vue.voies[VO_SIEGE]) < 0);
 /** (Décision 232 d) Azur a un cœur, et tu ne le vois pas : « Son cœur n'est pas en vue. » */
 export const coeurCache = vue => vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;
 /**

@@ -96,8 +96,8 @@ test('218 (a), 217-2 : son cœur hors de ta vue, rien n\'en paraît, quoi qu\'il
     const v = vue(scene({ corps: CORPS, flocons: f, vues: CORPS.slice(1) }));
     assert.deepEqual([flocons(v), cases(v), v.repasPhrase[0]], [RIEN, [], 0]);
   }
-  // hors de l'objectif rivale sous la donnée `conduite: 1`, de même
-  assert.deepEqual(cases(vue(scene({ corps: CORPS, flocons: DEUX, conduite: null }))), []);
+  // (décision 258 a : le même filet dans tout lieu ; forme d'avant : hors de la donnée `conduite: 1`, aucune case)
+  assert.deepEqual(cases(vue(scene({ corps: CORPS, flocons: DEUX, conduite: null }))), cases(vue(scene({ corps: CORPS, flocons: DEUX })))); assert.ok(cases(vue(scene({ corps: CORPS, flocons: DEUX }))).length > 0);
 });
 
 test('217-2 : deux mondes qui ne diffèrent que par des cellules cachées hors des chemins nourriciers donnent le même champ 57', () => {

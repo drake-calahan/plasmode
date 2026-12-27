@@ -42,7 +42,7 @@ test('258 (a) : aucune condition de la trame, ni de l\'aperçu de la Lame, ne no
 test('258 (a) : la trame dit de Carmin ce qu\'elle dit d\'Azur : son cœur, ce qu\'il mange et par quel chemin, sa presse', () => {
   const s = scene(), v = vue(s), a = vue(scene({ souche: 2, objectif: AZUR, conduite: 1 }));
   assert.deepEqual(Array.from(v.vivres).slice(0, 2), [30, 20]); assert.ok(v.vivres[F.VI_RESTE] > 0); assert.equal(v.vivres[F.VI_FLOCONS], 1); assert.equal(v.vivres[F.VI_COEUR], 0);
-  assert.deepEqual([v.repasFlocons[F.RF_NUMERO], v.repasFlocons[F.RF_CELLULE]], [0, s.ix(39, 20)]); assert.equal(v.repas[s.ix(30, 20)] & F.RP_MASQUE, F.RP_COEUR);
+  assert.deepEqual([v.repasFlocons[F.RF_NUMERO], v.repasFlocons[F.RF_CELLULE]], [1, s.ix(39, 20)]); assert.equal(v.repas[s.ix(30, 20)] & F.RP_MASQUE, F.RP_COEUR);
   assert.deepEqual(Array.from(v.vivres), Array.from(a.vivres)); assert.deepEqual(Array.from(v.repasFlocons), Array.from(a.repasFlocons)); assert.deepEqual(Array.from(v.presse), Array.from(a.presse));
   assert.deepEqual([v.voies[F.VO_PRESSION], v.voies[F.VO_RESTE]], [0, s.elle.n]);
   // hors de sa vue, son cœur n'a pas de place, comme celui d'Azur
