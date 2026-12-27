@@ -103,3 +103,38 @@ test('fumée : au calme, sa bouche reste petite sur une colonie ; [Tenir] posé 
   assert.ok(bouche(avec) > 25 && bouche(sans) < 15 && avec.stock > sans.stock + 20,   // (graine 3809 ; l'essai rouge prenait la 3805, morte avant)
     JSON.stringify([bouche(sans), bouche(avec), sans.stock, avec.stock]));
 });
+// (la place de la proposition A, § 6 du rapport)
+const jouerPlace = (graine, jeu, places, ...plus) => {
+  const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/carmin-t34.mjs', `${graine}-${graine}`, '--regles', 'course', '--jeux', jeu, ...plus], { cwd: racine, encoding: 'utf8', env: { ...process.env, PLACES: JSON.stringify({ ...T34.PLACE, ...places }) } });
+  assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout.trim());
+};
+test('fumée : `course`, la place de la proposition A se donne en nombres, et le lieu ne change pas', () => {
+  const d = T34.lieuDe('course'), [r] = d.rivales; assert.deepEqual([d.gisements.slice(0, 7).map(g => g.parCellule), d.objectif.quantite, d.objectif.colonies, d.objectif.a, d.fin, d.jetonsJoueur, r.jetons, r.goutte, r.curiositeDepart, d.curiositeDepart, d.coeurFixe, d.ordres.includes('relier'), d.aides.includes('tenir')],
+    [[85, 85, 85, 108, 76, 55, 55], 90, 60, 5400, 5410, 4, 3, 40, 1, 0, 1, true, true]);
+  const avant = process.env.PLACES; process.env.PLACES = '{"goutte":20,"5":{"x":72}}'; try { const e = T34.lieuDe('course'); assert.deepEqual([e.rivales[0].goutte, e.gisements[5].x, e.gisements[0].parCellule, e.objectif.a], [20, 72, 23, 7200]); } finally { if (avant === undefined) delete process.env.PLACES; else process.env.PLACES = avant; }
+  assert.equal(T34.lieuDe('base').rivales[0].goutte, 40); assert.doesNotThrow(() => creerPartie(T34.lieuDe('course'), { graine: 3801 }));
+});
+test('fumée : « rien ne part sans ordre » endort Carmin ; sa Curiosité à elle, lue dans la rivale, la garde éveillée (graine 3802)', () => {
+  const taille = eveil => jouerPlace(3802, 'complet', { eveil }, '--joueurs', 'scripte', '--duree', '1500', '--pouls').pouls.at(-1)[C.indexOf('carmin')], [dort, veille] = [0, 1].map(taille);
+  assert.ok(dort <= 25 && veille >= 80, JSON.stringify([dort, veille]));
+});
+test('fumée : `sud`, le flocon du sud avant le centre et la seconde colonie', () => {
+  for (const f of ['sud', 'pare', 'coud', 'fuit', 'juste']) assert.equal(T34.jeuDe(`phrase-${f}`)[f], true, f); assert.equal(T34.jeuDe('phrase-l70').plancher, 70);
+  const [sans, avec] = ['relais', 'sud-relais'].map(jeu => T34.jouer('scripte', 'course', 3802, { duree: 2600, jeu }).prises); const quand = p => p[2][0] || 99;
+  assert.ok(quand(avec) <= 36 && quand(sans) > quand(avec) + 3, JSON.stringify([sans, avec])); assert.ok(avec[7][0] < quand(avec) && avec[1][0] < quand(avec), 'C1 et le nord d\'abord');
+});
+test('fumée : son raid se pare, son corps se recoud, son cœur s\'écarte (graines 3810, 3804 et 3806) : sans le geste, le stock compté tombe de moitié', () => {
+  const jeu = 'sud-phrase-relais-t78-d30-l70-pare-coud-fuit-juste-s90', a = [[3810, '4200'], [3804, '4400'], [3806, '4400']].map(([g, d]) => jouerPlace(g, jeu, {}, '--joueurs', 'ecran', '--duree', d));
+  // (le raid : une coupe annoncée, tombée, aucune passée ; sans la Lame il coupe deux fois, et si sa coupe ne s'annonce pas aussi : 36 et 35 P)
+  assert.deepEqual([a[0].raids.map(r => r[1]), a[0].lames.slice(0, 3), a[0].pares.map(q => q[1])], [[1], [1, 1, 0], [0]]); assert.ok(a[0].stock > 65, `${a[0].stock}`);
+  // (rompu au pouls 70, trois cases de trou ; sans [Relier], 54 P au pouls 73)
+  assert.ok(a[1].couds.some(q => q[2] === 0) && a[1].stock > 65, JSON.stringify([a[1].couds, a[1].stock]));
+  // (elle presse son cœur au pouls 71 ; s'il reste là, 40 P au pouls 73)
+  assert.ok(a[2].stock > 65, `${a[2].stock}`);
+});
+test('fumée : `juste`, il revient à [Cueillir] dès que la phrase dit que c\'est assez : le but est tenu et ses colonies sont plus hautes', () => {
+  const [sans, avec] = ['phrase-s80', 'phrase-juste-s80'].map(jeu => T34.jouer('scripte', 'base', 3832, { jeu })); assert.ok(avec.stock >= 80 && Math.min(...avec.n) > Math.min(...sans.n) + 2, JSON.stringify([sans.stock, sans.n, avec.stock, avec.n]));
+});
+test('fumée : les trois paiements se datent sur l\'examen du lieu : à 9:00, 4:30, 6:45 et 9:00', () => {
+  assert.deepEqual(T34.jouer('attend', 'course', 3832, { jeu: 'paie-q0.0.500', duree: 4100 }).paies.map(q => q[0]), [2700, 4050]);
+});
