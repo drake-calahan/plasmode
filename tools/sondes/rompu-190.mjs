@@ -19,7 +19,7 @@ export const PETIT = 5;
 const NOMS = Object.fromEntries(Object.entries(CAUSES_RUPTURE).map(([n, c]) => [c, n]));
 
 /** Les cellules vivantes du joueur, dans le monde `m`, reliées à un de ses cœurs, un octet par cellule : de proche en proche, une diagonale fermée par un mur ou un autre ne passe pas. */
-function relies(m, sources, sauf = null) {
+export function relies(m, sources, sauf = null) {
   const vu = new Uint8Array(m.N), file = sources.filter(i => i >= 0 && m.proprio[i] === 1 && (sauf === null || sauf[i] === 0)); for (const i of file) vu[i] = 1;
   for (const i of file) for (const k of m.voisin) {
     const j = i + k; if (m.proprio[j] !== 1 || vu[j] !== 0 || (sauf !== null && sauf[j] !== 0)) continue;
