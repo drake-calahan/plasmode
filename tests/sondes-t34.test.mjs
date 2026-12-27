@@ -76,3 +76,7 @@ test('fumée : « à ce rythme » — tous les dix pouls, le stock à l\'examen 
   const r = T34.jouer('scripte', 'base', 3801, { jeu: 'x78b2', duree: 4300 }); assert.deepEqual(r.rythme.map(q => q[0]), [10, 20, 30, 40, 50, 60, 70]);
   assert.ok(r.rythme.every(([, stock, dit]) => stock < 50 && dit < 85) && r.rythme[2][2] > 15, JSON.stringify(r.rythme));
 });
+test('fumée : [Tenir], là où le lieu l\'ouvre, garde la seconde colonie ; où il ne l\'ouvre pas, le joueur ne le pose pas', () => {
+  const jeu = 'x27813b2-t8', o = { duree: 3600 }, sans = T34.jouer('scripte', 'tenir', 3802, { ...o, jeu: 'x27813b2' }), avec = T34.jouer('scripte', 'tenir', 3802, { ...o, jeu }), ferme = T34.jouer('scripte', 'base', 3802, { ...o, jeu });
+  assert.ok(avec.deux[0] > sans.deux[0] + 5, JSON.stringify([avec.deux, sans.deux])); assert.equal(ferme.deux[0], sans.deux[0]); assert.deepEqual(T34.jeuDe(jeu).tient, [8]);
+});
