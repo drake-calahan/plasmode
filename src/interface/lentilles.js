@@ -1730,8 +1730,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir ; (S1-2c2, vu aux captures) tracé sous les mots de la carte,
   // avec le trait qui le relie à son étiquette quand elle est loin (décision 155 e) : ils barraient « la première tombe »
   function anneauAzur(a) {
-    if (a.corps) return;
-    if (!a.signe && !a.perdu) cercleAzur(a);   // (238 a, 241 c) son losange, en vue ou vu plus tôt, est un signe, au-dessus de la carte
+    if (a.repere) cercleAzur(a);   // (238 a, 241 c) son losange, en vue ou vu plus tôt, est un signe, au-dessus de la carte ; sur son corps, rien
     const E = a.etiquette;
     if (E.cachee || !(a.place > COTES_AZUR)) return;
     const c = Math.atan2(E.y - a.y, E.x - a.x), x = a.x + (a.r + 3) * Math.cos(c), y = a.y + (a.r + 3) * Math.sin(c);
@@ -1739,7 +1738,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   }
   function cercleAzur(a) {
     // (lot U1e, 138 b) le repère d'Azur non révélée, et lui seul (232 d) : l'anneau en pointillé ; au bord de l'écran, une pointe vers elle
-    ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);
+    ctx.setLineDash(POINTILLE_REPERE);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
     ctx.strokeStyle = COULEUR_AZUR; ctx.lineWidth = 3;
