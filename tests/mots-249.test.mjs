@@ -1,0 +1,130 @@
+// Décision 249 (a) du J3 (cahier, § 0.131), lot T2b-18 : trois mots que quatre lecteurs neufs ne lisaient pas, et l'âge de son cœur.
+//   1. Un bras à qui le sucre manque dit « Bras affamé », sur le modèle de « Bras coupé » (« Peu de sucre » : 2 sur 4) ; ton cœur garde « Peu de sucre ».
+//   2. La part d'Azur que tu touches dit « Tu bloques son second cœur » (« Garde le contact » : 2,5 sur 4) ; sans la place du mot, pas de signe.
+//   3. Le flocon dont Azur mange dit « Azur mange ici » : vu, à côté de lui ; senti, dans son cercle pâle (le cercle seul : 3 sur 12), qui ne se montre qu'une fois ce mot dit. Un état durable (247).
+//   4. Son cœur vu plus tôt dit « Vu il y a 24 s » dès qu'il y a la place, et plus seulement près d'un ordre.
+// Un mot de bras arrêté passe toujours devant ces deux-là. Mutations : tools/sondes/mutations-t2b18.mjs, F1 à F20.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/interface/lecteur-trame.js';
+import { creerSignes, TEXTES_MAX } from '../src/interface/signes.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import { versEcran } from '../src/interface/camera.js';
+import { SUJETS } from '../src/interface/etiquettes.js';
+import { segment } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { griser } from './aides/viser-163.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
+import { retenu } from './aides/mots-bras.mjs';
+
+const net = t => (t ?? '').replaceAll('\u00a0', ' ').replaceAll('’', '\''), E = F.ETATS_SECOND, POULS = 60, DIX = 100, TAILLES = [[1400, 966], [823, 707], [390, 844]], MANGE = 'Azur mange ici', PERD = 'Tu perds ici : N s', AGE = 'Vu il y a N s', COEUR = [80, 40];
+const conforme = t => { const m = relever(net(t)); assert.deepEqual(m, [], decrireManques(t, m)); };
+/** Un flocon senti, dont seule la tache est là, et un flocon vu : leur numéro, leur milieu. */
+const SENTI = { numero: 3, cx: 74, cy: 78, rayon: 7, classe: 1 }, VU = { numero: 5, x: 88, y: 40, reste: 90, resteInitial: 100 }, LOIN = { numero: 6, x: 40, y: 82, reste: 90, resteInitial: 100 };
+const pris = n => [[20, 20], [20, 40], [20, 60]].slice(0, n).map(([x, y]) => ({ genre: 'gain', texte: 'un mot', x, y, l: 10, h: 10 }));
+const bras = (numero, x, y, etat, arret = 70, o = {}) => ({ numero, x, y, etat, arret, o });
+/** Une image : `mange`, les numéros des flocons qui nourrissent son cœur, en vue ; `combat`, un compte de combat ; `perdu`, son cœur a été vu en (80, 40) au tic 200 ; `L`, tes bras ; `libres`, combien des trois places le sont. */
+function image({ signes = creerSignes(), tic = 300, mange = [], taches = [SENTI], gisements = [VU], combat = false, perdu = false, coeur = COEUR, L = [], libres = 3, l = 1400, h = 966, feuille = null, boites = [], lentilles, vuAu = 200, ...plus } = {}) {
+  const etrangers = [...AZUR, [...COEUR, 2]], v = lire([], { corps: CORPS, etrangers, tic, taches, gisements, epingles: L.map(b => ({ numero: b.numero, x: b.x, y: b.y, t0: 100 })),
+    s1: { vivres: perdu ? [-1, -1, 60, 32, 0, 0] : [...coeur, 60, 32, 0, 0], repasFlocons: mange.map(n => [n + 1, coeur[1] * 104 + coeur[0], -1]) }, j2: { ...codeAzur(CORPS.length, etrangers.length), contact: (x, y) => (combat && x === 66 && y === 52 ? 1 : 0) }, ...plus });
+  v.revele.fill(1);
+  return pageDe(v, { signes, l, h, mots: pris(3 - libres), feuille, boites, ...(lentilles ? { lentilles } : {}), ...(perdu ? { coeurPerdu: COEUR[1] * v.W + COEUR[0], vuAu } : {}),
+    modele: m => { for (const b of L) { m.services.push({ numero: b.numero, rang: b.numero, x0: b.x - 3, y0: b.y, x1: b.x, y1: b.y, route: false, type: F.TYPES_EPINGLE.etendue, dans: null, coupe: null, rompu: false, ...b.o }); if (b.etat !== null) m.causes.push(retenu(b.numero, b.etat, { depuis: tic - b.arret })); } } });
+}
+const signe = (q, genre) => q.signes.pose.filter(o => o.genre === genre), dits = q => q.signes.pose.filter(o => o.texte !== null).map(o => net(o.texte).replace(/\d+/, 'N')).sort(), la = (q, x, y) => versEcran(q.camera, x + 0.5, y + 0.5);
+const joue = (signes, de, a, o) => { const L = []; for (let tic = de; tic <= a; tic += 5) L.push(image({ signes, tic, ...o })); return L; };
+/** Le cercle pâle est-il sur la carte, à cette image ? */
+const cercle = q => q.s.taches.some(t => t.nourrit);
+const TROIS = [bras(1, 30, 30, 'rivale'), bras(2, 30, 70, 'rivale'), bras(3, 45, 85, 'rivale')];
+
+// ---------------------------------------------------------------- 1. « Bras affamé »
+test('249 a, 1 : un bras à qui le sucre manque dit « Bras affamé », et la souris « Ce bras a faim : il pousse lentement. » ; ton cœur garde « Peu de sucre »', () => {
+  const q = image({ L: [bras(3, 45, 85, 'sucre')] }), [o] = signe(q, 'bras'); assert.equal(net(o.texte), 'Bras affamé', 'forme d\'avant : « Peu de sucre »'); conforme(o.texte);
+  assert.equal(net(q.au(45, 85)), 'Ce bras a faim : il pousse lentement.'); conforme(q.au(45, 85));
+  const signes = creerSignes(); let c = null; for (const tic of [300, 330, 360]) c = image({ signes, tic, coeurs: [{ x: 52, y: 52, tresor: [9, 0, 0], plafond: [60, 0, 0], repu: 0 }], s1: { vivres: [...COEUR, 60, 32, 0, 0], echeances: [[4, 240, -1, 52, 52, 3]] } }); assert.deepEqual(dits(c), ['Peu de sucre']);
+});
+test('249 a, 1 : aucune phrase d\'un bras ne dit plus « Peu de sucre » : ni celle du mot, ni celle de l\'arrêt déjà dit, ni son geste', async () => {
+  const { phraseArret, PHRASE_LENT } = await import('../src/interface/textes/ressenti.js'), { MOT_SUCRE, phraseFeuille } = await import('../src/interface/textes/mots-bras.js'), ligne = { cause: 'sucre', rang: 0, route: false, reste: false, place: false }, fond = { mot: 'sucre', motif: ligne };
+  for (const t of [MOT_SUCRE, PHRASE_LENT, phraseArret(ligne, 300, 0), phraseFeuille(ligne, fond), phraseFeuille(ligne, fond, { autres: true }), phraseFeuille(ligne, null)]) { assert.doesNotMatch(net(t), /Peu de sucre/); conforme(t); }
+  assert.equal(net(phraseArret(ligne, 300, 0)), 'Il attend du sucre. Ce bras a faim : garde moins d\'Appels à la fois, ou prends un flocon plus près.');
+});
+
+// ---------------------------------------------------------------- 2. « Tu bloques son second cœur »
+const PART = [80, 81, 82, 83, 84, 85].flatMap(x => [31, 32, 33].map(y => [x, y])), CONTRE = [...segment(66, 45, 79, 32), ...segment(66, 46, 66, 48)];
+/** La part d'Azur, touchée par ton corps ou non. */
+function part(touche, plus = {}) {
+  const corps = touche ? [...CORPS, ...CONTRE] : CORPS, etrangers = [...AZUR, ...PART.map(([x, y]) => [x, y, 2])], v = lire([], { tic: 300, corps, etrangers, taches: [], gisements: [], s1: { vivres: [-1, -1, 60, 32, 0, 0], seconds: [[2, E.attend, 82, 32, 480, PART.length, 1, 1]] }, j2: codeAzur(corps.length, etrangers.length) });
+  griser(v, PART); v.revele.fill(1); return pageDe(v, plus);
+}
+test('249 a, 2 : la part que tu touches dit « Tu bloques son second cœur », aux trois tailles ; lâchée, son compte reprend', () => {
+  for (const [l, h] of TAILLES) { const [o] = signe(part(true, { l, h }), 'part'); assert.ok(o, `${l}`); assert.equal(net(o.texte), 'Tu bloques son second cœur', `${l} ; forme d'avant : « Garde le contact »`); conforme(o.texte); }
+  assert.match(net(signe(part(false), 'part')[0].texte), /^Second cœur (d'Azur )?dans 18 s$/);
+});
+test('249 a, 2 : sans la place du mot, pas de signe, et pas de mot plus court', () => {
+  // un couloir autour de sa place, de moins en moins long : le mot entier, ou rien
+  const q0 = part(true), [o] = signe(q0, 'part'), p = la(q0, 82, 32), bas = Math.max(p.y, o.y) + o.h / 2 + 4, haut = Math.min(p.y, o.y) - o.h / 2 - 4, g = Math.min(p.x, o.x - o.l / 2) - 14, d = o.x + o.l / 2 + 4; let muets = 0, entiers = 0;
+  for (let coupe = 0; coupe <= 0.7 * o.l; coupe += 10) {
+    const boites = [{ x: 0, y: 0, l: g, h: 966 }, { x: d - coupe, y: 0, l: 1400 - d + coupe, h: 966 }, { x: 0, y: 0, l: 1400, h: haut }, { x: 0, y: bas, l: 1400, h: 966 }], [b] = signe(part(true, { boites }), 'part');
+    if (b === undefined) muets++; else { entiers++; assert.equal(net(b.texte), 'Tu bloques son second cœur', `${coupe} px de moins ; forme d'avant : « Garde le contact »`); }
+  }
+  assert.ok(muets > 3 && entiers > 0, `${muets} muets, ${entiers} entiers`); assert.deepEqual(signe(part(true, { mots: pris(3) }), 'part'), []);
+});
+
+// ---------------------------------------------------------------- 3. « Azur mange ici »
+test('249 a, 3 : un flocon senti dont Azur mange porte « Azur mange ici », dans son cercle ; un flocon vu, à côté de lui ; aux trois tailles', () => {
+  for (const [l, h] of TAILLES) {
+    const q = image({ mange: [3], l, h }), [o, autre] = signe(q, 'mange'), t = q.s.taches[0]; assert.ok(o, `${l}`); assert.equal(autre, undefined); assert.equal(net(o.texte), MANGE); conforme(o.texte); assert.ok(Math.hypot(o.x - t.x, o.y - t.y) < 1, `${l} : au milieu du cercle`);
+    const r = image({ mange: [5], l, h }), [u] = signe(r, 'mange'), f = r.s.flocons[0]; assert.ok(u, `${l}`); assert.equal(net(u.texte), MANGE); const d = Math.hypot(Math.max(0, Math.abs(u.x - f.x) - u.l / 2), Math.max(0, Math.abs(u.y - f.y) - u.h / 2)); assert.ok(d >= f.r - 1 && d <= f.r + 14, `${l} : ${d} pour un flocon de ${f.r}`);
+  }
+});
+test('249 a, 3 : ni un autre flocon, ni quand son cœur sort de ta vue, ni d\'un flocon que tu ne vois ni ne sens', () => {
+  for (const o of [{ mange: [] }, { mange: [3], perdu: true }, { mange: [9] }]) assert.deepEqual(signe(image(o), 'mange'), [], JSON.stringify(o));
+  const deux = image({ mange: [3], gisements: [VU, LOIN] }); assert.deepEqual(signe(deux, 'mange').map(o => o.numero), [3]);
+});
+test('249 a, 3 : le cercle seul ne se montre qu\'une fois son mot dit dans la partie ; dit, il reste sans lui', () => {
+  const signes = creerSignes(); for (const q of joue(signes, 300, 360, { mange: [3], libres: 0 })) { assert.equal(cercle(q), false, `${q.vue.tic} ; forme d'avant : le cercle, dès que son cœur mange là`); assert.deepEqual(signe(q, 'mange'), []); }
+  assert.equal(signe(image({ signes, tic: 365, mange: [3] }), 'mange').length, 1); assert.equal(cercle(image({ signes, tic: 370, mange: [3] })), true, 'avec son mot');
+  for (const q of joue(signes, 375, 420, { mange: [3], libres: 0 })) { assert.equal(cercle(q), true, `${q.vue.tic} : sans son mot`); assert.deepEqual(signe(q, 'mange'), []); }
+  assert.equal(cercle(image({ signes, tic: 425, mange: [] })), false, 'il n\'y mange plus');
+  // le mot dit d'un flocon que tu vois le dit aussi des cercles ; une partie reprise plus tôt ne l'a pas dit
+  const autre = creerSignes(); joue(autre, 300, 305, { mange: [5] }); assert.equal(cercle(image({ signes: autre, tic: 310, mange: [3], libres: 0 })), true); image({ signes: autre, tic: 200, mange: [3], libres: 0 }); assert.equal(cercle(image({ signes: autre, tic: 205, mange: [3], libres: 0 })), false);
+});
+test('249 a, 3 : deux flocons, une place : le mot est au plus proche de son cœur ; deux places, aux deux', () => {
+  for (const mange of [[3, 5], [5, 3]]) { assert.deepEqual(signe(image({ mange, libres: 1 }), 'mange').map(o => o.numero), [5], `${mange}`); assert.deepEqual(signe(image({ mange, libres: 2 }), 'mange').map(o => o.numero).sort(), [3, 5]); }
+  // son cœur est ailleurs : l'autre est le plus proche
+  const coeur = [72, 74], vers = { mange: [3, 5], libres: 1, coeur, etrangers: [...AZUR, [...coeur, 2]] }; assert.deepEqual(signe(image(vers), 'mange').map(o => o.numero), [3]);
+});
+test('249 a, 3 et 247 : un état durable : dix secondes devant le compte d\'un combat, puis derrière ; un seul passe devant, le plus proche', () => {
+  const signes = creerSignes(), o = { mange: [3, 5], combat: true, libres: 1 }; for (const q of joue(signes, 300, 295 + DIX, o)) { assert.deepEqual(dits(q), [MANGE], `${q.vue.tic}`); assert.equal(signe(q, 'mange')[0].numero, 5); }
+  for (const q of joue(signes, 305 + DIX, 450, o)) assert.deepEqual(dits(q), [PERD], `${q.vue.tic}`);
+  assert.deepEqual(dits(image({ signes, tic: 455, ...o, libres: 2 })), [MANGE, PERD].sort()); assert.deepEqual(dits(image({ mange: [3, 5], combat: true, libres: 2 })), [MANGE, PERD].sort(), 'le second n\'est pas une première fois');
+  // la feuille de ce flocon ouverte, son mot revient ; celle d'un autre, non
+  assert.deepEqual(dits(image({ signes, tic: 460, ...o, feuille: { genre: 'gisement', numero: 5 } })), [MANGE]); assert.deepEqual(dits(image({ signes, tic: 465, ...o, feuille: { genre: 'gisement', numero: 6 } })), [PERD]);
+});
+test('249 a, 3 et 4 : le mot d\'un bras arrêté passe devant tous les deux, où qu\'il s\'écrive ; trois mots au plus', () => {
+  for (const o of [{ mange: [3, 5] }, { perdu: true }]) {
+    const signes = creerSignes(); joue(signes, 300, 310, o); const q = image({ signes, tic: 315, ...o, L: TROIS }); assert.deepEqual(dits(q), Array(3).fill('Bras bloqué'), JSON.stringify(o)); assert.equal(signe(q, 'mange').length, 0); assert.equal(signe(q, 'coeurPerdu').length, o.perdu ? 1 : 0, 'son losange reste');
+    for (const n of [1, 2]) assert.ok(dits(image({ ...o, L: TROIS.slice(0, n) })).length <= TEXTES_MAX);
+  }
+  // un bras dont le mot irait sur le sien, déjà écrit : il le prend, et l'autre va ailleurs
+  let n = 0; for (let x = 66; x <= 82; x += 2) for (const y of [76, 78, 80, 82]) { const L = [bras(3, x, y, 'rivale')], seul = signe(image({ L }), 'bras')[0], signes = creerSignes(); if (seul === undefined) continue; joue(signes, 300, 310, { mange: [3] }); const q = image({ signes, tic: 315, mange: [3], L }), [b] = signe(q, 'bras'), [m] = signe(q, 'mange'); assert.ok(b, `${x}, ${y}`); assert.deepEqual([b.x, b.y], [seul.x, seul.y], `${x}, ${y}`); n++;
+    if (m !== undefined) assert.ok(Math.abs(m.x - b.x) >= (m.l + b.l) / 2 || Math.abs(m.y - b.y) >= (m.h + b.h) / 2, `${x}, ${y} : l'un sur l'autre`); } assert.ok(n > 20, `${n}`);
+});
+test('249 a, 3 et 4 : un mot de bras lu, qui revient après dix secondes, passe aussi devant eux', () => {
+  for (const o of [{ mange: [5] }, { perdu: true }]) {
+    const signes = creerSignes(), E = [bras(1, 30, 30, 'sucre'), bras(2, 30, 70, 'sucre'), bras(3, 60, 20, 'sucre'), bras(4, 45, 85, 'sucre')], va = (de, a, qui) => joue(signes, de, a, { ...o, L: E.filter(b => qui.includes(b.numero)) }).at(-1), ici = q => signe(q, 'bras').map(s => s.numero).sort();
+    va(300, 355, [1, 2, 3, 4]); assert.deepEqual(ici(va(360, 365, [1, 2, 3, 4])), [1, 2, 4], 'le troisième cède'); const q = va(370, 480, [1, 3, 4]); assert.deepEqual(ici(q), [1, 3, 4], JSON.stringify(o)); assert.equal(dits(q).length, 3);
+  }
+});
+test('249 a, 3 : la souris sur le mot, ou dans le cercle sans lui, dit ce qu\'il veut dire et quoi faire ; le mot n\'ouvre pas de feuille', () => {
+  const DIT = 'Le cœur d\'Azur mange ici. Coupe entre les deux pour lui ôter ce flocon.', q = image({ mange: [3] }), [o] = signe(q, 'mange'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), DIT); conforme(DIT); assert.equal(SUJETS.mange, null);
+  const signes = creerSignes(); joue(signes, 300, 305, { mange: [3] }); const r = image({ signes, tic: 310, mange: [3], libres: 0 }), t = r.s.taches[0]; assert.equal(net(r.signes.phraseSous(t.x + 0.5 * t.r, t.y)), DIT); assert.notEqual(net(r.signes.phraseSous(t.x + 1.2 * t.r, t.y)), DIT); assert.notEqual(net(image({ mange: [] }).signes.phraseSous(t.x, t.y)), DIT);
+});
+
+// ---------------------------------------------------------------- 4. « Vu il y a 24 s »
+test('249 a, 4 : son cœur vu plus tôt porte son âge dès qu\'il y a la place, sans un ordre à toi près de lui ; sans place, son losange seul', () => {
+  for (const [l, h] of TAILLES) { const [o] = signe(image({ perdu: true, l, h }), 'coeurPerdu'); assert.equal(net(o.texte), 'Vu il y a 10 s', `${l} ; forme d'avant : à moins de six cases d'une épingle à toi seulement`); }
+  const [seul] = signe(image({ perdu: true, libres: 0 }), 'coeurPerdu'); assert.ok(seul); assert.equal(seul.texte, null);
+  const signes = creerSignes(), o = { perdu: true, combat: true, libres: 1 }; for (const q of joue(signes, 300, 295 + DIX, o)) assert.deepEqual(dits(q), [AGE], `${q.vue.tic}`); for (const q of joue(signes, 305 + DIX, 430, o)) assert.deepEqual(dits(q), [PERD], `${q.vue.tic}`);
+});
