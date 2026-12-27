@@ -1022,8 +1022,9 @@ export function creerControle({
     const n = longueurMorte(vue, m % vue.W, (m - m % vue.W) / vue.W);
     return n === 0 ? null : { x: m % vue.W, y: (m - m % vue.W) / vue.W, n };
   }
-  // (254 b 3, 257) La cellule de ton corps dont un toucher en `w` ouvre la feuille, vivante ou morte : sous un doigt, à PORTEE_BRAS près ; une souris et la croix visent la cellule même. −1 sans elle
-  const brasPres = w => celluleDuBras(w, genre === 'doigt' ? PORTEE_BRAS : 0);
+  // (254 b 3, 257) La cellule de ton corps dont un toucher en `w` ouvre la feuille, vivante ou morte : sous un doigt, à PORTEE_BRAS près, ou à PRES_BRAS pixels, l'erreur d'un doigt, quand la carte d'un grand lieu les
+  // rapetisse ; une souris et la croix visent la cellule même. −1 sans elle
+  const PRES_BRAS = 4.5, brasPres = w => celluleDuBras(w, genre === 'doigt' ? Math.max(PORTEE_BRAS, PRES_BRAS / camera.echelle) : 0);
   // la cellule de ton corps sous le point `w`, ou la plus proche sur le sol, à `r` cellules au plus ; −1 sans elle, ou là où [Rétracter] est fermé
   function celluleDuBras(w, r) {
     if (!j2 || !ouverte('rendre')) return -1;
