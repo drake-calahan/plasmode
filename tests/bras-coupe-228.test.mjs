@@ -63,8 +63,8 @@ test('228 a et 190 e : une miette n\'est pas un bras : le mot vaut pour une part
   // le bout de ton corps est à 12 cases, toutes en diagonale (84 pour la règle) ; la part, droite, à 13 (65), puis à 11 : seule la seconde est plus près de l'épingle aussi en cases
   const loin = d => mots(pageDe(lire({ parts: [segment(72, 64 + d, 72, 71 + d)], epingles: [[3, 72, 64]] }))).length; assert.deepEqual([loin(13), loin(11)], [0, 1]);
   // le jalon suivant d'une Route garde le numéro de l'épingle : ses cases se comptent de nouveau. Et deux épingles au bout du même bras ont chacune leur croix
-  const parts = [segment(63, 52, 70, 52)], suite = [[300, 30, 30], [310, 80, 52], [320, 80, 52], [330, 80, 52]].map(([tic, x, y]) => lire({ tic, parts, epingles: [[3, x, y]] })); assert.equal(mots(pageDe(suite[3], { avant: suite.slice(0, 3) })).length, 1);
-  assert.equal(pageDe(lire({ parts, epingles: [[3, 80, 52], [4, 78, 58]] })).s.ressenti.traits.filter(t => t.coupe).length, 2);
+  const suite = [[300, 64], [310, 92], [320, 92], [330, 92]].map(([tic, y]) => lire({ tic, parts: [segment(72, 77, 72, 84)], epingles: [[3, 72, y]] })); assert.equal(mots(pageDe(suite[0])).length, 0); assert.equal(mots(pageDe(suite[3], { avant: suite.slice(0, 3) })).length, 1);
+  assert.equal(pageDe(lire({ epingles: [[3, 80, 52], [4, 78, 58]] })).s.ressenti.traits.filter(t => t.coupe).length, 2);
 });
 test('228 a : une croix hors de l\'écran, ou sous un panneau, n\'a pas de mot : il va à la suivante', () => {
   const v = lire({ parts: [segment(52, 63, 52, 67), BOUT], epingles: [[3, 52, 76], [4, 80, 52]] }), q = pageDe(v), p = versEcran(q.camera, 61.5, 52.5), cache = { x: p.x - 40, y: p.y - 40, l: 80, h: 80 }, r = pageDe(v, { boites: [cache] });
@@ -125,6 +125,9 @@ test('228 b : un flocon vide porte son mot, partout où la carte d\'avant l\'éc
     const boites = s => s.vides.map(w => [w.texte, Math.round(w.x), Math.round(w.y)]); assert.deepEqual(boites(q.s), boites(avant), `${l}`); assert.equal(q.s.vides.length, 2, `${l} : ni le plein, ni celui dont l'épingle cache le mot`);
     for (const o of q.signes.pose) for (const w of q.s.vides) assert.equal(sur(o.genre === 'combat' ? { ...o, l: 0.7 * o.l, h: 0.7 * o.h } : o, w), false, `${l} : ${o.genre} sur « vide »`);
   }
+  // au téléphone, le mot est plus large que son flocon : le mot du combat ne s'y pose pas non plus. Et trois flocons vides ne le font pas taire : « vide » est le dessin du flocon, pas un texte de plus
+  let n = 0; for (let y = 40; y <= 46; y += 2) for (let x = 68; x <= 78; x += 2) { const q = pageDe(lireSignes([[66, 52, 1]], { gisements: [{ numero: 0, x, y, reste: 0, resteInitial: 180 }], tic: 301 }), { l: 390, h: 844 }), o = duCombat(q); if (o === undefined || q.s.vides.length === 0) continue; n++; assert.equal(sur(o, q.s.vides[0]), false, `${x}, ${y}`); }
+  assert.ok(n >= 20, `${n}`); const trois = pageDe(lireSignes([[66, 52, 1]], { gisements: [[40, 30], [40, 74], [84, 74]].map(([x, y], numero) => ({ numero, x, y, reste: 0, resteInitial: 180 })), tic: 301 })); assert.equal(trois.s.vides.length, 3); assert.ok(duCombat(trois)?.texte);
 });
 
 // ---------------------------------------------------------------- (d) l'épingle bleue et le cercle bleu en tirets s'expliquent

@@ -34,6 +34,9 @@ test('228 c : Azur en vue à moins de six cases de lui, le nom d\'une structure 
     if (pres) { assert.deepEqual(q.noms, [], `${ou} : dans la mêlée`); tus++; } for (const p of q.noms) { assert.ok(loinDAzur(q, p.boite) >= 6, `${ou} : ${loinDAzur(q, p.boite)}`); dits++; }
   }
   assert.ok(tus >= 9 && dits >= 6, `${tus}, ${dits}`); for (const [l, h] of TAILLES) assert.equal(pageDe(v, [nom(30, 30)], { l, h }).noms.length, 1, `${l} : loin d'elle`);
+  // le HUD ne l'écrit pas même une image : rien à ôter ensuite. Et ce que tu ne vois pas ne se devine pas à son silence
+  for (const [l, h] of TAILLES) { const q = pageDe(v, [nom(66, 52)], { l, h, fois: 1 }); assert.deepEqual([q.noms, q.otes], [[], 0], `${l}`); }
+  const cachee = calme(); for (const [x, y] of AZUR) cachee.revele[y * cachee.W + x] = 0; assert.equal(pageDe(cachee, [nom(80, 57)], {}).noms.length, 1, 'elle n\'est pas en vue'); assert.equal(pageDe(v, [nom(80, 57)], {}).noms.length, 0);
 });
 test('228 c : un reste gris d\'elle n\'est plus elle : le nom s\'écrit près de lui, sans couvrir le contact', () => {
   for (const [l, h] of TAILLES) for (const [x, y] of [[62, 50], [66, 53], [60, 53]]) {
