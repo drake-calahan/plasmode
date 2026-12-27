@@ -91,9 +91,10 @@ const C = COMMANDES, R = RAISONS;
  * (Décision 163 b, e) Les refus que l'écran dit sans que la logique les connaisse : un ordre qui ne changerait rien. `seul` : [D'abord]
  * sur le seul Appel posé ; `couvert` + la souche de la rivale (2 à 4) : [Appel au flocon] sans une cellule libre. (Décision 172 c) `pasPrise` + les
  * secondes (1 à 6) : une coupe le long du bras qu'une Morsure posée n'a pas encore tracé (offre.js, pasEncorePrise).
+ * (224 a) `courte` : la part du trait qui est à portée ne touche rien de la rivale ; la règle la prend et ne coupe rien.
  * (165) `plein` : la Poussée vers un passage ouvert dont aucune cellule ne repousse ; la règle la prend et ne pousse rien.
  */
-export const REFUS_ECRAN = gele({ seul: 100, couvert: 110, plein: 130, pasPrise: 120 });
+export const REFUS_ECRAN = gele({ seul: 100, couvert: 110, plein: 130, pasPrise: 120, courte: 140 });
 /** Le refus `raison` est-il celui d'une Morsure qui n'a pas encore pris ? */
 export const morsurePasPrise = raison => raison > REFUS_ECRAN.pasPrise && raison <= REFUS_ECRAN.pasPrise + 6;
 // (Décision 172 c) le bras d'une Morsure n'est un conseil que si l'une d'elles a pris
@@ -121,7 +122,8 @@ const REMEDES = {
     [REFUS_ECRAN.plein]: PASSAGE_PLEIN },
   [C.mordre]: { [R.invalide]: 'Rien à mordre ici : vise une cellule de la rivale que tu vois.' },
   [C.regler]: { [R.verrou]: 'Réglage verrouillé : attends la fin du verrou, écrite au panneau Pouls.' },
-  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.` },
+  [C.couper]: { [R.coeur]: 'Coupe arrêtée au cœur : trace-la plus loin de lui.', [R.invalide]: 'Rien à couper ici : traverse une veine.', [R.horsTerritoire]: `${TROP_LOIN}, ou le long du bras d'une Morsure.`,
+    [REFUS_ECRAN.courte]: 'Ta Lame s\'arrête au bord de la lumière, avant elle : approche ton corps.' },
   [C.rendre]: { [R.coeur]: 'Ton cœur est dans cette forme : choisis-en une autre à rétracter.', [R.structureInconnue]: 'Cette forme n\'est plus là : choisis-en une autre.', [R.cibleInvalide]: 'Rien à rétracter ici : ce bras te sert, ou il se rétracte déjà.' },
   [C.traiter]: {
     [R.pasAMerci]: 'Plus à ta merci : son cœur s\'est dégagé. Entoure-le encore.',

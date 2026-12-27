@@ -19,9 +19,9 @@ const prix = (texte, p = PRIX_APPEL) => I(`${texte} · ${p}`).replaceAll(' ·', 
 const PRIX_LAME = `gratuit chez toi, ${PRIX_APPEL} chez une rivale`;
 /**
  * (Décision 184 e) La même, une cellule d'une rivale éclairée (lumiere-lame.js) : la lumière dit où passer, non ce qui sera coupé ; sur 3 649 cellules d'Azur
- * tuées par des traits acceptés, 68 % étaient éteintes.
+ * tuées par des traits acceptés, 68 % étaient éteintes. (Décision 224 a) Depuis, la Lame s'arrête où s'arrête la lumière ; forme d'avant : « Passe par la lumière : tout ton trait coupe ».
  */
-export const LAME_ECLAIREE = prix('Passe par la lumière : tout ton trait coupe', PRIX_LAME);
+export const LAME_ECLAIREE = prix('Trace dans la lumière : la Lame s\'arrête à son bord', PRIX_LAME);
 
 /** La ligne d'aide de chaque ordre armé, par son nom ; `jalons` : le nombre de jalons déjà posés. */
 export const AIDES = Object.freeze({

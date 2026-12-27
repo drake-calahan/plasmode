@@ -88,7 +88,7 @@ import {
   garderAuDessus, redescendre, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE } from './selection.js';
-import { DUREE_MESSAGE, DEFAUTS_QUESTION, morsurePasPrise } from './textes/ressenti.js';
+import { DUREE_MESSAGE, DEFAUTS_QUESTION, REFUS_ECRAN, morsurePasPrise } from './textes/ressenti.js';
 import { ligneForme } from './formes.js';
 import { tropLoin, defautPortee, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
 import { rivaleVisee, rivaleGlissee, resteSousBut, sansAppelRival, rivaleDouteuse, glisserDouteux, solDouteux, sansRivale, floconCouvert, appelDuSol, nomAppel, refusCouvert, soucheDe, coeurVu, surSonCoeur, coeurSous, coeurTouche, PORTEE_COEUR } from './visee.js';
@@ -100,7 +100,7 @@ import { BULLES } from './textes/ordres.js';
 import { ETIQUETTES } from './textes/eveil.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
 import { brancheMorte } from './branche.js';
-import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe } from './offre.js';
+import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, segmentCoupe, traitALaPortee } from './offre.js';
 import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, mercis, structuresAutres, epinglesRivales, nutrimentsEnJeu, retenueDe, siteDe, cibleSoin, relationsDe, contactAvec, coeurQuiTraite, tresorCoeur, tenirConvient, bordARecoudre, passageVersPart, trouPres } from './vue-ecran.js';
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
@@ -1109,7 +1109,7 @@ export function creerControle({
   // (T2b-4, 204-4) la croix a bougé la dernière : une souris qui dort sur la carte ne lit plus à sa place
   function croixLit() { parCroix = true; if (lecture !== null && !lecture.doigt) lecture = null; }
   function montrerCroix() {
-    croixLit(); version++;
+    croixLit(); version++; relireTrait();
     // vue de là où la caméra va, pas d'où elle est : une suite de flèches ne la fait pas osciller
     const c = camera.cible ?? camera, p = versEcran(camera, croix.x + 0.5, croix.y + 0.5), k = c.echelle / camera.echelle, o = versEcran(camera, camera.cx, camera.cy);
     const sx = o.x + (p.x - o.x) * k + (camera.cx - c.cx) * c.echelle, sy = o.y + (p.y - o.y) * k + (camera.cy - c.cy) * c.echelle, M = camera.marges;
@@ -1127,7 +1127,7 @@ export function creerControle({
     loupe = null;
     if (lame) {
       const b = boutTrait;
-      if (b === null) { boutTrait = croix; return; }
+      if (b === null) { boutTrait = { ...croix, valide: true, de: 0, a: 1 }; return; }
       const p = versEcran(camera, b.x + 0.5, b.y + 0.5); boutTrait = null;
       aLaCroix((sx, sy) => coupeTracee(p.x, p.y, sx, sy)); return;
     }
@@ -1507,14 +1507,22 @@ export function creerControle({
   // où couper ; dans le vide, elle le dit aussi. Formes d'avant : un aperçu, [Confirmer], puis « Refus : hors du territoire » ;
   // et rien, sans un mot.
   function coupeSous(sx0, sy0, sx1, sy1) {
-    const [x0, y0] = mondeEntier(sx0, sy0), [x1, y1] = mondeEntier(sx1, sy1);
+    const [x0, y0] = mondeEntier(sx0, sy0), [x1, y1] = mondeEntier(sx1, sy1); return coupeEntre(x0, y0, x1, y1);
+  }
+  function coupeEntre(x0, y0, x1, y1) {
     let cible = (x0 !== x1 || y0 !== y1) ? premiereVivante(x0, y0, x1, y1) : 0;
     if (cible === 0 && (x0 !== x1 || y0 !== y1) && vue) cible = procheVivante(x0, y0, x1, y1, rayonCoupe);
     if (cible === 0) return null;
     return cible === JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible };
   }
   // le trait de la Lame est plein, ou en tirets là où la coupe serait refusée ; dans le vide, il reste plein : il n'a pas fini
-  function traitPermis(g) { const c = vue ? coupeSous(g.x0, g.y0, g.x, g.y) : null; return c === null || auCompte(refusCoupe(vue, c), c) === 0; }
+  // (décision 224 a) et il s'arrête où la Lame s'arrêtera : `de` et `a`, ses parts qui coupent (trace-lame.js) ; relu à chaque trame, ta portée bouge avec ton corps
+  function partsDuTrait(c) { const court = c === null ? null : traitALaPortee(vue, c); return { valide: c === null || auCompte(refusCoupe(vue, c), c) === 0, de: court?.de ?? 0, a: court?.a ?? 1 }; }
+  const rubanLame = g => ({ x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', ...partsDuTrait(vue ? coupeSous(g.x0, g.y0, g.x, g.y) : null) });
+  function relireTrait() {
+    if (ruban !== null && ruban.genre === 'lame') ruban = rubanLame(ruban);
+    if (boutTrait !== null && croix !== null && vue) boutTrait = { x: boutTrait.x, y: boutTrait.y, ...partsDuTrait(coupeEntre(boutTrait.x, boutTrait.y, croix.x, croix.y)) };
+  }
   function coupeTracee(sx0, sy0, sx1, sy1) {
     const c = coupeSous(sx0, sy0, sx1, sy1), raison = c === null ? RAISONS.invalide : auCompte(refusCoupe(vue, c), c);
     // (décision 157 k, N9) un trait mal placé se retrace : la Lame reste armée, et le refus le dit. Avant, elle se rangeait sans un mot,
@@ -1525,7 +1533,7 @@ export function creerControle({
     lancer(c);
   }
   // un trait refusé pour sa place se retrace, ou le même dans quelques secondes (décision 172 c, une Morsure qui n'a pas pris) ; un refus de jeton ou de cœur, non
-  const malPlacee = raison => raison === RAISONS.invalide || raison === RAISONS.horsTerritoire || morsurePasPrise(raison);
+  const malPlacee = raison => raison === RAISONS.invalide || raison === RAISONS.horsTerritoire || raison === REFUS_ECRAN.courte || morsurePasPrise(raison);
   // (décision 160 b) Le trait que l'aperçu ou la règle refuse pour sa place (une Morsure posée, l'écran ne juge pas le lieu : offre.js) :
   // la Lame redevient armée, si rien d'autre ne s'est ouvert depuis. Avant, l'écran la disait armée et le trait suivant posait un Appel.
   function rearmer(commande, raison) {
@@ -1580,10 +1588,10 @@ export function creerControle({
         if (pioche) { consommeCoupe = true; return true; }
         if (fantome) annuler();   // (décision 155 b) la coupe tracée remplace l'aperçu
         if (feuille) feuille = null;
-        ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, genre: 'lame', valide: false };
+        ruban = { x0: g.x, y0: g.y, x: g.x, y: g.y, genre: 'lame', valide: false, de: 0, a: 1 };
         return true;
       case 'coupe:bouge':
-        if (!consommeCoupe) ruban = { x0: g.x0, y0: g.y0, x: g.x, y: g.y, genre: 'lame', valide: traitPermis(g) };
+        if (!consommeCoupe) ruban = rubanLame(g);
         return true;
       case 'coupe:fin':
         if (!consommeCoupe) coupeTracee(g.x0, g.y0, g.x, g.y); else if (pioche) dire('piocheDabord');
@@ -1674,7 +1682,7 @@ export function creerControle({
   // ---------------------------------------------------------------- l'interface publique
 
   /** La vue de la dernière trame lue : les états dont la cible a disparu se ferment. */
-  function trame(v) { parTrame = true; suivreTrame(v); parTrame = false; }
+  function trame(v) { parTrame = true; suivreTrame(v); if (lame) relireTrait(); parTrame = false; }
   function suivreTrame(v) {
     vue = v; boiteLue = false; version++;
     if (lecture !== null && !lecture.doigt && solNu(lecture.x, lecture.y)) lecture = null;   // (211 a) ce qu'on lisait n'y est plus
@@ -2011,7 +2019,7 @@ export function creerControle({
           return true;
         }
         if (feuille.genre === 'structureAutre') {
-          const c = segmentCoupe(feuille.x, feuille.y, feuille.nx, feuille.ny, feuille.org), raison = auCompte(refusCoupe(vue, c), c);
+          const c = segmentCoupe(feuille.x, feuille.y, feuille.nx, feuille.ny, feuille.org), raison = auCompte(refusCoupe(vue, c, feuille.x, feuille.y), c);
           if (raison !== 0) return refuserIci(COMMANDES.couper, raison);
           tracee = false; lancer(c);
           return true;

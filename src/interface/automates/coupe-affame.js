@@ -6,15 +6,15 @@
 // cellules, droit ou en diagonale, au milieu d'une cellule du bras ; il retire ce que la Lame retire (à moins d'une cellule et demie).
 import { PROPRIO_LIBRE, RAISONS } from '../lecteur-trame.js';
 import { coeurMange, floconsMange } from '../nourrice.js';
-import { refusCoupe } from '../offre.js';
+import { refusCoupe, traitALaPortee } from '../offre.js';
 
 const RIEN = () => false, NORMALES = [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]];
 /** Le demi-trait, en cellules ; la portée de la Lame autour du trait, au carré ; où chercher une cellule libre au bord du bras. */
 const DEMI = 2, PORTEE2 = 2.25, BORD = 2;
 
-// les cellules à moins d'une cellule et demie du trait c
+// les cellules à moins d'une cellule et demie du trait c ; un trait que la portée arrête (décision 224 a) ne garde parfois qu'une case
 function retirees(c, W) {
-  const ux = c.x1 - c.x0, uy = c.y1 - c.y0, uu = ux * ux + uy * uy;
+  const ux = c.x1 - c.x0, uy = c.y1 - c.y0, uu = Math.max(1e-9, ux * ux + uy * uy);
   return i => {
     const x = i % W, y = (i - x) / W, t = Math.max(0, Math.min(1, ((x - c.x0) * ux + (y - c.y0) * uy) / uu)), a = x - c.x0 - t * ux, b = y - c.y0 - t * uy;
     return a * a + b * b < PORTEE2;
@@ -42,9 +42,9 @@ export function coupeQuiAffame(vue, coeur, distances) {
     const x = i % W, y = (i - x) / W;
     for (const [nx, ny] of NORMALES) {
       const c = { type: 'couper', x0: Math.round(x - DEMI * nx), y0: Math.round(y - DEMI * ny), x1: Math.round(x + DEMI * nx), y1: Math.round(y + DEMI * ny), cible: org };
-      const ote = retirees(c, W);
+      const porte = refusCoupe(vue, c) !== RAISONS.horsTerritoire, ote = retirees(porte ? traitALaPortee(vue, c) ?? c : c, W);
       if (ote(coeur) || coeurMange(vue, coeur, ote, ombre)) continue;
-      if (refusCoupe(vue, c) !== RAISONS.horsTerritoire) {
+      if (porte) {
         // un trait sûr, qui l'affame même si une voisine cachée la nourrissait, passe avant un trait qui l'affame dans ce qu'on voit
         const s = ombre || !coeurMange(vue, coeur, ote, true);
         if (coupe === null || (s && !sure)) { coupe = c; sure = s; }
@@ -72,11 +72,11 @@ export function coupeQuiPrive(vue, coeur, distances) {
     const x = i % W, y = (i - x) / W;
     for (const [nx, ny] of NORMALES) {
       const c = { type: 'couper', x0: Math.round(x - DEMI * nx), y0: Math.round(y - DEMI * ny), x1: Math.round(x + DEMI * nx), y1: Math.round(y + DEMI * ny), cible: org };
-      const ote = retirees(c, W);
+      const porte = refusCoupe(vue, c) !== RAISONS.horsTerritoire, ote = retirees(porte ? traitALaPortee(vue, c) ?? c : c, W);
       if (ote(coeur)) continue;
       const n = floconsMange(vue, coeur, ote);
       if (n >= tous) continue;
-      if (n < restent && refusCoupe(vue, c) !== RAISONS.horsTerritoire) { coupe = c; restent = n; }
+      if (n < restent && porte) { coupe = c; restent = n; }
       if (n > restentLieu) continue;
       for (let v = -BORD; v <= BORD; v++) for (let u = -BORD; u <= BORD; u++) {
         const a = x + u, b = y + v, j = b * W + a;

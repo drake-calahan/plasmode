@@ -9,6 +9,7 @@
 // pouls sous le cœur (suivi de « repu » tant qu'il l'est) ; les restes et le Revenu se posent d'abord, puis les tronçons
 // par débit décroissant, et une étiquette qui en chevauche une déjà posée se cache (toujours la plus faible). Rien
 // n'est écrit sur une tache floue. La flèche du cœur affamé se voit toujours, sans lentille.
+import { tracerTraitLame } from './trace-lame.js';
 import { versEcran, versEcranDans, estPortrait } from './camera.js';
 import { RAYON_EPINGLE, TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, RAYON_SITE, rayonCoeur, ligneStructure } from './selection.js';
 import { tenirAttire, RAYON_Z, jetonsVus, lobeDe, LOBE_MAX, epinglesRivales, placeEpingleRivale, observateurDe, resteMenace, poussees, structuresAutres, siteDe, celluleAzur, coeurAzur, etatAzur, relationsDe, contactAvec, FAIM_MUETTE, marcheDuCoeur, ordreDuCoeur, suitCoeur } from './vue-ecran.js';
@@ -76,7 +77,7 @@ function travail(sortie) {
       // la flèche : son trait brisé, `pas` segments par les points (px, py), de (x0, y0) à (x1, y1), et la place de son étiquette (x, y : le centre ; l × h)
       fleche: { x0: 0, y0: 0, x1: 0, y1: 0, texte: '', court: '', trait: false, repu: false, x: 0.5, y: 0.5, l: 0.5, h: HAUTEUR_ETIQUETTE, autre: 0.5, lCourt: 0.5, pas: 0, px: new Int32Array(PAS_FLECHE + 1), py: new Int32Array(PAS_FLECHE + 1),
         boites: Array.from({ length: PAS_FLECHE }, () => ({ l: 0.5, h: 0.5, x: 0.5, y: 0.5 })) },   // celles de ses segments (boitesDuTrajet)
-      ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, texte: ETIQUETTES.appel, n: 0, xs: [], ys: [] },
+      ruban: { x0: 0, y0: 0, x1: 0, y1: 0, valide: false, de: 0.5, a: 0.5, texte: ETIQUETTES.appel, n: 0, xs: [], ys: [] },
       etiquettes: { posees: [], cachees: [] },
       p: { x: 0, y: 0 }, q: { x: 0, y: 0 },
       faits: new Int32Array(ST_LIGNES), ordre: new Int32Array(TR_LIGNES), choix: new Int32Array(EP_LIGNES),
@@ -599,6 +600,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   tronquer(contours, t.nContours);
   let ruban = null;
   if (e.ruban) { ruban = t.ruban; ruban.x0 = e.ruban.x0; ruban.y0 = e.ruban.y0; ruban.x1 = e.ruban.x; ruban.y1 = e.ruban.y; const doute = e.visee?.limite === true; ruban.valide = !!e.ruban.valide && !(e.visee && e.visee.refus) && !doute; ruban.texte = MOTS_RUBAN[e.ruban.genre] ?? ETIQUETTES.appel;
+    ruban.de = e.ruban.de ?? 0; ruban.a = e.ruban.a ?? 1;   // (224 a) où la Lame s'arrête (trace-lame.js)
     // (205 c) un Appel qui irait droit : le ruban suit son passage, du bras qui servira à la cible ; `n` points, 0 : de la cellule attrapée au doigt. À la limite de la portée aussi, mais gris et en tirets
     const l = (ruban.valide || doute) && e.visee ? e.visee.trait ?? null : null;
     ruban.n = l === null ? 0 : l.length / 2;
@@ -1305,7 +1307,7 @@ const COULEURS = {
   solidite: 'rgba(255, 244, 214, 0.9)', menace: 'rgba(255, 120, 90, 0.95)',
   // les couleurs des souches, par organisme (1 : toi ; 2 à 4 : les rivales)
   souches: [null, 'rgba(214, 72, 64, 0.9)', 'rgba(70, 140, 230, 0.9)', 'rgba(150, 200, 90, 0.9)', 'rgba(200, 150, 230, 0.9)'],
-  coupe: '#ff9a86', ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
+  ruban: 'rgba(240, 232, 205, 0.9)', rubanNon: 'rgba(240, 232, 205, 0.4)', fond: 'rgba(16, 13, 9, 0.78)', texte: '#f4ead0',
 };
 // les pointillés, faits une fois (setLineDash recopie sa liste)
 const PLEIN = [], TIRETS_FACE = [5, 4], TIRETS_LOBE = [4, 3], TIRETS_VIDE = [3, 4], TIRETS_ATTENTE = [3, 3], TIRETS_RUBAN = [8, 6], POINTILLE_REPERE = [6, 5];
@@ -1548,17 +1550,15 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // `haut` : de combien l'étiquette se tient au-dessus du doigt ; plus haut quand un jalon s'y trace (161 d : la goutte « 2 » du second bras)
   const MOT_RUBAN = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 };
   function tracerRuban(r, largeur, hauteur, haut, eviter) {
-    // (S1-1d, § 3.3 point 5) un trait de coupe : fin, sur un liseré noir, de la couleur des ruptures ; avant, le ruban « Appel »
-    const coupe = r.texte === TEXTE_COUPE;
-    if (coupe) {
-      ctx.strokeStyle = COULEURS.fond; ctx.lineWidth = 6; ctx.setLineDash(PLEIN);
-      ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
+    // (S1-1d, § 3.3 point 5) un trait de coupe : fin, sur un liseré noir, de la couleur des ruptures ; avant, le ruban « Appel » ; (224 a) il s'arrête où la Lame s'arrête
+    if (r.texte === TEXTE_COUPE) tracerTraitLame(ctx, r);
+    else {
+      ctx.strokeStyle = r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
+      ctx.beginPath();
+      if (r.n > 0) { ctx.moveTo(r.xs[0], r.ys[0]); for (let k = 1; k < r.n; k++) ctx.lineTo(r.xs[k], r.ys[k]); } else { ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); }
+      ctx.stroke();
+      ctx.setLineDash(PLEIN);
     }
-    ctx.strokeStyle = coupe && r.valide ? COULEURS.coupe : r.valide ? COULEURS.ruban : COULEURS.rubanNon; ctx.lineWidth = coupe ? 2.5 : 6; ctx.setLineDash(r.valide ? PLEIN : TIRETS_RUBAN);
-    ctx.beginPath();
-    if (r.n > 0) { ctx.moveTo(r.xs[0], r.ys[0]); for (let k = 1; k < r.n; k++) ctx.lineTo(r.xs[k], r.ys[k]); } else { ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); }
-    ctx.stroke();
-    ctx.setLineDash(PLEIN);
     // l'étiquette reste dans l'écran, même quand le doigt va au bord (banc : « Appel » coupé à gauche)
     MOT_RUBAN.l = mesurer(r.texte); MOT_RUBAN.h = hauteurEtiquette;
     texte(r.texte, poserRuban(MOT_RUBAN, r, haut, largeur, hauteur, eviter));   // (décision 211) hors des panneaux et de la ligne écrite sur la carte

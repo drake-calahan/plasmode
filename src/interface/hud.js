@@ -1690,7 +1690,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       if (!l) return null;
       const souche = feuilleRivale(vue, l.org)?.souche ?? l.org;
       const decisions = [], norme = Math.hypot(l.nx, l.ny) || 1;
-      if (ouverte('coupe')) offrir(decisions, 'trancher', COMMANDES.couper, refusCoupe(vue, segmentCoupe(l.x, l.y, l.nx / norme, l.ny / norme, l.org)));
+      if (ouverte('coupe')) offrir(decisions, 'trancher', COMMANDES.couper, refusCoupe(vue, segmentCoupe(l.x, l.y, l.nx / norme, l.ny / norme, l.org), l.x, l.y));
       decisions.push(...appelIci(vue, feuille, notions, causes));
       return avec(feuilleStructureAutre({ souche, t: l.t, c: l.c, longueur: l.longueur, gisements: l.gisements, cellules: l.cellules }), decisions);
     }

@@ -50,7 +50,7 @@ const MUTATIONS = [
   ['E14', 'la carte garde la ligne d\'avant', FI, 'if (azur.serie === 0) return repas(azur.flocons ?? 0);', "if (azur.serie === 0) return 'Azur a toujours gardé un flocon.';", ecran],
   ['J1', 'la vue observée tout éclairée', VO, 'v.revele[i] = c.revele ? c.revele[i] : 1;', 'v.revele[i] = 1;', joueurs],
   ['J2', 'le trait emporte le cœur', CO, 'if (ote(coeur) || coeurMange(vue, coeur, ote, ombre)) continue;', 'if (coeurMange(vue, coeur, ote, ombre)) continue;', joueurs],
-  ['J3', 'le trait hors de portée', CO, 'if (refusCoupe(vue, c) !== RAISONS.horsTerritoire) {', 'if (true) {', joueurs],
+  ['J3', 'le trait hors de portée', CO, 'if (porte) {', 'if (true) {', joueurs],
   ['J4', 'le lieu à rejoindre pris loin du joueur', CO, 'P[j] === PROPRIO_LIBRE && distances[j] < dLieu', 'P[j] === PROPRIO_LIBRE && (dLieu === Infinity || distances[j] > dLieu)', joueurs],
   ['J5', 'les flocons pris du plus loin d\'elle au plus près', PO, '.sort((p, q) => p.d - q.d ||', '.sort((p, q) => q.d - p.d ||', scripte],
   ['J6', 'le flocon où elle est posée appelé', PO, 'L.filter(v => v.d > CHEZ_ELLE)', 'L', scripte],
