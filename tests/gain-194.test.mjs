@@ -138,6 +138,9 @@ test('194 (b) : un flocon a le nom qui ne va qu\'à lui : celui sous ton cœur, 
   // (refondu, décision 249 c, T2b-19 : « Flocon de départ » ? lequel ? ; forme d'avant : « Flocon de départ donne moins », et « sous ton cœur » pour une partie reprise seulement)
   assert.equal(nom(0), 'Flocon sous ton cœur donne moins : − 9 S'); assert.equal(nom(1), 'Flocon riche donne moins : − 9 S'); assert.equal(nom(2), 'Flocon de gauche donne moins : − 9 S'); assert.equal(nom(3), 'Flocon du bas donne moins : − 9 S');
   assert.equal(nom(0, {}, { debut: 40 }), 'Flocon sous ton cœur donne moins : − 9 S');
+  // (réunion de T3-3 et T2b-19 : ajouté) ton cœur l'a quitté, et il est au milieu de la boîte : aucun côté ne le montre. Vu depuis le premier pouls, il est « de départ » ; repris en route, rien ne dit d'où tu es parti
+  const quitte = o => { const a = pouls({ flocons: { 0: 14 } }); return chute(a, { ...a, flocons: { 0: 5 }, coeurs: [{ x: 68, y: 52, tresor: [6, 0, 0], plafond: [15, 0, 0] }], corps: corpsSur([1]) }, o).texte; };
+  assert.equal(quitte(), 'Flocon de départ donne moins : − 9 S'); assert.equal(quitte({ debut: 40 }), 'Un flocon donne moins : − 9 S', 'jamais « de départ » : on ne l\'a pas vu partir');
   // deux flocons riches : aucun n'est « le » riche
   assert.equal(nom(1, { gisements: G(3, { resteInitial: 1300, reste: 1300 }) }), 'Flocon de droite donne moins : − 9 S');
   // deux flocons à gauche : ils se distinguent par leur coin

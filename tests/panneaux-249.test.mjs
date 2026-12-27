@@ -166,6 +166,9 @@ test('249 c, 8 : un flocon vide dit où il est, et quoi faire ; sa part est au d
   // celui qui est sous ton cœur a déjà son nom : il ne dispute pas la droite à un autre, même quand ton cœur est une cellule à sa gauche
   const droite = GISEMENTS.map(g => (g.numero === 3 ? { ...g, x: 81, y: 42 } : { ...g })), D = o => pouls({ coeurs: [{ x: 51, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0] }], gisements: droite.filter(g => g.numero !== 1), ...o });
   dits(jouer([D({ flocons: { 0: 7, 3: 7 } }), D({ flocons: { 0: 7, 3: 7 } }), D({ flocons: { 0: 7 }, gisements: droite.filter(g => g.numero !== 1).map(g => (g.numero === 3 ? { ...g, reste: 0 } : g)) })]).at(-1).texte, 'Flocon de droite vide : vises-en un autre');
+  // (réunion avec T3-3 : ajouté) de même quand ton cœur et lui sont à gauche de la boîte : l'autre flocon de gauche est « de gauche », pas « du haut à gauche »
+  const G2 = n => vide(n).map(g => (g.numero === 0 ? { ...g, x: 26, y: 52 } : g.numero === 2 ? { ...g, x: 30, y: 40 } : g)), Q = o => pouls({ flocons: { 0: 7, 2: 7 }, coeurs: [{ x: 26, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0] }], gisements: G2(-1), ...o });
+  dits(jouer([Q(), Q(), Q({ flocons: { 0: 7 }, gisements: G2(2) })]).at(-1).texte, 'Flocon de gauche vide : vises-en un autre');
   // il ne le dit que d'un flocon vide : perdu, il garde sa part, et se reprend
   dits(jouer([pouls({ flocons: { 0: 7, 3: 7 }, corps: corpsSur([3]) }), pouls({ flocons: { 0: 7, 3: 7 }, corps: corpsSur([3]) }), pouls({ flocons: { 0: 7 } })]).at(-1).texte, 'Flocon du bas perdu : − 7 S');
 });
