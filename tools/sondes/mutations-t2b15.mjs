@@ -1,5 +1,5 @@
-// PLASMODE v2 — les mutations du lot T2b-15 (décisions 237 et 238 d du cahier du J3, § 0.119 et 0.120 ; docs/v2/s1/lot-t2b-15.md), sur le modèle de mutations-t2b13.mjs.
-// C : la croix d'un corps coupé suit sa part, porte « Bras coupé », et se touche ; L : un bras lent ; J : les sondes qui les jugent.
+// PLASMODE v2 — les mutations du lot T2b-15 (décisions 237, 238 d et 241 a du cahier du J3, § 0.119, 0.120 et 0.123 ; docs/v2/s1/lot-t2b-15.md), sur le modèle de mutations-t2b13.mjs.
+// C : la croix d'un corps coupé suit sa part, porte « Bras coupé », et se touche ; L : un bras arrêté, et lent ; E, A : l'état que dit son mot ; S : sa place sur la carte ; T : ses phrases ; D : toucher « 1 corps délié ».
 // Relevé : docs/v2/s1/releves/t2b15-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b15.mjs <copie> [--json] [--seules=C1,L2,…]
@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const SI = 'src/interface/signes.js', RE = 'src/interface/ressenti.js', CX = 'src/interface/croix-coupe.js', RO = 'src/interface/route.js', NO = 'src/interface/noms-carte.js', CT = 'src/interface/controle.js', AR = 'src/interface/arret.js';
-const TR = 'src/interface/textes/ressenti.js', TS = 'src/interface/textes/signes.js', HU = 'src/interface/hud.js';
-const croix = ['tests/croix-237.test.mjs'], lent = ['tests/lent-237.test.mjs'];
+const HU = 'src/interface/hud.js', EB = 'src/interface/etat-bras.js', MB = 'src/interface/textes/mots-bras.js', PR = 'src/interface/premieres.js', MP = 'src/interface/montrer-part.js', FC = 'src/interface/fil-coupe.js';
+const croix = ['tests/croix-237.test.mjs'], lent = ['tests/lent-237.test.mjs'], bras = ['tests/mots-bras-241.test.mjs'], part = ['tests/montrer-part.test.mjs'];
 
 const MUTATIONS = [
   ['C1', 'la croix d\'une rupture ne suit pas sa part', RE, 'dit: ligneRupture(cause, souche, reste), t0: t, soi: true, coupe: true', 'dit: ligneRupture(cause, souche, reste), t0: t, soi: true', croix],
@@ -41,27 +41,78 @@ const MUTATIONS = [
   ['C22', 'le mot d\'une rupture se touche comme celui d\'un Appel', SI, 'o.genre === \'brasCoupe\' && o.numero < 0 ? \'rupture\' : o.genre', 'o.genre', croix],
   ['C23', 'toucher le mot n\'ouvre pas la feuille de la rupture', CT, 'if (m !== null && m.e.genre === \'rupture\') {', 'if (m !== null && false) {', croix],
   ['C24', 'le nom d\'une structure se pose sur la croix d\'une rupture', NO, 'X !== null && k < X.length', 'X !== null && false && k < X.length', croix],
-  ['L1', 'lent dès une demi-seconde', AR, '(tic - l.t0 >= ARRET_PAS || (p.lent', '(tic - l.t0 >= 5 || (p.lent', lent],
-  ['L2', 'lent un tic trop tard', AR, '(tic - l.t0 >= ARRET_PAS || (p.lent', '(tic - l.t0 > ARRET_PAS || (p.lent', lent],
-  ['L3', 'il ne l\'est plus à la première cellule', AR, '|| (p.lent && (l.g < LENT_CELLULES', '|| (false && (l.g < LENT_CELLULES', lent],
-  ['L4', 'une fois lent, il le reste', AR, 'l.g < LENT_CELLULES || tic', 'true || tic', lent],
+  ['L1', 'arrêté dès une demi-seconde', AR, '(tic - l.t0 >= ARRET_PAS || (l.arrete', '(tic - l.t0 >= 5 || (l.arrete', lent],
+  ['L2', 'arrêté un tic trop tard', AR, '(tic - l.t0 >= ARRET_PAS || (l.arrete', '(tic - l.t0 > ARRET_PAS || (l.arrete', lent],
+  ['L3', 'il ne l\'est plus à la première cellule', AR, '|| (l.arrete && (l.g < LENT_CELLULES', '|| (false && (l.g < LENT_CELLULES', lent],
+  ['L4', 'une fois arrêté, il le reste', AR, 'l.g < LENT_CELLULES || tic', 'true || tic', lent],
   ['L5', 'deux cellules par pouls suffisent', AR, 'export const LENT_CELLULES = 3;', 'export const LENT_CELLULES = 2;', lent],
   ['L6', 'il en faut quatre', AR, 'export const LENT_CELLULES = 3;', 'export const LENT_CELLULES = 4;', lent],
-  ['L7', 'une rivale, un mur, une plaie en font un bras lent', AR, 'p.lent = duSucre(p.cause) &&', 'p.lent = p.cause !== null &&', lent],
-  ['L8', 'arrivé, il est lent', AR, 'duSucre(p.cause) && S.tete !== 0 && (tic', 'duSucre(p.cause) && (tic', lent],
+  ['L7', 'une rivale, un mur, une plaie en font un bras à qui le sucre manque', AR, 'p.lent = duSucre(p.cause) &&', 'p.lent = p.cause !== null &&', lent],
+  ['L8', 'arrivé, il est arrêté', AR, 'l.arrete = S.tete !== 0 && (tic', 'l.arrete = (tic', lent],
   ['L9', 'trois cellules d\'un coup n\'en font qu\'une', AR, 'Math.min(LENT_CELLULES, Math.ceil(', 'Math.min(1, Math.ceil(', lent],
   ['L10', 'une cellule de plus sur son flocon ne compte pas', AR, ' / PAS_DROIT) + Math.max(0, tenues - l.tenues));', ' / PAS_DROIT));', lent],
   ['L11', 'le premier tic d\'une épingle compte pour une avance', AR, 'if (!neuve) for (let n = Math.min(', 'for (let n = Math.min(', lent],
-  ['L12', 'la goutte d\'un bras lent ne paraît pas', SI, ' : lent(o, a) ? \'goutte\' : null);', ' : null);', lent],
-  ['L13', 'derrière une autre épingle, un bras lent porte la pause', SI, ' : lent(o, a) ? \'goutte\' : null);', ' : lent(o, a) ? enFond(causeDe(o)) : null);', lent],
-  ['L14', 'le signe d\'un bras lent passe avant celui d\'un bras arrêté', SI, 'bras(0); bras(1); bras(2);', 'bras(0); bras(2); bras(1);', lent],
-  ['L15', 'la souris n\'en dit rien', TS, 'fond !== null && fond.lent === true ? PHRASE_LENT : ', '', lent],
-  ['L16', 'elle dit déjà le mot fort', TS, 'fond.lent === true ? PHRASE_LENT :', 'fond.lent === true ? phraseArret(fond, tic, souche, enSecondes) :', lent],
-  ['L17', 'sa feuille n\'en dit rien', HU, 'if (peu !== undefined) base.pourquoi = [phraseLent(', 'if (false) base.pourquoi = [phraseLent(', lent],
-  ['L18', 'sa feuille ne dit pas quoi faire', HU, 'phraseLent(peu.cause === \'dabord\' ? peu.rang : 0,', 'phraseLent(0,', lent],
-  ['L19', 'elle nomme [D\'abord] sans le bouton', HU, 'decisions.some(x => x.nom === \'dabord\' && !x.inactif)), ...base.pourquoi];\n      else', 'true), ...base.pourquoi];\n      else', lent],
-  ['L20', 'elle dit deux fois qu\'une autre passe d\'abord', HU, 'cause?.cause === \'dabord\' || peu?.cause === \'dabord\' ? null', 'cause?.cause === \'dabord\' ? null', lent],
-  ['L21', 'le mot fort venu, la feuille garde le faible', HU, 'const peu = arret === undefined && !court ?', 'const peu = !court ?', lent],
+  ['E1', '« bloqué » passe avant « s\'use »', EB, '(use ? USURE : ferme ? (sans >= POULS ? BLOQUE : ENTRE) : libres', '(ferme ? (sans >= POULS ? BLOQUE : ENTRE) : use ? USURE : libres', bras],
+  ['E2', '« bloqué » dès qu\'aucun pas n\'est libre', EB, '(sans >= POULS ? BLOQUE : ENTRE)', 'BLOQUE', bras],
+  ['E3', 'le sucre se dit d\'une voie à peine ouverte', EB, 'libres < ETAT_SUR ? ENTRE : apres', 'apres', bras],
+  ['E4', 'une autre épingle d\'abord ne se dit pas', EB, 'apres ? DABORD : SUCRE', 'SUCRE', bras],
+  ['E5', 'le mot du sucre clignote', EB, 'ETAT_GARDE = 30', 'ETAT_GARDE = 1', bras],
+  ['E6', '« s\'use » et « bloqué » restent trois secondes après leur cause', EB, '(k === USURE || k === BLOQUE ? 1 :', '(false ? 1 :', bras],
+  ['E7', 'le mot du sucre part dès que la voie se ferme', EB, 'entre ? POULS : ETAT_GARDE', 'ETAT_GARDE', bras],
+  ['E8', 'un mot part sans avoir eu le temps d\'être lu', EB, 'if (m.etat >= 0 && tic - m.t0 < ETAT_LU && (', 'if (false && (', bras],
+  ['E15', '« s\'use » écrit tard dure plus d\'un pouls après sa cause', EB, ' && (m.etat !== USURE || vrai === USURE)) return', ') return', bras],
+  ['E9', 'un état plus fort prend la place au premier tic', EB, 'vrai < m.etat && tic - m.depuis >= ETAT_SUR', 'vrai < m.etat', bras],
+  ['E10', 'un état plus fort n\'y passe pas', EB, '(vrai < m.etat && tic - m.depuis >= ETAT_SUR)', 'false', bras],
+  ['E11', 'il avance, et son mot reste', EB, 'if (!arrete || vrai === RIEN)', 'if (vrai === RIEN)', bras],
+  ['E12', 'le mot nomme une épingle levée', EB, ' else if (!la(m.apres)) m.etat = RIEN;', '', bras],
+  ['E13', 'il nomme toujours la première', EB, ' else if (vrai === DABORD && tic - m.vue >= ETAT_GARDE) nommer(m, apres, tic);', '', bras],
+  ['E14', 'il change de nom d\'un tic à l\'autre', EB, 'vrai === DABORD && tic - m.vue >= ETAT_GARDE', 'vrai === DABORD', bras],
+  ['A1', '« s\'use » court plus d\'un pouls', AR, 'if (tic - mort[i] < ARRET_PAS) S.use = org;', 'S.use = org;', bras],
+  ['A2', 'une plaie ne bloque pas', AR, 'S.ferme = ferme || S.bute;', 'S.ferme = ferme;', bras],
+  ['A3', 'un mur ne bloque pas', AR, 'S.cause = \'mur\'; S.ferme = true; return;', 'S.cause = \'mur\'; return;', bras],
+  ['A4', 'un pas libre ne se compte pas', AR, 'l.libres += Math.min(ARRET_PAS, Math.max(0, tic - l.vu)); ', '', bras],
+  ['A5', 'bloqué, c\'est toujours une rivale', AR, 'm.cause = S.bute ? \'plaie\' : S.cause === \'mur\' ? \'mur\' : \'rivale\';', 'm.cause = \'rivale\';', bras],
+  ['A6', 'le mot nomme le rang du moment, non l\'épingle', AR, 'm.rang = rangDe(vue, l.etat.apres);', 'm.rang = S.rang;', bras],
+  ['A7', 'coupé, il dit autre chose', AR, 'S.cause === null || S.cause === \'coupe\' || S.cause === \'seule\'', 'S.cause === null || S.cause === \'seule\'', bras],
+  ['A8', 'une Route est un Appel', AR, 'm.appel = o === PRENDRE || o === EXPLORER;', 'm.appel = true;', bras],
+  ['S1', '« s\'use » se dit à côté du mot d\'un combat', SI, 'const tu = (o, etat) => etat === \'usure\' && (', 'const tu = (o, etat) => false && (', bras],
+  ['S2', 'seul le mot du combat compte, non le combat', SI, 'return Math.hypot(x - leDit.wx, y - leDit.wy) < PRES_SIGNE || Math.hypot(', 'return Math.hypot(', bras],
+  ['S3', 'le mot d\'un bras déplace celui d\'un combat', SI, 'const passeDevant = o => o.genre === \'perte\' || o.genre === \'brasCoupe\';', 'const passeDevant = o => false;', bras],
+  ['S4', 'il ne lui laisse pas la place à la même image', SI, ' || (m.genre === \'bras\' && passeDevant(q))) && q.demandee', ') && q.demandee', bras],
+  ['S5', 'le sucre passe avant « s\'use »', SI, 'for (let rang = 1; rang < ETATS.length; rang++) bras(rang);', 'for (let rang = ETATS.length - 1; rang > 0; rang--) bras(rang);', bras],
+  ['S6', 'son état passe devant ses dix dernières secondes', SI, ' : finit(o) ? \'finit\' : causeDe(o)?.mot ?? null);', ' : causeDe(o)?.mot ?? (finit(o) ? \'finit\' : null));', bras],
+  ['S7', 'coupé, son épingle dit un second mot', SI, '(o.coupe ?? null) !== null && o.rompu === true ? null : ', '', [...bras, 'tests/croix-225.test.mjs']],
+  ['S8', 'une Morsure sans place pour son mot garde sa gueule', SI, 'if (o.texte === null) { o.montree = false; pres = avant; }', '', bras],
+  ['S9', 'ce qui s\'éteint est en or', SI, 'o.couleur = rang === 0 ? C.orange : C.or; o.vide', 'o.couleur = C.or; o.vide', [...bras, 'tests/bras-206.test.mjs']],
+  ['S10', 'un contact naît près d\'un mot écarté : il se tait une image', SI, 'if (!la && m.recule === 1 && m.posee) {', 'if (false) {', ['tests/nombres-208.test.mjs']],
+  ['S11', 'le dernier posé s\'écrit, non le plus pressé', SI, 'while (rang === 0 && k > 0 &&', 'while (false && k > 0 &&', ['tests/nombres-208.test.mjs']],
+  ['S12', '« S\'use contre Azur » n\'a pas de première fois', SI, 'usure: rangDe(\'bloque\')', 'usure: -1', bras],
+  ['T1', 'la souris garde l\'arrêt d\'avant sous un autre mot', MB, '? arret : fond.motif);', '? arret : arret ?? fond.motif);', bras],
+  ['T2', 'une autre d\'abord : la phrase du sucre', MB, 'phraseDouce = fond => (fond.mot === \'dabord\' ?', 'phraseDouce = fond => (false ?', [...bras, ...lent]],
+  ['T3', 'la feuille nomme [D\'abord] sans le bouton', MB, 'gesteDabord = bouton => (bouton ?', 'gesteDabord = bouton => (true ?', lent],
+  ['T4', 'seule, elle parle d\'autres Appels', MB, 'gesteSucre = autres => (autres ?', 'gesteSucre = autres => (true ?', lent],
+  ['T5', 'la feuille ne dit pas quoi faire', MB, ' ${gesteDabord(bouton)}`;', '`;', lent],
+  ['T6', 'la première fois d\'un mot n\'a pas son titre', PR, 'o.genre === \'bras\' && o.nom === \'mot\' ? o.texte : NOMS[k]', 'NOMS[k]', bras],
+  ['T7', 'son titre ne suit pas le mot', PR, '    sortie.titre = titre;\n', '    if (!sortie.titre.startsWith(\'Bras\')) sortie.titre = titre;\n', bras],
+  ['T8', 'la feuille n\'a pas la phrase du mot', HU, 'if (mot !== null) base.pourquoi = [conseilDe(', 'if (false) base.pourquoi = [conseilDe(', [...bras, ...lent]],
+  ['T9', 'une épingle seule en a d\'autres', HU, 'if (k !== r && vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE', 'if (vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE', lent],
+  ['D1', 'la croix montrée ne repart pas pour dix-huit secondes', MP, 'o.t0 = t; ', 'o.t0 ??= t; ', part],
+  ['D2', 'la croix partie ne revient pas', MP, ' if (q.croix === null) modele.ruptures.push(o);', '', part],
+  ['D3', 'la plus petite part d\'abord', MP, 'b.masse - a.masse', 'a.masse - b.masse', part],
+  ['D4', 'l\'ordre est celui de la carte', MP, 'b.masse - a.masse || ', '', part],
+  ['D5', 'chaque toucher montre la même', MP, 'faites.push({ x: q.x, y: q.y, t });', '', part],
+  ['D6', 'le tour ne recommence pas', MP, 'if (q === undefined) { faites = []; q = L[0]; }', 'if (q === undefined) q = L[0];', part],
+  ['D7', 'une croix garde les deux parts qu\'elle a séparées', MP, ' o.part = q.part;', '', part],
+  ['D8', '« Bras coupé » va à la plus grosse, non à celle qu\'on demande', SI, 'o.montree === true ? Infinity : ', '', part],
+  ['D9', 'une miette se montre', MP, 'if (part.length >= min) L.push', 'L.push', part],
+  ['D10', 'la part d\'un Appel coupé a deux croix', MP, 'fixe: true, croix: null }; }\n    for', 'fixe: false, croix: null }; }\n    for', part],
+  ['D11', 'la vue n\'y va pas', CT, 'feuille = null; versPoint(q.x, q.y, couverte); return true;', 'feuille = null; return true;', part],
+  ['D12', 'sous un panneau, elle n\'y va pas', CT, 'versPoint(q.x, q.y, couverte)', 'versPoint(q.x, q.y)', part],
+  ['D13', 'la feuille reste ouverte', CT, 'garderQuestion(); feuille = null; versPoint(', 'garderQuestion(); versPoint(', part],
+  ['D14', 'la ligne ouvre aussi le détail du gain', HU, 'ev.stopPropagation(); controle.bouton(\'delie\'); });', 'ev; controle.bouton(\'delie\'); });', part],
+  ['D15', 'au téléphone, « Cœur repu » se touche aussi', HU, 'if (alterne.getAttribute(\'data-touche\') === \'1\') controle', 'controle', part],
+  ['D16', 'la croix est sur la part, non entre elle et ton corps', FC, 'x: u + k * dx, y: w + k * dy };', 'x: u, y: w };', part],
+  ['D17', 'la croix d\'un Appel coupé s\'en va au bout de dix-huit secondes', SI, 'if (f === null || L[k].rompu !== true) continue;', 'if (f === null || L[k].rompu !== true || tic > 482) continue;', part],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
