@@ -11,10 +11,12 @@ import { DESSINS } from '../src/interface/dessins-signes.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
 import { SIGNES_DITS } from '../src/interface/premieres.js';
 import { DUREE_FIN } from '../src/interface/seconds.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { segment } from './aides/eveil-trame.mjs';
 import { doigt, griser } from './aides/viser-163.mjs';
 import { relever, decrireManques } from './aides/lexique.mjs';
+import { versEcran } from '../src/interface/camera.js';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
 
 const net = t => (t === null || t === undefined ? t : t.replaceAll('\u00a0', ' ').replaceAll('’', '\'')), TAILLES = [[1400, 966], [823, 707], [390, 844]], { or: OR, bleu: BLEU, gris: GRIS } = COULEURS_SIGNES, E = F.ETATS_SECOND;
@@ -47,12 +49,16 @@ test('204, réunion : ta part, un rond jaune ; le même cœur creux, le même an
   for (const [l, h] of TAILLES) { const q = pageDe(vue({ tic: 420, gris: [], corps: [...CORPS, ...MIENNE], seconds: [moi()] }), { l, h }), [o] = signe(q, 'part'); assert.deepEqual([o.nom, o.couleur, o.azur, net(o.texte), o.wx, o.wy], ['creux', OR, false, 'naît : 6 s', 38, 30], `${l}`); assert.ok(Math.abs(o.part - 1 / 3) < 1e-9); }
 });
 test('204-1, réunion : cinq parts dans leurs dix dernières secondes : cinq anneaux, trois comptes', () => {
-  const lieux = [[20, 20], [82, 32], [20, 80], [50, 84], [84, 84]], gris = lieux.flatMap(([x, y]) => bloc(x - 2, y - 2, 6, 6)), q = pageDe(vue({ tic: 420, gris, seconds: lieux.map(([x, y], k) => elle({ x, y, tic: 480 + k })) }));
-  assert.equal(signe(q, 'part').length, 5); assert.equal(ecrits(q).length, TEXTES_MAX);
+  const lieux = [[20, 20], [82, 32], [20, 80], [50, 84], [84, 84]], gris = lieux.flatMap(([x, y]) => bloc(x - 2, y - 2, 6, 6)), q = pageDe(vue({ tic: 420, gris, seconds: lieux.map(([x, y], k) => elle({ x, y, tic: 500 - 10 * k })) }));
+  assert.equal(signe(q, 'part').length, 5); assert.equal(ecrits(q).length, TEXTES_MAX); assert.deepEqual(ecrits(q), ['naît : 4 s', 'naît : 5 s', 'naît : 6 s'], 'les trois plus pressés');
 });
 test('206 b, 3, réunion : trois signes au plus près du contact ; la part d\'Azur passe après ce que font tes bras et sa Morsure', () => {
   const contacts = [[66, 52, 1], [67, 52, 2]], gris = bloc(70, 50, 4, 4), q = pageDe(vue({ gris, contacts, vivres: [69, 54, 60, 32, 0, 0], seconds: [elle({ x: 71, y: 51 })], j2: { ...codeAzur(CORPS.length, AZUR.length + 16), contact: (x, y) => contacts.find(c => c[0] === x && c[1] === y)?.[2] ?? 0, intentionsAutres: [[2, F.GENRES_INTENTION.coupeEtrangere, 64, 52, 1, 350], [2, F.GENRES_INTENTION.morsure, 66, 54, 1, 330]] } }));
   const T = q.signes.pose.filter(o => o.genre !== 'combat' && o.proche).map(o => o.genre); assert.ok(T.length <= 3, T.join()); assert.deepEqual(T.slice(0, 2), ['coupeAzur', 'morsureAzur']);
+  // ton bras arrêté tout contre elle : son signe à lui garde sa place, et c'est elle qui se range
+  const bras = m => { m.services.push({ numero: 1, rang: 1, x0: 79, y0: 34, x1: 82, y1: 34, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: null, type: F.TYPES_EPINGLE.gisement, garde: null, mot: null, mots: null, motsNus: null, route: false }); m.arrets.push({ numero: 1, cause: 'mur', t0: 250, fin: 0, org: 2, rang: 0, reste: false, route: false, neuf: false }); };
+  const a = { epingles: [{ numero: 1, x: 82, y: 34, t0: 100 }] }, seul = signe(pageDe(vue({ ...a, gris: [] }), { modele: bras }), 'bras')[0], tous = pageDe(vue({ ...a, seconds: [elle()] }), { modele: bras }), [b] = signe(tous, 'bras');
+  assert.deepEqual([b.x, b.y], [seul.x, seul.y]); assert.deepEqual(tous.signes.pose.map(o => o.genre).filter(g => g === 'bras' || g === 'part'), ['bras', 'part']);
 });
 test('204, réunion : ses trois fins, trois secondes : recousue, l\'anneau se referme ; perdue, le cœur est barré ; née, c\'est un autre signe', () => {
   const avant = [vue({ seconds: [elle()] })], fin = (o, tic = 350) => pageDe(vue({ tic, ...o }), { avant }), un = q => { const [o] = signe(q, 'part'); return o === undefined ? null : [o.nom, o.part, o.texte]; };
@@ -63,7 +69,7 @@ test('204, réunion : ses trois fins, trois secondes : recousue, l\'anneau se re
 });
 test('204, réunion : un second cœur d\'Azur, un cœur creux bleu en losange, sans anneau, tant qu\'il est vu ; son vrai cœur mort, il compte : c\'est un cœur plein', () => {
   for (const [l, h] of TAILLES) { const q = pageDe(vue({ gris: [], vives: PART, seconds: [elle({ etat: E.ne, tic: 0 })] }), { l, h }), [o] = signe(q, 'secondAzur'); assert.deepEqual([o.nom, o.couleur, o.azur, o.part, o.texte, o.wx, o.wy], ['creux', BLEU, true, -1, null, 82, 32], `${l}`); assert.equal(sous(q, o), 'Second cœur d\'Azur : il ne nourrit que cette part. Le presser ne met pas Azur à ta merci.'); }
-  const q = pageDe(vue({ gris: [], vives: PART, seconds: [elle({ etat: E.compte, tic: 0 })] })), [o] = signe(q, 'secondAzur'); assert.equal(o.nom, 'coeur'); assert.match(sous(q, o), /^Cœur d'Azur\./);
+  const q = pageDe(vue({ gris: [], vives: PART, seconds: [elle({ etat: E.compte, tic: 0 })] })), [o] = signe(q, 'secondAzur'); assert.equal(o.nom, 'coeur'); assert.match(sous(q, o), /^Cœur d'Azur\./); assert.deepEqual(q.s.ressenti.nes, [], 'une seule marque, pas de disque dessous');
   // né hors de ta vue, là où le compte finissait : le même signe, et rien ne dit qu'il est recousu
   const cache = pageDe(vue({ tic: 480, gris: [], vives: PART }), { avant: [vue({ seconds: [elle({ entiere: 0, n: 9 })] })] }); assert.deepEqual([signe(cache, 'part').length, signe(cache, 'secondAzur').length], [0, 1]);
 });
@@ -98,23 +104,34 @@ test('219 d : un reste d\'Azur sans promesse n\'a plus de marque : son gris se v
   for (const [l, h] of TAILLES) { const q = pageDe(vue({}), { l, h }); assert.deepEqual([signe(q, 'reste'), q.s.ressenti.restes, q.signes.pose.length], [[], [], 0], `${l}`); assert.equal(net(q.au(82, 32)), 'Reste d\'Azur : coupé de son cœur.'); }
   assert.equal(DESSINS.brise, undefined, 'plus de cœur brisé'); assert.ok(!SIGNES_DITS.includes('reste'));
 });
+test('203-1 et 204-4, réunion : une cellule grise dit aussi la promesse que la règle lui fait, celle de sa feuille ; sans promesse, sa phrase seule', () => {
+  for (const [l, h] of TAILLES) {
+    const q = pageDe(vue({ tic: 360, seconds: [elle()] }), { l, h }), [o] = signe(q, 'part'), loin = PART.filter(([x, y]) => { const p = versEcran(q.camera, x + 0.5, y + 0.5); return Math.abs(p.x - o.x) > o.l / 2 || Math.abs(p.y - o.y) > o.h / 2; }); if (l === 390) { assert.equal(loin.length, 0, 'au portrait, son signe couvre toute la part'); continue; } assert.ok(loin.length > 0, `${l}`);
+    for (const c of loin) assert.equal(net(q.au(...c)), 'Reste d\'Azur : coupé de son cœur. Un second cœur d\'Azur naît dans 12 s là où l\'anneau se vide : 36 cellules, il en faut 15.', `${l}, ${c}`);
+    const [c] = loin; assert.equal(net(pageDe(vue({ tic: 360 }), { l, h }).au(...c)), 'Reste d\'Azur : coupé de son cœur.');
+  }
+});
 test('204-4, réunion : l\'anneau de son cœur pressé dit où il en est à la souris ; son signe se tient hors de cet anneau', () => {
   const P = (o, avant = []) => { const q = pageDe(vue({ gris: [], vivres: [84, 60, 300, 1, 0, 0], ...o }), { avant: avant.map(a => vue({ gris: [], vivres: [84, 60, 300, 1, 0, 0], ...a })) }); return { q, dit: net(q.au(84, 60)) }; };
   assert.equal(P({ voies: [3, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }).dit, 'Cœur d\'Azur pressé : 3/6. À 6, il est à ta merci.'); assert.equal(P({ voies: [0, 6, 40, 0], presse: [84, 60, 3, 12, 16, 0] }).dit, 'Cœur d\'Azur : ta force 12, sa tenue 16. Pour le presser, il faut plus de force que sa tenue.');
   assert.equal(P({ tic: 320, voies: [3, 6, 40, F.VO_REDESCEND], presse: [84, 60, 3, 12, 16, 0] }, [{ tic: 310, voies: [4, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }]).dit, 'Cœur d\'Azur : 3/6. Il redescend : ta force 12, sa tenue 16.');
   assert.equal(P({ voies: [6, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }).dit, 'Cœur d\'Azur à ta merci.'); assert.match(P({ voies: [0, 6, 40, 0] }).dit, /^Cœur d'Azur\. Humeur/);
-  for (const [l, h] of TAILLES) { const q = pageDe(vue({ gris: [], vivres: [84, 60, 300, 1, 0, 0], voies: [3, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }), { l, h }), p = q.s.ressenti.pression, [o] = signe(q, 'coeurAzur'); assert.ok(p !== null && o, `${l}`); assert.ok(Math.abs(o.x - p.x) - o.demi >= p.tour || Math.abs(o.y - p.y) - o.demi >= p.tour, `${l} : ${JSON.stringify([o.x - p.x, o.y - p.y, o.demi, p.tour])}`); }
+  for (const [l, h] of TAILLES) { const q = pageDe(vue({ gris: [], vivres: [84, 60, 300, 1, 0, 0], voies: [3, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }), { l, h }), p = q.s.ressenti.pression, [o] = signe(q, 'coeurAzur'); assert.ok(p !== null && o, `${l}`); assert.ok(Math.abs(o.x - p.x) - o.demi >= p.tour || Math.abs(o.y - p.y) - o.demi >= p.tour, `${l} : ${JSON.stringify([o.x - p.x, o.y - p.y, o.demi, p.tour])}`); assert.ok(Math.abs(o.x - p.x) < 0.5 && p.y - o.y - o.demi - p.tour < 8, `${l} : juste au-dessus de l'anneau, comme au-dessus du cœur`); }
 });
 test('204, réunion : ce que la carte n\'écrit plus se dit au carnet : la fin d\'une part que tu as tranchée ou de la tienne, le compte qui retombe ; une fois', () => {
   const lignes = L => { const q = pageDe(vue(L.at(-1)), { avant: L.slice(0, -1).map(vue) }); const L1 = q.annonces.map(a => net(a.texte)); L1.forEach(conforme); return L1; }, A = { seconds: [elle()] };
   assert.deepEqual(lignes([A]), [], 'le signe le montre'); assert.deepEqual(lignes([A, { tic: 350, gris: PART.slice(0, 12) }]), ['La part que tu as coupée a moins de 15 cellules : pas de second cœur d\'Azur.']); assert.deepEqual(lignes([A, { tic: 350, seconds: [elle({ etat: E.sansFlocon })] }]), ['La part que tu as coupée n\'a plus de flocon : pas de second cœur d\'Azur.']);
   const NE = { gris: [], vives: PART, seconds: [elle({ etat: E.ne, tic: 0 })] }; assert.deepEqual(lignes([A, { tic: 481, ...NE }]), ['Un second cœur d\'Azur bat dans la part que tu as coupée : il ne nourrit qu\'elle.']); assert.deepEqual(lignes([A, { tic: 481, ...NE }, { tic: 482, ...NE }]), [], 'une fois');
+  assert.deepEqual(lignes([A, { tic: 481, ...NE, seconds: [elle({ etat: E.compte, tic: 0 })] }]), [], 'son vrai cœur mort, celui-ci n\'est plus un second cœur');
   const USEE = { seconds: [elle({ coupee: 0 })] }; assert.deepEqual(lignes([USEE, { tic: 350, gris: PART.slice(0, 12) }]), [], 'usée au contact : son signe suffit');
   const M = { gris: [], corps: [...CORPS, ...MIENNE] }; assert.deepEqual(lignes([{ ...M, seconds: [moi()] }, { ...M, tic: 350, corps: [...M.corps, ...segment(47, 30, 52, 50)] }]), ['Ta part coupée est recousue.']); assert.deepEqual(lignes([{ ...M, seconds: [moi()] }, { ...M, tic: 350 }]), ['Ta part coupée a moins de 15 cellules : pas de second cœur.']); assert.deepEqual(lignes([{ ...M, seconds: [moi()] }, { ...M, tic: 350, seconds: [moi({ etat: E.sansFlocon })] }]), ['Ta part coupée n\'a plus de flocon : pas de second cœur.']);
   // son cœur pressé : la cause de la chute, une fois par chute
   const C = (tic, compte, o = {}) => ({ tic, gris: [], vivres: [84, 60, 300, 1, 0, 0], voies: [compte, 6, 40, o.baisse ? F.VO_REDESCEND : 0], presse: o.presse ?? [84, 60, 3, 17, 16, 1] }), faible = { baisse: true, presse: [84, 60, 3, 12, 16, 0] };
   assert.deepEqual(lignes([C(300, 3), C(310, 4), C(320, 3, faible)]), ['Le compte du cœur d\'Azur redescend : ta force 12, sa tenue 16.']); assert.deepEqual(lignes([C(300, 3), C(310, 4), C(320, 3, faible), C(330, 2, faible)]), [], 'la même chute');
   assert.deepEqual(lignes([C(300, 0, { presse: [84, 60, 3, 17, 16, 1] }), C(310, 1), C(320, 0, faible)]), ['Le compte du cœur d\'Azur est retombé à 0 : ta force 12, sa tenue 16.']);
+  // il remonte : la ligne ne tient plus ; il retombe aussitôt : elle ne se redit pas
+  const tenir = L => pageDe(vue(L.at(-1)), { avant: L.slice(0, -1).map(vue) }), chute = [C(300, 3), C(310, 4), C(320, 3, faible)], r = creerRessenti(); for (const v of chute) r.trame(vue(v)); const [a] = r.annonces().slice(-1); assert.equal(a.cle, 'presse'); assert.equal(a.tient(), true); r.trame(vue(C(330, 4))); assert.equal(a.tient(), false);
+  assert.deepEqual(tenir([...chute, C(330, 4), C(340, 3, faible)]).annonces, []);
 });
 test('163 c et 204, réunion : le toucher ouvre la feuille de ce qu\'un signe nomme ; ce que les signes disent, la carte ne l\'écrit pas', () => {
   assert.deepEqual([SUJETS.secondAzur, SUJETS.secondCoeur], ['rivale', 'coeur']); for (const g of ['second', 'reste']) assert.ok(MUETS.has(g), g); for (const n of ['creux', 'creuxBarre']) assert.equal(typeof DESSINS[n], 'function', n);
@@ -123,6 +140,7 @@ test('163 c et 204, réunion : le toucher ouvre la feuille de ce qu\'un signe no
 test('206 b, 5, réunion : chacun a sa première fois : la part, ton second cœur, le sien, son cœur que tu presses', () => {
   const quoi = o => { const q = pageDe(vue(o)); return SIGNES_DITS.filter((_, k) => q.signes.premiers[k] !== null).map(cle => [cle, net(q.signes.phraseDuSigne(q.signes.premiers[rang(cle)]))]); };
   assert.deepEqual(quoi({ seconds: [elle()] }).map(c => c[0]), ['nait']); assert.match(quoi({ seconds: [elle()] })[0][1], /^Un second cœur d'Azur naît ici dans 18 s/);
+  const finie = pageDe(vue({ tic: 350, gris: PART.slice(0, 12) }), { avant: [vue({ seconds: [elle()] })] }); assert.equal(signe(finie, 'part').length, 1); assert.equal(finie.signes.premiers[rang('nait')], null, 'elle a fini : plus rien n\'y naît');
   assert.deepEqual(quoi({ gris: [], vives: PART, seconds: [elle({ etat: E.ne, tic: 0 })] }).map(c => c[0]), ['secondAzur']);
   assert.deepEqual(quoi({ gris: [], corps: [...CORPS, ...MIENNE], coeurs: [COEUR, { x: 38, y: 30, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true }] }).map(c => c[0]), ['second']);
   const presse = quoi({ gris: [], vivres: [84, 60, 300, 1, 0, 0], voies: [3, 6, 40, 0], presse: [84, 60, 3, 17, 16, 1] }); assert.deepEqual(presse.map(c => c[0]), ['coeurAzur', 'presse']); assert.equal(presse[1][1], 'Cœur d\'Azur pressé : 3/6. À 6, il est à ta merci.');
