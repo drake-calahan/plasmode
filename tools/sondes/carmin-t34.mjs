@@ -172,13 +172,13 @@ export const JEUX = Object.freeze({
 /**
  * Une variante par son nom : celles de JEUX, ou un plan, `x<ordre>b<bras>` et ses suites : `x12783b1-g5-c2-po` prend les gisements 1, 2, 7, 8 puis 3, un Appel à la fois, pille les cinq derniers pouls
  * sans passer sous la garde (`p5` : sans garde), voue une seconde Citerne (`sc` : aucune), et dépense son Trésor en Poussées. `phrase` : il suit la phrase de l'examen (prevoirExamen) ; `r24` : il laisse d'abord repousser
- * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen ; `paie` : trois paiements au lieu de l'examen ; `t8` : là où le lieu ouvre [Tenir], il le pose sur le gisement 8 dès qu'il le touche ;
- * `relais` : il garde deux flocons de sucre qui ont encore RELAIS S (relayer) ; `s80` : l'examen demande 80 P, et la phrase avec lui (`etat` compte encore 100 : lire `stock` et `n`) ; `q40.60.80` : les montants des trois paiements.
+ * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen ; `paie` : trois paiements au lieu de l'examen ; `t8` : là où le lieu ouvre [Tenir], il le pose sur le gisement 8 dès qu'il le touche, ou seulement
+ * depuis le 30e pouls avant l'examen (`d30`) ; `relais` : il garde deux flocons de sucre qui ont encore RELAIS S (relayer) ; `s80` : l'examen demande 80 P, et la phrase avec lui (`etat` compte encore 100 : lire `stock` et `n`) ; `q40.60.80` : les montants des trois paiements.
  */
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais') J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais') J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^q\d+\.\d+\.\d+$/.test(f)) J.paiements = f.slice(1).split('.').map((x, k) => [PAIEMENTS[k][0], Number(x)]); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else if (/^d\d+$/.test(f)) J.des = Number(f.slice(1)); else return null; }
   return J;
 }
 const FIN = 7200, FAIM = 3, AVANT = 30, CARMIN_COLONIES = [C1, C2];
@@ -256,7 +256,7 @@ function politique(vue, distances, sortie, m) {
   if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
   if (J.plan !== undefined) { for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') sortie.splice(k, 1); suivrePlan(vue, sortie, m); }
   if (J.relais === true) relayer(vue, distances, sortie);
-  if (J.tient !== undefined && m.tenir) tenirSesColonies(vue, sortie, m);
+  if (J.tient !== undefined && m.tenir && vue.tic >= FIN - 60 * (J.des ?? 120) - 1) tenirSesColonies(vue, sortie, m);
   if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
     for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
     for (const c of CARMIN_COLONIES) {

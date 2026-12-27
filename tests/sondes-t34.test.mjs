@@ -99,6 +99,7 @@ test('fumée : `q20.30.40`, les trois paiements ont ces montants-là', () => {
 });
 test('fumée : au calme, sa bouche reste petite sur une colonie ; [Tenir] posé trente pouls avant l\'examen (`t78-d30`) la fait grossir, et [Piller] y prend plus', () => {
   assert.equal(T34.jeuDe('phrase-t78-d30').des, 30); assert.deepEqual(T34.jeuDe('phrase-t78-d30').tient, [7, 8]);
-  const bouche = r => { const a = r.avant.find(q => q[0] === 6); return a[4] + a[5]; }, [sans, avec] = ['phrase', 'phrase-t78-d30'].map(jeu => T34.jouer('ecran', 'calmeTenir', 3805, { jeu }));
-  assert.ok(bouche(avec) > bouche(sans) + 5, JSON.stringify([bouche(sans), bouche(avec), sans.stock, avec.stock]));
+  const bouche = r => { const a = r.avant.find(q => q[0] === 6); return a[4] + a[5]; }, [sans, avec] = ['phrase', 'phrase-t78-d30'].map(jeu => T34.jouer('ecran', 'calmeTenir', 3809, { jeu }));
+  assert.ok(bouche(avec) > 25 && bouche(sans) < 15 && avec.stock > sans.stock + 20,   // (graine 3809 ; l'essai rouge prenait la 3805, morte avant)
+    JSON.stringify([bouche(sans), bouche(avec), sans.stock, avec.stock]));
 });
