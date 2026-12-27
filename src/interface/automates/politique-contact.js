@@ -86,8 +86,8 @@ export const DEBUT_BOUCHE = 2400;
 export const DELAI_REPOS = 180, DELAI_REPOSE = 1200;
 /** Décision 162, étape 0 : les tics avant de redemander un même flocon, ou de s'approcher encore du bras ; le flocon où elle est posée (cellules de son cœur : une odeur se montre à 6 au plus de son flocon). (décision 224 a) DELAI_VAINE : un endroit du bras où un Appel s'est usé n'est plus visé pendant ce temps. */
 export const DELAI_VIVRES = 180, DELAI_BRAS = 240, DELAI_VAINE = 1200, CHEZ_ELLE = 6;
-/** Décision 253, étape 0 : sa pression sur le dernier flocon : à combien de cellules de son cœur (20), et combien de tics entre deux Poussées. */
-export const PRES_DU_COEUR = 20, DELAI_POUSSEE = 360, SANS_TRAIT = 1200;
+/** Décision 253, étape 0 : sa pression sur le dernier flocon : une Poussée à 20 cellules de son cœur au plus, une Morsure à 32 (à 20, son corps restait devant elle sans mordre : la graine 1 à l'écran), et combien de tics entre deux Poussées. */
+export const PRES_DU_COEUR = 20, MORD_DE_LOIN = 32, DELAI_POUSSEE = 360, SANS_TRAIT = 1200;
 /** Décision 158 (e), étape 0 bis : les pouls de faim avant de déplacer son cœur (coeur.js, pasGratuit : la faim où ses pas ne coûtent rien). */
 export const FAIM_COEUR = 3;
 /** Le cœur d'Azur par défaut (contact.json, rivales[0].depart) ; l'anneau le plus large cherché à l'étape 5. */
@@ -223,9 +223,9 @@ function presser(vue, distances, sortie, memoire, coeur, libres) {
 }
 // (décision 253) son dernier flocon est sous son cœur, et ses cellules barrent la route : l'Appel au bord de ce cœur, une Poussée dessus, et une Morsure à celle qui, au contact du corps, en est la plus proche ; rend les jetons qui restent
 function forcer(vue, distances, sortie, memoire, coeur, libres) {
-  const W = vue.W, H = vue.H, P = vue.proprio, E = vue.epingles, R = PRES_DU_COEUR;
+  const W = vue.W, H = vue.H, P = vue.proprio, E = vue.epingles, R = PRES_DU_COEUR, M = MORD_DE_LOIN;
   let i = -1, dm = Infinity;
-  for (let y = Math.max(0, coeur.y - R); y <= Math.min(H - 1, coeur.y + R); y++) for (let x = Math.max(0, coeur.x - R); x <= Math.min(W - 1, coeur.x + R); x++) {
+  for (let y = Math.max(0, coeur.y - M); y <= Math.min(H - 1, coeur.y + M); y++) for (let x = Math.max(0, coeur.x - M); x <= Math.min(W - 1, coeur.x + M); x++) {
     const j = y * W + x, d = (x - coeur.x) ** 2 + (y - coeur.y) ** 2;
     if (P[j] === AZUR && d > 0 && d < dm && auContact(P, W, H, x, y) && vue.tic - (memoire.mordF2[j] ?? -Infinity) >= DELAI_MORSURE_F2) { i = j; dm = d; }
   }

@@ -444,8 +444,9 @@ test('J2-41 (S1-1b, 151 e) : le Scripté sans coupe est une variante de Premier 
   // graines 10, 11, 13, 14, 15 et 20. Forme d'avant : graine 7)
   // (décision 199 b : l'Appel va droit, les parties changent ; de 1 à 20, il la tranche avant 2 400 aux graines 5, 13, 14 et 18. Forme d'avant : graine 10)
   // (décision 224 a : la Lame s'arrête à sa portée, les parties changent ; de 1 à 20, il la tranche avant 2 400 à la seule graine 14. Forme d'avant : graine 13)
-  const r = J2.jouerLieu({ lieu: 'contact', graine: 14, automate: 'scripte', options: V.options, duree: 2400 });
-  const complet = J2.jouerLieu({ lieu: 'contact', graine: 14, automate: 'scripte', duree: 2400 });
+  // (décision 253 a : le nouveau lieu change les parties ; de 1 à 10, il la tranche avant 2 400 à la seule graine 4. Forme d'avant : graine 14)
+  const r = J2.jouerLieu({ lieu: 'contact', graine: 4, automate: 'scripte', options: V.options, duree: 2400 });
+  const complet = J2.jouerLieu({ lieu: 'contact', graine: 4, automate: 'scripte', duree: 2400 });
   const coupes = P => journal(P).filter(e => e.commande.type === 'couper' && (e.commande.org ?? 1) === 1).length;
   assert.equal(coupes(r.P), 0, 'aucune coupe du joueur');
   assert.ok(coupes(complet.P) > 0, 'le Scripté complet coupe avant 2 400');

@@ -388,7 +388,8 @@ test('décision 76 (h) du J3 : une sauvegarde d\'avant la décision 72 garde sa 
   // joue ici la règle d'avant (`siege` « breche »), la fin restant celle de contact.json. Forme d'avant : « creerPartie(
   // LIEUX.contact, { graine: 1 }) »)
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : à la graine 1 ce novice gagne maintenant au tic 4 860 ; à la graine 2 il perd par la fin datée. Forme d'avant : « { graine: 1 } »)
-  const Q = creerPartie({ ...LIEUX.contact, objectif: { ...LIEUX.contact.objectif, siege: 'breche' } }, { graine: 2 });
+  // (décision 253 a : avec 24 S par cellule au centre, il meurt de faim à la graine 2, au tic 5 675 ; à la graine 1 il perd par la fin datée. Forme d'avant : « { graine: 2 } »)
+  const Q = creerPartie({ ...LIEUX.contact, objectif: { ...LIEUX.contact.objectif, siege: 'breche' } }, { graine: 1 });
   assert.equal(mondeDe(Q).etat.lieu.fin, 6000);
   const X = creerExpertPrive(1, ['coupe']);
   while (etatPartie(Q).etat === 'enCours' && mondeDe(Q).tic < 7300) { X.avant(Q); if (avancerPartie(Q, 1) === 0) break; X.apres(Q); }
