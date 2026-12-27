@@ -360,7 +360,7 @@ async function demarrer() {
     const v = rencontres.vues(), p = propositions.vues();
     if (v !== rencontresNotees) { rencontresNotees = v; enreg.noterRencontres(v); }
     if (p !== propositionsNotees) { propositionsNotees = p; enreg.noterPropositions(lieuJoue, p); }
-    if (signesMontres) premieres.trame(vue.tic, temps, signes);
+    if (signesMontres) premieres.trame(vue.tic, temps, signes, carnet.ligne() === null);
     noterPremieres();
   }
   function noterPremieres() { const s = premieres.vus(); if (s !== signesNotes) { signesNotes = s; enreg.noterSignes(s); } }

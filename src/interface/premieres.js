@@ -9,16 +9,18 @@ import { DUREE_BULLE, DUREE_EFFACEMENT } from './rencontres.js';
 import { LEGENDE_SIGNES } from './textes/signes.js';
 
 /** Les signes qui ont une première fois ; le bit k du masque des vus est SIGNES_DITS[k] : un signe neuf va à la fin. */
-export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'reste']);
+export const SIGNES_DITS = Object.freeze(['avance', 'recule', 'attend', 'passe', 'bloque', 'coupe', 'ciseaux', 'mord', 'finit', 'coeurAzur', 'mange', 'nait', 'second', 'secondAzur', 'presse', 'ordreAzur', 'odeur']);
 /** Secondes d'une phrase, comme une bulle ; secondes au bout desquelles elle a été lue ; tics qu'un signe a passés à l'écran avant la sienne : un signe qui ne fait que passer n'en a pas. */
 export const DUREE_PREMIERE = DUREE_BULLE, LUE = 4, VU = 10;
 /** L'ordre où ils se disent quand plusieurs attendent. */
-const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'mange', 'coeurAzur', 'reste'].map(cle => SIGNES_DITS.indexOf(cle));
+const URGENCE = ['ciseaux', 'mord', 'coupe', 'recule', 'bloque', 'attend', 'passe', 'finit', 'avance', 'presse', 'nait', 'second', 'mange', 'coeurAzur', 'secondAzur', 'ordreAzur', 'odeur'].map(cle => SIGNES_DITS.indexOf(cle));
+/** (219 d) Une odeur ne presse pas : elle attend que le carnet se taise. Les premières lignes de L'éveil montrent le premier geste, et une tache est là dès la première image. */
+const ODEUR = SIGNES_DITS.indexOf('odeur');
 const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGENDE_SIGNES.find(s => s.cle === cle)?.nom ?? '');
 
 /**
  * Les premières fois d'une campagne ; `vus` : le masque des signes déjà dits (enregistrement.js, signes()).
- * `trame(tic, temps, signes)` : une trame lue ; `signes` : ce que la carte montre (signes.js, premiers et phraseDuSigne).
+ * `trame(tic, temps, signes, calme)` : une trame lue ; `signes` : ce que la carte montre (signes.js, premiers et phraseDuSigne) ; `calme` : le carnet n'a rien à dire.
  * `avancer(temps, cachee, signes)` à chaque image : cachée (un autre message, un ordre en cours, la pause), elle ne vieillit pas ; `signes`, ce que montre la dernière image, ou null. `bulle()` : comme celle de rencontres.js, et `signe`, son rang.
  */
 export function creerPremieres({ vus = 0 } = {}) {
@@ -35,13 +37,13 @@ export function creerPremieres({ vus = 0 } = {}) {
     sortie.texte = dit; sortie.ancre.x = o.wx; sortie.ancre.y = o.wy;
   }
   return {
-    trame(tic, temps, signes) {
+    trame(tic, temps, signes, calme = true) {
       const L = signes.premiers;
       for (let k = 0; k < L.length; k++) { if (L[k] === null) depuis[k] = -1; else if (depuis[k] < 0 || depuis[k] > tic) depuis[k] = tic; }
       if (orpheline(signes)) return; if (courante >= 0) { if (efface < 0) suivre(L[courante], signes); return; }
       for (let r = 0; r < URGENCE.length; r++) {
         const k = URGENCE[r];
-        if ((vu & (1 << k)) !== 0 || depuis[k] < 0 || tic - depuis[k] < VU || signes.phraseDuSigne(L[k]) === null) continue;
+        if ((vu & (1 << k)) !== 0 || depuis[k] < 0 || tic - depuis[k] < VU || (k === ODEUR && !calme) || signes.phraseDuSigne(L[k]) === null) continue;
         courante = k; age = 0; efface = -1; maintenant = temps; sortie.id = `signe-${SIGNES_DITS[k]}`; sortie.titre = NOMS[k]; sortie.signe = k; version++; suivre(L[k], signes); return;
       }
     },

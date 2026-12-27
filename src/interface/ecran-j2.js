@@ -322,8 +322,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   const mots = creerMots();   // (163 c) les mots de la dernière image, que le contrôle lit
   let echelleEtiquette = 0, policeEtiquette = '14px system-ui, sans-serif', hauteurEtiquette = 18;
   // (décision 163 c) `genre`, `o` : ce que nomme le mot, pour le toucher (etiquettes.js)
+  const muette = (genre, o) => muets !== null && (muets.has(genre) || (genre === 'intention' && muets.has(o.genre) && ((o.genre !== 'sort' && o.genre !== 'morsure') || o.cible === 1)));   // un sort ou une Morsure qui n'est pas pour toi garde son mot
   function etiquette(t, x, y, ton, genre, o) {
-    if (muets !== null && (muets.has(genre) || (genre === 'intention' && muets.has(o.genre) && ((o.genre !== 'sort' && o.genre !== 'morsure') || o.cible === 1)))) return;   // un sort ou une Morsure qui n'est pas pour toi garde son mot
+    if (muette(genre, o)) return;
     if (d.e !== echelleEtiquette) { echelleEtiquette = d.e; policeEtiquette = `${Math.round(14 * d.e)}px system-ui, sans-serif`; hauteurEtiquette = Math.round(18 * d.e); }
     const l = Math.round(largeurTexte(t) * d.e);
     ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.fond; ctx.fillRect(x - l / 2, y - hauteurEtiquette / 2, l, hauteurEtiquette);
@@ -418,7 +419,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     boitesAnnonces(vue, camera, d.e, largeurTexte, soucheDe, annonces);   // (réunion de T2a) où chaque mot se pose, l'un au-dessus de l'autre au besoin
     let a = 0;
     for (const e of C.epinglesRivales) {
-      ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill();
+      if (!muette('intention', e)) { ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 2 * Math.PI); ctx.fill(); }   // (T2b-4, 219 d) sans mot, ce point ne disait rien à personne : son signe, ou son épingle, le remplace (signes.js)
       // (lot I4, § 2.3) la pastille du Troc proposé : un anneau de la souche autour de l'épingle
       if (e.pastille) { ctx.strokeStyle = COULEURS.souches[e.org] ?? COULEURS.menace; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
       if (e.texte) { const b = annonces[a++]; etiquette(e.texte, b.x, b.y, COULEURS.texte, 'intention', e); }

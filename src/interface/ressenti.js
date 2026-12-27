@@ -27,7 +27,7 @@ import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/e
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
   etiquetteRupture, ligneRupture, BOUCLE_PERDUE, ligneBoucle, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
-  suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, passageFerme, lignePassage, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
+  suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, passageFerme, lignePassage, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, lignePart, ligneMorsureFinie, ligneChute, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
   COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ligneParee, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS,
 } from './textes/ressenti.js';
 import { creerGain } from './gain.js';
@@ -517,6 +517,13 @@ export function creerRessenti() {
       if (dite !== null && !(t - (silences.get('faim') ?? -Infinity) < SILENCE_FAIM)) { silences.set('faim', t); annonces.push(m === 1 ? { cle: 'faim', texte: dite } : { cle: 'faim', texte: dite, tient: () => enPlace === dite }); }
     }
   }
+  // (T2b-4, réunion) ce que la carte n'écrit plus se dit au carnet : la fin d'une part que tu as coupée, ou de la tienne, et la cause d'un compte qui retombe, à sa première seconde
+  let chutait = false;
+  function finsMuettes(vue) {
+    for (const p of seconds.finies) { const texte = p.mien || p.coupee ? lignePart(p.mien ? 0 : soucheDe(vue, p.org), p.fin, p.cause) : null; if (texte !== null) annonces.push({ cle: 'part', texte }); }
+    const e = pression.etat, debut = e.chute && !chutait; chutait = e.chute;
+    if (debut && !(vue.tic - (silences.get('presse') ?? -Infinity) < SILENCE_RUPTURE)) { silences.set('presse', vue.tic); annonces.push({ cle: 'presse', texte: ligneChute(SOUCHE_AZUR, e), tient: () => e.chute }); }
+  }
   // (décision 203 d) ta part détachée : son compte à rebours, ou sa fin
   function part() { const d = seconds.ditMien(); if (d !== null) modele.coeurs.push({ ...d, second: true }); }
   function sites(vue) {
@@ -539,14 +546,14 @@ export function creerRessenti() {
       annonces = [];
       if (vue.tic < dernierTic) { suiviBras.oublier(); tues.length = 0; perdus.clear(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); ticRupture = ticSecond = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic, reprise = dernierTic < 0 || vue.tic < dernierTic;
-      if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: (o.prise ? morsurePrise : morsureSansCible)(o.n), age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); }
+      if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: (o.prise ? morsurePrise : morsureSansCible)(o.n), age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); for (const o of issues.finies) annonces.push({ cle: 'morsureFinie', texte: ligneMorsureFinie(o.prise, o.n) }); }
       if (reprise) { reprendreSorts(vue); if (ticSecond < 0) ticSecond = vue.tic; }   // (203 d) une partie reprise nomme d'abord ses seconds cœurs
       finsRivales(vue, neuve);
       while (modele.sorts.length > 0 && modele.sorts[0].tEffet <= vue.tic) modele.sorts.shift();
       dernierTic = vue.tic;
       vieillir(modele.ruptures, DUREE_RUPTURE, vue.tic); vieillir(modele.ondes, DUREE_ONDE, vue.tic); vieillir(modele.usees, DUREE_USURE, vue.tic); vieillir(modele.trous, DUREE_TROU, vue.tic); vieillir(modele.sauts, DUREE_SAUT, vue.tic); vieillir(modele.parees, DUREE_PAREE, vue.tic);
       trous(vue); bouclesRefaites(vue); brasDesRivales(vue, neuve);
-      seconds.trame(vue); pression.trame(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(); sites(vue);
+      seconds.trame(vue); pression.trame(vue); finsMuettes(vue); services(vue); tombes(vue); restes(vue); gain.trame(vue, neuve); faim(vue); part(); sites(vue);
       coeursAvant = coeursDe(vue);
     },
     annonces: () => annonces,
@@ -617,8 +624,9 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
   for (let k = 0; k < m.usees.length; k++) { const o = m.usees[k], p = versEcran(o.x, o.y, PA); s.usees.push({ x: p.x, y: p.y, part: 1 - o.age / (DUREE_USURE + 1) }); }
   for (let k = 0; k < m.sites.length; k++) { const o = m.sites[k], p = versEcran(o.x, o.y, PA); s.glyphes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech), mur: o.mur }); }
   // (décision 203 d) les marques des parts détachées, des seconds cœurs des rivales, et du cœur qui a arrêté une coupe : aucun mot ne les couvre s'il a une autre place
-  if (m.parts) for (let k = 0; k < m.parts.length; k++) { const o = m.parts[k]; if (o.fin === 'ne') s.nes.push(rond(o, rayonMarque(10, e, ech), null)); else s.parts.push(rond(o, rayonMarque(13, e, ech), o)); }
-  if (m.nes) for (let k = 0; k < m.nes.length; k++) s.nes.push(rond(m.nes[k], rayonMarque(10, e, ech), null));
+  // (T2b-4, réunion) avec les signes, une part et un second cœur ont les leurs (signes.js), et un reste n'en a pas : son gris se voit, son mot est à la souris
+  if (m.parts && muets === null) for (let k = 0; k < m.parts.length; k++) { const o = m.parts[k]; if (o.fin === 'ne') s.nes.push(rond(o, rayonMarque(10, e, ech), null)); else s.parts.push(rond(o, rayonMarque(13, e, ech), o)); }
+  if (m.nes && muets === null) for (let k = 0; k < m.nes.length; k++) s.nes.push(rond(m.nes[k], rayonMarque(10, e, ech), null));
   if (m.butes) for (let k = 0; k < m.butes.length; k++) s.butes.push(rond(m.butes[k], rayonMarque(14, e, ech), null));
   // le cœur d'Azur : le compte de sa merci en parts, autour de son anneau ; au téléphone, qui n'a pas cet anneau, un cercle à lui, dès qu'un compte ou un second cœur est là, ou qu'il a faim : la carte dit alors de le presser
   const p = m.pression;
@@ -650,7 +658,7 @@ export function placerRessenti(m, camera, versEcran, { mesurer, echelle = 1, for
     epingle('usure', T[0], o, o.use !== null, T);
     ditReste = ditReste || (o.reste && s.etiquettes.length > n);   // (203 d) lui aussi nomme le reste
   }
-  if (m.restes) {   // (vu aux captures) son anneau gris montre lequel, même quand le mot n'a pas de place ou que le combat le dit
+  if (m.restes && muets === null) {   // (vu aux captures) son anneau gris montre lequel, même quand le mot n'a pas de place ou que le combat le dit
     for (let k = 0; k < m.restes.length; k++) { const o = m.restes[k], p = versEcran(o.x, o.y, PA); if (o.compte !== true) s.restes.push({ x: p.x, y: p.y, r: Math.max(Math.round(9 * e), 1.6 * ech) }); }
     for (let k = 0; k < m.restes.length; k++) { const o = m.restes[k]; if (!ditReste || o.compte === true) etiquette('reste', o.texte, versEcran(o.x, o.y, PA), o.compte === true ? rayonMarque(13, e, ech) : large, false, false, null, o.court); }
   }
@@ -824,6 +832,9 @@ function marquePression(ctx, o, e) {
     ctx.beginPath(); ctx.arc(o.x, o.y, o.tour, k * pas - Math.PI / 2 + JEU, (k + 1) * pas - Math.PI / 2 - JEU); ctx.stroke();
   }
 }
+
+/** (T2b-4) L'anneau d'un cœur pressé, pour la page des gestes : `compte` parts pleines sur `pas`, à `r` px. */
+export const tracerParts = (ctx, x, y, r, compte, pas, e) => marquePression(ctx, { x, y, r, tour: r, seul: false, compte, pas }, e);
 
 /** Trace la pose `s` (placerRessenti) sur `ctx`, police et alignement déjà réglés ; rien n'est alloué (décision 184 g). */
 export function tracerRessenti(ctx, s, e = 1) {

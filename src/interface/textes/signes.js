@@ -1,9 +1,9 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
-import { combat, phraseArret, phraseAttente, suse } from './ressenti.js';
+import { combat, phraseArret, phraseAttente, suse, secondDans, secondSansFlocon, secondTropPetit, SECOND_FEUILLE, SECOND_RECOUSU } from './ressenti.js';
 import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS } from './acte1.js';
 import { paradeAnnonce } from './parades.js';
-import { etiquetteOrdre, phraseFaim } from './eveil.js';
+import { etiquetteOrdre, motsTache, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 
@@ -27,7 +27,7 @@ export function motCoupe(souche, secondes) {
  * la carte ne les écrit que dans les dix dernières secondes.
  */
 const comptes = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
-export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint'), motDepart = comptes('part'), motCoupeCourt = comptes('coupe');
+export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint'), motDepart = comptes('part'), motCoupeCourt = comptes('coupe'), motNait = comptes('naît');
 /** Sa coupe, dans `tics`, et la parade du moment (textes/parades.js en dit plus, dans la feuille) ; `libre` : un Appel libre pour trancher. */
 export const phraseCoupe = (souche, tics, libre) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
 /** Le sort de ton cœur, dans `tics`. */
@@ -44,6 +44,24 @@ export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0,
 }
 /** Son cœur, ou elle seule tant que tu ne l'as pas vu, et son Humeur envers toi, quand elle en a une ; `perdu` : son cœur est sorti de ta vue, et c'est là que tu l'as vu en dernier (216 b). */
 export const phraseAzur = (souche, humeur, coeur, perdu = false) => `${coeur || perdu ? 'Cœur ' + deSouche(nomSouche(souche)) : nomSouche(souche)}.${perdu ? ' Vu ici pour la dernière fois.' : ''}${Math.round(humeur) === 0 ? '' : ` Humeur ${signeEntier(humeur)} envers toi.`}`;
+
+// ---------------------------------------------------------------- une part coupée de son cœur, et le second cœur qui y naît
+/**
+ * Une part (seconds.js) : `souche`, celle de la rivale, 0 pour la tienne. Promise : dans combien de temps, combien de cellules quand tu la vois entière, et quoi faire ; touchée par ton
+ * corps, une part d'une rivale recommence son attente (210-3) ; finie : ce qui a eu lieu.
+ */
+export function phrasePart(souche, p) {
+  const d = souche > 0 ? ` ${deSouche(nomSouche(souche))}` : '';
+  if (p.touche) return `Part${d} coupée de son cœur. Tant que tu la touches, aucun second cœur n'y naît.`;
+  if (p.fin === '') return souche > 0 ? `${secondDans(souche, p.secondes, p.n)}. Amène ton corps contre cette part : tant qu'il la touche, aucun n'y naît.` : `Cette part de ton corps est coupée : un second cœur y naît dans ${p.secondes} s. Touche-la pour la recoudre.`;
+  if (p.fin === 'ne') return SECOND_FEUILLE(souche);
+  if (p.fin === 'recousue') return souche > 0 ? `Cette part${d} est recousue : pas de second cœur.` : `${SECOND_RECOUSU}.`;
+  return p.cause === 'flocon' ? `${secondSansFlocon(souche)}.` : p.cause === 'petite' ? `${secondTropPetit(souche)}.` : 'Quatre cœurs battent déjà : pas de second cœur ici.';
+}
+
+// ---------------------------------------------------------------- une odeur
+/** (219 d) Une tache, la première fois : ce que la souris en dit, et quoi faire. */
+export const phraseOdeur = classe => `${motsTache(classe)}. Pose un Appel ici pour le voir.`;
 
 // ---------------------------------------------------------------- tes bras
 /** Un temps de la carte, en secondes : le chiffre de la feuille (« 0:14 ») est le même. */
@@ -96,7 +114,12 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'finit', nom: 'Gueule dans un rond', dit: 'ta Morsure ne prend rien, et va s\'éteindre.', notion: 'morsure' },
   { cle: 'coeurAzur', nom: 'Cœur dans un losange', dit: 'le cœur d\'une rivale.', notion: 'poussee' },
   { cle: 'mange', nom: 'Goutte pleine', dit: 'une rivale vient manger ici.', notion: 'poussee' },
-  { cle: 'reste', nom: 'Cœur brisé', dit: 'ce morceau d\'une rivale est coupé de son cœur.', notion: 'poussee' },
+  { cle: 'nait', nom: 'Cœur creux dans un anneau', dit: 'un second cœur naît là quand l\'anneau est vide.', notion: 'poussee' },
+  { cle: 'second', nom: 'Cœur creux dans un rond', dit: 'ton second cœur. Il ne nourrit que sa part.', notion: 'poussee' },
+  { cle: 'secondAzur', nom: 'Cœur creux dans un losange', dit: 'un second cœur d\'une rivale.', notion: 'poussee' },
+  { cle: 'presse', nom: 'Anneau en parts', dit: 'le cœur que tu presses. Plein, il est à ta merci.', notion: 'traiter' },
+  { cle: 'ordreAzur', nom: 'Épingle à tête en losange', dit: 'une rivale envoie son corps ici.', notion: 'poussee' },
+  { cle: 'odeur', nom: 'Tache jaune floue', dit: 'l\'odeur d\'un flocon que tu ne vois pas encore.' },
 ].map(Object.freeze));
 /** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
 export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));

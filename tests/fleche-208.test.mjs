@@ -71,9 +71,9 @@ test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni u
   for (const [l, h] of TAILLES) {
     const vide = pageDe(v, { l, h }), B = prise(vide, 69, 51, 71, 54), q = pageDe(v, { l, h, boites: [B] }), [o] = fleches(q), p = versEcran(q.camera, 66.5, 52.5); assert.ok(o, `${l}`); assert.ok(o.x > p.x, `${l} : du côté d'Azur`);
     for (let k = 0; k <= 20; k++) { const x = o.x + k * (p.x - o.x) / 20, y = o.y + k * (p.y - o.y) / 20; assert.ok(Math.hypot((x - B.x) * 2 / B.l - 1, (y - B.y) * 2 / B.h - 1) >= 1, `${l} : la flèche, en ${Math.round(o.x)}, ${Math.round(o.y)}, montre ce qui est entre elle et la cellule`); }
-    // l'anneau gris d'un reste d'Azur aussi, qui se dessine ailleurs que les signes
-    const g = pageDe(v, { l, h, modele: m => m.restes.push({ x: 71, y: 52, texte: '', court: '' }) }), [r] = g.s.ressenti.restes, [f] = fleches(g); assert.ok(r && f, `${l} : l'anneau d'un reste`);
-    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - r.x, f.y + k * (p.y - f.y) / 20 - r.y) >= r.r - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre le reste`);
+    // l'anneau de son cœur pressé aussi, qui se dessine ailleurs que les signes (réunion avec T2b-5 ; forme d'avant : l'anneau gris d'un reste, que la carte ne trace plus)
+    const g = pageDe(v, { l, h, modele: m => { m.pression.x = l === 390 ? 76 : 71; m.pression.y = 52; m.pression.pas = 1; m.pression.compte = 3; } }), r = g.s.ressenti.pression, [f] = fleches(g); assert.ok(r && f, `${l} : l'anneau de son cœur pressé`);
+    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - r.x, f.y + k * (p.y - f.y) / 20 - r.y) >= r.tour - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre son cœur`);
     // un mur entre le contact et la seule place, sur le corps d'Azur : elle s'y pose plutôt que de se taire (forme d'avant : un mur tout autour, à trois cases, et elle derrière lui)
     const large = segment(67, 40, 84, 40).flatMap(([x]) => segment(x, 40, x, 66)).map(([x, y]) => [x, y, 2]), g2 = lire([[66, 52, 1]], { gisements: [], taches: [], etrangers: large, j2: { ...codeAzur(CORPS.length, large.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0) } });
     // sur ce grand corps, une chose entre la place la plus proche et la cellule : elle se met là où rien ne les sépare
@@ -83,7 +83,7 @@ test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni u
     assert.equal(fleches(pageDe(g2, { l, h, boites: [prise(vide, 67, 20, 67 + 60 * Math.max(1, vide.d.e) / vide.camera.echelle, 90)] })).length, 0, `${l} : elle est loin de ce qu'elle juge`);
   }
 });
-test('208 b, 2 et 206 b, 3 : la flèche passe avant ce qui n\'est qu\'à Azur : son cœur, un reste ou ce qu\'elle mange lui laisse la place, et ne la couvre pas (vu à L04)', () => {
+test('208 b, 2 et 206 b, 3 : la flèche passe avant ce qui n\'est qu\'à Azur : son cœur, une part à elle ou ce qu\'elle mange lui laisse la place, et ne la couvre pas (vu à L04)', () => {
   let cedees = 0;
   for (const [l, h] of TAILLES) for (let y = 48; y <= 60; y += 2) for (let x = 70; x <= 78; x += 2) {
     const v = (contacts, tic) => lire([], { tic, gisements: [], taches: [], s1: { vivres: [x, y, 60, 32, 0, 0] }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (a, b) => contacts.find(c => c[0] === a && c[1] === b)?.[2] ?? 0 } });

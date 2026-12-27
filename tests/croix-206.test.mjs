@@ -53,6 +53,6 @@ test('190 e, 193 c, 205 e : un passage fermé devant moins de cinq cellules ne c
 });
 test('204 c : une annonce d\'Azur parée se dit une fois, au carnet ; la carte n\'en écrit rien', () => {
   const r = creerRessenti(), v = lire(RACINE, { etrangers: segment(67, 48, 67, 57).map(([x, y]) => [x, y, 2]), evenements: [{ type: 'annonceTombee', a1: 2, a2: 52 * W + 66, a3: G.coupeEtrangere }] }); r.trame(v);
-  assert.deepEqual(r.annonces().filter(a => a.cle === 'paree').map(a => net(a.texte)), ['Coupe d\'Azur parée : elle n\'a rien tranché.']);
+  assert.deepEqual(r.annonces().filter(a => a.cle === 'paree').map(a => net(a.texte)), ['Azur n\'a pas coupé : elle n\'a rien tranché.']);   // (203-4 ; forme d'avant : « Coupe d'Azur parée : elle n'a rien tranché. », sans que ta Lame y soit pour rien)
   const c = cameraDe(v), q = placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7 * t.length, muets: MUETS }); assert.deepEqual(q.etiquettes, []);
 });

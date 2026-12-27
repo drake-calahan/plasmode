@@ -445,6 +445,13 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier
   return a;
 }
 
+/** (T2b-4, 219 d) Une tache, pour la page des gestes : le même disque fondu que sur la carte. */
+export function tracerTache(ctx, x, y, r, classe) {
+  const g = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(x, y, 0, x, y, r) : null;
+  if (g && typeof g.addColorStop === 'function') { g.addColorStop(0, COULEURS.tache[classe]); g.addColorStop(1, 'rgba(214, 196, 120, 0)'); }
+  ctx.fillStyle = g ?? COULEURS.tache[classe]; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
+}
+
 /**
  * Ce que la toile dessine, en px de l'écran. `etat` : controle.etat() (feuille, lentille, ruban) ; `options.emergences` :
  * les puces des premières apparitions (actives() du suivi de hud.js), dont la structure reçoit son contour. Rend
