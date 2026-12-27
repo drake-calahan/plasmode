@@ -7,7 +7,7 @@
 //   <plan> : attendre, attendre3, vivres, assaut, trancher (plans-contact.mjs) ; `breche` : il tranche le bras d'Azur que touche le sien, puis appelle au-delà ; `detour`, `lampe`, `dedale` : le lieu, joué
 //   par l'automate à l'écran (au Détour, le scalpel coupe le corps du joueur lui-même). --module : d'autres arret.js, qui lisent les mêmes trames : l'avant et l'après d'une même partie.
 // La vérité est celle de creerVerite (arret-187.mjs), lue dans le monde sans le code de l'écran. À chaque tic et pour chaque Appel qui n'avance plus :
-//   `mots` par cause : [écrits, vrais au tic où ils s'écrivent] ; `tics` par cause : [affichés, vrais] ; un mot est vrai si la cause est la première vraie du monde, ou l'est elle aussi ;
+//   `mots` par cause : [écrits, vrais au tic où ils s'écrivent] ; `tics` par cause : [affichés, vrais] ; un mot est vrai si la cause est la première vraie du monde, ou l'est elle aussi, ou a le même remède (208 : une épingle mieux placée passe d'abord, ou le sucre manque) ;
 //   `plaie` : les tics où la première cause vraie est une plaie, par ce que l'écran en dit ('rien' compris, passé les cinq secondes qu'il attend) ; `sansPointe` : ceux d'entre eux où aucune pointe ne vise la plaie, le cas de la décision ;
 //   `temps` : [tics où le mot « plaie » est vrai, à plus d'une seconde du temps du monde].
 import { pathToFileURL } from 'node:url';
@@ -19,7 +19,7 @@ import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { refusCoupe } from '../../src/interface/offre.js';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { lireLieu } from '../automates/scriptes.mjs';
-import { creerVerite } from './arret-187.mjs';
+import { creerVerite, remedeDe } from './arret-187.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 
 const LIEUX = Object.freeze(['detour', 'lampe', 'dedale']), AZUR = 2, REPIT_BRECHE = 300, OUVERTURE = 500, AU_DELA = 5;
@@ -63,7 +63,7 @@ export function juger(quoi, graine, modules = [['écran', creerArrets]], fin = I
       for (const [n, w] of S) {
         if (w === null) continue;
         const d = dits.get(n) ?? null;
-        if (d !== null) { const vrai = w.cause === d.cause || w.vrai[d.cause] === true, c = R.tics[d.cause] ??= [0, 0]; c[0]++; if (vrai) c[1]++; if (d.neuf) { const q = R.mots[d.cause] ??= [0, 0]; q[0]++; if (vrai) q[1]++; } }
+        if (d !== null) { const vrai = w.cause === d.cause || w.vrai[d.cause] === true || remedeDe(d) === remedeDe(w), c = R.tics[d.cause] ??= [0, 0]; c[0]++; if (vrai) c[1]++; if (d.neuf) { const q = R.mots[d.cause] ??= [0, 0]; q[0]++; if (vrai) q[1]++; } }
         if (d !== null && d.cause === 'plaie' && w.vrai.plaie) { R.temps[0]++; const reste = w.fin > 0 ? w.fin : w.ouvre; if (Math.abs(d.fin - v.tic - reste) > 10) R.temps[1]++; }
         if (w.cause === 'plaie' && !w.arrive && !w.marche && (d !== null || arrete.get(n) > ARRET_DEBUT)) { const k = d === null ? 'rien' : d.cause; R.plaie[k] = (R.plaie[k] ?? 0) + 1; if (w.fin === 0) R.sansPointe[k] = (R.sansPointe[k] ?? 0) + 1; }
       }

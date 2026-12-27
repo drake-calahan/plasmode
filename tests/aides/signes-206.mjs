@@ -28,5 +28,5 @@ export function pageDe(v, { chiffres = false, l = 1400, h = 966, signes = creerS
   const m = { emergences: boites.map(boite => ({ boite })), bulle: bulle === null ? null : placeBulle(d, camera, bulle, undefined, v) };
   for (let t = tenu; t > 0; t -= 5) signes.image(null, { vue: { ...v, tic: v.tic - t }, camera, d, m, s, modele: r.modele, mots });
   const { c, N } = toileQuiNote(); signes.image(c, { vue: v, camera, d, m, s, modele: r.modele, mots, temps });
-  return { s, signes, camera, d, m, N, vue: v, modele: r.modele, au: (x, y) => { const p = versEcran(camera, x + 0.5, y + 0.5); return signes.phraseSous(p.x, p.y); } };
+  return { s, signes, camera, d, m, N, vue: v, modele: r.modele, annonces: r.annonces(), au: (x, y) => { const p = versEcran(camera, x + 0.5, y + 0.5); return signes.phraseSous(p.x, p.y); } };
 }

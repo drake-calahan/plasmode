@@ -312,6 +312,7 @@ async function demarrer() {
   const controle = creerControle({
     ...(barre.length > 0 ? { hauteurFeuille: () => d.hauteur - d.places.feuille.y } : null),   // (S1-2c1) la barre sous la feuille compte avec elle
     coeurFixe: lieu.coeurFixe === 1,   // (190 h) toucher un cœur que rien ne déplace le dit
+    motSous: (x, y) => (signesMontres ? signes.phraseSous(x, y) : null),   // (204-4, 211 a) la souris lit un signe posé sur le sol nu, non le sol nu
     appelDroit: lieu.appelDroit === 1,   // (205 c) l'aperçu d'un Appel montre le passage que la pose tracera
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande
     camera,
@@ -360,7 +361,7 @@ async function demarrer() {
     const v = rencontres.vues(), p = propositions.vues();
     if (v !== rencontresNotees) { rencontresNotees = v; enreg.noterRencontres(v); }
     if (p !== propositionsNotees) { propositionsNotees = p; enreg.noterPropositions(lieuJoue, p); }
-    if (signesMontres) premieres.trame(vue.tic, temps, signes);
+    if (signesMontres) premieres.trame(vue.tic, temps, signes, carnet.ligne() === null);
     noterPremieres();
   }
   function noterPremieres() { const s = premieres.vus(); if (s !== signesNotes) { signesNotes = s; enreg.noterSignes(s); } }
@@ -754,7 +755,7 @@ async function demarrer() {
     controle.image(now, rdt);
     carnet.avancer(temps);
     // (S1-2c1, 161 i) son temps attend la fin de l'ordre, et (S1-2c3, 161 h) celle d'une proposition
-    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null); }
+    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null, signesMontres ? signes : null); }
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;

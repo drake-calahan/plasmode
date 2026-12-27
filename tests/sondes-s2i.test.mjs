@@ -9,7 +9,6 @@ import * as POUSSEE from '../tools/sondes/poussee-190.mjs';
 import * as ROMPU from '../tools/sondes/rompu-190.mjs';
 import * as SUCRE from '../tools/sondes/sucre-190.mjs';
 import { creerArrets } from '../src/interface/arret.js';
-import { journalDePlan } from '../tools/sondes/arret-183.mjs';
 
 const vers = (x, y) => ({ tic: 0, commande: { type: 'appeler', x, y, typeAppel: 'etendue', org: 1 } });
 
@@ -20,12 +19,12 @@ test('fumée : tools/sondes/sucre-190.mjs (critère 190-1) — Premier contact, 
   assert.deepEqual(M.get('faux'), [{ n: 1, t: 49, vrai: 'sucre', suite: 'avance', dt: 2 }]);
   // (refondu, décision 199 b : l'Appel va droit ; son bras attend du sucre au tic 447, et repart quatorze secondes après. Forme d'avant : au tic 604, l'épingle partie 17 tics après)
   // (lot T2b-4, décision 208, qui étend 190 b) ici l'épingle 2, mieux placée, reçoit tout : l'écran dit « l'épingle 2 passe d'abord », et « sucre » ne s'y écrit plus. Forme d'avant :
-  // [{ n: 1, t: 447, vrai: 'sucre', suite: 'avance', dt: 143 }]. Le mot se lit là où il reste vrai : le plan « vivres », graine 12, l'épingle 1
-  assert.deepEqual(M.get('écran'), []);
-  const [[, mots]] = SUCRE.motsSucre(12, await journalDePlan('vivres', 12), [['écran', creerArrets]], { fin: 600 });
-  assert.deepEqual(mots, [{ n: 1, t: 519, vrai: 'sucre', suite: 'avance', dt: 27 }]);
+  // [{ n: 1, t: 447, vrai: 'sucre', suite: 'avance', dt: 143 }].
+  // (refondu à la réunion avec T2b-7 : l'épingle 1 attend vraiment du sucre au tic 578, et repart 12 tics après. Forme d'avant : [], et le mot lu au plan « vivres », graine 12)
+  assert.deepEqual(M.get('écran'), [{ n: 1, t: 578, vrai: 'sucre', suite: 'avance', dt: 12 }]);
+  const mots = M.get('écran');
   const L = [...M.get('faux'), ...mots, { n: 2, t: 100, suite: 'avance', dt: 20 }, { n: 2, t: 200, suite: 'arrive', dt: 21 }, { n: 2, t: 300, suite: 'fin', dt: 5 }];
-  assert.deepEqual(SUCRE.compter(L), { mots: 5, en1s: 1, en2s: 2, en10s: 4, eteints: 1, avant10s: 1 });
+  assert.deepEqual(SUCRE.compter(L), { mots: 5, en1s: 1, en2s: 3, en10s: 4, eteints: 1, avant10s: 1 });
 });
 // (lot T2b-4, décision 206 d : la bulle se lit en bas, où aucune étiquette datée ne vient) forme d'avant : le témoin était l'écran sans les places datées, `placesDatees: undefined` ; il n'en
 // couvre plus une seule. Le témoin est un écran dont la bulle est remise au milieu de la carte
@@ -40,8 +39,8 @@ test('fumée : tools/sondes/bulles-190.mjs (critère 190-3) — Premier contact,
 test('fumée : tools/sondes/poussee-190.mjs (190 d) — Premier contact, plan « vivres », graine 5 : la première épingle arrêtée attend son tour, une Poussée la fait avancer, sans elle bien moins ; le résumé compte par cause les gains d\'une cellule de plus', async () => {
   // (refondu, lot T2b-1a, décision 182 a : la Poussée fait son chemin, près de neuf cellules en six secondes. Forme d'avant : au tic 1 370, avec [21, 21])
   // (refondu, décision 199 b : à la graine 8, aucune épingle n'est plus arrêtée. Forme d'avant : graine 8, au tic 1 340, avec [44, 44], sans [0, 0])
-  const L = await POUSSEE.essayer('vivres', 5, { fin: 1421 }); assert.deepEqual(L, [{ t: 1420, n: 6, cause: 'sucre', reste: 0, avec: [76, 76], sans: [7, 14] }]);
-  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 20] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 7 }, sucre: { essais: 2, avance: 1, douze: 2, avec: 76, sans: 7 } });
+  const L = await POUSSEE.essayer('vivres', 5, { fin: 1421 }); assert.deepEqual(L, [{ t: 1420, n: 6, cause: 'dabord', reste: 0, avec: [76, 76], sans: [7, 14] }]);   // (réunion : 208 dit « une autre passe d'abord » ; forme d'avant : 'sucre')
+  assert.deepEqual(POUSSEE.resumer([...L, { ...L[0], avec: [4, 20] }, { ...L[0], cause: 'plaie', avec: [0, 0] }]), { plaie: { essais: 1, avance: 0, douze: 0, avec: 0, sans: 7 }, dabord: { essais: 2, avance: 1, douze: 2, avec: 76, sans: 7 } });
 });
 test('fumée : tools/sondes/rompu-190.mjs (190 e) — Premier contact, plan « vivres », graine 3 : une cellule séparée par une mort, puis vingt-deux par une coupe d\'Azur ; le résumé compte les petites et les recousues', async () => {
   // (refondu, décision 199 b : à la graine 1, plus de rupture avant le tic 1 800. Forme d'avant : graine 1, une coupe d'Azur au tic 1 383, dix cellules)

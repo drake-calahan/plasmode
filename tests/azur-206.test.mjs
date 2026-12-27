@@ -1,5 +1,5 @@
 // Décisions 204 (c) et 206 (b, c) du J3 (cahier, § 0.86 et 0.88), lot T2b-4 : Azur se dessine. Son cœur, quand tu l'as vu, porte un cœur bleu dans un losange ; là où elle vient
-// manger, une goutte pleine ; sa Morsure annoncée, la gueule rouge et ses secondes ; ce qui n'est plus relié à son cœur, un cœur brisé, gris. Son nom, son Humeur, « Azur vient
+// manger, une goutte pleine ; sa Morsure annoncée, la gueule rouge et ses secondes ; ce qui n'est plus relié à son cœur reste gris, et sa phrase est à la souris (réunion avec T2b-5 ; forme d'avant : un cœur brisé, gris, que 13 lecteurs sur 20 n'ont pas compris). Son nom, son Humeur, « Azur vient
 // manger ici », « Reste d'Azur » et sa Poussée datée quittent la carte : les mots sont à la souris, sur l'anneau, sur le reste ou sur son épingle. Une lentille ouverte rend le nom et l'Humeur.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,23 +42,25 @@ test('204 c : « Azur vient manger ici » est une goutte pleine en losange bleu,
   for (const p of [{ annonces: [ICI] }, { faim: 1, annonces: [[2, G.appelEtendue, 60, 40, 0, -1]] }, { faim: 1, annonces: [[3, G.appelGisement, 60, 40, 0, -1]] }]) assert.deepEqual(signe(pageDe(vue(p)), 'mange'), [], JSON.stringify(p));
   assert.equal(net(pageDe(vue({ annonces: [ICI] })).au(60, 40)), 'Appel d\'Azur. Son corps pousse vers cette épingle.', 'elle a de quoi manger : un Appel comme un autre');
 });
-test('206 b : sa Morsure annoncée est une gueule rouge en losange et son anneau ; sa Poussée n\'a pas de signe ; les deux se disent à la souris', () => {
+test('206 b : sa Morsure annoncée est une gueule rouge en losange et son anneau ; sa Poussée n\'a qu\'une épingle bleue ; les deux se disent à la souris', () => {
   const mord = [2, G.morsure, 66, 52, 1, 340], q = pageDe(vue({ annonces: [mord] })), [o] = signe(q, 'morsureAzur'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte], ['machoires', ROUGE, true, null]); assert.ok(Math.abs(o.part - 40 / 60) < 1e-9); assert.deepEqual(q.N.mots, [], '(208 b, 1) forme d\'avant : « 4 s » nu');
   assert.equal(net(q.au(66, 52)), 'Morsure d\'Azur dans 4 s. Elle ne mord que là où son corps touche le tien. Pour la parer : tranche le bras qui te touche.');
   assert.equal(net(pageDe(vue({ annonces: [mord], libres: 0 })).au(66, 52)), 'Morsure d\'Azur dans 4 s. Elle ne mord que là où son corps touche le tien. Pour la parer, il te faut un Appel libre : lève une épingle, puis tranche le bras qui te touche.');
   assert.deepEqual(signe(pageDe(vue({ annonces: [[2, G.morsure, 66, 52, 3, 340]] })), 'morsureAzur'), [], 'sur une autre que toi, elle garde son mot');
   const pose = pageDe(vue({ annonces: [[2, G.morsure, 66, 52, 1, -1]] })); assert.deepEqual(signe(pose, 'morsureAzur'), [], 'posée, elle n\'a plus de date'); assert.match(net(pose.au(66, 52)), /^Morsure d'Azur\. Elle ne mord que/);
-  const pousse = pageDe(vue({ annonces: [[2, G.poussee, 60, 40, 1, 340]] })); assert.deepEqual(tous(pousse), ['coeurAzur']); assert.match(net(pousse.au(60, 40)), /^Poussée d'Azur dans 4 s\. Son corps va pousser plus vite vers cette épingle\./);
+  const pousse = pageDe(vue({ annonces: [[2, G.poussee, 60, 40, 1, 340]] })); assert.deepEqual(tous(pousse), ['coeurAzur', 'ordreAzur'], '(219 d) son ordre a son épingle, sans date ; forme d\'avant : le point bleu de l\'écran, que huit lecteurs sur huit n\'ont pas compris'); assert.match(net(pousse.au(60, 40)), /^Poussée d'Azur dans 4 s\. Son corps va pousser plus vite vers cette épingle\./);
 });
-test('206 b : un reste d\'Azur porte un cœur brisé, gris, en losange ; « il use encore » seulement s\'il use', () => {
-  const q = pageDe(vue({ gris: RESTE })), [o] = signe(q, 'reste'); assert.deepEqual([o.nom, o.couleur, o.azur, o.texte], ['brise', GRIS, true, null]); assert.deepEqual(q.s.ressenti.etiquettes, []); assert.equal(q.s.ressenti.restes.length, 1);
-  const ou = q.modele.restes[0]; assert.equal(net(q.au(ou.x, ou.y)), 'Reste d\'Azur : coupé de son cœur.'); assert.equal(net(q.signes.phraseSous(o.x, o.y)), 'Reste d\'Azur : coupé de son cœur.');
-  const PRES = AZUR.filter(([x]) => x === 67).map(([x, y]) => [x, y]), use = pageDe(vue({ gris: PRES, contacts: [[66, 52, 1]] })), r = use.modele.restes[0], [m] = signe(use, 'reste');
-  assert.ok(r); assert.equal(net(use.signes.phraseSous(m.x, m.y)), 'Reste d\'Azur : coupé de son cœur, il use encore ce qui le touche.');
+test('204, réunion avec T2b-5 : un reste d\'Azur n\'a plus de signe, il est gris ; à la souris, sa phrase ; « il use encore » seulement s\'il use', () => {
+  // forme d'avant (206 b) : un cœur brisé, gris, en losange, à côté de lui ; ce signe est parti avec l'anneau gris, et le cœur creux d'une part promise dit le reste (seconds-signes-204)
+  const q = pageDe(vue({ gris: RESTE })); assert.deepEqual(tous(q), ['coeurAzur']); assert.deepEqual(q.s.ressenti.etiquettes, []); assert.deepEqual(q.s.ressenti.restes, []); assert.equal(q.modele.restes.length, 1);
+  for (const [x, y] of RESTE.slice(0, 2)) assert.equal(net(q.au(x, y)), 'Reste d\'Azur : coupé de son cœur.', `${x}, ${y}`);
+  const PRES = AZUR.filter(([x]) => x === 67).map(([x, y]) => [x, y]), use = pageDe(vue({ gris: PRES, contacts: [[66, 52, 1]] })); assert.equal(use.modele.restes.length, 1);
+  for (const [x, y] of PRES) assert.match(net(use.au(x, y)), /^Reste d'Azur : coupé de son cœur, il use encore ce qui le touche\./, `${x}, ${y}`);
 });
-test('206 f : d\'un reste à un autre, c\'est un autre signe, qui se pose et ne saute pas ; le même corps, quand sa cellule nommée tombe, garde le sien', () => {
-  const signes = creerSignes(), la = (restes, t) => { const q = pageDe(vue({ gris: RESTE }), { signes, modele: m => { m.restes.length = 0; m.restes.push(...restes); } }); return signe(q, 'reste')[0]; };
-  const a = la([{ x: 70, y: 60 }]).cle, b = la([{ x: 71, y: 60 }]).cle, c = la([{ x: 84, y: 60 }]).cle; assert.equal(b, a); assert.notEqual(c, a); assert.ok([a, c].every(k => k > 4000 && k < 5000));
+test('206 f : d\'une part à une autre, c\'est un autre signe, qui se pose et ne saute pas ; la même part, quand son cœur promis change de cellule, garde le sien', () => {
+  // forme d'avant : le cœur brisé de deux restes, reconnus à leurs cellules ; une part a son numéro (seconds.js)
+  const signes = creerSignes(), la = (parts, t) => { const q = pageDe(vue({ gris: RESTE }), { signes, modele: m => { m.parts.length = 0; m.parts.push(...parts.map(([numero, x]) => ({ numero, x, y: 60, org: 2, mien: false, part: 0.5, secondes: 15, fin: '', touche: false }))); } }); return signe(q, 'part')[0]; };
+  const a = la([[1, 70]]).cle, b = la([[1, 71]]).cle, c = la([[2, 84]]).cle; assert.equal(b, a); assert.notEqual(c, a); assert.ok([a, c].every(k => k >= 2000 && k < 2900));
 });
 test('204 c : plus un de ces mots sur les deux toiles, aux trois tailles ; un raid et un Troc gardent le leur', () => {
   for (const g of ['azur', 'reste', 'appel', 'morsure', 'poussee']) assert.ok(MUETS.has(g), g);
@@ -73,5 +75,5 @@ test('206 b, 3 : au plus trois signes près du contact ; la coupe d\'Azur d\'abo
   assert.equal(T[0], 'coupeAzur'); assert.equal(T[1], 'morsureAzur'); assert.ok(T.length <= 3, T.join());
 });
 test('163 c : au doigt, chacun ouvre la feuille de ce qu\'il nomme ; et chaque dessin existe', () => {
-  assert.deepEqual(['coeurAzur', 'morsureAzur', 'mange', 'reste'].map(g => SUJETS[g]), ['rivale', 'epingleRivale', 'epingleRivale', 'rivale']); for (const n of ['coeur', 'mange', 'brise']) assert.equal(typeof DESSINS[n], 'function', n);
+  assert.deepEqual(['coeurAzur', 'morsureAzur', 'mange', 'ordreAzur', 'secondAzur'].map(g => SUJETS[g]), ['rivale', 'epingleRivale', 'epingleRivale', 'epingleRivale', 'rivale']); for (const n of ['coeur', 'mange', 'creux', 'epingle']) assert.equal(typeof DESSINS[n], 'function', n);
 });

@@ -3,7 +3,7 @@
 // une petite dent dans un combat calme a fait dire « Azur » (L10) : elles sortent, avec la ligne claire, dont les petits bouts se lisaient « + » et « − ».
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { creerSignes, COULEURS_SIGNES, ECART_CONTACT } from '../src/interface/signes.js';
+import { creerSignes, COULEURS_SIGNES } from '../src/interface/signes.js';
 import { creerLecteur, GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
 import { versEcran } from '../src/interface/camera.js';
 import { SUJETS } from '../src/interface/etiquettes.js';
@@ -11,6 +11,7 @@ import { trameEveil, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { doigt } from './aides/viser-163.mjs';
 import { CORPS, AZUR, lire, pageDe as pageAlors } from './aides/signes-206.mjs';
+import { duCote, montree, sousElle } from './aides/fleche-208.mjs';
 
 // (retouches du 26/12, tests/fleche-cote-208.test.mjs) une flèche paraît après une seconde de cause : les essais d'une seule image jouent la seconde d'avant ; forme d'avant : à la
 // première image. Elle naît d'une cellule à deux pouls ou moins (forme d'avant : un pouls) ; et elle n'est plus jamais devant celui qui avance : elle se tait plutôt.
@@ -20,13 +21,11 @@ const net = t => (t ?? '').replaceAll('\u00a0', ' '), { or: OR, bleu: BLEU } = C
 const fleches = q => q.signes.pose.filter(o => o.genre === 'combat');
 /** Une flèche tracée : sa couleur, où est sa pointe et où est sa queue ; `n`, ses sommets. */
 const tracees = q => q.N.formes.filter(f => f.couleur === OR || f.couleur === BLEU).filter(f => f.points.length >= 7).map(f => { const [pointe] = f.points, m = f.points.reduce(([a, b], [x, y]) => [a + x / f.points.length, b + y / f.points.length], [0, 0]); return { couleur: f.couleur, sens: [Math.sign(Math.round(pointe[0] - m[0])) + 0, Math.sign(Math.round(pointe[1] - m[1])) + 0], n: f.points.length, points: f.points }; });
-const contactDe = q => { const L = []; for (let y = 48; y <= 57; y++) for (const x of [66, 67]) if (x === 67 || (y >= 49 && y <= 56)) L.push(versEcran(q.camera, x + 0.5, y + 0.5)); return L; };
-const ecart = (o, p) => Math.hypot(Math.max(0, Math.abs(o.x - p.x) - o.l / 2), Math.max(0, Math.abs(o.y - p.y) - o.h / 2));
 
 test('208 b, 2 : une flèche par combat, de la couleur de celui qui avance, tournée vers celui qui perd sa première cellule', () => {
   const NU = { gisements: [], taches: [] };   // rien d'autre à l'écran : la flèche a sa place derrière, tout droit
-  let q = pageDe(lire([[66, 50, 1], [66, 51, 2], [66, 52, 3]], NU)), [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens, plus.length], [BLEU, [-1, 0], 0], 'ta cellule tombe : la flèche est bleue et va chez toi'); assert.equal(fleches(q).length, 1);
-  q = pageDe(lire([[67, 52, 1], [67, 53, 1], [67, 54, 1], [66, 54, 2]], NU)); [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens, plus.length], [OR, [1, 0], 0], 'des deux camps, la sienne tombe la première : une seule flèche, dorée, vers elle');
+  let q = pageDe(lire([[66, 50, 1], [66, 51, 2], [66, 52, 3]], NU)), [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens[0], plus.length], [BLEU, -1, 0], 'ta cellule tombe : la flèche est bleue et va chez toi'); assert.equal(fleches(q).length, 1);
+  q = pageDe(lire([[67, 52, 1], [67, 53, 1], [67, 54, 1], [66, 54, 2]], NU)); [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens[0], plus.length], [OR, 1, 0], 'des deux camps, la sienne tombe la première : une seule flèche, dorée, vers elle');
 });
 test('208 b, 2 : personne ne perd de cellule bientôt : rien, ni flèche, ni ligne, ni dent ; le combat se dit à la souris', () => {
   for (const contacts of [[], [[66, 50, 255], [67, 50, 255]], [[66, 52, 3], [67, 52, 3]], [[67, 50, 9]]]) { const q = pageDe(lire(contacts)); assert.deepEqual(fleches(q), [], JSON.stringify(contacts)); assert.deepEqual(q.N, { triangles: [], traits: [], mots: [], formes: [] }, JSON.stringify(contacts)); }
@@ -47,11 +46,11 @@ test('208 b, 2 : deux tailles, et deux seulement : la grande quand deux cellules
   const petite = taille([[67, 52, 1]]), grande = taille([[67, 51, 1], [67, 52, 1]]); assert.ok(petite > 0 && grande >= 1.35 * petite, `${petite} puis ${grande}`);
   assert.equal(taille([[67, 49, 1], [67, 56, 1]]), petite, 'à plus de quatre cases, ce n\'est pas le même effort'); assert.equal(taille(segment(67, 48, 67, 57).map(([x, y]) => [x, y, 1])), grande); assert.equal(taille([[67, 52, 1], [66, 50, 2], [66, 51, 2]]), petite, 'ce que perd l\'autre ne compte pas');
 });
-test('208 b, 2 et 204 c : la flèche est à côté du contact, jamais dessus, à huit cases au plus ; d\'abord derrière celui qui avance', () => {
+test('208 b, 2 et 219 b : la pointe de la flèche touche le contact, et la flèche ne le couvre pas ; d\'abord derrière celui qui avance', () => {
+  // (forme d'avant, 204 c : à une case au moins de tout contact, et à huit cases au plus ; à L18, elle était entre deux combats, et personne ne savait lequel elle disait)
   for (const [l, h] of TAILLES) for (const contacts of [[[66, 50, 1]], [[67, 57, 1]], [[67, 48, 1], [67, 49, 1]], [[66, 56, 1], [66, 55, 1]]]) {
-    const q = pageDe(lire(contacts), { l, h }), [o] = fleches(q), c = q.camera.echelle, ou = `${l}, ${contacts}`; assert.ok(o, ou);
-    for (const p of contactDe(q)) assert.ok(ecart(o, p) >= (ECART_CONTACT - 0.01) * c, `${ou} : sur le contact`);
-    const [x, y] = contacts[0], p = versEcran(q.camera, x + 0.5, y + 0.5); assert.ok(ecart(o, p) <= 8 * c, `${ou} : trop loin`);
+    const q = pageDe(lire(contacts), { l, h }), [o] = fleches(q), ou = `${l}, ${contacts}`, qui = contacts[0][0] === 66 ? 'elle' : 'toi'; assert.ok(o, ou);
+    montree(q, o, contacts[0], qui, ou); assert.deepEqual(sousElle(q, o)[qui === 'toi' ? 'elle' : 'toi'], [], `${ou} : elle couvre ce qui se perd`);
   }
   const q = pageDe(lire([[66, 52, 1]], { gisements: [], taches: [] })), [o] = fleches(q); assert.ok(o.x > versEcran(q.camera, 68, 52).x, 'derrière Azur, qui avance');
 });
@@ -72,17 +71,19 @@ test('208 b, 2 : rien entre sa pointe et la cellule qui tombe, ni un cœur, ni u
   for (const [l, h] of TAILLES) {
     const vide = pageDe(v, { l, h }), B = prise(vide, 69, 51, 71, 54), q = pageDe(v, { l, h, boites: [B] }), [o] = fleches(q), p = versEcran(q.camera, 66.5, 52.5); assert.ok(o, `${l}`); assert.ok(o.x > p.x, `${l} : du côté d'Azur`);
     for (let k = 0; k <= 20; k++) { const x = o.x + k * (p.x - o.x) / 20, y = o.y + k * (p.y - o.y) / 20; assert.ok(Math.hypot((x - B.x) * 2 / B.l - 1, (y - B.y) * 2 / B.h - 1) >= 1, `${l} : la flèche, en ${Math.round(o.x)}, ${Math.round(o.y)}, montre ce qui est entre elle et la cellule`); }
-    // l'anneau gris d'un reste d'Azur aussi, qui se dessine ailleurs que les signes
-    const g = pageDe(v, { l, h, modele: m => m.restes.push({ x: 71, y: 52, texte: '', court: '' }) }), [r] = g.s.ressenti.restes, [f] = fleches(g); assert.ok(r && f, `${l} : l'anneau d'un reste`);
-    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - r.x, f.y + k * (p.y - f.y) / 20 - r.y) >= r.r - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre le reste`);
+    // l'anneau de son cœur pressé aussi, qui se dessine ailleurs que les signes (réunion avec T2b-5 ; forme d'avant : l'anneau gris d'un reste, que la carte ne trace plus)
+    const g = pageDe(v, { l, h, modele: m => { m.pression.x = l === 390 ? 76 : 71; m.pression.y = 52; m.pression.pas = 1; m.pression.compte = 3; } }), r = g.s.ressenti.pression, [f] = fleches(g); assert.ok(r && f, `${l} : l'anneau de son cœur pressé`);
+    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(f.x + k * (p.x - f.x) / 20 - r.x, f.y + k * (p.y - f.y) / 20 - r.y) >= r.tour - 0.5, `${l} : la flèche, en ${Math.round(f.x)}, ${Math.round(f.y)}, montre son cœur`);
     // un mur entre le contact et la seule place, sur le corps d'Azur : elle s'y pose plutôt que de se taire (forme d'avant : un mur tout autour, à trois cases, et elle derrière lui)
     const large = segment(67, 40, 84, 40).flatMap(([x]) => segment(x, 40, x, 66)).map(([x, y]) => [x, y, 2]), g2 = lire([[66, 52, 1]], { gisements: [], taches: [], etrangers: large, j2: { ...codeAzur(CORPS.length, large.length), contact: (x, y) => (x === 66 && y === 52 ? 1 : 0) } });
     // sur ce grand corps, une chose entre la place la plus proche et la cellule : elle se met là où rien ne les sépare
     const C = prise(vide, 68.5, 51, 70, 54), z = pageDe(g2, { l, h, boites: [C] }), [n] = fleches(z); assert.ok(n, `${l}`); for (let k = 0; k <= 20; k++) assert.ok(Math.hypot((n.x + k * (p.x - n.x) / 20 - C.x) * 2 / C.l - 1, (n.y + k * (p.y - n.y) / 20 - C.y) * 2 / C.h - 1) >= 1, `${l} : elle montre ce qui est entre elles`);
-    const m = pageDe(g2, { l, h, boites: [prise(vide, 67, 30, 71, 76)] }), [d] = fleches(m); assert.ok(d, `${l} : muette`); assert.ok(d.x > versEcran(m.camera, 71, 52).x, `${l} : au-delà du mur`);
+    const m = pageDe(g2, { l, h, boites: [prise(vide, 67, 30, 69, 76)] }), [d] = fleches(m); assert.ok(d, `${l} : muette`); assert.ok(d.x > versEcran(m.camera, 69, 52).x, `${l} : au-delà du mur`); duCote(m, d, [66, 52], 'elle', `${l}, au-delà du mur`); assert.ok(d.relie, `${l} : un trait passe le mur`);
+    // (219 b ; forme d'avant : à huit cases au plus) plus loin, le trait ne serait plus court : aucune
+    assert.equal(fleches(pageDe(g2, { l, h, boites: [prise(vide, 67, 20, 67 + 60 * Math.max(1, vide.d.e) / vide.camera.echelle, 90)] })).length, 0, `${l} : elle est loin de ce qu'elle juge`);
   }
 });
-test('208 b, 2 et 206 b, 3 : la flèche passe avant ce qui n\'est qu\'à Azur : son cœur, un reste ou ce qu\'elle mange lui laisse la place, et ne la couvre pas (vu à L04)', () => {
+test('208 b, 2 et 206 b, 3 : la flèche passe avant ce qui n\'est qu\'à Azur : son cœur, une part à elle ou ce qu\'elle mange lui laisse la place, et ne la couvre pas (vu à L04)', () => {
   let cedees = 0;
   for (const [l, h] of TAILLES) for (let y = 48; y <= 60; y += 2) for (let x = 70; x <= 78; x += 2) {
     const v = (contacts, tic) => lire([], { tic, gisements: [], taches: [], s1: { vivres: [x, y, 60, 32, 0, 0] }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (a, b) => contacts.find(c => c[0] === a && c[1] === b)?.[2] ?? 0 } });

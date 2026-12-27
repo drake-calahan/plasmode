@@ -16,8 +16,11 @@ export const DESSINS = Object.freeze({
   barre(c) { trait(c, -0.95, 0, 0.3, 0); c.moveTo(-0.15, -0.5); c.lineTo(0.3, 0); c.lineTo(-0.15, 0.5); trait(c, 0.8, -0.9, 0.8, 0.9); },
   // le cœur d'une autre
   coeur(c) { c.moveTo(0, 0.85); c.bezierCurveTo(-1.25, 0, -0.95, -0.85, -0.42, -0.8); c.bezierCurveTo(-0.15, -0.78, 0, -0.55, 0, -0.38); c.bezierCurveTo(0, -0.55, 0.15, -0.78, 0.42, -0.8); c.bezierCurveTo(0.95, -0.85, 1.25, 0, 0, 0.85); },
-  // un reste, coupé de son cœur : le même, brisé
-  brise(c) { DESSINS.coeur(c); c.moveTo(0.12, -0.42); c.lineTo(-0.22, -0.08); c.lineTo(0.18, 0.18); c.lineTo(-0.05, 0.6); },
+  // un second cœur, qui naît ou qui bat dans une part coupée : le même, creux ; et la part qui n'en aura pas : barré (T2b-5, 203 d ; forme d'avant, un cœur brisé pour tout reste)
+  creux(c) { DESSINS.coeur(c); },
+  creuxBarre(c) { DESSINS.coeur(c); trait(c, -0.95, 0.85, 0.95, -0.85); },
+  // un ordre d'elle : une épingle, la pointe en bas, sa tête en losange (219 d)
+  epingle(c) { c.moveTo(0, -1); c.lineTo(0.42, -0.58); c.lineTo(0, -0.16); c.lineTo(-0.42, -0.58); c.closePath(); trait(c, 0, -0.16, 0, 1); },
   // elle vient manger ici : une goutte pleine
   mange(c) { DESSINS.goutte(c); },
   // sa coupe : une paire de ciseaux ouverte
@@ -26,7 +29,7 @@ export const DESSINS = Object.freeze({
   machoires(c) { c.moveTo(0.05, 0); c.lineTo(0.78, -0.55); c.arc(0, 0, 0.95, -0.62, 0.62, true); c.lineTo(0.05, 0); },
 });
 
-const PLEINS = Object.freeze(new Set(['coeur', 'mange']));
+const PLEINS = Object.freeze(new Set(['coeur', 'mange', 'epingle']));
 /** Le dessin `nom` centré en (x, y), dans un carré de demi-côté `r` px. */
 export function tracerDessin(ctx, nom, x, y, r, couleur, e) {
   ctx.setLineDash(PLEIN); ctx.save(); ctx.translate(x, y); ctx.scale(r, r); ctx.beginPath(); DESSINS[nom](ctx); ctx.restore();
@@ -64,6 +67,15 @@ export function tracerPastille(ctx, nom, x, y, r, couleur, azur, part, e) {
     RESTE[0] = bord * Math.min(1, part); RESTE[1] = bord; ctx.lineCap = 'butt'; ctx.setLineDash(RESTE); ctx.stroke(); ctx.setLineDash(PLEIN);
   }
   tracerDessin(ctx, nom, x, y, (azur ? 0.72 : 0.64) * r, couleur, e);
+}
+
+/** (219 d) Une épingle d'une rivale, de `haut` px, sa pointe en (x, y) ; `sens` : 1, sa tête au-dessus, − 1, au-dessous. Bordée de noir : elle se voit sur un corps comme sur un flocon. */
+export function tracerEpingle(ctx, x, y, haut, sens, couleur, e) {
+  ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let k = 0; k < 2; k++) {
+    ctx.save(); ctx.translate(x, y - sens * haut / 2); ctx.scale(haut / 2, sens * haut / 2); ctx.beginPath(); DESSINS.epingle(ctx); ctx.restore();
+    ctx.strokeStyle = k === 0 ? NOIR : couleur; ctx.lineWidth = (k === 0 ? 5 : 2) * e; ctx.stroke(); if (k === 1) { ctx.fillStyle = couleur; ctx.fill(); }
+  }
 }
 
 /** Quatre coins crème, bordés de noir, autour du rectangle de centre (x, y), large de l et haut de h : ce qu'une phrase du bas de l'écran désigne (décision 206 b, 5). */

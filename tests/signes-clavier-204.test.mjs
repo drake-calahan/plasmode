@@ -8,7 +8,7 @@ import { pageDesSignes } from '../src/interface/legende-signes.js';
 import { GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { CORPS, AZUR, lire, pageDe } from './aides/signes-206.mjs';
-import { banc, EPINGLE, NU } from './aides/ordres-s2c1.mjs';
+import { banc, CORPS_NU, EPINGLE, NU } from './aides/ordres-s2c1.mjs';
 
 const net = t => (t ?? '').replaceAll('\u00a0', ' '), TAILLES = [[1400, 966], [823, 707], [390, 844]];
 const vue = () => lire([], { tic: 300, jetons: { libres: 1 }, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: () => 0, intentionsAutres: [[2, G.coupeEtrangere, 62, 52, 1, 360]] } });
@@ -30,10 +30,11 @@ test('204-4 : la croix qui ne bouge pas relit sans rien refaire', () => {
   const a = lire1(), l0 = a.lignes; assert.equal(lire1(), a); assert.equal(lire1().lignes, l0);
 });
 test('204-4, vu sur la vraie page : une souris qui dort sur la carte ne garde pas la lecture ; la croix la prend dès qu\'elle bouge, la souris la reprend en bougeant', () => {
-  const b = banc(), lit = () => b.etat().lecture; b.survol(NU); b.attendre(600); assert.equal(lit()?.doigt, false, 'la souris posée lit');
+  // (refondu à la réunion avec 211 a : le sol nu n'a plus rien à lire, la souris se pose sur ton corps ; un signe posé sur lui, comme l'épingle ici, se lit toujours. Forme d'avant : sur le sol nu)
+  const mots = [], b = banc({ motSous: (x, y) => mots.find(([c]) => { const p = b.ecran(c); return Math.hypot(p.x - x, p.y - y) < 10; })?.[1] ?? null }), lit = () => b.etat().lecture; b.survol(NU); b.attendre(600); assert.equal(lit(), null, 'le sol nu ne se lit pas'); b.survol(CORPS_NU); b.attendre(600); assert.equal(lit()?.doigt, false, 'la souris posée lit');
   b.touche('KeyC'); assert.ok(b.etat().croix !== null); assert.equal(lit(), null, 'C : la croix lit'); b.attendre(1000); assert.equal(lit(), null, 'la souris dort toujours');
-  b.survol(EPINGLE); b.attendre(600); assert.equal(lit()?.doigt, false, 'elle bouge : elle lit'); b.touche('ArrowRight'); assert.equal(lit(), null, 'une flèche : la croix lit'); b.attendre(1000); assert.equal(lit(), null);
-  b.survol(NU); b.attendre(600); assert.equal(lit()?.doigt, false); b.touche('Tab'); assert.deepEqual([b.etat().croix.x, b.etat().croix.y], [EPINGLE.x ?? EPINGLE[0], EPINGLE.y ?? EPINGLE[1]]); assert.equal(lit(), null, 'Tab : la croix lit l\'épingle');
+  b.survol(EPINGLE); b.attendre(600); assert.equal(lit(), null, 'sans rien à dire, elle se tait'); b.survol(NU); mots.push([EPINGLE, 'Il attend du sucre.']); b.survol(EPINGLE); b.attendre(600); assert.equal(lit()?.doigt, false, 'elle bouge : elle lit le signe'); b.touche('ArrowRight'); assert.equal(lit(), null, 'une flèche : la croix lit'); b.attendre(1000); assert.equal(lit(), null);
+  b.survol(CORPS_NU); b.attendre(600); assert.equal(lit()?.doigt, false); b.touche('Tab'); assert.deepEqual([b.etat().croix.x, b.etat().croix.y], [EPINGLE.x ?? EPINGLE[0], EPINGLE.y ?? EPINGLE[1]]); assert.equal(lit(), null, 'Tab : la croix lit l\'épingle');
   // un doigt qui lit, lui, garde sa lecture
   const d = banc({ genre: 'doigt' }); d.p('bas', d.ecran(NU)); d.attendre(500); assert.equal(d.etat().lecture?.doigt, true); d.touche('KeyC'); assert.equal(d.etat().lecture?.doigt, true);
 });
