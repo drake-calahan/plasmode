@@ -1,0 +1,21 @@
+// Lot T3-6 (docs/v2/s1/lot-t3-6.md) : la fumée de sa sonde.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const racine = fileURLToPath(new URL('..', import.meta.url));
+const lire = (...a) => { const r = spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/carmin-t36.mjs', ...a], { cwd: racine, encoding: 'utf8', timeout: 600000 }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim().split('\n').map(l => JSON.parse(l)); };
+
+test('fumée : tools/sondes/carmin-t36.mjs — chaque coupe annoncée et son issue, ce que l\'écran a répondu, ce qu\'elle a coûté (graine 3818, Carmin à mi-chemin)', () => {
+  const [r] = lire('3818-3818', '--places', 'mi'), C = r.coupes, par = s => C.filter(c => c.sort === s);
+  assert.deepEqual([r.gagne, C.length, par('lame').length, par('seule').length, par('coupe').length], [0, 10, 6, 1, 3]);
+  // (celles qui partent : l'Appel est pris au même moment, il n'y en a plus, ou rien ne prend la cellule)
+  assert.deepEqual(par('coupe').map(c => [c.libres, c.touches.at(-1)[1], c.refus]), [[1, 0, 1], [0, 2, 0], [2, -1, 0]]); assert.ok(par('coupe')[0].perdues > 100, 'la première le coupe en deux');
+  assert.ok(C.every(c => c.issue >= c.t && c.issue <= c.t + 61)); assert.ok(r.fil.length === 18 && r.fil.every(f => f.length === 6 && f[0] <= f[1]));
+});
+test('fumée : la même partie, `+parfaite` ne laisse partir aucune coupe et se gagne ; `+seul` n\'a pas de Carmin ; une place inconnue se refuse', () => {
+  const [p, s] = lire('3818-3818', '--places', 'mi+parfaite,mi+seul'); assert.ok(p.coupes.length > 10 && p.coupes.every(c => c.sort !== 'coupe' && c.sort !== 'muette') && p.gagne === 1);
+  assert.ok(s.coupes.length === 0 && s.fil.every(f => f[2] === 0 && f[5] === 0));
+  assert.equal(spawnSync(process.execPath, ['--import', './tools/sondes/rustines-t34.mjs', 'tools/sondes/carmin-t36.mjs', '1-1', '--places', 'ailleurs'], { cwd: racine }).status, 2);
+});
