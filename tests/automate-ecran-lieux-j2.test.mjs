@@ -199,13 +199,14 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
 // (graines 1 à 20 : 21 manques au lieu de 14). Celui-ci retient, pour chaque coupe à la Lame, le bout de départ de son
 // premier tracé (bilan de l'automate, `coupes`) : le bout qui est à la cible sur la carte quand l'autre ne l'est pas, sinon
 // (x0, y0), l'ordre du segment du Scripté (aux deux bouts de la brèche d'Azur, les murs : 255).
-test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 3 et 7, et 3 et 4 au lieu livré)', () => {
+test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 3 et 7, et 4 et 8 au lieu livré)', () => {
   // (refondu au lot S1-1f, décision 154 a : les données d'avant la pousse choisie gardent « chaque coupe est jouée » ; le lieu livré,
   // joué en plus, garde le bout de départ, et une coupe n'y manque qu'après trois tracés. Forme d'avant : « partieEcranJ2('contact',
   // graine) », une passe par graine)
   // (décisions 171 et 177 du J3 : les graines 3 et 7, comme avant 171 ; entre les deux, la 2, où le joueur automatique n'a plus de coupe à portée au lieu livré ; mêmes exigences)
   // (décision 199 b : l'Appel va droit, et la graine 7 du lieu livré n'a plus de coupe à la Lame ; la graine 4 en a deux, mêmes exigences. Forme d'avant : les graines 3 et 7, sur les deux données)
-  for (const [donnees, graine] of [['libre', 3], ['libre', 7], ['lieu', 3], ['lieu', 4]]) {
+  // (lot T2b-7, décision 210 : la graine 3 du lieu livré n'a plus de coupe à la Lame, 18 des graines 1 à 24 en ont une au moins ; la graine 8 en a deux, mêmes exigences. Forme d'avant : 3 et 4 au lieu livré)
+  for (const [donnees, graine] of [['libre', 3], ['libre', 7], ['lieu', 4], ['lieu', 8]]) {
     const r = partieAuCoeur(graine, donnees);   // (refondu, décision 163 a ; ancienne forme : partieEcranJ2, une coupe arrêtée au cœur comptée refusée)
     assert.ok(Array.isArray(r.coupes) && r.coupes.length > 0, `graine ${graine} : aucune coupe à la Lame au bilan`);
     for (const c of r.coupes) {

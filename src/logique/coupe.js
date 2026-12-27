@@ -28,6 +28,8 @@ function projeter(i, L, x0, y0, dx, dy, L2, sortie) {
 }
 const PROJECTION = new Float64Array(2);
 
+/** (Décision 203 d du J3) Le cœur dont la projection est t*, au dernier appel de projectionCoeur (−1 : aucun) : l'événement du refus « cœur » le porte, et l'écran le montre. */
+export const COEUR_ARRETANT = new Int32Array(1);
 /**
  * t* de la coupe de `org` le long du segment : la plus petite projection sur le segment (bornée à [0, 1]) d'une cellule de
  * cœur (org.etat.coeurs) à portée de la coupe (à `rayon` au plus du segment) ; Infinity s'il n'y en a pas (la règle dit
@@ -35,12 +37,12 @@ const PROJECTION = new Float64Array(2);
  */
 export function projectionCoeur(monde, org, x0, y0, x1, y1, rayon = org.P.rayonCoupe) {
   const L = monde.L, coeurs = org.etat.coeurs, dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy, r2 = rayon * rayon;
-  let tStar = Infinity;
+  let tStar = Infinity; COEUR_ARRETANT[0] = -1;
   for (let h = 0; h < coeurs.length; h++) {
     const i = coeurs[h].cellule;
     if (i < 0 || monde.proprio[i] !== org.id) continue;
     projeter(i, L, x0, y0, dx, dy, L2, PROJECTION);
-    if (PROJECTION[1] <= r2 && PROJECTION[0] < tStar) tStar = PROJECTION[0];
+    if (PROJECTION[1] <= r2 && PROJECTION[0] < tStar) { tStar = PROJECTION[0]; COEUR_ARRETANT[0] = i; }
   }
   return tStar;
 }
@@ -307,7 +309,7 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
   if (j < 0) { refuser(monde, c, o, 'aucun jeton'); return; }
   const pouls = Math.floor(monde.tic / COUPE.pouls), E2 = org.etatJ2;
   if (!org.joueur && E2.derniereCoupe === pouls) { refuser(monde, c, o, 'verrou'); return; }
-  const cib = O[q], tStar = projectionCoeur(monde, cib, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0;
+  const cib = O[q], tStar = projectionCoeur(monde, cib, x0, y0, x1, y1), partiel = tStar <= 1 ? 1 : 0, arretant = COEUR_ARRETANT[0];
   const breche = org.joueur && cib.etatJ2.souche === 2 && monde.etatJ2.lieu.breche ? monde.etatJ2.lieu.breche : null;
   // point 5 : les arêtes de q de D ≥ 0,5·Dmax que le segment croise avant t*
   const D = monde.D, ent = monde.entaillee, liste = cib.liste, proprio = monde.proprio, voisin = monde.voisin;
@@ -381,5 +383,5 @@ function coupeEtrangere(monde, c, regleDuLieu, eGue = -1) {
   jeton.etat = IMMOBILISE; jeton.fin = fin;
   E2.jetons[j].cause = 2; E2.jetons[j].fin = fin;
   if (!org.joueur) E2.derniereCoupe = pouls;
-  if (aEntailler === 0 && partiel === 1) refuser(monde, c, o, 'cœur');
+  if (aEntailler === 0 && partiel === 1) refuser(monde, c, o, 'cœur', arretant);
 }

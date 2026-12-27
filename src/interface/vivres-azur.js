@@ -4,12 +4,14 @@
 // Le quatrième joueur neuf (docs/v2/s1/neuf-s1-1-d.md) a vu « encore 235 S » devenir « encore 835 S » sans un mot, sous une barre vide :
 // rien ne disait qu'attendre venait d'échouer. La page retient, d'une trame à l'autre, le plus haut des vivres de son cœur et ses
 // flocons ; le panneau se calcule de ce suivi et de la trame, à chaque image, et ne retient rien lui-même.
-import { VI_RESTE, VI_FLOCONS, VI_COEUR, VI_FAIM, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, OB_FIN } from './lecteur-trame.js';
-import { FLOCON_DE_PLUS, aManger, conditionBreve } from './textes/acte1.js';
+import { VI_RESTE, VI_FLOCONS, VI_COEUR, VI_FAIM, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, VO_REDESCEND, OB_FIN, faimsDe } from './lecteur-trame.js';
+import { FLOCON_DE_PLUS, FLOCON_RETROUVE, SUCRE_DE_PLUS, aManger, conditionBreve } from './textes/acte1.js';
 import { memoire } from './garde.js';
 
 /** Combien de tics un flocon de plus reste dit (6 s, la durée d'une ligne du carnet). */
 export const DUREE_DE_PLUS = 60;
+/** (Décision 203 d, 203-4) En S : une hausse d'une trame à l'autre qui n'est pas un arrondi (une cellule de plus sur un flocon : 55 S à Premier contact, tant qu'il est plein). */
+export const HAUSSE = 10;
 /** La part de la barre que les vivres remplissent, en millièmes ; le reste compte les 6 s. */
 const PART_VIVRES = 800;
 
@@ -54,27 +56,28 @@ function mesurerDebit(s, tic, reste, coeur) {
 /**
  * Un suivi neuf : `haut`, le plus haut des vivres de son cœur ; `flocons` et `coeur`, ceux de la dernière trame (−1 : rien vu encore) ;
  * `vus`, tous les flocons qui l'ont nourri ; `deplus` et `depuis`, les derniers flocons gagnés et leur tic ; `autre`, vrai dès que l'un
- * d'eux ne l'avait jamais nourri (la ligne du carnet). (207-2) `debit` : ce que son cœur mange par seconde, et ses relevés (mesurerDebit) ; `dite` : la durée dite, en secondes.
+ * d'eux ne l'avait jamais nourri (la ligne du carnet) ; `retrouve` : aucun des derniers gagnés n'était neuf. (203-4) `reste`, celui de la dernière trame ; `hausse` et `base`, le tic de la
+ * dernière hausse sur les mêmes flocons qui a changé la durée dite, et ce qu'il y avait juste avant. (207-2) `debit` : ce que son cœur mange par seconde, et ses relevés (mesurerDebit) ; `dite` : la durée dite, en secondes.
  */
-export const creerSuiviVivres = () => ({ tic: -1, haut: 0, coeur: -1, flocons: 0, vus: 0, deplus: 0, depuis: -1, autre: false,
+export const creerSuiviVivres = () => ({ tic: -1, haut: 0, coeur: -1, flocons: 0, vus: 0, deplus: 0, depuis: -1, autre: false, retrouve: false, reste: -1, hausse: -1, base: 0,
   debit: 0, dite: -1, mesure: { n: 0, tic: -1, coeur: -1, vu: 0, restes: new Float64Array(FENETRE + 1), tics: new Float64Array(FENETRE + 1) } });
 
 /** Lit une trame dans le suivi `s`. Hors de la donnée `conduite` (VI_COEUR à −1), rien. Une partie recommencée repart de zéro. Sans allocation. */
 export function suivreVivres(vue, s) {
   const M = vue.vivres;
-  if (vue.tic < s.tic) { s.haut = 0; s.coeur = -1; s.flocons = 0; s.vus = 0; s.deplus = 0; s.depuis = -1; s.autre = false; }
+  if (vue.tic < s.tic) { s.haut = 0; s.coeur = -1; s.flocons = 0; s.vus = 0; s.deplus = 0; s.depuis = -1; s.autre = false; s.retrouve = false; s.reste = -1; s.hausse = -1; s.base = 0; }
   s.tic = vue.tic;
   if (M === undefined || M[VI_COEUR] < 0) return;
   const f = M[VI_FLOCONS] | 0, reste = M[VI_RESTE], neufs = f & ~s.flocons;
   mesurerDebit(s, vue.tic, reste, M[VI_COEUR] | 0);
-  s.dite = arrondirDuree(dureeVivres(reste, s.debit), s.dite);
+  const dite = s.dite; s.dite = arrondirDuree(dureeVivres(reste, s.debit), dite);
   // (son premier repas n'est pas un flocon de plus ; un autre cœur, moins nourri, a ses propres flocons)
   if (neufs !== 0 && s.vus !== 0 && M[VI_COEUR] === s.coeur) {
-    s.deplus = neufs; s.depuis = vue.tic;
-    if ((neufs & ~s.vus) !== 0) s.autre = true;
-  }
+    s.deplus = neufs; s.depuis = vue.tic; s.retrouve = (neufs & ~s.vus) === 0;
+    if (!s.retrouve) s.autre = true;
+  } else if (s.vus !== 0 && M[VI_COEUR] === s.coeur && reste - s.reste >= HAUSSE && s.dite > dite) { s.hausse = vue.tic; s.base = s.reste; }   // (207-2) la durée dite a monté : sans cela, il n'y a rien à expliquer
   if (reste > s.haut) s.haut = reste;
-  s.coeur = M[VI_COEUR] | 0; s.flocons = f; s.vus |= f;
+  s.reste = reste; s.coeur = M[VI_COEUR] | 0; s.flocons = f; s.vus |= f;
 }
 
 /** Un flocon de plus nourrit son cœur depuis moins de 6 s, et le nourrit encore. */
@@ -82,7 +85,7 @@ export const vientDeTrouver = (s, tic) => s.depuis >= 0 && tic - s.depuis < DURE
 
 /**
  * La barre, en millièmes, sans état : vide quand ses vivres `reste` sont au plus haut vu (`haut`), à 80 % quand il n'en reste rien ; le
- * dernier cinquième compte les pas de suite (`compte` sur `pas`), par le siège ou en pressant son cœur, comme la ligne au-dessus (160 g).
+ * dernier cinquième compte les pas de sa merci (`compte` sur `pas`), par le siège ou en pressant son cœur, comme la ligne au-dessus (160 g).
  */
 export function barreVivres(haut, reste, compte, pas) {
   if (compte > 0 && pas > 0) return PART_VIVRES + Math.round((1000 - PART_VIVRES) * Math.min(1, compte / pas)) | 0;
@@ -90,7 +93,7 @@ export function barreVivres(haut, reste, compte, pas) {
 }
 
 const A_MANGER = memoire((pas, sec, etat, faim) => aManger(pas, sec, etat, faim === 1));
-/** Écrit dans le panneau `p` de Premier contact la barre, la durée mesurée (207-2 : `sec`, `etat`) et, 6 s, le flocon de plus (`alerte`) ; le cœur pressé se dit d'abord (un cœur assiégé n'a plus de flocon). */
+/** Écrit dans le panneau `p` de Premier contact la barre, la durée mesurée (207-2 : `sec`, `etat`) et, 6 s, le flocon de plus (`alerte`) ou le sucre de plus (`hausse`) ; le cœur pressé se dit d'abord (un cœur assiégé n'a plus de flocon). */
 export function vivresAuPanneau(vue, s, p) {
   const M = vue.vivres, V = vue.voies;
   p.alerte = false;
@@ -98,20 +101,29 @@ export function vivresAuPanneau(vue, s, p) {
   const compte = V[VO_PRESSION] | 0;
   p.progres = barreVivres(s.haut, M[VI_RESTE], compte, V[VO_PAS] | 0);
   p.sec = s.dite; p.etat = etatVivres(dureeVivres(M[VI_RESTE], s.debit), tempsRestantDe(vue));
+  p.hausse = false;
   if (compte > 0) return;
-  if (vientDeTrouver(s, vue.tic)) { p.condition = FLOCON_DE_PLUS(p.sec); p.alerte = true; return; }
+  if (vientDeTrouver(s, vue.tic)) { p.condition = (s.retrouve ? FLOCON_RETROUVE : FLOCON_DE_PLUS)(p.sec); p.alerte = true; return; }
+  // (décision 203 d) sur les mêmes flocons, tant qu'il lui reste plus qu'avant la hausse : sans couleur d'alerte, elle s'étale d'ordinaire ainsi au début
+  if (s.hausse >= 0 && vue.tic - s.hausse < DUREE_DE_PLUS && M[VI_RESTE] > s.base) { p.condition = SUCRE_DE_PLUS(p.sec); p.hausse = true; return; }
   if ((V[VO_SIEGE] & VO_ASSIEGEE) === 0) p.condition = A_MANGER(V[VO_PAS] | 0, p.sec, p.etat, M[VI_FAIM] === 1 ? 1 : 0);
 }
 
-const BREVE = memoire((compte, pas, etat, sec) => conditionBreve(compte, pas, (etat & 1) !== 0, sec, (etat & 2) !== 0, etat >> 2));
+/** Où en est un compte (décision 210-1) : 0, son cœur est pressé ; 1, le compte redescend ; 2, tous ses pas sont de la faim (s'il mange de nouveau, le compte attend le pas suivant : rien ne le presse). */
+export const sensDuCompte = V => ((V[VO_SIEGE] & VO_REDESCEND) !== 0 ? 1 : V[VO_PRESSION] > 0 && faimsDe(V[VO_SIEGE]) >= V[VO_PRESSION] ? 2 : 0);
+// (`etat` : bit 0, assiégée ; bit 1, elle a faim ; bit 2, etatVivres ; au-dessus, sensDuCompte)
+const BREVE = memoire((compte, pas, etat, sec) => conditionBreve(compte, pas, (etat & 1) !== 0, sec, (etat & 2) !== 0, etat >> 2 & 1, etat >> 3));
 /**
  * (S1-2c2, décision 164 h) La barre du portrait n'a pas la place du panneau : elle en porte la condition vivante, en bref, et la jauge.
  * `p` : le panneau après vivresAuPanneau ; écrit et rend `o` ({ texte, progres, alerte }), ou null sans les vivres (le texte fixe reste).
+ * (Décision 203 d) `pression` : l'état de pression.js, ou null. Le téléphone n'a pas l'étiquette du cœur d'Azur : ta force contre sa tenue, et pourquoi le compte vient de retomber
+ * (en alerte), prennent ici la place de la condition ; un compte qui court a déjà sa phrase.
  */
-export function vifAuPortrait(vue, p, o) {
+export function vifAuPortrait(vue, p, o, pression = null) {
   const M = vue.vivres, V = vue.voies;
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return null;
   o.alerte = p.alerte === true; o.progres = p.progres;
-  o.texte = o.alerte ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (M[VI_FAIM] === 1 ? 2 : 0) | p.etat << 2, p.sec);
+  o.texte = o.alerte || p.hausse === true ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (M[VI_FAIM] === 1 ? 2 : 0) | p.etat << 2 | (sensDuCompte(V) << 3), p.sec);
+  if (pression !== null && pression.texte !== '' && (pression.chute || pression.compte === 0)) { o.texte = pression.texte; o.alerte = pression.chute; }
   return o;
 }

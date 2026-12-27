@@ -74,20 +74,20 @@ Sur 62f05c46, à 390 px, « Trop tard : presse le cœur d'Azur » est sorti une 
 ## 6. Essais et mutations
 
 - `tests/duree-207.test.mjs` (10), vus échouer dans leurs commits : ead7272b, 3460b0d5 et 35bb486d après la vraie page, 99cc7b75 après les graines neuves. `tests/sondes-t2b2.test.mjs` (3).
-- `tools/sondes/mutations-t2b2.mjs` : **30 mutations, 30 prises** (`releves/t2b2-mutations.jsonl`). E3 et P9 survivaient d'abord ; un essai de plus pour chacune. Celles de « trop tard » sont parties avec lui. Trois motifs d'avant suivent le texte neuf : E3 de 162, H7 de 163b, V11 de s2c2.
+- `tools/sondes/mutations-t2b2.mjs` : **31 mutations, 31 prises** (`releves/t2b2-mutations.jsonl`). E3 et P9 survivaient d'abord ; un essai de plus pour chacune. Celles de « trop tard » sont parties avec lui. Trois motifs d'avant suivent le texte neuf : E3 de 162, H7 de 163b, V11 de s2c2.
 - Six fichiers d'essais d'avant refondus, chacun cite sa forme d'avant : `vivres-azur-163`, `merci-ecran-s1`, `affichage-s2c2`, `ui-u1`, `coeur-azur-s1`, `captures-s2c2`.
 - CI : 62f05c46 a les six dettes connues et la fumée de `mutations-t2b1c.mjs`, rouge sur sa base et corrigée par d74a8b4e, reçu depuis ; 8e7b5035, qui l'a reçue, n'a que les six dettes.
 
-## 7. La réunion avec T2b-5
+## 7. La réunion avec T2b-7, qui contient T2b-5
 
-Essayée à blanc contre 364026de, sur les fichiers de ce lot : sept endroits, tous dans `vivres-azur.js` (5), `textes/acte1.js` (1) et `mutations-163b.mjs` (1).
-- `suivreVivres` : garder les deux ; `mesurerDebit` et `s.dite` après la lecture de `reste`, la remise à zéro de T2b-5 telle quelle.
-- `vivresAuPanneau` : les lignes de T2b-5 d'abord (flocon retrouvé, sucre de plus), en durée, puis `A_MANGER`.
-- `FLOCON_RETROUVE` et `SUCRE_DE_PLUS` disent encore « encore N S » : leur passer `p.sec`, comme `FLOCON_DE_PLUS`. Au portrait, « Azur couvre plus de sucre : 9 min à manger » fait 42 signes, pour 40 au plus : « Plus de sucre : 9 min à manger » tient.
+Sept endroits sur 1446f7b1, tous dans l'écran d'Azur (`vivres-azur.js`, `textes/acte1.js`, `hud.js`, `mutations-163b.mjs`). Les deux lots se gardent :
+- Le compte de T2b-7 (pressé, qui redescend, de la faim seule) se dit comme elle l'a écrit ; la durée de 207-2 se dit quand aucun compte ne court.
+- « Prive-la de flocons ou presse son cœur, 6 s de suite » n'est plus vrai (210-1 : un pas sans pression en retire un). Devenu : « Prive-la de flocons 6 s de suite, ou presse son cœur 6 s. »
+- `FLOCON_RETROUVE` et `SUCRE_DE_PLUS` se disent en durée : « Un flocon retrouvé : 3 min à manger », « Azur a plus de sucre : 5 min à manger » (« Azur couvre… » passait 40 signes au portrait). La seconde ne sort que si la durée dite monte : « 5 min » expliqué par « 5 min » n'explique rien.
+- Aux signatures, l'état du compte (`sens`) passe après `etat`.
 
 ## 8. Ce qui reste
 
-- Le lieu (202, 207) : 901 à 1100 restent fermées jusqu'à la règle de 210.
-- **La phrase « 6 s de suite »** est à relire avec 210-1 : le compte ne retombera plus à zéro.
+- Le lieu (202, 207) : voir le lot du lieu, jugé sur la tête qui reçoit T2b-7.
 - **Les relevés du § 3 lisent l'écran d'avant** (62f05c46) : l'arrondi neuf y est refait par calcul, pas rejoué. `ordres` y a l'ancienne sonde de [Cœur], sans effet sur ce qui est jugé.
 - L'erreur tomberait vers 10 % si la trame disait combien de cellules sont à table. C'est une colonne de plus : pas faite.

@@ -262,7 +262,7 @@ export function phraseDistance(d) {
 // (lot V1, joueur neuf, m1) une épingle de Morsure (type 5) dit sa morsure et la rivale mordue, nommée par l'appelant
 // (« Morsure sur Azur ») ; elle se lisait « sol »
 const cibleEpingle = (cible, classe, nom = '') => (cible === 'flocon' ? `flocon de classe ${CLASSES[classe] ?? CLASSES[0]}`
-  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : cible === 'route' ? 'Route' : cible === 'relier' ? `ton passage${classe > 0 ? ' ouvert' : ''}` : 'sol');
+  : cible === 'tache' ? `tache ${CLASSES[classe] ?? CLASSES[0]}` : cible === 'morsure' ? `Morsure sur ${nom}` : cible === 'corps' ? 'ton corps' : cible === 'coeur' ? (nom === '' ? 'son cœur' : `le cœur ${nom}`) : cible === 'route' ? 'Route' : cible === 'relier' ? `ton passage${classe > 0 ? ' ouvert' : ''}` : 'sol');
 
 /**
  * Le début du Vu d'une épingle, jusqu'à son âge : « Cible : flocon de classe moyenne · âge » ; avec un rang (les choix de

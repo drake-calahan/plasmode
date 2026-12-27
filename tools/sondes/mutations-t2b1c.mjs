@@ -41,7 +41,7 @@ const MUTATIONS = [
   ['G2', 'le corps l\'a quitté, il reste', IN, '=== DU_CORPS || passer(monde, org, t) === 0) continue;', '% 2 === 0 || passer(monde, org, t) === 0) continue;', droit],
   ['G3', 'il se refait à chaque seconde', IN, '=== DU_CORPS || passer(monde, org, t) === 0) continue;', '=== -1 || passer(monde, org, t) === 0) continue;', droit],
   ['G4', 'refait, son record reste celui d\'avant', IN, 'reprendre(E.dmin, caseDe(E, t, L), org.meilleureDist, r);\n  }\n}\n/** Une sauvegarde', '}\n}\n/** Une sauvegarde', droit],
-  ['G5', 'l\'épingle suit l\'odeur, son passage reste', IN, 't.type = TYPE_GISEMENT;\n  noterBornes(travailEpingles(monde, org.id), org.P);\n  passer(monde, org, t);', 't.type = TYPE_GISEMENT;\n  noterBornes(travailEpingles(monde, org.id), org.P);', droit],
+  ['G5', 'l\'épingle suit l\'odeur, son passage reste', IN, '  passer(monde, org, t);\n  recalculerAttrait(monde, org);\n  if (!serviceRelatif(monde)) return;\n', '  recalculerAttrait(monde, org);\n  if (!serviceRelatif(monde)) return;\n', droit],
   ['G6', 'une rivale dans l\'ombre le refait', PS, '((p !== 0) & (p !== id) & revele[c])', '((p !== 0) & (p !== id))', droit],
   ['G7', 'le bout du bras n\'est pas retenu', IN, 'if (liste[r].passage !== undefined) liste[r].tete = E.tete[s];', '', droit],
   // S : la donnée, la sauvegarde, la trame

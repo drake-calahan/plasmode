@@ -106,7 +106,7 @@ pas d'étape au jalon 1 ; les objectifs sont au lot A, hors de `src/logique/`). 
 `creerMonde`, applique les commandes en attente, dans l'ordre de soumission (§ 4), et ne joue que si la file n'est pas
 vide ; les autres sont celles que pose `installerRegles`, qui place `jetons` avant elle :
 
-Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `odeurs` (décision 161 k) → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `intentions` (1/s) → `tissusPassifs` (1/s) (J3-04 : rien avant l'acte II) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
+Ordre du tic : `jetons` → `commandes` (si la file n'est pas vide) → `lieu` (J2 : effets datés, souche) → `pouls` → `pointes` → `transport` → `veines` → `tissu` → `croissance` → `morts` → `enterrer` → `odeurs` (décision 161 k) → `coeurs` → `mucus` (1/s) → `gisements` (1/s) → `viser` (1/s) (décision 212 a) → `intentions` (1/s) → `tissusPassifs` (1/s) (J3-04 : rien avant l'acte II) → `contacts` (10:1) (J2, souche) → `structuresDues` → `structures` (aux tics de passe) → `territoires` (J2) → `rivales` (J2 : toutes les rivales au tic ≡ 2 mod 10, décision 44) → `objectifs` → `bilans` → `finDePouls` (60:59) (J2 : expression, marques, aperçus, Humeur ; souches) → `observateur` (J2, souche)
 
 puis le numéro du tic augmente de 1. Une étape d'une fois par seconde tourne au tic dont le numéro (avant l'incrément)
 a pour reste 9 modulo 10 : le dernier tic de chaque seconde (tics 9, 19, 29…). `bilans` tourne à chaque tic (matière de
@@ -131,6 +131,7 @@ provisoires à ce tic-là, et la migration de faim, calculée à chaque tic, ne 
 | `coeurs` | `etapeCoeurs` (`coeur.js`) | les corps, le cœur d'un corps séparé sans coupe dans le plus grand morceau et le statut délié (au tic de reste 9), la migration de faim (ses pas aux tics de reste 59 modulo 60), les cœurs provisoires et les fontes (au tic de reste 9) | 3.9 |
 | `mucus` | `effacerMucus` (`sol.js`) | le mucus s'efface | 3.8 |
 | `gisements` | `releverGisements` (`sol.js`) | reste des gisements, annonces, odeur | 3.8 |
+| `viser` | `suivreCoeurs` (`viser-coeur.js`) | un Appel ou une Morsure du joueur posé sur le cœur d'une rivale suit ce cœur tant que sa cellule est révélée ; sinon l'épingle reste à la dernière case où il l'a vu et `coeurHorsDeVue` le dit une fois (J3, décision 212 a ; rien au jalon 1) | J3, § 0.94 |
 | `intentions` | `verifierIntentions` (`intention.js`) | épingles atteintes retirées, leurs jetons libres | 3.10 |
 | `tissusPassifs` | `tissusPassifs` (`tissu.js`) | J3-04 : cuirasse, grenier, gaine (demandes de type, servies au passage si gratuites) | J3 partie 1 § 2.4 |
 | `structuresDues` | (`structures/installation.js`) | fait jouer `structures` à ce tic s'il est celui de la passe d'un organisme : tic ≡ 2o − 1 (mod 10) pour l'organisme o | [structures.md](structures.md) |

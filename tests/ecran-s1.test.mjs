@@ -33,7 +33,7 @@ test('S1-06 : Carmin, graine 6, les petites pertes aussi (46 pouls sur 120 sous 
 
 test('S1-03 : chaque coup subi des parties jouées a son lieu et sa cause dans les 10 tics, une séparation sans mort (Premier contact, graines 14 et 15) comprise', () => {
   let coups = 0; const genres = new Set(), petits = [];
-  for (const [lieu, g] of [['detour', 1], ['contact', 12], ['contact', 14], ['contact', 15], ['contact', 17], ['carmin', 1], ['dedale', 1]]) {
+  for (const [lieu, g] of [['detour', 1], ['contact', 12], ['contact', 14], ['contact', 15], ['contact', 19], ['carmin', 1], ['dedale', 1]]) {
     const r = de(lieu, g);
     coups += r.coups.length; for (const c of r.coups) genres.add(c.genre);
     assert.deepEqual(coupsMuets(r), [], `${lieu} ${g}`); for (const p of r.petits) petits.push([lieu, g, p.tic, p.cellules]);
@@ -45,7 +45,8 @@ test('S1-03 : chaque coup subi des parties jouées a son lieu et sa cause dans l
   // (refondu, décision 197 a et b, un relevé de parties. Forme d'avant : [['contact', 2, 2539, 3], ['contact', 7, 2699, 3]])
   // (refondu, décision 199 b : l'Appel va droit, les graines 2 et 7 n'ont plus de petite part ; 12 et 17 en ont une. Les graines 14 et 15 ont une grande part séparée deux et huit tics après une
   // petite rupture tue : l'écran n'en disait rien, il la dit. Forme d'avant : graines 2 et 7, [['contact', 2, 2539, 3], ['contact', 7, 2369, 4]])
-  assert.deepEqual(petits, [['contact', 12, 1399, 4], ['contact', 17, 4899, 3]]);
+  // (refondu, lot T2b-7, décision 210 : la graine 17 n'a plus de petite part ; la 19 en a une. Forme d'avant : graines 12 et 17, [['contact', 12, 1399, 4], ['contact', 17, 4899, 3]])
+  assert.deepEqual(petits, [['contact', 12, 1399, 4], ['contact', 19, 1599, 3]]);
   assert.ok(coups >= 12, String(coups));
   for (const g of ['delie', 'scalpel', 'fin']) assert.ok(genres.has(g), g);
 });

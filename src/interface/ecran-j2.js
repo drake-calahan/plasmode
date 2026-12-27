@@ -647,7 +647,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       texte(fantomeTexte, m.fantome.texte);
       // (164 b) au portrait, les deux boutons l'un sous l'autre (48 px chacun), le texte à leur gauche sur les deux rangs
       const loin = m.fantome.appelJusquici !== undefined, aussi = m.fantome.appelIci !== undefined, deux = loin || aussi, forme = deux && d.portrait ? 'grid' : 'flex';
-      montrer(jusquici, loin); texte(confirmer, m.fantome.confirmer); montrer(ici, aussi); if (aussi) texte(ici, m.fantome.appelIci);
+      montrer(jusquici, loin); if (loin) texte(jusquici, m.fantome.appelJusquici); texte(confirmer, m.fantome.confirmer); montrer(ici, aussi); if (aussi) texte(ici, m.fantome.appelIci);
       if (fantome.style.display !== forme) {
         fantome.style.display = forme;
         fantome.style.gridTemplate = forme === 'grid' ? '48px 48px / minmax(0, 1fr) auto' : ''; fantome.style.gridAutoFlow = forme === 'grid' ? 'column' : ''; fantomeTexte.style.gridRow = forme === 'grid' ? '1 / 3' : '';

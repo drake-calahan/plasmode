@@ -59,6 +59,7 @@ import { installerChampsPhage, marquerMortsPhage, enterrerPhage } from './rivale
 import { etapeExpression, parametresCellule } from './evolution/expression.js';
 import { evaluerMarques } from './evolution/marques.js';
 import { ouvrirPiocheDue } from './evolution/pioche.js';
+import { suivreCoeurs } from './viser-coeur.js';
 import { installerTraiter, finirMercis, marquesDeLActe } from './traiter.js';
 import { installerRetenue, repousserColonies, calculerApercusRetenue } from './retenue.js';
 import { installerSitesOrgane, majSitesOrgane } from './organes/sites-organe.js';
@@ -161,6 +162,8 @@ export function installerRegles(monde, options = {}) {
   etape(monde, 'coeurs', etapeCoeurs);
   etape(monde, 'mucus', effacerMucus, { periode: 10, phase: 9 });
   etape(monde, 'gisements', releverGisements, { periode: 10, phase: 9 });
+  // (décision 212 a du J3, lot T2b-7) les ordres du joueur posés sur le cœur d'une rivale le suivent, après son pas et avant le relevé des épingles
+  etape(monde, 'viser', suivreCoeurs, { periode: 10, phase: 9 });
   etape(monde, 'intentions', verifierIntentions, { periode: 10, phase: 9 });
   // J3-04 : les tissus passifs (cuirasse, grenier, gaine), au bloc 1/s, après les intentions (tissu.js) ; rien avant l'acte II
   installerTissusPassifs(monde);

@@ -93,11 +93,13 @@ test('J2-10 a : six pas de contact de suite où la pression nette dépasse la te
   assert.ok(monde.etatJ2.mercis.every(l => l.org === 0 && l.compte === 0 && l.fin === -1), 'lignes libres');
 });
 
-test('J2-10 a : un pas sans pression remet le compte à 0 ; la merci demande alors six nouveaux pas', () => {
+// (refondu, décision 210-1 du J3, lot T2b-7 : un pas sans pression retire un pas au compte. Forme d'avant : « un pas sans pression remet le compte à 0 ; la merci demande alors six
+// nouveaux pas », à merci au tic 91, le sixième pas après la remise à 0.)
+test('J2-10 a : un pas sans pression retire un pas au compte ; la merci demande de le regagner', () => {
   const s = scene(), { monde } = s;
   const suite = [3, 3, 3, 0, 3, 3, 3, 3, 3, 3];
   suite.forEach((F, p) => pas(s, 1 + 10 * p, F));
-  assert.deepEqual(evs(monde, 'coeurAMerci').map(e => e.tic), [91], 'à merci au sixième pas après la remise à 0');
+  assert.deepEqual(evs(monde, 'coeurAMerci').map(e => e.tic), [71], 'trois, deux, puis quatre de plus : à merci au huitième pas');
 });
 
 test('J2-10 a : le compte de la merci est un état déclaré (instantané, reprise, empreinte)', () => {

@@ -25,7 +25,7 @@ const MUTATIONS = [
   ['E7', 'rien de mangé : une durée sans fin', VA, 'v > DEBIT_MIN ? v : 0', 'm.n > 2 ? Math.max(1e-9, v) : 0', duree],
   ['E8', 'deux relevés suffisent : cinq secondes', VA, 'm.n > 2 ? 10 *', 'm.n > 1 ? 10 *', duree],
   ['E9', 'le reliquat oublié', VA, 'RELIQUAT + reste / (debit', 'reste / (debit', duree],
-  ['E10', 'le panneau ne lit pas le débit mesuré', VA, 's.dite = arrondirDuree(dureeVivres(reste, s.debit), s.dite);', 's.dite = arrondirDuree(dureeVivres(reste), s.dite);', duree],
+  ['E10', 'le panneau ne lit pas le débit mesuré', VA, 's.dite = arrondirDuree(dureeVivres(reste, s.debit), dite);', 's.dite = arrondirDuree(dureeVivres(reste), dite);', duree],
   ['E11', 'un flocon de plus ne se voit qu\'au relevé d\'après', VA, ' || reste - m.vu > MONTE || reste - m.vu < -CHUTE) m.n', ') m.n', duree],
   ['E12', 'avant la mesure, le même débit pour tous', VA, '1.3 + reste / 600', '1.5', duree],
   // S : les états
@@ -40,7 +40,7 @@ const MUTATIONS = [
   ['S9', 'deux minutes dites ne redescendent qu\'à 72 s', VA, 'dite < 120 || (dite === 120 && duree < 120) ?', 'dite < 120 ?', duree],
   // P : les phrases
   ['P1', 'la durée sans sa condition', A1, "}, si elle ne prend rien d'autre.`", '}.`', duree],
-  ['P2', '« attendre ne suffira pas » ne nomme pas l\'autre voie', A1, 'Prive-la de flocons ou presse son cœur, ${pas}', 'Prive-la de flocons, ${pas}', duree],
+  ['P2', '« attendre ne suffira pas » ne nomme pas l\'autre voie', A1, '${pas} s de suite, ou presse son cœur ${pas} s. Il a', '${pas} s de suite. Son cœur a', duree],
   ['P3', '« attendre ne suffira pas » oublié', A1, ' : attendre ne suffira pas.`', '.`', duree],
   ['P5', 'le portrait ne prévient pas', A1, "etat === 1 ? `Azur a ${dureeEnMots(sec)} de sucre : n'attends pas`", "etat === 9 ? `Azur a ${dureeEnMots(sec)} de sucre : n'attends pas`", duree],
   ['P6', 'le flocon de plus dit des S', A1, '`Un flocon de plus : ${dureeEnMots(sec)} à manger`', '`Un flocon de plus : encore ${sec}\\u00a0S`', duree],
@@ -48,6 +48,7 @@ const MUTATIONS = [
   ['P8', 'une trame sans suivi ne sait pas le temps restant', HU, 'etatVivres(duree, reste < 0 ? -1 : reste / 10)', '0', duree],
   ['P9', 'un cœur assiégé dit sa durée', VA, 'if ((V[VO_SIEGE] & VO_ASSIEGEE) === 0) p.condition', 'p.condition', duree],
   ['P10', 'la faim ne se dit plus', VA, 'M[VI_FAIM] === 1 ? 1 : 0);', '0);', duree],
+  ['P11', 'le sucre de plus s\'explique quand la durée dite n\'a pas bougé', VA, ' && s.dite > dite) {', ') {', ['tests/dit-vrai-203.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

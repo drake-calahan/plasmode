@@ -52,9 +52,9 @@ test('207-2 : deux états, au temps restant près : la durée et sa condition, �
 test('207-2 : au panneau et au portrait, chaque état a sa phrase, et celle qui ne finira plus nomme l\'autre voie', () => {
   // 300 S, à 1,8 S par seconde et vingt secondes de plus : 3 min 7
   assert.deepEqual(dit([[600, [300, A]]]), ['Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 3 min, si elle ne prend rien d\'autre.', 'Azur a 3 min de sucre sans autre flocon']);
-  assert.deepEqual(dit([[4500, [300, A]]]), ['Prive-la de flocons ou presse son cœur, 6 s de suite. Il a encore à manger pour 3 min : attendre ne suffira pas.', 'Azur a 3 min de sucre : n\'attends pas']);
+  assert.deepEqual(dit([[4500, [300, A]]]), ['Prive-la de flocons 6 s de suite, ou presse son cœur 6 s. Il a encore à manger pour 3 min : attendre ne suffira pas.', 'Azur a 3 min de sucre : n\'attends pas']);
   // une minute avant la fin, pareil : le priver de flocons reste une voie, l'écran ne la ferme pas
-  assert.deepEqual(dit([[5400, [300, A]]]), ['Prive-la de flocons ou presse son cœur, 6 s de suite. Il a encore à manger pour 3 min : attendre ne suffira pas.', 'Azur a 3 min de sucre : n\'attends pas']);
+  assert.deepEqual(dit([[5400, [300, A]]]), ['Prive-la de flocons 6 s de suite, ou presse son cœur 6 s. Il a encore à manger pour 3 min : attendre ne suffira pas.', 'Azur a 3 min de sucre : n\'attends pas']);
   assert.deepEqual(dit([[600, [45, A]]])[0], 'Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 50 s, si elle ne prend rien d\'autre.');
   // la faim se dit avec la durée, tant qu'attendre peut suffire
   assert.deepEqual(dit([[600, [45, A, 1]]]), ['Prive-la de flocons, 6 s de suite. Azur a faim : plus que 50 s à manger, si elle ne prend rien d\'autre.', 'Azur a faim : plus que 50 s de sucre']);
@@ -62,7 +62,7 @@ test('207-2 : au panneau et au portrait, chaque état a sa phrase, et celle qui 
   // le siège et la pression gardent les leurs
   assert.deepEqual(dit([[600, [0, 0, 1], 3, F.VO_ASSIEGEE]]), ['Son cœur ne mange plus : 6 s de suite (3/6)', 'Le cœur d\'Azur ne mange plus : 3 s sur 6']);
   assert.equal(dit([[600, [0, 0, 1], 0, F.VO_ASSIEGEE]])[0], 'Son cœur ne mange plus : 6 s de suite (0/6)');
-  assert.deepEqual(dit([[600, [300, A], 2]]), ['Son cœur est pressé : 6 s de suite (2/6)', 'Le cœur d\'Azur est pressé : 2 s sur 6']);
+  assert.deepEqual(dit([[600, [300, A], 2]]), ['Son cœur est pressé : 2 s sur 6', 'Le cœur d\'Azur est pressé : 2 s sur 6']);
 });
 
 test('207-2 : aucune masse, aucun « à temps », aucun « trop tard », nulle part dans ces phrases', () => {
@@ -112,6 +112,6 @@ test('207-2 : un flocon de plus dit la durée neuve, pas des S', () => {
 
 test('207-2 : une trame sans suivi de la page dit la même chose, sans rien mesurer ; sans le champ 51, la phrase d\'avant', () => {
   assert.equal(modele(lire(600, [300, A]), null, [1400, 966]).bandeau.panneau.condition, 'Prive-la de flocons, 6 s de suite. Son cœur a encore à manger pour 3\u00a0min, si elle ne prend rien d\'autre.');
-  assert.equal(modele(lire(5400, [300, A]), null, [1400, 966]).bandeau.panneau.condition, 'Prive-la de flocons ou presse son cœur, 6 s de suite. Il a encore à manger pour 3\u00a0min : attendre ne suffira pas.');
+  assert.equal(modele(lire(5400, [300, A]), null, [1400, 966]).bandeau.panneau.condition, 'Prive-la de flocons 6 s de suite, ou presse son cœur 6 s. Il a encore à manger pour 3\u00a0min : attendre ne suffira pas.');
   assert.equal(voiesRivale(0, 6, 47, 32, false).condition, 'Prive-la de flocons : 6 s de suite (0/6)');
 });
