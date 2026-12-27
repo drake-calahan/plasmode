@@ -46,6 +46,8 @@ const MUTATIONS = [
   ['J5', 'la Morsure loin de son cœur', PC, 'if (P[j] === AZUR && d > 0 && d < dm && auContact', 'if (P[j] === AZUR && d > 0 && (d > dm || dm === Infinity) && auContact', scripte],
   ['J6', 'la Poussée redonnée aussitôt', PC, ' || vue.tic - memoire.poussee < DELAI_POUSSEE) continue;', ') continue;', scripte],
   ['J7', 'aucune Poussée', PC, "sortie.push({ type: 'pousser', epingle: E[b + EP_NUMERO] }); libres--;", '', scripte],
+  ['J8', 'la Morsure à vingt cases au plus', PC, 'MORD_DE_LOIN = 32,', 'MORD_DE_LOIN = 20,', scripte],
+  ['J9', 'la Morsure de partout', PC, 'MORD_DE_LOIN = 32,', 'MORD_DE_LOIN = 99,', scripte],
   // L : le lieu
   ['L1', 'le centre garde ses 1 404 S', LC, '"x": 49, "y": 57, "rayon": 2, "parCellule": 24', '"x": 49, "y": 57, "rayon": 2, "parCellule": 108', lieu],
   ['L2', 'le flocon d\'Azur garde ses 520 S', LC, '"x": 92, "y": 57, "rayon": 2, "parCellule": 65', '"x": 92, "y": 57, "rayon": 2, "parCellule": 40', lieu],

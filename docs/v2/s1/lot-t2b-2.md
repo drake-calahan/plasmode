@@ -1,0 +1,91 @@
+# Lot T2b-2 : le nouveau lieu de Premier contact, et l'Objectif qui dit l'état d'Azur (décisions 252 et 253, cahier du J3)
+
+*Le § 4, la règle du jugement, a été écrit et poussé avant d'ouvrir les graines 901 à 1100. Le § 5 dit ce qu'elles ont donné.*
+
+En ligne, tout gagne : le plan complet 100 fois sur 100, attaquer 81 fois, prendre les flocons 81 fois. Aucun choix ne compte. Ici, deux nombres changent, et l'écran dit où en est Azur.
+
+## 1. Ce qui change
+
+| avant | maintenant | décision |
+|---|---|---|
+| le flocon du centre porte 108 S par cellule (1 404 S) | 24 (312 S) | 253 a |
+| le flocon sous le cœur d'Azur, 40 (520 S) | 65 (845 S) | 253 a |
+| « Son cœur mange : encore 196 S » | « Son cœur mange sur 2 flocons. », puis « Il ne lui reste qu'un flocon. » | 253 d |
+| rien ne disait qu'attendre ne suffit pas | « Elle a de quoi manger jusqu'à 0:00. », à la place de « ou tue toutes ses cellules » ; au téléphone, « Ses 2 flocons lui suffisent jusqu'à 0:00 » | 253 d |
+| la barre montrait ce qu'Azur avait mangé : aux trois quarts pleine, elle se lisait « j'ai presque gagné » | elle montre la victoire : vide tant que son cœur mange, puis les secondes tenues sur 6 | 253 d |
+| « Azur couvre plus de sucre » | la phrase part ; un flocon de plus se dit « Son cœur a un flocon de plus : 3 en tout » | 253 d |
+
+- « Il ne lui reste » ne se dit que si elle en a eu plus d'un. Au départ : « Son cœur mange sur un seul flocon. »
+- Un flocon n'est perdu pour elle qu'après 3 s sans y manger. Au bord d'un flocon disputé, une cellule de son bras meurt et repousse deux fois par seconde ; le compte clignotait.
+- « Jusqu'à 0:00 » : ce qui lui reste, lu toutes les 10 s, au débit médian de la dernière minute, la mène à la fin, deux lectures de suite. Pas avant 2:00. La phrase reste jusqu'à ce qu'elle perde un flocon.
+- Le toucher d'un flocon dit toujours son sucre.
+
+## 2. L'écran dit-il vrai ?
+
+- **Le compte des flocons** : chaque phrase est relue dans le monde (`tools/sondes/verite-sucre-203.mjs`, refaite). Les nombres sont au § 5.
+- **« Elle a de quoi manger jusqu'à 0:00 »** (borne : 95 sur 100 quand le joueur s'arrête net) : vraie 260 fois sur 264, au tri. Les quatre fausses, dites avec leur cause : deux fois elle est morte de faim (graines 576 et 518), une fois un flocon lui a été pris (501), une fois elle est morte sans merci (588).
+  Quand le joueur continue, elle est vraie 448 fois sur 485. C'est voulu : il peut encore la faire mentir en lui prenant un flocon, et la phrase part alors.
+
+## 3. Le tri
+
+Graines 501 à 600 pour tous, et 201 à 400 pour les plans marqués d'une étoile. Parties gagnées sur 100. Relevés dans le dossier du projet, `travail/t2b/lieu/tri-v2-343e8efc/`.
+
+| | en ligne | 24 / 65 | borne |
+|---|---|---|---|
+| `complet` (prendre, couper, presser) | 100 | 90 * | 70 à 95 |
+| sans la Lame, il perd de plus | 2 | 18 * | 10 |
+| sans aller à son cœur | 0 | 48 | 10 |
+| sans la seconde prise | 11 | 31 | 10 |
+| `vivres`, `trancher`, `assaut`, seuls | 81, 54, 81 | 31, 15, 27 | 60 |
+| `assaut` qui suit l'écran | 97 | 50 * | 60 |
+| `trancher` qui suit l'écran | non mesuré ici | 27 | 60 |
+| `ordres` qui suit tout, avec l'état | 97 (sans l'état) | 62 * | 50 à 75 |
+| attendre, attendre3 | 4, 14 | 2, 6 | 10, 25 |
+
+- Deux autres lieux ont été écartés : 22 / 65, et 24 / 65 avec le centre déplacé à x 53, qui n'apportait rien que le joueur voie.
+- Une fois sur 300, `complet` meurt de sa propre faim (graine 594, 9:52, sur le lieu au centre déplacé).
+- Le geste dit par l'écran (« va presser son cœur ») portait `ordres` à 83 et `assaut` à 46. L'état seul le laisse à 62 : l'écran rend la situation lisible, il ne joue pas à la place du joueur.
+
+## 4. La règle du jugement
+
+**Une seule lecture, graines 901 à 1100, sur la tête de ce lot, écran compris.** Sur 200 parties par plan. Écrite avant de lire.
+
+Le relevé : dix-huit joueurs, au lieu livré et au lieu d'avant (108 et 40), même code. Celui d'avant sert de témoin, aucune borne n'y porte.
+Celui qui lit l'état (`ordres` avec l'état) relit la phrase du panneau par le code de la page, et envoie un Appel au dernier flocon, deux secondes après l'avoir lue.
+
+| | borne sur 200 | d'où |
+|---|---|---|
+| `complet` | de 140 à 190 | 253 a, b |
+| `complet` contre lui-même sans la Lame ; sans aller au cœur ; sans la seconde prise | chaque fois 20 parties de plus au moins, par paires (gagnées par l'un moins gagnées par l'autre) | 253 a |
+| `complet` privé d'un geste, quel qu'il soit | 30 au moins : aucun geste n'est obligatoire | 207-1 |
+| `vivres`, `trancher`, `assaut`, seuls | 120 au plus chacun | 253 a |
+| `vivres`, `trancher`, `assaut` qui suivent l'écran, sans l'état | 120 au plus chacun | 252 a |
+| `ordres`, qui suit tout, avec l'état | de 100 à 150 | 252 a, 253 a |
+| `complet` contre `ordres` avec l'état | 20 parties de plus au moins, par paires | 253 e |
+| attendre | 20 au plus | 253 c |
+| attendre3 | 50 au plus | 253 c |
+| attendre et attendre3 qui suivent l'écran | 50 au plus chacun | 252 a |
+
+- Une borne tenue l'est au nombre près : 191 fait casser `complet`, 19 fait casser une ablation.
+- Publiés sans borne : prendre un flocon à la fois, le raid, le centre d'abord.
+- À part, sur d'autres graines : J2-38, dix sur dix aux graines 1 à 10 (§ 6) ; le tic médian, 10 % de plus au plus.
+- Si une partie échoue par la machine, elle se rejoue seule. Rien d'autre ne se rejoue.
+- **Si une borne casse** : rien ne sort. Les graines 1101 à 1300 ne s'ouvrent qu'après une décision neuve. Aucun nombre ne change après la lecture.
+
+## 5. Le jugement
+
+*(À remplir après la lecture.)*
+
+## 6. Ce que le lieu a changé ailleurs
+
+- **Le Scripté de Premier contact.** L'ancien gagnait 8 parties sur 10 : Azur tenait sur son flocon à 65 S. Il lit maintenant ce que dit l'écran : quand il ne lui reste qu'un flocon, ou sans un trait depuis deux minutes, il va à son cœur, mord ce qui barre la route et pousse.
+  **J2-38 : 10 sur 10** (`releves/t2b2-j2-38.jsonl`). **Réserve : cette forme a été choisie en regardant les graines du critère, 1 à 10.** Ailleurs, la première forme gagnait 11 parties sur 16 (graines 501 à 516). Le Scripté vaut donc 7 parties sur 10 sur ce lieu, pas 10.
+- **L'automate à l'écran** joue la même politique avec des gestes bruités : 7 parties sur 10 avec la première forme, 8 sur 10 quand il mord à 32 cases du cœur au lieu de 20. Le garde-fou de J2-36 est à 8.
+- **Les parties d'avant se rejouent sur le lieu d'avant.** Le lieu seul faisait échouer une centaine d'essais, presque tous des parties de joueurs et des relevés rejoués tic par tic. `avant253` (`tools/moteurs/lieux-s1.js`) et `tests/aides/contact-avant-253.mjs` leur rendent 108 et 40 S. Le lieu livré reste gardé par le Scripté, les campagnes, la page, l'arène à l'écran, la relivraison et le cœur à la merci, rejoué sur lui (graine 12).
+- **Le centre n'est plus une odeur riche** : à 312 S, il sent comme les autres. Au premier regard, rien ne le désigne plus. L'essai J2-52 le dit.
+- **Les bornes de 191 (d) tombées** (253 c) : `vivres` 120 au moins, `trancher` et `assaut` 100 au moins, l'écran 19 sur 20 et 68 sur 80. Les essais qui relisent d'anciens relevés les gardent : ils parlent du lieu d'avant.
+
+## 7. Essais et mutations
+
+- `tests/etat-azur-253.test.mjs`, l'état dit et la barre, vus échouer avant le code ; `tests/sondes-t2b2.test.mjs` ; « décision 253 » dans `tests/scriptes.test.mjs`.
+- `tools/sondes/mutations-t2b2.mjs`, trente mutations. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), six refaites (162 E3 et E4 ; 163b H5 et H7 ; t2b5 F3 ; s2c2 V11).

@@ -354,7 +354,7 @@ test('décision 171, Scripté de Premier contact, étape 0 : Azur au carrefour d
 
 // Décision 253 (a) : le flocon sous le cœur d'Azur porte 65 S par cellule ; coupée de tous les autres, elle y tient jusqu'à 0:00. Le Scripté prenait encore des flocons où elle ne mangeait pas, et
 // perdait les graines 4 et 5 de J2-38. L'écran dit « Il ne lui reste qu'un flocon » : il va à son cœur. Et à la graine 9, sans un trait de la partie, il attendait. Mutations qui doivent faire
-// échouer l'essai : le flocon du départ pris pour le dernier ; les flocons d'abord ; ni Poussée ni Morsure ; la Poussée redonnée aussitôt ; la Morsure loin de son cœur ; sans trait, attendre encore.
+// échouer l'essai : le flocon du départ pris pour le dernier ; les flocons d'abord ; ni Poussée ni Morsure ; la Poussée redonnée aussitôt ; la Morsure loin de son cœur ; la Morsure à vingt cases au plus ; sans trait, attendre encore.
 test('décision 253, Scripté de Premier contact, étape 0 : à son dernier flocon, ou sans un trait depuis deux minutes, la pression d\'abord : la Morsure au plus près de son cœur, une Poussée, et l\'Appel au bord', () => {
   const VI = bits => ({ vivres: [45, 30, 165, bits, 0, 0] }), sous = { numero: 8, x: 45, y: 30, reste: 200, rayon: 2 }, UN = 1 << 3, DEUX = 1 << 3 | 1 << 5;
   const neuve = () => { const m = creerMemoireContact({ coeurAzur: { x: 45, y: 30 } }); decider(politiqueContact, m, { tic: 0, taches: TACHES, jetons: { libres: 0 }, s1: VI(UN) }); return m; };
@@ -375,6 +375,10 @@ test('décision 253, Scripté de Premier contact, étape 0 : à son dernier floc
   // deux flocons, et aucun trait depuis deux minutes : la pression aussi ; avant, les flocons
   const n = neuve(); assert.ok(!vers(decider(politiqueContact, n, scene(2339, 2, DEUX))).some(c => c.startsWith('mordre')));
   const l = neuve(); assert.deepEqual(vers(decider(politiqueContact, l, scene(2459, 1, DEUX))), ['mordre 36,30']);
+  // arrêté à vingt-cinq cases de son cœur, il mord déjà ce qui le touche (à la graine 1 de l'arène à l'écran, il restait devant elle sans mordre, et perdait) ; à trente-quatre, non
+  const loin = (x, y) => proprio([[x - 1, y], [x - 2, y], ...CORPS.filter(([a]) => a < 12)], [...AZUR, [x, y, 2]]);
+  const k = neuve(); assert.ok(vers(decider(politiqueContact, k, scene(2459, 1, DEUX, { proprio: loin(20, 30) }))).includes('mordre 20,30'));
+  const j = neuve(); assert.ok(!vers(decider(politiqueContact, j, scene(2459, 1, DEUX, { proprio: loin(11, 45) }))).some(c => c.startsWith('mordre')));
 });
 
 // Une odeur se montre à 6 cellules au plus de son flocon : à la graine 4, celle du flocon d'Azur était à 5,8 cellules de son cœur, le

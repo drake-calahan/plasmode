@@ -27,7 +27,7 @@
  },
  "contact": {
   "decision": "décision 253 a du J3 (lot T2b-2 : le flocon du centre à 24 S par cellule, celui sous le cœur d'Azur à 65 ; relivraison selon la décision 62 d ; relevé joué au conteneur, sans run CI)",
-  "commit": "338f2459",
+  "commit": "f7338f45",
   "run": null,
   "releves": [
    "docs/v2/s1/releves/t2b2-j2-38.jsonl"
