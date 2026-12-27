@@ -77,8 +77,9 @@ const MUTATIONS = [
   ['D15', 'l\'heure est celle d\'une seconde plus tôt', FI, 'const heure = t => duree(t + 1);', 'const heure = t => duree(t - 9);', car],
   ['D16', 'le Relier qui recoud n\'est pas nommé', CD, "if (E === vue.epingles && cheminRelier(vue, r)?.some(c => nees.includes(c))) return 'relier'; continue;", 'continue;', car],
   ['D17', 'la page ne donne pas le suivi à la carte', JP, 'detour: ressenti.modele.detour, ', '', car],
-  ['D18', '« resté relié » quand une coupe a détaché le flocon', FI, 'coupes.length > 0 && detour.coupes.some(c => c.flocon) ? DETOUR_REPRIS : victoireLieu', 'victoireLieu', car],
-  ['D19', 'détaché, même quand le flocon a tenu', FI, 'detour.coupes.some(c => c.flocon) ? DETOUR_REPRIS', 'detour.coupes.length > 0 ? DETOUR_REPRIS', car],
+  // (T2b-12, décision 226 c) D18 et D19 visaient « coupes.length > 0 && detour.coupes.some(c => c.flocon) ? DETOUR_REPRIS : victoireLieu » ; la même règle est dans victoireDetour, avec une troisième fin
+  ['D18', '« resté relié » quand une coupe a détaché le flocon', FI, 'd.coupes.some(c => c.flocon) ? DETOUR_REPRIS : d.lache === true ? DETOUR_RELIE : null', 'null', car],
+  ['D19', 'détaché, même quand le flocon a tenu', FI, 'd.coupes.some(c => c.flocon) ? DETOUR_REPRIS', 'd.coupes.length > 0 ? DETOUR_REPRIS', car],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
