@@ -207,3 +207,13 @@ Lignes touchées dans les fichiers où travaille T2b-4 :
 | textes/acte2.js | après `LIGNE_REMPLACER` | `LIGNES_REMPLACER` |
 | textes/ordres.js | `BULLES` | trois mots de la Morsure déplacée |
 | textes/ressenti.js | les messages ; après `ligneRupture` | cinq phrases de [Remplacer], `morsureRestee` ; `BOUCLE_PERDUE`, `ligneBoucle` |
+
+## 13. 211 (d) : la Poussée contourne Azur
+
+### La condition, écrite avant de lire les graines qui jugent
+
+Graines du jugement : 2601 à 2800, jouées une fois. Le tri s'est arrêté à la graine 40. « Aucun plan ne perd » veut dire, ici :
+
+1. toutes les bornes de 191 (d) tiennent, et `ordres` ne gagne pas moins que `vivres` ;
+2. trois joueurs qui poussent, `vivres+`, `trancher+` et `assaut`, 200 parties chacun, la règle neuve contre celle d'avant, graine par graine. Un plan perd si ses parties perdues par la règle dépassent celles qu'elle gagne de plus que la racine de leur somme. Les trois plans réunis se jugent de même ;
+3. les deux témoins expliquent le résultat, ils ne le rachètent pas : la même Poussée un tic plus tard dit la taille du hasard ; la même Poussée vers un point sans intérêt dit ce que coûte une Poussée de plus.
