@@ -680,7 +680,7 @@ async function demarrer() {
     if (ecranJ2) {
       optionsEcranJ2.solidite = solidite; optionsEcranJ2.besoins = besoins; optionsEcranJ2.traces = traces; optionsEcranJ2.muets = entreeLentilles.muets; optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
-      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; entreeSignes.temps = temps; entreeSignes.vuAu = suiviAzur.perdu.au; if (signes.image(ecranJ2.contexte(), entreeSignes) > 0) hud.image(m); }   // (228 c) un signe neuf a ôté le nom d'une structure
+      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; entreeSignes.temps = temps; entreeSignes.feuille = etat.feuille; entreeSignes.vuAu = suiviAzur.perdu.au; if (signes.image(ecranJ2.contexte(), entreeSignes) > 0) hud.image(m); }   // (228 c) un signe neuf a ôté le nom d'une structure
       // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve » ; (m3 de contre-l2-5.md) sans
       // allocation : l'entrée est reprise d'une image à l'autre, et pageVue() rend la page sans copie
       entreeCarnet.rang = rangJ2; entreeCarnet.page = carnet.pageVue();
@@ -711,7 +711,7 @@ async function demarrer() {
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false, muets: null }, sortieHud = {};
-  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null };   // reprise d'une image à l'autre
+  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, feuille: null, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite

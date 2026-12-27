@@ -165,14 +165,15 @@ test('238 b et 241 : sans place pour son mot, pas de signe ; un mot plus court d
 test('238 b : tant que tu la touches, aucun compte ne court : « Garde le contact » ; elle parle de nouveau quand tu la lâches', () => {
   const contre = segment(66, 45, 79, 32), corps = [...CORPS, ...segment(66, 46, 66, 48), ...contre], q = pageDe(vue({ coeur: [-1, -1], gris: PART, corps, seconds: [elle()], coeurs: [COEUR] })), [o] = signe(q, 'part'); assert.ok(o); assert.match(net(o.texte), /^Garde le contact( : pas de second cœur)?$/); assert.doesNotMatch(net(o.texte), /\d/);
 });
-test('241 b : ta part coupée dit « Ton second cœur dans 17 s », puis « Ton second cœur » ; sans place pour le mot, rien', () => {
+test('241 b : ta part coupée dit « Ton second cœur dans 17 s », puis « Ton second cœur » ; sans place pour le mot, son signe seul (247)', () => {
   const corps = [...CORPS, ...MIENNE], second = { x: 38, y: 30, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true }, moi = [1, E.attend, 38, 30, 480, 18, 1, 1];
   for (const [l, h] of TAILLES) {
     const q = pageDe(vue({ tic: 310, corps, coeurs: [COEUR], seconds: [moi] }), { l, h }), [o] = signe(q, 'part'); assert.deepEqual([o.nom, o.couleur, o.azur, net(o.texte)], ['creux', OR, false, 'Ton second cœur dans 17 s'], `${l}`); conforme(o.texte);
     const r = pageDe(vue({ corps, coeurs: [COEUR, second] }), { l, h }), [s] = signe(r, 'secondCoeur'); assert.deepEqual([s.nom, s.couleur, s.azur, net(s.texte)], ['creux', OR, false, 'Ton second cœur'], `${l} ; forme d'avant : un cœur creux, sans mot`); assert.ok(loin(milieu(s), la(r, 38, 30)) < 0.6, 'sur sa place'); conforme(s.texte);
     // ton vrai cœur est tout près, à droite, où le mot irait d'abord : ni la pastille ni son mot ne le couvrent
     const z = pageDe(vue({ corps: [...CORPS, ...segment(40, 72, 54, 72)], coeurs: [{ ...COEUR, x: 52, y: 72 }], seconds: [[1, E.attend, 42, 72, 480, 18, 1, 1]] }), { l, h }), [w] = signe(z, 'part'), k = z.s.coeurs[0]; assert.ok(w, `${l}`); assert.ok(Math.hypot(Math.max(0, Math.abs(w.x - k.x) - w.l / 2), Math.max(0, Math.abs(w.y - k.y) - w.h / 2)) > k.r, `${l} : ton cœur se voit`);
-    assert.deepEqual(signe(pageDe(vue({ corps, coeurs: [COEUR, second] }), { l, h, mots: PLEINE }), 'secondCoeur'), []); assert.match(net(r.au(38, 30)), /^Ton second cœur : /);
+    // (décision 247) un état durable garde son signe, là où il est, quand son mot n'a pas de place. Forme d'avant (241) : « sans place pour le mot, rien »
+    const seul = pageDe(vue({ corps, coeurs: [COEUR, second] }), { l, h, mots: PLEINE }), [n] = signe(seul, 'secondCoeur'); assert.deepEqual([n.nom, n.couleur, n.texte], ['creux', OR, null], `${l}`); assert.ok(loin(n, la(seul, 38, 30)) < 0.6, `${l} : sur sa place`); assert.match(net(r.au(38, 30)), /^Ton second cœur : /);
   }
 });
 
@@ -251,9 +252,9 @@ test('244 : une place gardée (la croix d\'un bras coupé, et le bout d\'un file
     assert.ok(signe(deux, genre)[0]?.texte, `${l}, ${k} : il a une autre place`);
   }
 });
-test('241 : trois mots au plus, et aucun signe d\'attente sans le sien : une part, un second cœur, une pression, un cœur sans sucre', () => {
+test('241 : trois mots au plus, et aucun signe d\'attente sans le sien : une part, une pression, un cœur sans sucre', () => {
   const corps = [...CORPS, ...MIENNE], second = { x: 38, y: 30, tresor: [3, 0, 0], plafond: [40, 0, 0], provisoire: true }, lieux = [[20, 70], [82, 32], [30, 84], [50, 84]], gris = lieux.flatMap(([x, y]) => bloc(x - 2, y - 2, 6, 6));
-  for (const [l, h] of TAILLES) { const q = pageDe(vue({ gris, corps, compte: 3, coeurs: [COEUR, second], seconds: lieux.map(([x, y], k) => elle({ x, y, tic: 480 - 10 * k })) }), { l, h }); assert.equal(ecrits(q).length, TEXTES_MAX, `${l} : ${ecrits(q).join(' | ')}`); assert.equal(ecrits(q)[0], 'À ta merci dans 3 s'); for (const o of q.signes.pose) if (['part', 'secondCoeur', 'coeur'].includes(o.genre)) assert.notEqual(o.texte, null, `${l} : ${o.genre} muet`); }
+  for (const [l, h] of TAILLES) { const q = pageDe(vue({ gris, corps, compte: 3, coeurs: [COEUR, second], seconds: lieux.map(([x, y], k) => elle({ x, y, tic: 480 - 10 * k })) }), { l, h }); assert.equal(ecrits(q).length, TEXTES_MAX, `${l} : ${ecrits(q).join(' | ')}`); assert.equal(ecrits(q)[0], 'À ta merci dans 3 s'); for (const o of q.signes.pose) if (['part', 'coeur'].includes(o.genre)) assert.notEqual(o.texte, null, `${l} : ${o.genre} muet`); assert.equal(signe(q, 'secondCoeur').length, 1, `${l} : (247) ton second cœur garde son signe ; forme d'avant : il se taisait avec son mot`); }
 });
 test('241 : « Les signes » disent ce que la carte montre : la goutte pleine n\'y est plus', () => {
   const L = legendeSignes(['appel', 'poussee', 'morsure', 'traiter']), l = cle => { const s = L.find(q => q.cle === cle); return s && net(`${s.nom} : ${s.dit}`); }; assert.equal(l('mange'), undefined);

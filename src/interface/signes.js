@@ -47,6 +47,8 @@ const TAU = 2 * Math.PI, PLEIN = [], ARRETEE = texteRefus(COMMANDES.couper, RAIS
 const PIVOT = 0.25;
 /** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
 const ANNONCE = 60, SOUCHE_AZUR = 2;
+/** (247) Un état durable se dit une première fois tant de tics ; puis après le compte d'un combat. */
+const DURABLE = 100;
 /** (241 b) Un manque de sucre se dit au second pouls : la moitié ne dure qu'un pouls, et personne ne les lit. */
 const POULS = 60;
 /** (241 d) Un mur parle à tant de cases du sol : plus loin, c'est le noir autour du lieu. (238 c) Ses épingles à côté des tiennes : d'une largeur de tête, puis de deux. */
@@ -61,7 +63,7 @@ const RANGS = Object.freeze({ ciseaux: rangDe('ciseaux'), coeur: rangDe('coeurAz
 /** (219 d, 232 d) L'épingle d'une rivale : sa hauteur, et la largeur de sa tête, en px, celles de la tienne à toute échelle (forme d'avant : 22 et 13, à l'échelle de l'écran). */
 const HAUT_ORDRE = SOMMET_EPINGLE, LARGE_ORDRE = 2 * RAYON_TETE;
 /** Un second cœur, en clé : une part porte 2000 et son numéro, le tien 2900 et son rang, le sien cette clé et sa cellule ; ses ordres, une autre ; le mot d'un combat, une autre encore ; celui d'un bras coupé, son épingle, ou la cellule de sa croix. */
-const CLE_SECOND = 5e7, CLE_ORDRE = 2e7, CLE_MOT = 3e7, CLE_COUPE = 4e7, CLE_CROIX = 4.5e7;
+const CLE_SECOND = 5e7, CLE_ORDRE = 2e7, CLE_MOT = 3e7, CLE_COUPE = 4e7, CLE_CROIX = 4.5e7, CLE_MIEN = 2900, CLE_FAIM = 3000, CLE_PERDU = 4000;
 /** (228 a) « Bras coupé » passe à une autre part quand elle est plus grosse d'un dixième. */
 const AVANCE_BRAS = 1.1;
 
@@ -163,7 +165,8 @@ export function creerSignes() {
   // (237 b) … et une croix ? Le joueur y pose le doigt : la boîte entière lui laisse la place
   function surCroix(x, y, l, h) { const R = reserves.t; for (let k = fermes; k < reserves.n; k++) if (Math.abs(x - R[4 * k]) < (l + R[4 * k + 2]) / 2 && Math.abs(y - R[4 * k + 1]) < (h + R[4 * k + 3]) / 2) return true; return false; }
   // (241 a) le mot d'un combat et « Bras coupé » se posent comme si les mots des autres bras n'étaient pas là : ceux-ci leur laissent la place à la même image (ecrireLa)
-  const passeDevant = o => o.genre === 'perte' || o.genre === 'brasCoupe';
+  // (247) … sauf le compte d'un combat servi après eux : il prend ce qui reste
+  let apres = false; const passeDevant = o => (o.genre === 'perte' && !apres) || o.genre === 'brasCoupe';
   function libre(o, x, y, ecart = o.ecart) {
     if (dehors(x, y, o.l, o.h) || touche(o, x, y, reserves.n)) return false;
     for (let k = 0; k < marques.length; k++) { const q = marques[k]; if (q !== o && q.demandee && q.montree && !(q.genre === 'bras' && passeDevant(o)) && Math.abs(x - q.x) < (o.l + q.l) / 2 + 2 && Math.abs(y - q.y) < (o.h + q.h) / 2 + 2) return false; }
@@ -336,9 +339,31 @@ export function creerSignes() {
       cheminer(o); if (q.mot) { parlee = q; fleche = o; }
     }
   }
-  // après toutes les flèches : les mots leur laissent la place. (228 a) d'abord « Bras coupé », puis celui du combat
-  let leDit = null;     // le mot du combat, à cette image
-  function motsCourts() { leDit = null; motDuBras(); if (parlee !== null) motDe(parlee, fleche); }
+  // après toutes les flèches : les mots leur laissent la place. (228 a) d'abord « Bras coupé ». (247) puis les bras arrêtés, et le compte du combat : tant que tous tiennent, il se pose le
+  // premier, là où il est le mieux, et ils s'écartent pour lui ; quand ils prennent toutes les places, il vient après eux
+  let leDit = null;     // le mot du combat : celui de l'image d'avant, jusqu'à ce que celui-ci se pose
+  function motsCourts() {
+    motDuBras(); if (parlee === null || leDit === null || leDit.cle !== CLE_MOT + parlee.cle) leDit = null;
+    apres = parlee !== null && textes + attendus() >= TEXTES_MAX; if (parlee !== null && !apres) motDe(parlee, fleche);
+    if (apres) for (let k = 0; k < marques.length; k++) if (marques[k].genre === 'perte') marques[k].demandee = false;   // sa place d'avant n'est plus gardée
+  }
+  // (247) combien de mots passent devant le compte du combat : un par bras arrêté, moins ceux pour qui ce compte parle ; et ce qui se dit pour la première fois
+  function attendus() {
+    let n = 0; for (let k = 0; k < modele.services.length; k++) { const q = modele.services[k], etat = etatDe(q); if (etat !== null && !(etat === 'usure' && parPlus(q))) n++; }
+    for (let r = 0; r < CO_LIGNES; r++) { if (faimDe(r) === 1 && premiere(CLE_FAIM + r)) n++; if (vue.coeurs[r * CO_LARGEUR + CO_X] >= 0 && second(r) && premiere(CLE_MIEN + r)) n++; }
+    for (let k = 0; k < modele.parts.length; k++) if (modele.parts[k].fin === '' && modele.parts[k].mien) n++;
+    return ageDit() ? n + 1 : n;
+  }
+  // il s'use depuis moins de dix secondes, à côté du combat dont le compte se dit : le compte parle pour lui
+  const parPlus = q => vue.tic - causeDe(q).depuis < COMBAT_PARLE && (presDe(q.x1, q.y1, parlee) || presDe(q.x0, q.y0, parlee));
+  const presDe = (x, y, f) => Math.hypot(x - f.x, y - f.y) < PRES_SIGNE;
+  // (247) les états durables : ton second cœur, le sucre qui manque à un cœur, le cœur d'Azur vu plus tôt. Une première fois dix secondes à l'écran, devant le compte d'un combat ; puis après lui.
+  // Dix secondes sans lui, et il est neuf. La feuille de ce qu'il nomme ouverte, son mot revient : on a touché son signe
+  let ouverte = null; const durables = new Map();     // par marque : combien de tics son mot a été à l'écran, et quand il a été vrai en dernier
+  function premiere(cle) {
+    let d = durables.get(cle); if (d === undefined || tic < d.au || tic - d.au >= DURABLE) durables.set(cle, d = { lu: 0, au: tic }); d.au = tic; const f = ouverte;
+    return d.lu < DURABLE || (f !== null && (cle === CLE_PERDU ? f.genre === 'rivale' : f.genre === 'coeur' && f.rang === cle % 100));
+  }
   // (225 a) le mot du combat : à la queue de sa flèche, du côté où elle vient, puis au-dessus ou au-dessous d'elle, puis de l'autre côté ; pas devant sa pointe
   function auBout(o) {
     const u = -SENS_X[fleche.vise], w = -SENS_Y[fleche.vise], r = fleche.l / 2, g = r + 3 * e, a = o.l / 2, b = o.h / 2, plat = Math.abs(u) >= Math.abs(w), h = u < 0 ? -1 : 1, v = w < 0 ? -1 : 1;
@@ -347,7 +372,7 @@ export function creerSignes() {
   // il attend sa seconde comme un autre signe, mais laisse aussitôt sa place à une flèche. Un seul texte près d'un contact, trois en tout (204-1) : sinon il va plus loin, et un trait l'y tient ; sans place, la flèche reste seule
   function motDe(f, o) {
     const souche = f.toi ? soucheDe(vue, vue.proprio[f.y * vue.W + f.x]) : 0, m = demander('perte', CLE_MOT + f.cle, 'mot', f.x, f.y); if (m === null) return;
-    leDit = m; m.azur = f.toi; m.cede = false; m.fidele = true; m.couleur = C.orange; m.h = 18 * e; m.ax = o.x - pointe(o, o.vise, o.l, 0); m.ay = o.y - pointe(o, o.vise, o.l, 1);
+    leDit = m; m.azur = f.toi; m.cede = apres; m.fidele = true; m.couleur = C.orange; m.h = 18 * e; m.ax = o.x - pointe(o, o.vise, o.l, 0); m.ay = o.y - pointe(o, o.vise, o.l, 1);
     const texte = motCombat(!f.toi, souche, f.secondes), long = largeur(motCombat(!f.toi, souche, 10), 15) + 8 * e;
     ecrireLa(m, texte, long, auBout);
   }
@@ -452,13 +477,15 @@ export function creerSignes() {
   }
   // un ordre à toi est à moins de six cases de cette cellule
   function viseeLa(x, y) { const P = vue.epingles; for (let b = 0; b < EP_LIGNES * EP_LARGEUR; b += EP_LARGEUR) if (P[b + EP_NUMERO] !== VIDE && (P[b + EP_X] - x) ** 2 + (P[b + EP_Y] - y) ** 2 < PRES_SIGNE * PRES_SIGNE) return true; return false; }
+  let lui = false;     // (247) son repère est déjà posé, à cette image
+  const ageDit = () => coeurAzur(vue) < 0 && perdu() && viseeLa(scene.azur.wx, scene.azur.wy) && premiere(CLE_PERDU);
   const age = () => Math.max(1, Math.floor((vue.tic - vuAu) / 10));
   const pressee = () => coeurAzur(vue) >= 0 && modele.pression.compte > 0 && modele.pression.pas > 0;
   function sonCoeur() {
     const i = coeurAzur(vue), W = vue.W;
     if (i >= 0) { const o = demander('coeurAzur', 4000, 'coeur', i % W, (i - i % W) / W), q = modele.pression, mot = pressee() ? motMerci(q) : null; if (o !== null) losange(o, mot, mot === null ? 0 : longueur(mot), q.compte, q.pas); return; }
     if (!perdu()) return;   // (238 a) il est sorti de ta vue : la même marque, évidée, là où tu l'as vu en dernier ; son âge dès qu'un ordre à toi est là
-    const o = demander('coeurPerdu', 4000, 'creux', scene.azur.wx, scene.azur.wy), s = age(); if (o !== null) losange(o, viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null, longueur(motAge(s < 10 ? 8 : s < 100 ? 88 : 888)), 0, 0);
+    if (lui) return; lui = true; const o = demander('coeurPerdu', CLE_PERDU, 'creux', scene.azur.wx, scene.azur.wy), s = age(); if (o !== null) losange(o, viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null, longueur(motAge(s < 10 ? 8 : s < 100 ? 88 : 888)), 0, 0);
   }
   // une marque sur sa case même : un cœur, une épingle. Elle n'en bouge pas ; un panneau, ou un signe plus fort, la cache
   // (237 b) une épingle d'elle : la croix d'un corps coupé passe avant elle, et son mot reste à la souris
@@ -494,9 +521,10 @@ export function creerSignes() {
   const partDe = o => { const L = modele.parts; for (let k = 0; k < L.length; k++) if (L[k].numero === o.numero) return L[k]; return null; };
   // (238 b, 241) celles qui attendent leur cœur, la plus pressée d'abord, dès le début, avec leur mot : la sienne en bleu, la tienne en jaune. Ce qui a fini se tait. Formes d'avant : grise, muette
   // jusqu'à ses dix dernières secondes, puis trois secondes de son cœur barré
-  function parts() {
+  // (247) `mienne` : celles d'Azur, qui peuvent te coûter, d'abord ; la tienne, après les bras
+  function parts(mienne) {
     const L = modele.parts; let n = 0;
-    for (let r = 0; r < L.length && n < presses.length; r++) { if (L[r].fin !== '') continue; let k = n++; while (k > 0 && L[presses[k - 1]].part > L[r].part) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
+    for (let r = 0; r < L.length && n < presses.length; r++) { if (L[r].fin !== '' || L[r].mien !== mienne) continue; let k = n++; while (k > 0 && L[presses[k - 1]].part > L[r].part) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
     for (let k = 0; k < n; k++) {
       const q = L[presses[k]], o = demander('part', 2000 + q.numero % 900, 'creux', q.x, q.y); if (o === null) return;
       o.numero = q.numero; o.org = q.org; pastilleDe(o, !q.mien, q.mien ? C.or : C.bleu, q.part); o.pres = o.large + 4 * e; o.chezElle = true; const souche = q.mien ? 0 : soucheDe(vue, q.org), s = Math.max(1, q.secondes);
@@ -515,11 +543,13 @@ export function creerSignes() {
     for (let k = 0; k < modele.parts.length; k++) { const q = modele.parts[k]; if (q.fin === 'ne') secondIci(CLE_SECOND + q.y * vue.W + q.x, q.x, q.y, 0); }
   }
   // (241 b) le tien, avec son nom ; forme d'avant : le cœur creux, muet
-  function secondsCoeurs() {
+  // (247) un état durable : sans place pour son mot, son signe reste, là où il est (forme d'avant, 241 : rien). `neufs` : ceux qui se disent pour la première fois, puis les autres
+  function secondsCoeurs(neufs) {
     const T = vue.coeurs;
     for (let r = 0; r < CO_LIGNES; r++) {
-      const b = r * CO_LARGEUR; if (T[b + CO_X] < 0 || !second(r)) continue; const o = demander('secondCoeur', 2900 + r, 'creux', T[b + CO_X], T[b + CO_Y]); if (o === null) return;
-      pastilleDe(o, false, C.or, -1); o.pres = o.large + 4 * e; o.chezElle = true; if (dire(o, MOT_SECOND, longueur(MOT_SECOND), surPlace)) retenir(o);
+      const b = r * CO_LARGEUR; if (T[b + CO_X] < 0 || !second(r) || premiere(CLE_MIEN + r) !== neufs) continue; const o = demander('secondCoeur', CLE_MIEN + r, 'creux', T[b + CO_X], T[b + CO_Y]); if (o === null) return;
+      pastilleDe(o, false, C.or, -1); o.pres = o.large + 4 * e; o.chezElle = true; const { posee, dx, dy, avant, recule } = o;
+      if (!dire(o, MOT_SECOND, longueur(MOT_SECOND), surPlace)) { Object.assign(o, { posee, dx, dy, avant, recule }); poserCompte(o, null, 0, surPlace, ECART_CONTACT); } retenir(o);
     }
   }
 
@@ -571,14 +601,18 @@ export function creerSignes() {
   // (241 b) son mot, à côté de lui : « Peu de sucre » au second pouls, car la moitié des manques ne dure qu'un pouls ; et son départ, dans ses dix dernières secondes, aussitôt. Forme d'avant : une goutte
   let bord = 0;
   const autour = o => { const g = bord + o.l / 2, v = bord + o.h / 2; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(0, -v); souhaiter(0, v); for (let k = 0; k < 4; k++) souhaiter(k % 2 === 0 ? 0.6 * g : -0.6 * g, k < 2 ? -v : v); };
-  function coeurs() {
-    const T = vue.coeurs;
+  // 0, rien à dire ; 1, le sucre lui manque depuis un pouls ; 2, il part dans dix secondes au plus
+  function faimDe(r) {
+    const T = vue.coeurs, b = r * CO_LARGEUR, m = T[b + CO_X] < 0 || (T[b + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r); if (m === null || m === 0 || m < -1) { manques[r] = -1; return 0; }   // en route, sa flèche le dit
+    if (manques[r] < 0 || manques[r] > tic) manques[r] = tic; const depart = m > 0 ? departDuCoeur(vue, r) : -1; return depart >= 0 && depart <= DERNIERES ? 2 : tic - manques[r] < POULS ? 0 : 1;
+  }
+  // (247) `quoi` 2 : ceux qui partent, un compte qui peut coûter ; 1 : « Peu de sucre », un état durable, que le panneau dit aussi ; `neufs` : la première fois, puis les autres
+  function coeurs(quoi, neufs = true) {
+    const T = vue.coeurs, part = quoi === 2;
     for (let r = 0; r < CO_LIGNES; r++) {
-      const b = r * CO_LARGEUR, m = T[b + CO_X] < 0 || (T[b + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r); if (m === null || m === 0 || m < -1) { manques[r] = -1; continue; }   // en route, sa flèche le dit
-      if (manques[r] < 0 || manques[r] > tic) manques[r] = tic; const depart = m > 0 ? departDuCoeur(vue, r) : -1, part = depart >= 0 && depart <= DERNIERES; if (!part && tic - manques[r] < POULS) continue;
-      const o = demander('coeur', 3000 + r, 'mot', T[b + CO_X], T[b + CO_Y]); if (o === null) return;
+      if (faimDe(r) !== quoi || (!part && premiere(CLE_FAIM + r) !== neufs)) continue; const b = r * CO_LARGEUR, o = demander('coeur', CLE_FAIM + r, 'mot', T[b + CO_X], T[b + CO_Y]); if (o === null) return;
       let c = 6 * e; for (let k = 0; k < scene.coeurs.length; k++) { const q = scene.coeurs[k]; if (Math.hypot(q.x - o.ax, q.y - o.ay) < 1) c = q.r; }
-      o.rang = r; o.couleur = affame(r) ? C.orange : C.or; o.h = 18 * e; o.vide = c + 1; bord = c + 8; ecrireLa(o, part ? motDepart(Math.max(1, Math.ceil(depart / 10))) : MOT_SUCRE, longueur(part ? motDepart(10) : MOT_SUCRE), autour);
+      const texte = part ? motDepart(Math.max(1, Math.ceil(departDuCoeur(vue, r) / 10))) : MOT_SUCRE; o.rang = r; o.couleur = affame(r) ? C.orange : C.or; o.h = 18 * e; o.vide = c + 1; bord = c + 8; ecrireLa(o, texte, longueur(part ? motDepart(10) : texte), autour);
     }
   }
   const second = r => (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) !== 0;
@@ -614,7 +648,7 @@ export function creerSignes() {
     for (let k = 0; k < cles.length; k++) cles[k] = premiers[k] === null ? -1 : premiers[k].cle;
   }
   function poser(entree) {
-    vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; const passe = Math.max(0, Math.min(10, vue.tic - tic)); tic = vue.tic; for (let k = 0; k < marques.length; k++) if (marques[k].montree) marques[k].lus += passe; vuAu = entree.vuAu ?? tic; heure = entree.temps ?? tic / 10; pres = textes = textesPres = 0; ordre.length = 0; pose.length = 0;
+    vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; const passe = Math.max(0, Math.min(10, vue.tic - tic)); tic = vue.tic; for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (!o.montree) continue; o.lus += passe; const d = o.texte === null ? undefined : durables.get(o.cle); if (d !== undefined) d.lu += passe; } ouverte = entree.feuille ?? null; vuAu = entree.vuAu ?? tic; heure = entree.temps ?? tic / 10; pres = textes = textesPres = 0; lui = false; ordre.length = 0; pose.length = 0;
     for (let k = 0; k < marques.length; k++) marques[k].demandee = false;
     front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null);
     // (241 c) son cœur est près d'un contact : l'une des trois places est à lui, quel que soit son rang
@@ -634,10 +668,17 @@ export function creerSignes() {
   // (T2b-18) trois mots sur la carte, noms de structures compris : « vide » cède le premier, et le cercle en tirets de son flocon reste seul (lentilles.js, à l'image suivante). Il revient quand une place a été libre un pouls entier
   const muets = new Set(MUETS); let plein = -POULS;
   function taireVides(n) { if (n >= TEXTES_MAX) { plein = tic; muets.add('vide'); } else if (tic < plein || tic - plein >= POULS) muets.delete('vide'); }
-  // dans l'ordre de leur force (206 b, 3 ; 228 a) : la coupe d'Azur, la flèche de chaque combat, « Bras coupé », le mot du combat, le bras qui se perd ; un cœur affamé, un second cœur, une part et leurs
-  // comptes ; ce que font tes autres bras (241 a), qui ne presse pas : les trois textes sont d'abord à ce qui a un temps ; puis ce qui n'est qu'à elle. (241 c) son cœur que tu presses passe
-  // devant tous les mots : c'est ce que tu es en train de gagner
-  function demanderTout() { azurAnnonce(0); combats(); if (pressee()) sonCoeur(); motsCourts(); bras(0); azurAnnonce(1); coeurs(); secondsCoeurs(); parts(); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); azur(); }
+  // (247) trois mots, servis dans cet ordre : 1, ce qui a un compte à rebours et peut coûter (sa coupe, son sort, son cœur que tu presses, 241 c, sa Morsure, ton cœur qui part, sa part qui
+  // attend un second cœur) ; 2, « Bras coupé » ; 3, le mot d'un bras arrêté, puis ta part qui attend, puis un état durable la première fois ; 4, le compte d'un combat ; 5, les états durables,
+  // puis ce qui n'est qu'à elle ; 6, « vide ». Les flèches des combats n'ont pas de mot : elles se posent avec le rang 1. Forme d'avant (206 b, 3 ; 228 a) : le compte du combat, puis ton cœur, ton second
+  // cœur et ta part, devant les bras
+  function demanderTout() {
+    azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2); parts(false);
+    motsCourts(); bras(0); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);
+    parts(true); coeurs(1, true); secondsCoeurs(true); if (ageDit()) sonCoeur();
+    if (apres) motDe(parlee, fleche);
+    coeurs(1, false); secondsCoeurs(false); azur();
+  }
 
   // ---------------------------------------------------------------- le tracé
   // le milieu de la pastille : du côté de ce qu'elle nomme, son texte de l'autre
