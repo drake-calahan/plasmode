@@ -83,7 +83,7 @@ const MUTATIONS = [
   ['E9', 'la bulle de visée couvre l\'étiquette de l\'objectif', LE, 'if (sortie.objectif) cederBulle(sortie.ordres, sortie.objectif.etiquette, camera, eviterBulle);', '', posee],
   ['E10', 'la bulle de visée passe toujours sous le point visé', TO, 'if (B === null || E.cachee || !coupent(B, E)) return;', 'if (B === null) return;', posee],
   // B : la bulle « Cœur repu » sur une Route
-  ['B1', 'la bulle « Cœur repu » reste au jalon passé', RC, 'if (p >= 0) { a.numero = E[p + EP_NUMERO];', 'if (p >= 0 && libre(K.repu)) { a.numero = E[p + EP_NUMERO];', bulle],
+  ['B1', 'la bulle « Cœur repu » reste au jalon passé', RC, 'if (p >= 0) { tient(K.repu); a.numero = E[p + EP_NUMERO];', 'if (p >= 0) tient(K.repu); if (p >= 0 && libre(K.repu)) { a.numero = E[p + EP_NUMERO];', bulle],   // (refait à T2b-14 : une seule règle pour toutes les bulles)
   ['B2', 'la bulle « Cœur repu » saute d\'une épingle à l\'autre', RC, '(p >= 0 && n !== a.numero)', 'p >= 0', bulle],
   // P : la page
   ['P1', 'la ligne du carnet parle pendant un ordre', PR, 'ligne = vise ? null : dite;', 'ligne = dite;', ecran],

@@ -63,7 +63,7 @@ const MUTATIONS = [
   ['P1', 'la bulle s\'use pendant la pause', RE, 'if (pause && efface < 0) depuis +=', 'if (false) depuis +=', bulles],
   ['P2', 'la bulle échue disparaît d\'un coup', RE, '{ efface = temps; version++; }', '{ return true; }', bulles],
   ['P3', '« Cœur repu » se pose sur une épingle qui refuse la Poussée', RE, ' || refusPoussee(vue, n, seuilPoussee) !== 0 ||', ' ||', bulles],   // (190 d : une épingle arrêtée aussi est écartée ; forme d'avant : « !== 0) continue; »)
-  ['P4', '« Cœur repu » reste quand la Poussée n\'est plus permise', RE, 'if (id === \'repu\' && ancres[K.repu].valeur === 0) fin = true;', '', bulles],
+  ['P4', '« Cœur repu » reste quand la Poussée n\'est plus permise', RE, 'if (p >= 0) { tient(K.repu);', 'tient(K.repu); if (p >= 0) {', bulles],   // (refait à T2b-14 : une seule règle pour toutes les bulles)
   ['K1', 'un flocon épuisé n\'a plus de mot', LE, '? FLOCON_VIDE : null;', '? null : null;', textes],
   ['K2', 'le décompte d\'une Morsure ne dit plus de qui', 'src/interface/annonces.js', 'epingleDans(l.genre, souche, l.decompte, l.cible)', 'epingleDans(l.genre, 0, l.decompte, l.cible)', textes],   // (le mot vient d'annonces.js, décision 164 d ; avant, lentilles.js)
   ['K3', 'une Lame mal placée se range sans un mot', CT, 'lame = malPlacee(raison) && arme === null;', 'lame = false;', textes],

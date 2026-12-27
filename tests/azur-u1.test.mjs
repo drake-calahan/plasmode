@@ -70,24 +70,29 @@ test('U1-10 : celluleAzur — aucune sans cellule d\'Azur révélée ; la plus p
   assert.equal(celluleAzur(v), 40 * v.W + 32);
 });
 
-test('U1-10 : scene() à la première trame où Azur a une cellule révélée rend l\'anneau bleu et l\'étiquette « Azur » sur elle ; rien avant, rien hors de u1 ; rayon 15 px à e = 1, 20 px à e = 1,35', () => {
+// (refondu, lot T2b-13, décision 232 d) l'anneau plein est sur son cœur, dès qu'on le voit, et ne se pose plus au milieu de ce qu'on voit d'elle : il y montrait un endroit où son cœur n'est pas.
+// Forme d'avant : l'anneau et « Azur » à la première cellule révélée, son cœur vu ou non.
+const coeurVu = (v, x, y) => { v.vivres[F.VI_X] = x; v.vivres[F.VI_Y] = y; return v; };
+test('U1-10 : scene() à la première trame où tu vois le cœur d\'Azur rend l\'anneau bleu et son étiquette sur lui ; rien avant, rien sur son corps seul (232 d), rien hors de u1 ; rayon 15 px à e = 1, 20 px à e = 1,35', () => {
   const avant = vueDuLieu('contact', 1), cam = cameraDe(avant, 823, 707);
   assert.equal(scene(avant, {}, cam, { u1: true }).azur, null, 'aucune cellule d\'Azur révélée : rien');
   const v = avecAzur(vueDuLieu('contact', 1), [[30, 40], [31, 40], [32, 40]]);
+  assert.equal(scene(v, {}, cam, { u1: true }).azur.r, 0, 'son corps seul : pas d\'anneau ; son nom ne s\'écrit que sous une lentille');
+  coeurVu(v, 31, 40);
   const s = scene(v, {}, cam, { u1: true }), p = versEcran(cam, 31.5, 40.5);
   assert.ok(s.azur, 'l\'anneau d\'Azur');
   assert.ok(Math.abs(s.azur.x - p.x) < 1 && Math.abs(s.azur.y - p.y) < 1, `centre ${s.azur.x}, ${s.azur.y} contre ${p.x}, ${p.y}`);
-  assert.equal(s.azur.texte, 'Azur');
+  assert.equal(s.azur.texte, 'Cœur d\'Azur');   // forme d'avant : « Azur »
   assert.equal(s.azur.r, 15);
   assert.equal(scene(v, {}, cam, { u1: true, echelle: 1.35 }).azur.r, 20);
   assert.equal(scene(v, {}, cam).azur, null, 'hors de la grammaire u1 (l\'acte II) : rien');
   // l'étiquette est une étiquette de la toile que les puces d'apparition évitent (audit § 3.6 : Azur avant les puces)
   const E = etiquettesScene(s, []);
-  const ea = E.find(e => e.texte === 'Azur');
-  assert.ok(ea, 'l\'étiquette « Azur » parmi les étiquettes de la toile');
+  const ea = E.find(e => e.texte === 'Cœur d\'Azur');
+  assert.ok(ea, 'l\'étiquette « Cœur d\'Azur » parmi les étiquettes de la toile');
   assert.ok(ea.x - ea.l / 2 > s.azur.x + s.azur.r, 'posée à droite de l\'anneau, sans le couvrir');
   assert.ok(Math.abs(ea.y - s.azur.y) < 1);
-  for (const t of ['Azur']) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
+  for (const t of ['Azur', 'Cœur d\'Azur']) { const m = relever(t); assert.deepEqual(m, [], decrireManques(t, m)); }
 });
 
 test('U1-10 : la bulle « Azur, la rivale » désigne la même cellule que l\'anneau', () => {
@@ -99,8 +104,8 @@ test('U1-10 : la bulle « Azur, la rivale » désigne la même cellule que l\'an
   assert.deepEqual([b.ancre.x, b.ancre.y], [32, 40]);
 });
 
-test('U1-10 : au dessin — l\'anneau #6cb2ff de 3 px sur un liseré noir, la plaque bleue et « Azur » en #04121f', () => {
-  const v = avecAzur(vueDuLieu('contact', 1), [[30, 40], [31, 40], [32, 40]]), cam = cameraDe(v, 823, 707);
+test('U1-10 : au dessin — l\'anneau #6cb2ff de 3 px sur un liseré noir, la plaque bleue et « Cœur d\'Azur » en #04121f', () => {
+  const v = coeurVu(avecAzur(vueDuLieu('contact', 1), [[30, 40], [31, 40], [32, 40]]), 31, 40), cam = cameraDe(v, 823, 707);
   const dessin = u1 => {
     const toile = creerDocument().createElement('canvas');
     creerLentilles({ toile, densite: () => 1 }).dessiner(v, { lentille: 0 }, cam, { largeur: 823, hauteur: 707, u1 });
@@ -116,12 +121,12 @@ test('U1-10 : au dessin — l\'anneau #6cb2ff de 3 px sur un liseré noir, la pl
     else if (x[0] === 'stroke' && trait === '#6cb2ff' && epaisseur === 3) anneaux.push(x);
     else if (x[0] === 'stroke' && /^rgba\(0, 0, 0/.test(trait) && epaisseur >= 7) liseres.push(x);
     else if (x[0] === 'fillRect' && fond === '#6cb2ff') plaques.push(x);
-    else if (x[0] === 'fillText' && x[1] === 'Azur') ecrits.push(fond);
+    else if (x[0] === 'fillText' && /^Cœur d['’]Azur$/.test(x[1])) ecrits.push(fond);
   }
   assert.equal(anneaux.length, 1, 'un anneau bleu de 3 px');
   assert.ok(liseres.length >= 1, 'un liseré noir sous lui');
   assert.equal(plaques.length, 1, 'la plaque bleue');
-  assert.deepEqual(ecrits, ['#04121f'], '« Azur » écrit en sombre sur la plaque');
+  assert.deepEqual(ecrits, ['#04121f'], '« Cœur d\'Azur » écrit en sombre sur la plaque');
   const B = dessin(false);
-  assert.ok(!B.some(x => x[0] === 'fillText' && x[1] === 'Azur'), 'hors de u1 : rien');
+  assert.ok(!B.some(x => x[0] === 'fillText' && /Azur/.test(x[1])), 'hors de u1 : rien');
 });

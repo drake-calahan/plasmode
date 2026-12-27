@@ -534,6 +534,8 @@ export function celluleAzur(vue) { const i = coeurAzur(vue); return i >= 0 ? i :
  * et plus au milieu de son corps, qui ne disait ni où trancher ni quoi presser.
  */
 export function coeurAzur(vue) { const V = vue.vivres; return V !== undefined && V[VI_X] >= 0 && V[VI_Y] >= 0 ? V[VI_Y] * vue.W + V[VI_X] : -1; }
+/** (Décision 232 d) Azur a un cœur, et tu ne le vois pas : « Son cœur n'est pas en vue. » */
+export const coeurCache = vue => vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;
 /**
  * (Lot I5-carmin) La cellule montrée d'une rivale de souche `souche` (celle de son corps la plus proche de son centre ;
  * celluleAzur pour Azur, la souche 2), ou −1 sans cellule vue ; Carmin est la souche 3. (Décision 163 i) Un lambeau éteint
@@ -679,15 +681,14 @@ export function suivreAzur(vue, s) {
 /**
  * (Corrections d'U1e, m1 de contre-u1e ; décision 138 b) Le départ d'Azur (`depart`, de ecranDuLieu) où la toile pose son
  * repère, ou null. La trame seule ne distingue pas une Azur jamais vue d'une Azur dévorée (sa ligne du champ 23 redevient
- * VIDE, SO_DEVOREE n'étant pas écrit) : le suivi `s` (suivreAzur) le sait. Le départ tant qu'Azur n'a pas été vue, ou
- * qu'elle est vue vivante (cachée de nouveau, le repère revient, comme avant) ; null une fois dévorée ou morte (choix
- * 'devoree' ou 'aucune', ou vue puis sa ligne vide). Forme d'avant (principal.js) : le départ toujours.
+ * VIDE, SO_DEVOREE n'étant pas écrit) : le suivi `s` (suivreAzur) le sait. Forme d'avant (principal.js) : le départ toujours.
+ * (Décision 232 d) Le départ tant qu'aucune part d'elle n'a été vue (le suivi ne la connaît pas), null ensuite, et pour de bon : le cercle en tirets veut dire « elle est
+ * par là, tu ne l'as pas encore vue », et rien d'autre. Forme d'avant : il revenait quand elle se cachait de nouveau.
  */
 export function repereAzur(vue, s, depart) {
   if (!depart) return null;
-  if (s && (s.choix === 'devoree' || s.choix === 'aucune' || s.choix === 'coeurMort')) return null;
-  if (s && s.org >= 0 && etatAzur(vue) < 0) return null;
-  return depart;
+  if (s && (s.org >= 0 || s.choix === 'devoree' || s.choix === 'aucune' || s.choix === 'coeurMort')) return null;
+  return etatAzur(vue) >= 0 ? null : depart;
 }
 
 // marque les corps des cœurs du joueur (arêtes D > 0) ; rend la première marque de l'appel (les cellules reliées la portent, ou
@@ -765,6 +766,15 @@ export function celluleDeliee(vue) {
     if (d < d2) { d2 = d; meilleure = i; }
   }
   return meilleure;
+}
+
+/** (T2b-14) encoreDeliee : ton corps est d'un seul tenant. */
+export const RELIEES = -2;
+/** (T2b-14) Une cellule d'une part encore déliée du joueur : `i` si elle l'est, sinon celluleDeliee ; RELIEES s'il n'y en a plus ; −1 sans veines ni cœur. */
+export function encoreDeliee(vue, i) {
+  const g0 = marquerRelies(vue); if (g0 === 0) return -1;
+  if (i >= 0 && vue.proprio[i] === JOUEUR && marques[i] < g0) return i;
+  const j = celluleDeliee(vue); return j < 0 ? RELIEES : j;
 }
 
 /** (Décisions 210-3 et 212 c) Touches-tu la part grise de la rivale `org` qui porte la cellule (x, y) ? Rien de neuf après le premier appel pour une maille. */

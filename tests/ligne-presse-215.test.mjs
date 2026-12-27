@@ -36,7 +36,7 @@ test('215 (d) : la coupe tombée se dit tout de suite, elle aussi, comme la par�
 });
 
 test('215 (d) : la vraie partie d\'un joueur neuf, image par image : tant que sa première parade n\'est pas faite, chaque coupe annoncée a sa phrase en bas ; sa fin s\'y lit dans la seconde', async () => {
-  const M = await chargerEcran204(), FIN = /parée|Pas de coupe|n'a pas coupé|coupe d'une rivale/; let annonces = 0, fins = 0;
+  const M = await chargerEcran204(), FIN = /parée|Pas de coupe|n'a pas coupé|Pas d'autre coupe|coupe d'une rivale/; let annonces = 0, fins = 0;
   for (const g of [2, 3]) {
     let la = false, sue = false, finie = -1;
     mesurerCarte(M, 'trancher', g, { tailles: [[1400, 966]], fin: 1750, signes: true, suivre({ vue, signes, ligne, bulle }) {
