@@ -85,7 +85,9 @@ const panneau = (v, [l, h] = [1400, 966]) => {
 test('226 (a) : la partie du huitième joueur neuf — « Reste relié : 0:20 » à la dernière coupe, le compte descend d\'une seconde par seconde, la barre monte ; gagnée à 9:20, soixante-neuf secondes plus tôt', () => {
   const T = new Map(); let fin = -1; rejouer(6290, v => { fin = v.tic; if (v.tic === 5390 || v.tic >= 5400) T.set(v.tic, v.tic % 10 === 0 ? { ...panneau(v), portrait: panneau(v, [390, 844]).abrege } : null); });
   assert.equal(fin, 5600); assert.equal(T.get(5390).temps, ''); assert.equal(T.get(5390).condition, 'Coupé ? Relie-le en 1:30.');
-  assert.deepEqual([5400, 5410, 5500, 5590].map(t => T.get(t).temps), ['Reste relié : 0:20', 'Reste relié : 0:19', 'Reste relié : 0:10', 'Reste relié : 0:01']); assert.deepEqual([T.get(5400).abrege[1], T.get(5400).portrait[1]], ['0:20', '0:20']);
+  assert.deepEqual([5400, 5410, 5500, 5590].map(t => T.get(t).temps), ['Reste relié : 0:20', 'Reste relié : 0:19', 'Reste relié : 0:10', 'Reste relié : 0:01']);
+  // (vu à 390 × 844) au téléphone, « 0:11 » seul sous « Flocon riche relié après 2 prélèvements » ne disait pas jusqu'à quoi ; forme d'avant : ['0:20', '0:20']
+  assert.deepEqual([5400, 5590].map(t => T.get(t).portrait[1]), ['Reste relié : 0:20', 'Reste relié : 0:01']); assert.deepEqual(T.get(5400).abrege, T.get(5400).portrait);
   const B = [5390, 5400, 5410, 5500, 5590].map(t => T.get(t).progres); for (let k = 2; k < B.length; k++) assert.ok(B[k] > B[k - 1], `${B}`); assert.ok(B[1] === 750 && B[4] >= 980 && B[4] < 1000, `${B}`);
   assert.deepEqual([T.get(5600).temps, T.get(5600).progres], ['Reste relié : 0:00', 1000], 'à la victoire');
 });
@@ -93,5 +95,5 @@ test('226 (a) : la partie du huitième joueur neuf — « Reste relié : 0:20 »
 test('226 (a) : relié de nouveau, la barre repart de zéro pour vingt secondes, pas du coup ; dans les dernières secondes du lieu, elle dit le même temps que le compte', () => {
   const v = (tic, fin, progres = 750) => creerLecteur().lire(trameEveil({ corps: goutte(52, 52), epingles: [], jetons: { libres: 1 }, tic, objectif: { id: 2, progres, cible: 1000, fin, gisement: 3, etape: 2 }, j2: { annonces: [[1, 3599, 5399, 5399, 3, 52, 40, 3, -1, -1, -1, 2]] } }));
   assert.deepEqual([panneau(v(6000, 6200)).temps, panneau(v(6000, 6200)).progres], ['Reste relié : 0:20', 750]); assert.deepEqual([panneau(v(6100, 6200)).temps, panneau(v(6100, 6200)).progres], ['Reste relié : 0:10', 875]);
-  assert.deepEqual([panneau(v(6150, 6300)).temps, panneau(v(6150, 6300)).progres], ['Reste relié : 0:15', 813]); assert.deepEqual([panneau(v(6000, 6300, 500)).temps, panneau(v(6000, 6300, 500)).progres], ['Relie-le : 0:30', 500]);
+  assert.deepEqual([panneau(v(6150, 6300)).temps, panneau(v(6150, 6300)).progres], ['Reste relié : 0:15', 813]); assert.deepEqual([panneau(v(6000, 6300, 500)).temps, panneau(v(6000, 6300, 500)).progres], ['Relie-le : 0:30', 500]); assert.equal(panneau(v(6000, 6300, 500), [390, 844]).abrege[1], 'Relie-le : 0:30');
 });
