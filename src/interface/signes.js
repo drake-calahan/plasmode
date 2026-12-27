@@ -404,7 +404,7 @@ export function creerSignes() {
     for (let r = 0; r < L.length && n < presses.length; r++) { if (L[r].fin === 'ne') continue; let k = n++; while (k > 0 && urgence(L[presses[k - 1]]) > urgence(L[r])) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
     for (let k = 0; k < n; k++) {
       const q = L[presses[k]], o = demander('part', 2000 + q.numero % 900, q.fin === 'perdue' ? 'creuxBarre' : 'creux', q.x, q.y); if (o === null) return;
-      const compte = q.fin === '' && !q.touche && 10 * q.secondes <= DERNIERES; o.numero = q.numero; o.org = q.org; pastilleDe(o, !q.mien, q.mien ? C.or : C.gris, q.fin === '' ? q.part : q.fin === 'recousue' ? 1 : -1); o.pres = o.large + 4 * e;
+      const compte = q.fin === '' && 10 * q.secondes <= DERNIERES; o.numero = q.numero; o.org = q.org; pastilleDe(o, !q.mien, q.mien ? C.or : C.gris, q.fin === '' ? q.part : q.fin === 'recousue' ? 1 : -1); o.pres = o.large + 4 * e;
       dater(o, compte ? motNait(q.secondes) : null, compte ? largeur(motNait(10), 15) + 8 * e : 0, surPlace);
     }
   }

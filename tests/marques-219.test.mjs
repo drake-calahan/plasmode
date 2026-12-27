@@ -33,6 +33,8 @@ test('219 d : un ordre d\'Azur est une épingle bleue à tête en losange, sa po
 });
 test('219 d : ce qui a déjà son signe n\'a pas d\'épingle de plus : sa coupe, sa Morsure datée, la goutte de qui vient manger ; un raid et un Troc gardent leur mot', () => {
   for (const [a, o] of [[[2, G.coupeEtrangere, 60, 52, 1, 350], {}], [[2, G.morsure, 60, 52, 1, 340], {}], [[2, G.appelGisement, 60, 40, 0, -1], { faim: 1 }], [[2, G.raid, 60, 52, 1, 360], {}], [[2, G.trocPropose, 60, 52, 1, 360], {}], [[2, G.morsure, 60, 52, 3, 340], {}]]) assert.deepEqual(ordres(pageDe(vue([a], o))), [], JSON.stringify(a));
+  // même là où ce signe a dû s'écarter et laisse la place libre : contre un bord, au téléphone
+  for (const [l, h] of TAILLES) for (const [x, y] of [[60, 52], [50, 6], [52, 98]]) for (const genre of [G.coupeEtrangere, G.morsure]) assert.deepEqual(ordres(pageDe(vue([[2, genre, x, y, 1, 350]], { epingles: [{ numero: 1, x, y, t0: 100 }] }), { l, h })), [], `${l}, ${x}, ${y}`);
   // la goutte est tenue à sa case par un fil
   const q = pageDe(vue([[2, G.appelGisement, 60, 40, 0, -1]], { faim: 1 })), [o] = q.signes.pose.filter(s => s.genre === 'mange'), fil = q.N.traits.filter(t => t.couleur === BLEU && t.n === 1 && t.chemins[0].length === 2 && Math.hypot(t.chemins[0][0][0] - o.ax, t.chemins[0][0][1] - o.ay) < 1); assert.equal(fil.length, 1);
 });
@@ -46,11 +48,16 @@ test('219 d : sur la vraie page, plus de point bleu ; un raid, un Troc et une Mo
 });
 test('219 d : la tienne est au même endroit : la sienne pend sous la case ; un panneau ou une flèche la cache, son mot reste', () => {
   const q = pageDe(vue([DESSUS], { epingles: [{ numero: 1, x: 60, y: 52, t0: 100 }] })), [o] = ordres(q); assert.ok(o); assert.ok(Math.abs(o.y - o.h / 2 - o.ay) < 0.5, 'sous la case');
+  // sa pointe est sur la case : en bas quand la tête est au-dessus, en haut quand elle pend
+  const sens = (page, s) => page.N.poses.filter(k => Math.hypot(k.x - s.x, k.y - s.y) < 0.5).map(k => Math.sign(k.sy)); assert.deepEqual(sens(q, o), [-1, -1]); { const seule = pageDe(vue([DESSUS])), [s] = ordres(seule); assert.deepEqual(sens(seule, s), [1, 1]); }
   const libre = pageDe(vue([DESSUS])), [p] = ordres(libre), boite = { x: p.ax - 40, y: p.ay - 60, l: 80, h: 100 }, cachee = pageDe(vue([DESSUS]), { boites: [boite] }); assert.deepEqual(ordres(cachee), []); assert.match(net(cachee.au(60, 52)), /^Appel d'Azur\./);
 });
 test('219 d et 204-4 : son mot, à la souris sur sa tête comme sur sa pointe, et sa phrase la première fois : la même', () => {
   const q = pageDe(vue([DESSUS])), [o] = ordres(q), dit = 'Appel d\'Azur. Son corps pousse vers cette épingle.'; assert.equal(net(q.signes.phraseSous(o.x, o.y - o.h / 4)), dit); assert.equal(net(q.au(60, 52)), dit);
   const s = q.signes.premiers[rang('ordreAzur')]; assert.equal(s, o); assert.equal(net(q.signes.phraseDuSigne(s)), dit);
+});
+test('219 d : elle ne couvre pas un signe plus fort : contre les ciseaux d\'Azur, c\'est elle qui se tait ; plus loin, les deux sont là', () => {
+  const genres = ou => pageDe(vue([[2, G.coupeEtrangere, 60, 52, 1, 350], [2, G.appelEtendue, ...ou, 0, -1]])).signes.pose.map(o => o.genre); assert.deepEqual(genres([61, 52]), ['coupeAzur']); assert.deepEqual(genres([60, 40]).sort(), ['coupeAzur', 'ordreAzur']);
 });
 test('206 b, 3 et 219 d : l\'épingle d\'Azur compte parmi les trois signes près d\'un contact, et passe la dernière', () => {
   const contacts = [[66, 52, 1], [67, 52, 2]], L = [[2, G.morsure, 66, 54, 1, 330], [2, G.coupeEtrangere, 64, 52, 1, 350], [2, G.appelEtendue, 69, 50, 0, -1], [2, G.poussee, 65, 55, 1, 350]], contact = (x, y) => contacts.find(c => c[0] === x && c[1] === y)?.[2] ?? 0;
@@ -59,8 +66,8 @@ test('206 b, 3 et 219 d : l\'épingle d\'Azur compte parmi les trois signes prè
 
 // ---------------------------------------------------------------- les odeurs
 const TACHE = { numero: 2, cx: 72, cy: 30, classe: 2 }, LOIN = { numero: 3, cx: 14, cy: 90, classe: 0 };
-test('219 d : une tache dit ce qu\'elle est, à la souris et au doigt : l\'odeur d\'un flocon que tu ne vois pas encore', () => {
-  assert.equal(net(motsTache(2)), 'Tache riche : l\'odeur d\'un flocon que tu ne vois pas encore'); assert.equal(net(feuilleTache({ classe: 1, distance: 9 }).vu), 'Tache moyenne · l\'odeur d\'un flocon que tu ne vois pas encore'); for (const c of [0, 1, 2]) { conforme(motsTache(c)); conforme(feuilleTache({ classe: c }).vu); }
+test('219 d : une tache dit ce qu\'elle est, à la souris et au doigt : l\'odeur d\'un flocon caché ; sa feuille, en entier : que tu ne vois pas encore', () => {
+  assert.equal(net(motsTache(2)), 'Tache riche : l\'odeur d\'un flocon caché'); assert.equal(net(feuilleTache({ classe: 1, distance: 9 }).vu), 'Tache moyenne · l\'odeur d\'un flocon que tu ne vois pas encore'); for (const c of [0, 1, 2]) { conforme(motsTache(c)); conforme(feuilleTache({ classe: c }).vu); }
 });
 test('219 d : la première fois, sa phrase, et ses quatre coins autour de la tache ; la plus proche de ton cœur, et la même tant qu\'elle est là', () => {
   for (const [l, h] of TAILLES) {
@@ -70,6 +77,8 @@ test('219 d : la première fois, sa phrase, et ses quatre coins autour de la tac
   }
   const signes = creerSignes(), la = taches => { const o = pageDe(vue([], { taches }), { signes }).signes.premiers[rang('odeur')]; return o === null ? null : [o.wx, o.wy]; };
   assert.deepEqual(la([LOIN]), [14, 90]); assert.deepEqual(la([LOIN, TACHE]), [14, 90], 'pas l\'autre'); assert.deepEqual(la([TACHE]), [72, 30], 'elle s\'est montrée : le flocon est là'); assert.equal(la([]), null);
+  // sous un panneau, elle ne se montre pas : pas de phrase
+  { const libre = pageDe(vue([], { taches: [TACHE] })), o = libre.signes.premiers[rang('odeur')], boite = { x: o.x - 60, y: o.y - 60, l: 120, h: 120 }; assert.equal(pageDe(vue([], { taches: [TACHE] }), { boites: [boite] }).signes.premiers[rang('odeur')], null); }
   // sans Appel libre, « Pose un Appel » dit d'abord d'où il viendra (199 d)
   const q = pageDe(vue([], { taches: [TACHE], jetons: { libres: 0 } })); assert.doesNotMatch(net(q.signes.phraseDuSigne(q.signes.premiers[rang('odeur')])), /Pose un Appel ici/);
 });

@@ -3,7 +3,7 @@
 import { combat, phraseArret, phraseAttente, suse, secondDans, secondSansFlocon, secondTropPetit, SECOND_FEUILLE, SECOND_RECOUSU } from './ressenti.js';
 import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS } from './acte1.js';
 import { paradeAnnonce } from './parades.js';
-import { etiquetteOrdre, motsTache, phraseFaim } from './eveil.js';
+import { etiquetteOrdre, phraseTache, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 
@@ -63,7 +63,7 @@ export function phrasePart(souche, p) {
 
 // ---------------------------------------------------------------- une odeur
 /** (219 d) Une tache, la première fois : ce que la souris en dit, et quoi faire. */
-export const phraseOdeur = classe => `${motsTache(classe)}. Pose un Appel ici pour le voir.`;
+export const phraseOdeur = classe => `${phraseTache(classe)}. Pose un Appel ici pour le voir.`;
 
 // ---------------------------------------------------------------- tes bras
 /** Un temps de la carte, en secondes : le chiffre de la feuille (« 0:14 ») est le même. */
