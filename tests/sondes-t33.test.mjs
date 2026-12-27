@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resumerDit } from '../tools/sondes/rendre-t32.mjs';
 import { resumer } from '../tools/sondes/fin-t33.mjs';
+import { resumer as resumerCalme } from '../tools/sondes/calme-t33.mjs';
+import { resumer as resumerSecond } from '../tools/sondes/apercu-second-t33.mjs';
 import { cequiManque, cequiTue } from '../src/interface/compte-dedale.js';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
@@ -35,4 +37,12 @@ test('les gestes de cette carte font gagner : une Route dès le début, 20 fois 
 test('fumée : tools/sondes/fin-t33.mjs — usage refusé ; une partie courte, jouée', () => {
   assert.equal(noeud(['tools/sondes/fin-t33.mjs']).status, 2); assert.equal(noeud(['tools/sondes/fin-t33.mjs', '3821-3821', '--joueurs', 'personne']).status, 2); assert.equal(noeud(['tools/sondes/fin-t33.mjs', '3821-3821', '--garde', 'moyenne']).status, 2);
   const r = noeud(['tools/sondes/fin-t33.mjs', '3821-3821', '--joueurs', 'attendre', '--duree', '300']); assert.equal(r.status, 0, r.stderr); const l = JSON.parse(r.stdout); assert.deepEqual([l.joueur, l.graine, l.compte.ordre, l.manque], ['attendre', 3821, -1, 'jamais']);
+});
+test('la carte de fin de Premier contact, sur 600 parties de cinq plans, graines 201 à 320 : aucune phrase fausse ; une défaite a une cause au plus et un seul geste, sans nombre', () => {
+  const L = releve('t33-contact'), PLANS = ['assaut', 'attendre', 'attendre3', 'trancher', 'vivres']; assert.deepEqual(L.map(l => `${l.plan} ${l.graine}`), PLANS.flatMap(p => Array.from({ length: 120 }, (_, k) => `${p} ${201 + k}`)));
+  assert.deepEqual(L.filter(l => l.fausses.length > 0), []); const P = L.filter(l => l.etat !== 'gagne'); assert.equal(P.length, 314);
+  for (const l of P) { const g = l.carte.filter(t => t.startsWith('Pour gagner : ')); assert.equal(g.length, 1, l.carte.join(' | ')); assert.doesNotMatch(g[0], /\d/); assert.ok(l.carte.filter(t => t.startsWith('Ce qui a manqué : ')).length <= 1); }
+});
+test('[× 4] proposé quand rien n\'est neuf, sur 30 parties, graines 3841 à 3846 : la moitié du temps au dédale, de 7 à 18 fois sur 100 ailleurs', () => {
+  const L = releve('t33-calme'); assert.equal(L.length, 30); const r = resumerCalme(L); assert.deepEqual(Object.fromEntries(Object.entries(r).map(([k, q]) => [k, Math.round(100 * q.part)])), { dedale: 51, contact: 7, detour: 9, lampe: 12, carmin: 18 });
 });

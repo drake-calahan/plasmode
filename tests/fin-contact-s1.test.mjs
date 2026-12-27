@@ -69,6 +69,8 @@ test('159 (b) : le temps écoulé, la carte dit jusqu\'où tu es allé : jamais,
   assert.equal(l([{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 0, siege: false }, { k: 2 }, { k: 0, siege: false }]), 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'la plus longue suite, pas la dernière');
   assert.equal(l([{ k: 1, siege: false }, { k: 2, siege: false }, { k: 0, siege: false }]), 'Tu as pressé le cœur d\'Azur jusqu\'à 2 s : il en faut 6.');
   assert.match(l([{ k: 4, pas: 8 }, { k: 0, pas: 8 }]), /il en faut 8 de suite/, 'le nombre vient de la règle'); assert.match(l([{ k: 4, pas: 8 }], ['Ce qui a manqué : 4 s de plus.', 'Pour gagner : fais la même chose plus tôt.']), /depuis 4 s : il en faut 8\./, 'et quand il court encore');
+  // (T3-3 : ajouté ; jamais privée, et son cœur illisible à la fin : la carte garde une ligne vraie. La mutation B10 de la table 159 n'était plus prise ici depuis la décision 194 e)
+  assert.match(carte('finDatee', [{ k: 0, siege: false }, { k: 0, siege: false, coeur: -1 }]).lignes[0], /^Azur a mangé jusqu'au bout, sur un seul flocon\.$/);
 });
 
 test('159 (b) : Azur a été à ta merci, puis ne l\'a plus été : son cœur mort avant ton choix, ou le temps du choix passé', () => {

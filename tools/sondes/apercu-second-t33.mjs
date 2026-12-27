@@ -60,6 +60,17 @@ export function mesurerApercuSecond(quoi, graine, { traits = 2, essais = 12, min
   return L;
 }
 
+/** Le compte d'un relevé, `tien` (tes parts) et `rivale` : n, les parts coupées ; dits, ce que l'aperçu annonce ; nes, celles où un cœur naît, à une seconde près de l'heure dite ; promis, ce que la règle promettait au bout du pouls ;
+ * tus, promis puis tus parce que l'aperçu n'a vu naître personne ; oublis, un cœur naît sans un mot ; touches, l'aperçu dit que ton contact bloque, et bloques, aucun n'y naît en 26 s. */
+export function resumer(L) {
+  const r = {};
+  for (const l of L) {
+    const q = r[l.org === JOUEUR ? 'tien' : 'rivale'] ??= { n: 0, dits: 0, nes: 0, promis: 0, tus: 0, oublis: 0, touches: 0, bloques: 0 }; q.n++; if (l.promis > 0) q.promis++;
+    if (l.dit === null) { if (l.promis > 0) q.tus++; if (l.vrai !== null) q.oublis++; } else if (l.dit.touche) { q.touches++; if (l.vrai === null) q.bloques++; } else { q.dits++; if (l.vrai !== null && Math.abs(l.vrai - l.dit.dans) <= 10) q.nes++; }
+  }
+  return r;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const lire = (nom, defaut) => { const i = process.argv.indexOf(`--${nom}`); return i < 0 ? defaut : process.argv[i + 1]; };
   const [a, b = a] = lire('graines', '3848').split('-').map(Number);

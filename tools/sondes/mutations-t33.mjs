@@ -77,7 +77,7 @@ const MUTATIONS = [
   ['E2', 'le geste dans l\'ordre où il vient, avant la cause', FI, 'return [...causes.map((texte, k) => ({ genre: k === 0 ? \'premiere\' : \'cause\', texte })), ...gestes.map(texte => ({ genre: \'geste\', texte })),', 'return [...gestes.map(texte => ({ genre: \'geste\', texte })), ...causes.map((texte, k) => ({ genre: k === 0 ? \'premiere\' : \'cause\', texte })),', carte],
   ['E3', '« Pour gagner » se perd parmi les causes', FI, 'gestes = phrases.filter(p => p.startsWith(GAGNER))', 'gestes = []', carte],
   ['E4', 'à Premier contact, tes coupes se lisent comme une cause', FI, 'const faits = phrases.filter(p => p.startsWith(FAIT))', 'const faits = []', carte],
-  ['E5', 'la carte de fin de l\'acte, ou « Ton profil » : une ligne commence par un point médian', EC, 'insecable(t).replaceAll(\' ·\', \'\\u00a0·\')', 'insecable(t)', carte],
+  ['E5', 'la carte de fin de l\'acte, ou « Ton profil » : une ligne commence par un point médian', EC, "t.replaceAll(' ·', '\\u00a0·')", 't', carte],
   ['E6', 'une défaite montre ses axes et son Profil', EC, 'if (carte.cause === \'objectif\' && Array.isArray(carte.marques)', 'if (Array.isArray(carte.marques)', carte],
   ['E7', 'une victoire ne les montre plus', EC, 'if (mo.profil.length > 0) {', 'if (mo.profil.length > 99) {', carte],
   ['E8', 'ils sont ouverts d\'emblée', EC, 'plie.hidden = true; lignes.appendChild(plie);', 'plie.hidden = false; lignes.appendChild(plie);', carte],

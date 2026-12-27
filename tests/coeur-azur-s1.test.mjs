@@ -174,6 +174,8 @@ test('162 (g) : perdue au temps sans qu\'Azur ait eu faim une seconde, la carte 
   assert.deepEqual(carte([{ vivres: null }]), ['Azur a toujours gardé un flocon.', FACONS], 'sans le champ : les lignes d\'avant');
   assert.equal(carte([{ vivres: [-1, -1, -1, -1, -1, -1] }])[0], 'Azur a toujours gardé un flocon.', 'un champ vide n\'est pas trente-deux flocons');
   assert.match(carte([nourrie(0b0010), { ...nourrie(0), voies: VOIES(3, F.VO_ASSIEGEE) }])[0], /^Au temps écoulé, Azur n'avait plus de flocon depuis 3 s : il en faut 6\./);
+  // (T3-3 : ajouté ; ses flocons vus, puis plus aucun cœur lu à la fin : la carte les compte, sans dire où elle mangeait. La mutation E14 de la table 162 n'était plus prise ici depuis la décision 194 e)
+  assert.equal(carte([nourrie(0b0010), { vivres: [-1, -1, -1, 0b0010, 0, -1] }])[0], 'Azur a mangé jusqu\'au bout, sur un seul flocon.');
 });
 
 // (refondu à la décision 172 (c), point 3, cahier du J3, § 0.54 : le combat dit à qui est ce qui s'use et contre quoi, donc
