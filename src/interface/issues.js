@@ -73,7 +73,7 @@ export function creerIssues() {
     for (let k = annonces.length - 1; k >= 0; k--) if (annonces[k].fin < vue.tic - 1) annonces.splice(k, 1);
     for (let b = 0; b < IA_LIGNES * IA_LARGEUR; b += IA_LARGEUR) {
       const org = T[b + IA_ORG], i = T[b + IA_Y] * vue.W + T[b + IA_X], genre = T[b + IA_GENRE], fin = T[b + IA_T_EFFET];
-      if (org > JOUEUR && T[b + IA_X] >= 0 && !annonces.some(a => a.org === org && a.i === i && a.genre === genre && a.fin === fin)) annonces.push({ org, i, genre, fin, pres: portee(vue, org, i), coupe: -Infinity, paree: false, tranche: seTranche(genre, T[b + IA_CIBLE]) });
+      if (org > JOUEUR && T[b + IA_X] >= 0 && !annonces.some(a => a.org === org && a.i === i && a.genre === genre && a.fin === fin)) annonces.push({ org, i, genre, fin, pres: portee(vue, org, i), coupe: -Infinity, paree: false, tranche: seTranche(genre, T[b + IA_CIBLE]), grise: estReste(vue, i) });
     }
     for (const a of annonces) {
       const p = portee(vue, a.org, a.i);
@@ -108,8 +108,8 @@ export function creerIssues() {
     },
     tombee(vue, org, genre, i) {
       const a = annonces.find(a => a.org === org && a.i === i && a.genre === genre);
-      // (215 d) la cellule qui portait la coupe : morte, ou un reste ; vivante et reliée, c'est la règle qui a refusé la coupe à son échéance
-      if (a !== undefined && a.tranche) { const morte = vue.proprio[i] !== org; if (morte || estReste(vue, i)) return vue.tic - a.coupe < (morte ? SUITE_COUPE : SUITE_GRISE) ? 'paree' : 'perdue'; }
+      // (215 d) la cellule qui portait la coupe : morte, ou devenue un reste ; vivante et reliée, ou grise dès l'annonce, c'est la règle qui a refusé la coupe à son échéance
+      if (a !== undefined && a.tranche) { const morte = vue.proprio[i] !== org; if (morte || (estReste(vue, i) && !a.grise)) return vue.tic - a.coupe < (morte ? SUITE_COUPE : SUITE_GRISE) ? 'paree' : 'perdue'; }
       return butee(vue, org, i) ? '' : a !== undefined && a.paree ? 'paree' : portee(vue, org, i) === 0 ? 'loin' : '';
     },
     finies,

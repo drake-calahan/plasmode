@@ -3,9 +3,9 @@
 //   le geste     « Touche les ciseaux : ta Lame la pare » : la partie est copiée, la Lame de ce toucher y est jouée, et l'annonce y tombe sans avoir coupé ; à la première trame qui le dit, deux secondes
 //                après, et à la dernière ;
 //   l'empêchement  « Aucun Appel libre » : le monde n'a pas de jeton libre ; « Trop loin », « Son cœur » : aucun des huit traits de quatre cellules à travers elle, joués sur une copie, ne la tranche ;
-//   l'issue      « parée » : à cet instant, ta coupe, faite pendant l'annonce, a tué la cellule qui la portait, ou l'a coupée de son cœur (au pas de corps d'après) ; « perdue » : morte ou coupée sans elle ; « n'a pas coupé » :
-//                vivante et reliée à l'échéance, la règle l'a refusée ; et jamais une coupe d'Azur au tic où l'une d'elles se dit ;
-//   la suite     « Elle ne recommence pas ici avant 3 pouls » : après une annonce tombée avec sa cellule (à l'échéance, une coupe que la règle refuse n'est pas parée), aucune autre dont le milieu soit à deux cases du même endroit pendant 180 tics.
+//   l'issue      « parée » : à cet instant, ta coupe, faite pendant l'annonce, a tué la cellule qui la portait, ou l'a coupée de son cœur (au pas de corps d'après) ; « perdue » : morte ou coupée sans elle, depuis
+//                l'annonce ; « n'a pas coupé » : la règle l'a refusée à son échéance, la cellule vivante, et reliée ou grise dès l'annonce ; et jamais une cellule prise par une coupe d'Azur au tic où l'une d'elles se dit ;
+//   la suite     « Elle ne recommence pas ici avant 3 pouls » : après une annonce tombée avec sa cellule (une coupe que la règle refuse à son échéance n'est pas parée), aucune autre dont le milieu soit à deux cases du même endroit pendant 180 tics.
 //   node tools/sondes/verite-215.mjs [--graines 1-10] [--plans trancher,assaut+pare,vivres…]   (+pare : le même joueur, qui touche les ciseaux deux secondes après chaque annonce)
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';
@@ -36,22 +36,22 @@ function essayer(P, c, i) {
 /** Une partie : { annonces, dites (ce que l'écran a dit, combien), relues, faux ([tic, quoi]), issues, reprises }. */
 export function mesurer(plan, graine) {
   const [nom, pare] = plan.split('+'), decider = joueurDePlan(nom), r = creerRessenti(), faux = [], dites = {}, issues = {}, fermes = [];
-  let P0 = null, m = null, a = null, annonces = 0, relues = 0, reprises = 0, lame = -99, coupeAzur = -99, lue = null, derniere = null, mienneMorte = -99;
+  let P0 = null, m = null, a = null, annonces = 0, relues = 0, reprises = 0, lame = -99, coupeAzur = -99, lue = null, derniere = null, refusee = -99;
   const dire = (t, quoi) => faux.push([t, quoi]), compter = (o, k) => { o[k] = (o[k] ?? 0) + 1; };
   const relireGeste = (P, vue, quand) => { const c = coupeAnnoncee(vue), q = c === null ? null : parade(vue, c.org, c.x, c.y); relues++; if (q === null || q.commande === null || !essayer(P, q.commande, c.y * m.L + c.x).pare) dire(vue.tic, `le geste ne pare pas (${quand})`); };
   const p = partieEcranJ2('contact', graine, { decider, suivre: P => {
     P0 = P; m = mondeDe(P); const t = m.tic - 1;
     for (const e of evenements(P)) {
-      if (e.type === 'coupe' && e.org === AZUR && e.attaquant === JOUEUR) { lame = t; if (a !== null && m.proprio[a.i] !== AZUR && a.vivait) mienneMorte = t; }
-      if (e.type === 'coupe' && e.org === JOUEUR && e.attaquant === AZUR) coupeAzur = t;
+      if (e.type === 'coupe' && e.org === AZUR && e.attaquant === JOUEUR) lame = t;
+      if (e.type === 'coupe' && e.org === JOUEUR && e.attaquant === AZUR && e.cellules > 0) coupeAzur = t;   // arrêtée par ton cœur avant ta première cellule, elle n'a rien coupé
+      if (e.type === 'refus' && e.org === AZUR && e.commande === 'couper') refusee = t;
       if (e.type === 'telegraphe' && e.org === AZUR && e.genre === COUPE && e.cible === JOUEUR) {
         const l = lire(m); if (l === null) continue; annonces++; const x = Math.round((l.x + l.x1) / 2), y = Math.round((l.y + l.y1) / 2);
         if (fermes.some(f => t < f.fin && Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) <= 2)) { reprises++; dire(t, 'elle recommence au même endroit'); }
-        a = { i: m.organismes[AZUR].etatJ2.coupe.porteuse, fin: l.tEffet, x, y, vivait: true, lue: -1, ne: t, quand: t + REACTION, faite: false };
+        a = { i: m.organismes[AZUR].etatJ2.coupe.porteuse, x, y, grise: false, lue: -1, ne: t, quand: t + REACTION, faite: false }; a.grise = !reliee(m, a.i);
       }
-      if (e.type === 'annonceTombee' && e.org === AZUR && e.genre === COUPE && a !== null && (m.proprio[a.i] !== AZUR || !reliee(m, a.i))) fermes.push({ x: a.x, y: a.y, fin: t + PRIS });
+      if (e.type === 'annonceTombee' && e.org === AZUR && e.genre === COUPE && a !== null && refusee !== t) fermes.push({ x: a.x, y: a.y, fin: t + PRIS });
     }
-    if (a !== null) a.vivait = m.proprio[a.i] === AZUR;
   }, voir: vue => {
     m = mondeDe(P0); const t = vue.tic; if (t !== m.tic - 1) return;
     const avant = r.modele.parees.length; r.trame(vue); const M = r.modele;
@@ -61,8 +61,8 @@ export function mesurer(plan, graine) {
       if (coupeAzur === t) dire(t, `${d} : elle a coupé`);
       const parLame = a !== null && lame >= a.ne && ((morte && lame === t) || (seule && t - lame <= 10));   // une coupe faite avant l'annonce ne l'a pas parée
       if (/parée/.test(d) && !parLame) dire(t, `parée ? morte ${morte} seule ${seule} lame ${lame}`);
-      if (/perdu/.test(d) && (!(morte || seule) || parLame)) dire(t, `perdue ? morte ${morte} seule ${seule} lame ${lame}`);
-      if (/n'a pas coupé|assez près/.test(d) && a !== null && i === a.i && (morte || seule)) dire(t, `${d} : morte ${morte} seule ${seule}`);
+      if (/perdu/.test(d) && (!(morte || seule) || parLame || refusee === t)) dire(t, `perdue ? morte ${morte} seule ${seule} lame ${lame} refusée ${refusee === t}`);
+      if (/n'a pas coupé|assez près/.test(d) && a !== null && i === a.i && (morte || (seule && !a.grise) || refusee !== t)) dire(t, `${d} : morte ${morte} seule ${seule} refusée ${refusee === t}`);
     }
     if (avant > 9) dire(t, 'trop de mots');
     const l = lire(m), dit = M.parades.length > 0 ? net(M.parades[0].texte) : '';

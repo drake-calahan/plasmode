@@ -1,7 +1,7 @@
 // PLASMODE v2 — parer une coupe annoncée (décision 215 d du cahier du J3, § 0.97, lot T2b-9). La trame montre l'annonce sur la cellule de la rivale qui la porte et le dit par une cible
 // négative (champ 24) : tranchée, la coupe tombe (rivales/rivale.js, suivreAnnonces). Ici, le trait de Lame que donne un toucher sur les ciseaux, ou ce qui l'empêche (parade) : le contrôle le
 // joue, la feuille, la carte et la ligne du bas en lisent la même réponse ; et ce que l'écran en dit dès l'annonce (creerParades). Des lectures de la trame seule.
-import { JOUEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, JE_LIBRES, RAISONS } from './lecteur-trame.js';
+import { JOUEUR, IA_ORG, IA_GENRE, IA_X, IA_Y, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, GENRES_INTENTION, JE_LIBRES, RAISONS, SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND } from './lecteur-trame.js';
 import { segmentCoupe, refusCoupe } from './offre.js';
 import { coeurAzur } from './vue-ecran.js';
 import { motParade } from './textes/parades.js';
@@ -25,10 +25,12 @@ export const seTranche = (genre, cible) => genre === GENRES_INTENTION.coupeEtran
 
 const dedans = (vue, x, y) => x >= 1 && y >= 1 && x < vue.W - 1 && y < vue.H - 1;
 const projection = (c, x, y) => { const u = c.x1 - c.x0, w = c.y1 - c.y0, t = Math.max(0, Math.min(1, ((x - c.x0) * u + (y - c.y0) * w) / (u * u + w * w || 1))); return { t, d: Math.hypot(x - c.x0 - t * u, y - c.y0 - t * w) }; };
-// son cœur arrête la Lame avant la cellule visée ; un trait lu dans l'autre sens peut la prendre
+// un cœur d'elle arrête la Lame avant la cellule visée : le vrai (champ 51), ou celui d'une part coupée de lui, une fois né (champ 58) ; un trait lu dans l'autre sens peut la prendre
 function arretee(vue, c, org, x, y) {
-  const h = coeurAzur(vue); if (h < 0 || vue.proprio[h] !== org) return false;
-  const p = projection(c, h % vue.W, Math.floor(h / vue.W)); return p.d <= RAYON && p.t <= projection(c, x, y).t;
+  const t = projection(c, x, y).t, arrete = (u, v) => { const p = projection(c, u, v); return p.d <= RAYON && p.t <= t; }, h = coeurAzur(vue), S = vue.seconds;
+  if (h >= 0 && vue.proprio[h] === org && arrete(h % vue.W, Math.floor(h / vue.W))) return true;
+  if (S !== undefined) for (let b = 0; b < SC_LIGNES * SC_LARGEUR; b += SC_LARGEUR) if (S[b + SC_ORG] === org && S[b + SC_ETAT] >= ETATS_SECOND.ne && arrete(S[b + SC_X], S[b + SC_Y])) return true;
+  return false;
 }
 const retourne = c => ({ ...c, x0: c.x1, y0: c.y1, x1: c.x0, y1: c.y0 });
 /** Ta cellule la plus proche de (x, y), à AUTOUR cellules au plus ; null sans aucune. */

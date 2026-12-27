@@ -798,11 +798,12 @@ function echeances(monde, org, T) {
     if (conduite(monde) && genre !== G.sort && refuseDepuis(monde, deja, org.id)) publier(monde, 'annonceTombee', { org: org.id, x: xv, y: (vue - xv) / monde.L, genre });   // (215 d) où elle se montrait
   }
 }
-// un refus de o publié depuis le rang `deja` de la file du tic ?
+// un refus de o publié depuis le rang `deja` de la file du tic ? Une coupe qu'un cœur arrête se dit refusée après coup (coupe.js, `partiel`) : si elle a pris une cellule avant lui, elle a
+// eu lieu, et l'annonce n'est pas tombée (lot T2b-9 ; forme d'avant : « n'a pas coupé », à côté de la plaie)
 function refuseDepuis(monde, deja, o) {
-  const E = monde.evenements;
-  for (let a = deja; a < E.length; a++) if (E[a].type === 'refus' && E[a].org === o) return true;
-  return false;
+  const E = monde.evenements; let refus = false;
+  for (let a = deja; a < E.length; a++) { const e = E[a]; if (e.type === 'coupe' && e.attaquant === o && e.cellules > 0) return false; if (e.type === 'refus' && e.org === o) refus = true; }
+  return refus;
 }
 // joue un télégraphe venu à échéance, revalidé
 function jouer(monde, org, T, genre, x, y, cible, x1, y1, acte) {
