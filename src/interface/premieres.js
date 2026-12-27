@@ -1,5 +1,6 @@
 // PLASMODE v2 — la première fois de chaque signe (décision 206 b, 5 du cahier du J3, § 0.88 ; lot T2b-4) : le signe se montre sur la carte, et sa phrase s'écrit à la ligne du
 // bas, ses quatre coins crème autour de lui (signes.js) ; une seule fois dans la campagne. C'est la phrase que dit la souris au repos : la même chose ne se dit pas de deux façons.
+//   (241 a) L'état d'un bras est un mot : il est le titre de sa phrase.
 //   Le signe est là depuis une seconde. Sa phrase prend la place de la ligne du carnet, qui attend (206 d) ; les bulles de première rencontre et les propositions passent devant elle, et
 //   son temps s'arrête alors. Plusieurs signes neufs ensemble : ce qui menace ton corps se dit d'abord (URGENCE).
 //   Son signe parti, la phrase s'en va avec lui, d'un coup : elle parlerait d'un signe absent (219 c ; à L13 du test de lecture, elle lui survivait une seconde, et quatre lecteurs sur
@@ -45,7 +46,7 @@ export function creerPremieres({ vus = 0 } = {}) {
       for (let r = 0; r < URGENCE.length; r++) {
         const k = URGENCE[r];
         if ((vu & (1 << k)) !== 0 || depuis[k] < 0 || tic - depuis[k] < VU || (k === ODEUR && !calme) || signes.phraseDuSigne(L[k]) === null) continue;
-        courante = k; age = 0; efface = -1; maintenant = temps; sortie.id = `signe-${SIGNES_DITS[k]}`; sortie.titre = NOMS[k]; sortie.signe = k; version++; suivre(L[k], signes); return;
+        courante = k; age = 0; efface = -1; maintenant = temps; sortie.id = `signe-${SIGNES_DITS[k]}`; sortie.titre = L[k].genre === 'bras' && L[k].nom === 'mot' ? L[k].texte : NOMS[k]; sortie.signe = k; version++; suivre(L[k], signes); return;
       }
     },
     avancer(temps, cachee = false, signes = null) {

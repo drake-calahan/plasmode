@@ -67,7 +67,8 @@ import { voiesRivale, coupeAffame, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MER
 // (sprint S1, lot S1-1d) les textes du ressenti
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
-  consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseLent, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
+  consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
+import { ligneDuBras, phraseFeuille } from './textes/mots-bras.js';
 import { SANS_PROGRES } from './ressenti.js';
 import { deliesDits } from './delies.js';
 import { phraseForme } from './textes/formes.js';
@@ -1529,6 +1530,8 @@ function sansService(vue, numero, dite = false) {
   for (const c of [OR_DABORD, OR_SERVIE]) for (let k = 0; k < EP_LIGNES && premiere === 0; k++) if (vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE && T[k * OR_LARGEUR + c] > 0) premiere = k + 1;
   return dite && (premiere === 0 || premiere === r + 1) ? null : ligneSansService(r + 1, premiere);
 }
+// (241 a) une autre épingle que celle de la ligne `r` attire-t-elle ton corps ?
+function autresAppels(vue, r) { for (let k = 0; k < EP_LIGNES; k++) if (k !== r && vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE && vue.ordres[k * OR_LARGEUR + OR_SERVIE] >= 0 && vue.epingles[k * EP_LARGEUR + EP_TYPE] !== TYPE_MORSURE) return true; return false; }
 // (Lot S1-1d, § 3.3 point 5) La force et la tenue (champ 34) au contact de la rivale `org` : la cellule touchée si elle y est, sinon
 // la plus pressée ; null sans contact.
 function contactRivale(vue, org, x, y) {
@@ -1602,13 +1605,13 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       // (sprint S1, lot S1-1d, § 3.4) une épingle que rien ne sert (OR_SERVIE = 0 au champ 50) dit laquelle passe d'abord
       // (décision 183) ce qui arrête son bras, d'abord, et quoi faire : le mot de l'étiquette (ressenti.js, modele.arrets)
       // (208) avant que la carte le dise, ce qui le retient déjà, si rien ne le sert ou si son compte court : la phrase de la souris (signes.js)
-      const arret = arrets.find(a => a.numero === feuille.numero), O = vue.ordres, b = l / EP_LARGEUR * OR_LARGEUR, court = O !== undefined && l >= 0 && O[b + OR_SANS_PROGRES] >= SANS_PROGRES;
-      const fond = arret === undefined ? retenus.find(a => a.numero === feuille.numero && (court || a.cause === 'seule' || O[b + OR_SERVIE] === 0)) : undefined, cause = arret ?? fond;
-      // (237 a) lent : la phrase de la souris, et quoi faire quand une autre épingle prend le sucre
-      const peu = arret === undefined && !court ? retenus.find(a => a.numero === feuille.numero && a.lent === true) : undefined;
-      const sans = cause?.cause === 'dabord' || peu?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined || peu !== undefined);   // (190 b) sans le redire
+      const retenu = retenus.find(a => a.numero === feuille.numero) ?? null, arret = arrets.find(a => a.numero === feuille.numero), O = vue.ordres, b = l / EP_LARGEUR * OR_LARGEUR, court = O !== undefined && l >= 0 && O[b + OR_SANS_PROGRES] >= SANS_PROGRES;
+      const fond = arret === undefined && retenu !== null && (court || retenu.cause === 'seule' || O[b + OR_SERVIE] === 0) ? retenu : undefined;
+      // (237 a, 241 a) le mot de la carte, en entier, et quoi faire quand une autre épingle prend le sucre
+      const mot = retenu !== null && (retenu.mot ?? null) !== null ? ligneDuBras(arret ?? null, retenu) : null, cause = mot ?? arret ?? fond;
+      const sans = cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined || mot !== null);   // (190 b) sans le redire
       if (sans !== null) base.pourquoi = [...base.pourquoi, sans];
-      if (peu !== undefined) base.pourquoi = [phraseLent(peu.cause === 'dabord' ? peu.rang : 0, decisions.some(x => x.nom === 'dabord' && !x.inactif)), ...base.pourquoi];
+      if (mot !== null) base.pourquoi = [conseilDe(vue, phraseFeuille(mot, retenu, { bouton: decisions.some(x => x.nom === 'dabord' && !x.inactif), court, autres: autresAppels(vue, l / EP_LARGEUR), tic: vue.tic, souche: soucheDe(vue, mot.org) })), ...base.pourquoi];
       else if (cause !== undefined) base.pourquoi = [conseilDe(vue, (arret !== undefined || court ? phraseArret : phraseAttente)(cause, vue.tic, soucheDe(vue, cause.org))), ...base.pourquoi];
       // (décision 212 a) elle suit le cœur d'une rivale, ou l'a perdu de vue : d'abord
       const suit = l >= 0 ? suitCoeur(vue, l / EP_LARGEUR) : -1;

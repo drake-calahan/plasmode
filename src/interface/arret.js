@@ -15,12 +15,14 @@
 // Entre les deux, un pas libre il y a moins d'un pouls et aucune mort (`tot`) : la souris dit déjà « lui barre le passage », la carte attend un pouls sans pas libre, et garde le mot qu'elle avait.
 // (Décision 237 a, lot T2b-15) Le signe tôt, la phrase forte tard : passé un pouls sans avancer, un bras à qui le sucre manque est `lent` (sur sa ligne de `causes`), et le reste tant qu'il gagne moins de
 // trois cellules par pouls. « Peu de sucre arrive » est vrai d'un bras qui en gagne une ; « il attend du sucre », non, et garde ses délais. Sur 40 parties, 171 silences sur 186 venaient d'eux.
+// (Décision 241 a, lot T2b-15) `mot`, sur la même ligne : ce que la carte écrit à son épingle (etat-bras.js), et `motif`, de quoi le dire en entier ; une piste à part de `dits`, dont les délais ne changent pas.
 // Mesure contre le monde : tools/sondes/arret-183.mjs, arret-187.mjs et sucre-190.mjs ; la plaie, plaie-211.mjs ; un bras lent, bras-233.mjs.
 import {
   EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_TENUES, OR_SANS_PROGRES, OR_SEUIL, OR_LARGEUR, MC_LARGEUR, CI_PREMIERE, CI_LIGNES, SO_LIGNES, PL_PLAIE, PL_SOL_EN_PLAIE, TYPES_EPINGLE, VIDE, JOUEUR, PROPRIO_MUR,
 } from './lecteur-trame.js';
 import { corpsMarque, corpsQuiTient, distancesVers, casesVers, INATTEIGNABLE } from './route.js';
 import { estReste } from './vue-ecran.js';
+import { etatNeuf, etatVrai, suivreEtat, oublier, RIEN } from './etat-bras.js';
 
 /** Les sept causes, dans l'ordre où l'écran les cherche. */
 export const ARRETS = Object.freeze(['coupe', 'plaie', 'rivale', 'mur', 'usure', 'dabord', 'sucre']);
@@ -65,14 +67,14 @@ const PRENDRE = 1, EXPLORER = 2, VX = [1, -1, 0, 0, 1, -1, 1, -1], VY = [0, 0, 1
 const rivale = o => o > JOUEUR && o <= SO_LIGNES;
 
 // une ligne par épingle : sa cible, les distances à elle, le record de sa tête et de ses cellules tenues (`t0` : le tic du dernier), ses causes, un rang d'ARRETS
-// plus un par trame (`quoi`, 0 sans cause) et leur tic (`quand`), en rond ; `libre`, le dernier tic où un pas lui était libre, et `ferme`, celui où sa voie s'est fermée sans qu'il ait avancé depuis (233 a), `tot`, le dernier où la carte attendait ; la cause vraie à la dernière trame, et depuis quel tic elle l'est sans interruption
-const ligne = () => ({ numero: VIDE, x: -1, y: -1, dist: null, cases: null, compte: false, libre: -Infinity, ferme: -1, tot: -Infinity, record: Infinity, tenues: -1, t0: 0, gains: new Int32Array(LENT_CELLULES), g: 0, quoi: new Uint8Array(ARRET_COMPTE), quand: new Int32Array(ARRET_COMPTE), n: 0, coupee: -1, vraie: null, depuis: 0, dit: { numero: VIDE, cause: null, t0: 0, fin: 0, org: 0, rang: 0, reste: false, place: false, rompu: false, route: false, neuf: false }, fond: { numero: VIDE, cause: null, fin: 0, org: 0, rang: 0, reste: false, place: false, route: false, lent: false } });
+// plus un par trame (`quoi`, 0 sans cause) et leur tic (`quand`), en rond ; `libre`, le dernier tic où un pas lui était libre, et `ferme`, celui où sa voie s'est fermée sans qu'il ait avancé depuis (233 a), `tot`, le dernier où la carte attendait ; (241 a) `pas`, le dernier où il pouvait pousser, plaie comprise, et `libres`, combien de tics il l'a pu depuis qu'il n'avance plus ; `arrete`, un pouls sans avancer ; la cause vraie à la dernière trame, et depuis quel tic elle l'est sans interruption
+const ligne = () => ({ numero: VIDE, x: -1, y: -1, dist: null, cases: null, compte: false, libre: -Infinity, ferme: -1, tot: -Infinity, record: Infinity, tenues: -1, t0: 0, gains: new Int32Array(LENT_CELLULES), g: 0, quoi: new Uint8Array(ARRET_COMPTE), quand: new Int32Array(ARRET_COMPTE), n: 0, coupee: -1, vraie: null, depuis: 0, dit: { numero: VIDE, cause: null, t0: 0, fin: 0, org: 0, rang: 0, reste: false, place: false, rompu: false, route: false, neuf: false }, pas: -Infinity, vu: 0, libres: 0, arrete: false, etat: etatNeuf(), fond: { numero: VIDE, cause: null, fin: 0, org: 0, rang: 0, reste: false, place: false, route: false, lent: false, mot: null, motif: { cause: null, fin: 0, org: 0, rang: 0, reste: false, place: false, route: false, appel: false } } });
 /**
  * Le suivi d'une partie : `suivre(vue)` à chaque trame, dans l'ordre ; `dits`, ce qui se dit à ce tic (la même liste d'un appel à l'autre), un objet par Appel arrêté : `{ numero, cause, t0 (le tic où ce mot a commencé), fin (celui où la plaie se ferme), org (la rivale en cause, 0 sinon), rang (l'épingle qui passe d'abord, par le numéro des feuilles), reste (surtout ses cellules
- * grises, décision 184 c), place (celle qui passe d'abord ne porte pas « d'abord », 208), rompu (228 a : à ce tic même, son bras est coupé, sans discussion ; la cause, elle, reste dite un moment après qu'il s'est recousu), route, neuf (il commence à ce tic) }`. `causes` : la même chose sans délai, pour chaque Appel que quelque chose retient (208 ; `seule` en plus) ; `lent` (237 a) : un pouls sans avancer, faute de sucre, et moins de trois cellules par pouls depuis. `derniereDite(numero)` : la dernière cause dite de cette épingle, même éteinte (décision 186 e).
+ * grises, décision 184 c), place (celle qui passe d'abord ne porte pas « d'abord », 208), rompu (228 a : à ce tic même, son bras est coupé, sans discussion ; la cause, elle, reste dite un moment après qu'il s'est recousu), route, neuf (il commence à ce tic) }`. `causes` : la même chose sans délai, pour chaque Appel que quelque chose retient (208 ; `seule` en plus) ; `lent` (237 a) : un pouls sans avancer, faute de sucre, et moins de trois cellules par pouls depuis ; `mot` et `motif` (241 a) : l'état que la carte écrit, null sans mot, et sa cause en entier. `derniereDite(numero)` : la dernière cause dite de cette épingle, même éteinte (décision 186 e).
  */
 export function creerArrets() {
-  const L = Array.from({ length: EP_LIGNES }, ligne), dits = [], causes = [], S = { cause: null, tete: Infinity, bute: false, fin: 0, org: 0, rang: 0, reste: false, place: false, tot: false }, compte = new Int32Array(ARRETS.length + 1), voisines = new Int32Array(SO_LIGNES + 1);
+  const L = Array.from({ length: EP_LIGNES }, ligne), dits = [], causes = [], S = { cause: null, tete: Infinity, bute: false, fin: 0, org: 0, rang: 0, reste: false, place: false, tot: false, ferme: false, use: 0, useReste: false }, compte = new Int32Array(ARRETS.length + 1), voisines = new Int32Array(SO_LIGNES + 1);
   const dites = new Map();   // (décision 186 e) par numéro d'épingle : la dernière cause écrite sur elle, gardée quand elle n'est plus là ; null, aucune ne l'a été
   let avant = new Uint8Array(0), mort = new Int32Array(0), tueuse = new Uint8Array(0), grises = new Int8Array(0), dernier = -2;
 
@@ -104,14 +106,14 @@ export function creerArrets() {
   // pointes vise (la plus longue) ; ou, sans pointe (décision 211-5), celle qui ferme toutes les cellules libres où il pousserait (la première à se fermer) ; `apres` : le numéro de l'épingle qui passe d'abord, devant celle-ci, 0 sinon
   function juger(vue, l, relie, apres) {
     const { N, W, proprio: P, tic } = vue, D = l.dist;
-    S.cause = null; S.bute = false; S.fin = 0; S.org = 0; S.rang = apres; S.reste = false; S.tot = false;
+    S.cause = null; S.bute = false; S.fin = 0; S.org = 0; S.rang = apres; S.reste = false; S.tot = false; S.ferme = false; S.use = 0; S.useReste = false;
     let tete = Infinity, detache = Infinity;
     for (let i = 0; i < N; i++) if (P[i] === JOUEUR) { if (relie[i] === 0) { if (D[i] < detache) detache = D[i]; } else if (D[i] < tete) tete = D[i]; }
     S.tete = tete;
     if (tete === 0 || tete === Infinity) return;
     const coupe = detache < tete;
     if (coupe && l.dit.cause !== 'plaie') { S.cause = 'coupe'; return; }   // (187 a) sous une plaie déjà dite, son temps se relit encore
-    if (!coupe && tete >= INATTEIGNABLE) { S.cause = 'mur'; return; }
+    if (!coupe && tete >= INATTEIGNABLE) { S.cause = 'mur'; S.ferme = true; return; }
     // une pointe de sa tête bute sur une plaie : rien n'y pousse, même quand une cellule voisine est libre. Sinon, les cellules plus proches de l'Appel que sa tête :
     // à une rivale, ou libres ; en diagonale, un coin tenu ferme le pas (croissance.js, demander)
     let libres = 0, barrees = 0, plaies = 0, ouvre = 0;
@@ -131,16 +133,18 @@ export function creerArrets() {
     }
     if (!S.bute && plaies > 0 && libres === 0) { S.bute = true; S.fin = ouvre; }
     if (coupe) { S.cause = 'coupe'; return; }
-    if (S.bute) { S.cause = 'plaie'; return; }
-    const ferme = libres === 0 && barrees > 0; if (libres > 0) l.libre = tic;
+    const ferme = libres === 0 && barrees > 0; S.ferme = ferme || S.bute;
     // (décision 203 d) un reste reprend vie avec un second cœur, ou recousu : ce qui touche maintenant la place des mortes compte d'abord, puis ce qui les touchait
-    let n = 0, ici = 0, vues = 0;
-    if (!ferme || tic - l.libre < ARRET_PAS) for (let i = 0; i < N; i++) if (tic - mort[i] < (ferme ? ARRET_PAS : ARRET_USURE) && D[i] <= tete + PRES_TETE) {
-      n += grises[i]; S.org = tueuse[i];
-      for (let v = 0; v < 8; v++) { const j = i + VY[v] * W + VX[v]; if (P[j] === S.org) { vues++; ici += estReste(vue, j) ? 1 : -1; } }
+    let n = 0, ici = 0, vues = 0, org = 0;
+    for (let i = 0; i < N; i++) if (tic - mort[i] < (S.ferme ? ARRET_PAS : ARRET_USURE) && D[i] <= tete + PRES_TETE) {
+      n += grises[i]; org = tueuse[i]; if (tic - mort[i] < ARRET_PAS) S.use = org;   // (241 a) dans le dernier pouls, pas libre ou non
+      for (let v = 0; v < 8; v++) { const j = i + VY[v] * W + VX[v]; if (P[j] === org) { vues++; ici += estReste(vue, j) ? 1 : -1; } }
     }
+    const surtout = (vues > 0 ? ici : n) > 0; S.useReste = S.use !== 0 && surtout;
+    if (S.bute) { S.cause = 'plaie'; return; }
+    if (libres > 0) l.libre = tic; if (!ferme || tic - l.libre < ARRET_PAS) S.org = org;
     if (ferme && S.org === 0) { S.cause = 'rivale'; S.tot = tic - l.libre < ARRET_PAS; for (let o = 1; o < voisines.length; o++) if (voisines[o] > voisines[S.org]) S.org = o; return; }
-    S.cause = S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'; S.reste = (vues > 0 ? ici : n) > 0;
+    S.cause = S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'; S.reste = surtout;
   }
   // (228 a) le bras de la ligne l est-il coupé sans discussion : la cellule à toi la plus proche de son épingle l'est aussi en cases, et rien ne la relie. La règle compte une diagonale
   // 7/5 : elle trouvait une miette à 22 cases plus proche qu'un corps à 21 (vivres, graine 4), et le mot y mentait
@@ -156,7 +160,7 @@ export function creerArrets() {
     const neuve = l.record === Infinity;
     if (S.tete < l.record || tenues > l.tenues) {
       if (!neuve) for (let n = Math.min(LENT_CELLULES, Math.ceil(Math.max(0, l.record - S.tete) / PAS_DROIT) + Math.max(0, tenues - l.tenues)); n > 0; n--) l.gains[l.g++ % LENT_CELLULES] = tic;   // (237 a)
-      l.ferme = -1; if (S.tete < l.record) l.record = S.tete; if (tenues > l.tenues) l.tenues = tenues; l.t0 = neuve ? tic - Math.max(0, sans) : tic;
+      l.ferme = -1; if (S.tete < l.record) l.record = S.tete; if (tenues > l.tenues) l.tenues = tenues; l.t0 = neuve ? tic - Math.max(0, sans) : tic; l.libres = tic - l.t0; l.pas = neuve ? -Infinity : tic;   // (241 a) il vient de pousser : il avait un pas
     }
     if (S.cause !== 'coupe') l.coupee = -1; else if (l.coupee < 0) l.coupee = tic;
     const k = l.n++ % ARRET_COMPTE;
@@ -168,8 +172,20 @@ export function creerArrets() {
   function penser(l, tic) {
     const p = l.fond; retenir(p, l, tic);
     // (237 a) lent : le sucre lui manque, et un pouls a passé sans une cellule ; il l'est encore tant que sa troisième dernière a plus d'un pouls. Arrivé, il ne pousse plus vers rien
-    p.lent = duSucre(p.cause) && S.tete !== 0 && (tic - l.t0 >= ARRET_PAS || (p.lent && (l.g < LENT_CELLULES || tic - l.gains[l.g % LENT_CELLULES] >= ARRET_PAS)));
+    l.arrete = S.tete !== 0 && (tic - l.t0 >= ARRET_PAS || (l.arrete && (l.g < LENT_CELLULES || tic - l.gains[l.g % LENT_CELLULES] >= ARRET_PAS)));
+    p.lent = duSucre(p.cause) && l.arrete;
   }
+  // (241 a) l'état que la carte écrit de la ligne l, et son motif, tenu à jour tant qu'il est vrai. `S.cause` est celle de ce tic ; `numero` : celui de l'épingle qui passe d'abord, −1 sans elle
+  function ecrire(vue, l, numero) {
+    const tic = vue.tic, p = l.fond, m = p.motif, rien = S.cause === null || S.cause === 'coupe' || S.cause === 'seule' || S.tete === 0;
+    if (!S.ferme && !(S.cause === null)) { l.libres += Math.min(ARRET_PAS, Math.max(0, tic - l.vu)); l.pas = tic; } l.vu = tic;
+    p.mot = suivreEtat(l.etat, tic, rien ? RIEN : etatVrai(S.use !== 0, S.ferme, tic - l.pas, l.libres, S.rang !== 0), l.arrete, numero, n => rangDe(vue, n) !== 0);
+    if (p.mot === null) return; m.route = p.route; m.place = S.place;
+    if (p.mot === 'usure') { if (S.use !== 0) { m.org = S.use; m.reste = S.useReste; } m.cause = 'usure'; }
+    else if (p.mot === 'bloque') { if (S.ferme) { m.cause = S.bute ? 'plaie' : S.cause === 'mur' ? 'mur' : 'rivale'; m.fin = S.fin; m.org = S.org; m.reste = false; } }
+    else if (p.mot === 'dabord') { m.cause = 'dabord'; m.rang = rangDe(vue, l.etat.apres); const o = vue.ordres[(m.rang - 1) * OR_LARGEUR + OR_ORDRE]; m.appel = o === PRENDRE || o === EXPLORER; } else m.cause = 'sucre';
+  }
+  const rangDe = (vue, numero) => { for (let r = 0; r < EP_LIGNES; r++) if (numero >= 0 && vue.epingles[r * EP_LARGEUR + EP_NUMERO] === numero) return r + 1; return 0; };
   function retenir(p, l, tic) {
     if (S.cause !== p.cause && S.cause !== null && p.cause !== null && S.tete !== 0 && !(duSucre(S.cause) && duSucre(p.cause)) && !frequente(l, tic, S.cause)) return;
     p.cause = S.cause; p.fin = S.fin; p.org = S.org; p.rang = S.rang; p.reste = S.reste; p.place = S.place;
@@ -215,13 +231,13 @@ export function creerArrets() {
     let relie = null, tient = null, premiere = 0, part = 0, servi = 0, plus = 0;   // `servi` : la plus servie
     for (let r = 0; O !== undefined && r < EP_LIGNES; r++) if (E[r * EP_LARGEUR + EP_NUMERO] !== VIDE) { const n = O[r * OR_LARGEUR + OR_SERVIE]; if (O[r * OR_LARGEUR + OR_DABORD] === 1) { premiere = r + 1; part = n; } if (n > plus) { plus = n; servi = r + 1; } }
     dits.length = 0; causes.length = 0;
-    for (const l of L) { let vit = false; for (let r = 0; r < EP_LIGNES && !vit; r++) vit = E[r * EP_LARGEUR + EP_NUMERO] === l.numero; if (!vit) { l.numero = VIDE; l.dit.cause = null; l.fond.cause = null; } }
+    for (const l of L) { let vit = false; for (let r = 0; r < EP_LIGNES && !vit; r++) vit = E[r * EP_LARGEUR + EP_NUMERO] === l.numero; if (!vit) { l.numero = VIDE; l.dit.cause = null; l.fond.cause = null; oublier(l.etat); } }
     for (let r = 0; O !== undefined && r < EP_LIGNES; r++) {
       const e = r * EP_LARGEUR, b = r * OR_LARGEUR, numero = E[e + EP_NUMERO], o = O[b + OR_ORDRE], x = E[e + EP_X], y = E[e + EP_Y];
       if (numero === VIDE || (o !== PRENDRE && o !== EXPLORER && o !== TYPES_EPINGLE.route)) continue;
       const l = L.find(q => q.numero === numero) ?? L.find(q => q.numero === VIDE);
       if (l.numero !== numero || l.x !== x || l.y !== y || l.dist.length !== vue.N) {   // un Appel neuf, ou le jalon suivant d'une Route
-        l.numero = numero; l.x = x; l.y = y; l.libre = -Infinity; l.ferme = -1; l.record = Infinity; l.tenues = -1; l.g = 0; l.n = 0; l.coupee = -1; l.dit.cause = null; l.dit.numero = numero; l.dit.route = o === TYPES_EPINGLE.route; l.fond.cause = null; l.fond.lent = false; l.fond.numero = numero; l.fond.route = l.dit.route;
+        l.numero = numero; l.x = x; l.y = y; l.libre = -Infinity; l.ferme = -1; l.record = Infinity; l.tenues = -1; l.g = 0; l.n = 0; l.coupee = -1; l.dit.cause = null; l.dit.numero = numero; l.dit.route = o === TYPES_EPINGLE.route; l.fond.cause = null; l.fond.lent = false; l.arrete = false; l.pas = -Infinity; l.vu = vue.tic; l.fond.mot = null; oublier(l.etat); l.fond.numero = numero; l.fond.route = l.dit.route;
         if (l.dist === null || l.dist.length !== vue.N) l.dist = new Int32Array(vue.N);
         distancesVers(vue, y * vue.W + x, l.dist); l.compte = false;
         if (!dites.has(numero)) dites.set(numero, { cause: null, org: 0, rang: 0, reste: false, route: l.dit.route });
@@ -233,7 +249,7 @@ export function creerArrets() {
       if (o === PRENDRE && S.tete === 0) {
         if ((tient ??= corpsQuiTient(vue))[y * vue.W + x] === 0) S.cause = 'seule'; else if (servie === 0 && O[b + OR_TENUES] < O[b + OR_SEUIL]) { S.cause = apres !== 0 ? 'dabord' : 'sucre'; S.rang = apres; }
       }
-      penser(l, vue.tic);
+      penser(l, vue.tic); ecrire(vue, l, apres === 0 ? -1 : E[(apres - 1) * EP_LARGEUR + EP_NUMERO]);
       if (l.dit.cause !== null) dits.push(l.dit);
       if (l.fond.cause !== null) causes.push(l.fond);
       if (l.dit.neuf) { const d = dites.get(numero); d.cause = l.dit.cause; d.org = l.dit.org; d.rang = l.dit.rang; d.reste = l.dit.reste; }

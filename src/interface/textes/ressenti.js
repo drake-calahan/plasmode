@@ -376,8 +376,6 @@ export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(m
 export const phraseAttente = (cause, tic, souche, temps = duree) => (cause.cause === 'sucre' ? `${majuscule(motArret(cause))} : rien n'y pousse pour l'instant.` : phraseArret(cause, tic, souche, temps));
 /** (Décision 237 a, lot T2b-15) Un bras à qui le sucre manque, passé un pouls sans avancer : à la souris, à la ligne du bas et dans sa feuille. Elle reste vraie s'il gagne une cellule ; « il attend du sucre », non. */
 export const PHRASE_LENT = 'Peu de sucre arrive : ce bras pousse lentement.';
-/** Dans sa feuille, quoi faire quand une autre épingle prend le sucre (`rang` : son numéro, 0 sans elle) ; `dabord` : le bouton est là, et se presse. Une cause sans remède n'aide pas. */
-export const phraseLent = (rang = 0, dabord = false) => (rang === 0 ? PHRASE_LENT : `${PHRASE_LENT} L'épingle ${rang} en prend plus : ${dabord ? 'donne [D\'abord] à celle-ci, ou lève l\'autre' : 'lève-la, ou attends qu\'elle arrive'}.`);
 /**
  * (Décision 182 b, lot T2b-1a) Une Poussée dont le chemin est bouché ne part pas, et ne coûte rien : ce qui le bouche, dans les mots de 190 (d), puis quoi faire. `quoi` : le tic où
  * la plaie se referme, ou la souche de la rivale. Forme d'avant, à l'aperçu d'une Poussée qui partait quand même : « Elle n'y poussera rien » d'une plaie, « sans doute rien » du reste.
