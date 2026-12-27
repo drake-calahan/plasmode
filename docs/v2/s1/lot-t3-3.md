@@ -78,7 +78,7 @@ Ce qui a manqué est ce qui a coûté le plus de pas : un ordre, du temps, des o
 > Ce qui a manqué : tu ne voyais pas son cœur.
 > Pour gagner : pose un Appel vers elle, puis coupe ce qui la nourrit.
 
-Tes coupes (« Tes 4 coupes ont tué 18 cellules d'Azur. ») sont un fait : elles viennent sous le geste.
+Tes coupes (« Tes 4 coupes ont tué 18 cellules d'Azur. ») sont un fait : elles viennent sous le geste, et y restent (le directeur, après lecture).
 
 **La mesure** : 600 parties de cinq plans, graines 201 à 320, celles de la décision 194. **0 phrase fausse** ; 314 défaites, un seul geste chacune. Relevé [t33-contact](releves/t33-contact.jsonl).
 
@@ -129,7 +129,7 @@ La première ligne vient au bout d'un pouls, comme avant ; celle-ci, quand l'ape
 ## 8. Ce qui n'est pas dans ce lot
 
 - **La borne du lot** : « un joueur neuf au dédale doit dire, à la fin, pourquoi il a gagné ou perdu ». C'est au directeur de le faire jouer.
-- De la décision 242 (c), « un flocon lâché le dit » et « la feuille à 390 montre ses boutons » n'étaient pas dans l'ordre du lot. Ils ne sont pas faits.
+- De la décision 242 (c), « un flocon lâché le dit » et « la feuille à 390 montre ses boutons » n'étaient pas dans l'ordre du lot. Ils ne sont pas faits ; une ligne du registre les garde pour le lot suivant.
 - « Encore 445 S » dans l'Objectif de Premier contact (décision 249) est à T2b-19.
 - L'aperçu ne dit pas ce qu'une rivale fera pendant l'attente (§ 7).
 
@@ -140,7 +140,7 @@ La première ligne vient au bout d'un pouls, comme avant ; celle-ci, quand l'ape
 - `tools/sondes/mutations-t33.mjs` : **135 sur 135 prises**. Relevé [t33-mutations](releves/t33-mutations.jsonl). V11 avait d'abord survécu ; son essai est resserré.
 - Mutations d'avant dont le motif a changé, refaites, 37 sur 37 prises : relevé [t33-mutations-refaites](releves/t33-mutations-refaites.jsonl). Trois survivaient, et leurs essais sont resserrés : B10 de `mutations-159`, E14 de `mutations-162` (notée au registre par T2b-16) et E14 de `mutations-t2b3a`.
 - Sondes : `fin-t33`, `calme-t33`, `apercu-second-t33`, et `rendre-t32` pour la seconde ligne.
-- Graines : 3741 à 3820, 3821 à 3840, 3841 à 3847, 3848 à 3863 ; 201 à 320 rejouées.
+- Graines : 3741 à 3820 (cinq lieux), 3821 à 3840 (dédale), 3841 à 3846 (cinq lieux), 3847 (deux tics de chaque lieu), 3848 à 3859 (Premier contact, La lampe, dédale et Carmin), 3860 à 3863 (essais, jamais à Carmin) ; 201 à 320 rejouées. **À Carmin, 3781 à 3820, 3841 à 3846 et 3848 à 3859 ont donc été jouées** : elles ne peuvent plus servir à un jugement en aveugle de ce lieu. Aucun nombre de Carmin n'a été réglé d'après elles.
 
 | fichier | quoi |
 |---|---|
@@ -152,3 +152,20 @@ La première ligne vient au bout d'un pouls, comme avant ; celle-ci, quand l'ape
 | `interface/gain.js`, `reperes.js` | les noms des flocons ; la flèche tient sous un aperçu |
 
 Aucun champ neuf dans la trame : le champ 45 emploie des colonnes libres (`docs/v2/trame.md`). Aucune clé de lieu, aucune règle du jeu ne change.
+
+## 10. La réunion avec T2b-19
+
+Les deux lots sortent ensemble. Sept fichiers se heurtaient. Les mots des panneaux et de la carte sont ceux de T2b-19 (249 c, 251) ; la carte de fin, les attentes et l'annonce du second cœur sont ceux d'ici (250).
+
+**Le nom d'un flocon réunit les deux décisions.** T3-3 le nomme par sa place dans la boîte, pour qu'il ne change pas quand ton cœur marche (245 b). T2b-19 nomme celui du départ par son côté, parce que « Flocon de départ » laissait demander lequel (249 c, 8), mais le voyait de ton cœur. Maintenant : par sa place dans la boîte, celui du départ compris.
+
+| lieu | le flocon du départ, avant | maintenant |
+|---|---|---|
+| Premier contact | « de départ » ici ; « sous ton cœur », puis « de gauche » à T2b-19 | « Flocon tout à gauche » |
+| Carmin | de même | « Flocon de gauche » |
+| Le détour, La lampe | de même | « Flocon du haut » |
+| L'éveil, Le dédale | de même | « Flocon de départ » : au milieu de la boîte, aucun côté ne le montre |
+
+Dans chaque lieu, deux flocons n'ont jamais le même nom, et aucun ne change de nom pendant la partie.
+
+**« Un flocon caché. Pose un Appel ici pour le voir. »** garde les mots de T2b-19, et se tait à moitié quand ton Appel y est déjà : « Un flocon caché. »

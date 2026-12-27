@@ -22,7 +22,8 @@ test('199 (a) : la partie 42 du septième joueur neuf — « Azur t\'a coupé »
   const { ecarts, phrases, ...J } = await juger('neuf-g', 42); assert.deepEqual(ecarts, []);
   assert.ok(J.pertes >= 6 && J.nommeesUn === J.pertes, JSON.stringify(J)); assert.ok(J.grosses >= 3 && J.grossesNommees === J.grosses, JSON.stringify(J)); assert.deepEqual([J.coupures, J.coupuresNommees, J.vertes], [2, 2, 0]);
   // (refondu, décision 249 c, T2b-19 ; forme d'avant : « Flocon de départ … : − 9 S »)
-  assert.equal(phrases.filter(t => /^Azur t'a coupé : − 10 S$/.test(t)).length, 1, phrases.join(' | ')); assert.ok(phrases.some(t => /^Flocon sous ton cœur vide : vises-en un autre$/.test(t)), phrases.join(' | '));
+  // (réuni avec T3-3, décision 245 b : son nom est sa place dans la boîte ; forme d'avant : « Flocon sous ton cœur vide »)
+  assert.equal(phrases.filter(t => /^Azur t'a coupé : − 10 S$/.test(t)).length, 1, phrases.join(' | ')); assert.ok(phrases.some(t => /^Flocon tout à gauche vide : vises-en un autre$/.test(t)), phrases.join(' | '));
 });
 
 test('199 (a, 1) : une cause nouvelle prend la place de celle qui est écrite dès qu\'elle pèse plus qu\'elle ; plus légère, elle attend deux pouls', () => {
