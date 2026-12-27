@@ -12,7 +12,7 @@
 //   node tools/sondes/plans-contact.mjs [--graines 1-20] [--plans attendre,vivres,…]
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
-import { evenements, soumettreJoueur } from '../../src/jeu/partie.js';
+import { evenements, soumettreJoueur, mondeDe } from '../../src/jeu/partie.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
 import { coupeQuiAffame, coupeQuiPrive } from '../../src/interface/automates/coupe-affame.js';
 import { suivreEcran, REACTION, ATTENTE } from './suivre-207.mjs';
@@ -285,6 +285,16 @@ function ordresTout(t) {
   if (m.versCoeur !== undefined && t.libres() > 0) auCoeur(t, 0);
   vivres(t);
 }
+// (T2b-21) son cœur vu et nourri : le trait qui l'affame, s'il est à portée ; sinon un Appel là d'où il le sera
+function approcher(t) {
+  const { v, m } = t; if (v.tic < 1200 || t.libres() <= 0) return; const r = coupeQuiAffame(v, coeurAzur(v), t.D), W = v.W; if (r.etat !== 'nourri') return;
+  if (r.coupe !== null) { if (v.tic - (m.lame ?? -Infinity) > m.repitLame) { m.lame = v.tic; t.jouer(r.coupe); } } else if (r.lieu >= 0) t.appel({ x: r.lieu % W, y: (r.lieu - r.lieu % W) / W }, REPIT.bras);
+}
+// (T2b-21) son cœur vu, deux flocons ou plus : le trait à portée qui lui en ôte
+function priver(t) {
+  const { v, m } = t, i0 = coeurAzur(v); if (v.tic < OUVERTURE || i0 < 0 || t.libres() <= 0 || v.tic - (m.lame ?? -Infinity) <= m.repitLame) return;
+  const r = coupeQuiPrive(v, i0, t.D); if (r.coupe !== null) { m.lame = v.tic; t.jouer(r.coupe); }
+}
 const unSeul = n => n > 0 && (n & (n - 1)) === 0, elleEstSeule = t => t.v.tic > 1200 && t.v.vivres !== undefined && unSeul(t.v.vivres[VI_FLOCONS]), elleTiendra = t => { const r = t.v.vivres !== undefined ? t.v.vivres[VI_RESTE] : -1; return t.v.tic > 1200 && r >= 0 && r * 10 > FIN - t.v.tic; };
 // vivres, et son cœur dès que `quand` le dit ; `versCoeur` : ce tic ; `sansJeton` : combien de décisions y ont manqué d'un Appel libre
 function ordresCoeur(t, quand) {
@@ -389,6 +399,10 @@ export const PLANS = Object.freeze({
   // (la phrase « Elle a de quoi manger jusqu'à 0:00 ») les mêmes, qui s'arrêtent net dès qu'elle paraît : ce qu'elle vaut si le joueur ne change plus rien
   ordresFige: { ouverture: [RICHE, 5, 4], suite: etat(vivres), tout: true, pare: true, fige: true }, assautFige: { ouverture: [RICHE, PROCHE], suite: assaut, tout: true, pare: true, fige: true }, trancherFige: { ouverture: [RICHE, PROCHE], suite: trancher, tout: true, pare: true, fige: true },
   complet5Fige: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: true, fige: true },
+  // (T2b-21, couper compte) reserve : complet5 sans une coupe, mais qui garde un Appel comme lui ; pareFlocon, pareGros : il ne pare que la coupe qui lui ôte un flocon (ou quinze cellules) ; approche : son cœur vu
+  // et nourri, sans trait à portée, un Appel là d'où un trait l'affamera ; prive : le trait qui lui ôte un flocon quand elle en a deux
+  reserve: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true) }, pareFlocon: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: 'flocon' }, pareGros: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: 'gros' },
+  approche: { ouverture: [RICHE], suite: t => { approcher(t); complet2(t, 'garde', true); }, trait: true, pare: true }, prive: { ouverture: [RICHE], suite: t => { priver(t); complet2(t, 'garde', true); }, trait: true, pare: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
@@ -416,14 +430,32 @@ export function joueurDePlan(plan, { repitLame = 180, odeurs = ODEURS } = {}) {
   }, { entendre, memoire: m });
 }
 
+/** (T2b-21) Ce qu'une coupe annoncée par `org` détacherait du corps du joueur, lu dans le monde : `n` ses cellules que plus rien ne relie à un cœur, `f` les flocons non vides qu'elles couvrent et que rien
+ * d'autre ne couvre. Ce que l'écran dirait s'il disait le prix. */
+export function prixCoupe(P, org) {
+  const M = mondeDe(P), moi = M.organismes[JOUEUR], l = M.organismes[org].etatJ2.telegraphes.find(t => t.genre === 6); if (l === undefined) return { n: -1, f: 0 };
+  const W = M.L, ux = l.x1 - l.x, uy = l.y1 - l.y, uu = Math.max(1e-9, ux * ux + uy * uy), ote = i => { const a = i % W - l.x, b = (i - i % W) / W - l.y, t = Math.max(0, Math.min(1, (a * ux + b * uy) / uu)), e = a - t * ux, q = b - t * uy; return e * e + q * q <= 2.25; };
+  const vu = new Set(), file = []; for (const h of moi.etat.coeurs) if (h.cellule >= 0) { vu.add(h.cellule); file.push(h.cellule); }
+  for (let k = 0; k < file.length; k++) { const i = file[k], x = i % W; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const j = i + b * W + a; if (x + a < 0 || x + a >= W || j < 0 || vu.has(j) || M.proprio[j] !== JOUEUR || ote(j)) continue; vu.add(j); file.push(j); } }
+  // ce qui était relié avant, et ne l'est plus
+  const av = new Set(), f2 = []; for (const h of moi.etat.coeurs) if (h.cellule >= 0) { av.add(h.cellule); f2.push(h.cellule); }
+  for (let k = 0; k < f2.length; k++) { const i = f2[k], x = i % W; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const j = i + b * W + a; if (x + a < 0 || x + a >= W || j < 0 || av.has(j) || M.proprio[j] !== JOUEUR) continue; av.add(j); f2.push(j); } }
+  let n = 0; const perdus = new Set(), gardes = new Set();
+  for (const i of av) { const g = M.gisement[i], plein = g !== 0 && M.reserve.reduce((s, R) => s + R[i], 0) > 0; if (vu.has(i)) { if (plein) gardes.add(g); } else { n++; if (plein) perdus.add(g); } }
+  for (const g of gardes) perdus.delete(g);
+  return { n, f: perdus.size };
+}
+
 /** (décision 224 e) Les ciseaux d'une coupe annoncée, touchés REACTION tics après avoir paru, si la Lame les prend et qu'un Appel est libre. `parees` : [{ tic, suivi }]. */
 function parer(oui) {
   const parees = []; let P = null, ici = null;
   return { parees, partie(p) { P = p; }, voir(v) {
     if (!oui) return;
     const c = coupeAnnoncee(v); if (c === null) { ici = null; return; }
-    const cle = `${c.org} ${c.tEffet}`; if (ici?.cle !== cle) parees.push(ici = { cle, tic: v.tic, suivi: null });
+    const cle = `${c.org} ${c.tEffet}`; if (ici?.cle !== cle) parees.push(ici = { cle, tic: v.tic, suivi: null, prix: prixCoupe(P, c.org) });
     if (ici.suivi !== null || v.tic - ici.tic < REACTION) return;
+    if (oui === 'flocon' && ici.prix.f === 0) return;
+    if (oui === 'gros' && ici.prix.f === 0 && ici.prix.n < 15) return;
     const r = parade(v, c.org, c.x, c.y); if (r.commande !== null && r.raison === 0) { ici.suivi = v.tic; soumettreJoueur(P, r.commande); }
   } };
 }
@@ -449,7 +481,7 @@ export function creerManger() {
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null, recoud = false } = {}) {
   const R249 = recoud ? creerRecoudre() : null, MG = creerManger(), PA = lirePanneau(); let fige = null;   // `fige` : le tic où un plan qui s'arrête (Fige) a lu la phrase ; il ne fait plus rien ensuite
-  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, Z = PLANS[plan], neuf = Z.trait === true || Z.tout === true, S = neuf ? suivre224('contact', { suit: true, sauf: Z.tout === true ? [] : PROPOSITIONS.map(p => p.id).filter(id => id !== 'lame') }) : suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null, leve: PLANS[plan].leve ?? 'vieille' }), D4 = parer(Z.pare === true), C = proposerCoupe(PLANS[plan].coupe === true);
+  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, Z = PLANS[plan], neuf = Z.trait === true || Z.tout === true, S = neuf ? suivre224('contact', { suit: true, sauf: Z.tout === true ? [] : PROPOSITIONS.map(p => p.id).filter(id => id !== 'lame') }) : suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null, leve: PLANS[plan].leve ?? 'vieille' }), D4 = parer(Z.pare ?? false), C = proposerCoupe(PLANS[plan].coupe === true);
   joueur.memoire.panneau = PA;
   const p = partieEcranJ2('contact', graine, {
     duree: fin, source, decider: (o, sortie) => { if (fige !== null) { sortie.length = 0; return 0; } if (C.dites.length > 0 && C.dites[0].suivi !== null) joueur.memoire.coupee = true; let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
@@ -465,7 +497,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
     },
   });
   if (joueur.memoire.versCoeur !== undefined) { r.versCoeur = joueur.memoire.versCoeur; r.chezElle = joueur.memoire.chezElle; r.montre = joueur.memoire.montre; r.sansJeton = joueur.memoire.sansJeton ?? 0; }
-  return { ...r, manger: MG.dits, ecranTable: PA.dits, ...(fige === null ? {} : { fige }), ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare === true ? { parees: D4.parees.map(q => [q.tic, q.suivi]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
+  return { ...r, manger: MG.dits, ecranTable: PA.dits, ...(fige === null ? {} : { fige }), ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare ? { parees: D4.parees.map(q => [q.tic, q.suivi, q.prix.n, q.prix.f]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
