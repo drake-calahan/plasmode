@@ -71,3 +71,9 @@ test('204 (d), relu dans les relevés : les nombres du rapport, avant et mainten
   const S = lire('signes'); assert.deepEqual(Object.values(S.tailles).map(t => [t.sauts.mediane, t.pres, t.muets]), [[2, 0, 0], [1, 0, 0], [2, 0, 0]]); assert.deepEqual([S.bras.part, S.bras.cas, S.cas.length], [0.5, 39, 39]); assert.deepEqual(S.passages, { tous: 155, dits: 155 });
   const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 348 && M.every(m => m.prise && !m.invalide));
 });
+test('225 (d), relu dans son relevé : le mot, et sa flèche, contre la phrase d\'avant, graines 501 à 540, quatre plans : mauvais camp, pour rien, combat sans signe, vie, secondes', () => {
+  const L = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mot.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)), T = L.find(r => r.plan === 'tous'); assert.deepEqual([L.length, T.parties, T.combats], [5, 160, 41255]);
+  const de = o => [o.faux, o.rien, o.muet, o.vie, o.secondes.mediane]; assert.deepEqual([de(T.phrase), de(T.fleche), de(T.mot)], [[6.8, 7.5, 8.6, 3, 5.2], [6, 7.3, 8.6, 2.7, 0.8], [5.8, 6.4, 18.8, 2, 0.7]]);
+  // la borne : pas pire que la phrase, à un point près, et deux secondes de vie au moins. La flèche est un signe : un combat sans signe n'a ni elle ni le mot, qui n'est que sur un seul à la fois (225 c)
+  for (const n of ['fleche', 'mot']) for (const k of ['faux', 'rien']) assert.ok(T[n][k] <= T.phrase[k] + 1, `${n}, ${k}`); assert.ok(T.fleche.muet <= T.phrase.muet + 1 && T.mot.vie >= 2);
+});
