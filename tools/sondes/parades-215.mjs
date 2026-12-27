@@ -1,6 +1,8 @@
 // Sonde des critères 215-1, 215-2 et 215-3 de la décision 215 (d) du J3 (cahier, § 0.97) : une coupe annoncée se pare, si l'on tranche la cellule que montrent les ciseaux. Les minutes de
 // parades-212.mjs : deux Appels libres, 90 s devant soi, un Appel et une Morsure posés sur son cœur ; si une coupe d'Azur tombe sur toi pendant ces 90 s, la minute est rejouée :
 //   rien     le témoin de base ;    sans     toutes ses coupes ôtées, ce qu'une parade parfaite rendrait ;
+//   parfaite REACTION tics après chaque annonce, elle tombe et se paie comme une coupe parée, sans rien te coûter : ni Appel libre, ni Lame (ce que la règle rendrait au mieux ; « sans » laisse Azur
+//            annoncer à chaque décision une coupe qui ne part jamais, et ne rien faire d'autre) ;
 //   parer    REACTION tics après chaque annonce, le toucher sur les ciseaux : le trait même que donne l'écran (src/interface/parer.js, lu dans la trame) ;
 //   temoin   au même instant, la même Lame sur une autre cellule d'Azur du même contact, la plus proche des ciseaux, qui laisse la porteuse vivante et reliée ;
 //   appel    (décision 219 f) au même instant, un Appel au point visé, pour épaissir le bras : au milieu du trait, ou à la case libre la plus proche si le corps y est déjà (« déjà là ») ;
@@ -9,7 +11,7 @@
 // issue (tombee : avant l'échéance ; refusee : à l'échéance ; coupe ; entaille : une veine épaisse a tenu ; suspendue : la minute finit avant), bras]. L'issue se lit dans les événements du monde,
 // jamais dans l'écran. `bras` : [la plus grosse veine à toi que le trait croise, en part de la plus grosse possible, à l'annonce, à l'échéance (la règle, coupe.js : à 0,5 ou plus, la première coupe ne
 // fait que l'entailler), tes cellules à une cellule et demie du trait, à l'annonce, à l'échéance, celles que la coupe a prises, celles qu'elle a détachées (au pas de corps suivant)].
-//   node tools/sondes/parades-215.mjs [--graines 1-10] [--plans assaut,trancher] [--parades rien,sans,parer,temoin,appel,audela]
+//   node tools/sondes/parades-215.mjs [--graines 1-10] [--plans assaut,trancher] [--parades rien,sans,parfaite,parer,temoin,appel,audela]
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { avancerPartie, copierEtat, evenements, mondeDe, prendreTrame, rendreTrame, restaurerPartie, soumettreJoueur, tailleEtat } from '../../src/jeu/partie.js';
 import { dejaLa } from '../../src/logique/commandes.js';
@@ -80,6 +82,8 @@ export function rejouer(lieu, T0, G, tic, nom) {
   while (m.tic < tic + DUREE && m.etat.lieu.issue.etat === 'enCours' && merci === null) {
     const t = m.tic;
     if (nom === 'sans') for (const l of annonces()) l.genre = 0;
+    // la porteuse perdue sans que personne la tranche : la règle fait le reste (suivreAnnonces)
+    if (nom === 'parfaite') for (const a of A) if (a.issue === null && a.lame === null && a.quand <= t) { m.organismes[AZUR].etatJ2.coupe.porteuse = 0; a.lame = 'offerte'; }
     for (const a of A) if ((nom === 'appel' || nom === 'audela') && a.issue === null && a.lame === null && a.quand <= t) {
       const c = appelAuBras(m, a, nom === 'audela'); if (c === null) { a.lame = 'aucune'; continue; }
       if (libres(m) === 0) { a.lame = 'sansAppel'; continue; }
