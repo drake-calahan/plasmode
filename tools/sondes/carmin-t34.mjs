@@ -7,6 +7,7 @@
 // Une ligne par partie : etat, cause, tic ; stock (le P que l'Objectif compte, au dernier pouls), haut (le plus haut) et hautA (son pouls) ; nees, seules, pas, faim (compter, regles-t30.mjs) ;
 //   avant : aux trente derniers pouls, ce que la phrase lit, [pouls avant l'examen, stock, n1, n2, demande1, demande2, cran1, cran2] ;
 //   rythme : tous les dix pouls, [pouls, stock, le stock que la phrase donne à l'examen si rien ne change] ;
+//   prises : par gisement (0 à 8), le pouls où le joueur y a trois cellules, celui où Carmin les a, celui où il est vide ; 0, jamais ;
 //   dit : (`phrase`) quand il a pressé [Piller], en pouls avant l'examen, et le stock que la phrase disait ; paies : (`paie`) [tic, stock, payé] ;
 //   livre : le livre du P, en tout ; plateau : le livre moyen des dix pouls qui finissent au plus haut ; avec --pouls, `pouls` : le livre de chaque pouls.
 //
@@ -83,6 +84,11 @@ export function tenirLivre(P) {
   return { voir, pouls };
 }
 const arrondi = x => Math.round(1000 * x) / 1000;
+/** Pour chaque gisement du lieu, `[a, b, c]` : le pouls où le joueur y a trois cellules, celui où Carmin les a, celui où il est vide ; 0, jamais. */
+function noterPrises(m, prises) {
+  if (m.tic % POULS !== 0) return; const G = m.etat.gisements, n = [1, 2].map(o => { const c = new Uint16Array(G.length), org = m.organismes[o]; if (org) for (let a = 0; a < org.n; a++) c[m.gisement[org.liste[a]]]++; return c; });
+  for (let g = 1; g < G.length; g++) { const p = prises[g - 1] ??= [0, 0, 0]; for (let o = 0; o < 2; o++) if (p[o] === 0 && n[o][g] >= 3) p[o] = m.tic / POULS; if (p[2] === 0 && !(G[g].reste > 1)) p[2] = m.tic / POULS; }
+}
 /** Le livre en tout, et sa moyenne sur les dix pouls qui finissent au plus haut. */
 export function lireLivre(pouls) {
   const total = l => Object.fromEntries(FLUX.map(c => [c, arrondi(l.reduce((s, q) => s + q[c], 0))])); let a = 0;
@@ -283,12 +289,12 @@ function ecranDe(jeu, lieu) {
 
 /** Une partie de Carmin : sa ligne. */
 export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu = 'complet', voirChaque = null } = {}) {
-  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], avant = [], rythme = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0 });
+  const lieu = lieuDe(regle), J = jeuDe(jeu), t0 = Date.now(); let compte = null, livre = null, etat, cause, tic, partie = null, n = null; const raids = [], avant = [], rythme = [], prises = []; const paies = []; Object.assign(YEUX, { monde: null, dit: null, dits: [], but: 0 });
   if ((J.scelle || J.raid) && globalThis.T34 === undefined) throw new Error(`${jeu} : node --import ./tools/sondes/rustines-t34.mjs`);
   if (globalThis.T34 !== undefined) { globalThis.T34.scelle = J.scelle === true; globalThis.T34.raid = J.raid === true; }
   const suivre = (P, ev) => {
     partie = P; compte ??= compter(P); livre ??= tenirLivre(P); compte.voir(ev); if (J.paie) { const M = mondeDe(P), d = PAIEMENTS.find(q => q[0] === M.tic), o = M.organismes[1]; if (d !== undefined) { const s = o ? stockCompte(M, o, P_) : 0; paies.push([d[0], arrondi(s), s >= d[1] ? 1 : 0]); if (s > 0) payer(M, o, Math.min(s, d[1])); } } livre.voir(); if (voirChaque !== null) voirChaque(P, mondeDe(P), ev); for (const e of ev) if (e.type === 'raidFini') raids.push([e.tic, e.sauve ? 1 : 0, e.pertes]);
-    const m = mondeDe(P); YEUX.monde = m; if (m.tic >= FIN - 60 * AVANT && m.tic < FIN && m.tic % 60 === 0) avant.push([(FIN - m.tic) / 60, ...(lirePhrase(m) ?? []).map(arrondi)]); if (m.tic % 600 === 0 && m.tic < FIN) { const l = lirePhrase(m); if (l !== null) rythme.push([m.tic / 60, arrondi(l[0]), arrondi(prevoirExamen({ stock: l[0], n: [l[1], l[2]], d: [l[3], l[4]], tenus: [l[5], l[6]], crans: [l[5], l[6]], pouls: (FIN - m.tic) / 60 }).stock)]); } if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
+    const m = mondeDe(P); YEUX.monde = m; noterPrises(m, prises); if (m.tic >= FIN - 60 * AVANT && m.tic < FIN && m.tic % 60 === 0) avant.push([(FIN - m.tic) / 60, ...(lirePhrase(m) ?? []).map(arrondi)]); if (m.tic % 600 === 0 && m.tic < FIN) { const l = lirePhrase(m); if (l !== null) rythme.push([m.tic / 60, arrondi(l[0]), arrondi(prevoirExamen({ stock: l[0], n: [l[1], l[2]], d: [l[3], l[4]], tenus: [l[5], l[6]], crans: [l[5], l[6]], pouls: (FIN - m.tic) / 60 }).stock)]); } if (m.tic === FIN) n = [populationColonie(m, C1 + 1), populationColonie(m, C2 + 1)].map(arrondi);
   };
   if (joueur === 'ecran') {
     const p = partieEcranActe2({ source: lieu, graine, decider: ecranDe(J, lieu), duree, suivre });
@@ -304,7 +310,7 @@ export function jouer(joueur, regle, graine, { duree = null, pouls = false, jeu 
     etat = etatPartie(P).etat; cause = etatPartie(P).cause ?? null; tic = mondeDe(P).etat.lieu.issue.tic ?? null;
   }
   if (J.paie) { const k = paies.findIndex(q => q[2] === 0); if (k >= 0) { etat = 'perdu'; cause = `paiement ${k + 1}`; tic = paies[k][0]; } else if (paies.length === PAIEMENTS.length) { etat = 'gagne'; cause = 'paiements'; } }
-  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, rythme, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
+  const r = { joueur, regle, jeu, graine, etat, cause, tic, ...lireLivre(livre.pouls), n, avant, rythme, prises, dit: YEUX.dit, ...(J.paie ? { paies, dits: YEUX.dits } : {}), raids, ...compte.rendre(), empreinte: empreintePartie(partie), ms: Date.now() - t0 };
   // (les pouls où deux colonies ont donné ; le premier)
   const deux = livre.pouls.map((q, k) => q.c1 > 0.5 && q.c2 > 0.5 ? k + 1 : 0).filter(k => k > 0); r.deux = [deux.length, deux[0] ?? 0]; r.corps = livre.pouls.filter((q, k) => k % 10 === 9).map(q => [q.cellules, q.flocons]); if (deux.length > 0) { const q = livre.pouls[deux[0] - 1]; r.deux.push(q.cellules, q.flocons); } r.une = livre.pouls.findIndex(q => q.c1 + q.c2 > 0.5) + 1;
   if (pouls) r.pouls = livre.pouls.map(q => COLONNES.map(c => arrondi(q[c])));
