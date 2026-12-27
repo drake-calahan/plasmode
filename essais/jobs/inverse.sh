@@ -1,0 +1,1 @@
+git fetch -q --depth 1 origin 36ece343ac07fd2f0e2c4e9669fe266140016c54 && git worktree add -q --detach /tmp/avant FETCH_HEAD && git worktree add -q --detach /tmp/avant2 FETCH_HEAD && node tools/sondes/cout-melee.mjs . /tmp/avant --graines=1-3 --essais=7 > out/c-melee-inverse.jsonl
