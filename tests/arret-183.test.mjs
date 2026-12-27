@@ -115,7 +115,9 @@ test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bra
   assert.equal(seul({ etrangers: DEUX, ...DIX }), CAUSES.sucre[1]); assert.equal(seul({ plaies: PLAIE(67, 56, 420), ...DIX }), CAUSES.sucre[1]);
   assert.equal(seul({ etrangers: [[67, 52, AZUR]] }), CAUSES.rivale[1]);
   const morte = { corps: [...CORPS, [67, 52]], etrangers: BARRE.filter(c => c[1] !== 52), tic: 299, ordres: [ordre({ sans: 0 })] };
-  { const { r, v } = suite(morte, { etrangers: BARRE }); assert.equal(premier(r, v), CAUSES.rivale[1], 'elle a pris la place : elle barre'); }
+  // (décision 233 a, lot T2b-13) elle avait un pas libre au tic d'avant, et elle est morte contre Azur : il s'use, un pouls durant ; ensuite elle barre. Forme d'avant : « elle barre » dès ce tic
+  { const { r, v } = suite(morte, { etrangers: BARRE }); assert.equal(premier(r, v), CAUSES.usure[1], 'elle a pris la place : il s\'use'); }
+  { const { r, v } = suite(morte, ...Array.from({ length: 101 }, (_, k) => ({ etrangers: BARRE, tic: 300 + k }))); assert.equal(premier(r, v), CAUSES.rivale[1], 'un pouls plus tard : elle barre'); }
   // deux rivales barrent : celle qui ferme le plus de pas est nommée
   const nommee = [[67, 51, AZUR], [67, 52, 3], [67, 53, 3]]; { const { r } = suite({ etrangers: nommee }); assert.deepEqual(r.modele.arrets.map(q => [q.cause, q.org]), [['rivale', 3]]); }
 });
@@ -162,7 +164,8 @@ test('183 (a), 187 (a) : la cause tient deux secondes au moins, puis suit ; une 
   assert.equal(a(300, { etrangers: BARRE }), 'Azur lui barre le passage');
   for (const tic of [301, 310, 319]) assert.equal(a(tic, {}), 'Azur lui barre le passage', `tic ${tic} : elle tient`);
   assert.equal(a(320, {}), 'Il attend du sucre'); assert.equal(a(330, { etrangers: BARRE }), 'Il attend du sucre'); assert.equal(a(339, { etrangers: BARRE }), 'Il attend du sucre');
-  assert.equal(a(340, { etrangers: BARRE }), 'Azur lui barre le passage');
+  // (décision 233 a) sa voie était libre au tic 320 : « lui barre le passage » attend un pouls sans pas libre. Forme d'avant : dès le tic 340
+  for (const tic of [340, 360, 379]) assert.equal(a(tic, { etrangers: BARRE }), 'Il attend du sucre', `tic ${tic}`); assert.equal(a(380, { etrangers: BARRE }), 'Azur lui barre le passage');
   // le bras avance de nouveau, d'une cellule puis d'une autre : le mot part une demi-seconde après
   const plus = n => ({ corps: [...CORPS, ...segment(67, 52, 66 + n, 52)], ordres: [ordre({ sans: 0 })] });
   assert.equal(a(430, plus(1)), 'Azur lui barre le passage'); assert.equal(a(434, plus(1)), 'Azur lui barre le passage'); assert.equal(a(435, plus(2)), null);
@@ -188,8 +191,9 @@ test('183-1 : deux causes se relaient au contact — la plus fréquente des huit
   assert.deepEqual(dits, [[297, 'rivale']]);
   // le premier mot attend que ce qu'il dit soit à la fois le plus fréquent et vrai
   const s = creerRessenti(), premiers = [];
-  for (let tic = 240; tic <= 303; tic++) { s.trame(lire({ tic, ...(barre(tic) ? { etrangers: BARRE } : {}), ordres: [ordre({ sans: tic - 238 })] })); for (const q of s.modele.arrets) if (q.neuf) premiers.push([tic, q.cause]); }
-  assert.deepEqual(premiers, [[289, 'rivale']]);
+  // (décision 233 a) un pas libre dans le dernier pouls : la carte attend dix secondes, le plus long, puis dit la plus fréquente. Forme d'avant : au tic 289
+  for (let tic = 240; tic <= 353; tic++) { s.trame(lire({ tic, ...(barre(tic) ? { etrangers: BARRE } : {}), ordres: [ordre({ sans: tic - 238 })] })); for (const q of s.modele.arrets) if (q.neuf) premiers.push([tic, q.cause]); }
+  assert.deepEqual(premiers, [[341, 'rivale']]);
 });
 
 test('183 (a) : sous une Poussée, ou quand une autre épingle passe d\'abord, le compteur de la règle attend (OR_SANS_PROGRES) ; le bras n\'avance pas pour autant, et sa cause se dit', () => {

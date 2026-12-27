@@ -6,8 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerArrets, ARRET_TENUE } from '../src/interface/arret.js';
-import { verites, reponses } from '../tools/sondes/verites-204.mjs';
+import { creerArrets, ARRET_TENUE, ARRET_SUCRE } from '../src/interface/arret.js';
+import { verites, reponses, tueesEntre } from '../tools/sondes/verites-204.mjs';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 
@@ -39,6 +39,17 @@ test('233 (a) : une cellule morte ailleurs, ou sans pas libre, ne change rien au
   // la case du bout était à lui ; elle meurt et Azur y est au même tic : aucun pas ne s'ouvre
   const R = jouer(200, 330, t => (t < 215 ? { nee: true } : { azur: [...PLUS_LOIN, ...BARRE] })); assert.deepEqual([...new Set(R.filter(r => r.t > 200 && r.t < 215).map(r => r.vrai))], ['rivale']); assert.equal(R.find(r => r.t === 230).vrai, 'rivale'); assert.deepEqual(dits(R, 262), ['rivale']);
 });
+test('233 (a) : sa voie vient de se fermer, sans une mort : la souris le dit tout de suite ; la carte n\'écrit « lui barre le passage » qu\'après un pouls sans pas libre, et garde jusque-là le mot qu\'elle avait', () => {
+  // la voie est libre jusqu'au tic 230, puis Azur la ferme
+  const f = o => t => ({ ...o, ...(t < 230 ? {} : { azur: [...PLUS_LOIN, ...BARRE] }) }), quand = (R, c) => R.find(r => r.dit === c)?.t, neuf = jouer(200, 330, f({ sans: 60 })); assert.equal(neuf.find(r => r.t === 270).vrai, 'rivale'); assert.deepEqual(dits(neuf.filter(r => r.t < 289)), [null]); assert.ok(quand(neuf, 'rivale') >= 289 && quand(neuf, 'rivale') <= 300, `${quand(neuf, 'rivale')}`);
+  const sucre = jouer(200, 330, f({ sans: 200, servie: 0 })); assert.equal(sucre.find(r => r.t === 229).dit, 'sucre'); assert.deepEqual(dits(sucre.filter(r => r.t >= 229 && r.t < 289)), ['sucre']); assert.equal(sucre.at(-1).dit, 'rivale'); assert.equal(changes(sucre.filter(r => r.t >= 229)), 1);
+});
+test('233 (a) : voie fermée, une mort ne compte qu\'un pouls ; et une voie qui s\'ouvre et se ferme sans qu\'il avance ne fait attendre la carte que dix secondes', () => {
+  // sa dernière cellule tombe au tic 215 ; la voie reste libre jusqu'au tic 250, puis se ferme : au tic 275 la mort a un pouls, et c'est Azur qui barre
+  const R = jouer(200, 340, t => (t < 215 ? { nee: true } : t < 250 ? {} : { azur: [...PLUS_LOIN, ...BARRE] })); assert.equal(R.find(r => r.t === 270).vrai, 'usure'); assert.equal(R.find(r => r.t === 330).vrai, 'rivale');
+  // libre une demi-seconde toutes les quatre secondes et demie, sans une mort
+  const Q = jouer(200, 420, t => ((t - 200) % 45 < 5 ? {} : { azur: [...PLUS_LOIN, ...BARRE] })), dit = Q.find(r => r.dit === 'rivale')?.t; assert.ok(dit >= 205 + ARRET_SUCRE && dit <= 205 + ARRET_SUCRE + 40, `${dit}`); assert.equal(Q.at(-1).dit, 'rivale');
+});
 test('233 (a) : le pas libre est celui de cet Appel : posé ailleurs, il ne le garde pas', () => {
   const A = creerArrets(); jouer(200, 240, naitEtMeurt(15, 20), A); const R = jouer(241, 250, () => ({ azur: [...PLUS_LOIN, ...BARRE], epingles: [{ ...APPEL, x: 84 }] }), A); assert.ok(R.every(r => r.vrai === 'rivale'), R.map(r => r.vrai).join());
 });
@@ -46,8 +57,18 @@ test('233 (b) : le juge : ce qui naît vers l\'épingle et qu\'Azur tue dans les
   const V = { graine: 1, combats: [], coupe: null, morceaux: [], flocons: [{ x: 1, y: 1, reste: 200, vide: false }], coeurs: [], azur: [], bras: [] }, B = { n: 5, type: 2, x: 75, y: 59, tete: [70, 59], loin: 5, touche: false, relie: true, second: false, cause: 'libre', avant: 0, repos: 0, depuis: 60, gagne: 0, reste: null };
   const dit = o => reponses({ ...V, bras: [{ ...B, ...o }] }).find(q => q.q === 4); assert.equal(dit({ tuees: 1 }).dit, 'b'); assert.equal(dit({ tuees: 1 }).compte, true); assert.equal(dit({ tuees: 0 }).dit, 'c'); assert.equal(dit({ tuees: 3, gagne: 2, avant: 1 }).dit, 'd'); assert.equal(dit({ tuees: 2, cause: 'coupé' }).dit, 'a');
 });
+test('233 (b) : ne comptent que les cellules nées vers l\'épingle, et qu\'Azur touchait', () => {
+  // une rangée de huit cases, l'épingle à droite, la tête à quatre pas d'elle (case 3) ; ta cellule est 1, Azur 2
+  const D = [7, 6, 5, 4, 3, 2, 1, 0], n = (a, b) => tueesEntre(Uint8Array.from(a), Uint8Array.from(b), Int32Array.from(D), 4, 8), NEE = [1, 1, 1, 1, 1, 2, 0, 0], MORTE = [1, 1, 1, 1, 0, 2, 0, 0];
+  assert.equal(n(NEE, MORTE), 1); assert.equal(n(NEE, [1, 1, 1, 1, 2, 2, 0, 0]), 1, 'Azur a pris sa case'); assert.equal(n(NEE, NEE), 0); assert.equal(n([1, 1, 1, 1, 1, 0, 0, 0], MORTE), 0, 'morte de faim : Azur ne la touchait pas'); assert.equal(n([2, 1, 1, 1, 0, 0, 0, 0], [2, 0, 1, 1, 0, 0, 0, 0]), 0, 'derrière sa tête');
+});
+test('233 (a) : pendant qu\'elle attend, la carte ne garde pas un mot devenu faux : « Bras coupé » s\'en va dès que le bras est recousu', () => {
+  // coupé jusqu'au tic 260 ; recousu, un pas libre deux tics durant, puis Azur ferme sa voie
+  const A = creerArrets(), i = 52 * W + 60, R = []; for (let t = 200; t <= 420; t++) { const v = trame(t, t < 262 ? {} : { azur: [...PLUS_LOIN, ...BARRE] }); if (t < 260) v.proprio[i] = 0; A.suivre(v); R.push({ t, dit: A.dits[0]?.cause ?? null }); }
+  assert.equal(R.find(r => r.t === 259).dit, 'coupe'); assert.ok(R.filter(r => r.t >= 275).every(r => r.dit !== 'coupe'), JSON.stringify(R.filter((r, k) => k === 0 || r.dit !== R[k - 1].dit))); assert.equal(R.at(-1).dit, 'rivale');
+});
 test('233 (b) : dans le monde : les deux bras que le cinquième test disait en attente, L42 et L48', () => {
   for (const [nom, plan, graine, n] of [['L42', 'trancher', 709, 5], ['L48', 'assaut', 717, 4]]) {
-    const v = verites(plan, graine, 2600, 100), b = v.bras.find(q => q.n === n); assert.ok(b.tuees >= 1, `${nom} : ${b.tuees}`); assert.ok(b.gagne <= 0, nom); assert.deepEqual([b.cause, reponses(v).find(q => q.q === 4 && q.epingle === n)?.dit], ['libre', 'b'], `${nom} ; forme d'avant : c, il attend`);
+    const v = verites(plan, graine, 2600, 100), b = v.bras.find(q => q.n === n); assert.equal(b.tuees, n === 5 ? 3 : 2, `${nom} : celles nées devant sa tête, non tout ce qui meurt de lui`); assert.ok(b.gagne <= 0, nom); assert.deepEqual([b.cause, reponses(v).find(q => q.q === 4 && q.epingle === n)?.dit], ['libre', 'b'], `${nom} ; forme d'avant : c, il attend`);
   }
 });
