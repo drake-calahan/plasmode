@@ -8,8 +8,9 @@ import {
   PL_BOUT, PL_BRAS, PL_RENDUE, PL_TRAIT, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_LARGEUR, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_T0, EP_TYPE, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, JE_LIBRES, JE_PREMIER, JE_LARGEUR, JE_LIGNES, JE_X, JE_Y, JE_TYPE, JOUEUR, PO_ORG, PO_FIN, PO_LARGEUR, PO_LIGNES,
   CO_X, CO_Y, CO_REPU, CO_TRESOR, CO_LARGEUR, CO_LIGNES, REPU_PROVISOIRE, TYPE_MORSURE, VIDE,
   ARETE_DX, ARETE_DY, VE_D, VE_LARGEUR, morceauAPortee, PREFIXES_STRUCTURE, ST_NUMERO, ST_LARGEUR, ST_LIGNES, POUSSEE_CELLULES, POUSSEE_CELLULES_MIN, PRIX_CELLULE, PROPRIO_MUR,
+  SC_ORG, SC_ETAT, SC_X, SC_Y, SC_LARGEUR, SC_LIGNES, ETATS_SECOND,
 } from './lecteur-trame.js';
-import { passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
+import { coeurAzur, passageDe, tenirAttire, tenirConvient } from './vue-ecran.js';
 import { corpsAtteint } from './selection.js';
 import { porteeMorsure } from './portee-morsure.js';
 import { corpsMarque } from './route.js';
@@ -198,6 +199,8 @@ export function segmentCoupe(px, py, nx, ny, cible) {
  * copie de sa mesure sur les cellules (décision 157 g), et rien de jugé dès qu'une Morsure était posée : son couloir ne passait pas par la trame.
  * Hors de cette zone, mais le long du bras qu'une Morsure posée va tracer : REFUS_ECRAN.pasPrise et les secondes qui l'en séparent.
  * (Décision 224 a) La Lame s'arrête où s'arrête la portée. La règle prend ce trait-là, même s'il ne touche plus rien ; l'écran, non, il coûterait un Appel pour rien : REFUS_ECRAN.courte.
+ * (Décision 224 a, essai I7) Un cœur d'elle arrête la Lame aussi : le trait qui ne prend rien avant lui est refusé, « cœur », comme la règle le dirait une fois l'Appel payé. Forme d'avant :
+ * il partait dès que sa part éclairée touchait une cellule d'elle, même au-delà de son cœur, où la règle ne coupe pas ; un Appel, dix-huit secondes, rien de coupé.
  * `x`, `y` : la cellule à prendre ([Trancher], une parade, une proposition) ; sans elle, une cellule de la cible, n'importe laquelle.
  */
 export function refusCoupe(vue, c, x = -1, y = -1) {
@@ -205,6 +208,8 @@ export function refusCoupe(vue, c, x = -1, y = -1) {
   if (!surLeTrait(vue, c, (i, bout) => (vue.porteeLame[i] & (bout ? PL_BOUT : PL_TRAIT)) !== 0)) return pasEncorePrise(vue, c) || RAISONS.horsTerritoire;
   const court = traitALaPortee(vue, c);
   if (x >= 0 ? !surLaLame(court, x, y) : court !== c && !prend(vue, court)) return REFUS_ECRAN.courte;
+  const arret = arretDuCoeur(vue, court);
+  if (arret <= 1 && (x >= 0 ? !(projection(court, x, y) < arret) : !prend(vue, court, arret))) return RAISONS.coeur;
   return vue.jetons[JE_LIBRES] <= 0 ? RAISONS.aucunJeton : 0;
 }
 /** (J2, décision 91 a, J2-60) Le rayon de coupe du joueur (P.rayonCoupe de parametres.js, en cellules). */
@@ -224,9 +229,22 @@ export function traitALaPortee(vue, c) {
 }
 /** La Lame qui suit ce trait prend-elle la cellule (x, y) ? À une cellule et demie au plus, comme la règle (coupe.js, projeter). */
 export function surLaLame(c, x, y) {
-  const u = c.x1 - c.x0, v = c.y1 - c.y0, d = u * u + v * v, t = d > 0 ? Math.max(0, Math.min(1, ((x - c.x0) * u + (y - c.y0) * v) / d)) : 0;
-  return (x - c.x0 - t * u) ** 2 + (y - c.y0 - t * v) ** 2 <= RAYON2;
+  const t = projection(c, x, y);
+  return (x - c.x0 - t * (c.x1 - c.x0)) ** 2 + (y - c.y0 - t * (c.y1 - c.y0)) ** 2 <= RAYON2;
 }
+// où tombe la cellule (x, y) le long du trait, de 0, là où la Lame part, à 1 (coupe.js, projeter)
+function projection(c, x, y) {
+  const u = c.x1 - c.x0, v = c.y1 - c.y0, d = u * u + v * v;
+  return d > 0 ? Math.max(0, Math.min(1, ((x - c.x0) * u + (y - c.y0) * v) / d)) : 0;
+}
+// où un cœur de la cible arrête la Lame le long de ce trait (coupe.js, projectionCoeur) : le vrai, s'il est vu (champ 51), ou celui d'une part coupée de lui, une fois né (champ 58) ; Infinity sans
+function arretDuCoeur(vue, c) {
+  let t = Infinity; const h = coeurAzur(vue), S = vue.seconds;
+  if (h >= 0 && vue.proprio[h] === c.cible) t = arretEn(c, h % vue.W, Math.floor(h / vue.W), t);
+  if (S !== undefined) for (let b = 0; b < SC_LIGNES * SC_LARGEUR; b += SC_LARGEUR) if (S[b + SC_ORG] === c.cible && S[b + SC_ETAT] >= ETATS_SECOND.ne) t = arretEn(c, S[b + SC_X], S[b + SC_Y], t);
+  return t;
+}
+const arretEn = (c, x, y, t) => (surLaLame(c, x, y) ? Math.min(t, projection(c, x, y)) : t);
 const COMPTE = new Int32Array(5), CORPS = { rivale: 0, moi: false, loin: 0 };
 // les cellules de chaque corps vivant sous la Lame de `c`, dans COMPTE ; `vives` : celles qui sont dans la lumière, sans regarder où elle s'arrête
 function compter(vue, c, vives = false) {
@@ -256,10 +274,10 @@ export function autreCorps(vue, c) {
   const q = corpsDuTrait(vue, c), { x0, y0, x1, y1 } = c; if (q.rivale === 0 || !q.moi) return null;
   return c.cible > 0 && c.cible !== JOUEUR ? { type: 'couper', x0, y0, x1, y1 } : { type: 'couper', x0, y0, x1, y1, cible: q.rivale };
 }
-// une cellule vue de la cible est-elle sous la Lame ?
-function prend(vue, c) {
+// une cellule vue de la cible est-elle sous la Lame, avant `arret` (là où un cœur l'arrête) ?
+function prend(vue, c, arret = Infinity) {
   for (let y = Math.max(0, Math.min(c.y0, c.y1) - 2); y <= Math.min(vue.H - 1, Math.max(c.y0, c.y1) + 2); y++) for (let x = Math.max(0, Math.min(c.x0, c.x1) - 2); x <= Math.min(vue.W - 1, Math.max(c.x0, c.x1) + 2); x++) {
-    if (vue.proprio[y * vue.W + x] === c.cible && surLaLame(c, x, y)) return true;
+    if (vue.proprio[y * vue.W + x] === c.cible && surLaLame(c, x, y) && projection(c, x, y) < arret) return true;
   }
   return false;
 }
