@@ -51,6 +51,13 @@ test('230 (e), 242 (a) 4 : ce qui reste jusqu\'à la sortie est le compte de la 
   assert.ok(vus.size >= 4 && Math.min(...vus) < l0() - 4, `il avance : ${[...vus].join(' ')}`);
 });
 
+test('245 (c) : son cœur envoyé dehors, la page sait si ton corps tient tout son chemin : non tant qu\'une cellule manque, oui quand il est tout entier dans ton corps', () => {
+  const d = dedale(), S = R.creerSortie(ZONE); avancerPartie(d.P, 1); let v = d.vue(); const o = { ...S.lire(v) }; assert.equal(o.tenu, false, 'il n\'est pas envoyé');
+  soumettreJoueur(d.P, { type: 'deplacerCoeur', coeur: 0, x: o.x + 2 * Math.round(o.ux), y: o.y + 2 * Math.round(o.uy) }); avancerPartie(d.P, 60); v = d.vue(); const T = v.trajets, tout = T[F.TJ_PAS] + T[F.TJ_AU_DELA]; assert.ok(T[F.TJ_ETAT] > 0 && T[F.TJ_AU_DELA] > 0);
+  const q = S.lire(v); assert.ok(q.pas > 0 && q.pas <= tout); assert.equal(q.tenu, false); const n = q.pas;
+  for (const [pas, tenu] of [[n - 1, false], [n, true], [tout, true]]) { T[F.TJ_PAS] = pas; T[F.TJ_AU_DELA] = tout - pas; const r = S.lire(v); assert.deepEqual([r.pas, r.tenu], [n, tenu], `${pas} pas dans son corps, sur ${tout}`); }
+});
+
 test('230 (e) : l\'Objectif du dédale dit « Encore 62 pas jusqu\'à la sortie », et plus « Fait à N % »', () => {
   const d = dedale(); avancerPartie(d.P, 1); const v = d.vue(), S = R.creerSortie(ZONE), camera = creerCamera({ largeur: 124, hauteur: 124, j2: true }), D = disposition(1400, 966, { j2: true, u1: true }); redimensionner(camera, 1400, 966, D.marges);
   const panneau = versSortie => modeleHud({ vue: v, etat: {}, camera, disposition: D, notions: [], lieuEcran: ecranDuLieu(lireLieu('dedale')), versSortie }).bandeau.panneau;

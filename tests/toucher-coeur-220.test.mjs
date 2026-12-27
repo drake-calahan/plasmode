@@ -13,9 +13,9 @@ const CORPS = [...goutte(40, 52), ...segment(43, 52, 60, 52)], COEUR = [76, 60],
 const ELLE = goutte(76, 60, 20).map(([x, y]) => [x, y, 2]);
 const charniere = (x, y, numero = 9) => [AZUR, numero, F.coderStructure(F.TYPES_STRUCTURE.charniere, 0), x, y, F.coderEtat(false, 1), 0, 1000, 0, 0];
 const ep = (numero, type, [x, y] = COEUR) => ({ numero, x, y, t0: 100, type });
-function vue({ epingles = [ep(3, 2)], structures = [charniere(...COEUR), charniere(77, 61, 10)], merci = false, voile = false, libres = 1 } = {}) {
+function vue({ siennes = [], epingles = [ep(3, 2)], structures = [charniere(...COEUR), charniere(77, 61, 10)], merci = false, voile = false, libres = 1 } = {}) {
   const v = vueDe(descriptionEveil({ corps: CORPS, etrangers: ELLE, gisements: [], taches: [], epingles, coeurs: [{ x: 40, y: 52 }], jetons: { libres }, tic: 300,
-    j2: { ...codeAzur(CORPS.length, ELLE.length, { merci }), voies: [merci ? 6 : 0, 6, ELLE.length, 0], structuresAutres: structures }, s1: { vivres: voile ? [-1, -1, 200, 1, 0, 0] : [...COEUR, 200, 1, 0, 0] } }));
+    j2: { ...codeAzur(CORPS.length, ELLE.length, { merci }), voies: [merci ? 6 : 0, 6, ELLE.length, 0], structuresAutres: structures, ...(siennes.length > 0 ? { intentionsAutres: siennes } : {}) }, s1: { vivres: voile ? [-1, -1, 200, 1, 0, 0] : [...COEUR, 200, 1, 0, 0] } }));
   v.revele.fill(1); return v;
 }
 const banc = (o, b = {}) => { const v = vue(o), d = doigt(v, { camera: { cx: 68, cy: 56, echelle: 6.5, palier: 1 }, ...b }), c = d.ecran(...COEUR); return { ...d, v, c, pres: (dx, dy) => [c[0] + dx, c[1] + dy] }; };
@@ -36,6 +36,11 @@ test('220 (a) : le premier toucher dans l\'anneau de son cœur ouvre sa feuille 
 test('220 (b) : la tête de ton épingle, au-dessus de l\'anneau, ouvre ton épingle au premier toucher ; son cœur n\'est plus sous le doigt', () => {
   for (const genre of GENRES) for (const echelle of [6.5, 9.5]) for (const structures of [[], undefined]) { const b = banc({ structures }, { genre, camera: { cx: 68, cy: 56, echelle, palier: 1 } });
     for (const [dx, dy] of TETE) { const t = b.toucher(b.pres(dx, dy)), ou = `${genre}, ${echelle}, ${dx} ${dy}`; assert.equal(t.etat.loupe, null, ou); assert.deepEqual([t.etat.feuille?.genre, t.etat.feuille?.numero], ['epingle', 3], ou); } }
+});
+
+test('220 (b) : une épingle d\'Azur près de la tête de la tienne, plus loin du doigt qu\'elle, n\'ouvre pas la loupe ici non plus', () => {
+  const b = banc({ structures: [], siennes: [[AZUR, F.GENRES_INTENTION.appelEtendue, 75, 57, 0, -1]] }, { genre: 'doigt' });
+  for (const [dx, dy] of [[0, -5], [0, -6], [-4, -5]]) { const t = b.toucher(b.pres(dx, dy)); assert.deepEqual([t.etat.loupe, t.etat.feuille?.genre, t.etat.feuille?.numero], [null, 'epingle', 3], `${dx} ${dy}`); }
 });
 
 test('220 (c) : à ta merci, le toucher sur son cœur rouvre le choix, ton épingle dessus ou non', () => {
