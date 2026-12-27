@@ -143,7 +143,7 @@ const MUTATIONS = [
   ['P10', 'un flocon couvert dit « mords-la d\'abord »', RE, '} : [Morsure] d\'abord.`', '} : mords-la d\'abord.`', relu],
   ['P11', 'un bras coupé est « la »', RE, 'arret.reste ? `Touche-le,', 'arret.reste ? `Touche-la,', relu],
   ['P12', 'ton second cœur garde le nom du dessin', SI, 'if (o.genre === \'secondCoeur\') return titreSecond(0); ', '', relu],
-  ['P13', 'sa bulle redit son titre', SI, 'o.genre === \'secondCoeur\' ? BULLE_SECOND : ', '', relu],
+  ['P13', 'sa bulle redit son titre', SI, 'o.genre === \'secondCoeur\' && !change(o) ? BULLE_SECOND : ', '', relu],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
