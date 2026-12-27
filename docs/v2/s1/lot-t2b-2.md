@@ -1,6 +1,6 @@
 # Lot T2b-2 : le nouveau lieu de Premier contact, et l'Objectif qui dit l'état d'Azur (décisions 252 et 253, cahier du J3)
 
-*Le § 4, la règle du jugement, a été écrit et poussé avant d'ouvrir les graines 901 à 1100. Le § 5 dit ce qu'elles ont donné.*
+*Le § 4, la règle du jugement, a été écrit et poussé avant d'ouvrir les graines 901 à 1100. Le § 5 dit ce qu'elles ont donné : une borne casse, la Lame. Le lot ne sort pas sans une décision neuve.*
 
 En ligne, tout gagne : le plan complet 100 fois sur 100, attaquer 81 fois, prendre les flocons 81 fois. Aucun choix ne compte. Ici, deux nombres changent, et l'écran dit où en est Azur.
 
@@ -80,7 +80,42 @@ Celui qui lit l'état (`ordres` avec l'état) relit la phrase du panneau par le 
 
 ## 5. Le jugement
 
-*(À remplir après la lecture.)*
+**Une borne casse : la Lame.** Sans elle, `complet` perd 28 parties de plus et en gagne 11 : 17 d'écart, il en fallait 20. Les dix-huit autres bornes tiennent. D'après le § 4, rien ne sort sans une décision neuve, et aucun nombre n'a changé après la lecture.
+
+Lu une fois, le 27/12, sur la tête `e67c195a` : 7 200 parties, aucune rejouée. Issues partie par partie : `releves/t2b2-jugement.jsonl`.
+
+| sur 200 | lieu d'avant (108 / 40) | lieu livré (24 / 65) | borne |
+|---|---|---|---|
+| `complet` : prendre, couper, aller au cœur | 200 | 181 | 140 à 190 |
+| … sans la Lame | 195 | 164 | 30 au moins |
+| … sans aller au cœur | 200 | 109 | 30 au moins |
+| … sans la seconde prise | 182 | 127 | 30 au moins |
+| `vivres` seul | 171 | 77 | 120 au plus |
+| `trancher` seul | 114 | 33 | 120 au plus |
+| `assaut` seul | 158 | 38 | 120 au plus |
+| `vivres` qui suit l'écran, sans l'état | 196 | 108 | 120 au plus |
+| `trancher` qui suit l'écran | 168 | 56 | 120 au plus |
+| `assaut` qui suit l'écran | 195 | 88 | 120 au plus |
+| `ordres`, qui suit tout, avec l'état | 196 | 134 | 100 à 150 |
+| attendre | 2 | 10 | 20 au plus |
+| attendre3 | 29 | 23 | 50 au plus |
+| attendre qui suit l'écran | 5 | 12 | 50 au plus |
+| attendre3 qui suit l'écran | 68 | 29 | 50 au plus |
+| prendre un flocon à la fois | 191 | 114 | sans borne |
+| le raid | 166 | 88 | sans borne |
+| le centre d'abord | 199 | 71 | sans borne |
+
+| paires, `complet` contre | lieu d'avant | lieu livré | borne |
+|---|---|---|---|
+| sans la Lame | + 5 − 0, soit 5 | + 28 − 11, soit 17 | 20 au moins |
+| sans aller au cœur | + 0 − 0, soit 0 | + 76 − 4, soit 72 | 20 au moins |
+| sans la seconde prise | + 18 − 0, soit 18 | + 68 − 14, soit 54 | 20 au moins |
+| `ordres` avec l'état | + 4 − 0, soit 4 | + 60 − 13, soit 47 | 20 au moins |
+
+- **Ce que la lecture dit de la Lame** : elle aide (28 contre 11), et plus qu'au lieu d'avant (5 contre 0). Avec 200 parties, l'écart vrai peut aller de 5 à 29 : la lecture ne prouve pas qu'il est sous 20, elle ne prouve pas non plus qu'il y est.
+- **Le tri l'avait vue plus forte** : + 52 − 12 sur 200 graines (201 à 400), + 17 − 4 sur 100 (501 à 600). Ces graines ont servi à choisir le lieu, elles ne corrigent pas le jugement.
+- `complet` gagne 181 fois sur 200, 90 sur 100, comme au tri (270 sur 300). C'est près de sa borne haute.
+- Les parties perdues du jugement n'ont pas été regardées une à une : un remède choisi sur elles ne vaudrait que pour elles.
 
 ## 6. Ce que le lieu a changé ailleurs
 
