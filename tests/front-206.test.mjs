@@ -8,6 +8,7 @@ import { phraseCombat, frontCalme } from '../src/interface/textes/signes.js';
 import { carteDe, modeleHud } from '../src/interface/hud.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { versEcran } from '../src/interface/camera.js';
+import { retenu } from './aides/mots-bras.mjs';
 import { trameEveil } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { CORPS, AZUR, lire, cameraDe, pageDe } from './aides/signes-206.mjs';
@@ -36,7 +37,7 @@ test('204 c, 2, vu sur la vraie page : un signe posé sur le sol nu dit son mot 
 test('206 f : un signe ne bouge qu\'après une seconde entière de meilleure place, et ne revient pas', () => {
   // (208 a) forme d'avant : le même essai sur l'écusson des chiffres du front
   const signes = creerSignes(), place = () => { const o = signes.pose.find(q => q.genre === 'bras'); return [Math.round(o.x), Math.round(o.y)]; }, E = [{ numero: 1, x: 60, y: 40, t0: 100 }];
-  const modele = m => { m.services.push({ numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', texte: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null }); m.arrets.push({ numero: 1, cause: 'mur', t0: 250, fin: 0, org: 2 }); };
+  const modele = m => { m.services.push({ numero: 1, rang: 1, x0: 57, y0: 40, x1: 60, y1: 40, etat: 'plein', texte: null, dans: null, type: 1, garde: null, mot: null, mots: null, motsNus: null }); m.causes.push(retenu(1, 'mur')); };
   const image = (tic, sous) => { const moi = [...CORPS, ...sous.map(([x, y]) => [x, y])], elle = [...AZUR, ...sous.map(([x, y]) => [x + 1, y, 2])]; pageDe(creerLecteur().lire(trameEveil({ corps: moi, etrangers: elle, epingles: E, jetons: { libres: 1 }, tic, j2: { ...codeAzur(moi.length, elle.length), contact: () => 0 } })), { signes, modele }); };
   image(300, []); const P = place(); for (let t = 301; t < 330; t++) { image(t, []); assert.deepEqual(place(), P, `tic ${t}`); }
   // un combat s'ouvre sous lui : sa place ne vaut plus ; il y reste une seconde, puis il s'en va

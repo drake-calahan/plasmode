@@ -1,10 +1,11 @@
 // PLASMODE v2 — les mots des signes de la carte (lot T2b-4, décisions 204 et 206) : ce que dit la souris au repos, le doigt posé ou la feuille de ce qui est dessiné. Une phrase
 // par état ; aucun ne s'écrit plus sur la carte. Tous les temps en secondes (206 b, 4).
-import { combat, phraseArret, phraseAttente, PHRASE_LENT, suse, secondDans, secondSansFlocon, secondTropPetit, SECOND_FEUILLE, SECOND_RECOUSU } from './ressenti.js';
+import { combat, phraseArret, phraseAttente, suse, secondDans, secondSansFlocon, secondTropPetit, SECOND_FEUILLE, SECOND_RECOUSU } from './ressenti.js';
 import { nomSouche, deSouche, epingleDans, signeEntier, vientManger, ACTIONS, COEUR_PAS_EN_VUE } from './acte1.js';
 import { motParade, paradeAnnonce } from './parades.js';
 import { etiquetteOrdre, phraseTache, phraseFaim } from './eveil.js';
 import { insecable } from './typographie.js';
+import { ligneDuBras, estDouce, phraseDouce } from './mots-bras.js';
 import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 
 /** Un combat (ressenti.js, modele.combats) : qui perd, contre quoi, et en combien de temps au plus. */
@@ -76,16 +77,16 @@ export const secondesDe = tics => Math.max(1, Math.floor(tics / 10));
 const enSecondes = tics => `${secondesDe(tics)} s`;
 /**
  * Un bras, ou ta Morsure (un service de ressenti.js) : ce qui l'arrête et quoi faire (`arret`), dans combien il s'éteint (`dans`), ce que sa Poussée a fait (`faites` sur `n`), ce
- * qu'il tient déjà (`garde`), et, sans attendre, ce qui le retient (`fond`, une ligne de `causes` ; 208) si rien ne le sert (`attente`) ou si son compte court ; passé un pouls sans avancer, faute de sucre, qu'il est lent (237 a) ; null quand il avance et qu'il n'y a rien à en dire. `numero` : celui des feuilles, 0 quand il n'y a qu'une épingle.
+ * qu'il tient déjà (`garde`), et, sans attendre, ce qui le retient (`fond`, une ligne de `causes` ; 208) si rien ne le sert (`attente`) ou si son compte court ; passé un pouls sans avancer, la phrase du mot que la carte écrit (241 a, mots-bras.js) ; null quand il avance et qu'il n'y a rien à en dire. `numero` : celui des feuilles, 0 quand il n'y a qu'une épingle.
  */
 export function phraseBras({ numero = 0, arret = null, fond = null, dans = null, type = 0, faites = 0, n = 0, garde = null, attente = false, tic = 0, souche = 0 }) {
-  let dit = null;
+  let dit = null; const ligne = ligneDuBras(arret, fond), douce = estDouce(ligne, fond) && dans === null;
   if (type === TYPE_MORSURE) dit = dans === null ? null : `${suse(dans, type, null, enSecondes)}. Elle ne mord que là où ton corps touche le sien.`;
-  else if (arret !== null) dit = `${phraseArret(arret, tic, souche, enSecondes)}${dans === null ? '' : ` ${suse(dans, type, '', enSecondes)}.`}`;
+  else if (ligne !== null && !douce) dit = `${phraseArret(ligne, tic, souche, enSecondes)}${dans === null ? '' : ` ${suse(dans, type, '', enSecondes)}.`}`;
   else if (dans !== null) dit = fond === null ? `${suse(dans, type, null, enSecondes)}.` : `${phraseArret(fond, tic, souche, enSecondes)} ${suse(dans, type, '', enSecondes)}.`;
   else if (n > 0) dit = `Ta Poussée a fait ${faites} cellule${faites > 1 ? 's' : ''} sur ${n}.`;
   else {
-    const tenu = garde === null ? '' : `${garde[0].toUpperCase()}${garde.slice(1)}.`, retenu = fond !== null && fond.lent === true ? PHRASE_LENT : fond !== null && (attente || fond.cause === 'seule') ? phraseAttente(fond, tic, souche, enSecondes) : attente && garde === null ? 'En attente : rien n\'y pousse pour l\'instant.' : '';
+    const tenu = garde === null ? '' : `${garde[0].toUpperCase()}${garde.slice(1)}.`, retenu = douce ? phraseDouce(fond) : fond !== null && (attente || fond.cause === 'seule') ? phraseAttente(fond, tic, souche, enSecondes) : attente && garde === null ? 'En attente : rien n\'y pousse pour l\'instant.' : '';
     dit = tenu !== '' && retenu !== '' ? `${tenu} ${retenu}` : tenu || retenu || null;
   }
   return dit === null || numero === 0 ? dit : `Épingle ${numero}. ${dit}`;
@@ -106,15 +107,13 @@ export function phraseCoeur({ ordre = 0, marche = null, depart = -1, gain = 0, a
 
 // ---------------------------------------------------------------- « Les signes », à la page des gestes, et la première fois de chacun (206 b, 5)
 export const SIGNES_TITRE = 'Les signes';
-/** Chaque signe : sa clé (premieres.js, SIGNES_DITS), son nom, qui est aussi le titre de sa première phrase, ce qu'il dit, et la notion qui l'ouvre dans un lieu : sans rivale, rien d'elle. */
+/** Chaque signe : sa clé (premieres.js, SIGNES_DITS), son nom, qui est aussi le titre de sa première phrase, ce qu'il dit, et la notion qui l'ouvre dans un lieu : sans rivale, rien d'elle. (241 a) Un bras n'en a plus : son mot se lit. */
 export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'forme', nom: 'Rond ou losange', dit: 'un rond parle de toi, un losange d\'une rivale.', notion: 'poussee' },
   { cle: 'anneau', nom: 'Anneau', dit: 'il se vide avec le temps qui reste.' },
   { cle: 'avance', nom: 'Flèche jaune', dit: 'ton corps avance ici, une rivale recule.', notion: 'poussee' },
   { cle: 'recule', nom: 'Flèche bleue, queue fendue', dit: 'une rivale avance ici, ton corps recule.', notion: 'poussee' },
-  { cle: 'attend', nom: 'Goutte', dit: 'le sucre manque au bras, ou au cœur, qui la porte.' },
-  { cle: 'passe', nom: 'Pause', dit: 'ce bras attend, un autre passe d\'abord.' },
-  { cle: 'bloque', nom: 'Flèche contre une barre', dit: 'ce bras est bloqué. Touche-le : il dit par quoi.' },
+  { cle: 'attend', nom: 'Goutte', dit: 'le sucre manque au cœur qui la porte.' },
   { cle: 'coupe', nom: 'Croix orange', dit: 'ton corps est coupé là. Le trait mène au bras qui ne pousse plus.' },
   { cle: 'ciseaux', nom: 'Ciseaux', dit: 'une rivale va couper ton corps près d\'ici.', notion: 'poussee' },
   { cle: 'mord', nom: 'Gueule dans un losange', dit: 'une rivale va mordre ici.', notion: 'poussee' },
