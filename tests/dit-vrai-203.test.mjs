@@ -109,7 +109,7 @@ test('203-4 : sa cible a disparu autrement : l\'écran ne dit pas que la Morsure
   assert.deepEqual(mots(suite([{ tic: 340, epingles: [EPINGLE] }, { tic: 5, elle: SANS }])), []);
 });
 
-const A = 0b0010, B = 0b0100, MANGE = n => `Son cœur mange : encore ${n} de sucre`;   // (refondu, décision 246 ; forme d'avant : « Le cœur d'Azur mange ») (refondu, décision 251 c, 1 ; forme d'avant : « encore N S »)
+const A = 0b0010, B = 0b0100, MANGE = n => `Son cœur mange : ${n} de sucre`;   // (refondu, décision 246 ; forme d'avant : « Le cœur d'Azur mange ») (refondu, décision 251 c, 1 ; forme d'avant : « encore N S »)
 // le panneau et la barre du téléphone après des trames [tic, reste, flocons, compte]
 const vivres = trames => { const s = creerSuiviVivres(); return trames.map(([tic, reste, flocons, compte = 0, coeur = 0]) => { const v = { tic, vivres: Int32Array.of(74, 60, reste, flocons, 0, coeur), voies: Int32Array.of(compte, 6, 80, 0) }, p = { condition: '', progres: 0, alerte: false }; suivreVivres(v, s); vivresAuPanneau(v, s, p); const o = vifAuPortrait(v, p, {}); return [net(p.condition), p.alerte, net(o.texte), o.alerte]; }); };
 test('203-4 : le sucre du cœur d\'Azur remonte : six secondes, la condition dit pourquoi, à la même place, au panneau et au téléphone', () => {

@@ -63,8 +63,10 @@ test('251 b : la souris là où il serait dit la phrase, avec ou sans le mot', (
 // ---------------------------------------------------------------- (c) 1. « 216 de sucre »
 test('251 c, 1 : l\'Objectif écrit le sucre en toutes lettres, au panneau et à la barre du téléphone ; le nombre ne quitte pas son mot', () => {
   const V = (mange, cache = false) => A1.voiesRivale(0, 6, 47, 12, false, mange, 0, cache).condition;
-  dit(V(216), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 216 de sucre.', 'forme d\'avant : « encore 216 S. »'); dit(V(216, true), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : encore 216 de sucre.');
-  dit(A1.conditionBreve(0, 6, false, 216), 'Son cœur mange : encore 216 de sucre'); dit(A1.conditionBreve(0, 6, false, 216, 0, true), 'Cœur hors de vue : encore 216 de sucre', 'forme d\'avant : « Cœur hors de vue, il mange : encore 216 S » ; avec « de sucre », trois lignes');
+  dit(V(216), 'Prive-la de flocons, 6 s de suite. Son cœur mange : 216 de sucre.', 'forme d\'avant : « encore 216 S. »'); dit(V(216, true), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : 216 de sucre.');
+  // aucune ligne de plus au panneau (249 c) : « encore 216 de sucre » en ajoutait une à 823, et une à 1400 quand son cœur n'est pas en vue ; mesuré dans la vraie page. La phrase n'est pas plus longue que celle d'avant
+  for (const [cache, avant] of [[false, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 216 S.'], [true, 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : encore 216 S.']]) assert.ok(net(V(216, cache)).length <= avant.length, net(V(216, cache)));
+  dit(A1.conditionBreve(0, 6, false, 216), 'Son cœur mange : 216 de sucre', 'la même phrase qu\'au panneau (246)'); dit(A1.conditionBreve(0, 6, false, 216, 0, true), 'Cœur hors de vue, il mange : 216 de sucre', 'forme d\'avant : « Cœur hors de vue, il mange : encore 216 S » ; avec « encore » et « de sucre », trois lignes');
   dit(A1.FLOCON_DE_PLUS(216), 'Son cœur a un flocon de plus : 216 de sucre'); dit(A1.MANGE_DE_NOUVEAU(216), 'Son cœur mange de nouveau : 216 de sucre');
   dit(A1.SUCRE_DE_PLUS(445), 'Azur s\'étend où elle mange : 445 de sucre', 'forme d\'avant : « Azur couvre plus de sucre : encore 445 S » ; « sucre » s\'y disait deux fois');
   const brefs = n => [A1.conditionBreve(0, 6, false, n), A1.conditionBreve(0, 6, false, n, 0, true), A1.FLOCON_DE_PLUS(n), A1.MANGE_DE_NOUVEAU(n), A1.SUCRE_DE_PLUS(n)];
