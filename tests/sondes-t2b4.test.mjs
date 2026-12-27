@@ -37,7 +37,8 @@ test('204-3, verites-204 : le monde d\'un instant, et les questions qu\'il tranc
   assert.ok(Q.every((o, k) => k === 0 || o.q > Q[k - 1].q)); assert.deepEqual([q(8).ou, q(8).dit, q(8).reperes], [v.azur[0], 'cette place', undefined], 'le cœur d\'Azur se montre du doigt, sans lettre'); assert.equal(q(9).dit, null);
 });
 test('204-3, verites-204 : la partie finit avant l\'instant demandé : la sonde le dit, et son dernier tic', () => {
-  assert.throws(() => verites('assaut', 15, 2790, 60), /assaut, graine 15 : la partie finit au tic 26\d\d, avant le tic 2790/);
+  // (215 d) une coupe annoncée se pare, et Azur paie la sienne : à la graine 15 la partie dure plus longtemps. Forme d'avant : assaut, graine 15, finie au tic 26xx
+  assert.throws(() => verites('assaut', 23, 2790, 60), /assaut, graine 23 : la partie finit au tic 19\d\d, avant le tic 2790/);
 });
 test('204-3 : deux camps qui perdent à moins d\'une seconde l\'un de l\'autre, ou un bras à un second cœur, ne sont pas une question', () => {
   const V = { graine: 2, combats: [{ ou: [50, 50], n: 4, toi: 20, azur: 25 }], bras: [{ n: 1, type: 1, x: 60, y: 60, tete: [55, 55], cause: 'coupé', depuis: 60, second: true, touche: false, gagne: 0, reste: null }], coupe: null, morceaux: [{ n: 9, relie: true, centre: [40, 40] }], restes: [], flocons: [{ x: 1, y: 1, reste: 200, vide: false }], coeurs: [], azur: [] };
