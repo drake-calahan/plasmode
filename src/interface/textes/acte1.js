@@ -444,9 +444,10 @@ export const BULLES_TEXTES = gele({
   // négative : le coût, la part montrée), elle dit comment la recoudre. Avant :
   //   repu: () => 'Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche une épingle pour une Poussée.'
   //   delie: cout => `Délié : une part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(cout)} S par pouls.`
+  // (décision 249 c, 5) « Cœur repu » n'est plus un mot de l'écran ; forme d'avant : « Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle… »
   // (décision 157 j) elle ne vient que sur une épingle dont la feuille offre vraiment [Poussée] ; avant, sans épingle :
   //   'Touche une épingle, la marque d\'un Appel : sa feuille offre [Poussée].'
-  repu: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => `Cœur repu : ton Trésor est plein, ton cœur ne tire plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${bouton('poussee')}].` }),
+  repu: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => `Ton Trésor est plein, ton cœur n'en prend plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [${bouton('poussee')}].` }),
   delie: gele({ titre: TITRE_PREMIERE_FOIS, texte: c => `Bras coupé : ${c < 0 ? 'cette' : 'une'} part de ton corps n'est plus reliée au cœur. Elle coûte ${Math.round(Math.abs(c))} S par pouls. ${c < 0 ? 'Pour la recoudre, touche-la.' : 'Pour la recoudre, pose un Appel sur elle.'}` }),
   pont: gele({ titre: TITRE_PREMIERE_FOIS, texte: () => 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.' }),
   azur: gele({ titre: TITRE_PREMIERE_RENCONTRE, texte: () => 'Azur, la rivale. Ses fils ne se rejoignent jamais.' }),
@@ -623,7 +624,8 @@ export const LIGNES_ACTE_I = gele([
   // repu : il ne tire plus. Touche une épingle, puis [Poussée] : 40 S partent vers elle. »)
   // (lot U1e, décision 138 c : l'épingle dite. Avant, « Ton cœur est repu. Touche une épingle : sa feuille s'ouvre, et
   // [Poussée] y envoie 40 S. » ; puis (lot T2b-1a, décision 182 a) « … offre [Poussée] : elle y envoie 40 S. »)
-  ligne('detour.repu', 'conseil', `Ton cœur est repu : ton Trésor est plein. Avec un Appel libre, la feuille d'une épingle offre [${bouton('poussee')}] : elle y pousse jusqu'à 15 cellules en 6 s.`),
+  // (décision 249 c, 5) avant : « Ton cœur est repu : ton Trésor est plein. »
+  ligne('detour.repu', 'conseil', `Ton Trésor est plein : ton cœur n'en prend plus. Avec un Appel libre, la feuille d'une épingle offre [${bouton('poussee')}] : elle y pousse jusqu'à 15 cellules en 6 s.`),
   ligne('detour.anneau.aparte', 'aparte', 'Elle a fait le tour de la pierre.'),
   ligne('detour.boucle.conseil', 'conseil', g => `Au Franc, tes deux chemins tiennent : + ${virgule(g.e2)} S d'Entretien par pouls. Au Calme, le plus court gagne. Bouton Pouls.`, { grandeurs: ['e2'] }),
   ligne('detour.fourche', 'aparte', 'Trois de ses chemins se rejoignent au même point.'),

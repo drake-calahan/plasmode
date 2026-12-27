@@ -41,15 +41,19 @@ export const AIDES = Object.freeze({
 /** (Décision 172 c, point 2) Sans Appel libre, la Lame ne coupe que chez toi : la ligne du bas le dit avant le trait, au survol, au clavier et quand on l'arme ; `nom` : celui de la
  * case pour un lecteur d'écran. Avant, le refus venait après le trait (« Aucun Appel libre », deux des quarante du joueur neuf) ; puis la case changeait de mot (« Lame chez toi ») :
  * un bouton qui change de nom fait douter du nom (208 b, 5, réponse du 26/12). Il garde ses tirets. */
-export const LAME_SANS_APPEL = Object.freeze({ nom: 'Lame, sans Appel libre', aide: I('Sans Appel libre, la Lame ne coupe que ton corps.') });
+export const LAME_SANS_APPEL = Object.freeze({ nom: 'Lame, 0 Appel libre', aide: I('Sans Appel libre, la Lame ne coupe que ton corps.'), compte: I('0 Appel') });
+const ATTENTES = Array.from({ length: 100 }, (_, s) => Object.freeze({ nom: I(`Lame, prochain Appel dans ${s} s`), aide: I(`Sans Appel libre, la Lame ne coupe que ton corps. Prochain Appel dans ${s} s.`), compte: I(`${s} s`) }));
+/** (Décision 249 c, 3) Ce que porte la case de la Lame sans Appel libre, à la place de son dessin, et ce qu'en dit la ligne du bas : dans combien de secondes un Appel se libère (`attente`), ou « 0 Appel » (− 1 :
+ * tous sont à des épingles). Forme d'avant : ses tirets seuls ; quatre lecteurs sur quatre ne savaient ni pourquoi ni jusqu'à quand. */
+export const lameSansAppel = attente => (attente >= 0 ? ATTENTES[Math.min(99, attente)] : LAME_SANS_APPEL);
 /**
  * (161 b) La ligne au-dessus de la barre pour l'état du contrôle, les Appels `libres` et la rivale que la Lame `eclaire` (sa souche, 0 sans) : `{ texte, annuler }`, `annuler` si elle porte [Annuler] (la Route, qui a
  * plusieurs touchers à perdre ; les autres ordres se désarment par leur case) ; null au repos.
  */
-export function aideOrdre(etat, libres = 1, eclaire = 0) {
+export function aideOrdre(etat, libres = 1, eclaire = 0, attente = -1) {
   const nom = etat.lame === true ? 'lame' : etat.arme ?? null;
   if (nom === null || AIDES[nom] === undefined) return null;
-  if (nom === 'lame' && !(libres > 0)) return { texte: LAME_SANS_APPEL.aide, annuler: false };
+  if (nom === 'lame' && !(libres > 0)) return { texte: lameSansAppel(attente).aide, annuler: false };
   if (nom === 'lame') return { texte: aideLame(eclaire), annuler: false };
   return { texte: AIDES[nom](etat.jalons ? etat.jalons.length : 0, etat.coeurCourt === true), annuler: nom === 'route' };
 }

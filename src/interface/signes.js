@@ -27,6 +27,7 @@ import { phraseReste, phrasePression, suitSonCoeur, texteRefus, SECOND_FEUILLE, 
 import { DERNIERES, tracerParts } from './ressenti.js';
 import { conseilDe } from './conseil.js';
 import { SIGNES_DITS, SIGNE_REPAS } from './premieres.js';
+import { masqueMurs, MUR_INTERIEUR } from '../peau/murs.js';
 import { filetDit } from './filet-coeur.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
@@ -60,7 +61,7 @@ const ETATS = Object.freeze(['finit', ...ETATS_BRAS]);
 const C = COULEURS_SIGNES;
 /** (206 b, 5) Le signe d'une marque, dans l'ordre de SIGNES_DITS : son dessin, sinon à qui est la flèche ou la gueule. */
 const rangDe = cle => SIGNES_DITS.indexOf(cle), AVANCE = rangDe('avance'), RECULE = rangDe('recule'), MORD = rangDe('mord'), FINIT = rangDe('finit'), COUPE = rangDe('coupe');
-const NAIT = rangDe('nait'), SECOND = rangDe('second'), SECOND_AZUR = rangDe('secondAzur'), PRESSE = rangDe('presse'), ATTEND = rangDe('attend'), ORDRE = rangDe('ordreAzur'), ODEUR = rangDe('odeur'), PERDU = rangDe('coeurPerdu');
+const NAIT = rangDe('nait'), SECOND = rangDe('second'), SECOND_AZUR = rangDe('secondAzur'), PRESSE = rangDe('presse'), ATTEND = rangDe('attend'), ORDRE = rangDe('ordreAzur'), ODEUR = rangDe('odeur'), MUR = rangDe('mur'), GRISE = rangDe('grise'), PERDU = rangDe('coeurPerdu');
 const RANGS = Object.freeze({ ciseaux: rangDe('ciseaux'), coeur: rangDe('coeurAzur') }), RANGS_BRAS = Object.freeze({ finit: -1, usure: rangDe('bloque'), bloque: rangDe('bloque'), dabord: rangDe('passe'), sucre: rangDe('attend') });
 /** (219 d, 232 d) L'épingle d'une rivale : sa hauteur, et la largeur de sa tête, en px, celles de la tienne à toute échelle (forme d'avant : 22 et 13, à l'échelle de l'écran). */
 const HAUT_ORDRE = SOMMET_EPINGLE, LARGE_ORDRE = 2 * RAYON_TETE;
@@ -694,13 +695,29 @@ export function creerSignes() {
     if (la < 0) return null;
     odeur.cle = T[la + TA_NUMERO]; odeur.wx = T[la + TA_CX]; odeur.wy = T[la + TA_CY]; odeur.classe = T[la + TA_CLASSE]; odeur.l = odeur.h = 2 * T[la + TA_RAYON] * camera.echelle; ecran(odeur.wx, odeur.wy, p); odeur.x = p.x; odeur.y = p.y; return odeur;
   }
+  // (249 c, 6) à l'écran, hors des panneaux : `o` y est posé, et rendu ; null sinon
+  function ici(o, x, y) { o.wx = x; o.wy = y; o.l = o.h = 0; ecran(x, y, p); if (dehors(p.x, p.y, 0, 0) || touche(o, p.x, p.y, panneaux)) return null; o.x = p.x; o.y = p.y; o.l = o.h = 20 * e; o.cle = y * vue.W + x; return o; }
+  // l'enceinte : les murs que la peau dessine en rocher (peau/murs.js) ; la cellule la plus proche de ton cœur, la même tant qu'elle est à l'écran. Un lieu n'en change pas en cours de partie
+  let enceinte = null, depuisTic = -1;
+  function lEnceinte() {
+    const W = vue.W, P = vue.proprio;
+    if (enceinte === null || vue.tic < depuisTic || (enceinte.length > 0 && P[enceinte[0]] !== PROPRIO_MUR)) {
+      const dedans = masqueMurs(vue); enceinte = []; murVu.cle = -1; for (let i = 0; i < dedans.length; i++) if (dedans[i] === MUR_INTERIEUR) enceinte.push(i);
+    }
+    depuisTic = vue.tic; if (murVu.cle >= 0 && ici(murVu, murVu.wx, murVu.wy) !== null) return murVu;
+    const cx = vue.coeurs[CO_X], cy = vue.coeurs[CO_Y]; let mieux = Infinity, la = -1; murVu.cle = -1;
+    for (let k = 0; k < enceinte.length; k++) { const i = enceinte[k], x = i % W, y = (i - x) / W, d = (x - cx) ** 2 + (y - cy) ** 2; if (d < mieux && ici(murVu, x, y) !== null) { mieux = d; la = i; } }
+    return la < 0 ? null : ici(murVu, la % W, (la - la % W) / W);
+  }
+  // la chair sombre d'une rivale, coupée de son cœur : celle que l'écran nomme (ressenti.js, restes) ; une part à qui un second cœur est promis a son signe et sa phrase
+  function laGrise() { const o = modele.restes.length > 0 ? modele.restes[0] : null; return o === null || o.compte === true ? null : ici(griseVue, o.x, o.y); }
   let gardee = false;
-  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), lieu = () => ({ cle: -1, wx: 0.5, wy: 0.5, x: 0.5, y: 0.5, l: 0.5, h: 0.5, classe: 0 }), coupee = lieu(), odeur = lieu(), repasVu = lieu();
+  const premiers = new Array(SIGNES_DITS.length).fill(null), cles = new Float64Array(SIGNES_DITS.length).fill(-1), lieu = () => ({ cle: -1, wx: 0.5, wy: 0.5, x: 0.5, y: 0.5, l: 0.5, h: 0.5, classe: 0 }), coupee = lieu(), odeur = lieu(), repasVu = lieu(), murVu = lieu(), griseVue = lieu();
   function lirePremiers() {
     premiers.fill(null);
     for (let i = 0; i < pose.length; i++) { const o = pose[i], k = rangSigne(o); if (o.compte > 0) premiers[PRESSE] = o; if (k < 0) continue; if (premiers[k] === null || o.cle === cles[k]) premiers[k] = o; }
     for (let i = 0; i < modele.services.length; i++) { const q = modele.services[i], f = q.coupe ?? null; if (f === null || (premiers[COUPE] !== null && q.numero !== cles[COUPE])) continue; coupee.cle = q.numero; coupee.wx = f.x; coupee.wy = f.y; premiers[COUPE] = coupee; }
-    premiers[ODEUR] = laTache();
+    premiers[ODEUR] = laTache(); premiers[MUR] = lEnceinte(); premiers[GRISE] = laGrise();
     const c = filetDit(vue) ? coeurAzur(vue) : -1; if (c >= 0) { repasVu.cle = 1; repasVu.wx = c % vue.W; repasVu.wy = (c - c % vue.W) / vue.W; premiers[SIGNE_REPAS] = repasVu; }
     for (let k = 0; k < cles.length; k++) cles[k] = premiers[k] === null ? -1 : premiers[k].cle;
   }
@@ -874,7 +891,7 @@ export function creerSignes() {
     epinglesRivales(vue, annonces); let q = null;
     for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; if (l.x === x && l.y === y && l.genre !== G.raid && l.genre !== G.trocPropose && (q === null || (l.decompte >= 0 && (q.decompte < 0 || l.decompte < q.decompte)))) q = l; }
     if (q === null) return null;
-    const souche = soucheDe(vue, q.org); return phraseEpingle({ genre: q.genre, souche, tics: q.decompte, cible: q.cible, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, q, souche), raison: seTranche(q.genre, q.cible) ? parade(vue, q.org, q.x, q.y).raison : null });
+    const souche = soucheDe(vue, q.org); return phraseEpingle({ genre: q.genre, souche, tics: q.decompte, cible: q.cible, libres: jetonsVus(vue).libres, faim: vientMangerLa(vue, q, souche), raison: seTranche(q.genre, q.cible) ? parade(vue, q.org, q.x, q.y).raison : null, trait: barree(q) });
   }
   const perdu = () => scene.azur !== null && scene.azur.perdu;   // son cœur est sorti de ta vue : son losange, évidé, est là où tu l'as vu en dernier (216 b, 232 d)
   const azurIci = () => (modele.pression.texte !== '' && !perdu() ? phrasePression(SOUCHE_AZUR, modele.pression) : phraseAzur(SOUCHE_AZUR, coeurAzur(vue) >= 0, perdu() ? age() : 0, coeurCache(vue)));
@@ -888,6 +905,8 @@ export function creerSignes() {
   function delle(x, y) {
     epinglesRivales(vue, annonces);
     for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; ecran(l.x, l.y, p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) { const dit = epingleLa(l.x, l.y); if (dit !== null) return dit; epinglesRivales(vue, annonces); } }
+    // (249 c, 9) les deux traits bleus d'une coupe qu'elle annonce : la phrase de ses ciseaux
+    for (let r = 0; r < annonces.n; r++) { const l = annonces.lignes[r]; if (l.genre === G.coupeEtrangere && barree(l) && aCote(x, y, barre.x0, barre.y0, barre.x1, barre.y1) <= 8 * e) return epingleLa(l.x, l.y); }
     const i = coeurAzur(vue);   // (232 d) forme d'avant : son cœur ou le milieu de ce qu'on voit d'elle, où était le cercle
     if (perdu()) { if (Math.hypot(x - scene.azur.x, y - scene.azur.y) <= scene.azur.r + 2 * e) return azurIci(); } else if (i >= 0) { ecran(i % vue.W, (i - i % vue.W) / vue.W, p); if (Math.hypot(x - p.x, y - p.y) <= 10 * e) return azurIci(); }
     const w = versMonde(camera, x, y); return resteLa(Math.floor(w.x), Math.floor(w.y));
@@ -928,7 +947,7 @@ export function creerSignes() {
   return {
     poser, tracer, phraseSous, prises, pose, front: front.modele, premiers,
     /** Ce que dit un signe de `premiers` : la phrase de la souris ; null s'il ne montre plus ce que le monde dit maintenant. */
-    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === odeur ? phraseOdeur(odeur.classe) : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : change(o) ? null : phraseDe(o)),
+    phraseDuSigne: o => conseilDe(vue, o === coupee ? epingleCoupee() : o === odeur ? phraseOdeur(odeur.classe) : o === repasVu ? (filetDit(vue) ? PHRASE_REPAS : null) : o === murVu ? MESSAGES_GESTE.mur : o === griseVue ? resteLa(o.wx, o.wy) : change(o) ? null : phraseDe(o)),
     /** Une image : les places, puis le tracé sur `ctx` (null hors d'un navigateur) ; rend combien de noms de structures un signe a ôtés du HUD (228 c) : il est alors à refaire. */
     image(ctx, entree) { toile = ctx ?? null; poser(entree); if (ctx) tracer(ctx, entree.m.bulle); savoir(entree.mots ?? null); const N = entree.m.emergences, otes = noms.oter(N); taireVides(textes + (N ? N.length : 0)); return otes; },
     /** (228 c) Où le nom d'une structure peut se poser, à cette image (hud.js, pucesEcranDans). */

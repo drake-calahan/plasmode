@@ -52,7 +52,7 @@ export const CONSEILS = gele({
 
 /** Les étiquettes fixes de l'écran : boutons, titres des feuilles, états du cœur, question du remplacement. */
 export const ETIQUETTES = gele({
-  coeurRepu: 'Cœur repu', coeurAffame: 'Cœur affamé', lever: 'Lever', temps: 'Temps', lentille: 'Lentille', flux: 'Flux',
+  coeurRepu: 'ton cœur n’en prend plus', coeurAffame: 'Cœur affamé', lever: 'Lever', temps: 'Temps', lentille: 'Lentille', flux: 'Flux',
   commencer: 'Commencer', continuer: 'Continuer', rejouer: 'Rejouer', fermer: 'Fermer', question: 'Remplacer quelle épingle ?',
   vu: 'Vu', pourquoi: 'Pourquoi', decision: 'Décision', annonceQuestion: 'Un Appel se libère en 6 s', repu: 'repu', pause: 'pause',
   plus: '+', moins: '−', aucuneLentille: 'aucune',
@@ -140,11 +140,12 @@ export const additionTermes = ({ revenu = 0, entretien = 0, pertes = 0, echanges
 /**
  * (Lot U1e, décision 138 c) L'addition nommée du panneau Économie de l'acte I, sur deux lignes : « Revenu + 28 ·
  * Entretien − 16 », puis « Pertes − 3 · Échanges ± 0 » (le relecteur lisait « + 12 − 12 − 1 ± 0 » sans savoir ce que
- * mesure chaque terme). Les noms sont ceux de la feuille du bilan (BILAN.termes).
+ * mesure chaque terme). Les noms sont ceux de la feuille du bilan (BILAN.termes). (Décision 249 c, 4) `mot` : le quatrième terme en mots (termeEchanges de gain.js), '' : rien n'est
+ * pris ; sans lui, « Échanges », à l'acte II, où un Troc en est un.
  */
-export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0 } = {}) => {
-  const t = (k, x) => `${BILAN.termes[k]} ${signe(rnd(x))}`;
-  return `${t(0, revenu)} · ${t(1, entretien)}\n${t(2, pertes)} · ${t(3, echanges)}`;
+export const additionNommee = ({ revenu = 0, entretien = 0, pertes = 0, echanges = 0, mot } = {}) => {
+  const t = (k, x) => `${BILAN.termes[k]} ${signe(rnd(x))}`, dernier = mot ?? t(3, echanges);
+  return `${t(0, revenu)} · ${t(1, entretien)}\n${t(2, pertes)}${dernier === '' ? '' : ` · ${dernier}`}`;
 };
 /**
  * (Décision 172 c, point 1) Les mêmes termes dans l'aperçu d'un acte : ce que l'acte change, et lui seul ; un terme qui ne bouge pas ne s'écrit pas.
@@ -206,7 +207,7 @@ export const decompteVerrou = tics => `Appel libre ${dans(tics)}`;
 /** (Décision 160 f) Le même décompte quand le jeton porte déjà un Appel ([Remplacer]) : « ton Appel se pose dans 3 s ». */
 export const decomptePose = tics => `ton Appel se pose ${dans(tics)}`;
 /** (Lot U1e, décision 138 c) Le mot du bouton du temps à la vitesse 0 (le banc) sous u1 : sa vitesse, pas « pause ». */
-export const VITESSE_NULLE = '× 0';
+export const VITESSE_NULLE = 'arrêt';   // (249 c, 9) forme d'avant : « × 0 »
 /** La vitesse du bouton Temps : « × 4 », et la vitesse effective quand elle s'écarte de plus de 5 % : « × 4 → × 2,6 ». */
 export function vitesse(choisie, effective) {
   if (!(choisie > 0)) return ETIQUETTES.pause;

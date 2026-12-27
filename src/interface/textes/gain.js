@@ -27,8 +27,9 @@ export const ouVaLeGain = sens => OU_VA[sens] ?? null;
 const SENS = [t => `Trésor ${t}`, t => `Trésor monte à ${t}`, t => `Trésor baisse à ${t}`, t => `Trésor reste à ${t}`, t => `Trésor ${t} : ${OU_VA[4]}`, t => `Trésor ${t} : ${OU_VA[5]}`];
 /** (228 e) Ces mots-là prennent la place de la jauge. */
 export const senSansJauge = sens => sens >= SENS_TRESOR.corps;
-/** La ligne du Trésor : `nombre`, « 7 / 15 S » ; au portrait (`etroit`), sans le mot Trésor, que sa place n'a jamais porté, ni où va le gain, qui a sa ligne dessous (ouVaLeGain). */
-export const ligneTresor = (nombre, sens = 0, etroit = false) => { const t = SENS[etroit && senSansJauge(sens) ? SENS_TRESOR.reste : sens](nombre); return I(etroit ? t.slice(7) : t); };
+/** La ligne du Trésor : `nombre`, « 7 / 15 S » ; au portrait (`etroit`), sans où va le gain, qui a sa ligne dessous (ouVaLeGain). (249 c, 2) Le mot Trésor y est
+ * aussi, sur deux lignes : trois lecteurs sur quatre ne savaient pas ce qui « monte à 0 / 15 S » ; et ce qui monte sans que son nombre le montre encore ne se dit pas. */
+export const ligneTresor = (nombre, sens = 0, etroit = false) => I(SENS[(etroit && senSansJauge(sens)) || (sens === SENS_TRESOR.monte && nombre.startsWith('0 ')) ? 0 : sens](nombre));
 
 /** (194 c) Le signe d'ouverture du panneau, et ce qu'en dit un lecteur d'écran. */
 export const OUVRIR_GAIN = 'Détail ›', OUVRIR_GAIN_DIT = 'Ouvrir le détail de ton gain';
@@ -41,8 +42,8 @@ export const NOMS_FLOCON = Object.freeze({ depart: -1, riche: -2, sous: -3, un: 
 const UN = ['un flocon', 'un flocon riche'], UN_DE = ['un de tes flocons', 'un de tes flocons riches'], sansNom = nom => nom <= NOMS_FLOCON.un;
 /** « flocon de départ » ; `nom` : un de NOMS_FLOCON (`un`, `unRiche` : aucun nom ne va qu'à lui), ou une direction de 0 à 7. */
 export const nomFlocon = nom => (sansNom(nom) ? UN[NOMS_FLOCON.un - nom] : `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`);
-const article = nom => (sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? 'ton' : 'le'} ${nomFlocon(nom)}`);
-const au = nom => (sansNom(nom) ? `à ${article(nom)}` : nom === NOMS_FLOCON.depart || nom === NOMS_FLOCON.sous ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
+const article = nom => (sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart ? 'ton' : 'le'} ${nomFlocon(nom)}`);
+const au = nom => (sansNom(nom) ? `à ${article(nom)}` : nom === NOMS_FLOCON.depart ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
 
 /** Où cela se passe, vu du cœur : « vers le haut à gauche » ; `lieu` : une direction de 0 à 7, −1 : sans lieu (partout, ou l'écran ne le sait pas). */
 const VERS = ['la droite', 'le bas à droite', 'le bas', 'le bas à gauche', 'la gauche', 'le haut à gauche', 'le haut', 'le haut à droite'];
@@ -66,9 +67,9 @@ const LIGNES = [
 ];
 /**
  * La rangée sous le gain : ce qui pèse le plus dans sa chute, et sa part à lui, en S (« Flocon de départ vide : − 9 S ») ; ou, `c.hausse`, le flocon où un Appel du joueur l'a mené
- * (« Flocon riche te nourrit : + 8 S »).
+ * (« Flocon riche te nourrit : + 8 S »). (249 c, 8) Un flocon vide dit quoi faire à la place de sa part, qui est au détail ; forme d'avant : « Flocon de départ vide : − 3 S ».
  */
-export const ligneCause = c => I(c.hausse ? `${majuscule(nomFlocon(c.nom))} te nourrit : +\u00a0${c.part}\u00a0S` : `${LIGNES[c.famille](c)} : ${N}\u00a0${c.part}\u00a0S`);   // (insécables : au téléphone, « − » finissait une ligne et « 72 S » commençait l'autre)
+export const ligneCause = c => I(c.famille === FAMILLES.flocon && c.etat === ETATS_FLOCON.vide && !c.hausse ? `${majuscule(nomFlocon(c.nom))} vide : vises-en un autre` : c.hausse ? `${majuscule(nomFlocon(c.nom))} te nourrit : +\u00a0${c.part}\u00a0S` : `${LIGNES[c.famille](c)} : ${N}\u00a0${c.part}\u00a0S`);   // (insécables : au téléphone, « − » finissait une ligne et « 72 S » commençait l'autre)
 
 const RECOUDRE = 'Pose un Appel dessus : ton corps le recoud.';
 const FEUILLE_FLOCON = [
@@ -125,4 +126,6 @@ export const NOMS_PERTES = Object.freeze({
 /** (Décision 244) Forme d'avant : « coupe d'Azur », qui se lisait dans les deux sens ; à côté, « pris par Azur ». */
 export const perteCoupe = s => `coupé par ${s > 0 ? nomSouche(s) : 'une rivale'}`;
 export const NOMS_ECHANGES = Object.freeze({ pris: 'pris aux rivales', cede: 'pris par elles' });
+/** (Décision 249 c, 4) Le quatrième terme du panneau, à l'acte I : ce que la rivale t'a pris, ou ce que tu lui as pris, en tout ; '' : rien. `souche` : la seule du lieu, 0 sinon. Forme d'avant : « Échanges − 2 ». */
+export const termeEchanges = (x, souche) => (x === 0 ? '' : I(`${majuscule(x > 0 ? echangesAvec(souche).pris : echangesAvec(souche).cede)} ${signe(x)}`));
 export const echangesAvec = s => (s > 0 ? { pris: `pris à ${nomSouche(s)}`, cede: `pris par ${nomSouche(s)}` } : NOMS_ECHANGES);

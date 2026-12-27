@@ -84,19 +84,19 @@ export function creerGain() {
   // un nom qui ne va qu'à lui : celui du départ, le seul riche, sinon où il est vu du cœur, au plus court qui le distingue des autres flocons révélés
   function nomDe(vue, numero) {
     const G = vue.gisements, b = ligneDe(G, numero), h = coeurDe(vue);
-    if (numero === depart) return NOMS_FLOCON.depart;
     if (b < 0 || h < 0) return NOMS_FLOCON.un;
     const cx = vue.coeurs[h + CO_X], cy = vue.coeurs[h + CO_Y], riche = q => classeDe(G[q + GI_RESTE_INITIAL]) === 2;
-    if (floconSous(G, cx, cy) === numero) return NOMS_FLOCON.sous;
-    const seul = f => { for (let r = 0; r < GI_LIGNES; r++) { const q = r * GI_LARGEUR; if (G[q + GI_NUMERO] !== VIDE && q !== b && G[q + GI_NUMERO] !== depart && f(q) === f(b)) return false; } return true; };
+    // (249 c, 8) « lequel ? » : le flocon du départ se nomme d'où il est, comme les autres ; « de départ » ne lui reste que si aucun côté ne le montre. Forme d'avant : « Flocon de départ » toujours
+    const dessous = floconSous(G, cx, cy); if (dessous === numero) return NOMS_FLOCON.sous;
+    const seul = f => { for (let r = 0; r < GI_LIGNES; r++) { const q = r * GI_LARGEUR; if (G[q + GI_NUMERO] !== VIDE && q !== b && G[q + GI_NUMERO] !== dessous && f(q) === f(b)) return false; } return true; };
     if (riche(b) && seul(riche)) return NOMS_FLOCON.riche;
     const dx = q => G[q + GI_X] - cx, dy = q => G[q + GI_Y] - cy, cote = x => (Math.abs(x) >= MEME_COTE ? Math.sign(x) : 0);
     // la direction k montre ce flocon-ci mieux que tout autre ; sinon le joueur y lirait un autre flocon
     const vers = (q, k) => (dx(q) * Math.cos(k * Math.PI / 4) + dy(q) * Math.sin(k * Math.PI / 4)) / Math.hypot(dx(q), dy(q));
-    const montre = k => { for (let r = 0; r < GI_LIGNES; r++) { const q = r * GI_LARGEUR; if (G[q + GI_NUMERO] !== VIDE && q !== b && G[q + GI_NUMERO] !== depart && vers(q, k) >= vers(b, k)) return false; } return true; };
+    const montre = k => { for (let r = 0; r < GI_LIGNES; r++) { const q = r * GI_LARGEUR; if (G[q + GI_NUMERO] !== VIDE && q !== b && G[q + GI_NUMERO] !== dessous && vers(q, k) >= vers(b, k)) return false; } return true; };
     const croix = q => (Math.abs(dx(q)) >= Math.abs(dy(q)) ? (dx(q) > 0 ? 0 : 4) : dy(q) > 0 ? 2 : 6), huit = q => octant(dx(q), dy(q));
     const k = octant(cote(dx(b)), cote(dy(b)));
-    return seul(croix) ? croix(b) : seul(huit) ? huit(b) : montre(k) ? k : riche(b) ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
+    return seul(croix) ? croix(b) : seul(huit) ? huit(b) : montre(k) ? k : numero === depart ? NOMS_FLOCON.depart : riche(b) ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;
   }
   // où est le gros d'une perte de `s` S, case par case (`X`), vu du cœur là où il est maintenant : la direction qui en porte, avec ses deux voisines, les trois quarts au moins ; − 1 quand elle
   // est partout, ou trop petite pour un côté

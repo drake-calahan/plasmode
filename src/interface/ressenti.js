@@ -908,6 +908,11 @@ function marquePression(ctx, o, e) {
   }
 }
 
+/** L'anneau d'un reste d'une rivale, coupé de son cœur (172 c, 5) : sur la carte, et à la page des signes (249 c, 6). */
+export function tracerReste(ctx, x, y, r, e) {
+  ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = 5 * e; cercle(ctx, x, y, r);
+  ctx.setLineDash(RESTE); ctx.strokeStyle = COULEURS.reste; ctx.lineWidth = 2.5 * e; cercle(ctx, x, y, r); ctx.setLineDash(PLEIN);
+}
 /** (Décision 241 c) Les secondes d'un cœur pressé, autour de son losange et à la page des gestes : `compte` parts sur `pas`, à `r` px. Forme d'avant : les parts vides aussi. */
 export function tracerParts(ctx, x, y, r, compte, pas, e) {
   const un = 2 * Math.PI / pas; ctx.setLineDash(PLEIN); ctx.lineCap = 'butt';
@@ -939,9 +944,7 @@ export function tracerRessenti(ctx, s, e = 1) {
     ctx.setLineDash(o.mur ? PLEIN : SITE); ctx.strokeStyle = COULEURS.site; ctx.lineWidth = (o.mur ? 3 : 2) * e; cercle(ctx, o.x, o.y, o.r);
   }
   if (s.restes) for (let k = 0; k < s.restes.length; k++) {
-    const o = s.restes[k];
-    ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = 5 * e; cercle(ctx, o.x, o.y, o.r);
-    ctx.setLineDash(RESTE); ctx.strokeStyle = COULEURS.reste; ctx.lineWidth = 2.5 * e; cercle(ctx, o.x, o.y, o.r);
+    const o = s.restes[k]; tracerReste(ctx, o.x, o.y, o.r, e);
   }
   ctx.setLineDash(PLEIN);
   if (s.parts) for (let k = 0; k < s.parts.length; k++) marquePart(ctx, s.parts[k], e);

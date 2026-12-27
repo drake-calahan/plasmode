@@ -5,7 +5,7 @@ import { RAISONS, COMMANDES, GENRES_INTENTION, TYPES_EPINGLE, TYPE_MORSURE, PRIX
 import { motParade } from './parades.js';
 import { TEXTES_REFUS, annonceRefus } from './acte2.js';
 import { duree } from './eveil.js';
-import { nomSouche, deSouche, gesteDe, CRAN_EN_COURS } from './acte1.js';
+import { bouton, nomSouche, deSouche, gesteDe, CRAN_EN_COURS } from './acte1.js';
 import { texteJalon, ENVOYER, bulleRivale, texteRelierRefuse, texteCoutureRefusee } from './ordres.js';
 import { insecable as I } from './typographie.js';
 
@@ -500,10 +500,12 @@ export const ligneSansService = (rang, premiere) => (premiere === rang ? 'Cette 
 /** (§ 3.3, point 4) Le bandeau économique. */
 export const stockP = p => `P stocké ${p}`;
 export const pourrisP = p => (p < 1 ? 'moins de 1 P pourri' : `${N} ${p} P pourri${p > 1 ? 's' : ''}`);
-export const tresorPlein = gestes => `Trésor plein : dépense-le (${gestes.join(', ')})`;
+export const tresorPlein = gestes => I(`Trésor plein : ${DEPENSER[gestes[0]]()}`);
 export const manqueP = (p, lettre) => `Manque ${p} ${lettre}`;
 /** Les gestes qui dépensent le trésor, dans l'ordre de la ligne. */
 export const GESTES_TRESOR = Object.freeze(['Poussée', 'Exprimer', 'Déplacer le cœur']);
+/** (Décision 249 c, 7) Le geste, par le nom de son bouton ; le premier qui se fait, un seul. Forme d'avant : « Trésor plein : dépense-le (Poussée, Déplacer le cœur) » ; aucun bouton ne porte ces noms. */
+const DEPENSER = Object.freeze({ Poussée: () => `touche une épingle, puis [${bouton('poussee')}]`, Exprimer: () => 'exprime une carte', 'Déplacer le cœur': () => 'déplace ton cœur, 2 S par pas' });
 /** Un trésor au-dessus du plafond de son cœur : le Lobe gras garde le reste. */
 export const LOBE_EN_PLUS = ' (+ Lobe)';
 /** L'addition du portrait à deux nutriments : ce qui rentre, ce qui part, sur deux lignes (une seule sortait de sa case). */

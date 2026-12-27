@@ -52,9 +52,10 @@ export const MOT_BRAS_COUPE = insecable('Bras coupé');
 export function motCombat(soi, souche, secondes) { const cle = soi ? 0 : souche; let t = PERTES.get(cle); if (t === undefined) PERTES.set(cle, t = comptes(soi ? 'Tu perds ici' : `${nomSouche(souche)} perd ici`)); return t(secondes); }
 /**
  * Sa coupe, dans `tics`, et la parade du moment (textes/parades.js en dit plus, dans la feuille) ; `libre` : un Appel libre pour trancher. (Décision 215 d) `raison` : la réponse de la parade
- * (parer.js) quand une de ses cellules la porte et que tu la vois, ce que dit aussi la ligne du bas ; null sinon, et la parade d'avant.
+ * (parer.js) quand une de ses cellules la porte et que tu la vois, ce que dit aussi la ligne du bas ; null sinon, et la parade d'avant. (249 c, 9) `trait` : la carte montre où elle coupera (trace-lame.js) ; deux
+ * lecteurs sur quatre ne savaient pas ce que montrent ces deux traits bleus.
  */
-export const phraseCoupe = (souche, tics, libre, raison = null) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${raison === 0 ? `${motParade(0).texte}.` : raison !== null ? `${motParade(raison).texte} : ton corps se refermera seul.`
+export const phraseCoupe = (souche, tics, libre, raison = null, trait = false) => `${epingleDans(G.coupeEtrangere, souche, tics)}${trait ? ', le long des deux traits bleus' : ''}. ${raison === 0 ? `${motParade(0).texte}.` : raison !== null ? `${motParade(raison).texte} : ton corps se refermera seul.`
   : libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
 /** Le sort de ton cœur, dans `tics`. */
 export const phraseSort = (souche, tics) => `${epingleDans(G.sort, souche, tics)}. Écarte-la de lui avant la fin du compte.`;
@@ -62,8 +63,8 @@ export const phraseSort = (souche, tics) => `${epingleDans(G.sort, souche, tics)
 /**
  * Son épingle (une ligne d'epinglesRivales) : son geste, dans `tics` (− 1 : posé), ce qu'il fait et la parade du moment, les phrases de sa feuille ; `faim` : elle vient manger là ; `raison` : celle de phraseCoupe.
  */
-export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0, faim = false, raison = null }) {
-  if (genre === G.coupeEtrangere) return phraseCoupe(souche, tics, libres > 0, raison);
+export function phraseEpingle({ genre, souche, tics = -1, cible = 0, libres = 0, faim = false, raison = null, trait = false }) {
+  if (genre === G.coupeEtrangere) return phraseCoupe(souche, tics, libres > 0, raison, trait);
   if (genre === G.sort) return cible === 1 ? phraseSort(souche, tics) : `${epingleDans(genre, souche, tics, cible)}.`;
   const [premiere, ...suite] = paradeAnnonce(genre, libres, faim);
   return [faim ? `${vientManger(souche)}.` : `${tics < 0 ? `${genre === G.morsure ? ACTIONS[genre] : 'Appel'} ${deSouche(nomSouche(souche))}` : epingleDans(genre, souche, tics)}. ${premiere}`, ...suite].join(' ');
@@ -144,6 +145,8 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'odeur', nom: 'Tache jaune floue', dit: 'l\'odeur d\'un flocon que tu ne vois pas encore.' },
   { cle: 'coeurPerdu', nom: 'Cœur creux dans un losange', dit: 'le cœur d\'une rivale, vu là plus tôt, et plus en vue.', notion: 'poussee' },
   { cle: 'repas', nom: 'Filet bleu', dit: 'par où mange le cœur d\'une rivale. La Lame y coupe. Le point, là où il mange.', notion: 'coupe' },
+  { cle: 'mur', nom: 'Pierre grise', dit: 'un mur : aucun bras n\'y passe.' },
+  { cle: 'grise', nom: 'Chair sombre', dit: 'un reste d\'une rivale, coupé de son cœur.', notion: 'poussee' },
 ].map(Object.freeze));
 /** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
 export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));
