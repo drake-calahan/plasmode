@@ -1,7 +1,7 @@
 // Lot T2b-14 (docs/v2/s1/lot-t2b-14.md), point 3 : une bulle de première fois se ferme quand ce qu'elle décrit n'est plus vrai. « Délié : cette part de ton corps n'est plus reliée au cœur. » restait
 // après la couture, sept secondes à × 2 ; « Pont : un chemin seul… », après la disparition du pont. La règle vaut pour toutes, et une bulle neuve doit dire ici quand elle cesse d'être vraie.
 // Partie avant qu'on ait pu la lire, ou jamais montrée, elle n'est pas comptée vue : elle revient à la prochaine fois (la règle des phrases de signe, 219 c).
-// Mutations : tools/sondes/mutations-t2b14.mjs, B1 à B12.
+// Mutations : tools/sondes/mutations-t2b14.mjs, B1 à B26.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -76,6 +76,25 @@ test('T2b-14 (3) : partie avant qu\'on ait pu la lire, elle revient à la procha
   const S = campagne('tenir'); S.trame(CAS.tenir.vraie(vue(300)), 0, {}); S.trame(CAS.tenir.vraie(vue(301)), DUREE_BULLE + 0.1, {}); assert.equal(S.bulle()?.partante, true); S.trame(vue(302), DUREE_BULLE + 0.2, {}); assert.equal(S.bulle(), null); assert.ok(S.vues() & bit('tenir'));
   // la pause ne la fait pas vieillir : une minute de pause, puis une seconde, ce n'est pas lu
   const Q = campagne('tenir'); Q.trame(CAS.tenir.vraie(vue(300)), 0, {}); for (let t = 0; t <= 60; t++) Q.avancer(t, true); Q.trame(vue(301), 61, {}); assert.equal(Q.vues() & bit('tenir'), 0);
+});
+
+test('T2b-14 (3) : ce qu\'elle décrit va et vient : elle a été lue quand ses venues font quatre secondes en tout, et ne clignote plus', () => {
+  for (const [id, { vraie, fausses }] of Object.entries(CAS)) {
+    if (['citerne', 'raid', 'colonie'].includes(id)) continue;   // elles ne vont et viennent pas
+    const faux = Object.values(fausses)[0], R = campagne(id); let venues = 0;
+    // une seconde et demie vraie, une seconde et demie fausse, dix fois : la troisième venue passe les quatre secondes
+    for (let k = 0; k < 300; k++) { const v = vue(300 + k), avant = R.bulle()?.id; R.trame(k % 30 < 15 ? vraie(v, k) : faux(v), k / 10, {}); if (R.bulle()?.id === id && avant !== id) venues++; }
+    assert.equal(venues, 3, id); assert.ok(R.vues() & bit(id), id);
+  }
+});
+
+test('T2b-14 (3) : une bulle qui attend son tour suit ce qu\'elle désigne : à la croix de la première, même en pause, elle dit la place et le temps de maintenant', () => {
+  const devant = v => epingle(v, 20, 20, T.etendue, 9, 3), souche = (v, k, x) => { v.souches[F.SO_NUMERO] = 2; v.souches[F.SO_SOUCHE] = k; v.proprio[12 * W + x] = 2; return v; };
+  for (const [id, chose, ici] of [['menace', (v, k) => { scalpel(v); v.annonces[F.AN_C0] = 5 + k; return v; }, k => 5 + k], ['azur', (v, k) => souche(v, 2, 9 + k), k => 9 + k], ['carmin', (v, k) => souche(v, 3, 9 + k), k => 9 + k]]) {
+    const R = creerRencontres({ lieu: 'contact', notions: NOTIONS }); R.trame(devant(chose(vue(300), 0)), 0, {}); assert.equal(R.bulle()?.id, 'epingle', id);
+    R.trame(devant(chose(vue(350), 6)), 5, {}); R.fermer(); assert.equal(R.bulle()?.id, id); assert.equal(R.bulle().ancre.x, ici(6), `${id} : sa place`);
+    if (id === 'menace') assert.match(R.bulle().texte, /\b5\ss\b/, R.bulle().texte);   // coupe au tic 400, on est au tic 350
+  }
 });
 
 test('T2b-14 (3) : une bulle qui attend son tour et n\'est plus vraie ne vient pas, et n\'est pas comptée vue', () => {
