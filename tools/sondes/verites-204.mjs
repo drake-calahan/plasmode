@@ -1,6 +1,7 @@
 // Décision 204 du J3 (cahier, § 0.86), critère 204-3 : les réponses vraies du test de lecture. Un plan de Premier contact joue une partie jusqu'au tic demandé ; ce code lit alors
 // le monde, et jamais la trame ni l'écran, puis laisse la partie courir sans un ordre de plus pour voir ce qui arrive vraiment (qui perd la première cellule du contact, et quand).
 //   nice -n 10 node tools/sondes/verites-204.mjs <plan> <graine> <tic> [suite, en tics : 200]
+// La partie finie avant l'instant demandé, la sonde le dit et s'arrête.
 // `reponses(v)` : les questions du test, leur repère et leur réponse vraie.
 // Une ligne JSON : `coupe` (dans combien de tics Azur coupe, et où), `chutes` (les cellules du contact qui tombent, dans l'ordre ; `premiere`, la première de chaque côté ; `pouls`, ce que la trame en promet ; `promis`, les secondes à la vitesse du moment), `morceaux` (tes parts de corps, reliées ou non à un de
 // tes cœurs), `restes` (celles d'Azur sans cœur), `flocons` (ce qui reste dans chacun), `coeurs` (les tiens : faim, repu), `azur` (où est son cœur), `bras` (chaque Appel : relié ou non, ce qui est
@@ -87,6 +88,7 @@ export function verites(plan, graine, tic, suite = 200) {
       if (t === tic + 100) for (const b of bras) if (b.D) { let l = Infinity; for (let i = 0; i < m.N; i++) if (m.proprio[i] === JOUEUR && b.D[i] >= 0 && b.D[i] < l) l = b.D[i]; b.gagne = b.loin - l; }
     },
   });
+  if (C === null) throw new Error(`${plan}, graine ${graine} : la partie finit au tic ${M.tic - 1}, avant le tic ${tic}`);
   for (const b of R.bras) delete b.D; for (const c of R.combats) delete c.cases;
   const premiere = a => R.chutes.find(c => c.a === a)?.dans ?? null; R.premiere = { toi: premiere('toi'), azur: premiere('azur') }; R.chutes = R.chutes.slice(0, 6); return R;
 }
