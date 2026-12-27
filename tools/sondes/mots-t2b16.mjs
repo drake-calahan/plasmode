@@ -1,7 +1,9 @@
 // Lot T2b-16 (docs/v2/s1/lot-t2b-16.md, décisions 238 et 241) : ce que les mots des signes disent est-il vrai, et ont-ils leur place ? Dans de vraies parties, l'écran sans page.
 //   nice -n 19 node tools/sondes/mots-t2b16.mjs <eveil|lampe|detour|contact:<plan>> <a-b> [1400x966,823x707,390x844]
 // Une ligne par partie et par taille. `mots` : par sorte, les images où le mot est dû (`du`), celles où il est écrit (`dit`), et celles où il manque, trois mots déjà là, ceux de l'écran compris (`trois`), ou sans place (`place`).
-// `ecrits` : les images à 0, 1, 2, 3, 4 et 5 mots ou plus ; `genres` : celles où chaque sorte de signe écrit le sien.
+// `ecrits` : les images à 0, 1, 2, 3, 4 et 5 mots ou plus ; `melee` : de même, celles où une flèche de combat est là ; `genres` : celles où chaque sorte de signe écrit le sien.
+// (Réunion avec T2b-15) `mots` compte aussi ceux de tes bras, par état (`bras.finit`, `bras.usure`, `bras.bloque`, `bras.dabord`, `bras.sucre`), « Bras coupé » (`coupe`) et le mot du combat (`combat`) ; `parle` :
+// « S'use contre Azur » se tait exprès, le mot du combat le dit à côté, et le bras n'est pas arrêté depuis dix secondes. Un bras n'est dû que si son épingle est à l'écran, hors des panneaux.
 // `coeur` : les images où son cœur est en vue, celles où son losange est montré, et sur sa cellule. `epingle` : les images d'une épingle bleue, sur sa case ou à côté de la tienne.
 // À la première taille seulement, car la règle ne dépend pas de la taille : `naissances`, chaque « dans N s » d'une part, jugé au tic où son cœur naît (écart au plus d'une seconde), et comment les parts
 // finissent ; `mercis`, de même pour « À ta merci dans N s » ; `departs`, pour « Ton cœur part dans N s » ; `force`, à chaque trame où tes cellules touchent son cœur : la règle le compte pressé, et l'écran dit
@@ -11,6 +13,8 @@ import { partieEcranJ2 } from '../arene-ecran.mjs';
 import * as F from '../../src/interface/lecteur-trame.js';
 import { coeurAzur, marcheDuCoeur } from '../../src/interface/vue-ecran.js';
 import { TEXTES_MAX } from '../../src/interface/signes.js';
+import { COMBAT_PARLE } from '../../src/interface/etat-bras.js';
+import { versEcran } from '../../src/interface/camera.js';
 import { joueurDePlan } from './plans-contact.mjs';
 import { chargerEcran204, ecranSansPage } from './carte-204.mjs';
 import { TAILLES } from './bulles-190.mjs';
@@ -21,11 +25,11 @@ const prov = (vue, r) => (vue.coeurs[r * F.CO_LARGEUR + F.CO_REPU] & F.REPU_PROV
 const visee = (vue, x, y) => { const P = vue.epingles; for (let r = 0; r < F.EP_LIGNES; r++) { const b = r * F.EP_LARGEUR; if (P[b + F.EP_NUMERO] !== F.VIDE && (P[b + F.EP_X] - x) ** 2 + (P[b + F.EP_Y] - y) ** 2 < 36) return true; } return false; };
 export async function mesurerMots(joueur, graine, { tailles = TAILLES, duree = null } = {}) {
   const [lieu, plan = null] = joueur.split(':'), M = await chargerEcran204(), manque = new Map();
-  const R = tailles.map(() => ({ images: 0, seuls: 0, ecrits: [0, 0, 0, 0, 0, 0], genres: {}, mots: {}, coeur: { vu: 0, montre: 0, dessus: 0 }, epingle: { la: 0, cote: 0 } })), J = { naissances: { dits: 0, justes: 0, faux: 0, sansSuite: 0, fins: {} }, mercis: { dits: 0, justes: 0, faux: 0, rompus: 0, atteints: 0 }, departs: { dits: 0, justes: 0, faux: 0, finis: 0 }, force: { trames: 0, presse: 0, dit: 0, fauxDit: 0, fauxTu: 0 } };
+  const R = tailles.map(() => ({ images: 0, seuls: 0, ecrits: [0, 0, 0, 0, 0, 0], melee: [0, 0, 0, 0, 0, 0], genres: {}, mots: {}, coeur: { vu: 0, montre: 0, dessus: 0 }, epingle: { la: 0, cote: 0 } })), J = { naissances: { dits: 0, justes: 0, faux: 0, sansSuite: 0, fins: {} }, mercis: { dits: 0, justes: 0, faux: 0, rompus: 0, atteints: 0 }, departs: { dits: 0, justes: 0, faux: 0, finis: 0 }, force: { trames: 0, presse: 0, dit: 0, fauxDit: 0, fauxTu: 0 } };
   const parts = new Map(), places = new Map(); let merci = [], depart = [], derniere = null, compteAvant = 0, dernierTic = -1;
-  const suivre = ({ k, vue, signes, scene, ressenti }) => {
-    const c = R[k], pose = signes.pose, tic = vue.tic; c.images++; derniere = vue; const n = signes.ecrits(); c.ecrits[Math.min(n, 5)]++; for (const o of pose) if (o.texte !== null) c.genres[o.genre] = (c.genres[o.genre] ?? 0) + 1;
-    const noter = (sorte, du, dit) => { if (!du) return; const s = c.mots[sorte] ??= { du: 0, dit: 0, trois: 0, place: 0 }; s.du++; if (dit) s.dit++; else if (n >= TEXTES_MAX) s.trois++; else s.place++; };
+  const suivre = ({ k, vue, signes, scene, ressenti, camera }) => {
+    const c = R[k], pose = signes.pose, tic = vue.tic; c.images++; derniere = vue; const n = signes.ecrits(); c.ecrits[Math.min(n, 5)]++; if (signes.front.fleches.some(q => q.vive)) c.melee[Math.min(n, 5)]++; for (const o of pose) if (o.texte !== null) c.genres[o.genre] = (c.genres[o.genre] ?? 0) + 1;
+    const noter = (sorte, du, dit, parle = false) => { if (!du) return; const s = c.mots[sorte] ??= { du: 0, dit: 0, trois: 0, place: 0, parle: 0 }; s.du++; if (dit) s.dit++; else if (parle) s.parle++; else if (n >= TEXTES_MAX) s.trois++; else s.place++; };
     const la = (genre, plus = () => true) => pose.some(o => o.genre === genre && o.texte !== null && plus(o));
     for (const q of ressenti.parts) if (q.fin === '') noter(q.mien ? 'part.toi' : 'part.azur', true, la('part', o => o.numero === q.numero));
     for (let r = 0; r < F.CO_LIGNES; r++) {
@@ -33,6 +37,13 @@ export async function mesurerMots(joueur, graine, { tailles = TAILLES, duree = n
       const m = (vue.coeurs[b + F.CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r), cle = `${k}:${r}`; if (m === null || m === 0 || m < -1) { manque.delete(cle); continue; }
       if (!manque.has(cle)) manque.set(cle, tic); noter('sucre', tic - manque.get(cle) >= POULS, la('coeur'));
     }
+    const vu = (x, y) => { const q = versEcran(camera, x + 0.5, y + 0.5); return q.x > 0 && q.y > 0 && q.x < camera.largeurEcran && q.y < camera.hauteurEcran; }, combat = pose.some(o => o.genre === 'perte');
+    for (const q of ressenti.services) {
+      if ((q.coupe ?? null) !== null && q.rompu === true) continue; const f = ressenti.causes.find(o => o.numero === q.numero) ?? null, etat = q.dans !== null && q.dans <= 100 ? 'finit' : q.type === F.TYPE_MORSURE ? null : f?.mot ?? null;
+      noter(`bras.${etat}`, etat !== null && vu(q.x1, q.y1), la('bras', o => o.numero === q.numero), etat === 'usure' && combat && tic - f.depuis < COMBAT_PARLE);
+    }
+    const croix = [...ressenti.services.filter(q => (q.coupe ?? null) !== null && q.rompu === true).map(q => q.coupe), ...ressenti.ruptures.filter(q => q.coupe === true)]; noter('coupe', croix.some(q => vu(q.x, q.y)), la('brasCoupe'));
+    noter('combat', signes.front.fleches.some(q => q.vive && q.mot), combat);
     const p = ressenti.pression; noter('merci', coeurAzur(vue) >= 0 && p.compte > 0 && (p.sens !== 0 || p.compte >= p.pas), la('coeurAzur'));
     if (scene.azur && scene.azur.perdu) noter('age', visee(vue, scene.azur.wx, scene.azur.wy), la('coeurPerdu'));
     if (coeurAzur(vue) >= 0) { const o = pose.find(q => q.genre === 'coeurAzur'); c.coeur.vu++; if (o !== undefined) { c.coeur.montre++; const x = o.x + (o.dx >= 0 ? -1 : 1) * (o.l / 2 - o.large); if (Math.hypot(x - o.ax, o.y - o.ay) < 1) c.coeur.dessus++; } }
