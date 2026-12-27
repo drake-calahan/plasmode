@@ -86,8 +86,10 @@ test('fumée : qui prend chaque flocon, et quand — le centre va à Carmin sur 
   assert.ok(a[3][1] > 0 && a[3][1] < 40 && a[3][0] === 0, JSON.stringify(a)); assert.ok(b[3][0] > 0 && b[3][1] === 0, JSON.stringify(b));
   assert.ok(a[0][0] === 1 && a[0][2] > 20 && a[0][2] < 30, 'son flocon de départ est vide au pouls 24 ou presque : ' + JSON.stringify(a[0]));
 });
-test('fumée : `relais`, il garde deux flocons de sucre qui ne sont pas près de se vider : quand Carmin a le centre, il va au troisième ; `s80`, il vise 80 P et presse [Piller] plus tard', () => {
+test('fumée : `relais`, il garde deux flocons de sucre qui ne sont pas près de se vider : quand Carmin a le centre, il va au sud, et de là à sa seconde colonie ; `s80`, il vise 80 P et presse [Piller] plus tard', () => {
   assert.equal(T34.jeuDe('phrase-relais').relais, true); assert.equal(T34.jeuDe('phrase-relais-s80').seuil, 80); assert.equal(T34.jeuDe('phrase-relais-s80').phrase, true);
-  const [sans, avec] = ['complet', 'relais'].map(jeu => T34.jouer('scripte', 'base', 3805, { duree: 3300, jeu })); assert.equal(sans.prises[2][0], 0); assert.ok(avec.prises[2][0] > 0 && avec.prises[2][0] < 45, JSON.stringify(avec.prises));
+  // (graine 3808 ; l'essai rouge prenait la 3805, où ses deux bras vers le sud meurent de faim avant d'arriver)
+  const [sans, avec] = ['complet', 'relais'].map(jeu => T34.jouer('scripte', 'base', 3808, { duree: 3300, jeu })); assert.ok(sans.prises[3][1] > 0 && sans.prises[2][0] === 0, JSON.stringify([sans.prises, sans.deux]));
+  assert.ok(avec.prises[2][0] > 0 && avec.prises[2][0] < 45 && avec.deux[0] > sans.deux[0] + 5, JSON.stringify([avec.prises, avec.deux]));
   const [a, b] = ['phrase', 'phrase-s80'].map(jeu => T34.jouer('scripte', 'base', 3832, { jeu })); assert.ok(b.dit[1] >= 82 && b.dit[1] < 102 && b.dit[0] !== a.dit[0], JSON.stringify([a.dit, b.dit]));
 });

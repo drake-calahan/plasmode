@@ -172,12 +172,13 @@ export const JEUX = Object.freeze({
 /**
  * Une variante par son nom : celles de JEUX, ou un plan, `x<ordre>b<bras>` et ses suites : `x12783b1-g5-c2-po` prend les gisements 1, 2, 7, 8 puis 3, un Appel à la fois, pille les cinq derniers pouls
  * sans passer sous la garde (`p5` : sans garde), voue une seconde Citerne (`sc` : aucune), et dépense son Trésor en Poussées. `phrase` : il suit la phrase de l'examen (prevoirExamen) ; `r24` : il laisse d'abord repousser
- * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen ; `paie` : trois paiements au lieu de l'examen ; `t8` : là où le lieu ouvre [Tenir], il le pose sur le gisement 8 dès qu'il le touche.
+ * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen ; `paie` : trois paiements au lieu de l'examen ; `t8` : là où le lieu ouvre [Tenir], il le pose sur le gisement 8 dès qu'il le touche ;
+ * `relais` : il garde deux flocons de sucre qui ont encore RELAIS S (relayer) ; `s80` : l'examen demande 80 P, et la phrase avec lui (`etat` compte encore 100 : lire `stock` et `n`).
  */
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie') J[f] = true; else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie' || f === 'relais') J[f] = true; else if (/^s\d+$/.test(f)) J.seuil = Number(f.slice(1)); else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else return null; }
   return J;
 }
 const FIN = 7200, FAIM = 3, AVANT = 30, CARMIN_COLONIES = [C1, C2];
@@ -222,6 +223,23 @@ function suivrePlan(vue, sortie, m) {
   if (m.jeu.pousse && libres > 0 && garde.size > 0 && vue.coeurs[CO_TRESOR] >= 15) sortie.push({ type: 'pousser', epingle: E[[...garde][0] * EP_LARGEUR + EP_NUMERO] });
   for (let q = 0; q < EP_LIGNES; q++) if (E[q * EP_LARGEUR + EP_NUMERO] !== VIDE && !garde.has(q)) sortie.push({ type: 'rappeler', epingle: E[q * EP_LARGEUR + EP_NUMERO] });
 }
+// (deux flocons de sucre qui ont encore RELAIS S, tenus ou épinglés ; sinon un Appel au plus proche de son corps, que ni lui ni Carmin n'occupent : son départ est vide à 2:24, celui d'à côté vers 9:00)
+const RELAIS = 200, SUCRES = [0, 1, 2, 3];
+function relayer(vue, distances, sortie) {
+  const G = vue.gisements, E = vue.epingles, W = vue.W; let nourris = 0, choix = null, dc = Infinity;
+  // (un Appel sur un gisement que son corps touche est refusé, « déjà là », et ne prend pas de jeton : le Scripté du lieu en envoie un par pouls, défaut D7)
+  const la = o => { for (let g = 0; g < GI_LIGNES; g++) { const b = g * GI_LARGEUR; if (G[b + GI_NUMERO] !== VIDE && G[b + GI_X] === o.x && G[b + GI_Y] === o.y) return touche(vue, { x: o.x, y: o.y, ligne: g }); } return false; };
+  if (jetonsLibres(vue) - sortie.filter(o => o.type === 'pousser' || (o.type === 'appeler' && !la(o))).length <= 0) return;
+  for (const n of SUCRES) {
+    const c = cibleGisement(vue, n); if (c === null) continue; const b = c.ligne * GI_LARGEUR, reste = c.ligne < 0 ? Infinity : G[b + GI_RESTE], pres = (x, y) => (x - c.x) ** 2 + (y - c.y) ** 2 <= 64;
+    if (!(reste > RELAIS)) continue; let va = c.ligne >= 0 && touche(vue, c); for (let q = 0; q < EP_LIGNES && !va; q++) va = E[q * EP_LARGEUR + EP_NUMERO] !== VIDE && pres(E[q * EP_LARGEUR + EP_X], E[q * EP_LARGEUR + EP_Y]);
+    let elle = false; for (let y = c.y - 2; y <= c.y + 2; y++) for (let x = c.x - 2; x <= c.x + 2; x++) if (vue.proprio[y * W + x] === 2) elle = true;
+    if (elle && !(c.ligne >= 0 && touche(vue, c))) continue;   // (elle l'a : une épingle là ne le nourrira pas)
+    if (va || sortie.some(o => (o.type === 'appeler' || o.type === 'remplacer') && pres(o.x, o.y))) { nourris++; continue; }
+    const d = distances[c.y * W + c.x]; if (d < dc) { dc = d; choix = c; }
+  }
+  if (nourris < 2 && choix !== null) sortie.push({ type: 'appeler', x: choix.x, y: choix.y, typeAppel: choix.type });
+}
 // ([Tenir] sur un gisement que son corps touche : une épingle, un jeton, tant qu'elle est là)
 function tenirSesColonies(vue, sortie, m) {
   let libres = jetonsLibres(vue) - sortie.filter(c => c.type === 'appeler' || c.type === 'pousser').length;
@@ -237,6 +255,7 @@ function politique(vue, distances, sortie, m) {
   const n = politiqueCarmin(vue, distances, sortie, m), J = m.jeu;
   if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
   if (J.plan !== undefined) { for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') sortie.splice(k, 1); suivrePlan(vue, sortie, m); }
+  if (J.relais === true) relayer(vue, distances, sortie);
   if (J.tient !== undefined && m.tenir) tenirSesColonies(vue, sortie, m);
   if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
     for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
@@ -246,7 +265,7 @@ function politique(vue, distances, sortie, m) {
       if (vue.retenue[g * RE_LARGEUR + RE_CRAN] !== voulu) sortie.push({ type: 'retenue', gisement: c, cran: voulu });
     }
   }
-  const but = J.paie !== true ? [FIN, VISE - 2] : PAIEMENTS.find(q => q[0] > vue.tic) ?? [0, 0], Y = m.yeux, L = J.phrase === true && Y.monde !== null && vue.tic >= but[0] - 60 * AVANT - 1 && vue.tic < but[0] ? lirePhrase(Y.monde) : null;
+  const but = J.paie !== true ? [FIN, J.seuil ?? VISE - 2] : PAIEMENTS.find(q => q[0] > vue.tic) ?? [0, 0], Y = m.yeux, L = J.phrase === true && Y.monde !== null && vue.tic >= but[0] - 60 * AVANT - 1 && vue.tic < but[0] ? lirePhrase(Y.monde) : null;
   if (L !== null) {
     if (Y.but !== but[0]) { Y.but = but[0]; Y.dit = null; m.pille.clear(); }
     const pouls = (but[0] - vue.tic) / 60, tiens = CARMIN_COLONIES.map(c => { const g = ligneGisement(vue, c); return g >= 0 && tenu(vue, g) && !m.antibiotique.has(c); }), vise = but[1] + 2;
