@@ -86,6 +86,8 @@ test('187 (b), M13 : l\'aperçu ne compte que les cellules d\'Azur que le joueur
   let vues = 0;
   rejouerNeuf(22, { joueur: 'e', fin: 1762, avant(c, m, P) {
     if (c.type !== 'couper' || m.tic !== 1761) return;
+    // (décision 224 a : la Lame s'arrête à la portée ; ce trait-là, tout entier chez le joueur, coupe d'un bout à l'autre. Forme d'avant : le trait seul)
+    for (let n = 80, k = 0; k <= n; k++) m.territoire[Math.round(c.y0 + (c.y1 - c.y0) * k / n) * m.L + Math.round(c.x0 + (c.x1 - c.x0) * k / n)] = 1;
     const revele = m.organismes[1].revele, apercu = () => { const F = lancerFantome(P, c, { mode: 'complet' }); finir(F); const R = resultatFantome(F); ecrireFantome(P, F); const t = prendreTrame(P), v = creerLecteur().lire(t.buffer), dit = { ...R, n: v.additionFantome[AF_MEURENT], marques: [...v.fantome].flatMap((b, i) => (b & 1 ? [i] : [])) }; rendreTrame(P, t.buffer); annulerFantome(F); return dit; };
     const clair = apercu(), siennes = clair.morts.filter(i => m.proprio[i] === 2), noir = siennes.slice(0, siennes.length >> 1); vues = siennes.length;
     for (const i of noir) revele[i] = 0;

@@ -23,14 +23,15 @@ test('fumée : tools/sondes/cause-163.mjs rejoue une partie du quatrième joueur
   assert.equal(noeud(['tools/sondes/cause-163.mjs']).status, 2);
 });
 
-test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « trancher » à la graine 14 : une victoire par la faim, et la carte dit la coupe qui l\'a donnée (contre-163b.md, D3 : 98 S, la carte se taisait) ; une partie arrêtée n\'a pas de carte ; un usage faux est refusé', async () => {
-  const { modules, carteDe } = await import('../tools/sondes/cartes-163.mjs'), M = await modules(racine), r = carteDe(M, 'trancher', 14);
+test('fumée : tools/sondes/cartes-163.mjs joue une vraie partie, le plan « trancher » à la graine 2 : une victoire par la faim, et la carte dit la coupe qui l\'a donnée (contre-163b.md, D3 : 98 S, la carte se taisait) ; une partie arrêtée n\'a pas de carte ; un usage faux est refusé', async () => {
+  const { modules, carteDe } = await import('../tools/sondes/cartes-163.mjs'), M = await modules(racine), r = carteDe(M, 'trancher', 2);
+  // (refondu, décision 224 a : la graine 14 avant ; la Lame s'arrête à la portée, et sa partie s'y gagne par la pression)
   // (refondu, décision 199 (b) : la graine 258 avant ; les bras vont droit à l'Appel, la partie n'est plus la même. Même carte, à la première graine de 1 à 60 qui la donne)
   // (refondu à la réunion de T2b : la graine 251 avant ; avec la Poussée à chemin et le cœur qui ne marche que sur ordre, décisions 182 et 197, Azur y tient jusqu'au temps)
   // (refondu, décision 194 d : la graine 4 avant, et deux lignes ; sa coupe de 3:48 n'a pas pris les derniers S d'Azur, la carte ne dit plus d'elle « ce qui a compté », et
   // une troisième ligne dit ce que tes coupes ont tué, 172 d)
   // (refondu à la tâche S1-2c3 : la graine 13 avant ; depuis la décision 161 k la partie change, et sa carte y dit les flocons tenus)
-  assert.deepEqual([r.plan, r.graine, r.voie, r.lignes.length], ['trancher', 14, 'faim', 3], JSON.stringify(r));
+  assert.deepEqual([r.plan, r.graine, r.voie, r.lignes.length], ['trancher', 2, 'faim', 3], JSON.stringify(r));
   assert.match(r.lignes[2], /^Tes \d+ coupes ont tué \d+ cellules d'Azur\. /);
   // (refondu, T2b-4, décision 199 d : « ta coupe de 6:18 » avant, en temps écoulé ; la carte de fin compte maintenant en temps restant, comme l'écran)
   assert.match(r.lignes[1], /^Ce qui a compté : ta coupe, quand il restait \d+:\d\d \(− \d+ S pour Azur\)\.$/);
