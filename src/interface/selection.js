@@ -122,7 +122,7 @@ export function rayonCoeur(vue, rang) {
  * Ce que désigne un toucher au point (x, y) du monde : `{ candidats, cellule, proprio, gisement, tache }`.
  * - candidats : dans l'ordre de la priorité, `{ genre: 'epingle', rang, numero, x, y, distance }` (distance au centre, en
  *   px), `{ genre: 'coeur', rang, x, y, distance }` (rang dans coeurs[]), `{ genre: 'structure', rang, numero, type, x, y,
- *   distance }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules) ;
+ *   distance, puce }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules ; `puce`, du doigt à la cellule de la puce seule, en px) ;
  * - `portee` (J2 seulement) : la portée des structures en cellules, PORTEE_STRUCTURE par défaut ;
  * - `vise` (décision 157 a) : le point de pointVise ; une épingle porte `bord`, la distance du doigt à sa goutte dessinée, en px
  *   (0 dedans), et `tete`, celle du doigt à sa tête seule ; dans la loupe, qui grossit l'image, la tête est à l'échelle de la loupe ;
@@ -179,7 +179,7 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
     const dp = distanceCellule(x, y, vue.structures[b + ST_X], vue.structures[b + ST_Y]);
     if (dp <= P && dp < distances[r]) distances[r] = dp;
     if (distances[r] === Infinity) continue;
-    candidats.push({ genre: 'structure', rang: r, numero, t: type & 15, type, x: vue.structures[b + ST_X], y: vue.structures[b + ST_Y], distance: distances[r] });
+    candidats.push({ genre: 'structure', rang: r, numero, t: type & 15, type, x: vue.structures[b + ST_X], y: vue.structures[b + ST_Y], distance: distances[r], puce: dp * echelle });
   }
   return resultat;
 }
@@ -305,15 +305,28 @@ export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCar
   return { choisi, selection };
 }
 
+/** (Décision 240 c) En px : le doigt est sur ce qu'il touche (la goutte d'une épingle, ton cœur), à tant près ; une autre cible à moins de tant de plus que la première : on hésite entre les deux. */
+const DESSUS = 4, HESITE = 8;
 /**
  * La loupe de sélection s'ouvre-t-elle sur cette sélection ? Deux candidats au moins, et une cellule de moins de 8 px. (Sprint
  * S1, § 3.3 points 7 et 8, 153 e) Jamais quand le premier candidat est une colonie couverte, un site ou un organe, ou la
  * cellule d'une rivale sous le doigt même : le premier toucher ouvre leur feuille (les autres candidats restent en puces).
+ * (Décisions 240 c et 245 c, lot T2b-17) Elle ne s'ouvre que si les cibles proches donnent des ordres différents. Le doigt sur ton cœur ouvre sa feuille ; à côté de lui, la loupe si la puce d'une
+ * structure est plus près, ou presque aussi près. Le doigt sur la goutte de ton épingle ouvre la sienne, avec les autres de la même case en puces ; la loupe si une épingle d'une autre case, celle d'une rivale ou
+ * ton cœur est presque aussi près. Relevé : tools/sondes/loupe-240.mjs. Forme d'avant : la loupe à chaque toucher qui a deux candidats, deux fois sur cinq pour une épingle, à 390.
  */
 export function loupeOuverte(selection, echelle) {
-  const c = selection.candidats[0];
-  if (c !== undefined && (c.genre === 'gisement' || c.genre === 'site' || c.genre === 'organe' || (c.genre === 'rivale' && c.distance === 0))) return false;
-  return selection.candidats.length >= 2 && echelle < ECHELLE_LOUPE;
+  const C = selection.candidats, c = C[0]; if (C.length < 2 || !(echelle < ECHELLE_LOUPE)) return false;
+  if (c.genre === 'gisement' || c.genre === 'site' || c.genre === 'organe' || (c.genre === 'rivale' && c.distance === 0)) return false;
+  if (c.genre === 'coeur') { const bord = c.distance - RAYON_COEUR_GONFLE * echelle; return C.some(q => q.genre === 'structure' && q.puce < (bord > DESSUS ? bord + HESITE : bord)); }
+  if (c.genre !== 'epingle') return true;
+  let autre = false;
+  for (const q of C) {
+    if (q === c || (q.genre === 'epingle' && q.x === c.x && q.y === c.y)) continue;
+    if (q.genre === 'epingle' || (q.genre === 'epingleRivale' && q.distance - RAYON_EPINGLE < c.bord + HESITE) || (q.genre === 'coeur' && q.distance - RAYON_COEUR_GONFLE * echelle < c.bord + HESITE)) return true;
+    autre = true;
+  }
+  return autre && c.bord > DESSUS;
 }
 
 /**

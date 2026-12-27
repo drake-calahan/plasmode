@@ -48,18 +48,20 @@ test('245 (c) : glisser la vue, une feuille ouverte : la feuille se ferme et la 
 // presque toujours le bon. Elle ne reste que là où deux choses proches donnent des ordres différents.
 
 const E390 = 3.69, dans = (...candidats) => ({ candidats }), ep = (numero, bord, x = 60, y = 40) => ({ genre: 'epingle', numero, x, y, bord, distance: bord + RAYON_EPINGLE });
-const COEUR = d => ({ genre: 'coeur', rang: 0, distance: d + RAYON_COEUR_GONFLE * E390 }), SIENNE = d => ({ genre: 'epingleRivale', org: 2, rang: 0, distance: d + RAYON_EPINGLE }), PUCE = { genre: 'structure', numero: 7, distance: 0 }, ELLE_LA = { genre: 'rivale', org: 2, distance: 0 };
+const COEUR = d => ({ genre: 'coeur', rang: 0, distance: d + RAYON_COEUR_GONFLE * E390 }), SIENNE = d => ({ genre: 'epingleRivale', org: 2, rang: 0, distance: d + RAYON_EPINGLE }), PUCE = puce => ({ genre: 'structure', numero: 7, distance: 0, puce }), ELLE_LA = { genre: 'rivale', org: 2, distance: 0 };
 test('240 (c) : la loupe ne s\'ouvre que si ce qui est sous le doigt donne des ordres différents : son cœur et la goutte d\'une épingle s\'ouvrent du premier coup', () => {
   const ouvre = (...c) => loupeOuverte(dans(...c), E390);
-  assert.equal(ouvre(COEUR(0), PUCE), false, 'son cœur ouvre sa feuille, son corps est en puce'); assert.equal(ouvre(COEUR(9), PUCE, ELLE_LA), false);
+  assert.equal(ouvre(COEUR(0), PUCE(0)), false, 'son cœur ouvre sa feuille, son corps est en puce'); assert.equal(ouvre(COEUR(9), PUCE(40), ELLE_LA), false, 'à côté de lui, sans puce près du doigt, lui aussi');
+  // à côté de son cœur, la puce d'une structure plus près du doigt, ou presque aussi près : la loupe demande
+  for (const [bord, puce, oui] of [[2, 1, true], [2, 2, false], [4, 3.9, true], [4, 4, false], [5, 12.9, true], [5, 13, false]]) assert.equal(ouvre(COEUR(bord), PUCE(puce)), oui, `${bord} px de son cœur, ${puce} px de la puce`);
   // sur la goutte de son épingle, à quatre pixels près : son corps, sa structure ou le corps d'en face ne font pas hésiter ; à côté d'elle, oui
-  for (const q of [PUCE, ELLE_LA]) { for (const bord of [0, 4]) assert.equal(ouvre(ep(3, bord), q), false, `${q.genre} ${bord}`); for (const bord of [4.5, 13]) assert.equal(ouvre(ep(3, bord), q), true, `${q.genre} ${bord}`); }
+  for (const q of [PUCE(0), ELLE_LA]) { for (const bord of [0, 4]) assert.equal(ouvre(ep(3, bord), q), false, `${q.genre} ${bord}`); for (const bord of [4.5, 13]) assert.equal(ouvre(ep(3, bord), q), true, `${q.genre} ${bord}`); }
   // deux épingles : la même case, une seule réponse, l'autre en puce ; deux cases, l'ordre partirait ailleurs, la loupe demande
-  assert.equal(ouvre(ep(3, 0), ep(5, 0)), false); assert.equal(ouvre(ep(3, 0), ep(5, 0, 63, 40)), true); assert.equal(ouvre(ep(3, 0), ep(5, 0), PUCE), false);
+  assert.equal(ouvre(ep(3, 0), ep(5, 0)), false); assert.equal(ouvre(ep(3, 0), ep(5, 0, 63, 40)), true); assert.equal(ouvre(ep(3, 0), ep(5, 0), PUCE(0)), false);
   // l'épingle d'une rivale ou son cœur à lui, presque aussi près : la loupe ; bien plus loin : non
   for (const q of [COEUR, SIENNE]) { assert.equal(ouvre(ep(3, 0), q(7)), true, q(0).genre); assert.equal(ouvre(ep(3, 0), q(8)), false, q(0).genre); assert.equal(ouvre(ep(3, 3), q(10)), true, q(0).genre); }
   // le reste ne change pas : deux structures, l'épingle d'une rivale sur un corps, et rien à partir de huit pixels la case
-  assert.equal(ouvre(PUCE, { ...PUCE, numero: 9 }), true); assert.equal(ouvre(SIENNE(0), ELLE_LA), true); assert.equal(ouvre(ELLE_LA, PUCE), false); assert.equal(ouvre(ep(3, 0)), false); assert.equal(loupeOuverte(dans(ep(3, 13), PUCE), 8), false); assert.equal(loupeOuverte({ candidats: [] }, E390), false);
+  assert.equal(ouvre(PUCE(0), { ...PUCE(9), numero: 9 }), true); assert.equal(ouvre(SIENNE(0), ELLE_LA), true); assert.equal(ouvre(ELLE_LA, PUCE(0)), false); assert.equal(ouvre(ep(3, 0)), false); assert.equal(loupeOuverte(dans(ep(3, 13), PUCE(0)), 8), false); assert.equal(loupeOuverte({ candidats: [] }, E390), false);
 });
 test('240 (c), 245 (c) : au doigt, à 390, son cœur ouvre sa feuille du premier toucher, sa structure en puce ; une épingle posée sur son corps aussi, tête ou case ; huit pixels à côté du cœur, encore', () => {
   const pose = { epingles: [{ numero: 3, x: 60, y: 52, t0: 100 }] }, juste = b => { assert.equal(b.etat().loupe, null); return b.etat().feuille; };
