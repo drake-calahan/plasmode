@@ -69,6 +69,19 @@ test('194 (e), point 4 : perdue au temps — depuis quand elle mangeait, et le g
   assert.deepEqual(q.carte, [`${JUSQUA} À la fin, elle mangeait sur un flocon, depuis qu\'il restait 8:45. Tu ne voyais pas son cœur : pose un Appel vers elle, pour voir quoi trancher.`, 'Ta Morsure, quand il restait 4:01, lui a ôté de quoi manger (− 121 S).']);
   for (const l of [JUSQUA.replace('4 s', '5 s'), JUSQUA.replace('4 s', '3 s'), 'Sans flocon ou le cœur pressé, le compte d\'Azur n\'est monté qu\'à 4 s : il en faut 6.', 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite.', 'Tu as pressé le cœur d\'Azur 4 s : il en faut 6 de suite.']) assert.ok(juger({ ...q.p, carte: [l] }).length > 0, `jugée vraie : ${l}`);
 });
+test('194 (e), la date d\'un repas : un lien d\'un ou deux tics entre deux lectures du corps ne la nourrit pas, d\'après la règle de la merci ; le juge le comptait, et disait fausses deux cartes justes', () => {
+  // (trancher, graine 273 : le bras d'Azur casse quand il reste 6:26 ; la règle ne la compte plus nourrie par ce flocon pendant treize secondes, puis il se refait à 6:13. Si elle n'avait eu que lui, sa merci
+  // serait venue. Et attendre3, graine 202, sept secondes)
+  const { p, carte } = lire('trancher', 273); assert.deepEqual(carte, ['Azur mangeait encore sur 2 flocons, depuis qu\'il restait 6:13 et 2:55. Prends le dernier avant elle.']);
+  const but = p.carte.filter(l => POUR.test(l)), faux = l => juger({ ...p, carte: [l, ...but] }).length > 0;
+  for (const l of [carte[0].replace('6:13', '8:06'), carte[0].replace('6:13', '6:26'), carte[0].replace('2:55', '2:45'), carte[0].replace('2 flocons', '3 flocons')]) assert.ok(faux(l), `jugée vraie : ${l}`);
+});
+test('194 (e) : perdue au temps, affamée à la fin moins longtemps qu\'avant : la carte dit la plus longue faim, et c\'est ce qui a manqué ; sans rien de cela, le juge la refuse', () => {
+  const { p } = lire('attendre3', 305), PRIVEE = 'Azur n\'a été privée de flocons que 4 s : il en faut 6 de suite. Presse son cœur.', F = p.faits, n = F.faim.length;
+  const faits = { ...F, faim: F.faim.map((x, k) => ((k >= n - 3) || (k >= n - 12 && k < n - 8) ? 1 : 0)), suite: F.suite.map((x, k) => (k >= n - 3 ? k - n + 4 : k >= n - 12 && k < n - 8 ? k - n + 13 : 0)), fin: F.fin.map(h => ({ ...h, mange: 0, vu: true })), mercis: [] };
+  assert.deepEqual(juger({ ...p, carte: [PRIVEE], faits }), []); assert.ok(juger({ ...p, carte: ['Presse son cœur.'], faits }).length > 0);
+  assert.ok(juger({ ...p, carte: [PRIVEE.replace('4 s', '3 s')], faits }).length > 0);
+});
 test('210-1, la faim et la pression dans un compte trop court — « le compte d\'Azur n\'est monté qu\'à » ; à la fin, il peut redescendre : où il en est, non depuis quand', () => {
   // (refondu, lot T2b-9, décision 215 d : aucune des 1 680 parties lues, graines 201 à 440 et 1601 à 1960, ne finit plus ainsi. Le compte mêlé se pose donc à la main dans une vraie partie perdue ; la
   // phrase, elle, se lit à l'écran dans tests/temps-194.test.mjs et tests/ecran-t2b7.test.mjs. Forme d'avant : trancher 209, « … n'est monté qu'à 5 s : il en faut 6. À la fin, elle mangeait sur un
