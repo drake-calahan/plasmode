@@ -22,7 +22,7 @@ import { creerBarre } from './barre.js';
 import { eclaireRivale, tracerLumiereLame } from './lumiere-lame.js';
 import { creerMots } from './etiquettes.js';
 import { boitesAnnonces } from './annonces.js';
-import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIGNES_BOUTONS } from './textes/acte1.js';
+import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIGNES_BOUTONS, PAR_POULS, prixBref } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
 import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
@@ -600,7 +600,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       for (let k = 0; k < rangees.length; k++) {
         const R = rangees[k];
         poser(cleCrans, R.parametre); poser(cleCrans, R.etat ?? '');
-        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, R.crans[j].effet ?? ''); poser(cleCrans, R.crans[j].etat ?? ''); poser(cleCrans, !!R.crans[j].courant); }
+        for (let j = 0; j < R.crans.length; j++) { poser(cleCrans, R.crans[j].valeur); poser(cleCrans, R.crans[j].texte); poser(cleCrans, R.crans[j].detail); poser(cleCrans, R.crans[j].effet ?? ''); poser(cleCrans, R.crans[j].fait ?? ''); poser(cleCrans, R.crans[j].etat ?? ''); poser(cleCrans, !!R.crans[j].courant); }
       }
       if (fermer(cleCrans)) {
         presentes.length = 0;
@@ -612,7 +612,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           // (contre-s1-1d.md, D2) au portrait, trois crans de 112 px n'ont pas la place de ces mots : une ligne au-dessus de la
           // rangée dit le cran en cours et son verrou
           if (d.portrait && k === 0 && R.etat) {
-            const t = creer('div', 'etatRangee', null, null); t.textContent = insecable(R.etat);
+            const t = creer('div', 'etatRangee', null, null); creer('span', null, null, t).textContent = insecable(R.etat); creer('span', 'parPouls', null, t).textContent = insecable(PAR_POULS);
             t.style.left = px(c.x); t.style.top = px(c.y - ENTETE_RANGEE); t.style.width = px(pp.l - 2 * (c.x - pp.x)); t.style.height = px(ENTETE_RANGEE); enfants.push(t);
           }
           const b = bouton('place cran', 'cran', null, cr.texte, () => controle.bouton('cran', c.parametre, c.valeur));
@@ -620,7 +620,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
           if (d.u1 && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = insecable(cr.etat && cr.bref && c.l < CRAN_ETROIT ? cr.bref : cr.nom); const t = creer('span', 'detail', null, b); t.textContent = insecable(cr.effet && cr.court ? cr.court : cr.detail);
             // « veines + 14,8 S par pouls » : 165,4 px mesurés pour une colonne de 165 ; coupée, sa ligne de plus sortait du cran
             if (!cr.court) t.style.whiteSpace = 'nowrap'; }
-          else if (d.portrait && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = insecable(cr.bref ?? cr.nom); creer('span', 'detail', null, b).textContent = insecable(cr.detail); }
+          else if (d.portrait && cr.nom) { b.className += ' mots'; b.textContent = ''; creer('span', 'nom', null, b).textContent = insecable(cr.bref ?? cr.nom); const t = creer('span', 'detail', null, b); t.textContent = insecable(prixBref(cr.fait && cr.court ? cr.court : cr.detail)); b.style.padding = '3px 4px';
+            // (245 a) ce qu'il fait, à la taille du téléphone aussi ; sa colonne le coupe en deux lignes. « veines + 29,6 S » : 102,3 px mesurés, une colonne de 109 à 390 px de large, 99 à 360, plus ses bords
+            if (cr.fait) { t.style.whiteSpace = 'nowrap'; const f = creer('span', 'effet', null, b); f.textContent = insecable(cr.fait); f.style.whiteSpace = 'normal'; } }
           // (lot U1e, 138 c) ce que fait le cran et ce qu'il risque, puis « en cours » en haut à droite du cran tenu
           if (d.u1 && cr.nom && cr.effet) creer('span', 'effet', null, b).textContent = insecable(cr.effet);
           if (d.u1 && cr.nom && cr.etat) creer('span', 'etat', null, b).textContent = insecable(cr.etat);

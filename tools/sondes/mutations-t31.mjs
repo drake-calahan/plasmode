@@ -17,7 +17,8 @@ const CO = 'src/logique/coeur.js', CM = 'src/logique/commandes.js', TR = 'src/lo
   SE = 'src/interface/selection.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', TO = 'src/interface/trace-ordres.js', HU = 'src/interface/hud.js', SI = 'src/interface/signes.js', RP = 'src/interface/reperes.js', VE = 'src/interface/vue-ecran.js',
   LB = 'src/interface/ligne-bas.js', VF = 'src/interface/vue-feuille.js', A2 = 'src/interface/textes/acte2.js', TX = 'src/interface/textes/ordres.js',
   ordre = ['tests/ordre-coeur-t31.test.mjs'], ecran = ['tests/ordre-coeur-ecran-t31.test.mjs'], court = ['tests/coeur-court-t31.test.mjs'], dit = ['tests/phrases-t31.test.mjs'], rep = ['tests/reperes-t31.test.mjs'], seul = ['tests/rien-seul-t31.test.mjs'], pli = ['tests/objectif-plie-t31.test.mjs'], coupe = ['tests/coeur-coupe-t31.test.mjs'], allure = ['tests/allure-t31.test.mjs'],
-  AL = 'src/interface/allure.js', AC = 'src/interface/textes/acte1.js', CA = 'src/interface/carnet.js';
+  AL = 'src/interface/allure.js', AC = 'src/interface/textes/acte1.js', CA = 'src/interface/carnet.js',
+  EC = 'src/interface/ecran-j2.js', panneau = ['tests/fenetre-s1.test.mjs'], marques = ['tests/marques-219.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // O : l'ordre dans les règles
@@ -178,6 +179,18 @@ const MUTATIONS = [
   ['H4', 'l\'heure pendant qu\'il est encore lent', AL, '(courtDe >= 0 ? tic - courtDe >= POULS : o.allure === ALLURES.vide)', 'true', allure],
   ['H5', 'l\'heure à la seconde près', A2, 'sorti: d => { const s = 10 * d;', 'sorti: d => { const s = 10 * d + 1;', allure],
   ['H6', 'sa cible dedans, l\'heure de sortie se dit', RP, 'let tenu = false; o.pas = court;', 'let tenu = T !== undefined && T[TJ_AU_DELA] === 0; o.pas = court;', allure],
+  // T : les deux défauts du téléphone (245 a), et la place que ton cœur garde à son signe
+  ['T1', 'aux tailles du téléphone, un réglage ne dit plus ce qu\'il fait', EC, 'if (cr.fait) { t.style.whiteSpace', 'if (false) { t.style.whiteSpace', panneau],
+  ['T2', 'le cran tenu tait le sien, à la Garde', HU, 'fait: EFFETS_GARDE[k]', 'fait: effetDe(\'garde\', k, c, EFFETS_GARDE[k])', panneau],
+  ['T3', 'la Curiosité promet des bras qui ne poussent pas seuls ici', HU, 'fait: seul ? EFFETS_CURIOSITE[k] : \'\'', 'fait: EFFETS_CURIOSITE[k]', panneau],
+  ['T4', 'le prix dit encore « par pouls », et sort de son cran', AC, 'detail.replace(` ${PAR_POULS}`, \'\')', 'detail', panneau],
+  ['T5', 'la rangée ne dit plus « par pouls »', EC, 'creer(\'span\', \'parPouls\', null, t).textContent = insecable(PAR_POULS);', '', panneau],
+  ['T6', 'les bords d\'avant, le texte sort du cran', EC, 'b.style.padding = \'3px 4px\';', '', panneau],
+  ['T7', 'plié, il reprend la largeur de son texte, sous la carte rouge', HU, '.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: pre-line; }', '.hud .objectif.u1[data-plie="1"] { width: auto !important; }\n.hud .objectif.u1[data-plie="1"] .court { margin-top: 2px; white-space: pre-line; }', pli],
+  ['T8', 'plié, ses lignes ne se coupent plus', HU, '.court { margin-top: 2px; white-space: pre-line; }', '.court { margin-top: 2px; white-space: pre; }', pli],
+  ['T9', 'le panneau Pouls couvre l\'Objectif ouvert', HU, ' || e.feuille?.genre === \'pouls\'; ', '; ', pli],
+  ['T10', 'les ciseaux d\'Azur se posent sur ton cœur', SI, 'Math.max(2 * c.r + 10, 2 * demiCoeur(e) - 4)', '2 * c.r + 10', rep],
+  ['T11', 'ton cœur prend plus que sa place, et l\'épingle d\'Azur reste sous ses ciseaux', SI, '2 * demiCoeur(e) - 4)', '2 * demiCoeur(e) + 4 * e)', marques],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

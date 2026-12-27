@@ -1,6 +1,7 @@
 // J3, lot T3-1 (décision 230, vu à 390 × 844) : au dédale, l'Objectif ouvert couvre le haut gauche du disque au téléphone (de 124 à 318 px, le disque commence à 262).
 //   (1) dès ton premier ordre, il se plie à son titre et à une ligne, « Encore 151 pas · 11:40 » ; un toucher le rouvre, un autre le replie ; un ordre de plus le replie ;
 //   (2) une partie reprise, où un ordre est déjà posé, le montre plié ; un réglage n'est pas un ordre ;
+//   (4) (245 a) plié, il garde sa moitié d'écran, que la MENACE soit là ou non : la ligne de l'allure passe à la ligne, elle ne passe plus dessous ; le panneau Pouls ouvert le plie aussi, le temps qu'il est là.
 //   (3) il ne se plie qu'au portrait, et au dédale : ailleurs, le toucher ouvre sa feuille, comme avant.
 // Mutations qui doivent faire échouer ces essais : jamais plié, ou plié au départ ; le toucher sans effet ; il reste ouvert après l'ordre d'après ; plié au paysage ; la ligne sans les pas, ou sans le temps ;
 // ses lignes d'avant qui restent sous la sienne. (tools/sondes/mutations-t31.mjs)
@@ -8,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerDocument, role, visible } from './aides/dom.mjs';
-import { creerHud, modeleHud } from '../src/interface/hud.js';
+import { creerHud, modeleHud, STYLE } from '../src/interface/hud.js';
 import { creerCamera, redimensionner } from '../src/interface/camera.js';
 import { creerSortie } from '../src/interface/reperes.js';
 import { avancerPartie, creerPartie, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
@@ -64,4 +65,14 @@ test('230 : une partie reprise où un Appel est posé, ou un cœur envoyé, le m
   assert.equal(nu().etat().objectifPlie, false);
   assert.equal(banc().etat().objectifPlie, true, 'un Appel');
   const b = nu(); b.vue.trajets[F.TJ_ETAT] = F.ETATS_TRAJET.attend; b.ctl.trame(b.vue); assert.equal(b.etat().objectifPlie, true, 'un cœur envoyé');
+});
+
+test('245 (a) 2 : plié, il garde la largeur de sa place, à côté de la MENACE, et ses lignes se coupent aux mots ; forme d\'avant : la largeur de son texte, sous la carte rouge dès 6:00', () => {
+  const regle = sel => { const i = STYLE.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return STYLE.slice(i, STYLE.indexOf('}', i)); };
+  assert.ok(!/\[data-plie="1"\][^}]*width:/.test(STYLE), 'aucune largeur à lui'); assert.match(regle('.hud .objectif.u1[data-plie="1"] .court'), /white-space: pre-line/);
+  for (const t of [[390, 844], [369, 905], [360, 780]]) { const e = ecran('dedale', t, { objectifPlie: true }), x = parseFloat(e.o.style.left), l = parseFloat(e.o.style.width); assert.ok(x + l <= t[0] / 2, `${t} : ${x} + ${l}`); }
+});
+test('245 (a) 1 : le panneau Pouls ouvert, l\'Objectif se plie, et se rouvre avec lui : le panneau ne couvre pas ses lignes', () => {
+  const e = ecran('dedale', [390, 844], { objectifPlie: false }); assert.ok(e.vues().includes('objectif-temps'));
+  e.poser({ objectifPlie: false, feuille: { genre: 'pouls' } }); assert.deepEqual([e.vues(), e.ligne()], [[], `Encore ${e.pas} pas · 11:40`]); e.poser({ objectifPlie: false }); assert.ok(e.vues().includes('objectif-temps')); assert.equal(e.ligne(), null);
 });
