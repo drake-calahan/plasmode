@@ -17,6 +17,8 @@ export const RIEN = -1, ENTRE = -2;
 export const POULS = 60, ETAT_LU = 20, ETAT_SUR = 20, ETAT_GARDE = 30;
 /** (241 a, la suite) Tics : près du mot d'un combat, « il s'use » se tait tant que le bras n'est pas arrêté depuis dix secondes ; le combat vient de s'ouvrir, et parle pour lui. Après, le joueur regarde son épingle : son mot s'y pose. */
 export const COMBAT_PARLE = 100;
+/** (241 a) Tics : un mot resté un pouls à l'écran est lu ; trois places, et plus de bras : il laisse la sienne à celui qui n'a pas encore parlé. */
+export const MOT_LU = 60;
 
 /** Le suivi d'un bras : `etat` (un rang d'ETATS_BRAS, RIEN sans mot) depuis `t0` ; quand chacun a été vrai en dernier ; celui qui l'est, et depuis quand sans interruption. `apres` : le numéro de l'épingle qu'il nomme, vue passer d'abord au tic `vue`. */
 export const etatNeuf = () => ({ etat: RIEN, t0: 0, vus: new Int32Array(ETATS_BRAS.length), vrai: RIEN, depuis: 0, apres: -1, vue: 0 });

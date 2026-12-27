@@ -27,7 +27,7 @@ const TOUS = (1 << SIGNES_DITS.length) - 1, NOMS = SIGNES_DITS.map(cle => LEGEND
  */
 export function creerPremieres({ vus = 0 } = {}) {
   const depuis = new Int32Array(SIGNES_DITS.length).fill(-1), sortie = { id: '', titre: '', texte: '', partante: false, signe: -1, ancre: { genre: 'monde', x: 0, y: 0, place: null } };
-  let vu = (Number.isInteger(vus) ? vus : 0) & TOUS, courante = -1, age = 0, maintenant = 0, version = 0, efface = -1;
+  let vu = (Number.isInteger(vus) ? vus : 0) & TOUS, courante = -1, age = 0, maintenant = 0, version = 0, efface = -1, retard = false;   // `retard` : la phrase s'est tue à la dernière trame, l'image n'y était pas encore
   const noter = () => { if (age >= LUE) vu |= 1 << courante; };
   function partir() { noter(); if (efface < 0) { efface = 0; version++; } }
   // son signe n'est plus là : elle non plus
@@ -35,7 +35,7 @@ export function creerPremieres({ vus = 0 } = {}) {
   function finir() { courante = -1; efface = -1; version++; }
   const titreDe = (k, o) => (o.nom === 'mot' ? o.texte : NOMS[k]);
   function suivre(o, signes) {
-    const dit = signes.phraseDuSigne(o), titre = titreDe(courante, o); if (dit === null) return;
+    const dit = signes.phraseDuSigne(o), titre = titreDe(courante, o); retard = dit === null; if (retard) return;
     if (dit !== sortie.texte || titre !== sortie.titre) version++;
     sortie.titre = titre;
     sortie.texte = dit; sortie.ancre.x = o.wx; sortie.ancre.y = o.wy;
@@ -53,6 +53,7 @@ export function creerPremieres({ vus = 0 } = {}) {
     },
     avancer(temps, cachee = false, signes = null) {
       const passe = Math.max(0, temps - maintenant); maintenant = temps; if (courante < 0 || (signes !== null && orpheline(signes))) return;
+      if (retard && signes !== null && efface < 0) suivre(signes.premiers[courante], signes);   // (245 d) le numéro qu'elle dit est celui de l'image
       if (efface >= 0) { efface += passe; if (cachee || efface >= DUREE_EFFACEMENT) finir(); return; }
       if (!cachee) age += passe;
       if (age >= DUREE_PREMIERE) partir();

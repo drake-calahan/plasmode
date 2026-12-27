@@ -433,7 +433,9 @@ export function creerRessenti() {
     ditsArret.add(arret.numero);
     let c = null;
     for (const h of coeursDe(vue)) if (c === null || (h.x - x) ** 2 + (h.y - y) ** 2 < (c.x - x) ** 2 + (c.y - y) ** 2) c = h;
-    annonces.push({ cle: 'arret', texte: ligneArret(arret, vue.tic, c === null ? 0 : x - c.x, c === null ? 0 : y - c.y, soucheDe(vue, arret.org)) });
+    // (245 d) elle ne se montre, et ne reste, que tant que cet Appel est arrêté par cela, l'épingle qu'elle nomme sous le même numéro ; forme d'avant : six secondes, après l'attente de son tour, le bras reparti ou non
+    const { numero, cause, org, rang } = arret, tient = () => arrets.dits.some(d => d.numero === numero && d.cause === cause && d.org === org && (cause !== 'dabord' || d.rang === rang));
+    annonces.push({ cle: 'arret', texte: ligneArret(arret, vue.tic, c === null ? 0 : x - c.x, c === null ? 0 : y - c.y, soucheDe(vue, org)), tient });
   }
   // « tombe dans N » : une étiquette par combat (décision 155 e). Un combat : les cellules de contact qui perdent, des deux côtés, liées
   // de proche en proche à DISTANCE_COMBAT ; il parle quand l'une tombe dans TOMBE_MAX pouls ou moins, à la plus pressée (à terme égal,

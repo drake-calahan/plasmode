@@ -88,16 +88,17 @@ export const secondesDe = tics => Math.max(1, Math.floor(tics / 10));
 const enSecondes = tics => `${secondesDe(tics)} s`;
 /**
  * Un bras, ou ta Morsure (un service de ressenti.js) : ce qui l'arrête et quoi faire (`arret`), dans combien il s'éteint (`dans`), ce que sa Poussée a fait (`faites` sur `n`), ce
- * qu'il tient déjà (`garde`), et, sans attendre, ce qui le retient (`fond`, une ligne de `causes` ; 208) si rien ne le sert (`attente`) ou si son compte court ; passé un pouls sans avancer, la phrase du mot que la carte écrit (241 a, mots-bras.js) ; null quand il avance et qu'il n'y a rien à en dire. `numero` : celui des feuilles, 0 quand il n'y a qu'une épingle.
+ * qu'il tient déjà (`garde`), et, sans attendre, ce qui le retient (`fond`, une ligne de `causes` ; 208) si rien ne le sert (`attente`) ou si son compte court ; passé un pouls sans avancer, la phrase du mot que la carte écrit (241 a, mots-bras.js) ; null quand il avance et qu'il n'y a rien à en dire. `numero` : celui des feuilles, 0 quand il n'y a qu'une épingle. `numeros` : les têtes des épingles montrent le leur (245 d) ; sinon, « une autre épingle ».
  */
-export function phraseBras({ numero = 0, arret = null, fond = null, dans = null, type = 0, faites = 0, n = 0, garde = null, attente = false, tic = 0, souche = 0 }) {
+export function phraseBras({ numero = 0, arret = null, fond = null, dans = null, type = 0, faites = 0, n = 0, garde = null, attente = false, tic = 0, souche = 0, numeros = true }) {
+  const nu = l => (numeros || l.cause !== 'dabord' ? l : { ...l, rang: 0 });
   let dit = null; const ligne = ligneDuBras(arret, fond), douce = estDouce(ligne, fond) && dans === null;
   if (type === TYPE_MORSURE) dit = dans === null ? null : `${suse(dans, type, null, enSecondes)}. Elle ne mord que là où ton corps touche le sien.`;
-  else if (ligne !== null && !douce) dit = `${phraseArret(ligne, tic, souche, enSecondes)}${dans === null ? '' : ` ${suse(dans, type, '', enSecondes)}.`}`;
-  else if (dans !== null) dit = fond === null ? `${suse(dans, type, null, enSecondes)}.` : `${phraseArret(fond, tic, souche, enSecondes)} ${suse(dans, type, '', enSecondes)}.`;
+  else if (ligne !== null && !douce) dit = `${phraseArret(nu(ligne), tic, souche, enSecondes)}${dans === null ? '' : ` ${suse(dans, type, '', enSecondes)}.`}`;
+  else if (dans !== null) dit = fond === null ? `${suse(dans, type, null, enSecondes)}.` : `${phraseArret(nu(fond), tic, souche, enSecondes)} ${suse(dans, type, '', enSecondes)}.`;
   else if (n > 0) dit = `Ta Poussée a fait ${faites} cellule${faites > 1 ? 's' : ''} sur ${n}.`;
   else {
-    const tenu = garde === null ? '' : `${garde[0].toUpperCase()}${garde.slice(1)}.`, retenu = douce ? phraseDouce(fond) : fond !== null && (attente || fond.cause === 'seule') ? phraseAttente(fond, tic, souche, enSecondes) : attente && garde === null ? 'En attente : rien n\'y pousse pour l\'instant.' : '';
+    const tenu = garde === null ? '' : `${garde[0].toUpperCase()}${garde.slice(1)}.`, retenu = douce ? phraseDouce(fond, numeros) : fond !== null && (attente || fond.cause === 'seule') ? phraseAttente(nu(fond), tic, souche, enSecondes) : attente && garde === null ? 'En attente : rien n\'y pousse pour l\'instant.' : '';
     dit = tenu !== '' && retenu !== '' ? `${tenu} ${retenu}` : tenu || retenu || null;
   }
   return dit === null || numero === 0 ? dit : `Épingle ${numero}. ${dit}`;

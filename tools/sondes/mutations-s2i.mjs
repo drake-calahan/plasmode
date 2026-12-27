@@ -31,7 +31,7 @@ const MUTATIONS = [
   ['B2', 'celle qui passe d\'abord le dit d\'elle-même', AR, 'premiere !== r + 1 && (servie', '(servie', neuf],
   ['B3', 'une épingle mieux servie que celle qui passe d\'abord le dit aussi', AR, '(servie === 0 || (servie > 0 && servie < part))', 'true', neuf],
   ['B4', 'elle passe avant l\'usure', AR, "S.org !== 0 ? 'usure' : apres !== 0 ? 'dabord' : 'sucre'", "apres !== 0 ? 'dabord' : S.org !== 0 ? 'usure' : 'sucre'", neuf],
-  ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, "if (d.cause === 'dabord' && S.rang !== 0) { d.rang = S.rang; d.place = S.place; }", '', neuf],
+  ['B5', 'son numéro reste celui d\'avant quand une épingle est levée', AR, 'd.rang = rangDe(vue, l.apres); if (d.rang === 0) d.cause = null;', 'if (rangDe(vue, l.apres) === 0) d.cause = null;', neuf],
   ['B6', 'le remède ne dit pas de retirer [D\'abord]', TE, "dabord: 'Retire-lui [D\\'abord], ou attends qu\\'elle arrive.'", "dabord: 'Attends qu\\'elle arrive.'", neuf],
   ['B7', 'la feuille le redit deux fois', HU, "cause?.cause === 'dabord' ? null : sansService(vue, feuille.numero, fond !== undefined || mot !== null)", 'sansService(vue, feuille.numero)', neuf],
   ['B8', 'derrière [D\'abord], l\'écran annonce que l\'épingle s\'éteint', RE, 'court = premiere < 0 || premiere === r', 'court = true', neuf],

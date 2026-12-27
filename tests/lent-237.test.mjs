@@ -42,6 +42,12 @@ test('237 a : lent, il le reste tant qu\'il gagne moins de trois cellules par po
   // trois cellules à la fois, sur son flocon ou vers lui, en valent trois
   const bond = suivre(t => ({ corps: bras(t < 365 ? 0 : 3) }), 380); assert.deepEqual([bond(364)[0], bond(365)[0], bond(380)[0]], [true, false, false]);
 });
+test('237 a : une cellule de plus sur son flocon est une avance comme une autre ; et une épingle vue pour la première fois n\'en a fait aucune', () => {
+  // la page chargée en cours de partie : son bras n'avance plus depuis sept secondes, et sa première cellule vient dix tics plus tard ; il en faut trois
+  const mot = (pas, fin) => { const r = creerRessenti(), L = []; for (let t = 300; t <= fin; t++) { r.trame(lire({ tic: t, ...pas(t) })); L[t] = r.modele.causes.find(c => c.numero === 3)?.mot ?? null; } return L; };
+  const L = mot(t => ({ corps: bras(t < 310 ? 0 : 1), ordres: [ordre({ sans: t < 310 ? 70 + t - 300 : t - 310 })] }), 330); assert.equal(L[300 + 5], 'sucre'); assert.equal(L[315], 'sucre');
+  const T = mot(t => ({ ordres: [ordre({ tenues: t < 380 ? 0 : 1 + Math.floor((t - 380) / 10), seuil: 8 })] }), 410); assert.equal(T[379], 'sucre'); assert.equal(T[401], null, 'trois cellules tenues en deux secondes');
+});
 test('237 a : le sucre seulement : un mur, une rivale, une coupe ne font pas un bras lent, ils ont leur mot ; ni un bras arrivé', () => {
   for (const [quoi, o] of [['un mur', { murs: ENCLOS }], ['une rivale', { etrangers: BARRE }], ['une coupe', { corps: [...bras(0), ...segment(63, 52, 70, 52)] }], ['arrivé', { corps: [...bras(20)], epingles: [{ ...APPEL, type: F.TYPES_EPINGLE.gisement }], ordres: [ordre({ o: 1, servie: 0, tenues: 3, seuil: 8 })] }]]) { const de = suivre(() => o, 370); for (let t = 300; t <= 370; t++) assert.equal(de(t)[0], false, `${quoi}, ${t}`); }
 });

@@ -1,6 +1,6 @@
 // Décision 245 (d) du J3 (cahier, § 0.127), lot T2b-15 : « L'épingle 2 passe d'abord » portait le numéro d'avant une renumérotation, et la phrase est restée treize secondes après que le bras était reparti (une Route et un Appel, l'Appel
 // arrivé : la Route, restée seule, avait repris ses numéros de jalons). Partout où l'écran nomme l'épingle qui passe d'abord, le numéro est celui que l'épingle montre au même instant, et le mot part avec sa cause : à la carte, à la souris,
-// dans la feuille, dans la ligne du bas et dans la bulle de la première fois. Mutations : tools/sondes/mutations-t2b15.mjs, N1 à N12.
+// dans la feuille, dans la ligne du bas et dans la bulle de la première fois. Mutations : tools/sondes/mutations-t2b15.mjs, N1 à N14.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -75,6 +75,12 @@ test('245 (d) : le mot part avec sa cause : le bras reparti, ou l\'autre épingl
   const fin = dite + 10;
   // il repart : trois cellules par seconde et demie
   const p = partie(t => ({ ...DEUX(t), corps: bras(t < fin ? 0 : 1 + Math.floor((t - fin) / 5)) })); p.jusque(fin - 1); assert.match(p.ligne(), D_ABORD); p.jusque(fin + 20); const a = p.dits(); for (const k of ['carte', 'forte', 'ligne']) assert.doesNotMatch(a[k], D_ABORD, `${k} : ${a[k]}`);
+  // une troisième prend le sucre à la place de la deuxième : le numéro de la phrase forte est le sien au tic même
+  const TIERS = { ...MIEN, numero: 7, x: 52, y: 24 }, r = partie(t => ({ epingles: [MIEN, AUTRE, TIERS], ordres: [ordre({ servie: 0 }), t < fin ? elle(t) : ordre({ servie: 1 }), t < fin ? ordre({ servie: 1 }) : elle(t)] })); r.jusque(fin - 1); assert.match(r.forte(), /épingle 2 passe/); r.jusque(fin); assert.match(r.forte(), /épingle 3 passe/);
+  r.jusque(fin + 25); assert.equal(r.dits().carte, 'L\'Appel 2 d\'abord', 'il ne change pas de nom sous les yeux'); r.jusque(fin + 40); assert.equal(r.dits().carte, 'L\'Appel 3 d\'abord');
+  // elles se relaient d'un tic à l'autre, ou l'épingle ne passe plus d'abord un tic sur trois : le même nom, avec son numéro
+  const s = partie(t => ({ epingles: [MIEN, AUTRE, TIERS], ordres: [ordre({ servie: 0 }), t % 2 === 0 ? elle(t) : ordre({ servie: 1 }), t % 2 === 0 ? ordre({ servie: 1 }) : elle(t)] })), noms = new Set(); for (let t = 360; t < 420; t++) { s.jusque(t); noms.add(s.fond().motif.rang); } assert.equal(noms.size, 1);
+  const u = partie(t => ({ epingles: [MIEN, AUTRE], ordres: [ordre({ servie: t % 3 === 0 ? 0 : 3 }), ordre({ servie: 20, tenues: Math.floor((t - 300) / 5) })] })); u.jusque(359); for (let t = 360; t < 420; t++) { u.jusque(t); assert.deepEqual([u.fond().mot, u.fond().motif.rang], ['dabord', 2], `${t}`); }
   // les deux au même sucre : aucune ne passe d'abord
   const q = partie(t => (t < fin ? DEUX(t) : { epingles: [MIEN, AUTRE], ordres: [ordre(), ordre()] })); q.jusque(fin - 1); assert.match(q.forte(), D_ABORD); q.jusque(fin + POULS); const b = q.dits(); for (const k of ['carte', 'signe', 'souris', 'feuille', 'forte', 'ligne']) assert.doesNotMatch(b[k], D_ABORD, `${k} : ${b[k]}`);
 });
@@ -84,6 +90,9 @@ test('245 (d) : la ligne du bas qui attendait son tour ne se dit pas après coup
   joue(t, t + 50, DEUX); assert.equal(a.tient(), true, 'toujours arrêté'); joue(t + 51, t + 71, u => ({ ...DEUX(u), corps: bras(1 + Math.floor((u - t - 51) / 5)) })); assert.equal(a.tient(), false);
   // un mur, Azur, une plaie : de même, la ligne s'en va quand ce qui arrête n'est plus ce qu'elle dit
   const b = creerRessenti(), B = []; let s = 300; const ferme = u => ({ ...SEULE(), etrangers: barre }); while (B.length === 0 && s < 700) { b.trame(lire({ tic: s, ...ferme(s) })); B.push(...b.annonces().filter(q => q.cle === 'arret')); s++; } assert.match(net(B[0].texte), /Azur lui barre le passage/); assert.equal(B[0].tient(), true);
+  // le sucre lui manquait, puis une autre épingle le prend : aucune rivale en cause, avant ni après, et une autre cause
+  const c = creerRessenti(), C = [], seul = { ...SEULE(), ordres: [ordre({ servie: 0 })] }; let u = 300; while (C.length === 0 && u < 700) { c.trame(lire({ tic: u, ...seul })); C.push(...c.annonces().filter(q => q.cle === 'arret')); u++; }
+  assert.match(net(C[0].texte), /il attend du sucre/); assert.equal(C[0].tient(), true); for (const f = u + 100; u < f; u++) c.trame(lire({ tic: u, ...DEUX(u) })); assert.equal(net(c.modele.services.find(k => k.numero === 3).mot), 'l\'épingle 2 passe d\'abord'); assert.equal(C[0].tient(), false);
   for (const f = s + 30; s < f; s++) b.trame(lire({ tic: s, ...SEULE(), corps: bras(1 + Math.floor((s - f + 30) / 5)) })); assert.equal(B[0].tient(), false);
 });
 

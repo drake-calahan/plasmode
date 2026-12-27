@@ -167,8 +167,10 @@ test('S1-03 : une croix et « Rompu ici : … » pendant 3 pouls pour chaque cau
     // posé sur la part déliée la recoud. Forme d'avant, pour lui comme pour les autres : la phrase sans la suite)
     const suite155 = nom === 'atrophie' ? ' Pose un Appel dessus : ton corps le recoud.' : '';
     assert.deepEqual(r.annonces().map(a => a.texte), [`Rompu ici : ${mots}. Ce qui est au-delà n'est plus relié à ton cœur.${suite155}`]);
-    r.trame(lire({ tic: 480 })); assert.equal(r.modele.ruptures.length, 1);
-    r.trame(lire({ tic: 482 })); assert.equal(r.modele.ruptures.length, 0, '3 pouls');
+    // (décision 238 d, lot T2b-15) tant que sa part est détachée ; forme d'avant : `lire({ tic: 480 })`, la part recousue, et la croix restait trois pouls
+    r.trame(lire({ tic: 480, ...rompuEn(60) })); assert.equal(r.modele.ruptures.length, 1);
+    r.trame(lire({ tic: 482, ...rompuEn(60) })); assert.equal(r.modele.ruptures.length, 0, '3 pouls');
+    const s = suite({ tic: 300 }, { tic: 301, ...rompuEn(60), evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: CAUSES_RUPTURE[nom] }] }, { tic: 302 }); assert.equal(s.modele.ruptures.length, 0, 'recousue, au tic même');
   }
 });
 
