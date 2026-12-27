@@ -29,6 +29,7 @@ import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
 import { creerNoms, DEMI_CROIX } from './noms-carte.js';
 import { ETATS_BRAS, COMBAT_PARLE } from './etat-bras.js';
+import { NUMEROS } from './numeros.js';
 import { motDuBras as motEtat, ligneDuBras } from './textes/mots-bras.js';
 import { JOUEUR, VIDE, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
 
@@ -477,6 +478,8 @@ export function creerSignes() {
   function secondsCoeurs() { const T = vue.coeurs; for (let r = 0; r < CO_LIGNES; r++) { const b = r * CO_LARGEUR; if (T[b + CO_X] >= 0 && second(r)) secondIci('secondCoeur', 2900 + r, T[b + CO_X], T[b + CO_Y], false, C.or, 'creux'); } }
 
   // ---------------------------------------------------------------- tes bras : ce qui les arrête, à côté de la tête de leur épingle
+  // (245 d) les têtes de tes épingles montrent leur numéro ; pendant qu'une Route ou un Relier se pose, ses jalons ont les seuls chiffres de la carte (numeros.js)
+  const numeros = () => scene.numeros !== NUMEROS.esquisse;
   const causeDe = o => { const A = modele.causes; for (let k = 0; A !== undefined && k < A.length; k++) if (A[k].numero === o.numero) return A[k]; return null; };
   const arretDe = o => { const A = modele.arrets; for (let k = 0; k < A.length; k++) if (A[k].numero === o.numero) return A[k]; return null; };
   // (208 b, 1) il s'éteint dans dix secondes au plus ; une Morsure n'a rien d'autre à montrer
@@ -497,7 +500,7 @@ export function creerSignes() {
       const q = L[presses[k]], mord = q.type === TYPE_MORSURE, o = demander('bras', 1000 + q.numero, mord ? 'machoires' : 'mot', q.x1, q.y1, q.route ? TETE_JALON * e : TETE_EPINGLE); if (o === null) return;
       tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; o.etat = ETATS[rang]; o.couleur = rang === 0 ? C.orange : C.or; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; if (tu(q, o.etat)) continue;
       if (mord) { mordre(o, q); continue; }
-      const f = causeDe(q), texte = rang === 0 ? motExtinction(secondesDe(q.dans)) : motEtat(f, soucheDe(vue, f.motif.org)); o.fidele = true; o.cede = false; o.h = 18 * e;
+      const f = causeDe(q), texte = rang === 0 ? motExtinction(secondesDe(q.dans)) : motEtat(f, soucheDe(vue, f.motif.org), numeros()); o.fidele = true; o.cede = false; o.h = 18 * e;
       ecrireLa(o, texte, largeur(rang === 0 ? motExtinction(10) : texte, 15) + 8 * e, cotes);
     }
   }
@@ -651,7 +654,7 @@ export function creerSignes() {
   // ce que fait le bras d'une épingle, qu'il ait un signe ou non
   function epingle(q) {
     const a = arretDe(q), f = causeDe(q), dite = ligneDuBras(a, f) ?? f; poussees(vue, enCours); let pousse = false; for (let r = 0; r < enCours.n; r++) pousse = pousse || enCours.lignes[r].epingle === q.numero;
-    return suivre(q.numero, { numero: modele.services.length > 1 ? q.rang ?? 0 : 0, arret: a, fond: f, dans: q.dans, type: q.type, faites: vue.cheminsPoussee?.[PP_FAITES] ?? 0, n: pousse ? vue.cheminsPoussee?.[PP_N] ?? 0 : 0, garde: q.garde, attente: q.etat === 'attente', tic: vue.tic, souche: dite === null ? 0 : soucheDe(vue, dite.org) });
+    return suivre(q.numero, { numero: modele.services.length > 1 && numeros() ? q.rang ?? 0 : 0, numeros: numeros(), arret: a, fond: f, dans: q.dans, type: q.type, faites: vue.cheminsPoussee?.[PP_FAITES] ?? 0, n: pousse ? vue.cheminsPoussee?.[PP_N] ?? 0 : 0, garde: q.garde, attente: q.etat === 'attente', tic: vue.tic, souche: dite === null ? 0 : soucheDe(vue, dite.org) });
   }
   // (T2b-7, 212 a) le petit cœur sur la tête d'une épingle : elle suit le cœur d'une rivale, ou l'a perdu de vue ; la phrase de sa feuille
   function suivre(numero, o) {

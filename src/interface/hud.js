@@ -3251,7 +3251,7 @@ export const STYLE = `
 .hud .economie.u1 [data-role="economie-addition"] { white-space: pre-line; }
 /* (décision 163 c) une plaque cache la carte : le doigt posé dessus n'y ordonne rien ; (163 d) la Lame armée, les panneaux de texte laissent passer le trait */
 .hud .objectif.u1, .hud .menace.u1, .hud .carnet.u1 > span, .hud .refus > span { pointer-events: auto; touch-action: none; }
-.hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit) { pointer-events: none; }
+.hud[data-lame="1"] :is(.objectif, .menace, .economie, .legende, .bulle, .carnet > span, .refus > span, .carte, .aideOrdre .dit, .etage2) { pointer-events: none; }
 .hud .economie .surplus { font-size: var(--t-gros, 18px); font-weight: 700; }
 .hud .economie .surplus[data-ton="gain"] { color: #9be8b0; } .hud .economie .surplus[data-ton="perte"] { color: #ff9a86; }
 .hud .economie .tete { display: flex; justify-content: space-between; align-items: center; gap: calc(10px * var(--e, 1)); }

@@ -73,6 +73,9 @@ test('238 d et 228 a : un seul mot à la fois : la plus grosse part d\'abord, et
   // un Appel posé au-delà de la plus petite, à sa droite : le mot va à sa croix, et ouvre la feuille de son épingle
   const q = page(de(23, { epingles: [[3, 92, 52]] })), [m] = mots(q); assert.equal(la(q), 'droite', 'l\'Appel d\'abord'); assert.equal(m.numero, 3);
 });
+test('238 d : une croix qui ne dit pas une coupe n\'a pas de mot : « Bras coupé » serait faux', () => {
+  const avec = coupe => pageDe(lire(303, ENTIER), { modele: m => { m.ruptures.push({ x: 60, y: 40, texte: 'Rompu ici', dit: 'Rompu ici.', t0: 300, soi: true, masse: 9, ...(coupe ? { coupe } : {}) }); } }); assert.equal(mots(avec(true)).length, 1); assert.deepEqual(mots(avec(false)), []);
+});
 test('204-4 : sous la souris, le mot dit la phrase de sa croix, la même qu\'elle', () => {
   const q = pageCoupe(), [m] = mots(q), dit = 'Rompu ici : capillaire trop fin. Ce qui est au-delà n\'est plus relié à ton cœur. Pose un Appel dessus : ton corps le recoud.'; assert.equal(net(q.signes.phraseSous(m.x, m.y)), dit); assert.equal(net(q.au(...LIEN)), dit);
 });

@@ -164,7 +164,8 @@ test('190 (b) : derrière une épingle « d\'abord », le temps d\'une épingle 
 
 test('190 (b) : éteinte, elle le dit au passé', async () => {
   const { motArretPasse, ligneUsure } = await import('../src/interface/textes/ressenti.js');
-  assert.equal(net(motArretPasse({ cause: 'dabord', rang: 2 })), 'l\'épingle 2 passait d\'abord'); assert.equal(net(ligneUsure(5, 0, { cause: 'dabord', rang: 2 })), 'Ton Appel vers la droite s\'est éteint : l\'épingle 2 passait d\'abord.');
+  // (décision 245 d, lot T2b-15) sans numéro : les épingles ont pu changer de rang depuis ; forme d'avant : « l'épingle 2 passait d'abord »
+  assert.equal(net(motArretPasse({ cause: 'dabord', rang: 2 })), 'une autre épingle passait d\'abord'); assert.equal(net(ligneUsure(5, 0, { cause: 'dabord', rang: 2 })), 'Ton Appel vers la droite s\'est éteint : une autre épingle passait d\'abord.');
 });
 
 test('190-2 : dans de vraies parties, deux Appels et [D\'abord] à l\'un : l\'autre dit « l\'épingle passe d\'abord », jamais « sucre », tant que l\'épingle qui passe d\'abord est là', () => {

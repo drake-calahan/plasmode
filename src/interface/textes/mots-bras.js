@@ -6,14 +6,14 @@ import { phraseArret, PHRASE_LENT } from './ressenti.js';
 
 /** Aucun pas ne lui est libre : Azur, une plaie ou un mur ; la souris dit lequel. Et le sucre qui manque. */
 export const MOT_BLOQUE = insecable('Bras bloqué'), MOT_SUCRE = insecable('Peu de sucre');
-const USES = new Map(), RANGS = new Map();
+const USES = new Map(), RANGS = new Map(), AUTRE_APPEL = insecable('Un autre Appel d\'abord'), AUTRE_EPINGLE = insecable('Une autre épingle d\'abord');
 const garde = (M, cle, faire) => { let t = M.get(cle); if (t === undefined) M.set(cle, t = insecable(faire())); return t; };
 /** Il meurt au contact de cette rivale autant qu'il pousse. */
 export const motUse = souche => garde(USES, souche, () => `S'use contre ${souche > 0 ? nomSouche(souche) : 'une rivale'}`);
-/** Une autre épingle prend le sucre : son numéro, celui de sa tête et des feuilles ; `appel` : c'est un Appel, sinon une Route ou un Relier. */
-export const motDabord = (rang, appel = true) => garde(RANGS, appel ? rang : -rang, () => `${appel ? 'L\'Appel' : 'L\'épingle'} ${rang} d'abord`);
-/** Le mot de la carte pour cette ligne de `causes` ; `souche` : celle de la rivale de son motif. */
-export const motDuBras = (fond, souche) => (fond.mot === 'usure' ? motUse(souche) : fond.mot === 'bloque' ? MOT_BLOQUE : fond.mot === 'dabord' ? motDabord(fond.motif.rang, fond.motif.appel !== false) : MOT_SUCRE);
+/** Une autre épingle prend le sucre : son numéro, celui de sa tête et des feuilles à cet instant, 0 quand les têtes n'en portent pas (245 d) ; `appel` : c'est un Appel, sinon une Route ou un Relier. */
+export const motDabord = (rang, appel = true) => (rang > 0 ? garde(RANGS, appel ? rang : -rang, () => `${appel ? 'L\'Appel' : 'L\'épingle'} ${rang} d'abord`) : appel ? AUTRE_APPEL : AUTRE_EPINGLE);
+/** Le mot de la carte pour cette ligne de `causes` ; `souche` : celle de la rivale de son motif ; `numeros` : les têtes montrent le leur. */
+export const motDuBras = (fond, souche, numeros = true) => (fond.mot === 'usure' ? motUse(souche) : fond.mot === 'bloque' ? MOT_BLOQUE : fond.mot === 'dabord' ? motDabord(numeros ? fond.motif.rang : 0, fond.motif.appel !== false) : MOT_SUCRE);
 
 const ETAT_DE = Object.freeze({ rivale: 'bloque', mur: 'bloque', plaie: 'bloque', usure: 'usure', dabord: 'dabord', sucre: 'sucre' });
 /**
@@ -23,7 +23,7 @@ const ETAT_DE = Object.freeze({ rivale: 'bloque', mur: 'bloque', plaie: 'bloque'
 export const ligneDuBras = (arret, fond) => (fond === null || (fond.mot ?? null) === null ? arret : arret !== null && ETAT_DE[arret.cause] === fond.mot && (fond.mot !== 'dabord' || arret.rang === fond.motif.rang) ? arret : fond.motif);
 /** (237 a) « Il attend du sucre » est démenti par une cellule qui vient ; avant ses délais, la phrase dit seulement qu'il pousse lentement. */
 export const estDouce = (ligne, fond) => fond !== null && ligne === fond.motif && (fond.mot === 'sucre' || fond.mot === 'dabord');
-export const phraseDouce = fond => (fond.mot === 'dabord' ? `L'épingle ${fond.motif.rang} passe d'abord : ce bras pousse lentement.` : PHRASE_LENT);
+export const phraseDouce = (fond, numeros = true) => (fond.mot === 'dabord' ? `${numeros ? `L'épingle ${fond.motif.rang}` : 'Une autre épingle'} passe d'abord : ce bras pousse lentement.` : PHRASE_LENT);
 /**
  * Dans la feuille, quoi faire quand une autre épingle prend le sucre ; `bouton` : [D'abord] est là, et se presse. Une cause sans remède n'aide pas (237 a). Dans cet ordre : sur 46 de ces bras, joués à l'identique, lever l'autre en
  * a servi 29, [D'abord] 16, et aucun des deux n'a nui (tools/sondes/remedes-237.mjs).

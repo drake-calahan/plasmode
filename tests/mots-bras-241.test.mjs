@@ -32,7 +32,7 @@ function lire(o = {}) { const cle = JSON.stringify(o); const v = gardees.get(cle
 const page = (pas, tic, o = {}) => { const avant = []; for (let t = 300; t < tic; t++) avant.push(lire({ tic: t, ...pas(t) })); return pageDe(lire({ tic, ...pas(tic) }), { avant, ...o }); };
 const marques = q => q.signes.pose.filter(s => s.genre === 'bras'), mots = q => marques(q).map(s => [net(s.texte), s.numero]);
 /** L'état dit du bras 3 à chaque tic de 300 à `fin`, celui que la carte écrit. */
-function etats(pas, fin) { const r = creerRessenti(), L = []; for (let tic = 300; tic <= fin; tic++) { r.trame(lire({ tic, ...pas(tic) })); L[tic] = r.modele.causes.find(c => c.numero === 3)?.mot ?? null; } return L; }
+function etats(pas, fin, lireDe = c => c?.mot ?? null) { const r = creerRessenti(), L = []; for (let tic = 300; tic <= fin; tic++) { r.trame(lire({ tic, ...pas(tic) })); L[tic] = lireDe(r.modele.causes.find(c => c.numero === 3)); } return L; }
 const suites = (L, de = 300) => { const R = []; for (let t = de; t < L.length; t++) if (R.length === 0 || R.at(-1)[0] !== L[t]) R.push([L[t], t]); return R; };
 const NOTIONS = ['appel', 'poussee', 'priorite', 'tenir', 'coupe', 'morsure'], feuille = (q, notions = NOTIONS, numero = 3) => feuilleDe(q.vue, { genre: 'epingle', numero }, { notions, actes: [], arrets: q.modele.arrets, causes: q.modele.causes }).pourquoi.map(net);
 
@@ -73,6 +73,23 @@ test('241 a et 233 a : « Bras bloqué » demande un pouls entier sans pas libre
   // elle s'ouvre au tic 400
   const ouvre = etats(t => (t < 400 ? FERME() : {}), 440); assert.equal(ouvre[399], 'bloque'); assert.notEqual(ouvre[400 + LU], 'bloque');
   for (const [vie, pas] of [[15, 20], [30, 40], [48, 55]]) { const L = etats(t => ({ corps: bras((t - 300) % pas < vie ? 1 : 0), etrangers: barre(62) }), 520); assert.ok(!L.includes('bloque'), `${vie} sur ${pas}`); assert.ok(L.slice(300 + pas + POULS + LU).every(e => e === 'usure'), `${vie} sur ${pas}`); }
+});
+test('241 a : « Bras bloqué » dit de tout ce qui ferme sa voie : Azur, un mur ou une plaie, et la phrase dit lequel', () => {
+  const PLAIE = { j2: { ...codeAzur(bras(0).length, 0), mercisCicatrices: [...Array.from({ length: 4 }, () => [F.VIDE, 0, 0, 0]), [60, 52, 3, 900]] } }, motif = c => (c?.mot === 'bloque' ? c.motif.cause : null);
+  assert.equal(etats(FERME, 380, motif)[380], 'rivale'); assert.equal(etats(MUR, 380, motif)[380], 'mur');
+  // sa tête sur une plaie : une case voisine est libre, et rien n'y pousse
+  const r = creerRessenti(), L = []; for (let tic = 300; tic <= 380; tic++) { const v = lire({ tic, ...PLAIE }); v.porteeLame[52 * W + 60] |= F.PL_PLAIE; r.trame(v); L.push(motif(r.modele.causes[0])); } assert.equal(L[80], 'plaie');
+});
+test('241 a : un mot écrit reste deux secondes ; un état plus fort prend sa place après deux secondes de suite, et pas avant', () => {
+  // bloqué au tic 389, sa voie s'ouvre au tic 391 : le mot se lit jusqu'au tic 408
+  const lu = etats(t => (t < 330 || t >= 391 ? {} : FERME()), 420); assert.deepEqual([388, 389, 389 + LU - 1, 389 + LU].map(t => lu[t] === 'bloque'), [false, true, true, false]);
+  // Azur est à côté de son bout, un pas est libre, et le sucre lui manque ; au tic 400 elle tue une cellule à son bout, et un pouls durant « il s'use » est vrai
+  const fort = etats(t => ({ corps: bras(t < 400 ? 1 : 0), etrangers: segment(62, 47, 62, 51).map(([a, b]) => [a, b, 2]) }), 430); assert.equal(fort[399], 'sucre'); assert.deepEqual([400, 400 + LU - 1, 400 + LU].map(t => fort[t]), ['sucre', 'sucre', 'usure']);
+});
+test('241 a : coupé, ou sa voie à peine ouverte, il ne dit rien à son épingle ; ce que dit la souris non plus n\'est pas « peu de sucre »', () => {
+  const coupe = etats(() => ({ corps: [...bras(0), ...segment(63, 52, 70, 52)] }), 420); assert.deepEqual([...new Set(coupe.slice(300))], [null]);
+  // une demi-seconde ouverte toutes les quatre et demie : deux secondes de pas libre en tout avant de parler du sucre
+  const voie = etats(t => ((t - 300) % 45 < 5 ? {} : FERME()), 420); assert.notEqual(voie[392], 'sucre');
 });
 test('241 a : aucun mot ne reste plus d\'un pouls après que sa cause a cessé : les quatre états, vers chacun des autres et vers un bras qui avance', () => {
   const FIN = 380, AVANCE = t => ({ corps: bras(1 + Math.floor((t - FIN) / 8)) });
@@ -120,6 +137,8 @@ test('241 a, la suite : ce silence dure dix secondes d\'arrêt, pas plus : le co
   // l'arrêt se compte de sa dernière avance, et non de la dernière cellule morte
   const r = creerRessenti(), avance = t => ({ corps: bras(t < 340 ? 0 : Math.floor((t - 340) / 6) % 2 === 0 ? 2 : 1), etrangers: barre(63) }); for (let tic = 300; tic <= 420; tic++) r.trame(lire({ tic, ...avance(tic) })); const c = r.modele.causes.find(q => q.numero === 3); assert.equal(c.mot, 'usure'); assert.equal(c.depuis, 340);
 });
+/** Le mot du combat, l'épingle là mais son bras sans mot. */
+const seulAvec = (K, L, o) => poser(L.map(([n, x, y]) => [n, x, y, null]), o, K).signes.pose.find(s => s.genre === 'perte');
 test('241 a et 225 : le mot d\'un bras ne déplace ni « Tu perds ici » ni « Bras coupé » : il leur laisse la place à la même image', () => {
   for (const [l, h] of TAILLES) {
     const K = [[66, 52, 1]], seul = pageDe(lireContacts(K, { gisements: [], taches: [] }), { l, h }), m = seul.signes.pose.find(s => s.genre === 'perte'); assert.ok(m, `${l}`);
@@ -130,6 +149,13 @@ test('241 a et 225 : le mot d\'un bras ne déplace ni « Tu perds ici » ni « B
       if (b !== undefined) dits++; if (b !== undefined) assert.ok(Math.abs(b.x - n.x) >= (b.l + n.l) / 2 - 1 || Math.abs(b.y - n.y) >= (b.h + n.h) / 2 - 1, `${l}, ${dx}, ${dy} : l'un sur l'autre`);
     }
     assert.ok(essais > 0 && dits > 0, `${l} : ${dits} mots sur ${essais}`);
+    // le mot du bras, seul, couvre la place de celui du combat : au combat la même place que sans lui, et le mot du bras s'en va à la même image
+    let couverts = 0; const c = seul.camera.echelle; for (let dx = -8; dx <= 8 && couverts < 3; dx += 2) for (let dy = -4; dy <= 4 && couverts < 3; dy++) {
+      const x = Math.round(52 + (m.x - versEcran(seul.camera, 52.5, 52.5).x) / c) + dx, y = Math.round(52 + (m.y - versEcran(seul.camera, 52.5, 52.5).y) / c) + dy; if (x < 2 || y < 2 || x > 101 || y > 101) continue; const signes = creerSignes(), L = [[1, x, y, 'sucre']];
+      const [a] = marques(poser(L, { l, h, signes })); if (a === undefined || Math.abs(a.x - m.x) >= (a.l + m.l) / 2 || Math.abs(a.y - m.y) >= (a.h + m.h) / 2) continue; const q = poser(L, { l, h, signes }, K), n = q.signes.pose.find(s => s.genre === 'perte'), b = marques(q)[0]; if (n === undefined) continue; couverts++;
+      const ici = seulAvec(K, L, { l, h }); assert.deepEqual([n.x, n.y], [ici.x, ici.y], `${l}, ${dx}, ${dy} : le mot du combat a bougé`); if (b !== undefined) assert.ok(Math.abs(b.x - n.x) >= (b.l + n.l) / 2 || Math.abs(b.y - n.y) >= (b.h + n.h) / 2, `${l}, ${dx}, ${dy} : l'un sur l'autre`);
+    }
+    assert.ok(couverts > 0, `${l} : aucun mot de bras ne couvre la place`);
   }
 });
 

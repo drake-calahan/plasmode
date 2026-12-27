@@ -507,7 +507,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   if (sortie.azur !== null && sortie.azur.corps && (sortie.azur.muette || u1 !== true)) sortie.azur = null;   // (232 d) son cœur jamais vu : rien d'elle à montrer que son corps
   const epingles = (sortie.epingles ??= []), P = vue.epingles;
   // (sprint S1, lot S1-1b, § 3.3 point 1) le disque de Z d'une épingle Tenir du corps : le rayon 6 et une demi-cellule
-  const zones = (sortie.zones ??= []), numerotees = numerosDe(vue, e) === NUMEROS.epingles;   // (199 d) la tête de chacune porte le numéro des feuilles (numeros.js)
+  const zones = (sortie.zones ??= []), numerotees = (sortie.numeros = numerosDe(vue, e)) === NUMEROS.epingles;   // (199 d) la tête de chacune porte le numéro des feuilles (numeros.js)
   let nz = 0;
   n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {

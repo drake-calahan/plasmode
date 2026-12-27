@@ -333,13 +333,13 @@ export function motArret({ cause, fin = 0, org = 0, rang = 0, reste = false, rou
     case 'rivale': return `${nom} lui barre le passage`;
     case 'mur': return 'un mur l\'arrête';
     case 'usure': return `ce bras s'use contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
-    case 'dabord': return `l'épingle ${rang} passe d'abord`;
+    case 'dabord': return `${rang > 0 ? `l'épingle ${rang}` : 'une autre épingle'} passe d'abord`;   // (245 d) son numéro à cet instant ; sans lui quand la carte n'en montre pas
     case 'seule': return 'cette part de ton corps est coupée et vit seule : elle ne tient pas ce flocon pour toi';   // (208) reliée au seul second cœur
     default: return `${route ? 'elle' : 'il'} attend du sucre`;
   }
 }
 /** (Décision 186 e) La même, une fois l'Appel éteint : ce qui l'arrêtait. */
-export function motArretPasse({ cause, org = 0, rang = 0, reste = false, route = false }, souche = org) {
+export function motArretPasse({ cause, org = 0, reste = false, route = false }, souche = org) {
   const nom = souche > 0 ? nomSouche(souche) : 'une rivale';
   switch (cause) {
     case 'coupe': return 'ce bras était coupé de ton cœur';
@@ -347,7 +347,7 @@ export function motArretPasse({ cause, org = 0, rang = 0, reste = false, route =
     case 'rivale': return `${nom} lui barrait le passage`;
     case 'mur': return 'un mur l\'arrêtait';
     case 'usure': return `ce bras s'usait contre ${reste ? `un reste ${deSouche(nom)}` : nom}`;
-    case 'dabord': return `l'épingle ${rang} passait d'abord`;
+    case 'dabord': return 'une autre épingle passait d\'abord';   // (245 d) forme d'avant : « l'épingle 2 passait d'abord » ; elles ont pu changer de rang depuis
     default: return `${route ? 'elle' : 'il'} attendait du sucre`;
   }
 }

@@ -1,5 +1,5 @@
-// PLASMODE v2 — les mutations du lot T2b-15 (décisions 237, 238 d et 241 a du cahier du J3, § 0.119, 0.120 et 0.123 ; docs/v2/s1/lot-t2b-15.md), sur le modèle de mutations-t2b13.mjs.
-// C : la croix d'un corps coupé suit sa part, porte « Bras coupé », et se touche ; L : un bras arrêté, et lent ; E, A : l'état que dit son mot ; S : sa place sur la carte ; T : ses phrases ; D : toucher « 1 corps délié ».
+// PLASMODE v2 — les mutations du lot T2b-15 (décisions 237, 238 d, 241 a et 245 d du cahier du J3, § 0.119, 0.120, 0.123 et 0.127 ; docs/v2/s1/lot-t2b-15.md), sur le modèle de mutations-t2b13.mjs.
+// C : la croix d'un corps coupé suit sa part, porte « Bras coupé », et se touche ; L : un bras arrêté, et lent ; E, A : l'état que dit son mot ; S : sa place sur la carte ; T : ses phrases ; D : toucher « 1 corps délié » ; N : l'épingle qui passe d'abord, son numéro du moment et sa cause.
 // Relevé : docs/v2/s1/releves/t2b15-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b15.mjs <copie> [--json] [--seules=C1,L2,…]
@@ -14,7 +14,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const SI = 'src/interface/signes.js', RE = 'src/interface/ressenti.js', CX = 'src/interface/croix-coupe.js', RO = 'src/interface/route.js', NO = 'src/interface/noms-carte.js', CT = 'src/interface/controle.js', AR = 'src/interface/arret.js';
 const HU = 'src/interface/hud.js', EB = 'src/interface/etat-bras.js', MB = 'src/interface/textes/mots-bras.js', PR = 'src/interface/premieres.js', MP = 'src/interface/montrer-part.js', FC = 'src/interface/fil-coupe.js';
-const croix = ['tests/croix-237.test.mjs'], lent = ['tests/lent-237.test.mjs'], bras = ['tests/mots-bras-241.test.mjs'], part = ['tests/montrer-part.test.mjs'];
+const croix = ['tests/croix-237.test.mjs'], lent = ['tests/lent-237.test.mjs'], bras = ['tests/mots-bras-241.test.mjs'], part = ['tests/montrer-part.test.mjs'], dabord = ['tests/dabord-245.test.mjs'], TR = 'src/interface/textes/ressenti.js', TS = 'src/interface/textes/signes.js', LE = 'src/interface/lentilles.js';
 
 const MUTATIONS = [
   ['C1', 'la croix d\'une rupture ne suit pas sa part', RE, 'dit: ligneRupture(cause, souche, reste), t0: t, soi: true, coupe: true', 'dit: ligneRupture(cause, souche, reste), t0: t, soi: true', croix],
@@ -65,16 +65,16 @@ const MUTATIONS = [
   ['E10', 'un état plus fort n\'y passe pas', EB, '(vrai < m.etat && tic - m.depuis >= ETAT_SUR)', 'false', bras],
   ['E11', 'il avance, et son mot reste', EB, 'if (!arrete || vrai === RIEN)', 'if (vrai === RIEN)', bras],
   ['E12', 'le mot nomme une épingle levée', EB, ' else if (!la(m.apres)) m.etat = RIEN;', '', bras],
-  ['E13', 'il nomme toujours la première', EB, ' else if (vrai === DABORD && tic - m.vue >= ETAT_GARDE) nommer(m, apres, tic);', '', bras],
-  ['E14', 'il change de nom d\'un tic à l\'autre', EB, 'vrai === DABORD && tic - m.vue >= ETAT_GARDE', 'vrai === DABORD', bras],
+  ['E13', 'il nomme toujours la première', EB, ' else if (vrai === DABORD && tic - m.vue >= ETAT_GARDE) nommer(m, apres, tic);', '', dabord],
+  ['E14', 'il change de nom d\'un tic à l\'autre', EB, 'vrai === DABORD && tic - m.vue >= ETAT_GARDE', 'vrai === DABORD', dabord],
   ['A1', '« s\'use » court plus d\'un pouls', AR, 'if (tic - mort[i] < ARRET_PAS) S.use = org;', 'S.use = org;', bras],
   ['A2', 'une plaie ne bloque pas', AR, 'S.ferme = ferme || S.bute;', 'S.ferme = ferme;', bras],
   ['A3', 'un mur ne bloque pas', AR, 'S.cause = \'mur\'; S.ferme = true; return;', 'S.cause = \'mur\'; return;', bras],
   ['A4', 'un pas libre ne se compte pas', AR, 'l.libres += Math.min(ARRET_PAS, Math.max(0, tic - l.vu)); ', '', bras],
   ['A5', 'bloqué, c\'est toujours une rivale', AR, 'm.cause = S.bute ? \'plaie\' : S.cause === \'mur\' ? \'mur\' : \'rivale\';', 'm.cause = \'rivale\';', bras],
-  ['A6', 'le mot nomme le rang du moment, non l\'épingle', AR, 'm.rang = rangDe(vue, l.etat.apres);', 'm.rang = S.rang;', bras],
+  ['A6', 'le mot nomme le rang du moment, non l\'épingle', AR, 'm.rang = rangDe(vue, l.etat.apres);', 'm.rang = S.rang;', dabord],
   ['A7', 'coupé, il dit autre chose', AR, 'S.cause === null || S.cause === \'coupe\' || S.cause === \'seule\'', 'S.cause === null || S.cause === \'seule\'', bras],
-  ['A8', 'une Route est un Appel', AR, 'm.appel = o === PRENDRE || o === EXPLORER;', 'm.appel = true;', bras],
+  ['A8', 'une Route est un Appel', AR, 'm.appel = o === PRENDRE || o === EXPLORER;', 'm.appel = true;', dabord],
   ['S1', '« s\'use » se dit à côté du mot d\'un combat', SI, 'const tu = (o, etat) => etat === \'usure\' &&', 'const tu = (o, etat) => false &&', bras],
   ['S13', 'près d\'un combat, « s\'use » ne se dit jamais', SI, 'vue.tic - causeDe(o).depuis < COMBAT_PARLE && ', '', bras],
   ['S14', 'il s\'y dit après cinq secondes', EB, 'COMBAT_PARLE = 100', 'COMBAT_PARLE = 50', bras],
@@ -91,7 +91,7 @@ const MUTATIONS = [
   ['S11', 'le dernier posé s\'écrit, non le plus pressé', SI, 'while (rang === 0 && k > 0 &&', 'while (false && k > 0 &&', ['tests/nombres-208.test.mjs']],
   ['S12', '« S\'use contre Azur » n\'a pas de première fois', SI, 'usure: rangDe(\'bloque\')', 'usure: -1', bras],
   ['T1', 'la souris garde l\'arrêt d\'avant sous un autre mot', MB, '? arret : fond.motif);', '? arret : arret ?? fond.motif);', bras],
-  ['T2', 'une autre d\'abord : la phrase du sucre', MB, 'phraseDouce = fond => (fond.mot === \'dabord\' ?', 'phraseDouce = fond => (false ?', [...bras, ...lent]],
+  ['T2', 'une autre d\'abord : la phrase du sucre', MB, 'phraseDouce = (fond, numeros = true) => (fond.mot === \'dabord\' ?', 'phraseDouce = (fond, numeros = true) => (false ?', [...bras, ...lent]],
   ['T3', 'la feuille nomme [D\'abord] sans le bouton', MB, 'gesteDabord = bouton => (bouton ?', 'gesteDabord = bouton => (true ?', lent],
   ['T4', 'seule, elle parle d\'autres Appels', MB, 'gesteSucre = autres => (autres ?', 'gesteSucre = autres => (true ?', lent],
   ['T5', 'la feuille ne dit pas quoi faire', MB, ' ${gesteDabord(bouton)}`;', '`;', lent],
@@ -116,6 +116,21 @@ const MUTATIONS = [
   ['D15', 'au téléphone, « Cœur repu » se touche aussi', HU, 'if (alterne.getAttribute(\'data-touche\') === \'1\') controle', 'controle', part],
   ['D16', 'la croix est sur la part, non entre elle et ton corps', FC, 'x: u + k * dx, y: w + k * dy };', 'x: u, y: w };', part],
   ['D17', 'la croix d\'un Appel coupé s\'en va au bout de dix-huit secondes', SI, 'if (f === null || L[k].rompu !== true) continue;', 'if (f === null || L[k].rompu !== true || tic > 482) continue;', part],
+  ['D18', 'la Lame armée, « 1 corps délié » prend le doigt', HU, '.carte, .aideOrdre .dit, .etage2) { pointer-events: none; }', '.carte, .aideOrdre .dit) { pointer-events: none; }', ['tests/lame-dabord-163.test.mjs']],
+  ['N1', 'la phrase forte garde le rang qu\'elle a dit', AR, 'd.rang = rangDe(vue, l.apres); if (', 'if (', dabord],
+  ['N2', 'l\'épingle nommée partie, la phrase forte reste', AR, 'if (d.rang === 0) d.cause = null;', '', dabord],
+  ['N3', 'elle nomme toujours la première qu\'elle a dite', AR, 'if (apres >= 0) { l.apres = apres; d.place = S.place; }', '', dabord],
+  ['N4', 'la souris garde l\'ancien rang sous une cause qui hésite', AR, 'p.rang = rangDe(vue, l.qui); if (p.rang === 0) p.cause = null;', '', dabord],
+  ['N5', 'elle nomme encore une épingle partie', AR, 'if (p.rang === 0) p.cause = null;', '', dabord],
+  ['N6', 'la ligne du bas reste six secondes, vraie ou non', RE, 'soucheDe(vue, org)), tient });', 'soucheDe(vue, org)) });', dabord],
+  ['N7', 'la ligne du bas garde l\'ancien numéro', RE, ' && (cause !== \'dabord\' || d.rang === rang)', '', dabord],
+  ['N8', 'la ligne du bas tient tant que le bras est arrêté, par autre chose', RE, 'd.numero === numero && d.cause === cause && d.org === org', 'd.numero === numero && d.org === org', dabord],
+  ['N9', 'pendant qu\'une Route se pose, le mot garde son numéro', SI, 'const numeros = () => scene.numeros !== NUMEROS.esquisse;', 'const numeros = () => true;', dabord],
+  ['N10', 'la souris le garde aussi', SI, 'numeros: numeros(), arret: a', 'numeros: true, arret: a', dabord],
+  ['N11', 'au passé, un numéro', TR, 'return \'une autre épingle passait d\\\'abord\';', 'return `l\'épingle ${arguments[0].rang} passait d\'abord`;', dabord],
+  ['N12', 'la bulle attend la trame suivante', PR, 'if (retard && signes !== null && efface < 0) suivre(signes.premiers[courante], signes);', '', dabord],
+  ['N13', 'la scène ne dit pas ce que comptent ses chiffres', LE, '(sortie.numeros = numerosDe(vue, e)) === NUMEROS.epingles', 'numerosDe(vue, e) === NUMEROS.epingles', dabord],
+  ['N14', 'la phrase longue, un pouls après, garde le numéro d\'une tête qui se tait', TS, 'const nu = l => (numeros || l.cause !== \'dabord\' ? l : { ...l, rang: 0 });', 'const nu = l => l;', dabord],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
