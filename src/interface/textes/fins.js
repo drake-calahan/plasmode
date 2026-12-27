@@ -223,6 +223,8 @@ export function lignesDetour(compte) {
     return `${part} À ${heure(c.recousue)}, ${fin}.`;
   });
 }
+/** (T2b-11) La victoire du Détour quand une coupe a détaché le flocon riche : « resté relié » serait faux, sa ligne le dit ; gagnée, il l'a été de nouveau avant la fin de la fenêtre. */
+export const DETOUR_REPRIS = 'Détaché par le scalpel, le flocon riche a été relié de nouveau à temps.';
 const PAR = gele({ poussee: 'ta Poussée', relier: 'ton passage', appel: 'ton Appel' });
 
 /** Ce qui a donné la victoire, ou null. */
@@ -239,7 +241,7 @@ export function lignesFin(lieu, cause, choix = null, azur = null, fin = null, de
   const coupes = lieu === 'detour' && detour !== null ? lignesDetour(detour) : [];
   if (cause === 'objectif') {
     const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
-    return [victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
+    return [coupes.length > 0 && detour.coupes.some(c => c.flocon) ? DETOUR_REPRIS : victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
   }
   const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur, fin) : lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : null) ?? raisonFin(lieu, cause), g = (lieu === 'contact' ? butContact(cause, azur, fin) : null) ?? pourGagner(lieu);
   if (r !== null) lignes.push(r);
