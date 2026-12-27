@@ -28,7 +28,7 @@ test('208 b, 2 : une flèche par combat, de la couleur de celui qui avance, tour
   q = pageDe(lire([[67, 52, 1], [67, 53, 1], [67, 54, 1], [66, 54, 2]], NU)); [t, ...plus] = tracees(q); assert.deepEqual([t.couleur, t.sens[0], plus.length], [OR, 1, 0], 'des deux camps, la sienne tombe la première : une seule flèche, dorée, vers elle');
 });
 test('208 b, 2 : personne ne perd de cellule bientôt : rien, ni flèche, ni ligne, ni dent ; le combat se dit à la souris', () => {
-  for (const contacts of [[], [[66, 50, 255], [67, 50, 255]], [[66, 52, 3], [67, 52, 3]], [[67, 50, 9]]]) { const q = pageDe(lire(contacts)); assert.deepEqual(fleches(q), [], JSON.stringify(contacts)); assert.deepEqual(q.N, { triangles: [], traits: [], mots: [], formes: [] }, JSON.stringify(contacts)); }
+  for (const contacts of [[], [[66, 50, 255], [67, 50, 255]], [[66, 52, 3], [67, 52, 3]], [[67, 50, 9]]]) { const q = pageDe(lire(contacts)); assert.deepEqual(fleches(q), [], JSON.stringify(contacts)); assert.deepEqual(q.N, { triangles: [], traits: [], mots: [], formes: [], poses: [] }, JSON.stringify(contacts)); }
   assert.equal(fleches(pageDe(lire([[66, 52, 2]]))).length, 1, 'en douze secondes au plus : elle est là'); assert.equal(net(pageDe(lire([[66, 52, 3]])).au(66, 52)), 'Ta cellule tombe en moins de 18 s contre Azur.');
 });
 test('208 b, 2 : deux combats loin l\'un de l\'autre ont chacun la leur ; un combat de dix cellules n\'en a qu\'une', () => {

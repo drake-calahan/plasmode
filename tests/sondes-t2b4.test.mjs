@@ -57,7 +57,7 @@ test('204-3 : deux camps qui perdent à moins d\'une seconde l\'un de l\'autre, 
 test('204 (d), relu dans les relevés : les nombres du rapport, avant et maintenant, aux trois tailles ; les sauts de 206 (f) et les bras sans cause de 208', () => {
   const lire = n => JSON.parse(readFileSync(new URL(`../docs/v2/s1/releves/t2b4-${n}.json`, import.meta.url), 'utf8')), C = lire('carte'), de = (L, f) => L.map(f);
   assert.deepEqual(de(C.avant, t => [t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[62.8, 33.6, 7, 42], [62.8, 33.1, 0, 56.3], [79, 60.6, 0, 80.6]]);
-  assert.deepEqual(de(C.maintenant, t => [t.parties, t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[160, 100, 100, 0, 99.6], [160, 100, 100, 0, 99.7], [160, 100, 100, 0, 99.8]]);
-  const S = lire('signes'); assert.deepEqual(Object.values(S.tailles).map(t => [t.sauts.mediane, t.pres, t.muets]), [[2, 0, 0.1], [2, 0, 0.1], [2, 0, 0.1]]); assert.deepEqual([S.bras.part, S.bras.cas, S.cas.length], [0.5, 63, 63]); assert.deepEqual(S.passages, { tous: 76, dits: 76 });
-  const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 263 && M.every(m => m.prise && !m.invalide));
+  assert.deepEqual(de(C.maintenant, t => [t.parties, t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[160, 100, 100, 0, 99.8], [160, 100, 100, 0, 99.9], [160, 100, 100, 0, 100]]);
+  const S = lire('signes'); assert.deepEqual(Object.values(S.tailles).map(t => [t.sauts.mediane, t.pres, t.muets]), [[2, 0, 0], [1, 0, 0], [2, 0, 0]]); assert.deepEqual([S.bras.part, S.bras.cas, S.cas.length], [0.5, 39, 39]); assert.deepEqual(S.passages, { tous: 155, dits: 155 });
+  const M = readFileSync(new URL('../docs/v2/s1/releves/t2b4-mutations.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)); assert.ok(M.length >= 348 && M.every(m => m.prise && !m.invalide));
 });

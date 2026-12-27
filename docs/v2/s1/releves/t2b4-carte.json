@@ -1,5 +1,5 @@
 {
-"note": "decision 204 (d), quatre plans, 40 graines, une image par seconde ; avant : a7c5b743, maintenant : d1db48c1",
+"note": "decision 204 (d), quatre plans, 40 graines, une image par seconde ; avant : a7c5b743, maintenant : 305d1de6 (reunie avec claude/t2b-sortie-21, 36ece343)",
 "avant": [
 {
 "taille": "1400x966",
@@ -574,155 +574,9 @@
 {
 "taille": "1400x966",
 "parties": 160,
-"images": 75337,
-"contact": 28073,
-"carnet": 54.6,
-"204-1": {
-"tenu": 100,
-"mediane": 0,
-"p95": 1,
-"pire": 3,
-"presTenu": 100,
-"presMediane": 0,
-"presP95": 1,
-"presPire": 1,
-"signesMediane": 0,
-"signesP95": 21
-},
-"204-2": {
-"mediane": 0,
-"sous5": 99.6,
-"p95": 0,
-"pire": 100
-},
-"genres": [
-{
-"genre": "signe.bras",
-"images": 9.4,
-"duree": 10,
-"dureeP95": 16,
-"signes": 20,
-"pres": 21.4,
-"couvre": 61.2,
-"pire": 100,
-"redit": 0,
-"ou": "",
-"mots": [
-"Appel s'éteint : N s (7161)",
-"Morsure s'éteint : N s (481)"
-]
-},
-{
-"genre": "signe.coupeAzur",
-"images": 4.9,
-"duree": 6,
-"dureeP95": 12,
-"signes": 21,
-"pres": 49,
-"couvre": 38.8,
-"pire": 78,
-"redit": 23.3,
-"ou": "bulle 20, carnet 3",
-"mots": [
-"Coupe d'Azur dans N s (3662)"
-]
-},
-{
-"genre": "azur",
-"images": 21.6,
-"duree": 99,
-"dureeP95": 125,
-"signes": 4,
-"pres": 0,
-"couvre": 0,
-"pire": 0,
-"redit": 0,
-"ou": "",
-"mots": [
-"Azur (16248)"
-]
-}
-]
-},
-{
-"taille": "823x707",
-"parties": 160,
-"images": 75337,
-"contact": 28073,
-"carnet": 54.6,
-"204-1": {
-"tenu": 100,
-"mediane": 0,
-"p95": 1,
-"pire": 3,
-"presTenu": 100,
-"presMediane": 0,
-"presP95": 1,
-"presPire": 1,
-"signesMediane": 0,
-"signesP95": 21
-},
-"204-2": {
-"mediane": 0,
-"sous5": 99.7,
-"p95": 0,
-"pire": 100
-},
-"genres": [
-{
-"genre": "signe.bras",
-"images": 9.4,
-"duree": 10,
-"dureeP95": 16,
-"signes": 20,
-"pres": 18.7,
-"couvre": 57.7,
-"pire": 100,
-"redit": 0,
-"ou": "",
-"mots": [
-"Appel s'éteint : N s (7161)",
-"Morsure s'éteint : N s (481)"
-]
-},
-{
-"genre": "signe.coupeAzur",
-"images": 4.9,
-"duree": 6,
-"dureeP95": 12,
-"signes": 21,
-"pres": 46.1,
-"couvre": 42.3,
-"pire": 82,
-"redit": 23.3,
-"ou": "bulle 20, carnet 3",
-"mots": [
-"Coupe d'Azur dans N s (3662)"
-]
-},
-{
-"genre": "azur",
-"images": 21.6,
-"duree": 99,
-"dureeP95": 125,
-"signes": 4,
-"pres": 0,
-"couvre": 0,
-"pire": 0,
-"redit": 0,
-"ou": "",
-"mots": [
-"Azur (16248)"
-]
-}
-]
-},
-{
-"taille": "390x844",
-"parties": 160,
-"images": 75337,
-"contact": 28073,
-"carnet": 54.6,
+"images": 73466,
+"contact": 28109,
+"carnet": 56.9,
 "204-1": {
 "tenu": 100,
 "mediane": 0,
@@ -744,33 +598,224 @@
 "genres": [
 {
 "genre": "signe.bras",
-"images": 9.4,
+"images": 9.2,
 "duree": 10,
 "dureeP95": 16,
 "signes": 20,
-"pres": 21.7,
-"couvre": 92.4,
+"pres": 15.6,
+"couvre": 74.1,
 "pire": 100,
 "redit": 0,
 "ou": "",
 "mots": [
-"Appel s'éteint : N s (7161)",
-"Morsure s'éteint : N s (481)"
+"Appel s'éteint : N s (6962)",
+"Morsure s'éteint : N s (436)"
 ]
 },
 {
 "genre": "signe.coupeAzur",
-"images": 4.9,
+"images": 4.7,
 "duree": 6,
 "dureeP95": 12,
 "signes": 21,
-"pres": 20.5,
-"couvre": 7.6,
-"pire": 45,
-"redit": 23.3,
-"ou": "bulle 20, carnet 3",
+"pres": 63.6,
+"couvre": 20.3,
+"pire": 54,
+"redit": 21.1,
+"ou": "bulle 21",
 "mots": [
-"Coupe d'Azur dans N s (3662)"
+"Coupe d'Azur dans N s (3424)"
+]
+},
+{
+"genre": "signe.part",
+"images": 0.6,
+"duree": 10,
+"dureeP95": 10,
+"signes": 10,
+"pres": 16,
+"couvre": 5.6,
+"pire": 47,
+"redit": 0,
+"ou": "",
+"mots": [
+"naît : N s (444)"
+]
+},
+{
+"genre": "azur",
+"images": 18.6,
+"duree": 82,
+"dureeP95": 111,
+"signes": 4,
+"pres": 0,
+"couvre": 0,
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"Azur (13640)"
+]
+}
+]
+},
+{
+"taille": "823x707",
+"parties": 160,
+"images": 73466,
+"contact": 28109,
+"carnet": 56.9,
+"204-1": {
+"tenu": 100,
+"mediane": 0,
+"p95": 1,
+"pire": 3,
+"presTenu": 100,
+"presMediane": 0,
+"presP95": 1,
+"presPire": 1,
+"signesMediane": 0,
+"signesP95": 21
+},
+"204-2": {
+"mediane": 0,
+"sous5": 99.9,
+"p95": 0,
+"pire": 100
+},
+"genres": [
+{
+"genre": "signe.bras",
+"images": 9.2,
+"duree": 10,
+"dureeP95": 16,
+"signes": 20,
+"pres": 14.6,
+"couvre": 67.7,
+"pire": 100,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (6962)",
+"Morsure s'éteint : N s (436)"
+]
+},
+{
+"genre": "signe.coupeAzur",
+"images": 4.7,
+"duree": 6,
+"dureeP95": 12,
+"signes": 21,
+"pres": 59.3,
+"couvre": 24.4,
+"pire": 46,
+"redit": 21.1,
+"ou": "bulle 21",
+"mots": [
+"Coupe d'Azur dans N s (3424)"
+]
+},
+{
+"genre": "signe.part",
+"images": 0.6,
+"duree": 10,
+"dureeP95": 10,
+"signes": 10,
+"pres": 14.6,
+"couvre": 7.9,
+"pire": 56,
+"redit": 0,
+"ou": "",
+"mots": [
+"naît : N s (444)"
+]
+},
+{
+"genre": "azur",
+"images": 18.6,
+"duree": 82,
+"dureeP95": 111,
+"signes": 4,
+"pres": 0,
+"couvre": 0,
+"pire": 0,
+"redit": 0,
+"ou": "",
+"mots": [
+"Azur (13640)"
+]
+}
+]
+},
+{
+"taille": "390x844",
+"parties": 160,
+"images": 73466,
+"contact": 28109,
+"carnet": 56.9,
+"204-1": {
+"tenu": 100,
+"mediane": 0,
+"p95": 1,
+"pire": 3,
+"presTenu": 100,
+"presMediane": 0,
+"presP95": 1,
+"presPire": 1,
+"signesMediane": 0,
+"signesP95": 21
+},
+"204-2": {
+"mediane": 0,
+"sous5": 100,
+"p95": 0,
+"pire": 100
+},
+"genres": [
+{
+"genre": "signe.bras",
+"images": 9.2,
+"duree": 10,
+"dureeP95": 16,
+"signes": 20,
+"pres": 14,
+"couvre": 76.8,
+"pire": 86,
+"redit": 0,
+"ou": "",
+"mots": [
+"Appel s'éteint : N s (6962)",
+"Morsure s'éteint : N s (436)"
+]
+},
+{
+"genre": "signe.part",
+"images": 0.6,
+"duree": 10,
+"dureeP95": 10,
+"signes": 10,
+"pres": 9.9,
+"couvre": 19.5,
+"pire": 100,
+"redit": 0,
+"ou": "",
+"mots": [
+"naît : N s (444)"
+]
+},
+{
+"genre": "signe.coupeAzur",
+"images": 4.7,
+"duree": 6,
+"dureeP95": 12,
+"signes": 21,
+"pres": 29.9,
+"couvre": 3.7,
+"pire": 13,
+"redit": 21.1,
+"ou": "bulle 21",
+"mots": [
+"Coupe d'Azur dans N s (3424)"
 ]
 }
 ]
