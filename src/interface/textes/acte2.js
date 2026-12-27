@@ -464,6 +464,8 @@ export const PANNEAU_SORTIE = gele({ but: 'Sors ton premier cœur', condition: '
     'Ton cœur court : 1 pas par seconde', COEUR_ATTEND, COEUR_COUPE, COEUR_COUPE]) });
 /** (Décision 243) À la feuille d'un cœur que ton bras ralentit : le choix, et son prix. */
 export const CHOIX_GARDE = '[Garde Forte] : il va plus vite tout de suite, ton bras pousse moins.';
+/** (Décision 245 b, lot T3-3) À l'Objectif, une fois ton bras à la sortie : la même Garde n'y coûte plus rien. */
+export const GARDE_AU_BOUT = '[Garde Forte] : ton bras est à la sortie, ton cœur ira plus vite.';
 /** (Décision 230 e) Le nom de la sortie, sous sa flèche, sur la carte. */
 export const SORTIE = 'Sortie';
 export const PANNEAU_STOCK = gele({

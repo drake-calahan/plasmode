@@ -12,6 +12,8 @@ import { CHOIX_AZUR, PRELEVEMENTS_DETOUR } from './acte1.js';
 import { ligneIssue } from './acte2.js';
 import { nomLieu, rangLieu } from './campagne.js';
 import { SEUIL_DIT } from './gain.js';
+import { deuxAllures, cequiManque } from '../compte-dedale.js';
+import { ALLURES } from '../allure.js';
 
 const gele = o => Object.freeze(o);
 // (T2b-4, décision 199 d) Une date de la carte est celle que l'écran montrait, le temps qui restait (`fin` : la fin datée du lieu, champ 14) ; sans fin datée, le temps écoulé. Forme
@@ -238,6 +240,36 @@ export const DETOUR_PERDU = 'Le flocon riche a tenu après le dernier prélèvem
 const victoireDetour = d => (d === null ? null : d.perdu === true ? DETOUR_PERDU : d.coupes.some(c => c.flocon) ? DETOUR_REPRIS : d.lache === true ? DETOUR_RELIE : null);
 const PAR = gele({ poussee: 'ta Poussée', relier: 'ton passage', appel: 'ton Appel' });
 
+/**
+ * (Décision 245 b, lot T3-3) Le Dédale, d'après le suivi `compte` (compte-dedale.js) : l'avance ou les pas qui manquaient, puis ce qui a compté, l'allure de ton cœur, avec ce qui l'a changée ; perdue, ce qui lui
+ * a coûté le plus de temps, et le geste qui le lui rendait. Forme d'avant : « Ton cœur de départ est sorti. », la même pour toutes les parties, et « Pour gagner : mène ton cœur de départ hors du dernier cercle de murs. »
+ */
+const RALENTI = gele({ [ALLURES.bras]: 'ton bras prenait le sucre', [ALLURES.vide]: 'ton Trésor était presque vide', [ALLURES.attend]: 'il attendait ton corps', [ALLURES.coupe]: 'il était coupé de ton corps', [ALLURES.loin]: 'il était coupé de ton corps' });
+/** « 1 pas toutes les 6 s », « 1 pas par seconde », d'après ses pas par pouls ; `court` : « 1 toutes les 2 s ». */
+export function allureDite(parPouls, court = false) { const s = Math.round(6 / parPouls), un = court ? '1' : '1 pas'; return s <= 1 ? `${un} par seconde` : `${un} toutes les ${secondes(s)}`; }
+export function lignesDedale(cause, suivi) {
+  const c = suivi.compte, gagne = cause === 'objectif', il = t => `quand il restait ${reste(t, c.fin)}`;
+  if (gagne) {
+    const d = deuxAllures(suivi), tete = `Ton cœur est sorti avec ${reste(c.tic, c.fin)} d'avance.`; if (d === null || !datee(c.fin)) return [datee(c.fin) ? tete : ligneIssue('dedale', 'objectif')];
+    if (d.a < 0) return [tete, `Ce qui a compté : son allure, ${allureDite(d.avant)} du départ à la sortie.`];
+    const puis = d.par === 'garde' ? `[Garde Forte] choisie ${il(d.quand)}` : d.par === 'bras' ? `ton bras arrivé ${il(d.quand)}` : il(d.quand);
+    return [tete, `Ce qui a compté : son allure. D'abord ${allureDite(d.avant)}${RALENTI[d.cause] ? `, ${RALENTI[d.cause]}` : ''} ; puis, ${puis}, ${allureDite(d.apres, true)}.`];
+  }
+  if (cause === 'finDatee' || cause === 'objectifManque') {
+    const m = cequiManque(c), pas = c.reste > 0 ? ` : il lui restait ${c.reste} pas` : '', lent = `son allure. ${c.pasLents > 0 ? `${allureDite(POULS * c.pasLents / c.lent)} pendant ${duree(c.lent)}` : `Presque aucun pas pendant ${duree(c.lent)}`}, `;
+    const quoi = { jamais: 'un ordre. Tu ne l\'as pas envoyé, et il ne part jamais seul.', tard: `du temps. Tu l'as envoyé ${il(c.ordre)}.`, sans: `des ordres. Ton cœur est resté ${duree(c.sans)} sans but.`, attend: `ton bras. Ton cœur l'a attendu ${duree(c.attend)} en chemin.`, coupe: `ton corps. Ton cœur en est resté coupé ${duree(c.coupe)}.`, bras: `${lent}${RALENTI[ALLURES.bras]}.`, vide: `${lent}${RALENTI[ALLURES.vide]}.` }[m];
+    return [`Ton cœur n'est pas sorti à temps${pas}.`, `Ce qui a manqué : ${quoi}`, `Pour gagner : ${GESTES_DEDALE[m]}`];
+  }
+  return [PREMIER_MORT, ...(c.coupeDe >= 0 ? [`Il était coupé de ton corps depuis ${duree(c.tic - c.coupeDe)}.`] : []), `Pour gagner : ${GESTES_DEDALE[c.coupeDe >= 0 ? 'coupe' : 'mort']}`];
+}
+const POULS = 60, PREMIER_MORT = 'Ton premier cœur est mort.';
+/** Le geste qui rendait ce temps, par ce qui a manqué (cequiManque) ; mesuré : tools/sondes/fin-t33.mjs. */
+export const GESTES_DEDALE = gele({
+  jamais: 'touche ton cœur, puis [Déplacer le cœur], et montre-lui la sortie.', tard: 'envoie ton cœur vers la sortie dès le début. Il attend ton bras tout seul.', sans: 'envoie ton cœur jusqu\'à la sortie, d\'un seul ordre.',
+  attend: 'mène une Route jusqu\'à la sortie. Ton cœur la suit.', coupe: 'recouds ton corps avec [Relier], puis renvoie ton cœur.', bras: 'choisis [Garde Forte] quand ton cœur est lent.', vide: 'mange plus de flocons, et choisis [Garde Forte].',
+  mort: 'garde un flocon relié à ton cœur, et mène-le hors du dernier cercle.',
+});
+
 /** Ce qui a donné la victoire, ou null. */
 export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'contact' && (voieContact(choix, azur) ?? CHOIX_AZUR[choix])) || (VICTOIRES[lieu] ?? ligneIssue(lieu, 'objectif'));
 
@@ -245,9 +277,10 @@ export const victoireLieu = (lieu, choix = null, azur = null) => (lieu === 'cont
  * Les lignes de fin d'un lieu sous l'en-tête de sa carte : la victoire (`cause` 'objectif') dit ce qui l'a donnée ; une
  * défaite, sa cause puis « Pour gagner : … » (à Premier contact, sous un geste, le but seul : butContact). Un lieu inconnu de ces tables garde, au plus, sa ligne de l'acte II.
  * `azur` : ce que le suivi d'Azur a retenu (creerSuiviAzur, vue-ecran.js), à Premier contact (causeContact, voieContact, ligneCompte) ; `fin` : où elle en était au temps
- * écoulé (releverFin, fin-azur.js) ; à La lampe, { tenu } (finLampe). (T2b-11) `detour` : au Détour, ce que le suivi des coupes a retenu (lignesDetour).
+ * écoulé (releverFin, fin-azur.js) ; à La lampe, { tenu } (finLampe). (T2b-11) `detour` : au Détour, ce que le suivi des coupes a retenu (lignesDetour) ; (T3-3) `dedale` : le suivi de ton cœur (creerCompteDedale).
  */
-export function lignesFin(lieu, cause, choix = null, azur = null, fin = null, detour = null) {
+export function lignesFin(lieu, cause, choix = null, azur = null, fin = null, detour = null, dedale = null) {
+  if (lieu === 'dedale' && dedale !== null && dedale.compte.tic >= 0) return lignesDedale(cause, dedale);   // (T3-3)
   if (!POUR_GAGNER[lieu]) { const l = ligneIssue(lieu, cause); return l === null ? [] : [l]; }
   const coupes = lieu === 'detour' && detour !== null ? lignesDetour(detour) : [];
   if (cause === 'objectif') {

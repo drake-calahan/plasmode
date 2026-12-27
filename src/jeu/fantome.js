@@ -36,8 +36,8 @@ import { SITES_MAX, SO_LARGEUR, S_OCCUPE, S_X, S_Y, S_VOCATION, S_DRAPEAUX, DR_F
 
 /** Bornes du fantôme (§ 6.3) : tics joués (un pouls), statuts du champ 31 ; `prise` (décision 168 c) : les tics d'une Morsure, 15 s, au bout
  * desquels le champ 45 dit le S qu'elle aura pris ; `marche` (décision 186 a) : les tics au plus d'un déplacement du cœur suivi, 3 min ;
- * `fonte` et `apres` (T3-3) : un bras rendu a fondu au bout de 180 tics ; le pouls d'après, de 180 à 240, dit ce que son absence change. */
-export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500, prise: 150, marche: 1800, fonte: 180, apres: 240 });
+ * `fonte` et `fonteMax` (T3-3) : un bras rendu a fondu au bout de 180 tics, ou un pouls plus tard s'il est épais, 360 au plus ; le pouls d'après dit ce que son absence change. */
+export const FANTOME = Object.freeze({ tics: 60, marge: 12, celluleMax: 1500, prise: 150, marche: 1800, fonte: 180, fonteMax: 360 });
 const AUCUN = 0, LOCAL = 1, PRET = 2, COMPLET = 3;
 
 const maintenant = typeof performance !== 'undefined' && performance && typeof performance.now === 'function' ? () => performance.now() : () => Date.now();
@@ -115,8 +115,8 @@ function creerContexte(P) {
     // (décision 186 a) un déplacement du cœur : `marche`, les tics de l'ordre à l'arrivée (0 : pas encore su, ou un autre acte ; FANTOME.marche :
     // au moins autant ; −1 : il n'arrive pas)
     marche: 0,
-    // (T3-3) un bras rendu : `sans`, les tics joués sans l'ordre dans la suite ; `gain`, ce que l'ordre change au gain du pouls qui suit la fonte (S) ; `gainSu`, elle est finie
-    sans: 0, gain: 0, gainSu: false,
+    // (T3-3) un bras rendu : `fondu`, le tic, compté par pouls, où il a fini de fondre (0 : pas encore) ; `sans`, les tics joués sans l'ordre dans la suite ; `gain`, ce que l'ordre change au gain du pouls qui suit la fonte (S) ; `gainSu`, elle est finie
+    fondu: 0, sans: 0, gain: 0, gainSu: false,
   };
   return c;
 }
@@ -184,7 +184,7 @@ export function lancerFantome(P, commande, options) {
   F.commande = c; F.code = c !== null && typeof c.type === 'string' && COMMANDES[c.type] !== undefined ? COMMANDES[c.type] : (c === null ? 0 : 7);
   F.cible = c !== null && Number.isInteger(c.cible) ? c.cible : 0;
   F.tics = tics; F.joues = 0; F.fini = false; F.annule = false; F.moyenneTic = 0; F.refus = 0;
-  F.nMorts = 0; F.nChutes = 0; F.humeur = 0; F.prise = -1; F.marche = 0; F.temoin = 0; F.sans = 0; F.gain = 0; F.gainSu = false;
+  F.nMorts = 0; F.nChutes = 0; F.humeur = 0; F.prise = -1; F.marche = 0; F.temoin = 0; F.fondu = 0; F.sans = 0; F.gain = 0; F.gainSu = false;
   C.suivi[0] = c !== null && c.type === 'deplacerCoeur' && Number.isInteger(c.coeur) ? c.coeur + 1 : 0;
   // copie et commande ; l'effet direct
   copierEtAppliquer(C, P, c, null);
@@ -548,19 +548,22 @@ function poursuivre(C, F, budgetMs) {
   } while (F.suite && maintenant() - t0 + F.moyenneTic <= budgetMs);
 }
 
-// (T3-3) Un tic de la suite d'un bras rendu : avec l'ordre jusqu'à FANTOME.apres, puis sans lui, depuis la partie recopiée (elle est en pause tant que l'aperçu est là : page.js, ticsPermis). Le gain du pouls d'après
-// la fonte, avec moins sans, les quatre termes ensemble. Mesuré (docs/v2/s1/releves/t32-termes.jsonl) : juste à 2 S près 122 fois sur 125. Le pouls de l'aperçu, lui, compte la chair qui brûle encore.
+// (T3-3) Un tic de la suite d'un bras rendu : avec l'ordre, jusqu'au bout du pouls qui suit sa fonte, puis sans lui, depuis la partie recopiée (elle est en pause tant que l'aperçu est là : page.js, ticsPermis). Le gain
+// de ce pouls, avec moins sans, les quatre termes ensemble : celui de l'aperçu, lui, compte la chair qui brûle encore. Mesuré : docs/v2/s1/lot-t3-3.md, § 1.
 function suivreRendu(C, F) {
-  if (F.joues < FANTOME.apres) {
+  if (F.fondu === 0 || F.joues < F.fondu + FANTOME.tics) {
     avancerJumelle(C.J, 1); F.joues++;
-    if (F.joues === FANTOME.fonte) F.gain = -gainCumule(C); else if (F.joues === FANTOME.apres) F.gain += gainCumule(C);
+    if (F.fondu === 0) { if (F.joues >= FANTOME.fonte && F.joues % FANTOME.tics === 0 && (F.joues >= FANTOME.fonteMax || aFondu(C))) { F.fondu = F.joues; F.gain = -gainCumule(C); } }
+    else if (F.joues === F.fondu + FANTOME.tics) F.gain += gainCumule(C);
     return;
   }
   if (F.sans === 0) { C.copie.region = F.mode === 'local' ? C.region : null; copierDans(C.J, F.partie, C.copie); }
   avancerJumelle(C.J, 1); F.sans++;
-  if (F.sans === FANTOME.fonte) F.gain += gainCumule(C);
-  else if (F.sans === FANTOME.apres) { F.gain -= gainCumule(C); F.gainSu = true; F.suite = false; }
+  if (F.sans === F.fondu) F.gain += gainCumule(C);
+  else if (F.sans === F.fondu + FANTOME.tics) { F.gain -= gainCumule(C); F.gainSu = true; F.suite = false; }
 }
+// le bras rendu a-t-il fini de fondre dans la jumelle ? Les cellules que la commande a marquées (effetDirect, bit 1)
+function aFondu(C) { const m = C.J.monde, d = C.direct, N = C.N; for (let i = 0; i < N; i++) if ((d[i] & 2) !== 0 && m.proprio[i] === 1 && m.rendue[i] !== 0) return false; return true; }
 // les quatre termes ensemble, depuis le début de la partie
 function gainCumule(C) { const t = C.termes1; termesS(C.J.monde, t); return t[0] + t[1] + t[2] + t[3]; }
 

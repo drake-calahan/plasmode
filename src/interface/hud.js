@@ -56,7 +56,8 @@ import { nutrimentsEnJeu, passageDe, suitCoeur, tenirAttire, retenueDe, equilibr
 import { puceNutriment, tonSurplus, jauge as texteJauge, ICONES, CRANS_RETENUE, BOUTONS_RETENUE, BOUTON_APPEL, apercuRetenue, equilibreRetenue, feuilleGisement, PUCE_GISEMENT, ligneAutodigestion, BOUTON_DEPLACER, LIGNE_REMPLACER, LIGNES_REMPLACER, feuilleCoeurActe2, feuilleObjectif, objectifAbregeActe2,
   NOMS_VOCATIONS_ECRAN, EFFETS_VOCATION, BOUTONS_SITE, APERCU_SOIN, feuilleSite, feuilleOrgane, puceSite, NOMS_GREFFES_ECRAN, EXCLUSIONS_ECRAN, exclueAvec,
   feuilleRivaleActe2, feuilleProposition, feuilleTroc, feuilleTribut, boutonTribut, MONTANTS_ECHANGE, TEXTES_TROC, menaceRaid, SIGNES_ECHANGE,
-  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE } from './textes/acte2.js';
+  titreRaidPrevu, titreRaidPossible, LIGNE_RAID_PREVU, LIGNE_RAID, titreSort, LIGNE_SORT, LIGNE_SORT_PART, PANNEAU_STOCK, PANNEAU_SORTIE, CHOIX_GARDE, GARDE_AU_BOUT } from './textes/acte2.js';
+import { ALLURES } from './allure.js';
 import { RE_POULS, GI_LIGNES, VOCATIONS_SITE, ETATS_SITE, SO_ALLELES, PI_OUVERTE, PI_PASSABLE, CP_STOCK, CP_LARGEUR, RE_COLONIE, RE_LARGEUR, RE_LIGNES } from './lecteur-trame.js';
 // (lot V1, décision 148 b) le champ 47 et la merci du champ 28
 import { VI_RESTE, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, ME_LIGNES as ME_LIGNES_V1, MC_LARGEUR as MC_LARGEUR_V1, ME_ORG, ME_FIN, ME_ATTAQUANT,
@@ -1153,9 +1154,18 @@ function panneauStock(vue, ob, p) {
 // (décision 230 e) `sortie` : celle de creerSortie (reperes.js), les pas qui restent ; sans elle, ou sans chemin, l'étape se tait
 // (décision 243) `sortie` porte aussi l'allure de ton cœur, dite à la place de la condition dès qu'il a son ordre, et l'heure à laquelle il sort
 const ETAPE_SORTIE = memoire(PANNEAU_SORTIE.etape), COURT_SORTIE = memoire((n, sec, a) => PANNEAU_SORTIE.court(n, 10 * sec) + (a > 0 ? `\n${PANNEAU_SORTIE.alluresCourtes[a]}` : '')), SORTI_DANS = memoire(PANNEAU_SORTIE.sorti);
+/** La Garde de ton cœur est-elle Forte (champ 29) ? */
+export const gardeForte = vue => Math.abs(vue.tableauBord[TB_PHI_COEUR] - RANGEES.garde[0]) < 1e-3;
+// (décision 245 b, lot T3-3) le remède du cœur lent, sous sa cause ; et une fois ton bras à la sortie, où Forte ne coûte plus rien (39 fois sur 39 plus tôt : docs/v2/s1/lot-t3-1.md, § 3), à la seconde de pas près
+function conditionSortie(vue, sortie) {
+  if (!sortie || sortie.pas === 0) return sortie ? '' : PANNEAU_SORTIE.condition;
+  const a = sortie.allure | 0; if (a === 0) return PANNEAU_SORTIE.condition;
+  return gardeForte(vue) ? PANNEAU_SORTIE.allures[a] : a === ALLURES.bras ? REMEDES[a] : sortie.tenu ? REMEDES[a] : PANNEAU_SORTIE.allures[a];
+}
+const REMEDES = PANNEAU_SORTIE.allures.map((t, a) => (a === ALLURES.bras ? `${t}\n${CHOIX_GARDE}` : a === ALLURES.vide || a === ALLURES.revient || a === ALLURES.court ? `${t}\n${GARDE_AU_BOUT}` : t));
 function panneauSortie(vue, p, sortie) {
   const OA = vue.objectifActe, mil = Math.max(0, Math.min(1000, Math.round(OA[OA_PROGRES]))) | 0, reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
-  p.but = PANNEAU_SORTIE.but; p.condition = sortie && sortie.pas === 0 ? '' : PANNEAU_SORTIE.allures[sortie?.allure | 0] || PANNEAU_SORTIE.condition; p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas) : ''; p.issue = sortie?.dans >= 0 ? SORTI_DANS(Math.max(1, Math.round(sortie.dans / 10)) | 0) : '';
+  p.but = PANNEAU_SORTIE.but; p.condition = conditionSortie(vue, sortie); p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas) : ''; p.issue = sortie?.dans >= 0 ? SORTI_DANS(Math.max(1, Math.round(sortie.dans / 10)) | 0) : '';
   p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.pastilles.faites = 0; p.pastilles.total = 0; p.progres = mil;
   return p;
@@ -1769,7 +1779,7 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const apercu = A !== undefined && A[AA_CODE] === COMMANDES.deplacerCoeur
         ? { cible: A[AA_CIBLE], pas: A[AA_K1], restants: A[AA_X], duree: A[AA_Y], cout: A[AA_COUT], raison: A[AA_RAISON] } : null;
       const etat = feuille.refus === 'horsCorps' ? 'horsCorps' : feuille.cible === 'attente' ? 'attente' : null;
-      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), ordre: ordreDuCoeur(vue, rang), attend: coeurAttendCorps(vue, rang), coupe: coeurCoupe(vue, rang), libres: vue.jetons[JE_LIBRES], etat, allure: rang === 0 && versSortie !== null ? versSortie.allure : 0, forte: Math.abs(vue.tableauBord[TB_PHI_COEUR] - RANGEES.garde[0]) < 1e-3,
+      const texte = feuilleCoeurActe2({ ...coeur, surplus: vue.bilan[BI_SURPLUS], marche: marcheDuCoeur(vue, rang), ordre: ordreDuCoeur(vue, rang), attend: coeurAttendCorps(vue, rang), coupe: coeurCoupe(vue, rang), libres: vue.jetons[JE_LIBRES], etat, allure: rang === 0 && versSortie !== null ? versSortie.allure : 0, forte: gardeForte(vue),
         apercu: apercu === null ? null : { pas: apercu.pas, restants: apercu.restants, duree: apercu.duree, cout: apercu.cout, auDela: auDelaApercu(vue, apercu.pas), payes: vue.trajets === undefined ? 0 : vue.trajets[TJ_APERCU * TJ_LARGEUR + TJ_COURUS], court: coeurCourt, refus: apercu.raison !== 0, horsCorps: apercu.raison === RAISONS.cibleInvalide, coeur: A[AA_K2] } });
       return { ...avec(texte, decisions), coeur, apercu, trajet: texte.trajet };
     }
