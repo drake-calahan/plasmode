@@ -47,13 +47,15 @@ test('T3-2, 2 : une forme loin du cœur part avec sa cellule touchée, sans un m
   } });
   assert.ok(loin > 50 && pres >= 1, `${loin}, ${pres}`);
 });
-test('T3-2, 2 : l\'aperçu d\'une forme touchée d\'un côté dit les cellules et le sucre de ce côté, et qu\'il n\'y en a qu\'un ; le jeu fait ce qu\'il a dit', () => {
-  let P = null, cible = null; jouerScripte('dedale', { graine: 3704, duree: 3600, suivre: Q => {
-    const m = mondeDe(Q); if (P !== null || m.tic % 300 !== 0 || m.tic === 0) return; const org = m.organismes[1], S = [], n = lireStructures(m, org, S);
-    for (let s = 0; s < n && P === null; s++) for (const c of S[s].cellules.subarray(0, S[s].nCellules)) { const q = { structure: S[s].id, x: c % m.L, y: Math.floor(c / m.L) }, k = brancheRendre(m, 1, q, []), sans = brancheRendre(m, 1, S[s].id, []); if (k > 10 && k !== sans) { cible = { ...q, n: k, sans }; P = restaurerPartie(lireLieu('dedale'), structuredClone(instantanePartie(Q))); break; } }
-  } }); assert.ok(P, 'un Tronc des deux côtés du cœur');
+test('T3-2, 2 : l\'aperçu d\'une forme touchée d\'un côté dit les cellules et le sucre de ce côté, et qu\'il n\'y en a qu\'un ; d\'une forme d\'un seul côté, il ne parle pas de côté ; le jeu fait ce qu\'il a dit', () => {
+  // la même photo : `cible`, une forme qui passe des deux côtés de ton cœur ou le porte ; `simple`, une forme d'un seul côté
+  let P = null, cible = null, simple = null; jouerScripte('dedale', { graine: 3704, duree: 3600, suivre: Q => {
+    const m = mondeDe(Q); if (P !== null || m.tic % 300 !== 0 || m.tic === 0) return; const org = m.organismes[1], S = [], n = lireStructures(m, org, S); cible = simple = null;
+    for (let s = 0; s < n; s++) for (const c of S[s].cellules.subarray(0, S[s].nCellules)) { const q = { structure: S[s].id, x: c % m.L, y: Math.floor(c / m.L) }, k = brancheRendre(m, 1, q, []), sans = brancheRendre(m, 1, S[s].id, []); if (k > 10) { if (k !== sans) cible ??= { ...q, n: k, sans }; else simple ??= { ...q, n: k, sans }; } }
+    if (cible !== null && simple !== null) P = restaurerPartie(lireLieu('dedale'), structuredClone(instantanePartie(Q)));
+  } }); assert.ok(P, 'un Tronc des deux côtés du cœur, et un d\'un seul');
   const dire = c => { const F = lancerFantome(P, { type: 'rendre', ...c }); avancerFantome(F, 10000); ecrireFantome(P, F); const t = prendreTrame(P); const v = creerLecteur().lire(t.buffer), A = [...v.apercuActe], q = [...v.fantome].filter(b => (b & 2) !== 0).length, l = net(texteFantome(v, { type: 'rendre', ...c })); rendreTrame(P, t.buffer); return { A, q, l }; };
   const { n, sans, ...c } = cible, a = dire(c); assert.deepEqual([a.A[AA_CODE], a.A[AA_X], a.A[AA_K2], a.q], [COMMANDES.rendre, n, 1, n]); assert.ok(a.l.includes(net(effetRetracter(n, a.A[AA_K1] / 1000, true))), a.l); assert.match(a.l, /de ce côté de ton cœur seulement/); conforme(effetRetracter(n, 12, true));
-  if (sans > 0) { const e = dire({ structure: c.structure }); assert.deepEqual([e.A[AA_X], e.A[AA_K2]], [sans, 0]); assert.doesNotMatch(e.l, /de ce côté/); }
+  const e = dire({ structure: simple.structure, x: simple.x, y: simple.y }); assert.deepEqual([e.A[AA_X], e.A[AA_K2], e.q], [simple.n, 0, simple.n]); assert.doesNotMatch(e.l, /de ce côté/); assert.match(e.l, /en 18 s/);
   evenements(P); soumettreJoueur(P, { type: 'rendre', ...c }); avancerPartie(P, 1); assert.deepEqual(evenements(P).filter(e => e.type === 'retracte' && e.org === 1).map(e => e.cellules), [n]);
 });

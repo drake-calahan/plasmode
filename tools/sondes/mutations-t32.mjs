@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const RE = 'src/logique/rendre.js', BR = 'src/logique/branche.js', FA = 'src/jeu/fantome.js', BE = 'src/interface/branche.js', CL = 'src/interface/controle.js', HU = 'src/interface/hud.js', TX = 'src/interface/textes/ordres.js',
+const RE = 'src/logique/rendre.js', CR = 'src/logique/croissance.js', BR = 'src/logique/branche.js', FA = 'src/jeu/fantome.js', BE = 'src/interface/branche.js', CL = 'src/interface/controle.js', HU = 'src/interface/hud.js', TX = 'src/interface/textes/ordres.js',
   bout = ['tests/rendre-bout-t32.test.mjs'], ecran = ['tests/rendre-ecran-t32.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -21,6 +21,10 @@ const MUTATIONS = [
   ['B2', 'les pas d\'une autre recherche', RE, 'pas = cellule ? monde.travail.branche.pas : pasDuCoeur(monde, org);', 'pas = monde.travail.branche.pas;', bout],
   ['B3', 'il part par la racine', RE, 'Math.min(RANG_MAX, pas[i] - fourche + 1)', 'Math.max(1, 200 - pas[i] + fourche)', bout],
   ['B4', 'les rangs comptent depuis le cœur, pas depuis la fourche', RE, 'pas[i] - fourche + 1)', 'pas[i] + 1)', bout],
+  ['B5', 'à rang égal, elles meurent ensemble', CR, ' | ((rendue[j] === r) & ouverte(monde, i, d) & seule));', ');', bout],
+  ['B6', 'à rang égal, sans appui, elles s\'attendent pour toujours', CR, 'seule = appui & (1 - basse(', 'seule = (1 - basse(', bout],
+  ['B7', 'un pas fermé compte pour un appui', CR, '(rendue[j] < r) & ouverte(monde, i, d); }', '(rendue[j] < r); }', bout],
+  ['B8', 'l\'aperçu promet le sucre d\'une part coupée du cœur', RE, 'if (dansBranche(marque[i]) !== 1 || monde.tDelie[i] >= 0) continue;', 'if (dansBranche(marque[i]) !== 1) continue;', bout],
   // P : la cellule touchée, dans la règle
   ['P1', 'la règle ignore la cellule touchée', RE, 'const cote = s === null ? null : coteTouche(monde, org, s, c.x, c.y);', 'const cote = null;', bout],
   ['P2', 'la branche estimée ignore la cellule touchée', RE, 'touchee ? structure.structure : structure), cote = s !== null && touchee ? coteTouche(monde, org, s, structure.x, structure.y) : null;', 'touchee ? structure.structure : structure), cote = null;', bout],

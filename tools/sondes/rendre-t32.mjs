@@ -8,7 +8,7 @@
 //   tic, genre ('mort' | 'structure', null si le doigt ne trouve rien), n (cellules), S (leur matière), promis (l'aperçu, « rendent N S en 18 s ») ;
 //   rendu18, rendu60 : ce que la règle a rendu (le recyclage de ce qui a fondu) moins ce que ses mortes ont laissé au sol ; reste18, reste60 : ce que le reste du corps et le Trésor ont de plus que sans l'ordre ;
 //   ruptures : [tic après l'ordre, cellules du bras coupées] où une de ses mortes a coupé le corps ; sol : ce que ses mortes ont laissé au sol ; fini : au bout de combien de tics il n'en reste rien (null) ;
-//   coeur : son cœur vit-il encore, et vivait-il sans l'ordre.
+//   deliees : les cellules du bras déjà coupées du cœur à l'ordre ; coeur : son cœur vit-il encore, et vivait-il sans l'ordre.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -33,7 +33,8 @@ export async function jouer(lieu, graine, { racine = ICI, duree = 600 } = {}) {
     const s = portent[Math.floor(tirer(graine, 100 + k) * portent.length)]; ordre = { type: 'rendre', structure: s.id, x: c % W, y: (c - c % W) / W }; o.genre = 'structure'; o.type = s.id.replace(/\d+$/, '');
   }
   if (ordre === null) return o;
-  const ap = new Float64Array(4); PA.apercuRetracter(A, o.genre === 'mort' ? { x: ordre.x, y: ordre.y } : ordre.structure, ap);
+  // l'aperçu de l'ordre qui part, cellule touchée comprise ; une copie d'avant ne la connaît pas
+  const ap = new Float64Array(4); PA.apercuRetracter(A, o.genre === 'mort' ? { x: ordre.x, y: ordre.y } : racine === ICI ? { structure: ordre.structure, x: ordre.x, y: ordre.y } : ordre.structure, ap);
   // le reste du corps : ses cellules reliées hors du bras, et ses Trésors ; ce que tient la cellule i
   const c0 = org.P.composition[0], tissu = (w, i) => c0 * w.m[i] + w.mtEcart[0][i], tient = (w, g, i) => tissu(w, i) + (g.P.capacite[0] * w.m[i] + g.P.capaciteVeine[0] * w.vol[i]) * w.facteurC[i] * w.phi[0][i] + w.provision[0][i] + w.chantier[0][i];
   const reste = P => { const w = PA.mondeDe(P), g = w.organismes[1]; let q = 0; if (!g) return 0; for (let k = 0; k < g.n; k++) { const i = g.liste[k]; if (w.tDelie[i] < 0 && !B.has(i)) q += tient(w, g, i); } for (const h of g.etat.coeurs) q += h.tresor[0]; return q; };
@@ -41,11 +42,13 @@ export async function jouer(lieu, graine, { racine = ICI, duree = 600 } = {}) {
   PA.evenements(A); PA.soumettreJoueur(A, demande); PA.avancerPartie(A, 1); PA.avancerPartie(T, 1);
   const pris = PA.evenements(A).find(e => e.type === 'retracte' && e.org === 1); if (!pris) return { ...o, genre: 'refus' };
   B = new Set(); for (let k = 0; k < org.n; k++) if (m.rendue[org.liste[k]] !== 0) B.add(org.liste[k]);
-  o.n = B.size; o.S = ap[1]; o.promis = ap[2]; o.ruptures = []; o.sol = 0; o.fini = null; const recy = ap[1] > 0 ? ap[2] / ap[1] / 0.950212931632136 : 0.8; let M0 = 0; for (const i of B) M0 += tissu(m, i);
-  const vives = new Set(B), sols = new Map([...B].map(i => [i, m.reserve[0][i]])), fondu = () => { let q = 0; for (const i of vives) q += tissu(m, i); return M0 - q; };
+  o.n = B.size; o.S = ap[1]; o.promis = ap[2]; o.ruptures = []; o.sol = 0; o.fini = null; const recy = ap[1] > 0 ? ap[2] / ap[1] / 0.950212931632136 : 0.8; let M0 = 0;
+  // ce qui est coupé du cœur ne lui rend rien : ces cellules-là ne comptent ni dans ce qui est rendu, ni dans ce qui tombe au sol
+  const reliee = new Set([...B].filter(i => m.tDelie[i] < 0)); o.deliees = B.size - reliee.size; for (const i of reliee) M0 += tissu(m, i);
+  const vives = new Set(B), sols = new Map([...B].map(i => [i, m.reserve[0][i]])), fondu = () => { let q = 0; for (const i of vives) if (reliee.has(i)) q += tissu(m, i); return M0 - q; };
   for (let t = 2; t <= duree; t++) {
     if (PA.avancerPartie(A, 1) === 0) break; PA.avancerPartie(T, 1); const ev = PA.evenements(A); PA.evenements(T);
-    for (const i of vives) if (m.proprio[i] !== 1) { o.sol += Math.max(0, m.reserve[0][i] - sols.get(i)); vives.delete(i); } else sols.set(i, m.reserve[0][i]);
+    for (const i of vives) if (m.proprio[i] !== 1) { if (reliee.has(i)) o.sol += Math.max(0, m.reserve[0][i] - sols.get(i)); vives.delete(i); } else sols.set(i, m.reserve[0][i]);
     for (const e of ev) if (e.type === 'rupture' && B.has(e.cellule)) o.ruptures.push([t, detachees(m, org, vives)]);
     if (o.fini === null && vives.size === 0) o.fini = t;
     if (t === 180 || t === duree) { const n = t === 180 ? '18' : '60'; o[`rendu${n}`] = recy * fondu() - o.sol; o[`reste${n}`] = reste(A) - reste(T); }

@@ -4,12 +4,13 @@
 // La mesure (200 parties, cinq lieux) : tools/sondes/rendre-t32.mjs et docs/v2/s1/releves/t32-rendre.jsonl. Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t32.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { avancer } from '../src/logique/monde.js';
+import { avancer, retirer } from '../src/logique/monde.js';
+import { naitre } from '../src/logique/corps.js';
 import { apercuRendre, brancheRendre, rendre } from '../src/logique/rendre.js';
 import { pasDuCoeur, RAYON_COEUR } from '../src/logique/branche.js';
 import { lireStructures } from '../src/logique/structures/api.js';
 import * as PA from '../src/jeu/partie.js';
-import { jouerScripte } from '../tools/automates/scriptes.mjs';
+import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
 import { mondeDessin, veine, grain, coeur, passer, poserArete, parType } from './aides-structures.mjs';
 import { jouer } from '../tools/sondes/rendre-t32.mjs';
 
@@ -50,6 +51,22 @@ test('T3-2, 1 : sur de vraies parties, au Détour et à Premier contact, un bras
   }
 });
 
+// (mesuré, Premier contact, graine 3729 : une cellule d'Azur prend un coin du bras, la diagonale se ferme, et une cellule n'a plus pour voisine que son égale ; mortes au même tic, 42 S tombaient au sol)
+test('T3-2, 1 : deux cellules du même rang, dont l\'une ne touche plus que l\'autre : elle part d\'abord, et rien ne tombe au sol', () => {
+  const d = dessin(), m = d.monde, fin = d.bras.at(-1), egale = fin + 1, coin = egale - m.L; assert.ok(naitre(m, d.org, egale, 1)); avancer(m); m.evenements.length = 0; d.bras.push(egale); for (const i of d.bras) m.m[i] = 1;
+  rendre(m, { org: 1, structure: d.V.id }); assert.deepEqual([m.rendue[fin], m.rendue[egale]], [8, 8]); m.mur[coin] = 1;
+  const r = fondre(d, 400); assert.deepEqual(r.morts.slice(0, 3), [8, 7, 6]); assert.ok(Math.abs(r.sol) < 1e-9, `${r.sol} S au sol`); assert.equal(r.ruptures, 0);
+});
+// (mesuré, Premier contact, graine 3723, et le dédale, graine 3724 : une part coupée du cœur se rend, l'aperçu promettait 10 S, et rien ne revenait)
+test('T3-2, 1 : une part coupée de ton cœur ne lui rend rien, et l\'aperçu ne lui promet rien', () => {
+  const d = dessin(), m = d.monde, avant = new Float64Array(4), apres = new Float64Array(4); assert.ok(apercuRendre(m, 1, d.V.id, avant)); assert.ok(avant[2] > 0.5 * avant[1]);
+  for (const i of d.bras.slice(4)) m.tDelie[i] = m.tic; assert.ok(apercuRendre(m, 1, d.V.id, apres));
+  const M = d.bras.slice(0, 4).reduce((t, i) => t + d.org.P.composition[0] * m.m[i] + m.mtEcart[0][i], 0); assert.equal(apres[0], avant[0]); assert.ok(Math.abs(apres[1] - M) < 1e-9, `${apres[1]} pour ${M}`); assert.ok(Math.abs(apres[2] / apres[1] - avant[2] / avant[1]) < 1e-9);
+  for (const i of d.bras) m.tDelie[i] = m.tic; assert.ok(apercuRendre(m, 1, d.V.id, apres)); assert.deepEqual([...apres], [avant[0], 0, 0, 0]);
+  // coupée pour de bon (sa première cellule ôtée), elle fond quand même : ses cellules n'ont plus de rang, aucune n'attend l'autre
+  const e = dessin(); retirer(e.monde, e.bras.shift()); rendre(e.monde, { org: 1, structure: e.V.id }); assert.deepEqual(e.bras.map(i => e.monde.rendue[i]), e.bras.map(() => 1)); assert.equal(fondre(e, 400).morts.length, e.bras.length);
+});
+
 // ---------------------------------------------------------------- 2. l'arrière seul
 // un tronc de 40 cellules entre deux flocons, le cœur en son milieu : le jeu y voit un Tronc qui passe des deux côtés du cœur, un Pont de chaque côté, et une charnière sous le cœur
 function autour() {
@@ -75,12 +92,14 @@ test('T3-2, 2 : sur le cœur, ou à deux pas de lui, une structure qui le porte 
   assert.equal(brancheRendre(d.monde, 1, { structure: d.CH.id, x: 35, y }, []), -1);
 });
 test('T3-2, 2 : sur de vraies parties, où qu\'on touche une structure, ce qui reste garde son chemin au cœur, et un bras d\'un seul côté se rend comme avant', () => {
-  let scinde = 0, avecCoeur = 0, entier = 0;
+  let scinde = 0, avecCoeur = 0, entier = 0, commande = 0;
   for (const [lieu, graine] of [['dedale', 3704], ['contact', 3703], ['carmin', 3702], ['detour', 3703]]) jouerScripte(lieu, { graine, duree: 3600, suivre: P => {
     const m = PA.mondeDe(P); if (m.tic % 900 !== 0 || m.tic === 0) return; const org = m.organismes[1], S = [], n = lireStructures(m, org, S), pas = Int32Array.from(pasDuCoeur(m, org)), W = m.L;
     for (let s = 0; s < n; s++) { const E = [...S[s].cellules.subarray(0, S[s].nCellules)], sans = [], refus = brancheRendre(m, 1, S[s].id, sans) < 0;
       for (const c of [E[0], E[E.length >> 1], E[E.length - 1]]) { const B = [], k = brancheRendre(m, 1, { structure: S[s].id, x: c % W, y: (c - c % W) / W }, B); if (k < 0) { assert.ok(refus && pas[c] <= RAYON_COEUR, `${lieu}, ${S[s].id}`); continue; }
         const b = new Set(B.slice(0, k)); if (!refus && k === sans.length) { assert.deepEqual([...b], sans); entier++; continue; }
+        // une structure qui porte le cœur, touchée loin de lui : la commande passe, et prend ce que la recherche a dit
+        if (refus && commande++ === 0) { const Q = PA.restaurerPartie(lireLieu(lieu), structuredClone(PA.instantanePartie(P))); PA.evenements(Q); PA.soumettreJoueur(Q, { type: 'rendre', structure: S[s].id, x: c % W, y: (c - c % W) / W }); PA.avancerPartie(Q, 1); assert.deepEqual(PA.evenements(Q).filter(e => e.org === 1 && (e.type === 'retracte' || e.type === 'refus')).map(e => [e.type, e.cellules]), [['retracte', k]], `${lieu} ${m.tic} ${S[s].id}`); }
         if (refus) avecCoeur++; scinde++; assert.ok(b.has(c)); if (!refus) assert.ok(k < sans.length);
         // elle ne se partage que si elle a vraiment un autre côté : sa racine contre le cœur n'en est pas un
         if (!refus) assert.ok(E.some(i => !b.has(i) && pas[i] > RAYON_COEUR), `${lieu} ${m.tic} ${S[s].id} : ${k} cellules sur ${sans.length}, sans autre côté`);
@@ -88,5 +107,5 @@ test('T3-2, 2 : sur de vraies parties, où qu\'on touche une structure, ce qui r
         const R = relies(m, org, b); for (let q = 0; q < org.n; q++) { const i = org.liste[q]; if (!b.has(i) && pas[i] >= 0) assert.ok(R.has(i), `${lieu} ${m.tic} ${S[s].id} : ${i}`); }
       } }
   } });
-  assert.ok(scinde >= 5 && avecCoeur >= 1 && entier >= 20, JSON.stringify([scinde, avecCoeur, entier]));
+  assert.ok(scinde >= 5 && commande >= 1 && avecCoeur >= 1 && entier >= 20, JSON.stringify([scinde, avecCoeur, entier]));
 });

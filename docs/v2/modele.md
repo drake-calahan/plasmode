@@ -1225,6 +1225,9 @@ Cahier du jalon 2, § 3.10.5. Commande `{ type: 'rendre', org, structure }` (not
 - **Structure** : son identifiant (`'VD1'`, celui de `lireStructures`) ou son numéro, s'il n'est porté que par une seule
   structure visible de org (le numéro est propre à chaque type) ; sinon refus 16 (« structure inconnue »). Une cellule de
   cœur dans son empreinte : refus 3. Une branche déjà rendue tout entière : refus 16. Un refus laisse l'état intact.
+- **À rang égal** (lot T3-2, `retenir`) : une cellule qui touche encore plus bas qu'elle attend sa voisine de même rang qui n'a plus d'appui, un coin pris par une rivale ayant fermé leur
+  diagonale. Mortes au même tic, la seconde n'avait plus personne à qui léguer son sucre.
+- **Une part coupée du cœur** ne lui rend rien : son sucre tombe au sol, et l'aperçu ne le compte pas (lot T3-2, `apercuRendre`).
 - **L'arrière seul** (lot T3-2, décision 242 b) : `{ type: 'rendre', org, structure, x, y }` dit aussi la cellule touchée. À plus de `RAYON_COEUR` = 2 pas d'un
   cœur, elle a un côté : les cellules qui la rejoignent sans repasser si près de lui (`coteDuCoeur`, branche.js). Si la structure passe aussi de l'autre côté, ou porte le cœur, seule sa
   part de ce côté fait l'empreinte ; une racine à 2 pas ou moins du cœur n'est pas un autre côté, et part avec le bras. Sans `x, y`, ou avec une cellule qui n'est pas de la structure : la structure entière, comme avant. Les rivales, l'expert et les automates n'envoient pas `x, y`.

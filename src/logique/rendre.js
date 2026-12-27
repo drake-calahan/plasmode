@@ -221,7 +221,7 @@ export function brancheRendre(monde, o, structure, sortie) {
 
 /**
  * L'aperçu de Rétracter (§ 5.8 ; décision 45) pour la structure `structure` de l'organisme o : sortie (Float64Array(4)) =
- * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0), 0,8 × (1 − e^−3) de cette matière (le
+ * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0 ; T3-2 : de ses cellules reliées au cœur), 0,8 × (1 − e^−3) de cette matière (le
  * recyclage du jeu : 0,95 avec l'Autotomie, lot E1b),
  * P.recyclage (0,6, la résorption) × (1 − e^(−18/P.tauTissu))]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).
  * Ne change rien au monde. (T2b-1b) `structure` : aussi `{ x, y }`, la cellule d'une branche morte ; (T3-2) ou `{ structure, x, y }`, une structure et sa cellule touchée.
@@ -241,7 +241,7 @@ export function apercuRendre(monde, o, structure, sortie) {
   let M = 0, MR = 0;
   const e0 = monde.mtEcart[0];
   for (let a = 0; a < org.n; a++) {
-    const i = liste[a]; if (dansBranche(marque[i]) !== 1) continue;
+    const i = liste[a]; if (dansBranche(marque[i]) !== 1 || monde.tDelie[i] >= 0) continue;   // (T3-2) une part coupée du cœur ne lui rend rien : son sucre tombe au sol
     const x = c0 * monde.m[i] + e0[i]; M += x;
     if (mode === 2) { monde.appels.parametresCellule(monde, o, i, JEU_FONTE); MR += JEU_FONTE[PC.recyclage] * x; }
   }
