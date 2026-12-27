@@ -1,0 +1,99 @@
+// Lot T3-6, décision 258 (b) et (c) du J3 (cahier, § 0.140 ; docs/v2/s1/lot-t3-6.md) : à Carmin, l'écran dit au plus une chose à la fois : elle vient à un flocon, elle mange le tien, ta colonie n'est plus
+// reliée ; et l'Objectif montre laquelle est partie. Tout vient du champ 62 ; hors d'un objectif de stock, pas une ligne de plus. Mutations : tools/sondes/mutations-t36.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/logique/trame-format.js';
+import { creerVenuesRivale, SILENCE_VENUE } from '../src/interface/venues-rivale.js';
+import { creerRessenti } from '../src/interface/ressenti.js';
+import { creerGain } from '../src/interface/gain.js';
+import { modeleHud, disposition } from '../src/interface/hud.js';
+import { creerCamera, redimensionner } from '../src/interface/camera.js';
+import { ecranDuLieu } from '../src/jeu/page.js';
+import { lireLieu } from '../tools/automates/scriptes.mjs';
+import { trameEveil, goutte } from './aides/eveil-trame.mjs';
+import { creerLecteur } from '../src/interface/lecteur-trame.js';
+import { pageDe } from './aides/signes-206.mjs';
+
+const CARMIN = 3, LIEU = ecranDuLieu(lireLieu('carmin')), { vient, bord, dessus } = F.ETATS_VENUE, { sans, reliee, coupee } = F.ETATS_COLONIE, STOCK = F.OBJECTIFS.stock;
+/** Une vue au tic donné : les venues ([numero, etat, tes cases, colonie, côté]), les colonies ([numero, etat, cases]) ; `type` : celui de l'objectif. */
+function vue(tic, venues = [], colonies = [[7, reliee, 5], [8, reliee, 5]], { type = STOCK, souche = CARMIN, gisements } = {}) {
+  const v = creerLecteur().lire(trameEveil({ corps: goutte(52, 52), etrangers: [[70, 70, 2]], epingles: [], tic, ...(gisements ? { gisements } : {}), s1: { rivale: [2, souche], venues, colonies } }));
+  v.objectifActe.set([type, 0, 0, 100, 0, 0, 0, 7200]); return v;
+}
+/** Le suivi, avec les noms de la page : `dire(vues…)` rend les lignes nées à chaque vue. */
+function suivi() { const V = creerVenuesRivale(creerGain(LIEU).nom); return { V, dire: (...vs) => vs.map(v => V.trame(v).map(a => a.texte)) }; }
+const N = 1, S = 2, C1 = 7, C2 = 8;
+
+test('258 (b) : elle vient à un flocon de ton côté, ou au tien : une ligne, une fois, sous son nom et le sien', () => {
+  const { dire } = suivi();
+  assert.deepEqual(dire(vue(100), vue(110, [[S, vient, 0, 0, 1]]), vue(120, [[S, vient, 0, 0, 1]]), vue(130, [[S, bord, 0, 0, 1]])), [[], ['Carmin vient au flocon du bas à gauche.'], [], []]);
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[N, vient, 4, 0, 1]])).at(-1), ['Carmin vient à ton flocon du haut à gauche.']);
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[C1, vient, 4, 1, 1]])).at(-1), ['Carmin vient à ta colonie de gauche.']); assert.deepEqual(suivi().dire(vue(100), vue(110, [[C2, bord, 0, 1, 1]])).at(-1), ['Carmin vient à la colonie du bas.']);
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[N, vient, 4, 0, 1]], undefined, { souche: 2 })).at(-1), ['Azur vient à ton flocon du haut à gauche.']);
+  // un flocon de son côté, où tu n'as rien : c'est chez elle
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[5, vient, 0, 0, 0]])).at(-1), []); assert.deepEqual(suivi().dire(vue(100), vue(110, [[5, vient, 2, 0, 0]])).at(-1), ['Carmin vient à ton flocon du haut à droite.']);
+});
+
+test('258 (b) : la même venue ne se redit pas avant une minute ; la ligne part quand elle n\'est plus vraie', () => {
+  const { V } = suivi(); V.trame(vue(100)); const [a] = V.trame(vue(110, [[S, vient, 0, 0, 1]])); assert.equal(a.tient(), true);
+  V.trame(vue(130)); assert.equal(a.tient(), true); V.trame(vue(150)); assert.equal(a.tient(), false);      // (un ralentissement de trois secondes ne la tait pas)
+  assert.deepEqual(V.trame(vue(400, [[S, vient, 0, 0, 1]])), []); assert.equal(V.trame(vue(110 + SILENCE_VENUE, [[S, vient, 0, 0, 1]])).length, 1);
+});
+
+test('258 (b) : elle mange ton flocon, à son premier contact ; pas celui où tu n\'as rien, sauf de ton côté', () => {
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[S, dessus, 5, 0, 1]]), vue(120, [[S, dessus, 5, 0, 1]])), [[], ['Carmin mange ton flocon du bas à gauche.'], []]);
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[S, dessus, 0, 0, 1]])).at(-1), ['Carmin mange le flocon du bas à gauche.']); assert.deepEqual(suivi().dire(vue(100), vue(110, [[5, dessus, 0, 0, 0]])).at(-1), []);
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[C1, dessus, 5, 1, 1]])).at(-1), ['Carmin mange ta colonie de gauche.']);
+  // une partie reprise ne redit pas ce qui dure
+  assert.deepEqual(suivi().dire(vue(3000, [[S, dessus, 5, 0, 1]]), vue(3010, [[S, dessus, 5, 0, 1]])), [[], []]);
+});
+
+test('258 (b) : ta colonie est coupée de ton corps : dit au tic même, avant tout le reste, et cela presse', () => {
+  const { V } = suivi(); V.trame(vue(100)); const l = V.trame(vue(101, [[S, vient, 0, 0, 1]], [[C1, coupee, 5], [C2, reliee, 5]]));
+  assert.deepEqual(l.map(a => [a.texte, a.presse]), [['Ta colonie de gauche est coupée de ton corps : ton stock ne la compte plus.', true]]);
+  // l'autre ligne attend que celle-là ait été lue
+  assert.deepEqual(V.trame(vue(130, [[S, vient, 0, 0, 1]], [[C1, coupee, 5], [C2, reliee, 5]])), []); assert.equal(V.trame(vue(162, [[S, vient, 0, 0, 1]], [[C1, coupee, 5], [C2, reliee, 5]])).length, 1);
+  // ses dernières cases mortes d'un coup, et deux colonies au même tic
+  assert.deepEqual(suivi().dire(vue(100), vue(101, [], [[C1, reliee, 5], [C2, sans, 0]])).at(-1), ['Tu n\'as plus de cellule sur ta colonie du bas : ton stock ne la compte plus.']);
+  assert.deepEqual(suivi().dire(vue(100), vue(101, [], [[C1, coupee, 5], [C2, sans, 0]])).at(-1), ['Tes 2 colonies ne tiennent plus à ton corps : ton stock ne les compte plus.']);
+  // celle qu'il ne comptait pas encore ne part pas ; celle qui revient peut repartir, et cela se redit
+  assert.deepEqual(suivi().dire(vue(100, [], [[C1, sans, 0], [C2, sans, 0]]), vue(101, [], [[C1, coupee, 2], [C2, sans, 0]])), [[], []]);
+  assert.equal(suivi().dire(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]]), vue(120), vue(140, [], [[C1, coupee, 5], [C2, reliee, 5]])).flat().length, 2);
+});
+
+test('258 (b) : au plus une chose à la fois : la tienne d\'abord, puis la plus proche ; l\'autre six secondes après, si elle est encore vraie', () => {
+  const { dire } = suivi(), deux = [[S, vient, 0, 0, 1], [N, bord, 5, 0, 1]];
+  assert.deepEqual(dire(vue(100), vue(110, deux), vue(140, deux), vue(171, deux)), [[], ['Carmin vient à ton flocon du haut à gauche.'], [], ['Carmin vient au flocon du bas à gauche.']]);
+  assert.deepEqual(suivi().dire(vue(100), vue(110, [[N, vient, 5, 0, 1], [S, dessus, 5, 0, 1]])).at(-1), ['Carmin mange ton flocon du bas à gauche.']);
+});
+
+test('258 (e) : hors d\'un objectif de stock, pas une ligne ; sans rivale non plus', () => {
+  for (const type of [0, F.OBJECTIFS.rivale, F.OBJECTIFS.sortie]) assert.deepEqual(suivi().dire(vue(100, [], undefined, { type }), vue(110, [[S, vient, 5, 0, 1]], [[C1, coupee, 5]], { type })), [[], []]);
+  const v = vue(110, [[S, vient, 5, 0, 1]]); v.rivale.fill(-1); assert.deepEqual(suivi().dire(vue(100), v).at(-1), []);
+});
+
+test('258 (b) : le ressenti les porte au carnet ; la coupe qui l\'a causée se dit après elle', () => {
+  const r = creerRessenti(LIEU); r.trame(vue(100)); r.trame(vue(110, [[S, vient, 0, 0, 1]])); assert.deepEqual(r.annonces().map(a => a.texte), ['Carmin vient au flocon du bas à gauche.']);
+  r.trame(vue(111, [], [[C1, coupee, 5], [C2, reliee, 5]])); assert.equal(r.annonces().at(-1).texte, 'Ta colonie de gauche est coupée de ton corps : ton stock ne la compte plus.');
+});
+
+/** Le panneau Objectif de la page, après ces vues. */
+function panneau(...vs) { const r = creerRessenti(LIEU), d = disposition(1400, 966, { j2: true, u1: true }), camera = creerCamera({ largeur: 114, hauteur: 114, j2: true }); redimensionner(camera, 1400, 966); let m = null; for (const v of vs) { r.trame(v); m = modeleHud({ vue: v, camera, disposition: d, lieuEcran: LIEU, venues: r.modele.venues }); } return m.bandeau.panneau; }
+
+test('258 (c) : l\'Objectif montre la colonie partie, sa pastille grisée et son mot, jusqu\'à ce qu\'elle revienne', () => {
+  const avant = panneau(vue(100)); assert.equal(avant.condition, '2 colonies à plus de 60 P'); assert.deepEqual([avant.pastilles.total, avant.pastilles.grises], [2, 0]);
+  const p = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]])); assert.equal(p.condition, 'Colonie de gauche coupée'); assert.equal(p.pastilles.grises, 1);
+  const q = panneau(vue(100), vue(101, [], [[C1, reliee, 5], [C2, coupee, 5]]), vue(900, [], [[C1, reliee, 5], [C2, sans, 0]])); assert.equal(q.condition, 'Colonie du bas perdue'); assert.equal(q.pastilles.grises, 2);
+  const deux = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, sans, 0]])); assert.equal(deux.condition, '2 colonies parties'); assert.equal(deux.pastilles.grises, 3);
+  const retour = panneau(vue(100), vue(101, [], [[C1, coupee, 5], [C2, reliee, 5]]), vue(160)); assert.equal(retour.condition, '2 colonies à plus de 60 P'); assert.equal(retour.pastilles.grises, 0);
+  // une colonie que tu n'as jamais eue n'est pas partie
+  assert.equal(panneau(vue(100, [], [[C1, reliee, 5], [C2, sans, 0]])).condition, '2 colonies à plus de 60 P');
+});
+
+test('258 (b) : sur la carte, le mot de la ligne est au flocon qu\'elle nomme, un seul, et la souris le dit', () => {
+  const g = [{ numero: S, x: 34, y: 84, rayon: 2, reste: 300, resteInitial: 400 }, { numero: N, x: 34, y: 30, rayon: 2, reste: 300, resteInitial: 400 }], o = { gisements: g }, avant = [vue(100, [], undefined, o)], deux = [[S, vient, 0, 0, 1], [N, vient, 0, 0, 1]];
+  const page = v => pageDe(v, { avant, ressenti: creerRessenti(LIEU) }), vient1 = page(vue(110, deux, undefined, o)), mange = page(vue(110, [[S, dessus, 5, 0, 1]], undefined, o)), rien = page(vue(110, [], undefined, o));
+  const mots = p => p.N.mots.filter(t => /Carmin/.test(t)); assert.deepEqual(mots(vient1).map(t => t.replace(/\u00a0/g, ' ')), ['Carmin vient ici']); assert.deepEqual(mots(mange).map(t => t.replace(/\u00a0/g, ' ')), ['Carmin mange ici']); assert.deepEqual(mots(rien), []);
+  // hors d'un objectif de stock, rien
+  assert.deepEqual(mots(page(vue(110, deux, undefined, { ...o, type: F.OBJECTIFS.rivale }))), []);
+});
