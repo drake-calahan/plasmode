@@ -9,6 +9,7 @@ import { tracerRessenti } from '../src/interface/ressenti.js';
 import { RAYON_TETE, SOMMET_EPINGLE, TETE_EPINGLE } from '../src/interface/selection.js';
 import { GENRES_INTENTION as G, OR_LARGEUR, TYPES_EPINGLE, creerLecteur } from '../src/interface/lecteur-trame.js';
 import { versEcran } from '../src/interface/camera.js';
+import { pageDesSignes } from '../src/interface/legende-signes.js';
 import { legendeSignes } from '../src/interface/textes/signes.js';
 import { trameEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -40,6 +41,7 @@ test('232 d : l\'ordre d\'Azur est ton épingle, en bleu : la même goutte, la m
     const { q: a, T } = carteDe(vue([], { epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }] }), l, h), p = versEcran(a.camera, 60.5, 40.5), la = t => t.quoi === 'plein' && t.chemins.length === 1, mienne = T.filter(la).map(t => boite(t.chemins[0])).filter(b => Math.abs(b[3] - p.y) <= 1 && Math.abs((b[0] + b[2]) / 2 - p.x) <= 1 && b[3] - b[1] > 15);
     assert.equal(mienne.length, 1, `${l} : ton épingle est tracée`); const M = mienne[0], taille = b => [b[2] - b[0], b[3] - b[1]]; assert.ok(pres(taille(M), [2 * RAYON_TETE, SOMMET_EPINGLE], 0.3));
     const b = pageDe(vue([ORDRE]), { l, h }), [o] = ordres(b); assert.ok(o, `${l}`); assert.equal(o.couleur, BLEU);
+    assert.ok(o.l >= 2 * RAYON_TETE && o.h >= SOMMET_EPINGLE, `${l} : sa place, ${o.l} sur ${o.h}, tient tout son dessin`); for (const u of [-0.9, 0.9]) assert.match(net(b.signes.phraseSous(o.ax + u * RAYON_TETE, o.ay - TETE_EPINGLE)), /Azur/, `${l} : sa tête se touche d'un bord à l'autre`);
     const S = signesDe(b), bleus = S.filter(t => la(t) && t.couleur === BLEU).map(t => boite(t.chemins[0])); assert.equal(bleus.length, 1, `${l} : un seul plein bleu`);
     assert.ok(pres(taille(bleus[0]), taille(M), 0.3), `${l} : ${taille(bleus[0])}, la tienne ${taille(M)} ; forme d'avant : un losange de 13 px sur une tige`); assert.ok(Math.hypot((bleus[0][0] + bleus[0][2]) / 2 - o.ax, bleus[0][3] - o.ay) <= 0.6, 'sa pointe sur la case');
     // la tête est ronde : à la hauteur de son centre, elle est la plus large
@@ -87,4 +89,25 @@ test('232 d : deux croix qui se toucheraient n\'en font qu\'une ; loin l\'une de
 });
 test('232 d : une croix que l\'autre cache se touche encore, et dit encore ce qui l\'a faite', () => {
   const q = coupee([[62, 52], [62, 53]], TAILLES[0]); assert.ok(q.s.ressenti.coutures.some(k => k.x === 62 && k.y === 53)); assert.match(net(q.au(62, 53)), /^Rompu ici|coupe|coupé/i);
+});
+/** La même page, ses ruptures posées en px de l'écran, comptées depuis la croix du bras coupé : ce qui se trace. */
+const posees = (q, places) => { const [o] = q.s.ressenti.croix, k = q.s.ressenti.traits.find(t => t.coupe); q.s.ressenti.croix = places.map(([x, y]) => ({ ...o, x: k.xc + x, y: k.yc + y })); return croix(q); };
+test('232 d : deux croix se touchent quand leurs dessins se touchent, dans les deux sens à la fois, à l\'échelle de l\'écran', () => {
+  for (const T of TAILLES) {
+    const q = coupee([[62, 52]], T), e = q.d.e, d = 20 * e, n = places => posees(q, places).length;   // 20 px à l'échelle 1 : la croix et son bord sombre
+    assert.deepEqual([n([[0.9 * d, 0.9 * d]]), n([[1.1 * d, 0]]), n([[0, 1.1 * d]])], [1, 2, 2], `${T[0]} : contre celle du bras coupé`);
+    // loin d'elle, entre deux ruptures : l'une contre l'autre, une ; à la même hauteur ou l'une sous l'autre, deux
+    assert.deepEqual([n([[200, 200], [200 + 0.9 * d, 200]]), n([[200, 200], [200 + 3 * d, 200]]), n([[200, 200], [200, 200 + 3 * d]])], [2, 3, 3], `${T[0]} : entre deux ruptures`);
+    // une croix que celle du bras coupé remplace n'en efface pas une troisième, qui ne touche rien de tracé
+    assert.equal(n([[0.8 * d, 0], [1.6 * d, 0]]), 2, `${T[0]} : de proche en proche`);
+  }
+});
+test('232 d : seul un bras coupé remplace la croix d\'une rupture : dans le coin de l\'écran, un bras entier n\'en cache aucune', () => {
+  const q = coupee([[62, 52]], TAILLES[0]), [o] = q.s.ressenti.croix; q.s.ressenti.traits = q.s.ressenti.traits.map(t => ({ ...t, coupe: false, xc: 0.5, yc: 0.5 })); q.s.ressenti.croix = [{ ...o, x: 6, y: 6 }]; assert.equal(croix(q).length, 1);
+});
+test('232 d : la page « Les signes » dessine ce que la carte dessine : l\'épingle bleue, le cœur plein, et le même losange évidé', () => {
+  const traces = {}; let T = null; const element = () => ({ style: {}, setAttribute(nom, x) { if (nom === 'data-signe') traces[x] = T = []; }, getContext() { const t = toile(), la = T; return new Proxy(t.c, { get: (o, k) => (k === 'canvas' ? null : o[k]), set: (o, k, v) => { o[k] = v; la.lus = t.T; return true; } }); } });
+  pageDesSignes(() => element(), ['appel', 'poussee', 'morsure']); const de = cle => traces[cle].lus ?? [], pleins = (cle, c) => de(cle).filter(t => t.quoi === 'plein' && t.couleur === c);
+  const [goutte1, ...plus] = pleins('ordreAzur', BLEU); assert.ok(goutte1, 'l\'épingle bleue'); assert.equal(plus.length, 0); const b = boite(goutte1.chemins[0]); assert.ok(b[3] - b[1] > 1.3 * (b[2] - b[0]), 'une goutte, sa pointe en bas'); assert.equal(pleins('ordreAzur', COULEURS_SIGNES.or).length, 0);
+  assert.equal(pleins('coeurAzur', BLEU).length, 1, 'un cœur vu : plein'); assert.equal(pleins('coeurPerdu', BLEU).length, 0, 'vu plus tôt : évidé'); assert.ok(de('coeurPerdu').filter(t => t.quoi === 'trait' && t.couleur === BLEU).length >= 2, 'son losange et son cœur, au trait');
 });

@@ -1,5 +1,5 @@
-// PLASMODE v2 — les mutations du lot T2b-13 (décision 232 d du cahier du J3, § 0.114 et 0.115 ; docs/v2/s1/lot-t2b-13.md), sur le modèle de mutations-t2b4.mjs.
-// E : l'ordre d'Azur, ton épingle en bleu ; X : une seule croix ; C : un cœur d'Azur, vu, second, ou vu plus tôt ; R : le cercle en tirets, son départ seul ; P : « Son cœur n'est pas en vue » ; L : la page « Les signes ».
+// PLASMODE v2 — les mutations du lot T2b-13 (décisions 232 d et 233 du cahier du J3, § 0.114 et 0.115 ; docs/v2/s1/lot-t2b-13.md), sur le modèle de mutations-t2b4.mjs.
+// E : l'ordre d'Azur, ton épingle en bleu ; X : une seule croix ; C : un cœur d'Azur, vu, second, ou vu plus tôt ; R : le cercle en tirets, son départ seul ; P : « Son cœur n'est pas en vue » ; L : la page « Les signes » ; U : un bras qui s'use, ou dont la voie est barrée (233 a) ; J : le juge des vérités (233 b).
 // Relevé : docs/v2/s1/releves/t2b13-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b13.mjs <copie> [--json] [--seules=E1,X2,…]
@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const DE = 'src/interface/dessins-signes.js', SI = 'src/interface/signes.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js', CP = 'src/interface/coeur-perdu.js', VU = 'src/interface/vue-ecran.js';
-const TS = 'src/interface/textes/signes.js', A1 = 'src/interface/textes/acte1.js', HU = 'src/interface/hud.js', VA = 'src/interface/vivres-azur.js', PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', PJ = 'src/jeu/principal.js';
-const signes = ['tests/signes-azur-232.test.mjs'], coeur = ['tests/coeur-azur-232.test.mjs'];
+const TS = 'src/interface/textes/signes.js', A1 = 'src/interface/textes/acte1.js', HU = 'src/interface/hud.js', VA = 'src/interface/vivres-azur.js', PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', PJ = 'src/jeu/principal.js', AR = 'src/interface/arret.js', VE = 'tools/sondes/verites-204.mjs';
+const signes = ['tests/signes-azur-232.test.mjs'], coeur = ['tests/coeur-azur-232.test.mjs'], usure = ['tests/usure-233.test.mjs'], arret = [...usure, 'tests/arret-183.test.mjs'];
 
 const MUTATIONS = [
   ['E1', 'sa tête est plus petite que la tienne', DE, 'RAYON = RAYON_TETE / DEMI_EPINGLE', 'RAYON = 0.7 * RAYON_TETE / DEMI_EPINGLE', signes],
@@ -61,7 +61,7 @@ const MUTATIONS = [
   ['R7', 'une lentille ouverte ne rend pas son nom', LE, 'sortie.azur.corps && (sortie.azur.muette || u1 !== true)) sortie.azur = null;', 'sortie.azur.corps) sortie.azur = null;', coeur],
   ['P1', 'son corps ne le dit pas', SI, ' ?? corpsAzur(x, y);', ';', coeur],
   ['P2', 'son corps le dit, cœur en vue', SI, 'if (!coeurCache(vue)) return null; const w', 'const w', coeur],
-  ['P3', 'une part grise le dit aussi', SI, '=== SOUCHE_AZUR && !estReste(vue, i) ? phraseAzur', '=== SOUCHE_AZUR ? phraseAzur', coeur],
+  ['P3', 'une part grise le dit, et ne dit plus ce qu\'elle est', SI, 'return coeurSous(x, y) ?? delle(x, y) ?? combatA(x, y) ?? corpsAzur(x, y);', 'return coeurSous(x, y) ?? corpsAzur(x, y) ?? delle(x, y) ?? combatA(x, y);', coeur],
   ['P4', 'le panneau ne le dit pas', HU, 'vu ? sensDuCompte(V) : 0, coeurCache(vue));', 'vu ? sensDuCompte(V) : 0, false);', coeur],
   ['P5', 'le panneau le dit quand son cœur est en vue', VU, 'vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;', 'vue.vivres[VI_COEUR] >= 0;', coeur],
   ['P6', 'le panneau le dit d\'une rivale sans cœur', VU, 'vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 && coeurAzur(vue) < 0;', 'coeurAzur(vue) < 0;', coeur],
@@ -71,8 +71,24 @@ const MUTATIONS = [
   ['P10', 'la ligne courte garde « Le cœur d\'Azur »', A1, 'cache ? \'Cœur hors de vue, il\' : \'Le cœur d\\\'Azur\'', '\'Le cœur d\\\'Azur\'', coeur],
   ['L1', '« Les signes » décrivent encore un losange', TS, 'nom: \'Épingle bleue\'', 'nom: \'Épingle à tête en losange\'', signes],
   ['L2', 'ils ne montrent pas l\'épingle qu\'on voit', LS, 'tracerEpingle(c, L / 2, H / 2 + 14, 28, 1, C.bleu, 1.2)', 'tracerEpingle(c, L / 2, H / 2 + 14, 28, 1, C.or, 1.2)', [...signes, ...coeur]],
-  ['L3', 'un cœur vu plus tôt y est plein', LS, 'coeurPerdu: losange(\'creux\', C.bleu)', 'coeurPerdu: losange(\'coeur\', C.bleu)', coeur],
+  ['L3', 'un cœur vu plus tôt y est plein', LS, 'coeurPerdu: losange(\'creux\', C.bleu)', 'coeurPerdu: losange(\'coeur\', C.bleu)', signes],
   ['L4', 'la première fois d\'un second cœur n\'a pas de titre', PR, 'cle === \'secondAzur\' ? \'coeurAzur\' : cle', 'cle', [...coeur, 'tests/premiere-206.test.mjs']],
+  ['U1', 'le pas libre et la mort ne comptent que dix tics', AR, 'ARRET_PAS = 60', 'ARRET_PAS = 10', usure],
+  ['U2', 'un pas libre ne se note pas', AR, ' if (libres > 0) l.libre = tic;', '', usure],
+  ['U3', 'voie fermée, une mort compte dix secondes', AR, '(ferme ? ARRET_PAS : ARRET_USURE)', 'ARRET_USURE', usure],
+  ['U4', 'une mort sans pas libre compte aussi', AR, 'if (!ferme || tic - l.libre < ARRET_PAS) for', 'for', usure],
+  ['U5', 'la carte écrit « lui barre le passage » dès que sa voie se ferme', AR, ' S.tot = tic - l.libre < ARRET_PAS;', '', usure],
+  ['U6', 'sa voie s\'ouvre et se ferme sans qu\'il avance : la carte attend sans fin', AR, 'if (tic - l.ferme < ARRET_SUCRE && (', 'if ((', usure],
+  ['U7', 'il a avancé, et l\'attente d\'avant compte encore', AR, '{ l.ferme = -1; if (S.tete < l.record)', '{ if (S.tete < l.record)', usure],
+  ['U8', 'l\'Appel posé ailleurs garde le pas libre d\'avant', AR, 'l.libre = -Infinity; l.ferme = -1; l.record', 'l.ferme = -1; l.record', usure],
+  ['U9', 'pendant l\'attente, « Bras coupé » reste sur un bras recousu', AR, ' && (d.cause === null || d.cause === \'rivale\' || d.cause === \'usure\' || duSucre(d.cause))) {', ') {', usure],
+  ['U10', 'l\'attente finie, le mot repart de zéro', AR, 'if (l.vraie !== \'rivale\') { l.vraie = \'rivale\'; l.depuis = tic; } return;', 'return;', arret],
+  ['U11', 'pendant l\'attente, la souris ne dit rien', AR, 'if (ferme && S.org === 0) { S.cause = \'rivale\'; S.tot = tic - l.libre < ARRET_PAS;', 'if (ferme && S.org === 0) { S.tot = tic - l.libre < ARRET_PAS; S.cause = S.tot ? null : \'rivale\';', usure],
+  ['J1', 'le juge oublie les cellules qu\'Azur tue', VE, '((b.touche || b.tuees > 0) && b.gagne <= 0)', '(b.touche && b.gagne <= 0)', usure],
+  ['J2', 'il ne regarde pas les dix secondes d\'avant', VE, 'for (let k = 1; k < veilles.length; k++) tuer(m, veilles[k - 1], veilles[k]);', '', usure],
+  ['J3', 'il compte toute cellule morte du bras', VE, ' && D[i] >= 0 && D[i] < loin && PAS', ' && PAS', usure],
+  ['J4', 'il compte celles qui meurent de faim', VE, ' && PAS.some(([dx, dy]) => a[i + dx + dy * large] === AZUR)) n++;', ') n++;', usure],
+  ['J5', 'un bras qui gagne est retenu', VE, '((b.touche || b.tuees > 0) && b.gagne <= 0)', '((b.touche && b.gagne <= 0) || b.tuees > 0)', usure],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
