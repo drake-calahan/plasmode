@@ -31,7 +31,7 @@ import { filetDit } from './filet-coeur.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
 import { creerNoms, DEMI_CROIX } from './noms-carte.js';
-import { ETATS_BRAS, COMBAT_PARLE, MOT_LU } from './etat-bras.js';
+import { ETATS_BRAS, COMBAT_PARLE, MOT_LU, RETOUR } from './etat-bras.js';
 import { NUMEROS } from './numeros.js';
 import { motDuBras as motEtat, ligneDuBras } from './textes/mots-bras.js';
 import { JOUEUR, VIDE, PROPRIO_MUR, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS, TC_ORG, TC_X0, TC_Y0, TC_X1, TC_Y1, TC_LARGEUR, TC_LIGNES } from './lecteur-trame.js';
@@ -87,7 +87,7 @@ class Marque {
     this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
     this.ecart = ECART_CONTACT; this.recule = 0;     // cases qu'elle laisse entre elle et un contact ; recule : 1, son texte s'écrit à plus de six cases d'un contact ; − 1, il n'y a pas la place
     this.compte = 0; this.pas = 0; this.chezElle = false;     // (241 c) les parts autour du losange de son cœur ; et ce qui est à sa place sur ce qu'elle nomme : le cœur, et le flocon qui le tient
-    this.etat = ''; this.lus = 0; this.dit = false;     // (241 a) l'état d'un bras que dit son mot (ETATS), combien de tics ce mot a été à l'écran, et s'il a laissé sa place à un bras qui n'avait pas parlé
+    this.etat = ''; this.lus = 0; this.dit = false; this.ditAu = 0;     // (241 a) l'état d'un bras que dit son mot (ETATS), combien de tics ce mot a été à l'écran, et s'il a laissé sa place à un bras qui n'avait pas parlé, et quand
     this.petite = false;     // la flèche d'un combat : la place lui a manqué, elle reste petite
     this.bx = 0.5; this.by = 0.5; this.vise = 0; this.fil = false; this.relie = false;     // (219 b) où est sa pointe, en cases, et où elle va ; sa place est loin du contact ; un trait l'y relie
     this.chez = false; this.angle = 0.5; this.de = 0.5; this.tour = 0.5;     // chez qui elle est posée (toi : vrai) ; où elle est tournée, et en chemin : de tel angle, de tant
@@ -597,7 +597,7 @@ export function creerSignes() {
   let tete = 0;
   // à droite de la tête de son épingle, à gauche, ou au-dessus
   const cotes = o => { const g = tete + 3 + o.l / 2, t = o.large > 0 ? o.l / 2 - o.large : 0, h = tete + 3 + (o.large > 0 ? o.demi : o.h / 2); souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -h); if (t > 0) souhaiter(-t, -h); };
-  // (241 a) son tour, trois places au plus : 0, son mot n'a pas eu un pouls à l'écran ; 1, il est lu, et il y est ; 2, il est lu, et un texte plus pressé l'a ôté ; 3, il a laissé sa place à un bras qui n'avait pas parlé : pour la même cause, il ne revient pas, la carte clignoterait. Sa marque s'en va avec son état : un bras reparti, puis arrêté, recommence
+  // (241 a) son tour, trois places au plus : 0, son mot n'a pas eu un pouls à l'écran ; 1, il est lu, et il y est ; 2, il est lu, et un texte plus pressé l'a ôté ; 3, il a laissé sa place à un bras qui n'avait pas parlé : pour la même cause, il ne revient qu'après dix secondes, après tous les autres mots, si une place est libre (247) ; plus tôt, la carte clignoterait. Sa marque s'en va avec son état : un bras reparti, puis arrêté, recommence
   function tourDe(q, etat) { for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (o.cle === 1000 + q.numero) return o.etat !== etat || o.lus < MOT_LU ? 0 : o.dit ? 3 : o.montree ? 1 : 2; } return 0; }
   const mis = new Set(); let neuf = false;     // les bras déjà vus à cette image ; un mot neuf vient d'y prendre une place
   // les bras de l'état ETATS[rang] dont c'est le tour ; ceux qui s'éteignent, le plus pressé d'abord
@@ -606,11 +606,11 @@ export function creerSignes() {
     for (let r = 0; r < L.length && n < presses.length; r++) { const etat = etatDe(L[r]); if (etat !== ETATS[rang] || (tour >= 0 && (mis.has(L[r].numero) || tourDe(L[r], etat) !== tour))) continue; let k = n++; while (rang === 0 && k > 0 && L[presses[k - 1]].dans > L[r].dans) { presses[k] = presses[k - 1]; k--; } presses[k] = r; }
     for (let k = 0; k < n; k++) {
       const q = L[presses[k]], mord = q.type === TYPE_MORSURE, o = demander('bras', 1000 + q.numero, mord ? 'machoires' : 'mot', q.x1, q.y1, q.route ? TETE_JALON * e : TETE_EPINGLE); if (o === null) return;
-      const la = o.montree; tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; mis.add(q.numero); if (o.etat !== ETATS[rang]) { o.etat = ETATS[rang]; o.lus = 0; o.dit = false; } o.couleur = rang === 0 ? C.orange : C.or; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; if (tour === 3 || tu(q, o.etat)) { o.montree = false; continue; }
+      const la = o.montree; tete = q.route ? 20 * e : RAYON_TETE + 2 * e; o.numero = q.numero; mis.add(q.numero); if (o.etat !== ETATS[rang]) { o.etat = ETATS[rang]; o.lus = 0; o.dit = false; } o.couleur = rang === 0 ? C.orange : C.or; o.vide = q.route ? RAYON_JALON * e + 1 : RAYON_TETE + 1; if (tu(q, o.etat) || (tour === 3 && tic >= o.ditAu && tic - o.ditAu < RETOUR)) { o.montree = false; continue; }
       if (mord) { mordre(o, q); continue; }
       const f = causeDe(q), texte = rang === 0 ? motExtinction(secondesDe(q.dans)) : motEtat(f, soucheDe(vue, f.motif.org), numeros()); o.fidele = true; o.cede = false; o.h = 18 * e;
       ecrireLa(o, texte, largeur(rang === 0 ? motExtinction(10) : texte, 15) + 8 * e, cotes);
-      if (tour === 0 && o.montree && !la) neuf = true; else if (tour === 1 && !o.montree && neuf) o.dit = true;
+      if (tour === 0 && o.montree && !la) neuf = true; else if (tour === 1 && !o.montree && neuf) { o.dit = true; o.ditAu = tic; } else if (tour === 3 && !o.montree && la) o.ditAu = tic;
     }
   }
   // ta Morsure qui s'éteint : sa gueule dans son anneau, et son mot ; sans place pour lui, rien (241 a)
@@ -695,14 +695,14 @@ export function creerSignes() {
   function taireVides(n) { if (n >= TEXTES_MAX) { plein = tic; muets.add('vide'); } else if (tic < plein || tic - plein >= POULS) muets.delete('vide'); }
   // (247) trois mots, servis dans cet ordre : 1, ce qui a un compte à rebours et peut coûter (sa coupe, son sort, son cœur que tu presses, 241 c, sa Morsure, ton cœur qui part) ;
   // 2, « Bras coupé » ; 3, ton Appel qui s'éteint, sa part qui attend un second cœur, le mot d'un bras arrêté, ta part qui attend, puis un état durable la première fois ; 4, le compte d'un combat ; 5, les états durables,
-  // puis ce qui n'est qu'à elle ; 6, « vide ». Les flèches des combats n'ont pas de mot : elles se posent avec le rang 1. Forme d'avant (206 b, 3 ; 228 a) : le compte du combat, puis ton cœur, ton second
+  // puis ce qui n'est qu'à elle ; en dernier un mot lu, qui a laissé sa place à un autre bras il y a dix secondes ; 6, « vide ». Les flèches des combats n'ont pas de mot : elles se posent avec le rang 1. Forme d'avant (206 b, 3 ; 228 a) : le compte du combat, puis ton cœur, ton second
   // cœur et ta part, devant les bras
   function demanderTout() {
     azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);
-    motsCourts(); bras(0); parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);
+    motsCourts(); bras(0); parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);
     parts(true); coeurs(1, true); secondsCoeurs(true); if (ageDit()) sonCoeur();
     if (apres) motDe(parlee, fleche);
-    coeurs(1, false); secondsCoeurs(false); azur();
+    coeurs(1, false); secondsCoeurs(false); azur(); for (let rang = 1; rang < ETATS.length; rang++) bras(rang, 3);
   }
 
   // ---------------------------------------------------------------- le tracé

@@ -80,9 +80,9 @@ const MUTATIONS = [
   ['S17', 'un mot se lit en un tic', EB, 'export const MOT_LU = 60;', 'export const MOT_LU = 1;', bras],
   ['S18', 'tous lus, ils tournent encore', SI, '? 0 : o.dit ? 3 : o.montree ? 1 : 2; }', '? 0 : o.dit ? 3 : o.montree ? 2 : 1; }', bras],
   ['S19', 'un état neuf est déjà lu', SI, 'o.etat = ETATS[rang]; o.lus = 0; o.dit = false; }', 'o.etat = ETATS[rang]; o.dit = false; }', bras],
-  ['S20', 'un mot qui a cédé revient', SI, 'o.dit ? 3 : ', '', bras],
-  ['S21', 'poussé par un texte plus pressé, il ne revient plus', SI, 'else if (tour === 1 && !o.montree && neuf) o.dit = true;', 'else if (tour === 1 && !o.montree) o.dit = true;', bras],
-  ['S22', 'le mot qui se tait près d\'un combat laisse sa marque', SI, 'if (tour === 3 || tu(q, o.etat)) { o.montree = false; continue; }', 'if (tour === 3 || tu(q, o.etat)) { if (tour === 3) o.montree = false; continue; }', bras],
+  ['S20', 'un mot qui a cédé revient à son rang', SI, 'o.dit ? 3 : ', '', bras],
+  ['S21', 'poussé par un texte plus pressé, il ne revient plus', SI, 'else if (tour === 1 && !o.montree && neuf) {', 'else if (tour === 1 && !o.montree) {', bras],   // (motif refondu, décision 247)
+  ['S22', 'le mot qui se tait près d\'un combat laisse sa marque', SI, 'tic - o.ditAu < RETOUR)) { o.montree = false; continue; }', 'tic - o.ditAu < RETOUR)) { if (tour === 3) o.montree = false; continue; }', bras],   // (motif refondu, décision 247)
   ['S23', 'sa cause a changé, il se tait encore', SI, 'o.etat = ETATS[rang]; o.lus = 0; o.dit = false; }', 'o.etat = ETATS[rang]; o.lus = 0; }', bras],
   ['S24', '« Bras coupé », lu, cède sa place', SI, 'm.numero = numero; m.fidele = true; m.cede = false;', 'if (m.lus >= MOT_LU) return; m.numero = numero; m.fidele = true; m.cede = false;', bras],
   ['S25', 'un mot neuf d\'une image d\'avant ôte encore les lus', SI, 'mis.clear(); neuf = false;', 'mis.clear();', bras],

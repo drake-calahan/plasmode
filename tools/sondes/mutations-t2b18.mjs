@@ -79,7 +79,7 @@ const MUTATIONS = [
   ['E23', 'sa place d\'avant reste prise', SI, '    if (apres) for (let k = 0; k < marques.length; k++) if (marques[k].genre === \'perte\') marques[k].demandee = false;', '    ', ordre],
   ['E24', 'un combat fini fait encore taire les bras', SI, ' if (parlee === null || leDit === null || leDit.cle !== CLE_MOT + parlee.cle) leDit = null;', '', ordre],
   ['E25', 'ton cœur qui part passe après « Bras coupé »', SI, 'azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0); parts(false);', 'azurAnnonce(1);\n    motsCourts(); coeurs(2); bras(0); parts(false);', ordre],
-  ['E26', 'la part d\'Azur passe après les bras arrêtés', SI, 'parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'mis.clear(); neuf = false; for (let tour = 0; tour < 4; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); parts(false);', ordre],
+  ['E26', 'la part d\'Azur passe après les bras arrêtés', SI, 'parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'mis.clear(); neuf = false; for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour); parts(false);', ordre],
   ['E27', 'ta part qui attend passe devant les bras', SI, 'azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0); parts(false);', 'azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0); parts(false); parts(true);', ordre],
   ['E28', '« Peu de sucre » de ton cœur passe devant les bras', SI, 'azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0); parts(false);', 'azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0); parts(false); coeurs(1, true);', ordre],
   ['E29', 'ton second cœur passe devant les bras', SI, 'azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0); parts(false);', 'azurAnnonce(1); coeurs(2);\n    motsCourts(); bras(0); parts(false); secondsCoeurs(true);', ordre],
@@ -92,6 +92,11 @@ const MUTATIONS = [
   ['E36', 'la page ne dit pas quelle feuille est ouverte', PP, 'entreeSignes.feuille = etat.feuille;', '', ordre],
   ['E37', 'la part d\'Azur passe devant ton Appel qui s\'éteint', SI, 'bras(0); parts(false);', 'parts(false); bras(0);', ordre],
   ['E38', 'elle passe devant « Bras coupé »', SI, 'motsCourts(); bras(0); parts(false);', 'parts(false); motsCourts(); bras(0);', ordre],
+  ['E39', 'un mot lu qui a cédé revient aussitôt', SI, ' || (tour === 3 && tic >= o.ditAu && tic - o.ditAu < RETOUR)', '', [...ordre, 'tests/mots-bras-241.test.mjs']],
+  ['E40', 'il ne revient jamais', SI, '(tour === 3 && tic >= o.ditAu && tic - o.ditAu < RETOUR)', 'tour === 3', [...ordre, 'tests/mots-bras-241.test.mjs']],
+  ['E41', 'une place perdue, il la reprend à l\'image d\'après', SI, ' else if (tour === 3 && !o.montree && la) o.ditAu = tic;', '', [...ordre, 'tests/mots-bras-241.test.mjs']],
+  ['E42', 'reprise plus tôt, il attend une date à venir', SI, 'tour === 3 && tic >= o.ditAu && ', 'tour === 3 && ', [...ordre, 'tests/mots-bras-241.test.mjs']],
+  ['E43', 'il revient avant le compte du combat et les états durables', SI, 'for (let tour = 0; tour < 3; tour++)', 'for (let tour = 0; tour < 4; tour++)', [...ordre, 'tests/mots-bras-241.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
