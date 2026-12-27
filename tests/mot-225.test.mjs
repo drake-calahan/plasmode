@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerSignes, COULEURS_SIGNES } from '../src/interface/signes.js';
 import { creerFront, BIENTOT, AVANCE, PERTE } from '../src/interface/front.js';
-import { motCombat } from '../src/interface/textes/signes.js';
+import { motCombat, motCombatCourt } from '../src/interface/textes/signes.js';
 import { REGLAGE_CONTACT } from '../src/logique/contact.js';
 import { GENRES_INTENTION as G, CE_M, CE_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, VIDE, TYPE_MORSURE } from '../src/interface/lecteur-trame.js';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
@@ -33,16 +33,17 @@ const deux = (K, tic = 301) => presser(creerLecteur().lire(trameEveil({ corps: M
 /** Un trait finit-il au bord de ce mot ? */
 const traitDuMot = (q, m) => q.N.traits.some(t => t.couleur === m.couleur && t.chemins.some(c => c.length === 2 && Math.abs(c[1][0] - m.x) <= m.l / 2 + 1 && Math.abs(c[1][1] - m.y) <= m.h / 2 + 1));
 
-test('225 a : au bout de la flèche, un mot court et un compte : « Tu perds ici : 5 s », « Azur perd ici : 2 s »', () => {
-  for (const [l, h] of TAILLES) for (const [K, texte] of [[[[66, 52, 1, 5.4]], 'Tu perds ici : 5 s'], [[[67, 52, 1, 2.4]], 'Azur perd ici : 2 s'], [[[66, 52, 3, 14.2]], 'Tu perds ici : 14 s']]) {
+// (refondu, décision 251 c, 2 : une phrase, comme les autres comptes à rebours ; forme d'avant, gardée à l'étroit : « Tu perds ici : 5 s »)
+test('225 a : au bout de la flèche, un mot court et un compte : « Tu perds ici dans 5 s », « Azur perd ici dans 2 s »', () => {
+  for (const [l, h] of TAILLES) for (const [K, texte] of [[[[66, 52, 1, 5.4]], 'Tu perds ici dans 5 s'], [[[67, 52, 1, 2.4]], 'Azur perd ici dans 2 s'], [[[66, 52, 3, 14.2]], 'Tu perds ici dans 14 s']]) {
     const q = page(K, 301, { l, h }), [m, ...plus] = mots(q), [f] = fleches(q); assert.ok(m && f, `${l}, ${texte}`); assert.equal(plus.length, 0); assert.equal(net(m.texte), texte); assert.deepEqual(dit(q), [texte], `${l} : un seul texte sur la carte`);
     // à la queue de la flèche, et non devant sa pointe : le bord du mot est à une demi-flèche d'elle au plus ; à peine plus loin au téléphone, un trait les relie
     const [X, Y] = pointeDe(q, f), queue = [2 * f.x - X, 2 * f.y - Y], ecart = ([a, b]) => Math.hypot(Math.max(0, Math.abs(m.x - a) - m.l / 2), Math.max(0, Math.abs(m.y - b) - m.h / 2)); assert.ok(ecart(queue) <= ecart([X, Y]) + 0.01, `${l}, ${texte} : il est du côté de sa pointe`); const d = ecart(queue), e = Math.max(1, q.d.e); assert.ok(d <= 14 * e || (d <= 30 * e && traitDuMot(q, m)), `${l}, ${texte} : à ${d.toFixed(0)} px de sa queue`);
   }
-  assert.equal(net(motCombat(false, 3, 4)).startsWith('Azur'), false); assert.match(net(motCombat(false, 3, 4)), / perd ici : 4 s$/); assert.equal(motCombat(true, 0, 7), motCombat(true, 0, 7)); assert.match(motCombat(true, 0, 7), /ici\u00a0: 7 s$/, 'une espace insécable devant les deux points');
+  assert.equal(net(motCombat(false, 3, 4)).startsWith('Azur'), false); assert.match(net(motCombat(false, 3, 4)), / perd ici dans 4 s$/); assert.equal(motCombat(true, 0, 7), motCombat(true, 0, 7)); assert.match(motCombatCourt(true, 0, 7), /ici\u00a0: 7 s$/, 'une espace insécable devant les deux points'); assert.equal(net(motCombatCourt(false, 3, 4)), net(motCombat(false, 3, 4)).replace(' dans ', ' : ')); assert.equal(motCombatCourt(true, 0, 7), motCombatCourt(true, 0, 7));
 });
 test('225 a : la même encre et le même cerne que « Morsure s\'éteint »', () => {
-  const encres = q => { const L = []; let c = null; c = new Proxy({ fillText: t => L.push([net(t), c.fillStyle, c.font]), strokeText: t => L.push([net(t), c.strokeStyle, c.lineWidth]) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }); q.signes.tracer(c); return new Map(L.map(([t, ...x], k) => [`${k % 2 ? 'encre' : 'cerne'} ${t.replace(/ : .*/, '')}`, x])); };
+  const encres = q => { const L = []; let c = null; c = new Proxy({ fillText: t => L.push([net(t), c.fillStyle, c.font]), strokeText: t => L.push([net(t), c.strokeStyle, c.lineWidth]) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }); q.signes.tracer(c); return new Map(L.map(([t, ...x], k) => [`${k % 2 ? 'encre' : 'cerne'} ${t.replace(/ (?::|dans) .*/, '')}`, x])); };
   const E = [{ numero: 1, x: 30, y: 30, t0: 100 }], v = presser(lire([[66, 52, 1, 5.4]], { ...NU, tic: 301, epingles: E }), [[66, 52, 1, 5.4]]);
   const modele = m => m.services.push({ numero: 1, rang: 1, x0: 27, y0: 30, x1: 30, y1: 30, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: 60, type: TYPE_MORSURE, garde: null, mot: null, mots: null, motsNus: null, route: false });
   for (const [l, h] of TAILLES) { const M = encres(pageDe(v, { l, h, modele })); assert.ok(M.has('encre Morsure s\'éteint') && M.has('encre Tu perds ici'), [...M.keys()].join()); for (const k of ['encre', 'cerne']) assert.deepEqual(M.get(`${k} Tu perds ici`), M.get(`${k} Morsure s'éteint`)); assert.equal(M.get('encre Tu perds ici')[0], COULEURS_SIGNES.orange); }
@@ -54,24 +55,24 @@ test('225 b : le mot et la flèche naissent avec l\'annonce, trois pouls avant, 
 });
 test('225 b : le compte descend d\'une seconde par seconde ; il avance d\'un coup quand la cellule tombera plus tôt, et ne recule que si c\'est de plus d\'une seconde', () => {
   assert.equal(AVANCE, 10); const signes = creerSignes(), lu = (tic, K) => dit(page(K, tic, { signes })).join();
-  assert.equal(lu(301, [[66, 52, 2, 9.4]]), 'Tu perds ici : 9 s'); assert.equal(lu(306, [[66, 52, 2, 9.4]]), 'Tu perds ici : 8 s'); assert.equal(lu(311, [[66, 52, 2, 8.4]]), 'Tu perds ici : 8 s');
-  assert.equal(lu(321, [[66, 52, 2, 8.2]]), 'Tu perds ici : 7 s', 'huit dixièmes de plus : il descend encore'); assert.equal(lu(331, [[66, 52, 1, 3.4]]), 'Tu perds ici : 3 s', 'plus tôt : aussitôt'); assert.equal(lu(341, [[66, 52, 2, 10.4]]), 'Tu perds ici : 10 s', 'le bras est nourri : il le dit');
-  assert.equal(lu(351, [[66, 52, 1, 0.4]]), 'Tu perds ici : 1 s'); assert.equal(lu(359, [[66, 52, 1, 0.4]]), 'Tu perds ici : 1 s', 'jamais « 0 s »');
-  assert.deepEqual(dit(page([[66, 52, 1, 5.4]], 309)), ['Tu perds ici : 4 s'], 'le contact date de huit dixièmes');
+  assert.equal(lu(301, [[66, 52, 2, 9.4]]), 'Tu perds ici dans 9 s'); assert.equal(lu(306, [[66, 52, 2, 9.4]]), 'Tu perds ici dans 8 s'); assert.equal(lu(311, [[66, 52, 2, 8.4]]), 'Tu perds ici dans 8 s');
+  assert.equal(lu(321, [[66, 52, 2, 8.2]]), 'Tu perds ici dans 7 s', 'huit dixièmes de plus : il descend encore'); assert.equal(lu(331, [[66, 52, 1, 3.4]]), 'Tu perds ici dans 3 s', 'plus tôt : aussitôt'); assert.equal(lu(341, [[66, 52, 2, 10.4]]), 'Tu perds ici dans 10 s', 'le bras est nourri : il le dit');
+  assert.equal(lu(351, [[66, 52, 1, 0.4]]), 'Tu perds ici dans 1 s'); assert.equal(lu(359, [[66, 52, 1, 0.4]]), 'Tu perds ici dans 1 s', 'jamais « 0 s »');
+  assert.deepEqual(dit(page([[66, 52, 1, 5.4]], 309)), ['Tu perds ici dans 4 s'], 'le contact date de huit dixièmes');
 });
 test('225 b : sans les forces du contact, le compte est celui du champ 21, six secondes par pouls ; et jamais au-delà de ce qu\'il promet', () => {
   assert.equal(PERTE, REGLAGE_CONTACT.kC, 'la part perdue est celle de la règle');
-  assert.deepEqual(dit(page([[66, 52, 1]])), ['Tu perds ici : 6 s']); assert.deepEqual(dit(page([[66, 52, 3]])), ['Tu perds ici : 18 s']); assert.deepEqual(dit(page([[66, 52, 1, 30]])), ['Tu perds ici : 6 s']); assert.deepEqual(dit(page([[66, 52, 2, 2]])), ['Tu perds ici : 6 s']);
+  assert.deepEqual(dit(page([[66, 52, 1]])), ['Tu perds ici dans 6 s']); assert.deepEqual(dit(page([[66, 52, 3]])), ['Tu perds ici dans 18 s']); assert.deepEqual(dit(page([[66, 52, 1, 30]])), ['Tu perds ici dans 6 s']); assert.deepEqual(dit(page([[66, 52, 2, 2]])), ['Tu perds ici dans 6 s']);
 });
 test('225 : le mot dit le camp de la flèche, qui perd le premier à la seconde près ; l\'autre passe devant : les deux le disent aussitôt', () => {
   const signes = creerSignes(), voir = (tic, K) => { const q = page(K, tic, { signes }), [f] = fleches(q); return [f.azur, ...dit(q)]; };
-  assert.deepEqual(voir(301, [[66, 52, 1, 5.3], [67, 52, 1, 2.3]]), [false, 'Azur perd ici : 2 s'], 'toutes deux en six secondes : la sienne d\'abord'); assert.deepEqual(voir(311, [[66, 52, 1, 3.3], [67, 52, 1, 5.3]]), [true, 'Tu perds ici : 3 s'], 'et son compte est le sien, non celui de l\'autre');
+  assert.deepEqual(voir(301, [[66, 52, 1, 5.3], [67, 52, 1, 2.3]]), [false, 'Azur perd ici dans 2 s'], 'toutes deux en six secondes : la sienne d\'abord'); assert.deepEqual(voir(311, [[66, 52, 1, 3.3], [67, 52, 1, 5.3]]), [true, 'Tu perds ici dans 3 s'], 'et son compte est le sien, non celui de l\'autre');
   const q = page([[66, 52, 1, 5.3], [67, 52, 1, 2.3]]); assert.equal(net(q.au(66, 52)), '1 cellule à toi et 1 d\'Azur s\'usent, une d\'Azur tombe en moins de 6 s.', 'la souris ne dit pas l\'autre camp');
 });
 test('225 c : un seul combat a son mot à la fois, celui dont la cellule tombe le plus tôt ; une seconde d\'avance pour en changer ; les autres gardent leur flèche', () => {
   const signes = creerSignes(), voir = (tic, a, b) => { const q = pageDe(deux([[66, 50, a > 6 ? 2 : 1, a], [67, 72, b > 6 ? 2 : 1, b]], tic), { signes }); assert.equal(fleches(q).length, 2, `tic ${tic}`); return dit(q).join(); };
-  assert.equal(voir(301, 5.4, 8.4), 'Tu perds ici : 5 s'); assert.equal(voir(311, 5.4, 3.8), 'Tu perds ici : 4 s', 'six dixièmes d\'avance : il reste'); assert.equal(voir(321, 5.4, 3.2), 'Azur perd ici : 2 s', 'plus d\'une seconde : il y va'); assert.equal(voir(331, 0.9, 2.2), 'Azur perd ici : 1 s', 'neuf dixièmes : il reste');
-  const q = pageDe(deux([[66, 50, 4, 20], [67, 72, 1, 5.4]], 341), { signes }); assert.deepEqual([fleches(q).length, dit(q).join()], [1, 'Azur perd ici : 5 s']); assert.equal(dit(pageDe(deux([[66, 50, 2, 9.4], [67, 72, 4, 20]], 351), { signes })).join(), 'Tu perds ici : 9 s', 'le sien fini, l\'autre l\'a aussitôt');
+  assert.equal(voir(301, 5.4, 8.4), 'Tu perds ici dans 5 s'); assert.equal(voir(311, 5.4, 3.8), 'Tu perds ici dans 4 s', 'six dixièmes d\'avance : il reste'); assert.equal(voir(321, 5.4, 3.2), 'Azur perd ici dans 2 s', 'plus d\'une seconde : il y va'); assert.equal(voir(331, 0.9, 2.2), 'Azur perd ici dans 1 s', 'neuf dixièmes : il reste');
+  const q = pageDe(deux([[66, 50, 4, 20], [67, 72, 1, 5.4]], 341), { signes }); assert.deepEqual([fleches(q).length, dit(q).join()], [1, 'Azur perd ici dans 5 s']); assert.equal(dit(pageDe(deux([[66, 50, 2, 9.4], [67, 72, 4, 20]], 351), { signes })).join(), 'Tu perds ici dans 9 s', 'le sien fini, l\'autre l\'a aussitôt');
 });
 test('204-1 et 204 c : le mot ne couvre ni le contact, ni une tête d\'épingle, ni un flocon, ni un cœur, ni sa flèche', () => {
   let n = 0;

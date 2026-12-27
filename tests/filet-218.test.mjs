@@ -9,18 +9,17 @@ import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { COULEURS_FILET, filetDit, filetUtile, prisesDuFilet, tracerFilet } from '../src/interface/filet-coeur.js';
 import { creerPremieres, DUREE_PREMIERE, SIGNES_DITS } from '../src/interface/premieres.js';
-import { creerSignes } from '../src/interface/signes.js';
+import { COULEURS_SIGNES, creerSignes } from '../src/interface/signes.js';
 import { LEGENDE_SIGNES } from '../src/interface/textes/signes.js';
 import { creerHud, disposition, modeleHud, texteFantome } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
 import { versEcran } from '../src/interface/camera.js';
+import { creerLentilles } from '../src/interface/lentilles.js';
 import { chercher, creerDocument, role } from './aides/dom.mjs';
 import { doigt, ondesDe, vueDe } from './aides/viser-163.mjs';
 import { cameraDe, pageDe, toileQuiNote } from './aides/signes-206.mjs';
 import { descriptionEveil, segment, goutte } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
-import * as LE from '../src/interface/lentilles.js';
-const { creerLentilles } = LE;
 import { relever, decrireManques } from './aides/lexique.mjs';
 
 const AZUR = 2, COEUR = [76, 60], W = 104, net = t => (t ?? '').replaceAll('\u00a0', ' '), { rien, plus, encore, pasVu, dejaPlus } = F.PHRASES_LAME, { couper } = F.COMMANDES;
@@ -171,15 +170,17 @@ test('246 : la légende dit ce qu\'est le point bleu au bout du filet : « là o
   // (90 signes au plus, 206 b : « quand tu le vois » s'en va, la première fois le dit déjà)
   const dit = net(LEGENDE_SIGNES.find(s => s.cle === 'repas').dit); assert.equal(dit, 'par où mange le cœur d\'une rivale. La Lame y coupe. Le point, là où il mange.'); const m = relever(dit); assert.deepEqual(m, [], decrireManques(dit, m));
 });
-test('246 : un flocon senti de loin, qui n\'est qu\'une tache, a un cercle pâle tant qu\'il nourrit un cœur que tu vois ; ni un autre, ni quand ce cœur sort de ta vue ; il contient le point qui mange', () => {
+// (refondu, décision 251 b : le cercle vient avec « Azur mange ici », de son bleu, tracé par les signes ; la carte des flocons n'en trace plus. Forme d'avant : `LE.CERCLE_PALE`, un vert pâle, sur la toile des lentilles)
+test('246 : un flocon senti de loin, qui n\'est qu\'une tache, a un cercle, avec son mot, tant qu\'il nourrit un cœur que tu vois ; ni un autre, ni quand ce cœur sort de ta vue ; il contient le point qui mange', () => {
   // le flocon 3 (4 dans la trame du filet, qui compte depuis un) nourrit son cœur par DROITE ; le 6, non ; un flocon que tu vois garde son cercle net, sans l'autre
   const taches = [{ numero: 3, cx: 87, cy: 57, rayon: 8, classe: 1 }, { numero: 6, cx: 30, cy: 30, rayon: 8, classe: 2 }], gisements = [{ numero: 4, x: 76, y: 75, reste: 90, resteInitial: 100 }];
-  /** Les cercles de cette couleur que la carte trace, sans les signes. */
+  /** Les cercles pleins, de l'encre du mot, autour d'une tache ; la carte, sans les signes, n'en trace aucun. */
   const cercles = v => {
     const o = { strokeStyle: '' }, arcs = []; let a = [], tirets = []; const rien = { addColorStop() {} };
     const c = new Proxy(o, { get: (q, k) => (k === 'beginPath' ? () => { a = []; } : k === 'arc' ? (x, y, r) => a.push([x, y, r]) : k === 'setLineDash' ? t => { tirets = t; } : k === 'stroke' ? () => { for (const [x, y, r] of a) arcs.push({ couleur: o.strokeStyle, plein: tirets.length === 0, x, y, r }); } : k === 'measureText' ? t => ({ width: 7 * String(t).length }) : /^create/.test(k) ? () => rien : k === 'getImageData' ? (x, y, l, h) => ({ data: new Uint8ClampedArray(4 * l * h) }) : k in o ? o[k] : () => {}), set: (q, k, w) => { o[k] = w; return true; } });
     const camera = cameraDe(v), scene = creerLentilles({ toile: { getContext: () => c, width: 1400, height: 966, style: {} }, densite: () => 1 }).dessiner(v, { lentille: 0 }, camera, { largeur: 1400, hauteur: 966, u1: true, echelle: 1 });
-    return { arcs: arcs.filter(q => q.plein && q.couleur === LE.CERCLE_PALE), scene, camera };
+    const autour = q => q.plein && scene.taches.some(t => Math.hypot(q.x - t.x, q.y - t.y) < 0.5 && Math.abs(q.r - t.r) < 0.5); assert.deepEqual(arcs.filter(autour), []);
+    return { arcs: pageDe(v).N.ronds.filter(q => autour(q) && q.couleur === COULEURS_SIGNES.bleu), scene, camera };
   };
   const { arcs, scene, camera } = cercles(vue({ taches, gisements })), t = scene.taches[0]; assert.equal(arcs.length, 1, 'un seul'); assert.deepEqual([arcs[0].x, arcs[0].y, arcs[0].r], [t.x, t.y, t.r], 'sur la tache elle-même : sa place exacte ne se dit pas (217-2)');
   const p = versEcran(camera, DROITE[0][0] + 0.5, DROITE[0][1] + 0.5); assert.ok(Math.hypot(p.x - arcs[0].x, p.y - arcs[0].y) < arcs[0].r, 'le point du filet est dedans');

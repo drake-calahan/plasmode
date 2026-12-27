@@ -64,7 +64,7 @@ import { VI_RESTE, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGE
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
-import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge, termeEchanges } from './textes/gain.js';
+import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge, termeEchanges, montrerOu, seMontre } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES } from './textes/ressenti.js';
 import { ligneDuBras, phraseFeuille } from './textes/mots-bras.js';
@@ -2889,7 +2889,7 @@ function largeurEconomie(ec, e, l) {
   const s = 7.4 * e;
   let w = longueur(ec.surplus) * s * 18 / 14 + LARGEUR_DETAIL * e;
   w = Math.max(w, longueurLigne(ec.addition) * s, longueur(ec.appels) * s + 40 * e);
-  if (ec.cause) w = Math.max(w, longueur(ec.cause) * 7 * e);
+  if (ec.cause) w = Math.max(w, (longueur(ec.cause) + (ec.causeOu ? 2 : 0)) * 7 * e);
   if (ec.tresor) w = Math.max(w, longueur(ec.tresor) * s + (senSansJauge(ec.sens) ? 0 : 6 + JAUGE_TRESOR * e));
   if (ec.stockP) w = Math.max(w, (longueur(ec.stockP) + (ec.pourri ? longueur(ec.pourri) : 0)) * s + 8);
   if (ec.puces && ec.puces.delie) w = Math.max(w, (4 + longueur(ec.puces.delie)) * s + 22);   // ses deux signes, « ◌ » et « › »
@@ -3060,7 +3060,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   m.hautRefus = ligneRefus === null ? HAUT_REFUS : hautRefus(d, menaces);
   // (décisions 172 c, 194 a et b) sous le gain, une rangée : ce qui le fait baisser, ou ce qu'un Appel lui apporte, sinon où en est le corps (gain.js).
   // Au panneau seulement : la carte et le carnet n'en disent rien (194-3). Forme d'avant : « Ton flocon est vide : 9 S de moins », et au portrait le carnet
-  if (m.bandeau.economie !== null) { m.bandeau.economie.cause = gain !== null && gain.texte !== '' ? gain.texte : null; m.bandeau.economie.causeTon = gain !== null ? gain.ton : 'etat'; }
+  if (m.bandeau.economie !== null) { m.bandeau.economie.cause = gain !== null && gain.texte !== '' ? gain.texte : null; m.bandeau.economie.causeTon = gain !== null ? gain.ton : 'etat'; m.bandeau.economie.causeOu = gain !== null && seMontre(gain.cause ?? null); }
   // (décision 154 c ; o.2, S1-1e : une Morsure posée, que mordre n'attire pas le corps) le corps sans Appel : ce qu'il fait, à la place des états (Économie ; au portrait, la ligne des refus)
   m.etatCorps = null;
   // (S1-2c1, 161 i) un ordre armé a sa propre consigne, au bas de l'écran : celle-ci se tait
@@ -3092,7 +3092,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   }
   // (corrections de S1-1f, m6 : avant la bulle, qui évite le panneau que ceci ouvre)
   if (Array.isArray(notions)) modeleJ2(m, vue, e, d, notions, actes, chiffresPioche, menaces, t, lieuEcran, sorts, seuilPoussee, arrets, causes, gain, versSortie);
-  m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', dansAddition: false, place: null }) : null;
+  m.gain = d.portrait ? gainPortrait(d, gain, m, t.gain ??= { texte: '', ton: '', ou: false, dansAddition: false, place: null }) : null;
   const ouvert = m.pouls ? m.pouls.place : m.feuille ? d.places.feuille : null;
   // (lot U1c, U1-9 ; audit § 3.5) la bulle de première rencontre (rencontres.js) ; (206 d, 208 b 4) à la ligne du bas
   // (S1-2c3, 161 h ; décision 186 f) au portrait aussi, une proposition comme une première rencontre ; forme d'avant : la seconde s'y comptait vue sans se montrer
@@ -3140,7 +3140,7 @@ function gainPortrait(d, gain, m, o) {
   if (gain === null || gain.texte === '') return null;
   const b = m.bandeau, libre = (m.menace ?? null) === null && (b.acte2 ?? null) === null, A = d.places.addition;
   if (gain.ton === 'etat' && (!libre || b.alterne !== null)) return null;
-  o.texte = gain.texte; o.ton = gain.ton; o.dansAddition = !libre;
+  o.texte = gain.texte; o.ton = gain.ton; o.ou = seMontre(gain.cause ?? null); o.dansAddition = !libre;
   if (libre) { const p = d.places; p.gain ??= { x: A.x, y: A.y + A.h, l: A.l, h: A.h }; o.place = p.gain; b.alterne = null; } else o.place = A;
   return o;
 }
@@ -3338,6 +3338,9 @@ export const STYLE = `
 .hud .economie .ouvrir { position: relative; padding: 0 calc(7px * var(--e, 1)); line-height: calc(20px * var(--e, 1)); font-weight: 600; color: #ffd27a; border-color: rgba(255, 210, 122, 0.6); }
 .hud .economie .ouvrir::after { content: ""; position: absolute; left: calc(-8px * var(--e, 1)); right: calc(-8px * var(--e, 1)); top: 50%; height: calc(44px * var(--e, 1)); transform: translateY(-50%); }
 .hud .economie .cause { margin-top: 2px; font-weight: 600; }
+/* (251 c, 4) une usure se touche, et cela se voit : « › », et une cible plus haute que la rangée, sans la grandir */
+.hud .economie .cause[data-touche="1"] { cursor: pointer; touch-action: manipulation; border-top: calc(9px * var(--e, 1)) solid transparent; border-bottom: calc(9px * var(--e, 1)) solid transparent; margin-top: calc(2px - 9px * var(--e, 1)); margin-bottom: calc(-9px * var(--e, 1)); position: relative; }
+.hud .economie .cause[data-touche="1"]::after { content: "›"; margin-left: 6px; color: #ffd27a; font-weight: 700; }
 .hud .economie .cause[data-ton="perte"], .hud .gain[data-ton="perte"] { color: #ffb3a2; } .hud .economie .cause[data-ton="hausse"], .hud .gain[data-ton="hausse"] { color: #9be8b0; }
 /* (décision 194) au portrait, la même rangée sous l'addition, deux lignes ou trois ; les deux ouvrent la feuille du gain, et le montrent */
 .hud .gain { height: auto !important; min-height: calc(40px * var(--e, 1)); padding: 2px 22px 2px 10px; text-align: left; line-height: calc(17px * var(--e, 1)); font-weight: 600; border-radius: 0 0 8px 0; }
@@ -3589,7 +3592,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const additionB = bouton('place addition', 'addition', hud, '', () => controle.bouton('bilan'));
   const alterne = creer('div', 'place etage2', 'alterne', hud);
   alterne.addEventListener('click', () => { if (alterne.getAttribute('data-touche') === '1') controle.bouton('delie'); });   // (T2b-15) au portrait, la ligne « Délié » ; « Cœur repu », à la même place, ne se touche pas
-  const gainB = bouton('place gain', 'gain', hud, '', () => controle.bouton('bilan')); gainB.hidden = true;   // (décision 194) au portrait
+  const gainB = bouton('place gain', 'gain', hud, '', () => controle.bouton(gainB.getAttribute('data-touche') === '1' ? 'usure' : 'bilan')); gainB.hidden = true;   // (décision 194) au portrait ; (251 c, 4) une usure mène à l'endroit
   const tresorP = creer('div', 'place tresor', 'tresor', hud);
   const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP), tresorGain = creer('span', 'decompte', 'tresor-gain', tresorP);   // (228 e) tresorGain : où va le gain, au téléphone
   // (J3, § 2.1) le bandeau à K ≥ 2 : les puces des autres nutriments, les jauges du trésor, les icônes chiffrées
@@ -3641,6 +3644,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const ecTete = creer('div', 'tete', null, economie), ecOuvrir = bouton('ouvrir', 'economie-ouvrir', ecTete, OUVRIR_GAIN, () => {});
   ecOuvrir.setAttribute('aria-label', OUVRIR_GAIN_DIT);
   const ecSurplus = creer('div', 'surplus', 'economie-surplus', ecTete), ecCause = creer('div', 'cause', 'economie-cause', economie), ecAddition = creer('div', 'doux', 'economie-addition', economie);
+  // (251 c, 4) la rangée d'une usure se touche : elle mène à l'endroit, et n'ouvre pas le détail du gain ; une autre laisse le clic monter au panneau
+  ecCause.addEventListener('click', ev => { if (ecCause.getAttribute('data-touche') !== '1') return; if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); controle.bouton('usure'); });
+  let causeLue = null, causeDite = ''; const direOu = t => { if (t !== causeLue) { causeLue = t; causeDite = montrerOu(t); } return causeDite; }, menerOu = (el, ou, t) => { attribut(el, 'data-touche', ou ? '1' : '0'); attribut(el, 'aria-label', ou ? direOu(t) : ''); };
   const ecTresor = creer('div', 'ligne', 'economie-tresor', economie), ecTresorTexte = creer('span', null, 'economie-tresor-texte', ecTresor);
   const ecJauge = creer('span', 'jaugeTresor', 'economie-jauge', ecTresor), ecJaugePleine = creer('span', null, null, ecJauge);
   const ecAppels = creer('div', 'ligne', 'economie-appels', economie), ecAppelsTexte = creer('span', null, 'economie-appels-texte', ecAppels);
@@ -3879,7 +3885,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     // (décision 194) au portrait, ce que dit le panneau Économie du paysage
     const gp = m.gain ?? null, sous = gp !== null && !gp.dansAddition;
     poser(additionB, gp !== null && gp.dansAddition ? gp.texte : b.addition);
-    montrer(gainB, sous); if (sous) { poser(gainB, gp.texte); placer(gainB, gp.place); attribut(gainB, 'data-ton', gp.ton); }
+    montrer(gainB, sous); if (sous) { poser(gainB, gp.texte); placer(gainB, gp.place); attribut(gainB, 'data-ton', gp.ton); menerOu(gainB, gp.ou, gp.texte); }
     poser(alterne, b.alterne); montrer(alterne, b.alterne !== null); const ligneDelie = b.alterne !== null; attribut(alterne, 'data-touche', ligneDelie ? '1' : '0'); attribut(alterne, 'aria-label', ligneDelie ? MONTRER_DELIE : '');
     poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0); attribut(tresorP, 'data-sens', b.sens > 0 ? '1' : '0');
     // (lot U1b, U1-5) sous u1, l'Économie remplace l'addition, le trésor et l'alternance d'avant
@@ -3888,7 +3894,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     if (ec != null) {
       montrer(additionB, false); montrer(alterne, false); montrer(tresorP, false);
       poser(ecSurplus, ec.surplus); attribut(ecSurplus, 'data-ton', ec.ton);
-      poser(ecCause, ec.cause ?? null); montrer(ecCause, (ec.cause ?? null) !== null); attribut(ecCause, 'data-ton', ec.causeTon ?? 'etat');
+      poser(ecCause, ec.cause ?? null); montrer(ecCause, (ec.cause ?? null) !== null); attribut(ecCause, 'data-ton', ec.causeTon ?? 'etat'); { const ou = ec.causeOu === true && (ec.cause ?? null) !== null; menerOu(ecCause, ou, ec.cause); attribut(ecCause, 'role', ou ? 'button' : ''); }
       poser(ecAddition, ec.addition); montrer(ecAddition, ec.addition !== '');
       poser(ecTresorTexte, ec.tresor); montrer(ecTresor, ec.tresor !== null);
       const cent = Math.max(0, Math.min(100, Math.round(ec.jauge / 10))) | 0;

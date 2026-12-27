@@ -119,7 +119,7 @@ test('249 c, 6 : de deux murs, le plus proche de ton cœur, puis l\'autre quand 
   assert.deepEqual(L, ['Épingle bleue', 'Chair sombre', 'Tache jaune floue', 'Pierre grise']);
 });
 test('249 c, 6 : la chair d\'Azur coupée de son cœur a sa première phrase, celle de la souris ; une part à qui un second cœur est promis a déjà la sienne', () => {
-  const v = griser(ouvert(lire([], { taches: [] })), AZUR.slice(0, 10)), q = pageDe(v), o = q.signes.premiers[rang('grise')]; assert.ok(o !== null); assert.match(net(q.signes.phraseDuSigne(o)), /^Reste d'Azur : coupé de son cœur/); assert.equal(net(q.au(o.wx, o.wy)), net(q.signes.phraseDuSigne(o)));
+  const v = griser(ouvert(lire([], { taches: [] })), AZUR.slice(0, 10)), q = pageDe(v), o = q.signes.premiers[rang('grise')]; assert.ok(o !== null); assert.match(net(q.signes.phraseDuSigne(o)), /^Bras coupé d'Azur : plus rien ne le relie à son cœur/, '(décision 251 c, 4) forme d\'avant : « Reste d\'Azur : coupé de son cœur »'); assert.equal(net(q.au(o.wx, o.wy)), net(q.signes.phraseDuSigne(o)));
   assert.equal(pageDe(ouvert(lire([], { taches: [] }))).signes.premiers[rang('grise')], null);
   // une part tranchée à qui un second cœur est promis : son signe a sa phrase, et la chair sombre n'en dit pas une autre
   const part = []; for (let y = 30; y < 36; y++) for (let x = 80; x < 86; x++) part.push([x, y]);

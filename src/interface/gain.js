@@ -107,6 +107,8 @@ export function creerGain() {
     for (let k = 0; k < 8; k++) if (S[k] > S[mieux]) mieux = k;
     return total > 0 && 4 * (S[mieux] + S[(mieux + 1) % 8] + S[(mieux + 7) % 8]) >= 3 * total ? mieux : -1;
   }
+  // (251 c, 4) la cellule qui s'est usée le plus de fois à ce pouls, et de celles-là, celle qui tombe le plus tôt : la ligne du gain y mène (lieu-usure.js) ; − 1, aucune
+  function plusUsee(vue) { const K = vue.contact, tot = i => K[i] || CONTACT_SANS_PERTE; let i = -1; for (let k = 0; k < usees.length; k++) if (usees[k] > 0 && (i < 0 || usees[k] > usees[i] || (usees[k] === usees[i] && tot(k) < tot(i)))) i = k; return i; }
   // où des cellules maigrissent ; sans lieu tant qu'une branche se rétracte : elle fond aussi, et la trame ne dit pas quelles cellules sont les siennes (la réunion de T2b-1b, § 0.83)
   const lieuFonte = (vue, a, s) => (a.part[F + FA.rendue] < 0 ? -1 : lieuDe(vue, fonte, s));
   // où l'observateur a frappé : le centre de sa dernière annonce de ce genre dont l'heure est venue
@@ -223,7 +225,7 @@ export function creerGain() {
     const famille = f < F ? FA.flocon : f - F; if (famille === FA.autre) return null;
     const c = { famille, etat: 0, flocon: VIDE, nom: 0, part: Math.max(1, Math.round(b.part[f] - a.part[f])), poids: b.part[f] - a.part[f], souche: 0, reste: false, lieu: -1, hausse: false, p: a.p };
     if (famille === FA.flocon) { c.flocon = f; c.nom = nomDe(vue, f); c.etat = etatFlocon(a, b, f); }
-    else if (famille === FA.combat) { c.souche = rivaleSeule(vue, orgs); c.reste = griffes > 0; c.lieu = lieuDe(vue, usees, b.part[f] - a.part[f]); }
+    else if (famille === FA.combat) { c.souche = rivaleSeule(vue, orgs); c.reste = griffes > 0; c.lieu = lieuDe(vue, usees, b.part[f] - a.part[f]); c.ou = plusUsee(vue); }
     else if (famille === FA.pris) c.souche = rivaleSeule(vue, orgs) || rivaleSeule(vue, presentes(vue));
     else if (famille === FA.coupeElle) { c.souche = rivaleSeule(vue, coupeur) || rivaleSeule(vue, presentes(vue)); c.lieu = lieuPoint(vue, coupeElle); }
     else if (famille === FA.coupe) c.lieu = lieuPoint(vue, coupe);

@@ -123,7 +123,8 @@ test('210-1 : il remonte : plus un mot de la chute, au pas même ; et un compte 
   assert.equal(mot(suite([{ presse: FORT, compte: 3, faims: 2 }, { tic: 110, presse: FORT, compte: 4, faims: 2 }])), 'Cœur d\'Azur pressé : 4/6'); assert.equal(mot(suite([{ presse: null, reste: 1, compte: 1 }])), 'Cœur d\'Azur pressé : 1/6');
   // de deux pas d'un coup (le siège levé, la pression reste) : il redescend, il n'est pas à zéro
   assert.equal(mot(suite([{ presse: null, reste: 0, compte: 5 }, { tic: 110, presse: null, reste: 40, compte: 2, baisse: true }])), 'Il redescend : son cœur mange de nouveau');
-  for (const c of ['bouge', 'coupe', 'cedee', 'mange', 'encore', 'tombe', 'force']) for (const n of [0, 3]) { const t = T.compteRetombe(c, 2, 3, 16, n); conforme(t); assert.match(t, n > 0 ? /^Il redescend : / : /^Retour à 0 : /); assert.ok(t.length <= 44, `${t.length} : ${t}`); }
+  // (refondu, décision 251 c, 3 : « sa cellule que tu pressais est morte, avance » à la souris et au carnet, sa forme courte à la barre ; la borne juge ce que la barre écrit. Forme d'avant : « la cellule pressée est tombée », partout)
+  for (const c of ['bouge', 'coupe', 'cedee', 'mange', 'encore', 'tombe', 'force']) for (const n of [0, 3]) for (const court of [false, true]) { const t = T.compteRetombe(c, 2, 3, 16, n, court); conforme(t); assert.match(t, n > 0 ? /^Il redescend : / : /^Retour à 0 : /); if (court || c !== 'cedee') assert.ok(t.length <= 44, `${t.length} : ${t}`); }
 });
 
 const panneau = o => { const [L, H] = [1400, 966], vue = lire({ objectif: { id: F.OBJECTIFS.rivale, fin: 6000 }, ...o }), c = creerCamera({ largeur: W, hauteur: W, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 40 });

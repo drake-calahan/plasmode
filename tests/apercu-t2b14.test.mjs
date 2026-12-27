@@ -23,7 +23,8 @@ function coupe(tic) {
   const l = new Array(F.OR_LARGEUR).fill(-1); Object.assign(l, { 0: 2, 1: 0, 2: 1, 3: 0, 4: 60, 5: 0, 6: 0, 15: 1, 16: 240 });
   return F.creerLecteur().lire(trameEveil({ corps: [...goutte(52, 52), ...segment(55, 52, 60, 52), ...segment(63, 52, 70, 52)], epingles: [{ numero: 3, x: 80, y: 52, t0: 100, type: F.TYPES_EPINGLE.etendue }], jetons: { libres: 1 }, tic, ...NU, s1: { ordres: [l] } }));
 }
-const SCENES = [[/^Tu perds ici : \d s$/, tic => combat(66, 52, 5.4, tic)], [/^Azur perd ici : \d s$/, tic => combat(67, 52, 2.4, tic)], [/^Bras coupé$/, coupe]];
+// (refondu, décision 251 c, 2 : une phrase, comme les autres comptes à rebours ; forme d'avant : « Tu perds ici : 5 s »)
+const SCENES = [[/^Tu perds ici dans \d s$/, tic => combat(66, 52, 5.4, tic)], [/^Azur perd ici dans \d s$/, tic => combat(67, 52, 2.4, tic)], [/^Bras coupé$/, coupe]];
 /** L'aperçu d'une Poussée de neuf cellules, 0,75 S chacune, dont la dernière est la cellule `i`. */
 function apercu(v, i) { const T = v.cheminsPoussee; T[A + F.PP_N] = 9; T[A + F.PP_PRIX] = 750; for (let k = 0; k < 9; k++) T[A + F.PP_PREMIER + k] = i - 8 + k; return v; }
 const motDe = (q, texte) => q.signes.pose.find(o => texte.test(net(o.texte))) ?? null, dessous = q => q.signes.pose.filter(o => partCouverte(q.s.ordres.bulle, o) > 0).map(o => `${o.genre} ${net(o.texte)}`);

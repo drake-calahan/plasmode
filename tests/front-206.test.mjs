@@ -13,9 +13,10 @@ import { trameEveil } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { CORPS, AZUR, lire, cameraDe, pageDe } from './aides/signes-206.mjs';
 
+// (refondu, décision 251 c, 2 : une phrase, comme les autres comptes à rebours ; forme d'avant, gardée à l'étroit : « Tu perds ici : 5 s »)
 test('206 b, 4 : le mot d\'un combat est à la souris, en secondes, et la carte n\'écrit plus cette phrase', () => {
   const v = lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]]), q = pageDe(v);
-  assert.ok(MUETS.has('tombe')); assert.deepEqual(q.s.ressenti.etiquettes.filter(o => o.genre === 'tombe'), []); assert.deepEqual(q.N.mots.map(t => t.replaceAll('\u00a0', ' ')), ['Tu perds ici : 5 s'], 'son mot court, et rien d\'autre (225 a ; forme d\'avant : pas un mot, pas un chiffre)');
+  assert.ok(MUETS.has('tombe')); assert.deepEqual(q.s.ressenti.etiquettes.filter(o => o.genre === 'tombe'), []); assert.deepEqual(q.N.mots.map(t => t.replaceAll('\u00a0', ' ')), ['Tu perds ici dans 5 s'], 'son mot court, et rien d\'autre (225 a ; forme d\'avant : pas un mot, pas un chiffre)');
   assert.equal(q.au(66, 52), '2 cellules à toi et 1 d\'Azur s\'usent, une à toi tombe en moins de 6 s.'); assert.equal(q.au(67, 52), q.au(66, 52), 'des deux côtés du contact');
   assert.equal(q.au(60, 52), null, 'loin du contact, rien'); assert.equal(pageDe(lire([[66, 52, 9]])).au(66, 52), 'Ta cellule tombe en moins de 54 s contre Azur.', 'un combat lent se dit aussi');
   assert.equal(pageDe(lire([[66, 52, 255]])).au(66, 52), frontCalme(2)); assert.equal(frontCalme(2), 'Tu touches Azur ici : personne n\'y perd.');

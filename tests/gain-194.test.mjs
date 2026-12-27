@@ -206,11 +206,12 @@ test('194 (b) : deux flocons du même côté : celui que la direction montre a s
   for (const t of [perte(2).texte, perte(2).vu[0], perte(4).texte, perte(4).vu[0], p.vu[0]]) conforme(t);
 });
 
-test('194 (b), 184 (c) : « contre un reste d\'Azur » quand il use plus de tes cellules qu\'elle ; où, seulement quand c\'est d\'un côté', () => {
+// (refondu, décision 251 c, 4 : ce que l'écran nommait « un reste » est « un bras coupé d'Azur » ; formes d'avant : « Usé contre un reste d'Azur : − 4 S »)
+test('194 (b), 184 (c) : « contre un bras coupé d\'Azur » quand il use plus de tes cellules qu\'elle ; où, seulement quand c\'est d\'un côté', () => {
   const corps = [...goutte(52, 52, 40), [59, 52], [59, 53]], elle = [[60, 52], [60, 53]], C = { corps, etrangers: elle.map(([x, y]) => [x, y, AZUR]), j2: { ...codeAzur(42, 2), contact: (x, y) => (x === 59 ? 2 : 0) } };
   const r = creerRessenti(), lecteur = F.creerLecteur(), t = (o, tic, gris) => { const v = vueDe(lecteur, pouls({ ...C, ...o }), tic); if (gris) for (const [x, y] of elle) v.cellules[F.CE_LARGEUR * (y * W + x) + F.CE_SAT] = F.SAT_LAMBEAU; r.trame(v); };
-  t({}, 1, true); t({}, 59, true); t({}, 119, true); t({ combat: 4 }, 179, true); assert.equal(net(r.modele.gain.texte), 'Usé contre un reste d\'Azur : − 4 S');
-  assert.equal(net(r.modele.gain.feuille.vu[0]), 'Tes cellules s\'usent contre un reste d\'Azur, vers la droite : 4 S de moins'); conforme(net(r.modele.gain.texte)); conforme(net(r.modele.gain.feuille.vu[0]));
+  t({}, 1, true); t({}, 59, true); t({}, 119, true); t({ combat: 4 }, 179, true); assert.equal(net(r.modele.gain.texte), 'Usé contre un bras coupé d\'Azur : − 4 S');
+  assert.equal(net(r.modele.gain.feuille.vu[0]), 'Tes cellules s\'usent contre un bras coupé d\'Azur, vers la droite : 4 S de moins'); conforme(net(r.modele.gain.texte)); conforme(net(r.modele.gain.feuille.vu[0]));
   // usé partout : pas de côté
   const autour = { ...C, corps: goutte(52, 52, 40), etrangers: [[60, 52, AZUR]], j2: { ...codeAzur(40, 1), contact: (x, y) => (Math.hypot(x - 52, y - 52) > 3 ? 2 : 0) } };
   assert.equal(chute(pouls(autour), pouls({ ...autour, combat: 4 })).vu[0], 'Tes cellules s\'usent au contact d\'une rivale : 4 S de moins');

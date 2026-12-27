@@ -59,8 +59,8 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     assert.equal(p.but, 'Mets Azur à ta merci, puis choisis');
     // (refondu à la décision 162 e : le moyen reste dit, l'état de son cœur le suit, lu au champ 51 ; formes d'avant : « Prive-la de flocons : 6 s de suite
     // (0/6) », « Elle est sans flocon : 6 s de suite (3/6) » et (0/6), « Prive-la de flocons : 6 s de suite (2/6) »)
-    // (décision 232 d, lot T2b-13) son cœur n'est pas en vue, et le panneau le dit ; formes d'avant : « Son cœur mange : encore … », et (S1-2c2) une espace ordinaire avant « S »
-    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur n'est pas en vue. Il mange : encore ${v.vivres[F.VI_RESTE]}\u00a0S.`);
+    // (décision 232 d, lot T2b-13) son cœur n'est pas en vue, et le panneau le dit ; formes d'avant : « Son cœur mange : encore … », et (S1-2c2) une espace ordinaire avant « S » ; (décision 251 c, 1) « encore 165 S »
+    assert.equal(p.condition, `Prive-la de flocons, 6 s de suite. Son cœur n'est pas en vue. Il mange : encore ${v.vivres[F.VI_RESTE]}\u00a0de\u00a0sucre.`);
     assert.ok(v.vivres[F.VI_RESTE] > 0);
     assert.equal(p.issue, 'À 0:00, le lieu est perdu.');
     // assiégée : la phrase le dit, le compte vient du champ 47 ; l'état n'est pas tiré du compte
@@ -73,7 +73,7 @@ test('153 (a) : l\'Objectif dit comment on met Azur à merci, avec son état lu 
     const x = copier(v); x.voies.fill(-1); const q = panneau(x, L, H);
     assert.deepEqual([q.but, q.condition, q.etape], ['Mets Azur à ta merci, puis choisis', 'Prive-la de flocons, 6 s de suite', 'ou tue toutes ses cellules']);
   }
-  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 S.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
+  for (const t of [A1.OBJECTIFS_PANNEAU.rivale.but, 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165 de sucre.', 'Son cœur ne mange plus : 6 s de suite (3/6)']) conforme(t, 'Objectif');
 });
 
 test('153 (a) : la bulle de début, le conseil, l\'objectif abrégé et la carte de défaite disent la même condition', () => {

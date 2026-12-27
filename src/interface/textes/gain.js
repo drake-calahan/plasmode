@@ -3,7 +3,7 @@
 // n'est écrit sur la carte (194-3).
 import { insecable as I } from './typographie.js';
 import { deSouche, nomSouche } from './acte1.js';
-import { conseilLibre } from './ressenti.js';
+import { BRAS_COUPE, conseilLibre } from './ressenti.js';
 
 const N = '−', signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `${N} ${-n}` : '± 0'), pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const majuscule = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -61,7 +61,7 @@ const EN = ['Tes veines ont épaissi', 'Ton corps a grandi', 'Ton corps coûte p
 const souche = c => (c.souche > 0 ? nomSouche(c.souche) : 'une rivale'), deElle = c => (c.souche > 0 ? deSouche(nomSouche(c.souche)) : 'd\'une rivale');
 const LIGNES = [
   c => `${majuscule(nomFlocon(c.nom))} ${FL[c.etat]}`, () => 'Moins de restes au sol', c => (c.souche > 0 ? `Moins pris à ${nomSouche(c.souche)}` : 'Moins pris aux rivales'),
-  c => (c.souche === 0 ? 'Usé au contact' : `Usé contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`), c => (c.souche > 0 ? `${nomSouche(c.souche)} t'a coupé` : 'Une rivale t\'a coupé'), () => 'Ta coupe',
+  c => (c.souche === 0 ? 'Usé au contact' : `Usé contre ${c.reste ? `${BRAS_COUPE} ${deElle(c)}` : souche(c)}`), c => (c.souche > 0 ? `${nomSouche(c.souche)} t'a coupé` : 'Une rivale t\'a coupé'), () => 'Ta coupe',
   () => 'Des cellules maigrissent', () => 'Fragment coupé de toi', () => 'Bras rétracté', () => 'Le scalpel t\'a pris', () => 'Ton cœur s\'est déplacé', () => 'Cellules isolées mortes', c => EN[c.etat], () => 'Second cœur fondu',
   () => 'Brûlé par la lampe', () => 'Carte exprimée', () => 'Le sel brûle tes cellules', () => 'Un de tes cœurs est mort',
 ];
@@ -70,6 +70,11 @@ const LIGNES = [
  * (« Flocon riche te nourrit : + 8 S »). (249 c, 8) Un flocon vide dit quoi faire à la place de sa part, qui est au détail ; forme d'avant : « Flocon de départ vide : − 3 S ».
  */
 export const ligneCause = c => I(c.famille === FAMILLES.flocon && c.etat === ETATS_FLOCON.vide && !c.hausse ? `${majuscule(nomFlocon(c.nom))} vide : vises-en un autre` : c.hausse ? `${majuscule(nomFlocon(c.nom))} te nourrit : +\u00a0${c.part}\u00a0S` : `${LIGNES[c.famille](c)} : ${N}\u00a0${c.part}\u00a0S`);   // (insécables : au téléphone, « − » finissait une ligne et « 72 S » commençait l'autre)
+
+/** (251 c, 4) Ce que lit un lecteur d'écran sur cette rangée quand elle se touche (hud.js, controle.js) : elle mène à l'endroit. */
+export const montrerOu = ligne => `${ligne}. Montrer où`;
+/** La rangée se touche-t-elle ? Une usure a un endroit, et de quoi l'expliquer : ce qui use est là. */
+export const seMontre = c => c !== null && c.famille === FAMILLES.combat;
 
 const RECOUDRE = 'Pose un Appel dessus : ton corps le recoud.';
 const FEUILLE_FLOCON = [
@@ -84,7 +89,7 @@ const FEUILLE_FLOCON = [
 const FEUILLE_ENTRETIEN = [() => ['Tes veines ont épaissi', 'Une veine épaisse coûte plus à ton corps.'], () => ['Ton corps a grandi', 'Chaque cellule de plus coûte un peu de sucre.'], () => ['Ton corps coûte plus, cellules et veines', '']];
 const FEUILLE = [
   c => FEUILLE_FLOCON[c.etat](c), () => ['Les restes au sol te donnent # S de moins', ''], c => [`Tu prends # S de moins ${c.souche > 0 ? `à ${nomSouche(c.souche)}` : 'aux rivales'}`, ''],
-  c => [`Tes cellules s'usent ${c.souche === 0 ? 'au contact d\'une rivale' : `contre ${c.reste ? `un reste ${deElle(c)}` : souche(c)}`}${la(c.lieu)}`, ''],
+  c => [`Tes cellules s'usent ${c.souche === 0 ? 'au contact d\'une rivale' : `contre ${c.reste ? `${BRAS_COUPE} ${deElle(c)}` : souche(c)}`}${la(c.lieu)}`, ''],
   c => [`Une coupe ${deElle(c)} t'a pris des cellules${la(c.lieu)}`, ''], c => [`Ta coupe a laissé des cellules au sol${la(c.lieu)}`, ''],
   c => [`Des cellules maigrissent${surtout(c.lieu)}`, 'Mal nourries, elles brûlent leur matière.'], c => [`Un fragment coupé de ton cœur se vide${la(c.lieu)}`, RECOUDRE],
   () => ['Ton bras rétracté se vide', 'Il te rend une part de sa matière et brûle le reste.'], c => [`Le scalpel t'a pris des cellules${la(c.lieu)}`, ''], () => ['Ton cœur s\'est déplacé', 'Chaque pas prend 2 S à son Trésor.'],

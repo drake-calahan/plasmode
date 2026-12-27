@@ -62,7 +62,7 @@ test('203-3, la feuille de son cœur : à deux cellules de lui au plus, et seule
 });
 
 test('203-1, la feuille d\'une part grise à qui la règle promet un cœur : son compte à rebours, partout sur elle ; une autre part grise, et une part partagée par deux promesses : rien', () => {
-  const RESTE = 'Reste d\'Azur : coupé de son cœur.';
+  const RESTE = 'Bras coupé d\'Azur : plus rien ne le relie à son cœur.';   // (refondu, décision 251 c, 4 ; forme d'avant : « Reste d'Azur : coupé de son cœur. »)
   // (réunion de T2b-4 : pour Azur, c'est un losange ; forme d'avant : « là où le cercle se vide »)
   for (const c of [[72, 62], [70, 60], [75, 65]]) assert.deepEqual(pourquoi({ seconds: [part()], loin: true }, c), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où l\'anneau se vide : 36 cellules, il en faut 15.'], c.join());
   assert.deepEqual(pourquoi({ seconds: [part({ entiere: 0 })] }, [72, 62]), [RESTE, 'Un second cœur d\'Azur naît dans 18 s là où l\'anneau se vide.'], 'pas vue entière : pas de compte de cellules');

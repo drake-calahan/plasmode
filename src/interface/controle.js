@@ -184,7 +184,7 @@ const identite = c => c.genre === 'coeur' ? {} : c.genre === 'structure' || c.ge
 
 /**
  * Crée le contrôle. `camera` : la caméra de l'écran (poserBoite faite) ; `soumettre(commande)`, `regler(vitesse)`,
- * `ralentir(oui)` : les sorties ; `hauteurFeuille` : la place de la feuille du bas (200 px). (T2b-15) `montrerPart(vue)` : la croix d'une part détachée revient, rend sa cellule ou null (montrer-part.js) ;
+ * `ralentir(oui)` : les sorties ; `hauteurFeuille` : la place de la feuille du bas (200 px). (T2b-15) `montrerPart(vue)` : la croix d'une part détachée revient, rend sa cellule ou null (montrer-part.js) ; (251 c, 4) `montrerUsure(vue)` : ce qui use tes cellules, { org, x, y } ou null (lieu-usure.js) ;
  * `couverte(x, y)` : un panneau cache-t-il ce point de l'écran ?
  * @returns {{ gestes: object, trame: Function, image: Function, bouton: Function, etat: Function }}
  */
@@ -196,7 +196,7 @@ export const DELAI_ORDRE = 1500;
 export function creerControle({
   camera, soumettre: sortir = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
   notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
-  confirmerFantome = () => {}, choisirCarte = () => {}, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = () => null, montrerPart = () => null, couverte = () => false,
+  confirmerFantome = () => {}, choisirCarte = () => {}, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = () => null, montrerPart = () => null, montrerUsure = () => null, couverte = () => false,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
   const j2 = Array.isArray(notions), ouverte = n => j2 && notions.includes(n);
@@ -1999,7 +1999,7 @@ export function creerControle({
 
   /**
    * Les boutons de l'interface : 'plus', 'moins' (paliers), 'pause' et 'vitesse' (les deux moitiés du bouton Temps),
-   * 'lentille', 'lever' (le bouton de la feuille d'une épingle ; k : celui d'une bulle, pour l'épingle k), 'bilan' (toucher l'addition), 'delie' (toucher « 1 bras coupé »), 'puce' (k : la puce k de la
+   * 'lentille', 'lever' (le bouton de la feuille d'une épingle ; k : celui d'une bulle, pour l'épingle k), 'bilan' (toucher l'addition), 'delie' (toucher « 1 bras coupé »), 'usure' (toucher ce qui use tes cellules, sous le gain), 'puce' (k : la puce k de la
    * rangée ; la puce ouverte, ou k omis : la suivante), 'remplacer' (k : le numéro d'une épingle posée, dans la question :
    * remplacer cette épingle par la cible du glisser), 'structure' (k : le numéro d'une structure, t : son type, la puce qui la nomme à
    * sa première apparition : elle vaut un toucher sur la structure, hors loupe — sa feuille si rien n'est ouvert, sinon
@@ -2033,6 +2033,10 @@ export function creerControle({
       case 'delie': {   // (T2b-15) toucher « 1 bras coupé » : la croix de la part revient, et la vue s'y place si elle est hors de l'écran
         const q = vue === null ? null : montrerPart(vue); if (q === null) return false;
         loupe = null; garderQuestion(); feuille = null; versPoint(q.x, q.y, couverte); return true;
+      }
+      case 'usure': {   // (251 c, 4) toucher « Usé contre un bras coupé d'Azur » : la vue y va, et la feuille de ce qui t'use s'ouvre là ; il n'y est plus : la vue seule
+        const q = vue === null ? null : montrerUsure(vue); if (q === null) return false;
+        loupe = null; garderQuestion(); feuille = null; versPoint(q.x, q.y, couverte); if (q.org > 0) { const r = { genre: 'rivale', org: q.org, x: q.x, y: q.y }; ouvrirFeuille(r, [r]); } return true;
       }
       // (J3, partie 5 § 2.1, J3-86) toucher la puce d'un nutriment en jeu passe l'addition du bandeau à lui, sans commande
       case 'nutriment':

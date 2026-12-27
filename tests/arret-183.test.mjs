@@ -122,11 +122,12 @@ test('183 (a) : une seule cause à la fois, la première vraie dans l\'ordre bra
   const nommee = [[67, 51, AZUR], [67, 52, 3], [67, 53, 3]]; { const { r } = suite({ etrangers: nommee }); assert.deepEqual(r.modele.arrets.map(q => [q.cause, q.org]), [['rivale', 3]]); }
 });
 
-test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le reste gris était le plus nombreux autour des cellules mortes', () => {
+// (refondu, décision 251 c, 4 : ce que l'écran nommait « un reste » est « un bras coupé d'Azur » ; formes d'avant : « Ce bras s'use contre un reste d'Azur »)
+test('183 (a), 184 (c) : « ce bras s\'use contre un bras coupé d\'Azur » quand le reste gris était le plus nombreux autour des cellules mortes', () => {
   const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], mourir = gris => { const { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris }); return [premier(r, v), feuille(r, v)[0]]; };
   assert.deepEqual(mourir([]), ['Ce bras s\'use contre Azur', 'Ce bras s\'use contre Azur. Mords-la, ou rappelle ton bras.']);
   assert.equal(mourir([[68, 51]])[0], 'Ce bras s\'use contre Azur');
-  assert.deepEqual(mourir([[68, 51], [68, 53]]), ['Ce bras s\'use contre un reste d\'Azur', 'Ce bras s\'use contre un reste d\'Azur. Mords-le, ou rappelle ton bras.']);
+  assert.deepEqual(mourir([[68, 51], [68, 53]]), ['Ce bras s\'use contre un bras coupé d\'Azur', 'Ce bras s\'use contre un bras coupé d\'Azur. Mords-le, ou rappelle ton bras.']);
   // une cellule morte loin de toute rivale ne s'est pas usée contre elle ; ni une morte il y a plus de dix secondes
   // (190 a : le sucre se lit dix secondes après son dernier progrès, au tic 399, où une cellule morte à 300 compte encore ; forme d'avant : dès 300)
   { const { r, v } = suite({ corps: [...CORPS, [67, 52]], tic: 299, ordres: [ordre({ sans: 0 })] }, {}, { tic: 399, ...DIX }); assert.equal(premier(r, v), CAUSES.sucre[1]); }
@@ -139,7 +140,7 @@ test('183 (a), 184 (c) : « ce bras s\'use contre un reste d\'Azur » quand le r
 // (Décision 203 d, 203-1) Sur 6 parties, 498 trames sur 1 215 le disaient sans une cellule grise contre les tiennes : la part avait repris vie, avec son second cœur ou recousue,
 // et le mot gardait ce que les cellules mortes avaient touché dix secondes plus tôt. Azur vive use et mord ; un reste, non : le mot suit ce qui touche maintenant
 test('203 (d) : la part qui usait ce bras reprend vie : il s\'use contre Azur, aussitôt ; encore grise, ou partie, le mot reste', () => {
-  const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], GRIS = [[68, 51], [68, 53]], RESTE = 'Ce bras s\'use contre un reste d\'Azur', avant = [{ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: GRIS, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: GRIS }];
+  const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], GRIS = [[68, 51], [68, 53]], RESTE = 'Ce bras s\'use contre un bras coupé d\'Azur', avant = [{ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: GRIS, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: GRIS }];
   const puis = o => { const { r, v } = suite(...avant, { tic: 305, ...o }); return premier(r, v); };
   assert.equal(puis({ etrangers: ELLE }), 'Ce bras s\'use contre Azur'); assert.equal(puis({ etrangers: ELLE, gris: GRIS }), RESTE); assert.equal(puis({}), RESTE);
   // une partie d'elle seulement : ce qui est le plus nombreux
@@ -149,7 +150,7 @@ test('203 (d) : la part qui usait ce bras reprend vie : il s\'use contre Azur, a
 });
 
 // (vu aux captures du lot, assaut, graine 11, 6:42, au téléphone : quatre mots sur trois cellules, dont deux pour le même reste)
-test('203 (d) : l\'Appel dit « contre un reste d\'Azur » : le reste ne se nomme pas une seconde fois ; son anneau reste', () => {
+test('203 (d) : l\'Appel dit « contre un bras coupé d\'Azur » : le reste ne se nomme pas une seconde fois ; son anneau reste', () => {
   const ELLE = [[68, 51, AZUR], [68, 52, AZUR], [68, 53, AZUR]], GRIS = ELLE.map(([x, y]) => [x, y]), { r, v } = suite({ corps: [...CORPS, [67, 52]], etrangers: ELLE, gris: GRIS, tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: ELLE, gris: GRIS });
   assert.equal(r.modele.restes.length, 1);
   for (const taille of [LARGE, TELEPHONE]) { const c = cameraDe(v, ...taille), s = placerRessenti(r.modele, c, (x, y) => versEcran(c, x + 0.5, y + 0.5), { mesurer: t => 7.5 * t.length + 8 }); assert.deepEqual([s.etiquettes.map(e => e.genre), s.restes.length], [['usure'], 1]); }

@@ -37,7 +37,8 @@ function panneau(v, suiviAzur, [L, H] = LARGEURS[0]) {
 const suite = trames => { const s = creerSuiviAzur(); return trames.map(t => { const v = lire(...t); suivreAzur(v, s); return panneau(v, s); }); };
 // (S1-2c2) forme d'avant : `${n} S`, une espace ordinaire ; le nombre et son « S » se séparaient en fin de ligne (tests/captures-s2c2.test.mjs)
 // (T2b-16, décision 244) Formes d'avant : « Un flocon de plus : encore 57 S »
-const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${n}\u00a0S.`, DE_PLUS = n => `Son cœur a un flocon de plus : encore ${n}\u00a0S`;
+// (décision 251 c, 1) Formes d'avant : « Son cœur mange : encore 57 S », « Son cœur a un flocon de plus : encore 57 S »
+const A = 0b0010, B = 0b0100, C = 0b1000, MANGE = n => `Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${n}\u00a0de\u00a0sucre.`, DE_PLUS = n => `Son cœur a un flocon de plus : ${n}\u00a0de\u00a0sucre`;
 
 test('163 (h) : la barre est une fonction pure du plus haut vu, de ce qui reste et du compte : vide au plus haut, 80 % à sec, le dernier cinquième compte les 6 s', () => {
   assert.equal(barreVivres(520, 520, 0, 6), 0);
@@ -119,7 +120,7 @@ test('163 (h) : au rejeu de la graine 14, l\'arrivée d\'Azur sur le flocon du c
     lireM ??= lecteurDuMonde(m); const v = lireM(); suivreAzur(v, s);
     if (v.tic % 20 !== 0 && v.tic < 1380) return;
     const p = panneau(v, s); barres.push(p.progres);
-    if (p.alerte && dit < 0) { dit = v.tic; avant = barres.at(-2); assert.match(p.condition, /^Son cœur a un flocon de plus : encore \d+\u00a0S$/); }
+    if (p.alerte && dit < 0) { dit = v.tic; avant = barres.at(-2); assert.match(p.condition, /^Son cœur a un flocon de plus : \d+\u00a0de\u00a0sucre$/); }
   } });
   assert.ok(dit >= 1370 && dit <= 1390, `dit au tic ${dit}`);
   assert.ok(avant >= 300, `la barre montait : ${avant} millièmes`); assert.ok(barres.slice(barres.indexOf(avant) + 1).includes(0), `elle a dépassé son plus haut : la barre s'est vidée (${barres.slice(-12)})`);
