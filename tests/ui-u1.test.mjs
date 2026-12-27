@@ -125,7 +125,9 @@ test('U1-2 : le panneau de chaque type — but, condition, étape, temps restant
   // signes au plus pour tenir aussi en 1400 × 966 ; puis « Après un coup, relie-le en 1:30. », « Prélèvement : un coup de
   // scalpel. », sur deux lignes en 1400. Forme de c : condition: 'Après chaque prélèvement, relie-le dans la 1:30.', issue: 'Un prélèvement : le scalpel coupe ton
   // chemin le plus passant. Le compte monte à chaque coupe.')
-  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Coupé ? Relie-le en 1:30.',
+  // (refondu par le lot T3-5, décision 254 c, 2 : le panneau porte `conseil`, le conseil d'un cœur lent, qui mène à son
+  // bouton ; vide partout hors du Dédale. Forme d'avant : le même objet sans « conseil: '' ».)
+  assert.deepEqual(pan('detour', 600), { titre: 'Objectif', but: 'Relie le flocon riche', condition: 'Coupé ? Relie-le en 1:30.', conseil: '',
     etape: 'Prélèvements : 0 sur 2', temps: '', issue: 'Prélèvement : une coupe.', pastilles: { faites: 0, total: 2 }, progres: Math.round(1000 * O[1] / O[2]) });
   // au tic 3 699 du Scripté : le prélèvement du tic 3 599 est passé (annonce à l'état 2), celui du tic 5 399 annoncé ;
   // son décompte (2:50) n'est plus dans l'objectif.
