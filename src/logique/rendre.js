@@ -14,7 +14,9 @@
 // un numéro que portent deux structures visibles de types différents est refusé (16).
 // (T2b-1b, décision 191 c) `rendre { org, x, y }` : la branche morte de la cellule touchée (branche.js), le bras qui ne mène à rien, à la place de la branche aval
 // d'une structure ; sans elle, ou toute déjà rendue, 18 (« cible invalide »). Le reste est la même règle ; l'identité publiée est 0. Le champ `rendue` y porte le rang
-// de la cellule, compté en pas depuis la fourche (1 à RANG_MAX) : le bras meurt par le bout (croissance.js, retenir). Une branche rendue par sa structure : 1 partout.
+// de la cellule, compté en pas depuis la fourche (1 à RANG_MAX) : le bras meurt par le bout (croissance.js, retenir).
+// (T3-2, décision 242 b) Une branche rendue par sa structure porte les mêmes rangs. Forme d'avant : 1 partout ; elle fondait partout à la fois, sa racine lâchait et le reste mourait, coupé du cœur (139 parties sur 156).
+// `rendre { org, structure, x, y }` : la structure, touchée en (x, y). Si elle passe des deux côtés du cœur, ou le porte, seule sa part du côté touché compte : l'arrière se rend seul (coteTouche).
 // Aperçu (§ 5.8 ; décision 45) : apercuRendre rend, pour une structure, les cellules et la matière (S) de sa branche aval,
 // 0,8 × (1 − e^−3) de cette matière (ce que Rétracter rend en 3 pouls) et 0,6 × (1 − e^(−18/tauTissu)) (la résorption en
 // 180 tics de la branche laissée, tauTissu = 10 s : ≈ 0,50 ; décision 54).
@@ -25,7 +27,7 @@ import { lireStructures } from './structures/api.js';
 import { RENDRE } from './parametres.js';
 import { modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
-import { brancheMorte, installerBranche } from './branche.js';
+import { brancheMorte, coteDuCoeur, installerBranche, pasDuCoeur, RAYON_COEUR } from './branche.js';
 import { CG_RENDUE, PL_RENDUE } from './trame-format.js';
 
 export { RENDRE };
@@ -98,11 +100,21 @@ function parcourir(monde, org, bit, sansEmpreinte) {
   }
 }
 
-// marque la branche aval de la structure s de org (marque : bits VU_*) ; rend son nombre de cellules. Les cellules de la
+// (T3-2) le côté du cœur où la structure s est touchée en (x, y) : coteDuCoeur, si (x, y) est une de ses cellules, et si elle porte un cœur ou passe de l'autre côté ; null sinon : elle se rend entière (sa
+// racine, si près du cœur qu'elle n'a pas de côté, part avec elle)
+function coteTouche(monde, org, s, x, y) {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= monde.L || y >= monde.H) return null;
+  const c = s.cellules, n = s.nCellules, i = y * monde.L + x; let sienne = false;
+  for (let a = 0; a < n; a++) if (c[a] === i) sienne = monde.proprio[i] === org.id;
+  const cote = sienne ? coteDuCoeur(monde, org, i) : null, pas = monde.travail.branche.pas;
+  if (cote !== null) for (let a = 0; a < n; a++) { const j = c[a]; if (monde.proprio[j] === org.id && cote[j] === 0 && (pas[j] === 0 || pas[j] > RAYON_COEUR)) return cote; }
+  return null;
+}
+// marque la branche aval de la structure s de org (marque : bits VU_*), ou de sa part du côté `cote` ; rend son nombre de cellules. Les cellules de la
 // branche sont celles de org qui ont VU_EMPREINTE, ou VU_AVEC sans VU_SANS. effacer() remet la marque à 0.
-function marquerBranche(monde, org, s) {
+function marquerBranche(monde, org, s, cote) {
   const marque = monde.travail.rendre.marque, proprio = monde.proprio, c = s.cellules, id = org.id;
-  for (let a = 0; a < s.nCellules; a++) { const i = c[a]; if (proprio[i] === id) marque[i] |= VU_EMPREINTE; }
+  for (let a = 0; a < s.nCellules; a++) { const i = c[a]; if (proprio[i] === id && (cote === null || cote[i] === 1)) marque[i] |= VU_EMPREINTE; }
   parcourir(monde, org, VU_SANS, true);
   parcourir(monde, org, VU_AVEC, false);
   let n = 0;
@@ -122,22 +134,24 @@ function marquerMorte(monde, org, x, y) {
   return n;
 }
 
-/** Étape 2 : `{ type : 'rendre', org, structure }` ou `{ type : 'rendre', org, x, y }`, notion rendre ouverte et organisme valide (commandes.js). */
+/** Étape 2 : `{ type : 'rendre', org, structure }`, avec ou sans la cellule touchée `x, y`, ou `{ type : 'rendre', org, x, y }`, notion rendre ouverte et organisme valide (commandes.js). */
 export function rendre(monde, c) {
   const org = monde.organismes[c.org], o = org.id, cellule = parCellule(c);
   const s = cellule ? null : structureDe(monde, org, c.structure);
   if (s === null && !cellule) { refuser(monde, c, o, 'structure inconnue'); return; }
-  if (s !== null && porteCoeur(monde, org, s)) { refuser(monde, c, o, 'cœur'); return; }
-  const n = s === null ? marquerMorte(monde, org, c.x, c.y) : marquerBranche(monde, org, s), marque = monde.travail.rendre.marque, rendue = monde.rendue, liste = org.liste;
+  const cote = s === null ? null : coteTouche(monde, org, s, c.x, c.y);
+  if (s !== null && cote === null && porteCoeur(monde, org, s)) { refuser(monde, c, o, 'cœur'); return; }
+  const n = s === null ? marquerMorte(monde, org, c.x, c.y) : marquerBranche(monde, org, s, cote), marque = monde.travail.rendre.marque, rendue = monde.rendue, liste = org.liste;
   let neuves = 0;
   for (let a = 0; a < org.n; a++) { const i = liste[a]; neuves += dansBranche(marque[i]) & (rendue[i] === 0 ? 1 : 0); }
   if (neuves === 0) { effacer(monde, org); refuser(monde, c, o, cellule ? 'cible invalide' : 'structure inconnue'); return; }
-  const { cible, front } = monde, pas = monde.travail.branche.pas;
+  const { cible, front } = monde, pas = cellule ? monde.travail.branche.pas : pasDuCoeur(monde, org);
   let fourche = Infinity;   // les pas du cœur à la première cellule du bras
-  if (cellule) for (let a = 0; a < org.n; a++) if (dansBranche(marque[liste[a]]) === 1) fourche = Math.min(fourche, pas[liste[a]]);
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1 && pas[i] >= 0) fourche = Math.min(fourche, pas[i]); }
   for (let a = 0; a < org.n; a++) {
     const i = liste[a]; if (dansBranche(marque[i]) === 0) continue;
-    rendue[i] = cellule ? Math.min(RANG_MAX, pas[i] - fourche + 1) : 1; cible[i] = 0; front[i] = 0;
+    // (une cellule déliée que l'empreinte porte encore n'a pas de pas : elle ne retient personne)
+    rendue[i] = pas[i] < 0 ? 1 : Math.min(RANG_MAX, pas[i] - fourche + 1); cible[i] = 0; front[i] = 0;
   }
   effacer(monde, org);
   publier(monde, 'retracte', { org: o, identite: s === null ? 0 : s.numero, cellules: n });
@@ -190,14 +204,14 @@ export function fonteRendre(monde) {
  * un cœur sans elle : la branche que rendre marquerait), écrite dans `sortie` (tableau d'entiers assez long, ou tableau
  * ordinaire), dans l'ordre de la liste des cellules de o ; rend son nombre de cellules, ou −1 quand rendre refuserait la
  * structure (inconnue, cœur dans l'empreinte). Ne change rien au monde. Sert à l'estimation de l'expert (décision 91 b du
- * cahier du jalon 2 : le revenu, l'entretien et la matière de la branche aval, § 3.10.8).
+ * cahier du jalon 2 : le revenu, l'entretien et la matière de la branche aval, § 3.10.8). (T3-2) `structure` : aussi `{ structure, x, y }`, sa cellule touchée.
  */
 export function brancheRendre(monde, o, structure, sortie) {
   const org = monde.organismes[o];
   if (org === undefined || o < 1) return -1;
-  const s = structureDe(monde, org, structure);
-  if (s === null || porteCoeur(monde, org, s)) return -1;
-  marquerBranche(monde, org, s);
+  const touchee = structure !== null && typeof structure === 'object', s = structureDe(monde, org, touchee ? structure.structure : structure), cote = s !== null && touchee ? coteTouche(monde, org, s, structure.x, structure.y) : null;
+  if (s === null || (cote === null && porteCoeur(monde, org, s))) return -1;
+  marquerBranche(monde, org, s, cote);
   const marque = monde.travail.rendre.marque, liste = org.liste;
   let n = 0;
   for (let a = 0; a < org.n; a++) { const i = liste[a]; if (dansBranche(marque[i]) === 1) sortie[n++] = i; }
@@ -207,34 +221,36 @@ export function brancheRendre(monde, o, structure, sortie) {
 
 /**
  * L'aperçu de Rétracter (§ 5.8 ; décision 45) pour la structure `structure` de l'organisme o : sortie (Float64Array(4)) =
- * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0), 0,8 × (1 − e^−3) de cette matière (le
+ * [cellules de la branche aval, sa matière en S (Σ composition·m, nutriment 0 ; T3-2 : de ses cellules reliées au cœur), 0,8 × (1 − e^−3) de cette matière (le
  * recyclage du jeu : 0,95 avec l'Autotomie, lot E1b),
  * P.recyclage (0,6, la résorption) × (1 − e^(−18/P.tauTissu))]. Rend false, sortie à 0, quand rendre refuserait la structure (inconnue, cœur dans l'empreinte).
- * Ne change rien au monde. (T2b-1b) `structure` : aussi `{ x, y }`, la cellule d'une branche morte.
+ * Ne change rien au monde. (T2b-1b) `structure` : aussi `{ x, y }`, la cellule d'une branche morte ; (T3-2) ou `{ structure, x, y }`, une structure et sa cellule touchée.
+ * (T3-2) Une sortie de cinq places reçoit à la cinquième 1 si une de ses cellules reliées a mangé au dernier tic (travail.absorbe, transport.js), 0 sinon.
  */
 export function apercuRendre(monde, o, structure, sortie) {
-  sortie[0] = 0; sortie[1] = 0; sortie[2] = 0; sortie[3] = 0;
+  sortie.fill(0);
   const org = monde.organismes[o];
   if (org === undefined || o < 1) return false;
-  const cellule = structure !== null && typeof structure === 'object', s = cellule ? null : structureDe(monde, org, structure);
-  if (!cellule && (s === null || porteCoeur(monde, org, s))) return false;
-  const n = cellule ? marquerMorte(monde, org, structure.x, structure.y) : marquerBranche(monde, org, s);
+  const touchee = structure !== null && typeof structure === 'object', cellule = touchee && structure.structure === undefined, s = cellule ? null : structureDe(monde, org, touchee ? structure.structure : structure);
+  const cote = s !== null && touchee ? coteTouche(monde, org, s, structure.x, structure.y) : null;
+  if (!cellule && (s === null || (cote === null && porteCoeur(monde, org, s)))) return false;
+  const n = cellule ? marquerMorte(monde, org, structure.x, structure.y) : marquerBranche(monde, org, s, cote);
   if (n === 0) return false;
   const marque = monde.travail.rendre.marque, liste = org.liste, c0 = org.P.composition[0];
   // le recyclage du jeu (Autotomie : 0,95, lot E1b) : celui du corps, ou celui de chaque cellule pendant une onde
   const mode = modeJeu(monde, org, JEU_FONTE), recyCorps = mode === 0 ? RENDRE.recyclage : JEU_FONTE[PC.recyclage];
-  let M = 0, MR = 0;
-  const e0 = monde.mtEcart[0];
+  let M = 0, MR = 0, mange = 0;
+  const e0 = monde.mtEcart[0], absorbe = monde.travail.absorbe;
   for (let a = 0; a < org.n; a++) {
-    const i = liste[a]; if (dansBranche(marque[i]) !== 1) continue;
-    const x = c0 * monde.m[i] + e0[i]; M += x;
+    const i = liste[a]; if (dansBranche(marque[i]) !== 1 || monde.tDelie[i] >= 0) continue;   // (T3-2) une part coupée du cœur ne lui rend rien : son sucre tombe au sol
+    const x = c0 * monde.m[i] + e0[i]; M += x; if (absorbe[i] > 0) mange = 1;
     if (mode === 2) { monde.appels.parametresCellule(monde, o, i, JEU_FONTE); MR += JEU_FONTE[PC.recyclage] * x; }
   }
   effacer(monde, org);
   // Rétracter rend en 3 pouls 0,8 × (1 − e^−3) (τM = 6 s) ; laissée, la branche se résorbe en 180 tics de
   // 0,6 × (1 − e^(−18/tauTissu)) (le tissu suit sa cible en tauTissu : décision 54, ≈ 0,50 à 10 s)
   const f = UN_MOINS_E_M3, fT = unMoinsExpMoins(18 / org.P.tauTissu);
-  sortie[0] = n; sortie[1] = M; sortie[2] = mode === 2 ? f * MR : recyCorps * f * M; sortie[3] = org.P.recyclage * fT * M;
+  sortie[0] = n; sortie[1] = M; sortie[2] = mode === 2 ? f * MR : recyCorps * f * M; sortie[3] = org.P.recyclage * fT * M; if (sortie.length > 4) sortie[4] = mange;
   return true;
 }
 

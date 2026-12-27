@@ -15,7 +15,7 @@
 // par organisme par numéro croissant (corps.js : leur matière va à leurs seules voisines vivantes, une voisine qui
 // meurt au même tic ne recevant rien, ou au sol si elles n'en ont aucune).
 
-import { ordre, ORGANISMES_MAX, VX, VY } from './monde.js';
+import { ordre, ORGANISMES_MAX, ouverte, VX, VY } from './monde.js';
 import { estNeutre, modeJeu } from './appels.js';
 import { PC, PC_TAILLE } from './evolution/alleles.js';
 import { naitre, mourir, leguer } from './corps.js';
@@ -235,11 +235,18 @@ export function releverMorts(monde) {
     fin[id] = nM = retenir(monde, id, id > 1 ? fin[id - 1] : 0, nM);
   }
 }
+/** (T3-2) 1 si la cellule i touche, par un pas ouvert, une cellule de l'organisme `id` de rang plus bas qu'elle (le corps qui reste a le rang 0). */
+function basse(monde, id, i) {
+  const { rendue, proprio, voisin } = monde, r = rendue[i]; let b = 0;
+  for (let d = 0; d < 8; d++) { const j = i + voisin[d]; b |= (proprio[j] === id) & (rendue[j] < r) & ouverte(monde, i, d); }
+  return b;
+}
 /**
  * (T2b-1b, point 5) Un bras rentré part par le bout : parmi les morts relevées de l'organisme `id` (de `debut` à `nM`), une cellule rendue attend, sous le seuil,
  * que les cellules rendues de rang plus haut qui la touchent soient parties (`rendue` : son rang depuis la fourche, rendre.js) ; ses réserves passent ainsi de
  * proche en proche au corps. Forme d'avant : le milieu, plus fin, mourait le premier ; le bout se déliait, et 21 S sur 44 tombaient au sol (docs/v2/s1/lot-t2b-1b.md).
- * Une branche rendue par sa structure n'a que des rangs 1 : rien n'y change. Rend le nombre de morts gardées. Le dernier tour est un essai sur une vivante, sans effet,
+ * (T3-2) Un bras rendu par sa structure porte les mêmes rangs, et part de même. À rang égal, une cellule qui a encore une voisine plus basse attend celle qui n'en a plus (une rivale
+ * a pris un coin, la diagonale s'est fermée) : mortes ensemble, la seconde n'avait plus personne à qui léguer, et 42 S tombaient au sol. Rend le nombre de morts gardées. Le dernier tour est un essai sur une vivante, sans effet,
  * comme celui d'enterrer : la boucle est vue avant la première mort.
  */
 function retenir(monde, id, debut, nM) {
@@ -248,7 +255,8 @@ function retenir(monde, id, debut, nM) {
   for (let a = debut; a <= nM; a++) {
     const i = morts[a], r = rendue[i], vraie = a < nM ? 1 : 0;
     let tenue = 0;
-    for (let d = 0; d < 8; d++) { const j = i + voisin[d]; tenue |= (proprio[j] === id) & (r > 0) & (rendue[j] > r); }
+    const appui = basse(monde, id, i);
+    for (let d = 0; d < 8; d++) { const j = i + voisin[d], seule = appui & (1 - basse(monde, id, proprio[j] === id ? j : i)); tenue |= (proprio[j] === id) & (r > 0) & ((rendue[j] > r) | ((rendue[j] === r) & ouverte(monde, i, d) & seule)); }
     const part = vraie * (1 - tenue);
     morts[n] = i; n += part; mourante[i] = part + (1 - vraie) * mourante[i];
   }

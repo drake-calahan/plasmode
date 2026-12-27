@@ -102,7 +102,7 @@ test('155 (d) : [Rétracter] nomme la structure de la feuille même quand une au
   for (const [structures, attendu] of [[[T], 7], [[T, B], 'T7']]) {
     const b = banc({ monde: { structures, epingles: [] } }).clic([59, 52]);
     assert.equal(b.ctl.etat().feuille?.t, F.TYPES_STRUCTURE.tronc);
-    assert.equal(b.ctl.bouton('retracter'), true); assert.deepEqual(b.lances, [{ type: 'rendre', structure: attendu }]);
+    assert.equal(b.ctl.bouton('retracter'), true); assert.deepEqual(b.lances, [{ type: 'rendre', structure: attendu, x: 59, y: 52 }]);   // (T3-2, 242 b) sa cellule touchée. Forme d'avant : sans x ni y
   }
 });
 
