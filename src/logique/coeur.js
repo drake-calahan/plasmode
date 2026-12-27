@@ -1187,8 +1187,9 @@ function solFerme(mur, proprio, revele, id, i) { const p = proprio[i]; return (m
 function solOuvert(monde, org, i, d) { const { mur, proprio } = monde, r = org.revele, o = org.id; return !(solFerme(mur, proprio, r, o, i + monde.voisin[d]) || solFerme(mur, proprio, r, o, i + monde.pasX[d]) || solFerme(mur, proprio, r, o, i + monde.pasY[d])); }
 // distances (pas, 8 voisines) par le sol depuis la cellule `t`, jusqu'au rang de la première cellule marquée par `X` (distancesDepuis) : travail.sol. Un mur ferme, coins compris, et une autre que
 // `org` a vue (revele) ; cachée, elle ne ferme rien : l'écran ne la montre pas (décision 231). Rend, parmi les cellules marquées de ce rang, la plus proche de la source de X, puis d'indice le plus
-// petit ; −1 : aucun passage.
-function solDepuis(monde, org, t, X) {
+// petit ; −1 : aucun passage. `vers` (−1 sans elle) : cette cellule marquée, à tout rang ; un pas ouvert dans le corps l'est aussi par le sol, `t` la
+// joint donc dès qu'il joint le cœur.
+function solDepuis(monde, org, t, X, vers = -1) {
   const T = monde.travail;
   if (!T.sol || T.sol.dist.length !== monde.N) T.sol = { dist: new Int32Array(monde.N), file: new Int32Array(monde.N), gen: new Int32Array(monde.N), g: 0 };
   const S = T.sol, dist = S.dist, file = S.file, gen = S.gen, voisin = monde.voisin;
@@ -1201,7 +1202,7 @@ function solDepuis(monde, org, t, X) {
   while (debut < fin) {
     const i = file[debut++];
     if (but >= 0 && dist[i] > dist[but]) break;
-    if (X.gen[i] === X.g && (but < 0 || X.dist[i] < X.dist[but] || (X.dist[i] === X.dist[but] && i < but))) but = i;
+    if (vers >= 0 ? i === vers : X.gen[i] === X.g && (but < 0 || X.dist[i] < X.dist[but] || (X.dist[i] === X.dist[but] && i < but))) but = i;
     if (but >= 0) continue;
     for (let d = 0; d < 8; d++) {
       const j = i + voisin[d];
@@ -1212,14 +1213,26 @@ function solDepuis(monde, org, t, X) {
   return but;
 }
 /**
+ * (Décision 261 a du J3, lot T3-5) Le dernier pas : là où l'objectif est de sortir le premier cœur d'un disque (Le dédale), ce cœur envoyé dehors prend avant tout une cellule de son corps déjà dehors, la plus proche de lui
+ * par ce corps (X : distancesDepuis lui), puis d'indice le plus petit ; −1 sans elle, et dans tout autre lieu. Avant, il attendait à un pas de la sortie, la cellule d'à côté n'étant pas plus près de l'endroit demandé que la sienne.
+ */
+function dehorsDuCorps(monde, org, c, t, X) {
+  const lieu = monde.etat.lieu, o = lieu ? lieu.objectif : null; if (!o || o.type !== 'sortie') return -1;
+  const H = coeurDeDepart(org), z = o.zone; if (H === null || H.cellule !== c || !horsDe(monde, t, z) || horsDe(monde, c, z)) return -1;
+  const liste = org.liste, dist = X.dist; let b = -1;
+  for (let a = 0; a < org.n; a++) { const i = liste[a]; if (X.gen[i] === X.g && (b < 0 || dist[i] < dist[b] || (dist[i] === dist[b] && i < b)) && horsDe(monde, i, z)) b = i; }
+  return b;
+}
+function horsDe(monde, i, z) { const x = i % monde.L, dx = x - z.cx, dy = (i - x) / monde.L - z.cy; return dx * dx + dy * dy > z.rayon * z.rayon; }
+/**
  * (Décision 230 a et b du J3, lot T3-1) Où va, dans son corps, le cœur en `c` qu'on envoie en `t` : `t` quand son corps y mène ; sinon, pour le joueur, la cellule de son corps la plus proche de `t`
- * par le sol (solDepuis) : le cœur y attend que le corps avance ; −1 sans passage, ou, pour une rivale, hors de son corps (la règle d'avant). Rien n'y change de l'état.
+ * par le sol (solDepuis), et avant elle une cellule déjà dehors (dehorsDuCorps) : le cœur y attend que le corps avance ; −1 sans passage, ou, pour une rivale, hors de son corps (la règle d'avant). Rien n'y change de l'état.
  */
 export function butDuCoeur(monde, org, c, t) {
   if (c < 0) return -1;
   const X = distancesDepuis(monde, org, c);
   if (X.gen[t] === X.g && monde.proprio[t] === org.id) return t;
-  return org.id === 1 ? solDepuis(monde, org, t, X) : -1;
+  return org.id === 1 ? solDepuis(monde, org, t, X, dehorsDuCorps(monde, org, c, t, X)) : -1;
 }
 /** Le trajet d'un cœur envoyé, laissé par tracerTrajet : `pas`, ce qu'il a à faire dans son corps ; `auDela`, ce que son corps doit encore pousser jusqu'à la cible (0 : elle y est) ; `n`, les pas
  * écrits. Repris d'un appel à l'autre. */

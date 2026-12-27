@@ -22,7 +22,7 @@ const CO = 'src/logique/coeur.js', CM = 'src/logique/commandes.js', TR = 'src/lo
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // O : l'ordre dans les règles
-  ['O1', 'l\'ordre s\'éteint quand la cible quitte le corps, comme avant', CO, 'return org.id === 1 ? solDepuis(monde, org, t, X) : -1;', 'return -1;', ordre],
+  ['O1', 'l\'ordre s\'éteint quand la cible quitte le corps, comme avant', CO, 'return org.id === 1 ? solDepuis(monde, org, t, X, dehorsDuCorps(monde, org, c, t, X)) : -1;', 'return -1;', ordre],
   ['O2', 'un cœur qui attend compte comme arrivé', CO, 'if (but === c) continue;', 'if (but === c) { D.actif = 0; finirOrdre(monde, id, h, t, \'coeurArrive\'); continue; }', ordre],
   ['O3', 'plus de chemin : l\'ordre finit sans un mot', CO, 'if (but < 0) { D.actif = 0; finirOrdre(monde, id, h, t, \'coeurArrete\'); continue; }', 'if (but < 0) { D.actif = 0; continue; }', ordre],
   ['O4', 'l\'arrivée d\'un pas payé ne se dit pas', CO, 'if (j === t && !gratuit) { D.actif = 0; finirOrdre(monde, id, h, t, \'coeurArrive\'); }', 'if (j === t && !gratuit) D.actif = 0;', ordre],
@@ -30,7 +30,7 @@ const MUTATIONS = [
   ['O6', 'une rivale cachée ferme le passage, et se trahit', CO, '(p !== id) & revele[i])) !== 0; }', '(p !== id))) !== 0; }', ordre],
   ['O7', 'une rivale vue ne ferme rien', CO, 'return (mur[i] | ((p !== 0) & (p !== id) & revele[i])) !== 0; }', 'return mur[i] !== 0; }', ordre],
   ['O8', 'les coins des murs ne ferment pas', CO, ' || solFerme(mur, proprio, r, o, i + monde.pasX[d]) || solFerme(mur, proprio, r, o, i + monde.pasY[d]));', ');', ordre],
-  ['O9', 'la règle vaut aussi pour les rivales', CO, 'return org.id === 1 ? solDepuis(monde, org, t, X) : -1;', 'return solDepuis(monde, org, t, X);', ordre],
+  ['O9', 'la règle vaut aussi pour les rivales', CO, 'return org.id === 1 ? solDepuis(monde, org, t, X, dehorsDuCorps(monde, org, c, t, X)) : -1;', 'return solDepuis(monde, org, t, X);', ordre],
   ['O10', 'la fin d\'un ordre d\'une rivale se publie', CO, '{ if (id === 1) publier(monde, type,', '{ publier(monde, type,', ordre],
   ['O11', 'une cible sans passage est acceptée', CM, '  if (butDuCoeur(monde, org, cs[h].cellule, i) < 0) { refuser(monde, c, org.id, \'cible invalide\'); return; }\n', '', ordre],
   ['O12', 'donné où il est, l\'ordre d\'avant court encore', CM, 'if (i === cs[h].cellule) { D.actif = 0; return; }', 'if (i === cs[h].cellule) return;', ordre],
