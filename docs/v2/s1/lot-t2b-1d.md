@@ -141,11 +141,10 @@ La règle `remplacer` tire le type de la cible et ne change pas. C'est l'écran 
 
 Ceux qui agissent : `breche` (il coupe un bras d'Azur devant le sien et appelle au-delà, le geste du joueur neuf), `trancher`, `assaut` et `vivres` à Premier contact ; Le détour, La lampe et Le dédale. Ceux qui attendent : `attendre` et `attendre3`.
 
-
 - **Sur ces parties, l'écran d'avant fait presque aussi bien.** Le cas nommé, une plaie qu'aucune pointe ne vise, y est rare : 19 tics sur 16 527, et là les deux écrans disent la même chose. Ces graines jugent donc la phrase entière, pas ce que le changement apporte.
 - Ce qu'il apporte se voit sur le tri (graines 521 à 530, ceux qui agissent) : dans ce cas, l'écran d'avant disait la plaie 29 tics, le sucre 18, l'usure 11 et rien 1 ; le nouveau dit la plaie, à chaque tic.
 - Le cas du joueur neuf est rejoué à part, avec ses ordres (Premier contact, graine 41, de 3:20 à 3:35) : avant, « il attend du sucre » ; maintenant, « une plaie l'arrête encore 0:32 », puis le temps descend.
-- Les tics faux qui restent sont surtout « rivale » : le mot reste écrit un moment après qu'une cellule s'est ouverte. C'était déjà ainsi.
+- Les tics faux qui restent sont surtout ceux d'un autre mot, la rivale qui barre le passage : vrai 78 % du temps à Premier contact (8 420 tics sur 10 844), juste à chaque fois au tic où il s'écrit. C'était déjà ainsi, et je n'y ai pas touché : le mot tarde sans doute à partir.
 
 **Vu sur la vraie page** (Le détour, graine 7) : le scalpel coupe le bras de gauche, un Appel posé sur la coupe dit « une plaie l'arrête encore 0:27 », puis 0:23, 0:19.
 
@@ -196,6 +195,7 @@ Ceux qui agissent : `breche` (il coupe un bras d'Azur devant le sien et appelle 
 - Quatre fichiers neufs, vus échouer avant leur code : `tests/remplacer-211.test.mjs` (10 essais), `tests/plaie-211.test.mjs` (5), `tests/boucle-211.test.mjs` (12), `tests/doigt-211.test.mjs` (4, dont celui de 211-7, vrai d'avance).
 - **Essais changés, forme d'avant citée** : `lame-172` et `plaie-185` lisaient l'octet entier du champ 53, ils lisent maintenant leurs bits (décision 211-5).
 - `tools/sondes/mutations-t2b1d.mjs` : **118 sur 118 prises** ; R, [Remplacer] ; P, la plaie ; B, la boucle ; D, le doigt et la croix d'une bulle. Une a d'abord survécu (B9) : la ligne qu'elle ôtait ne servait à rien. La ligne est partie, et la mutation vise celle qui sert.
+- **Aucune règle ne change** : le bit neuf du champ 53 n'est lu que par l'écran. Cinq parties jouées ici et à 952ac4e8 (`vivres`, `trancher`, `assaut`, Le détour, La lampe) sont les mêmes, corps, trésor et ordres, au bit près. Les bornes de 191 (d) ne bougent donc pas.
 - Sept mutations d'avant ont perdu leur motif : s1d C26, s2c1 O2, s2e H4, s2i E1, t2b1b C7 et C8, t2b1c U1. Refondues, rejouées : toutes prises.
 
 Lignes touchées dans les fichiers où travaille T2b-4 :
