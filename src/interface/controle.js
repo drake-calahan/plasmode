@@ -1299,7 +1299,6 @@ export function creerControle({
   // Un toucher sans état ouvert, au point de l'écran (sx, sy) : la loupe, la feuille du premier candidat, ou le sol.
   function toucherRien(sx, sy) { lireRien(sx, sy).faire(); }
   function lireRien(sx, sy) {
-    if (ciseauxSous(sx, sy) !== null) return effet(() => parerSous(sx, sy));   // (215 d) les ciseaux d'une coupe annoncée, avant tout, le cœur d'une rivale compris (220) : elle ne dure que six secondes
     const w = pointVise(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());
     // (153 e) le mot « Azur » passe avant la carte, comme toute étiquette (163 c) ; l'anneau, après une épingle ou un cœur
     if (j2 && surAzur(sx, sy, false)) return effet(choisirAzur);
@@ -1376,7 +1375,7 @@ export function creerControle({
     if (loupe) {
       const l = loupe;
       loupe = null;
-      if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) { appelerEnFermant(x, y, 'feuilleFermee'); return; }   // dehors : la loupe se ferme
+      if (Math.hypot(x - l.cx, y - l.cy) > l.rayon) { if (!parerSous(x, y)) appelerEnFermant(x, y, 'feuilleFermee'); return; }   // dehors : la loupe se ferme ; (215 d) sur les ciseaux, la Lame part du même toucher
       // dedans : le point du monde sous le doigt, vu à l'échelle de la loupe
       const w = pointVise(camera, l.x + (x - l.cx) / l.facteur, l.y + (y - l.cy) / l.facteur), echelle = camera.echelle * l.facteur;
       // (lot I4c, 141 c) la loupe grossit la carte : l'épingle avec proposition y garde la place qu'elle a sur la carte

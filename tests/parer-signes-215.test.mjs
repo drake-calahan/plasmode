@@ -1,7 +1,7 @@
 // La parade d'une coupe annoncée (décision 215 d) sur la carte dessinée de T2b-4 (décisions 204 et 206) : les ciseaux portent le geste. Ce que leur signe dit à la souris, au doigt et la
 // première fois est ce que dit la ligne du bas ; la carte n'en écrit que l'alerte ; la fin de l'annonce se dit tout de suite, sans attendre les autres lignes ; et le toucher passe avant le
 // cœur d'une rivale (220), l'aperçu d'un clic avec lui (211 a). La règle : tests/coupe-paree-215.test.mjs ; le geste : tests/parer-ecran-215.test.mjs.
-// Mutations : tools/sondes/mutations-t2b9.mjs, U1 à U9.
+// Mutations : tools/sondes/mutations-t2b9.mjs, U1 à U13.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
@@ -9,6 +9,7 @@ import { creerSignes, MUETS } from '../src/interface/signes.js';
 import { creerRessenti, direRessenti } from '../src/interface/ressenti.js';
 import { creerCarnet, avecAnnonces } from '../src/interface/carnet.js';
 import { LEGENDE_SIGNES } from '../src/interface/textes/signes.js';
+import { ligneParee } from '../src/interface/textes/ressenti.js';
 import { versEcran } from '../src/interface/camera.js';
 import { segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -58,6 +59,7 @@ test('215 (d) : la fin d\'une coupe annoncée se dit au tic même, avant les lig
   const perdue = [vue({ tic: 329, ...coups(0) }), morte({ tic: 330, ...coups(0), evenements: [tombee()] })];
   assert.deepEqual(lignes(perdue, AVANT)[1], 'Pas de coupe : Azur a perdu ce bout de bras.');
   assert.deepEqual(lignes([vue({ tic: 359 }), vue({ tic: 360, annonce: false, evenements: [tombee()] })], AVANT)[1], 'Azur n\'a pas coupé : elle n\'a rien tranché.');
+  assert.deepEqual(['paree', 'perdue', 'loin', ''].map(i => ligneParee(G.coupeEtrangere, 'Mot', i)), ['Mot : elle n\'a rien tranché.', 'Mot.', 'Mot.', 'Mot : elle n\'a rien tranché.']);
   // une Morsure qui n'a pas lieu attend son tour, comme avant
   assert.deepEqual(lignes([vue({ tic: 330, annonce: false, evenements: [tombee(G.morsure)] })], AVANT), ['Un chemin est rompu.']);
 });
@@ -83,9 +85,14 @@ test('215 (d) et 206 : toucher leur signe, écarté de la cellule, fait le même
 // le banc des ordres (823 × 707), un bras d'elle vers ton cœur : `en`, son bout, porte la coupe
 const bancCoupe = (en, vers, { libres = 1, annonce = true } = {}) => { const e = [...ORDRES.AZUR, ...segment(...en, ...vers).map(([x, y]) => [x, y, 2])];
   return ORDRES.banc({ appelDroit: true, monde: { etrangers: e, jetons: { libres }, j2: { ...codeAzur(ORDRES.CORPS.length, e.length), contact: () => 0, intentionsAutres: annonce ? [[2, G.coupeEtrangere, ...en, -F.JOUEUR, FIN]] : [] } } }); };
-test('215 (d) : la loupe ouverte sur ton corps, le doigt sur les ciseaux, dehors, tranche du premier toucher ; sans Appel libre, la ligne dit pourquoi', () => {
+test('215 (d) : la loupe ouverte sur ton corps, le doigt sur les ciseaux, dehors ou dedans, tranche du premier toucher ; sans Appel libre, la ligne dit pourquoi', () => {
   for (const libres of [1, 0]) {
     const b = bancCoupe([46, 58], [46, 70], { libres }); b.clic([65.5, 52.5]); assert.equal(ORDRES.resume(b), 'loupe'); b.clic([46, 58]);
+    assert.deepEqual([ORDRES.resume(b), b.soumis.map(c => c.type)], ['repos', libres ? ['couper'] : []]); if (!libres) assert.equal(net(b.ligne()), 'Aucun Appel libre pour parer.');
+  }
+  // dedans, sur les ciseaux grossis, le même geste
+  for (const libres of [1, 0]) {
+    const b = bancCoupe([69, 55], [69, 69], { libres }); b.clic([65.5, 52.5]); const l = b.etat().loupe, q = b.ecran([69, 55]), p = { x: l.cx + (q.x - l.x) * l.facteur, y: l.cy + (q.y - l.y) * l.facteur }; assert.ok(Math.hypot(p.x - l.cx, p.y - l.cy) < l.rayon); b.clicEn(p);
     assert.deepEqual([ORDRES.resume(b), b.soumis.map(c => c.type)], ['repos', libres ? ['couper'] : []]); if (!libres) assert.equal(net(b.ligne()), 'Aucun Appel libre pour parer.');
   }
   // l'annonce finie, le même toucher ne fait que fermer la loupe

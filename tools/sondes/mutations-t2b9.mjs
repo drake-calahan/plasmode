@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations de la tâche T2b-9, « une coupe annoncée se pare » (décisions 215 d et 219 f du cahier du J3 ; docs/v2/s1/lot-t2b-9.md), sur le modèle de mutations-t2b7.mjs.
-// A : la règle, la cellule qui porte la coupe, ce qu'elle coûte, le passage fermé ; B : le geste, toucher les ciseaux, et son trait ; C : ce que l'écran dit dès l'annonce ; D : ce qu'elle est devenue.
+// A : la règle, la cellule qui porte la coupe, ce qu'elle coûte, le passage fermé ; B : le geste, toucher les ciseaux, et son trait ; C : ce que l'écran dit dès l'annonce ; D : ce qu'elle est devenue ; U : la même chose sur la carte dessinée (T2b-4).
 // Relevé : docs/v2/s1/releves/t2b9-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b9.mjs <copie> [--json] [--seules=A1,C2,…]
@@ -14,7 +14,8 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const RI = 'src/logique/rivales/rivale.js', PO = 'src/logique/rivales/porteuse.js', CO2 = 'src/logique/coupe.js', TR = 'src/logique/trame.js', PA = 'src/interface/parer.js', CT = 'src/interface/controle.js', HU = 'src/interface/hud.js';
 const ET = 'src/interface/etiquettes.js', RE = 'src/interface/ressenti.js', CA = 'src/interface/carnet.js', IS = 'src/interface/issues.js', TP = 'src/interface/textes/parades.js', TE = 'src/interface/textes/ressenti.js';
-const regle = ['tests/coupe-paree-215.test.mjs'], ecran = ['tests/parer-ecran-215.test.mjs'], coupe = ['tests/coupe-paree-215.test.mjs', 'tests/coupe-etrangere.test.mjs'];
+const SI = 'src/interface/signes.js', TS = 'src/interface/textes/signes.js';
+const signes = ['tests/parer-signes-215.test.mjs'], regle = ['tests/coupe-paree-215.test.mjs'], ecran = ['tests/parer-ecran-215.test.mjs'], coupe = ['tests/coupe-paree-215.test.mjs', 'tests/coupe-etrangere.test.mjs'];
 const MUTATIONS = [
   ['A1', 'sa mort ne la fait pas tomber', RI, 'if (i < 0 || (monde.proprio[i] === o && (C.reliee === 0 || monde.tDelie[i] < 0))) continue;', 'if (i < 0 || C.reliee === 0 || monde.tDelie[i] < 0) continue;', regle],
   ['A2', 'coupée de son cœur, elle la porte encore', RI, '(C.reliee === 0 || monde.tDelie[i] < 0))) continue;', 'true)) continue;', regle],
@@ -66,7 +67,7 @@ const MUTATIONS = [
   ['C7', 'une partie recommencée croit le geste su', RE, 'parades.oublier(); ', '', ecran],
   ['C8', 'ta parade ne s\'apprend pas', RE, '        if (issue === \'paree\') parades.paree();\n', '', ecran],
   ['C9', 'la carte ne le dit pas', RE, 'if (m.parades) for (', 'if (m.parades === 0) for (', ecran],
-  ['C10', 'la phrase coupée ne revient pas', CA, 'if (courante.source.presse !== true) file.unshift(courante.source); ', '', ecran],
+  ['C10', 'la phrase coupée ne revient pas', CA, 'if (courante.source.presse !== true || courante.source.tient === undefined) file.unshift(courante.source); ', '', ecran],
   ['C11', 'sans Appel libre, l\'écran invite quand même', TP, 'raison === 0 ? GESTE : raison === RAISONS.aucunJeton ? SANS_APPEL', 'raison === 0 || raison === RAISONS.aucunJeton ? GESTE', ecran],
   ['C12', 'trop loin, l\'écran accuse son cœur', TP, 'raison === RAISONS.coeur ? COEUR : LOIN', 'COEUR', ecran],
   ['C13', 'la feuille garde la parade d\'avant', TP, '  if (coupe !== null) return [PREND, feuilleParade(coupe)];\n', '', ecran],
@@ -76,6 +77,19 @@ const MUTATIONS = [
   ['D4', 'un cœur à toi tout près fait taire l\'écran', IS, 'if (a !== undefined && a.tranche) {', 'if (a !== undefined && a.tranche && false) {', ecran],
   ['D6', 'un reste gris dès l\'annonce passe pour perdu', IS, '(estReste(vue, i) && !a.grise)', 'estReste(vue, i)', ecran],
   ['D5', 'sans toi, « n\'a pas coupé »', TE, 'issue === \'perdue\' ?', 'issue === \'jamais\' ?', ecran],
+  ['U1', 'à la souris, les ciseaux disent la parade d\'avant', SI, 'raison: seTranche(q.genre, q.cible) ? parade(vue, q.org, q.x, q.y).raison : null', 'raison: null', signes],
+  ['U2', 'la carte écrit aussi le geste', SI, ', \'second\', \'parade\']', ', \'second\']', signes],
+  ['U3', 'la fin d\'une coupe attend son tour à la ligne du bas', RE, 'presse: a3 === GENRES_INTENTION.coupeEtrangere', 'presse: false', signes],
+  ['U4', 'la fin d\'une Morsure passe devant les autres lignes', RE, 'presse: a3 === GENRES_INTENTION.coupeEtrangere', 'presse: true', signes],
+  ['U5', '« Azur a perdu ce bout de bras : elle n\'a rien tranché »', TE, '(issue === \'perdue\' || issue === \'loin\' ?', '(issue === \'loin\' ?', signes],
+  ['U6', '« parée » se perd si une autre coupe s\'annonce', CA, ' || courante.source.tient === undefined) file.unshift', ') file.unshift', signes],
+  ['U7', 'une alerte remplacée revient', CA, 'if (courante.source.presse !== true || courante.source.tient === undefined) file.unshift(courante.source);', 'file.unshift(courante.source);', signes],
+  ['U8', 'la légende dit les ciseaux sur la coupe', TS, 'une rivale va couper ton corps près d\\\'ici.', 'une rivale va couper ton corps ici.', signes],
+  ['U9', 'l\'empêchement ne se dit pas à la souris', TS, ': raison !== null ? `${motParade(raison).texte}', ': raison === -9 ? `${motParade(raison).texte}', signes],
+  ['U10', 'la loupe ouverte, le doigt sur les ciseaux ne fait que la fermer', CT, 'if (!parerSous(x, y)) appelerEnFermant(x, y, \'feuilleFermee\');', 'appelerEnFermant(x, y, \'feuilleFermee\');', signes],
+  ['U11', 'son cœur prend le toucher des ciseaux', CT, '    if (loupe === null && parerSous(x, y)) return;\n', '', signes],
+  ['U12', '« Azur n\'est plus assez près : elle n\'a rien tranché »', TE, '(issue === \'perdue\' || issue === \'loin\' ?', '(issue === \'perdue\' ?', signes],
+  ['U13', 'dans la loupe, les ciseaux grossis ouvrent une feuille', CT, '      if (tranchable(choisi) && ouverte(\'coupe\')) { parer(choisi); return; }', '', signes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
