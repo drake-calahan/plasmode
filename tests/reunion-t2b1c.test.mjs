@@ -90,5 +90,6 @@ test('réunion : l\'Appel contourne Azur, sa Poussée aussi (211 d) ; là où el
   const b = avecAzur({ droit: 0 }); assert.deepEqual(b.pousser(), [['refus', RAISONS.rivaleDevant]]);
   assert.ok(b.m.travail.cheminPoussee.dOuvert < LOIN, 'un passage reste ouvert');
   const dit = texteRefus(COMMANDES.pousser, RAISONS.rivaleDevant, 0, true, null, { detail: b.azur.id, tic: b.m.tic, souche: 2 }).replaceAll('\u00a0', ' ');
-  assert.equal(dit, 'Elle n\'y poussera rien : son chemin bute sur Azur. Mords-la ou coupe-la.');
+  // (refondu, relecture du 27/12 (249 c) : forme d'avant : « Mords-la ou coupe-la. »)
+  assert.equal(dit, 'Elle n\'y poussera rien : son chemin bute sur Azur. Touche-la, puis [Morsure], ou coupe-la avec [Lame].');
 });

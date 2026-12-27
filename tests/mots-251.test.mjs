@@ -109,10 +109,11 @@ test('251 c, 2 : sans la place des mots « dans », sa forme courte ; prise, ell
 
 // ---------------------------------------------------------------- (c) 3. sa cellule que tu pressais est morte
 test('251 c, 3 : la cellule de son cœur tombe, son cœur passe à une autre : à qui elle était, et le geste ; au téléphone, la forme courte', () => {
+  // (refondu, relecture du 27/12 (249 c) : à qui est la cellule, et où avancer ; formes d'avant : « sa cellule que tu pressais est morte, avance », et au téléphone « sa cellule est morte, avance », 44 signes au plus)
   const t = R.compteRetombe('cedee', 2, 0, 0, 3), court = R.compteRetombe('cedee', 2, 0, 0, 3, true);
-  dit(t, 'Il redescend : sa cellule que tu pressais est morte, avance', 'forme d\'avant : « Il redescend : la cellule pressée est tombée » : ni à qui, ni quoi faire'); dit(R.compteRetombe('cedee', 2), 'Retour à 0 : sa cellule que tu pressais est morte, avance');
-  dit(court, 'Il redescend : sa cellule est morte, avance'); assert.ok(court.length <= 44, `${court.length}`); for (const c of ['bouge', 'coupe', 'mange', 'encore', 'tombe', 'force']) assert.equal(R.compteRetombe(c, 2, 3, 16, 3, true), R.compteRetombe(c, 2, 3, 16, 3), c);
-  const p = { chute: true, compte: 3, pas: 6, texte: t }; dit(R.phrasePression(2, p), 'Cœur d\'Azur : 3/6. Il redescend : sa cellule que tu pressais est morte, avance.'); dit(R.ligneChute(2, p), 'Le compte du cœur d\'Azur redescend : sa cellule que tu pressais est morte, avance.');
+  dit(t, 'Il redescend : la cellule d\'Azur que tu pressais est morte, avance vers son cœur', 'forme d\'avant : « Il redescend : la cellule pressée est tombée » : ni à qui, ni quoi faire'); dit(R.compteRetombe('cedee', 2), 'Retour à 0 : la cellule d\'Azur que tu pressais est morte, avance vers son cœur');
+  dit(court, 'Il baisse : cellule d\'Azur morte, vise son cœur'); assert.ok(court.length <= 47, `${court.length}`); for (const c of ['bouge', 'coupe', 'mange', 'encore', 'tombe', 'force']) assert.equal(R.compteRetombe(c, 2, 3, 16, 3, true), R.compteRetombe(c, 2, 3, 16, 3), c);
+  const p = { chute: true, compte: 3, pas: 6, texte: t }; dit(R.phrasePression(2, p), 'Cœur d\'Azur : 3/6. Il redescend : la cellule d\'Azur que tu pressais est morte, avance vers son cœur.'); dit(R.ligneChute(2, p), 'Le compte du cœur d\'Azur redescend : la cellule d\'Azur que tu pressais est morte, avance vers son cœur.');
 });
 
 // ---------------------------------------------------------------- (c) 4. un bras coupé d'Azur, et la ligne y mène
