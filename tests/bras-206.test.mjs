@@ -1,4 +1,4 @@
-// Décision 206 du J3 (cahier, § 0.88), lot T2b-4 : ce que fait un bras se lit d'un coup d'œil. (Décision 241 a, lot T2b-15) Passé un pouls, un mot à son épingle : « Peu de sucre », « L'Appel 2 d'abord », « Bras bloqué »,
+// Décision 206 du J3 (cahier, § 0.88), lot T2b-4 : ce que fait un bras se lit d'un coup d'œil. (Décision 241 a, lot T2b-15) Passé un pouls, un mot à son épingle : « Bras affamé » (249 a, 1 ; forme d'avant : « Peu de sucre »), « L'Appel 2 d'abord », « Bras bloqué »,
 // « S'use contre Azur » ; forme d'avant : une goutte, une pause, une flèche contre une barre. Coupé de ton cœur, c'est son trait qui le dit (208 b, 3 ; fil-208). Ce qui se perd est orange, avec ses secondes ; l'anneau est parti avec la pastille.
 // Les causes, le compte des cellules et quoi faire sont à la souris, au doigt et dans la feuille. Trois signes au plus près du contact, dans l'ordre de leur force.
 import { test } from 'node:test';
@@ -26,7 +26,7 @@ const bras = q => q.signes.pose.filter(o => o.genre === 'bras'), MORSURE = { typ
 test('241 a (206 b, 1 et 208 b, 3) : un bras arrêté dit son état d\'un mot, en or ; coupé de ton cœur, c\'est son trait qui le dit', () => {
   const nom = (cause, s) => { const [o] = bras(page([[1, 60, 40, cause, s]])); return o === undefined ? null : `${o.nom} ${net(o.texte)} ${o.couleur}`; };
   // formes d'avant : `goutte`, `pause` et `barre`, trois pastilles (206 b, 1) ; et `rompu`, une quatrième (208 b, 3 ; fil-208)
-  assert.deepEqual(['sucre', 'dabord', 'rivale', 'mur', 'plaie', 'usure', 'coupe'].map(c => nom(c)), [`mot Peu de sucre ${OR}`, `mot L'Appel 2 d'abord ${OR}`, ...Array(3).fill(`mot Bras bloqué ${OR}`), `mot S'use contre Azur ${OR}`, null]);
+  assert.deepEqual(['sucre', 'dabord', 'rivale', 'mur', 'plaie', 'usure', 'coupe'].map(c => nom(c)), [`mot Bras affamé ${OR}`, `mot L'Appel 2 d'abord ${OR}`, ...Array(3).fill(`mot Bras bloqué ${OR}`), `mot S'use contre Azur ${OR}`, null]);
   // (208 b, 1) il n'est orange que dans ses dix dernières secondes ; (241 a) avant, sans état connu, rien : forme d'avant, `barre` en or, « il n'avance plus, sans cause connue »
   assert.equal(nom(null, { dans: 140 }), null); assert.equal(nom(null, { dans: 90 }), `mot Appel s'éteint : 9 s ${ORANGE}`);
   for (const o of bras(page([[1, 60, 40, 'sucre'], [2, 40, 60, 'coupe']]))) assert.equal(o.azur, false, 'elle parle de toi');
@@ -48,7 +48,7 @@ test('206 b, 3 et 208 b, 1 : le compte s\'écrit dix secondes avant la fin ; ava
   const ordre = (sans, reste) => { const t = new Array(OR_LARGEUR).fill(0); t[OR_ORDRE] = 1; t[OR_SERVIE] = 1; t[OR_SANS_PROGRES] = sans; t[OR_RESTE] = reste; return t; };
   const lireOrdre = (sans, reste) => { const q = pageDe(vue([[1, 60, 40]], { s1: { ordres: [ordre(sans, reste)] } })), [o] = bras(q); return o === undefined ? null : [o.nom, net(o.texte)]; };
   // (208 b, 1) formes d'avant : ['barre', '15 s', 100] à 150, ['goutte', '7 s', 50] à 225 ; (241 a) ['goutte', '', −100] à 150, et rien à 149 : l'état se dit passé un pouls, d'un mot
-  assert.equal(lireOrdre(59, 241), null); assert.deepEqual(lireOrdre(60, 240), ['mot', 'Peu de sucre']); assert.deepEqual(lireOrdre(150, 150), ['mot', 'Peu de sucre']); assert.deepEqual(lireOrdre(200, 100), ['mot', 'Appel s\'éteint : 10 s']); assert.deepEqual(lireOrdre(225, 75), ['mot', 'Appel s\'éteint : 7 s']);
+  assert.equal(lireOrdre(59, 241), null); assert.deepEqual(lireOrdre(60, 240), ['mot', 'Bras affamé']); assert.deepEqual(lireOrdre(150, 150), ['mot', 'Bras affamé']); assert.deepEqual(lireOrdre(200, 100), ['mot', 'Appel s\'éteint : 10 s']); assert.deepEqual(lireOrdre(225, 75), ['mot', 'Appel s\'éteint : 7 s']);
 });
 test('206 b, 3 et 204-1 : trois signes et un texte au plus à moins de six cases d\'un contact, trois textes en tout : la coupe d\'Azur, puis le bras qui se perd, puis ce que font tes autres bras ; ce qui se tait se dit à la souris', () => {
   assert.equal(SIGNES_MAX, 3); assert.equal(PRES_SIGNE, 6);

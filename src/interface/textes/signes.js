@@ -33,7 +33,12 @@ export const motDepart = rebours('Ton cœur part'), MOT_SUCRE = insecable('Peu d
 const SECONDS = new Map();
 /** (238 b) La part d'une rivale qui attend un second cœur, dans `secondes` ; tenue au contact, son attente recommence (210-3), et aucun compte ne court. */
 export function motSecond(souche, secondes) { let t = SECONDS.get(souche); if (t === undefined) SECONDS.set(souche, t = rebours(`Second cœur ${deSouche(nomSouche(souche))}`)); return t(secondes); }
-export const MOT_CONTACT = insecable(SECOND_TOUCHE), MOT_CONTACT_COURT = insecable('Garde le contact');
+/** (249 a, 2) Tu touches cette part : son second cœur n'y naît pas. Sans la place du mot, pas de signe ; forme d'avant : un mot plus court, « Garde le contact ». */
+export const MOT_CONTACT = insecable(SECOND_TOUCHE);
+const MANGES = new Map();
+/** (249 a, 3) Un flocon dont mange le cœur de cette rivale, que tu vois ; ce qu'en dit la souris, et quoi faire. */
+export function motMange(souche) { let t = MANGES.get(souche); if (t === undefined) MANGES.set(souche, t = insecable(`${nomSouche(souche)} mange ici`)); return t; }
+export const phraseMange = souche => `Le cœur ${deSouche(nomSouche(souche))} mange ici. Coupe entre les deux pour lui ôter ce flocon.`;
 const versMerci = rebours(MOT_MERCI), A_MERCI = insecable(MOT_MERCI), REDESCEND = insecable('Le compte redescend');
 /** (241 c) Son cœur pressé (`p` : l'état de pression.js) : dans combien il est à ta merci. Le compte redescend : aucun compte à rebours, il serait faux ; il attend un pas qui ne montera pas : null. */
 export const motMerci = p => (p.compte >= p.pas ? A_MERCI : p.sens < 0 ? REDESCEND : p.sens > 0 ? versMerci(p.pas - p.compte) : null);

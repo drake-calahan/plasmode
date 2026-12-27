@@ -59,7 +59,7 @@ const CAUSES = {
   rivale: [[{ etrangers: BARRE }], 'Azur lui barre le passage', 'Mords-la ou coupe-la ici.'],
   mur: [[{ murs: ENCLOS }], 'Un mur l\'arrête', 'Appelle au coin du mur, puis derrière.'],
   usure: [[{ corps: [...CORPS, [67, 52]], etrangers: [[68, 53, AZUR]], tic: 299, ordres: [ordre({ sans: 0 })] }, { etrangers: [[68, 53, AZUR]] }], 'Ce bras s\'use contre Azur', 'Mords-la, ou rappelle ton bras.'],
-  sucre: [[DIX], 'Il attend du sucre', 'Peu de sucre arrive au bout de ce bras. Garde moins d\'Appels à la fois, ou prends un flocon plus près.'],
+  sucre: [[DIX], 'Il attend du sucre', 'Ce bras a faim : garde moins d\'Appels à la fois, ou prends un flocon plus près.'],   // (249 a, 1) forme d'avant : « Peu de sucre arrive au bout de ce bras. Garde… »
 };
 
 test('183 (a), 190 (a) : après cinq secondes sans avancer, dix pour le sucre, l\'Appel dit laquelle des six causes l\'arrête, à la pointe, aux deux tailles ; sa feuille dit quoi faire', () => {

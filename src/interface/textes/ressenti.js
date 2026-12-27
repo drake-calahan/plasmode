@@ -244,7 +244,8 @@ const second = souche => `second cœur${souche > 0 ? ` ${deSouche(nomSouche(souc
 export const secondDans = (souche, s, n = 0) => `Un ${second(souche)} naît ici dans ${s} s${n > 0 ? ` : ${n} cellules, il en faut ${SECOND_MIN}` : ''}`;
 export const secondDansCourt = (souche, s) => `${unSecond(souche)} : ${s} s`;
 /** (Décisions 210-3, 212 c et 215 b) La part d'une rivale que tu touches recommence son attente à chaque seconde : tant que le contact tient, aucun second cœur n'y naît. La tienne garde son heure. */
-export const SECOND_TOUCHE = `Garde le contact : pas de ${second(0)}`;
+// (249 a, 2) forme d'avant : « Garde le contact : pas de second cœur » ; avec quoi, pour quoi, conseil ou menace ?
+export const SECOND_TOUCHE = `Tu bloques son ${second(0)}`;
 export const SECOND_TOUCHE_FEUILLE = `Tant que tu la touches, aucun ${second(0)} n'y naît.`;
 /** Né chez une rivale : ce que mange cette part reste à elle, le premier cœur n'en reçoit rien (traiter.js, coeurCompte). */
 export const secondVivant = souche => `${unSecond(souche)} : il ne nourrit que cette part`;
@@ -374,7 +375,7 @@ const REMEDES_ARRET = Object.freeze({
   dabord: 'Retire-lui [D\'abord], ou attends qu\'elle arrive.',
   seule: 'Touche-la pour la recoudre.',
   place: 'Attends qu\'elle arrive, ou garde moins d\'Appels à la fois.',   // (208) elle passe d'abord sans porter « d'abord »
-  sucre: 'Peu de sucre arrive au bout de ce bras. Garde moins d\'Appels à la fois, ou prends un flocon plus près.',
+  sucre: 'Ce bras a faim : garde moins d\'Appels à la fois, ou prends un flocon plus près.',   // (249 a, 1) forme d'avant : « Peu de sucre arrive au bout de ce bras. Garde… »
 });
 const majuscule = t => t[0].toUpperCase() + t.slice(1);
 export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(motArret(arret, tic, souche, temps))}. ${arret.cause === 'usure' && arret.reste ? 'Mords-le, ou rappelle ton bras.' : REMEDES_ARRET[arret.cause === 'dabord' && arret.place ? 'place' : arret.cause]}`;
@@ -384,7 +385,7 @@ export const phraseArret = (arret, tic, souche, temps = duree) => `${majuscule(m
  */
 export const phraseAttente = (cause, tic, souche, temps = duree) => (cause.cause === 'sucre' ? `${majuscule(motArret(cause))} : rien n'y pousse pour l'instant.` : phraseArret(cause, tic, souche, temps));
 /** (Décision 237 a, lot T2b-15) Un bras à qui le sucre manque, passé un pouls sans avancer : à la souris, à la ligne du bas et dans sa feuille. Elle reste vraie s'il gagne une cellule ; « il attend du sucre », non. */
-export const PHRASE_LENT = 'Peu de sucre arrive : ce bras pousse lentement.';
+export const PHRASE_LENT = 'Ce bras a faim : il pousse lentement.';   // (249 a, 1) forme d'avant : « Peu de sucre arrive : ce bras pousse lentement. »
 /**
  * (Décision 182 b, lot T2b-1a) Une Poussée dont le chemin est bouché ne part pas, et ne coûte rien : ce qui le bouche, dans les mots de 190 (d), puis quoi faire. `quoi` : le tic où
  * la plaie se referme, ou la souche de la rivale. Forme d'avant, à l'aperçu d'une Poussée qui partait quand même : « Elle n'y poussera rien » d'une plaie, « sans doute rien » du reste.

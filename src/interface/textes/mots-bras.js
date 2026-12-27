@@ -4,8 +4,8 @@ import { nomSouche } from './acte1.js';
 import { insecable } from './typographie.js';
 import { phraseArret, PHRASE_LENT } from './ressenti.js';
 
-/** Aucun pas ne lui est libre : Azur, une plaie ou un mur ; la souris dit lequel. Et le sucre qui manque. */
-export const MOT_BLOQUE = insecable('Bras bloqué'), MOT_SUCRE = insecable('Peu de sucre');
+/** Aucun pas ne lui est libre : Azur, une plaie ou un mur ; la souris dit lequel. Et le sucre qui manque : (249 a, 1) forme d'avant, « Peu de sucre », dont on ne savait pas s'il parlait du bras ou de l'endroit ; ton cœur le garde. */
+export const MOT_BLOQUE = insecable('Bras bloqué'), MOT_SUCRE = insecable('Bras affamé');
 const USES = new Map(), RANGS = new Map(), AUTRE_APPEL = insecable('Un autre Appel d\'abord'), AUTRE_EPINGLE = insecable('Une autre épingle d\'abord');
 const garde = (M, cle, faire) => { let t = M.get(cle); if (t === undefined) M.set(cle, t = insecable(faire())); return t; };
 /** Il meurt au contact de cette rivale autant qu'il pousse. */

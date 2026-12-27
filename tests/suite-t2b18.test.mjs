@@ -1,5 +1,5 @@
 // Lot T2b-18, quatre suites du lot T2b-15 (réponse du directeur du 27/12 sur les trois points laissés ; décision 241 a du J3, cahier, § 0.123). (1) « S'use contre Azur », que le mot d'un combat fait taire, ne revient
-// qu'un pouls après la fin de ce mot : sur 80 parties, il restait moins de deux secondes 92 fois sur 335. (2) Après « L'Appel 2 d'abord », « Peu de sucre » attend un pouls de plus : l'autre épingle vient de finir, le
+// qu'un pouls après la fin de ce mot : sur 80 parties, il restait moins de deux secondes 92 fois sur 335. (2) Après « L'Appel 2 d'abord », « Bras affamé » attend un pouls de plus : l'autre épingle vient de finir, le
 // sucre arrive, et le mot était démenti une fois sur quatre. (3) Toucher « 2 bras coupés » passe à la croix suivante, à chaque fois. (4) « vide » cède le premier : trois mots sont là, le cercle en tirets reste seul.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,23 +40,23 @@ test('T2b-18, 1 : le combat ne fait attendre que les bras qui sont à côté de 
   assert.deepEqual(ici(COMBAT, 300), []); assert.deepEqual(ici([], 305), [2]);
 });
 
-// ---------------------------------------------------------------- (2) « Peu de sucre » après « L'Appel 2 d'abord »
+// ---------------------------------------------------------------- (2) « Bras affamé » après « L'Appel 2 d'abord »
 /** L'état dit du bras 3 à chaque tic, de 300 à `fin`. `sert(t)` : l'autre épingle prend le sucre. */
 function etats(fin, sert, la = () => true) { const r = creerRessenti(), L = []; for (let tic = 300; tic <= fin; tic++) { const k = sert(tic); r.trame(lire({ tic, epingles: la(tic) ? [APPEL, AUTRE] : [APPEL], ordres: la(tic) ? [ordre(), ordre({ servie: k ? 40 : 3, tenues: Math.floor((tic - 300) / 5) })] : [ordre()] })); L[tic] = r.modele.causes.find(c => c.numero === 3)?.mot ?? null; } return L; }
-test('T2b-18, 2 : l\'autre épingle ne prend plus le sucre : « L\'Appel 2 d\'abord » s\'en va, et « Peu de sucre » attend un pouls de plus', () => {
+test('T2b-18, 2 : l\'autre épingle ne prend plus le sucre : « L\'Appel 2 d\'abord » s\'en va, et « Bras affamé » attend un pouls de plus', () => {
   const L = etats(480, t => t < 400); assert.equal(L[399], 'dabord'); const der = L.lastIndexOf('dabord'), sucre = L.indexOf('sucre'); assert.ok(der >= 399 && der < 399 + POULS, `${der}`);
   assert.equal(sucre, 399 + POULS, 'un pouls après la dernière fois où l\'autre passait d\'abord'); assert.deepEqual([...new Set(L.slice(der + 1, sucre))], [null], 'entre les deux, rien'); assert.ok(L.slice(sucre).every(e => e === 'sucre'));
-  // levée, son mot part au même tic ; « Peu de sucre » attend de même
+  // levée, son mot part au même tic ; « Bras affamé » attend de même
   const M = etats(480, () => true, t => t < 400); assert.equal(M[400], null); assert.equal(M.indexOf('sucre'), 399 + POULS);
 });
-test('T2b-18, 2 : elle le reprend avant le pouls : c\'est encore elle, et « Peu de sucre » ne s\'est pas écrit ; sans « L\'Appel 2 d\'abord » avant lui, il n\'attend rien', () => {
+test('T2b-18, 2 : elle le reprend avant le pouls : c\'est encore elle, et « Bras affamé » ne s\'est pas écrit ; sans « L\'Appel 2 d\'abord » avant lui, il n\'attend rien', () => {
   const L = etats(520, t => t < 400 || t >= 445); assert.ok(!L.includes('sucre')); assert.equal(L[446], 'dabord');
   assert.equal(etats(400, () => false).indexOf('sucre'), 300 + POULS, 'un pouls sans avancer, comme avant');
 });
-test('T2b-18, 2 : seul « Peu de sucre » attend : l\'autre épingle levée, un bras bloqué ou qui s\'use se dit aussitôt ; et une partie reprise plus tôt n\'attend pas une date à venir', () => {
+test('T2b-18, 2 : seul « Bras affamé » attend : l\'autre épingle levée, un bras bloqué ou qui s\'use se dit aussitôt ; et une partie reprise plus tôt n\'attend pas une date à venir', () => {
   const rang = nom => ETATS_BRAS.indexOf(nom), dit = (m, tic, nom, la) => suivreEtat(m, tic, rang(nom), true, nom === 'dabord' ? 5 : -1, () => la), apres = nom => { const m = etatNeuf(); for (let t = 300; t < 350; t++) assert.equal(dit(m, t, 'dabord', true), 'dabord'); return { m, dit: dit(m, 350, nom, false) }; };
   assert.deepEqual([apres('usure').dit, apres('bloque').dit, apres('sucre').dit], ['usure', 'bloque', null]); const { m } = apres('sucre'); assert.equal(dit(m, 349 + POULS - 1, 'sucre', false), null); assert.equal(dit(m, 349 + POULS, 'sucre', false), 'sucre');
-  // l'autre passait d'abord avant que ce bras ait à parler : rien n'a été écrit, « Peu de sucre » n'attend pas (80 parties : quinze silences de plus sinon)
+  // l'autre passait d'abord avant que ce bras ait à parler : rien n'a été écrit, « Bras affamé » n'attend pas (80 parties : quinze silences de plus sinon)
   const muet = etatNeuf(); for (let t = 300; t < 360; t++) assert.equal(suivreEtat(muet, t, rang('dabord'), false, 5, () => true), null); assert.equal(dit(muet, 360, 'sucre', true), 'sucre');
   const bloque = etatNeuf(); for (let t = 300; t < 320; t++) assert.equal(dit(bloque, t, t === 300 ? 'bloque' : t < 306 ? 'dabord' : 'sucre', true), 'bloque'); assert.equal(dit(bloque, 320, 'sucre', true), 'sucre', 'le dernier mot écrit était un autre');
   // le bras repart, l'autre passe toujours d'abord ; il s'arrête de nouveau, le sucre manque : c'est un autre arrêt, il n'attend pas (sept silences de plus sinon)

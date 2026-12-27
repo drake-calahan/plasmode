@@ -492,7 +492,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (T[b + TA_NUMERO] < 0) continue;
     centreDans(camera, T[b + TA_CX], T[b + TA_CY], p);
     const o = objet(R.taches, taches, n++, Disque);
-    o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE]; o.nourrit = nourritSonCoeur(vue, T[b + TA_NUMERO]);
+    o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE]; o.nourrit = !(muets !== null && muets.has('cercle')) && nourritSonCoeur(vue, T[b + TA_NUMERO]);   // (249 a, 3) le cercle pâle attend que « Azur mange ici » ait été dit (signes.js)
   }
   tronquer(taches, n);
   // les flocons révélés (champ 7) : nets, comme les cibles de la v1 (§ 1.2) ; un cercle au bord du disque (rayon + ½)

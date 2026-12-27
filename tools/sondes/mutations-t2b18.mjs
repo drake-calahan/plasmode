@@ -1,6 +1,7 @@
 // PLASMODE v2 — les mutations du lot T2b-18 (les quatre suites du lot T2b-15 ; décision 241 a du cahier du J3, § 0.123 ; docs/v2/s1/lot-t2b-18.md), sur le modèle de mutations-t2b15.mjs.
 // (décision 247, § 0.129) E : trois mots sur la carte, et l'ordre où ils sont servis.
-// A : « S'use contre Azur », un pouls après le mot d'un combat ; B : « Peu de sucre » après « L'Appel 2 d'abord » ; C : toucher « 2 bras coupés » ; D : « vide » cède le premier. Une mutation par règle.
+// (décision 249 a, § 0.131) F : trois mots que des lecteurs neufs ne lisaient pas, et l'âge de son cœur.
+// A : « S'use contre Azur », un pouls après le mot d'un combat ; B : « Bras affamé » (avant 249, « Peu de sucre ») après « L'Appel 2 d'abord » ; C : toucher « 2 bras coupés » ; D : « vide » cède le premier. Une mutation par règle.
 // Relevé : docs/v2/s1/releves/t2b18-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b18.mjs <copie> [--json] [--seules=A1,B2,…]
@@ -13,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
-const SI = 'src/interface/signes.js', EB = 'src/interface/etat-bras.js', MP = 'src/interface/montrer-part.js', PP = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', suite = ['tests/suite-t2b18.test.mjs'], ordre = ['tests/ordre-247.test.mjs'];
+const SI = 'src/interface/signes.js', EB = 'src/interface/etat-bras.js', MP = 'src/interface/montrer-part.js', PP = 'src/jeu/principal.js', LE = 'src/interface/lentilles.js', suite = ['tests/suite-t2b18.test.mjs'], ordre = ['tests/ordre-247.test.mjs'], mots = ['tests/mots-249.test.mjs'], MB = 'src/interface/textes/mots-bras.js', RE = 'src/interface/textes/ressenti.js', ET = 'src/interface/etiquettes.js';
 
 const MUTATIONS = [
   ['A1', 'le mot revient dès que celui du combat s\'est tu', SI, 'return tic >= t && tic - t < POULS;', 'return false;', suite],
@@ -23,7 +24,7 @@ const MUTATIONS = [
   ['A5', 'une date à venir fait attendre', SI, 'return tic >= t && tic - t < POULS;', 'return tic - t < POULS;', suite],
   ['A6', 'l\'attente vaut aussi pour un bras arrêté depuis dix secondes', SI, 'if (etat !== \'usure\' || tic - causeDe(o).depuis >= COMBAT_PARLE) return false;', 'if (etat !== \'usure\') return false; if (tic - causeDe(o).depuis >= COMBAT_PARLE) { const z = combatDit.get(o.numero) ?? -POULS; return tic >= z && tic - z < POULS; }', suite],
   ['A7', 'à côté du combat, le mot parle : seule sa fin fait attendre', SI, '{ combatDit.set(o.numero, tic); return true; }', '{ combatDit.set(o.numero, tic); return false; }', suite],
-  ['B1', '« Peu de sucre » s\'écrit aussitôt après « L\'Appel 2 d\'abord »', EB, '  if (m.etat === RIEN && m.suite && vrai === SUCRE && tic >= m.vus[DABORD] && tic - m.vus[DABORD] < POULS) return null;\n', '', suite],
+  ['B1', '« Bras affamé » s\'écrit aussitôt après « L\'Appel 2 d\'abord »', EB, '  if (m.etat === RIEN && m.suite && vrai === SUCRE && tic >= m.vus[DABORD] && tic - m.vus[DABORD] < POULS) return null;\n', '', suite],
   ['B2', 'il attend deux pouls', EB, 'tic - m.vus[DABORD] < POULS', 'tic - m.vus[DABORD] < 2 * POULS', suite],
   ['B3', 'une date à venir fait attendre', EB, 'tic >= m.vus[DABORD] && ', '', suite],
   ['B4', 'l\'attente fait taire aussi les autres états', EB, 'm.etat === RIEN && m.suite && vrai === SUCRE && tic', 'm.etat === RIEN && m.suite && vrai !== DABORD && tic', suite],
@@ -55,7 +56,7 @@ const MUTATIONS = [
   ['D6', 'il ne revient pas', SI, 'muets.delete(\'vide\');', ';', suite],
   ['D7', 'une date à venir le fait attendre', SI, 'tic < plein || tic - plein >= POULS', 'tic - plein >= POULS', suite],
   ['D8', 'une place libre un instant : l\'attente ne recommence pas', SI, 'plein = tic; muets.add(\'vide\');', 'if (!muets.has(\'vide\')) plein = tic; muets.add(\'vide\');', suite],
-  ['D9', 'une autre partie garde les mots tus par la première', SI, 'const muets = new Set(MUETS); let plein', 'const muets = MUETS; let plein', suite],
+  ['D9', 'une autre partie garde les mots tus par la première', SI, 'const muets = new Set([...MUETS, \'cercle\']); let plein', 'const muets = MUETS; let plein', suite],
   ['D10', '« vide » s\'en va, et son cercle en tirets avec', LE, 'o.vide = !(reste > 0);', 'o.vide = !(reste > 0) && !(muets !== null && muets.has(\'vide\'));', suite],
   ['E1', 'le compte du combat passe toujours devant les bras', SI, 'textes + attendus() >= TEXTES_MAX', 'false', ordre],
   ['E2', 'il passe toujours après eux, et son mot se déplace', SI, 'textes + attendus() >= TEXTES_MAX', 'true', ordre],
@@ -100,6 +101,36 @@ const MUTATIONS = [
   ['E41', 'une place perdue, il la reprend à l\'image d\'après', SI, ' else if (tour === 3 && !o.montree && la) o.ditAu = tic;', '', [...ordre, 'tests/mots-bras-241.test.mjs']],
   ['E42', 'reprise plus tôt, il attend une date à venir', SI, 'tour === 3 && tic >= o.ditAu && ', 'tour === 3 && ', [...ordre, 'tests/mots-bras-241.test.mjs']],
   ['E43', 'il revient avant le compte du combat et les états durables', SI, 'for (let tour = 0; tour < 3; tour++)', 'for (let tour = 0; tour < 4; tour++)', [...ordre, 'tests/mots-bras-241.test.mjs']],
+  // F (décision 249 a, § 0.131) : « Bras affamé », « Tu bloques son second cœur », « Azur mange ici », et l'âge de son cœur dès qu'il y a la place
+  ['F1', 'le bras garde « Peu de sucre »', MB, 'insecable(\'Bras affamé\')', 'insecable(\'Peu de sucre\')', mots],
+  ['F2', 'sa phrase d\'avant', RE, '\'Ce bras a faim : il pousse lentement.\'', '\'Peu de sucre arrive : ce bras pousse lentement.\'', mots],
+  ['F3', 'le geste d\'avant', RE, 'sucre: \'Ce bras a faim : garde', 'sucre: \'Peu de sucre arrive au bout de ce bras. Garde', mots],
+  ['F4', 'la part touchée garde « Garde le contact »', RE, '`Tu bloques son ${second(0)}`', '`Garde le contact : pas de ${second(0)}`', mots],
+  ['F5', 'sans la place du mot, elle dit son compte', SI, 'if (q.touche) dire(o, MOT_CONTACT, longueur(MOT_CONTACT), surPlace); else if (o.courte', 'if (q.touche && dire(o, MOT_CONTACT, longueur(MOT_CONTACT), surPlace)); else if (o.courte', mots],
+  ['F6', 'le cercle seul se montre avant son mot', LE, '!(muets !== null && muets.has(\'cercle\')) && ', '', mots],
+  ['F7', 'il ne se montre jamais, son mot dit ou non', SI, 'muets.delete(\'cercle\');', ';', mots],
+  ['F8', 'une partie reprise plus tôt garde le cercle', SI, 'if (tic < mangeDit) mangeDit = -1; ', '', mots],
+  ['F9', 'le plus loin de son cœur d\'abord', SI, 'tables[k - 1].d > q.d', 'tables[k - 1].d < q.d', mots],
+  ['F10', 'un flocon que tu vois ne porte pas le mot', SI, 'if (q.numero < 0 || !placeDe(q)) continue;', 'if (q.numero < 0 || !placeDe(q) || q.vu) continue;', mots],
+  ['F11', 'un flocon senti non plus', SI, 'if (q.numero < 0 || !placeDe(q)) continue;', 'if (q.numero < 0 || !placeDe(q) || !q.vu) continue;', mots],
+  ['F12', 'un flocon ni vu ni senti le porte, là où était le précédent', SI, 'if (q.numero < 0 || !placeDe(q)) continue;', 'if (q.numero < 0) continue; placeDe(q);', mots],
+  ['F13', 'son cœur sorti de ta vue, le mot reste', SI, 'if (R === undefined || i < 0) return;', 'if (R === undefined) return;', mots],
+  ['F14', 'chaque flocon a ses dix secondes devant le combat', SI, '(k === 0 && premiere(CLE_MANGE + q.numero)) !== neufs', 'premiere(CLE_MANGE + q.numero) !== neufs', mots],
+  ['F15', 'aucun ne les a', SI, 'if (ageDit()) sonCoeur(); mange(true);', 'if (ageDit()) sonCoeur();', mots],
+  ['F16', 'dites, elles passent encore devant le combat', SI, 'azur(); mange(false);', 'azur();', mots],
+  ['F17', 'il passe devant les bras arrêtés', SI, 'motsCourts(); bras(0); parts(false); mis.clear();', 'motsCourts(); bras(0); parts(false); mange(true); mis.clear();', mots],
+  ['F18', 'un mot de bras cherche sa place à côté de lui', SI, ' || (q.genre === \'mange\' && (o.genre === \'bras\' || o.genre === \'brasCoupe\'))', '', mots],
+  ['F19', 'le bras qui revient passe après lui', SI, 'for (let rang = 1; rang < ETATS.length; rang++) bras(rang, 3); azur(); mange(false);', 'azur(); mange(false); for (let rang = 1; rang < ETATS.length; rang++) bras(rang, 3);', mots],
+  ['F20', 'sa première fois ne prend pas la place du combat', SI, 'if (nTables > 0 && premiere(CLE_MANGE + tables[0].numero)) n++; ', '', mots],
+  ['F21', 'senti, il s\'écrit au bord de son cercle, non dedans', SI, 'const aTable = o => { for (let k = 0; k < 5;', 'const aTable = o => { for (let k = 0; k < 0;', mots],
+  ['F22', 'le milieu du cercle pris, il en sort', SI, 'const aTable = o => { for (let k = 0; k < 5;', 'const aTable = o => { for (let k = 0; k < 1;', mots],
+  ['F23', 'le premier seul le porte', SI, 'for (let k = 0; k < nTables; k++) {\n      const q = tables[k]; if ((k', 'for (let k = 0; k < Math.min(1, nTables); k++) {\n      const q = tables[k]; if ((k', mots],
+  ['F24', 'le cercle sans son mot ne dit rien à la souris', SI, ' ?? cercleSous(x, y)', '', mots],
+  ['F25', 'son mot ne dit rien', SI, 'if (o.genre === \'mange\') return phraseMange(soucheMange());', 'if (o.genre === \'mange\') return null;', mots],
+  ['F26', 'le mot ouvre une feuille', ET, 'mange: null', 'mange: \'gisement\'', mots],
+  ['F27', 'la feuille de n\'importe quel flocon le ramène', SI, 'f.genre === \'gisement\' && f.numero === cle - CLE_MANGE', 'f.genre === \'gisement\'', mots],
+  ['F28', 'celle du sien ne le ramène pas', SI, 'f.genre === \'gisement\' && f.numero === cle - CLE_MANGE', 'false', mots],
+  ['F29', 'une épingle à toi sur son cœur vu plus tôt : son âge se tait', SI, 'o.genre === \'coeurPerdu\' && tientSeul(o)', 'o.genre === \'coeurPerdu\'', mots]
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

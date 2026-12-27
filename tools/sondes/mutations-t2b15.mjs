@@ -91,7 +91,7 @@ const MUTATIONS = [
   ['S15', 'l\'arrêt se compte de la dernière cellule morte', AR, 'p.depuis = l.t0;', 'p.depuis = tic;', bras],
   ['S2', 'seul le mot du combat compte, non le combat', SI, 'return Math.hypot(x - leDit.wx, y - leDit.wy) < PRES_SIGNE || Math.hypot(', 'return Math.hypot(', bras],
   ['S3', 'le mot d\'un bras déplace celui d\'un combat', SI, '(o.genre === \'perte\' && !apres) || o.genre === \'brasCoupe\';', 'false;', bras],   // (motif refondu, décision 247)
-  ['S4', 'il ne lui laisse pas la place à la même image', SI, ' || (m.genre === \'bras\' && passeDevant(q))) && q.demandee', ') && q.demandee', bras],
+  ['S4', 'il ne lui laisse pas la place à la même image', SI, ' || efface(m, q)) && q.demandee', ' || (m.genre !== \'bras\' && efface(m, q))) && q.demandee', bras],   // (motif refondu, décision 249)
   ['S5', 'le sucre passe avant « s\'use »', SI, 'for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);', 'for (let rang = ETATS.length - 1; rang > 0; rang--) bras(rang, tour);', bras],
   ['S6', 'son état passe devant ses dix dernières secondes', SI, ' : finit(o) ? \'finit\' : causeDe(o)?.mot ?? null);', ' : causeDe(o)?.mot ?? (finit(o) ? \'finit\' : null));', bras],
   ['S7', 'coupé, son épingle dit un second mot', SI, '(o.coupe ?? null) !== null && o.rompu === true ? null : ', '', [...bras, 'tests/croix-225.test.mjs']],

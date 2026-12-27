@@ -37,9 +37,10 @@ const MUTATIONS = [
   ['C17', 'ses coins sont autour de sa cellule, et non du signe', SI, 'tracerCoins(ctx, o.x, o.y, o.l + 12 * e, o.h + 12 * e, e); }', 'tracerCoins(ctx, o.ax, o.ay, 30 * e, 30 * e, e); }', ['tests/premiere-206.test.mjs']],
   // V : son cœur vu plus tôt
   ['V1', 'le losange évidé passe sous une épingle (la forme d\'avant)', SI, 'if (!perdu()) return;', 'return;', azu],
-  ['V2', 'son âge ne se dit jamais', SI, 'viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null', 'null', par],
-  ['V3', 'son âge se dit toujours', SI, 'viseeLa(scene.azur.wx, scene.azur.wy) ? motAge(s) : null', 'motAge(s)', par],
-  ['V4', 'six cases comprises', SI, '(P[b + EP_Y] - y) ** 2 < PRES_SIGNE * PRES_SIGNE', '(P[b + EP_Y] - y) ** 2 <= PRES_SIGNE * PRES_SIGNE', par],
+  ['V2', 'son âge ne se dit jamais', SI, 'losange(o, motAge(s), longueur(', 'losange(o, null, longueur(', par],   // (motif refondu, décision 249 a, 4)
+  // (décision 249 a, 4) V3 et V4, formes d'avant : « son âge se dit toujours » et « six cases comprises » ; il se dit maintenant dès qu'il y a la place
+  ['V3', 'son âge ne se dit qu\'à moins de six cases d\'un ordre à toi', SI, 'losange(o, motAge(s), longueur(', 'losange(o, [...Array(EP_LIGNES).keys()].some(k => vue.epingles[k * EP_LARGEUR + EP_NUMERO] !== VIDE && Math.hypot(vue.epingles[k * EP_LARGEUR + EP_X] - o.wx, vue.epingles[k * EP_LARGEUR + EP_Y] - o.wy) < PRES_SIGNE) ? motAge(s) : null, longueur(', par],
+  ['V4', 'il quitte sa cellule pour dire son âge', SI, ' && !(seul && !colle(o))', '', ['tests/coeur-azur-232.test.mjs', 'tests/mots-249.test.mjs']],
   ['V5', 'vu et perdu, deux marques : l\'une chasse l\'autre de sa place', SI, 'demander(\'coeurPerdu\', CLE_PERDU,', 'demander(\'coeurPerdu\', CLE_PERDU + 1,', azu],   // (motif refondu, décision 247)
   ['V6', 'son cœur hors de vue et sans flocon, le panneau ne le dit pas', TA, '`${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} ne mange plus', '`Son cœur ne mange plus', par],   // (motif refondu, décision 246 : « Azur a faim » n'y est plus)
   ['V7', 'hors de vue et il mange, la barre du portrait ne le dit pas', TA, '`${cache ? \'Cœur hors de vue, il\' : \'Son cœur\'} mange', '`Son cœur mange', par],   // (motif refondu, décision 246)
@@ -58,8 +59,8 @@ const MUTATIONS = [
   ['S1', 'la sienne est grise (la forme d\'avant)', SI, 'pastilleDe(o, !q.mien, q.mien ? C.or : C.bleu, q.part);', 'pastilleDe(o, !q.mien, q.mien ? C.or : C.gris, q.part);', sec],
   ['S2', 'le mot attend ses dix dernières secondes', SI, 'if (L[r].fin !== \'\' || L[r].mien !== mienne) continue;', 'if (L[r].fin !== \'\' || L[r].mien !== mienne || L[r].secondes > 10) continue;', sec],   // (motif refondu, décision 247)
   ['S3', 'finie, elle garde son signe trois secondes', SI, 'if (L[r].fin !== \'\' || L[r].mien !== mienne) continue;', 'if (L[r].mien !== mienne) continue;', sec],   // (motif refondu, décision 247)
-  ['S4', 'sans place pour le long mot, elle se tait tout de suite', SI, 'o.courte = dire(o, q.touche ? MOT_CONTACT_COURT : motSecondCourt(s), longueur(q.touche ? MOT_CONTACT_COURT : motSecondCourt(18)), surPlace);', 'continue;', par],
-  ['S5', 'touchée, son compte court encore', SI, 'q.touche ? MOT_CONTACT : motSecond(souche, s), longueur', 'motSecond(souche, s), longueur', par],
+  ['S4', 'sans place pour le long mot, elle se tait tout de suite', SI, 'o.courte = dire(o, motSecondCourt(s), longueur(motSecondCourt(18)), surPlace);', 'continue;', par],   // (motif refondu, décision 249 a, 2)
+  ['S5', 'touchée, son compte court encore', SI, 'if (q.touche) dire(o, MOT_CONTACT, longueur(MOT_CONTACT), surPlace); else if (o.courte', 'if (o.courte', par],   // (motif refondu, décision 249 a, 2)
   ['S6', 'sans place pour le mot, l\'image reste seule', SI, 'if (!la) { o.recule = 0; o.posee = false; o.montree = false; o.texte = null; } return la;', 'if (!la) { o.recule = 0; o.posee = false; poserCompte(o, null, 0, places, ECART_CONTACT); } return la;', sec],
   ['S7', 'ta part se tait', SI, 'if (q.mien) { if (!dire(o, motMonSecond(s), longueur(motMonSecond(18)), surPlace)) continue; }', 'if (q.mien) continue;', sec],
   ['S8', 'ton second cœur reste muet', SI, 'if (!dire(o, MOT_SECOND, longueur(MOT_SECOND), surPlace)) {', '{', sec],   // (motif refondu, décision 247)

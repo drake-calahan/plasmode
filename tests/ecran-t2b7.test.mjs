@@ -222,8 +222,8 @@ function part({ tic = 100, promis = 278, corps = CONTRE, coupee = 1, org = AZUR,
   l.revele.fill(1); for (const [u, v] of gris) l.cellules[F.CE_LARGEUR * (v * W + u) + F.CE_SAT] = F.SAT_LAMBEAU; return l;
 }
 const restes = trames => { const r = creerRessenti(); for (const t of trames) r.trame(part(t)); return [...r.modele.restes, ...r.modele.coeurs.filter(c => c.second === true)].map(p => net(p.texte)); };
-test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur » ; tu la lâches, le compte à rebours reprend ; la tienne, qu\'Azur touche, compte à rebours (215 b)', () => {
-  const TOUCHE = 'Garde le contact : pas de second cœur';
+test('210-3 : la part que tu touches : « Tu bloques son second cœur » (249 a, 2 ; forme d\'avant : « Garde le contact : pas de second cœur ») ; tu la lâches, le compte à rebours reprend ; la tienne, qu\'Azur touche, compte à rebours (215 b)', () => {
+  const TOUCHE = 'Tu bloques son second cœur';
   assert.deepEqual(restes([{}]), [TOUCHE]); assert.deepEqual(restes([{}, { tic: 111, promis: 289 }, { tic: 121, promis: 299 }]), [TOUCHE], 'à chaque pas de contact, l\'attente recommence');
   // elle vient d'être coupée, rien ne la touche : le compte à rebours ; lâchée depuis une seconde aussi, même si ton bras revient contre elle entre deux pas
   assert.deepEqual(restes([{ corps: MOI, promis: 279 }]), ['Un second cœur d\'Azur naît ici dans 18 s : 36 cellules, il en faut 15']);
@@ -237,5 +237,5 @@ test('210-3 : la part que tu touches : « Garde le contact : pas de second cœur
 test('210-3 : la feuille de cette part le dit aussi ; et une part tranchée, perdue puis promise de nouveau pendant que tu la touches, garde son mot', () => {
   const f = o => feuilleDe(part(o), { genre: 'rivale', org: AZUR, x: 72, y: 62 }, { notions: ['morsure'], u1: true }).pourquoi.map(net);
   assert.equal(f({})[1], 'Tant que tu la touches, aucun second cœur n\'y naît.'); assert.match(f({ corps: MOI })[1], /^Un second cœur d'Azur naît dans 18 s/); conforme(f({})[1]);
-  assert.deepEqual(restes([{}, { tic: 111, promis: 289, etat: E.sansFlocon, coupee: 0 }, { tic: 131, promis: 309, coupee: 0 }]), ['Garde le contact : pas de second cœur']);
+  assert.deepEqual(restes([{}, { tic: 111, promis: 289, etat: E.sansFlocon, coupee: 0 }, { tic: 131, promis: 309, coupee: 0 }]), ['Tu bloques son second cœur']);
 });

@@ -70,8 +70,8 @@ test('232 d : au toucher, depuis combien de secondes ; à la souris, au doigt et
   // c'est le dernier instant où tu l'as vu qui compte, et celui de ce cœur-là
   const deux = partie(); deux(300, [80, 60]); deux(400, [82, 60]); deux(600, [70, 60], { rang: 1 }); assert.equal(net(deux(640, [-1, -1]).au(82, 60)), 'Cœur d\'Azur. Vu ici il y a 24 s.'); assert.equal(net(deux(640, [-1, -1], { rang: 1 }).au(70, 60)), 'Cœur d\'Azur. Vu ici il y a 4 s.');
 });
-test('232 d : la première fois, sa phrase est la même, et ses coins sont autour du losange', () => {
-  const voir = partie(); voir(300, [80, 60]); const q = voir(540, [-1, -1]), s = q.signes.premiers[SIGNES_DITS.indexOf('coeurPerdu')]; assert.ok(s); assert.deepEqual([s.wx, s.wy], [80, 60]); assert.equal(net(q.signes.phraseDuSigne(s)), 'Cœur d\'Azur. Vu ici il y a 24 s.'); assert.ok(Math.abs(s.l / 2 - coeurs(q)[0].r) <= 5 * q.d.e);
+test('232 d : la première fois, sa phrase est la même, et ses coins sont autour du losange, et de son âge à côté de lui (249 a, 4 ; forme d\'avant : du losange seul)', () => {
+  const voir = partie(); voir(300, [80, 60]); const q = voir(540, [-1, -1]), s = q.signes.premiers[SIGNES_DITS.indexOf('coeurPerdu')]; assert.ok(s); assert.deepEqual([s.wx, s.wy], [80, 60]); assert.equal(net(q.signes.phraseDuSigne(s)), 'Cœur d\'Azur. Vu ici il y a 24 s.'); const k = coeurs(q)[0]; assert.ok(Math.abs(s.large - k.r) <= 5 * q.d.e); assert.equal(net(s.texte), 'Vu il y a 24 s'); assert.ok(k.x - k.r >= s.x - s.l / 2 && k.x + k.r <= s.x + s.l / 2 && Math.abs(s.y - k.y) < 1);
 });
 test('232 d : son cœur jamais vu : aucun cercle au milieu de ce que tu vois d\'elle, à aucune taille ; son corps le dit', () => {
   for (const T of TAILLES) {
