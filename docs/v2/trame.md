@@ -218,7 +218,7 @@ celle du tic t_A + 360 compris.
 | relierTombe | 65 | épingle | cause (CAUSES_RELIER : 1 un bras perdu, 2 plus aucun passage, 3 le passage refait dépasse 20 cellules) | une cellule du passage perdu, son milieu (y·L + x) (tâche S1-2a2 : l'ordre du joueur tombe, son jeton est libre) |
 | odeurSuivie | 66 | épingle (0 : une cible qui attend la fin de son verrou) | gisement (numéro du lieu) | nouvelle cible (y·L + x) (décision 161 k du J3, tâche S1-2c3 : l'Appel du joueur posé sur une odeur devient Prendre sur le flocon révélé, même épingle, même jeton ; lot T2b-1b : le dernier jalon d'une Route aussi) |
 | coeurHorsDeVue | 67 | épingle (0 : une cible qui attend la fin de son verrou) | 0 | la cellule où elle reste (y·L + x), la dernière où il a vu ce cœur (décision 212 a du J3, lot T2b-7 : un Appel ou une Morsure posé sur le cœur d'une rivale le suit tant que le joueur le voit) |
-| annonceTombee | 63 | org | cellule annoncée (y·L + x) | genre (GENRES_INTENTION) (décision 162 f du J3 : une Morsure, une coupe ou une Poussée annoncée par une rivale et refusée à son échéance ; sous la donnée `conduite` du lieu) |
+| annonceTombee | 63 | org | cellule annoncée (y·L + x) | genre (GENRES_INTENTION) (décision 162 f du J3 : une Morsure, une coupe ou une Poussée annoncée par une rivale et refusée à son échéance ; décision 215 d : ou une coupe dont la cellule qui la porte est morte, ou coupée de son cœur, avant elle ; une coupe qu'un cœur arrête après avoir pris une cellule n'est pas tombée ; sous la donnée `conduite` du lieu) |
 
 Les organismes sont numérotés de 1 à 4, les cœurs par leur rang dans coeurs[] (de 0 à 3), et les gisements par leur
 numéro dans le lieu (F0 = 0), qui vaut le numéro du monde moins 1 (§ 4.2).
