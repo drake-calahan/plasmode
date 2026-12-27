@@ -1,7 +1,7 @@
 // PLASMODE v2 — les mutations du lot T2b-17, « le doigt » (décisions 240 c, 244 et 245 c du cahier du J3 ; docs/v2/s1/lot-t2b-17.md), sur le modèle de mutations-t2b10.mjs.
 // D : la loupe ne s'ouvre que si les cibles proches donnent des ordres différents ; F : le panneau du revenu qui bascule, la vue qui suit ; V : un choix fait à l'arrêt, le verrou compté ; P : parer en
 // traçant à travers les ciseaux, d'un bout ou de l'autre ; R : un Relier refusé montre les deux bras touchés ; A : l'appui long lit et ne presse pas ; B : ce qui s'écrit au bas du téléphone ; M : le panneau du
-// revenu monté sur le disque ; C : son cœur sort de sous les boutons ; U : la bulle et la cellule que lit une feuille.
+// revenu monté sur le disque ; C : son cœur sort de sous les boutons ; U : la bulle, la cellule que lit une feuille, les quatre coins.
 // Relevé : docs/v2/s1/releves/t2b17-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b17.mjs <copie> [--json] [--seules=D1,V1…]
@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const SE = 'src/interface/selection.js', CT = 'src/interface/controle.js', PA = 'src/interface/parer.js', TO = 'src/interface/trace-ordres.js', AB = 'src/interface/appui-bouton.js', BA = 'src/interface/barre.js', EC = 'src/interface/ecran-j2.js',
-  HU = 'src/interface/hud.js', VF = 'src/interface/vue-feuille.js', RE = 'src/interface/reperes.js', PR = 'src/jeu/principal.js', RT = 'src/interface/textes/ressenti.js';
-const doigt = ['tests/doigt-240.test.mjs'], boutons = ['tests/boutons-245.test.mjs'];
+  HU = 'src/interface/hud.js', VF = 'src/interface/vue-feuille.js', RE = 'src/interface/reperes.js', PR = 'src/jeu/principal.js', RT = 'src/interface/textes/ressenti.js', SI = 'src/interface/signes.js';
+const coinsVus = ['tests/trait-azur-224.test.mjs'], doigt = ['tests/doigt-240.test.mjs'], boutons = ['tests/boutons-245.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // D : la loupe (240 c)
@@ -81,9 +81,12 @@ const MUTATIONS = [
   ['C5', 'elle glisse pendant que la loupe est ouverte', VF, ' || etat.loupe || etat.ruban', ' || etat.ruban', boutons],
   ['C6', 'elle glisse derrière le panneau Pouls', VF, '  if (etat.feuille || etat.question || etat.fantome', '  if (etat.question || etat.fantome', boutons],
   ['C7', 'revenu à la même place de l\'écran, il y reste', VF, 'sortir(C); else jugeX = NaN; return;', 'sortir(C); return;', boutons],
-  // U : la bulle et la cellule que lit une feuille
+  // U : la bulle, la cellule que lit une feuille, les quatre coins
   ['U1', 'la bulle ne garde pas la place du cœur lu', VF, 'if (T.n === 0) for (let k = 0; k < T.nc; k++) liste.push(', 'if (false) for (let k = 0; k < T.nc; k++) liste.push(', boutons],
   ['U2', 'posée sur lui, elle n\'attend pas', VF, 'const surTrait = (T, b) => { if (T.n === 0) for', 'const surTrait = (T, b) => { if (false) for', boutons],
+  // et le mot sur la carte cède aux quatre coins de ce que la phrase désigne (227)
+  ['U3', 'les quatre coins ne tiennent pas leur place', SI, '    if (cadre.l > 0) tenue(liste, cadre.x, cadre.y, cadre.l, cadre.h);', '', coinsVus],
+  ['U4', 'la phrase partie, ils la tiennent encore', SI, '    cadre.l = 0; if (bulle', '    if (bulle', coinsVus],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

@@ -145,7 +145,8 @@ test('230 (h) : au dédale, une phrase ne s\'écrit jamais sur la carte : sous u
   assert.deepEqual(jouer(avecAttente(carnet(false)), [[2, false], [3, true], [30, true], [31, false], [33, false], [35, false]]), ['a', null, null, 'a', 'a', 'b'], 'elle attend, puis a toutes ses secondes');
   assert.deepEqual(jouer(avecAttente(carnet(true)), [[2, false], [3, true], [7, true], [8, false]]), ['a', null, null, 'b'], 'une coupe annoncée ne se dit pas après coup');
   // la page : à l'acte II, sous une feuille ou une question ; l'acte I garde sa règle (186)
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /dite = ligneDuBas\(carnet, bulleVue, temps, acteII && \(!!etat\.feuille \|\| !!etat\.question\)\)/);
+  // (lot T2b-17, 245 c : le panneau du revenu, au téléphone du dédale, se pose sur le disque et laisse le bas libre : la ligne s'y dit. Forme d'avant : `acteII && (!!etat.feuille || !!etat.question)`, elle attendait sous lui aussi)
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /dite = ligneDuBas\(carnet, bulleVue, temps, acteII && \(\(!!etat\.feuille && !\(etat\.feuille\.genre === 'bilan' && revenuMonte\(d\)\)\) \|\| !!etat\.question\)\)/);
 });
 
 test('230 (h) et 226 (b) : la feuille du [Cœur] garde visible le trajet qu\'elle annonce, dans ton corps et au-delà, pas la ligne droite', () => {
