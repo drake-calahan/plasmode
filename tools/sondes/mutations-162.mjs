@@ -36,7 +36,7 @@ const MUTATIONS = [
   ['E1', 'l\'anneau reste au milieu de son corps', VE, 'return i >= 0 ? i : celluleSouche(vue, SOUCHE_AZUR);', 'return celluleSouche(vue, SOUCHE_AZUR);', ecran],
   ['E2', 'l\'anneau est sur son cœur et ne le dit pas', LE, 'coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue))', 'TEXTE_AZUR_HUMEUR(humeurAzur(vue))', ecran],
   ['E3', 'l\'Objectif tait ce qui lui reste à manger', HU, 'M[VI_COEUR] >= 0 ? M[VI_RESTE] | 0 : -1', 'M[VI_COEUR] >= 0 ? -1 : -1', ecran],
-  ['E4', 'l\'Objectif perd le moyen', A1, ': `${OBJECTIFS_PANNEAU.rivale.condition}. ${faim', ': `${faim', ecran],
+  ['E4', 'l\'Objectif perd le moyen', A1, ': `${OBJECTIFS_PANNEAU.rivale.condition}. ${cache', ': `${cache', ecran],
   ['E5', '« vient manger ici » sans faim', 'src/interface/annonces.js', 'vue.vivres !== undefined && vue.vivres[VI_FAIM] === 1 && souche', 'souche', ecran],   // (annonces.js, décision 164 d ; avant, lentilles.js)
   // (E6 et E7 refondues, décision 218 c : l'annonce de la Lame est écrite par la logique, fantome.js, et ne doute plus d'une voisine cachée)
   ['E6', '« ne mangera plus » d\'un cœur que tu ne vois pas', FA, 'if (revele[coeur] !== 1) { t.phrase = PHRASES_LAME.pasVu; return; }', '', repas],

@@ -17,7 +17,7 @@ import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './j
 
 const RE = 'src/logique/repas.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js', FI = 'src/interface/filet-coeur.js', CO = 'src/logique/coupe.js', TF = 'src/logique/trame-format.js', OF = 'src/interface/offre.js',
   CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', HU = 'src/interface/hud.js', PP = 'src/jeu/principal.js',
-  FE = 'src/interface/feuille-azur.js', TX = 'src/interface/textes/ordres.js', LU = 'src/interface/lumiere-lame.js';
+  FE = 'src/interface/feuille-azur.js', TX = 'src/interface/textes/ordres.js', LU = 'src/interface/lumiere-lame.js', AC = 'src/interface/textes/acte1.js', PX = 'src/interface/textes/parades.js';
 const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], bras = ['tests/bras-coupe-228.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'], geste = ['tests/geste-lame-236.test.mjs'], page = ['tests/doigt-236.test.mjs'], mange = ['tests/coeur-mange-244.test.mjs'], causes = ['tests/causes-184.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -170,6 +170,12 @@ const MUTATIONS = [
   ['D20', 'la ligne de la Lame ne nomme pas Azur', TX, 's > 1 ? nomSouche(s) : \'Une rivale\'', '\'Une rivale\'', causes],
   ['D21', 'deux rivales éclairées, elle en nomme une', LU, 'if (org > 0) return 0; org =', 'org =', causes],
   ['D22', 'l\'écran ne lui dit pas qui est éclairé', EC, '? soucheEclairee(vue) : 0, m.propose', '? 0 : 0, m.propose', causes],
+  // 246 : une chose, une phrase
+  ['D23', 'la barre du téléphone le dit avec d\'autres mots', AC, '\'Cœur hors de vue, il\' : \'Son cœur\'} mange', '\'Cœur hors de vue, il\' : \'Le cœur d\\\'Azur\'} mange', mange],
+  ['D24', 'la barre dit qu\'elle a faim quand il reste peu', AC, ': `${cache ? \'Cœur hors de vue, il\'', ': mange < 20 ? `Azur a faim : plus que ${mange}\\u00a0S` : `${cache ? \'Cœur hors de vue, il\'', mange],
+  ['D25', 'le panneau dit qu\'elle a faim quand il reste peu', AC, '${cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', '${mange < 20 ? \'Azur a faim, et son cœur\' : cache ? `${COEUR_PAS_EN_VUE} Il` : \'Son cœur\'} mange', mange],
+  ['D26', 'la feuille de l\'endroit où elle va manger dit qu\'elle a faim', PX, '\'Elle vient manger ici.\'', '\'Elle a faim et vient manger ici.\'', mange],
+  ['D27', 'la ligne du carnet dit qu\'elle a faim', AC, '\'Contre Azur, trois moyens. ', '\'Azur a faim. ', mange],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
