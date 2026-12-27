@@ -31,6 +31,7 @@ const MUTATIONS = [
   ['B6', 'le mot de l\'autre épingle, qui tient encore, s\'efface un tic sur deux', EB, 'if (m.etat === RIEN && m.suite && vrai === SUCRE && tic', 'if (vrai === SUCRE && tic', ['tests/mots-bras-241.test.mjs', 'tests/dabord-245.test.mjs']],
   ['B7', 'il attend après tout autre mot, si « L\'Appel 2 d\'abord » a été vrai entre-temps', EB, 'm.suite = vrai === DABORD;', 'm.suite = true;', suite],
   ['B8', 'il attend même si « L\'Appel 2 d\'abord » n\'a jamais été écrit', EB, 'm.etat === RIEN && m.suite && ', 'm.etat === RIEN && ', suite],
+  ['B9', 'un bras qui repart garde l\'attente de son arrêt d\'avant', EB, 'm.etat = RIEN; m.suite = false; return null; }', 'm.etat = RIEN; return null; }', suite],
   ['C1', 'le premier toucher montre la croix que le joueur voit déjà', PP, 'signes?.croixDite() ?? null', 'null', suite],
   ['C2', 'la croix déjà dite ne passe pas après les autres', MP, 'const autre = p => dite === null || p.x !== dite.x || p.y !== dite.y;', 'const autre = () => true;', suite],
   ['C3', 'la colonne seule reconnaît la croix déjà dite', MP, 'p.x !== dite.x || p.y !== dite.y', 'p.x !== dite.x', suite],
