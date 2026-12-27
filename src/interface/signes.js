@@ -61,7 +61,7 @@ const ETATS = Object.freeze(['finit', ...ETATS_BRAS]);
 const C = COULEURS_SIGNES;
 /** (206 b, 5) Le signe d'une marque, dans l'ordre de SIGNES_DITS : son dessin, sinon à qui est la flèche ou la gueule. */
 const rangDe = cle => SIGNES_DITS.indexOf(cle), AVANCE = rangDe('avance'), RECULE = rangDe('recule'), MORD = rangDe('mord'), FINIT = rangDe('finit'), COUPE = rangDe('coupe');
-const NAIT = rangDe('nait'), SECOND = rangDe('second'), SECOND_AZUR = rangDe('secondAzur'), PRESSE = rangDe('presse'), ATTEND = rangDe('attend'), ORDRE = rangDe('ordreAzur'), ODEUR = rangDe('odeur'), MUR = rangDe('mur'), GRISE = rangDe('grise'), PERDU = rangDe('coeurPerdu'), CHAIR_VUE = 6;
+const NAIT = rangDe('nait'), SECOND = rangDe('second'), SECOND_AZUR = rangDe('secondAzur'), PRESSE = rangDe('presse'), ATTEND = rangDe('attend'), ORDRE = rangDe('ordreAzur'), ODEUR = rangDe('odeur'), MUR = rangDe('mur'), GRISE = rangDe('grise'), PERDU = rangDe('coeurPerdu'), CHAIR_VUE = 6, PAN = 6;
 const RANGS = Object.freeze({ ciseaux: rangDe('ciseaux'), coeur: rangDe('coeurAzur') }), RANGS_BRAS = Object.freeze({ finit: -1, usure: rangDe('bloque'), bloque: rangDe('bloque'), dabord: rangDe('passe'), sucre: rangDe('attend') });
 /** (219 d, 232 d) L'épingle d'une rivale : sa hauteur, et la largeur de sa tête, en px, celles de la tienne à toute échelle (forme d'avant : 22 et 13, à l'échelle de l'écran). */
 const HAUT_ORDRE = SOMMET_EPINGLE, LARGE_ORDRE = 2 * RAYON_TETE;
@@ -717,11 +717,21 @@ export function creerSignes() {
   // (249 c, 6) à l'écran, hors des panneaux : `o` y est posé, et rendu ; null sinon
   function ici(o, x, y) { o.wx = x; o.wy = y; o.l = o.h = 0; ecran(x, y, p); if (dehors(p.x, p.y, 0, 0) || touche(o, p.x, p.y, panneaux)) return null; o.x = p.x; o.y = p.y; o.l = o.h = 20 * e; o.cle = y * vue.W + x; return o; }
   // l'enceinte : les murs que la peau dessine en rocher (peau/murs.js) ; la cellule la plus proche de ton cœur, la même tant qu'elle est à l'écran. Un lieu n'en change pas en cours de partie
+  // Elle est au milieu d'un pan : « aucun bras n'y passe » ne se dit pas au bord d'une brèche. Suivi de proche en proche, le mur s'y continue des deux côtés, à PAN cellules au moins ; sans pan assez long, toutes comptent
   let enceinte = null, depuisTic = -1;
+  function auMilieu(dedans, i, W) {
+    const x0 = i % W, y0 = (i - x0) / W, vus = new Set([i]), L = [i], bouts = [];
+    for (let k = 0; k < L.length; k++) {
+      const x = L[k] % W, y = (L[k] - x) / W, u = x - x0, v = y - y0; if (Math.max(Math.abs(u), Math.abs(v)) === PAN) { bouts.push([u, v]); continue; }
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const j = L[k] + b * W + a; if (x + a >= 0 && x + a < W && dedans[j] === MUR_INTERIEUR && !vus.has(j)) { vus.add(j); L.push(j); } }
+    }
+    return bouts.some(([u, v]) => bouts.some(([s, t]) => u * s + v * t < 0));
+  }
   function lEnceinte() {
     const W = vue.W, P = vue.proprio;
     if (enceinte === null || vue.tic < depuisTic || (enceinte.length > 0 && P[enceinte[0]] !== PROPRIO_MUR)) {
       const dedans = masqueMurs(vue); enceinte = []; murVu.cle = -1; for (let i = 0; i < dedans.length; i++) if (dedans[i] === MUR_INTERIEUR) enceinte.push(i);
+      const pans = enceinte.filter(i => auMilieu(dedans, i, W)); if (pans.length > 0) enceinte = pans;
     }
     depuisTic = vue.tic; if (murVu.cle >= 0 && ici(murVu, murVu.wx, murVu.wy) !== null) return murVu;
     const cx = vue.coeurs[CO_X], cy = vue.coeurs[CO_Y]; let mieux = Infinity, la = -1; murVu.cle = -1;
