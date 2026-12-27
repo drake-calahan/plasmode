@@ -4,7 +4,7 @@
 //   node tools/sondes/croix-237.mjs --reunir f.jsonl [g.jsonl …]     les parties de --json, réunies en un résumé
 //
 // Une ligne par croix du ressenti (`ruptures`) : son genre, son tic (`t0`), combien de tics elle est restée (`dure`), et combien elle a menti (`perimee`) : plus aucune part détachée n'est celle qu'elle a
-// séparée. La part se suit d'un tic à l'autre : elle est celle qui a une cellule en commun avec elle au tic d'avant ; recousue ou morte, il n'y en a plus. Le juge lit le monde, jamais la trame.
+// séparée ; et combien de tics la part a vécu détachée, la croix partie ou non (`vie`, null si la partie finit avant). La part se suit d'un tic à l'autre : elle est celle qui a une cellule en commun avec elle au tic d'avant ; recousue ou morte, il n'y en a plus. Le juge lit le monde, jamais la trame.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { avancerPartie, creerPartie, mondeDe, prendreTrame, rendreTrame } from '../../src/jeu/partie.js';
@@ -31,28 +31,30 @@ export async function mesurerCroix(plan, graine, fin = Infinity) {
   const P = creerPartie(lireLieu('contact'), { graine, journal: await journalDePlan(plan, graine) }), lecteur = creerLecteur(), R = creerRessenti(), vues = new Map(), croix = []; let tics = 0, avec = 0;
   while (tics < fin && avancerPartie(P, 1) !== 0) {
     const t = prendreTrame(P); if (!t) break; const v = lecteur.lire(t.buffer), m = mondeDe(P); R.trame(v); tics++; if (R.modele.ruptures.length > 0) avec++;
-    if (R.modele.ruptures.length > 0 && m.tic === v.tic + 1) {
-      const { part } = detachees(m);
+    if (m.tic === v.tic + 1 && (R.modele.ruptures.length > 0 || croix.some(q => q.vie === null))) {
+      const { part } = detachees(m), la = new Set();
       for (const o of R.modele.ruptures) {
-        const cle = `${o.x},${o.y},${o.t0}`; let q = vues.get(cle);
-        if (q === undefined) {
-          vues.set(cle, q = { genre: GENRES.find(([, r]) => r.test(o.texte))[0], x: o.x, y: o.y, t0: o.t0, dure: 0, perimee: 0, des: -1, n: 0, cellules: null }); croix.push(q);
-          // la part qu'elle a séparée : celles à deux cases d'elle
-          const pres = new Set(); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (o.y + dy) * m.L + o.x + dx; if (o.x + dx >= 0 && o.x + dx < m.L && i >= 0 && i < m.N && part[i] >= 0) pres.add(part[i]); }
-          q.cellules = new Set(); for (let i = 0; i < m.N; i++) if (pres.has(part[i])) q.cellules.add(i); q.n = q.cellules.size;
-        } else if (q.cellules.size > 0) { const suite = new Set(); for (const i of q.cellules) if (part[i] >= 0) suite.add(part[i]); q.cellules.clear(); if (suite.size > 0) for (let i = 0; i < m.N; i++) if (suite.has(part[i])) q.cellules.add(i); }
-        q.dure++; if (q.cellules.size === 0) { q.perimee++; if (q.des < 0) q.des = v.tic - q.t0; }
+        const cle = `${o.x},${o.y},${o.t0}`; la.add(cle); if (vues.has(cle)) continue;
+        // la part qu'elle a séparée : celles à deux cases d'elle
+        const pres = new Set(); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (o.y + dy) * m.L + o.x + dx; if (o.x + dx >= 0 && o.x + dx < m.L && i >= 0 && i < m.N && part[i] >= 0) pres.add(part[i]); }
+        const cellules = new Set(); for (let i = 0; i < m.N; i++) if (pres.has(part[i])) cellules.add(i);
+        const q = { genre: GENRES.find(([, r]) => r.test(o.texte))[0], x: o.x, y: o.y, t0: o.t0, dure: 0, perimee: 0, des: -1, n: cellules.size, vie: null, cellules, cle }; vues.set(cle, q); croix.push(q);
+      }
+      for (const q of croix) {
+        if (q.t0 !== v.tic && q.cellules.size > 0) { const suite = new Set(); for (const i of q.cellules) if (part[i] >= 0) suite.add(part[i]); q.cellules.clear(); if (suite.size > 0) for (let i = 0; i < m.N; i++) if (suite.has(part[i])) q.cellules.add(i); }
+        if (q.cellules.size === 0) q.vie ??= v.tic - q.t0;
+        if (!la.has(q.cle)) continue; q.dure++; if (q.cellules.size === 0) { q.perimee++; if (q.des < 0) q.des = v.tic - q.t0; }
       }
     }
     rendreTrame(P, t.buffer);
   }
-  return { plan, graine, tics, avec, croix: croix.map(({ cellules, ...q }) => q) };
+  return { plan, graine, tics, avec, croix: croix.map(({ cellules, cle, ...q }) => q) };
 }
 const quantile = (L, q) => (L.length === 0 ? null : L[Math.min(L.length - 1, Math.floor(q * L.length))]);
 export function resumerCroix(L) {
-  const G = {}; for (const p of L) for (const q of p.croix) { const g = G[q.genre] ??= { croix: 0, tics: 0, perimees: 0, ticsPerimes: 0, durees: [] }; g.croix++; g.tics += q.dure; if (q.perimee > 0) { g.perimees++; g.ticsPerimes += q.perimee; g.durees.push(q.perimee); } }
-  const tous = Object.values(G).reduce((a, g) => ({ croix: a.croix + g.croix, tics: a.tics + g.tics, perimees: a.perimees + g.perimees, ticsPerimes: a.ticsPerimes + g.ticsPerimes, durees: [...a.durees, ...g.durees] }), { croix: 0, tics: 0, perimees: 0, ticsPerimes: 0, durees: [] });
-  const dire = g => { const D = g.durees.sort((a, b) => a - b); return { croix: g.croix, secondes: Math.round(g.tics / 10), perimees: g.perimees, secondesPerimees: Math.round(g.ticsPerimes / 10), part: Math.round(1000 * g.ticsPerimes / Math.max(1, g.tics)) / 10, mediane: (quantile(D, 0.5) ?? 0) / 10, p95: (quantile(D, 0.95) ?? 0) / 10, pire: (D.at(-1) ?? 0) / 10 }; };
+  const G = {}; for (const p of L) for (const q of p.croix) { const g = G[q.genre] ??= { croix: 0, tics: 0, perimees: 0, ticsPerimes: 0, durees: [], vies: [] }; g.croix++; if (q.genre === 'rupture' || q.genre === 'passage') g.vies.push(q.vie ?? p.tics - q.t0); g.tics += q.dure; if (q.perimee > 0) { g.perimees++; g.ticsPerimes += q.perimee; g.durees.push(q.perimee); } }
+  const tous = Object.values(G).reduce((a, g) => ({ croix: a.croix + g.croix, tics: a.tics + g.tics, perimees: a.perimees + g.perimees, ticsPerimes: a.ticsPerimes + g.ticsPerimes, durees: [...a.durees, ...g.durees], vies: [...a.vies, ...g.vies] }), { croix: 0, tics: 0, perimees: 0, ticsPerimes: 0, durees: [], vies: [] });
+  const dire = g => { const D = g.durees.sort((a, b) => a - b), V = g.vies.sort((a, b) => a - b); return { croix: g.croix, secondes: Math.round(g.tics / 10), perimees: g.perimees, secondesPerimees: Math.round(g.ticsPerimes / 10), part: Math.round(1000 * g.ticsPerimes / Math.max(1, g.tics)) / 10, mediane: (quantile(D, 0.5) ?? 0) / 10, p95: (quantile(D, 0.95) ?? 0) / 10, pire: (D.at(-1) ?? 0) / 10, vie: { mediane: (quantile(V, 0.5) ?? 0) / 10, p95: (quantile(V, 0.95) ?? 0) / 10, pire: (V.at(-1) ?? 0) / 10, plusDe18: V.filter(n => n > 180).length } }; };
   return { parties: L.length, secondes: Math.round(L.reduce((a, p) => a + p.tics, 0) / 10), avec: Math.round(L.reduce((a, p) => a + p.avec, 0) / 10), toutes: dire(tous), genres: Object.fromEntries(Object.entries(G).map(([k, g]) => [k, dire(g)])) };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
