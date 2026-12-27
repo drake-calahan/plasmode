@@ -259,7 +259,8 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
     // (refondu au lot V1 du J3, décision 148 c : la carte d'une défaite dit aussi ce qui aurait gagné, « Pour gagner : … »,
     // textes/fins.js) ; forme d'avant :
     //   assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', 'Ton cœur de départ est mort.']);
-    assert.deepEqual(c.lignes, ['Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251', MORT_DU_DEPART, 'Pour gagner : mène ton cœur de départ hors du dernier cercle de murs.']);
+    // (refondu à T3-3, décision 250 b, 4 : le lieu, la durée et le pic tiennent sur une ligne grise ; forme d'avant : « 'Acte II · Jour 13 · Le dédale', 'Durée 7:51', 'Pic de cellules : 251' »)
+    assert.deepEqual(c.lignes, ['Le dédale', '7:51', '251 cellules au plus', MORT_DU_DEPART, 'Pour gagner : mène ton cœur de départ hors du dernier cercle de murs.']);
   }
   assert.equal(carteFinLieuModele({ rang: R, cause: 'plusDeCoeur', tic: 1, pic: 1 }).titre, 'Plus de cœur');
   assert.equal(carteFinLieuModele({ rang: R, cause: 'coeurDepartMort', tic: 1, pic: 1 }).titre, ISSUES_ACTE_II.coeurDepartMort);
@@ -273,7 +274,8 @@ test('I5-dédale (6) : la carte de fin du Dédale — « ton cœur de départ es
   // aurait gagné, textes/fins.js ; ligneIssue reste celle de l'acte II) ; forme d'avant :
   //   // un lieu de l'acte I garde sa carte : aucune ligne de plus
   //   assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120']);
-  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120',
+  // (refondu à T3-3, décision 250 b, 4 ; forme d'avant : « ['Acte I · Jour 2 · Le détour', 'Durée 9:00', 'Pic de cellules : 120', »)
+  assert.deepEqual(carteFinLieuModele({ rang: 1, cause: 'finDatee', tic: 5399, pic: 120 }).lignes, ['Le détour', '9:00', '120 cellules au plus',
     'Le flocon riche n\'était plus relié à la fin.', 'Pour gagner : garde le flocon riche relié ; s\'il est coupé, relie-le en 1:30.']);
   assert.equal(ligneIssue('detour', 'finDatee'), null);
   for (const cause of ['objectif', 'plusDeCoeur', 'coeurDepartMort', 'finDatee', 'objectifManque']) {
@@ -385,13 +387,14 @@ test('I5-dédale (9), décision 119 c : au premier cul-de-sac, le bouton du carn
   nommes(role(document.body, 'aide-gestes'), 'fermer')[0].declencher('click');
   ecran.carnet({ rang: R, page: PAGE });
   assert.ok(visible(b), 'rendu quand la carte se ferme');
-  // une partie sans cul-de-sac : ni marque ni [Carnet] à la fin
+  // une partie sans cul-de-sac : pas de marque, et [Carnet] à la fin comme avec (refondu à T3-3, décision 250, la question sur [Carnet] : gagné sans cul-de-sac, le dédale ne donnait pas
+  // sa page à relire, alors que sa carte de titre l'a montrée ; forme d'avant : « ni marque ni [Carnet] à la fin », longueur 0)
   const d2 = creerDocument(), h2 = creerHud({ document: d2, racine: d2.body, controle }), e2 = E.creerEcranJ2({ document: d2, hud: h2.racine, controle });
   h2.disposer(823, 707); e2.disposer(823, 707);
   e2.carnet({ rang: R, page: null });
   assert.equal(role(d2.body, 'carnet-page').getAttribute('data-marque'), null);
   e2.fin({ rang: R, cause: 'objectif', tic: 5760, pic: 285, boutons: ['rejouer'] });
-  assert.equal(nommes(role(d2.body, 'fin-j2'), 'carnet').length, 0);
+  assert.equal(nommes(role(d2.body, 'fin-j2'), 'carnet').length, 1);
   // un lieu de l'acte I : pas de bouton
   e2.carnet({ rang: 1, page: null });
   assert.ok(!visible(role(d2.body, 'carnet-page')));

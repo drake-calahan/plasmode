@@ -440,10 +440,11 @@ test('S1 § 3.5 : la grammaire U1 dans tous les lieux, Le dédale compris', () =
 test('S1-02, § 3.4 : la carte de fin dit les marques gagnées dans le lieu et le profil', () => {
   const r = suite({ tic: 300, evenements: [{ type: 'marque', a1: 1, a2: 6, a3: 1 }] }, { tic: 301, evenements: [{ type: 'marque', a1: 0, a2: 14, a3: 1 }, { type: 'marque', a1: 6, a2: 18, a3: 2 }] });
   assert.deepEqual(r.modele.marques, [{ categorie: 1, fait: 6 }, { categorie: 0, fait: 14 }], 'celles d\'un autre organisme ne comptent pas');
-  const l = carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400, marques: r.modele.marques, profil: [0.4, 0.6, 0, 0, 0, 0] }).lignes;
+  // (refondu à T3-3, décision 250 c : pliés sous « Ton profil », ils ont leur champ. Forme d'avant : dans `lignes`, avec le reste)
+  const l = carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400, marques: r.modele.marques, profil: [0.4, 0.6, 0, 0, 0, 0] }).profil;
   assert.ok(l.includes('Prédation + 1 : Morsure tenue'), l.join(' | ')); assert.ok(l.includes('Réseau + 1 : Filet tenu'), l.join(' | '));
   assert.ok(l.some(x => /^Profil : Réseau\u00a040\u00a0% · Prédation\u00a060\u00a0% · /.test(x)), l.join(' | '));
-  assert.ok(!carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400 }).lignes.some(x => /Profil|\+ 1/.test(x)), 'sans marque, rien');
+  assert.deepEqual(carteFinLieuModele({ rang: 2, cause: 'objectif', tic: 3000, pic: 400 }).profil, [], 'sans marque, rien');
 });
 
 test('S1 § 3.4 : au Dédale, la carte de fin ne dit « Plus de cœur » que si aucun autre ne bat', () => {

@@ -360,7 +360,10 @@ async function demarrer() {
   const premieres = creerPremieres({ vus: enreg.signes() });
   const lieuJoue = LIEUX_CAMPAGNE[rangJ2], propositions = creerPropositions({ notions: rencontres ? notions : null, vues: rencontres ? enreg.propositions(lieuJoue) : 0 });
   const contexte = { etat: null, rencontre: false, carte: false, echelle: 0 };
-  const contexteEcran = () => { contexte.etat = controle.etat(); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; contexte.echelle = camera.echelle; return contexte; };
+  // (T3-3, décision 250 d et e) au banc au rythme des tics, le temps de l'écran s'arrête déjà avec le jeu, et la vitesse y reste à 0 : la pause n'y retient rien de plus
+  const EN_TICS = BANC && q.get('temps') === 'tics', auTemps = e => (EN_TICS && e.pause === true ? { ...e, pause: false } : e);
+  const arrete = e => auTemps(e).pause === true || !!e.fantome || !!e.pioche;   // le jeu est arrêté : la ligne du carnet attend
+  const contexteEcran = () => { contexte.etat = auTemps(controle.etat()); contexte.rencontre = rencontres !== null && rencontres.montree(); contexte.carte = finMontree; contexte.echelle = camera.echelle; return contexte; };
   const cede = b => b !== null && bulleQuiReste(carnet, b) === null;   // (215 d) la bulle cachée par la ligne d'une coupe annoncée ne vieillit pas
   let rencontresNotees = rencontres ? rencontres.vues() : 0, propositionsNotees = propositions.vues(), signesNotes = premieres.vus();
   function lireRencontres() {
@@ -524,7 +527,7 @@ async function demarrer() {
   const secondes = [];   // par seconde réelle : { images, ticPiloteMoyParImage, ticsMax, pire image }
   let seconde = { t0: 0, images: 0, tp: 0, ticsMax: 0, imagePire: 0 };
   const empreintes = [];
-  const affiche = creerTempsAffiche(BANC && q.get('temps') === 'tics');   // (corrections de S1-1f, m6) au banc, en tics
+  const affiche = creerTempsAffiche(EN_TICS);   // (corrections de S1-1f, m6) au banc, en tics
   let temps = 0;   // secondes d'affichage depuis le départ
 
   const soumettreAutomatePage = c => seance.soumettre(c);
@@ -631,7 +634,7 @@ async function demarrer() {
     // (S1-2c1, 161 i) un ordre armé fait taire la ligne du carnet, dont l'aide prend la place, et la bulle de première rencontre
     // (206 d, 208 b 4) sinon la bulle passe devant la ligne, qui attend ; (215 d) pas devant celle d'une coupe annoncée. Forme d'avant : la ligne ne se taisait que sous une proposition, ou si la bulle la disait déjà
     const etat = controle.etat(), vise = ordreEnCours(etat), bulleVue = rencontres && !vise ? propositions.proposition() ?? bulleQuiReste(carnet, rencontres.bulle() ?? premieres.bulle()) : null;
-    const dite = ligneDuBas(carnet, bulleVue, temps, acteII && (!!etat.feuille || !!etat.question)), ligne = vise ? null : dite;   // (230 h) à l'acte II, elle ne monte plus sur la carte au-dessus d'une feuille : elle attend
+    const dite = ligneDuBas(carnet, bulleVue, temps, acteII && (!!etat.feuille || !!etat.question), arrete(etat)), ligne = vise ? null : dite;   // (230 h) à l'acte II, elle ne monte plus sur la carte au-dessus d'une feuille : elle attend
     const choisie = vitesseChoisie(horloge), effective = vitesseEffective(horloge);
     cleNeuve[0] = trames; cleNeuve[1] = controle.version(); cleNeuve[2] = camera.cx; cleNeuve[3] = camera.cy; cleNeuve[4] = camera.echelle;
     cleNeuve[5] = camera.largeurEcran; cleNeuve[6] = camera.hauteurEcran; cleNeuve[7] = Math.floor(temps * 4);
@@ -792,7 +795,7 @@ async function demarrer() {
     controle.image(now, rdt); instantImage = now; if (GLISSE) vueFeuille.image(now);
     carnet.avancer(temps);
     // (S1-2c1, 161 i) son temps attend la fin de l'ordre, (S1-2c3, 161 h) celle d'une proposition, et (226 b) la fermeture d'une feuille dont elle couvrirait le trait
-    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || cede(rencontres.bulle()) || bulleCede.cede()); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle()) || bulleCede.cede(), signesMontres ? signes : null); }
+    if (rencontres) { const e = auTemps(controle.etat()); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || cede(rencontres.bulle()) || bulleCede.cede()); premieres.avancer(temps, e.pause || ordreEnCours(e) || rencontres.montree() || propositions.proposition() !== null || cede(premieres.bulle()) || bulleCede.cede(), signesMontres ? signes : null); }
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;

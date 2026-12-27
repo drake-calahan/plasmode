@@ -26,10 +26,10 @@ import { creerMots } from './etiquettes.js';
 import { boitesAnnonces } from './annonces.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIGNES_BOUTONS, PAR_POULS, prixBref } from './textes/acte1.js';
 import { ETIQUETTES, ISSUES, duree } from './textes/eveil.js';
-import { titreLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
+import { nomLieu, CAMPAGNE, pageDuLieu } from './textes/campagne.js';
 import { ISSUES_ACTE_II, aideGestes, CARNET_ACTE_II, A_SUIVRE, ligneIssue, PREMIER_COEUR_SEUL } from './textes/acte2.js';
 import { releverFin } from './fin-azur.js';
-import { lignesFin, ligneStockFin, COEUR_DEVORE } from './textes/fins.js';
+import { blocsFin, cellulesAuPlus, enUneLigne, phrasesFin, ligneStockFin, COEUR_DEVORE, TON_PROFIL } from './textes/fins.js';
 import { ligneMarque, ligneProfilFin } from './textes/ressenti.js';
 import { insecable } from './textes/typographie.js';
 import { pageDesSignes } from './legende-signes.js';
@@ -42,12 +42,13 @@ const CRAN_ETROIT = 220;
 /** Les issues du J2 que textes/eveil.js n'écrit pas (§ 4.6 : « objectif manqué »). */
 export const ISSUES_J2 = Object.freeze({ objectifManque: 'Objectif manqué' });
 
-/** Les lignes d'en-tête de carteFinLieuModele : le lieu, la durée, le pic de cellules. */
+/** Les premières lignes de carteFinLieuModele : le lieu, la durée, le plus grand nombre de cellules ; l'écran les met sur une ligne grise (250 b). */
 const ENTETE_FIN = 3;
 /**
  * (Lot I5-dédale) Le modèle de la carte de fin d'un lieu (`carte` : seance.issue() ; rang, cause, tic, pic ; lot L3, tâche
- * 4 : aSuivre) : `{ titre, lignes }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
- * le titre du lieu, la durée, le pic, puis les lignes de fin du lieu (lot V1, décision 148 c : textes/fins.js, lignesFin).
+ * 4 : aSuivre) : `{ titre, lignes, blocs, profil }`. Titre : ISSUES, puis ISSUES_J2, puis ISSUES_ACTE_II (coeurDepartMort, qui tombait sur « Fin datée ») ; lignes :
+ * le nom du lieu, la durée, le pic, puis les lignes de fin du lieu (lot V1, décision 148 c : textes/fins.js, phrasesFin). (T3-3, décision 250) `blocs` : ces dernières dans l'ordre où elles se lisent,
+ * [{ genre : 'premiere' | 'cause' | 'geste' | 'suite', texte }] ; `profil` : les axes et le Profil d'une victoire, que l'écran plie ; [] pour une défaite.
  */
 export function carteFinLieuModele(carte) {
   // (sprint S1, lot S1-1d, § 3.4) au Dédale, seul le premier cœur compte : « Plus de cœur » n'est vrai que si aucun autre ne bat
@@ -56,7 +57,7 @@ export function carteFinLieuModele(carte) {
   // (décision 159 b) à Premier contact, `carte.azur` (le suivi d'Azur) : dévoré par elle, le titre le dit
   const azur = carte.azur ?? null, devore = azur !== null && azur.devore === true && carte.cause !== 'objectif' && CAMPAGNE[carte.rang]?.lieu === 'contact';
   const titre = devore ? COEUR_DEVORE : dedale && carte.coeurs > 0 ? ISSUES_ACTE_II.coeurDepartMort : ISSUES[carte.cause] ?? ISSUES_J2[carte.cause] ?? ISSUES_ACTE_II[carte.cause] ?? ISSUES.finDatee;
-  const lignes = [titreLieu(carte.rang), `Durée ${duree(carte.tic + 1)}`, `Pic de cellules : ${carte.pic}`];
+  const phrases = [], profil = [], suite = [];
   // (lot V1 du J3, décision 148 c) les lignes de fin du lieu (textes/fins.js) : une défaite dit sa cause en clair puis
   // ce qui aurait gagné, une victoire ce qui l'a donnée ; à Premier contact, le choix fait sur Azur (carte.choix,
   // choixAzur de vue-ecran.js, suivi de trame en trame ; lot U1e, décision 138 c) ; au Dédale et à Carmin, leurs lignes de
@@ -65,17 +66,18 @@ export function carteFinLieuModele(carte) {
   // (décision 194 e) une partie perdue au temps dit ce qui a manqué et un geste : la dernière trame dit où en était Azur (fin-azur.js)
   const derniere = carte.cause === 'finDatee' ? azur?.vue ?? null : null, lieu = CAMPAGNE[carte.rang]?.lieu;
   const fin = derniere === null ? null : lieu === 'contact' ? releverFin(derniere, azur) : lieu === 'lampe' && derniere.objectif[OB_ID] === OBJECTIFS.tenir ? { tenu: derniere.objectif[OB_PROGRES] >= 999 } : null;
-  for (const l of lignesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur, fin, carte.detour ?? null, carte.dedale ?? null)) lignes.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
+  for (const l of phrasesFin(CAMPAGNE[carte.rang]?.lieu, carte.cause, carte.choix ?? null, azur, fin, carte.detour ?? null, carte.dedale ?? null)) phrases.push(dedale && carte.coeurs === 0 && l === ligneIssue('dedale', 'plusDeCoeur') ? PREMIER_COEUR_SEUL : l);
   // (lot S1-1d, S1-06) à Carmin, le P stocké du dernier pouls (champ 49), la valeur du bandeau
-  if (Number.isFinite(carte.stockP)) lignes.push(ligneStockFin(carte.stockP));
-  // (lot S1-1d, § 3.3 point 7) les marques gagnées dans le lieu, chacune avec ce qui l'a donnée, puis le profil
-  if (Array.isArray(carte.marques) && carte.marques.length > 0) {
-    for (const m of carte.marques) lignes.push(ligneMarque(m.categorie, m.fait));
-    if (Array.isArray(carte.profil)) lignes.push(ligneProfilFin(carte.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v)))));
+  if (Number.isFinite(carte.stockP)) phrases.push(ligneStockFin(carte.stockP));
+  // (lot S1-1d, § 3.3 point 7) les marques gagnées dans le lieu, chacune avec ce qui l'a donnée, puis le profil. (Décision 250 c) à part, et d'une victoire seulement : « Réseau + 1 » sur une défaite disait le
+  // contraire du titre, et quatre joueurs neufs sur quatre ne l'ont pas compris ; ce qui est compté ne change pas
+  if (carte.cause === 'objectif' && Array.isArray(carte.marques) && carte.marques.length > 0) {
+    for (const m of carte.marques) profil.push(ligneMarque(m.categorie, m.fait));
+    if (Array.isArray(carte.profil)) profil.push(ligneProfilFin(carte.profil.map((v, k) => ligneProfil(k, Math.round(1000 * v)))));
   }
   // (lot L3, tâche 4 ; décision 144 d) la carte « à suivre » : le lieu suivant n'est pas encore livré à l'écran
-  if (carte.aSuivre === true) lignes.push(A_SUIVRE);
-  return { titre, lignes };
+  if (carte.aSuivre === true) suite.push(A_SUIVRE);
+  return { titre, lignes: [nomLieu(carte.rang), duree(carte.tic + 1), cellulesAuPlus(carte.pic), ...phrases.map(enUneLigne), ...suite], blocs: [...blocsFin(phrases), ...suite.map(texte => ({ genre: 'suite', texte }))], profil };
 }
 /**
  * (Lot L2-5, décision 119 c) Le modèle du bouton du carnet : `{ montre, marque }`. Montré dans un lieu de l'acte II qui a
@@ -831,20 +833,22 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   /** La carte de fin d'un lieu (`carte` : seance.issue()). */
   function montrerFin(carte) {
     const boutons = creer('div', 'boutons'), lignes = creer('div', 'lignes'), mo = carteFinLieuModele(carte);
-    // (décision 159 b) la cause juste sous le titre, sur des lignes courtes ; le lieu, la durée et le pic (ENTETE_FIN) après, en retrait
-    for (let k = ENTETE_FIN; k < mo.lignes.length; k++) {
-      const l = creer('div', null, null, lignes); l.textContent = insecable(mo.lignes[k]);
-      l.style.cssText = 'max-width:38em;margin:0 auto 6px;text-wrap:balance';
-    }
-    for (let k = 0; k < ENTETE_FIN; k++) {
-      const l = creer('div', null, null, lignes); l.textContent = insecable(mo.lignes[k]); l.setAttribute('data-genre', 'entete');
-      l.style.cssText = k === 0 ? 'opacity:.7;margin-top:14px' : 'opacity:.7';
+    // (décision 159 b) la cause juste sous le titre, sur des lignes courtes. (Décision 250 b) chacune à son rang : la première ligne, la plus grande ; les causes, blanches ; le geste, jaune ; le lieu, la durée et le
+    // pic sur une seule ligne grise (hud.js, STYLE). Forme d'avant : toutes pareilles, et l'en-tête sur trois lignes
+    const ligne = (genre, dit, dans = lignes) => { const l = creer('div', null, null, dans); l.textContent = insecable(dit).replaceAll(' ·', '\u00a0·'); if (genre) l.setAttribute('data-genre', genre); return l; };
+    for (const b of mo.blocs) ligne(b.genre, b.texte);
+    ligne('entete', mo.lignes.slice(0, ENTETE_FIN).join(' · '));
+    // (250 c) les axes et le Profil d'une victoire, pliés sous un mot à toucher
+    if (mo.profil.length > 0) {
+      const plie = creer('div', null, 'profil-lignes'), mot = bouton(null, 'profil', lignes, TON_PROFIL, () => { plie.hidden = !plie.hidden; mot.setAttribute('aria-expanded', String(!plie.hidden)); });
+      mot.setAttribute('aria-expanded', 'false'); plie.hidden = true; lignes.appendChild(plie); for (const l of mo.profil) ligne(null, l, plie);
     }
     if (carte.boutons.includes('continuer')) bouton(null, 'continuer', boutons, ETIQUETTES.continuer, () => A.continuer());
     bouton(null, 'rejouer', boutons, ETIQUETTES.rejouer, () => A.rejouer());
     // (lot L2-5, 119 c) la page du carnet reste lisible après la fin : [Carnet], quand elle s'est ouverte ; [Fermer] rend
     // cette carte de fin
-    if (etatCarnet.page !== null && etatCarnet.rang === carte.rang) bouton(null, 'carnet', boutons, CARNET_ACTE_II.bouton, () => ouvrirPage(() => { cacher(); montrer(fin, true); montree = 'fin'; }));
+    // (T3-3) et sur toute carte de fin du lieu qui a sa page : gagné sans cul-de-sac, le dédale ne la montrait pas, alors que sa carte de titre la donne à lire
+    if (carnetMontre(carte.rang)) bouton(null, 'carnet', boutons, CARNET_ACTE_II.bouton, () => ouvrirPage(() => { cacher(); montrer(fin, true); montree = 'fin'; }));
     remplir(fin, [titreDe('h2', mo.titre), lignes, boutons]);
     cacher(); montrer(fin, true); montree = 'fin';
   }

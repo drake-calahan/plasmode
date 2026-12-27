@@ -1,5 +1,6 @@
 // PLASMODE v2 — les mutations du lot T3-3 (docs/v2/s1/lot-t3-3.md), sur le modèle de mutations-t32.mjs.
-// S : la suite d'un bras rendu, son nombre et sa ligne ; C : ce que la carte de fin du Dédale retient de la partie ; L : ses lignes ; G : [Garde Forte] dans l'Objectif déplié.
+// S : la suite d'un bras rendu, son nombre et sa ligne ; C : ce que la carte de fin du Dédale retient de la partie ; L : ses lignes ; G : [Garde Forte] dans l'Objectif déplié ;
+// E : l'ordre de lecture de la carte de fin, à tous les lieux (décision 250 b et c) ; A : la ligne du carnet s'arrête avec le jeu (250 d et e).
 // Relevé : docs/v2/s1/releves/t33-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t33.mjs <copie> [--json] [--seules=S1,C2,…]
@@ -13,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const FA = 'src/jeu/fantome.js', HU = 'src/interface/hud.js', TX = 'src/interface/textes/ordres.js', CD = 'src/interface/compte-dedale.js', FI = 'src/interface/textes/fins.js', EC = 'src/interface/ecran-j2.js',
-  suite = ['tests/suite-rendre-t33.test.mjs'], fin = ['tests/fin-dedale-t33.test.mjs'], objectif = ['tests/allure-t31.test.mjs'];
+  suite = ['tests/suite-rendre-t33.test.mjs'], fin = ['tests/fin-dedale-t33.test.mjs'], objectif = ['tests/allure-t31.test.mjs'],
+  LB = 'src/interface/ligne-bas.js', PR = 'src/jeu/principal.js', carte = ['tests/carte-fin-t33.test.mjs'], pause = ['tests/pause-t33.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // S : la suite d'un bras rendu
@@ -67,6 +69,28 @@ const MUTATIONS = [
   ['G1', 'le remède, même quand la Garde est Forte', HU, 'return gardeForte(vue) ? PANNEAU_SORTIE.allures[a] : a === ALLURES.bras', 'return a === ALLURES.bras', objectif],
   ['G2', 'le remède sans prix dit avant que ton bras soit au bout', HU, ' : sortie.tenu ? REMEDES[a] : PANNEAU_SORTIE.allures[a];', ' : REMEDES[a];', objectif],
   ['G3', 'ton bras pousse encore : le remède ne se dit pas', HU, 'a === ALLURES.bras ? REMEDES[a] : sortie.tenu', 'sortie.tenu', objectif],
+  // E : la carte de fin, dans l'ordre
+  ['E1', 'tout a le même poids : pas de première ligne', FI, "genre: k === 0 ? 'premiere' : 'cause'", "genre: 'cause'", carte],
+  ['E2', 'le geste dans l\'ordre où il vient, avant la cause', FI, 'return [...causes.map((texte, k) => ({ genre: k === 0 ? \'premiere\' : \'cause\', texte })), ...gestes.map(texte => ({ genre: \'geste\', texte }))];',
+    'return [...gestes.map(texte => ({ genre: \'geste\', texte })), ...causes.map((texte, k) => ({ genre: k === 0 ? \'premiere\' : \'cause\', texte }))];', carte],
+  ['E3', '« Pour gagner » se perd parmi les causes', FI, 'if (dit.startsWith(\'Pour gagner\')) gestes.push(dit); else causes', 'causes', carte],
+  ['E4', 'le geste de cette partie collé à sa cause', FI, 'const [dit, ...faire] = p.split(GESTE);', 'const [dit, ...faire] = [p.replaceAll(GESTE, \' \')];', carte],
+  ['E5', 'la seconde cause collée à la première', FI, 'causes.push(...dit.split(SUITE));', 'causes.push(dit.replaceAll(SUITE, \' \'));', carte],
+  ['E6', 'une défaite montre ses axes et son Profil', EC, 'if (carte.cause === \'objectif\' && Array.isArray(carte.marques)', 'if (Array.isArray(carte.marques)', carte],
+  ['E7', 'une victoire ne les montre plus', EC, 'if (mo.profil.length > 0) {', 'if (mo.profil.length > 99) {', carte],
+  ['E8', 'ils sont ouverts d\'emblée', EC, 'plie.hidden = true; lignes.appendChild(plie);', 'plie.hidden = false; lignes.appendChild(plie);', carte],
+  ['E9', 'le mot ne dit pas son état', EC, 'plie.hidden = !plie.hidden; mot.setAttribute(\'aria-expanded\', String(!plie.hidden));', 'plie.hidden = !plie.hidden;', carte],
+  ['E10', 'le lieu, la durée et les cellules sur trois lignes', EC, 'ligne(\'entete\', mo.lignes.slice(0, ENTETE_FIN).join(\' · \'));', 'for (const l of mo.lignes.slice(0, ENTETE_FIN)) ligne(\'entete\', l);', carte],
+  ['E11', '[Carnet] seulement si le cul-de-sac est tombé', EC, 'if (carnetMontre(carte.rang)) bouton(', 'if (etatCarnet.page !== null) bouton(', carte],
+  ['E12', 'la première ligne n\'est pas plus grande', HU, 'div[data-genre="premiere"] { font-size: calc(19px * var(--e, 1));', 'div[data-genre="premiere"] { font-size: calc(16px * var(--e, 1));', carte],
+  ['E13', 'le geste a la couleur de la cause', HU, 'div[data-genre="geste"] { font-size: var(--t-titre, 16px); color: #ffd27a;', 'div[data-genre="geste"] { font-size: var(--t-titre, 16px); color: #fff;', carte],
+  ['E14', 'une cellule, au pluriel', FI, 'cellule${n > 1 ? \'s\' : \'\'} au plus', 'cellules au plus', carte],
+  // A : la ligne du carnet s'arrête avec le jeu
+  ['A1', 'elle passe pendant la pause', LB, 'carnet.attendre(tue || arret, t);', 'carnet.attendre(tue, t);', pause],
+  ['A2', 'elle se tait en pause', LB, 'return bulle !== null || feuille ? null : dite;', 'return bulle !== null || feuille || arret ? null : dite;', pause],
+  ['A3', 'la page ne dit pas l\'arrêt', PR, '(!!etat.feuille || !!etat.question), arrete(etat))', '(!!etat.feuille || !!etat.question))', pause],
+  ['A4', 'un aperçu ne l\'arrête pas', PR, 'auTemps(e).pause === true || !!e.fantome || !!e.pioche;', 'auTemps(e).pause === true || !!e.pioche;', pause],
+  ['A5', 'au rythme des tics, elle attend une reprise qui ne vient pas', PR, '(EN_TICS && e.pause === true ? { ...e, pause: false } : e)', 'e', pause],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

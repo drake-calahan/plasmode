@@ -120,16 +120,18 @@ test('159 (b) : une victoire et un lieu sans suivi gardent leurs lignes', () => 
   assert.equal(carteFinLieuModele({ rang: rangLieu('lampe'), cause: 'finDatee', tic: 10, pic: 1, azur: s }).lignes[3], 'Le flocon riche n\'était pas tenu après la lampe, ou le flocon caché n\'a pas été touché.');
 });
 
-test('159 (b) : sur la carte de fin, la cause se lit juste sous le titre ; le lieu, la durée et le pic viennent après, en retrait', async () => {
+test('159 (b), refondu à T3-3 (décision 250 b) : sur la carte de fin, la cause se lit juste sous le titre, le geste après ; le lieu, la durée et le pic viennent en dernier, sur une seule ligne grise', async () => {
   const { creerDocument, chercher, role } = await import('./aides/dom.mjs'), { creerEcranJ2 } = await import('../src/interface/ecran-j2.js'), { creerHud } = await import('../src/interface/hud.js');
   const document = creerDocument(), controle = { bouton: () => true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
   hud.disposer(1400, 966); ecran.disposer(1400, 966);
   const s = creerSuiviAzur(); for (const t of [{ k: 2 }, { ev: [['devore', F.JOUEUR, 2]] }]) suivreAzur(trame(t), s);
   const carteDe = { genre: 'lieu', victoire: false, rang: rangLieu('contact'), cause: 'plusDeCellule', tic: 2541, pic: 170, boutons: ['rejouer'], choix: null, azur: s };
   ecran.fin(carteDe);
-  const lignes = chercher(role(document.body, 'fin-j2'), e => e.className === 'lignes')[0].children, mo = carteFinLieuModele(carteDe).lignes;
-  assert.deepEqual([...lignes].map(e => e.textContent.replaceAll('\u00a0', ' ')), [...mo.slice(3), ...mo.slice(0, 3)]);
+  const lignes = chercher(role(document.body, 'fin-j2'), e => e.className === 'lignes')[0].children, { lignes: mo, blocs } = carteFinLieuModele(carteDe);
+  // (forme d'avant : les lignes dans l'ordre où elles venaient, puis l'en-tête sur trois : « [...mo.slice(3), ...mo.slice(0, 3)] » ; genres : null pour chacune, puis trois fois 'entete')
+  assert.deepEqual([...lignes].map(e => e.textContent.replaceAll('\u00a0', ' ')), [...blocs.map(b => b.texte), mo.slice(0, 3).join(' · ')]);
   for (const e of lignes) assert.doesNotMatch(e.textContent, / [;:!?»]/, 'aucune ligne ne commence par une ponctuation');
   assert.match(lignes[0].textContent, /^Azur a pressé ton cœur/);
-  assert.deepEqual([...lignes].map(e => e.getAttribute('data-genre') ?? null), [...mo.slice(3).map(() => null), 'entete', 'entete', 'entete']);
+  assert.deepEqual([...lignes].map(e => e.getAttribute('data-genre')), [...blocs.map(b => b.genre), 'entete']);
+  assert.deepEqual([blocs[0].genre, blocs.at(-1).genre], ['premiere', 'geste']);
 });

@@ -29,11 +29,12 @@ export function avecAttente(c) {
  * (redite, rencontres.js) n'attend pas : elle est déjà dite. À appeler à chaque image, après carnet.avancer(t).
  * (Décision 230 h) `feuille` : une feuille ou une question ouverte prend sa place. Montée au-dessus d'elle, la ligne s'écrivait sur la carte, sur le trajet qu'on lit : elle attend, comme sous une bulle ;
  * celle d'une coupe annoncée (`presse`) n'est vraie qu'un moment, son temps court.
+ * (Décision 250 d) `arret` : le jeu est arrêté (la pause, un aperçu, la pioche). La ligne reste, et son temps s'arrête avec lui, comme celui des bulles. Forme d'avant : elle passait pendant qu'on réfléchissait.
  */
-export function ligneDuBas(carnet, bulle, t, feuille = false) {
+export function ligneDuBas(carnet, bulle, t, feuille = false, arret = false) {
   if (carnet === null) return null;
   const dite = carnet.ligne(), tue = bulle !== null ? !redite(bulle, dite) : feuille && dite?.presse !== true;
-  carnet.attendre(tue, t);
+  carnet.attendre(tue || arret, t);
   return bulle !== null || feuille ? null : dite;
 }
 

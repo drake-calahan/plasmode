@@ -3477,6 +3477,13 @@ export const STYLE = `
 .hud .cartePleine h3 { margin: 18px 0 4px; font-size: var(--t-titre, 16px); font-weight: 600; }
 .hud .cartePleine p { margin: 0 auto 18px; max-width: 32em; font-size: var(--t-titre, 16px); line-height: calc(24px * var(--e, 1)); font-style: italic; }
 .hud .cartePleine .lignes div { font-size: var(--t-titre, 16px); line-height: calc(24px * var(--e, 1)); }
+.hud .cartePleine .lignes div[data-genre] { max-width: 38em; margin: 0 auto 6px; text-wrap: balance; }
+.hud .cartePleine .lignes div[data-genre="premiere"] { font-size: calc(19px * var(--e, 1)); line-height: calc(26px * var(--e, 1)); font-weight: 600; margin-bottom: 12px; }
+.hud .cartePleine .lignes div[data-genre="cause"] { font-size: var(--t-titre, 16px); color: #fff; }
+.hud .cartePleine .lignes div[data-genre="geste"] { font-size: var(--t-titre, 16px); color: #ffd27a; margin-top: 12px; }
+.hud .cartePleine .lignes div[data-genre="entete"] { font-size: var(--t, 14px); color: #a49d8b; margin-top: 16px; }
+.hud .cartePleine .lignes div[data-role="profil-lignes"] div { max-width: 38em; margin: 0 auto 6px; text-wrap: balance; }
+.hud .cartePleine .lignes button[data-nom="profil"] { min-width: 0; margin: 4px auto 0; background: none; border-color: transparent; color: #d8cfb6; text-decoration: underline; text-underline-offset: 4px; }
 .hud .cartePleine button { min-width: 160px; min-height: 48px; margin: 8px; font-size: var(--t-titre, 16px); padding: 0 18px; }
 .hud .cartePleine[data-role="aide-gestes"] { padding-top: 0; }
 .hud .cartePleine .tete { position: sticky; top: 0; z-index: 1; margin: 0 -16px 12px; padding: 18px 16px; background: #0a0907; }
