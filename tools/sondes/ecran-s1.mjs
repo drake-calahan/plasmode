@@ -74,7 +74,7 @@ function feuillesDe(vue) {
 /** Joue `lieu` et rend le relevé de la partie (voir l'en-tête). */
 export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220, feuilles = 50, largeur = 1400, hauteur = 966 } = {}) {
   const donnees = lireLieu(lieu), rang = LIEUX_CAMPAGNE.indexOf(lieu), acteII = CAMPAGNE[rang].acte === 2, notions = donnees.notions ?? [], actes = donnees.actes;
-  const lieuEcran = ecranDuLieu(donnees), lecteur = creerLecteur(), ressenti = creerRessenti(), suivi = creerSuiviAzur();
+  const lieuEcran = ecranDuLieu(donnees), lecteur = creerLecteur(), ressenti = creerRessenti(lieuEcran), suivi = creerSuiviAzur();
   const ctx = { notions }, base = rang > 0 ? (acteII ? creerCarnetActe2 : creerCarnetActe1)({ lieu }) : creerCarnet({ memoire: null });
   const carnet = avecAnnonces(base), rencontres = creerRencontres({ vues: 0, lieu, notions });
   const camera = creerCamera({ largeur: donnees.largeur ?? 104, hauteur: donnees.hauteur ?? 104, j2: true }), d = disposition(largeur, hauteur, { j2: true, u1: true, portraitU1: true });
@@ -95,7 +95,7 @@ export function jouerEcran(lieu, { graine = 1, joueur = 'scripte', duree = 7220,
     for (const a of ressenti.annonces()) carnet.annoncer(a, temps);
     rencontres.trame(vue, temps, {}, ressenti.modele.arrets); rencontres.avancer(temps);
     const ligne = carnet.ligne(), bulle = rencontres.bulle();
-    const m = modeleHud({ vue, etat: {}, ligne, temps, camera, disposition: d, notions, actes, lieuEcran, bulle, sorts: ressenti.modele.sorts }, sortie);
+    const m = modeleHud({ vue, etat: {}, ligne, temps, camera, disposition: d, notions, actes, lieuEcran, bulle, sorts: ressenti.modele.sorts, venues: ressenti.modele.venues }, sortie);
     releve.trames++; pic = Math.max(pic, vue.proprio.reduce((s, x) => s + (x === F.JOUEUR ? 1 : 0), 0));
     const R = ressenti.modele, dites = [...ressenti.annonces().map(a => a.texte)];
     const menace = m.menace, ici = t => R.ruptures.some(c => c.t0 >= t - DELAI);

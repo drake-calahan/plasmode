@@ -14,7 +14,9 @@ import { trameEveil, goutte } from './aides/eveil-trame.mjs';
 import { creerLecteur } from '../src/interface/lecteur-trame.js';
 import { pageDe } from './aides/signes-206.mjs';
 
-const CARMIN = 3, LIEU = ecranDuLieu(lireLieu('carmin')), { vient, bord, dessus } = F.ETATS_VENUE, { sans, reliee, coupee } = F.ETATS_COLONIE, STOCK = F.OBJECTIFS.stock;
+// la scène des essais a 104 cases de côté, Carmin en a 114 : ses flocons y sont décalés de cinq, pour que chacun garde le nom que la page lui donne
+const REEL = ecranDuLieu(lireLieu('carmin')), LIEU = { ...REEL, flocons: REEL.flocons.map(f => ({ ...f, x: f.x - 5, y: f.y - 5 })) };
+const CARMIN = 3, { vient, bord, dessus } = F.ETATS_VENUE, { sans, reliee, coupee } = F.ETATS_COLONIE, STOCK = F.OBJECTIFS.stock;
 /** Une vue au tic donné : les venues ([numero, etat, tes cases, colonie, côté]), les colonies ([numero, etat, cases]) ; `type` : celui de l'objectif. */
 function vue(tic, venues = [], colonies = [[7, reliee, 5], [8, reliee, 5]], { type = STOCK, souche = CARMIN, gisements } = {}) {
   const v = creerLecteur().lire(trameEveil({ corps: goutte(52, 52), etrangers: [[70, 70, 2]], epingles: [], tic, ...(gisements ? { gisements } : {}), s1: { rivale: [2, souche], venues, colonies } }));
@@ -91,9 +93,11 @@ test('258 (c) : l\'Objectif montre la colonie partie, sa pastille grisée et son
 });
 
 test('258 (b) : sur la carte, le mot de la ligne est au flocon qu\'elle nomme, un seul, et la souris le dit', () => {
-  const g = [{ numero: S, x: 34, y: 84, rayon: 2, reste: 300, resteInitial: 400 }, { numero: N, x: 34, y: 30, rayon: 2, reste: 300, resteInitial: 400 }], o = { gisements: g }, avant = [vue(100, [], undefined, o)], deux = [[S, vient, 0, 0, 1], [N, vient, 0, 0, 1]];
+  const g = [{ numero: S, x: 29, y: 79, rayon: 2, reste: 300, resteInitial: 400 }, { numero: N, x: 29, y: 25, rayon: 2, reste: 300, resteInitial: 400 }], o = { gisements: g }, avant = [vue(100, [], undefined, o)], deux = [[S, vient, 0, 0, 1], [N, vient, 0, 0, 1]];
   const page = v => pageDe(v, { avant, ressenti: creerRessenti(LIEU) }), vient1 = page(vue(110, deux, undefined, o)), mange = page(vue(110, [[S, dessus, 5, 0, 1]], undefined, o)), rien = page(vue(110, [], undefined, o));
   const mots = p => p.N.mots.filter(t => /Carmin/.test(t)); assert.deepEqual(mots(vient1).map(t => t.replace(/\u00a0/g, ' ')), ['Carmin vient ici']); assert.deepEqual(mots(mange).map(t => t.replace(/\u00a0/g, ' ')), ['Carmin mange ici']); assert.deepEqual(mots(rien), []);
+  const sous = p => { const o = p.signes.pose.find(q => q.genre === 'venue'); return p.signes.phraseSous(o.x, o.y); };
+  assert.equal(sous(vient1), 'Carmin s\'approche d\'ici. Un Appel posé là y mène ton corps.'); assert.equal(sous(mange), 'Des cellules de Carmin mangent ici. Coupe leur bras avec la Lame : elles ne nourrissent plus son cœur.');
   // hors d'un objectif de stock, rien
   assert.deepEqual(mots(page(vue(110, deux, undefined, { ...o, type: F.OBJECTIFS.rivale }))), []);
 });

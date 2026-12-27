@@ -90,7 +90,9 @@ export function creerGain({ flocons: lieu = null } = {}) {
   // un nom qui ne va qu'à lui : le seul riche, sinon où il est dans la boîte, au plus court qui le distingue des autres flocons du lieu. (Décision 245 b, lot T3-3) Vu du milieu de la boîte :
   // le même nom toute la partie. Forme d'avant : vu du cœur, qui marche, et parmi les flocons révélés ; un joueur neuf a lu le même « de droite », « du haut », « du haut à droite »
   function nomDe(vue, numero) {
-    const L = lesFlocons(vue), b = L.find(f => f.numero === numero), h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
+    const T = lesFlocons(vue), b = T.find(f => f.numero === numero), h = coeurDe(vue); if (b === undefined) return NOMS_FLOCON.un;
+    // (décision 258 b) une colonie se nomme parmi les colonies, « ta colonie de gauche » : aucun flocon ne se dit ainsi. Forme d'avant : parmi tous, « tout en haut à gauche »
+    const L = b.colonie === true ? T.filter(q => q.colonie === true) : T;
     // (249 c, 8) « lequel ? » : le flocon du départ se nomme d'où il est, comme les autres ; « de départ » ne lui reste que si aucun côté ne le montre. Forme d'avant : « Flocon de départ » toujours
     const dessous = lieu === null && h >= 0 ? floconSous(vue.gisements, vue.coeurs[h + CO_X], vue.coeurs[h + CO_Y]) : VIDE; if (dessous === numero) return NOMS_FLOCON.sous;
     const sans = numero === depart ? NOMS_FLOCON.depart : b.riche ? NOMS_FLOCON.unRiche : NOMS_FLOCON.un;

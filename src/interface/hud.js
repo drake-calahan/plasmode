@@ -65,6 +65,7 @@ import { VI_RESTE, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGE
 import { vivresAuPanneau, vifAuPortrait, sensDuCompte } from './vivres-azur.js';
 import { voiesRivale, DIRES_LAME, quiEstCoupe, sansAppelPourCouper, plutot, MOT_MERCI, titreMerci, menaceMerci, LIGNE_MERCI } from './textes/acte1.js';
 // (sprint S1, lot S1-1d) les textes du ressenti
+import { motPartie, motPlusieurs } from './textes/venues.js';
 import { ligneTresor, OUVRIR_GAIN, OUVRIR_GAIN_DIT, ouVaLeGain, senSansJauge, termeEchanges, montrerOu, seMontre, causeAuTelephone } from './textes/gain.js';
 import { refusParade, DEFAUTS_MORSURE, DEFAUTS_QUESTION, MORSURE_ARRIVE, MORSURE_CALCUL, MORSURE_TIENT, texteGeste, texteRefus, texteCoupeRefusee, causeBouton, coutPoussee, ligneSansService, stockP, pourrisP, tresorPlein, GESTES_TRESOR, LOBE_EN_PLUS, additionPortrait, verrouille, etatReglage, REGLAGE_ATTENDU, fantomeEnCalcul,
   consequencesFantome, PLAIE_DE_COUPE, phraseArret, phraseAttente, phraseReste, suitSonCoeur, ETATS_CORPS, ETAT_MORSURES, NOUVELLES, secondPromis } from './textes/ressenti.js';
@@ -1044,6 +1045,8 @@ function bandeauDans(vue, portrait, b, enVol = 0, sens = 0) {
   return b;
 }
 
+// un modèle repris d'un autre lieu : ses colonies parties ne le suivent pas
+const sansGrises = P => { if (P.grises !== undefined) { P.grises = 0; P.pleines = -1; } };
 const TENU_RELIE = 750;   // l'avancement de relie, sa première fenêtre passée et son flocon tenu (lieux/objectifs.js)
 /**
  * (Lot U1a, U1-2 ; audit D1, C1, M6, § 3.9) Le panneau Objectif de l'acte I, lu au champ 14 : `{ titre, but, condition,
@@ -1058,7 +1061,7 @@ function panneauDans(vue, id, p) {
   p.progres = cible > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * O[OB_PROGRES] / cible))) | 0 : 0;
   const reste = O[OB_FIN] >= 0 ? Math.max(0, O[OB_FIN] - vue.tic) : -1;
   p.temps = reste < 0 || id === OBJECTIFS.relie ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
-  p.pastilles.faites = 0; p.pastilles.total = 0; p.etape = ''; p.issue = '';
+  p.pastilles.faites = 0; p.pastilles.total = 0; sansGrises(p.pastilles); p.etape = ''; p.issue = '';
   if (id === OBJECTIFS.flocons) {
     const n = Math.round(cible) | 0, k = Math.max(0, Math.min(n, Math.round(O[OB_PROGRES]))) | 0;
     p.but = BUT_FLOCONS(n); p.condition = CONDITION_FLOCONS; p.etape = ETAPE_FLOCONS(k, n);
@@ -1117,7 +1120,9 @@ function panneauDans(vue, id, p) {
  * colonies : les lignes du champ 38 qui en portent une (RE_COLONIE ≥ 0) ; une colonie au-dessus du seuil a N > seuil (la
  * règle de l'évaluation) ; une colonie pas encore vue compte parmi celles à tenir.
  */
-function panneauStock(vue, ob, p) {
+// (décision 258 c) `venues` : celles du ressenti (venues-rivale.js) ; tant qu'une colonie est partie, son mot à la place de la condition, et sa pastille grisée : `grises`, `pleines`, un bit par colonie, dans
+// l'ordre du lieu ; la pastille k est la colonie k. Sans elles, les premières pastilles sont pleines, comme avant.
+function panneauStock(vue, ob, p, venues = null) {
   const OA = vue.objectifActe, q = OA[OA_SEUIL], k = Math.max(0, NUTRIMENTS.indexOf(ob.lettre));
   // (sprint S1, lot S1-1d, S1-06) une seule grandeur de P : celle du champ 49, écrite par la logique au dernier pouls et lue
   // aussi au bandeau (« P stocké 58 »). Avant : les stocks des cellules du joueur (champ 36) et ses trésors, additionnés ici
@@ -1140,7 +1145,15 @@ function panneauStock(vue, ob, p) {
   p.etape = PANNEAU_STOCK.etape(manque, ob.lettre);
   p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
   p.issue = PANNEAU_STOCK.issue;
-  p.pastilles.faites = tenues; p.pastilles.total = ob.nombre;
+  p.pastilles.faites = tenues; p.pastilles.total = ob.nombre; sansGrises(p.pastilles);
+  if (venues !== null && venues.colonies.length > 0) {
+    const L = venues.colonies, C = vue.gisements; let grises = 0, pleines = 0, n = 0, partie = null;
+    for (let k = 0; k < L.length; k++) {
+      if (L[k].partie) { grises |= 1 << k; n++; partie = L[k]; }
+      for (let r = 0; R && r < RE_LIGNES; r++) if (C[r * GI_LARGEUR + GI_NUMERO] === L[k].numero && R[r * RE_LARGEUR + RE_COLONIE] > ob.colonies) pleines |= 1 << k;
+    }
+    p.pastilles.grises = grises; p.pastilles.pleines = pleines; if (n > 0) p.condition = n > 1 ? motPlusieurs(n) : motPartie(partie.nom, partie.morte);
+  }
   // (lot I5-carmin-b, décision 145 h) la barre ne montre que le stock rapporté au seuil, en P entiers comme l'étape (« Manque
   // 68 P » : 32 %) ; les colonies restent en pastilles. Forme d'avant : OA_PROGRES, 0,5·S/q + 0,5·N/seuil des colonies
   p.progres = q > 0 ? Math.max(0, Math.min(1000, Math.round(1000 * (q - manque) / q))) : 0;
@@ -1164,7 +1177,7 @@ function panneauSortie(vue, p, sortie) {
   const OA = vue.objectifActe, mil = Math.max(0, Math.min(1000, Math.round(OA[OA_PROGRES]))) | 0, reste = OA[OA_FIN] >= 0 ? Math.max(0, OA[OA_FIN] - vue.tic) : -1;
   p.but = PANNEAU_SORTIE.but; p.condition = conditionSortie(vue, sortie); p.etape = sortie && sortie.pas > 0 ? ETAPE_SORTIE(sortie.pas) : ''; p.issue = sortie?.dans >= 0 ? SORTI_DANS(Math.max(1, Math.round(sortie.dans / 10)) | 0) : '';
   p.temps = reste < 0 ? '' : TEMPS_RESTANT(Math.min(1199, Math.floor(reste / 10)) | 0);
-  p.pastilles.faites = 0; p.pastilles.total = 0; p.progres = mil;
+  p.pastilles.faites = 0; p.pastilles.total = 0; sansGrises(p.pastilles); p.progres = mil;
   return p;
 }
 /** Sa ligne au téléphone, une fois plié : les pas qui restent et le temps ; sans l'un, l'autre seul. */
@@ -3032,7 +3045,7 @@ const AUCUNE_LEGENDE = Object.freeze([]);
  * que si leur trame (vue et tic) ou leur état change ; un redessin n'alloue alors rien (arbitrage du 08/12, J1-21). Sans
  * sortie, un modèle neuf, entièrement recalculé.
  */
-export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, causes = AUCUNE, datees = AUCUNE, signes = null, pression = null, versSortie = null }, sortie) {
+export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = { choisie: 1, effective: null }, camera, disposition: d, emergences = [], etiquettes = AUCUNE, notions = null, actes = undefined, chiffresPioche = null, bulle = null, menaces = AUCUNE, flocons = AUCUNE, lieuEcran = null, seuilPoussee = 5, sorts = AUCUNE, placeLigne = null, suiviAzur = null, gain = null, arrets = AUCUNE, causes = AUCUNE, datees = AUCUNE, signes = null, pression = null, versSortie = null, venues = null }, sortie) {
   const garder = sortie !== undefined, m = garder ? sortie : nouveauModele(), t = travailHud(m), e = etat ?? {}, pause = !!e.pause;
   if (m.bandeau === undefined) Object.assign(m, nouveauModele());
   bandeauDans(vue, d.portrait, m.bandeau, e.enVol | 0, gain !== null ? gain.tresor : 0);
@@ -3055,7 +3068,7 @@ export function modeleHud({ vue, etat = {}, ligne = null, temps = 0, vitesse = {
   if (lieuEcran !== null && lieuEcran.toucher > 0) cacheTrouve(vue, lieuEcran.toucher, travailBandeau(m.bandeau).panneau, m.bandeau.panneau);
   // (lot I5-carmin, décision 144 c) le panneau Objectif chiffré d'un objectif de stock de l'acte II, avec les données du
   // lieu que la trame ne porte pas (lieuEcran.objectif : la lettre, le seuil et le nombre des colonies)
-  if (lieuEcran !== null && lieuEcran.objectif && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 7) m.bandeau.panneau = panneauStock(vue, lieuEcran.objectif, travailBandeau(m.bandeau).panneau);
+  if (lieuEcran !== null && lieuEcran.objectif && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 7) m.bandeau.panneau = panneauStock(vue, lieuEcran.objectif, travailBandeau(m.bandeau).panneau, venues);
   // (lot S1-1d, § 3.5) Le Dédale à la grammaire d'U1 : son objectif de sortie (type 11) au panneau aussi
   else if (lieuEcran !== null && vue.objectifActe && (vue.objectifActe[OA_TYPE] | 0) === 11) m.bandeau.panneau = panneauSortie(vue, travailBandeau(m.bandeau).panneau, versSortie);
   m.temps.pause = pause; m.passer = e.passer === true && !pause;   // (T3-3, 242 c)
@@ -3323,6 +3336,7 @@ export const STYLE = `
 .hud .objectif.u1 .pastilles { display: inline-flex; gap: 6px; }
 .hud .objectif.u1 .pastille { display: inline-block; box-sizing: border-box; width: calc(14px * var(--e, 1)); height: calc(14px * var(--e, 1)); border-radius: 50%; border: 2px solid #ffd27a; }
 .hud .objectif.u1 .pastille[data-faite="1"] { background: #ffd27a; }
+.hud .objectif.u1 .pastille[data-grise="1"] { border-color: #8d8778; border-style: dashed; } .hud .objectif.u1 .pastille[data-grise="1"][data-faite="1"] { background: #8d8778; }
 .hud .objectif.u1 .barre { height: calc(6px * var(--e, 1)); margin-top: 6px; border-radius: 3px; background: rgba(241, 234, 214, 0.16); overflow: hidden; }
 .hud .objectif.u1 .barre > div { width: 0; height: 100%; background: #ffd27a; }
 .hud .tresor { padding: 3px 10px; text-align: right; }
@@ -3865,7 +3879,10 @@ export function creerHud({ document = globalThis.document, racine, controle, com
       while (pastilles.length < n) pastilles.push(creer('span', 'pastille', null, obPastilles));
       while (pastilles.length > n) { const e = pastilles.pop(); e.remove ? e.remove() : obPastilles.removeChild(e); }
     }
-    for (let k = 0; k < n; k++) attribut(pastilles[k], 'data-faite', k < p.pastilles.faites ? '1' : '0');
+    for (let k = 0; k < n; k++) {
+      const { grises, pleines } = p.pastilles, parColonie = pleines !== undefined && pleines >= 0;   // (258 c) la pastille k est la colonie k ; grisée : elle n'est plus reliée
+      attribut(pastilles[k], 'data-faite', (parColonie ? pleines >> k & 1 : k < p.pastilles.faites) ? '1' : '0'); attribut(pastilles[k], 'data-grise', grises >> k & 1 ? '1' : '0');
+    }
     remplirBarre(p.progres);
   }
   function remplirBarre(progres) {

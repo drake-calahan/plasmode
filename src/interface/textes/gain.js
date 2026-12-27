@@ -40,9 +40,15 @@ export const OUVRIR_GAIN = 'Détail ›', OUVRIR_GAIN_DIT = 'Ouvrir le détail d
 export const TOUT_AU_BORD = 8;
 const DE_LIEU = ['de droite', 'du bas à droite', 'du bas', 'du bas à gauche', 'de gauche', 'du haut à gauche', 'du haut', 'du haut à droite', 'tout à droite', 'tout en bas à droite', 'tout en bas', 'tout en bas à gauche', 'tout à gauche', 'tout en haut à gauche', 'tout en haut', 'tout en haut à droite'];
 export const NOMS_FLOCON = Object.freeze({ depart: -1, riche: -2, sous: -3, un: -4, unRiche: -5 });
-const UN = ['un flocon', 'un flocon riche'], UN_DE = ['un de tes flocons', 'un de tes flocons riches'], sansNom = nom => nom <= NOMS_FLOCON.un;
+const UN = ['un flocon', 'un flocon riche'], UN_DE = ['un de tes flocons', 'un de tes flocons riches'];
+/** Aucun nom ne va qu'à lui. */
+export const sansNom = nom => nom <= NOMS_FLOCON.un;
+/** Il se dit alors « un flocon », ou « un de tes flocons ». */
+export const flocon = (nom, tien) => (tien ? UN_DE : UN)[NOMS_FLOCON.un - nom];
 /** « flocon de départ » ; `nom` : un de NOMS_FLOCON (`un`, `unRiche` : aucun nom ne va qu'à lui), ou une direction de 0 à 15. */
 export const nomFlocon = nom => (sansNom(nom) ? UN[NOMS_FLOCON.un - nom] : `flocon ${nom === NOMS_FLOCON.depart ? 'de départ' : nom === NOMS_FLOCON.riche ? 'riche' : nom === NOMS_FLOCON.sous ? 'sous ton cœur' : DE_LIEU[nom]}`);
+/** (Décision 258 b) « colonie de gauche » : une colonie se nomme parmi les colonies du lieu (gain.js, nomDe). */
+export const nomColonie = nom => (sansNom(nom) || nom < 0 ? 'colonie' : `colonie ${DE_LIEU[nom]}`);
 const article = nom => (sansNom(nom) ? UN_DE[NOMS_FLOCON.un - nom] : `${nom === NOMS_FLOCON.depart ? 'ton' : 'le'} ${nomFlocon(nom)}`);
 const au = nom => (sansNom(nom) ? `à ${article(nom)}` : nom === NOMS_FLOCON.depart ? `à ton ${nomFlocon(nom)}` : `au ${nomFlocon(nom)}`);
 

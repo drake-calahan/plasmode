@@ -88,7 +88,7 @@ export function ecranDuLieu(lieu) {
   const z = lieu && lieu.objectif && lieu.objectif.type === 'sortie' ? lieu.objectif.zone : null, sortie = z ? Object.freeze({ cx: z.cx, cy: z.cy, rayon: z.rayon }) : null;
   // (décision 245 b, lot T3-3) les flocons du lieu, révélés ou non : chacun garde le même nom toute la partie (gain.js) ; `riche` : la classe que la trame lui donnera ; `depart` : celui où ton cœur commence
   const d = lieu && lieu.depart, cases = r => { let n = 0; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) n++; return n; };
-  const flocons = lieu && Array.isArray(lieu.gisements) ? Object.freeze(lieu.gisements.map(g => Object.freeze({ numero: g.numero, x: g.x, y: g.y, riche: classeDe((g.parCellule ?? 0) * cases(g.rayon)) === 2, depart: !!d && Math.hypot(g.x - d.x, g.y - d.y) <= g.rayon }))) : null;
+  const flocons = lieu && Array.isArray(lieu.gisements) ? Object.freeze(lieu.gisements.map(g => Object.freeze({ numero: g.numero, x: g.x, y: g.y, riche: classeDe((g.parCellule ?? 0) * cases(g.rayon)) === 2, ...(g.colonie ? { colonie: true } : {}), depart: !!d && Math.hypot(g.x - d.x, g.y - d.y) <= g.rayon }))) : null;
   return Object.freeze({ menaces: Object.freeze(menaces), azur, objectif, toucher, sortie, flocons });
 }
 /** (Contre-s1-1d.md, m1) Le trésor S qu'il faut au joueur pour pousser dans ce lieu : sa donnée, sinon 1 S (la règle, poussee.js). */

@@ -22,6 +22,7 @@ import { vientMangerLa } from './annonces.js';
 import { parade, seTranche } from './parer.js';
 import { TETE_EPINGLE, RAYON_TETE, SOMMET_EPINGLE, TETE_JALON, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { insecable } from './textes/typographie.js';
+import { motVenue, phraseVenue } from './textes/venues.js';
 import { phraseCombat, frontCalme, motCombat, motCombatCourt, motCoupe, motCoupeCourt, motExtinction, motMorsure, motDepart, MOT_BRAS_COUPE, MOT_SUCRE, MOT_SECOND, motMonSecond, motSecond, motSecondCourt, titreSecond, MOT_CONTACT, motMange, phraseMange, motMerci, motAge, phraseEpingle, phraseAzur, phraseBras, phrasePart, phraseOdeur, secondesDe, phraseCoeur, PHRASE_SECOND, BULLE_SECOND, PHRASE_REPAS } from './textes/signes.js';
 import { phraseReste, phrasePression, suitSonCoeur, texteRefus, SECOND_FEUILLE, MESSAGES_GESTE } from './textes/ressenti.js';
 import { DERNIERES, tracerParts } from './ressenti.js';
@@ -67,7 +68,7 @@ const RANGS = Object.freeze({ ciseaux: rangDe('ciseaux'), coeur: rangDe('coeurAz
 /** (219 d, 232 d) L'épingle d'une rivale : sa hauteur, et la largeur de sa tête, en px, celles de la tienne à toute échelle (forme d'avant : 22 et 13, à l'échelle de l'écran). */
 const HAUT_ORDRE = SOMMET_EPINGLE, LARGE_ORDRE = 2 * RAYON_TETE;
 /** Un second cœur, en clé : une part porte 2000 et son numéro, le tien 2900 et son rang, le sien cette clé et sa cellule ; ses ordres, une autre ; le mot d'un combat, une autre encore ; celui d'un bras coupé, son épingle, ou la cellule de sa croix. */
-const CLE_SECOND = 5e7, CLE_ORDRE = 2e7, CLE_MOT = 3e7, CLE_COUPE = 4e7, CLE_CROIX = 4.5e7, CLE_MIEN = 2900, CLE_FAIM = 3000, CLE_PERDU = 4000, CLE_MANGE = 4100;
+const CLE_SECOND = 5e7, CLE_ORDRE = 2e7, CLE_MOT = 3e7, CLE_COUPE = 4e7, CLE_CROIX = 4.5e7, CLE_MIEN = 2900, CLE_FAIM = 3000, CLE_PERDU = 4000, CLE_MANGE = 4100, CLE_VENUE = 4200;
 const AUCUN_BOUT = Object.freeze([]);
 /** (228 a) « Bras coupé » passe à une autre part quand elle est plus grosse d'un dixième. */
 const AVANCE_BRAS = 1.1;
@@ -554,10 +555,17 @@ export function creerSignes() {
   // (247) `neufs` : le plus proche de son cœur, la première fois ; les autres, et lui ensuite, au rang de ce qui dure
   function mange(neufs) {
     for (let k = 0; k < nTables; k++) {
-      const q = tables[k]; if ((k === 0 && premiere(CLE_MANGE + q.numero)) !== neufs) continue;
+      const q = tables[k]; if (q.numero === lieuVenue.numero) continue; if ((k === 0 && premiere(CLE_MANGE + q.numero)) !== neufs) continue;
       const o = demander('mange', CLE_MANGE + q.numero, 'mot', q.x, q.y), texte = motMange(soucheMange()); if (o === null) return;
       o.numero = q.numero; o.azur = true; o.fidele = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r; o.cercle = !q.vu; enPlace(o, texte, longueur(texte), aTable);
     }
+  }
+  // (décision 258 b) sous un objectif de stock, là où elle vient, ou ce qu'elle mange, tant que la dernière ligne du carnet qui l'a dit est vraie (venues-rivale.js) : un mot, au rang de ce qui coûte ; où il est posé, « Azur mange ici » se tait
+  const lieuVenue = { numero: -1, x: 0, y: 0, r: 0.5, vu: false };
+  function venue() {
+    const i = modele.venues?.ici, q = lieuVenue; q.numero = i !== undefined && i.numero >= 0 ? i.numero : -1; if (q.numero < 0 || !placeDe(q)) { q.numero = -1; return; }
+    const o = demander('venue', CLE_VENUE + q.numero, 'mot', q.x, q.y), texte = motVenue(i.souche, i.mange); if (o === null) return;
+    o.numero = q.numero; o.azur = true; o.fidele = true; o.couleur = C.bleu; o.h = 18 * e; o.vide = q.r; o.cercle = !q.vu; enPlace(o, texte, longueur(texte), aTable);
   }
   // (251 b) son cercle, de l'encre de ce mot, et jamais sans lui : seul, même une fois son mot dit, il se lisait « flocon vide » (un lecteur et demi sur quatre le comprenait). Formes d'avant : un vert pâle, dès que son cœur mangeait là (246), puis une fois le mot dit dans la partie (249 a)
   function cercler(ctx, o) { for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? C.noir : o.couleur; ctx.lineWidth = (k === 0 ? 4 : 1.8) * e; ctx.beginPath(); ctx.arc(o.ax, o.ay, o.vide, 0, TAU); ctx.stroke(); } }
@@ -783,7 +791,7 @@ export function creerSignes() {
   // puis un mot lu, qui a laissé sa place à un autre bras il y a dix secondes ; puis ce qui n'est qu'à elle, son cœur vu plus tôt et les flocons dont il mange (249 a) ; 6, « vide ». Les flèches des combats n'ont pas de mot : elles se posent avec le rang 1. Forme d'avant (206 b, 3 ; 228 a) : le compte du combat, puis ton cœur, ton second
   // cœur et ta part, devant les bras
   function demanderTout() {
-    lireTables(); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); coeurs(2);
+    lireTables(); azurAnnonce(0); combats(); if (pressee()) sonCoeur(); azurAnnonce(1); venue(); coeurs(2);
     motsCourts(); bras(0); parts(false); mis.clear(); neuf = false; for (let tour = 0; tour < 3; tour++) for (let rang = 1; rang < ETATS.length; rang++) bras(rang, tour);
     parts(true); coeurs(1, true); secondsCoeurs(true); if (ageDit()) sonCoeur(); mange(true);
     if (apres) motDe(parlee, fleche);
@@ -916,6 +924,7 @@ export function creerSignes() {
     if (o.genre === 'part') { const q = partDe(o); return q === null ? null : phrasePart(q.mien ? 0 : soucheDe(vue, q.org), q); }
     if (o.genre === 'secondCoeur') return PHRASE_SECOND;
     if (o.genre === 'mange') return phraseMange(soucheMange());
+    if (o.genre === 'venue') { const i = modele.venues.ici; return i.numero === o.numero ? phraseVenue(i.souche, i.mange) : null; }   // (258 b)
     // (décision 230 g) celui de Carmin porte son nom et son humeur ; avant : « Second cœur d'Azur » dans tous les lieux. (244) Azur, à l'acte I, ne dit plus la sienne
     if (o.genre === 'secondAzur') { const s = soucheDe(vue, o.org) || soucheMontree(vue); return o.rang === 1 ? phraseAzur(s, true, 0, false, s === SOUCHE_AZUR ? 0 : humeurSouche(vue, s)) : SECOND_FEUILLE(s); }
     return epingleLa(o.wx, o.wy);
