@@ -63,6 +63,7 @@ test('226 b : [Pousser] pressé, la feuille se resserre et la bande de l\'aperç
   for (const taille of TAILLES.slice(0, 2)) {
     const p = page(taille), ou = taille.join(' × '); p.image(EPINGLE, 180); const F = { ...p.d.places.feuille }; p.image(EPINGLE, 160); const garde = () => p.un('feuille-garde');
     assert.ok(garde() === null || garde().hidden, `${ou} : une ligne de moins`);
+    p.image(EPINGLE, 106); p.image(POUSSER, 100, 'Pousser · 12 cellules'); assert.ok(garde() === null || garde().hidden, `${ou} : une autre feuille, presque de même hauteur`);
     p.image(EPINGLE, 180); p.image(POUSSER, 100, 'Pousser · 12 cellules'); const g = garde(); assert.ok(g !== null && !g.hidden, `${ou} : la place quittée prend le toucher`);
     assert.deepEqual([parseFloat(g.style.top), parseFloat(g.style.left), parseFloat(g.style.width), parseFloat(g.style.height)], [F.y, F.x, F.l, F.h], ou);
     p.image(POUSSER, 100, 'Pousser · 12 cellules', 400); assert.ok(!garde().hidden, ou); p.image(POUSSER, 100, 'Pousser · 12 cellules', 150); assert.ok(garde().hidden, `${ou} : après une demi-seconde, [Confirmer] répond`);
@@ -92,6 +93,47 @@ test('226 b : un trait plus grand que la place libre montre d\'abord l\'épingle
   assert.ok(620 + q.dy < 440 && 620 + q.dy > 380, `l'épingle au-dessus de la feuille, le plus de trait possible derrière elle : ${JSON.stringify(q)}`);
 });
 
+test('226 b : la carte ne traverse pas l\'écran pour montrer quelques pixels de plus d\'un trait qui ne tient pas', () => {
+  const q = glisse(droite(500, 0, 500, 650), [[500, 650]], [{ ...FEUILLE, y: 610, h: 30 }]); assert.ok(Math.abs(q.dx) < 5 && q.dy <= -50 && q.dy > -80, `sa fin, au-dessus de la feuille ; à côté d'elle, à 390 px de là, trente pixels de plus : ${JSON.stringify(q)}`);
+});
+
+// ---------------------------------------------------------------- ce qui couvre, ce que l'écran annonce
+const EPINGLE3 = [{ numero: 3, x: 60, y: 40, t0: 100 }, { numero: 5, x: 30, y: 70, t0: 100 }];
+const trameNue = () => vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: EPINGLE3, jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
+
+test('226 b : ce qui couvre la carte sous une feuille ouverte : elle, la bande de l\'aperçu, ses puces, les panneaux à leur taille vraie, les boutons ; au portrait, la feuille, la bande et les puces', () => {
+  for (const [L, H] of TAILLES) {
+    const d = disposition(L, H, { j2: true, u1: true, barre: BARRE }), P = d.places, ou = `${L} × ${H}`, C = m => pas('couvrants')(d, { question: null, feuille: {}, fantome: null, puces: [], menace: null, ...m }), a = (l, r) => l.some(q => q.x === r.x && q.y === r.y && q.l === r.l && q.h === r.h);
+    assert.ok(a(C({}), P.feuille), ou); assert.ok(a(C({ question: {} }), P.question ?? P.feuille), `${ou} : la question`); assert.equal(C({ feuille: null }).length, C({}).length - 1, `${ou} : fermée, elle ne couvre rien`);
+    assert.equal(C({ fantome: {} }).length, C({}).length + 1, `${ou} : la bande de l'aperçu`); const p = C({ puces: [{ texte: 'Fil' }, { texte: 'Corps' }] }).find(q => q.y === P.puces.y && q.h === P.puces.h);
+    assert.ok(p !== undefined && p.l > 80 && p.l < P.puces.l && Math.abs(p.x + p.l / 2 - P.puces.x - P.puces.l / 2) < 1, `${ou} : les puces, au milieu de leur rangée, à leur largeur : ${JSON.stringify(p)}`);
+    if (d.portrait) { assert.equal(C({}).length, 1, ou); continue; }
+    assert.ok(a(C({}), P.objectif), `${ou} : l'Objectif`); assert.equal(a(C({}), P.menace), false, `${ou} : sans menace, pas de panneau`); assert.ok(a(C({ menace: {} }), P.menace), `${ou} : la Menace`); assert.ok(a(C({}), P.lentille) && a(C({}), P.temps), `${ou} : les boutons`);
+    d.vraies = { objectif: { ...P.objectif, h: 40 }, menace: { ...P.menace, h: 0 }, economie: { ...P.economie, h: 77 } }; const v = C({ menace: {} });
+    assert.ok(a(v, d.vraies.objectif) && !a(v, P.objectif), `${ou} : l'Objectif, à sa taille vraie`); assert.ok(a(v, P.menace), `${ou} : pas encore mesuré, à celle de la disposition`); if (d.panneaux) assert.ok(a(v, d.vraies.economie), `${ou} : l'Économie`);
+  }
+});
+
+test('226 b : ce que l\'écran annonce : le chemin et l\'épingle de sa feuille, pas ceux d\'une autre ; le tour de sa Poussée, la Lame, le trajet du cœur, l\'ordre qui attend une réponse, l\'épingle en pointillés, le corps de la feuille Traiter', () => {
+  const camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, 1400, 966, { bas: 60 }); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 }); const vue = trameNue();
+  const ch = (genre, rang, y) => ({ genre, rang, n: 3, xs: [100, 200, 300], ys: [y, y + 50, y] }), scene = { ordres: { chemins: [ch('passage', 0, 101), ch('pousse', 1, 202), ch('esquisse', -1, 303), ch('attendue', -1, 404)], poussees: [ch('apercu', 0, 505), ch('payee', 0, 606)] } };
+  const services = [{ numero: 3, x0: 52, y0: 52, x1: 60, y1: 40 }, { numero: 5, x0: 52, y0: 52, x1: 30, y1: 70 }], px = (x, y) => { const p = versEcran(camera, x + 0.5, y + 0.5); return [p.x, p.y]; };
+  const lire = (etat, s = scene) => pas('traitAnnonce')({ etat: { jalons: [], feuille: null, ...etat }, vue, scene: s, services, camera }), clesDe = T => Array.from({ length: T.nc }, (_, k) => [T.cx[k], T.cy[k]]), pres = (l, [x, y]) => l.some(q => Math.hypot(q[0] - x, q[1] - y) < 1);
+  const ys = T => { const v = new Set(); for (let k = 0; k < T.n; k++) for (const y of [101, 202, 303, 404, 505, 606]) if (T.y[k] === y) v.add(y); return [...v].sort((a, b) => a - b); };
+  assert.equal(lire({}), null);
+  const e = lire(EPINGLE).trait, [ex, ey] = px(60, 40); assert.deepEqual(ys(e), [101], 'son chemin, pas celui de l\'autre épingle, ni une esquisse');
+  for (const q of [[ex, ey], [ex - 7, ey - 20], [ex + 7, ey - 20], [100, 101], [300, 101]]) assert.ok(pres(clesDe(e), q), `sa pointe, sa tête, les deux bouts de sa Route : ${q}`);
+  const f = lire({ feuille: { genre: 'epingle', numero: 5 } }, { ordres: { chemins: [], poussees: [] } }).trait; assert.ok(f.n > 5 && pres([[f.x[0], f.y[0]]], px(52, 52)) && pres([[f.x[f.n - 1], f.y[f.n - 1]]], px(30, 70)), 'sans chemin, son trait de service');
+  assert.deepEqual(ys(lire(POUSSER).trait), [101, 505], 'et le tour que sa Poussée propose, pas celui d\'une Poussée payée');
+  const l = lire({ fantome: { type: 'couper', x0: 40, y0: 40, x1: 60, y1: 60 } }).trait; assert.ok(l.n > 5 && pres(clesDe(l), px(40, 40)) && pres(clesDe(l), px(60, 60)), 'la Lame, ses deux bouts');
+  const c = lire({ fantome: { type: 'deplacerCoeur', coeur: 0, x: 70, y: 52 } }).trait; assert.ok(c.n > 5 && pres([[c.x[0], c.y[0]]], px(52, 52)) && pres(clesDe(c), px(70, 52)), 'le cœur, et où il ira');
+  const q = lire({ question: { x: 20, y: 20 } }).trait; assert.deepEqual(ys(q), [303]); assert.ok(pres(clesDe(q), [300, 303]) && pres(clesDe(q), px(20, 20)), 'l\'ordre qui attend la réponse, sa fin, et là où il a été donné');
+  const w = lire({ feuille: { genre: 'attendue', x: 80, y: 30 } }).trait; assert.deepEqual(ys(w), [404]); assert.ok(pres(clesDe(w), px(80, 30)), 'l\'épingle en pointillés');
+  const siennes = []; for (let i = 0; i < vue.N; i++) if (vue.proprio[i] === 2) siennes.push(i); for (const i of siennes.slice(0, -1)) vue.revele[i] = 1; const bas = siennes.at(-2), t = lire({ feuille: { genre: 'traiter', org: 2 } }).trait;
+  assert.ok(pres(clesDe(t), px(bas % vue.W, Math.floor(bas / vue.W))), 'le bas de ce que le joueur voit du corps, sous la feuille Traiter');
+  assert.ok(pres(clesDe(lire({ feuille: { genre: 'cellule', x: 33, y: 44 } }).trait), px(33, 44)), 'la cellule qu\'une autre feuille lit');
+});
+
 // ---------------------------------------------------------------- l'aller, le retour
 /** Une carte et sa feuille : `voir(ouvert)` joue une image ; le trait va de `de` à `a`, en cellules. */
 function scene({ cadence = 16, reduit = false, de = [50, 60], a = [55, 95], cle = 'A' } = {}) {
@@ -109,6 +151,10 @@ test('226 b, garde-fou : l\'aller et le retour durent chacun moins d\'un quart d
     t0 = s.image(false).t; fin = null; for (let k = 0; k < 60; k++) { const q = s.pose().join(); s.image(false); if (s.pose().join() !== q) fin = s.t; }
     assert.ok(fin !== null && fin - t0 < 250, `${cadence} ms par image : le retour dure ${fin - t0} ms`); assert.deepEqual(s.pose(), depart, `${cadence} ms : la carte est revenue`);
   }
+});
+
+test('226 b : la carte ralentit en arrivant : aucun saut à la fin, à l\'aller comme au retour', () => {
+  const s = scene(); for (const ouvert of [true, false]) { const pas0 = []; let q = s.pose(); for (let k = 0; k < 40; k++) { const p = s.image(ouvert).pose(); if (p[1] !== q[1]) pas0.push(Math.abs(p[1] - q[1])); q = p; } assert.ok(pas0.length > 6 && pas0.every((v, k) => k === 0 || v <= pas0[k - 1] + 1e-9), `${ouvert ? 'aller' : 'retour'} : ${pas0.map(v => v.toFixed(2))}`); }
 });
 
 test('226 b, garde-fou : sous « moins de mouvement », la carte se place d\'un coup, sans glisser, et revient de même', () => {
@@ -170,7 +216,7 @@ test('226 b : une bulle ne se pose pas non plus sur le trait qu\'une feuille ouv
     const points = Array.from({ length: T.n }, (_, k) => [T.x[k], T.y[k]]), sur = b => points.filter(([x, y]) => x > b.x && x < b.x + b.l && y > b.y && y < b.y + b.h).length;
     for (let y = 24; y < 70; y += 6) for (let x = 30; x < 76; x += 6) {
       const bulle = { id: 'azur', titre: 'Première rencontre', texte: 'Azur, la rivale. Ses fils ne se rejoignent jamais.', ancre: { genre: 'monde', x, y } }, poser = datees => modeleHud({ vue, etat, camera, disposition: d, bulle, notions: ['appel'], datees }, {}).bulle;
-      if (sur(poser([])) > 0) temoins++; const b = poser(pas('eviterTrait')(T, [])); assert.equal(sur(b), 0, `${L} × ${H}, ancre (${x}, ${y}) : la bulle sur ${sur(b)} points du trait`);
+      if (sur(poser([])) > 0) temoins++; const evite = []; pas('creerBulleCede')().avant({ trait: T }, bulle, evite); const b = poser(evite); assert.equal(sur(b), 0, `${L} × ${H}, ancre (${x}, ${y}) : la bulle sur ${sur(b)} points du trait`);
     }
   }
   assert.ok(temoins > 20, `des bulles posées sur le trait sans cela (témoin) : ${temoins}`);
