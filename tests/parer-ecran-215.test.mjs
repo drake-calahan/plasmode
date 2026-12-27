@@ -1,0 +1,132 @@
+// Décision 215 (d) du cahier du J3 (§ 0.97), lot T2b-9, à l'écran : toucher l'annonce d'une coupe d'Azur (ses ciseaux) tranche la cellule qui la porte, tout de suite. Quand ta Lame ne le peut
+// pas, l'écran dit pourquoi en une ligne, dès l'annonce si aucun Appel n'est libre ; et il dit ce que l'annonce est devenue. La règle : tests/coupe-paree-215.test.mjs.
+// Formes d'avant : le toucher ouvrait la feuille de l'annonce, dont la parade était un conseil (« tranche son bras près d'ici ») ; une annonce tombée se jugeait à l'endroit visé (203 d).
+// Mutations : tools/sondes/mutations-t2b9.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../src/interface/lecteur-trame.js';
+import { creerRessenti, direRessenti } from '../src/interface/ressenti.js';
+import { creerCarnet, avecAnnonces, DUREE_LIGNE } from '../src/interface/carnet.js';
+import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
+import { codeAzur } from './aides/gestes-s1.mjs';
+import { doigt, griser } from './aides/viser-163.mjs';
+import { relever, decrireManques } from './aides/lexique.mjs';
+
+const AZUR = 2, W = 104, G = F.GENRES_INTENTION, net = t => t.replaceAll('\u00a0', ' '), conforme = t => { const q = relever(t); assert.deepEqual(q, [], decrireManques(t, q)); assert.doesNotMatch(t, /—|–/); };
+const MOI = [...goutte(52, 52), ...segment(55, 52, 64, 52)], BRAS = segment(66, 52, 84, 52), P = [66, 52], TIC = 300, FIN = 360;
+/** Une trame : ton bras jusqu'en (64, 52), celui d'Azur à partir de (66, 52), l'annonce portée par sa cellule `en` ; `cible` négative : elle se tranche (docs/v2/trame.md, champ 24). */
+function lire({ tic = TIC, corps = MOI, elle = BRAS, en = P, fin = FIN, cible = -F.JOUEUR, libres = 2, coupes = 0, annonce = true, autres = [], gris = [], s1 = {}, ...o } = {}) {
+  const l = F.creerLecteur().lire(trameEveil({ corps, etrangers: elle.map(([x, y]) => [x, y, AZUR]), gisements: [], taches: [], epingles: [], jetons: { libres }, tic, delie: { n: 0, x: 0 },
+    j2: { ...codeAzur(corps.length, elle.length), intentionsAutres: [...(annonce ? [[AZUR, G.coupeEtrangere, en[0], en[1], cible, fin]] : []), ...autres] }, s1: { coups: [coupes, 3 * coupes, 0, 0], ...s1 }, ...o }));
+  l.revele.fill(1); return griser(l, gris);
+}
+const VUE = { camera: { cx: 62, cy: 52, echelle: 13.5, palier: 3 } };
+const refus = r => net(r.hud().refus?.texte ?? '');
+/** Le trait passe-t-il à une cellule et demie de (x, y), le rayon de la Lame ? */
+function passe(c, [x, y]) {
+  const u = c.x1 - c.x0, v = c.y1 - c.y0, t = Math.max(0, Math.min(1, ((x - c.x0) * u + (y - c.y0) * v) / (u * u + v * v || 1)));
+  return Math.hypot(x - c.x0 - t * u, y - c.y0 - t * v) <= 1.5;
+}
+
+test('215 (d) : toucher l\'annonce tranche la cellule qui la porte : un ordre, sans aperçu ni feuille', () => {
+  const d = doigt(lire(), VUE), r = d.toucher(d.ecran(...P));
+  assert.equal(r.soumis.length, 1); const [c] = r.soumis;
+  assert.deepEqual([c.type, c.cible, r.lances.length, r.etat.feuille, r.etat.loupe], ['couper', AZUR, 0, null, null]);
+  assert.ok(passe(c, P), 'la Lame passe par elle');
+  // au doigt, à côté : le même geste ; une annonce qui ne se tranche pas (cible positive), non : sa feuille, comme avant
+  const e = doigt(lire(), { ...VUE, genre: 'doigt' }), [x, y] = e.ecran(...P); assert.equal(e.toucher([x, y - 14]).soumis[0]?.type, 'couper');
+  const f = doigt(lire({ cible: F.JOUEUR }), VUE), s = f.toucher(f.ecran(...P)); assert.deepEqual([s.soumis.length, s.etat.feuille?.genre], [0, 'epingleRivale']);
+});
+
+const SANS_APPEL = 'Aucun Appel libre pour la parer.', TROP_LOIN = 'Trop loin pour ta Lame : elle ne va pas jusqu\'à ces ciseaux.', SON_COEUR = 'Son cœur arrête ta Lame ici.';
+test('215 (d) : quand ta Lame ne peut pas, l\'écran dit pourquoi en une ligne, et rien ne part : aucun Appel libre, trop loin, son cœur', () => {
+  const dit = (v, en = P) => { const d = doigt(v, VUE), r = d.toucher(d.ecran(...en)); assert.deepEqual([r.soumis.length, r.lances.length, r.etat.feuille], [0, 0, null]); return refus(r); };
+  assert.equal(dit(lire({ libres: 0 })), SANS_APPEL);
+  assert.equal(dit(lire({ en: [76, 52] }), [76, 52]), TROP_LOIN);
+  assert.equal(dit(lire({ s1: { vivres: [200, 3, 0, 66, 52] } })), SON_COEUR);
+  for (const t of [SANS_APPEL, TROP_LOIN, SON_COEUR]) conforme(t);
+});
+
+test('215 (d) : le même toucher quel que soit l\'état ouvert ; une épingle à toi plus près et un ordre armé passent avant ; deux touchers du même instant, une seule Lame', () => {
+  const d = doigt(lire(), VUE), p = d.ecran(...P), type = r => r.soumis.map(c => c.type);
+  const feuille = d.toucher(p, (ctl, q) => { const m = d.ecran(52, 52); q('bas', m); q('haut', m); assert.ok(ctl.etat().feuille !== null || ctl.etat().loupe !== null, 'une feuille est ouverte'); });
+  assert.deepEqual([type(feuille), feuille.etat.feuille], [['couper'], null]);
+  const lame = d.toucher(p, ctl => ctl.bouton('lame')); assert.deepEqual([type(lame), lame.etat.lame], [['couper'], false]);
+  const deux = d.toucher(p, (ctl, q) => { q('bas', p); q('haut', p); }); assert.deepEqual(type(deux), ['couper'], 'en pause, le second toucher n\'en prend pas un second');
+  // une épingle à toi, dessinée sous le doigt : la sienne s'ouvre ; l'annonce sous le doigt reste l'annonce
+  const e = doigt(lire({ epingles: [{ numero: 3, x: 64, y: 52, t0: 100 }] }), VUE), r = e.toucher(e.ecran(64, 52)); assert.deepEqual([type(r), r.etat.feuille?.genre], [[], 'epingle']);
+  assert.deepEqual(type(e.toucher(e.ecran(66, 52))), ['couper']);
+  // un ordre armé part où on le donne
+  const t = d.toucher(p, ctl => ctl.bouton('tenir')); assert.ok(!type(t).includes('couper'));
+});
+
+test('215 (d) : l\'appui long ouvre la feuille de l\'annonce : sa parade du moment, et [Trancher], qui fait le même geste', () => {
+  const lue = (o, en = P) => { const d = doigt(lire(o), VUE), r = d.appuyer(d.ecran(...en)); assert.equal(r.etat.feuille?.genre, 'epingleRivale'); return r; };
+  const f = r => r.hud().feuille, dits = r => f(r).pourquoi.map(net), b = r => f(r).decisions.find(q => q.nom === 'trancher');
+  const r = lue({}); assert.ok(dits(r).includes('Pour la parer : touche les ciseaux, ta Lame tranche la cellule qui la porte. Elle ne recommence pas ici avant 3 pouls.'), dits(r).join(' | '));
+  assert.equal(b(r).inactif ?? false, false); assert.notEqual(r.ctl.bouton('trancher'), false); assert.deepEqual(r.soumis.map(c => [c.type, c.cible]), [['couper', AZUR]]);
+  const sans = lue({ libres: 0 }); assert.ok(dits(sans).includes('Aucun Appel libre pour la parer : laisse-la faire, ton corps se referme seul.')); assert.equal(b(sans).inactif, true); sans.ctl.bouton('trancher'); assert.deepEqual(sans.soumis, []);
+  const loin = lue({ en: [76, 52] }, [76, 52]); assert.ok(dits(loin).includes('Trop loin pour ta Lame : laisse-la faire, ton corps se referme seul.')); assert.equal(b(loin).inactif, true);
+  // une coupe que sa cellule ne porte pas, ou que tu ne vois pas (cible positive) : la parade d'avant (164 d), sans bouton
+  const avant = lue({ cible: F.JOUEUR }); assert.ok(dits(avant).some(t => /^Pour la parer : tranche son bras près d'ici/.test(t))); assert.equal(b(avant), undefined);
+  for (const x of [r, sans, loin]) dits(x).forEach(conforme);
+});
+
+// ---------------------------------------------------------------- dès l'annonce (décision 219 f : devant elle, dix-huit réponses de lecteurs sur trente-deux envoyaient un Appel, aucune la Lame)
+
+const GESTE = 'Touche les ciseaux : ta Lame la pare', SANS = 'Aucun Appel libre pour la parer', LOIN = 'Trop loin pour ta Lame';
+const SE_PARE = `Coupe d'Azur. ${GESTE}.`, SE_TAIT = 'Coupe d\'Azur : aucun Appel libre pour la parer.', DE_LOIN = 'Coupe d\'Azur : trop loin pour ta Lame.', tombee = (en = P, genre = G.coupeEtrangere) => ({ type: 'annonceTombee', a1: AZUR, a2: en[1] * W + en[0], a3: genre });
+/** Ce que disent la ligne du bas (à chaque trame où elle naît) et la carte (à la dernière). */
+const dire = trames => { const r = creerRessenti(), l = []; let carte = []; for (const t of trames) { r.trame(lire(t)); l.push(...r.annonces().filter(a => a.cle === 'coupe').map(a => [t.tic, net(a.texte)])); carte = r.modele.parades.map(p => [p.x, p.y, net(p.texte)]); } return { lignes: l, carte }; }, lignes = t => dire(t).lignes, carte = t => dire(t).carte;
+const PAREE_A_330 = [{ tic: 300 }, { tic: 330, elle: BRAS.slice(3), annonce: false, coupes: 1, evenements: [tombee()] }], AUTRE = { tic: 500, fin: 560, coupes: 1 };
+test('215 (d), 219 (f) : dès l\'annonce, la ligne du bas dit le geste, ou pourquoi il n\'est pas possible', () => {
+  assert.deepEqual(lignes([{ tic: 299, annonce: false }, { tic: 300 }, { tic: 301 }]), [[300, SE_PARE]]);
+  assert.deepEqual(lignes([{ tic: 300, libres: 0 }, { tic: 301, libres: 0 }]), [[300, SE_TAIT]]);
+  assert.deepEqual(lignes([{ tic: 300, en: [76, 52] }]), [[300, DE_LOIN]]);
+  // ce qui change pendant l'annonce se redit, une fois
+  assert.deepEqual(lignes([{ tic: 300 }, { tic: 310, libres: 0 }, { tic: 320 }, { tic: 330, libres: 0 }]), [[300, SE_PARE], [310, SE_TAIT]]);
+  // une autre annonce : l'empêchement se dit chaque fois ; le geste, jusqu'à ta première parade
+  assert.deepEqual(lignes([{ tic: 300, libres: 0 }, { ...AUTRE, libres: 0 }]), [[300, SE_TAIT], [500, SE_TAIT]]); assert.deepEqual(lignes([{ tic: 300 }, AUTRE]), [[300, SE_PARE], [500, SE_PARE]]);
+  assert.deepEqual(lignes([...PAREE_A_330, AUTRE]), [[300, SE_PARE]]); assert.deepEqual(lignes([...PAREE_A_330, { ...AUTRE, libres: 0 }]), [[300, SE_PARE], [500, SE_TAIT]]);
+  // une partie recommencée ne se souvient pas de cette parade ; une coupe qu'aucune cellule ne porte, ou qui vise une autre souche : rien
+  assert.deepEqual(lignes([...PAREE_A_330, { tic: 40, fin: 100 }]), [[300, SE_PARE], [40, SE_PARE]]);
+  assert.deepEqual(lignes([{ tic: 300, cible: F.JOUEUR }]), []); assert.deepEqual(lignes([{ tic: 300, cible: -3 }]), []);
+  for (const t of [SE_PARE, SE_TAIT, DE_LOIN]) conforme(t);
+});
+
+test('215 (d), 219 (f) : la carte le dit aux ciseaux tant que l\'annonce court, et ce mot se touche comme eux', () => {
+  assert.deepEqual(carte([{ tic: 300 }, { tic: 340 }]), [[...P, GESTE]]); assert.deepEqual(carte([{ tic: 300 }, { tic: 340, libres: 0 }]), [[...P, SANS]]); assert.deepEqual(carte([{ tic: 300, en: [76, 52] }]), [[76, 52, LOIN]]);
+  assert.deepEqual(carte([{ tic: 300 }, { tic: 340, annonce: false }]), []); assert.deepEqual(carte([...PAREE_A_330, AUTRE]), [], 'le geste est su'); assert.deepEqual(carte([...PAREE_A_330, { ...AUTRE, libres: 0 }]), [[...P, SANS]]);
+  const d = doigt(lire(), { ...VUE, page: {} }), e = d.scene.ressenti.etiquettes.find(q => net(q.texte) === GESTE); assert.ok(e, d.scene.ressenti.etiquettes.map(q => q.texte).join(' | '));
+  assert.ok(Math.hypot(e.x - d.ecran(...P)[0], e.y - d.ecran(...P)[1]) < 120, 'près d\'eux'); assert.deepEqual(d.toucher([e.x + e.l / 2 - 4, e.y]).soumis.map(c => c.type), ['couper']);
+  for (const t of [GESTE, SANS, LOIN]) conforme(t);
+});
+
+test('215 (d) : au carnet, elle passe devant ce qui s\'y dit, et s\'efface dès qu\'elle n\'est plus vraie ; la phrase qu\'elle a coupée revient', () => {
+  const c = avecAnnonces(creerCarnet()), r = creerRessenti(), voir = (o, t) => { direRessenti(r, lire(o), c, t); c.avancer(t); const l = c.ligne(); return l === null || l === undefined ? '' : net(l.texte); };
+  c.commencer?.(0); c.annoncer({ cle: 'rupture', texte: 'Un chemin est rompu.' }, 0); c.annoncer({ cle: 'usure', texte: 'Une épingle est usée.' }, 0);
+  assert.equal(voir({ tic: 299, annonce: false }, 1), 'Un chemin est rompu.');
+  assert.equal(voir({ tic: 300, libres: 0 }, 2), SE_TAIT); assert.equal(voir({ tic: 320, libres: 0 }, 4), SE_TAIT);
+  assert.equal(voir({ tic: 330 }, 5), SE_PARE, 'un Appel est revenu : elle se pare');
+  assert.equal(voir({ tic: 340, annonce: false }, 6), 'Un chemin est rompu.', 'elle n\'est plus : la phrase coupée revient');
+  assert.equal(voir({ tic: 400, annonce: false }, 6 + DUREE_LIGNE), 'Une épingle est usée.');
+});
+
+// ---------------------------------------------------------------- ce qu'elle est devenue
+
+const mots = trames => { const r = creerRessenti(); for (const t of trames) r.trame(lire(t)); return r.modele.parees.map(p => [p.x, p.y, net(p.texte)]); };
+const PAREE = [[...P, 'Coupe d\'Azur parée']], PERDUE = [[...P, 'Pas de coupe : Azur a perdu ce bout de bras']], RIEN = [[...P, 'Azur n\'a pas coupé']], COURT = BRAS.slice(3);
+test('215 (d) : « parée » quand ta Lame a tué la cellule qui la portait, ou l\'a coupée de son cœur ; sans toi, Azur a perdu ce bout de bras', () => {
+  const fin = { tic: 330, elle: COURT, annonce: false, evenements: [tombee()] };
+  assert.deepEqual(mots([{ tic: 329 }, { ...fin, coupes: 1 }]), PAREE);
+  assert.deepEqual(mots([{ tic: 329 }, fin]), PERDUE, 'sans ta Lame : la faim, ta Morsure');
+  assert.deepEqual(mots([{ tic: 310 }, { tic: 311, coupes: 1 }, { tic: 329, coupes: 1 }, { ...fin, coupes: 1 }]), PERDUE, 'ta Lame d\'avant n\'y est pour rien');
+  // coupée de son cœur plus loin : elle grise au pas suivant (tic ≡ 9)
+  const gris = { tic: 339, elle: BRAS.filter(([x]) => x !== 72), gris: [P], annonce: false, evenements: [tombee()] };
+  assert.deepEqual(mots([{ tic: 329 }, { tic: 331, coupes: 1 }, { ...gris, coupes: 1 }]), PAREE); assert.deepEqual(mots([{ tic: 310 }, { tic: 311, coupes: 1 }, { tic: 338, coupes: 1 }, { ...gris, coupes: 1 }]), PERDUE);
+  // à l'échéance, sa cellule vivante et reliée : la règle l'a refusée ; tranchée au même tic, parée
+  assert.deepEqual(mots([{ tic: 359 }, { tic: 360, annonce: false, evenements: [tombee()] }]), RIEN); assert.deepEqual(mots([{ tic: 359 }, { tic: 360, elle: COURT, annonce: false, coupes: 1, evenements: [tombee()] }]), PAREE);
+  // un cœur à toi tout près n'y change rien : l'écran sait pourquoi elle est tombée
+  assert.deepEqual(mots([{ tic: 329, coeurs: [{ x: 62, y: 52 }] }, { ...fin, coupes: 1, coeurs: [{ x: 62, y: 52 }] }]), PAREE);
+  conforme(PERDUE[0][2]);
+});
