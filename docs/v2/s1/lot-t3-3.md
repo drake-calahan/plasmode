@@ -169,3 +169,19 @@ Les deux lots sortent ensemble. Sept fichiers se heurtaient. Les mots des pannea
 Dans chaque lieu, deux flocons n'ont jamais le même nom, et aucun ne change de nom pendant la partie.
 
 **« Un flocon caché. Pose un Appel ici pour le voir. »** garde les mots de T2b-19, et se tait à moitié quand ton Appel y est déjà : « Un flocon caché. »
+
+**La relecture de T2b-19** (quatre lecteurs neufs) a changé trois textes : « Il baisse : cellule d'Azur morte… », le titre « Second cœur d'Azur » ou « Ton second cœur », et « puis [Morsure] ». Ils sont ici tels que T2b-19 les écrit (c1f6eadb).
+
+**Les bornes de 247 (c) tiennent sur la tête réunie.** Les 80 mêmes parties que T2b-19, au banc distant : les 24 relevés des trois sondes sont les mêmes que les siens, à l'octet près.
+
+| à 1400, 823 et 390 | la tête réunie | borne |
+|---|---|---|
+| silences que rien n'explique | 16, 16, 16 | 26 par quarante |
+| de plus de dix secondes, neuves et anciennes | 1 et 2 | 3 par quarante |
+| parties qui en ont deux | 0 | 0 |
+| compte d'un combat écrit | 96,0, 95,9 et 96,0 % | |
+| quatre textes ou plus en mêlée | 1,8, 1,7 et 1,8 % | 12 % |
+| sauts par minute de combat, en médiane | 2, 2 et 2 | 2 |
+| « Bras affamé » démenti | 8,3 % | 10 % |
+
+**Les mutations.** Les deux tables rejouées en entier sur la tête réunie, et les neuf d'avant dont le motif a bougé : @@N@@ prises. La réunion avait rendu deux essais aveugles, sans aucun conflit pour le dire : E11 de `mutations-t2b3a` (repris en route, un flocon est « de départ ») et H5 de `mutations-t2b19` (celui sous ton cœur compte parmi ceux des côtés). `gain-194` et `panneaux-249` ont chacun un cas de plus. Relevé : [t33-mutations-reunion](releves/t33-mutations-reunion.jsonl).
