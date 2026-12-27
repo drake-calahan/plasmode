@@ -9,7 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { composerCorps } from '../src/logique/coeur.js';
-import { soumettre, instantane } from '../src/logique/monde.js';
+import { nouveauCoeur } from '../src/logique/corps.js';
+import { soumettre } from '../src/logique/monde.js';
 import { poserGisement } from '../src/logique/sol.js';
 import { creerPartie, avancerPartie, evenements, mondeDe, prendreTrame, rendreTrame, soumettreJoueur, instantanePartie, restaurerPartie, empreintePartie } from '../src/jeu/partie.js';
 import { lancerFantome, avancerFantome, ecrireFantome } from '../src/jeu/fantome.js';
@@ -25,7 +26,7 @@ const rendues = m => { const r = []; for (let i = 0; i < m.N; i++) if (m.rendue[
 const TRONC = [[20, 28], ...segment(21, 28, 60, 28)], BRAS = [...segment(40, 29, 40, 46), ...segment(39, 47, 41, 47), ...segment(39, 48, 41, 48), ...segment(39, 49, 41, 49)];
 function scene({ corps = [...TRONC, ...BRAS], flocons = [[60, 28], [40, 48]], coeurs = [], murs = [] } = {}) {
   const s = petiteScene({ L: 90, H: 70, murs }), m = s.monde, org = s.org, nums = flocons.map(([x, y]) => poserGisement(m, { k: 0, x, y, rayon: 1, quantite: 40, richesse: 1, odorat: 6 }));
-  poser(m, org, corps); coeurEn(m, org, ...corps[0]); for (const c of coeurs) coeurEn(m, org, ...c); composerCorps(m, org);
+  poser(m, org, corps); coeurEn(m, org, ...corps[0]); for (const [x, y] of coeurs) { const i = y * m.L + x; org.etat.coeurs.push(nouveauCoeur(m.K, i, 0, 1)); m.tissu[i] = 1; } composerCorps(m, org);
   for (let i = 0; i < m.N; i++) org.revele[i] = 1;
   for (const g of nums) m.etat.gisementsReveles[g] |= 1;
   m.notions = null; s.i = ([x, y]) => y * m.L + x; s.de = i => [i % m.L, Math.floor(i / m.L)]; return s;
@@ -61,11 +62,12 @@ test('257 (c) : la boucle, le moignon, ce qui est contre le cœur, le bras entre
   const non = [
     ['boucle', { corps: [...TRONC, ...segment(40, 29, 40, 48), ...segment(41, 48, 50, 48), ...segment(50, 29, 50, 47)], flocons: [[60, 28], [45, 48]] }, [40, 38]],
     ['moignon', { corps: [...TRONC, ...segment(40, 29, 40, 31)], flocons: [[60, 28], [40, 31]] }, [40, 31]], ['contre le cœur', {}, [22, 28]], ['le cœur', {}, [20, 28]],
-    ['entre deux cœurs', { coeurs: [[60, 28]], flocons: [[60, 28], [40, 28]] }, [41, 28]], ['sol', {}, [45, 40]], ['hors', {}, [-3, 400]], ['détaché', { corps: [...TRONC, ...segment(40, 32, 40, 46)] }, [40, 38]],
+    ['le bout d\'une boucle, où ses deux côtés se touchent presque', { corps: [...TRONC, ...segment(40, 29, 40, 48), ...segment(41, 48, 50, 48), ...segment(50, 29, 50, 47)], flocons: [[60, 28], [45, 48]] }, [48, 48]],
+    ['entre deux cœurs', { coeurs: [[60, 28]] }, [41, 28]], ['entre deux cœurs, au milieu, sans bras', { corps: TRONC, coeurs: [[60, 28]], flocons: [[60, 28], [40, 28]] }, [42, 28]], ['sol', {}, [45, 40]], ['hors', {}, [-3, 400]], ['détaché', { corps: [...TRONC, ...segment(40, 32, 40, 46)] }, [40, 38]],
   ];
   for (const [ou, o, [x, y]] of non) {
-    const q = scene(o), etat = () => { const s = { ...instantane(q.monde), evenements: null }; return JSON.stringify(s, (_, v) => (ArrayBuffer.isView(v) ? [...v] : v)); }, avant = etat();
-    assert.deepEqual(commander(q.monde, { type: 'rendre', x, y }).map(e => [e.type, e.code]), [['refus', 18]], ou); assert.equal(rendues(q.monde).length, 0); assert.equal(etat().length, avant.length, ou);
+    const q = scene(o), m = q.monde, corps = () => JSON.stringify([m.proprio, m.rendue, m.cible, m.front, m.m, m.provision[0]].map(t => [...t])), avant = corps();
+    assert.deepEqual(commander(m, { type: 'rendre', x, y }).map(e => [e.type, e.code]), [['refus', 18]], ou); assert.equal(rendues(m).length, 0); assert.ok(corps() === avant, ou);
   }
   // la cellule d'après le cœur, à trois pas : tout le corps, sauf le cœur et ce qui le touche
   pareil(rend(scene(), 23, 28), [...segment(23, 28, 60, 28), ...BRAS], 'à trois pas');
@@ -78,9 +80,9 @@ test('257 (a) : le bras mort part entier jusqu\'à sa fourche, comme avant ; sur
 
 // ------------------------------------------------------------------------------------------------ de vraies parties
 const D31 = JSON.parse(readFileSync(new URL('./donnees/detour-31.json', import.meta.url), 'utf8')), { appelDroit: _DROIT, ...LIEU31 } = lireLieu('detour');
-/** La partie du sixième joueur au tic `tic`, ses ordres rejoués (comme tests/branche-t2b1b.test.mjs). */
+/** La partie du sixième joueur au tic `tic`, ses ordres d'avant rejoués (comme tests/branche-t2b1b.test.mjs). */
 function partie31(tic) {
-  const P = creerPartie(LIEU31, { graine: 31, journal: D31.journal.map(o => ({ tic: o.tic, commande: { ...o.commande, org: 1 } })) });
+  const P = creerPartie(LIEU31, { graine: 31, journal: D31.journal.filter(o => o.tic <= tic).map(o => ({ tic: o.tic, commande: { ...o.commande, org: 1 } })) });
   while (mondeDe(P).tic < tic) { avancerPartie(P, 1); evenements(P); }
   return P;
 }
