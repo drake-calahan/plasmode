@@ -20,12 +20,12 @@ const pris = n => [[20, 20], [20, 40], [20, 60]].slice(0, n).map(([x, y]) => ({ 
 const bras = (numero, x, y, etat, arret = 70, o = {}) => ({ numero, x, y, etat, arret, o });
 const COUPE = bras(9, 85, 30, null, 0, { coupe: { bout: 0, ax: 80, ay: 30, x: 76, y: 30, masse: 9 }, rompu: true });
 /** Une image : `combat`, un compte de combat ; `second`, ton second cœur est né ; `attend`, une part à toi l'attend ; `elle`, une part d'Azur ; `annonce`, elle te coupe ; `L`, tes bras ; `libres`, combien des trois places le sont. */
-function image({ signes = creerSignes(), tic = 300, combat = true, second = false, attend = false, elle = false, annonce = false, L = [], libres = 3, l = 1400, h = 966, coeurs, feuille = null, faim = 0, depart = -1, perdu = false, ...plus } = {}) {
+function image({ signes = creerSignes(), tic = 300, combat = true, second = false, attend = false, elle = false, annonce = false, L = [], libres = 3, l = 1400, h = 966, coeurs, feuille = null, faim = 0, depart = -1, perdu = false, finie = false, ...plus } = {}) {
   const corps = [...CORPS, ...MIENNE], seconds = [...(attend ? [[1, E.attend, 38, 30, tic + 170, 18, 1, 1]] : []), ...(elle ? [[2, E.attend, 82, 32, tic + 170, 36, 1, 1]] : [])], part = elle ? [[81, 31], [82, 31], [81, 32], [82, 32], [83, 32]].map(([x, y]) => [x, y, 2]) : [], etrangers = [...AZUR, ...part];
   const v = lire([], { corps, etrangers, tic, taches: [], gisements: [], epingles: L.map(b => ({ numero: b.numero, x: b.x, y: b.y, t0: 100 })), coeurs: coeurs ?? [COEUR, ...(second ? [SECOND] : [])],
     s1: { seconds, ...(faim > 0 ? { echeances: [[4, 240, depart, 52, 52, Math.min(faim, 3)]] } : {}) }, j2: { ...codeAzur(corps.length, etrangers.length), contact: (x, y) => (combat && x === COMBAT[0] && y === COMBAT[1] ? COMBAT[2] : 0), intentionsAutres: annonce ? [[2, G.coupeEtrangere, 70, 60, 1, tic + 50]] : [] }, ...plus });
   v.revele.fill(1);
-  return pageDe(v, { signes, l, h, mots: pris(3 - libres), feuille, ...(perdu ? { coeurPerdu: 40 * v.W + 80, vuAu: 200 } : {}), modele: m => { for (const b of L) { m.services.push({ numero: b.numero, rang: b.numero, x0: b.x - 3, y0: b.y, x1: b.x, y1: b.y, route: false, type: F.TYPES_EPINGLE.etendue, dans: null, coupe: null, rompu: false, ...b.o }); if (b.etat !== null) m.causes.push(retenu(b.numero, b.etat, { depuis: tic - b.arret })); } } });
+  return pageDe(v, { signes, l, h, mots: pris(3 - libres), feuille, ...(perdu ? { coeurPerdu: 40 * v.W + 80, vuAu: 200 } : {}), modele: m => { if (finie) m.parts.push({ numero: 77, fin: 'perdue', mien: true, x: 38, y: 30, part: 0, org: 1, secondes: 0 }); for (const b of L) { m.services.push({ numero: b.numero, rang: b.numero, x0: b.x - 3, y0: b.y, x1: b.x, y1: b.y, route: false, type: F.TYPES_EPINGLE.etendue, dans: null, coupe: null, rompu: false, ...b.o }); if (b.etat !== null) m.causes.push(retenu(b.numero, b.etat, { depuis: tic - b.arret })); } } });
 }
 const dits = q => q.signes.pose.filter(o => o.texte !== null).map(o => net(o.texte).replace(/\d+/, 'N')), signe = (q, genre) => q.signes.pose.find(o => o.genre === genre), fleches = q => q.signes.pose.filter(o => o.genre === 'combat').length;
 /** Ce qui se lit quand `n` places sont libres, à l'image où tout est là depuis deux : l'ordre où les mots sont servis. */
@@ -46,6 +46,9 @@ test('247 : tant que toutes les places ne sont pas prises, le compte du combat g
   // un bras dont le mot irait juste là
   let vus = 0; for (let x = 60; x <= 82; x += 2) for (const y of [48, 50, 53, 56]) { const ici = bras(3, x, y, 'rivale'), m = signe(image({ L: [muet(ici)] }), 'perte'), q = image({ L: [ici] }), a = signe(q, 'perte'), b = signe(q, 'bras'); if (m === undefined || b === undefined) continue; vus++; assert.deepEqual([a.x, a.y], [m.x, m.y], `${x}, ${y}`); assert.ok(Math.abs(a.x - b.x) >= (a.l + b.l) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2, `${x}, ${y}`); }
   assert.ok(vus > 20, `${vus}`);
+});
+test('247 : une part qui a fini n\'écrit plus rien : elle ne prend pas la place du compte, qui reste la première servie', () => {
+  let n = 0; for (let x = 60; x <= 82; x += 2) for (const y of [48, 50, 53, 56]) { const L = [bras(3, x, y, 'rivale')], sans = signe(image({ L, libres: 2 }), 'perte'), avec = signe(image({ L, libres: 2, finie: true }), 'perte'); if (sans === undefined) continue; n++; assert.deepEqual([avec.x, avec.y], [sans.x, sans.y], `${x}, ${y}`); } assert.ok(n > 20, `${n}`);
 });
 test('247 : la dernière place : un bras s\'arrête, le compte du combat la lui laisse à la même image ; il repart, le compte revient', () => {
   const signes = creerSignes(), a = [...Array(3)].map((_, k) => image({ signes, tic: 290 + 5 * k, libres: 1 })).at(-1); assert.deepEqual(dits(a), [PERD]);
