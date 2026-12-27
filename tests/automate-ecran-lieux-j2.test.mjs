@@ -54,7 +54,8 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
   // (refondu à la tâche S1-2c3, décision 161 k : la partie de la graine 1 du Détour change, et le Scripté y rend une Veine en déclin que l'écran ne
   // nomme pas (vue-observee.js). Forme d'avant : la graine 1 de chaque lieu, l'égalité entière. Le Détour la garde aux graines 2, 3 et 4 ; à la
   // graine 1, il ne manque que cet ordre-là)
-  for (const [lieu, graine] of [...LIEUX_ECRAN_J2.map(l => [l, 1]), ['detour', 2], ['detour', 3], ['detour', 4]]) {
+  // (décision 199 b : l'Appel va droit, les parties changent ; l'égalité entière tient aux graines 1, 3, 4 et 5, et c'est à la graine 2 qu'il ne manque que cet ordre-là, au tic 1 079)
+  for (const [lieu, graine] of [...LIEUX_ECRAN_J2.map(l => [l, 1]), ['detour', 2], ['detour', 3], ['detour', 4], ['detour', 5]]) {
     const pe = creerPolitiqueEcran(lieu), sortie = [], ombre = new Map();
     const declins = new Set(), r = jouerScripte(lieu, { graine, options: { envelopper: (vue, tic) => {
       for (let b = 0; b < vue.structures.length; b += ST_LARGEUR) if (typeDeCode(vue.structures[b + ST_TYPE]) === TYPES_STRUCTURE.declin) declins.add(vue.structures[b + ST_NUMERO]);
@@ -65,7 +66,7 @@ test('I7 (90 d) : sur la graine 1 de chaque lieu, la politique à l\'écran (obs
     assert.equal(r.issue.etat, 'gagne', lieu);
     const vrai = new Map(r.scripte.decisions.map(x => [x.tic, JSON.stringify(x.commandes)]));
     assert.ok(vrai.size > 0, lieu);
-    if (lieu === 'detour' && graine === 1) for (const x of r.scripte.decisions) if (!ombre.has(x.tic) && x.commandes.every(c => c.type === 'rendre' && declins.has(c.structure))) vrai.delete(x.tic);
+    if (lieu === 'detour' && graine === 2) for (const x of r.scripte.decisions) if (!ombre.has(x.tic) && x.commandes.every(c => c.type === 'rendre' && declins.has(c.structure))) vrai.delete(x.tic);
     assert.deepEqual([...ombre.entries()], [...vrai.entries()], `${lieu}, graine ${graine}`);
   }
 });
@@ -198,12 +199,13 @@ test('I7 (90 d) : les gestes passent la loupe et les puces, refont un Appel manq
 // (graines 1 à 20 : 21 manques au lieu de 14). Celui-ci retient, pour chaque coupe à la Lame, le bout de départ de son
 // premier tracé (bilan de l'automate, `coupes`) : le bout qui est à la cible sur la carte quand l'autre ne l'est pas, sinon
 // (x0, y0), l'ordre du segment du Scripté (aux deux bouts de la brèche d'Azur, les murs : 255).
-test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 3 et 7)', () => {
+test('I7 (90 d) : chaque coupe à la Lame trace d\'abord depuis le bout de la cible, sinon depuis (x0, y0) (Premier contact, graines 3 et 7, et 3 et 4 au lieu livré)', () => {
   // (refondu au lot S1-1f, décision 154 a : les données d'avant la pousse choisie gardent « chaque coupe est jouée » ; le lieu livré,
   // joué en plus, garde le bout de départ, et une coupe n'y manque qu'après trois tracés. Forme d'avant : « partieEcranJ2('contact',
   // graine) », une passe par graine)
   // (décisions 171 et 177 du J3 : les graines 3 et 7, comme avant 171 ; entre les deux, la 2, où le joueur automatique n'a plus de coupe à portée au lieu livré ; mêmes exigences)
-  for (const donnees of ['libre', 'lieu']) for (const graine of [3, 7]) {
+  // (décision 199 b : l'Appel va droit, et la graine 7 du lieu livré n'a plus de coupe à la Lame ; la graine 4 en a deux, mêmes exigences. Forme d'avant : les graines 3 et 7, sur les deux données)
+  for (const [donnees, graine] of [['libre', 3], ['libre', 7], ['lieu', 3], ['lieu', 4]]) {
     const r = partieAuCoeur(graine, donnees);   // (refondu, décision 163 a ; ancienne forme : partieEcranJ2, une coupe arrêtée au cœur comptée refusée)
     assert.ok(Array.isArray(r.coupes) && r.coupes.length > 0, `graine ${graine} : aucune coupe à la Lame au bilan`);
     for (const c of r.coupes) {

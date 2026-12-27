@@ -312,7 +312,7 @@ export function etatMondeJ2(monde) {
     // (poussee.js ; `reste` : le S d'un raid encore à verser au cœur ; la suite, le chemin d'une Poussée, décision 182 du J3, lot T2b-1a : la cellule de l'épingle,
     // −1 pour un raid ; ses cellules, `n` en tout, les `faites` premières poussées ; `depart`, la cellule du corps d'où part sa cellule de rang `debut` ; le S payé)
     poussees: lignes(ORGANISMES_MAX, () => ({ org: 0, coeur: -1, epingle: -1, reste: 0, fin: -1, but: -1, n: 0, faites: 0, debut: 0, depart: -1, paye: 0, chemin: lignes(CHEMIN_MAX, () => -1) })),
-    mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0 })),
+    mercis: lignes(MERCIS_MAX, () => ({ org: 0, coeur: -1, fin: -1, attaquant: 0, compte: 0, siege: 0, redescend: 0 })),
     // (fin d'abord : un objet littéral qui commence par x, y partage les formes cachées des objets {} de l'écran que
     // remplit lentilles.js, x, y, r… ; des x, y entiers ici y faisaient allouer chaque nombre à virgule, 190 octets
     // par redessin, tests/ecran-allocations.test.mjs)
@@ -419,6 +419,8 @@ export function etatOrganismeJ2(org) {
     parametresExprimes: [], onde: { depart: -1, rayon: 0 }, expressionEnAttente: null,
     formes: nombres(FORMES, -1), accusFlux: { depense: 0, prelevement: 0, tempsRepu: 0 },
     jetons: lignes(JETONS_MAX, () => ({ cause: 0, fin: -1 })),
+    // (décision 212 a du J3, lot T2b-7) les ordres du joueur qui visent le cœur d'une rivale (viser-coeur.js) ; org 0 : ligne libre
+    visees: lignes(JETONS_MAX, () => ({ epingle: 0, jeton: -1, org: 0, coeur: -1, perdu: 0 })),
     // options de la scène contact (§ 2.2 : paroi, morsure ; Choix de rangement, lues par la règle du contact) : morsure 1,
     // toutes les cellules au contact de l'organisme mordent (γM) ; 0, la valeur hors de la scène (les couloirs de Morsure
     // des épingles viennent des commandes, § 3.10.3)

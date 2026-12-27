@@ -37,7 +37,7 @@ export const USURE = 300, BORNE = 400;
 export const DONNEES = Object.freeze(['avant', 'lieu', 's1', 'libre']);
 
 /** Les données du lieu `nom` : « avant », « lieu », « s1 » (voir l'en-tête) ou « libre » (celles du lot S1-1d : le lieu livré sans
- * `pousseChoisie` ni `usureMorsure`, décisions 154 a et e, ni `conduite`, venue après, décision 162 ; ni `coeurFixe` à Premier contact, décision 191 a) ; `usure` (tics) remplace leur délai
+ * `pousseChoisie` ni `usureMorsure`, décisions 154 a et e, ni `conduite`, venue après, décision 162 ; ni `coeurFixe` à Premier contact, décision 191 a ; ni `appelDroit`, décision 199 b) ; `usure` (tics) remplace leur délai
  * d'usure. */
 export function donneesDe(nom, donnees, usure = null) {
   if (!DONNEES.includes(donnees)) throw new RangeError(`usure-s1 : données « ${donnees} » (${DONNEES.join(', ')})`);
@@ -46,7 +46,7 @@ export function donneesDe(nom, donnees, usure = null) {
     lieu.service = 'relatif'; lieu.usure = USURE;
     if (Array.isArray(lieu.notions) && !lieu.notions.includes('priorite')) lieu.notions.push('priorite');
   }
-  if (donnees === 'libre') { delete lieu.pousseChoisie; delete lieu.usureMorsure; delete lieu.conduite; if (nom === 'contact') delete lieu.coeurFixe; }
+  if (donnees === 'libre') { delete lieu.pousseChoisie; delete lieu.usureMorsure; delete lieu.conduite; delete lieu.appelDroit; if (nom === 'contact') delete lieu.coeurFixe; }
   if (usure !== null) lieu.usure = usure;
   return lieu;
 }

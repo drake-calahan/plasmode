@@ -26,7 +26,9 @@ const chute = (avant, apres, o) => jouer([avant, avant, ...[apres].flat()], o).a
 
 test('194 (a, b) : dans trois parties, chaque chute a sa cause écrite, c\'est la plus lourde, sa part est juste, et le corps fait ce que l\'écran en dit', async () => {
   const T = {};
-  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 4, 3000], ['vivres', 2, 3000]]) {
+  // (refait à la troisième réunion, décision 199 (b) : l'Appel va droit, les parties changent ; forme d'avant : trancher 4 et vivres 2. À trancher 4, une chute de 2 S garde la cause plus lourde du pouls
+  // d'avant, écrite deux pouls au moins : 199-1 l'admet, 90 % des chutes au moins ; vivres 2 n'a plus de hausse)
+  for (const [quoi, graine, fin] of [['assaut', 3, 3000], ['trancher', 1, 3000], ['vivres', 12, 3000]]) {
     const { ecarts, ...J } = await juger(quoi, graine, { fin }); assert.deepEqual(ecarts, [], `${quoi} ${graine}`);
     for (const k in J) if (typeof J[k] === 'number') T[k] = (T[k] ?? 0) + J[k];
   }
@@ -42,10 +44,9 @@ test('194 (a, b) : dans trois parties, chaque chute a sa cause écrite, c\'est l
 // ---------------------------------------------------------------- (a) où va le gain
 
 test('194 (b, à La lampe) : elle brûle, et l\'écran l\'accuse, elle ; tout ce qu\'il écrit y est vrai', async () => {
-  const { ecarts, ...T } = await juger('lampe', 8, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.pertes >= 3 && T.nommees === T.pertes && T.vertes === 0 && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
-  // (refait à la réunion de T2b, décisions 191 a et 195 e : son corps est ailleurs, la lampe en brûle plus ; forme d'avant : − 3\d S)
-  // (T2b-4, décision 199 d : la vue redescend quand une feuille se ferme et attend le doigt ; les touchers de l'automate tombent à d'autres pixels, et à la graine 3 son corps n'est plus sous la lampe ;
-  //  forme d'avant : la graine 3, − 5\d S)
+  const { ecarts, ...T } = await juger('lampe', 3, { fin: 3900 }); assert.deepEqual(ecarts, []); assert.ok(T.pertes >= 3 && T.nommees === T.pertes && T.vertes === 0 && T.justes === T.dites && T.haussesJustes === T.hausses, JSON.stringify(T));
+  // (refait à la réunion de T2b, décisions 191 a et 195 e : son corps est ailleurs, la lampe en brûle plus ; forme d'avant : − 3\d S ; puis à la troisième, décision 199 (b) ; forme d'avant : − 5\d S)
+  // (à la réunion de T2b-4 : la vue redescend quand une feuille se ferme, 199 d, et les touchers de l'automate tombent à d'autres pixels ; la graine 3 passe encore sous la lampe. Formes d'avant : − 6\d S en ligne, la graine 8 et − 4\d S dans T2b-4)
   assert.ok(T.phrases.some(t => /^Brûlé par la lampe : − 4\d S$/.test(t)), T.phrases.join(' | ')); assert.ok(!T.phrases.some(t => /scalpel/.test(t)));
 });
 

@@ -13,14 +13,15 @@ const lire = f => readFileSync(new URL(f, import.meta.url), 'utf8').trim().split
 test('fumée : tools/sondes/duree-coeur-186.mjs (critère 186-1) — à La lampe, graine 1, l\'aperçu annonce le temps que son cœur met ; le résumé ne compte juste qu\'une durée annoncée et tenue à 20 % près', () => {
   const o = DUREE.mesurerDeplacement('lampe', 1);
   // (refondu, lot T2b-1a, décision 191 a : à trois pouls de faim, les pas ordonnés sont gratuits aussi là où le cœur est fixe ; il arrive plus tôt. Forme d'avant : 629 annoncés et vécus ;
-  // puis, décision 197 a, nourri en route il ne paie plus : il n'attend plus son Trésor pour finir. Forme d'avant : 499)
-  assert.deepEqual([o.lieu, o.graine, o.pas, o.annonce, o.vecu, o.fin, o.juste], ['lampe', 1, 12, 479, 479, 'arrivé', true]);
+  // puis, décision 197 a, nourri en route il ne paie plus : il n'attend plus son Trésor pour finir. Forme d'avant : 499 ; puis, décision 199 b, les Appels vont droit et la partie change. Forme d'avant : 479)
+  assert.deepEqual([o.lieu, o.graine, o.pas, o.annonce, o.vecu, o.fin, o.juste], ['lampe', 1, 12, 529, 529, 'arrivé', true]);
   const l = [o, { ...o, vecu: 900, juste: false }, { ...o, annonce: -1, juste: false, fin: 'arrêté' }];
   assert.deepEqual(DUREE.resumer(l, 'lampe'), { resume: true, lieu: 'lampe', dates: 2, justes: 1, sansDuree: 1, sansDureeArrives: 0 });
 });
-test('fumée : tools/sondes/morsure-arrive-186.mjs (critère 186-2) — Premier contact, graine 23 : « elle mordra d\'ici 15 s » dit au tic 960, et elle mord ; le résumé compte à part ce que « Trop loin » dit à tort', () => {
+test('fumée : tools/sondes/morsure-arrive-186.mjs (critère 186-2) — Premier contact, graine 23 : « elle mordra d\'ici 15 s » dit au tic 900, et elle mord ; le résumé compte à part ce que « Trop loin » dit à tort', () => {
   const l = ARRIVE.horsDePortee(23, { points: 1, fin: 1000 }), p = l.find(o => o.dit === 'arrive');
-  assert.equal(p?.tic, 960); assert.ok(p.annonce >= 0.3 && p.S > 0, JSON.stringify(p));
+  // (refondu, décision 199 b : les bras se joignent plus tôt. Forme d'avant : au tic 960)
+  assert.equal(p?.tic, 900); assert.ok(p.annonce >= 0.3 && p.S > 0, JSON.stringify(p));
   const r = ARRIVE.resumer([p, { ...p, S: 0 }, { ...p, dit: 'loin', S: 1 }, { ...p, dit: 'loin', S: 0 }]);
   assert.deepEqual([r.promesses, r.tenues, r.loin, r.loinQuiMordent], [2, 1, 2, 1]);
 });
@@ -36,7 +37,8 @@ test('fumée : tools/sondes/mutations-s2f.mjs porte la durée (A), la marche ord
   const r = noeud(['tools/sondes/mutations-s2f.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (c, n) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`);
   // (lot T2b-4, décisions 206 et 208) F6 est sortie avec son code ; le relevé, d'avant, la garde ; forme d'avant : suite('F', 9) entière, et le relevé égal à la liste
-  const sorties = ['F6'], ids = [...suite('A', 9), ...suite('B', 9), ...suite('C', 4), ...suite('D', 4), ...suite('E', 4), ...suite('F', 9), ...suite('R', 6), ...suite('Q', 13)].filter(i => !sorties.includes(i));
+  const sorties = ['F6'], ids = [...suite('A', 9), ...suite('B', 9), ...suite('C', 4), ...suite('D', 4), ...suite('E', 4), ...suite('F', 9), ...suite('R', 6).filter(r => r !== 'R2' && r !== 'R3'), ...suite('Q', 13)].filter(i => !sorties.includes(i));
+  // (R2 et R3 ôtées, lot T2b-6 : la proposition du [Cœur] se tait)
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-s2f.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const releve = lire('../docs/v2/s1/releves/s2f-mutations.jsonl');

@@ -60,7 +60,7 @@ const MUTATIONS = [
   ['E8', 'une Morsure sans chemin ne s\'use jamais (K8)', IN, "  if (morsureEstUsee(monde, org, t, best)) return true;\n  if (co < 0 || best >= LOIN) return false;\n", "  if (co < 0 || best >= LOIN) return false;\n  if (morsureEstUsee(monde, org, t, best)) return true;\n", obeit],
   ['E9', 'la Morsure d\'une rivale reçoit les compteurs (K11)', IN, 'usureMorsure !== undefined && org.id === 1', 'usureMorsure !== undefined', obeit],
   ['F1', 'un Appel sur son corps se pose et s\'éteint', CM, "monde.etatJ2.lieu.pousseChoisie === 1 && dejaTenue(", 'false && dejaTenue(', obeit],
-  ['F2', 'un remplacement sur son corps rend l\'épingle', CM, "if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }\n  remplacerEpingle(", 'remplacerEpingle(', obeit],
+  ['F2', 'un remplacement sur son corps rend l\'épingle', CM, "if (dejaLa(monde, org, c.x, c.y, type)) { refuser(monde, c, org.id, 'déjà là'); return; }\n  const j = remplacerEpingle(", 'const j = remplacerEpingle(', obeit],
   ['F3', 'un flocon tenu en partie se refuse', IN, 'return g !== 0 ? tenuesDe(monde, org, g) >= seuilTenue(monde, g) :', 'return g !== 0 ? tenuesDe(monde, org, g) > 0 :', obeit],
   ['F4', '[Appel] offert sur une cellule d\'Azur', 'src/interface/visee.js', 'sol.cible !== null && vue.proprio[sol.y * vue.W + sol.x] === PROPRIO_LIBRE ?', 'sol.cible !== null ?', ecran],   // (motif refondu, décision 163 b : visee.js, appelDuSol ; forme d'avant dans hud.js, appelIci : « && vue.proprio[s.y * vue.W + s.x] === PROPRIO_LIBRE; »)
   ['F5', 'la feuille d\'Azur sans [Appel]', CT, 'if (solTouche !== null && feuilleDAutrui(feuille.genre)) feuille.sol = solTouche;', '', ecran],

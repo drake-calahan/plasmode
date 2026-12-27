@@ -61,12 +61,17 @@ test('194 (d), trame : le champ 54 suit le champ 53, Int32 × 9 ; colonnes nomm�
   for (const [W, H] of [[2, 2], [104, 104], [114, 114]]) {
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : le champ 55, `comptes`, suit le champ 54 ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « c = d.champs[d.champs.length - 1] »
     // (puis `cheminsPoussee`, 56, par la même décision ; forme d'avant : « c = d.champs[d.champs.length - 2] »)
-    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 3];
+    // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », suit le champ 56) ; forme d'avant : « c = d.champs[d.champs.length - 3] »
+    // (puis `passages`, 59, décision 199 (b), cahier du J3, § 0.81 ; la trame fait 79·N + 19 132 octets ; forme d'avant : « c = d.champs[d.champs.length - 3] » et « 79 * N + 18700 »)
+    // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
+    const d = F.disposition(W, H), N = W * H, c = d.champs[d.champs.length - 5];
     assert.deepEqual([c.numero, c.nom, c.titre, c.decalage, c.longueur], [54, 'coups', 'Coups du joueur sur la rivale', 79 * N + 18248, 36]);
     assert.deepEqual(c.parties.map(p => [p.nom, p.type, p.lignes, p.largeur]), [['coups', 'Int32', 1, 9]]);
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : le champ 55, `comptes`, suit le champ 54 ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « assert.equal(d.taille, 79 * N + 18284); »
     // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « assert.equal(d.champs.at(-1).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 18460); »
-    assert.equal(d.champs.find(x => x.numero === 55).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 18700); assert.equal(F.tailleTrame(W, H), d.taille);
+    // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « 79 * N + 18700 »
+    // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
+    assert.equal(d.champs.find(x => x.numero === 55).decalage, 79 * N + 18284); assert.equal(d.taille, 79 * N + 19412); assert.equal(F.tailleTrame(W, H), d.taille);
   }
   assert.deepEqual([F.CJ_COUPES, F.CJ_TUEES, F.CJ_UTILES, F.CJ_DERNIER_GENRE, F.CJ_DERNIER_TIC, F.CJ_DERNIER_S, F.CJ_FORT_GENRE, F.CJ_FORT_TIC, F.CJ_FORT_S, F.CJ_LARGEUR], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.deepEqual({ ...F.GENRES_COUP }, { coupe: COUPE, morsure: MORSURE });
@@ -75,7 +80,9 @@ test('194 (d), trame : le champ 54 suit le champ 53, Int32 × 9 ; colonnes nomm�
   const doc = readFileSync(new URL('../docs/v2/trame.md', import.meta.url), 'utf8');
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : le champ 55, `comptes`, suit le champ 54 ; la trame fait 79·N + 18 460 octets) ; forme d'avant : « '79·N + 18 284 octets' »
   // refondu à la réunion de T2b (décision 195 (e), cahier du J3, § 0.77 : `coups` garde le champ 54, `comptes` le 55, `cheminsPoussee` prend 56 ; la trame fait 79·N + 18 700 octets) ; forme d'avant : « '79·N + 18 460 octets' »
-  for (const mot of ['| 54 | Coups du joueur sur la rivale | `coups`', '18 248 + 79N', '79·N + 18 700 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
+  // refondu à la décision 203 (d) (cahier du J3, § 0.85 : le champ 58, « Seconds cœurs et cœur pressé », Int32 8 × 8 puis × 6, suit le champ 56 ; la trame fait 79·N + 18 980 octets) ; forme d'avant : « '79·N + 18 700 octets']) assert »
+  // à la quatrième réunion (T2b-5 et T2b-1c), les deux ensemble : 58, puis 59, 79·N + 19 412 octets
+  for (const mot of ['| 54 | Coups du joueur sur la rivale | `coups`', '18 248 + 79N', '79·N + 19 412 octets']) assert.ok(doc.includes(mot), `trame.md dit ${mot}`);
 });
 
 test('194 (d) : une coupe prend ce que son cœur n\'atteint plus, au tic même ; ce qu\'il garde n\'est pas pris', () => {
@@ -215,13 +222,18 @@ test('194, point 4 : la règle dit elle-même combien de pas de sa merci sont de
   // son flocon se vide entre deux pas : la trame d'avant la montre qui mange, le pas compte pour la faim
   for (let y = 18; y <= 22; y++) for (let x = 44; x <= 48; x++) b.monde.reserve[0][b.ix(x, y)] = 0;
   assert.deepEqual(pasDe(b, 1021, false), [3, 1]); assert.deepEqual(pasDe(b, 1031, true), [4, 2], 'les deux à la fois');
-  // un pas sans l'un ni l'autre : le compte et sa faim repartent
-  b.monde.reserve[0][b.ix(46, 20)] = 5; assert.deepEqual(pasDe(b, 1041), [0, 0]); assert.deepEqual(pasDe(b, 1051, true), [1, 0]);
+  // (refondu, décision 210-1, lot T2b-7) un pas sans l'un ni l'autre : le pas du siège seul tombe, et un pas pressé avec lui ; leur faim aussi. Forme d'avant : « le compte et sa faim
+  // repartent », [0, 0] puis [1, 0]
+  b.monde.reserve[0][b.ix(46, 20)] = 5; assert.deepEqual(pasDe(b, 1041), [2, 0]); assert.deepEqual(pasDe(b, 1051, true), [3, 0]);
   // ailleurs, ou une partie reprise d'une sauvegarde d'avant ce relevé pendant un compte : inconnu, jusqu'au compte suivant
   const c = presser(neuve({ conduite: 0 })); assert.deepEqual(pasDe(c, 1001, true), [1, -1]);
   const v = JSON.parse(JSON.stringify(instantane(b.monde))); for (const o of v.organismes) if (o && o.etatJ2) delete o.etatJ2.coups;
   const r = neuve(); restaurer(r.monde, v); r.azur = r.monde.organismes[2]; r.joueur = r.monde.organismes[1];
-  assert.deepEqual(pasDe(r, 1061, true), [2, -1]); assert.deepEqual(pasDe(r, 1071), [0, 0]); assert.deepEqual(pasDe(r, 1081, true), [1, 0]);
+  // (refondu, 210-1 : le compte redescend d'un pas, sa faim reste inconnue jusqu'à zéro. Forme d'avant : [2, -1], puis [0, 0] et [1, 0])
+  assert.deepEqual([1061, 1071, 1081, 1091, 1101, 1111, 1121].map(t => pasDe(r, t, t === 1061 || t === 1121)), [[4, -1], [3, -1], [2, -1], [1, -1], [0, 0], [0, 0], [1, 0]]);
+  // et tant que le compte monte et descend sans finir, elle le reste
+  const u = neuve(); restaurer(u.monde, JSON.parse(JSON.stringify(v))); u.azur = u.monde.organismes[2]; u.joueur = u.monde.organismes[1]; for (let y = 18; y <= 22; y++) for (let x = 44; x <= 48; x++) u.monde.reserve[0][u.ix(x, y)] = 0;
+  for (let k = 0; k < 14; k++) { const l = pasDe(u, 1061 + 10 * k, k % 2 === 0); assert.equal(l[1], -1, `pas ${k}`); if (l[0] > 4) u.monde.etatJ2.mercis.find(m => m.org === 2).compte = 3; }
 });
 
 test('194 (d) : rien ailleurs — sans la donnée `conduite`, hors de l\'objectif rivale, d\'une coupe qui n\'est pas la tienne ou refusée', () => {
@@ -254,7 +266,8 @@ test('194 (d) : la mesure ne change rien du monde ; elle se sauve avec lui ; une
 test('194 (d) : une vraie partie — chaque coupe et chaque mort sous ta Morsure, relue dans le monde par un autre code, donne le même relevé', () => {
   // tools/sondes/coups-194.mjs : ses vivres relus case par case avant et après chaque étape du tic, sans src/logique/coups.js
   // (refait à la réunion de T2b, décision 195 e : la Poussée d'Azur, 182 d, et le cœur qui reste, 191 a, changent les parties ; forme d'avant : graine 4, qui n'y coupe plus avant 2 300)
-  const r = mesurerCoups('trancher', 7, { fin: 2300 });
+  // (refait à la troisième réunion, décision 199 (b) : l'Appel va droit ; forme d'avant : graine 7, où le joueur ne coupe plus avant 2 300 ; la 5 est la seule de 1 à 12 où il coupe)
+  const r = mesurerCoups('trancher', 5, { fin: 2300 });
   assert.ok(r.coupes.length >= 1, 'le joueur a coupé'); assert.ok(r.coupes.some(c => c.pris > 0), 'une coupe a compté');
   assert.deepEqual(r.ecarts, []);
 });

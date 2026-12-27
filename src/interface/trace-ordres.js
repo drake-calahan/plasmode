@@ -14,9 +14,10 @@ import { bullePoussee } from './textes/ressenti.js';
 import { conseilCoeur } from './propositions.js';
 import { tronquer } from './garde.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
+import { apercuDuClic } from './passage-appel.js';
 import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
-import { TETE_JALON, RAYON_JALON } from './selection.js';
+import { TETE_JALON, RAYON_JALON, RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
 
 /** La bulle de visée : son milieu à cette distance du point visé, au-dessus (dessous près du haut), et son écart au bord de l'écran et des panneaux. */
 const ECART_BULLE = 52, BORD_BULLE = 6, HAUTEUR_BULLE = 24;
@@ -32,9 +33,9 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
-      disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
+      trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
       eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
     };
     TRAVAUX.set(sortie, t);
@@ -66,6 +67,14 @@ function poserChemin(t, camera, W, cellules, genre, de = 0, a = cellules === nul
   c.n = n; c.genre = genre; t.o.chemins[t.nChemins++] = c;
   for (let k = 0; k < n; k++) { const i = cellules[de + k], x = i % W; centreDans(camera, x, (i - x) / W, p); c.xs[k] = p.x; c.ys[k] = p.y; }
   tronquer(c.xs, n); tronquer(c.ys, n);
+}
+
+// (205 c) le trait de l'Appel visé (controle.js, visee.trait), par ses points à plat ; `limite` : à la limite de la portée, où il ne promet rien
+function poserTrait(t, camera, l, limite) {
+  const c = t.trajet, p = t.p;
+  c.genre = limite ? 'limite' : 'appel'; c.n = l.length / 2; t.o.chemins[t.nChemins++] = c;
+  for (let k = 0; k < c.n; k++) { centreDans(camera, l[2 * k], l[2 * k + 1], p); c.xs[k] = p.x; c.ys[k] = p.y; }
+  tronquer(c.xs, c.n); tronquer(c.ys, c.n);
 }
 
 // (S1-2c3 ; 158 d, 164 f) Le passage d'un Relier posé, dont le champ 50 porte les pas : entier en pointillés tant qu'il y manque une cellule, et
@@ -187,21 +196,37 @@ function sousPanneau(B, Q) {
   return false;
 }
 
+/** (Décision 211) Le bout du doigt, son rayon (px) : le mot du ruban se met à côté, jamais dessous. */
+const RAYON_DOIGT = 22;
+/**
+ * (Décision 211, au doigt) La place du mot d'un ruban, son centre, dans `B` ({ x, y, l, h }, l et h donnés) : `haut` px au-dessus du doigt (x1, y1) ; si un panneau ou une ligne de l'écran (`eviter`)
+ * l'y couvre, à côté du doigt, du côté où il va (il vient de x0), puis de l'autre, puis dessous ; nulle part de libre, au-dessus. Forme d'avant : toujours au-dessus, sous la ligne « Aucun Appel : … ».
+ */
+export function poserRuban(B, { x0, x1, y1 }, haut, largeur, hauteur, eviter = JALONS_VIDES) {
+  const m = 4, borner = x => Math.min(Math.max(x, B.l / 2 + m), largeur - B.l / 2 - m), sens = x1 < x0 ? -1 : 1, cote = RAYON_DOIGT + m + B.l / 2, y = Math.max(y1 - haut, B.h / 2 + m);
+  B.x = borner(x1); B.y = y; if (!sousPanneau(B, eviter)) return B;
+  B.y = Math.min(Math.max(y1, B.h / 2 + m), hauteur - B.h / 2 - m);
+  for (let k = 0; k < 2; k++) { B.x = x1 + (k === 0 ? sens : -sens) * cote; if (B.x === borner(B.x) && !sousPanneau(B, eviter)) return B; }
+  B.x = borner(x1); B.y = y1 + RAYON_DOIGT + m + B.h / 2; if (B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B;
+  B.y = y; return B;
+}
+
 /**
  * (161 b, c, e) Les ordres de la vue et de l'état du contrôle, en px de l'écran : `{ jalons: [{ rang, chiffre, genre, x, y, texte }], chemins: [{ n,
  * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
- * chemin : 'esquisse', 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
+ * chemin : 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
  * encore) ; (182 c) `poussees: [{ n, faites, genre, cote, xs, ys }]`, le chemin d'une Poussée par ses cellules, 'apercu' ou 'cours' ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
  * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). Repris de `sortie`.
  */
 export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
   const t = travail(sortie), o = t.o; o.echelle = echelle; t.eviter = eviter;
-  const p = t.p, v = etat.visee ?? null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null, W = vue.W;
+  const p = t.p, v = apercuDuClic(etat.visee) === null ? etat.visee ?? null : null, J = etat.jalons ?? JALONS_VIDES, q = etat.question ?? null, W = vue.W;
   t.nJalons = 0; t.nChemins = 0; t.nPoussees = 0;
   const numeros = numerosDe(vue, etat);   // (199 d) une seule numérotation par image (numeros.js)
+  o.survol = v !== null && v.survol === true;   // (211 a) le passage d'une rupture, sous la souris : aucun mot de la carte ne lui cède (lentilles.js)
   // les Routes posées : le chemin du corps au dernier jalon par ceux qui restent
   const E = vue.epingles, R = vue.ordres;
   if (R !== undefined) for (let r = 0; r < EP_LIGNES; r++) {
@@ -240,6 +265,8 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
     if (t.refus !== refus) { t.refus = refus; t.texteRefus = bulleJalonRefuse(refus.rang, refus.cause); }
     poserJalon(t, camera, mesurer, refus.rang, 'refuse', refus.x, refus.y, t.texteRefus, CHIFFRES[refus.rang]);
   }
+  const vers = v !== null && !etat.ruban ? v.trait ?? null : null;   // (205 c) au glisser, le ruban le porte
+  if (vers !== null) poserTrait(t, camera, vers, v.limite === true);
   if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null, CHIFFRES[js.length + 1]);
   if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
@@ -261,6 +288,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (v !== null && !etat.ruban && !(refus !== null && v.refus && v.x === refus.x && v.y === refus.y)) {
     let depuis = Infinity;
     if (vise !== null && k.corps && js.length > 0) { const d = js[js.length - 1]; centreDans(camera, d[0], d[1], p); depuis = p.y; }
+    if (vers !== null) { centreDans(camera, vers[vers.length - 4], vers[vers.length - 3], p); depuis = p.y; }
     centreDans(camera, v.x, v.y, p);
     poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer, depuis); o.bulle = t.bulle; o.yVise = p.y;
   }
@@ -287,14 +315,44 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   }
   return o;
 }
+/** (Décision 211 a) L'aperçu `v` d'un clic (apercuDuClic) : `{ chemins, bulle }`, les formes d'ordresDans, son trait et son mot, null sans l'un ou l'autre. `scene` : la dernière de lentilles.js, ou null. */
+export function apercuDans(sortie, v, scene, camera, mesurer, echelle = 1, eviter = JALONS_VIDES) {
+  const t = travail(sortie), o = t.o, p = t.p, l = v.trait; o.echelle = echelle; t.eviter = eviter; t.nChemins = 0; o.bulle = null;
+  if (l !== null) poserTrait(t, camera, l, v.limite === true);
+  tronquer(o.chemins, t.nChemins);
+  if (v.mot === null) return o;
+  let depuis = Infinity;
+  if (l !== null) { centreDans(camera, l[l.length - 4], l[l.length - 3], p); depuis = p.y; }
+  centreDans(camera, v.x, v.y, p); t.eviter = autour(t, scene, eviter); poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer, depuis); o.bulle = t.bulle; o.yVise = p.y;
+  if (t.eviter !== eviter && sousPanneau(t.bulle, eviter)) { t.eviter = eviter; poserBulle(t.bulle, t, v.mot, v.refus === true, camera, mesurer, depuis); }   // un panneau la cacherait : il passe avant
+  const E = scene?.objectif ? scene.objectif.etiquette : null;
+  if (E !== null) cederBulle(o, E, camera, eviter);
+  if (scene?.menaces) cederMenaces(o, scene.menaces, E, camera, eviter);
+  return o;
+}
 
-const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)' });
+// (211-3) Ce que le mot de l'aperçu ne couvre pas : les panneaux, puis, s'il a une autre place, les épingles posées ou qui partent et les cœurs de la scène
+function autour(t, scene, eviter) {
+  if (scene === null) return eviter;
+  const Q = t.autour ??= [], e = scene.epingles, a = scene.attendus, c = scene.coeurs; let n = 0;
+  for (let k = 0; k < eviter.length; k++) { const q = eviter[k]; n = boite(Q, n, q.x, q.y, q.l, q.h); }
+  for (let k = 0; k < e.length; k++) n = boite(Q, n, e[k].x - RAYON_TETE, e[k].y - SOMMET_EPINGLE, 2 * RAYON_TETE, SOMMET_EPINGLE);
+  for (let k = 0; k < a.length; k++) n = boite(Q, n, a[k].x - RAYON_TETE, a[k].y - SOMMET_EPINGLE, 2 * RAYON_TETE, SOMMET_EPINGLE);
+  for (let k = 0; k < c.length; k++) n = boite(Q, n, c[k].x - c[k].r, c[k].y - c[k].r, 2 * c[k].r, 2 * c[k].r);
+  tronquer(Q, n);
+  return Q;
+}
+function boite(Q, n, x, y, l, h) { const q = Q[n] ?? (Q[n] = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }); q.x = x; q.y = y; q.l = l; q.h = h; return n + 1; }
+
+const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', limite: 'rgba(240, 232, 205, 0.6)', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)' });
 const PLEIN = [], ESQUISSE = [2, 7], ATTENDUE = [9, 6], TIRETS_JALON = [4, 3], TIRETS_PLAQUE = [5, 3];
 
-// un chemin d'un trait, ses coins arrondis (par les milieux de ses pas : un escalier de cellules se lit comme une courbe)
+// un chemin d'un trait, ses coins arrondis (par les milieux de ses pas : un escalier de cellules se lit comme une courbe) ; celui d'un Appel garde les siens, ceux du mur
+// qu'il contourne
 function suivre(ctx, c) {
   const n = c.n, X = c.xs, Y = c.ys;
   ctx.beginPath(); ctx.moveTo(X[0], Y[0]);
+  if (c.genre === 'appel' || c.genre === 'limite') { for (let k = 1; k < n; k++) ctx.lineTo(X[k], Y[k]); ctx.stroke(); return; }
   for (let k = 1; k < n - 1; k++) ctx.quadraticCurveTo(X[k], Y[k], (X[k] + X[k + 1]) / 2, (Y[k] + Y[k + 1]) / 2);
   ctx.lineTo(X[n - 1], Y[n - 1]); ctx.stroke();
 }
@@ -317,15 +375,21 @@ function mesuresDe(e) {
 // la goutte d'un jalon, la pointe sur sa cellule
 const DEMI_GOUTTE = Math.acos(RAYON_JALON / TETE_JALON), GOUTTE_DE = Math.PI / 2 + DEMI_GOUTTE, GOUTTE_A = 2.5 * Math.PI - DEMI_GOUTTE, TOUR = 2 * Math.PI;
 function goutte(ctx, x, y, M) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y - M.tete, M.rayon, GOUTTE_DE, GOUTTE_A); ctx.closePath(); }
+function tracerChemins(ctx, o, L) {
+  for (let k = 0; k < o.chemins.length; k++) {
+    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' || g === 'appel' || g === 'limite' ? ESQUISSE : ATTENDUE;
+    ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E6]; suivre(ctx, c);
+    ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : g === 'limite' ? COULEURS.limite : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
+  }
+}
+/** (211 a) Le trait de l'aperçu d'un clic (apercuDans), et la plaque d'un mot, à l'échelle `e`, sur leurs toiles (survol.js). */
+export const tracerApercu = (ctx, o, e) => tracerChemins(ctx, o, mesuresDe(e).epais);
+export const tracerPlaque = (ctx, B, e) => plaque(ctx, B, mesuresDe(e).epais);
 /** Trace l'éclairage, les chemins, le disque et le trait de `o` (ordresDans) sur `ctx`. */
 export function tracerOrdres(ctx, o, e) {
   const M = mesuresDe(e), L = M.epais;
   if (o.eclairees !== null) tracerEclairees(ctx, o.eclairees, L);
-  for (let k = 0; k < o.chemins.length; k++) {
-    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' ? ESQUISSE : ATTENDUE;
-    ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E6]; suivre(ctx, c);
-    ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
-  }
+  tracerChemins(ctx, o, L);
   ctx.setLineDash(PLEIN);
   for (let k = 0; k < o.poussees.length; k++) tracerPoussee(ctx, o.poussees[k], L);
   if (o.disque !== null) {

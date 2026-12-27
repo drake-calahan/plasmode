@@ -68,9 +68,10 @@ function ajouterEtape(monde, a, b, max, chemin, marque, n) {
 /**
  * Le champ de distance du jalon courant de la Route `t`, dans son couloir : dans `monde.travail.distances.dist` (LOIN hors du
  * couloir et au-delà de 2 × portée). `bornes` : la portée et son double, en unités de chanfrein (intention.js, noterBornes). N'alloue
- * rien une fois compilé ; ne change que les tableaux de travail.
+ * rien une fois compilé ; ne change que les tableaux de travail. `droit` (décision 199 b ; passage.js, facteursHorsPassage), là où un ordre va droit : dans le
+ * couloir, une case hors du chemin montré coûte plus.
  */
-export function champDeRoute(monde, t, bornes) {
+export function champDeRoute(monde, t, bornes, droit = null) {
   const T = monde.travail, calc = T.distances, hors = T.horsRoute, chemin = T.cheminRoute, c = T.cibles, J = t.jalons, L = monde.L, N = monde.N;
   hors.fill(1);
   let n = 0;
@@ -79,7 +80,7 @@ export function champDeRoute(monde, t, bornes) {
   const de = calc.de;
   for (let i = 0; i < N; i++) hors[i] = de[i] < LOIN ? 0 : 1;
   c[0] = t.y * L + t.x;
-  calc.calculer(hors, c, 1, bornes[1], T.facteurRoute);
+  calc.calculer(hors, c, 1, bornes[1], droit !== null ? droit(monde, chemin, 0, n) : T.facteurRoute);
 }
 
 /** La liste `v` d'une commande a-t-elle la forme d'une Route : 2 à 4 points [x, y] ? (monde.js, pointsSimples, l'a déjà rendue simple) */

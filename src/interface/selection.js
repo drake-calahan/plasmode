@@ -119,7 +119,7 @@ export function rayonCoeur(vue, rang) {
  *   distance }` (rang au champ 15, x et y de la puce, distance à l'empreinte ou à la cellule de la puce, en cellules) ;
  * - `portee` (J2 seulement) : la portée des structures en cellules, PORTEE_STRUCTURE par défaut ;
  * - `vise` (décision 157 a) : le point de pointVise ; une épingle porte `bord`, la distance du doigt à sa goutte dessinée, en px
- *   (0 dedans) ; dans la loupe, qui grossit l'image, la tête est à l'échelle de la loupe ;
+ *   (0 dedans), et `tete`, celle du doigt à sa tête seule ; dans la loupe, qui grossit l'image, la tête est à l'échelle de la loupe ;
  * - cellule : l'indice de la cellule sous le toucher (−1 hors de la maille), proprio son propriétaire (−1 hors de la
  *   maille), gisement et tache les rangs des lignes des champs 7 et 8 qui la couvrent (−1 sinon).
  */
@@ -141,7 +141,7 @@ export function selectionner(vue, x, y, echelle, aimant, portee = PORTEE_STRUCTU
       ecartDessin(x, y, T.xy[2 * k] + 0.5, T.xy[2 * k + 1] + 0.5, vise);
       tete = Math.min(tete, Math.max(0, Math.hypot(ECART[0] * echelle, ECART[1] * echelle + haut * grossi) - rayon * grossi));
     }
-    if (d <= a + RAYON_EPINGLE || tete === 0) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d, bord: Math.min(tete, Math.max(0, d - RAYON_EPINGLE)) });
+    if (d <= a + RAYON_EPINGLE || tete === 0) epingles.push({ genre: 'epingle', rang: r, numero, x: ex, y: ey, distance: d, tete, bord: Math.min(tete, Math.max(0, d - RAYON_EPINGLE)) });
   }
   epingles.sort((p, q) => p.distance - q.distance || p.numero - q.numero);
   candidats.push(...epingles);
@@ -278,7 +278,7 @@ export function selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte = echell
  */
 export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCarte = echelle, vise = null } = {}) {
   const selection = j2 ? selectionnerJ2(vue, x, y, echelle, aimant, echelleCarte, vise) : selectionner(vue, x, y, echelle, aimant, PORTEE_STRUCTURE, vise), a = fini(aimant) && aimant > 0 ? aimant : 0;
-  let choisi = null, dMin = Infinity, puceMin = Infinity;
+  let choisi = null, dMin = Infinity, puceMin = Infinity, glyphe = null, dGlyphe = Infinity;
   for (const c of selection.candidats) {
     const d = c.genre === 'epingle' ? c.bord : c.genre === 'epingleRivale' ? Math.max(0, c.distance - RAYON_EPINGLE)
       : c.genre === 'coeur' ? Math.max(0, c.distance - rayonCoeur(vue, c.rang) * echelle)
@@ -287,11 +287,15 @@ export function sousLeDoigt(vue, x, y, echelle, aimant, { j2 = false, echelleCar
           : c.genre === 'site' || c.genre === 'organe' ? Math.max(0, c.distance - c.rayon * echelle)   // (lot I3) le glyphe du site
           : c.distance * echelle;
     if (d > a) continue;
+    if ((c.genre === 'epingle' || c.genre === 'epingleRivale' || c.genre === 'coeur') && d < dGlyphe) { glyphe = c; dGlyphe = d; }
     // entre deux structures à égalité, la puce la plus proche du doigt (la puce est dessinée ; la cellule d'une puce peut
     // être donnée à une autre structure au champ 4, qui serait sinon toujours choisie par l'ordre de la Sélection)
     const puce = c.genre === 'structure' ? distanceCellule(x, y, c.x, c.y) : Infinity;
     if (d < dMin || (d === dMin && choisi !== null && choisi.genre === 'structure' && c.genre === 'structure' && puce < puceMin)) { choisi = c; dMin = d; puceMin = puce; }
   }
+  // (décision 220 d) la structure d'une autre souche répond à une cellule et demie de sa puce, bien plus large qu'un glyphe : une épingle ou un cœur à l'aimant,
+  // plus près du doigt que cette puce, passe devant elle
+  if (choisi !== null && choisi.genre === 'structureAutre' && glyphe !== null && dGlyphe <= choisi.distance * echelle) choisi = glyphe;
   return { choisi, selection };
 }
 

@@ -35,14 +35,14 @@ const MUTATIONS = [
   ['G6', 'un refus sans organisme tu', CT, 'if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {', 'if (false) {', gestes],
   ['G7', 'la Morsure ne reprend pas au jeton rendu', CT, '    rendreMorsure(v);\n', '', gestes],
   ['G8', 'un ordre soumis ne se voit qu\'au tic suivant', CT, 'attendus = [...attendus, o];', 'attendus = [o];', gestes],
-  ['G9', 'le mot « Azur » n\'est plus une cible', CT, 'if (j2 && surAzur(sx, sy, false)) { choisirAzur(); return; }', '', gestes],   // (motif refondu, décision 163 c ; forme d'avant : « if (j2 && azurToile !== null) { »)
+  ['G9', 'le mot « Azur » n\'est plus une cible', CT, 'if (j2 && surAzur(sx, sy, false)) return effet(choisirAzur);', '', gestes],   // (motif refondu, décisions 163 c et 211 a ; forme d'avant : « if (j2 && azurToile !== null) { »)
   ['G10', 'deux touchers sur une épingle ferment sa feuille', CT, 'instant - d.t <= DOUBLE_TOUCHER &&', 'instant - d.t < 0 &&', gestes],
   ['G11', 'Maj ralentit encore', GE, "KeyB: 'lent',", "KeyB: 'lent', ShiftLeft: 'lent',", gestes],
   ['G12', 'le cran de la Retenue attend la trame', HU, 'tenu: k === (feuille.cranChoisi ?? l.cran) };', 'tenu: k === l.cran };', ['tests/gestes-acte2.test.mjs']],
   ['G13', 'la réponse d\'un geste raté sans place au portrait des panneaux', HU, ': d.panneaux ? P.carnet.y - h - 4 : d.alerte', ': d.alerte', fenetre],
   // S1-03, les coups subis
   // (motif refondu, décision 205 e ; forme d'avant : « if (delie && t - ticRupture > APPARIEMENT) { »)
-  ['X1', 'une séparation sans mort reste muette', RE, 'if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) {', 'if (false) {', ressenti],
+  ['X1', 'une séparation sans mort reste muette', RE, 'if (delie >= ROMPU_MIN >= 0 && t - ticRupture > APPARIEMENT) separe(vue, delie);', '', ressenti],
   ['X2', 'une séparation dite en plus de sa rupture', RE, 'export const APPARIEMENT = 10;', 'export const APPARIEMENT = 0;', ressenti],
   ['X3', 'Azur morte ne se dit pas', RE, "annonces.push({ cle: 'rivaleMorte', texte: ligneRivaleMorte(v.souche) });", '', ressenti],
   ['X4', 'Azur dite morte dès que sa voie est à zéro', RE, 'vue.voies[VO_RESTE] === 0 && !(S[b + SO_CELLULES] > 0)', 'vue.voies[VO_RESTE] === 0', ressenti],
@@ -100,7 +100,7 @@ const MUTATIONS = [
   ['C23', 'un réglage peut-être libre refusé sans la règle', CT, 'verrous[p] !== finCommune && verrous[p]', 'verrous[p]', gestes],
   ['C24', 'une Morsure due attend derrière une feuille', CT, 'if (pioche || fantome || question || feuille) { morsureDue', 'if (pioche || fantome || question || feuille) return; if (false) { morsureDue', gestes],
   ['C25', 'une Morsure due sans borne', CT, 'ATTENTE_MORSURE = 120;', 'ATTENTE_MORSURE = Infinity;', gestes],
-  ['C26', 'le message d\'une Morsure due perdu au premier bouton', CT, ": morsureDue ? { cle: 'morsureDue' } : appelsDus", ': appelsDus', gestes],
+  ['C26', 'le message d\'une Morsure due perdu au premier bouton', CT, ": morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus", ': appelsDus', gestes],   // (motif refondu, décision 211-4)
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

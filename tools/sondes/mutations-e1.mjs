@@ -66,11 +66,11 @@ const MUTATIONS = [
     'dm = kFaim * (delie ? fD : 1) * (f > 0 ? f : 0) * mi', 'dm = kFaim * 1 * (f > 0 ? f : 0) * mi', HORLOGE],
   // Quorum
   ['Q1', 'Quorum : plus de cœur provisoire sans gisement', 'src/logique/coeur.js',
-    'if (!surGisement(monde, org, lab) && !quorum(monde, org, lab)) continue;', 'if (!surGisement(monde, org, lab)) continue;', HORLOGE],
+    'if (!surGisement(monde, org, lab) && !quorum(monde, org, lab, T.corpsTaille[lab])) continue;', 'if (!surGisement(monde, org, lab)) continue;', HORLOGE],
   ['Q2', 'Quorum : à la fonte, le trésor passe à l\'autre cœur', 'src/logique/coeur.js',
     'if (placeJeu(monde, org, Pc.cellule, PC.quorum) === 1) {', 'if (false) {', HORLOGE],
   ['Q3', 'Quorum : le seuil de 30 cellules à 20', 'src/logique/coeur.js',
-    'if (monde.travail.corpsTaille[lab] < 30) return false;', 'if (monde.travail.corpsTaille[lab] < 20) return false;', HORLOGE],
+    'if (taille < 30) return false;', 'if (taille < 20) return false;', HORLOGE],
   // Trésor gonflé
   ['T1', 'Trésor gonflé : le plafond sans le facteur plafondTresor', 'src/logique/coeur.js',
     'const base = base0 * placeJeu(monde, org, H !== undefined ? H.cellule : -1, PC.plafondTresor);', 'const base = base0;', HORLOGE],

@@ -10,12 +10,16 @@ import * as COEUR from '../tools/sondes/coeur-acte2-191.mjs';
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
 const releve = nom => readFileSync(new URL(`../docs/v2/s1/releves/${nom}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l));
 
-test('fumée : tools/sondes/poussee-180.mjs (critères 180-1 et 180-2) — Premier contact, plan « assaut », graine 267 : celle du tic 1 260, qu\'aucun passage libre ne mène à son épingle, est refusée ; celle du tic 1 920 fait douze cellules ; le résumé compte à part les passages ouverts, et les refus des autres', async () => {
+test('fumée : tools/sondes/poussee-180.mjs (critères 180-1 et 180-2) — Premier contact, plan « assaut », graine 267 : celle du tic 1 260, qu\'aucun passage libre ne mène à son épingle, est refusée ; celle du tic 2 580 fait huit cellules ; le résumé compte à part les passages ouverts, et les refus des autres', async () => {
   // (refondu, décision 197 b : une Poussée dont le passage est bouché se refuse sans payer. Forme d'avant, graine 2 : celle du tic 1 920, passage fermé, faisait cinq cellules,
   // [1920, false, 5, 5, 4, 4] ; et un passage bouché payait quand le code était 0)
-  const L = await POUSSEE.essayer('assaut', 267, { fin: 1921 }), P = L.filter(l => !l.bouche);
-  assert.deepEqual(P.map(p => [p.tic, p.ouvert, p.n, p.faites, p.avec.length, p.sans.length]), [[1260, false, 0, 0, 4, 4], [1920, true, 12, 12, 4, 4]], JSON.stringify(P));
-  assert.ok(L.filter(l => l.bouche).length >= 4 && L.filter(l => l.bouche).every(l => l.code !== 0 && l.paye === 0), 'un passage bouché se refuse, et ne paie rien');
+  // (refondu, décision 199 b : les Appels vont droit, la partie change ; celle du tic 1 920, au passage ouvert, n'y gagnerait rien et se refuse aussi. Forme d'avant : jusqu'au tic 1 921,
+  // [1920, true, 12, 12, 4, 4])
+  const L = await POUSSEE.essayer('assaut', 267, { fin: 2581 }), P = L.filter(l => !l.bouche);
+  assert.deepEqual(P.map(p => [p.tic, p.ouvert, p.n, p.faites, p.avec.length, p.sans.length]), [[1260, false, 0, 0, 4, 4], [1920, true, 0, 0, 4, 4], [2580, true, 8, 8, 4, 4]], JSON.stringify(P));
+  // (elles étaient toutes à la graine 267 avant la décision 199 b ; la 269 en ajoute six aux trois qui y restent)
+  const B = [...L, ...await POUSSEE.essayer('assaut', 269, { fin: 1921 })].filter(l => l.bouche);
+  assert.ok(B.length >= 4 && B.every(l => l.code !== 0 && l.paye === 0), 'un passage bouché se refuse, et ne paie rien');
   const o = { graine: 1, tic: 1, ouvert: true, depart: 12, n: 15, faites: 14, avec: [3, 4, 0, 0], sans: [9, 9, 9, 3], loin: [2, 1] }, b = { bouche: true, code: 39, paye: 0 };
   const r = POUSSEE.resumer([o, { ...o, avec: [8, 8, 9, 9], loin: [0, 0] }, { ...o, faites: 0, n: 0 }, { ...o, ouvert: false, depart: -1, loin: [0, 0] }, b, { ...b, code: 0, paye: 3 }]);
   assert.deepEqual([r.poussees, r.ouvertes, r.payees, r.cellules, r.loin], [4, 3, 2, 14, [2, 1]]);
@@ -35,7 +39,7 @@ test('fumée : tools/sondes/coeur-acte2-191.mjs (191 a) joue une graine du Déda
 });
 test('fumée : tools/sondes/mutations-t2b1a.mjs porte le chemin de la Poussée (P), son écran (E), le cœur (C) et la fenêtre (F) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les a toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t2b1a.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
-  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = [['P', 23], ['E', 16], ['C', 22], ['F', 9]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`));
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), ids = [['P', 23], ['E', 16], ['C', 22], ['F', 9]].flatMap(([c, n]) => Array.from({ length: n }, (_, k) => `${c}${k + 1}`)).filter(id => id !== 'C16');   // (C16 ôtée, lot T2b-6 : [Cœur] se tait)
   assert.deepEqual(l.map(m => m.id), ids); assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-t2b1a.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
   const R = releve('t2b1a-mutations'); assert.deepEqual(R.filter(m => m.prise !== true || m.invalide !== false).map(m => m.id), [], 'aucune ne survit'); assert.deepEqual(R.map(m => m.id), ids);
