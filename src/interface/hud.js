@@ -18,7 +18,7 @@ import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS 
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { STYLE_DOIGT } from './feuille-doigt.js';
 import { insecable } from './textes/typographie.js';
-import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleReprise, appelsMordent, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, apresRendu, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
+import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleReprise, appelsMordent, feuilleBranche, feuilleAttendue, ligneBrasMort, feuilleBras, REFUS_BRAS, effetRetracter, renverra, BRAS_NOURRIT, apresRendu, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -79,6 +79,7 @@ import { conseilDe } from './conseil.js';
 import { FANTOME_SAUVEE, BP_STOCK_P, BP_POURRI_P, BP_PLEIN, BP_SEUL, OR_ORDRE, OR_DABORD, OR_SERVIE, OR_SANS_PROGRES, OR_JALON, OR_NB_JALONS, OR_LARGEUR, CT_LARGEUR, CT_TENUE, CT_PRESSION, AF_MEURENT, AF_TOMBENT } from './lecteur-trame.js';
 import { contactDe, marcheDuCoeur, departEnSecondes, ordreDuCoeur, coeurAttendCorps, coeurCoupe, auDelaApercu, coeurRepu, coeurCache, estReste, resteUse, lireTresor, seuleRivale } from './vue-ecran.js';
 import { JAMAIS, appelsEnRoute, brasDeMorsure, brasRalentis, epinglePremiere, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, pousseePossible, segmentCoupe, cellulesDePoussee } from './offre.js';
+import { lireRetrait } from './retrait.js';
 import { appelDuSol, refusCouvert, soucheDe, surSonCoeur, PORTEE_COEUR } from './visee.js';
 import { boutsDuFilet } from './filet-coeur.js';
 import { parade, seTranche } from './parer.js';
@@ -1461,7 +1462,7 @@ function appelIci(vue, feuille, notions, causes) {
  * (S1-2c3, décision 173 a, 2) Elle ne compte plus alors qui meurt : « meurent : 2 à toi · 1 à Azur », les morts d'un pouls, disait que la Morsure
  * prend, deux lignes sous « Elle tient ici » ; ce qui tombe, l'Humeur et le jeton restent.
  */
-export function texteFantome(vue, c) {
+export function texteFantome(vue, c, appels = null) {
   const nom = nomActeFantome(c), A = vue.pause, F = vue.additionFantome, tient = neprendPas(vue, c);
   // (décision 236 b) une coupe dit d'abord qui est coupé ; forme d'avant : « Trancher », pour ton bras comme pour celui d'Azur
   const tete = c.type === 'couper' ? `${quiEstCoupe(soucheCoupee(vue, c))} · ` : nom ? `${nom} · ` : '';
@@ -1484,8 +1485,9 @@ export function texteFantome(vue, c) {
   // (décision 190 h) une coupe qui tue laisse une plaie où rien ne naît, chez toi non plus : le joueur neuf l'apprenait quand ses bras s'y arrêtaient
   const plaie = c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ? `\n${PLAIE_DE_COUPE}` : '';
   // (T2b-1b, 5) [Rétracter] : les cellules qui partent, et ce que leur fonte rend au corps (champ 45). (T3-2) Les quatre termes ne s'y ajoutent plus : ce sont ceux du premier pouls de la fonte, et leurs
+  // (T2b-20, 257 b) et de quel côté de ton cœur, et l'Appel qui renverrait ce bras (`appels` : ceux que le contrôle offre de lever ; sans lui, retrait.js)
   // Pertes, la chair qui brûle, sont déjà ôtées de ce qui est rendu. Forme d'avant : « Rétracter · Pertes : 3 S de plus », sur la ligne du dessus
-  const R = vue.apercuActe, rentre = c.type === 'rendre' && R !== undefined && R[AA_CODE] === COMMANDES.rendre && R[AA_X] > 0 ? `${effetRetracter(R[AA_X], R[AA_K1] / 1000, R[AA_K2] === 1)}${suiteRendu(R)}` : '';
+  const R = vue.apercuActe, retrait = lireRetrait(vue, c), renvoient = appels ?? retrait.appels, rentre = c.type === 'rendre' && R !== undefined && R[AA_CODE] === COMMANDES.rendre && R[AA_X] > 0 ? `${effetRetracter(R[AA_X], R[AA_K1] / 1000, retrait.cote)}${suiteRendu(R)}${renvoient.length > 0 ? `\n${renverra(renvoient.map(a => a.rang))}` : ''}` : '';
   // (T3-3, décision 242 b) une coupe qui fait naître un second cœur le dit avant : champ 45, le pouls joué
   const promis = c.type === 'couper' && R !== undefined && R[AA_CODE] === COMMANDES.couper && R[AA_K1] > 0 ? `\n${secondPromis(soucheCoupee(vue, c), Math.round(R[AA_K1] / 10), R[AA_X] === 1)}` : '';
   return `${tient ? `${MORSURE_TIENT}\n` : ''}${rentre || `${tete}${termes}`}${suite ? `\n${suite}` : ''}${promis}${plaie}`;
@@ -1669,8 +1671,12 @@ function feuilleJ2(vue, feuille, { notions, actes = ['devorer', 'epargner'], u1 
       const n = feuille.couture.cellules, q = feuille.prise ?? null, mordent = q !== null && q.mordent > 0; if (mordent) causes.push(`${appelsMordent(q.mordent)}.`);
       return avec(q !== null && !mordent ? feuilleReprise(n, q.rang) : feuilleCouture(n), [mordent ? { ...decision('recoudre'), inactif: true } : decision('recoudre'), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]);
     }
-    // (T2b-1b, 5) un bras de ton corps qui ne mène à rien, sans forme sous le doigt
-    case 'branche': return avec(feuilleBranche(feuille.n), ouverte('rendre') ? [decision('retracter')] : []);
+    // (T2b-1b, 5) un bras de ton corps, sans forme sous le doigt
+    case 'branche': {
+      // (254 b 3, 257) un bras vivant aussi, ou pourquoi il ne se rétracte pas (retrait.js) ; touché à côté de lui, ou sur un trou étroit, l'Appel ici reste offert
+      const a = ouverte('appel') ? appelDuSol(vue, feuille.sol ?? null) : null, f = feuille.refus !== null ? REFUS_BRAS[feuille.refus] : feuille.vif ? feuilleBras({ ...feuille, appels: feuille.appels.map(q => q.rang) }) : feuilleBranche(feuille.n);
+      return avec(f, [...(feuille.refus === null && ouverte('rendre') ? [decision('retracter')] : []), ...(a !== null && a.cible !== null ? [decision(a.nom)] : [])]);
+    }
     case 'rivale': {
       const r = feuilleRivale(vue, feuille.org);
       if (!r) return null;
@@ -3286,10 +3292,11 @@ function modeleJ2(m, vue, e, d, notions, actes, chiffres, menaces = AUCUNE, t = 
   const defaut = e.fantome ? defautPortee(vue, e.fantome) : null;
   m.fantome = !e.fantome ? null : defaut !== null
     ? { nom: nomActeFantome(e.fantome), texte: texteLoin(vue, e.fantome, defaut), appelJusquici: texteBouton(surSonCoeur(vue, e.fantome.cible, e.fantome.x, e.fantome.y) ? 'appelCoeur' : 'appelJusquici'), confirmer: texteBouton('mordreQuandMeme'), inactif: false }
-    : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome), confirmer: texteBouton(e.appelIci ? 'mordre' : 'confirmer'), inactif: confirmerInactif(vue, e.fantome) };
+    : { nom: nomActeFantome(e.fantome), texte: texteFantome(vue, e.fantome, e.renvoient ?? null), confirmer: texteBouton(e.appelIci ? 'mordre' : 'confirmer'), inactif: confirmerInactif(vue, e.fantome) };
   // (décision 186 a) au portrait, la bande couvre la fiche du cœur jusqu'à « Pourquoi » : elle dit elle-même les pas, le prix et la durée
   if (d.portrait && m.fantome !== null && e.fantome.type === 'deplacerCoeur' && m.feuille?.trajet) m.fantome.texte = `${m.feuille.trajet}\n${m.fantome.texte}`;
   if (e.appelIci && defaut === null && m.fantome !== null) m.fantome.appelIci = texteBouton(e.appelIci);
+  if (e.renvoient?.length > 0 && m.fantome !== null) m.fantome.leverRetracter = texteBouton('leverRetracter');   // (257 b)
   // (décision 236 b) le trait croise les deux corps : le même bouton, d'un corps à l'autre ; sans Appel libre, la rivale reste, et rien ne se confirme
   if (e.autreCorps && m.fantome !== null) {
     m.fantome.autreCorps = plutot(soucheCoupee(vue, e.autreCorps));

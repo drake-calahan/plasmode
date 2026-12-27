@@ -105,6 +105,7 @@ import { ETIQUETTES } from './textes/eveil.js';
 import { ORDRE_COUTURE, couture } from './couture.js';
 import { appelQuiRecoud, appelsQuiMordent } from './recoudre.js';
 import { brancheMorte, partTouchee } from './branche.js';
+import { lireBras, lireRetrait } from './retrait.js';
 import { coupeAnnoncee, parade, paradeTracee, seTranche } from './parer.js';
 import { nomDuBouton } from './appui-bouton.js';
 import { JAMAIS, appelsEnRoute, epinglePremiere, nomDeStructure, normaleA, refusCoupe, refusDabord, refusPoussee, refusTenir, autreCorps, coupeDuTrait, segmentCoupe, traitALaPortee } from './offre.js';
@@ -157,6 +158,7 @@ export const LENTILLE_TRACES = 4;
 export { RANGEES } from './rangees.js';
 export { DEMI_COUPE } from './offre.js';
 /** (décision 155 d) les actes dont l'aperçu refusé se ferme et dit la cause (apercuRefuse). */
+const SANS_APPEL_A_LEVER = Object.freeze([]);
 const APERCUS_ACTE_I = new Set(['mordre', 'pousser', 'rendre', 'couper', 'traiter']);
 export { RAYON_COUPE } from './offre.js';
 /** (J2, décision 91 a, J2-60) L'appui long (ms) qui ouvre la feuille du corps, même sur un gisement ; son jeu (px). */
@@ -658,6 +660,7 @@ export function creerControle({
     if (p === PROPRIO_MUR) return null;
     if (p === JOUEUR) { const f = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w); return f === null || !montre(f) ? null : { cible: f, nette: true }; }
     const cible = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
+    if (cible !== null && !montre(cible) && formes.candidats.length === 0 && brasPres(w) >= 0) return null;   // (257) tout contre un bras, le toucher suivant ouvrira sa feuille
     return cible === null ? null : { cible, nette: montre(cible) };
   }
   // Le toucher qui ferme un état : l'Appel s'il vise un flocon montré ; sinon `mot` s'il visait le sol. (décisions 157 b, 254 b 2)
@@ -680,6 +683,13 @@ export function creerControle({
     if (commande.type === 'pousser' && feuille !== null && !estPortrait(camera)) garderAuDessus(camera, feuille.x + 0.5, feuille.y + 0.5, hFeuille() + HAUTEUR_BANDE);
   }
   const offreCoupe = () => (fantome !== null && coupeOfferte !== null && coupeOfferte.acte === fantome ? coupeOfferte : null);
+  // (257 b) les Appels qui renverraient le bras que l'aperçu en attente rétracte (retrait.js), sans ceux que tu lèves déjà ; la même liste tant que rien ne change
+  let renvoientDe = null, renvoientLus = [];
+  function quiRenvoient() {
+    if (vue === null || fantome === null || fantome.type !== 'rendre') return SANS_APPEL_A_LEVER;
+    const l = lireRetrait(vue, fantome).appels; if (l !== renvoientDe || renvoientLus.some(a => enLevee(a.numero))) { renvoientDe = l; renvoientLus = l.filter(a => !enLevee(a.numero)); }
+    return renvoientLus;
+  }
   const offertIci = () => (fantome !== null && appelOffert !== null && appelOffert.acte === fantome ? appelOffert.cible : null);
 
   function ouvrirFeuille(c, puces) {
@@ -882,28 +892,28 @@ export function creerControle({
     const a = attendue(o => la(o.x, o.y)); if (a !== null) return effet(() => ouvrirAttendue(a));   // (T2b-11) forme d'avant : « Un Appel part déjà vers ce flocon », et rien à toucher
     return effet(() => appel(c), c);
   }
-  // (décision 157 d) Le toucher sur son corps qui recoud : sur une part détachée (ou le corps relié à l'aimant d'elle), l'Appel va sur
-  // le bord de cette part qui fait face au corps relié ; sur le bord d'un trou étroit entre deux bras, au milieu du trou, s'il est à
-  // l'aimant du doigt. Null s'il n'y a rien à recoudre. Forme d'avant : la feuille d'une structure, ou « C'est ton corps ».
-  function lireRecoudre(w, echelle) {
-    const W = vue.W, x = Math.floor(w.x), y = Math.floor(w.y), i = y * W + x, r = echelle > 0 ? aimant() / echelle : 0;
+  // (décision 157 d) Le toucher sur une part détachée de ton corps la recoud : l'Appel va sur le bord de cette part qui fait face au corps relié ; null ailleurs. (257) Sur le corps relié, tout près d'elle ou au
+  // bord d'un trou étroit entre deux bras, ce même Appel s'offre sur la feuille du bras (recoudreIci). Formes d'avant : la feuille d'une structure, ou « C'est ton corps » ; puis l'Appel, qui partait aussi d'un bras relié
+  function lireRecoudre(w) {
+    const W = vue.W, i = Math.floor(w.y) * W + Math.floor(w.x);
     if (vue.proprio[i] !== JOUEUR) return null;
-    if (vue.delieN >= 1) {
-      let bord = bordARecoudre(vue, i), dMin = Infinity;
-      if (bord < 0) for (let v = Math.max(0, Math.floor(w.y - r)); v <= Math.min(vue.H - 1, Math.floor(w.y + r)); v++) for (let u = Math.max(0, Math.floor(w.x - r)); u <= Math.min(W - 1, Math.floor(w.x + r)); u++) {
-        const d = Math.hypot(Math.max(u - w.x, 0, w.x - u - 1), Math.max(v - w.y, 0, w.y - v - 1));
-        if (d > r || d >= dMin || vue.proprio[v * W + u] !== JOUEUR) continue;
-        const b = bordARecoudre(vue, v * W + u);
-        if (b >= 0) { bord = b; dMin = d; }
-      }
-      if (bord >= 0) return lireUnique({ x: bord % W, y: (bord - bord % W) / W, typeAppel: 'etendue' }, (u, v) => bordARecoudre(vue, v * W + u) >= 0);
-    }
+    const bord = vue.delieN >= 1 ? bordARecoudre(vue, i) : -1;
+    if (bord >= 0) return lireUnique({ x: bord % W, y: (bord - bord % W) / W, typeAppel: 'etendue' }, (u, v) => bordARecoudre(vue, v * W + u) >= 0);
     // (décision 157 m) une part qui vit de son second cœur : au milieu du passage libre, celui que la commande accepte
     const q = passageVersPart(vue, i);
-    if (q !== null) return lireUnique({ x: q.x, y: q.y, typeAppel: 'etendue' }, (u, v) => Math.max(Math.abs(u - q.x), Math.abs(v - q.y)) <= Math.max(4, q.n >> 1));
-    const t = trouPres(vue, i);
-    if (t === null || Math.hypot(t.x + 0.5 - w.x, t.y + 0.5 - w.y) > r + 0.5) return null;
-    const c = { x: t.x, y: t.y, typeAppel: 'etendue' }; return effet(() => appel(c), c);
+    return q === null ? null : lireUnique({ x: q.x, y: q.y, typeAppel: 'etendue' }, (u, v) => Math.max(Math.abs(u - q.x), Math.abs(v - q.y)) <= Math.max(4, q.n >> 1));
+  }
+  // la cible de l'Appel qui recoudrait ton corps relié au point du monde `w`, à l'aimant du doigt : le bord d'une part détachée, ou le milieu d'un trou étroit ; null sans elle
+  function recoudreIci(w, echelle) {
+    const W = vue.W, r = echelle > 0 ? aimant() / echelle : 0; let bord = -1, dMin = Infinity;
+    if (vue.delieN >= 1) for (let v = Math.max(0, Math.floor(w.y - r)); v <= Math.min(vue.H - 1, Math.floor(w.y + r)); v++) for (let u = Math.max(0, Math.floor(w.x - r)); u <= Math.min(W - 1, Math.floor(w.x + r)); u++) {
+      const d = Math.hypot(Math.max(u - w.x, 0, w.x - u - 1), Math.max(v - w.y, 0, w.y - v - 1));
+      if (d > r || d >= dMin || vue.proprio[v * W + u] !== JOUEUR) continue;
+      const b = bordARecoudre(vue, v * W + u); if (b >= 0) { bord = b; dMin = d; }
+    }
+    if (bord >= 0) return { x: bord % W, y: (bord - bord % W) / W, typeAppel: 'etendue' };
+    const t = trouPres(vue, Math.floor(w.y) * W + Math.floor(w.x));
+    return t === null || Math.hypot(t.x + 0.5 - w.x, t.y + 0.5 - w.y) > r + 0.5 ? null : { x: t.x, y: t.y, typeAppel: 'etendue' };
   }
   // (décision 157 m) un Appel tiré sur la part d'un second cœur : là où il la recoud ; ailleurs, la cible même
   function versPart(c) {
@@ -996,7 +1006,7 @@ export function creerControle({
     const k = croixRompue(sx, sy);
     if (k === null) return null;
     const c = coutureMemo(k);
-    if (c === null || c.refus !== null) { const e = lireSol(w, camera.echelle); return effet(() => { e.faire(); if (c !== null || !k.boucle) direCouture(c); }, e.appel); }   // (211-6) les deux bouts d'une petite boucle se rejoignent tout près : couture n'y voit qu'un bras
+    if (c === null || c.refus !== null) { if (celluleDuBras(w, 0) >= 0 && vue.proprio[Math.floor(w.y) * vue.W + Math.floor(w.x)] === JOUEUR) return null; const e = lireSol(w, camera.echelle, true); return effet(() => { e.faire(); if (c !== null || !k.boucle) direCouture(c); }, e.appel); }   // (211-6) les deux bouts d'une petite boucle se rejoignent tout près : couture n'y voit qu'un bras
     return effet(() => ouvrirCroix(k, c, w), null, c);
   }
   function ouvrirCroix(k, c, w) {
@@ -1008,23 +1018,29 @@ export function creerControle({
   // sol nu ne mènerait à rien ; un flocon où il reste à manger, une tache ou une odeur sous le doigt passent avant
   const PORTEE_BRAS = 1.25;
   function brasMort(w, r = PORTEE_BRAS) {
-    if (!j2 || !ouverte('rendre')) return null;
+    const m = celluleDuBras(w, r); if (m < 0) return null;
+    const n = longueurMorte(vue, m % vue.W, (m - m % vue.W) / vue.W);
+    return n === 0 ? null : { x: m % vue.W, y: (m - m % vue.W) / vue.W, n };
+  }
+  // (254 b 3, 257) La cellule de ton corps dont un toucher en `w` ouvre la feuille, vivante ou morte : sous un doigt, à PORTEE_BRAS près ; une souris et la croix visent la cellule même. −1 sans elle
+  const brasPres = w => celluleDuBras(w, genre === 'doigt' ? PORTEE_BRAS : 0);
+  // la cellule de ton corps sous le point `w`, ou la plus proche sur le sol, à `r` cellules au plus ; −1 sans elle, ou là où [Rétracter] est fermé
+  function celluleDuBras(w, r) {
+    if (!j2 || !ouverte('rendre')) return -1;
     const { W, H } = vue, x = Math.floor(w.x), y = Math.floor(w.y);
     let m = x >= 0 && y >= 0 && x < W && y < H && vue.proprio[y * W + x] === JOUEUR ? y * W + x : -1;
     if (m < 0) {
       const c = cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
       // (la réunion) le sol d'un flocon vide aussi : le bras mort mène d'ordinaire au sien, et un Appel n'y prendrait rien
       const g = gisementDe(vue, y * W + x), vide = g >= 0 && vue.gisements[g * GI_LARGEUR + GI_RESTE] <= 0 && c !== null && gisementDe(vue, c.y * W + c.x) === g;
-      if (c === null || (!vide && (c.typeAppel !== 'etendue' || c.x !== x || c.y !== y)) || tacheDe(vue, y * W + x) >= 0) return null;
+      if (c === null || (!vide && (c.typeAppel !== 'etendue' || c.x !== x || c.y !== y)) || tacheDe(vue, y * W + x) >= 0) return -1;
       let dm = r * r;
       for (let v = Math.max(0, Math.floor(w.y - r)); v <= Math.min(H - 1, Math.floor(w.y + r)); v++) for (let u = Math.max(0, Math.floor(w.x - r)); u <= Math.min(W - 1, Math.floor(w.x + r)); u++) {
         const d = (u + 0.5 - w.x) * (u + 0.5 - w.x) + (v + 0.5 - w.y) * (v + 0.5 - w.y);
         if (vue.proprio[v * W + u] === JOUEUR && d <= dm) { dm = d; m = v * W + u; }
       }
-      if (m < 0) return null;
     }
-    const n = longueurMorte(vue, m % W, (m - m % W) / W);
-    return n === 0 ? null : { x: m % W, y: (m - m % W) / W, n };
+    return m;
   }
   // ses cellules, refaites au plus une fois par dizaine de tics ; 0 : ce bras sert
   let morteLue = 0, morteCle = '';
@@ -1033,7 +1049,15 @@ export function creerControle({
     if (cle !== morteCle) { morteCle = cle; const b = brancheMorte(v, x, y); morteLue = b === null ? 0 : b.length; }
     return morteLue;
   }
-  function ouvrirBranche(b) { ouvrirFeuille({ genre: 'branche', x: b.x, y: b.y }, []); feuille = { ...feuille, n: b.n }; }
+  // (254 b 3, 257) Le bras de la cellule `m` de ton corps, touché en `w` : sa feuille, ce qu'il nourrit et [Rétracter], ou pourquoi il ne se rétracte pas ; touché à côté de lui, ou là où un Appel recoudrait,
+  // [Appel ici] reste offert. Relu au plus une fois par dizaine de tics
+  let brasLu = null, brasCle = '';
+  function relireBras(v, x, y) { const cle = `${Math.floor(v.tic / 10)} ${x} ${y}`; if (cle !== brasCle) { brasCle = cle; brasLu = lireBras(v, x, y); } return brasLu; }
+  function ouvrirBras(m, w) {
+    const x = m % vue.W, y = (m - x) / vue.W, b = relireBras(vue, x, y); if (b.refus === 'part') { dire('corps'); return; }
+    const u = Math.floor(w.x), v = Math.floor(w.y), c = vue.proprio[v * vue.W + u] === JOUEUR ? recoudreIci(w, camera.echelle) : cibleAppel(vue, w.x, w.y, camera.echelle, aimant(), w);
+    ouvrirFeuille({ genre: 'branche', x, y }, []); feuille = { ...feuille, ...b, ...(c === null ? null : { sol: { x: u, y: v, cible: c, flocon: -1, proche: true } }) };
+  }
   // (172 b, 1) la rivale d'un glisser douteux, sa peau et la tienne sous le doigt `w` ; null sans doute, ou là où la Morsure est fermée
   const doute = w => (j2 && ouverte('morsure') ? glisserDouteux(vue, w, camera.echelle, aimant()) : null);
   // la cible d'un Appel encore bonne, ou la cellule libre la plus proche d'elle ; un flocon que ton corps tient se vise dans ton corps
@@ -1352,15 +1376,18 @@ export function creerControle({
   // Un toucher hors de toute forme, au point du monde w : l'Appel sur le sol, la tache ou le flocon révélé ; rien dehors, sur
   // un mur, ni sur son corps, sauf sur un flocon révélé : une cellule de son disque, ou le cercle que la lentille dessine
   // (rayon + ½, floconDessine) ; sans l'aimant, qui n'attire que depuis le dehors.
-  function lireSol(w, echelle) {
+  function lireSol(w, echelle, croix = false) {
     const x = Math.floor(w.x), y = Math.floor(w.y);
     if (!(x >= 0 && y >= 0 && x < vue.W && y < vue.H)) return effet(() => dire('dehors'));
     const i = y * vue.W + x, p = vue.proprio[i];
     if (p === PROPRIO_MUR) return effet(() => dire('mur'));
     if (p === JOUEUR) {
+      // (257) un flocon vide n'appelle plus rien, et tout ton corps relié ouvre la feuille de son bras. Forme d'avant : l'Appel y partait, au milieu d'un trou étroit aussi, et le reste disait « C'est ton corps »
       const c = gisementDe(vue, i) >= 0 ? { x, y, typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w);
-      return c !== null ? lireAppel(c) : lireRecoudre(w, echelle) ?? effet(() => dire('corps'));
+      if (c !== null && montre(c)) return lireAppel(c);
+      return lireRecoudre(w) ?? (celluleDuBras(w, 0) < 0 ? effet(() => dire('corps')) : effet(() => ouvrirBras(i, w)));
     }
+    const pres = croix ? -1 : brasPres(w); if (pres >= 0) return effet(() => ouvrirBras(pres, w));   // tout contre un bras, sous un doigt
     return lireAppel(cibleAppel(vue, w.x, w.y, echelle, aimant(), w));
   }
 
@@ -1382,8 +1409,8 @@ export function creerControle({
   function feuilleDuCorps(sx, sy) {
     if (!vue || pioche || fantome || lame || feuille || loupe || question) return false;
     const w = pointVise(camera, sx, sy), sel = j2 ? choisirTout(vue, w, camera.echelle, aimant()) : choisir(vue, w, camera.echelle, aimant());
-    const b = sel.candidats.length === 0 ? brasMort(w, Math.max(PORTEE_BRAS, aimant() / camera.echelle)) : null;
-    if (b !== null) { ouvrirBranche(b); return true; }   // (T2b-1b, 5) un bras fin, sous un doigt
+    const b = sel.candidats.length === 0 ? brasMort(w, Math.max(PORTEE_BRAS, aimant() / camera.echelle)) : null, m = b !== null ? b.y * vue.W + b.x : sel.candidats.length === 0 ? celluleDuBras(w, 0) : -1;
+    if (m >= 0 && relireBras(vue, m % vue.W, Math.floor(m / vue.W)).refus !== 'part') { ouvrirBras(m, w); return true; }   // (T2b-1b, 5) un bras fin, sous un doigt ; (257) un bras vivant, sous lui
     if (!sel.candidats.some(c => c.genre === 'structure' || c.genre === 'epingleRivale')) return false;   // (T2b-1b) l'épingle d'une rivale : le toucher, sur un flocon, y pose ton Appel
     ouvrirSous(sx, sy, w, sel);
     return true;
@@ -1394,6 +1421,7 @@ export function creerControle({
   const effet = (faire, appel = null, couture = null) => ({ faire, appel, couture });
   // Un toucher sans état ouvert, au point de l'écran (sx, sy) : la loupe, la feuille du premier candidat, ou le sol.
   function toucherRien(sx, sy) { lireRien(sx, sy).faire(); }
+  const sousMontre = (i, w) => { const c = gisementDe(vue, i) >= 0 ? { x: i % vue.W, y: Math.floor(i / vue.W), typeAppel: 'gisement' } : floconDessine(vue, w.x, w.y, w); return c !== null && montre(c); };
   function lireRien(sx, sy) {
     const w = pointVise(camera, sx, sy), tout = choisir(vue, w, camera.echelle, aimant());
     // (153 e) le mot « Azur » passe avant la carte, comme toute étiquette (163 c) ; l'anneau, après une épingle ou un cœur
@@ -1410,10 +1438,10 @@ export function creerControle({
     if (croisee !== null) return croisee;
     if (j2 && azurToile !== null && azurToile.repere && surAzur(sx, sy, g !== 'epingle' && g !== 'epingleRivale' && g !== 'coeur')) return effet(choisirAzur);
     const mort = formes ? brasMort(w) : null;   // (T2b-1b, 5) sur un flocon vide aussi : il n'y a plus rien à y appeler
-    if (mort !== null && sel.candidats.length === 0) return effet(() => ouvrirBranche(mort));
-    if (mort === null && j2 && appelSurCorps(sel)) return lireSol(w, camera.echelle);
+    if (mort !== null && sel.candidats.length === 0) return effet(() => ouvrirBras(mort.y * vue.W + mort.x, w));
+    if (mort === null && j2 && appelSurCorps(sel) && (sel.proprio !== JOUEUR || sousMontre(sel.cellule, w))) return lireSol(w, camera.echelle);   // (257) un flocon vide sous une forme laisse passer sa feuille
     // (157 d) sur une part détachée, sans autre forme qu'une de ses structures : l'Appel qui la recoud (l'appui long ouvre la feuille)
-    const couds = sel.gisement < 0 && formes && (vue.delieN >= 1 && bordARecoudre(vue, sel.cellule) >= 0 || passageVersPart(vue, sel.cellule) !== null) ? lireRecoudre(w, camera.echelle) : null;
+    const couds = sel.gisement < 0 && formes && (vue.delieN >= 1 && bordARecoudre(vue, sel.cellule) >= 0 || passageVersPart(vue, sel.cellule) !== null) ? lireRecoudre(w) : null;
     if (couds !== null) return couds;
     return sel.candidats.length > 0 ? effet(() => ouvrirSous(sx, sy, w, sel, tout)) : lireSol(w, camera.echelle);
   }
@@ -1848,8 +1876,8 @@ export function creerControle({
       else if (feuille.genre === 'gisement' && colonieDe(v, feuille.numero) < 0) feuille = null;   // (J3) la colonie disparue
       // (T2b-1b, 4) les deux bras se sont joints, ou plus rien ne les joindrait : la feuille de la croix se ferme
       else if (feuille.genre === 'rupture') { const c = v.proprio[feuille.y * v.W + feuille.x] === JOUEUR ? null : coutureMemo(feuille); if (c === null || c.refus !== null) feuille = null; else if (c !== feuille.couture) feuille = { ...feuille, couture: c }; }
-      // (T2b-1b, 5) le bras est parti, ou il mène de nouveau quelque part : sa feuille se ferme ; celle d'une forme garde la forme
-      else if (feuille.genre === 'branche') { const n = longueurMorte(v, feuille.x, feuille.y); if (n === 0) feuille = null; else if (n !== feuille.n) feuille = { ...feuille, n }; }
+      // (T2b-1b, 5) le bras est parti : sa feuille se ferme ; (257) il mène de nouveau quelque part, il pousse : elle le dit. Celle d'une forme garde la forme
+      else if (feuille.genre === 'branche') { const b = relireBras(v, feuille.x, feuille.y); if (b.refus === 'part') feuille = null; else if (b.appels !== feuille.appels) feuille = { ...feuille, ...b }; }
       else if (feuille.genre === 'structure' && (feuille.branche ?? null) === null) poserPart();   // (T3-2) ton cœur a marché
       else if (feuille.genre === 'structure') { const b = feuille.branche, n = longueurMorte(v, b.x, b.y); if (n !== b.n) feuille = { ...feuille, branche: n === 0 ? null : { ...b, n } }; }
       // (lot I3) le site disparu, ou une autre piste sur sa ligne : la feuille se ferme ; voué, il passe à la feuille de l'organe
@@ -2185,7 +2213,8 @@ export function creerControle({
       case 'retracter': {
         if (fantome || !vue || !ouverte('rendre') || !feuille || (feuille.genre !== 'structure' && feuille.genre !== 'branche')) return false;
         const b = feuille.genre === 'branche' ? feuille : feuille.branche ?? null;
-        if (b !== null) { lancer({ type: 'rendre', x: b.x, y: b.y }); return true; }   // (T2b-1b, 5) le bras mort, par sa cellule touchée
+        if (feuille.genre === 'branche' && feuille.refus !== null) return false;   // (257 c) la feuille a dit pourquoi
+        if (b !== null) { lancer({ type: 'rendre', x: b.x, y: b.y }); return true; }   // (T2b-1b, 5) le bras, par sa cellule touchée
         const r = ligneStructure(vue, feuille.numero, feuille.t);
         const part = feuille.part ?? null;
         if (r < 0 || (coeurDans(r) && part?.loin !== true)) return false;
@@ -2250,7 +2279,7 @@ export function creerControle({
         return true;
       }
       case 'appel': case 'appelFlocon': case 'appelCoeur': {
-        if (!fantome && vue && feuille && (feuilleDAutrui(feuille.genre) || feuille.genre === 'rupture')) {
+        if (!fantome && vue && feuille && (feuilleDAutrui(feuille.genre) || feuille.genre === 'rupture' || feuille.genre === 'branche')) {
           const s = appelDuSol(vue, feuille.sol);
           if (s === null || s.nom !== nom) return false;
           // (163 b) un flocon qu'elle couvre tout entier : l'écran dit pourquoi, et la feuille reste
@@ -2405,6 +2434,12 @@ export function creerControle({
         // plaque lui demandait encore de choisir. Forme d'avant : le temps restait arrêté, jusqu'à ▶
         if (c.type === 'traiter' && arretDeLaPage && vitesse === 0) basculerPause();
         return true;
+      }
+      // (décision 257 b) [Lever et rétracter] : le bras d'abord, celui que l'aperçu montrait, puis l'Appel qui le renverrait ; levé d'abord, l'Appel ne tiendrait plus ce bras, qui partirait jusqu'à sa fourche
+      case 'leverRetracter': {
+        const l = quiRenvoient(); if (!fantome || l.length === 0) return false;
+        const c = fantome; fantome = null; feuille = null; soumettre(c); for (const a of l) { soumettre({ type: 'rappeler', epingle: a.numero }); compte.levees++; }
+        confirmerFantome(c); return true;
       }
       // (lot I4, § 3.1 et § 3.2) la feuille de la rivale à l'acte II : [Troc] ouvre la feuille de Troc à l'étape 1
       case 'troc':
@@ -2654,7 +2689,7 @@ export function creerControle({
       message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
-      arme, coeurCourt, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), autreCorps: offreCoupe()?.autre ?? null, sansAppel: offreCoupe()?.sansAppel === true, jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, reglagesTenus, verrous, enVol, surCoeurAzur, surObjectif };
+      arme, coeurCourt, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), autreCorps: offreCoupe()?.autre ?? null, sansAppel: offreCoupe()?.sansAppel === true, renvoient: quiRenvoient(), jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, reglagesTenus, verrous, enVol, surCoeurAzur, surObjectif };
   }
 
   /** Un compteur qui change dès que l'état de l'écran a pu changer (geste, bouton, trame) : la page ne refait la surcouche

@@ -205,6 +205,9 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   jusquici.hidden = true;
   // (décision 254 b 5) un devis se refuse : [Annuler], à côté de [Confirmer], qui garde le bord. Forme d'avant : Échap, ou un toucher ailleurs, que rien n'annonçait
   bouton('action', 'annulerDevis', fantome, ANNULER, () => controle.bouton('annulerDevis'));
+  // (décision 257 b) [Lever et rétracter], quand un Appel encore posé renverrait le bras ; caché sinon
+  const lever = bouton('action', 'leverRetracter', fantome, texteBouton('leverRetracter'), () => controle.bouton('leverRetracter'));
+  lever.hidden = true;
   const confirmer = bouton('action', 'confirmer', fantome, texteBouton('confirmer'), () => controle.bouton('confirmer'));
   // (S1-2c3, décision 172 b, 1) l'Appel que le glisser d'une Morsure pouvait vouloir dire, après [Mordre], l'ordre que le ruban disait ; caché sinon
   const ici = bouton('action', 'appelIci', fantome, texteBouton('appel'), () => controle.bouton('appelIci'));
@@ -660,7 +663,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       // (sprint S1, lot S1-1d, § 3.3 point 5) l'acte, ses termes nommés, qui meurt, l'Humeur et le jeton (texteFantome de hud.js).
       // Avant, écrit ici : « Morsure · + 23 − 8 … · 8 meurent · 3 tombent », « Épargner · Fantôme 40 % » (lot V1, M2)
       texte(fantomeTexte, m.fantome.texte);
-      const loin = m.fantome.appelJusquici !== undefined, aussi = m.fantome.appelIci !== undefined, corps = m.fantome.autreCorps !== undefined, deux = loin || aussi || corps;
+      const loin = m.fantome.appelJusquici !== undefined, aussi = m.fantome.appelIci !== undefined, corps = m.fantome.autreCorps !== undefined, leve = m.fantome.leverRetracter !== undefined, deux = loin || aussi || corps || leve; montrer(lever, leve);
       montrer(jusquici, loin); if (loin) texte(jusquici, m.fantome.appelJusquici); texte(confirmer, m.fantome.confirmer); montrer(ici, aussi); if (aussi) texte(ici, m.fantome.appelIci); montrer(autre, corps); if (corps) texte(autre, m.fantome.autreCorps);
       mesurerBande(m.fantome.texte, deux);
     }

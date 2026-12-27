@@ -74,7 +74,7 @@ function coeursDe(vue) {
   return l;
 }
 /** (T3-2) Les pas de chaque cellule de ton corps à ton cœur le plus proche (−1 : pas reliée), dans le tableau de travail. */
-function pasDuCoeur(vue) { const t = tamponsDe(vue.N); t.pas.fill(-1); t.boule.fill(0); parcourir(vue, coeursDe(vue), t, t.pas); return t.pas; }
+export function pasDuCoeur(vue) { const t = tamponsDe(vue.N); t.pas.fill(-1); t.boule.fill(0); parcourir(vue, coeursDe(vue), t, t.pas); return t.pas; }
 /** (T3-2) La cellule (x, y) de ton corps est-elle assez loin de ton cœur pour n'être que d'un côté de lui ? */
 export const loinDuCoeur = (vue, x, y) => pasDuCoeur(vue)[y * vue.W + x] > RAYON_COEUR;
 /**
