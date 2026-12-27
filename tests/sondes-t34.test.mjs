@@ -64,3 +64,10 @@ test('fumée : la phrase dite trois pouls avant l\'examen est vraie à 8 P près
   const q = T34.jouer('scripte', 'base', 3832, { jeu: 'phrase' }); assert.ok(q.stock > 95 && Math.min(...q.n) >= 60, JSON.stringify([q.stock, q.n])); assert.ok(q.dit[0] <= 6 && Math.abs(q.dit[1] - q.stock) < 10, JSON.stringify(q.dit));
   assert.deepEqual(T34.jeuDe('x13728b1-phrase-r24').plan.ordre, [1, 3, 7, 2, 8]); assert.equal(T34.jeuDe('x13728b1-phrase-r24').repos, 24);
 });
+test('fumée : les paiements — à sa date chacun prend son P au stock, ou la partie est perdue là ; le livre ferme encore', () => {
+  assert.deepEqual(T34.PAIEMENTS.map(([t, q]) => [t / 1800, q]), [[2, 40], [3, 80], [4, 120]]);
+  const r = T34.jouer('scripte', 'base', 3832, { jeu: 'phrase-paie', duree: 3700, pouls: true }), q = r.pouls.map(l => l[C.indexOf('stock')]), a = r.paies[0];
+  assert.equal(a[0], 3600); assert.ok(a[2] === (a[1] >= 40 ? 1 : 0), JSON.stringify(a)); assert.ok(a[1] - q[59] > 0.9 * Math.min(40, a[1]), JSON.stringify([a, q.slice(56, 62)]));
+  assert.ok(r.pouls.every(l => Math.abs(l[C.indexOf('ecart')]) < 0.01), JSON.stringify(r.pouls.map(l => l[C.indexOf('ecart')]).slice(55, 62)));
+  const w = T34.jouer('attend', 'base', 3832, { jeu: 'paie', duree: 3700 }); assert.equal(w.paies[0][2], 0); assert.equal(w.etat, 'perdu'); assert.equal(w.cause, 'paiement 1');
+});
