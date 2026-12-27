@@ -113,7 +113,7 @@ import { jetonsVus, celluleAzur, coeurAzur, gisementDe, tenirAttire, tacheDe, me
 import { CRANS_RETENUE, RAISONS_ANNONCEES, RAISONS_ORGANISME, MONTANTS_ECHANGE, RAISONS_TROC } from './textes/acte2.js';   // (J3) les boutons de la Retenue, dans l'ordre des crans
 import {
   JE_FIN, JE_X, JE_LARGEUR, JE_LIGNES, JE_PREMIER,
-  JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, TYPE_MORSURE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, TJ_ETAT, TJ_LARGEUR, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
+  JOUEUR, PROPRIO_MUR, PROPRIO_LIBRE, VIDE, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, TYPE_MORSURE, CO_X, CO_Y, CO_LARGEUR, CO_LIGNES, TJ_APERCU, TJ_ETAT, TJ_LARGEUR, ST_LARGEUR, ST_TYPE, ST_X, ST_Y,
   ST_LIGNES, VE_D, VE_LARGEUR, ARETE_DX, ARETE_DY, EV_TYPE, EV_A1, EV_A2, EV_A3, EV_LARGEUR, EV_LIGNES, EVENEMENTS, CAUSES_RELIER, PI_ETAT, PI_NOMBRE, PI_OUVERTE, PI_PASSABLE,
   GI_NUMERO, GI_X, GI_Y, GI_RESTE, GI_LARGEUR, GI_LIGNES, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR, TB_VERROU, RAISONS,
   OA_TYPE, VOCATIONS_SITE, ETATS_SITE, COMMANDES, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_RAISON, PP_APERCU, PP_LARGEUR, PP_DETAIL, PS_SOMMETS,
@@ -199,7 +199,7 @@ const SANS_JALON = Object.freeze([]);      // (S1-2c1) l'esquisse vide : la mêm
 export const DELAI_ORDRE = 1500;
 export function creerControle({
   camera, soumettre: sortir = () => {}, regler = () => {}, ralentir = () => {}, hauteurFeuille = HAUTEUR_FEUILLE,
-  notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {},
+  notions = null, actes = ['devorer', 'epargner'], solidite = 0, lancerFantome = () => {}, annulerFantome = () => {}, juger = () => null,
   confirmerFantome = () => {}, choisirCarte = () => {}, besoins = false, traces = false, priorite = false, seuilPoussee = 5, coeurFixe = false, coeurCourt = false, appelDroit = false, motSous = () => null, montrerPart = () => null, montrerUsure = () => null, couverte = () => false,
 } = {}) {
   // (J2) Avec `notions` (les notions et aides ouvertes du lieu), le contrôle suit la table du § 6.2 du J2 ; sans, celle du J1.
@@ -277,12 +277,28 @@ export function creerControle({
   const REGLAGES = new Set(['regler', 'retenue', 'pioche']);
   let ordonne = false, pli = null;
   const dejaOrdonne = v => { for (let r = 0; r < EP_LIGNES; r++) if (v.epingles[r * EP_LARGEUR + EP_NUMERO] > 0) return true; if (v.trajets) for (let h = 0; h < CO_LIGNES; h++) if (v.trajets[h * TJ_LARGEUR + TJ_ETAT] > 0) return true; return false; };
+  // (décision 254 b 4, lot T2b-20) Un ordre a sa réponse au toucher, à l'arrêt comme en marche : `juger(c)`, la règle jouée d'avance par la séance, rend null, ou le refus `{ raison, detail }`. Refusé, il ne part pas : la
+  // ligne dit pourquoi, sans épingle dessinée ni Appel pris. `sauf` : une raison que l'écran sert lui-même. Forme d'avant : à l'arrêt, l'ordre semblait pris, puis tout était rendu à la reprise
+  function refusee(c, sauf = 0) {
+    const r = vue === null ? null : juger(c); if (r === null || r === undefined || r.raison === sauf) return false;
+    poserRefus(COMMANDES[c.type] ?? COMMANDES.autre, r.raison, r.detail, vue.tic); causeDite = false; version++; return true;
+  }
+  // (254 b 4) l'acte pris à l'arrêt dont la carte ne montre rien avant que le temps avance ({ type, tic, trajet, rang, x, y }) : la ligne le nomme, et le trajet du cœur, celui de son aperçu, reste tracé ; null sinon
+  let envoye = null;
+  const SE_VOIENT = new Set(['appeler', 'remplacer', 'prioriser', 'rappeler']);
+  function montrerEnvoi(c) {
+    if (vitesse !== 0 || vue === null || SE_VOIENT.has(c.type) || REGLAGES.has(c.type) || (c.type === 'traiter' && arretDeLaPage)) return;
+    const S = vue.trajets, s0 = TJ_APERCU * TJ_LARGEUR, coeur = c.type === 'deplacerCoeur' && S !== undefined && S[s0 + TJ_ETAT] !== 0;
+    envoye = coeur ? { type: c.type, tic: vue.tic, trajet: S.slice(s0, s0 + TJ_LARGEUR), rang: c.coeur | 0, x: c.x, y: c.y } : { trajet: null, rang: 0, x: 0, y: 0, ...envoye, type: c.type, tic: vue.tic };
+  }
+  // rend faux, et rien ne part, si la règle le refuserait
   const soumettre = (c, points = null) => {
+    if (!REGLAGES.has(c.type) && refusee(c)) return false;
     if (!REGLAGES.has(c.type)) { ordonne = true; pli = null; }
     soumisesAu.set(COMMANDES[c.type] ?? COMMANDES.autre, Math.max(0, ticVu)); attendre(c, points);
     if (prendJeton(c)) { enVol++; if (c.type === 'pousser') rendus++; }
     if (c.type === 'mordre') jusquici = null;
-    accepter(); sortir(c);
+    accepter(); montrerEnvoi(c); sortir(c); return true;
   };
   // (décision 190 f) le geste d'après est accepté, ou son aperçu s'ouvre : le refus d'avant s'en va. Forme d'avant : il restait 9 s de jeu, et tant que durait la pause,
   // « Trop loin pour couper » au-dessus d'une coupe acceptée. Un ordre noté qui part seul, à une trame, n'est pas un geste : il laisse le refus d'après lui
@@ -440,7 +456,7 @@ export function creerControle({
   // le donne à la nouvelle ; sur son corps, une épingle Tenir n'attire pas, elle n'a rien à faire passer d'abord : l'écran dit que c'est fini
   function changerEnTenir(numero, x, y) {
     const garde = premiereAnnoncee() === numero;
-    soumettre({ type: 'remplacer', epingle: numero, x, y, ordre: 'tenir' }); compte.remplacements++;
+    if (!soumettre({ type: 'remplacer', epingle: numero, x, y, ordre: 'tenir' })) return; compte.remplacements++;
     if (garde) { if (tenirAttire(vue, x, y)) devoirDabord(x, y); else dire('dabordOte'); }
   }
   function devoirDabord(x, y) { oublierDabord(); dabordDu = { x, y, tic: vue.tic }; }
@@ -498,7 +514,7 @@ export function creerControle({
     }
     // (161 c) `remplacer` ne pose ni Route ni Relier : l'épingle choisie se lève, et l'ordre part avec le jeton qu'elle rend
     if (q.jalons !== undefined) { soumettre({ type: 'rappeler', epingle: numero }); compte.levees++; appelsDus = [...appelsDus, { ...q, tic: vue.tic }]; message = null; return; }
-    soumettre(remplacement(numero, auCoeur(q))); compte.remplacements++;
+    if (!soumettre(remplacement(numero, auCoeur(q)))) return; compte.remplacements++;
     if (q.dabord) devoirDabord(q.x, q.y);
   }
   // (161 g) la question se referme seule : dès qu'un jeton est libre, l'ordre part, et l'écran le dit ; une Morsure ouvre son aperçu, comme
@@ -766,7 +782,8 @@ export function creerControle({
   // (211-4) `remplace` : l'épingle dont [Remplacer] a rearmé l'ordre ; elle s'en va avec lui, ou lui rend son Appel (repondre), sans question
   function deposer({ remplace = 0, ...c }) {
     const sort = sortAppel();
-    if (rangEpinglePosee(remplace) >= 0) { if (sort !== 'part') { repondre(remplace, c); return; } poster(c); soumettre({ type: 'rappeler', epingle: remplace }); compte.levees++; return; }
+    if (sort !== 'part' && refusee(commandeAppel(auCoeur(c)), RAISONS.aucunJeton)) return;   // (254 b 4) ni question ni attente pour un Appel que la règle refuserait
+    if (rangEpinglePosee(remplace) >= 0) { if (sort !== 'part') { repondre(remplace, c); return; } if (!poster(c)) return; soumettre({ type: 'rappeler', epingle: remplace }); compte.levees++; return; }
     if (sort === 'part') poster(c);
     else if (sort === 'note') { if (c.dabord) oublierDabord(); appelsDus = [...appelsDus, { ...c, tic: vue.tic }]; message = null; accepter(); }
     else poserQuestion(c);
@@ -793,11 +810,13 @@ export function creerControle({
     return h === null ? c : { ...c, ...h };
   }
   const coeurMontre = () => { const i = coeurAzur(vue); return i < 0 ? null : coeurVu(vue, vue.proprio[i]); };
-  function poster(c) {
-    const { x, y, typeAppel, ordre, jalons: js, dabord } = auCoeur(c);
-    if (js !== undefined) soumettre(pointsDe(ordre).commande(js), js); else soumettre(ordre ? { type: 'appeler', x, y, typeAppel, ordre } : { type: 'appeler', x, y, typeAppel });
+  const commandeAppel = ({ x, y, typeAppel, ordre, jalons: js }) => (js !== undefined ? pointsDe(ordre).commande(js) : ordre ? { type: 'appeler', x, y, typeAppel, ordre } : { type: 'appeler', x, y, typeAppel });
+  // rend faux si la règle le refuse : rien n'est parti (254 b 4)
+  function poster(q) {
+    const c = auCoeur(q); if (!soumettre(commandeAppel(c), c.jalons ?? null)) return false;
     compte.appels++;
-    if (dabord) devoirDabord(x, y);
+    if (c.dabord) devoirDabord(c.x, c.y);
+    return true;
   }
   // (contre-s1-2c1.md, m1 ; décision 157 b) L'Appel déjà en route vers la cellule (x, y), vers son flocon, ou dont la goutte dessinée est sous
   // le point `w` (pointVise) : soumis à ce tic (la pause), noté (157 h), ou sous le verrou d'une épingle remplacée. `{ x, y, route, tenir,
@@ -1854,7 +1873,7 @@ export function creerControle({
     if (reglagesTenus !== null && v.tic > ticTenus) partirReglages();
     if (!ordonne) ordonne = dejaOrdonne(v);   // une partie reprise
     if (lecture !== null && !lecture.doigt && solNu(lecture.x, lecture.y)) lecture = null;   // (211 a) ce qu'on lisait n'y est plus
-    if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; rendus = 0; attendus = AUCUN_ATTENDU; porteuseDue = -1; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
+    if (v.tic !== ticVu) { ticVu = v.tic; enVol = 0; rendus = 0; attendus = AUCUN_ATTENDU; envoye = null; porteuseDue = -1; if (feuille !== null && feuille.cranChoisi !== undefined) feuille = { ...feuille, cranChoisi: undefined }; }
     oublierMorts(v);
     // (172 b, 1) la feuille du doute : la cellule du doigt vient d'être prise, son Appel va à la plus proche encore libre
     if (feuille !== null && feuille.sol?.proche === true && feuille.sol.cible !== null) { const c = encoreLibre(feuille.sol.cible); if (c !== feuille.sol.cible) feuille = { ...feuille, sol: { ...feuille.sol, cible: c } }; }
@@ -1952,6 +1971,12 @@ export function creerControle({
     if (raison === RAISONS.ordreInvalide && a3 >= 16) return { relier: { cause: a3 >> 4, cellules: 0 } };
     return raison === RAISONS.jalonHorsDePortee && a3 > RELIER_MAX ? { relier: { cause: CAUSES_RELIER.loin, cellules: a3 } } : null;
   }
+  // le refus du joueur, celui de la trame ou celui que la séance prévoit (254 b 4) ; `a3` : ce que l'événement en porte
+  function poserRefus(a1, raison, a3, tic) {
+    refus = { commande: a1, raison, detail: raison === RAISONS.plaieFraiche || raison === RAISONS.rivaleDevant ? a3 : a1 === COMMANDES.regler && raison === RAISONS.verrou ? vue.tableauBord[TB_VERROU] : 0, tic, ...causeRelier(a1, raison, a3) }; message = null;
+    if (a1 === COMMANDES.regler) reglages = reglagesTenus;
+    rearmer(a1, raison);
+  }
   function refusDuTic(v) {
     for (let r = 0; r < EV_LIGNES; r++) {
       const b = r * EV_LARGEUR;
@@ -1963,9 +1988,7 @@ export function creerControle({
       // (S1, § 2.15 et § 3.2 ; 151 g, 153 d) toute raison d'un refus du joueur est annoncée : celles qui ne portent pas
       // l'organisme, quand elles répondent à une commande que ce contrôle vient de soumettre (FENETRE_REFUS tics)
       if (!RAISONS_ORGANISME.includes(raison) && reponseAttendue(a1, v.tic)) {
-        refus = { commande: a1, raison, detail: raison === RAISONS.plaieFraiche || raison === RAISONS.rivaleDevant ? a3 : a1 === COMMANDES.regler && raison === RAISONS.verrou ? v.tableauBord[TB_VERROU] : 0, tic: v.tic, ...causeRelier(a1, raison, a3) }; message = null;
-        if (a1 === COMMANDES.regler) reglages = reglagesTenus;
-        rearmer(a1, raison);
+        poserRefus(a1, raison, a3, v.tic);
         continue;
       }
       if (!RAISONS_ANNONCEES.includes(raison)) continue;
@@ -2430,7 +2453,7 @@ export function creerControle({
         // (lot I4) un acte d'échange (Tribut, Pacte, Fusionner, Accepter) dont le champ 45 prévoit un refus : grisé
         if (refusPrevuEchange(c)) return false;
         fantome = null; feuille = null;
-        soumettre(c); confirmerFantome(c);
+        confirmerFantome(c); if (!soumettre(c)) return true;   // (254 b 4) l'aperçu fini, la règle répond d'abord ; refusé, la ligne le dit
         // (décision 194 f) Dévorer ou Épargner choisi, la page relance le temps qu'elle avait arrêté pour ce choix : rien d'autre n'attend le joueur, et la
         // plaque lui demandait encore de choisir. Forme d'avant : le temps restait arrêté, jusqu'à ▶
         if (c.type === 'traiter' && arretDeLaPage && vitesse === 0) basculerPause();
@@ -2439,8 +2462,8 @@ export function creerControle({
       // (décision 257 b) [Lever et rétracter] : le bras d'abord, celui que l'aperçu montrait, puis l'Appel qui le renverrait ; levé d'abord, l'Appel ne tiendrait plus ce bras, qui partirait jusqu'à sa fourche
       case 'leverRetracter': {
         const l = quiRenvoient(); if (!fantome || l.length === 0) return false;
-        const c = fantome; fantome = null; feuille = null; soumettre(c); for (const a of l) { soumettre({ type: 'rappeler', epingle: a.numero }); compte.levees++; }
-        confirmerFantome(c); return true;
+        const c = fantome; fantome = null; feuille = null; confirmerFantome(c); if (!soumettre(c)) return true;
+        for (const a of l) { soumettre({ type: 'rappeler', epingle: a.numero }); compte.levees++; } return true;
       }
       // (lot I4, § 3.1 et § 3.2) la feuille de la rivale à l'acte II : [Troc] ouvre la feuille de Troc à l'étape 1
       case 'troc':
@@ -2596,7 +2619,7 @@ export function creerControle({
     }
     const c = cibleRemplacement(sx, sy);
     if (c === null) return { ...non(null, ''), faire: () => { if (proprioSous(cx, cy) === JOUEUR) dire('corps'); else direSansCible(sx, sy); } };
-    return { ...oui(null, c.x, c.y, () => { soumettre({ type: 'remplacer', epingle: numero, x: c.x, y: c.y }); compte.remplacements++; }), appel: c };
+    return { ...oui(null, c.x, c.y, () => { if (soumettre({ type: 'remplacer', epingle: numero, x: c.x, y: c.y })) compte.remplacements++; }), appel: c };
   }
   // La Morsure `m` prend la place de l'épingle `numero` : avec un Appel libre, au même tic ; sinon l'ancienne se lève et la nouvelle part avec son Appel (rendreMorsure). À l'acte II, où elle
   // peut rompre un Pacte, son aperçu garde le dernier mot
@@ -2687,7 +2710,7 @@ export function creerControle({
   function etat() {
     return { feuille, question, loupe, ruban, lecture, pause: vitesse === 0, vitesse, passer: passable(), passe: retour > 0, lent: lents > 0, lentille, nutriment, palier: camera.palier ?? 0, ...compte, objectifPlie: pli ?? ordonne,
       // une Morsure due dit ce qu'elle attend tant qu'elle attend, sous un message plus frais
-      message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : null, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
+      message: message ? copieMessage(message) : morsureDue ? { cle: morsureDue.droit ? 'morsureDeplacee' : 'morsureDue' } : appelsDus.length > 0 ? { cle: 'appelDu' } : envoye !== null ? { cle: 'acteDu', type: envoye.type } : null, envoye, epingle: rangEpinglePosee(epingleChoisie) >= 0 ? epingleChoisie : 0,
       attendus: appelsDus.length === 0 ? attendus : [...attendus, ...appelsDus.map(a => (a.jalons !== undefined ? { genre: 'appel', ordre: a.ordre, x: a.x, y: a.y, jalons: a.jalons } : { genre: 'appel', x: a.x, y: a.y }))], lame,
       // (S1-2c1, décision 161) la barre et l'esquisse, l'aperçu de l'ordre visé, la croix du clavier
       arme, coeurCourt, jalons, jalonRefuse, visee, croix, clavier: clavier && lettres, raccourcis: lettres, boutTrait, fantome, appelIci: offertIci() === null ? null : nomAppel(offertIci()), autreCorps: offreCoupe()?.autre ?? null, sansAppel: offreCoupe()?.sansAppel === true, renvoient: quiRenvoient(), jusquici, pioche: pioche ? { ...pioche } : null, refus: refus ? { ...refus } : null, causeDite: causeDite && (message !== null || refus !== null), reglages, reglagesTenus, verrous, enVol, surCoeurAzur, surObjectif };

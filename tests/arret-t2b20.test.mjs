@@ -47,9 +47,9 @@ function sol(b, loin) {
 }
 
 test('254 b 4 : la séance dit d\'avance la réponse de la règle, et c\'est celle du tic suivant ; la partie n\'en change pas d\'un octet', () => {
-  const b = page('dedale'), { W, H } = b.vue; let refus = 0, pris = 0;
-  for (let k = 0; k < 24; k++) {
-    const x = 3 + (k * 37) % (W - 6), y = 3 + (k * 53) % (H - 6), c = { type: 'appeler', x, y, typeAppel: 'etendue' }, e = empreintePartie(b.P), r = b.S.juger(c); assert.equal(empreintePartie(b.P), e, 'juger ne joue rien');
+  const b = page('dedale'), { W, H } = b.vue, [cx, cy] = b.coeur(); let refus = 0, pris = 0;
+  for (let k = 0; k < 20; k++) {   // en spirale autour de ton cœur, jusqu'au bord du lieu
+    const x = Math.max(0, Math.min(W - 1, Math.round(cx + 4 * k * Math.cos(2.4 * k)))), y = Math.max(0, Math.min(H - 1, Math.round(cy + 4 * k * Math.sin(2.4 * k)))), c = { type: 'appeler', x, y, typeAppel: 'etendue' }, e = empreintePartie(b.P), r = b.S.juger(c); assert.equal(empreintePartie(b.P), e, 'juger ne joue rien');
     const J = page('dedale'); J.S.soumettre(c); const n = mondeDe(J.P).evenements.length; avancerPartie(J.P, 1); const f = mondeDe(J.P).evenements.slice(n).find(q => q.type === 'refus' && q.org === JOUEUR) ?? null;
     assert.equal(r?.raison ?? 0, f?.code ?? 0, `${x}, ${y}`); if (r === null) pris++; else refus++;
   }
@@ -81,7 +81,7 @@ test('254 b 4 : pris, l\'Appel se montre comme avant ; à la reprise il est pos�
 
 test('254 b 4 : [Remplacer] vers un endroit refusé garde l\'épingle, et le dit', () => {
   const b = page('dedale'), a = sol(b, false); b.toucher(a); b.jouer(2); assert.equal(b.epingles(), 1); const c = sol(b, true); b.soumis.length = 0; b.ctl.bouton('pause');
-  b.toucher(a); assert.equal(b.ctl.etat().feuille?.genre, 'epingle'); assert.ok(b.ctl.bouton('remplacer')); b.toucher(c); assert.deepEqual(b.soumis, []); assert.equal(b.ctl.etat().refus?.raison, RAISONS.horsDePortee);
+  b.toucher(a); assert.equal(b.ctl.etat().feuille?.genre, 'epingle'); assert.ok(b.ctl.bouton('remplacerEpingle')); b.toucher(c); assert.deepEqual(b.soumis, []); assert.equal(b.ctl.etat().refus?.raison, RAISONS.horsDePortee);
   b.ctl.bouton('pause'); b.jouer(3); assert.equal(b.epingles(), 1, 'elle est toujours là');
 });
 

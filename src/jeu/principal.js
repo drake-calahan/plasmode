@@ -330,6 +330,7 @@ async function demarrer() {
     camera,
     // (J2) la commande du joueur passe par la séance : le choix de la pioche par choisirCarte
     soumettre: c => { if (!ENTREES) return; if (J2) seance.soumettre(c); else if (FIL) portail.soumettre(c).catch(signalerFil); else soumettreJoueur(P, c); },
+    juger: c => (J2 ? seance.juger(c) : null),   // (254 b 4) la réponse de la règle au toucher, à l'arrêt comme en marche
     regler: v => regler(horloge, v),
     ralentir: o => ralentir(horloge, o),
     notions, actes, solidite, besoins, traces, priorite: J2 && Array.isArray(lieu.notions) && lieu.notions.includes('priorite'),
