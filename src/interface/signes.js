@@ -353,7 +353,7 @@ export function creerSignes() {
     m.montree = la; if (la) { textes++; if (m.proche) textesPres++; } else m.posee = false; m.cede = true;
   }
   // (228 a) « Bras coupé », à la croix d'un bras coupé de ton cœur, tant qu'il l'est (arret.js, rompu) : un seul à la fois, celui de la plus grosse part ; les autres gardent leur croix.
-  // (238 d) Aucun Appel coupé à dire : la croix d'une rupture le porte, tant que sa part est détachée (croix-coupe.js). Pour le joueur c'est la même chose et le même geste : relier
+  // (238 d) Aucun Appel coupé à dire : la croix d'une rupture le porte, tant que sa part est détachée (croix-coupe.js) ; d'abord celle que le joueur vient de demander (montrer-part.js). Pour le joueur c'est la même chose et le même geste : relier
   const aLaCroix = o => { const g = (DEMI_CROIX + 3) * e + o.l / 2, h = (DEMI_CROIX + 2) * e + o.h / 2; souhaiter(g, 0); souhaiter(-g, 0); souhaiter(0, -h); souhaiter(0, h); for (let k = 0; k < 4; k++) souhaiter(k % 2 === 0 ? 0.6 * g : -0.6 * g, k < 2 ? -h : h); };
   function sousPanneau(x, y) { const R = reserves.t; for (let k = 0; k < panneaux; k++) if (Math.abs(x - R[4 * k]) < R[4 * k + 2] / 2 && Math.abs(y - R[4 * k + 1]) < R[4 * k + 3] / 2) return true; return false; }
   function motDuBras() {
@@ -361,7 +361,7 @@ export function creerSignes() {
     for (let k = 0; k < L.length; k++) { const f = L[k].coupe ?? null; if (f === null || L[k].rompu !== true) continue; ecran(f.x, f.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue; const n = f.masse * (L[k].numero === porteur ? AVANCE_BRAS : 1); if (q === null || n > gros) { gros = n; q = L[k]; } }
     porteur = q === null ? -1 : q.numero; if (q !== null) { porteuse = null; ecrireCoupe(CLE_COUPE + q.numero, q.numero, q.coupe.x, q.coupe.y); return; }
     const X = modele.ruptures; let c = null;
-    for (let k = 0; k < X.length; k++) { const o = X[k]; if (o.coupe !== true) continue; ecran(o.x, o.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue; const n = o.masse * (o === porteuse ? AVANCE_BRAS : 1); if (c === null || n > gros) { gros = n; c = o; } }
+    for (let k = 0; k < X.length; k++) { const o = X[k]; if (o.coupe !== true) continue; ecran(o.x, o.y, p); if (dehors(p.x, p.y, 0, 0) || sousPanneau(p.x, p.y)) continue; const n = o.montree === true ? Infinity : o.masse * (o === porteuse ? AVANCE_BRAS : 1); if (c === null || n > gros) { gros = n; c = o; } }
     porteuse = c; if (c !== null) ecrireCoupe(CLE_CROIX + c.y * vue.W + c.x, -1, c.x, c.y);
   }
   function ecrireCoupe(cle, numero, x, y) {

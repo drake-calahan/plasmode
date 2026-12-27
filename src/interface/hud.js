@@ -48,7 +48,7 @@ import {
   calibreDe, classeDe, nomStructure, phraseCause, phraseCauseU1, GAIN_INCHANGE, carteLectureU1, teteMotsFlocon, resteMots, debitFlocon, motsTache, motsCellule, feuilleEpingle, feuilleCoeur, feuilleStructure, feuilleFlocon, feuilleTache,
   feuilleBilan, carteLecture, carteTitre, carteFin, lignePlanche, rnd, ligneBiomasse, ligneConcentration, ligneStock,
   ligneCalibre, ligneReste, LIGNE_CACHE, teteFlocon, queueFlocon, CLASSES, debutEpingle, duree, teteCalibre, queueCalibre, CALIBRES,
-  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, effetPoussee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, LEGENDES_LENTILLE,
+  objectifPanneau, etapeFlocons, surplusPouls, additionNommee, effetNomme, effetPoussee, VITESSE_NULLE, tresorNomme, appelsLibres, delieEtat, MONTRER_DELIE, LEGENDES_LENTILLE,
 } from './textes/eveil.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { pourquoiIci } from './feuille-azur.js';
@@ -2842,7 +2842,7 @@ function largeurEconomie(ec, e, l) {
   if (ec.cause) w = Math.max(w, longueur(ec.cause) * 7 * e);
   if (ec.tresor) w = Math.max(w, longueur(ec.tresor) * s + (senSansJauge(ec.sens) ? 0 : 6 + JAUGE_TRESOR * e));
   if (ec.stockP) w = Math.max(w, (longueur(ec.stockP) + (ec.pourri ? longueur(ec.pourri) : 0)) * s + 8);
-  if (ec.puces && ec.puces.delie) w = Math.max(w, (2 + longueur(ec.puces.delie)) * s + 22);
+  if (ec.puces && ec.puces.delie) w = Math.max(w, (4 + longueur(ec.puces.delie)) * s + 22);   // ses deux signes, « ◌ » et « › »
   return Math.max(l, LARGEUR_ECONOMIE * e, w + 24 * e + 2);
 }
 // (lot S1-1d) la hauteur du panneau par ses lignes, estimée : l'addition sur deux lignes, le P, le trésor plein, les puces des nutriments
@@ -3279,8 +3279,13 @@ export const STYLE = `
 .hud .economie .puceEtat { display: inline-block; padding: 3px 10px; border-radius: 14px; font-size: var(--t, 14px); font-weight: 600; white-space: nowrap; }
 .hud .economie .puceEtat[data-etat="repu"] { background: rgba(255, 207, 90, 0.18); border: 1px solid #ffcf5a; color: #ffcf5a; }
 .hud .economie .puceEtat[data-etat="repu"]::before { content: "♥ "; }
-.hud .economie .puceEtat[data-etat="delie"] { background: rgba(255, 154, 134, 0.15); border: 1px solid #ff9a86; color: #ff9a86; }
+.hud .economie .puceEtat[data-etat="delie"] { background: rgba(255, 154, 134, 0.15); color: #ff9a86; }
 .hud .economie .puceEtat[data-etat="delie"]::before { content: "◌ "; }
+/* (T2b-15) elle se touche, et cela se voit (194 c) : « › », et une cible de 44 px sans grandir la rangée */
+.hud .economie .puceEtat[data-etat="delie"] { cursor: pointer; touch-action: manipulation; border: calc(10px * var(--e, 1)) solid transparent; margin: calc(-10px * var(--e, 1)); border-radius: calc(14px + 10px * var(--e, 1)); background-clip: padding-box; box-shadow: inset 0 0 0 1px #ff9a86; }
+.hud .economie .puceEtat[data-etat="delie"]::after { content: "›"; margin-left: 6px; color: #ffd27a; font-weight: 700; }
+.hud .etage2[data-touche="1"] { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.hud .etage2[data-touche="1"]::after { content: "›"; margin-left: 6px; color: #ffd27a; font-weight: 700; }
 .hud .jetons { margin-left: 8px; }
 .hud .jeton { display: inline-block; box-sizing: border-box; width: 11px; height: 14px; margin-left: 4px; vertical-align: -2px; border: 2px solid currentColor; border-radius: 6px 6px 6px 0; }
 .hud .jeton[data-etat="libre"] { background: currentColor; }
@@ -3505,6 +3510,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   // le bandeau
   const additionB = bouton('place addition', 'addition', hud, '', () => controle.bouton('bilan'));
   const alterne = creer('div', 'place etage2', 'alterne', hud);
+  alterne.addEventListener('click', () => { if (alterne.getAttribute('data-touche') === '1') controle.bouton('delie'); });   // (T2b-15) au portrait, la ligne « Délié » ; « Cœur repu », à la même place, ne se touche pas
   const gainB = bouton('place gain', 'gain', hud, '', () => controle.bouton('bilan')); gainB.hidden = true;   // (décision 194) au portrait
   const tresorP = creer('div', 'place tresor', 'tresor', hud);
   const tresorTexte = creer('span', 'valeur', 'tresor-texte', tresorP), jetonsP = creer('span', 'jetons', 'jetons', tresorP), decompte = creer('span', 'decompte', 'decompte', tresorP), tresorGain = creer('span', 'decompte', 'tresor-gain', tresorP);   // (228 e) tresorGain : où va le gain, au téléphone
@@ -3568,6 +3574,9 @@ export function creerHud({ document = globalThis.document, racine, controle, com
   const ecPuces = creer('div', 'pucesEtat', 'economie-puces', economie);
   const puceRepu = creer('span', 'puceEtat', 'puce-repu', ecPuces), puceDelie = creer('span', 'puceEtat', 'puce-delie', ecPuces);
   puceRepu.setAttribute('data-etat', 'repu'); puceDelie.setAttribute('data-etat', 'delie');
+  // (T2b-15) toucher « 1 corps délié » montre où il est, et n'ouvre pas le détail du gain
+  puceDelie.setAttribute('role', 'button'); puceDelie.setAttribute('data-touche', '1'); puceDelie.setAttribute('aria-label', MONTRER_DELIE);
+  puceDelie.addEventListener('click', ev => { if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); controle.bouton('delie'); });
   economie.hidden = true;
   let jaugeEco = -1;
   const objectif = creer('div', 'place etage2', 'objectif', hud);
@@ -3785,7 +3794,7 @@ export function creerHud({ document = globalThis.document, racine, controle, com
     const gp = m.gain ?? null, sous = gp !== null && !gp.dansAddition;
     poser(additionB, gp !== null && gp.dansAddition ? gp.texte : b.addition);
     montrer(gainB, sous); if (sous) { poser(gainB, gp.texte); placer(gainB, gp.place); attribut(gainB, 'data-ton', gp.ton); }
-    poser(alterne, b.alterne); montrer(alterne, b.alterne !== null);
+    poser(alterne, b.alterne); montrer(alterne, b.alterne !== null); const ligneDelie = b.alterne !== null && b.alterne !== ETIQUETTES.coeurRepu; attribut(alterne, 'data-touche', ligneDelie ? '1' : '0'); attribut(alterne, 'aria-label', ligneDelie ? MONTRER_DELIE : '');
     poser(tresorTexte, b.tresor); montrer(tresorP, b.tresor !== null || b.jetons.length > 0); attribut(tresorP, 'data-sens', b.sens > 0 ? '1' : '0');
     // (lot U1b, U1-5) sous u1, l'Économie remplace l'addition, le trésor et l'alternance d'avant
     const ec = d.u1 ? b.economie : null;   // (lot S1-1d, § 3.5) à K ≥ 2 aussi ; avant, l'acte II gardait l'addition sans mots

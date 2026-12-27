@@ -185,6 +185,8 @@ export const LEGENDES_LENTILLE = gele({
   3: gele({ titre: 'Lentille Besoins', ligne: 'Ce qui manque, et le P qui pourrit', repli: 'Besoins',
     rangs: gele([gele(['−9,9 %', 'de P perdu par pouls, hors Citerne']), gele(['−5 %', 'dans une Citerne'])]) }),
 });
+/** (T2b-15) Ce que fait un toucher sur cette ligne (montrer-part.js). */
+export const MONTRER_DELIE = 'Montrer où ton corps est coupé';
 export const delieEtat = (n, x) => `${entier(n)} corps délié${Math.round(n) > 1 ? 's' : ''} · ${Math.round(Math.abs(x)) === 0 ? '± 0' : `−${entier(Math.abs(x))}`} S par pouls`;
 /**
  * L'objectif abrégé d'Éveil, sur deux lignes de 40 caractères au plus en tout : « Flocons tenus 1/3 », puis

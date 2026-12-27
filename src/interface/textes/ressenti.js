@@ -305,6 +305,8 @@ export function ligneRelais(dx, dy, faim) {
 }
 /** Une séparation sans mort : une cellule d'une rivale a fermé le dernier passage (constat 1 du lot S1-1c) ; `souche`, la sienne (208 b, 5 : par quoi) ; 0, l'écran ne le voit pas. */
 export const passageFerme = souche => `Passage fermé ${souche > 0 ? `par ${nomSouche(souche)}` : 'ici'}`, lignePassage = souche => `${passageFerme(souche)} : une part de ton corps n'est plus reliée à ton cœur.`;
+/** (Lot T2b-15) La croix que montre « 1 corps délié » au panneau, quand celle de sa rupture est partie : la part, et le geste. */
+export const PART_COUPEE = 'Bras coupé ici', LIGNE_PART = 'Cette part de ton corps n\'est plus reliée à ton cœur. Touche-la pour la recoudre.';
 /** Une rivale sans plus une cellule : l'étiquette au lieu de sa dernière cellule vue, et la ligne du carnet. */
 const SOUCHE_LICHEN = 4;
 export const rivaleMorte = souche => `${nomSouche(souche)} est ${souche === SOUCHE_LICHEN ? 'mort' : 'morte'} ici`;
