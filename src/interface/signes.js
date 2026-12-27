@@ -28,7 +28,7 @@ import { SIGNES_DITS } from './premieres.js';
 import { aFaim, rnd } from './textes/eveil.js';
 import { soucheDe } from './visee.js';
 import { creerNoms, DEMI_CROIX } from './noms-carte.js';
-import { ETATS_BRAS } from './etat-bras.js';
+import { ETATS_BRAS, COMBAT_PARLE } from './etat-bras.js';
 import { motDuBras as motEtat, ligneDuBras } from './textes/mots-bras.js';
 import { JOUEUR, VIDE, COMMANDES, RAISONS, EP_NUMERO, EP_X, EP_Y, EP_LARGEUR, EP_LIGNES, TA_NUMERO, TA_CX, TA_CY, TA_RAYON, TA_CLASSE, TA_LARGEUR, TA_LIGNES, SO_LIGNES, IA_LIGNES, GENRES_INTENTION as G, TYPE_MORSURE, PP_N, PP_FAITES, CO_LIGNES, CO_LARGEUR, CO_X, CO_Y, CO_REPU, CO_TRESOR, REPU_PROVISOIRE, BI_SURPLUS } from './lecteur-trame.js';
 
@@ -481,11 +481,11 @@ export function creerSignes() {
   const arretDe = o => { const A = modele.arrets; for (let k = 0; k < A.length; k++) if (A[k].numero === o.numero) return A[k]; return null; };
   // (208 b, 1) il s'éteint dans dix secondes au plus ; une Morsure n'a rien d'autre à montrer
   const finit = o => o.dans !== null && o.dans <= DERNIERES;
-  // (241 a) l'état qu'il dit, un seul, le premier vrai : coupé, sa croix le dit, et rien ici ; il s'éteint ; puis ce qu'en sait arret.js, passé un pouls ; null, rien. `tu` : il s'use, et le mot du combat le dit déjà
+  // (241 a) l'état qu'il dit, un seul, le premier vrai : coupé, sa croix le dit, et rien ici ; il s'éteint ; puis ce qu'en sait arret.js, passé un pouls ; null, rien. `tu` : il s'use, et le mot du combat le dit déjà ; dix secondes d'arrêt au plus
   const etatDe = o => (o.type === TYPE_MORSURE ? (finit(o) ? 'finit' : null) : (o.coupe ?? null) !== null && o.rompu === true ? null : finit(o) ? 'finit' : causeDe(o)?.mot ?? null);
   // le mot d'un combat est là, et lui ou ce combat est à moins de six cases de cette cellule
   function presDuCombat(x, y) { if (leDit === null || !leDit.montree) return false; ecran(x, y, p); return Math.hypot(x - leDit.wx, y - leDit.wy) < PRES_SIGNE || Math.hypot(Math.max(0, Math.abs(leDit.x - p.x) - leDit.l / 2), Math.max(0, Math.abs(leDit.y - p.y) - leDit.h / 2)) < PRES_SIGNE * camera.echelle; }
-  const tu = (o, etat) => etat === 'usure' && (presDuCombat(o.x1, o.y1) || presDuCombat(o.x0, o.y0));
+  const tu = (o, etat) => etat === 'usure' && vue.tic - causeDe(o).depuis < COMBAT_PARLE && (presDuCombat(o.x1, o.y1) || presDuCombat(o.x0, o.y0));
   let tete = 0;
   // à droite de la tête de son épingle, à gauche, ou au-dessus
   const cotes = o => { const g = tete + 3 + o.l / 2, t = o.large > 0 ? o.l / 2 - o.large : 0, h = tete + 3 + (o.large > 0 ? o.demi : o.h / 2); souhaiter(g, 0); souhaiter(-g, 0); souhaiter(t, -h); if (t > 0) souhaiter(-t, -h); };
