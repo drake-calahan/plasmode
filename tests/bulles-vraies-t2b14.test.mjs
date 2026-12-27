@@ -112,6 +112,9 @@ test('T2b-14 (3) : une part recousue, une autre reste déliée : « Délié » v
   const R = campagne('delie'), deux = v => { part(v, 12, 14); return part(v, 12, 18); };
   R.trame(deux(vue(300)), 0, {}); const [x, y] = [R.bulle().ancre.x, R.bulle().ancre.y]; assert.ok(y === 14 || y === 18, `${y}`); const reste = y === 14 ? 18 : 14;
   R.trame(part(vue(301), 12, reste), 0.1, {}); assert.deepEqual([R.bulle()?.id, R.bulle()?.ancre.y], ['delie', reste]); assert.ok(R.bulle().ancre.x >= 12 && R.bulle().ancre.x <= 14, `${x}`);
+  // la sienne encore là, elle ne saute pas quand une autre, plus grosse, se délie
+  const D = campagne('delie'), grosse = v => { for (let y = 15; y <= 21; y++) part(v, 18, y); return part(v, 12, 14); };
+  D.trame(part(vue(300), 12, 14), 0, {}); const place = [D.bulle().ancre.x, D.bulle().ancre.y]; D.trame(grosse(vue(301)), 0.1, {}); assert.deepEqual([D.bulle().ancre.x, D.bulle().ancre.y], place);
   const P = campagne('pont'); P.trame(pont(pont(vue(300), 4, 3), 9, 9, 8, 1), 0, {}); assert.deepEqual([P.bulle().ancre.x, P.bulle().ancre.y], [4, 3]);
   P.trame(pont(vue(301), 9, 9, 8, 1), 0.1, {}); assert.deepEqual([P.bulle()?.id, P.bulle()?.ancre.x, P.bulle()?.ancre.y], ['pont', 9, 9]);
   // le sien encore là, elle ne saute pas, même s'il change de ligne
