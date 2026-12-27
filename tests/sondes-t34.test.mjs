@@ -26,6 +26,7 @@ test('fumée : la sonde ne change pas le lieu, et refuse un nom inconnu', () => 
   const lire = () => readFileSync(new URL('../src/logique/lieux/carmin.json', import.meta.url), 'utf8'), avant = lire();
   for (const r of Object.keys(T34.REGLES)) assert.doesNotThrow(() => creerPartie(T34.lieuDe(r), { graine: 3801 }), r);
   const t = T34.lieuDe('toutes'); assert.deepEqual([t.service, t.usure, t.usureMorsure, t.appelDroit, t.coeurFixe, t.coeurCourt, t.curiositeDepart, t.tresorMinJoueur, t.ordres.length, t.notions.includes('deplacerCoeur')], ['relatif', 300, 300, 1, 1, 1, 0, 5, 5, true]);
+  const c = T34.lieuDe('calme'); assert.deepEqual([c.service, c.appelDroit, c.coeurFixe, c.coeurCourt, c.curiositeDepart, c.notions.includes('deplacerCoeur')], [undefined, undefined, 1, 1, 0, true], 'rien ne part sans ordre, et rien d\'autre');
   assert.equal(lire(), avant);
   assert.equal(spawnSync(process.execPath, ['tools/sondes/carmin-t34.mjs', '3801-3801', '--regles', 'rien'], { cwd: racine }).status, 2);
 });
