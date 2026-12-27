@@ -15,7 +15,7 @@ import { segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 import { creerDocument, role } from './aides/dom.mjs';
 import { creerHud } from '../src/interface/hud.js';
-import { poserRuban } from '../src/interface/trace-ordres.js';
+import { poserMotTrait, poserRuban } from '../src/interface/trace-ordres.js';
 import { creerLentilles } from '../src/interface/lentilles.js';
 
 const ANNONCE = 60, PORTEUSE = ix(22, 25), VIDE = [-1, -1, -1, -1, -1, -1];
@@ -129,6 +129,17 @@ test('227 : le mot du trait que tu traces se met où ni les ciseaux, ni leur tig
     const m = mots.find(q => q[0] === 'Coupe'); return [m[1], m[2]];
   };
   assert.deepEqual(ecrit([]), [400, 312]); assert.notDeepEqual(ecrit([{ x: 390, y: 200, l: 8, h: 120 }]), [400, 312]);
+});
+// (lot T2b-17, vu sur la vraie page à 1 400 et 823 px : la phrase « Coupe ici : son cœur ne mangera plus » entourait de ses quatre coins ce qu'elle désigne, et ils barraient le mot « Coupe ici »)
+test('227 : les quatre coins de ce que la phrase du bas désigne sont tenus : « Coupe ici » s\'écrit à côté ; la phrase partie, ils ne tiennent plus rien', () => {
+  for (const [l, h] of [[1400, 966], [823, 707], [390, 844]]) {
+    const o = pose(null, l, h), { c } = toileQuiNote(), centre = [l / 2, h / 2], vise = { x: centre[0], y: centre[1] }, S = o.q.signes, nu = S.prises([]).length;
+    const trait = { x0: vise.x - 30, y0: vise.y + 6, x1: vise.x + 30, y1: vise.y - 6 }, mot = () => ({ x: 0, y: 0, l: 72, h: 18 }), cadre = { ...vise, l: 30, h: 30 };
+    const avant = mot(); poserMotTrait(avant, trait, l, h, S.prises([])); assert.ok(touche(avant, cadre), 'sans eux, contre son trait');
+    S.tracer(c, { vise, signe: -1, partante: false }); const prises = S.prises([]); assert.equal(prises.length, nu + 1);
+    const m = mot(); assert.ok(poserMotTrait(m, trait, l, h, prises) >= 0); assert.ok(!touche(m, cadre), `${l} px`);
+    S.tracer(c, { vise, signe: -1, partante: true }); assert.equal(S.prises([]).length, nu); S.tracer(c, { vise, signe: -1, partante: false }); S.tracer(c, null); assert.equal(S.prises([]).length, nu);
+  }
 });
 test('227 : la tige des ciseaux ne barre pas un mot de la carte, quand une autre place existe', () => {
   let changes = 0;
