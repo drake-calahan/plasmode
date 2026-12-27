@@ -121,7 +121,7 @@ Avant, sur 2 512 pouls de 36 parties : écrite 534 fois. Et « reste à » s'éc
 Trois tailles, plus 823 × 411. Aucune erreur à la console. Images dans le dossier du projet, `travail/t2b12/`.
 - **Premier contact, graine 15** : la feuille d'une épingle, sa Poussée, avant et après, à × 1 et de plus près. La feuille passe de 270 à 205 px, l'aperçu de la Poussée prend 141 px.
 - **Le détour, graine 1** : le compte de vingt secondes, puis la carte de fin à 9:36. « Détaché par le scalpel, le flocon riche a été relié de nouveau à temps. »
-- **Le Trésor** : la phrase sur une ligne, aux trois tailles.
+- **Le Trésor** : la phrase sur une ligne, aux trois tailles. Et une Poussée donnée à 15 sur 15 : à la trame qui suit, « Trésor baisse à 14 / 15 S », l'alerte partie.
 
 **Le tic du début.** Une partie commence par un tic de 90 à 110 ms, une fois, sous la carte de titre. Mesuré à la sortie 22, le même avant et après. Accepté ; il est au registre.
 
@@ -130,8 +130,9 @@ Trois tailles, plus 823 × 411. Aucune erreur à la console. Images dans le doss
 - Quatre fichiers neufs, vus échouer avant leur code : `attente-detour-t2b12` (8 essais), `carnet-detour-t2b12` (3), `feuille-t2b12` (25), `panneau-t2b12` (10). `sondes-t2b12` relit les sondes et les relevés.
 - Les journaux gelés du jalon 2 se rejouent sans la fin des vingt secondes (`tools/moteurs/lieux-s1.js`), comme sans les autres données de S1.
 - **Essais changés, forme d'avant citée** : `fin-detour-155`, `arene-j2`, `verif-j3`, `donnees-lieux`, `offres-155`, `propositions-s2c3` (la fin du Détour) ; `gain-194` (les mots du Trésor, l'unité, un cœur repu à 14 sur 15 et plus à 7).
-- `tools/sondes/mutations-t2b12.mjs` : **106 sur 106 prises**. Vingt-six ont d'abord survécu ; des essais neufs les prennent. Une portait un nom que son texte ne tenait pas (W5) : refaite, et l'ancienne gardée sous W13.
-- Mutations d'avant refaites : T2b-3a C3, C6, C7, H4, I1, P12, P13 ; T2b-11 D18, D19 ; T2b-4 P5.
+- `tools/sondes/mutations-t2b12.mjs` : **106 sur 106 prises**. Vingt-cinq ont d'abord survécu ; des essais neufs les prennent. Une portait un nom que son texte ne tenait pas (W5) : refaite, et l'ancienne gardée sous W13.
+- Mutations d'avant refaites, prises : T2b-3a C3, C6, C7, H4, I1, P12, P13 ; T2b-11 D18, D19 ; T2b-4 P5.
+- Les 545 mutations d'avant dont un essai ou un fichier a changé, rejouées : 542 prises. Deux de T2b-3a (B2, C3) avaient d'abord survécu : l'unité corrigée avait affaibli leur essai, je l'ai resserré. **Les trois autres survivaient déjà sur la sortie 22**, sans ce lot : 162 E13 et E14, 159 B10, la phrase de la carte de fin sur les flocons d'Azur. À reprendre par un autre lot.
 - Relevés : [attentes](releves/t2b12-attentes.jsonl), [trait](releves/t2b12-trait.jsonl), [panneau](releves/t2b12-panneau.jsonl), [Trésor](releves/t2b12-tresor.jsonl), [J2-38](releves/t2b12-j2-38.jsonl), [mutations](releves/t2b12-mutations.jsonl).
 
 Lignes touchées dans les fichiers où travaille T2b-4 :
