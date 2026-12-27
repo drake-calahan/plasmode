@@ -871,6 +871,7 @@ const MONTRE = Object.freeze({
   mercisCicatrices: 'contact', annonces: 'observateur', pioche: 'pioche', budget: 'pousse',   // budget : S1-1f, décision 154 (a, c)
   ordres: 'epingles',   // S1-1e (table d'avant : sans `ordres`, qu'aucun Scripté ne lisait) : le trait de service d'une épingle, epingles[].service
   vivres: 'coeurAzur', revele: 'carte',   // décision 162 (table d'avant : sans eux, qu'aucun Scripté ne lisait) : ce que mange le cœur d'Azur, et la pénombre, carte.revele
+  seconds: 'coeursSeconds',   // T2b-10, I7 (table d'avant : sans lui) : les seconds cœurs des rivales, que la carte dessine et qui arrêtent la Lame
   porteeLame: 'carte',   // décision 172 (c) (table d'avant : sans lui, l'écran jugeait la coupe sur les cellules) : où la Lame porte, carte.porteeLame, la zone que l'écran éclaire
 });
 function releve(lus) {
