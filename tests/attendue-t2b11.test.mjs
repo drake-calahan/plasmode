@@ -35,6 +35,8 @@ test('T2b-11 : levée, elle s\'en va de la carte aussitôt ; posée au tic d\'ap
 test('T2b-11 : une ancienne épingle au même point reste ; celle qui n\'arrive pas (l\'Appel refusé) ne fait rien lever', () => {
   const vieille = { numero: 7, x: NU[0], y: NU[1], t0: 40, type: TYPES_EPINGLE.morsure ?? 5 };
   const b = posee(); b.clicEn(tete(b, NU)); b.ctl.bouton('lever'); b.trame({ epingles: [...POSEES, vieille] }); assert.equal(b.soumis.length, 1);
+  // les deux au même point : toucher là ouvre la feuille de l'épingle posée
+  const p = posee(); p.trame({ epingles: [...POSEES, vieille], jetons: { libres: 0, verrous: [{ fin: 9999, x: NU[0], y: NU[1], type: 'etendue' }] } }); p.clicEn(tete(p, NU)); assert.equal(resume(p), 'feuille epingle');
   for (let k = 0; k < 40; k++) b.trame(); b.trame({ epingles: [...POSEES, { numero: 14, x: NU[0], y: NU[1], t0: 340 }] }); assert.equal(b.soumis.length, 1, 'oubliée depuis longtemps');
   // le tic recule : une partie neuve
   const c = posee(); c.clicEn(tete(c, NU)); c.ctl.bouton('lever'); c.trame({ tic: 5 }); c.trame({ epingles: [...POSEES, { numero: 15, x: NU[0], y: NU[1], t0: 303 }] }); assert.equal(c.soumis.length, 1);
@@ -69,6 +71,9 @@ test('T2b-11 (157 b) : sur un flocon, la même feuille, qui dit qu\'un Appel y p
 test('T2b-11 : une Route en route se touche à n\'importe lequel de ses jalons ; un Tenir ou un [D\'abord] promis s\'en va avec l\'épingle levée', () => {
   const r = banc(); r.ordre('route'); for (const j of JALONS.slice(0, 3)) r.clic(j); r.ctl.bouton('envoyer'); assert.deepEqual(r.soumis, [route(JALONS.slice(0, 3))]);
   r.clic(JALONS[1]); assert.equal(resume(r), 'feuille attendue'); r.ctl.bouton('lever'); r.trame({ epingles: [...POSEES, { numero: 12, x: JALONS[0][0], y: JALONS[0][1], t0: 301, type: TYPES_EPINGLE.route }] }); assert.deepEqual(r.soumis.at(-1), LEVER(12));
+  // son premier jalon passé aussitôt, l'épingle paraît au deuxième : c'est encore elle
+  const v = banc(); v.ordre('route'); for (const j of JALONS.slice(0, 3)) v.clic(j); v.ctl.bouton('envoyer'); v.clic(JALONS[0]); v.ctl.bouton('lever');
+  v.trame({ epingles: [...POSEES, { numero: 12, x: JALONS[1][0], y: JALONS[1][1], t0: 301, type: TYPES_EPINGLE.route }] }); assert.deepEqual(v.soumis.at(-1), LEVER(12));
   for (const o of ['tenir', 'dabord']) {
     const b = banc(); b.clic(TACHE); const c = b.soumis[0]; b.ordre(o); b.clic([c.x, c.y]); b.ctl.bouton('fermer'); const n = b.soumis.length;
     b.clicEn(tete(b, [c.x, c.y])); assert.equal(resume(b), 'feuille attendue', o); b.ctl.bouton('lever');

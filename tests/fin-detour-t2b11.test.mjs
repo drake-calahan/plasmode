@@ -2,6 +2,7 @@
 // chaque coupe du scalpel a trouvé, et ce que le joueur a fait : son passage qui la contourne, le second chemin déjà rompu, la part recousue et par quoi. Chaque phrase a sa vérité lue dans le corps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerRessenti } from '../src/interface/ressenti.js';
 import { carteFinLieuModele } from '../src/interface/ecran-j2.js';
@@ -121,6 +122,13 @@ test('T2b-11 : une part détachée se compte, le flocon riche avec elle ; recous
   assert.deepEqual(lignes([[2998, CORPS], [2999, sansBas], [3010, CORPS], [3598, CORPS], [3599, sans(CORPS, HAUT), { coupe: HAUT }]]), [SECOND], 'refait : les deux chemins étaient là');
   // rompu en bas, puis la queue coupée : le chemin rompu n'aurait rien tenu
   assert.deepEqual(lignes([[2998, CORPS], [2999, sansBas], [3598, sansBas], [3599, sans(sansBas, BOUT), { coupe: BOUT }]]), [`${base}.`]);
+  // un grand tour rompu à 5:00, puis un petit tour de la queue (moins de dix pas, il ne se dit pas), puis la queue coupée là : le chemin rompu à 5:00 n'est pas celui qui l'aurait tenue
+  const petit = [[75, 47], [76, 46], [77, 46], [78, 46], [79, 47]], T = [...CORPS, ...petit], U = sans(T, BAS), V = sans(U, [[77, 46]]), ici = [[76, 48], [77, 48], [78, 48]];
+  assert.deepEqual(lignes([[2998, T], [2999, U], [3099, U], [3100, V], [3598, V], [3599, sans(V, ici), { coupe: ici }]]).map(l => l.includes('second chemin')), [false]);
+  // la part se casse en deux, et une moitié seulement tient de nouveau : rien n'est recousu encore ; l'autre morte, la moitié qui vit l'est
+  const casse = sans(coupee, [[84, 48]]), moitie = [...casse, ...BOUT];
+  assert.deepEqual(lignes([...debut, [3699, casse], [3700, [...casse, ...BOUT.slice(1)]], [3701, moitie, {}], [3702, moitie, {}]]), [`${base}.`]);
+  assert.deepEqual(lignes([...debut, [3699, casse], [3701, moitie, {}], [3801, moitie.filter(([x]) => x < 85), {}]]), [`${base}. À ${duree(3802)}, les ${coupee.filter(([x]) => x > 80 && x < 84).length} qui restaient se sont recousues.`]);
   // les deux prélèvements, dans l'ordre ; une partie recommencée oublie tout ; perdue, le but reste la dernière ligne
   const deux = [...debut, [3701, CORPS], [5399, sans(CORPS, HAUT), { coupe: HAUT }]], dites = [`${base}. À ${duree(3702)}, elles se sont recousues.`, SECOND.replace(duree(3600), duree(5400))];
   assert.deepEqual(lignes(deux), dites); assert.deepEqual(lignes([...deux, [10, CORPS]]), []);
@@ -129,3 +137,7 @@ test('T2b-11 : une part détachée se compte, le flocon riche avec elle ; recous
 });
 /** Les cellules de `corps` qui tiennent au cœur (52, 52). */
 function atteintCoeur(corps) { const P = new Uint8Array(W * W); for (const [x, y] of corps) P[i(x, y)] = 1; return atteint(P, W, i(52, 52)).reduce((s, d) => s + (d >= 0 ? 1 : 0), 0); }
+
+test('T2b-11 (nº 9) : la page donne à la carte de fin ce que le suivi des coupes a retenu', () => {
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /ecranJ2\.fin\(\{[^\n]*detour: ressenti\.modele\.detour,/);
+});
