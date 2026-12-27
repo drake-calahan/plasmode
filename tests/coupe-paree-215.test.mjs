@@ -40,7 +40,7 @@ function scene({ conduite = 1, cote = false, deux = false, reste = false } = {})
   placerCoeur(monde, joueur, ix(25, 6)); placerCoeur(monde, azur, ix(6, 25));
   if (reste) mourir(monde, azur, ix(19, 25));
   azur.revele.fill(1); joueur.revele.fill(1); monde.etat.gisementsReveles[1] = monde.etat.gisementsReveles[2] = 3;
-  installerLieu(monde, { nom: 'contact', fin: 7200, objectif: OBJECTIF }); if (conduite !== undefined) monde.etatJ2.lieu.conduite = conduite;
+  installerLieu(monde, { nom: 'contact', fin: 7200, objectif: OBJECTIF }); if (conduite !== null) monde.etatJ2.lieu.conduite = conduite;
   monde.tic = 9; composerCorps(monde); monde.tic = T0;
   return { monde, joueur, azur, dits: [] };
 }
@@ -98,9 +98,9 @@ test('215 (d) : un reste gris ne porte l\'annonce que si rien de relié n\'est �
   const s = annoncee({ reste: true }); assert.deepEqual([s.azur.etatJ2.coupe.porteuse, s.azur.etatJ2.coupe.reliee], [PORTEUSE, 0]);
   jusque(s, 50); assert.ok(annonce(s) !== undefined, 'gris, il la porte encore'); mourir(s.monde, s.azur, PORTEUSE); pas(s); assert.equal(annonce(s), undefined);
   // une cellule reliée, un peu plus loin du trait que le reste, passe avant lui
-  const q = scene({ reste: true }); for (let y = 26; y <= 28; y++) naitre(q.monde, q.azur, ix(18, y), 1); for (let x = 19; x <= 23; x++) naitre(q.monde, q.azur, ix(x, 28), 1);
-  naitre(q.monde, q.azur, ix(23, 27), 1); naitre(q.monde, q.azur, ix(23, 26), 1); mourir(q.monde, q.azur, ix(21, 25)); q.monde.tic = 9; composerCorps(q.monde); q.monde.tic = T0; pas(q);
-  assert.deepEqual([q.azur.etatJ2.coupe.porteuse, q.azur.etatJ2.coupe.reliee, q.monde.tDelie[PORTEUSE] >= 0], [ix(23, 26), 1, true]);
+  const q = scene({ reste: true }); for (const [x, y] of [[18, 24], [18, 23], [19, 23], [20, 23], [21, 23], [22, 23], [23, 25]]) naitre(q.monde, q.azur, ix(x, y), 1);
+  q.monde.tic = 9; composerCorps(q.monde); q.monde.tic = T0; pas(q);
+  assert.ok(q.monde.tDelie[ix(23, 25)] >= 0, 'le plus proche du trait est gris'); assert.deepEqual([q.azur.etatJ2.coupe.porteuse, q.azur.etatJ2.coupe.reliee], [ix(22, 23), 1]);
 });
 
 test('215 (d) : le même passage de ton corps ne se réannonce pas pendant 180 tics, même avec un autre jeton libre ; après, si', () => {
@@ -124,7 +124,7 @@ test('215 (d) : tout ce passage, pas seulement l\'endroit du trait ; un autre br
 });
 
 test('215 (d) : dans un lieu sans `conduite`, rien ne change : aucune cellule ne porte l\'annonce, et sa mort ne la fait pas tomber', () => {
-  for (const conduite of [undefined, 0]) {
+  for (const conduite of [null, 0]) {
     const s = jusque(annoncee({ conduite }), 40); assert.deepEqual({ ...s.azur.etatJ2.coupe }, { porteuse: -1, reliee: 0, paree: -1, fin: -1 });
     naitre(s.monde, s.azur, ix(22, 24), 1); mourir(s.monde, s.azur, PORTEUSE); jusque(s, T0 + ANNONCE + 1); assert.equal(dits(s, 'coupe').length, 1);
   }
@@ -152,6 +152,7 @@ function ligne(vue) { const T = vue.intentionsAutres; for (let b = 0; b < T.leng
 test('215 (d) : la trame montre l\'annonce sur la cellule qui la porte, et le dit (cible négative) ; cette cellule cachée, au bout du trait comme avant', () => {
   const s = annoncee(); assert.deepEqual(ligne(lire(s.monde)), [22, 25, -1, T0 + ANNONCE]);
   s.joueur.revele[PORTEUSE] = 0; assert.deepEqual(ligne(lire(s.monde)), [27, 24, 1, T0 + ANNONCE]);
+  const c = scene(); c.joueur.revele[PORTEUSE] = 0; pas(c); assert.equal(c.azur.etatJ2.coupe.porteuse, ix(21, 25), 'une cellule que tu vois passe avant une cellule cachée');
   s.joueur.revele[ix(27, 24)] = 0; assert.equal(ligne(lire(s.monde)), null, 'rien de caché ne se montre');
   assert.deepEqual(ligne(lire(annoncee({ conduite: 0 }).monde)), [27, 24, 1, T0 + ANNONCE]);
 });
