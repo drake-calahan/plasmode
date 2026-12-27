@@ -102,6 +102,7 @@ const MUTATIONS = [
   ['L23', 'le téléphone écrit la phrase entière, sur trois lignes', EV, 'deliePortrait = (n, x) => `${entier(n)} coupé${', 'deliePortrait = (n, x) => `${entier(n)} bras coupé${', ['tests/ecran-s2c3.test.mjs']],
   ['L24', 'la bulle garde « Délié »', TA, 'texte: c => `Bras coupé : ${c < 0', 'texte: c => `Délié : ${c < 0', mot],
   ['L25', 'son nom à la lentille porte encore son Humeur', LE, 'coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR;', 'coeurAzur(vue) >= 0 ? `${COEUR_AZUR} · Humeur` : ETIQUETTE_AZUR;', ['tests/azur-206.test.mjs']],
+  ['L26', 'un mot attend sa seconde sur la croix qui naît sous lui', SI, ' || touche(o, o.ax + o.dx, o.ay + o.dy, reserves.n, fermes)', '', ['tests/signes-parlants-241.test.mjs']],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

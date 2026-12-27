@@ -1,6 +1,7 @@
 // Lot T2b-16 (docs/v2/s1/lot-t2b-16.md, décisions 238 et 241) : ce que les mots des signes disent est-il vrai, et ont-ils leur place ? Dans de vraies parties, l'écran sans page.
 //   nice -n 19 node tools/sondes/mots-t2b16.mjs <eveil|lampe|detour|contact:<plan>> <a-b> [1400x966,823x707,390x844]
-// Une ligne par partie et par taille. `mots` : par sorte, les images où le mot est dû (`du`), celles où il est écrit (`dit`), et celles où il manque, trois mots déjà là (`trois`) ou sans place (`place`).
+// Une ligne par partie et par taille. `mots` : par sorte, les images où le mot est dû (`du`), celles où il est écrit (`dit`), et celles où il manque, trois mots déjà là, ceux de l'écran compris (`trois`), ou sans place (`place`).
+// `ecrits` : les images à 0, 1, 2, 3, 4 et 5 mots ou plus ; `genres` : celles où chaque sorte de signe écrit le sien.
 // `coeur` : les images où son cœur est en vue, celles où son losange est montré, et sur sa cellule. `epingle` : les images d'une épingle bleue, sur sa case ou à côté de la tienne.
 // À la première taille seulement, car la règle ne dépend pas de la taille : `naissances`, chaque « dans N s » d'une part, jugé au tic où son cœur naît (écart au plus d'une seconde), et comment les parts
 // finissent ; `mercis`, de même pour « À ta merci dans N s » ; `departs`, pour « Ton cœur part dans N s » ; `force`, à chaque trame où tes cellules touchent son cœur : la règle le compte pressé, et l'écran dit
@@ -20,10 +21,10 @@ const prov = (vue, r) => (vue.coeurs[r * F.CO_LARGEUR + F.CO_REPU] & F.REPU_PROV
 const visee = (vue, x, y) => { const P = vue.epingles; for (let r = 0; r < F.EP_LIGNES; r++) { const b = r * F.EP_LARGEUR; if (P[b + F.EP_NUMERO] !== F.VIDE && (P[b + F.EP_X] - x) ** 2 + (P[b + F.EP_Y] - y) ** 2 < 36) return true; } return false; };
 export async function mesurerMots(joueur, graine, { tailles = TAILLES, duree = null } = {}) {
   const [lieu, plan = null] = joueur.split(':'), M = await chargerEcran204(), manque = new Map();
-  const R = tailles.map(() => ({ images: 0, seuls: 0, mots: {}, coeur: { vu: 0, montre: 0, dessus: 0 }, epingle: { la: 0, cote: 0 } })), J = { naissances: { dits: 0, justes: 0, faux: 0, sansSuite: 0, fins: {} }, mercis: { dits: 0, justes: 0, faux: 0, rompus: 0, atteints: 0 }, departs: { dits: 0, justes: 0, faux: 0, finis: 0 }, force: { trames: 0, presse: 0, dit: 0, fauxDit: 0, fauxTu: 0 } };
-  const parts = new Map(); let merci = [], depart = [], derniere = null, compteAvant = 0, dernierTic = -1;
+  const R = tailles.map(() => ({ images: 0, seuls: 0, ecrits: [0, 0, 0, 0, 0, 0], genres: {}, mots: {}, coeur: { vu: 0, montre: 0, dessus: 0 }, epingle: { la: 0, cote: 0 } })), J = { naissances: { dits: 0, justes: 0, faux: 0, sansSuite: 0, fins: {} }, mercis: { dits: 0, justes: 0, faux: 0, rompus: 0, atteints: 0 }, departs: { dits: 0, justes: 0, faux: 0, finis: 0 }, force: { trames: 0, presse: 0, dit: 0, fauxDit: 0, fauxTu: 0 } };
+  const parts = new Map(), places = new Map(); let merci = [], depart = [], derniere = null, compteAvant = 0, dernierTic = -1;
   const suivre = ({ k, vue, signes, scene, ressenti }) => {
-    const c = R[k], pose = signes.pose, tic = vue.tic; c.images++; derniere = vue; let n = 0; for (const o of pose) if (o.texte !== null) n++;
+    const c = R[k], pose = signes.pose, tic = vue.tic; c.images++; derniere = vue; const n = signes.ecrits(); c.ecrits[Math.min(n, 5)]++; for (const o of pose) if (o.texte !== null) c.genres[o.genre] = (c.genres[o.genre] ?? 0) + 1;
     const noter = (sorte, du, dit) => { if (!du) return; const s = c.mots[sorte] ??= { du: 0, dit: 0, trois: 0, place: 0 }; s.du++; if (dit) s.dit++; else if (n >= TEXTES_MAX) s.trois++; else s.place++; };
     const la = (genre, plus = () => true) => pose.some(o => o.genre === genre && o.texte !== null && plus(o));
     for (const q of ressenti.parts) if (q.fin === '') noter(q.mien ? 'part.toi' : 'part.azur', true, la('part', o => o.numero === q.numero));
@@ -44,6 +45,9 @@ export async function mesurerMots(joueur, graine, { tailles = TAILLES, duree = n
     for (const o of pose) if (o.genre === 'part' && o.texte !== null) { const s = dans(o.texte); if (s !== null) { let q = parts.get(o.numero); if (q === undefined) parts.set(o.numero, q = []); q.push([tic, s]); } }
     for (const q of ressenti.parts) if (q.touche && parts.has(q.numero)) { J.naissances.sansSuite += parts.get(q.numero).length; parts.set(q.numero, []); }   // tu la touches : son attente recommence
     for (const q of ressenti.parts) if (q.fin !== '' && parts.has(q.numero)) { const L = parts.get(q.numero); parts.delete(q.numero); J.naissances.fins[q.fin] = (J.naissances.fins[q.fin] ?? 0) + 1; if (q.fin === 'ne') clore(L, tic, J.naissances); else J.naissances.sansSuite += L.length; }
+    // la tienne s'en va des parts le tic où son cœur naît : elle est jugée là, à sa place
+    for (const [n, L] of parts) if (!ressenti.parts.some(q => q.numero === n)) { const q = places.get(n); let ne = false; for (let r = 0; r < F.CO_LIGNES; r++) { const b = r * F.CO_LARGEUR; if (vue.coeurs[b + F.CO_X] === q.x && vue.coeurs[b + F.CO_Y] === q.y && prov(vue, r)) ne = true; } parts.delete(n); if (ne) { J.naissances.fins.toi = (J.naissances.fins.toi ?? 0) + 1; clore(L, tic, J.naissances); } else J.naissances.sansSuite += L.length; }
+    for (const q of ressenti.parts) places.set(q.numero, { x: q.x, y: q.y });
     const p = ressenti.pression, o = pose.find(q => q.genre === 'coeurAzur'), s = o === undefined || o.texte === null ? null : dans(o.texte);
     if (p.pas > 0 && p.compte >= p.pas && merci.length > 0) { clore(merci, tic, J.mercis); J.mercis.atteints++; merci = []; } else if ((p.compte < compteAvant || p.sens <= 0) && merci.length > 0) { J.mercis.rompus++; merci = []; }
     compteAvant = p.compte; if (s !== null) merci.push([tic, s]);

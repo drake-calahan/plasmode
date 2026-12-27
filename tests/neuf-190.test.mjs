@@ -467,15 +467,15 @@ test('190 (h) : l\'aperçu d\'une coupe qui tue dit que rien ne pousse sur la pl
 
 test('190 (h) et 244 : l\'aperçu d\'[Épargner] dit ce que son bouton annonce, « Elle ne t\'en veut plus » ou « de − 10 à + 3 » à l\'acte II, et non l\'écart d\'un pouls', async () => {
   const { texteFantome } = await import('../src/interface/hud.js'), { feuilleTraiterCartes, humeurEpargnee } = await import('../src/interface/textes/acte1.js'), { consequencesFantome } = await import('../src/interface/textes/ressenti.js');
-  const dit = (humeur, ecart, c = { type: 'traiter', acte: 'epargner', cible: AZUR }) => {
+  const dit = (humeur, ecart, c = { type: 'traiter', acte: 'epargner', cible: AZUR }, acte2 = false) => {
     const v = F.creerLecteur().lire(trameEveil({ corps: CORPS, etrangers: BARRE, tic: 300, j2: { ...codeAzur(CORPS.length, BARRE.length, { merci: true }), souches: [[1, 1, 60, 0, 0, 0, 1, CORPS.length, 0, 0], [2, 2, 54, 0, 0, humeur, 9, BARRE.length, 5000, 2000]] } }));
-    v.pause[1] = 2; v.additionFantome.fill(0); v.additionFantome[F.AF_HUMEUR] = ecart; return net(texteFantome(v, c));
+    v.pause[1] = 2; v.additionFantome.fill(0); v.additionFantome[F.AF_HUMEUR] = ecart; if (acte2) { v.relations = new Int32Array(F.RL_LIGNES * F.RL_LARGEUR); v.relations[(AZUR - 2) * F.RL_LARGEUR + F.RL_PACTE] = 600; } return net(texteFantome(v, c));
   };
   // le joueur neuf, tic 3892 : « de − 10 à + 3 » au bouton, « Humeur + 12 » à l'aperçu, + 3 dans la partie (+ 2 à la fin : elle chevauche ton corps)
   for (const [h, ecart, texte] of [[-10, 12, 'de − 10 à + 3'], [-10, 2, 'de − 10 à + 3'], [-1, 4, 'de − 1 à + 3'], [2, 3, 'de + 2 à + 5'], [3, 0, 'de + 3 à + 6']]) {
     // (T2b-16, décision 244) forme d'avant, à l'acte I aussi : « Humeur de − 10 à + 3 », et « Son Humeur passe de − 10 à + 3 » au bouton
     assert.equal(/Azur ne t'en veut plus(?= ·|$)/.test(dit(h, ecart)), h <= -5, dit(h, ecart)); assert.doesNotMatch(dit(h, ecart), /Humeur/); assert.equal(/^Elle ne t'en veut plus/.test(net(feuilleTraiterCartes({ souche: AZUR, humeur: h }).effets.epargner)), h <= -5);
-    assert.ok(net(feuilleTraiterCartes({ souche: AZUR, humeur: h, acte2: true }).effets.epargner).includes(`passe ${texte}`)); assert.match(net(consequencesFantome({ humeur: ecart, humeurVa: humeurEpargnee(h) })), new RegExp(`Humeur ${texte.replaceAll('+', '\\+')}(?= ·|$)`));
+    assert.ok(net(feuilleTraiterCartes({ souche: AZUR, humeur: h, acte2: true }).effets.epargner).includes(`passe ${texte}`)); for (const t of [dit(h, ecart, undefined, true), net(consequencesFantome({ humeur: ecart, humeurVa: humeurEpargnee(h) }))]) assert.match(t, new RegExp(`Humeur ${texte.replaceAll('+', '\\+')}(?= ·|$)`));
   }
   // (244) les autres actes : le seuil que leur écart passe ; forme d'avant : « Humeur − 3 », à toute Humeur
   const couper = { type: 'couper', x0: 67, y0: 47, x1: 67, y1: 57, cible: AZUR }; assert.match(dit(-3, -3, couper), /Azur t'en voudra/); for (const h of [-1, -8]) assert.doesNotMatch(dit(h, -3, couper), /en voudra|Humeur/); conforme(dit(-10, 12)); conforme(dit(-3, -3, couper));

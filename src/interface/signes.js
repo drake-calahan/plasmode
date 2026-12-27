@@ -762,6 +762,8 @@ export function creerSignes() {
     noms(v, c, etiquettes) { savoir(su.mots); return noms.lire(v, c, su, etiquettes); },
     /** Les genres de mots que la carte n'écrit plus : ceux du ressenti (placerRessenti) et ceux de l'écran du J2 (une annonce, par son geste). */
     muets: MUETS,
+    /** Les mots de la carte à cette image, ceux de l'écran compris (204-1) : TEXTES_MAX au plus pour un signe de plus. */
+    ecrits: () => textes,
   };
 }
 /** Ce que les signes disent à la place d'un mot de la carte, par genre d'étiquette (etiquettes.js, SUJETS). */
