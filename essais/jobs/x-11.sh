@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh ordre-11 3801 3808 node tools/sondes/carmin-t34.mjs G-G --joueurs scripte --regles base --jeux x13827b1-g4,x18723b1-g4,x23817b1-g4,x28713b1-g4,x32817b1-g4,x38712b1-g4,x72813b1-g4,x78312b1-g4,x82713b1-g4,x87312b1-g4
