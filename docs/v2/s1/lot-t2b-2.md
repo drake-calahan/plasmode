@@ -25,7 +25,8 @@ En ligne, tout gagne : le plan complet 100 fois sur 100, attaquer 81 fois, prend
 
 ## 2. L'écran dit-il vrai ?
 
-- **Le compte des flocons** : chaque phrase est relue dans le monde (`tools/sondes/verite-sucre-203.mjs`, refaite). Les nombres sont au § 5.
+- **Le compte des flocons** : chaque phrase est relue dans le monde, à chaque trame (`tools/sondes/verite-sucre-203.mjs`, refaite ; `releves/t2b2-verite.jsonl`). Graines 501 à 510, quatre plans, 40 parties : 227 854 phrases, aucune fausse.
+  « Vraie » veut dire : le nombre dit est entre le moins et le plus de flocons qu'elle a eus pendant les trois dernières secondes.
 - **« Elle a de quoi manger jusqu'à 0:00 »** (borne : 95 sur 100 quand le joueur s'arrête net) : vraie 260 fois sur 264, au tri. Les quatre fausses, dites avec leur cause : deux fois elle est morte de faim (graines 576 et 518), une fois un flocon lui a été pris (501), une fois elle est morte sans merci (588).
   Quand le joueur continue, elle est vraie 448 fois sur 485. C'est voulu : il peut encore la faire mentir en lui prenant un flocon, et la phrase part alors.
 
