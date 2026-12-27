@@ -1,1 +1,1 @@
-bash essais/outils/image.sh 3212c2e6a95a1eff9bb811dc842a1a9cb6c5d3b7 b336e4a98d08fe0cdb3522eab3ed2d1c79ec65e3 390 844 390-sans --sansPeau 1 --paires 80 --images 32
+bash essais/outils/image.sh 6e5d8ee2b53bdeeb0b62ea344514f1abc6c09d15 acd114e6033166971811772b253fb796a30f9154 390 844 390-sans --sansPeau 1 --paires 80 --images 32

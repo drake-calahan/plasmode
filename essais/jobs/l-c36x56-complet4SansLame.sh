@@ -1,1 +1,0 @@
-bash essais/outils/l7.sh b336e4a98d08fe0cdb3522eab3ed2d1c79ec65e3 c36x56 complet4SansLame 501 600 "2.parCellule=36,3.parCellule=56"
