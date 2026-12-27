@@ -585,6 +585,9 @@ export const LIGNES_ACTE_I = gele([
   ligne('detour.declin', 'conseil', g => `Ce chemin ne sert presque plus. [${bouton('retracter')}] en rend ${S_(g.r80)} S.`, { grandeurs: ['r80'] }),
   // (lot U1e, décision 138 c : un seul mot pour le flocon de l'objectif. Avant, « Le grain derrière la pierre … »)
   ligne('detour.gagne', 'aparte', 'Le flocon derrière la pierre est resté relié.'),
+  // (lot T2b-12, décision 226 c) délié depuis la première coupe, « resté relié » serait faux (17 parties sur 20 de l'automate). Avant, la ligne au-dessus dans tous les cas
+  ligne('detour.gagne.relie', 'aparte', 'Le flocon derrière la pierre a été relié à temps.'),
+  ligne('detour.gagne.perdu', 'aparte', 'Le flocon derrière la pierre a tenu après la dernière coupe, puis s\'est détaché.'),
   ligne('detour.perdu', 'aparte', 'Le flocon derrière la pierre lui a échappé.'),
   // (lot U1e, décision 138 b ; relecture-finale.md, Premier contact 1 à 3) le conseil du tic 0 de Premier contact, ligne
   // neuve : où est Azur, ce qu'elle peut faire, les deux issues

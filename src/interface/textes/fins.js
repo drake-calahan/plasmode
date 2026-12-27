@@ -225,6 +225,11 @@ export function lignesDetour(compte) {
 }
 /** (T2b-11) La victoire du Détour quand une coupe a détaché le flocon riche : « resté relié » serait faux, sa ligne le dit ; gagnée, il l'a été de nouveau avant la fin de la fenêtre. */
 export const DETOUR_REPRIS = 'Détaché par le scalpel, le flocon riche a été relié de nouveau à temps.';
+/** (T2b-12, décision 226 c) La même quand aucune coupe ne l'a détaché, mais qu'il a été délié depuis la première, ou relié après elle seulement. */
+export const DETOUR_RELIE = 'Le flocon riche a été relié à temps.';
+/** (T2b-12, décision 226 c) Et quand il ne l'est plus à la fin : une évaluation tenue après la dernière coupe suffit à gagner (décision 87 b). */
+export const DETOUR_PERDU = 'Le flocon riche a tenu après le dernier prélèvement, puis il s\'est détaché.';
+const victoireDetour = d => (d === null ? null : d.perdu === true ? DETOUR_PERDU : d.coupes.some(c => c.flocon) ? DETOUR_REPRIS : d.lache === true ? DETOUR_RELIE : null);
 const PAR = gele({ poussee: 'ta Poussée', relier: 'ton passage', appel: 'ton Appel' });
 
 /** Ce qui a donné la victoire, ou null. */
@@ -241,7 +246,7 @@ export function lignesFin(lieu, cause, choix = null, azur = null, fin = null, de
   const coupes = lieu === 'detour' && detour !== null ? lignesDetour(detour) : [];
   if (cause === 'objectif') {
     const parLaFaim = lieu === 'contact' && azur !== null && azur.siege && (aMerci(choix, azur) || (choix === 'coeurMort' && azur.serie >= azur.pas));
-    return [coupes.length > 0 && detour.coupes.some(c => c.flocon) ? DETOUR_REPRIS : victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
+    return [(lieu === 'detour' ? victoireDetour(detour) : null) ?? victoireLieu(lieu, choix, azur), parLaFaim ? ligneCompte(azur.compte) : null, lieu === 'contact' && azur !== null ? ligneCoupes(azur.compte, parLaFaim) : null, ...coupes].filter(l => l);
   }
   const lignes = [], r = (lieu === 'contact' ? causeContact(cause, azur, fin) : lieu === 'lampe' && cause === 'finDatee' && fin !== null ? finLampe(fin.tenu) : null) ?? raisonFin(lieu, cause), g = (lieu === 'contact' ? butContact(cause, azur, fin) : null) ?? pourGagner(lieu);
   if (r !== null) lignes.push(r);
