@@ -66,8 +66,9 @@ test('241 c : son cœur vu : son losange, sur sa cellule même, et plus de grand
     const q = dessinee(vue({ faim }), { l, h }), [o] = signe(q, 'coeurAzur'); assert.ok(o, `${l}`); assert.deepEqual([o.nom, o.couleur, o.texte], ['coeur', BLEU, null]); assert.ok(loin(o, la(q, 80, 40)) < 0.6, `${l} : forme d'avant, au-dessus de son anneau`);
     assert.deepEqual(anneaux(q), [], `${l}, faim ${faim} ; forme d'avant : un cercle plein de 15 px autour de lui, et au portrait quand il a faim`); assert.equal(q.s.ressenti.pression, null);
   }
-  // sans les signes de la carte (le banc), l'anneau reste : rien d'autre ne montrerait son cœur
-  const v = vue(), q = pageDe(v), { c, T } = toile(); creerLentilles({ toile: { getContext: () => c, width: 1400, height: 966, style: {} }, densite: () => 1 }).dessiner(v, { lentille: 0 }, q.camera, { largeur: 1400, hauteur: 966, u1: true, echelle: 1 }); assert.ok(anneaux({ carte: T }).length > 0);
+  // (241 c : le grand anneau bleu disparaît partout) même sans les signes de la carte ; forme d'avant : il restait au banc. Le cercle en tirets d'où elle part, tant qu'on ne l'a pas vue, se trace encore (232 d) : ce compte sait donc le voir
+  const traces = (v, azur) => { const q = pageDe(vue()), { c, T } = toile(); creerLentilles({ toile: { getContext: () => c, width: 1400, height: 966, style: {} }, densite: () => 1 }).dessiner(v, { lentille: 0 }, q.camera, { largeur: 1400, hauteur: 966, u1: true, echelle: 1, azur }); return anneaux({ carte: T }).length; };
+  assert.deepEqual([traces(vue(), null), traces(lire([], { tic: 300, corps: CORPS, etrangers: [], taches: [], gisements: [] }), { x: 80, y: 40 })], [0, 1]);
 });
 test('241 c : ton cœur-à-cœur : une épingle à toi sur son cœur : le losange se met à côté, sans la couvrir, et un fil le tient à sa cellule', () => {
   for (const [l, h] of TAILLES) {
