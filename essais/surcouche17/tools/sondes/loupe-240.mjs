@@ -5,7 +5,7 @@
 //   juste : la feuille de ce qu'il visait ; loupe : elle s'ouvre, avec ses candidats dans l'ordre, le rang de ce qu'il visait, et ce que donne un second toucher dans la loupe ; autre : la feuille d'autre
 //   chose ; sinon ce que la page montre (refus, lecture, rien, ou un ordre parti : « ordre »).
 //   Et combien de touchers il faut pour la feuille voulue : 1 ; 2, par la loupe ou par une puce de la feuille ouverte ; 3, par les deux ; perdu. `meprise` : la feuille d'une autre chose du même
-//   genre, sans loupe : ses boutons sont ceux qu'il attend, et l'ordre part à une autre cible.
+//   genre, au premier toucher ou au second, dans la loupe : ses boutons sont ceux qu'il attend, et l'ordre part à une autre cible.
 //
 //   node tools/sondes/loupe-240.mjs [--plans assaut,trancher,vivres] [--lieu contact] [--graines 501-520] [--ecarts 0,8,12] [--pas 100] [--fin 6000]     une ligne JSON par partie
 //   node tools/sondes/loupe-240.mjs --resumer f.jsonl [g.jsonl …]
@@ -48,7 +48,7 @@ export function toucher(vue, lieu, taille, ecart, v, depart = 0) {
   if (r.dit === 'loupe') {
     // dans la loupe, l'image de la carte est `facteur` fois plus grande, la tête d'une épingle et sa hauteur aussi
     const l = e.loupe, C = l.candidats, [ex, ey] = m.erreur(); r.entre = C.map(c => c.genre); r.rang = C.findIndex(c => memeCible(c, v.cible));
-    m.toucherEcran({ x: l.cx + (but.x - l.x) * l.facteur + ex, y: l.cy + (but.y - v.haut - l.y) * l.facteur + ey }); const f = m.ctl.etat(); r.second = dit(f); r.coups = r.second === 'juste' ? 2 : f.feuille && parPuce(f.feuille) ? 3 : 0;
+    m.toucherEcran({ x: l.cx + (but.x - l.x) * l.facteur + ex, y: l.cy + (but.y - v.haut - l.y) * l.facteur + ey }); const f = m.ctl.etat(); r.second = dit(f); r.meprise ||= r.second === `autre ${v.cible.genre}`; r.coups = r.second === 'juste' ? 2 : f.feuille && parPuce(f.feuille) ? 3 : 0;
   }
   return r;
 }
