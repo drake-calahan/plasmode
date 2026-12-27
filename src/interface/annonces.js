@@ -1,4 +1,4 @@
-// PLASMODE v2 — les mots écrits à côté des épingles d'une rivale (« Coupe d'Azur dans 6 s »), et leur place à l'écran (décision 164 d du
+// PLASMODE v2 — les mots écrits à côté des épingles d'une rivale (« Azur te coupe dans 6 s »), et leur place à l'écran (décision 164 d du
 // cahier du J3, § 0.46). L'écran du J2 (ecran-j2.js) les trace sur sa toile ; la surcouche (lentilles.js), sur la sienne, écrit les mots du
 // ressenti (« 4 cellules usées au contact… »), qui se posaient dessus : elle lit ici où ils sont. La menace passe, l'autre attend.
 // (S1-2c2, décision 164 h) Ce qu'une Poussée a fait de son chemin (« 3 cellules sur 8 » ; avant T2b-1a, son reste, « 30 S »), sur son épingle, est de ces mots : « d'abord » s'écrivait dessous.
@@ -48,7 +48,7 @@ export function motPoussee(vue, camera, echelle, l, sortie) {
   return false;
 }
 /**
- * (Décision 186, réunion de T2a) Deux annonces au même endroit (« Coupe d'Azur dans 3 s » et « Azur dévore ton cœur dans 5 s », vues l'une sur l'autre) : le mot
+ * (Décision 186, réunion de T2a) Deux annonces au même endroit (« Azur te coupe dans 3 s » et « Azur dévore ton cœur dans 5 s », vues l'une sur l'autre) : le mot
  * de rang `n` monte juste au-dessus de ceux qu'il couvrirait, qui gardent leur place.
  */
 function monter(o, poses, n) {

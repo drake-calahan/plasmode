@@ -116,10 +116,11 @@ test('I3 : la feuille de ta structure — [Rétracter] (aide ouverte, sans cœur
   garder(textesFeuille(s), textesFeuille(e));
 });
 
-test('I3 : la feuille d\'une cellule d\'une rivale — souche, cellules, Humeur, pulsions, action préparée ; [Morsure], [Traiter] à merci', () => {
+test('I3 : la feuille d\'une cellule d\'une rivale — souche, cellules, pulsions, action préparée ; [Morsure], [Traiter] à merci', () => {
   const f = feuilleDe(vue(), { genre: 'rivale', org: 2, x: 80, y: 61 }, { notions: TOUTES });
   assert.match(f.vu[0], /^Azur · 26 cellules/);
-  assert.ok(f.vu.some(l => /Humeur − 1/.test(l)), f.vu.join(' | '));
+  // (T2b-16, décision 244) à l'acte I, son chiffre ne se dit plus : elle n'y change rien au-dessus de − 5 (tests/mots-244.test.mjs). Forme d'avant : « Humeur − 1 envers toi · au plus + 5 »
+  assert.ok(![...f.vu, ...f.pourquoi].some(l => /Humeur|en veut/.test(l)), f.vu.join(' | '));
   // (refondu au lot S1-1d, SPEC S1 § 3.4, S1-07 : des mots ; les chiffres bruts des pulsions à la lentille Besoins seulement.
   // Forme d'avant, sur la feuille sans lentille : « for (const nom of ['Voracité', 'Expansion', 'Prudence', 'Rancune', 'Flair'])
   // assert.ok(f.pourquoi.join(' ').includes(nom), nom); assert.ok(f.pourquoi.some(l => /U 3,2/.test(l) && /prix 1,1/.test(l))) »)
@@ -143,7 +144,8 @@ test('I3 : la feuille d\'une structure d\'une rivale — « Pont d\'Azur », lon
   assert.ok(s.pourquoi.some(l => /1 gisement/.test(l) && /5 cellules/.test(l)), s.pourquoi.join(' | '));
   assert.deepEqual(s.decisions.map(d => [d.nom, d.texte]), [['trancher', 'Trancher']]);
   const e = feuilleDe(vue(), { genre: 'epingleRivale', org: 2, rang: 0, x: 66, y: 52 }, { notions: TOUTES });
-  assert.match(e.vu[0], /^Morsure d'Azur/);
+  // (T2b-16, décision 244) Formes d'avant : « Morsure d'Azur dans 3 s »
+  assert.match(e.vu[0], /^Azur te mord/);
   assert.ok(e.vu.some(l => /dans 10 s/.test(l)), e.vu.join(' | '));
   assert.deepEqual(e.decisions, []);
   garder(textesFeuille(s), textesFeuille(e));

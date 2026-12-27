@@ -19,7 +19,7 @@
 //   1. ce que le joueur est en train de faire : une visée, une question, un aperçu, une feuille, une carte ;
 //   2. [Mordre], la réponse à l'ordre qu'il vient de donner ;
 //   3. la bulle déjà là (de première rencontre, ou une des autres lignes) : elle ne change pas sous ses yeux ;
-//   4. ce qu'Azur annonce contre lui (« Coupe d'Azur dans N s », « Azur dévore ton cœur dans N s ») : un danger daté, le conseil attend ;
+//   4. ce qu'Azur annonce contre lui (« Azur te coupe dans N s », « Azur dévore ton cœur dans N s ») : un danger daté, le conseil attend ;
 //   5. les autres lignes de 161 (h). La ligne du carnet se tait sous l'une d'elles. Ce qui reste du flocon d'Azur (162 e) est un état au panneau
 //      Objectif, pas un message : il reste écrit, et ne fait taire personne.
 import {

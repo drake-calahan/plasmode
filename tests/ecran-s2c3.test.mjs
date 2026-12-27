@@ -46,8 +46,9 @@ test('161 (critère 2) : au portrait, l\'état Délié tient sur les deux lignes
   // (T2b-4, décision 193 c) une part se compte dès cinq cellules : la trame en porte `n` d'une taille à compter. Forme d'avant : le compte de la trame, sans une cellule déliée au corps
   const texte = (portrait, n, x) => net(bandeau(creerLecteur().lire(trameEveil({ corps: [...CORPS, ...partsDeliees(n)], delie: { n, x } })), 0, { portrait }).alterne);
   const lignes = t => { const l = ['']; for (const m of t.split(' ')) { const k = l.length - 1, s = l[k] === '' ? m : `${l[k]} ${m}`; if (s.length * 7.4 <= LARGEUR_MENACE - 20 || l[k] === '') l[k] = s; else l.push(m); } return l; };
-  assert.equal(texte(false, 1, 1), 'Délié : 1 corps délié, −1 S'); assert.ok(lignes(texte(false, 1, 1)).length > 2);
-  for (const [n, x, dit] of [[1, 1, 'Délié, −1 S'], [1, 0.2, 'Délié, ± 0 S'], [2, 14, '2 déliés, −14 S'], [3, 128, '3 déliés, −128 S']]) {
+  // (T2b-16, décision 244 : le mot de la croix. Formes d'avant : « Délié : 1 corps délié, −1 S » ; « Délié, −1 S », « Délié, ± 0 S », « 2 déliés, −14 S », « 3 déliés, −128 S »)
+  assert.equal(texte(false, 1, 1), '1 bras coupé, −1 S'); assert.ok(lignes(texte(false, 1, 1)).length > 2);
+  for (const [n, x, dit] of [[1, 1, '1 coupé, −1 S'], [1, 0.2, '1 coupé, ± 0 S'], [2, 14, '2 coupés, −14 S'], [3, 128, '3 coupés, −128 S']]) {
     const t = texte(true, n, x); assert.equal(t, dit); conforme(t);
     assert.ok(lignes(t).length <= 2 && lignes(t).every(m => m.length * 7.4 <= LARGEUR_MENACE - 20), `${t} : ${lignes(t).join(' / ')}`);
   }

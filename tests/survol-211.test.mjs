@@ -114,8 +114,8 @@ test('211 (a) : recoudre montre son passage — sur une part détachée, celui d
   dire({}); dire({ corps: [...corps, [65, 58], [66, 58], [68, 58], [69, 58]], evenements: [{ type: 'rupture', a1: 1, a2: 58 * 104 + 67, a3: 4 }] }); dire({}); assert.equal(M.modele.ruptures.length, 1);
   { const n = q.ctl.version(); q.survol([67, 58]); assert.ok(q.ctl.version() > n, 'son passage est sur la carte : elle se refait'); } const v = q.etat().visee; assert.deepEqual([v.nom, v.trait, v.appel], ['relier', null, null]); assert.ok(v.chemin.length > 0); assert.equal(peindre(q).ordres.chemins[0].genre, 'esquisse');
   q.clic([67, 58]); assert.equal(resume(q), 'feuille rupture'); assert.deepEqual([q.etat().visee.chemin, q.etat().visee.mot], [v.chemin, v.mot], 'ce que la feuille montre');
-  // un seul bras y reste : Relier ne peut rien, le clic pose l'Appel ordinaire et dit pourquoi ; son trait paraît avant
-  q.touche('Escape'); for (let k = 0; k < 10; k++) dire({ corps: [...goutte(52, 52), ...BAS] }); const u = survoler(q, [67, 58]); assert.deepEqual(u.soumis, [appeler([67, 58], 'etendue')]); assert.deepEqual([u.visee.nom, u.trait], ['appel', passage(u.vue, [67, 58])]); assert.equal(q.etat().message?.cle, 'couture');
+  // (238 d ; forme d'avant : plus rien de détaché, et la croix restait) de sa part, il reste un éclat : la croix aussi, un seul bras y touche. Relier ne peut rien, le clic pose l'Appel ordinaire et dit pourquoi ; son trait paraît avant
+  q.touche('Escape'); for (let k = 0; k < 10; k++) dire({ corps: [...goutte(52, 52), ...BAS, [80, 50], [80, 51]] }); const u = survoler(q, [67, 58]); assert.deepEqual(u.soumis, [appeler([67, 58], 'etendue')]); assert.deepEqual([u.visee.nom, u.trait], ['appel', passage(u.vue, [67, 58])]); assert.equal(q.etat().message?.cle, 'couture');
 });
 
 test('211-2 : la souris qui court ne refait ni la toile ni les panneaux — seul l\'aperçu change ; un clic, une carte de lecture qui se ferme, un ordre armé, si', () => {

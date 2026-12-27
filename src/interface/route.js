@@ -117,6 +117,12 @@ export function matiereDe(vue, c) {
   const t = tamponsDe(vue.N), debut = corpsRelieDans(vue, t); let n = debut, m = 0; if (vue.proprio[c] !== JOUEUR || t.vu[c] !== 0) return 0;
   t.vu[c] = 1; t.corps[n++] = c; n = repandre(vue, t, debut, n); for (let k = debut; k < n; k++) m += vue.cellules[CE_LARGEUR * t.corps[k] + CE_M]; return m;
 }
+/** (Décision 237 b) Les parts de ton corps reliées à aucun de tes premiers cœurs qui portent une des cellules `depuis` : leurs cellules, en une liste neuve ; vide, elles sont mortes ou recousues. */
+export function partsDe(vue, depuis) {
+  const t = tamponsDe(vue.N).tient, debut = corpsRelieDans(vue, t, false); let n = debut;
+  for (let k = 0; k < depuis.length; k++) { const c = depuis[k]; if (vue.proprio[c] !== JOUEUR || t.vu[c] !== 0) continue; t.vu[c] = 1; t.corps[n] = c; n = repandre(vue, t, n, n + 1); }
+  return t.corps.slice(debut, n);
+}
 /**
  * (Décision 190 e) Où ton corps vient de se rompre : combien de cellules a le plus gros morceau, encore vivant et relié à aucun de tes cœurs, qui touche la cellule
  * morte `c` (un des huit pas) ; 0 sans morceau.

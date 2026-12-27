@@ -52,7 +52,7 @@ test('230 (g) : un second cœur porte le nom de sa rivale : Carmin à Carmin, Az
     const q = pageDe(v), o = q.signes.pose.find(s => s.genre === 'secondAzur'); return net(q.signes.phraseSous(o.x, o.y));
   };
   assert.match(de(3, E.ne), /^Second cœur de Carmin.*Carmin à ta merci\.$/); assert.match(de(2, E.ne), /^Second cœur d'Azur.*Azur à ta merci\.$/);
-  assert.match(de(3, E.compte), /^Cœur de Carmin\. Humeur − 20 envers toi\.$/); assert.match(de(2, E.compte), /^Cœur d'Azur\. Humeur − 20 envers toi\.$/);
+  assert.match(de(3, E.compte), /^Cœur de Carmin\. Humeur − 20 envers toi\.$/); assert.match(de(2, E.compte), /^Cœur d'Azur\.$/, '(T2b-16, décision 244) à l\'acte I, son Humeur ne se dit que là où elle change une décision ; forme d\'avant : « Cœur d\'Azur. Humeur − 20 envers toi. »');
 });
 
 test('230 (g) : une carte sans planche livrée s\'affiche sans image, petite ou en grand ; les autres gardent la leur', () => {

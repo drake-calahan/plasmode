@@ -105,7 +105,8 @@ test('U1e (b) : la ligne de début de Premier contact dit qui est Azur, ce qu\'e
   assert.ok(l, 'une ligne dès la première trame');
   assert.equal(l.id, 'contact.debut');
   assert.equal(l.voix, 'conseil');
-  for (const r of [/Azur/, /mordre/, /délier/, /à ta merci/, /Dévorer/, /Épargner/]) assert.match(l.texte, r);
+  // (T2b-16, décision 244) forme d'avant : « te mordre et te délier »
+  for (const r of [/Azur/, /mordre/, /te couper/, /à ta merci/, /Dévorer/, /Épargner/]) assert.match(l.texte, r);
   const m = relever(l.texte);
   assert.deepEqual(m, [], decrireManques(l.texte, m));
 });

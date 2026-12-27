@@ -6,7 +6,7 @@
 // flocons ; le panneau se calcule de ce suivi et de la trame, à chaque image, et ne retient rien lui-même.
 import { VI_RESTE, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, VO_REDESCEND, faimsDe } from './lecteur-trame.js';
 import { coeurCache } from './vue-ecran.js';
-import { FLOCON_DE_PLUS, FLOCON_RETROUVE, SUCRE_DE_PLUS, conditionBreve } from './textes/acte1.js';
+import { FLOCON_DE_PLUS, MANGE_DE_NOUVEAU, SUCRE_DE_PLUS, conditionBreve } from './textes/acte1.js';
 import { memoire } from './garde.js';
 
 /** Combien de tics un flocon de plus reste dit (6 s, la durée d'une ligne du carnet). */
@@ -19,7 +19,7 @@ const PART_VIVRES = 800;
 /**
  * Un suivi neuf : `haut`, le plus haut des vivres de son cœur ; `flocons` et `coeur`, ceux de la dernière trame (−1 : rien vu encore) ;
  * `vus`, tous les flocons qui l'ont nourri ; `deplus` et `depuis`, les derniers flocons gagnés et leur tic ; `autre`, vrai dès que l'un
- * d'eux ne l'avait jamais nourri (la ligne du carnet) ; `retrouve` : aucun des derniers gagnés n'était neuf. (203-4) `reste`, celui de la dernière trame ; `hausse` et `base`, le tic de la
+ * d'eux ne l'avait jamais nourri (la ligne du carnet) ; `retrouve` : juste avant, son cœur ne mangeait plus rien (décision 244 ; avant : aucun des derniers gagnés n'était neuf). (203-4) `reste`, celui de la dernière trame ; `hausse` et `base`, le tic de la
  * dernière hausse sur les mêmes flocons et ce qu'il y avait juste avant.
  */
 export const creerSuiviVivres = () => ({ tic: -1, haut: 0, coeur: -1, flocons: 0, vus: 0, deplus: 0, depuis: -1, autre: false, retrouve: false, reste: -1, hausse: -1, base: 0 });
@@ -33,8 +33,8 @@ export function suivreVivres(vue, s) {
   const f = M[VI_FLOCONS] | 0, reste = M[VI_RESTE], neufs = f & ~s.flocons;
   // (son premier repas n'est pas un flocon de plus ; un autre cœur, moins nourri, a ses propres flocons)
   if (neufs !== 0 && s.vus !== 0 && M[VI_COEUR] === s.coeur) {
-    s.deplus = neufs; s.depuis = vue.tic; s.retrouve = (neufs & ~s.vus) === 0;
-    if (!s.retrouve) s.autre = true;
+    s.deplus = neufs; s.depuis = vue.tic; s.retrouve = s.flocons === 0;
+    if ((neufs & ~s.vus) !== 0) s.autre = true;
   } else if (s.vus !== 0 && M[VI_COEUR] === s.coeur && reste - s.reste >= HAUSSE) { s.hausse = vue.tic; s.base = s.reste; }
   if (reste > s.haut) s.haut = reste;
   s.reste = reste; s.coeur = M[VI_COEUR] | 0; s.flocons = f; s.vus |= f;
@@ -61,7 +61,7 @@ export function vivresAuPanneau(vue, s, p) {
   p.progres = barreVivres(s.haut, M[VI_RESTE], compte, V[VO_PAS] | 0);
   p.hausse = false;
   if (compte > 0) return;
-  if (vientDeTrouver(s, vue.tic)) { p.condition = (s.retrouve ? FLOCON_RETROUVE : FLOCON_DE_PLUS)(M[VI_RESTE] | 0); p.alerte = true; return; }
+  if (vientDeTrouver(s, vue.tic)) { p.condition = (s.retrouve ? MANGE_DE_NOUVEAU : FLOCON_DE_PLUS)(M[VI_RESTE] | 0); p.alerte = true; return; }
   // (décision 203 d) sur les mêmes flocons, tant qu'il lui reste plus qu'avant la hausse : sans couleur d'alerte, elle s'étale d'ordinaire ainsi au début
   if (s.hausse >= 0 && vue.tic - s.hausse < DUREE_DE_PLUS && M[VI_RESTE] > s.base) { p.condition = SUCRE_DE_PLUS(M[VI_RESTE] | 0); p.hausse = true; }
 }
