@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh tenir-ecran-3811 3811 3820 node tools/sondes/carmin-t34.mjs G-G --joueurs ecran --regles calmeTenir,tenir --jeux phrase-t78-d30,phrase-relais-t78-d30,phrase-relais-t78-d60,phrase-relais-t78-d30-s90

@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh livre-scripte 3801 3840 node tools/sondes/carmin-t34.mjs G-G --joueurs scripte --regles calmeTenir --jeux phrase-relais-t78-d80-paie-q40.60.80,phrase-relais-t78-d30-paie-q40.60.80
