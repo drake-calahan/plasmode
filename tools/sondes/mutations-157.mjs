@@ -66,7 +66,7 @@ const MUTATIONS = [
   ['P4', '« Cœur repu » reste quand la Poussée n\'est plus permise', RE, 'if (p >= 0) { tient(K.repu);', 'tient(K.repu); if (p >= 0) {', bulles],   // (refait à T2b-14 : une seule règle pour toutes les bulles)
   ['K1', 'un flocon épuisé n\'a plus de mot', LE, '? FLOCON_VIDE : null;', '? null : null;', textes],
   ['K2', 'le décompte d\'une Morsure ne dit plus de qui', 'src/interface/annonces.js', 'epingleDans(l.genre, souche, l.decompte, l.cible)', 'epingleDans(l.genre, 0, l.decompte, l.cible)', textes],   // (le mot vient d'annonces.js, décision 164 d ; avant, lentilles.js)
-  ['K3', 'une Lame mal placée se range sans un mot', CT, 'lame = malPlacee(raison) && arme === null;', 'lame = false;', textes],
+  ['K3', 'une Lame mal placée se range sans un mot', CT, 'lame = (malPlacee(raison) || raison === RAISONS.coeur) && arme === null;', 'lame = false;', textes],
   ['K4', 'la condition du Détour se lit comme un état', T1, 'Coupé ? Relie-le en 1:30.', 'Coupé : relie-le en 1:30.', textes],
   ['K5', 'le service se compte sans unité', TR, '`${k} cellule${k > 1 ? \'s\' : \'\'} sur ${n}`', '`${k} sur ${n}`', textes],
   ['N1', 'les épingles qui attendent n\'ont pas de numéro sur la carte', RS, 'const rangs = n > 1 && L.some(', 'const rangs = false && L.some(', textes],

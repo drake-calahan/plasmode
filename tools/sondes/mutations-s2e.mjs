@@ -127,7 +127,7 @@ const MUTATIONS = [
   ['E8', 'un combat des deux côtés se dit contre un reste (X9)', RE, 'reste = face.gris > 0 && miennes === haut - fait;', 'reste = face.gris > 0;', causes],
   ['E9', '« Tes veines ont épaissi » porte aussi la part du tissu', GA, 'c.etat === ETATS_ENTRETIEN.veines ? v : t', 'c.etat === ETATS_ENTRETIEN.veines ? v + t : t', causes],
   ['E10', '« Ton corps a grandi » porte aussi la part des veines', GA, 'c.etat === ETATS_ENTRETIEN.veines ? v : t', 'c.etat === ETATS_ENTRETIEN.veines ? v : v + t', [...causes, ...gain, ...captures]],
-  ['E11', 'la Lame dit « Passe par la lumière » quand ton corps seul est éclairé', LU, 'proprio[i] > JOUEUR && proprio[i] !== PROPRIO_MUR) return true;', 'proprio[i] >= JOUEUR && proprio[i] !== PROPRIO_MUR) return true;', causes],
+  ['E11', 'la Lame dit « Passe par la lumière » quand ton corps seul est éclairé', LU, 'proprio[i] > JOUEUR && proprio[i] !== PROPRIO_MUR && proprio[i] !== org)', 'proprio[i] >= JOUEUR && proprio[i] !== PROPRIO_MUR && proprio[i] !== org)', causes],
   ['E12', 'un reste use toujours ce qui le touche', RE, 'perd = perd || (K[j] > 0 && K[j] !== CONTACT_SANS_PERTE);', 'perd = true;', causes],
   ['E13', 'la feuille d\'un reste aussi', HU, 'phraseReste(r.souche, resteUse(vue, feuille.y * vue.W + feuille.x))', 'phraseReste(r.souche)', causes],
   ['E14', 'chaque place essayée refait ses objets', RE, 'const dx = LIEUX[2 * k], dy = LIEUX[2 * k + 1];', 'const [dx, dy] = [...LIEUX].slice(2 * k, 2 * k + 2);', ['tests/ecran-allocations.test.mjs']],

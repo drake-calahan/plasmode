@@ -104,7 +104,7 @@ test('203-3 : au téléphone, qui n\'a ni l\'anneau ni l\'étiquette, le compte 
   const nu = { presse: null }, q = suite([nu]); assert.equal(dessiner(lire(nu), q, [390, 844], null, false).ressenti.pression, null);
   const N = { ...nu, seconds: [[AZUR, F.ETATS_SECOND.ne, 82, 52, 0, 0, 0, 0]] }, n = suite([N]), z = dessiner(lire(N), n, [390, 844], null, false).ressenti; assert.deepEqual([z.pression.seul, z.pression.pas, z.nes.length], [true, 0, 1]); assert.equal(dessiner(lire(N), n).ressenti.pression, null, 'ailleurs, son anneau est déjà là');
   const vif = t => { const r = suite(t), v = lire(t.at(-1)), o = vifAuPortrait(v, { progres: 0, alerte: false, condition: '' }, {}, r.modele.pression); return [net(o.texte), o.alerte]; };
-  assert.deepEqual(vif([{}]), ['Cœur d\'Azur : ta force 12, sa tenue 16', false]); assert.deepEqual(vif([{ ...PRESSE, compte: 4 }]), ['Le cœur d\'Azur est pressé : 4 s sur 6', false]); assert.deepEqual(vif([nu]), ['Le cœur d\'Azur mange : encore 300 S', false]);
+  assert.deepEqual(vif([{}]), ['Cœur d\'Azur : ta force 12, sa tenue 16', false]); assert.deepEqual(vif([{ ...PRESSE, compte: 4 }]), ['Le cœur d\'Azur est pressé : 4 s sur 6', false]); assert.deepEqual(vif([nu]), ['Son cœur mange : encore 300 S', false]);   // (refondu, décision 246 : la même phrase partout. Forme d'avant : « Le cœur d'Azur mange : encore 300 S »)
   assert.deepEqual(vif([{ ...PRESSE, compte: 4 }, { tic: 110 }]), ['Retour à 0 : ta force 12, sa tenue 16', true]);
 });
 

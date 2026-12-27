@@ -184,10 +184,11 @@ function portrait(trames, [L, H] = [390, 844]) {
   return { d, lignes, barre: barre && visible(barre) ? barre.children[0].style.width : null, alerte: o.getAttribute('data-alerte') };
 }
 test('164 (h) : au portrait, la barre porte la condition vivante de l\'objectif et sa jauge, à la place du texte fixe', () => {
+  // (refondu, décision 246 : tant qu'un flocon la nourrit, une seule phrase, la même qu'au panneau. Formes d'avant : « Le cœur d'Azur mange : encore 390 S » ; « Azur a faim : plus que 39 S »)
   const cas = [
-    [[[300, [520, A]], [310, [390, A]]], 'Le cœur d\'Azur mange : encore 390 S', '20%', '0'],
+    [[[300, [520, A]], [310, [390, A]]], 'Son cœur mange : encore 390 S', '20%', '0'],
     [[[300, [330, A]], [310, [835, A | B]]], 'Un flocon de plus : encore 835 S', '0%', '1'],
-    [[[300, [520, A]], [310, [39, A, 1]]], 'Azur a faim : plus que 39 S', '74%', '0'],
+    [[[300, [520, A]], [310, [39, A, 1]]], 'Son cœur mange : encore 39 S', '74%', '0'],
     [[[300, [520, A]], [310, [0, 0, 1], 2, F.VO_ASSIEGEE]], 'Le cœur d\'Azur ne mange plus : 2 s sur 6', '87%', '0'],
     [[[300, [520, A]], [310, [400, A], 3]], 'Le cœur d\'Azur est pressé : 3 s sur 6', '90%', '0'],
   ];

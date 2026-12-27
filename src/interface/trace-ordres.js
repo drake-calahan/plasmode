@@ -15,6 +15,7 @@ import { conseilCoeur } from './propositions.js';
 import { tronquer } from './garde.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { apercuDuClic } from './passage-appel.js';
+import { tracerTraitLame } from './trace-lame.js';
 import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON,
   TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, TJ_APERCU, PAS_X, PAS_Y, PAS_PAR_ENTIER, CO_X, CO_Y, CO_LARGEUR,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
@@ -36,7 +37,7 @@ function travail(sortie) {
     t = {
       cellulesTrajet: new Int32Array(TJ_CHEMIN + 1), o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, apercu: false, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, rang: -1, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
-      trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
+      trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5, de: 0.5, a: 0.5, valide: true }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
       eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, nCorps: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
     };
     TRAVAUX.set(sortie, t);
@@ -206,23 +207,88 @@ export function cederMenaces(o, M, E, camera, eviter = JALONS_VIDES) {
   }
 }
 const libre = (B, E, camera, eviter) => B.y - B.h / 2 >= BORD_BULLE && B.y + B.h / 2 <= camera.hauteurEcran - BORD_BULLE && (E === null || E.cachee || !coupent(B, E)) && !sousPanneau(B, eviter);
-function sousPanneau(B, Q) {
+export function sousPanneau(B, Q) {
   for (let k = 0; k < Q.length; k++) { const q = Q[k]; if (Math.abs(2 * (B.x - q.x) - q.l) < B.l + q.l && Math.abs(2 * (B.y - q.y) - q.h) < B.h + q.h) return true; }
   return false;
 }
 
 /** (Décision 211) Le bout du doigt, son rayon (px) : le mot du ruban se met à côté, jamais dessous. */
 const RAYON_DOIGT = 22;
+// (décision 235) le mot de la Lame, barré au-dessus du doigt : contre son trait, à ECART_TRAIT px, au-dessus puis au-dessous, de son milieu vers le bout d'où il part ; puis au-delà de ce bout. Hors du
+// doigt, de l'écran et de ce que tient `eviter` ; faux, sans place, et `B` ne vaut rien
+const ECART_TRAIT = 8;
+function contreLeTrait(B, r, largeur, hauteur, eviter) {
+  for (let k = 0; k < 7; k++) if (contre(B, r, k < 6 ? 0.5 - 0.25 * (k >> 1) : 0, k < 6 ? 1 - 2 * (k % 2) : 0, largeur, hauteur) && Math.hypot(Math.max(0, Math.abs(r.x1 - B.x) - B.l / 2), Math.max(0, Math.abs(r.y1 - B.y) - B.h / 2)) >= RAYON_DOIGT && !sousPanneau(B, eviter)) return true;
+  return false;
+}
+// `B` contre ce trait, à la hauteur de sa `part` : au-dessus (`cote` 1), au-dessous (-1), ou au-delà de ce bout-là (0) ; faux hors de l'écran. De côté, le mot s'écarte du trait de ce qu'il tient en
+// travers ; au bout, de ce qu'il tient en long
+function contre(B, { x0, y0, x1, y1 }, part, cote, largeur, hauteur) {
+  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy); if (!(l > 0)) return false; const u = dx / l, w = dy / l, c = u < 0 ? cote : -cote, bout = part > 0.5 ? 1 : -1, m = 4;
+  const ex = cote !== 0 ? c * -w : bout * u, ey = cote !== 0 ? c * u : bout * w, d = ECART_TRAIT + Math.abs(ex) * B.l / 2 + Math.abs(ey) * B.h / 2;
+  B.x = x0 + dx * part + ex * d; B.y = y0 + dy * part + ey * d;
+  return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
+}
+// Le trait passe-t-il à moins d'ECART_TRAIT px de `B` ?
+function touche(B, { x0, y0, x1, y1 }) {
+  let de = 0, a = 1;
+  for (let k = 0; k < 2; k++) {
+    const p = k === 0 ? x0 : y0, d = k === 0 ? x1 - x0 : y1 - y0, demi = (k === 0 ? B.l : B.h) / 2 + ECART_TRAIT, bas = (k === 0 ? B.x : B.y) - demi, haut = bas + 2 * demi;
+    if (d === 0) { if (p <= bas || p >= haut) return false; continue; }
+    const u = (bas - p) / d, v = (haut - p) / d; de = Math.max(de, Math.min(u, v)); a = Math.min(a, Math.max(u, v)); if (de >= a) return false;
+  }
+  return true;
+}
+// (236 c) `B`, posé par contre(), rapproché du trait tant qu'il ne le touche pas : une phrase large, à côté d'un trait penché, en était à 80 px ; faux s'il sort de l'écran
+function rapprocher(B, r, part, largeur, hauteur) {
+  const px = r.x0 + (r.x1 - r.x0) * part, py = r.y0 + (r.y1 - r.y0) * part, ex = B.x - px, ey = B.y - py, m = 4; let de = 0, a = 1;
+  for (let k = 0; k < 8; k++) { const q = (de + a) / 2; B.x = px + ex * q; B.y = py + ey * q; if (touche(B, r)) de = q; else a = q; }
+  B.x = px + ex * a; B.y = py + ey * a; return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
+}
+// (part, côté) : du milieu vers les bouts, au-dessus puis au-dessous ; au-delà d'un bout, puis de l'autre
+const PLACES_MOT = Object.freeze([[0.5, 1], [0.5, -1], [0.25, 1], [0.25, -1], [0.75, 1], [0.75, -1], [0, 1], [0, -1], [1, 1], [1, -1], [0, 0], [1, 0]]);
+// Les douze d'après : au-dessus du bout du haut, au-dessous de celui du bas, à gauche, à droite ; chaque fois au milieu, puis calé par un bord sur ce bout. Faux hors de l'écran
+const AUTOUR = 12, LOIN_TRAIT = 72, TOURS = 8;
+function caler(B, { x0, y0, x1, y1 }, k, ecart, largeur, hauteur) {
+  const cote = (k / 3) | 0, cale = k % 3 === 0 ? 0 : k % 3 === 1 ? 1 : -1, debout = cote < 2, sens = cote % 2 === 0 ? -1 : 1, m = 4;
+  const un = debout ? (y0 - y1) * sens >= 0 : (x0 - x1) * sens >= 0, x = un ? x0 : x1, y = un ? y0 : y1;
+  B.x = x + (debout ? cale * (B.l / 2 - ECART_TRAIT) : sens * (B.l / 2 + ecart)); B.y = y + (debout ? sens * (B.h / 2 + ecart) : cale * (B.h / 2 - ECART_TRAIT));
+  return B.x - B.l / 2 >= m && B.x + B.l / 2 <= largeur - m && B.y - B.h / 2 >= m && B.y + B.h / 2 <= hauteur - m;
+}
+/**
+ * (Décision 236 c) La place de « Coupe ici » contre le trait `r` que l'écran propose ({ x0, y0, x1, y1 }, px), son centre, dans `B` (l et h donnés) : à ECART_TRAIT px de lui, hors de l'écran jamais, hors de
+ * ce que tient `eviter`. Rend son rang, ou -1 : aucune place, rien ne s'écrit (227 : un mot ne se fait jamais barrer). `rang` : celui de l'image d'avant, gardé tant qu'il est libre.
+ * `loin` : au milieu des signes d'un combat, contre lui rien n'est libre ; de plus en plus loin, à LOIN_TRAIT px au plus, et un fil l'y tient (lentilles.js, motDuTrait).
+ */
+export function poserMotTrait(B, r, largeur, hauteur, eviter = JALONS_VIDES, rang = -1, loin = false) {
+  if (r.x0 === r.x1 && r.y0 === r.y1) return -1;
+  if (loin) {
+    for (let k = rang >= 0 ? -1 : 0; k < TOURS * AUTOUR; k++) { const q = k < 0 ? rang : k; if (caler(B, r, q % AUTOUR, ECART_TRAIT + ((q / AUTOUR | 0) + 1) * (LOIN_TRAIT - ECART_TRAIT) / TOURS, largeur, hauteur) && !sousPanneau(B, eviter)) return q; }
+    return -1;
+  }
+  for (let k = rang >= 0 ? -1 : 0; k < PLACES_MOT.length + AUTOUR; k++) {
+    const q = k < 0 ? rang : k; let libre;
+    if (q >= PLACES_MOT.length) libre = caler(B, r, q - PLACES_MOT.length, ECART_TRAIT, largeur, hauteur);
+    else { const [part, cote] = PLACES_MOT[q]; contre(B, r, part, cote, largeur, hauteur); libre = rapprocher(B, r, part, largeur, hauteur); }
+    if (libre && !sousPanneau(B, eviter)) return q;
+  }
+  return -1;
+}
 /**
  * (Décision 211, au doigt) La place du mot d'un ruban, son centre, dans `B` ({ x, y, l, h }, l et h donnés) : `haut` px au-dessus du doigt (x1, y1) ; si un panneau ou une ligne de l'écran (`eviter`)
  * l'y couvre, à côté du doigt, du côté où il va (il vient de x0), puis de l'autre, puis dessous ; nulle part de libre, au-dessus. Forme d'avant : toujours au-dessus, sous la ligne « Aucun Appel : … ».
  */
-export function poserRuban(B, { x0, x1, y1 }, haut, largeur, hauteur, eviter = JALONS_VIDES) {
+export function poserRuban(B, r, haut, largeur, hauteur, eviter = JALONS_VIDES) {
+  const { x0, x1, y1 } = r;
   const m = 4, borner = x => Math.min(Math.max(x, B.l / 2 + m), largeur - B.l / 2 - m), sens = x1 < x0 ? -1 : 1, cote = RAYON_DOIGT + m + B.l / 2, y = Math.max(y1 - haut, B.h / 2 + m);
   B.x = borner(x1); B.y = y; if (!sousPanneau(B, eviter)) return B;
+  if (r.genre === 'lame' && contreLeTrait(B, r, largeur, hauteur, eviter)) return B;
   B.y = Math.min(Math.max(y1, B.h / 2 + m), hauteur - B.h / 2 - m);
   for (let k = 0; k < 2; k++) { B.x = x1 + (k === 0 ? sens : -sens) * cote; if (B.x === borner(B.x) && !sousPanneau(B, eviter)) return B; }
   B.x = borner(x1); B.y = y1 + RAYON_DOIGT + m + B.h / 2; if (B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B;
+  // (227) un signe passe là : de côté, au-dessus puis au-dessous du doigt, puis deux fois plus haut
+  for (let k = 0; k < 6; k++) { B.x = x1 + (k % 2 === 0 ? sens : -sens) * (k < 4 ? cote : 0); B.y = k < 2 ? y : k < 4 ? y1 + RAYON_DOIGT + m + B.h / 2 : y - (k - 3) * (B.h + m); if (B.x === borner(B.x) && B.y - B.h / 2 >= m && B.y + B.h / 2 + m <= hauteur && !sousPanneau(B, eviter)) return B; }
+  B.x = borner(x1);
   B.y = y; return B;
 }
 
@@ -303,7 +369,7 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   o.croix = null; o.trait = null;
   const c = etat.croix ?? null, bout = etat.boutTrait ?? null;
   if (c !== null) { centreDans(camera, c.x, c.y, p); o.croix = t.croix; o.croix.x = Math.round(p.x) | 0; o.croix.y = Math.round(p.y) | 0; }
-  if (c !== null && bout !== null) { o.trait = t.trait; o.trait.x1 = p.x; o.trait.y1 = p.y; centreDans(camera, bout.x, bout.y, p); o.trait.x0 = p.x; o.trait.y0 = p.y; }
+  if (c !== null && bout !== null) { o.trait = t.trait; o.trait.x1 = p.x; o.trait.y1 = p.y; centreDans(camera, bout.x, bout.y, p); o.trait.x0 = p.x; o.trait.y0 = p.y; o.trait.de = bout.de ?? 0; o.trait.a = bout.a ?? 1; o.trait.valide = bout.valide ?? true; }
   // la bulle, au-dessus du point visé ; un glisser la porte déjà au bout de son ruban ; un jalon refusé porte déjà sa cause
   o.bulle = null; o.apercu = false;
   if (v !== null && !etat.ruban && !(refus !== null && v.refus && v.x === refus.x && v.y === refus.y)) {
@@ -418,7 +484,7 @@ export function tracerOrdres(ctx, o, e) {
     ctx.fillStyle = COULEURS.voile; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TOUR); ctx.fill();
     for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.ordre; ctx.lineWidth = L[k === 0 ? E5 : E2_5]; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TOUR); ctx.stroke(); }
   }
-  if (o.trait !== null) for (let k = 0; k < 2; k++) { ctx.strokeStyle = k === 0 ? COULEURS.noir : COULEURS.refus; ctx.lineWidth = L[k === 0 ? E6 : E2_5]; ctx.beginPath(); ctx.moveTo(o.trait.x0, o.trait.y0); ctx.lineTo(o.trait.x1, o.trait.y1); ctx.stroke(); }
+  if (o.trait !== null) tracerTraitLame(ctx, o.trait, e);
 }
 // (182 c) une marque ronde par cellule du chemin d'une Poussée, sur un fond sombre : pleine quand la cellule est née, creuse tant qu'elle est à venir
 function tracerPoussee(ctx, c, L) {

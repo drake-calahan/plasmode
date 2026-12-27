@@ -52,8 +52,8 @@ export function banc({ notions = TOUT, monde = {}, genre = 'souris', largeur = 8
     clicEn(q) { b.p('bas', q); b.attendre(40); b.p('haut', q); return b.attendre(40); },
     clic: c => b.clicEn(b.ecran(c)),
     survol(c) { b.p('bouge', b.ecran(c), -1); return b.attendre(20); },
-    glisser(de, a, bouton = 0) {
-      const d = b.ecran(de), f = b.ecran(a);
+    glisser: (de, a, bouton = 0) => b.glisserEn(b.ecran(de), b.ecran(a), bouton),
+    glisserEn(d, f, bouton = 0) {
       b.p('bas', d, bouton);
       for (let k = 1; k <= 5; k++) { b.attendre(20); b.p('bouge', { x: d.x + (f.x - d.x) * k / 5, y: d.y + (f.y - d.y) * k / 5 }, bouton); }
       b.p('haut', f, bouton); return b.attendre(10);

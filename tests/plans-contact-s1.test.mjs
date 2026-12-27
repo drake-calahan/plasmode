@@ -12,6 +12,7 @@ import { creerVueObservee } from '../src/interface/automates/vue-observee.js';
 import { coeurAzur, distancesCorps } from '../src/interface/vue-ecran.js';
 import { coeurMange } from '../src/interface/nourrice.js';
 import { coupeQuiAffame } from '../src/interface/automates/coupe-affame.js';
+import { creerMemoireContact, politiqueContact, DELAI_VAINE } from '../src/interface/automates/politique-contact.js';
 import { mesurerPlan, PLANS } from '../tools/sondes/plans-contact.mjs';
 import { comparer, partieSuivie, REACTION, routeVers } from '../tools/sondes/suivre-ecran.mjs';
 import { apercuRoute } from '../src/interface/route.js';
@@ -68,6 +69,34 @@ test('162 (automates) : le trait qui affame coupe le seul bras du cœur, à port
   assert.ok(x <= 78 && D[q.lieu] < D[60 * l.W + 95], `du côté du joueur : ${x}, ${y}, à ${D[q.lieu]} cellules`);
 });
 
+/** La case libre au bord de son cœur la plus proche du corps : où il l'appelle pour le presser. */
+const bordDe = l => { const W = l.W, c = coeurAzur(l), E = new Int32Array(l.N); distancesCorps(l, E); return [-1, 0, 1].flatMap(y => [-1, 0, 1].map(x => c + y * W + x)).filter(i => l.proprio[i] === F.PROPRIO_LIBRE).sort((x, y) => E[x] - E[y] || x - y)[0]; };
+test('224 (a, automates) : la Lame s\'arrête à sa portée, il faut s\'approcher ; un endroit du bras où un Appel va déjà, ou s\'est usé, ne se redemande pas : il vise le bras plus loin', () => {
+  const l = lire(LOIN_D_ELLE), bord = bordDe(l), D = new Int32Array(l.N); distancesCorps(l, D); const W = l.W, loin = (i, j) => Math.max(Math.abs(i % W - j % W), Math.abs(Math.floor(i / W) - Math.floor(j / W)));
+  const m = creerMemoireContact(); m.debut = true; const lieux = (tic, epingles) => {
+    const v = lire(LOIN_D_ELLE); v.tic = tic; v.epingles.fill(0); for (let r = 0; r < F.EP_LIGNES; r++) v.epingles[r * F.EP_LARGEUR + F.EP_NUMERO] = F.VIDE;
+    epingles.forEach((i, r) => { const b = r * F.EP_LARGEUR; v.epingles[b + F.EP_NUMERO] = r + 1; v.epingles[b + F.EP_X] = i % W; v.epingles[b + F.EP_Y] = Math.floor(i / W); v.epingles[b + F.EP_TYPE] = 2; });
+    const s = []; politiqueContact(v, D, s, m); return s.filter(c => c.type === 'appeler' && c.typeAppel === 'etendue').map(c => c.y * W + c.x).filter(i => i !== bord);   // (le bord de son cœur, une approche usée : l'essai d'après)
+  };
+  const [a] = lieux(359, []); assert.equal(a, chercher(l).lieu);
+  const [b] = lieux(659, [a]); assert.ok(loin(a, b) > 3, 'une épingle y va déjà');
+  const [c] = lieux(959, [b]); assert.ok(loin(a, c) > 3 && loin(b, c) > 3, 'la première est partie sans l\'atteindre');
+  assert.ok(lieux(959 + 60 * (Math.ceil(DELAI_VAINE / 60) - 1), [b, c]).every(i => loin(a, i) > 3), 'usé depuis moins de DELAI_VAINE'); assert.equal(lieux(959 + 60 * Math.ceil(DELAI_VAINE / 60), [b, c])[0], a, 'puis l\'endroit se redemande');
+});
+
+test('224 (a, automates) : une approche usée, il va aussi à son cœur, avant de viser le bras plus loin ; tant qu\'aucune ne l\'est, l\'approche seule', () => {
+  // (J2-38, graine 3 : quatre Appels usés de suite sur le même bras, et le cœur d'Azur, à portée, jamais pressé)
+  const l = lire(LOIN_D_ELLE), W = l.W, coeur = coeurAzur(l), m = creerMemoireContact(); m.debut = true;
+  const bord = bordDe(l);
+  const lieux = (tic, epingles) => {
+    const v = lire(LOIN_D_ELLE), D = new Int32Array(v.N); distancesCorps(v, D); v.tic = tic; v.jetons[F.JE_LIBRES] = 2; v.epingles.fill(0); for (let r = 0; r < F.EP_LIGNES; r++) v.epingles[r * F.EP_LARGEUR + F.EP_NUMERO] = F.VIDE;
+    epingles.forEach((i, r) => { const b = r * F.EP_LARGEUR; v.epingles[b + F.EP_NUMERO] = r + 1; v.epingles[b + F.EP_X] = i % W; v.epingles[b + F.EP_Y] = Math.floor(i / W); v.epingles[b + F.EP_TYPE] = 2; });
+    const s = []; politiqueContact(v, D, s, m); return s.filter(c => c.type === 'appeler' && c.typeAppel === 'etendue').map(c => c.y * W + c.x);
+  };
+  const un = lieux(359, []), deux = lieux(659, un); assert.deepEqual([un.length, deux.length], [1, 1], 'le bras seul, même avec un Appel de plus'); assert.ok(![...un, ...deux].includes(bord));
+  const trois = lieux(959, deux); assert.equal(trois.length, 2); assert.equal(trois[0], bord, 'le bord de son cœur'); assert.ok(Math.abs(trois[1] % W - coeur % W) > 3, 'puis le bras, plus loin, avec l\'Appel qui reste');
+});
+
 test('162 (automates) : rien à trancher si le cœur est posé sur son flocon, ne mange plus, ou n\'est pas vu', () => {
   const dessus = lire(PRES); dessus.gisements[F.GI_X] = 74; dessus.gisements[F.GI_Y] = 60;
   assert.deepEqual(chercher(dessus), { etat: 'dessus', coupe: null, lieu: -1 });
@@ -91,12 +120,13 @@ test('décision 192 : la sonde compte les coupes, et de qui elles viennent (le j
   assert.deepEqual([r.coupes, r.siennes], [0, 2], 'attendre3 ne coupe jamais ; Azur le coupe deux fois avant le tic 1 700');
   // (refondu, lot T2b-1a, décisions 182 a et 191 a : les parties changent, celle de la graine 4 n'a plus de Lame avant le tic 2 300. Forme d'avant : graine 4, [1, 2])
   // (refondu, lot T2b-9, décision 215 d : une coupe d'Azur a une porteuse et se paie, la partie change. Forme d'avant : la même graine, [1, 3])
-  assert.deepEqual([q.coupes, q.siennes], [2, 1], 'trancher : deux Lames, et une coupe d\'Azur');
+  // (refondu, lot T2b-10, décision 224 a : la Lame s'arrête où s'arrête la portée, et l'automate s'approche, la partie change. Forme d'avant : [2, 1])
+  assert.deepEqual([q.coupes, q.siennes], [1, 1], 'trancher : une Lame, et une coupe d\'Azur');
 });
 
 // ---------------------------------------------------------------- 189 (c), le joueur qui suit l'écran
 
-test('189 (c), 209 : à Premier contact, l\'écran ne propose plus rien : `ordres` joue comme `vivres` ; au Détour, qui suit donne son ordre deux secondes après, et la règle l\'accepte', () => {
+test('189 (c), 209 : à Premier contact, tant qu\'une coupe à portée n\'affame pas Azur (221 b), l\'écran ne propose rien : `ordres` joue comme `vivres` ; au Détour, qui suit donne son ordre deux secondes après, et la règle l\'accepte', () => {
   // (décision 209, lot T2b-6 : [D'abord], puis [Cœur] ne sortent plus. Formes d'avant : la première proposition de Premier contact, 'dabord', puis 'coeur' vers le tic 1 400)
   const a = mesurerPlan('vivres', 1, { fin: 1500 }), b = mesurerPlan('ordres', 1, { fin: 1500 }); assert.deepEqual(b.propositions, []); assert.deepEqual({ ...b, plan: 'vivres' }, a);
   const sans = partieSuivie('detour', 1, { duree: 2300, suit: false }), suit = partieSuivie('detour', 1, { duree: 2300 });

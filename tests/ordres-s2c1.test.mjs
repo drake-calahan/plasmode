@@ -284,7 +284,7 @@ test('161 (b) : la ligne d\'aide dit le geste attendu et le prix ; rien au repos
   assert.match(t('route', JALONS.slice(0, 1)), /^Jalon 1 posé : touche le sol pour le jalon 2 · 1 Appel$/);
   assert.match(t('route', JALONS.slice(0, 2)), /^Jalon 2 posé : touche pour le jalon 3, ou Envoyer · 1 Appel$/);
   assert.equal(t('route', JALONS), 'Route complète : Envoyer');
-  assert.match(aideOrdre({ arme: null, lame: true, jalons: [] }).texte, /^Lame/);
+  assert.match(aideOrdre({ arme: null, lame: true, jalons: [] }).texte, /^Trace un trait en travers d'un bras\./);   // (refondu, décision 244 ; forme d'avant : « Lame : trace un trait en travers d'une veine »)
   assert.deepEqual([aideOrdre({ arme: 'route', jalons: [] }).annuler, aideOrdre({ arme: 'tenir', jalons: [] }).annuler], [true, false], '[Annuler] sur la ligne de la Route');
 });
 

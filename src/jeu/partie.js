@@ -22,7 +22,7 @@ import { appliquerReglage, REGLAGES } from '../logique/parametres.js';
 import { creerEcrivain, ecrireTrame, validerEvenements, evenementsEnAttente } from '../logique/trame.js';
 import {
   tailleTrame, PA_REPUBLIEE, FANTOME_SAUVEE, GI_LIGNES, TA_LIGNES, EP_LIGNES, JE_LIGNES, CO_LIGNES, VIDE, NUTRIMENTS, REPU_PROVISOIRE, tenuDe, rayonDe,
-  PP_LARGEUR, PP_APERCU, TJ_LARGEUR, TJ_APERCU,
+  PP_LARGEUR, PP_APERCU, TJ_LARGEUR, TJ_APERCU, RF_NUMERO, RF_APRES, RF_LARGEUR, RF_LIGNES,
 } from '../logique/trame-format.js';
 import { creerLecteur } from '../interface/lecteur-trame.js';
 import { exprimerGenome } from '../logique/evolution/alleles.js';
@@ -397,8 +397,18 @@ export function republierTrame(P, { fantome = null, carte = null } = {}) {
     // champ 60 (décision 230 a), la ligne de l'aperçu : le trajet du cœur qu'on va envoyer
     const tj = v.trajets, tr = fantome.trajet;
     if (tr !== undefined) for (let c = 0; c < TJ_LARGEUR; c++) tj[TJ_APERCU * TJ_LARGEUR + c] = tr[c];
+    // champ 57 (décision 218), l'aperçu de la Lame : ce qu'il annonce, et les chemins qui resteraient
+    const re = fantome.repas;
+    if (re !== undefined && re.phrase !== 0) {
+      const t = v.repas, s = v.repasFlocons; v.repasPhrase[0] = re.phrase;
+      for (let i = 0; i < N; i++) t[i] |= re.pas[i];
+      for (let r = 0; r < RF_LIGNES; r++) s[RF_LARGEUR * r + RF_APRES] = apresDe(re, s[RF_LARGEUR * r + RF_NUMERO]);
+    }
   }
 }
+
+// la cellule où commencerait, après la coupe, le chemin du flocon g ; −1 s'il ne nourrit plus ce cœur
+function apresDe(re, g) { for (let r = 0; r < re.n; r++) if (re.numeros[r] === g) return re.cellules[r]; return -1; }
 
 /** Rend au jeu un tampon prêté par prendreTrame : il redevient libre. */
 export function rendreTrame(P, buffer) {
