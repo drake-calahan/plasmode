@@ -19,12 +19,17 @@ test('fumée : tools/sondes/rendre-t32.mjs — le résumé compte à part ce que
 test('la borne de 242 (b), sur 200 parties de cinq lieux, graines 3701 à 3740 : aucune rupture causée par l\'ordre, et le sucre rendu à 10 % près de l\'aperçu au moins 95 fois sur 100 ; avant, 139 bras rompus sur 156', () => {
   const R = releve('t32-rendre'), de = jeu => R.filter(l => l.jeu === jeu), A = de('avant'), B = de('apres');
   for (const L of [A, B]) assert.deepEqual(L.map(l => `${l.lieu} ${l.graine}`), LIEUX.flatMap(lieu => Array.from({ length: 40 }, (_, k) => `${lieu} ${3701 + k}`)));
-  // les mêmes ordres, au même tic, dans les deux jeux
+  // les mêmes ordres, au même tic, dans les deux jeux. (`reuni` : rejoué sur la tête réunie avec T2b-10, qui change Premier contact)
   assert.deepEqual(A.map(l => [l.tic, l.genre]), B.map(l => [l.tic, l.genre]));
   const a = resumer(A), b = resumer(B); assert.deepEqual([a.structure.parties, a.structure.rompues, a.structure.justes], [156, 139, 10]);
   assert.deepEqual([b.tout.parties, b.tout.rompues], [195, 0]); assert.ok(b.tout.justes >= 0.95 * b.tout.parties, JSON.stringify(b.tout)); assert.ok(b.structure.justes >= 0.95 * b.structure.parties, JSON.stringify(b.structure));
+  const U = de('reuni'), u = resumer(U); assert.deepEqual(U.map(l => `${l.lieu} ${l.graine}`), B.map(l => `${l.lieu} ${l.graine}`)); assert.equal(u.tout.rompues, 0); assert.ok(u.tout.justes >= 0.95 * u.tout.parties, JSON.stringify(u.tout));
   // le bras mort d'une cellule partait déjà par le bout (T2b-1b) : rien n'y change
   assert.deepEqual(a.mort, b.mort);
+});
+test('les autres lieux : 200 journaux des six lieux se rejouent au bit près, sauf à Carmin quand son joueur rend un bras, à partir du premier rang ; suivre l\'écran ne change rien, 140 parties sur 140', () => {
+  const I = releve('t32-ident'); assert.equal(I.length, 200); for (const l of I) assert.ok(l.ecart === null || (l.lieu === 'carmin' && l.ecart[1] === 'monde.rendue'), JSON.stringify(l)); assert.equal(I.filter(l => l.ecart !== null).length, 5);
+  const Q = releve('t32-suivre'); assert.equal(Q.length, 140); assert.ok(Q.every(l => l.pareille)); const gagne = j => Q.filter(l => l.joueur === j && l.etat === 'gagne').length; assert.deepEqual([gagne('contact, ordres'), gagne('contact, vivres'), gagne('contact, vivres, suit la Lame'), gagne('detour, suit l\'écran')], [36, 34, 36, 19]);
 });
 test('fumée : tools/sondes/mutations-t32.mjs — par le bout (B), la cellule touchée (P), l\'aperçu (F), l\'écran (E), la feuille (H) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t32.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);

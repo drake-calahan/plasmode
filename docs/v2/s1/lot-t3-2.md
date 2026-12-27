@@ -1,0 +1,81 @@
+# Lot T3-2 : un bras se rend par le bout (décision 242 b du cahier du J3)
+
+Tête du code : `claude/t3-2`, avec v2 (3333e0ca, sortie 25) et T2b-10 (cd6b2c67).
+
+**En bref.** En ligne, [Rétracter] sur une forme (Tronc, Pont, Artère…) cassait le bras 139 fois sur 156 : il fondait partout à la fois, sa racine lâchait, et le reste mourait avec son sucre. L'aperçu annonçait 7 057 S en tout ; le corps en perdait 931.
+Avec ce lot, aucun bras n'est rompu par l'ordre, et le corps reçoit 7 146 S pour 6 938 annoncés. Deux joueurs neufs sur trois l'avaient payé : 56 S promis et 61 perdus, 63 promis et 95 perdus.
+
+## 1. Ce qui change pour le joueur
+
+- **Un bras se rend du bout vers le cœur**, dans tous les lieux, quelle que soit la façon de le désigner. Une cellule attend que celles qui sont plus loin soient parties : son sucre passe de proche en proche jusqu'au corps.
+- **On peut rendre un seul côté.** Quand le cœur a avancé, le même Tronc passe devant et derrière lui.
+  - Touché loin du cœur, [Rétracter] ne rend que ce côté. La feuille le dit : « Ton cœur est sur ce bras : [Rétracter] ne rend que le côté touché. »
+  - L'aperçu aussi : « 22 cellules rendent 18 S en 18 s, de ce côté de ton cœur seulement ».
+  - Touché contre le cœur, le bouton n'est pas là, et la feuille dit où toucher : « Ton cœur est là. Pour rendre un côté de ce bras, touche-le plus loin de lui. » Avant, il manquait sans un mot.
+- **L'aperçu ne promet plus le sucre d'une part coupée du cœur.** Elle fond, mais rien n'en revient : il annonce 0 S.
+
+![L'aperçu d'un seul côté, au dédale, à 823 × 707](captures/t3-2/dedale-un-cote-823.jpg)
+
+## 2. La borne
+
+« Sur 200 parties, aucune rupture causée par l'ordre, et le sucre rendu à 10 % près de l'aperçu, 95 fois sur 100. »
+
+Cinq lieux, 40 graines chacun, 3701 à 3740. Le joueur scripté joue jusqu'à un tic tiré au sort ; un doigt touche alors une cellule du corps, et [Rétracter] part. Les deux jeux reçoivent le même ordre au même tic. Cinq parties sur 200 n'ont rien trouvé à rendre.
+
+| | en ligne | T3-2 | borne |
+|---|---|---|---|
+| bras rompus par l'ordre, sur 156 désignés par leur forme | 139 | **0** | 0 |
+| rendu à 10 % près de l'aperçu, sur ces 156 | 10 | **154** | |
+| le même compte avec les 39 bras morts, sur 195 | 49 (25 %) | **193 (99 %)** | 95 % |
+| sucre annoncé, au total des 156 | 7 057 S | 6 938 S | |
+| sucre rendu, au total | −931 S | **7 146 S** | |
+| tombé au sol | 8 222 S | 22 S | |
+| temps pour que tout ait fondu, en médiane | 14,6 s | 16,2 s | |
+
+- « Rendu » : ce que la fonte a recyclé, moins ce que les cellules mortes ont laissé au sol. Il est négatif en ligne, parce qu'une cellule coupée laisse aussi tomber le sucre qu'elle transportait.
+- L'annonce baisse un peu de 7 057 à 6 938 S : 22 des 156 ordres ne prennent plus qu'un côté du cœur, et deux parts étaient déjà coupées.
+- Les 39 bras morts, désignés par une cellule, partaient déjà par le bout (T2b-1b) : rien n'y change.
+- **Les deux qui manquent.** À Carmin, graine 3734, une rivale a usé le bras pendant qu'il fondait : 42 S annoncés, 26 rendus. C'est juste, la règle n'y touche pas. Au dédale, graine 3704, la partie finit avant les 18 s : il n'y a rien à mesurer.
+
+## 3. Ce que la mesure a corrigé
+
+1. **42 S au sol à Premier contact (graine 3729).** Une cellule d'Azur prenait un coin du bras, la diagonale se fermait, et une cellule n'avait plus pour voisine que son égale. Mortes au même tic, la seconde ne léguait à personne. À rang égal, celle qui n'a plus d'appui part maintenant d'abord.
+2. **Une part déjà coupée du cœur** (Premier contact 3723, dédale 3724) : l'aperçu annonçait 10 S, il n'en revenait rien.
+3. **« De ce côté de ton cœur seulement » sur un bras d'un seul côté.** Sa racine, à deux pas du cœur, comptait pour un autre côté. La phrase était fausse ; vue par l'essai, avant la page.
+4. **La phrase du côté ne paraissait jamais** : l'aperçu ne l'écrivait pas dans la trame.
+5. **La sonde lisait l'aperçu du bras entier** quand un seul côté partait. Le premier relevé donnait 171 justes sur 195 ; il était faux, il est remplacé.
+
+## 4. Les autres lieux
+
+- **200 journaux des six lieux**, rejoués dans la version en ligne et dans celle-ci : 195 au bit près. Les 5 autres sont à Carmin, où le joueur scripté rend un bras : tout est pareil jusqu'à ce tic. L'une des cinq, perdue avant, court encore à la fin du journal ; les quatre autres courent encore dans les deux. Relevé [t32-ident](releves/t32-ident.jsonl).
+- **Suivre l'écran**, sur la tête réunie avec T2b-10, contre T2b-10 seul : 140 parties sur 140 pareilles. À Premier contact, graines 1 à 40, qui suit les ordres proposés gagne 36 fois, qui n'en suit aucun 34, qui suit la Lame 36. Au Détour, graines 1 à 20 : 19. Relevé [t32-suivre](releves/t32-suivre.jsonl).
+- **La borne, rejouée sur la tête réunie** (T2b-10 change Premier contact) : 0 bras rompu par l'ordre sur 155, 193 justes sur 195, 7 035 S annoncés et 7 245 rendus.
+
+## 5. Ce qui n'est pas dans ce lot
+
+Laissés à T3-3, pour ne pas retarder la sortie :
+- le conseil du cul-de-sac. Il est écrit (`dedale.culDeSac.conseil`) et ne paraît pas ; d'autres annonces passent devant, la cause exacte n'est pas trouvée ;
+- l'aperçu de la Lame qui annonce le second cœur à naître. Ce qu'on sait : il naît au bout de 180 tics, dans une part déliée de 30 cellules ou plus, qui touche un flocon non vide ;
+- à 390, « Aucun Appel : ton corps attend… » couvre la première ligne de l'aperçu de [Rétracter], comme celui du cœur.
+
+Les rivales, l'expert et les automates ne disent pas quelle cellule ils touchent : ils rendent la forme entière, comme avant, mais par le bout.
+
+## 6. Les essais, les sondes et les relevés
+
+- Essais neufs, vus échouer avant leur code : `rendre-bout-t32` (9), `rendre-ecran-t32` (4). `sondes-t32` relit les relevés.
+- Essais d'avant changés, leur forme d'avant citée dans le fichier : `rendre` (J2-06 : des rangs au lieu de 1 partout), `branche-t2b1b`, `controle-j2` et `offres-155` (la cellule touchée part avec la forme). Aucun sauté.
+- `tools/sondes/mutations-t32.mjs` : **36 sur 36 prises**. Deux avaient d'abord survécu (P9 et F2) ; leurs essais sont resserrés.
+- Mutations d'avant dont le motif a changé, refaites et prises : E18 et E20 de `mutations-t2b1b`, M12 de `mutations-t2b4` (relevé [t32-mutations-refaites](releves/t32-mutations-refaites.jsonl)).
+- Sonde : `tools/sondes/rendre-t32.mjs`, relevé [t32-rendre](releves/t32-rendre.jsonl).
+- Coût, contre T2b-10 seul, à Premier contact en pleine mêlée, douze paires sur trois graines : un tic coûte 1,006 fois celui d'avant (de 0,998 à 1,017), lire la trame 1,000 fois (de 0,970 à 1,026). Relevé [t32-cout](releves/t32-cout.jsonl).
+
+| fichier | quoi |
+|---|---|
+| `logique/rendre.js` | les rangs de toute branche, le côté touché, l'aperçu |
+| `logique/branche.js` | `pasDuCoeur`, `coteDuCoeur`, `RAYON_COEUR` = 2 pas |
+| `logique/croissance.js` | `retenir` : à rang égal, celle qui n'a plus d'appui d'abord |
+| `jeu/fantome.js` | l'aperçu lit la règle au lieu de la refaire ; champ 45, k2 à 1 quand un seul côté se rend (`docs/v2/trame.md`) |
+| `interface/branche.js`, `controle.js` | la cellule touchée de la forme, gardée avec la feuille |
+| `interface/hud.js`, `textes/ordres.js` | les trois phrases |
+
+Aucun champ neuf dans la trame, aucune clé de lieu.
