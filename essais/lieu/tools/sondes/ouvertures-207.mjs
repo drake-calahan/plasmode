@@ -13,7 +13,7 @@ export const nommer = (x, y) => { let k = null, m = 1e9; for (const [n, fx, fy] 
 
 /** Le relevé d'une partie : `relever(P, ev)` à chaque tic, `r` à la fin. */
 export function creerReleve() {
-  const r = { buts: [], touche: [{}, {}], tient: [{}, {}], etats: [], sortie: null, merci: [], coupesA: [], coupesJ: [], morsuresA: [] }, vus = new Set();
+  const r = { buts: [], touche: [{}, {}], tient: [{}, {}], etats: [], sortie: null, merci: [], coupesA: [], coupesJ: [], morsuresA: [], reste: [] }, vus = new Set();
   return {
     r,
     relever(P, ev) {
@@ -30,6 +30,7 @@ export function creerReleve() {
         if (e.type === 'relie' && e.org === 2) (r.joints ??= []).push(t);
       }
       if (t % 10 !== 0) return;
+      if (t % 100 === 0) { const L = m.L, c = az.etat.coeurs?.[0] ?? null; r.reste.push([Math.round(vivres(m, az)), c === null ? null : c.cellule % L, c === null ? null : (c.cellule - c.cellule % L) / L]); }   // tous les dix secondes : ce qui lui reste à manger, et où est son cœur
       const L = m.L;
       if (r.sortie === null) for (let a = 0; a < az.n; a++) if (az.liste[a] % L < 78) { r.sortie = t; break; }
       const bits = [0, 0];

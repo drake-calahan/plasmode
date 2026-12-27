@@ -25,7 +25,7 @@ import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
   ME_LIGNES, ME_ORG, ME_ATTAQUANT, MC_LARGEUR, EP_LIGNES, EP_LARGEUR, EP_NUMERO, EP_X, EP_Y, EP_T0, OR_LARGEUR, OR_DABORD, GI_LIGNES, GI_LARGEUR, GI_NUMERO, GI_X, GI_Y,
-  GI_RESTE, GI_TENU_RAYON, VI_RESTE, JOUEUR, PROPRIO_LIBRE, RAISONS, VIDE,
+  GI_RESTE, GI_TENU_RAYON, VI_RESTE, VI_FLOCONS, JOUEUR, PROPRIO_LIBRE, RAISONS, VIDE,
 } from '../../src/interface/lecteur-trame.js';
 
 const AZUR = 2, RICHE = 2, PROCHE = 1;
@@ -284,6 +284,13 @@ function ordresTout(t) {
   if (m.versCoeur !== undefined && t.libres() > 0) auCoeur(t, 0);
   vivres(t);
 }
+const unSeul = n => n > 0 && (n & (n - 1)) === 0, elleEstSeule = t => t.v.tic > 1200 && t.v.vivres !== undefined && unSeul(t.v.vivres[VI_FLOCONS]), elleTiendra = t => { const r = t.v.vivres !== undefined ? t.v.vivres[VI_RESTE] : -1; return t.v.tic > 1200 && r >= 0 && r * 10 > FIN - t.v.tic; };
+// vivres, et son cœur dès que `quand` le dit ; `versCoeur` : ce tic ; `sansJeton` : combien de décisions y ont manqué d'un Appel libre
+function ordresCoeur(t, quand) {
+  const { v, m } = t; if (m.versCoeur === undefined && quand(t)) m.versCoeur = v.tic;
+  if (m.versCoeur !== undefined) { if (t.libres() > 0) auCoeur(t, 0); else m.sansJeton = (m.sansJeton ?? 0) + 1; }
+  vivres(t);
+}
 // (décision 202) ordresLame : `ordres`, et la Lame quand elle peut trancher dix cellules : ce que vaudrait l'écran s'il proposait la coupe
 function ordresLame(t) {
   const { v, m } = t;
@@ -333,6 +340,9 @@ export const PLANS = Object.freeze({
   // (le même tri) les plans à un geste qui lisent la coupe : le trait proposé et les ciseaux annoncés, en plus
   assautLit: { ouverture: [RICHE, PROCHE], suite: assaut, trait: true, pare: true }, vivresLit: { ouverture: [RICHE, 5, 4], suite: vivres, trait: true, pare: true }, trancherLit: { ouverture: [RICHE, PROCHE], suite: trancher, trait: true, pare: true },
   ordres4: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true }, ordres4Pare: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true, pare: true },
+  // (207-3 au lieu c24x65) ordres qui suit tout et pare, et la phrase que l'écran ne dit pas : « va à son cœur ». Seule : dès qu'un seul flocon la nourrit (le filet, champ 51) ; Reste : dès que
+  // ce qui lui reste à manger, à 1 S par seconde (le plus lent mesuré), la mène au-delà de 0:00 ; 240 : à quatre minutes, sans rien lire (le témoin)
+  ordresSeule: { ouverture: [RICHE, 5, 4], suite: t => ordresCoeur(t, elleEstSeule), tout: true, pare: true }, ordresReste: { ouverture: [RICHE, 5, 4], suite: t => ordresCoeur(t, elleTiendra), tout: true, pare: true }, ordres240: { ouverture: [RICHE, 5, 4], suite: t => ordresCoeur(t, u => u.v.tic > 2400), tout: true, pare: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
@@ -389,6 +399,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
       }
     },
   });
+  if (joueur.memoire.versCoeur !== undefined) { r.versCoeur = joueur.memoire.versCoeur; r.sansJeton = joueur.memoire.sansJeton ?? 0; }
   return { ...r, ...(R249 === null ? {} : { recousus: R249.recousus }), ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare === true ? { parees: D4.parees.map(q => [q.tic, q.suivi]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
 }
 
