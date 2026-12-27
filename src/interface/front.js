@@ -10,8 +10,8 @@ import { JOUEUR, SO_LIGNES, CONTACT_SANS_PERTE, CE_M, CE_LARGEUR } from './lecte
 /** (Pouls) La cause d'une flèche : une cellule tombe aussi tôt ; (cases) les cellules d'un même combat, de proche en proche, comme sa phrase (ressenti.js, DISTANCE_COMBAT). */
 export const BIENTOT = 2, PRES_COMBAT = 8;
 /**
- * (208 b, 2, retouche du 26/12) Une flèche ne clignote pas. (Tics) Elle paraît, et se retourne, après une CAUSE d'une seconde, ce qui lui a manqué en moins ; elle vit VIE au
- * moins, trois secondes ; elle s'en va SURSIS après sa dernière cause, deux secondes. Entre deux images, PAS_IMAGE tics comptent au plus.
+ * (208 b, 2, retouche du 26/12) Une flèche ne clignote pas. (Tics) Elle paraît après une CAUSE d'une seconde, ce qui lui a manqué en moins ; elle vit VIE au moins, trois secondes ;
+ * elle s'en va SURSIS après sa dernière cause, deux secondes. Entre deux images, PAS_IMAGE tics comptent au plus. (216 a) Elle se retourne sans attendre : calme et fausse, elle serait pire.
  */
 export const CAUSE = 10, VIE = 30, SURSIS = 20;
 const PAS_IMAGE = 5;
@@ -32,8 +32,8 @@ class Liste {
 }
 /**
  * La flèche d'un combat, gardée d'une trame à l'autre : `x`, `y`, la première cellule à tomber ; `toi`, tu avances (sinon, c'est elle) ; `forte`, la grande. Elle est d'abord
- * guettée (`guet`), puis `vive`, depuis `nee`. `cle` change quand elle paraît et quand elle se retourne : c'en est une autre, à une autre place. `compte` : tant de tics de cause,
- * pour paraître, puis pour se retourner ; `lue` : le dernier tic de la sienne, et `suivi`, celui où son combat a été lu ; `grandit` : depuis quand elle devrait changer de taille.
+ * guettée (`guet`), puis `vive`, depuis `nee`. `cle` change quand elle paraît, et non quand elle se retourne : c'est la même, à sa place (216 a). `compte` : tant de tics de cause,
+ * pour paraître ; `lue` : le dernier tic de la sienne, et `suivi`, celui où son combat a été lu ; `grandit` : depuis quand elle devrait changer de taille.
  */
 class Fleche {
   constructor() { this.guet = false; this.vive = false; this.cle = 0; this.x = 0; this.y = 0; this.toi = false; this.forte = false; this.compte = 0; this.nee = 0; this.lue = -1; this.suivi = -1; this.grandit = -1; }
@@ -84,8 +84,8 @@ export function creerFront() {
       if (f.compte >= CAUSE) paraitre(f, toi, effort(vue, i, a, b));
       return;
     }
-    // l'autre camp perd le premier depuis plus d'une seconde, et le contact a été refait depuis (une fois par seconde) : elle se retourne, si elle a vécu
-    f.compte = Math.min(CAUSE + 1, Math.max(0, f.compte + (cause && f.toi !== toi ? pas : -pas))); if (f.compte > CAUSE && f.toi !== toi && tic - f.nee >= VIE) { paraitre(f, toi, effort(vue, i, a, b)); viser(vue, f, i); return; }
+    // (216 a) l'autre camp perd le premier, et bientôt : elle se retourne aussitôt
+    if (cause && f.toi !== toi) { f.toi = toi; f.grandit = -1; }
     const q = f.toi ? elle : soi; if (q < 0 || vue.contact[q] > BIENTOT) return;
     viser(vue, f, q); const forte = effort(vue, q, a, b);
     if (f.forte === forte) f.grandit = -1; else if (f.grandit < 0) f.grandit = tic; else if (tic - f.grandit >= CAUSE) { f.forte = forte; f.grandit = -1; }

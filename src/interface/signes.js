@@ -33,6 +33,8 @@ export const TEXTES_MAX = 3, TEXTES_PRES = 1;
 /** Un signe se tient à 1,4 case au moins d'une cellule du contact. */
 export const ECART_CONTACT = PRENDRE.contact;
 const TAU = 2 * Math.PI, PLEIN = [];
+/** (216 a) Les secondes que met une flèche à tourner. */
+const PIVOT = 0.25;
 /** Une coupe et un sort sont annoncés 60 tics d'avance : leur anneau est plein à ce moment-là. */
 const ANNONCE = 60, SOUCHE_AZUR = 2;
 /**
@@ -62,6 +64,7 @@ class Marque {
     this.ecrite = false; this.courte = false; this.fidele = false; this.proche = false;     // proche : à moins de six cases d'un contact, à sa dernière place
     this.ecart = ECART_CONTACT; this.recule = 0;     // cases qu'elle laisse entre elle et un contact ; recule : 1, son texte s'écrit à plus de six cases d'un contact ; − 1, il n'y a pas la place
     this.sens = 0; this.passe = false; this.petite = false;     // la flèche d'un combat : son sens ; elle passe avant ce qui cède ; la place lui a manqué, elle reste petite
+    this.chez = false; this.angle = 0.5; this.de = 0.5; this.tour = 0.5; this.debut = 0.5;     // chez qui elle est posée (toi : vrai) ; où elle est tournée, et son pivot : de tel angle, de tant, depuis tel instant
     this.cede = false;      // ce qui n'est qu'à Azur laisse sa place à une flèche, aussitôt
     this.tient = false;     // elle reste où elle est quand ce qu'elle nomme change de cellule (le front) ; sinon elle le suit
     this.posee = false; this.montree = false; this.souhait = -1; this.depuis = -1; this.demandee = false; this.echelle = 0.5;
@@ -70,8 +73,8 @@ class Marque {
 
 /**
  * Les signes d'une partie.
- * `poser({ vue, camera, d, m, s, modele, mots, noter })` : la scène `s` (lentilles.js), le modèle du HUD `m`, celui du ressenti, les mots que l'écran du J2 vient d'écrire, et
- * où noter les signes pour le toucher (creerMots, etiquettes.js) ; `tracer(ctx)` ; `phraseSous(x, y)` : le mot de ce qui
+ * `poser({ vue, camera, d, m, s, modele, mots, noter, temps })` : la scène `s` (lentilles.js), le modèle du HUD `m`, celui du ressenti, les mots que l'écran du J2 vient d'écrire, et
+ * où noter les signes pour le toucher (creerMots, etiquettes.js), et les secondes de l'écran, qui courent aussi en pause ; `tracer(ctx)` ; `phraseSous(x, y)` : le mot de ce qui
  * est sous le point de l'écran, ou null ; `pose` : les marques montrées à la dernière image.
  */
 export function creerSignes() {
@@ -79,7 +82,7 @@ export function creerSignes() {
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
   const SX = new Float64Array(128), SY = new Float64Array(128); let nSouhaits = 0;
   const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), presses = new Int32Array(Math.max(64, EP_LIGNES)), largeurs = new Map(); let toile = null;
-  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, pres = 0, textes = 0, textesPres = 0, panneaux = 0;     // panneaux : tant de réserves, les premières, sont à l'écran et non à la carte
+  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, heure = 0.5, pres = 0, textes = 0, textesPres = 0, panneaux = 0;     // panneaux : tant de réserves, les premières, sont à l'écran et non à la carte
 
   const ecran = (x, y, q) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, q, 0.5);
   const souhaiter = (dx, dy) => { SX[nSouhaits] = dx; SY[nSouhaits] = dy; nSouhaits++; };
@@ -200,20 +203,21 @@ export function creerSignes() {
   }
 
   // ---------------------------------------------------------------- les combats : une flèche chacun (208 b, 2)
-  // la flèche `f`, de `l` px, vaut-elle en (x, y) ? Près de la cellule qui tombe, du côté de celui qui avance (cote-gagnant.js), sur rien. `jusqu` : pour la prendre, ou la garder
+  // la flèche `f`, de `l` px, vaut-elle en (x, y) ? Près de la cellule qui tombe, du côté où elle est posée (cote-gagnant.js), sur rien. `jusqu` : pour la prendre, ou la garder
   function vautLa(o, f, x, y, l, jusqu) {
     const c = camera.echelle, dx = x - o.ax, dy = y - o.ay; o.l = o.h = l;
-    return Math.hypot(Math.max(0, Math.abs(dx) - l / 2), Math.max(0, Math.abs(dy) - l / 2)) <= jusqu.loin * c && duCoteGagnant(vue, f.x, f.y, f.toi, f.x + 0.5 + dx / c, f.y + 0.5 + dy / c, FLECHES[0] * e / 2 / c, jusqu) && libre(o, x, y, jusqu.contact);
+    return Math.hypot(Math.max(0, Math.abs(dx) - l / 2), Math.max(0, Math.abs(dy) - l / 2)) <= jusqu.loin * c && duCoteGagnant(vue, f.x, f.y, o.chez, f.x + 0.5 + dx / c, f.y + 0.5 + dy / c, FLECHES[0] * e / 2 / c, jusqu) && libre(o, x, y, jusqu.contact);
   }
-  // la place la plus proche de la cellule qui tombe ; dégagée d'abord : une flèche ne montre pas ce qui est entre elle et sa cible
+  // la place la plus proche de la cellule qui tombe, chez celui qui avance ; dégagée d'abord : une flèche ne montre pas ce qui est entre elle et sa cible
   function chercherLa(o, f, l, claire) {
+    o.chez = f.toi;
     for (let k = 0; k < ECARTS_X.length; k++) {
       const dx = ECARTS_X[k] * camera.echelle, dy = ECARTS_Y[k] * camera.echelle; if (!vautLa(o, f, o.ax + dx, o.ay + dy, l, PRENDRE) || (claire && !degagee(o, o.ax + dx, o.ay + dy))) continue;
       o.dx = dx; o.dy = dy; return true;
     }
     return false;
   }
-  // elle garde sa place tant qu'elle y vaut, plus petite s'il le faut ; mal placée, elle attend une seconde, puis en prend une autre ; sans place, elle se tait
+  // elle garde sa place tant qu'elle y vaut, même retournée (216 a), plus petite s'il le faut ; mal placée, elle attend une seconde, puis en prend une autre ; sans place, elle se tait
   function placerFleche(o, f) {
     const place = FLECHES[1] * e, petite = FLECHES[0] * e, grande = f.forte ? place : petite, zoome = o.posee && o.echelle !== camera.echelle; if (zoome) { o.dx *= camera.echelle / o.echelle; o.dy *= camera.echelle / o.echelle; }
     let ici = o.posee && vautLa(o, f, o.ax + o.dx, o.ay + o.dy, grande, o.petite ? PRENDRE : GARDER);
@@ -234,9 +238,19 @@ export function creerSignes() {
       const o = demander('combat', 5000 + f.cle, 'fleche', f.x, f.y); if (o === null) return;
       o.tient = o.passe = true; o.azur = !f.toi; o.couleur = f.toi ? C.or : C.bleu;
       const neuve = !o.posee; placerFleche(o, f);
-      // sa pointe vise la cellule qui tombe, d'où qu'elle soit ; elle ne tourne que si elle vise à plus de 20° de là
-      const x = o.ax - o.x, y = o.ay - o.y; if (neuve || x * SENS_X[o.sens] + y * SENS_Y[o.sens] < 0.94 * Math.hypot(x, y)) o.sens = Math.round(Math.atan2(y, x) * SENS_X.length / TAU) & (SENS_X.length - 1);
+      // sa pointe vise la cellule qui tombe, d'où qu'elle soit ; retournée, elle est chez celui qui perd, et va plus loin dans son corps. Elle ne tourne que si elle vise à plus de 20° de là
+      const u = o.chez === f.toi ? 1 : -1, x = u * (o.ax - o.x), y = u * (o.ay - o.y); if (neuve || x * SENS_X[o.sens] + y * SENS_Y[o.sens] < 0.94 * Math.hypot(x, y)) tourner(o, Math.round(Math.atan2(y, x) * SENS_X.length / TAU) & (SENS_X.length - 1), neuve);
+      pivoter(o);
     }
+  }
+  // (216 a) elle pivote sur place, en PIVOT secondes de l'écran, par le plus court ; une flèche neuve est déjà tournée
+  function tourner(o, sens, neuve) {
+    o.sens = sens; const la = sens * TAU / SENS_X.length; if (neuve) { o.angle = la; o.tour = 0; return; }
+    const d = la - o.angle; o.de = o.angle; o.tour = d - TAU * Math.floor(d / TAU + 0.5); o.debut = heure;
+  }
+  function pivoter(o) {
+    if (o.tour === 0) return;
+    const u = heure < o.debut ? 1 : (heure - o.debut) / PIVOT; if (u >= 1) { o.angle = o.sens * TAU / SENS_X.length; o.tour = 0; } else o.angle = o.de + o.tour * u * u * (3 - 2 * u);
   }
 
   // ---------------------------------------------------------------- Azur : ce qu'elle annonce, là où ça tombera
@@ -346,7 +360,7 @@ export function creerSignes() {
     for (let k = 0; k < cles.length; k++) cles[k] = premiers[k] === null ? -1 : premiers[k].cle;
   }
   function poser(entree) {
-    vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; tic = vue.tic; pres = textes = textesPres = 0; ordre.length = 0; pose.length = 0;
+    vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; tic = vue.tic; heure = entree.temps ?? tic / 10; pres = textes = textesPres = 0; ordre.length = 0; pose.length = 0;
     for (let k = 0; k < marques.length; k++) marques[k].demandee = false;
     front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null);
     // la dernière image a montré celles-ci : une marque qui naît ne prend pas leur place
@@ -393,7 +407,7 @@ export function creerSignes() {
     if (bulle && !bulle.partante) { if (bulle.signe >= 0) coinsDuSigne(ctx, premiers[bulle.signe]); else if (bulle.vise !== null) coins(ctx, bulle.vise); }
     ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (let k = 0; k < pose.length; k++) if (pose[k].genre !== 'combat') fil(ctx, pose[k]);
-    for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'combat') tracerFleche(ctx, o.x, o.y, SENS_X[o.sens], SENS_Y[o.sens], 2 * o.r, o.couleur, o.azur, e); else pastille(ctx, o); }
+    for (let k = 0; k < pose.length; k++) { const o = pose[k]; if (o.genre === 'combat') tracerFleche(ctx, o.x, o.y, Math.cos(o.angle), Math.sin(o.angle), 2 * o.r, o.couleur, o.azur, e); else pastille(ctx, o); }
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   }
 

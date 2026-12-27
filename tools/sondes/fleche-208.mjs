@@ -6,7 +6,8 @@
 //
 // Deux vérités : `ici`, la première cellule au contact qui tombe à huit cases de là, celle que le joueur voit ; `usees`, la première de celles qui s'usaient déjà à la lecture (la
 // seule d'avant la retouche). Pour chacune : `juste`, parmi les flèches, le perdant est celui qu'elle montre (ou les deux à moins d'une seconde) ; `faux`, c'est celui qui avance ;
-// `rien`, personne ; `muet`, parmi les combats où une cellule tombe, ceux sans flèche. `nees`, `duree` : flèches nées par minute de combat, et combien de secondes elles vivent.
+// `rien`, personne ; `muet`, parmi les combats où une cellule tombe, ceux sans flèche. `nees`, `duree` : flèches nées par minute de combat, et combien de secondes elles tiennent le même sens.
+// (216 a) Une flèche se retourne sans disparaître : `vie`, les secondes de sa naissance à sa fin ; `retours`, combien de fois par minute de combat ; `brefs`, les sens tenus moins d'une seconde, sur cent.
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { joueurDePlan } from './plans-contact.mjs';
 import { creerFront } from '../../src/interface/front.js';
@@ -19,11 +20,14 @@ export function noter(toi, elle, dit) {
   return dit === null ? (vrai === null ? 'calme' : 'muet') : vrai === null ? 'rien' : deux || vrai === dit ? 'juste' : 'faux';
 }
 export function mesurer(plan, graine, pas = 7) {
-  const front = creerFront(), attente = [], r = { plan, graine, ici: Object.fromEntries(NOTES.map(n => [n, 0])), usees: Object.fromEntries(NOTES.map(n => [n, 0])), combat: 0, nees: 0, durees: [] }, nees = new Map(); let avant = [];
+  const front = creerFront(), attente = [], r = { plan, graine, ici: Object.fromEntries(NOTES.map(n => [n, 0])), usees: Object.fromEntries(NOTES.map(n => [n, 0])), combat: 0, nees: 0, durees: [], vies: [], retours: 0 }, nees = new Map(); let avant = [];
   partieEcranJ2('contact', graine, { decider: joueurDePlan(plan), voir: v => {
     const { tic: t, contact: K, proprio: P, W, N } = v, F = front.lire(v).fleches;
-    for (const f of F) if (f.vive && !nees.has(f.cle)) { nees.set(f.cle, t); r.nees++; }
-    for (const [cle, t0] of nees) if (t0 >= 0 && !F.some(f => f.vive && f.cle === cle)) { r.durees.push((t - t0) / 10); nees.set(cle, -1); }
+    for (const f of F) {
+      if (!f.vive) continue; const q = nees.get(f.cle);
+      if (q === undefined) { nees.set(f.cle, { t0: t, sens: t, toi: f.toi }); r.nees++; } else if (q.toi !== f.toi) { r.durees.push((t - q.sens) / 10); r.retours++; q.sens = t; q.toi = f.toi; }
+    }
+    for (const [cle, q] of nees) if (!F.some(f => f.vive && f.cle === cle)) { r.durees.push((t - q.sens) / 10); r.vies.push((t - q.t0) / 10); nees.delete(cle); }
     const ici = (i, j) => Math.abs(i % W - j % W) <= PRES && Math.abs(Math.floor(i / W) - Math.floor(j / W)) <= PRES, use = [];
     for (const [i, o] of avant) if (P[i] !== o) for (const q of attente) { const c = o === JOUEUR ? 'toi' : 'elle'; if (q.G.some(j => ici(i, j))) q.ici[c] ??= t - q.t; }
     for (const q of attente) for (const [i, o] of q.de) if (P[i] !== o) { q.usees[o === JOUEUR ? 'toi' : 'elle'] ??= t - q.t; q.de.delete(i); }
@@ -42,7 +46,8 @@ export function mesurer(plan, graine, pas = 7) {
   return r;
 }
 export function resume(L) {
-  const pc = (a, b) => (b === 0 ? 0 : Math.round(1000 * a / b) / 10), D = L.flatMap(r => r.durees).sort((a, b) => a - b), q = { combats: 0, fleches: 0, nees: Math.round(10 * L.reduce((a, r) => a + r.nees, 0) / L.reduce((a, r) => a + r.combat, 0)) / 10, duree: D[D.length >> 1] ?? 0 };
+  const pc = (a, b) => (b === 0 ? 0 : Math.round(1000 * a / b) / 10), milieu = n => { const D = L.flatMap(r => r[n]).sort((a, b) => a - b); return D[D.length >> 1] ?? 0; }, D = L.flatMap(r => r.durees), parMinute = n => Math.round(10 * L.reduce((a, r) => a + r[n], 0) / L.reduce((a, r) => a + r.combat, 0)) / 10;
+  const q = { combats: 0, fleches: 0, nees: parMinute('nees'), duree: milieu('durees'), vie: milieu('vies'), retours: parMinute('retours'), brefs: pc(D.filter(d => d < 1).length, D.length) };
   for (const v of VERITES) { const [juste, faux, rien, muet, calme] = NOTES.map(n => L.reduce((a, r) => a + r[v][n], 0)), F = juste + faux + rien; q.combats = F + muet + calme; q.fleches = F; q[v] = { juste: pc(juste, F), faux: pc(faux, F), rien: pc(rien, F), muet: pc(muet, muet + juste + faux) }; }
   return q;
 }

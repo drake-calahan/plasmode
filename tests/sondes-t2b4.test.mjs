@@ -20,11 +20,11 @@ test('fleche-208 : la flèche est juste si celui qu\'elle montre perd le premier
   assert.deepEqual([[20, null, 'toi'], [20, 40, 'toi'], [40, 20, 'elle'], [22, 20, 'toi'], [20, 29, 'elle']].map(q => noter(...q)), Array(5).fill('juste'));
   assert.deepEqual([[20, null, 'elle'], [20, 30, 'elle'], [40, 20, 'toi']].map(q => noter(...q)), Array(3).fill('faux'));
   assert.deepEqual([noter(null, null, 'toi'), noter(20, null, null), noter(20, 25, null), noter(null, null, null)], ['rien', 'muet', 'muet', 'calme']);
-  const p = { ici: { juste: 6, faux: 1, rien: 1, muet: 3, calme: 9 }, usees: { juste: 4, faux: 1, rien: 3, muet: 5, calme: 7 }, combat: 2, nees: 5, durees: [3, 9, 5] }, R = resume([p]);
-  assert.deepEqual(R, { combats: 20, fleches: 8, nees: 2.5, duree: 5, ici: { juste: 75, faux: 12.5, rien: 12.5, muet: 30 }, usees: { juste: 50, faux: 12.5, rien: 37.5, muet: 50 } });
+  const p = { ici: { juste: 6, faux: 1, rien: 1, muet: 3, calme: 9 }, usees: { juste: 4, faux: 1, rien: 3, muet: 5, calme: 7 }, combat: 2, nees: 5, durees: [3, 9, 5, 0.9], vies: [12, 9, 4], retours: 3 }, R = resume([p]);
+  assert.deepEqual(R, { combats: 20, fleches: 8, nees: 2.5, duree: 5, vie: 9, retours: 1.5, brefs: 25, ici: { juste: 75, faux: 12.5, rien: 12.5, muet: 30 }, usees: { juste: 50, faux: 12.5, rien: 37.5, muet: 50 } });
 });
 test('fleche-208 joue une partie : des combats, des flèches, et chaque combat a sa note dans les deux vérités', () => {
-  const r = mesurer('assaut', 1), somme = o => Object.values(o).reduce((a, b) => a + b, 0); assert.ok(r.nees > 0 && r.durees.length > 0 && r.combat > 0, JSON.stringify(r)); assert.equal(somme(r.ici), somme(r.usees)); assert.ok(r.ici.juste > r.ici.faux, JSON.stringify(r.ici));
+  const r = mesurer('assaut', 1), somme = o => Object.values(o).reduce((a, b) => a + b, 0); assert.ok(r.nees > 0 && r.durees.length > 0 && r.combat > 0, JSON.stringify(r)); assert.ok(r.retours > 0 && r.durees.length > r.vies.length, 'une flèche retournée finit un sens, pas une vie'); assert.equal(somme(r.ici), somme(r.usees)); assert.ok(r.ici.juste > r.ici.faux, JSON.stringify(r.ici));
 });
 
 test('204-3, verites-204 : le monde d\'un instant, et les questions qu\'il tranche ; la même partie rend les mêmes réponses', () => {

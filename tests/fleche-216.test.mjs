@@ -56,7 +56,7 @@ test('216 a : sans l\'heure de l\'écran, le pivot suit la partie : trois dixiè
   const { voir, q } = posee(), debut = angle(q); voir(321, B); const fin = angle(voir(324, B)); assert.ok(entre(fin, debut) > 0.45); assert.ok(entre(fin, angle(voir(330, B))) < 1e-6);
 });
 test('216 a : retournée, sa place vient à manquer : une seconde, puis une autre, du côté de celui qui avance maintenant', () => {
-  const { voir, o } = posee(); voir(321, B); const pris = { x: o.x + 14, y: o.y - 60, l: 200, h: 120 }, prise = { x: o.x - 6, y: o.y - 60, l: 240, h: 120 };
+  const { voir, o } = posee(); voir(321, B); const pris = { x: o.x + o.l / 2 + 4, y: o.y - 60, l: 200, h: 120 }, prise = { x: o.x - 6, y: o.y - 200, l: 500, h: 400 };
   assert.deepEqual(fleches(voir(322, B, { boites: [pris] })).map(f => [f.x, f.y]), [[o.x, o.y]], 'à côté : elle reste');
   const q = voir(323, B, { boites: [prise] }), [f] = fleches(q); assert.ok(f, 'elle a sa place sur ton corps'); const p = versEcran(q.camera, 67, 52); assert.equal(f.couleur, OR); assert.ok(f.x < p.x, 'de ton côté : c\'est toi qui avances'); assert.ok(Math.cos(TAU * angle(voir(330, B, { boites: [prise] }))) > 0.5, 'et vers Azur');
 });
