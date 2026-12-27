@@ -6,7 +6,7 @@
 // (Décision 253 d) Le panneau ne dit plus de sucre : il dit sur combien de flocons son cœur mange, et si ce qu'elle a sous elle la mène à 0:00.
 import { VI_RESTE, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_SIEGE, VO_ASSIEGEE, VO_REDESCEND, OB_FIN, faimsDe } from './lecteur-trame.js';
 import { coeurCache } from './vue-ecran.js';
-import { FLOCON_DE_PLUS, MANGE_DE_NOUVEAU, OBJECTIFS_PANNEAU, TABLE_JUSQU_A_LA_FIN, conditionBreve, etatFlocons } from './textes/acte1.js';
+import { FLOCON_DE_PLUS, FLOCON_DE_PLUS_BREF, MANGE_DE_NOUVEAU, MANGE_DE_NOUVEAU_BREF, OBJECTIFS_PANNEAU, TABLE_JUSQU_A_LA_FIN, conditionBreve, etatFlocons } from './textes/acte1.js';
 import { memoire } from './garde.js';
 
 /** Combien de tics un flocon de plus reste dit (6 s, la durée d'une ligne du carnet). */
@@ -79,7 +79,7 @@ export function suivreVivres(vue, s) {
 const compter = f => { let n = 0; for (let b = f; b !== 0; b &= b - 1) n++; return n; };
 /** (Décision 253 d) Combien de flocons nourrissent son cœur, à l'instant même (champ 51 ; −1 sans lui) : ce que dit le panneau d'une trame sans suivi. */
 export const floconsDuCoeur = vue => vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 ? compter(vue.vivres[VI_FLOCONS] | 0) : -1;
-const ETAT = memoire((n, etat) => `${OBJECTIFS_PANNEAU.rivale.condition}. ${etatFlocons(n, (etat & 1) !== 0, (etat & 2) !== 0)}`), DE_PLUS = memoire(FLOCON_DE_PLUS);
+const ETAT = memoire((n, etat) => `${OBJECTIFS_PANNEAU.rivale.condition}. ${etatFlocons(n, (etat & 1) !== 0, (etat & 2) !== 0)}`), DE_PLUS = memoire(FLOCON_DE_PLUS), DE_PLUS_BREF = memoire(FLOCON_DE_PLUS_BREF);
 
 /** Un flocon de plus nourrit son cœur depuis moins de 6 s, et n'est pas perdu depuis (253 d : compté comme les autres, un flocon disputé ne fait pas clignoter la phrase). */
 export const vientDeTrouver = (s, tic) => s.depuis >= 0 && tic - s.depuis < DUREE_DE_PLUS && (s.montres & s.deplus) !== 0;
@@ -91,13 +91,13 @@ export const vientDeTrouver = (s, tic) => s.depuis >= 0 && tic - s.depuis < DURE
  */
 export function vivresAuPanneau(vue, s, p) {
   const M = vue.vivres, V = vue.voies;
-  p.alerte = false; p.table = false; p.flocons = -1; p.avant = false;
+  p.alerte = false; p.table = false; p.flocons = -1; p.avant = false; p.bref = '';
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return;
   const compte = V[VO_PRESSION] | 0;
   if (compte > 0 || s.flocons === 0) return;
   p.flocons = compter(s.montres); p.avant = compter(s.vus) > 1;
   if (s.table) { p.table = true; p.etape = TABLE_JUSQU_A_LA_FIN; }
-  if (vientDeTrouver(s, vue.tic)) { p.condition = s.retrouve ? MANGE_DE_NOUVEAU : DE_PLUS(p.flocons); p.alerte = true; return; }
+  if (vientDeTrouver(s, vue.tic)) { p.condition = s.retrouve ? MANGE_DE_NOUVEAU : DE_PLUS(p.flocons); p.bref = s.retrouve ? MANGE_DE_NOUVEAU_BREF : DE_PLUS_BREF(p.flocons); p.alerte = true; return; }
   p.condition = ETAT(p.flocons, (coeurCache(vue) ? 1 : 0) | (p.avant ? 2 : 0));
 }
 
@@ -114,7 +114,7 @@ export function vifAuPortrait(vue, p, o, pression = null) {
   const M = vue.vivres, V = vue.voies;
   if (M === undefined || V === undefined || M[VI_COEUR] < 0 || !(V[VO_PAS] > 0)) return null;
   o.alerte = p.alerte === true; o.progres = p.progres;
-  o.texte = o.alerte ? p.condition : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (sensDuCompte(V) << 2) | (coeurCache(vue) ? 16 : 0) | (p.avant === true ? 32 : 0) | (p.table === true ? 64 : 0), p.flocons > 0 ? p.flocons : floconsDuCoeur(vue));
+  o.texte = o.alerte ? p.bref : BREVE(V[VO_PRESSION] | 0, V[VO_PAS] | 0, ((V[VO_SIEGE] & VO_ASSIEGEE) !== 0 ? 1 : 0) | (sensDuCompte(V) << 2) | (coeurCache(vue) ? 16 : 0) | (p.avant === true ? 32 : 0) | (p.table === true ? 64 : 0), p.flocons > 0 ? p.flocons : floconsDuCoeur(vue));
   if (pression !== null && pression.texte !== '' && (pression.chute || pression.compte === 0)) { o.texte = pression.texte; o.alerte = pression.chute; }
   return o;
 }

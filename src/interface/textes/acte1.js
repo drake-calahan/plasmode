@@ -227,18 +227,18 @@ const etatDuCoeur = (compte, pas, sansFlocon, flocons, sens, cache, avant) => sa
 /**
  * (S1-2c2, décision 164 h) La condition vivante de Premier contact à la barre du portrait, deux lignes de 20 signes au plus (§ 5.1 du J2) :
  * l'état d'Azur, le compte du siège ou de la pression. Avant : OBJECTIFS_ABREGES.rivale, un texte fixe, qui reste sans vivres. (Décision 253 d) `table` : elle a de quoi manger jusqu'à 0:00 ; une seule
- * phrase tient ici (quarante-quatre signes), elle dit les deux, et ne parle pas de son cœur : qu'il soit hors de vue n'y change rien.
+ * phrase tient ici (quarante-quatre signes), elle dit les deux, et ne parle pas de son cœur : qu'il soit hors de vue n'y change rien. À cette taille le panneau n'a pas de titre : chaque phrase nomme Azur.
  */
-export const conditionBreve = (compte, pas, sansFlocon, flocons, sens = 0, cache = false, avant = false, table = false) => sansFlocon || (flocons === 0 && compte === 0) ? `${cache ? 'Cœur hors de vue, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
+export const conditionBreve = (compte, pas, sansFlocon, flocons, sens = 0, cache = false, avant = false, table = false) => sansFlocon || (flocons === 0 && compte === 0) ? `${cache ? 'Cœur d\'Azur caché, sans flocon' : 'Le cœur d\'Azur ne mange plus'} : ${compte} s sur ${pas}`
   : compte > 0 ? `${COMPTE_BREF[+sens]} : ${compte} s sur ${pas}`
-    : table ? (flocons === 1 ? 'Un flocon lui suffit jusqu\'à 0:00' : `Ses ${flocons}\u00a0flocons lui suffisent jusqu'à 0:00`)
-      : flocons === 1 ? (cache ? 'Cœur hors de vue, un seul flocon' : avant ? 'Il ne lui reste qu\'un flocon' : 'Son cœur mange sur un seul flocon')
-        : `${cache ? 'Cœur hors de vue, il' : 'Son cœur'} mange sur ${flocons}\u00a0flocons`;
+    : table ? `Azur a ${flocons === 1 ? 'un flocon' : `${flocons}\u00a0flocons`}, assez jusqu'à 0:00`
+      : flocons === 1 ? (cache ? `Cœur d'Azur caché, ${avant ? 'plus qu\'un' : 'un seul'} flocon` : avant ? 'Azur n\'a plus qu\'un flocon' : 'Le cœur d\'Azur mange sur un seul flocon')
+        : `${cache ? 'Cœur d\'Azur caché, il' : 'Le cœur d\'Azur'} mange sur ${flocons}\u00a0flocons`;
 /** (Décision 163 h) Un flocon de plus nourrit son cœur : dit 6 s à la place de la condition, en couleur d'alerte (vivres-azur.js). */
 // (décision 253 d) le compte à la place du sucre ; forme d'avant : « Son cœur a un flocon de plus : encore 835 S »
-export const FLOCON_DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`;
+export const FLOCON_DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`, FLOCON_DE_PLUS_BREF = n => `Azur a un flocon de plus : ${n} en tout`;
 /** (Décision 244) Il ne mangeait plus rien, et un flocon le nourrit : le même, ou un autre. Forme d'avant : « Un flocon retrouvé » (203-4), qui ne disait pas par qui. (253 d) Le nombre parti, « Azur couvre plus de sucre » (203-4), qui disait pourquoi il montait, part aussi. */
-export const MANGE_DE_NOUVEAU = 'Son cœur mange de nouveau';
+export const MANGE_DE_NOUVEAU = 'Son cœur mange de nouveau', MANGE_DE_NOUVEAU_BREF = 'Le cœur d\'Azur mange de nouveau';
 export const voiesRivale = (compte, pas, reste, visibles, sansFlocon, flocons = -1, sens = 0, cache = false, avant = false) => pas > 0
   ? {
     but: OBJECTIFS_PANNEAU.rivale.but,

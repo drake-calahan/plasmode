@@ -20,8 +20,11 @@ const MUTATIONS = [
   // P : les phrases
   ['P1', '« il ne lui reste » dès le départ', TX, 'n === 1 && avant ? `${cache ?', 'n === 1 ? `${cache ?', etat],
   ['P2', 'hors de vue, le panneau ne le dit plus', TX, "`${cache ? `${COEUR_PAS_EN_VUE} ` : ''}Il ne lui reste", "`Il ne lui reste", etat],
-  ['P3', 'au téléphone, 0:00 ne se dit pas', TX, ': table ? (flocons === 1', ': false ? (flocons === 1', etat],
-  ['P4', 'le flocon de plus sans le compte', TX, 'export const FLOCON_DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`;', "export const FLOCON_DE_PLUS = n => 'Son cœur a un flocon de plus';", etat],
+  ['P3', 'au téléphone, 0:00 ne se dit pas', TX, ': table ? `Azur a ', ': false ? `Azur a ', etat],
+  ['P4', 'le flocon de plus sans le compte', TX, 'export const FLOCON_DE_PLUS = n => `Son cœur a un flocon de plus : ${n} en tout`,', "export const FLOCON_DE_PLUS = n => 'Son cœur a un flocon de plus',", etat],
+  ['P5', 'au téléphone, le flocon de plus ne nomme pas Azur', VI, 'o.alerte ? p.bref :', 'o.alerte ? p.condition :', etat],
+  ['P6', 'au téléphone, « Il ne lui reste » : à qui ?', TX, "'Azur n\\'a plus qu\\'un flocon'", "'Il ne lui reste qu\\'un flocon'", etat],
+  ['P7', 'caché, il en a perdu et la barre ne le dit pas', TX, "${avant ? 'plus qu\\'un' : 'un seul'} flocon`", 'un seul flocon`', etat],
   // S : le suivi
   ['S1', 'le compte des flocons à l\'instant, il clignote', VI, 'tic - s.nourri[g] <= PERTE_SURE) montres |=', 'false) montres |=', etat],
   ['S2', 'un flocon perdu compte encore dix secondes', VI, 'export const PERTE_SURE = 30;', 'export const PERTE_SURE = 100;', etat],
