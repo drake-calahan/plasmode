@@ -56,7 +56,8 @@ const MUTATIONS = [
   ['H3', 'les deux phrases échangées', HU, 'part.loin ? UN_COTE : SUR_TON_COEUR', 'part.loin ? SUR_TON_COEUR : UN_COTE', ecran],
   ['H4', 'où toucher se dit même quand il n\'y a rien plus loin', HU, 'part !== null && (part.loin || part.ailleurs)', 'part !== null', ecran],
   ['H5', 'l\'aperçu ne dit pas le côté', HU, 'R[AA_K1] / 1000, R[AA_K2] === 1)', 'R[AA_K1] / 1000, false)', ecran],
-  ['H6', 'la phrase de l\'aperçu l\'oublie', TX, '${cote ? \', de ce côté de ton cœur seulement\' : \'\'}', '', ecran],
+  ['H6', 'la phrase de l\'aperçu l\'oublie', TX, '${cote ? \', de ce côté de ton cœur\' : \'\'}', '', ecran],
+  ['H7', 'les termes du premier pouls reviennent avant ce qui est rendu', HU, '${rentre || `${tete}${termes}`}', '${tete}${termes}${rentre ? `\\n${rentre}` : \'\'}', ecran],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

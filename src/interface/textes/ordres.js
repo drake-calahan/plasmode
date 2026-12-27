@@ -104,8 +104,11 @@ export const feuilleAttendue = ({ etat, levee = false, flocon = false }) => ({
   vu: [I(flocon ? 'Un Appel part déjà vers ce flocon.' : 'Cette épingle n\'est pas encore posée.')],
   pourquoi: [I(levee ? 'Tu l\'as levée : elle s\'en va dès qu\'elle se pose.' : etat === 'part' ? 'Elle se pose dès que le temps avance.' : 'Elle attend qu\'un Appel se libère.')],
 });
-/** (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend ; (T3-2) `cote` : la forme touchée va des deux côtés de ton cœur, un seul se rend. */
-export const effetRetracter = (n, s, cote = false) => I(`${cellules(n)} rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s${cote ? ', de ce côté de ton cœur seulement' : ''}`);
+/**
+ * (T2b-1b, 5) Ce que dit l'aperçu de [Rétracter] : les cellules qui partent, et le S que ton corps en reprend ; (T3-2) `cote` : la forme touchée va des deux côtés de ton cœur, un seul se rend.
+ * Forme d'avant : « Rétracter · Pertes : 3 S de plus », puis « 22 cellules rendent 18 S en 18 s » ; ces 3 S sont la chair qui brûle au premier pouls de la fonte, déjà ôtée des 18.
+ */
+export const effetRetracter = (n, s, cote = false) => I(`Rétracter : ${cellules(n)} te rend${n > 1 ? 'ent' : ''} ${Math.round(s)} S en 18 s${cote ? ', de ce côté de ton cœur' : ''}`);
 /** (T3-2) La feuille d'une forme où est ton cœur : touchée loin de lui, ce que [Rétracter] en rend ; touchée contre lui, où toucher. */
 export const UN_COTE = I('Ton cœur est sur ce bras : [Rétracter] ne rend que le côté touché.'), SUR_TON_COEUR = I('Ton cœur est là. Pour rendre un côté de ce bras, touche-le plus loin de lui.');
 /** (T2b-1b, 4) L'Appel d'une croix que Relier ne sait pas recoudre : la cause ; `part` : l'Appel est parti (sinon l'écran demande lequel remplacer). `cause` null : un seul bras. */

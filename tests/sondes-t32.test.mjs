@@ -34,6 +34,6 @@ test('les autres lieux : 200 journaux des six lieux se rejouent au bit près, sa
 test('fumée : tools/sondes/mutations-t32.mjs — par le bout (B), la cellule touchée (P), l\'aperçu (F), l\'écran (E), la feuille (H) ; chaque motif une fois, chaque texte muté se lit ; le dépôt lui-même est refusé ; le relevé les donne toutes prises', () => {
   const r = noeud(['tools/sondes/mutations-t32.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
   const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)), suite = (p, n) => Array.from({ length: n }, (_, k) => `${p}${k + 1}`);
-  assert.deepEqual(l.map(m => m.id), [...suite('B', 8), ...suite('P', 10), ...suite('F', 4), ...suite('E', 8), ...suite('H', 6)]); assert.equal(noeud(['tools/sondes/mutations-t32.mjs', racine]).status, 2);
+  assert.deepEqual(l.map(m => m.id), [...suite('B', 8), ...suite('P', 10), ...suite('F', 4), ...suite('E', 8), ...suite('H', 7)]); assert.equal(noeud(['tools/sondes/mutations-t32.mjs', racine]).status, 2);
   const R = releve('t32-mutations'); assert.deepEqual(R.map(m => m.id), l.map(m => m.id)); assert.ok(R.every(m => m.prise === true && m.invalide === false), JSON.stringify(R.filter(m => !m.prise)));
 });
