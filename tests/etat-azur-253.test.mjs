@@ -89,6 +89,8 @@ test('253 (d) : « Elle a de quoi manger jusqu\'à 0:00. » se dit à la seconde
 test('253 (d) : une perte ou un gain d\'un coup ne compte pas dans ce qu\'elle mange ; il faut deux lectures de suite', () => {
   // elle perd 300 S d'un coup à 2:20 (une médiane, pas une moyenne) : ce qui reste, au même train, la mène encore à 0:00
   const e = suite(long(600, 1700, t => (t < 1400 ? 800 : 500) - t / 100, A | C)); assert.equal(e.at(-1).etape, TABLE);
+  // la même perte à 1:50, avant que la phrase ait pu se dire : elle se dit quand même dès 2:00, la perte encore dans la dernière minute
+  assert.equal(suite(long(600, 1300, t => (t < 1100 ? 800 : 500) - t / 100, A | C)).at(-1).etape, TABLE);
   // elle monte sans cesse : on ne sait pas ce qu'elle mange, rien ne se dit
   assert.ok(suite(long(600, 1700, t => 300 + t / 10, A | C)).every(x => x.etape !== TABLE));
   // une seule bonne lecture, entre deux mauvaises
