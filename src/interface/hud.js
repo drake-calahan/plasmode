@@ -17,7 +17,7 @@ import { echelleEcran, taillesEcran, aEchelle } from './echelle.js';
 import { LOUPE_RAYON, LOUPE_FACTEUR, HAUTEUR_FEUILLE, RANGEES, LENTILLE_BESOINS } from './controle.js';
 import { STYLE_BARRE, COULEURS_BARRE } from './barre.js';
 import { insecable } from './textes/typographie.js';
-import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
+import { dabordRalentit, etapeRoute, feuilleRelier, feuilleCouture, feuilleBranche, feuilleAttendue, ligneBrasMort, effetRetracter, BRAS_NOURRIT, apresRendu, UN_COTE, SUR_TON_COEUR } from './textes/ordres.js';
 import { ordreEnCours } from './ordres.js';
 import { memeCible, ligneStructure, enScene, PUCES, RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON, tetesDe, tetesNeuves, STRUCTURES_PUCE_J2 } from './selection.js';
 import {
@@ -40,7 +40,7 @@ import {
   OB_FIN, OB_ETAPE, ST_NUMERO, ST_TYPE, ST_X, ST_Y, ST_ETAT, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT,
   TR_LARGEUR, TR_LIGNES, LI_LARGEUR, tenuDe, rayonDe, typeDeCode, classeDeCode, longueurDe, sursisDe, TYPES_STRUCTURE, CO_Y, GENRES_ANNONCE, GENRES_INTENTION, EJ_LARGEUR, JJ_PREMIERE,
   JJ_LIGNES, EJ_VISE, EP_TYPE, TYPES_EPINGLE, TYPE_MORSURE, TB_APERCU_CRAN, TB_APERCU_CURIOSITE, TB_APERCU_EXPLORATRICES, TB_APERCU_GARDE, TB_CRAN, TB_CURIOSITE, TB_PHI_COEUR,
-  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_COUT, AA_RAISON, TJ_APERCU, TJ_LARGEUR, TJ_AU_DELA, TJ_COURUS, COMMANDES, RAISONS, AF_HUMEUR,
+  TB_VERROU, OBJECTIFS, BI_LARGEUR, NUTRIMENTS, AA_CODE, AA_CIBLE, AA_K1, AA_X, AA_K2, AA_Y, AA_COUT, AA_RAISON, RENDRE_MANGE, RENDRE_SU, TJ_APERCU, TJ_LARGEUR, TJ_AU_DELA, TJ_COURUS, COMMANDES, RAISONS, AF_HUMEUR,
   OA_TYPE, OA_PROGRES, OA_TENUS, OA_SEUIL, OA_R_REF, OA_R_RONDE, OA_IOTA_MAX, OA_FIN, PP_APERCU, PP_LARGEUR, PP_N, PP_PRIX,
 } from './lecteur-trame.js';
 import {
@@ -1476,8 +1476,13 @@ export function texteFantome(vue, c) {
   const plaie = c.type === 'couper' && (morts.length > 0 || F[AF_MEURENT] > 0) ? `\n${PLAIE_DE_COUPE}` : '';
   // (T2b-1b, 5) [Rétracter] : les cellules qui partent, et ce que leur fonte rend au corps (champ 45). (T3-2) Les quatre termes ne s'y ajoutent plus : ce sont ceux du premier pouls de la fonte, et leurs
   // Pertes, la chair qui brûle, sont déjà ôtées de ce qui est rendu. Forme d'avant : « Rétracter · Pertes : 3 S de plus », sur la ligne du dessus
-  const R = vue.apercuActe, rentre = c.type === 'rendre' && R !== undefined && R[AA_CODE] === COMMANDES.rendre && R[AA_X] > 0 ? `${effetRetracter(R[AA_X], R[AA_K1] / 1000, R[AA_K2] === 1)}${R[AA_Y] === 1 ? `\n${BRAS_NOURRIT}` : ''}` : '';
+  const R = vue.apercuActe, rentre = c.type === 'rendre' && R !== undefined && R[AA_CODE] === COMMANDES.rendre && R[AA_X] > 0 ? `${effetRetracter(R[AA_X], R[AA_K1] / 1000, R[AA_K2] === 1)}${suiteRendu(R)}` : '';
   return `${tient ? `${MORSURE_TIENT}\n` : ''}${rentre || `${tete}${termes}`}${suite ? `\n${suite}` : ''}${plaie}`;
+}
+// (T3-3) ce que ce bras rendu change ensuite : prévu sans nombre tant que l'aperçu ne le sait pas, puis en nombre ; rien quand le gain n'y perd pas un S
+function suiteRendu(R) {
+  const mange = (R[AA_Y] & RENDRE_MANGE) !== 0, n = Math.round(-R[AA_COUT] / 1000);
+  return (R[AA_Y] & RENDRE_SU) === 0 ? (mange ? `\n${BRAS_NOURRIT}` : '') : n >= 1 ? `\n${apresRendu(n, mange)}` : '';
 }
 // (Décision 182 b) ce qu'un refus de Poussée sait de ce qui bouche son chemin (controle.js, `detail`) : le tic où la plaie se referme, ou la rivale
 const detailRefus = (vue, r) => ({ detail: r.detail ?? 0, tic: vue.tic, souche: r.raison === RAISONS.rivaleDevant && r.detail > 0 ? soucheDe(vue, r.detail) : 0 });

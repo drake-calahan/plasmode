@@ -355,7 +355,9 @@ export const OA_TYPE = 0, OA_PROGRES = 1, OA_TENUS = 2, OA_SEUIL = 3, OA_R_REF =
  * qu'il calcule, 0 pour un refus prévu ; Choix d'I2 sur « les pas restants à l'arrivée », partie 5 § 2.5), coût 2 S × pas ; 0 S pour
  * l'ordre donné à un cœur affamé (décisions 164 g et 197 a, coeur.js : pasGratuit) ; y les tics par pas (décision 165 e, rythmePas ; 0 avant, et
  * au refus prévu) : 10 pour un pas payé, pasFaim (60) pour un pas gratuit, 10 encore quand une rivale presse ce cœur. rendre : x les cellules, k1 le S rendu × 1 000, k2 1 quand la structure
- * va des deux côtés du cœur et qu'un seul se rend (lot T3-2), 0 sinon. */
+ * va des deux côtés du cœur et qu'un seul se rend (lot T3-2), 0 sinon, y des bits : RENDRE_MANGE, ce bras a mangé au dernier tic ; RENDRE_SU, le coût est su (lot T3-3) : ce que le gain d'un pouls change
+ * après la fonte (S × 1 000 ; négatif, de moins), 0 avant. */
+export const RENDRE_MANGE = 1, RENDRE_SU = 2;
 export const AA_CODE = 0, AA_CIBLE = 1, AA_K1 = 2, AA_X = 3, AA_K2 = 4, AA_Y = 5, AA_COUT = 6, AA_RAISON = 7, AA_LARGEUR = 8;
 /** Champ 39, relations des rivales (lot R6 ; cahier du J3, partie 2 § 5.4 ; décision 116 d), une ligne par organisme 2 à
  * 5 (0 partout sur une ligne sans organisme, et dans tout le champ à l'acte I) : Humeur, fin du Pacte (lot R7 ; −1 sans
