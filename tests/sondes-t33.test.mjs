@@ -46,3 +46,12 @@ test('la carte de fin de Premier contact, sur 600 parties de cinq plans, graines
 test('[× 4] proposé quand rien n\'est neuf, sur 30 parties, graines 3841 à 3846 : la moitié du temps au dédale, de 7 à 18 fois sur 100 ailleurs', () => {
   const L = releve('t33-calme'); assert.equal(L.length, 30); const r = resumerCalme(L); assert.deepEqual(Object.fromEntries(Object.entries(r).map(([k, q]) => [k, Math.round(100 * q.part)])), { dedale: 51, contact: 7, detour: 9, lampe: 12, carmin: 18 });
 });
+test('« Dans 19 s, un second cœur naît dans la part coupée », sur 2 376 coupes au hasard de sept plans et lieux, graines 3848 à 3859 : né à l\'heure 947 fois sur 950, jamais oublié ; « tu bloques son second cœur » : bloqué 25 fois sur 27', () => {
+  const L = releve('t33-second'); assert.equal(L.length, 2376);
+  for (const q of ['vivres', 'trancher', 'assaut', 'attendre3', 'lampe', 'dedale', 'carmin']) assert.equal(new Set(L.filter(l => l.quoi === q).map(l => l.graine)).size, 12, q);   // (au Détour, la Lame est fermée)
+  const { tien, rivale } = resumerSecond(L); assert.deepEqual([tien.dits, tien.nes, tien.oublis, tien.touches, rivale.dits, rivale.nes, rivale.oublis, rivale.touches, rivale.bloques], [925, 922, 0, 0, 25, 25, 0, 27, 25]);
+  // promis au bout du pouls, puis tus parce que l'aperçu n'a vu naître personne : quinze fois, et quinze fois personne n'est né
+  assert.equal(tien.tus + rivale.tus, 15); assert.ok(L.filter(l => l.promis > 0 && l.dit === null).every(l => l.vrai === null));
+  // les trois fausses : chez toi, une rivale coupe ou mord la part pendant l'attente ; l'aperçu ne joue pas ses décisions (sans elles, la même coupe donne le cœur, les trois fois)
+  assert.deepEqual(L.filter(l => l.dit !== null && !l.dit.touche && l.vrai === null).map(l => [l.quoi, l.graine, l.tic, l.org]), [['vivres', 3851, 1409, 1], ['assaut', 3851, 1409, 1], ['attendre3', 3848, 1409, 1]]);
+});

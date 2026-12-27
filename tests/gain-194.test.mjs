@@ -140,6 +140,8 @@ test('194 (b) : un flocon a le nom qui ne va qu\'à lui : celui du départ, le s
   // deux flocons à gauche : ils se distinguent par leur coin
   const deux = { gisements: [...G(9, {}), { numero: 4, x: 20, y: 50, reste: 500, resteInitial: 500, tenu: 1 }] };
   assert.equal(nom(2, deux), 'Flocon du haut à gauche donne moins : − 9 S');
+  // (T3-3 : ajouté) un flocon que l'écran ne connaît pas n'a pas de nom : jamais « sous ton cœur »
+  const inconnu = pouls({ flocons: { 0: 5, 9: 9 } }); assert.match(chute(inconnu, { ...inconnu, flocons: { 0: 5 } }).texte, /^Un flocon /);
   for (const t of ['Flocon sous ton cœur donne moins : − 9 S', 'Flocon du haut à gauche donne moins : − 9 S', 'Flocon de droite donne moins : − 9 S']) conforme(t);
 });
 
