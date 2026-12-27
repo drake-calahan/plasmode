@@ -163,6 +163,19 @@ export function eviterTrait(T, liste) {
   return liste;
 }
 const LARGE = 6;
+const surTrait = (T, b) => { for (let k = 0; k < T.n; k++) if (T.x[k] > b.x && T.x[k] < b.x + b.l && T.y[k] > b.y && T.y[k] < b.y + b.h) return true; return false; };
+/**
+ * La bulle et le trait qu'une feuille annonce (`A` : traitAnnonce, null si rien n'est ouvert). `avant(A, bulle, datees)`, avant le modèle du HUD : la bulle à montrer, et dans `datees` ce qu'elle évite.
+ * `apres(A, m)`, après lui : si elle n'a trouvé de place que sur le trait, elle attend que la feuille se ferme ; `cede()` : vrai pendant ce temps, qui ne compte pas pour elle (rencontres.js).
+ */
+export function creerBulleCede() {
+  let cede = false;
+  return {
+    avant(A, bulle, datees) { if (A === null) cede = false; else if (!cede && bulle !== null) eviterTrait(A.trait, datees); return cede ? null : bulle; },
+    apres(A, m) { if (A !== null && m.bulle !== null && surTrait(A.trait, m.bulle)) { m.bulle = null; cede = true; } },
+    cede: () => cede,
+  };
+}
 
 // ---------------------------------------------------------------- l'aller, le retour
 /** Un glissement, en ms ; et sa borne (garde-fou de 226 b, un quart de seconde) : l'image qui la passerait finit le mouvement. */

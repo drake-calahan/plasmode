@@ -60,7 +60,7 @@ import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireL
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
-import { annonce, creerHauteurFeuille, creerVueFeuille, eviterTrait, traitAnnonce } from '../interface/vue-feuille.js';
+import { annonce, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
@@ -675,20 +675,21 @@ async function demarrer() {
   // (lot U1d, U1-12) entre la scène et son tracé : les étiquettes de la toile que les puces évitent (les fortes en tête :
   // menace, objectif, cœur, Azur), les zones des menaces que la carte de lecture et le panneau Pouls évitent, puis le
   // modèle du HUD ; rend les puces, auxquelles les chiffres de la lentille cèdent (une fonction et des listes reprises)
-  const datees = [], AUCUNE_DATEE = Object.freeze([]);
+  const datees = [], AUCUNE_DATEE = Object.freeze([]), bulleCede = creerBulleCede();
   let mImage = null, sceneVue = null;   // sceneVue : la scène du dernier tracé, lue par le banc (__v2.dessins)
   function avantTrace(s) {
     entreeHud.etiquettes = etiquettesScene(s, entreeHud.etiquettes, true);
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
     // (décision 190 c) là où l'autre toile écrit le temps d'un geste d'Azur ou d'un scalpel : la bulle n'y va pas
     entreeHud.datees = entreeHud.bulle === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees);
-    // (226 b) ni le trait qu'une feuille ouverte annonce
-    if (GLISSE && entreeHud.bulle !== null) { const A = traitAnnonce({ etat: entreeHud.etat, vue, scene: s, services: ressenti.modele.services, camera }); if (A !== null) eviterTrait(A.trait, datees); }
+    // (226 b) ni le trait qu'une feuille ouverte annonce ; faute de place, elle attend que la feuille se ferme
+    const A = GLISSE && entreeHud.bulle !== null ? traitAnnonce({ etat: entreeHud.etat, vue, scene: s, services: ressenti.modele.services, camera }) : null;
+    entreeHud.bulle = bulleCede.avant(A, entreeHud.bulle, datees);
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
     controle.etiquettes(s.azur ?? null, s, ecranJ2 ? ecranJ2.mots() : null);   // (S1-1d, 153 e) le mot « Azur » et son anneau : une cible du toucher ; (163 c) les autres mots aussi
-    mImage = modeleHud(entreeHud, sortieHud);
+    mImage = modeleHud(entreeHud, sortieHud); bulleCede.apres(A, mImage);
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], carnet: null, sansTombe: false }, sortieHud = {};
@@ -747,8 +748,8 @@ async function demarrer() {
     // l'écran
     controle.image(now, rdt); instantImage = now; if (GLISSE) vueFeuille.image(now);
     carnet.avancer(temps);
-    // (S1-2c1, 161 i) son temps attend la fin de l'ordre, et (S1-2c3, 161 h) celle d'une proposition
-    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null); }
+    // (S1-2c1, 161 i) son temps attend la fin de l'ordre, (S1-2c3, 161 h) celle d'une proposition, et (226 b) la fermeture d'une feuille dont elle couvrirait le trait
+    if (rencontres) { const e = controle.etat(); propositions.avancer(temps, contexteEcran()); rencontres.avancer(temps, e.pause || ordreEnCours(e) || propositions.proposition() !== null || bulleCede.cede()); }
     // les pas de peau, 60 par seconde
     acc += rdt;
     let pas = 0;

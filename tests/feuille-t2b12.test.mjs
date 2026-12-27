@@ -174,7 +174,6 @@ test('226 b : une bulle ne se pose pas non plus sur le trait qu\'une feuille ouv
     }
   }
   assert.ok(temoins > 20, `des bulles posées sur le trait sans cela (témoin) : ${temoins}`);
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /eviterTrait\(/);
 });
 
 // (vu à la vraie page, un téléphone couché de 823 × 411, à la taille du lieu) entre ses deux panneaux, une bulle n'a qu'une place, et c'est là que la carte amène le trait
@@ -183,9 +182,10 @@ test('226 b : faute de place hors du trait annoncé, la bulle attend que la feui
   for (const [L, H] of [...TAILLES, [823, 411]]) {
     const d = disposition(L, H, { j2: true, u1: true, barre: BARRE }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
     const vue = vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 40, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
-    const services = [{ numero: 3, x0: 46, y0: 44, x1: 40, y1: 40, detour: [43, 47], etat: 'plein' }], ouverte = { jalons: [], ...EPINGLE }, ou = `${L} × ${H}`, bulle = { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x: 20, y: 52 } };
-    if (!d.portrait) { const p = versEcran(camera, 87, 87); camera.cx += (p.x - L / 2) / camera.echelle; camera.cy += (p.y - 60) / camera.echelle; }   // là où la carte glisse : au milieu, sous le bord d'en haut
-    const C = pas('creerBulleCede')(), trait = () => pas('traitAnnonce')({ etat: ouverte, vue, scene: null, services, camera }), T = trait().trait;
+    const services = [{ numero: 3, x0: 48, y0: 44, x1: 40, y1: 40, detour: [36, 56], etat: 'plein' }], ouverte = { jalons: [], ...EPINGLE }, ou = `${L} × ${H}`, bulle = { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x: 20, y: 52 } };
+    const C = pas('creerBulleCede')(), trait = () => pas('traitAnnonce')({ etat: ouverte, vue, scene: null, services, camera });
+    if (!d.portrait) { const { cx, cy } = trait().trait; camera.cx += (cx[0] - L / 2) / camera.echelle; camera.cy += (cy[0] - 85) / camera.echelle; }   // là où la carte glisse : au milieu, juste au-dessus de la feuille
+    const T = trait().trait;
     const sur = b => { let n = 0; for (let k = 0; k < T.n; k++) if (T.x[k] > b.x && T.x[k] < b.x + b.l && T.y[k] > b.y && T.y[k] < b.y + b.h) n++; return n; };
     const image = (etat, A) => { const datees = [], m = modeleHud({ vue, etat, camera, disposition: d, bulle: C.avant(A, bulle, datees), notions: ['appel'], datees }, {}); C.apres(A, m); return m.bulle; };
     const seule = modeleHud({ vue, etat: ouverte, camera, disposition: d, bulle, notions: ['appel'], datees: pas('eviterTrait')(T, []) }, {}).bulle; temoins.push(sur(seule) > 0);
