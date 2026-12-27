@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const SI = 'src/interface/signes.js', LE = 'src/interface/lentilles.js', RE = 'src/interface/ressenti.js', PR = 'src/interface/pression.js', TS = 'src/interface/textes/signes.js', TR = 'src/interface/textes/ressenti.js', TA = 'src/interface/textes/acte1.js', ET = 'src/interface/etiquettes.js',
-  par = ['tests/signes-parlants-241.test.mjs'], azu = [...par, 'tests/coeur-azur-232.test.mjs'], sec = [...par, 'tests/seconds-signes-204.test.mjs'], pre = [...par, 'tests/pression-203.test.mjs'],
+  fil = ['tests/filet-218.test.mjs'], par = ['tests/signes-parlants-241.test.mjs'], azu = [...par, 'tests/coeur-azur-232.test.mjs'], sec = [...par, 'tests/seconds-signes-204.test.mjs'], pre = [...par, 'tests/pression-203.test.mjs'],
   HU = 'src/interface/hud.js', VA = 'src/interface/vivres-azur.js', EV = 'src/interface/textes/eveil.js', mot = ['tests/mots-244.test.mjs'], neuf = ['tests/neuf-190.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
@@ -105,6 +105,11 @@ const MUTATIONS = [
   ['L26', 'un mot attend sa seconde sur la croix qui naît sous lui', SI, ' || surCroix(o.ax + o.dx, o.ay + o.dy, o.l, o.h)', '', ['tests/signes-parlants-241.test.mjs']],
   ['L27', 'au téléphone, « ± » finit une ligne, et « 0 S » commence l\'autre', EV, '\'±\\u00a00\' : `−${entier(Math.abs(x))}`}\\u00a0S`;', '\'± 0\' : `−${entier(Math.abs(x))}`} S`;', mot],
   ['L28', 'l\'Humeur d\'Azur revient sous son second cœur', SI, 's === SOUCHE_AZUR ? 0 : humeurSouche(vue, s))', 'humeurSouche(vue, s))', ['tests/phrases-t31.test.mjs', 'tests/coeur-azur-232.test.mjs']],
+  ['P11', 'la légende ne dit pas ce qu\'est le point du filet', TS, ' La Lame y coupe. Le point, là où il mange.', ' La Lame y coupe.', fil],
+  ['P12', 'le flocon qui nourrit son cœur n\'est qu\'une tache (la forme d\'avant)', LE, 'if (t.nourrit) {', 'if (false) {', fil],
+  ['P13', 'toute tache a ce cercle', LE, 'if (F[b + RF_NUMERO] === numero + 1) return true;', 'if (F[b + RF_NUMERO] >= 0) return true;', fil],
+  ['P14', 'le cercle est autour d\'un autre flocon', LE, 'F[b + RF_NUMERO] === numero + 1', 'F[b + RF_NUMERO] === numero', fil],
+  ['P15', 'son cercle est celui d\'un flocon que tu vois', LE, 'ctx.strokeStyle = CERCLE_PALE;', 'ctx.strokeStyle = COULEURS.flocon;', fil],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));

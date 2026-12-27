@@ -138,7 +138,7 @@ export const LEGENDE_SIGNES = Object.freeze([
   { cle: 'ordreAzur', nom: 'Épingle bleue', dit: 'une rivale envoie son corps ici.', notion: 'poussee' },
   { cle: 'odeur', nom: 'Tache jaune floue', dit: 'l\'odeur d\'un flocon que tu ne vois pas encore.' },
   { cle: 'coeurPerdu', nom: 'Cœur creux dans un losange', dit: 'le cœur d\'une rivale, vu là plus tôt, et plus en vue.', notion: 'poussee' },
-  { cle: 'repas', nom: 'Filet bleu', dit: 'par où mange le cœur d\'une rivale, quand tu le vois. La Lame y coupe.', notion: 'coupe' },
+  { cle: 'repas', nom: 'Filet bleu', dit: 'par où mange le cœur d\'une rivale. La Lame y coupe. Le point, là où il mange.', notion: 'coupe' },
 ].map(Object.freeze));
 /** Ceux du lieu, dont `notions` sont les notions : le premier lieu n'a pas de rivale, et la Poussée s'ouvre avec elle. */
 export const legendeSignes = notions => LEGENDE_SIGNES.filter(s => s.notion === undefined || (Array.isArray(notions) && notions.includes(s.notion)));
