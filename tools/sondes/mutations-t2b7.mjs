@@ -95,7 +95,7 @@ const MUTATIONS = [
   ['I11', 'trop loin, l\'Appel va à côté', CO, 'const coeur = surSonCoeur(vue, fantome.cible, fantome.x, fantome.y), c = coeur', 'const coeur = false, c = coeur', geste],
   ['I12', 'la Morsure voulue reste où il était', CO, '    if (jusquici?.coeur === true) Object.assign(jusquici, coeurVu(v, jusquici.cible));\n', '', geste],
   ['I13', 'trop loin, le bouton dit « jusqu\'ici »', HU, 'texteBouton(surSonCoeur(vue, e.fantome.cible, e.fantome.x, e.fantome.y) ? \'appelCoeur\' : \'appelJusquici\')', 'texteBouton(\'appelJusquici\')', geste],
-  ['I14', 'ton Appel déjà sur lui, un second part', CO, 'else if (nom === \'appelCoeur\') appelUnique(s.cible, (x, y) => x === s.cible.x && y === s.cible.y); else', 'else', geste],
+  ['I14', 'ton Appel déjà sur lui, un second part', CO, 'else if (nom === \'appelCoeur\') lireUnique(s.cible, (x, y) => x === s.cible.x && y === s.cible.y).faire(); else', 'else', geste],
   ['I15', 'la réponse à la question part où il était', CO, 'remplacement(numero, auCoeur(q))', 'remplacement(numero, q)', geste],
   ['I16', 'la croix du clavier saute sur son cœur', VS, 'const h = aimant > 0 ? coeurVu(vue, org) : null,', 'const h = coeurVu(vue, org),', geste],
 ];
