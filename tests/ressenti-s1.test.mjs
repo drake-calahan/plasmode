@@ -157,7 +157,8 @@ test('S1 § 3.4 : la feuille d\'une épingle en attente dit laquelle passe d\'ab
 
 test('S1-03 : une croix et « Rompu ici : … » pendant 3 pouls pour chaque cause, la même ligne au carnet au même tic', () => {
   // (décision 163 g : l'usure au contact, sans rivale autour de la cellule morte ; forme d'avant : six causes)
-  const attendus = { atrophie: 'capillaire trop fin', coupe: 'ta coupe', coupeEtrangere: 'coupe d\'une rivale', prelevement: 'scalpel', morsure: 'Morsure', coeur: 'ton cœur est mort', usure: 'usé au contact d\'une rivale' };
+  // (T2b-16, décision 244) Formes d'avant : « Rompu ici : coupe d'une rivale »
+  const attendus = { atrophie: 'capillaire trop fin', coupe: 'ta coupe', coupeEtrangere: 'une rivale t\'a coupé', prelevement: 'scalpel', morsure: 'Morsure', coeur: 'ton cœur est mort', usure: 'usé au contact d\'une rivale' };
   for (const [nom, mots] of Object.entries(attendus)) {
     const r = suite({ tic: 300 }, { tic: 301, ...rompuEn(60), evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: CAUSES_RUPTURE[nom] }] });
     const [c] = r.modele.ruptures;
@@ -166,8 +167,10 @@ test('S1-03 : une croix et « Rompu ici : … » pendant 3 pouls pour chaque cau
     // posé sur la part déliée la recoud. Forme d'avant, pour lui comme pour les autres : la phrase sans la suite)
     const suite155 = nom === 'atrophie' ? ' Pose un Appel dessus : ton corps le recoud.' : '';
     assert.deepEqual(r.annonces().map(a => a.texte), [`Rompu ici : ${mots}. Ce qui est au-delà n'est plus relié à ton cœur.${suite155}`]);
-    r.trame(lire({ tic: 480 })); assert.equal(r.modele.ruptures.length, 1);
-    r.trame(lire({ tic: 482 })); assert.equal(r.modele.ruptures.length, 0, '3 pouls');
+    // (décision 238 d, lot T2b-15) tant que sa part est détachée ; forme d'avant : `lire({ tic: 480 })`, la part recousue, et la croix restait trois pouls
+    r.trame(lire({ tic: 480, ...rompuEn(60) })); assert.equal(r.modele.ruptures.length, 1);
+    r.trame(lire({ tic: 482, ...rompuEn(60) })); assert.equal(r.modele.ruptures.length, 0, '3 pouls');
+    const s = suite({ tic: 300 }, { tic: 301, ...rompuEn(60), evenements: [{ type: 'rupture', a1: 1, a2: 52 * L + 60, a3: CAUSES_RUPTURE[nom] }] }, { tic: 302 }); assert.equal(s.modele.ruptures.length, 0, 'recousue, au tic même');
   }
 });
 
@@ -239,7 +242,7 @@ test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, s
   j2.souches[1][F.SO_HUMEUR] = -3;
   const o = { notions: ['morsure'] }, f = feuilleDe(lire({ j2 }), { genre: 'rivale', org: 2, x: 72, y: 60 }, o), t = [...f.vu, ...f.pourquoi];
   assert.ok(t.includes('Au contact : ta force 12 contre sa tenue 9. Sa cellule tombe.'), t.join(' | '));
-  assert.ok(t.some(l => /Humeur − 3 envers toi/.test(l)), t.join(' | '));
+  assert.ok(!t.some(l => /Humeur|en veut/.test(l)), `(T2b-16, décision 244) à − 3, elle ne change rien ; forme d'avant : « Humeur − 3 envers toi · au plus + 5 » : ${t.join(' | ')}`);
   assert.ok(!t.some(l => /Voracité|Prudence|\bU\b|prix/.test(l)), t.join(' | '));
   const sans = feuilleDe(lire({ j2: codeAzur(CORPS.length, AZUR.length) }), { genre: 'rivale', org: 2, x: 72, y: 60 }, o);
   assert.ok([...sans.vu, ...sans.pourquoi].includes('Pas encore de contact : une Morsure n\'agit que là où ton corps touche Azur. Appelle-le d\'abord près d\'elle.'));
@@ -248,7 +251,7 @@ test('S1 § 3.3 point 5 : la feuille d\'Azur dit la force et la tenue en mots, s
   assert.ok([...b.vu, ...b.pourquoi].some(l => /Voracité/.test(l)));
 });
 
-test('S1 § 3.3 point 5 : une Poussée laisse une onde sur son trajet pendant un pouls ; l\'Humeur est sur l\'étiquette d\'Azur', () => {
+test('S1 § 3.3 point 5 : une Poussée laisse une onde sur son trajet pendant un pouls ; l\'étiquette d\'Azur est son nom, sans son Humeur (244)', () => {
   const poussees = [[1, 0, 3, 40, 360]];
   const r = suite({ tic: 300 }, { tic: 301, j2: { poussees }, evenements: [{ type: 'poussee', a1: 1, a2: 3, a3: 40 }] });
   const [o] = r.modele.ondes;
@@ -258,7 +261,7 @@ test('S1 § 3.3 point 5 : une Poussée laisse une onde sur son trajet pendant un
   const j2 = codeAzur(CORPS.length, AZUR.length); j2.souches[1][5] = -3;
   const cam = creerCamera({ largeur: 104, hauteur: 104 }); redimensionner(cam, 1400, 966); poserBoite(cam, { cx: 60, cy: 52, rayon: 40 });
   const etq = h => { const j = codeAzur(CORPS.length, AZUR.length); j.souches[1][5] = h; return sceneLentilles(lire({ j2: j }), {}, cam, { u1: true }).azur.texte; };
-  assert.equal(etq(-3), 'Azur · Humeur − 3'); assert.equal(etq(0), 'Azur');
+  for (const h of [-10, -3, 0]) assert.equal(etq(h), 'Azur', '(T2b-16, décision 244) forme d\'avant : « Azur · Humeur − 3 »');
 });
 
 test('S1-02, § 3.3 point 5 : pendant le geste, le trait de coupe se dessine et dit « Coupe », non « Appel »', () => {
@@ -309,7 +312,7 @@ test('S1 § 3.3 point 5 : l\'aperçu nomme son acte et ses termes, et dit qui me
   // (refondu à la tâche S1-2c2, décision 164 h : l'écran dit « Appel », plus « jeton » ; forme d'avant : « jeton pris tant qu'elle mord », et « jeton bloqué » plus bas)
   // (refondu à la décision 172 (c), point 1 : les nombres sont ce que l'acte change, et la ligne le dit ; forme d'avant : « Morsure · Revenu + 23 · … », le pouls entier)
   // (refondu à la décision 181 (c), cahier du J3, § 0.63 : les dépenses en mots ; forme d'avant : « Entretien − 8 · Pertes − 1 »)
-  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien : 8 S de plus · Pertes : 1 S de plus · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Humeur − 3 · Appel pris tant qu\'elle mord');
+  assert.equal(m({ type: 'mordre', cible: 2 }).texte, 'Morsure · effet : Revenu + 23 · Entretien : 8 S de plus · Pertes : 1 S de plus · Échanges − 2\nmeurent : 2 à toi · 6 à Azur · 3 tombent · Appel pris tant qu\'elle mord', '(T2b-16, décision 244) forme d\'avant : « · Humeur − 3 », à toute Humeur ; ici elle part de 0, et − 3 ne passe aucun seuil');
   // (première écriture : « jeton bloqué 3 pouls », le texte du § 3.3, sur la Morsure aussi ; son jeton est tenu sans fin, tant qu'elle
   // mord (intention.js, poserMorsure) ; 3 pouls est le jeton d'une coupe chez une autre souche (coupe.js), 1 pouls celui d'une Poussée)
   // (refondu à la tâche S1-2i, décision 190 h : une coupe qui tue dit sa plaie à la dernière ligne ; forme d'avant : « / · Appel bloqué 3 pouls$/ » pour elle aussi)

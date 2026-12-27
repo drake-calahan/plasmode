@@ -45,7 +45,7 @@ const MUTATIONS = [
   // C : la croix du clavier
   ['C1', 'Maj et les flèches ne mènent la croix que d\'une cellule', CT, 'const pas = maj ? PAS_CROIX_MAJ : PAS_CROIX;', 'const pas = PAS_CROIX;', table],
   ['C2', 'la croix sort du lieu', CT, 'x: Math.min(vue.W - 1, Math.max(0, croix.x + dx * pas))', 'x: croix.x + dx * pas', table],
-  ['C3', 'la vue ne suit pas la croix hors de l\'écran', CT, 'viser(camera, { cx: croix.x + 0.5, cy: croix.y + 0.5 });', ';', table],
+  ['C3', 'la vue ne suit pas la croix hors de l\'écran', CT, 'versPoint(croix.x, croix.y);', ';', table],
   // Q : la question qui se referme seule
   ['Q1', 'la question se referme sans un mot', CT, 'question = null; poster(q); dire(\'ordreServi\');', 'question = null; poster(q);', table],
   ['Q2', 'l\'ordre qui attendait la question se perd', CT, 'question = null; poster(q); dire(\'ordreServi\');', 'question = null; dire(\'ordreServi\');', table],

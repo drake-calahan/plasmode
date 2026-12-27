@@ -36,6 +36,7 @@ export function creerNoms() {
       for (let k = 0; k < s.coeurs.length; k++) { const q = s.coeurs[k]; if (touche(b, q.x, q.y, 2 * q.r, 2 * q.r)) return false; }
       if (s.azur && touche(b, s.azur.x, s.azur.y, 2 * s.azur.r, 2 * s.azur.r)) return false;
       const L = s.ressenti ? s.ressenti.traits : null; for (let k = 0; L !== null && k < L.length; k++) if (L[k].coupe && touche(b, L[k].xc, L[k].yc, 2 * DEMI_CROIX * e, 2 * DEMI_CROIX * e)) return false;
+      const X = s.ressenti ? s.ressenti.croix : null; for (let k = 0; X !== null && k < X.length; k++) if (touche(b, X[k].x, X[k].y, 2 * DEMI_CROIX * e, 2 * DEMI_CROIX * e)) return false;   // (237 b) celle d'une rupture aussi
     }
     for (let k = 0; mots !== null && k < mots.length; k++) if (touche(b, mots[k].x, mots[k].y, mots[k].l, mots[k].h)) return false;
     const M = etat.mots; for (let k = 0; M !== null && k < M.length; k++) if (touche(b, M[k].x, M[k].y, M[k].l, M[k].h)) return false;

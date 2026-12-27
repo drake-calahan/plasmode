@@ -22,16 +22,16 @@ import {
   TA_LIGNES, EP_NUMERO, EP_X, EP_Y, EP_TYPE, EP_T0, EP_LARGEUR, EP_LIGNES, CO_X, CO_Y, CO_REPU, CO_FAIM, CO_TRESOR, REPU_PROVISOIRE, CM_PAS, CM_PREMIER, CM_LARGEUR, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, PAS_X, PAS_Y, PAS_PAR_ENTIER,
   CO_LARGEUR, CO_LIGNES, BI_REVENU, BI_SURPLUS, ST_NUMERO, ST_LARGEUR, ST_LIGNES, TR_X0, TR_Y0, TR_X1, TR_Y1, TR_DEBIT, TR_LARGEUR,
   TR_LIGNES, NOMS_TYPES_EPINGLE, TYPES_EPINGLE, ST_TYPE, TYPES_STRUCTURE, TB_FRAGILITE, GENRES_INTENTION, GENRES_ANNONCE, VI_FAIM, CONTACT_SANS_PERTE,
-  CP_SAT, CP_STOCK, CP_LARGEUR, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
+  CP_SAT, CP_STOCK, CP_LARGEUR, RF_NUMERO, RF_LARGEUR, RF_LIGNES, JOUEUR, SH_SEL, SH_HAB, PH_ECHELLE, SG_LIGNES, ETATS_SITE, SO_VIVANT, SO_NUMERO, SO_SOUCHE, SO_HUMEUR, SO_LARGEUR, SO_LIGNES,
 } from './lecteur-trame.js';
 import { ETIQUETTES, etiquetteDebit, etiquetteReste, etiquetteRevenu, etiquetteFaim, etiquetteOrdre, ordreCourt, COEUR_ATTEND, COEUR_ATTEND_COURT, COEUR_COUPE, COEUR_COUPE_COURT, aFaim, COEUR_SANS_SUCRE, COEUR_PEU, COEUR_FAIM_COURT, COEUR_PART_COURT, rnd, nomStructure } from './textes/eveil.js';
-import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, etiquetteAzur, etiquetteCoeurAzur, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
+import { tombeDans, fragiliteDe, FLOCON_VIDE, decompteMenace, ETIQUETTE_OBJECTIF, ETIQUETTE_AZUR, COEUR_AZUR, plaqueScalpel, plaqueLampe } from './textes/acte1.js';
 import { memoire, tableEntiers, tronquer } from './garde.js';
 import { placerRessenti, tracerRessenti } from './ressenti.js';
 import { ordresDans, cederBulle, cederMenaces, tracerOrdres, tracerJalons, tracerVisee, poserRuban, poserMotTrait, sousPanneau } from './trace-ordres.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { LENTILLE_BESOINS, LENTILLE_TRACES } from './controle.js';
-import { COULEURS_SIGNES, demiPastille, tracerPastille } from './dessins-signes.js';
+import { demiPastille } from './dessins-signes.js';
 
 /** La taille du texte des étiquettes (px) et la hauteur de leur cadre. */
 export const TAILLE_TEXTE = 14, HAUTEUR_ETIQUETTE = 18;
@@ -415,18 +415,15 @@ export const rayonAnneauAzur = e => Math.round(15 * (Number.isFinite(e) && e > 1
 const MARGE_REPERE = 34;
 /** (232 d) Le demi-dessin du losange d'un cœur vu plus tôt, en px à l'échelle 1 : celui d'un cœur que tu vois (signes.js, marquer). */
 const RAYON_COEUR_VU = 8.5;
-// (S1-1d, § 3.3 point 5) l'Humeur d'Azur envers le joueur (champ 23), sur son étiquette quand elle n'est pas nulle
-const TEXTE_AZUR_HUMEUR = memoire(h => etiquetteAzur(h)), TEXTE_COEUR_AZUR = memoire(h => etiquetteCoeurAzur(h));
-export function humeurAzur(vue) { return humeurSouche(vue, SOUCHE_AZUR_TOILE); }
-/** (Décision 230 g) Celle d'une rivale par sa souche : Carmin a la sienne. 0 si l'écran ne la connaît pas. */
+/** (Décision 230 g) L'Humeur d'une rivale envers le joueur (champ 23), par sa souche. 0 si l'écran ne la connaît pas. (Décision 244) Celle d'Azur ne s'écrit plus sur son nom : ce qu'elle change se dit dans sa feuille. */
 export function humeurSouche(vue, souche) {
   const S = vue.souches;
   for (let r = 0; r < SO_LIGNES; r++) if (S[r * SO_LARGEUR + SO_SOUCHE] === souche) return S[r * SO_LARGEUR + SO_HUMEUR] | 0;
   return 0;
 }
-const SOUCHE_AZUR_TOILE = 2;
-// (décision 203 d) `pression` : l'état de pression.js ; son texte prend la place de l'Humeur ; son compte se dessine autour de l'anneau (ressenti.js, tracerRessenti)
-function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier = -1, pression = null) {
+// (décision 203 d) `pression` : l'état de pression.js ; son texte prend la place du nom ; son compte se dessine autour de l'anneau (ressenti.js, tracerRessenti)
+// (décision 241 c) `signes` : ils dessinent son cœur, vu ou vu plus tôt (signes.js) ; ici, sa place et son nom, à une lentille. Forme d'avant : un grand anneau bleu en plus
+function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier = -1, pression = null, signes = false) {
   const i = dernier >= 0 ? dernier : celluleAzur(vue);
   let repere = false;
   if (i < 0) {
@@ -435,16 +432,16 @@ function anneauAzurDans(vue, camera, echelle, mesurer, t, depart = null, dernier
     if (etat >= 0 && (etat & SO_VIVANT) === 0) return null;
     repere = true;
   }
-  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, corps: false, perdu: false, muette: false, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
+  const a = t.azur ?? (t.azur = { x: 0, y: 0, r: 15, texte: ETIQUETTE_AZUR, repere: false, corps: false, perdu: false, muette: false, signe: false, wx: 0, wy: 0, bord: false, angle: 0, place: 0, vue: [NaN, 0, 0, 0, 0], etiquette: { texte: ETIQUETTE_AZUR, x: 0, y: 0, l: 0, h: HAUTEUR_ETIQUETTE, cachee: false } }), p = t.p;
   if (repere) centreDans(camera, depart.x, depart.y, p);
-  else { const x = i % vue.W; centreDans(camera, x, (i - x) / vue.W, p); }
+  else { const x = i % vue.W; a.wx = x; a.wy = (i - x) / vue.W; centreDans(camera, x, a.wy, p); }
   const e = echelle > 1 ? echelle : 1;
-  a.repere = repere; a.perdu = dernier >= 0; a.corps = !repere && !a.perdu && coeurAzur(vue) < 0; a.bord = false; a.angle = 0;
-  a.x = p.x; a.y = p.y; a.r = repere ? Math.round(rayonAnneauAzur(echelle) * 1.6) : a.perdu ? demiPastille(RAYON_COEUR_VU * e, true, -1, e) : a.corps ? 0 : rayonAnneauAzur(echelle);
+  a.repere = repere; a.perdu = dernier >= 0; a.corps = !repere && !a.perdu && coeurAzur(vue) < 0; a.signe = signes && !repere; a.bord = false; a.angle = 0;
+  a.x = p.x; a.y = p.y; a.r = repere ? Math.round(rayonAnneauAzur(echelle) * 1.6) : a.corps ? 0 : a.perdu || a.signe ? demiPastille(RAYON_COEUR_VU * e, true, -1, e) : rayonAnneauAzur(echelle);
   const E = a.etiquette;
   // (décision 162 e) l'anneau est sur son cœur dès qu'il est vu, et le dit
   const montre = !repere && pression !== null && pression.texte !== '' && coeurAzur(vue) >= 0;
-  a.texte = repere ? ETIQUETTE_AZUR : montre ? pression.texte : coeurAzur(vue) >= 0 ? TEXTE_COEUR_AZUR(humeurAzur(vue)) : TEXTE_AZUR_HUMEUR(humeurAzur(vue)); E.texte = a.texte;
+  a.texte = repere ? ETIQUETTE_AZUR : montre ? pression.texte : coeurAzur(vue) >= 0 ? COEUR_AZUR : ETIQUETTE_AZUR; E.texte = a.texte;
   // (`mesurer` rend déjà la largeur à la police de l'écran, comme pour l'objectif ; 1,08 : le gras)
   E.l = Math.round(mesurer(a.texte) * 1.08 + 12 * e); E.h = Math.round(HAUTEUR_ETIQUETTE * e);
   const L = camera.largeurEcran, H = camera.hauteurEcran, m = MARGE_REPERE * e;
@@ -468,6 +465,12 @@ export function tracerTache(ctx, x, y, r, classe) {
   ctx.fillStyle = g ?? COULEURS.tache[classe]; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
 }
 
+// (décision 246) ce flocon, dont tu n'as que l'odeur, nourrit-il un cœur que tu vois ? La trame ne porte ses flocons (champ 57) que tant que ce cœur est en vue ; elle les compte depuis un
+function nourritSonCoeur(vue, numero) {
+  const F = vue.repasFlocons; if (F === undefined) return false;
+  for (let b = 0; b < RF_LIGNES * RF_LARGEUR; b += RF_LARGEUR) if (F[b + RF_NUMERO] === numero + 1) return true;
+  return false;
+}
 /**
  * Ce que la toile dessine, en px de l'écran. `etat` : controle.etat() (feuille, lentille, ruban) ; `options.emergences` :
  * les puces des premières apparitions (actives() du suivi de hud.js), dont la structure reçoit son contour. Rend
@@ -489,7 +492,7 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
     if (T[b + TA_NUMERO] < 0) continue;
     centreDans(camera, T[b + TA_CX], T[b + TA_CY], p);
     const o = objet(R.taches, taches, n++, Disque);
-    o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE];
+    o.x = p.x; o.y = p.y; o.r = T[b + TA_RAYON] * ech; o.classe = T[b + TA_CLASSE]; o.nourrit = !(muets !== null && muets.has('cercle')) && nourritSonCoeur(vue, T[b + TA_NUMERO]);   // (249 a, 3) le cercle pâle attend que « Azur mange ici » ait été dit (signes.js)
   }
   tronquer(taches, n);
   // les flocons révélés (champ 7) : nets, comme les cibles de la v1 (§ 1.2) ; un cercle au bord du disque (rayon + ½)
@@ -512,14 +515,14 @@ export function scene(vue, etat = {}, camera, { emergences = [], mesurer = large
   // (lot U1c, U1-10) Azur nommée, sous la grammaire u1 (l'acte I) seulement
   // (lot U1e, 138 b) `azur` : son départ (ecranDuLieu), pour le repère tant qu'elle n'est pas révélée
   // (216 b) `coeurPerdu` : la cellule où tu as vu son cœur en dernier. Au portrait, un cœur que tu vois n'a que son signe (signes.js) ; sorti de ta vue, il a son losange évidé, sans nom (232 d)
-  sortie.azur = u1 === true || (muets !== null && coeurPerdu >= 0) ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur, coeurPerdu, pression) : null;
+  sortie.azur = u1 === true || (muets !== null && coeurPerdu >= 0) ? anneauAzurDans(vue, camera, echelle, mesurer, t, azur, coeurPerdu, pression, muets !== null) : null;
   if (u1 !== true && sortie.azur !== null) sortie.azur.etiquette.cachee = true;
   // (T2b-4, 206 c) son nom et son Humeur sont à la souris, dans sa feuille, et ici quand une lentille est ouverte ; son repère, tant qu'on ne l'a pas vue, garde son nom
   if (sortie.azur !== null) sortie.azur.muette = muets !== null && muets.has('azur') && !(e.lentille > 0) && !sortie.azur.repere;
   if (sortie.azur !== null && sortie.azur.corps && (sortie.azur.muette || u1 !== true)) sortie.azur = null;   // (232 d) son cœur jamais vu : rien d'elle à montrer que son corps
   const epingles = (sortie.epingles ??= []), P = vue.epingles;
   // (sprint S1, lot S1-1b, § 3.3 point 1) le disque de Z d'une épingle Tenir du corps : le rayon 6 et une demi-cellule
-  const zones = (sortie.zones ??= []), numerotees = numerosDe(vue, e) === NUMEROS.epingles;   // (199 d) la tête de chacune porte le numéro des feuilles (numeros.js)
+  const zones = (sortie.zones ??= []), numerotees = (sortie.numeros = numerosDe(vue, e)) === NUMEROS.epingles;   // (199 d) la tête de chacune porte le numéro des feuilles (numeros.js)
   let nz = 0;
   n = 0;
   for (let r = 0; r < EP_LIGNES; r++) {
@@ -1320,6 +1323,8 @@ const TEXTE_TENIR = 'Tenir';
 const MOTS_RUBAN = Object.freeze({ tenir: TEXTE_TENIR, lame: TEXTE_COUPE, morsure: 'Morsure', relier: 'Relier' });
 // (décision 154 d) les deux angles où les flancs de la goutte touchent sa tête
 const GOUTTE_DEMI = Math.acos(RAYON_TETE / TETE_EPINGLE), GOUTTE_DEBUT = Math.PI / 2 + GOUTTE_DEMI, GOUTTE_FIN = 2.5 * Math.PI - GOUTTE_DEMI;
+/** (Décision 246) Le cercle d'un flocon dont tu n'as que l'odeur, quand il nourrit un cœur que tu vois : celui d'un flocon (COULEURS.flocon), plus pâle. */
+export const CERCLE_PALE = 'rgba(205, 255, 220, 0.5)';
 const COULEURS = {
   zone: 'rgba(244, 234, 208, 0.08)', zoneBord: 'rgba(244, 234, 208, 0.85)',
   flocon: 'rgba(205, 255, 220, 0.8)', floconVide: 'rgba(205, 255, 220, 0.35)',
@@ -1654,6 +1659,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     for (let k = 0; k < s.taches.length; k++) {
       const t = s.taches[k];
       disqueDegrade(t, 1, degradeTache(t.classe), COULEURS.tache[t.classe] ?? COULEURS.tache[0]);
+      if (t.nourrit) { ctx.setLineDash(PLEIN); ctx.strokeStyle = CERCLE_PALE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 2 * Math.PI); ctx.stroke(); }
     }
     // les flocons révélés : un halo vert et un cœur lumineux (plus vif quand il reste plus), puis un cercle net ; un
     // flocon vide n'a que son cercle, en pointillé
@@ -1770,8 +1776,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   // (lot U1c, U1-10 ; audit C1, § 3.4) l'anneau bleu de 3 px d'Azur sur un liseré noir ; (S1-2c2, vu aux captures) tracé sous les mots de la carte,
   // avec le trait qui le relie à son étiquette quand elle est loin (décision 155 e) : ils barraient « la première tombe »
   function anneauAzur(a) {
-    if (a.corps) return;
-    if (a.perdu) tracerPastille(ctx, 'creux', a.x, a.y, RAYON_COEUR_VU * echelleToile, COULEURS_SIGNES.bleu, true, -1, echelleToile); else cercleAzur(a);
+    if (a.repere) cercleAzur(a);   // (238 a, 241 c) son losange, en vue ou vu plus tôt, est un signe, au-dessus de la carte ; sur son corps, rien
     const E = a.etiquette;
     if (E.cachee || !(a.place > COTES_AZUR)) return;
     const c = Math.atan2(E.y - a.y, E.x - a.x), x = a.x + (a.r + 3) * Math.cos(c), y = a.y + (a.r + 3) * Math.sin(c);
@@ -1779,7 +1784,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
   }
   function cercleAzur(a) {
     // (lot U1e, 138 b) le repère d'Azur non révélée, et lui seul (232 d) : l'anneau en pointillé ; au bord de l'écran, une pointe vers elle
-    ctx.setLineDash(a.repere ? POINTILLE_REPERE : PLEIN);
+    ctx.setLineDash(POINTILLE_REPERE);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 2 * Math.PI); ctx.stroke();
     ctx.strokeStyle = COULEUR_AZUR; ctx.lineWidth = 3;

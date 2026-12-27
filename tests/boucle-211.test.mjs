@@ -108,9 +108,9 @@ test('211-6 : la croix part quand la boucle est refaite, et reste sinon ; au-del
   // une seconde perte : la croix, sans répéter la phrase
   assert.deepEqual(jouer([[341, casse]], r).dit, [[[...CASSE, MOT]], []]);
   r.trame(lire(345, CORPS)); r.trame(lire(300 + SILENCE_RUPTURE, CORPS)); assert.equal(jouer([[301 + SILENCE_RUPTURE, casse]], r).dit[1].length, 1);
-  // la croix d'une rupture ordinaire n'est pas la sienne : le corps repoussé ne l'enlève pas plus tôt
+  // la croix d'une rupture ordinaire n'est pas la sienne : elle part au tic même où sa part est recousue, sans attendre la seconde (décision 237 b ; forme d'avant : elle y restait dix-huit secondes)
   const bras = [...goutte(52, 52), ...segment(55, 52, 70, 52)], q = creerRessenti(); jouer([[300, bras], [301, sans(bras, [60, 52]), { evenements: rupture([60, 52]) }]], q);
-  for (let t = 302; t < 330; t++) q.trame(lire(t, bras)); assert.equal(q.modele.ruptures.length, 1);
+  for (let t = 302; t < 330; t++) q.trame(lire(t, sans(bras, [60, 52]))); assert.equal(q.modele.ruptures.length, 1); q.trame(lire(331, bras)); assert.equal(q.modele.ruptures.length, 0);
 });
 
 test('211-6 : la première trame d\'une partie, une partie reprise ou un retour en arrière ne cassent rien', () => {

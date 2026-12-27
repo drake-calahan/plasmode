@@ -25,7 +25,7 @@ function vue(tic, { evenements = [], etat = '', annonce = false, coups = 0 } = {
 function dite(t, etat, avant = [], { r = creerRessenti(), evenements = [tombee()], souches = null } = {}) {
   const jouer = (tic, o) => { const v = vue(tic, o); if (souches !== null) { v.souches.fill(-1); souches.forEach(([n, code], k) => { v.souches[k * SO_LARGEUR + SO_NUMERO] = n; v.souches[k * SO_LARGEUR + SO_SOUCHE] = code; }); } r.trame(v); };
   for (const [tic, e] of avant) jouer(tic, { evenements: e }); jouer(t - 1, { annonce: true }); jouer(t, { etat, evenements, coups: etat === 'paree' ? 1 : 0 });
-  return r.annonces().filter(a => /coup/i.test(a.texte)).map(a => { assert.equal(a.presse, true); return net(a.texte); });
+  return r.annonces().filter(a => /coup|paré/i.test(a.texte)).map(a => { assert.equal(a.presse, true); return net(a.texte); });
 }
 const PERDUE = 'Pas d\'autre coupe : Azur a perdu ce bout de bras.', LOIN = 'Pas d\'autre coupe : Azur n\'est plus assez près.', SANS = 'Pas d\'autre coupe.';
 const AVANT = { perdue: 'Pas de coupe : Azur a perdu ce bout de bras.', '': 'Azur n\'a pas coupé : elle n\'a rien tranché.' };
@@ -49,7 +49,7 @@ test('T2b-14 (2) : la coupe d\'une rivale ne change pas la fin de celle d\'une a
   const souches = [[2, 2], [3, 3]]; assert.deepEqual(dite(500, 'perdue', [[460, [coupe(8, 3)]]], { souches }), [AVANT.perdue]);
   assert.deepEqual(dite(500, '', [[460, [coupe(8, 3)]]], { souches, evenements: [tombee(G.coupeEtrangere, 3)] }), ['Pas d\'autre coupe : Carmin n\'est plus assez près.']);
   assert.deepEqual(dite(500, '', [[460, [coupe(8)]]], { evenements: [coupe(0)] }), [SANS]); assert.deepEqual(dite(500, '', [], { evenements: [coupe(0)] }), [AVANT['']]);
-  assert.deepEqual(dite(500, 'paree', [[460, [coupe(8)]]]), ['Coupe d\'Azur parée : elle n\'a rien tranché.'], 'elle répond à ton geste');
+  assert.deepEqual(dite(500, 'paree', [[460, [coupe(8)]]]), ['Tu as paré Azur : elle n\'a rien tranché.'], 'elle répond à ton geste ; (244) forme d\'avant : « Coupe d\'Azur parée : … »');
   const r = creerRessenti(); r.trame(vue(460, { evenements: [coupe(8)] })); r.trame(vue(500, { evenements: [tombee(G.morsure)] })); assert.deepEqual(r.annonces().map(a => net(a.texte)).filter(t => /mord/.test(t)), ['Azur n\'a pas mordu : elle n\'a rien mordu.']);
 });
 

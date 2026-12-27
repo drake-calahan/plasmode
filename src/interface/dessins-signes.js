@@ -13,32 +13,21 @@ const DEMI_EPINGLE = SOMMET_EPINGLE / 2, TETE = 1 - TETE_EPINGLE / DEMI_EPINGLE,
 const trait = (c, x0, y0, x1, y1) => { c.moveTo(x0, y0); c.lineTo(x1, y1); };
 /** Chaque signe, à tracer d'un trait. */
 export const DESSINS = Object.freeze({
-  // un bras attend du sucre : une goutte vide
-  goutte(c) { c.moveTo(0, -1); c.bezierCurveTo(0.35, -0.35, 0.7, 0, 0.7, 0.32); c.arc(0, 0.32, 0.7, 0, Math.PI); c.bezierCurveTo(-0.7, 0, -0.35, -0.35, 0, -1); },
-  // un autre passe d'abord : une pause
-  pause(c) { trait(c, -0.38, -0.7, -0.38, 0.7); trait(c, 0.38, -0.7, 0.38, 0.7); },
-  // il est bloqué, qui que ce soit : une flèche contre une barre
-  barre(c) { trait(c, -0.95, 0, 0.3, 0); c.moveTo(-0.15, -0.5); c.lineTo(0.3, 0); c.lineTo(-0.15, 0.5); trait(c, 0.8, -0.9, 0.8, 0.9); },
-  // il est coupé de ton cœur : la croix de son trait (228 a)
-  croix(c) { trait(c, -0.75, -0.75, 0.75, 0.75); trait(c, -0.75, 0.75, 0.75, -0.75); },
   // le cœur d'une autre
   coeur(c) { c.moveTo(0, 0.85); c.bezierCurveTo(-1.25, 0, -0.95, -0.85, -0.42, -0.8); c.bezierCurveTo(-0.15, -0.78, 0, -0.55, 0, -0.38); c.bezierCurveTo(0, -0.55, 0.15, -0.78, 0.42, -0.8); c.bezierCurveTo(0.95, -0.85, 1.25, 0, 0, 0.85); },
-  // un second cœur, qui naît ou qui bat dans une part coupée : le même, creux ; et la part qui n'en aura pas : barré (T2b-5, 203 d ; forme d'avant, un cœur brisé pour tout reste)
+  // un second cœur, qui naît ou qui bat dans une part coupée, et le cœur d'une rivale vu plus tôt : le même, creux (241 : ce qui a fini se tait ; forme d'avant : barré, trois secondes)
   creux(c) { DESSINS.coeur(c); },
-  creuxBarre(c) { DESSINS.coeur(c); trait(c, -0.95, 0.85, 0.95, -0.85); },
   // un ordre d'elle : ton épingle (lentilles.js, goutteEpingle), la pointe en bas (232 d ; forme d'avant, un losange sur sa tige, que presque aucun lecteur n'a compris)
   epingle(c) { c.moveTo(0, 1); c.arc(0, TETE, RAYON, FLANC, 3 * Math.PI - FLANC); c.closePath(); },
   // au milieu de sa tête, le losange d'une rivale : sans les couleurs, elle n'est pas à toi (204-4)
   oeil(c) { c.moveTo(0, TETE - OEIL); c.lineTo(OEIL, TETE); c.lineTo(0, TETE + OEIL); c.lineTo(-OEIL, TETE); c.closePath(); },
-  // elle vient manger ici : une goutte pleine
-  mange(c) { DESSINS.goutte(c); },
   // sa coupe : une paire de ciseaux ouverte
   ciseaux(c) { trait(c, -0.35, 0.3, 0.75, -0.95); trait(c, 0.35, 0.3, -0.75, -0.95); c.moveTo(-0.18, 0.62); c.arc(-0.48, 0.62, 0.3, 0, TAU); c.moveTo(0.78, 0.62); c.arc(0.48, 0.62, 0.3, 0, TAU); },
   // ça mord : une gueule ouverte (des dents, à cette taille, faisaient quatre croix)
   machoires(c) { c.moveTo(0.05, 0); c.lineTo(0.78, -0.55); c.arc(0, 0, 0.95, -0.62, 0.62, true); c.lineTo(0.05, 0); },
 });
 
-const PLEINS = Object.freeze(new Set(['coeur', 'mange', 'epingle']));
+const PLEINS = Object.freeze(new Set(['coeur', 'epingle']));
 /** Le dessin `nom` centré en (x, y), dans un carré de demi-côté `r` px. */
 export function tracerDessin(ctx, nom, x, y, r, couleur, e) {
   ctx.setLineDash(PLEIN); ctx.save(); ctx.translate(x, y); ctx.scale(r, r); ctx.beginPath(); DESSINS[nom](ctx); ctx.restore();
@@ -78,15 +67,15 @@ export function tracerPastille(ctx, nom, x, y, r, couleur, azur, part, e) {
   tracerDessin(ctx, nom, x, y, (azur ? 0.72 : 0.64) * r, couleur, e);
 }
 
-const forme = (ctx, nom, x, y, haut, sens) => { ctx.save(); ctx.translate(x, y - sens * haut / 2); ctx.scale(haut / 2, sens * haut / 2); ctx.beginPath(); DESSINS[nom](ctx); ctx.restore(); };
+const forme = (ctx, nom, x, y, haut) => { ctx.save(); ctx.translate(x, y - haut / 2); ctx.scale(haut / 2, haut / 2); ctx.beginPath(); DESSINS[nom](ctx); ctx.restore(); };
 /**
- * (219 d, 232 d) Une épingle d'une rivale, de `haut` px, sa pointe en (x, y) ; `sens` : 1, sa tête au-dessus, − 1, au-dessous. La même que la tienne, en bleu ; cerclée de sombre, elle se
- * voit sur un corps bleu comme sur un flocon.
+ * (219 d, 232 d) Une épingle d'une rivale, de `haut` px, sa pointe en (x, y), sa tête au-dessus, toujours (238 c). La même que la tienne, en bleu ; cerclée de sombre, elle se voit sur un corps
+ * bleu comme sur un flocon.
  */
-export function tracerEpingle(ctx, x, y, haut, sens, couleur, e) {
+export function tracerEpingle(ctx, x, y, haut, couleur, e) {
   ctx.setLineDash(PLEIN); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  forme(ctx, 'epingle', x, y, haut, sens); ctx.strokeStyle = NOIR; ctx.lineWidth = 5 * e; ctx.stroke(); ctx.fillStyle = couleur; ctx.fill();
-  forme(ctx, 'oeil', x, y, haut, sens); ctx.fillStyle = NOIR; ctx.fill();
+  forme(ctx, 'epingle', x, y, haut); ctx.strokeStyle = NOIR; ctx.lineWidth = 5 * e; ctx.stroke(); ctx.fillStyle = couleur; ctx.fill();
+  forme(ctx, 'oeil', x, y, haut); ctx.fillStyle = NOIR; ctx.fill();
 }
 
 /** Quatre coins crème, bordés de noir, autour du rectangle de centre (x, y), large de l et haut de h : ce qu'une phrase du bas de l'écran désigne (décision 206 b, 5). */

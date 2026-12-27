@@ -32,19 +32,20 @@ test('157 (k), N14 : au Détour, la condition se lit comme un cas, pas comme un 
   assert.ok(condition.length <= 29, 'une ligne à 1400 × 966'); conforme(condition, 'panneau du Détour');
 });
 
-test('157 (k), N14 : « 2 cellules sur 8 », « Morsure d\'Azur dans 5 s », et le trou n\'a qu\'une taille, celle de l\'étiquette', () => {
+// (T2b-16, décision 244) Formes d'avant : « Morsure d'Azur dans 3 s », « Coupe d'Azur dans 3 s »
+test('157 (k), N14 : « 2 cellules sur 8 », « Azur te mord dans 5 s », et le trou n\'a qu\'une taille, celle de l\'étiquette', () => {
   assert.equal(T.serviceTenues(2, 8), '2 cellules sur 8'); assert.equal(T.serviceTenues(1, 8), '1 cellule sur 8');
   assert.equal(T.trouReste(4), 'il reste un trou de 4 cellules');
   assert.equal(T.ligneTrou(8), 'Ton bras est arrivé, mais il reste un trou devant lui. Pose un Appel au milieu du trou.');
   assert.equal(T.ligneTrou(1), 'Ton bras est arrivé, mais il reste un trou devant lui. Pose un Appel dans ce trou.');
   assert.doesNotMatch(T.ligneTrou(8), /\d/, 'le carnet reste 12 s, le trou se comble pendant ce temps');
   const G = F.GENRES_INTENTION;
-  assert.equal(A1.epingleDans(G.morsure, 2, 50), 'Morsure d\'Azur dans 5 s');
+  assert.equal(A1.epingleDans(G.morsure, 2, 50), 'Azur te mord dans 5 s');
   // à la toile, le nom de celle qui mord : la souche de l'organisme, pas Azur par défaut
   const d = disposition(823, 707, { j2: true }), c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, 823, 707, d.marges); poserBoite(c, { cx: 60, cy: 52, rayon: 20 });
   const mord = souche => couchesJ2(lire({ j2: { souches: [[1, 1, 60, 0, 0, 0, 1, CORPS.length, 0, 0], [2, souche, 54, 0, 0, 0, 1, AZUR.length, 5000, 2000]], intentionsAutres: [[2, G.morsure, 66, 52, 1, 350]] } }), { lentille: 0 }, c, { solidite: 1 }).epinglesRivales.map(e => e.texte);
-  assert.deepEqual([mord(2), mord(3)], [['Morsure d\'Azur dans 5 s'], ['Morsure de Carmin dans 5 s']]);
-  assert.equal(A1.epingleDans(G.coupeEtrangere, 2, 41), 'Coupe d\'Azur dans 5 s');
+  assert.deepEqual([mord(2), mord(3)], [['Azur te mord dans 5 s'], ['Carmin te mord dans 5 s']], '(T2b-16, décision 244) forme d\'avant : « Morsure de Carmin dans 5 s », qui se lisait dans les deux sens');
+  assert.equal(A1.epingleDans(G.coupeEtrangere, 2, 41), 'Azur te coupe dans 5 s');
   for (const t of [T.serviceTenues(2, 8), T.ligneTrou(8), A1.epingleDans(G.morsure, 2, 50)]) conforme(t, t);
 });
 

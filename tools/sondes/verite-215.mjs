@@ -5,7 +5,7 @@
 //   l'empêchement  « Aucun Appel libre » : le monde n'a pas de jeton libre ; « Trop loin », « Son cœur » : aucun des huit traits de quatre cellules à travers elle, joués sur une copie, ne la tranche ;
 //   l'issue      « parée » : à cet instant, ta coupe, faite pendant l'annonce, a tué la cellule qui la portait, ou l'a coupée de son cœur (au pas de corps d'après) ; « perdue » : morte ou coupée sans elle, depuis
 //                l'annonce ; « n'a pas coupé » : la règle l'a refusée à son échéance, la cellule vivante, et reliée ou grise dès l'annonce ; et jamais une cellule prise par une coupe d'Azur au tic où l'une d'elles se dit ;
-//   la fin       toute coupe annoncée en a une à l'écran, une seule, dans la seconde qui suit son échéance ou sa chute : parée, tombée, « Rompu ici : coupe d'une rivale », ou « Azur a coupé : tu perds N cellules. » ;
+//   la fin       toute coupe annoncée en a une à l'écran, une seule, dans la seconde qui suit son échéance ou sa chute : parée, tombée, « Rompu ici : une rivale t'a coupé », ou « Azur a coupé : tu perds N cellules. » ;
 //                N est ce que la règle dit avoir ôté ; les deux dernières veulent une cellule prise, les deux premières aucune ; et aucune fin ne se dit sans coupe annoncée ;
 //   la suivante  « Pas d'autre coupe » : elle t'a pris des cellules il y a moins de dix secondes (`suivantes`) ;
 //   la suite     « Elle ne recommence pas ici avant 18 s » : après une annonce tombée avec sa cellule (une coupe que la règle refuse à son échéance n'est pas parée), aucune autre dont le milieu soit à deux cases du même endroit pendant 180 tics.
@@ -20,7 +20,7 @@ import { joueurDePlan } from './plans-contact.mjs';
 
 const JOUEUR = 1, AZUR = 2, COUPE = GENRES_INTENTION.coupeEtrangere, REACTION = 20, PRIS = 180, net = t => t.replaceAll('\u00a0', ' ');
 const lieu = lireLieu('contact');
-const FINS = { paree: /^Coupe d'Azur parée : /, tombee: /^(Pas de coupe : Azur|Azur n'a pas coupé : |Pas d'autre coupe)/, rompu: /^Rompu ici : .*coupe d'une rivale/, prise: /^Azur a coupé : tu perds (\d+) cellules?\.$/ };
+const FINS = { paree: /^Tu as paré Azur : /, tombee: /^(Pas de coupe : Azur|Azur n'a pas coupé : |Pas d'autre coupe)/, rompu: /^Rompu ici : .*une rivale t'a coupé/, prise: /^Azur a coupé : tu perds (\d+) cellules?\.$/ };
 const finDe = t => Object.keys(FINS).find(k => FINS[k].test(t));
 /** Relue ici : la cellule i d'Azur est-elle reliée à un de ses cœurs ? De case en case ; une diagonale est fermée si l'un de ses deux coins est de la pierre ou la cellule d'une autre. */
 const ferme = (m, k) => m.mur[k] !== 0 || (m.proprio[k] !== 0 && m.proprio[k] !== AZUR);
@@ -70,7 +70,7 @@ export function mesurer(plan, graine) {
       const d = net(o.texte), i = o.y * m.L + o.x, morte = m.proprio[i] !== AZUR, seule = !morte && !reliee(m, i); compter(issues, d); relues++;
       if (coupeAzur === t) dire(t, `${d} : elle a coupé`);
       const parLame = a !== null && lame >= a.ne && ((morte && lame === t) || (seule && t - lame <= 10));   // une coupe faite avant l'annonce ne l'a pas parée
-      if (/parée/.test(d) && !parLame) dire(t, `parée ? morte ${morte} seule ${seule} lame ${lame}`);
+      if (/^Tu as paré/.test(d) && !parLame) dire(t, `parée ? morte ${morte} seule ${seule} lame ${lame}`);
       if (/perdu/.test(d) && (!(morte || seule) || parLame || refusee === t)) dire(t, `perdue ? morte ${morte} seule ${seule} lame ${lame} refusée ${refusee === t}`);
       if (/n'a pas coupé|assez près/.test(d) && a !== null && i === a.i && (morte || (seule && !a.grise) || refusee !== t)) dire(t, `${d} : morte ${morte} seule ${seule} refusée ${refusee === t}`);
     }

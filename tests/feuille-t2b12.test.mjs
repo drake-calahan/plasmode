@@ -254,7 +254,8 @@ test('226 b : faute de place hors du trait annoncé, la bulle attend que la feui
   for (const [L, H] of [...TAILLES, [823, 411]]) {
     const d = disposition(L, H, { j2: true, u1: true, barre: BARRE }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
     const vue = vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 40, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
-    const services = [{ numero: 3, x0: 48, y0: 44, x1: 40, y1: 40, detour: [36, 56], etat: 'plein' }], ouverte = { jalons: [], ...EPINGLE }, ou = `${L} × ${H}`, bulle = { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière se délie.', ancre: { genre: 'monde', x: 20, y: 52 } };
+    // (T2b-16, décision 244) Formes d'avant : « Coupé, ce qui est derrière se délie. »
+    const services = [{ numero: 3, x0: 48, y0: 44, x1: 40, y1: 40, detour: [36, 56], etat: 'plein' }], ouverte = { jalons: [], ...EPINGLE }, ou = `${L} × ${H}`, bulle = { id: 'pont', titre: 'Première fois', texte: 'Pont : un chemin seul entre deux parts de ton corps. Coupé, ce qui est derrière n\'est plus relié à ton cœur.', ancre: { genre: 'monde', x: 20, y: 52 } };
     const C = pas('creerBulleCede')(), trait = () => pas('traitAnnonce')({ etat: ouverte, vue, scene: null, services, camera });
     if (!d.portrait) { const { cx, cy } = trait().trait; camera.cx += (cx[0] - L / 2) / camera.echelle; camera.cy += (cy[0] - 85) / camera.echelle; }   // là où la carte glisse : au milieu, juste au-dessus de la feuille
     const T = trait().trait;

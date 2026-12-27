@@ -17,10 +17,11 @@ const vue = o => vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR.map(([x,
 const camera = ([L, H]) => { const c = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(c, L, H); poserBoite(c, { cx: 56, cy: 52, rayon: 30 }); return c; };
 const coupent = (a, b) => Math.abs(a.x - b.x) < (a.l + b.l) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
 
+// (T2b-16, décision 244) formes d'avant : « Coupe d'Azur dans 3 s ».
 // (vu sur la partie refaite de tests/captures-s2c2.test.mjs, tic 3 903 : « Coupe d'Azur dans 3 s » sur « Azur dévore ton cœur dans 5 s »)
 test('186, étiquettes : deux annonces d\'Azur au même endroit s\'écrivent l\'une au-dessus de l\'autre ; loin l\'une de l\'autre, chacune à sa place', () => {
   for (const taille of TAILLES) {
-    const lire = (x, y) => pageDe(vue({ j2: { intentionsAutres: [[2, G.sort, 60, 50, 1, 350], [2, G.coupeEtrangere, x, y, 1, 330]] } }), camera(taille)).mots.filter(m => /^(Azur dévore|Coupe d.Azur)/.test(net(m.texte)));
+    const lire = (x, y) => pageDe(vue({ j2: { intentionsAutres: [[2, G.sort, 60, 50, 1, 350], [2, G.coupeEtrangere, x, y, 1, 330]] } }), camera(taille)).mots.filter(m => /^Azur (dévore|te coupe)/.test(net(m.texte)));
     const [a, b] = lire(61, 50), [, loin] = lire(61, 70), ou = taille.join(' × ');
     assert.ok(a && b && loin, `${ou} : les deux mots`); assert.ok(!coupent(a, b), `${ou} : « ${b.texte} » sur « ${a.texte} »`);
     assert.ok(b.y < a.y && a.y - b.y <= a.h + 4, `${ou} : juste au-dessus`); assert.ok(loin.y > a.y, ou);

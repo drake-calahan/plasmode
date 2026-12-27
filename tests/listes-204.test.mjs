@@ -92,7 +92,8 @@ test('193 c : toucher la puce d\'une Boucle, d\'un Pont, d\'une Charnière, d\'u
 });
 test('193 c : une part de moins de cinq cellules n\'est pas « 1 corps délié »', () => {
   const de = n => { const part = Array.from({ length: n }, (_, k) => [20 + k, 20]), v = lire([], { corps: [...CORPS, ...part], delie: { n: 1, x: 2 } }), sortie = {}; const m = modeleHud({ vue: v, etat: {}, camera: cameraDe(v), disposition: disposition(1400, 966, { j2: true, u1: true }) }, sortie); return m.bandeau.economie.puces.delie; };
-  assert.equal(de(4), null); assert.match(net(de(5)), /^1 corps délié · −2 S par pouls$/);
+  // (T2b-16, décision 244) Formes d'avant : « 1 corps délié »
+  assert.equal(de(4), null); assert.match(net(de(5)), /^1 bras coupé · −2 S par pouls$/);
 });
 
 // ---------------------------------------------------------------- 197 (f) : un prix, et « ton sucre ne change pas »

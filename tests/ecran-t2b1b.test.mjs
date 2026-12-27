@@ -2,7 +2,7 @@
 // - 3 : la fin d'une Route suit une odeur : l'écran dit « ta Route », au flocon et au carnet. Forme d'avant : « ton Appel » pour tout ordre. Deux
 //   ordres qui suivent la même odeur au même tic : une seule étiquette au flocon, une seule ligne au carnet.
 // - le septième joueur neuf (contact 42, 8:14) : [D'abord], puis un toucher sur la tête d'un jalon de la Route qu'il vient d'envoyer, encore en
-//   attente du tic : l'écran répondait « Un mur : aucun chemin par là », la cellule sous la tête étant un mur. La tête touchée est celle qu'on voit.
+//   attente du tic : l'écran répondait « Un mur : aucun chemin par là » (« aucun bras n'y passe », depuis 241 d), la cellule sous la tête étant un mur. La tête touchée est celle qu'on voit.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b1b.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';

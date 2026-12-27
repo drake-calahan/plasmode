@@ -74,7 +74,8 @@ test('m1, étiquettes (164 d) : l\'annonce passée, sa place se libère — la l
 // un doigt sur un point douteux (sur le flocon libre et la peau d'Azur), que le mot « Coupe d'Azur dans 6 s » recouvre
 const CAMERA = { cx: 74, cy: 42, echelle: 9.5, palier: 1 }, ANNONCE = [G.coupeEtrangere, 78, 40, 360];
 function sousLeMot(o = {}) {
-  const nu = doigt(monde(o), { camera: CAMERA }), b = doigt(monde({ ...o, annonce: ANNONCE }), { camera: CAMERA, page: {} }), m = b.ecrits.find(e => /^Coupe d'Azur/.test(e.texte));
+  // (T2b-16, décision 244) Formes d'avant : « Coupe d'Azur dans 3 s »
+  const nu = doigt(monde(o), { camera: CAMERA }), b = doigt(monde({ ...o, annonce: ANNONCE }), { camera: CAMERA, page: {} }), m = b.ecrits.find(e => /^Azur te coupe/.test(e.texte));
   assert.ok(m, b.ecrits.map(e => e.texte).join(' | ')); const p = [m.x, m.y];
   assert.equal(effet(nu.toucher(p)), 'azur', 'le témoin : sans mot, ce point est douteux, il ouvre sa feuille');
   return { b, p };

@@ -65,7 +65,7 @@ import { creerSignes } from '../interface/signes.js';
 import { creerReperes, creerSortie } from '../interface/reperes.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
-import { annonce, coeurCouvert, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
+import { annonce, coeurCouvert, couvrants, creerBulleCede, creerHauteurFeuille, creerVueFeuille, traitAnnonce } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
@@ -319,6 +319,8 @@ async function demarrer() {
     coeurFixe: lieu.coeurFixe === 1,   // (190 h) toucher un cœur que rien ne déplace le dit
     coeurCourt: lieu.coeurCourt === 1,   // (230 c) là où ses pas se paient même s'il a faim, l'écran ne dit pas « gratuit »
     motSous: (x, y) => (signesMontres ? signes.phraseSous(x, y) : null),   // (204-4, 211 a) la souris lit un signe posé sur le sol nu, non le sol nu
+    montrerPart: v => ressenti.montrerPart(v, signes?.croixDite() ?? null),   // (T2b-15) toucher « 1 bras coupé » : la croix de la part revient
+    couverte: (x, y) => mImage !== null && entreeHud.disposition !== null && couvrants(entreeHud.disposition, { ...mImage, feuille: null, question: null, fantome: null, puces: [] }).some(r => x > r.x - 12 && x < r.x + r.l + 12 && y > r.y - 12 && y < r.y + r.h + 12),   // sans la feuille : le toucher la ferme
     appelDroit: lieu.appelDroit === 1,   // (205 c) l'aperçu d'un Appel montre le passage que la pose tracera
     seuilPoussee: seuilPoussee(lieu),   // (155 d) l'offre lit le seuil du lieu, comme la commande
     camera,
@@ -699,7 +701,7 @@ async function demarrer() {
       optionsEcranJ2.mot = sceneVue.motRuban;   // (227) le mot sous le doigt, que cette toile couvrirait
       optionsEcranJ2.carteResultat = J2 ? seance.texteResultatCarte() : null;
       ecranJ2.image(m, vue, camera, etat, optionsEcranJ2);
-      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; entreeSignes.temps = temps; entreeSignes.vuAu = suiviAzur.perdu.au; if (signes.image(ecranJ2.contexte(), entreeSignes) > 0) hud.image(m); reperes.tracer(ecranJ2.contexte()); }   // (228 c) un signe neuf a ôté le nom d'une structure ; (230 e) les repères par-dessus
+      if (signesMontres) { entreeSignes.vue = vue; entreeSignes.d = d; entreeSignes.m = m; entreeSignes.s = sceneVue; entreeSignes.temps = temps; entreeSignes.feuille = etat.feuille; entreeSignes.vuAu = suiviAzur.perdu.au; if (signes.image(ecranJ2.contexte(), entreeSignes) > 0) hud.image(m); reperes.tracer(ecranJ2.contexte()); }   // (228 c) un signe neuf a ôté le nom d'une structure ; (230 e) les repères par-dessus
       // (lot L2-5, 119 c) le bouton du carnet de l'acte II et sa marque « page neuve » ; (m3 de contre-l2-5.md) sans
       // allocation : l'entrée est reprise d'une image à l'autre, et pageVue() rend la page sans copie
       entreeCarnet.rang = rangJ2; entreeCarnet.page = carnet.pageVue();
@@ -730,7 +732,7 @@ async function demarrer() {
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], trait: null, carnet: null, sansTombe: false, muets: null, organe: false }, sortieHud = {};
-  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null, bouts: [] };   // reprise d'une image à l'autre
+  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, feuille: null, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null, bouts: [] };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite
