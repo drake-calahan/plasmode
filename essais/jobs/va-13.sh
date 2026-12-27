@@ -1,0 +1,1 @@
+git apply essais/variante2.patch; mkdir -p out t; export TV=repu; seq 4611 4620 | xargs -P 4 -I{} bash -c "node tools/sondes/tenir-t35.mjs {}-{} --joueurs puisTenir2,tardTenir2,forteTenir2 > t/{}.jsonl"; cat t/*.jsonl | sed 's/^{/{"tv":"repu",/' > out/c-va-13.jsonl
