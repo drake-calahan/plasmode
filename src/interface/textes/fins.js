@@ -245,20 +245,20 @@ const PAR = gele({ poussee: 'ta Poussée', relier: 'ton passage', appel: 'ton Ap
  * a coûté le plus de temps, et le geste qui le lui rendait. Forme d'avant : « Ton cœur de départ est sorti. », la même pour toutes les parties, et « Pour gagner : mène ton cœur de départ hors du dernier cercle de murs. »
  */
 const RALENTI = gele({ [ALLURES.bras]: 'ton bras prenait le sucre', [ALLURES.vide]: 'ton Trésor était presque vide', [ALLURES.attend]: 'il attendait ton corps', [ALLURES.coupe]: 'il était coupé de ton corps', [ALLURES.loin]: 'il était coupé de ton corps' });
-/** « 1 pas toutes les 6 s », « 1 pas par seconde », d'après ses pas par pouls ; `court` : « 1 toutes les 2 s ». */
-export function allureDite(parPouls, court = false) { const s = Math.round(6 / parPouls), un = court ? '1' : '1 pas'; return s <= 1 ? `${un} par seconde` : `${un} toutes les ${secondes(s)}`; }
+/** « 1 pas toutes les 6 s », « 1 pas par seconde », d'après ses pas par pouls. */
+export function allureDite(parPouls) { const s = Math.round(6 / parPouls); return s <= 1 ? '1 pas par seconde' : `1 pas toutes les ${secondes(s)}`; }
 export function lignesDedale(cause, suivi) {
   const c = suivi.compte, gagne = cause === 'objectif', il = t => `quand il restait ${reste(t, c.fin)}`;
   if (gagne) {
     const d = deuxAllures(suivi), tete = `Ton cœur est sorti avec ${reste(c.tic, c.fin)} d'avance.`; if (d === null || !datee(c.fin)) return [datee(c.fin) ? tete : ligneIssue('dedale', 'objectif')];
-    if (d.a < 0) return [tete, `Ce qui a compté : son allure, ${allureDite(d.avant)} du départ à la sortie.`];
-    const puis = d.par === 'garde' ? `[Garde Forte] choisie ${il(d.quand)}` : d.par === 'bras' ? `ton bras arrivé ${il(d.quand)}` : il(d.quand);
-    return [tete, `Ce qui a compté : son allure. D'abord ${allureDite(d.avant)}${RALENTI[d.cause] ? `, ${RALENTI[d.cause]}` : ''} ; puis, ${puis}, ${allureDite(d.apres, true)}.`];
+    if (d.a < 0) return [tete, `Ce qui a compté : l'allure de ton cœur, ${allureDite(d.avant)} du départ à la sortie.`];
+    const puis = d.par === 'garde' ? ` : tu as choisi [Garde Forte] ${il(d.quand)}` : d.par === 'bras' ? ` : ton bras est arrivé ${il(d.quand)}` : `, ${il(d.quand)}`;
+    return [tete, "Ce qui a compté : l'allure de ton cœur.", `D'abord ${allureDite(d.avant)}${RALENTI[d.cause] ? ` : ${RALENTI[d.cause]}` : ''}.`, `Puis ${allureDite(d.apres)}${puis}.`];
   }
   if (cause === 'finDatee' || cause === 'objectifManque') {
-    const m = cequiManque(c), pas = c.reste > 0 ? ` : il lui restait ${c.reste} pas` : '', lent = `son allure. ${c.pasLents > 0 ? `${allureDite(POULS * c.pasLents / c.lent)} pendant ${duree(c.lent)}` : `Presque aucun pas pendant ${duree(c.lent)}`}, `;
-    const quoi = { jamais: 'un ordre. Tu ne l\'as pas envoyé, et il ne part jamais seul.', tard: `du temps. Tu l'as envoyé ${il(c.ordre)}.`, sans: `des ordres. Ton cœur est resté ${duree(c.sans)} sans but.`, attend: `ton bras. Ton cœur l'a attendu ${duree(c.attend)} en chemin.`, coupe: `ton corps. Ton cœur en est resté coupé ${duree(c.coupe)}.`, bras: `${lent}${RALENTI[ALLURES.bras]}.`, vide: `${lent}${RALENTI[ALLURES.vide]}.` }[m];
-    return [`Ton cœur n'est pas sorti à temps${pas}.`, `Ce qui a manqué : ${quoi}`, `Pour gagner : ${GESTES_DEDALE[m]}`];
+    const m = cequiManque(c), pas = c.reste > 0 ? ` : il lui restait ${c.reste} pas` : '', lent = q => ["Ce qui a manqué : l'allure de ton cœur.", `${c.pasLents > 0 ? allureDite(POULS * c.pasLents / c.lent) : 'Presque aucun pas'} pendant ${duree(c.lent)} : ${RALENTI[q]}.`];
+    const quoi = { jamais: 'un ordre. Tu ne l\'as pas envoyé, et il ne part jamais seul.', tard: `du temps. Tu l'as envoyé ${il(c.ordre)}.`, sans: `des ordres. Ton cœur est resté ${duree(c.sans)} sans but.`, attend: `ton bras. Ton cœur l'a attendu ${duree(c.attend)} en chemin.`, coupe: `ton corps. Ton cœur en est resté coupé ${duree(c.coupe)}.` }[m];
+    return [`Ton cœur n'est pas sorti à temps${pas}.`, ...(m === 'bras' || m === 'vide' ? lent(ALLURES[m]) : [`Ce qui a manqué : ${quoi}`]), `Pour gagner : ${GESTES_DEDALE[m]}`];
   }
   return [PREMIER_MORT, ...(c.coupeDe >= 0 ? [`Il était coupé de ton corps depuis ${duree(c.tic - c.coupeDe)}.`] : []), `Pour gagner : ${GESTES_DEDALE[c.coupeDe >= 0 ? 'coupe' : 'mort']}`];
 }

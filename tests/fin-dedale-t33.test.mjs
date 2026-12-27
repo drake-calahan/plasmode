@@ -28,17 +28,17 @@ function partie(temps, { pas = 151, dt = 1, fin = 7201 } = {}) {
 const carte = (S, cause) => carteFinLieuModele({ rang: rangLieu('dedale'), cause, tic: S.compte.tic, pic: 300, coeurs: 0, dedale: S }).lignes.slice(3).map(net), LENT = { un: 6, a: A.bras }, VITE = { un: 2, a: A.court };
 
 test('T3-3, 2 : gagnée, l\'avance, puis son allure en deux temps et ce qui l\'a changée : [Garde Forte], ton bras arrivé, ou rien de connu', () => {
-  const debut = { s: 12, ordre: false }, tete = 'Ton cœur est sorti avec 3:38 d\'avance.';
-  const g = partie([debut, { ...LENT, s: 270 }, { ...VITE, s: 220, forte: true }]); assert.deepEqual(carte(g, 'objectif'), [tete, 'Ce qui a compté : son allure. D\'abord 1 pas toutes les 6 s, ton bras prenait le sucre ; puis, [Garde Forte] choisie quand il restait 7:18, 1 toutes les 2 s.']);
-  const b = partie([debut, { ...LENT, s: 270 }, { ...VITE, s: 220, tenu: true }]); assert.equal(carte(b, 'objectif')[1], 'Ce qui a compté : son allure. D\'abord 1 pas toutes les 6 s, ton bras prenait le sucre ; puis, ton bras arrivé quand il restait 7:18, 1 toutes les 2 s.');
+  const debut = { s: 12, ordre: false }, tete = 'Ton cœur est sorti avec 3:38 d\'avance.', compte = 'Ce qui a compté : l\'allure de ton cœur.', lent = 'D\'abord 1 pas toutes les 6 s : ton bras prenait le sucre.';
+  const g = partie([debut, { ...LENT, s: 270 }, { ...VITE, s: 220, forte: true }]); assert.deepEqual(carte(g, 'objectif'), [tete, compte, lent, 'Puis 1 pas toutes les 2 s : tu as choisi [Garde Forte] quand il restait 7:18.']);
+  const b = partie([debut, { ...LENT, s: 270 }, { ...VITE, s: 220, tenu: true }]); assert.deepEqual(carte(b, 'objectif'), [tete, compte, lent, 'Puis 1 pas toutes les 2 s : ton bras est arrivé quand il restait 7:18.']);
   // la Garde prise bien avant qu'il ne coure, ou ton bras arrivé bien avant : la carte ne le leur attribue pas
-  const n = partie([debut, { ...LENT, s: 60 }, { ...LENT, s: 210, forte: true, tenu: true, a: A.vide }, { ...VITE, un: 1, s: 106, forte: true, tenu: true }]); assert.equal(carte(n, 'objectif')[1], 'Ce qui a compté : son allure. D\'abord 1 pas toutes les 6 s, ton Trésor était presque vide ; puis, quand il restait 7:18, 1 par seconde.');
+  const n = partie([debut, { ...LENT, s: 60 }, { ...LENT, s: 210, forte: true, tenu: true, a: A.vide }, { ...VITE, un: 1, s: 106, forte: true, tenu: true }]); assert.deepEqual(carte(n, 'objectif').slice(1), [compte, 'D\'abord 1 pas toutes les 6 s : ton Trésor était presque vide.', 'Puis 1 pas par seconde, quand il restait 7:18.']);
   // les deux à la fois : la plus proche du changement
-  const d = partie([debut, { ...LENT, s: 258 }, { ...LENT, s: 12, forte: true }, { ...VITE, s: 220, forte: true, tenu: true }]); assert.match(carte(d, 'objectif')[1], /ton bras arrivé quand il restait 7:18/);
+  const d = partie([debut, { ...LENT, s: 258 }, { ...LENT, s: 12, forte: true }, { ...VITE, s: 220, forte: true, tenu: true }]); assert.match(carte(d, 'objectif')[3], /ton bras est arrivé quand il restait 7:18/);
   for (const S of [g, b, n, d]) for (const l of carte(S, 'objectif')) conforme(l);
 });
 test('T3-3, 2 : gagnée d\'une seule allure, elle le dit ; un petit écart, ou moins d\'une minute d\'un côté, n\'en fait pas deux ; sans ordre donné, l\'avance seule', () => {
-  const une = partie([{ s: 12, ordre: false }, { s: 450, un: 3, a: A.court }]); assert.deepEqual(carte(une, 'objectif'), ['Ton cœur est sorti avec 4:18 d\'avance.', 'Ce qui a compté : son allure, 1 pas toutes les 3 s du départ à la sortie.']);
+  const une = partie([{ s: 12, ordre: false }, { s: 450, un: 3, a: A.court }]); assert.deepEqual(carte(une, 'objectif'), ['Ton cœur est sorti avec 4:18 d\'avance.', 'Ce qui a compté : l\'allure de ton cœur, 1 pas toutes les 3 s du départ à la sortie.']);
   assert.equal(deuxAllures(partie([{ s: 240, un: 3, a: A.court }, { s: 240, un: 2, a: A.court }])).a, -1, 'une fois et demie : la même'); assert.equal(deuxAllures(partie([{ ...LENT, s: 48 }, { ...VITE, s: 300 }])).a, -1, 'moins d\'une minute'); assert.ok(deuxAllures(partie([{ ...LENT, s: 66 }, { ...VITE, s: 300 }])).a > 0);
   assert.equal(deuxAllures(partie([{ ...VITE, s: 200 }, { ...LENT, s: 200 }])).a, -1, 'il a ralenti : ce n\'est pas ce qui l\'a fait gagner');
   assert.equal(deuxAllures(partie([{ s: 100, ordre: false }])), null); assert.deepEqual(carte(partie([{ s: 100, ordre: false }]), 'objectif'), ['Ton cœur est sorti avec 10:20 d\'avance.']);
@@ -50,17 +50,17 @@ test('T3-3, 2 : perdue au temps, les pas qui manquaient, ce qui lui a coûté le
     sans: [[{ s: 12, ordre: false }, { ...VITE, s: 120 }, { s: 409, ordre: false }, { ...VITE, s: 180 }], 1, 'des ordres. Ton cœur est resté 7:00 sans but.'],
     attend: [[{ s: 12, ordre: false }, { ...VITE, s: 120 }, { s: 588, a: A.attend }], null, 'ton bras. Ton cœur l\'a attendu 9:48 en chemin.'],
     coupe: [[{ s: 12, ordre: false }, { ...VITE, s: 120 }, { s: 588, a: A.coupe }], null, 'ton corps. Ton cœur en est resté coupé 9:48.'],
-    bras: [[{ s: 12, ordre: false }, { ...LENT, s: 708 }], 33, 'son allure. 1 pas toutes les 6 s pendant 11:48, ton bras prenait le sucre.'],
-    vide: [[{ s: 12, ordre: false }, { ...LENT, a: A.vide, s: 708 }], 33, 'son allure. 1 pas toutes les 6 s pendant 11:48, ton Trésor était presque vide.'],
+    bras: [[{ s: 12, ordre: false }, { ...LENT, s: 708 }], 33, 'l\'allure de ton cœur.', '1 pas toutes les 6 s pendant 11:48 : ton bras prenait le sucre.'],
+    vide: [[{ s: 12, ordre: false }, { ...LENT, a: A.vide, s: 708 }], 33, 'l\'allure de ton cœur.', '1 pas toutes les 6 s pendant 11:48 : ton Trésor était presque vide.'],
   };
-  for (const [k, [l, reste, dit]] of Object.entries(R)) {
-    const S = partie(l), c = carte(S, 'finDatee'); assert.equal(cequiManque(S.compte), k); if (reste !== null) assert.equal(S.compte.reste, reste, k); assert.equal(c.length, 3);
-    assert.equal(c[0], `Ton cœur n'est pas sorti à temps : il lui restait ${S.compte.reste} pas.`); assert.equal(c[1], `Ce qui a manqué : ${dit}`); assert.equal(c[2], `Pour gagner : ${net(GESTES_DEDALE[k])}`); for (const t of c) conforme(t);
+  for (const [k, [l, reste, dit, suite]] of Object.entries(R)) {
+    const S = partie(l), c = carte(S, 'finDatee'); assert.equal(cequiManque(S.compte), k); if (reste !== null) assert.equal(S.compte.reste, reste, k); assert.equal(c.length, suite ? 4 : 3); if (suite) assert.equal(c[2], suite);
+    assert.equal(c[0], `Ton cœur n'est pas sorti à temps : il lui restait ${S.compte.reste} pas.`); assert.equal(c[1], `Ce qui a manqué : ${dit}`); assert.equal(c.at(-1), `Pour gagner : ${net(GESTES_DEDALE[k])}`); for (const t of c) conforme(t);
   }
   assert.deepEqual(Object.keys(GESTES_DEDALE).sort(), [...Object.keys(R), 'mort'].sort());
   // lent, puis à attendre : ce qui a coûté le plus de pas, et non de temps ; un cœur qui a fait un pas toutes les trois secondes en perd un sur trois
   assert.equal(cequiManque(partie([{ s: 300, un: 3, a: A.bras }, { s: 150, a: A.attend }]).compte), 'attend'); assert.equal(cequiManque(partie([{ s: 300, a: A.bras }, { s: 150, a: A.attend }]).compte), 'bras');
-  assert.match(perd([{ s: 1, ordre: false }, { s: 700, a: A.bras }])[1], /Presque aucun pas pendant 11:40, ton bras prenait le sucre/); assert.equal(perd([{ s: 1, ordre: false }, { s: 300, a: A.loin }])[1], 'Ce qui a manqué : ton corps. Ton cœur en est resté coupé 5:00.');
+  assert.match(perd([{ s: 1, ordre: false }, { s: 700, a: A.bras }])[2], /^Presque aucun pas pendant 11:40 : ton bras prenait le sucre\.$/); assert.equal(perd([{ s: 1, ordre: false }, { s: 300, a: A.loin }])[1], 'Ce qui a manqué : ton corps. Ton cœur en est resté coupé 5:00.');
 });
 test('T3-3, 2 : ton premier cœur mort, coupé de ton corps ou non ; sans suivi, la carte d\'avant ; une partie rejouée repart de rien ; un autre cœur n\'est pas un pas', () => {
   const S = partie([{ ...VITE, s: 100 }, { s: 71, a: A.coupe }]); assert.deepEqual(carte(S, 'plusDeCoeur'), ['Ton premier cœur est mort.', 'Il était coupé de ton corps depuis 1:10.', `Pour gagner : ${net(GESTES_DEDALE.coupe)}`]);
@@ -71,5 +71,5 @@ test('T3-3, 2 : ton premier cœur mort, coupé de ton corps ou non ; sans suivi,
   v.tic = 14; S.trame(v, null, false); assert.equal(S.compte.reste, 150);
 });
 test('T3-3, 2 : son allure en mots', () => {
-  assert.deepEqual([6, 4.5, 3, 2, 1, 0.4].map(n => net(allureDite(n))), ['1 pas par seconde', '1 pas par seconde', '1 pas toutes les 2 s', '1 pas toutes les 3 s', '1 pas toutes les 6 s', '1 pas toutes les 15 s']); assert.equal(net(allureDite(3, true)), '1 toutes les 2 s'); assert.equal(net(allureDite(6, true)), '1 par seconde');
+  assert.deepEqual([6, 4.5, 3, 2, 1, 0.4].map(n => net(allureDite(n))), ['1 pas par seconde', '1 pas par seconde', '1 pas toutes les 2 s', '1 pas toutes les 3 s', '1 pas toutes les 6 s', '1 pas toutes les 15 s']);
 });

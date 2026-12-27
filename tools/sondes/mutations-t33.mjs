@@ -1,0 +1,96 @@
+// PLASMODE v2 — les mutations du lot T3-3 (docs/v2/s1/lot-t3-3.md), sur le modèle de mutations-t32.mjs.
+// S : la suite d'un bras rendu, son nombre et sa ligne ; C : ce que la carte de fin du Dédale retient de la partie ; L : ses lignes ; G : [Garde Forte] dans l'Objectif déplié.
+// Relevé : docs/v2/s1/releves/t33-mutations.jsonl.
+//
+// Usage : node tools/sondes/mutations-t33.mjs <copie> [--json] [--seules=S1,C2,…]
+//         node tools/sondes/mutations-t33.mjs <dépôt> --verifier [--json]
+//   <copie> : une copie jetable du dépôt ; le dépôt de la sonde lui-même est refusé (code 2). Code 1 si un motif manque ou se répète, ou si une mutation
+//   survit.
+import { readFileSync, writeFileSync, realpathSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
+
+const FA = 'src/jeu/fantome.js', HU = 'src/interface/hud.js', TX = 'src/interface/textes/ordres.js', CD = 'src/interface/compte-dedale.js', FI = 'src/interface/textes/fins.js', EC = 'src/interface/ecran-j2.js',
+  suite = ['tests/suite-rendre-t33.test.mjs'], fin = ['tests/fin-dedale-t33.test.mjs'], objectif = ['tests/allure-t31.test.mjs'];
+const MUTATIONS = [
+  // [id, nom, fichier, motif, remplacement, essais]
+  // S : la suite d'un bras rendu
+  ['S1', 'compté au bout de 18 s, que le bras ait fondu ou non', FA, 'fonteMax: 360', 'fonteMax: 180', suite],
+  ['S2', 'les cellules marquées ne sont pas regardées', FA, 'm.rendue[i] !== 0) return false; return true; }', 'm.rendue[i] !== 0) return true; return true; }', suite],
+  ['S3', 'sans l\'ordre, un autre pouls', FA, 'if (F.sans === F.fondu) F.gain += gainCumule(C);', 'if (F.sans === FANTOME.tics) F.gain += gainCumule(C);', suite],
+  ['S4', 'la partie n\'est pas recopiée avant de rejouer sans l\'ordre', FA, 'if (F.sans === 0) { C.copie.region = F.mode === \'local\' ? C.region : null; copierDans(C.J, F.partie, C.copie); }', '', suite],
+  ['S5', 'le Revenu seul, pas les quatre termes', FA, 'return t[0] + t[1] + t[2] + t[3]; }', 'return t[0]; }', suite],
+  ['S6', 'le nombre d\'un aperçu reste sur le suivant', FA, 'F.gain = 0; F.gainSu = false;', 'F.gain = 0;', suite],
+  ['S7', 'le champ 45 ne dit pas que le nombre est su', FA, 'a[5] |= RENDRE_SU; ', '', suite],
+  ['S8', 'le nombre sans son signe', FA, 'a[6] = Math.round(1000 * F.gain); }', 'a[6] = Math.round(1000 * Math.abs(F.gain)); }', suite],
+  ['S9', 'l\'écran dit aussi ce qui ne coûte rien', HU, 'n >= 1 ? `\\n${apresRendu(n, mange)}` : \'\'', '`\\n${apresRendu(n, mange)}`', suite],
+  ['S10', 'avant de savoir, un bras qui ne mange pas parle aussi', HU, '(mange ? `\\n${BRAS_NOURRIT}` : \'\')', '`\\n${BRAS_NOURRIT}`', suite],
+  ['S11', '« ce bras mangeait », de tous', TX, '${mange ? \', ce bras mangeait\' : \'\'}.`);', ', ce bras mangeait.`);', suite],
+  // C : ce que la carte de fin retient
+  ['C1', 'une partie rejouée garde le compte d\'avant', CD, 'if (tic < dernier) vider();', '', fin],
+  ['C2', 'un autre cœur compte pour des pas', CD, 'if (d > 0 && d <= SAUT) { pas[p] += d;', 'if (d > 0) { pas[p] += d;', fin],
+  ['C3', 'le premier ordre est le dernier', CD, 'if (ordre && c.ordre < 0) c.ordre = tic;', 'if (ordre) c.ordre = tic;', fin],
+  ['C4', 'la Garde Forte quittée compte encore', CD, 'if (!forte) c.forteDe = -1; else if', 'if (forte) if', fin],
+  ['C5', 'un petit écart fait deux allures', CD, 'FOIS = 1.7', 'FOIS = 1.2', fin],
+  ['C6', 'quelques secondes font une allure', CD, 'const COTE = 10', 'const COTE = 1', fin],
+  ['C7', 'la Garde de bien avant est donnée pour la cause', CD, 'PRES = 3 * POULS', 'PRES = 30 * POULS', fin],
+  ['C8', 'des deux, toujours la Garde', CD, 'garde <= PRES && garde <= bras', 'garde <= PRES', fin],
+  ['C9', 'il attend : compté comme lent', CD, 'else if (a === A.attend) c.attend += dt;', '', fin],
+  ['C10', 'le plus long, pas le plus coûteux', CD, 'c.lent * COURT - c.pasLents]', 'c.lent * COURT]', fin],
+  ['C11', 'jamais envoyé, lu comme trop tard', CD, 'if (c.ordre < 0) return \'jamais\';', '', fin],
+  ['C12', 'arrêté en route, lu comme parti trop tard', CD, '(2 * c.ordre >= c.sans ? \'tard\' : \'sans\')', '\'tard\'', fin],
+  ['C13', 'le Trésor vide passe pour le bras', CD, 'if (a === A.vide) c.parVide += dt; else c.parBras += dt;', 'c.parBras += dt;', fin],
+  ['C14', 'ce qui le ralentissait : le premier, pas le plus fréquent', CD, 'if (vus[k] > plus) {', 'if (vus[k] > 0) {', fin],
+  // L : les lignes
+  ['L1', 'le suivi n\'arrive pas à la carte', FI, 'if (lieu === \'dedale\' && dedale !== null && dedale.compte.tic >= 0) return lignesDedale(cause, dedale);', '', fin],
+  ['L2', 'l\'avance comptée depuis le début', FI, '`Ton cœur est sorti avec ${reste(c.tic, c.fin)} d\'avance.`', '`Ton cœur est sorti avec ${duree(c.tic)} d\'avance.`', fin],
+  ['L3', 'sans ordre, une allure quand même', FI, 'if (d === null || !datee(c.fin)) return', 'if (!datee(c.fin)) return', fin],
+  ['L4', 'ton bras arrivé, sans le dire', FI, ' : d.par === \'bras\' ? ` : ton bras est arrivé ${il(d.quand)}` : `, ${il(d.quand)}`;', ' : `, ${il(d.quand)}`;', fin],
+  ['L5', 'coupé de son corps à sa mort, sans le dire', FI, '...(c.coupeDe >= 0 ? [`Il était coupé de ton corps depuis ${duree(c.tic - c.coupeDe)}.`] : []), ', '', fin],
+  ['L6', 'le geste d\'un cœur coupé, pour tous', FI, 'GESTES_DEDALE[c.coupeDe >= 0 ? \'coupe\' : \'mort\']', 'GESTES_DEDALE.coupe', fin],
+  ['L7', 'les pas qui restaient, sans les dire', FI, 'pas = c.reste > 0 ? ` : il lui restait ${c.reste} pas` : \'\'', 'pas = \'\'', fin],
+  // G : [Garde Forte] dans l'Objectif déplié
+  ['G1', 'le remède, même quand la Garde est Forte', HU, 'return gardeForte(vue) ? PANNEAU_SORTIE.allures[a] : a === ALLURES.bras', 'return a === ALLURES.bras', objectif],
+  ['G2', 'le remède sans prix dit avant que ton bras soit au bout', HU, ' : sortie.tenu ? REMEDES[a] : PANNEAU_SORTIE.allures[a];', ' : REMEDES[a];', objectif],
+  ['G3', 'ton bras pousse encore : le remède ne se dit pas', HU, 'a === ALLURES.bras ? REMEDES[a] : sortie.tenu', 'sortie.tenu', objectif],
+];
+
+const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
+const opts = { json: false, verifier: false, seules: null };
+let ok = pos.length === 1;
+for (const a of args.filter(x => x.startsWith('--'))) {
+  if (a === '--json') opts.json = true;
+  else if (a === '--verifier') opts.verifier = true;
+  else if (/^--seules=[\w,]+$/.test(a)) opts.seules = a.slice(9).split(',');
+  else ok = false;
+}
+const usage = () => { console.error('usage : node tools/sondes/mutations-t33.mjs <copie> [--json] [--seules=S1,C2,…] | <dépôt> --verifier [--json]'); process.exit(2); };
+if (!ok || !existsSync(join(pos[0], 'src'))) usage();
+const R = realpathSync(pos[0]), MOI = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+if (!opts.verifier && R === MOI) { console.error('mutations-t33 : le dépôt lui-même est refusé ; donner une copie jetable (git worktree add --detach …)'); process.exit(2); }
+const liste = MUTATIONS.filter(m => !opts.seules || opts.seules.includes(m[0]));
+if (opts.seules && liste.length !== opts.seules.length) usage();
+
+let code = 0;
+const compte = (s, a) => s.split(a).length - 1;
+for (const [id, nom, fichier, motif, remplacement, essais] of liste) {
+  const p = join(R, fichier), avant = readFileSync(p, 'utf8'), n = compte(avant, motif);
+  if (opts.verifier || n !== 1) {
+    const c = n === 1 ? compileApres(fichier, avant.replace(motif, remplacement)) : { compile: false, erreur: null };
+    if (n !== 1 || !c.compile) code = 1;
+    const l = { id, nom, fichier, essais, motifs: n, compile: c.compile, erreur: c.erreur };
+    console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : motif trouvé ${n} fois dans ${fichier}${c.compile ? '' : ` ; le texte muté ne se lit pas (${c.erreur ?? 'motif absent'})`}`);
+    continue;
+  }
+  const mute = avant.replace(motif, remplacement), lu = compileApres(fichier, mute);
+  writeFileSync(p, mute);
+  let r;
+  try { r = spawnSync(process.execPath, ['--test', ...essais], { cwd: R, encoding: 'utf8', timeout: 900000 }); }
+  finally { writeFileSync(p, avant); }
+  const j = avecCompilation(jugerEssais(r.stdout), lu), l = { id, nom, fichier, essais, motifs: 1, tests: j.tests, echecs: j.echecs, prise: j.prise, invalide: j.invalide, noms: (r.stdout ?? '').split('\n').filter(x => x.startsWith('not ok')).map(x => x.slice(0, 120)) };
+  if (!l.prise) code = 1;
+  console.log(opts.json ? JSON.stringify(l) : `${id} ${nom} : ${l.echecs} échec(s) sur ${l.tests} — ${verdictMutation(l)}${l.noms.length ? ' ; ' + l.noms.join(' | ') : ''}`);
+}
+process.exit(code);
