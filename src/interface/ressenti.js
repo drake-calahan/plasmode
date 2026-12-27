@@ -11,7 +11,7 @@ import {
   SG_LIGNES, ETATS_SITE, CONTACT_SANS_PERTE, PO_ORG, PO_COEUR, PO_EPINGLE, PO_LARGEUR, PO_LIGNES,
   SO_NUMERO, SO_SOUCHE, SO_ETAT, SO_CELLULES, SO_LARGEUR, SO_LIGNES, SO_VIVANT, SO_DEVOREE, SO_FUSIONNEE, VO_RESTE, ACTES_SORT, GENRES_INTENTION,
   IA_GENRE, IA_CIBLE, IA_T_EFFET, IA_LARGEUR, IA_LIGNES, CAUSES_DEPLACEMENT, CAUSES_RUPTURE, coupeurDe,
-  BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE,
+  BI_SURPLUS, JE_LIBRES, PL_BRAS, PL_SOL_EN_PLAIE, TJ_ETAT, TJ_X, TJ_Y, TJ_LARGEUR, ETATS_TRAJET,
 } from './lecteur-trame.js';
 import { RAYON_TETE, SOMMET_EPINGLE, RAYON_JALON, SOMMET_JALON } from './selection.js';
 import { passageDe, tenirAttire, siteDe, lieuSeparation, fermeur, marcheDuCoeur, departEnSecondes, trouPres, suivreTrou, estReste } from './vue-ecran.js';
@@ -24,12 +24,12 @@ import { creerBoucles, organePerdu } from './boucle.js';
 import { creerCompteDetour } from './compte-detour.js';
 import { teteAppel, detourAppel, traitPousse, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
-import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
+import { aFaim, COEUR_ATTEND, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
 import { etapeRelier, PASSAGE_OUVERT, PASSAGE_PERDU, texteChuteRelier } from './textes/ordres.js';
 import {
   etiquetteRupture, ligneRupture, BOUCLE_PERDUE, ligneBoucle, ligneUsure, ligneMorsureUsee, ligneRelais, COEUR_MORT, SERVICE_ATTENTE, SERVICE_DABORD, serviceTenues, serviceNumero,
   suse, motArret, ligneArret, etiquettesArret, combat, resteDe, resteCourt, siteMaturite, passageFerme, lignePassage, rivaleMorte, ligneRivaleMorte, trouReste, ligneTrou, lignePart, ligneMorsureFinie, ligneChute, SECOND_COEUR, SECOND_NE, SECOND_FONDU, SECOND_PERDU,
-  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ligneParee, ligneCoupee, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS, routeCourte, ligneRouteFinie,
+  COEUR_SAUTE, ligneSaut, SORT_LEVE, annonceTombee, morsurePrise, morsureSansCible, ligneParee, ligneCoupee, ODEUR_SUIVIE, LIGNE_ODEUR, COEUR_HORS_DE_VUE, LIGNE_HORS_DE_VUE, COEUR_ARRIVE, COEUR_ARRETE, ODEUR_SUIVIE_ROUTE, LIGNE_ODEUR_ROUTE, LIGNE_AUTRE_BRAS, routeCourte, ligneRouteFinie,
 } from './textes/ressenti.js';
 import { creerGain } from './gain.js';
 import { creerSeconds, DUREE_NOMME } from './seconds.js';
@@ -101,6 +101,7 @@ export function creerRessenti() {
   const boucles = creerBoucles();   // (décision 211-6) deux chemins de ton corps qui n'en font plus qu'un
   const detour = creerCompteDetour(boucles); modele.detour = detour.compte;   // (T2b-11, nº 9) ce que la carte de fin du Détour dira
   const perdus = new Set();   // (212 a) les ordres dont l'écran a déjà dit que leur cœur est sorti de vue
+  const attentes = new Int32Array(CO_LIGNES).fill(-1);   // (230 a) la cible de l'ordre dont l'écran a déjà dit que le cœur attend, par rang ; −1, aucune
   const tues = [];   // les ruptures tues (190 e) des dix derniers tics : { c : la cellule morte, cause, t }
   let finCoupe = -Infinity;   // (215 d) le tic où la fin d'une coupe annoncée s'est dite : une seule par coupe
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], enPlace = null, ticSecond = -Infinity;   // ticSecond : la dernière naissance d'un second cœur du joueur ; enPlace : la phrase vraie d'un cœur affamé qui reste en place, à cette trame
@@ -110,6 +111,15 @@ export function creerRessenti() {
     const C = vue.coeurs, l = [];
     for (let r = 0; r < CO_LIGNES; r++) { const b = r * CO_LARGEUR; if (C[b + CO_X] >= 0) l.push({ x: C[b + CO_X], y: C[b + CO_Y], second: (C[b + CO_REPU] & REPU_PROVISOIRE) !== 0 }); }
     return l;
+  }
+  // (décision 230 a) un cœur envoyé plus loin que ton corps attend à son bout : dit une fois par ordre ; après, sa flèche le dit
+  function attendre(vue) {
+    const T = vue.trajets;
+    for (let r = 0; T !== undefined && r < CO_LIGNES; r++) {
+      const b = r * TJ_LARGEUR, cible = T[b + TJ_Y] * vue.W + T[b + TJ_X];
+      if (T[b + TJ_ETAT] === 0) attentes[r] = -1;
+      else if (T[b + TJ_ETAT] === ETATS_TRAJET.attend && attentes[r] !== cible) { attentes[r] = cible; annonces.push({ cle: 'coeur.attend', texte: `${COEUR_ATTEND}.` }); }
+    }
   }
   // la cellule du corps la plus proche de (x, y), ou null sans corps
   function plusProche(vue, x, y) {
@@ -223,6 +233,9 @@ export function creerRessenti() {
       else if (type === EVENEMENTS.coeurProvisoire && a3 === JOUEUR) { ticSecond = t; annonces.push({ cle: 'second', texte: SECOND_NE }); }
       else if (type === EVENEMENTS.coeurFondu && a3 === JOUEUR) annonces.push({ cle: 'second', texte: SECOND_FONDU });
       else if (type === EVENEMENTS.coeurPerdu && a3 === JOUEUR && coeursAvant.some(h => h.second && h.y * W + h.x === a2)) annonces.push({ cle: 'second', texte: SECOND_PERDU });
+      // (décision 230 b) l'ordre d'un cœur du joueur a une fin dite : arrivé, ou plus aucun chemin
+      else if (type === EVENEMENTS.coeurArrive) annonces.push({ cle: 'coeur.arrive', texte: COEUR_ARRIVE });
+      else if (type === EVENEMENTS.coeurArrete) annonces.push({ cle: 'coeur.arrete', texte: COEUR_ARRETE });
       else if (type === EVENEMENTS.coeurDeplace && a3 === CAUSES_DEPLACEMENT.morceau) saut(vue, a2 % W, (a2 - a2 % W) / W);
       else if (type === EVENEMENTS.delie && a1 === JOUEUR) delie = Math.max(delie, a3);
       else if (type === EVENEMENTS.sortAnnonce && a2 === ACTES_SORT.devorer) sort(vue, a1, a3);
@@ -231,6 +244,7 @@ export function creerRessenti() {
     }
     while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();
     if (delie >= ROMPU_MIN && t - ticRupture > APPARIEMENT) separe(vue, delie);   // (190 e, 205 e) une part de moins de cinq cellules ne coupe rien. Forme d'avant : une croix pour une cellule
+    attendre(vue);
     const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue); detour.trame(vue, perdue);
     // (215 d) une coupe annoncée a toujours une fin dite : ce qu'elle t'a pris, si rien d'autre ne l'a dite
     if (coupeur > 0 && finDite(t)) { const souche = rivales.get(coupeur)?.souche ?? soucheDe(vue, coupeur), G = GENRES_INTENTION.coupeEtrangere; annonces.push({ cle: 'coupee', texte: pris > 0 ? ligneCoupee(souche, pris) : ligneParee(G, annonceTombee(G, souche, '')), presse: true }); }
@@ -578,7 +592,7 @@ export function creerRessenti() {
   return {
     trame(vue) {
       annonces = [];
-      if (vue.tic < dernierTic) { finales.fill(VIDE); suiviBras.oublier(); tues.length = 0; perdus.clear(); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); parades.oublier(); ticRupture = ticSecond = finCoupe = -Infinity; coeursAvant = []; }
+      if (vue.tic < dernierTic) { finales.fill(VIDE); suiviBras.oublier(); tues.length = 0; perdus.clear(); attentes.fill(-1); modele.ruptures.length = 0; modele.ondes.length = 0; modele.usees.length = 0; modele.trous.length = 0; modele.sauts.length = 0; modele.parees.length = 0; modele.marques.length = 0; modele.sorts.length = 0; silences.clear(); rivales.clear(); parades.oublier(); ticRupture = ticSecond = finCoupe = -Infinity; coeursAvant = []; }
       const neuve = vue.tic !== dernierTic, reprise = dernierTic < 0 || vue.tic < dernierTic;
       if (neuve) { issues.trame(vue); for (const o of issues.finies) modele.parees.push({ x: o.x, y: o.y, texte: (o.prise ? morsurePrise : morsureSansCible)(o.n), age: 0, t0: vue.tic, prise: o.prise }); evenements(vue); for (const o of issues.finies) annonces.push({ cle: 'morsureFinie', texte: ligneMorsureFinie(o.prise, o.n) }); parades.trame(vue, soucheDe); annonces.push(...parades.lignes); }
       if (reprise) { reprendreSorts(vue); if (ticSecond < 0) ticSecond = vue.tic; }   // (203 d) une partie reprise nomme d'abord ses seconds cœurs

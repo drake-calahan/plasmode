@@ -97,7 +97,7 @@ const affame = (o, c) => banc({ monde: scenes(o, c) });
 // nourri par les veines de son bras dès le troisième pas, il payait les autres, 186 a. L'écran l'a dit : « gratuit tant qu'il a faim », « Ton cœur ici · gratuit au départ ». La décision 197 (a) a
 // changé la règle à la place : l'ordre donné à un cœur affamé est gratuit jusqu'au bout, et l'écran dit de nouveau « c'est gratuit », ce qui est vrai)
 test('191 (a), 197 (a) : l\'aide de l\'ordre [Cœur] dit que c\'est gratuit s\'il a faim, dans tous les lieux', () => {
-  assert.equal(net(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }).texte), 'Cœur : touche une cellule éclairée de ton corps · 2 S par pas, gratuit s\'il a faim');
+  assert.equal(net(aideOrdre({ arme: 'coeur', lame: false, jalons: [] }).texte), 'Cœur : touche où l\'envoyer, même plus loin que ton corps · 2 S par pas, gratuit s\'il a faim');   // (décision 230 a, lot T3-1) forme d'avant : « touche une cellule éclairée de ton corps »
 });
 
 test('191 (a) : l\'endroit où l\'envoyer : la cellule de ton corps la plus proche de lui sur un flocon tenu ; aucun s\'il n\'a pas faim, s\'il y est, s\'il y va, ou si Azur touche ce flocon', () => {

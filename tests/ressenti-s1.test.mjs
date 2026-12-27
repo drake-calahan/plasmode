@@ -384,7 +384,7 @@ test('S1-02, § 3.3 point 7 : un glyphe permanent par site, « 7 sur 10 » puis 
 // ---------------------------------------------------------------- § 3.4 et S1-07 les textes
 
 test('S1 § 3.4 : les réécritures retenues', () => {
-  assert.equal(T2.LIGNES_DEPLACER.horsCorps, 'Trop loin : ton cœur n\'atteint que les cellules éclairées. Touche l\'une d\'elles.');
+  assert.equal(T2.LIGNES_DEPLACER.horsCorps, 'Ton cœur ne peut pas aller là : aucun passage n\'y mène.');   // (décision 230 a, lot T3-1) forme d'avant : « Trop loin : ton cœur n'atteint que les cellules éclairées. Touche l'une d'elles. »
   assert.equal(T2.LIGNES_ISSUE.dedale.plusDeCoeur, 'Ton premier cœur est mort. Un autre bat encore, mais seul le premier comptait.');
   // (refondu à la tâche S1-2d, décision 189 : à 6 points, il agit ; forme d'avant : « (au-delà de 6, il agit) »)
   assert.equal(T1.menaceVigilance(8), 'Le laborantin t\'observe : 8 (dès 6, il agit).');

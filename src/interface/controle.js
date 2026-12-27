@@ -90,7 +90,7 @@ import {
   versMonde, versEcran, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, redescendre, animer, estPortrait,
 } from './camera.js';
-import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, presDeGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE, RAYON_EPINGLE } from './selection.js';
+import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleDuCoeur, loupeOuverte, surCorps, surGoutte, presDeGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE, RAYON_EPINGLE } from './selection.js';
 import { DUREE_MESSAGE, DEFAUTS_QUESTION, morsurePasPrise, refusParade } from './textes/ressenti.js';
 import { ligneForme } from './formes.js';
 import { tropLoin, defautPortee, cibleAppelJusquici, cellulePres, contactPres } from './portee-morsure.js';
@@ -2393,10 +2393,11 @@ export function creerControle({
   // l'Appel (celluleCorpsAimantee de selection.js) ; forme d'avant : la cellule sous le doigt seulement
   // (lot P1, décision 122 d) seules les cellules que le cœur atteint dans son corps (sa cellule : champ 15, la ligne de son
   // rang) : la cible bruitée ou aimantée ne tombe plus sur une cellule que la logique refuse (« cible invalide »)
+  // (décision 230 a, lot T3-1) ou le sol qu'un passage relie à lui (celluleDuCoeur) ; le refus, partout ailleurs
   function cibleCoeur(sx, sy) {
     const f = sansCible(feuille), hx = vue.coeurs[f.rang * CO_LARGEUR + CO_X], hy = vue.coeurs[f.rang * CO_LARGEUR + CO_Y];
     const depuis = hx >= 0 && hy >= 0 && hx < vue.W && hy < vue.H ? hy * vue.W + hx : vue.N;
-    const w = versMonde(camera, sx, sy), i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis);
+    const w = versMonde(camera, sx, sy), i = celluleDuCoeur(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis);
     if (i >= 0) { feuille = f; lancer({ type: 'deplacerCoeur', coeur: f.rang, x: i % vue.W, y: (i - (i % vue.W)) / vue.W }); }
     else feuille = { ...f, refus: 'horsCorps' };
   }

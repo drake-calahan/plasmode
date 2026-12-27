@@ -23,7 +23,7 @@ import {
   RE_PLAFOND, RE_COLONIE, RE_EQUILIBRE, RE_EPUISEMENT, RE_PREVU, RE_EQ_0, RE_LARGEUR, RE_LIGNES,
   CASE_GREFFE, PH_ECHELLE, SG_PISTE, SG_TYPE, SG_X, SG_Y, SG_MATURITE, SG_VOCATION, SG_ETAT, SG_CONSTRUIT, SG_CARTES, SG_SCORES,
   SG_VERROU, SG_DRAPEAUX, SG_LARGEUR, SG_LIGNES, SG_FERME, SG_SOIN, SG_TROISIEME, ST_NUMERO, ST_TYPE, ST_LARGEUR, ST_LIGNES,
-  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
+  CM_PAS, CM_PREMIER, CM_LARGEUR, CM_ORDONNE, TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_LARGEUR, ETATS_TRAJET, SO_NUMERO, SO_SOUCHE, SOUCHE_AZUR, SO_ETAT, SO_CELLULES, VI_X, VI_Y, VI_FLOCONS, VI_COEUR, VO_PRESSION, VO_PAS, VO_RESTE, VO_SIEGE, VO_ASSIEGEE, faimsDe, EVENEMENTS, EV_TYPE, EV_A1, EV_A2, EV_LARGEUR, EV_LIGNES, GENRES_INTENTION, CE_SAT, CE_LARGEUR, SAT_LAMBEAU,
 } from './lecteur-trame.js';
 import { creerSuiviVivres, suivreVivres } from './vivres-azur.js';
 import { creerCoeurPerdu } from './coeur-perdu.js';
@@ -1202,11 +1202,17 @@ const POULS_FAIM = 60;
  * 102 fois sur 119 à l'Éveil, le Trésor montant).
  */
 export const FAIM_MUETTE = -2;
-/** (Décision 186 b) Les pas qui restent au cœur du rang `r` que le joueur envoie quelque part (champ 52 : 80 au plus) ; 0 sans ordre en cours. */
+/**
+ * (Décision 186 b) Les pas qui restent au cœur du rang `r` que le joueur envoie quelque part ; 0 sans ordre en cours. (Décision 230 a, lot T3-1) Jusqu'à sa cible, au-delà de son corps compris, lus
+ * au champ 60 ; une trame qui ne le remplit pas (les cartes d'essai), au champ 52. Forme d'avant : le champ 52 seul, 80 pas au plus, et 0 d'un cœur qui attend.
+ */
 export function ordreDuCoeur(vue, r) {
+  const T = vue.trajets, t = r * TJ_LARGEUR; if (T !== undefined && T[t + TJ_ETAT] !== 0) return T[t + TJ_PAS] + T[t + TJ_AU_DELA];
   const C = vue.chemins, b = r * CM_LARGEUR;
   return C !== undefined && (C[b + CM_PREMIER] & CM_ORDONNE) !== 0 ? C[b + CM_PAS] : 0;
 }
+/** (Décision 230 a) Le cœur du rang `r` est-il au bout de ton corps, son ordre plus loin ? Il attend que ton corps avance. */
+export const coeurAttendCorps = (vue, r) => vue.trajets !== undefined && vue.trajets[r * TJ_LARGEUR + TJ_ETAT] === ETATS_TRAJET.attend;
 /** (T2b-4, 206 b) Dans combien de tics part le cœur du rang `r` dont marcheDuCoeur dit le départ (champ 48) ; − 1 sans date. */
 export function departDuCoeur(vue, r) {
   const T = vue.echeances, C = vue.coeurs, c = r * CO_LARGEUR;

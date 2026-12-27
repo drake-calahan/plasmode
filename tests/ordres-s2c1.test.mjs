@@ -94,33 +94,35 @@ function viserCroix(b, [x, y]) {
 }
 const A = c => appeler(c, 'etendue');
 // chaque case : [les commandes soumises, ce qui est ouvert ou armé ensuite, ce que dit la ligne]
+// (refondu, décision 230 a, lot T3-1 : tout sol qu'un passage relie au corps se vise, et ouvre l'aperçu du cœur. Forme d'avant : « [[], 'coeur', 'coeurCorps'] » à six gestes)
+const AILLEURS = [[], 'apercu + feuille coeur', null];
 const TABLE = {
   // (refondu, décision 164 h : la question que ce glisser remplace le dit. Forme d'avant : null)
   'glisser du corps à une cible': {
     repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', 'questionRemplacee'], loupe: [[A(TACHE)], 'repos', null], apercu: [[A(TACHE)], 'repos', null],
     // la Lame garde sa règle : ce trait croise le bras, son aperçu s'ouvre (premier essai écrit : « refus horsTerritoire », à tort)
     lame: [[], 'apercu', null], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
-    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
   'toucher un flocon ou une tache': {
     repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[], 'repos', 'apercuFerme'],
     lame: [[], 'repos', 'lameRangee'], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
-    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
   'toucher le sol nu': {
     repos: [[A(NU)], 'repos', null], feuille: [[], 'repos', 'feuilleFermee'], question: [[], 'repos', 'questionFermee'], loupe: [[], 'repos', 'feuilleFermee'], apercu: [[], 'repos', 'apercuFerme'],
     lame: [[], 'repos', 'lameRangee'], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(NU)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', 'piocheDabord'],
-    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
   'toucher une épingle': {
     repos: [[], 'feuille epingle', null], feuille: [[], 'repos', null], question: [[{ type: 'remplacer', epingle: 3, x: 40, y: 30 }], 'repos', null], loupe: [[], 'feuille epingle', null], apercu: [[], 'repos', null],
     lame: [[], 'repos', null], tenir: [[], 'tenir', `refus ${C.remplacer}/${R.ordreInvalide}`], dabord: [[{ type: 'prioriser', epingle: 3 }], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', null],
-    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
   'glisser gauche de la souris, hors du corps': {
     repos: [[], 'repos', 'depart'], feuille: [[], 'repos', 'depart'], question: [[], 'repos', 'depart'], loupe: [[], 'repos', 'depart'], apercu: [[], 'repos', 'depart'],
     lame: [[], 'lame', `refus ${C.couper}/${R.invalide}`], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(NU)], 'repos', null], route: [[], 'route 1', null], jalons: [[], 'route 3', null], pioche: [[], 'pioche', null],
-    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
   '[Appel]': {
     repos: [[], 'repos', null], feuille: [[], 'repos', null], question: [[], 'repos', 'questionFermee'], loupe: [[], 'repos', null], apercu: [[], 'repos', null],
@@ -177,7 +179,7 @@ const TABLE = {
   'C puis Entrée sur la tache': {
     repos: [[A(TACHE)], 'repos', null], feuille: [[A(TACHE)], 'repos', null], question: [[], 'question', null], loupe: [[A(TACHE)], 'repos', null], apercu: [[{ type: 'pousser', epingle: 3 }], 'repos', null],
     lame: [[], 'lame', null], tenir: [[], 'tenir', 'tenirCible'], dabord: [[A(TACHE)], 'repos', null], route: [[], 'route 1', null], jalons: [[route([...JALONS.slice(0, 2), TACHE])], 'repos', null], pioche: [[], 'pioche', null],
-    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: [[], 'coeur', 'coeurCorps'],
+    relier: [[], 'relier 0', 'relierCorps'], bras: [[], 'relier 1', 'relierCorps'], coeur: AILLEURS,
   },
   'un jeton se libère': {
     repos: [[], 'repos', null], feuille: [[], 'feuille epingle', null], question: [[A(NU)], 'repos', 'ordreServi'], loupe: [[], 'loupe', null], apercu: [[], 'apercu + feuille epingle', null],

@@ -93,11 +93,11 @@ export function phraseBras({ numero = 0, arret = null, fond = null, dans = null,
 /** Un second cœur (décision 157 m) : ce qu'il est, et quoi faire. */
 export const PHRASE_SECOND = 'Ton second cœur : cette part de ton corps est coupée, et vit seule. Touche-la pour la recoudre.';
 /**
- * Ton cœur : `ordre`, les pas qui lui restent où tu l'envoies ; `marche`, ce que sa faim va donner (vue-ecran.js, marcheDuCoeur), et `depart`, dans combien de tics il part ; null, rien
+ * Ton cœur : `ordre`, les pas qui lui restent où tu l'envoies, et `attend`, s'il est au bout de ton corps (décision 230 a) ; `marche`, ce que sa faim va donner (vue-ecran.js, marcheDuCoeur), et `depart`, dans combien de tics il part ; null, rien
  * à en dire. `gain`, `affame`, `libres` : ce qu'en lit sa feuille.
  */
-export function phraseCoeur({ ordre = 0, marche = null, depart = -1, gain = 0, affame = false, libres = 0 }) {
-  if (ordre > 0) return `${etiquetteOrdre(ordre)}.`;
+export function phraseCoeur({ ordre = 0, attend = false, marche = null, depart = -1, gain = 0, affame = false, libres = 0 }) {
+  if (ordre > 0) return `${etiquetteOrdre(ordre, attend)}.`;
   if (marche === null || marche < -1) return null;
   return marche > 0 && depart >= 0 ? `${affame ? 'Ton cœur a faim : il' : 'Peu de sucre arrive ici : ton cœur'} part dans ${Math.max(1, Math.ceil(depart / 10))} s, vers ce qui te nourrit.` : phraseFaim(marche, { gain, affame, libres });
 }

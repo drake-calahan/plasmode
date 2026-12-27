@@ -10,7 +10,7 @@ import { versEcranDans, versMonde } from './camera.js';
 import { creerFront, PRES_COMBAT, PRES_FRONT, SENS_X, SENS_Y } from './front.js';
 import { duCoteGagnant, couvertes, parOu, ECARTS_X, ECARTS_Y, TOUCHE, TOUCHER, TENIR, PRENDRE, GARDER } from './cote-gagnant.js';
 import { COULEURS_SIGNES, tracerPastille, tracerFleche, tracerEpingle, tracerCoins, demiPastille, FLECHES } from './dessins-signes.js';
-import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAzur, celluleAzur, estReste, resteUse, suitCoeur } from './vue-ecran.js';
+import { epinglesRivales, jetonsVus, poussees, marcheDuCoeur, departDuCoeur, ordreDuCoeur, coeurAttendCorps, coeurAzur, celluleAzur, estReste, resteUse, suitCoeur } from './vue-ecran.js';
 import { pourquoiIci } from './feuille-azur.js';
 import { largeurTexte, humeurAzur } from './lentilles.js';
 import { vientMangerLa } from './annonces.js';
@@ -471,7 +471,7 @@ export function creerSignes() {
     }
   }
   const second = r => (vue.coeurs[r * CO_LARGEUR + CO_REPU] & REPU_PROVISOIRE) !== 0;
-  const coeur = r => (second(r) ? PHRASE_SECOND : phraseCoeur({ ordre: ordreDuCoeur(vue, r), marche: (vue.coeurs[r * CO_LARGEUR + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r), depart: departDuCoeur(vue, r), gain: rnd(vue.bilan[BI_SURPLUS]), affame: affame(r), libres: jetonsVus(vue).libres }));
+  const coeur = r => (second(r) ? PHRASE_SECOND : phraseCoeur({ ordre: ordreDuCoeur(vue, r), attend: coeurAttendCorps(vue, r), marche: (vue.coeurs[r * CO_LARGEUR + CO_REPU] & 1) === 1 ? null : marcheDuCoeur(vue, r), depart: departDuCoeur(vue, r), gain: rnd(vue.bilan[BI_SURPLUS]), affame: affame(r), libres: jetonsVus(vue).libres }));
   // le cœur sous la souris, ou celui dont la flèche passe là ; null, aucun, ou rien à en dire
   function coeurSous(x, y) {
     let mene = -1;

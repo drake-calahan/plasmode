@@ -16,6 +16,7 @@ import { tronquer } from './garde.js';
 import { NUMEROS, CHIFFRES, numerosDe } from './numeros.js';
 import { apercuDuClic } from './passage-appel.js';
 import { VIDE, JOUEUR, EP_NUMERO, EP_LARGEUR, EP_LIGNES, TYPES_EPINGLE, OR_ORDRE, OR_JALON, OR_NB_JALONS, OR_X1, OR_TENU, OR_SERVIE, OR_LARGEUR, COMMANDES, AA_CODE, AA_CIBLE, AA_RAISON,
+  TJ_ETAT, TJ_PAS, TJ_AU_DELA, TJ_PREMIER, TJ_LARGEUR, TJ_CHEMIN, TJ_APERCU, PAS_X, PAS_Y, PAS_PAR_ENTIER, CO_X, CO_Y, CO_LARGEUR,
   PP_N, PP_FAITES, PP_PRIX, PP_PREMIER, PP_LARGEUR, PP_LIGNES, PP_APERCU } from './lecteur-trame.js';
 import { TETE_JALON, RAYON_JALON, RAYON_TETE, SOMMET_EPINGLE } from './selection.js';
 
@@ -33,10 +34,10 @@ function travail(sortie) {
   let t = TRAVAUX.get(sortie);
   if (t === undefined) {
     t = {
-      o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
+      cellulesTrajet: new Int32Array(TJ_CHEMIN + 1), o: { echelle: 1, survol: false, jalons: [], chemins: [], poussees: [], demande: null, disque: null, trait: null, croix: null, bulle: null, eclairees: null, yVise: 0.5 }, jalons: [], chemins: [], nJalons: 0, nChemins: 0, nPoussees: 0, poussees: Array.from({ length: PP_LIGNES }, () => ({ n: 0, faites: 0, genre: '', cote: 0.5, xs: [], ys: [] })), prix: { n: -1, prix: 0, texte: '' }, p: { x: 0.5, y: 0.5 }, esquisse: memoChemin(), attendues: [], eviter: JALONS_VIDES,
       routes: Array.from({ length: EP_LIGNES }, () => ({ ...memoChemin(), jalons: [], cle: new Int32Array(10).fill(-9) })), refus: null, texteRefus: '',
       trajet: { n: 0, genre: 'appel', xs: [], ys: [] }, disque: { x: 0.5, y: 0.5, r: 0.5 }, demande: { rang: 0, chiffre: '?', genre: 'demande', x: 0, y: 0, texte: null }, trait: { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, croix: { x: 0, y: 0 }, bulle: bulleNeuve(),
-      eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
+      eclairees: { n: 0, nom: '', seul: -1, dizaine: -1, marques: new Uint8Array(0), bandes: new Int16Array(0), nBandes: 0, nCorps: 0, bords: new Int16Array(0), nBords: 0, x: 0.5, y: 0.5, cote: 0.5, conseil: null },
     };
     TRAVAUX.set(sortie, t);
   }
@@ -67,6 +68,16 @@ function poserChemin(t, camera, W, cellules, genre, de = 0, a = cellules === nul
   c.n = n; c.genre = genre; t.o.chemins[t.nChemins++] = c;
   for (let k = 0; k < n; k++) { const i = cellules[de + k], x = i % W; centreDans(camera, x, (i - x) / W, p); c.xs[k] = p.x; c.ys[k] = p.y; }
   tronquer(c.xs, n); tronquer(c.ys, n);
+}
+
+// (décision 230 a) Le trajet de la ligne `b` du champ 60, de la cellule du cœur de rang `r`.
+function poserTrajet(t, vue, camera, b, r) {
+  const S = vue.trajets, W = vue.W, l = t.cellulesTrajet, h = r * CO_LARGEUR, pas = S[b + TJ_PAS], n = Math.min(TJ_CHEMIN, pas + S[b + TJ_AU_DELA]);
+  if (vue.coeurs[h + CO_X] < 0) return;
+  let i = vue.coeurs[h + CO_Y] * W + vue.coeurs[h + CO_X]; l[0] = i;
+  for (let k = 0; k < n; k++) { const d = (S[b + TJ_PREMIER + ((k / PAS_PAR_ENTIER) | 0)] >> (3 * (k % PAS_PAR_ENTIER))) & 7; i += PAS_Y[d] * W + PAS_X[d]; l[k + 1] = i; }
+  if (n > pas) poserChemin(t, camera, W, l, 'coeurLoin', Math.min(pas, n), n + 1);
+  if (pas > 0) poserChemin(t, camera, W, l, 'coeur', 0, Math.min(pas, n) + 1);
 }
 
 // (205 c) le trait de l'Appel visé (controle.js, visee.trait), par ses points à plat ; `limite` : à la limite de la portée, où il ne promet rien
@@ -103,7 +114,7 @@ function poserPoussee(t, vue, camera, r) {
   for (let k = 0; k < n; k++) { const i = T[b + PP_PREMIER + k], x = i % W; centreDans(camera, x, (i - x) / W, p); c.xs[k] = p.x; c.ys[k] = p.y; }
   tronquer(c.xs, n); tronquer(c.ys, n);
 }
-const marquee = (M, W, H, x, y) => x >= 0 && y >= 0 && x < W && y < H && M[y * W + x] === 1;
+const marque = (M, W, H, x, y) => (x >= 0 && y >= 0 && x < W && y < H ? M[y * W + x] : 0), marquee = (M, W, H, x, y) => marque(M, W, H, x, y) === 1;
 // (161 b) Les cellules où l'ordre `nom` peut aller : leurs bandes (trois nombres : y, x de début, x de fin exclue) et leurs bords (quatre : les deux
 // coins), refaites toutes les dix tics, comme les chemins (le corps pousse) ; `seul` : du seul cœur de ce rang
 function eclairer(t, vue, camera, nom, seul) {
@@ -113,7 +124,8 @@ function eclairer(t, vue, camera, nom, seul) {
     E.nom = nom; E.seul = seul; E.dizaine = dizaine; E.n = caseDe(nom).eclaire(vue, E.marques, seul); E.conseil = nom === 'coeur' ? conseilCoeur(vue, seul, undefined, MOBILES) : null;
     const M = E.marques, B = E.bandes, S = E.bords;
     let b = 0, s = 0;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y)) { const de = x; while (marquee(M, W, H, x, y)) x++; B[b++] = y; B[b++] = de; B[b++] = x; }
+    // (décision 230 a) ton corps d'abord (1), puis le sol qu'un passage y relie (2), d'une lueur plus faible ; le bord fait le tour de ton corps, les murs celui du sol
+    for (let v = 1; v <= 2; v++) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (marque(M, W, H, x, y) === v) { const de = x; while (marque(M, W, H, x, y) === v) x++; B[b++] = y; B[b++] = de; B[b++] = x; } if (v === 1) E.nCorps = b; }
     for (let y = 0; y <= H; y++) for (let x = 0; x < W; x++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) { const de = x; while (x < W && marquee(M, W, H, x, y) !== marquee(M, W, H, x, y - 1)) x++; S[s++] = de; S[s++] = y; S[s++] = x; S[s++] = y; }
     for (let x = 0; x <= W; x++) for (let y = 0; y < H; y++) if (marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) { const de = y; while (y < H && marquee(M, W, H, x, y) !== marquee(M, W, H, x - 1, y)) y++; S[s++] = x; S[s++] = de; S[s++] = x; S[s++] = y; }
     E.nBandes = b; E.nBords = s;
@@ -216,7 +228,7 @@ export function poserRuban(B, { x0, x1, y1 }, haut, largeur, hauteur, eviter = J
  * genre, xs, ys }], demande: { x, y }, disque: { x, y, r }, trait: { x0, y0, x1, y1 }, croix: { x, y }, eclairees: { n, bandes, nBandes, bords, nBords, x, y, cote }, bulle: { x, y, l, h, texte, refus } }` (null : rien à
  * montrer). Le genre d'un jalon : 'pose' (l'esquisse), 'vise' (le suivant, sous la souris ou la croix), 'refuse' (`texte` : sa cause),
  * 'attendu' (la Route partie, que la trame ne montre pas encore) ; d'une Route posée (champ 50) : 'passe', 'courant', 'suite'. Celui d'un
- * chemin : 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
+ * chemin : 'coeur' et 'coeurLoin' (décision 230 a : le trajet du cœur qu'on va envoyer, dans ton corps et au-delà), 'esquisse', 'appel' (205 c : le passage de l'Appel visé), 'limite' (le même, à la limite de ta portée), 'refusee' (le passage qu'un Relier refusé prendrait), 'attendue', 'route', 'attente' (posée, aucune cellule ne la sert
  * encore) ; (182 c) `poussees: [{ n, faites, genre, cote, xs, ys }]`, le chemin d'une Poussée par ses cellules, 'apercu' ou 'cours' ; d'un Relier posé : 'passage' (ce qui reste à pousser), 'pousse' (ce qui l'est), 'ouvert' (ce qui tient). `mesurer` : la largeur d'un texte ; `echelle` : celle de l'écran ; `eviter` :
  * les places `{ x, y, l, h }` des panneaux et des boutons, que les bulles évitent. (164 h) `demande` : où ira l'ordre qui attend la réponse à
  * « Remplacer quelle épingle ? » (une Route montre déjà son esquisse). Repris de `sortie`.
@@ -270,6 +282,9 @@ export function ordresDans(sortie, vue, etat, camera, mesurer, echelle = 1, evit
   if (vers !== null) poserTrait(t, camera, vers, v.limite === true);
   if (vise !== null && !vise.refus && !vise.envoi) poserJalon(t, camera, mesurer, js.length + 1, 'vise', vise.x, vise.y, null, CHIFFRES[js.length + 1]);
   if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);
+  // (décision 230 a) le trajet entier du cœur qu'on va envoyer : plein dans ton corps, en tirets là où il n'est pas encore
+  const deCoeur = etat.feuille ?? null, S = vue.trajets, s0 = TJ_APERCU * TJ_LARGEUR;
+  if (deCoeur !== null && deCoeur.genre === 'coeur' && v === null && S !== undefined && S[s0 + TJ_ETAT] !== 0) poserTrajet(t, vue, camera, s0, deCoeur.rang | 0);
   tronquer(o.jalons, t.nJalons); tronquer(o.chemins, t.nChemins); tronquer(o.poussees, t.nPoussees);
   o.demande = null;
   if (q !== null && !Array.isArray(q.jalons)) { centreDans(camera, q.x, q.y, p); o.demande = t.demande; o.demande.x = Math.round(p.x) | 0; o.demande.y = Math.round(p.y) | 0; }
@@ -345,7 +360,7 @@ function autour(t, scene, eviter) {
 }
 function boite(Q, n, x, y, l, h) { const q = Q[n] ?? (Q[n] = { x: 0.5, y: 0.5, l: 0.5, h: 0.5 }); q.x = x; q.y = y; q.l = l; q.h = h; return n + 1; }
 
-const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', limite: 'rgba(240, 232, 205, 0.6)', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)' });
+const COULEURS = Object.freeze({ ordre: '#ffd27a', refus: '#ff9a86', limite: 'rgba(240, 232, 205, 0.6)', noir: 'rgba(10, 9, 7, 0.8)', encre: '#1b1203', fond: 'rgba(20, 17, 11, 0.94)', texte: '#f1ead6', croix: '#ffffff', voile: 'rgba(255, 210, 122, 0.12)', lueur: 'rgba(255, 210, 122, 0.30)', lueurSol: 'rgba(255, 210, 122, 0.12)' });
 const PLEIN = [], ESQUISSE = [2, 7], ATTENDUE = [9, 6], TIRETS_JALON = [4, 3], TIRETS_PLAQUE = [5, 3];
 
 // un chemin d'un trait, ses coins arrondis (par les milieux de ses pas : un escalier de cellules se lit comme une courbe) ; celui d'un Appel garde les siens, ceux du mur
@@ -378,7 +393,7 @@ const DEMI_GOUTTE = Math.acos(RAYON_JALON / TETE_JALON), GOUTTE_DE = Math.PI / 2
 function goutte(ctx, x, y, M) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y - M.tete, M.rayon, GOUTTE_DE, GOUTTE_A); ctx.closePath(); }
 function tracerChemins(ctx, o, L) {
   for (let k = 0; k < o.chemins.length; k++) {
-    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' || g === 'appel' || g === 'limite' ? ESQUISSE : ATTENDUE;
+    const c = o.chemins[k], g = c.genre, tirets = g === 'route' || g === 'pousse' || g === 'ouvert' || g === 'coeur' ? PLEIN : g === 'esquisse' || g === 'refusee' || g === 'passage' || g === 'appel' || g === 'limite' ? ESQUISSE : ATTENDUE;
     ctx.setLineDash(PLEIN); ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E6]; suivre(ctx, c);
     ctx.setLineDash(tirets); ctx.strokeStyle = g === 'refusee' ? COULEURS.refus : g === 'limite' ? COULEURS.limite : COULEURS.ordre; ctx.lineWidth = L[E3]; suivre(ctx, c);
   }
@@ -419,7 +434,8 @@ export function tracerJalons(ctx, o, e, police, grasse) {
 function tracerEclairees(ctx, E, L) {
   const B = E.bandes, S = E.bords, x = E.x, y = E.y, c = E.cote;
   ctx.setLineDash(PLEIN); ctx.fillStyle = COULEURS.lueur;
-  ctx.beginPath(); for (let k = 0; k < E.nBandes; k += 3) ctx.rect(x + B[k + 1] * c, y + B[k] * c, (B[k + 2] - B[k + 1]) * c, c); ctx.fill();
+  ctx.beginPath(); for (let k = 0; k < E.nCorps; k += 3) ctx.rect(x + B[k + 1] * c, y + B[k] * c, (B[k + 2] - B[k + 1]) * c, c); ctx.fill();
+  if (E.nBandes > E.nCorps) { ctx.fillStyle = COULEURS.lueurSol; ctx.beginPath(); for (let k = E.nCorps; k < E.nBandes; k += 3) ctx.rect(x + B[k + 1] * c, y + B[k] * c, (B[k + 2] - B[k + 1]) * c, c); ctx.fill(); }
   ctx.beginPath(); for (let k = 0; k < E.nBords; k += 4) { ctx.moveTo(x + S[k] * c, y + S[k + 1] * c); ctx.lineTo(x + S[k + 2] * c, y + S[k + 3] * c); }
   ctx.strokeStyle = COULEURS.noir; ctx.lineWidth = L[E5]; ctx.stroke(); ctx.strokeStyle = COULEURS.ordre; ctx.lineWidth = L[E2]; ctx.stroke();
 }
