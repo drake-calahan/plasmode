@@ -79,6 +79,18 @@ test('190 (a) : un bras dont une pointe est servie n\'attend pas de sucre, il po
   { const r = creerRessenti(), causes = fin => { mots([[300, servie(-1)]], fin, { r }); return r.modele.arrets.map(a => [a.cause, a.t0]); }; assert.deepEqual(causes(405), [['sucre', 400]]); }
 });
 
+// (décision 225 f, lot T2b-4) « Il attend du sucre » et « l'épingle 2 passe d'abord » disent le même manque, une pointe que rien ne sert ; laquelle, ce qu'une autre épingle vient de
+// recevoir le décide. Quand l'un remplaçait l'autre juste avant l'heure, chacun se comptait seul, et le mot attendait encore jusqu'à quatre secondes que le neuf soit le plus fréquent
+test('225 (f) : le manque de sucre se compte d\'une seule pièce ; quand une autre épingle se met à manger, le mot naît à dix secondes et non quatre secondes plus tard', () => {
+  const autre = n => ({ epingles: [APPEL, AUTRE], ordres: [ordre({ servie: 0 }), ordre({ servie: n })] });
+  assert.deepEqual(mots([[300, autre(0)], [395, autre(40)]], 445), [[300, null], [400, 'l\'épingle 2 passe d\'abord']], 'l\'autre mange depuis une demi-seconde');
+  assert.deepEqual(mots([[300, autre(40)], [395, autre(0)]], 445), [[300, null], [400, SUCRE_DIT]], 'l\'autre ne mange plus');
+  // une cause d'un autre remède, elle, se mesure toujours à chacune des deux : barré, le bras le dit dès qu'Azur l'a arrêté plus souvent que le sucre, et plus souvent que l'autre
+  assert.deepEqual(mots([[300, autre(0)], [365, autre(40)], [385, { ...autre(40), etrangers: BARRE }]], 425), [[300, null], [414, BARRE_DIT]]);
+  // et un mot déjà écrit tient son pouls, puis cède à la plus fréquente des deux, comme avant : il ne change pas à chaque bouchée de l'autre
+  assert.deepEqual(mots([[300, autre(0)], [450, autre(40)]], 500), [[300, null], [400, SUCRE_DIT], [489, 'l\'épingle 2 passe d\'abord']]);
+});
+
 /** Une vraie partie de `lieu`, `ordres` : [[tic, commande], …] ; `voir(v, modele, m)` après chaque tic jusqu'à `fin`. */
 function jouer(lieu, graine, ordres, fin, voir) {
   const P = creerPartie(lireLieu(lieu), { graine }), m = mondeDe(P), lecteur = F.creerLecteur(), r = creerRessenti(); let k = 0;

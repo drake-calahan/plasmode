@@ -5,7 +5,7 @@
 // `reponses(v)` : les questions du test, leur repère et leur réponse vraie.
 // Une ligne JSON : `coupe` (dans combien de tics Azur coupe, et où), `chutes` (les cellules du contact qui tombent, dans l'ordre ; `premiere`, la première de chaque côté ; `pouls`, ce que la trame en promet ; `promis`, les secondes à la vitesse du moment), `morceaux` (tes parts de corps, reliées ou non à un de
 // tes cœurs), `restes` (celles d'Azur sans cœur), `flocons` (ce qui reste dans chacun), `coeurs` (les tiens : faim, repu), `azur` (où est son cœur), `bras` (chaque Appel : relié ou non, ce qui est
-// devant sa tête, la cause, les cellules qu'il gagne en dix secondes, dans les cinq d'avant, `avant`, et dans les dix d'avant, `repos` ; `partie` : dans combien de tics son épingle, ou ta Morsure, type 5, s'en va si tu ne donnes plus un ordre ; « libre » sans gain : il manque de sucre, ou un autre passe d'abord).
+// devant sa tête, la cause, les cellules qu'il gagne en dix secondes, dans les cinq d'avant, `avant`, et dans les dix-huit d'avant, `repos` ; `partie` : dans combien de tics son épingle, ou ta Morsure, type 5, s'en va si tu ne donnes plus un ordre ; « libre » sans gain : il manque de sucre, ou un autre passe d'abord).
 import { pathToFileURL } from 'node:url';
 import { partieEcranJ2 } from '../arene-ecran.mjs';
 import { mondeDe } from '../../src/jeu/partie.js';
@@ -59,8 +59,8 @@ function combats(m, toi, azur) {
 
 /** Une question sur un bras ne se pose que s'il est coupé, ou relié, depuis un pouls : `depuis`, borné à PASSE tics. */
 const PASSE = 60;
-/** L'écran juge un bras à ce qu'il a fait dans les cinq secondes d'avant, puis attend que l'arrêt dure (190 a) ; le monde, ici, aux dix qui suivent. */
-const REGARD = 50, REPOS = 100;
+/** L'écran juge un bras à ce qu'il a fait dans les cinq secondes d'avant, puis attend que l'arrêt dure, dix secondes, ou dix-huit tant qu'une pointe est servie (190 a) ; le monde, ici, aux dix qui suivent. */
+const REGARD = 50, REPOS = 180;
 export function verites(plan, graine, tic, suite = 200) {
   const jouer = joueurDePlan(plan), R = { plan, graine, tic }; let M = null, C = null, bras = null, fini = false; const passe = new Map(), plusTot = new Map(), avantRepos = new Map();
   partieEcranJ2('contact', graine, {
@@ -112,7 +112,7 @@ export function reponses(v) {
   Q.push({ q: 3, dit: v.coupe === null ? 'non' : 'oui', ou: v.coupe === null ? null : [v.coupe.x, v.coupe.y] });
   // 4, un bras coupé ou relié depuis un pouls, et sans second cœur (il ne serait ni l'un ni l'autre) : a, coupé de ton cœur ; b, bloqué, par Azur, un mur, une plaie, ou usé au contact ; c, il attend ; d, il avance
   const etat = b => (b.cause === 'coupé' ? 'a' : b.cause === 'barré' || b.cause === 'plaie' || (b.touche && b.gagne <= 0) ? 'b' : b.gagne <= 0 ? 'c' : 'd'), A = v.bras.filter(b => b.type <= 2 && b.tete !== null && b.cause !== 'arrivé' && b.depuis >= PASSE && !b.second).sort((a, b) => etat(a).localeCompare(etat(b)));
-  // (219 e) `compte` : faux quand il avançait et s'arrête, ou l'inverse ; le lecteur voit le passé, le monde répond l'avenir. Un bras arrêté se compte s'il l'est depuis dix secondes
+  // (219 e) `compte` : faux quand il avançait et s'arrête, ou l'inverse ; le lecteur voit le passé, le monde répond l'avenir. Un bras arrêté se compte s'il l'est depuis dix-huit secondes (225 e), le plus long que l'écran attende
   if (A.length) Q.push({ q: 4, repere: 'B', ou: [A[0].x, A[0].y], dit: etat(A[0]), epingle: A[0].n, compte: etat(A[0]) === 'a' || (etat(A[0]) === 'd' ? A[0].avant > 0 : A[0].repos !== null && A[0].repos <= 0) });
   // 5 : une part de ton corps est-elle reliée à ton cœur ? Une part coupée s'il y en a une de cinq cellules (190 e), sinon la plus grosse ; jamais celle d'un second cœur, qui n'est ni reliée ni perdue
   const parts = v.morceaux.filter(p => !p.second), P = parts.find(p => !p.relie && p.n >= 5) ?? parts[0]; if (P) Q.push({ q: 5, repere: 'C', ou: P.centre, dit: P.relie ? 'oui' : 'non' });

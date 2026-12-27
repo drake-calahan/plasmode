@@ -36,8 +36,9 @@ test('216 a : l\'autre camp perd le premier : la même flèche passe de son côt
     const n = ici[OR]; for (let t = 400; t < 460; t++) assert.deepEqual(fleches(voir(t, B)).map(f => [f.couleur, f.cle, f.x, f.y]), [[OR, o.cle, n.x, n.y]], `${T[0]}, tic ${t} : elle reste où elle est tant que ce combat dure`);
   }
 });
-test('216 a : l\'autre camp perdra le premier, mais pas bientôt : elle ne se retourne pas', () => {
-  const { voir } = posee(); for (let t = 321; t < 338; t++) assert.deepEqual(fleches(voir(t, [[67, 52, 3], [66, 52, 4]])).map(f => f.couleur), [BLEU], `tic ${t}`);
+// (225 b ; forme d'avant : la sienne à trois pouls, et la flèche restait, bleue, deux secondes encore)
+test('216 a et 225 b : l\'autre camp perdra le premier, mais pas bientôt : elle ne se retourne pas, elle s\'en va avec son annonce', () => {
+  const { voir } = posee(); for (let t = 321; t < 338; t++) assert.deepEqual(fleches(voir(t, [[67, 52, 4], [66, 52, 5]])).map(f => f.couleur), [], `tic ${t}`);
 });
 test('216 a, sur l\'image L04 : retournée, elle ne pointe jamais dans le vide : elle est chez celui qui avance, et va vers la cellule de l\'autre qui tombe', () => {
   let n = 0;

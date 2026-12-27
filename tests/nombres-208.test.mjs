@@ -85,7 +85,7 @@ test('204-1 et 208 b, 1 : près d\'un contact qui a déjà son texte, ce qui s\'
 });
 test('208 a : les chiffres du front sont sortis, réglage compris', () => {
   assert.equal(creerSignes().chiffres, undefined); assert.doesNotMatch(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /chiffres=1|signes\.chiffres/);
-  assert.deepEqual(mots(pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]]), { chiffres: true })), []);
+  assert.deepEqual(mots(pageDe(lire([[66, 51, 2], [66, 52, 1], [67, 55, 3]]), { chiffres: true })), ['Tu perds ici : 5 s'], '(225 a ; forme d\'avant : rien) un seul nombre, avec son mot');
 });
 test('206 f et 208 : un bras garde son signe en place quand ses dix dernières secondes commencent, et quand son compte s\'écrit', () => {
   const signes = creerSignes(); let P = null;
