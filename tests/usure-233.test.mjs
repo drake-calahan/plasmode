@@ -6,8 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
-import { creerArrets, ARRET_TENUE, ARRET_SUCRE } from '../src/interface/arret.js';
-import { verites, reponses, tueesEntre } from '../tools/sondes/verites-204.mjs';
+import { creerArrets, ARRET_LU, ARRET_SURE, ARRET_TENUE, ARRET_SUCRE } from '../src/interface/arret.js';
+import { brasVers, verites, reponses, tueesEntre } from '../tools/sondes/verites-204.mjs';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
 
@@ -52,12 +52,30 @@ test('233 (a) : voie fermée, une mort ne compte qu\'un pouls ; et une voie qui 
   // libre une demi-seconde toutes les quatre secondes et demie, sans une mort
   const Q = jouer(200, 420, t => ((t - 200) % 45 < 5 ? {} : { azur: [...PLUS_LOIN, ...BARRE] })), dit = Q.find(r => r.dit === 'rivale')?.t; assert.ok(dit >= 205 + ARRET_SUCRE && dit <= 205 + ARRET_SUCRE + 40, `${dit}`); assert.equal(Q.at(-1).dit, 'rivale');
 });
+test('233 (a) : écrit, « lui barre le passage » cède à « s\'use » dès qu\'un pas s\'ouvre et qu\'une cellule y est morte, le temps d\'être lu (187 a) ; forme d\'avant : le même remède, un pouls entier', () => {
+  // une cellule tombe au tic 245, puis Azur ferme sa voie jusqu'au tic 330 ; elle s'ouvre, une cellule y naît et y meurt, comme avant
+  const R = jouer(200, 420, t => (t < 245 ? { nee: true, azur: [...PLUS_LOIN] } : t < 330 ? { azur: [...PLUS_LOIN, ...BARRE] } : { nee: t >= 335 && (t - 335) % 20 < 15 })), ecrit = R.find(r => r.dit === 'rivale').t, cede = R.find(r => r.t > ecrit && r.dit !== 'rivale'), ouvert = Math.max(330, ecrit + ARRET_LU);
+  assert.equal(cede.dit, 'usure'); assert.ok(cede.t >= ouvert && cede.t <= ouvert + ARRET_SURE + 1, `écrit à ${ecrit}, cédé à ${cede.t}`); assert.ok(changes(R.filter(r => r.t >= ecrit)) <= 1);
+});
+test('233 (a) : dix secondes au plus se comptent d\'une suite de fermetures : une voie restée ouverte un pouls entier en commence une autre', () => {
+  // fermée une demi-seconde au tic 205, puis ouverte plus de dix secondes sans un progrès ; elle se ferme au tic 330 : la carte attend un pouls, comme la première fois
+  const R = jouer(200, 420, t => ((t >= 205 && t < 210) || t >= 330 ? { azur: [...PLUS_LOIN, ...BARRE] } : {})), dit = R.find(r => r.dit === 'rivale')?.t; assert.ok(dit >= 389 && dit <= 400, `${dit}`);
+});
 test('233 (a) : le pas libre est celui de cet Appel : posé ailleurs, il ne le garde pas', () => {
   const A = creerArrets(); jouer(200, 240, naitEtMeurt(15, 20), A); const R = jouer(241, 250, () => ({ azur: [...PLUS_LOIN, ...BARRE], epingles: [{ ...APPEL, x: 84 }] }), A); assert.ok(R.every(r => r.vrai === 'rivale'), R.map(r => r.vrai).join());
 });
 test('233 (b) : le juge : ce qui naît vers l\'épingle et qu\'Azur tue dans les dix secondes la dit coupable ; sans mort, un bras immobile attend ; un bras qui gagne avance', () => {
   const V = { graine: 1, combats: [], coupe: null, morceaux: [], flocons: [{ x: 1, y: 1, reste: 200, vide: false }], coeurs: [], azur: [], bras: [] }, B = { n: 5, type: 2, x: 75, y: 59, tete: [70, 59], loin: 5, touche: false, relie: true, second: false, cause: 'libre', avant: 0, repos: 0, depuis: 60, gagne: 0, reste: null };
   const dit = o => reponses({ ...V, bras: [{ ...B, ...o }] }).find(q => q.q === 4); assert.equal(dit({ tuees: 1 }).dit, 'b'); assert.equal(dit({ tuees: 1 }).compte, true); assert.equal(dit({ tuees: 0 }).dit, 'c'); assert.equal(dit({ tuees: 3, gagne: 2, avant: 1 }).dit, 'd'); assert.equal(dit({ tuees: 2, cause: 'coupé' }).dit, 'a');
+});
+test('233 (b) : le juge : un pas en diagonale dont Azur tient un coin est fermé, comme dans la règle (croissance.js) ; et un bras a toutes ses pointes, non une seule', () => {
+  // un monde de huit sur huit, l'épingle en (6, 6)
+  const L = 8, vide = () => ({ L, N: L * L, tic: 100, mur: new Uint8Array(L * L), proprio: new Uint8Array(L * L), cicatrice: new Uint32Array(L * L) }), bras = (toi, elle, mur = []) => { const m = vide(); for (const [x, y] of toi) m.proprio[y * L + x] = 1; for (const [x, y] of elle) m.proprio[y * L + x] = AZUR; for (const [x, y] of mur) m.mur[y * L + x] = 1; return brasVers(m, [{ n: toi.length, coeur: true, second: false, cases: toi.map(([x, y]) => y * L + x) }], { n: 1, type: 2, x: 6, y: 6 }); };
+  const seul = bras([[3, 3]], []); assert.deepEqual([seul.devant, seul.cause], [{ libre: 1, azur: 0, plaie: 0 }, 'libre']);
+  for (const coins of [[[4, 3], [3, 4]], [[4, 3]], [[3, 4]]]) { const b = bras([[3, 3]], coins); assert.deepEqual([b.devant, b.cause], [{ libre: 0, azur: 1, plaie: 0 }, 'barré'], `${coins.length} coin(s) ; forme d'avant : libre`); }
+  assert.equal(bras([[3, 3], [4, 3], [3, 4]].slice(0, 1).concat([[2, 3]]), []).cause, 'libre');
+  // deux pointes à trois pas de l'épingle : Azur ferme la première, la seconde a sa case
+  const deux = bras([[3, 3], [6, 3], [5, 2], [4, 2]], [[4, 4], [4, 3], [3, 4]]); assert.equal(deux.loin, 3); assert.equal(deux.cause, 'libre', 'forme d\'avant : barré, la première pointe seule');
 });
 test('233 (b) : ne comptent que les cellules nées vers l\'épingle, et qu\'Azur touchait', () => {
   // une rangée de huit cases, l'épingle à droite, la tête à quatre pas d'elle (case 3) ; ta cellule est 1, Azur 2
