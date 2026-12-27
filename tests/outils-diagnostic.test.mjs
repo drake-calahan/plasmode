@@ -1505,13 +1505,14 @@ test('fumée : tools/sondes/divergence-l25.mjs (lot L2-5, 118 b) relève la prem
 // rendent 2. Mutations qui doivent faire échouer l'essai : les cartes non décodées ; le site mûr d'un autre organisme
 // compté ; le conseil sans carte ouverte.
 // (refondu, lot T2b-1a, décision 191 a : le cœur du Dédale ne marche plus que sur ordre, son corps mûrit un pouls plus tard : 2 519. Forme d'avant : 2 459)
+// (refondu, lot T3-1, décision 230 : au Dédale rien ne part seul, son corps ne grandit que vers l'ordre, et mûrit plus tard : 3 659, sur 3 700 tics. Forme d'avant : 2 519, sur 2 600)
 test('fumée : tools/sondes/aides-dedale-l25.mjs (lot L2-5, 119 g) relève les sites mûrs, leurs cartes ouvertes et les gestes vouer et soin du Scripté', { timeout: 300000 }, () => {
-  const r = noeud(['tools/sondes/aides-dedale-l25.mjs', '--graines', '1-1', '--duree', '2600'], { timeout: 290000 });
+  const r = noeud(['tools/sondes/aides-dedale-l25.mjs', '--graines', '1-1', '--duree', '3700'], { timeout: 290000 });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const [a, { resume }] = lignesJson(r);
   assert.equal(a.graine, 1);
-  assert.equal(a.premierMur, 2519, JSON.stringify(a));
-  assert.ok(a.sitesMurs >= 1 && a.murs.length === a.sitesMurs && a.murs[0].tic === 2519, JSON.stringify(a));
+  assert.equal(a.premierMur, 3659, JSON.stringify(a));
+  assert.ok(a.sitesMurs >= 1 && a.murs.length === a.sitesMurs && a.murs[0].tic === 3659, JSON.stringify(a));
   const vocations = ['citerne', 'sphincter', 'relais', 'bouche', 'jardin', 'enclos'];
   for (const m of a.murs) {
     assert.ok(m.cartes.length >= 1 && m.cartes.every(n => vocations.includes(n)), JSON.stringify(m));
@@ -1972,8 +1973,9 @@ test('fumée : tools/sondes/mutations-i4.mjs (lot I4) trouve chaque motif une fo
 // prend la carte 0 (au journal, au tic de la pause) et la partie reprend ; le compte vaut 0 ensuite. Compte porté 0 :
 // aucune pioche dans les mêmes tics. Mutations qui doivent faire échouer : --marques non transmis à l'état porté ; la
 // pioche non relevée ; le choix lu ailleurs qu'au journal ; un usage faux accepté.
+// (refondu, lot T3-1, décision 230 : la première marque du Dédale vient plus tard, à 4 619 ; la partie est suivie 4 700 tics. Forme d'avant : 2 600)
 test('fumée : tools/sondes/dedale-pioche-e3b.mjs (lot E3b, J3-43) rend, à la graine 1 et au compte porté 5, une pioche passable au milieu du Dédale, la carte 0 et la reprise ; au compte 0, aucune pioche', { timeout: 120000 }, () => {
-  const r = noeud(['tools/sondes/dedale-pioche-e3b.mjs', '--graines', '1', '--duree', '2600', '--json'], { timeout: 120000 });
+  const r = noeud(['tools/sondes/dedale-pioche-e3b.mjs', '--graines', '1', '--duree', '4700', '--json'], { timeout: 120000 });
   assert.equal(r.status, 0, r.stderr);
   const [l, b] = lignesJson(r);
   assert.deepEqual([l.graine, l.marquesPortees, b.bilan, b.graines, b.piochesAuMilieu, b.reprises], [1, 5, true, 1, 1, 1]);
@@ -1983,8 +1985,8 @@ test('fumée : tools/sondes/dedale-pioche-e3b.mjs (lot E3b, J3-43) rend, à la g
   assert.equal(o.tic % 60, 59, 'à une fin de pouls');
   assert.equal(o.tic, l.marques[0][0], 'au pouls de la première marque');
   assert.deepEqual(l.choix, [[o.tic + 1, 0]], 'la carte 0, inscrite au tic de la pause');
-  assert.deepEqual([l.compte, l.piochesOuvertes, l.piochesPassees, l.dernierTic], [l.marques.length - 1, 1, 0, 2599]);
-  const z = lignesJson(noeud(['tools/sondes/dedale-pioche-e3b.mjs', '--graines', '1', '--duree', '2600', '--marques', '0', '--json'], { timeout: 120000 }))[0];
+  assert.deepEqual([l.compte, l.piochesOuvertes, l.piochesPassees, l.dernierTic], [l.marques.length - 1, 1, 0, 4699]);
+  const z = lignesJson(noeud(['tools/sondes/dedale-pioche-e3b.mjs', '--graines', '1', '--duree', '4700', '--marques', '0', '--json'], { timeout: 120000 }))[0];
   assert.deepEqual([z.marquesPortees, z.ouvertes.length, z.choix.length, z.compte], [0, 0, 0, z.marques.length]);
   assert.equal(noeud(['tools/sondes/dedale-pioche-e3b.mjs', '--graines', 'x']).status, 2);
 });

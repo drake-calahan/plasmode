@@ -105,7 +105,9 @@ test('163 (c) : le mot d\'une épingle ouvre sa feuille, celle-là même : « en
 test('163 (c) et 172 (b) 2 : le cœur affamé, le site, le cœur passé ailleurs ouvrent leur feuille ; une rupture, un trou, une annonce parée laissent passer le toucher', () => {
   const faim = sur(monde({ coeurs: [{ x: 40, y: 52, faim: 2 }], s1: { echeances: [[4, 240, 420, 40, 52, 2]] } })), t = faim.ecrits.find(e => /cœur|sucre/i.test(e.texte));
   assert.ok(t, faim.ecrits.map(e => e.texte).join(' | ')); assert.equal(faim.toucher([t.x, t.y]).etat.feuille?.genre, 'coeur');
-  const s = sur(monde({ j3: { sitesOrgane: [site(54, 52, 7, F.ETATS_SITE.germe)] } })), m = mot(s, '7 sur 10');
+  // (refondu au lot T3-1, décision 230 e : sa maturité ne s'écrit que sur le site touché. Forme d'avant : sans feuille ouverte, le mot y était déjà) le site répond ; sa feuille ouverte, le mot aussi
+  const germe = () => monde({ j3: { sitesOrgane: [site(54, 52, 7, F.ETATS_SITE.germe)] } }), tu = sur(germe()); assert.ok(!tu.ecrits.some(e => /sur 10/.test(dit(e)))); assert.equal(tu.toucher(tu.ecran(54, 52)).etat.feuille?.genre, 'site');
+  const s = sur(germe(), { etat: { feuille: { genre: 'site', numero: tu.toucher(tu.ecran(54, 52)).etat.feuille.numero } } }), m = mot(s, '7 sur 10');
   assert.equal(s.toucher([m.x, m.y]).etat.feuille?.genre, 'site');
   const modele = M => {
     M.ruptures.push({ x: 50, y: 52, texte: 'Rompu ici : ta coupe', t0: 300 }); M.trous.push({ x: 64, y: 58, x0: 63, y0: 58, x1: 65, y1: 58, texte: 'un trou de 2 cases reste', t0: 300 });
