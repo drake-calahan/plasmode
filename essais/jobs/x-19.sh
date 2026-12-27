@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh b-sansDroit-2 1 10 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs scripte --regles sansDroit --jeux p6,p8,p10,p15,g2,g3,g4,g5,g6,g8,g10,g15,g20,g30

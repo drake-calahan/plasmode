@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh a-expert-3821 3821 3830 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs expert --regles base,service,usure,usureMorsure,appelDroit,priorite,tenir,coeur,coeurFixe,coeurCourt,route,relier,curiosite,tresor,toutes,sansDroit,calme

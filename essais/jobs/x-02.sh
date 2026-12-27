@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh a-scripte-3811 3811 3820 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs scripte --regles base,service,usure,usureMorsure,appelDroit,priorite,tenir,coeur,coeurFixe,coeurCourt,route,relier,curiosite,tresor,toutes,sansDroit,calme

@@ -1,0 +1,1 @@
+bash essais/outils/par4.sh d-phrase-scripte-3801 3801 3820 node --import ./tools/sondes/rustines-t34.mjs tools/sondes/carmin-t34.mjs G-G --joueurs scripte --regles base,calme,curiosite,sansDroit --jeux phrase,phrase-r24
