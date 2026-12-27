@@ -53,8 +53,9 @@ test('168 (c) : le fantôme d\'une Morsure finit à un pouls comme avant, puis c
   assert.equal(FANTOME.prise, 150, 'quinze secondes');
   let vus = [0, 0];
   // (le journal de l'essai D2 est refait depuis la décision 161 k, même outil et même graine : les deux Morsures étaient en 51, 59 et 50, 59 ; et de nouveau à la
-  // réunion de T2a, décision 186 i, sous la conduite d'Azur de 171 : elles étaient aux tics 1 470 et 1 500, en 54, 57 et 53, 57 ; et après 199 b : 1 440 et 1 560, en 55, 59 et 54, 59)
-  for (const [tic, x, y] of [[2760, 69, 75], [3840, 69, 75]]) {
+  // réunion de T2a, décision 186 i, sous la conduite d'Azur de 171 : elles étaient aux tics 1 470 et 1 500, en 54, 57 et 53, 57 ; et après 199 b : 1 440 et 1 560, en 55, 59 et 54, 59 ;
+  // et sous la Lame à portée, décision 224 a : 2 760 et 3 840, en 69, 75)
+  for (const [tic, x, y] of [[2760, 69, 75], [4200, 69, 75]]) {
     const P = partieAu(tic), avant = empreintePartie(P), c = { type: 'mordre', cible: 2, x, y }, S = pris(P, c, 150);
     const G = lancerFantome(P, c, { mode: 'complet' }); assert.equal(G.refus, 0, `tic ${tic} : la Morsure part`);
     let n = 0; while (!avancerFantome(G, 0).fini) n++;
