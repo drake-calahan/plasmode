@@ -64,7 +64,8 @@ test('163 (h) : rien de tel pour son premier repas, un flocon perdu, un autre c�
   assert.equal(dernier([[300, [330, A | B]], [310, [200, B]]]).alerte, false, 'un flocon perdu');
   assert.equal(dernier([[300, [330, A, 0, 0]], [310, [200, B | C, 0, 1]]]).alerte, false, 'un autre cœur, moins nourri');
   assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [320, [0, 0, 1], 0, F.VO_ASSIEGEE]]).alerte, false, 'tranchée aussitôt : le siège se dit');
-  assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [320, [335, A]]]).alerte, false, 'le flocon reperdu : il ne la nourrit plus');
+  // (décision 253 d : un flocon n'est perdu qu'après trois secondes, et disputé il ne fait plus clignoter la phrase. Forme d'avant : reperdu une seconde après, au tic 320)
+  assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [341, [335, A]]]).alerte, false, 'le flocon reperdu : il ne la nourrit plus');
   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
   assert.equal(dernier([[300, [330, A]], [310, [835, A | B], 2]]).condition, 'Son cœur est pressé : 2 s sur 6');
   const p = suite([[300, [330, A]], [310, [835, A | B]], [5, [520, A]]]).at(-1);

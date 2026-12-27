@@ -69,6 +69,9 @@ test('253 (d) : un flocon de plus se dit 6 s, avec le compte ; retrouvé après 
   const p = suite([[1300, [330, A]], [1310, [835, A | B]], [1369, [828, A | B]], [1370, [827, A | B]]]);
   assert.deepEqual(p.map(e => [e.condition, e.alerte]), [[`${PRIVE} Son cœur mange sur un seul flocon.`, false], ['Son cœur a un flocon de plus : 2 en tout', true], ['Son cœur a un flocon de plus : 2 en tout', true], [`${PRIVE} Son cœur mange sur 2 flocons.`, false]]);
   assert.equal(suite([[1300, [90, A]], [1310, [0, 0]], [1320, [57, A]]])[2].condition, 'Son cœur mange de nouveau');
+  // disputé dès qu'elle l'atteint, il la nourrit et ne la nourrit plus : la phrase ne clignote pas non plus (graine 2, plan vivres : six fois en une minute) ; perdu pour de bon, elle part
+  const dispute = suite([[1300, [330, A]], [1310, [835, A | B]], [1320, [329, A]], [1330, [834, A | B]], [1340, [328, A]], [1360, [327, A]], [1361, [327, A]]]).map(e => e.condition);
+  assert.deepEqual(dispute.slice(1), [...Array(5).fill('Son cœur a un flocon de plus : 2 en tout'), `${PRIVE} Il ne lui reste qu'un flocon.`]);
   // le même flocon, plus de ses cellules dessus : l'état ne change pas
   assert.equal(suite([[1300, [330, A]], [1310, [385, A]]])[1].condition, `${PRIVE} Son cœur mange sur un seul flocon.`);
 });

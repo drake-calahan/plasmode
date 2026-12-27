@@ -44,7 +44,7 @@ const MUTATIONS = [
   ['H8', 'la couleur d\'alerte tue', HU, "attribut(obCondition, 'data-alerte', p.alerte === true ? '1' : '0');", "attribut(obCondition, 'data-alerte', '0');", barre],
   // (motif refondu, T2b-4 : l'entrée du panneau porte aussi les signes ; forme d'avant : « placeLigne: null, suiviAzur }; »)
   ['H9', 'la page ne passe pas son suivi au panneau', PR, 'placeLigne: null, suiviAzur, signes: null, versSortie', 'placeLigne: null, signes: null, versSortie', barre],
-  ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.flocons & s.deplus) !== 0;', ';', barre],
+  ['H10', 'le flocon repris puis reperdu encore dit', VI, '&& (s.montres & s.deplus) !== 0;', ';', barre],
   ['H11', 'une partie recommencée se souvient des flocons d\'avant', VI, 's.flocons = 0; s.vus = 0; s.deplus = 0;', 's.flocons = 0; s.deplus = 0;', barre],
   ['I1', 'le lambeau éteint dans tous les lieux', TA, 'if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', 'if (az !== null && org !== null) eteindreLambeaux(az.liste, az.n, monde.tDelie, org.revele, v.cellules);\n  if (az === null || monde.etatJ2.lieu.conduite !== 1) { v.coups.fill(-1); return; }\n', lambeau],
   ['I2', 'une cellule cachée du lambeau marquée', TA, 'tDelie[i] >= 0 && revele[i] === 1', 'tDelie[i] >= 0', lambeau],

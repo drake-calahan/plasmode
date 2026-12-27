@@ -16,7 +16,7 @@ En ligne, tout gagne : le plan complet 100 fois sur 100, attaquer 81 fois, prend
 | « Azur couvre plus de sucre » | la phrase part ; un flocon de plus se dit « Son cœur a un flocon de plus : 3 en tout » | 253 d |
 
 - « Il ne lui reste » ne se dit que si elle en a eu plus d'un. Au départ : « Son cœur mange sur un seul flocon. »
-- Un flocon n'est perdu pour elle qu'après 3 s sans y manger. Au bord d'un flocon disputé, une cellule de son bras meurt et repousse deux fois par seconde ; le compte clignotait.
+- Un flocon n'est perdu pour elle qu'après 3 s sans y manger. Au bord d'un flocon disputé, une cellule de son bras meurt et repousse deux fois par seconde ; le compte clignotait, et « Son cœur a un flocon de plus » avec lui, six fois en une minute (graine 2).
 - « Jusqu'à 0:00 » : ce qui lui reste, lu toutes les 10 s, au débit médian de la dernière minute, la mène à la fin, deux lectures de suite. Pas avant 2:00. La phrase reste jusqu'à ce qu'elle perde un flocon.
 - Le toucher d'un flocon dit toujours son sucre.
 
@@ -79,7 +79,7 @@ Celui qui lit l'état (`ordres` avec l'état) relit la phrase du panneau par le 
 ## 6. Ce que le lieu a changé ailleurs
 
 - **Le Scripté de Premier contact.** L'ancien gagnait 8 parties sur 10 : Azur tenait sur son flocon à 65 S. Il lit maintenant ce que dit l'écran : quand il ne lui reste qu'un flocon, ou sans un trait depuis deux minutes, il va à son cœur, mord ce qui barre la route et pousse.
-  **J2-38 : 10 sur 10** (`releves/t2b2-j2-38.jsonl`). **Réserve : cette forme a été choisie en regardant les graines du critère, 1 à 10.** Ailleurs, la première forme gagnait 11 parties sur 16 (graines 501 à 516). Le Scripté vaut donc 7 parties sur 10 sur ce lieu, pas 10.
+  **J2-38 : 10 sur 10** (`releves/t2b2-j2-38.jsonl`). **Réserve : cette forme a été choisie en regardant les graines du critère, 1 à 10.** Ailleurs, il gagne 10 parties sur 16 (graines 501 à 516). Le Scripté vaut donc 6 parties sur 10 sur ce lieu, pas 10.
 - **L'automate à l'écran** joue la même politique avec des gestes bruités : 7 parties sur 10 avec la première forme, 8 sur 10 quand il mord à 32 cases du cœur au lieu de 20. Le garde-fou de J2-36 est à 8.
 - **Les parties d'avant se rejouent sur le lieu d'avant.** Le lieu seul faisait échouer une centaine d'essais, presque tous des parties de joueurs et des relevés rejoués tic par tic. `avant253` (`tools/moteurs/lieux-s1.js`) et `tests/aides/contact-avant-253.mjs` leur rendent 108 et 40 S. Le lieu livré reste gardé par le Scripté, les campagnes, la page, l'arène à l'écran, la relivraison et le cœur à la merci, rejoué sur lui (graine 12).
 - **Le centre n'est plus une odeur riche** : à 312 S, il sent comme les autres. Au premier regard, rien ne le désigne plus. L'essai J2-52 le dit.
@@ -88,4 +88,4 @@ Celui qui lit l'état (`ordres` avec l'état) relit la phrase du panneau par le 
 ## 7. Essais et mutations
 
 - `tests/etat-azur-253.test.mjs`, l'état dit et la barre, vus échouer avant le code ; `tests/sondes-t2b2.test.mjs` ; « décision 253 » dans `tests/scriptes.test.mjs`.
-- `tools/sondes/mutations-t2b2.mjs`, trente mutations. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), six refaites (162 E3 et E4 ; 163b H5 et H7 ; t2b5 F3 ; s2c2 V11).
+- `tools/sondes/mutations-t2b2.mjs`, trente et une mutations. Neuf d'avant sont ôtées avec la phrase qu'elles gardaient (163b H1 et H2 ; t2b5 F1, F2, F4 à F7), sept refaites (162 E3 et E4 ; 163b H5, H7 et H10 ; t2b5 F3 ; s2c2 V11).

@@ -35,6 +35,7 @@ const MUTATIONS = [
   ['S10', 'elle ne mange rien, elle tient', VI, 'if (b === 0) return false;', 'if (b === 0) return true;', etat],
   ['S11', 'un flocon qui clignote est un flocon de plus', VI, 'const neufs = f & ~avant;', 'const neufs = f & ~s.flocons;', etatEtFlocon],
   ['S12', 'une partie recommencée garde ses flocons', VI, 's.flocons = 0; s.vus = 0; s.deplus = 0;', 's.flocons = 0; s.deplus = 0;', etat],
+  ['S13', '« un flocon de plus » clignote', VI, '(s.montres & s.deplus) !== 0', '(s.flocons & s.deplus) !== 0', etat],
   // B : la barre
   ['B1', 'la barre reste vide', HU, 'Math.round(1000 * V[VO_PRESSION] / pas)', '0', etat],
   ['B2', 'la barre se remplit de ce qui lui reste', HU, 'Math.round(1000 * V[VO_PRESSION] / pas)', 'Math.round(1000 - vue.vivres[1])', etat],

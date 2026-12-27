@@ -10,7 +10,7 @@ const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = a => spawn
 
 test('fumée : tools/sondes/mutations-t2b2.mjs porte les phrases (P), le suivi des flocons (S), la barre (B), le Scripté (J) et le lieu (L), trouve chaque motif une fois (--verifier) et refuse le dépôt lui-même', () => {
   const r = noeud(['tools/sondes/mutations-t2b2.mjs', racine, '--verifier', '--json']); assert.equal(r.status, 0, r.stdout + r.stderr);
-  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)); assert.deepEqual(l.map(m => m.id), [...rangs('P', 4), ...rangs('S', 12), ...rangs('B', 2), ...rangs('J', 9), ...rangs('L', 3)]);
+  const l = r.stdout.trim().split('\n').map(x => JSON.parse(x)); assert.deepEqual(l.map(m => m.id), [...rangs('P', 4), ...rangs('S', 13), ...rangs('B', 2), ...rangs('J', 9), ...rangs('L', 3)]);
   assert.ok(l.every(m => m.motifs === 1 && m.compile === true), JSON.stringify(l.filter(m => m.motifs !== 1 || !m.compile)));
   assert.equal(noeud(['tools/sondes/mutations-t2b2.mjs', racine]).status, 2, 'le dépôt lui-même est refusé');
 });

@@ -81,8 +81,8 @@ const compter = f => { let n = 0; for (let b = f; b !== 0; b &= b - 1) n++; retu
 export const floconsDuCoeur = vue => vue.vivres !== undefined && vue.vivres[VI_COEUR] >= 0 ? compter(vue.vivres[VI_FLOCONS] | 0) : -1;
 const ETAT = memoire((n, etat) => `${OBJECTIFS_PANNEAU.rivale.condition}. ${etatFlocons(n, (etat & 1) !== 0, (etat & 2) !== 0)}`), DE_PLUS = memoire(FLOCON_DE_PLUS);
 
-/** Un flocon de plus nourrit son cœur depuis moins de 6 s, et le nourrit encore. */
-export const vientDeTrouver = (s, tic) => s.depuis >= 0 && tic - s.depuis < DUREE_DE_PLUS && (s.flocons & s.deplus) !== 0;
+/** Un flocon de plus nourrit son cœur depuis moins de 6 s, et n'est pas perdu depuis (253 d : compté comme les autres, un flocon disputé ne fait pas clignoter la phrase). */
+export const vientDeTrouver = (s, tic) => s.depuis >= 0 && tic - s.depuis < DUREE_DE_PLUS && (s.montres & s.deplus) !== 0;
 
 /**
  * Écrit dans le panneau `p` de Premier contact, 6 s, le flocon de plus (`alerte`) ; le cœur pressé se dit d'abord (un cœur assiégé n'a plus de flocon). (253 d) Le compte des flocons
