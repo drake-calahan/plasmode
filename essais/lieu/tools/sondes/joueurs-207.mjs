@@ -327,6 +327,8 @@ export const PLANS = Object.freeze({
   complet4Garde: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet4Trait: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true }, complet4Pare: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), pare: true },
   // (après le premier tri de 224 e : la garde, seule, coûte 25 parties sous la règle de la portée) complet5 : la Lame comme l'écran la montre, le trait proposé et les ciseaux ; sans elle, complet4SansLame
   complet5: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true, pare: true }, complet5SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'garde+coeur', true), trait: true, pare: true }, complet5SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'garde+prise', true), trait: true, pare: true },
+  // (le tri sur v2 = 343e8efc) prendreUn : complet5 sans la Lame ni le cœur, le centre puis un flocon à la fois : le plan à un geste du joueur ; completLame0 : ni trait ni ciseaux, c'est complet4SansLame
+  prendreUn: { ouverture: [RICHE], suite: t => complet2(t, 'lame+coeur', true) },
   ordres4: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true }, ordres4Pare: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true, pare: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
