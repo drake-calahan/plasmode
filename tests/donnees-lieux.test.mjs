@@ -294,7 +294,7 @@ test('lieux : Premier contact, l\'anneau de rayons 11 et 13 autour de (92, 57) e
     }
   }
   // Refondé (décision 86 e) : avant, F2 en (57, 57) et F3 à 23 S par cellule ; désormais F2 en (49, 57), F3 à 40.
-  assert.deepEqual(d.gisements.map(g => [g.x, g.y, g.parCellule, g.richesse10]), [[22, 57, 23, 15], [34, 36, 55, 15], [49, 57, 108, 20], [92, 57, 40, 15], [68, 38, 55, 15], [68, 76, 55, 15]]);
+  assert.deepEqual(d.gisements.map(g => [g.x, g.y, g.parCellule, g.richesse10]), [[22, 57, 23, 15], [34, 36, 55, 15], [49, 57, 24, 20], [92, 57, 65, 15], [68, 38, 55, 15], [68, 76, 55, 15]]);   // (décision 253 a : le centre, 312 S, ne nourrit plus un camp toute la partie, et le flocon sous le cœur d'Azur, 845 S, le nourrit plus longtemps ; avant : 108 et 40)
   for (const g of d.gisements) assert.equal(monde.gisement[g.y * W + g.x], g.numero + 1);
 });
 
