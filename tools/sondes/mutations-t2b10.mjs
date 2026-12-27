@@ -67,7 +67,7 @@ const MUTATIONS = [
   ['P14', 'la Lame armée, le trait s\'efface', PR, "if (!vue || !ouverte[LAME] || etat?.lame !== true || etat.fantome)", 'if (true)', propose],
   ['P15', 'il couvre l\'aperçu d\'une coupe', PR, ' || etat.fantome) { guide', ') { guide', propose],
   ['P16', 'l\'écran ne le dessine pas', EC, '    if (trait !== null) tracerTraitPropose(ctx, camera, trait, d.e);', '', propose],
-  ['P17', 'il se dessine plein, comme celui qu\'on trace', TL, 'ligne(ctx, R.x0, R.y0, R.x1, R.y1, COULEURS_LAME.trait, TIRETS, e);', 'ligne(ctx, R.x0, R.y0, R.x1, R.y1, COULEURS_LAME.trait, PLEIN, e);', propose],
+  ['P17', 'il se dessine en tirets, comme un bras à recoudre', TL, 'ligne(ctx, R.x0, R.y0, R.x1, R.y1, COULEURS_LAME.trait, PLEIN, e);\n  ligne(', 'ligne(ctx, R.x0, R.y0, R.x1, R.y1, COULEURS_LAME.trait, TIRETS, e);\n  ligne(', propose],
   ['P18', 'qui suit l\'écran ne la joue pas', SU, 'else donner(c); return; }', 'return; }', propose],
   // A : le trait de la coupe d'Azur se dessine (224 d)
   ['A1', 'le trait dit aussi ce qui est caché', TR, '!morceauAPortee(l.x, l.y, l.x1, l.y1, L, vueDuJoueur, TRAIT)', '!morceauAPortee(l.x, l.y, l.x1, l.y1, L, () => true, TRAIT)', azur],

@@ -170,7 +170,7 @@ const MUTATIONS = [
   ['K14', 'le second cœur se dessine plein', LE, 'if (c.second) { ctx.fillStyle', 'if (false) { ctx.fillStyle', coeur],
   ['P1', 'un signe se pose sur le contact', SI, 'return auContact(x, y, o.l, o.h, loin) >= loin;', 'return true;', front],
   ['P2', 'un signe change de place à la première meilleure place', SI, 'PATIENCE = 10;', 'PATIENCE = 1;', front],
-  ['P3', 'un signe sous un panneau y reste sa seconde', SI, '(o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux))', 'o.cede', coupe],
+  ['P3', 'un signe sous un panneau y reste sa seconde', SI, '(o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux) || ', '(o.cede || ', coupe],
   ['P4', 'aucune réserve n\'est un panneau', SI, 'panneaux = reserves.n;', '', coupe],
   ['P5', 'les panneaux ne se mesurent que sous une bulle', 'src/interface/ecran-j2.js', ' || muets !== null || m.feuille != null);', ' || m.feuille != null);', ['tests/fenetre-s1.test.mjs']],
   ['T1', 'un contact sans perte se tait', SI, 'return frontCalme(soucheDe(vue, org));', 'return null;', front],

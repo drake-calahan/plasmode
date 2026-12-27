@@ -145,7 +145,7 @@ test('172 (c) 2 : sans Appel libre, le bouton de la Lame et sa ligne d\'aide le 
   // (208 b, 5, réponse du 26/12) la case garde son nom ; la ligne dit le reste (tests/mots-208.test.mjs) ; forme d'avant : « Lame chez toi » sur la case
   b.image(repos, false, 0); assert.equal(mot(), 'Lame');
   b.image(arme, false, 0); assert.equal(aide(), 'Sans Appel libre, la Lame ne coupe que ton corps.');
-  b.image(arme, false, 1); assert.equal(mot(), 'Lame'); assert.match(aide(), /gratuit chez toi, 1 Appel chez une rivale$/);
+  b.image(arme, false, 1); assert.equal(mot(), 'Lame'); assert.match(aide(), /Le tien : gratuit\. Une rivale : 1 Appel\.$/);   // (refondu, décision 244)
   assert.equal(aideOrdre({ arme: null, lame: false, jalons: [] }, 0), null);
   // la case d'un lecteur d'écran garde le nom de l'ordre et la cause
   b.image(repos, false, 0); assert.match(net(role(parent, 'ordre-lame').getAttribute('aria-label') ?? ''), /^Lame, sans Appel libre$/);

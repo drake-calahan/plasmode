@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { refusCoupe, traitALaPortee } from '../src/interface/offre.js';
 import { REFUS_ECRAN, texteCoupeRefusee } from '../src/interface/textes/ressenti.js';
-import { LAME_ECLAIREE } from '../src/interface/textes/ordres.js';
+import { aideLame } from '../src/interface/textes/ordres.js';
 import { tracerTraitLame } from '../src/interface/trace-lame.js';
 import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, republierTrame, creerJumelle, copierDans, avancerJumelle, empreintePartie, evenements } from '../src/jeu/partie.js';
 import { soumettre } from '../src/logique/monde.js';
@@ -115,6 +115,7 @@ test('224 (a) : à la croix du clavier, le second bout s\'essaie avant Entrée :
   const t = b.etat().boutTrait, c = traitALaPortee(b.vue, { type: 'couper', cible: AZUR, x0: 68, y0: 50, x1: 68, y1: 80 }); assert.deepEqual([t.x, t.y, t.valide, t.de, t.a], [68, 50, true, c.de, c.a]); assert.ok(t.a < 0.5);
   b.touche('Enter'); assert.equal(b.lances.length, 1); assert.deepEqual([b.lances[0].y0, b.lances[0].y1], [50, 80]);
 });
-test('224 (a) : la ligne de la Lame dit la règle, et ne dit plus que tout le trait coupe', () => {
-  assert.equal(net(LAME_ECLAIREE), 'Trace dans la lumière : la Lame s\'arrête à son bord · gratuit chez toi, 1 Appel chez une rivale');
+// (refondu, décision 244. Forme d'avant : « Trace dans la lumière : la Lame s'arrête à son bord · gratuit chez toi, 1 Appel chez une rivale » ; l'arrêt se dit quand il arrive, essai plus haut)
+test('224 (a), 244 : la ligne de la Lame dit le geste et ses deux prix, et ne dit pas que tout le trait coupe', () => {
+  assert.equal(net(aideLame(AZUR)), 'Trace un trait en travers d\'un bras. Le tien : gratuit. Azur : 1 Appel.'); assert.equal(net(aideLame()), 'Trace un trait en travers d\'un bras. Le tien : gratuit. Une rivale : 1 Appel.');
 });

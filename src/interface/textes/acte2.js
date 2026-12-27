@@ -4,7 +4,7 @@
 // relevé du lexique (Cueillir, Récolter, Piller, Retenue, colonie, lysat sont des termes ; « Cœurs repus », pluriel de
 // « Cœur repu »). Typographie d'Éveil : signe moins « − », virgule décimale, « ± 0 » pour zéro.
 import { rnd, dixieme, duree, feuilleCoeur as feuilleCoeurEveil } from './eveil.js';
-import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, TITRE_PREMIERE_FOIS, TITRE_PREMIERE_RENCONTRE, cellulesVues, ligneFaimRivale } from './acte1.js';
+import { virgule, AIDE_GESTES, nomSouche, PULSIONS, ACTIONS, signeEntier, TITRE_PREMIERE_FOIS, TITRE_PREMIERE_RENCONTRE, cellulesVues } from './acte1.js';
 
 const gele = o => Object.freeze(o);
 const signe = n => (n > 0 ? `+ ${n}` : n < 0 ? `− ${-n}` : '± 0');
@@ -484,14 +484,14 @@ export const pastilleTroc = tics => `Troc · ${secondes(tics)} s`;
  * La situation, dans cet ordre : son cœur à ta merci, le Pacte, le Pacte rompu, la proposition de Troc, épargnée, sinon
  * « ta rivale ».
  */
-export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0, faim = false } = {}, r, tic = 0) {
+export function feuilleRivaleActe2({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, genre = 0, repas = null } = {}, r, tic = 0) {
   const nom = nomSouche(souche), pacte = r.pacteFin > tic, rompu = !pacte && r.pacteRompuFin > tic;
   const situation = aMerci ? 'son cœur est à ta merci' : pacte ? 'en Pacte avec toi' : rompu ? 'Pacte rompu'
     : r.propose !== null ? 'elle te propose un Troc' : epargnee ? 'épargnée' : 'ta rivale';
   const vu = [`${nom} : ${situation}`, `${cellulesVues(cellules)} · Humeur ${signeEntier(humeur)}`];
   if (pacte) vu.push(`Pacte : encore ${duree(r.pacteFin - tic)}`);
   else if (rompu) vu.push(`Pacte rompu : encore ${duree(r.pacteRompuFin - tic)}`);
-  const pourquoi = faim ? [ligneFaimRivale(nom)] : [];   // (décision 168 d) sa faim d'abord
+  const pourquoi = repas !== null ? [repas] : [];   // (décisions 168 d et 244) son repas, ou sa faim, d'abord
   if (r.propose !== null) pourquoi.push(`Elle propose un Troc · encore ${secondes(r.propose.reste)} s`);
   pourquoi.push(`Elle prépare : ${nomAction(genre)}`);
   if (r.frontCommun.actif) pourquoi.push(ligneFrontCommun(r.frontCommun.part, r.frontCommun.seuil));

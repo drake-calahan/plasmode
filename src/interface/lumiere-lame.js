@@ -34,12 +34,12 @@ function refaire(vue, camera) {
   M.n = n; M.nb = nb;
 }
 
-/** (Décision 184 e) La lumière tombe-t-elle sur une cellule d'une rivale à cet instant ? La ligne d'aide de la Lame dit alors d'y passer. */
-export function eclaireRivale(vue) {
-  const { N, proprio, porteeLame } = vue;
-  if (porteeLame === undefined || vue.jetons[JE_LIBRES] <= 0) return false;
-  for (let i = 0; i < N; i++) if ((porteeLame[i] & ZONE) !== 0 && proprio[i] > JOUEUR && proprio[i] !== PROPRIO_MUR) return true;
-  return false;
+/** (Décisions 184 e et 244) La rivale sur qui la lumière tombe à cet instant, que nomme la ligne de la Lame ; 0 : aucune, ou deux. */
+export function rivaleEclairee(vue) {
+  const { N, proprio, porteeLame } = vue; let org = 0;
+  if (porteeLame === undefined || vue.jetons[JE_LIBRES] <= 0) return 0;
+  for (let i = 0; i < N; i++) if ((porteeLame[i] & ZONE) !== 0 && proprio[i] > JOUEUR && proprio[i] !== PROPRIO_MUR && proprio[i] !== org) { if (org > 0) return 0; org = proprio[i]; }
+  return org;
 }
 
 /** La lumière de la Lame armée, tracée dans `ctx` ; `echelle` : celle de l'écran (l'épaisseur du bord). */

@@ -21,7 +21,7 @@ import { filetUtile, tracerFilet } from './filet-coeur.js';
 import { tracerTraitPropose, tracerTraitsAnnonces } from './trace-lame.js';
 import { JE_LIBRES, OB_ID, OB_PROGRES, OBJECTIFS } from './lecteur-trame.js';
 import { creerBarre } from './barre.js';
-import { eclaireRivale, tracerLumiereLame } from './lumiere-lame.js';
+import { rivaleEclairee, tracerLumiereLame } from './lumiere-lame.js';
 import { creerMots } from './etiquettes.js';
 import { boitesAnnonces } from './annonces.js';
 import { bouton as texteBouton, ligneProfil, PIOCHE, AIDE_TITRE, RACCOURCIS, SIGNES_BOUTONS } from './textes/acte1.js';
@@ -309,6 +309,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
   }
 
   // ---------------------------------------------------------------- la toile
+  const soucheEclairee = vue => { const o = rivaleEclairee(vue); return o > 0 ? soucheDe(vue, o) : 0; };   // (244) celle que la ligne de la Lame nomme
   const p = { x: 0, y: 0 }, sortieCouches = {};
   // (contre-épreuve du lot C2) le contexte du dessin en cours : traits et etiquette sont faites une fois, pas à chaque dessin
   let ctx = null;
@@ -568,7 +569,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     attribut(hud, 'data-lame', B.lameArmee ? '1' : '0');   // (163 d) la Lame armée, les panneaux de texte laissent passer le trait (hud.js, STYLE_HUD)
     attribut(pouls, 'aria-pressed', m.pouls ? 'true' : 'false'); 
     if (!enBarre) { attribut(lame, 'data-armee', B.lameArmee ? '1' : '0'); attribut(lame, 'aria-pressed', B.lameArmee ? 'true' : 'false'); }
-    barreOrdres.image(etat ?? {}, !!m.pioche, vue ? vue.jetons[JE_LIBRES] : 1, vue !== null && vue !== undefined && etat?.lame === true && eclaireRivale(vue), m.propose ?? null);   // (S1-2c1) la barre et l'aide de l'ordre armé ; cachées sous la pioche
+    barreOrdres.image(etat ?? {}, !!m.pioche, vue ? vue.jetons[JE_LIBRES] : 1, vue !== null && vue !== undefined && etat?.lame === true ? soucheEclairee(vue) : 0, m.propose ?? null);   // (S1-2c1) la barre et l'aide de l'ordre armé ; cachées sous la pioche
     // les décisions de la feuille
     const D = m.feuille && Array.isArray(m.feuille.decisions) ? m.feuille.decisions : AUCUNE;
     ouvrir(cleDecisions);

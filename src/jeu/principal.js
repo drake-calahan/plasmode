@@ -44,7 +44,7 @@ import { creerHorloge, regler, ralentir, avancerHorloge, vitesseEffective, vites
 import { creerEnregistrement } from './enregistrement.js';
 import { creerRencontres } from '../interface/rencontres.js';
 import { creerPremieres } from '../interface/premieres.js';
-import { filetAvecBulle, filetUtile, prisesDuFilet } from '../interface/filet-coeur.js';
+import { boutsDuFilet, filetAvecBulle, filetUtile, prisesDuFilet } from '../interface/filet-coeur.js';
 import { avecAttente, ligneDuBas, bulleQuiReste } from '../interface/ligne-bas.js';
 import { creerPropositions } from '../interface/propositions.js';
 import { creerStockage, supportNavigateur } from './stockage.js';
@@ -667,12 +667,14 @@ async function demarrer() {
     if (entreeLentilles.carnet !== null) entreeLentilles.eviterRessenti.push(entreeLentilles.carnet);
     if (d.ligneDite) entreeLentilles.eviterRessenti.push(d.ligneDite);   // (211) ce que dit l'écran, écrit sur la table : un refus, ou « Aucun Appel : … » au portrait (ecran-j2.js)
     placesOuvertes(d, etat, entreeLentilles.eviterRessenti);   // (S1-2c2) la bande de l'aperçu, la feuille, la question
+    // (décision 244) le point de chaque flocon qui nourrit son cœur, au bout du filet, quand il se montre : une place gardée, pour les mots des trois toiles et la carte de lecture
+    const montreFilet = filetUtile(vue, etat, filetAvecBulle(bulleVue)); entreeSignes.bouts.length = 0; if (montreFilet) { boutsDuFilet(entreeSignes.bouts, vue, camera, d.e); for (const p of entreeSignes.bouts) entreeLentilles.eviterRessenti.push(p); }
     // (décision 227) le mot sous le doigt évite aussi les signes de l'image d'avant et leurs tiges, tracés par-dessus
     // (décision 236 c) et « Coupe ici », contre le trait que l'écran propose
     entreeLentilles.trait = rencontres ? propositions.trait(vue, etat, camera.echelle) : null; const ecrit = etat.ruban || entreeLentilles.trait !== null;   // (221 b)
     entreeLentilles.eviterRuban.length = 0; if (ecrit) { for (const p of entreeLentilles.eviterRessenti) entreeLentilles.eviterRuban.push(p); if (signesMontres) signes.prises(entreeLentilles.eviterRuban); }
     // et, s'il reste une place, le filet de ce qui nourrit son cœur, tracé par-dessus aussi
-    entreeLentilles.eviterFilet.length = 0; if (ecrit && filetUtile(vue, etat, filetAvecBulle(bulleVue))) { for (const p of entreeLentilles.eviterRuban) entreeLentilles.eviterFilet.push(p); prisesDuFilet(entreeLentilles.eviterFilet, d.e); }
+    entreeLentilles.eviterFilet.length = 0; if (ecrit && montreFilet) { for (const p of entreeLentilles.eviterRuban) entreeLentilles.eviterFilet.push(p); prisesDuFilet(entreeLentilles.eviterFilet, d.e); }
     entreeHud.vue = vue; entreeHud.etat = etat; entreeHud.ligne = ligne; entreeHud.temps = temps; entreeHud.disposition = d; entreeHud.emergences = actives;
     entreeHud.bulle = bulleVue; entreeHud.signes = signesMontres ? signes : null; entreeLentilles.muets = signesMontres ? signes.muets : null;
     // (lot U1d, U1-12) le modèle du HUD est fait entre la scène et son tracé (avantTrace) : les puces évitent les étiquettes
@@ -720,7 +722,7 @@ async function demarrer() {
     return mImage.emergences;
   }
   const vitesseEcran = { choisie: 1, effective: null }, entreeLentilles = { largeur: 0, hauteur: 0, emergences: null, eviter: [], echelle: 1, u1: false, azur: null, coeurPerdu: -1, avantTrace, ressenti: ressenti.modele, eviterRessenti: [], eviterRuban: [], eviterFilet: [], trait: null, carnet: null, sansTombe: false, muets: null }, sortieHud = {};
-  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null };   // reprise d'une image à l'autre
+  const entreeSignes = { vue: null, camera, d: null, m: null, s: null, temps: 0, modele: ressenti.modele, mots: ecranJ2 ? ecranJ2.mots() : null, noter: ecranJ2 ? ecranJ2.noter : null, bouts: [] };   // reprise d'une image à l'autre
   const COINS = ['lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage'];
   // (lot U1d, U1-12) l'Économie de la disposition u1 aussi
   const BANDEAU = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie'];   // les places du bandeau, que la toile évite

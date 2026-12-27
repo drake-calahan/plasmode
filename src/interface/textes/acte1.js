@@ -329,16 +329,22 @@ export const ligneForce = (force, tenue, ici = true) => {
 };
 // (décision 157 i ; avant : « Pas de contact : pousse jusqu'à elle pour mordre », à côté d'un bouton [Morsure] permis)
 export const sansContact = nom => `Pas encore de contact : une Morsure n'agit que là où ton corps touche ${nom}. Appelle-le d'abord près d'elle.`;
-/** (Décision 168 d) « Azur a faim : elle cherche un flocon. », en tête de « Pourquoi » dans sa feuille. */
+/** (Décision 168 d) « Azur a faim : elle cherche un flocon. », en tête de « Pourquoi » dans sa feuille ; (décision 244) quand aucun ne nourrit son cœur. */
 export const ligneFaimRivale = nom => `${nom} a faim : elle cherche un flocon.`;
+/**
+ * (Décision 244) À la même place, dès qu'un flocon nourrit son cœur, qu'elle ait faim ou non : d'où il mange, et combien. `n` : les points du filet que la carte montre avec sa feuille ; 0 : la feuille est
+ * ouverte sur son cœur, et le flocon est sous lui. `mange` : le même nombre qu'au panneau. Avant, la feuille disait « elle cherche un flocon » pendant qu'elle en mangeait un : quatre lecteurs sur quatre ne
+ * savaient pas d'où.
+ */
+export const ligneRepasRivale = (n, mange) => `Son cœur mange ${n === 0 ? 'ici' : n === 1 ? 'au bout du filet bleu' : 'aux bouts du filet bleu'} : encore ${mange}\u00a0S.`;
 // (S1-1d) `contact` : { pression, tenue, ici } de la cellule touchée (`ici`) ou de la plus pressée (null : pas de contact ; undefined : non
 // passé) ; `besoins` : la lentille Besoins allumée. Sous u1 sans elle, des mots. Avant, sous u1 : « Humeur − 1 · au plus + 5 »
 // et la ligne des pulsions, « U 0,0 · prix 0,0 ».
-export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false, contact, besoins = false, faim = false, cache = false } = {}) {
+export function feuilleRivale({ souche = 2, cellules = 0, humeur = 0, epargnee = false, aMerci = false, pulsions = [], genre = 0, U = 0, prix = 0, u1 = false, contact, besoins = false, repas = null, cache = false } = {}) {
   const nom = nomSouche(souche), etat = aMerci ? ' · son cœur est à merci' : epargnee ? ' · épargnée' : '';
   const vu = [`${nom} · ${cellulesVues(cellules)}${etat}`, u1 ? `Humeur ${signeEntier(humeur)} envers toi · au plus ${signeEntier(HUMEUR_BORNE).replace(' ', '\u00a0')}` : `Humeur ${signeEntier(humeur)}`];
-  // (décision 168 d) sa faim d'abord : c'est elle qui dit où elle va
-  const force = [...(faim ? [ligneFaimRivale(nom)] : []), ...(contact === undefined ? [] : [contact === null ? sansContact(nom) : ligneForce(contact.pression, contact.tenue, contact.ici !== false)])];
+  // (décisions 168 d et 244) son repas d'abord, ou sa faim : la ligne que hud.js lui donne
+  const force = [...(repas !== null ? [repas] : []), ...(contact === undefined ? [] : [contact === null ? sansContact(nom) : ligneForce(contact.pression, contact.tenue, contact.ici !== false)])];
   // U (l'utilité de l'action, champ 25) n'a pas de terme au lexique : elle ouvre sa ligne (rapport du lot I, au directeur)
   const chiffres = [PULSIONS.map((p, k) => `${p} ${virgule(pulsions[k] ?? 0)}`).join(' · ') + ' S en 60 s', `Elle prépare : ${nomAction(genre)}`, `U ${virgule(U)} · prix ${virgule(prix)}`];
   if (!u1) return { vu, pourquoi: [...force, ...chiffres] };

@@ -50,8 +50,8 @@ test('203-3, la feuille de son cœur : tes cellules contre lui, leur force et sa
   assert.deepEqual(pourquoi({ presse: null, reste: 0, compte: 3 }, COEUR), ['Son cœur n\'a plus de flocon : 3 s sur 6.', GESTE]);
   // la cellule pressée est tombée au pas qu'elle a fait compter, ou il a retrouvé à manger entre deux pas : le compte seul
   assert.deepEqual(pourquoi({ presse: null, compte: 3 }, COEUR), ['Son cœur : 3 s sur 6.', GESTE]);
-  // sa faim reste dite d'abord
-  assert.deepEqual(pourquoi({ faim: 1 }, COEUR).slice(0, 2), ['Azur a faim : elle cherche un flocon.', 'À son cœur : 2 cellules à toi, ta force 12 contre sa tenue 16.']);
+  // sa faim reste dite d'abord (refondu, décision 244 : quand aucun flocon ne le nourrit)
+  assert.deepEqual(pourquoi({ faim: 1, reste: 0 }, COEUR).slice(0, 2), ['Azur a faim : elle cherche un flocon.', 'À son cœur : 2 cellules à toi, ta force 12 contre sa tenue 16.']);
 });
 
 test('203-3, la feuille de son cœur : à deux cellules de lui au plus, et seulement s\'il est vu ; ailleurs, et à merci, la feuille d\'avant', () => {

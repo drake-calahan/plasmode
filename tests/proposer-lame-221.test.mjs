@@ -134,14 +134,15 @@ test('221 (b), 224 (e) : le trait proposé se dessine avec sa bulle, puis reste 
   assert.equal(voir(s, 605, { lame: true, fantome: { type: 'couper' } }), null, 'l\'aperçu montre la sienne'); assert.equal(voir(s, 610, {}), null, 'désarmée'); assert.equal(voir(u, 620, { lame: true }), null, 'rien à couper');
   const sans = creerPropositions({ notions: ['appel'] }); assert.equal(s.lire(v => sans.trait(v, { lame: true })), null, 'un lieu sans Lame');
 });
-test('221 (b) : à l\'écran, le trait proposé est en tirets vifs entre deux barres, du milieu d\'une case au milieu d\'une autre ; la page le lui donne', () => {
+// (refondu, décision 244 : plein. Forme d'avant : des tirets vifs, que quatre lecteurs sur quatre ont pris pour ceux d'un bras à recoudre)
+test('221 (b), 244 : à l\'écran, le trait proposé est plein entre deux barres, du milieu d\'une case au milieu d\'une autre ; la page le lui donne', () => {
   const s = scene(), t = trait(s).coupe, document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, d = { j2: true, u1: true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle });
   const camera = creerCamera({ largeur: s.L, hauteur: s.m.H }); redimensionner(camera, 1400, 966, { haut: 0, bas: 0, gauche: 0, droite: 0 }); hud.disposer(1400, 966, d); ecran.disposer(1400, 966, d);
   const image = trait => s.lire(v => { const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0; ecran.image({ boutons: { pouls: false, lame: false, lameArmee: false }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, v, camera, { lentille: 0, lame: false, fantome: null }, { trait }); return J2.appels.map(a => [...a]); });
   assert.equal(image(null).some(a => a[1] === COULEURS_LAME.trait), false); const l = image(t); let tirets = null, vif = false, p = null; const traits = [];
   for (const a of l) { if (a[0] === 'setLineDash') tirets = a[1]; else if (a[0] === '=strokeStyle') vif = a[1] === COULEURS_LAME.trait; else if (a[0] === 'moveTo') p = [a[1], a[2]]; else if (a[0] === 'lineTo' && vif) traits.push({ de: p, a: [a[1], a[2]], tirets: tirets.length > 0 }); }
   const px = (x, y) => { const q = { x: 0, y: 0 }; versEcranDans(camera, x + 0.5, y + 0.5, q); return [q.x, q.y]; }, pres = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1;
-  assert.equal(traits.length, 3); assert.deepEqual(traits.map(q => q.tirets), [true, false, false]); assert.ok(pres(traits[0].de, px(t.x0, t.y0)) && pres(traits[0].a, px(t.x1, t.y1)));
+  assert.equal(traits.length, 3); assert.deepEqual(traits.map(q => q.tirets), [false, false, false]); assert.ok(pres(traits[0].de, px(t.x0, t.y0)) && pres(traits[0].a, px(t.x1, t.y1)));
   for (const [k, bout] of [[1, traits[0].de], [2, traits[0].a]]) assert.ok(pres([(traits[k].de[0] + traits[k].a[0]) / 2, (traits[k].de[1] + traits[k].a[1]) / 2], bout), 'une barre à chaque bout');
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /entreeLentilles\.trait = rencontres \? propositions\.trait\(vue, etat, camera\.echelle\) : null[\s\S]+optionsEcranJ2\.trait = entreeLentilles\.trait;/);
 });

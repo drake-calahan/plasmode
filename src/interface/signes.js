@@ -57,6 +57,7 @@ const RANGS = Object.freeze({ goutte: rangDe('attend'), pause: rangDe('passe'), 
 const HAUT_ORDRE = SOMMET_EPINGLE, LARGE_ORDRE = 2 * RAYON_TETE;
 /** Un second cœur, en clé : une part porte 2000 et son numéro, le tien 2900 et son rang, le sien cette clé et sa cellule ; ses ordres, une autre ; le mot d'un combat, une autre encore. */
 const CLE_SECOND = 5e7, CLE_ORDRE = 2e7, CLE_MOT = 3e7, CLE_COUPE = 4e7;
+const AUCUN_BOUT = Object.freeze([]);
 /** (228 a) « Bras coupé » passe à une autre part quand elle est plus grosse d'un dixième. */
 const AVANCE_BRAS = 1.1;
 
@@ -97,7 +98,7 @@ export function creerSignes() {
   // les places que chaque genre préfère, autour de ce qu'il nomme : des écarts, dans l'ordre
   const SX = new Float64Array(128), SY = new Float64Array(128); let nSouhaits = 0;
   const annonces = { n: 0, lignes: [] }, enCours = { n: 0, lignes: [] }, rangs = new Int32Array(IA_LIGNES), presses = new Int32Array(Math.max(64, EP_LIGNES)), largeurs = new Map(); let toile = null;
-  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, vuAu = -1, heure = 0.5, pres = 0, textes = 0, textesPres = 0, panneaux = 0, rond0 = 0, rond1 = 0, fermes = 0;     // fermes : après elles, les croix, qu'une flèche ne fuit pas ; panneaux : tant de réserves, les premières, sont à l'écran et non à la carte ; de rond0 à rond1, ce sont des ronds
+  let vue = null, camera = null, e = 1, modele = null, scene = null, tic = -1, vuAu = -1, heure = 0.5, pres = 0, textes = 0, textesPres = 0, panneaux = 0, rond0 = 0, rond1 = 0, fermes = 0, bouts0 = 0;     // fermes : après elles, les croix, qu'une flèche ne fuit pas ; bouts0 : après elles, les points du filet (244) ; panneaux : tant de réserves, les premières, sont à l'écran et non à la carte ; de rond0 à rond1, ce sont des ronds
 
   const noms = creerNoms(), su = { scene: null, marques, contacts: front.modele.contacts, mots: null, textes: 0, e: 1 }, savoir = mots => { su.scene = scene; su.mots = mots; su.textes = textes; su.e = e; };
   const ecran = (x, y, q) => versEcranDans(camera, 2 * x + 1, 2 * y + 1, q, 0.5);
@@ -109,7 +110,7 @@ export function creerSignes() {
   // un mot que la carte écrit encore : il compte parmi les trois (204-1)
   const mot = b => { if (b === null || b === undefined || !(b.l > 0)) return; centre(b); textes++; ecrits.ajouter(b.x, b.y, b.l, b.h); if (proche(b.x, b.y, b.l, b.h)) textesPres++; };
   const PLACES = ['addition', 'alterne', 'tresor', 'objectif', 'menace', 'economie', 'lentille', 'temps', 'plus', 'moins', 'pouls', 'lame', 'barre', 'carnetPage', 'aide'], VRAIES = ['objectif', 'menace', 'economie'];
-  function reserver(s, m, d, mots) {
+  function reserver(s, m, d, mots, bouts) {
     reserves.n = ecrits.n = 0;
     for (let k = 0; k < PLACES.length; k++) if (PLACES[k] !== 'aide' || m.aide) coin(d.places[PLACES[k]]);
     if (d.vraies) for (let k = 0; k < VRAIES.length; k++) coin(d.vraies[VRAIES[k]]);
@@ -132,6 +133,8 @@ export function creerSignes() {
     // (228 b) « vide », au milieu de son flocon : il en est le dessin, et ne compte pas parmi les trois. (228 a) la croix d'un bras coupé
     if (s.vides) for (let k = 0; k < s.vides.length; k++) centre(s.vides[k]);
     fermes = reserves.n; if (s.ressenti) for (let k = 0; k < s.ressenti.traits.length; k++) { const q = s.ressenti.traits[k]; if (q.coupe) reserves.ajouter(q.xc, q.yc, 2 * DEMI_CROIX * e, 2 * DEMI_CROIX * e); }
+    // (décision 244) et le point de chaque flocon qui nourrit son cœur, au bout du filet, tant qu'il se montre
+    bouts0 = reserves.n; for (let k = 0; k < bouts.length; k++) coin(bouts[k]);
   }
 
   // ---------------------------------------------------------------- la place d'un signe
@@ -144,8 +147,8 @@ export function creerSignes() {
   const proche = (x, y, l, h) => { const r = (PRES_SIGNE * camera.echelle) ** 2; return auContact(x, y, l, h, r) < r; };
   const dehors = (x, y, l, h) => x < l / 2 + 2 || y < h / 2 + 2 || x > camera.largeurEcran - l / 2 - 2 || y > camera.hauteurEcran - h / 2 - 2;
   // la boîte de la marque, en (x, y), touche-t-elle une des `n` premières réserves ?
-  function touche(o, x, y, n) {
-    const R = reserves.t; for (let k = 0; k < n; k++) if (Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return true;
+  function touche(o, x, y, n, k0 = 0) {
+    const R = reserves.t; for (let k = k0; k < n; k++) if (Math.abs(x - R[4 * k]) < (o.l + R[4 * k + 2]) / 2 + 2 && Math.abs(y - R[4 * k + 1]) < (o.h + R[4 * k + 3]) / 2 + 2) return true;
     return false;
   }
   function libre(o, x, y, ecart = o.ecart) {
@@ -220,7 +223,7 @@ export function creerSignes() {
     else {
       const tient = libre(o, o.ax + o.dx, o.ay + o.dy); let mieux = !tient;
       for (let k = 0; tient && !mieux && !o.fidele && k < nSouhaits && k < o.souhait; k++) mieux = vaut(o, k);
-      if (!mieux) o.depuis = -1; else if (!tient && (o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux))) ou = chercher(o);   // un panneau la cache : elle n'attend pas sa seconde
+      if (!mieux) o.depuis = -1; else if (!tient && (o.cede || touche(o, o.ax + o.dx, o.ay + o.dy, panneaux) || touche(o, o.ax + o.dx, o.ay + o.dy, reserves.n, bouts0))) ou = chercher(o);   // un panneau la cache, ou elle couvre un point du filet, que ta Lame vient de montrer : elle n'attend pas sa seconde
       else if (o.depuis < 0 || o.depuis > tic) o.depuis = tic; else if (tic - o.depuis >= PATIENCE) ou = chercher(o);
     }
     if (ou >= 0) { o.dx = essai.x; o.dy = essai.y; o.souhait = ou; o.posee = true; o.depuis = -1; o.echelle = camera.echelle; }
@@ -567,7 +570,7 @@ export function creerSignes() {
   function poser(entree) {
     vue = entree.vue; camera = entree.camera; e = entree.d.e > 1 ? entree.d.e : 1; modele = entree.modele; scene = entree.s; tic = vue.tic; vuAu = entree.vuAu ?? tic; heure = entree.temps ?? tic / 10; pres = textes = textesPres = 0; ordre.length = 0; pose.length = 0;
     for (let k = 0; k < marques.length; k++) marques[k].demandee = false;
-    front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null);
+    front.lire(vue); reserver(entree.s, entree.m, entree.d, entree.mots ?? null, entree.bouts ?? AUCUN_BOUT);
     // la dernière image a montré celles-ci : une marque qui naît ne prend pas leur place
     for (let k = 0; k < marques.length; k++) { const o = marques[k]; if (!o.montree) continue; ecran(o.wx, o.wy, p); o.x = p.x + o.dx; o.y = p.y - o.oy + o.dy; o.demandee = true; }
     demanderTout();

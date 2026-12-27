@@ -1960,14 +1960,14 @@ export function creerControle({
     return bouge;
   }
 
-  // (218 b) Son cœur est-il là où tu regardes ? Sa feuille ouverte sur lui, sinon le point de la souris ou du doigt dans son anneau, sinon la croix du clavier sur sa cellule : le dernier des deux
+  // (218 b) Son cœur est-il là où tu regardes ? Sa feuille ouverte (244 : où que tu l'aies touchée ; elle dit d'où il mange), sinon le point de la souris ou du doigt dans son anneau, sinon la croix du clavier sur sa cellule : le dernier des deux
   // qui a bougé. La carte montre alors d'où il mange (filet-coeur.js), comme sous l'Objectif. Rien d'alloué : lu à chaque image
   let surCoeurAzur = false, surObjectif = false;
   const ici218 = new PointEcran();
   function sousSonCoeur() {
     const i = vue === null || !j2 ? -1 : coeurAzur(vue); if (i < 0) return false;
     const x = i % vue.W, y = (i - x) / vue.W;
-    if (feuille !== null && feuille.genre === 'rivale' && feuille.x === x && feuille.y === y) return true;
+    if (feuille !== null && feuille.genre === 'rivale' && feuille.org === vue.proprio[i]) return true;
     if (parCroix) return croix !== null && croix.x === x && croix.y === y;
     if (pointe === null) return false;
     versEcranDans(camera, x + 0.5, y + 0.5, ici218); return Math.hypot(pointe.x - ici218.x, pointe.y - ici218.y) <= PORTEE_COEUR;

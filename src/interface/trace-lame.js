@@ -44,12 +44,15 @@ export function tracerTraitsAnnonces(ctx, camera, vue, e = 1) {
     ctx.strokeStyle = COULEURS_LAME.sienne; ctx.lineWidth = LARGE_RAIL * e; ctx.beginPath(); ctx.moveTo(A.x0 - nx, A.y0 - ny); ctx.lineTo(A.x1 - nx, A.y1 - ny); ctx.moveTo(A.x0 + nx, A.y0 + ny); ctx.lineTo(A.x1 + nx, A.y1 + ny); ctx.stroke();
   }
 }
-/** (Décision 221 b) Le trait que l'écran propose, `c` en cellules : des tirets vifs entre deux barres en travers. Celui que tu traces est plein : l'un montre par où, l'autre ce qui coupera. */
+/**
+ * (Décision 221 b) Le trait que l'écran propose, `c` en cellules, entre deux barres en travers. (Décision 244) Plein, comme celui que tu traces : les tirets vifs d'avant se prenaient pour ceux d'un
+ * bras à recoudre (ressenti.js), quatre lecteurs sur quatre. Des tirets, il n'en reste ici que de pâles, sous le doigt : là où ta Lame ne coupera pas.
+ */
 export function tracerTraitPropose(ctx, camera, c, e = 1) {
   versEcranDans(camera, 2 * c.x0 + 1, 2 * c.y0 + 1, p, 0.5); R.x0 = p.x; R.y0 = p.y; versEcranDans(camera, 2 * c.x1 + 1, 2 * c.y1 + 1, p, 0.5); R.x1 = p.x; R.y1 = p.y;
   const dx = R.x1 - R.x0, dy = R.y1 - R.y0, l = Math.hypot(dx, dy); if (!(l > 0)) return;
   const bx = -BARRE * e * dy / l, by = BARRE * e * dx / l;
-  ligne(ctx, R.x0, R.y0, R.x1, R.y1, COULEURS_LAME.trait, TIRETS, e);
+  ligne(ctx, R.x0, R.y0, R.x1, R.y1, COULEURS_LAME.trait, PLEIN, e);
   ligne(ctx, R.x0 - bx, R.y0 - by, R.x0 + bx, R.y0 + by, COULEURS_LAME.trait, PLEIN, e); ligne(ctx, R.x1 - bx, R.y1 - by, R.x1 + bx, R.y1 + by, COULEURS_LAME.trait, PLEIN, e);
   ctx.setLineDash(PLEIN);
 }

@@ -157,14 +157,15 @@ function modele([L, H], etat, { vivres, notions = ['morsure'], plus = {} } = {})
   const c = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }), d = disposition(L, H, { j2: true, u1: true }); redimensionner(c, L, H, d.marges); poserBoite(c, { cx: 52, cy: 52, rayon: 50 });
   return modeleHud({ vue: v, etat, camera: c, disposition: d, notions });
 }
+// (refondu, décision 244 : « elle cherche un flocon » ne se dit que si aucun ne nourrit son cœur ; forme d'avant : dès qu'elle a faim, 39 S sous elle ou pas)
 test('168 (d) : « Azur a faim » se lit en tête de « Pourquoi » dans sa feuille, aux trois tailles ; repue, ou sans son cœur en vue, rien', () => {
   const feuille = { genre: 'rivale', org: 2, x: AZUR[0][0], y: AZUR[0][1] };
   for (const taille of TAILLES) {
     const f = vivres => modele(taille, { feuille }, { vivres }).feuille.pourquoi.map(net), ou = taille.join(' × ');
-    const faim = f([39, 1, 1, 0]), repue = f([520, 1, 0, 0]);
+    const faim = f([0, 0, 1, 0]), repue = f([520, 1, 0, 0]);
     assert.equal(faim[0], 'Azur a faim : elle cherche un flocon.', ou); conforme(faim[0]);
     assert.deepEqual(faim.slice(1), repue, `${ou} : le reste de la feuille ne change pas`); assert.ok(!repue.join(' ').includes('a faim'), ou);
-    assert.ok(!f(undefined).join(' ').includes('a faim'), `${ou} : d'une trame sans ses vivres`); assert.ok(!f([39, 1, 1, -1]).join(' ').includes('a faim'), `${ou} : son cœur n'est pas vu`);
+    assert.ok(!f(undefined).join(' ').includes('a faim'), `${ou} : d'une trame sans ses vivres`); assert.ok(!f([39, 1, 1, 0]).join(' ').includes('a faim'), `${ou} : il en mange un`); assert.ok(!f([0, 0, 1, -1]).join(' ').includes('a faim'), `${ou} : son cœur n'est pas vu`);
   }
 });
 

@@ -80,7 +80,8 @@ test('218 (b) : sur son cœur, à la souris, au doigt et au clavier, l\'écran l
   for (const genre of ['souris', 'doigt']) {
     const v = vue({ epingles: [{ numero: 3, x: 76, y: 60, t0: 100, type: 2 }] }), d = doigt(v, { genre, camera: { cx: 68, cy: 56, echelle: 6.5, palier: 1 }, page: {} }), c = d.ecran(...COEUR);
     const t = d.toucher(c); assert.equal(t.etat.feuille?.genre, 'rivale'); assert.equal(t.ctl.etat().surCoeurAzur, true, `${genre} : sa feuille, ouverte à son cœur`);
-    assert.equal(d.toucher(d.ecran(76, 74)).ctl.etat().surCoeurAzur, false, `${genre} : sa peau, loin de son cœur`);
+    // (refondu, décision 244 : sa feuille dit d'où son cœur mange, et la carte le montre, où qu'on l'ait touchée. Forme d'avant : sur son cœur seulement)
+    const peau = d.toucher(d.ecran(76, 74)); assert.equal(peau.etat.feuille?.genre, 'rivale'); assert.equal(peau.ctl.etat().surCoeurAzur, true, `${genre} : sa peau, loin de son cœur`); peau.ctl.bouton('fermer'); peau.ctl.image(9000, 0); assert.equal(peau.ctl.etat().surCoeurAzur, false, `${genre} : fermée`);
   }
   const v = vue(), d = doigt(v, { camera: { cx: 68, cy: 56, echelle: 6.5, palier: 1 }, page: {} }), c = d.ecran(...COEUR), { ctl } = d.toucher(d.ecran(40, 30)); let t = 9000;
   ctl.bouton('fermer'); const survol = ([x, y]) => { ctl.gestes.pointeur({ phase: 'bouge', id: 1, x, y, t: t += 40, genre: 'souris', bouton: -1 }); ctl.image(t, 0); return [ctl.etat().surCoeurAzur, ctl.version()]; };
@@ -145,7 +146,7 @@ test('227 : le mot du trait que tu traces se met hors du filet, quand il reste u
   assert.ok(changes >= 5, `${changes} sur ${n}`);
   // aucune place hors du filet : il se met où les signes ne passent pas
   const partout = [{ x: 0, y: 0, l: 823, h: 707 }], signe = [{ x: 390, y: 200, l: 20, h: 125 }]; assert.deepEqual(ecrit(400, 340, signe, [...signe, ...partout]), ecrit(400, 340, signe, [])); assert.notDeepEqual(ecrit(400, 340, signe, []), ecrit(400, 340, [], []));
-  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(ecrit && filetUtile\(vue, etat, filetAvecBulle\(bulleVue\)\)\) \{ for \(const p of entreeLentilles\.eviterRuban\) entreeLentilles\.eviterFilet\.push\(p\); prisesDuFilet\(entreeLentilles\.eviterFilet, d\.e\); \}/);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /const montreFilet = filetUtile\(vue, etat, filetAvecBulle\(bulleVue\)\);[\s\S]+if \(ecrit && montreFilet\) \{ for \(const p of entreeLentilles\.eviterRuban\) entreeLentilles\.eviterFilet\.push\(p\); prisesDuFilet\(entreeLentilles\.eviterFilet, d\.e\); \}/);
 });
 
 // (décision 227, vu sur la vraie page à 1 400 px : le bord de la lumière de la Lame posait un accent sur « Coupe ») la toile de l'écran, au-dessus de celle du mot, lui laisse sa place
