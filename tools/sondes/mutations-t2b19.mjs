@@ -23,7 +23,7 @@ const MUTATIONS = [
   ['B3', 'une baisse à 0 se tait aussi', GA, '(sens === SENS_TRESOR.monte && nombre.startsWith(\'0 \'))', 'nombre.startsWith(\'0 \')', lot],
   ['B4', 'au téléphone, la ligne dit aussi où va le gain, qui a la sienne', GA, '(etroit && senSansJauge(sens)) || ', '', lot],
   ['B5', 'dix se prend pour zéro', GA, 'nombre.startsWith(\'0 \')', 'nombre.includes(\'0 \')', lot],
-  ['C1', 'la case garde son dessin sans compte', BA, 'f.signe.textContent = prive.compte; ', '', lot],
+  ['C1', 'la case garde son dessin sans compte', BA, 'f.signe.textContent = insecable(prive.compte); ', '', lot],
   ['C2', 'l\'Appel venu, son dessin ne revient pas', BA, 'else { dessiner(document, f.signe, f.c.signe); if', 'else { if', lot],
   ['C3', 'son compte ne passe pas à la barre', E2, 'm.propose ?? null, m.bandeau?.attente ?? -1);', 'm.propose ?? null);', lot],
   ['C4', 'un Appel qu\'un autre attend compte pour libre', HU, 'f >= 0 && vue.jetons[b + JE_X] < 0 && (fin < 0', 'f >= 0 && (fin < 0', lot],

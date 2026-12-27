@@ -129,7 +129,7 @@ export function creerBarre({ document, parent, avant = null, controle, placer, b
       attribut(f.b, 'data-prive', prive !== null ? '1' : '0');
       if (f.prive !== prive) {   // (249 c, 3) son compte prend la place de son dessin
         f.prive = prive; attribut(f.signe, 'data-compte', prive !== null ? '1' : '0');
-        if (prive !== null) { f.signe.textContent = prive.compte; f.b.setAttribute('aria-label', prive.nom); } else { dessiner(document, f.signe, f.c.signe); if (typeof f.b.removeAttribute === 'function') f.b.removeAttribute('aria-label'); }
+        if (prive !== null) { f.signe.textContent = insecable(prive.compte); f.b.setAttribute('aria-label', prive.nom); } else { dessiner(document, f.signe, f.c.signe); if (typeof f.b.removeAttribute === 'function') f.b.removeAttribute('aria-label'); }
       }
       montrer(f.touche, etat.clavier === true && f.c.lettre !== null);
       // (S1-2c2, 164 h) les raccourcis d'une lettre coupés, la case n'annonce plus la sienne et se prend par Tab
