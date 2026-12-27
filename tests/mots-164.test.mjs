@@ -63,8 +63,9 @@ function pasSeul({ tresor, surplus }) {
 // (refondu, lot T2b-1a, décision 191 a : au Dédale non plus il n'avance plus seul. Forme d'avant : « Ton cœur affamé avance seul, d'un pas par pouls : trop lent
 // pour sortir à temps. Mène-le : [Déplacer le cœur]. », sans « affamé » quand il n'avait pas faim ; la règle du mot « a faim » est la même ; puis, décision 197 a, l'ordre
 // est gratuit jusqu'au bout : « …, gratuit tant qu'il a faim. » et « …, gratuit tant qu'il en manque. » deviennent « …, c'est gratuit. »)
+// (refondu, lot T3-1, décisions 230 a et c : au Dédale un cœur qui a de quoi payer paie ses pas, affamé ou non, et on l'envoie plus loin que son corps. Forme d'avant : « …, c'est gratuit. »)
 test('164 (d) : « Ton cœur a faim », au Dédale, ne se dit que d\'un cœur qui a faim', () => {
-  const suite = ' Il ne bouge que si tu le mènes : [Déplacer le cœur], c\'est gratuit.', peu = `Peu de sucre arrive à ton cœur.${suite}`;
+  const suite = ' Il ne bouge que si tu le mènes : [Déplacer le cœur], même plus loin que ton corps.', peu = `Peu de sucre arrive à ton cœur.${suite}`;
   assert.equal(pasSeul({ tresor: 0, surplus: -4 }), `Ton cœur a faim.${suite}`);
   for (const o of [{ tresor: 31, surplus: -4 }, { tresor: 0, surplus: 12 }, { tresor: 40, surplus: 20 }]) assert.equal(pasSeul(o), peu, JSON.stringify(o));
   conforme(peu);

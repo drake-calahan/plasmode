@@ -133,9 +133,9 @@ test('S1 § 2.6 : « prendre » exige un gisement révélé et finit à la prise
 
 test('S1 § 2.6 et 158 b, d : la donnée `ordres` des lieux — la Route s\'ouvre au Détour (notion neuve, la troisième : J2-50) et reste ouverte à Premier contact et à La lampe ; Le dédale l\'ouvre ; ni l\'Éveil ni Carmin ; un ordre fermé dans le lieu : 34', () => {
   // refondu à la tâche S1-2a2 (décision 158 b et d : Relier s'ouvre au Détour et y reste ouvert dans les lieux suivants) ; forme d'avant :
-  // les mêmes listes sans 'relier'
+  // les mêmes listes sans 'relier' ; puis au lot T3-1 (décision 230 f : [Tenir] s'ouvre au Dédale), forme d'avant : la sienne sans 'tenir'
   const attendu = { eveil: ['prendre', 'explorer'], detour: ['prendre', 'explorer', 'route', 'relier'], contact: ['prendre', 'explorer', 'tenir', 'route', 'relier'],
-    lampe: ['prendre', 'explorer', 'tenir', 'route', 'relier'], dedale: ['prendre', 'explorer', 'route', 'relier'] };
+    lampe: ['prendre', 'explorer', 'tenir', 'route', 'relier'], dedale: ['prendre', 'explorer', 'tenir', 'route', 'relier'] };
   for (const [nom, ordres] of Object.entries(attendu)) assert.deepEqual(lireLieu(nom).ordres, ordres, nom);
   assert.equal(lireLieu('carmin').ordres, undefined, 'Carmin attend T3');
   for (const nom of ['eveil', 'carmin', ...LIEUX_ROUTE]) {
