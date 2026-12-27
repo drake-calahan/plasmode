@@ -105,14 +105,14 @@ export function glissePour(T, R, Z, bornes = null) {
 const VERS = Object.freeze([[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(Object.freeze));
 
 // ---------------------------------------------------------------- ce que l'écran annonce
-const POINT = { x: 0, y: 0 }, AUTOUR = 12;
+const POINT = { x: 0, y: 0 }, AUTOUR = 12, LARGEUR_PUCE = 40, LETTRE_PUCE = 7.4;   // px : autour d'une cellule ; une puce, ses bords et son écart, et une lettre
 const cellule = (camera, x, y) => { const p = versEcranDans(camera, 2 * x + 1, 2 * y + 1, POINT, 0.5); return [p.x, p.y]; };
-/** Ce qui couvre la carte pendant qu'une feuille est ouverte, dans `L` : la feuille ou la question, la bande de l'aperçu, la rangée de ses puces, les panneaux à leur taille vraie, les boutons. */
+/** Ce qui couvre la carte pendant qu'une feuille est ouverte, dans `L` : la feuille ou la question, la bande de l'aperçu, ses puces (au milieu de leur rangée), les panneaux à leur taille vraie, les boutons. */
 export function couvrants(d, m, L = []) {
   const P = d.places, V = d.vraies ?? null; L.length = 0;
   if (m.question) L.push(P.question ?? P.feuille); else if (m.feuille) L.push(P.feuille);
   if (m.fantome) L.push(zoneFantome(d, { x: 0, y: 0, l: 0, h: 0 }));
-  if (m.puces.length > 0 && !m.question) L.push(P.puces);
+  if (m.puces.length > 0 && !m.question) { let l = 0; for (const p of m.puces) l += (LARGEUR_PUCE + LETTRE_PUCE * (p.texte ?? '').length) * (d.e ?? 1); l = Math.min(l, P.puces.l); L.push({ x: P.puces.x + (P.puces.l - l) / 2, y: P.puces.y, l, h: P.puces.h }); }
   if (d.portrait) return L;   // ses panneaux et ses boutons sont hors du disque, sa zone
   for (const nom of ['objectif', 'economie', 'menace']) if (P[nom] && (nom !== 'menace' || m.menace) && (nom !== 'economie' || d.panneaux)) L.push(V !== null && V[nom].h > 0 ? V[nom] : P[nom]);
   if (!d.panneaux) L.push(P.addition, P.tresor);
@@ -122,11 +122,11 @@ export function couvrants(d, m, L = []) {
 /** Là où un trait se lit : la fenêtre au-dessus de la barre ; au portrait, le disque. */
 export const zoneCarte = d => ({ x0: 0, y0: d.portrait ? d.marges.haut : 0, x1: d.largeur, y1: d.hauteur - d.marges.bas });
 /**
- * Le trait que l'écran annonce et ce qui passe d'abord, en px à la vue du moment, null si rien n'est ouvert sur la carte : le chemin d'une épingle (celui d'une Route ou d'un Relier, sinon son trait
+ * Le trait que l'écran annonce et ce qui passe d'abord, `{ cle, trait }` en px à la vue du moment, null si rien n'est ouvert sur la carte : le chemin d'une épingle (celui d'une Route ou d'un Relier, sinon son trait
  * de service) et le tour que sa Poussée propose, le cœur et où il ira, la Lame, l'ordre qui attend la réponse à une question ; une autre feuille garde visible la cellule qu'elle lit, et la feuille
  * Traiter, ouverte d'elle-même, le bas du corps qu'elle montre (décision 148 b). `scene` : la dernière de lentilles.js ; `services` : ceux du ressenti.
  */
-export function annonce({ etat, vue, scene, services, camera, d, m }) {
+export function traitAnnonce({ etat, vue, scene, services, camera }) {
   const q = etat.question ?? null, f = q !== null || etat.feuille?.genre === 'pouls' ? null : etat.feuille ?? null, a = etat.fantome ?? null, O = scene?.ordres ?? null, lignes = [], cles = [];
   if (q === null && f === null && a === null) return null;
   const point = (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) { const p = cellule(camera, x, y); cles.push(p); return p; } return null; };
@@ -150,8 +150,19 @@ export function annonce({ etat, vue, scene, services, camera, d, m }) {
   else if (a !== null && Number.isFinite(a.x)) autour(a.x, a.y); else if (f !== null) autour(f.x, f.y);
   // une feuille qui suit ce qu'elle lit (un cœur, une épingle) reste la même quand il marche
   const cle = q !== null ? `question ${q.x} ${q.y}` : `${f?.genre} ${f?.numero ?? f?.org ?? f?.rang ?? `${f?.x} ${f?.y}`} ${a?.type} ${a?.x ?? a?.x0 ?? ''} ${a?.y ?? a?.y0 ?? ''}`;
-  return { cle, trait: semer(lignes, cles), rects: couvrants(d, m), zone: zoneCarte(d) };
+  return { cle, trait: semer(lignes, cles) };
 }
+/** Le même, avec ce qui le couvre et là où il se lit : ce que `voir` prend (creerVueFeuille). `d` : la disposition, `m` : le modèle du HUD. */
+export function annonce(o) { const A = traitAnnonce(o); return A === null ? null : { ...A, rects: couvrants(o.d, o.m), zone: zoneCarte(o.d) }; }
+/** Ajoute à `liste` les places du trait `T`, pour ce qui ne doit pas s'y poser (la bulle, `datees` de modeleHud) : une boîte tous les quatre points, LARGE px de chaque côté. */
+export function eviterTrait(T, liste) {
+  for (let k = 0; k < T.n; k += 4) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = k; i <= Math.min(k + 4, T.n - 1); i++) { x0 = Math.min(x0, T.x[i]); y0 = Math.min(y0, T.y[i]); x1 = Math.max(x1, T.x[i]); y1 = Math.max(y1, T.y[i]); }
+    liste.push({ x: x0 - LARGE, y: y0 - LARGE, l: x1 - x0 + 2 * LARGE, h: y1 - y0 + 2 * LARGE });
+  }
+  return liste;
+}
+const LARGE = 6;
 
 // ---------------------------------------------------------------- l'aller, le retour
 /** Un glissement, en ms ; et sa borne (garde-fou de 226 b, un quart de seconde) : l'image qui la passerait finit le mouvement. */

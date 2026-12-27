@@ -25,6 +25,8 @@ import { lireLieu } from '../automates/scriptes.mjs';
 import { journalDe } from './plaie-211.mjs';
 
 export const TAILLES = Object.freeze([[1400, 966], [823, 707], [390, 844]]);
+/** L'Objectif et l'Économie à leur taille vraie, `[l, h]`, lue sur la vraie page (partie 15, à 2:00) : ils grandissent avec leurs lignes, et la place de la disposition est plus petite. */
+const VRAIES = { 1400: { objectif: [300, 308], economie: [375, 303] }, 823: { objectif: [262, 214], economie: [277, 231] } };
 const INSTANTS = [600, 1200, 1800, 2400], PAS = 20, LETTRE = 6.6, INTERLIGNE = 17, LOIN = 25, PRES = 8;
 const centre = (camera, x, y) => versEcran(camera, x + 0.5, y + 0.5);
 /** La boîte du lieu, comme la page (boiteDe). */
@@ -59,8 +61,9 @@ export function mesurer(graine, palier = 1, { glisse = false } = {}) {
   /** Ouvre par `geste(c, ecran)` ce qui annonce, à chaque taille ; `lire(camera, o)` : le trait et son épingle à l'écran. */
   const voir = (quoi, geste, lire, ou) => {
     for (const [l, H] of TAILLES) {
-      const d = disposition(l, H, { j2: true, u1: true, barre }), camera = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }); redimensionner(camera, l, H, d.marges); poserBoite(camera, boite(vue)); if (palier > 1) { const q = centre(camera, ...xy(ou)); allerAuPalier(camera, palier, q.x, q.y); camera.cible = null; camera.echelle = echellePalier(camera, palier); camera.cx = xy(ou)[0] + 0.5; camera.cy = xy(ou)[1] + 0.5; } let fantome = null, t = 1000;
+      const d = disposition(l, H, { j2: true, u1: true, barre }), q0 = VRAIES[l], vraie = (n, droite) => { const p = d.places[n], [L0, h] = q0[n]; return { x: droite ? p.x + p.l - L0 : p.x, y: p.y, l: L0, h }; }, camera = creerCamera({ largeur: vue.W, hauteur: vue.H, j2: true }); redimensionner(camera, l, H, d.marges); poserBoite(camera, boite(vue)); if (palier > 1) { const q = centre(camera, ...xy(ou)); allerAuPalier(camera, palier, q.x, q.y); camera.cible = null; camera.echelle = echellePalier(camera, palier); camera.cx = xy(ou)[0] + 0.5; camera.cy = xy(ou)[1] + 0.5; } let fantome = null, t = 1000;
       const c = creerControle({ camera, notions, actes: source.actes, priorite: true, appelDroit: source.appelDroit === 1, hauteurFeuille: () => (glisse ? NaN : d.hauteur - d.places.feuille.y), lancerFantome: k => { fantome = lancerFantome(P, { ...k }, { mode: 'complet' }); ecrireFantome(P, fantome); } });
+      if (q0 !== undefined) d.vraies = { change: false, objectif: vraie('objectif', false), menace: { x: 0, y: 0, l: 0, h: 0 }, economie: vraie('economie', true) };
       const M = creerVueFeuille({ camera }); M.suivre(c.gestes);
       // ce que la page fait à chaque image (principal.js, ecran) : la feuille prend la hauteur de son contenu, puis la carte glisse
       const poser = () => { const e = c.etat(); if (glisse) resserrer(d, Infinity); const h = modeleHud({ vue, etat: e, camera, disposition: d, notions, actes: source.actes, priorite: true }), E = d.e ?? 1; if (h.fantome) d.bandeFantome = lignes(h.fantome.texte, (d.portrait ? d.places.feuille.l : d.places.puces.l) - 130 * E, E) * INTERLIGNE * E + 12;
@@ -76,7 +79,7 @@ export function mesurer(graine, palier = 1, { glisse = false } = {}) {
       else if (z !== null) {
         const E = d.e ?? 1; let bande = null, feuille = h.feuille !== null ? { ...f } : null;
         if (h.fantome) { bande = zoneFantome(d, {}); if (d.portrait && feuille !== null) { feuille.y = Math.max(f.y, bande.y + bande.h); feuille.h = Math.max(0, f.y + f.h - feuille.y); } }
-        const T = semer(z.trait), B = [...z.trait, ...z.epingle], cadre = [Math.min(...B.map(q => q.x)), Math.min(...B.map(q => q.y)), Math.max(...B.map(q => q.x)), Math.max(...B.map(q => q.y))].map(Math.round), part = g => (T.length === 0 ? 0 : Math.round(1000 * T.filter(g).length / T.length) / 1000), sous = q => dans(q, feuille) || dans(q, bande), Q = d.places, coins = ['objectif', ...(h.menace || !glisse ? ['menace'] : []), 'economie', ...(d.panneaux ? [] : ['addition', 'tresor']), 'pouls', 'lentille', 'moins', 'plus', 'pause', 'vitesse', 'barre'].map(n => Q[n]).filter(Boolean);
+        const T = semer(z.trait), B = [...z.trait, ...z.epingle], cadre = [Math.min(...B.map(q => q.x)), Math.min(...B.map(q => q.y)), Math.max(...B.map(q => q.x)), Math.max(...B.map(q => q.y))].map(Math.round), part = g => (T.length === 0 ? 0 : Math.round(1000 * T.filter(g).length / T.length) / 1000), sous = q => dans(q, feuille) || dans(q, bande), Q = d.places, coins = ['objectif', ...(h.menace || !glisse ? ['menace'] : []), 'economie', ...(d.panneaux ? [] : ['addition', 'tresor']), 'pouls', 'lentille', 'moins', 'plus', 'pause', 'vitesse', 'barre'].map(n => (d.vraies?.[n]?.h > 0 ? d.vraies[n] : Q[n])).filter(Boolean);
         S.push({ graine, tic: m.tic, taille: l, quoi, long: T.length, couvert: part(sous), panneau: part(q => !sous(q) && coins.some(r => dans(q, r))), hors: part(q => q.x < 0 || q.y < 0 || q.x >= l || q.y >= H), epingle: z.epingle.some(sous), glisse: Math.round(Math.hypot(camera.cx - depart.cx, camera.cy - depart.cy) * camera.echelle), feuille: feuille === null ? 0 : feuille.h, bande: bande === null ? 0 : Math.round(bande.h), cadre, contenu: h.feuille === null ? 0 : hauteurContenu(h.feuille, d, !!h.fantome) });
         const r = S.at(-1), Z = zoneCarte(d), caches = [...couvrants(d, h), ...coins], loge = (dx, dy) => [...z.epingle, ...T].every(q => { const p = { x: q.x + dx, y: q.y + dy }; return p.x >= Z.x0 && p.y >= Z.y0 && p.x < Z.x1 && p.y < Z.y1 && !caches.some(o => dans(p, o)); });
         r.grand = true; for (let dx = -l; dx <= l && r.grand; dx += 10) for (let dy = -H; dy <= H && r.grand; dy += 10) if (loge(dx, dy)) r.grand = false;

@@ -60,7 +60,7 @@ import { creerCarnet, creerCarnetActe1, creerCarnetActe2, avecAnnonces, memoireL
 import { creerRessenti, direRessenti } from '../interface/ressenti.js';
 import { creerEcranJ2, carnetMontre } from '../interface/ecran-j2.js';
 import { suivreMiseAJour } from './mise-a-jour.js';
-import { annonce, creerHauteurFeuille, creerVueFeuille } from '../interface/vue-feuille.js';
+import { annonce, creerHauteurFeuille, creerVueFeuille, eviterTrait, traitAnnonce } from '../interface/vue-feuille.js';
 import { distancesCorps, floconsFin, marquesDe, coeursVivants, creerSuiviAzur, suivreAzur, repereAzur } from '../interface/vue-ecran.js';
 import { politiqueEveil } from '../interface/automates/politique-eveil.js';
 import { politiqueMinimale } from '../interface/automates/politique-minimale.js';
@@ -619,7 +619,7 @@ async function demarrer() {
     cleNeuve[8] = choisie; cleNeuve[9] = ecartAffiche(choisie, effective) ? Math.round(effective * 10) : -1; cleNeuve[10] = enJeu ? 1 : 0; cleNeuve[11] = ligne ? ligne.fin : -1;
     cleNeuve[12] = rencontres ? rencontres.version() + 65536 * propositions.version() : 0;   // (U1-9) une bulle qui vient ou s'en va, (161 h) une proposition
     // (corrections de S1-1f, m6) et un panneau dont la taille mesurée change sous une bulle (ecran-j2.js) : la bulle le quitte
-    let pareil = !forcer && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true && !feuilleNeuve;
+    let pareil = !forcer && !feuilleNeuve && ligne === ligneVue && !controle.loupeOuverte() && d.vraies?.change !== true;
     for (let k = 0; pareil && k < 13; k++) pareil = cle[k] === cleNeuve[k];
     if (pareil) { survol.image(etat, camera, d.e, entreeLentilles.eviterRessenti, sceneVue); return ts; }
     cle.set(cleNeuve); ligneVue = ligne;
@@ -682,6 +682,8 @@ async function demarrer() {
     entreeHud.menaces = zonesMenace(s, entreeHud.menaces);
     // (décision 190 c) là où l'autre toile écrit le temps d'un geste d'Azur ou d'un scalpel : la bulle n'y va pas
     entreeHud.datees = entreeHud.bulle === null ? AUCUNE_DATEE : placesDatees(vue, camera, d.e, datees);
+    // (226 b) ni le trait qu'une feuille ouverte annonce
+    if (GLISSE && entreeHud.bulle !== null) { const A = traitAnnonce({ etat: entreeHud.etat, vue, scene: s, services: ressenti.modele.services, camera }); if (A !== null) eviterTrait(A.trait, datees); }
     // (corrections d'U1e, M1 de contre-u1e) les flocons de la scène, que la carte de lecture et sa loupe évitent (la liste
     // de la scène, reprise d'une image à l'autre)
     entreeHud.flocons = s.flocons ?? entreeHud.flocons;
