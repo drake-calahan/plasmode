@@ -2538,7 +2538,7 @@ function pucesEcranDans(vue, actives, camera, liste, reserve, etiquettes, places
       // (lot U1d, U1-12) jamais sur une étiquette plus forte (menace, objectif, cœur, Azur : les `fortes` premières)
       if (fortes > 0 && coupeFortes(b, etiquettes, fortes)) continue;
       if (coupePanneaux(b, places) || coupePosees(b, liste, n)) { sous = true; continue; }   // (S1-2c2) ni sous un panneau, ni sur un autre nom
-      if (garde !== null && !garde.libre(b, a.x, a.y)) { sous = true; continue; }
+      if (garde !== null && !garde.libre(b, a.x, a.y, n)) { sous = true; continue; }
       const dessus = surTonCoeur(b, vue, camera);   // (203 b) sur ton cœur, en dernier recours
       const r = recouvrement(b, etiquettes, places, liste, n) + (couvrePointe(b, actives, k, camera) ? 1 : 0) + (dessus ? SUR_COEUR : 0);
       if (r < moindre) { moindre = r; choisie = c; }

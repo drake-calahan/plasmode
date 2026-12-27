@@ -47,6 +47,8 @@ test('233 (a) : sa voie vient de se fermer, sans une mort : la souris le dit tou
 test('233 (a) : voie fermée, une mort ne compte qu\'un pouls ; et une voie qui s\'ouvre et se ferme sans qu\'il avance ne fait attendre la carte que dix secondes', () => {
   // sa dernière cellule tombe au tic 215 ; la voie reste libre jusqu'au tic 250, puis se ferme : au tic 275 la mort a un pouls, et c'est Azur qui barre
   const R = jouer(200, 340, t => (t < 215 ? { nee: true } : t < 250 ? {} : { azur: [...PLUS_LOIN, ...BARRE] })); assert.equal(R.find(r => r.t === 270).vrai, 'usure'); assert.equal(R.find(r => r.t === 330).vrai, 'rivale');
+  // sa voie s'est fermée une demi-seconde au tic 205 ; il avance d'une cellule au tic 290, et n'a plus de pas libre : l'attente repart de là
+  const F2 = jouer(200, 380, t => (t < 290 ? { azur: t >= 205 && t < 210 ? [...PLUS_LOIN, ...BARRE] : PLUS_LOIN } : { nee: true, sans: t - 290 })), neuf = F2.find(r => r.dit === 'rivale')?.t; assert.equal(neuf, 349);
   // libre une demi-seconde toutes les quatre secondes et demie, sans une mort
   const Q = jouer(200, 420, t => ((t - 200) % 45 < 5 ? {} : { azur: [...PLUS_LOIN, ...BARRE] })), dit = Q.find(r => r.dit === 'rivale')?.t; assert.ok(dit >= 205 + ARRET_SUCRE && dit <= 205 + ARRET_SUCRE + 40, `${dit}`); assert.equal(Q.at(-1).dit, 'rivale');
 });

@@ -455,7 +455,7 @@ const MUTATIONS = [
   ['Z11', 'un signe neuf naît sous lui, et il reste', NO, 'L.length = n; return ote;', 'return 0;', noms],
   ['Z12', 'la page ne refait pas le HUD sans lui', PJ, 'if (signes.image(ecranJ2.contexte(), entreeSignes) > 0) hud.image(m);', 'signes.image(ecranJ2.contexte(), entreeSignes);', noms],
   ['Z13', 'un signe s\'écarte de lui', SI, 'coin(m.bulle);   // (228 c)', 'coin(m.bulle); if (m.emergences) for (let k = 0; k < m.emergences.length; k++) coin(m.emergences[k].boite);   // (228 c)', noms],
-  ['Z18', 'il est un quatrième texte', NO, 'if (etat.textes >= TEXTES || azurLa(', 'if (azurLa(', noms],
+  ['Z18', 'il est un quatrième texte', NO, 'if (etat.textes + poses >= TEXTES || azurLa(', 'if (azurLa(', noms],
   ['Z14', 'son cœur vu plus tôt n\'a pas de première fois', SI, 'premiers[PERDU] = sorti; }', '}', coupes],
   ['Z15', 'sa bulle est vide', SI, 'o === presse || o === sorti ? azurIci()', 'o === presse ? azurIci()', coupes],
   ['Z16', 'elle ne passe jamais son tour', PR, '\'secondAzur\', \'coeurPerdu\', \'ordreAzur\', \'odeur\'].map', '\'secondAzur\', \'ordreAzur\', \'odeur\'].map', [...fois, ...coupes]],

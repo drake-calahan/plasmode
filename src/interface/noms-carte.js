@@ -13,7 +13,7 @@ const DEMI_COEUR = 9;
 // (204-1) trois textes sur la carte, noms compris (signes.js, TEXTES_MAX)
 const TEXTES = 3;
 
-/** `lire(vue, camera, etat, etiquettes)` : une image, sans rien allouer. `etat` : ce que les signes savent (`scene`, `marques`, `contacts`, `mots` : ceux de l'autre toile, `textes` : combien elles en portent, `e`). `libre(b, x, y)` : la boîte `b` (coin haut gauche, px) du nom d'une structure dont la pointe est à la cellule (x, y) y vaut-elle ? */
+/** `lire(vue, camera, etat, etiquettes)` : une image, sans rien allouer. `etat` : ce que les signes savent (`scene`, `marques`, `contacts`, `mots` : ceux de l'autre toile, `textes` : combien elles en portent, `e`). `libre(b, x, y)` : la boîte `b` (coin haut gauche, px) du nom d'une structure dont la pointe est à la cellule (x, y) y vaut-elle, `poses` autres noms déjà écrits ? */
 export function creerNoms() {
   const p = { x: 0.5, y: 0.5 }, noms = { lire, libre, oter }; let vue = null, camera = null, etat = null, mots = null, c = 1;
   function lire(v, cam, tout, etiquettes) { vue = v; camera = cam; etat = tout; mots = etiquettes; c = cam.echelle; return noms; }
@@ -27,8 +27,9 @@ export function creerNoms() {
     }
     return false;
   }
-  function libre(b, x, y) {
-    if (etat.textes >= TEXTES || azurLa(b, x, y)) return false; const { scene: s, marques, contacts: T, e } = etat, C = vue.coeurs;
+  // (T2b-13) `poses` : les noms de la même image comptent aussi ; forme d'avant : chacun se comptait seul, et deux noms sur deux comptes faisaient quatre textes
+  function libre(b, x, y, poses = 0) {
+    if (etat.textes + poses >= TEXTES || azurLa(b, x, y)) return false; const { scene: s, marques, contacts: T, e } = etat, C = vue.coeurs;
     for (let k = 0; k < T.n; k++) { const i = T.t[k], u = i % vue.W; versEcranDans(camera, 2 * u + 1, 2 * ((i - u) / vue.W) + 1, p, 0.5); if (touche(b, p.x, p.y, c, c)) return false; }
     for (let r = 0; r < CO_LIGNES; r++) { const q = r * CO_LARGEUR; if (C[q + CO_X] < 0) continue; versEcranDans(camera, 2 * C[q + CO_X] + 1, 2 * C[q + CO_Y] + 1, p, 0.5); if (touche(b, p.x, p.y, 2 * DEMI_COEUR * e, 2 * DEMI_COEUR * e)) return false; }
     if (s !== null) {
@@ -45,7 +46,7 @@ export function creerNoms() {
   /** Les signes de l'image posés : ôte de `L` (modeleHud, m.emergences) les noms que l'un d'eux couvre ; rend combien. */
   function oter(L) {
     if (vue === null || L === undefined || L === null) return 0; let n = 0;
-    for (let k = 0; k < L.length; k++) { const q = L[k]; if (q.cx === undefined || libre(q.boite, q.cx, q.cy)) L[n++] = q; }
+    for (let k = 0; k < L.length; k++) { const q = L[k]; if (q.cx === undefined || libre(q.boite, q.cx, q.cy, n)) L[n++] = q; }
     const ote = L.length - n; L.length = n; return ote;
   }
   return noms;

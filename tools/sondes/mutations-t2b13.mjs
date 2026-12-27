@@ -1,5 +1,5 @@
 // PLASMODE v2 — les mutations du lot T2b-13 (décisions 232 d et 233 du cahier du J3, § 0.114 et 0.115 ; docs/v2/s1/lot-t2b-13.md), sur le modèle de mutations-t2b4.mjs.
-// E : l'ordre d'Azur, ton épingle en bleu ; X : une seule croix ; C : un cœur d'Azur, vu, second, ou vu plus tôt ; R : le cercle en tirets, son départ seul ; P : « Son cœur n'est pas en vue » ; L : la page « Les signes » ; U : un bras qui s'use, ou dont la voie est barrée (233 a) ; J : le juge des vérités (233 b).
+// E : l'ordre d'Azur, ton épingle en bleu ; X : une seule croix ; C : un cœur d'Azur, vu, second, ou vu plus tôt ; R : le cercle en tirets, son départ seul ; P : « Son cœur n'est pas en vue » ; L : la page « Les signes » ; U : un bras qui s'use, ou dont la voie est barrée (233 a) ; J : le juge des vérités (233 b) ; N : deux noms de structure à la fois (204-1).
 // Relevé : docs/v2/s1/releves/t2b13-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b13.mjs <copie> [--json] [--seules=E1,X2,…]
@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const DE = 'src/interface/dessins-signes.js', SI = 'src/interface/signes.js', RE = 'src/interface/ressenti.js', LE = 'src/interface/lentilles.js', CP = 'src/interface/coeur-perdu.js', VU = 'src/interface/vue-ecran.js';
-const TS = 'src/interface/textes/signes.js', A1 = 'src/interface/textes/acte1.js', HU = 'src/interface/hud.js', VA = 'src/interface/vivres-azur.js', PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', PJ = 'src/jeu/principal.js', AR = 'src/interface/arret.js', VE = 'tools/sondes/verites-204.mjs';
-const signes = ['tests/signes-azur-232.test.mjs'], coeur = ['tests/coeur-azur-232.test.mjs'], usure = ['tests/usure-233.test.mjs'], arret = [...usure, 'tests/arret-183.test.mjs'];
+const TS = 'src/interface/textes/signes.js', A1 = 'src/interface/textes/acte1.js', HU = 'src/interface/hud.js', VA = 'src/interface/vivres-azur.js', PR = 'src/interface/premieres.js', LS = 'src/interface/legende-signes.js', PJ = 'src/jeu/principal.js', AR = 'src/interface/arret.js', VE = 'tools/sondes/verites-204.mjs', NO = 'src/interface/noms-carte.js';
+const signes = ['tests/signes-azur-232.test.mjs'], coeur = ['tests/coeur-azur-232.test.mjs'], usure = ['tests/usure-233.test.mjs'], arret = [...usure, 'tests/arret-183.test.mjs'], noms = ['tests/noms-228.test.mjs'];
 
 const MUTATIONS = [
   ['E1', 'sa tête est plus petite que la tienne', DE, 'RAYON = RAYON_TETE / DEMI_EPINGLE', 'RAYON = 0.7 * RAYON_TETE / DEMI_EPINGLE', signes],
@@ -89,6 +89,8 @@ const MUTATIONS = [
   ['J3', 'il compte toute cellule morte du bras', VE, ' && D[i] >= 0 && D[i] < loin && PAS', ' && PAS', usure],
   ['J4', 'il compte celles qui meurent de faim', VE, ' && PAS.some(([dx, dy]) => a[i + dx + dy * large] === AZUR)) n++;', ') n++;', usure],
   ['J5', 'un bras qui gagne est retenu', VE, '((b.touche || b.tuees > 0) && b.gagne <= 0)', '((b.touche && b.gagne <= 0) || b.tuees > 0)', usure],
+  ['N1', 'le HUD propose chaque nom comme s\'il était seul', HU, '!garde.libre(b, a.x, a.y, n)', '!garde.libre(b, a.x, a.y)', noms],
+  ['N2', 'deux noms et deux comptes', NO, 'etat.textes + poses >= TEXTES', 'etat.textes >= TEXTES', noms],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
