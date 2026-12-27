@@ -164,12 +164,12 @@ export const JEUX = Object.freeze({
 /**
  * Une variante par son nom : celles de JEUX, ou un plan, `x<ordre>b<bras>` et ses suites : `x12783b1-g5-c2-po` prend les gisements 1, 2, 7, 8 puis 3, un Appel à la fois, pille les cinq derniers pouls
  * sans passer sous la garde (`p5` : sans garde), voue une seconde Citerne (`sc` : aucune), et dépense son Trésor en Poussées. `phrase` : il suit la phrase de l'examen (prevoirExamen) ; `r24` : il laisse d'abord repousser
- * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen ; `paie` : trois paiements au lieu de l'examen.
+ * ses colonies, à [Cueillir], depuis le 24e pouls avant l'examen ; `paie` : trois paiements au lieu de l'examen ; `t8` : là où le lieu ouvre [Tenir], il le pose sur le gisement 8 dès qu'il le touche.
  */
 export function jeuDe(nom) {
   if (Object.hasOwn(JEUX, nom)) return JEUX[nom]; const [tete, ...reste] = nom.split('-'), t = /^x([1-8]+)b([1-4])$/.exec(tete), suites = t === null ? [tete, ...reste] : reste;
   const J = t === null ? {} : { plan: { ordre: [...t[1]].map(Number), bras: Number(t[2]) } };
-  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie') J[f] = true; else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else return null; }
+  for (const f of suites) { const q = /^([gp])(\d+)$/.exec(f); if (q !== null) { J.moisson = Number(q[2]); if (q[1] === 'g') J.garde = 68; } else if (f === 'c2') J.secondeCiterne = true; else if (f === 'sc') J.sansCiterne = true; else if (f === 'po') J.pousse = true; else if (f === 'scelle' || f === 'raid' || f === 'phrase' || f === 'paie') J[f] = true; else if (/^r\d+$/.test(f)) J.repos = Number(f.slice(1)); else if (/^t[1-8]+$/.test(f)) J.tient = [...f.slice(1)].map(Number); else return null; }
   return J;
 }
 const FIN = 7200, FAIM = 3, AVANT = 30, CARMIN_COLONIES = [C1, C2];
@@ -190,15 +190,19 @@ function envoyerCoeur(vue, sortie, m) {
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const j = i + v * W + u; if (P[j] === 1 && !de.has(j)) { de.set(j, de.get(i) + 1); file.push(j); } }
   }
 }
+// (une de ses cellules au moins sur ce gisement)
+function touche(vue, c) {
+  const R = rayonDe(vue.gisements[c.ligne * GI_LARGEUR + GI_TENU_RAYON]);
+  for (let y = c.y - R; y <= c.y + R; y++) for (let x = c.x - R; x <= c.x + R; x++) if ((x - c.x) ** 2 + (y - c.y) ** 2 <= R * R && vue.proprio[y * vue.W + x] === 1) return true;
+  return false;
+}
 // (un plan : au plus `bras` gisements à la fois, dans l'ordre ; ce qu'il touche déjà pousse seul et ne compte pas ; une épingle qui ne sert plus se lève)
 function suivrePlan(vue, sortie, m) {
-  const { ordre, bras } = m.jeu.plan, E = vue.epingles, W = vue.W, garde = new Set(), veut = []; let libres = jetonsLibres(vue);
+  const { ordre, bras } = m.jeu.plan, E = vue.epingles, garde = new Set(), veut = []; let libres = jetonsLibres(vue);
   for (const n of ordre) {
     if (veut.length >= bras) break; const c = cibleGisement(vue, n); if (c === null) continue;
     if (c.ligne >= 0) {
-      const b = c.ligne * GI_LARGEUR, R = rayonDe(vue.gisements[b + GI_TENU_RAYON]); if (tenu(vue, c.ligne) || !(vue.gisements[b + GI_RESTE] > 0)) continue;
-      let touche = false; for (let y = c.y - R; y <= c.y + R && !touche; y++) for (let x = c.x - R; x <= c.x + R; x++) if ((x - c.x) ** 2 + (y - c.y) ** 2 <= R * R && vue.proprio[y * W + x] === 1) { touche = true; break; }
-      if (touche) continue;
+      if (tenu(vue, c.ligne) || !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0) || touche(vue, c)) continue;
     }
     veut.push(c);
   }
@@ -210,11 +214,22 @@ function suivrePlan(vue, sortie, m) {
   if (m.jeu.pousse && libres > 0 && garde.size > 0 && vue.coeurs[CO_TRESOR] >= 15) sortie.push({ type: 'pousser', epingle: E[[...garde][0] * EP_LARGEUR + EP_NUMERO] });
   for (let q = 0; q < EP_LIGNES; q++) if (E[q * EP_LARGEUR + EP_NUMERO] !== VIDE && !garde.has(q)) sortie.push({ type: 'rappeler', epingle: E[q * EP_LARGEUR + EP_NUMERO] });
 }
+// ([Tenir] sur un gisement que son corps touche : une épingle, un jeton, tant qu'elle est là)
+function tenirSesColonies(vue, sortie, m) {
+  let libres = jetonsLibres(vue) - sortie.filter(c => c.type === 'appeler' || c.type === 'pousser').length;
+  for (const n of m.jeu.tient) {
+    const c = cibleGisement(vue, n); if (c === null || c.ligne < 0 || !(vue.gisements[c.ligne * GI_LARGEUR + GI_RESTE] > 0) || !touche(vue, c)) continue; let la = -1;
+    for (let q = 0; q < EP_LIGNES; q++) { const b = q * EP_LARGEUR; if (vue.epingles[b + EP_NUMERO] !== VIDE && (vue.epingles[b + EP_X] - c.x) ** 2 + (vue.epingles[b + EP_Y] - c.y) ** 2 <= 9) la = q; }
+    if (la >= 0) { const e = vue.epingles[la * EP_LARGEUR + EP_NUMERO]; for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'rappeler' && sortie[k].epingle === e) sortie.splice(k, 1); if (vue.epingles[la * EP_LARGEUR + EP_TYPE] !== TYPES_EPINGLE.tenir) sortie.push({ type: 'remplacer', epingle: e, x: c.x, y: c.y, ordre: 'tenir' }); }
+    else if (libres > 0) { sortie.push({ type: 'appeler', x: c.x, y: c.y, typeAppel: 'gisement', ordre: 'tenir' }); libres--; }
+  }
+}
 /** La politique du Scripté de Carmin, et ce que la variante `jeu` y change. */
 function politique(vue, distances, sortie, m) {
   const n = politiqueCarmin(vue, distances, sortie, m), J = m.jeu;
   if (!decide(vue.tic) || (n > 0 && sortie[0].type === 'pioche')) return n;
   if (J.plan !== undefined) { for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'appeler' || sortie[k].type === 'remplacer') sortie.splice(k, 1); suivrePlan(vue, sortie, m); }
+  if (J.tient !== undefined && m.tenir) tenirSesColonies(vue, sortie, m);
   if (J.moisson !== undefined && vue.tic >= FIN - 60 * J.moisson - 1) {
     for (let k = sortie.length - 1; k >= 0; k--) if (sortie[k].type === 'retenue') sortie.splice(k, 1);
     for (const c of CARMIN_COLONIES) {
@@ -243,7 +258,7 @@ function politique(vue, distances, sortie, m) {
 }
 // (le monde de la partie en cours, pour ce que la phrase lit et que la trame ne porte pas encore : la demande)
 const YEUX = { monde: null, dit: null, dits: [], but: 0 };
-const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), vers: -1, yeux: YEUX, pille: new Set() });
+const memoireDe = (jeu, lieu) => Object.assign(creerMemoireCarmin({ ...(jeu.cran === undefined ? {} : { cran: jeu.cran }), ...(jeu.sansCiterne ? { sansCiterne: true } : {}), ...(jeu.secondeCiterne ? { secondeCiterne: true } : {}) }), { jeu, coeur: lieu.notions.includes('deplacerCoeur'), tenir: lieu.aides.includes('tenir'), vers: -1, yeux: YEUX, pille: new Set() });
 // (les deux bras de tools/automates/scriptes.mjs et de politiques-ecran.js, pour une politique qui n'est pas la leur)
 function scripteDe(jeu, lieu) {
   const lecteur = creerLecteur(), sortie = [], m = memoireDe(jeu, lieu); let distances = new Int32Array(0);
