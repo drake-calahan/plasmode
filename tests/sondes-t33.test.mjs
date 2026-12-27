@@ -18,3 +18,21 @@ test('« Ensuite : 7 S de moins par pouls, ce bras mangeait. », sur 200 parties
   // la ligne muette : ce qu'elle tait vaut moins de 2 S, 42 fois sur 50
   assert.deepEqual([r['mange tu'].n, r['mange tu'].justes, r['autre tu'].n, r['autre tu'].justes, r.sansFin], [13, 12, 37, 30, 1]);
 });
+
+const JEUX = [...['route', 'attendre', 'tard', 'sansRoute', 'corps', ...[1200, 1800, 2400, 3000, 4200].map(t => `route${t}`)].map(j => [j, null]), ...['puis', 'forte'].flatMap(g => ['route', 'route1200', 'route1800', 'route2400', 'route3000'].map(j => [j, g])), ...['route', 'route1200', 'route1800'].map(j => [j, 'faible'])];
+test('la carte de fin du Dédale, sur 460 parties, graines 3821 à 3840 : l\'avance, l\'ordre, les secondes, l\'attente, les deux allures, l\'heure de la Garde et celle du dernier flocon sont vraies partout ; ses pas, à deux près, sauf quatre fois', () => {
+  const L = releve('t33-fin'); assert.equal(L.length, 460); for (const [j, g] of JEUX) assert.deepEqual(L.filter(l => l.joueur === j && l.garde === g).map(l => l.graine), Array.from({ length: 20 }, (_, k) => 3821 + k), `${j} ${g}`);
+  const R = resumer(L), faux = Object.values(R).flatMap(r => r.faux); assert.equal(faux.length, 4); assert.ok(faux.every(f => f.slice(1).join() === 'pas'), JSON.stringify(faux)); assert.ok(L.every(l => Math.abs(l.compte.total - l.vrai.pas) <= 4));
+  // (le même module, relu : ce que le relevé a compté donne encore la même cause)
+  for (const l of L) { if (l.etat !== 'gagne') assert.equal(cequiManque(l.compte), l.manque); if (l.cause === 'plusDeCoeur') assert.equal(cequiTue(l.compte), l.tue); }
+});
+test('les gestes de cette carte font gagner : une Route dès le début, 20 fois sur 20, et ton cœur jamais envoyé, ou resté sans bras, aucune ; [Garde Forte], neuf fois sur les onze parties perdues par un bras qui mange ; et 22 premiers cœurs morts sur 22, faute de flocon', () => {
+  const L = releve('t33-fin'), R = resumer(L), de = (j, g, k) => L.find(l => l.joueur === j && l.garde === g && l.graine === k);
+  assert.deepEqual([R.route.gagnees, R['route puis'].gagnees, R['route forte'].gagnees, R.attendre.gagnees, R.sansRoute.gagnees, R.route2400.gagnees], [20, 20, 20, 0, 0, 0]); assert.deepEqual([R.attendre.manques, R.sansRoute.manques, R.route2400.manques], [{ jamais: 20 }, { attend: 20 }, { attend: 20 }]);
+  const B = L.filter(l => l.manque === 'bras' && l.joueur !== 'corps'); assert.equal(B.length, 11); assert.equal(B.filter(l => ['forte', 'puis'].some(g => de(l.joueur, g, l.graine).etat === 'gagne')).length, 9);
+  const M = L.filter(l => l.cause === 'plusDeCoeur'); assert.equal(M.length, 22); assert.ok(M.every(l => l.tue === 'faim' && l.vrai.faim >= 23 && /^Ce qui a manqué : du sucre\./.test(l.lignes[1])));
+});
+test('fumée : tools/sondes/fin-t33.mjs — usage refusé ; une partie courte, jouée', () => {
+  assert.equal(noeud(['tools/sondes/fin-t33.mjs']).status, 2); assert.equal(noeud(['tools/sondes/fin-t33.mjs', '3821-3821', '--joueurs', 'personne']).status, 2); assert.equal(noeud(['tools/sondes/fin-t33.mjs', '3821-3821', '--garde', 'moyenne']).status, 2);
+  const r = noeud(['tools/sondes/fin-t33.mjs', '3821-3821', '--joueurs', 'attendre', '--duree', '300']); assert.equal(r.status, 0, r.stderr); const l = JSON.parse(r.stdout); assert.deepEqual([l.joueur, l.graine, l.compte.ordre, l.manque], ['attendre', 3821, -1, 'jamais']);
+});
