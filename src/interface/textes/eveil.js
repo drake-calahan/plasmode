@@ -333,7 +333,7 @@ export function feuilleFlocon({ reste = 0, resteInitial = 0, debit = 0, tenu = f
 export const teteFlocon = classe => `Flocon de classe ${CLASSES[classe] ?? CLASSES[0]} · `;
 /** La fin du Vu d'un flocon : son débit du dernier pouls et s'il est tenu. */
 export const queueFlocon = (debit, tenu) => ` · débit ${entier(debit)} S par pouls · ${tenu ? 'tenu' : 'pas tenu'}`;
-/** (Décision 219 d) Ce qu'est une tache : ce que la souris, le doigt et la légende en disent. */
+/** (Décision 219 d) Ce qu'est une tache : ce que sa feuille et sa première phrase en disent. */
 export const ODEUR_CACHEE = 'l’odeur d’un flocon que tu ne vois pas encore';
 /** La feuille d'une tache : `{ classe, distance }` ; aucun bouton. */
 export const feuilleTache = ({ classe = 0, distance = 0 } = {}) => ({ vu: `Tache ${CLASSES[classe] ?? CLASSES[0]} · ${ODEUR_CACHEE}`, pourquoi: phraseDistance(distance), decision: null });
@@ -382,8 +382,10 @@ export const teteMotsFlocon = (classe, tenu, autre = null) => `Flocon ${CLASSES_
 export const resteMots = r => `${entier(r)} S restent`;
 /** Le débit d'un flocon au dernier pouls : « 8 S par pouls ». */
 export const debitFlocon = d => `${entier(d)} S par pouls`;
-/** La ligne en mots d'une tache : « Tache moyenne : l'odeur d'un flocon que tu ne vois pas encore ». (219 d) Forme d'avant : « son reste est caché » ; huit lecteurs sur huit ne savaient pas ce qu'est une tache. */
-export const motsTache = classe => `Tache ${CLASSES[classe] ?? CLASSES[0]} : ${ODEUR_CACHEE}`;
+/** La ligne en mots d'une tache, sur la carte de lecture : « Tache moyenne : l'odeur d'un flocon caché ». (219 d) Forme d'avant : « son reste est caché » ; huit lecteurs sur huit ne savaient pas ce qu'est une tache. Courte exprès : une ligne de plus, et la carte ne tient plus à côté du doigt (U1-12). */
+export const motsTache = classe => `Tache ${CLASSES[classe] ?? CLASSES[0]} : l’odeur d’un flocon caché`;
+/** La même, pour sa première phrase, qui a la place de tout dire. */
+export const phraseTache = classe => `Tache ${CLASSES[classe] ?? CLASSES[0]} : ${ODEUR_CACHEE}`;
 // la ligne en mots d'une cellule, d'après sa veine la plus forte (rang dans CALIBRES) ; sans veine, son tissu, ou rien
 const MOTS_CELLULE = Object.freeze(['Capillaire de ton corps', 'Veine de ton corps', 'Tronc de ton corps', 'Artère de ton corps']);
 /** La ligne en mots d'une cellule : « Veine de ton corps » ; « Tissu de ton corps » sans veine ; « Hors de ton corps ». */

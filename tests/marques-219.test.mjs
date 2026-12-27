@@ -66,8 +66,8 @@ test('206 b, 3 et 219 d : l\'épingle d\'Azur compte parmi les trois signes prè
 
 // ---------------------------------------------------------------- les odeurs
 const TACHE = { numero: 2, cx: 72, cy: 30, classe: 2 }, LOIN = { numero: 3, cx: 14, cy: 90, classe: 0 };
-test('219 d : une tache dit ce qu\'elle est, à la souris et au doigt : l\'odeur d\'un flocon que tu ne vois pas encore', () => {
-  assert.equal(net(motsTache(2)), 'Tache riche : l\'odeur d\'un flocon que tu ne vois pas encore'); assert.equal(net(feuilleTache({ classe: 1, distance: 9 }).vu), 'Tache moyenne · l\'odeur d\'un flocon que tu ne vois pas encore'); for (const c of [0, 1, 2]) { conforme(motsTache(c)); conforme(feuilleTache({ classe: c }).vu); }
+test('219 d : une tache dit ce qu\'elle est, à la souris et au doigt : l\'odeur d\'un flocon caché ; sa feuille, en entier : que tu ne vois pas encore', () => {
+  assert.equal(net(motsTache(2)), 'Tache riche : l\'odeur d\'un flocon caché'); assert.equal(net(feuilleTache({ classe: 1, distance: 9 }).vu), 'Tache moyenne · l\'odeur d\'un flocon que tu ne vois pas encore'); for (const c of [0, 1, 2]) { conforme(motsTache(c)); conforme(feuilleTache({ classe: c }).vu); }
 });
 test('219 d : la première fois, sa phrase, et ses quatre coins autour de la tache ; la plus proche de ton cœur, et la même tant qu\'elle est là', () => {
   for (const [l, h] of TAILLES) {
