@@ -47,7 +47,7 @@ export function jouer(ouverture, plan, graine, { fin = null, lieu = {} } = {}) {
   const source = { ...lireLieu('contact'), ...lieu }, R = creerReleve();
   if (ouverture !== 'sans') source.ouverture = ouverture;
   const p = mesurerPlan(plan, graine, { fin, source, relever: R.relever });
-  if (p.versCoeur === undefined) delete p.propositions; else p.propositions = p.propositions.map(q => [q.id, q.tic, q.suivi, q.fait]);   // (les plans qui suivent l'écran gardent ce qu'il a dit)
+  if (p.versCoeur === undefined && p.propositions.length === 0) delete p.propositions; else p.propositions = p.propositions.map(q => [q.id, q.tic, q.suivi, q.fait]);   // (les plans qui suivent l'écran gardent ce qu'il a dit)
   delete p.refusSuivis;
   return { ouverture, ...p, ...R.r };
 }

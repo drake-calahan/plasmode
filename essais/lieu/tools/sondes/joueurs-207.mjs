@@ -16,7 +16,10 @@ import { evenements, soumettreJoueur } from '../../src/jeu/partie.js';
 import { creerVueObservee } from '../../src/interface/automates/vue-observee.js';
 import { coupeQuiAffame, coupeQuiPrive } from '../../src/interface/automates/coupe-affame.js';
 import { suivreEcran, REACTION, ATTENTE } from './suivre-207.mjs';
-import { refusCoupe } from '../../src/interface/offre.js';
+import { suivreEcran as suivre224 } from './suivre-ecran.mjs';
+import { refusCoupe, traitALaPortee } from '../../src/interface/offre.js';
+import { coupeAnnoncee, parade } from '../../src/interface/parer.js';
+import { PROPOSITIONS } from '../../src/interface/propositions.js';
 import { decide, jetonsLibres } from '../../src/interface/automates/scripte.js';
 import { coeurAzur, distancesCorps } from '../../src/interface/vue-ecran.js';
 import {
@@ -174,8 +177,8 @@ function traitQuiSepare(v, mini) {
     if (!pres) continue;
     for (const [nx, ny] of [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]]) {
       const c = { type: 'couper', x0: Math.round(x - 2 * nx), y0: Math.round(y - 2 * ny), x1: Math.round(x + 2 * nx), y1: Math.round(y + 2 * ny), cible: AZUR };
-      if (refusCoupe(v, c) === RAISONS.horsTerritoire) continue;
-      const s = n - compter(c); if (s > sm) { sm = s; mieux = c; }
+      const non = refusCoupe(v, c); if (non !== 0 && non !== RAISONS.aucunJeton) continue;
+      const s = n - compter(traitALaPortee(v, c)); if (s > sm) { sm = s; mieux = c; }
     }
   }
   return mieux;
@@ -260,7 +263,7 @@ function complet(t, sauf = '') {
 // coupé ; la prise passe devant tant que le cœur n'a pas sa raison, et derrière ensuite. `sauf` : le geste ôté ; sans prise, il ne tient que le centre.
 function complet2(t, sauf = '', tot = false) {
   const { v, m } = t;
-  if (sauf !== 'lame' && t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
+  if (sauf !== 'lame' && sauf !== 'garde' && t.libres() > 0 && v.tic > OUVERTURE && v.tic - (m.lame ?? -Infinity) > m.repitLame) { const c = traitQuiSepare(v, 10); if (c !== null) { m.lame = v.tic; m.repousse = true; t.jouer(c); } }
   const centre = t.aPrendre(RICHE), garder = sauf === 'lame' ? 0 : 1;
   if (centre !== null) t.appel(t.odeurs[RICHE], REPIT.vivres); else m.riche = true;
   if (m.riche !== true && v.tic < 900) return;
@@ -317,6 +320,12 @@ export const PLANS = Object.freeze({
   ordresTout: { ouverture: [RICHE, 5, 4], suite: ordresTout, suit: true, coupe: true }, ordresCoupe: { ouverture: [RICHE, 5, 4], suite: vivres, suit: true, coupe: true }, ordresLame: { ouverture: [RICHE, 5, 4], suite: ordresLame, suit: true },
   complet2: { ouverture: [RICHE], suite: t => complet2(t) }, complet2SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame') }, complet2SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur') }, complet2SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise') },
   complet3: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet3SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame', true) }, complet3SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur', true) }, complet3SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise', true) },
+  // (décision 224 e) complet4 : complet3, et la Lame dans ses trois usages : la garde, le trait que l'écran propose, les ciseaux d'une coupe annoncée ; sans Lame, aucun des trois
+  complet4: { ouverture: [RICHE], suite: t => complet2(t, '', true), trait: true, pare: true }, complet4SansLame: { ouverture: [RICHE], suite: t => complet2(t, 'lame', true) },
+  complet4SansCoeur: { ouverture: [RICHE], suite: t => complet2(t, 'coeur', true), trait: true, pare: true }, complet4SansPrise: { ouverture: [RICHE], suite: t => complet2(t, 'prise', true), trait: true, pare: true },
+  // un seul des usages de la Lame à la fois
+  complet4Garde: { ouverture: [RICHE], suite: t => complet2(t, '', true) }, complet4Trait: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), trait: true }, complet4Pare: { ouverture: [RICHE], suite: t => complet2(t, 'garde', true), pare: true },
+  ordres4: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true }, ordres4Pare: { ouverture: [RICHE, 5, 4], suite: vivres, tout: true, pare: true },
   roue: { ouverture: [RICHE, PROCHE], suite: roue }, aveugle: { ouverture: [RICHE, PROCHE], suite: aveugle }, raid: { ouverture: [RICHE, PROCHE], suite: raid },
 });
 
@@ -344,15 +353,27 @@ export function joueurDePlan(plan, { repitLame = 180, odeurs = ODEURS } = {}) {
   }, { entendre, memoire: m });
 }
 
+/** (décision 224 e) Les ciseaux d'une coupe annoncée, touchés REACTION tics après avoir paru, si la Lame les prend et qu'un Appel est libre. `parees` : [{ tic, suivi }]. */
+function parer(oui) {
+  const parees = []; let P = null, ici = null;
+  return { parees, partie(p) { P = p; }, voir(v) {
+    if (!oui) return;
+    const c = coupeAnnoncee(v); if (c === null) { ici = null; return; }
+    const cle = `${c.org} ${c.tEffet}`; if (ici?.cle !== cle) parees.push(ici = { cle, tic: v.tic, suivi: null });
+    if (ici.suivi !== null || v.tic - ici.tic < REACTION) return;
+    const r = parade(v, c.org, c.x, c.y); if (r.commande !== null && r.raison === 0) { ici.suivi = v.tic; soumettreJoueur(P, r.commande); }
+  } };
+}
+
 /** Une partie de Premier contact à la graine `graine` au plan `plan` ; `fin` : arrêter à ce tic (essai rapide). */
 export function mesurerPlan(plan, graine, { fin = null, source = null, relever = null } = {}) {
-  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, S = suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null, leve: PLANS[plan].leve ?? 'vieille' }), C = proposerCoupe(PLANS[plan].coupe === true);
+  const joueur = joueurDePlan(plan, { repitLame: source?.roue200?.lame ?? 180, odeurs: odeursDe(source) }), r = { plan, graine, etat: null, cause: null, tic: null, ordres: 0, coupes: 0, siennes: 0, refus: {} }, Z = PLANS[plan], neuf = Z.trait === true || Z.tout === true, S = neuf ? suivre224('contact', { suit: true, sauf: Z.tout === true ? [] : PROPOSITIONS.map(p => p.id).filter(id => id !== 'lame') }) : suivreEcran('contact', { suit: PLANS[plan].suit === true, sauf: PLANS[plan].sauf ?? [], moitie: PLANS[plan].moitie === true ? graine : null, leve: PLANS[plan].leve ?? 'vieille' }), D4 = parer(Z.pare === true), C = proposerCoupe(PLANS[plan].coupe === true);
   const p = partieEcranJ2('contact', graine, {
     duree: fin, source, decider: (o, sortie) => { if (C.dites.length > 0 && C.dites[0].suivi !== null) joueur.memoire.coupee = true; let n = joueur(o, sortie); if (C.attend(o.tic)) { const garder = sortie.filter(c => c.type !== 'appeler'); sortie.length = 0; sortie.push(...garder); n = sortie.length; } r.ordres += n; return n; },
-    voir: PLANS[plan].suit === true ? v => { S.voir(v); C.voir(v); } : S.voir,
+    voir: v => { S.voir(v); D4.voir(v); if (Z.suit === true) C.voir(v); },
     suivre: P => {
       const ev = evenements(P);
-      S.suivre(P, ev); C.partie(P); joueur.entendre(ev);
+      S.suivre(P, ev); C.partie(P); D4.partie(P); joueur.entendre(ev);
       if (relever !== null) relever(P, ev);
       for (const e of ev) {
         if (e.type === 'coupe') { if (e.attaquant === JOUEUR) r.coupes++; else r.siennes++; }
@@ -360,7 +381,7 @@ export function mesurerPlan(plan, graine, { fin = null, source = null, relever =
       }
     },
   });
-  return { ...r, ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
+  return { ...r, ...p.issue, ...S.mesures, propositions: S.propositions, refusSuivis: S.refus, ...(Z.pare === true ? { parees: D4.parees.map(q => [q.tic, q.suivi]) } : {}), ...(PLANS[plan].suit === true ? { dites: C.dites, versCoeur: joueur.memoire.versCoeur ?? null } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
