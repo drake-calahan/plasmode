@@ -338,9 +338,9 @@ function rappeler(monde, c) {
  * (coupe.js) ; leur matière va au sol. Jamais un cœur : si une cellule de cœur est à portée du segment, seules les
  * cellules dont la projection sur le segment est avant t* (la plus petite projection d'une telle cellule : coupe.js,
  * projectionCoeur) sont coupées, et la coupe est partielle. Publie `coupe` { org, cellules, x0, y0, x1, y1, partiel }
- * (cellules : le nombre de cellules détruites, 0 compris ; partiel : 1 ou 0), puis, si elle est partielle, le refus
- * 'cœur'. Refus : 'notion fermée' (coupe), 'organisme inconnu', 'organisme mort', 'coordonnées invalides', 'cœur'
- * (partiel : la coupe a eu lieu en deçà du cœur).
+ * (cellules : le nombre de cellules détruites, 0 compris ; partiel : 1 ou 0), puis, si un cœur l'a arrêtée avant toute
+ * cellule, le refus 'cœur' (décision 260 a, 5 : une coupe qui a tranché n'est pas refusée). Refus : 'notion fermée' (coupe),
+ * 'organisme inconnu', 'organisme mort', 'coordonnées invalides', 'cœur'.
  */
 function couper(monde, c) {
   if (fermee(monde, c, 'coupe')) return;
@@ -359,7 +359,7 @@ function couper(monde, c) {
   // (lot E : les coupes de l'organisme dans un lieu qui offre des marques, pour le fait 11 « lieu gagné sans Trancher »)
   const mo = monde.etatJ2 !== undefined ? monde.etatJ2.lieu.marquesOffertes : undefined;
   if (Array.isArray(mo) && mo.length > 0) org.etatJ2.evolution.coupes++;
-  if (partiel === 1) refuser(monde, c, org.id, 'cœur', arretant);
+  if (partiel === 1 && cellules === 0) refuser(monde, c, org.id, 'cœur', arretant);   // (décision 260 a, 5 ; forme d'avant : même quand elle avait coupé en deçà de lui)
 }
 
 /**
