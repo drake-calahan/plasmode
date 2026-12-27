@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerRessenti, direRessenti } from '../src/interface/ressenti.js';
+import { parade } from '../src/interface/parer.js';
 import { creerCarnet, avecAnnonces, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -47,6 +48,18 @@ test('215 (d) : quand ta Lame ne peut pas, l\'écran dit pourquoi en une ligne, 
   for (const t of [SANS_APPEL, TROP_LOIN, SON_COEUR]) conforme(t);
 });
 
+test('215 (d) : le trait des ciseaux, là où ta Lame porte : en travers de son bras, sinon penché, sinon depuis ton corps ; et dans l\'autre sens si son cœur l\'arrêterait avant elle', () => {
+  // ta Lame ne porte qu'aux bouts posés sur `cases` (champ 53) ; le trait passe toujours par la cellule qui porte la coupe
+  const trait = (cases, o = {}) => { const v = lire(o); if (cases !== null) { v.porteeLame.fill(0); for (const [x, y] of cases) v.porteeLame[y * W + x] = F.PL_BOUT; } const p = parade(v, AZUR, ...P); if (p.commande !== null) assert.ok(passe(p.commande, P)); return p; };
+  const bouts = ({ commande: c }) => [[c.x0, c.y0], [c.x1, c.y1]].map(String).sort();
+  assert.deepEqual(bouts(trait([[66, 50], [65, 50]])), ['66,50', '66,54'], 'en travers');
+  assert.deepEqual(bouts(trait([[65, 50]])), ['65,50', '67,54']); assert.deepEqual(bouts(trait([[64, 52]])), ['64,52', '68,52'], 'le plus penché');
+  const loin = trait([[60, 52]], { corps: MOI.filter(([x]) => x <= 60) }); assert.deepEqual([loin.commande.x0, loin.commande.y0, loin.commande.x1, loin.commande.y1], [60, 52, 68, 52], 'depuis ton corps');
+  assert.deepEqual([trait([[90, 20]]).commande, trait([[90, 20]]).raison], [null, F.RAISONS.horsTerritoire]);
+  // son cœur en (66, 50) : la Lame part de l'autre bout, et prend la cellule avant lui
+  const elle = [...BRAS, [66, 50], [66, 51], [66, 53], [66, 54]], sens = h => trait([[66, 50], [66, 54]], { elle, s1: { vivres: [66, h, 200, 3, 0, 0] } }).commande; assert.deepEqual([sens(50).y0, sens(50).y1], [54, 50]); assert.deepEqual([sens(54).y0, sens(54).y1], [50, 54]);
+});
+
 test('215 (d) : le même toucher quel que soit l\'état ouvert ; une épingle à toi plus près et un ordre armé passent avant ; deux touchers du même instant, une seule Lame', () => {
   const d = doigt(lire(), VUE), p = d.ecran(...P), type = r => r.soumis.map(c => c.type);
   const feuille = d.toucher(p, (ctl, q) => { const m = d.ecran(52, 52); q('bas', m); q('haut', m); assert.ok(ctl.etat().feuille !== null || ctl.etat().loupe !== null, 'une feuille est ouverte'); });
@@ -60,6 +73,8 @@ test('215 (d) : le même toucher quel que soit l\'état ouvert ; une épingle à
   // une épingle à toi, dessinée sous le doigt : la sienne s'ouvre ; l'annonce sous le doigt reste l'annonce
   const e = doigt(lire({ epingles: [{ numero: 3, x: 64, y: 52, t0: 100 }] }), VUE), r = e.toucher(e.ecran(64, 52)); assert.deepEqual([type(r), r.etat.feuille?.genre], [[], 'epingle']);
   assert.deepEqual(type(e.toucher(e.ecran(66, 52))), ['couper']);
+  // vue de loin, les deux se touchent presque : sous le doigt, la tienne ; elle ne part pas en Lame
+  const l = doigt(lire({ epingles: [{ numero: 3, x: 67, y: 51, t0: 100 }] }), { camera: { ...VUE.camera, echelle: 6 } }); assert.deepEqual(type(l.toucher(l.ecran(67, 51))), []);
   // un ordre armé part où on le donne
   const t = d.toucher(p, ctl => { ctl.bouton('ordre', 'tenir'); assert.equal(ctl.etat().arme, 'tenir'); }); assert.ok(!type(t).includes('couper'));
 });
