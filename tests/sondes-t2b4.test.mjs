@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { noter, resume, mesurer } from '../tools/sondes/fleche-208.mjs';
+import { mesurerMot, resumerMot } from '../tools/sondes/mot-225.mjs';
 import { verites, reponses } from '../tools/sondes/verites-204.mjs';
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), noeud = args => spawnSync(process.execPath, args, { cwd: racine, encoding: 'utf8' });
@@ -54,6 +55,12 @@ test('204-3 : deux camps qui perdent à moins d\'une seconde l\'un de l\'autre, 
   assert.deepEqual([bras({}), bras({ cause: 'barré' }), bras({ cause: 'libre', touche: true }), bras({ cause: 'libre' }), bras({ cause: 'libre', gagne: 2 }), bras({ cause: 'arrivé' }), bras({ depuis: 59 })], ['a', 'b', 'b', 'c', 'd', undefined, undefined]);
 });
 
+test('mot-225 : la phrase, la flèche et le mot, jugés par la même vérité : le mauvais camp, pour rien, le combat sans signe, la vie, et de combien les secondes se trompent', () => {
+  const de = (juste, faux, rien, muet, vies, temps) => ({ juste, faux, rien, muet, calme: 0, vies, temps }), L = [{ plan: 'assaut', graine: 1, combats: 20, sauts: { moins1: 6, moins: 1, plus: 2, meme: 1 }, signes: { phrase: de(6, 2, 2, 4, [1, 2, 9], [[18, 4], [6, 5]]), fleche: de(8, 1, 1, 3, [3], [[4, 4]]), mot: de(8, 0, 2, 8, [2, 1.9, 4], [[5, 4.5], [2, 6.5], [1, 1]]) } }];
+  const R = resumerMot([...L, ...L]); assert.deepEqual([R.parties, R.combats], [2, 40]); assert.deepEqual(R.phrase, { lus: 20, faux: 20, rien: 20, muet: 33.3, venus: 6, vie: 2, courts: 33.3, secondes: { mediane: 14, p90: 14, a2: 50 } }); assert.deepEqual(R.mot, { lus: 20, faux: 0, rien: 20, muet: 50, venus: 6, vie: 2, courts: 33.3, secondes: { mediane: 0.5, p90: 4.5, a2: 66.7 } }); assert.deepEqual(R.sauts, { moins1: 60, moins: 10, plus: 20, meme: 10 });
+  const r = mesurerMot('assaut', 1), som = o => o.juste + o.faux + o.rien + o.muet + o.calme; for (const n of ['phrase', 'fleche', 'mot']) { assert.equal(som(r.signes[n]), r.combats, n); assert.ok(r.signes[n].vies.length > 0 && r.signes[n].temps.length > 0, n); } assert.ok(r.signes.mot.muet >= r.signes.fleche.muet, 'un seul combat a le mot');
+  const erreur = n => { const E = r.signes[n].temps.map(([a, b]) => Math.abs(a - b)).sort((a, b) => a - b); return E[E.length >> 1]; }; assert.ok(erreur('mot') < 0.5 * erreur('phrase'), `${erreur('mot')} s contre ${erreur('phrase')} s`);
+});
 test('204 (d), relu dans les relevés : les nombres du rapport, avant et maintenant, aux trois tailles ; les sauts de 206 (f) et les bras sans cause de 208', () => {
   const lire = n => JSON.parse(readFileSync(new URL(`../docs/v2/s1/releves/t2b4-${n}.json`, import.meta.url), 'utf8')), C = lire('carte'), de = (L, f) => L.map(f);
   assert.deepEqual(de(C.avant, t => [t['204-1'].tenu, t['204-1'].presTenu, t['204-2'].mediane, t['204-2'].sous5]), [[62.8, 33.6, 7, 42], [62.8, 33.1, 0, 56.3], [79, 60.6, 0, 80.6]]);

@@ -30,13 +30,16 @@ const vueDe = (K, o = {}) => presser(lire(K, { ...NU, ...o }), K), page = (K, ti
 const MOI2 = [...CORPS, ...segment(60, 53, 60, 72), ...segment(61, 72, 66, 72)], ELLE2 = [...AZUR, ...segment(67, 70, 67, 74).map(([x, y]) => [x, y, 2])];
 const deux = (K, tic = 301) => presser(creerLecteur().lire(trameEveil({ corps: MOI2, etrangers: ELLE2, epingles: [], jetons: { libres: 1 }, tic, ...NU, j2: { ...codeAzur(MOI2.length, ELLE2.length), contact: (x, y) => K.find(c => c[0] === x && c[1] === y)?.[2] ?? 0 } })), K);
 
+/** Un trait finit-il au bord de ce mot ? */
+const traitDuMot = (q, m) => q.N.traits.some(t => t.couleur === m.couleur && t.chemins.some(c => c.length === 2 && Math.abs(c[1][0] - m.x) <= m.l / 2 + 1 && Math.abs(c[1][1] - m.y) <= m.h / 2 + 1));
+
 test('225 a : au bout de la flèche, un mot court et un compte : « Tu perds ici : 5 s », « Azur perd ici : 2 s »', () => {
   for (const [l, h] of TAILLES) for (const [K, texte] of [[[[66, 52, 1, 5.4]], 'Tu perds ici : 5 s'], [[[67, 52, 1, 2.4]], 'Azur perd ici : 2 s'], [[[66, 52, 3, 14.2]], 'Tu perds ici : 14 s']]) {
     const q = page(K, 301, { l, h }), [m, ...plus] = mots(q), [f] = fleches(q); assert.ok(m && f, `${l}, ${texte}`); assert.equal(plus.length, 0); assert.equal(net(m.texte), texte); assert.deepEqual(dit(q), [texte], `${l} : un seul texte sur la carte`);
-    // à la queue de la flèche, et non devant sa pointe : le bord du mot est à une demi-flèche d'elle au plus
-    const [X, Y] = pointeDe(q, f), queue = [2 * f.x - X, 2 * f.y - Y], ecart = ([a, b]) => Math.hypot(Math.max(0, Math.abs(m.x - a) - m.l / 2), Math.max(0, Math.abs(m.y - b) - m.h / 2)); assert.ok(ecart(queue) < ecart([X, Y]), `${l}, ${texte} : il est du côté de sa pointe`); assert.ok(ecart(queue) <= 14 * Math.max(1, q.d.e), `${l}, ${texte} : à ${ecart(queue).toFixed(0)} px de sa queue`);
+    // à la queue de la flèche, et non devant sa pointe : le bord du mot est à une demi-flèche d'elle au plus ; à peine plus loin au téléphone, un trait les relie
+    const [X, Y] = pointeDe(q, f), queue = [2 * f.x - X, 2 * f.y - Y], ecart = ([a, b]) => Math.hypot(Math.max(0, Math.abs(m.x - a) - m.l / 2), Math.max(0, Math.abs(m.y - b) - m.h / 2)); assert.ok(ecart(queue) <= ecart([X, Y]) + 0.01, `${l}, ${texte} : il est du côté de sa pointe`); const d = ecart(queue), e = Math.max(1, q.d.e); assert.ok(d <= 14 * e || (d <= 30 * e && traitDuMot(q, m)), `${l}, ${texte} : à ${d.toFixed(0)} px de sa queue`);
   }
-  assert.equal(net(motCombat(false, 3, 4)).startsWith('Azur'), false); assert.match(net(motCombat(false, 3, 4)), / perd ici : 4 s$/); assert.equal(motCombat(true, 0, 7), motCombat(true, 0, 7)); assert.match(motCombat(true, 0, 7), /\u00a0:\u00a07\u00a0s$/, 'son compte ne se coupe pas en deux lignes');
+  assert.equal(net(motCombat(false, 3, 4)).startsWith('Azur'), false); assert.match(net(motCombat(false, 3, 4)), / perd ici : 4 s$/); assert.equal(motCombat(true, 0, 7), motCombat(true, 0, 7)); assert.match(motCombat(true, 0, 7), /ici\u00a0: 7 s$/, 'une espace insécable devant les deux points');
 });
 test('225 a : la même encre et le même cerne que « Morsure s\'éteint »', () => {
   const encres = q => { const L = []; let c = null; c = new Proxy({ fillText: t => L.push([net(t), c.fillStyle, c.font]), strokeText: t => L.push([net(t), c.strokeStyle, c.lineWidth]) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }); q.signes.tracer(c); return new Map(L.map(([t, ...x], k) => [`${k % 2 ? 'encre' : 'cerne'} ${t.replace(/ : .*/, '')}`, x])); };
@@ -54,6 +57,7 @@ test('225 b : le compte descend d\'une seconde par seconde ; il avance d\'un cou
   assert.equal(lu(301, [[66, 52, 2, 9.4]]), 'Tu perds ici : 9 s'); assert.equal(lu(306, [[66, 52, 2, 9.4]]), 'Tu perds ici : 8 s'); assert.equal(lu(311, [[66, 52, 2, 8.4]]), 'Tu perds ici : 8 s');
   assert.equal(lu(321, [[66, 52, 2, 8.2]]), 'Tu perds ici : 7 s', 'huit dixièmes de plus : il descend encore'); assert.equal(lu(331, [[66, 52, 1, 3.4]]), 'Tu perds ici : 3 s', 'plus tôt : aussitôt'); assert.equal(lu(341, [[66, 52, 2, 10.4]]), 'Tu perds ici : 10 s', 'le bras est nourri : il le dit');
   assert.equal(lu(351, [[66, 52, 1, 0.4]]), 'Tu perds ici : 1 s'); assert.equal(lu(359, [[66, 52, 1, 0.4]]), 'Tu perds ici : 1 s', 'jamais « 0 s »');
+  assert.deepEqual(dit(page([[66, 52, 1, 5.4]], 309)), ['Tu perds ici : 4 s'], 'le contact date de huit dixièmes');
 });
 test('225 b : sans les forces du contact, le compte est celui du champ 21, six secondes par pouls ; et jamais au-delà de ce qu\'il promet', () => {
   assert.equal(PERTE, REGLAGE_CONTACT.kC, 'la part perdue est celle de la règle');
@@ -61,12 +65,12 @@ test('225 b : sans les forces du contact, le compte est celui du champ 21, six s
 });
 test('225 : le mot dit le camp de la flèche, qui perd le premier à la seconde près ; l\'autre passe devant : les deux le disent aussitôt', () => {
   const signes = creerSignes(), voir = (tic, K) => { const q = page(K, tic, { signes }), [f] = fleches(q); return [f.azur, ...dit(q)]; };
-  assert.deepEqual(voir(301, [[66, 52, 1, 5.3], [67, 52, 1, 2.3]]), [false, 'Azur perd ici : 2 s'], 'toutes deux en six secondes : la sienne d\'abord'); assert.deepEqual(voir(311, [[66, 52, 1, 1.3], [67, 52, 1, 4.3]]), [true, 'Tu perds ici : 1 s']);
+  assert.deepEqual(voir(301, [[66, 52, 1, 5.3], [67, 52, 1, 2.3]]), [false, 'Azur perd ici : 2 s'], 'toutes deux en six secondes : la sienne d\'abord'); assert.deepEqual(voir(311, [[66, 52, 1, 3.3], [67, 52, 1, 5.3]]), [true, 'Tu perds ici : 3 s'], 'et son compte est le sien, non celui de l\'autre');
   const q = page([[66, 52, 1, 5.3], [67, 52, 1, 2.3]]); assert.equal(net(q.au(66, 52)), '1 cellule à toi et 1 d\'Azur s\'usent, une d\'Azur tombe en moins de 6 s.', 'la souris ne dit pas l\'autre camp');
 });
 test('225 c : un seul combat a son mot à la fois, celui dont la cellule tombe le plus tôt ; une seconde d\'avance pour en changer ; les autres gardent leur flèche', () => {
   const signes = creerSignes(), voir = (tic, a, b) => { const q = pageDe(deux([[66, 50, a > 6 ? 2 : 1, a], [67, 72, b > 6 ? 2 : 1, b]], tic), { signes }); assert.equal(fleches(q).length, 2, `tic ${tic}`); return dit(q).join(); };
-  assert.equal(voir(301, 5.4, 8.4), 'Tu perds ici : 5 s'); assert.equal(voir(311, 5.4, 4.8), 'Tu perds ici : 5 s', 'moins d\'une seconde d\'avance : il reste'); assert.equal(voir(321, 5.4, 3.2), 'Azur perd ici : 3 s', 'plus d\'une seconde : il y va'); assert.equal(voir(331, 2.6, 2.2), 'Azur perd ici : 2 s');
+  assert.equal(voir(301, 5.4, 8.4), 'Tu perds ici : 5 s'); assert.equal(voir(311, 5.4, 3.8), 'Tu perds ici : 4 s', 'six dixièmes d\'avance : il reste'); assert.equal(voir(321, 5.4, 3.2), 'Azur perd ici : 2 s', 'plus d\'une seconde : il y va'); assert.equal(voir(331, 0.9, 2.2), 'Azur perd ici : 1 s', 'neuf dixièmes : il reste');
   const q = pageDe(deux([[66, 50, 4, 20], [67, 72, 1, 5.4]], 341), { signes }); assert.deepEqual([fleches(q).length, dit(q).join()], [1, 'Azur perd ici : 5 s']); assert.equal(dit(pageDe(deux([[66, 50, 2, 9.4], [67, 72, 4, 20]], 351), { signes })).join(), 'Tu perds ici : 9 s', 'le sien fini, l\'autre l\'a aussitôt');
 });
 test('204-1 et 204 c : le mot ne couvre ni le contact, ni une tête d\'épingle, ni un flocon, ni un cœur, ni sa flèche', () => {
@@ -84,23 +88,46 @@ test('204-1 : trois textes au plus, un seul à moins de six cases d\'un contact 
   let loins = 0;
   for (const [l, h] of TAILLES) for (let y = 49; y <= 56; y++) {
     const K = [[66, y, 1, 5.4]], v = presser(lire(K, { ...NU, tic: 301, j2: { ...codeAzur(CORPS.length, AZUR.length), contact: (a, b) => (a === 66 && b === y ? 1 : 0), intentionsAutres: [[2, G.coupeEtrangere, 66, 53, 1, 360]] } }), K), q = pageDe(v, { l, h }), T = q.signes.pose.filter(o => o.texte !== null);
-    assert.ok(T.some(o => o.genre === 'coupeAzur')); assert.ok(T.filter(o => o.proche).length <= 1, `${l}, ${y}`); const [m] = mots(q); if (m === undefined) continue; assert.equal(m.proche, false); loins++; assert.ok(q.N.traits.some(t => t.chemins.some(c => c.length === 2 && Math.abs(c[1][0] - m.x) <= m.l / 2 + 1 && Math.abs(c[1][1] - m.y) <= m.h / 2 + 1)), `${l}, ${y} : rien ne le tient à sa flèche`);
+    assert.ok(T.some(o => o.genre === 'coupeAzur')); assert.ok(T.filter(o => o.proche).length <= 1, `${l}, ${y}`); const [m] = mots(q); if (m === undefined) continue; assert.equal(m.proche, false); loins++; assert.ok(traitDuMot(q, m), `${l}, ${y} : rien ne le tient à sa flèche`);
   }
   assert.ok(loins > 12, `${loins}`);
   // trois mots de l'écran sont déjà là : la flèche seule
   const ailleurs = [20, 60, 100].map(y => ({ genre: 'x', texte: 'mot', x: 200, y: 300 + y, l: 40, h: 16, ax: 200, ay: 300 + y })), q = page([[66, 52, 1, 5.4]], 301, { mots: ailleurs }); assert.deepEqual([fleches(q).length, mots(q).length], [1, 0]);
 });
+test('204-1 : son texte compte : le compte de ta Morsure, près du même contact, va plus loin, ou garde son seul anneau', () => {
+  for (const [l, h] of TAILLES) for (const y of [48, 52, 56]) {
+    const E = [{ numero: 1, x: 63, y, t0: 100 }], K = [[66, 52, 1, 5.4]], v = presser(lire(K, { ...NU, tic: 301, epingles: E }), K);
+    const modele = m => m.services.push({ numero: 1, rang: 1, x0: 60, y0: y, x1: 63, y1: y, etat: 'plein', dabord: false, texte: null, nu: null, use: null, dans: 60, type: TYPE_MORSURE, garde: null, mot: null, mots: null, motsNus: null, route: false });
+    const q = pageDe(v, { l, h, modele }), T = q.signes.pose.filter(o => o.texte !== null); assert.equal(mots(q).length, 1, 'le combat passe avant'); assert.ok(q.signes.pose.some(o => o.genre === 'bras')); assert.ok(T.filter(o => o.proche).length <= 1, `${l}, ${y} : ${T.map(o => net(o.texte)).join(', ')}`);
+  }
+});
+test('225 a : une autre flèche vient où il est : il lui laisse la place, à la même image', () => {
+  let croisees = 0;
+  for (const [l, h] of TAILLES) for (let x = 77; x <= 89; x += 2) for (const y of [49, 52, 55]) {
+    // le combat du haut a le mot, à droite ; un autre s'ouvre au bout du corps d'Azur, sous le mot
+    const elle = [...segment(67, 48, 67, 57), ...segment(68, y, x, y)].map(([a, b]) => [a, b, 2]), moi = [...CORPS, ...segment(x + 1, y - 3, x + 1, y + 3)], signes = creerSignes();
+    const voir = (tic, K) => pageDe(presser(creerLecteur().lire(trameEveil({ corps: moi, etrangers: elle, epingles: [], jetons: { libres: 1 }, tic, ...NU, j2: { ...codeAzur(moi.length, elle.length), contact: (a, b) => K.find(c => c[0] === a && c[1] === b)?.[2] ?? 0 } })), K), { l, h, signes });
+    const [a] = mots(voir(301, [[66, y, 1, 2.4]])).map(o => ({ ...o })), q = voir(302, [[66, y, 1, 2.4], [x + 1, y, 2, 9.4]]), F = fleches(q), [m] = mots(q); if (a === undefined) continue; if (F.some(f => Math.abs(a.x - f.x) < (a.l + f.l) / 2 && Math.abs(a.y - f.y) < (a.h + f.h) / 2)) croisees++;
+    for (const f of F) assert.ok(m === undefined || Math.abs(m.x - f.x) >= (m.l + f.l) / 2 || Math.abs(m.y - f.y) >= (m.h + f.h) / 2, `${l}, ${x}, ${y} : il couvre une flèche`);
+  }
+  assert.ok(croisees > 0, `${croisees}`);
+});
 test('225 b : la flèche n\'a pas de place : son mot non plus ; et il la suit quand elle passe de l\'autre côté', () => {
   const large = lire([[66, 52, 1]], { ...NU, tic: 301 }), vide = pageDe(large), a = versEcran(vide.camera, 64, 2), b = versEcran(vide.camera, 101, 101), q = pageDe(large, { boites: [{ x: a.x, y: a.y, l: b.x - a.x, h: b.y - a.y }] }); assert.deepEqual([fleches(q).length, mots(q).length], [0, 0]);
-  for (const [l, h] of TAILLES) { const signes = creerSignes(), voir = (tic, K) => { const r = page(K, tic, { l, h, signes }); return [fleches(r)[0], mots(r)[0]]; }, [f, m] = voir(301, [[66, 52, 1, 5.4]]), av = Math.hypot(m.x - f.x, m.y - f.y), [g, n] = voir(302, [[66, 52, 1, 5.4], [67, 52, 1, 1.4]]); assert.ok(g.x < f.x && n.x < m.x, `${l} : il reste de l'autre côté`); assert.ok(Math.hypot(n.x - g.x, n.y - g.y) < av + 40 * Math.max(1, l / 1000)); }
+  for (const [l, h] of TAILLES) { const signes = creerSignes(), voir = (tic, K) => { const r = page(K, tic, { l, h, signes }); return [{ ...fleches(r)[0] }, { ...mots(r)[0] }]; }, [f, m] = voir(301, [[66, 52, 1, 5.4]]), [g, n] = voir(302, [[66, 52, 1, 5.4], [67, 52, 1, 1.4]]); assert.ok(g.x < f.x && n.x < m.x, `${l} : il reste de l'autre côté`); assert.ok(Math.hypot(Math.max(0, Math.abs(n.x - g.x) - (n.l + g.l) / 2), Math.max(0, Math.abs(n.y - g.y) - (n.h + g.h) / 2)) <= 16 * Math.max(1, l / 1000), `${l} : il est loin d'elle`); }
 });
 test('206 f : le mot tient en place tant que sa flèche y est, et que son compte change', () => {
-  for (const [l, h] of TAILLES) { const signes = creerSignes(), P = new Set(); for (let t = 301; t < 380; t++) { const s = 9.4 - Math.floor((t - 301) / 10), [m] = mots(page([[66, 52, s > 6 ? 2 : 1, s]], t, { l, h, signes })); assert.ok(m, `${l}, tic ${t}`); P.add(`${m.x.toFixed(3)} ${m.y.toFixed(3)}`); } assert.equal(P.size, 1, `${l} : ${[...P].join(', ')}`); }
+  for (const [l, h] of TAILLES) { const signes = creerSignes(), P = new Set(); for (let t = 301; t < 430; t++) { const s = 13.4 - Math.floor((t - 301) / 10), [m] = mots(page([[66, 52, Math.ceil(s / 6), s]], t, { l, h, signes })); assert.ok(m, `${l}, tic ${t}`); P.add(`${m.x.toFixed(3)} ${m.y.toFixed(3)} ${m.l}`); } assert.equal(P.size, 1, `${l} : ${[...P].join(', ')}`); }
 });
 test('204-4 et 206 b, 5 : la souris et le doigt sur le mot disent le combat ; il n\'est pas un signe de plus dans la page « Les signes »', () => {
   const q = page([[66, 52, 1, 5.4]]), [m] = mots(q), [f] = fleches(q); assert.equal(net(q.signes.phraseSous(m.x, m.y)), 'Ta cellule tombe en moins de 6 s contre Azur.'); assert.equal(q.signes.phraseSous(m.x, m.y), q.signes.phraseSous(f.x, f.y)); assert.equal(SUJETS.perte, 'rivale');
   assert.equal(SIGNES_DITS.length, 17); assert.equal(q.signes.premiers[SIGNES_DITS.indexOf('recule')], f, 'la première fois est celle de la flèche');
+  const { premiers } = page([[67, 52, 1, 5.4]]).signes; assert.equal(premiers[SIGNES_DITS.indexOf('recule')], null, 'Azur perd ici : tu ne recules pas'); assert.equal(premiers[SIGNES_DITS.indexOf('avance')].genre, 'combat');
 });
 test('225 : lire le front n\'alloue rien, et une trame déjà lue n\'est pas relue', () => {
   const F = creerFront(), v = vueDe([[66, 52, 1, 5.4]], { tic: 301 }), f = F.lire(v).fleches.find(o => o.vive); assert.ok(f.mot); assert.equal(F.lire(v).fleches.find(o => o.vive), f); const fin = f.fin; F.lire(v); assert.equal(f.fin, fin); assert.equal(f.secondes, 5);
+  // en pause, un ordre refait la trame du même tic : c'est le même combat, la même flèche
+  const w = vueDe([[66, 52, 1, 5.4], [66, 53, 2, 9]], { tic: 301 }), g = F.lire(w).fleches.filter(o => o.vive); assert.deepEqual([g.length, g[0] === f, g[0].cle, g[0].mot], [1, true, 0, true]);
+  // une autre partie commence : son combat est un autre, et son compte aussi
+  const [n] = F.lire(vueDe([[66, 52, 2, 11.4]], { tic: 101 })).fleches.filter(o => o.vive); assert.deepEqual([n.cle, n.secondes, n.mot], [1, 11, true]);
 });

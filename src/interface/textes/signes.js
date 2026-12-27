@@ -11,8 +11,6 @@ import { GENRES_INTENTION as G, TYPE_MORSURE } from '../lecteur-trame.js';
 export const phraseCombat = q => `${combat(q)}.`;
 /** Deux corps se touchent, et personne n'y perd. */
 export const frontCalme = souche => `Tu touches ${nomSouche(souche)} ici : personne n'y perd.`;
-/** La flèche d'un combat est encore là, et plus rien ne s'y touche. */
-export const COMBAT_FINI = 'Le combat vient de finir ici.';
 
 // ---------------------------------------------------------------- ce qu'Azur annonce
 const COUPES = new Map();
@@ -28,6 +26,9 @@ export function motCoupe(souche, secondes) {
  */
 const comptes = nom => { const L = Array.from({ length: 31 }, (_, n) => insecable(`${nom} : ${n} s`)); return s => L[Math.max(0, Math.min(30, s))]; };
 export const motExtinction = comptes('Appel s\'éteint'), motMorsure = comptes('Morsure s\'éteint'), motDepart = comptes('part'), motCoupeCourt = comptes('coupe'), motNait = comptes('naît');
+const PERTES = new Map();
+/** (225 a) Le mot d'un combat, au bout de sa flèche : `soi`, c'est toi qui y perds une cellule ; sinon la rivale de cette souche. Dans `secondes`, dès l'annonce : dix-huit au plus. */
+export function motCombat(soi, souche, secondes) { const cle = soi ? 0 : souche; let t = PERTES.get(cle); if (t === undefined) PERTES.set(cle, t = comptes(soi ? 'Tu perds ici' : `${nomSouche(souche)} perd ici`)); return t(secondes); }
 /** Sa coupe, dans `tics`, et la parade du moment (textes/parades.js en dit plus, dans la feuille) ; `libre` : un Appel libre pour trancher. */
 export const phraseCoupe = (souche, tics, libre) => `${epingleDans(G.coupeEtrangere, souche, tics)}. ${libre ? 'Pour la parer, tranche son bras près d\'ici.' : 'Aucun Appel libre pour trancher son bras : ton corps se refermera seul.'}`;
 /** Le sort de ton cœur, dans `tics`. */
