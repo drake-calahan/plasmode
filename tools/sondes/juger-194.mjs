@@ -37,11 +37,12 @@ const COTES = { 'de droite': [1, 0], 'du bas à droite': [1, 1], 'du bas': [0, 1
 /** Le nom d'un flocon va-t-il au flocon g, vu du cœur, et à lui seul parmi ceux que le joueur connaît ? `lieu` : { depart, G : [{ x, y, initial, connu }] }. */
 export function nomJuste(nom, g, { depart, G }, coeur) {
   const angle = f => { const c = COTES[nom], dx = f.x - coeur.x, dy = f.y - coeur.y; return (dx * c[0] + dy * c[1]) / (Math.hypot(dx, dy) * Math.hypot(...c) || 1); };
-  if (nom === 'de départ') return g === depart; if (nom === 'Un flocon') return g !== depart; if (nom === 'Un flocon riche') return g !== depart && G[g].initial >= 1000;   // (sans nom à lui : on ne le confond pas, on ne le trouve pas non plus)
-  if (nom === 'riche') return G[g].initial >= 1000 && G.every((f, k) => k === g || k === depart || !f.connu || f.initial < 1000);
-  if (nom === 'sous ton cœur') return Math.hypot(G[g].x - coeur.x, G[g].y - coeur.y) <= 2;
+  const sous = k => Math.hypot(G[k].x - coeur.x, G[k].y - coeur.y) <= 2;   // (249 c, 8) les noms se comptent sans celui qui est sous le cœur ; forme d'avant : sans celui du départ
+  if (nom === 'de départ') return g === depart; if (nom === 'Un flocon') return !sous(g); if (nom === 'Un flocon riche') return !sous(g) && G[g].initial >= 1000;   // (sans nom à lui : on ne le confond pas, on ne le trouve pas non plus)
+  if (nom === 'riche') return G[g].initial >= 1000 && G.every((f, k) => k === g || sous(k) || !f.connu || f.initial < 1000);
+  if (nom === 'sous ton cœur') return sous(g);
   if (COTES[nom] === undefined) return false;
-  return angle(G[g]) >= Math.cos(Math.PI / 3) && G.every((f, k) => k === g || k === depart || !f.connu || angle(f) < angle(G[g]));
+  return angle(G[g]) >= Math.cos(Math.PI / 3) && G.every((f, k) => k === g || sous(k) || !f.connu || angle(f) < angle(G[g]));
 }
 /** Les directions de la feuille, et la famille du livre dont chaque ligne des Pertes dit le côté. */
 const VERS = { 'la droite': 0, 'le bas à droite': 1, 'le bas': 2, 'le bas à gauche': 3, 'la gauche': 4, 'le haut à gauche': 5, 'le haut': 6, 'le haut à droite': 7 };
@@ -50,6 +51,11 @@ const flEtat = (mot, q0, q1) => ({   // [mien, débit, reste, mes cellules reli�
   vide: q1[2] <= 0.5, 'coupé de toi': q1[3] === 0 && q1[6] > 0, perdu: q1[3] === 0 && q1[6] === 0, 'se vide': q1[5] < q0[5] && q1[3] >= q0[3] && q1[2] >= 0.45, 'moins tenu': q1[3] < q0[3], partagé: q1[4] > q0[4],
   'donne moins': q1[2] >= 0.45 && q1[3] >= q0[3] && q1[5] >= q0[5] && q1[4] <= q0[4],
 })[mot] === true;
+
+/** La part écrite : au bout de la phrase ; d'un flocon vide, dont la phrase dit quoi faire (249 c, 8), à la première ligne de sa feuille. `index` : où finit ce que la phrase nomme. */
+function ditDe(u) {
+  const d = / : − (\d+) S$/.exec(u.texte); if (d !== null) return d; const v = /^(.+ vide) : vises-en un autre$/.exec(u.texte), p = v === null ? null : / : (\d+) S de moins$/.exec(u.feuille?.vu[0] ?? ''); if (p === null) return null; p.index = v[1].length; return p;
+}
 
 /** (199-1) Le chiffre affiché perd-il un tiers, 4 S ou son signe, d'un pouls à l'autre ? */
 export const tombe = (avant, apres) => { const d = avant - apres; return d >= 4 || (d > 0 && (avant > 0 ? 3 * d >= avant : avant === 0)); };
@@ -84,7 +90,7 @@ export async function juger(quoi, graine, { fin = null, pousser = false } = {}) 
   let avant = '';
   for (let k = 1; k < P.length; k++) {
     const a = P[k], u = lus.get(a.t); if (!u) continue;
-    const dit = / : − (\d+) S$/.exec(u.texte), hausse = /^(?:Flocon|(?=Un flocon)) ?(.+?) te nourrit : \+ (\d+) S$/.exec(u.texte), neuf = u.texte !== avant; avant = u.texte;
+    const dit = ditDe(u), hausse = /^(?:Flocon|(?=Un flocon)) ?(.+?) te nourrit : \+ (\d+) S$/.exec(u.texte), neuf = u.texte !== avant; avant = u.texte;
     { const b = P[k - 1], c = P[k - 2], d = b.s - a.s; if (d > 0 && hausse) { J.vertes++; dire(a, `en vert à une baisse : ${b.s} → ${a.s}, « ${u.texte} »`); }
       if (tombe(b.s, a.s)) {
         const C = chutes(a, b), deux = c !== undefined && c.s - a.s > d ? chutes(a, c) : null, corps = dit ? u.texte.slice(0, dit.index) : '', un = dit !== null && nomme(corps, C[0][0], a, b, lieu), oui = un || (dit !== null && deux !== null && nomme(corps, deux[0][0], a, b, lieu));

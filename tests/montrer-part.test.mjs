@@ -90,9 +90,9 @@ test('au panneau, la ligne se touche et le montre ; elle n\'ouvre pas le détail
     assert.equal(p.getAttribute('data-touche'), '1'); assert.match(net(p.getAttribute('aria-label')), /^Montrer/); if (u1) { r('economie').declencher('click'); assert.deepEqual(clics.at(-1), ['bilan']); }
   }
   const css = readFileSync(new URL('../src/interface/hud.js', import.meta.url), 'utf8'); assert.match(css, /\.hud \.economie \.puceEtat\[data-etat="delie"\]::after \{ content: "›"/, 'comme les autres lignes qui se touchent (194 c)');
-  // au téléphone, la même place dit aussi « Cœur repu » : là, elle ne se touche pas
+  // au téléphone, sans bras coupé, la place est vide, même quand son cœur est repu : elle ne se touche pas (refondu, décision 249 c, 5, T2b-19 ; forme d'avant : elle disait « Cœur repu »)
   const w = lire(482, COUPE, { delie: { n: 0, x: 0 }, coeurs: [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0], faim: 0, repu: 1 }] }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }), clics = [], doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle: { bouton: (...a) => { clics.push(a); return true; }, etat: () => ({}) } }), d = disposition(390, 844, { j2: true });
-  hud.disposer(390, 844, {}); hud.image(modeleHud({ vue: w, etat: {}, camera, disposition: d, notions: ['appel'] })); const p = role(hud.racine, 'alterne'); assert.equal(p.hidden, false); assert.match(net(p.textContent), /repu/); assert.notEqual(p.getAttribute('data-touche'), '1'); p.declencher('click'); assert.deepEqual(clics, []);
+  hud.disposer(390, 844, {}); hud.image(modeleHud({ vue: w, etat: {}, camera, disposition: d, notions: ['appel'] })); const p = role(hud.racine, 'alterne'); assert.equal(p.hidden, true); assert.doesNotMatch(net(p.textContent), /repu/); assert.notEqual(p.getAttribute('data-touche'), '1'); p.declencher('click'); assert.deepEqual(clics, []);
 });
 test('la page donne au contrôle le ressenti, et ce que ses panneaux couvrent', () => {
   const src = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'); assert.match(src, /montrerPart: v => ressenti\.montrerPart\(v, signes\?\.croixDite\(\) \?\? null\)/);   // (T2b-18, 3) forme d'avant : montrerPart(v), et le premier toucher menait à la croix que le joueur voyait déjà

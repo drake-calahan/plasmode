@@ -347,7 +347,7 @@ test('S1-06 : une seule grandeur de P, celle du champ 49, au bandeau et au panne
 
 test('S1 § 3.3 point 4 : trésor plein depuis 2 pouls, une ligne dit de le dépenser, par les gestes ouverts seulement ; un trésor au-dessus du plafond dit le Lobe', () => {
   assert.equal(enCarmin({ plein: 1 }).bandeau.economie.plein, null);
-  assert.equal(enCarmin({ plein: 2 }).bandeau.economie.plein, 'Trésor plein : dépense-le (Poussée, Déplacer le cœur)');
+  assert.equal(enCarmin({ plein: 2 }).bandeau.economie.plein.replace(/\u00a0/g, ' '), 'Trésor plein : touche une épingle, puis [Poussée]');   // (refondu, décision 249 c, 7, T2b-19 : la phrase dit le geste, un seul ; forme d'avant : « Trésor plein : dépense-le (Poussée, Déplacer le cœur) »)
   assert.equal(enCarmin({ plein: 2, notions: ['appel'] }).bandeau.economie.plein, null);
   assert.equal(enCarmin({ s: 40 }).bandeau.economie.tresor, 'Trésor 40 / 15 S (+ Lobe)');
   assert.equal(enCarmin({ s: 12 }).bandeau.economie.tresor, 'Trésor 12 / 15 S');

@@ -37,7 +37,7 @@ function barre() {
   return { b, lame, etat, mot: () => net(chercher(lame, e => e.className === 'mot')[0].textContent), dit: () => (ligne.hidden ? null : net(role(parent, 'aide-ordre').textContent)) };
 }
 test('réponse du 26/12 : le bouton s\'appelle toujours « Lame » ; sans Appel libre, il garde ses tirets, et son nom entier pour un lecteur d\'écran', () => {
-  const { b, lame, etat, mot } = barre(); for (const libres of [2, 0, 1, 0]) { b.image(etat, false, libres); assert.equal(mot(), 'Lame', `${libres}`); assert.equal(lame.getAttribute('data-prive') ?? '0', libres > 0 ? '0' : '1'); assert.equal(net(lame.getAttribute('aria-label') ?? 'Lame'), libres > 0 ? 'Lame' : 'Lame, sans Appel libre'); }
+  const { b, lame, etat, mot } = barre(); for (const libres of [2, 0, 1, 0]) { b.image(etat, false, libres); assert.equal(mot(), 'Lame', `${libres}`); assert.equal(lame.getAttribute('data-prive') ?? '0', libres > 0 ? '0' : '1'); assert.equal(net(lame.getAttribute('aria-label') ?? 'Lame'), libres > 0 ? 'Lame' : 'Lame, 0 Appel libre', '(refondu, décision 249 c, T2b-19 ; forme d\'avant : « Lame, sans Appel libre »)'); }
   assert.match(STYLE_BARRE, /data-prive="1"\] \{ border-style: dashed/); assert.equal(LAME_SANS_APPEL.mot, undefined);
 });
 test('réponse du 26/12 : la phrase vient à la ligne du bas, au survol, au clavier et à l\'armement ; avec un Appel libre, elle n\'y est pas', () => {

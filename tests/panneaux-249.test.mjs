@@ -1,5 +1,5 @@
 // Décision 249 (c) du J3 (cahier, § 0.131), lot T2b-19 : les panneaux en mots. Neuf lignes que quatre lecteurs neufs n'ont pas comprises ; aucune ligne ne s'ajoute au panneau.
-//   1. Les vivres de son cœur : « Azur a encore 445 S à manger » (« Son cœur mange : encore 445 S » : 445 S de quoi ?). En temps, ce serait faux deux fois sur cinq : tools/sondes/temps-vivres-249.mjs.
+//   1. Les vivres de son cœur : laissé ; la règle qui dit quand aller au cœur d'Azur en décidera. Un temps serait faux une fois sur trois : tools/sondes/temps-vivres-249.mjs.
 //   2. Le Trésor garde son nom au téléphone. 3. La Lame sans Appel libre dit « 0 Appel », ou les secondes qui l'en séparent. 4. Ce qu'Azur t'a pris, ce que tu lui as pris, à la place d'« Échanges ».
 //   5. « Cœur repu » part des panneaux. 6. L'enceinte et la chair sombre d'Azur ont leur première phrase, comme l'épingle bleue. 7. « Trésor plein » dit le geste.
 //   8. Un flocon vide dit où il est, et quoi faire. 9. Les deux traits bleus répondent, et la vitesse nulle se dit « arrêt ».
@@ -9,15 +9,15 @@ import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerHud, disposition, modeleHud } from '../src/interface/hud.js';
 import { creerEcranJ2 } from '../src/interface/ecran-j2.js';
-import { creerCamera } from '../src/interface/camera.js';
+import { creerCamera, versEcran } from '../src/interface/camera.js';
 import { casesBarre } from '../src/interface/ordres.js';
 import { aideOrdre } from '../src/interface/textes/ordres.js';
-import { conditionBreve, FLOCON_DE_PLUS, ligneRepasRivale, MANGE_DE_NOUVEAU, SUCRE_DE_PLUS, voiesRivale, BULLES_TEXTES } from '../src/interface/textes/acte1.js';
+import { BULLES_TEXTES } from '../src/interface/textes/acte1.js';
 import { additionNommee } from '../src/interface/textes/eveil.js';
 import * as GAINS from '../src/interface/textes/gain.js';
 import { GESTES_TRESOR, tresorPlein } from '../src/interface/textes/ressenti.js';
 import { LEGENDE_SIGNES } from '../src/interface/textes/signes.js';
-import { SIGNES_DITS } from '../src/interface/premieres.js';
+import { creerPremieres, SIGNES_DITS } from '../src/interface/premieres.js';
 import { GENRES_INTENTION as G } from '../src/interface/lecteur-trame.js';
 import { creerSignes } from '../src/interface/signes.js';
 import { creerDocument, role } from './aides/dom.mjs';
@@ -36,24 +36,9 @@ function page([l, h], o = {}, { notions = ['morsure'], tic = 299, gain = null, r
   const doc = creerDocument(), hud = creerHud({ document: doc, racine: doc.body, controle }), R = { u1: true, notions, barre: casesBarre(notions) }, d = disposition(l, h, { j2: true, ...R });
   const j2 = creerEcranJ2({ document: doc, hud: hud.racine, controle }); hud.disposer(l, h, R); j2.disposer(l, h, R);
   const etat = { jalons: [] }, m = modeleHud({ vue: v, etat, camera, disposition: d, notions, gain }); hud.image(m); j2.image(m, v, camera, etat);
-  return { d, m, v, r: n => role(hud.racine, n), texte: n => net(role(hud.racine, n)?.textContent), la: n => { const e = role(hud.racine, n); return e !== null && e !== undefined && e.hidden !== true; } };
+  return { d, m, v, hud, j2, camera, r: n => role(hud.racine, n), texte: n => net(role(hud.racine, n)?.textContent), la: n => { const e = role(hud.racine, n); return e !== null && e !== undefined && e.hidden !== true; } };
 }
 const GAIN = o => ({ texte: '', ton: 'etat', cause: null, tresor: 0, feuille: null, version: 1, ...o });
-
-// ---------------------------------------------------------------- 1. les vivres de son cœur
-test('249 c, 1 : ce qui reste à manger à Azur se dit d\'un seul tour, au panneau, à la barre, dans sa feuille et quand elle trouve du sucre', () => {
-  dits(voiesRivale(0, 6, 40, 12, false, 406).condition, 'Prive-la de flocons, 6 s de suite. Azur a encore 406 S à manger.', 'forme d\'avant : « … Son cœur mange : encore 406 S. »');
-  dits(voiesRivale(0, 6, 40, 12, false, 406, 0, true).condition, 'Son cœur n\'est pas en vue. Azur a encore 406 S à manger.');
-  dits(conditionBreve(0, 6, false, 406), 'Azur a encore 406 S à manger'); dits(conditionBreve(0, 6, false, 406, 0, true), 'Cœur hors de vue, encore 406 S à manger');
-  dits(FLOCON_DE_PLUS(152), 'Azur a trouvé un flocon : 152 S à manger', 'forme d\'avant : « Son cœur a un flocon de plus : encore 152 S » ; un lecteur : de plus que quoi ?');
-  dits(MANGE_DE_NOUVEAU(152), 'Azur a de nouveau 152 S à manger'); dits(SUCRE_DE_PLUS(445), 'Azur s\'étend : encore 445 S à manger', 'forme d\'avant : « Azur couvre plus de sucre : encore 445 S »');
-  dits(ligneRepasRivale(0, 90), 'Son cœur mange ici : encore 90 S à manger.'); dits(ligneRepasRivale(1, 90), 'Son cœur mange au bout du filet bleu : encore 90 S à manger.');
-  // la barre du téléphone a deux lignes de vingt signes ; un nombre ne quitte pas son « S »
-  for (const t of [conditionBreve(0, 6, false, 1406), FLOCON_DE_PLUS(152), MANGE_DE_NOUVEAU(1152), SUCRE_DE_PLUS(1445)]) assert.ok(t.length <= 42, `${t} : ${t.length}`);
-  for (const t of [voiesRivale(0, 6, 40, 12, false, 406).condition, conditionBreve(0, 6, false, 406), FLOCON_DE_PLUS(152), MANGE_DE_NOUVEAU(152), SUCRE_DE_PLUS(445), ligneRepasRivale(1, 90)]) assert.match(t, /\d\u00a0S/, t);
-  // le compte d'un cœur pressé ou sans flocon garde sa phrase
-  assert.match(net(conditionBreve(3, 6, false, 406)), /pressé : 3 s sur 6/); assert.match(net(voiesRivale(0, 6, 40, 12, true, 0).condition), /^Son cœur ne mange plus/);
-});
 
 // ---------------------------------------------------------------- 2. le mot Trésor, au téléphone
 test('249 c, 2 : au téléphone aussi, la ligne dit « Trésor » ; « monte à 0 » ne se dit pas', () => {
@@ -67,16 +52,21 @@ test('249 c, 2 : au téléphone aussi, la ligne dit « Trésor » ; « monte à 
 });
 
 // ---------------------------------------------------------------- 3. la Lame sans Appel libre
-const verrou = fin => ({ jetons: { libres: 0, verrous: [{ fin, x: 30, y: 12, type: 1 }] }, epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }, { numero: 2, x: 40, y: 60, t0: 100 }] });
+const verrou = (...L) => ({ jetons: { libres: 0, verrous: L }, epingles: [{ numero: 1, x: 60, y: 40, t0: 100 }, { numero: 2, x: 40, y: 60, t0: 100 }] });
 test('249 c, 3 : sans Appel libre, la case de la Lame dit pourquoi et jusqu\'à quand : « 0 Appel », ou les secondes qui l\'en séparent ; elle garde son mot', () => {
   const notions = ['appel', 'coupe', 'morsure', 'poussee'];
   for (const taille of TAILLES) {
     const lame = p => p.r('barre-ordres').children.find(b => b.getAttribute('data-ordre') === 'lame'), compte = p => net(lame(p).children.find(c => c.className === 'signe').textContent);
-    const q = page(taille, verrou(419), { notions }); assert.equal(lame(q).getAttribute('data-prive'), '1'); assert.equal(compte(q), '12 s', `${taille}`); assert.match(net(lame(q).textContent), /Lame/); assert.equal(net(lame(q).getAttribute('aria-label')), 'Lame, prochain Appel dans 12 s');
+    const q = page(taille, verrou({ fin: 414 }, { fin: 700 }), { notions }); assert.equal(lame(q).getAttribute('data-prive'), '1'); assert.equal(compte(q), '12 s', `${taille}`); assert.match(net(lame(q).textContent), /Lame/); assert.equal(net(lame(q).getAttribute('aria-label')), 'Lame, prochain Appel dans 12 s');
     // tous tes Appels sont à des épingles : aucun compte ne court
     const p = page(taille, { jetons: { libres: 0 }, epingles: [1, 2, 3].map(n => ({ numero: n, x: 40 + 8 * n, y: 40, t0: 100 })) }, { notions }); assert.equal(compte(p), '0 Appel'); assert.match(net(lame(p).textContent), /Lame/); assert.equal(net(lame(p).getAttribute('aria-label')), 'Lame, 0 Appel libre');
+    // un Appel attend déjà le premier qui se libère : celui d'après ; il n'y en a pas d'autre : « 0 Appel »
+    const pris = { fin: 340, x: 30, y: 12, type: 1 }; assert.equal(compte(page(taille, verrou(pris, { fin: 419 }), { notions })), '12 s'); assert.equal(compte(page(taille, verrou(pris), { notions })), '0 Appel');
+    // le même écran, l'Appel venu : son dessin revient, et la case perd ses tirets
+    const { hud, j2, camera, d } = q, w = vueDe(F.creerLecteur(), pouls({ tresor: 7, jetons: { libres: 1 } }), 420), e = { jalons: [] }, m = modeleHud({ vue: w, etat: e, camera, disposition: d, notions }); hud.image(m); j2.image(m, w, camera, e);
+    assert.deepEqual([lame(q).getAttribute('data-prive'), compte(q), lame(q).children.find(c => c.className === 'signe').getAttribute('data-compte'), lame(q).getAttribute('aria-label') ?? null], ['0', '', '0', null]);
     // un Appel libre : son dessin, sans un mot de plus
-    const r = page(taille, { jetons: { libres: 1 } }, { notions }); assert.equal(lame(r).getAttribute('data-prive'), '0'); assert.equal(compte(r), ''); assert.equal(net(lame(r).textContent), 'Lame');
+    const r = page(taille, { jetons: { libres: 1 } }, { notions }); assert.equal(lame(r).getAttribute('data-prive'), '0'); assert.equal(compte(r), ''); assert.equal(net(lame(r).children.find(c => c.className === 'mot').textContent), 'Lame');
   }
 });
 test('249 c, 3 : la ligne du bas dit la même chose, au survol et quand on l\'arme', () => {
@@ -84,6 +74,7 @@ test('249 c, 3 : la ligne du bas dit la même chose, au survol et quand on l\'ar
 });
 
 // ---------------------------------------------------------------- 4. les échanges
+const DEUX = { ...codeAzur(40, 1), souches: [...codeAzur(40, 1).souches, [3, 3, 30, 0, 0, -1, 1, 1, 5000, 2000]] }, ACTE2 = { coeurs: [{ x: 52, y: 52, tresor: [7, 2, 0], plafond: [15, 10, 0] }] };
 test('249 c, 4 : ce qu\'Azur t\'a pris, ce que tu lui as pris : le mot dit qui et quoi, et rien ne s\'écrit quand rien n\'est pris', () => {
   dits(termeEchanges(-2, 2), 'Pris par Azur − 2', 'forme d\'avant : « Échanges − 2 » : avec qui, quoi ?'); dits(termeEchanges(3, 2), 'Pris à Azur + 3'); assert.equal(termeEchanges(0, 2), ''); dits(termeEchanges(-2, 0), 'Pris par elles − 2'); dits(termeEchanges(4, 0), 'Pris aux rivales + 4');
   const de = (x, mot) => net(additionNommee({ revenu: 28, entretien: -16, pertes: -3, echanges: x, mot })); assert.equal(de(-2, 'Pris par Azur − 2'), 'Revenu + 28 · Entretien − 16\nPertes − 3 · Pris par Azur − 2'); assert.equal(de(0, ''), 'Revenu + 28 · Entretien − 16\nPertes − 3'); assert.equal(de(-2), 'Revenu + 28 · Entretien − 16\nPertes − 3 · Échanges − 2', 'à l\'acte II, où un Troc est un échange');
@@ -91,6 +82,8 @@ test('249 c, 4 : ce qu\'Azur t\'a pris, ce que tu lui as pris : le mot dit qui e
   for (const taille of TAILLES.slice(0, 2)) {
     assert.match(page(taille, { ...azur, cede: 8 }).texte('economie-addition'), /Pertes .*· Pris par Azur − 4$/); assert.match(page(taille, { ...azur, pris: 5 }).texte('economie-addition'), /· Pris à Azur \+ 5$/);
     assert.doesNotMatch(page(taille, azur).texte('economie-addition'), /Échanges|Pris/);
+    // deux rivales : l'écran ne sait pas laquelle ; un second nutriment (l'acte II) : un Troc est un échange, et le mot reste
+    assert.match(page(taille, { ...azur, etrangers: [[70, 70, 2], [80, 70, 3]], j2: DEUX, cede: 8 }).texte('economie-addition'), /· Pris par elles − 4$/); assert.match(page(taille, { ...azur, cede: 8, ...ACTE2 }).texte('economie-addition'), /· Échanges − 4$/);
   }
 });
 
@@ -98,12 +91,12 @@ test('249 c, 4 : ce qu\'Azur t\'a pris, ce que tu lui as pris : le mot dit qui e
 test('249 c, 5 : « Cœur repu » n\'est plus au panneau ni au bandeau : « Trésor 15 / 15 S » le dit ; sa bulle parle du Trésor plein', () => {
   const repu = { coeurs: [{ x: 52, y: 52, tresor: [15, 0, 0], plafond: [15, 0, 0], repu: 1 }] };
   for (const taille of TAILLES) { const q = page(taille, repu); for (const n of ['economie', 'alterne', 'addition']) if (q.la(n)) assert.doesNotMatch(q.texte(n), /repu/i, `${taille} : ${n}`); if (taille !== TAILLES[2]) assert.match(q.texte('economie'), /Trésor 15 \/ 15 S/); else assert.equal(q.la('alterne'), false, 'la place reste à un bras coupé'); }
-  dits(BULLES_TEXTES.repu.texte(), 'Ton Trésor est plein, ton cœur n\'en prend plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [Poussée ici].');
+  dits(BULLES_TEXTES.repu.texte(), 'Ton Trésor est plein, ton cœur n\'en prend plus. Touche cette épingle, la marque de ton Appel : sa feuille offre [Poussée].');
 });
 
 // ---------------------------------------------------------------- 6. l'enceinte, la chair sombre, l'épingle bleue
 const rang = cle => SIGNES_DITS.indexOf(cle), nom = cle => LEGENDE_SIGNES.find(s => s.cle === cle)?.nom, ouvert = v => { v.revele.fill(1); return v; };
-test('249 c, 6 : l\'enceinte a sa première phrase, celle de la souris, à un mur que tu vois ; un signe neuf va à la fin', () => {
+test('249 c, 6 : l\'enceinte a sa première phrase, celle de la souris, au mur le plus proche de ton cœur ; un signe neuf va à la fin', () => {
   assert.deepEqual(SIGNES_DITS.slice(-2), ['mur', 'grise']); assert.equal(nom('mur'), 'Pierre grise'); assert.equal(nom('grise'), 'Chair sombre'); assert.equal(nom('ordreAzur'), 'Épingle bleue');
   // un mur dans le lieu, à côté de son corps ; le bord du plat, lui, n'est pas l'enceinte
   const mure = v => { ouvert(v); for (let y = 40; y <= 46; y++) for (let x = 40; x <= 42; x++) v.proprio[y * v.W + x] = F.PROPRIO_MUR; return v; };
@@ -112,7 +105,15 @@ test('249 c, 6 : l\'enceinte a sa première phrase, celle de la souris, à un mu
     dits(q.signes.phraseDuSigne(o), 'Un mur : aucun bras n\'y passe.'); assert.equal(net(q.au(o.wx, o.wy)), net(q.signes.phraseDuSigne(o)));
     assert.equal(pageDe(ouvert(lire([], { taches: [] })), { l, h }).signes.premiers[rang('mur')], null, 'le bord du plat ne compte pas');
   }
-  const cache = mure(lire([], { taches: [] })); for (let y = 40; y <= 46; y++) for (let x = 40; x <= 42; x++) cache.revele[y * cache.W + x] = 0; assert.equal(pageDe(cache).signes.premiers[rang('mur')], null, 'un mur que tu n\'as pas vu');
+});
+test('249 c, 6 : de deux murs, le plus proche de ton cœur, puis l\'autre quand un panneau couvre le premier ; il ne parle pas pendant que le carnet parle, la chair sombre si', () => {
+  const v = ouvert(lire([], { taches: [] })), bloc = (x0, y0) => { for (let y = y0; y <= y0 + 3; y++) for (let x = x0; x <= x0 + 3; x++) v.proprio[y * v.W + x] = F.PROPRIO_MUR; }; bloc(30, 50); bloc(60, 80);
+  const q = pageDe(v), o = q.signes.premiers[rang('mur')]; assert.deepEqual([o.wx, o.wy], [33, 52], 'la cellule la plus proche'); const p = versEcran(q.camera, 32, 52);
+  const c = pageDe(v, { boites: [{ x: p.x - 60, y: p.y - 60, l: 120, h: 120 }] }).signes.premiers[rang('mur')]; assert.deepEqual([c.wx, c.wy], [60, 80], 'le premier est sous un panneau');
+  for (const [cle, calme, dit] of [['mur', false, false], ['mur', true, true], ['grise', false, true]]) { const P = creerPremieres(), s = { premiers: SIGNES_DITS.map(k => (k === cle ? { wx: 1, wy: 1 } : null)), phraseDuSigne: () => 'x' }; for (let t = 0; t <= 20; t++) P.trame(t, t / 10, s, calme); assert.equal(P.bulle() !== null, dit, `${cle}, ${calme}`); }
+  // ce qui presse passe devant : l'enceinte se dit la dernière
+  const P = creerPremieres(), s = { premiers: SIGNES_DITS.map(k => (['mur', 'grise', 'odeur', 'ordreAzur'].includes(k) ? { wx: 1, wy: 1 } : null)), phraseDuSigne: () => 'x' }, L = []; for (let t = 0; t <= 500; t++) { P.trame(t, t / 10, s, true); P.avancer(t / 10); const b = P.bulle(); if (b !== null && L.at(-1) !== b.titre) L.push(b.titre); }
+  assert.deepEqual(L, ['Épingle bleue', 'Chair sombre', 'Tache jaune floue', 'Pierre grise']);
 });
 test('249 c, 6 : la chair d\'Azur coupée de son cœur a sa première phrase, celle de la souris ; une part à qui un second cœur est promis a déjà la sienne', () => {
   const v = griser(ouvert(lire([], { taches: [] })), AZUR.slice(0, 10)), q = pageDe(v), o = q.signes.premiers[rang('grise')]; assert.ok(o !== null); assert.match(net(q.signes.phraseDuSigne(o)), /^Reste d'Azur : coupé de son cœur/); assert.equal(net(q.au(o.wx, o.wy)), net(q.signes.phraseDuSigne(o)));
@@ -123,8 +124,8 @@ test('249 c, 6 : la chair d\'Azur coupée de son cœur a sa première phrase, ce
 
 // ---------------------------------------------------------------- 7. « Trésor plein »
 test('249 c, 7 : « Trésor plein » dit le geste, par le nom du bouton ; un seul geste, le premier qui se fait', () => {
-  dits(tresorPlein([GESTES_TRESOR[0]]), 'Trésor plein : touche une épingle, puis [Poussée ici]', 'forme d\'avant : « Trésor plein : dépense-le (Poussée) »');
-  dits(tresorPlein(GESTES_TRESOR), 'Trésor plein : touche une épingle, puis [Poussée ici]'); dits(tresorPlein([GESTES_TRESOR[2]]), 'Trésor plein : [Cœur] le déplace, 2 S par pas'); dits(tresorPlein([GESTES_TRESOR[1]]), 'Trésor plein : ouvre une carte, puis [Exprimer]');
+  dits(tresorPlein([GESTES_TRESOR[0]]), 'Trésor plein : touche une épingle, puis [Poussée]', 'forme d\'avant : « Trésor plein : dépense-le (Poussée) »');
+  dits(tresorPlein(GESTES_TRESOR), 'Trésor plein : touche une épingle, puis [Poussée]'); dits(tresorPlein([GESTES_TRESOR[2]]), 'Trésor plein : déplace ton cœur, 2 S par pas'); dits(tresorPlein([GESTES_TRESOR[1]]), 'Trésor plein : exprime une carte');
 });
 
 // ---------------------------------------------------------------- 8. un flocon vide
@@ -135,6 +136,8 @@ test('249 c, 8 : un flocon vide dit où il est, vu de ton cœur, et quoi faire ;
   // ton cœur a quitté le flocon du départ : il se nomme d'où il est, comme les autres
   const loin = { coeurs: [{ x: 66, y: 52, tresor: [7, 0, 0], plafond: [15, 0, 0] }] }, P = [pouls({ flocons: { 0: 7, 3: 7 } }), pouls({ flocons: { 0: 7, 3: 7 }, ...loin }), pouls({ flocons: { 0: 7, 3: 7 }, ...loin }), pouls({ flocons: { 3: 7 }, gisements: vide(0), ...loin })];
   dits(jouer(P).at(-1).texte, 'Flocon de gauche vide : vises-en un autre');
+  // un autre à gauche aussi, derrière lui : aucun côté ne le montre, et son nom d'avant lui reste
+  const deuxGauche = vide(0).map(g => (g.numero === 2 ? { ...g, x: 40, y: 52 } : g)), Q = P.map((p, k) => (k === 3 ? { ...p, gisements: deuxGauche } : p)); dits(jouer(Q).at(-1).texte, 'Flocon de départ vide : vises-en un autre');
 });
 
 // ---------------------------------------------------------------- 9. les deux traits bleus, la vitesse nulle
