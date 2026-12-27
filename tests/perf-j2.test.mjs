@@ -195,8 +195,11 @@ test('J2-43 b : le tic seul tient son budget d\'allocation sur les scènes conta
 // cœur a faim (champ 48), lisait un champ à virgule : tant que le moteur ne l'a ni incorporée ni optimisée, chaque lecture
 // met un nombre en boîte (16 octets), et le moment des compilations décide si elle l'est. L'essai la prend au pire : jamais
 // optimisée. Le témoin, la même lecture dans une fonction à lui, prouve que la mesure la verrait.
-test('J2-43 b : coeurIrait n\'alloue rien, même jamais optimisée ; le témoin, une lecture de champ à virgule, est vu à 16 octets par appel', () => {
+// (T2b-10) La même mesure, les lentilles chargées d'abord, comme dans la page : l'écran y écrit des points { x, y } à virgule, V8 donne leur forme au `depart` du lieu, et la cellule du cœur se
+// rangeait en nombre à virgule. placerCoeur (coeur.js) la rend entière.
+for (const [ou, page] of [['', ''], [', les lentilles de la page chargées d\'abord', "import './src/interface/lentilles.js';"]]) test('J2-43 b : coeurIrait n\'alloue rien, même jamais optimisée ; le témoin, une lecture de champ à virgule, est vu à 16 octets par appel' + ou, () => {
   const code = `
+    ${page}
     import { compterRamassages } from './tools/alloc.mjs';
     import { creerPartie, avancerPartie, mondeDe } from './src/jeu/partie.js';
     import { coeurIrait } from './src/logique/coeur.js';

@@ -2,7 +2,7 @@
 // barre en travers là où la portée l'arrête, en tirets pâles là où elle ne coupera pas. Celui de la coupe qu'une rivale annonce est plein aussi, mais fait de deux rails, à sa couleur : les deux se
 // tracent sur le même bras, au même instant, et ne se confondent pas. Une forme, jamais la couleur seule.
 // Où il s'arrête, offre.js le dit (traitALaPortee : `de` et `a`, les parts du trait) ; ici, rien ne se juge. Rien d'alloué d'une image à l'autre.
-import { versEcranDans } from './camera.js';
+import { PointEcran, versEcranDans } from './camera.js';
 import { TC_ORG, TC_X0, TC_Y0, TC_X1, TC_Y1, TC_LARGEUR, TC_LIGNES } from './lecteur-trame.js';
 
 export const COULEURS_LAME = Object.freeze({ trait: '#ff9a86', sienne: '#7cc4ff', pale: 'rgba(255, 190, 176, 0.6)', noir: 'rgba(10, 9, 7, 0.8)' });
@@ -31,7 +31,7 @@ export function tracerTraitLame(ctx, r, e = 1) {
   ctx.setLineDash(PLEIN);
 }
 
-const p = { x: 0.5, y: 0.5 }, R = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, A = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 };
+const p = new PointEcran(), R = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 }, A = { x0: 0.5, y0: 0.5, x1: 0.5, y1: 0.5 };
 /** (Décision 224 d) Les coupes qu'une rivale t'annonce (champ 60) : leur trait sur ton corps, là où tu le vois : deux rails à sa couleur. Tout ce qui se dessine coupera : plein, sans barre. */
 export function tracerTraitsAnnonces(ctx, camera, vue, e = 1) {
   const T = vue.traitsAnnonces; if (T === undefined) return;

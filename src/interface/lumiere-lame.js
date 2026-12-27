@@ -5,11 +5,11 @@
 // et le bord de la zone, d'un trait. Sans Appel libre, aucune cellule d'elle ne se coupe : rien ne s'éclaire (la case et la ligne d'aide le disent).
 // Les places se refont quand le tic ou la vue change, dans des tableaux gardés, en pixels entiers : rien d'alloué d'une image à l'autre.
 import { JE_LIBRES, JOUEUR, PL_BOUT, PL_TRAIT, PROPRIO_LIBRE, PROPRIO_MUR } from './lecteur-trame.js';
-import { versEcranDans } from './camera.js';
+import { PointEcran, versEcranDans } from './camera.js';
 
 export const COULEURS_LUMIERE = Object.freeze({ coupe: 'rgba(255, 255, 255, 0.5)', sol: 'rgba(255, 255, 255, 0.13)', bord: 'rgba(255, 255, 255, 0.6)' });
 const ZONE = PL_TRAIT | PL_BOUT, DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
-const p = { x: 0.5, y: 0.5 };
+const p = new PointEcran();
 const M = { tic: -2, W: 0, cx: 0.5, cy: 0.5, echelle: 0.5, l: 0, h: 0, champ: null, n: 0, nb: 0, places: new Int32Array(0), fortes: new Uint8Array(0), bords: new Int32Array(0) };
 
 function refaire(vue, camera) {

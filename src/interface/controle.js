@@ -87,7 +87,7 @@ import { echelleEcran } from './echelle.js';
 import { creerGestes, TOUCHES_J1, TOUCHES_J2 } from './gestes.js';
 import { estCaractere } from './raccourcis.js';
 import {
-  versMonde, versEcran, versEcranDans, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
+  PointEcran, versMonde, versEcran, versEcranDans, pointVise, viser, zoomer as zoomerCamera, deplacer as deplacerCamera, changerPalier, allerAuPalier, palierProche, dansMarges,
   garderAuDessus, redescendre, animer, estPortrait,
 } from './camera.js';
 import { selectionner, selectionnerJ2, sousLeDoigt, cibleAppel, celluleCorpsAimantee, loupeOuverte, surCorps, surGoutte, presDeGoutte, memeCible, ligneStructure, floconDessine, feuilleDAutrui, PUCES, PORTEE_STRUCTURE, RAYON_EPINGLE } from './selection.js';
@@ -1977,7 +1977,7 @@ export function creerControle({
   // (218 b) Son cœur est-il là où tu regardes ? Sa feuille ouverte sur lui, sinon le point de la souris ou du doigt dans son anneau, sinon la croix du clavier sur sa cellule : le dernier des deux
   // qui a bougé. La carte montre alors d'où il mange (filet-coeur.js), comme sous l'Objectif. Rien d'alloué : lu à chaque image
   let surCoeurAzur = false, surObjectif = false;
-  const ici218 = { x: 0.5, y: 0.5 };
+  const ici218 = new PointEcran();
   function sousSonCoeur() {
     const i = vue === null || !j2 ? -1 : coeurAzur(vue); if (i < 0) return false;
     const x = i % vue.W, y = (i - x) / vue.W;

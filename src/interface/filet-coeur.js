@@ -5,11 +5,11 @@
 // Il se tait en dehors du besoin (filetUtile) : la Lame armée ou son aperçu, son cœur ou l'Objectif sous la souris, le doigt ou le clavier (controle.js), et trois secondes la première fois
 // que tu vois son cœur, avec sa ligne (premieres.js). Les places se refont quand la trame ou la vue change, dans des tableaux gardés, en pixels entiers : rien d'alloué d'une image à l'autre.
 import { PAS_X, PAS_Y, PHRASES_LAME, RF_APRES, RF_CELLULE, RF_LARGEUR, RF_LIGNES, RF_NUMERO, RP_COEUR, RP_MASQUE, RP_RESTE } from './lecteur-trame.js';
-import { versEcranDans } from './camera.js';
+import { PointEcran, versEcranDans } from './camera.js';
 import { SIGNE_REPAS } from './premieres.js';
 
 export const COULEURS_FILET = Object.freeze({ trait: '#6cb2ff', pale: 'rgba(108, 178, 255, 0.5)', lisere: 'rgba(0, 0, 0, 0.75)', liserePale: 'rgba(0, 0, 0, 0.35)' });
-const TIRETS = [5, 4], PLEIN = [], p = { x: 0.5, y: 0.5 };
+const TIRETS = [5, 4], PLEIN = [], p = new PointEcran();
 /** Trois sortes de segments : vu, jamais vu, et coupé par l'aperçu. */
 const VU = 0, PALE = 1, COUPE = 2;
 const M = { tic: -2, champ: null, phrase: -1, W: 0, cx: 0.5, cy: 0.5, echelle: 0.5, l: 0, h: 0, n: 0, segments: new Int32Array(0), sortes: new Uint8Array(0), bouts: new Int32Array(3 * RF_LIGNES), nb: 0 };
