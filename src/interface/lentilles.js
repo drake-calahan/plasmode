@@ -1582,7 +1582,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
     // (J2) la Solidité, les menaces, les épingles des rivales, les Poussées : calculées avant les puces ;
     // (lot V1, joueur neuf, m3) les étiquettes « tombe » se cachent sous les étiquettes de la scène, et la scène les porte
     // (s.tombe) pour que les puces des premières apparitions les évitent (etiquettesScene)
-    s.tombe = AUCUNE_PLACE; s.ressenti = null;
+    s.tombe = AUCUNE_PLACE; s.ressenti = null; s.motRuban = null;
     let couches = null;
     if (j2) {
       optionsJ2.solidite = j2.solidite | 0; optionsJ2.echelle = echelleToile; optionsJ2.eviter = etiquettesScene(s, eviterJ2); camera0 = camera;
@@ -1686,7 +1686,7 @@ export function creerLentilles({ toile, densite = () => globalThis.devicePixelRa
       if (f.texte !== '') texte(f.texte, placer(f.x, f.y, f.l));   // (lot U1d, U1-12) cachée par une plus forte
     }
     // le ruban « Appel »
-    if (s.ruban) tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRuban, eviterFilet);
+    if (s.ruban) { tracerRuban(s.ruban, largeur, hauteur, s.ordres !== null && s.ordres.jalons.length > 1 ? SOMMET_JALON * s.ordres.echelle + HAUTEUR_ETIQUETTE / 2 + 5 : 28, eviterRuban, eviterFilet); s.motRuban = MOT_RUBAN; }   // (227) sa place : la toile de l'écran, au-dessus, la lui laisse
     // le rang de chaque épingle dans « Remplacer quelle épingle ? »
     // (posé par sa marque, aux pixels entiers, comme les nombres de Flux : la place de travail, faite de nombres à virgule,
     // mettrait chacun en boîte à l'appel de la toile)

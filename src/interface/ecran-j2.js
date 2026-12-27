@@ -333,7 +333,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     mots.noter(genre, t, x, y, l, hauteurEtiquette, o);
     ctx.fillStyle = ton; ctx.font = policeEtiquette; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(insecable(t), x, y);
   }
-  function dessiner(vue, camera, etat, solidite, besoins, traces, premiere, trait) {
+  function dessiner(vue, camera, etat, solidite, besoins, traces, premiere, trait, mot) {
     const dpr = globalThis.devicePixelRatio || 1, L = camera.largeurEcran, H = camera.hauteurEcran;
     const w = Math.max(1, Math.round(L * dpr)), h = Math.max(1, Math.round(H * dpr));
     if (toile.width !== w || toile.height !== h) { toile.width = w; toile.height = h; }
@@ -367,6 +367,8 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
         }
       }
     }
+    // (227) le mot sous le doigt est sur la toile du dessous : ni la lumière ni une cellule qui s'éteint ne le barre
+    if (mot !== null) ctx.clearRect(mot.x - mot.l / 2, mot.y - mot.h / 2, mot.l, mot.h);
     // (J3, § 2.2) la lentille Besoins : une case de la teinte de sa satisfaction en P sur chaque cellule du joueur, et un
     // point pâle dont l'aire suit son stock de P (rapporté au plus grand stock à l'écran)
     optionsActe2.besoins = besoins; optionsActe2.traces = traces; optionsActe2.echelle = d.e;
@@ -540,7 +542,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
     if (o.x !== x || o.y !== y || o.l !== l || o.h !== h) { o.x = x; o.y = y; o.l = l; o.h = h; V.change = true; }
   }
   const sous = (e, haut) => { const h = e.hidden ? 0 : e.offsetHeight; return Number.isFinite(h) && h > 0 ? haut + h + ECART_MENACE : 0; };
-  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null, muets: tus = null, premiere = false, trait = null } = {}) {
+  function image(m, vue, camera, etat, { solidite = 0, besoins = false, traces = false, carteResultat = null, muets: tus = null, premiere = false, trait = null, mot = null } = {}) {
     muets = tus;
     // (au J2 seulement : Éveil garde la feuille du J1 et son [Lever])
     if (decisionJ1 && m.boutons) montrer(decisionJ1, false);
@@ -738,7 +740,7 @@ export function creerEcranJ2({ document = globalThis.document, hud, controle, ac
       montrer(passer, !!P.passer);
       montrer(piocheAttente, !!P.attente); texte(piocheAttente, P.attente);
     }
-    if (vue && camera) dessiner(vue, camera, etat, solidite, besoins, traces, premiere, trait);
+    if (vue && camera) dessiner(vue, camera, etat, solidite, besoins, traces, premiere, trait, mot);
   }
 
   // (décision 92 d) Remplit la carte en grand `G` (piocheModele : place, cote, carte) : nom, revers, aperçu, la table des

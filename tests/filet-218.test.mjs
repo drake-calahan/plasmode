@@ -147,3 +147,18 @@ test('227 : le mot du trait que tu traces se met hors du filet, quand il reste u
   const partout = [{ x: 0, y: 0, l: 823, h: 707 }], signe = [{ x: 390, y: 200, l: 20, h: 125 }]; assert.deepEqual(ecrit(400, 340, signe, [...signe, ...partout]), ecrit(400, 340, signe, [])); assert.notDeepEqual(ecrit(400, 340, signe, []), ecrit(400, 340, [], []));
   assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /if \(etat\.ruban && filetUtile\(vue, etat\)\) \{ for \(const p of entreeLentilles\.eviterRuban\) entreeLentilles\.eviterFilet\.push\(p\); prisesDuFilet\(entreeLentilles\.eviterFilet, d\.e\); \}/);
 });
+
+// (décision 227, vu sur la vraie page à 1 400 px : le bord de la lumière de la Lame posait un accent sur « Coupe ») la toile de l'écran, au-dessus de celle du mot, lui laisse sa place
+test('227 : ni la lumière de la Lame, ni les cellules que l\'aperçu éteint ne passent sur le mot du trait que tu traces', () => {
+  const v = vue(), camera = cameraDe(v, 823, 707), [x, y] = centre(camera, DROITE[3]), ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? q => ({ width: 7 * q.length }) : () => ({ addColorStop() {} })), set: () => true });
+  const scene = etat => creerLentilles({ toile: { getContext: () => ctx, width: 0, height: 0 }, densite: () => 1 }).dessiner(v, etat, camera, { largeur: 823, hauteur: 707, u1: true, eviter: [], eviterRessenti: [] });
+  const mot = scene({ lentille: 0, ruban: { x0: x - 60, y0: y + 30, x, y, genre: 'lame', valide: true, de: 0, a: 1 } }).motRuban; assert.ok(mot.l > 20 && mot.h > 10 && Math.abs(mot.x - x) < 200, JSON.stringify(mot)); assert.equal(scene({ lentille: 0, ruban: null }).motRuban, null, 'sans trait, sans mot');
+  const document = creerDocument(), controle = { bouton: () => true, etat: () => ({}) }, d = { j2: true, u1: true }, hud = creerHud({ document, racine: document.body, controle }), ecran = creerEcranJ2({ document, hud: hud.racine, controle }); hud.disposer(823, 707, d); ecran.disposer(823, 707, d);
+  const image = options => {
+    const J2 = role(hud.racine, 'couches-j2').getContext('2d'); J2.appels.length = 0; v.fantome = new Uint16Array(v.N).fill(1);
+    ecran.image({ boutons: { pouls: false, lame: true, lameArmee: true }, menace: null, feuille: null, pouls: null, fantome: null, pioche: null }, v, camera, { lentille: 0, lame: true, fantome: null }, options); return J2.appels;
+  };
+  const trou = a => a[0] === 'clearRect' && a[1] === mot.x - mot.l / 2 && a[2] === mot.y - mot.h / 2 && a[3] === mot.l && a[4] === mot.h, A = image({ mot }), k = A.findIndex(trou); assert.ok(k > 0, 'sa place est rendue');
+  assert.ok(A.slice(0, k).some(a => a[0] === 'fillRect'), 'la lumière et les cellules d\'abord'); assert.equal(A.slice(k + 1).some(a => a[0] === 'fillRect'), false, 'rien ne revient dessus'); assert.equal(image({}).some(trou), false);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /optionsEcranJ2\.mot = sceneVue\.motRuban;/);
+});

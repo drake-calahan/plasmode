@@ -90,6 +90,8 @@ const MUTATIONS = [
   ['A18', 'la toile n\'a pas les places du ruban', LE, ': 28, eviterRuban, eviterFilet);', ': 28, eviterRessenti, eviterFilet);', azur],
   ['A19', 'le mot du trait tracé reste sous le filet', LE, 'if (!sousPanneau(MOT_RUBAN, filet)) eviter = filet;', '', filet],
   ['A20', 'le filet ne tient que le bout de ses pas', FI, 'for (let q = 0; q <= pas; q++) { if (n === PRISES.length)', 'for (let q = 0; q <= pas; q += pas) { if (n === PRISES.length)', filet],
+  ['A21', 'la lumière de la Lame passe sur le mot du trait', EC, '    if (mot !== null) ctx.clearRect(mot.x - mot.l / 2, mot.y - mot.h / 2, mot.l, mot.h);\n', '', filet],
+  ['A22', 'sans trait, la place du dernier mot reste vide', LE, 's.ressenti = null; s.motRuban = null;', 's.ressenti = null; s.motRuban = MOT_RUBAN;', filet],
   // C : la parade se cale sur la portée (224 c)
   ['C1', 'la parade ne regarde pas où la Lame s\'arrête', PA, 'const r = refusCoupe(vue, q, x, y);', 'const r = refusCoupe(vue, q);', parer],
   ['C2', 'un cœur dans l\'ombre arrête la parade', PA, 'arretee(vue, traitALaPortee(vue, q), org, x, y)', 'arretee(vue, q, org, x, y)', parer],
