@@ -35,7 +35,7 @@ const relier = (v, tenu) => { epingle(v, 12, 9, T.relier); v.ordres[F.OR_ORDRE] 
 
 /** Chaque bulle qui décrit ce qui change : la trame qui la fait venir, celle où c'est encore vrai, celles où ça ne l'est plus. */
 const CAS = {
-  epingle: { vraie: v => epingle(v, 12, 9, T.etendue), fausses: { levée: v => v, arrivé: v => corps(epingle(v, 12, 9, T.etendue), 12, 9), 'une autre à sa place': v => epingle(v, 12, 9, T.tenir, 2) } },
+  epingle: { vraie: v => epingle(v, 12, 9, T.etendue), fausses: { levée: v => v, arrivé: v => corps(epingle(v, 12, 9, T.etendue), 12, 9), 'une autre à sa place': v => epingle(v, 12, 9, T.tenir, 2), 'une autre du même ordre, ailleurs': v => epingle(v, 15, 15, T.etendue, 2) } },
   menace: { vraie: v => scalpel(v), fausses: { 'le scalpel a coupé': v => scalpel(v, 1), 'plus d\'annonce': v => v } },
   repu: { avant: bit('epingle'), vraie: v => repu(epingle(v, 12, 9, T.etendue)), fausses: { 'ton cœur n\'est plus repu': v => epingle(v, 12, 9, T.etendue), 'plus d\'épingle': v => repu(v) } },
   delie: { vraie: v => part(v, 12, 14), fausses: { recousue: v => { part(v, 5, 4); return v; }, 'recousue, le compte pas encore refait': v => { for (let y = 4; y <= 14; y++) corps(v, 6, y); for (let x = 7; x <= 11; x++) corps(v, x, 14); return part(v, 12, 14); }, morte: v => v,
@@ -44,8 +44,8 @@ const CAS = {
   colonie: { vraie: v => colonie(v, 80), fausses: { vidée: v => colonie(v, F.VIDE), 'plus de flocon': v => v } },
   citerne: { vraie: (v, k) => site(v, F.ETATS_SITE.mur, k === 0), fausses: { 'sa carte choisie': v => site(v, F.ETATS_SITE.construction) } },
   raid: { vraie: (v, k) => (k === 0 ? raid(v) : v), fausses: { 'il a eu lieu': v => { v.tic = 400; return v; } } },
-  morsure: { vraie: v => epingle(v, 12, 9, F.TYPE_MORSURE), fausses: { levée: v => v } },
-  tenir: { vraie: v => epingle(v, 12, 9, T.tenir), fausses: { levée: v => v } },
+  morsure: { vraie: v => epingle(v, 12, 9, F.TYPE_MORSURE), fausses: { levée: v => v, 'une autre du même ordre, ailleurs': v => epingle(v, 15, 15, F.TYPE_MORSURE, 2) } },
+  tenir: { vraie: v => epingle(v, 12, 9, T.tenir), fausses: { levée: v => v, 'une autre du même ordre, ailleurs': v => epingle(v, 15, 15, T.tenir, 2) } },
   relier: { vraie: v => relier(v, 0), fausses: { levée: v => v, ouvert: v => relier(v, 1) } },
 };
 /** Celles qui disent une chose qui ne change pas : Le détour jusqu'au premier Appel, Azur, Carmin. */
