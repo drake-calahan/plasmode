@@ -51,7 +51,7 @@ test('226 b : une feuille prend la hauteur de son contenu, pas plus ; au paysage
     }
     p.image(POUSSER, 100, 'Pousser · 12 cellules'); const F = p.d.places.feuille, b = p.un('fantome'), hb = parseFloat(b.style.top) + parseFloat(b.style.height);
     if (p.d.portrait) assert.ok(parseFloat(b.style.top) === avant.y && F.y === avant.y && hb === F.y + F.h, `${ou} : l'aperçu a pris la place de la feuille`); else assert.ok(hb <= F.y && F.y - hb <= F.y - p.d.places.puces.y - p.d.places.puces.h, `${ou} : la bande de l'aperçu touche la feuille`);
-    p.image(EPINGLE, 2000); if (p.d.portrait) assert.deepEqual([p.d.places.feuille.y, p.d.places.feuille.h], [p.d.places.lentille.y, avant.h + p.d.places.pause.h], `${ou} : la rangée des boutons couverte, elle défile`); else assert.equal(p.d.places.feuille.h, avant.h, `${ou} : jamais plus haute qu'avant, elle défile`);
+    p.image(EPINGLE, 2000); if (p.d.portrait) assert.deepEqual([p.d.places.feuille.y, p.d.places.feuille.h], [p.d.places.lentille.y, avant.h + p.d.places.pause.h], `${ou} : la rangée des boutons couverte, elle défile`); else { assert.equal(p.d.places.feuille.h, avant.h, `${ou} : jamais plus haute qu'avant, elle défile`); assert.equal(parseFloat(p.un('feuille').style.maxHeight), avant.h, `${ou} : à l'écran aussi`); }
   }
 });
 

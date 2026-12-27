@@ -127,6 +127,7 @@ test('254 b 1 : ni une bulle ni un refus ne s\'écrivent sur une fiche ouverte :
   for (const [lieu, barre] of Object.entries(BARRES)) for (const taille of TELEPHONES) for (const [nom, etat, contenu, fantome] of BOITES.filter(b => /question|devis|epingle/.test(b[0]))) {
     const p = page(taille, barre), ou = `${lieu}, ${taille.join(' × ')}, ${nom}`; p.image(etat, contenu, fantome); const b = p.modele({ ...etat, ...(etat.question ? {} : { fantome: fantome ? etat.fantome : null }) }, BULLE).bulle, F = p.d.places.feuille, A = { trait: { n: 0, nc: 0 } };
     const m = { bulle: b === null ? null : { ...b } }; creerBulleCede().apres(A, m, F); assert.ok(m.bulle === null || !croise(m.bulle, F), `${ou} : ${JSON.stringify(m.bulle)} sur ${JSON.stringify(F)}`);
+    const dessus = { bulle: { x: F.x + 20, y: F.y - 30, l: 200, h: 60 } }, cede = creerBulleCede(); cede.apres(A, dessus, F); assert.ok(dessus.bulle === null && cede.cede(), `${ou} : à moitié sur la fiche, elle attend`);
     if (taille[0] !== 360) assert.ok(b !== null && !croise(b, F), `${ou} : elle a sa place ailleurs`);
   }
   const p = page([360, 740], BARRES.dedale), ligne = () => { const r = p.un('refus'); return { x: parseFloat(r.style.left), y: parseFloat(r.style.top), l: parseFloat(r.style.width), h: parseFloat(r.style.height) }; }; p.refus = { texte: 'Aucun Appel libre : lève une épingle.' };
@@ -146,7 +147,7 @@ test('254 b 1 : la hauteur, seule : jamais un bouton hors de la fiche, quel que 
   let cas = 0; for (const sous of [0, 58, 100, 150, 194, 243]) for (const L of [360, 390, 412]) for (let n = 0; n < 8; n++) for (const mots of [10, 60, 140, 320]) for (const l of [96, 132, 226]) {
     const contenu = [texte(30), ...Array.from({ length: n }, (_, k) => bouton(`b${k}`, l)), texte(mots)], Z = { bas: 720, haut: 720 - sous - 56, trou: 720 - sous - 56, b: 56 }, trouDe = y => (y === null ? null : { y, l: 120, h: 56 });
     const r = pas('hauteurAuDoigt')(Z, y => { const q = couler(contenu, L, trouDe(y)); return { contenu: q.h, boutons: Math.max(0, ...q.boutons.map(b => b.y + b.h)) }; }), q = couler(contenu, L, trouDe(r.trou)), ou = JSON.stringify({ sous, L, n, mots, l, r });
-    for (const b of q.boutons) assert.ok(b.y + b.h <= r.h, ou); assert.ok(r.trou === null ? r.h <= sous : r.h >= sous + 56 && r.trou === r.h - sous - 56, ou); cas++;
+    for (const b of q.boutons) assert.ok(b.y + b.h <= r.h, ou); assert.ok(r.trou === null ? r.h <= sous : r.h >= sous + 56 && r.trou === r.h - sous - 56, ou); assert.ok(r.h >= Math.min(q.h, 128), `${ou} : son titre et deux lignes, boutons ou non`); cas++;
   }
   assert.ok(cas > 1000);
 });
