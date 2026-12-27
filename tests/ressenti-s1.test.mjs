@@ -500,8 +500,8 @@ test('S1-03 (écart 3 de ressenti.md) : Azur sans plus une cellule meurt à l\'�
 test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur ton cœur passe au panneau Menace, avec son temps et la parade ouverte dans le lieu ; épargné, rien', () => {
   // (refondu, décision 194 f : la trame dit qu'un sort épargne par une cible négative, trame.md, champ 24. Forme d'avant : 1 pour les deux sorts, une trame que la règle n'écrit plus)
   const sort = (tic, x = 52, y = 52, cible = 1) => ({ tic, j2: { ...codeAzur(CORPS.length, AZUR.length), intentionsAutres: [[3, F.GENRES_INTENTION.sort, x, y, cible, 360]] } });
-  const de = (acte, tic, notions, xy = [52, 52]) => {
-    const r = creerRessenti(), cible = acte === F.ACTES_SORT.epargner ? -1 : 1, o = sort(300, ...xy, cible); o.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
+  const de = (acte, tic, notions, xy = [52, 52], visee = 1) => {
+    const r = creerRessenti(), cible = acte === F.ACTES_SORT.epargner ? -visee : visee, o = sort(300, ...xy, cible); o.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
     r.trame(lire({ ...o, evenements: [{ type: 'sortAnnonce', a1: 3, a2: acte, a3: 360 }] }));
     const p = sort(tic, ...xy, cible); p.j2.souches.push([3, 3, 54, 0, 0, -1, 1, 40, 5000, 2000]);
     const v = lire(p); r.trame(v);
@@ -519,7 +519,9 @@ test('S1-03, § 3.3 point 9 (relecture-carmin.md) : le sort d\'une rivale sur to
   // (refondu à la tâche S1-2c2, décision 169 b : affamé et pressé, il court désormais, gratuitement, 165-2 ; forme d'avant : sans « ou éloigne-le »)
   assert.equal(de(F.ACTES_SORT.devorer, 301, ['tenir', 'deplacerCoeur']).ligne, 'Dégage-le : tranche à la Lame ce qui le presse, ou éloigne-le.');
   assert.notEqual(de(F.ACTES_SORT.epargner, 301, ['morsure'])?.genre, 'sort');
-  assert.notEqual(de(F.ACTES_SORT.devorer, 301, ['morsure'], [70, 40])?.genre, 'sort', 'le sort du cœur d\'une autre ne te menace pas');
+  // (refondu, lot T2b-9 : la trame dit de qui est le cœur visé, trame.md, champ 24, et une partie reprise l'en croit : ton cœur en route a pu quitter la case de l'annonce, tests/restes-194.test.mjs.
+  // Forme d'avant : la cible 1, la tienne, à une case où tu n'as pas de cœur, pour dire « une autre »)
+  assert.notEqual(de(F.ACTES_SORT.devorer, 301, ['morsure'], [70, 40], 2)?.genre, 'sort', 'le sort du cœur d\'une autre ne te menace pas');
   assert.notEqual(de(F.ACTES_SORT.devorer, 361, ['morsure'])?.genre, 'sort', 'après l\'effet, plus rien');
   // (contre-s1-1d.md, m3, Y20) au tic même de l'effet, il est tombé ; au tic d'avant, il menace encore
   assert.equal(de(F.ACTES_SORT.devorer, 359, ['morsure'])?.genre, 'sort'); assert.notEqual(de(F.ACTES_SORT.devorer, 360, ['morsure'])?.genre, 'sort', 'au tic de l\'effet');
