@@ -2026,7 +2026,7 @@ export function creerControle({
           // (163 b) un flocon qu'elle couvre tout entier : l'écran dit pourquoi, et la feuille reste
           if (s.cible === null) return refuserIci(COMMANDES.appeler, refusCouvert(vue, feuille.org));
           feuille = null;
-          if (nom === 'appelFlocon') appelTouche(s.cible); else if (nom === 'appelCoeur') appelUnique(s.cible, (x, y) => x === s.cible.x && y === s.cible.y); else appel(s.cible);
+          if (nom === 'appelFlocon') appelTouche(s.cible); else if (nom === 'appelCoeur') lireUnique(s.cible, (x, y) => x === s.cible.x && y === s.cible.y).faire(); else appel(s.cible);
           return true;
         }
         if (nom !== 'appel' || fantome || !vue || !feuille || feuille.genre !== 'gisement') return false;
