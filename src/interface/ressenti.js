@@ -19,6 +19,7 @@ import { ajouterBras } from './portee-morsure.js';
 import { creerArrets } from './arret.js';
 import { morceauRompu, manqueDeRoute } from './route.js';
 import { creerBoucles, organePerdu } from './boucle.js';
+import { creerCompteDetour } from './compte-detour.js';
 import { teteAppel, detourAppel, creerSuiviBras } from './passage-appel.js';
 import { insecable } from './textes/typographie.js';
 import { aFaim, departCourt, etiquetteDepart, phraseFaim, rnd } from './textes/eveil.js';
@@ -87,10 +88,11 @@ export function creerRessenti() {
   const seconds = creerSeconds();   // (décision 203 d) les parts détachées, leur compte à rebours et leurs seconds cœurs
   const issues = creerIssues();   // (décision 203 d) pourquoi une annonce d'une rivale est tombée, et comment une Morsure du joueur a fini
   const pression = creerPression();   // (décision 203 d) le cœur d'Azur pressé : le compte, ta force, et pourquoi il retombe
-  const modele = { gain: gain.modele, pression: pression.etat, parts: seconds.parts, nes: seconds.nes, butes: seconds.butes, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [] };
+  const modele = { gain: gain.modele, pression: pression.etat, parts: seconds.parts, nes: seconds.nes, butes: seconds.butes, services: [], arrets: arrets.dits, ruptures: [], tombes: [], restes: [], coeurs: [], ondes: [], usees: [], trous: [], sauts: [], sites: [], sorts: [], marques: [], parees: [], detour: null };
   const rivales = new Map();    // org → { souche, i : sa dernière cellule vue, tue : sa fin est déjà dite }
   const silences = new Map();   // cause de rupture → tic de sa dernière ligne de carnet
   const boucles = creerBoucles();   // (décision 211-6) deux chemins de ton corps qui n'en font plus qu'un
+  const detour = creerCompteDetour(boucles); modele.detour = detour.compte;   // (T2b-11, nº 9) ce que la carte de fin du Détour dira
   const perdus = new Set();   // (212 a) les ordres dont l'écran a déjà dit que leur cœur est sorti de vue
   const tues = [];   // les ruptures tues (190 e) des dix derniers tics : { c : la cellule morte, cause, t }
   let annonces = [], dernierTic = -1, ticRupture = -Infinity, coeursAvant = [], faims = [], enPlace = null, ticSecond = -Infinity;   // ticSecond : la dernière naissance d'un second cœur du joueur ; enPlace : la phrase vraie d'un cœur affamé qui reste en place, à cette trame
@@ -214,7 +216,7 @@ export function creerRessenti() {
     }
     while (tues.length > 0 && t - tues[0].t > APPARIEMENT) tues.shift();
     if (delie >= 0 && t - ticRupture > APPARIEMENT) separe(vue, delie);
-    const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue);
+    const perdue = boucles.suivre(vue); if (perdue !== null) boucle(vue, perdue); detour.trame(vue, perdue);
     while (modele.ruptures.length > RUPTURES_MAX) modele.ruptures.shift();
   }
   // (T2b-11, nº 6) les Routes du joueur à leur dernier jalon, à la trame d'avant : numéro, cellule du jalon d'avant, cellule du dernier. Celle qu'un autre bras vient de finir le dit, au bout du sien

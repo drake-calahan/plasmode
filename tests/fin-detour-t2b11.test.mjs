@@ -27,12 +27,12 @@ test('T2b-11 (nº 9) : sa partie rejouée — la carte dit son détour autour du
   const R = creerRessenti(), garde = new Map(); let L = 0, coeur = -1, poussee = null;
   rejouer(6290, vue => {
     R.trame(vue); L = vue.W; coeur = vue.coeurs[F.CO_Y] * L + vue.coeurs[F.CO_X];
-    if ([3598, 3599, 4977, 4978, 5398, 5399, 5554, 5555].includes(vue.tic)) garde.set(vue.tic, Uint8Array.from(vue.proprio, p => (p === F.JOUEUR ? 1 : 0)));
+    if ([3598, 3599, 4705, 4706, 5398, 5399, 5554, 5555].includes(vue.tic)) garde.set(vue.tic, Uint8Array.from(vue.proprio, p => (p === F.JOUEUR ? 1 : 0)));
     if (vue.tic === 5555) poussee = Array.from(vue.cheminsPoussee.subarray(0, F.PP_PREMIER + F.PP_CELLULES));
   });
   assert.deepEqual(carte(R), [GAGNE,
     'À 6:00, le scalpel a coupé ton bras : ton passage de 4:03 l\'a contourné, et rien ne s\'est détaché.',
-    'À 9:00, le scalpel a détaché 85 cellules : le second chemin qui les tenait s\'était rompu à 8:17. Ta Poussée les a recousues à 9:15.']);
+    'À 9:00, le scalpel a détaché 85 cellules : le second chemin qui les tenait s\'était rompu à 7:50. À 9:15, ta Poussée a recousu les 82 qui restaient.']);
   const n = c => c.reduce((s, v) => s + v, 0), relies = t => atteint(garde.get(t), L, coeur), manque = t => garde.get(t).reduce((s, v, i) => s + (v === 1 && relies(t)[i] < 0 ? 1 : 0), 0);
   // 6:00 : trois cellules partent, tout le reste tient au cœur ; du haut au bas de la coupe, le chemin court est celui de son Relier (29, 58) à (35, 42)
   const mortes = [...garde.get(3598).keys()].filter(i => garde.get(3598)[i] === 1 && garde.get(3599)[i] === 0), R1 = relies(3599);
@@ -41,13 +41,14 @@ test('T2b-11 (nº 9) : sa partie rejouée — la carte dit son détour autour du
   const passage = []; for (let y = 43; y <= 58; y++) for (let x = 28; x <= 34; x++) passage.push(y * L + x);
   const haut = bords.reduce((a, b) => (a < b ? a : b)), bas = bords.reduce((a, b) => (a > b ? a : b)), avec = atteint(garde.get(3599), L, haut)[bas], sans = atteint(garde.get(3599), L, haut, passage)[bas];
   assert.ok(avec > 0 && (sans < 0 || sans > avec + 10), `du haut au bas de la coupe : ${avec} pas avec son passage, ${sans} sans`);
-  // 9:00 : 85 cellules ne tiennent plus au cœur ; la cellule morte à 8:17, rendue, les tenait
-  assert.equal(manque(5398), 0); const c = garde.get(5399), loin = relies(5399); assert.equal([...c.keys()].filter(i => c[i] === 1 && loin[i] < 0).length, 85);
-  const mort = [...garde.get(4977).keys()].filter(i => garde.get(4977)[i] === 1 && garde.get(4978)[i] === 0), tetes = garde.get(4977), rendu = Uint8Array.from(c);
-  for (const m of mort) for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const i = m + y * L + x; if (tetes[i] === 1) rendu[i] = 1; }
-  const alors = atteint(rendu, L, coeur); assert.equal([...c.keys()].filter(i => c[i] === 1 && alors[i] < 0).length, 0, 'le bras cassé à 8:17 les tiendrait');
+  // 9:00 : 85 cellules ne tiennent plus au cœur. À 7:50 une cellule meurt au ras du cœur, à gauche, et le bras rompu maigrit : à 8:17 il perd encore trois cellules, c'est ce qu'il a vu. Avec le corps de
+  // 7:50, la part tiendrait encore au cœur ; sans la cellule morte à 7:50, non
+  assert.equal(manque(5398), 0); const c = garde.get(5399), loin = relies(5399), partie = [...c.keys()].filter(i => c[i] === 1 && loin[i] < 0); assert.equal(partie.length, 85);
+  const avant = garde.get(4705), mort = [...avant.keys()].filter(i => avant[i] === 1 && garde.get(4706)[i] === 0), union = Uint8Array.from(c, (v, i) => (v === 1 || (avant[i] === 1 && !(garde.get(5398)[i] === 1 && v === 0)) ? 1 : 0));
+  assert.deepEqual(mort.map(i => [i % L, Math.floor(i / L)]), [[56, 20]]); const la = atteint(union, L, coeur), sansElle = atteint(union, L, coeur, mort);
+  assert.ok(partie.every(i => la[i] >= 0), 'le second chemin les tenait'); assert.ok(partie.every(i => sansElle[i] < 0), 'il s\'est rompu là');
   // 9:15 : tout tient de nouveau, par une cellule de sa Poussée
-  assert.ok(manque(5554) > 50); assert.equal(manque(5555), 0); const nees = [...garde.get(5555).keys()].filter(i => garde.get(5555)[i] === 1 && garde.get(5554)[i] === 0);
+  assert.equal(manque(5554), 82, 'trois sont mortes en attendant'); assert.equal(manque(5555), 0); const nees = [...garde.get(5555).keys()].filter(i => garde.get(5555)[i] === 1 && garde.get(5554)[i] === 0);
   assert.ok(nees.some(i => poussee.slice(F.PP_PREMIER, F.PP_PREMIER + poussee[F.PP_N]).includes(i)), 'la cellule née est de la Poussée'); assert.ok(n(garde.get(5555)) > 200);
   for (const l of carte(R)) conforme(l);
 });
@@ -64,11 +65,11 @@ function ligneRelier(cellules) {
   return l;
 }
 /** Une trame : `coupe`, les trois cellules que le scalpel vise à ce tic ; `relier`, les cellules d'un passage ouvert, posé au tic `t0` ; `appel`, une épingle ; `chemin`, celui d'une Poussée. */
-function lire(tic, corps, { coupe = null, relier = null, t0 = 100, appel = null, chemin = null, evenements = [], objectif = 2 } = {}) {
+function lire(tic, corps, { coupe = null, relier = null, t0 = 100, appel = null, chemin = null, second = null, evenements = [], objectif = 2 } = {}) {
   const epingles = [...(relier ? [{ numero: 5, x: relier[1][0], y: relier[1][1], t0, type: 'relier' }] : []), ...(appel ? [{ numero: 9, x: appel[0], y: appel[1], t0: appel[2], type: 'etendue' }] : [])], n = coupe?.length ?? 0;
   const ligne = coupe ? [[1, tic - 1800, tic, tic, 7, coupe[n >> 1][0], coupe[n >> 1][1], n, ...[0, 1, 2].map(k => (k < n ? i(...coupe[k]) : -1)), 2]] : [];
   const E = [...evenements, ...(coupe ? [{ type: 'intervention', a1: 1, a2: n, a3: 0 }] : [])];
-  return F.creerLecteur().lire(trameEveil({ corps, epingles, coeurs: [{ x: 52, y: 52 }], jetons: { libres: 1 }, gisements: [RICHE], tic, evenements: E, objectif: { id: objectif, progres: 250, cible: 1000, fin: 6300, gisement: 3, etape: 0 },
+  return F.creerLecteur().lire(trameEveil({ corps, epingles, coeurs: [{ x: 52, y: 52 }, ...(second ? [{ x: second[0], y: second[1], provisoire: true }] : [])], jetons: { libres: 1 }, gisements: [RICHE], tic, evenements: E, objectif: { id: objectif, progres: 250, cible: 1000, fin: 6300, gisement: 3, etape: 0 },
     s1: { ordres: [...(relier ? [ligneRelier(relier)] : []), ...(appel ? [[F.TYPES_EPINGLE.etendue]] : [])], ...(chemin ? { cheminsPoussee: [[9, chemin.length, chemin.length, 0, 0, tic + 20, 0, 0, ...chemin.map(c => i(...c))]] } : {}) },
     j2: { ...codeAzur(corps.length, 0), ...(ligne.length > 0 ? { annonces: ligne } : {}) } }));
 }
@@ -89,7 +90,9 @@ test('T2b-11 : le tour coupé d\'un côté, l\'autre chemin a tenu ; le Relier q
   assert.deepEqual(lignes([[300, la, { relier: ailleurs, evenements: [ouvert] }], [3598, la], [3599, sans(la, HAUT), { coupe: HAUT }]]), [SECOND]);
   // trois cellules d'un bras épais, puis quatre au bout de la queue
   const epais = [...CORPS, ...segment(55, 43, 70, 43), ...segment(55, 42, 70, 42)]; assert.deepEqual(lignes([[3598, epais], [3599, sans(epais, HAUT), { coupe: HAUT }]]), []);
-  const fin = [[82, 48], [83, 48], [84, 48]]; assert.deepEqual(lignes([[3598, CORPS], [3599, sans(CORPS, fin), { coupe: fin }]]), []);
+  const branche = [...CORPS, ...segment(62, 36, 62, 43)], tige = [[62, 40], [62, 41], [62, 42]]; assert.deepEqual(lignes([[3598, branche], [3599, sans(branche, tige), { coupe: tige }]]), [], 'quatre cellules, sans le flocon');
+  // le tour coupé en laissant une cellule seule entre deux : l'autre chemin a tenu, mais « rien ne s'est détaché » serait faux
+  const deux = [HAUT[0], HAUT[2]]; assert.deepEqual(lignes([[300, avec, { relier: pont, evenements: [ouvert] }], [3598, avec], [3599, sans(avec, deux), { coupe: deux }]]), [parRelier.replace(', et rien ne s\'est détaché', '')]);
   // sans coupe, hors du Détour, ou sans le suivi : la carte d'avant
   assert.deepEqual(lignes([[3598, CORPS], [3599, sans(CORPS, HAUT)]]), []); assert.deepEqual(lignes([[3598, CORPS, { objectif: 4 }], [3599, sans(CORPS, HAUT), { coupe: HAUT, objectif: 4 }]]), []);
   assert.deepEqual(carte({ modele: {} }), [GAGNE]);
@@ -99,13 +102,19 @@ test('T2b-11 : une part détachée se compte, le flocon riche avec elle ; recous
   const coupee = sans(CORPS, BOUT), part = coupee.filter(([x]) => x > 80), avec = part.length, base = `${A(3599)} détaché ${avec} cellules, et le flocon riche avec`;
   assert.equal(avec, 8); const debut = [[3598, CORPS], [3599, coupee, { coupe: BOUT }]];
   assert.deepEqual(lignes(debut), [`${base}.`]);
+  const fin = [[82, 48], [83, 48], [84, 48]], seul = [[85, 48], [86, 48], [87, 48]], court = CORPS.filter(([x]) => x < 89);
+  assert.deepEqual(lignes([[3598, CORPS], [3599, sans(CORPS, fin), { coupe: fin }]]), [`${A(3599)} détaché 4 cellules, et le flocon riche avec.`], 'peu de cellules, mais le flocon');
+  assert.deepEqual(lignes([[3598, court], [3599, sans(court, seul), { coupe: seul }], [3700, [...sans(court, seul), [85, 48], [86, 48]]], [3701, court, { appel: [86, 48, 3650] }]]), [`${A(3599)} détaché 1 cellule, et le flocon riche avec. À ${duree(3702)}, ton Appel l'a recousue.`]);
   const recousu = (o1, o2 = o1) => lignes([...debut, [3700, [...coupee, [78, 48], [79, 48]], o1], [3701, CORPS, o2]]);
-  assert.deepEqual(recousu({ appel: [79, 48, 3650] }, {}), [`${base}. Ton Appel les a recousues à ${duree(3702)}.`]);
-  assert.deepEqual(recousu({ appel: [79, 48, 3650], chemin: BOUT }), [`${base}. Ta Poussée les a recousues à ${duree(3702)}.`]);
-  assert.deepEqual(recousu({}), [`${base}. Elles se sont recousues à ${duree(3702)}.`], 'aucun geste à toi près de là');
-  assert.deepEqual(recousu({ appel: [79, 48, 3000] }), [`${base}. Elles se sont recousues à ${duree(3702)}.`], 'un Appel d\'avant la coupe');
-  assert.deepEqual(recousu({ appel: [60, 30, 3650] }), [`${base}. Elles se sont recousues à ${duree(3702)}.`], 'un Appel ailleurs');
-  assert.deepEqual(recousu({ appel: [60, 30, 3650], chemin: segment(60, 30, 62, 30) }), [`${base}. Elles se sont recousues à ${duree(3702)}.`], 'une Poussée ailleurs');
+  assert.deepEqual(recousu({ appel: [79, 48, 3650] }, {}), [`${base}. À ${duree(3702)}, ton Appel les a recousues.`]);
+  assert.deepEqual(recousu({ appel: [79, 48, 3650], chemin: BOUT }), [`${base}. À ${duree(3702)}, ta Poussée les a recousues.`]);
+  assert.deepEqual(recousu({}), [`${base}. À ${duree(3702)}, elles se sont recousues.`], 'aucun geste à toi près de là');
+  assert.deepEqual(recousu({ appel: [79, 48, 3000] }), [`${base}. À ${duree(3702)}, elles se sont recousues.`], 'un Appel d\'avant la coupe');
+  assert.deepEqual(recousu({ appel: [60, 30, 3650] }), [`${base}. À ${duree(3702)}, elles se sont recousues.`], 'un Appel ailleurs');
+  assert.deepEqual(recousu({ appel: [60, 30, 3650], chemin: segment(60, 30, 62, 30) }), [`${base}. À ${duree(3702)}, elles se sont recousues.`], 'une Poussée ailleurs');
+  assert.deepEqual(recousu({ relier: [[77, 48], ...BOUT, [81, 48]], t0: 3650 }), [`${base}. À ${duree(3702)}, ton passage les a recousues.`]);
+  assert.deepEqual(lignes([...debut, [3700, coupee, { second: [85, 48] }]]), [`${base}.`], 'un second cœur y naît : elle vit seule, rien n\'est recousu');
+  assert.deepEqual(lignes([[3598, coupee], [3599, sans(coupee, [[83, 48], [84, 48]]), { coupe: [[83, 48], [84, 48]] }]]), [], 'une coupe dans une part déjà détachée');
   // le tour, rompu en bas à 5:00, coupé en haut à 6:00 : le côté droit et la queue partent ; refait avant la coupe, il n'est pas en cause
   const BAS = [[62, 52]], sansBas = sans(CORPS, BAS), loin = sans(sansBas, HAUT), n = new Set(loin.map(([x, y]) => i(x, y))).size - atteintCoeur(loin), dit = `${A(3599)} détaché ${n} cellules, et le flocon riche avec`;
   assert.deepEqual(lignes([[2998, CORPS], [2999, sansBas], [3598, sansBas], [3599, loin, { coupe: HAUT }]]), [`${dit} : le second chemin qui les tenait s'était rompu à ${duree(3000)}.`]);
@@ -113,7 +122,7 @@ test('T2b-11 : une part détachée se compte, le flocon riche avec elle ; recous
   // rompu en bas, puis la queue coupée : le chemin rompu n'aurait rien tenu
   assert.deepEqual(lignes([[2998, CORPS], [2999, sansBas], [3598, sansBas], [3599, sans(sansBas, BOUT), { coupe: BOUT }]]), [`${base}.`]);
   // les deux prélèvements, dans l'ordre ; une partie recommencée oublie tout ; perdue, le but reste la dernière ligne
-  const deux = [...debut, [3701, CORPS], [5399, sans(CORPS, HAUT), { coupe: HAUT }]], dites = [`${base}. Elles se sont recousues à ${duree(3702)}.`, SECOND.replace(duree(3600), duree(5400))];
+  const deux = [...debut, [3701, CORPS], [5399, sans(CORPS, HAUT), { coupe: HAUT }]], dites = [`${base}. À ${duree(3702)}, elles se sont recousues.`, SECOND.replace(duree(3600), duree(5400))];
   assert.deepEqual(lignes(deux), dites); assert.deepEqual(lignes([...deux, [10, CORPS]]), []);
   const R = creerRessenti(); for (const [t, c, x] of debut) R.trame(lire(t, c, x)); const perdu = carte(R, { cause: 'objectifManque' });
   assert.equal(perdu.length, 3); assert.equal(perdu[1], `${base}.`); assert.ok(perdu[2].startsWith('Pour gagner : ')); for (const l of [...dites, ...perdu]) conforme(l);
