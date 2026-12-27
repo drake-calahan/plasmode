@@ -160,6 +160,23 @@ test('226 b : les six ordres d\'une vraie partie, à trois tailles et à deux gr
   assert.deepEqual([...vus].sort(), ['appel', 'coeur', 'lame', 'poussee', 'relier', 'route']);
 });
 
+// (vu aux images de la vraie page, Premier contact, partie 15, 1400 × 966) la bulle « Première rencontre » se posait sur le tour que la Poussée proposait
+test('226 b : une bulle ne se pose pas non plus sur le trait qu\'une feuille ouverte annonce', () => {
+  let temoins = 0;
+  for (const [L, H] of TAILLES) {
+    const d = disposition(L, H, { j2: true, u1: true, barre: BARRE }), camera = creerCamera({ largeur: 104, hauteur: 104, j2: true }); redimensionner(camera, L, H, d.marges); poserBoite(camera, { cx: 52, cy: 52, rayon: 50 });
+    const vue = vueDe(descriptionEveil({ corps: CORPS, etrangers: AZUR, epingles: [{ numero: 3, x: 40, y: 40, t0: 100 }], jetons: { libres: 1 }, coeurs: [{ x: 52, y: 52 }], gisements: [], taches: [], tic: 300 }));
+    const services = [{ numero: 3, x0: 66, y0: 52, x1: 40, y1: 40, detour: [60, 34], etat: 'plein' }], etat = { jalons: [], ...EPINGLE }, T = pas('traitAnnonce')({ etat, vue, scene: null, services, camera }).trait;
+    const points = Array.from({ length: T.n }, (_, k) => [T.x[k], T.y[k]]), sur = b => points.filter(([x, y]) => x > b.x && x < b.x + b.l && y > b.y && y < b.y + b.h).length;
+    for (let y = 24; y < 70; y += 6) for (let x = 30; x < 76; x += 6) {
+      const bulle = { id: 'azur', titre: 'Première rencontre', texte: 'Azur, la rivale. Ses fils ne se rejoignent jamais.', ancre: { genre: 'monde', x, y } }, poser = datees => modeleHud({ vue, etat, camera, disposition: d, bulle, notions: ['appel'], datees }, {}).bulle;
+      if (sur(poser([])) > 0) temoins++; const b = poser(pas('eviterTrait')(T, [])); assert.equal(sur(b), 0, `${L} × ${H}, ancre (${x}, ${y}) : la bulle sur ${sur(b)} points du trait`);
+    }
+  }
+  assert.ok(temoins > 20, `des bulles posées sur le trait sans cela (témoin) : ${temoins}`);
+  assert.match(readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8'), /eviterTrait\(/);
+});
+
 test('226 b : la page joue ce glissement : le contrôle ne bouge plus la carte de lui-même, un doigt posé et « moins de mouvement » lui arrivent', () => {
   const p = readFileSync(new URL('../src/jeu/principal.js', import.meta.url), 'utf8');
   for (const m of [/creerVueFeuille\(\{[^\n]*prefers-reduced-motion: reduce/, /creerHauteurFeuille\(/, /hauteurFeuille: \(\) => NaN/, /vueFeuille\.image\(now\)/, /vueFeuille\.suivre\(controle\.gestes\)/, /vueFeuille\.voir\(annonce\(/]) assert.match(p, m);
