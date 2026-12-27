@@ -3,17 +3,19 @@
 // Merci (evaluerMercis, appelée par l'étape des contacts au tic ≡ 1, sur l'état figé de la phase 1, avant les transferts) :
 // pour chaque cœur c (rang h) d'un organisme q et chaque attaquante o d'une autre souche, si une voisine j de la cellule de
 // c (8 voisines, pas ouvert, cellule de q) a N_j(o) = Σ_{i de o} f_ij − F_j > R_j (forces et tenue du pas : contact.js),
-// compte += 1, sinon la ligne de comptage est libérée (compte 0). À 6 (un pouls), le cœur est à merci de o pendant 180
+// ou si la cellule de c elle-même l'a (décision 210-2 du J3 : la même comparaison, sur sa cellule), compte += 1 ; un pas sans pression en retire un (décision 210-1 ; forme d'avant : la
+// ligne se libérait, compte 0), et la ligne se libère à 0. À 6 pas gagnés, le cœur est à merci de o pendant 180
 // tics : la ligne porte fin = tic + 180, coeurAMerci { coeur, org : q, attaquant : o } est publié. Le contact continue
 // pendant la merci. La merci d'une rivale sur un cœur du joueur ne dure que tant qu'elle le presse (décision 159 c du J3) : au
 // premier pas sans pression, elle tombe (merciLeve), et avec elle le sort que cette rivale avait annoncé (son télégraphe) : la
-// parade d'un Dévorer annoncé est de le dégager. Celle du joueur sur une rivale, et celle entre rivales, courent 180 tics. Les lignes sont l'état déclaré monde.etatJ2.mercis (4 lignes { org, coeur, fin, attaquant, compte } ;
-// org 0 : libre ; fin −1 : ligne de comptage) ; sans ligne libre, le comptage d'une paire nouvelle attend (Choix).
+// parade d'un Dévorer annoncé est de le dégager. Celle du joueur sur une rivale, et celle entre rivales, courent 180 tics. Les lignes sont l'état déclaré monde.etatJ2.mercis (4 lignes { org, coeur, fin, attaquant, compte,
+// siege, redescend } ; org 0 : libre ; fin −1 : ligne de comptage ; siege : les pas du compte que le siège a donnés seul ; redescend : 1 si le dernier pas n'a rien compté) ; sans ligne libre, le comptage d'une paire nouvelle attend (Choix).
 // Un cœur provisoire (celui d'un bout délié, coeur.js) ne compte ni sous la pression ni sous le siège tant que l'organisme a un vrai cœur
 // (décision 175 du J3) : Dévorer prend tout l'organisme, un bout perdu ne le livre pas.
 // Le siège (décision 86 a) : la brèche de l'objectif coupée (etatJ2.brecheC = 1), un pas sans pression compte aussi
 // quand o est le joueur, q la souche visée par l'objectif (2 par défaut) et q assiégée (aucune de ses cellules sur une
-// cellule de gisement dont une réserve n'est pas vide : assiegee).
+// cellule de gisement dont une réserve n'est pas vide : assiegee). Ses pas sont « de suite » (86 a) : au premier pas sans lui ni pression, ceux qu'il a donnés seul tombent tous
+// (décision 210 : 210-1 ne vaut que pour la pression), et le compte de la pression, s'il y en a un, perd le sien.
 // Le siège sans brèche (sprint S1, docs/v2/s1/SPEC.md § 2.9) : dans un lieu dont l'objectif donne `siege` « sansBreche »,
 // la brèche n'est plus une condition (siegeOuvert) ; « breche », ou sans donnée, la phrase d'avant vaut.
 // Fin (finirMercis, étape 3 du tic, effets datés du lieu) : une merci dont la fin est venue (tic ≥ fin) est levée sans
@@ -39,6 +41,7 @@
 import { publier, retirer, ouverte } from './monde.js';
 import { changerHumeur } from './humeur.js';
 import { leverEpingle, TYPE_MORSURE } from './intention.js';
+import { retirerFaims } from './coups.js';
 import { refuser } from './commandes.js';
 import { GENRES_INTENTION } from './trame-format.js';
 
@@ -63,7 +66,14 @@ function ligne(M, q, h, o) {
   for (let a = 0; a < M.length; a++) { const l = M[a]; if (l.org === q && l.coeur === h && l.attaquant === o) return a; }
   return -1;
 }
-function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; }
+function liberer(l) { l.org = 0; l.coeur = -1; l.fin = -1; l.attaquant = 0; l.compte = 0; l.siege = 0; l.redescend = 0; }
+// (décision 210-1) un pas sans pression, ligne de comptage de rang a : le compte perd un pas, et avec lui ceux que le siège a donnés seul (« de suite », 86 a) ; à 0, ou si le cœur ne compte
+// plus (décision 175), la ligne se libère
+function redescendre(monde, a, compte) {
+  const l = monde.etatJ2.mercis[a], n = l.siege + 1;
+  if (!compte || l.compte <= n) { liberer(l); return; }
+  l.compte -= n; l.siege = 0; l.redescend = 1; retirerFaims(monde, a, n);
+}
 // (décision 159 c) le cœur du joueur est dégagé : la merci de la rivale tombe, et le sort qu'elle avait annoncé à cet organisme
 function degager(monde, l, rivale) {
   const t = rivale.etatJ2.telegraphes;
@@ -153,20 +163,31 @@ export function evaluerMercis(monde, sansK) {
           }
           if (s - cF[j] > R[j]) presse = 1;
         }
+        // (décision 210-2) le cœur lui-même, comme si la voisine pressée était lui
+        if (presse === 0 && compte) {
+          let s = 0;
+          for (let e = 0; e < 8; e++) {
+            const i = c + voisin[e];
+            if (proprio[i] !== o || (mur[c + pasX[e]] | mur[c + pasY[e]]) !== 0 || !(cF[i] > 0)) continue;
+            s += sansK === 1 ? cF[i] : cF[i] / cK[i];
+          }
+          if (s - cF[c] > R[c]) presse = 1;
+        }
         // décision 86 (a) : le siège — ouvert (la brèche coupée, ou « sansBreche »), le pas compte pour le joueur si la
         // souche visée est assiégée
-        if (presse === 0 && compte && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c)) presse = 1;
+        const siege = presse === 0 && compte && siegeOuvert(monde) && O[o].joueur && O[q].etatJ2.souche === soucheVisee(monde) && assiegee(monde, O[q], null, c) ? 1 : 0;
+        presse |= siege;
         const a = ligne(M, q, h, o);
         // à merci : le contact continue, la merci court jusqu'à sa fin ; celle d'une rivale sur le joueur tombe sans pression
         if (a >= 0 && M[a].fin >= 0) { if (presse === 0 && O[q].joueur && !O[o].joueur) degager(monde, M[a], O[o]); continue; }
-        if (presse === 0) { if (a >= 0) liberer(M[a]); continue; }
+        if (presse === 0) { if (a >= 0) redescendre(monde, a, compte); continue; }
         let l = null;
         if (a >= 0) l = M[a];
         else {
-          for (let b = 0; b < M.length; b++) if (M[b].org === 0) { l = M[b]; l.org = q; l.coeur = h; l.attaquant = o; l.fin = -1; l.compte = 0; break; }
+          for (let b = 0; b < M.length; b++) if (M[b].org === 0) { l = M[b]; l.org = q; l.coeur = h; l.attaquant = o; l.fin = -1; l.compte = 0; l.siege = 0; break; }
           if (l === null) continue;
         }
-        l.compte++;
+        l.compte++; l.siege += siege; l.redescend = 0;
         if (l.compte >= MERCI.pas) { l.fin = tic + MERCI.duree; publier(monde, 'coeurAMerci', { coeur: h, org: q, attaquant: o }); }
       }
     }

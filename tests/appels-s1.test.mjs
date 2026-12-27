@@ -190,7 +190,7 @@ test('S1 § 2.2 : refus de prioriser — « notion fermée » (sans la notion, o
   assert.deepEqual(essai(s1), [[], [['prioriser', 'intention inconnue', RAISONS['intention inconnue'], 9]], 1]);
   const ferme = structuredClone(s1); ferme.notions = ferme.notions.filter(n => n !== 'priorite');
   assert.deepEqual(essai(ferme), [[['prioriser', 'notion fermée', 1, 1]], [['prioriser', 'notion fermée', 1, 9]], 0]);
-  const max = structuredClone(s1); max.service = 'max'; delete max.usure;
+  const max = structuredClone(s1); max.service = 'max'; delete max.usure; delete max.appelDroit;   // (199 b : un Appel ne va droit que sous « relatif »)
   assert.deepEqual(essai(max), [[['prioriser', 'notion fermée', 1, 1]], [['prioriser', 'notion fermée', 1, 9]], 0], 'sous « max », la priorité est fermée');
 });
 
@@ -520,9 +520,11 @@ test('S1 § 2.5 : les données livrées — Éveil 2 jetons, Le détour, Premier
 // sont dans tests/dabord-s1.test.mjs.
 test('S1 § 2.2 : B dépasse la fenêtre de service (largeur0 + largeur1·φ̄) à chaque recalcul des parties du banc de la campagne (politique à l\'écran, Éveil, Le détour, Premier contact, La lampe, graine 3)', async () => {
   const { jouerEcranS1 } = await import('../tools/sondes/usure-s1.mjs');
-  for (const lieu of ['eveil', 'detour', 'contact', 'lampe']) {
-    const r = releverBonus(jouerEcranS1, lieu, { graine: 3, duree: 3000 });
-    assert.ok(r.recalculs >= 100, `${lieu} : ${r.recalculs} recalculs`);
+  // (refondu, décision 199 b : un Appel va droit, il attire moins longtemps, 89 recalculs à l'Éveil. Le nombre qui garde l'essai plein, 100, se juge sur les données d'avant, « libre », comme
+  // dans tests/dabord-s1.test.mjs, et les parties d'aujourd'hui s'y ajoutent, jugées sur la règle. Forme d'avant : une seule passe, sur les données du lieu, 100 recalculs partout)
+  for (const lieu of ['eveil', 'detour', 'contact', 'lampe']) for (const donnees of ['libre', 'lieu']) {
+    const r = releverBonus(jouerEcranS1, lieu, { graine: 3, duree: 3000, donnees });
+    assert.ok(r.recalculs >= (donnees === 'libre' ? 100 : 1), `${lieu} : ${r.recalculs} recalculs`);
     assert.deepEqual(r.manques, [], `${lieu} : fenêtre de ${r.pireFenetre} notes`);
     assert.ok(r.ecart < 1e-9, `${lieu} : B s'écarte de ${r.ecart} de la fenêtre + 1`);
   }

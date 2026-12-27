@@ -809,7 +809,7 @@ function jouer(monde, org, T, genre, x, y, cible, x1, y1, acte) {
       // epargnee ne changent (§ 3.10.6)
       for (let b = 0; b < t.length; b++) if (t[b].genre === G.morsure && t[b].cible === cible) vider(t[b]);
       publier(monde, 'merciLeve', { org: cible, coeur: m.coeur, attaquant: o });
-      m.org = 0; m.coeur = -1; m.fin = -1; m.attaquant = 0; m.compte = 0;
+      m.org = 0; m.coeur = -1; m.fin = -1; m.attaquant = 0; m.compte = 0; m.siege = 0; m.redescend = 0;
     }
   }
 }

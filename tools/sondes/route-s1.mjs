@@ -40,7 +40,7 @@
 // Route part du premier bras et finit près du second (SCENES). Le rayon du couloir (RAYON_ROUTE au jeu) est remplacé dans le travail
 // du monde ; « sans » : la carte entière, la Route attire de partout. nees : les cellules nées pendant qu'elle court ; loin : la part de
 // celles qui sont à plus de LOIN_ROUTE (12) cellules de son chemin entier ; jalons : le tic (depuis la pose) de chaque passage ;
-// fin : celui de sa fin (null : usée ou pas finie en 3 000 tics).
+// fin : celui de sa fin (null : usée ou pas finie en 3 000 tics). « --sans-droit » : la règle d'avant la décision 199 (b), un lieu sans `appelDroit`.
 //
 // --cout : sur la même scène, une Route de 3 jalons, n fois chacun, en millisecondes (médiane, p95) : apercu, l'aperçu de l'écran
 // (à chaque mouvement du pointeur qui change de cellule) ; jugement, celui de ses jalons par la commande ; champRoute, le champ de
@@ -211,9 +211,10 @@ export function releverRefus({ lieu, graine, n }) {
 }
 
 /** --couloir : la scène du lieu sous le rayon donné (null : sans couloir). */
-export function mesurerCouloir({ lieu, graine, rayon, duree = 3000 }) {
+export function mesurerCouloir({ lieu, graine, rayon, duree = 3000, droit = true }) {
   if (!Object.hasOwn(SCENES, lieu)) throw new RangeError(`route-s1 : --couloir au lieu ${lieu} (${Object.keys(SCENES).join(', ')})`);
-  const { bras, jalons } = SCENES[lieu], P = creerPartie(lireLieu(lieu), { graine }), M = mondeDe(P), org = M.organismes[1], L = M.L;
+  const source = lireLieu(lieu); if (!droit) delete source.appelDroit;
+  const { bras, jalons } = SCENES[lieu], P = creerPartie(source, { graine }), M = mondeDe(P), org = M.organismes[1], L = M.L;
   for (const [x, y] of bras) soumettreJoueur(P, { type: 'appeler', x, y });
   avancerPartie(P, 900); soumettreJoueur(P, { type: 'rappeler', tout: true }); avancerPartie(P, 70); evenements(P);
   M.travail.rayonRoute = rayon ?? M.N;
@@ -292,7 +293,7 @@ function principal(args) {
     return faux === 0 ? 0 : 1;
   }
   if (args.includes('--couloir')) {
-    for (let g = a; g <= b; g++) for (const r of val('--couloir').split(',')) dire(mesurerCouloir({ lieu, graine: g, rayon: r === 'sans' ? null : Number(r) }));
+    for (let g = a; g <= b; g++) for (const r of val('--couloir').split(',')) dire(mesurerCouloir({ lieu, graine: g, rayon: r === 'sans' ? null : Number(r), droit: !args.includes('--sans-droit') }));
     return 0;
   }
   if (args.includes('--cout')) {

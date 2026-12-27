@@ -23,8 +23,8 @@ test('185 (a) : le bit PL_PLAIE est sur chaque pointe du joueur qui vise une cel
       if (!dit) continue;
       posees++; if ([...m.voisin].some(k => m.proprio[i + k] === 0 && !m.mur[i + k] && !enPlaie(m, i + k))) aCote++;
     }
-    // tant que la coupe n'est pas ouverte (la lampe laisse aussi des plaies), le bit reste, seul
-    if (posees > 0 && fermee === null) { const mots = [...v.porteeLame].map(b => b & F.PL_PLAIE), f = m.notions; m.notions = f.filter(n => n !== 'coupe'); fermee = [...lire().porteeLame].every((b, i) => b === mots[i]); m.notions = f; }
+    // tant que la coupe n'est pas ouverte (la lampe laisse aussi des plaies), le bit reste, seul (décision 211-5 : avec le sol que la plaie ferme ; forme d'avant : `b & F.PL_PLAIE`)
+    if (posees > 0 && fermee === null) { const mots = [...v.porteeLame].map(b => b & (F.PL_PLAIE | F.PL_SOL_EN_PLAIE)), f = m.notions; m.notions = f.filter(n => n !== 'coupe'); fermee = [...lire().porteeLame].every((b, i) => b === mots[i]); m.notions = f; }
   } });
   assert.deepEqual(faux.slice(0, 5), []); assert.equal(fermee, true); assert.ok(posees >= 50 && aCote >= 20, `${posees} posées, ${aCote} à côté d'une cellule libre`);
 });

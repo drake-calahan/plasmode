@@ -74,7 +74,8 @@ test('163 (h) : rien de tel pour son premier repas, un flocon perdu, un autre c�
   assert.equal(dernier([[300, [330, A, 0, 0]], [310, [200, B | C, 0, 1]]]).alerte, false, 'un autre cœur, moins nourri');
   assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [320, [0, 0, 1], 0, F.VO_ASSIEGEE]]).alerte, false, 'tranchée aussitôt : le siège se dit');
   assert.equal(dernier([[300, [330, A]], [310, [835, A | B]], [320, [335, A]]]).alerte, false, 'le flocon reperdu : il ne la nourrit plus');
-  assert.equal(dernier([[300, [330, A]], [310, [835, A | B], 2]]).condition, 'Son cœur est pressé : 6 s de suite (2/6)');
+  // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
+  assert.equal(dernier([[300, [330, A]], [310, [835, A | B], 2]]).condition, 'Son cœur est pressé : 2 s sur 6');
   const p = suite([[300, [330, A]], [310, [835, A | B]], [5, [520, A]]]).at(-1);
   assert.equal(p.alerte, false); assert.equal(p.progres, 0, 'une partie recommencée : le plus haut repart de zéro');
   // (contre-épreuve de 163 b, D5) et ses flocons d'avant sont oubliés : le premier repas de la partie neuve n'est pas un flocon de plus

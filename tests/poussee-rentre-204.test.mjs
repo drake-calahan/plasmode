@@ -28,7 +28,7 @@ function scene({ rentre = true, plus = [] } = {}) {
 
 test('204 (a) : la trame marque chaque cellule d\'un bras que le joueur rétracte, et elles seules ; l\'écrire ne touche pas à l\'état', () => {
   const { m } = scene(), avant = empreinteMonde(m), v = lecteurDuMonde(m)(); let n = 0;
-  assert.equal(F.PL_RENDUE, 16);
+  assert.equal(F.PL_RENDUE, 64);   // (221 e ; forme d'avant : 16, le bit de PL_SANS_APPEL dans la version en ligne)
   for (let i = 0; i < m.N; i++) { const dit = (v.porteeLame[i] & F.PL_RENDUE) !== 0; assert.equal(dit, m.proprio[i] === 1 && m.rendue[i] !== 0, `(${i % m.L}, ${(i / m.L) | 0})`); n += dit; }
   assert.ok(n >= BRAS.length - 2, `${n} marquées`); assert.equal(empreinteMonde(m), avant);
   assert.ok(scene({ rentre: false }).v.porteeLame.every(b => (b & F.PL_RENDUE) === 0), 'aucun bras ne rentre : aucune marque');
