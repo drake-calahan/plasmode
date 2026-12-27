@@ -22,8 +22,8 @@ export const MOT_LU = 60;
 /** (247) Tics : le mot qui a laissé sa place revient pour la même cause après dix secondes, si une place est libre. */
 export const RETOUR = 100;
 
-/** Le suivi d'un bras : `etat` (un rang d'ETATS_BRAS, RIEN sans mot) depuis `t0` ; quand chacun a été vrai en dernier ; celui qui l'est, et depuis quand sans interruption. `apres` : le numéro de l'épingle qu'il nomme, vue passer d'abord au tic `vue`. */
-export const etatNeuf = () => ({ etat: RIEN, t0: 0, vus: new Int32Array(ETATS_BRAS.length), vrai: RIEN, depuis: 0, apres: -1, vue: 0 });
+/** Le suivi d'un bras : `etat` (un rang d'ETATS_BRAS, RIEN sans mot) depuis `t0` ; quand chacun a été vrai en dernier ; celui qui l'est, et depuis quand sans interruption. `apres` : le numéro de l'épingle qu'il nomme, vue passer d'abord au tic `vue`. `suite` : le dernier mot écrit était « une autre d'abord ». */
+export const etatNeuf = () => ({ etat: RIEN, t0: 0, vus: new Int32Array(ETATS_BRAS.length), vrai: RIEN, depuis: 0, apres: -1, vue: 0, suite: false });
 export function oublier(m) { m.etat = RIEN; m.vrai = RIEN; m.apres = -1; }
 
 // tant de tics après avoir été vrai, le mot `k` tombe ; la voie fermée depuis moins d'un pouls, celui du sucre attend qu'elle s'ouvre ou qu'elle soit bloquée pour de bon
@@ -40,8 +40,8 @@ export function suivreEtat(m, tic, vrai, arrete, apres, la) {
   if (m.etat >= 0 && tic - m.t0 < ETAT_LU && (m.etat !== USURE || vrai === USURE)) return ETATS_BRAS[m.etat];   // « il s'use » a déjà eu son pouls : écrit tard, il n'attend pas ses deux secondes
   if (m.etat >= 0 && vrai !== m.etat && tic - m.vus[m.etat] >= garde(m.etat, vrai === ENTRE)) m.etat = RIEN;
   // (T2b-18) l'autre épingle vient de finir, et le sucre arrive : « peu de sucre » attend qu'un pouls ait passé sans elle. Forme d'avant : aussitôt, et démenti une fois sur quatre
-  if (m.etat === RIEN && vrai === SUCRE && tic >= m.vus[DABORD] && tic - m.vus[DABORD] < POULS) return null;
-  if (vrai >= 0 && (m.etat === RIEN || (vrai < m.etat && tic - m.depuis >= ETAT_SUR))) { m.etat = vrai; m.t0 = tic; if (vrai === DABORD) nommer(m, apres, tic); }
+  if (m.etat === RIEN && m.suite && vrai === SUCRE && tic >= m.vus[DABORD] && tic - m.vus[DABORD] < POULS) return null;
+  if (vrai >= 0 && (m.etat === RIEN || (vrai < m.etat && tic - m.depuis >= ETAT_SUR))) { m.etat = vrai; m.t0 = tic; m.suite = vrai === DABORD; if (vrai === DABORD) nommer(m, apres, tic); }
   return m.etat === RIEN ? null : ETATS_BRAS[m.etat];
 }
 function nommer(m, apres, tic) { m.apres = apres; m.vue = tic; }

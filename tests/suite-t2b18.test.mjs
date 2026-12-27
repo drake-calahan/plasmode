@@ -58,6 +58,7 @@ test('T2b-18, 2 : seul « Peu de sucre » attend : l\'autre épingle levée, un 
   assert.deepEqual([apres('usure').dit, apres('bloque').dit, apres('sucre').dit], ['usure', 'bloque', null]); const { m } = apres('sucre'); assert.equal(dit(m, 349 + POULS - 1, 'sucre', false), null); assert.equal(dit(m, 349 + POULS, 'sucre', false), 'sucre');
   // l'autre passait d'abord avant que ce bras ait à parler : rien n'a été écrit, « Peu de sucre » n'attend pas (80 parties : quinze silences de plus sinon)
   const muet = etatNeuf(); for (let t = 300; t < 360; t++) assert.equal(suivreEtat(muet, t, rang('dabord'), false, 5, () => true), null); assert.equal(dit(muet, 360, 'sucre', true), 'sucre');
+  const bloque = etatNeuf(); for (let t = 300; t < 320; t++) assert.equal(dit(bloque, t, t === 300 ? 'bloque' : t < 306 ? 'dabord' : 'sucre', true), 'bloque'); assert.equal(dit(bloque, 320, 'sucre', true), 'sucre', 'le dernier mot écrit était un autre');
   const plusTot = apres('sucre').m; suivreEtat(plusTot, 200, RIEN, false, -1, () => false); assert.equal(dit(plusTot, 260, 'sucre', false), 'sucre');
 });
 
