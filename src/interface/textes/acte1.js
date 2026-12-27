@@ -480,7 +480,7 @@ export const detailCran = (veines, courant) => `veines ${ecart(veines - courant)
  * chemins tiennent ; au Calme, le plus court gagne), et le mot du cran en cours. */
 // Vu au banc final-2 (detour-40-pouls, 823) : 193 et 177 px pour une colonne de 165 ; 24 signes au plus. Forme de c :
 //   ['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher']
-export const EFFETS_CRANS = gele(['un seul chemin, fragile', 'deux chemins tiennent', 'plus de chemins, cher']);
+export const EFFETS_CRANS = gele(['un chemin seul, fragile', 'deux chemins tiennent', 'plus de chemins, cher']);
 export const CRAN_EN_COURS = 'en cours';
 /** (décision 154 c) Ce que fait le corps sans Appel à chaque cran de Curiosité, là où la règle du lieu le veut ; 25 signes au plus. */
 export const EFFETS_CURIOSITE = gele(['ne pousse jamais seul', 'suit l\'odeur des flocons', 'explore partout']);

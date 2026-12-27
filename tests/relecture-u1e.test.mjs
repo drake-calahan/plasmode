@@ -148,7 +148,7 @@ test('U1e (c) Le détour : chaque cran du Pouls dit ce qu\'il fait et ce qu\'il 
   // (vu au banc final-2, detour-40-pouls : 193 et 177 px pour une colonne de 165. Forme d'avant :
   //   ['un chemin seul : coupé, délié', 'deux chemins tiennent', 'plus de chemins, plus cher'])
   // (T2b-16, décision 244) Formes d'avant : « un chemin : coupé, délié », « Délié : une part de ton corps… »
-  assert.deepEqual(R.crans.map(c => c.effet), ['un seul chemin, fragile', 'deux chemins tiennent', 'plus de chemins, cher']);
+  assert.deepEqual(R.crans.map(c => c.effet), ['un chemin seul, fragile', 'deux chemins tiennent', 'plus de chemins, cher']);
   assert.deepEqual(R.crans.map(c => c.etat), R.crans.map(c => (c.courant ? 'en cours' : '')));
   assert.equal(R.crans.filter(c => c.etat === 'en cours').length, 1);
   for (const c of R.crans) conforme(c.effet, 'effet du cran');
