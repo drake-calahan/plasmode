@@ -141,7 +141,7 @@
 {"id": "K14", "nom": "le second cœur se dessine plein", "fichier": "src/interface/lentilles.js", "essais": ["tests/coeur-206.test.mjs"], "tests": 6, "echecs": 1, "prise": true, "invalide": false}
 {"id": "P1", "nom": "un signe se pose sur le contact", "fichier": "src/interface/signes.js", "essais": ["tests/front-206.test.mjs"], "tests": 4, "echecs": 1, "prise": true, "invalide": false}
 {"id": "P2", "nom": "un signe change de place à la première meilleure place", "fichier": "src/interface/signes.js", "essais": ["tests/front-206.test.mjs"], "tests": 4, "echecs": 1, "prise": true, "invalide": false}
-{"id": "P3", "nom": "un signe sous un panneau y reste sa seconde", "fichier": "src/interface/signes.js", "essais": ["tests/coupe-206.test.mjs"], "tests": 10, "echecs": 1, "prise": true, "invalide": false}
+{"id":"P3","nom":"un signe sous un panneau y reste sa seconde","fichier":"src/interface/signes.js","essais":["tests/coupe-206.test.mjs"],"motifs":1,"tests":10,"echecs":1,"prise":true,"invalide":false,"noms":["not ok 9 - 204 c : un panneau qui grandit sur la coupe la fait partir à l'image même, le jeu en pause compris (vu à L05,"]}
 {"id": "P4", "nom": "aucune réserve n'est un panneau", "fichier": "src/interface/signes.js", "essais": ["tests/coupe-206.test.mjs"], "tests": 10, "echecs": 1, "prise": true, "invalide": false}
 {"id": "P5", "nom": "les panneaux ne se mesurent que sous une bulle", "fichier": "src/interface/ecran-j2.js", "essais": ["tests/fenetre-s1.test.mjs"], "tests": 20, "echecs": 1, "prise": true, "invalide": false}
 {"id": "T1", "nom": "un contact sans perte se tait", "fichier": "src/interface/signes.js", "essais": ["tests/front-206.test.mjs"], "tests": 4, "echecs": 1, "prise": true, "invalide": false}

@@ -68,6 +68,8 @@ test('244 (C2) : hors de l\'anneau de son cœur et du compte qui l\'entoure ; un
   const pres = vue({ chemins: [segment(78, 60, 76, 60)] }), c = centre(petit, COEUR), N = tracer(pres, petit); assert.ok(centre(petit, [78, 60])[0] - c[0] < SORTI, 'le témoin'); assert.ok(Math.abs(N.ronds[0].x - c[0] - SORTI) <= 1 && Math.abs(N.ronds[0].y - c[1]) <= 1, JSON.stringify([N.ronds[0], c]));
   const l = N.traits.flatMap(q => q.chemins).map(q => q.map(p => p.join()).join('>')); assert.ok(l.includes(`${centre(petit, [78, 60])}>${N.ronds[0].x},${N.ronds[0].y}`), 'le filet va jusqu\'à lui');
   assert.ok(prisesDuFilet([]).some(r => Math.abs(r.x + r.l / 2 - N.ronds[0].x) < 6 && Math.abs(r.y + r.h / 2 - N.ronds[0].y) < 6), 'et le mot du trait l\'évite');
+  // à l'échelle 1,3 l'anneau grandit d'autant : un point qui en serait dehors à l'échelle 1 en sort aussi
+  const x = [77, 78, 79, 80, 81, 82].find(q => { const a = centre(grand, [q, 60])[0] - centre(grand, COEUR)[0]; return a > SORTI && a < 1.3 * SORTI - 2; }), ras = vue({ chemins: [segment(x, 60, 76, 60)] }), g = centre(grand, COEUR); assert.equal(tracer(ras, grand).ronds[0].x, centre(grand, [x, 60])[0]); assert.ok(Math.abs(tracer(ras, grand, 1.3).ronds[0].x - g[0] - 1.3 * SORTI) <= 1);
 });
 
 // ---------------------------------------------------------------- C8 : une place gardée
@@ -92,7 +94,7 @@ test('244 (C8) : la page le donne aux signes, aux mots du ressenti, au mot du tr
 
 // ---------------------------------------------------------------- C6 : la carte de lecture de son cœur
 test('244 (C6) : la souris sur son cœur, la carte de lecture se pose contre lui, là où elle couvre le moins des deux corps, et jamais sur un point du filet ; la souris qui bouge sur lui ne la déplace pas', () => {
-  const [l, h] = TAILLES[0], signes = creerSignes(), corps = [...CORPS, ...segment(60, 53, 60, 70), ...segment(79, 64, 92, 64), ...segment(79, 65, 92, 65)], v = vue({ chemins: [LOIN, BAS], corps }), d = disposition(l, h, { j2: true, u1: true }), camera = creerCamera({ largeur: W, hauteur: 104, j2: true });
+  const [l, h] = TAILLES[0], corps = [...CORPS, ...segment(60, 53, 60, 70), ...segment(79, 64, 92, 64), ...segment(79, 65, 92, 65)], v = vue({ chemins: [LOIN, BAS], corps }), d = disposition(l, h, { j2: true, u1: true }), camera = creerCamera({ largeur: W, hauteur: 104, j2: true });
   redimensionner(camera, l, h, d.marges); poserBoite(camera, { cx: 60, cy: 56, rayon: 50 }); const c = centre(camera, COEUR);
   const carte = (dx, dy, sortie) => { const m = modeleHud({ vue: v, etat: { lecture: { x: c[0] + dx, y: c[1] + dy, doigt: false }, surCoeurAzur: true }, camera, disposition: d, notions: ['appel', 'coupe', 'morsure'], signes: { phraseSous: () => 'Cœur d\'Azur. Humeur − 6 envers toi.', pose: [] } }, sortie).lecture; return { x: m.x, y: m.y, l: m.l, h: m.h }; }, e = Math.max(1, d.e);
   const a = carte(0, 0), ecart = Math.hypot(Math.max(a.x - c[0], 0, c[0] - a.x - a.l), Math.max(a.y - c[1], 0, c[1] - a.y - a.h)); assert.equal(a.l, CARTE_LARGEUR); assert.ok(ecart > 15 * e && ecart <= CONTRE_COEUR * e + 1, `à ${ecart.toFixed(0)} px de lui`);
@@ -100,7 +102,11 @@ test('244 (C6) : la souris sur son cœur, la carte de lecture se pose contre lui
   const cellules = b => { let n = 0; for (let i = 0; i < v.N; i++) { const p = v.proprio[i]; if (p !== 1 && p !== AZUR) continue; const [x, y] = centre(camera, [i % W, Math.floor(i / W)]); if (x > b.x && x < b.x + b.l && y > b.y && y < b.y + b.h) n++; } return n; };
   const avant = { x: c[0] + 16, y: c[1] + 16, l: a.l, h: a.h }; assert.ok(cellules(a) < cellules(avant), `${cellules(a)} cellules sous elle, ${cellules(avant)} à sa place d'avant`);
   for (const b of boutsDuFilet([], v, camera, d.e)) assert.ok(b.x + b.l <= a.x || b.x >= a.x + a.l || b.y + b.h <= a.y || b.y >= a.y + a.h, 'pas sur un point du filet');
-  assert.ok(signes !== null);
+  // un flocon tout autour, à son tour : la carte s'en écarte
+  for (let k = 0; k < 24; k++) {
+    const a = k * Math.PI / 12, u = vue({ chemins: [segment(Math.round(76 + 9 * Math.cos(a)), Math.round(60 + 9 * Math.sin(a)), ...COEUR)], corps }), m = modeleHud({ vue: u, etat: { lecture: { x: c[0], y: c[1], doigt: false }, surCoeurAzur: true }, camera, disposition: d, notions: ['appel'], signes: { phraseSous: () => null, pose: [] } }).lecture;
+    for (const b of boutsDuFilet([], u, camera, d.e)) assert.ok(b.x + b.l <= m.x || b.x >= m.x + m.l || b.y + b.h <= m.y || b.y >= m.y + m.h, `le flocon à ${15 * k} degrés`);
+  }
 });
 test('244 (C6) : couverte partout, elle va au bord de l\'écran, à la hauteur de son cœur ; ailleurs que sur lui, et au doigt, rien ne change', () => {
   const [l, h] = TAILLES[0], tout = []; for (let y = 20; y < 100; y++) for (let x = 20; x < 100; x++) if (!ELLE.some(q => q[0] === x && q[1] === y) && Math.hypot(x - 76, y - 60) > 5) tout.push([x, y]);

@@ -165,7 +165,7 @@ test('168 (d) : « Azur a faim » se lit en tête de « Pourquoi » dans sa feui
     const faim = f([0, 0, 1, 0]), repue = f([520, 1, 0, 0]);
     assert.equal(faim[0], 'Azur a faim : elle cherche un flocon.', ou); conforme(faim[0]);
     assert.deepEqual(faim.slice(1), repue, `${ou} : le reste de la feuille ne change pas`); assert.ok(!repue.join(' ').includes('a faim'), ou);
-    assert.ok(!f(undefined).join(' ').includes('a faim'), `${ou} : d'une trame sans ses vivres`); assert.ok(!f([39, 1, 1, 0]).join(' ').includes('a faim'), `${ou} : il en mange un`); assert.ok(!f([0, 0, 1, -1]).join(' ').includes('a faim'), `${ou} : son cœur n'est pas vu`);
+    assert.ok(!f(undefined).join(' ').includes('a faim'), `${ou} : d'une trame sans ses vivres`); assert.ok(!f([39, 1, 1, 0]).join(' ').includes('a faim'), `${ou} : il en mange un`); assert.ok(!f([0, 0, 0, 0]).join(' ').includes('a faim'), `${ou} : rien ne le nourrit, elle n'a pas encore faim`); assert.ok(!f([0, 0, 1, -1]).join(' ').includes('a faim'), `${ou} : son cœur n'est pas vu`);
   }
 });
 

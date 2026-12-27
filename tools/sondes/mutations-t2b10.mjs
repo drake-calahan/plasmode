@@ -2,6 +2,7 @@
 // N : ce qui nourrit son cœur, dans la trame et à l'aperçu (218 a et c) ; F : le filet (218 b) ; L : la Lame s'arrête où s'arrête la portée (224 a) ; P : la coupe que l'écran propose (221 b) ;
 // A : le trait de la coupe d'Azur (224 d) ; C : la parade se cale sur la portée (224 c) ;
 // G : le geste de la Lame (236) : qui elle coupe, l'aperçu qui le dit, un trait qui se voit, et que le doigt obtient.
+// D : d'où mange son cœur, relu par quatre lecteurs (244) : la feuille dit vrai, le point sort de l'anneau et garde sa place, la carte de lecture se pose contre son cœur, le trait évite ton corps.
 // Relevé : docs/v2/s1/releves/t2b10-mutations.jsonl.
 //
 // Usage : node tools/sondes/mutations-t2b10.mjs <copie> [--json] [--seules=N1,L1…]
@@ -15,8 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const RE = 'src/logique/repas.js', TR = 'src/logique/trame.js', FA = 'src/jeu/fantome.js', FI = 'src/interface/filet-coeur.js', CO = 'src/logique/coupe.js', TF = 'src/logique/trame-format.js', OF = 'src/interface/offre.js',
-  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', HU = 'src/interface/hud.js', PP = 'src/jeu/principal.js';
-const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], bras = ['tests/bras-coupe-228.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'], geste = ['tests/geste-lame-236.test.mjs'], page = ['tests/doigt-236.test.mjs'];
+  CT = 'src/interface/controle.js', TL = 'src/interface/trace-lame.js', CP = 'src/interface/coupe-proposee.js', PR = 'src/interface/propositions.js', EC = 'src/interface/ecran-j2.js', SU = 'tools/sondes/suivre-ecran.mjs', RT = 'src/interface/textes/ressenti.js', PA = 'src/interface/parer.js', PO = 'src/interface/automates/politique-contact.js', SI = 'src/interface/signes.js', TO = 'src/interface/trace-ordres.js', LE = 'src/interface/lentilles.js', HU = 'src/interface/hud.js', PP = 'src/jeu/principal.js',
+  FE = 'src/interface/feuille-azur.js', TX = 'src/interface/textes/ordres.js', LU = 'src/interface/lumiere-lame.js';
+const repas = ['tests/repas-218.test.mjs'], filet = ['tests/filet-218.test.mjs'], portee = ['tests/portee-lame-224.test.mjs'], propose = ['tests/proposer-lame-221.test.mjs'], azur = ['tests/trait-azur-224.test.mjs'], bras = ['tests/bras-coupe-228.test.mjs'], parer = ['tests/parer-ecran-215.test.mjs'], automate = ['tests/plans-contact-s1.test.mjs'], geste = ['tests/geste-lame-236.test.mjs'], page = ['tests/doigt-236.test.mjs'], mange = ['tests/coeur-mange-244.test.mjs'], causes = ['tests/causes-184.test.mjs'];
 const MUTATIONS = [
   // [id, nom, fichier, motif, remplacement, essais]
   // N : ce qui nourrit son cœur (218 a et c, 217-2)
@@ -145,6 +147,29 @@ const MUTATIONS = [
   ['G34', 'en plein combat, le mot se tait', TO, '  if (loin) {\n', '  if (loin) return -1;\n  if (loin) {\n', geste],
   ['G35', 'le mot écarté, sans fil', LE, '{ rangLoin = rang; filDuMot(); }', '{ rangLoin = rang; }', geste],
   ['G29', 'le trait proposé, touché, range la Lame', CT, '        if (lame && traitTouche(g.x, g.y)) return true;\n', '', geste],
+  // D : d'où mange son cœur (244)
+  ['D1', 'sa feuille dit qu\'elle cherche un flocon pendant qu\'elle mange', FE, '&& !(M[VI_RESTE] > 0) ?', '?', mange],
+  ['D2', '« ici », où qu\'on l\'ait touchée', FE, 'ici = pres(x, y, M[VI_X], M[VI_Y]);', 'ici = true;', mange],
+  ['D3', '« ici » pour un flocon au loin', FE, 'n++; ici = ici && pres(c % W, (c - c % W) / W, M[VI_X], M[VI_Y]);', 'n++;', mange],
+  ['D4', 'sa feuille, touchée ailleurs, ne montre pas le filet', CT, 'feuille.org === vue.proprio[i]) return true;', 'feuille.x === x && feuille.y === y) return true;', mange],
+  ['D5', 'le point reste sous l\'anneau de son cœur', FI, 'if (l < SORTI * e) {', 'if (l < 0) {', mange],
+  ['D6', 'il en sort sans filet', FI, ' M.segments[b + 2] = x; M.segments[b + 3] = y; M.sortes[M.n++] = sorte;\n    }', '\n    }', mange],
+  ['D7', 'il sort vers le flocon d\'à côté', FI, 'coeur, F[b + RF_NUMERO] - 1, e);', 'coeur, F[b + RF_NUMERO], e);', mange],
+  ['D8', 'il sort sans compter l\'échelle de l\'écran', FI, 'if (l < SORTI * e) {', 'if (l < SORTI) {', mange],
+  ['D9', 'la page ne garde pas la place du point', PP, 'boutsDuFilet(entreeSignes.bouts, vue, camera, d.e);', '', mange],
+  ['D10', 'ses mots de toile ne la fuient pas', PP, 'for (const p of entreeSignes.bouts) entreeLentilles.eviterRessenti.push(p);', '', mange],
+  ['D11', 'les signes ne la gardent pas', SI, 'for (let k = 0; k < bouts.length; k++) coin(bouts[k]);', '', mange],
+  ['D12', 'un mot déjà là attend sa seconde pour la quitter', SI, ' || touche(o, o.ax + o.dx, o.ay + o.dy, reserves.n, bouts0)', '', mange],
+  ['D13', 'la carte de lecture se pose à la souris, comme ailleurs', HU, '<= PORTEE_COEUR) placeCarteAuCoeur(', '< 0) placeCarteAuCoeur(', mange],
+  ['D14', 'elle couvre le bout du filet', HU, 'for (const q of BOUTS_COEUR) a += 100 *', 'for (const q of BOUTS_COEUR) a += 0 *', mange],
+  ['D15', 'elle couvre les corps', HU, 'C[k] += c * c;', 'C[k] += 0;', mange],
+  ['D16', 'couverte partout, elle ne va jamais au bord', HU, '(k < bord ? 0 : TROP_COUVERT * W * h)', '(k < bord ? 0 : Infinity)', mange],
+  ['D17', 'le trait trop court se prolonge à travers ton corps', CP, 'if (n < sur && tient(vue, coeur, m, x, y)) { mieux = m; sur = n; }', 'if (mieux === null && tient(vue, coeur, m, x, y)) { mieux = m; sur = n; }', mange],
+  ['D18', 'le trait trop long traverse ton corps', CP, 'm === c ? horsDuJoueur(vue, coeur, c, x, y, cases) : m', 'm', mange],
+  ['D19', 'raccourci, il ne prend plus les mêmes cellules', CP, 'sur < miennes.length && siennes.every(([u, w, prise]) => surLaLame(m, u, w) === prise)', 'sur < miennes.length', mange],
+  ['D20', 'la ligne de la Lame ne nomme pas Azur', TX, 's > 1 ? nomSouche(s) : \'Une rivale\'', '\'Une rivale\'', causes],
+  ['D21', 'deux rivales éclairées, elle en nomme une', LU, 'if (org > 0) return 0; org =', 'org =', causes],
+  ['D22', 'l\'écran ne lui dit pas qui est éclairé', EC, '? soucheEclairee(vue) : 0, m.propose', '? 0 : 0, m.propose', causes],
 ];
 
 const args = process.argv.slice(2), pos = args.filter(a => !a.startsWith('--'));
