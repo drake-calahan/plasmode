@@ -31,7 +31,8 @@ L'objectif demande d'affamer Azur. L'écran ne disait ni ce qu'elle mange, ni si
 
 - La règle de la Lame vaut pour le joueur, aux lieux où la Poussée choisit (`pousseChoisie`). La coupe d'Azur ne change pas.
 - Une seule fonction raccourcit un trait : `traitALaPortee` (`src/interface/offre.js`), sur `morceauAPortee` (`src/logique/trame-format.js`). La règle, la visée, la parade et la proposition s'en servent.
-- La trame gagne deux champs : 57, ce qui nourrit son cœur ; 60, les traits des coupes annoncées (`docs/v2/architecture.md`).
+- Son cœur arrête aussi la Lame. Un trait qui ne prend aucune cellule avant lui ne part pas : l'écran le dessine en tirets, la Lame reste armée, et la ligne dit « Coupe arrêtée au cœur : trace-la plus loin de lui. » L'essai I7 l'a trouvé après la réunion de T3-1 : dans une même partie, trois coupes partaient ainsi, chacune gardait un Appel dix-huit secondes et ne coupait rien.
+- La trame gagne deux champs : 57, ce qui nourrit son cœur ; 61, les traits des coupes annoncées (`docs/v2/architecture.md`).
 
 **La dissymétrie (218 d).** Tant que tu vois son cœur, tu sais ce qui le nourrit, même sous l'ombre. Azur ne reçoit pas ce savoir sur toi : elle garde ce qu'elle a vu. C'est un avantage donné à celui qui explore.
 
