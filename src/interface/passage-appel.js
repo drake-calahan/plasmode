@@ -57,7 +57,8 @@ export function traitPousse(vue, r) {
     const b = l * PP_LARGEUR, c = b + PP_PREMIER, n = T[b + PP_N], de = Math.max(0, T[b + PP_FAITES] - 1);
     if (n === 0 || T[b + PP_EPINGLE] !== E[e + EP_NUMERO] || T[b + PP_FAITES] >= n) continue;
     const fin = T[c + n - 1], x = fin % W, y = (fin - x) / W, detour = [];
-    for (let k = de + 1; k < n - 1; k++) if (T[c + k + 1] - T[c + k] !== T[c + k] - T[c + k - 1]) detour.push(T[c + k] % W, Math.floor(T[c + k] / W));
+    // (chaque cellule, et pas ses seuls tournants : l'écran courbe la maille, une ligne droite y passerait à côté des ronds)
+    for (let k = de + 1; k < n - 1; k++) detour.push(T[c + k] % W, Math.floor(T[c + k] / W));
     if (x !== E[e + EP_X] || y !== E[e + EP_Y]) detour.push(x, y, ...(vue.passages === undefined ? [] : detourAppel(vue, r, x, y) ?? []));
     return { x: T[c + de] % W, y: Math.floor(T[c + de] / W), detour };
   }
