@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerRessenti, direRessenti } from '../src/interface/ressenti.js';
 import { parade } from '../src/interface/parer.js';
+import { traitALaPortee } from '../src/interface/offre.js';
 import { creerCarnet, avecAnnonces, DUREE_LIGNE } from '../src/interface/carnet.js';
 import { trameEveil, goutte, segment } from './aides/eveil-trame.mjs';
 import { codeAzur } from './aides/gestes-s1.mjs';
@@ -63,6 +64,17 @@ test('215 (d) : le trait des ciseaux, là où ta Lame porte : en travers de son 
     const second = h => trait([[66, 50], [66, 54]], { elle, s1: { vivres, seconds: [[AZUR, F.ETATS_SECOND[etat], 66, h, 0, 0, 0, 0]] } }).commande; assert.deepEqual([second(50).y0, second(54).y0], [54, 50], etat);
   }
   const promis = trait([[66, 50], [66, 54]], { elle, s1: { seconds: [[AZUR, F.ETATS_SECOND.attend, 66, 50, 900, 5, 1, 0]] } }).commande; assert.equal(promis.y0, trait([[66, 50], [66, 54]], { elle }).commande.y0, 'un cœur qui n\'est pas né n\'arrête rien');
+});
+
+test('224 (a, c) : la Lame s\'arrête où s\'arrête sa portée : le trait des ciseaux est celui dont la part éclairée prend la cellule, et c\'est cette part qu\'un cœur arrête ; sans lui, « trop loin »', () => {
+  // éclairé case par case, tout le trait (PL_TRAIT) ; la règle coupe la part de suite depuis le départ (coupe.js, bornee)
+  const trait = (cases, o = {}) => { const v = lire(o); v.porteeLame.fill(0); for (const [x, y] of cases) v.porteeLame[y * W + x] = F.PL_TRAIT; const p = parade(v, AZUR, ...P); if (p.commande !== null) assert.ok(passe(traitALaPortee(v, p.commande), P)); return p; };
+  const bouts = ({ commande: c }) => [[c.x0, c.y0], [c.x1, c.y1]].map(String).sort();
+  assert.deepEqual(bouts(trait([[66, 50], [64, 52], [65, 52]])), ['64,51', '68,53'], 'en travers, elle s\'arrête deux cases avant');
+  assert.deepEqual([trait([[66, 50]]).commande, trait([[66, 50]]).raison], [null, F.RAISONS.horsTerritoire]);
+  const v = lire(); v.porteeLame.fill(0); v.porteeLame[50 * W + 66] = F.PL_TRAIT; const d = doigt(v, VUE), r = d.toucher(d.ecran(...P)); assert.deepEqual([r.soumis.length, refus(r)], [0, TROP_LOIN]);
+  // son cœur en (66, 49), contre le bout dans l'ombre : la part éclairée part après lui
+  const elle = [...BRAS, [66, 49], [66, 50], [66, 51]], c = trait([[66, 51], [66, 52], [66, 53], [66, 54]], { elle, s1: { vivres: [66, 49, 200, 3, 0, 0] } }).commande; assert.deepEqual([c.x0, c.y0, c.x1, c.y1], [66, 50, 66, 54]);
 });
 
 test('215 (d) : le même toucher quel que soit l\'état ouvert ; une épingle à toi plus près et un ordre armé passent avant ; deux touchers du même instant, une seule Lame', () => {
