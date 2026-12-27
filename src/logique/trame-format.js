@@ -520,7 +520,7 @@ export const VN_NUMERO = 0, VN_ETAT = 1, VN_TIENS = 2, VN_COLONIE = 3, VN_COTE =
 /** vient : elle avance vers lui ; bord : elle en est à cinq cases ou moins ; dessus : une de ses cases, reliée à son cœur, y est. */
 export const ETATS_VENUE = Object.freeze({ vient: 1, bord: 2, dessus: 3 });
 export const CN_NUMERO = 0, CN_ETAT = 1, CN_CASES = 2, CN_LARGEUR = 3, CN_LIGNES = 4;
-/** sans : aucune case à toi dessus ; reliee : ses cases sont du corps que l'objectif compte ; coupee : plus de la moitié n'en sont pas. */
+/** sans : aucune case à toi dessus ; reliee : une au moins est du corps que l'objectif compte ; coupee : tu en as, et aucune n'en est. */
 export const ETATS_COLONIE = Object.freeze({ sans: 0, reliee: 1, coupee: 2 });
 /**
  * Champ 58, `seconds` (décision 203 d du J3), 8 lignes : les parts d'un corps coupées de leur cœur à qui la règle promet un second cœur (coeur.js, `partsPromises`), puis les cœurs

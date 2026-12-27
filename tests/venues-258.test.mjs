@@ -95,8 +95,9 @@ test('258 (c), champ 62 : une colonie reliée à ton cœur compte ; coupée, ses
   // un cœur provisoire dans la part coupée ne la fait pas compter
   placerCoeur(s.monde, s.joueur, s.ix(20, 20)); s.joueur.etat.coeurs.at(-1).provisoire = 1; composerCorps(s.monde); assert.deepEqual(colonies(lire(s)), [[g, coupee, 3]]);
   s.joueur.etat.coeurs.at(-1).provisoire = 0; assert.deepEqual(colonies(lire(s)), [[g, reliee, 3]]);
-  // la plus grande part de tes cases décide
+  // une seule case qui tient encore, et ton stock la compte encore
   const q = scene({ sans: true }); mourir(q.monde, q.joueur, q.ix(23, 20)); composerCorps(q.monde); assert.deepEqual(colonies(lire(q)), [[g, reliee, 2]]);
+  const u = scene({ sans: true }); mourir(u.monde, u.joueur, u.ix(22, 20)); composerCorps(u.monde); assert.deepEqual(colonies(lire(u)), [[g, coupee, 2]]);
   const r = scene({ sans: true }); for (let x = 22; x <= 24; x++) mourir(r.monde, r.joueur, r.ix(x, 20)); composerCorps(r.monde); assert.deepEqual(colonies(lire(r)), [[g, sans, 0]]);
   // hors d'un objectif de stock, rien : ce champ ne parle que de ce que l'objectif compte
   assert.deepEqual(colonies(lire(scene({ sans: true, objectif: null }))), []);
