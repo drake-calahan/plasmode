@@ -37,7 +37,7 @@ const GESTE = 'Presse-le 6 s : un Appel et une Morsure posés sur lui le suivent
 
 test('203-3, la carte du carnet : « presse son cœur » dit combien de temps et avec quoi', () => {
   const l = LIGNES_ACTE_I.find(q => q.id === 'contact.faim'), t = texteLigne(l, {});
-  assert.equal(net(t), 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
+  assert.equal(net(t), 'Contre Azur, trois moyens. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
   assert.deepEqual(relever(t), [], decrireManques(t, relever(t)));
 });
 

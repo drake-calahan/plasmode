@@ -127,7 +127,7 @@ test('captures : un Appel parti que la trame ne montre pas encore n\'est plus co
 });
 
 test('captures : « 57 S » ne se coupe pas en deux lignes dans la condition vivante de l\'objectif', () => {
-  for (const t of [conditionBreve(0, 6, false, 57, true), conditionBreve(0, 6, false, 57, false), FLOCON_DE_PLUS(57), voiesRivale(0, 6, 80, 60, false, 57, true).condition, voiesRivale(0, 6, 80, 60, false, 57, false).condition]) assert.match(t, /57\u00a0S/, t);
+  for (const t of [conditionBreve(0, 6, false, 57), conditionBreve(0, 6, false, 57, 0, true), FLOCON_DE_PLUS(57), voiesRivale(0, 6, 80, 60, false, 57).condition, voiesRivale(0, 6, 80, 60, false, 57, 0, true).condition]) assert.match(t, /57\u00a0S/, t);
 });
 
 test('captures : un nom de structure sans place hors des panneaux ne s\'écrit pas dessous', () => {

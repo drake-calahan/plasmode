@@ -72,13 +72,13 @@ function panneau(v, L = 1400, H = 966) {
   redimensionner(c, L, H, d.marges); poserBoite(c, { cx: v.W / 2, cy: v.H / 2, rayon: Math.min(v.W, v.H) / 2 - 2 });
   return structuredClone(modeleHud({ vue: v, etat: {}, camera: c, disposition: d }, {}).bandeau.panneau);
 }
-test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, elle a faim, il ne mange plus, on le presse', () => {
+test('162 (e) : l\'Objectif dit le moyen et où en est son cœur : il mange, il ne mange plus, on le presse', () => {
   const objectif = { id: F.OBJECTIFS.rivale, fin: 6000 };
   const p = (vivres, voies) => panneau(lire({ vivres, voies, objectif })).condition;
   // (refondu à la tâche S1-2c2 : le nombre ne quitte plus son « S », U+00A0 ; forme d'avant : une espace ordinaire, « encore 165 S. »)
   assert.equal(p(VIVRES), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 165\u00a0S.');
-  assert.equal(p([74, 60, 60, 32, 1, 0]), 'Prive-la de flocons, 6 s de suite. Azur a faim : plus que 60\u00a0S.');
-  assert.equal(p([74, 60, 60, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60\u00a0S.', 'la faim est celle du champ 51');
+  // (refondu, décision 246 : tant qu'un flocon la nourrit, qu'elle ait faim ou non, une seule phrase. Forme d'avant, à sa faim : « Azur a faim : plus que 60 S. »)
+  for (const faim of [0, 1]) assert.equal(p([74, 60, 60, 32, faim, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur mange : encore 60\u00a0S.');
   assert.equal(p([-1, -1, 165, 32, 0, 0]), 'Prive-la de flocons, 6 s de suite. Son cœur n\'est pas en vue. Il mange : encore 165\u00a0S.', 'son cœur caché, l\'état reste dit');   // (décision 232 d) forme d'avant : « Son cœur mange : encore 165 S. »
   assert.equal(p([74, 60, 0, 0, 1, 0], VOIES(3, F.VO_ASSIEGEE)), 'Son cœur ne mange plus : 6 s de suite (3/6)');
   assert.equal(p(VIVRES, VOIES(2)), 'Son cœur est pressé : 2 s sur 6');   // (refondu, lot T2b-7, décision 210-1. Forme d'avant : « Son cœur est pressé : 6 s de suite (2/6) »)
@@ -140,7 +140,8 @@ test('162 (g) : la première faim d\'Azur, une fois, au carnet de Premier contac
   // graine 14 du quatrième joueur neuf, à 2:57, juste après sa coupe. Refondu à la décision 203 d, 203-3 : la troisième façon dit comment. Forme d'avant : « TEXTE =
   // 'Azur a faim : elle cherche un flocon. Prends-lui la place, tranche son bras, ou presse son cœur.' ».)
   // (refondu, lot T2b-7, décision 212 a : un Appel posé sur son cœur le suit. Forme d'avant : « un Appel contre lui »)
-  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.';
+  // (refondu, décision 246 : elle a faim avant d'être vide, et son cœur mange encore quand cette ligne vient. Forme d'avant : « Azur a faim. »)
+  const ligne = LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), TEXTE = 'Contre Azur, trois moyens. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.';
   assert.ok(ligne); assert.equal(ligne.voix, 'conseil'); assert.equal(texteLigne(ligne, {}), TEXTE); conforme(TEXTE);
   const jouer = (lieu, faims) => {
     const c = creerCarnetActe1({ lieu });

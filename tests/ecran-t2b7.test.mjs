@@ -129,11 +129,11 @@ const panneau = o => { const [L, H] = [1400, 966], vue = lire({ objectif: { id: 
   return modeleHud({ vue, etat: {}, camera: c, disposition: d, }, {}).bandeau.panneau; };
 test('210-1 : le panneau et la barre du téléphone disent où en est le compte, et qu\'il redescend ; le siège garde « de suite »', () => {
   const v = (...a) => A.voiesRivale(...a).condition, b = (...a) => net(A.conditionBreve(...a));
-  // (compte, pas, reste, visibles, sansFlocon, mange, faim, redescend)
-  assert.equal(v(3, 6, 47, 47, false, 165, false, false), 'Son cœur est pressé : 3 s sur 6'); assert.equal(v(3, 6, 47, 47, false, 165, false, true), 'Le compte redescend : 3 s sur 6');
-  assert.equal(v(3, 6, 47, 47, true, 0, false, false), 'Son cœur ne mange plus : 6 s de suite (3/6)'); assert.equal(v(3, 6, 47, 47, true, 0, false, true), 'Son cœur ne mange plus : 6 s de suite (3/6)');
-  assert.equal(b(3, 6, false, 165, false, false), 'Le cœur d\'Azur est pressé : 3 s sur 6'); assert.equal(b(3, 6, false, 165, false, true), 'Le compte redescend : 3 s sur 6');
-  for (const t of [v(3, 6, 47, 47, false, 165, false, false), v(3, 6, 47, 47, false, 165, false, true)]) conforme(t);
+  // (compte, pas, reste, visibles, sansFlocon, mange, redescend)
+  assert.equal(v(3, 6, 47, 47, false, 165, false), 'Son cœur est pressé : 3 s sur 6'); assert.equal(v(3, 6, 47, 47, false, 165, true), 'Le compte redescend : 3 s sur 6');
+  assert.equal(v(3, 6, 47, 47, true, 0, false), 'Son cœur ne mange plus : 6 s de suite (3/6)'); assert.equal(v(3, 6, 47, 47, true, 0, true), 'Son cœur ne mange plus : 6 s de suite (3/6)');
+  assert.equal(b(3, 6, false, 165, false), 'Le cœur d\'Azur est pressé : 3 s sur 6'); assert.equal(b(3, 6, false, 165, true), 'Le compte redescend : 3 s sur 6');
+  for (const t of [v(3, 6, 47, 47, false, 165, false), v(3, 6, 47, 47, false, 165, true)]) conforme(t);
   // de la trame à l'écran
   const vif = o => net(vifAuPortrait(lire(o), { progres: 0, alerte: false, condition: '' }, {}, null).texte); assert.equal(vif({ presse: FORT, compte: 2 }), 'Le cœur d\'Azur est pressé : 2 s sur 6'); assert.equal(vif({ compte: 2, baisse: true }), 'Le compte redescend : 2 s sur 6');
   // tous ses pas sont de la faim, et il vient de retrouver à manger : le compte attend le pas suivant ; rien ne le presse, l'écran ne dit que le nombre
@@ -150,7 +150,7 @@ test('210 et 212, la feuille de son cœur : le compte qui redescend, et le geste
   // la cellule pressée est tombée au pas qu'elle a fait compter : il ne redescend pas encore
   assert.equal(pourquoi({ presse: null, compte: 3 })[0], 'Son cœur : 3 s sur 6.');
   for (const o of [{ presse: [2, 9, 16], compte: 3, baisse: true }, { presse: null, compte: 3, baisse: true }]) conforme(pourquoi(o)[0]);
-  const carte = net(A.texteLigne(A.LIGNES_ACTE_I.find(q => q.id === 'contact.faim'), {})); assert.equal(carte, 'Azur a faim. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
+  const carte = net(A.texteLigne(A.LIGNES_ACTE_I.find(q => q.id === 'contact.faim'), {})); assert.equal(carte, 'Contre Azur, trois moyens. Prends-lui la place, tranche son bras, ou presse son cœur 6 s : un Appel sur lui, 2 ou 3 cellules, une Morsure.');
 });
 
 test('210-1, la carte de fin : « de suite » ne se dit que du siège ; un compte pressé dit jusqu\'où il est monté', () => {

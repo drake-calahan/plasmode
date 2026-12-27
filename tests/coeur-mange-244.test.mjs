@@ -1,6 +1,7 @@
 // Décision 244 du J3 (cahier, § 0.126), lot T2b-10 : quatre lecteurs neufs sur huit images disent d'où mange le cœur d'Azur 22 fois sur 32, borne 26. Deux causes. La feuille disait « elle cherche un
 // flocon » pendant qu'elle en mangeait un, et le flocon sous son cœur n'avait aucune marque ; en plein combat, le bout du filet était sous deux mots orange. Dans le même lot : le trait proposé est plein
 // (proposer-lame-221), il ne passe pas sur ton corps quand il peut l'éviter, la carte de lecture de son cœur se pose contre lui, et la ligne de la Lame dit le geste et ses deux prix.
+// Décision 246 (§ 0.128) : le second test, 32 sur 32, et une phrase encore.
 // Mutations qui doivent faire échouer un essai : tools/sondes/mutations-t2b10.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +11,9 @@ import { SORTI, boutsDuFilet, filetUtile, prisesDuFilet, tracerFilet } from '../
 import { CONTRE_COEUR, CARTE_LARGEUR, disposition, feuilleDe, modeleHud } from '../src/interface/hud.js';
 import { creerSignes } from '../src/interface/signes.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
+import { creerSuiviVivres, suivreVivres, vifAuPortrait, vivresAuPanneau } from '../src/interface/vivres-azur.js';
+import { paradeAnnonce } from '../src/interface/textes/parades.js';
+import { LIGNES_ACTE_I, texteLigne } from '../src/interface/textes/acte1.js';
 import { doigt, vueDe } from './aides/viser-163.mjs';
 import { cameraDe, pageDe, toileQuiNote } from './aides/signes-206.mjs';
 import { descriptionEveil, goutte, segment } from './aides/eveil-trame.mjs';
@@ -50,6 +54,20 @@ test('244 (C2) : sa feuille ouverte, où qu\'on l\'ait touchée, la carte montre
   const v = vue({ chemins: [LOIN], epingles: [{ numero: 3, x: 50, y: 52, t0: 100, type: 0 }] }), d = doigt(v, { genre: 'doigt', camera: { cx: 68, cy: 56, echelle: 6.5, palier: 1 }, page: {} });
   for (const c of [COEUR, [88, 60], [76, 72]]) { const t = d.toucher(d.ecran(...c)); assert.equal(t.etat.feuille?.genre, 'rivale', c.join()); assert.equal(filetUtile(v, t.ctl.etat()), true, c.join()); }
   const moi = d.toucher(d.ecran(48, 52)); assert.notEqual(moi.etat.feuille?.genre, 'rivale'); assert.equal(filetUtile(v, moi.ctl.etat()), false);
+});
+
+// ---------------------------------------------------------------- 246 : une chose, une phrase
+// Au second test, 32 sur 32 ; cinq fois, un lecteur a trouvé que « Azur a faim : plus que 196 S », en haut, disait le contraire de la feuille, « Son cœur mange ici : encore 196 S. »
+test('246 : tant qu\'un flocon la nourrit, le panneau et la barre du téléphone disent « Son cœur mange : encore N S », même affamée, même quand il reste peu ; plus rien : « ne mange plus »', () => {
+  const bandeau = (o, [l, h]) => { const v = vue(o), d = disposition(l, h, { j2: true, u1: l > h, portraitU1: l <= h }); v.objectif[F.OB_ID] = F.OBJECTIFS.rivale; v.objectif[F.OB_FIN] = 6000; v.voies.set([0, 6, 47, o.reste === 0 ? F.VO_ASSIEGEE : 0]);
+    const s = creerSuiviVivres(); suivreVivres(v, s); const p = modeleHud({ vue: v, etat: {}, camera: cameraDe(v, l, h), disposition: d }, {}).bandeau.panneau; vivresAuPanneau(v, s, p); return [net(p.condition), net(vifAuPortrait(v, p, {}).texte)]; };
+  for (const t of TAILLES) for (const faim of [0, 1]) for (const reste of [1, 12, 196]) assert.deepEqual(bandeau({ chemins: [SOUS], reste, faim }, t), [`Prive-la de flocons, 6 s de suite. Son cœur mange : encore ${reste} S.`, `Son cœur mange : encore ${reste} S`], `${t[0]}, faim ${faim}`);
+  assert.deepEqual(bandeau({ reste: 0, faim: 1 }, TAILLES[0]), ['Son cœur ne mange plus : 6 s de suite (0/6)', 'Le cœur d\'Azur ne mange plus : 0 s sur 6']);
+});
+test('246 : tant qu\'un flocon la nourrit, rien d\'autre à l\'écran ne dit qu\'elle a faim : ni sa feuille, ni celle de l\'endroit où elle va manger, ni la ligne du carnet qui vient alors', () => {
+  const v = vue({ chemins: [LOIN], faim: 1, reste: 196 }), dits = [...feuilleDe(v, { genre: 'rivale', org: AZUR, x: 88, y: 60 }, { notions: ['morsure'], u1: true }).pourquoi, ...paradeAnnonce(0, 1, true), texteLigne(LIGNES_ACTE_I.find(l => l.id === 'contact.faim'), {})];
+  assert.ok(dits.length >= 4); for (const t of dits) assert.doesNotMatch(t, /faim|affam/, t);
+  assert.equal(net(paradeAnnonce(0, 1, true)[0]), 'Elle vient manger ici.'); assert.equal(net(paradeAnnonce(0, 1, false)[0]), 'Son corps pousse vers cette épingle.'); paradeAnnonce(0, 1, true).forEach(conforme); conforme(dits.at(-1));
 });
 
 // ---------------------------------------------------------------- C2 : le flocon sous son cœur porte sa marque

@@ -91,7 +91,8 @@ test('164 (d) : la feuille d\'une annonce d\'Azur dit la parade du moment ; « P
   // elle a faim et y vient manger (162 e) : la feuille dit comment l'en priver
   const vue = monde({ annonce: [G.appelGisement, 66, 50, -400] }); vue.intentionsAutres[5] = -1; vue.vivres[F.VI_FAIM] = 1;
   const b = doigt(vue, { camera: { cx: 66, cy: 50, echelle: 11, palier: 1 } }), dit = b.toucher(b.ecran(66, 50)).hud().feuille.pourquoi;
-  assert.deepEqual(dit, ['Elle a faim et vient manger ici.', 'Prends-lui la place, ou tranche le bras qui y va.']); dit.forEach(conforme);
+  // (refondu, décision 246 : son cœur mange encore ailleurs. Forme d'avant : « Elle a faim et vient manger ici. »)
+  assert.deepEqual(dit, ['Elle vient manger ici.', 'Prends-lui la place, ou tranche le bras qui y va.']); dit.forEach(conforme);
 });
 
 test('164 (d) : le raid de Carmin dit la sienne ; aucune annonce datée ne laisse « Pourquoi » vide', async () => {
