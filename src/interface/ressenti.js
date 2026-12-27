@@ -21,6 +21,7 @@ import { creerFils } from './fil-coupe.js';
 import { DEMI_CROIX } from './noms-carte.js';
 import { morceauRompu, manqueDeRoute } from './route.js';
 import { suivreCroix } from './croix-coupe.js';
+import { creerMontre } from './montrer-part.js';
 import { conseilDe } from './conseil.js';
 import { creerBoucles, organePerdu } from './boucle.js';
 import { creerCompteDetour } from './compte-detour.js';
@@ -598,6 +599,8 @@ export function creerRessenti() {
       coeursAvant = coeursDe(vue); suivreRoutes(vue);
     },
     annonces: () => annonces,
+    /** (T2b-15) toucher « 1 corps délié » : la croix de la part revient ; sa cellule, ou null (montrer-part.js). */
+    montrerPart: creerMontre(modele, ROMPU_MIN, DUREE_RUPTURE),
     modele,
   };
 }
