@@ -68,6 +68,28 @@ test('230 (b) : la plus proche par le sol, pas à vol d\'oiseau', () => {
   assert.deepEqual(ou(m), [9, 1]); assert.equal(de(E, 'coeurArrive').length, 1); assert.equal(m.H.deplacement.actif, 0);
 });
 
+test('230 (b) : deux cellules de son corps aussi près de la cible : il va à celle qui lui demande le moins de pas', () => {
+  // (5, 3) est à deux pas des cellules 3 à 7 de la rangée du haut ; le cœur est à gauche, puis à droite
+  const m = dessiner(['###########', '#Coooooooo#', '#.........#', '#.........#', '###########']);
+  viser(m, 5, 3); pas(m, 12); assert.deepEqual(ou(m), [3, 1]);
+  const d = dessiner(['###########', '#ooooooooC#', '#.........#', '#.........#', '###########']);
+  viser(d, 5, 3); pas(d, 12); assert.deepEqual(ou(d), [7, 1]);
+});
+
+test('230 (b) : l\'arrivée d\'un pas gratuit se dit aussi, au passage suivant, une fois', () => {
+  const m = dessiner(['##########', '#Coooo...#', '##########']);
+  viser(m, 5, 1); m.H.deplacement.actif = COEUR.ORDRE_GRATUIT;
+  assert.deepEqual(de(pas(m, 4, 0), 'coeurArrive'), []); assert.deepEqual(ou(m), [5, 1]);
+  assert.deepEqual(de(pas(m, 3, 0), 'coeurArrive').map(e => [e.org, e.coeur, e.cellule]), [[1, 0, m.L + 5]]); assert.equal(m.H.deplacement.actif, 0);
+});
+
+test('230 (b) : la fin d\'un ordre d\'une rivale ne se dit pas : le joueur ne l\'a pas donné', () => {
+  const m = dessiner(['##########', '#Co..rrrr#', '##########']), H = m.rivale.etat.coeurs[0], D = H.deplacement;
+  m.rivale.P.faimCoeur = -1e9; H.tresor[0] = 100; D.actif = 1; D.x = 5; D.y = 1;
+  const E = pas(m, 6);
+  assert.deepEqual([H.cellule, D.actif], [m.L + 5, 0]); assert.equal(de(E, 'coeurDeplace').length, 3); assert.deepEqual([de(E, 'coeurArrive'), de(E, 'coeurArrete')], [[], []]);
+});
+
 test('230 (b) : plus aucun passage : l\'ordre s\'arrête, et le dit une fois', () => {
   const m = dessiner(['##########', '#Coo..r..#', '##########']);
   viser(m, 8, 1);

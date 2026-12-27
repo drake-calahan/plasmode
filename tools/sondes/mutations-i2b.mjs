@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { jugerEssais, verdictMutation, compileApres, avecCompilation } from './juger-mutation.mjs';
 
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; C2 : cibleCoeur passe par celluleDuCoeur, qui prend celluleCorpsAimantee d'abord ; H1 : le prix se dit aussi à moitié)
   // [id, nom, fichier, motif, remplacement, essais]
   ['C1', '[Déplacer le cœur] accepté sans la notion', 'src/interface/controle.js',
     "if (fantome || !vue || !ouverte('deplacerCoeur') || !feuille || feuille.genre !== 'coeur') return false;",
@@ -36,8 +37,8 @@ const MUTATIONS = [
   // 'i = (k => (k >= 0 ? k : Math.floor(w.y) * vue.W + Math.floor(w.x)))(celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimant())), f = sansCible(feuille);'
   // (lot S1-2c3, 163 a : cibleCoeur lit l'aimant de ton corps, `aimantCorps` ; motif d'avant : « camera.echelle, aimant() »)
   ['C2', 'cible hors du corps acceptée', 'src/interface/controle.js',
-    'i = celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis);',
-    'i = (k => (k >= 0 ? k : Math.floor(w.y) * vue.W + Math.floor(w.x)))(celluleCorpsAimantee(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis));', ['tests/gestes-acte2.test.mjs']],
+    'i = celluleDuCoeur(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis);',
+    'i = (k => (k >= 0 ? k : Math.floor(w.y) * vue.W + Math.floor(w.x)))(celluleDuCoeur(vue, w.x, w.y, camera.echelle, aimantCorps(camera.echelle, aimant()), depuis));', ['tests/gestes-acte2.test.mjs']],
   // (C3 : survivait au premier passage, l'essai ne regardait que l'attente annulée ; le geste ordinaire qui suit ferme la
   // feuille sans poser d'Appel. L'essai garde maintenant la feuille du cœur ouverte, Choix du § 3.3)
   // (décision 155 b : le glisser pose l'Appel, tout fermé ; forme d'avant : « if (attenteCible()) { feuille = sansCible(feuille);
@@ -46,7 +47,8 @@ const MUTATIONS = [
     'consomme = false; if (ouvert()) fermerTout();', 'consomme = ouvert(); if (ouvert()) fermerTout();', ['tests/gestes-acte2.test.mjs']],
   ['H1', 'aperçu du cœur : coût lu en S (sans /1000)', 'src/interface/textes/acte2.js',
     // (S1-2c2, 169 b : le prix se dit avec la durée ; forme d'avant : « coût ${entier(apercu.cout / 1000)} S »)
-    '${entier(cout / 1000)} S', '${entier(cout)} S', ['tests/feuilles-acte2.test.mjs']],
+    // (T3-1, 230 c : il se dit aussi à moitié, « 24 S pour 12 » ; motif d'avant, sans « cout > 0 »)
+    'cout > 0 ? `${entier(cout / 1000)} S', 'cout > 0 ? `${entier(cout)} S', ['tests/feuilles-acte2.test.mjs']],
   ['H2', 'fiche de la sortie : seuil ignoré', 'src/interface/textes/acte2.js',
     'Mener le cœur de départ hors de la zone : ${entier(seuil)} pas au départ.', 'Mener le cœur de départ hors de la zone.', ['tests/feuilles-acte2.test.mjs']],
   ['H3', 'ligne d\'autodigestion montrée à 0', 'src/interface/hud.js',

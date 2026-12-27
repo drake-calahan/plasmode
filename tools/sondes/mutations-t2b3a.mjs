@@ -17,6 +17,7 @@ const CO = 'src/logique/comptes.js', CP = 'src/logique/corps.js', OB = 'src/logi
 // (les pouls fabriqués d'abord ; les trois parties jugées par le monde, au premier essai de gain-194, prennent une minute)
 const comptes = ['tests/comptes-194.test.mjs'], dits = ['--test-name-pattern=194 \\((a|b|c|b, c|a, b, c|b, 3)\\)', 'tests/gain-194.test.mjs'], reunion = ['tests/gain-198.test.mjs'], ligne199 = ['--test-name-pattern=199 \\(a, [1-4]\\)', 'tests/gain-199.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; T25 : la feuille dit aussi que le cœur attend)
   // [id, nom, fichier, motif, remplacement, essais]
   // A : le champ 55 est le livre du monde (194 b)
   ['A1', 'ce que ta coupe laisse au sol passe pour une coupe d\'elle', CO, 'COLONNE[CAUSES_RUPTURE.coupe] = CG_COUPE;', 'COLONNE[CAUSES_RUPTURE.coupe] = CG_COUPE_ELLE;', comptes],
@@ -206,7 +207,7 @@ const MUTATIONS = [
   ['T22', '« a faim » d\'un Trésor qui n\'est pas vide', EV, ": affame ? 'Ton cœur a faim : il ne reçoit rien.' : 'Peu de sucre arrive à ton cœur.'", ": 'Ton cœur a faim : il ne reçoit rien.'", ligne199],
   ['T23', '« Pose un Appel » sans Appel libre', EV, "${libres > 0 ? ' Pose un Appel vers un flocon.' : ''}", ' Pose un Appel vers un flocon.', ligne199],
   ['T24', 'le conseil n\'est jamais donné', EV, "libres > 0 ? ' Pose un Appel vers un flocon.' : ''", "libres > 9 ? ' Pose un Appel vers un flocon.' : ''", ligne199],
-  ['T25', 'la feuille du cœur ne sait pas combien d\'Appels sont libres', HU, 'ordre: ordreDuCoeur(vue, feuille.rang | 0), libres: vue.jetons[JE_LIBRES], secondes:', 'ordre: ordreDuCoeur(vue, feuille.rang | 0), secondes:', ligne199],
+  ['T25', 'la feuille du cœur ne sait pas combien d\'Appels sont libres', HU, 'attend: coeurAttendCorps(vue, feuille.rang | 0), libres: vue.jetons[JE_LIBRES], secondes:', 'attend: coeurAttendCorps(vue, feuille.rang | 0), secondes:', ligne199],
   ['T26', 'l\'annonce ne sait pas combien d\'Appels sont libres', RE, ', libres: vue.jetons[JE_LIBRES], secondes:', ', secondes:', ligne199],
   ['T27', 'l\'annonce ne sait pas ton gain', RE, 'gain: rnd(vue.bilan[BI_SURPLUS]), ', '', ligne199],
   ['T28', 'au carnet, la phrase reste quand elle n\'est plus vraie', CA, 't >= courante.fin || !courante.tient()', 't >= courante.fin', ligne199],

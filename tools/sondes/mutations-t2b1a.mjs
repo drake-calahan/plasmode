@@ -17,6 +17,7 @@ const OF = 'src/interface/offre.js', TO = 'src/interface/trace-ordres.js', TE = 
 const VO = 'src/interface/automates/vue-observee.js', PC = 'src/interface/automates/politique-contact.js', LC = 'src/logique/lieux/contact.json', LD = 'src/logique/lieux/dedale.json', AR = 'src/interface/arret.js', TM = 'src/interface/textes/ordres.js', A2 = 'src/interface/textes/acte2.js', CM = 'src/logique/commandes.js';
 const chemin = ['tests/poussee-chemin.test.mjs'], ecran = ['tests/poussee-ecran.test.mjs'], coeur = ['tests/coeur-ordre-191.test.mjs'], scriptes = ['tests/scriptes.test.mjs'], deplacer = ['tests/deplacer-coeur.test.mjs'], duree = ['tests/duree-coeur-186.test.mjs'], fenetre = ['tests/fenetre-197.test.mjs'], verifie = ['tests/verifier-197.test.mjs'], conseils = ['tests/conseils-209.test.mjs'];
 const MUTATIONS = [
+  // (lot T3-1, décision 230 : motifs refaits, la mutation reste la même ; E5 : le motif prend la condition avec lui, ce qui suit n'est plus une instruction seule ; C17, C19, C20, C22 : la même règle, dont la ligne s'est allongée)
   // [id, nom, fichier, motif, remplacement, essais]
   // P : la Poussée fait son chemin (182 a, b, d ; 191 b)
   ['P1', 'le chemin passe contre une rivale', CP, "if ((sans & SANS_RIVALE) === 0 && autreAuContact(monde, id, j) !== 0) return false;", '', chemin],
@@ -49,7 +50,7 @@ const MUTATIONS = [
   ['E2', 'l\'aperçu refusé ne porte pas sa raison', FA, 't[PP_EPINGLE] = c.epingle | 0; t[PP_RAISON] = refus;', '', ecran],
   ['E3', 'l\'aperçu refusé tait le détail', FA, 't[PP_DETAIL] = e.detail | 0;', ';', ecran],
   ['E4', 'la Poussée d\'une rivale entre au champ 56', TR, 'ecrireChemin(monde, 1, po, 0)', 'ecrireChemin(monde, poussee(monde, 1) === null ? 2 : 1, po, 0)', ecran],
-  ['E5', 'la carte ne dessine pas le chemin', TO, 'for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);', '', ecran],
+  ['E5', 'la carte ne dessine pas le chemin', TO, 'if (vue.cheminsPoussee !== undefined) for (let r = 0; r < PP_LIGNES; r++) poserPoussee(t, vue, camera, r);', '', ecran],
   ['E6', 'les cellules nées ne se remplissent pas', TO, 'c.faites = T[b + PP_FAITES];', 'c.faites = 0;', ecran],
   ['E7', 'aucun prix au bout du chemin', TO, 'if (v === null && T !== undefined && T[A1 + PP_N] > 0) {', 'if (false) {', ecran],
   ['E8', 'le devis dit un prix de quinze cellules', HU, "c.type === 'pousser' ? vue.cheminsPoussee[P + PP_N] : 0;", "c.type === 'pousser' ? 15 : 0;", ecran],
@@ -80,12 +81,12 @@ const MUTATIONS = [
   ['C15', 'le Scripté renvoie un cœur déjà sur son flocon', PC, 'if (pas <= LOIN_DU_FLOCON) return;', '', scriptes],
   // (C16 ôtée, lot T2b-6 : la proposition du [Cœur], qui disait que c'est gratuit, se tait)
   // (197 a) l'ordre donné à un cœur affamé est gratuit jusqu'au bout
-  ['C17', 'rassasié en route, il paie', CO, 'return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H); }', 'return coeurAffame(monde, org, H); }', deplacer],
+  ['C17', 'rassasié en route, il paie', CO, 'return H.deplacement.actif === ORDRE_GRATUIT || coeurAffame(monde, org, H);', 'return coeurAffame(monde, org, H);', deplacer],
   ['C18', 'rassasié en route, il garde le pas de la faim', CO, 'coeurAffame(monde, org, org.etat.coeurs[h]) && !coeurPresse', 'pasGratuit(monde, org, org.etat.coeurs[h]) && !coeurPresse', deplacer],
-  ['C19', 'l\'ordre donné sans faim est gratuit aussi', CM, 'D.actif = coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1;', 'D.actif = ORDRE_GRATUIT;', deplacer],
-  ['C20', 'l\'aperçu croit arrêté l\'ordre gratuit', FA, 'else if (H === undefined || H.deplacement.actif === 0) F.marche = -1;', 'else if (H === undefined || H.deplacement.actif !== 1) F.marche = -1;', duree],
+  ['C19', 'l\'ordre donné sans faim est gratuit aussi', CM, 'D.actif = !coeurCourt(monde, org) && coeurAffame(monde, org, cs[h]) ? ORDRE_GRATUIT : 1;', 'D.actif = ORDRE_GRATUIT;', deplacer],
+  ['C20', 'l\'aperçu croit arrêté l\'ordre gratuit', FA, 'else if (H === undefined || H.deplacement.actif === 0 ||', 'else if (H === undefined || H.deplacement.actif !== 1 ||', duree],
   ['C21', 'la fiche ne promet gratuit que tant qu\'il a faim', A2, "tu en as ${entier(tresor)}` : 'gratuit';", "tu en as ${entier(tresor)}` : su ? 'gratuit' : 'gratuit tant qu\\'il a faim';", duree],
-  ['C22', 'le chemin d\'un ordre gratuit n\'est pas marqué', TR, 'cs[h].deplacement.actif !== 0 ? CM_ORDONNE', 'cs[h].deplacement.actif === 1 ? CM_ORDONNE', ['tests/coeur-ordonne-186.test.mjs']],
+  ['C22', 'le chemin d\'un ordre gratuit n\'est pas marqué', TR, 'D = cs[h].deplacement, envoye = D.actif !== 0', 'D = cs[h].deplacement, envoye = D.actif === 1', ['tests/coeur-ordonne-186.test.mjs']],
   // F : la fenêtre et la vérification (197 e)
   ['F1', 'le disque du portrait garde toute la largeur', HU, 'Math.max(0, Math.min(L, Math.max(Math.min(DISQUE_PORTRAIT, reste), reste - FEUILLE_PORTRAIT)));', 'L;', fenetre],
   ['F2', 'la bande de l\'aperçu ne remonte pas quand la place manque', HU, 'Math.max(0, Math.min(q.y, bas - h))', 'q.y', fenetre],

@@ -13,7 +13,7 @@ import { chargerLieu, verifierLieu } from '../src/logique/lieux/charger.js';
 import { sansS1 } from '../tools/moteurs/lieux-s1.js';
 import { avancerPartie, creerPartie, mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { avancerFantome, ecrireFantome, lancerFantome } from '../src/jeu/fantome.js';
-import { creerLecteur, COMMANDES, AA_COUT, AA_K1, AA_Y, TJ_APERCU, TJ_COURUS, TJ_LARGEUR } from '../src/interface/lecteur-trame.js';
+import { creerLecteur, COMMANDES, AA_COUT, AA_K1, AA_Y, TJ_APERCU, TJ_AU_DELA, TJ_COURUS, TJ_LARGEUR } from '../src/interface/lecteur-trame.js';
 import { scene } from '../src/interface/lentilles.js';
 import { aideOrdre } from '../src/interface/textes/ordres.js';
 import { texteLigne } from '../src/interface/textes/acte1.js';
@@ -95,6 +95,17 @@ test('230 (c) : l\'aperçu du Dédale dit ce que la marche fera : les pas payés
   ecrireFantome(P, F); const v = lecteur.lire(prendreTrame(P).buffer), A = v.apercuActe, n = x - hx;
   assert.ok(n >= 3, 'assez de pas'); assert.equal(A[AA_K1], n); assert.equal(v.trajets[TJ_APERCU * TJ_LARGEUR + TJ_COURUS], 2, 'deux pas payés'); assert.equal(A[AA_COUT], 4000);
   assert.ok(Math.abs(A[AA_Y] - (59 + 60 * (n - 3))) <= 10, `${A[AA_Y]} tics pour ${n} pas`);
+});
+
+test('230 (a et d) : envoyé plus loin que son corps, l\'aperçu dit le temps de ses pas dans son corps, pas qu\'il s\'arrête', () => {
+  const P = creerPartie(lireLieu('dedale'), { graine: 1 }), M = mondeDe(P), org = M.organismes[1], H = org.etat.coeurs[0]; avancerPartie(P, 5);
+  const L = M.L, hy = Math.floor(H.cellule / L), hx = H.cellule % L; let x = hx; while (M.proprio[hy * L + x + 1] === 1) x++;
+  org.P.faimCoeur = -1e9; H.faim = 0; H.tresor[0] = 60; for (let k = 1; k <= 4; k++) assert.deepEqual([M.mur[hy * L + x + k], M.proprio[hy * L + x + k]], [0, 0], 'du sol libre devant lui');
+  const lecteur = creerLecteur(), F = lancerFantome(P, { type: 'deplacerCoeur', coeur: 0, x: x + 4, y: hy }, { mode: 'complet' }); do avancerFantome(F, 1e9); while (!F.fini || F.suite);
+  for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer);
+  ecrireFantome(P, F); const v = lecteur.lire(prendreTrame(P).buffer), A = v.apercuActe, n = A[AA_K1];
+  assert.ok(n >= 3, 'assez de pas'); assert.ok(v.trajets[TJ_APERCU * TJ_LARGEUR + TJ_AU_DELA] > 0, 'il va plus loin que son corps');
+  assert.ok(Math.abs(A[AA_Y] - 10 * n) <= 10, `${A[AA_Y]} tics pour ${n} pas, un par seconde`);
 });
 
 test('230 (c) : là où il court, l\'écran ne dit plus « gratuit » d\'un pas qui se paie : l\'aide de [Cœur], l\'endroit conseillé, le carnet du Dédale', () => {

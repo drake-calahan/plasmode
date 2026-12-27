@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { avancerPartie, creerPartie, evenements, mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { butDuCoeur } from '../src/logique/coeur.js';
+import { publier } from '../src/logique/monde.js';
 import { creerCamera, poserBoite, redimensionner, versEcran } from '../src/interface/camera.js';
 import { scene } from '../src/interface/lentilles.js';
 import { AIMANT_COEUR, celluleDuCoeur, marquerAtteint } from '../src/interface/selection.js';
@@ -66,6 +67,12 @@ test('231 (a) : une rivale cachée ne ferme ni ne s\'éclaire ; vue, elle ferme'
   }
 });
 
+test('231 (a) : entre deux murs qui se touchent par un coin, rien ne passe : le sol derrière ne s\'éclaire pas', () => {
+  const mur = []; for (let x = 40; x <= 90; x++) for (const y of [50, 54]) mur.push([x, y]); for (const y of [51, 52, 53]) mur.push([40, y], [90, y]);
+  const fermer = (...m) => { const v = lire({ corps: segment(50, 52, 60, 52), etrangers: [...mur, ...m].map(([x, y]) => [x, y, F.PROPRIO_MUR]) }), M = new Uint8Array(v.N); marquerAtteint(v, 52 * v.W + 52, M); return [M[53 * v.W + 70] !== 0, M[52 * v.W + 71] !== 0, M[52 * v.W + 80] !== 0]; };
+  assert.deepEqual(fermer([70, 51], [70, 52], [71, 53]), [true, false, false]); assert.deepEqual(fermer([70, 51], [70, 52]), [true, true, true], 'le coin ôté');
+});
+
 test('230 (h) : à côté des cellules éclairées, la plus proche, à 24 px au plus ; plus loin, le refus ; un mur entre le doigt et le bras ne ramène pas au bras le sol qu\'on touche', () => {
   const mur = []; for (let y = 40; y <= 64; y++) for (let x = 40; x <= 90; x++) if (!(y === 52 || (y === 55 && x >= 50 && x <= 88) || (x === 88 && y > 52 && y < 55))) mur.push([x, y, F.PROPRIO_MUR]);
   const v = lire({ corps: segment(50, 52, 60, 52), etrangers: mur }), c = 52 * v.W + 52, e = 6, ou = (x, y, a = 14) => { const i = celluleDuCoeur(v, x, y, e, a, c); return i < 0 ? null : [i % v.W, (i - i % v.W) / v.W]; };
@@ -108,6 +115,10 @@ test('230 (b) : les fins d\'un ordre s\'annoncent une fois chacune ; l\'attente 
   assert.deepEqual(dites(avec(305, 0, [[E.coeurArrive, 0, 0, 5000]]), r), ['Ton cœur est arrivé.']);
   assert.deepEqual(dites(avec(306, 0, [[E.coeurArrete, 0, 0, 5000]]), r), ['Ton cœur s\'arrête : plus de chemin.']);
   assert.deepEqual(dites(avec(307, ATTEND), r), ['Ton cœur attend que ton corps avance.'], 'un autre ordre');
+  // la trame ne porte que les fins de tes ordres, même si la règle en publiait d'autres
+  const P = creerPartie(lieuDedale(), { graine: 1 }), lecteur = F.creerLecteur(); avancerPartie(P, 1); for (let q = prendreTrame(P); q; q = prendreTrame(P)) rendreTrame(P, q.buffer);
+  for (const org of [1, 2]) publier(mondeDe(P), 'coeurArrive', { org, coeur: 0, cellule: 5000 + org }); avancerPartie(P, 1);
+  const V = lecteur.lire(prendreTrame(P).buffer).evenements, fins = []; for (let k = 0; k < V.length; k += F.EV_LARGEUR) if (V[k + F.EV_TYPE] === E.coeurArrive) fins.push(V[k + F.EV_A3]); assert.deepEqual(fins, [5001]);
 });
 
 test('230 (a, c) : l\'aperçu dit le trajet entier : ce qu\'il paie, ce qui est gratuit, et ce que ton corps doit encore pousser', () => {

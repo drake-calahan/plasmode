@@ -49,7 +49,9 @@ test('197 (e) : la barre d\'ordres ne couvre plus [Lentille], [Pouls], le zoom n
 test('197 (e) : le disque ne cède que ce qu\'il faut ; un écran où tout tenait garde le sien, et la feuille du portrait garde de quoi se lire', () => {
   const disque = (L, H, nom) => { const l = LIEUX.find(q => q.nom === nom), d = disposition(L, H, { j2: true, ...l.o }); return { d, D: 2 * d.disque.rayon }; };
   for (const [L, H] of [[390, 844], [369, 905], [390, 1100]]) assert.equal(disque(L, H, 'contact').D, L, `${L} × ${H} : le disque a toute la largeur, comme avant`);
-  for (const nom of ['dedale', 'carmin']) assert.equal(disque(369, 905, nom).D, 369, `${nom} à 369 × 905`);
+  // (refondu, lot T3-1, décision 230 f : au Dédale, [D'abord] et [Tenir] font passer la barre à deux rangées au téléphone, comme à Premier contact ; son disque y cède de 369 à 311 px, jamais sous 300.
+  // Forme d'avant : « for (const nom of ['dedale', 'carmin']) », 369 aux deux)
+  assert.equal(disque(369, 905, 'carmin').D, 369, 'carmin à 369 × 905'); assert.equal(disque(369, 905, 'dedale').D, 311, 'dedale à 369 × 905');
   for (let H = 824; H <= HAUT; H++) for (const { nom } of LIEUX) {
     const { d, D } = disque(823, H, nom), cas = `823 × ${H}, ${nom} : disque de ${D} px`;
     assert.ok(D >= 300 && D <= 823, cas); assert.ok(d.places.feuille.h >= 96, `${cas}, feuille de ${d.places.feuille.h} px`);

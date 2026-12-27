@@ -964,10 +964,9 @@ export function coeurIrait(monde, org, H) {
  * (J2-43 b) Ses premiers chemins se cherchent sans attendre la faim (ESSAI_CHEMIN, comme les annonces rares) : une fonction optimisée avant le premier
  * cœur affamé serait jetée ce jour-là (relevé sur duelMiroir, au tic 4 100). Un cœur déjà sur sa cible n'a pas de chemin : son essai va à une voisine
  * de son corps, sinon la boucle attend le premier vrai pas (relevé sur la scène disque, au tic 2 100). Un essai rend 0.
- * (Décision 186 b) Un cœur que le joueur envoie quelque part : le chemin de son ordre (cheminOrdonne), et non celui de sa faim, que la règle tait alors.
+ * (Décision 186 b) Un cœur que le joueur envoie quelque part n'a pas ce chemin : la règle tait alors sa faim, et la trame écrit son trajet (tracerTrajet, décision 230 a).
  */
 export function cheminDuCoeur(monde, org, H, pas) {
-  if (H.deplacement.actif !== 0) return cheminOrdonne(monde, org, H.cellule, butDuCoeur(monde, org, H.cellule, H.deplacement.y * monde.L + H.deplacement.x), pas);
   const c = H.cellule, T = monde.travail, id = org.id, affame = H.faim >= 3, essai = T.essaiAnnonces[ESSAI_CHEMIN] > 0;
   if (c < 0 || (!affame && !essai)) return 0;
   const irait = coeurIrait(monde, org, H);
