@@ -148,7 +148,10 @@ function apercu(s, x, y, droit, lit, trait = null) {
   const { m, P } = s, L = m.L, O = m.organismes[1];
   let pose = -1; for (let r = 1; r <= 2 && pose < 0; r++) for (let v = -r; v <= r && pose < 0; v++) for (let u = -r; u <= r && pose < 0; u++) { const j = (y + v) * L + x + u; if (m.proprio[j] === 0 && m.mur[j] === 0) pose = j; }
   assert.ok(pose >= 0, 'une case libre près du trait'); const vues = O.revele.slice(); naitre(m, O, pose, 1); O.revele.set(vues);   // (une naissance révèle autour d'elle : ce qui était caché le reste)
-  const c = trait ?? { type: 'couper', x0: droit ? x - 2 : x, y0: droit ? y : y - 2, x1: droit ? x + 2 : x, y1: droit ? y : y + 2, cible: AZUR }, avant = empreintePartie(P), A = lancerFantome(P, c, { mode: 'complet' });
+  const c = trait ?? { type: 'couper', x0: droit ? x - 2 : x, y0: droit ? y : y - 2, x1: droit ? x + 2 : x, y1: droit ? y : y + 2, cible: AZUR };
+  // (décision 224 a : la Lame s'arrête à la portée ; tout ce trait-là est chez le joueur, il coupe en entier. Forme d'avant : la cellule posée suffisait)
+  for (let n = 40, k = 0; k <= n; k++) m.territoire[Math.round(c.y0 + (c.y1 - c.y0) * k / n) * L + Math.round(c.x0 + (c.x1 - c.x0) * k / n)] = 1;
+  const avant = empreintePartie(P), A = lancerFantome(P, c, { mode: 'complet' });
   ecrireFantome(P, A); const r = { refus: A.refus, tot: lue(s, lit) };
   finir(A); ecrireFantome(P, A); r.fini = lue(s, lit); annulerFantome(A); ecrireFantome(P, A); r.ferme = lue(s, lit);
   assert.equal(empreintePartie(P), avant, 'l\'aperçu ne change pas la partie');

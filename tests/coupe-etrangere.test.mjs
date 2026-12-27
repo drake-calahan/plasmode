@@ -78,7 +78,8 @@ test('J2-08 b : acceptation — le trait passe à ≤ 2 cellules de ton corps, o
     const m = choisie(scene({ xa: 17, xb: 25, joueur: [[5, 15], [x, y]] }));
     couper(m.monde, long);
     assert.deepEqual(refus(m.monde), code, `ta cellule en (${x}, ${y}), le trait sur la colonne 19`);
-    assert.equal(m.monde.proprio[m.ix(18, 15)], code.length === 0 ? 0 : 2);
+    // (décision 224 a : accepté, il ne coupe que là où il porte, la case (19, y) ; Azur est à 4 cases de là. Forme d'avant : `code.length === 0 ? 0 : 2`, tout le trait coupait)
+    assert.equal(m.monde.proprio[m.ix(18, 15)], 2); if (code.length === 0) { const e = m.monde.evenements.find(q => q.type === 'coupe'); assert.deepEqual([e.x0, e.y0, e.x1, e.y1, e.cellules], [19, y, 19, y, 0]); }
     const gele = scene({ xa: 17, xb: 25, joueur: [[5, 15], [x, y]] });
     couper(gele.monde, long);
     assert.deepEqual(refus(gele.monde), [11], 'un lieu d\'avant la pousse choisie : ses deux bouts seulement');
@@ -112,7 +113,7 @@ test('J2-08 b bis : là où tout le trait compte, tout ce que ses deux bouts per
     s.monde.mur[s.ix(19, y)] = 1;   // le bout du trait sur un mur, ton corps à 2 cellules
     couper(s.monde, seg);
     assert.deepEqual(refus(s.monde), [], `pousseChoisie ${choisie}, bout sur le mur (19, ${y})`);
-    assert.equal(s.monde.proprio[s.ix(19, 15)], 0);
+    assert.equal(s.monde.proprio[s.ix(19, 15)], choisie === 0 ? 0 : 2);   // (224 a : là où tout le trait compte, la Lame s'arrête à ta portée, 3 cases avant elle ; forme d'avant : 0)
   }
   // le même mur entre les deux bouts : rien que lui à ta portée, refus
   const entre = scene({ xa: 17, xb: 25, joueur: [[5, 15], [17, 11]] }); entre.monde.etatJ2.lieu.pousseChoisie = 1;

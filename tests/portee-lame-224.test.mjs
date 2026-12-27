@@ -7,7 +7,7 @@ import * as F from '../src/interface/lecteur-trame.js';
 import { refusCoupe, traitALaPortee } from '../src/interface/offre.js';
 import { REFUS_ECRAN, texteCoupeRefusee } from '../src/interface/textes/ressenti.js';
 import { LAME_ECLAIREE } from '../src/interface/textes/ordres.js';
-import { creerDessinRuban } from '../src/interface/trace-lame.js';
+import { tracerTraitLame } from '../src/interface/trace-lame.js';
 import { creerPartie, avancerPartie, mondeDe, prendreTrame, rendreTrame, republierTrame, creerJumelle, copierDans, avancerJumelle, empreintePartie, evenements } from '../src/jeu/partie.js';
 import { soumettre } from '../src/logique/monde.js';
 import { naitre } from '../src/logique/corps.js';
@@ -15,6 +15,7 @@ import { couperEtranger } from '../src/logique/coupe.js';
 import { lireLieu } from '../tools/automates/scriptes.mjs';
 import { banc } from './aides/ordres-s2c1.mjs';
 
+const SEUL = { budget: [0, 0, 0, 0, 0, 0, 0, 3] };   // (un lieu à `pousseChoisie` : la zone de la trame porte PL_TRAIT)
 const AZUR = 2, R = F.RAISONS, net = t => (t ?? '').replaceAll('\u00a0', ' ');
 /** Premier contact au tic 1 300, tout éclairé, et `bras` cellules du joueur posées en ligne vers son corps (le joueur touche le bras d'Azur). */
 function scene({ lieu = lireLieu('contact'), tic = 1300 } = {}) {
@@ -27,7 +28,7 @@ function scene({ lieu = lireLieu('contact'), tic = 1300 } = {}) {
   }
   naitre(m, moi, pose, 1); moi.revele.fill(1); republierTrame(P);
   const lecteur = F.creerLecteur();
-  return { P, m, L, pose, lire: f => { const t = prendreTrame(P), v = f(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer); return v; } };
+  return { P, m, L, pose, lire: f => { republierTrame(P); const t = prendreTrame(P), v = f(lecteur.lire(t.buffer)); rendreTrame(P, t.buffer); return v; } };
 }
 /** Ce que la règle fait de `c` au tic suivant, dans une jumelle : ses événements de coupe, de refus, d'entaille, ses cellules d'Azur parties, son empreinte. */
 function jouer(s, c, org = 1) {
@@ -66,10 +67,12 @@ test('224 (a) : la règle et l\'écran raccourcissent le trait au même endroit,
   assert.ok(coupes >= 100 && raccourcis >= 60, `${coupes} coupes, ${raccourcis} raccourcies`);
 });
 test('224 (a) : un trait trop long et le même, arrêté à la main au bord de la lumière, font la même coupe au même prix ; hors de toute portée, il se refuse comme avant', () => {
-  const s = scene(), l = s.lire(v => traits(v, 60).map(c => [c, traitALaPortee(v, c)])); let n = 0;
+  const s = scene(), l = s.lire(v => traits(v, 90).map(c => [c, traitALaPortee(v, c)]).filter(([, k]) => morceau(v, k).join() === [k.x0, k.y0, k.x1, k.y1].join())); let n = 0;   // (retracé d'une case à l'autre, un trait penché passe parfois par une case de plus)
+  assert.ok(l.length >= 60, `${l.length} traits`);
   for (const [c, court] of l) { const a = jouer(s, c), b = jouer(s, { type: 'couper', cible: AZUR, x0: court.x0, y0: court.y0, x1: court.x1, y1: court.y1 }); assert.deepEqual(a, b); assert.equal(a.jetons, 1); n += a.parties.length > 0 ? 1 : 0; }
   assert.ok(n >= 5, `${n} coupes qui prennent`);
-  s.lire(v => { let i = 0; for (let k = 0; k < v.N; k++) if (v.proprio[k] === AZUR && (v.porteeLame[k] & 3) === 0) i = k; const x = i % v.W, y = (i - x) / v.W, c = { type: 'couper', cible: AZUR, x0: x, y0: y, x1: x + 1, y1: y }; if (morceau(v, c) !== null) return; assert.equal(traitALaPortee(v, c), null); assert.equal(refusCoupe(v, c), R.horsTerritoire); assert.ok(jouer(s, c).refus.includes(R.horsTerritoire)); });
+  const loin = s.lire(v => { for (let i = 0; i < v.N; i++) { const x = i % v.W, y = (i - x) / v.W, c = { type: 'couper', cible: AZUR, x0: x, y0: y, x1: x + 1, y1: y }; if (v.proprio[i] === AZUR && morceau(v, c) === null) return [c, traitALaPortee(v, c), refusCoupe(v, c)]; } return null; });
+  assert.deepEqual(loin.slice(1), [null, R.horsTerritoire]); assert.ok(jouer(s, loin[0]).refus.includes(R.horsTerritoire));
 });
 test('224 (d) : la coupe d\'une rivale garde toute sa longueur ; dans un lieu sans `pousseChoisie`, celle du joueur aussi, et l\'écran le lit', () => {
   const s = scene(), c = s.lire(v => { for (const q of traits(v, 400)) { const k = traitALaPortee(v, q); if (Math.hypot(q.x1 - q.x0, q.y1 - q.y0) > 12 && Math.hypot(k.x1 - k.x0, k.y1 - k.y0) < 6) return q; } return null; }); assert.notEqual(c, null);
@@ -79,12 +82,12 @@ test('224 (d) : la coupe d\'une rivale garde toute sa longueur ; dans un lieu sa
   assert.deepEqual(long[1], long[0]); const r = jouer(u, long[0]); if (!r.entaille) assert.deepEqual([r.coupe.x0, r.coupe.y0, r.coupe.x1, r.coupe.y1], [long[0].x0, long[0].y0, long[0].x1, long[0].y1]); assert.equal(m.etatJ2.lieu.pousseChoisie, 1);
 });
 test('224 (a) : un trait dont la part éclairée ne touche rien d\'elle ne part pas : l\'écran le dit, l\'Appel reste, la Lame aussi ; et c\'est vrai, la règle n\'y prend rien', () => {
-  const s = scene(), l = s.lire(v => traits(v, 200).map(c => [c, refusCoupe(v, c)])); let courtes = 0, bonnes = 0;
+  const s = scene(), touche = (v, c) => v.proprio.some((p, i) => p === AZUR && distance(c, i % v.W, (i / v.W) | 0) <= 1.5), l = s.lire(v => traits(v, 400).filter(c => touche(v, c)).map(c => [c, refusCoupe(v, c)])); let courtes = 0, bonnes = 0;
   for (const [c, r] of l) { const k = jouer(s, c); if (r === REFUS_ECRAN.courte) { courtes++; assert.deepEqual([k.parties.length, k.entaille], [0, false], JSON.stringify(c)); } else { assert.equal(r, 0, JSON.stringify(c)); assert.ok(k.parties.length > 0 || k.entaille || k.refus.includes(R['cœur'] ?? R.coeur), JSON.stringify([c, k])); bonnes++; } }
-  assert.ok(courtes >= 20 && bonnes >= 5, `${courtes} et ${bonnes}`);
+  assert.ok(courtes >= 8 && bonnes >= 20, `${courtes} et ${bonnes}`);
   assert.equal(net(texteCoupeRefusee(REFUS_ECRAN.courte, true)), 'Ta Lame s\'arrête au bord de la lumière, avant elle : approche ton corps. La Lame reste armée.');
   // à l'écran : ses cellules commencent à dix cases de la lumière, le trait part d'elle
-  const b = banc(); b.trame({ etrangers: Array.from({ length: 13 }, (_, k) => [72 + k, 62, AZUR]) }); b.ordre('lame'); b.glisser([69, 53], [76, 66]);
+  const b = banc(); b.trame({ etrangers: Array.from({ length: 13 }, (_, k) => [72 + k, 62, AZUR]), s1: SEUL }); b.ordre('lame'); b.glisser([68, 53], [76, 66]);
   assert.equal(b.etat().refus?.raison, REFUS_ECRAN.courte); assert.equal(b.etat().lame, true); assert.deepEqual([b.lances.length, b.soumis.length], [0, 0]);
 });
 test('224 (a) : le bouton [Trancher] et une parade visent une cellule : un trait dont la part éclairée ne la prend pas ne la tranche pas', () => {
@@ -96,13 +99,21 @@ test('224 (a) : le bouton [Trancher] et une parade visent une cellule : un trait
 /** Une toile qui note chaque trait : ses points, ses tirets, sa couleur. */
 function toile() { const l = []; let p = [], tirets = []; return { l, setLineDash: d => { tirets = d; }, beginPath: () => { p = []; }, moveTo: (x, y) => p.push([x, y]), lineTo: (x, y) => p.push([x, y]), stroke() { l.push({ p, tirets: tirets.length > 0, couleur: this.strokeStyle, epais: this.lineWidth }); } }; }
 test('224 (a) : sous le doigt et au clavier, le trait est plein jusqu\'au bord de la lumière, une barre l\'y ferme, la suite est en tirets pâles : l\'endroit même où la Lame s\'arrêtera', () => {
-  const b = banc(); b.trame({ etrangers: Array.from({ length: 30 }, (_, k) => [68, 54 + k, AZUR]) }); b.ordre('lame');
+  const b = banc(); b.trame({ etrangers: Array.from({ length: 30 }, (_, k) => [68, 54 + k, AZUR]), s1: SEUL }); b.ordre('lame');
   const d = b.ecran([68, 50]), f = b.ecran([68, 80]); b.p('bas', d); b.attendre(20); b.p('bouge', { x: (d.x + f.x) / 2, y: (d.y + f.y) / 2 }); b.p('bouge', f); const r = b.etat().ruban;
   assert.equal(r.valide, true); assert.ok(r.a > 0 && r.a < 0.5 && r.de === 0, JSON.stringify(r)); const c = traitALaPortee(b.vue, { type: 'couper', cible: AZUR, x0: 68, y0: 50, x1: 68, y1: 80 }); assert.ok(Math.abs(68 + 0 - c.x1) < 1 && Math.abs(50 + 30 * r.a - c.y1) <= 0.5, JSON.stringify([r, c]));
-  const t = toile(); creerDessinRuban(t)({ x0: 0, y0: 0, x1: 0, y1: 100, de: 0, a: 0.4, valide: true }, 1);
+  const t = toile(); tracerTraitLame(t, { x0: 0, y0: 0, x1: 0, y1: 100, de: 0, a: 0.4, valide: true }, 1);
   const pleins = t.l.filter(q => !q.tirets), tirets = t.l.filter(q => q.tirets); assert.ok(pleins.some(q => q.p[0][1] === 0 && q.p.at(-1)[1] === 40), JSON.stringify(t.l)); assert.ok(pleins.every(q => q.p.every(([, y]) => y <= 41))); assert.ok(tirets.every(q => q.p[0][1] >= 40 && q.p.at(-1)[1] === 100) && tirets.length > 0);
-  assert.ok(pleins.some(q => q.p.length === 2 && q.p[0][1] === 40 && q.p[1][1] === 40 && q.p[0][0] === -q.p[1][0]), 'la barre, en travers'); const u = toile(); creerDessinRuban(u)({ x0: 0, y0: 0, x1: 0, y1: 100, de: 0, a: 1, valide: true }, 1); assert.ok(u.l.every(q => !q.tirets && q.p[0][1] !== q.p.at(-1)[1]), 'entier : ni barre ni tirets');
+  assert.ok(pleins.some(q => q.p.length === 2 && q.p[0][1] === 40 && q.p[1][1] === 40 && q.p[0][0] === -q.p[1][0]), 'la barre, en travers'); const u = toile(); tracerTraitLame(u, { x0: 0, y0: 0, x1: 0, y1: 100, de: 0, a: 1, valide: true }, 1); assert.ok(u.l.every(q => !q.tirets && q.p[0][1] !== q.p.at(-1)[1]), 'entier : ni barre ni tirets');
+  // ta portée grandit sous un doigt qui ne bouge pas : à la trame suivante, le trait s'arrête plus loin
+  b.trame({ etrangers: Array.from({ length: 30 }, (_, k) => [68, 54 + k, AZUR]), corps: [...Array.from({ length: 15 }, (_, k) => [66, 52 + k])], s1: SEUL }); const plus = b.etat().ruban; assert.ok(plus.a > r.a, JSON.stringify([r, plus]));
   b.p('haut', f); assert.equal(b.lances.length, 1); assert.deepEqual([b.lances[0].y0, b.lances[0].y1], [50, 80], 'la commande garde le trait du doigt : la règle l\'arrête');
+});
+test('224 (a) : à la croix du clavier, le second bout s\'essaie avant Entrée : le trait s\'arrête au bord de la lumière, comme sous le doigt', () => {
+  const b = banc(); b.trame({ etrangers: Array.from({ length: 30 }, (_, k) => [68, 54 + k, AZUR]), s1: SEUL }); b.touche('KeyC'); const va = (x, y) => { for (let k = 0; k < 200; k++) { const c = b.etat().croix, dx = x - c.x, dy = y - c.y; if (dx === 0 && dy === 0) return; b.touche(dx > 0 ? 'ArrowRight' : dx < 0 ? 'ArrowLeft' : dy > 0 ? 'ArrowDown' : 'ArrowUp'); } };
+  b.touche('KeyL'); va(68, 50); b.touche('Enter'); assert.equal(b.etat().boutTrait?.y, 50); va(68, 80);
+  const t = b.etat().boutTrait, c = traitALaPortee(b.vue, { type: 'couper', cible: AZUR, x0: 68, y0: 50, x1: 68, y1: 80 }); assert.deepEqual([t.x, t.y, t.valide, t.de, t.a], [68, 50, true, c.de, c.a]); assert.ok(t.a < 0.5);
+  b.touche('Enter'); assert.equal(b.lances.length, 1); assert.deepEqual([b.lances[0].y0, b.lances[0].y1], [50, 80]);
 });
 test('224 (a) : la ligne de la Lame dit la règle, et ne dit plus que tout le trait coupe', () => {
   assert.equal(net(LAME_ECLAIREE), 'Trace dans la lumière : la Lame s\'arrête à son bord · gratuit chez toi, 1 Appel chez une rivale');

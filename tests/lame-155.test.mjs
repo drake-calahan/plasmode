@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import * as F from '../src/interface/lecteur-trame.js';
 import { creerCamera, redimensionner, poserBoite, versEcran } from '../src/interface/camera.js';
 import { creerControle } from '../src/interface/controle.js';
-import { texteRefus } from '../src/interface/textes/ressenti.js';
+import { REFUS_ECRAN, texteRefus } from '../src/interface/textes/ressenti.js';
+import { prises } from './aides/lame.mjs';
 import { annulerFantome, lancerFantome } from '../src/jeu/fantome.js';
 import { mondeDe, prendreTrame, rendreTrame } from '../src/jeu/partie.js';
 import { jouerScripte, lireLieu } from '../tools/automates/scriptes.mjs';
@@ -29,7 +30,7 @@ function banc(v, L) {
 
 test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur Azur hors de ta portée est refusée au tracé, avec le remède ; sur ton corps, elle ouvre son aperçu ; le tracé et la commande lisent le même refus', () => {
   // (décision 157 g) les longs traits, dont les bouts sont loin de toi, passent quand leur milieu est à portée
-  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, milieu = 0, autres = 0;
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, milieu = 0, autres = 0, courts = 0;
   // (décision 197 a et b : la partie de la graine 11 change, aucun de ses longs traits n'y passe plus par son seul milieu ; la graine 10, qui en a, s'y
   // ajoute, mêmes essais. Forme d'avant : la graine 11 seule) (décision 199 b : de même, la graine 1 au lieu de la 10. Forme d'avant : [11, 10])
   for (const graine of [11, 1]) jouerScripte('contact', { graine, duree: 3000, suivre(P, ev, tic) {
@@ -44,7 +45,9 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
     for (const [a, b] of cas) {
       const e = banc(v, M.L), ruban = e.tracer(a, b), refus = e.ctl.etat().refus;
       if (e.lances.length === 0 && (refus === null || refus.raison === R.invalide)) continue;   // rien de vu sous le trait
-      essais++;
+      essais++; const loin = ([u, w]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (v.proprio[(w + j) * v.W + u + i] === 1 || v.territoire[w * v.W + u] === 1) return false; return true; };
+      // (décision 224 a : arrêté à sa portée, le trait n'y touche rien d'elle ; l'écran ne le lance pas, et la règle n'en ôterait rien. Forme d'avant : il partait, et coupait plus loin)
+      if (refus?.raison === REFUS_ECRAN.courte) { courts++; assert.deepEqual([e.lances, ruban.valide, e.ctl.etat().lame], [[], false, true]); assert.equal(prises(P, { type: 'couper', x0: a[0], y0: a[1], x1: b[0], y1: b[1], cible: 2 }), 0); if (loin(a) && loin(b)) milieu++; continue; }
       const commande = e.lances[0] ?? { type: 'couper', x0: a[0], y0: a[1], x1: b[0], y1: b[1], cible: 2 };
       const S = lancerFantome(P, commande, { mode: 'complet', tics: 1 }), attendu = S.refus; annulerFantome(S);
       // une Morsure posée ouvre son couloir, que la trame ne porte pas : l'aperçu le juge, et se ferme en le disant (offres-155)
@@ -61,13 +64,12 @@ test('155 (g), D6 : Premier contact, graine 11, tic 1025 — la Lame tracée sur
         assert.deepEqual(e.lances, [], `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.deepEqual([refus.commande, refus.raison], [couper, attendu]); autres++;
       } else {
         assert.equal(e.lances.length, 1, `tic ${v.tic} : ${JSON.stringify([a, b, attendu, refus])}`); assert.equal(ruban.valide, true);
-        const loin = ([u, w]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (v.proprio[(w + j) * v.W + u + i] === 1 || v.territoire[w * v.W + u] === 1) return false; return true; };
         if (commande.cible === 2 && loin(a) && loin(b)) milieu++;
       }
     }
     rendreTrame(P, t.buffer);
   } });
-  assert.ok(refuses >= 3 && essais > refuses + autres, `${refuses} refus de portée et ${autres} faute de jeton sur ${essais} tracés`);
+  assert.ok(refuses >= 3 && essais > refuses + autres + courts, `${refuses} refus de portée et ${autres} faute de jeton sur ${essais} tracés`);
   assert.ok(milieu >= 1, 'au moins un trait accepté par son seul milieu');
   const dit = texteRefus(couper, R.horsTerritoire);
   assert.doesNotMatch(dit, /^Refus|territoire/); assert.match(dit, /à 2 cellules de ton corps/);   // (157 k : la distance dite ; avant : « près de ton corps »)
@@ -95,7 +97,7 @@ test('155 (g), D6 : à la brèche d\'Azur, un bout à 2 cellules de ton corps ma
   // qu'avant à l'octet. Forme d'avant : le lieu livré) (refondu, lot T2b-1a, décision 191 a : sans `coeurFixe` non plus, elle est encore la même ; avec elle, 8 coupes permises
   // seulement sur 204 tracés. Forme d'avant : « const { conduite, ...source } »)
   // (refondu, lot T2b-1c, décision 199 b : sans `appelDroit` non plus, elle est encore la même. Forme d'avant : « const { conduite, coeurFixe, ...source } »)
-  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0; const ecarts = [], { conduite, coeurFixe, appelDroit, ...source } = lireLieu('contact');
+  const lecteur = F.creerLecteur(); let essais = 0, refuses = 0, permis = 0, courts = 0; const ecarts = [], { conduite, coeurFixe, appelDroit, ...source } = lireLieu('contact');
   assert.deepEqual([conduite, coeurFixe, appelDroit], [1, 1, 1]);
   jouerScripte('contact', { graine: 7, duree: 3100, source, suivre(P, ev, tic) {
     if (tic < 1739 || tic % 240 !== 59) return;
@@ -106,6 +108,8 @@ test('155 (g), D6 : à la brèche d\'Azur, un bout à 2 cellules de ton corps ma
       if (e.lances.length === 0 && (refus === null || refus.raison === R.invalide)) continue;
       if (e.lances.length === 1 && e.lances[0].cible !== 2) continue;   // ta propre veine
       const S = lancerFantome(P, { type: 'couper', x0: a[0], y0: a[1], x1: b[0], y1: b[1], cible: 2 }, { mode: 'complet', tics: 1 }), attendu = S.refus; annulerFantome(S);
+      // (224 a) de même ici
+      if (refus?.raison === REFUS_ECRAN.courte) { courts++; if (attendu === R.horsTerritoire || prises(P, { type: 'couper', x0: a[0], y0: a[1], x1: b[0], y1: b[1], cible: 2 }) !== 0) ecarts.push([v.tic, a, b, attendu, 'court']); continue; }
       essais++; if (attendu === R.horsTerritoire) refuses++; else if (attendu === 0) permis++;
       if ((attendu === R.horsTerritoire) !== (e.lances.length === 0) || ruban.valide !== (e.lances.length === 1)) ecarts.push([v.tic, a, b, attendu, e.lances.length]);
     }

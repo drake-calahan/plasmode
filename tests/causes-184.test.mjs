@@ -208,7 +208,7 @@ test('184 (d) : trois parties de joueurs neufs — « Tes veines ont épaissi »
 
 // ---------------------------------------------------------------- (e) l'aide de la Lame
 
-test('184 (e) : la Lame armée, une cellule d\'Azur éclairée, la ligne d\'aide dit d\'y passer et que tout le trait coupe ; sans rien d\'éclairé chez elle, le geste et son prix', () => {
+test('184 (e) : la Lame armée, une cellule d\'Azur éclairée, la ligne d\'aide dit d\'y tracer et que la Lame s\'arrête à son bord ; sans rien d\'éclairé chez elle, le geste et son prix', () => {
   const lecteur = F.creerLecteur(); let vus = 0;
   rejouerNeuf(21, { joueur: 'e', fin: 2662, suivre(m, P) {
     if (m.tic !== 2541) return;
@@ -218,7 +218,8 @@ test('184 (e) : la Lame armée, une cellule d\'Azur éclairée, la ligne d\'aide
     const camera = creerCamera({ largeur: v.W, hauteur: v.H, j2: true }); redimensionner(camera, 1400, 966, D.marges); poserBoite(camera, { cx: 57, cy: 57.5, rayon: 50 });
     const aide = () => { const e = { arme: null, lame: true, jalons: [] }, M = modeleHud({ vue: v, etat: e, camera, disposition: D, notions: TOUT }); hud.image(M); ecran.image(M, v, camera, e, {}); return net(role(document.body, 'aide-ordre').textContent); };
     v.jetons[F.JE_LIBRES] = 1; const dite = aide();
-    assert.equal(dite, 'Passe par la lumière : tout ton trait coupe · gratuit chez toi, 1 Appel chez une rivale'); conforme(dite);
+    // (décision 224 a : la Lame s'arrête où s'arrête la lumière. Forme d'avant : « Passe par la lumière : tout ton trait coupe »)
+    assert.equal(dite, 'Trace dans la lumière : la Lame s\'arrête à son bord · gratuit chez toi, 1 Appel chez une rivale'); conforme(dite);
     const zone = Uint8Array.from(v.porteeLame); for (let i = 0; i < v.N; i++) if (v.proprio[i] === AZUR) v.porteeLame[i] = 0;
     v.tic++; assert.match(aide(), /^Lame : trace un trait en travers d'une veine · gratuit chez toi/, 'rien d\'elle n\'est à portée');
     v.porteeLame.set(zone); v.jetons[F.JE_LIBRES] = 0; v.tic++; assert.match(aide(), /^Sans Appel libre, la Lame ne coupe que ton corps\.$/);
